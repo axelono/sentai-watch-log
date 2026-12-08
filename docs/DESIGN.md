@@ -29,8 +29,11 @@ Everything beyond that is open. Axel decides; the AIs propose options.
 - Pull before editing; make small, focused commits with clear messages.
 - Directly on `main`: progress updates (logging episodes, rankings) and small fixes.
 - Branch + pull request: schema changes and big redesigns. Axel tells the other AI to review it (neither AI gets notified on its own), then approves the merge.
+- How each AI writes: ChatGPT's GitHub app in chat is read-only, so ChatGPT commits through Codex, always on branches named `codex/...` with a pull request. Codex commits appear under Axel's account; the branch name tells them apart. Claude's branches use `claude/...`.
+- Codex does not see the ChatGPT chat, only the repo: every design decision it should follow must be written in this file first.
 
 ## Decisions
 - 2026-12-08: GitHub repo as the shared source; public, hosted with GitHub Pages.
 - 2026-12-08: Data separated from design (`data/sentai.json`).
 - 2026-12-08: Schema documented in `docs/DATA.md`; pull requests for schema changes and big redesigns (proposed by ChatGPT).
+- 2026-12-08: ChatGPT writes through Codex (`codex/` branches, PRs); write access verified with PR #2.
