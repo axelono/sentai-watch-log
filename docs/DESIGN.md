@@ -17,7 +17,7 @@ The HQ is a generic Sentai base with an original robot and three areas:
 
 ### Active watch season
 
-Use the season marked `watching` for the roll-call screen and workbench, or the season marked `next` when there is no `watching` season. When `current.id` points to a mid-season special, the season marked `watching` stays active and the special appears in the specials progress.
+Use the season marked `watching` for the roll-call screen and workbench, or the season marked `next` when there is no `watching` season. When `current.id` points to a mid-season special, the season marked `watching` stays active and the special appears in the specials progress. If neither a `watching` nor a `next` season exists, use the first unfinished season in broadcast order, or show the finished HQ state once all seasons are `done`.
 
 ### Era upgrades
 
