@@ -37,11 +37,28 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 | `status` | string | `"planned"`, `"next"`, `"watching"`, `"done"` |
 
 ## Consistency rules
-Whoever updates the data keeps these true:
-- `planned` and `next` → `watched` is 0.
-- `watching` → `watched` is above 0 and below `episodes`.
-- `done` → `watched` equals `episodes` (episodes must be filled in by then).
-- The item in `current.id` has status `next` or `watching`; only that item may have those statuses.
+Whoever updates the data keeps these true. `status` describes an item's own progress; `current.id` alone says what is being watched right now.
+
+### Seasons
+| Status | `watched` | `episodes` |
+|---|---|---|
+| `planned` | 0 | any (may be `null`) |
+| `next` | 0 | any (may be `null`) |
+| `watching` | above 0; below `episodes` when `episodes` is known | any (may be `null`) |
+| `done` | equals `episodes` | must be filled in (not `null`) |
+
+- At most one season is `watching` at a time (the watch-through is in order). It keeps `watching` while `current.id` points to a mid-season special.
 - Logging an episode = increase that season's `watched` and fix its `status` in the same commit.
+- Filling in a season's `episodes` must not make `watched` exceed it.
+
+### Specials
+Specials have no `watched` field; their `status` alone is their progress.
+- `planned` / `next`: not started. `watching`: started, not finished. `done`: finished.
+- At most one special is `watching` at a time.
+
+### Current pointer
+- `current.id` names exactly one season or special, and its status is `next` or `watching`.
+- At most one item overall is `next`, and if one is, it is the `current.id` item.
+- When moving on, the finished item becomes `done` and `current.id` moves in the same commit.
 
 The frontend should tolerate `null` values and fields it does not know. It shows progress from `watched`, never from anything else.
