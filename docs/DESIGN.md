@@ -7,19 +7,29 @@ Shared brief for Axel, ChatGPT and Claude. Read this before changing anything.
 - Includes every movie, VS movie, V-Cinema and special along the way (`specials` in the data file).
 - No monster logbook for now (unlike the Ultraman log).
 
-## Visual direction (agreed so far)
-A generic Sentai HQ, not tied to any one season:
-- A base that gets upgraded era by era (Showa → Heisei → Reiwa)
-- Mecha hangar
-- A rack of keys, one per season
-- A roll-call screen
+## HQ design for v1
 
-Everything beyond that is open. Axel decides; the AIs propose options.
+The HQ is a generic Sentai base with an original robot and three areas:
 
-## Open questions
-- What does each part of the HQ actually show (progress, rankings, specials)?
-- How does the base visibly change between eras?
-- What does a season's key look like before, during and after watching it?
+- **Roll-call screen** shows the active watch season, episode progress, and separate specials progress.
+- **Key rack** lets you select any of the 41 seasons in watch order. V1 keys are simple and carry a visible status label: Unwatched, In progress, or Complete. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
+- **Hangar** shows the selected season’s details, including its specials and any recorded ranking, alongside the robot and its workbench. Browsing a season changes the details while the build follows actual watch progress.
+
+### Era upgrades
+
+The HQ keeps the same layout in all three eras. Its materials and lighting follow the active watch era, independent of the key selected for browsing.
+
+- **Showa** uses painted metal and amber indicators.
+- **Heisei** adds backlit panels and cooler colors.
+- **Reiwa** uses cleaner surfaces and brighter displays.
+
+### Robot assembly
+
+One original HQ robot grows across the full 41-season watch-through. Each season contributes one permanent addition. While watching the current season, its contribution assembles on the workbench as the watched episode count rises. Completing the season’s episodes installs that contribution on the robot and frees the workbench for the next season. The robot is complete at the end of Kiramager.
+
+Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. The specific contribution for each season and the final art are open design details.
+
+Episode counts in the existing watch data drive assembly. Specials have their own progress and do not affect the robot build. The robot art should depict an original design.
 
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
