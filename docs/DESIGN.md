@@ -24,9 +24,13 @@ Everything beyond that is open. Axel decides; the AIs propose options.
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, `styles.css`, `app.js` only display the data. A redesign must never touch progress.
-- File ownership by default: ChatGPT handles the design files; Claude handles `data/` and `docs/`. Axel can reassign.
+- The data format is defined in `docs/DATA.md`. The frontend relies on it; schema changes go through a pull request.
+- Default responsibilities (not restrictions): ChatGPT leads the design files; Claude maintains `data/` and `docs/`. Both can propose changes anywhere and challenge decisions. Axel directs and gives final approval.
 - Pull before editing; make small, focused commits with clear messages.
+- Directly on `main`: progress updates (logging episodes, rankings) and small fixes.
+- Branch + pull request: schema changes and big redesigns. Axel tells the other AI to review it (neither AI gets notified on its own), then approves the merge.
 
 ## Decisions
 - 2026-12-08: GitHub repo as the shared source; public, hosted with GitHub Pages.
 - 2026-12-08: Data separated from design (`data/sentai.json`).
+- 2026-12-08: Schema documented in `docs/DATA.md`; pull requests for schema changes and big redesigns (proposed by ChatGPT).
