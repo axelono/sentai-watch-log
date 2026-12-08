@@ -1,0 +1,5 @@
+/* Placeholder styles. The HQ design replaces this file. */
+body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+li.next { font-weight: bold; }
+li.watching { font-weight: bold; }
+li.done { opacity: 0.6; }
