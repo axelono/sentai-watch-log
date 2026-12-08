@@ -12,12 +12,16 @@ Shared brief for Axel, ChatGPT and Claude. Read this before changing anything.
 The HQ is a generic Sentai base with an original robot and three areas:
 
 - **Roll-call screen** shows the active watch season, episode progress, and separate specials progress.
-- **Key rack** lets you select any of the 41 seasons in watch order. V1 keys are simple and carry a visible status label: Unwatched, In progress, or Complete. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
+- **Key rack** lets you select any of the 41 seasons in watch order. V1 keys are simple and carry a visible status label. Both `planned` and `next` display **Unwatched**, `watching` displays **In progress**, and `done` displays **Complete**. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
 - **Hangar** shows the selected season’s details, including its specials and any recorded ranking, alongside the robot and its workbench. Browsing a season changes the details while the build follows actual watch progress.
+
+### Active watch season
+
+Use the season marked `watching` for the roll-call screen and workbench, or the season marked `next` when there is no `watching` season. When `current.id` points to a mid-season special, the season marked `watching` stays active and the special appears in the specials progress.
 
 ### Era upgrades
 
-The HQ keeps the same layout in all three eras. Its materials and lighting follow the active watch era, independent of the key selected for browsing.
+The HQ keeps the same layout in all three eras. Its materials and lighting follow the active watch era, independent of the key selected for browsing. Use the `era` of the active watch season. Once all seasons are `done`, the HQ stays in Reiwa.
 
 - **Showa** uses painted metal and amber indicators.
 - **Heisei** adds backlit panels and cooler colors.
@@ -29,7 +33,7 @@ One original HQ robot grows across the full 41-season watch-through. Each season
 
 Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. The specific contribution for each season and the final art are open design details.
 
-Episode counts in the existing watch data drive assembly. Specials have their own progress and do not affect the robot build. The robot art should depict an original design.
+The workbench shows assembly progress as `watched / episodes` when the episode total is known. If `episodes` is `null`, show the watched episode count on the roll-call screen and workbench and leave the assembly percentage and proportional visuals unset. A season marked `done` has its contribution installed. Specials have their own progress and do not affect the robot build. The robot art should depict an original design.
 
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
@@ -47,3 +51,4 @@ Episode counts in the existing watch data drive assembly. Specials have their ow
 - 2026-12-08: Data separated from design (`data/sentai.json`).
 - 2026-12-08: Schema documented in `docs/DATA.md`; pull requests for schema changes and big redesigns (proposed by ChatGPT).
 - 2026-12-08: ChatGPT writes through Codex (`codex/` branches, PRs); write access verified with PR #2.
+- 2026-12-08: HQ v1 uses a roll-call progress screen, a season key rack, and a Hangar with one original robot built across 41 seasons. The HQ’s materials and lighting follow the active watch era.
