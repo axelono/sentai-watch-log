@@ -2,9 +2,11 @@
 fetch('data/sentai.json')
   .then(r => r.json())
   .then(data => {
-    const cur = data.seasons.find(s => s.id === data.current.season);
-    document.getElementById('current').textContent =
-      `Now: ${cur ? cur.title : data.current.season}, episode ${data.current.episode}`;
+    const all = data.seasons.concat(data.specials || []);
+    const cur = all.find(s => s.id === data.current.id);
+    document.getElementById('current').textContent = cur
+      ? `Now: ${cur.title}` + (cur.watched !== undefined ? `, ${cur.watched} episodes watched` : '')
+      : `Now: ${data.current.id}`;
     const list = document.getElementById('seasons');
     for (const s of data.seasons) {
       const li = document.createElement('li');

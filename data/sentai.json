@@ -1,6 +1,6 @@
 {
   "_note": "Single source of truth for watch progress. The page reads this file; design files never store progress. episodes: null = not filled in yet.",
-  "current": { "season": "denziman", "episode": 0 },
+  "current": { "id": "denziman" },
   "seasons": [
     { "id": "denziman",      "title": "Denshi Sentai Denziman",           "year": 1980, "era": "Showa",  "episodes": null, "watched": 0, "status": "next",    "rating": null },
     { "id": "sunvulcan",     "title": "Taiyo Sentai Sun Vulcan",          "year": 1981, "era": "Showa",  "episodes": null, "watched": 0, "status": "planned", "rating": null },
