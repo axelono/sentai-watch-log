@@ -50,7 +50,11 @@ Source: `robot/vector-robot.js` (`SentaiRobot.render(installed, { highlight, gho
 
 ### Hangar bay (era lighting)
 
-Source: `robot/hangar-bay.js` (`SentaiHangar.scene(era, installed, robotOpts)` draws the bay with the robot on top), preview `assets/references/hangar-eras.html`. The bay is a calm backdrop in the robot's 400 × 560 box: back-wall panels, side trusses with a hazard-striped catwalk, two ceiling light bars with soft beams, and a lit platform under the feet. It follows the active watch era: **Showa** is painted, riveted metal under warm sodium lamps; **Heisei** adds backlit panels and cool blue strip lights; **Reiwa** is clean and seamless with teal light lines. The inspection overlay takes each era's accent. Next: the part flying from the key to the robot.
+Source: `robot/hangar-bay.js` (`SentaiHangar.scene(era, installed, robotOpts)` draws the bay with the robot on top), preview `assets/references/hangar-eras.html`. The bay is a calm backdrop in the robot's 400 × 560 box: back-wall panels, side trusses with a hazard-striped catwalk, two ceiling light bars with soft beams, and a lit platform under the feet. It follows the active watch era: **Showa** is painted, riveted metal under warm sodium lamps; **Heisei** adds backlit panels and cool blue strip lights; **Reiwa** is clean and seamless with teal light lines. The inspection overlay takes each era's accent.
+
+### Part install (season complete)
+
+Source: `robot/part-install.js` (`SentaiInstall.create({ stage, robot, part, bench, accent })` with `outline()`, `fly(fromPt)`, `done()`, `destroy()`), preview `assets/references/part-install.html` (any keyed season; Kakuranger and the boot shells by default). The workpiece on the bench is a copy of the robot's own part layer, so the piece on the bench is the piece that lands; the real part stays hidden until the copy lands exactly on it. Sequence, about 3 s: the key turns (0.7 s) and its seal lights; a thin era-colour outline marks the landing point; a glint runs from the seal across the piece as it lifts; the piece arcs to the robot (lift and flight about 1 s), paired parts that sit either side of the centre line split left and right just before landing; it snaps in, the outline disappears on contact and the part flashes once; the bench lamp pulses and settles green; the key returns to the rack. On phones the bench and Hangar stay side by side so the bench and landing point are visible together. Reduced motion goes straight to the installed part and the green lamp.
 
 ### Key art style (current)
 
@@ -157,3 +161,4 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Claude drew Zyuranger, Dairanger and Kakuranger as layered vector from the illustrated hybrid sheet (PR #23).
 - 2026-12-09: Claude built the first vector pass of the 41-part Hangar robot from the illustrated growth sheet (PR #20).
 - 2026-12-09: Claude added the era-lit Hangar bay (Showa warm, Heisei blue, Reiwa teal) behind the robot.
+- 2026-12-09: Part install agreed by Axel and ChatGPT: direct flight from the bench with a brief outline at the landing point; the piece on the bench is the piece that lands. Claude built it (`robot/part-install.js`).

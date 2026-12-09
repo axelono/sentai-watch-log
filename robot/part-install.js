@@ -1,0 +1,175 @@
+// The part flight of the season-complete moment (docs/DESIGN.md, "Part install").
+// The workpiece on the workbench is a copy of the robot's own part layer, so the piece on the bench is the
+// piece that lands. The real part stays hidden until the copy lands exactly on top of it.
+//
+//   const job = SentaiInstall.create({ stage, robot, part, bench, accent });
+//   job.outline()            // thin era-colour outline at the landing point
+//   await job.fly(fromPt)    // glint from the key's seal, lift, arc, split left/right, snap (about 1 s)
+//   job.done()               // final state without motion (reduced motion, or skip)
+//   job.destroy()            // remove the overlay and outline, show the real part
+//
+// stage: positioned element containing both the bench and the robot; robot: the SentaiRobot <svg>
+// (with data-robot); part: part number 1-41; bench: element whose box holds the workpiece;
+// fromPt: {x, y} in stage pixels where the glint starts (the key's seal).
+(function (root) {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const MID = 200; // the robot's centre line, in robot units
+  let uid = 0;
+
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const stripIds = node => { node.removeAttribute('id'); node.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); return node; };
+
+  function create(o) {
+    const p = 'pi' + (++uid) + '-';
+    const partG = o.robot.querySelector(`[data-part-number="${o.part}"]`);
+    if (!partG) throw new Error('part ' + o.part + ' is not installed in this robot');
+    partG.style.opacity = '0';
+
+    // Landing outline, drawn inside the robot so it scales with it
+    const outlineG = stripIds(partG.cloneNode(true));
+    outlineG.removeAttribute('style');
+    outlineG.setAttribute('opacity', '0');
+    outlineG.setAttribute('pointer-events', 'none');
+    outlineG.querySelectorAll('*').forEach(n => {
+      n.setAttribute('fill', 'none'); n.setAttribute('stroke', o.accent);
+      n.setAttribute('stroke-width', '1.6'); n.removeAttribute('opacity');
+    });
+    // only the outer shapes: finish details would clutter the outline
+    [...outlineG.children].forEach(n => { if (n.tagName === 'g') n.remove(); });
+    o.robot.appendChild(outlineG);
+
+    const bbox = partG.getBBox();
+    const shapes = [...partG.children].filter(n => n.tagName !== 'g');
+    const boxes = shapes.map(s => s.getBBox());
+    const split = boxes.some(b => b.x + b.width < MID) && boxes.some(b => b.x > MID) &&
+      !boxes.some(b => b.x < MID - 1 && b.x + b.width > MID + 1);
+
+    const overlay = el('svg', { 'aria-hidden': 'true' });
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:5';
+    o.stage.appendChild(overlay);
+    const defs = el('defs', {}, overlay);
+    const glintGrad = el('linearGradient', { id: p + 'glint', x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+    el('stop', { offset: 0, 'stop-color': '#fff', 'stop-opacity': 0 }, glintGrad);
+    el('stop', { offset: 0.5, 'stop-color': '#fffbe6', 'stop-opacity': 0.9 }, glintGrad);
+    el('stop', { offset: 1, 'stop-color': '#fff', 'stop-opacity': 0 }, glintGrad);
+    // the shells (gradient-filled outer shapes) bound the glint
+    const shellClip = el('clipPath', { id: p + 'shell', clipPathUnits: 'userSpaceOnUse' }, defs);
+    const shells = shapes.filter(s => (s.getAttribute('fill') || '').startsWith('url('));
+    (shells.length ? shells : shapes).forEach(s => shellClip.appendChild(stripIds(s.cloneNode(true))));
+    const halves = split ? [['L', -1, `M-999 -999 H${MID} V1999 H-999 Z`], ['R', 1, `M${MID} -999 H1999 V1999 H${MID} Z`]] : [['C', 0, null]];
+    for (const [k, , d] of halves) if (d) el('path', { d }, el('clipPath', { id: p + k, clipPathUnits: 'userSpaceOnUse' }, defs));
+
+    // each piece: an animated wrapper (stage pixels) around the robot-units copy
+    const pieces = halves.map(([k, side]) => {
+      const wrap = el('g', {}, overlay);
+      wrap.style.transformBox = 'view-box';
+      const units = el('g', {}, wrap);
+      const clip = el('g', side ? { 'clip-path': `url(#${p}${k})` } : {}, units);
+      const copy = stripIds(partG.cloneNode(true));
+      copy.removeAttribute('style');
+      clip.appendChild(copy);
+      const glint = el('path', {
+        d: `M${bbox.x - 34} ${bbox.y + bbox.height} L${bbox.x - 12} ${bbox.y} H${bbox.x + 4} L${bbox.x - 18} ${bbox.y + bbox.height} Z`,
+        fill: `url(#${p}glint)`, 'clip-path': `url(#${p}shell)`, opacity: 0,
+      }, clip);
+      return { wrap, units, glint, side };
+    });
+
+    // geometry, recomputed whenever the layout may have changed
+    let g;
+    function measure() {
+      const s = o.stage.getBoundingClientRect();
+      const m = o.robot.getScreenCTM();
+      const scale = Math.hypot(m.a, m.b);
+      const matrix = `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e - s.left} ${m.f - s.top})`;
+      const cx = m.a * (bbox.x + bbox.width / 2) + m.e - s.left;
+      const cy = m.d * (bbox.y + bbox.height / 2) + m.f - s.top;
+      const b = o.bench.getBoundingClientRect();
+      const bx = b.left - s.left + b.width / 2, by = b.top - s.top + b.height / 2;
+      const fit = Math.min(1, 0.86 * b.width / (bbox.width * scale), 0.8 * b.height / (bbox.height * scale));
+      g = { matrix, scale, cx, cy, bx, by, fit, pinch: split ? 9 * scale : 0 };
+      for (const pc of pieces) { pc.units.setAttribute('transform', matrix); pc.wrap.style.transformOrigin = `${cx}px ${cy}px`; }
+    }
+    // transform for a point along the flight: t = 0 on the bench, 1 landed
+    const at = (x, y, s, spread, side) => `translate(${x + side * spread}px, ${y}px) scale(${s})`;
+    function rest() {
+      measure();
+      for (const pc of pieces) pc.wrap.style.transform = at(g.bx - g.cx, g.by - g.cy, g.fit, -g.pinch * g.fit, pc.side);
+    }
+    rest();
+    const onResize = () => { if (!flying) rest(); };
+    let flying = false;
+    root.addEventListener('resize', onResize);
+
+    function outline() {
+      outlineG.animate([{ opacity: 0 }, { opacity: 0.95 }], { duration: 260, fill: 'forwards' });
+    }
+
+    async function fly(from) {
+      flying = true;
+      measure();
+      const x0 = g.bx - g.cx, y0 = g.by - g.cy;
+      // 1. glint from the key's seal to the workpiece, then across its bevels while it lifts
+      if (from) {
+        const spark = el('circle', { r: 5, fill: '#fffbe6' }, overlay);
+        spark.style.filter = `drop-shadow(0 0 6px ${o.accent})`;
+        await spark.animate([
+          { transform: `translate(${from.x}px, ${from.y}px)`, opacity: 1 },
+          { transform: `translate(${g.bx}px, ${g.by}px)`, opacity: 0.2 },
+        ], { duration: 160, easing: 'ease-in' }).finished;
+        spark.remove();
+      }
+      const lift = 14;
+      await Promise.all(pieces.flatMap(pc => [
+        pc.wrap.animate([
+          { transform: at(x0, y0, g.fit, -g.pinch * g.fit, pc.side) },
+          { transform: at(x0, y0 - lift, g.fit, -g.pinch * g.fit, pc.side) },
+        ], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished,
+        pc.glint.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 1, transform: `translateX(${bbox.width + 50}px)` }],
+          { duration: 260, easing: 'ease-in-out' }).finished,
+      ]));
+      // 2. arc to the robot; together until 80 %, then split, overshoot outward a touch and snap in
+      const ctrl = { x: (x0) / 2, y: Math.min(y0 - lift, 0) - Math.max(50, Math.hypot(x0, y0) * 0.35) };
+      const frames = side => {
+        const f = [];
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10 * 0.9, u = 1 - t;
+          const x = u * u * x0 + 2 * u * t * ctrl.x;
+          const y = u * u * (y0 - lift) + 2 * u * t * ctrl.y + t * t * -6;
+          const s = g.fit + (1 - g.fit) * Math.min(1, t / 0.8);
+          const spread = t < 0.8 ? -g.pinch : -g.pinch + (g.pinch + 2 * g.scale) * (t - 0.8) / 0.1;
+          f.push({ transform: at(x, y, s, spread, side), offset: i / 10 * 0.9 });
+        }
+        f.push({ transform: at(0, 0, 1, 0, side), offset: 1 });
+        return f;
+      };
+      await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side), { duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+      // 3. contact: the real part takes over, the outline goes, one flash
+      land(true);
+      flying = false;
+    }
+
+    function land(animated) {
+      partG.style.opacity = '';
+      overlay.style.display = 'none';
+      outlineG.getAnimations().forEach(a => a.cancel());
+      outlineG.setAttribute('opacity', '0');
+      if (animated) partG.animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: 260, easing: 'ease-out' });
+    }
+
+    function destroy() {
+      root.removeEventListener('resize', onResize);
+      overlay.remove(); outlineG.remove(); partG.style.opacity = '';
+    }
+
+    return { outline, fly, done: () => land(false), destroy, split };
+  }
+
+  root.SentaiInstall = { create };
+})(typeof window !== 'undefined' ? window : globalThis);

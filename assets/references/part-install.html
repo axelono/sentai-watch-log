@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Season complete · part install</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192320;color:#fff3d2;font:15px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{background:#8e2a25;display:inline-block;padding:8px 16px;margin:0 0 6px;font:bold italic 19px system-ui;text-transform:uppercase}
+.lede{color:#d8d0bd;line-height:1.5;margin:0 0 12px}
+.stage{position:relative;display:grid;grid-template-columns:2fr 3fr;gap:10px;align-items:end}
+.bench{position:relative;height:100%;min-height:300px;background:radial-gradient(ellipse at 50% 25%,#385249,#172a25);border:5px inset #817961;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px 8px 12px;gap:8px}
+.keywell{position:relative;width:52%;max-width:124px;aspect-ratio:240/545;perspective:600px}
+.keywell .key{position:absolute;inset:0;transform-origin:50% 75%}
+.keywell .key svg{position:absolute;inset:0;width:100%;height:100%}
+.keywell .after{opacity:0}
+.socket{width:62%;height:18px;margin-top:-26px;position:relative;z-index:2;background:linear-gradient(#8d8270,#5d5444);border:3px ridge #b9a57c;border-radius:5px}
+.tray{position:relative;width:100%;flex:0 0 34%;min-height:90px;border-top:3px solid #6d6553;background:repeating-linear-gradient(90deg,#26332f 0 14px,#2c3a35 14px 28px);border-radius:0 0 4px 4px}
+.lamp{position:absolute;right:8px;top:8px;width:13px;height:13px;border-radius:50%;background:#8e784c;box-shadow:inset 0 -2px 3px #0006}
+.hangar{border:4px ridge #c6af86;border-radius:8px;overflow:hidden;background:#000;line-height:0}
+.hangar svg{width:100%;height:auto;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0}
+button{background:#82302a;color:#fff;border:2px outset #d0a783;padding:10px 16px;font-weight:bold;cursor:pointer;min-height:44px}
+select{min-height:44px;font:inherit;padding:0 8px}
+label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+#state{font:bold 14px monospace;color:#e6d5b4}
+</style>
+<main>
+<h1>Season complete · part install</h1>
+<p class="lede">The workpiece on the bench is a copy of the robot's own part, so the piece you build all season is the piece that lands. Sequence (about 3 s): the key turns and its seal lights, an era-colour outline marks the landing point, a glint runs from the seal across the piece as it lifts, the piece arcs over (paired parts split left and right just before landing), snaps in as the outline disappears, the bench lamp pulses and settles green, and the key returns to the rack. Reduced motion goes straight to the installed part and green lamp.</p>
+<div class="controls">
+ <select id="season" aria-label="Season"></select>
+ <button id="play">Play season complete</button>
+ <label><input type="checkbox" id="rm"> Reduced motion</label>
+ <span id="state"></span>
+</div>
+<div class="stage" id="stage">
+ <div class="bench">
+  <div class="lamp" id="lamp"></div>
+  <div class="keywell"><div class="key" id="key"><div class="before" id="kb"></div><div class="after" id="ka"></div></div></div>
+  <div class="socket"></div>
+  <div class="tray" id="tray"></div>
+ </div>
+ <div class="hangar" id="hangar"></div>
+</div>
+</main>
+<script src="../../keys/vector-keys.js"></script>
+<script src="../../robot/vector-robot.js"></script>
+<script src="../../robot/hangar-bay.js"></script>
+<script src="../../robot/part-install.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const eraOf=n=>n<=9?'Showa':n<=39?'Heisei':'Reiwa';
+let seasons=[],job=null,running=false;
+function setup(){
+  if(job)job.destroy();
+  for(const a of document.getAnimations())a.cancel();
+  const i=+$('season').value, s=seasons[i], n=i+1, era=eraOf(n), accent=SentaiHangar.ERAS[era].accent;
+  $('kb').innerHTML=SentaiKeys.renderKey(s.id,'before',{label:s.name});
+  $('ka').innerHTML=SentaiKeys.renderKey(s.id,'after',{label:s.name});
+  $('hangar').innerHTML=SentaiHangar.scene(era,n,{label:`${era} Hangar`});
+  $('lamp').style.background='#8e784c';$('lamp').style.boxShadow='';
+  for(const k of ['ka','kb','key'])$(k).style.opacity='';
+  const robot=$('hangar').querySelector('svg[data-robot]');
+  job=SentaiInstall.create({stage:$('stage'),robot,part:n,bench:$('tray'),accent});
+  $('state').textContent=`${s.name} · ${SentaiRobot.parts[i].name} on the bench`;
+  return {s,n,accent,part:SentaiRobot.parts[i].name};
+}
+function sealPoint(){
+  const seal=$('ka').querySelector('[id$="socket"]')||$('ka');
+  const r=seal.getBoundingClientRect(),st=$('stage').getBoundingClientRect();
+  return {x:r.left-st.left+r.width/2,y:r.top-st.top+r.height/2};
+}
+async function play(){
+  if(running)return; running=true;
+  const {s,accent,part}=setup();
+  const reduce=$('rm').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const settle=()=>{$('lamp').style.background='#8fe7b0';$('ka').style.opacity=1;$('kb').style.opacity=0;$('state').textContent=`${part} installed · key back on the rack`;};
+  if(reduce){job.done();settle();$('key').style.opacity=0;running=false;return}
+  const o={fill:'forwards'};
+  // 0.0 s key turns in the socket
+  $('state').textContent='Turning…';
+  await $('key').animate([{transform:'rotateY(0)'},{transform:'rotateY(88deg)',filter:'brightness(.75)'},{transform:'rotateY(0)'}],{duration:700,easing:'ease-in-out'}).finished;
+  // 0.7 s seal lights (milestone enamel in), landing outline appears
+  $('state').textContent='Seal lit…';
+  $('ka').animate([{opacity:0},{opacity:1}],{duration:280,...o});
+  const seal=$('ka').querySelector('[id$="socket"]');
+  if(seal)seal.animate([{filter:'none'},{filter:`brightness(1.7) drop-shadow(0 0 6px ${accent})`},{filter:'brightness(1.2)'}],{duration:420,...o});
+  job.outline();
+  await new Promise(r=>setTimeout(r,300));
+  // 1.0 s glint, lift, flight, split, snap (about 1 s)
+  $('state').textContent=`Installing ${part}…`;
+  await job.fly(sealPoint());
+  // 2.0 s lamp pulses once and settles green; key returns to the rack
+  $('state').textContent=`${part} installed`;
+  $('lamp').animate([{background:'#8e784c'},{background:'#ffe589',boxShadow:'0 0 14px #ffc65c',offset:.45},{background:'#8fe7b0',boxShadow:'0 0 6px #8fe7b0'}],{duration:420,...o});
+  await new Promise(r=>setTimeout(r,380));
+  await $('key').animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-40px)',opacity:0}],{duration:480,easing:'ease-in',...o}).finished;
+  settle(); running=false;
+}
+fetch('../../data/sentai.json').then(r=>r.json()).then(d=>{
+  seasons=d.seasons.map(s=>({id:s.id,name:s.short||s.title}));
+  $('season').innerHTML=seasons.map((s,i)=>SentaiKeys.ids.includes(s.id)?`<option value="${i}">${i+1}. ${s.name} → ${SentaiRobot.parts[i].name}</option>`:'').join('');
+  $('season').value=seasons.findIndex(s=>s.id==='kakuranger');
+  setup();
+});
+$('season').onchange=setup;$('play').onclick=play;
+</script></html>
