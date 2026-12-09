@@ -25,6 +25,26 @@ Each season has a chunky enamel key that installs its assigned robot part. The r
 
 The watch log drives assembly and installation automatically. On each visit, compare the completed season IDs with those last seen in this browser, saved in `localStorage`. Play the key turn and part lock once for each newly completed season, then remember the current set. On a first visit or when storage is unavailable, show the current assembly directly. Track the sample and real logs separately so switching between them cannot trigger an installation. Browsing changes the selected details and highlight while the workbench continues to follow episode progress. In the sample, fourteen finished keys are on the rack and Kakuranger’s key is on the workbench beside the boot shells at 20 of 50 episodes.
 
+### Individual key designs
+
+Every key shares the same blade, so any key fits the HQ socket. Each season gets its own **bow** (the part you hold) with a raised detail, and two enamel colours:
+- **Base enamel** fills the bow.
+- **Second enamel** colours the detail. The detail starts as bare metal and takes on the second enamel at a season-specific story milestone.
+
+Approved designs (exact shapes and colours in `assets/references/key-studies.html`, the reference for the frontend):
+
+| Season | Bow and detail | Base enamel | Second enamel |
+|---|---|---|---|
+| Zyuranger | Serrated bow with three fossil ridges | Brick red `#AF4937` | Green `#68B583` |
+| Dairanger | Round bow with a coiled dragon groove | Jade `#277C70` | Gold `#F5C25A` |
+| Kakuranger | Angular guard with a four-point inset | Violet `#624C79` | Blue `#69BAFF` |
+
+The other 38 seasons keep the generic enamel key until their designs are approved.
+
+Open:
+- Which story milestone (and episode number) turns each season's detail to the second enamel. Once decided, this needs a new optional data field per season, added through DATA.md.
+- Designs for the remaining 38 keys.
+
 ### Active watch season
 
 Use the season marked `watching` for the roll-call screen and workbench, or the season marked `next` when there is no `watching` season. When `current.id` points to a mid-season special, the season marked `watching` stays active and the special appears in the specials progress. If neither a `watching` nor a `next` season exists, use the first unfinished season in broadcast order, or show the finished HQ state once all seasons are `done`.
@@ -41,7 +61,7 @@ The HQ keeps the same layout in all three eras. Its materials and lighting follo
 
 One original HQ robot grows across the full 41-season watch-through. Each season contributes one permanent addition. While watching the current season, its contribution assembles on the workbench as the watched episode count rises. Completing the season’s episodes installs that contribution on the robot and frees the workbench for the next season. The robot is complete at the end of Kiramager.
 
-Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. Axel approved the 41-part layout shown in the sample HQ. The season-to-part assignments follow the assembly list in `app.js`. Part colors, final robot art and the palette for individual keys remain open.
+Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. Axel approved the 41-part layout shown in the sample HQ. The season-to-part assignments follow the assembly list in `app.js`. Part colors and final robot art remain open; key designs are tracked under Individual key designs.
 
 The workbench shows assembly progress as `watched / episodes` when the episode total is known. If `episodes` is `null`, show the watched episode count on the roll-call screen and workbench and leave the assembly percentage and proportional visuals unset. A season marked `done` has its contribution installed. Specials have their own progress and do not affect the robot build. The robot art should depict an original design.
 
@@ -65,3 +85,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Axel approved the 41-part robot layout proposed by Codex (season-to-part assignments in `app.js`).
 - 2026-12-08: Axel approved the chunky enamel season keys. Each key installs its season’s robot part and returns to the rack when the season is complete.
 - 2026-12-08: Selected-part highlight made explicit after Axel found it nearly invisible in PR #8 (accent fill, other parts dimmed, robot scrolled into view on phones).
+- 2026-12-08: Axel approved the first three individual key designs (Zyuranger, Dairanger, Kakuranger): shared blade, season-specific bow, base and second enamel. Reference preview saved in `assets/references/`.
