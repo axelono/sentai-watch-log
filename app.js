@@ -204,14 +204,17 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   }
 
   async function playInstallations() {
-    for (const button of byId('keys').children) {
-      button.classList.toggle('awaiting', pending.some(s => s.id === button.value));
+    function setAwaiting(season, awaiting) {
+      const button = byId('keys').children[seasons.indexOf(season)];
+      button.classList.toggle('awaiting', awaiting);
+      button.querySelector('small').textContent = awaiting ? 'Installing…' : labels.done;
     }
+    for (const season of pending) setAwaiting(season, true);
     while (pending.length) {
       const season = pending[0];
       renderSocket(season);
       byId('part').textContent = 'Installing ' + assemblies[seasons.indexOf(season)][0];
-      byId('assembly').hidden = true;
+      byId('assembly').classList.add('installing');
       await byId('socket').firstChild.animate(
         [{ transform: 'rotate(0deg)' }, { transform: 'rotate(65deg)' }],
         { duration: 420, fill: 'forwards' }
@@ -226,17 +229,17 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
         }
         requestAnimationFrame(frame);
       });
-      byId('keys').children[seasons.indexOf(season)].classList.remove('awaiting');
+      setAwaiting(season, false);
       pending.shift();
       if (!rememberInstalled(completed.filter(s => !pending.includes(s)))) {
+        for (const remaining of pending) setAwaiting(remaining, false);
         pending.length = 0;
-        for (const button of byId('keys').children) button.classList.remove('awaiting');
       }
       lockProgress = 0;
       drawRobot(seasons, active, selected, pending);
     }
     renderSocket(active?.status === 'watching' ? active : null);
-    byId('assembly').hidden = false;
+    byId('assembly').classList.remove('installing');
     byId('part').textContent = active ? assemblies[seasons.indexOf(active)][0] : 'Robot online';
   }
 
