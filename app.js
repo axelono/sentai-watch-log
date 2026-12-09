@@ -1,22 +1,157 @@
-// Placeholder: loads the data file and lists the seasons.
-fetch('data/sentai.json')
-  .then(r => r.json())
-  .then(data => {
-    const all = data.seasons.concat(data.specials || []);
-    const cur = all.find(s => s.id === data.current.id);
-    document.getElementById('current').textContent = cur
-      ? `Now: ${cur.title}` + (cur.watched !== undefined ? `, ${cur.watched} episodes watched` : '')
-      : `Now: ${data.current.id}`;
-    const list = document.getElementById('seasons');
-    for (const s of data.seasons) {
-      const li = document.createElement('li');
-      const eps = s.episodes ? `${s.watched}/${s.episodes}` : `${s.watched} eps`;
-      li.textContent = `${s.title} (${s.year}, ${s.era}): ${s.status}, ${eps}`;
-      li.className = s.status;
-      list.appendChild(li);
+const byId = id => document.getElementById(id);
+const labels = { planned: 'Unwatched', next: 'Unwatched', watching: 'In progress', done: 'Complete' };
+
+// Coordinates describe one side of the original assembly drawing, mirrored at x = 0.
+// Each broadcast-order season installs one layer, from the frame through the final lights.
+const assemblies = [
+  ['Spine', '0,58 10,62 8,115 0,122'],
+  ['Hip frame', '0,113 26,108 30,124 14,136 0,128'],
+  ['Leg frame', '15,129 29,124 36,194 22,196'],
+  ['Foot frame', '22,192 38,189 48,205 17,205'],
+  ['Chest frame', '0,56 36,51 43,66 24,93 0,101'],
+  ['Shoulder joint', '34,51 49,49 56,62 45,75 34,69'],
+  ['Arm frame', '46,68 56,65 65,111 55,118'],
+  ['Hand frame', '54,116 66,109 71,125 60,135 52,129'],
+  ['Head frame', '0,25 14,30 13,47 5,56 0,55'],
+  ['Chest plating', '0,61 31,55 30,71 8,81 0,77'],
+  ['Shoulder shells', '34,50 54,43 66,60 48,66'],
+  ['Hip guards', '4,104 23,98 32,125 13,123'],
+  ['Thigh guards', '16,131 30,128 34,152 22,157'],
+  ['Shin plates', '19,162 35,154 42,189 25,194'],
+  ['Boot shells', '22,193 39,187 52,202 47,206 17,204'],
+  ['Forearm guards', '50,87 64,80 72,108 54,117'],
+  ['Helmet shell', '0,21 15,28 17,42 10,46 8,34 0,32'],
+  ['Core casing', '0,78 14,73 12,88 0,94'],
+  ['Collar', '0,54 12,48 25,52 17,57'],
+  ['Knee caps', '19,154 29,148 38,156 30,166 21,163'],
+  ['Waist belt', '0,99 19,94 22,103 0,109'],
+  ['Chest vents', '14,63 28,59 23,68 13,71'],
+  ['Thruster pack', '56,47 65,38 70,65 62,78'],
+  ['Heel jets', '38,179 46,176 48,189 41,192'],
+  ['Wrist cuffs', '54,109 71,101 73,109 56,117'],
+  ['Face guard', '0,41 10,38 9,48 0,53'],
+  ['Crown fins', '3,27 19,13 14,31 6,35'],
+  ['Sensors', '1,34 13,31 10,37 2,39'],
+  ['Shoulder trim', '38,50 54,46 59,51 43,55'],
+  ['Chest crest', '0,63 16,58 10,66 0,72'],
+  ['Elbow caps', '48,80 59,75 64,83 53,89'],
+  ['Hip trim', '15,107 23,104 26,114 19,112'],
+  ['Shin rails', '24,169 30,165 36,186 30,187'],
+  ['Boot trim', '23,197 39,193 42,197 22,201'],
+  ['Knuckle plates', '58,120 68,114 69,121 61,126'],
+  ['Aerials', '15,30 22,16 19,37 15,40'],
+  ['Core lens', '0,81 8,78 7,85 0,89'],
+  ['Gauntlet stripes', '55,92 64,88 66,92 57,97'],
+  ['Chest markings', '18,75 30,68 24,77 15,81'],
+  ['Helmet finish', '0,23 6,25 3,31 0,32'],
+  ['Ignition lights', '0,82 4,80 4,84 0,86']
+];
+
+function drawRobot(seasons) {
+  const canvas = byId('robot');
+  const ctx = canvas.getContext('2d');
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  const installed = seasons.filter(s => s.status === 'done').length;
+  byId('installed').textContent = installed + ' / ' + seasons.length + ' installed';
+  canvas.setAttribute('aria-label', 'HQ robot assembly drawing, ' + installed + ' contributions installed');
+  ctx.setTransform(2, 0, 0, 2, 340, 0);
+  for (const [index, [, outline]] of assemblies.entries()) {
+    const built = seasons[index]?.status === 'done';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      outline.split(' ').forEach((point, i) => {
+        const [x, y] = point.split(',').map(Number);
+        if (i === 0) ctx.moveTo(x * side, y);
+        else ctx.lineTo(x * side, y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = built ? ['#778f91', '#a6b6ac', accent][index % 3] : 'rgba(128,158,159,0.055)';
+      ctx.fill();
+      ctx.lineWidth = built ? 1.2 : 0.65;
+      ctx.strokeStyle = built ? '#eeeee1' : '#88a4a5';
+      ctx.stroke();
     }
-  })
-  .catch(err => {
-    document.getElementById('current').textContent = 'Could not load data/sentai.json';
-    console.error(err);
+  }
+}
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function episodeText(season) {
+  return season.episodes == null ? season.watched + ' episodes watched' :
+    season.watched + ' / ' + season.episodes + ' episodes watched';
+}
+
+function showProgress(id, season) {
+  const area = byId(id);
+  area.textContent = episodeText(season);
+  if (season.episodes > 0) {
+    const progress = document.createElement('progress');
+    progress.max = season.episodes;
+    progress.value = season.watched;
+    progress.setAttribute('aria-label', id === 'assembly' ? 'Workbench assembly' : 'Season episodes');
+    area.append(progress);
+  }
+}
+
+function showHQ({seasons, specials = [], current, rankings = []}) {
+  const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
+    ?? seasons.find(s => s.status !== 'done');
+  const era = active?.era ?? 'Reiwa';
+  document.documentElement.dataset.era = era;
+  byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
+  byId('active').textContent = active?.title ?? 'Watch-through complete';
+  if (active) {
+    byId('part').textContent = assemblies[seasons.indexOf(active)][0];
+    showProgress('episodes', active);
+    showProgress('assembly', active);
+  } else {
+    byId('part').textContent = 'Robot online';
+  }
+  const currentSpecial = specials.find(s => s.id === current?.id);
+  const done = specials.filter(s => s.status === 'done').length;
+  byId('specials').textContent = 'Specials · ' + done + ' / ' + specials.length + ' complete'
+    + (currentSpecial ? ' · Current: ' + currentSpecial.title : '');
+  drawRobot(seasons);
+
+  function select(season) {
+    for (const button of byId('keys').children) {
+      button.setAttribute('aria-pressed', String(button.value === season.id));
+    }
+    const details = byId('details');
+    details.replaceChildren(element('h3', season.title), element('p', [season.year, season.era, labels[season.status]].join(' · ')),
+      element('p', episodeText(season)));
+    const rank = rankings.indexOf(season.id);
+    if (rank >= 0) details.append(element('p', 'Rank #' + (rank + 1)));
+    if (season.rating != null) details.append(element('p', 'Rating · ' + season.rating));
+    details.append(element('h4', 'Specials'));
+    const related = specials.filter(s => s.after === season.id);
+    if (!related.length) details.append(element('p', 'No specials logged for this season.'));
+    else {
+      const list = document.createElement('ul');
+      for (const s of related) {
+        const placement = s.after_episode == null ? 'After season' : 'After episode ' + s.after_episode;
+        list.append(element('li', [s.title, placement, labels[s.status]].join(' · ')));
+      }
+      details.append(list);
+    }
+  }
+  seasons.forEach((s, i) => {
+    const button = document.createElement('button');
+    button.value = s.id;
+    button.append(element('b', String(i + 1).padStart(2, '0')), element('span', s.title), element('small', labels[s.status]));
+    button.addEventListener('click', () => select(s));
+    byId('keys').append(button);
   });
+  select(active ?? seasons[seasons.length - 1]);
+  byId('loading').hidden = true;
+  byId('hq').hidden = false;
+}
+
+fetch('data/sentai.json').then(response => {
+  if (!response.ok) throw new Error('Watch log unavailable');
+  return response.json();
+}).then(showHQ).catch(() => { byId('loading').textContent = 'Could not load the watch log. Refresh to try again.'; });
