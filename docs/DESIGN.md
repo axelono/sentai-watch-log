@@ -31,7 +31,7 @@ The HQ keeps the same layout in all three eras. Its materials and lighting follo
 
 One original HQ robot grows across the full 41-season watch-through. Each season contributes one permanent addition. While watching the current season, its contribution assembles on the workbench as the watched episode count rises. Completing the season’s episodes installs that contribution on the robot and frees the workbench for the next season. The robot is complete at the end of Kiramager.
 
-Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. The specific contribution for each season and the final art are open design details.
+Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. Axel approved the 41-part layout shown in the sample HQ. The season-to-part assignments follow the assembly list in `app.js`. Part colors, final robot art and key styling remain open.
 
 The workbench shows assembly progress as `watched / episodes` when the episode total is known. If `episodes` is `null`, show the watched episode count on the roll-call screen and workbench and leave the assembly percentage and proportional visuals unset. A season marked `done` has its contribution installed. Specials have their own progress and do not affect the robot build. The robot art should depict an original design.
 
@@ -52,3 +52,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Schema documented in `docs/DATA.md`; pull requests for schema changes and big redesigns (proposed by ChatGPT).
 - 2026-12-08: ChatGPT writes through Codex (`codex/` branches, PRs); write access verified with PR #2.
 - 2026-12-08: HQ v1 uses a roll-call progress screen, a season key rack, and a Hangar with one original robot built across 41 seasons. The HQ’s materials and lighting follow the active watch era.
+- 2026-12-08: Axel approved the 41-part robot layout proposed by Codex (season-to-part assignments in `app.js`).
