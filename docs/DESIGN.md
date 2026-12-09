@@ -21,6 +21,12 @@ The HQ should feel like a colorful Sentai command console from the first visit. 
 
 Place the roll-call display on the left, the Hangar on the right, the workbench directly beneath the robot and the key rack across the foreground. In the sample, the viewer can follow Kakuranger’s empty slot up to its key beside the boot shells, while Dairanger’s selected key picks out the installed shin plates. Keep labels and progress readable as live interface elements. Use the season key studies for the individual key shapes.
 
+**Mood reference:** `assets/references/hq-console-mockup.png` (AI-generated image, Axel). Use it for palette, layout and feel, not as a pixel spec.
+- Take: ivory console frame with red title plates and screw details; green roll-call screen with a segmented progress bar and large numbers; banks of ranger-coloured lamps; large framed key slots in the rack with a coloured glow on the selected and active keys; the key standing in the workbench socket next to its part; an "installed" plate on the Hangar.
+- Don't take: the photoreal hangar (scaffolding, lighting, mountain windows) or 3D-rendered keys, robot and parts. The page stays flat, readable at phone width and fast to load; a simplified illustrated hangar backdrop can come later.
+- Key artwork comes from the approved key study, not from this image (its Zyuranger key, for example, differs from the approved design).
+- The image shows three rack slots; the real rack holds 41, so slot size has to work with scrolling.
+
 ### Season keys and the workbench
 
 Each season has a chunky enamel key that installs its assigned robot part. The rack is a dark metal rail. Each slot is engraved with the season’s short name (`short ?? title`). Phones show the rack as a compact strip of selectable keys with the same engravings and status labels. Every slot remains selectable, including an empty one.
@@ -97,3 +103,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Milestone details (Axel): counts from the first episode fighting as part of the team; extra heroes count; seasons without one use a different milestone.
 - 2026-12-08: Claude's alternative key study added for comparison; next step is a mixed design with ChatGPT (Axel).
 - 2026-12-09: Axel chose the colorful command-console direction for the HQ desktop template.
+- 2026-12-09: Console mockup image saved as a mood reference (palette, layout, feel), not a spec.
