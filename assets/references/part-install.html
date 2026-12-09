@@ -20,18 +20,23 @@ button{background:#82302a;color:#fff;border:2px outset #d0a783;padding:10px 16px
 select{min-height:44px;font:inherit;padding:0 8px}
 label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 #state{font:bold 14px monospace;color:#e6d5b4}
+button:disabled{opacity:.65;cursor:default}
+.rack-slot{position:absolute;top:7px;left:7px;display:grid;justify-items:center;padding:3px 6px;background:#192721;border:2px inset #938571;font:10px monospace;color:#e5d8b7}
+.rack-slot svg{display:block;width:19px;height:44px}.rack-slot.complete{border-color:#b9cf99}
+.keywell{z-index:1}
 </style>
 <main>
 <h1>Season complete · part install</h1>
 <p class="lede">The workpiece on the bench is a copy of the robot's own part, so the piece you build all season is the piece that lands. Sequence (about 3 s): the key turns and its seal lights, an era-colour outline marks the landing point, a glint runs from the seal across the piece as it lifts, the piece arcs over (paired parts split left and right just before landing), snaps in as the outline disappears, the bench lamp pulses and settles green, and the key returns to the rack. Reduced motion goes straight to the installed part and green lamp.</p>
 <div class="controls">
  <select id="season" aria-label="Season"></select>
- <button id="play">Play season complete</button>
+ <button id="play" disabled>Play season complete</button>
  <label><input type="checkbox" id="rm"> Reduced motion</label>
- <span id="state"></span>
+ <span id="state" role="status"></span>
 </div>
 <div class="stage" id="stage">
  <div class="bench">
+  <div class="rack-slot" id="rack"><div id="rackKey"></div>Rack</div>
   <div class="lamp" id="lamp"></div>
   <div class="keywell"><div class="key" id="key"><div class="before" id="kb"></div><div class="after" id="ka"></div></div></div>
   <div class="socket"></div>
@@ -50,8 +55,10 @@ const eraOf=n=>n<=9?'Showa':n<=39?'Heisei':'Reiwa';
 let seasons=[],job=null,running=false;
 function setup(){
   if(job)job.destroy();
-  for(const a of document.getAnimations())a.cancel();
+  for(const a of $('stage').getAnimations({subtree:true}))a.cancel();
   const i=+$('season').value, s=seasons[i], n=i+1, era=eraOf(n), accent=SentaiHangar.ERAS[era].accent;
+  $('rackKey').innerHTML=SentaiKeys.renderKey(s.id,'empty',{label:s.name+' rack slot'});
+  $('rack').classList.remove('complete');
   $('kb').innerHTML=SentaiKeys.renderKey(s.id,'before',{label:s.name});
   $('ka').innerHTML=SentaiKeys.renderKey(s.id,'after',{label:s.name});
   $('hangar').innerHTML=SentaiHangar.scene(era,n,{label:`${era} Hangar`});
@@ -68,37 +75,57 @@ function sealPoint(){
   return {x:r.left-st.left+r.width/2,y:r.top-st.top+r.height/2};
 }
 async function play(){
-  if(running)return; running=true;
-  const {s,accent,part}=setup();
-  const reduce=$('rm').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const settle=()=>{$('lamp').style.background='#8fe7b0';$('ka').style.opacity=1;$('kb').style.opacity=0;$('state').textContent=`${part} installed · key back on the rack`;};
-  if(reduce){job.done();settle();$('key').style.opacity=0;running=false;return}
-  const o={fill:'forwards'};
-  // 0.0 s key turns in the socket
-  $('state').textContent='Turning…';
-  await $('key').animate([{transform:'rotateY(0)'},{transform:'rotateY(88deg)',filter:'brightness(.75)'},{transform:'rotateY(0)'}],{duration:700,easing:'ease-in-out'}).finished;
-  // 0.7 s seal lights (milestone enamel in), landing outline appears
-  $('state').textContent='Seal lit…';
-  $('ka').animate([{opacity:0},{opacity:1}],{duration:280,...o});
-  const seal=$('ka').querySelector('[id$="socket"]');
-  if(seal)seal.animate([{filter:'none'},{filter:`brightness(1.7) drop-shadow(0 0 6px ${accent})`},{filter:'brightness(1.2)'}],{duration:420,...o});
-  job.outline();
-  await new Promise(r=>setTimeout(r,300));
-  // 1.0 s glint, lift, flight, split, snap (about 1 s)
-  $('state').textContent=`Installing ${part}…`;
-  await job.fly(sealPoint());
-  // 2.0 s lamp pulses once and settles green; key returns to the rack
-  $('state').textContent=`${part} installed`;
-  $('lamp').animate([{background:'#8e784c'},{background:'#ffe589',boxShadow:'0 0 14px #ffc65c',offset:.45},{background:'#8fe7b0',boxShadow:'0 0 6px #8fe7b0'}],{duration:420,...o});
-  await new Promise(r=>setTimeout(r,380));
-  await $('key').animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-40px)',opacity:0}],{duration:480,easing:'ease-in',...o}).finished;
-  settle(); running=false;
+  if(running || !seasons.length)return;
+  running=true;
+  $('season').disabled=$('play').disabled=$('rm').disabled=true;
+  try {
+    const {s,accent,part}=setup();
+    const reduce=$('rm').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const settle=()=>{
+      $('rackKey').innerHTML=SentaiKeys.renderKey(s.id,'after',{label:s.name+' completed key'});
+      $('rack').classList.add('complete');
+      $('key').style.opacity=0;$('lamp').style.background='#8fe7b0';$('ka').style.opacity=1;$('kb').style.opacity=0;$('state').textContent=`${part} installed · key back on the rack`;};
+    if(reduce){job.done();settle();return}
+    const o={fill:'forwards'};
+    // 0.0 s key turns in the socket
+    $('state').textContent='Turning…';
+    await $('key').animate([{transform:'rotateY(0)'},{transform:'rotateY(88deg)',filter:'brightness(.75)'},{transform:'rotateY(0)'}],{duration:700,easing:'ease-in-out'}).finished;
+    // 0.7 s seal lights (milestone enamel in), landing outline appears
+    $('state').textContent='Seal lit…';
+    $('ka').animate([{opacity:0},{opacity:1}],{duration:280,...o});
+    const seal=$('ka').querySelector('[id$="socket"]');
+    if(seal)seal.animate([{filter:'none'},{filter:`brightness(1.7) drop-shadow(0 0 6px ${accent})`},{filter:'brightness(1.2)'}],{duration:420,...o});
+    job.outline();
+    await new Promise(r=>setTimeout(r,300));
+    // 1.0 s glint, lift, flight, split, snap (about 1 s)
+    $('state').textContent=`Installing ${part}…`;
+    await job.fly(sealPoint());
+    // 2.0 s lamp pulses once and settles green; key returns to the rack
+    $('state').textContent=`${part} installed`;
+    $('lamp').animate([{background:'#8e784c'},{background:'#ffe589',boxShadow:'0 0 14px #ffc65c',offset:.45},{background:'#8fe7b0',boxShadow:'0 0 6px #8fe7b0'}],{duration:420,...o});
+    await new Promise(r=>setTimeout(r,380));
+    const home=$('rackKey').getBoundingClientRect();
+    const key=$('key').getBoundingClientRect();
+    const dx=home.left+home.width/2-key.left-key.width/2;
+    const dy=home.top+home.height/2-key.top-key.height/2;
+    $('key').style.transformOrigin='center';
+    await $('key').animate([
+      {transform:'translate(0,0) scale(1)'},
+      {transform:'translate(0,-18px) scale(.9)',offset:.22},
+      {transform:`translate(${dx}px,${dy}px) scale(${home.width/key.width})`},
+    ],{duration:480,easing:'ease-in-out'}).finished;
+    settle();
+  } finally {
+    running=false;
+    $('season').disabled=$('play').disabled=$('rm').disabled=false;
+  }
 }
 fetch('../../data/sentai.json').then(r=>r.json()).then(d=>{
   seasons=d.seasons.map(s=>({id:s.id,name:s.short||s.title}));
   $('season').innerHTML=seasons.map((s,i)=>SentaiKeys.ids.includes(s.id)?`<option value="${i}">${i+1}. ${s.name} → ${SentaiRobot.parts[i].name}</option>`:'').join('');
   $('season').value=seasons.findIndex(s=>s.id==='kakuranger');
   setup();
+  $('play').disabled=false;
 });
 $('season').onchange=setup;$('play').onclick=play;
 </script></html>
