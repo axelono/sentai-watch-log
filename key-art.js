@@ -78,7 +78,9 @@ function keyShape(season, index, state) {
     return canvas;
   }
 
-  const revealed = Number.isInteger(season.enamel_episode) && season.watched >= season.enamel_episode;
+  // A finished season has necessarily passed its milestone, even if enamel_episode isn't set yet.
+  const revealed = season.status === 'done' ||
+    (Number.isInteger(season.enamel_episode) && season.watched >= season.enamel_episode);
   if (season.id === 'kakuranger') paint('M76 12 L92 28 L76 28 Z', '#dacb9e', '#474039', 1.2);
   ctx.save();
   if (season.id === 'dairanger') {
