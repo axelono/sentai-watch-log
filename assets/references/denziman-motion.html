@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Denziman · Install study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#192320;color:#fff3d2;font:16px "Arial",sans-serif}
+main{width:min(94vw,460px);background:#e6d5b4;border:4px ridge #c6af86;padding:14px;border-radius:16px}
+h1,h2{background:#8e2a25;color:#fff3d2;padding:8px 15px;margin:0;width:fit-content;letter-spacing:.05em;font:bold italic 19px Arial;text-transform:uppercase;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%,0 10px)}
+.bay,.rail{border:5px inset #817961;background:#20382f}
+.bay{height:218px;display:flex;align-items:end;justify-content:space-evenly;padding:12px 0;background:radial-gradient(ellipse at top,#385249,#172a25)}
+.key{width:76px;height:172px;background:center/100% 100% url(denziman-motion.webp);clip-path:polygon(22% 0,80% 0,100% 10%,100% 42%,81% 52%,66% 52%,66% 100%,30% 100%,30% 95%,18% 95%,18% 90%,30% 90%,30% 85%,18% 85%,18% 80%,30% 80%,30% 75%,18% 75%,18% 69%,30% 69%,30% 52%,21% 52%,0 42%,0 10%)}
+.socket{width:106px;position:relative;display:grid;justify-items:center}
+.socket:after{content:"";position:absolute;bottom:-4px;width:100%;height:13px;border:3px ridge #ad986f;background:#665b47;border-radius:4px}
+.socket .key{transform-origin:50% 100%}
+.socket .key:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,#fff5cbae 49%,transparent 60%);background-size:300% 100%;background-position:100% 0;opacity:0}
+.mount{text-align:center;color:#e1d7c5;font:bold 14px monospace}
+svg{display:block;width:68px;height:114px;margin:0 auto 8px}
+.lower{margin-top:12px}.rail{display:flex;align-items:center;gap:14px;padding:10px 14px}
+.slot{width:112px;height:48px;background:#162620;border:2px inset #6d7365;display:grid;place-items:center}
+.slot .key{grid-area:1/1;width:40px;height:94px;transform:rotate(-90deg);align-self:start;margin-top:-25px;opacity:0}
+footer{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#322f26;margin-top:14px}
+button{background:#82302a;color:white;border:2px outset #d0a783;padding:9px 13px;font-weight:bold;cursor:pointer}
+.lamp{display:inline-block;border-radius:50%;width:10px;height:10px;background:#8e784c;margin-right:7px}
+.installed .socket .key{opacity:0}.installed .slot .key{opacity:1}.installed .lamp{background:#8fe7b0}
+.playing .socket .key{animation:turn .9s both}.playing .socket .key:after{animation:glint .45s}
+.playing .part{animation:lock .9s both}.playing .lamp{animation:flash .9s both}.playing .slot .key{animation:rack .9s both}
+@keyframes turn{0%,12%{transform:scaleX(1)}43%,58%{transform:scaleX(.32)}72%{transform:scaleX(.85);opacity:1}100%{transform:translateY(-14px);opacity:0}}
+@keyframes glint{15%{opacity:0}40%{opacity:.8}100%{opacity:0;background-position:0 0}}
+@keyframes lock{0%,42%{transform:translate(-9px,-8px)}63%{transform:translate(1px,1px)}75%,100%{transform:none}}
+@keyframes flash{0%,50%{background:#8e784c}60%{background:#ffe589;box-shadow:0 0 8px #ffc65c}100%{background:#8fe7b0}}
+@keyframes rack{0%,78%{opacity:0}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important}}
+</style>
+<main>
+<h1>Denziman · Workbench</h1>
+<div class="bay"><div class="socket"><div class="key"></div></div>
+<div class="mount"><svg viewBox="0 0 56 94" aria-hidden="true"><rect x="7" y="5" width="42" height="84" rx="6" fill="#182722" stroke="#879a85"/><path class="part" d="M28 13 40 18 38 73 28 81 18 73 16 18Z" fill="#7e9c95" stroke="#d3ddd0" stroke-width="2"/></svg>Spine</div></div>
+<section class="lower"><h2>Season key rack</h2><div class="rail"><div class="slot"><div class="key"></div></div>Denziman</div></section>
+<footer><span role="status"><i class="lamp"></i><span id="state">Ready to install</span></span><button type="button">Play install</button></footer>
+</main>
+<script>
+const panel = document.querySelector('main');
+const button = document.querySelector('button');
+const state = document.querySelector('#state');
+function finish() {
+  panel.className = 'installed';
+  state.textContent = 'Spine installed';
+  button.textContent = 'Replay install';
+  button.disabled = false;
+}
+button.onclick = () => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+  panel.className = 'playing';
+  state.textContent = 'Installing…';
+  button.disabled = true;
+  setTimeout(finish, 900);
+};
+</script>
+</html>
