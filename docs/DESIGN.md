@@ -90,3 +90,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Second-enamel milestone = the season's extra warrior arriving (Axel). Field `enamel_episode` added to the data schema; episodes filled in per season.
 - 2026-12-08: Milestone details (Axel): counts from the first episode fighting as part of the team; extra heroes count; seasons without one use a different milestone.
 - 2026-12-08: Claude's alternative key study added for comparison; next step is a mixed design with ChatGPT (Axel).
+- 2026-12-08: Specials stay in story order after their season (Axel), not release order; Kamen Rider-led crossovers left out since Axel has seen them.
