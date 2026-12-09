@@ -76,8 +76,8 @@
       clip.appendChild(copy);
       const glint = el('path', {
         d: `M${bbox.x - 34} ${bbox.y + bbox.height} L${bbox.x - 12} ${bbox.y} H${bbox.x + 4} L${bbox.x - 18} ${bbox.y + bbox.height} Z`,
-        fill: `url(#${p}glint)`, 'clip-path': `url(#${p}shell)`, opacity: 0,
-      }, clip);
+        fill: `url(#${p}glint)`, opacity: 0,
+      }, el('g', { 'clip-path': `url(#${p}shell)` }, clip));
       return { wrap, units, glint, side };
     });
 
@@ -136,6 +136,18 @@
       ]));
       // 2. arc to the robot; together until 80 %, then split, overshoot outward a touch and snap in
       const ctrl = { x: (x0) / 2, y: Math.min(y0 - lift, 0) - Math.max(50, Math.hypot(x0, y0) * 0.35) };
+      // Draw an enamel-coloured wake along the same quadratic used by the workpiece.
+      const wake = el('path', {
+        d: `M${g.bx} ${g.by - lift} Q${g.cx + ctrl.x} ${g.cy + ctrl.y} ${g.cx} ${g.cy - 6}`,
+        fill: 'none', stroke: o.accent, 'stroke-width': 2.5, 'stroke-linecap': 'round',
+        pathLength: 1, 'stroke-dasharray': '0.22 1.3',
+      });
+      overlay.insertBefore(wake, pieces[0].wrap);
+      wake.animate([
+        {strokeDashoffset: '.22', opacity: 0},
+        {strokeDashoffset: '0', opacity: .85, offset: .18},
+        {strokeDashoffset: '-1', opacity: 0},
+      ], {duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards'});
       const frames = side => {
         const f = [];
         for (let i = 0; i <= 10; i++) {
@@ -160,7 +172,21 @@
       overlay.style.display = 'none';
       outlineG.getAnimations().forEach(a => a.cancel());
       outlineG.setAttribute('opacity', '0');
-      if (animated) partG.animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: 260, easing: 'ease-out' });
+      if (animated) {
+        // A single expanding ring at each actual contact point, behind the enamel.
+        const impacts = el('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+        partG.parentNode.insertBefore(impacts, partG);
+        for (const pc of pieces) {
+          const cx = bbox.x + bbox.width * (0.5 + pc.side * 0.25);
+          const cy = bbox.y + bbox.height / 2;
+          const ring = el('circle', {cx, cy, r: 16, fill: 'none', stroke: o.accent, 'stroke-width': 3}, impacts);
+          ring.style.transformOrigin = `${cx}px ${cy}px`;
+          ring.animate([{transform:'scale(.4)', opacity:.95}, {transform:'scale(2.1)', opacity:0}],
+            {duration:360, easing:'ease-out', fill:'forwards'}).finished.then(() => ring.remove(), () => ring.remove())
+            .finally(() => { if (!impacts.childElementCount) impacts.remove(); });
+        }
+        partG.animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: 260, easing: 'ease-out' });
+      }
     }
 
     function destroy() {

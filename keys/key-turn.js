@@ -3,7 +3,7 @@
 // (frame, lines, emblem, marks, socket, socket-core, glint), so new keys get it for free.
 //
 //   const turn = SentaiKeyTurn.mount(holder, seasonId, { label, accent });
-//   await turn.play({ onSeal })   // seat, 3D turn with metal edge, seal lights, lines charge,
+//   await turn.play({ onSeal, seat })   // seat (unless seat: false), 3D turn with metal edge, seal lights, lines charge,
 //                                 // enamel floods out from the seal, marks pop, glint sweeps the bow
 //   turn.finish()                 // final state without motion
 //   turn.sealPoint(stage)         // {x, y} of the seal in the stage's pixels (start of the part glint)
@@ -61,11 +61,12 @@
     async function play(cb) {
       cb = cb || {};
       const edge = holder.querySelector('.kt-edge');
-      // seat: a short push into the socket
-      await key.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6%)' }, { transform: 'translateY(4%)' }],
+      // seat: a short push into the socket (skip when the page seats the key itself)
+      const seated = cb.seat !== false;
+      if (seated) await key.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6%)' }, { transform: 'translateY(4%)' }],
         { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished;
       // turn: 3D quarter turn and back, the metal edge shows mid-turn
-      const t = 'translateY(4%)';
+      const t = seated ? 'translateY(4%)' : 'translateY(0)';
       const turn = key.animate([{ transform: `${t} rotateY(0)` }, { transform: `${t} rotateY(86deg)`, filter: 'brightness(.75)' }, { transform: `${t} rotateY(0)` }],
         { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
       edge.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: 620, easing: 'ease-in-out' });
