@@ -9,7 +9,7 @@ const keys=[
 ];
 const hybrid = {
  Zyuranger: {bow:'M24 52 A39 39 0 0 1 50 16 L55 20 L63 12 L70 19 L79 15 L81 22 Q100 30 103 50 Q105 72 84 85 Q61 98 39 82 Q24 71 24 52 Z',note:'A round fossil medallion with a chipped crown and three raised ridges.'},
- Dairanger: {bow:'M62 5 Q66 5 75 25 L105 30 L90 54 L93 86 L64 78 L36 91 L36 62 L16 40 L46 30 Z',points:[[62,19],[91,34],[84,74],[42,77],[29,42]],note:'Five softened star points frame the coiled dragon and its central gem.'},
+ Dairanger: {bow:'M62 5 Q66 5 75 25 L105 30 L90 54 L93 86 L64 78 L36 91 L36 62 L16 40 L46 30 Z',points:[[62,24],[86,37],[81,70],[44,73],[37,43]],note:'Five softened star points frame the coiled dragon and its central gem.'},
  Kakuranger: {bow:'M35 9 L76 9 L95 28 L95 78 L83 94 L32 94 L26 82 L26 24 Z',points:[[37,27],[41,37],[38,48],[40,60],[38,72]],note:'A folded metal charm carries five brush cuts down its margin and a four-point seal on its face.'}
 };
 const shapePicker=document.querySelector('#shape');
@@ -28,7 +28,26 @@ function draw(canvas,k){
  if(shapePicker.value==='hybrid' && k.name==='Kakuranger'){
    shape('M76 12 L92 28 L76 28 Z',metal('#fff0cd','#b5aa90','#80755e'),'#403b34',1.2);
  }
+ const starBow = shapePicker.value === 'hybrid' && k.name === 'Dairanger';
+ c.save();
+ if (starBow) {
+   // Fit the coil and its gem inside the star's narrow waist.
+   c.translate(63,52);
+   c.scale(.70,.70);
+   c.translate(-65,-53);
+ }
  shape(k.mark,second.checked?k.accent:metal('#9a9b90','#666d64','#484e49'),'#242a26',1);
+ const socket = k.name==='Zyuranger' ? 'M72 64 L76 66 L77 60 L80 65 L84 62 L83 68 L79 73 L74 70 Z'
+   : k.name==='Dairanger' ? 'M69 59 A5 5 0 1 1 59 59 A5 5 0 1 1 69 59 Z'
+   : 'M59 48 L70 48 L69 59 L58 59 Z';
+ if(second.checked){
+   shape(socket,k.accent,'#252723',4);
+   shape(socket,k.accent,'#fff0cb',1.8);
+   c.strokeStyle='#fffbe9';c.lineWidth=1.6;c.lineCap='round';c.stroke(new Path2D(k.glint));
+ } else {
+   shape(socket,'#242624','#d5bd92',1.4);
+ }
+ c.restore();
  for (const [x,y] of k.points) {
    c.save(); c.translate(x,y); c.scale(1.25,1.25); c.shadowColor='#131816'; c.shadowBlur=1.4; c.fillStyle='#fff2cc';
    if(k.name==='Zyuranger'){
@@ -40,17 +59,7 @@ function draw(canvas,k){
    }
    c.restore();
  }
- const socket = k.name==='Zyuranger' ? 'M72 64 L76 66 L77 60 L80 65 L84 62 L83 68 L79 73 L74 70 Z'
-   : k.name==='Dairanger' ? 'M69 59 A5 5 0 1 1 59 59 A5 5 0 1 1 69 59 Z'
-   : 'M59 48 L70 48 L69 59 L58 59 Z';
- if(second.checked){
-   shape(socket,k.accent,'#252723',4);
-   shape(socket,k.accent,'#fff0cb',1.8);
-   c.strokeStyle='#fffbe9';c.lineWidth=1.6;c.lineCap='round';c.stroke(new Path2D(k.glint));
- } else {
-   shape(socket,'#242624','#d5bd92',1.4);
- }
- c.beginPath();c.arc(32,57,3,0,2*Math.PI);c.fillStyle='#181d1b';c.fill();
+ c.beginPath();c.arc(starBow ? 41 : 32,starBow ? 55 : 57,3,0,2*Math.PI);c.fillStyle='#181d1b';c.fill();
 }
 function render(){keys.forEach((k,i)=>{const b=rail.children[i];draw(b.firstChild,shownKey(k));b.setAttribute('aria-pressed',String(i===selected))});const k=shownKey(keys[selected]);draw(document.querySelector('#large'),k);document.querySelector('h2').textContent=k.name+' · '+k.part;document.querySelector('.detail p').textContent=k.note}
 keys.forEach((k,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');c.width=360;c.height=153;c.setAttribute('aria-hidden','true');b.append(c,k.name);b.onclick=()=>{selected=i;render()};rail.append(b)});second.onchange=render;shapePicker.onchange=render;render();
