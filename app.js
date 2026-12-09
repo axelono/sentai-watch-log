@@ -178,7 +178,12 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   byId('hq').hidden = false;
 }
 
-fetch('data/sentai.json').then(response => {
+const dataFile = new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json';
+if (dataFile === 'data/sample.json') {
+  document.title = 'SAMPLE · ' + document.title;
+  document.querySelector('header span').textContent = 'Sample data · not real progress';
+}
+fetch(dataFile).then(response => {
   if (!response.ok) throw new Error('Watch log unavailable');
   return response.json();
 }).then(showHQ).catch(() => { byId('loading').textContent = 'Could not load the watch log. Refresh to try again.'; });
