@@ -12,18 +12,18 @@ Shared brief for Axel, ChatGPT and Claude. Read this before changing anything.
 The HQ is a generic Sentai base with an original robot and three areas:
 
 - **Roll-call screen** shows the active watch season, episode progress, and separate specials progress.
-- **Key rack** lets you select any of the 41 seasons in watch order. V1 keys are simple and carry a visible status label. Both `planned` and `next` display **Unwatched**, `watching` displays **In progress**, and `done` displays **Complete**. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
+- **Key rack** lets you select any of the 41 seasons in watch order. Each enamel key slot carries a visible status label. Both `planned` and `next` display **Unwatched**, `watching` displays **In progress**, and `done` displays **Complete**. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
 - **Hangar** shows the selected season’s details, including its specials and any recorded ranking, alongside the robot and its workbench. Browsing a season changes the details while the build follows actual watch progress.
 
 ### Season keys and the workbench
 
-Each season has a chunky enamel key that installs its assigned robot part. The rack is a dark metal rail with an engraved season name at each slot. Every slot remains selectable, including an empty one.
+Each season has a chunky enamel key that installs its assigned robot part. The rack is a dark metal rail. Each slot is engraved with the season’s short name (`short ?? title`). Phones show the rack as a compact strip of selectable keys with the same engravings and status labels. Every slot remains selectable, including an empty one.
 
 - Before a season starts, its slot shows the key outline and the Unwatched label.
 - While the season is marked `watching`, its key sits in the workbench socket beside the assembling part. A stripe of enamel and a lit edge identify the working key. Its empty rack slot shows **On workbench** alongside **In progress**. The key stays in the socket through mid-season specials.
 - When the season becomes `done`, the key turns, the part locks onto the robot, and the key returns to its slot with a fully colored enamel face and the Complete label. Selecting that key opens the season’s Hangar details and highlights the installed part.
 
-The watch log drives assembly and installation automatically. Browsing changes the selected details and highlight while the workbench continues to follow episode progress. In the sample, fourteen finished keys are on the rack and Kakuranger’s key is on the workbench beside the boot shells at 20 of 50 episodes.
+The watch log drives assembly and installation automatically. On each visit, compare the completed season IDs with those last seen in this browser, saved in `localStorage`. Play the key turn and part lock once for each newly completed season, then remember the current set. On a first visit or when storage is unavailable, show the current assembly directly. Track the sample and real logs separately so switching between them cannot trigger an installation. Browsing changes the selected details and highlight while the workbench continues to follow episode progress. In the sample, fourteen finished keys are on the rack and Kakuranger’s key is on the workbench beside the boot shells at 20 of 50 episodes.
 
 ### Active watch season
 
@@ -63,4 +63,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: ChatGPT writes through Codex (`codex/` branches, PRs); write access verified with PR #2.
 - 2026-12-08: HQ v1 uses a roll-call progress screen, a season key rack, and a Hangar with one original robot built across 41 seasons. The HQ’s materials and lighting follow the active watch era.
 - 2026-12-08: Axel approved the 41-part robot layout proposed by Codex (season-to-part assignments in `app.js`).
-- 2026-12-09: Axel approved the chunky enamel season keys. Each key installs its season’s robot part and returns to the rack when the season is complete.
+- 2026-12-08: Axel approved the chunky enamel season keys. Each key installs its season’s robot part and returns to the rack when the season is complete.
