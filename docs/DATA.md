@@ -18,6 +18,7 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 |---|---|---|
 | `id` | string | Lowercase slug, never changes once set |
 | `title` | string | Full title |
+| `short` | string (optional) | Short name for tight spaces such as key slots (e.g. "Lupinranger VS Patranger"). Frontend uses `short ?? title` |
 | `year` | integer | Broadcast start year |
 | `era` | string | `"Showa"`, `"Heisei"`, `"Reiwa"` |
 | `episodes` | integer or null | Total episodes; `null` = not filled in yet |
