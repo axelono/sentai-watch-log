@@ -54,6 +54,7 @@ const $=id=>document.getElementById(id);
 const eraOf=n=>n<=9?'Showa':n<=39?'Heisei':'Reiwa';
 let seasons=[],job=null,running=false;
 function setup(){
+  $('key').parentElement.style.clipPath='';
   if(job)job.destroy();
   for(const a of $('stage').getAnimations({subtree:true}))a.cancel();
   const i=+$('season').value, s=seasons[i], n=i+1, era=eraOf(n), accent=SentaiHangar.ERAS[era].accent;
@@ -87,23 +88,42 @@ async function play(){
       $('key').style.opacity=0;$('lamp').style.background='#8fe7b0';$('ka').style.opacity=1;$('kb').style.opacity=0;$('state').textContent=`${part} installed · key back on the rack`;};
     if(reduce){job.done();settle();return}
     const o={fill:'forwards'};
-    // 0.0 s key turns in the socket
+    const keyNode=$('key');
+    const well=keyNode.parentElement;
+    const slot=document.querySelector('.socket').getBoundingClientRect();
+    const bounds=well.getBoundingClientRect();
+    // Seat the collar just above the lip; mask the blade behind the bench face.
+    const depth=Math.max(0,slot.top-bounds.top-bounds.height*.55);
+    well.style.clipPath=`inset(-100% -100% ${bounds.bottom-slot.top}px)`;
+    $('state').textContent='Seating key…';
+    const press=keyNode.animate([
+      {translate:'0 0'},
+      {translate:`0 ${depth}px`,offset:.75},
+      {translate:`0 ${depth}px`},
+    ],{duration:340,easing:'ease-out',fill:'forwards'});
+    await press.finished;
     $('state').textContent='Turning…';
     await $('key').animate([{transform:'rotateY(0)'},{transform:'rotateY(88deg)',filter:'brightness(.75)'},{transform:'rotateY(0)'}],{duration:700,easing:'ease-in-out'}).finished;
-    // 0.7 s seal lights (milestone enamel in), landing outline appears
+    // The seal lights (milestone enamel in), landing outline appears
     $('state').textContent='Seal lit…';
     $('ka').animate([{opacity:0},{opacity:1}],{duration:280,...o});
     const seal=$('ka').querySelector('[id$="socket"]');
     if(seal)seal.animate([{filter:'none'},{filter:`brightness(1.7) drop-shadow(0 0 6px ${accent})`},{filter:'brightness(1.2)'}],{duration:420,...o});
     job.outline();
     await new Promise(r=>setTimeout(r,300));
-    // 1.0 s glint, lift, flight, split, snap (about 1 s)
+    // Glint, lift, flight, split, snap (about 1 s)
     $('state').textContent=`Installing ${part}…`;
     await job.fly(sealPoint());
-    // 2.0 s lamp pulses once and settles green; key returns to the rack
+    // The lamp pulses once and settles green; key returns to the rack
     $('state').textContent=`${part} installed`;
     $('lamp').animate([{background:'#8e784c'},{background:'#ffe589',boxShadow:'0 0 14px #ffc65c',offset:.45},{background:'#8fe7b0',boxShadow:'0 0 6px #8fe7b0'}],{duration:420,...o});
     await new Promise(r=>setTimeout(r,380));
+    const withdraw=keyNode.animate([{translate:`0 ${depth}px`},{translate:'0 0'}],
+      {duration:200,easing:'ease-in',fill:'forwards'});
+    await withdraw.finished;
+    press.cancel();
+    withdraw.cancel();
+    well.style.clipPath='';
     const home=$('rackKey').getBoundingClientRect();
     const key=$('key').getBoundingClientRect();
     const dx=home.left+home.width/2-key.left-key.width/2;
