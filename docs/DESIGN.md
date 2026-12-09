@@ -46,7 +46,11 @@ The watch log drives assembly and installation automatically. On each visit, com
 
 ### Hangar robot (vector, first pass)
 
-Source: `robot/vector-robot.js` (`SentaiRobot.render(installed, { highlight, ghost })`), preview `assets/references/robot-vector-stages.html`; built from the illustrated growth sheet `assets/references/hangar-growth-1-41.webp` (PR #20) and its notes. Front view; all 41 approved parts in install order, each its own layer (`robot-part-N`, with the part name), drawn in the keys' metal and enamel. Draw order is separate from install order, so armour always sits over the frame and the thruster wings behind the body. Growth: a lone spine in a service cradle (a Hangar prop, gone once the leg frame stands), an exposed skeleton through part 9, the cobalt chest at 10, armour broadening the robot through 20, then trims, wings, crest and finally the ignition lights at 41. Each part keeps its enamel colour once installed (the cobalt shin plates stay cobalt under the later rails). Next: era lighting in the bay, then the part flying from the key to the robot.
+Source: `robot/vector-robot.js` (`SentaiRobot.render(installed, { highlight, ghost })`), preview `assets/references/robot-vector-stages.html`; built from the illustrated growth sheet `assets/references/hangar-growth-1-41.webp` (PR #20) and its notes. Front view; all 41 approved parts in install order, each its own layer, found by `[data-part-number="N"]` (with `data-part` holding the name) inside that robot's own SVG, since ids are unique per render, drawn in the keys' metal and enamel. Draw order is separate from install order, so armour always sits over the frame and the thruster wings behind the body. Growth: a lone spine in a service cradle (a Hangar prop, gone once the leg frame stands), an exposed skeleton through part 9, the cobalt chest at 10, armour broadening the robot through 20, then trims, wings, crest and finally the ignition lights at 41. Each part keeps its enamel colour once installed (the cobalt shin plates stay cobalt under the later rails). ChatGPT's finish pass (PR #25) added facet light and shadow faces, seams and pivot hubs inside each part.
+
+### Hangar bay (era lighting)
+
+Source: `robot/hangar-bay.js` (`SentaiHangar.scene(era, installed, robotOpts)` draws the bay with the robot on top), preview `assets/references/hangar-eras.html`. The bay is a calm backdrop in the robot's 400 × 560 box: back-wall panels, side trusses with a hazard-striped catwalk, two ceiling light bars with soft beams, and a lit platform under the feet. It follows the active watch era: **Showa** is painted, riveted metal under warm sodium lamps; **Heisei** adds backlit panels and cool blue strip lights; **Reiwa** is clean and seamless with teal light lines. The inspection overlay takes each era's accent. Next: the part flying from the key to the robot.
 
 ### Key art style (current)
 
@@ -150,3 +154,4 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Claude drew the twelve 1980–1991 keys as layered vector (`keys/vector-keys.js`) from the approved motifs and the illustrated sheet (PR #18).
 - 2026-12-09: Axel approved the 1995–2007 key motifs (PR #21) with Dekaranger moved to a brighter police blue and Magiranger to magenta.
 - 2026-12-09: Claude built the first vector pass of the 41-part Hangar robot from the illustrated growth sheet (PR #20).
+- 2026-12-09: Claude added the era-lit Hangar bay (Showa warm, Heisei blue, Reiwa teal) behind the robot.
