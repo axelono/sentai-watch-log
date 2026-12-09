@@ -15,18 +15,32 @@
     opts = opts || {};
     const accent = opts.accent || '#ffd96b';
     holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;transform-origin:50% 75%">
+      <div class="kt-rotor" style="position:absolute;inset:0;transform-style:preserve-3d">
       <div class="kt-before" style="position:absolute;inset:0">${root.SentaiKeys.renderKey(id, 'before', { label: opts.label })}</div>
       <div class="kt-after" style="position:absolute;inset:0;clip-path:circle(0% at 50% 50%)">${root.SentaiKeys.renderKey(id, 'after', { label: opts.label })}</div>
-      <div class="kt-edge" style="position:absolute;left:44%;top:0;width:12%;height:100%;border-radius:6px;opacity:0;
-        background:linear-gradient(90deg,#5d6265,#eef0ec 45%,#9a9fa1 60%,#4d5254)"></div></div>`;
+      </div></div>`;
     holder.querySelectorAll('svg').forEach(s => { s.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; });
     const key = holder.querySelector('.kt-key');
+    const rotor = holder.querySelector('.kt-rotor');
     const before = holder.querySelector('.kt-before svg');
     const afterBox = holder.querySelector('.kt-after');
     const after = afterBox.querySelector('svg');
     const layer = (svg, name) => svg.querySelector(`[id$="-${name}"]`);
 
     // where the seal sits, as a share of the key box (the enamel floods out from here)
+    // The edge is a perpendicular plane through the blade axis. Rotating the
+    // face reveals this profile at full thickness when the bow is edge-on.
+    const frameBox = layer(before, 'frame').getBBox();
+    const top = frameBox.y, bottom = frameBox.y + frameBox.height;
+    const metal = before.querySelector('[id$="-silver"]').id;
+    rotor.insertAdjacentHTML('beforeend', `<svg class="kt-edge" aria-hidden="true" viewBox="0 0 240 545"
+      style="position:absolute;inset:0;width:100%;height:100%;transform:rotateY(90deg);pointer-events:none">
+      <path d="M116 288h8v236l-4 11-4-11Z" fill="#c89938" stroke="#735622"/>
+      <path d="M113 ${bottom-3}h14v${294-bottom}h-14Z" fill="#7d8385"/>
+      <path d="M116 ${top}h8l5 7v${bottom-top-14}l-5 7h-8l-5-7V${top+7}Z"
+        fill="url(#${metal})" stroke="#414748" stroke-width="2"/>
+      <path d="M116 ${top+8}v${bottom-top-16}" stroke="#fff4d9" stroke-width="2"/>
+    </svg>`);
     const sealEl = layer(after, 'socket');
     const sb = sealEl ? sealEl.getBBox() : { x: 100, y: 100, width: 40, height: 40 };
     const sx = (sb.x + sb.width / 2) / VB.w * 100, sy = (sb.y + sb.height / 2) / VB.h * 100;
@@ -60,16 +74,16 @@
     const wait = ms => new Promise(r => setTimeout(r, ms));
     async function play(cb) {
       cb = cb || {};
-      const edge = holder.querySelector('.kt-edge');
+
       // seat: a short push into the socket (skip when the page seats the key itself)
       const seated = cb.seat !== false;
       if (seated) await key.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6%)' }, { transform: 'translateY(4%)' }],
         { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished;
       // turn: 3D quarter turn and back, the metal edge shows mid-turn
-      const t = seated ? 'translateY(4%)' : 'translateY(0)';
-      const turn = key.animate([{ transform: `${t} rotateY(0)` }, { transform: `${t} rotateY(86deg)`, filter: 'brightness(.75)' }, { transform: `${t} rotateY(0)` }],
+
+      const turn = rotor.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }, { transform: 'rotateY(0deg)' }],
         { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
-      edge.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: 620, easing: 'ease-in-out' });
+
       await turn.finished;
       // seal lights
       if (cb.onSeal) cb.onSeal();
