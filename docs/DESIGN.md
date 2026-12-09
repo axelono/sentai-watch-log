@@ -165,3 +165,4 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Claude added the era-lit Hangar bay (Showa warm, Heisei blue, Reiwa teal) behind the robot.
 - 2026-12-09: Part install agreed by Axel and ChatGPT: direct flight from the bench with a brief outline at the landing point; the piece on the bench is the piece that lands. Claude built it (`robot/part-install.js`).
 - 2026-12-09: Axel: season-themed key turns are a later polish pass; the shared turn (3D edge from #29) is the 1.0 version.
+- 2026-12-09: Dairanger's milestone set (data only, kept out of chat to avoid spoilers): the episode the sixth warrior first fights as an acknowledged member of the team, not his first appearance.
