@@ -92,6 +92,13 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - How each AI writes: ChatGPT's GitHub app in chat is read-only, so ChatGPT commits through Codex, always on branches named `codex/...` with a pull request. Codex commits appear under Axel's account; the branch name tells them apart. Claude's branches use `claude/...`.
 - Codex does not see the ChatGPT chat, only the repo: every design decision it should follow must be written in this file first.
 
+### Saving usage
+Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh environment and reads the repo again); Claude's session is cheaper per step. So:
+- **Codex only builds.** Use a Codex task for real code or asset changes. Small doc edits on any pull request (decision log lines, wording fixes, recording Axel's approvals) are done by Claude.
+- **One review round per pull request.** Reviewers put all their points in a single comment, so the author fixes everything in one task.
+- **ChatGPT reviews by reading.** Review pull requests through the GitHub connector in chat; start a Codex task only when code has to change.
+- **Images sparingly.** One mood reference per direction, not a new image per iteration.
+
 ## Decisions
 - 2026-12-08: GitHub repo as the shared source; public, hosted with GitHub Pages.
 - 2026-12-08: Data separated from design (`data/sentai.json`).
@@ -109,3 +116,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-09: Axel chose the colorful command-console direction for the HQ desktop template.
 - 2026-12-09: Console mockup image saved as a mood reference (palette, layout, feel), not a spec.
 - 2026-12-09: Axel approved the hybrid mode of the combined key study as the key design reference.
+- 2026-12-09: Usage rules added (Axel): Codex only for building, one review round per PR, ChatGPT reviews by reading, images sparingly.
