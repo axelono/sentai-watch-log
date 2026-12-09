@@ -57,6 +57,7 @@ function drawRobot(seasons, active, selected, pending, lockProgress = 0) {
   canvas.setAttribute('aria-label', 'HQ robot assembly drawing, ' + installed + ' contributions installed');
   ctx.setTransform(2, 0, 0, 2, 340, 0);
   ctx.clearRect(-170, 0, 340, 220);
+  const hasHighlight = selected?.status === 'done' && !pending.includes(selected);
   const highlight = new Path2D();
   const workpiece = new Path2D();
   const heights = [];
@@ -74,11 +75,14 @@ function drawRobot(seasons, active, selected, pending, lockProgress = 0) {
       path.closePath();
       if (seasons[index] === active) workpiece.addPath(path);
       if (built && season === selected) highlight.addPath(path);
+      ctx.save();
+      if (hasHighlight && built && season !== selected) ctx.globalAlpha = 0.45;
       ctx.fillStyle = built ? ['#778f91', '#a6b6ac', accent][index % 3] : 'rgba(128,158,159,0.055)';
       ctx.fill(path);
       ctx.lineWidth = built ? 1.2 : 0.65;
       ctx.strokeStyle = built ? '#eeeee1' : '#88a4a5';
       ctx.stroke(path);
+      ctx.restore();
       if (season === installing && lockProgress > 0) {
         ctx.save();
         ctx.translate(0, -16 * (1 - lockProgress));
@@ -89,8 +93,10 @@ function drawRobot(seasons, active, selected, pending, lockProgress = 0) {
       }
     }
   }
-  if (selected?.status === 'done' && !pending.includes(selected)) {
-    ctx.strokeStyle = '#fff5c6';
+  if (hasHighlight) {
+    ctx.fillStyle = accent;
+    ctx.fill(highlight);
+    ctx.strokeStyle = '#142126';
     ctx.lineWidth = 2;
     ctx.stroke(highlight);
     canvas.setAttribute('aria-label', canvas.getAttribute('aria-label') + '. Highlighted: '
@@ -273,7 +279,15 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     button.dataset.status = s.status;
     const legend = s.status === 'watching' ? 'In progress · On workbench' : labels[s.status];
     button.append(keyShape(i, s.status), element('span', s.short ?? s.title), element('small', legend));
-    button.addEventListener('click', () => select(s));
+    button.addEventListener('click', () => {
+      select(s);
+      if (matchMedia('(max-width: 740px)').matches) {
+        byId('robot').closest('figure').scrollIntoView({
+          block: 'nearest',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+        });
+      }
+    });
     byId('keys').append(button);
   });
   select(active ?? seasons[seasons.length - 1]);
