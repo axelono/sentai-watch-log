@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vector season keys · 1992–1994</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192320;color:#fff3d2;font:15px system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:18px}
+h1{background:#8e2a25;display:inline-block;padding:8px 16px;margin:0 0 6px;font:bold italic 20px system-ui;text-transform:uppercase}
+.lede{color:#d8d0bd;margin:0 0 14px;line-height:1.5}
+label{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:10px}
+.card{background:#e6d5b4;border:3px ridge #c6af86;border-radius:10px;padding:10px;color:#2c281f;text-align:center}
+.card svg{display:block;width:100%;max-width:120px;height:auto;margin:0 auto 6px}
+.card b{display:block;font-size:15px}.card small{color:#5a5040}
+.rack{display:flex;gap:6px;overflow-x:auto;background:#20382f;border:4px inset #817961;padding:8px;border-radius:6px;margin-top:16px}
+.rack div{flex:0 0 46px;height:96px;display:grid;place-items:center;background:#162620;border:2px inset #6d7365}
+.rack svg{width:34px;height:auto}
+</style>
+<main>
+<h1>Vector season keys · 1992–1994</h1>
+<p class="lede">Built from <code>keys/vector-keys.js</code> on the Denziman master: shared blade and neck, bevelled frame in each approved silhouette, base enamel, detail lines, emblem, member marks built into each motif (tracks, silver stars, brush cuts) and the milestone socket. Toggle to see the bare-metal state each key has for most of its season.</p>
+<label><input type="checkbox" id="before"> Show before the milestone</label>
+<div class="grid" id="grid"></div>
+<div class="rack" id="rack" aria-label="Rack size"></div>
+</main>
+<script src="../../keys/vector-keys.js"></script>
+<script>
+const names={zyuranger:'Zyuranger',dairanger:'Dairanger',kakuranger:'Kakuranger'};
+const motifs={zyuranger:'Fossil medallion',dairanger:'Dragon star',kakuranger:'Ninja charm'};
+const ids=Object.keys(names);
+function draw(){
+  const state=document.getElementById('before').checked?'before':'after';
+  document.getElementById('grid').innerHTML=ids.map(id=>`<div class="card">${SentaiKeys.renderKey(id,state,{label:names[id]})}<b>${names[id]}</b><small>${motifs[id]}</small></div>`).join('');
+  document.getElementById('rack').innerHTML=ids.map(id=>`<div>${SentaiKeys.renderKey(id,state)}</div>`).join('')+`<div title="Unwatched example">${SentaiKeys.renderKey(ids[0],'empty')}</div>`;
+}
+document.getElementById('before').onchange=draw;draw();
+</script></html>
