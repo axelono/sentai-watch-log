@@ -50,6 +50,20 @@
     return out.join(' ');
   }
 
+  function ellipsePath(cx, cy, rx, ry, rot) {
+    return poly(rotatePts(Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; }), cx, cy, rot || 0));
+  }
+  function footprint(x, y, s, rot) {
+    // three-toed dinosaur track: an oval pad and three plump toes, pointing up before rotation
+    const parts = [ellipsePath(x, y + 0.18 * s, 0.34 * s, 0.3 * s)];
+    for (const deg of [-38, 0, 38]) {
+      const a = (deg - 90) * Math.PI / 180, d = 0.55 * s;
+      parts.push(ellipsePath(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.16 * s, 0.36 * s, deg));
+    }
+    return parts.map(q => rot ? poly(rotatePts(q.slice(1, -2).split(' L').map(v => v.split(' ').map(Number)), x, y, rot)) : q).join(' ');
+  }
+  function brushCut(x, y) { return `M${x} ${y} Q${x + 16} ${y - 7} ${x + 34} ${y - 3} L${x + 31} ${y + 4} Q${x + 16} ${y + 1} ${x + 2} ${y + 6} Z`; }
+
   // ---------- shared parts ----------
   const NECK = 'M92 254 H148 V292 H92 Z';
   const BLADE = 'M96 290 H158 V512 L140 536 H114 V516 H98 V500 H114 V478 H90 V462 H114 V440 H98 V424 H114 V402 H90 V386 H114 V364 H98 V348 H114 V326 H96 Z';
@@ -173,6 +187,44 @@
       marksY: 184, socketY: 218,
     },
 
+
+    // ---------- 1992–1994: the original hybrid keys (approved; illustrated reference PR #23) ----------
+    // Their member marks are part of the motif (tracks, silver stars, brush cuts) and each socket has its own shape.
+    zyuranger: {
+      base: '#AF4937', accent: '#68B583', marks: 5,
+      frame: polar(120, 124, 180, a => { let r = 112; for (const c of [-2.0, -1.45, -1.05]) { const d = a - c; r -= 7 * Math.exp(-(d * d) / 0.004); } return r; }),
+      parts: [0, 1, 2].map(k => [`M${56 + 12 * k} ${156 + 2 * k} Q${84 + 10 * k} ${66 + 26 * k} ${196 - 4 * k} ${58 + 30 * k} Q${96 + 10 * k} ${86 + 26 * k} ${68 + 12 * k} ${160 + 2 * k} Z`, 0]),
+      markShapes: { fill: 'ivory', paths: [footprint(96, 52, 21, -10), footprint(60, 94, 21, -20), footprint(52, 144, 21, -25), footprint(88, 190, 21, -15), footprint(194, 128, 21, 15)] },
+      socket: { kind: 'foot', x: 162, y: 176, s: 30 },
+      lines: [],
+    },
+    dairanger: {
+      base: '#277C70', accent: '#F5C25A', marks: 5,
+      frame: star(120, 134, 122, 60, 5),
+      parts: [
+        [(function () { const pts = []; for (let i = 0; i <= 40; i++) { const a = (-150 + i * 8) * Math.PI / 180, r = 46 - i * 0.18; pts.push([120 + Math.cos(a) * r, 134 + Math.sin(a) * r]); } return 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'); })(), 'w12'],
+        ['M64 100 L50 70 L72 86 L76 60 L88 84 Q108 80 122 92 L142 92 L130 102 L140 112 L118 110 Q104 118 86 112 L72 118 Z', 0],
+        ['M50 70 L72 86 L64 92 Z M76 60 L88 84 L80 88 Z', -0.32],
+        ['M122 104 L130 108 L134 102 Z', 'ivory'],
+        ['M150 176 L176 178 L162 186 L178 196 L150 190 Z', 0],
+      ],
+      eye: [104, 96],
+      markShapes: { fill: 'silver', paths: [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return star(120 + Math.cos(a) * 88, 134 + Math.sin(a) * 88, 11, 4.6, 5); }) },
+      socket: { kind: 'gem', x: 120, y: 134, r: 20 },
+      lines: [],
+    },
+    kakuranger: {
+      base: '#624C79', accent: '#69BAFF', marks: 5,
+      frame: 'M24 16 H184 L224 56 V224 Q224 236 212 236 H28 Q16 236 16 224 V28 Q16 16 24 16 Z',
+      foldCorner: 'M184 16 V56 H224 Z',
+      parts: [
+        [star(120, 124, 76, 22, 4), 0],
+        [poly([[120, 124], [120, 48], [135.6, 108.4]]) + ' ' + poly([[120, 124], [196, 124], [135.6, 139.6]]) + ' ' + poly([[120, 124], [120, 200], [104.4, 139.6]]) + ' ' + poly([[120, 124], [44, 124], [104.4, 108.4]]), -0.25],
+      ],
+      markShapes: { fill: 'ivory', paths: [52, 82, 112, 142, 172].map(y => brushCut(28, y)) },
+      socket: { kind: 'square', x: 120, y: 124, r: 17 },
+      lines: [],
+    },
     // ---------- 1995–2007 (approved PR #21) ----------
     ohranger: {
       base: '#325697', accent: '#EEB747', marks: 5,
@@ -356,7 +408,8 @@ ${empty ? '' : `<path d="M130 300 V518 M142 300 V510" stroke="#8a5f10" stroke-wi
 
     const inset = `transform="translate(${cx} ${cy}) scale(${ENAMEL_SCALE}) translate(${-cx} ${-cy})"`;
     const frame = `<path id="${p}frame" d="${d.frame}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="4" stroke-linejoin="round"/>
-<path id="${p}enamel" d="${d.frame}" ${inset} fill="url(#${p}enamel)" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/>`;
+<path id="${p}enamel" d="${d.frame}" ${inset} fill="url(#${p}enamel)" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/>`
+      + (d.foldCorner ? `<path d="${d.foldCorner}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="3" stroke-linejoin="round"/>` : '');
 
     const lineColor = after ? d.accent : BARE[1];
     const lines = `<g id="${p}lines" fill="none" stroke="${lineColor}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">${(d.lines || []).map(l => `<path d="${l}"/>`).join('')}</g>`
@@ -392,12 +445,32 @@ ${empty ? '' : `<path d="M130 300 V518 M142 300 V510" stroke="#8a5f10" stroke-wi
     }
     emblem = `<g id="${p}emblem">${emblem}</g>`;
 
-    const n = d.marks, gap = 22, x0 = cx - (n - 1) * gap / 2;
-    const marks = `<g id="${p}marks" fill="url(#${p}ivory)" stroke="#5b4f37" stroke-width="1.6">${Array.from({ length: n }, (_, i) => `<circle cx="${x0 + i * gap}" cy="${marksY}" r="8"/>`).join('')}</g>`;
+    let marks;
+    if (d.markShapes) {
+      const mfill = d.markShapes.fill === 'silver' ? `url(#${p}silver)` : `url(#${p}ivory)`;
+      marks = `<g id="${p}marks" fill="${mfill}" stroke="#4a4236" stroke-width="1.4" stroke-linejoin="round">${d.markShapes.paths.map(m => `<path d="${m}"/>`).join('')}</g>`;
+    } else {
+      const n = d.marks, gap = 22, x0 = cx - (n - 1) * gap / 2;
+      marks = `<g id="${p}marks" fill="url(#${p}ivory)" stroke="#5b4f37" stroke-width="1.6">${Array.from({ length: n }, (_, i) => `<circle cx="${x0 + i * gap}" cy="${marksY}" r="8"/>`).join('')}</g>`;
+    }
 
-    const socket = `<g id="${p}socket"><circle cx="${cx}" cy="${socketY}" r="17" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="3"/>
-<circle id="${p}socket-core" cx="${cx}" cy="${socketY}" r="10.5" fill="url(#${p}core)" stroke="#2a1e08" stroke-width="2"/>
-<path id="${p}glint" d="M${cx - 5} ${socketY - 4} Q${cx - 2} ${socketY - 9} ${cx + 4} ${socketY - 8}" stroke="#fffbe6" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="${after ? 1 : 0}"/></g>`;
+    const so = d.socket || { kind: 'circle', x: cx, y: socketY };
+    const gl = (x, y) => `<path id="${p}glint" d="M${x - 5} ${y - 4} Q${x - 2} ${y - 9} ${x + 4} ${y - 8}" stroke="#fffbe6" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="${after ? 1 : 0}"/>`;
+    let socket;
+    if (so.kind === 'foot') {
+      socket = `<g id="${p}socket"><path d="${footprint(so.x, so.y, so.s * 1.22)}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="3" stroke-linejoin="round"/>
+<path id="${p}socket-core" d="${footprint(so.x, so.y, so.s)}" fill="url(#${p}core)" stroke="#2a1e08" stroke-width="2" stroke-linejoin="round"/>${gl(so.x - 2, so.y + 2)}</g>`;
+    } else if (so.kind === 'square') {
+      const r = so.r;
+      socket = `<g id="${p}socket"><rect x="${so.x - r}" y="${so.y - r}" width="${2 * r}" height="${2 * r}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="3"/>
+<rect id="${p}socket-core" x="${so.x - r + 6}" y="${so.y - r + 6}" width="${2 * r - 12}" height="${2 * r - 12}" fill="url(#${p}core)" stroke="#2a1e08" stroke-width="2"/>
+${after ? `<path d="M${so.x - r + 6} ${so.y - r + 6} L${so.x} ${so.y} L${so.x + r - 6} ${so.y - r + 6} M${so.x - r + 6} ${so.y + r - 6} L${so.x} ${so.y} L${so.x + r - 6} ${so.y + r - 6}" stroke="#ffffff" stroke-width="1" opacity=".45" fill="none"/>` : ''}${gl(so.x + 2, so.y - 1)}</g>`;
+    } else {
+      const r = so.r || 17, x = so.x, y = so.y;
+      const facets = so.kind === 'gem' && after ? `<path d="${star(x, y, r - 7, (r - 7) * 0.55, 8)}" fill="none" stroke="#ffffff" stroke-width="1.2" opacity=".5"/>` : '';
+      socket = `<g id="${p}socket"><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="3"/>
+<circle id="${p}socket-core" cx="${x}" cy="${y}" r="${(r * 0.62).toFixed(1)}" fill="url(#${p}core)" stroke="#2a1e08" stroke-width="2"/>${facets}${gl(x, y)}</g>`;
+    }
 
     return `<svg viewBox="0 0 240 545" xmlns="http://www.w3.org/2000/svg" role="img">${label}${defs}${blade}${frame}${lines}${emblem}${marks}${socket}</svg>`;
   }
