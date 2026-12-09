@@ -1,16 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sentai Watch Log</title>
+  <title>Sentai HQ · Watch Log</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <!-- Placeholder. The real HQ design replaces this; keep reading data from data/sentai.json. -->
-  <h1>Sentai Watch Log</h1>
-  <p id="current"></p>
-  <ol id="seasons"></ol>
-  <script src="app.js"></script>
+  <header><strong><i aria-hidden="true">◆</i> Sentai HQ</strong><span>Watch log</span></header>
+  <main>
+    <p id="loading" role="status">Loading watch log…</p>
+    <div id="hq" hidden>
+      <section class="hero">
+        <div class="console"><div class="eyebrow">Roll-call screen</div><p id="season-meta"></p><h1 id="active"></h1><div id="episodes"></div><p id="specials"></p></div>
+        <figure><figcaption><span>Hangar / Assembly plan</span><b id="installed"></b></figcaption><canvas id="robot" width="680" height="440" role="img"></canvas><div class="bench"><strong>Workbench</strong><span id="part"></span><div id="assembly"></div></div></figure>
+      </section>
+      <section class="lower">
+        <div><h2>Season key rack</h2><select id="season-picker" aria-label="Select a season key"></select><div class="rack" id="keys"></div></div>
+        <aside><div class="eyebrow">Hangar / Season details</div><div id="details" aria-live="polite"></div></aside>
+      </section>
+    </div>
+  </main>
 </body>
 </html>

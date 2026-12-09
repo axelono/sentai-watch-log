@@ -1,5 +1,46 @@
-/* Placeholder styles. The HQ design replaces this file. */
-body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
-li.next { font-weight: bold; }
-li.watching { font-weight: bold; }
-li.done { opacity: 0.6; }
+* { box-sizing: border-box }
+:root { color-scheme: dark; --accent: #ffc05c; --panel: #252b2b; --glow: #4d4030; --line: #515755; --muted: #bbc1ba; font-family: "Arial Narrow", Arial, sans-serif; background: #171c1d; color: #f1eee3 }
+:root[data-era="Heisei"] { --accent: #8ad9f5; --panel: #1d303e; --glow: #294d67; --line: #4a6571 }
+:root[data-era="Reiwa"] { --accent: #95f8de; --panel: #29413e; --glow: #3a625f; --line: #5b7975 }
+body { margin: 0 }
+header, main { max-width: 1320px; margin: auto; padding: 0 clamp(16px,4vw,64px) }
+header { height: 70px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line) }
+header strong { font-size:22px; letter-spacing:-1px }
+header i { color:var(--accent); margin-right:6px }
+header span,.eyebrow,figcaption,.bench strong { font: bold 12px/1.5 monospace; letter-spacing:.12em; text-transform:uppercase }
+main { padding-block:30px 60px }
+.hero,.lower { display:grid; grid-template-columns:1.15fr 1fr; gap:20px }
+.console,figure,aside { border:1px solid var(--line); background:var(--panel) }
+.console { padding:clamp(24px,4vw,54px); background:linear-gradient(125deg,var(--panel) 40%,var(--glow)); border-top:4px solid var(--accent) }
+.eyebrow,.bench strong { color:var(--accent) }
+#season-meta { margin:36px 0 8px; color:var(--muted); font:14px monospace }
+h1 { font-size:clamp(40px,5vw,78px); line-height:.98; letter-spacing:-.055em; margin:0 0 24px; max-width:15ch }
+h2 { font-size:26px; letter-spacing:-.04em; margin:0 0 18px }
+#specials { color:var(--muted); line-height:1.5 }
+figure { margin:0; min-width:0; display:flex; flex-direction:column; background:#1d2527 }
+figcaption,.bench { padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+figcaption { border-bottom:1px solid var(--line); color:var(--muted) }
+figcaption b { color:var(--accent) }
+canvas { width:100%; height:235px; object-fit:contain; background-image:linear-gradient(#778d8d13 1px,transparent 1px),linear-gradient(90deg,#778d8d13 1px,transparent 1px); background-size:18px 18px; flex:1 0 235px; min-height:0 }
+.bench { border-top:1px solid var(--line); font:14px monospace }
+#assembly { width:100%; color:var(--muted) }
+progress { display:block; margin:8px 0; width:100%; height:7px; accent-color:var(--accent) }
+.lower { margin-top:32px; grid-template-columns:1.7fr 1fr; align-items:start }
+.rack { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); gap:6px; max-height:480px; overflow:auto; padding:4px }
+button { display:grid; grid-template-columns:30px 1fr; gap:5px 10px; align-content:center; text-align:left; background:var(--panel); border:1px solid var(--line); color:inherit; padding:12px; cursor:pointer; font:inherit }
+button b { grid-row:span 2; color:var(--accent); font:18px monospace; align-self:center }
+button small { color:var(--muted) }
+button[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 3px 0 var(--accent) }
+button:hover { background:var(--glow) }
+button:focus-visible { outline:2px solid white; outline-offset:1px }
+aside { padding:24px }
+aside h3 { font-size:26px; margin:16px 0 8px }
+aside p,aside li { color:var(--muted); line-height:1.5 }
+aside ul { padding-left:20px }
+@media(max-width:740px) { .hero,.lower { grid-template-columns:1fr } .rack { max-height:250px } .console { padding:24px } }
+
+#season-picker { display:none }
+@media(max-width:740px) {
+  #keys { display:none }
+  #season-picker { display:block; width:100%; min-height:48px; padding:10px; font:inherit; color:inherit; background:var(--panel); border:1px solid var(--accent) }
+}
