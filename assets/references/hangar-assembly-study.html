@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hangar · Assembly study</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#182320;color:#282a25;font:16px system-ui,sans-serif}
+main{max-width:680px;margin:18px auto;padding:16px;background:#e9dcc1;border:4px ridge #b0a285;border-radius:12px}
+header,nav,.controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{margin:0;background:#942d2a;color:#fff0d2;font:bold italic 25px Arial;padding:5px 26px 5px 12px;clip-path:polygon(9px 0,100% 0,calc(100% - 10px) 100%,0 100%,0 9px)}
+output{font:bold 14px monospace} svg{width:100%;display:block;margin:10px 0;background:#192d30;border:5px inset #7f7967}
+button{border:1px solid #83785e;background:#fff4da;padding:8px 12px;font:inherit;border-radius:3px;cursor:pointer}
+button[aria-pressed=true],#install{background:#304e44;color:white}button:disabled{opacity:.55;cursor:default}
+nav{justify-content:start;margin-top:10px}.controls{padding:10px 0}label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}input{width:94px}p{margin:8px 0 0;min-height:1.4em}
+[hidden]{display:none!important} .inspect #bodyParts{opacity:.18}.inspect #robotSpine path:first-child{fill:#8ae6fa}.inspect #spineGlow{display:inline}
+#spineGlow{display:none}.inspect #spineGlow{display:inline}.bootsFocus #bodyParts,.bootsFocus #robotSpine{opacity:.25}.bootsFocus .fitted use{color:#8ae6fa}
+#key{transform-box:fill-box;transform-origin:center bottom}.playing #key{animation:turn 1.7s ease-in-out both}
+@keyframes turn{0%{transform:translateY(-5px)}35%,75%{transform:scaleX(1)}55%{transform:scaleX(.16);filter:brightness(.6)}85%{filter:brightness(1.75)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<main>
+<header><h1>Hangar</h1><output id="counter"></output></header>
+<nav aria-label="Study checkpoint"><button id="first">First spine</button><button id="sample">Kakuranger sample</button></nav>
+<svg viewBox="0 0 360 322" role="img" aria-labelledby="sceneTitle">
+<title id="sceneTitle">HQ robot above the assembly workbench</title>
+<defs>
+ <linearGradient id="bay" x2="0" y2="1"><stop stop-color="#172d32"/><stop offset="1" stop-color="#395858"/></linearGradient>
+ <linearGradient id="metal" x2=".8" y2="1"><stop stop-color="#ccd4bf"/><stop offset=".35" stop-color="#9ca9a1"/><stop offset=".45" stop-color="#627677"/><stop offset="1" stop-color="#36464b"/></linearGradient>
+ <linearGradient id="blue" x2=".8" y2="1"><stop stop-color="#6e9ccf"/><stop offset=".42" stop-color="#375e9e"/><stop offset="1" stop-color="#20345f"/></linearGradient>
+ <linearGradient id="red" x2=".7" y2="1"><stop stop-color="#ed805b"/><stop offset=".42" stop-color="#c63e37"/><stop offset="1" stop-color="#81202d"/></linearGradient>
+ <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" fill="none" stroke="#657d77" stroke-opacity=".28"/></pattern>
+ <g id="boot" stroke="#202c30" stroke-width="1.4" stroke-linejoin="round"><path d="M-15 -6 L-10 -15 L5 -17 L12 -10 L17 -4 L19 2 L14 5 H-16Z" fill="currentColor"/><path d="M-12 -5 L-8 -11 L4 -13 L10 -8 M-15 1 H17" stroke="#f9e9cf" fill="none"/></g>
+ <clipPath id="enamelClip"><rect id="enamelHeight" x="-20" width="42"/></clipPath>
+ <g id="half" stroke="#203035" stroke-width="1.5" stroke-linejoin="round">
+ <path d="M0 114L23 110 32 123 15 137 0 131Z M15 129L30 122 38 195 24 198Z M21 193L38 190 48 201 46 205 17 205Z" fill="url(#metal)"/>
+ <path d="M0 58L37 49 46 64 22 95 0 104Z M35 53L47 47 56 58 51 71 39 74Z M45 68L53 64 67 107 57 119 52 110Z M55 115L65 110 74 119 72 132 64 137 54 130Z" fill="url(#metal)"/>
+ <path d="M51 73L59 97 M55 72L63 97 M57 122L66 130 M60 118L69 126" fill="none" stroke="#bec6b8"/>
+ <circle cx="61" cy="104" r="4" fill="#586366"/>
+ <path d="M0 23L12 26 15 35 10 49 0 55Z" fill="url(#metal)"/><path d="M1 35L12 32 10 38 3 39Z" fill="#203133"/>
+ <path d="M0 59L29 52 37 59 32 76 16 86 0 82Z" fill="url(#blue)"/>
+ <path d="M2 62L27 56 32 60 M17 78L29 72" stroke="#98b9cb" fill="none"/>
+ <path d="M32 51L44 41 60 44 68 55 61 70 44 67Z" fill="url(#red)"/><path d="M37 51L45 45 57 47" fill="none" stroke="#ffe0bc"/>
+ <path d="M10 112L25 104 34 111 29 127 16 128Z" fill="url(#red)"/>
+ <path d="M16 134L28 126 34 130 35 149 24 159 18 151Z" fill="#d7c4a0"/>
+ <path d="M21 164L34 153 40 160 43 186 32 194 24 191Z" fill="url(#blue)"/><path d="M25 166L32 160 35 160" stroke="#a4ccdc" fill="none"/>
+ </g>
+</defs>
+<rect width="360" height="244" fill="url(#bay)"/><rect width="360" height="244" fill="url(#grid)"/>
+<path d="M0 0H24L48 170 29 223H0Z M360 0H336L312 170 331 223H360Z" fill="#424f4c" stroke="#879187"/>
+<path d="M15 13L31 120 M345 13L329 120" stroke="#d6a65f" stroke-width="3"/>
+<ellipse cx="180" cy="218" rx="92" ry="12" fill="#243638" stroke="#81928b"/>
+<g transform="translate(180 5)">
+<g id="cradle" fill="url(#metal)" stroke="#303a37"><path d="M-34 205V62H-28V197H28V62H34V205Z"/><path d="M-30 84H-7V90H-30Z M30 84H7V90H30Z"/></g>
+<g id="robotSpine" stroke="#213238"><path d="M0 57L10 62 9 114 0 122 -9 114 -10 62Z" fill="url(#metal)"/><path d="M-7 69L0 73 7 69 M-7 80L0 84 7 80 M-7 91L0 95 7 91 M-7 102L0 106 7 102" fill="none" stroke-width="2"/></g>
+<g id="bodyParts"><use href="#half"/><use href="#half" transform="scale(-1 1)"/></g>
+<use id="spineGlow" href="#robotSpine" style="filter:drop-shadow(0 0 2px #80edff)" />
+</g>
+<path d="M0 241H360V322H0Z" fill="#2c3934"/><path d="M0 242H360" stroke="#d6c39d" stroke-width="5"/>
+<text x="12" y="263" fill="#dacdad" font-size="10" font-family="monospace">WORKBENCH</text>
+<text id="benchName" x="12" y="282" fill="#fff5da" font-size="13" font-family="system-ui"/>
+<g id="key" transform="translate(0 0)"><path d="M269 278H275V295H271V291H268V287H271V283H269Z" fill="#e4ba56"/><path d="M263 253H276L282 259V278H262V256Z" fill="#685280" stroke="#c6c9b8"/><path d="M273 257Q273 265 279 266Q273 268 271 274Q271 268 265 267Q271 265 273 257Z" fill="#cee2e0"/></g>
+<path d="M255 293H289L292 299H252Z" fill="#897d64" stroke="#252c27"/>
+<circle id="lamp" cx="300" cy="297" r="3" fill="#b89553"/><g id="benchBoots"></g><g id="movingBoots"></g>
+</svg>
+<div class="controls" id="work"><label>Episodes <input id="progress" aria-label="Kakuranger episodes" type="range" min="0" max="50"><output id="episodes"></output></label><button id="install">Finish season &amp; install</button></div>
+<nav aria-label="Season keys"><button id="spine">Denziman · Spine</button><button id="boots" hidden>Kakuranger · Boots</button></nav>
+<p id="status" role="status"></p>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let count, focus, running = false, animations = [];
+const starts = [[151,292],[202,292]], ends = [[148,205],[212,205]];
+for (let side=0; side<2; side++) {
+  const flip = side ? 1 : -1;
+  const [x,y] = starts[side];
+  el('benchBoots').insertAdjacentHTML('beforeend', '<g transform="translate('+x+' '+y+') scale('+flip+' 1)"><use href="#boot" color="#586660"/><use href="#boot" color="#cb4940" clip-path="url(#enamelClip)"/></g>');
+  el('movingBoots').insertAdjacentHTML('beforeend','<g><use href="#boot" color="#d14a41" transform="scale('+flip+' 1)"/></g>');
+}
+function draw() {
+  const first = count === 1, done = count === 15;
+  el('counter').textContent = count+' / 41 installed';
+  for (const [id,visible] of Object.entries({bodyParts:!first,cradle:first,benchBoots:count===14&&!running,key:count===14,movingBoots:done||running})) el(id).style.display=visible?'':'none';
+  el('benchName').textContent=first?'Spine in cradle':done?'Boot shells installed':'Boot shells';
+  el('work').hidden=count!==14;
+  el('boots').hidden=!done;
+  el('lamp').setAttribute('fill',done?'#90efab':running?'#ffe59b':'#b89553');
+  const svg=document.querySelector('svg');
+  svg.classList.toggle('inspect',focus==='spine');
+  svg.classList.toggle('bootsFocus',focus==='boots');
+  el('movingBoots').classList.toggle('fitted',focus==='boots');
+  for (const [id,pressed] of Object.entries({first,sample:!first,spine:focus==='spine',boots:focus==='boots'})) el(id).setAttribute('aria-pressed',pressed);
+  for (const button of document.querySelectorAll('button,input')) button.disabled=running;
+  el('episodes').textContent=el('progress').value+' / 50';
+  const height=24*el('progress').value/50;
+  el('enamelHeight').setAttribute('height',height);
+  el('enamelHeight').setAttribute('y',6-height);
+}
+function checkpoint(n) {
+  count=n;focus='';el('progress').value=20;
+  el('status').textContent=n===1?'Denziman’s spine rests in the service cradle.':'Kakuranger’s boot shells are on the bench.';
+  draw();
+}
+function inspect(part) {
+  focus=focus===part?'':part;
+  el('status').textContent=focus==='spine'?'Denziman · Spine highlighted':focus==='boots'?'Kakuranger · Both boot shells highlighted':'Full assembly';
+  draw();
+}
+async function install() {
+  if(running||count!==14)return;
+  focus='';running=true;el('progress').value=50;draw();
+  document.querySelector('main').classList.add('playing');
+  el('status').textContent='Installing boot shells…';
+  animations=Array.from(el('movingBoots').children,(node,i)=>{
+    const translate=point=>'translate('+point[0]+'px,'+point[1]+'px)';
+    node.style.transform=translate(ends[i]);
+    return node.animate([{transform:translate(starts[i])},{transform:translate(ends[i])}],{delay:reduced.matches?0:1650,duration:reduced.matches?0:750,easing:'ease-in-out',fill:'backwards'});
+  });
+  await Promise.all(animations.map(a=>a.finished));
+  animations=[];running=false;count=15;
+  document.querySelector('main').classList.remove('playing');
+  el('status').textContent='Boot shells installed. Select Kakuranger to inspect both feet.';
+  draw();
+}
+el('first').onclick=()=>checkpoint(1);
+el('sample').onclick=()=>checkpoint(14);
+el('spine').onclick=()=>inspect('spine');
+el('boots').onclick=()=>inspect('boots');
+el('progress').oninput=draw;
+el('install').onclick=install;
+checkpoint(14);
+</script></html>
