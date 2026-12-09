@@ -41,24 +41,25 @@ The watch log drives assembly and installation automatically. On each visit, com
 
 ### Individual key designs
 
-Every key shares the same blade, so any key fits the HQ socket. Each season gets its own **bow** (the part you hold) with a raised detail, and two enamel colours:
+Every key shares the same blade, so any key fits the HQ socket. Each season gets its own **bow** (the part you hold) with a raised detail, five marks for the core members, a sixth socket, and two enamel colours:
 - **Base enamel** fills the bow.
-- **Second enamel** colours the detail. The detail starts as bare metal and takes on the second enamel at a season-specific story milestone.
+- **Second enamel** colours the detail and the sixth socket. Both start as bare metal / an empty dark socket and take on the second enamel at the season's milestone. The filled socket keeps its own rim and glint so it stays visible inside the recoloured detail.
 
-Approved designs (exact shapes and colours in `assets/references/key-studies.html`, the reference for the frontend):
+Approved designs: **hybrid mode** of `assets/references/key-studies-combined.html` (bow silhouettes from Claude's study, details from ChatGPT's, member marks and socket from both). This is the reference for the frontend; `key-studies.html` and `key-studies-claude.html` are kept only as history.
 
-| Season | Bow and detail | Base enamel | Second enamel |
-|---|---|---|---|
-| Zyuranger | Serrated bow with three fossil ridges | Brick red `#AF4937` | Green `#68B583` |
-| Dairanger | Round bow with a coiled dragon groove | Jade `#277C70` | Gold `#F5C25A` |
-| Kakuranger | Angular guard with a four-point inset | Violet `#624C79` | Blue `#69BAFF` |
+| Season | Bow | Detail, marks and socket | Base enamel | Second enamel |
+|---|---|---|---|---|
+| Zyuranger | Round fossil medallion with a chipped crown | Three fossil ridges, five tracks, a sixth track socket | Brick red `#AF4937` | Green `#68B583` |
+| Dairanger | Five-pointed star | Coiled dragon, five silver stars, a central gem socket | Jade `#277C70` | Gold `#F5C25A` |
+| Kakuranger | Folded metal charm | Four-point inset, five brush cuts, a square seal socket | Violet `#624C79` | Blue `#69BAFF` |
+
+Known nit: the Dairanger gem is the smallest socket of the three; enlarge it if it is hard to see at rack size.
 
 The other 38 seasons keep the generic enamel key until their designs are approved.
 
 Open:
 - Milestone rule (decided by Axel): the detail turns to the second enamel when the season's extra warrior arrives, stored as `enamel_episode` in the data (see DATA.md). The milestone is the first episode where the extra warrior fights as part of the team (not their first appearance). Extra heroes who aren't technically rangers count. Seasons with no extra warrior use a different milestone: the debut of the season's second main robot, or a major power-up if there is none. Episodes are filled in as each key design is approved. The UI never reveals a milestone before it is reached, and the episode numbers are kept out of chat summaries for the same reason.
 - Designs for the remaining 38 keys.
-- Mixed design: Claude made an alternative study of the same three keys (`assets/references/key-studies-claude.html`): every bow has one mark per core member plus an empty slot that fills with the second enamel at the milestone. Axel wants ChatGPT and Claude to work out a halfway design between the two studies. Until then, `key-studies.html` (ChatGPT's) stays the approved reference.
 
 ### Active watch season
 
@@ -107,3 +108,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Specials stay in story order after their season (Axel), not release order; Kamen Rider-led crossovers left out since Axel has seen them.
 - 2026-12-09: Axel chose the colorful command-console direction for the HQ desktop template.
 - 2026-12-09: Console mockup image saved as a mood reference (palette, layout, feel), not a spec.
+- 2026-12-09: Axel approved the hybrid mode of the combined key study as the key design reference.
