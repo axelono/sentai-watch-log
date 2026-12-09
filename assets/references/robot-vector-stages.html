@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hangar robot · vector stages</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192320;color:#fff3d2;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:18px}
+h1{background:#8e2a25;display:inline-block;padding:8px 16px;margin:0 0 6px;font:bold italic 20px system-ui;text-transform:uppercase}
+.lede{color:#d8d0bd;margin:0 0 14px;line-height:1.5}
+.stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.bay{background:linear-gradient(#1e2c33,#2b4046);border:4px ridge #c6af86;border-radius:8px;padding:8px;text-align:center}
+.bay b{display:inline-block;background:#e6d5b4;color:#2c281f;padding:2px 12px;border-radius:4px;font:bold 15px monospace}
+.bay svg{display:block;width:100%;height:auto}
+.scrub{margin-top:16px;display:grid;grid-template-columns:minmax(0,360px) 1fr;gap:16px;align-items:start}
+.scrub .bay svg{max-height:520px}
+label{display:flex;gap:10px;align-items:center;min-height:44px}
+input[type=range]{flex:1}
+ol{columns:2;font-size:13px;color:#d8d0bd;margin:6px 0 0;padding-left:22px}
+li.on{color:#fff3d2}li.hl{color:#f3c560;font-weight:bold}
+li{cursor:pointer}
+@media (max-width:640px){.scrub{grid-template-columns:1fr}ol{columns:1}}
+</style>
+<main>
+<h1>Hangar robot · vector stages</h1>
+<p class="lede">Built from <code>robot/vector-robot.js</code>: the 41 approved parts in install order, each its own layer, in the keys' metal and enamel. The illustrated sheet's checkpoints are below; scrub to see every season's part arrive (the new part is highlighted). Dashed outlines show what is still to come.</p>
+<div class="stages" id="stages"></div>
+<div class="scrub">
+ <div class="bay" id="live"></div>
+ <div><label>Parts installed <input type="range" id="n" min="0" max="41" value="14"> <span id="nv"></span></label>
+  <label><input type="checkbox" id="ghost" checked> Show parts still to come</label>
+  <ol id="list"></ol></div>
+</div>
+</main>
+<script src="../../robot/vector-robot.js"></script>
+<script>
+document.getElementById('stages').innerHTML=[1,10,14,20,30,41].map(n=>`<div class="bay"><b>${String(n).padStart(2,'0')} / 41</b>${SentaiRobot.render(n,{label:n+' of 41 parts'})}</div>`).join('');
+const n=document.getElementById('n'),ghost=document.getElementById('ghost'),list=document.getElementById('list');
+list.innerHTML=SentaiRobot.parts.map(p=>`<li data-n="${p.n}">${p.name}</li>`).join('');
+let hl=null;
+function draw(){const k=+n.value;document.getElementById('nv').textContent=k+' / 41';
+ const h=hl&&hl<=k?hl:(k||null);
+ document.getElementById('live').innerHTML=SentaiRobot.render(k,{ghost:ghost.checked,highlight:h,label:k+' of 41 parts'});
+ [...list.children].forEach(li=>{li.className=(+li.dataset.n<=k?'on':'')+(+li.dataset.n===h?' hl':'')});}
+n.oninput=()=>{hl=null;draw()};ghost.onchange=draw;
+list.onclick=e=>{const li=e.target.closest('li');if(!li)return;hl=+li.dataset.n;if(hl>+n.value)n.value=hl;draw()};
+draw();
+</script></html>
