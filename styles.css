@@ -38,3 +38,9 @@ aside h3 { font-size:26px; margin:16px 0 8px }
 aside p,aside li { color:var(--muted); line-height:1.5 }
 aside ul { padding-left:20px }
 @media(max-width:740px) { .hero,.lower { grid-template-columns:1fr } .rack { max-height:250px } .console { padding:24px } }
+
+#season-picker { display:none }
+@media(max-width:740px) {
+  #keys { display:none }
+  #season-picker { display:block; width:100%; min-height:48px; padding:10px; font:inherit; color:inherit; background:var(--panel); border:1px solid var(--accent) }
+}

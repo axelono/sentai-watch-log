@@ -47,7 +47,7 @@ const assemblies = [
   ['Ignition lights', '0,82 4,80 4,84 0,86']
 ];
 
-function drawRobot(seasons) {
+function drawRobot(seasons, active) {
   const canvas = byId('robot');
   const ctx = canvas.getContext('2d');
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
@@ -55,23 +55,45 @@ function drawRobot(seasons) {
   byId('installed').textContent = installed + ' / ' + seasons.length + ' installed';
   canvas.setAttribute('aria-label', 'HQ robot assembly drawing, ' + installed + ' contributions installed');
   ctx.setTransform(2, 0, 0, 2, 340, 0);
+  const workpiece = new Path2D();
+  const heights = [];
   for (const [index, [, outline]] of assemblies.entries()) {
     const built = seasons[index]?.status === 'done';
     for (const side of [-1, 1]) {
-      ctx.beginPath();
+      const path = new Path2D();
       outline.split(' ').forEach((point, i) => {
         const [x, y] = point.split(',').map(Number);
-        if (i === 0) ctx.moveTo(x * side, y);
-        else ctx.lineTo(x * side, y);
+        if (seasons[index] === active) heights.push(y);
+        if (i === 0) path.moveTo(x * side, y);
+        else path.lineTo(x * side, y);
       });
-      ctx.closePath();
+      path.closePath();
+      if (seasons[index] === active) workpiece.addPath(path);
       ctx.fillStyle = built ? ['#778f91', '#a6b6ac', accent][index % 3] : 'rgba(128,158,159,0.055)';
-      ctx.fill();
+      ctx.fill(path);
       ctx.lineWidth = built ? 1.2 : 0.65;
       ctx.strokeStyle = built ? '#eeeee1' : '#88a4a5';
-      ctx.stroke();
+      ctx.stroke(path);
     }
   }
+  if (!active) return;
+  ctx.save();
+  if (active.episodes > 0) {
+    const bottom = Math.max(...heights);
+    const height = (bottom - Math.min(...heights)) * active.watched / active.episodes;
+    ctx.save();
+    ctx.clip(workpiece);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-170, bottom - height, 340, height);
+    ctx.restore();
+  }
+  ctx.setLineDash([2, 1]);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.4;
+  ctx.stroke(workpiece);
+  ctx.restore();
+  canvas.setAttribute('aria-label', canvas.getAttribute('aria-label') + '. Outlined workpiece: '
+    + assemblies[seasons.indexOf(active)][0] + ', ' + episodeText(active));
 }
 
 function element(tag, text) {
@@ -115,12 +137,13 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   const done = specials.filter(s => s.status === 'done').length;
   byId('specials').textContent = 'Specials · ' + done + ' / ' + specials.length + ' complete'
     + (currentSpecial ? ' · Current: ' + currentSpecial.title : '');
-  drawRobot(seasons);
+  drawRobot(seasons, active);
 
   function select(season) {
     for (const button of byId('keys').children) {
       button.setAttribute('aria-pressed', String(button.value === season.id));
     }
+    byId('season-picker').value = season.id;
     const details = byId('details');
     details.replaceChildren(element('h3', season.title), element('p', [season.year, season.era, labels[season.status]].join(' · ')),
       element('p', episodeText(season)));
@@ -145,6 +168,10 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     button.append(element('b', String(i + 1).padStart(2, '0')), element('span', s.title), element('small', labels[s.status]));
     button.addEventListener('click', () => select(s));
     byId('keys').append(button);
+    byId('season-picker').add(new Option(s.title + ' · ' + labels[s.status], s.id));
+  });
+  byId('season-picker').addEventListener('change', event => {
+    select(seasons.find(s => s.id === event.target.value));
   });
   select(active ?? seasons[seasons.length - 1]);
   byId('loading').hidden = true;
