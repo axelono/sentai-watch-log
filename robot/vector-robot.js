@@ -48,22 +48,25 @@
   const PARTS = [
     { n: 1, name: 'Spine', z: 10, shapes: [...r('dark', 198, 88, 4, 200), ...Array.from({ length: 12 }, (_, i) => r('frame', 191, 90 + i * 16.5, 18, 12)).flat()] },
     { n: 2, name: 'Hip frame', z: 11, shapes: [...r('frame', 150, 288, 100, 12), ...r('frame', 184, 282, 32, 26)] },
-    { n: 3, name: 'Leg frame', z: 11, shapes: [...s('frame', [[164, 300], [174, 300], [170, 410], [160, 410]], true), ...s('frame', [[159, 414], [169, 414], [167, 504], [157, 504]], true), ...c('steel', 165, 412, 9, true), ...c('steel', 162, 506, 7, true)] },
+    { n: 3, name: 'Leg frame', z: 11, shapes: [...s('frame', [[164, 300], [174, 300], [170, 410], [160, 410]], true), ...s('frame', [[159, 414], [169, 414], [167, 504], [157, 504]], true), ...s('steel', [[153, 302], [156, 302], [152, 382], [148, 391]], true),
+      ...s('frame', [[149, 388], [153, 383], [159, 403], [157, 408]], true),
+      ...s('steel', [[173, 420], [177, 424], [173, 489], [166, 502]], true), ...c('steel', 165, 412, 9, true), ...c('steel', 162, 506, 7, true)] },
     { n: 4, name: 'Foot frame', z: 11, shapes: cage('frame', [[130, 508], [190, 508], [198, 534], [122, 534]], [[138, 514], [184, 514], [189, 528], [131, 528]], true) },
     { n: 5, name: 'Chest frame', z: 11, shapes: [...cage('frame', [[146, 122], [254, 122], [262, 150], [246, 208], [154, 208], [138, 150]], [[154, 130], [246, 130], [252, 150], [238, 200], [162, 200], [148, 150]]), ...r('frame', 150, 152, 100, 5), ...r('frame', 156, 176, 88, 5)] },
     { n: 6, name: 'Shoulder joint', z: 11, shapes: [...c('steel', 128, 138, 12, true), ...r('frame', 138, 134, 14, 8, true)] },
-    { n: 7, name: 'Arm frame', z: 11, shapes: [...s('frame', [[121, 148], [131, 150], [117, 228], [107, 226]], true), ...s('frame', [[107, 232], [117, 232], [119, 298], [109, 298]], true), ...c('steel', 112, 230, 8, true)] },
-    { n: 8, name: 'Hand frame', z: 11, shapes: [...s('frame', [[102, 300], [126, 300], [128, 314], [100, 314]], true), ...[[101, 314, 4, 18], [108, 314, 4, 21], [115, 314, 4, 21], [122, 313, 4, 15]].flatMap(([x, y, w, h]) => r('frame', x, y, w, h, true))] },
+    { n: 7, name: 'Arm frame', z: 11, shapes: [...s('frame', [[121, 148], [131, 150], [117, 228], [107, 226]], true), ...s('frame', [[107, 232], [117, 232], [119, 298], [109, 298]], true), ...s('steel', [[134, 151], [137, 154], [122, 213], [117, 223]], true),
+      ...s('frame', [[103, 242], [106, 239], [109, 283], [106, 292]], true), ...c('steel', 112, 230, 8, true)] },
+    { n: 8, name: 'Hand frame', z: 11, shapes: [...s('frame', [[102, 300], [126, 300], [128, 314], [100, 314]], true), ...s('steel', [[102, 302], [99, 304], [94, 316], [96, 324], [100, 322], [102, 316], [106, 312]], true), ...[[101, 314, 4, 18], [108, 314, 4, 21], [115, 314, 4, 21], [122, 313, 4, 15]].flatMap(([x, y, w, h]) => r('frame', x, y, w, h, true))] },
     { n: 9, name: 'Head frame', z: 11, shapes: [...r('frame', 196, 82, 8, 20), ...cage('frame', [[184, 50], [216, 50], [218, 86], [182, 86]], [[190, 56], [210, 56], [211, 80], [189, 80]]), ...r('frame', 176, 60, 48, 6)] },
     { n: 10, name: 'Chest plating', z: 40, shapes: s('cobalt', [[172, 124], [228, 124], [236, 150], [226, 204], [174, 204], [164, 150]]) },
     { n: 11, name: 'Shoulder shells', z: 60, shapes: s('red', [[110, 118], [146, 114], [150, 126], [146, 162], [114, 166], [106, 144]], true) },
     { n: 12, name: 'Hip guards', z: 32, shapes: s('steel', [[146, 290], [178, 292], [176, 334], [150, 330], [142, 306]], true) },
     { n: 13, name: 'Thigh guards', z: 20, shapes: s('ivory', [[150, 306], [186, 306], [184, 396], [152, 396], [146, 340]], true) },
     { n: 14, name: 'Shin plates', z: 21, shapes: s('cobalt', [[146, 424], [186, 424], [188, 484], [144, 484]], true) },
-    { n: 15, name: 'Boot shells', z: 24, shapes: s('red', [[132, 482], [190, 482], [198, 508], [206, 534], [118, 534], [126, 508]], true) },
+    { n: 15, name: 'Boot shells', z: 24, shapes: s('red', [[132, 482], [186, 482], [192, 493], [192, 502], [198, 513], [198, 531], [193, 535], [122, 535], [118, 530], [121, 515], [126, 508]], true) },
     { n: 16, name: 'Forearm guards', z: 62, shapes: s('cobalt', [[94, 236], [132, 236], [136, 296], [90, 296]], true) },
     { n: 17, name: 'Helmet shell', z: 50, shapes: s('steel', [[178, 46], [222, 46], [230, 72], [224, 98], [176, 98], [170, 72]]) },
-    { n: 18, name: 'Core casing', z: 30, shapes: [...s('steel', [[158, 204], [242, 204], [238, 284], [162, 284]]), ...[212, 226, 262].flatMap(y => r('dark', 170, y, 60, 6))] },
+    { n: 18, name: 'Core casing', z: 30, shapes: [...s('steel', [[158, 204], [242, 204], [239, 218], [232, 226], [235, 237], [230, 247], [233, 257], [224, 280], [211, 284], [189, 284], [176, 280], [167, 257], [170, 247], [165, 237], [168, 226], [161, 218]]), ...[212, 226, 262].flatMap(y => r('dark', 170, y, 60, 6))] },
     { n: 19, name: 'Collar', z: 45, shapes: s('steel', [[168, 100], [232, 100], [240, 124], [160, 124]]) },
     { n: 20, name: 'Knee caps', z: 23, shapes: s('red', [[150, 398], [186, 398], [190, 420], [182, 432], [154, 432], [146, 420]], true) },
     { n: 21, name: 'Waist belt', z: 33, shapes: [...s('steel', [[152, 280], [248, 280], [250, 302], [150, 302]]), ...s('red', [[184, 280], [216, 280], [220, 302], [180, 302]])] },
@@ -79,7 +82,7 @@
     { n: 31, name: 'Elbow caps', z: 63, shapes: s('steel', [[100, 220], [126, 222], [125, 240], [99, 238]], true) },
     { n: 32, name: 'Hip trim', z: 34, shapes: [...s('gold', [[144, 298], [178, 300], [177, 307], [144, 305]], true), ...s('gold', [[150, 326], [176, 329], [176, 334], [150, 330]], true)] },
     { n: 33, name: 'Shin rails', z: 25, shapes: [...r('frame', 150, 426, 6, 58, true), ...r('frame', 176, 426, 6, 58, true)] },
-    { n: 34, name: 'Boot trim', z: 26, shapes: [...s('gold', [[131, 485], [191, 485], [192, 492], [130, 492]], true), ...s('gold', [[119, 524], [205, 524], [206, 534], [118, 534]], true)] },
+    { n: 34, name: 'Boot trim', z: 26, shapes: [...s('gold', [[131, 485], [191, 485], [192, 492], [130, 492]], true), ...s('gold', [[122, 524], [195, 524], [197, 531], [192, 533], [123, 533], [119, 530]], true)] },
     { n: 35, name: 'Knuckle plates', z: 65, shapes: r('steel', 100, 304, 28, 12, true) },
     { n: 36, name: 'Aerials', z: 49, shapes: [...r('frame', 175, 18, 4, 36, true), ...c('green', 177, 16, 3.5, true)] },
     { n: 37, name: 'Core lens', z: 35, shapes: [...c('gold', 200, 244, 17), ...c('lens', 200, 244, 11)] },
@@ -88,6 +91,90 @@
     { n: 40, name: 'Helmet finish', z: 53, shapes: s('cobalt', [[178, 46], [222, 46], [228, 62], [172, 62]]) },
     { n: 41, name: 'Ignition lights', z: 70, glow: true, shapes: [...s('green', [[188, 71], [212, 71], [210, 78], [190, 78]]), ...r('lens', 164, 438, 8, 34, true), ...r('lens', 152, 508, 22, 7, true), ...r('lens', 176, 210, 10, 6, true), ...c('lens', 200, 244, 6)] },
   ];
+
+  // Engraving and folded faces are painted inside their owning assembly. The same
+  // outline remains available for the empty bay, inspection and install motion.
+  const face = (d, fill, opacity = 1) => `<path d="${d}" fill="${fill}" opacity="${opacity}"/>`;
+  const seam = (d, color = '#17232d', width = 1.6) =>
+    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const both = art => art + `<g transform="translate(${W} 0) scale(-1 1)">${art}</g>`;
+  const light = '#fff4da', shadow = '#0b1929';
+  function hub(x, y, radius) {
+    return `<circle cx="${x}" cy="${y}" r="${radius}" fill="#46535b" stroke="#c5ceca" stroke-width="1.3"/>`
+      + seam(`M${x-radius/2} ${y+radius/3}l${radius} ${-radius*2/3}`, '#17232a', 1.4);
+  }
+
+  const FINISH = {
+    1: Array.from({ length: 12 }, (_, i) => {
+      const y = 90 + i * 16.5;
+      return face(`M192 ${y+1}h15l-4 3h-11Z`, light, .8)
+        + face(`M206 ${y+4}h2v7h-12l3-3h7Z`, shadow, .48);
+    }).join(''),
+    2: both(hub(164,294,4)),
+    3: both(hub(165,412,5) + seam('M167 307L163 396 M163 427L161 492', light)),
+    4: both(seam('M128 530L134 513H149', light)),
+    5: both(hub(149,150,3) + seam('M152 126H178 M154 204L146 175', light)),
+    6: both(hub(128,138,7)),
+    7: both(hub(112,230,5) + seam('M122 157L111 220 M110 239L112 285', light)),
+    8: both(seam('M104 309H123 M102 320H105 M109 321H112 M116 321H119')),
+    9: both(hub(186,63,3)),
+    10: both(face('M173 126H199L195 136L172 151L166 150Z',light,.32)
+      + face('M166 153L182 163L197 158L195 194L176 202Z',shadow,.34)
+      + seam('M173 129L169 147 M176 197L184 190H194', '#aec8ea')),
+    11: both(face('M111 120L143 116L136 125L115 130L108 144Z',light,.46)
+      + face('M114 153L140 146L148 128L144 161L115 164Z',shadow,.49)
+      + seam('M112 138L118 129L137 125','#ffe0bf') + hub(119,156,2.5)),
+    12: both(face('M146 292L160 296L150 325L144 306Z',light,.4)),
+    13: both(face('M152 309H166L155 339L155 378L149 341Z',light,.7)
+      + face('M180 310H184L181 393H155L160 383L173 378Z',shadow,.3)
+      + seam('M156 342L159 329','#b3a783')),
+    14: both(face('M148 426H181L172 434L153 438L146 480Z',light,.43)
+      + face('M184 431L186 482H148L155 474L176 467Z',shadow,.47)),
+    15: both(face('M134 485H186L179 493L141 496L128 506Z',light,.5)
+      + face('M128 509L144 502L177 499L194 510L187 515L142 517L121 529Z',shadow,.47)
+      + seam('M124 529L143 522L181 520L195 525','#ffc1a0')
+      + face('M122 531H196L193 533H120Z','#374047')),
+    16: both(face('M96 238H128L120 246L101 251L92 291Z',light,.38)
+      + face('M131 244L134 293H95L103 285L122 279Z',shadow,.44)
+      + seam('M99 276L103 254L112 249','#a5c7ee')),
+    17: both(face('M179 48L198 48L193 56L181 64L173 74Z',light,.55)
+      + face('M174 76L185 67L191 72L187 88L197 96L178 95Z',shadow,.55)
+      + seam('M178 77L184 73L183 84','#e0e6df')),
+    18: both(face('M161 206H171L178 217L171 225L164 216Z M170 230L181 235L176 246L169 238Z M173 251L182 255L187 278L178 274Z',light,.38))
+      + face('M186 234L194 227H208L216 234V252L207 260H193L184 251Z','#445059')
+      + seam('M186 248V235L194 229H207','#bec7c5'),
+    19: both(seam('M168 117L175 105H190 M174 119L180 111H191')),
+    20: both(face('M152 401H184L177 410L157 415L149 420Z',light,.4)
+      + face('M150 421L177 416L187 409L182 429H156Z',shadow,.4)),
+    21: both(hub(165,291,4)),
+    22: both(seam('M164 154H186 M164 161H186 M164 168H186',light,1)),
+    23: both(face('M43 59L145 119L138 127L64 88Z',light,.77)
+      + face('M56 103L72 154L123 165L102 173L67 162Z',shadow,.35)
+      + face('M69 232L75 169L102 179L92 208Z','#394653')
+      + seam('M77 180L96 186 M76 186L93 192 M75 192L90 198','#a8b6bc',2)
+      + seam('M64 85L118 118','#ffd1b3',2)),
+    24: both(seam('M113 520H122 M113 516H123')),
+    25: both(seam('M95 291H130',light)),
+    26: both(face('M185 79L193 83L197 94L188 90Z',shadow,.38)
+      + seam('M192 85L199 88 M193 89L199 92','#7b786c',1)),
+    27: both(face('M151 14L168 18L198 49L191 45Z',light,.75)),
+    28: both(seam('M165 65H168 M165 74H168',light,1)),
+    29: both(seam('M114 119L143 116',light)),
+    30: both(face('M162 130L197 160L200 168L179 151Z',light,.66))
+      + face('M200 141L208 154L200 152Z','#ffbb8c'),
+    31: both(hub(112,229,6)),
+    32: both(seam('M147 300L168 302',light,1)),
+    33: both(seam('M152 428V476 M178 428V476',light,1)),
+    34: both(seam('M133 486H185 M123 526H175',light)),
+    35: both(seam('M106 306V314 M114 306V314 M122 306V313')),
+    36: both(seam('M176 23V46',light,1)),
+    37: face('M192 239L198 235L203 235L197 241L190 245Z',light,.85),
+    38: both(seam('M96 252H127 M96 268H128','#ffa58b',1)),
+    39: both(seam('M177 192H191',light,1)),
+    40: both(face('M179 48H198L193 53L177 60Z',light,.4)),
+    41: both(seam('M166 442V454 M154 510H164 M190 72H196','#fffbdc',2))
+      + face('M197 242L200 239L203 242L200 245Z','#ffffdf'),
+  };
 
   let uid = 0;
   function render(installed, opts) {
@@ -111,7 +198,7 @@
       if (!on && !opts.ghost) return '';
       const dim = hl && on && part.n !== hl ? ' opacity=".32"' : '';
       const glow = on && part.glow ? ` filter="url(#${p}glow)"` : '';
-      return `<g id="${p}part-${part.n}" data-part-number="${part.n}" data-part="${part.name}"${dim}${glow}>${drawShapes(part, !on)}</g>`;
+      return `<g id="${p}part-${part.n}" data-part-number="${part.n}" data-part="${part.name}"${dim}${glow}>${drawShapes(part, !on)}${on ? FINISH[part.n] : ''}</g>`;
     }).join('');
 
     // Inspection: the selected installed part is redrawn on top as a solid accent overlay, so armour never hides it.
