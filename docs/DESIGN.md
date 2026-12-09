@@ -15,6 +15,12 @@ The HQ is a generic Sentai base with an original robot and three areas:
 - **Key rack** lets you select any of the 41 seasons in watch order. Each enamel key slot carries a visible status label. Both `planned` and `next` display **Unwatched**, `watching` displays **In progress**, and `done` displays **Complete**. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
 - **Hangar** shows the selected season’s details, including its specials and any recorded ranking, alongside the robot and its workbench. Browsing a season changes the details while the build follows actual watch progress.
 
+### Desktop console
+
+The HQ should feel like a colorful Sentai command console from the first visit. Use an ivory housing, red enamel title plates, a green roll-call screen and small banks of ranger-colored lamps. The Hangar lighting follows the active era. Each finished season adds its own enamel key to the rail, so the watch-through gradually adds color to the room.
+
+Place the roll-call display on the left, the Hangar on the right, the workbench directly beneath the robot and the key rack across the foreground. In the sample, the viewer can follow Kakuranger’s empty slot up to its key beside the boot shells, while Dairanger’s selected key picks out the installed shin plates. Keep labels and progress readable as live interface elements. Use the season key studies for the individual key shapes.
+
 ### Season keys and the workbench
 
 Each season has a chunky enamel key that installs its assigned robot part. The rack is a dark metal rail. Each slot is engraved with the season’s short name (`short ?? title`). Phones show the rack as a compact strip of selectable keys with the same engravings and status labels. Every slot remains selectable, including an empty one.
@@ -90,3 +96,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Second-enamel milestone = the season's extra warrior arriving (Axel). Field `enamel_episode` added to the data schema; episodes filled in per season.
 - 2026-12-08: Milestone details (Axel): counts from the first episode fighting as part of the team; extra heroes count; seasons without one use a different milestone.
 - 2026-12-08: Claude's alternative key study added for comparison; next step is a mixed design with ChatGPT (Axel).
+- 2026-12-09: Axel chose the colorful command-console direction for the HQ desktop template.
