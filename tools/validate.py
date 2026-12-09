@@ -171,7 +171,9 @@ def check(data):
     if not isinstance(cur, str) or cur not in all_items:
         err(f"current.id {cur!r} does not name a season or special")
     elif all_items[cur].get("status") not in ("next", "watching"):
-        err(f"current item '{cur}' must have status 'next' or 'watching'")
+        everything_done = all(x.get("status") == "done" for x in all_items.values())
+        if not everything_done:
+            err(f"current item '{cur}' must have status 'next' or 'watching'")
     nexts = [i for i, x in all_items.items() if x.get("status") == "next"]
     if len(nexts) > 1:
         err(f"more than one item is 'next': {nexts}")

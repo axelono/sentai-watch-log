@@ -39,6 +39,22 @@ Each season has a chunky enamel key that installs its assigned robot part. The r
 
 The watch log drives assembly and installation automatically. On each visit, compare the completed season IDs with those last seen in this browser, saved in `localStorage`. Play the key turn and part lock once for each newly completed season, then remember the current set. On a first visit or when storage is unavailable, show the current assembly directly. Track the sample and real logs separately so switching between them cannot trigger an installation. Browsing changes the selected details and highlight while the workbench continues to follow episode progress. In the sample, fourteen finished keys are on the rack and Kakuranger’s key is on the workbench beside the boot shells at 20 of 50 episodes.
 
+### Key art style (current)
+
+Decided by Axel on 2026-12-09; this overrides the horizontal key drawings below wherever they differ.
+- **Vertical keys.** Bow on top, blade pointing down into the socket, so the key turns in place on the workbench.
+- **Vector, built in layers** (inline SVG or canvas), not raster images. One drawing per season covers both milestone states, stays sharp from workbench to rack size, and keeps all 41 keys consistent.
+- **Layers, in order:** shared blade and neck (identical for every season) → bevelled metal frame in the season's bow silhouette → base enamel → detail layer (traces or ornament lines) → main detail → member marks (one per core member at the season's start) → sixth socket with rim and glint.
+- **Milestone states:** before the milestone the detail layer and main detail are bare metal and the socket is empty and dark; after it they take the second enamel, the socket fills and the glint appears. Finished seasons always show the after state.
+- **Look:** clean and stylised with soft metal gradients, enamel shading and a highlight edge; no photoreal texture or 3D rendering.
+- **References:** `assets/references/key-vector-denziman.html` (static, both states and rack size) and `assets/references/key-turn-vector-denziman.html` (the season-complete animation). The painted key in PR #16 is a mood reference for richness, not the art method. The motifs and colours in PR #13 remain proposals for the 1980–1991 keys and are redrawn in this style once approved.
+
+**Season-complete animation** (reference: `key-turn-vector-denziman.html`, about 3 seconds, reduced motion shows the end state):
+1. The key drops into the workbench socket.
+2. It turns in 3D: it darkens as it turns and its metal edge shows halfway, then it faces forward again.
+3. The detail lines light up in the second enamel one after another toward the main detail; the main detail fills, the socket glows and fills, the glint appears.
+4. The season's part flies from the key to its place on the robot and locks in; the status lamp flashes, then turns green.
+
 ### Individual key designs
 
 Every key shares the same blade, so any key fits the HQ socket. Each season gets its own **bow** (the part you hold) with a raised detail, five marks for the core members, a sixth socket, and two enamel colours:
@@ -117,3 +133,4 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Console mockup image saved as a mood reference (palette, layout, feel), not a spec.
 - 2026-12-09: Axel approved the hybrid mode of the combined key study as the key design reference.
 - 2026-12-09: Usage rules added (Axel): Codex only for building, one review round per PR, ChatGPT reviews by reading, images sparingly.
+- 2026-12-09: Key art style (Axel): vertical vector keys built in layers, with the vector key-turn sequence as the season-complete animation reference. Replaces the horizontal key drawings as the build target.
