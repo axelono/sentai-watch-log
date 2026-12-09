@@ -67,3 +67,13 @@ The frontend should tolerate `null` values and fields it does not know. It shows
 
 ## Sample data
 `data/sample.json` is a fake state for testing the design (14 seasons done, Kakuranger at 20 of 50 episodes, placeholder counts of 50 episodes, two sample specials). Open the page with `?sample` at the end of the URL to load it; the header then says "Sample data". It follows this same schema, so keep it in sync with schema changes. Real progress never goes there.
+
+## Specials list
+`specials` in `data/sentai.json` lists the movies, VS movies, V-Cinema and specials from Denziman to Kiramager, in watch order. Placement rules used:
+- A special goes after its own season. Without `after_episode` it is watched after the whole season; `after_episode` is set only where a source gives the placement.
+- VS movies and crossovers go after the most recent season they feature (so they never show a team before its season).
+- Anniversary sequels (10 Years After, Returns released years later, Ten Gokaiger) go after the season that was airing when they were released, so they don't reveal anything from seasons in between.
+- Super Sentai Strongest Battle!! (2019 four-part TV special) goes after LuPat, where it aired between LuPat's finale and Ryusoulger's premiere. Its short preview of the next team is treated as a trailer, not a spoiler.
+- Left out on purpose: Kamen Rider-led crossovers with only a Sentai cameo (Kamen Rider Taisen, Super Hero Taisen GP), the Toei Hero Daishugou compilation, the kids' "Super Video" extras, and anything from Zenkaiger onward.
+
+Run `python3 tools/validate.py` after editing either data file; GitHub runs it, plus its regression tests (`tools/test_validate.py`), on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
