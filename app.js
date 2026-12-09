@@ -128,6 +128,38 @@ function element(tag, text) {
   return node;
 }
 
+// Fit the installed contribution's profile onto the workbench mat.
+function drawBenchPart(seasons, season) {
+  const canvas = byId('part-drawing');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!season) return;
+  const points = assemblies[seasons.indexOf(season)][1].split(' ').map(pair => pair.split(',').map(Number));
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  const height = Math.max(...ys) - top;
+  const width = Math.max(...xs) - left;
+  const scale = Math.min(150 / width, 92 / height);
+  ctx.save();
+  ctx.translate((canvas.width - width * scale) / 2, (canvas.height - height * scale) / 2);
+  ctx.scale(scale, scale);
+  ctx.beginPath();
+  for (const [x, y] of points) ctx.lineTo(x - left, y - top);
+  ctx.closePath();
+  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  ctx.lineWidth = 2 / scale;
+  ctx.stroke();
+  if (season.episodes > 0) {
+    ctx.clip();
+    ctx.fillStyle = ctx.strokeStyle;
+    const filled = height * season.watched / season.episodes;
+    ctx.fillRect(0, height - filled, width, filled);
+  }
+  ctx.restore();
+}
+
 function episodeText(season) {
   return season.episodes == null ? season.watched + ' episodes watched' :
     season.watched + ' / ' + season.episodes + ' episodes watched';
@@ -143,18 +175,6 @@ function showProgress(id, season) {
     progress.setAttribute('aria-label', id === 'assembly' ? 'Workbench assembly' : 'Season episodes');
     area.append(progress);
   }
-}
-
-// A shared palette for the enamel in the rack and its matching socket key.
-const enamels = ['#ec695d', '#e6b450', '#57bbab', '#70a8df', '#a18cda', '#dc8752'];
-
-function keyShape(index, state) {
-  const key = element('span', '');
-  key.className = 'key-shape ' + state;
-  key.style.setProperty('--enamel', enamels[index % enamels.length]);
-  key.setAttribute('aria-hidden', 'true');
-  key.append(element('i', ''), element('b', String(index + 1).padStart(2, '0')));
-  return key;
 }
 
 function rememberInstalled(seasons) {
@@ -188,7 +208,8 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   const era = active?.era ?? 'Reiwa';
   document.documentElement.dataset.era = era;
   byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
-  byId('active').textContent = active?.title ?? 'Watch-through complete';
+  byId('active').textContent = active?.short ?? active?.title ?? 'Watch-through complete';
+  byId('active').title = active?.title ?? '';
   if (active) {
     showProgress('episodes', active);
     showProgress('assembly', active);
@@ -206,7 +227,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     const socket = byId('socket');
     socket.replaceChildren();
     socket.setAttribute('aria-label', season ? (season.short ?? season.title) + ' key in workbench socket' : 'Empty workbench socket');
-    if (season) socket.append(keyShape(seasons.indexOf(season), 'working'));
+    if (season) socket.append(keyShape(season, seasons.indexOf(season), 'working'));
   }
 
   async function playInstallations() {
@@ -219,6 +240,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     while (pending.length) {
       const season = pending[0];
       renderSocket(season);
+      drawBenchPart(seasons, season);
       byId('part').textContent = 'Installing ' + assemblies[seasons.indexOf(season)][0];
       byId('assembly').classList.add('installing');
       await byId('socket').firstChild.animate(
@@ -244,6 +266,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
       lockProgress = 0;
       drawRobot(seasons, active, selected, pending);
     }
+    drawBenchPart(seasons, active);
     renderSocket(active?.status === 'watching' ? active : null);
     byId('assembly').classList.remove('installing');
     byId('part').textContent = active ? assemblies[seasons.indexOf(active)][0] : 'Robot online';
@@ -278,7 +301,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     button.value = s.id;
     button.dataset.status = s.status;
     const legend = s.status === 'watching' ? 'In progress · On workbench' : labels[s.status];
-    button.append(keyShape(i, s.status), element('span', s.short ?? s.title), element('small', legend));
+    button.append(keyShape(s, i, s.status), element('span', s.short ?? s.title), element('small', legend));
     button.addEventListener('click', () => {
       select(s);
       if (matchMedia('(max-width: 740px)').matches) {
@@ -295,7 +318,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   byId('hq').hidden = false;
   const rack = byId('keys');
   const slot = rack.children[seasons.indexOf(selected)];
-  rack.scrollLeft = slot.offsetLeft - 8;
+  rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   rack.scrollTop = slot.offsetTop - 8;
   return playInstallations();
 }
