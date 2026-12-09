@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Season key studies · Claude's version</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171d1d;color:#efece1;font:16px system-ui,sans-serif}main{max-width:800px;margin:auto;padding:clamp(18px,5vw,54px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #58635f;padding-bottom:18px;font:600 12px monospace;letter-spacing:.12em;color:#e8b568}h1{font-size:clamp(34px,6vw,58px);line-height:1;margin:34px 0 10px;letter-spacing:-.05em}.lede{color:#c7cdc4;margin:0 0 18px;line-height:1.5}label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:44px}input{accent-color:#fac577;width:19px;height:19px}.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0;background:#282e2d;padding:6px;gap:4px;border:1px solid #55605b;border-radius:6px}button{background:linear-gradient(#3d4541,#252c29);color:inherit;border:1px solid #59625e;border-radius:4px;padding:12px 2px 9px;cursor:pointer;font:600 clamp(11px,2.8vw,15px) system-ui}button[aria-pressed=true]{border-color:#f3c078;box-shadow:inset 0 -2px #f3c078}button canvas{display:block;width:80%;max-width:95px;margin:0 auto 6px}.detail{border:1px solid #55605b;background:radial-gradient(ellipse at 50% 35%,#374039,#202626 75%);padding:22px}.detail canvas{width:100%;max-height:230px;object-fit:contain}.detail h2{margin:12px 0 4px}.detail p{margin:0 0 8px;color:#c7cdc4;line-height:1.5}
+</style><main><header><strong>◆ SENTAI HQ</strong><span>WORKBENCH · CLAUDE'S VERSION</span></header><h1>Season key studies</h1><p class="lede">Same blade, same enamel colours as the approved keys. Every bow has one mark per core member plus an empty slot; the slot fills with the second enamel at the season's milestone.</p><label><input type="checkbox" id="second">Preview milestone (slot filled)</label><div class="rail" aria-label="Season keys"></div><section class="detail"><canvas id="large" width="800" height="340" aria-hidden="true"></canvas><div aria-live="polite"><h2></h2><p id="note"></p><p id="slot"></p></div></section></main><script>
+// Same palette as the approved keys, for a fair comparison.
+const keys=[
+ {name:'Zyuranger',part:'Thigh guards',base:'#af4937',accent:'#68b583',
+  note:'A round medallion bow, like the transformation buckle, with a rough fossil-stone surface. Five dinosaur footprints ring the face.',
+  slot:'Empty slot: a sixth footprint socket at the top of the ring.'},
+ {name:'Dairanger',part:'Shin plates',base:'#277c70',accent:'#f5c25a',
+  note:'A five-pointed star for "Gosei" (five stars), with cloud swirls between the points. Each point carries one engraved line, one per member.',
+  slot:'Empty slot: a round gem socket in the centre of the star.'},
+ {name:'Kakuranger',part:'Boot shells',base:'#624c79',accent:'#69baff',
+  note:'A paper charm (ofuda) with a folded corner, in the ninja-scroll style. Five brushstroke marks run down the face.',
+  slot:'Empty slot: a blank seal stamp at the foot of the charm.'}
+];
+const rail=document.querySelector('.rail'),second=document.querySelector('#second');let selected=0;
+
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+
+function draw(canvas,k,i){
+ const c=canvas.getContext('2d');c.setTransform(canvas.width/240,0,0,canvas.height/102,0,0);c.clearRect(0,0,240,102);
+ const filled=second.checked;
+ function metal(a,b,d,y0=14,y1=90){const g=c.createLinearGradient(0,y0,6,y1);g.addColorStop(0,a);g.addColorStop(.46,b);g.addColorStop(1,d);return g}
+ function shape(p,fill,edge,w){c.fillStyle=fill;c.fill(p);c.lineJoin='round';c.strokeStyle=edge;c.lineWidth=w;c.stroke(p)}
+ function enamel(col){const g=c.createRadialGradient(56,40,4,62,54,44);g.addColorStop(0,col);g.addColorStop(1,'#1f1d1f');return g}
+ const gold=()=>metal('#ecd9a3','#909382','#635e50');
+ const bare='#8f948a', groove='#1c2220';
+ // Shared blade (identical for every key so any key fits the socket)
+ shape(new Path2D('M85 42 L212 42 L223 50 L219 58 L211 58 L207 66 L197 66 L197 58 L185 58 L180 69 L171 69 L168 58 L156 58 L151 65 L143 65 L142 57 L85 57 Z'),metal('#f0ddac','#b5b6a6','#71796c'),'#343b34',2);
+ shape(new Path2D('M101 46 L210 46 L217 50 L103 50 Z'),'#777d70','#d0cfb5',1);
+
+ if(i===0){ // Zyuranger: medallion
+  const outer=new Path2D();outer.arc(60,52,38,0,Math.PI*2);shape(outer,gold(),'#141917',3);
+  const face=new Path2D();face.arc(60,52,31,0,Math.PI*2);shape(face,enamel(k.base),'#e2c99b',1.6);
+  // fossil-stone speckle
+  const r=rng(7);c.save();c.clip(face);for(let n=0;n<90;n++){c.fillStyle=`rgba(255,240,220,${.05+r()*.09})`;c.beginPath();c.arc(30+r()*60,22+r()*60,.4+r()*1.3,0,7);c.fill()}c.restore();
+  // ring of six footprint positions; index 0 (top) is the empty slot
+  for(let n=0;n<6;n++){
+   const a=-Math.PI/2+n*Math.PI/3, x=60+Math.cos(a)*20, y=52+Math.sin(a)*20;
+   c.save();c.translate(x,y);c.rotate(a+Math.PI/2);
+   if(n===0){ // socket
+    const s=new Path2D();s.ellipse(0,0,5.4,6.4,0,0,7);shape(s,filled?k.accent:'#1a1f1d','#d8c79c',1.2);
+    if(filled)footprint('#f4f2e6',.8);
+   } else footprint(bare,1);
+   c.restore();
+  }
+  const center=new Path2D();center.arc(60,52,6.5,0,7);shape(center,gold(),'#141917',1);
+  hole(60,52);
+ }
+ if(i===1){ // Dairanger: five-point star with cloud swirls
+  const star=new Path2D();
+  for(let n=0;n<10;n++){const a=-Math.PI/2+n*Math.PI/5, rr=n%2?18:39;const x=60+Math.cos(a)*rr, y=52+Math.sin(a)*rr;n?star.lineTo(x,y):star.moveTo(x,y)}star.closePath();
+  shape(star,gold(),'#141917',3);
+  c.save();c.translate(60,52);c.scale(.82,.82);c.translate(-60,-52);shape(star,enamel(k.base),'#e2c99b',1.8);c.restore();
+  // cloud swirls in the inner corners
+  for(let n=0;n<5;n++){const a=-Math.PI/2+(2*n+1)*Math.PI/5, x=60+Math.cos(a)*21, y=52+Math.sin(a)*21;
+   c.beginPath();c.arc(x,y,4,a,a+Math.PI*1.6);c.arc(x+Math.cos(a)*1.2,y+Math.sin(a)*1.2,1.8,a+Math.PI*1.6,a+Math.PI*3.1);c.strokeStyle='#e2c99b';c.lineWidth=1.2;c.stroke()}
+  // one engraved line per point
+  for(let n=0;n<5;n++){const a=-Math.PI/2+n*2*Math.PI/5;c.beginPath();c.moveTo(60+Math.cos(a)*15,52+Math.sin(a)*15);c.lineTo(60+Math.cos(a)*28,52+Math.sin(a)*28);c.strokeStyle=bare;c.lineWidth=2.2;c.lineCap='round';c.stroke()}
+  // centre gem socket
+  const gem=new Path2D();gem.arc(60,52,7.5,0,7);shape(gem,filled?k.accent:'#1a1f1d','#d8c79c',1.4);
+  if(filled){c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.ellipse(57.5,49,2.4,1.4,-.6,0,7);c.fill()}
+  hole(60,21);
+ }
+ if(i===2){ // Kakuranger: paper charm with folded corner
+  const paper=new Path2D('M30 14 L82 14 L96 28 L96 90 L30 90 Z');shape(paper,gold(),'#141917',3);
+  const inner=new Path2D('M35 19 L80 19 L91 30 L91 85 L35 85 Z');shape(inner,enamel(k.base),'#e2c99b',1.6);
+  shape(new Path2D('M80 19 L91 30 L80 30 Z'),metal('#f2e3b8','#c2b58c','#8f8466'),'#e2c99b',1);
+  // five brushstrokes
+  const r=rng(11);
+  for(let n=0;n<5;n++){const y=30+n*8.2;c.beginPath();c.moveTo(43,y+r()*1.5);c.bezierCurveTo(54,y-2.5+r()*2,66,y+2.5-r()*2,79-r()*4,y+r()*1.5);c.strokeStyle=bare;c.lineWidth=2.6-n*.15;c.lineCap='round';c.stroke()}
+  // blank seal stamp
+  const seal=new Path2D('M54 70 L72 70 L72 84 L54 84 Z');
+  if(filled){shape(seal,k.accent,'#d8c79c',1.2);c.strokeStyle='#f4f2e6';c.lineWidth=1.4;c.strokeRect(57,73,12,8);c.beginPath();c.moveTo(63,73);c.lineTo(63,81);c.moveTo(57,77);c.lineTo(69,77);c.stroke()}
+  else{c.save();c.setLineDash([2,1.5]);shape(seal,'#1a1f1d','#d8c79c',1.2);c.restore()}
+  hole(40,24);
+ }
+ function footprint(col,s){c.save();c.scale(s,s);c.fillStyle=col;
+  c.beginPath();c.ellipse(0,2.2,2.1,2.6,0,0,7);c.fill();
+  [[-2.6,-2.2,-.5],[0,-3.4,0],[2.6,-2.2,.5]].forEach(([x,y,r])=>{c.beginPath();c.ellipse(x,y,.9,1.9,r,0,7);c.fill()});
+  c.restore()}
+ function hole(x,y){c.beginPath();c.arc(x,y,3.6,0,2*Math.PI);c.strokeStyle='#e2c99b';c.lineWidth=1;c.stroke();c.beginPath();c.arc(x,y,2.8,0,2*Math.PI);c.fillStyle='#181d1b';c.fill()}
+}
+function render(){keys.forEach((k,i)=>{const b=rail.children[i];draw(b.firstChild,k,i);b.setAttribute('aria-pressed',String(i===selected))});const k=keys[selected];draw(document.querySelector('#large'),k,selected);document.querySelector('h2').textContent=k.name+' · '+k.part;document.querySelector('#note').textContent=k.note;document.querySelector('#slot').textContent=k.slot+(second.checked?' Shown filled.':' Shown empty (before the milestone).')}
+keys.forEach((k,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');c.width=360;c.height=153;c.setAttribute('aria-hidden','true');b.append(c,k.name);b.onclick=()=>{selected=i;render()};rail.append(b)});second.onchange=render;render();
+</script></html>
