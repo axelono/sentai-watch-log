@@ -3,7 +3,9 @@
 //   installed: a number (the first N parts in install order) or an array of part numbers (1–41).
 //   opts.highlight: part number to spotlight (others dim); opts.ghost: faint outline of parts still to come;
 //   opts.label: accessible title.
-// Every part is a <g id="robot-part-N" data-part="Name">, so the install animation can target it.
+// Every part is a <g data-part-number="N" data-part="Name"> with an id unique to that render (prefix in the svg's data-robot),
+// so the install animation can find it with svg.querySelector('[data-part-number="N"]') inside the target SVG.
+// opts.accent: colour of the inspection overlay (defaults to gold; the HQ passes the era accent).
 // Install order follows the approved 41-part list; draw order is separate so armour always sits over the frame.
 (function (root) {
   'use strict';
@@ -53,8 +55,8 @@
     { n: 7, name: 'Arm frame', z: 11, shapes: [...s('frame', [[121, 148], [131, 150], [117, 228], [107, 226]], true), ...s('frame', [[107, 232], [117, 232], [119, 298], [109, 298]], true), ...c('steel', 112, 230, 8, true)] },
     { n: 8, name: 'Hand frame', z: 11, shapes: [...s('frame', [[102, 300], [126, 300], [128, 314], [100, 314]], true), ...[[101, 314, 4, 18], [108, 314, 4, 21], [115, 314, 4, 21], [122, 313, 4, 15]].flatMap(([x, y, w, h]) => r('frame', x, y, w, h, true))] },
     { n: 9, name: 'Head frame', z: 11, shapes: [...r('frame', 196, 82, 8, 20), ...cage('frame', [[184, 50], [216, 50], [218, 86], [182, 86]], [[190, 56], [210, 56], [211, 80], [189, 80]]), ...r('frame', 176, 60, 48, 6)] },
-    { n: 10, name: 'Chest plating', z: 40, shapes: s('cobalt', [[150, 124], [250, 124], [260, 150], [246, 204], [154, 204], [140, 150]]) },
-    { n: 11, name: 'Shoulder shells', z: 60, shapes: s('red', [[94, 112], [146, 108], [152, 124], [148, 172], [100, 176], [90, 150]], true) },
+    { n: 10, name: 'Chest plating', z: 40, shapes: s('cobalt', [[172, 124], [228, 124], [236, 150], [226, 204], [174, 204], [164, 150]]) },
+    { n: 11, name: 'Shoulder shells', z: 60, shapes: s('red', [[110, 118], [146, 114], [150, 126], [146, 162], [114, 166], [106, 144]], true) },
     { n: 12, name: 'Hip guards', z: 32, shapes: s('steel', [[146, 290], [178, 292], [176, 334], [150, 330], [142, 306]], true) },
     { n: 13, name: 'Thigh guards', z: 20, shapes: s('ivory', [[150, 306], [186, 306], [184, 396], [152, 396], [146, 340]], true) },
     { n: 14, name: 'Shin plates', z: 21, shapes: s('cobalt', [[146, 424], [186, 424], [188, 484], [144, 484]], true) },
@@ -72,7 +74,7 @@
     { n: 26, name: 'Face guard', z: 52, shapes: [...s('ivory', [[184, 64], [216, 64], [214, 92], [200, 98], [186, 92]]), ...s('dark', [[188, 71], [212, 71], [210, 78], [190, 78]])] },
     { n: 27, name: 'Crown fins', z: 55, shapes: [...s('gold', [[194, 58], [148, 12], [168, 16], [200, 48], [232, 16], [252, 12], [206, 58]]), ...s('gold', [[196, 52], [200, 22], [204, 52]]), ...s('red', [[194, 44], [206, 44], [200, 56]])] },
     { n: 28, name: 'Sensors', z: 51, shapes: [...r('steel', 162, 60, 10, 22, true), ...r('green', 164, 64, 6, 6, true), ...r('green', 164, 73, 6, 6, true)] },
-    { n: 29, name: 'Shoulder trim', z: 61, shapes: [...s('gold', [[94, 112], [146, 108], [149, 118], [96, 122]], true), ...s('gold', [[97, 164], [148, 160], [148, 172], [100, 176]], true)] },
+    { n: 29, name: 'Shoulder trim', z: 61, shapes: [...s('gold', [[110, 118], [146, 114], [148, 122], [111, 126]], true), ...s('gold', [[113, 158], [146, 154], [146, 162], [114, 166]], true)] },
     { n: 30, name: 'Chest crest', z: 43, shapes: [...s('gold', [[158, 128], [200, 170], [242, 128], [226, 128], [200, 152], [174, 128]]), ...s('red', [[200, 138], [211, 154], [200, 170], [189, 154]])] },
     { n: 31, name: 'Elbow caps', z: 63, shapes: s('steel', [[100, 220], [126, 222], [125, 240], [99, 238]], true) },
     { n: 32, name: 'Hip trim', z: 34, shapes: [...s('gold', [[144, 298], [178, 300], [177, 307], [144, 305]], true), ...s('gold', [[150, 326], [176, 329], [176, 334], [150, 330]], true)] },
@@ -82,7 +84,7 @@
     { n: 36, name: 'Aerials', z: 49, shapes: [...r('frame', 175, 18, 4, 36, true), ...c('green', 177, 16, 3.5, true)] },
     { n: 37, name: 'Core lens', z: 35, shapes: [...c('gold', 200, 244, 17), ...c('lens', 200, 244, 11)] },
     { n: 38, name: 'Gauntlet stripes', z: 66, shapes: [...s('red', [[94, 250], [132, 250], [133, 258], [93, 258]], true), ...s('red', [[93, 266], [133, 266], [134, 274], [92, 274]], true)] },
-    { n: 39, name: 'Chest markings', z: 42, shapes: [...s('gold', [[152, 190], [184, 190], [182, 196], [155, 196]], true), ...s('gold', [[146, 146], [156, 146], [154, 166], [148, 160]], true)] },
+    { n: 39, name: 'Chest markings', z: 42, shapes: [...s('gold', [[176, 190], [196, 190], [195, 196], [177, 196]], true), ...s('gold', [[168, 146], [176, 146], [175, 166], [170, 160]], true)] },
     { n: 40, name: 'Helmet finish', z: 53, shapes: s('cobalt', [[178, 46], [222, 46], [228, 62], [172, 62]]) },
     { n: 41, name: 'Ignition lights', z: 70, glow: true, shapes: [...s('green', [[188, 71], [212, 71], [210, 78], [190, 78]]), ...r('lens', 164, 438, 8, 34, true), ...r('lens', 152, 508, 22, 7, true), ...r('lens', 176, 210, 10, 6, true), ...c('lens', 200, 244, 6)] },
   ];
@@ -109,17 +111,22 @@
       if (!on && !opts.ghost) return '';
       const dim = hl && on && part.n !== hl ? ' opacity=".32"' : '';
       const glow = on && part.glow ? ` filter="url(#${p}glow)"` : '';
-      const mark = on && part.n === hl ? ` filter="url(#${p}glow)"` : '';
-      return `<g id="robot-part-${part.n}" data-part="${part.name}"${dim}${glow || mark}>${drawShapes(part, !on)}</g>`;
+      return `<g id="${p}part-${part.n}" data-part-number="${part.n}" data-part="${part.name}"${dim}${glow}>${drawShapes(part, !on)}</g>`;
     }).join('');
+
+    // Inspection: the selected installed part is redrawn on top as a solid accent overlay, so armour never hides it.
+    const sel = hl && have.has(hl) ? PARTS.find(x => x.n === hl) : null;
+    const accent = opts.accent || '#f3c560';
+    const spotlight = sel ? `<g id="${p}highlight" data-highlight="${sel.n}" filter="url(#${p}glow)">${sel.shapes.map(sh =>
+      `<path d="${sh.d}"${sh.evenodd ? ' fill-rule="evenodd"' : ''} fill="${accent}" fill-opacity=".92" stroke="#fffbe6" stroke-width="2.4" stroke-linejoin="round"/>`).join('')}</g>` : '';
 
     // Service cradle (a Hangar prop, not a part): holds the spine until the leg frame can stand.
     const CRADLE = [...s('steel', [[150, 152], [162, 152], [162, 520], [150, 520]], true), ...r('steel', 162, 146, 30, 10, true),
       ...s('steel', [[140, 518], [260, 518], [266, 536], [134, 536]]), ...[150, 178, 206, 234].map(x => ({ m: 'gold', d: P([[x, 522], [x + 14, 522], [x + 6, 532], [x - 8, 532]]) }))];
     const cradle = opts.cradle !== false && !have.has(3)
-      ? `<g id="robot-cradle"${hl ? ' opacity=".5"' : ''}>${drawShapes({ shapes: CRADLE }, false)}</g>` : '';
+      ? `<g id="${p}cradle" data-cradle="true"${hl ? ' opacity=".5"' : ''}>${drawShapes({ shapes: CRADLE }, false)}</g>` : '';
     const title = opts.label ? `<title>${opts.label}</title>` : '';
-    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">${title}<defs>${defs}</defs>${cradle}${body}</svg>`;
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" data-robot="${p}">${title}<defs>${defs}</defs>${cradle}${body}${spotlight}</svg>`;
   }
 
   root.SentaiRobot = { render, parts: PARTS.map(({ n, name }) => ({ n, name })), size: [W, H] };

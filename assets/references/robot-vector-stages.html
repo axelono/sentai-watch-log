@@ -30,7 +30,7 @@ li{cursor:pointer}
 </main>
 <script src="../../robot/vector-robot.js"></script>
 <script>
-document.getElementById('stages').innerHTML=[1,10,20,30,41].map(n=>`<div class="bay"><b>${String(n).padStart(2,'0')} / 41</b>${SentaiRobot.render(n,{label:n+' of 41 parts'})}</div>`).join('');
+document.getElementById('stages').innerHTML=[1,10,14,20,30,41].map(n=>`<div class="bay"><b>${String(n).padStart(2,'0')} / 41</b>${SentaiRobot.render(n,{label:n+' of 41 parts'})}</div>`).join('');
 const n=document.getElementById('n'),ghost=document.getElementById('ghost'),list=document.getElementById('list');
 list.innerHTML=SentaiRobot.parts.map(p=>`<li data-n="${p.n}">${p.name}</li>`).join('');
 let hl=null;
