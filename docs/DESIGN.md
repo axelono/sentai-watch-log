@@ -17,9 +17,11 @@ The HQ is a generic Sentai base with an original robot and three areas:
 
 ### Desktop console
 
-The HQ should feel like a colorful Sentai command console from the first visit. Use an ivory housing, red enamel title plates, a green roll-call screen and small banks of ranger-colored lamps. The Hangar lighting follows the active era. Each finished season adds its own enamel key to the rail, so the watch-through gradually adds color to the room.
+The HQ should feel like a colorful Sentai command console from the first visit. Use an ivory housing, red enamel title plates, a green roll-call screen and small banks of ranger-colored lamps. This palette carries through Showa, Heisei and Reiwa. The era upgrades change the surface finish, panel backlighting and Hangar lighting. Each finished season adds its own enamel key to the rail, so the watch-through gradually adds color to the room.
 
-Place the roll-call display on the left, the Hangar on the right, the workbench directly beneath the robot and the key rack across the foreground. In the sample, the viewer can follow Kakuranger’s empty slot up to its key beside the boot shells, while Dairanger’s selected key picks out the installed shin plates. Keep labels and progress readable as live interface elements. Use the season key studies for the individual key shapes.
+Place the roll-call display on the left, the Hangar on the right, the workbench directly beneath the robot and the key rack across the foreground. While a season is marked `watching`, its empty rack slot points to its key beside the part on the workbench. Selecting a completed season’s key highlights its installed part on the robot. Keep labels and progress readable as live interface elements. Use the season key studies for the individual key shapes.
+
+On phones, use the same palette and stack the roll-call display above the Hangar and workbench, with the compact, horizontally scrollable key strip below them.
 
 **Mood reference:** `assets/references/hq-console-mockup.png` (AI-generated image, Axel). Use it for palette, layout and feel, not as a pixel spec.
 - Take: ivory console frame with red title plates and screw details; green roll-call screen with a segmented progress bar and large numbers; banks of ranger-coloured lamps; large framed key slots in the rack with a coloured glow on the selected and active keys; the key standing in the workbench socket next to its part; an "installed" plate on the Hangar.
