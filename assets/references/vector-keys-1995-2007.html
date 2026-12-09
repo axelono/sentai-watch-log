@@ -28,7 +28,7 @@ const ids=Object.keys(names);
 function draw(){
   const state=document.getElementById('before').checked?'before':'after';
   document.getElementById('grid').innerHTML=ids.map(id=>`<div class="card">${SentaiKeys.renderKey(id,state,{label:names[id]})}<b>${names[id]}</b><small>${motifs[id]}</small></div>`).join('');
-  document.getElementById('rack').innerHTML=ids.map((id,i)=>`<div>${SentaiKeys.renderKey(id,i<3?'after':i===3?'before':'empty')}</div>`).join('');
+  document.getElementById('rack').innerHTML=ids.map(id=>`<div>${SentaiKeys.renderKey(id,state)}</div>`).join('')+`<div title="Unwatched example">${SentaiKeys.renderKey(ids[0],'empty')}</div>`;
 }
 document.getElementById('before').onchange=draw;draw();
 </script></html>

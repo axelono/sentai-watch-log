@@ -27,7 +27,7 @@ const motifs={denziman:'Circuit relay',sunvulcan:'Solar delta','goggle-v':'Ribbo
 function draw(){
   const state=document.getElementById('before').checked?'before':'after';
   document.getElementById('grid').innerHTML=SentaiKeys.ids.map(id=>`<div class="card">${SentaiKeys.renderKey(id,state,{label:names[id]})}<b>${names[id]}</b><small>${motifs[id]}</small></div>`).join('');
-  document.getElementById('rack').innerHTML=SentaiKeys.ids.map((id,i)=>`<div>${SentaiKeys.renderKey(id,i<3?'after':i===3?'before':'empty')}</div>`).join('');
+  document.getElementById('rack').innerHTML=SentaiKeys.ids.map(id=>`<div>${SentaiKeys.renderKey(id,state)}</div>`).join('')+`<div title="Unwatched example">${SentaiKeys.renderKey(SentaiKeys.ids[0],'empty')}</div>`;
 }
 document.getElementById('before').onchange=draw;draw();
 </script></html>

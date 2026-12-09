@@ -66,6 +66,7 @@
 
   // ---------- shared parts ----------
   const NECK = 'M92 254 H148 V292 H92 Z';
+  const TAB = 'M100 184 H140 V262 H100 Z'; // mounting tab: joins any bow to the shared collar
   const BLADE = 'M96 290 H158 V512 L140 536 H114 V516 H98 V500 H114 V478 H90 V462 H114 V440 H98 V424 H114 V402 H90 V386 H114 V364 H98 V348 H114 V326 H96 Z';
   const ENAMEL_SCALE = 0.86;
 
@@ -203,12 +204,12 @@
       frame: star(120, 134, 122, 60, 5),
       parts: [
         [(function () { const pts = []; for (let i = 0; i <= 40; i++) { const a = (-150 + i * 8) * Math.PI / 180, r = 46 - i * 0.18; pts.push([120 + Math.cos(a) * r, 134 + Math.sin(a) * r]); } return 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'); })(), 'w12'],
-        ['M64 100 L50 70 L72 86 L76 60 L88 84 Q108 80 122 92 L142 92 L130 102 L140 112 L118 110 Q104 118 86 112 L72 118 Z', 0],
-        ['M50 70 L72 86 L64 92 Z M76 60 L88 84 L80 88 Z', -0.32],
-        ['M122 104 L130 108 L134 102 Z', 'ivory'],
+        ['M84 112 L86 96 L94 102 L98 84 L104 98 Q116 94 126 102 L142 102 L132 110 L140 118 L122 118 Q110 124 96 120 L88 124 Z', 0],
+        ['M86 96 L94 102 L88 105 Z M98 84 L104 98 L98 100 Z', -0.32],
+        ['M126 112 L132 116 L134 110 Z', 'ivory'],
         ['M150 176 L176 178 L162 186 L178 196 L150 190 Z', 0],
       ],
-      eye: [104, 96],
+      eye: [110, 106],
       markShapes: { fill: 'silver', paths: [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return star(120 + Math.cos(a) * 88, 134 + Math.sin(a) * 88, 11, 4.6, 5); }) },
       socket: { kind: 'gem', x: 120, y: 134, r: 20 },
       lines: [],
@@ -403,11 +404,13 @@ ${empty ? '' : `<path d="M130 300 V518 M142 300 V510" stroke="#8a5f10" stroke-wi
 
     if (empty) {
       return `<svg viewBox="0 0 240 545" xmlns="http://www.w3.org/2000/svg" role="img">${label}${defs}${blade}
+<path d="${TAB}" fill="#2a3231" stroke="#69716e" stroke-width="3"/>
 <path id="${p}frame" d="${d.frame}" fill="#2a3231" stroke="#69716e" stroke-width="4" stroke-linejoin="round"/></svg>`;
     }
 
     const inset = `transform="translate(${cx} ${cy}) scale(${ENAMEL_SCALE}) translate(${-cx} ${-cy})"`;
-    const frame = `<path id="${p}frame" d="${d.frame}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="4" stroke-linejoin="round"/>
+    const frame = `<path id="${p}tab" d="${TAB}" fill="url(#${p}neck)" stroke="#2b2f30" stroke-width="3"/>
+<path id="${p}frame" d="${d.frame}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="4" stroke-linejoin="round"/>
 <path id="${p}enamel" d="${d.frame}" ${inset} fill="url(#${p}enamel)" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/>`
       + (d.foldCorner ? `<path d="${d.foldCorner}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="3" stroke-linejoin="round"/>` : '');
 
