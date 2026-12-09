@@ -34,6 +34,22 @@
     return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
   }
 
+  function rotatePts(pts, cx, cy, deg) {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return pts.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]);
+  }
+  function polar(cx, cy, n, rf) {
+    return poly(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 - Math.PI / 2, r = rf(a); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }));
+  }
+  function checker(c00, c10, c11, c01, cols, rows) {
+    // dark squares of a checkered quad (corners: top-left, top-right, bottom-right, bottom-left)
+    const at = (u, v) => [0, 1].map(k => (1 - v) * ((1 - u) * c00[k] + u * c10[k]) + v * ((1 - u) * c01[k] + u * c11[k]));
+    const out = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if ((r + c) % 2 === 0)
+      out.push(poly([at(c / cols, r / rows), at((c + 1) / cols, r / rows), at((c + 1) / cols, (r + 1) / rows), at(c / cols, (r + 1) / rows)]));
+    return out.join(' ');
+  }
+
   // ---------- shared parts ----------
   const NECK = 'M92 254 H148 V292 H92 Z';
   const BLADE = 'M96 290 H158 V512 L140 536 H114 V516 H98 V500 H114 V478 H90 V462 H114 V440 H98 V424 H114 V402 H90 V386 H114 V364 H98 V348 H114 V326 H96 Z';
@@ -156,6 +172,149 @@
       lines: ['M60 96 L100 102', 'M180 96 L140 102', 'M70 140 L104 132', 'M170 140 L136 132'],
       marksY: 184, socketY: 218,
     },
+
+    // ---------- 1995–2007 (approved PR #21) ----------
+    ohranger: {
+      base: '#325697', accent: '#EEB747', marks: 5,
+      frame: 'M112 12 Q120 4 128 12 L234 228 L222 250 H18 L6 228 Z',
+      parts: [
+        ['M120 92 L140 112 H100 Z', 0], ['M96 118 H144 L152 132 H88 Z', 0],
+        ['M84 138 H156 L164 152 H76 Z', 0], ['M72 158 H168 L176 172 H64 Z', 0],
+        ['M120 92 L140 112 H120 Z M120 118 H144 L152 132 H120 Z M120 138 H156 L164 152 H120 Z M120 158 H168 L176 172 H120 Z', -0.25],
+      ],
+      lines: ['M120 80 V58', 'M104 84 L92 66', 'M136 84 L148 66', 'M92 94 L74 84', 'M148 94 L166 84'],
+      marksY: 198, socketY: 228,
+    },
+    carranger: {
+      base: '#AC3837', accent: '#66D8CE', marks: 5,
+      frame: 'M30 40 Q120 20 210 40 Q234 44 234 70 V96 L222 104 L234 112 V170 Q234 200 200 208 L150 214 Q132 236 120 252 Q108 236 90 214 L40 208 Q6 200 6 170 V112 L18 104 L6 96 V70 Q6 44 30 40 Z',
+      parts: [
+        ['M70 156 L98 74', 'w6'],
+        ['M96 76 Q122 64 146 78 Q168 90 192 78 L178 136 Q156 148 132 134 Q110 122 82 134 Z', 0],
+        [checker([96, 76], [192, 78], [178, 136], [82, 134], 5, 3), -0.55],
+      ],
+      lines: ['M28 160 H66', 'M28 174 H56', 'M212 160 H174', 'M212 174 H184'],
+      marksY: 186, socketY: 220,
+    },
+    megaranger: {
+      base: '#484A87', accent: '#63E5AB', marks: 5,
+      frame: poly([[88, 8], [152, 8], [152, 24], [184, 24], [184, 40], [216, 40], [216, 72], [232, 72], [232, 168], [216, 168], [216, 200], [184, 200], [184, 216], [152, 216], [152, 244], [88, 244], [88, 216], [56, 216], [56, 200], [24, 200], [24, 168], [8, 168], [8, 72], [24, 72], [24, 40], [56, 40], [56, 24], [88, 24]]),
+      parts: [
+        ['M94 58 V152 L116 132 L130 164 L148 156 L134 126 L162 126 Z', 0],
+        ['M58 70 h10 v10 h-10 Z M46 92 h10 v10 h-10 Z M172 64 h10 v10 h-10 Z M184 100 h10 v10 h-10 Z M170 148 h10 v10 h-10 Z M60 140 h10 v10 h-10 Z', -0.2],
+      ],
+      lines: ['M64 172 H92', 'M148 172 H176'],
+      marksY: 192, socketY: 224,
+    },
+    gingaman: {
+      base: '#286A4E', accent: '#EDBC74', marks: 5,
+      frame: 'M120 6 Q140 30 150 40 L176 30 L176 58 L208 56 L196 84 L230 96 L204 118 L224 140 L194 150 Q196 180 170 196 L150 204 Q134 228 120 254 Q106 228 90 204 L70 196 Q44 180 46 150 L16 140 L36 118 L10 96 L44 84 L32 56 L64 58 L64 30 L90 40 Q100 30 120 6 Z',
+      parts: [
+        ['M114 168 Q100 140 84 120 Q70 100 74 76 M88 126 Q70 122 58 106 M80 104 Q66 96 64 80 M76 90 L90 70', 'w8'],
+        ['M126 168 Q140 140 156 120 Q170 100 166 76 M152 126 Q170 122 182 106 M160 104 Q174 96 176 80 M164 90 L150 70', 'w8'],
+        ['M120 60 Q140 88 120 124 Q100 88 120 60 Z', 0.25],
+        ['M120 66 V118', 'line'],
+      ],
+      lines: [],
+      marksY: 186, socketY: 218,
+    },
+    gogofive: {
+      base: '#BB532E', accent: '#95E3EF', marks: 5,
+      frame: 'M70 30 Q72 16 86 16 H154 Q168 16 170 30 L176 44 H206 Q226 44 228 64 V172 Q228 204 196 208 L150 212 Q132 234 120 252 Q108 234 90 212 L44 208 Q12 204 12 172 V64 Q14 44 34 44 H64 Z',
+      parts: [
+        ['M86 132 V108 Q86 72 120 72 Q154 72 154 108 V132 Z', 0],
+        ['M74 132 H166 V150 H74 Z', -0.4],
+        ['M102 84 Q96 100 98 126', 'line'],
+      ],
+      lines: ['M120 44 V58', 'M84 54 L92 66', 'M156 54 L148 66', 'M60 80 L74 86', 'M180 80 L166 86', 'M28 104 H60', 'M28 118 H60', 'M180 104 H212', 'M180 118 H212'],
+      marksY: 180, socketY: 212,
+    },
+    timeranger: {
+      base: '#256576', accent: '#A7E571', marks: 5,
+      frame: 'M24 14 H216 Q226 14 224 26 Q206 70 206 120 Q206 170 224 214 Q226 226 214 230 L150 232 Q134 244 120 256 Q106 244 90 232 L26 230 Q14 226 16 214 Q34 170 34 120 Q34 70 16 26 Q14 14 24 14 Z',
+      parts: [
+        ['M76 50 H164 V64 H76 Z M76 158 H164 V172 H76 Z', -0.4],
+        ['M86 64 H154 L124 110 H116 Z', 0],
+        ['M116 112 H124 L154 158 H86 Z', 0],
+        ['M120 110 V140', 'line'],
+      ],
+      lines: ['M44 96 H70', 'M44 110 H64', 'M196 96 H170', 'M196 110 H176'],
+      marksY: 192, socketY: 220,
+    },
+    gaoranger: {
+      base: '#A54437', accent: '#EDC655', marks: 5,
+      frame: star(120, 124, 118, 96, 18),
+      parts: [
+        ['M82 76 L72 50 L100 64 Z M158 76 L168 50 L140 64 Z', -0.32],
+        ['M120 62 Q162 62 168 100 Q172 134 150 156 Q136 172 120 174 Q104 172 90 156 Q68 134 72 100 Q78 62 120 62 Z', 0],
+        ['M100 128 Q120 118 140 128 Q146 152 120 162 Q94 152 100 128 Z', 0.4],
+        ['M110 122 H130 L120 136 Z', -0.7],
+        ['M88 96 L110 104 M152 96 L130 104 M120 136 V146 M110 150 Q120 156 130 150', 'line'],
+      ],
+      eyes: [[104, 110], [136, 110]],
+      lines: [],
+      marksY: 186, socketY: 210,
+    },
+    hurricaneger: {
+      base: '#27696A', accent: '#FFAD58', marks: 3,
+      frame: polar(120, 124, 160, a => { const f = ((a + Math.PI / 2) / (Math.PI / 2)) % 1; return 84 + 36 * Math.pow(f, 1.4); }),
+      parts: [0, 90, 180, 270].map(r => [poly(rotatePts([[120, 124], [132, 100], [154, 88], [178, 92], [152, 106], [136, 130]], 120, 124, r)), 0])
+        .concat([[circle(120, 124, 11), -0.35]]),
+      lines: [],
+      marksY: 190, socketY: 216,
+    },
+    abaranger: {
+      base: '#88523F', accent: '#88D992', marks: 3,
+      frame: star(120, 126, 118, 100, 14),
+      parts: [
+        ['M150 150 Q190 130 186 92 Q176 62 146 64 Q162 84 160 96 Q170 120 150 150 Z', 0.3],
+        ['M150 150 Q170 120 160 96 Q148 74 118 82 Q96 88 84 106 L68 116 Q74 126 88 126 Q96 146 120 154 Q138 158 150 150 Z', 0],
+        ['M110 84 L92 52 L122 80 Z M136 78 L132 44 L148 74 Z M80 110 L62 98 L78 116 Z', 'ivory'],
+        ['M88 126 Q100 132 112 128', 'line'],
+      ],
+      eye: [116, 102],
+      lines: [],
+      marksY: 188, socketY: 216,
+    },
+    dekaranger: {
+      base: '#1F5FB0', accent: '#FF865A', marks: 5,
+      frame: 'M10 34 L50 22 Q120 4 190 22 L230 34 L214 140 Q204 206 120 254 Q36 206 26 140 Z',
+      parts: [
+        [star(120, 116, 48, 20, 5), 0],
+        [poly([[120, 116], [120, 68], [131.8, 99.8]]) + ' ' + poly([[120, 116], [165.6, 101.2], [139.1, 122.2]]) + ' ' + poly([[120, 116], [148.2, 154.8], [120, 136]]) + ' ' + poly([[120, 116], [91.8, 154.8], [100.9, 122.2]]) + ' ' + poly([[120, 116], [74.4, 101.2], [108.2, 99.8]]), -0.22],
+      ],
+      lines: ['M58 46 H182', 'M72 58 H168', 'M66 152 Q56 124 70 94', 'M174 152 Q184 124 170 94', 'M62 132 L52 126', 'M62 114 L52 108', 'M178 132 L188 126', 'M178 114 L188 108'],
+      marksY: 186, socketY: 220,
+    },
+    magiranger: {
+      base: '#A3316F', accent: '#F1BF68', marks: 5,
+      frame: star(120, 128, 118, 82, 8),
+      parts: [
+        ['M120 58 Q150 92 142 120 Q160 112 158 92 Q182 124 160 152 Q142 168 120 168 Q98 168 80 152 Q58 124 82 92 Q80 112 98 120 Q90 92 120 58 Z', 0],
+        ['M120 100 Q136 122 130 142 Q126 156 120 158 Q114 156 110 142 Q104 122 120 100 Z', 0.4],
+      ],
+      lines: [],
+      marksY: 186, socketY: 216,
+    },
+    boukenger: {
+      base: '#9B5131', accent: '#75D7D3', marks: 5,
+      frame: polar(120, 128, 200, a => { let b = 0; for (const c of [-Math.PI / 2, 0, Math.PI / 2, Math.PI]) { const d = Math.atan2(Math.sin(a - c), Math.cos(a - c)); b += Math.exp(-(d * d) / 0.012); } return 104 + 14 * b; }),
+      parts: [
+        [poly(rotatePts([[120, 70], [132, 124], [108, 124]], 120, 124, 38)), 0],
+        [poly(rotatePts([[108, 124], [132, 124], [120, 178]], 120, 124, 38)), -0.45],
+        [circle(120, 124, 8), -0.3],
+      ],
+      lines: [circle(120, 124, 62), 'M120 58 V68', 'M120 180 V190', 'M54 124 H64', 'M176 124 H186', 'M74 78 L80 84', 'M166 78 L160 84', 'M74 170 L80 164', 'M166 170 L160 164'],
+      marksY: 200, socketY: 226,
+    },
+    gekiranger: {
+      base: '#AD4735', accent: '#FFC559', marks: 3,
+      frame: 'M16 18 L60 44 Q120 30 180 44 L224 18 L228 120 Q220 196 120 254 Q20 196 12 120 Z',
+      parts: [0, 1, 2].map(i => [`M${52 + 26 * i} ${168 + 4 * i} Q${84 + 26 * i} ${118 + 4 * i} ${150 + 26 * i} ${64 + 4 * i} Q${112 + 26 * i} ${128 + 4 * i} ${72 + 26 * i} ${176 + 4 * i} Z`, 0])
+        .concat([[[0, 1, 2].map(i => `M${70 + 26 * i} ${164 + 4 * i} Q${100 + 26 * i} ${122 + 4 * i} ${142 + 26 * i} ${78 + 4 * i}`).join(' '), 'line']]),
+      lines: [],
+      marksY: 196, socketY: 222,
+    },
   };
 
   const BARE = ['#eef0ec', '#a9adab', '#6c706f'];
@@ -218,10 +377,14 @@ ${empty ? '' : `<path d="M130 300 V518 M142 300 V510" stroke="#8a5f10" stroke-wi
     } else if (d.parts) {
       emblem = d.parts.map(([path, tone]) => {
         if (tone === 'line') return `<path d="${path}" fill="none" stroke="${after ? shade(d.accent, -0.36) : BARE[2]}" stroke-width="3" stroke-linecap="round"/>`;
+        if (typeof tone === 'string' && tone[0] === 'w') {
+          const w = Number(tone.slice(1));
+          return `<path d="${path}" fill="none" stroke="#2b2412" stroke-width="${w + 4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="url(#${p}detail)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
         const fill = tone === 'ivory' ? '#fff6dc' : tone === 0 ? `url(#${p}detail)` : (after ? shade(d.accent, tone) : shade(BARE[1], tone));
         return `<path d="${path}" fill="${fill}" fill-rule="evenodd" ${edge}/>`;
       }).join('');
-      if (d.eye) emblem += `<circle cx="${d.eye[0]}" cy="${d.eye[1]}" r="5" fill="#1d1a12"/><circle cx="${d.eye[0] - 1.5}" cy="${d.eye[1] - 1.5}" r="1.5" fill="#fffbe9"/>`;
+      for (const e of (d.eyes || (d.eye ? [d.eye] : []))) emblem += `<circle cx="${e[0]}" cy="${e[1]}" r="5" fill="#1d1a12"/><circle cx="${e[0] - 1.5}" cy="${e[1] - 1.5}" r="1.5" fill="#fffbe9"/>`;
     } else {
       emblem = `<path d="${d.emblem}" fill="url(#${p}detail)" fill-rule="evenodd" ${edge}/>`;
       if (d.facets) emblem += `<g fill="none" stroke="#2b2412" stroke-width="1.6" opacity=".55">${d.facets.map(f => `<path d="${f}"/>`).join('')}</g>`;
