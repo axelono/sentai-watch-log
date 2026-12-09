@@ -1,12 +1,21 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Combined key study · Sentai HQ</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#171d1d;color:#efece1;font:16px system-ui,sans-serif}main{max-width:800px;margin:auto;padding:clamp(18px,5vw,54px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #58635f;padding-bottom:18px;font:600 12px monospace;letter-spacing:.12em;color:#e8b568}h1{font-size:clamp(34px,6vw,58px);line-height:1;margin:34px 0 18px;letter-spacing:-.05em}label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:44px}input{accent-color:#fac577;width:19px;height:19px}.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0;background:#282e2d;padding:6px;gap:4px;border:1px solid #55605b;border-radius:6px}button{background:linear-gradient(#3d4541,#252c29);color:inherit;border:1px solid #59625e;border-radius:4px;padding:12px 2px 9px;cursor:pointer;font:600 clamp(11px,2.8vw,15px) system-ui}button[aria-pressed=true]{border-color:#f3c078;box-shadow:inset 0 -2px #f3c078}button canvas{display:block;width:80%;max-width:95px;margin:0 auto 6px}.detail{border:1px solid #55605b;background:radial-gradient(ellipse at 50% 35%,#374039,#202626 75%);padding:22px}.detail canvas{width:100%;max-height:230px;object-fit:contain}.detail h2{margin:12px 0 4px}.detail p{margin:0;color:#c7cdc4;line-height:1.5}
-</style><main><header><strong>◆ SENTAI HQ</strong><span>WORKBENCH</span></header><h1>Combined key study</h1><label><input type="checkbox" id="second">Preview second enamel</label><div class="rail" aria-label="Season keys"></div><section class="detail"><canvas id="large" width="800" height="340" aria-hidden="true"></canvas><div aria-live="polite"><h2></h2><p></p></div></section></main><script>
+</style><main><header><strong>◆ SENTAI HQ</strong><span>WORKBENCH</span></header><h1>Combined key study</h1><label style="margin-right:18px">Bow shape <select id="shape"><option value="hybrid">Medallion / star / charm</option><option value="earlier">Earlier mixed study</option></select></label><label><input type="checkbox" id="second">Preview second enamel</label><div class="rail" aria-label="Season keys"></div><section class="detail"><canvas id="large" width="800" height="340" aria-hidden="true"></canvas><div aria-live="polite"><h2></h2><p></p></div></section></main><script>
 const keys=[
  {name:'Zyuranger',points:[[37,46],[49,33],[67,29],[85,39],[45,70]],glint:'M76 67 L78 64',part:'Thigh guards',note:'Five tracks circle the fossil ridges. The sixth track sits in a recessed socket.',base:'#af4937',accent:'#68b583',bow:'M23 56 L27 34 L37 30 L40 17 L52 23 L63 13 L73 24 L88 18 L91 35 L104 48 L99 67 L88 73 L80 85 L59 83 L49 90 L30 78 Z',mark:'M40 46 Q59 28 82 35 Q61 38 46 53 Z M44 58 Q62 40 85 45 Q63 49 50 65 Z M51 70 Q67 54 83 54 Q68 59 58 75 Z'},
  {name:'Dairanger',points:[[76,38],[57,38],[44,50],[48,69],[70,75]],glint:'M61 58 Q62 55 65 56',part:'Shin plates',note:'Five silver stars frame the dragon. Its coil cradles a round milestone gem.',base:'#277c70',accent:'#f5c25a',bow:'M24 53 Q23 30 45 20 Q64 12 83 20 L98 15 L94 31 Q109 45 101 66 Q93 87 66 88 Q36 88 24 65 Z',mark:'M84 32 L92 25 L90 39 L78 48 L74 43 Q47 39 47 59 Q48 73 65 72 Q82 69 79 58 Q77 52 69 53 Q61 54 63 60 L68 63 Q58 67 55 59 Q53 48 66 46 Q87 43 89 60 Q89 79 66 80 Q40 82 38 61 Q37 36 64 33 L71 35 L75 26 L79 34 Z'},
  {name:'Kakuranger',points:[[43,40],[58,31],[80,36],[81,65],[48,71]],glint:'M61 55 L61 51 L67 51',part:'Boot shells',note:'Five brush cuts mark the guard. A square seal sits in its four-point inset.',base:'#624c79',accent:'#69baff',bow:'M23 48 L42 23 L72 16 L94 28 L103 50 L96 72 L77 85 L47 85 L25 69 Z',mark:'M66 24 Q65 45 92 49 Q72 53 60 78 Q61 58 35 55 Q57 48 66 24 Z'}
 ];
+const hybrid = {
+ Zyuranger: {bow:'M24 52 A39 39 0 0 1 50 16 L55 20 L63 12 L70 19 L79 15 L81 22 Q100 30 103 50 Q105 72 84 85 Q61 98 39 82 Q24 71 24 52 Z',note:'A round fossil medallion with a chipped crown and three raised ridges.'},
+ Dairanger: {bow:'M62 5 Q66 5 75 25 L105 30 L90 54 L93 86 L64 78 L36 91 L36 62 L16 40 L46 30 Z',points:[[62,19],[91,34],[84,74],[42,77],[29,42]],note:'Five softened star points frame the coiled dragon and its central gem.'},
+ Kakuranger: {bow:'M35 9 L76 9 L95 28 L95 78 L83 94 L32 94 L26 82 L26 24 Z',points:[[37,27],[41,37],[38,48],[40,60],[38,72]],note:'A folded metal charm carries five brush cuts down its margin and a four-point seal on its face.'}
+};
+const shapePicker=document.querySelector('#shape');
+function shownKey(key){
+ return shapePicker.value==='hybrid' ? {...key,...hybrid[key.name]} : key;
+}
 const rail=document.querySelector('.rail'), second=document.querySelector('#second');let selected=0;
 function draw(canvas,k){
  const c=canvas.getContext('2d');c.setTransform(canvas.width/240,0,0,canvas.height/102,0,0);c.clearRect(0,0,240,102);
@@ -16,6 +25,9 @@ function draw(canvas,k){
  shape('M101 46 L210 46 L217 50 L103 50 Z','#777d70','#d0cfb5',1);
  shape(k.bow,metal('#ecd9a3','#909382','#635e50'),'#141917',3);
  c.save();c.translate(63,52);c.scale(.85,.85);c.translate(-63,-52);shape(k.bow,metal(k.base,k.base,'#292729'),'#e2c99b',1.8);c.restore();
+ if(shapePicker.value==='hybrid' && k.name==='Kakuranger'){
+   shape('M76 12 L92 28 L76 28 Z',metal('#fff0cd','#b5aa90','#80755e'),'#403b34',1.2);
+ }
  shape(k.mark,second.checked?k.accent:metal('#9a9b90','#666d64','#484e49'),'#242a26',1);
  for (const [x,y] of k.points) {
    c.save(); c.translate(x,y); c.scale(1.25,1.25); c.shadowColor='#131816'; c.shadowBlur=1.4; c.fillStyle='#fff2cc';
@@ -40,6 +52,6 @@ function draw(canvas,k){
  }
  c.beginPath();c.arc(32,57,3,0,2*Math.PI);c.fillStyle='#181d1b';c.fill();
 }
-function render(){keys.forEach((k,i)=>{const b=rail.children[i];draw(b.firstChild,k);b.setAttribute('aria-pressed',String(i===selected))});const k=keys[selected];draw(document.querySelector('#large'),k);document.querySelector('h2').textContent=k.name+' · '+k.part;document.querySelector('.detail p').textContent=k.note}
-keys.forEach((k,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');c.width=360;c.height=153;c.setAttribute('aria-hidden','true');b.append(c,k.name);b.onclick=()=>{selected=i;render()};rail.append(b)});second.onchange=render;render();
+function render(){keys.forEach((k,i)=>{const b=rail.children[i];draw(b.firstChild,shownKey(k));b.setAttribute('aria-pressed',String(i===selected))});const k=shownKey(keys[selected]);draw(document.querySelector('#large'),k);document.querySelector('h2').textContent=k.name+' · '+k.part;document.querySelector('.detail p').textContent=k.note}
+keys.forEach((k,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');c.width=360;c.height=153;c.setAttribute('aria-hidden','true');b.append(c,k.name);b.onclick=()=>{selected=i;render()};rail.append(b)});second.onchange=render;shapePicker.onchange=render;render();
 </script></html>
