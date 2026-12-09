@@ -218,6 +218,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   const done = specials.filter(s => s.status === 'done').length;
   byId('specials').textContent = 'Specials · ' + done + ' / ' + specials.length + ' complete'
     + (currentSpecial ? ' · Current: ' + currentSpecial.title : '');
+  showLogButton(seasons, specials, current);
   const completed = seasons.filter(s => s.status === 'done');
   const pending = installationsSinceLastVisit(completed);
   let selected = active ?? seasons[seasons.length - 1];
@@ -321,6 +322,30 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   rack.scrollTop = slot.offsetTop - 8;
   return playInstallations();
+}
+
+// Logging: the button opens a pre-filled GitHub issue; .github/workflows/log-from-issue.yml applies it
+// with tools/log.py. Titles are idempotent ("episode <id> <n>", "special <id>"), so a double tap is harmless.
+const REPO = 'axelono/sentai-watch-log';
+function showLogButton(seasons, specials, current) {
+  const button = byId('log-next');
+  const season = seasons.find(s => s.id === current?.id);
+  const special = specials.find(s => s.id === current?.id);
+  let command = null, label = null;
+  if (season && season.status !== 'done' && Number.isInteger(season.episodes)) {
+    const n = season.watched + 1;
+    command = 'episode ' + season.id + ' ' + n;
+    label = 'Log episode ' + n + ' of ' + (season.short ?? season.title);
+  } else if (special && special.status !== 'done') {
+    command = 'special ' + special.id;
+    label = 'Mark watched: ' + special.title;
+  }
+  if (!command || dataFile !== 'data/sentai.json') { button.hidden = true; return; }
+  const body = 'Submit this issue to log it. The watch-log bot updates the log, then closes the issue.';
+  button.href = 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent('log: ' + command)
+    + '&body=' + encodeURIComponent(body);
+  button.textContent = label;
+  button.hidden = false;
 }
 
 const dataFile = new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json';

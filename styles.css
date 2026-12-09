@@ -49,6 +49,11 @@ main { padding-block:20px 38px }
 h1 { margin:14px 0 24px; font-size:clamp(36px,4vw,66px); letter-spacing:-.06em; overflow-wrap:anywhere; line-height:1 }
 #episodes { font:bold clamp(17px,2vw,24px) monospace }
 #specials { margin:20px 0 0; border-top:1px solid #507460; padding-top:14px; line-height:1.5 }
+.log-button { align-self:flex-start; margin-top:16px; padding:10px 16px; min-height:44px; display:inline-flex; align-items:center;
+  border:2px solid #7be79a; border-radius:6px; background:#0f3a29; color:#d8ffe1; font:bold 15px monospace; text-decoration:none;
+  box-shadow:0 0 8px #7be79a55 }
+.log-button:hover,.log-button:focus-visible { background:#1c5a3f; outline:2px solid #e8ffe9; outline-offset:2px }
+.log-button[hidden] { display:none }
 progress { display:block; appearance:none; width:100%; height:10px; margin:8px 0; border:0; background:#20322d; color:var(--accent) }
 progress::-webkit-progress-bar { background:#20322d }
 progress::-webkit-progress-value { background:var(--accent) }
