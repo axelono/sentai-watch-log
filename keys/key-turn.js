@@ -1,0 +1,113 @@
+// The key's own animation in the season-complete moment (docs/DESIGN.md, "Part install").
+// Generic for every key: it only uses the shared layers of keys/vector-keys.js
+// (frame, lines, emblem, marks, socket, socket-core, glint), so new keys get it for free.
+//
+//   const turn = SentaiKeyTurn.mount(holder, seasonId, { label, accent });
+//   await turn.play({ onSeal, seat })   // seat (unless seat: false), 3D turn with metal edge, seal lights, lines charge,
+//                                 // enamel floods out from the seal, marks pop, glint sweeps the bow
+//   turn.finish()                 // final state without motion
+//   turn.sealPoint(stage)         // {x, y} of the seal in the stage's pixels (start of the part glint)
+(function (root) {
+  'use strict';
+  const VB = { w: 240, h: 545 };
+
+  function mount(holder, id, opts) {
+    opts = opts || {};
+    const accent = opts.accent || '#ffd96b';
+    // kt-key (seat and rack moves) holds the spinning face and, beside it, the metal edge.
+    // The edge must not spin with the face: it stands in for the key's thickness mid-turn.
+    holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;perspective:600px">
+      <div class="kt-spin" style="position:absolute;inset:0;transform-origin:50% 75%">
+      <div class="kt-before" style="position:absolute;inset:0">${root.SentaiKeys.renderKey(id, 'before', { label: opts.label })}</div>
+      <div class="kt-after" style="position:absolute;inset:0;clip-path:circle(0% at 50% 50%)">${root.SentaiKeys.renderKey(id, 'after', { label: opts.label })}</div></div>
+      <div class="kt-edge" style="position:absolute;left:44%;top:0;width:12%;height:100%;border-radius:6px;opacity:0;
+        background:linear-gradient(90deg,#5d6265,#eef0ec 45%,#9a9fa1 60%,#4d5254)"></div></div>`;
+    holder.querySelectorAll('svg').forEach(s => { s.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; });
+    const key = holder.querySelector('.kt-key');
+    const spin = holder.querySelector('.kt-spin');
+    const before = holder.querySelector('.kt-before svg');
+    const afterBox = holder.querySelector('.kt-after');
+    const after = afterBox.querySelector('svg');
+    const layer = (svg, name) => svg.querySelector(`[id$="-${name}"]`);
+
+    // where the seal sits, as a share of the key box (the enamel floods out from here)
+    const sealEl = layer(after, 'socket');
+    const sb = sealEl ? sealEl.getBBox() : { x: 100, y: 100, width: 40, height: 40 };
+    const sx = (sb.x + sb.width / 2) / VB.w * 100, sy = (sb.y + sb.height / 2) / VB.h * 100;
+    afterBox.style.clipPath = `circle(0% at ${sx}% ${sy}%)`;
+
+    // lines draw on in the milestone colour; marks and glint wait their turn
+    const lines = [...(layer(after, 'lines') || { querySelectorAll: () => [] }).querySelectorAll('path,line,polyline')];
+    lines.forEach(l => { const L = l.getTotalLength(); l.style.strokeDasharray = L; l.style.strokeDashoffset = L; l.dataset.len = L; });
+    const marks = [...((layer(after, 'marks') || {}).children || [])];
+    const glint = layer(after, 'glint');
+    const seal = layer(before, 'socket');
+
+    // a light band across the bow, clipped to the frame
+    const frame = layer(after, 'frame');
+    let sheen = null;
+    if (frame && frame.id) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const defs = after.querySelector('defs');
+      const cid = frame.id + '-sheenclip', gid = frame.id + '-sheen';
+      defs.insertAdjacentHTML('beforeend', `<clipPath id="${cid}"><use href="#${frame.id}"/></clipPath>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/>
+        <stop offset=".5" stop-color="#fffbe6" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`);
+      sheen = document.createElementNS(ns, 'path');
+      sheen.setAttribute('d', 'M-60 270 L-10 0 H30 L-20 270 Z');
+      sheen.setAttribute('fill', `url(#${gid})`);
+      sheen.setAttribute('clip-path', `url(#${cid})`);
+      sheen.setAttribute('opacity', '0');
+      after.appendChild(sheen);
+    }
+
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    async function play(cb) {
+      cb = cb || {};
+      const edge = holder.querySelector('.kt-edge');
+      // seat: a short push into the socket (skip when the page seats the key itself)
+      const seated = cb.seat !== false;
+      if (seated) await key.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6%)' }, { transform: 'translateY(4%)' }],
+        { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished;
+      // turn: 3D quarter turn and back, the metal edge shows mid-turn
+      const turn = spin.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(86deg)', filter: 'brightness(.75)' }, { transform: 'rotateY(0)' }],
+        { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
+      // only near edge-on, so it never lies across the face as a stripe
+      edge.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.64 }, { opacity: 0 }], { duration: 620, easing: 'ease-in-out' });
+      await turn.finished;
+      // seal lights
+      if (cb.onSeal) cb.onSeal();
+      if (seal) seal.animate([{ filter: 'none' }, { filter: `brightness(1.8) drop-shadow(0 0 7px ${accent})` }], { duration: 180, fill: 'forwards' });
+      await wait(160);
+      // lines charge out of the seal while the enamel floods outward from it
+      lines.forEach((l, i) => l.animate([{ strokeDashoffset: l.dataset.len }, { strokeDashoffset: 0 }],
+        { duration: 300, delay: i * 50, easing: 'ease-out', fill: 'forwards' }));
+      const flood = afterBox.animate([{ clipPath: `circle(0% at ${sx}% ${sy}%)` }, { clipPath: `circle(150% at ${sx}% ${sy}%)` }],
+        { duration: 420, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+      marks.forEach((m, i) => {
+        m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
+        m.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', filter: 'brightness(1.5)' }, { transform: 'scale(1)' }],
+          { duration: 220, delay: 180 + i * 45 });
+      });
+      await flood.finished;
+      if (glint) glint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
+      if (sheen) sheen.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 1, transform: 'translateX(300px)' }], { duration: 360, easing: 'ease-in-out' });
+    }
+
+    function finish() {
+      afterBox.style.clipPath = 'none';
+      lines.forEach(l => { l.style.strokeDashoffset = 0; });
+    }
+
+    // the seal's centre in a stage's pixel space
+    function sealPoint(stage) {
+      const el = sealEl || after;
+      const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
+    }
+
+    return { play, finish, sealPoint, key };
+  }
+
+  root.SentaiKeyTurn = { mount };
+})(typeof window !== 'undefined' ? window : globalThis);
