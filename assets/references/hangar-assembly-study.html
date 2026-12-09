@@ -16,10 +16,15 @@ nav{justify-content:start;margin-top:10px}.controls{padding:10px 0}label{display
 #key{transform-box:fill-box;transform-origin:center bottom}.playing #key{animation:turn 1.7s ease-in-out both}
 @keyframes turn{0%{transform:translateY(-5px)}35%,75%{transform:scaleX(1)}55%{transform:scaleX(.16);filter:brightness(.6)}85%{filter:brightness(1.75)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.inspect #footTrim,.bootsFocus #footTrim,.inspect #movingBoots,.inspect #upgrades,.bootsFocus #upgrades{opacity:.18}
+details{border-top:1px solid #a4977b;margin-top:12px;padding-top:8px}
+summary{cursor:pointer;font-weight:650} ol{columns:2;padding-left:30px} li{break-inside:avoid;padding:2px 0;font-size:14px}
+li.pending{color:#615e52;font-style:italic} li.pending::after{content:" · pending";font-size:11px}
+@media(max-width:520px){ol{columns:1}}
 </style>
 <main>
 <header><h1>Hangar</h1><output id="counter"></output></header>
-<nav aria-label="Study checkpoint"><button id="first">First spine</button><button id="sample">Kakuranger sample</button></nav>
+<nav aria-label="Study checkpoint"><button id="first">First spine</button><button id="sample">Kakuranger sample</button><button data-count="20">20 / 41</button><button data-count="30">30 / 41</button><button data-count="41">41 / 41</button></nav>
 <svg viewBox="0 0 360 322" role="img" aria-labelledby="sceneTitle">
 <title id="sceneTitle">HQ robot above the assembly workbench</title>
 <defs>
@@ -30,13 +35,13 @@ nav{justify-content:start;margin-top:10px}.controls{padding:10px 0}label{display
  <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" fill="none" stroke="#657d77" stroke-opacity=".28"/></pattern>
  <g id="boot" stroke="#202c30" stroke-width="1.4" stroke-linejoin="round"><path d="M-15 -6 L-10 -15 L5 -17 L12 -10 L17 -4 L19 2 L14 5 H-16Z" fill="currentColor"/><path d="M-12 -5 L-8 -11 L4 -13 L10 -8 M-15 1 H17" stroke="#f9e9cf" fill="none"/></g>
  <clipPath id="enamelClip"><rect id="enamelHeight" x="-20" width="42"/></clipPath>
- <g id="half" stroke="#203035" stroke-width="1.5" stroke-linejoin="round">
+ <g id="half" fill-rule="evenodd" stroke="#203035" stroke-width="1.5" stroke-linejoin="round">
  <path d="M0 114L23 110 32 123 15 137 0 131Z M15 129L30 122 38 195 24 198Z M21 193L38 190 48 201 46 205 17 205Z" fill="url(#metal)"/>
- <path d="M0 58L37 49 46 64 22 95 0 104Z M35 53L47 47 56 58 51 71 39 74Z M45 68L53 64 67 107 57 119 52 110Z M55 115L65 110 74 119 72 132 64 137 54 130Z" fill="url(#metal)"/>
+ <path d="M0 58L37 49 46 64 22 95 0 104Z M35 53L47 47 56 58 51 71 39 74Z M45 68L53 64 67 107 57 119 52 110Z M49 72L53 70 61 99 57 101Z M55 115L65 110 74 119 72 132 64 137 54 130Z" fill="url(#metal)"/>
  <path d="M51 73L59 97 M55 72L63 97 M57 122L66 130 M60 118L69 126" fill="none" stroke="#bec6b8"/>
  <circle cx="61" cy="104" r="4" fill="#586366"/>
- <path d="M0 23L12 26 15 35 10 49 0 55Z" fill="url(#metal)"/><path d="M1 35L12 32 10 38 3 39Z" fill="#203133"/>
- <path d="M0 59L29 52 37 59 32 76 16 86 0 82Z" fill="url(#blue)"/>
+ <path d="M0 25L10 29 12 35 7 46 0 50Z M2 32L7 32 7 40 2 42Z" fill="url(#metal)"/><path d="M1 35L12 32 10 38 3 39Z" fill="#203133"/>
+ <path d="M8 60L29 52 37 59 32 76 16 86 7 81Z" fill="url(#blue)"/>
  <path d="M2 62L27 56 32 60 M17 78L29 72" stroke="#98b9cb" fill="none"/>
  <path d="M32 51L44 41 60 44 68 55 61 70 44 67Z" fill="url(#red)"/><path d="M37 51L45 45 57 47" fill="none" stroke="#ffe0bc"/>
  <path d="M10 112L25 104 34 111 29 127 16 128Z" fill="url(#red)"/>
@@ -52,6 +57,34 @@ nav{justify-content:start;margin-top:10px}.controls{padding:10px 0}label{display
 <g id="cradle" fill="url(#metal)" stroke="#303a37"><path d="M-34 205V62H-28V197H28V62H34V205Z"/><path d="M-30 84H-7V90H-30Z M30 84H7V90H30Z"/></g>
 <g id="robotSpine" stroke="#213238"><path d="M0 57L10 62 9 114 0 122 -9 114 -10 62Z" fill="url(#metal)"/><path d="M-7 69L0 73 7 69 M-7 80L0 84 7 80 M-7 91L0 95 7 91 M-7 102L0 106 7 102" fill="none" stroke-width="2"/></g>
 <g id="bodyParts"><use href="#half"/><use href="#half" transform="scale(-1 1)"/></g>
+<g id="upgrades" stroke="#293536" stroke-width="1" stroke-linejoin="round">
+<g data-install="16"><title>Forearm guards</title><path id="layer16" d="M47 73L56 70 69 99 64 113 53 108Z" fill="url(#metal)"/><use href="#layer16" transform="scale(-1 1)"/></g>
+<g data-install="17"><title>Helmet shell</title><path id="layer17" d="M0 17L13 19 20 31 17 43 11 47 9 32 0 29Z" fill="url(#blue)"/><use href="#layer17" transform="scale(-1 1)"/></g>
+<g data-install="18"><title>Core casing</title><path id="layer18" d="M0 82L9 78 15 84 12 96 0 100Z" fill="url(#metal)"/><use href="#layer18" transform="scale(-1 1)"/></g>
+<g data-install="19"><title>Collar</title><path id="layer19" d="M1 55L12 48 24 50 18 58 6 62Z" fill="url(#metal)"/><use href="#layer19" transform="scale(-1 1)"/></g>
+<g data-install="20"><title>Knee caps</title><path id="layer20" d="M20 152L32 147 39 154 32 167 23 163Z" fill="url(#red)"/><use href="#layer20" transform="scale(-1 1)"/></g>
+<g data-install="21"><title>Waist belt</title><path id="layer21" d="M0 102L24 96 28 102 20 111 0 112Z" fill="url(#metal)"/><use href="#layer21" transform="scale(-1 1)"/></g>
+<g data-install="22"><title>Chest vents</title><path id="layer22" d="M15 65L29 59 25 65 15 70Z M15 72L26 66 23 71 15 76Z" fill="url(#metal)"/><use href="#layer22" transform="scale(-1 1)"/></g>
+<g data-install="23"><title>Thruster pack</title><path id="layer23" d="M55 51L74 26 80 22 77 47 73 70 65 82 62 65Z" fill="url(#blue)"/><use href="#layer23" transform="scale(-1 1)"/></g>
+<g data-install="24"><title>Heel jets</title><path id="layer24" d="M37 182L47 172 54 174 48 194 40 198Z" fill="url(#metal)"/><use href="#layer24" transform="scale(-1 1)"/></g>
+<g data-install="25"><title>Wrist cuffs</title><path id="layer25" d="M53 105L65 99 72 107 69 116 55 119Z" fill="url(#red)"/><use href="#layer25" transform="scale(-1 1)"/></g>
+<g data-install="26"><title>Face guard</title><path id="layer26" d="M0 39L10 35 13 40 8 49 0 55Z" fill="url(#metal)"/><use href="#layer26" transform="scale(-1 1)"/></g>
+<g data-install="27"><title>Crown fins</title><path id="layer27" d="M1 27L11 18 32 4 24 21 8 36Z" fill="#efbc58"/><use href="#layer27" transform="scale(-1 1)"/></g>
+<g data-install="28"><title>Sensors</title><path id="layer28" d="M2 33L13 28 11 34 3 38Z" fill="#67dbc6"/><use href="#layer28" transform="scale(-1 1)"/></g>
+<g data-install="29"><title>Shoulder trim</title><path id="layer29" d="M36 50L44 43 59 46 64 51 47 48 40 55Z" fill="#efbc58"/><use href="#layer29" transform="scale(-1 1)"/></g>
+<g data-install="30"><title>Chest crest</title><path id="layer30" d="M0 68L24 56 19 65 0 78Z" fill="#efbc58"/><use href="#layer30" transform="scale(-1 1)"/></g>
+<g data-install="31"><title>Elbow caps</title><path id="layer31" d="M53 85L62 79 68 86 65 98 56 96Z" fill="url(#red)"/><use href="#layer31" transform="scale(-1 1)"/></g>
+<g data-install="32"><title>Hip trim</title><path id="layer32" d="M16 114L29 107 30 111 19 121Z" fill="#efbc58"/><use href="#layer32" transform="scale(-1 1)"/></g>
+<g data-install="33"><title>Shin rails</title><path id="layer33" d="M25 166L30 162 37 185 33 190Z" fill="url(#metal)"/><use href="#layer33" transform="scale(-1 1)"/></g>
+
+<g data-install="35"><title>Knuckle plates</title><path id="layer35" d="M56 120L67 114 73 120 68 127 60 131Z" fill="url(#blue)"/><use href="#layer35" transform="scale(-1 1)"/></g>
+<g data-install="36"><title>Aerials</title><path id="layer36" d="M13 31L22 3 25 1 20 29Z" fill="url(#metal)"/><use href="#layer36" transform="scale(-1 1)"/></g>
+<g data-install="37"><title>Core lens</title><path id="layer37" d="M0 84L6 81 10 86 7 92 0 94Z" fill="#39b6a0"/><use href="#layer37" transform="scale(-1 1)"/></g>
+<g data-install="38"><title>Gauntlet stripes</title><path id="layer38" d="M53 83L60 79 62 82 55 87Z M57 91L64 87 66 90 59 95Z" fill="#efbc58"/><use href="#layer38" transform="scale(-1 1)"/></g>
+<g data-install="39"><title>Chest markings</title><path id="layer39" d="M17 76L32 67 29 73 18 80Z" fill="#f7e8d2"/><use href="#layer39" transform="scale(-1 1)"/></g>
+<g data-install="40"><title>Helmet finish</title><path id="layer40" d="M0 18L8 20 12 26 3 29 0 28Z" fill="url(#red)"/><use href="#layer40" transform="scale(-1 1)"/></g>
+<g data-install="41"><title>Ignition lights</title><path id="layer41" d="M0 84L5 83 7 86 4 90 0 91Z M3 33L10 31 9 34 3 36Z M44 55H55V58H44Z M20 173L23 172 26 184 23 185Z" fill="#c4fff1"/><use href="#layer41" transform="scale(-1 1)"/></g>
+</g>
 <use id="spineGlow" href="#robotSpine" style="filter:drop-shadow(0 0 2px #80edff)" />
 </g>
 <path d="M0 241H360V322H0Z" fill="#2c3934"/><path d="M0 242H360" stroke="#d6c39d" stroke-width="5"/>
@@ -59,11 +92,54 @@ nav{justify-content:start;margin-top:10px}.controls{padding:10px 0}label{display
 <text id="benchName" x="12" y="282" fill="#fff5da" font-size="13" font-family="system-ui"/>
 <g id="key" transform="translate(0 0)"><path d="M269 278H275V295H271V291H268V287H271V283H269Z" fill="#e4ba56"/><path d="M263 253H276L282 259V278H262V256Z" fill="#685280" stroke="#c6c9b8"/><path d="M273 257Q273 265 279 266Q273 268 271 274Q271 268 265 267Q271 265 273 257Z" fill="#cee2e0"/></g>
 <path d="M255 293H289L292 299H252Z" fill="#897d64" stroke="#252c27"/>
-<circle id="lamp" cx="300" cy="297" r="3" fill="#b89553"/><g id="benchBoots"></g><g id="movingBoots"></g>
+<circle id="lamp" cx="300" cy="297" r="3" fill="#b89553"/><g id="benchBoots"></g><g id="movingBoots"></g><g id="footTrim" transform="translate(180 5)" stroke="#293536" stroke-width="1"><g data-install="34"><title>Boot trim</title><path id="layer34" d="M18 199L39 192 46 197 35 198 19 204Z" fill="#efbc58"/><use href="#layer34" transform="scale(-1 1)"/></g></g>
 </svg>
 <div class="controls" id="work"><label>Episodes <input id="progress" aria-label="Kakuranger episodes" type="range" min="0" max="50"><output id="episodes"></output></label><button id="install">Finish season &amp; install</button></div>
 <nav aria-label="Season keys"><button id="spine">Denziman · Spine</button><button id="boots" hidden>Kakuranger · Boots</button></nav>
 <p id="status" role="status"></p>
+<details><summary>41-part assembly map</summary><ol id="partMap">
+<li>Denziman · Spine</li>
+<li>Sun Vulcan · Hip frame</li>
+<li>Goggle-V · Leg frame</li>
+<li>Dynaman · Foot frame</li>
+<li>Bioman · Chest frame</li>
+<li>Changeman · Shoulder joint</li>
+<li>Flashman · Arm frame</li>
+<li>Maskman · Hand frame</li>
+<li>Liveman · Head frame</li>
+<li>Turboranger · Chest plating</li>
+<li>Fiveman · Shoulder shells</li>
+<li>Jetman · Hip guards</li>
+<li>Zyuranger · Thigh guards</li>
+<li>Dairanger · Shin plates</li>
+<li>Kakuranger · Boot shells</li>
+<li>Ohranger · Forearm guards</li>
+<li>Carranger · Helmet shell</li>
+<li>Megaranger · Core casing</li>
+<li>Gingaman · Collar</li>
+<li>GoGoFive · Knee caps</li>
+<li>Timeranger · Waist belt</li>
+<li>Gaoranger · Chest vents</li>
+<li>Hurricaneger · Thruster pack</li>
+<li>Abaranger · Heel jets</li>
+<li>Dekaranger · Wrist cuffs</li>
+<li>Magiranger · Face guard</li>
+<li>Boukenger · Crown fins</li>
+<li>Gekiranger · Sensors</li>
+<li>Go-onger · Shoulder trim</li>
+<li>Shinkenger · Chest crest</li>
+<li>Goseiger · Elbow caps</li>
+<li>Gokaiger · Hip trim</li>
+<li>Go-Busters · Shin rails</li>
+<li>Kyoryuger · Boot trim</li>
+<li>ToQger · Knuckle plates</li>
+<li>Ninninger · Aerials</li>
+<li>Zyuohger · Core lens</li>
+<li>Kyuranger · Gauntlet stripes</li>
+<li>Lupinranger VS Patranger · Chest markings</li>
+<li>Ryusoulger · Helmet finish</li>
+<li>Kiramager · Ignition lights</li>
+</ol></details>
 </main>
 <script>
 const el = id => document.getElementById(id);
@@ -77,10 +153,14 @@ for (let side=0; side<2; side++) {
   el('movingBoots').insertAdjacentHTML('beforeend','<g><use href="#boot" color="#d14a41" transform="scale('+flip+' 1)"/></g>');
 }
 function draw() {
-  const first = count === 1, done = count === 15;
+  const first = count === 1, done = count >= 15;
+  for (const layer of document.querySelectorAll('[data-install]')) layer.style.display=Number(layer.dataset.install)<=count?'':'none';
+  for (const [i,item] of [...el('partMap').children].entries()) item.classList.toggle('pending',i>=count);
+  for (const button of document.querySelectorAll('[data-count]')) button.setAttribute('aria-pressed',Number(button.dataset.count)===count);
+  if (done) Array.from(el('movingBoots').children).forEach((node,i)=>node.style.transform='translate('+ends[i][0]+'px,'+ends[i][1]+'px)');
   el('counter').textContent = count+' / 41 installed';
   for (const [id,visible] of Object.entries({bodyParts:!first,cradle:first,benchBoots:count===14&&!running,key:count===14,movingBoots:done||running})) el(id).style.display=visible?'':'none';
-  el('benchName').textContent=first?'Spine in cradle':done?'Boot shells installed':'Boot shells';
+  el('benchName').textContent=first?'Spine in cradle':count===41?'Assembly complete':count>15?'Workbench clear':done?'Boot shells installed':'Boot shells';
   el('work').hidden=count!==14;
   el('boots').hidden=!done;
   el('lamp').setAttribute('fill',done?'#90efab':running?'#ffe59b':'#b89553');
@@ -88,7 +168,7 @@ function draw() {
   svg.classList.toggle('inspect',focus==='spine');
   svg.classList.toggle('bootsFocus',focus==='boots');
   el('movingBoots').classList.toggle('fitted',focus==='boots');
-  for (const [id,pressed] of Object.entries({first,sample:!first,spine:focus==='spine',boots:focus==='boots'})) el(id).setAttribute('aria-pressed',pressed);
+  for (const [id,pressed] of Object.entries({first,sample:count===14,spine:focus==='spine',boots:focus==='boots'})) el(id).setAttribute('aria-pressed',pressed);
   for (const button of document.querySelectorAll('button,input')) button.disabled=running;
   el('episodes').textContent=el('progress').value+' / 50';
   const height=24*el('progress').value/50;
@@ -97,7 +177,7 @@ function draw() {
 }
 function checkpoint(n) {
   count=n;focus='';el('progress').value=20;
-  el('status').textContent=n===1?'Denziman’s spine rests in the service cradle.':'Kakuranger’s boot shells are on the bench.';
+  el('status').textContent=n===1?'Denziman’s spine rests in the service cradle.':n===14?'Kakuranger’s boot shells are on the bench.':n===20?'Helmet, forearm armor and knee caps fitted.':n===30?'Thruster pack, crown fins and chest crest fitted.':'All 41 parts installed. Ignition lights online.';
   draw();
 }
 function inspect(part) {
@@ -121,6 +201,7 @@ async function install() {
   el('status').textContent='Boot shells installed. Select Kakuranger to inspect both feet.';
   draw();
 }
+for (const button of document.querySelectorAll('[data-count]')) button.onclick=()=>checkpoint(Number(button.dataset.count));
 el('first').onclick=()=>checkpoint(1);
 el('sample').onclick=()=>checkpoint(14);
 el('spine').onclick=()=>inspect('spine');
