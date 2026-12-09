@@ -95,10 +95,16 @@
     changeman: {
       base: '#284F80', accent: '#F18D70', marks: 5,
       frame: 'M14 22 Q120 2 226 22 V140 Q226 212 120 256 Q14 212 14 140 Z',
-      emblem: 'M78 158 Q70 122 94 100 L100 64 L114 92 L126 60 L134 90 Q152 84 170 90 L200 84 L186 100 L200 108 L176 112 Q172 124 158 126 L194 138 L160 144 Q142 150 130 140 L122 160 Q108 176 86 170 Z',
-      lines: ['M58 150 Q46 130 56 108', 'M186 160 Q200 150 204 134', 'M96 124 Q110 118 120 126', 'M90 140 Q104 134 114 142'],
-      eye: [152, 102],
-      marksY: 188, socketY: 222,
+      // Eastern dragon head in profile: swept horn, mane spikes, open jaw.
+      parts: [
+        ['M72 170 Q62 134 84 112 L64 100 L92 98 L80 76 L106 90 L104 64 L124 84 L134 82 L104 46 L146 80 Q164 80 176 86 L204 92 L198 108 L166 112 L196 128 L188 140 L152 136 Q138 150 136 172 Z', 0],
+        ['M104 46 L146 80 L134 82 Z', -0.32],
+        ['M64 100 L92 98 L84 112 Z M80 76 L106 90 L96 100 Z M104 64 L124 84 L112 90 Z', -0.32],
+        ['M166 112 L172 122 L176 112 Z M180 112 L184 120 L188 112 Z M160 134 L164 126 L170 136 Z', 'ivory'],
+      ],
+      eye: [154, 98],
+      lines: ['M200 100 Q216 118 206 142', 'M52 158 Q40 134 52 112'],
+      marksY: 192, socketY: 224,
     },
     flashman: {
       base: '#554693', accent: '#86E9DB', marks: 5,
@@ -118,10 +124,16 @@
     liveman: {
       base: '#246576', accent: '#F3BC60', marks: 3,
       frame: 'M8 30 L60 18 L90 34 L120 16 L150 34 L180 18 L232 30 L204 150 Q174 212 120 256 Q66 212 36 150 Z',
-      emblem: 'M170 62 Q134 50 110 66 Q92 78 86 94 L66 108 Q78 112 92 108 Q88 122 102 124 L94 146 Q122 154 146 142 Q174 128 180 100 Q184 78 170 62 Z',
-      eye: [124, 86],
-      lines: ['M44 120 L92 140', 'M50 136 L94 152', 'M196 120 L162 136', 'M190 136 L160 150'],
-      marksY: 182, socketY: 216,
+      // Falcon head facing left: strong hooked beak, eye stripe.
+      parts: [
+        ['M178 60 Q150 44 118 54 Q96 62 88 80 L100 112 Q94 126 104 132 L98 154 Q132 164 158 148 Q186 130 190 98 Q190 72 178 60 Z', 0],
+        ['M90 78 L72 88 Q54 98 58 120 Q64 110 76 110 L96 112 Q100 94 90 78 Z', -0.36],
+        ['M106 90 Q116 108 108 128 Q122 114 124 94 Z', -0.36],
+        ['M140 62 Q166 64 176 84', 'line'],
+      ],
+      eye: [112, 82],
+      lines: ['M40 118 L88 140', 'M46 134 L90 152', 'M200 118 L170 134', 'M194 134 L166 148'],
+      marksY: 186, socketY: 218,
     },
     turboranger: {
       base: '#394F62', accent: '#FA785A', marks: 5,
@@ -203,6 +215,13 @@ ${empty ? '' : `<path d="M130 300 V518 M142 300 V510" stroke="#8a5f10" stroke-wi
       emblem = `<path d="${ring(120, 118, 48, 36)}" fill="url(#${p}detail)" fill-rule="evenodd" ${edge}/>
 <path d="M120 118 L84 104 L86 96 L120 108 L154 96 L156 104 Z M115 118 H125 L124 162 H116 Z" fill="url(#${p}detail)" ${edge}/>
 <circle cx="120" cy="118" r="11" fill="url(#${p}detail)" ${edge}/>`;
+    } else if (d.parts) {
+      emblem = d.parts.map(([path, tone]) => {
+        if (tone === 'line') return `<path d="${path}" fill="none" stroke="${after ? shade(d.accent, -0.36) : BARE[2]}" stroke-width="3" stroke-linecap="round"/>`;
+        const fill = tone === 'ivory' ? '#fff6dc' : tone === 0 ? `url(#${p}detail)` : (after ? shade(d.accent, tone) : shade(BARE[1], tone));
+        return `<path d="${path}" fill="${fill}" fill-rule="evenodd" ${edge}/>`;
+      }).join('');
+      if (d.eye) emblem += `<circle cx="${d.eye[0]}" cy="${d.eye[1]}" r="5" fill="#1d1a12"/><circle cx="${d.eye[0] - 1.5}" cy="${d.eye[1] - 1.5}" r="1.5" fill="#fffbe9"/>`;
     } else {
       emblem = `<path d="${d.emblem}" fill="url(#${p}detail)" fill-rule="evenodd" ${edge}/>`;
       if (d.facets) emblem += `<g fill="none" stroke="#2b2412" stroke-width="1.6" opacity=".55">${d.facets.map(f => `<path d="${f}"/>`).join('')}</g>`;
