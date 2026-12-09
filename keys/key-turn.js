@@ -34,7 +34,7 @@
     const top = frameBox.y, bottom = frameBox.y + frameBox.height;
     const metal = before.querySelector('[id$="-silver"]').id;
     rotor.insertAdjacentHTML('beforeend', `<svg class="kt-edge" aria-hidden="true" viewBox="0 0 240 545"
-      style="position:absolute;inset:0;width:100%;height:100%;transform:rotateY(90deg);pointer-events:none">
+      style="position:absolute;inset:0;width:100%;height:100%;transform:rotateY(90deg);pointer-events:none;opacity:0">
       <path d="M116 288h8v236l-4 11-4-11Z" fill="#c89938" stroke="#735622"/>
       <path d="M113 ${bottom-3}h14v${294-bottom}h-14Z" fill="#7d8385"/>
       <path d="M116 ${top}h8l5 7v${bottom-top-14}l-5 7h-8l-5-7V${top+7}Z"
@@ -83,6 +83,11 @@
 
       const turn = rotor.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }, { transform: 'rotateY(0deg)' }],
         { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
+      // the profile runs through the blade axis, so near face-on it would cross the face as a thin line:
+      // show it only around edge-on
+      const edge = rotor.querySelector('.kt-edge');
+      if (edge) edge.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1, offset: 0.42 }, { opacity: 1, offset: 0.58 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }],
+        { duration: 620, easing: 'ease-in-out' });
 
       await turn.finished;
       // seal lights
