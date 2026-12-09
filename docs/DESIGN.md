@@ -23,6 +23,11 @@ Place the roll-call display on the left, the Hangar on the right, the workbench 
 
 On phones, use the same palette and stack the roll-call display above the Hangar and workbench, with the compact, horizontally scrollable key strip below them.
 
+**Integrated layout (approved by Axel, reference `assets/references/hq-console-layout-study.png`, right side):** a dark header strip with the slanted red "Sentai HQ" plate and a ranger-colour lamp bar; roll-call and Hangar joined in one console bezel; large progress numbers (`20 / 50` with the total smaller) above the segmented bar; the key standing upright in the workbench socket, beside the part; the key rail across the console's front edge. It must also include what the study image leaves out:
+- **Season details:** visible on screen when a key is selected (for example a panel that opens beside or over the Hangar), not only below the rack.
+- **Logging button:** room inside the roll-call screen for the "Log episode N of …" / "Mark watched: …" button, under the specials line.
+- **Phones:** the joined bezel stacks as roll-call, then Hangar and workbench, then the key strip; details open as a panel the user can close.
+
 **Mood reference:** `assets/references/hq-console-mockup.png` (AI-generated image, Axel). Use it for palette, layout and feel, not as a pixel spec.
 - Take: ivory console frame with red title plates and screw details; green roll-call screen with a segmented progress bar and large numbers; banks of ranger-coloured lamps; large framed key slots in the rack with a coloured glow on the selected and active keys; the key standing in the workbench socket next to its part; an "installed" plate on the Hangar.
 - Don't take: the photoreal hangar (scaffolding, lighting, mountain windows) or 3D-rendered keys, robot and parts. The page stays flat, readable at phone width and fast to load; a simplified illustrated hangar backdrop can come later.
@@ -135,3 +140,4 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Usage rules added (Axel): Codex only for building, one review round per PR, ChatGPT reviews by reading, images sparingly.
 - 2026-12-09: Key art style (Axel): vertical vector keys built in layers, with the vector key-turn sequence as the season-complete animation reference. Replaces the horizontal key drawings as the build target.
 - 2026-12-09: Axel approved the 1980–1991 key motifs and colours (PR #13) as the base for the vector keys.
+- 2026-12-09: Axel approved the integrated console layout (PR #14) as the build target, with season details, the logging button and the phone stack added as requirements.
