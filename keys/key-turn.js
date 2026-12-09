@@ -14,13 +14,17 @@
   function mount(holder, id, opts) {
     opts = opts || {};
     const accent = opts.accent || '#ffd96b';
-    holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;transform-origin:50% 75%">
+    // kt-key (seat and rack moves) holds the spinning face and, beside it, the metal edge.
+    // The edge must not spin with the face: it stands in for the key's thickness mid-turn.
+    holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;perspective:600px">
+      <div class="kt-spin" style="position:absolute;inset:0;transform-origin:50% 75%">
       <div class="kt-before" style="position:absolute;inset:0">${root.SentaiKeys.renderKey(id, 'before', { label: opts.label })}</div>
-      <div class="kt-after" style="position:absolute;inset:0;clip-path:circle(0% at 50% 50%)">${root.SentaiKeys.renderKey(id, 'after', { label: opts.label })}</div>
+      <div class="kt-after" style="position:absolute;inset:0;clip-path:circle(0% at 50% 50%)">${root.SentaiKeys.renderKey(id, 'after', { label: opts.label })}</div></div>
       <div class="kt-edge" style="position:absolute;left:44%;top:0;width:12%;height:100%;border-radius:6px;opacity:0;
         background:linear-gradient(90deg,#5d6265,#eef0ec 45%,#9a9fa1 60%,#4d5254)"></div></div>`;
     holder.querySelectorAll('svg').forEach(s => { s.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; });
     const key = holder.querySelector('.kt-key');
+    const spin = holder.querySelector('.kt-spin');
     const before = holder.querySelector('.kt-before svg');
     const afterBox = holder.querySelector('.kt-after');
     const after = afterBox.querySelector('svg');
@@ -66,10 +70,10 @@
       if (seated) await key.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(6%)' }, { transform: 'translateY(4%)' }],
         { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished;
       // turn: 3D quarter turn and back, the metal edge shows mid-turn
-      const t = seated ? 'translateY(4%)' : 'translateY(0)';
-      const turn = key.animate([{ transform: `${t} rotateY(0)` }, { transform: `${t} rotateY(86deg)`, filter: 'brightness(.75)' }, { transform: `${t} rotateY(0)` }],
+      const turn = spin.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(86deg)', filter: 'brightness(.75)' }, { transform: 'rotateY(0)' }],
         { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
-      edge.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], { duration: 620, easing: 'ease-in-out' });
+      // only near edge-on, so it never lies across the face as a stripe
+      edge.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.64 }, { opacity: 0 }], { duration: 620, easing: 'ease-in-out' });
       await turn.finished;
       // seal lights
       if (cb.onSeal) cb.onSeal();
