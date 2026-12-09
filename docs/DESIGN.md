@@ -42,7 +42,7 @@ Approved designs (exact shapes and colours in `assets/references/key-studies.htm
 The other 38 seasons keep the generic enamel key until their designs are approved.
 
 Open:
-- Milestone rule (decided by Axel): the detail turns to the second enamel when the season's extra warrior arrives, stored as `enamel_episode` in the data (see DATA.md). Still open: the exact episode per season, and what counts as the milestone for seasons without an extra warrior. The UI never reveals a milestone before it is reached.
+- Milestone rule (decided by Axel): the detail turns to the second enamel when the season's extra warrior arrives, stored as `enamel_episode` in the data (see DATA.md). The milestone is the first episode where the extra warrior fights as part of the team (not their first appearance). Extra heroes who aren't technically rangers count. Seasons with no extra warrior use a different milestone: the debut of the season's second main robot, or a major power-up if there is none. Episodes are filled in as each key design is approved. The UI never reveals a milestone before it is reached, and the episode numbers are kept out of chat summaries for the same reason.
 - Designs for the remaining 38 keys.
 
 ### Active watch season
@@ -87,3 +87,4 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Selected-part highlight made explicit after Axel found it nearly invisible in PR #8 (accent fill, other parts dimmed, robot scrolled into view on phones).
 - 2026-12-08: Axel approved the first three individual key designs (Zyuranger, Dairanger, Kakuranger): shared blade, season-specific bow, base and second enamel. Reference preview saved in `assets/references/`.
 - 2026-12-08: Second-enamel milestone = the season's extra warrior arriving (Axel). Field `enamel_episode` added to the data schema; episodes filled in per season.
+- 2026-12-08: Milestone details (Axel): counts from the first episode fighting as part of the team; extra heroes count; seasons without one use a different milestone.

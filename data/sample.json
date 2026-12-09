@@ -145,7 +145,8 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": 7
+      "rating": 7,
+      "enamel_episode": 22
     },
     {
       "id": "dairanger",
@@ -167,7 +168,8 @@
       "episodes": 50,
       "watched": 20,
       "status": "watching",
-      "rating": null
+      "rating": null,
+      "enamel_episode": 36
     },
     {
       "id": "ohranger",
