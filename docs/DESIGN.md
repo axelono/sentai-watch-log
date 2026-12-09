@@ -15,6 +15,20 @@ The HQ is a generic Sentai base with an original robot and three areas:
 - **Key rack** lets you select any of the 41 seasons in watch order. Each enamel key slot carries a visible status label. Both `planned` and `next` display **Unwatched**, `watching` displays **In progress**, and `done` displays **Complete**. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
 - **Hangar** shows the selected season’s details, including its specials and any recorded ranking, alongside the robot and its workbench. Browsing a season changes the details while the build follows actual watch progress.
 
+### Desktop console
+
+The HQ should feel like a colorful Sentai command console from the first visit. Use an ivory housing, red enamel title plates, a green roll-call screen and small banks of ranger-colored lamps. This palette carries through Showa, Heisei and Reiwa. The era upgrades change the surface finish, panel backlighting and Hangar lighting. Each finished season adds its own enamel key to the rail, so the watch-through gradually adds color to the room.
+
+Place the roll-call display on the left, the Hangar on the right, the workbench directly beneath the robot and the key rack across the foreground. While a season is marked `watching`, its empty rack slot points to its key beside the part on the workbench. Selecting a completed season’s key highlights its installed part on the robot. Keep labels and progress readable as live interface elements. Use the season key studies for the individual key shapes.
+
+On phones, use the same palette and stack the roll-call display above the Hangar and workbench, with the compact, horizontally scrollable key strip below them.
+
+**Mood reference:** `assets/references/hq-console-mockup.png` (AI-generated image, Axel). Use it for palette, layout and feel, not as a pixel spec.
+- Take: ivory console frame with red title plates and screw details; green roll-call screen with a segmented progress bar and large numbers; banks of ranger-coloured lamps; large framed key slots in the rack with a coloured glow on the selected and active keys; the key standing in the workbench socket next to its part; an "installed" plate on the Hangar.
+- Don't take: the photoreal hangar (scaffolding, lighting, mountain windows) or 3D-rendered keys, robot and parts. The page stays flat, readable at phone width and fast to load; a simplified illustrated hangar backdrop can come later.
+- Key artwork comes from the approved key study, not from this image (its Zyuranger key, for example, differs from the approved design).
+- The image shows three rack slots; the real rack holds 41, so slot size has to work with scrolling.
+
 ### Season keys and the workbench
 
 Each season has a chunky enamel key that installs its assigned robot part. The rack is a dark metal rail. Each slot is engraved with the season’s short name (`short ?? title`). Phones show the rack as a compact strip of selectable keys with the same engravings and status labels. Every slot remains selectable, including an empty one.
@@ -91,4 +105,7 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 - 2026-12-08: Second-enamel milestone = the season's extra warrior arriving (Axel). Field `enamel_episode` added to the data schema; episodes filled in per season.
 - 2026-12-08: Milestone details (Axel): counts from the first episode fighting as part of the team; extra heroes count; seasons without one use a different milestone.
 - 2026-12-08: Claude's alternative key study added for comparison; next step is a mixed design with ChatGPT (Axel).
+- 2026-12-08: Specials stay in story order after their season (Axel), not release order; Kamen Rider-led crossovers left out since Axel has seen them.
+- 2026-12-09: Axel chose the colorful command-console direction for the HQ desktop template.
+- 2026-12-09: Console mockup image saved as a mood reference (palette, layout, feel), not a spec.
 - 2026-12-09: Axel approved the hybrid mode of the combined key study as the key design reference.
