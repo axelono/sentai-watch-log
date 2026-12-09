@@ -119,6 +119,7 @@
     {"id": "kaitou-sentai-lupinranger-vs-keisatsu-sentai-patranger-en-film", "title": "Kaitou Sentai Lupinranger VS Keisatsu Sentai Patranger en Film", "year": 2018, "type": "movie", "after": "lupat", "status": "planned"},
     {"id": "engine-sentai-go-onger-10-years-grand-prix", "title": "Engine Sentai Go-onger: 10 Years Grand Prix", "year": 2018, "type": "vcinema", "after": "lupat", "status": "planned"},
     {"id": "lupinranger-vs-patranger-vs-kyuranger", "title": "Lupinranger VS Patranger VS Kyuranger", "year": 2019, "type": "vs", "after": "lupat", "status": "planned"},
+    {"id": "super-sentai-strongest-battle", "title": "Super Sentai Strongest Battle!! (4-part TV special)", "year": 2019, "type": "special", "after": "lupat", "status": "planned"},
     {"id": "kishiryu-sentai-ryusoulger-the-movie-time-slip-dinosaur-panic", "title": "Kishiryu Sentai Ryusoulger the Movie: Time Slip! Dinosaur Panic", "year": 2019, "type": "movie", "after": "ryusoulger", "status": "planned"},
     {"id": "kishiryu-sentai-ryusoulger-vs-lupinranger-vs-patranger", "title": "Kishiryu Sentai Ryusoulger VS Lupinranger VS Patranger", "year": 2020, "type": "vs", "after": "ryusoulger", "status": "planned"},
     {"id": "kishiryu-sentai-ryusoulger-special-chapter-memory-of-soulmates", "title": "Kishiryu Sentai Ryusoulger Special Chapter: Memory of Soulmates", "year": 2021, "type": "vcinema", "after": "ryusoulger", "status": "planned"},
