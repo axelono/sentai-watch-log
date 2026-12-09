@@ -25,6 +25,7 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 | `watched` | integer | Episodes watched, 0 to `episodes` |
 | `status` | string | `"planned"`, `"next"`, `"watching"`, `"done"` |
 | `rating` | number or null | Axel's rating once finished; scale deliberately undecided until the ranking UI is designed |
+| `enamel_episode` | integer or null (optional) | Episode at which the key's detail turns to its second enamel (the season's extra-warrior milestone). Missing or `null` = not decided yet. The frontend applies it once `watched >= enamel_episode` and must never display the number before then, to avoid spoilers |
 
 ## Special object
 | Field | Type | Values |
