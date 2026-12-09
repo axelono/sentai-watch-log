@@ -113,6 +113,18 @@ class Rules(unittest.TestCase):
     def test_special_after_unknown_season(self):
         self.assertTrue(broken(lambda d: d["specials"][0].__setitem__("after", "nope")))
 
+    def test_finished_watch_through_allows_done_current(self):
+        def change(d):
+            for s in d["seasons"]:
+                s.update(status="done", watched=s["episodes"] or 1, episodes=s["episodes"] or 1)
+            for sp in d["specials"]:
+                sp["status"] = "done"
+            d["current"]["id"] = d["seasons"][-1]["id"]
+        self.assertEqual(broken(change), [])
+
+    def test_done_current_rejected_while_items_remain(self):
+        self.assertTrue(broken(lambda d: d["current"].__setitem__("id", "zyuranger")))
+
     def test_current_unknown(self):
         self.assertTrue(broken(lambda d: d["current"].__setitem__("id", "nope")))
 

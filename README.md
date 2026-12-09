@@ -8,3 +8,4 @@ Axel's Super Sentai watch-through log (Denziman → Kiramager), built together w
 - `assets/`: images and references
 
 Later this repo also serves as the test case for a multi-AI collaboration extension (separate repo).
+- `tools/log.py`: logs episodes and specials (see `docs/DATA.md`, "Logging progress")

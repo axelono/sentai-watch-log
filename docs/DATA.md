@@ -59,7 +59,7 @@ Specials have no `watched` field; their `status` alone is their progress.
 - At most one special is `watching` at a time.
 
 ### Current pointer
-- `current.id` names exactly one season or special, and its status is `next` or `watching`.
+- `current.id` names exactly one season or special, and its status is `next` or `watching`. Exception: once every season and special is `done`, `current.id` stays on the last season.
 - At most one item overall is `next`, and if one is, it is the `current.id` item.
 - When moving on, the finished item becomes `done` and `current.id` moves in the same commit.
 
@@ -77,3 +77,14 @@ The frontend should tolerate `null` values and fields it does not know. It shows
 - Left out on purpose: Kamen Rider-led crossovers with only a Sentai cameo (Kamen Rider Taisen, Super Hero Taisen GP), the Toei Hero Daishugou compilation, the kids' "Super Video" extras, and anything from Zenkaiger onward.
 
 Run `python3 tools/validate.py` after editing either data file; GitHub runs it, plus its regression tests (`tools/test_validate.py`), on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
+
+## Logging progress
+Progress is only ever changed through `tools/log.py`, so the data stays consistent:
+- `python3 tools/log.py episode <season-id> <n>` sets how many episodes of that season are watched.
+- `python3 tools/log.py special <special-id>` marks a special as watched (`unspecial` undoes it).
+
+Both are idempotent (repeating one changes nothing). The script stores only `watched` counts and watched specials; every `status` and `current.id` is derived by walking the watch order (each season's episodes, its mid-season specials after their `after_episode`, then its end-of-season specials). It runs the checker and refuses any result that breaks these rules.
+
+Two ways to use it:
+- **Chat:** Axel tells Claude what he watched; Claude runs the script and commits.
+- **Page button:** the roll-call screen shows "Log episode N of …" or "Mark watched: …" for the current item. It opens a pre-filled GitHub issue titled `log: …`; `.github/workflows/log-from-issue.yml` applies it (only for issues opened by the repo owner), commits to `main`, and comments and closes the issue. On failure it comments the error and changes nothing. The button is hidden in sample mode.
