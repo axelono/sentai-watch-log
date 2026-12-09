@@ -47,18 +47,23 @@ const assemblies = [
   ['Ignition lights', '0,82 4,80 4,84 0,86']
 ];
 
-function drawRobot(seasons, active) {
+function drawRobot(seasons, active, selected, pending, lockProgress = 0) {
   const canvas = byId('robot');
   const ctx = canvas.getContext('2d');
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-  const installed = seasons.filter(s => s.status === 'done').length;
+  const installing = pending[0];
+  const installed = seasons.filter(s => s.status === 'done').length - pending.length;
   byId('installed').textContent = installed + ' / ' + seasons.length + ' installed';
   canvas.setAttribute('aria-label', 'HQ robot assembly drawing, ' + installed + ' contributions installed');
   ctx.setTransform(2, 0, 0, 2, 340, 0);
+  ctx.clearRect(-170, 0, 340, 220);
+  const hasHighlight = selected?.status === 'done' && !pending.includes(selected);
+  const highlight = new Path2D();
   const workpiece = new Path2D();
   const heights = [];
   for (const [index, [, outline]] of assemblies.entries()) {
-    const built = seasons[index]?.status === 'done';
+    const season = seasons[index];
+    const built = season.status === 'done' && !pending.includes(season);
     for (const side of [-1, 1]) {
       const path = new Path2D();
       outline.split(' ').forEach((point, i) => {
@@ -69,12 +74,33 @@ function drawRobot(seasons, active) {
       });
       path.closePath();
       if (seasons[index] === active) workpiece.addPath(path);
+      if (built && season === selected) highlight.addPath(path);
+      ctx.save();
+      if (hasHighlight && built && season !== selected) ctx.globalAlpha = 0.45;
       ctx.fillStyle = built ? ['#778f91', '#a6b6ac', accent][index % 3] : 'rgba(128,158,159,0.055)';
       ctx.fill(path);
       ctx.lineWidth = built ? 1.2 : 0.65;
       ctx.strokeStyle = built ? '#eeeee1' : '#88a4a5';
       ctx.stroke(path);
+      ctx.restore();
+      if (season === installing && lockProgress > 0) {
+        ctx.save();
+        ctx.translate(0, -16 * (1 - lockProgress));
+        ctx.globalAlpha = lockProgress;
+        ctx.fillStyle = accent;
+        ctx.fill(path);
+        ctx.restore();
+      }
     }
+  }
+  if (hasHighlight) {
+    ctx.fillStyle = accent;
+    ctx.fill(highlight);
+    ctx.strokeStyle = '#142126';
+    ctx.lineWidth = 2;
+    ctx.stroke(highlight);
+    canvas.setAttribute('aria-label', canvas.getAttribute('aria-label') + '. Highlighted: '
+      + assemblies[seasons.indexOf(selected)][0]);
   }
   if (!active) return;
   ctx.save();
@@ -119,6 +145,43 @@ function showProgress(id, season) {
   }
 }
 
+// A shared palette for the enamel in the rack and its matching socket key.
+const enamels = ['#ec695d', '#e6b450', '#57bbab', '#70a8df', '#a18cda', '#dc8752'];
+
+function keyShape(index, state) {
+  const key = element('span', '');
+  key.className = 'key-shape ' + state;
+  key.style.setProperty('--enamel', enamels[index % enamels.length]);
+  key.setAttribute('aria-hidden', 'true');
+  key.append(element('i', ''), element('b', String(index + 1).padStart(2, '0')));
+  return key;
+}
+
+function rememberInstalled(seasons) {
+  try {
+    localStorage.setItem('sentai-hq:installed:' + dataFile, JSON.stringify(seasons.map(s => s.id)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function installationsSinceLastVisit(completed) {
+  let seen;
+  try {
+    seen = JSON.parse(localStorage.getItem('sentai-hq:installed:' + dataFile));
+  } catch {
+    // A missing or unreadable snapshot starts a fresh visit.
+  }
+  if (!Array.isArray(seen) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rememberInstalled(completed);
+    return [];
+  }
+  const previouslyInstalled = completed.filter(s => seen.includes(s.id));
+  if (!rememberInstalled(previouslyInstalled)) return [];
+  return completed.filter(s => !seen.includes(s.id));
+}
+
 function showHQ({seasons, specials = [], current, rankings = []}) {
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
@@ -127,23 +190,71 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
   byId('active').textContent = active?.title ?? 'Watch-through complete';
   if (active) {
-    byId('part').textContent = assemblies[seasons.indexOf(active)][0];
     showProgress('episodes', active);
     showProgress('assembly', active);
-  } else {
-    byId('part').textContent = 'Robot online';
   }
   const currentSpecial = specials.find(s => s.id === current?.id);
   const done = specials.filter(s => s.status === 'done').length;
   byId('specials').textContent = 'Specials · ' + done + ' / ' + specials.length + ' complete'
     + (currentSpecial ? ' · Current: ' + currentSpecial.title : '');
-  drawRobot(seasons, active);
+  const completed = seasons.filter(s => s.status === 'done');
+  const pending = installationsSinceLastVisit(completed);
+  let selected = active ?? seasons[seasons.length - 1];
+  let lockProgress = 0;
+
+  function renderSocket(season) {
+    const socket = byId('socket');
+    socket.replaceChildren();
+    socket.setAttribute('aria-label', season ? (season.short ?? season.title) + ' key in workbench socket' : 'Empty workbench socket');
+    if (season) socket.append(keyShape(seasons.indexOf(season), 'working'));
+  }
+
+  async function playInstallations() {
+    function setAwaiting(season, awaiting) {
+      const button = byId('keys').children[seasons.indexOf(season)];
+      button.classList.toggle('awaiting', awaiting);
+      button.querySelector('small').textContent = awaiting ? 'Installing…' : labels.done;
+    }
+    for (const season of pending) setAwaiting(season, true);
+    while (pending.length) {
+      const season = pending[0];
+      renderSocket(season);
+      byId('part').textContent = 'Installing ' + assemblies[seasons.indexOf(season)][0];
+      byId('assembly').classList.add('installing');
+      await byId('socket').firstChild.animate(
+        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(65deg)' }],
+        { duration: 420, fill: 'forwards' }
+      ).finished;
+      await new Promise(resolve => {
+        const start = performance.now();
+        function frame(now) {
+          lockProgress = Math.min(1, (now - start) / 360);
+          drawRobot(seasons, active, selected, pending, lockProgress);
+          if (lockProgress < 1) requestAnimationFrame(frame);
+          else resolve();
+        }
+        requestAnimationFrame(frame);
+      });
+      setAwaiting(season, false);
+      pending.shift();
+      if (!rememberInstalled(completed.filter(s => !pending.includes(s)))) {
+        for (const remaining of pending) setAwaiting(remaining, false);
+        pending.length = 0;
+      }
+      lockProgress = 0;
+      drawRobot(seasons, active, selected, pending);
+    }
+    renderSocket(active?.status === 'watching' ? active : null);
+    byId('assembly').classList.remove('installing');
+    byId('part').textContent = active ? assemblies[seasons.indexOf(active)][0] : 'Robot online';
+  }
 
   function select(season) {
     for (const button of byId('keys').children) {
       button.setAttribute('aria-pressed', String(button.value === season.id));
     }
-    byId('season-picker').value = season.id;
+    selected = season;
+    drawRobot(seasons, active, selected, pending, lockProgress);
     const details = byId('details');
     details.replaceChildren(element('h3', season.title), element('p', [season.year, season.era, labels[season.status]].join(' · ')),
       element('p', episodeText(season)));
@@ -165,17 +276,28 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   seasons.forEach((s, i) => {
     const button = document.createElement('button');
     button.value = s.id;
-    button.append(element('b', String(i + 1).padStart(2, '0')), element('span', s.title), element('small', labels[s.status]));
-    button.addEventListener('click', () => select(s));
+    button.dataset.status = s.status;
+    const legend = s.status === 'watching' ? 'In progress · On workbench' : labels[s.status];
+    button.append(keyShape(i, s.status), element('span', s.short ?? s.title), element('small', legend));
+    button.addEventListener('click', () => {
+      select(s);
+      if (matchMedia('(max-width: 740px)').matches) {
+        byId('robot').closest('figure').scrollIntoView({
+          block: 'nearest',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+        });
+      }
+    });
     byId('keys').append(button);
-    byId('season-picker').add(new Option(s.title + ' · ' + labels[s.status], s.id));
-  });
-  byId('season-picker').addEventListener('change', event => {
-    select(seasons.find(s => s.id === event.target.value));
   });
   select(active ?? seasons[seasons.length - 1]);
   byId('loading').hidden = true;
   byId('hq').hidden = false;
+  const rack = byId('keys');
+  const slot = rack.children[seasons.indexOf(selected)];
+  rack.scrollLeft = slot.offsetLeft - 8;
+  rack.scrollTop = slot.offsetTop - 8;
+  return playInstallations();
 }
 
 const dataFile = new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json';
