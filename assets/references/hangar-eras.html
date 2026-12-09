@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hangar · era lighting</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192320;color:#fff3d2;font:15px system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:18px}
+h1{background:#8e2a25;display:inline-block;padding:8px 16px;margin:0 0 6px;font:bold italic 20px system-ui;text-transform:uppercase}
+.lede{color:#d8d0bd;margin:0 0 14px;line-height:1.5}
+.eras{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+figure{margin:0;border:4px ridge #c6af86;border-radius:8px;overflow:hidden;background:#000}
+figure svg{display:block;width:100%;height:auto}
+figcaption{background:#e6d5b4;color:#2c281f;padding:6px 10px;font:bold 14px monospace;display:flex;justify-content:space-between}
+.controls{display:flex;flex-wrap:wrap;gap:16px;margin:14px 0}
+label{display:flex;gap:8px;align-items:center;min-height:44px}
+</style>
+<main>
+<h1>Hangar · era lighting</h1>
+<p class="lede">Built from <code>robot/hangar-bay.js</code>. The bay follows the active watch era: Showa is painted, riveted metal under warm lamps; Heisei adds backlit panels and cool blue strip lights; Reiwa is clean and seamless with bright teal light lines. The inspection overlay uses each era's accent.</p>
+<div class="controls">
+ <label>Parts installed <input type="range" id="n" min="0" max="41" value="0"> <span id="nv"></span></label>
+ <label><input type="checkbox" id="inspect"> Inspect the spine</label>
+</div>
+<div class="eras" id="eras"></div>
+</main>
+<script src="../../robot/vector-robot.js"></script>
+<script src="../../robot/hangar-bay.js"></script>
+<script>
+// default counts: where the watch-through is in each era (Showa ends at Liveman = 9, Heisei at LuPat = 39)
+const defaults={Showa:9,Heisei:20,Reiwa:41};
+const n=document.getElementById('n'),inspect=document.getElementById('inspect');
+let custom=false;
+function draw(){
+  document.getElementById('nv').textContent=custom?n.value+' / 41':'per era';
+  document.getElementById('eras').innerHTML=Object.keys(SentaiHangar.ERAS).map(era=>{
+    const k=custom?+n.value:defaults[era];
+    return `<figure>${SentaiHangar.scene(era,k,{highlight:inspect.checked?1:null,label:era+' Hangar, '+k+' of 41 parts'})}<figcaption><span>${era}</span><span>${k} / 41</span></figcaption></figure>`;}).join('');
+}
+n.oninput=()=>{custom=true;draw()};inspect.onchange=draw;draw();
+</script></html>
