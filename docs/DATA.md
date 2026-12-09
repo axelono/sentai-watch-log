@@ -64,4 +64,4 @@ Specials have no `watched` field; their `status` alone is their progress.
 The frontend should tolerate `null` values and fields it does not know. It shows progress from `watched`, never from anything else.
 
 ## Sample data
-`data/sample.json` is a fake state for testing the design (14 seasons done, Kakuranger halfway, placeholder counts of 50 episodes, two sample specials). Open the page with `?sample` at the end of the URL to load it; the header then says "Sample data". It follows this same schema, so keep it in sync with schema changes. Real progress never goes there.
+`data/sample.json` is a fake state for testing the design (14 seasons done, Kakuranger at 20 of 50 episodes, placeholder counts of 50 episodes, two sample specials). Open the page with `?sample` at the end of the URL to load it; the header then says "Sample data". It follows this same schema, so keep it in sync with schema changes. Real progress never goes there.
