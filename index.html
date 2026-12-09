@@ -5,21 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sentai HQ · Watch Log</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="key-art.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header><strong><i aria-hidden="true">◆</i> Sentai HQ</strong><span>Watch log</span></header>
+  <header>
+    <strong class="nameplate brand">Sentai HQ</strong>
+    <div class="header-lines" aria-hidden="true"></div>
+    <span>Watch log</span>
+  </header>
   <main>
     <p id="loading" role="status">Loading watch log…</p>
     <div id="hq" hidden>
       <section class="hero">
-        <div class="console"><div class="eyebrow">Roll-call screen</div><p id="season-meta"></p><h1 id="active"></h1><div id="episodes"></div><p id="specials"></p></div>
-        <figure><figcaption><span>Hangar / Assembly plan</span><b id="installed"></b></figcaption><canvas id="robot" width="680" height="440" role="img"></canvas><div class="bench"><div id="socket" class="socket" role="img" aria-label="Empty workbench socket"></div><strong>Workbench</strong><span id="part"></span><div id="assembly"></div></div></figure>
+        <div class="console frame">
+          <h2 class="nameplate">Roll-call</h2>
+          <div class="screen">
+            <p id="season-meta"></p><h1 id="active"></h1>
+            <div id="episodes"></div><p id="specials"></p>
+          </div>
+          <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <figure class="frame">
+          <figcaption><strong class="nameplate">Hangar</strong><b id="installed"></b></figcaption>
+          <canvas id="robot" width="680" height="440" role="img"></canvas>
+          <div class="bench"><div id="socket" class="socket" role="img" aria-label="Empty workbench socket"></div><strong>Workbench</strong><span id="part"></span><canvas id="part-drawing" width="180" height="120" aria-hidden="true"></canvas><div id="assembly"></div></div>
+        </figure>
       </section>
-      <section class="lower">
-        <div><h2>Season key rack</h2><div class="rack" id="keys"></div></div>
-        <aside><div class="eyebrow">Hangar / Season details</div><div id="details" aria-live="polite"></div></aside>
+      <section class="lower frame">
+        <h2 class="nameplate">Season key rack</h2>
+        <div class="rack" id="keys"></div>
       </section>
+      <aside class="frame"><h2 class="nameplate">Season details</h2><div id="details" aria-live="polite"></div></aside>
     </div>
   </main>
 </body>
