@@ -62,7 +62,7 @@ function setup(){
   $('hangar').innerHTML=SentaiHangar.scene(era,n,{label:`${era} Hangar`});
   $('lamp').style.background='#8e784c';$('lamp').style.boxShadow='';
   const robot=$('hangar').querySelector('svg[data-robot]');
-  job=SentaiInstall.create({stage:$('stage'),robot,part:n,bench:$('tray'),accent});
+  job=SentaiInstall.create({stage:$('stage'),robot,part:n,bench:$('tray'),accent,flight:SentaiKeyTurn.themes[s.id]?.flight});
   $('state').textContent=`${s.name} · ${SentaiRobot.parts[i].name} on the bench`;
   return {s,n,accent,part:SentaiRobot.parts[i].name};
 }
