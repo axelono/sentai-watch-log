@@ -298,6 +298,21 @@
       // The taut ribbon is the goggles' brow. Seat the lenses directly under its V.
       const lenses = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z '
         + 'M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
+      // After the brow snaps, the five coloured strands trace the two lens rims, then pull together into the gold
+      // frame and the goggles latch onto the key with a pop.
+      const TRACE = 280 * GV_SLOW, LATCH = 120 * GV_SLOW + TRACE;
+      const tracers = GOGGLE_COLOURS.map((stroke, i) => {
+        const tracer = svgEl('path', {d:lenses, fill:'none', stroke, 'stroke-width':5, 'stroke-linejoin':'round',
+          pathLength:1, 'stroke-dasharray':'1 1', 'stroke-dashoffset':1}, overlay);
+        const off = `translate(${(i - 2) * 2}px, ${(i - 2) * 3}px)`;
+        tracer.style.transform = off;
+        tracer.animate([
+          {strokeDashoffset:1, transform:off, stroke},
+          {strokeDashoffset:0, transform:off, stroke, offset:.78},
+          {strokeDashoffset:0, transform:'translate(0px, 0px)', stroke:'#ffe292'}
+        ], {delay:120 * GV_SLOW, duration:TRACE, easing:'cubic-bezier(.4,0,.4,1)', fill:'forwards'});
+        return tracer;
+      });
       const goggles = svgEl('g', {}, overlay);
       overlay.insertBefore(goggles, ribbon);
       svgEl('path', {d:'M35 86 L10 75 M205 86 L230 75 M106 112 Q120 101 134 112',
@@ -309,9 +324,18 @@
       const reflection = svgEl('path', {d:'M12 62 L32 62 L2 143 H-18 Z', fill:'#ecffff'},
         svgEl('g', {'clip-path':`url(#${clipId})`}, goggles));
       reflection.animate([{transform:'translateX(0)'}, {transform:'translateX(225px)'}],
-        {delay:140 * GV_SLOW, duration:220 * GV_SLOW, easing:'ease-in-out', fill:'both'});
-      const reveal = goggles.animate([{opacity:0}, {opacity:1, offset:.13},
-        {opacity:1, offset:.82}, {opacity:0}], {delay:85 * GV_SLOW, duration:400 * GV_SLOW, fill:'both'});
+        {delay:LATCH + 100 * GV_SLOW, duration:220 * GV_SLOW, easing:'ease-in-out', fill:'both'});
+      goggles.style.transformBox = 'view-box'; goggles.style.transformOrigin = '120px 100px';
+      const HOLD = 560 * GV_SLOW;
+      const reveal = goggles.animate([{opacity:0, transform:'scale(1.14)'}, {opacity:1, transform:'scale(1)', offset:.1},
+        {opacity:1, transform:'scale(1)', offset:.85}, {opacity:0, transform:'scale(1)'}], {delay:LATCH, duration:HOLD, easing:'ease-out', fill:'both'});
+      // the latch: a quick white click where the brow meets the key
+      const click = svgEl('circle', {cx:120, cy:104, r:16, fill:'none', stroke:'#ffffff', 'stroke-width':4}, overlay);
+      click.style.transformBox = 'fill-box'; click.style.transformOrigin = 'center';
+      const clicked = click.animate([{opacity:0, transform:'scale(.3)'}, {opacity:1, transform:'scale(.6)', offset:.2}, {opacity:0, transform:'scale(2.4)'}],
+        {delay:LATCH, duration:260, easing:'ease-out', fill:'both'}).finished;
+      const tracersOut = tracers.map(tracer => tracer.animate([{opacity:1}, {opacity:1, offset:.85}, {opacity:0}],
+        {delay:LATCH, duration:HOLD, fill:'forwards'}).finished);
       // The lenses flare: each throws a long aqua beam out past the rim, with a white core and a glint.
       const beams = [[78, 112, -1], [162, 112, 1]].map(([x, y, side]) => {
         const beam = svgEl('g', {}, overlay);
@@ -322,7 +346,7 @@
         beam.style.transformBox = 'view-box'; beam.style.transformOrigin = `${x}px ${y}px`;
         return beam.animate([
           {opacity:0, transform:'scaleX(.1)'}, {opacity:1, transform:'scaleX(1)', offset:.3}, {opacity:0, transform:'scaleX(1.1)'}
-        ], {delay:150 * GV_SLOW, duration:300 * GV_SLOW, easing:'ease-out', fill:'both'}).finished;
+        ], {delay:LATCH + 60 * GV_SLOW, duration:300 * GV_SLOW, easing:'ease-out', fill:'both'}).finished;
       });
       // The snap throws the visor silhouette out past the bow in two quick echoes.
       const echoes = ['#fff1af', '#8fe2e0'].map((stroke, index) => {
@@ -334,9 +358,10 @@
           {opacity:0, transform:'scale(3.3,2.4)'}
         ], {duration:215 * GV_SLOW, delay:(105 + index * 45) * GV_SLOW, easing:'ease-out', fill:'both'}).finished;
       });
-      await Promise.all([reveal.finished, ...echoes, ...beams, ...stripes.map(stripe => stripe.animate([
-        {opacity:1}, {opacity:1, offset:.78}, {opacity:0}
-      ], {duration:205 * GV_SLOW, fill:'forwards'}).finished)]);
+      // the brow stays with the goggles and fades with them
+      await Promise.all([reveal.finished, clicked, ...tracersOut, ...echoes, ...beams, ...stripes.map(stripe => stripe.animate([
+        {opacity:1}, {opacity:1, offset:.85}, {opacity:0}
+      ], {delay:0, duration:LATCH + HOLD, fill:'forwards'}).finished)]);
     } finally {
       overlay.remove();
     }
