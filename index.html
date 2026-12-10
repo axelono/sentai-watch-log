@@ -5,13 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sentai HQ · Watch Log</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="key-art.js" defer></script>
+  <script src="keys/vector-keys.js" defer></script>
+  <script src="robot/vector-robot.js" defer></script>
+  <script src="robot/hangar-bay.js" defer></script>
+  <script src="keys/key-turn.js" defer></script>
+  <script src="robot/part-install.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <header>
     <strong class="nameplate brand">Sentai HQ</strong>
     <div class="header-lines" aria-hidden="true"></div>
+    <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <span>Watch log</span>
   </header>
   <main>
@@ -25,19 +30,29 @@
             <div id="episodes"></div><p id="specials"></p>
             <a id="log-next" class="log-button" target="_blank" rel="noopener" hidden></a>
           </div>
-          <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
         </div>
         <figure class="frame">
           <figcaption><strong class="nameplate">Hangar</strong><b id="installed"></b></figcaption>
-          <canvas id="robot" width="680" height="440" role="img"></canvas>
-          <div class="bench"><div id="socket" class="socket" role="img" aria-label="Empty workbench socket"></div><strong>Workbench</strong><span id="part"></span><canvas id="part-drawing" width="180" height="120" aria-hidden="true"></canvas><div id="assembly"></div></div>
+          <div class="stage" id="stage">
+            <div id="robot"></div>
+            <div class="bench">
+              <strong>Workbench</strong><i id="lamp" aria-hidden="true"></i>
+              <div class="station"><div class="well"><div id="keywell"></div><div class="lip"></div></div><div id="tray"></div></div>
+              <b id="part" role="status"></b><div id="assembly"></div>
+            </div>
+          </div>
+          <aside id="panel" hidden aria-labelledby="detail-heading">
+            <div class="panel-head"><h2 id="detail-heading">Season details</h2><button id="close" type="button">Close</button></div>
+            <div id="details"></div>
+          </aside>
         </figure>
       </section>
       <section class="lower frame">
         <h2 class="nameplate">Season key rack</h2>
         <div class="rack" id="keys"></div>
       </section>
-      <aside class="frame"><h2 class="nameplate">Season details</h2><div id="details" aria-live="polite"></div></aside>
+
     </div>
   </main>
 </body>
