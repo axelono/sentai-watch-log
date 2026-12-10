@@ -13,6 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
+    'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
   };
@@ -24,6 +25,78 @@
     if (parent) parent.appendChild(e);
     return e;
   };
+
+  async function ribbonSnap({ rotor, face, layer }) {
+    const overlay = svgEl('svg', {viewBox:'0 0 240 545', 'aria-hidden':'true'}, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+
+    // Matching curves let the entire loose ribbon pull back into the visor in one stroke.
+    const loop = 'M60 72 C18 121 35 180 76 180 C98 180 143 180 164 180 C306 186 387 -106 268 -78 C193 -63 99 126 11 102 C-153 56 -91 -119 6 -75 C74 -45 117 43 179 73';
+    const visor = 'M60 72 C74 82 81 88 90 95 C101 104 111 112 120 118 C127 113 135 107 143 101 C148 97 153 92 158 88 C163 84 168 80 171 78 C174 76 177 74 179 73';
+    const ribbon = svgEl('path', {
+      d:loop, fill:'none', stroke:'#ffd05b', 'stroke-width':18, 'stroke-linecap':'round',
+      'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'1 1'
+    }, overlay);
+    try {
+      const duration = 600;
+      const length = ribbon.getTotalLength();
+      // The first curve ends exactly on mark one; the row that follows is straight.
+      const firstCurve = svgEl('path', {d:'M60 72 C18 121 35 180 76 180', fill:'none'}, overlay);
+      const lead = firstCurve.getTotalLength();
+      firstCurve.remove();
+      for (const mark of layer(face, 'marks').children) {
+        const lamp = mark.cloneNode(false);
+        lamp.setAttribute('fill', '#fff0a0');
+        lamp.setAttribute('stroke', '#ffbf40');
+        overlay.append(lamp);
+        const delay = 230 * (lead + mark.cx.baseVal.value - 76) / (lead + 88);
+        lamp.animate([{opacity:0}, {opacity:1}], {delay, duration:45, fill:'both'});
+      }
+      await ribbon.animate([
+        {strokeDashoffset:1},
+        {strokeDashoffset:1 - (lead + 88) / length, offset:230 / duration},
+        {strokeDashoffset:0, offset:.91},
+        {strokeDashoffset:0}
+      ], {duration}).finished;
+      const snap = svgEl('animate', {
+        attributeName:'d', from:loop, to:visor, dur:'0.12s', begin:'indefinite',
+        calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
+      }, ribbon);
+      snap.beginElement();
+      // The taut ribbon is the goggles' brow. Seat the lenses directly under its V.
+      const lenses = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z '
+        + 'M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
+      const goggles = svgEl('g', {}, overlay);
+      overlay.insertBefore(goggles, ribbon);
+      svgEl('path', {d:'M35 86 L10 75 M205 86 L230 75 M106 112 Q120 101 134 112',
+        fill:'none', stroke:'#ffe292', 'stroke-width':8}, goggles);
+      svgEl('path', {d:lenses, fill:'#41c6cd', stroke:'#ffe292', 'stroke-width':5}, goggles);
+      const clipId = face.querySelector('[id]').id + '-goggle-glass';
+      const glass = svgEl('clipPath', {id:clipId}, svgEl('defs', {}, goggles));
+      svgEl('path', {d:lenses}, glass);
+      const reflection = svgEl('path', {d:'M12 62 L32 62 L2 143 H-18 Z', fill:'#ecffff'},
+        svgEl('g', {'clip-path':`url(#${clipId})`}, goggles));
+      reflection.animate([{transform:'translateX(0)'}, {transform:'translateX(225px)'}],
+        {delay:140, duration:220, easing:'ease-in-out', fill:'both'});
+      const reveal = goggles.animate([{opacity:0}, {opacity:1, offset:.13},
+        {opacity:1, offset:.82}, {opacity:0}], {delay:85, duration:400, fill:'both'});
+      // The snap throws the visor silhouette out past the bow in two quick echoes.
+      const echoes = ['#fff1af', '#8fe2e0'].map((stroke, index) => {
+        const echo = svgEl('path', {d:visor, fill:'none', stroke, 'stroke-width':8, 'stroke-linejoin':'round'}, overlay);
+        echo.style.transformOrigin = '120px 98px';
+        return echo.animate([
+          {opacity:0, transform:'scale(.95)'},
+          {opacity:1, transform:'scale(1.12)', offset:.14},
+          {opacity:0, transform:'scale(3.3,2.4)'}
+        ], {duration:215, delay:105 + index * 45, easing:'ease-out', fill:'both'}).finished;
+      });
+      await Promise.all([reveal.finished, ...echoes, ribbon.animate([
+        {opacity:1}, {opacity:1, offset:.78}, {opacity:0}
+      ], {duration:205, fill:'forwards'}).finished]);
+    } finally {
+      overlay.remove();
+    }
+  }
 
   async function sunriseClick({ rotor, face, layer }) {
     const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
@@ -73,6 +146,179 @@
     } finally {
       overlay.remove();
     }
+  }
+
+  // Goggle-V: the five member colours, used by the ribbons and the confetti.
+  const GOGGLE_COLOURS = ['#e5383b', '#53535f', '#2f7fe0', '#f2c230', '#ff7ab8'];
+
+  // Goggle-V: five member-colour ribbons braid behind the flying part (stage pixels), waving on their own phases.
+  function ribbonTrail({ overlay, pieces, stage }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const start = performance.now();
+    const trails = pieces.map(piece => ({
+      piece, history: [],
+      ribbons: GOGGLE_COLOURS.map((colour, i) => ({
+        phase: i * 1.26, path: svgEl('path', { stroke: colour, 'stroke-width': 4.2, opacity: 0.95 }, group),
+      })),
+      sheen: svgEl('path', { stroke: '#fff6d8', 'stroke-width': 1.2, opacity: 0.7 }, group),
+    }));
+    let raf = 0, alive = true;
+    (function frame(now) {
+      if (!alive) return;
+      const origin = stage.getBoundingClientRect(), time = ((now || performance.now()) - start) / 1000;
+      for (const t of trails) {
+        const r = t.piece.getBoundingClientRect();
+        t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
+        if (t.history.length > 24) t.history.shift(); // long ribbons: a bit under half a second of path
+        const h = t.history;
+        if (h.length < 3) continue;
+        t.ribbons.forEach((rb, i) => {
+          let d = '';
+          for (let k = 0; k < h.length; k++) {
+            const a = h[Math.max(0, k - 1)], b = h[Math.min(h.length - 1, k + 1)];
+            const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+            const age = (h.length - 1 - k) / (h.length - 1); // 0 at the part, 1 at the tail
+            const off = Math.sin(time * 12 + k * 0.55 + rb.phase) * (3 + age * 18);
+            const x = h[k].x - dy / len * off, y = h[k].y + dx / len * off;
+            d += (k ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+          }
+          rb.path.setAttribute('d', d);
+          if (i === 0) t.sheen.setAttribute('d', d);
+        });
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      // Hand the ribbons to the landing, which wraps them round the part. The flight overlay is hidden on
+      // contact, so they move to a layer of their own. If no landing claims them, they fade as before.
+      const layer = svgEl('svg', { 'aria-hidden': 'true' });
+      layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
+      stage.appendChild(layer); layer.appendChild(group);
+      const handoff = { layer, group, trails, stage, claimed: false };
+      pendingRibbons = handoff;
+      setTimeout(() => {
+        if (handoff.claimed) return;
+        if (pendingRibbons === handoff) pendingRibbons = null;
+        group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished
+          .then(() => layer.remove(), () => layer.remove());
+      }, 120);
+    };
+  }
+  let pendingRibbons = null;
+
+  // Goggle-V: morph the flying ribbons into the wrap circles (stage pixels). Resolves when they have locked in.
+  function lockRibbons(handoff, robot, rings) {
+    handoff.claimed = true;
+    const m = robot.getScreenCTM(), o = handoff.stage.getBoundingClientRect();
+    const toStage = (x, y) => ({ x: m.a * x + m.c * y + m.e - o.left, y: m.b * x + m.d * y + m.f - o.top });
+    const jobs = [];
+    for (const t of handoff.trails) {
+      t.sheen.remove();
+      t.ribbons.forEach((rb, i) => {
+        const ring = rings[i], from = t.history.slice();
+        const n = from.length;
+        if (n < 2) return;
+        // the head of the ribbon (newest point) starts the circle at the front; the tail closes it
+        const to = from.map((_, k) => {
+          const a = Math.PI / 2 + (1 - k / (n - 1)) * Math.PI * 2;
+          return toStage(ring.cx + Math.cos(a) * ring.rx, ring.cy + Math.sin(a) * ring.ry);
+        });
+        jobs.push({ path: rb.path, from, to });
+      });
+    }
+    const duration = 280, start = performance.now();
+    return new Promise(resolve => {
+      (function frame(now) {
+        const t = Math.min(1, (now - start) / duration), e = 1 - Math.pow(1 - t, 3);
+        for (const j of jobs) {
+          let d = '';
+          j.from.forEach((p, k) => {
+            const q = j.to[k];
+            d += (k ? ' L' : 'M') + (p.x + (q.x - p.x) * e).toFixed(1) + ' ' + (p.y + (q.y - p.y) * e).toFixed(1);
+          });
+          j.path.setAttribute('d', d + (t === 1 ? ' Z' : ''));
+        }
+        if (t < 1) requestAnimationFrame(frame);
+        else { handoff.layer.remove(); resolve(); }
+      })(start);
+    });
+  }
+
+  // Goggle-V: a goggle scan sweeps the whole bay and lights a HUD grid; ribbons wrap the part and pull tight while
+  // targeting brackets snap on; then the ribbons let go as confetti in the five member colours.
+  function goggleLock({ robot, bbox }) {
+    const bay = robot.ownerSVGElement || robot;
+    const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const anims = [];
+    const AQUA = '#8fe2e0';
+
+    // whole bay, behind the robot: HUD grid and an upward scan band
+    const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.insertBefore(room, robot);
+    let grid = '';
+    for (let x = Math.ceil(vb.x / 40) * 40; x < vb.x + vb.width; x += 40) grid += `M${x} ${vb.y} V${vb.y + vb.height} `;
+    for (let y = 0; y < vb.height; y += 40) grid += `M${vb.x} ${y} H${vb.x + vb.width} `;
+    const hud = svgEl('path', { d: grid, stroke: AQUA, 'stroke-width': 1.2, fill: 'none' }, room);
+    anims.push(hud.animate([{ opacity: 0 }, { opacity: 0.45, offset: 0.25 }, { opacity: 0.2, offset: 0.55 }, { opacity: 0 }], { duration: 620, fill: 'forwards' }));
+    const defs = svgEl('defs', {}, room);
+    const gid = 'gv-scan-' + Math.random().toString(36).slice(2, 8);
+    const g = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    [[0, 0], [0.7, 0.55], [0.92, 1], [1, 0]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': AQUA, 'stop-opacity': a }, g));
+    const band = svgEl('rect', { x: vb.x, y: vb.y + vb.height - 60, width: vb.width, height: 60, fill: `url(#${gid})` }, room);
+    anims.push(band.animate([{ transform: 'translateY(60px)', opacity: 1 }, { transform: `translateY(${-vb.height}px)`, opacity: 0.9, offset: 0.85 }, { transform: `translateY(${-vb.height - 60}px)`, opacity: 0 }],
+      { duration: 460, easing: 'ease-in-out', fill: 'forwards' }));
+
+    // at the part, in front of the robot
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' }, robot);
+    const cx = bbox.x + bbox.width / 2, w = bbox.width, top = bbox.y, h = bbox.height;
+    // The flying ribbons lock into these circles; without a trail (or a missed handoff) the circles draw themselves.
+    const rings = GOGGLE_COLOURS.map((colour, i) => ({ colour, cx, cy: top + h * (0.14 + i * 0.18), rx: w * 0.72, ry: 7 }));
+    const handoff = pendingRibbons; pendingRibbons = null;
+    const locked = handoff && !handoff.claimed;
+    const lockIn = locked ? 280 : 0;
+    if (locked) anims.push({ finished: lockRibbons(handoff, robot, rings) });
+    rings.forEach((ring, i) => {
+      const wrap = svgEl('ellipse', { cx: ring.cx, cy: ring.cy, rx: ring.rx, ry: ring.ry, stroke: ring.colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': locked ? 0 : 100 }, front);
+      wrap.style.transformBox = 'fill-box'; wrap.style.transformOrigin = 'center';
+      anims.push(wrap.animate(locked ? [
+        { strokeDashoffset: 0, transform: 'scaleX(1)', opacity: 1 },
+        { strokeDashoffset: 0, transform: 'scaleX(.62)', opacity: 1, offset: 0.45 },
+        { strokeDashoffset: 0, transform: 'scaleX(.6)', opacity: 0 },
+      ] : [
+        { strokeDashoffset: 100, transform: 'scaleX(1)', opacity: 1 },
+        { strokeDashoffset: 0, transform: 'scaleX(1)', offset: 0.35 },
+        { strokeDashoffset: 0, transform: 'scaleX(.62)', opacity: 1, offset: 0.6 },
+        { strokeDashoffset: 0, transform: 'scaleX(.6)', opacity: 0 },
+      ], locked ? { duration: 420, delay: lockIn, easing: 'ease-out', fill: 'both' }
+        : { duration: 560, delay: i * 30, easing: 'ease-out', fill: 'both' }));
+    });
+    const pad = 10, L = 16, x0 = bbox.x - pad, x1 = bbox.x + w + pad, y0 = top - pad, y1 = top + h + pad;
+    const corners = `M${x0} ${y0 + L} V${y0} H${x0 + L} M${x1 - L} ${y0} H${x1} V${y0 + L} M${x1} ${y1 - L} V${y1} H${x1 - L} M${x0 + L} ${y1} H${x0} V${y1 - L}`;
+    const cy = top + h / 2;
+    const lock = svgEl('g', {}, front);
+    svgEl('path', { d: corners, stroke: AQUA, 'stroke-width': 4, 'stroke-linecap': 'square' }, lock);
+    svgEl('path', { d: `M${cx - 9} ${cy} H${cx + 9} M${cx} ${cy - 9} V${cy + 9}`, stroke: AQUA, 'stroke-width': 2.4 }, lock);
+    svgEl('circle', { cx, cy, r: 13, stroke: AQUA, 'stroke-width': 2 }, lock);
+    lock.style.transformBox = 'view-box'; lock.style.transformOrigin = `${cx}px ${cy}px`;
+    anims.push(lock.animate([
+      { transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.25 },
+      { opacity: 0.2, offset: 0.4 }, { opacity: 1, offset: 0.5 }, { opacity: 0.2, offset: 0.62 }, { opacity: 1, offset: 0.72 }, { opacity: 0 },
+    ], { duration: 700, delay: 120, easing: 'ease-out', fill: 'both' }));
+
+    // afterwards: the ribbons let go as confetti
+    for (let i = 0; i < 22; i++) {
+      const x = bbox.x + Math.random() * w, y = top + Math.random() * h * 0.6;
+      const bit = svgEl('rect', { x: -3, y: -1.5, width: 6, height: 3, fill: GOGGLE_COLOURS[i % 5] }, front);
+      const drift = (Math.random() - 0.5) * 60, fall = 50 + Math.random() * 70, spin = (Math.random() - 0.5) * 720;
+      anims.push(bit.animate([
+        { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 0 },
+        { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 1, offset: 0.05 },
+        { transform: `translate(${x + drift}px, ${y + fall}px) rotate(${spin}deg)`, opacity: 0 },
+      ], { duration: 700 + Math.random() * 250, delay: lockIn + 420 + Math.random() * 120, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }));
+    }
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
   }
 
   // Sun Vulcan: on contact a solar flare bursts from the part: two waves of uneven, flickering white-hot rays
@@ -132,7 +378,7 @@
         ], { duration, delay: delay + Math.random() * 40, easing: 'ease-out', fill: 'both' }));
       }
     });
-    Promise.all(anims.map(x => x.finished)).then(() => group.remove(), () => group.remove());
+    return Promise.allSettled(anims.map(x => x.finished)).then(() => group.remove());
   }
 
   // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.
@@ -188,10 +434,8 @@
 
   // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
   function sparkBurst(ctx) {
-    hangarFlicker(ctx);
-    lightningStrike(ctx);
-    residualCrackle(ctx);
-    sparkRing(ctx);
+    // Return when every layer has finished, so the HQ waits before redrawing the robot.
+    return Promise.allSettled([hangarFlicker(ctx), lightningStrike(ctx), residualCrackle(ctx), sparkRing(ctx)]);
   }
 
   // Denziman: a power surge - the hangar lights stutter dark and the bay flashes cold blue, twice, then settles.
@@ -205,7 +449,7 @@
     const steps = { duration: 460, easing: 'steps(1, end)', fill: 'forwards' };
     const a = dark.animate([{ opacity: 0.55 }, { opacity: 0, offset: 0.12 }, { opacity: 0.5, offset: 0.3 }, { opacity: 0, offset: 0.42 }, { opacity: 0.25, offset: 0.6 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], steps);
     const b = cold.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0, offset: 0.3 }, { opacity: 0.28, offset: 0.42 }, { opacity: 0, offset: 0.6 }, { opacity: 0.12, offset: 0.7 }, { opacity: 0 }], steps);
-    Promise.all([a.finished, b.finished]).then(() => group.remove(), () => group.remove());
+    return Promise.allSettled([a.finished, b.finished]).then(() => group.remove());
   }
 
   // Denziman: a jagged bolt drops from the ceiling lights onto the part as it locks in (drawn in the bay's units).
@@ -228,7 +472,7 @@
     svgEl('path', { d: branch, stroke: '#dff8ff', 'stroke-width': 2.2 }, group);
     const hit = svgEl('circle', { cx, cy: top, r: 18, fill: '#efffff' }, group);
     hit.style.filter = 'drop-shadow(0 0 10px #4dcfff)';
-    group.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.25, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }],
+    return group.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.25, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }],
       { duration: 340, easing: 'linear', fill: 'forwards' }).finished.then(() => group.remove(), () => group.remove());
   }
 
@@ -238,10 +482,11 @@
     const glow = svgEl('path', { stroke: '#4dcfff', 'stroke-width': 5, opacity: 0.6 }, group);
     const core = svgEl('path', { stroke: '#efffff', 'stroke-width': 1.6 }, group);
     const start = performance.now(), life = 340;
-    let last = 0;
+    let last = 0, finish;
+    const done = new Promise(resolve => { finish = resolve; });
     (function frame(now) {
       const t = (now - start) / life;
-      if (t >= 1) { group.remove(); return; }
+      if (t >= 1) { group.remove(); finish(); return; }
       if (now - last > 45) {
         last = now;
         let d = '';
@@ -258,6 +503,7 @@
       }
       requestAnimationFrame(frame);
     })(start);
+    return done;
   }
 
   function sparkRing({ robot, bbox, sides }) {
@@ -282,7 +528,7 @@
           { duration: 300 + Math.random() * 120, delay: Math.random() * 60, easing: 'ease-out', fill: 'forwards' }));
       }
     }
-    Promise.all(parts.map(a => a.finished)).then(() => group.remove(), () => group.remove());
+    return Promise.allSettled(parts.map(a => a.finished)).then(() => group.remove());
   }
 
   async function sparkDenziman({ rotor, face, layer }) {

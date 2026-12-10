@@ -187,6 +187,8 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
         rememberInstalled(completed.filter(s => installed.has(number(s))));
         slot.firstElementChild.innerHTML = SentaiKeys.renderKey(season.id, 'after');
         slot.querySelector('small').textContent = labels.done;
+        well.replaceChildren();
+        await job.landingFinished;
       }
     } finally {
       rack.inert = byId('log-next').inert = false;
