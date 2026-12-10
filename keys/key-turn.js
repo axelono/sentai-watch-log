@@ -1401,10 +1401,17 @@
     // the fire trail in stage pixels, in front of everything
     const fire = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     overlay.insertBefore(fire, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    // A comet of fire (Axel: more prominent): a long tail drawn in segments that taper from the part back,
+    // in three layers, a wide blurred glow, the flame and a white-hot core.
+    const SEGS = 8, TAIL = 40;
+    const layer = (width, opacity, blur) => Array.from({ length: SEGS }, (_, k) => {
+      const el = svgEl('path', { 'stroke-width': width * (k + 1) / SEGS, opacity }, fire);
+      if (blur) el.style.filter = `blur(${blur}px)`;
+      return el;
+    });
     const trails = pieces.map(piece => ({
-      piece, history: [],
-      outer: svgEl('path', { 'stroke-width': 14, opacity: 0.45 }, fire),
-      inner: svgEl('path', { 'stroke-width': 5 }, fire),
+      piece, history: [], width: piece.getBoundingClientRect().width,
+      glow: layer(38, 0.4, 5), flame: layer(20, 0.95), core: layer(7, 1),
     }));
     const embers = svgEl('g', {}, fire);
     const heat = t => t < 0.5 ? mix('#8a1b0b', '#ff7a1a', t / 0.5) : mix('#ff7a1a', '#fff3c0', (t - 0.5) / 0.5);
@@ -1418,14 +1425,28 @@
         const r = tr.piece.getBoundingClientRect();
         const p = { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 };
         tr.history.push(p);
-        if (tr.history.length > 16) tr.history.shift();
-        const d = tr.history.map((q, k) => (k ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join(' ');
-        tr.outer.setAttribute('d', d); tr.inner.setAttribute('d', d);
-        tr.outer.setAttribute('stroke', heat(Math.max(0, t - 0.15))); tr.inner.setAttribute('stroke', heat(Math.min(1, t + 0.2)));
-        if (Math.random() < 0.6) {
-          const e = svgEl('circle', { cx: p.x, cy: p.y, r: 1.5 + Math.random() * 2.5, fill: heat(t) }, embers);
-          e.animate([{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 30}px, ${10 + Math.random() * 30}px)` }],
-            { duration: 450, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+        if (tr.history.length > TAIL) tr.history.shift();
+        const h = tr.history, flicker = 0.85 + Math.random() * 0.3;
+        for (let k = 0; k < SEGS; k++) {
+          // segment k covers its share of the tail; the last segment ends at the part and is the widest
+          const a = Math.floor(h.length * k / SEGS), b = Math.min(h.length - 1, Math.ceil(h.length * (k + 1) / SEGS));
+          const d = h.slice(a, b + 1).map((q, i) => (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join(' ');
+          const f = (k + 1) / SEGS; // 0 at the tail's end, 1 at the part
+          for (const [paths, base, warm] of [[tr.glow, 38, -0.2], [tr.flame, 20, 0], [tr.core, 7, 0.35]]) {
+            paths[k].setAttribute('d', d || 'M0 0');
+            paths[k].setAttribute('stroke', heat(Math.max(0, Math.min(1, t * 0.8 + f * 0.35 + warm))));
+            paths[k].setAttribute('stroke-width', (base * f * flicker).toFixed(1));
+          }
+        }
+        // the part itself glows red-hot, heating towards white as it nears the robot, until it locks in
+        const glowA = heat(Math.min(1, 0.25 + t * 0.75)), glowB = heat(Math.max(0, t * 0.6));
+        tr.piece.style.filter = `sepia(1) saturate(${(4 + t * 3).toFixed(1)}) hue-rotate(-28deg) brightness(${(1.05 + t * 0.35 + (flicker - 1) * 0.4).toFixed(2)})`
+          + ` drop-shadow(0 0 ${(5 + t * 6).toFixed(0)}px ${glowA}) drop-shadow(0 0 ${(12 + t * 12).toFixed(0)}px ${glowB})`;
+        for (let n = 0; n < 2; n++) {
+          const e = svgEl('circle', { cx: p.x + (Math.random() - 0.5) * tr.width * 0.5, cy: p.y + (Math.random() - 0.5) * tr.width * 0.3, r: 1.8 + Math.random() * 3.2, fill: heat(Math.min(1, t + Math.random() * 0.3)) }, embers);
+          e.style.filter = 'drop-shadow(0 0 3px #ff7a1a)';
+          e.animate([{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 44}px, ${14 + Math.random() * 46}px)` }],
+            { duration: 550 + Math.random() * 300, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
         }
       }
       // haze strengthens as the part approaches
@@ -1451,6 +1472,7 @@
     const handoff = { room, dusk, claimed: false };
     return () => {
       alive = false; cancelAnimationFrame(raf);
+      for (const tr of trails) tr.piece.style.filter = '';
       fire.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished.then(() => fire.remove(), () => fire.remove());
       haze.remove(); rays.remove();
       pendingDusk = handoff;
