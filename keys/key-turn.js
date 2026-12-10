@@ -301,12 +301,28 @@
         animations.push(strand.animate([
           {d:`path("${closed}")`}, {d:`path("${open}")`, offset:.32},
           {d:`path("${open}")`, offset:.72}, {d:`path("${closed}")`}
-        ], {duration:640, fill:'both'}));
+        ], {duration:815, fill:'both'}));
       });
+      // The five particles unfold a five-petal iris on the key itself. Stagger the
+      // opening, then fold all the petals back into the seal together.
+      const iris = svgEl('g', {transform:'translate(120 112)'}, overlay);
       // Each incoming mote touches its own member lamp before passing into the open helix.
       const starts = [[-56,60],[-32,-18],[132,-48],[274,-12],[295,120]];
       Array.from(layer(face, 'marks').children).forEach((mark, i) => {
         const x = mark.cx.baseVal.value, y = mark.cy.baseVal.value;
+        const socket = svgEl('g', {transform:`rotate(${i * 72})`}, iris);
+        const petal = svgEl('g', {}, socket);
+        svgEl('path', {d:'M0 4 Q-52 -39 -13 -103 L0 -149 Q46 -106 34 -57 Q25 -20 0 4Z',
+          fill:'#287f71', stroke:'#d7ff83', 'stroke-width':6}, petal);
+        svgEl('path', {d:'M0 -5 Q16 -62 0 -130', fill:'none', stroke:'#a7ffca', 'stroke-width':6}, petal);
+        const arrival = 390 + i * 32;
+        const lifetime = 830 - arrival;
+        animations.push(petal.animate([
+          {opacity:0, transform:'rotate(-65deg) scale(.08)'},
+          {opacity:1, transform:'rotate(6deg) scale(1.06)', offset:110 / lifetime},
+          {opacity:1, transform:'rotate(0) scale(1)', offset:(665 - arrival) / lifetime},
+          {opacity:0, transform:'rotate(68deg) scale(.06)'}
+        ], {delay:arrival, duration:lifetime, fill:'both'}));
         const dot = svgEl('circle', {r:9, fill:'#f1ffd1', stroke:'#a6ec53', 'stroke-width':4}, overlay);
         const move = (x, y) => `translate(${x}px,${y}px)`;
         animations.push(dot.animate([
@@ -322,7 +338,7 @@
       pulse.style.transformOrigin = '120px 112px';
       animations.push(pulse.animate([{opacity:0, transform:'scale(.45)'},
         {opacity:1, transform:'scale(1)', offset:.34}, {opacity:0, transform:'scale(1.55)'}],
-        {duration:250, delay:715, fill:'both'}));
+        {duration:250, delay:890, fill:'both'}));
       await Promise.all(animations.map(a => a.finished));
     } finally {
       animations.forEach(a => a.cancel());
