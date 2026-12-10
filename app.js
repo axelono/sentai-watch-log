@@ -222,13 +222,12 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     details.replaceChildren(element('h3', season.title), element('p', [season.year, season.era, labels[season.status]].join(' · ')),
       element('p', episodeText(season)));
     details.append(element('p', 'Robot part · ' + partName(season)));
-    if (installed.has(number(season))) {
-      const replay = element('button', 'Replay install');
-      replay.type = 'button';
-      replay.className = 'replay';
-      replay.onclick = () => playInstallations([season], {preview: true}).then(() => slotOf(season).focus({preventScroll: true}));
-      details.append(replay);
-    }
+    // Every season can show its key turn and part install: a replay once installed, a preview before.
+    const replay = element('button', installed.has(number(season)) ? 'Replay install' : 'Preview install');
+    replay.type = 'button';
+    replay.className = 'replay';
+    replay.onclick = () => playInstallations([season], {preview: true}).then(() => slotOf(season).focus({preventScroll: true}));
+    details.append(replay);
     const rank = rankings.indexOf(season.id);
     if (rank >= 0) details.append(element('p', 'Rank #' + (rank + 1)));
     if (season.rating != null) details.append(element('p', 'Rating · ' + season.rating));
