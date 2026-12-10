@@ -108,12 +108,17 @@
         const ray = centred(svgEl('g', {}, group));
         svgEl('path', { d: `M${pt(r0, -w)} L${pt(r1, 0)} L${pt(r0, w)} Z`, fill: long ? '#ffbf2e' : '#ff9a2b' }, ray);
         svgEl('path', { d: `M${pt(r0, -w * 0.4)} L${pt(r1 * 0.92, 0)} L${pt(r0, w * 0.4)} Z`, fill: '#fffbe8' }, ray);
+        // After ignition the base leaves the core and follows the tip beyond the ring.
+        const fly = (travel, scale) => {
+          const dx = Math.cos(a) * r1 * travel, dy = Math.sin(a) * r1 * travel;
+          return `translate(${dx}px, ${dy}px) scale(${scale})`;
+        };
         anims.push(ray.animate([
-          { opacity: 0, transform: 'scale(.25)' },
-          { opacity: 1, transform: 'scale(1)', offset: 0.28 },
-          { opacity: 0.55, offset: 0.42 },
-          { opacity: 1, offset: 0.55 },
-          { opacity: 0, transform: 'scale(1.15)' },
+          { opacity: 0, transform: fly(0, .2) },
+          { opacity: 1, transform: fly(.08, .95), offset: .18 },
+          { opacity: .75, transform: fly(.42, 1), offset: .4 },
+          { opacity: 1, transform: fly(.77, .75), offset: .58 },
+          { opacity: 0, transform: fly(1.3, .22) },
         ], { duration, delay: delay + Math.random() * 40, easing: 'ease-out', fill: 'both' }));
       }
     });
