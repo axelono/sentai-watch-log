@@ -244,14 +244,21 @@
         const width = Math.max(2.5, Math.min(5, R / 12));
         const strands = GOGGLE_COLOURS.map((stroke, i) => svgEl('path', {
           d, fill:'none', stroke, 'stroke-width':width, transform:`translate(${(i - 2) * width * 0.55} ${(i - 2) * width * 0.9})`,
-          'stroke-linecap':'round', 'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'.5 1', 'stroke-dashoffset':.5
+          'stroke-linecap':'round', 'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'.5 2', 'stroke-dashoffset':.5
         }, stage));
-        const duration = 420 * GV_SLOW;
-        const done = Promise.all(strands.map(path => path.animate([
-          {strokeDashoffset:.5}, {strokeDashoffset:0, offset:.82}, {strokeDashoffset:-.5}
-        ], {duration, easing:'cubic-bezier(.35,0,.7,.8)', fill:'forwards'}).finished)).finally(() => stage.remove());
-        // hand over to the key's routine when the head lands, while the tail is still pulling in
-        await Promise.race([done, new Promise(r => setTimeout(r, duration * 0.82))]);
+        // 1. the head travels in until it reaches the key
+        const travel = 420 * GV_SLOW;
+        await Promise.all(strands.map(path => path.animate([
+          {strokeDasharray:'.5 2', strokeDashoffset:.5}, {strokeDasharray:'.5 2', strokeDashoffset:-.5}
+        ], {duration:travel, easing:'cubic-bezier(.35,0,.6,1)', fill:'forwards'}).finished));
+        // 2. the head stays on the key and the rest of the ribbon reels in after it, shortening smoothly to nothing,
+        //    while the key's routine starts; a small burst marks the point where it is drawn in
+        const burst = svgEl('circle', {cx:tx, cy:ty, r:R * 0.35, fill:'none', stroke:'#fff1af', 'stroke-width':3}, stage);
+        burst.style.transformBox = 'fill-box'; burst.style.transformOrigin = 'center';
+        burst.animate([{opacity:1, transform:'scale(.4)'}, {opacity:0, transform:'scale(2.2)'}], {duration:360, easing:'ease-out', fill:'forwards'});
+        Promise.all(strands.map(path => path.animate([
+          {strokeDasharray:'.5 2', strokeDashoffset:-.5}, {strokeDasharray:'0 2', strokeDashoffset:-1}
+        ], {duration:360 * GV_SLOW, easing:'cubic-bezier(.3,0,.5,1)', fill:'forwards'}).finished)).finally(() => stage.remove());
       })();
       const duration = 600 * GV_SLOW;
       const length = ribbon.getTotalLength();
