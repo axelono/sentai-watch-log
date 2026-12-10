@@ -13,6 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
+    sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
   };
 
@@ -24,14 +25,127 @@
     return e;
   };
 
+  async function sunriseClick({ rotor, face, layer }) {
+    const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const animations = [];
+    function ignite(source, attrs, delay) {
+      const light = source.cloneNode(false);
+      for (const [key, value] of Object.entries(attrs)) light.setAttribute(key, value);
+      light.removeAttribute('style');
+      overlay.append(light);
+      animations.push(light.animate([{opacity:0}, {opacity:1}], {delay, duration:55, fill:'both'}));
+      return light;
+    }
+    try {
+      const rays = layer(face, 'lines').children;
+      Array.from(layer(face, 'marks').children).forEach((mark, beat) => {
+        const delay = beat * 145;
+        ignite(mark, {fill:'#fff4ae', stroke:'#ffbf38', 'stroke-width':4}, delay);
+        for (let step = 0; step < 4; step++) {
+          // The artwork starts at three o'clock. Begin the first quartet at noon.
+          const ray = rays[(9 + beat * 4 + step) % 12];
+          const litRay = ignite(ray, {stroke:'#ffdf67', 'stroke-width':9, 'stroke-linecap':'round'}, delay + step * 23);
+          // The lit strokes radiate from the emblem. Scaling about its center carries
+          // the same twelve rays through the rim once the last quartet has caught.
+          litRay.style.transformBox = 'view-box';
+          litRay.style.transformOrigin = '120px 146px';
+          animations.push(litRay.animate([
+            {transform:'scale(1)', opacity:1},
+            {transform:'scale(2.5)', opacity:1, offset:.38},
+            {transform:'scale(4.6)', opacity:0}
+          ], {delay:420, duration:300, easing:'ease-out', fill:'forwards'}));
+        }
+      });
+      // Sample the triangle at progressively higher cross-sections so the crest narrows at the tip.
+      // A thick, glowing band so the sunrise still reads on the 40 px workbench key; the bow glows as it passes.
+      const band = svgEl('path', { d:'M-1 0 Q0 -.32 1 0 Q0 -.12 -1 .16 Z', fill:'#fff1a0' }, overlay);
+      band.style.filter = 'drop-shadow(0 0 7px #ffc93c)';
+      animations.push(band.animate([
+        {transform:'translate(120px,238px) scale(101,80)', opacity:0},
+        {transform:'translate(120px,190px) scale(82,80)', opacity:1, offset:.22},
+        {transform:'translate(120px,30px) scale(22,70)', opacity:1, offset:.84},
+        {transform:'translate(120px,-6px) scale(26,64)', opacity:0}
+      ], {delay:310, duration:360, fill:'both'}));
+      animations.push(face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 6px #ffc93c) brightness(1.15)', offset:.5}, {filter:'none'}],
+        {delay:310, duration:420}));
+      await Promise.all(animations.map(animation => animation.finished));
+    } finally {
+      overlay.remove();
+    }
+  }
+
+  // Sun Vulcan: on contact a solar flare bursts from the part: two waves of uneven, flickering white-hot rays
+  // reaching past the robot, a hot ring, a lens-flare streak across the bay and a brief warm flash over it.
+  function solarFlare({ robot, bbox }) {
+    const bay = robot.ownerSVGElement || robot; // the robot sits at x 0..400 in the bay's own units
+    const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    const reach = Math.max(80, Math.min(170, Math.max(bbox.width, bbox.height) * 1.5));
+    const anims = [];
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, bay);
+    const centred = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${cx}px ${cy}px`; return node; };
+
+    // warm flash over the whole bay
+    const wash = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#ffcf6a' }, group);
+    anims.push(wash.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.15 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' }));
+
+    // lens-flare streak across the bay, with a shorter vertical cross
+    const defs = svgEl('defs', {}, group);
+    const gid = 'sv-streak-' + Math.random().toString(36).slice(2, 8);
+    const grad = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+    [[0, 0], [0.42, 0.55], [0.5, 1], [0.58, 0.55], [1, 0]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#fff7d6', 'stop-opacity': a }, grad));
+    const streak = centred(svgEl('rect', { x: vb.x, y: cy - 5, width: vb.width, height: 10, fill: `url(#${gid})` }, group));
+    anims.push(streak.animate([{ opacity: 0, transform: 'scale(.3,1)' }, { opacity: 1, transform: 'scale(1,1)', offset: 0.2 }, { opacity: 0, transform: 'scale(1.1,.4)' }],
+      { duration: 520, easing: 'ease-out', fill: 'forwards' }));
+    const cross = centred(svgEl('rect', { x: cx - 3, y: cy - reach * 0.9, width: 6, height: reach * 1.8, fill: '#fff7d6' }, group));
+    anims.push(cross.animate([{ opacity: 0, transform: 'scale(1,.2)' }, { opacity: 0.8, transform: 'scale(1,1)', offset: 0.2 }, { opacity: 0 }],
+      { duration: 380, easing: 'ease-out', fill: 'forwards' }));
+
+    // hot ring and white core
+    const ring = centred(svgEl('circle', { cx, cy, r: reach * 0.35, fill: 'none', stroke: '#ff9f2e', 'stroke-width': 8 }, group));
+    anims.push(ring.animate([{ opacity: 1, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.9)' }], { duration: 560, easing: 'ease-out', fill: 'forwards' }));
+    const core = centred(svgEl('circle', { cx, cy, r: reach * 0.22, fill: '#fffbe8' }, group));
+    anims.push(core.animate([{ opacity: 1, transform: 'scale(.5)' }, { opacity: 0.9, transform: 'scale(1.2)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.4)' }],
+      { duration: 380, easing: 'ease-out', fill: 'forwards' }));
+
+    // two waves of uneven rays: white-hot cores over gold, the second rotated half a step and slower
+    [[0, 0, 1, 520], [Math.PI / 12, 150, 0.8, 620]].forEach(([turn, delay, size, duration]) => {
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6 - Math.PI / 2 + turn, long = i % 2 === 0;
+        const r0 = reach * 0.18, r1 = reach * size * (long ? 1 : 0.72) * (0.75 + Math.random() * 0.55), w = long ? 0.11 : 0.08;
+        const pt = (r, da) => `${(cx + Math.cos(a + da) * r).toFixed(1)} ${(cy + Math.sin(a + da) * r).toFixed(1)}`;
+        const ray = centred(svgEl('g', {}, group));
+        svgEl('path', { d: `M${pt(r0, -w)} L${pt(r1, 0)} L${pt(r0, w)} Z`, fill: long ? '#ffbf2e' : '#ff9a2b' }, ray);
+        svgEl('path', { d: `M${pt(r0, -w * 0.4)} L${pt(r1 * 0.92, 0)} L${pt(r0, w * 0.4)} Z`, fill: '#fffbe8' }, ray);
+        // After ignition the base leaves the core and follows the tip beyond the ring.
+        const fly = (travel, scale) => {
+          const dx = Math.cos(a) * r1 * travel, dy = Math.sin(a) * r1 * travel;
+          return `translate(${dx}px, ${dy}px) scale(${scale})`;
+        };
+        anims.push(ray.animate([
+          { opacity: 0, transform: fly(0, .2) },
+          { opacity: 1, transform: fly(.08, .95), offset: .18 },
+          { opacity: .75, transform: fly(.42, 1), offset: .4 },
+          { opacity: 1, transform: fly(.77, .75), offset: .58 },
+          { opacity: 0, transform: fly(1.3, .22) },
+        ], { duration, delay: delay + Math.random() * 40, easing: 'ease-out', fill: 'both' }));
+      }
+    });
+    Promise.all(anims.map(x => x.finished)).then(() => group.remove(), () => group.remove());
+  }
+
   // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.
   function electricTrail({ overlay, pieces, stage }) {
     const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    // three strands per piece, each with its own jitter, so the arc forks and rejoins; plus short side forks
     const trails = pieces.map(piece => ({
       piece, history: [],
-      glow: svgEl('path', { stroke: '#4dcfff', 'stroke-width': 8, opacity: 0.55 }, group),
-      core: svgEl('path', { stroke: '#efffff', 'stroke-width': 2.6 }, group),
+      glow: svgEl('path', { stroke: '#4dcfff', 'stroke-width': 9, opacity: 0.5 }, group),
+      core: svgEl('path', { stroke: '#efffff', 'stroke-width': 2.8 }, group),
+      strands: [0, 1].map(() => svgEl('path', { stroke: '#bff1ff', 'stroke-width': 1.6, opacity: 0.85 }, group)),
+      forks: svgEl('path', { stroke: '#9fe8ff', 'stroke-width': 1.4, opacity: 0.8 }, group),
     }));
     let raf = 0, alive = true;
     const jag = pts => {
@@ -53,6 +167,15 @@
         if (t.history.length > 9) t.history.shift();
         const d = jag(t.history);
         t.glow.setAttribute('d', d); t.core.setAttribute('d', d);
+        for (const strand of t.strands) strand.setAttribute('d', jag(t.history));
+        let f = '';
+        for (let i = 1; i < t.history.length - 1; i += 2) {
+          if (Math.random() < 0.55) {
+            const p = t.history[i], a = Math.random() * Math.PI * 2, l = 8 + Math.random() * 14;
+            f += `M${p.x.toFixed(1)} ${p.y.toFixed(1)} L${(p.x + Math.cos(a) * l * 0.5 + (Math.random() - 0.5) * 6).toFixed(1)} ${(p.y + Math.sin(a) * l * 0.5 + (Math.random() - 0.5) * 6).toFixed(1)} L${(p.x + Math.cos(a) * l).toFixed(1)} ${(p.y + Math.sin(a) * l).toFixed(1)} `;
+          }
+        }
+        t.forks.setAttribute('d', f);
       }
       raf = requestAnimationFrame(frame);
     })();
@@ -64,7 +187,80 @@
   }
 
   // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
-  function sparkBurst({ robot, bbox, sides }) {
+  function sparkBurst(ctx) {
+    hangarFlicker(ctx);
+    lightningStrike(ctx);
+    residualCrackle(ctx);
+    sparkRing(ctx);
+  }
+
+  // Denziman: a power surge - the hangar lights stutter dark and the bay flashes cold blue, twice, then settles.
+  function hangarFlicker({ robot }) {
+    const bay = robot.ownerSVGElement || robot;
+    const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.insertBefore(group, robot); // behind the robot: the room flickers, the robot stays readable
+    const dark = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#02060a' }, group);
+    const cold = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#7fd8ff' }, group);
+    const steps = { duration: 460, easing: 'steps(1, end)', fill: 'forwards' };
+    const a = dark.animate([{ opacity: 0.55 }, { opacity: 0, offset: 0.12 }, { opacity: 0.5, offset: 0.3 }, { opacity: 0, offset: 0.42 }, { opacity: 0.25, offset: 0.6 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], steps);
+    const b = cold.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0, offset: 0.3 }, { opacity: 0.28, offset: 0.42 }, { opacity: 0, offset: 0.6 }, { opacity: 0.12, offset: 0.7 }, { opacity: 0 }], steps);
+    Promise.all([a.finished, b.finished]).then(() => group.remove(), () => group.remove());
+  }
+
+  // Denziman: a jagged bolt drops from the ceiling lights onto the part as it locks in (drawn in the bay's units).
+  function lightningStrike({ robot, bbox }) {
+    const bay = robot.ownerSVGElement || robot;
+    const cx = bbox.x + bbox.width / 2, top = bbox.y + Math.min(bbox.height * 0.3, 30);
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, bay);
+    const startX = cx + (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 50), startY = 24;
+    const pts = [[startX, startY]], steps = 9;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      pts.push([startX + (cx - startX) * t + (Math.random() - 0.5) * 34, startY + (top - startY) * t]);
+    }
+    pts.push([cx, top]);
+    const d = 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L');
+    const k = 3 + Math.floor(Math.random() * 3), [bx, by] = pts[k];
+    const branch = `M${bx.toFixed(1)} ${by.toFixed(1)} L${(bx + (Math.random() - 0.5) * 50).toFixed(1)} ${(by + 26).toFixed(1)} L${(bx + (Math.random() - 0.5) * 70).toFixed(1)} ${(by + 52).toFixed(1)}`;
+    svgEl('path', { d: d + ' ' + branch, stroke: '#4dcfff', 'stroke-width': 14, opacity: 0.45 }, group);
+    svgEl('path', { d, stroke: '#efffff', 'stroke-width': 4.5 }, group);
+    svgEl('path', { d: branch, stroke: '#dff8ff', 'stroke-width': 2.2 }, group);
+    const hit = svgEl('circle', { cx, cy: top, r: 18, fill: '#efffff' }, group);
+    hit.style.filter = 'drop-shadow(0 0 10px #4dcfff)';
+    group.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.25, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }],
+      { duration: 340, easing: 'linear', fill: 'forwards' }).finished.then(() => group.remove(), () => group.remove());
+  }
+
+  // Denziman: small arcs crawl over the part for about a third of a second after it lands, then die out.
+  function residualCrackle({ robot, bbox }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, robot);
+    const glow = svgEl('path', { stroke: '#4dcfff', 'stroke-width': 5, opacity: 0.6 }, group);
+    const core = svgEl('path', { stroke: '#efffff', 'stroke-width': 1.6 }, group);
+    const start = performance.now(), life = 340;
+    let last = 0;
+    (function frame(now) {
+      const t = (now - start) / life;
+      if (t >= 1) { group.remove(); return; }
+      if (now - last > 45) {
+        last = now;
+        let d = '';
+        for (let n = 0; n < 3; n++) {
+          let x = bbox.x + Math.random() * bbox.width, y = bbox.y + Math.random() * bbox.height;
+          d += `M${x.toFixed(1)} ${y.toFixed(1)}`;
+          for (let s = 0; s < 4; s++) {
+            x += (Math.random() - 0.5) * 12; y += (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 7);
+            d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+          }
+        }
+        glow.setAttribute('d', d); core.setAttribute('d', d);
+        group.setAttribute('opacity', (1 - t * t).toFixed(2));
+      }
+      requestAnimationFrame(frame);
+    })(start);
+  }
+
+  function sparkRing({ robot, bbox, sides }) {
     const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' }, robot);
     const centers = sides.map(side => ({ x: bbox.x + bbox.width * (0.5 + side * 0.25), y: bbox.y + bbox.height / 2 }));
     const reach = Math.max(26, Math.min(60, Math.max(bbox.width, bbox.height) * 0.45));
@@ -107,10 +303,27 @@
       style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">${strokes}</svg>`);
     const arc = rotor.lastElementChild;
     const bolt = layer(face, 'emblem').querySelector('path');
-    const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
+    const forks = Array.from(arc.children);
     try {
+      // Follow three etched traces inwards, then jump their gaps to the bolt.
+      const feeds = [
+        'M44 70 H60 L72 82 V118 L80 111 L79 119 L86 116',
+        'M46 140 H66 L78 152 L85 146 L83 155 L100 153',
+        'M196 64 V96 L184 108 L172 114 L173 103 L154 107'
+      ];
+      const currents = feeds.map((d, index) => {
+        const pulse = svgEl('path', {
+          d, pathLength: 100, stroke: '#d8fcff', 'stroke-width': 10,
+          'stroke-dasharray': '34 100', 'stroke-dashoffset': 34
+        }, arc);
+        pulse.style.filter = 'drop-shadow(0 0 4px #32cfff)';
+        return pulse.animate([{strokeDashoffset:34}, {strokeDashoffset:-100}],
+          {duration:180, delay:index * 25, easing:'ease-in', fill:'both'}).finished;
+      });
+      await Promise.all(currents);
+      const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
       await Promise.all([
-        ...Array.from(arc.children, (branch, index) => branch.animate(
+        ...forks.map((branch, index) => branch.animate(
           [{opacity:0}, {opacity:1, offset:.12}, {opacity:1, offset:.52}, {opacity:0}],
           {duration:270, delay:index * 43}
         ).finished),
@@ -124,7 +337,7 @@
 
   function mount(holder, id, opts) {
     opts = opts || {};
-    const afterFlood = themes[id]?.afterFlood;
+    const { charge, afterFlood } = themes[id] || {};
     const accent = opts.accent || '#ffd96b';
     holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;transform-origin:50% 75%">
       <div class="kt-rotor" style="position:absolute;inset:0;transform-style:preserve-3d">
@@ -203,24 +416,29 @@
 
       await turn.finished;
       // seal lights
-      if (!afterFlood && cb.onSeal) cb.onSeal();
+      if (!charge && !afterFlood && cb.onSeal) cb.onSeal();
       if (seal) seal.animate([{ filter: 'none' }, { filter: `brightness(1.8) drop-shadow(0 0 7px ${accent})` }], { duration: 180, fill: 'forwards' });
       await wait(160);
       // lines charge out of the seal while the enamel floods outward from it
-      lines.forEach((l, i) => l.animate([{ strokeDashoffset: l.dataset.len }, { strokeDashoffset: 0 }],
-        { duration: 300, delay: i * 50, easing: 'ease-out', fill: 'forwards' }));
       const flood = afterBox.animate([{ clipPath: `circle(0% at ${sx}% ${sy}%)` }, { clipPath: `circle(150% at ${sx}% ${sy}%)` }],
         { duration: 420, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-      marks.forEach((m, i) => {
-        m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
-        m.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', filter: 'brightness(1.5)' }, { transform: 'scale(1)' }],
-          { duration: 220, delay: 180 + i * 45 });
-      });
+      if (charge) {
+        lines.forEach(line => { line.style.strokeDashoffset = 0; });
+        await charge({rotor, face: after, layer});
+      } else {
+        lines.forEach((l, i) => l.animate([{ strokeDashoffset: l.dataset.len }, { strokeDashoffset: 0 }],
+          { duration: 300, delay: i * 50, easing: 'ease-out', fill: 'forwards' }));
+        marks.forEach((m, i) => {
+          m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
+          m.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', filter: 'brightness(1.5)' }, { transform: 'scale(1)' }],
+            { duration: 220, delay: 180 + i * 45 });
+        });
+      }
       await flood.finished;
       if (afterFlood) {
         await afterFlood({ rotor, face: after, layer, accent });
-        if (cb.onSeal) cb.onSeal();
       }
+      if ((charge || afterFlood) && cb.onSeal) cb.onSeal();
       if (glint) glint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
       if (sheen) sheen.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 1, transform: 'translateX(300px)' }], { duration: 360, easing: 'ease-in-out' });
     }
