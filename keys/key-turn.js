@@ -464,7 +464,6 @@
         {opacity:.9, transform:'scale(1.95)', strokeDasharray:'4 6', offset:.76},
         {opacity:0, transform:'scale(2.12)', strokeDasharray:'1 9'}
       ], 500, click - 195);
-      if (page) animations.push({ finished: new Promise(r => setTimeout(r, click + 900)) });
       for (const side of [-1, 1]) {
         const cloud = svgEl('g', {}, back);
         cloud.style.transformOrigin = '120px 142px';
@@ -485,12 +484,23 @@
       // (forwards only: a backwards fill would hold rotate(0) over the tremble during the windup)
       animations.push(rotor.animate([{transform:'rotate(0)'}, {transform:'rotate(-5deg)', offset:.23},
         {transform:'rotate(2deg)', offset:.64}, {transform:'rotate(0)'}], {duration:210, delay:click, fill:'forwards'}));
-      await Promise.all(animations.map(a => a.finished));
-    } finally {
+      // Hand over to the flight right after the blast: the part is launched by it while the fireballs,
+      // smoke and shock ring finish in the background instead of holding everything up.
+      const settled = Promise.all(animations.map(a => a.finished.catch(() => {})));
+      const cleanup = () => {
+        animations.forEach(a => a.cancel && a.cancel());
+        back.remove();
+        front.remove();
+        if (page) page.remove();
+      };
+      Promise.all([settled, new Promise(r => setTimeout(r, click + 900))]).then(cleanup);
+      await new Promise(r => setTimeout(r, click + 180));
+    } catch (err) {
       animations.forEach(a => a.cancel && a.cancel());
       back.remove();
       front.remove();
       if (page) page.remove();
+      throw err;
     }
   }
 
