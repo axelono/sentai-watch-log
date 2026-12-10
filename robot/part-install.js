@@ -120,7 +120,12 @@
     async function fly(from) {
       flying = true;
       measure();
-      if (o.flight && o.flight.cue) await o.flight.cue({ robot: o.robot, part: partG, bbox, accent: o.accent });
+      if (o.flight && o.flight.cue) {
+        // screen points for cues that cross the page: the key's seal and the empty slot on the robot
+        const s = o.stage.getBoundingClientRect();
+        const screen = { key: from ? { x: s.left + from.x, y: s.top + from.y } : null, slot: { x: s.left + g.cx, y: s.top + g.cy } };
+        await o.flight.cue({ robot: o.robot, part: partG, bbox, accent: o.accent, screen });
+      }
       const x0 = g.bx - g.cx, y0 = g.by - g.cy;
       // 1. glint from the key's seal to the workpiece, then across its bevels while it lifts
       if (from) {
