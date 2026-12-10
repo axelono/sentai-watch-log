@@ -176,6 +176,8 @@
       flying = false;
     }
 
+    // A theme can keep drawing after contact while the key returns to the rack.
+    let landingFinished;
     function land(animated) {
       partG.style.opacity = '';
       overlay.style.display = 'none';
@@ -195,7 +197,7 @@
             .finally(() => { if (!impacts.childElementCount) impacts.remove(); });
         }
         partG.animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: 260, easing: 'ease-out' });
-        if (o.flight && o.flight.land) o.flight.land({ robot: o.robot, part: partG, bbox, sides: pieces.map(pc => pc.side), accent: o.accent });
+        if (o.flight && o.flight.land) landingFinished = o.flight.land({ robot: o.robot, part: partG, bbox, sides: pieces.map(pc => pc.side), accent: o.accent });
       }
     }
 
@@ -204,7 +206,7 @@
       overlay.remove(); outlineG.remove(); partG.style.opacity = '';
     }
 
-    return { outline, fly, done: () => land(false), destroy, split };
+    return { outline, fly, done: () => land(false), destroy, split, get landingFinished() { return landingFinished; } };
   }
 
   root.SentaiInstall = { create };

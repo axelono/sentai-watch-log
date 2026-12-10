@@ -258,7 +258,7 @@
         { transform: `translate(${x + drift}px, ${y + fall}px) rotate(${spin}deg)`, opacity: 0 },
       ], { duration: 700 + Math.random() * 250, delay: 420 + Math.random() * 120, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }));
     }
-    Promise.all(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); }, () => { room.remove(); front.remove(); });
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
   }
 
   // Sun Vulcan: on contact a solar flare bursts from the part: two waves of uneven, flickering white-hot rays
