@@ -3,7 +3,8 @@
 // piece that lands. The real part stays hidden until the copy lands exactly on top of it.
 //
 //   const job = SentaiInstall.create({ stage, robot, part, bench, accent, flight });
-//   flight (optional, a season theme): { trail(ctx) -> stop(), land(ctx) }. trail runs during the arc with
+//   flight (optional, a season theme): { cue(ctx), trail(ctx) -> stop(), land(ctx) }. cue runs before the
+//   part lifts, with the landing ctx below, and the lift waits for it. trail runs during the arc with
 //   ctx { overlay, pieces, stage, accent } (overlay is in stage pixels; pieces are the flying groups);
 //   land runs at contact with ctx { robot, part, bbox, sides, accent } in robot units.
 //   job.outline()            // thin era-colour outline at the landing point
@@ -117,6 +118,7 @@
     async function fly(from) {
       flying = true;
       measure();
+      if (o.flight && o.flight.cue) await o.flight.cue({ robot: o.robot, part: partG, bbox, accent: o.accent });
       const x0 = g.bx - g.cx, y0 = g.by - g.cy;
       // 1. glint from the key's seal to the workpiece, then across its bevels while it lifts
       if (from) {
