@@ -273,7 +273,16 @@ function showLogButton(seasons, specials, current) {
     command = 'special ' + special.id;
     label = 'Mark watched: ' + special.title;
   }
-  if (!command || dataFile !== 'data/sentai.json') { button.hidden = true; return; }
+  if (!command) { button.hidden = true; return; }
+  if (dataFile !== 'data/sentai.json') {
+    // Sample data: show the same button, inactive, so the layout matches the real page
+    button.removeAttribute('href');
+    button.setAttribute('aria-disabled', 'true');
+    button.title = 'Logging is off on the sample page';
+    button.textContent = label + ' · sample';
+    button.hidden = false;
+    return;
+  }
   const body = 'Submit this issue to log it. The watch-log bot updates the log, then closes the issue.';
   button.href = 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent('log: ' + command)
     + '&body=' + encodeURIComponent(body);
