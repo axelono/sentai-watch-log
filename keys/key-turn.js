@@ -170,7 +170,7 @@
       for (const t of trails) {
         const r = t.piece.getBoundingClientRect();
         t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
-        if (t.history.length > 30) t.history.shift(); // long ribbons: about half a second of path
+        if (t.history.length > 24) t.history.shift(); // long ribbons: a bit under half a second of path
         const h = t.history;
         if (h.length < 3) continue;
         t.ribbons.forEach((rb, i) => {
