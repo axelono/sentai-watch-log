@@ -105,8 +105,20 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   const slotOf = season => rack.children[number(season) - 1];
   const well = byId('keywell');
 
+  // Widen the bay to the panel's shape so it fills wide screens; the robot stays centred at full height.
+  let lastScene = null;
+  function bayWidth() {
+    const box = byId('robot');
+    const height = parseFloat(getComputedStyle(box.firstElementChild || box).height) || box.clientHeight;
+    return height ? Math.max(400, 560 * box.clientWidth / height) : 400;
+  }
   function scene(parts, highlight) {
-    byId('robot').innerHTML = SentaiHangar.scene(era, [...parts], { highlight });
+    lastScene = [parts, highlight];
+    const width = bayWidth();
+    byId('robot').innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width });
+    // the first render sizes the box; draw once more if the panel turned out wider than that
+    const fitted = bayWidth();
+    if (Math.abs(fitted - width) > 8) byId('robot').innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width: fitted });
     byId('installed').textContent = installed.size + ' / ' + seasons.length + ' installed';
   }
 
@@ -157,6 +169,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
         scene([...installed, n]);
         byId('tray').replaceChildren();
         byId('part').textContent = 'Installing ' + partName(season);
+        byId('assembly').hidden = true;
         const turn = SentaiKeyTurn.mount(well, season.id, {accent});
         const job = SentaiInstall.create({stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), part: n, bench: byId('tray'), accent});
         try {
@@ -176,6 +189,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
       }
     } finally {
       rack.inert = byId('log-next').inert = false;
+      byId('assembly').hidden = false;
       scene(installed);
       showBench();
       centerSlot(slotOf(selected));
@@ -228,6 +242,11 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     slotOf(selected).focus({preventScroll: true});
   }
   byId('close').onclick = closeDetails;
+  let resizing;
+  addEventListener('resize', () => {
+    clearTimeout(resizing);
+    resizing = setTimeout(() => { if (!rack.inert && lastScene) scene(...lastScene); }, 150);
+  });
   byId('panel').onkeydown = event => { if (event.key === 'Escape') closeDetails(); };
   byId('loading').hidden = true;
   byId('hq').hidden = false;

@@ -50,7 +50,7 @@ Source: `robot/vector-robot.js` (`SentaiRobot.render(installed, { highlight, gho
 
 ### Hangar bay (era lighting)
 
-Source: `robot/hangar-bay.js` (`SentaiHangar.scene(era, installed, robotOpts)` draws the bay with the robot on top), preview `assets/references/hangar-eras.html`. The bay is a calm backdrop in the robot's 400 × 560 box: back-wall panels, side trusses with a hazard-striped catwalk, two ceiling light bars with soft beams, and a lit platform under the feet. It follows the active watch era: **Showa** is painted, riveted metal under warm sodium lamps; **Heisei** adds backlit panels and cool blue strip lights; **Reiwa** is clean and seamless with teal light lines. The inspection overlay takes each era's accent.
+Source: `robot/hangar-bay.js` (`SentaiHangar.scene(era, installed, robotOpts, { width })` draws the bay with the robot on top; `width` widens the bay symmetrically so it fills a wide panel, and the HQ passes the panel's shape and redraws on resize), preview `assets/references/hangar-eras.html`. The bay is a calm backdrop in the robot's 400 × 560 box: back-wall panels, side trusses with a hazard-striped catwalk, two ceiling light bars with soft beams, and a lit platform under the feet. It follows the active watch era: **Showa** is painted, riveted metal under warm sodium lamps; **Heisei** adds backlit panels and cool blue strip lights; **Reiwa** is clean and seamless with teal light lines. The inspection overlay takes each era's accent.
 
 ### Part install (season complete)
 
