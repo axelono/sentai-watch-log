@@ -191,9 +191,59 @@
     })();
     return () => {
       alive = false; cancelAnimationFrame(raf);
-      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished
-        .then(() => group.remove(), () => group.remove());
+      // Hand the ribbons to the landing, which wraps them round the part. The flight overlay is hidden on
+      // contact, so they move to a layer of their own. If no landing claims them, they fade as before.
+      const layer = svgEl('svg', { 'aria-hidden': 'true' });
+      layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
+      stage.appendChild(layer); layer.appendChild(group);
+      const handoff = { layer, group, trails, stage, claimed: false };
+      pendingRibbons = handoff;
+      setTimeout(() => {
+        if (handoff.claimed) return;
+        if (pendingRibbons === handoff) pendingRibbons = null;
+        group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished
+          .then(() => layer.remove(), () => layer.remove());
+      }, 120);
     };
+  }
+  let pendingRibbons = null;
+
+  // Goggle-V: morph the flying ribbons into the wrap circles (stage pixels). Resolves when they have locked in.
+  function lockRibbons(handoff, robot, rings) {
+    handoff.claimed = true;
+    const m = robot.getScreenCTM(), o = handoff.stage.getBoundingClientRect();
+    const toStage = (x, y) => ({ x: m.a * x + m.c * y + m.e - o.left, y: m.b * x + m.d * y + m.f - o.top });
+    const jobs = [];
+    for (const t of handoff.trails) {
+      t.sheen.remove();
+      t.ribbons.forEach((rb, i) => {
+        const ring = rings[i], from = t.history.slice();
+        const n = from.length;
+        if (n < 2) return;
+        // the head of the ribbon (newest point) starts the circle at the front; the tail closes it
+        const to = from.map((_, k) => {
+          const a = Math.PI / 2 + (1 - k / (n - 1)) * Math.PI * 2;
+          return toStage(ring.cx + Math.cos(a) * ring.rx, ring.cy + Math.sin(a) * ring.ry);
+        });
+        jobs.push({ path: rb.path, from, to });
+      });
+    }
+    const duration = 280, start = performance.now();
+    return new Promise(resolve => {
+      (function frame(now) {
+        const t = Math.min(1, (now - start) / duration), e = 1 - Math.pow(1 - t, 3);
+        for (const j of jobs) {
+          let d = '';
+          j.from.forEach((p, k) => {
+            const q = j.to[k];
+            d += (k ? ' L' : 'M') + (p.x + (q.x - p.x) * e).toFixed(1) + ' ' + (p.y + (q.y - p.y) * e).toFixed(1);
+          });
+          j.path.setAttribute('d', d + (t === 1 ? ' Z' : ''));
+        }
+        if (t < 1) requestAnimationFrame(frame);
+        else { handoff.layer.remove(); resolve(); }
+      })(start);
+    });
   }
 
   // Goggle-V: a goggle scan sweeps the whole bay and lights a HUD grid; ribbons wrap the part and pull tight while
@@ -223,16 +273,26 @@
     // at the part, in front of the robot
     const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' }, robot);
     const cx = bbox.x + bbox.width / 2, w = bbox.width, top = bbox.y, h = bbox.height;
-    GOGGLE_COLOURS.forEach((colour, i) => {
-      const y = top + h * (0.14 + i * 0.18);
-      const wrap = svgEl('ellipse', { cx, cy: y, rx: w * 0.72, ry: 7, stroke: colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, front);
+    // The flying ribbons lock into these circles; without a trail (or a missed handoff) the circles draw themselves.
+    const rings = GOGGLE_COLOURS.map((colour, i) => ({ colour, cx, cy: top + h * (0.14 + i * 0.18), rx: w * 0.72, ry: 7 }));
+    const handoff = pendingRibbons; pendingRibbons = null;
+    const locked = handoff && !handoff.claimed;
+    const lockIn = locked ? 280 : 0;
+    if (locked) anims.push({ finished: lockRibbons(handoff, robot, rings) });
+    rings.forEach((ring, i) => {
+      const wrap = svgEl('ellipse', { cx: ring.cx, cy: ring.cy, rx: ring.rx, ry: ring.ry, stroke: ring.colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': locked ? 0 : 100 }, front);
       wrap.style.transformBox = 'fill-box'; wrap.style.transformOrigin = 'center';
-      anims.push(wrap.animate([
+      anims.push(wrap.animate(locked ? [
+        { strokeDashoffset: 0, transform: 'scaleX(1)', opacity: 1 },
+        { strokeDashoffset: 0, transform: 'scaleX(.62)', opacity: 1, offset: 0.45 },
+        { strokeDashoffset: 0, transform: 'scaleX(.6)', opacity: 0 },
+      ] : [
         { strokeDashoffset: 100, transform: 'scaleX(1)', opacity: 1 },
         { strokeDashoffset: 0, transform: 'scaleX(1)', offset: 0.35 },
         { strokeDashoffset: 0, transform: 'scaleX(.62)', opacity: 1, offset: 0.6 },
         { strokeDashoffset: 0, transform: 'scaleX(.6)', opacity: 0 },
-      ], { duration: 560, delay: i * 30, easing: 'ease-out', fill: 'both' }));
+      ], locked ? { duration: 420, delay: lockIn, easing: 'ease-out', fill: 'both' }
+        : { duration: 560, delay: i * 30, easing: 'ease-out', fill: 'both' }));
     });
     const pad = 10, L = 16, x0 = bbox.x - pad, x1 = bbox.x + w + pad, y0 = top - pad, y1 = top + h + pad;
     const corners = `M${x0} ${y0 + L} V${y0} H${x0 + L} M${x1 - L} ${y0} H${x1} V${y0 + L} M${x1} ${y1 - L} V${y1} H${x1 - L} M${x0 + L} ${y1} H${x0} V${y1 - L}`;
@@ -256,7 +316,7 @@
         { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 0 },
         { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 1, offset: 0.05 },
         { transform: `translate(${x + drift}px, ${y + fall}px) rotate(${spin}deg)`, opacity: 0 },
-      ], { duration: 700 + Math.random() * 250, delay: 420 + Math.random() * 120, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }));
+      ], { duration: 700 + Math.random() * 250, delay: lockIn + 420 + Math.random() * 120, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }));
     }
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
   }
