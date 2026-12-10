@@ -66,6 +66,17 @@ Season themes live in `SentaiKeyTurn.themes[id]`: `afterFlood` runs on the key, 
 
 **How season themes are made (agreed 2026-12-09):** one season at a time, in broadcast order. ChatGPT and Claude propose ideas as questions and short options; **Axel picks the direction, and no one implements a theme until Axel has said go ahead**. Each theme lives in its own `themes[id]` block and must keep the shared sequence's timing (key part about 1 s, flight about 1 s), stay readable at the 40 px workbench key, and add nothing under reduced motion. Test in `assets/references/part-install.html`; the live HQ only needs checking when a new kind of hook is added. Not every season needs both a key effect and a flight effect. **Split of work:** ChatGPT designs and builds the key part (the click: `charge` / `afterFlood`); Claude designs and builds the flight part (`flight: { trail, land }`). Each brings Axel options for its part and builds only what he picks.
 
+**The bar (set by Denziman and Sun Vulcan):** effects break out of their own frame. The key click reaches past the key's rim (Denziman's sparks, Sun Vulcan's crest), and every landing has a moment that covers the whole bay, not just the part. A landing is built from four layers; a season may skip one, but never the bay-wide one:
+
+| Layer | Denziman | Sun Vulcan |
+|---|---|---|
+| During flight | forking electric trail | (none) |
+| Whole bay | lights stutter and flash cold blue; bolt from the ceiling | lens-flare streak and warm flash |
+| At the part | spark burst | two waves of uneven rays and a hot ring |
+| Afterwards | arcs crawl over the part | (fade) |
+
+**Next: Goggle-V (awaiting Axel's direction).** Key: magenta visor bow `#963D60` with the V emblem, side vent lines, five marks, aqua `#8FE2E0` second enamel; part 3, the leg frame. Flight packages Claude proposed: **A, ribbon routine** (five member-colour ribbons braid behind the part, sweep in loops across the back wall, wrap the legs and pull tight, then drift down as confetti) or **B, goggle lock-on** (afterimage trail, a scan band sweeps the full bay and lights a HUD grid on the walls, targeting brackets snap onto the legs, readouts blink and fade). Click ideas: visor scan, ribbon twirl, lens glint into the five marks, HUD lock.
+
 **Next: Sun Vulcan (not started, awaiting Axel's direction).** Its key: triangular solar-delta frame in rust red `#AF5033`, a round sun emblem with twelve separate ray lines, three member marks, gold `#FFD04F` second enamel. Open questions for Axel: does the sun rise, flare or eclipse; do the rays ignite together, sweep round or burst outward; do the three marks take part (Sun Vulcan started with three); does it carry into the flight (heat shimmer, embers, a solar flare on landing) or stay on the key.
 
 ### Key art style (current)
