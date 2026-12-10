@@ -105,8 +105,20 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   const slotOf = season => rack.children[number(season) - 1];
   const well = byId('keywell');
 
+  // Widen the bay to the panel's shape so it fills wide screens; the robot stays centred at full height.
+  let lastScene = null;
+  function bayWidth() {
+    const box = byId('robot');
+    const height = parseFloat(getComputedStyle(box.firstElementChild || box).height) || box.clientHeight;
+    return height ? Math.max(400, 560 * box.clientWidth / height) : 400;
+  }
   function scene(parts, highlight) {
-    byId('robot').innerHTML = SentaiHangar.scene(era, [...parts], { highlight });
+    lastScene = [parts, highlight];
+    const width = bayWidth();
+    byId('robot').innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width });
+    // the first render sizes the box; draw once more if the panel turned out wider than that
+    const fitted = bayWidth();
+    if (Math.abs(fitted - width) > 8) byId('robot').innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width: fitted });
     byId('installed').textContent = installed.size + ' / ' + seasons.length + ' installed';
   }
 
@@ -157,6 +169,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
         scene([...installed, n]);
         byId('tray').replaceChildren();
         byId('part').textContent = 'Installing ' + partName(season);
+        byId('assembly').hidden = true;
         const turn = SentaiKeyTurn.mount(well, season.id, {accent});
         const job = SentaiInstall.create({stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), part: n, bench: byId('tray'), accent});
         try {
@@ -176,6 +189,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
       }
     } finally {
       rack.inert = byId('log-next').inert = false;
+      byId('assembly').hidden = false;
       scene(installed);
       showBench();
       centerSlot(slotOf(selected));
@@ -228,6 +242,11 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     slotOf(selected).focus({preventScroll: true});
   }
   byId('close').onclick = closeDetails;
+  let resizing;
+  addEventListener('resize', () => {
+    clearTimeout(resizing);
+    resizing = setTimeout(() => { if (!rack.inert && lastScene) scene(...lastScene); }, 150);
+  });
   byId('panel').onkeydown = event => { if (event.key === 'Escape') closeDetails(); };
   byId('loading').hidden = true;
   byId('hq').hidden = false;
@@ -254,7 +273,16 @@ function showLogButton(seasons, specials, current) {
     command = 'special ' + special.id;
     label = 'Mark watched: ' + special.title;
   }
-  if (!command || dataFile !== 'data/sentai.json') { button.hidden = true; return; }
+  if (!command) { button.hidden = true; return; }
+  if (dataFile !== 'data/sentai.json') {
+    // Sample data: show the same button, inactive, so the layout matches the real page
+    button.removeAttribute('href');
+    button.setAttribute('aria-disabled', 'true');
+    button.title = 'Logging is off on the sample page';
+    button.textContent = label + ' · sample';
+    button.hidden = false;
+    return;
+  }
   const body = 'Submit this issue to log it. The watch-log bot updates the log, then closes the issue.';
   button.href = 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent('log: ' + command)
     + '&body=' + encodeURIComponent(body);
