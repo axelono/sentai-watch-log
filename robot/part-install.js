@@ -4,7 +4,8 @@
 //
 //   const job = SentaiInstall.create({ stage, robot, part, bench, accent, flight });
 //   flight (optional, a season theme): { cue(ctx), trail(ctx) -> stop(), land(ctx) }. cue runs before the
-//   part lifts, with the landing ctx below, and the lift waits for it. trail runs during the arc with
+//   part lifts, with the landing ctx below, and the lift waits for it. zigzag (pixels) makes the part travel a
+//   jagged lightning path, snapping from point to point, instead of a smooth arc. trail runs during the arc with
 //   ctx { overlay, pieces, stage, accent } (overlay is in stage pixels; pieces are the flying groups);
 //   land runs at contact with ctx { robot, part, bbox, sides, accent } in robot units.
 //   job.outline()            // thin era-colour outline at the landing point
@@ -153,6 +154,7 @@
         {strokeDashoffset: '0', opacity: .85, offset: .18},
         {strokeDashoffset: '-1', opacity: 0},
       ], {duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards'});
+      const zig = o.flight && o.flight.zigzag ? o.flight.zigzag : 0;
       const frames = side => {
         const f = [];
         for (let i = 0; i <= 10; i++) {
@@ -161,7 +163,13 @@
           const y = u * u * (y0 - lift) + 2 * u * t * ctrl.y + t * t * -6;
           const s = g.fit + (1 - g.fit) * Math.min(1, t / 0.8);
           const spread = t < 0.8 ? -g.pinch : -g.pinch + (g.pinch + 2 * g.scale) * (t - 0.8) / 0.1;
-          f.push({ transform: at(x, y, s, spread, side), offset: i / 10 * 0.9 });
+          let zx = 0, zy = 0;
+          if (zig && i > 0 && i < 10) {
+            // alternate either side of the path, shrinking as it nears the robot
+            const len = Math.hypot(x0, y0) || 1, amp = zig * (i % 2 ? 1 : -1) * (1 - i / 10);
+            zx = -y0 / len * amp; zy = x0 / len * amp;
+          }
+          f.push({ transform: at(x + zx, y + zy, s, spread, side), offset: i / 10 * 0.9 });
         }
         f.push({ transform: at(0, 0, 1, 0, side), offset: 1 });
         return f;
@@ -169,7 +177,9 @@
       const stopTrail = o.flight && o.flight.trail
         ? o.flight.trail({ overlay, pieces: pieces.map(pc => pc.wrap), stage: o.stage, accent: o.accent }) : null;
       try {
-        await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side), { duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+        await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side), zig
+          ? { duration: 760, easing: 'steps(22, end)', fill: 'forwards' } // snapping, like current jumping
+          : { duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
       } finally {
         if (stopTrail) stopTrail();
       }

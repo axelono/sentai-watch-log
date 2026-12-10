@@ -17,7 +17,7 @@
     dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
-    denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
+    denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } }
   };
 
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -959,21 +959,76 @@
   // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
   function sparkBurst(ctx) {
     // Return when every layer has finished, so the HQ waits before redrawing the robot.
-    return Promise.allSettled([hangarFlicker(ctx), lightningStrike(ctx), residualCrackle(ctx), sparkRing(ctx)]);
+    return Promise.allSettled([lightningStrike(ctx), residualCrackle(ctx), sparkRing(ctx), circuitBay(ctx), blackoutReboot(ctx)]);
   }
 
-  // Denziman: a power surge - the hangar lights stutter dark and the bay flashes cold blue, twice, then settles.
-  function hangarFlicker({ robot }) {
+  // Bay geometry shared by the bay-wide effects.
+  function bayBox(robot) {
     const bay = robot.ownerSVGElement || robot;
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
-    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
-    bay.insertBefore(group, robot); // behind the robot: the room flickers, the robot stays readable
-    const dark = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#02060a' }, group);
-    const cold = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#7fd8ff' }, group);
-    const steps = { duration: 460, easing: 'steps(1, end)', fill: 'forwards' };
-    const a = dark.animate([{ opacity: 0.55 }, { opacity: 0, offset: 0.12 }, { opacity: 0.5, offset: 0.3 }, { opacity: 0, offset: 0.42 }, { opacity: 0.25, offset: 0.6 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], steps);
-    const b = cold.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0, offset: 0.3 }, { opacity: 0.28, offset: 0.42 }, { opacity: 0, offset: 0.6 }, { opacity: 0.12, offset: 0.7 }, { opacity: 0 }], steps);
-    return Promise.allSettled([a.finished, b.finished]).then(() => group.remove());
+    return { bay, vb };
+  }
+
+  // Denziman: the bay becomes a circuit board. Right-angled traces race out from the part across every wall,
+  // lighting a node at each end (drawn behind the robot).
+  function circuitBay({ robot, bbox }) {
+    const { bay, vb } = bayBox(robot);
+    const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'square', 'stroke-linejoin': 'miter' });
+    bay.insertBefore(room, robot);
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    const clampX = x => Math.max(vb.x + 8, Math.min(vb.x + vb.width - 8, x)), clampY = y => Math.max(vb.y + 8, Math.min(vb.y + vb.height - 8, y));
+    const anims = [];
+    const traces = 18;
+    for (let i = 0; i < traces; i++) {
+      const a = (i / traces) * Math.PI * 2 + Math.random() * 0.3;
+      let x = cx, y = cy, d = `M${x.toFixed(0)} ${y.toFixed(0)}`, horizontal = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
+      const steps = 3 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < steps; k++) {
+        const reach = 50 + Math.random() * (vb.width / 5);
+        if (horizontal) x = clampX(x + Math.sign(Math.cos(a) || 1) * reach); else y = clampY(y + Math.sign(Math.sin(a) || 1) * reach * 0.8);
+        d += ` L${x.toFixed(0)} ${y.toFixed(0)}`;
+        horizontal = !horizontal;
+      }
+      const delay = 60 + Math.random() * 120;
+      const glow = svgEl('path', { d, stroke: '#2fbfff', 'stroke-width': 7, opacity: 0.4, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, room);
+      const core = svgEl('path', { d, stroke: '#dff8ff', 'stroke-width': 2.2, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, room);
+      for (const p of [glow, core]) anims.push(p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 460, delay, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' }));
+      const node = svgEl('circle', { cx: x, cy: y, r: 5, fill: '#efffff', stroke: '#2fbfff', 'stroke-width': 3 }, room);
+      node.style.transformBox = 'fill-box'; node.style.transformOrigin = 'center';
+      anims.push(node.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.6)', offset: 0.5 }, { opacity: 1, transform: 'scale(1)' }],
+        { duration: 220, delay: delay + 440, fill: 'both' }));
+    }
+    // the board stays lit until the blackout swallows it
+    anims.push(room.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1150, fill: 'forwards' }));
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => room.remove());
+  }
+
+  // Denziman: the finale. The bay blacks out (the robot stays lit), then the ceiling lights come back on one bank
+  // at a time, left to right, as the power is restored.
+  function blackoutReboot({ robot }) {
+    const { bay, vb } = bayBox(robot);
+    const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.insertBefore(room, robot);
+    const dark = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#01040a', opacity: 0 }, room);
+    const start = 820, hold = 300;
+    const anims = [dark.animate([
+      { opacity: 0, easing: 'steps(1, end)' }, { opacity: 0.9, offset: 0.02, easing: 'steps(1, end)' }, { opacity: 0.9, offset: 0.3, easing: 'steps(1, end)' },
+      { opacity: 0.62, offset: 0.45, easing: 'steps(1, end)' }, { opacity: 0.8, offset: 0.5, easing: 'steps(1, end)' }, { opacity: 0.35, offset: 0.66, easing: 'steps(1, end)' },
+      { opacity: 0.5, offset: 0.7, easing: 'steps(1, end)' }, { opacity: 0.12, offset: 0.85, easing: 'steps(1, end)' }, { opacity: 0, easing: 'steps(1, end)' },
+    ], { duration: 1000, delay: start, fill: 'both' })];
+    // the ceiling light banks, in the same places as the bay's own lights
+    const xs = [120, 280];
+    for (let x = 120 - 220; x - 30 > vb.x; x -= 220) xs.push(x);
+    for (let x = 280 + 220; x + 30 < vb.x + vb.width; x += 220) xs.push(x);
+    xs.sort((a, b) => a - b).forEach((x, i) => {
+      const bank = svgEl('g', {}, room);
+      svgEl('rect', { x: x - 36, y: 16, width: 72, height: 18, rx: 4, fill: '#bfeeff' }, bank).style.filter = 'blur(4px)';
+      svgEl('rect', { x: x - 30, y: 21, width: 60, height: 9, rx: 3, fill: '#ffffff' }, bank);
+      svgEl('path', { d: `M${x - 28} 30 L${x + 28} 30 L${x + 110} ${vb.y + vb.height} L${x - 110} ${vb.y + vb.height} Z`, fill: '#cfefff', opacity: 0.16 }, bank);
+      anims.push(bank.animate([{ opacity: 0, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.1, easing: 'steps(1, end)' }, { opacity: 0.3, offset: 0.2, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.3, easing: 'steps(1, end)' }, { opacity: 0, easing: 'steps(1, end)' }],
+        { duration: 700, delay: start + hold + i * 90, fill: 'both' }));
+    });
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => room.remove());
   }
 
   // Denziman: a jagged bolt drops from the ceiling lights onto the part as it locks in (drawn in the bay's units).
@@ -1074,23 +1129,33 @@
     const arc = rotor.lastElementChild;
     const bolt = layer(face, 'emblem').querySelector('path');
     const forks = Array.from(arc.children);
+    const page = pageLayer();
     try {
+      // 1. A lightning bolt comes down from above the window onto the key: that is what charges it.
+      const box = rotor.getBoundingClientRect();
+      const kx = box.left + box.width * 120 / 240, ky = box.top + box.height * 100 / 545;
+      if (page) await screenStrike(page, kx, ky, box);
+      // 2. The key's traces keep growing past its edge across the workbench as circuit-board lines.
+      const takeover = page ? circuitTakeover(page, box, rotor) : null;
       // Follow three etched traces inwards, then jump their gaps to the bolt.
       const feeds = [
         'M44 70 H60 L72 82 V118 L80 111 L79 119 L86 116',
         'M46 140 H66 L78 152 L85 146 L83 155 L100 153',
         'M196 64 V96 L184 108 L172 114 L173 103 L154 107'
       ];
-      const currents = feeds.map((d, index) => {
-        const pulse = svgEl('path', {
-          d, pathLength: 100, stroke: '#d8fcff', 'stroke-width': 10,
-          'stroke-dasharray': '34 100', 'stroke-dashoffset': 34
-        }, arc);
-        pulse.style.filter = 'drop-shadow(0 0 4px #32cfff)';
-        return pulse.animate([{strokeDashoffset:34}, {strokeDashoffset:-100}],
-          {duration:180, delay:index * 25, easing:'ease-in', fill:'both'}).finished;
-      });
-      await Promise.all(currents);
+      // 3. Charge-up: the three pulses run in again and again, faster each time, like a capacitor whining up.
+      for (const lap of [300, 200, 130, 90]) {
+        const currents = feeds.map((d, index) => {
+          const pulse = svgEl('path', {
+            d, pathLength: 100, stroke: '#d8fcff', 'stroke-width': 10,
+            'stroke-dasharray': '34 100', 'stroke-dashoffset': 34
+          }, arc);
+          pulse.style.filter = 'drop-shadow(0 0 4px #32cfff)';
+          return pulse.animate([{strokeDashoffset:34}, {strokeDashoffset:-100}],
+            {duration:lap, delay:index * lap * 0.14, easing:'ease-in', fill:'both'}).finished.then(() => pulse.remove());
+        });
+        await Promise.all(currents);
+      }
       const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
       await Promise.all([
         ...forks.map((branch, index) => branch.animate(
@@ -1100,9 +1165,74 @@
         bolt.animate([{fill:'#fff'}, {fill:'#fff', offset:.45}, {fill:'#ffcb57'}], 320).finished,
         halo.finished
       ]);
+      if (takeover) await takeover.fade();
     } finally {
       arc.remove();
+      if (page) page.remove();
     }
+  }
+
+  // A layer over the whole page in screen pixels, for effects that start beyond the key (or the window).
+  function pageLayer() {
+    if (typeof document === 'undefined') return null;
+    const vw = innerWidth, vh = innerHeight;
+    const page = svgEl('svg', { 'aria-hidden': 'true', width: vw, height: vh, viewBox: `0 0 ${vw} ${vh}` });
+    page.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:visible;z-index:60';
+    document.body.appendChild(page);
+    return page;
+  }
+
+  // Denziman: a jagged bolt from above the top of the window down onto the key, flickering twice.
+  async function screenStrike(page, kx, ky, box) {
+    const top = -30, pts = [[kx + (Math.random() - 0.5) * 120, top]];
+    const steps = 10;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      pts.push([pts[0][0] + (kx - pts[0][0]) * t + (Math.random() - 0.5) * Math.min(70, box.width * 1.2), top + (ky - top) * t]);
+    }
+    pts.push([kx, ky]);
+    const d = 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L');
+    const [bx, by] = pts[4];
+    const fork = `M${bx.toFixed(1)} ${by.toFixed(1)} L${(bx + 40).toFixed(1)} ${(by + 30).toFixed(1)} L${(bx + 30).toFixed(1)} ${(by + 70).toFixed(1)}`;
+    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
+    svgEl('path', { d: d + ' ' + fork, stroke: '#4dcfff', 'stroke-width': 12, opacity: 0.5 }, g);
+    svgEl('path', { d, stroke: '#ffffff', 'stroke-width': 3.5 }, g);
+    svgEl('path', { d: fork, stroke: '#dff8ff', 'stroke-width': 2 }, g);
+    const hit = svgEl('circle', { cx: kx, cy: ky, r: Math.max(10, box.width * 0.3), fill: '#efffff' }, g);
+    hit.style.filter = 'drop-shadow(0 0 12px #4dcfff)';
+    await g.animate([{ opacity: 0, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.06, easing: 'steps(1, end)' }, { opacity: 0.2, offset: 0.25, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.4, easing: 'steps(1, end)' }, { opacity: 0.1, offset: 0.6, easing: 'steps(1, end)' }, { opacity: 1, offset: 0.72, easing: 'steps(1, end)' }, { opacity: 0, easing: 'steps(1, end)' }],
+      { duration: 460, fill: 'forwards' }).finished;
+    g.remove();
+  }
+
+  // Denziman: circuit-board traces grow out from the key's edges across the workbench, with nodes at their ends.
+  function circuitTakeover(page, box, rotor) {
+    const bench = (rotor.closest && (rotor.closest('.bench') || rotor.closest('#workbench') || rotor.closest('.workbench'))) || null;
+    const area = bench ? bench.getBoundingClientRect() : { left: box.left - box.width, right: box.right + box.width, top: box.top - 20, bottom: box.bottom };
+    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'square' }, page);
+    const unit = Math.max(8, box.width * 0.2);
+    const starts = [
+      [box.left + box.width * 0.1, box.top + box.height * 0.13, -1, 0], [box.left + box.width * 0.1, box.top + box.height * 0.26, -1, 0],
+      [box.right - box.width * 0.1, box.top + box.height * 0.12, 1, 0], [box.right - box.width * 0.1, box.top + box.height * 0.27, 1, 0],
+      [box.left + box.width * 0.5, box.top + box.height * 0.02, 0, -1], [box.left + box.width * 0.3, box.top + box.height * 0.33, -1, 0],
+      [box.right - box.width * 0.3, box.top + box.height * 0.33, 1, 0],
+    ];
+    const clampX = x => Math.max(area.left + 4, Math.min(area.right - 4, x)), clampY = y => Math.max(area.top + 4, Math.min(area.bottom - 4, y));
+    starts.forEach(([x, y, dx, dy], i) => {
+      let d = `M${x.toFixed(1)} ${y.toFixed(1)}`, horizontal = dx !== 0;
+      for (let k = 0; k < 4; k++) {
+        const reach = unit * (1.5 + Math.random() * 2.5);
+        if (horizontal) x = clampX(x + (dx || (Math.random() < 0.5 ? -1 : 1)) * reach); else y = clampY(y + (dy || (Math.random() < 0.5 ? -1 : 1)) * reach);
+        d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+        horizontal = !horizontal;
+      }
+      const glow = svgEl('path', { d, stroke: '#2fbfff', 'stroke-width': 5, opacity: 0.45, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, g);
+      const core = svgEl('path', { d, stroke: '#dff8ff', 'stroke-width': 1.6, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, g);
+      for (const p of [glow, core]) p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 700, delay: i * 50, easing: 'cubic-bezier(.3,.5,.3,1)', fill: 'forwards' });
+      const node = svgEl('circle', { cx: x, cy: y, r: 3.2, fill: '#efffff', stroke: '#2fbfff', 'stroke-width': 2, opacity: 0 }, g);
+      node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 700 + i * 50, fill: 'forwards' });
+    });
+    return { fade: () => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).finished };
   }
 
   function mount(holder, id, opts) {
