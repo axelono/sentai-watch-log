@@ -13,7 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
-    'goggle-v': { charge: ribbonSnap },
+    'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
   };
@@ -146,6 +146,119 @@
     } finally {
       overlay.remove();
     }
+  }
+
+  // Goggle-V: the five member colours, used by the ribbons and the confetti.
+  const GOGGLE_COLOURS = ['#e5383b', '#53535f', '#2f7fe0', '#f2c230', '#ff7ab8'];
+
+  // Goggle-V: five member-colour ribbons braid behind the flying part (stage pixels), waving on their own phases.
+  function ribbonTrail({ overlay, pieces, stage }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const start = performance.now();
+    const trails = pieces.map(piece => ({
+      piece, history: [],
+      ribbons: GOGGLE_COLOURS.map((colour, i) => ({
+        phase: i * 1.26, path: svgEl('path', { stroke: colour, 'stroke-width': 4.2, opacity: 0.95 }, group),
+      })),
+      sheen: svgEl('path', { stroke: '#fff6d8', 'stroke-width': 1.2, opacity: 0.7 }, group),
+    }));
+    let raf = 0, alive = true;
+    (function frame(now) {
+      if (!alive) return;
+      const origin = stage.getBoundingClientRect(), time = ((now || performance.now()) - start) / 1000;
+      for (const t of trails) {
+        const r = t.piece.getBoundingClientRect();
+        t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
+        if (t.history.length > 14) t.history.shift();
+        const h = t.history;
+        if (h.length < 3) continue;
+        t.ribbons.forEach((rb, i) => {
+          let d = '';
+          for (let k = 0; k < h.length; k++) {
+            const a = h[Math.max(0, k - 1)], b = h[Math.min(h.length - 1, k + 1)];
+            const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+            const age = (h.length - 1 - k) / (h.length - 1); // 0 at the part, 1 at the tail
+            const off = Math.sin(time * 14 + k * 0.9 + rb.phase) * (3 + age * 13);
+            const x = h[k].x - dy / len * off, y = h[k].y + dx / len * off;
+            d += (k ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+          }
+          rb.path.setAttribute('d', d);
+          if (i === 0) t.sheen.setAttribute('d', d);
+        });
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished
+        .then(() => group.remove(), () => group.remove());
+    };
+  }
+
+  // Goggle-V: a goggle scan sweeps the whole bay and lights a HUD grid; ribbons wrap the part and pull tight while
+  // targeting brackets snap on; then the ribbons let go as confetti in the five member colours.
+  function goggleLock({ robot, bbox }) {
+    const bay = robot.ownerSVGElement || robot;
+    const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const anims = [];
+    const AQUA = '#8fe2e0';
+
+    // whole bay, behind the robot: HUD grid and an upward scan band
+    const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.insertBefore(room, robot);
+    let grid = '';
+    for (let x = Math.ceil(vb.x / 40) * 40; x < vb.x + vb.width; x += 40) grid += `M${x} ${vb.y} V${vb.y + vb.height} `;
+    for (let y = 0; y < vb.height; y += 40) grid += `M${vb.x} ${y} H${vb.x + vb.width} `;
+    const hud = svgEl('path', { d: grid, stroke: AQUA, 'stroke-width': 1.2, fill: 'none' }, room);
+    anims.push(hud.animate([{ opacity: 0 }, { opacity: 0.45, offset: 0.25 }, { opacity: 0.2, offset: 0.55 }, { opacity: 0 }], { duration: 620, fill: 'forwards' }));
+    const defs = svgEl('defs', {}, room);
+    const gid = 'gv-scan-' + Math.random().toString(36).slice(2, 8);
+    const g = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    [[0, 0], [0.7, 0.55], [0.92, 1], [1, 0]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': AQUA, 'stop-opacity': a }, g));
+    const band = svgEl('rect', { x: vb.x, y: vb.y + vb.height - 60, width: vb.width, height: 60, fill: `url(#${gid})` }, room);
+    anims.push(band.animate([{ transform: 'translateY(60px)', opacity: 1 }, { transform: `translateY(${-vb.height}px)`, opacity: 0.9, offset: 0.85 }, { transform: `translateY(${-vb.height - 60}px)`, opacity: 0 }],
+      { duration: 460, easing: 'ease-in-out', fill: 'forwards' }));
+
+    // at the part, in front of the robot
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' }, robot);
+    const cx = bbox.x + bbox.width / 2, w = bbox.width, top = bbox.y, h = bbox.height;
+    GOGGLE_COLOURS.forEach((colour, i) => {
+      const y = top + h * (0.14 + i * 0.18);
+      const wrap = svgEl('ellipse', { cx, cy: y, rx: w * 0.72, ry: 7, stroke: colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, front);
+      wrap.style.transformBox = 'fill-box'; wrap.style.transformOrigin = 'center';
+      anims.push(wrap.animate([
+        { strokeDashoffset: 100, transform: 'scaleX(1)', opacity: 1 },
+        { strokeDashoffset: 0, transform: 'scaleX(1)', offset: 0.35 },
+        { strokeDashoffset: 0, transform: 'scaleX(.62)', opacity: 1, offset: 0.6 },
+        { strokeDashoffset: 0, transform: 'scaleX(.6)', opacity: 0 },
+      ], { duration: 560, delay: i * 30, easing: 'ease-out', fill: 'both' }));
+    });
+    const pad = 10, L = 16, x0 = bbox.x - pad, x1 = bbox.x + w + pad, y0 = top - pad, y1 = top + h + pad;
+    const corners = `M${x0} ${y0 + L} V${y0} H${x0 + L} M${x1 - L} ${y0} H${x1} V${y0 + L} M${x1} ${y1 - L} V${y1} H${x1 - L} M${x0 + L} ${y1} H${x0} V${y1 - L}`;
+    const cy = top + h / 2;
+    const lock = svgEl('g', {}, front);
+    svgEl('path', { d: corners, stroke: AQUA, 'stroke-width': 4, 'stroke-linecap': 'square' }, lock);
+    svgEl('path', { d: `M${cx - 9} ${cy} H${cx + 9} M${cx} ${cy - 9} V${cy + 9}`, stroke: AQUA, 'stroke-width': 2.4 }, lock);
+    svgEl('circle', { cx, cy, r: 13, stroke: AQUA, 'stroke-width': 2 }, lock);
+    lock.style.transformBox = 'view-box'; lock.style.transformOrigin = `${cx}px ${cy}px`;
+    anims.push(lock.animate([
+      { transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.25 },
+      { opacity: 0.2, offset: 0.4 }, { opacity: 1, offset: 0.5 }, { opacity: 0.2, offset: 0.62 }, { opacity: 1, offset: 0.72 }, { opacity: 0 },
+    ], { duration: 700, delay: 120, easing: 'ease-out', fill: 'both' }));
+
+    // afterwards: the ribbons let go as confetti
+    for (let i = 0; i < 22; i++) {
+      const x = bbox.x + Math.random() * w, y = top + Math.random() * h * 0.6;
+      const bit = svgEl('rect', { x: -3, y: -1.5, width: 6, height: 3, fill: GOGGLE_COLOURS[i % 5] }, front);
+      const drift = (Math.random() - 0.5) * 60, fall = 50 + Math.random() * 70, spin = (Math.random() - 0.5) * 720;
+      anims.push(bit.animate([
+        { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 0 },
+        { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 1, offset: 0.05 },
+        { transform: `translate(${x + drift}px, ${y + fall}px) rotate(${spin}deg)`, opacity: 0 },
+      ], { duration: 700 + Math.random() * 250, delay: 420 + Math.random() * 120, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }));
+    }
+    Promise.all(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); }, () => { room.remove(); front.remove(); });
   }
 
   // Sun Vulcan: on contact a solar flare bursts from the part: two waves of uneven, flickering white-hot rays
