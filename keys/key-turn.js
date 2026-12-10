@@ -173,9 +173,24 @@
 
   // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
   function sparkBurst(ctx) {
+    hangarFlicker(ctx);
     lightningStrike(ctx);
     residualCrackle(ctx);
     sparkRing(ctx);
+  }
+
+  // Denziman: a power surge - the hangar lights stutter dark and the bay flashes cold blue, twice, then settles.
+  function hangarFlicker({ robot }) {
+    const bay = robot.ownerSVGElement || robot;
+    const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.insertBefore(group, robot); // behind the robot: the room flickers, the robot stays readable
+    const dark = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#02060a' }, group);
+    const cold = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#7fd8ff' }, group);
+    const steps = { duration: 460, easing: 'steps(1, end)', fill: 'forwards' };
+    const a = dark.animate([{ opacity: 0.55 }, { opacity: 0, offset: 0.12 }, { opacity: 0.5, offset: 0.3 }, { opacity: 0, offset: 0.42 }, { opacity: 0.25, offset: 0.6 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], steps);
+    const b = cold.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0, offset: 0.3 }, { opacity: 0.28, offset: 0.42 }, { opacity: 0, offset: 0.6 }, { opacity: 0.12, offset: 0.7 }, { opacity: 0 }], steps);
+    Promise.all([a.finished, b.finished]).then(() => group.remove(), () => group.remove());
   }
 
   // Denziman: a jagged bolt drops from the ceiling lights onto the part as it locks in (drawn in the bay's units).
