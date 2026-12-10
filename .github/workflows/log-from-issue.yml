@@ -31,7 +31,8 @@ jobs:
           set -e
           echo "code=$code" >> "$GITHUB_OUTPUT"
           cat result.txt
-      - name: Commit
+      - id: commit
+        name: Commit
         if: steps.apply.outputs.code == '0'
         env:
           TITLE: ${{ github.event.issue.title }}
@@ -42,18 +43,33 @@ jobs:
           git config user.name "watch-log bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "$TITLE (#$NUMBER)"
-          git push origin HEAD:main
+          # main may have moved since checkout (a merge, another log): replay on top and retry
+          for try in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((try * 5))
+            git pull --rebase origin main
+            python3 tools/validate.py
+          done
+          echo "Could not push to main after 3 tries"
+          exit 1
       - name: Report and close
+        # always: a failed commit or push must still be reported on the issue
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}
           CODE: ${{ steps.apply.outputs.code }}
+          SAVED: ${{ steps.commit.outcome }}
         run: |
-          if [ "$CODE" = "0" ]; then
+          if [ "$CODE" = "0" ] && [ "$SAVED" != "success" ]; then
+            { echo "Not logged: the change could not be saved to the log. Nothing was changed."; echo;
+              echo "Submitting the same issue again is safe. Details are in the workflow run."; } > reply.md
+            gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file reply.md
+          elif [ "$CODE" = "0" ]; then
             { echo "Logged ✔"; echo; cat result.txt; echo; echo "The page updates in a minute or two."; } > reply.md
             gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file reply.md
             gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY"
           else
-            { echo "Not logged. Nothing was changed."; echo; echo '```'; cat result.txt; echo '```'; } > reply.md
+            { echo "Not logged. Nothing was changed."; echo; echo '```'; cat result.txt 2>/dev/null; echo '```'; } > reply.md
             gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file reply.md
           fi

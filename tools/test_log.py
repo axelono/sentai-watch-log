@@ -110,5 +110,32 @@ class Logging(unittest.TestCase):
         self.assertTrue(all(sp["status"] == "done" for sp in d["specials"]))
 
 
+    def finished(self, *ids):
+        d = fresh()
+        for sid in ids:
+            apply(d, f"episode {sid} {season(d, sid)['episodes']}")
+        return d
+
+    def test_rank_inserts_and_moves(self):
+        d = self.finished("denziman", "sunvulcan", "goggle-v")
+        apply(d, "rank denziman 1")
+        apply(d, "rank sunvulcan 1")
+        apply(d, "rank goggle-v 9")  # past the end goes last
+        self.assertEqual(d["rankings"], ["sunvulcan", "denziman", "goggle-v"])
+        apply(d, "rank goggle-v 1")  # moving keeps one entry
+        self.assertEqual(d["rankings"], ["goggle-v", "sunvulcan", "denziman"])
+        apply(d, "unrank sunvulcan")
+        self.assertEqual(d["rankings"], ["goggle-v", "denziman"])
+        self.assertEqual(check(d), [])
+
+    def test_rank_errors(self):
+        d = self.finished("denziman")
+        apply(d, "episode sunvulcan 3")
+        for cmd in ["rank sunvulcan 1", "rank nope 1", "rank denziman 0", "rank denziman x",
+                    "rank denziman", "unrank denziman", "unrank"]:
+            with self.subTest(cmd=cmd):
+                with self.assertRaises(LogError):
+                    apply(copy.deepcopy(d), cmd)
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

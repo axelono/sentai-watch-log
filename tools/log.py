@@ -5,6 +5,9 @@ Commands (also accepted as an issue title starting with "log:"):
   episode <season-id> <n>   set that season's watched count to n (idempotent)
   special <special-id>      mark a special as watched (idempotent)
   unspecial <special-id>    undo a special
+  rank <season-id> <pos>    put a finished season at that place in the ranking (1 = best);
+                            moves it if it is already ranked
+  unrank <season-id>        take a season out of the ranking
 Options:
   --file PATH               data file to edit (default data/sentai.json)
   --dry-run                 print the result instead of writing it
@@ -110,8 +113,28 @@ def apply(data, command):
             raise LogError(f"unknown special '{spid}'")
         specials[spid]["status"] = "done" if verb == "special" else "planned"
         summary = f"{specials[spid]['title']}: {'watched' if verb == 'special' else 'not watched'}"
+    elif verb in ("rank", "unrank"):
+        want = 2 if verb == "rank" else 1
+        if len(args) != want or (verb == "rank" and not re.fullmatch(r"[1-9]\d*", args[1])):
+            raise LogError("usage: rank <season-id> <position>" if verb == "rank" else "usage: unrank <season-id>")
+        sid = args[0].lower()
+        if sid not in seasons:
+            raise LogError(f"unknown season '{sid}'")
+        name = seasons[sid].get("short", seasons[sid]["title"])
+        ranks = [r for r in data["rankings"] if r != sid]
+        if verb == "unrank":
+            if len(ranks) == len(data["rankings"]):
+                raise LogError(f"{sid} is not ranked")
+            data["rankings"] = ranks
+            return f"{name}: taken out of the ranking"
+        if seasons[sid]["status"] != "done":
+            raise LogError(f"{sid} is not finished yet; only finished seasons can be ranked")
+        pos = min(int(args[1]), len(ranks) + 1)
+        ranks.insert(pos - 1, sid)
+        data["rankings"] = ranks
+        return f"{name}: ranked #{pos} of {len(ranks)}"
     else:
-        raise LogError(f"unknown command '{verb}' (use episode, special or unspecial)")
+        raise LogError(f"unknown command '{verb}' (use episode, special, unspecial, rank or unrank)")
 
     normalize(data)
     cur = data["current"]["id"]

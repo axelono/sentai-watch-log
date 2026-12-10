@@ -82,9 +82,10 @@ Run `python3 tools/validate.py` after editing either data file; GitHub runs it, 
 Progress is only ever changed through `tools/log.py`, so the data stays consistent:
 - `python3 tools/log.py episode <season-id> <n>` sets how many episodes of that season are watched.
 - `python3 tools/log.py special <special-id>` marks a special as watched (`unspecial` undoes it).
+- `python3 tools/log.py rank <season-id> <position>` puts a finished season at that place in `rankings` (1 = best; a number past the end puts it last; an already ranked season moves). `unrank <season-id>` takes it out.
 
-Both are idempotent (repeating one changes nothing). The script stores only `watched` counts and watched specials; every `status` and `current.id` is derived by walking the watch order (each season's episodes, its mid-season specials after their `after_episode`, then its end-of-season specials). It runs the checker and refuses any result that breaks these rules.
+All of them are idempotent (repeating one changes nothing). The script stores only `watched` counts and watched specials; every `status` and `current.id` is derived by walking the watch order (each season's episodes, its mid-season specials after their `after_episode`, then its end-of-season specials). It runs the checker and refuses any result that breaks these rules.
 
 Two ways to use it:
 - **Chat:** Axel tells Claude what he watched; Claude runs the script and commits.
-- **Page button:** the roll-call screen shows "Log episode N of …" or "Mark watched: …" for the current item. It opens a pre-filled GitHub issue titled `log: …`; `.github/workflows/log-from-issue.yml` applies it (only for issues opened by the repo owner), commits to `main`, and comments and closes the issue. On failure it comments the error and changes nothing. The button is hidden in sample mode.
+- **Page button:** the roll-call screen shows "Log episode N of …" or "Mark watched: …" for the current item. It opens a pre-filled GitHub issue titled `log: …`; `.github/workflows/log-from-issue.yml` applies it (only for issues opened by the repo owner), commits to `main`, and comments and closes the issue. On failure it comments the error and changes nothing. If `main` moved meanwhile it rebases and retries the push up to 3 times; if saving still fails, it says so on the issue and leaves it open, so the same issue can be submitted again. A `log: rank …` issue works the same way. The button is hidden in sample mode.
