@@ -35,6 +35,7 @@
       light.removeAttribute('style');
       overlay.append(light);
       animations.push(light.animate([{opacity:0}, {opacity:1}], {delay, duration:55, fill:'both'}));
+      return light;
     }
     try {
       const rays = layer(face, 'lines').children;
@@ -44,7 +45,16 @@
         for (let step = 0; step < 4; step++) {
           // The artwork starts at three o'clock. Begin the first quartet at noon.
           const ray = rays[(9 + beat * 4 + step) % 12];
-          ignite(ray, {stroke:'#ffdf67', 'stroke-width':9, 'stroke-linecap':'round'}, delay + step * 23);
+          const litRay = ignite(ray, {stroke:'#ffdf67', 'stroke-width':9, 'stroke-linecap':'round'}, delay + step * 23);
+          // The lit strokes radiate from the emblem. Scaling about its center carries
+          // the same twelve rays through the rim once the last quartet has caught.
+          litRay.style.transformBox = 'view-box';
+          litRay.style.transformOrigin = '120px 146px';
+          animations.push(litRay.animate([
+            {transform:'scale(1)', opacity:1},
+            {transform:'scale(2.5)', opacity:1, offset:.38},
+            {transform:'scale(4.6)', opacity:0}
+          ], {delay:420, duration:300, easing:'ease-out', fill:'forwards'}));
         }
       });
       // Sample the triangle at progressively higher cross-sections so the crest narrows at the tip.
