@@ -486,6 +486,7 @@
     },
     lupat: {
       base: '#8E1E3E', split: '#1E4AA0', accent: '#E2E6EA', marks: 6,
+      bare: ['#a3aaae', '#5f676d', '#2f353a'], // brushed gunmetal emblems until the milestone, polished silver after
       frame: sym([[120, 24], [140, 8], [212, 16], [230, 40], [222, 150], [196, 198], [150, 214], [132, 236], [120, 252]]),
       parts: [
         ['M56 74 Q58 62 68 62 H96 Q106 62 106 74 L102 126 H60 Z', 0],
@@ -537,6 +538,7 @@
     const after = state === 'after';
     const empty = state === 'empty';
     const acc = after ? d.accent : null;
+    const bare = d.bare || BARE;
     const cx = 120, cy = 132;
     const marksY = d.marksY ?? 196, socketY = d.socketY ?? 226;
     const label = opts && opts.label ? `<title>${opts.label}</title>` : '';
@@ -544,13 +546,13 @@
     const defs = `<defs>
 <linearGradient id="${p}silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f6f1"/><stop offset=".45" stop-color="#a9adb0"/><stop offset=".72" stop-color="#dcdfdf"/><stop offset="1" stop-color="#6b7073"/></linearGradient>
 <linearGradient id="${p}neck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ccca"/><stop offset="1" stop-color="#5d6265"/></linearGradient>
-<linearGradient id="${p}blade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98a22"/><stop offset=".35" stop-color="#f6d26a"/><stop offset=".55" stop-color="#e4b23a"/><stop offset="1" stop-color="#a87418"/></linearGradient>
-<radialGradient id="${p}enamel" cx=".42" cy=".32" r=".8"><stop offset="0" stop-color="${shade(d.base, .28)}"/><stop offset=".6" stop-color="${d.base}"/><stop offset="1" stop-color="${shade(d.base, -.38)}"/></radialGradient>
-${d.split ? `<radialGradient id="${p}enamel2" cx=".58" cy=".32" r=".8"><stop offset="0" stop-color="${shade(d.split, .28)}"/><stop offset=".6" stop-color="${d.split}"/><stop offset="1" stop-color="${shade(d.split, -.38)}"/></radialGradient>
+<linearGradient id="${p}blade-fill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98a22"/><stop offset=".35" stop-color="#f6d26a"/><stop offset=".55" stop-color="#e4b23a"/><stop offset="1" stop-color="#a87418"/></linearGradient>
+<radialGradient id="${p}enamel-fill" cx=".42" cy=".32" r=".8"><stop offset="0" stop-color="${shade(d.base, .28)}"/><stop offset=".6" stop-color="${d.base}"/><stop offset="1" stop-color="${shade(d.base, -.38)}"/></radialGradient>
+${d.split ? `<radialGradient id="${p}enamel2-fill" cx=".58" cy=".32" r=".8"><stop offset="0" stop-color="${shade(d.split, .28)}"/><stop offset=".6" stop-color="${d.split}"/><stop offset="1" stop-color="${shade(d.split, -.38)}"/></radialGradient>
 <clipPath id="${p}half"><rect x="120" y="0" width="120" height="545"/></clipPath>` : ''}
 <linearGradient id="${p}detail" x1="0" y1="0" x2="1" y2="1">${after
       ? `<stop offset="0" stop-color="${shade(d.accent, .55)}"/><stop offset=".45" stop-color="${d.accent}"/><stop offset="1" stop-color="${shade(d.accent, -.35)}"/>`
-      : `<stop offset="0" stop-color="${BARE[0]}"/><stop offset=".5" stop-color="${BARE[1]}"/><stop offset="1" stop-color="${BARE[2]}"/>`}</linearGradient>
+      : `<stop offset="0" stop-color="${bare[0]}"/><stop offset=".5" stop-color="${bare[1]}"/><stop offset="1" stop-color="${bare[2]}"/>`}</linearGradient>
 <radialGradient id="${p}ivory" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fffbe9"/><stop offset=".7" stop-color="#eadfbe"/><stop offset="1" stop-color="#b9a983"/></radialGradient>
 <radialGradient id="${p}core" cx=".4" cy=".35" r=".7">${after
       ? `<stop offset="0" stop-color="${shade(d.accent, .6)}"/><stop offset=".6" stop-color="${d.accent}"/><stop offset="1" stop-color="${shade(d.accent, -.5)}"/>`
@@ -558,7 +560,7 @@ ${d.split ? `<radialGradient id="${p}enamel2" cx=".58" cy=".32" r=".8"><stop off
 </defs>`;
 
     const blade = `<g id="${p}blade"><path d="${NECK}" fill="url(#${p}neck)" stroke="#2b2f30" stroke-width="3"/>
-<path d="${BLADE}" fill="${empty ? '#2c3433' : `url(#${p}blade)`}" stroke="${empty ? '#69716e' : '#5a3d08'}" stroke-width="3" stroke-linejoin="round"/>
+<path d="${BLADE}" fill="${empty ? '#2c3433' : `url(#${p}blade-fill)`}" stroke="${empty ? '#69716e' : '#5a3d08'}" stroke-width="3" stroke-linejoin="round"/>
 ${empty ? '' : `<path d="M130 300 V518 M142 300 V510" stroke="#8a5f10" stroke-width="3" fill="none"/><path d="M126 300 V518" stroke="#fff3b8" stroke-width="2" opacity=".7"/>`}</g>`;
 
     if (empty) {
@@ -571,12 +573,12 @@ ${empty ? '' : `<path d="M130 300 V518 M142 300 V510" stroke="#8a5f10" stroke-wi
     const frame = `<path id="${p}tab" d="${TAB}" fill="url(#${p}neck)" stroke="#2b2f30" stroke-width="3"/>
 <path id="${p}frame" d="${d.frame}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="4" stroke-linejoin="round"/>
 ${d.split
-        ? `<g id="${p}enamel"><path d="${d.frame}" ${inset} fill="url(#${p}enamel)" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/>
-<path d="${d.frame}" ${inset} fill="url(#${p}enamel2)" clip-path="url(#${p}half)"/><path d="${d.frame}" ${inset} fill="none" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/></g>`
-        : `<path id="${p}enamel" d="${d.frame}" ${inset} fill="url(#${p}enamel)" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/>`}`
+        ? `<g id="${p}enamel"><path d="${d.frame}" ${inset} fill="url(#${p}enamel-fill)" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="${d.frame}" ${inset} fill="url(#${p}enamel2-fill)" clip-path="url(#${p}half)"/><path d="${d.frame}" ${inset} fill="none" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/></g>`
+        : `<path id="${p}enamel" d="${d.frame}" ${inset} fill="url(#${p}enamel-fill)" stroke="#1d2224" stroke-width="2.4" stroke-linejoin="round"/>`}`
       + (d.foldCorner ? `<path d="${d.foldCorner}" fill="url(#${p}silver)" stroke="#2b2f30" stroke-width="3" stroke-linejoin="round"/>` : '');
 
-    const lineColor = after ? d.accent : BARE[1];
+    const lineColor = after ? d.accent : bare[1];
     const lines = `<g id="${p}lines" fill="none" stroke="${lineColor}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">${(d.lines || []).map(l => `<path d="${l}"/>`).join('')}</g>`
       + (d.pads ? `<g fill="${lineColor}">${d.pads.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join('')}</g>` : '');
 
@@ -594,12 +596,12 @@ ${d.split
 <circle cx="120" cy="118" r="11" fill="url(#${p}detail)" ${edge}/>`;
     } else if (d.parts) {
       emblem = d.parts.map(([path, tone]) => {
-        if (tone === 'line') return `<path d="${path}" fill="none" stroke="${after ? shade(d.accent, -0.36) : BARE[2]}" stroke-width="3" stroke-linecap="round"/>`;
+        if (tone === 'line') return `<path d="${path}" fill="none" stroke="${after ? shade(d.accent, -0.36) : bare[2]}" stroke-width="3" stroke-linecap="round"/>`;
         if (typeof tone === 'string' && tone[0] === 'w') {
           const w = Number(tone.slice(1));
           return `<path d="${path}" fill="none" stroke="#2b2412" stroke-width="${w + 4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="url(#${p}detail)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
         }
-        const fill = tone === 'ivory' ? '#fff6dc' : tone === 0 ? `url(#${p}detail)` : (after ? shade(d.accent, tone) : shade(BARE[1], tone));
+        const fill = tone === 'ivory' ? '#fff6dc' : tone === 0 ? `url(#${p}detail)` : (after ? shade(d.accent, tone) : shade(bare[1], tone));
         return `<path d="${path}" fill="${fill}" fill-rule="evenodd" ${edge}/>`;
       }).join('');
       for (const e of (d.eyes || (d.eye ? [d.eye] : []))) emblem += `<circle cx="${e[0]}" cy="${e[1]}" r="5" fill="#1d1a12"/><circle cx="${e[0] - 1.5}" cy="${e[1] - 1.5}" r="1.5" fill="#fffbe9"/>`;

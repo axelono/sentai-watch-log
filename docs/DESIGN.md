@@ -110,7 +110,7 @@ Known nit: the Dairanger gem is the smallest socket of the three; enlarge it if 
 | Ryusoulger | Heater shield with bolts | Knight visor and cheek guards (apart from Kyoryuger's jaw), 3 marks | Olive `#5E8B2A` | Gold `#D8B04A` |
 | Kiramager | Crystal burst | Faceted gem, gem socket | Magenta `#C2357F` | Cyan `#5FD9F2` |
 
-Known nit: Lupinranger VS Patranger's silver second enamel is close to bare metal, so its milestone mostly shows in the socket.
+Lupinranger VS Patranger sets `bare` so its emblems are brushed gunmetal before the milestone and polished silver after it, a second cue alongside the socket.
 
 The other 38 seasons keep the generic enamel key until their designs are approved.
 
