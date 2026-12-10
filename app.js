@@ -230,7 +230,7 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     details.append(replay);
     const rank = rankings.indexOf(season.id);
     if (rank >= 0) details.append(element('p', 'Rank #' + (rank + 1)));
-    if (season.rating != null) details.append(element('p', 'Rating · ' + season.rating));
+    if (season.note) details.append(element('p', '“' + season.note + '”'));
     details.append(element('h4', 'Specials'));
     const related = specials.filter(s => s.after === season.id);
     if (!related.length) details.append(element('p', 'No specials logged for this season.'));

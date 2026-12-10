@@ -10,6 +10,7 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 | `seasons` | array | The 41 seasons, in broadcast order |
 | `specials` | array | Movies, VS movies, V-Cinema, specials (in watch order) |
 | `rankings` | array of strings | Season `id`s, best first. Only watched seasons |
+| `special_rankings` | array of strings | Special `id`s (movies, VS movies, V-Cinema, specials), best first, ranked separately from seasons. Only watched specials |
 
 `current` only points; it never stores progress. Episode progress lives only in each season's `watched`.
 
@@ -24,7 +25,7 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 | `episodes` | integer or null | Total episodes; `null` = not filled in yet |
 | `watched` | integer | Episodes watched, 0 to `episodes` |
 | `status` | string | `"planned"`, `"next"`, `"watching"`, `"done"` |
-| `rating` | number or null | Axel's rating once finished; scale deliberately undecided until the ranking UI is designed |
+| `note` | string or null | Axel's one-line note on the season, shown beside its place in the ranking (like "very close to the top"). There is no numeric rating: the ranking order is the rating, as in his Ultraman Watch Log |
 | `enamel_episode` | integer or null (optional) | Episode at which the key's detail turns to its second enamel (the season's extra-warrior milestone). Missing or `null` = not decided yet. The frontend applies it once `watched >= enamel_episode` and must never display the number before then, to avoid spoilers |
 
 ## Special object
@@ -37,6 +38,7 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 | `after` | string | Season `id` it is watched during or after |
 | `after_episode` | integer (optional) | For mid-season movies: watched after this episode of `after`. Omitted = after the whole season |
 | `status` | string | `"planned"`, `"next"`, `"watching"`, `"done"` |
+| `note` | string or null (optional) | Axel's one-line note on the special, shown beside its place in `special_rankings` |
 
 ## Consistency rules
 Whoever updates the data keeps these true. `status` describes an item's own progress; `current.id` alone says what is being watched right now.
@@ -82,7 +84,8 @@ Run `python3 tools/validate.py` after editing either data file; GitHub runs it, 
 Progress is only ever changed through `tools/log.py`, so the data stays consistent:
 - `python3 tools/log.py episode <season-id> <n>` sets how many episodes of that season are watched.
 - `python3 tools/log.py special <special-id>` marks a special as watched (`unspecial` undoes it).
-- `python3 tools/log.py rank <season-id> <position>` puts a finished season at that place in `rankings` (1 = best; a number past the end puts it last; an already ranked season moves). `unrank <season-id>` takes it out.
+- `python3 tools/log.py rank <id> <position>` puts a finished season in `rankings`, or a watched special in `special_rankings`, at that place (1 = best; a number past the end puts it last; an already ranked item moves). `unrank <id>` takes it out.
+- `python3 tools/log.py note <id> <text>` sets the one-line `note` on a season or special; `note <id>` alone clears it.
 
 All of them are idempotent (repeating one changes nothing). The script stores only `watched` counts and watched specials; every `status` and `current.id` is derived by walking the watch order (each season's episodes, its mid-season specials after their `after_episode`, then its end-of-season specials). It runs the checker and refuses any result that breaks these rules.
 
