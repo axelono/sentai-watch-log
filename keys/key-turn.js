@@ -33,7 +33,6 @@
       glow: svgEl('path', { stroke: '#4dcfff', 'stroke-width': 8, opacity: 0.55 }, group),
       core: svgEl('path', { stroke: '#efffff', 'stroke-width': 2.6 }, group),
     }));
-    const origin = stage.getBoundingClientRect();
     let raf = 0, alive = true;
     const jag = pts => {
       if (pts.length < 2) return '';
@@ -47,6 +46,7 @@
     };
     (function frame() {
       if (!alive) return;
+      const origin = stage.getBoundingClientRect();
       for (const t of trails) {
         const r = t.piece.getBoundingClientRect();
         t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
