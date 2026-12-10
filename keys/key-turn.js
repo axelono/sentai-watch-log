@@ -17,20 +17,29 @@
 
   async function sparkDenziman({ rotor, face, layer }) {
     // A separate face-aligned overlay lets the discharge clear the enamel's clipped edge.
+    const branches = [
+      'M184 108 L172 114 L173 103 L154 107 L192 80 L188 94 L220 68 L216 83 L266 45',
+      'M220 68 L227 45 L236 52 L250 16',
+      'M140 46 L116 29 L118 40 L87 17 L92 26 L54 -12',
+      'M100 164 L70 151 L75 162 L40 144 L44 156 L-24 123',
+      'M40 144 L18 166 L19 155 L-8 177'
+    ];
+    const strokes = branches.map(d => `<g opacity="0">
+      <path d="${d}" stroke="#4dcfff" stroke-width="11"/>
+      <path d="${d}" stroke="#efffff" stroke-width="4"/>
+    </g>`).join('');
     rotor.insertAdjacentHTML('beforeend', `<svg class="kt-discharge" viewBox="0 0 240 545" aria-hidden="true"
-      style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">
-      <path d="M184 108 L172 114 L173 103 L154 107 L192 80 L188 94 L220 68 L216 83 L266 45"
-        fill="none" stroke="#4dcfff" stroke-width="12" stroke-linejoin="round"/>
-      <path d="M184 108 L172 114 L173 103 L154 107 L192 80 L188 94 L220 68 L216 83 L266 45"
-        fill="none" stroke="#efffff" stroke-width="4" stroke-linejoin="round"/>
-    </svg>`);
+      fill="none" stroke-linejoin="round" stroke-linecap="round"
+      style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">${strokes}</svg>`);
     const arc = rotor.lastElementChild;
     const bolt = layer(face, 'emblem').querySelector('path');
     const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
     try {
       await Promise.all([
-        arc.animate([{opacity:0}, {opacity:1, offset:.12}, {opacity:1, offset:.55}, {opacity:0}],
-          {duration:340, fill:'forwards'}).finished,
+        ...Array.from(arc.children, (branch, index) => branch.animate(
+          [{opacity:0}, {opacity:1, offset:.12}, {opacity:1, offset:.52}, {opacity:0}],
+          {duration:270, delay:index * 43}
+        ).finished),
         bolt.animate([{fill:'#fff'}, {fill:'#fff', offset:.45}, {fill:'#ffcb57'}], 320).finished,
         halo.finished
       ]);
