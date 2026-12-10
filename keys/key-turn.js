@@ -124,10 +124,13 @@
   function electricTrail({ overlay, pieces, stage }) {
     const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    // three strands per piece, each with its own jitter, so the arc forks and rejoins; plus short side forks
     const trails = pieces.map(piece => ({
       piece, history: [],
-      glow: svgEl('path', { stroke: '#4dcfff', 'stroke-width': 8, opacity: 0.55 }, group),
-      core: svgEl('path', { stroke: '#efffff', 'stroke-width': 2.6 }, group),
+      glow: svgEl('path', { stroke: '#4dcfff', 'stroke-width': 9, opacity: 0.5 }, group),
+      core: svgEl('path', { stroke: '#efffff', 'stroke-width': 2.8 }, group),
+      strands: [0, 1].map(() => svgEl('path', { stroke: '#bff1ff', 'stroke-width': 1.6, opacity: 0.85 }, group)),
+      forks: svgEl('path', { stroke: '#9fe8ff', 'stroke-width': 1.4, opacity: 0.8 }, group),
     }));
     let raf = 0, alive = true;
     const jag = pts => {
@@ -149,6 +152,15 @@
         if (t.history.length > 9) t.history.shift();
         const d = jag(t.history);
         t.glow.setAttribute('d', d); t.core.setAttribute('d', d);
+        for (const strand of t.strands) strand.setAttribute('d', jag(t.history));
+        let f = '';
+        for (let i = 1; i < t.history.length - 1; i += 2) {
+          if (Math.random() < 0.55) {
+            const p = t.history[i], a = Math.random() * Math.PI * 2, l = 8 + Math.random() * 14;
+            f += `M${p.x.toFixed(1)} ${p.y.toFixed(1)} L${(p.x + Math.cos(a) * l * 0.5 + (Math.random() - 0.5) * 6).toFixed(1)} ${(p.y + Math.sin(a) * l * 0.5 + (Math.random() - 0.5) * 6).toFixed(1)} L${(p.x + Math.cos(a) * l).toFixed(1)} ${(p.y + Math.sin(a) * l).toFixed(1)} `;
+          }
+        }
+        t.forks.setAttribute('d', f);
       }
       raf = requestAnimationFrame(frame);
     })();
@@ -160,7 +172,65 @@
   }
 
   // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
-  function sparkBurst({ robot, bbox, sides }) {
+  function sparkBurst(ctx) {
+    lightningStrike(ctx);
+    residualCrackle(ctx);
+    sparkRing(ctx);
+  }
+
+  // Denziman: a jagged bolt drops from the ceiling lights onto the part as it locks in (drawn in the bay's units).
+  function lightningStrike({ robot, bbox }) {
+    const bay = robot.ownerSVGElement || robot;
+    const cx = bbox.x + bbox.width / 2, top = bbox.y + Math.min(bbox.height * 0.3, 30);
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, bay);
+    const startX = cx + (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 50), startY = 24;
+    const pts = [[startX, startY]], steps = 9;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      pts.push([startX + (cx - startX) * t + (Math.random() - 0.5) * 34, startY + (top - startY) * t]);
+    }
+    pts.push([cx, top]);
+    const d = 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L');
+    const k = 3 + Math.floor(Math.random() * 3), [bx, by] = pts[k];
+    const branch = `M${bx.toFixed(1)} ${by.toFixed(1)} L${(bx + (Math.random() - 0.5) * 50).toFixed(1)} ${(by + 26).toFixed(1)} L${(bx + (Math.random() - 0.5) * 70).toFixed(1)} ${(by + 52).toFixed(1)}`;
+    svgEl('path', { d: d + ' ' + branch, stroke: '#4dcfff', 'stroke-width': 14, opacity: 0.45 }, group);
+    svgEl('path', { d, stroke: '#efffff', 'stroke-width': 4.5 }, group);
+    svgEl('path', { d: branch, stroke: '#dff8ff', 'stroke-width': 2.2 }, group);
+    const hit = svgEl('circle', { cx, cy: top, r: 18, fill: '#efffff' }, group);
+    hit.style.filter = 'drop-shadow(0 0 10px #4dcfff)';
+    group.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.25, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }],
+      { duration: 340, easing: 'linear', fill: 'forwards' }).finished.then(() => group.remove(), () => group.remove());
+  }
+
+  // Denziman: small arcs crawl over the part for about a third of a second after it lands, then die out.
+  function residualCrackle({ robot, bbox }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, robot);
+    const glow = svgEl('path', { stroke: '#4dcfff', 'stroke-width': 5, opacity: 0.6 }, group);
+    const core = svgEl('path', { stroke: '#efffff', 'stroke-width': 1.6 }, group);
+    const start = performance.now(), life = 340;
+    let last = 0;
+    (function frame(now) {
+      const t = (now - start) / life;
+      if (t >= 1) { group.remove(); return; }
+      if (now - last > 45) {
+        last = now;
+        let d = '';
+        for (let n = 0; n < 3; n++) {
+          let x = bbox.x + Math.random() * bbox.width, y = bbox.y + Math.random() * bbox.height;
+          d += `M${x.toFixed(1)} ${y.toFixed(1)}`;
+          for (let s = 0; s < 4; s++) {
+            x += (Math.random() - 0.5) * 12; y += (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 7);
+            d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+          }
+        }
+        glow.setAttribute('d', d); core.setAttribute('d', d);
+        group.setAttribute('opacity', (1 - t * t).toFixed(2));
+      }
+      requestAnimationFrame(frame);
+    })(start);
+  }
+
+  function sparkRing({ robot, bbox, sides }) {
     const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' }, robot);
     const centers = sides.map(side => ({ x: bbox.x + bbox.width * (0.5 + side * 0.25), y: bbox.y + bbox.height / 2 }));
     const reach = Math.max(26, Math.min(60, Math.max(bbox.width, bbox.height) * 0.45));
