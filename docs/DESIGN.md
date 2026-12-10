@@ -21,6 +21,8 @@ The HQ should feel like a colorful Sentai command console from the first visit. 
 
 Place the roll-call display on the left, the Hangar on the right, the workbench directly beneath the robot and the key rack across the foreground. While a season is marked `watching`, its empty rack slot points to its key beside the part on the workbench. Selecting a completed season’s key highlights its installed part on the robot. Keep labels and progress readable as live interface elements. Use the season key studies for the individual key shapes.
 
+On desktop, give the bay 44% of the viewport height, bounded between 300 and 480 pixels, so the installed parts are easier to inspect. On short laptop displays the key rail can continue below the fold.
+
 On phones, use the same palette and stack the roll-call display above the Hangar and workbench, with the compact, horizontally scrollable key strip below them.
 
 **Integrated layout (approved by Axel, reference `assets/references/hq-console-layout-study.png`, right side):** a dark header strip with the slanted red "Sentai HQ" plate and a ranger-colour lamp bar; roll-call and Hangar joined in one console bezel; large progress numbers (`20 / 50` with the total smaller) above the segmented bar; the key standing upright in the workbench socket, beside the part; the key rail across the console's front edge. It must also include what the study image leaves out:

@@ -76,7 +76,7 @@ figure { position:relative }
 .stage { position:relative; display:grid; gap:6px; flex:1 }
 #robot { display:grid; place-items:center; min-width:0; background:radial-gradient(ellipse at top,var(--light) -60%,var(--bay) 75%);
   border:4px ridge #a5987c; border-radius:6px }
-#robot > svg { display:block; width:100%; height:clamp(220px,29vh,350px) }
+#robot > svg { display:block; width:100%; height:clamp(300px,44vh,480px) }
 .bench { position:relative; display:grid; grid-template-columns:minmax(100px,1fr) 1fr; align-content:center; column-gap:12px;
   padding:10px; border:3px inset #817961; border-radius:6px; background:linear-gradient(120deg,#385249,#172a25); color:#f4f2de }
 .bench strong { font:11px monospace; text-transform:uppercase; letter-spacing:.1em }
