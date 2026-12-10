@@ -879,6 +879,7 @@
         const stage = svgEl('svg', {'aria-hidden':'true', width:vw, height:vh, viewBox:`0 0 ${vw} ${vh}`});
         stage.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:visible;z-index:60';
         document.body.appendChild(stage);
+        pinToPage(stage);
         const width = Math.max(2.5, Math.min(5, R / 12));
         const strands = GOGGLE_COLOURS.map((stroke, i) => svgEl('path', {
           d, fill:'none', stroke, 'stroke-width':width, transform:`translate(${(i - 2) * width * 0.55} ${(i - 2) * width * 0.9})`,
@@ -1828,7 +1829,19 @@
     const page = svgEl('svg', { 'aria-hidden': 'true', width: vw, height: vh, viewBox: `0 0 ${vw} ${vh}` });
     page.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:visible;z-index:60';
     document.body.appendChild(page);
-    return page;
+    return pinToPage(page);
+  }
+
+  // The layer is drawn in window pixels when the effect starts. If the page scrolls while it plays, shift the
+  // layer by the same amount so the effect stays on the key instead of riding along with the window.
+  function pinToPage(layer) {
+    const x0 = scrollX, y0 = scrollY;
+    const follow = () => {
+      if (!layer.isConnected) { removeEventListener('scroll', follow); return; }
+      layer.style.transform = `translate(${x0 - scrollX}px, ${y0 - scrollY}px)`;
+    };
+    addEventListener('scroll', follow, { passive: true });
+    return layer;
   }
 
   // Denziman: a jagged bolt from above the top of the window down onto the key, flickering twice.
