@@ -189,3 +189,11 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Axel: season-themed key turns are a later polish pass; the shared turn (3D edge from #29) is the 1.0 version.
 - 2026-12-09: Dairanger's milestone set (data only, kept out of chat to avoid spoilers): the episode the sixth warrior first fights as an acknowledged member of the team, not his first appearance.
 - 2026-12-09: Claude drew the last 13 keys (Go-onger to Kiramager) as layered vector from ChatGPT's illustrated sheet; all 41 keys now exist.
+- 2026-12-09: **1.0 shipped** (tag `v1.0`): integrated HQ with all 41 vector keys, the era-lit Hangar with the 41-part robot, the workbench, logging from the page, inspection, and the season-complete key turn and part install. Further work is polish, taken slowly.
+
+## Polish backlog (after 1.0)
+
+- Phones at 320 px: empty space around the bay, since it is shorter than the workbench column.
+- Desktop: opening season details stretches the roll-call screen.
+- Part flight: arc height for low parts such as the boots (`fly()` in `robot/part-install.js`).
+- Season-themed key turns on top of the shared turn, designed as one set.
