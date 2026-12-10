@@ -185,9 +185,10 @@
       const stopTrail = o.flight && o.flight.trail
         ? o.flight.trail({ overlay, pieces: pieces.map(pc => pc.wrap), stage: o.stage, accent: o.accent, robot: o.robot, bbox, duration: flightMs }) : null;
       try {
-        await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side), zig
-          ? { duration: flightMs, easing: 'steps(22, end)', fill: 'forwards' } // snapping, like current jumping
-          : { duration: flightMs, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+        // A zigzag flight moves smoothly along its jagged path: the sharp corners carry the lightning look.
+        // (It used steps() before, which read as the page freezing rather than as current jumping.)
+        await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side),
+          { duration: flightMs, easing: zig ? 'linear' : 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
       } finally {
         if (stopTrail) stopTrail();
       }

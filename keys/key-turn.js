@@ -409,15 +409,51 @@
 
   // Bioman: on contact a giant double helix spirals up the whole bay behind the robot while Bio Particles rain
   // across it; the rungs flash down the chest and it soaks up a lime glow; the helix unwinds and motes drift up.
+  // Bioman landing (Axel picked absorption + heartbeat): the bay dims and Bio Particles from all over it swirl
+  // into the chest; it bursts lime with the giant helix and the particle rain; then the heart beats twice,
+  // lub-dub, each beat a lime shockwave from the chest to the walls, and the lights come back.
   function bioLanding({ robot, part, bbox }) {
     const bay = robot.ownerSVGElement || robot;
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    const ABSORB = 950, BURST = ABSORB + 40, BEATS = [BURST + 260, BURST + 470, BURST + 1050, BURST + 1260];
     const anims = [];
     const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' });
     bay.insertBefore(room, robot);
 
-    // whole bay: the giant helix, revealed from the floor up, then unwinding (squeezed flat) as it fades
+    // whole bay: the lights dim (the robot stays lit) for the absorption and the heartbeat, then come back
+    const dark = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#03100a' }, room);
+    const back = BEATS[3] + 700;
+    anims.push(dark.animate([
+      { opacity: 0 }, { opacity: 0.72, offset: 260 / back }, { opacity: 0.72, offset: (BEATS[3] + 150) / back }, { opacity: 0 },
+    ], { duration: back + 600, easing: 'ease-in-out', fill: 'both' }));
+
+    // absorption: Bio Particles from all over the bay spiral into the chest, in the member colours and lime
+    const absorb = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.append(absorb);
+    for (let i = 0; i < 64; i++) {
+      const x0 = vb.x + Math.random() * vb.width, y0 = vb.y + Math.random() * vb.height;
+      const r0 = Math.hypot(x0 - cx, y0 - cy), a0 = Math.atan2(y0 - cy, x0 - cx), spin = (Math.random() < 0.5 ? 1 : -1) * Math.PI * (1.2 + Math.random() * 0.8);
+      const colour = i % 4 === 3 ? BIO_LIME : BIO_MEMBERS[i % 5];
+      const dot = svgEl('circle', { cx: 0, cy: 0, r: 2.2 + Math.random() * 2.4, fill: colour }, absorb);
+      dot.style.filter = `drop-shadow(0 0 4px ${BIO_GLOW})`;
+      const frames = [];
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, r = r0 * Math.pow(1 - t, 1.3), a = a0 + spin * t;
+        frames.push({ transform: `translate(${cx + Math.cos(a) * r}px, ${cy + Math.sin(a) * r}px) scale(${1 - 0.6 * t})`, opacity: k === 0 ? 0 : k === 8 ? 0.2 : 1 });
+      }
+      const delay = Math.random() * 240;
+      anims.push(dot.animate(frames, { duration: ABSORB - delay, delay, easing: 'cubic-bezier(.5,0,.85,.6)', fill: 'both' }));
+    }
+
+    // burst: the chest flares lime and white as it takes them in
+    const flare = svgEl('circle', { cx, cy, r: Math.max(bbox.width, bbox.height) * 0.7, fill: BIO_LIGHT }, absorb);
+    flare.style.transformBox = 'fill-box'; flare.style.transformOrigin = 'center';
+    flare.style.filter = `drop-shadow(0 0 18px ${BIO_GLOW})`;
+    anims.push(flare.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0.95, transform: 'scale(1)', offset: 0.18 }, { opacity: 0, transform: 'scale(2.4)' }],
+      { duration: 560, delay: BURST, easing: 'ease-out', fill: 'both' }));
+
+    // whole bay: the giant helix, revealed from the floor up on the burst, then unwinding (squeezed flat) as it fades
     const amp = Math.min(130, vb.width * 0.28), turns = 3.2, bottom = vb.y + vb.height - 10, top = vb.y + 10;
     let sa = '', sb = '', rungs = '';
     for (let k = 0; k <= 96; k++) {
@@ -432,15 +468,16 @@
     const strand = (d, colour) => {
       const glow = svgEl('path', { d, stroke: BIO_GLOW, 'stroke-width': 14, opacity: 0.35, pathLength: 100, 'stroke-dasharray': '100 100' }, helix);
       const core = svgEl('path', { d, stroke: colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100' }, helix);
-      for (const p of [glow, core]) anims.push(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 460, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'both' }));
+      for (const p of [glow, core]) anims.push(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 460, delay: BURST, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'both' }));
     };
     strand(sa, BIO_LIGHT); strand(sb, BIO_LIME);
     const rungPath = svgEl('path', { d: rungs, stroke: BIO_GLOW, 'stroke-width': 2.5 }, helix);
-    anims.push(rungPath.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 0.9, offset: 0.45 }, { opacity: 0.5 }], { duration: 560, fill: 'both' }));
+    anims.push(rungPath.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 0.9, offset: 0.45 }, { opacity: 0.5 }], { duration: 560, delay: BURST, fill: 'both' }));
+    // the helix pulses with each beat, then unwinds after the second
     anims.push(helix.animate([
-      { transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.55 },
-      { transform: 'scaleX(0) rotate(0deg)', opacity: 0 },
-    ], { duration: 1050, easing: 'ease-in', fill: 'both' }));
+      { transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.7 },
+      { transform: 'scaleX(0)', opacity: 0 },
+    ], { duration: BEATS[3] - BURST + 700, delay: BURST, easing: 'ease-in', fill: 'both' }));
     // Bio Particle rain across the whole bay
     for (let i = 0; i < 46; i++) {
       const x = vb.x + Math.random() * vb.width, y0 = vb.y - 20 - Math.random() * 120;
@@ -450,19 +487,40 @@
         { transform: `translate(${x}px, ${y0}px)`, opacity: 0 },
         { transform: `translate(${x}px, ${y0 + 60}px)`, opacity: 1, offset: 0.15 },
         { transform: `translate(${x + (Math.random() - 0.5) * 30}px, ${vb.y + vb.height + 20}px)`, opacity: 0.2 },
-      ], { duration: 640 + Math.random() * 260, delay: Math.random() * 260, easing: 'ease-in', fill: 'both' }));
+      ], { duration: 640 + Math.random() * 260, delay: BURST + Math.random() * 260, easing: 'ease-in', fill: 'both' }));
     }
 
-    // at the part: rungs flash down the chest and it soaks up a lime glow
+    // heartbeat: lub-dub twice, each beat a lime shockwave from the chest out past the walls of the bay
+    const reach = Math.max(...[[vb.x, vb.y], [vb.x + vb.width, vb.y], [vb.x, vb.y + vb.height], [vb.x + vb.width, vb.y + vb.height]]
+      .map(([x, y]) => Math.hypot(x - cx, y - cy))) + 20;
+    BEATS.forEach((at, i) => {
+      const strong = i % 2 === 0; // lub is stronger than dub
+      for (const [width, colour, opacity] of [[strong ? 26 : 18, BIO_GLOW, 0.35], [strong ? 7 : 5, BIO_LIME, 0.95]]) {
+        const ring = svgEl('circle', { cx, cy, r: reach, stroke: colour, 'stroke-width': width, 'vector-effect': 'non-scaling-stroke' }, room);
+        ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
+        const s0 = Math.max(bbox.width, bbox.height) / 2 / reach;
+        anims.push(ring.animate([
+          { transform: `scale(${s0})`, opacity: 0 }, { transform: `scale(${s0 * 1.4})`, opacity: opacity * (strong ? 1 : 0.75), offset: 0.08 },
+          { transform: 'scale(1)', opacity: 0 },
+        ], { duration: 900, delay: at, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }));
+      }
+      // each beat lifts the dark a touch, like the bay's lights answering the pulse
+      const lift = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: BIO_GLOW }, room);
+      anims.push(lift.animate([{ opacity: 0 }, { opacity: strong ? 0.16 : 0.1, offset: 0.12 }, { opacity: 0 }], { duration: 380, delay: at, fill: 'both' }));
+    });
+
+    // at the part: rungs flash down the chest and it soaks up a lime glow, on the burst and on each lub
     const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
-    const soak = svgEl('ellipse', { cx, cy, rx: bbox.width * 0.6, ry: bbox.height * 0.6, fill: BIO_LIME }, front);
-    soak.style.filter = `drop-shadow(0 0 14px ${BIO_GLOW})`;
-    anims.push(soak.animate([{ opacity: 0 }, { opacity: 0.7, offset: 0.25 }, { opacity: 0 }], { duration: 520, delay: 120, easing: 'ease-out', fill: 'both' }));
+    for (const at of [BURST, BEATS[0], BEATS[2]]) {
+      const soak = svgEl('ellipse', { cx, cy, rx: bbox.width * 0.6, ry: bbox.height * 0.6, fill: BIO_LIME }, front);
+      soak.style.filter = `drop-shadow(0 0 14px ${BIO_GLOW})`;
+      anims.push(soak.animate([{ opacity: 0 }, { opacity: 0.7, offset: 0.25 }, { opacity: 0 }], { duration: 520, delay: at, easing: 'ease-out', fill: 'both' }));
+    }
     for (let i = 0; i < 5; i++) {
       const y = bbox.y + bbox.height * (0.15 + i * 0.175);
       const rung = svgEl('path', { d: `M${bbox.x + bbox.width * 0.12} ${y} H${bbox.x + bbox.width * 0.88}`, stroke: BIO_LIGHT, 'stroke-width': 4, 'stroke-linecap': 'round' }, front);
       rung.style.filter = `drop-shadow(0 0 5px ${BIO_GLOW})`;
-      anims.push(rung.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 260, delay: 60 + i * 55, fill: 'both' }));
+      anims.push(rung.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 260, delay: BURST + 60 + i * 55, fill: 'both' }));
     }
     // afterwards: a few motes drift up from the chest
     for (let i = 0; i < 9; i++) {
@@ -472,18 +530,18 @@
         { transform: `translate(${x}px, ${y}px)`, opacity: 0 },
         { transform: `translate(${x}px, ${y}px)`, opacity: 1, offset: 0.1 },
         { transform: `translate(${x + (Math.random() - 0.5) * 24}px, ${y - 50 - Math.random() * 40}px)`, opacity: 0 },
-      ], { duration: 800 + Math.random() * 300, delay: 450 + Math.random() * 200, easing: 'ease-out', fill: 'both' }));
+      ], { duration: 800 + Math.random() * 300, delay: BEATS[3] + 200 + Math.random() * 200, easing: 'ease-out', fill: 'both' }));
     }
-    // afterwards: the new part joins the circulation; one last beat runs through every vein, then the glow fades slowly
+    // the new part joins the circulation; every vein beats with the heart, then the glow fades slowly
     const veins = bioCirculation;
     const partG = part && part.querySelectorAll ? part : null;
     if (veins && partG) {
       veins.join(partG);
-      veins.beat(380, true);
-      veins.beat(620);
-      anims.push({ finished: veins.fade(900, 1400) });
+      veins.beat(BURST, true);
+      for (const at of BEATS) veins.beat(at);
+      anims.push({ finished: veins.fade(BEATS[3] + 500, 1400) });
     } else if (veins) veins.remove();
-    return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); absorb.remove(); front.remove(); });
   }
 
   // Bioman: the lineage. A double helix of Bio Particles comes down from above the window onto the key, unzips
