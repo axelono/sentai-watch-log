@@ -13,7 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
-    dynaman: { charge: atomicPunch },
+    dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
@@ -26,6 +26,119 @@
     if (parent) parent.appendChild(e);
     return e;
   };
+
+  // Dynaman: three electron orbits whirl round the flying part (stage pixels), tilted 0, 60 and 120 degrees.
+  const ATOM_TILTS = [0, Math.PI / 3, 2 * Math.PI / 3];
+  function orbitPath(cx, cy, rx, ry, tilt) {
+    let d = '';
+    for (let k = 0; k <= 32; k++) {
+      const a = k / 32 * Math.PI * 2, x = Math.cos(a) * rx, y = Math.sin(a) * ry;
+      d += (k ? ' L' : 'M') + (cx + x * Math.cos(tilt) - y * Math.sin(tilt)).toFixed(1) + ' ' + (cy + x * Math.sin(tilt) + y * Math.cos(tilt)).toFixed(1);
+    }
+    return d + ' Z';
+  }
+  function onOrbit(cx, cy, rx, ry, tilt, a) {
+    const x = Math.cos(a) * rx, y = Math.sin(a) * ry;
+    return [cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)];
+  }
+
+  function atomTrail({ overlay, pieces, stage }) {
+    const group = svgEl('g', { 'aria-hidden': 'true' }, overlay);
+    const sets = pieces.map(piece => ({
+      piece,
+      rings: ATOM_TILTS.map(() => svgEl('path', { fill: 'none', stroke: '#ffa651', 'stroke-width': 2, opacity: 0.85 }, group)),
+      electrons: ATOM_TILTS.map(() => svgEl('circle', { r: 4.5, fill: '#fff5d6', stroke: '#ff8b30', 'stroke-width': 2 }, group)),
+    }));
+    const start = performance.now();
+    let raf = 0, alive = true;
+    (function frame(now) {
+      if (!alive) return;
+      const o = stage.getBoundingClientRect(), t = ((now || start) - start) / 1000;
+      for (const set of sets) {
+        const r = set.piece.getBoundingClientRect();
+        const cx = r.left - o.left + r.width / 2, cy = r.top - o.top + r.height / 2;
+        const rx = Math.max(24, Math.max(r.width, r.height) * 0.72), ry = rx * 0.32;
+        ATOM_TILTS.forEach((tilt, i) => {
+          const spin = tilt + t * 2.2; // the orbits themselves turn as the part flies
+          set.rings[i].setAttribute('d', orbitPath(cx, cy, rx, ry, spin));
+          const [ex, ey] = onOrbit(cx, cy, rx, ry, spin, t * 16 + i * 2.1);
+          set.electrons[i].setAttribute('cx', ex.toFixed(1)); set.electrons[i].setAttribute('cy', ey.toFixed(1));
+        });
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished
+        .then(() => group.remove(), () => group.remove());
+    };
+  }
+
+  // Dynaman: on contact the orbits blow out into giant atom rings sweeping the bay, the nucleus flashes in the
+  // part, then the electrons settle into small orbits round it and fade.
+  function atomBurst({ robot, bbox }) {
+    const bay = robot.ownerSVGElement || robot;
+    const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    const anims = [];
+
+    // whole bay: three rings, drawn behind the robot, grow from the part to beyond the bay's edges
+    const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.insertBefore(room, robot);
+    const wash = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#ff9b42' }, room);
+    anims.push(wash.animate([{ opacity: 0 }, { opacity: 0.32, offset: 0.12 }, { opacity: 0 }], { duration: 480, easing: 'ease-out', fill: 'forwards' }));
+    const big = Math.max(vb.width, vb.height) * 0.62;
+    ATOM_TILTS.forEach((tilt, i) => {
+      const ring = svgEl('g', {}, room);
+      svgEl('path', { d: orbitPath(cx, cy, big, big * 0.3, tilt), stroke: '#ff8b30', 'stroke-width': 16, opacity: 0.45 }, ring);
+      svgEl('path', { d: orbitPath(cx, cy, big, big * 0.3, tilt), stroke: '#ffd08a', 'stroke-width': 6 }, ring);
+      svgEl('path', { d: orbitPath(cx, cy, big, big * 0.3, tilt), stroke: '#fffaf0', 'stroke-width': 2 }, ring);
+      // an electron rides each ring out
+      const [ex, ey] = onOrbit(cx, cy, big, big * 0.3, tilt, i * 2.1 + 0.6);
+      const e = svgEl('circle', { cx: ex, cy: ey, r: 14, fill: '#fffaf0', stroke: '#ff8b30', 'stroke-width': 5 }, ring);
+      e.style.filter = 'drop-shadow(0 0 8px #ff9b42)';
+      ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
+      anims.push(ring.animate([
+        { transform: 'scale(.04) rotate(0deg)', opacity: 1 },
+        { transform: 'scale(.7) rotate(25deg)', opacity: 1, offset: 0.55 },
+        { transform: 'scale(1.15) rotate(40deg)', opacity: 0 },
+      ], { duration: 620, delay: i * 40, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }));
+    });
+
+    // at the part: the nucleus flash
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
+    const r0 = Math.max(28, Math.max(bbox.width, bbox.height) * 0.45);
+    const flash = svgEl('circle', { cx, cy, r: r0, fill: '#fff9e6' }, front);
+    flash.style.filter = 'drop-shadow(0 0 10px #ff9b42)';
+    flash.style.transformBox = 'fill-box'; flash.style.transformOrigin = 'center';
+    anims.push(flash.animate([{ opacity: 1, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.1)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.5)' }],
+      { duration: 340, easing: 'ease-out', fill: 'both' }));
+    const shell = svgEl('circle', { cx, cy, r: r0, fill: 'none', stroke: '#ffa651', 'stroke-width': 4 }, front);
+    shell.style.transformBox = 'fill-box'; shell.style.transformOrigin = 'center';
+    anims.push(shell.animate([{ opacity: 1, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(2.6)' }], { duration: 420, easing: 'ease-out', fill: 'both' }));
+
+    // afterwards: electrons settle into small orbits round the part, then fade
+    const rx = Math.max(30, bbox.width * 0.75), ry = rx * 0.3;
+    const settle = svgEl('g', { fill: 'none' }, front);
+    const rings = ATOM_TILTS.map(tilt => svgEl('path', { d: orbitPath(cx, cy, rx, ry, tilt), stroke: '#ffa651', 'stroke-width': 1.6, opacity: 0.8 }, settle));
+    const electrons = ATOM_TILTS.map(() => svgEl('circle', { r: 4, fill: '#fff5d6', stroke: '#ff8b30', 'stroke-width': 1.6 }, settle));
+    anims.push(settle.animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.35 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
+      { duration: 1000, fill: 'both' }));
+    const start = performance.now();
+    let finish;
+    anims.push({ finished: new Promise(resolve => { finish = resolve; }) });
+    (function frame(now) {
+      const t = (now - start) / 1000;
+      if (t >= 1) { finish(); return; }
+      ATOM_TILTS.forEach((tilt, i) => {
+        const [ex, ey] = onOrbit(cx, cy, rx, ry, tilt, t * 11 * (1 - t * 0.5) + i * 2.1); // slowing down as they settle
+        electrons[i].setAttribute('cx', ex.toFixed(1)); electrons[i].setAttribute('cy', ey.toFixed(1));
+      });
+      requestAnimationFrame(frame);
+    })(start);
+
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
+  }
 
   async function atomicPunch({ rotor, face, layer }) {
     const back = svgEl('svg', {viewBox:'0 0 240 545', 'aria-hidden':'true'}, rotor);
