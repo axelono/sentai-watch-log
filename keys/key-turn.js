@@ -31,14 +31,14 @@
     overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
 
     // Matching curves let the entire loose ribbon pull back into the visor in one stroke.
-    const loop = 'M60 72 C18 121 35 180 76 180 C98 180 143 180 164 180 C254 180 307 -36 242 -18 C192 -4 217 65 179 73';
-    const visor = 'M60 72 C74 82 81 88 90 95 C101 104 111 112 120 118 C130 110 146 97 158 88 C168 80 174 76 179 73';
+    const loop = 'M60 72 C18 121 35 180 76 180 C98 180 143 180 164 180 C306 186 387 -106 268 -78 C193 -63 99 126 11 102 C-153 56 -91 -119 6 -75 C74 -45 117 43 179 73';
+    const visor = 'M60 72 C74 82 81 88 90 95 C101 104 111 112 120 118 C127 113 135 107 143 101 C148 97 153 92 158 88 C163 84 168 80 171 78 C174 76 177 74 179 73';
     const ribbon = svgEl('path', {
-      d:loop, fill:'none', stroke:'#ffd05b', 'stroke-width':12, 'stroke-linecap':'round',
+      d:loop, fill:'none', stroke:'#ffd05b', 'stroke-width':18, 'stroke-linecap':'round',
       'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'1 1'
     }, overlay);
     try {
-      const duration = 500;
+      const duration = 600;
       const length = ribbon.getTotalLength();
       // The first curve ends exactly on mark one; the row that follows is straight.
       const firstCurve = svgEl('path', {d:'M60 72 C18 121 35 180 76 180', fill:'none'}, overlay);
@@ -49,16 +49,33 @@
         lamp.setAttribute('fill', '#fff0a0');
         lamp.setAttribute('stroke', '#ffbf40');
         overlay.append(lamp);
-        const delay = duration * (lead + mark.cx.baseVal.value - 76) / length;
+        const delay = 230 * (lead + mark.cx.baseVal.value - 76) / (lead + 88);
         lamp.animate([{opacity:0}, {opacity:1}], {delay, duration:45, fill:'both'});
       }
-      await ribbon.animate([{strokeDashoffset:1}, {strokeDashoffset:0}], {duration}).finished;
+      await ribbon.animate([
+        {strokeDashoffset:1},
+        {strokeDashoffset:1 - (lead + 88) / length, offset:230 / duration},
+        {strokeDashoffset:0, offset:.91},
+        {strokeDashoffset:0}
+      ], {duration}).finished;
       const snap = svgEl('animate', {
-        attributeName:'d', from:loop, to:visor, dur:'0.16s', begin:'indefinite',
+        attributeName:'d', from:loop, to:visor, dur:'0.12s', begin:'indefinite',
         calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
       }, ribbon);
       snap.beginElement();
-      await ribbon.animate([{opacity:1}, {opacity:1, offset:.8}, {opacity:0}], {duration:220}).finished;
+      // The snap throws the visor silhouette out past the bow in two quick echoes.
+      const echoes = ['#fff1af', '#8fe2e0'].map((stroke, index) => {
+        const echo = svgEl('path', {d:visor, fill:'none', stroke, 'stroke-width':8, 'stroke-linejoin':'round'}, overlay);
+        echo.style.transformOrigin = '120px 98px';
+        return echo.animate([
+          {opacity:0, transform:'scale(.95)'},
+          {opacity:1, transform:'scale(1.12)', offset:.14},
+          {opacity:0, transform:'scale(3.3,2.4)'}
+        ], {duration:215, delay:105 + index * 45, easing:'ease-out', fill:'both'}).finished;
+      });
+      await Promise.all([...echoes, ribbon.animate([
+        {opacity:1}, {opacity:1, offset:.78}, {opacity:0}
+      ], {duration:205, fill:'forwards'}).finished]);
     } finally {
       overlay.remove();
     }

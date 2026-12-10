@@ -68,7 +68,7 @@ Season themes live in `SentaiKeyTurn.themes[id]`: `afterFlood` runs on the key, 
 
 **Sun Vulcan turn (approved):** As the triangular key faces forward, each of its three member marks lights one group of four sun rays, sweeping clockwise. On the third beat a gold sunrise crosses the rust-red face and briefly crests above the rim. The crest is a thick glowing band and the bow glows as it passes, so the third beat reads at workbench size. Once the third quartet lights, all twelve gold rays burst out from the key’s sun emblem, clearing the triangular rim before the part lifts. The hip frame then uses the shared flight and lands in a solar flare (Axel's pick, made flashier at his request): two waves of uneven, flickering white-hot rays that break away from the hip frame, shoot past the expanding ring and burn out, a white core, a hot orange ring, a lens-flare streak across the whole bay and a brief warm flash over it. It is drawn in the bay's own SVG so the streak can cross the full width.
 
-**Goggle-V click study:** A gold gymnastics ribbon sweeps across the five marks, loops above the right corner, and pulls taut along the V-shaped visor before revealing its aqua enamel. The snap cues the leg-frame install.
+**Goggle-V click study:** A gold gymnastics ribbon sweeps across the five marks, whips into a broad figure eight beyond both sides of the bow, then snaps into the V-shaped visor. Gold and aqua V-shaped echoes shoot outward from the snap. The snap cues the leg-frame install.
 
 ### Key art style (current)
 
