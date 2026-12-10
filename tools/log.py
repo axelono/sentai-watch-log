@@ -5,6 +5,12 @@ Commands (also accepted as an issue title starting with "log:"):
   episode <season-id> <n>   set that season's watched count to n (idempotent)
   special <special-id>      mark a special as watched (idempotent)
   unspecial <special-id>    undo a special
+  rank <id> <pos>           put a finished season or special at that place in its ranking
+                            (1 = best; seasons and specials are ranked separately);
+                            moves it if it is already ranked
+  unrank <id>               take a season or special out of its ranking
+  note <id> <text>          set the one-line note shown beside a season or special
+  note <id>                 clear that note
 Options:
   --file PATH               data file to edit (default data/sentai.json)
   --dry-run                 print the result instead of writing it
@@ -110,8 +116,41 @@ def apply(data, command):
             raise LogError(f"unknown special '{spid}'")
         specials[spid]["status"] = "done" if verb == "special" else "planned"
         summary = f"{specials[spid]['title']}: {'watched' if verb == 'special' else 'not watched'}"
+    elif verb in ("rank", "unrank"):
+        want = 2 if verb == "rank" else 1
+        if len(args) != want or (verb == "rank" and not re.fullmatch(r"[1-9]\d*", args[1])):
+            raise LogError("usage: rank <id> <position>" if verb == "rank" else "usage: unrank <id>")
+        rid = args[0].lower()
+        item = seasons.get(rid) or specials.get(rid)
+        if item is None:
+            raise LogError(f"unknown season or special '{rid}'")
+        key, kind = ("rankings", "season") if rid in seasons else ("special_rankings", "special")
+        name = item.get("short", item["title"])
+        ranks = [r for r in data[key] if r != rid]
+        if verb == "unrank":
+            if len(ranks) == len(data[key]):
+                raise LogError(f"{rid} is not ranked")
+            data[key] = ranks
+            return f"{name}: taken out of the {kind} ranking"
+        if item["status"] != "done":
+            raise LogError(f"{rid} is not finished yet; only finished items can be ranked")
+        pos = min(int(args[1]), len(ranks) + 1)
+        ranks.insert(pos - 1, rid)
+        data[key] = ranks
+        return f"{name}: {kind} ranking #{pos} of {len(ranks)}"
+    elif verb == "note":
+        if not args:
+            raise LogError("usage: note <id> <text>")
+        rid = args[0].lower()
+        item = seasons.get(rid) or specials.get(rid)
+        if item is None:
+            raise LogError(f"unknown season or special '{rid}'")
+        text = " ".join(args[1:]).strip() or None
+        item["note"] = text
+        name = item.get("short", item["title"])
+        return f"{name}: note {'set to “' + text + '”' if text else 'cleared'}"
     else:
-        raise LogError(f"unknown command '{verb}' (use episode, special or unspecial)")
+        raise LogError(f"unknown command '{verb}' (use episode, special, unspecial, rank, unrank or note)")
 
     normalize(data)
     cur = data["current"]["id"]

@@ -75,11 +75,18 @@ class FieldTypes(unittest.TestCase):
         errs = broken(lambda d: season(d, "denziman").pop("title"))
         self.assertTrue(any("missing required field 'title'" in e for e in errs), errs)
 
-    def test_rating_bool(self):
-        self.assertTrue(broken(lambda d: season(d, "denziman").__setitem__("rating", True)))
+    def test_note_number(self):
+        self.assertTrue(broken(lambda d: season(d, "denziman").__setitem__("note", 7)))
 
-    def test_rating_null_allowed(self):
-        self.assertEqual(broken(lambda d: season(d, "denziman").__setitem__("rating", None)), [])
+    def test_note_blank(self):
+        self.assertTrue(broken(lambda d: season(d, "denziman").__setitem__("note", "  ")))
+
+    def test_note_null_allowed(self):
+        self.assertEqual(broken(lambda d: season(d, "denziman").__setitem__("note", None)), [])
+
+    def test_special_rankings_must_be_done_specials(self):
+        self.assertTrue(broken(lambda d: d["special_rankings"].append("denshi-sentai-denziman-the-movie")))
+        self.assertTrue(broken(lambda d: d["special_rankings"].append("denziman")))
 
     def test_episodes_null_allowed_when_not_done(self):
         self.assertEqual(broken(lambda d: season(d, "kiramager").__setitem__("episodes", None)), [])

@@ -14,6 +14,7 @@ The HQ is a generic Sentai base with an original robot and three areas:
 - **Roll-call screen** shows the active watch season, episode progress, and separate specials progress.
 - **Key rack** lets you select any of the 41 seasons in watch order. Each enamel key slot carries a visible status label. Both `planned` and `next` display **Unwatched**, `watching` displays **In progress**, and `done` displays **Complete**. Key appearances can evolve as the log grows. Derive them from existing watch data so visual changes require no schema changes.
 - **Hangar** shows the selected season’s details, including its specials and any recorded ranking, alongside the robot and its workbench. Browsing a season changes the details while the build follows actual watch progress.
+- **Rankings** sit below the key rack as two green screens, like the Ultraman Watch Log: seasons, and movies and specials, each best first with Axel's one-line note under the name. There is no numeric rating; the order is the rating.
 
 ### Desktop console
 

@@ -110,5 +110,50 @@ class Logging(unittest.TestCase):
         self.assertTrue(all(sp["status"] == "done" for sp in d["specials"]))
 
 
+    def finished(self, *ids):
+        d = fresh()
+        for sid in ids:
+            apply(d, f"episode {sid} {season(d, sid)['episodes']}")
+        return d
+
+    def test_rank_inserts_and_moves(self):
+        d = self.finished("denziman", "sunvulcan", "goggle-v")
+        apply(d, "rank denziman 1")
+        apply(d, "rank sunvulcan 1")
+        apply(d, "rank goggle-v 9")  # past the end goes last
+        self.assertEqual(d["rankings"], ["sunvulcan", "denziman", "goggle-v"])
+        apply(d, "rank goggle-v 1")  # moving keeps one entry
+        self.assertEqual(d["rankings"], ["goggle-v", "sunvulcan", "denziman"])
+        apply(d, "unrank sunvulcan")
+        self.assertEqual(d["rankings"], ["goggle-v", "denziman"])
+        self.assertEqual(check(d), [])
+
+    def test_specials_rank_separately_and_notes(self):
+        d = self.finished("denziman")
+        mv = "denshi-sentai-denziman-the-movie"
+        apply(d, f"special {mv}")
+        apply(d, f"rank {mv} 1")
+        apply(d, "rank denziman 1")
+        self.assertEqual(d["rankings"], ["denziman"])
+        self.assertEqual(d["special_rankings"], [mv])
+        apply(d, "note denziman Better than I expected")
+        self.assertEqual(season(d, "denziman")["note"], "Better than I expected")
+        apply(d, f"note {mv} Short and loud")
+        self.assertEqual(special(d, mv)["note"], "Short and loud")
+        apply(d, "note denziman")
+        self.assertIsNone(season(d, "denziman")["note"])
+        self.assertEqual(check(d), [])
+        self.assertEqual(json.loads(dump(d)), d)
+
+    def test_rank_errors(self):
+        d = self.finished("denziman")
+        apply(d, "episode sunvulcan 3")
+        for cmd in ["rank sunvulcan 1", "rank nope 1", "rank denziman 0", "rank denziman x",
+                    "rank denziman", "unrank denziman", "unrank",
+                    "rank denshi-sentai-denziman-the-movie 1", "note", "note nope hi"]:
+            with self.subTest(cmd=cmd):
+                with self.assertRaises(LogError):
+                    apply(copy.deepcopy(d), cmd)
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
