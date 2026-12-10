@@ -210,11 +210,31 @@
     // Matching curves let the entire loose ribbon pull back into the visor in one stroke.
     const loop = 'M60 72 C18 121 35 180 76 180 C98 180 143 180 164 180 C306 186 387 -106 268 -78 C193 -63 99 126 11 102 C-153 56 -91 -119 6 -75 C74 -45 117 43 179 73';
     const visor = 'M60 72 C74 82 81 88 90 95 C101 104 111 112 120 118 C127 113 135 107 143 101 C148 97 153 92 158 88 C163 84 168 80 171 78 C174 76 177 74 179 73';
-    const ribbon = svgEl('path', {
-      d:loop, fill:'none', stroke:'#ffd05b', 'stroke-width':18, 'stroke-linecap':'round',
-      'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'1 1'
-    }, overlay);
+    // Five side-by-side strands in the member colours make one ribbon, matching the flight's ribbons.
+    const stripes = GOGGLE_COLOURS.map((stroke, i) => {
+      const strand = svgEl('path', {
+        d:loop, fill:'none', stroke, 'stroke-width':6, 'stroke-linecap':'round',
+        'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'1 1'
+      }, overlay);
+      strand.setAttribute('transform', `translate(${(i - 2) * 2.5} ${(i - 2) * 5})`);
+      return strand;
+    });
+    const ribbon = stripes[0];
     try {
+      // The routine opens with a big spiral thrown well outside the key, like the finish of a ribbon routine.
+      let spiral = '';
+      for (let k = 0; k <= 90; k++) {
+        const f = k / 90, a = -Math.PI / 2 + f * Math.PI * 3.4, r = 70 + f * 190;
+        spiral += (k ? ' L' : 'M') + (120 + Math.cos(a) * r * 1.05).toFixed(1) + ' ' + (130 + Math.sin(a) * r * 0.9).toFixed(1);
+      }
+      const flourish = GOGGLE_COLOURS.map((stroke, i) => svgEl('path', {
+        d:spiral, fill:'none', stroke, 'stroke-width':6, transform:`translate(${(i - 2) * 3} ${(i - 2) * 6})`, 'stroke-linecap':'round', pathLength:1,
+        'stroke-dasharray':'.35 1', 'stroke-dashoffset':.35
+      }, overlay));
+      await Promise.all(flourish.map(path => path.animate([
+        {strokeDashoffset:.35, opacity:1}, {strokeDashoffset:-.65, opacity:1, offset:.8}, {strokeDashoffset:-.8, opacity:0}
+      ], {duration:300, easing:'ease-in', fill:'forwards'}).finished));
+      flourish.forEach(path => path.remove());
       const duration = 600;
       const length = ribbon.getTotalLength();
       // The first curve ends exactly on mark one; the row that follows is straight.
@@ -229,17 +249,19 @@
         const delay = 230 * (lead + mark.cx.baseVal.value - 76) / (lead + 88);
         lamp.animate([{opacity:0}, {opacity:1}], {delay, duration:45, fill:'both'});
       }
-      await ribbon.animate([
+      await Promise.all(stripes.map(stripe => stripe.animate([
         {strokeDashoffset:1},
         {strokeDashoffset:1 - (lead + 88) / length, offset:230 / duration},
         {strokeDashoffset:0, offset:.91},
         {strokeDashoffset:0}
-      ], {duration}).finished;
-      const snap = svgEl('animate', {
-        attributeName:'d', from:loop, to:visor, dur:'0.12s', begin:'indefinite',
-        calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
-      }, ribbon);
-      snap.beginElement();
+      ], {duration}).finished));
+      for (const stripe of stripes) {
+        const snap = svgEl('animate', {
+          attributeName:'d', from:loop, to:visor, dur:'0.12s', begin:'indefinite',
+          calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
+        }, stripe);
+        snap.beginElement();
+      }
       // The taut ribbon is the goggles' brow. Seat the lenses directly under its V.
       const lenses = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z '
         + 'M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
@@ -257,6 +279,18 @@
         {delay:140, duration:220, easing:'ease-in-out', fill:'both'});
       const reveal = goggles.animate([{opacity:0}, {opacity:1, offset:.13},
         {opacity:1, offset:.82}, {opacity:0}], {delay:85, duration:400, fill:'both'});
+      // The lenses flare: each throws a long aqua beam out past the rim, with a white core and a glint.
+      const beams = [[78, 112, -1], [162, 112, 1]].map(([x, y, side]) => {
+        const beam = svgEl('g', {}, overlay);
+        const far = x + side * 260;
+        svgEl('path', {d:`M${x} ${y - 14} L${far} ${y - 70} L${far} ${y + 30} L${x} ${y + 14} Z`, fill:'#8fe2e0', opacity:.55}, beam);
+        svgEl('path', {d:`M${x} ${y - 5} L${far} ${y - 26} L${far} ${y - 6} L${x} ${y + 5} Z`, fill:'#f3ffff'}, beam);
+        svgEl('path', {d:`M${x - 16} ${y} L${x} ${y - 3} L${x + 16} ${y} L${x} ${y + 3} Z M${x} ${y - 16} L${x + 3} ${y} L${x} ${y + 16} L${x - 3} ${y} Z`, fill:'#ffffff'}, beam);
+        beam.style.transformBox = 'view-box'; beam.style.transformOrigin = `${x}px ${y}px`;
+        return beam.animate([
+          {opacity:0, transform:'scaleX(.1)'}, {opacity:1, transform:'scaleX(1)', offset:.3}, {opacity:0, transform:'scaleX(1.1)'}
+        ], {delay:150, duration:300, easing:'ease-out', fill:'both'}).finished;
+      });
       // The snap throws the visor silhouette out past the bow in two quick echoes.
       const echoes = ['#fff1af', '#8fe2e0'].map((stroke, index) => {
         const echo = svgEl('path', {d:visor, fill:'none', stroke, 'stroke-width':8, 'stroke-linejoin':'round'}, overlay);
@@ -267,9 +301,9 @@
           {opacity:0, transform:'scale(3.3,2.4)'}
         ], {duration:215, delay:105 + index * 45, easing:'ease-out', fill:'both'}).finished;
       });
-      await Promise.all([reveal.finished, ...echoes, ribbon.animate([
+      await Promise.all([reveal.finished, ...echoes, ...beams, ...stripes.map(stripe => stripe.animate([
         {opacity:1}, {opacity:1, offset:.78}, {opacity:0}
-      ], {duration:205, fill:'forwards'}).finished]);
+      ], {duration:205, fill:'forwards'}).finished)]);
     } finally {
       overlay.remove();
     }
@@ -386,10 +420,19 @@
   let pendingRibbons = null;
 
   // Goggle-V: morph the flying ribbons into the wrap circles (stage pixels). Resolves when they have locked in.
+  // Floor routine: the ribbons first sweep in big arcs across the whole bay, then lock into the rings.
+  const ROUTINE = { out: 300, sweep: 260, lock: 260 };
   function lockRibbons(handoff, robot, rings) {
     handoff.claimed = true;
     const m = robot.getScreenCTM(), o = handoff.stage.getBoundingClientRect();
     const toStage = (x, y) => ({ x: m.a * x + m.c * y + m.e - o.left, y: m.b * x + m.d * y + m.f - o.top });
+    // the bay's width in stage pixels sets how wide the routine sweeps
+    const bay = robot.ownerSVGElement || robot, bm = bay.getScreenCTM();
+    const bvb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const bayLeft = bm.a * bvb.x + bm.e - o.left, bayRight = bm.a * (bvb.x + bvb.width) + bm.e - o.left;
+    const bayTop = bm.d * bvb.y + bm.f - o.top, bayBottom = bm.d * (bvb.y + bvb.height) + bm.f - o.top;
+    const centre = toStage(rings[2].cx, (rings[0].cy + rings[4].cy) / 2);
+    const sweepRx = Math.max(60, Math.min(centre.x - bayLeft, bayRight - centre.x) * 0.92);
     const jobs = [];
     for (const t of handoff.trails) {
       t.sheen.remove();
@@ -402,22 +445,29 @@
           const a = Math.PI / 2 + (1 - k / (n - 1)) * Math.PI * 2;
           return toStage(ring.cx + Math.cos(a) * ring.rx, ring.cy + Math.sin(a) * ring.ry);
         });
-        jobs.push({ path: rb.path, from, to });
+        // each ribbon's arc: a wide loop round the robot, a little taller per ribbon, spinning as it sweeps
+        const ry = Math.min((bayBottom - bayTop) * 0.42, 40 + i * 26), cy = Math.min(centre.y, bayBottom - ry - 6);
+        const arc = spin => from.map((_, k) => {
+          const a = spin + i * 0.7 + (k / (n - 1)) * Math.PI * 1.6;
+          return { x: centre.x + Math.cos(a) * sweepRx, y: cy + Math.sin(a) * ry };
+        });
+        jobs.push({ path: rb.path, from, arc, to });
       });
     }
-    const duration = 280, start = performance.now();
+    const { out, sweep, lock } = ROUTINE, total = out + sweep + lock, start = performance.now();
+    const ease = t => 1 - Math.pow(1 - t, 3);
+    const lerp = (a, b, e) => a.map((p, k) => ({ x: p.x + (b[k].x - p.x) * e, y: p.y + (b[k].y - p.y) * e }));
     return new Promise(resolve => {
       (function frame(now) {
-        const t = Math.min(1, (now - start) / duration), e = 1 - Math.pow(1 - t, 3);
+        const ms = Math.min(total, now - start);
         for (const j of jobs) {
-          let d = '';
-          j.from.forEach((p, k) => {
-            const q = j.to[k];
-            d += (k ? ' L' : 'M') + (p.x + (q.x - p.x) * e).toFixed(1) + ' ' + (p.y + (q.y - p.y) * e).toFixed(1);
-          });
-          j.path.setAttribute('d', d + (t === 1 ? ' Z' : ''));
+          let pts;
+          if (ms < out) pts = lerp(j.from, j.arc(0), ease(ms / out));
+          else if (ms < out + sweep) pts = j.arc(((ms - out) / sweep) * Math.PI * 1.2);
+          else pts = lerp(j.arc(Math.PI * 1.2), j.to, ease((ms - out - sweep) / lock));
+          j.path.setAttribute('d', pts.map((p, k) => (k ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ') + (ms >= total ? ' Z' : ''));
         }
-        if (t < 1) requestAnimationFrame(frame);
+        if (ms < total) requestAnimationFrame(frame);
         else { handoff.layer.remove(); resolve(); }
       })(start);
     });
@@ -454,7 +504,7 @@
     const rings = GOGGLE_COLOURS.map((colour, i) => ({ colour, cx, cy: top + h * (0.14 + i * 0.18), rx: w * 0.72, ry: 7 }));
     const handoff = pendingRibbons; pendingRibbons = null;
     const locked = handoff && !handoff.claimed;
-    const lockIn = locked ? 280 : 0;
+    const lockIn = locked ? ROUTINE.out + ROUTINE.sweep + ROUTINE.lock : 0;
     if (locked) anims.push({ finished: lockRibbons(handoff, robot, rings) });
     rings.forEach((ring, i) => {
       const wrap = svgEl('ellipse', { cx: ring.cx, cy: ring.cy, rx: ring.rx, ry: ring.ry, stroke: ring.colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': locked ? 0 : 100 }, front);
@@ -482,18 +532,49 @@
     anims.push(lock.animate([
       { transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.25 },
       { opacity: 0.2, offset: 0.4 }, { opacity: 1, offset: 0.5 }, { opacity: 0.2, offset: 0.62 }, { opacity: 1, offset: 0.72 }, { opacity: 0 },
-    ], { duration: 700, delay: 120, easing: 'ease-out', fill: 'both' }));
+    ], { duration: 700, delay: lockIn + 120, easing: 'ease-out', fill: 'both' }));
 
-    // afterwards: the ribbons let go as confetti
-    for (let i = 0; i < 22; i++) {
+    // whole bay: the bay puts the goggles on. A visor as wide as the bay, at the robot's head, flashes aqua.
+    const visorY = vb.y + vb.height * 0.17; // about the robot's head height
+    const scale = (vb.width * 0.94) / 240, vcx = vb.x + vb.width / 2;
+    const lensesBig = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
+    const visorG = svgEl('g', { transform: `translate(${vcx - 120 * scale * 0.94} ${visorY - 100 * scale * 0.5}) scale(${scale * 0.94} ${scale * 0.5})` }, room);
+    svgEl('path', { d: lensesBig, fill: AQUA, opacity: 0.32 }, visorG);
+    svgEl('path', { d: lensesBig, fill: 'none', stroke: '#e9ffff', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }, visorG);
+    svgEl('path', { d: 'M106 112 Q120 101 134 112 M35 86 L5 74 M205 86 L235 74', fill: 'none', stroke: '#e9ffff', 'stroke-width': 4, 'vector-effect': 'non-scaling-stroke' }, visorG);
+    const visorWrap = svgEl('g', {}, room); visorWrap.appendChild(visorG);
+    visorWrap.style.transformBox = 'view-box'; visorWrap.style.transformOrigin = `${vcx}px ${visorY}px`;
+    anims.push(visorWrap.animate([
+      { opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)', offset: 0.22 },
+      { opacity: 0.25, offset: 0.36 }, { opacity: 1, offset: 0.48 }, { opacity: 0 },
+    ], { duration: 820, delay: 60, easing: 'ease-out', fill: 'both' }));
+
+    // spotlight finish: two ceiling spotlights swing onto the robot as the routine ends
+    const aim = { x: cx, y: top + h * 0.5 };
+    [vb.x + vb.width * 0.18, vb.x + vb.width * 0.82].forEach((sx, si) => {
+      const len = Math.hypot(aim.x - sx, aim.y - vb.y) + 60;
+      const cone = svgEl('path', { d: `M${sx - 10} ${vb.y} L${sx + 10} ${vb.y} L${sx + 70} ${vb.y + len} L${sx - 70} ${vb.y + len} Z`, fill: '#fff4d6' }, room);
+      const toward = Math.atan2(aim.x - sx, aim.y - vb.y) * 180 / Math.PI;
+      cone.style.transformBox = 'view-box'; cone.style.transformOrigin = `${sx}px ${vb.y}px`;
+      anims.push(cone.animate([
+        { opacity: 0, transform: `rotate(${-toward + (si ? 35 : -35)}deg)` },
+        { opacity: 0.3, transform: `rotate(${-toward + (si ? 18 : -18)}deg)`, offset: 0.3 },
+        { opacity: 0.38, transform: `rotate(${-toward}deg)`, offset: 0.6 },
+        { opacity: 0, transform: `rotate(${-toward}deg)` },
+      ], { duration: 900, delay: lockIn + 80, easing: 'ease-out', fill: 'both' }));
+    });
+
+    // afterwards: the ribbons let go as a confetti burst, thrown up before it falls
+    for (let i = 0; i < 46; i++) {
       const x = bbox.x + Math.random() * w, y = top + Math.random() * h * 0.6;
-      const bit = svgEl('rect', { x: -3, y: -1.5, width: 6, height: 3, fill: GOGGLE_COLOURS[i % 5] }, front);
-      const drift = (Math.random() - 0.5) * 60, fall = 50 + Math.random() * 70, spin = (Math.random() - 0.5) * 720;
+      const bit = svgEl('rect', { x: -4, y: -2, width: 8, height: 4, fill: GOGGLE_COLOURS[i % 5] }, front);
+      const drift = (Math.random() - 0.5) * 160, rise = 40 + Math.random() * 80, fall = 90 + Math.random() * 110, spin = (Math.random() - 0.5) * 900;
       anims.push(bit.animate([
         { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 0 },
-        { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 1, offset: 0.05 },
-        { transform: `translate(${x + drift}px, ${y + fall}px) rotate(${spin}deg)`, opacity: 0 },
-      ], { duration: 700 + Math.random() * 250, delay: lockIn + 420 + Math.random() * 120, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }));
+        { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 1, offset: 0.04 },
+        { transform: `translate(${x + drift * 0.5}px, ${y - rise}px) rotate(${spin * 0.4}deg)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(${x + drift}px, ${y - rise + fall}px) rotate(${spin}deg)`, opacity: 0 },
+      ], { duration: 950 + Math.random() * 300, delay: lockIn + 380 + Math.random() * 120, easing: 'cubic-bezier(.25,.6,.5,1)', fill: 'both' }));
     }
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
   }
