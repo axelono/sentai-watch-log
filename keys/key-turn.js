@@ -65,26 +65,58 @@
     }
   }
 
-  // Sun Vulcan: on contact a solar flare bursts from the part, twelve tapered rays like the key's sun, with a hot ring.
+  // Sun Vulcan: on contact a solar flare bursts from the part: two waves of uneven, flickering white-hot rays
+  // reaching past the robot, a hot ring, a lens-flare streak across the bay and a brief warm flash over it.
   function solarFlare({ robot, bbox }) {
-    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
+    const bay = robot.ownerSVGElement || robot; // the robot sits at x 0..400 in the bay's own units
+    const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
-    const reach = Math.max(40, Math.min(90, Math.max(bbox.width, bbox.height) * 0.75));
+    const reach = Math.max(80, Math.min(170, Math.max(bbox.width, bbox.height) * 1.5));
     const anims = [];
-    const ring = svgEl('circle', { cx, cy, r: reach * 0.45, fill: 'none', stroke: '#ff9f2e', 'stroke-width': 6 }, group);
-    ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
-    anims.push(ring.animate([{ opacity: 0.95, transform: 'scale(.4)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 460, easing: 'ease-out', fill: 'forwards' }));
-    const core = svgEl('circle', { cx, cy, r: reach * 0.32, fill: '#fff4b8' }, group);
-    core.style.transformBox = 'fill-box'; core.style.transformOrigin = 'center';
-    anims.push(core.animate([{ opacity: 1, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' }));
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6 - Math.PI / 2, long = i % 2 === 0, r0 = reach * 0.3, r1 = reach * (long ? 1 : 0.78), w = long ? 0.09 : 0.07;
-      const pt = (r, da) => `${(cx + Math.cos(a + da) * r).toFixed(1)} ${(cy + Math.sin(a + da) * r).toFixed(1)}`;
-      const ray = svgEl('path', { d: `M${pt(r0, -w)} L${pt(r1, 0)} L${pt(r0, w)} Z`, fill: long ? '#ffd34f' : '#ffb13b', stroke: '#fff4b8', 'stroke-width': 1.2 }, group);
-      ray.style.transformBox = 'view-box'; ray.style.transformOrigin = `${cx}px ${cy}px`;
-      anims.push(ray.animate([{ opacity: 0, transform: 'scale(.35)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.18)' }],
-        { duration: 440, delay: (i % 3) * 25, easing: 'ease-out', fill: 'forwards' }));
-    }
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, bay);
+    const centred = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${cx}px ${cy}px`; return node; };
+
+    // warm flash over the whole bay
+    const wash = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#ffcf6a' }, group);
+    anims.push(wash.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.15 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' }));
+
+    // lens-flare streak across the bay, with a shorter vertical cross
+    const defs = svgEl('defs', {}, group);
+    const gid = 'sv-streak-' + Math.random().toString(36).slice(2, 8);
+    const grad = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+    [[0, 0], [0.42, 0.55], [0.5, 1], [0.58, 0.55], [1, 0]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#fff7d6', 'stop-opacity': a }, grad));
+    const streak = centred(svgEl('rect', { x: vb.x, y: cy - 5, width: vb.width, height: 10, fill: `url(#${gid})` }, group));
+    anims.push(streak.animate([{ opacity: 0, transform: 'scale(.3,1)' }, { opacity: 1, transform: 'scale(1,1)', offset: 0.2 }, { opacity: 0, transform: 'scale(1.1,.4)' }],
+      { duration: 520, easing: 'ease-out', fill: 'forwards' }));
+    const cross = centred(svgEl('rect', { x: cx - 3, y: cy - reach * 0.9, width: 6, height: reach * 1.8, fill: '#fff7d6' }, group));
+    anims.push(cross.animate([{ opacity: 0, transform: 'scale(1,.2)' }, { opacity: 0.8, transform: 'scale(1,1)', offset: 0.2 }, { opacity: 0 }],
+      { duration: 380, easing: 'ease-out', fill: 'forwards' }));
+
+    // hot ring and white core
+    const ring = centred(svgEl('circle', { cx, cy, r: reach * 0.35, fill: 'none', stroke: '#ff9f2e', 'stroke-width': 8 }, group));
+    anims.push(ring.animate([{ opacity: 1, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.9)' }], { duration: 560, easing: 'ease-out', fill: 'forwards' }));
+    const core = centred(svgEl('circle', { cx, cy, r: reach * 0.22, fill: '#fffbe8' }, group));
+    anims.push(core.animate([{ opacity: 1, transform: 'scale(.5)' }, { opacity: 0.9, transform: 'scale(1.2)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.4)' }],
+      { duration: 380, easing: 'ease-out', fill: 'forwards' }));
+
+    // two waves of uneven rays: white-hot cores over gold, the second rotated half a step and slower
+    [[0, 0, 1, 520], [Math.PI / 12, 150, 0.8, 620]].forEach(([turn, delay, size, duration]) => {
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6 - Math.PI / 2 + turn, long = i % 2 === 0;
+        const r0 = reach * 0.18, r1 = reach * size * (long ? 1 : 0.72) * (0.75 + Math.random() * 0.55), w = long ? 0.11 : 0.08;
+        const pt = (r, da) => `${(cx + Math.cos(a + da) * r).toFixed(1)} ${(cy + Math.sin(a + da) * r).toFixed(1)}`;
+        const ray = centred(svgEl('g', {}, group));
+        svgEl('path', { d: `M${pt(r0, -w)} L${pt(r1, 0)} L${pt(r0, w)} Z`, fill: long ? '#ffbf2e' : '#ff9a2b' }, ray);
+        svgEl('path', { d: `M${pt(r0, -w * 0.4)} L${pt(r1 * 0.92, 0)} L${pt(r0, w * 0.4)} Z`, fill: '#fffbe8' }, ray);
+        anims.push(ray.animate([
+          { opacity: 0, transform: 'scale(.25)' },
+          { opacity: 1, transform: 'scale(1)', offset: 0.28 },
+          { opacity: 0.55, offset: 0.42 },
+          { opacity: 1, offset: 0.55 },
+          { opacity: 0, transform: 'scale(1.15)' },
+        ], { duration, delay: delay + Math.random() * 40, easing: 'ease-out', fill: 'both' }));
+      }
+    });
     Promise.all(anims.map(x => x.finished)).then(() => group.remove(), () => group.remove());
   }
 
