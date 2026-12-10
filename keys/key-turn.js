@@ -13,7 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
-    sunvulcan: { charge: sunriseClick },
+    sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
   };
 
@@ -48,17 +48,44 @@
         }
       });
       // Sample the triangle at progressively higher cross-sections so the crest narrows at the tip.
+      // A thick, glowing band so the sunrise still reads on the 40 px workbench key; the bow glows as it passes.
       const band = svgEl('path', { d:'M-1 0 Q0 -.32 1 0 Q0 -.12 -1 .16 Z', fill:'#fff1a0' }, overlay);
+      band.style.filter = 'drop-shadow(0 0 7px #ffc93c)';
       animations.push(band.animate([
-        {transform:'translate(120px,238px) scale(101,38)', opacity:0},
-        {transform:'translate(120px,185px) scale(79,38)', opacity:1, offset:.25},
-        {transform:'translate(120px,20px) scale(14,38)', opacity:1, offset:.86},
-        {transform:'translate(120px,4px) scale(17,38)', opacity:0}
-      ], {delay:310, duration:240, fill:'both'}));
+        {transform:'translate(120px,238px) scale(101,80)', opacity:0},
+        {transform:'translate(120px,190px) scale(82,80)', opacity:1, offset:.22},
+        {transform:'translate(120px,30px) scale(22,70)', opacity:1, offset:.84},
+        {transform:'translate(120px,-6px) scale(26,64)', opacity:0}
+      ], {delay:310, duration:360, fill:'both'}));
+      animations.push(face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 6px #ffc93c) brightness(1.15)', offset:.5}, {filter:'none'}],
+        {delay:310, duration:420}));
       await Promise.all(animations.map(animation => animation.finished));
     } finally {
       overlay.remove();
     }
+  }
+
+  // Sun Vulcan: on contact a solar flare bursts from the part, twelve tapered rays like the key's sun, with a hot ring.
+  function solarFlare({ robot, bbox }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    const reach = Math.max(40, Math.min(90, Math.max(bbox.width, bbox.height) * 0.75));
+    const anims = [];
+    const ring = svgEl('circle', { cx, cy, r: reach * 0.45, fill: 'none', stroke: '#ff9f2e', 'stroke-width': 6 }, group);
+    ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+    anims.push(ring.animate([{ opacity: 0.95, transform: 'scale(.4)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 460, easing: 'ease-out', fill: 'forwards' }));
+    const core = svgEl('circle', { cx, cy, r: reach * 0.32, fill: '#fff4b8' }, group);
+    core.style.transformBox = 'fill-box'; core.style.transformOrigin = 'center';
+    anims.push(core.animate([{ opacity: 1, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(1.25)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' }));
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6 - Math.PI / 2, long = i % 2 === 0, r0 = reach * 0.3, r1 = reach * (long ? 1 : 0.78), w = long ? 0.09 : 0.07;
+      const pt = (r, da) => `${(cx + Math.cos(a + da) * r).toFixed(1)} ${(cy + Math.sin(a + da) * r).toFixed(1)}`;
+      const ray = svgEl('path', { d: `M${pt(r0, -w)} L${pt(r1, 0)} L${pt(r0, w)} Z`, fill: long ? '#ffd34f' : '#ffb13b', stroke: '#fff4b8', 'stroke-width': 1.2 }, group);
+      ray.style.transformBox = 'view-box'; ray.style.transformOrigin = `${cx}px ${cy}px`;
+      anims.push(ray.animate([{ opacity: 0, transform: 'scale(.35)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.18)' }],
+        { duration: 440, delay: (i % 3) * 25, easing: 'ease-out', fill: 'forwards' }));
+    }
+    Promise.all(anims.map(x => x.finished)).then(() => group.remove(), () => group.remove());
   }
 
   // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.

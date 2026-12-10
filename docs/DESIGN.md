@@ -66,7 +66,7 @@ Season themes live in `SentaiKeyTurn.themes[id]`: `afterFlood` runs on the key, 
 
 **How season themes are made (agreed 2026-12-09):** one season at a time, in broadcast order. ChatGPT and Claude propose ideas as questions and short options; **Axel picks the direction, and no one implements a theme until Axel has said go ahead**. Each theme lives in its own `themes[id]` block and must keep the shared sequence's timing (key part about 1 s, flight about 1 s), stay readable at the 40 px workbench key, and add nothing under reduced motion. Test in `assets/references/part-install.html`; the live HQ only needs checking when a new kind of hook is added. Not every season needs both a key effect and a flight effect.
 
-**Sun Vulcan turn (approved):** As the triangular key faces forward, each of its three member marks lights one group of four sun rays, sweeping clockwise. On the third beat a gold sunrise crosses the rust-red face and briefly crests above the rim. The hip-frame flight starts after the crest fades. Claude owns the flight design.
+**Sun Vulcan turn (approved):** As the triangular key faces forward, each of its three member marks lights one group of four sun rays, sweeping clockwise. On the third beat a gold sunrise crosses the rust-red face and briefly crests above the rim. The crest is a thick glowing band and the bow glows as it passes, so the third beat reads at workbench size. The hip frame then uses the shared flight and lands in a solar flare (Axel's pick): twelve tapered gold rays like the key's sun burst from the part with a white core and a hot orange ring.
 
 ### Key art style (current)
 
