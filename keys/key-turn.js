@@ -225,9 +225,11 @@
       // starts beyond the window's edge however small the key is, curls once, and arrives where the key's routine
       // begins (key point 60, 72).
       await (async () => {
-        const m = overlay.getScreenCTM();
-        if (!m || typeof document === 'undefined') return;
-        const tx = m.a * 60 + m.c * 72 + m.e, ty = m.b * 60 + m.d * 72 + m.f;
+        if (typeof document === 'undefined') return;
+        // The overlay box is the key's 240 x 545 artwork, so place the target from its on-screen box.
+        const box = overlay.getBoundingClientRect();
+        if (!box.width) return;
+        const tx = box.left + box.width * 60 / 240, ty = box.top + box.height * 72 / 545;
         const vw = innerWidth, vh = innerHeight;
         const sx = -60, sy = Math.max(-60, ty - vh * 0.55);
         const c1x = vw * 0.25, c1y = sy - 80, c2x = tx - 160, c2y = ty - 260, mx = tx - 90, my = ty - 40;
@@ -242,12 +244,12 @@
           }, stage));
           await Promise.all(strands.map(path => path.animate([
             {strokeDashoffset:.45}, {strokeDashoffset:-.55}
-          ], {duration:380, easing:'cubic-bezier(.35,0,.75,.7)', fill:'forwards'}).finished));
+          ], {duration:380 * GV_SLOW, easing:'cubic-bezier(.35,0,.75,.7)', fill:'forwards'}).finished));
         } finally {
           stage.remove();
         }
       })();
-      const duration = 600;
+      const duration = 600 * GV_SLOW;
       const length = ribbon.getTotalLength();
       // The first curve ends exactly on mark one; the row that follows is straight.
       const firstCurve = svgEl('path', {d:'M60 72 C18 121 35 180 76 180', fill:'none'}, overlay);
@@ -258,18 +260,18 @@
         lamp.setAttribute('fill', '#fff0a0');
         lamp.setAttribute('stroke', '#ffbf40');
         overlay.append(lamp);
-        const delay = 230 * (lead + mark.cx.baseVal.value - 76) / (lead + 88);
-        lamp.animate([{opacity:0}, {opacity:1}], {delay, duration:45, fill:'both'});
+        const delay = 230 * GV_SLOW * (lead + mark.cx.baseVal.value - 76) / (lead + 88);
+        lamp.animate([{opacity:0}, {opacity:1}], {delay, duration:45 * GV_SLOW, fill:'both'});
       }
       await Promise.all(stripes.map(stripe => stripe.animate([
         {strokeDashoffset:1},
-        {strokeDashoffset:1 - (lead + 88) / length, offset:230 / duration},
+        {strokeDashoffset:1 - (lead + 88) / length, offset:230 * GV_SLOW / duration},
         {strokeDashoffset:0, offset:.91},
         {strokeDashoffset:0}
       ], {duration}).finished));
       for (const stripe of stripes) {
         const snap = svgEl('animate', {
-          attributeName:'d', from:loop, to:visor, dur:'0.12s', begin:'indefinite',
+          attributeName:'d', from:loop, to:visor, dur:`${0.12 * GV_SLOW}s`, begin:'indefinite',
           calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
         }, stripe);
         snap.beginElement();
@@ -288,9 +290,9 @@
       const reflection = svgEl('path', {d:'M12 62 L32 62 L2 143 H-18 Z', fill:'#ecffff'},
         svgEl('g', {'clip-path':`url(#${clipId})`}, goggles));
       reflection.animate([{transform:'translateX(0)'}, {transform:'translateX(225px)'}],
-        {delay:140, duration:220, easing:'ease-in-out', fill:'both'});
+        {delay:140 * GV_SLOW, duration:220 * GV_SLOW, easing:'ease-in-out', fill:'both'});
       const reveal = goggles.animate([{opacity:0}, {opacity:1, offset:.13},
-        {opacity:1, offset:.82}, {opacity:0}], {delay:85, duration:400, fill:'both'});
+        {opacity:1, offset:.82}, {opacity:0}], {delay:85 * GV_SLOW, duration:400 * GV_SLOW, fill:'both'});
       // The lenses flare: each throws a long aqua beam out past the rim, with a white core and a glint.
       const beams = [[78, 112, -1], [162, 112, 1]].map(([x, y, side]) => {
         const beam = svgEl('g', {}, overlay);
@@ -301,7 +303,7 @@
         beam.style.transformBox = 'view-box'; beam.style.transformOrigin = `${x}px ${y}px`;
         return beam.animate([
           {opacity:0, transform:'scaleX(.1)'}, {opacity:1, transform:'scaleX(1)', offset:.3}, {opacity:0, transform:'scaleX(1.1)'}
-        ], {delay:150, duration:300, easing:'ease-out', fill:'both'}).finished;
+        ], {delay:150 * GV_SLOW, duration:300 * GV_SLOW, easing:'ease-out', fill:'both'}).finished;
       });
       // The snap throws the visor silhouette out past the bow in two quick echoes.
       const echoes = ['#fff1af', '#8fe2e0'].map((stroke, index) => {
@@ -311,11 +313,11 @@
           {opacity:0, transform:'scale(.95)'},
           {opacity:1, transform:'scale(1.12)', offset:.14},
           {opacity:0, transform:'scale(3.3,2.4)'}
-        ], {duration:215, delay:105 + index * 45, easing:'ease-out', fill:'both'}).finished;
+        ], {duration:215 * GV_SLOW, delay:(105 + index * 45) * GV_SLOW, easing:'ease-out', fill:'both'}).finished;
       });
       await Promise.all([reveal.finished, ...echoes, ...beams, ...stripes.map(stripe => stripe.animate([
         {opacity:1}, {opacity:1, offset:.78}, {opacity:0}
-      ], {duration:205, fill:'forwards'}).finished)]);
+      ], {duration:205 * GV_SLOW, fill:'forwards'}).finished)]);
     } finally {
       overlay.remove();
     }
@@ -371,6 +373,8 @@
     }
   }
 
+  // Goggle-V's click takes its time: a ribbon routine shouldn't be rushed.
+  const GV_SLOW = 1.7;
   // Goggle-V: the five member colours, used by the ribbons and the confetti.
   const GOGGLE_COLOURS = ['#e5383b', '#53535f', '#2f7fe0', '#f2c230', '#ff7ab8'];
 
