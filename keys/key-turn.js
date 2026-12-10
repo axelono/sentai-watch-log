@@ -276,19 +276,82 @@
   }
 
 
-  // Bioman: the empty chest slot answers the key's lime pulse with a heartbeat (lub-dub); the part lifts on it.
+  // Bioman: the key's lime pulse runs across the page along a vein into the empty chest slot, which answers with a
+  // heartbeat (lub-dub); each beat pumps lime light out through the parts already installed, like blood through veins.
   const BIO_LIME = '#d0ef72', BIO_GLOW = '#a6ec53', BIO_LIGHT = '#f1ffd1';
-  function chestHeartbeat({ robot, bbox }) {
+  const BIO_MEMBERS = ['#e8473c', '#3dbb5b', '#3c7fe0', '#f2c230', '#ff7fb0'];
+  let bioCirculation = null; // the veins, handed from the cue to the landing
+
+  async function chestHeartbeat({ robot, part, bbox, screen }) {
+    // 1. the pulse crosses the page from the key's seal to the slot
+    const page = screen && screen.key ? pageLayer() : null;
+    if (page) {
+      const { key: k, slot: t } = screen;
+      const mx = (k.x + t.x) / 2, my = Math.min(k.y, t.y) - Math.max(40, Math.abs(k.x - t.x) * 0.25);
+      const d = `M${k.x.toFixed(1)} ${k.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${t.x.toFixed(1)} ${t.y.toFixed(1)}`;
+      const vein = svgEl('path', { d, fill: 'none', stroke: BIO_GLOW, 'stroke-width': 3, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1', opacity: 0.55 }, page);
+      vein.style.filter = `drop-shadow(0 0 4px ${BIO_GLOW})`;
+      const bead = svgEl('path', { d, fill: 'none', stroke: BIO_LIGHT, 'stroke-width': 7, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '0.12 1.2' }, page);
+      bead.style.filter = `drop-shadow(0 0 8px ${BIO_LIME})`;
+      vein.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 420, easing: 'ease-in', fill: 'forwards' });
+      await bead.animate([{ strokeDashoffset: 0.12 }, { strokeDashoffset: -1 }], { duration: 460, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+      vein.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.then(() => page.remove(), () => page.remove());
+    }
+    // 2. the heartbeat, and the circulation it starts
     const g = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
     const glow = svgEl('ellipse', { cx, cy, rx: bbox.width * 0.62, ry: bbox.height * 0.62, fill: BIO_LIME }, g);
     glow.style.filter = `drop-shadow(0 0 12px ${BIO_GLOW})`;
     glow.style.transformBox = 'fill-box'; glow.style.transformOrigin = 'center';
+    const veins = bioVeins(robot, part, cx, cy);
+    if (veins) { veins.beat(0); veins.beat(250); }
     return glow.animate([
       { opacity: 0, transform: 'scale(.8)' }, { opacity: 0.75, transform: 'scale(1.05)', offset: 0.18 },
       { opacity: 0.15, transform: 'scale(.92)', offset: 0.42 }, { opacity: 0.6, transform: 'scale(1.1)', offset: 0.58 },
       { opacity: 0, transform: 'scale(1.2)' },
     ], { duration: 420, easing: 'ease-out' }).finished.then(() => g.remove(), () => g.remove());
+  }
+
+  // The veins: every outline of the installed parts (never the one being installed, never ghosts) traced in lime.
+  // beat() sends pulses of light out along them, nearest parts first; they hold a faint glow through the flight.
+  function bioVeins(robot, part, cx, cy) {
+    if (bioCirculation) bioCirculation.remove();
+    const layer = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, robot);
+    const lines = [];
+    const add = (g, hidden) => {
+      for (const shape of g.querySelectorAll(':scope > path')) {
+        if (!hidden && shape.getAttribute('stroke-dasharray')) continue; // a ghost outline, not an installed part
+        const d = shape.getAttribute('d');
+        const bb = shape.getBBox();
+        const dist = Math.hypot(bb.x + bb.width / 2 - cx, bb.y + bb.height / 2 - cy);
+        const base = svgEl('path', { d, stroke: BIO_GLOW, 'stroke-width': 2.2, opacity: 0 }, layer);
+        const flow = svgEl('path', { d, stroke: BIO_LIGHT, 'stroke-width': 2.6, pathLength: 1, 'stroke-dasharray': '0.18 0.82', opacity: 0 }, layer);
+        flow.style.filter = `drop-shadow(0 0 3px ${BIO_LIME})`;
+        lines.push({ base, flow, dist, newcomer: hidden });
+      }
+    };
+    for (const g of robot.querySelectorAll(':scope > g[data-part-number]')) if (g !== part) add(g, false);
+    if (!lines.length) { layer.remove(); return null; }
+    const far = Math.max(...lines.map(l => l.dist)) || 1;
+    const api = {
+      beat(delay, only) {
+        for (const l of lines) {
+          if (only && !l.newcomer) continue;
+          const lag = delay + (only ? 0 : 260 * l.dist / far);
+          l.flow.animate([{ opacity: 0, strokeDashoffset: 0.18 }, { opacity: 1, offset: 0.15 }, { opacity: 0, strokeDashoffset: -0.82 }],
+            { duration: 520, delay: lag, easing: 'ease-out' });
+          l.base.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.2 }, { opacity: 0.28 }], { duration: 520, delay: lag, fill: 'forwards' });
+        }
+      },
+      join(g) { add(g, true); },
+      fade(delay, duration) {
+        return Promise.allSettled(lines.map(l => l.base.animate([{ opacity: 0.28 }, { opacity: 0.6, offset: 0.15 }, { opacity: 0 }],
+          { duration, delay, fill: 'forwards' }).finished)).then(api.remove);
+      },
+      remove() { layer.remove(); if (bioCirculation === api) bioCirculation = null; },
+    };
+    bioCirculation = api;
+    return api;
   }
 
   // Bioman: a twisting double helix trails the part with Bio Particles swirling round it (stage pixels).
@@ -346,7 +409,7 @@
 
   // Bioman: on contact a giant double helix spirals up the whole bay behind the robot while Bio Particles rain
   // across it; the rungs flash down the chest and it soaks up a lime glow; the helix unwinds and motes drift up.
-  function bioLanding({ robot, bbox }) {
+  function bioLanding({ robot, part, bbox }) {
     const bay = robot.ownerSVGElement || robot;
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
@@ -411,7 +474,87 @@
         { transform: `translate(${x + (Math.random() - 0.5) * 24}px, ${y - 50 - Math.random() * 40}px)`, opacity: 0 },
       ], { duration: 800 + Math.random() * 300, delay: 450 + Math.random() * 200, easing: 'ease-out', fill: 'both' }));
     }
+    // afterwards: the new part joins the circulation; one last beat runs through every vein, then the glow fades slowly
+    const veins = bioCirculation;
+    const partG = part && part.querySelectorAll ? part : null;
+    if (veins && partG) {
+      veins.join(partG);
+      veins.beat(380, true);
+      veins.beat(620);
+      anims.push({ finished: veins.fade(900, 1400) });
+    } else if (veins) veins.remove();
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
+  }
+
+  // Bioman: the lineage. A double helix of Bio Particles comes down from above the window onto the key, unzips
+  // just above it, and its particles scatter as a rain down the page; only five, in the member colours, are chosen
+  // and dive to the key, where the key's own motes take over (screen pixels).
+  function bioLineage(page, [kx, ky], box, chosen) {
+    const vw = innerWidth, vh = innerHeight;
+    const top = -40, stopY = Math.max(40, box.top - Math.max(24, box.height * 0.25));
+    const sx = kx + (kx > vw / 2 ? -1 : 1) * Math.min(120, vw * 0.15);
+    const descend = 720, unzip = 360, begin = performance.now();
+    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
+    const a = svgEl('path', { stroke: BIO_LIGHT, 'stroke-width': 4 }, g);
+    const b = svgEl('path', { stroke: BIO_LIME, 'stroke-width': 4 }, g);
+    const rungs = svgEl('path', { stroke: BIO_GLOW, 'stroke-width': 2, opacity: 0.85 }, g);
+    g.style.filter = `drop-shadow(0 0 6px ${BIO_GLOW})`;
+    const amp = Math.max(10, Math.min(22, box.width * 0.5));
+    const centre = f => [sx + (kx - sx) * f * f, top + (stopY - top) * f]; // bends in toward the key as it nears
+    let unzipped = false;
+    const done = new Promise(resolve => {
+      (function frame(stamp) {
+        const now = stamp || performance.now(), el = now - begin;
+        const head = Math.min(1, el / descend);
+        const open = Math.max(0, (el - descend) / unzip); // 0..1 while unzipping
+        const tail = Math.max(0, head - 0.55);
+        let da = '', db = '', dr = '';
+        const N = 60;
+        for (let k = 0; k <= N; k++) {
+          const f = tail + (head - tail) * (k / N), [x, y] = centre(f);
+          const ph = f * 9 * Math.PI - el / 90;
+          const peel = open * (k / N) * (k / N) * 80; // the lowest part peels apart first
+          const xa = x + Math.sin(ph) * amp - peel, xb = x - Math.sin(ph) * amp + peel;
+          da += (k ? ' L' : 'M') + xa.toFixed(1) + ' ' + y.toFixed(1);
+          db += (k ? ' L' : 'M') + xb.toFixed(1) + ' ' + y.toFixed(1);
+          if (k % 4 === 2 && open < 0.3) dr += `M${xa.toFixed(1)} ${y.toFixed(1)} L${xb.toFixed(1)} ${y.toFixed(1)} `;
+        }
+        a.setAttribute('d', da); b.setAttribute('d', db); rungs.setAttribute('d', dr);
+        g.style.opacity = String(1 - open);
+        if (open > 0 && !unzipped) { unzipped = true; scatter(); }
+        if (open < 1) requestAnimationFrame(frame); else { g.remove(); resolve(); }
+      })();
+    });
+    const flights = [];
+    function scatter() {
+      const [hx, hy] = centre(1);
+      // the rain: most particles drift past, down the page
+      for (let i = 0; i < 34; i++) {
+        const p = svgEl('circle', { r: 2.5 + Math.random() * 3, fill: i % 3 ? BIO_LIME : BIO_LIGHT }, page);
+        p.style.filter = `drop-shadow(0 0 4px ${BIO_GLOW})`;
+        const x0 = hx + (Math.random() - 0.5) * amp * 2, y0 = hy - Math.random() * 120;
+        const x1 = x0 + (Math.random() - 0.5) * vw * 0.7, y1 = vh + 30;
+        flights.push(p.animate([
+          { transform: `translate(${x0}px,${y0}px)`, opacity: 0 },
+          { transform: `translate(${x0 + (x1 - x0) * 0.2}px,${y0 + 40}px)`, opacity: 1, offset: 0.15 },
+          { transform: `translate(${x1}px,${y1}px)`, opacity: 0.3 },
+        ], { duration: 1100 + Math.random() * 600, delay: Math.random() * 180, easing: 'ease-in', fill: 'both' }).finished.then(() => p.remove(), () => p.remove()));
+      }
+      // the chosen five: each in its member's colour, diving to the point where the key's mote takes over
+      const t0 = performance.now() - begin;
+      chosen.forEach(({ to: [x1, y1], at }, i) => {
+        const p = svgEl('circle', { r: 6, fill: BIO_MEMBERS[i], stroke: BIO_LIGHT, 'stroke-width': 2.5 }, page);
+        p.style.filter = `drop-shadow(0 0 6px ${BIO_MEMBERS[i]})`;
+        const x0 = hx + (i - 2) * amp * 0.6, y0 = hy;
+        const mx = (x0 + x1) / 2 + (i - 2) * 30, my = Math.min(y0, y1) - 30;
+        const frames = Array.from({ length: 11 }, (_, k) => {
+          const t = k / 10, u = 1 - t;
+          return { transform: `translate(${(u * u * x0 + 2 * u * t * mx + t * t * x1).toFixed(1)}px,${(u * u * y0 + 2 * u * t * my + t * t * y1).toFixed(1)}px)`, opacity: k === 10 ? 0 : 1 };
+        });
+        flights.push(p.animate(frames, { duration: Math.max(200, at - t0), easing: 'ease-in-out', fill: 'both' }).finished.then(() => p.remove(), () => p.remove()));
+      });
+    }
+    return done.then(() => Promise.allSettled(flights));
   }
 
   async function bioInfusion({ rotor, face, layer }) {
@@ -419,7 +562,18 @@
     overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
     const animations = [];
     const closedStrands = root.SentaiKeys.designs.bioman.emblem.strands;
+    // the lineage comes first, at page scale: everything on the key waits for it (lead)
+    const page = pageLayer();
+    const lead = page ? 1000 : 0;
+    // Each incoming mote touches its own member lamp before passing into the open helix.
+    const starts = [[-56,60],[-32,-18],[132,-48],[274,-12],[295,120]];
+    let lineage = Promise.resolve();
     try {
+      if (page) {
+        const box = rotor.getBoundingClientRect();
+        const keyPx = ([x, y]) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
+        lineage = bioLineage(page, keyPx([120, 112]), box, starts.map((st, i) => ({ to: keyPx(st), at: lead + 115 + i * 32 + 30 })));
+      }
       // Keep the two ends anchored. The middle of each sampled strand curls past the bow.
       closedStrands.forEach((closed, i) => {
         const points = closed.slice(1).split(' L');
@@ -436,13 +590,11 @@
         animations.push(strand.animate([
           {d:`path("${closed}")`}, {d:`path("${open}")`, offset:.32},
           {d:`path("${open}")`, offset:.72}, {d:`path("${closed}")`}
-        ], {duration:815, fill:'both'}));
+        ], {duration:815, delay:lead, fill:'both'}));
       });
       // The five particles unfold a five-petal iris on the key itself. Stagger the
       // opening, then fold all the petals back into the seal together.
       const iris = svgEl('g', {transform:'translate(120 112)'}, overlay);
-      // Each incoming mote touches its own member lamp before passing into the open helix.
-      const starts = [[-56,60],[-32,-18],[132,-48],[274,-12],[295,120]];
       Array.from(layer(face, 'marks').children).forEach((mark, i) => {
         const x = mark.cx.baseVal.value, y = mark.cy.baseVal.value;
         const socket = svgEl('g', {transform:`rotate(${i * 72})`}, iris);
@@ -450,34 +602,35 @@
         svgEl('path', {d:'M0 4 Q-52 -39 -13 -103 L0 -149 Q46 -106 34 -57 Q25 -20 0 4Z',
           fill:'#287f71', stroke:'#d7ff83', 'stroke-width':6}, petal);
         svgEl('path', {d:'M0 -5 Q16 -62 0 -130', fill:'none', stroke:'#a7ffca', 'stroke-width':6}, petal);
-        const arrival = 390 + i * 32;
+        const arrival = 390 + i * 32;  // relative to the lead
         const lifetime = 830 - arrival;
         animations.push(petal.animate([
           {opacity:0, transform:'rotate(-65deg) scale(.08)'},
           {opacity:1, transform:'rotate(6deg) scale(1.06)', offset:110 / lifetime},
           {opacity:1, transform:'rotate(0) scale(1)', offset:(665 - arrival) / lifetime},
           {opacity:0, transform:'rotate(68deg) scale(.06)'}
-        ], {delay:arrival, duration:lifetime, fill:'both'}));
-        const dot = svgEl('circle', {r:9, fill:'#f1ffd1', stroke:'#a6ec53', 'stroke-width':4}, overlay);
+        ], {delay:lead + arrival, duration:lifetime, fill:'both'}));
+        const dot = svgEl('circle', {r:9, fill:BIO_MEMBERS[i], stroke:'#f1ffd1', 'stroke-width':4}, overlay);
         const move = (x, y) => `translate(${x}px,${y}px)`;
         animations.push(dot.animate([
           {transform:move(...starts[i]), opacity:0},
           {transform:move((starts[i][0] + x) / 2, (starts[i][1] + y) / 2 - 25), opacity:1, offset:.3},
           {transform:move(x,y), opacity:1, offset:.64},
           {transform:move(120,112), opacity:0}
-        ], {duration:300, delay:115 + i * 32, fill:'both'}));
-        animations.push(mark.animate([{fill:'#f4ffd2'}, {fill:'#d0ef72'}],
-          {duration:240, delay:307 + i * 32}));
+        ], {duration:300, delay:lead + 115 + i * 32, fill:'both'}));
+        animations.push(mark.animate([{fill:BIO_MEMBERS[i]}, {fill:'#f4ffd2', offset:.4}, {fill:'#d0ef72'}],
+          {duration:320, delay:lead + 307 + i * 32}));
       });
       const pulse = svgEl('ellipse', {cx:120, cy:112, rx:87, ry:55, fill:'none', stroke:'#dcff92', 'stroke-width':10}, overlay);
       pulse.style.transformOrigin = '120px 112px';
       animations.push(pulse.animate([{opacity:0, transform:'scale(.45)'},
         {opacity:1, transform:'scale(1)', offset:.34}, {opacity:0, transform:'scale(1.55)'}],
-        {duration:250, delay:890, fill:'both'}));
+        {duration:250, delay:lead + 890, fill:'both'}));
       await Promise.all(animations.map(a => a.finished));
     } finally {
       animations.forEach(a => a.cancel());
       overlay.remove();
+      if (page) lineage.finally(() => page.remove());
     }
   }
 
