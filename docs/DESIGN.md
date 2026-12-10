@@ -81,6 +81,8 @@ Season themes live in `SentaiKeyTurn.themes[id]`: `afterFlood` runs on the key, 
 
 **Goggle-V click study:** A gold gymnastics ribbon sweeps across the five marks, whips into a broad figure eight beyond both sides of the bow, then snaps into the V-shaped visor. The taut ribbon becomes the brow of a pair of aqua goggles. A single reflection sweeps across both lenses as they lock in. Gold and aqua V-shaped echoes shoot outward from the snap. The snap cues the leg-frame install.
 
+**Dynaman key click:** Three lights circle the atom emblem and spiral into its core. The star contracts and holds for a beat. Two orange fireballs bloom behind the seated key as it recoils. A twelve-point gold outline punches forward, breaks into glowing fragments and fades, cueing the foot-frame install.
+
 ### Key art style (current)
 
 Decided by Axel on 2026-12-09; this overrides the horizontal key drawings below wherever they differ.

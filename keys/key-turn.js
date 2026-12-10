@@ -13,6 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
+    dynaman: { charge: atomicPunch },
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
@@ -25,6 +26,69 @@
     if (parent) parent.appendChild(e);
     return e;
   };
+
+  async function atomicPunch({ rotor, face, layer }) {
+    const back = svgEl('svg', {viewBox:'0 0 240 545', 'aria-hidden':'true'}, rotor);
+    back.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const front = back.cloneNode(false);
+    rotor.prepend(back);
+    rotor.append(front);
+    const animations = [];
+    function play(node, frames, duration, delay = 0) {
+      animations.push(node.animate(frames, {duration, delay, fill:'both'}));
+    }
+    try {
+      const click = 475;
+      const emblem = layer(face, 'emblem');
+      for (const [index, orbit] of [...emblem.querySelectorAll('ellipse')].entries()) {
+        const plane = svgEl('g', {transform:orbit.getAttribute('transform')}, front);
+        const light = svgEl('circle', {cx:120, cy:116, r:9, fill:'#fff5a6', stroke:'#ff8b30', 'stroke-width':4}, plane);
+        const frames = Array.from({length:37}, (_, step) => {
+          const t = step / 36, angle = Math.PI * (2.8 * t + index * 2 / 3);
+          const radius = Math.min(1, (1 - t) * 4);
+          const x = orbit.rx.baseVal.value * Math.cos(angle) * radius;
+          const y = orbit.ry.baseVal.value * Math.sin(angle) * radius;
+          return {transform:`translate(${x}px,${y}px)`, opacity:Math.min(1, t * 15)};
+        });
+        play(light, frames, 390);
+      }
+      const star = svgEl('path', {d:layer(face, 'frame').getAttribute('d'), fill:'none',
+        stroke:'#ffcf61', 'stroke-width':8, 'stroke-linejoin':'round', pathLength:120}, front);
+      star.style.transformOrigin = '120px 132px';
+      play(star, [
+        {opacity:0, transform:'scale(1)', strokeDasharray:'10 0'},
+        {opacity:1, transform:'scale(.8)', strokeDasharray:'10 0', offset:.25},
+        {opacity:1, transform:'scale(.8)', strokeDasharray:'10 0', offset:.39},
+        {opacity:1, transform:'scale(1.65)', strokeDasharray:'9 1', offset:.56},
+        {opacity:.9, transform:'scale(1.95)', strokeDasharray:'4 6', offset:.76},
+        {opacity:0, transform:'scale(2.12)', strokeDasharray:'1 9'}
+      ], 500, click - 195);
+      for (const side of [-1, 1]) {
+        const cloud = svgEl('g', {}, back);
+        cloud.style.transformOrigin = '120px 142px';
+        const x = 120 + side * 116;
+        for (const [dx, dy, r] of [[0,0,53],[25,-21,38],[-22,-32,32],[8,-52,24]]) {
+          svgEl('circle', {cx:x + side * dx, cy:105 + dy, r, fill:'#f16a27'}, cloud);
+        }
+        svgEl('ellipse', {cx:x, cy:106, rx:39, ry:33, fill:'#ffca4e'}, cloud);
+        svgEl('circle', {cx:x - side * 9, cy:111, r:20, fill:'#fff2b8'}, cloud);
+        play(cloud, [{opacity:0, transform:'scale(.35)'},
+          {opacity:1, transform:'scale(1.1)', offset:.23},
+          {opacity:.85, transform:'translateY(-12px) scale(1.25)', offset:.55},
+          {opacity:0, transform:'translateY(-35px) scale(1.4)', filter:'grayscale(.9)'}],
+          340, click + (side + 1) * 10);
+      }
+      const core = svgEl('circle', {cx:120, cy:116, r:24, fill:'#fff9d9'}, front);
+      play(core, [{opacity:0}, {opacity:1, offset:.16}, {opacity:0}], 155, click);
+      play(rotor, [{transform:'rotate(0)'}, {transform:'rotate(-5deg)', offset:.23},
+        {transform:'rotate(2deg)', offset:.64}, {transform:'rotate(0)'}], 210, click);
+      await Promise.all(animations.map(a => a.finished));
+    } finally {
+      animations.forEach(a => a.cancel());
+      back.remove();
+      front.remove();
+    }
+  }
 
   async function ribbonSnap({ rotor, face, layer }) {
     const overlay = svgEl('svg', {viewBox:'0 0 240 545', 'aria-hidden':'true'}, rotor);
