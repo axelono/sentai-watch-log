@@ -11,28 +11,37 @@
   'use strict';
   const VB = { w: 240, h: 545 };
 
-  async function sparkDenziman(face, bolt) {
-    // Bridge the trace ending at (184,108) to the bolt's sloped right edge.
-    face.insertAdjacentHTML('beforeend', `<g aria-hidden="true" pointer-events="none">
-      <path d="M184 108 L174 112 L176 104 L166 110 L167 103 L154 107"
-        fill="none" stroke="#85ddff" stroke-width="6" stroke-linejoin="round"/>
-      <circle cx="154" cy="107" r="5" fill="#f3fdff"/>
-    </g>`);
-    const spark = face.lastElementChild;
+  const themes = {
+    denziman: { afterFlood: sparkDenziman }
+  };
+
+  async function sparkDenziman({ rotor, face, layer }) {
+    // A separate face-aligned overlay lets the discharge clear the enamel's clipped edge.
+    rotor.insertAdjacentHTML('beforeend', `<svg class="kt-discharge" viewBox="0 0 240 545" aria-hidden="true"
+      style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">
+      <path d="M184 108 L172 114 L173 103 L154 107 L192 80 L188 94 L220 68 L216 83 L266 45"
+        fill="none" stroke="#4dcfff" stroke-width="12" stroke-linejoin="round"/>
+      <path d="M184 108 L172 114 L173 103 L154 107 L192 80 L188 94 L220 68 L216 83 L266 45"
+        fill="none" stroke="#efffff" stroke-width="4" stroke-linejoin="round"/>
+    </svg>`);
+    const arc = rotor.lastElementChild;
+    const bolt = layer(face, 'emblem').querySelector('path');
+    const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
     try {
       await Promise.all([
-        spark.animate([{opacity: 1}, {opacity: 1, offset: .45}, {opacity: 0}],
-          {duration: 160, fill: 'forwards'}).finished,
-        bolt.animate([{filter: 'brightness(1.7)'}, {filter: 'brightness(.45)', offset: .55}, {filter: 'none'}],
-          {duration: 200}).finished
+        arc.animate([{opacity:0}, {opacity:1, offset:.12}, {opacity:1, offset:.55}, {opacity:0}],
+          {duration:340, fill:'forwards'}).finished,
+        bolt.animate([{fill:'#fff'}, {fill:'#fff', offset:.45}, {fill:'#ffcb57'}], 320).finished,
+        halo.finished
       ]);
     } finally {
-      spark.remove();
+      arc.remove();
     }
   }
 
   function mount(holder, id, opts) {
     opts = opts || {};
+    const afterFlood = themes[id]?.afterFlood;
     const accent = opts.accent || '#ffd96b';
     holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;transform-origin:50% 75%">
       <div class="kt-rotor" style="position:absolute;inset:0;transform-style:preserve-3d">
@@ -111,7 +120,7 @@
 
       await turn.finished;
       // seal lights
-      if (id !== 'denziman' && cb.onSeal) cb.onSeal();
+      if (!afterFlood && cb.onSeal) cb.onSeal();
       if (seal) seal.animate([{ filter: 'none' }, { filter: `brightness(1.8) drop-shadow(0 0 7px ${accent})` }], { duration: 180, fill: 'forwards' });
       await wait(160);
       // lines charge out of the seal while the enamel floods outward from it
@@ -125,8 +134,8 @@
           { duration: 220, delay: 180 + i * 45 });
       });
       await flood.finished;
-      if (id === 'denziman') {
-        await sparkDenziman(after, layer(after, 'emblem'));
+      if (afterFlood) {
+        await afterFlood({ rotor, face: after, layer, accent });
         if (cb.onSeal) cb.onSeal();
       }
       if (glint) glint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
@@ -148,5 +157,5 @@
     return { play, finish, sealPoint, key };
   }
 
-  root.SentaiKeyTurn = { mount };
+  root.SentaiKeyTurn = { mount, themes };
 })(typeof window !== 'undefined' ? window : globalThis);
