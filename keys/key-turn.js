@@ -303,10 +303,27 @@
       style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">${strokes}</svg>`);
     const arc = rotor.lastElementChild;
     const bolt = layer(face, 'emblem').querySelector('path');
-    const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
+    const forks = Array.from(arc.children);
     try {
+      // Follow three etched traces inwards, then jump their gaps to the bolt.
+      const feeds = [
+        'M44 70 H60 L72 82 V118 L80 111 L79 119 L86 116',
+        'M46 140 H66 L78 152 L85 146 L83 155 L100 153',
+        'M196 64 V96 L184 108 L172 114 L173 103 L154 107'
+      ];
+      const currents = feeds.map((d, index) => {
+        const pulse = svgEl('path', {
+          d, pathLength: 100, stroke: '#d8fcff', 'stroke-width': 10,
+          'stroke-dasharray': '34 100', 'stroke-dashoffset': 34
+        }, arc);
+        pulse.style.filter = 'drop-shadow(0 0 4px #32cfff)';
+        return pulse.animate([{strokeDashoffset:34}, {strokeDashoffset:-100}],
+          {duration:180, delay:index * 25, easing:'ease-in', fill:'both'}).finished;
+      });
+      await Promise.all(currents);
+      const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
       await Promise.all([
-        ...Array.from(arc.children, (branch, index) => branch.animate(
+        ...forks.map((branch, index) => branch.animate(
           [{opacity:0}, {opacity:1, offset:.12}, {opacity:1, offset:.52}, {opacity:0}],
           {duration:270, delay:index * 43}
         ).finished),
