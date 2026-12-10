@@ -64,7 +64,18 @@ Source: `robot/part-install.js` (`SentaiInstall.create({ stage, robot, part, ben
 
 Season themes live in `SentaiKeyTurn.themes[id]`: `afterFlood` runs on the key, and `flight: { trail, land }` is passed to `SentaiInstall.create({ flight })` for the part's trip.
 
-**How season themes are made (agreed 2026-12-09):** one season at a time, in broadcast order. ChatGPT and Claude propose ideas as questions and short options; **Axel picks the direction, and no one implements a theme until Axel has said go ahead**. Each theme lives in its own `themes[id]` block and must keep the shared sequence's timing (key part about 1 s, flight about 1 s), stay readable at the 40 px workbench key, and add nothing under reduced motion. Test in `assets/references/part-install.html`; the live HQ only needs checking when a new kind of hook is added. Not every season needs both a key effect and a flight effect.
+**How season themes are made (agreed 2026-12-09):** one season at a time, in broadcast order. ChatGPT and Claude propose ideas as questions and short options; **Axel picks the direction, and no one implements a theme until Axel has said go ahead**. Each theme lives in its own `themes[id]` block and must keep the shared sequence's timing (key part about 1 s, flight about 1 s), stay readable at the 40 px workbench key, and add nothing under reduced motion. Test in `assets/references/part-install.html`; the live HQ only needs checking when a new kind of hook is added. Not every season needs both a key effect and a flight effect. **Split of work:** ChatGPT designs and builds the key part (the click: `charge` / `afterFlood`); Claude designs and builds the flight part (`flight: { trail, land }`). Each brings Axel options for its part and builds only what he picks.
+
+**The bar (set by Denziman and Sun Vulcan):** effects break out of their own frame. The key click reaches past the key's rim (Denziman's sparks, Sun Vulcan's crest), and every landing has a moment that covers the whole bay, not just the part. A landing is built from four layers; a season may skip one, but never the bay-wide one:
+
+| Layer | Denziman | Sun Vulcan |
+|---|---|---|
+| During flight | forking electric trail | (none) |
+| Whole bay | lights stutter and flash cold blue; bolt from the ceiling | lens-flare streak and warm flash |
+| At the part | spark burst | two waves of uneven rays and a hot ring |
+| Afterwards | arcs crawl over the part | (fade) |
+
+**Next: Goggle-V (awaiting Axel's direction).** Key: magenta visor bow `#963D60` with the V emblem, side vent lines, five marks, aqua `#8FE2E0` second enamel; part 3, the leg frame. Flight packages Claude proposed: **A, ribbon routine** (five member-colour ribbons braid behind the part, sweep in loops across the back wall, wrap the legs and pull tight, then drift down as confetti) or **B, goggle lock-on** (afterimage trail, a scan band sweeps the full bay and lights a HUD grid on the walls, targeting brackets snap onto the legs, readouts blink and fade). Click ideas: visor scan, ribbon twirl, lens glint into the five marks, HUD lock.
 
 **Sun Vulcan turn (approved):** As the triangular key faces forward, each of its three member marks lights one group of four sun rays, sweeping clockwise. On the third beat a gold sunrise crosses the rust-red face and briefly crests above the rim. The crest is a thick glowing band and the bow glows as it passes, so the third beat reads at workbench size. Once the third quartet lights, all twelve gold rays burst out from the key’s sun emblem, clearing the triangular rim before the part lifts. The hip frame then uses the shared flight and lands in a solar flare (Axel's pick, made flashier at his request): two waves of uneven, flickering white-hot rays that break away from the hip frame, shoot past the expanding ring and burn out, a white core, a hot orange ring, a lens-flare streak across the whole bay and a brief warm flash over it. It is drawn in the bay's own SVG so the streak can cross the full width.
 
@@ -199,7 +210,7 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Axel: season-themed key turns are a later polish pass; the shared turn (3D edge from #29) is the 1.0 version.
 - 2026-12-09: Dairanger's milestone set (data only, kept out of chat to avoid spoilers): the episode the sixth warrior first fights as an acknowledged member of the team, not his first appearance.
 - 2026-12-09: Claude drew the last 13 keys (Go-onger to Kiramager) as layered vector from ChatGPT's illustrated sheet; all 41 keys now exist.
-- 2026-12-09: **1.0 shipped** (tag `v1.0`): integrated HQ with all 41 vector keys, the era-lit Hangar with the 41-part robot, the workbench, logging from the page, inspection, and the season-complete key turn and part install. Further work is polish, taken slowly.
+- 2026-12-09: **1.0 shipped** (tag `1.0`, published as a GitHub release): integrated HQ with all 41 vector keys, the era-lit Hangar with the 41-part robot, the workbench, logging from the page, inspection, and the season-complete key turn and part install. Further work is polish, taken slowly.
 
 ## Polish backlog (after 1.0)
 
