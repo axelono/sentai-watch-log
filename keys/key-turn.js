@@ -11,6 +11,26 @@
   'use strict';
   const VB = { w: 240, h: 545 };
 
+  async function sparkDenziman(face, bolt) {
+    // Bridge the trace ending at (184,108) to the bolt's sloped right edge.
+    face.insertAdjacentHTML('beforeend', `<g aria-hidden="true" pointer-events="none">
+      <path d="M184 108 L174 112 L176 104 L166 110 L167 103 L154 107"
+        fill="none" stroke="#85ddff" stroke-width="6" stroke-linejoin="round"/>
+      <circle cx="154" cy="107" r="5" fill="#f3fdff"/>
+    </g>`);
+    const spark = face.lastElementChild;
+    try {
+      await Promise.all([
+        spark.animate([{opacity: 1}, {opacity: 1, offset: .45}, {opacity: 0}],
+          {duration: 160, fill: 'forwards'}).finished,
+        bolt.animate([{filter: 'brightness(1.7)'}, {filter: 'brightness(.45)', offset: .55}, {filter: 'none'}],
+          {duration: 200}).finished
+      ]);
+    } finally {
+      spark.remove();
+    }
+  }
+
   function mount(holder, id, opts) {
     opts = opts || {};
     const accent = opts.accent || '#ffd96b';
@@ -91,7 +111,7 @@
 
       await turn.finished;
       // seal lights
-      if (cb.onSeal) cb.onSeal();
+      if (id !== 'denziman' && cb.onSeal) cb.onSeal();
       if (seal) seal.animate([{ filter: 'none' }, { filter: `brightness(1.8) drop-shadow(0 0 7px ${accent})` }], { duration: 180, fill: 'forwards' });
       await wait(160);
       // lines charge out of the seal while the enamel floods outward from it
@@ -105,6 +125,10 @@
           { duration: 220, delay: 180 + i * 45 });
       });
       await flood.finished;
+      if (id === 'denziman') {
+        await sparkDenziman(after, layer(after, 'emblem'));
+        if (cb.onSeal) cb.onSeal();
+      }
       if (glint) glint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
       if (sheen) sheen.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 1, transform: 'translateX(300px)' }], { duration: 360, easing: 'ease-in-out' });
     }

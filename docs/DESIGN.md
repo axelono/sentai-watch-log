@@ -60,6 +60,8 @@ Source: `robot/part-install.js` (`SentaiInstall.create({ stage, robot, part, ben
 
 **Later (polish pass, after all 41 keys exist):** give each season's key turn its own theme on top of the shared sequence in `keys/key-turn.js`, designed as one set. Not before 1.0.
 
+**Denziman turn:** A brief blue-white spark crosses the cobalt face from a circuit trace to the lightning bolt. The bolt flickers once, settles gold, and the spine outline lights in the cradle before the shared part flight. Reduced motion shows the settled state.
+
 ### Key art style (current)
 
 Decided by Axel on 2026-12-09; this overrides the horizontal key drawings below wherever they differ.
