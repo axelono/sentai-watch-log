@@ -171,7 +171,8 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
         byId('part').textContent = 'Installing ' + partName(season);
         byId('assembly').hidden = true;
         const turn = SentaiKeyTurn.mount(well, season.id, {accent});
-        const job = SentaiInstall.create({stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), part: n, bench: byId('tray'), accent});
+        const job = SentaiInstall.create({stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), part: n, bench: byId('tray'), accent,
+          flight: SentaiKeyTurn.themes[season.id]?.flight});
         try {
           await installKey(turn, job, slot);
         } catch (error) {

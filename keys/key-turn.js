@@ -11,8 +11,120 @@
   'use strict';
   const VB = { w: 240, h: 545 };
 
+  // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
+  const themes = {
+    denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
+  };
+
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs, parent) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+
+  // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.
+  function electricTrail({ overlay, pieces, stage }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const trails = pieces.map(piece => ({
+      piece, history: [],
+      glow: svgEl('path', { stroke: '#4dcfff', 'stroke-width': 8, opacity: 0.55 }, group),
+      core: svgEl('path', { stroke: '#efffff', 'stroke-width': 2.6 }, group),
+    }));
+    let raf = 0, alive = true;
+    const jag = pts => {
+      if (pts.length < 2) return '';
+      let d = `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+        const j = (Math.random() - 0.5) * Math.min(18, 4 + len * 0.6);
+        d += ` L${((a.x + b.x) / 2 - dy / len * j).toFixed(1)} ${((a.y + b.y) / 2 + dx / len * j).toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+      }
+      return d;
+    };
+    (function frame() {
+      if (!alive) return;
+      const origin = stage.getBoundingClientRect();
+      for (const t of trails) {
+        const r = t.piece.getBoundingClientRect();
+        t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
+        if (t.history.length > 9) t.history.shift();
+        const d = jag(t.history);
+        t.glow.setAttribute('d', d); t.core.setAttribute('d', d);
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished
+        .then(() => group.remove(), () => group.remove());
+    };
+  }
+
+  // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
+  function sparkBurst({ robot, bbox, sides }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' }, robot);
+    const centers = sides.map(side => ({ x: bbox.x + bbox.width * (0.5 + side * 0.25), y: bbox.y + bbox.height / 2 }));
+    const reach = Math.max(26, Math.min(60, Math.max(bbox.width, bbox.height) * 0.45));
+    const parts = [];
+    for (const c of centers) {
+      const flash = svgEl('circle', { cx: c.x, cy: c.y, r: reach * 0.55, fill: '#efffff', stroke: 'none' }, group);
+      flash.style.transformBox = 'fill-box'; flash.style.transformOrigin = 'center';
+      parts.push(flash.animate([{ opacity: 0.9, transform: 'scale(.5)' }, { opacity: 0, transform: 'scale(1.3)' }],
+        { duration: 240, easing: 'ease-out', fill: 'forwards' }));
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + Math.random() * 0.4, r0 = reach * 0.3, r1 = reach * (0.8 + Math.random() * 0.4);
+        const mid = (r0 + r1) / 2, kink = (Math.random() - 0.5) * 0.5;
+        const p = (r, k) => `${(c.x + Math.cos(a + k) * r).toFixed(1)} ${(c.y + Math.sin(a + k) * r).toFixed(1)}`;
+        const d = `M${p(r0, 0)} L${p(mid, kink)} L${p(r1, 0)}`;
+        const spark = svgEl('g', {}, group);
+        svgEl('path', { d, stroke: '#4dcfff', 'stroke-width': 6, opacity: 0.6 }, spark);
+        svgEl('path', { d, stroke: '#efffff', 'stroke-width': 2.2 }, spark);
+        parts.push(spark.animate([{ opacity: 1, strokeDashoffset: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }],
+          { duration: 300 + Math.random() * 120, delay: Math.random() * 60, easing: 'ease-out', fill: 'forwards' }));
+      }
+    }
+    Promise.all(parts.map(a => a.finished)).then(() => group.remove(), () => group.remove());
+  }
+
+  async function sparkDenziman({ rotor, face, layer }) {
+    // A separate face-aligned overlay lets the discharge clear the enamel's clipped edge.
+    const branches = [
+      'M184 108 L172 114 L173 103 L154 107 L192 80 L188 94 L220 68 L216 83 L266 45',
+      'M220 68 L227 45 L236 52 L250 16',
+      'M140 46 L116 29 L118 40 L87 17 L92 26 L54 -12',
+      'M100 164 L70 151 L75 162 L40 144 L44 156 L-24 123',
+      'M40 144 L18 166 L19 155 L-8 177'
+    ];
+    const strokes = branches.map(d => `<g opacity="0">
+      <path d="${d}" stroke="#4dcfff" stroke-width="11"/>
+      <path d="${d}" stroke="#efffff" stroke-width="4"/>
+    </g>`).join('');
+    rotor.insertAdjacentHTML('beforeend', `<svg class="kt-discharge" viewBox="0 0 240 545" aria-hidden="true"
+      fill="none" stroke-linejoin="round" stroke-linecap="round"
+      style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">${strokes}</svg>`);
+    const arc = rotor.lastElementChild;
+    const bolt = layer(face, 'emblem').querySelector('path');
+    const halo = face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 4px #74efff)', offset:.25}, {filter:'none'}], 360);
+    try {
+      await Promise.all([
+        ...Array.from(arc.children, (branch, index) => branch.animate(
+          [{opacity:0}, {opacity:1, offset:.12}, {opacity:1, offset:.52}, {opacity:0}],
+          {duration:270, delay:index * 43}
+        ).finished),
+        bolt.animate([{fill:'#fff'}, {fill:'#fff', offset:.45}, {fill:'#ffcb57'}], 320).finished,
+        halo.finished
+      ]);
+    } finally {
+      arc.remove();
+    }
+  }
+
   function mount(holder, id, opts) {
     opts = opts || {};
+    const afterFlood = themes[id]?.afterFlood;
     const accent = opts.accent || '#ffd96b';
     holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;transform-origin:50% 75%">
       <div class="kt-rotor" style="position:absolute;inset:0;transform-style:preserve-3d">
@@ -91,7 +203,7 @@
 
       await turn.finished;
       // seal lights
-      if (cb.onSeal) cb.onSeal();
+      if (!afterFlood && cb.onSeal) cb.onSeal();
       if (seal) seal.animate([{ filter: 'none' }, { filter: `brightness(1.8) drop-shadow(0 0 7px ${accent})` }], { duration: 180, fill: 'forwards' });
       await wait(160);
       // lines charge out of the seal while the enamel floods outward from it
@@ -105,6 +217,10 @@
           { duration: 220, delay: 180 + i * 45 });
       });
       await flood.finished;
+      if (afterFlood) {
+        await afterFlood({ rotor, face: after, layer, accent });
+        if (cb.onSeal) cb.onSeal();
+      }
       if (glint) glint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
       if (sheen) sheen.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 1, transform: 'translateX(300px)' }], { duration: 360, easing: 'ease-in-out' });
     }
@@ -124,5 +240,5 @@
     return { play, finish, sealPoint, key };
   }
 
-  root.SentaiKeyTurn = { mount };
+  root.SentaiKeyTurn = { mount, themes };
 })(typeof window !== 'undefined' ? window : globalThis);

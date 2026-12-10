@@ -60,6 +60,10 @@ Source: `robot/part-install.js` (`SentaiInstall.create({ stage, robot, part, ben
 
 **Later (polish pass, after all 41 keys exist):** give each season's key turn its own theme on top of the shared sequence in `keys/key-turn.js`, designed as one set. Not before 1.0.
 
+**Denziman turn:** A brief blue-white spark crosses the cobalt face from a circuit trace to the lightning bolt. The bolt flashes white as five staggered blue-white sparks fan across and beyond the rim and a short halo lights the key. The bolt settles gold, and the spine outline lights in the cradle. The spine then flies with a crackling blue-white arc trailing it and lands in a burst of short sparks with a white flash (charged flight, Axel's pick). Reduced motion shows the settled state.
+
+Season themes live in `SentaiKeyTurn.themes[id]`: `afterFlood` runs on the key, and `flight: { trail, land }` is passed to `SentaiInstall.create({ flight })` for the part's trip.
+
 ### Key art style (current)
 
 Decided by Axel on 2026-12-09; this overrides the horizontal key drawings below wherever they differ.

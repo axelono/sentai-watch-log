@@ -2,7 +2,10 @@
 // The workpiece on the workbench is a copy of the robot's own part layer, so the piece on the bench is the
 // piece that lands. The real part stays hidden until the copy lands exactly on top of it.
 //
-//   const job = SentaiInstall.create({ stage, robot, part, bench, accent });
+//   const job = SentaiInstall.create({ stage, robot, part, bench, accent, flight });
+//   flight (optional, a season theme): { trail(ctx) -> stop(), land(ctx) }. trail runs during the arc with
+//   ctx { overlay, pieces, stage, accent } (overlay is in stage pixels; pieces are the flying groups);
+//   land runs at contact with ctx { robot, part, bbox, sides, accent } in robot units.
 //   job.outline()            // thin era-colour outline at the landing point
 //   await job.fly(fromPt)    // glint from the key's seal, lift, arc, split left/right, snap (about 1 s)
 //   job.done()               // final state without motion (reduced motion, or skip)
@@ -161,7 +164,13 @@
         f.push({ transform: at(0, 0, 1, 0, side), offset: 1 });
         return f;
       };
-      await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side), { duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+      const stopTrail = o.flight && o.flight.trail
+        ? o.flight.trail({ overlay, pieces: pieces.map(pc => pc.wrap), stage: o.stage, accent: o.accent }) : null;
+      try {
+        await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side), { duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+      } finally {
+        if (stopTrail) stopTrail();
+      }
       // 3. contact: the real part takes over, the outline goes, one flash
       land(true);
       flying = false;
@@ -186,6 +195,7 @@
             .finally(() => { if (!impacts.childElementCount) impacts.remove(); });
         }
         partG.animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: 260, easing: 'ease-out' });
+        if (o.flight && o.flight.land) o.flight.land({ robot: o.robot, part: partG, bbox, sides: pieces.map(pc => pc.side), accent: o.accent });
       }
     }
 
