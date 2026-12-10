@@ -158,12 +158,21 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   }
 
-  async function playInstallations() {
-    if (!pending.length) return;
+  // Plays the key turn and part install for each season in list. preview: a replay or a ?preview= link,
+  // which changes nothing: the rack slot and the robot go back to their real state once the landing ends.
+  async function playInstallations(list = pending, {preview = false} = {}) {
+    if (!list.length || rack.inert) return;
     rack.inert = byId('log-next').inert = true;
+    byId('panel').hidden = true;
     try {
-      for (const season of pending) {
+      for (const season of list) {
         const slot = slotOf(season);
+        const realKey = slot.firstElementChild.innerHTML;
+        const realLabel = slot.querySelector('small').textContent;
+        if (preview) {
+          slot.firstElementChild.innerHTML = SentaiKeys.renderKey(season.id, 'empty');
+          slot.querySelector('small').textContent = 'Installing…';
+        }
         centerSlot(slot);
         const n = number(season);
         scene([...installed, n]);
@@ -183,12 +192,18 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
           job.destroy();
           well.style.clipPath = '';
         }
-        installed.add(n);
-        rememberInstalled(completed.filter(s => installed.has(number(s))));
+        if (!preview) {
+          installed.add(n);
+          rememberInstalled(completed.filter(s => installed.has(number(s))));
+        }
         slot.firstElementChild.innerHTML = SentaiKeys.renderKey(season.id, 'after');
         slot.querySelector('small').textContent = labels.done;
         well.replaceChildren();
         await job.landingFinished;
+        if (preview) {
+          slot.firstElementChild.innerHTML = realKey;
+          slot.querySelector('small').textContent = realLabel;
+        }
       }
     } finally {
       rack.inert = byId('log-next').inert = false;
@@ -207,6 +222,12 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     details.replaceChildren(element('h3', season.title), element('p', [season.year, season.era, labels[season.status]].join(' · ')),
       element('p', episodeText(season)));
     details.append(element('p', 'Robot part · ' + partName(season)));
+    // Every season can show its key turn and part install: a replay once installed, a preview before.
+    const replay = element('button', installed.has(number(season)) ? 'Replay install' : 'Preview install');
+    replay.type = 'button';
+    replay.className = 'replay';
+    replay.onclick = () => playInstallations([season], {preview: true}).then(() => slotOf(season).focus({preventScroll: true}));
+    details.append(replay);
     const rank = rankings.indexOf(season.id);
     if (rank >= 0) details.append(element('p', 'Rank #' + (rank + 1)));
     if (season.rating != null) details.append(element('p', 'Rating · ' + season.rating));
@@ -257,7 +278,9 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
   centerSlot(slotOf(selected));
   showBench();
   byId('lamp').classList.toggle('lit', installed.size > 0);
-  return playInstallations();
+  // ?preview=<season id> plays that season's install on the real HQ once, after any real ones.
+  const preview = seasons.find(s => s.id === previewId);
+  return playInstallations().then(() => preview && playInstallations([preview], {preview: true}));
 }
 
 // Logging: the button opens a pre-filled GitHub issue; .github/workflows/log-from-issue.yml applies it
@@ -293,11 +316,14 @@ function showLogButton(seasons, specials, current) {
   button.hidden = false;
 }
 
-const dataFile = new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json';
+const params = new URLSearchParams(location.search);
+const dataFile = params.has('sample') ? 'data/sample.json' : 'data/sentai.json';
+const previewId = params.get('preview');
 if (dataFile === 'data/sample.json') {
   document.title = 'SAMPLE · ' + document.title;
   document.querySelector('header span').textContent = 'Sample data · not real progress';
 }
+if (previewId) document.querySelector('header span').textContent += ' · Install preview';
 fetch(dataFile).then(response => {
   if (!response.ok) throw new Error('Watch log unavailable');
   return response.json();
