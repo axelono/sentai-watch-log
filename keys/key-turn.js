@@ -16,7 +16,7 @@
     bioman: { charge: bioInfusion, flight: { cue: chestHeartbeat, trail: helixTrail, land: bioLanding } },
     dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
-    sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
+    sunvulcan: { charge: sunriseClick, flight: { trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } }
   };
 
@@ -847,7 +847,102 @@
 
   // Sun Vulcan: on contact a solar flare bursts from the part: two waves of uneven, flickering white-hot rays
   // reaching past the robot, a hot ring, a lens-flare streak across the bay and a brief warm flash over it.
+  // Sun Vulcan's build-up to the flare. As the part flies: the bay sinks to dusk, the part trails fire that heats
+  // from deep red to white-hot, heat haze rises through the bay, and thin rays are drawn in from the bay's edges
+  // to the landing point. The dusk is handed to the flare, which burns it away.
+  let pendingDusk = null;
+  function sunApproach({ overlay, pieces, stage, robot, bbox, duration }) {
+    const { bay, vb } = bayBox(robot);
+    const lx = bbox.x + bbox.width / 2, ly = bbox.y + bbox.height / 2;
+    // bay-wide, behind the robot: dusk, haze and gathering rays
+    const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.insertBefore(room, robot);
+    const dusk = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#0b1030' }, room);
+    dusk.animate([{ opacity: 0 }, { opacity: 0.78 }], { duration: duration * 0.85, easing: 'ease-in', fill: 'forwards' });
+    const haze = svgEl('g', { stroke: '#ffd9a0', 'stroke-width': 2, 'stroke-linecap': 'round' }, room);
+    const bands = Array.from({ length: 9 }, (_, i) => ({ el: svgEl('path', { opacity: 0 }, haze), y: vb.y + vb.height * (0.25 + i * 0.085), ph: Math.random() * 6 }));
+    const rays = svgEl('g', { stroke: '#ffe7a8', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, room);
+    const sources = Array.from({ length: 14 }, (_, i) => {
+      const a = (i / 14) * Math.PI * 2 + 0.2, r = Math.max(vb.width, vb.height);
+      return { x: lx + Math.cos(a) * r, y: ly + Math.sin(a) * r, el: svgEl('path', { opacity: 0 }, rays) };
+    });
+    // the fire trail in stage pixels, in front of everything
+    const fire = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(fire, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const trails = pieces.map(piece => ({
+      piece, history: [],
+      outer: svgEl('path', { 'stroke-width': 14, opacity: 0.45 }, fire),
+      inner: svgEl('path', { 'stroke-width': 5 }, fire),
+    }));
+    const embers = svgEl('g', {}, fire);
+    const heat = t => t < 0.5 ? mix('#8a1b0b', '#ff7a1a', t / 0.5) : mix('#ff7a1a', '#fff3c0', (t - 0.5) / 0.5);
+    const start = performance.now();
+    let raf = 0, alive = true;
+    (function frame(stamp) {
+      if (!alive) return;
+      const now = stamp || performance.now();
+      const t = Math.min(1, (now - start) / duration), o = stage.getBoundingClientRect();
+      for (const tr of trails) {
+        const r = tr.piece.getBoundingClientRect();
+        const p = { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 };
+        tr.history.push(p);
+        if (tr.history.length > 16) tr.history.shift();
+        const d = tr.history.map((q, k) => (k ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join(' ');
+        tr.outer.setAttribute('d', d); tr.inner.setAttribute('d', d);
+        tr.outer.setAttribute('stroke', heat(Math.max(0, t - 0.15))); tr.inner.setAttribute('stroke', heat(Math.min(1, t + 0.2)));
+        if (Math.random() < 0.6) {
+          const e = svgEl('circle', { cx: p.x, cy: p.y, r: 1.5 + Math.random() * 2.5, fill: heat(t) }, embers);
+          e.animate([{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 30}px, ${10 + Math.random() * 30}px)` }],
+            { duration: 450, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+        }
+      }
+      // haze strengthens as the part approaches
+      bands.forEach(b => {
+        let d = '';
+        for (let k = 0; k <= 24; k++) {
+          const x = vb.x + vb.width * k / 24;
+          const y = b.y - t * 40 + Math.sin(k * 0.9 + b.ph + now / 90) * (2 + t * 6);
+          d += (k ? ' L' : 'M') + x.toFixed(0) + ' ' + y.toFixed(1);
+        }
+        b.el.setAttribute('d', d); b.el.setAttribute('opacity', (t * 0.22).toFixed(2));
+      });
+      // rays gather in the second half, closing on the landing point
+      const g = Math.max(0, (t - 0.35) / 0.65);
+      sources.forEach((s, i) => {
+        const near = 1 - g, sx = lx + (s.x - lx) * Math.min(1, near + 0.35), sy = ly + (s.y - ly) * Math.min(1, near + 0.35);
+        const ex = lx + (s.x - lx) * near * 0.35, ey = ly + (s.y - ly) * near * 0.35;
+        s.el.setAttribute('d', `M${sx.toFixed(0)} ${sy.toFixed(0)} L${ex.toFixed(0)} ${ey.toFixed(0)}`);
+        s.el.setAttribute('opacity', (g * 0.8).toFixed(2));
+      });
+      raf = requestAnimationFrame(frame);
+    })();
+    const handoff = { room, dusk, claimed: false };
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      fire.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished.then(() => fire.remove(), () => fire.remove());
+      haze.remove(); rays.remove();
+      pendingDusk = handoff;
+      setTimeout(() => {
+        if (handoff.claimed) return;
+        if (pendingDusk === handoff) pendingDusk = null;
+        room.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => room.remove(), () => room.remove());
+      }, 120);
+    };
+  }
+  function mix(a, b, t) {
+    const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+    return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, '0')).join('');
+  }
+
   function solarFlare({ robot, bbox }) {
+    // the flare burns the dusk away
+    const dusk = pendingDusk; pendingDusk = null;
+    let duskDone = null;
+    if (dusk && !dusk.claimed) {
+      dusk.claimed = true;
+      duskDone = dusk.room.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' }).finished
+        .then(() => dusk.room.remove(), () => dusk.room.remove());
+    }
     const bay = robot.ownerSVGElement || robot; // the robot sits at x 0..400 in the bay's own units
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
@@ -902,7 +997,7 @@
         ], { duration, delay: delay + Math.random() * 40, easing: 'ease-out', fill: 'both' }));
       }
     });
-    return Promise.allSettled(anims.map(x => x.finished)).then(() => group.remove());
+    return Promise.allSettled([...anims.map(x => x.finished), duskDone]).then(() => group.remove());
   }
 
   // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.
