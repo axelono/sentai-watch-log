@@ -959,7 +959,7 @@
   // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
   function sparkBurst(ctx) {
     // Return when every layer has finished, so the HQ waits before redrawing the robot.
-    return Promise.allSettled([lightningStrike(ctx), residualCrackle(ctx), sparkRing(ctx), circuitBay(ctx), blackoutReboot(ctx)]);
+    return Promise.allSettled([lightningStrike(ctx), residualCrackle(ctx), sparkRing(ctx), blackoutReboot(ctx), circuitBay(ctx)]);
   }
 
   // Bay geometry shared by the bay-wide effects.
@@ -989,17 +989,17 @@
         d += ` L${x.toFixed(0)} ${y.toFixed(0)}`;
         horizontal = !horizontal;
       }
-      const delay = 60 + Math.random() * 120;
+      const delay = 260 + Math.random() * 160;
       const glow = svgEl('path', { d, stroke: '#2fbfff', 'stroke-width': 7, opacity: 0.4, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, room);
       const core = svgEl('path', { d, stroke: '#dff8ff', 'stroke-width': 2.2, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, room);
-      for (const p of [glow, core]) anims.push(p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 460, delay, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' }));
+      for (const p of [glow, core]) anims.push(p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 560, delay, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' }));
       const node = svgEl('circle', { cx: x, cy: y, r: 5, fill: '#efffff', stroke: '#2fbfff', 'stroke-width': 3 }, room);
       node.style.transformBox = 'fill-box'; node.style.transformOrigin = 'center';
       anims.push(node.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.6)', offset: 0.5 }, { opacity: 1, transform: 'scale(1)' }],
-        { duration: 220, delay: delay + 440, fill: 'both' }));
+        { duration: 220, delay: delay + 540, fill: 'both' }));
     }
-    // the board stays lit until the blackout swallows it
-    anims.push(room.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1150, fill: 'forwards' }));
+    // the board glows in the dark and fades as the lights come back on
+    anims.push(room.animate([{ opacity: 1 }, { opacity: 1, offset: 0.72 }, { opacity: 0 }], { duration: 1650, fill: 'forwards' }));
     return Promise.allSettled(anims.map(a => a.finished)).then(() => room.remove());
   }
 
@@ -1010,12 +1010,12 @@
     const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
     bay.insertBefore(room, robot);
     const dark = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#01040a', opacity: 0 }, room);
-    const start = 820, hold = 300;
+    const start = 120, hold = 980; // dark almost at once; the circuit spreads in the dark; then the reboot
     const anims = [dark.animate([
-      { opacity: 0, easing: 'steps(1, end)' }, { opacity: 0.9, offset: 0.02, easing: 'steps(1, end)' }, { opacity: 0.9, offset: 0.3, easing: 'steps(1, end)' },
-      { opacity: 0.62, offset: 0.45, easing: 'steps(1, end)' }, { opacity: 0.8, offset: 0.5, easing: 'steps(1, end)' }, { opacity: 0.35, offset: 0.66, easing: 'steps(1, end)' },
-      { opacity: 0.5, offset: 0.7, easing: 'steps(1, end)' }, { opacity: 0.12, offset: 0.85, easing: 'steps(1, end)' }, { opacity: 0, easing: 'steps(1, end)' },
-    ], { duration: 1000, delay: start, fill: 'both' })];
+      { opacity: 0, easing: 'steps(1, end)' }, { opacity: 0.9, offset: 0.01, easing: 'steps(1, end)' }, { opacity: 0.9, offset: 0.58, easing: 'steps(1, end)' },
+      { opacity: 0.62, offset: 0.66, easing: 'steps(1, end)' }, { opacity: 0.8, offset: 0.7, easing: 'steps(1, end)' }, { opacity: 0.35, offset: 0.8, easing: 'steps(1, end)' },
+      { opacity: 0.5, offset: 0.83, easing: 'steps(1, end)' }, { opacity: 0.12, offset: 0.92, easing: 'steps(1, end)' }, { opacity: 0, easing: 'steps(1, end)' },
+    ], { duration: 1700, delay: start, fill: 'both' })];
     // the ceiling light banks, in the same places as the bay's own lights
     const xs = [120, 280];
     for (let x = 120 - 220; x - 30 > vb.x; x -= 220) xs.push(x);
