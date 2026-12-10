@@ -5,8 +5,9 @@
 //   const job = SentaiInstall.create({ stage, robot, part, bench, accent, flight });
 //   flight (optional, a season theme): { cue(ctx), trail(ctx) -> stop(), land(ctx) }. cue runs before the
 //   part lifts, with the landing ctx below, and the lift waits for it. zigzag (pixels) makes the part travel a
-//   jagged lightning path, snapping from point to point, instead of a smooth arc. trail runs during the arc with
-//   ctx { overlay, pieces, stage, accent } (overlay is in stage pixels; pieces are the flying groups);
+//   jagged lightning path, snapping from point to point, instead of a smooth arc. duration (ms) slows the flight. trail runs during the arc with
+//   ctx { overlay, pieces, stage, accent, robot, bbox, duration } (overlay is in stage pixels; pieces are the flying groups;
+//   robot and bbox give the landing point in robot units, for bay-wide build-ups);
 //   land runs at contact with ctx { robot, part, bbox, sides, accent } in robot units.
 //   job.outline()            // thin era-colour outline at the landing point
 //   await job.fly(fromPt)    // glint from the key's seal, lift, arc, split left/right, snap (about 1 s)
@@ -155,6 +156,8 @@
         {strokeDashoffset: '-1', opacity: 0},
       ], {duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards'});
       const zig = o.flight && o.flight.zigzag ? o.flight.zigzag : 0;
+      // a theme may slow its flight down (flight.duration, in ms) to let its art be seen
+      const flightMs = (o.flight && o.flight.duration) || (zig ? 760 : 700);
       const frames = side => {
         const f = [];
         for (let i = 0; i <= 10; i++) {
@@ -175,11 +178,11 @@
         return f;
       };
       const stopTrail = o.flight && o.flight.trail
-        ? o.flight.trail({ overlay, pieces: pieces.map(pc => pc.wrap), stage: o.stage, accent: o.accent }) : null;
+        ? o.flight.trail({ overlay, pieces: pieces.map(pc => pc.wrap), stage: o.stage, accent: o.accent, robot: o.robot, bbox, duration: flightMs }) : null;
       try {
         await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side), zig
-          ? { duration: 760, easing: 'steps(22, end)', fill: 'forwards' } // snapping, like current jumping
-          : { duration: 700, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+          ? { duration: flightMs, easing: 'steps(22, end)', fill: 'forwards' } // snapping, like current jumping
+          : { duration: flightMs, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
       } finally {
         if (stopTrail) stopTrail();
       }

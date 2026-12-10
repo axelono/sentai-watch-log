@@ -16,7 +16,7 @@
     bioman: { charge: bioInfusion, flight: { cue: chestHeartbeat, trail: helixTrail, land: bioLanding } },
     dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
-    sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
+    sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } }
   };
 
@@ -573,55 +573,155 @@
     }
   }
 
+  // Sun Vulcan's click (Axel, 2026-12-10: all four ideas, slower). A sun rises from below the window and sinks
+  // into the key; three beats, one per domain (sky, sea, land), each light a quartet of rays and send a heat
+  // shimmer across the workbench; an eclipse slides over the key's sun (corona, then the diamond ring); the
+  // rays burst out past the rim.
+  const SV_DOMAINS = [['#6ec6ff', 'sky'], ['#2bb5a8', 'sea'], ['#e0a63a', 'land']];
   async function sunriseClick({ rotor, face, layer }) {
     const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
     overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const page = pageLayer();
     const animations = [];
+    const box = rotor.getBoundingClientRect();
+    const keyPx = (x, y) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
     function ignite(source, attrs, delay) {
       const light = source.cloneNode(false);
       for (const [key, value] of Object.entries(attrs)) light.setAttribute(key, value);
       light.removeAttribute('style');
       overlay.append(light);
-      animations.push(light.animate([{opacity:0}, {opacity:1}], {delay, duration:55, fill:'both'}));
+      animations.push(light.animate([{opacity:0}, {opacity:1}], {delay, duration:90, fill:'both'}));
       return light;
     }
     try {
-      const rays = layer(face, 'lines').children;
+      // 1. Sunrise from below the window, sinking into the key's sun (screen pixels).
+      if (page) await risingSun(page, keyPx(120, 146), box.width * 28 / 240);
+      // 2. Three beats, one per domain.
+      const rays = layer(face, 'lines').children, lit = [];
+      const BEAT = 320;
       Array.from(layer(face, 'marks').children).forEach((mark, beat) => {
-        const delay = beat * 145;
-        ignite(mark, {fill:'#fff4ae', stroke:'#ffbf38', 'stroke-width':4}, delay);
+        const [colour] = SV_DOMAINS[beat % 3], delay = beat * BEAT;
+        ignite(mark, {fill:'#fff4ae', stroke:colour, 'stroke-width':5}, delay);
         for (let step = 0; step < 4; step++) {
           // The artwork starts at three o'clock. Begin the first quartet at noon.
           const ray = rays[(9 + beat * 4 + step) % 12];
-          const litRay = ignite(ray, {stroke:'#ffdf67', 'stroke-width':9, 'stroke-linecap':'round'}, delay + step * 23);
-          // The lit strokes radiate from the emblem. Scaling about its center carries
-          // the same twelve rays through the rim once the last quartet has caught.
+          const litRay = ignite(ray, {stroke:colour, 'stroke-width':9, 'stroke-linecap':'round'}, delay + step * 45);
           litRay.style.transformBox = 'view-box';
           litRay.style.transformOrigin = '120px 146px';
-          animations.push(litRay.animate([
-            {transform:'scale(1)', opacity:1},
-            {transform:'scale(2.5)', opacity:1, offset:.38},
-            {transform:'scale(4.6)', opacity:0}
-          ], {delay:420, duration:300, easing:'ease-out', fill:'forwards'}));
+          lit.push(litRay);
         }
+        if (page) setTimeout(() => shimmerWave(page, keyPx(120, 146), box, colour), delay);
       });
-      // Sample the triangle at progressively higher cross-sections so the crest narrows at the tip.
-      // A thick, glowing band so the sunrise still reads on the 40 px workbench key; the bow glows as it passes.
-      const band = svgEl('path', { d:'M-1 0 Q0 -.32 1 0 Q0 -.12 -1 .16 Z', fill:'#fff1a0' }, overlay);
-      band.style.filter = 'drop-shadow(0 0 7px #ffc93c)';
-      animations.push(band.animate([
-        {transform:'translate(120px,238px) scale(101,80)', opacity:0},
-        {transform:'translate(120px,190px) scale(82,80)', opacity:1, offset:.22},
-        {transform:'translate(120px,30px) scale(22,70)', opacity:1, offset:.84},
-        {transform:'translate(120px,-6px) scale(26,64)', opacity:0}
-      ], {delay:310, duration:360, fill:'both'}));
-      animations.push(face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 6px #ffc93c) brightness(1.15)', offset:.5}, {filter:'none'}],
-        {delay:310, duration:420}));
+      await new Promise(r => setTimeout(r, BEAT * 3));
+      // 3. Eclipse: the rays fuse to gold, a dark disc slides over the sun, the corona blazes, then the diamond ring.
+      lit.forEach(r => animations.push(r.animate([{stroke:r.getAttribute('stroke')}, {stroke:'#ffdf67'}], {duration:260, fill:'forwards'})));
+      const corona = svgEl('circle', {cx:120, cy:146, r:33, fill:'none', stroke:'#ffe28a', 'stroke-width':7}, overlay);
+      corona.style.filter = 'drop-shadow(0 0 8px #ffb52e)';
+      const disc = svgEl('circle', {cx:120, cy:146, r:29, fill:'#1a0f08'}, overlay);
+      const eclipse = 420, hold = 260;
+      animations.push(disc.animate([{transform:'translate(80px, -18px)', opacity:0}, {transform:'translate(40px, -9px)', opacity:1, offset:.3}, {transform:'translate(0px, 0px)', opacity:1}],
+        {duration:eclipse, easing:'ease-out', fill:'forwards'}));
+      animations.push(corona.animate([{opacity:0}, {opacity:0, offset:.6}, {opacity:1, offset:.75}, {opacity:.7, offset:.85}, {opacity:1}],
+        {duration:eclipse + hold, fill:'forwards'}));
+      // On the live HQ the key is small, so the corona and the diamond ring are also drawn at page scale.
+      const [sx, sy] = keyPx(120, 146), keyR = box.width * 28 / 240;
+      let pageCorona = null;
+      if (page) {
+        pageCorona = svgEl('circle', {cx:sx, cy:sy, r:Math.max(16, keyR * 1.5), fill:'none', stroke:'#ffe28a', 'stroke-width':4}, page);
+        pageCorona.style.filter = 'drop-shadow(0 0 10px #ffb52e)';
+        animations.push(pageCorona.animate([{opacity:0}, {opacity:0, offset:.6}, {opacity:1, offset:.75}, {opacity:.6, offset:.85}, {opacity:1}],
+          {duration:eclipse + hold, fill:'forwards'}));
+      }
+      await new Promise(r => setTimeout(r, eclipse + hold));
+      if (page) {
+        const flare = Math.max(40, Math.min(innerWidth, innerHeight) * 0.14), dx = sx + Math.max(10, keyR * 0.9), dy = sy - Math.max(10, keyR * 0.9);
+        const big = svgEl('g', {}, page);
+        svgEl('circle', {cx:dx, cy:dy, r:flare * 0.12, fill:'#ffffff'}, big).style.filter = 'drop-shadow(0 0 14px #fff3b0)';
+        svgEl('path', {d:`M${dx} ${dy - flare} L${dx + flare * 0.06} ${dy - flare * 0.06} L${dx + flare} ${dy} L${dx + flare * 0.06} ${dy + flare * 0.06} L${dx} ${dy + flare} L${dx - flare * 0.06} ${dy + flare * 0.06} L${dx - flare} ${dy} L${dx - flare * 0.06} ${dy - flare * 0.06} Z`, fill:'#fffbe0'}, big);
+        big.style.transformBox = 'view-box'; big.style.transformOrigin = `${dx}px ${dy}px`;
+        animations.push(big.animate([{opacity:0, transform:'scale(.2)'}, {opacity:1, transform:'scale(1)', offset:.35}, {opacity:0, transform:'scale(1.3)'}],
+          {duration:420, easing:'ease-out', fill:'forwards'}));
+      }
+      // the diamond ring: one blinding point on the rim, with a four-point flare
+      const diamond = svgEl('g', {}, overlay);
+      svgEl('circle', {cx:141, cy:126, r:9, fill:'#ffffff'}, diamond).style.filter = 'drop-shadow(0 0 10px #fff3b0)';
+      svgEl('path', {d:'M141 76 L144 123 L191 126 L144 129 L141 176 L138 129 L91 126 L138 123 Z', fill:'#fffbe0'}, diamond);
+      diamond.style.transformBox = 'view-box'; diamond.style.transformOrigin = '141px 126px';
+      await diamond.animate([{opacity:0, transform:'scale(.3)'}, {opacity:1, transform:'scale(1)', offset:.35}, {opacity:0, transform:'scale(1.4)'}],
+        {duration:320, easing:'ease-out', fill:'forwards'}).finished;
+      // 4. The burst: the disc slides off and the twelve rays shoot out through the rim.
+      animations.push(disc.animate([{opacity:1}, {opacity:0, transform:'translate(-50px, 12px)'}], {duration:200, fill:'forwards'}));
+      animations.push(corona.animate([{opacity:1, transform:'scale(1)'}, {opacity:0, transform:'scale(2.2)'}], {duration:360, fill:'forwards'}));
+      if (pageCorona) {
+        pageCorona.style.transformBox = 'fill-box'; pageCorona.style.transformOrigin = 'center';
+        animations.push(pageCorona.animate([{opacity:1, transform:'scale(1)'}, {opacity:0, transform:'scale(3)'}], {duration:420, fill:'forwards'}));
+      }
+      corona.style.transformBox = 'fill-box'; corona.style.transformOrigin = 'center';
+      lit.forEach(r => animations.push(r.animate([
+        {transform:'scale(1)', opacity:1}, {transform:'scale(2.5)', opacity:1, offset:.38}, {transform:'scale(4.6)', opacity:0}
+      ], {duration:420, easing:'ease-out', fill:'forwards'})));
+      animations.push(face.animate([{filter:'none'}, {filter:'drop-shadow(0 0 8px #ffc93c) brightness(1.2)', offset:.4}, {filter:'none'}], {duration:520}));
       await Promise.all(animations.map(animation => animation.finished));
     } finally {
       overlay.remove();
+      if (page) page.remove();
     }
   }
+
+  // Sun Vulcan: a sun rises from below the window, climbs in an arc and sinks into the key (screen pixels).
+  function risingSun(page, [kx, ky], keyR) {
+    const vw = innerWidth, vh = innerHeight;
+    const R0 = Math.max(40, Math.min(vw, vh) * 0.13), r1 = Math.max(4, keyR);
+    const sx = Math.max(R0, Math.min(vw - R0, kx - vw * 0.25)), sy = vh + R0 * 1.4;
+    const cx = (sx + kx) / 2 - vw * 0.05, cy = Math.min(sy, ky) - vh * 0.3;
+    const sun = svgEl('g', {}, page);
+    const halo = svgEl('circle', {r:1, fill:'#ffb52e', opacity:.35}, sun);
+    halo.style.filter = 'blur(10px)';
+    const body = svgEl('circle', {r:1, fill:'#ffd45a', stroke:'#fff3b0', 'stroke-width':3}, sun);
+    const rays = svgEl('g', {stroke:'#ffd45a', 'stroke-linecap':'round'}, sun);
+    for (let i = 0; i < 12; i++) svgEl('line', {x1:0, y1:0, x2:0, y2:0, 'data-a':i * Math.PI / 6}, rays);
+    const lines = Array.from(rays.children);
+    const duration = 1300, start = performance.now();
+    return new Promise(resolve => {
+      (function frame(stamp) {
+        const now = stamp || performance.now(), t = Math.min(1, (now - start) / duration), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const u = 1 - e, x = u * u * sx + 2 * u * e * cx + e * e * kx, y = u * u * sy + 2 * u * e * cy + e * e * ky;
+        const R = R0 + (r1 - R0) * Math.pow(e, 1.6);
+        sun.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+        halo.setAttribute('r', (R * 1.8).toFixed(1)); body.setAttribute('r', R.toFixed(1));
+        rays.setAttribute('stroke-width', Math.max(1.5, R * 0.12).toFixed(1));
+        const spin = now / 900;
+        lines.forEach(l => {
+          const a = +l.dataset.a + spin, r0 = R * 1.25, rr = R * (1.7 + 0.15 * Math.sin(now / 120 + +l.dataset.a * 3));
+          l.setAttribute('x1', (Math.cos(a) * r0).toFixed(1)); l.setAttribute('y1', (Math.sin(a) * r0).toFixed(1));
+          l.setAttribute('x2', (Math.cos(a) * rr).toFixed(1)); l.setAttribute('y2', (Math.sin(a) * rr).toFixed(1));
+        });
+        if (t < 1) requestAnimationFrame(frame);
+        else {
+          sun.animate([{opacity:1}, {opacity:0}], {duration:180, fill:'forwards'}).finished.then(() => sun.remove(), () => sun.remove());
+          resolve();
+        }
+      })();
+    });
+  }
+
+  // Sun Vulcan: a band of heat shimmer in a domain colour ripples out across the workbench from the key.
+  function shimmerWave(page, [kx, ky], box, colour) {
+    const w = Math.max(160, box.width * 5);
+    const g = svgEl('g', {fill:'none', stroke:colour, 'stroke-linecap':'round'}, page);
+    for (let k = 0; k < 3; k++) {
+      let d = '';
+      for (let i = 0; i <= 30; i++) {
+        const a = i / 30 * Math.PI * 2, wob = Math.sin(a * 6 + k) * 3;
+        d += (i ? ' L' : 'M') + (kx + Math.cos(a) * (w / 2 + wob)).toFixed(1) + ' ' + (ky + Math.sin(a) * (w / 5 + wob)).toFixed(1);
+      }
+      svgEl('path', {d, 'stroke-width':3 - k * 0.8, opacity:.7 - k * .2}, g);
+    }
+    g.style.transformBox = 'view-box'; g.style.transformOrigin = `${kx}px ${ky}px`;
+    g.animate([{opacity:0, transform:'scale(.15)'}, {opacity:.9, transform:'scale(.5)', offset:.25}, {opacity:0, transform:'scale(1.2)'}],
+      {duration:620, easing:'ease-out', fill:'forwards'}).finished.then(() => g.remove(), () => g.remove());
+  }
+
 
   // Goggle-V's click takes its time: a ribbon routine shouldn't be rushed.
   const GV_SLOW = 1.7;
@@ -847,7 +947,102 @@
 
   // Sun Vulcan: on contact a solar flare bursts from the part: two waves of uneven, flickering white-hot rays
   // reaching past the robot, a hot ring, a lens-flare streak across the bay and a brief warm flash over it.
+  // Sun Vulcan's build-up to the flare. As the part flies: the bay sinks to dusk, the part trails fire that heats
+  // from deep red to white-hot, heat haze rises through the bay, and thin rays are drawn in from the bay's edges
+  // to the landing point. The dusk is handed to the flare, which burns it away.
+  let pendingDusk = null;
+  function sunApproach({ overlay, pieces, stage, robot, bbox, duration }) {
+    const { bay, vb } = bayBox(robot);
+    const lx = bbox.x + bbox.width / 2, ly = bbox.y + bbox.height / 2;
+    // bay-wide, behind the robot: dusk, haze and gathering rays
+    const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.insertBefore(room, robot);
+    const dusk = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#0b1030' }, room);
+    dusk.animate([{ opacity: 0 }, { opacity: 0.78 }], { duration: duration * 0.85, easing: 'ease-in', fill: 'forwards' });
+    const haze = svgEl('g', { stroke: '#ffd9a0', 'stroke-width': 2, 'stroke-linecap': 'round' }, room);
+    const bands = Array.from({ length: 9 }, (_, i) => ({ el: svgEl('path', { opacity: 0 }, haze), y: vb.y + vb.height * (0.25 + i * 0.085), ph: Math.random() * 6 }));
+    const rays = svgEl('g', { stroke: '#ffe7a8', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, room);
+    const sources = Array.from({ length: 14 }, (_, i) => {
+      const a = (i / 14) * Math.PI * 2 + 0.2, r = Math.max(vb.width, vb.height);
+      return { x: lx + Math.cos(a) * r, y: ly + Math.sin(a) * r, el: svgEl('path', { opacity: 0 }, rays) };
+    });
+    // the fire trail in stage pixels, in front of everything
+    const fire = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(fire, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const trails = pieces.map(piece => ({
+      piece, history: [],
+      outer: svgEl('path', { 'stroke-width': 14, opacity: 0.45 }, fire),
+      inner: svgEl('path', { 'stroke-width': 5 }, fire),
+    }));
+    const embers = svgEl('g', {}, fire);
+    const heat = t => t < 0.5 ? mix('#8a1b0b', '#ff7a1a', t / 0.5) : mix('#ff7a1a', '#fff3c0', (t - 0.5) / 0.5);
+    const start = performance.now();
+    let raf = 0, alive = true;
+    (function frame(stamp) {
+      if (!alive) return;
+      const now = stamp || performance.now();
+      const t = Math.min(1, (now - start) / duration), o = stage.getBoundingClientRect();
+      for (const tr of trails) {
+        const r = tr.piece.getBoundingClientRect();
+        const p = { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 };
+        tr.history.push(p);
+        if (tr.history.length > 16) tr.history.shift();
+        const d = tr.history.map((q, k) => (k ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join(' ');
+        tr.outer.setAttribute('d', d); tr.inner.setAttribute('d', d);
+        tr.outer.setAttribute('stroke', heat(Math.max(0, t - 0.15))); tr.inner.setAttribute('stroke', heat(Math.min(1, t + 0.2)));
+        if (Math.random() < 0.6) {
+          const e = svgEl('circle', { cx: p.x, cy: p.y, r: 1.5 + Math.random() * 2.5, fill: heat(t) }, embers);
+          e.animate([{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 30}px, ${10 + Math.random() * 30}px)` }],
+            { duration: 450, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+        }
+      }
+      // haze strengthens as the part approaches
+      bands.forEach(b => {
+        let d = '';
+        for (let k = 0; k <= 24; k++) {
+          const x = vb.x + vb.width * k / 24;
+          const y = b.y - t * 40 + Math.sin(k * 0.9 + b.ph + now / 90) * (2 + t * 6);
+          d += (k ? ' L' : 'M') + x.toFixed(0) + ' ' + y.toFixed(1);
+        }
+        b.el.setAttribute('d', d); b.el.setAttribute('opacity', (t * 0.22).toFixed(2));
+      });
+      // rays gather in the second half, closing on the landing point
+      const g = Math.max(0, (t - 0.35) / 0.65);
+      sources.forEach((s, i) => {
+        const near = 1 - g, sx = lx + (s.x - lx) * Math.min(1, near + 0.35), sy = ly + (s.y - ly) * Math.min(1, near + 0.35);
+        const ex = lx + (s.x - lx) * near * 0.35, ey = ly + (s.y - ly) * near * 0.35;
+        s.el.setAttribute('d', `M${sx.toFixed(0)} ${sy.toFixed(0)} L${ex.toFixed(0)} ${ey.toFixed(0)}`);
+        s.el.setAttribute('opacity', (g * 0.8).toFixed(2));
+      });
+      raf = requestAnimationFrame(frame);
+    })();
+    const handoff = { room, dusk, claimed: false };
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      fire.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished.then(() => fire.remove(), () => fire.remove());
+      haze.remove(); rays.remove();
+      pendingDusk = handoff;
+      setTimeout(() => {
+        if (handoff.claimed) return;
+        if (pendingDusk === handoff) pendingDusk = null;
+        room.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => room.remove(), () => room.remove());
+      }, 120);
+    };
+  }
+  function mix(a, b, t) {
+    const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+    return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, '0')).join('');
+  }
+
   function solarFlare({ robot, bbox }) {
+    // the flare burns the dusk away
+    const dusk = pendingDusk; pendingDusk = null;
+    let duskDone = null;
+    if (dusk && !dusk.claimed) {
+      dusk.claimed = true;
+      duskDone = dusk.room.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' }).finished
+        .then(() => dusk.room.remove(), () => dusk.room.remove());
+    }
     const bay = robot.ownerSVGElement || robot; // the robot sits at x 0..400 in the bay's own units
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
@@ -902,7 +1097,7 @@
         ], { duration, delay: delay + Math.random() * 40, easing: 'ease-out', fill: 'both' }));
       }
     });
-    return Promise.allSettled(anims.map(x => x.finished)).then(() => group.remove());
+    return Promise.allSettled([...anims.map(x => x.finished), duskDone]).then(() => group.remove());
   }
 
   // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.
