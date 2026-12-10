@@ -489,11 +489,13 @@
   // Bioman: the lineage. A double helix of Bio Particles comes down from above the window onto the key, unzips
   // just above it, and its particles scatter as a rain down the page; only five, in the member colours, are chosen
   // and dive to the key, where the key's own motes take over (screen pixels).
+  // the key's part of Bioman plays slower than the rest, so the lineage and the bloom can be seen (Axel)
+  const BIO_SLOW = 1.5;
   function bioLineage(page, [kx, ky], box, chosen) {
     const vw = innerWidth, vh = innerHeight;
     const top = -40, stopY = Math.max(40, box.top - Math.max(24, box.height * 0.25));
     const sx = kx + (kx > vw / 2 ? -1 : 1) * Math.min(120, vw * 0.15);
-    const descend = 720, unzip = 360, begin = performance.now();
+    const descend = 720 * BIO_SLOW, unzip = 360 * BIO_SLOW, begin = performance.now();
     const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
     const a = svgEl('path', { stroke: BIO_LIGHT, 'stroke-width': 4 }, g);
     const b = svgEl('path', { stroke: BIO_LIME, 'stroke-width': 4 }, g);
@@ -512,7 +514,7 @@
         const N = 60;
         for (let k = 0; k <= N; k++) {
           const f = tail + (head - tail) * (k / N), [x, y] = centre(f);
-          const ph = f * 9 * Math.PI - el / 90;
+          const ph = f * 9 * Math.PI - el / (90 * BIO_SLOW);
           const peel = open * (k / N) * (k / N) * 80; // the lowest part peels apart first
           const xa = x + Math.sin(ph) * amp - peel, xb = x - Math.sin(ph) * amp + peel;
           da += (k ? ' L' : 'M') + xa.toFixed(1) + ' ' + y.toFixed(1);
@@ -538,7 +540,7 @@
           { transform: `translate(${x0}px,${y0}px)`, opacity: 0 },
           { transform: `translate(${x0 + (x1 - x0) * 0.2}px,${y0 + 40}px)`, opacity: 1, offset: 0.15 },
           { transform: `translate(${x1}px,${y1}px)`, opacity: 0.3 },
-        ], { duration: 1100 + Math.random() * 600, delay: Math.random() * 180, easing: 'ease-in', fill: 'both' }).finished.then(() => p.remove(), () => p.remove()));
+        ], { duration: (1100 + Math.random() * 600) * BIO_SLOW, delay: Math.random() * 180 * BIO_SLOW, easing: 'ease-in', fill: 'both' }).finished.then(() => p.remove(), () => p.remove()));
       }
       // the chosen five: each in its member's colour, diving to the point where the key's mote takes over
       const t0 = performance.now() - begin;
@@ -564,7 +566,7 @@
     const closedStrands = root.SentaiKeys.designs.bioman.emblem.strands;
     // the lineage comes first, at page scale: everything on the key waits for it (lead)
     const page = pageLayer();
-    const lead = page ? 1000 : 0;
+    const lead = page ? 1000 * BIO_SLOW : 0, S = BIO_SLOW;
     // Each incoming mote touches its own member lamp before passing into the open helix.
     const starts = [[-56,60],[-32,-18],[132,-48],[274,-12],[295,120]];
     let lineage = Promise.resolve();
@@ -572,7 +574,7 @@
       if (page) {
         const box = rotor.getBoundingClientRect();
         const keyPx = ([x, y]) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
-        lineage = bioLineage(page, keyPx([120, 112]), box, starts.map((st, i) => ({ to: keyPx(st), at: lead + 115 + i * 32 + 30 })));
+        lineage = bioLineage(page, keyPx([120, 112]), box, starts.map((st, i) => ({ to: keyPx(st), at: lead + (115 + i * 32 + 30) * S })));
       }
       // Keep the two ends anchored. The middle of each sampled strand curls past the bow.
       closedStrands.forEach((closed, i) => {
@@ -590,7 +592,7 @@
         animations.push(strand.animate([
           {d:`path("${closed}")`}, {d:`path("${open}")`, offset:.32},
           {d:`path("${open}")`, offset:.72}, {d:`path("${closed}")`}
-        ], {duration:815, delay:lead, fill:'both'}));
+        ], {duration:815 * S, delay:lead, fill:'both'}));
       });
       // The five particles unfold a five-petal iris on the key itself. Stagger the
       // opening, then fold all the petals back into the seal together.
@@ -609,7 +611,7 @@
           {opacity:1, transform:'rotate(6deg) scale(1.06)', offset:110 / lifetime},
           {opacity:1, transform:'rotate(0) scale(1)', offset:(665 - arrival) / lifetime},
           {opacity:0, transform:'rotate(68deg) scale(.06)'}
-        ], {delay:lead + arrival, duration:lifetime, fill:'both'}));
+        ], {delay:lead + arrival * S, duration:lifetime * S, fill:'both'}));
         const dot = svgEl('circle', {r:9, fill:BIO_MEMBERS[i], stroke:'#f1ffd1', 'stroke-width':4}, overlay);
         const move = (x, y) => `translate(${x}px,${y}px)`;
         animations.push(dot.animate([
@@ -617,15 +619,15 @@
           {transform:move((starts[i][0] + x) / 2, (starts[i][1] + y) / 2 - 25), opacity:1, offset:.3},
           {transform:move(x,y), opacity:1, offset:.64},
           {transform:move(120,112), opacity:0}
-        ], {duration:300, delay:lead + 115 + i * 32, fill:'both'}));
+        ], {duration:300 * S, delay:lead + (115 + i * 32) * S, fill:'both'}));
         animations.push(mark.animate([{fill:BIO_MEMBERS[i]}, {fill:'#f4ffd2', offset:.4}, {fill:'#d0ef72'}],
-          {duration:320, delay:lead + 307 + i * 32}));
+          {duration:320 * S, delay:lead + (307 + i * 32) * S}));
       });
       const pulse = svgEl('ellipse', {cx:120, cy:112, rx:87, ry:55, fill:'none', stroke:'#dcff92', 'stroke-width':10}, overlay);
       pulse.style.transformOrigin = '120px 112px';
       animations.push(pulse.animate([{opacity:0, transform:'scale(.45)'},
         {opacity:1, transform:'scale(1)', offset:.34}, {opacity:0, transform:'scale(1.55)'}],
-        {duration:250, delay:lead + 890, fill:'both'}));
+        {duration:250 * S, delay:lead + 890 * S, fill:'both'}));
       await Promise.all(animations.map(a => a.finished));
     } finally {
       animations.forEach(a => a.cancel());
