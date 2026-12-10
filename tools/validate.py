@@ -6,7 +6,6 @@ With no arguments it checks data/sentai.json and data/sample.json.
 Exits with status 1 if any rule is broken.
 """
 import json
-import math
 import re
 import sys
 from pathlib import Path
@@ -23,10 +22,6 @@ def is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def is_number(v):
-    return (is_int(v) or isinstance(v, float)) and not (isinstance(v, float) and not math.isfinite(v))
-
-
 def is_text(v):
     return isinstance(v, str) and v.strip() != ""
 
@@ -41,7 +36,7 @@ SEASON_FIELDS = [
     ("episodes", True, True, lambda v: is_int(v) and v > 0, "a positive integer or null"),
     ("watched", True, False, lambda v: is_int(v) and v >= 0, "an integer >= 0"),
     ("status", True, False, lambda v: v in STATUSES, f"one of {sorted(STATUSES)}"),
-    ("rating", True, True, is_number, "a number or null"),
+    ("note", True, True, is_text, "a non-empty string or null"),
     ("enamel_episode", False, True, lambda v: is_int(v) and v >= 1, "a positive integer or null"),
 ]
 SPECIAL_FIELDS = [
@@ -52,6 +47,7 @@ SPECIAL_FIELDS = [
     ("after", True, False, is_text, "a season id"),
     ("after_episode", False, False, lambda v: is_int(v) and v >= 1, "a positive integer"),
     ("status", True, False, lambda v: v in STATUSES, f"one of {sorted(STATUSES)}"),
+    ("note", False, True, is_text, "a non-empty string or null"),
 ]
 
 
@@ -83,7 +79,7 @@ def check(data):
     # Container shapes first: nothing below may iterate a non-list or read a non-object.
     if not isinstance(data, dict):
         return ["top level must be a JSON object"]
-    shapes = {"current": dict, "seasons": list, "specials": list, "rankings": list}
+    shapes = {"current": dict, "seasons": list, "specials": list, "rankings": list, "special_rankings": list}
     for key, kind in shapes.items():
         if key not in data:
             err(f"missing top-level field '{key}'")
@@ -95,9 +91,10 @@ def check(data):
         for n, item in enumerate(data[key]):
             if not isinstance(item, dict):
                 err(f"{key}[{n}] must be an object (got {type(item).__name__})")
-    for n, rid in enumerate(data["rankings"]):
-        if not isinstance(rid, str):
-            err(f"rankings[{n}] must be a season id string (got {type(rid).__name__})")
+    for key in ("rankings", "special_rankings"):
+        for n, rid in enumerate(data[key]):
+            if not isinstance(rid, str):
+                err(f"{key}[{n}] must be an id string (got {type(rid).__name__})")
     if errors:
         return errors
 
@@ -188,6 +185,14 @@ def check(data):
             err(f"rankings: '{rid}' is ranked but not done")
     if len(set(data["rankings"])) != len(data["rankings"]):
         err("rankings: duplicate season")
+    special_ids = {sp.get("id"): sp for sp in specials if isinstance(sp, dict)}
+    for rid in data["special_rankings"]:
+        if rid not in special_ids:
+            err(f"special_rankings: unknown special id {rid!r}")
+        elif special_ids[rid].get("status") != "done":
+            err(f"special_rankings: '{rid}' is ranked but not done")
+    if len(set(data["special_rankings"])) != len(data["special_rankings"]):
+        err("special_rankings: duplicate special")
 
     return errors
 

@@ -110,7 +110,15 @@ aside p,aside li { line-height:1.5 }
 aside ul { padding-left:20px }
 #details p { display:inline-block; margin:2px 18px 2px 0 }
 #details h4 { margin-block:16px 5px }
+.rank-boards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px }
+.rank-board { justify-content:flex-start; padding:16px 20px }
+.rank-board h3 { margin:0 0 10px; font:bold 14px monospace; letter-spacing:.08em; text-transform:uppercase }
+.rank-board ol { margin:0; padding-left:2.2em; display:grid; gap:8px; font:bold 17px monospace }
+.rank-board ol.empty { list-style:none; padding-left:0; font-weight:normal; font-size:14px; color:#8fc9a0 }
+.rank-board li::marker { color:#7be79a }
+.rank-board small { display:block; font:13px/1.35 monospace; color:#8fc9a0; overflow-wrap:anywhere }
 @media(max-width:740px){
+  .rank-boards { grid-template-columns:1fr }
   .hero { grid-template-columns:minmax(0,1fr) }
   header { gap:9px }.nameplate { padding-inline:12px }
   .rack { scroll-snap-type:x proximity }.rack button { flex-basis:118px; scroll-snap-align:center }

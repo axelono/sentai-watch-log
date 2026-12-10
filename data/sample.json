@@ -13,7 +13,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "sunvulcan",
@@ -24,7 +24,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "goggle-v",
@@ -35,7 +35,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "dynaman",
@@ -46,7 +46,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "bioman",
@@ -57,7 +57,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "changeman",
@@ -68,7 +68,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "flashman",
@@ -79,7 +79,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "maskman",
@@ -90,7 +90,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "liveman",
@@ -101,7 +101,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "turboranger",
@@ -112,7 +112,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "fiveman",
@@ -123,7 +123,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "jetman",
@@ -134,7 +134,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": null
     },
     {
       "id": "zyuranger",
@@ -145,7 +145,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": 7,
+      "note": "Sample note: better on a rewatch",
       "enamel_episode": 22
     },
     {
@@ -157,7 +157,7 @@
       "episodes": 50,
       "watched": 50,
       "status": "done",
-      "rating": null
+      "note": "Sample note: the one to beat"
     },
     {
       "id": "kakuranger",
@@ -168,7 +168,7 @@
       "episodes": 50,
       "watched": 20,
       "status": "watching",
-      "rating": null,
+      "note": null,
       "enamel_episode": 36
     },
     {
@@ -180,7 +180,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "carranger",
@@ -191,7 +191,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "megaranger",
@@ -202,7 +202,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "gingaman",
@@ -213,7 +213,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "gogofive",
@@ -224,7 +224,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "timeranger",
@@ -235,7 +235,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "gaoranger",
@@ -246,7 +246,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "hurricaneger",
@@ -257,7 +257,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "abaranger",
@@ -268,7 +268,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "dekaranger",
@@ -279,7 +279,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "magiranger",
@@ -290,7 +290,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "boukenger",
@@ -301,7 +301,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "gekiranger",
@@ -312,7 +312,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "go-onger",
@@ -323,7 +323,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "shinkenger",
@@ -334,7 +334,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "goseiger",
@@ -345,7 +345,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "gokaiger",
@@ -356,7 +356,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "go-busters",
@@ -367,7 +367,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "kyoryuger",
@@ -378,7 +378,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "toqger",
@@ -389,7 +389,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "ninninger",
@@ -400,7 +400,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "zyuohger",
@@ -411,7 +411,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "kyuranger",
@@ -422,7 +422,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "lupat",
@@ -433,7 +433,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "ryusoulger",
@@ -444,7 +444,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     },
     {
       "id": "kiramager",
@@ -455,7 +455,7 @@
       "episodes": 50,
       "watched": 0,
       "status": "planned",
-      "rating": null
+      "note": null
     }
   ],
   "specials": [
@@ -465,7 +465,8 @@
       "year": 1991,
       "type": "movie",
       "after": "jetman",
-      "status": "done"
+      "status": "done",
+      "note": "Sample note: short and loud"
     },
     {
       "id": "sample-kakuranger-mid",
@@ -481,5 +482,8 @@
     "dairanger",
     "jetman",
     "zyuranger"
+  ],
+  "special_rankings": [
+    "sample-jetman-movie"
   ]
 }
