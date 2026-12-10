@@ -63,6 +63,23 @@
         calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
       }, ribbon);
       snap.beginElement();
+      // The taut ribbon is the goggles' brow. Seat the lenses directly under its V.
+      const lenses = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z '
+        + 'M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
+      const goggles = svgEl('g', {}, overlay);
+      overlay.insertBefore(goggles, ribbon);
+      svgEl('path', {d:'M35 86 L10 75 M205 86 L230 75 M106 112 Q120 101 134 112',
+        fill:'none', stroke:'#ffe292', 'stroke-width':8}, goggles);
+      svgEl('path', {d:lenses, fill:'#41c6cd', stroke:'#ffe292', 'stroke-width':5}, goggles);
+      const clipId = face.querySelector('[id]').id + '-goggle-glass';
+      const glass = svgEl('clipPath', {id:clipId}, svgEl('defs', {}, goggles));
+      svgEl('path', {d:lenses}, glass);
+      const reflection = svgEl('path', {d:'M12 62 L32 62 L2 143 H-18 Z', fill:'#ecffff'},
+        svgEl('g', {'clip-path':`url(#${clipId})`}, goggles));
+      reflection.animate([{transform:'translateX(0)'}, {transform:'translateX(225px)'}],
+        {delay:140, duration:220, easing:'ease-in-out', fill:'both'});
+      const reveal = goggles.animate([{opacity:0}, {opacity:1, offset:.13},
+        {opacity:1, offset:.82}, {opacity:0}], {delay:85, duration:400, fill:'both'});
       // The snap throws the visor silhouette out past the bow in two quick echoes.
       const echoes = ['#fff1af', '#8fe2e0'].map((stroke, index) => {
         const echo = svgEl('path', {d:visor, fill:'none', stroke, 'stroke-width':8, 'stroke-linejoin':'round'}, overlay);
@@ -73,7 +90,7 @@
           {opacity:0, transform:'scale(3.3,2.4)'}
         ], {duration:215, delay:105 + index * 45, easing:'ease-out', fill:'both'}).finished;
       });
-      await Promise.all([...echoes, ribbon.animate([
+      await Promise.all([reveal.finished, ...echoes, ribbon.animate([
         {opacity:1}, {opacity:1, offset:.78}, {opacity:0}
       ], {duration:205, fill:'forwards'}).finished]);
     } finally {
