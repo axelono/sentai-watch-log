@@ -13,6 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
+    sunvulcan: { charge: sunriseClick },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
   };
 
@@ -23,6 +24,42 @@
     if (parent) parent.appendChild(e);
     return e;
   };
+
+  async function sunriseClick({ rotor, face, layer }) {
+    const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const animations = [];
+    function ignite(source, attrs, delay) {
+      const light = source.cloneNode(false);
+      for (const [key, value] of Object.entries(attrs)) light.setAttribute(key, value);
+      light.removeAttribute('style');
+      overlay.append(light);
+      animations.push(light.animate([{opacity:0}, {opacity:1}], {delay, duration:55, fill:'both'}));
+    }
+    try {
+      const rays = layer(face, 'lines').children;
+      Array.from(layer(face, 'marks').children).forEach((mark, beat) => {
+        const delay = beat * 145;
+        ignite(mark, {fill:'#fff4ae', stroke:'#ffbf38', 'stroke-width':4}, delay);
+        for (let step = 0; step < 4; step++) {
+          // The artwork starts at three o'clock. Begin the first quartet at noon.
+          const ray = rays[(9 + beat * 4 + step) % 12];
+          ignite(ray, {stroke:'#ffdf67', 'stroke-width':9, 'stroke-linecap':'round'}, delay + step * 23);
+        }
+      });
+      // Sample the triangle at progressively higher cross-sections so the crest narrows at the tip.
+      const band = svgEl('path', { d:'M-1 0 Q0 -.32 1 0 Q0 -.12 -1 .16 Z', fill:'#fff1a0' }, overlay);
+      animations.push(band.animate([
+        {transform:'translate(120px,238px) scale(101,38)', opacity:0},
+        {transform:'translate(120px,185px) scale(79,38)', opacity:1, offset:.25},
+        {transform:'translate(120px,20px) scale(14,38)', opacity:1, offset:.86},
+        {transform:'translate(120px,4px) scale(17,38)', opacity:0}
+      ], {delay:310, duration:240, fill:'both'}));
+      await Promise.all(animations.map(animation => animation.finished));
+    } finally {
+      overlay.remove();
+    }
+  }
 
   // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.
   function electricTrail({ overlay, pieces, stage }) {
@@ -124,7 +161,7 @@
 
   function mount(holder, id, opts) {
     opts = opts || {};
-    const afterFlood = themes[id]?.afterFlood;
+    const { charge, afterFlood } = themes[id] || {};
     const accent = opts.accent || '#ffd96b';
     holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;transform-origin:50% 75%">
       <div class="kt-rotor" style="position:absolute;inset:0;transform-style:preserve-3d">
@@ -203,24 +240,29 @@
 
       await turn.finished;
       // seal lights
-      if (!afterFlood && cb.onSeal) cb.onSeal();
+      if (!charge && !afterFlood && cb.onSeal) cb.onSeal();
       if (seal) seal.animate([{ filter: 'none' }, { filter: `brightness(1.8) drop-shadow(0 0 7px ${accent})` }], { duration: 180, fill: 'forwards' });
       await wait(160);
       // lines charge out of the seal while the enamel floods outward from it
-      lines.forEach((l, i) => l.animate([{ strokeDashoffset: l.dataset.len }, { strokeDashoffset: 0 }],
-        { duration: 300, delay: i * 50, easing: 'ease-out', fill: 'forwards' }));
       const flood = afterBox.animate([{ clipPath: `circle(0% at ${sx}% ${sy}%)` }, { clipPath: `circle(150% at ${sx}% ${sy}%)` }],
         { duration: 420, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-      marks.forEach((m, i) => {
-        m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
-        m.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', filter: 'brightness(1.5)' }, { transform: 'scale(1)' }],
-          { duration: 220, delay: 180 + i * 45 });
-      });
+      if (charge) {
+        lines.forEach(line => { line.style.strokeDashoffset = 0; });
+        await charge({rotor, face: after, layer});
+      } else {
+        lines.forEach((l, i) => l.animate([{ strokeDashoffset: l.dataset.len }, { strokeDashoffset: 0 }],
+          { duration: 300, delay: i * 50, easing: 'ease-out', fill: 'forwards' }));
+        marks.forEach((m, i) => {
+          m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
+          m.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)', filter: 'brightness(1.5)' }, { transform: 'scale(1)' }],
+            { duration: 220, delay: 180 + i * 45 });
+        });
+      }
       await flood.finished;
       if (afterFlood) {
         await afterFlood({ rotor, face: after, layer, accent });
-        if (cb.onSeal) cb.onSeal();
       }
+      if ((charge || afterFlood) && cb.onSeal) cb.onSeal();
       if (glint) glint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
       if (sheen) sheen.animate([{ opacity: 1, transform: 'translateX(0)' }, { opacity: 1, transform: 'translateX(300px)' }], { duration: 360, easing: 'ease-in-out' });
     }
