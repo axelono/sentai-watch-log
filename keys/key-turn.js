@@ -318,7 +318,7 @@
         ], { duration, delay: delay + Math.random() * 40, easing: 'ease-out', fill: 'both' }));
       }
     });
-    Promise.all(anims.map(x => x.finished)).then(() => group.remove(), () => group.remove());
+    return Promise.allSettled(anims.map(x => x.finished)).then(() => group.remove());
   }
 
   // Denziman: a crackling arc follows each flying piece (stage pixels), redrawn every frame with new jitter.
@@ -374,10 +374,8 @@
 
   // Denziman: on contact, short jagged sparks burst from each landing point (robot units), with a white flash.
   function sparkBurst(ctx) {
-    hangarFlicker(ctx);
-    lightningStrike(ctx);
-    residualCrackle(ctx);
-    sparkRing(ctx);
+    // Return when every layer has finished, so the HQ waits before redrawing the robot.
+    return Promise.allSettled([hangarFlicker(ctx), lightningStrike(ctx), residualCrackle(ctx), sparkRing(ctx)]);
   }
 
   // Denziman: a power surge - the hangar lights stutter dark and the bay flashes cold blue, twice, then settles.
@@ -391,7 +389,7 @@
     const steps = { duration: 460, easing: 'steps(1, end)', fill: 'forwards' };
     const a = dark.animate([{ opacity: 0.55 }, { opacity: 0, offset: 0.12 }, { opacity: 0.5, offset: 0.3 }, { opacity: 0, offset: 0.42 }, { opacity: 0.25, offset: 0.6 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }], steps);
     const b = cold.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0, offset: 0.3 }, { opacity: 0.28, offset: 0.42 }, { opacity: 0, offset: 0.6 }, { opacity: 0.12, offset: 0.7 }, { opacity: 0 }], steps);
-    Promise.all([a.finished, b.finished]).then(() => group.remove(), () => group.remove());
+    return Promise.allSettled([a.finished, b.finished]).then(() => group.remove());
   }
 
   // Denziman: a jagged bolt drops from the ceiling lights onto the part as it locks in (drawn in the bay's units).
@@ -414,7 +412,7 @@
     svgEl('path', { d: branch, stroke: '#dff8ff', 'stroke-width': 2.2 }, group);
     const hit = svgEl('circle', { cx, cy: top, r: 18, fill: '#efffff' }, group);
     hit.style.filter = 'drop-shadow(0 0 10px #4dcfff)';
-    group.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.25, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }],
+    return group.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.25, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }],
       { duration: 340, easing: 'linear', fill: 'forwards' }).finished.then(() => group.remove(), () => group.remove());
   }
 
@@ -424,10 +422,11 @@
     const glow = svgEl('path', { stroke: '#4dcfff', 'stroke-width': 5, opacity: 0.6 }, group);
     const core = svgEl('path', { stroke: '#efffff', 'stroke-width': 1.6 }, group);
     const start = performance.now(), life = 340;
-    let last = 0;
+    let last = 0, finish;
+    const done = new Promise(resolve => { finish = resolve; });
     (function frame(now) {
       const t = (now - start) / life;
-      if (t >= 1) { group.remove(); return; }
+      if (t >= 1) { group.remove(); finish(); return; }
       if (now - last > 45) {
         last = now;
         let d = '';
@@ -444,6 +443,7 @@
       }
       requestAnimationFrame(frame);
     })(start);
+    return done;
   }
 
   function sparkRing({ robot, bbox, sides }) {
@@ -468,7 +468,7 @@
           { duration: 300 + Math.random() * 120, delay: Math.random() * 60, easing: 'ease-out', fill: 'forwards' }));
       }
     }
-    Promise.all(parts.map(a => a.finished)).then(() => group.remove(), () => group.remove());
+    return Promise.allSettled(parts.map(a => a.finished)).then(() => group.remove());
   }
 
   async function sparkDenziman({ rotor, face, layer }) {
