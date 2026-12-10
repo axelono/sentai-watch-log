@@ -13,6 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
+    'goggle-v': { charge: ribbonSnap },
     sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { trail: electricTrail, land: sparkBurst } }
   };
@@ -24,6 +25,44 @@
     if (parent) parent.appendChild(e);
     return e;
   };
+
+  async function ribbonSnap({ rotor, face, layer }) {
+    const overlay = svgEl('svg', {viewBox:'0 0 240 545', 'aria-hidden':'true'}, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+
+    // Matching curves let the entire loose ribbon pull back into the visor in one stroke.
+    const loop = 'M60 72 C18 121 35 180 76 180 C98 180 143 180 164 180 C254 180 307 -36 242 -18 C192 -4 217 65 179 73';
+    const visor = 'M60 72 C74 82 81 88 90 95 C101 104 111 112 120 118 C130 110 146 97 158 88 C168 80 174 76 179 73';
+    const ribbon = svgEl('path', {
+      d:loop, fill:'none', stroke:'#ffd05b', 'stroke-width':12, 'stroke-linecap':'round',
+      'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'1 1'
+    }, overlay);
+    try {
+      const duration = 500;
+      const length = ribbon.getTotalLength();
+      // The first curve ends exactly on mark one; the row that follows is straight.
+      const firstCurve = svgEl('path', {d:'M60 72 C18 121 35 180 76 180', fill:'none'}, overlay);
+      const lead = firstCurve.getTotalLength();
+      firstCurve.remove();
+      for (const mark of layer(face, 'marks').children) {
+        const lamp = mark.cloneNode(false);
+        lamp.setAttribute('fill', '#fff0a0');
+        lamp.setAttribute('stroke', '#ffbf40');
+        overlay.append(lamp);
+        const delay = duration * (lead + mark.cx.baseVal.value - 76) / length;
+        lamp.animate([{opacity:0}, {opacity:1}], {delay, duration:45, fill:'both'});
+      }
+      await ribbon.animate([{strokeDashoffset:1}, {strokeDashoffset:0}], {duration}).finished;
+      const snap = svgEl('animate', {
+        attributeName:'d', from:loop, to:visor, dur:'0.16s', begin:'indefinite',
+        calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
+      }, ribbon);
+      snap.beginElement();
+      await ribbon.animate([{opacity:1}, {opacity:1, offset:.8}, {opacity:0}], {duration:220}).finished;
+    } finally {
+      overlay.remove();
+    }
+  }
 
   async function sunriseClick({ rotor, face, layer }) {
     const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
