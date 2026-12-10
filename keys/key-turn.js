@@ -13,6 +13,7 @@
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
+    bioman: { charge: bioInfusion },
     dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { land: solarFlare } },
@@ -138,6 +139,57 @@
     })(start);
 
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
+  }
+
+  async function bioInfusion({ rotor, face, layer }) {
+    const overlay = svgEl('svg', { viewBox:'0 0 240 545', 'aria-hidden':'true' }, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const animations = [];
+    const closedStrands = root.SentaiKeys.designs.bioman.emblem.strands;
+    try {
+      // Keep the two ends anchored. The middle of each sampled strand curls past the bow.
+      closedStrands.forEach((closed, i) => {
+        const points = closed.slice(1).split(' L');
+        const open = points.map((pair, j) => {
+          const [x, y] = pair.split(' ').map(Number);
+          const t = j / (points.length - 1), bend = Math.sin(Math.PI * t);
+          const side = i === 0 ? -1 : 1;
+          const ox = x + side * bend * Math.sin(2 * Math.PI * t) * 120;
+          const oy = y + side * bend * (140 + 24 * Math.cos(2 * Math.PI * t));
+          return (j === 0 ? 'M' : 'L') + ox.toFixed(1) + ' ' + oy.toFixed(1);
+        }).join(' ');
+        const strand = svgEl('path', { d:closed, fill:'none', stroke:i ? '#d0ef72' : '#dbffe1',
+          'stroke-width':10, 'stroke-linecap':'round', 'stroke-linejoin':'round' }, overlay);
+        animations.push(strand.animate([
+          {d:`path("${closed}")`}, {d:`path("${open}")`, offset:.32},
+          {d:`path("${open}")`, offset:.72}, {d:`path("${closed}")`}
+        ], {duration:640, fill:'both'}));
+      });
+      // Each incoming mote touches its own member lamp before passing into the open helix.
+      const starts = [[-56,60],[-32,-18],[132,-48],[274,-12],[295,120]];
+      Array.from(layer(face, 'marks').children).forEach((mark, i) => {
+        const x = mark.cx.baseVal.value, y = mark.cy.baseVal.value;
+        const dot = svgEl('circle', {r:9, fill:'#f1ffd1', stroke:'#a6ec53', 'stroke-width':4}, overlay);
+        const move = (x, y) => `translate(${x}px,${y}px)`;
+        animations.push(dot.animate([
+          {transform:move(...starts[i]), opacity:0},
+          {transform:move((starts[i][0] + x) / 2, (starts[i][1] + y) / 2 - 25), opacity:1, offset:.3},
+          {transform:move(x,y), opacity:1, offset:.64},
+          {transform:move(120,112), opacity:0}
+        ], {duration:300, delay:115 + i * 32, fill:'both'}));
+        animations.push(mark.animate([{fill:'#f4ffd2'}, {fill:'#d0ef72'}],
+          {duration:240, delay:307 + i * 32}));
+      });
+      const pulse = svgEl('ellipse', {cx:120, cy:112, rx:87, ry:55, fill:'none', stroke:'#dcff92', 'stroke-width':10}, overlay);
+      pulse.style.transformOrigin = '120px 112px';
+      animations.push(pulse.animate([{opacity:0, transform:'scale(.45)'},
+        {opacity:1, transform:'scale(1)', offset:.34}, {opacity:0, transform:'scale(1.55)'}],
+        {duration:250, delay:715, fill:'both'}));
+      await Promise.all(animations.map(a => a.finished));
+    } finally {
+      animations.forEach(a => a.cancel());
+      overlay.remove();
+    }
   }
 
   async function atomicPunch({ rotor, face, layer }) {
