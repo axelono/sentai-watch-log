@@ -77,7 +77,26 @@ async function installKey(turn, job, slot) {
     {duration: 480, easing: 'ease-in-out', fill: 'forwards'}).finished;
 }
 
-function showHQ({seasons, specials = [], current, rankings = []}) {
+// The ranking order is the rating: one list per kind, best first, each with Axel's one-line note.
+function showRanking(listId, ids, items, empty) {
+  const list = byId(listId);
+  list.replaceChildren();
+  const ranked = ids.map(id => items.find(item => item.id === id)).filter(Boolean);
+  if (!ranked.length) list.append(element('li', empty));
+  list.classList.toggle('empty', !ranked.length);
+  for (const item of ranked) {
+    const row = element('li', '');
+    const name = element('span', item.short ?? item.title);
+    name.title = item.title;
+    row.append(name);
+    if (item.note) row.append(element('small', item.note));
+    list.append(row);
+  }
+}
+
+function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
+  showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
+  showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
   const era = active?.era ?? 'Reiwa';
@@ -230,7 +249,6 @@ function showHQ({seasons, specials = [], current, rankings = []}) {
     details.append(replay);
     const rank = rankings.indexOf(season.id);
     if (rank >= 0) details.append(element('p', 'Rank #' + (rank + 1)));
-    if (season.note) details.append(element('p', '“' + season.note + '”'));
     details.append(element('h4', 'Specials'));
     const related = specials.filter(s => s.after === season.id);
     if (!related.length) details.append(element('p', 'No specials logged for this season.'));
