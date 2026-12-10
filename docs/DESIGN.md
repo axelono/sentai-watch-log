@@ -66,7 +66,7 @@ Decided by Axel on 2026-12-09; this overrides the horizontal key drawings below 
 - **Layers, in order:** shared blade and neck (identical for every season) → bevelled metal frame in the season's bow silhouette → base enamel → detail layer (traces or ornament lines) → main detail → member marks (one per core member at the season's start) → sixth socket with rim and glint.
 - **Milestone states:** before the milestone the detail layer and main detail are bare metal and the socket is empty and dark; after it they take the second enamel, the socket fills and the glint appears. Finished seasons always show the after state.
 - **Look:** clean and stylised with soft metal gradients, enamel shading and a highlight edge; no photoreal texture or 3D rendering.
-- **Source:** `keys/vector-keys.js` holds the drawn keys (`SentaiKeys.renderKey(id, 'after' | 'before' | 'empty')`), currently all 28 seasons from Denziman to Gekiranger; previews in `assets/references/vector-keys-1980-1991.html`, `vector-keys-1992-1994.html` and `vector-keys-1995-2007.html`. Zyuranger, Dairanger and Kakuranger keep their original hybrid layout: their member marks are part of the motif (tracks, silver stars, brush cuts) and each socket has its own shape (a track, the central gem, the square seal). Every layer has an id (`blade`, `frame`, `enamel`, `lines`, `emblem`, `marks`, `socket`, `socket-core`, `glint`, prefixed per key) so the season-complete animation can drive them. New seasons are added there as their designs are approved.
+- **Source:** `keys/vector-keys.js` holds the drawn keys (`SentaiKeys.renderKey(id, 'after' | 'before' | 'empty')`), all 41 seasons from Denziman to Kiramager; previews in `assets/references/vector-keys-1980-1991.html`, `vector-keys-1992-1994.html`, `vector-keys-1995-2007.html` and `vector-keys-2008-2020.html`. A design may set `split` for a two-tone enamel (Lupinranger VS Patranger: crimson left, blue right). Zyuranger, Dairanger and Kakuranger keep their original hybrid layout: their member marks are part of the motif (tracks, silver stars, brush cuts) and each socket has its own shape (a track, the central gem, the square seal). Every layer has an id (`blade`, `frame`, `enamel`, `lines`, `emblem`, `marks`, `socket`, `socket-core`, `glint`, prefixed per key) so the season-complete animation can drive them. New seasons are added there as their designs are approved.
 - **1995–2007 keys** (approved by Axel 2026-12-09; illustrated reference `assets/references/key-art-1995-2007.webp`, PR #21): Ohranger pyramid seal, Carranger checkered flag, Megaranger pixel cursor, Gingaman forest antlers, GoGoFive rescue beacon, Timeranger split hourglass, Gaoranger lion face in a mane, Hurricaneger cyclone fan, Abaranger ceratops frill, Dekaranger patrol star badge, Magiranger spell flame, Boukenger survey compass, Gekiranger tiger claw. Marks: three for Hurricaneger, Abaranger and Gekiranger, five for the rest. Palette (base · second enamel): Ohranger `#325697` · `#EEB747`; Carranger `#AC3837` · `#66D8CE`; Megaranger `#484A87` · `#63E5AB`; Gingaman `#286A4E` · `#EDBC74`; GoGoFive `#BB532E` · `#95E3EF`; Timeranger `#256576` · `#A7E571`; Gaoranger `#A54437` · `#EDC655`; Hurricaneger `#27696A` · `#FFAD58`; Abaranger `#88523F` · `#88D992`; Dekaranger `#1F5FB0` · `#FF865A` (brighter police blue, so it doesn't match Changeman's navy); Magiranger `#A3316F` · `#F1BF68` (shifted to magenta, so Megaranger, Magiranger and Flashman aren't three purples); Boukenger `#9B5131` · `#75D7D3` (copper base, turquoise needle); Gekiranger `#AD4735` · `#FFC559`. The lion and the triceratops are simplified into a few layered parts in vector so they stay readable at rack size.
 - **References:** `assets/references/key-vector-denziman.html` (static, both states and rack size) and `assets/references/key-turn-vector-denziman.html` (the season-complete animation). The painted key in PR #16 is a mood reference for richness, not the art method. The motifs and colours in `assets/references/key-study-1980-1991.svg` (PR #13) are approved by Axel as the base for the 1980–1991 keys and are redrawn in this style: Denziman circuit relay, Sun Vulcan solar delta, Goggle-V ribbon visor, Dynaman burst charge, Bioman twin helix, Changeman dragon shield, Flashman prism flash, Maskman aura lotus, Liveman falcon crest, Turboranger tread wheel, Fiveman lesson folio, Jetman swept airfoil. When redrawing: member marks follow the core team at the season's start (three for Sun Vulcan and Liveman); give Dynaman a detail other than a bolt so it doesn't repeat Denziman; make Denziman's and Turboranger's outlines clearly different at rack size.
 
@@ -91,6 +91,26 @@ Approved designs: **hybrid mode** of `assets/references/key-studies-combined.htm
 | Kakuranger | Folded metal charm | Four-point inset, five brush cuts, a square seal socket | Violet `#624C79` | Blue `#69BAFF` |
 
 Known nit: the Dairanger gem is the smallest socket of the three; enlarge it if it is hard to see at rack size.
+
+2008–2020 (from ChatGPT's illustrated sheet, PR #30; marks follow the starting team):
+
+| Season | Bow | Emblem | Base | Second enamel |
+|---|---|---|---|---|
+| Go-onger | Engine block with vents | Piston, 3 marks | Blue `#1F4E9A` | Orange `#F2A33A` |
+| Shinkenger | Five-lobed crest | Brush stroke | Red `#B5272D` | Gold `#F0C24B` |
+| Goseiger | Clipped shield | Angel wings | Sky `#3BA7CF` | Gold `#F3D27A` |
+| Gokaiger | Pirate hat | Anchor | Navy `#1E3570` | Gold `#E9B949` |
+| Go-Busters | Console with latch | Target lock, 3 marks | Gunmetal `#3A4146` | Lime `#9BE15D` |
+| Kyoryuger | Sun burst | Dino jaw | Yellow `#E0A823` | Red `#D9433A` |
+| ToQger | Tunnel arch | Train front and rails | Green `#1F7A44` | Yellow `#F4D35E` |
+| Ninninger | Pinwheel shuriken | Five blades and spiral | Red `#B8262E` | Gold `#F7C548` |
+| Zyuohger | Hexagon cube | Eagle and pixel cubes | Green `#1E7A3A` | Gold `#F2C230` |
+| Kyuranger | Ring with four knobs | Constellation; decorative stars apart from the marks | Navy `#1D2770` | Gold `#F2C94C` |
+| Lupinranger VS Patranger | Notched two-tone shield | Top hat and police badge, 3 + 3 marks | Crimson `#8E1E3E` / Blue `#1E4AA0` | Silver `#E2E6EA` |
+| Ryusoulger | Heater shield with bolts | Knight visor and cheek guards (apart from Kyoryuger's jaw), 3 marks | Olive `#5E8B2A` | Gold `#D8B04A` |
+| Kiramager | Crystal burst | Faceted gem, gem socket | Magenta `#C2357F` | Cyan `#5FD9F2` |
+
+Lupinranger VS Patranger sets `bare` so its emblems are brushed gunmetal before the milestone and polished silver after it, a second cue alongside the socket.
 
 The other 38 seasons keep the generic enamel key until their designs are approved.
 
@@ -166,3 +186,4 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Part install agreed by Axel and ChatGPT: direct flight from the bench with a brief outline at the landing point; the piece on the bench is the piece that lands. Claude built it (`robot/part-install.js`).
 - 2026-12-09: Axel: season-themed key turns are a later polish pass; the shared turn (3D edge from #29) is the 1.0 version.
 - 2026-12-09: Dairanger's milestone set (data only, kept out of chat to avoid spoilers): the episode the sixth warrior first fights as an acknowledged member of the team, not his first appearance.
+- 2026-12-09: Claude drew the last 13 keys (Go-onger to Kiramager) as layered vector from ChatGPT's illustrated sheet; all 41 keys now exist.
