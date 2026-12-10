@@ -170,7 +170,7 @@
       for (const t of trails) {
         const r = t.piece.getBoundingClientRect();
         t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
-        if (t.history.length > 14) t.history.shift();
+        if (t.history.length > 30) t.history.shift(); // long ribbons: about half a second of path
         const h = t.history;
         if (h.length < 3) continue;
         t.ribbons.forEach((rb, i) => {
@@ -179,7 +179,7 @@
             const a = h[Math.max(0, k - 1)], b = h[Math.min(h.length - 1, k + 1)];
             const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
             const age = (h.length - 1 - k) / (h.length - 1); // 0 at the part, 1 at the tail
-            const off = Math.sin(time * 14 + k * 0.9 + rb.phase) * (3 + age * 13);
+            const off = Math.sin(time * 12 + k * 0.55 + rb.phase) * (3 + age * 18);
             const x = h[k].x - dy / len * off, y = h[k].y + dx / len * off;
             d += (k ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
           }
