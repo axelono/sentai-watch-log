@@ -222,8 +222,9 @@
     const ribbon = stripes[0];
     try {
       // The ribbon enters from off-screen. It is drawn in screen pixels on a layer over the whole page, so it really
-      // starts beyond the window's edge however small the key is, curls once, and arrives where the key's routine
-      // begins (key point 60, 72).
+      // starts beyond the window's edge however small the key is. It loops once just above the key (the loop is
+      // sized to the screen, so it stays over the key on phones too) and comes down where the key's routine begins
+      // (key point 60, 72). The routine starts as the entry lands, with no pause between them.
       await (async () => {
         if (typeof document === 'undefined') return;
         // The overlay box is the key's 240 x 545 artwork, so place the target from its on-screen box.
@@ -231,23 +232,26 @@
         if (!box.width) return;
         const tx = box.left + box.width * 60 / 240, ty = box.top + box.height * 72 / 545;
         const vw = innerWidth, vh = innerHeight;
-        const sx = -60, sy = Math.max(-60, ty - vh * 0.55);
-        const c1x = vw * 0.25, c1y = sy - 80, c2x = tx - 160, c2y = ty - 260, mx = tx - 90, my = ty - 40;
-        const d = `M${sx} ${sy} C${c1x} ${c1y} ${c2x} ${c2y} ${tx - 40} ${ty - 140} S${mx - 70} ${my + 40} ${mx} ${my} S${tx - 20} ${ty} ${tx} ${ty}`;
+        const R = Math.max(22, Math.min(70, Math.min(vw, vh) * 0.09));
+        const cx = Math.min(Math.max(tx, R * 1.5), vw - R * 1.5), cy = Math.max(R * 1.5, ty - R * 2.2);
+        const sx = -40, sy = Math.max(-40, cy - vh * 0.45);
+        const d = `M${sx} ${sy} C${vw * 0.3} ${sy - 30} ${cx - R * 2.5} ${cy - R * 2} ${cx - R} ${cy}`
+          + ` A${R} ${R} 0 1 0 ${cx + R} ${cy} A${R} ${R} 0 1 0 ${cx - R} ${cy}`
+          + ` C${cx - R} ${cy + R * 1.2} ${tx - 8} ${ty - R * 0.8} ${tx} ${ty}`;
         const stage = svgEl('svg', {'aria-hidden':'true', width:vw, height:vh, viewBox:`0 0 ${vw} ${vh}`});
         stage.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:visible;z-index:60';
         document.body.appendChild(stage);
-        try {
-          const strands = GOGGLE_COLOURS.map((stroke, i) => svgEl('path', {
-            d, fill:'none', stroke, 'stroke-width':4, transform:`translate(${(i - 2) * 1.5} ${(i - 2) * 3.5})`,
-            'stroke-linecap':'round', 'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'.45 1', 'stroke-dashoffset':.45
-          }, stage));
-          await Promise.all(strands.map(path => path.animate([
-            {strokeDashoffset:.45}, {strokeDashoffset:-.55}
-          ], {duration:380 * GV_SLOW, easing:'cubic-bezier(.35,0,.75,.7)', fill:'forwards'}).finished));
-        } finally {
-          stage.remove();
-        }
+        const width = Math.max(2.5, Math.min(5, R / 12));
+        const strands = GOGGLE_COLOURS.map((stroke, i) => svgEl('path', {
+          d, fill:'none', stroke, 'stroke-width':width, transform:`translate(${(i - 2) * width * 0.55} ${(i - 2) * width * 0.9})`,
+          'stroke-linecap':'round', 'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'.5 1', 'stroke-dashoffset':.5
+        }, stage));
+        const duration = 420 * GV_SLOW;
+        const done = Promise.all(strands.map(path => path.animate([
+          {strokeDashoffset:.5}, {strokeDashoffset:0, offset:.82}, {strokeDashoffset:-.5}
+        ], {duration, easing:'cubic-bezier(.35,0,.7,.8)', fill:'forwards'}).finished)).finally(() => stage.remove());
+        // hand over to the key's routine when the head lands, while the tail is still pulling in
+        await Promise.race([done, new Promise(r => setTimeout(r, duration * 0.82))]);
       })();
       const duration = 600 * GV_SLOW;
       const length = ribbon.getTotalLength();
@@ -269,13 +273,21 @@
         {strokeDashoffset:0, offset:.91},
         {strokeDashoffset:0}
       ], {duration}).finished));
-      for (const stripe of stripes) {
+      stripes.forEach((stripe, i) => {
         const snap = svgEl('animate', {
           attributeName:'d', from:loop, to:visor, dur:`${0.12 * GV_SLOW}s`, begin:'indefinite',
           calcMode:'spline', keyTimes:'0;1', keySplines:'.65 0 .15 1', fill:'freeze'
         }, stripe);
         snap.beginElement();
-      }
+        // As it snaps, the five strands pull together into the single gold brow of the goggles.
+        const from = stripe.getAttribute('transform');
+        stripe.removeAttribute('transform');
+        stripe.style.transform = from.replace(/translate\(([-\d.]+) ([-\d.]+)\)/, 'translate($1px, $2px)');
+        stripe.animate([
+          {transform:stripe.style.transform, stroke:GOGGLE_COLOURS[i], strokeWidth:6},
+          {transform:'translate(0px, 0px)', stroke:'#ffd05b', strokeWidth:i === 2 ? 18 : 6}
+        ], {duration:120 * GV_SLOW, easing:'cubic-bezier(.65,0,.15,1)', fill:'forwards'});
+      });
       // The taut ribbon is the goggles' brow. Seat the lenses directly under its V.
       const lenses = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z '
         + 'M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
