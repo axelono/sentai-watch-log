@@ -214,27 +214,39 @@
     const stripes = GOGGLE_COLOURS.map((stroke, i) => {
       const strand = svgEl('path', {
         d:loop, fill:'none', stroke, 'stroke-width':6, 'stroke-linecap':'round',
-        'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'1 1'
+        'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'1 1', 'stroke-dashoffset':1
       }, overlay);
       strand.setAttribute('transform', `translate(${(i - 2) * 2.5} ${(i - 2) * 5})`);
       return strand;
     });
     const ribbon = stripes[0];
     try {
-      // The routine opens with a big spiral thrown well outside the key, like the finish of a ribbon routine.
-      let spiral = '';
-      for (let k = 0; k <= 90; k++) {
-        const f = k / 90, a = -Math.PI / 2 + f * Math.PI * 3.4, r = 70 + f * 190;
-        spiral += (k ? ' L' : 'M') + (120 + Math.cos(a) * r * 1.05).toFixed(1) + ' ' + (130 + Math.sin(a) * r * 0.9).toFixed(1);
-      }
-      const flourish = GOGGLE_COLOURS.map((stroke, i) => svgEl('path', {
-        d:spiral, fill:'none', stroke, 'stroke-width':6, transform:`translate(${(i - 2) * 3} ${(i - 2) * 6})`, 'stroke-linecap':'round', pathLength:1,
-        'stroke-dasharray':'.35 1', 'stroke-dashoffset':.35
-      }, overlay));
-      await Promise.all(flourish.map(path => path.animate([
-        {strokeDashoffset:.35, opacity:1}, {strokeDashoffset:-.65, opacity:1, offset:.8}, {strokeDashoffset:-.8, opacity:0}
-      ], {duration:300, easing:'ease-in', fill:'forwards'}).finished));
-      flourish.forEach(path => path.remove());
+      // The ribbon enters from off-screen. It is drawn in screen pixels on a layer over the whole page, so it really
+      // starts beyond the window's edge however small the key is, curls once, and arrives where the key's routine
+      // begins (key point 60, 72).
+      await (async () => {
+        const m = overlay.getScreenCTM();
+        if (!m || typeof document === 'undefined') return;
+        const tx = m.a * 60 + m.c * 72 + m.e, ty = m.b * 60 + m.d * 72 + m.f;
+        const vw = innerWidth, vh = innerHeight;
+        const sx = -60, sy = Math.max(-60, ty - vh * 0.55);
+        const c1x = vw * 0.25, c1y = sy - 80, c2x = tx - 160, c2y = ty - 260, mx = tx - 90, my = ty - 40;
+        const d = `M${sx} ${sy} C${c1x} ${c1y} ${c2x} ${c2y} ${tx - 40} ${ty - 140} S${mx - 70} ${my + 40} ${mx} ${my} S${tx - 20} ${ty} ${tx} ${ty}`;
+        const stage = svgEl('svg', {'aria-hidden':'true', width:vw, height:vh, viewBox:`0 0 ${vw} ${vh}`});
+        stage.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:visible;z-index:60';
+        document.body.appendChild(stage);
+        try {
+          const strands = GOGGLE_COLOURS.map((stroke, i) => svgEl('path', {
+            d, fill:'none', stroke, 'stroke-width':4, transform:`translate(${(i - 2) * 1.5} ${(i - 2) * 3.5})`,
+            'stroke-linecap':'round', 'stroke-linejoin':'round', pathLength:1, 'stroke-dasharray':'.45 1', 'stroke-dashoffset':.45
+          }, stage));
+          await Promise.all(strands.map(path => path.animate([
+            {strokeDashoffset:.45}, {strokeDashoffset:-.55}
+          ], {duration:380, easing:'cubic-bezier(.35,0,.75,.7)', fill:'forwards'}).finished));
+        } finally {
+          stage.remove();
+        }
+      })();
       const duration = 600;
       const length = ribbon.getTotalLength();
       // The first curve ends exactly on mark one; the row that follows is straight.
