@@ -1,0 +1,103 @@
+// Tests for what the page's log button sends. Run: node --test
+//
+// The button (app.js) opens an issue titled "log: <command>"; the workflow passes that title
+// to tools/log.mjs unchanged. These tests press the button, as the page would, through the whole
+// real log, and check how log.mjs's command line treats the title around it.
+import assert from 'node:assert/strict';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, test } from 'node:test';
+import * as log from './log.mjs';
+import { ROOT } from './validate.mjs';
+
+const REAL = join(ROOT, 'data', 'sentai.json');
+
+function run(...argv) {
+  const lines = [];
+  const code = log.main(argv, (s) => lines.push(s));
+  return [code, lines.join('\n')];
+}
+
+// Same encoding the button uses; GitHub decodes it into the issue title.
+const title = (command) => decodeURIComponent(encodeURIComponent('log: ' + command));
+
+// The command app.js builds for the current item, or null when nothing is left.
+function buttonCommand(data) {
+  const cur = data.current.id;
+  const season = data.seasons.find((s) => s.id === cur);
+  const special = data.specials.find((sp) => sp.id === cur);
+  if (season && season.status !== 'done') return `episode ${season.id} ${season.watched + 1}`;
+  if (special && special.status !== 'done') return `special ${special.id}`;
+  return null;
+}
+
+describe('button titles', () => {
+  let dir;
+  let file;
+  const read = () => JSON.parse(readFileSync(file, 'utf8'));
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'titles-'));
+    file = join(dir, 'sentai.json');
+    copyFileSync(REAL, file);
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  test('app.js still builds the titles tested here', () => {
+    const app = readFileSync(join(ROOT, 'app.js'), 'utf8');
+    assert.ok(app.includes("encodeURIComponent('log: ' + command)"));
+    assert.ok(app.includes("command = 'episode ' + season.id + ' ' + n;"));
+    assert.ok(app.includes("command = 'special ' + special.id;"));
+  });
+
+  test('pressing the button walks the whole log', () => {
+    // Press the button for every remaining episode and special, in order, as the page would.
+    let presses = 0;
+    for (let command = buttonCommand(read()); command; command = buttonCommand(read())) {
+      const [code, out] = run(title(command), '--file', file);
+      assert.equal(code, 0, `${command}: ${out}`);
+      presses++;
+    }
+    const data = read();
+    assert.ok(data.seasons.every((s) => s.status === 'done'));
+    assert.ok(data.specials.every((sp) => sp.status === 'done'));
+    assert.ok(presses > 0);
+  });
+
+  test('the prefix takes any case and spacing', () => {
+    for (const t of ['log: episode denziman 2', 'Log:episode denziman 2', 'LOG:   episode denziman 2']) {
+      const [code, out] = run(t, '--file', file, '--dry-run');
+      assert.equal(code, 0, `${t}: ${out}`);
+    }
+  });
+
+  test('a dry run writes nothing', () => {
+    const before = readFileSync(file);
+    run('log: episode denziman 3', '--file', file, '--dry-run');
+    assert.deepEqual(readFileSync(file), before);
+  });
+
+  test('a real run writes in the saved format', () => {
+    const [code] = run('log: episode denziman 3', '--file', file);
+    assert.equal(code, 0);
+    const text = readFileSync(file, 'utf8');
+    assert.equal(text, log.dump(JSON.parse(text)));
+    assert.equal(JSON.parse(text).seasons[0].watched, 3);
+  });
+
+  test('a bad title changes nothing and says why', () => {
+    const before = readFileSync(file);
+    for (const t of ['log: episode nosuchseason 1', 'log: dance', 'log:', 'log: episode denziman 999']) {
+      const [code, out] = run(t, '--file', file);
+      assert.equal(code, 2, t);
+      assert.ok(out.startsWith('ERROR:'), out);
+    }
+    assert.deepEqual(readFileSync(file), before);
+  });
+
+  test('the workflow only takes log titles from the owner', () => {
+    const wf = readFileSync(join(ROOT, '.github', 'workflows', 'log-from-issue.yml'), 'utf8');
+    assert.ok(wf.includes('github.event.issue.user.login == github.repository_owner'));
+    assert.ok(wf.includes("startsWith(github.event.issue.title, 'log:')"));
+  });
+});
