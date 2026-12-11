@@ -2360,14 +2360,16 @@
           { duration: EC.home + 600 - EC.well, delay: EC.well, easing: 'ease-out', fill: 'forwards' }));
 
         const columns = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
-        // where they circle: a ring round the globe, wide enough to clear the key, the five evenly spaced and turning
-        // together (each one joins the ring at the angle its place on the ring has reached when it arrives)
-        const orbitR = Math.max(26, EC_R * box.width / 240 * 1.9), small = ECS_SIZE / S;
+        // where they circle: an oval round the whole shield, just clear of its edge, the five evenly spaced and
+        // turning together (each one joins it at the angle its place on it has reached when it arrives)
+        const sc = box.width / 240, [ocx, ocy] = toPage(120, 128), orx = 106 * sc + 14, ory = 128 * sc + 14, small = ECS_SIZE / S;
+        const onOval = a => [ocx + Math.cos(a) * orx, ocy + Math.sin(a) * ory];
+        const heading = a => Math.atan2(Math.cos(a) * ory, -Math.sin(a) * orx);   // the way round, at angle a
         ghosts.forEach(({ g, gx }, i) => {
           const start = EC.rise + i * EC.stagger, arrive = start + EC.travel;
-          const th = ecOrbitAngle(i, arrive - EC.rise), ex = kx + Math.cos(th) * orbitR, ey = ky + Math.sin(th) * orbitR;
-          // it comes up out of the ground and swings into the ring along it, already moving the way the ring turns
-          const hook = Math.max(60, Math.min(vw, vh) * 0.22), tx = -Math.sin(th), ty = Math.cos(th);
+          const th = ecOrbitAngle(i, arrive - EC.rise), [ex, ey] = onOval(th), hd = heading(th);
+          // it comes up out of the ground and swings onto the oval along it, already moving the way the oval turns
+          const hook = Math.max(60, Math.min(vw, vh) * 0.22), tx = Math.cos(hd), ty = Math.sin(hd);
           const p0 = [gx, vh + 20], p1 = [gx, (vh + ey) * 0.5], p2 = [ex - tx * hook, ey - ty * hook], p3 = [ex, ey];
           const d = `M${p0.map(v => v.toFixed(1)).join(' ')} C${[...p1, ...p2, ...p3].map(v => v.toFixed(1)).join(' ')}`;
           const draw = (attrs) => {
@@ -2385,16 +2387,19 @@
           for (let n = 0; n <= 16; n++) {
             const t = n / 16, ease = 1.5 * t * t - 0.5 * t * t * t;
             const [x, y] = B(ease), [x2, y2] = B(Math.min(1, ease + 0.02)), [x0, y0] = B(Math.max(0, ease - 0.02));
-            const rot = n === 16 ? th * 180 / Math.PI + 180 : Math.atan2(y2 - y0, x2 - x0) * 180 / Math.PI + 90;
+            const rot = (n === 16 ? hd : Math.atan2(y2 - y0, x2 - x0)) * 180 / Math.PI + 90;
             frames.push({ offset: t, opacity: 1, transform: T(x, y, 1 + (small - 1) * Math.pow(t, 1.5), rot) });
           }
           keep(g.animate(frames, { duration: EC.travel, delay: start, easing: 'linear', fill: 'forwards' }));
           // then it circles the key (made after the ride, so it takes over from the ride's last frame)
           const turn = [];
           for (let n = 0; n <= 24; n++) {
-            const a = th + n / 24 * Math.PI * 2;
-            turn.push({ offset: n / 24, opacity: 1, transform: T(kx + Math.cos(a) * orbitR, ky + Math.sin(a) * orbitR, small, a * 180 / Math.PI + 180) });
+            const a = th + n / 24 * Math.PI * 2, [x, y] = onOval(a);
+            let r = heading(a) * 180 / Math.PI + 90;
+            while (turn.length && r < turn[turn.length - 1].rot - 180) r += 360;   // keep turning the same way
+            turn.push({ offset: n / 24, opacity: 1, rot: r, transform: T(x, y, small, r) });
           }
+          turn.forEach(f => { delete f.rot; });
           orbits.push(g.animate(turn, { duration: ECS_TURN, delay: arrive, iterations: Infinity, easing: 'linear' }));
           // the crack answers each one as it arrives
           keep(crack.animate([{ fill: ecEmber }, { fill: crackFill, offset: 0.3 }, { fill: ecEmber }], { duration: 500, delay: arrive }));
