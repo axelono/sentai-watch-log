@@ -2584,7 +2584,6 @@
     const keyScale = Math.max(0.05, box.width * 24 / 240 / S);        // the same shard at the key's size
     const T = (x, y, s = 1, rot = 0) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${s})`;
     const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     // Everything that waits for its turn starts hidden by its own attributes and only holds its last frame
     // (fill forwards), so a later animation on the same node never takes over before it starts.
     try {
@@ -2609,7 +2608,11 @@
 
       // 2. On the third beat the crack bursts and the five shards fly out of the key and sink into the ground.
       const out = EC.beats[2] + 120;
-      const ground = EC_ANGLE.map(d => clamp(kx + Math.cos(d * Math.PI / 180) * vw * 0.42, vw * 0.08, vw * 0.92));
+      // each shard sinks in its own fifth of the ground, ordered left to right by which side of the globe it sits on,
+      // so no two columns rise in the same place and none rises straight up through the key
+      const order = EC_ANGLE.map((d, i) => [Math.cos(d * Math.PI / 180), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+      const ground = [];
+      order.forEach((i, slot) => { ground[i] = vw * (0.1 + 0.2 * slot); });
       const ghosts = [];
       if (page) EC_ANGLE.forEach((d, i) => {
         const a = d * Math.PI / 180, [rx, ry] = toPage(...rim[i]);
