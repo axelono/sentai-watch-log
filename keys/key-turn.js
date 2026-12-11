@@ -20,10 +20,10 @@
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
     // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art, click and flight; the dragon landing is replaced next
     changeman: { charge: earthClick, flight: earthFlight() },
+    // click: one long breath, the lotus blooms, the palm strike; flight: a petal on a brush stroke of aura, in a five-colour flame;
+    // landing: the flame sinks in, a palm print of aura, the fist and palm salute (Axel's picks, 2026-12-11)
+    maskman: { charge: lotusClick, flight: { duration: 2600, path: mmRecordEnds, trail: mmTrail, land: mmLanding } },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
-    // click: one long breath, the lotus blooms, the palm strike; flight: a petal on a brush stroke of aura, in a five-colour flame
-    // (Axel's picks, 2026-12-11); landing still the default
-    maskman: { charge: lotusClick, flight: { duration: 2600, path: mmRecordEnds, trail: mmTrail } },
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
   };
@@ -2709,6 +2709,118 @@
         .then(() => group.remove(), () => group.remove());
       else group.remove();
     };
+  }
+
+
+  // Maskman landing (Axel, 2026-12-11: "Flame sinks in" + "Palm print of aura" + "Fist and palm salute", in that order).
+  // The flame the hands flew in soaks into the metal one colour after another and leaves a faint aura edge that
+  // breathes once; the hands push and press a palm print of light in the five colours into the air in front of them;
+  // then the forearms come up and the hands meet in front of the chest, one closed in a fist and the other open over
+  // it, held, before the arms go back down. Robot units throughout (the bay's 400 x 560 drawing).
+  const MML = { sink: 0, sinkGap: 170, sinkMs: 700, edge: 900, push: 1800, print: 1950, raise: 3700, raiseMs: 1000, fold: 4200,
+    meet: 4700, unfold: 6300, lower: 6500, lowerMs: 1000, end: 7700 };
+  const MM_HAND = [[113, 318], [287, 318]];                 // centres of the two hands, screen-left then screen-right
+  const MM_ELBOW = [[112, 230], [288, 230]];
+  const MM_SALUTE = 112;                                     // degrees each forearm turns to bring the hands to the middle
+  const MM_PALM = 'M-11 -2 Q-12 -14 -4 -16 L6 -16 Q12 -14 12 -4 L12 8 Q12 16 4 17 L-6 17 Q-12 15 -11 8 Z'
+    + ' M-9 -14 L-9 -30 Q-7 -33 -5 -30 L-5 -15 M-3 -16 L-3 -35 Q-1 -38 1 -35 L1 -16 M3 -16 L3 -33 Q5 -36 7 -33 L7 -15 M8 -12 L9 -25 Q11 -28 13 -25 L12 -8'
+    + ' M12 2 L19 -6 Q22 -8 23 -5 L14 9';                     // an open palm, fingers up, about 36 units high
+  function mmPose(robot) {
+    // copies of the arm frame and the hands, split at the elbow and down the middle, so the forearms can turn;
+    // the real parts are hidden while the copies move and shown again at the end
+    const arm = robot.querySelector('[data-part-number="7"]'), hand = robot.querySelector('[data-part-number="8"]');
+    if (!arm || !hand || arm === hand) return null;
+    const g = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
+    const defs = svgEl('defs', {}, g), id = 'mm-pose-' + Math.random().toString(36).slice(2, 8);
+    const clip = (name, d) => { svgEl('path', { d }, svgEl('clipPath', { id: id + name, clipPathUnits: 'userSpaceOnUse' }, defs)); return `url(#${id + name})`; };
+    const copy = (node, clipUrl, parent) => {
+      const c = node.cloneNode(true);
+      c.removeAttribute('id'); c.removeAttribute('data-part-number'); c.removeAttribute('data-part'); c.removeAttribute('style');
+      return svgEl('g', { 'clip-path': clipUrl }, parent).appendChild(c), c;
+    };
+    const turn = (node, [x, y]) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
+    const sides = [0, 1].map(i => {
+      const x0 = i ? 200 : -999, x1 = i ? 1399 : 200;
+      copy(arm, clip('u' + i, `M${x0} -999 H${x1} V226 H${x0} Z`), g);
+      const fore = turn(svgEl('g', {}, g), MM_ELBOW[i]);
+      copy(arm, clip('f' + i, `M${x0} 226 H${x1} V1599 H${x0} Z`), fore);
+      const handG = turn(svgEl('g', {}, fore), MM_HAND[i]);
+      copy(hand, clip('p' + i, `M${x0} -999 H${x1} V314 H${x0} Z`), handG);
+      const fingers = turn(svgEl('g', {}, handG), [MM_HAND[i][0], 314]);
+      copy(hand, clip('k' + i, `M${x0} 314 H${x1} V1599 H${x0} Z`), fingers);
+      return { fore, hand: handG, fingers };
+    });
+    arm.style.opacity = '0'; hand.style.opacity = '0';
+    return { g, sides, done() { arm.style.opacity = ''; hand.style.opacity = ''; g.remove(); } };
+  }
+  function mmLanding({ robot }) {
+    const L = MML, anims = [];
+    const pose = mmPose(robot);
+    const layer = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
+    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    const T = (x, y, s = 1, sy = s) => `translate(${x}px, ${y}px) scale(${s}, ${sy})`;
+    MM_HAND.forEach(([hx, hy], i) => {
+      const side = pose ? pose.sides[i] : null;
+      const home = side ? side.hand : layer;
+      // the flame soaks in: five tongues, one per member, each sinking into the hand after the one before
+      MM_FLAME.forEach((colour, k) => {
+        const w = 13 - k * 1.4, h = 30 - k * 3;
+        const tongue = at(svgEl('path', { d: `M${-w} 0 Q${-w * 1.1} ${-h * 0.45} ${-w * 0.35} ${-h * 0.7} Q0 ${-h * 1.05} ${w * 0.35} ${-h * 0.7} Q${w * 1.1} ${-h * 0.45} ${w} 0 Q0 ${h * 0.18} ${-w} 0 Z`,
+          fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.75 }, home), hx, hy + 10);
+        const t0 = L.sink + k * L.sinkGap;
+        // every tongue is on the hand as it lands (the flame it flew in), and waits its turn to sink
+        const span = t0 + L.sinkMs, from = t0 / span;
+        anims.push(tongue.animate([{ transform: T(hx, hy + 10, 1, 1), opacity: 0.95 }, { transform: T(hx, hy + 10, 1, 1), opacity: 0.95, offset: from },
+          { transform: T(hx, hy + 12, 0.9, 0.55), opacity: 0.9, offset: from + (1 - from) * 0.5 }, { transform: T(hx, hy + 14, 0.6, 0.02), opacity: 0 }],
+          { duration: span, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'both' }));
+        // where it soaks in, the metal takes the colour for a moment
+        const ink = at(svgEl('rect', { x: -15, y: -18, width: 30, height: 36, rx: 6, fill: colour }, home), hx, hy);
+        anims.push(ink.animate([{ transform: T(hx, hy), opacity: 0 }, { transform: T(hx, hy), opacity: 0.42, offset: 0.3 }, { transform: T(hx, hy), opacity: 0 }],
+          { duration: 600, delay: t0 + L.sinkMs * 0.6, easing: 'ease-out', fill: 'both' }));
+      });
+      // the aura edge that stays: one breath, in, out, and it rests faint until the salute is over
+      const edge = at(svgEl('rect', { x: -17, y: -20, width: 34, height: 40, rx: 9, fill: 'none', stroke: '#fff1d6', 'stroke-width': 1.6 }, home), hx, hy);
+      const life = L.end - L.edge;
+      anims.push(edge.animate([{ transform: T(hx, hy, 0.9), opacity: 0 }, { transform: T(hx, hy, 1.12), opacity: 0.9, offset: 700 / life },
+        { transform: T(hx, hy, 1), opacity: 0.35, offset: 1500 / life }, { transform: T(hx, hy, 1), opacity: 0.35, offset: (L.lower - L.edge) / life },
+        { transform: T(hx, hy, 1), opacity: 0 }], { duration: life, delay: L.edge, easing: 'ease-in-out', fill: 'both' }));
+      // the push: the hand thrusts forward (it grows a little, seen from the front) and presses the print into the air
+      if (side) anims.push(side.hand.animate([{ transform: 'scale(1)' }, { transform: 'scale(.92)', offset: 0.3 }, { transform: 'scale(1.22)', offset: 0.45 },
+        { transform: 'scale(1.22)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 900, delay: L.push, easing: 'ease-in-out', fill: 'both' }));
+      // the print: a palm of light, and five outlines of it in the members' colours going out from it
+      const flat = at(svgEl('path', { d: MM_PALM, fill: '#fff4dc', 'fill-rule': 'nonzero' }, layer), hx, hy);
+      anims.push(flat.animate([{ transform: T(hx, hy, 0.8), opacity: 0 }, { transform: T(hx, hy, 1.3), opacity: 0.7, offset: 0.15 }, { transform: T(hx, hy, 2.2), opacity: 0 }],
+        { duration: 1300, delay: L.print, easing: 'ease-out', fill: 'both' }));
+      MM_FLAME.forEach((colour, k) => {
+        const ring = at(svgEl('path', { d: MM_PALM, fill: 'none', stroke: colour, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, layer), hx, hy);
+        anims.push(ring.animate([{ transform: T(hx, hy, 1), opacity: 0 }, { transform: T(hx, hy, 1.4 + k * 0.25), opacity: 0.95, offset: 0.2 },
+          { transform: T(hx, hy, 3 + k * 0.7), opacity: 0 }], { duration: 1600, delay: L.print + k * 90, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }));
+      });
+    });
+    if (pose) {
+      // the salute: the forearms come up and the hands meet in front of the chest; the screen-left hand closes
+      // into a fist and the other stays open, laid over it (drawn on top), held, then the arms go back down
+      pose.sides.forEach(({ fore, fingers }, i) => {
+        const a = i ? MM_SALUTE : -MM_SALUTE, life = L.lower + L.lowerMs - L.raise;
+        anims.push(fore.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${a}deg)`, offset: L.raiseMs / life },
+          { transform: `rotate(${a}deg)`, offset: (L.lower - L.raise) / life }, { transform: 'rotate(0deg)' }],
+          { duration: life, delay: L.raise, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'both' }));
+        if (!i) anims.push(fingers.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(1, .3)', offset: 500 / (L.unfold + 300 - L.fold) },
+          { transform: 'scale(1, .3)', offset: (L.unfold - L.fold) / (L.unfold + 300 - L.fold) }, { transform: 'scale(1, 1)' }],
+          { duration: L.unfold + 300 - L.fold, delay: L.fold, easing: 'ease-in-out', fill: 'both' }));
+      });
+      // where they meet, a ring in the five colours, one after another, and a small light
+      const mx = 200, my = 197;
+      const glow = at(svgEl('circle', { r: 16, fill: '#fff4dc' }, layer), mx, my);
+      anims.push(glow.animate([{ transform: T(mx, my, 0.3), opacity: 0 }, { transform: T(mx, my, 1), opacity: 0.75, offset: 0.25 }, { transform: T(mx, my, 1.6), opacity: 0 }],
+        { duration: 900, delay: L.meet, easing: 'ease-out', fill: 'both' }));
+      MM_FLAME.forEach((colour, k) => {
+        const ring = at(svgEl('circle', { r: 20, fill: 'none', stroke: colour, 'stroke-width': 2.4, 'vector-effect': 'non-scaling-stroke' }, layer), mx, my);
+        anims.push(ring.animate([{ transform: T(mx, my, 0.4), opacity: 0 }, { transform: T(mx, my, 1.2), opacity: 0.95, offset: 0.15 }, { transform: T(mx, my, 5 + k), opacity: 0 }],
+          { duration: 1500, delay: L.meet + 80 + k * 110, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }));
+      });
+    }
+    return Promise.allSettled(anims.map(x => x.finished)).then(() => { layer.remove(); if (pose) pose.done(); });
   }
 
 
