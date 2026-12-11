@@ -75,8 +75,10 @@
   function flame(cx, cy, s, deg) {
     const a = (deg + 90) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const at = (x, y) => (cx + x * c - y * n).toFixed(1) + ' ' + (cy + x * n + y * c).toFixed(1);
-    return `M${at(0, -2.4 * s)} Q${at(0.5 * s, -1.3 * s)} ${at(0.95 * s, -0.4 * s)} Q${at(1.1 * s, 0.7 * s)} ${at(0, 0.8 * s)}`
-      + ` Q${at(-1.1 * s, 0.7 * s)} ${at(-0.95 * s, -0.4 * s)} Q${at(-0.5 * s, -1.3 * s)} ${at(0, -2.4 * s)} Z`;
+    // the tip flicks to one side and the left edge has a small lick, so it reads as fire and not as a cone
+    return `M${at(0.3 * s, -2.7 * s)} Q${at(0.3 * s, -1.6 * s)} ${at(0.95 * s, -0.6 * s)} Q${at(1.2 * s, 0.7 * s)} ${at(0, 0.8 * s)}`
+      + ` Q${at(-1.15 * s, 0.7 * s)} ${at(-0.95 * s, -0.4 * s)} Q${at(-0.8 * s, -1.1 * s)} ${at(-0.55 * s, -1.6 * s)}`
+      + ` Q${at(-0.3 * s, -1.0 * s)} ${at(-0.15 * s, -1.3 * s)} Q${at(-0.1 * s, -2.1 * s)} ${at(0.3 * s, -2.7 * s)} Z`;
   }
   // a finger: a rounded bar from (x0, y0) at the palm to (x1, y1) at the tip
   function finger(x0, y0, x1, y1, w) {
@@ -211,10 +213,8 @@
         // [palm end, tip, member colour]; the thumb leans out to the left
         const F = [[[94, 140], [66, 108], '#ff3b2f'], [[100, 106], [94, 62], '#4b4f5a'], [[116, 104], [116, 52], '#2f86ff'],
           [[132, 104], [136, 58], '#ffd23a'], [[146, 108], [156, 72], '#ff5fa8']];
-        const tip = ([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); return [b[0] + dx / L * 9, b[1] + dy / L * 9, Math.atan2(dy, dx) * 180 / Math.PI]; };
+        const tip = ([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); return [b[0] + dx / L * 15, b[1] + dy / L * 15, Math.atan2(dy, dx) * 180 / Math.PI]; };
         return [
-          // a faint aura round the whole hand
-          ['M60 100 Q52 80 66 70 Q80 34 120 30 Q160 34 170 62 Q186 80 172 110 Q178 160 120 186 Q66 166 60 100 Z', 0.2],
           // the hand: fingers, then the palm over their roots
           ...F.map(([a, b]) => [finger(a[0], a[1], b[0], b[1], 7.5), 0]),
           ['M90 104 Q92 96 104 98 H140 Q152 98 154 108 L150 150 Q144 174 120 176 Q96 174 90 152 Z', 0],
@@ -224,7 +224,8 @@
           ['M96 128 Q120 116 144 128 Q146 146 132 150 Q124 148 120 140 Q116 148 108 150 Q94 146 96 128 Z', -0.36],
           ['M102 131 Q110 126 117 132 Q110 137 102 131 Z M138 131 Q130 126 123 132 Q130 137 138 131 Z', 'ivory'],
           // an aura flame on each fingertip, in that member's colour
-          ...F.map(f => { const [x, y, deg] = tip(f); return [flame(x, y, 6.5, deg), f[2]]; }),
+          ...F.map(f => { const [x, y, deg] = tip(f); return [flame(x, y, 8, deg), f[2]]; }),
+          ...F.map(f => { const [x, y, deg] = tip(f); return [flame(x, y + 1, 3.4, deg), 'ivory']; }),
         ];
       })(),
       // aura rising either side of the hand
