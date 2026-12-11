@@ -193,18 +193,57 @@
       marksY: 186, socketY: 220,
     },
     liveman: {
+      // Academy badge (Axel, 2026-12-11): the three are graduates of a science academy, so the bow is a school crest,
+      // a laurel round a roundel split three ways, one medallion per member's beast (falcon red, lion yellow,
+      // dolphin blue), above a scroll ribbon.
       base: '#246576', accent: '#F3BC60', marks: 3,
-      frame: 'M8 30 L60 18 L90 34 L120 16 L150 34 L180 18 L232 30 L204 150 Q174 212 120 256 Q66 212 36 150 Z',
-      // Falcon head facing left: strong hooked beak, eye stripe.
-      parts: [
-        ['M178 60 Q150 44 118 54 Q96 62 88 80 L100 112 Q94 126 104 132 L98 154 Q132 164 158 148 Q186 130 190 98 Q190 72 178 60 Z', 0],
-        ['M90 78 L72 88 Q54 98 58 120 Q64 110 76 110 L96 112 Q100 94 90 78 Z', -0.36],
-        ['M106 90 Q116 108 108 128 Q122 114 124 94 Z', -0.36],
-        ['M140 62 Q166 64 176 84', 'line'],
-      ],
-      eye: [112, 82],
-      lines: ['M40 118 L88 140', 'M46 134 L90 152', 'M200 118 L170 134', 'M194 134 L166 148'],
-      marksY: 186, socketY: 218,
+      frame: 'M14 34 Q66 34 92 12 Q120 28 148 12 Q174 34 226 34 V132 Q226 206 120 256 Q14 206 14 132 Z',
+      parts: (function () {
+        const cx = 120, cy = 98, at = (deg, r) => [cx + Math.cos(deg * Math.PI / 180) * r, cy + Math.sin(deg * Math.PI / 180) * r];
+        const parts = [];
+        // laurel: a stem either side with leaves along it, outside the roundel
+        for (const side of [1, -1]) {
+          const stem = [], leaves = [];
+          for (let deg = 120; deg <= 212; deg += 4) { const [x, y] = at(deg, 72); stem.push([side > 0 ? x : 240 - x, y]); }
+          for (let deg = 124; deg <= 206; deg += 13) {
+            for (const off of [-1, 1]) {
+              const [x, y] = at(deg + 3, 72 + off * 7), tilt = deg - 90 + off * 28;
+              leaves.push(side > 0 ? ellipsePath(x, y, 7.5, 3.2, tilt) : ellipsePath(240 - x, y, 7.5, 3.2, 180 - tilt));
+            }
+          }
+          parts.push(['M' + stem.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'), 'w2']);
+          parts.push([leaves.join(' '), -0.12]);
+        }
+        // the roundel, split three ways
+        parts.push([circle(cx, cy, 60), 'w4']);
+        parts.push([[90, 210, 330].map(d => { const [a, b] = at(d, 12), [c, e] = at(d, 56); return `M${a.toFixed(1)} ${b.toFixed(1)} L${c.toFixed(1)} ${e.toFixed(1)}`; }).join(' '), 'line']);
+        // three medallions, one per member, in their colours once the season is complete, each with its beast in ivory
+        const move = (d, dx, dy) => { let i = 0; return d.replace(/-?\d+(\.\d+)?/g, v => (Number(v) + (i++ % 2 ? dy : dx)).toFixed(1)); };
+        const beasts = [
+          [-90, '#ff3b2f', // falcon, wings spread, seen from the front
+            'M0 -10 Q4 -10 4 -6 L5 -3 L17 -8 L15 -3 L18 -2 L13 2 L15 4 L6 4 L4 12 L0 9 L-4 12 L-6 4 L-15 4 L-13 2 L-18 -2 L-15 -3 L-17 -8 L-5 -3 L-4 -6 Q-4 -10 0 -10 Z'],
+          [150, '#ffd23a', null], // lion, drawn below as a mane and a face
+          [30, '#2f86ff', // dolphin leaping
+            'M-15 10 L-11 6 Q-11 -6 2 -10 Q9 -12 13 -8 L18 -8 L14 -5 Q15 0 12 3 Q6 -4 -2 -2 L3 3 L-5 1 Q-8 4 -8 9 L-10 7 Z'],
+        ];
+        for (const [deg, colour, beast] of beasts) {
+          const [x, y] = at(deg, 31);
+          parts.push([circle(x, y, 21), colour]);
+          if (beast) parts.push([move(beast, x, y), 'ivory']);
+          else {
+            parts.push([star(x, y, 16, 11.5, 14), 'ivory']);
+            parts.push([circle(x, y + 1, 8), colour]);
+            parts.push([`M${x - 3} ${y + 3} Q${x} ${y + 6} ${x + 3} ${y + 3}`, 'line']);
+          }
+        }
+        parts.push([circle(cx, cy, 7), 'ivory']);
+        // the scroll ribbon across the foot of the crest
+        parts.push(['M56 158 L74 162 Q120 172 166 162 L184 158 L177 169 L184 180 L166 176 Q120 186 74 176 L56 180 L63 169 Z', 0]);
+        parts.push(['M74 162 L74 176 M166 162 L166 176 M90 172 Q120 178 150 172', 'line']);
+        return parts;
+      })(),
+      lines: ['M36 50 Q60 48 78 36', 'M204 50 Q180 48 162 36'],
+      marksY: 198, socketY: 228,
     },
     turboranger: {
       base: '#394F62', accent: '#FA785A', marks: 5,
