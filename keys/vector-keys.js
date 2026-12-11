@@ -55,9 +55,9 @@
   function crack(cx, cy, angles, r) {
     return angles.map((deg, k) => {
       const a = deg * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
-      const jag = [0, 6, -5, 4, 0], left = [], right = [];
+      const jag = [0, 4, -3.5, 3, 0], left = [], right = [];
       for (let i = 0; i <= 4; i++) {
-        const t = i / 4, d = 8 + t * (r - 8), j = (k % 2 ? -1 : 1) * jag[i], w = 3.6 * (1 - t) + 0.4;
+        const t = i / 4, d = 8 + t * (r - 8), j = (k % 2 ? -1 : 1) * jag[i], w = 3.2 * (1 - t) + 0.5;
         const x = cx + ux * d + nx * j, y = cy + uy * d + ny * j;
         left.push([x + nx * w, y + ny * w]); right.push([x - nx * w, y - ny * w]);
       }
@@ -68,7 +68,7 @@
   function shard(cx, cy, deg, r) {
     const a = deg * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
     const at = (d, w) => [cx + ux * d + nx * w, cy + uy * d + ny * w];
-    return poly([at(r - 6, 0), at(r + 2, 5), at(r + 18, 0), at(r + 2, -5)]);
+    return poly([at(r - 8, 0), at(r + 2, 6.5), at(r + 24, 0), at(r + 2, -6.5)]);
   }
 
   function ellipsePath(cx, cy, rx, ry, rot) {
@@ -153,20 +153,18 @@
       base: '#284F80', accent: '#F18D70', marks: 5,
       frame: 'M14 22 Q120 2 226 22 V140 Q226 212 120 256 Q14 212 14 140 Z',
       parts: [
-        // the globe: ocean, two continents, then latitude and meridian lines
-        [circle(120, 104, 56), 0],
-        ['M86 70 Q100 62 110 70 Q118 80 108 90 Q114 104 104 116 Q96 128 90 140 Q78 126 76 108 Q72 90 86 70 Z', -0.22],
-        ['M140 66 Q156 62 166 76 Q172 92 160 100 Q150 104 152 118 Q146 130 136 122 Q130 106 138 94 Q130 80 140 66 Z', -0.22],
-        ['M66 104 Q120 122 174 104', 'line'],
-        ['M74 76 Q120 90 166 76', 'line'],
-        ['M120 48 Q92 104 120 160', 'line'],
-        // the crack, glowing from inside, and the light at its heart
-        [crack(120, 106, [-95, -30, 35, 145, 210], 54), 'ivory'],
-        [star(120, 106, 12, 5, 4), 'ivory'],
+        // the globe: blue ocean and green land, so it reads as the Earth at rack size
+        [circle(120, 104, 54), '#2f7fd0'],
+        ['M84 66 Q100 58 112 68 Q120 80 108 90 Q116 104 106 118 Q98 130 92 144 Q78 130 74 110 Q70 88 84 66 Z', '#46a861'],
+        ['M138 62 Q156 58 168 74 Q174 92 162 100 Q152 104 154 120 Q148 134 136 124 Q128 108 136 94 Q128 78 138 62 Z', '#46a861'],
+        // the crack, glowing hot from inside in the second enamel, with a white light at its heart
+        [crack(120, 104, [-95, -30, 35, 145, 210], 52), 0.18],
+        [star(120, 104, 13, 5, 4), 'ivory'],
         // the five shards of light breaking out past the rim
-        ...[[-95, '#ff3b2f'], [-30, '#4b4f5a'], [35, '#2f86ff'], [145, '#f4f6ff'], [210, '#ff5fa8']].map(([deg, c]) => [shard(120, 106, deg, 56), c]),
+        ...[[-95, '#ff3b2f'], [-30, '#4b4f5a'], [35, '#2f86ff'], [145, '#f4f6ff'], [210, '#ff5fa8']].map(([deg, c]) => [shard(120, 104, deg, 54), c]),
       ],
-      lines: ['M28 138 L46 144 L42 156 L58 162', 'M212 138 L194 144 L198 156 L182 162'],
+      // tremor rings either side: the Earth shaking as it answers
+      lines: ['M44 70 Q34 104 44 138', 'M30 80 Q24 104 30 128', 'M196 70 Q206 104 196 138', 'M210 80 Q216 104 210 128'],
       marksY: 192, socketY: 224,
     },
     flashman: {
