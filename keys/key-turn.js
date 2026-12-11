@@ -2857,7 +2857,9 @@
       if (side) {
         const a = i ? MM_SALUTE : -MM_SALUTE, from = L.raise - 250, life = L.lower + L.lowerMs - from;
         const R = r => `translate(${hx}px, ${hy}px) rotate(${r}deg)`;
+        // behind the hand, so the fist and the open palm still read in front of the fire
         const holder = at(svgEl('g', {}, home), hx, hy);
+        home.insertBefore(holder, home.firstChild);
         const turn = L.raise - from, up = turn + L.raiseMs, down = L.lower - from;
         anims.push(holder.animate([{ transform: R(0) }, { transform: R(0), offset: turn / life }, { transform: R(-a), offset: up / life },
           { transform: R(-a), offset: down / life }, { transform: R(0) }],
