@@ -166,11 +166,21 @@
       marksY: 192, socketY: 224,
     },
     flashman: {
-      base: '#554693', accent: '#86E9DB', marks: 5,
+      // Supernova (Axel, 2026-12-11): an eight-point burst for the title, in a ring carrying five small stars in the
+      // team colours, one for each member's home star in the Flash star system.
+      base: '#554693', accent: '#FFE08A', marks: 5,
       frame: 'M120 6 Q126 6 130 12 L230 122 Q236 130 230 138 L130 248 Q120 258 110 248 L10 138 Q4 130 10 122 L110 12 Q114 6 120 6 Z',
-      emblem: 'M120 58 L152 86 L146 138 L120 158 L94 138 L88 86 Z',
-      facets: ['M88 86 H152', 'M120 58 L106 86 L120 158 L134 86 Z'],
-      lines: ['M120 40 V50', 'M66 110 H80', 'M160 110 H174', 'M76 72 L86 80', 'M164 72 L154 80', 'M76 148 L86 140', 'M164 148 L154 140'],
+      parts: [
+        [circle(120, 106, 58), 'w4'],
+        [star(120, 106, 48, 15, 8), 0],
+        [star(120, 106, 27, 11, 8), -0.3],
+        [circle(120, 106, 9), 'ivory'],
+        ...['#ff3b2f', '#2fbf5a', '#2f86ff', '#ffd23a', '#ff5fa8'].map((c, i) => {
+          const a = (-90 + i * 72) * Math.PI / 180;
+          return [star(120 + Math.cos(a) * 58, 106 + Math.sin(a) * 58, 10, 4.2, 5), c];
+        }),
+      ],
+      lines: ['M120 26 V36', 'M60 168 L70 160', 'M180 168 L170 160'],
       marksY: 178, socketY: 206,
     },
     maskman: {
@@ -627,7 +637,8 @@ ${d.split
           const w = Number(tone.slice(1));
           return `<path d="${path}" fill="none" stroke="#2b2412" stroke-width="${w + 4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="url(#${p}detail)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
         }
-        const fill = tone === 'ivory' ? '#fff6dc' : tone === 0 ? `url(#${p}detail)` : (after ? shade(d.accent, tone) : shade(bare[1], tone));
+        // a literal colour (e.g. a member's colour) shows only once the season is complete
+        const fill = typeof tone === 'string' && tone[0] === '#' ? (after ? tone : shade(bare[1], 0)) : tone === 'ivory' ? '#fff6dc' : tone === 0 ? `url(#${p}detail)` : (after ? shade(d.accent, tone) : shade(bare[1], tone));
         return `<path d="${path}" fill="${fill}" fill-rule="evenodd" ${edge}/>`;
       }).join('');
       for (const e of (d.eyes || (d.eye ? [d.eye] : []))) emblem += `<circle cx="${e[0]}" cy="${e[1]}" r="5" fill="#1d1a12"/><circle cx="${e[0] - 1.5}" cy="${e[1] - 1.5}" r="1.5" fill="#fffbe9"/>`;

@@ -5,7 +5,10 @@
 //   const job = SentaiInstall.create({ stage, robot, part, bench, accent, flight });
 //   flight (optional, a season theme): { cue(ctx), trail(ctx) -> stop(), land(ctx) }. cue runs before the
 //   part lifts, with the landing ctx below, and the lift waits for it. zigzag (pixels) makes the part travel a
-//   jagged lightning path, snapping from point to point, instead of a smooth arc. duration (ms) slows the flight. trail runs during the arc with
+//   jagged lightning path, snapping from point to point, instead of a smooth arc. duration (ms) slows the flight. path(ctx) -> [{x, y}, …] (stage pixels) makes the part hop from
+//   point to point on its way, with ctx { stage, key, start, slot } (key: the seal, start: the lifted workpiece, slot: the
+//   landing point, all in stage pixels); with dash: true the hops are straight jumps that snap from rest to rest instead
+//   of arcs, and rest (0-1, default 0.18) is the share of each hop spent holding on its point. trail runs during the arc with
 //   ctx { overlay, pieces, stage, accent, robot, bbox, duration } (overlay is in stage pixels; pieces are the flying groups;
 //   robot and bbox give the landing point in robot units, for bay-wide build-ups);
 //   land runs at contact with ctx { robot, part, bbox, sides, accent } in robot units.
@@ -155,7 +158,11 @@
         pathLength: 1, 'stroke-dasharray': '0.22 1.3',
       });
       overlay.insertBefore(wake, pieces[0].wrap);
-      wake.animate([
+      // a theme may send the part hopping through points of its own (flight.path, stage pixels)
+      const hops = o.flight && o.flight.path
+        ? (o.flight.path({ stage: o.stage, key: from || null, start: { x: g.bx, y: g.by - lift }, slot: { x: g.cx, y: g.cy } }) || []) : [];
+      if (hops.length) wake.remove();
+      else wake.animate([
         {strokeDashoffset: '.22', opacity: 0},
         {strokeDashoffset: '0', opacity: .85, offset: .18},
         {strokeDashoffset: '-1', opacity: 0},
@@ -163,7 +170,33 @@
       const zig = o.flight && o.flight.zigzag ? o.flight.zigzag : 0;
       // a theme may slow its flight down (flight.duration, in ms) to let its art be seen
       const flightMs = (o.flight && o.flight.duration) || (zig ? 760 : 700);
+      // Hopping: one arc per hop, a short rest on each point, the last hop grows the part to size and splits it.
+      const hopFrames = side => {
+        const pts = [[x0, y0 - lift], ...hops.map(h => [h.x - g.cx, h.y - g.cy]), [0, 0]];
+        const n = pts.length - 1, f = [];
+        for (let k = 0; k < n; k++) {
+          const [ax, ay] = pts[k], [bx, by] = pts[k + 1], last = k === n - 1;
+          const dash = !!o.flight.dash, hop = dash ? 0 : Math.max(24, Math.hypot(bx - ax, by - ay) * 0.35);
+          const cx = (ax + bx) / 2, cy = dash ? (ay + by) / 2 : Math.min(ay, by) - hop;
+          const rest = k ? (o.flight.rest != null ? o.flight.rest : 0.18) : 0;
+          if (rest) f.push({ transform: at(ax, ay, g.fit, -g.pinch, side), offset: k / n + rest / n });
+          const steps = dash ? 12 : 8;
+          for (let j = 1; j <= steps; j++) {
+            // a dash snaps (quintic in-out), an arc eases (quadratic in-out)
+            const u = j / steps, e = dash ? (u < 0.5 ? 16 * Math.pow(u, 5) : 1 - Math.pow(-2 * u + 2, 5) / 2)
+              : (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), v = 1 - e;
+            const x = v * v * ax + 2 * v * e * cx + e * e * bx, y = v * v * ay + 2 * v * e * cy + e * e * by;
+            const s = last ? g.fit + (1 - g.fit) * e : g.fit;
+            const w = last ? Math.max(0, (e - 0.7) / 0.3) : 0, spread = -g.pinch * (1 - w) + 2 * g.scale * Math.sin(w * Math.PI);
+            f.push({ transform: at(x, y, s, spread, side), offset: Math.min(1, (k + rest + (1 - rest) * u) / n) });
+          }
+        }
+        f[f.length - 1] = { transform: at(0, 0, 1, 0, side), offset: 1 };
+        if (f[0].offset !== 0) f.unshift({ transform: at(x0, y0 - lift, g.fit, -g.pinch, side), offset: 0 });
+        return f;
+      };
       const frames = side => {
+        if (hops.length) return hopFrames(side);
         const f = [];
         for (let i = 0; i <= 10; i++) {
           const t = i / 10 * 0.9, u = 1 - t;
@@ -188,7 +221,7 @@
         // A zigzag flight moves smoothly along its jagged path: the sharp corners carry the lightning look.
         // (It used steps() before, which read as the page freezing rather than as current jumping.)
         await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side),
-          { duration: flightMs, easing: zig ? 'linear' : 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+          { duration: flightMs, easing: zig || hops.length ? 'linear' : 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
       } finally {
         if (stopTrail) stopTrail();
       }
