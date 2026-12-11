@@ -18,8 +18,8 @@
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
-    // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art and click; the dragon flight and landing are replaced next
-    changeman: { charge: earthClick, flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
+    // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art, click and flight; the dragon landing is replaced next
+    changeman: { charge: earthClick, flight: earthFlight() },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
@@ -2717,6 +2717,108 @@
       overlay.remove();
       if (page) page.remove();
     }
+  }
+
+  // Changeman flight (Axel, 2026-12-11, "Earth carries it" + "shard escort" together): the part sinks through the
+  // bench floor and the Earth carries it underground, a coral seam opening along the ground behind it, while the
+  // five shards skim the surface above it. Under the robot the ground glows and a column of coral light rises to the
+  // slot; the part comes up on it with the five shards spiralling round it, each leaving a trail in its member's
+  // colour. Three hops of SentaiInstall (dash, with a hold before the second and third): sink, travel, rise.
+  // (a function, so the themes table at the top of the file can use it before this point)
+  function earthFlight() { return { duration: 3600, dash: true, rest: 0.32, path: earthPath, trail: earthCarry, land: dragonRoar }; }
+  let ecJourney = null;
+  function earthPath({ stage, start, slot }) {
+    const h = stage.getBoundingClientRect().height;
+    const ground = Math.max(start.y, slot.y) + Math.max(24, (h - Math.max(start.y, slot.y)) * 0.75);
+    ecJourney = { start, slot, ground };
+    return [{ x: start.x, y: ground }, { x: slot.x, y: ground }];
+  }
+  function earthCarry({ overlay, pieces, stage, duration }) {
+    const j = ecJourney;
+    ecJourney = null;
+    if (!j) return null;
+    const seg = duration / 3, rest = earthFlight().rest;
+    const riseAt = (2 + rest) / 3;                                   // share of the flight when the part starts to rise
+    // the part fades as it goes into the ground and comes back as it rises out of it
+    const fades = pieces.map(p => p.animate([{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0, offset: 0.3 },
+      { opacity: 0, offset: riseAt + 0.02 }, { opacity: 1, offset: riseAt + 0.09 }, { opacity: 1 }], { duration, easing: 'linear' }));
+    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const anims = [];
+    const keep = a => { anims.push(a); return a; };
+    // the clock runs on an animation, so slow-motion previews slow the shards too
+    const clock = keep(group.animate([{ opacity: 1 }, { opacity: 1 }], { duration }));
+    const gy = j.ground, x0 = j.start.x, x1 = j.slot.x, dir = Math.sign(x1 - x0) || 1;
+    // where the part goes in: a small burst of coral grit
+    const mouth = svgEl('ellipse', { cx: x0, cy: gy, rx: 34, ry: 7, stroke: '#F18D70', 'stroke-width': 3, opacity: 0 }, group);
+    mouth.style.transformBox = 'fill-box'; mouth.style.transformOrigin = 'center';
+    keep(mouth.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 0.95, transform: 'scale(.6)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.5)' }],
+      { duration: seg * 0.5, delay: seg * 0.55, easing: 'ease-out', fill: 'forwards' }));
+    // the seam along the ground: it opens behind the part, glowing, and stays until the part is home
+    const seamD = `M${x0.toFixed(1)} ${gy.toFixed(1)} L${x1.toFixed(1)} ${gy.toFixed(1)}`;
+    const seams = [['#F18D70', 12, 0.3], ['#ffb59e', 4, 0.95], ['#fff3e6', 1.4, 0.9]].map(([c, w, o]) =>
+      svgEl('path', { d: seamD, stroke: c, 'stroke-width': w, opacity: o, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, group));
+    // the glow on the ground under the robot, and the column the part rises on
+    const pool = svgEl('ellipse', { cx: x1, cy: gy, rx: 46, ry: 10, fill: '#F18D70', opacity: 0 }, group);
+    pool.style.transformBox = 'fill-box'; pool.style.transformOrigin = 'center';
+    keep(pool.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0.55, transform: 'scale(1)', offset: 0.5 }, { opacity: 0.35, transform: 'scale(1.15)' }],
+      { duration: seg * rest + 200, delay: 2 * seg, easing: 'ease-out', fill: 'forwards' }));
+    const colD = `M${x1.toFixed(1)} ${gy.toFixed(1)} L${x1.toFixed(1)} ${(j.slot.y - 30).toFixed(1)}`;
+    const column = [['#F18D70', 26, 0.22], ['#ffb59e', 7, 0.7], ['#fff3e6', 2, 0.9]].map(([c, w, o]) => {
+      const p = svgEl('path', { d: colD, stroke: c, 'stroke-width': w, opacity: o, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, group);
+      keep(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: seg * rest, delay: 2 * seg, easing: 'cubic-bezier(.3,0,.3,1)', fill: 'forwards' }));
+      return p;
+    });
+    // the five shards, each with a short trail in its colour
+    const shards = EC_TEAM.map((c, i) => {
+      const trail = svgEl('path', { stroke: i === 1 ? '#c9ced8' : c, 'stroke-width': 3, opacity: 0.75 }, group);
+      const g = svgEl('g', {}, group);
+      svgEl('path', { d: ecShardPath(9), fill: c, stroke: i === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 }, g);
+      return { g, trail, history: [], phase: i * Math.PI * 2 / 5 };
+    });
+    let raf = 0, alive = true, seamOpen = 0;
+    (function frame() {
+      if (!alive) return;
+      const t = Math.max(0, Math.min(1, (clock.currentTime || 0) / duration));
+      const origin = stage.getBoundingClientRect(), b = pieces[0].getBoundingClientRect();
+      let px = b.left - origin.left + b.width / 2, py = b.top - origin.top + b.height / 2;
+      if (pieces.length > 1) {
+        const b2 = pieces[pieces.length - 1].getBoundingClientRect();
+        px = (px + b2.left - origin.left + b2.width / 2) / 2;
+      }
+      // the seam follows the hidden part along the ground
+      if (py > gy - 6) {
+        seamOpen = Math.max(seamOpen, Math.max(0, Math.min(100, (px - x0) / ((x1 - x0) || 1) * 100)));
+        seams.forEach(s => s.setAttribute('stroke-dashoffset', (100 - seamOpen).toFixed(1)));
+      }
+      const R = Math.max(22, Math.min(60, Math.max(b.width, b.height) * 0.75));
+      const under = Math.max(0, Math.min(1, (py - (gy - 50)) / 50));   // 0 in the air, 1 at ground level
+      const spin = t * Math.PI * 2 * 3.2;
+      shards.forEach((s, i) => {
+        const a = s.phase + spin;
+        // in the air they circle the part; at the ground they skim the surface above it, in a loose braid
+        const ox = px + Math.cos(a) * R, oy = py + Math.sin(a) * R * 0.55;
+        const gx = px - dir * (i - 2) * 14 + Math.cos(a * 1.5) * 6, gyy = gy - 6 - Math.abs(Math.sin(a + i)) * 9;
+        const x = ox + (gx - ox) * under, y = oy + (gyy - oy) * under;
+        const prev = s.history[s.history.length - 1];
+        const rot = prev ? Math.atan2(y - prev.y, x - prev.x) * 180 / Math.PI + 90 : 0;
+        s.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)})`);
+        s.history.push({ x, y });
+        if (s.history.length > 9) s.history.shift();
+        if (s.history.length > 1) s.trail.setAttribute('d', s.history.map((p, k) => (k ? ' L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(''));
+      });
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      fades.forEach(a => a.cancel());
+      // the flight overlay hides at contact, so the seam, column and shards fade on a layer of their own
+      const layer = svgEl('svg', { 'aria-hidden': 'true' });
+      layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
+      stage.appendChild(layer); layer.appendChild(group);
+      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' }).finished.then(() => layer.remove(), () => layer.remove());
+      void column;
+    };
   }
 
   // Flashman flight: warp jumps (Axel, 2026-12-11). He liked light speed's star field but said it felt like the
