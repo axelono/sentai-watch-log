@@ -19,9 +19,8 @@
     sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
     changeman: { charge: springClick, flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
-    // flight: light speed; variants.hop is the star hop, kept side by side until Axel picks (preview: ?flight=hop)
-    flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 560, trail: lightspeedTrail },
-      variants: { hop: { duration: 2880, path: starHopPath, trail: starHopTrail } } }
+    // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
+    flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail } }
   };
 
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -2419,7 +2418,6 @@
         const a = (-90 + i * 72 + nudge[i]) * Math.PI / 180;
         return [clamp(kx + Math.cos(a) * vw * 0.38 * spread[i], M, vw - M), clamp(ky + Math.sin(a) * vh * 0.32 * spread[i], M, vh - M)];
       });
-      fmSky = sky.map(([x, y]) => ({ x: x + scrollX, y: y + scrollY }));
       let links = null, lights = [];
       if (page) {
         links = svgEl('g', { fill: 'none', stroke: '#fff6dc', 'stroke-width': 1.4, 'stroke-linecap': 'round', opacity: 0.55 }, page);
@@ -2540,44 +2538,80 @@
     }
   }
 
-  // Flashman flights (Axel, 2026-12-11: he wants to watch both before picking). The click leaves the five page
-  // spots of its star map here (page coordinates), so the star hop can visit the same spots.
-  let fmSky = null, fmHop = null, fmWarp = null;
-  const fmStage = (stage, p) => { const r = stage.getBoundingClientRect(); return { x: p.x - scrollX - r.left, y: p.y - scrollY - r.top }; };
+  // Flashman flight: warp jumps (Axel, 2026-12-11). He liked light speed's star field but said it felt like the
+  // click going on, not like the flight, and liked how star hop moved the piece. So the stars now move with the part:
+  // it makes three straight jumps (two waypoints, then the robot), and at every jump the whole field streaks away
+  // from where the part is heading, the way stars stretch at a jump to light speed, then settles into dots again
+  // while the part holds. The last jump throws the field off the page as the part docks.
+  let fmWarp = null, fmJumps = null;
 
-  // Light speed. Cue: stars come out all over the page, then stretch into streaks pointing away from the robot's
-  // empty slot, the way stars stretch at a jump to light speed. Flight: the part shoots across on a white trail while
-  // the streaks rush past and fade, then everything drops back to normal at contact.
+  // Cue: stars come out all over the page (the team colours among them), then brighten once together, the charge.
   async function lightspeedCue({ screen }) {
     const page = pageLayer();
     if (!page || !screen || !screen.slot) return;
-    const vw = innerWidth, vh = innerHeight, V = screen.slot, streaks = [];
-    const anims = [];
-    for (let i = 0; i < 70; i++) {
-      const colour = i < 15 ? FM_TEAM[i % 5] : '#fff6dc';
+    const vw = innerWidth, vh = innerHeight, stars = [], anims = [];
+    for (let i = 0; i < 56; i++) {
+      const team = i < 15, colour = team ? FM_TEAM[i % 5] : '#fff6dc';
       const x = Math.random() * vw, y = Math.random() * vh;
-      const dx = x - V.x, dy = y - V.y, d = Math.hypot(dx, dy) || 1;
-      if (d < 30) continue;
-      const ux = dx / d, uy = dy / d, L = d * 0.45 + 18;
-      const path = svgEl('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)} L${(x + ux * L).toFixed(1)} ${(y + uy * L).toFixed(1)}`, stroke: colour,
-        'stroke-width': i < 15 ? 2.2 : 1.4, 'stroke-linecap': 'round', fill: 'none', opacity: 0.9 }, page);
-      path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
-      const dot = svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: i < 15 ? 2.4 : 1.5, fill: colour, opacity: 0 }, page);
-      anims.push(dot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: Math.random() * 320, fill: 'both' }));
-      anims.push(path.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 650, delay: 520, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }));
-      streaks.push({ path, dot, ux, uy, d });
+      const dot = svgEl('circle', { cx: 0, cy: 0, r: team ? 2.4 : 1.5, fill: colour, opacity: 0 }, page);
+      dot.style.transformBox = 'view-box'; dot.style.transformOrigin = '0px 0px';
+      dot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      anims.push(dot.animate([{ opacity: 0 }, { opacity: 0.85 }], { duration: 300, delay: Math.random() * 420, fill: 'both' }));
+      stars.push({ dot, x, y, colour, team });
     }
-    fmWarp = { page, streaks };
+    fmWarp = { page, stars };
     await Promise.all(anims.map(a => a.finished.catch(() => {})));
+    await Promise.all(stars.map(s => s.dot.animate([{ opacity: 0.85 }, { opacity: 1, offset: 0.45 }, { opacity: 0.85 }],
+      { duration: 420, easing: 'ease-in-out' }).finished.catch(() => {})));
   }
 
-  function lightspeedTrail({ overlay, pieces, stage, duration }) {
-    const warp = fmWarp;
-    fmWarp = null;
-    if (warp) for (const s of warp.streaks) {
-      const push = `translate(${(s.ux * s.d * 0.9).toFixed(1)}px, ${(s.uy * s.d * 0.9).toFixed(1)}px)`;
-      for (const n of [s.path, s.dot]) n.animate([{ transform: 'translate(0px, 0px)', opacity: 1 }, { transform: push, opacity: 0 }],
-        { duration, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+  // Path: two waypoints between the bench and the slot, zigzagging (up and over, then across and down).
+  function warpJumpPath({ stage, start, slot }) {
+    const r = stage.getBoundingClientRect(), w = r.width, h = r.height;
+    const dx = slot.x - start.x, dy = slot.y - start.y, len = Math.hypot(dx, dy) || 1;
+    const clampP = p => ({ x: Math.max(24, Math.min(w - 24, p.x)), y: Math.max(24, Math.min(h - 24, p.y)) });
+    const a = clampP({ x: start.x + dx * 0.28, y: start.y + dy * 0.28 - Math.max(90, len * 0.6) });
+    const b = clampP({ x: start.x + dx * 0.68, y: start.y + dy * 0.68 + Math.max(30, len * 0.18) });
+    fmJumps = { stage, points: [start, a, b, slot] };
+    return [a, b];
+  }
+
+  // Trail: a white streak behind the part while it jumps, and the star field streaking away from each jump's target.
+  // The dash windows match SentaiInstall's hop frames: jump 0 fills its third, the others start after the hold.
+  function warpJumpTrail({ overlay, pieces, stage, duration }) {
+    const warp = fmWarp, jumps = fmJumps;
+    fmWarp = null; fmJumps = null;
+    const rest = 0.5, seg = duration / 3;
+    // a dash snaps, so the part covers nearly all its ground in the middle of its window: the streaks run there
+    const win = [0, 1, 2].map(k => {
+      const start = k ? (k + rest) * seg : 0, len = k ? (1 - rest) * seg : seg;
+      return { start: start + len * 0.15, len: len * 0.7 };
+    });
+    if (warp && jumps) {
+      const r = stage.getBoundingClientRect();
+      const targets = jumps.points.slice(1).map(p => ({ x: r.left + p.x, y: r.top + p.y }));
+      for (const s of warp.stars) {
+        let { x, y } = s;
+        const frames = [{ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`, opacity: 0.85, offset: 0 }];
+        targets.forEach((t, k) => {
+          const ux0 = x - t.x, uy0 = y - t.y, d = Math.hypot(ux0, uy0) || 1, ux = ux0 / d, uy = uy0 / d;
+          // nearer stars rush past faster; the last jump throws every star off the page
+          const push = k === 2 ? Math.max(innerWidth, innerHeight) * 0.9 : d * 0.22 + 14;
+          const nx = x + ux * push, ny = y + uy * push, L = Math.hypot(nx - x, ny - y);
+          const line = svgEl('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)} L${nx.toFixed(1)} ${ny.toFixed(1)}`, stroke: s.colour,
+            'stroke-width': s.team ? 2.2 : 1.3, 'stroke-linecap': 'round', fill: 'none', opacity: 0.9 }, warp.page);
+          line.style.strokeDasharray = `${L.toFixed(1)} ${L.toFixed(1)}`; line.style.strokeDashoffset = L.toFixed(1);
+          // the streak grows from the star's old place to its new one, then its tail catches up
+          line.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0, offset: 0.55 }, { strokeDashoffset: -L }],
+            { duration: win[k].len, delay: win[k].start, easing: 'cubic-bezier(.5,0,.5,1)', fill: 'both' });
+          const tStart = win[k].start / duration, tEnd = (win[k].start + win[k].len) / duration;
+          frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`, opacity: 0.85, offset: tStart });
+          frames.push({ transform: `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px)`, opacity: k === 2 ? 0 : 0.85, offset: tEnd });
+          x = nx; y = ny;
+        });
+        if (frames[1].offset === 0) frames.shift();
+        s.dot.animate(frames, { duration, easing: 'linear', fill: 'forwards' });
+      }
     }
     const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
@@ -2589,9 +2623,10 @@
       if (!alive) return;
       const origin = stage.getBoundingClientRect();
       for (const t of trails) {
-        const r = t.piece.getBoundingClientRect();
-        t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
-        if (t.history.length > 14) t.history.shift();
+        const b = t.piece.getBoundingClientRect();
+        t.history.push({ x: b.left - origin.left + b.width / 2, y: b.top - origin.top + b.height / 2 });
+        // the trail is a few frames long: it stretches while the part jumps and shrinks to nothing while it holds
+        if (t.history.length > 8) t.history.shift();
         if (t.history.length < 2) continue;
         const d = t.history.map((p, k) => (k ? ' L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join('');
         t.glow.setAttribute('d', d); t.core.setAttribute('d', d);
@@ -2605,68 +2640,8 @@
       layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
       stage.appendChild(layer); layer.appendChild(group);
       group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' }).finished.then(() => layer.remove(), () => layer.remove());
-      if (warp) warp.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' })
+      if (warp) warp.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' })
         .finished.then(() => warp.page.remove(), () => warp.page.remove());
-    };
-  }
-
-  // Star hop (about 480 ms a hop: five spots and the dive, 2880 ms). The part hops through the five spots of the click's star map, going round the ring so it ends on the
-  // spot nearest the robot, and each spot lights again in its member's colour as the part lands on it, joined by
-  // the constellation line; then it dives onto the robot.
-  function starHopPath({ stage, start, slot }) {
-    let spots = fmSky ? fmSky.map(p => fmStage(stage, p)) : null;
-    if (!spots) {
-      // without the click's map (preview of the flight alone): five spots on an arch between the bench and the slot
-      const dx = slot.x - start.x, dy = slot.y - start.y, len = Math.hypot(dx, dy) || 1;
-      spots = [0, 1, 2, 3, 4].map(k => {
-        const t = (k + 1) / 6, lift = Math.sin(Math.PI * t) * len * 0.45 + (k % 2 ? 20 : -20);
-        return { x: start.x + dx * t, y: start.y + dy * t - lift };
-      });
-    }
-    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-    const end = spots.reduce((best, p, i) => dist(p, slot) < dist(spots[best], slot) ? i : best, 0);
-    const up = (end + 1) % 5, down = (end + 4) % 5;
-    const first = dist(spots[up], start) <= dist(spots[down], start) ? up : down, dir = first === up ? 1 : -1;
-    const order = [0, 1, 2, 3, 4].map(k => (first + dir * k + 10) % 5);
-    fmHop = { spots: order.map(i => spots[i]), colours: order.map(i => FM_TEAM[i]), start, slot };
-    return fmHop.spots;
-  }
-  function starHopTrail({ overlay, stage, duration }) {
-    const hop = fmHop;
-    fmHop = null;
-    const group = svgEl('g', { 'aria-hidden': 'true' });
-    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
-    if (!hop) return () => group.remove();
-    const n = hop.spots.length + 1, seg = duration / n;
-    const S = Math.max(8, Math.min(innerWidth, innerHeight) * 0.022);
-    const lines = svgEl('g', { fill: 'none', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: 0.7 }, group);
-    const pts = [hop.start, ...hop.spots, hop.slot];
-    pts.slice(1).forEach((b, k) => {
-      const a = pts[k], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, last = k === n - 1;
-      // the first hop leaves the bench and the last dives to the robot: those two lines are gold, the rest join the stars
-      const line = svgEl('path', { d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
-        stroke: k && !last ? '#fff6dc' : '#FFE08A' }, lines);
-      line.style.strokeDasharray = L; line.style.strokeDashoffset = L;
-      const rest = k ? 0.18 : 0;
-      line.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: seg * (1 - rest), delay: seg * (k + rest), easing: 'ease-in-out', fill: 'both' });
-      if (last) return;
-      // the star lights as the part lands on its spot
-      const g = svgEl('g', { opacity: 0 }, group);
-      g.style.transformBox = 'view-box'; g.style.transformOrigin = '0px 0px';
-      const T = s => `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) scale(${s})`;
-      g.style.transform = T(0);
-      svgEl('circle', { r: S * 1.8, fill: 'none', stroke: hop.colours[k], 'stroke-width': 1.2, opacity: 0.5 }, g);
-      svgEl('path', { d: fmStarPath(S), fill: hop.colours[k], stroke: '#fff6dc', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, g);
-      svgEl('circle', { r: S * 0.28, fill: '#ffffff' }, g);
-      g.animate([{ opacity: 0, transform: T(0) }, { opacity: 1, transform: T(1.7), offset: 0.3 }, { opacity: 1, transform: T(1) }],
-        { duration: 420, delay: seg * (k + 1), easing: 'ease-out', fill: 'both' });
-    });
-    return () => {
-      const layer = svgEl('svg', { 'aria-hidden': 'true' });
-      layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
-      stage.appendChild(layer); layer.appendChild(group);
-      group.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 900, fill: 'forwards' })
-        .finished.then(() => layer.remove(), () => layer.remove());
     };
   }
 

@@ -52,8 +52,6 @@ const $=id=>document.getElementById(id);
 const eraOf=n=>n<=9?'Showa':n<=39?'Heisei':'Reiwa';
 let seasons=[],job=null,turn=null,running=false;
 // ?speed=0.25 plays everything at a quarter speed, to check single frames (preview only).
-// ?flight=hop plays a season's other flight, while two are compared (preview only).
-const FLIGHT=new URLSearchParams(location.search).get('flight');
 const SPEED=Math.min(1,Math.max(.05,+new URLSearchParams(location.search).get('speed')||1));
 function slowLoop(){if(SPEED===1)return;for(const a of document.getAnimations())if(a.playbackRate!==SPEED)a.playbackRate=SPEED;if(running)requestAnimationFrame(slowLoop);}
 function setup(){
@@ -67,7 +65,7 @@ function setup(){
   $('hangar').innerHTML=SentaiHangar.scene(era,n,{label:`${era} Hangar`});
   $('lamp').style.background='#8e784c';$('lamp').style.boxShadow='';
   const robot=$('hangar').querySelector('svg[data-robot]');
-  job=SentaiInstall.create({stage:$('stage'),robot,part:n,bench:$('tray'),accent,flight:FLIGHT&&SentaiKeyTurn.themes[s.id]?.variants?.[FLIGHT]||SentaiKeyTurn.themes[s.id]?.flight});
+  job=SentaiInstall.create({stage:$('stage'),robot,part:n,bench:$('tray'),accent,flight:SentaiKeyTurn.themes[s.id]?.flight});
   $('state').textContent=`${s.name} · ${SentaiRobot.parts[i].name} on the bench`;
   return {s,n,accent,part:SentaiRobot.parts[i].name};
 }

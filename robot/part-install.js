@@ -7,7 +7,8 @@
 //   part lifts, with the landing ctx below, and the lift waits for it. zigzag (pixels) makes the part travel a
 //   jagged lightning path, snapping from point to point, instead of a smooth arc. duration (ms) slows the flight. path(ctx) -> [{x, y}, …] (stage pixels) makes the part hop from
 //   point to point on its way, with ctx { stage, key, start, slot } (key: the seal, start: the lifted workpiece, slot: the
-//   landing point, all in stage pixels). trail runs during the arc with
+//   landing point, all in stage pixels); with dash: true the hops are straight jumps that snap from rest to rest instead
+//   of arcs, and rest (0-1, default 0.18) is the share of each hop spent holding on its point. trail runs during the arc with
 //   ctx { overlay, pieces, stage, accent, robot, bbox, duration } (overlay is in stage pixels; pieces are the flying groups;
 //   robot and bbox give the landing point in robot units, for bay-wide build-ups);
 //   land runs at contact with ctx { robot, part, bbox, sides, accent } in robot units.
@@ -175,12 +176,15 @@
         const n = pts.length - 1, f = [];
         for (let k = 0; k < n; k++) {
           const [ax, ay] = pts[k], [bx, by] = pts[k + 1], last = k === n - 1;
-          const hop = Math.max(24, Math.hypot(bx - ax, by - ay) * 0.35);
-          const cx = (ax + bx) / 2, cy = Math.min(ay, by) - hop;
-          const rest = k ? 0.18 : 0;
+          const dash = !!o.flight.dash, hop = dash ? 0 : Math.max(24, Math.hypot(bx - ax, by - ay) * 0.35);
+          const cx = (ax + bx) / 2, cy = dash ? (ay + by) / 2 : Math.min(ay, by) - hop;
+          const rest = k ? (o.flight.rest != null ? o.flight.rest : 0.18) : 0;
           if (rest) f.push({ transform: at(ax, ay, g.fit, -g.pinch, side), offset: k / n + rest / n });
-          for (let j = 1; j <= 8; j++) {
-            const u = j / 8, e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, v = 1 - e;
+          const steps = dash ? 12 : 8;
+          for (let j = 1; j <= steps; j++) {
+            // a dash snaps (quintic in-out), an arc eases (quadratic in-out)
+            const u = j / steps, e = dash ? (u < 0.5 ? 16 * Math.pow(u, 5) : 1 - Math.pow(-2 * u + 2, 5) / 2)
+              : (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), v = 1 - e;
             const x = v * v * ax + 2 * v * e * cx + e * e * bx, y = v * v * ay + 2 * v * e * cy + e * e * by;
             const s = last ? g.fit + (1 - g.fit) * e : g.fit;
             const w = last ? Math.max(0, (e - 0.7) / 0.3) : 0, spread = -g.pinch * (1 - w) + 2 * g.scale * Math.sin(w * Math.PI);
