@@ -1520,7 +1520,10 @@
     }
     return out;
   }
-  function beastsFinish(back, front, bay, vb, bbox, anims) {
+  // opts.from (Changeman rebuild): five points in bay units where the flight's shards were at contact. Each beast then
+  // grows out of its own shard there (dragon included) instead of entering from a corner or the roar.
+  function beastsFinish(back, front, bay, vb, bbox, anims, opts = {}) {
+    const seeds = opts.from || null;
     const T = CM_FIN, team = CM_TEAM;
     const ink = k => k === 1 ? '#d9dae2' : team[k].core;        // black reads as silver light on the dark bay
     const haze = k => k === 1 ? '#8a8aa6' : team[k].glow;
@@ -1553,12 +1556,15 @@
     team.forEach((c, k) => {
       // beasts on the right-hand side face left, towards the robot (the phoenix is drawn facing front)
       const flip = k === 0 || k === 4 ? 1 : (corner[k][0] > .5 ? -1 : 1);
-      const home = corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : onRing(0, T.orbit);
+      const home = seeds ? seeds[k] : corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : onRing(0, T.orbit);
       const size = k ? mid : mid * 1.35;                        // the dragon leads, so it rides bigger
       const dive = targets[k % targets.length];
-      const enter = T.corners + Math.max(0, k - 1) * 260, ENTER = 900;
+      const enter = seeds ? ecEnter(k) : T.corners + Math.max(0, k - 1) * 260, ENTER = 900;
+      const glides = k || seeds;                                 // every beast that starts off the ring glides onto it
       // each beast's own way in
       const entrance = u => {
+        // out of its shard: it rises a little and grows past full size, turning upright as it does
+        if (seeds) return { p: [home[0], home[1] + 16 * (1 - ease(u))], s: big * (u < .6 ? lerp(.12, 1.15, u / .6) : lerp(1.15, 1, (u - .6) / .4)), r: lerp(k % 2 ? 70 : -70, 0, ease(u)) };
         if (k === 1) return { p: bez([home[0] - 40, vb.y - 70], [home[0] - 80, home[1] + 40], home, ease(u)), s: big, r: lerp(-30, 0, u) };   // griffin swoops down
         if (k === 2) return { p: [lerp(vb.x + vb.width + 60, home[0], 1 - Math.pow(1 - u, 2)), home[1] - Math.abs(Math.sin(u * Math.PI * 3)) * 8], s: big, r: 0 };  // pegasus gallops in
         if (k === 3) return { p: bez([home[0] + 30, floorY + 60], [home[0] + 10, home[1] - 110], home, u), s: big, r: lerp(-40, 0, u) };  // mermaid leaps up
@@ -1566,13 +1572,13 @@
         return { p: bez([cx, cy], [cx, home[1] - 30], home, ease(u)), s: lerp(size * .3, size, u), r: 0 };                          // dragon rises off the part
       };
       const state = t => {
-        const t0 = k ? enter : T.glide, t1 = k ? enter + ENTER : T.orbit;
+        const t0 = glides ? enter : T.glide, t1 = glides ? enter + ENTER : T.orbit;
         if (t < t0) return { ...entrance(0), o: 0 };
         if (t < t1) { const u = (t - t0) / (t1 - t0); return { ...entrance(u), o: Math.min(1, u * 4) }; }
         if (t >= depart(k) + T.fold) return { p: dive, s: .01, r: 0, o: 0 };
         const bob = Math.sin((t - T.corners) / 700 * Math.PI * 2 + k) * 3;
-        if (k && t < T.glide) return { p: [home[0], home[1] + bob], s: big, r: 0, o: 1 };
-        if (k && t < T.orbit) {                                  // glide from the corner onto the ring
+        if (glides && t < T.glide) return { p: [home[0], home[1] + bob], s: big, r: 0, o: 1 };
+        if (glides && t < T.orbit) {                                  // glide from the corner onto the ring
           const u = ease((t - T.glide) / (T.orbit - T.glide)), q = onRing(k, T.orbit);
           return { p: [lerp(home[0], q[0], u), lerp(home[1], q[1], u) + bob], s: lerp(big, size, u), r: 0, o: 1 };
         }
@@ -1614,7 +1620,7 @@
         anims.push(flame.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: .9, offset: .3 }, { transform: 'scale(1.5)', opacity: 0 }],
           { duration: 900, delay: enter - 80, easing: 'ease-out', fill: 'both' }));
       }
-      if (k === 3) {
+      if (k === 3 && !seeds) {
         const splash = svgEl('ellipse', { cx: home[0] + 30, cy: floorY, rx: 14, ry: 3, stroke: ink(3), 'stroke-width': 2.5, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
         splash.style.transformBox = 'view-box'; splash.style.transformOrigin = `${home[0] + 30}px ${floorY}px`;
         anims.push(splash.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.2)', opacity: .9, offset: .05 }, { transform: 'scale(4, 2)', opacity: 0 }],
@@ -2725,8 +2731,8 @@
   // slot; the part comes up on it with the five shards spiralling round it, each leaving a trail in its member's
   // colour. Three hops of SentaiInstall (dash, with a hold before the second and third): sink, travel, rise.
   // (a function, so the themes table at the top of the file can use it before this point)
-  function earthFlight() { return { duration: 6000, dash: true, rest: 0.32, path: earthPath, trail: earthCarry, land: dragonRoar }; }
-  let ecJourney = null;
+  function earthFlight() { return { duration: 6000, dash: true, rest: 0.32, path: earthPath, trail: earthCarry, land: earthLand }; }
+  let ecJourney = null, ecHandoff = null;
   function earthPath({ stage, start, slot }) {
     const h = stage.getBoundingClientRect().height;
     const ground = Math.max(start.y, slot.y) + Math.max(24, (h - Math.max(start.y, slot.y)) * 0.75);
@@ -2812,6 +2818,11 @@
     return () => {
       alive = false; cancelAnimationFrame(raf);
       fades.forEach(a => a.cancel());
+      // the landing takes the shards over where they are (window pixels), so these ones go at once
+      const o = stage.getBoundingClientRect();
+      ecHandoff = shards.map(s => { const p = s.history[s.history.length - 1]; return p ? [o.left + p.x, o.top + p.y] : null; });
+      if (ecHandoff.some(p => !p)) ecHandoff = null;
+      shards.forEach(s => { s.g.remove(); s.trail.remove(); });
       // the flight overlay hides at contact, so the seam, column and shards fade on a layer of their own
       const layer = svgEl('svg', { 'aria-hidden': 'true' });
       layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
@@ -2819,6 +2830,130 @@
       group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' }).finished.then(() => layer.remove(), () => layer.remove());
       void column;
     };
+  }
+
+  // Changeman landing (Axel, 2026-12-11, picks "shards wake the beasts" + "shards go home"). The five shards that
+  // escorted the part each grow into their beast where they are, the beasts ride the ring round the robot and dive into
+  // the joint (pillar, shockwave, jolt: the old finish he called perfect). Then the five shards slip back out of the
+  // joint, run down to the floor, along it and up to the key on the rack, and light its five shards as they arrive.
+  function ecEnter(k) { return CM_FIN.corners + k * 200; }
+  function earthLand({ robot, bbox, rack }) {
+    const { bay, vb } = bayBox(robot);
+    const anims = [];
+    const back = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.insertBefore(back, robot);
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' }, bay);
+    // where the flight left the shards, in bay units (or a ring round the part if there is no hand-off)
+    const hand = ecHandoff; ecHandoff = null;
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    let from = null, unit = 1;
+    try {
+      const m = hand && bay.getScreenCTM && bay.createSVGPoint && bay.getScreenCTM();
+      if (m) {
+        const inv = m.inverse();
+        unit = 1 / (Math.hypot(m.a, m.b) || 1);
+        from = hand.map(([x, y]) => { const q = bay.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(inv); return [r.x, r.y]; });
+      }
+    } catch (e) { from = null; }
+    if (!from) {
+      const R = Math.max(30, bbox.width * 0.6);
+      from = EC_ANGLE.map(a => [cx + Math.cos(a * Math.PI / 180) * R, cy + Math.sin(a * Math.PI / 180) * R * 0.7]);
+    }
+    const pad = 24;
+    from = from.map(([x, y]) => [Math.max(vb.x + pad, Math.min(vb.x + vb.width - pad, x)), Math.max(vb.y + pad, Math.min(vb.y + vb.height - pad, y))]);
+    // the shards themselves: they hang where they stopped, then each one bursts open into its beast
+    from.forEach(([x, y], k) => {
+      const at = svgEl('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, front);
+      const g = svgEl('g', {}, at);
+      g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
+      svgEl('path', { d: ecShardPath(9 * unit), fill: EC_TEAM[k], stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 * unit }, g);
+      const go = ecEnter(k) - 40;
+      anims.push(g.animate([{ transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(40deg) scale(1.15)' }], { duration: go, easing: 'ease-in-out', fill: 'forwards' }));
+      anims.push(g.animate([{ transform: 'rotate(40deg) scale(1.15)', opacity: 1 }, { transform: 'rotate(90deg) scale(2.6)', opacity: 0 }],
+        { duration: 320, delay: go, easing: 'ease-out', fill: 'forwards' }));
+      const pop = svgEl('circle', { r: 14 * unit, stroke: k === 1 ? '#d9dae2' : EC_TEAM[k], 'stroke-width': 3 * unit, opacity: 0 }, at);
+      pop.style.transformBox = 'fill-box'; pop.style.transformOrigin = 'center';
+      anims.push(pop.animate([{ transform: 'scale(.3)', opacity: 0.95 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 520, delay: go, easing: 'ease-out', fill: 'forwards' }));
+    });
+    beastsFinish(back, front, bay, vb, bbox, anims, { from });
+    // once the joint has locked, the shards go home
+    const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: CM_FIN.hit + 450 });
+    const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack }), () => null);
+    return Promise.allSettled([...anims.map(a => a.finished), home]).then(() => { back.remove(); front.remove(); });
+  }
+
+  // The way home, drawn in window pixels so it can leave the bay: out of the joint, down to the floor, along it and up
+  // to the key's own shards on the rack. With no rack to go to, the shards sink back into the floor under the robot.
+  function ecShardsHome({ bay, vb, bbox, rack }) {
+    if (typeof document === 'undefined' || !bay.getScreenCTM || !bay.createSVGPoint) return null;
+    const ctm = bay.getScreenCTM();
+    if (!ctm) return null;
+    const scr = (x, y) => { const q = bay.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(ctm); return [r.x, r.y]; };
+    const pair = bbox.width > bbox.height * 2, cy = bbox.y + bbox.height / 2;
+    const joints = pair ? [[bbox.x + bbox.height / 2, cy], [bbox.x + bbox.width - bbox.height / 2, cy]] : [[bbox.x + bbox.width / 2, cy]];
+    const [colX, floor] = scr(bbox.x + bbox.width / 2, vb.y + vb.height * 0.955);
+    // the five shards of the key on the rack (the key art draws them past the globe's rim at these angles)
+    const keySvg = rack && (String(rack.tagName).toLowerCase() === 'svg' ? rack : rack.querySelector && rack.querySelector('svg'));
+    const km = keySvg && keySvg.getScreenCTM && keySvg.getScreenCTM();
+    const kp = (x, y) => { const q = keySvg.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(km); return [r.x, r.y]; };
+    const dest = km ? EC_ANGLE.map(a => kp(EC_C[0] + Math.cos(a * Math.PI / 180) * (EC_R + 8), EC_C[1] + Math.sin(a * Math.PI / 180) * (EC_R + 8))) : null;
+    const crest = km ? { c: kp(EC_C[0], EC_C[1]), r: Math.max(6, Math.hypot(...[0, 1].map(i => kp(EC_C[0] + EC_R, EC_C[1])[i] - kp(EC_C[0], EC_C[1])[i]))) } : null;
+    const page = pageLayer();
+    if (!page) return null;
+    const anims = [];
+    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
+    const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    let last = 0;
+    EC_TEAM.forEach((c, k) => {
+      const ink = k === 1 ? '#c9ced8' : c, a = EC_ANGLE[k] * Math.PI / 180, off = (k - 2) * 6;
+      const j = scr(...joints[k % joints.length]);
+      const pts = [j, [j[0] + Math.cos(a) * 30, j[1] + Math.sin(a) * 22], [colX + off, floor - 5 - Math.abs(off) * 0.4]];
+      if (dest) pts.push([dest[k][0], floor - 5 - Math.abs(off) * 0.4], dest[k]);
+      const segs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+      const L = segs.reduce((x, y) => x + y, 0) || 1;
+      const at = d => {                                          // point and heading a distance d along the way
+        for (let i = 0; i < segs.length; i++) {
+          if (d <= segs[i] || i === segs.length - 1) {
+            const u = segs[i] ? Math.min(1, d / segs[i]) : 1, p = pts[i], q = pts[i + 1];
+            return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI + 90];
+          }
+          d -= segs[i];
+        }
+        return [...pts[pts.length - 1], 0];
+      };
+      const dur = Math.max(1800, Math.min(3200, L * 2.4)), delay = k * 130, tail = 70;
+      last = Math.max(last, delay + dur);
+      const trail = svgEl('path', { d: 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L'), stroke: ink, 'stroke-width': 3, opacity: 0.8,
+        'stroke-dasharray': `${tail} ${(L + tail + 10).toFixed(0)}`, 'stroke-dashoffset': tail }, g);
+      const shard = svgEl('g', { opacity: 0 }, g);
+      svgEl('path', { d: ecShardPath(8), fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 }, shard);
+      const N = 40, moves = [], dashes = [];
+      for (let i = 0; i <= N; i++) {
+        const d = ease(i / N) * L, [x, y, r] = at(d);
+        moves.push({ offset: i / N, opacity: 1, transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${r.toFixed(0)}deg)` });
+        dashes.push({ offset: i / N, strokeDashoffset: (tail - d).toFixed(1) });
+      }
+      anims.push(shard.animate(moves, { duration: dur, delay, easing: 'linear', fill: 'forwards' }));
+      anims.push(trail.animate(dashes, { duration: dur, delay, easing: 'linear', fill: 'forwards' }));
+      // arrival: the trail pulls in, the shard sets into the key with a ring in its colour
+      anims.push(trail.animate([{ strokeDashoffset: tail - L }, { strokeDashoffset: -L }], { duration: 320, delay: delay + dur, easing: 'ease-out', fill: 'forwards' }));
+      anims.push(shard.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, delay: delay + dur, fill: 'forwards' }));
+      const [ex, ey] = pts[pts.length - 1];
+      const ring = svgEl('circle', { cx: ex, cy: ey, r: 5, stroke: ink, 'stroke-width': 2.5, opacity: 0 }, g);
+      ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+      anims.push(ring.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 560, delay: delay + dur, easing: 'ease-out', fill: 'forwards' }));
+      const spark = svgEl('circle', { cx: ex, cy: ey, r: 3.5, fill: '#ffffff', opacity: 0 }, g);
+      anims.push(spark.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: 320, delay: delay + dur, fill: 'forwards' }));
+    });
+    // when the last one is home the key's crest glows once, coral then white
+    if (crest) {
+      const glow = svgEl('circle', { cx: crest.c[0], cy: crest.c[1], r: crest.r * 1.2, fill: '#fff3e6', opacity: 0 }, g);
+      anims.push(glow.animate([{ opacity: 0 }, { opacity: .55, offset: .25 }, { opacity: 0 }], { duration: 700, delay: last + 80, easing: 'ease-out', fill: 'forwards' }));
+      const wave = svgEl('circle', { cx: crest.c[0], cy: crest.c[1], r: crest.r, stroke: '#F18D70', 'stroke-width': 3, opacity: 0 }, g);
+      wave.style.transformBox = 'fill-box'; wave.style.transformOrigin = 'center';
+      anims.push(wave.animate([{ transform: 'scale(.6)', opacity: .95 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 800, delay: last + 80, easing: 'ease-out', fill: 'forwards' }));
+    }
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => page.remove());
   }
 
   // Flashman flight: warp jumps (Axel, 2026-12-11). He liked light speed's star field but said it felt like the
