@@ -2674,15 +2674,18 @@
     (function frame(now) {
       if (!alive) return;
       const o = stage.getBoundingClientRect(), t = Math.min(1, ((now || t0) - t0) / duration), col = mmFlameAt(t);
-      for (const r of riders) {
-        const b = r.piece.getBoundingClientRect();
-        const x = b.left - o.left + b.width / 2, y = b.top - o.top + b.height / 2, w = Math.max(18, Math.max(b.width, b.height));
+      riders.forEach((r, i) => {
+        // a paired part flies as two copies of the whole part, each clipped to its own half (left, then right),
+        // so the box is the whole pair's: the petal goes under the half that shows
+        const b = r.piece.getBoundingClientRect(), pair = riders.length === 2, bw = pair ? b.width / 2 : b.width;
+        const x = b.left - o.left + (pair ? bw * (i ? 1.5 : 0.5) : bw / 2), y = b.top - o.top + b.height / 2;
+        const w = Math.max(18, Math.min(64, Math.max(bw, b.height)));
         // the petal tilts with the way the part is going, and rocks a little like a leaf on the air
         let tilt = 0;
         if (r.last) tilt = Math.max(-25, Math.min(25, Math.atan2(y - r.last[1], x - r.last[0]) * 180 / Math.PI * (x < r.last[0] ? -1 : 1) * 0.35));
         r.last = [x, y];
         tilt += Math.sin(((now || t0) - t0) / 260) * 6;
-        const pw = w * 0.75, ph = w * 0.32, py = b.height / 2 + 2;
+        const pw = w * 0.75, ph = w * 0.32, py = Math.min(b.height, w) / 2 + 2;
         r.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
         r.petal.setAttribute('d', `M${-pw} ${py - ph * 0.6} Q${-pw * 0.55} ${py + ph} 0 ${py + ph} Q${pw * 0.55} ${py + ph} ${pw} ${py - ph * 0.6} Q${pw * 0.4} ${py + ph * 0.1} 0 ${py + ph * 0.25} Q${-pw * 0.4} ${py + ph * 0.1} ${-pw} ${py - ph * 0.6} Z`);
         r.vein.setAttribute('d', `M${-pw * 0.55} ${py + ph * 0.45} Q0 ${py + ph * 0.85} ${pw * 0.55} ${py + ph * 0.45}`);
@@ -2692,7 +2695,7 @@
         r.outer.setAttribute('fill', col);
         r.outer.setAttribute('stroke', mmMix(col, '#ffffff', 0.55));
         r.core.setAttribute('d', `M${-fw * 0.45} ${py} Q${-fw * 0.5} ${-w * 0.1} 0 ${top * 0.6} Q${fw * 0.5} ${-w * 0.1} ${fw * 0.45} ${py} Z`);
-      }
+      });
       raf = requestAnimationFrame(frame);
     })();
     return () => {
