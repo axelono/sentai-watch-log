@@ -2,7 +2,7 @@
   "_note": "Single source of truth for watch progress. The page reads this file; design files never store progress. episodes: null = not filled in yet.",
   "current": {"id": "denziman"},
   "seasons": [
-    {"id": "denziman", "title": "Denshi Sentai Denziman", "short": "Denziman", "year": 1980, "era": "Showa", "episodes": 51, "watched": 2, "status": "watching", "note": null, "enamel_episode": 18},
+    {"id": "denziman", "title": "Denshi Sentai Denziman", "short": "Denziman", "year": 1980, "era": "Showa", "episodes": 51, "watched": 1, "status": "watching", "note": null, "enamel_episode": 18},
     {"id": "sunvulcan", "title": "Taiyo Sentai Sun Vulcan", "short": "Sun Vulcan", "year": 1981, "era": "Showa", "episodes": 50, "watched": 0, "status": "planned", "note": null, "enamel_episode": 45},
     {"id": "goggle-v", "title": "Dai Sentai Goggle-V", "short": "Goggle-V", "year": 1982, "era": "Showa", "episodes": 50, "watched": 0, "status": "planned", "note": null, "enamel_episode": 34},
     {"id": "dynaman", "title": "Kagaku Sentai Dynaman", "short": "Dynaman", "year": 1983, "era": "Showa", "episodes": 51, "watched": 0, "status": "planned", "note": null, "enamel_episode": 36},
