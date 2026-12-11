@@ -5,7 +5,8 @@
 //   const job = SentaiInstall.create({ stage, robot, part, bench, accent, flight, rack });
 //   rack (optional): the element the key goes home to, handed to flight.land for landings that reach it.
 //   flight (optional, a season theme): { cue(ctx), trail(ctx) -> stop(), land(ctx) }. cue runs before the
-//   part lifts, with the landing ctx below, and the lift waits for it. zigzag (pixels) makes the part travel a
+//   part lifts, with the landing ctx below plus { screen, stage, start, slot }, and the lift waits for it. wake: false
+//   leaves out the enamel wake along the arc. zigzag (pixels) makes the part travel a
 //   jagged lightning path, snapping from point to point, instead of a smooth arc. duration (ms) slows the flight. path(ctx) -> [{x, y}, …] (stage pixels) makes the part hop from
 //   point to point on its way, with ctx { stage, key, start, slot } (key: the seal, start: the lifted workpiece, slot: the
 //   landing point, all in stage pixels); with dash: true the hops are straight jumps that snap from rest to rest instead
@@ -128,7 +129,9 @@
         // screen points for cues that cross the page: the key's seal and the empty slot on the robot
         const s = o.stage.getBoundingClientRect();
         const screen = { key: from ? { x: s.left + from.x, y: s.top + from.y } : null, slot: { x: s.left + g.cx, y: s.top + g.cy } };
-        await o.flight.cue({ robot: o.robot, part: partG, bbox, accent: o.accent, screen });
+        // stage, start and slot (stage pixels) for cues drawn in the stage: the lifted workpiece and the landing point
+        await o.flight.cue({ robot: o.robot, part: partG, bbox, accent: o.accent, screen,
+          stage: o.stage, start: { x: g.bx, y: g.by - 14 }, slot: { x: g.cx, y: g.cy } });
       }
       const x0 = g.bx - g.cx, y0 = g.by - g.cy;
       // 1. glint from the key's seal to the workpiece, then across its bevels while it lifts
@@ -162,7 +165,8 @@
       // a theme may send the part hopping through points of its own (flight.path, stage pixels)
       const hops = o.flight && o.flight.path
         ? (o.flight.path({ stage: o.stage, key: from || null, start: { x: g.bx, y: g.by - lift }, slot: { x: g.cx, y: g.cy } }) || []) : [];
-      if (hops.length) wake.remove();
+      // a theme that draws its own route turns the enamel wake off (flight.wake: false)
+      if (hops.length || (o.flight && o.flight.wake === false)) wake.remove();
       else wake.animate([
         {strokeDashoffset: '.22', opacity: 0},
         {strokeDashoffset: '0', opacity: .85, offset: .18},

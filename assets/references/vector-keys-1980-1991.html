@@ -23,7 +23,7 @@ label{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:poin
 <script src="../../keys/vector-keys.js"></script>
 <script>
 const names={denziman:'Denziman',sunvulcan:'Sun Vulcan','goggle-v':'Goggle-V',dynaman:'Dynaman',bioman:'Bioman',changeman:'Changeman',flashman:'Flashman',maskman:'Maskman',liveman:'Liveman',turboranger:'Turboranger',fiveman:'Fiveman',jetman:'Jetman'};
-const motifs={denziman:'Circuit relay',sunvulcan:'Solar delta','goggle-v':'Ribbon visor',dynaman:'Burst charge · atom',bioman:'Twin helix',changeman:'Earth crest',flashman:'Supernova · five stars',maskman:'Aura lotus',liveman:'Falcon crest',turboranger:'Tread wheel',fiveman:'Lesson folio',jetman:'Swept airfoil'};
+const motifs={denziman:'Circuit relay',sunvulcan:'Solar delta','goggle-v':'Ribbon visor',dynaman:'Burst charge · atom',bioman:'Twin helix',changeman:'Earth crest',flashman:'Supernova · five stars',maskman:'Aura lotus',liveman:'Academy badge · three beasts',turboranger:'Tread wheel',fiveman:'Lesson folio',jetman:'Swept airfoil'};
 function draw(){
   const state=document.getElementById('before').checked?'before':'after';
   document.getElementById('grid').innerHTML=SentaiKeys.ids.map(id=>`<div class="card">${SentaiKeys.renderKey(id,state,{label:names[id]})}<b>${names[id]}</b><small>${motifs[id]}</small></div>`).join('');
