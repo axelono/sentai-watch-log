@@ -2777,19 +2777,25 @@
     if (bay) bay.insertBefore(back, robot); else if (robot.firstChild !== back) robot.insertBefore(back, robot.firstChild);
     // a giant lotus of light opens on the back wall, one petal per member as in the click (red straight up, black and
     // blue either side, yellow and pink lowest), glows behind the robot, flares when the hands meet, and fades as the arms go down
-    const MM_LOTUS = [[0, 250, 62], [-30, 230, 58], [30, 230, 58], [-62, 200, 54], [62, 200, 54]];
+    // big enough to reach past the shoulders and out to the trusses, so it reads around the robot and not only between its legs
+    const MM_LOTUS = [[0, 330, 92], [-27, 305, 88], [27, 305, 88], [-54, 245, 82], [54, 245, 82]], LB = 384;
+    // a soft disc of light behind the lotus, so the wall itself seems to glow
+    const halo = at(svgEl('circle', { cx: 0, cy: 0, r: 190, fill: '#fff2cc' }, back), 200, 250);
+    anims.push(halo.animate([{ transform: T(200, 250, 0.3), opacity: 0 }, { transform: T(200, 250, 1), opacity: 0.16, offset: 0.12 },
+      { transform: T(200, 250, 1), opacity: 0.1, offset: (L.meet - 60) / L.end }, { transform: T(200, 250, 1.08), opacity: 0.22, offset: (L.meet + 200) / L.end },
+      { transform: T(200, 250, 1), opacity: 0.1, offset: L.lower / L.end }, { transform: T(200, 250, 1), opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
     MM_FLAME.forEach((colour, k) => {
       const [ang, h, w] = MM_LOTUS[k], t0 = 120 + k * 150;
-      const g = at(svgEl('g', {}, back), 200, 420);
+      const g = at(svgEl('g', {}, back), 200, LB);
       svgEl('path', { d: `M0 0 Q${-w} ${-h * 0.42} 0 ${-h} Q${w} ${-h * 0.42} 0 0 Z`, transform: `rotate(${ang})`,
-        fill: colour === '#4a4a5c' ? '#6a6a80' : colour, 'fill-opacity': 0.3, stroke: mmMix(colour, '#ffffff', 0.5), 'stroke-width': 3, 'stroke-linejoin': 'round' }, g);
+        fill: colour === '#4a4a5c' ? '#6a6a80' : colour, 'fill-opacity': 0.42, stroke: mmMix(colour, '#ffffff', 0.5), 'stroke-width': 3.5, 'stroke-linejoin': 'round' }, g);
       svgEl('path', { d: `M0 -12 Q${w * 0.18} ${-h * 0.5} 0 ${-h * 0.88}`, transform: `rotate(${ang})`, fill: 'none', stroke: '#fff4dc', 'stroke-width': 1.6, opacity: 0.6 }, g);
       const o = x => x / L.end;
-      anims.push(g.animate([{ transform: T(200, 420, 0.2, 0.05), opacity: 0 }, { transform: T(200, 420, 0.2, 0.05), opacity: 0, offset: o(t0) },
-        { transform: T(200, 420, 1.08), opacity: 0.95, offset: o(t0 + 520) }, { transform: T(200, 420, 1), opacity: 0.6, offset: o(t0 + 1100) },
-        { transform: T(200, 420, 1), opacity: 0.6, offset: o(L.meet - 60) }, { transform: T(200, 420, 1.06), opacity: 0.95, offset: o(L.meet + 200) },
-        { transform: T(200, 420, 1), opacity: 0.55, offset: o(L.meet + 900) }, { transform: T(200, 420, 1), opacity: 0.55, offset: o(L.lower) },
-        { transform: T(200, 420, 1.03), opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
+      anims.push(g.animate([{ transform: T(200, LB, 0.2, 0.05), opacity: 0 }, { transform: T(200, LB, 0.2, 0.05), opacity: 0, offset: o(t0) },
+        { transform: T(200, LB, 1.08), opacity: 0.95, offset: o(t0 + 520) }, { transform: T(200, LB, 1), opacity: 0.6, offset: o(t0 + 1100) },
+        { transform: T(200, LB, 1), opacity: 0.6, offset: o(L.meet - 60) }, { transform: T(200, LB, 1.06), opacity: 0.95, offset: o(L.meet + 200) },
+        { transform: T(200, LB, 1), opacity: 0.55, offset: o(L.meet + 900) }, { transform: T(200, LB, 1), opacity: 0.55, offset: o(L.lower) },
+        { transform: T(200, LB, 1.03), opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
     });
     // the floor ring lights up in the five colours, one ring inside the next, and a ring of aura flame runs out across the floor
     MM_FLAME.forEach((colour, k) => {
