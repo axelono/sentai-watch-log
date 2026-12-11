@@ -2640,8 +2640,8 @@
   const LV_MANE = (() => {
     let d = '';
     for (let i = 0; i <= 72; i++) {
-      const a = i / 72 * Math.PI * 2, r = 14 + 2.2 * Math.cos(a * 9);
-      d += `${i ? 'L' : 'M'}${(20 + Math.cos(a) * r).toFixed(2)} ${(-8 + Math.sin(a) * r).toFixed(2)} `;
+      const a = i / 72 * Math.PI * 2, r = 17.5 + 2.6 * Math.cos(a * 10);
+      d += `${i ? 'L' : 'M'}${(18 + Math.cos(a) * r).toFixed(2)} ${(-8 + Math.sin(a) * r).toFixed(2)} `;
     }
     return d + 'Z';
   })();
@@ -2740,7 +2740,7 @@
         const [mx, my] = toPage(...LV_C[name]);
         const endS = 36 * unit / 60;                        // the size of the beast drawn in its medallion
         const g = pin(svgEl('g', { opacity: 0 }, page));
-        if (name === 'lion') svgEl('path', { d: LV_MANE, fill: '#e39a1e', stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
+        if (name === 'lion') svgEl('path', { d: LV_MANE, fill: '#d9820f', stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
         svgEl('path', { d: shape, fill, stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
         const n = 30, frames = [];
         let px = startX, py = track(0, mx, my)[1];
