@@ -143,3 +143,11 @@ fetch('../../data/sentai.json').then(r=>r.json()).then(d=>{
 });
 $('season').onchange=setup;$('play').onclick=play;
 </script></html>
+
+<script>
+// debug only: ?at=ms pauses everything that many ms after the part is installed (landing start)
+(function(){const q=new URLSearchParams(location.search),AT=+q.get('at');if(!q.has('at'))return;
+const go=()=>{if(!seasons.length)return setTimeout(go,100);$('season').value=7;setup();setTimeout(()=>{play();},300);};
+new MutationObserver(()=>{if(/installed$/.test($('state').textContent)){setTimeout(()=>{for(const a of document.getAnimations())a.pause();document.title='PAUSED '+AT;},AT);}}).observe($('state'),{childList:true,characterData:true,subtree:true});
+setTimeout(go,500);})();
+</script>
