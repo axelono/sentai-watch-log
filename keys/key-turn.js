@@ -1247,7 +1247,9 @@
         // On the small HQ key the leap is hard to see, so a big ghost of the head leaps at page scale too.
         if (box.width < 140) leapGhost(page, upper, box, LEAP);
       }
-      await Promise.all(anims.map(a => a.finished.catch(() => {})));
+      // Skip the animations cancelled above: a cancelled animation hands out a fresh `finished` promise that never
+      // settles, and waiting on it froze the key here.
+      await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
       if (cracks) await cracks.done;
     } finally {
       // leave the marks exactly as the key draws them
