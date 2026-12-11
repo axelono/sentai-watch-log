@@ -21,6 +21,8 @@
     // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art, click and flight; the dragon landing is replaced next
     changeman: { charge: earthClick, flight: earthFlight() },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
+    // click: one long breath, the lotus blooms, the palm strike (Axel's picks, 2026-12-11); flight and landing still the default
+    maskman: { charge: lotusClick },
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
   };
@@ -2456,6 +2458,160 @@
           bareShards.forEach(n => { n.style.opacity = ''; });
         }, () => {});
       }
+    }
+  }
+
+  // Maskman click (Axel, 2026-12-11: "One long breath" + "Lotus blooms" + "Palm strike"). A martial-arts team that
+  // draws on its inner aura: the key takes one long breath (the glow of the page is drawn into the lotus, held, then
+  // let go), the breath opens a giant lotus behind the key one petal at a time, one petal for each member in their
+  // colour, and a palm of light strikes out of the key and sends one ring in the five colours across the page.
+  // No counted beats: one breath, five petals, one strike.
+  const MM_TEAM = ['#e5383b', '#2b2b35', '#2f7fe0', '#f2c230', '#ff7ab8'];   // red, black, blue, yellow, pink
+  const MM_EDGE = ['#ffb3a8', '#c4c4d4', '#b8d8ff', '#fff0b0', '#ffd0e6'];   // a light rim, so the black petal shows on a dark page
+  const MM_FAN = [0, -36, 36, -72, 72];                                      // degrees from straight up, in the order they open
+  const MM_C = [120, 112];                                                   // the lotus flame's centre on the key
+  const MM = { inhale: 2600, hold: 1100, release: 800, bloom: 4300, petalGap: 650, petalOpen: 1000, strike: 8700, windup: 380, punch: 420, ring: 1300 };
+  const MM_LOTUS = 'M120 64 Q142 108 120 156 Q98 108 120 64 Z M120 156 Q84 140 72 96 Q104 108 120 156 Z M120 156 Q156 140 168 96 Q136 108 120 156 Z';
+  function mmPetal(L) {   // pointing up, base at 0 0
+    const w = L * 0.3;
+    return `M0 0 C${w} ${-L * 0.22} ${w * 0.8} ${-L * 0.72} 0 ${-L} C${-w * 0.8} ${-L * 0.72} ${-w} ${-L * 0.22} 0 0 Z`;
+  }
+  function mmPalm(parent, fill) {   // an open palm, fingers up, centred on the palm, about 100 tall
+    const g = svgEl('g', { fill }, parent);
+    svgEl('rect', { x: -24, y: -14, width: 48, height: 48, rx: 17 }, g);
+    svgEl('rect', { x: -16, y: 24, width: 32, height: 22, rx: 8 }, g);
+    [[-23.5, -44, 42], [-10.5, -54, 52], [2.5, -50, 48], [14, -38, 36]].forEach(([x, y, h]) => svgEl('rect', { x, y, width: 11, height: h, rx: 5.5 }, g));
+    svgEl('rect', { x: -40, y: -10, width: 12, height: 32, rx: 6, transform: 'rotate(-32 -30 18)' }, g);
+    return g;
+  }
+
+  async function lotusClick({ rotor, face, layer }) {
+    const emblem = layer(face, 'emblem');
+    if (!emblem) return;
+    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
+    at(emblem, ...MM_C);
+    const anims = [];
+    const keep = a => { anims.push(a); return a; };
+    const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const page = pageLayer();
+    const box = rotor.getBoundingClientRect();
+    const toPage = (x, y) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
+    const [kx, ky] = toPage(...MM_C);
+    const vw = typeof innerWidth === 'number' ? innerWidth : 800, vh = typeof innerHeight === 'number' ? innerHeight : 600;
+    const T = (x, y, s = 1, rot = 0, sy = s) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${s}, ${sy})`;
+    const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    const reach = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)) + 24;
+    const marks = Array.from((layer(face, 'marks') || { children: [] }).children);
+    // the lotus glows by a light copy of itself laid over it
+    const lotusPath = (emblem.children[0] && emblem.children[0].getAttribute('d')) || MM_LOTUS;
+    const glow = at(svgEl('path', { d: lotusPath, fill: '#fff2cc', opacity: 0 }, overlay), ...MM_C);
+    // Everything that waits for its turn starts hidden by its own attributes and only holds its last frame.
+    try {
+      // 1. One long breath. Breathing in: the lotus swells and fills with light while the glow of the page is drawn
+      //    into it, a wide ring closing on the key and motes of light drifting in. Then held, still. Then let go.
+      const out = MM.inhale + MM.hold;
+      keep(emblem.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: MM.inhale / (out + MM.release) },
+        { transform: 'scale(1.16)', offset: out / (out + MM.release) }, { transform: 'scale(1)' }],
+        { duration: out + MM.release, easing: 'ease-in-out' }));
+      keep(glow.animate([{ opacity: 0 }, { opacity: 0.9, offset: MM.inhale / (out + MM.release) }, { opacity: 0.9, offset: out / (out + MM.release) }, { opacity: 0.35 }],
+        { duration: out + MM.release, easing: 'ease-in-out', fill: 'forwards' }));
+      if (page) {
+        [['#FFC885', 3], ['#fff6e0', 1.2]].forEach(([c, w], n) => {
+          const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': w, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+          keep(ring.animate([{ opacity: 0, transform: T(kx, ky, 1) }, { opacity: 0.8, transform: T(kx, ky, 0.8), offset: 0.2 }, { opacity: 0.9, transform: T(kx, ky, 0.03), offset: 0.97 }, { opacity: 0, transform: T(kx, ky, 0.01) }],
+            { duration: MM.inhale, delay: n * 90, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }));
+        });
+        const far = Math.min(vw, vh) * 0.5;
+        for (let m = 0; m < 26; m++) {
+          const a = Math.random() * Math.PI * 2, d = far * (0.55 + Math.random() * 0.6);
+          const sx = kx + Math.cos(a) * d, sy = ky + Math.sin(a) * d;
+          const mote = pin(svgEl('circle', { r: 1.6 + Math.random() * 2, fill: m % 3 ? '#fff3d0' : '#FFC885', opacity: 0 }, page));
+          const dur = 1300 + Math.random() * 600, delay = Math.random() * (MM.inhale - dur - 100);
+          keep(mote.animate([{ opacity: 0, transform: T(sx, sy) }, { opacity: 1, transform: T(sx + (kx - sx) * 0.2, sy + (ky - sy) * 0.2), offset: 0.25 }, { opacity: 0, transform: T(kx, ky, 0.4) }],
+            { duration: dur, delay, easing: 'ease-in', fill: 'forwards' }));
+        }
+        // letting go: one soft wave out of the lotus, which carries into the bloom
+        const wave = pin(svgEl('circle', { r: Math.min(vw, vh) * 0.32, fill: 'none', stroke: '#fff2cc', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+        keep(wave.animate([{ opacity: 0, transform: T(kx, ky, 0.05) }, { opacity: 0.6, transform: T(kx, ky, 0.2), offset: 0.15 }, { opacity: 0, transform: T(kx, ky, 1) }],
+          { duration: 1200, delay: out, easing: 'ease-out', fill: 'forwards' }));
+      }
+
+      // 2. The lotus blooms: one huge petal for each member opens behind the key, one after another, and the
+      //    member's mark on the key lights in the same colour as its petal opens.
+      const L = Math.max(box.height * 0.55, Math.min(vh * 0.46, Math.max(vw, vh) * 0.42));
+      const petals = [];
+      if (page) {
+        // behind the key: the petals are hidden where the bow is, so the key stands in front of its lotus
+        const frame = layer(face, 'frame');
+        const frameD = frame && frame.getAttribute && frame.getAttribute('d');
+        const back = svgEl('g', {}, page);
+        if (frameD) {
+          const id = 'mm-behind-' + Math.random().toString(36).slice(2, 8);
+          const mask = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: -vw, y: -vh, width: vw * 3, height: vh * 3 }, svgEl('defs', {}, page));
+          svgEl('rect', { x: -vw, y: -vh, width: vw * 3, height: vh * 3, fill: '#fff' }, mask);
+          svgEl('path', { d: frameD, fill: '#000', transform: `translate(${box.left.toFixed(1)} ${box.top.toFixed(1)}) scale(${(box.width / 240).toFixed(4)} ${(box.height / 545).toFixed(4)})` }, mask);
+          back.setAttribute('mask', `url(#${id})`);
+        }
+        MM_FAN.forEach((deg, i) => {
+          const g = pin(svgEl('g', { opacity: 0 }, back));
+          svgEl('path', { d: mmPetal(L), fill: MM_TEAM[i], 'fill-opacity': 0.62, stroke: MM_EDGE[i], 'stroke-width': 2.2, 'stroke-linejoin': 'round' }, g);
+          svgEl('path', { d: `M0 ${-L * 0.1} Q${L * 0.03} ${-L * 0.5} 0 ${-L * 0.86}`, fill: 'none', stroke: MM_EDGE[i], 'stroke-width': 1.4, opacity: 0.8 }, g);
+          petals.push(g);
+          const t = MM.bloom + i * MM.petalGap;
+          keep(g.animate([{ opacity: 0, transform: T(kx, ky, 0.08, deg, 0.05) }, { opacity: 1, transform: T(kx, ky, 0.55, deg, 0.7), offset: 0.45 }, { opacity: 1, transform: T(kx, ky, 1, deg, 1) }],
+            { duration: MM.petalOpen, delay: t, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
+        });
+      }
+      MM_FAN.forEach((_, i) => {
+        const mark = marks[i];
+        if (!mark) return;
+        at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 186);
+        keep(mark.animate([{ fill: MM_TEAM[i], stroke: MM_EDGE[i], transform: 'scale(1.6)' }, { fill: MM_TEAM[i], stroke: MM_EDGE[i], transform: 'scale(1)' }],
+          { duration: 600, delay: MM.bloom + i * MM.petalGap + 250, easing: 'ease-out', fill: 'forwards' }));
+      });
+
+      // 3. The palm strike. A palm of light gathers on the lotus and draws back, the petals lean in, then it strikes
+      //    out at the viewer and one ring in the five colours goes out across the page, taking the petals with it.
+      const hit = MM.strike + MM.windup;
+      keep(glow.animate([{ opacity: 0.35 }, { opacity: 1, offset: 0.7 }, { opacity: 1, fill: '#ffffff' }],
+        { duration: MM.windup + 120, delay: MM.strike - 120, fill: 'forwards' }));
+      keep(glow.animate([{ opacity: 1, fill: '#ffffff' }, { opacity: 0, fill: '#fff2cc' }], { duration: 900, delay: hit + 60, easing: 'ease-out', fill: 'forwards' }));
+      keep(emblem.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.92)', offset: 0.45 }, { transform: 'scale(1.2)', offset: 0.6 }, { transform: 'scale(1)' }],
+        { duration: MM.windup + 500, delay: MM.strike, easing: 'ease-out' }));
+      if (page) {
+        const hand = box.width * 0.9 / 100;                          // the palm over the lotus, about the key's width
+        const big = Math.max(vw, vh) * 1.3 / 100;                    // and out past the edges of the window
+        const palm = pin(svgEl('g', { opacity: 0 }, page));
+        mmPalm(palm, '#FFC885').setAttribute('transform', 'scale(1.16)');   // a gold aura round the white palm
+        mmPalm(palm, '#fff8e6');
+        keep(palm.animate([{ opacity: 0, transform: T(kx, ky, hand * 0.7) }, { opacity: 1, transform: T(kx, ky, hand * 0.6), offset: MM.windup / (MM.windup + MM.punch) },
+          { opacity: 0.9, transform: T(kx, ky, big * 0.45), offset: (MM.windup + MM.punch * 0.5) / (MM.windup + MM.punch) }, { opacity: 0, transform: T(kx, ky, big) }],
+          { duration: MM.windup + MM.punch, delay: MM.strike, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' }));
+        petals.forEach((g, i) => {
+          const deg = MM_FAN[i];
+          keep(g.animate([{ opacity: 1, transform: T(kx, ky, 1, deg, 1) }, { opacity: 1, transform: T(kx, ky, 0.92, deg * 0.9, 0.94), offset: 0.35 }, { opacity: 0, transform: T(kx, ky, 1.7, deg * 1.15, 1.5) }],
+            { duration: MM.windup + 800, delay: MM.strike, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' }));
+        });
+        // the ring: five arcs, one in each colour, round a thin white line
+        const ringG = pin(svgEl('g', { opacity: 0 }, page));
+        MM_TEAM.forEach((c, i) => {
+          const a0 = (-90 + MM_FAN[i] - 36) * Math.PI / 180, a1 = (-90 + MM_FAN[i] + 36) * Math.PI / 180;   // each arc where its petal stood
+          svgEl('path', { d: `M${(Math.cos(a0) * 100).toFixed(2)} ${(Math.sin(a0) * 100).toFixed(2)} A100 100 0 0 1 ${(Math.cos(a1) * 100).toFixed(2)} ${(Math.sin(a1) * 100).toFixed(2)}`,
+            fill: 'none', stroke: c, 'stroke-width': 8, 'vector-effect': 'non-scaling-stroke' }, ringG);
+        });
+        svgEl('circle', { r: 100, fill: 'none', stroke: '#ffffff', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, ringG);
+        const rs = reach / 100;
+        keep(ringG.animate([{ opacity: 0, transform: T(kx, ky, rs * 0.02) }, { opacity: 1, transform: T(kx, ky, rs * 0.08), offset: 0.06 }, { opacity: 1, transform: T(kx, ky, rs * 0.7), offset: 0.7 }, { opacity: 0, transform: T(kx, ky, rs) }],
+          { duration: MM.ring, delay: hit, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'forwards' }));
+        const flash = at(svgEl('circle', { cx: MM_C[0], cy: MM_C[1], r: 60, fill: '#fffaf0', opacity: 0 }, overlay), ...MM_C);
+        keep(flash.animate([{ opacity: 0.95, transform: 'scale(.15)' }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 520, delay: hit, easing: 'ease-out', fill: 'forwards' }));
+      }
+      await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
+    } finally {
+      [emblem, ...marks].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
+      overlay.remove();
+      if (page) page.remove();
     }
   }
 
