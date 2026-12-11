@@ -2725,7 +2725,7 @@
   // slot; the part comes up on it with the five shards spiralling round it, each leaving a trail in its member's
   // colour. Three hops of SentaiInstall (dash, with a hold before the second and third): sink, travel, rise.
   // (a function, so the themes table at the top of the file can use it before this point)
-  function earthFlight() { return { duration: 3600, dash: true, rest: 0.32, path: earthPath, trail: earthCarry, land: dragonRoar }; }
+  function earthFlight() { return { duration: 6000, dash: true, rest: 0.32, path: earthPath, trail: earthCarry, land: dragonRoar }; }
   let ecJourney = null;
   function earthPath({ stage, start, slot }) {
     const h = stage.getBoundingClientRect().height;
