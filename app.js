@@ -345,7 +345,7 @@ function showHQ({seasons, specials = [], current, rankings = [], special_ranking
 }
 
 // Logging: the button opens a pre-filled GitHub issue; .github/workflows/log-from-issue.yml applies it
-// with tools/log.py. Titles are idempotent ("episode <id> <n>", "special <id>"), so a double tap is harmless.
+// with tools/log.mjs. Titles are idempotent ("episode <id> <n>", "special <id>"), so a double tap is harmless.
 const REPO = 'axelono/sentai-watch-log';
 function showLogButton(seasons, specials, current) {
   const button = byId('log-next');
