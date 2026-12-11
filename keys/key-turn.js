@@ -2864,10 +2864,10 @@
         anims.push(holder.animate([{ transform: R(0) }, { transform: R(0), offset: turn / life }, { transform: R(-a), offset: up / life },
           { transform: R(-a), offset: down / life }, { transform: R(0) }],
           { duration: life, delay: from, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'both' }));
-        [[0, 0, 64], [1, -22, 54], [2, 22, 54], [3, -42, 44], [4, 42, 44]].forEach(([k, ang, h]) => {
-          const colour = MM_FLAME[k], w = 15;
+        [[0, 0, 100], [1, -22, 86], [2, 22, 86], [3, -42, 70], [4, 42, 70]].forEach(([k, ang, h]) => {
+          const colour = MM_FLAME[k], w = 19;
           const tongue = at(svgEl('path', { d: `M${-w} 0 Q${-w * 1.1} ${-h * 0.45} ${-w * 0.35} ${-h * 0.7} Q0 ${-h * 1.05} ${w * 0.35} ${-h * 0.7} Q${w * 1.1} ${-h * 0.45} ${w} 0 Q0 ${h * 0.18} ${-w} 0 Z`,
-            fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.6 }, holder), 0, 0);
+            fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.7 }, holder), 0, 0);
           const Tk = (sx, sy) => `translate(0px, 6px) rotate(${ang}deg) translate(0px, 8px) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`;
           const frames = [], steps = Math.round(life / 110);
           for (let n = 0; n <= steps; n++) {
