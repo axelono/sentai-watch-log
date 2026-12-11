@@ -3197,7 +3197,7 @@
     const startRing = svgEl('circle', { cx: start.x, cy: start.y, r: 20, 'stroke-width': 1.2, opacity: 0.8 }, ink);
     draw(startRing, [LVF.chord[0] - 200, 500]);
     const orbitMask = svgEl('mask', { id: uid + '-orbit', maskUnits: 'userSpaceOnUse', x: start.x - 120, y: start.y - 80, width: 240, height: 160 }, defs);
-    const orbitD = `M${start.x + 58} ${start.y} A58 22 0 1 1 ${start.x - 58} ${start.y} A58 22 0 1 1 ${start.x + 58} ${start.y}`;
+    const orbitD = `M${start.x + 62} ${start.y} A62 24 0 1 1 ${start.x - 62} ${start.y} A62 24 0 1 1 ${start.x + 62} ${start.y}`;
     draw(svgEl('path', { d: orbitD, fill: 'none', stroke: '#fff', 'stroke-width': 10 }, orbitMask), LVF.orbit);
     svgEl('path', { d: orbitD, mask: `url(#${uid}-orbit)`, 'stroke-dasharray': '4 4', opacity: 0.8, transform: `rotate(-10 ${start.x} ${start.y})` }, ink);
 
@@ -3239,8 +3239,8 @@
     const beast = (name, shapes) => {
       const g = svgEl('g', { opacity: 0 }, behind);
       shapes.forEach(([d, fill, edge]) => svgEl('path', { d, fill, stroke: edge, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g));
-      const glow = svgEl('path', { stroke: LV_COL[name], 'stroke-width': 10, opacity: 0.3, filter: `url(#${uid}-glow)` }, ribbons);
-      const core = svgEl('path', { stroke: name === 'lion' ? '#fff0b0' : '#d6ebff', 'stroke-width': 2.4, opacity: 0.85 }, ribbons);
+      const glow = svgEl('path', { stroke: LV_COL[name], 'stroke-width': 12, opacity: 0.4, filter: `url(#${uid}-glow)` }, ribbons);
+      const core = svgEl('path', { stroke: name === 'lion' ? '#fff0b0' : '#d6ebff', 'stroke-width': 3, opacity: 0.85 }, ribbons);
       return { name, g, glow, core, hist: [], front: false };
     };
     const beasts = [
@@ -3252,7 +3252,7 @@
     const life = keep(under.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 60000 }));
     const P0 = { x: start.x + (slot.x > start.x ? -1 : 1) * Math.min(220, r.width * 0.45), y: -80 };
     const st = { pieces: null, flight: null, duration: 1, exit: 0, last: 0, fx: P0.x, fy: P0.y, vx: 0, k: 1.3,
-      cx: start.x, cy: start.y, R: 58, theta: 0, ink: [] };
+      cx: start.x, cy: start.y, R: 62, theta: 0, ink: [] };
     let raf = 0, alive = true;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const cleanUp = () => {
@@ -3269,7 +3269,9 @@
       let pcx = start.x, pcy = start.y, ptop = start.y - 14, pw = 54;
       if (st.pieces && st.pieces.length) {
         let l = Infinity, t = Infinity, rr = -Infinity, b = -Infinity;
-        st.pieces.forEach(p => { const q = p.getBoundingClientRect(); l = Math.min(l, q.left); t = Math.min(t, q.top); rr = Math.max(rr, q.left + q.width); b = Math.max(b, q.top + q.height); });
+        // measure the part's own copy, not its wrap: the wrap's box also holds the bevel glint, parked left of the part
+        st.pieces.forEach(p => { const c = p.firstElementChild && p.firstElementChild.firstElementChild && p.firstElementChild.firstElementChild.firstElementChild;
+          const q = (c || p).getBoundingClientRect(); l = Math.min(l, q.left); t = Math.min(t, q.top); rr = Math.max(rr, q.left + q.width); b = Math.max(b, q.top + q.height); });
         if (isFinite(l)) { pcx = (l + rr) / 2 - o.left; pcy = (t + b) / 2 - o.top; ptop = t - o.top; pw = Math.max(rr - l, b - t, 20); }
       }
       const ease = 1 - Math.exp(-dt / 80);
@@ -3304,7 +3306,7 @@
       });
 
       // the beasts: an orbit round the part, tilted a little, in front of it on the near side and behind it on the far
-      const Rt = st.pieces ? clamp(pw * 0.95, 48, 150) : 58;
+      const Rt = st.pieces ? clamp(pw * 1.05, 62, 160) : 62;
       st.R += (Rt - st.R) * ease;
       st.cx += (pcx - st.cx) * (st.pieces ? 1 : ease); st.cy += (pcy - st.cy) * (st.pieces ? 1 : ease);
       const spin = st.flight && !st.exit ? Math.PI * 2 * 2.4 / st.duration : Math.PI * 2 * 0.45 / 1000;
@@ -3316,17 +3318,17 @@
         const x = st.cx + sx * Math.cos(tilt) - sy * Math.sin(tilt), y = st.cy + sx * Math.sin(tilt) + sy * Math.cos(tilt);
         const near = Math.sin(th) > 0, depth = 0.8 + 0.2 * Math.sin(th);
         if (near !== b.front) { (near ? front : behind).appendChild(b.g); b.g.setAttribute('filter', near ? beastShadeOver : beastShade); b.front = near; }
-        const face = clamp(-Math.sin(th) * 3, -1, 1), s = clamp(R / 120, 0.42, 1.15) * depth * (0.3 + 0.7 * (1 - Math.pow(1 - show, 3)));
+        const face = clamp(-Math.sin(th) * 3, -1, 1), s = clamp(R / 82, 0.55, 1.35) * depth * (0.3 + 0.7 * (1 - Math.pow(1 - show, 3)));
         const sway = b.name === 'lion' ? Math.sin(now / 85 + i) * 8 : Math.sin(now / 150 + i) * 14;
         const lift = b.name === 'lion' ? -Math.abs(Math.sin(now / 85)) * 5 * s : 0;
         b.g.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + lift).toFixed(1)}) rotate(${(sway * Math.sign(face || 1)).toFixed(1)}) scale(${(s * (Math.abs(face) < 0.2 ? Math.sign(face || 1) * 0.2 : face)).toFixed(3)} ${s.toFixed(3)})`);
         b.g.setAttribute('opacity', (show * (1 - ex) * (near ? 1 : 0.82)).toFixed(3));
         if (show > 0) b.hist.push([x, y + lift]);
-        if (b.hist.length > 26) b.hist.shift();
+        if (b.hist.length > 40) b.hist.shift();
         if (b.hist.length > 1) {
           const d = b.hist.map((p, j) => (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
           b.glow.setAttribute('d', d); b.core.setAttribute('d', d);
-          b.glow.setAttribute('opacity', (0.3 * (1 - ex)).toFixed(3)); b.core.setAttribute('opacity', (0.85 * (1 - ex)).toFixed(3));
+          b.glow.setAttribute('opacity', (0.4 * (1 - ex)).toFixed(3)); b.core.setAttribute('opacity', (0.85 * (1 - ex)).toFixed(3));
         }
       });
 
