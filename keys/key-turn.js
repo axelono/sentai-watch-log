@@ -2680,15 +2680,26 @@
       riders.forEach((r, i) => {
         // a paired part flies as two copies of the whole part, each clipped to its own half (left, then right),
         // so the box is the whole pair's: the petal goes under the half that shows
-        const b = r.piece.getBoundingClientRect(), pair = riders.length === 2, bw = pair ? b.width / 2 : b.width;
-        const x = b.left - o.left + (pair ? bw * (i ? 1.5 : 0.5) : bw / 2), y = b.top - o.top + b.height / 2;
-        const w = Math.max(18, Math.min(64, Math.max(bw, b.height)));
+        // (Axel, 2026-12-11: the right hand drifted off its flame) so the flame follows the hand's own centre,
+        // mapped from the robot's units through the piece's current transform, not a share of the box
+        const b = r.piece.getBoundingClientRect(), pair = riders.length === 2, units = r.piece.firstElementChild;
+        const m = pair && units && units.getScreenCTM ? units.getScreenCTM() : null;
+        let x, y, w;
+        if (m) {
+          const [hx, hy] = MM_HAND[i ? 1 : 0], sc = Math.hypot(m.a, m.b);
+          x = m.a * hx + m.c * hy + m.e - o.left; y = m.b * hx + m.d * hy + m.f - o.top;
+          w = Math.max(18, Math.min(64, 40 * sc));
+        } else {
+          const bw = pair ? b.width / 2 : b.width;
+          x = b.left - o.left + (pair ? bw * (i ? 1.5 : 0.5) : bw / 2); y = b.top - o.top + b.height / 2;
+          w = Math.max(18, Math.min(64, Math.max(bw, b.height)));
+        }
         // the petal tilts with the way the part is going, and rocks a little like a leaf on the air
         let tilt = 0;
         if (r.last) tilt = Math.max(-25, Math.min(25, Math.atan2(y - r.last[1], x - r.last[0]) * 180 / Math.PI * (x < r.last[0] ? -1 : 1) * 0.35));
         r.last = [x, y];
         tilt += Math.sin(ms / 260) * 6;
-        const pw = w * 0.75, ph = w * 0.32, py = Math.min(b.height, w) / 2 + 2;
+        const pw = w * 0.75, ph = w * 0.32, py = w / 2 + 2;
         r.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
         r.petal.setAttribute('d', `M${-pw} ${py - ph * 0.6} Q${-pw * 0.55} ${py + ph} 0 ${py + ph} Q${pw * 0.55} ${py + ph} ${pw} ${py - ph * 0.6} Q${pw * 0.4} ${py + ph * 0.1} 0 ${py + ph * 0.25} Q${-pw * 0.4} ${py + ph * 0.1} ${-pw} ${py - ph * 0.6} Z`);
         r.vein.setAttribute('d', `M${-pw * 0.55} ${py + ph * 0.45} Q0 ${py + ph * 0.85} ${pw * 0.55} ${py + ph * 0.45}`);
