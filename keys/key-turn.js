@@ -497,7 +497,7 @@
     BEATS.forEach((at, i) => {
       const strong = i % 2 === 0; // lub is stronger than dub
       for (const [width, colour, opacity] of [[strong ? 26 : 18, BIO_GLOW, 0.35], [strong ? 7 : 5, BIO_LIME, 0.95]]) {
-        const ring = svgEl('circle', { cx, cy, r: reach, stroke: colour, 'stroke-width': width, 'vector-effect': 'non-scaling-stroke' }, room);
+        const ring = svgEl('circle', { cx, cy, r: reach, stroke: colour, 'stroke-width': width }, room);
         ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
         const s0 = Math.max(bbox.width, bbox.height) / 2 / reach;
         anims.push(ring.animate([
@@ -1470,8 +1470,63 @@
     // the bay jolts with the roar
     const jolt = [[0, 0], [-4, 2], [4, -2], [-3, 1], [3, -1], [-1, 0], [0, 0]];
     anims.push(bay.animate(jolt.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 460, delay: 380, easing: 'linear' }));
-    // the part flashes warm as the dragon lets go of it
+    // the other four beasts answer: they light up in the bay's corners, then gather with the dragon in a ring round the part
+    beastsGather(front, vb, cx, cy, reach, anims);
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { back.remove(); front.remove(); });
+  }
+
+  // Changeman's five beasts as simple outlines of light in a 64-unit box centred on 0,0, in team order:
+  // dragon, griffin, pegasus, mermaid, phoenix.
+  const CM_BEASTS = [
+    "M-30 16 Q-22 0 -12 8 Q-2 16 6 6 Q12 -4 16 -10 M16 -10 Q20 -16 26 -14 L32 -10 L26 -8 L30 -4 L22 -4 Q18 -4 16 -10 M22 -14 Q20 -22 14 -24 M25 -13 Q26 -22 22 -27 M-12 8 L-14 0 L-8 4 M2 12 L2 4 L7 8",
+    "M-20 14 Q-22 2 -10 0 L8 -2 Q14 -2 14 6 L13 14 M-16 14 L-16 24 M-9 13 L-9 24 M7 14 L8 24 M12 12 L15 23 M8 -2 Q8 -12 14 -16 Q22 -20 26 -14 Q30 -10 26 -6 L24 -9 Q22 -6 18 -6 Q14 -4 14 0 M20 -14 L21 -14 M-2 -1 Q-14 -14 -8 -30 Q-2 -22 4 -26 Q2 -18 8 -18 Q4 -10 6 -2 M-20 6 Q-30 4 -28 -6 Q-27 -10 -24 -9",
+    "M-18 6 Q-18 -4 -8 -4 L8 -4 Q16 -4 16 4 Q14 10 6 10 L-10 10 Q-18 10 -18 6 M-14 10 L-16 24 M-8 10 L-6 24 M6 10 L3 24 M12 8 L17 22 M10 -4 Q12 -16 18 -22 L28 -16 L26 -12 L18 -14 Q16 -6 16 0 M18 -22 L16 -28 M-6 -4 Q-14 -26 4 -30 Q0 -20 10 -22 Q4 -12 2 -4 M-18 4 Q-28 6 -28 16",
+    "M0 -28 Q6 -28 6 -22 Q6 -16 0 -16 Q-6 -16 -6 -22 Q-6 -28 0 -28 Z M-6 -24 Q-12 -14 -8 -6 M6 -24 Q12 -16 9 -10 M-5 -14 Q-7 -2 -3 6 M5 -14 Q7 -2 3 6 M-3 6 Q-6 16 4 21 Q12 24 18 18 M3 6 Q2 13 8 16 Q13 17 18 18 M18 18 Q22 10 30 10 Q24 16 24 20 Q26 26 32 28 Q22 28 18 18",
+    "M0 -12 Q5 -2 0 8 Q-5 -2 0 -12 Z M0 -12 Q2 -20 6 -20 L11 -18 L5 -16 M2 -20 Q-2 -26 -6 -26 M4 -20 Q2 -28 -2 -31 M-3 -6 Q-12 -22 -28 -26 Q-22 -20 -24 -16 Q-18 -16 -20 -10 Q-12 -10 -2 0 M3 -6 Q12 -22 28 -26 Q22 -20 24 -16 Q18 -16 20 -10 Q12 -10 2 0 M0 8 Q-10 14 -12 24 Q-14 30 -8 30 M0 8 Q-1 20 2 32 M0 8 Q10 14 12 24 Q14 30 8 30"
+  ];
+
+  // Changeman finish (Axel picked corners + ring): as the dragon roars, the griffin, pegasus, mermaid and phoenix
+  // draw themselves in the bay's four corners; then they glide in and, with the dragon, form a ring round the
+  // part, turn once a little and fade together (robot units).
+  function beastsGather(parent, vb, cx, cy, reach, anims) {
+    const corner = [null, [.18, .13], [.82, .13], [.18, .87], [.82, .87]];
+    const big = vb.width * 0.2 / 64, small = Math.max(0.55, Math.min(big * 0.7, reach * 0.9 / 64));
+    const R = Math.max(reach * 1.5, 64 * small * 1.4);
+    const ring = svgEl('g', {}, parent);
+    ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
+    CM_TEAM.forEach((c, k) => {
+      const colour = k === 1 ? c.glow : c.core, halo = k === 1 ? '#8a8aa6' : c.glow;
+      const at = -Math.PI / 2 + k * Math.PI * 2 / 5;
+      const rx = cx + Math.cos(at) * R, ry = cy + Math.sin(at) * R;
+      const [sx, sy] = corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : [rx, ry];
+      const beast = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, ring);
+      beast.style.transformBox = 'view-box'; beast.style.transformOrigin = '0px 0px';
+      beast.style.opacity = 0;
+      // the mermaid and phoenix face the part from the right-hand corners
+      const flip = corner[k] && corner[k][0] > .5 && k !== 4 ? -1 : 1;
+      const wide = svgEl('path', { d: CM_BEASTS[k], stroke: halo, 'stroke-width': 7, opacity: .35 }, beast);
+      const line = svgEl('path', { d: CM_BEASTS[k], stroke: colour, 'stroke-width': 2.4 }, beast);
+      const L = line.getTotalLength();
+      for (const p of [wide, line]) p.style.strokeDasharray = L;
+      const pose = (x, y, sc) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(sc * flip).toFixed(3)}, ${sc.toFixed(3)})`;
+      // the dragon is already here, so it only joins the ring; the four others draw themselves in first
+      const appear = corner[k] ? 380 + (k - 1) * 140 : 1500;
+      const start = corner[k] ? big : small;
+      anims.push(beast.animate([
+        { transform: pose(sx, sy, start * 0.8), opacity: 0 },
+        { transform: pose(sx, sy, start), opacity: 1, offset: .12 },
+        { transform: pose(sx, sy, start), opacity: 1, offset: .38 },
+        { transform: pose(rx, ry, small), opacity: 1, offset: .62 },
+        { transform: pose(rx, ry, small), opacity: 1, offset: .82 },
+        { transform: pose(rx, ry, small), opacity: 0 }
+      ],
+        { duration: 2600 - (appear - 380), delay: appear, easing: 'ease-in-out', fill: 'both' }));
+      for (const p of [wide, line]) anims.push(p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0, offset: .25 }, { strokeDashoffset: 0 }],
+        { duration: 1500, delay: appear, easing: 'ease-out', fill: 'both' }));
+    });
+    // once gathered, the ring turns a little before it fades
+    anims.push(ring.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(0deg)', offset: .6 }, { transform: 'rotate(24deg)' }],
+      { duration: 2600, delay: 380, easing: 'ease-in-out', fill: 'both' }));
   }
 
   // Goggle-V's click takes its time: a ribbon routine shouldn't be rushed.
@@ -1657,8 +1712,8 @@
     const lensesBig = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
     const visorG = svgEl('g', { transform: `translate(${vcx - 120 * scale * 0.94} ${visorY - 100 * scale * 0.5}) scale(${scale * 0.94} ${scale * 0.5})` }, room);
     svgEl('path', { d: lensesBig, fill: AQUA, opacity: 0.32 }, visorG);
-    svgEl('path', { d: lensesBig, fill: 'none', stroke: '#e9ffff', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }, visorG);
-    svgEl('path', { d: 'M106 112 Q120 101 134 112 M35 86 L5 74 M205 86 L235 74', fill: 'none', stroke: '#e9ffff', 'stroke-width': 4, 'vector-effect': 'non-scaling-stroke' }, visorG);
+    svgEl('path', { d: lensesBig, fill: 'none', stroke: '#e9ffff', 'stroke-width': 3 }, visorG);
+    svgEl('path', { d: 'M106 112 Q120 101 134 112 M35 86 L5 74 M205 86 L235 74', fill: 'none', stroke: '#e9ffff', 'stroke-width': 4 }, visorG);
     const visorWrap = svgEl('g', {}, room); visorWrap.appendChild(visorG);
     visorWrap.style.transformBox = 'view-box'; visorWrap.style.transformOrigin = `${vcx}px ${visorY}px`;
     anims.push(visorWrap.animate([
