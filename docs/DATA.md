@@ -78,7 +78,7 @@ The frontend should tolerate `null` values and fields it does not know. It shows
 - Super Sentai Strongest Battle!! (2019 four-part TV special) goes after LuPat, where it aired between LuPat's finale and Ryusoulger's premiere. Its short preview of the next team is treated as a trailer, not a spoiler.
 - Left out on purpose: Kamen Rider-led crossovers with only a Sentai cameo (Kamen Rider Taisen, Super Hero Taisen GP), the Toei Hero Daishugou compilation, the kids' "Super Video" extras, and anything from Zenkaiger onward.
 
-Run `python3 tools/validate.py` after editing either data file; GitHub runs it, plus its regression tests (`tools/test_validate.py`, `tools/test_log.py`, `tools/test_undo.py`), on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
+Run `python3 tools/validate.py` after editing either data file; GitHub runs it, plus its regression tests (`tools/test_validate.py`, `tools/test_log.py`, `tools/test_undo.py`, and `tools/test_issue_title.py`, which presses the log button through the whole real log), on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
 
 ## Logging progress
 Progress is only ever changed through `tools/log.py`, so the data stays consistent:
