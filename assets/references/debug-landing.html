@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Season complete · part install</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192320;color:#fff3d2;font:15px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{background:#8e2a25;display:inline-block;padding:8px 16px;margin:0 0 6px;font:bold italic 19px system-ui;text-transform:uppercase}
+.lede{color:#d8d0bd;line-height:1.5;margin:0 0 12px}
+.stage{position:relative;display:grid;grid-template-columns:2fr 3fr;gap:10px;align-items:end}
+.bench{position:relative;height:100%;min-height:300px;background:radial-gradient(ellipse at 50% 25%,#385249,#172a25);border:5px inset #817961;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px 8px 12px;gap:8px}
+.keywell{position:relative;width:52%;max-width:124px;aspect-ratio:240/545;perspective:600px}
+.socket{width:62%;height:18px;margin-top:-26px;position:relative;z-index:2;background:linear-gradient(#8d8270,#5d5444);border:3px ridge #b9a57c;border-radius:5px}
+.tray{position:relative;width:100%;flex:0 0 34%;min-height:90px;border-top:3px solid #6d6553;background:repeating-linear-gradient(90deg,#26332f 0 14px,#2c3a35 14px 28px);border-radius:0 0 4px 4px}
+.lamp{position:absolute;right:8px;top:8px;width:13px;height:13px;border-radius:50%;background:#8e784c;box-shadow:inset 0 -2px 3px #0006}
+.hangar{border:4px ridge #c6af86;border-radius:8px;overflow:hidden;background:#000;line-height:0}
+.hangar svg{width:100%;height:auto;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0}
+button{background:#82302a;color:#fff;border:2px outset #d0a783;padding:10px 16px;font-weight:bold;cursor:pointer;min-height:44px}
+select{min-height:44px;font:inherit;padding:0 8px}
+label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+#state{flex-basis:100%;min-height:1.3em;font:bold 14px monospace;color:#e6d5b4}
+button:disabled{opacity:.65;cursor:default}
+.rack-slot{position:absolute;top:7px;left:7px;display:grid;justify-items:center;padding:3px 6px;background:#192721;border:2px inset #938571;font:10px monospace;color:#e5d8b7}
+.rack-slot svg{display:block;width:19px;height:44px}.rack-slot.complete{border-color:#b9cf99}
+.keywell{z-index:1}
+</style>
+<main>
+<h1>Season complete · part install</h1>
+<p class="lede">The workpiece on the bench is a copy of the robot's own part, so the piece you build all season is the piece that lands. Sequence (about 3 s): the key seats behind the socket lip and turns in 3D (its metal edge shows mid-turn), its seal lights, the lines charge and the milestone enamel floods out from the seal, the marks pop and a glint sweeps the bow; an era-colour outline marks the landing point, a glint runs from the seal across the piece as it lifts, the piece arcs over (paired parts split left and right just before landing), snaps in as the outline disappears, the bench lamp pulses and settles green, and the key returns to the rack. Reduced motion goes straight to the installed part and green lamp.</p>
+<div class="controls">
+ <select id="season" aria-label="Season"></select>
+ <button id="play" disabled>Play season complete</button>
+ <label><input type="checkbox" id="rm"> Reduced motion</label>
+ <span id="state" role="status"></span>
+</div>
+<div class="stage" id="stage">
+ <div class="bench">
+  <div class="rack-slot" id="rack"><div id="rackKey"></div>Rack</div>
+  <div class="lamp" id="lamp"></div>
+  <div class="keywell" id="keywell"></div>
+  <div class="socket"></div>
+  <div class="tray" id="tray"></div>
+ </div>
+ <div class="hangar" id="hangar"></div>
+</div>
+</main>
+<script src="../../keys/vector-keys.js"></script>
+<script src="../../robot/vector-robot.js"></script>
+<script src="../../robot/hangar-bay.js"></script>
+<script src="../../keys/key-turn.js"></script>
+<script src="../../robot/part-install.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const eraOf=n=>n<=9?'Showa':n<=39?'Heisei':'Reiwa';
+let seasons=[],job=null,turn=null,running=false;
+// ?speed=0.25 plays everything at a quarter speed, to check single frames (preview only).
+const SPEED=Math.min(1,Math.max(.05,+new URLSearchParams(location.search).get('speed')||1));
+function slowLoop(){if(SPEED===1)return;for(const a of document.getAnimations())if(a.playbackRate!==SPEED)a.playbackRate=SPEED;if(running||document.getAnimations().length)requestAnimationFrame(slowLoop);}
+function setup(){
+  $('keywell').style.clipPath='';
+  if(job)job.destroy();
+  for(const a of $('stage').getAnimations({subtree:true}))a.cancel();
+  const i=+$('season').value, s=seasons[i], n=i+1, era=eraOf(n), accent=SentaiHangar.ERAS[era].accent;
+  $('rackKey').innerHTML=SentaiKeys.renderKey(s.id,'empty',{label:s.name+' rack slot'});
+  $('rack').classList.remove('complete');
+  turn=SentaiKeyTurn.mount($('keywell'),s.id,{label:s.name,accent});
+  $('hangar').innerHTML=SentaiHangar.scene(era,n,{label:`${era} Hangar`});
+  $('lamp').style.background='#8e784c';$('lamp').style.boxShadow='';
+  const robot=$('hangar').querySelector('svg[data-robot]');
+  job=SentaiInstall.create({stage:$('stage'),robot,part:n,bench:$('tray'),accent,flight:SentaiKeyTurn.themes[s.id]?.flight,rack:$('rackKey')});
+  $('state').textContent=`${s.name} · ${SentaiRobot.parts[i].name} on the bench`;
+  return {s,n,accent,part:SentaiRobot.parts[i].name};
+}
+async function play(){
+  if(running || !seasons.length)return;
+  running=true;
+  requestAnimationFrame(slowLoop);
+  $('season').disabled=$('play').disabled=$('rm').disabled=true;
+  try {
+    const {s,accent,part}=setup();
+    const reduce=$('rm').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const settle=()=>{
+      $('rackKey').innerHTML=SentaiKeys.renderKey(s.id,'after',{label:s.name+' completed key'});
+      $('rack').classList.add('complete');
+      turn.key.style.opacity=0;turn.finish();$('lamp').style.background='#8fe7b0';$('state').textContent=`${part} installed · key back on the rack`;};
+    if(reduce){job.done();settle();return}
+    const o={fill:'forwards'};
+    const keyNode=turn.key;
+    const well=keyNode.parentElement;
+    const slot=document.querySelector('.socket').getBoundingClientRect();
+    const bounds=well.getBoundingClientRect();
+    // Seat the collar just above the lip; mask the blade behind the bench face.
+    const depth=Math.max(0,slot.top-bounds.top-bounds.height*.55);
+    well.style.clipPath=`inset(-100% -100% ${bounds.bottom-slot.top}px)`;
+    $('state').textContent='Seating key…';
+    const press=keyNode.animate([
+      {translate:'0 0'},
+      {translate:`0 ${depth}px`,offset:.75},
+      {translate:`0 ${depth}px`},
+    ],{duration:340,easing:'ease-out',fill:'forwards'});
+    await press.finished;
+    // The key turns; its seal lights, the landing outline appears, the lines charge and the enamel floods out from the seal
+    $('state').textContent='Turning…';
+    await turn.play({seat:false,onSeal:()=>{$('state').textContent='Seal lit…';job.outline();}});
+    // Glint, lift, flight, split, snap (about 1 s)
+    $('state').textContent=`Installing ${part}…`;
+    await job.fly(turn.sealPoint($('stage')));
+    // The lamp pulses once and settles green; key returns to the rack
+    $('state').textContent=`${part} installed`;
+    $('lamp').animate([{background:'#8e784c'},{background:'#ffe589',boxShadow:'0 0 14px #ffc65c',offset:.45},{background:'#8fe7b0',boxShadow:'0 0 6px #8fe7b0'}],{duration:420,...o});
+    await new Promise(r=>setTimeout(r,380/SPEED));
+    const withdraw=keyNode.animate([{translate:`0 ${depth}px`},{translate:'0 0'}],
+      {duration:200,easing:'ease-in',fill:'forwards'});
+    await withdraw.finished;
+    press.cancel();
+    withdraw.cancel();
+    well.style.clipPath='';
+    const home=$('rackKey').getBoundingClientRect();
+    const key=turn.key.getBoundingClientRect();
+    const dx=home.left+home.width/2-key.left-key.width/2;
+    const dy=home.top+home.height/2-key.top-key.height/2;
+    turn.key.getAnimations().forEach(a=>a.cancel());
+    turn.key.style.transformOrigin='center';
+    await turn.key.animate([
+      {transform:'translate(0,0) scale(1)'},
+      {transform:'translate(0,-18px) scale(.9)',offset:.22},
+      {transform:`translate(${dx}px,${dy}px) scale(${home.width/key.width})`},
+    ],{duration:480,easing:'ease-in-out'}).finished;
+    settle();
+  } catch(e) {
+    // Show the error on the page too, so it can be read on a phone with no console.
+    console.error(e);
+    $('state').textContent=`Stopped: ${e&&e.message||e}`;
+  } finally {
+    running=false;
+    $('season').disabled=$('play').disabled=$('rm').disabled=false;
+  }
+}
+fetch('../../data/sentai.json').then(r=>r.json()).then(d=>{
+  seasons=d.seasons.map(s=>({id:s.id,name:s.short||s.title}));
+  $('season').innerHTML=seasons.map((s,i)=>SentaiKeys.ids.includes(s.id)?`<option value="${i}">${i+1}. ${s.name} → ${SentaiRobot.parts[i].name}</option>`:'').join('');
+  $('season').value=seasons.findIndex(s=>s.id==='kakuranger');
+  setup();
+  $('play').disabled=false;
+});
+$('season').onchange=setup;$('play').onclick=play;
+</script></html>
