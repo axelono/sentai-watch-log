@@ -16,3 +16,4 @@ jobs:
       - run: python3 tools/validate.py
       - run: python3 tools/test_validate.py
       - run: python3 tools/test_log.py
+      - run: python3 tools/test_undo.py
