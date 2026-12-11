@@ -2740,7 +2740,7 @@
     const seg = duration / 3, rest = earthFlight().rest;
     const riseAt = (2 + rest) / 3;                                   // share of the flight when the part starts to rise
     // the part fades as it goes into the ground and comes back as it rises out of it
-    const fades = pieces.map(p => p.animate([{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0, offset: 0.3 },
+    const fades = pieces.map(p => p.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0, offset: 0.28 },
       { opacity: 0, offset: riseAt + 0.02 }, { opacity: 1, offset: riseAt + 0.09 }, { opacity: 1 }], { duration, easing: 'linear' }));
     const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
