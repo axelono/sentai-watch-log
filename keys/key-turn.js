@@ -1501,13 +1501,18 @@
       : [[bbox.x + bbox.width / 2, bbox.y + bbox.height / 2]];
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
     // the ring circles the whole robot, not the part
-    const rcx = 200, rcy = 300, R = Math.min(vb.width * 0.42, 190);
+    const rcx = 200, rcy = 290, R = Math.min(vb.width * 0.42, 190), RY = Math.min(R * 1.2, rcy - vb.y - 30);
     const corner = [null, [.17, .13], [.83, .13], [.17, .86], [.83, .86]];
-    const big = vb.width * 0.2 / 64, mid = Math.min(big * 0.8, R * 0.5 / 64);
+    const big = vb.width * 0.23 / 64, mid = Math.min(big * 0.8, R * 0.5 / 64);
     const at = (k, turn) => {
       const a = -Math.PI / 2 + k * Math.PI * 2 / 5 + turn * Math.PI / 2;
-      return [rcx + Math.cos(a) * R, rcy + Math.sin(a) * R * 0.92];
+      return [rcx + Math.cos(a) * R, rcy + Math.sin(a) * RY];
     };
+    // the ring itself: a faint line of light that the beasts ride, drawn as they glide in, gone as they dive
+    const ringLine = svgEl('ellipse', { cx: rcx, cy: rcy, rx: R, ry: RY, stroke: '#fff0e0', 'stroke-width': 2.5, fill: 'none', 'stroke-dasharray': '3 9' }, front);
+    anims.push(ringLine.animate([{ opacity: 0, strokeDashoffset: 0 }, { opacity: 0, offset: .01 }, { opacity: .55, strokeDashoffset: -60, offset: .45 },
+      { opacity: .55, strokeDashoffset: -150, offset: .85 }, { opacity: 0, strokeDashoffset: -180 }],
+      { duration: T.dive + 150 - T.glide, delay: T.glide, easing: 'linear', fill: 'both' }));
     const span = T.end - T.corners;
     const off = t => Math.max(0, Math.min(1, (t - T.corners) / span));
     team.forEach((c, k) => {
@@ -1550,12 +1555,15 @@
     // the pillar: five colour bands side by side with a white core, from floor to ceiling, behind the robot
     const pw = Math.max(60, Math.min(vb.width * 0.26, 130));
     const pillar = svgEl('g', {}, back);
-    pillar.style.transformBox = 'view-box'; pillar.style.transformOrigin = `${cx}px ${cy}px`;
-    team.forEach((c, k) => svgEl('rect', { x: cx - pw / 2 + k * pw / 5, y: vb.y, width: pw / 5 + .5, height: vb.height, fill: haze(k) }, pillar));
+    const floorY = vb.y + vb.height * 0.955;
+    pillar.style.transformBox = 'view-box'; pillar.style.transformOrigin = `${cx}px ${floorY}px`;
+    team.forEach((c, k) => svgEl('rect', { x: cx - pw / 2 + k * pw / 5, y: vb.y, width: pw / 5 + .5, height: vb.height, fill: haze(k), opacity: [.45, .75, 1, .75, .45][k] }, pillar));
+    // soft white edges so the beam reads as light, not stripes
+    for (const side of [-1, 1]) svgEl('rect', { x: cx + side * pw / 2 - (side < 0 ? 0 : pw * .06), y: vb.y, width: pw * .06, height: vb.height, fill: '#fffaf2', opacity: .35 }, pillar);
     svgEl('rect', { x: cx - pw * .12, y: vb.y, width: pw * .24, height: vb.height, fill: '#fffaf2' }, pillar);
     anims.push(pillar.animate([
-      { transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1.15)', opacity: .9, offset: .12 },
-      { transform: 'scaleX(1)', opacity: .75, offset: .55 }, { transform: 'scaleX(.2)', opacity: 0 }
+      { transform: 'scale(.5, 0)', opacity: 0 }, { transform: 'scale(.7, 1)', opacity: .9, offset: .1 }, { transform: 'scale(1.15, 1)', opacity: .9, offset: .2 },
+      { transform: 'scale(1, 1)', opacity: .75, offset: .55 }, { transform: 'scale(.2, 1)', opacity: 0 }
     ], { duration: 1100, delay: T.hit, easing: 'ease-out', fill: 'both' }));
     // a thin bright core in front, so the beam also reads through the robot
     const core = svgEl('rect', { x: cx - 3, y: vb.y, width: 6, height: vb.height, fill: '#ffffff' }, front);
@@ -1574,13 +1582,12 @@
     team.forEach((c, k) => {
       const ring = svgEl('circle', { cx, cy, r: 20, stroke: ink(k), 'stroke-width': 3, fill: 'none' }, back);
       ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
-      anims.push(ring.animate([{ transform: 'scale(1)', opacity: .95 }, { transform: `scale(${(reachOut / 20).toFixed(1)})`, opacity: 0 }],
+      anims.push(ring.animate([{ transform: 'scale(1)', opacity: 0 }, { transform: 'scale(1.2)', opacity: .95, offset: .03 }, { transform: `scale(${(reachOut / 20).toFixed(1)})`, opacity: 0 }],
         { duration: 1000, delay: T.hit + k * 45, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
     });
-    const floorY = vb.y + vb.height * 0.955;
     const floor = svgEl('ellipse', { cx, cy: floorY, rx: 20, ry: 4, stroke: '#fff0e0', 'stroke-width': 3, fill: 'none' }, back);
     floor.style.transformBox = 'view-box'; floor.style.transformOrigin = `${cx}px ${floorY}px`;
-    anims.push(floor.animate([{ transform: 'scale(1, 1)', opacity: .9 }, { transform: `scale(${(vb.width / 30).toFixed(1)}, 2.2)`, opacity: 0 }],
+    anims.push(floor.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.1)', opacity: .9, offset: .03 }, { transform: `scale(${(vb.width / 30).toFixed(1)}, 2.2)`, opacity: 0 }],
       { duration: 900, delay: T.hit + 60, easing: 'ease-out', fill: 'both' }));
     // the bay lights up white for a beat, then jolts harder than the roar
     const white = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#fff6ec' }, back);
