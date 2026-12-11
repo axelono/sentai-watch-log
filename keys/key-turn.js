@@ -1352,8 +1352,8 @@
     const dragons = pieces.map(piece => {
       // the dragon is drawn smaller than the part so it reads as carrying it, not swallowing it
       const w = Math.max(9, piece.getBoundingClientRect().width * 0.6);
-      const glow = svgEl('path', { stroke: '#ff9a6a', 'stroke-width': w * 0.75, opacity: .35 }, group);
-      glow.style.filter = 'blur(3px)';
+      // wide and faint instead of blurred: a blur redrawn every frame lags phones
+      const glow = svgEl('path', { stroke: '#ff9a6a', 'stroke-width': w * 0.75, opacity: .22 }, group);
       const body = Array.from({ length: SEGS }, (_, k) => svgEl('path', { stroke: k % 2 ? '#f18d70' : '#ffb38f', 'stroke-width': Math.max(2, w * 0.34 * (1 - k / SEGS)) }, group));
       const fins = svgEl('path', { fill: '#c4593e', stroke: 'none' }, group);
       const head = svgEl('g', {}, group);
@@ -1364,8 +1364,7 @@
       // the other four members fly as an escort of coloured lights, weaving round the dragon
       const escort = CM_TEAM.slice(1).map((c, k) => {
         const tail = svgEl('path', { stroke: c.glow, 'stroke-width': Math.max(2, w * 0.14), opacity: .7 }, group);
-        const halo = svgEl('circle', { r: Math.max(4, w * 0.22), fill: c.glow, opacity: .55 }, group);
-        halo.style.filter = 'blur(2px)';
+        const halo = svgEl('circle', { r: Math.max(4, w * 0.22), fill: c.glow, opacity: .35 }, group);
         const dot = svgEl('circle', { r: Math.max(2.5, w * 0.12), fill: c.core, stroke: c.glow, 'stroke-width': 1.2 }, group);
         return { tail, halo, dot, lag: 3 + k * 2, phase: k * Math.PI / 2 };
       });
@@ -1445,9 +1444,8 @@
       const a = -Math.PI / 2 + i / 60 * Math.PI * 2.6, r = reach * (1.25 - i / 60 * 0.55);
       d += (i ? ' L' : 'M') + (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r * 0.8).toFixed(1);
     }
-    for (const [stroke, width, op] of [['#ff9a6a', 10, .45], ['#ffd2b8', 3.5, 1]]) {
+    for (const [stroke, width, op] of [['#ff9a6a', 10, .3], ['#ffd2b8', 3.5, 1]]) {
       const coil = svgEl('path', { d, stroke, 'stroke-width': width, opacity: op }, front);
-      if (width > 5) coil.style.filter = 'blur(3px)';
       const L = coil.getTotalLength();
       coil.style.strokeDasharray = L;
       anims.push(coil.animate([{ strokeDashoffset: L, opacity: op }, { strokeDashoffset: 0, opacity: op, offset: .45 }, { strokeDashoffset: -L * 0.4, opacity: 0 }],
@@ -1470,8 +1468,9 @@
     // the bay jolts with the roar
     const jolt = [[0, 0], [-4, 2], [4, -2], [-3, 1], [3, -1], [-1, 0], [0, 0]];
     anims.push(bay.animate(jolt.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 460, delay: 380, easing: 'linear' }));
-    // the other four beasts answer: they light up in the bay's corners, then gather with the dragon in a ring round the part
-    beastsGather(front, vb, cx, cy, reach, anims);
+    // the other four beasts answer from the bay's corners, circle the whole robot with the dragon, then dive into the
+    // part and it fires a five-colour pillar the height of the bay
+    beastsFinish(back, front, bay, vb, bbox, anims);
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { back.remove(); front.remove(); });
   }
 
@@ -1485,48 +1484,109 @@
     "M0 -12 Q5 -2 0 8 Q-5 -2 0 -12 Z M0 -12 Q2 -20 6 -20 L11 -18 L5 -16 M2 -20 Q-2 -26 -6 -26 M4 -20 Q2 -28 -2 -31 M-3 -6 Q-12 -22 -28 -26 Q-22 -20 -24 -16 Q-18 -16 -20 -10 Q-12 -10 -2 0 M3 -6 Q12 -22 28 -26 Q22 -20 24 -16 Q18 -16 20 -10 Q12 -10 2 0 M0 8 Q-10 14 -12 24 Q-14 30 -8 30 M0 8 Q-1 20 2 32 M0 8 Q10 14 12 24 Q14 30 8 30"
   ];
 
-  // Changeman finish (Axel picked corners + ring): as the dragon roars, the griffin, pegasus, mermaid and phoenix
-  // draw themselves in the bay's four corners; then they glide in and, with the dragon, form a ring round the
-  // part, turn once a little and fade together (robot units).
-  function beastsGather(parent, vb, cx, cy, reach, anims) {
-    const corner = [null, [.18, .13], [.82, .13], [.18, .87], [.82, .87]];
-    const big = vb.width * 0.2 / 64, small = Math.max(0.55, Math.min(big * 0.7, reach * 0.9 / 64));
-    const R = Math.max(reach * 1.5, 64 * small * 1.4);
-    const ring = svgEl('g', {}, parent);
-    ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
-    CM_TEAM.forEach((c, k) => {
-      const colour = k === 1 ? c.glow : c.core, halo = k === 1 ? '#8a8aa6' : c.glow;
-      const at = -Math.PI / 2 + k * Math.PI * 2 / 5;
-      const rx = cx + Math.cos(at) * R, ry = cy + Math.sin(at) * R;
-      const [sx, sy] = corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : [rx, ry];
-      const beast = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, ring);
-      beast.style.transformBox = 'view-box'; beast.style.transformOrigin = '0px 0px';
-      beast.style.opacity = 0;
-      // the mermaid and phoenix face the part from the right-hand corners
-      const flip = corner[k] && corner[k][0] > .5 && k !== 4 ? -1 : 1;
-      const wide = svgEl('path', { d: CM_BEASTS[k], stroke: halo, 'stroke-width': 7, opacity: .35 }, beast);
-      const line = svgEl('path', { d: CM_BEASTS[k], stroke: colour, 'stroke-width': 2.4 }, beast);
+  // Changeman finish (Axel, 2026-12-11: the first gather was too weak; he picked a bay-sized ring + the pillar).
+  // As the dragon roars, the griffin, pegasus, mermaid and phoenix draw themselves in the bay's four corners. They
+  // glide onto a ring round the whole robot, where the dragon joins them, and the ring turns a quarter. Then all five
+  // dive into the part, it fires a pillar of light in the five colours from floor to ceiling, a shockwave crosses the
+  // bay and runs along the floor, and the bay jolts (robot units, about 3.6 s from contact).
+  const CM_FIN = { corners: 380, glide: 1050, orbit: 1400, dive: 2150, hit: 2500, end: 3600 };
+  function beastsFinish(back, front, bay, vb, bbox, anims) {
+    const T = CM_FIN, team = CM_TEAM;
+    const ink = k => k === 1 ? '#d9dae2' : team[k].core;        // black reads as silver light on the dark bay
+    const haze = k => k === 1 ? '#8a8aa6' : team[k].glow;
+    // where the beasts dive: one point per shoulder when the part is a left-right pair
+    const pair = bbox.width > bbox.height * 2;
+    const targets = pair
+      ? [[bbox.x + bbox.height / 2, bbox.y + bbox.height / 2], [bbox.x + bbox.width - bbox.height / 2, bbox.y + bbox.height / 2]]
+      : [[bbox.x + bbox.width / 2, bbox.y + bbox.height / 2]];
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    // the ring circles the whole robot, not the part
+    const rcx = 200, rcy = 300, R = Math.min(vb.width * 0.42, 190);
+    const corner = [null, [.17, .13], [.83, .13], [.17, .86], [.83, .86]];
+    const big = vb.width * 0.2 / 64, mid = Math.min(big * 0.8, R * 0.5 / 64);
+    const at = (k, turn) => {
+      const a = -Math.PI / 2 + k * Math.PI * 2 / 5 + turn * Math.PI / 2;
+      return [rcx + Math.cos(a) * R, rcy + Math.sin(a) * R * 0.92];
+    };
+    const span = T.end - T.corners;
+    const off = t => Math.max(0, Math.min(1, (t - T.corners) / span));
+    team.forEach((c, k) => {
+      const beast = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, front);
+      beast.style.transformBox = 'view-box'; beast.style.transformOrigin = '0px 0px'; beast.style.opacity = 0;
+      const wide = svgEl('path', { d: CM_BEASTS[k], stroke: haze(k), 'stroke-width': 9, opacity: .4 }, beast);
+      const line = svgEl('path', { d: CM_BEASTS[k], stroke: ink(k), 'stroke-width': 3.6 }, beast);
       const L = line.getTotalLength();
       for (const p of [wide, line]) p.style.strokeDasharray = L;
-      const pose = (x, y, sc) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(sc * flip).toFixed(3)}, ${sc.toFixed(3)})`;
-      // the dragon is already here, so it only joins the ring; the four others draw themselves in first
-      const appear = corner[k] ? 380 + (k - 1) * 140 : 1500;
-      const start = corner[k] ? big : small;
-      anims.push(beast.animate([
-        { transform: pose(sx, sy, start * 0.8), opacity: 0 },
-        { transform: pose(sx, sy, start), opacity: 1, offset: .12 },
-        { transform: pose(sx, sy, start), opacity: 1, offset: .38 },
-        { transform: pose(rx, ry, small), opacity: 1, offset: .62 },
-        { transform: pose(rx, ry, small), opacity: 1, offset: .82 },
-        { transform: pose(rx, ry, small), opacity: 0 }
-      ],
-        { duration: 2600 - (appear - 380), delay: appear, easing: 'ease-in-out', fill: 'both' }));
-      for (const p of [wide, line]) anims.push(p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0, offset: .25 }, { strokeDashoffset: 0 }],
-        { duration: 1500, delay: appear, easing: 'ease-out', fill: 'both' }));
+      // beasts on the right-hand side face left, towards the robot (the phoenix is drawn facing front)
+      const flip = k === 0 || k === 4 ? 1 : (corner[k][0] > .5 ? -1 : 1);
+      const pose = ([x, y], sc, o) => ({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(sc * flip).toFixed(3)}, ${sc.toFixed(3)})`, opacity: o });
+      const home = corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : at(k, 0);
+      const dive = targets[k % targets.length], lag = k * 50;
+      const frames = [];
+      const put = (t, f) => frames.push(Object.assign(f, { offset: off(t) }));
+      if (corner[k]) {
+        const show = T.corners + (k - 1) * 110;
+        put(T.corners, pose(home, big * .8, 0));
+        put(show, pose(home, big * .8, 0));
+        put(show + 160, pose(home, big, 1));
+        put(T.glide, pose(home, big, 1));
+      } else {
+        put(T.corners, pose(home, mid * .6, 0));
+        put(T.glide, pose(home, mid * .6, 0));             // the dragon is still on the part: it joins on the ring
+      }
+      put(T.orbit, pose(at(k, 0), mid, 1));
+      // a quarter turn round the robot, in steps so the beasts stay upright
+      for (let i = 1; i <= 4; i++) put(T.orbit + (T.dive - T.orbit) * i / 4, pose(at(k, i / 4), mid, 1));
+      put(T.dive + lag, pose(at(k, 1), mid * 1.1, 1));
+      put(T.hit - 60 + lag * .4, pose(dive, mid * .12, .9));
+      put(T.hit + lag * .4, pose(dive, 0.01, 0));
+      put(T.end, pose(dive, 0.01, 0));
+      anims.push(beast.animate(frames, { duration: span, delay: T.corners, easing: 'ease-in-out', fill: 'both' }));
+      const drawAt = corner[k] ? T.corners + (k - 1) * 110 : T.glide;
+      for (const p of [wide, line]) anims.push(p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }],
+        { duration: 650, delay: drawAt, easing: 'ease-out', fill: 'both' }));
     });
-    // once gathered, the ring turns a little before it fades
-    anims.push(ring.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(0deg)', offset: .6 }, { transform: 'rotate(24deg)' }],
-      { duration: 2600, delay: 380, easing: 'ease-in-out', fill: 'both' }));
+
+    // the pillar: five colour bands side by side with a white core, from floor to ceiling, behind the robot
+    const pw = Math.max(60, Math.min(vb.width * 0.26, 130));
+    const pillar = svgEl('g', {}, back);
+    pillar.style.transformBox = 'view-box'; pillar.style.transformOrigin = `${cx}px ${cy}px`;
+    team.forEach((c, k) => svgEl('rect', { x: cx - pw / 2 + k * pw / 5, y: vb.y, width: pw / 5 + .5, height: vb.height, fill: haze(k) }, pillar));
+    svgEl('rect', { x: cx - pw * .12, y: vb.y, width: pw * .24, height: vb.height, fill: '#fffaf2' }, pillar);
+    anims.push(pillar.animate([
+      { transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1.15)', opacity: .9, offset: .12 },
+      { transform: 'scaleX(1)', opacity: .75, offset: .55 }, { transform: 'scaleX(.2)', opacity: 0 }
+    ], { duration: 1100, delay: T.hit, easing: 'ease-out', fill: 'both' }));
+    // a thin bright core in front, so the beam also reads through the robot
+    const core = svgEl('rect', { x: cx - 3, y: vb.y, width: 6, height: vb.height, fill: '#ffffff' }, front);
+    core.style.transformBox = 'view-box'; core.style.transformOrigin = `${cx}px ${cy}px`;
+    anims.push(core.animate([{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: .8, offset: .15 }, { transform: 'scaleX(.3)', opacity: 0 }],
+      { duration: 800, delay: T.hit, easing: 'ease-out', fill: 'both' }));
+    // white flash at each shoulder as the beasts hit
+    targets.forEach(([x, y]) => {
+      const flash = svgEl('circle', { cx: x, cy: y, r: Math.max(14, bbox.height * 1.4), fill: '#fffaf2' }, front);
+      flash.style.transformBox = 'view-box'; flash.style.transformOrigin = `${x}px ${y}px`;
+      anims.push(flash.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1)', opacity: .95, offset: .2 }, { transform: 'scale(1.5)', opacity: 0 }],
+        { duration: 500, delay: T.hit - 40, easing: 'ease-out', fill: 'both' }));
+    });
+    // the shockwave: a five-colour ring from the part out past the bay's walls, and a wave along the floor both ways
+    const reachOut = Math.hypot(vb.width, vb.height);
+    team.forEach((c, k) => {
+      const ring = svgEl('circle', { cx, cy, r: 20, stroke: ink(k), 'stroke-width': 3, fill: 'none' }, back);
+      ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
+      anims.push(ring.animate([{ transform: 'scale(1)', opacity: .95 }, { transform: `scale(${(reachOut / 20).toFixed(1)})`, opacity: 0 }],
+        { duration: 1000, delay: T.hit + k * 45, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
+    });
+    const floorY = vb.y + vb.height * 0.955;
+    const floor = svgEl('ellipse', { cx, cy: floorY, rx: 20, ry: 4, stroke: '#fff0e0', 'stroke-width': 3, fill: 'none' }, back);
+    floor.style.transformBox = 'view-box'; floor.style.transformOrigin = `${cx}px ${floorY}px`;
+    anims.push(floor.animate([{ transform: 'scale(1, 1)', opacity: .9 }, { transform: `scale(${(vb.width / 30).toFixed(1)}, 2.2)`, opacity: 0 }],
+      { duration: 900, delay: T.hit + 60, easing: 'ease-out', fill: 'both' }));
+    // the bay lights up white for a beat, then jolts harder than the roar
+    const white = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#fff6ec' }, back);
+    anims.push(white.animate([{ opacity: 0 }, { opacity: .4, offset: .15 }, { opacity: 0 }], { duration: 700, delay: T.hit, easing: 'ease-out', fill: 'both' }));
+    const jolt = [[0, 0], [-6, 3], [6, -3], [-4, 2], [4, -1], [-2, 1], [0, 0]];
+    anims.push(bay.animate(jolt.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 520, delay: T.hit, easing: 'linear' }));
   }
 
   // Goggle-V's click takes its time: a ribbon routine shouldn't be rushed.
