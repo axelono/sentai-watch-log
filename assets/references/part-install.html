@@ -121,6 +121,10 @@ async function play(){
       {transform:`translate(${dx}px,${dy}px) scale(${home.width/key.width})`},
     ],{duration:480,easing:'ease-in-out'}).finished;
     settle();
+  } catch(e) {
+    // Show the error on the page too, so it can be read on a phone with no console.
+    console.error(e);
+    $('state').textContent=`Stopped: ${e&&e.message||e}`;
   } finally {
     running=false;
     $('season').disabled=$('play').disabled=$('rm').disabled=false;
