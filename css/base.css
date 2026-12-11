@@ -1,0 +1,32 @@
+/* Base: design tokens, era palettes and the page shell. Every other stylesheet reads these variables. */
+* { box-sizing:border-box }
+:root {
+  color-scheme:light;
+  --accent:#ffc466;
+  --housing:#e3d6b9;
+  --housing-light:#f8efd9;
+  --housing-edge:#ada18b;
+  --bay:#302b25;
+  --light:#b48443;
+  --enamel:#b63330;
+  --enamel-dark:#841f25;
+  --stripe:#ffcb42;
+  --phosphor:#7be79a;
+  --phosphor-dim:#8fc9a0;
+  --phosphor-bright:#d4ffce;
+  --font-plate:"Saira Condensed","Arial Narrow",Arial,sans-serif;
+  --font-screen:"Share Tech Mono",ui-monospace,monospace;
+  font-family:var(--font-plate);
+  font-size:17px;
+  background:#1d201c;
+  color:#292b28;
+}
+:root[data-era="Heisei"] { --accent:#8ad9f5; --bay:#1c303c; --light:#4c91a8; --housing:#e4dbcb }
+:root[data-era="Reiwa"] { --accent:#95f8de; --bay:#193832; --light:#70bdb1; --housing:#ece6d8; --housing-light:#fffaf0 }
+body {
+  max-width:1300px; margin:0 auto; min-height:100vh;
+  background:linear-gradient(115deg,var(--housing-light),var(--housing) 60%,var(--housing-edge));
+  border-inline:solid 3px #726b5c;
+}
+header,main { padding-inline:clamp(12px,3vw,38px) }
+main { padding-block:20px 38px }

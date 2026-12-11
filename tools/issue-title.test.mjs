@@ -1,6 +1,6 @@
 // Tests for what the page's log button sends. Run: node --test
 //
-// The button (app.js) opens an issue titled "log: <command>"; the workflow passes that title
+// The button (js/log-button.js) opens an issue titled "log: <command>"; the workflow passes that title
 // to tools/log.mjs unchanged. These tests press the button, as the page would, through the whole
 // real log, and check how log.mjs's command line treats the title around it.
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ function run(...argv) {
 // Same encoding the button uses; GitHub decodes it into the issue title.
 const title = (command) => decodeURIComponent(encodeURIComponent('log: ' + command));
 
-// The command app.js builds for the current item, or null when nothing is left.
+// The command js/log-button.js builds for the current item, or null when nothing is left.
 function buttonCommand(data) {
   const cur = data.current.id;
   const season = data.seasons.find((s) => s.id === cur);
@@ -43,8 +43,8 @@ describe('button titles', () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  test('app.js still builds the titles tested here', () => {
-    const app = readFileSync(join(ROOT, 'app.js'), 'utf8');
+  test('js/log-button.js still builds the titles tested here', () => {
+    const app = readFileSync(join(ROOT, 'js', 'log-button.js'), 'utf8');
     assert.ok(app.includes("encodeURIComponent('log: ' + command)"));
     assert.ok(app.includes("command = 'episode ' + season.id + ' ' + n;"));
     assert.ok(app.includes("command = 'special ' + special.id;"));

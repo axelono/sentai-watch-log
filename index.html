@@ -4,13 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sentai HQ · Watch Log</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&amp;family=Share+Tech+Mono&amp;display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/console.css">
+  <link rel="stylesheet" href="css/header.css">
+  <link rel="stylesheet" href="css/roll-call.css">
+  <link rel="stylesheet" href="css/hangar.css">
+  <link rel="stylesheet" href="css/details.css">
+  <link rel="stylesheet" href="css/rack.css">
+  <link rel="stylesheet" href="css/rankings.css">
+  <link rel="stylesheet" href="css/motion.css">
   <script src="keys/vector-keys.js" defer></script>
   <script src="robot/vector-robot.js" defer></script>
   <script src="robot/hangar-bay.js" defer></script>
   <script src="keys/key-turn.js" defer></script>
   <script src="robot/part-install.js" defer></script>
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <header>
@@ -43,7 +54,7 @@
             </div>
           </div>
           <aside id="panel" hidden aria-labelledby="detail-heading">
-            <div class="panel-head"><h2 id="detail-heading">Season details</h2><button id="close" type="button">Close</button></div>
+            <div class="panel-head"><h2 id="detail-heading">Season details</h2><button id="close" class="console-btn" type="button">Close</button></div>
             <div id="details"></div>
           </aside>
         </figure>

@@ -1,0 +1,49 @@
+/* Console shell: the riveted frames, enamel title plates, green screens, progress bars and buttons
+   shared by every part of the HQ, and the layout that joins them. */
+/* Enamel title plate: slanted like a Sentai logo plate, with the yellow "//" stripes after the text. */
+.nameplate {
+  display:inline-flex; align-items:center; gap:.45em; margin:0; padding:4px 16px 4px 14px; width:fit-content;
+  border-radius:3px 9px 3px 9px; transform:skewX(-8deg);
+  border:2px solid #eed6ab; outline:1px solid #625246;
+  box-shadow:0 3px 0 #5b1a1c,0 4px 6px #2a1d1466,inset 0 1px #ed8474,inset 0 -2px #6c1a1f;
+  background:linear-gradient(#c43a35,var(--enamel) 45%,var(--enamel-dark)); color:#fff6dc;
+  font:800 20px/1.05 var(--font-plate); letter-spacing:.05em; text-transform:uppercase; text-shadow:0 1px #5b1a1c;
+}
+.nameplate::after { content:""; flex:none; width:.95em; height:.72em;
+  background:repeating-linear-gradient(90deg,var(--stripe) 0 .2em,transparent .2em .36em); transform:skewX(-24deg) }
+.frame {
+  min-width:0; margin:0; padding:14px;
+  border:1px solid #938974; border-radius:9px;
+  box-shadow:inset 1px 2px 0 #fff6df,inset -2px -2px 0 #a59c88,0 2px 1px #676352,0 6px 14px #1f1b1433;
+  /* a screw head in each corner: dark slot, metal rim */
+  --screw:#5d564a 1.2px,#b8ae97 2.2px,#7d7463 3.2px,transparent 3.8px;
+  background:radial-gradient(circle at 8px 8px,var(--screw)),radial-gradient(circle at calc(100% - 8px) 8px,var(--screw)),
+    radial-gradient(circle at 8px calc(100% - 8px),var(--screw)),radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),var(--screw)),
+    linear-gradient(120deg,var(--housing-light),var(--housing) 74%,var(--housing-edge));
+}
+.console,figure { display:flex; flex-direction:column; gap:12px }
+.hero { display:grid; grid-template-columns:minmax(0, .82fr) minmax(0,1.4fr); gap:0; padding:6px 6px 0; background:#989180; border-radius:12px 12px 0 0 }
+.lower { border-top:5px ridge #ac9e83 }
+.screen { position:relative; overflow:hidden; flex:1; display:flex; flex-direction:column; justify-content:center; padding:clamp(16px,2.6vw,36px);
+  background:repeating-linear-gradient(0deg,transparent 0 3px,#01171030 3px 4px),radial-gradient(ellipse at top left,#1a553e,#0c251c 80%);
+  color:#bdfacc; text-shadow:0 0 6px #7be79a40;
+  box-shadow:inset 0 0 22px #011c10,inset 0 0 0 1px #4d7a5e66,0 0 0 2px #1d211c;
+  border:6px solid #333932; border-radius:10px }
+/* glass: a soft highlight across the top left of every green screen */
+.screen::before { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:linear-gradient(160deg,#ffffff14 0 22%,transparent 38%) }
+progress { display:block; appearance:none; width:100%; height:10px; margin:8px 0; border:0; background:#20322d; color:var(--accent) }
+progress::-webkit-progress-bar { background:#20322d }
+progress::-webkit-progress-value { background:var(--accent) }
+progress::-moz-progress-bar { background:var(--accent) }
+.console-btn { min-height:40px; padding:0 16px; display:inline-flex; align-items:center; gap:.5em; cursor:pointer;
+  border:2px solid #6b6d62; border-radius:6px; background:linear-gradient(#3d423c,#262b27); color:#f4efdc;
+  font:700 15px/1 var(--font-plate); letter-spacing:.06em; text-transform:uppercase; box-shadow:0 2px #000a,inset 0 1px #ffffff1f }
+.console-btn:hover { border-color:var(--accent) }
+.console-btn:focus-visible { outline:2px solid #fff6ce; outline-offset:2px }
+.console-btn:active { translate:0 1px; box-shadow:0 1px #000a,inset 0 1px #ffffff1f }
+@media(max-width:740px){
+  .hero { grid-template-columns:minmax(0,1fr) }
+  .nameplate { padding-inline:12px }
+  .screen { padding:20px }
+}

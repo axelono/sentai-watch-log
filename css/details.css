@@ -1,0 +1,26 @@
+/* Season details: a dark console readout under the Hangar, in the same family as the rack. */
+#panel { padding:14px 16px 16px; border:3px solid #3b3f37; border-radius:8px; color:#e9e4d0;
+  background:linear-gradient(160deg,#2c332e,#1b201d); box-shadow:inset 0 1px #ffffff14,inset 0 0 18px #000a }
+.panel-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid #454a42 }
+.panel-head h2 { margin:0; font:14px var(--font-screen); letter-spacing:.14em; text-transform:uppercase; color:var(--phosphor-dim) }
+.replay { margin-block:10px 4px; border-color:#eed6ab; background:linear-gradient(#c43a35,var(--enamel) 45%,var(--enamel-dark)); color:#fff6dc }
+.replay::before { content:"▶"; font-size:.75em; color:var(--stripe) }
+#details h3 { margin:14px 0 8px; font:800 clamp(24px,2.6vw,32px)/1.05 var(--font-plate); color:#fff6dc }
+#details p { margin:0; line-height:1.5 }
+#details h4 { margin:16px 0 6px; font:14px var(--font-screen); letter-spacing:.12em; text-transform:uppercase; color:#b9b39e }
+.chips { display:flex; flex-wrap:wrap; gap:6px }
+.chip { padding:3px 10px; border-radius:99px; border:1px solid #5b5d53; background:#252b27; font:13px var(--font-screen); color:#e2ddca }
+.chip[data-kind="done"] { border-color:#4f8a62; color:var(--phosphor); box-shadow:0 0 6px #7be79a33 }
+.chip[data-kind="watching"] { border-color:#9a7fbc; color:#d9c2ff; box-shadow:0 0 6px #c9a6ff33 }
+.chip[data-kind="rank"] { border-color:#c9a64a; color:#ffd66b; box-shadow:0 0 6px #ffd66b33 }
+.detail-progress { margin-top:12px; font:15px var(--font-screen) }
+.detail-progress progress { height:8px; margin-top:6px; --accent:var(--phosphor) }
+#details .detail-part { display:flex; align-items:baseline; gap:10px; margin-top:8px }
+.detail-part span { font:12px var(--font-screen); letter-spacing:.1em; text-transform:uppercase; color:#b9b39e }
+.detail-part strong { font:700 18px var(--font-plate); color:#fff4cf }
+.detail-specials { list-style:none; margin:0; padding:0; display:grid; gap:6px }
+.detail-specials li { display:grid; gap:2px; padding:7px 10px; border-left:3px solid #6d7068; border-radius:3px; background:#ffffff0a; line-height:1.35 }
+.detail-specials li[data-status="done"] { border-left-color:var(--phosphor) }
+.detail-specials li[data-status="watching"] { border-left-color:#c9a6ff }
+.detail-specials li > span { font-weight:700 }
+.detail-specials small { font:13px var(--font-screen); color:#b9b39e }

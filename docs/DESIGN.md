@@ -176,13 +176,24 @@ The HQ keeps the same layout in all three eras. Its materials and lighting follo
 
 One original HQ robot grows across the full 41-season watch-through. Each season contributes one permanent addition. While watching the current season, its contribution assembles on the workbench as the watched episode count rises. Completing the season’s episodes installs that contribution on the robot and frees the workbench for the next season. The robot is complete at the end of Kiramager.
 
-Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. Axel approved the 41-part layout shown in the sample HQ. The season-to-part assignments follow the assembly list in `app.js`. Part colors and final robot art remain open; key designs are tracked under Individual key designs.
+Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. Axel approved the 41-part layout shown in the sample HQ. The season-to-part assignments follow the assembly list in `robot/vector-robot.js`. Part colors and final robot art remain open; key designs are tracked under Individual key designs.
 
 The workbench shows assembly progress as `watched / episodes` when the episode total is known. If `episodes` is `null`, show the watched episode count on the roll-call screen and workbench and leave the assembly percentage and proportional visuals unset. A season marked `done` has its contribution installed. Specials have their own progress and do not affect the robot build. The robot art should depict an original design.
 
+### Visual pass (Dec 2026)
+
+Axel found the page "a bit dry" and chose a mix of three directions: closer to the console mockup, ambient motion, and polished details and rankings. Rules for future changes:
+- **Type:** Saira Condensed (plates, titles, names) and Share Tech Mono (everything on a green screen, chips, status text), loaded from Google Fonts with system fallbacks. Tokens in `:root` (`css/base.css`): `--font-plate`, `--font-screen`, `--enamel`, `--stripe`, `--phosphor*`.
+- **Plates:** `.nameplate` is slanted with the yellow `//` stripes after the text; the header brand keeps its own leading stripes.
+- **Screens:** glass highlight (`::before`) and a scan sweep (`::after`) on every `.screen`; keep both pseudo-elements free for that.
+- **Rack slots:** recessed bays; name on a small plate that turns red enamel once complete; status as a chip with a coloured dot (green complete, violet in progress, grey unwatched). `.rack-key` must stay the slot's first child with no padding, because the key flies back to its exact box.
+- **Rankings:** numbered counter tiles, number one lit gold, a "no data" empty state.
+- **Season details:** dark readout with chips (`.chip[data-kind]`), an episode bar, the robot part, and `.console-btn` buttons (the install button in red enamel).
+- **Motion:** only ambient effects (lamp chase, screen power-on and scan, the in-progress slot's glow, bench lamp breathing, roll-call count-up, panel fade-in), all inside `prefers-reduced-motion: no-preference` in `css/motion.css`. Never transform or filter `body`, `.hero`, the Hangar `figure` or `#stage`: the install animations measure those boxes and use fixed layers on `body`.
+
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
-- `index.html`, `styles.css`, `app.js` only display the data. A redesign must never touch progress.
+- `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.
 - The data format is defined in `docs/DATA.md`. The frontend relies on it; schema changes go through a pull request.
 - Default responsibilities (not restrictions): ChatGPT leads the design files; Claude maintains `data/` and `docs/`. Both can propose changes anywhere and challenge decisions. Axel directs and gives final approval.
 - Pull before editing; make small, focused commits with clear messages.
@@ -230,6 +241,7 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: Dairanger's milestone set (data only, kept out of chat to avoid spoilers): the episode the sixth warrior first fights as an acknowledged member of the team, not his first appearance.
 - 2026-12-09: Claude drew the last 13 keys (Go-onger to Kiramager) as layered vector from ChatGPT's illustrated sheet; all 41 keys now exist.
 - 2026-12-09: **1.0 shipped** (tag `1.0`, published as a GitHub release): integrated HQ with all 41 vector keys, the era-lit Hangar with the 41-part robot, the workbench, logging from the page, inspection, and the season-complete key turn and part install. Further work is polish, taken slowly.
+- 2026-12-11: Visual pass (Axel chose the mix of three directions): fonts, slanted plates, rack bays, ranking tiles, details readout and ambient motion, built by Claude in one PR for Codex to review first.
 
 ## Polish backlog (after 1.0)
 

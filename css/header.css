@@ -1,0 +1,25 @@
+/* Header strip: the slanted "Sentai HQ" plate, the rule lines and the bank of ranger lamps. */
+header { display:flex; gap:16px; align-items:center; padding-block:17px; background:linear-gradient(#2b302b,#1f231f); color:#fff6dc;
+  border-bottom:4px solid var(--enamel-dark); box-shadow:inset 0 -6px 0 -3px var(--stripe) }
+header span { font:13px/1.3 var(--font-screen); text-align:right; max-width:23ch; color:#d9d2bb }
+.header-lines { flex:1; height:10px; border-block:2px solid #4c5149 }
+.brand { white-space:nowrap; font-size:clamp(28px,4.2vw,46px); padding-inline:15px; letter-spacing:.02em }
+.brand::after { display:none }
+.brand::before { content:""; display:inline-block; width:.62em; height:.48em; margin-right:.12em; transform:skew(-27deg); border-inline:.22em solid var(--stripe) }
+header .brand { transform:skew(-6deg) }
+.lamps { display:flex; gap:6px; background:#191c18; padding:6px; width:max-content; border-radius:5px;
+  box-shadow:inset 0 1px 3px #000c,0 1px #4a4f46 }
+.lamps i { width:30px; height:14px; border-radius:3px; background:var(--lamp);
+  box-shadow:inset 0 3px #ffffff80,inset 0 -3px #0004,0 0 8px var(--lamp),0 0 18px color-mix(in srgb,var(--lamp) 45%,transparent) }
+.lamps i:nth-child(1){--lamp:#ec5446}.lamps i:nth-child(2){--lamp:#528bd9}.lamps i:nth-child(3){--lamp:#f3be44}.lamps i:nth-child(4){--lamp:#58ba87}.lamps i:nth-child(5){--lamp:#df7caa}
+header .lamps { margin-left:auto }
+@media(max-width:740px){
+  header { gap:9px }
+  header .brand { padding-inline:12px }
+  .header-lines { display:none }
+  header .lamps i { width:clamp(8px,3vw,20px) }
+}
+@media(max-width:380px){
+  header { flex-wrap:wrap }
+  header span { flex-basis:100%; max-width:none; text-align:left }
+}
