@@ -2669,7 +2669,11 @@
     const startX = far > 0 ? vw + 70 : -70;
     const unit = box.width / 240;                         // one key unit in page pixels
     const S = Math.max(0.7, Math.min(vw, vh) * 0.0016);   // the size of a beast out on the page (60 wide at 1)
-    const bands = { falcon: [0, vh / 3], lion: [vh / 3, vh * 2 / 3], dolphin: [vh * 2 / 3, vh] };
+    // one landscape down the page: sky above the horizon, grassland down to the beach, then the sea
+    const horizon = vh * 0.34, shore = vh * 0.655, surface = vh * 0.685;
+    const bands = { falcon: [0, horizon], lion: [horizon, shore], dolphin: [shore, vh] };
+    const lionGround = shore - (shore - horizon) * 0.22, swim = surface + (vh - surface) * 0.28;
+    const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     try {
       // the medallions wait in bare silver until their beast comes home
       const arrive = { falcon: LV.falcon[0] + LV.falcon[1], dolphin: LV.dolphin[0] + LV.dolphin[1], lion: LV.lion[0] + LV.lion[1] };
@@ -2683,66 +2687,289 @@
         parts(name).slice(1).forEach(p => { at(p, ...LV_C[name]); keep(p.animate([{ opacity: 0.55 }, { opacity: 0.55, offset: t / total }, { opacity: 1 }], { duration: total, fill: 'forwards' })); });
       }
 
-      // 1. The habitats cross the page: sky, grassland and sea slide in as three bands, each from its own side.
+      // 1. The habitats cross the page and join into one landscape: the sky slides in from one side, the grassland
+      // from the other, then the sea with its beach. Each is drawn as real scenery (Axel, 2026-12-11: "One landscape" +
+      // "Real scenery" + "Habitats react"), and each answers its beast as it passes: clouds swirl behind the falcon, the
+      // grass bends and parts round the lion, and the sea sprays up wherever the dolphin breaks the surface.
+      const life = LV.finale + 200 + LV.out;               // how long the landscape is out
+      const tracks = {
+        falcon: (t, mx, my) => {
+          const e = ease(t), [y0, y1] = bands.falcon;
+          const x = startX + (mx - startX) * e, cruise = y0 + (y1 - y0) * 0.45;
+          const y = t < 0.7 ? cruise + Math.sin(t / 0.7 * Math.PI) * (y1 - y0) * 0.35 : cruise + (my - cruise) * (t - 0.7) / 0.3;
+          return [x, y];
+        },
+        lion: (t, mx, my) => {
+          const [y0, y1] = bands.lion, run = 0.78;
+          if (t < run) {
+            const u = t / run, x = startX + (mx - startX) * 0.8 * u;
+            return [x, lionGround - Math.abs(Math.sin(u * Math.PI * 5)) * (y1 - y0) * 0.16];
+          }
+          const u = (t - run) / (1 - run), x0 = startX + (mx - startX) * 0.8;
+          return [x0 + (mx - x0) * u, lionGround + (my - lionGround) * u - Math.sin(u * Math.PI) * (y1 - y0) * 0.4];
+        },
+        dolphin: (t, mx, my) => {
+          const [y0, y1] = bands.dolphin, last = 0.62;
+          if (t < last) {
+            const u = t / last, x = startX + (mx - startX) * 0.6 * u;
+            return [x, swim - Math.abs(Math.sin(u * Math.PI * 2)) * (y1 - y0) * 0.45];
+          }
+          const u = (t - last) / (1 - last), x0 = startX + (mx - startX) * 0.6;
+          return [x0 + (mx - x0) * u, swim + (my - swim) * u - Math.sin(u * Math.PI) * Math.min(vh * 0.18, 140)];
+        },
+      };
+      // where a beast is at a moment of the click (ms), or null while it is not out
+      const where = (name, ms) => {
+        const [t0, dur] = LV[name], t = (ms - t0) / dur;
+        return t < 0 || t > 1 ? null : tracks[name](t, ...toPage(...LV_C[name]));
+      };
+      // every moment (ms, 15 ms apart) with the beast's place, for finding when it passes something
+      const path = name => {
+        const [t0, dur] = LV[name], out = [];
+        for (let ms = t0; ms <= t0 + dur; ms += 15) out.push([ms, ...where(name, ms)]);
+        return out;
+      };
+      const passes = (pts, x) => {                         // first moment the beast is level with x across the page
+        for (let i = 1; i < pts.length; i++) if ((pts[i - 1][1] - x) * (pts[i][1] - x) <= 0) return pts[i];
+        return null;
+      };
+
       if (page) {
-        const hab = svgEl('g', {}, page);
-        // the habitats pass behind the badge, so the medallions keep their own colours as the beasts wake them
+        const uid = Math.random().toString(36).slice(2, 8);
+        const defs = svgEl('defs', {}, page);
+        const linear = (name, stops, x2 = 0, y2 = 1) => {
+          const g = svgEl('linearGradient', { id: `lv-${name}-${uid}`, x1: 0, y1: 0, x2, y2 }, defs);
+          stops.forEach(([o, c, a = 1]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+          return `url(#lv-${name}-${uid})`;
+        };
+        const radial = (name, stops) => {
+          const g = svgEl('radialGradient', { id: `lv-${name}-${uid}` }, defs);
+          stops.forEach(([o, c, a = 1]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+          return `url(#lv-${name}-${uid})`;
+        };
+        const hab = svgEl('g', { opacity: 0.94 }, page);
+        // the landscape passes behind the badge, so the medallions keep their own colours as the beasts wake them
         const frame = layer(face, 'frame');
         const frameD = frame && frame.getAttribute && frame.getAttribute('d');
         if (frameD) {
-          const id = 'lv-behind-' + Math.random().toString(36).slice(2, 8);
-          const mask = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: -vw, y: -vh, width: vw * 3, height: vh * 3 }, svgEl('defs', {}, page));
+          const id = 'lv-behind-' + uid;
+          const mask = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: -vw, y: -vh, width: vw * 3, height: vh * 3 }, defs);
           svgEl('rect', { x: -vw, y: -vh, width: vw * 3, height: vh * 3, fill: '#fff' }, mask);
           svgEl('path', { d: frameD, fill: '#000', transform: `translate(${box.left.toFixed(1)} ${box.top.toFixed(1)}) scale(${unit.toFixed(4)} ${(box.height / 545).toFixed(4)})` }, mask);
           hab.setAttribute('mask', `url(#${id})`);
         }
-        const habitat = (name, from, delay, fill, deco) => {
-          const [y0, y1] = bands[name];
+        const piece = (from, delay) => {
           const g = pin(svgEl('g', { opacity: 0 }, hab));
-          svgEl('rect', { x: 0, y: y0, width: vw, height: y1 - y0, fill, opacity: 0.22 }, g);
-          deco(g, y0, y1);
           keep(g.animate([{ opacity: 0, transform: `translate(${(from * vw).toFixed(0)}px, 0px)` }, { opacity: 1, transform: 'translate(0px, 0px)' }],
             { duration: LV.band, delay, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
           keep(g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LV.out, delay: LV.finale + 200, easing: 'ease-in', fill: 'forwards' }));
           return g;
         };
-        habitat('falcon', -far, 0, '#7cc4ff', (g, y0, y1) => {
-          for (let k = 0; k < 5; k++) {
-            const w = vw * (0.12 + (k % 3) * 0.05), x = (k * 0.23 + 0.05) * vw, y = y0 + (y1 - y0) * (0.2 + (k * 0.37) % 0.6);
-            const c = pin(svgEl('rect', { x: 0, y: -5, width: w, height: 10, rx: 5, fill: '#ffffff', opacity: 0.5 }, g));
-            keep(c.animate([{ transform: `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)` }, { transform: `translate(${(x - far * vw * 0.08).toFixed(0)}px, ${y.toFixed(0)}px)` }],
-              { duration: LV.finale + LV.out, easing: 'linear', fill: 'forwards' }));
-          }
+        // a soft rolling line across the page, for hills and the beach
+        const rolling = (y, amp, waves, phase, bottom) => {
+          const x0 = Math.round(-vw * 0.15), x1 = Math.round(vw * 1.15);
+          let d = `M${x0} ${bottom} L${x0} ${y.toFixed(1)}`;
+          for (let x = x0; x <= x1; x += 12) d += ` L${x} ${(y - amp * (0.5 + 0.5 * Math.sin(x / vw * Math.PI * waves + phase))).toFixed(1)}`;
+          return d + ` L${x1} ${bottom} Z`;
+        };
+        const depth = parent => svgEl('g', {}, parent);
+        // blur and drop shadows are welcome here (Axel, 2026-12-11)
+        const shadow = (name, dy, sd, col, a) => {
+          const f = svgEl('filter', { id: `lv-${name}-${uid}`, x: '-40%', y: '-40%', width: '180%', height: '180%' }, defs);
+          svgEl('feDropShadow', { dx: 0, dy, stdDeviation: sd, 'flood-color': col, 'flood-opacity': a }, f);
+          return `url(#lv-${name}-${uid})`;
+        };
+        const soft = (name, sd) => {
+          const f = svgEl('filter', { id: `lv-${name}-${uid}`, x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs);
+          svgEl('feGaussianBlur', { stdDeviation: sd }, f);
+          return `url(#lv-${name}-${uid})`;
+        };
+        const R = Math.min(vw, vh);
+
+        // the sky: deep blue overhead to pale at the horizon, a sun with a warm halo, far mountains and drifting clouds
+        const sky = piece(-far, 0);
+        svgEl('rect', { x: -20, y: -20, width: vw + 40, height: horizon + 60, fill: linear('sky', [[0, '#2a74cc'], [0.55, '#7fc2f2'], [1, '#e4f5ff']]) }, sky);
+        const sunX = vw * (far > 0 ? 0.8 : 0.2), sunY = horizon * 0.34, sunR = R * 0.055;
+        const halo = pin(svgEl('circle', { cx: sunX, cy: sunY, r: sunR * 4, fill: radial('halo', [[0, '#fff6c8', 0.9], [0.35, '#ffe8a0', 0.4], [1, '#ffe8a0', 0]]) }, sky));
+        halo.style.transformOrigin = `${sunX}px ${sunY}px`;
+        keep(halo.animate([{ transform: 'scale(.92)' }, { transform: 'scale(1.06)' }, { transform: 'scale(.96)' }, { transform: 'scale(1.04)' }, { transform: 'scale(1)' }],
+          { duration: life, easing: 'ease-in-out', fill: 'forwards' }));
+        svgEl('circle', { cx: sunX, cy: sunY, r: sunR * 1.25, fill: '#fff1b0', opacity: 0.8, filter: soft('sunglow', Math.max(3, sunR * 0.25)) }, sky);
+        svgEl('circle', { cx: sunX, cy: sunY, r: sunR, fill: radial('sun', [[0, '#fffbe6'], [0.7, '#ffe27a'], [1, '#ffc93d']]) }, sky);
+        svgEl('path', { d: rolling(horizon - R * 0.02, R * 0.09, 5.3, 1.1, horizon + 40), fill: linear('far', [[0, '#a9c3dc'], [1, '#c9dceb']]), filter: soft('haze', 1.6) }, depth(sky, 0.01));
+        svgEl('path', { d: rolling(horizon + R * 0.005, R * 0.06, 8.1, 2.6, horizon + 40), fill: linear('mid', [[0, '#8fb2cf'], [1, '#b6cfe2']]), filter: soft('haze2', 0.8) }, depth(sky, 0.02));
+        const clouds = [], fluff = soft('cloud', Math.max(1.5, R * 0.004));
+        const cloudSpots = [[0.08, 0.2, 1.1], [0.3, 0.5, 0.8], [0.52, 0.16, 1.3], [0.7, 0.62, 0.9], [0.9, 0.3, 1.15], [0.42, 0.82, 0.7]];
+        cloudSpots.forEach(([fx, fy, sz], k) => {
+          const cx = fx * vw, cy = fy * horizon, w = R * 0.16 * sz;
+          const drift = pin(svgEl('g', {}, sky));
+          const puff = svgEl('g', { filter: fluff }, drift);
+          puff.style.transformBox = 'view-box'; puff.style.transformOrigin = `${cx.toFixed(1)}px ${cy.toFixed(1)}px`;
+          svgEl('ellipse', { cx, cy: cy + w * 0.12, rx: w * 0.55, ry: w * 0.14, fill: '#cfe0ee' }, puff);
+          [[-0.3, 0.02, 0.2], [-0.08, -0.08, 0.27], [0.18, -0.03, 0.22], [0.36, 0.06, 0.15], [-0.45, 0.08, 0.13]].forEach(([ox, oy, r]) =>
+            svgEl('circle', { cx: cx + ox * w, cy: cy + oy * w, r: r * w, fill: '#ffffff' }, puff));
+          svgEl('ellipse', { cx: cx - w * 0.05, cy: cy + w * 0.1, rx: w * 0.5, ry: w * 0.08, fill: '#ffffff' }, puff);
+          keep(drift.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${(-far * vw * (0.04 + 0.02 * (k % 3))).toFixed(0)}px, 0px)` }],
+            { duration: life, easing: 'linear', fill: 'forwards' }));
+          clouds.push({ cx, cy, w, puff });
         });
-        habitat('lion', far, 260, '#e0b24a', (g, y0, y1) => {
+
+        // the grassland: pale far hills with an acacia, greener near hills dotted with flowers, and tall grass along the
+        // lion's run, each clump swaying on its own
+        const land = piece(far, 260);
+        const back = depth(land, 0.035);
+        back.setAttribute('filter', shadow('tree', 2, 2, '#2f4a1a', 0.35));
+        svgEl('path', { d: rolling(horizon + R * 0.01, R * 0.05, 3.2, 0.4, shore + 30), fill: linear('hill1', [[0, '#b9d36e'], [1, '#93bf52']]) }, back);
+        const treeX = vw * (far > 0 ? 0.34 : 0.66), treeY = horizon + R * 0.035;
+        svgEl('path', { d: `M${treeX - 2} ${treeY} L${treeX - 1} ${treeY - R * 0.05} L${treeX - R * 0.025} ${treeY - R * 0.075} M${treeX} ${treeY - R * 0.05} L${treeX + R * 0.03} ${treeY - R * 0.078}`,
+          stroke: '#5b4a2e', 'stroke-width': Math.max(2, R * 0.006), fill: 'none', 'stroke-linecap': 'round' }, back);
+        svgEl('ellipse', { cx: treeX, cy: treeY - R * 0.085, rx: R * 0.065, ry: R * 0.018, fill: '#5f8f33' }, back);
+        svgEl('ellipse', { cx: treeX + R * 0.01, cy: treeY - R * 0.093, rx: R * 0.045, ry: R * 0.012, fill: '#77a640' }, back);
+        const midTop = (horizon + shore) / 2 - (shore - horizon) * 0.12;
+        const middle = depth(land, 0.06);
+        svgEl('path', { d: rolling(midTop, R * 0.05, 2.4, 2.2, shore + 30), fill: linear('hill2', [[0, '#8cc152'], [1, '#62a03a']]), filter: shadow('hill2', -3, 5, '#2e5a1c', 0.35) }, middle);
+        const frontTop = lionGround - (shore - horizon) * 0.2;
+        svgEl('path', { d: rolling(frontTop, R * 0.035, 1.7, 4.1, shore + 30), fill: linear('hill3', [[0, '#6fb041'], [1, '#478a2b']]), filter: shadow('hill3', -3, 5, '#24481a', 0.4) }, depth(land, 0.09));
+        const flowerCols = ['#ffffff', '#ffd94a', '#ff9cc0', '#ffb347'];
+        for (let k = 0; k < Math.round(vw / 22); k++) {
+          const x = (k * 0.618034 % 1) * vw, y = midTop + R * 0.04 + ((k * 0.381966) % 1) * (shore - midTop - R * 0.06), r = Math.max(1.6, R * 0.0035);
+          const on = y < frontTop ? middle : land;
+          svgEl('circle', { cx: x, cy: y, r: r * 1.4, fill: flowerCols[k % 4] }, on);
+          svgEl('circle', { cx: x, cy: y, r: r * 0.55, fill: k % 4 === 1 ? '#e08a1e' : '#ffe680' }, on);
+        }
+        const lionPath = path('lion'), blade = Math.max(14, R * 0.034);
+        const feet = lionGround + 16 * S;
+        const step = Math.max(16, vw / 48), grassShade = shadow('grass', 2, 1.5, '#1d3a12', 0.45);
+        const dust = svgEl('g', { filter: soft('dust', 1.4) }, page);
+        for (let x = step / 2, k = 0; x < vw; x += step, k++) {
+          const base = feet + 4 + (k % 3) * 2;
+          const sway = pin(svgEl('g', {}, land));
+          const bend = svgEl('g', {}, sway);
+          sway.style.transformOrigin = bend.style.transformOrigin = `${x.toFixed(1)}px ${base.toFixed(1)}px`;
+          bend.style.transformBox = 'view-box';
           let d = '';
-          for (let x = 0; x <= vw; x += 14) d += `M${x} ${y1.toFixed(0)} L${(x + 4).toFixed(0)} ${(y1 - 16 - (x * 7) % 12).toFixed(0)} L${x + 8} ${y1.toFixed(0)} `;
-          svgEl('path', { d, fill: '#8fbf4a', opacity: 0.55 }, g);
-          svgEl('path', { d: `M0 ${(y0 + (y1 - y0) * 0.55).toFixed(0)} H${vw}`, stroke: '#f3d27a', 'stroke-width': 1.5, opacity: 0.4 }, g);
-        });
-        habitat('dolphin', -far, 480, '#2f86ff', (g, y0) => {
-          for (let r = 0; r < 2; r++) {
-            const pad = 60 * Math.ceil((LV.finale + 200 + LV.out) / (1400 + r * 400)) + 60;
-            let d = `M${-pad} ${y0 + 8 + r * 22}`;
-            for (let x = -pad; x <= vw + pad; x += 30) d += ` Q${x + 15} ${y0 + r * 22 + (x / 30 % 2 ? 0 : 16)} ${x + 30} ${y0 + 8 + r * 22}`;
-            const wave = pin(svgEl('path', { d, fill: 'none', stroke: '#e8f4ff', 'stroke-width': 2, opacity: 0.6 - r * 0.2 }, g));
-            // drifts the whole time the sea is out, one wavelength every second and a half or so
-            const life = LV.finale + 200 + LV.out, step = 1400 + r * 400;
-            keep(wave.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${(far * 60 * life / step).toFixed(0)}px, 0px)` }],
-              { duration: life, easing: 'linear', fill: 'forwards' }));
+          [-0.5, -0.2, 0.05, 0.3, 0.55].forEach((lean, j) => {
+            const h = blade * (0.7 + ((k * 7 + j * 3) % 5) * 0.12), tip = x + lean * blade * 0.7;
+            d += `M${(x + lean * 6 - 2.2).toFixed(1)} ${base} Q${(x + lean * 4).toFixed(1)} ${(base - h * 0.6).toFixed(1)} ${tip.toFixed(1)} ${(base - h).toFixed(1)} Q${(x + lean * 4 + 1.5).toFixed(1)} ${(base - h * 0.5).toFixed(1)} ${(x + lean * 6 + 2.2).toFixed(1)} ${base} Z `;
+          });
+          svgEl('path', { d, fill: k % 2 ? '#3d7f24' : '#55993a', filter: grassShade }, bend);
+          // a breeze runs through the grass the whole time the land is out
+          keep(sway.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(5deg)', offset: 0.25 }, { transform: 'rotate(-3deg)', offset: 0.5 }, { transform: 'rotate(4deg)', offset: 0.75 }, { transform: 'rotate(0deg)' }],
+            { duration: 1600 + (k % 5) * 130, delay: (k % 7) * 90, iterations: Math.max(1, Math.floor((life - (k % 7) * 90) / (1600 + (k % 5) * 130))), easing: 'ease-in-out' }));
+          // the lion runs through: the clump is thrown flat ahead of it, then springs back past upright and settles
+          const hit = passes(lionPath, x);
+          if (hit) {
+            const low = Math.max(0, 1 - Math.max(0, lionGround - hit[2]) / ((shore - horizon) * 0.22));
+            if (low > 0.15) {
+              const dir = Math.sign(hit[1] - startX) || 1, a = 55 * low;
+              keep(bend.animate([{ transform: 'rotate(0deg) scale(1, 1)' }, { transform: `rotate(${(dir * a).toFixed(1)}deg) scale(1, .75)`, offset: 0.18 },
+                { transform: `rotate(${(-dir * a * 0.35).toFixed(1)}deg) scale(1, 1.05)`, offset: 0.5 }, { transform: `rotate(${(dir * a * 0.12).toFixed(1)}deg) scale(1, 1)`, offset: 0.75 },
+                { transform: 'rotate(0deg) scale(1, 1)' }], { duration: 1100, delay: hit[0] - 60, easing: 'ease-out' }));
+            }
           }
+        }
+        // where the lion's paws come down, a puff of grass seed and dust
+        const [lt0, ldur] = LV.lion;
+        for (let k = 1; k <= 5; k++) {
+          const ms = lt0 + ldur * 0.78 * k / 5, p = where('lion', ms);
+          if (!p) continue;
+          [-1, -0.4, 0.4, 1].forEach((side, j) => {
+            const seed = pin(svgEl('circle', { r: Math.max(2, R * 0.005) * (j % 2 ? 1 : 1.5), fill: j % 2 ? '#e9dc9a' : '#c9b27a', opacity: 0 }, dust));
+            const x = p[0] + side * 10, y = feet;
+            keep(seed.animate([{ opacity: 0, transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(.5)` },
+              { opacity: 0.9, transform: `translate(${(x + side * 14).toFixed(1)}px, ${(y - 16 - j * 3).toFixed(1)}px) scale(1)`, offset: 0.3 },
+              { opacity: 0, transform: `translate(${(x + side * 26).toFixed(1)}px, ${(y - 8).toFixed(1)}px) scale(1.6)` }], { duration: 650, delay: ms, easing: 'ease-out', fill: 'forwards' }));
+          });
+        }
+
+        // the sea, with its beach: warm sand, a line of foam that laps the shore, water darkening with depth, rolling
+        // crests and the sun glinting on the surface
+        const sea = piece(-far, 480);
+        svgEl('path', { d: rolling(shore, R * 0.015, 2.9, 0.7, surface + 20), fill: linear('sand', [[0, '#f4e1ae'], [1, '#dcc07e']]) }, sea);
+        svgEl('rect', { x: -20, y: surface, width: vw + 40, height: vh - surface + 20, fill: linear('sea', [[0, '#5cc0f2'], [0.35, '#2a86cf'], [1, '#0c3a72']]) }, sea);
+        svgEl('path', { d: rolling(shore, R * 0.015, 2.9, 0.7, shore + 8), fill: '#c9a764', opacity: 0.5, filter: soft('sandedge', 2) }, sea);
+        const foam = pin(svgEl('path', { d: rolling(surface + 2, 5, 9, 0, surface + 8), fill: '#f2fbff', opacity: 0.85, filter: soft('foam', 1.2) }, sea));
+        keep(foam.animate([{ transform: 'translate(0px, 0px)' }, { transform: 'translate(0px, -5px)' }, { transform: 'translate(0px, 1px)' }, { transform: 'translate(0px, -4px)' }, { transform: 'translate(0px, 0px)' }],
+          { duration: life, easing: 'ease-in-out', fill: 'forwards' }));
+        for (let r = 0; r < 4; r++) {
+          const y = surface + (vh - surface) * (0.16 + r * 0.2), len = 34 + r * 10, amp = 6 + r * 2;
+          const pad = Math.ceil(vw * 0.25 / (len * 2)) * len * 2 + len * 2;
+          let d = '';
+          for (let x = -pad; x <= vw + pad; x += len * 2) d += `M${x} ${y} Q${x + len * 0.5} ${y - amp} ${x + len} ${y} `;
+          const crest = pin(svgEl('path', { d, fill: 'none', stroke: '#e6f6ff', 'stroke-width': 2 + r * 0.5, 'stroke-linecap': 'round', opacity: 0.7 - r * 0.12 }, sea));
+          keep(crest.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${(far * len * 2 * (1.5 + r * 0.4)).toFixed(0)}px, 0px)` }],
+            { duration: life, easing: 'linear', fill: 'forwards' }));
+        }
+        const glints = svgEl('g', { filter: shadow('glint', 0, 3, '#ffffff', 1) }, sea);
+        for (let k = 0; k < 14; k++) {
+          const x = (k * 0.618034 % 1) * vw, y = surface + 10 + ((k * 0.414) % 1) * (vh - surface) * 0.4;
+          const glint = svgEl('rect', { x: x - 7, y: y - 1.2, width: 14, height: 2.4, rx: 1.2, fill: '#ffffff', opacity: 0 }, glints);
+          keep(glint.animate([{ opacity: 0 }, { opacity: 0.95, offset: 0.2 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }],
+            { duration: 1200, delay: 600 + (k * 370) % 1400, iterations: Math.max(1, Math.floor((life - 600 - (k * 370) % 1400) / 1200)), easing: 'ease-in-out' }));
+        }
+
+        // the falcon's wake: clouds it passes near are swept along and stretched, then settle; air curls behind it
+        const falconPath = path('falcon');
+        clouds.forEach(({ cx, cy, w, puff }) => {
+          const hit = passes(falconPath, cx);
+          if (!hit || Math.abs(hit[2] - cy) > w * 1.4) return;
+          const dir = Math.sign(hit[1] - startX) || 1, push = dir * w * 0.35;
+          keep(puff.animate([{ transform: 'translate(0px, 0px) scale(1, 1)' }, { transform: `translate(${(push).toFixed(1)}px, ${(hit[2] < cy ? 6 : -6)}px) scale(1.35, .78)`, offset: 0.25 },
+            { transform: `translate(${(push * 0.4).toFixed(1)}px, 0px) scale(.92, 1.08)`, offset: 0.6 }, { transform: 'translate(0px, 0px) scale(1, 1)' }],
+            { duration: 1300, delay: hit[0] - 80, easing: 'ease-out' }));
         });
+        const air = svgEl('g', { filter: shadow('air', 0, 2.5, '#ffffff', 0.9) }, hab);
+        for (let k = 0; k < 9; k++) {
+          const ms = LV.falcon[0] + LV.falcon[1] * (0.08 + k * 0.08), p = where('falcon', ms);
+          if (!p) continue;
+          const dir = Math.sign(toPage(...LV_C.falcon)[0] - startX) || 1, s = R * 0.0012 * (0.8 + (k % 3) * 0.2);
+          const curl = pin(svgEl('path', { d: 'M0 0 C-14 -2 -22 -14 -14 -22 C-6 -30 8 -22 2 -14 C-2 -9 -8 -12 -6 -16', fill: 'none', stroke: '#ffffff',
+            'stroke-width': 2.4, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', pathLength: 1, 'stroke-dasharray': 1, 'stroke-dashoffset': 1, opacity: 0.9 }, air));
+          const y = p[1] + (k % 2 ? 10 : -6) * s;
+          keep(curl.animate([{ strokeDashoffset: 1, opacity: 0.9, transform: T(p[0], y, -dir * s * 10, 0, s * 10) },
+            { strokeDashoffset: 0, opacity: 0.8, transform: T(p[0] - dir * 10, y, -dir * s * 11, 0, s * 11), offset: 0.45 },
+            { strokeDashoffset: 0, opacity: 0, transform: T(p[0] - dir * 24, y - 6, -dir * s * 13, 0, s * 13) }], { duration: 900, delay: ms + 60, easing: 'ease-out', fill: 'forwards' }));
+        }
+
+        // the dolphin breaks the surface: each time it leaves or enters the water a crown of spray goes up and a ring of
+        // foam spreads on the sea
+        const dolphinPath = path('dolphin'), spray = svgEl('g', { filter: shadow('spray', 0, 2.5, '#ffffff', 0.85) }, page);
+        for (let i = 1; i < dolphinPath.length; i++) {
+          const [ms, x, y] = dolphinPath[i], py = dolphinPath[i - 1][2];
+          if ((py - surface) * (y - surface) > 0) continue;
+          const up = y < py, big = up ? 1 : 1.25;
+          const ring = pin(svgEl('ellipse', { rx: 20, ry: 5, fill: 'none', stroke: '#f2fbff', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, spray));
+          keep(ring.animate([{ opacity: 0.95, transform: T(x, surface, 0.4) }, { opacity: 0, transform: T(x, surface, 2.6 * big) }], { duration: 900, delay: ms, easing: 'ease-out', fill: 'forwards' }));
+          for (let k = 0; k < 10; k++) {
+            const spread = (k / 9 - 0.5) * 1.6, h = R * (0.06 + (k % 3) * 0.02) * big, dx = spread * R * 0.07;
+            const drop = pin(svgEl('circle', { r: Math.max(2, R * 0.0045) * (1 + (k % 2) * 0.5), fill: k % 3 ? '#e8f6ff' : '#9fd6ff', opacity: 0 }, spray));
+            const fr = [];
+            for (let j = 0; j <= 6; j++) {
+              const u = j / 6;
+              fr.push({ opacity: u < 0.85 ? 1 : (1 - u) / 0.15, transform: `translate(${(x + dx * u).toFixed(1)}px, ${(surface - h * 4 * u * (1 - u) + h * 0.4 * u).toFixed(1)}px)`, offset: u });
+            }
+            keep(drop.animate(fr, { duration: 700 + (k % 3) * 90, delay: ms, easing: 'linear', fill: 'forwards' }));
+          }
+        }
       }
 
-      // 2. Each beast crosses its own band to its medallion, shrinking into it as it lands.
-      const crossing = (name, shape, fill, edge, track) => {
+      // 2. Each beast crosses its own habitat to its medallion, shrinking into it as it lands, with a soft shadow under it.
+      let beastShade = null;
+      if (page) {
+        const id = 'lv-beast-' + Math.random().toString(36).slice(2, 8);
+        const f = svgEl('filter', { id, x: '-50%', y: '-50%', width: '200%', height: '200%' }, svgEl('defs', {}, page));
+        svgEl('feDropShadow', { dx: 0, dy: 5, stdDeviation: 3.5, 'flood-color': '#0a1a2a', 'flood-opacity': 0.45 }, f);
+        beastShade = `url(#${id})`;
+      }
+      const crossing = (name, shape, fill, edge) => {
         const [t0, dur] = LV[name];
         const [mx, my] = toPage(...LV_C[name]);
         const endS = 36 * unit / 60;                        // the size of the beast drawn in its medallion
         const g = pin(svgEl('g', { opacity: 0 }, page));
+        if (beastShade) g.setAttribute('filter', beastShade);
         if (name === 'lion') svgEl('path', { d: LV_MANE, fill: '#d9820f', stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
         svgEl('path', { d: shape, fill, stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
-        const n = 30, frames = [];
+        const n = 30, frames = [], track = tracks[name];
         let px = startX, py = track(0, mx, my)[1];
         for (let i = 0; i <= n; i++) {
           const t = i / n, [x, y] = track(t, mx, my);
@@ -2755,34 +2982,9 @@
         keep(g.animate(frames, { duration: dur, delay: t0, easing: 'linear', fill: 'forwards' }));
       };
       if (page) {
-        const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        // the falcon swoops through the sky, dips low and rises into its medallion
-        crossing('falcon', LV_FALCON, LV_COL.falcon, '#ffd2cc', (t, mx, my) => {
-          const e = ease(t), [y0, y1] = bands.falcon;
-          const x = startX + (mx - startX) * e, cruise = y0 + (y1 - y0) * 0.45;
-          const y = t < 0.7 ? cruise + Math.sin(t / 0.7 * Math.PI) * (y1 - y0) * 0.35 : cruise + (my - cruise) * (t - 0.7) / 0.3;
-          return [x, y];
-        });
-        // the lion bounds along the grassland, then makes one long leap up to the badge
-        crossing('lion', LV_LION, LV_COL.lion, '#7a5a10', (t, mx, my) => {
-          const [y0, y1] = bands.lion, ground = y1 - (y1 - y0) * 0.22, run = 0.78;
-          if (t < run) {
-            const u = t / run, x = startX + (mx - startX) * 0.8 * u;
-            return [x, ground - Math.abs(Math.sin(u * Math.PI * 5)) * (y1 - y0) * 0.16];
-          }
-          const u = (t - run) / (1 - run), x0 = startX + (mx - startX) * 0.8;
-          return [x0 + (mx - x0) * u, ground + (my - ground) * u - Math.sin(u * Math.PI) * (y1 - y0) * 0.4];
-        });
-        // the dolphin leaps out of the sea in long arcs, the last one up into its medallion
-        crossing('dolphin', LV_DOLPHIN, LV_COL.dolphin, '#d6ebff', (t, mx, my) => {
-          const [y0, y1] = bands.dolphin, sea = y0 + (y1 - y0) * 0.35, last = 0.62;
-          if (t < last) {
-            const u = t / last, x = startX + (mx - startX) * 0.6 * u;
-            return [x, sea - Math.abs(Math.sin(u * Math.PI * 2)) * (y1 - y0) * 0.45];
-          }
-          const u = (t - last) / (1 - last), x0 = startX + (mx - startX) * 0.6;
-          return [x0 + (mx - x0) * u, sea + (my - sea) * u - Math.sin(u * Math.PI) * Math.min(vh * 0.18, 140)];
-        });
+        crossing('falcon', LV_FALCON, LV_COL.falcon, '#ffd2cc');   // swoops through the sky, dips low and rises into its medallion
+        crossing('lion', LV_LION, LV_COL.lion, '#7a5a10');         // bounds through the grass, then one long leap up to the badge
+        crossing('dolphin', LV_DOLPHIN, LV_COL.dolphin, '#d6ebff'); // leaps out of the sea in long arcs, the last up into its medallion
       }
 
       // 3. The beasts wake in their medallions, each as it lands, and its mark on the key lights in its colour.
