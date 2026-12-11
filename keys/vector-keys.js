@@ -71,6 +71,21 @@
     return poly([at(r - 8, 0), at(r + 2, 6.5), at(r + 24, 0), at(r + 2, -6.5)]);
   }
 
+  // Maskman's aura flame: a teardrop of light, its tip pointing along deg (-90 = up), its round base at (cx, cy)
+  function flame(cx, cy, s, deg) {
+    const a = (deg + 90) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+    const at = (x, y) => (cx + x * c - y * n).toFixed(1) + ' ' + (cy + x * n + y * c).toFixed(1);
+    return `M${at(0, -2.4 * s)} Q${at(0.5 * s, -1.3 * s)} ${at(0.95 * s, -0.4 * s)} Q${at(1.1 * s, 0.7 * s)} ${at(0, 0.8 * s)}`
+      + ` Q${at(-1.1 * s, 0.7 * s)} ${at(-0.95 * s, -0.4 * s)} Q${at(-0.5 * s, -1.3 * s)} ${at(0, -2.4 * s)} Z`;
+  }
+  // a finger: a rounded bar from (x0, y0) at the palm to (x1, y1) at the tip
+  function finger(x0, y0, x1, y1, w) {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy * w, ny = ux * w;
+    const f = v => v.toFixed(1);
+    return `M${f(x0 + nx)} ${f(y0 + ny)} L${f(x1 + nx)} ${f(y1 + ny)} Q${f(x1 + nx + ux * w * 1.3)} ${f(y1 + ny + uy * w * 1.3)} ${f(x1 + ux * w * 1.3)} ${f(y1 + uy * w * 1.3)}`
+      + ` Q${f(x1 - nx + ux * w * 1.3)} ${f(y1 - ny + uy * w * 1.3)} ${f(x1 - nx)} ${f(y1 - ny)} L${f(x0 - nx)} ${f(y0 - ny)} Z`;
+  }
+
   function ellipsePath(cx, cy, rx, ry, rot) {
     return poly(rotatePts(Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; }), cx, cy, rot || 0));
   }
@@ -186,11 +201,35 @@
       marksY: 178, socketY: 206,
     },
     maskman: {
+      // Aura palm with the aura mask (Axel, 2026-12-11): the team draw their power from the aura inside them and
+      // fight bare-handed, and the season's part is the hand frame, so the bow is an open palm raised in a stance.
+      // A mask sits in the palm with its visor lit, and an aura flame burns on each fingertip in one member's colour
+      // (thumb red, then black, blue, yellow, pink).
       base: '#A84766', accent: '#FFC885', marks: 5,
-      frame: 'M120 6 Q148 44 150 84 Q176 46 218 36 Q216 92 192 126 Q234 120 236 148 Q206 226 120 252 Q34 226 4 148 Q6 120 48 126 Q24 92 22 36 Q64 46 90 84 Q92 44 120 6 Z',
-      emblem: 'M120 64 Q142 108 120 156 Q98 108 120 64 Z M120 156 Q84 140 72 96 Q104 108 120 156 Z M120 156 Q156 140 168 96 Q136 108 120 156 Z',
-      lines: ['M120 156 Q70 160 46 134', 'M120 156 Q170 160 194 134'],
-      marksY: 186, socketY: 220,
+      frame: 'M120 6 Q190 10 222 58 Q236 112 216 156 Q186 222 120 254 Q54 222 24 156 Q4 112 18 58 Q50 10 120 6 Z',
+      parts: (function () {
+        // [palm end, tip, member colour]; the thumb leans out to the left
+        const F = [[[94, 140], [66, 108], '#ff3b2f'], [[100, 106], [94, 62], '#4b4f5a'], [[116, 104], [116, 52], '#2f86ff'],
+          [[132, 104], [136, 58], '#ffd23a'], [[146, 108], [156, 72], '#ff5fa8']];
+        const tip = ([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); return [b[0] + dx / L * 9, b[1] + dy / L * 9, Math.atan2(dy, dx) * 180 / Math.PI]; };
+        return [
+          // a faint aura round the whole hand
+          ['M60 100 Q52 80 66 70 Q80 34 120 30 Q160 34 170 62 Q186 80 172 110 Q178 160 120 186 Q66 166 60 100 Z', 0.2],
+          // the hand: fingers, then the palm over their roots
+          ...F.map(([a, b]) => [finger(a[0], a[1], b[0], b[1], 7.5), 0]),
+          ['M90 104 Q92 96 104 98 H140 Q152 98 154 108 L150 150 Q144 174 120 176 Q96 174 90 152 Z', 0],
+          // knuckle creases
+          ['M100 108 H144', 'line'],
+          // the mask in the palm, its visor glowing
+          ['M96 128 Q120 116 144 128 Q146 146 132 150 Q124 148 120 140 Q116 148 108 150 Q94 146 96 128 Z', -0.36],
+          ['M102 131 Q110 126 117 132 Q110 137 102 131 Z M138 131 Q130 126 123 132 Q130 137 138 131 Z', 'ivory'],
+          // an aura flame on each fingertip, in that member's colour
+          ...F.map(f => { const [x, y, deg] = tip(f); return [flame(x, y, 6.5, deg), f[2]]; }),
+        ];
+      })(),
+      // aura rising either side of the hand
+      lines: ['M44 150 Q34 118 48 90', 'M196 150 Q206 118 192 90', 'M58 196 Q90 214 120 214 Q150 214 182 196'],
+      marksY: 196, socketY: 228,
     },
     liveman: {
       base: '#246576', accent: '#F3BC60', marks: 3,
