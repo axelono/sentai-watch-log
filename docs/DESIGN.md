@@ -176,7 +176,7 @@ The HQ keeps the same layout in all three eras. Its materials and lighting follo
 
 One original HQ robot grows across the full 41-season watch-through. Each season contributes one permanent addition. While watching the current season, its contribution assembles on the workbench as the watched episode count rises. Completing the season’s episodes installs that contribution on the robot and frees the workbench for the next season. The robot is complete at the end of Kiramager.
 
-Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. Axel approved the 41-part layout shown in the sample HQ. The season-to-part assignments follow the assembly list in `app.js`. Part colors and final robot art remain open; key designs are tracked under Individual key designs.
+Contributions can vary in size, from major assemblies to smaller upgrades such as sensors, thrusters, and markings. Showa builds the frame and core systems, Heisei adds armor and equipment, and Reiwa applies the final finish and brings the robot online. Axel approved the 41-part layout shown in the sample HQ. The season-to-part assignments follow the assembly list in `robot/vector-robot.js`. Part colors and final robot art remain open; key designs are tracked under Individual key designs.
 
 The workbench shows assembly progress as `watched / episodes` when the episode total is known. If `episodes` is `null`, show the watched episode count on the roll-call screen and workbench and leave the assembly percentage and proportional visuals unset. A season marked `done` has its contribution installed. Specials have their own progress and do not affect the robot build. The robot art should depict an original design.
 
@@ -193,7 +193,7 @@ Axel found the page "a bit dry" and chose a mix of three directions: closer to t
 
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
-- `index.html`, `styles.css`, `app.js` only display the data. A redesign must never touch progress.
+- `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.
 - The data format is defined in `docs/DATA.md`. The frontend relies on it; schema changes go through a pull request.
 - Default responsibilities (not restrictions): ChatGPT leads the design files; Claude maintains `data/` and `docs/`. Both can propose changes anywhere and challenge decisions. Axel directs and gives final approval.
 - Pull before editing; make small, focused commits with clear messages.

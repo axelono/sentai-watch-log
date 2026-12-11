@@ -3,7 +3,7 @@
 Axel's Super Sentai watch-through log (Denziman → Kiramager), built together with ChatGPT and Claude.
 
 - `data/sentai.json`: progress (the only place it lives)
-- `index.html`, `styles.css`, `app.js`: the page that displays it
+- `index.html`, `styles.css`, `app.js` and `js/`: the page that displays it (`app.js` lists what each module in `js/` does)
 - `docs/DESIGN.md`: design brief, working rules and decisions. Read it first.
 - `assets/`: images and references
 
