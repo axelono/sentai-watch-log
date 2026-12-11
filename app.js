@@ -255,25 +255,51 @@ function showHQ({seasons, specials = [], current, rankings = [], special_ranking
     selected = season;
     scene(installed, installed.has(number(season)) ? number(season) : null);
     const details = byId('details');
-    details.replaceChildren(element('h3', season.title), element('p', [season.year, season.era, labels[season.status]].join(' · ')),
-      element('p', episodeText(season)));
-    details.append(element('p', 'Robot part · ' + partName(season)));
+    // Year, era, status and rank as chips; status and rank chips are coloured by data-kind.
+    const chip = (text, kind) => {
+      const node = element('span', text);
+      node.className = 'chip';
+      if (kind) node.dataset.kind = kind;
+      return node;
+    };
+    const chips = element('div', '');
+    chips.className = 'chips';
+    chips.append(chip(season.year), chip(season.era), chip(labels[season.status], season.status));
+    const rank = rankings.indexOf(season.id);
+    if (rank >= 0) chips.append(chip('Rank #' + (rank + 1), 'rank'));
+    details.replaceChildren(element('h3', season.title), chips);
+    const watched = element('div', '');
+    watched.className = 'detail-progress';
+    watched.append(element('p', episodeText(season)));
+    if (season.episodes > 0) {
+      const bar = document.createElement('progress');
+      bar.max = season.episodes;
+      bar.value = season.watched;
+      bar.setAttribute('aria-label', 'Episodes watched in ' + (season.short ?? season.title));
+      watched.append(bar);
+    }
+    const part = element('p', '');
+    part.className = 'detail-part';
+    part.append(element('span', 'Robot part'), element('strong', partName(season)));
+    details.append(watched, part);
     // Every season can show its key turn and part install: a replay once installed, a preview before.
     const replay = element('button', installed.has(number(season)) ? 'Replay install' : 'Preview install');
     replay.type = 'button';
-    replay.className = 'replay';
+    replay.className = 'console-btn replay';
     replay.onclick = () => playInstallations([season], {preview: true}).then(() => slotOf(season).focus({preventScroll: true}));
     details.append(replay);
-    const rank = rankings.indexOf(season.id);
-    if (rank >= 0) details.append(element('p', 'Rank #' + (rank + 1)));
     details.append(element('h4', 'Specials'));
     const related = specials.filter(s => s.after === season.id);
     if (!related.length) details.append(element('p', 'No specials logged for this season.'));
     else {
       const list = document.createElement('ul');
+      list.className = 'detail-specials';
       for (const s of related) {
         const placement = s.after_episode == null ? 'After season' : 'After episode ' + s.after_episode;
-        list.append(element('li', [s.title, placement, labels[s.status]].join(' · ')));
+        const row = element('li', '');
+        row.dataset.status = s.status;
+        row.append(element('span', s.title), element('small', placement + ' · ' + labels[s.status]));
+        list.append(row);
       }
       details.append(list);
     }
