@@ -2636,6 +2636,15 @@
   // the beasts on the page, drawn facing right, about 60 wide
   const LV_FALCON = 'M0 -17 Q7 -17 7 -10 L9 -5 L29 -14 L26 -5 L31 -3 L22 3 L26 7 L10 7 L7 20 L0 15 L-7 20 L-10 7 L-26 7 L-22 3 L-31 -3 L-26 -5 L-29 -14 L-9 -5 L-7 -10 Q-7 -17 0 -17 Z';
   const LV_LION = 'M30 -6 Q32 -16 22 -18 Q14 -22 8 -14 L-18 -12 Q-28 -12 -30 -4 L-34 -10 L-33 -2 Q-30 4 -26 4 L-28 16 L-22 16 L-20 6 L-2 6 L0 16 L6 16 L6 6 Q14 8 18 4 L20 16 L26 16 L24 2 Q32 2 30 -6 Z';
+  // a scalloped mane drawn behind the lion's head, so it reads as a lion and not a big cat
+  const LV_MANE = (() => {
+    let d = '';
+    for (let i = 0; i <= 72; i++) {
+      const a = i / 72 * Math.PI * 2, r = 14 + 2.2 * Math.cos(a * 9);
+      d += `${i ? 'L' : 'M'}${(20 + Math.cos(a) * r).toFixed(2)} ${(-8 + Math.sin(a) * r).toFixed(2)} `;
+    }
+    return d + 'Z';
+  })();
   const LV_DOLPHIN = 'M-30 20 L-22 12 Q-22 -12 4 -20 Q18 -24 26 -16 L36 -16 L28 -10 Q30 0 24 6 Q12 -8 -4 -4 L6 6 L-10 2 Q-16 8 -16 18 L-20 14 Z';
 
   async function beastClick({ rotor, face, layer }) {
@@ -2731,6 +2740,7 @@
         const [mx, my] = toPage(...LV_C[name]);
         const endS = 36 * unit / 60;                        // the size of the beast drawn in its medallion
         const g = pin(svgEl('g', { opacity: 0 }, page));
+        if (name === 'lion') svgEl('path', { d: LV_MANE, fill: '#e39a1e', stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
         svgEl('path', { d: shape, fill, stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
         const n = 30, frames = [];
         let px = startX, py = track(0, mx, my)[1];
