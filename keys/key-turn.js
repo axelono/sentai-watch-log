@@ -2747,7 +2747,7 @@
           stops.forEach(([o, c, a = 1]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
           return `url(#lv-${name}-${uid})`;
         };
-        const hab = svgEl('g', { opacity: 0.94 }, page);
+        const hab = svgEl('g', {}, page);
         // the landscape passes behind the badge, so the medallions keep their own colours as the beasts wake them
         const frame = layer(face, 'frame');
         const frameD = frame && frame.getAttribute && frame.getAttribute('d');
@@ -2894,8 +2894,8 @@
         for (let r = 0; r < 4; r++) {
           const y = surface + (vh - surface) * (0.16 + r * 0.2), len = 34 + r * 10, amp = 6 + r * 2;
           const pad = Math.ceil(vw * 0.25 / (len * 2)) * len * 2 + len * 2;
-          let d = '';
-          for (let x = -pad; x <= vw + pad; x += len * 2) d += `M${x} ${y} Q${x + len * 0.5} ${y - amp} ${x + len} ${y} `;
+          let d = `M${-pad} ${y}`;
+          for (let x = -pad; x <= vw + pad; x += len * 2) d += ` Q${x + len * 0.55} ${y - amp} ${x + len} ${y} Q${x + len * 1.5} ${y + amp * 0.45} ${x + len * 2} ${y}`;
           const crest = pin(svgEl('path', { d, fill: 'none', stroke: '#e6f6ff', 'stroke-width': 2 + r * 0.5, 'stroke-linecap': 'round', opacity: 0.7 - r * 0.12 }, sea));
           keep(crest.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${(far * len * 2 * (1.5 + r * 0.4)).toFixed(0)}px, 0px)` }],
             { duration: life, easing: 'linear', fill: 'forwards' }));
