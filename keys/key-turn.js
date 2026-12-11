@@ -2265,6 +2265,11 @@
     const kids = emblem ? Array.from(emblem.children) : [];
     if (kids.length < EC_SHARD + 5) return;
     const crack = kids[EC_CRACK], heart = kids[EC_HEART], shards = kids.slice(EC_SHARD, EC_SHARD + 5);
+    // the silver face under the enamel draws the same shards in grey; hide them too, or their shapes show through
+    // the empty rim while the enamel floods in (the rim stays empty until the shards come home)
+    const bareEmblem = rotor.querySelector('.kt-before svg [id$="-emblem"]');
+    const bareShards = bareEmblem ? Array.from(bareEmblem.children).slice(EC_SHARD, EC_SHARD + 5) : [];
+    bareShards.forEach(n => { n.style.opacity = '0'; });
     const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
     const rim = EC_ANGLE.map(d => { const a = d * Math.PI / 180; return [EC_C[0] + Math.cos(a) * EC_R, EC_C[1] + Math.sin(a) * EC_R]; });
     at(emblem, ...EC_C); at(heart, ...EC_C);
@@ -2437,6 +2442,7 @@
       [emblem, crack, heart, ...shards, ...Array.from((layer(face, 'marks') || { children: [] }).children)].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
       if (page) page.remove();
+      if (!hover) bareShards.forEach(n => { n.style.opacity = ''; });
       if (hover) {
         shards.forEach(s => { s.style.opacity = '0'; });
         const mine = { layer: hover, shards: ghosts.map(h => h.g), orbits };
@@ -2447,6 +2453,7 @@
           if (ecHover !== mine) return;
           ecHover = null; orbits.forEach(a => a.cancel()); hover.remove();
           shards.forEach(s => { s.style.opacity = ''; });
+          bareShards.forEach(n => { n.style.opacity = ''; });
         }, () => {});
       }
     }
@@ -2594,10 +2601,10 @@
   // the shards follow on their way home.
   const EC_LOCK = CM_FIN.hit + 650;                       // ms from contact when the joint has locked
   function ecArm(r, deg) {
-    const a = deg * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, s = r / 30;
+    const a = deg * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, s = r / 30, sw = Math.min(s, 1.15);
     const jag = [0, 3, -2.6, 2.2, 0], L = [], R = [];
     jag.forEach((j, i) => {
-      const t = i / 4, w = 3.2 * s * (1 - t) + .2, bx = ux * r * t + nx * j * s, by = uy * r * t + ny * j * s;
+      const t = i / 4, w = 3.2 * sw * (1 - t) + .2, bx = ux * r * t + nx * j * s, by = uy * r * t + ny * j * s;
       L.push(`${(bx + nx * w).toFixed(2)} ${(by + ny * w).toFixed(2)}`); R.unshift(`${(bx - nx * w).toFixed(2)} ${(by - ny * w).toFixed(2)}`);
     });
     return `M${L.join(' L')} L${R.join(' L')} Z`;
@@ -2606,7 +2613,8 @@
     const T = CM_FIN;
     const pair = bbox.width > bbox.height * 2, cy = bbox.y + bbox.height / 2;
     const joints = pair ? [[bbox.x + bbox.height / 2, cy], [bbox.x + bbox.width - bbox.height / 2, cy]] : [[bbox.x + bbox.width / 2, cy]];
-    const arm = Math.max(16, Math.min(30, bbox.height * 1.3));
+    // long arms (Axel, 2026-12-11: "make the cracks longer"), reaching well past the joint; thickness stays as it was
+    const arm = Math.max(30, Math.min(58, bbox.height * 2.6));
     const close = T.hit + 260, floorY = vb.y + vb.height * 0.955;
     const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
     joints.forEach(([jx, jy]) => {
@@ -2630,7 +2638,7 @@
       anims.push(crest.animate([{ transform: 'rotate(0deg) scale(1)', opacity: 1 }, { transform: 'rotate(10deg) scale(1.12)', opacity: 1, offset: .25 },
         { transform: 'rotate(72deg) scale(0)', opacity: .6 }], { duration: EC_LOCK - close, delay: close, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }));
       // the coral ring tightens round the joint like a lock, then a small pulse as it clicks shut
-      const lock = svgEl('circle', { cx: jx, cy: jy, r: arm * 1.5, stroke: '#F18D70', 'stroke-width': 3 * unit, opacity: 0 }, front);
+      const lock = svgEl('circle', { cx: jx, cy: jy, r: arm * 1.15, stroke: '#F18D70', 'stroke-width': 3 * unit, opacity: 0 }, front);
       lock.style.transformBox = 'view-box'; lock.style.transformOrigin = `${jx}px ${jy}px`;
       anims.push(lock.animate([{ transform: 'scale(1.2)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(.22)', opacity: 1 }],
         { duration: EC_LOCK - close, delay: close, easing: 'ease-in', fill: 'forwards' }));
