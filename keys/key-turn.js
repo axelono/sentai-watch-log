@@ -1549,11 +1549,12 @@
       put(T.end, pose(dive, 0.01, 0));
       anims.push(beast.animate(frames, { duration: span, delay: T.corners, easing: 'ease-in-out', fill: 'both' }));
       // a streak of the beast's colour from the ring to where it dives in
-      const [sx, sy] = at(k, 1), streak = svgEl('path', { d: `M${sx.toFixed(1)} ${sy.toFixed(1)} L${dive[0].toFixed(1)} ${dive[1].toFixed(1)}`, stroke: ink(k), 'stroke-width': 4, opacity: 0 }, front);
+      const [sx, sy] = at(k, 1), streak = svgEl('path', { d: `M${sx.toFixed(1)} ${sy.toFixed(1)} L${dive[0].toFixed(1)} ${dive[1].toFixed(1)}`, stroke: ink(k), 'stroke-width': 5, opacity: 0 }, front);
       const SL = Math.hypot(dive[0] - sx, dive[1] - sy) + 1;
       streak.style.strokeDasharray = `${SL} ${SL}`;
-      anims.push(streak.animate([{ strokeDashoffset: SL, opacity: 0 }, { strokeDashoffset: SL * .6, opacity: .9, offset: .25 }, { strokeDashoffset: 0, opacity: .7, offset: .7 }, { strokeDashoffset: -SL, opacity: 0 }],
-        { duration: T.hit + 200 - T.dive, delay: T.dive + lag, easing: 'ease-in', fill: 'both' }));
+      // drawn alongside the beast as it dives, then pulled into the part as it hits, so it is gone by the flash
+      anims.push(streak.animate([{ strokeDashoffset: SL, opacity: 0 }, { strokeDashoffset: SL * .8, opacity: .95, offset: .15 }, { strokeDashoffset: 0, opacity: .95, offset: .75 }, { strokeDashoffset: -SL, opacity: .2 }],
+        { duration: T.hit - T.dive, delay: T.dive + lag, easing: 'ease-in', fill: 'both' }));
       const drawAt = corner[k] ? T.corners + (k - 1) * 110 : T.glide;
       for (const p of [wide, line]) anims.push(p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }],
         { duration: 650, delay: drawAt, easing: 'ease-out', fill: 'both' }));
