@@ -2677,6 +2677,16 @@
       // 1. The habitats cross the page: sky, grassland and sea slide in as three bands, each from its own side.
       if (page) {
         const hab = svgEl('g', {}, page);
+        // the habitats pass behind the badge, so the medallions keep their own colours as the beasts wake them
+        const frame = layer(face, 'frame');
+        const frameD = frame && frame.getAttribute && frame.getAttribute('d');
+        if (frameD) {
+          const id = 'lv-behind-' + Math.random().toString(36).slice(2, 8);
+          const mask = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: -vw, y: -vh, width: vw * 3, height: vh * 3 }, svgEl('defs', {}, page));
+          svgEl('rect', { x: -vw, y: -vh, width: vw * 3, height: vh * 3, fill: '#fff' }, mask);
+          svgEl('path', { d: frameD, fill: '#000', transform: `translate(${box.left.toFixed(1)} ${box.top.toFixed(1)}) scale(${unit.toFixed(4)} ${(box.height / 545).toFixed(4)})` }, mask);
+          hab.setAttribute('mask', `url(#${id})`);
+        }
         const habitat = (name, from, delay, fill, deco) => {
           const [y0, y1] = bands[name];
           const g = pin(svgEl('g', { opacity: 0 }, hab));
@@ -2830,10 +2840,11 @@
         ['falcon', 'lion', 'dolphin'].forEach((name, i) => {
           const a0 = (-90 + i * 120 - 60) * Math.PI / 180, a1 = (-90 + i * 120 + 60) * Math.PI / 180;
           svgEl('path', { d: `M${(Math.cos(a0) * 100).toFixed(2)} ${(Math.sin(a0) * 100).toFixed(2)} A100 100 0 0 1 ${(Math.cos(a1) * 100).toFixed(2)} ${(Math.sin(a1) * 100).toFixed(2)}`,
-            fill: 'none', stroke: LV_COL[name], 'stroke-width': 6, 'vector-effect': 'non-scaling-stroke' }, ringG);
+            fill: 'none', stroke: LV_COL[name], 'stroke-width': 8, 'vector-effect': 'non-scaling-stroke' }, ringG);
         });
         const reach = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)) / 100;
-        keep(ringG.animate([{ opacity: 0, transform: T(kx, ky, 0.6 * unit) }, { opacity: 1, transform: T(kx, ky, 0.8 * unit), offset: 0.12 }, { opacity: 0, transform: T(kx, ky, reach) }],
+        keep(ringG.animate([{ opacity: 0, transform: T(kx, ky, 0.6 * unit) }, { opacity: 1, transform: T(kx, ky, 0.8 * unit), offset: 0.12 },
+          { opacity: 0.85, transform: T(kx, ky, 0.8 * unit + (reach - 0.8 * unit) * 0.6), offset: 0.6 }, { opacity: 0, transform: T(kx, ky, reach) }],
           { duration: 1300, delay: LV.finale + 150, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' }));
       }
       await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
