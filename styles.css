@@ -151,12 +151,24 @@ aside ul { padding-left:20px }
 #details p { display:inline-block; margin:2px 18px 2px 0 }
 #details h4 { margin-block:16px 5px }
 .rank-boards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px }
-.rank-board { justify-content:flex-start; padding:16px 20px }
-.rank-board h3 { margin:0 0 10px; font:bold 14px monospace; letter-spacing:.08em; text-transform:uppercase }
-.rank-board ol { margin:0; padding-left:2.2em; display:grid; gap:8px; font:bold 17px monospace }
-.rank-board ol.empty { list-style:none; padding-left:0; font-weight:normal; font-size:14px; color:#8fc9a0 }
-.rank-board li::marker { color:#7be79a }
-.rank-board small { display:block; font:13px/1.35 monospace; color:#8fc9a0; overflow-wrap:anywhere }
+.rank-board { justify-content:flex-start; padding:18px 20px }
+.rank-board h3 { display:flex; align-items:center; gap:.6em; margin:0 0 12px; padding-bottom:8px; border-bottom:1px dashed #507460;
+  font:15px var(--font-screen); letter-spacing:.12em; text-transform:uppercase; color:var(--phosphor-dim) }
+.rank-board h3::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--phosphor); box-shadow:0 0 6px var(--phosphor) }
+/* Each entry: a numbered counter tile, the name, and Axel's note under it. Number one is lit gold. */
+.rank-board ol { list-style:none; counter-reset:rank; margin:0; padding:0; display:grid; gap:6px }
+.rank-board li { counter-increment:rank; display:grid; grid-template-columns:2.8em minmax(0,1fr); column-gap:12px; align-items:baseline;
+  padding:6px 8px; border-radius:4px; background:#0a2a1d80 }
+.rank-board li::before { content:counter(rank,decimal-leading-zero); grid-row:span 2; align-self:center; padding:5px 0; text-align:center;
+  border:1px solid #4d7a5e; border-radius:3px; font:21px/1 var(--font-screen); color:var(--phosphor) }
+.rank-board li > span { font:700 19px/1.2 var(--font-plate); letter-spacing:.02em; color:var(--phosphor-bright) }
+.rank-board small { grid-column:2; display:block; font:14px/1.35 var(--font-screen); color:var(--phosphor-dim); overflow-wrap:anywhere }
+.rank-board ol:not(.empty) li:first-child { background:linear-gradient(90deg,#ffd66b26,#0a2a1d80 70%) }
+.rank-board ol:not(.empty) li:first-child::before { color:#ffd66b; border-color:#ffd66b; text-shadow:0 0 8px #ffd66b88; box-shadow:0 0 6px #ffd66b44 }
+.rank-board ol.empty li { display:block; padding:18px 10px; text-align:center; background:none; border:1px dashed #507460;
+  font:14px/1.4 var(--font-screen); color:var(--phosphor-dim) }
+.rank-board ol.empty li::before { content:"— no data —"; display:block; margin-bottom:6px; padding:0; border:0;
+  font-size:16px; letter-spacing:.2em; text-transform:uppercase; color:#5f9a74 }
 @media(max-width:740px){
   .rank-boards { grid-template-columns:1fr }
   .hero { grid-template-columns:minmax(0,1fr) }
