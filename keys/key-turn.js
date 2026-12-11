@@ -1621,12 +1621,16 @@
       const streak = svgEl('path', { d: `M${from[0].toFixed(1)} ${from[1].toFixed(1)} L${dive[0].toFixed(1)} ${dive[1].toFixed(1)}`, stroke: ink(k), 'stroke-width': 5, opacity: 0 }, front);
       const SL = Math.hypot(dive[0] - from[0], dive[1] - from[1]) + 1;
       streak.style.strokeDasharray = `${SL} ${SL}`;
-      anims.push(streak.animate([{ strokeDashoffset: SL, opacity: 0 }, { strokeDashoffset: SL * .8, opacity: .95, offset: .15 }, { strokeDashoffset: 0, opacity: .9, offset: .8 }, { strokeDashoffset: -SL, opacity: .2 }],
-        { duration: T.comet, delay: depart(k), easing: 'ease-in', fill: 'both' }));
+      // the streak is drawn exactly as far as the comet has got (same keyframes as the comet below), then pulls in after it
+      anims.push(streak.animate([{ strokeDashoffset: SL, opacity: 0 }, { strokeDashoffset: SL * .92, opacity: .95, offset: .2 },
+        { strokeDashoffset: SL * .4, opacity: .9, offset: .7 }, { strokeDashoffset: 0, opacity: .9 }],
+        { duration: T.comet, delay: depart(k) + 60, easing: 'ease-in', fill: 'backwards' }));
+      anims.push(streak.animate([{ strokeDashoffset: 0, opacity: .9 }, { strokeDashoffset: -SL, opacity: .2 }],
+        { duration: 220, delay: A + 60, easing: 'ease-out', fill: 'forwards' }));
       const comet = svgEl('g', {}, front);
       comet.style.transformBox = 'view-box'; comet.style.transformOrigin = '0px 0px';
-      svgEl('circle', { r: 11, fill: haze(k), opacity: .45 }, comet);
-      svgEl('circle', { r: 5, fill: ink(k) }, comet);
+      svgEl('circle', { r: 13, fill: haze(k), opacity: .45 }, comet);
+      svgEl('circle', { r: 6, fill: ink(k) }, comet);
       svgEl('circle', { r: 2.2, fill: '#ffffff' }, comet);
       const cp = u => `translate(${lerp(from[0], dive[0], u).toFixed(1)}px, ${lerp(from[1], dive[1], u).toFixed(1)}px)`;
       anims.push(comet.animate([{ transform: cp(0) + ' scale(.6)', opacity: 0 }, { transform: cp(.08) + ' scale(1.2)', opacity: 1, offset: .2 },
