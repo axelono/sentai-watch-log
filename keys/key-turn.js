@@ -18,8 +18,8 @@
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
-    // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): the old spring click was built on the dragon art, so it is off until the new click lands
-    changeman: { flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
+    // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art and click; the dragon flight and landing are replaced next
+    changeman: { charge: earthClick, flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
@@ -2535,6 +2535,179 @@
     } finally {
       // leave the emblem and marks exactly as the key draws them
       [nova, core, ...stars, ...Array.from((layer(face, 'marks') || { children: [] }).children)].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
+      overlay.remove();
+      if (page) page.remove();
+    }
+  }
+
+  // Changeman rebuild (Axel, 2026-12-11): the whole key is about the Earth answering, since in the team's first
+  // battle the Earth itself trembles and gives them their power. Click, "heartbeat of the Earth, then light wells
+  // up" (Axel picked both, in that order): three deep beats from below the bench, each one a ring of light rising
+  // up the page and the crack on the globe flickering; on the third the crack bursts and the five shards of light
+  // fly out of the key and sink into the ground at the bottom of the page. The page darkens, light wells up from
+  // below, and from where each shard sank a column of light in its member's colour rises into the key, carrying
+  // the shard back to its place on the rim. When all five are home the crack blazes, the heart flashes, the marks
+  // take the team colours and the dark lifts (about 6.5 s).
+  const EC_TEAM = ['#ff3b2f', '#3b3e48', '#2f86ff', '#f4f6ff', '#ff5fa8'];   // red, black, blue, white, pink
+  const EC_ANGLE = [-95, -30, 35, 145, 210];                                  // where each shard sits on the rim
+  const EC_CRACK = 3, EC_HEART = 4, EC_SHARD = 5, EC_C = [120, 104], EC_R = 54;
+  const EC = { beats: [200, 1150, 2000], ripple: 1500, burstOut: 1100, dark: 2900, well: 3100, rise: 3500, stagger: 160, travel: 1150, home: 5500, end: 6600 };
+  const ecEmber = '#5a2a20';
+  function ecShardPath(s) { return `M0 ${-s} L${s * 0.32} ${s * 0.1} L0 ${s * 0.45} L${-s * 0.32} ${s * 0.1} Z`; }
+
+  async function earthClick({ rotor, face, layer }) {
+    const emblem = layer(face, 'emblem');
+    const kids = emblem ? Array.from(emblem.children) : [];
+    if (kids.length < EC_SHARD + 5) return;
+    const crack = kids[EC_CRACK], heart = kids[EC_HEART], shards = kids.slice(EC_SHARD, EC_SHARD + 5);
+    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
+    const rim = EC_ANGLE.map(d => { const a = d * Math.PI / 180; return [EC_C[0] + Math.cos(a) * EC_R, EC_C[1] + Math.sin(a) * EC_R]; });
+    at(emblem, ...EC_C); at(heart, ...EC_C);
+    shards.forEach((s, i) => at(s, ...rim[i]));
+    const crackFill = crack.getAttribute('fill') || '#f5a58e';
+    const anims = [];
+    const keep = a => { anims.push(a); return a; };
+    // the crack starts closed and dim, the heart small, the shards not there yet
+    keep(crack.animate([{ fill: ecEmber }, { fill: ecEmber }], { duration: 1, fill: 'forwards' }));
+    keep(heart.animate([{ transform: 'scale(.35)', opacity: 0.5 }, { transform: 'scale(.35)', opacity: 0.5 }], { duration: 1, fill: 'forwards' }));
+    shards.forEach(s => keep(s.animate([{ transform: 'scale(0)' }, { transform: 'scale(0)' }], { duration: 1, fill: 'forwards' })));
+
+    const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const wait = ms => overlay.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms }).finished;
+    const page = pageLayer();
+    const box = rotor.getBoundingClientRect();
+    const toPage = (x, y) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
+    const [kx, ky] = toPage(...EC_C);
+    const vw = typeof innerWidth === 'number' ? innerWidth : 800, vh = typeof innerHeight === 'number' ? innerHeight : 600;
+    const S = Math.max(12, Math.min(vw, vh) * 0.035);                 // a shard's length out on the page
+    const keyScale = Math.max(0.05, box.width * 24 / 240 / S);        // the same shard at the key's size
+    const T = (x, y, s = 1, rot = 0) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${s})`;
+    const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    // Everything that waits for its turn starts hidden by its own attributes and only holds its last frame
+    // (fill forwards), so a later animation on the same node never takes over before it starts.
+    try {
+      // 1. Three heartbeats of the Earth, each stronger than the last.
+      EC.beats.forEach((t, b) => {
+        const k = 1 + b * 0.5;
+        keep(emblem.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.04 * k})`, offset: 0.25 }, { transform: 'scale(1)' }],
+          { duration: 360, delay: t, easing: 'ease-out' }));
+        keep(crack.animate([{ fill: ecEmber }, { fill: b === 2 ? '#ffffff' : crackFill, offset: 0.2 }, { fill: ecEmber }],
+          { duration: 520, delay: t, easing: 'ease-out' }));
+        if (page) {
+          // a ring of light rising up the page from below the bench
+          const cy = vh + 40, reach = Math.hypot(Math.max(kx, vw - kx), cy) + 30;
+          [['#F18D70', 3 + 2.5 * b, 0.9], ['#fff3e6', 1.2 + b, 0.7]].forEach(([c, w, o], n) => {
+            const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': w, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+            keep(ring.animate([{ opacity: 0, transform: T(kx, cy, 0.02) }, { opacity: o, transform: T(kx, cy, 0.12), offset: 0.08 }, { opacity: 0, transform: T(kx, cy, 1) }],
+              { duration: EC.ripple, delay: t + n * 60, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }));
+          });
+        }
+      });
+
+      // 2. On the third beat the crack bursts and the five shards fly out of the key and sink into the ground.
+      const out = EC.beats[2] + 120;
+      const ground = EC_ANGLE.map(d => clamp(kx + Math.cos(d * Math.PI / 180) * vw * 0.42, vw * 0.08, vw * 0.92));
+      const ghosts = [];
+      if (page) EC_ANGLE.forEach((d, i) => {
+        const a = d * Math.PI / 180, [rx, ry] = toPage(...rim[i]);
+        const ox = rx + Math.cos(a) * Math.min(vw, vh) * 0.16, oy = ry + Math.sin(a) * Math.min(vw, vh) * 0.16;
+        const gx = ground[i], gy = vh - 6;
+        const g = pin(svgEl('g', { opacity: 0 }, page));
+        svgEl('path', { d: ecShardPath(S), fill: EC_TEAM[i], stroke: i === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g);
+        ghosts.push({ g, gx, gy });
+        const r1 = d + 90, r2 = 180;   // tip outward, then tip down into the ground
+        keep(g.animate([{ opacity: 1, transform: T(rx, ry, keyScale, r1) }, { opacity: 1, transform: T(ox, oy, 1.2, r1), offset: 0.3 },
+          { opacity: 1, transform: T(gx, gy - S * 0.6, 1, r2), offset: 0.85 }, { opacity: 0, transform: T(gx, gy + S * 0.4, 0.6, r2) }],
+          { duration: EC.burstOut, delay: out + i * 40, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'forwards' }));
+        // where it sinks, a small ring in its colour spreads along the ground
+        const dust = pin(svgEl('ellipse', { rx: S * 2.4, ry: S * 0.5, fill: 'none', stroke: i === 1 ? '#c9ced8' : EC_TEAM[i], 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+        keep(dust.animate([{ opacity: 0.9, transform: T(gx, gy, 0.1) }, { opacity: 0, transform: T(gx, gy, 1) }],
+          { duration: 600, delay: out + i * 40 + EC.burstOut * 0.9, easing: 'ease-out', fill: 'forwards' }));
+      });
+      const flare = at(svgEl('circle', { cx: EC_C[0], cy: EC_C[1], r: 50, fill: '#fff3e6', opacity: 0 }, overlay), ...EC_C);
+      keep(flare.animate([{ opacity: 0.9, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(1.3)' }], { duration: 420, delay: out, easing: 'ease-out', fill: 'forwards' }));
+
+      // 3. The dark, and light welling up from below: a warm glow rises from the bottom of the page and, from where
+      //    each shard sank, a column of light in its member's colour rises into the key and carries the shard home.
+      if (page) {
+        const hole = Math.max(40, box.width * 0.62);
+        const dark = svgEl('path', { d: `M0 0 H${vw} V${vh} H0 Z M${(kx - hole).toFixed(1)} ${ky.toFixed(1)} a${hole.toFixed(1)} ${hole.toFixed(1)} 0 1 0 ${(2 * hole).toFixed(1)} 0 a${hole.toFixed(1)} ${hole.toFixed(1)} 0 1 0 ${(-2 * hole).toFixed(1)} 0 Z`,
+          'fill-rule': 'evenodd', fill: '#05070f', opacity: 0 }, page);
+        keep(dark.animate([{ opacity: 0 }, { opacity: 0.62, offset: 500 / (EC.end - EC.dark) }, { opacity: 0.62, offset: (EC.home + 200 - EC.dark) / (EC.end - EC.dark) }, { opacity: 0 }],
+          { duration: EC.end - EC.dark, delay: EC.dark, easing: 'ease-in-out', fill: 'forwards' }));
+        const gid = 'cm-well-' + Math.random().toString(36).slice(2, 8);
+        const defs = svgEl('defs', {}, page);
+        const grad = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+        svgEl('stop', { offset: 0, 'stop-color': '#F18D70', 'stop-opacity': 0 }, grad);
+        svgEl('stop', { offset: 0.6, 'stop-color': '#F18D70', 'stop-opacity': 0.28 }, grad);
+        svgEl('stop', { offset: 1, 'stop-color': '#ffd9b8', 'stop-opacity': 0.55 }, grad);
+        const well = pin(svgEl('rect', { x: 0, y: 0, width: vw, height: vh * 0.55, fill: `url(#${gid})`, opacity: 0 }, page));
+        keep(well.animate([{ opacity: 0, transform: `translate(0px, ${vh.toFixed(1)}px)` }, { opacity: 1, transform: `translate(0px, ${(vh * 0.62).toFixed(1)}px)`, offset: 0.45 },
+          { opacity: 1, transform: `translate(0px, ${(vh * 0.5).toFixed(1)}px)`, offset: 0.8 }, { opacity: 0, transform: `translate(0px, ${(vh * 0.5).toFixed(1)}px)` }],
+          { duration: EC.home + 600 - EC.well, delay: EC.well, easing: 'ease-out', fill: 'forwards' }));
+
+        const columns = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
+        ghosts.forEach(({ g, gx }, i) => {
+          const [ex, ey] = toPage(...rim[i]);
+          const p0 = [gx, vh + 20], p1 = [gx, vh * 0.5 + ey * 0.3], p2 = [ex + (gx - ex) * 0.25, ey + (vh - ey) * 0.35], p3 = [ex, ey];
+          const d = `M${p0.map(v => v.toFixed(1)).join(' ')} C${[...p1, ...p2, ...p3].map(v => v.toFixed(1)).join(' ')}`;
+          const start = EC.rise + i * EC.stagger;
+          const draw = (attrs) => {
+            const c = svgEl('path', Object.assign({ d, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, attrs), columns);
+            keep(c.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: EC.travel, delay: start, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }));
+            keep(c.animate([{ opacity: attrs.opacity }, { opacity: 0 }], { duration: 700, delay: EC.home + 100, fill: 'forwards' }));
+          };
+          draw({ stroke: i === 1 ? '#d7dbe4' : EC_TEAM[i], 'stroke-width': 18, opacity: i === 1 ? 0.3 : 0.24 });
+          draw({ stroke: EC_TEAM[i], 'stroke-width': 4.5, opacity: 0.95 });
+          if (i === 1) draw({ stroke: '#e8ecf4', 'stroke-width': 1.2, opacity: 0.8 });
+          // the shard rides the head of its column, tip first, shrinking to the key's size as it docks
+          const B = t => { const u = 1 - t; return [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
+          const frames = [];
+          for (let n = 0; n <= 12; n++) {
+            const t = n / 12, ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const [x, y] = B(ease), [x2, y2] = B(Math.min(1, ease + 0.02)), [x0, y0] = B(Math.max(0, ease - 0.02));
+            const rot = Math.atan2(y2 - y0, x2 - x0) * 180 / Math.PI + 90;
+            frames.push({ offset: t, opacity: n === 12 ? 0 : 1, transform: T(x, y, 1 + (keyScale - 1) * Math.pow(t, 3), n === 12 ? EC_ANGLE[i] + 90 : rot) });
+          }
+          keep(g.animate(frames, { duration: EC.travel, delay: start, easing: 'linear', fill: 'forwards' }));
+          // and it pops back into its place on the rim
+          keep(shards[i].animate([{ transform: 'scale(0)' }, { transform: 'scale(1.7)', offset: 0.35 }, { transform: 'scale(1)' }],
+            { duration: 460, delay: start + EC.travel - 40, easing: 'ease-out', fill: 'forwards' }));
+          keep(crack.animate([{ fill: ecEmber }, { fill: crackFill, offset: 0.3 }, { fill: ecEmber }], { duration: 500, delay: start + EC.travel }));
+        });
+      } else {
+        shards.forEach((s, i) => keep(s.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.7)', offset: 0.35 }, { transform: 'scale(1)' }],
+          { duration: 460, delay: EC.rise + i * EC.stagger + EC.travel, easing: 'ease-out', fill: 'forwards' })));
+      }
+
+      // 4. All five home: the crack blazes white and settles hot, the heart flashes, the marks take the team colours.
+      keep(crack.animate([{ fill: ecEmber }, { fill: '#ffffff', offset: 0.25 }, { fill: crackFill }], { duration: 900, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
+      keep(heart.animate([{ transform: 'scale(.35)', opacity: 0.5 }, { transform: 'scale(2.2)', opacity: 1, offset: 0.3 }, { transform: 'scale(1)', opacity: 1 }],
+        { duration: 900, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
+      keep(emblem.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.25 }, { transform: 'scale(1)' }], { duration: 500, delay: EC.home, easing: 'ease-out' }));
+      const blaze = at(svgEl('circle', { cx: EC_C[0], cy: EC_C[1], r: 70, fill: '#fff6dc', opacity: 0 }, overlay), ...EC_C);
+      keep(blaze.animate([{ opacity: 0.95, transform: 'scale(.1)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 560, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
+      const marks = Array.from((layer(face, 'marks') || { children: [] }).children);
+      marks.forEach((mark, m) => {
+        at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 192);
+        keep(mark.animate([{ fill: EC_TEAM[m % 5], transform: 'scale(1.4)' }, { fill: EC_TEAM[m % 5], transform: 'scale(1)', offset: 0.6 }],
+          { duration: 1000, delay: EC.home + 100 + m * 60, easing: 'ease-out' }));
+      });
+      if (page) {
+        // the light that rose through the ground leaves the key as one ring across the page
+        const reach = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)) + 24;
+        [['#F18D70', 6, 0], ['#ffffff', 2, 50]].forEach(([c, w, delay]) => {
+          const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': w, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+          keep(ring.animate([{ opacity: 0, transform: T(kx, ky, 0.02) }, { opacity: 1, transform: T(kx, ky, 0.06), offset: 0.05 }, { opacity: 0, transform: T(kx, ky, 1) }],
+            { duration: 1000, delay: EC.home + 80 + delay, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'forwards' }));
+        });
+      }
+      await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
+    } finally {
+      // leave the emblem and marks exactly as the key draws them
+      [emblem, crack, heart, ...shards, ...Array.from((layer(face, 'marks') || { children: [] }).children)].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
       if (page) page.remove();
     }
