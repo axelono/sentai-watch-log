@@ -2481,7 +2481,7 @@
     svgEl('rect', { x: -24, y: -14, width: 48, height: 48, rx: 17 }, g);
     svgEl('rect', { x: -16, y: 24, width: 32, height: 22, rx: 8 }, g);
     [[-23.5, -44, 42], [-10.5, -54, 52], [2.5, -50, 48], [14, -38, 36]].forEach(([x, y, h]) => svgEl('rect', { x, y, width: 11, height: h, rx: 5.5 }, g));
-    svgEl('rect', { x: -40, y: -10, width: 12, height: 32, rx: 6, transform: 'rotate(-32 -30 18)' }, g);
+    svgEl('rect', { x: -28, y: -4, width: 12, height: 30, rx: 6, transform: 'rotate(-30 -22 24)' }, g);   // the thumb, leaning out from the heel of the hand
     return g;
   }
 
@@ -2593,10 +2593,12 @@
           keep(g.animate([{ opacity: 1, transform: T(kx, ky, 1, deg, 1) }, { opacity: 1, transform: T(kx, ky, 0.92, deg * 0.9, 0.94), offset: 0.35 }, { opacity: 0, transform: T(kx, ky, 1.7, deg * 1.15, 1.5) }],
             { duration: MM.windup + 800, delay: MM.strike, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' }));
         });
-        // the ring: five arcs, one in each colour, round a thin white line
+        // the ring: five arcs, one in each colour, round a thin white line. Going round from the top: red, then the
+        // right side of the fan (blue, pink), the left side coming back up (yellow, black).
         const ringG = pin(svgEl('g', { opacity: 0 }, page));
+        const around = [0, 4, 1, 3, 2];                              // where each member's arc sits, in fifths of the ring
         MM_TEAM.forEach((c, i) => {
-          const a0 = (-90 + MM_FAN[i] - 36) * Math.PI / 180, a1 = (-90 + MM_FAN[i] + 36) * Math.PI / 180;   // each arc where its petal stood
+          const mid = -90 + around[i] * 72, a0 = (mid - 36) * Math.PI / 180, a1 = (mid + 36) * Math.PI / 180;
           svgEl('path', { d: `M${(Math.cos(a0) * 100).toFixed(2)} ${(Math.sin(a0) * 100).toFixed(2)} A100 100 0 0 1 ${(Math.cos(a1) * 100).toFixed(2)} ${(Math.sin(a1) * 100).toFixed(2)}`,
             fill: 'none', stroke: c, 'stroke-width': 8, 'vector-effect': 'non-scaling-stroke' }, ringG);
         });
