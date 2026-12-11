@@ -17,7 +17,8 @@
     dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
-    denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } }
+    denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
+    changeman: { charge: springClick, flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } }
   };
 
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -496,7 +497,7 @@
     BEATS.forEach((at, i) => {
       const strong = i % 2 === 0; // lub is stronger than dub
       for (const [width, colour, opacity] of [[strong ? 26 : 18, BIO_GLOW, 0.35], [strong ? 7 : 5, BIO_LIME, 0.95]]) {
-        const ring = svgEl('circle', { cx, cy, r: reach, stroke: colour, 'stroke-width': width, 'vector-effect': 'non-scaling-stroke' }, room);
+        const ring = svgEl('circle', { cx, cy, r: reach, stroke: colour, 'stroke-width': width }, room);
         ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
         const s0 = Math.max(bbox.width, bbox.height) / 2 / reach;
         anims.push(ring.animate([
@@ -1156,6 +1157,538 @@
   }
 
 
+  // Changeman (Axel, 2026-12-11). Click, "shake and spring": the workbench shakes in three pulses as cracks of
+  // orange light spread out from the key, the dragon's coil squeezes tighter with each one and the pearl heats up;
+  // after a held beat the spring lets go, the head leaps out over the top of the shield and settles back.
+  // The emblem's children follow the part order in keys/vector-keys.js (stroked parts draw two paths).
+  // The five members' colours (Dragon red, Griffon black, Pegasus blue, Mermaid white, Phoenix pink); the black
+  // one is drawn as a dark core with a pale halo so it reads on the dark page.
+  const CM_TEAM = [
+    { core: '#ff3b2f', glow: '#ff7a5a' }, { core: '#24242b', glow: '#d9dae2' }, { core: '#2f86ff', glow: '#7fb8ff' },
+    { core: '#ffffff', glow: '#dff3ff' }, { core: '#ff5fa8', glow: '#ff9fcb' },
+  ];
+  const CM_COIL = 6;      // fins, tail, coil body and pearl: the first six children of the emblem
+  const CM_PEARL = 5;
+  async function springClick({ rotor, face, layer }) {
+    const emblem = layer(face, 'emblem');
+    const kids = emblem ? Array.from(emblem.children) : [];
+    if (kids.length <= CM_COIL) return;
+    const coil = svgEl('g', {}), upper = svgEl('g', {});
+    emblem.insertBefore(coil, kids[0]);
+    emblem.insertBefore(upper, kids[CM_COIL]);
+    kids.slice(0, CM_COIL).forEach(k => coil.appendChild(k));
+    kids.slice(CM_COIL).forEach(k => upper.appendChild(k));
+    const pearl = kids[CM_PEARL];
+    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
+    at(coil, 120, 180); at(upper, 120, 120); at(pearl, 120, 148);
+    const overflow = face.style.overflow;
+    face.style.overflow = 'visible';
+    const page = pageLayer();
+    const box = rotor.getBoundingClientRect();
+    const [kx, ky] = [box.left + box.width / 2, box.top + box.height * 150 / 545];
+    const anims = [];
+    const PULSE = 560, PULSES = 3;
+    // the five marks light in the members' colours over the three tremors: two, two, then the last one
+    const marks = Array.from((layer(face, 'marks') || { children: [] }).children);
+    const markWave = [[0, 1], [2, 3], [4]];
+    const lightMarks = i => (markWave[i] || []).forEach(m => {
+      const mark = marks[m], c = CM_TEAM[m];
+      if (!mark) return;
+      at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 192);
+      anims.push(mark.animate([{ transform: 'scale(1)' },
+        { fill: c.glow, transform: 'scale(1.3)', offset: .4 },
+        { fill: c.core, transform: 'scale(1.1)' }], { duration: 300, fill: 'forwards' }));
+    });
+    const releaseMarks = () => marks.forEach(mark => anims.push(mark.animate([
+      { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
+      { duration: 900, easing: 'ease-out', fill: 'forwards' })));
+    try {
+      // 1. Three tremors. Each one shakes the key, squeezes the coil and lengthens the cracks.
+      const cracks = page ? earthCracks(page, kx, ky, box) : null;
+      for (let i = 0; i < PULSES; i++) {
+        const amp = 1.2 + i * 1.1;
+        anims.push(rotor.animate(Array.from({ length: 9 }, (_, k) => ({
+          transform: `translate(${(k % 2 ? 1 : -1) * amp * (1 - k / 9)}px, ${(k % 3 - 1) * amp * 0.5}px)`
+        })), { duration: 380, composite: 'add', easing: 'linear' }));
+        const squeeze = 1 - 0.1 * (i + 1);
+        anims.push(coil.animate([{ transform: `scale(1, ${1 - 0.1 * i})` }, { transform: `scale(1.03, ${squeeze})` }],
+          { duration: 260, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }));
+        anims.push(upper.animate([{ transform: `translateY(${6 * i}px)` }, { transform: `translateY(${6 * (i + 1)}px)` }],
+          { duration: 260, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }));
+        anims.push(pearl.animate([{ fill: i ? '#ffd08a' : '#fff4dc' }, { fill: ['#ffd08a', '#ffb060', '#ff8a3c'][i] }], { duration: 260, fill: 'forwards' }));
+        if (cracks) cracks.grow(i, PULSES);
+        lightMarks(i);
+        if (page) quakeDust(page, kx, ky + box.height * 0.2, box, 3 + i * 2);
+        await new Promise(r => setTimeout(r, PULSE));
+      }
+      // 2. A held beat: everything still, the cracks glow.
+      if (cracks) cracks.hold();
+      await new Promise(r => setTimeout(r, 260));
+      // 3. The spring lets go: the coil kicks up, the head leaps out past the top of the shield, then settles back.
+      const LEAP = 1100;
+      anims.push(coil.animate([{ transform: 'scale(1.03, .7)' }, { transform: 'scale(.96, 1.2)', offset: .18 }, { transform: 'scale(1.02, .94)', offset: .45 },
+        { transform: 'scale(1, 1.03)', offset: .7 }, { transform: 'scale(1, 1)' }], { duration: LEAP, easing: 'ease-out', fill: 'forwards' }));
+      anims.push(upper.animate([{ transform: 'translateY(18px)' }, { transform: 'translateY(-64px) scale(1.12)', offset: .22 },
+        { transform: 'translateY(-58px) scale(1.12)', offset: .42 }, { transform: 'translateY(6px)', offset: .72 }, { transform: 'translateY(-4px)', offset: .86 },
+        { transform: 'translateY(0)' }], { duration: LEAP, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
+      // the pearl flashes, then its warm tremor colours drain back to its own ivory
+      pearl.getAnimations().forEach(x => x.cancel());
+      anims.push(pearl.animate([{ fill: '#fff4dc' }, { fill: '#ffd08a', offset: .3 }], { duration: LEAP }));
+      // the marks flash white and the team colours drain back into the enamel as the spring lets go
+      // (the lit state is dropped and the end keyframe left out, so each mark goes back to the key's own ivory)
+      marks.forEach(mark => mark.getAnimations().forEach(x => x.cancel()));
+      marks.forEach((mark, m) => anims.push(mark.animate([{ fill: CM_TEAM[m % 5].core }, { fill: CM_TEAM[m % 5].core, offset: .6 }],
+        { duration: 900, fill: 'forwards' })));
+      releaseMarks();
+      if (page) {
+        if (cracks) cracks.release();
+        springBurst(page, kx, ky, box);
+        quakeDust(page, kx, ky, box, 8);
+        // On the small HQ key the leap is hard to see, so a big ghost of the head leaps at page scale too.
+        if (box.width < 140) leapGhost(page, upper, box, LEAP);
+      }
+      // Skip the animations cancelled above: a cancelled animation hands out a fresh `finished` promise that never
+      // settles, and waiting on it froze the key here.
+      await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
+      if (cracks) await cracks.done;
+    } finally {
+      // leave the marks exactly as the key draws them
+      marks.forEach(mark => mark.getAnimations().forEach(a => a.cancel()));
+      face.style.overflow = overflow;
+      if (page) page.remove();
+    }
+  }
+
+  // Changeman: jagged cracks of light in the five members' colours that run out from the key across the workbench (screen pixels).
+  function earthCracks(page, kx, ky, box) {
+    const reach = Math.max(140, box.width * 3.2);
+    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
+    // ten cracks, two in each member's colour, fanning out across the workbench
+    const cracks = Array.from({ length: 10 }, (_, n) => {
+      const team = CM_TEAM[n % 5];
+      const a = (n / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+      let x = kx, y = ky + box.height * 0.25, d = `M${x.toFixed(1)} ${y.toFixed(1)}`, dir = a;
+      const steps = 9, len = reach * (0.7 + Math.random() * 0.4) / steps;
+      for (let s = 0; s < steps; s++) {
+        dir += (Math.random() - 0.5) * 0.9;
+        x += Math.cos(dir) * len; y += Math.sin(dir) * len;
+        d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+      }
+      const glow = svgEl('path', { d, stroke: team.glow, 'stroke-width': 6, opacity: .3 }, g);
+      const core = svgEl('path', { d, stroke: team.core, 'stroke-width': 2.4 }, g);
+      const L = core.getTotalLength();
+      for (const p of [glow, core]) { p.style.strokeDasharray = L; p.style.strokeDashoffset = L; }
+      return { glow, core, L };
+    });
+    let done = Promise.resolve();
+    return {
+      grow(i, of) {
+        for (const c of cracks) for (const p of [c.glow, c.core]) {
+          p.animate([{ strokeDashoffset: c.L * (1 - i / of) }, { strokeDashoffset: c.L * (1 - (i + 1) / of) }],
+            { duration: 300, easing: 'ease-out', fill: 'forwards' });
+        }
+      },
+      hold() {
+        g.animate([{ opacity: 1 }, { opacity: .6 }, { opacity: 1 }], { duration: 260 });
+      },
+      release() {
+        done = g.animate([{ opacity: 1 }, { opacity: 1, offset: .12 }, { opacity: 0 }],
+          { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => g.remove(), () => g.remove());
+      },
+      get done() { return done; },
+    };
+  }
+
+  // Changeman: grit jumps off the workbench with each tremor (screen pixels).
+  function quakeDust(page, kx, ky, box, count) {
+    for (let i = 0; i < count; i++) {
+      const x = kx + (Math.random() - 0.5) * box.width * 2.4, y = ky + (Math.random() - 0.3) * box.width * 0.6;
+      const r = 1.2 + Math.random() * 2.2;
+      const p = svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: Math.random() < 0.5 ? '#c9a27a' : '#ffb070' }, page);
+      const up = 14 + Math.random() * 30, side = (Math.random() - 0.5) * 24;
+      p.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${side * 0.6}px, ${-up}px)`, opacity: 1, offset: .45 },
+        { transform: `translate(${side}px, ${up * 0.3}px)`, opacity: 0 }], { duration: 520 + Math.random() * 260, easing: 'ease-out', fill: 'forwards' })
+        .finished.then(() => p.remove(), () => p.remove());
+    }
+  }
+
+  // Changeman: as the spring lets go, a ring of force and a plume of light go up from the key (screen pixels).
+  function springBurst(page, kx, ky, box) {
+    const R = Math.max(60, box.width * 1.6);
+    const ring = svgEl('ellipse', { cx: kx, cy: ky + box.height * 0.2, rx: R, ry: R * 0.35, fill: 'none', stroke: '#ffb070', 'stroke-width': 4 }, page);
+    ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+    ring.animate([{ transform: 'scale(.15)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 620, easing: 'ease-out', fill: 'forwards' })
+      .finished.then(() => ring.remove(), () => ring.remove());
+    const h = Math.max(120, box.height * 0.9), w = Math.max(18, box.width * 0.35);
+    const plume = svgEl('path', { d: `M${kx - w} ${ky} Q${kx} ${ky - h * 1.2} ${kx + w} ${ky} Z`, fill: '#ffd08a', opacity: 0 }, page);
+    plume.animate([{ opacity: 0 }, { opacity: .55, offset: .2 }, { opacity: 0 }], { duration: 560, easing: 'ease-out', fill: 'forwards' })
+      .finished.then(() => plume.remove(), () => plume.remove());
+  }
+
+  // Changeman: a large copy of the dragon's head and neck leaps up from the small key (screen pixels).
+  function leapGhost(page, upper, box, duration) {
+    const s0 = box.width / 240, s1 = Math.max(s0 * 2.4, 0.55);
+    const cx = box.left + box.width / 2, cy = box.top + box.height * 120 / 545;
+    const holder = svgEl('g', {}, page);
+    const ghost = upper.cloneNode(true);
+    ghost.removeAttribute('style');
+    ghost.setAttribute('transform', 'translate(-120 -120)');
+    holder.appendChild(ghost);
+    const lift = Math.max(50, box.height * 0.5);
+    holder.animate([
+      { transform: `translate(${cx}px, ${cy}px) scale(${s0})`, opacity: 0 },
+      { transform: `translate(${cx}px, ${cy - lift}px) scale(${s1})`, opacity: .9, offset: .25 },
+      { transform: `translate(${cx}px, ${cy - lift * 0.9}px) scale(${s1})`, opacity: .8, offset: .45 },
+      { transform: `translate(${cx}px, ${cy}px) scale(${s0})`, opacity: 0 }
+    ], { duration, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).finished.then(() => holder.remove(), () => holder.remove());
+  }
+
+  // Changeman flight: a dragon of light carries the shoulder joint, its body weaving behind the part and its
+  // head out in front, with the other four members as an escort of coloured lights (stage pixels).
+  function dragonCarry({ overlay, pieces, stage }) {
+    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const SEGS = 14;
+    const dragons = pieces.map(piece => {
+      // the dragon is drawn smaller than the part so it reads as carrying it, not swallowing it
+      const w = Math.max(9, piece.getBoundingClientRect().width * 0.6);
+      // wide and faint instead of blurred: a blur redrawn every frame lags phones
+      const glow = svgEl('path', { stroke: '#ff9a6a', 'stroke-width': w * 0.75, opacity: .22 }, group);
+      const body = Array.from({ length: SEGS }, (_, k) => svgEl('path', { stroke: k % 2 ? '#f18d70' : '#ffb38f', 'stroke-width': Math.max(2, w * 0.34 * (1 - k / SEGS)) }, group));
+      const fins = svgEl('path', { fill: '#c4593e', stroke: 'none' }, group);
+      const head = svgEl('g', {}, group);
+      svgEl('path', { d: 'M-8 -7 Q4 -10 14 -4 L20 -1 L13 1 L19 4 L12 6 Q2 10 -8 7 Z', fill: '#ffb38f', stroke: '#7a2c18', 'stroke-width': 1.2 }, head);
+      svgEl('path', { d: 'M-4 -6 Q-12 -14 -20 -14 Q-10 -10 -2 -3 Z M2 -8 Q-4 -18 -12 -20 Q-4 -12 4 -6 Z', fill: '#c4593e' }, head);
+      svgEl('circle', { cx: 4, cy: -3, r: 1.8, fill: '#2b1408' }, head);
+      svgEl('path', { d: 'M18 -2 Q26 -8 24 -16', stroke: '#ffe3c8', 'stroke-width': 1, fill: 'none' }, head);
+      // the other four members fly as an escort of coloured lights, weaving round the dragon
+      const escort = CM_TEAM.slice(1).map((c, k) => {
+        const tail = svgEl('path', { stroke: c.glow, 'stroke-width': Math.max(2, w * 0.14), opacity: .7 }, group);
+        const halo = svgEl('circle', { r: Math.max(4, w * 0.22), fill: c.glow, opacity: .35 }, group);
+        const dot = svgEl('circle', { r: Math.max(2.5, w * 0.12), fill: c.core, stroke: c.glow, 'stroke-width': 1.2 }, group);
+        return { tail, halo, dot, lag: 3 + k * 2, phase: k * Math.PI / 2 };
+      });
+      return { piece, w, history: [], glow, body, fins, head, escort };
+    });
+    const start = performance.now();
+    let raf = 0, alive = true;
+    (function frame(now) {
+      if (!alive) return;
+      const o = stage.getBoundingClientRect(), t = ((now || start) - start) / 1000;
+      for (const d of dragons) {
+        const r = d.piece.getBoundingClientRect();
+        d.history.unshift({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 });
+        if (d.history.length > 28) d.history.pop();
+        const h = d.history;
+        if (h.length < 3) continue;
+        // the body weaves: each point is pushed sideways by a wave that travels back along it
+        const pts = h.map((p, i) => {
+          const a = h[Math.min(i + 1, h.length - 1)], b = h[Math.max(i - 1, 0)];
+          const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+          const wave = Math.sin(t * 9 - i * 0.55) * d.w * 0.55 * Math.min(1, i / 4);
+          return { x: p.x - dy / l * wave, y: p.y + dx / l * wave, nx: -dy / l, ny: dx / l };
+        });
+        const line = q => 'M' + q.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L');
+        d.glow.setAttribute('d', line(pts));
+        const per = Math.max(2, Math.floor(pts.length / SEGS));
+        d.body.forEach((seg, k) => seg.setAttribute('d', pts.length > k * per + 1 ? line(pts.slice(k * per, k * per + per + 1)) : ''));
+        let f = '';
+        for (let i = 3; i < pts.length - 1; i += 4) {
+          const p = pts[i], s = d.w * 0.22 * (1 - i / pts.length);
+          f += `M${(p.x + p.nx * s * 0.6).toFixed(1)} ${(p.y + p.ny * s * 0.6).toFixed(1)} L${(p.x + p.nx * s * 2.2).toFixed(1)} ${(p.y + p.ny * s * 2.2).toFixed(1)} L${(pts[i + 1].x + p.nx * s * 0.6).toFixed(1)} ${(pts[i + 1].y + p.ny * s * 0.6).toFixed(1)} Z `;
+        }
+        d.fins.setAttribute('d', f);
+        for (const e of d.escort) {
+          const trail = [];
+          for (let j = 0; j < 6 && e.lag + j < pts.length; j++) {
+            const p = pts[e.lag + j], s = Math.sin(t * 6 + e.phase - j * 0.4) * d.w * 1.1, c = Math.cos(t * 6 + e.phase - j * 0.4) * d.w * 0.4;
+            trail.push({ x: p.x + p.nx * s - p.ny * c, y: p.y + p.ny * s + p.nx * c });
+          }
+          if (!trail.length) continue;
+          e.tail.setAttribute('d', 'M' + trail.map(q => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' L'));
+          for (const n of [e.halo, e.dot]) { n.setAttribute('cx', trail[0].x.toFixed(1)); n.setAttribute('cy', trail[0].y.toFixed(1)); }
+        }
+        // the head rides just ahead of the part, facing the way it flies
+        const a = h[0], b = h[Math.min(4, h.length - 1)];
+        const ang = Math.atan2(a.y - b.y, a.x - b.x), sc = Math.max(0.6, d.w / 30);
+        d.head.setAttribute('transform', `translate(${(a.x + Math.cos(ang) * d.w * 0.55).toFixed(1)} ${(a.y + Math.sin(ang) * d.w * 0.55).toFixed(1)}) rotate(${(ang * 180 / Math.PI).toFixed(1)}) scale(${sc.toFixed(2)})`);
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished
+        .then(() => group.remove(), () => group.remove());
+    };
+  }
+
+  // Changeman landing: the dragon of light coils once round the shoulder joint and roars. Rings of force cross the
+  // whole bay and the bay jolts (robot units).
+  function dragonRoar({ robot, bbox }) {
+    const { bay, vb } = bayBox(robot);
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    const reach = Math.max(40, Math.max(bbox.width, bbox.height) * 0.9);
+    const anims = [];
+    const back = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.insertBefore(back, robot);
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' }, bay);
+    const centred = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${cx}px ${cy}px`; return node; };
+
+    // warm wash behind the robot
+    const wash = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#ff8a4a' }, back);
+    anims.push(wash.animate([{ opacity: 0 }, { opacity: .32, offset: .2 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }));
+
+    // the coil: a spiral of light drawn round the part, then fading
+    let d = '';
+    for (let i = 0; i <= 60; i++) {
+      const a = -Math.PI / 2 + i / 60 * Math.PI * 2.6, r = reach * (1.25 - i / 60 * 0.55);
+      d += (i ? ' L' : 'M') + (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r * 0.8).toFixed(1);
+    }
+    for (const [stroke, width, op] of [['#ff9a6a', 10, .3], ['#ffd2b8', 3.5, 1]]) {
+      const coil = svgEl('path', { d, stroke, 'stroke-width': width, opacity: op }, front);
+      const L = coil.getTotalLength();
+      coil.style.strokeDasharray = L;
+      anims.push(coil.animate([{ strokeDashoffset: L, opacity: op }, { strokeDashoffset: 0, opacity: op, offset: .45 }, { strokeDashoffset: -L * 0.4, opacity: 0 }],
+        { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' }));
+    }
+
+    // the roar: three rings that cross the whole bay, wobbling as they go
+    const span = Math.hypot(vb.width, vb.height);
+    for (let k = 0; k < 3; k++) {
+      let rd = '';
+      for (let i = 0; i <= 40; i++) {
+        const a = i / 40 * Math.PI * 2, r = reach * 0.6 * (1 + Math.sin(a * 8 + k) * 0.06);
+        rd += (i ? ' L' : 'M') + (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r).toFixed(1);
+      }
+      const ring = centred(svgEl('path', { d: rd + ' Z', stroke: k ? '#ffb38f' : '#fff0e0', 'stroke-width': 5 - k }, back));
+      anims.push(ring.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(.6)', opacity: .95, offset: .1 }, { transform: `scale(${span / (reach * 0.6)})`, opacity: 0 }],
+        { duration: 1200, delay: 380 + k * 170, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
+    }
+
+    // the bay jolts with the roar
+    const jolt = [[0, 0], [-4, 2], [4, -2], [-3, 1], [3, -1], [-1, 0], [0, 0]];
+    anims.push(bay.animate(jolt.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 460, delay: 380, easing: 'linear' }));
+    // the other four beasts answer from the bay's corners, circle the whole robot with the dragon, then dive into the
+    // part and it fires a five-colour pillar the height of the bay
+    beastsFinish(back, front, bay, vb, bbox, anims);
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => { back.remove(); front.remove(); });
+  }
+
+  // Changeman's five beasts as simple outlines of light in a 64-unit box centred on 0,0, in team order:
+  // dragon, griffin, pegasus, mermaid, phoenix. CM_BEASTS is each body; CM_LIMBS are the parts that move on their own.
+  const CM_BEASTS = [
+    "M-30 16 Q-22 0 -12 8 Q-2 16 6 6 Q12 -4 16 -10 M16 -10 Q20 -16 26 -14 L32 -10 L26 -8 L30 -4 L22 -4 Q18 -4 16 -10 M22 -14 Q20 -22 14 -24 M25 -13 Q26 -22 22 -27 M-12 8 L-14 0 L-8 4 M2 12 L2 4 L7 8",
+    "M-20 14 Q-22 2 -10 0 L8 -2 Q14 -2 14 6 L13 14 M-16 14 L-16 24 M-9 13 L-9 24 M7 14 L8 24 M12 12 L15 23 M8 -2 Q8 -12 14 -16 Q22 -20 26 -14 Q30 -10 26 -6 L24 -9 Q22 -6 18 -6 Q14 -4 14 0 M20 -14 L21 -14 M-20 6 Q-30 4 -28 -6 Q-27 -10 -24 -9",
+    "M-18 6 Q-18 -4 -8 -4 L8 -4 Q16 -4 16 4 Q14 10 6 10 L-10 10 Q-18 10 -18 6 M10 -4 Q12 -16 18 -22 L28 -16 L26 -12 L18 -14 Q16 -6 16 0 M18 -22 L16 -28 M-18 4 Q-28 6 -28 16",
+    "M0 -28 Q6 -28 6 -22 Q6 -16 0 -16 Q-6 -16 -6 -22 Q-6 -28 0 -28 Z M-6 -24 Q-12 -14 -8 -6 M6 -24 Q12 -16 9 -10 M-5 -14 Q-7 -2 -3 6 M5 -14 Q7 -2 3 6 M-3 6 Q-6 16 4 21 Q12 24 18 18 M3 6 Q2 13 8 16 Q13 17 18 18",
+    "M0 -12 Q5 -2 0 8 Q-5 -2 0 -12 Z M0 -12 Q2 -20 6 -20 L11 -18 L5 -16 M2 -20 Q-2 -26 -6 -26 M4 -20 Q2 -28 -2 -31 M0 8 Q-10 14 -12 24 Q-14 30 -8 30 M0 8 Q-1 20 2 32 M0 8 Q10 14 12 24 Q14 30 8 30"
+  ];
+
+  // Changeman finish (Axel, 2026-12-11: the first gather was too weak; he picked a bay-sized ring + the pillar).
+  // As the dragon roars, the griffin, pegasus, mermaid and phoenix draw themselves in the bay's four corners. They
+  // glide onto a ring round the whole robot, where the dragon joins them, and the ring turns a quarter. Then all five
+  // dive into the part, it fires a pillar of light in the five colours from floor to ceiling, a shockwave crosses the
+  // bay and runs along the floor, and the bay jolts (robot units, about 5.9 s from contact).
+  // Moving parts, in the same 64-unit box: d, the pivot it moves round, and how (flap folds a wing down, swish turns a
+  // tail, gallop swings legs, sway rocks the whole dragon). ms is one beat; they alternate there and back.
+  const CM_LIMBS = [
+    [{ sway: 6, at: [0, 4], ms: 300 }],
+    [{ d: "M-2 -1 Q-14 -14 -8 -30 Q-2 -22 4 -26 Q2 -18 8 -18 Q4 -10 6 -2", at: [2, -1], flap: .3, ms: 170 }],
+    [{ d: "M-6 -4 Q-14 -26 4 -30 Q0 -20 10 -22 Q4 -12 2 -4", at: [-2, -4], flap: .3, ms: 190 },
+     { d: "M-14 10 L-16 24 M-8 10 L-6 24 M6 10 L3 24 M12 8 L17 22", at: [0, 10], gallop: 16, ms: 140 }],
+    [{ d: "M18 18 Q22 10 30 10 Q24 16 24 20 Q26 26 32 28 Q22 28 18 18", at: [18, 18], swish: 22, ms: 230 }],
+    [{ d: "M-3 -6 Q-12 -22 -28 -26 Q-22 -20 -24 -16 Q-18 -16 -20 -10 Q-12 -10 -2 0 M3 -6 Q12 -22 28 -26 Q22 -20 24 -16 Q18 -16 20 -10 Q12 -10 2 0", at: [0, -4], flap: .35, ms: 160 }],
+  ];
+  // Timing in ms from contact. Entrances start at `corners`; the beasts leave the ring one by one as comets and the
+  // last one (the dragon) lands at `hit`, which fires the pillar.
+  const CM_FIN = { corners: 380, glide: 2100, orbit: 2700, hit: 4700, gap: 190, comet: 560, fold: 180, end: 5900 };
+  // Draws one beast (body plus moving parts) as a line of light with a wide faint glow; returns the moving groups.
+  function drawBeast(parent, k, ink, haze, width) {
+    const out = [];
+    const ln = (d, g) => { svgEl('path', { d, stroke: haze, 'stroke-width': width * 2.5, opacity: .4 }, g); svgEl('path', { d, stroke: ink, 'stroke-width': width }, g); };
+    ln(CM_BEASTS[k], parent);
+    for (const limb of CM_LIMBS[k]) {
+      if (limb.sway) { out.push({ limb, g: parent }); continue; }
+      const g = svgEl('g', {}, parent);
+      g.style.transformOrigin = `${limb.at[0]}px ${limb.at[1]}px`;
+      ln(limb.d, g);
+      out.push({ limb, g });
+    }
+    return out;
+  }
+  function beastsFinish(back, front, bay, vb, bbox, anims) {
+    const T = CM_FIN, team = CM_TEAM;
+    const ink = k => k === 1 ? '#d9dae2' : team[k].core;        // black reads as silver light on the dark bay
+    const haze = k => k === 1 ? '#8a8aa6' : team[k].glow;
+    // where the beasts dive: one point per shoulder when the part is a left-right pair
+    const pair = bbox.width > bbox.height * 2;
+    const targets = pair
+      ? [[bbox.x + bbox.height / 2, bbox.y + bbox.height / 2], [bbox.x + bbox.width - bbox.height / 2, bbox.y + bbox.height / 2]]
+      : [[bbox.x + bbox.width / 2, bbox.y + bbox.height / 2]];
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    // the ring circles the whole robot, not the part
+    const rcx = 200, rcy = 290, R = Math.min(vb.width * 0.42, 190, vb.width / 2 - 50), RY = Math.min(R * 1.2, rcy - vb.y - 30);
+    const corner = [null, [.17, .13], [.83, .13], [.17, .86], [.83, .86]];
+    const big = vb.width * 0.23 / 64, mid = Math.min(big * 0.8, R * 0.5 / 64);
+    const SPIN = 0.32;                                          // ring turns per second
+    const angle = (k, t) => -Math.PI / 2 + k * Math.PI * 2 / 5 + Math.max(0, t - T.orbit) / 1000 * SPIN * Math.PI * 2;
+    const onRing = (k, t) => { const a = angle(k, t); return [rcx + Math.cos(a) * R, rcy + Math.sin(a) * RY]; };
+    const arrive = k => T.hit - k * T.gap;                      // phoenix first, dragon last
+    const depart = k => arrive(k) - T.comet;
+    const floorY = vb.y + vb.height * 0.955;
+    const lerp = (a, b, u) => a + (b - a) * u, ease = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    const bez = (p0, p1, p2, u) => [lerp(lerp(p0[0], p1[0], u), lerp(p1[0], p2[0], u), u), lerp(lerp(p0[1], p1[1], u), lerp(p1[1], p2[1], u), u)];
+
+    // the ring itself: a faint line of light that the beasts ride, gone once the last one has left it
+    const ringLine = svgEl('ellipse', { cx: rcx, cy: rcy, rx: R, ry: RY, stroke: '#fff0e0', 'stroke-width': 2.5, fill: 'none', 'stroke-dasharray': '3 9' }, front);
+    anims.push(ringLine.animate([{ opacity: 0, strokeDashoffset: 0 }, { opacity: 0, offset: .01 }, { opacity: .55, strokeDashoffset: -60, offset: .35 },
+      { opacity: .55, strokeDashoffset: -170, offset: .85 }, { opacity: 0, strokeDashoffset: -200 }],
+      { duration: depart(0) + 120 - T.glide, delay: T.glide, easing: 'linear', fill: 'both' }));
+
+    const span = T.end - T.corners, STEP = 40;
+    team.forEach((c, k) => {
+      // beasts on the right-hand side face left, towards the robot (the phoenix is drawn facing front)
+      const flip = k === 0 || k === 4 ? 1 : (corner[k][0] > .5 ? -1 : 1);
+      const home = corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : onRing(0, T.orbit);
+      const size = k ? mid : mid * 1.35;                        // the dragon leads, so it rides bigger
+      const dive = targets[k % targets.length];
+      const enter = T.corners + Math.max(0, k - 1) * 260, ENTER = 900;
+      // each beast's own way in
+      const entrance = u => {
+        if (k === 1) return { p: bez([home[0] - 40, vb.y - 70], [home[0] - 80, home[1] + 40], home, ease(u)), s: big, r: lerp(-30, 0, u) };   // griffin swoops down
+        if (k === 2) return { p: [lerp(vb.x + vb.width + 60, home[0], 1 - Math.pow(1 - u, 2)), home[1] - Math.abs(Math.sin(u * Math.PI * 3)) * 8], s: big, r: 0 };  // pegasus gallops in
+        if (k === 3) return { p: bez([home[0] + 30, floorY + 60], [home[0] + 10, home[1] - 110], home, u), s: big, r: lerp(-40, 0, u) };  // mermaid leaps up
+        if (k === 4) return { p: home, s: big * (u < .5 ? lerp(.15, 1.25, u / .5) : lerp(1.25, 1, (u - .5) / .5)), r: 0 };           // phoenix bursts out
+        return { p: bez([cx, cy], [cx, home[1] - 30], home, ease(u)), s: lerp(size * .3, size, u), r: 0 };                          // dragon rises off the part
+      };
+      const state = t => {
+        const t0 = k ? enter : T.glide, t1 = k ? enter + ENTER : T.orbit;
+        if (t < t0) return { ...entrance(0), o: 0 };
+        if (t < t1) { const u = (t - t0) / (t1 - t0); return { ...entrance(u), o: Math.min(1, u * 4) }; }
+        if (t >= depart(k) + T.fold) return { p: dive, s: .01, r: 0, o: 0 };
+        const bob = Math.sin((t - T.corners) / 700 * Math.PI * 2 + k) * 3;
+        if (k && t < T.glide) return { p: [home[0], home[1] + bob], s: big, r: 0, o: 1 };
+        if (k && t < T.orbit) {                                  // glide from the corner onto the ring
+          const u = ease((t - T.glide) / (T.orbit - T.glide)), q = onRing(k, T.orbit);
+          return { p: [lerp(home[0], q[0], u), lerp(home[1], q[1], u) + bob], s: lerp(big, size, u), r: 0, o: 1 };
+        }
+        const a = angle(k, t), q = onRing(k, t);
+        const ride = { p: [q[0], q[1] + bob], s: size, r: Math.cos(a) * 12, o: 1 };   // leans into the turn
+        if (t < depart(k)) return ride;
+        const u = (t - depart(k)) / T.fold;                            // folds into its comet
+        return { p: [lerp(ride.p[0], dive[0], u * .2), lerp(ride.p[1], dive[1], u * .2)], s: size * lerp(1.1, .25, u), r: ride.r, o: 1 - u };
+      };
+      const frames = [];
+      const times = [];
+      for (let t = T.corners; t < T.end; t += STEP) times.push(t);
+      for (const t of [enter, enter + ENTER, T.glide, T.orbit, depart(k), depart(k) + T.fold, T.end]) times.push(t);
+      [...new Set(times.map(t => Math.round(t)))].filter(t => t >= T.corners && t <= T.end).sort((a, b) => a - b).forEach(t => {
+        const { p, s, r, o } = state(t);
+        frames.push({ offset: (t - T.corners) / span, opacity: +o.toFixed(3),
+          transform: `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${(s * flip).toFixed(3)}, ${s.toFixed(3)})` });
+      });
+      const beast = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, front);
+      beast.style.transformBox = 'view-box'; beast.style.transformOrigin = '0px 0px'; beast.style.opacity = 0;
+      const body = svgEl('g', {}, beast);
+      anims.push(beast.animate(frames, { duration: span, delay: T.corners, easing: 'linear', fill: 'both' }));
+      // wings beat, legs gallop, the tail swishes and the dragon sways, for as long as the beast is out
+      const live = depart(k) + T.fold - T.corners;
+      for (const { limb, g } of drawBeast(body, k, ink(k), haze(k), 3.6)) {
+        const target = limb.sway ? body : g;
+        if (limb.sway) target.style.transformOrigin = `${limb.at[0]}px ${limb.at[1]}px`;
+        const pose = limb.flap ? [`scale(1, 1)`, `scale(1, ${limb.flap})`]
+          : limb.gallop ? [`skewX(${limb.gallop}deg)`, `skewX(${-limb.gallop}deg)`]
+          : [`rotate(${-(limb.swish || limb.sway)}deg)`, `rotate(${limb.swish || limb.sway}deg)`];
+        anims.push(target.animate(pose.map(transform => ({ transform })),
+          { duration: limb.ms, delay: T.corners, iterations: Math.max(2, Math.ceil(live / limb.ms)), direction: 'alternate', easing: 'ease-in-out' }));
+      }
+      // the phoenix bursts out of a flame; the mermaid's leap splashes the floor
+      if (k === 4) {
+        const flame = svgEl('g', {}, back);
+        flame.style.transformBox = 'view-box'; flame.style.transformOrigin = `${home[0]}px ${home[1] + 12}px`;
+        for (const r of [-38, 0, 38]) svgEl('path', { d: `M${home[0]} ${home[1] + 12} q-12 -22 0 -52 q12 30 0 52 Z`, fill: r ? haze(4) : '#ffb060', opacity: .85, transform: `rotate(${r} ${home[0]} ${home[1] + 12})` }, flame);
+        anims.push(flame.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: .9, offset: .3 }, { transform: 'scale(1.5)', opacity: 0 }],
+          { duration: 900, delay: enter - 80, easing: 'ease-out', fill: 'both' }));
+      }
+      if (k === 3) {
+        const splash = svgEl('ellipse', { cx: home[0] + 30, cy: floorY, rx: 14, ry: 3, stroke: ink(3), 'stroke-width': 2.5, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
+        splash.style.transformBox = 'view-box'; splash.style.transformOrigin = `${home[0] + 30}px ${floorY}px`;
+        anims.push(splash.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.2)', opacity: .9, offset: .05 }, { transform: 'scale(4, 2)', opacity: 0 }],
+          { duration: 900, delay: enter, easing: 'ease-out', fill: 'both' }));
+      }
+      // the comet: a bright head with a streak of the beast's colour, from where it left the ring to the part
+      const from = state(depart(k)).p, A = arrive(k);
+      const streak = svgEl('path', { d: `M${from[0].toFixed(1)} ${from[1].toFixed(1)} L${dive[0].toFixed(1)} ${dive[1].toFixed(1)}`, stroke: ink(k), 'stroke-width': 5, opacity: 0 }, front);
+      const SL = Math.hypot(dive[0] - from[0], dive[1] - from[1]) + 1;
+      streak.style.strokeDasharray = `${SL} ${SL}`;
+      // the streak is drawn exactly as far as the comet has got (same keyframes as the comet below), then pulls in after it
+      anims.push(streak.animate([{ strokeDashoffset: SL, opacity: 0 }, { strokeDashoffset: SL * .92, opacity: .95, offset: .2 },
+        { strokeDashoffset: SL * .4, opacity: .9, offset: .7 }, { strokeDashoffset: 0, opacity: .9 }],
+        { duration: T.comet, delay: depart(k) + 100, easing: 'ease-in', fill: 'backwards' }));
+      anims.push(streak.animate([{ strokeDashoffset: 0, opacity: .9 }, { strokeDashoffset: -SL, opacity: .2 }],
+        { duration: 320, delay: A + 100, easing: 'ease-out', fill: 'forwards' }));
+      const comet = svgEl('g', {}, front);
+      comet.style.transformBox = 'view-box'; comet.style.transformOrigin = '0px 0px';
+      svgEl('circle', { r: 13, fill: haze(k), opacity: .45 }, comet);
+      svgEl('circle', { r: 6, fill: ink(k) }, comet);
+      svgEl('circle', { r: 2.2, fill: '#ffffff' }, comet);
+      const cp = u => `translate(${lerp(from[0], dive[0], u).toFixed(1)}px, ${lerp(from[1], dive[1], u).toFixed(1)}px)`;
+      anims.push(comet.animate([{ transform: cp(0) + ' scale(.6)', opacity: 0 }, { transform: cp(.08) + ' scale(1.2)', opacity: 1, offset: .2 },
+        { transform: cp(.6) + ' scale(1)', opacity: 1, offset: .7 }, { transform: cp(1) + ' scale(.7)', opacity: 1 }],
+        { duration: T.comet, delay: depart(k) + 100, easing: 'ease-in', fill: 'both' }));
+      anims.push(comet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, delay: A + 100, fill: 'forwards' }));
+      // ...and it flashes into its beast as it hits
+      const ghost = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, front);
+      ghost.style.transformBox = 'view-box'; ghost.style.transformOrigin = '0px 0px'; ghost.style.opacity = 0;
+      drawBeast(ghost, k, ink(k), haze(k), 3);
+      const gp = (s, o) => ({ transform: `translate(${dive[0].toFixed(1)}px, ${(dive[1] - 6).toFixed(1)}px) scale(${(s * flip).toFixed(3)}, ${s.toFixed(3)})`, opacity: o });
+      anims.push(ghost.animate([gp(size * .5, 0), { ...gp(size * 1.45, 1), offset: .2 }, gp(size * 1.9, 0)],
+        { duration: 700, delay: A + 50, easing: 'ease-out', fill: 'both' }));
+    });
+
+    // the pillar: five colour bands side by side with a white core, from floor to ceiling, behind the robot
+    const pw = Math.max(60, Math.min(vb.width * 0.26, 130));
+    const pillar = svgEl('g', {}, back);
+    pillar.style.transformBox = 'view-box'; pillar.style.transformOrigin = `${cx}px ${floorY}px`;
+    team.forEach((c, k) => svgEl('rect', { x: cx - pw / 2 + k * pw / 5, y: vb.y, width: pw / 5 + .5, height: vb.height, fill: haze(k), opacity: [.45, .75, 1, .75, .45][k] }, pillar));
+    // soft white edges so the beam reads as light, not stripes
+    for (const side of [-1, 1]) svgEl('rect', { x: cx + side * pw / 2 - (side < 0 ? 0 : pw * .06), y: vb.y, width: pw * .06, height: vb.height, fill: '#fffaf2', opacity: .35 }, pillar);
+    svgEl('rect', { x: cx - pw * .12, y: vb.y, width: pw * .24, height: vb.height, fill: '#fffaf2' }, pillar);
+    anims.push(pillar.animate([
+      { transform: 'scale(.5, 0)', opacity: 0 }, { transform: 'scale(.7, 1)', opacity: .9, offset: .1 }, { transform: 'scale(1.15, 1)', opacity: .9, offset: .2 },
+      { transform: 'scale(1, 1)', opacity: .75, offset: .55 }, { transform: 'scale(.2, 1)', opacity: 0 }
+    ], { duration: 1100, delay: T.hit, easing: 'ease-out', fill: 'both' }));
+    // a thin bright core in front, so the beam also reads through the robot
+    const core = svgEl('rect', { x: cx - 3, y: vb.y, width: 6, height: vb.height, fill: '#ffffff' }, front);
+    core.style.transformBox = 'view-box'; core.style.transformOrigin = `${cx}px ${cy}px`;
+    anims.push(core.animate([{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: .8, offset: .15 }, { transform: 'scaleX(.3)', opacity: 0 }],
+      { duration: 800, delay: T.hit, easing: 'ease-out', fill: 'both' }));
+    // white flash at each shoulder as the beasts hit
+    targets.forEach(([x, y]) => {
+      const flash = svgEl('circle', { cx: x, cy: y, r: Math.max(14, bbox.height * 1.4), fill: '#fffaf2' }, front);
+      flash.style.transformBox = 'view-box'; flash.style.transformOrigin = `${x}px ${y}px`;
+      anims.push(flash.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1)', opacity: .95, offset: .2 }, { transform: 'scale(1.5)', opacity: 0 }],
+        { duration: 500, delay: T.hit - 40, easing: 'ease-out', fill: 'both' }));
+    });
+    // the shockwave: a five-colour ring from the part out past the bay's walls, and a wave along the floor both ways
+    const reachOut = Math.hypot(vb.width, vb.height);
+    team.forEach((c, k) => {
+      const ring = svgEl('circle', { cx, cy, r: 20, stroke: ink(k), 'stroke-width': 5, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
+      ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
+      anims.push(ring.animate([{ transform: 'scale(1)', opacity: 0 }, { transform: 'scale(1.2)', opacity: .95, offset: .03 }, { transform: `scale(${(reachOut / 20).toFixed(1)})`, opacity: 0 }],
+        { duration: 1000, delay: T.hit + k * 45, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
+    });
+    const floor = svgEl('ellipse', { cx, cy: floorY, rx: 20, ry: 4, stroke: '#fff0e0', 'stroke-width': 4, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
+    floor.style.transformBox = 'view-box'; floor.style.transformOrigin = `${cx}px ${floorY}px`;
+    anims.push(floor.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.1)', opacity: .9, offset: .03 }, { transform: `scale(${(vb.width / 30).toFixed(1)}, 2.2)`, opacity: 0 }],
+      { duration: 900, delay: T.hit + 60, easing: 'ease-out', fill: 'both' }));
+    // the bay lights up white for a beat, then jolts harder than the roar
+    const white = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#fff6ec' }, back);
+    anims.push(white.animate([{ opacity: 0 }, { opacity: .4, offset: .15 }, { opacity: 0 }], { duration: 700, delay: T.hit, easing: 'ease-out', fill: 'both' }));
+    const jolt = [[0, 0], [-6, 3], [6, -3], [-4, 2], [4, -1], [-2, 1], [0, 0]];
+    anims.push(bay.animate(jolt.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 520, delay: T.hit, easing: 'linear' }));
+  }
+
   // Goggle-V's click takes its time: a ribbon routine shouldn't be rushed.
   const GV_SLOW = 1.7;
   // Goggle-V: the five member colours, used by the ribbons and the confetti.
@@ -1339,8 +1872,8 @@
     const lensesBig = 'M50 66 L112 110 Q108 136 90 137 L57 129 Q43 125 40 110 L35 79 Z M190 66 L128 110 Q132 136 150 137 L183 129 Q197 125 200 110 L205 79 Z';
     const visorG = svgEl('g', { transform: `translate(${vcx - 120 * scale * 0.94} ${visorY - 100 * scale * 0.5}) scale(${scale * 0.94} ${scale * 0.5})` }, room);
     svgEl('path', { d: lensesBig, fill: AQUA, opacity: 0.32 }, visorG);
-    svgEl('path', { d: lensesBig, fill: 'none', stroke: '#e9ffff', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }, visorG);
-    svgEl('path', { d: 'M106 112 Q120 101 134 112 M35 86 L5 74 M205 86 L235 74', fill: 'none', stroke: '#e9ffff', 'stroke-width': 4, 'vector-effect': 'non-scaling-stroke' }, visorG);
+    svgEl('path', { d: lensesBig, fill: 'none', stroke: '#e9ffff', 'stroke-width': 3 }, visorG);
+    svgEl('path', { d: 'M106 112 Q120 101 134 112 M35 86 L5 74 M205 86 L235 74', fill: 'none', stroke: '#e9ffff', 'stroke-width': 4 }, visorG);
     const visorWrap = svgEl('g', {}, room); visorWrap.appendChild(visorG);
     visorWrap.style.transformBox = 'view-box'; visorWrap.style.transformOrigin = `${vcx}px ${visorY}px`;
     anims.push(visorWrap.animate([

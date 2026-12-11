@@ -128,15 +128,41 @@
     changeman: {
       base: '#284F80', accent: '#F18D70', marks: 5,
       frame: 'M14 22 Q120 2 226 22 V140 Q226 212 120 256 Q14 212 14 140 Z',
-      // Eastern dragon head in profile: swept horn, mane spikes, open jaw.
+      // Eastern dragon resting in a coil at the base, guarding a pearl, head raised.
       parts: [
-        ['M72 170 Q62 134 84 112 L64 100 L92 98 L80 76 L106 90 L104 64 L124 84 L134 82 L104 46 L146 80 Q164 80 176 86 L204 92 L198 108 L166 112 L196 128 L188 140 L152 136 Q138 150 136 172 Z', 0],
-        ['M104 46 L146 80 L134 82 Z', -0.32],
-        ['M64 100 L92 98 L84 112 Z M80 76 L106 90 L96 100 Z M104 64 L124 84 L112 90 Z', -0.32],
-        ['M166 112 L172 122 L176 112 Z M180 112 L184 120 L188 112 Z M160 134 L164 126 L170 136 Z', 'ivory'],
+        // fins on the outer turn of the coil
+        ['M166 140 L190 140 L170 156 Z M167 158 L188 169 L154 167 Z M68 164 L45 171 L56 153 Z M70 126 L53 109 L85 120 Z', -0.32],
+        // coil tail, thin
+        ['M126 157 L123 158 L120 158 L116 159 L112 159 L108 158 L104 157 L100 156 L97 155 L94 153 L92 152 L90 149 L89 147 L89 145 L89 142', 'w8'],
+        // coil body
+        ['M89 142 L91 140 L94 138 L97 135 L101 134 L106 132 L112 131 L118 130 L125 130 L131 130 L138 131 L144 132 L150 134 L155 136 L160 138 L164 141 L166 145 L168 148 L168 152 L167 155 L164 159 L161 162 L156 165 L150 168 L142 171 L134 172 L126 173 L117 174 L107 174 L98 173 L89 171 L81 169 L73 166 L67 163 L62 159 L58 154 L56 150 L55 145 L56 140 L59 135 L64 130 L70 126 L78 123 L87 119 L97 117 L108 115 L120 114', 'w15'],
+        // pearl the coil guards
+        ['M111 148 A9 9 0 1 1 129 148 A9 9 0 1 1 111 148 Z', 'ivory'],
+        // neck rising from the back of the coil
+        ['M120 114 C 140 112 94 104 112 78', 'w16'],
+        // front leg
+        ['M110 112 Q96 114 86 124', 'w8'],
+        // talons
+        ['M86 124 L78 118 L80 128 Z M86 124 L80 132 L90 132 Z', 'ivory'],
+        // front leg
+        ['M124 110 Q140 112 150 124', 'w8'],
+        // talons
+        ['M150 124 L158 118 L156 128 Z M150 124 L156 132 L146 132 Z', 'ivory'],
+        // mane down the back of the neck
+        ['M104 100 L88 96 L102 90 L90 80 L106 82 L100 68 L112 74 Z', -0.32],
+        // head facing right: upturned snout, open jaw
+        ['M100 70 Q98 48 120 42 Q144 36 168 40 Q182 32 194 38 L204 50 L176 56 L162 60 L198 66 L194 76 L162 76 Q144 86 122 84 Q102 82 100 70 Z', 0],
+        // swept-back horns
+        ['M130 42 Q116 26 96 24 Q120 18 140 40 Z M146 39 Q140 24 126 18 Q146 18 154 38 Z', -0.32],
+        // beard
+        ['M140 82 L130 98 L148 88 L148 100 L160 82 Z', -0.32],
+        // teeth
+        ['M180 55 L184 61 L188 54 Z M190 53 L193 58 L196 52 Z M174 62 L178 57 L182 63 Z', 'ivory'],
+        // whisker
+        ['M198 44 Q212 36 206 26', 'line'],
       ],
-      eye: [154, 98],
-      lines: ['M200 100 Q216 118 206 142', 'M52 158 Q40 134 52 112'],
+      eye: [146, 52],
+      lines: ['M40 62 q8 -10 18 -2 q4 6 -2 8', 'M184 104 q8 -10 18 -2'],
       marksY: 192, socketY: 224,
     },
     flashman: {
