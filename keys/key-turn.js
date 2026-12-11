@@ -24,6 +24,8 @@
     // landing: the flame sinks in, a palm print of aura, the fist and palm salute (Axel's picks, 2026-12-11)
     maskman: { charge: lotusClick, flight: { duration: 2600, path: mmRecordEnds, trail: mmTrail, land: mmLanding } },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
+    // click: the habitats cross the page and the beasts wake up on the academy badge (Axel's picks, 2026-12-11)
+    liveman: { charge: beastClick },
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
   };
@@ -2614,6 +2616,229 @@
       await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
     } finally {
       [emblem, ...marks].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
+      overlay.remove();
+      if (page) page.remove();
+    }
+  }
+
+  // Liveman click (Axel, 2026-12-11: "Habitats cross the page" + "Beasts wake up"). Three graduates of a science
+  // academy, each with their own beast, so the whole team comes to the badge: the page splits into sky, grassland and
+  // sea, each beast crosses its own band (the falcon swoops, the lion bounds, the dolphin leaps) and lands in its
+  // medallion, which takes its colour, and there the beast wakes: the falcon beats its wings, the lion roars, the
+  // dolphin leaps out of its medallion and splashes back. Starts, lengths and arrivals all differ, and they overlap,
+  // so three beasts never become a counted one, two, three. Then the habitats draw back and the badge glows.
+  const LV_EM = { falcon: [9, 10], lion: [11, 12, 13, 14, 15, 16], dolphin: [17, 18] };   // emblem children: medallion first
+  const LV_C = { falcon: [120, 67], lion: [93.15, 113.5], dolphin: [146.85, 113.5] };    // medallion centres on the key
+  const LV_COL = { falcon: '#ff3b2f', lion: '#ffd23a', dolphin: '#2f86ff' };
+  const LV_MARK = { lion: 0, falcon: 1, dolphin: 2 };                                      // marks left to right, by where each medallion sits
+  // when each beast sets off and how long its crossing takes (ms); the falcon is quickest, the lion bounds the longest way
+  const LV = { band: 950, falcon: [520, 1950], dolphin: [820, 2550], lion: [1120, 2700], wake: 900, finale: 4950, out: 1100 };
+  // the beasts on the page, drawn facing right, about 60 wide
+  const LV_FALCON = 'M0 -17 Q7 -17 7 -10 L9 -5 L29 -14 L26 -5 L31 -3 L22 3 L26 7 L10 7 L7 20 L0 15 L-7 20 L-10 7 L-26 7 L-22 3 L-31 -3 L-26 -5 L-29 -14 L-9 -5 L-7 -10 Q-7 -17 0 -17 Z';
+  const LV_LION = 'M30 -6 Q32 -16 22 -18 Q14 -22 8 -14 L-18 -12 Q-28 -12 -30 -4 L-34 -10 L-33 -2 Q-30 4 -26 4 L-28 16 L-22 16 L-20 6 L-2 6 L0 16 L6 16 L6 6 Q14 8 18 4 L20 16 L26 16 L24 2 Q32 2 30 -6 Z';
+  const LV_DOLPHIN = 'M-30 20 L-22 12 Q-22 -12 4 -20 Q18 -24 26 -16 L36 -16 L28 -10 Q30 0 24 6 Q12 -8 -4 -4 L6 6 L-10 2 Q-16 8 -16 18 L-20 14 Z';
+
+  async function beastClick({ rotor, face, layer }) {
+    const emblem = layer(face, 'emblem');
+    const kids = emblem ? Array.from(emblem.children) : [];
+    if (kids.length < 19) return;
+    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
+    const anims = [];
+    const keep = a => { anims.push(a); return a; };
+    const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const page = pageLayer();
+    const box = rotor.getBoundingClientRect();
+    const toPage = (x, y) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
+    const vw = typeof innerWidth === 'number' ? innerWidth : 800, vh = typeof innerHeight === 'number' ? innerHeight : 600;
+    const T = (x, y, sx = 1, rot = 0, sy = Math.abs(sx)) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`;
+    const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    const marks = Array.from((layer(face, 'marks') || { children: [] }).children);
+    const parts = name => LV_EM[name].map(i => kids[i]);
+    const [bx] = toPage(120, 98);
+    const far = bx < vw / 2 ? 1 : -1;                    // the beasts set off from the side of the window farthest from the key
+    const startX = far > 0 ? vw + 70 : -70;
+    const unit = box.width / 240;                         // one key unit in page pixels
+    const S = Math.max(0.7, Math.min(vw, vh) * 0.0016);   // the size of a beast out on the page (60 wide at 1)
+    const bands = { falcon: [0, vh / 3], lion: [vh / 3, vh * 2 / 3], dolphin: [vh * 2 / 3, vh] };
+    try {
+      // the medallions wait in bare silver until their beast comes home
+      const arrive = { falcon: LV.falcon[0] + LV.falcon[1], dolphin: LV.dolphin[0] + LV.dolphin[1], lion: LV.lion[0] + LV.lion[1] };
+      for (const name in LV_EM) {
+        const [medal] = parts(name);
+        at(medal, ...LV_C[name]);
+        const t = arrive[name], total = t + 500;
+        keep(medal.animate([{ fill: '#b4bcbf', transform: 'scale(1)' }, { fill: '#b4bcbf', transform: 'scale(1)', offset: t / total },
+          { fill: '#ffffff', transform: 'scale(1.22)', offset: (t + 140) / total }, { fill: LV_COL[name], transform: 'scale(1)' }],
+          { duration: total, easing: 'ease-out', fill: 'forwards' }));
+        parts(name).slice(1).forEach(p => { at(p, ...LV_C[name]); keep(p.animate([{ opacity: 0.55 }, { opacity: 0.55, offset: t / total }, { opacity: 1 }], { duration: total, fill: 'forwards' })); });
+      }
+
+      // 1. The habitats cross the page: sky, grassland and sea slide in as three bands, each from its own side.
+      if (page) {
+        const hab = svgEl('g', {}, page);
+        const habitat = (name, from, delay, fill, deco) => {
+          const [y0, y1] = bands[name];
+          const g = pin(svgEl('g', { opacity: 0 }, hab));
+          svgEl('rect', { x: 0, y: y0, width: vw, height: y1 - y0, fill, opacity: 0.22 }, g);
+          deco(g, y0, y1);
+          keep(g.animate([{ opacity: 0, transform: `translate(${(from * vw).toFixed(0)}px, 0px)` }, { opacity: 1, transform: 'translate(0px, 0px)' }],
+            { duration: LV.band, delay, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
+          keep(g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LV.out, delay: LV.finale + 200, easing: 'ease-in', fill: 'forwards' }));
+          return g;
+        };
+        habitat('falcon', -far, 0, '#7cc4ff', (g, y0, y1) => {
+          for (let k = 0; k < 5; k++) {
+            const w = vw * (0.12 + (k % 3) * 0.05), x = (k * 0.23 + 0.05) * vw, y = y0 + (y1 - y0) * (0.2 + (k * 0.37) % 0.6);
+            const c = pin(svgEl('rect', { x: 0, y: -5, width: w, height: 10, rx: 5, fill: '#ffffff', opacity: 0.5 }, g));
+            keep(c.animate([{ transform: `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)` }, { transform: `translate(${(x - far * vw * 0.08).toFixed(0)}px, ${y.toFixed(0)}px)` }],
+              { duration: LV.finale + LV.out, easing: 'linear', fill: 'forwards' }));
+          }
+        });
+        habitat('lion', far, 260, '#e0b24a', (g, y0, y1) => {
+          let d = '';
+          for (let x = 0; x <= vw; x += 14) d += `M${x} ${y1.toFixed(0)} L${(x + 4).toFixed(0)} ${(y1 - 16 - (x * 7) % 12).toFixed(0)} L${x + 8} ${y1.toFixed(0)} `;
+          svgEl('path', { d, fill: '#8fbf4a', opacity: 0.55 }, g);
+          svgEl('path', { d: `M0 ${(y0 + (y1 - y0) * 0.55).toFixed(0)} H${vw}`, stroke: '#f3d27a', 'stroke-width': 1.5, opacity: 0.4 }, g);
+        });
+        habitat('dolphin', -far, 480, '#2f86ff', (g, y0) => {
+          for (let r = 0; r < 2; r++) {
+            const pad = 60 * Math.ceil((LV.finale + 200 + LV.out) / (1400 + r * 400)) + 60;
+            let d = `M${-pad} ${y0 + 8 + r * 22}`;
+            for (let x = -pad; x <= vw + pad; x += 30) d += ` Q${x + 15} ${y0 + r * 22 + (x / 30 % 2 ? 0 : 16)} ${x + 30} ${y0 + 8 + r * 22}`;
+            const wave = pin(svgEl('path', { d, fill: 'none', stroke: '#e8f4ff', 'stroke-width': 2, opacity: 0.6 - r * 0.2 }, g));
+            // drifts the whole time the sea is out, one wavelength every second and a half or so
+            const life = LV.finale + 200 + LV.out, step = 1400 + r * 400;
+            keep(wave.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${(far * 60 * life / step).toFixed(0)}px, 0px)` }],
+              { duration: life, easing: 'linear', fill: 'forwards' }));
+          }
+        });
+      }
+
+      // 2. Each beast crosses its own band to its medallion, shrinking into it as it lands.
+      const crossing = (name, shape, fill, edge, track) => {
+        const [t0, dur] = LV[name];
+        const [mx, my] = toPage(...LV_C[name]);
+        const endS = 36 * unit / 60;                        // the size of the beast drawn in its medallion
+        const g = pin(svgEl('g', { opacity: 0 }, page));
+        svgEl('path', { d: shape, fill, stroke: edge, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g);
+        const n = 30, frames = [];
+        let px = startX, py = track(0, mx, my)[1];
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, [x, y] = track(t, mx, my);
+          const dir = Math.sign(mx - startX) || 1;
+          const ang = i ? Math.atan2(y - py, Math.max(0.5, Math.abs(x - px))) * 180 / Math.PI : 0;
+          const s = t < 0.82 ? S : S + (endS - S) * (t - 0.82) / 0.18;
+          frames.push({ transform: T(x, y, dir * s, name === 'lion' ? ang * 0.3 : ang, s), opacity: t < 0.03 ? t / 0.03 : t > 0.95 ? (1 - t) / 0.05 : 1, offset: t });
+          px = x; py = y;
+        }
+        keep(g.animate(frames, { duration: dur, delay: t0, easing: 'linear', fill: 'forwards' }));
+      };
+      if (page) {
+        const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        // the falcon swoops through the sky, dips low and rises into its medallion
+        crossing('falcon', LV_FALCON, LV_COL.falcon, '#ffd2cc', (t, mx, my) => {
+          const e = ease(t), [y0, y1] = bands.falcon;
+          const x = startX + (mx - startX) * e, cruise = y0 + (y1 - y0) * 0.45;
+          const y = t < 0.7 ? cruise + Math.sin(t / 0.7 * Math.PI) * (y1 - y0) * 0.35 : cruise + (my - cruise) * (t - 0.7) / 0.3;
+          return [x, y];
+        });
+        // the lion bounds along the grassland, then makes one long leap up to the badge
+        crossing('lion', LV_LION, LV_COL.lion, '#7a5a10', (t, mx, my) => {
+          const [y0, y1] = bands.lion, ground = y1 - (y1 - y0) * 0.22, run = 0.78;
+          if (t < run) {
+            const u = t / run, x = startX + (mx - startX) * 0.8 * u;
+            return [x, ground - Math.abs(Math.sin(u * Math.PI * 5)) * (y1 - y0) * 0.16];
+          }
+          const u = (t - run) / (1 - run), x0 = startX + (mx - startX) * 0.8;
+          return [x0 + (mx - x0) * u, ground + (my - ground) * u - Math.sin(u * Math.PI) * (y1 - y0) * 0.4];
+        });
+        // the dolphin leaps out of the sea in long arcs, the last one up into its medallion
+        crossing('dolphin', LV_DOLPHIN, LV_COL.dolphin, '#d6ebff', (t, mx, my) => {
+          const [y0, y1] = bands.dolphin, sea = y0 + (y1 - y0) * 0.35, last = 0.62;
+          if (t < last) {
+            const u = t / last, x = startX + (mx - startX) * 0.6 * u;
+            return [x, sea - Math.abs(Math.sin(u * Math.PI * 2)) * (y1 - y0) * 0.45];
+          }
+          const u = (t - last) / (1 - last), x0 = startX + (mx - startX) * 0.6;
+          return [x0 + (mx - x0) * u, sea + (my - sea) * u - Math.sin(u * Math.PI) * Math.min(vh * 0.18, 140)];
+        });
+      }
+
+      // 3. The beasts wake in their medallions, each as it lands, and its mark on the key lights in its colour.
+      const wakeAt = name => arrive[name] + 120;
+      // the falcon beats its wings, twice, rising a little
+      keep(kids[LV_EM.falcon[1]].animate([{ transform: 'translate(0px, 0px) scale(1, 1)' }, { transform: 'translate(0px, -3px) scale(1.35, .8)', offset: 0.18 },
+        { transform: 'translate(0px, -5px) scale(.8, 1.12)', offset: 0.38 }, { transform: 'translate(0px, -6px) scale(1.38, .82)', offset: 0.58 },
+        { transform: 'translate(0px, -3px) scale(.9, 1.08)', offset: 0.78 }, { transform: 'translate(0px, 0px) scale(1, 1)' }],
+        { duration: LV.wake, delay: wakeAt('falcon'), easing: 'ease-in-out' }));
+      // the lion roars: its head jolts forward and back, with a shake
+      parts('lion').slice(1).forEach(p => keep(p.animate([{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(.9) rotate(0deg)', offset: 0.15 },
+        { transform: 'scale(1.32) rotate(-6deg)', offset: 0.35 }, { transform: 'scale(1.28) rotate(6deg)', offset: 0.5 }, { transform: 'scale(1.3) rotate(-4deg)', offset: 0.65 },
+        { transform: 'scale(1) rotate(0deg)' }], { duration: LV.wake, delay: wakeAt('lion'), easing: 'ease-out' })));
+      // the dolphin leaps up out of its medallion, turns over the top and dives back in
+      keep(kids[LV_EM.dolphin[1]].animate([{ transform: 'translate(0px, 0px) rotate(0deg)' }, { transform: 'translate(-4px, -16px) rotate(-30deg)', offset: 0.3 },
+        { transform: 'translate(2px, -30px) rotate(0deg)', offset: 0.5 }, { transform: 'translate(8px, -16px) rotate(35deg)', offset: 0.72 },
+        { transform: 'translate(0px, 0px) rotate(0deg)' }], { duration: LV.wake + 200, delay: wakeAt('dolphin'), easing: 'ease-in-out' }));
+      for (const name in LV_EM) {
+        const mark = marks[LV_MARK[name]];
+        if (!mark) continue;
+        at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 198);
+        keep(mark.animate([{ fill: '#ffffff', transform: 'scale(1.7)' }, { fill: LV_COL[name], transform: 'scale(1)' }],
+          { duration: 600, delay: arrive[name] + 60, easing: 'ease-out', fill: 'forwards' }));
+        // a burst of light on the key where the beast lands
+        const [cx, cy] = LV_C[name];
+        const flash = at(svgEl('circle', { cx, cy, r: 24, fill: '#ffffff', opacity: 0 }, overlay), cx, cy);
+        keep(flash.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.85, transform: 'scale(.8)', offset: 0.2 }, { opacity: 0, transform: 'scale(1.8)' }],
+          { duration: 520, delay: arrive[name], easing: 'ease-out', fill: 'forwards' }));
+      }
+      if (page) {
+        // the falcon's wingbeats throw two gusts out to either side
+        const [fx, fy] = toPage(...LV_C.falcon);
+        [-1, 1].forEach((side, n) => {
+          const gust = pin(svgEl('path', { d: 'M0 -14 Q10 0 0 14 M8 -20 Q22 0 8 20', fill: 'none', stroke: '#ffd2cc', 'stroke-width': 2.5, 'stroke-linecap': 'round', opacity: 0 }, page));
+          keep(gust.animate([{ opacity: 0, transform: T(fx + side * 20 * unit, fy, side * S) }, { opacity: 0.9, transform: T(fx + side * 30 * unit, fy, side * S), offset: 0.3 },
+            { opacity: 0, transform: T(fx + side * (30 * unit + 70), fy - 10, side * S * 1.3) }], { duration: 800, delay: wakeAt('falcon') + 100 + n * 40, easing: 'ease-out', fill: 'forwards' }));
+        });
+        // the roar: two ripples go out from the lion across the page
+        const [lx, ly] = toPage(...LV_C.lion), roar = Math.min(vw, vh) * 0.5;
+        [0, 1].forEach(n => {
+          const ring = pin(svgEl('circle', { r: 100, fill: 'none', stroke: n ? '#fff3c4' : LV_COL.lion, 'stroke-width': n ? 1.5 : 3.5, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+          keep(ring.animate([{ opacity: 0, transform: T(lx, ly, 0.1) }, { opacity: 0.9, transform: T(lx, ly, 0.25), offset: 0.15 }, { opacity: 0, transform: T(lx, ly, roar / 100) }],
+            { duration: 1000, delay: wakeAt('lion') + 220 + n * 120, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }));
+        });
+      }
+      // the dolphin's splash as it dives back in: drops thrown up and out from the top of its medallion
+      const [dx, dy] = LV_C.dolphin, splash = wakeAt('dolphin') + LV.wake + 20;
+      [-50, -25, 0, 25, 50, -38, 38].forEach((deg, k) => {
+        const a = (deg - 90) * Math.PI / 180, d = 16 + (k % 3) * 5;
+        const drop = at(svgEl('circle', { cx: dx, cy: dy - 14, r: 2.2, fill: '#d6ebff', opacity: 0 }, overlay), dx, dy - 14);
+        keep(drop.animate([{ opacity: 0, transform: 'translate(0px, 0px)' }, { opacity: 1, transform: `translate(${(Math.cos(a) * d * 0.5).toFixed(1)}px, ${(Math.sin(a) * d * 0.5).toFixed(1)}px)`, offset: 0.3 },
+          { opacity: 0, transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d + 10).toFixed(1)}px)` }], { duration: 650, delay: splash, easing: 'ease-out', fill: 'forwards' }));
+      });
+
+      // 4. Together at last: the habitats draw back into the key while the badge glows once with all three beasts awake.
+      at(emblem, 120, 98);
+      keep(emblem.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.35 }, { transform: 'scale(1)' }],
+        { duration: 1000, delay: LV.finale, easing: 'ease-in-out' }));
+      const glow = at(svgEl('circle', { cx: 120, cy: 98, r: 66, fill: '#fff6dc', opacity: 0 }, overlay), 120, 98);
+      keep(glow.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 0.55, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.25)' }],
+        { duration: 1100, delay: LV.finale, easing: 'ease-out', fill: 'forwards' }));
+      if (page) {
+        const [kx, ky] = toPage(120, 98);
+        const ringG = pin(svgEl('g', { opacity: 0 }, page));
+        ['falcon', 'lion', 'dolphin'].forEach((name, i) => {
+          const a0 = (-90 + i * 120 - 60) * Math.PI / 180, a1 = (-90 + i * 120 + 60) * Math.PI / 180;
+          svgEl('path', { d: `M${(Math.cos(a0) * 100).toFixed(2)} ${(Math.sin(a0) * 100).toFixed(2)} A100 100 0 0 1 ${(Math.cos(a1) * 100).toFixed(2)} ${(Math.sin(a1) * 100).toFixed(2)}`,
+            fill: 'none', stroke: LV_COL[name], 'stroke-width': 6, 'vector-effect': 'non-scaling-stroke' }, ringG);
+        });
+        const reach = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)) / 100;
+        keep(ringG.animate([{ opacity: 0, transform: T(kx, ky, 0.6 * unit) }, { opacity: 1, transform: T(kx, ky, 0.8 * unit), offset: 0.12 }, { opacity: 0, transform: T(kx, ky, reach) }],
+          { duration: 1300, delay: LV.finale + 150, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' }));
+      }
+      await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
+    } finally {
+      [emblem, ...kids, ...marks].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
       if (page) page.remove();
     }
