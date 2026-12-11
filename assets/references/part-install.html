@@ -51,6 +51,9 @@ button:disabled{opacity:.65;cursor:default}
 const $=id=>document.getElementById(id);
 const eraOf=n=>n<=9?'Showa':n<=39?'Heisei':'Reiwa';
 let seasons=[],job=null,turn=null,running=false;
+// ?speed=0.25 plays everything at a quarter speed, to check single frames (preview only).
+const SPEED=Math.min(1,Math.max(.05,+new URLSearchParams(location.search).get('speed')||1));
+function slowLoop(){if(SPEED===1)return;for(const a of document.getAnimations())if(a.playbackRate!==SPEED)a.playbackRate=SPEED;if(running)requestAnimationFrame(slowLoop);}
 function setup(){
   $('keywell').style.clipPath='';
   if(job)job.destroy();
@@ -69,6 +72,7 @@ function setup(){
 async function play(){
   if(running || !seasons.length)return;
   running=true;
+  requestAnimationFrame(slowLoop);
   $('season').disabled=$('play').disabled=$('rm').disabled=true;
   try {
     const {s,accent,part}=setup();
@@ -102,7 +106,7 @@ async function play(){
     // The lamp pulses once and settles green; key returns to the rack
     $('state').textContent=`${part} installed`;
     $('lamp').animate([{background:'#8e784c'},{background:'#ffe589',boxShadow:'0 0 14px #ffc65c',offset:.45},{background:'#8fe7b0',boxShadow:'0 0 6px #8fe7b0'}],{duration:420,...o});
-    await new Promise(r=>setTimeout(r,380));
+    await new Promise(r=>setTimeout(r,380/SPEED));
     const withdraw=keyNode.animate([{translate:`0 ${depth}px`},{translate:'0 0'}],
       {duration:200,easing:'ease-in',fill:'forwards'});
     await withdraw.finished;
