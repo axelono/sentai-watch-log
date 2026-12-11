@@ -25,7 +25,7 @@
     maskman: { charge: lotusClick, flight: { duration: 2600, path: mmRecordEnds, trail: mmTrail, land: mmLanding } },
     // click: the habitats cross the page and the beasts wake up on the academy badge; flight: drawn as a blueprint, the
     // falcon carries the part along it and the lion and dolphin circle it (Axel's picks, 2026-12-11)
-    liveman: { charge: beastClick, flight: { cue: lvBlueprintCue, duration: 5200, wake: false, trail: lvCarryTrail } },
+    liveman: { charge: beastClick, flight: { cue: lvBlueprintCue, duration: 5200, wake: false, trail: lvCarryTrail, land: lvLanding } },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
@@ -3217,23 +3217,8 @@
     const beastShade = shadow(defs, '-beast', 4, 3, 0.45), beastShadeOver = shadow(defsOver, '-beast2', 4, 3, 0.45);
 
     // the falcon (over the part, so its talons close over it)
-    const falconG = svgEl('linearGradient', { id: uid + '-falcon', x1: 0, y1: 0, x2: 0, y2: 1 }, defsOver);
-    [[0, '#ff6a52'], [1, '#c4180f']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, falconG));
-    const falcon = svgEl('g', { opacity: 0, filter: shadow(defsOver, '-falcon', 6, 4, 0.5) }, over);
-    const wings = [1, -1].map(dir => {
-      const sh = svgEl('g', {}, falcon);
-      const w = svgEl('g', {}, sh);
-      svgEl('path', { d: LVF_WING, fill: `url(#${uid}-falcon)`, stroke: '#ffe2dc', 'stroke-width': 1.3, 'stroke-linejoin': 'round' }, w);
-      svgEl('path', { d: LVF_FEATHERS, fill: 'none', stroke: '#7a0c06', 'stroke-width': 1, opacity: 0.7 }, w);
-      return { sh, w, dir };
-    });
-    svgEl('path', { d: LVF_TALONS, fill: 'none', stroke: '#ffcf3a', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, falcon);
-    svgEl('path', { d: LVF_TAIL, fill: '#b5140c', stroke: '#ffe2dc', 'stroke-width': 1.1, 'stroke-linejoin': 'round' }, falcon);
-    svgEl('path', { d: LVF_BODY, fill: `url(#${uid}-falcon)`, stroke: '#ffe2dc', 'stroke-width': 1.3, 'stroke-linejoin': 'round' }, falcon);
-    svgEl('path', { d: 'M-4 -6 Q0 -2 4 -6 M-5 0 Q0 4 5 0 M-4 6 Q0 10 4 6', fill: 'none', stroke: '#ffd2c9', 'stroke-width': 1, opacity: 0.8 }, falcon);
-    svgEl('path', { d: LVF_HEAD, fill: '#e3271b', stroke: '#ffe2dc', 'stroke-width': 1.3 }, falcon);
-    svgEl('path', { d: 'M-5 -19 L-1 -17 M5 -19 L1 -17', stroke: '#ffffff', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, falcon);
-    svgEl('path', { d: 'M-2.5 -15 L2.5 -15 L0 -10 Z', fill: '#ffcf3a' }, falcon);
+    const { g: falcon, wings } = lvFalconArt(over, defsOver, uid, shadow(defsOver, '-falcon', 6, 4, 0.5));
+    falcon.setAttribute('opacity', 0);
 
     // the lion and the dolphin, drawn as in the click
     const beast = (name, shapes) => {
@@ -3263,7 +3248,7 @@
     function frame() {
       if (!alive) return;
       const now = Number(life.currentTime) || 0, dt = clamp(now - st.last, 0, 64); st.last = now;
-      const o = stage.getBoundingClientRect();
+      const o = stage.getBoundingClientRect(); st.ox = o.left; st.oy = o.top;
       const ft = st.flight ? clamp((Number(st.flight.currentTime) || 0) / st.duration, 0, 1) : 0;
       // where the part is: the union of its pieces' boxes, in stage pixels
       let pcx = start.x, pcy = start.y, ptop = start.y - 14, pw = 54;
@@ -3323,7 +3308,8 @@
         const lift = b.name === 'lion' ? -Math.abs(Math.sin(now / 85)) * 5 * s : 0;
         b.g.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + lift).toFixed(1)}) rotate(${(sway * Math.sign(face || 1)).toFixed(1)}) scale(${(s * (Math.abs(face) < 0.2 ? Math.sign(face || 1) * 0.2 : face)).toFixed(3)} ${s.toFixed(3)})`);
         b.g.setAttribute('opacity', (show * (1 - ex) * (near ? 1 : 0.82)).toFixed(3));
-        if (show > 0) b.hist.push([x, y + lift]);
+        b.hand = { x: x + o.left, y: y + lift + o.top, s, face: Math.sign(face || 1) };
+        if (show > 0 && !st.handed) b.hist.push([x, y + lift]);
         if (b.hist.length > 40) b.hist.shift();
         if (b.hist.length > 1) {
           const d = b.hist.map((p, j) => (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
@@ -3359,6 +3345,10 @@
       },
       release() {
         st.exit = Number(life.currentTime) || st.last; st.ex = st.fx; st.ey = st.fy;
+        // the landing takes the falcon and the beasts on from exactly where they are (screen pixels)
+        lvHand = { falcon: { x: st.fx + (st.ox || 0), y: st.fy + (st.oy || 0), k: st.k } };
+        beasts.forEach(b => { if (b.hand) lvHand[b.name] = b.hand; b.g.style.display = 'none'; });
+        falcon.style.display = 'none'; st.handed = true;
         // the target answers the contact, then the plan and the ink fade
         keep(target.animate([{ transform: `translate(${slot.x}px, ${slot.y}px) scale(1)`, opacity: 1 }, { transform: `translate(${slot.x}px, ${slot.y}px) scale(2.2)`, opacity: 0 }],
           { duration: 600, easing: 'ease-out', fill: 'forwards' }));
@@ -3377,6 +3367,259 @@
     return () => plan.release();
   }
 
+
+  // The carrying falcon, seen from the front, centred on its body (talons LVF_GRIP below). Returns the group and the
+  // two wings, each a group that turns at its shoulder (rotate it: positive folds the wing down, negative raises it).
+  function lvFalconArt(parent, defs, uid, filter) {
+    const grad = svgEl('linearGradient', { id: uid + '-falcon', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    [[0, '#ff6a52'], [1, '#c4180f']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, grad));
+    const g = svgEl('g', filter ? { filter } : {}, parent);
+    const wings = [1, -1].map(dir => {
+      const sh = svgEl('g', { transform: `translate(${dir * 6} -5) scale(${dir} 1)` }, g);
+      const w = svgEl('g', {}, sh);
+      svgEl('path', { d: LVF_WING, fill: `url(#${uid}-falcon)`, stroke: '#ffe2dc', 'stroke-width': 1.3, 'stroke-linejoin': 'round' }, w);
+      svgEl('path', { d: LVF_FEATHERS, fill: 'none', stroke: '#7a0c06', 'stroke-width': 1, opacity: 0.7 }, w);
+      return { sh, w, dir };
+    });
+    svgEl('path', { d: LVF_TALONS, fill: 'none', stroke: '#ffcf3a', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+    svgEl('path', { d: LVF_TAIL, fill: '#b5140c', stroke: '#ffe2dc', 'stroke-width': 1.1, 'stroke-linejoin': 'round' }, g);
+    svgEl('path', { d: LVF_BODY, fill: `url(#${uid}-falcon)`, stroke: '#ffe2dc', 'stroke-width': 1.3, 'stroke-linejoin': 'round' }, g);
+    svgEl('path', { d: 'M-4 -6 Q0 -2 4 -6 M-5 0 Q0 4 5 0 M-4 6 Q0 10 4 6', fill: 'none', stroke: '#ffd2c9', 'stroke-width': 1, opacity: 0.8 }, g);
+    svgEl('path', { d: LVF_HEAD, fill: '#e3271b', stroke: '#ffe2dc', 'stroke-width': 1.3 }, g);
+    svgEl('path', { d: 'M-5 -19 L-1 -17 M5 -19 L1 -17', stroke: '#ffffff', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, g);
+    svgEl('path', { d: 'M-2.5 -15 L2.5 -15 L0 -10 Z', fill: '#ffcf3a' }, g);
+    return { g, wings };
+  }
+
+  // Liveman landing (Axel, 2026-12-11: "Falcon perches" + "Plan becomes the robot" + "Crest on the back wall" +
+  // "Habitats in the hangar"). The flight hands its falcon and beasts over at contact (lvHand, screen pixels), so they
+  // carry on from where they were. The plan sweeps down the whole robot: a cyan scan line leads, the robot turns to
+  // blueprint, grid and all, and a white shine follows that turns it back to metal. The falcon loops up and comes down to
+  // perch on the head, folding its wings; the lion bounds in and sits by the left foot, the dolphin leaps into a ring of
+  // light by the right foot. Behind the robot the habitats from the click glow on the back wall as a hologram (sky,
+  // grassland, sea, each sliding in from its own side), and the academy crest draws itself large in front of them; its
+  // medallions light in a run round the roundel and each beast answers as its own lights. All of it holds, then the
+  // falcon takes off and the rest fades. Robot units throughout (the bay's 400 x 560 drawing).
+  const LVL = { fly: 1500, scan: 2600, beasts: [250, 1700], ring: 1300, habitats: [1500, 1000], crest: [2300, 900], medal: 3150, run: 260,
+    glow: 3950, hold: 6000, out: 1000 };
+  let lvHand = null;            // handed from the flight's release to the landing
+  // the crest on the back wall: the key's frame, roundel and medallions (keys/vector-keys.js, liveman), in key units
+  const LV_CREST = 'M14 34 Q66 34 92 12 Q120 28 148 12 Q174 34 226 34 V132 Q226 206 120 256 Q14 206 14 132 Z';
+  const LV_ICON_FALCON = 'M0 -10 Q4 -10 4 -6 L5 -3 L17 -8 L15 -3 L18 -2 L13 2 L15 4 L6 4 L4 12 L0 9 L-4 12 L-6 4 L-15 4 L-13 2 L-18 -2 L-15 -3 L-17 -8 L-5 -3 L-4 -6 Q-4 -10 0 -10 Z';
+  const LV_ICON_DOLPHIN = 'M-15 10 L-11 6 Q-11 -6 2 -10 Q9 -12 13 -8 L18 -8 L14 -5 Q15 0 12 3 Q6 -4 -2 -2 L3 3 L-5 1 Q-8 4 -8 9 L-10 7 Z';
+
+  function lvLanding({ robot }) {
+    const hand = lvHand; lvHand = null;
+    const L = LVL, anims = [], keep = a => (anims.push(a), a);
+    const uid = 'lvl-' + Math.random().toString(36).slice(2, 8);
+    const T = (x, y, s = 1, r = 0, sy = s) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${s.toFixed(3)}, ${sy.toFixed(3)})`;
+    const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const end = L.hold + L.out;
+    const bay = robot.parentNode && robot.parentNode.namespaceURI === robot.namespaceURI ? robot.parentNode : null;
+    const vb = bay && bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
+    const back = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    if (bay) bay.insertBefore(back, robot); else robot.insertBefore(back, robot.firstChild);
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
+    const defs = svgEl('defs', {}, front), backDefs = svgEl('defs', {}, back);
+    const linear = (parent, name, stops, attrs = { x1: 0, y1: 0, x2: 0, y2: 1 }) => {
+      const g = svgEl('linearGradient', { id: uid + name, ...attrs }, parent);
+      stops.forEach(([o, c, a = 1]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+      return `url(#${uid + name})`;
+    };
+    const radial = (parent, name, stops) => {
+      const g = svgEl('radialGradient', { id: uid + name, cx: 0.5, cy: 0.5, r: 0.5 }, parent);
+      stops.forEach(([o, c, a = 1]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+      return `url(#${uid + name})`;
+    };
+    const shadow = (parent, name, dy, sd, a) => {
+      const f = svgEl('filter', { id: uid + name, x: '-50%', y: '-50%', width: '200%', height: '200%' }, parent);
+      svgEl('feDropShadow', { dx: 0, dy, stdDeviation: sd, 'flood-color': '#06142a', 'flood-opacity': a }, f);
+      return `url(#${uid + name})`;
+    };
+    // the flight's screen pixels to robot units
+    const m = robot.getScreenCTM ? robot.getScreenCTM() : null, unit = m ? Math.hypot(m.a, m.b) || 1 : 1;
+    const toUnits = p => {
+      if (!m || !p) return null;
+      const det = m.a * m.d - m.b * m.c || 1, x = p.x - m.e, y = p.y - m.f;
+      return { x: (m.d * x - m.c * y) / det, y: (-m.b * x + m.a * y) / det };
+    };
+    const bez = (a, c, b, u) => ({ x: (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * c.x + u * u * b.x, y: (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * c.y + u * u * b.y });
+    const ease = u => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+
+    // 1. Habitats in the hangar: the click's sky, grassland and sea as a hologram on the back wall
+    const hab = svgEl('g', { opacity: 0 }, back);
+    keep(hab.animate([{ opacity: 0 }, { opacity: 0.62, offset: 0.12 }, { opacity: 0.62, offset: (L.glow - L.habitats[0]) / (L.hold + L.out - L.habitats[0]) },
+      { opacity: 0.8, offset: (L.glow + 300 - L.habitats[0]) / (end - L.habitats[0]) }, { opacity: 0.62, offset: (L.glow + 900 - L.habitats[0]) / (end - L.habitats[0]) },
+      { opacity: 0.62, offset: (L.hold - L.habitats[0]) / (end - L.habitats[0]) }, { opacity: 0 }], { duration: end - L.habitats[0], delay: L.habitats[0], easing: 'ease-in-out', fill: 'both' }));
+    const X0 = vb.x, W = vb.width, piece = (k, from) => {
+      const g = pin(svgEl('g', {}, hab));
+      keep(g.animate([{ transform: T(from * W * 0.7, 0), opacity: 0 }, { transform: T(0, 0), opacity: 1 }],
+        { duration: L.habitats[1], delay: L.habitats[0] + k * 200, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }));
+      return g;
+    };
+    const sky = piece(0, -1), land = piece(1, 1), sea = piece(2, -1);
+    svgEl('rect', { x: X0, y: 0, width: W, height: 214, fill: linear(backDefs, '-sky', [[0, '#2a74cc'], [0.7, '#7fc2f2'], [1, '#d8f0ff']]) }, sky);
+    const sx = X0 + W * 0.78;
+    svgEl('circle', { cx: sx, cy: 70, r: 56, fill: radial(backDefs, '-halo', [[0, '#fff2b0', 0.8], [1, '#fff2b0', 0]]) }, sky);
+    svgEl('circle', { cx: sx, cy: 70, r: 22, fill: '#ffe27a' }, sky);
+    [[0.14, 56, 1], [0.42, 112, 0.8], [0.62, 44, 0.9]].forEach(([fx, y, s]) => {
+      const c = svgEl('g', { transform: `translate(${(X0 + W * fx).toFixed(1)} ${y}) scale(${s})`, fill: '#ffffff', opacity: 0.92 }, sky);
+      [[-22, 4, 14], [-6, -6, 18], [12, 0, 15], [26, 6, 10]].forEach(([x, cy, r]) => svgEl('circle', { cx: x, cy, r }, c));
+      svgEl('rect', { x: -34, y: 4, width: 66, height: 12, rx: 6 }, c);
+    });
+    svgEl('path', { d: `M${X0} 214 Q${X0 + W * 0.25} 170 ${X0 + W * 0.5} 196 Q${X0 + W * 0.75} 160 ${X0 + W} 200 V372 H${X0} Z`, fill: '#a9cf72' }, land);
+    svgEl('path', { d: `M${X0} 262 Q${X0 + W * 0.3} 224 ${X0 + W * 0.6} 254 Q${X0 + W * 0.82} 236 ${X0 + W} 250 V372 H${X0} Z`, fill: '#5f9e3c' }, land);
+    const tree = svgEl('g', { transform: `translate(${(X0 + W * 0.2).toFixed(1)} 214)` }, land);
+    svgEl('path', { d: 'M-2 0 L-1 -26 L-8 -36 M-1 -26 L7 -38', stroke: '#5a3d1e', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }, tree);
+    svgEl('ellipse', { cx: 0, cy: -40, rx: 30, ry: 8, fill: '#3f7a2a' }, tree);
+    let tufts = '';
+    for (let x = X0 + 6; x < X0 + W; x += 14) tufts += `M${x} 372 L${x + 2} 356 L${x + 4} 372 M${x + 5} 372 L${x + 9} 360 L${x + 9} 372 `;
+    svgEl('path', { d: tufts, fill: '#3d7a26' }, land);
+    svgEl('rect', { x: X0, y: 372, width: W, height: 118, fill: linear(backDefs, '-sea', [[0, '#5cc0f2'], [0.5, '#2a86cf'], [1, '#0c3a72']]) }, sea);
+    [384, 410, 440, 468].forEach((y, k) => {
+      let d = `M${X0 - 20} ${y}`;
+      for (let x = X0 - 20; x < X0 + W + 20; x += 28) d += ` Q${x + 7} ${y - 5} ${x + 14} ${y} Q${x + 21} ${y + 5} ${x + 28} ${y}`;
+      const wave = pin(svgEl('path', { d, fill: 'none', stroke: '#d6f1ff', 'stroke-width': 1.6, opacity: 0.7 - k * 0.12 }, sea));
+      keep(wave.animate([{ transform: T(0, 0) }, { transform: T(k % 2 ? -28 : 28, 0) }], { duration: 1800, delay: L.habitats[0], iterations: Math.floor((end - L.habitats[0]) / 1800), direction: 'alternate', easing: 'ease-in-out' }));
+    });
+    // hologram scan lines across all three, and a light edge where each band meets the next
+    let scan = '';
+    for (let y = 2; y < 490; y += 5) scan += `M${X0} ${y} H${X0 + W} `;
+    svgEl('path', { d: scan, stroke: '#ffffff', 'stroke-width': 0.6, opacity: 0.12 }, hab);
+    svgEl('path', { d: `M${X0} 214 H${X0 + W} M${X0} 372 H${X0 + W}`, stroke: '#cfeeff', 'stroke-width': 1.2, opacity: 0.5 }, hab);
+
+    // 2. Crest on the back wall: the academy badge draws itself large, in front of the habitats
+    const KS = 1.12, crest = svgEl('g', { transform: `translate(${(200 - 120 * KS).toFixed(1)} ${(250 - 134 * KS).toFixed(1)}) scale(${KS})` }, back);
+    const fadeAt = (node, t0, dur, to = 1) => keep(node.animate([{ opacity: 0 }, { opacity: to, offset: dur / (end - t0) },
+      { opacity: to, offset: (L.hold - t0) / (end - t0) }, { opacity: 0 }], { duration: end - t0, delay: t0, easing: 'ease-out', fill: 'both' }));
+    const halo = pin(svgEl('circle', { cx: 0, cy: 0, r: 150, fill: radial(backDefs, '-crest', [[0, '#fff1c4', 0.7], [0.55, '#f3bc60', 0.25], [1, '#f3bc60', 0]]) }, crest));
+    keep(halo.animate([{ transform: T(120, 130, 0.4), opacity: 0 }, { transform: T(120, 130, 1), opacity: 0.7, offset: 0.25 },
+      { transform: T(120, 130, 1), opacity: 0.5, offset: (L.glow - L.crest[0]) / (end - L.crest[0]) }, { transform: T(120, 130, 1.15), opacity: 1, offset: (L.glow + 300 - L.crest[0]) / (end - L.crest[0]) },
+      { transform: T(120, 130, 1), opacity: 0.55, offset: (L.glow + 1000 - L.crest[0]) / (end - L.crest[0]) }, { transform: T(120, 130, 1), opacity: 0.55, offset: (L.hold - L.crest[0]) / (end - L.crest[0]) },
+      { transform: T(120, 130, 1), opacity: 0 }], { duration: end - L.crest[0], delay: L.crest[0], easing: 'ease-in-out', fill: 'both' }));
+    fadeAt(svgEl('path', { d: LV_CREST, fill: '#246576', opacity: 0 }, crest), L.crest[0] + 300, 600, 0.72);
+    const drawLine = (node, t0, dur) => {
+      node.setAttribute('pathLength', 1); node.setAttribute('stroke-dasharray', '1 1');
+      keep(node.animate([{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: dur / (end - t0) }, { strokeDashoffset: 0, opacity: 1, offset: (L.hold - t0) / (end - t0) },
+        { strokeDashoffset: 0, opacity: 0 }], { duration: end - t0, delay: t0, easing: 'ease-in-out', fill: 'both' }));
+    };
+    const lines = svgEl('g', { fill: 'none', stroke: '#f3bc60', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, crest);
+    drawLine(svgEl('path', { d: LV_CREST, 'stroke-width': 4 }, lines), L.crest[0], L.crest[1]);
+    drawLine(svgEl('circle', { cx: 120, cy: 98, r: 60, 'stroke-width': 3, transform: 'rotate(-90 120 98)' }, lines), L.crest[0] + 300, L.crest[1] - 200);
+    const atC = (deg, r) => [120 + Math.cos(deg * Math.PI / 180) * r, 98 + Math.sin(deg * Math.PI / 180) * r];
+    [90, 210, 330].forEach(d => { const [a, b] = atC(d, 12), [c, e] = atC(d, 56); drawLine(svgEl('path', { d: `M${a.toFixed(1)} ${b.toFixed(1)} L${c.toFixed(1)} ${e.toFixed(1)}`, 'stroke-width': 2.4 }, lines), L.crest[0] + 600, 400); });
+    // the medallions light in a run round the roundel: falcon at the top, then the dolphin, then the lion
+    const order = { falcon: 0, dolphin: 1, lion: 2 }, lit = name => L.medal + order[name] * L.run;
+    [['falcon', -90], ['lion', 150], ['dolphin', 30]].forEach(([name, deg]) => {
+      const [x, y] = atC(deg, 31), g = pin(svgEl('g', { opacity: 0 }, crest));
+      svgEl('circle', { cx: 0, cy: 0, r: 21, fill: LV_COL[name], stroke: '#fff6dc', 'stroke-width': 2 }, g);
+      if (name === 'falcon') svgEl('path', { d: LV_ICON_FALCON, fill: '#fff6dc' }, g);
+      else if (name === 'dolphin') svgEl('path', { d: LV_ICON_DOLPHIN, fill: '#fff6dc' }, g);
+      else { svgEl('path', { d: LV_MANE, transform: 'translate(-18 8) scale(.78)', fill: '#fff6dc' }, g); svgEl('circle', { cx: 0, cy: 1, r: 8.5, fill: LV_COL.lion }, g); }
+      const t0 = lit(name);
+      keep(g.animate([{ transform: T(x, y, 0.2), opacity: 0 }, { transform: T(x, y, 1.35), opacity: 1, offset: 260 / (end - t0) }, { transform: T(x, y, 1), opacity: 1, offset: 520 / (end - t0) },
+        { transform: T(x, y, 1), opacity: 1, offset: (L.hold - t0) / (end - t0) }, { transform: T(x, y, 1), opacity: 0 }], { duration: end - t0, delay: t0, easing: 'ease-out', fill: 'both' }));
+      const flash = pin(svgEl('circle', { cx: 0, cy: 0, r: 21, fill: 'none', stroke: '#ffffff', 'stroke-width': 3, opacity: 0 }, crest));
+      keep(flash.animate([{ transform: T(x, y, 1), opacity: 0.9 }, { transform: T(x, y, 2.2), opacity: 0 }], { duration: 600, delay: t0 + 60, easing: 'ease-out' }));
+    });
+
+    // 3. Plan becomes the robot: a band sweeps down the robot's own shape, scan line first, blueprint, then a shine
+    const top = 36, bot = 524, BAND = 640;
+    const sil = svgEl('mask', { id: uid + '-sil', maskUnits: 'userSpaceOnUse', x: vb.x, y: 0, width: vb.width, height: vb.height }, defs);
+    const silG = svgEl('g', { fill: '#fff', stroke: '#fff' }, sil);
+    (robot.querySelectorAll ? Array.from(robot.querySelectorAll('[data-part-number]')) : []).forEach(p => {
+      if (p.closest && p.closest('mask')) return;
+      const c = p.cloneNode(true);
+      [c, ...Array.from(c.querySelectorAll ? c.querySelectorAll('*') : [])].forEach(n => {
+        n.removeAttribute('id'); n.removeAttribute('filter'); n.removeAttribute('style');
+        const f = n.getAttribute('fill'), s = n.getAttribute('stroke');
+        if (f && f !== 'none') n.setAttribute('fill', '#fff');
+        if (s && s !== 'none') n.setAttribute('stroke', '#fff');
+      });
+      silG.appendChild(c);
+    });
+    const plan = svgEl('g', { mask: `url(#${uid}-sil)` }, front);
+    const bandFill = linear(defs, '-band', [[0, '#ffffff', 0], [0.15, '#ffffff', 0], [0.19, '#ffffff', 0.95], [0.23, '#bfe6ff', 0.55], [0.27, '#2f86ff', 0.6],
+      [0.95, '#2f86ff', 0.5], [0.985, '#b8f0ff', 1], [1, '#b8f0ff', 0]]);
+    const sweep = (node) => keep(pin(node).animate([{ transform: T(0, top - BAND) }, { transform: T(0, bot) }], { duration: L.scan, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' }));
+    sweep(svgEl('rect', { x: vb.x, y: 0, width: vb.width, height: BAND, fill: bandFill }, plan));
+    // the grid shows only inside the blue part of the band (a second mask moving with it)
+    const gridMask = svgEl('mask', { id: uid + '-grid', maskUnits: 'userSpaceOnUse', x: vb.x, y: -BAND, width: vb.width, height: vb.height + 2 * BAND }, defs);
+    sweep(svgEl('rect', { x: vb.x, y: 0, width: vb.width, height: BAND, fill: linear(defs, '-gridband', [[0, '#fff', 0], [0.26, '#fff', 0], [0.3, '#fff', 1], [0.95, '#fff', 1], [0.98, '#fff', 0]]) }, gridMask));
+    const pat = svgEl('pattern', { id: uid + '-pat', width: 10, height: 10, patternUnits: 'userSpaceOnUse' }, defs);
+    svgEl('path', { d: 'M10 0 H0 V10', fill: 'none', stroke: '#d9f1ff', 'stroke-width': 0.6 }, pat);
+    svgEl('rect', { x: vb.x, y: 0, width: vb.width, height: vb.height, fill: `url(#${uid}-pat)`, mask: `url(#${uid}-grid)`, opacity: 0.9 }, plan);
+
+    // 4. The falcon perches on the head, the lion sits by the left foot, the dolphin leaps into a ring by the right foot
+    const beastShade = shadow(defs, '-shade', 4, 3, 0.45);
+    const perchK = 1, perch = { x: 200, y: 50 - LVF_GRIP * perchK + 1 };
+    const hf = hand && hand.falcon, f0 = toUnits(hf) || { x: 300, y: -70 }, k0 = hf ? clamp(hf.k / unit, 0.5, 2) : 1;
+    const outer = pin(svgEl('g', {}, front));
+    const { g: falcon, wings } = lvFalconArt(pin(svgEl('g', {}, outer)), defs, uid, shadow(defs, '-falcon', 5, 3.5, 0.5));
+    pin(falcon);
+    const fc = { x: Math.max(f0.x, perch.x) + 70, y: Math.min(f0.y, perch.y) - 90 }, fFrames = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, p = bez(f0, fc, perch, ease(u)), q = bez(f0, fc, perch, ease(Math.min(1, u + 0.04)));
+      fFrames.push({ transform: T(p.x, p.y, k0 + (perchK - k0) * u, clamp((q.x - p.x) * 2.2, -18, 18) * (1 - u)), offset: u });
+    }
+    keep(falcon.animate(fFrames, { duration: L.fly, easing: 'linear', fill: 'both' }));
+    const beats = Math.floor(L.fly / 190);
+    wings.forEach(w => {
+      pin(w.w);
+      keep(w.w.animate([{ transform: T(0, 0, 1, -30, 0.95) }, { transform: T(0, 0, 1, 26, 0.8) }], { duration: 190, iterations: beats, direction: 'alternate', easing: 'ease-in-out' }));
+      // folded at the side once it perches; it spreads its wings once when its medallion lights
+      keep(w.w.animate([{ transform: T(0, 0, 1, -10, 0.95) }, { transform: T(0, 0, 0.5, 64, 0.9) }], { duration: 420, delay: beats * 190, easing: 'ease-out', fill: 'forwards' }));
+      keep(w.w.animate([{ transform: T(0, 0, 0.5, 64, 0.9) }, { transform: T(0, 0, 1.05, -24, 1), offset: 0.3 }, { transform: T(0, 0, 1, 10, 0.9), offset: 0.55 },
+        { transform: T(0, 0, 1.05, -18, 1), offset: 0.75 }, { transform: T(0, 0, 0.5, 64, 0.9) }], { duration: 900, delay: lit('falcon'), easing: 'ease-in-out' }));
+      // and spreads them to take off at the end
+      keep(w.w.animate([{ transform: T(0, 0, 0.5, 64, 0.9) }, { transform: T(0, 0, 1, -30, 0.95), offset: 0.2 }, { transform: T(0, 0, 1, 26, 0.8), offset: 0.4 },
+        { transform: T(0, 0, 1, -30, 0.95), offset: 0.6 }, { transform: T(0, 0, 1, 26, 0.8), offset: 0.8 }, { transform: T(0, 0, 1, -30, 0.95) }],
+        { duration: L.out, delay: L.hold, easing: 'linear', fill: 'forwards' }));
+    });
+    keep(outer.animate([{ transform: T(0, 0), opacity: 1 }, { transform: T(40, -180), opacity: 0 }], { duration: L.out, delay: L.hold, easing: 'ease-in', fill: 'forwards' }));
+
+    const beast = (name, shapes, from, to, s1, face1, hops, t0, dur) => {
+      const h = hand && hand[name], p0 = toUnits(h) || from, s0 = h ? clamp(h.s / unit, 0.3, 1.6) : s1, f0 = h ? h.face : -face1;
+      const wrap = pin(svgEl('g', {}, front)), g = pin(svgEl('g', { filter: beastShade }, wrap));
+      shapes.forEach(([d, fill, edge]) => svgEl('path', { d, fill, stroke: edge, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, g));
+      const fr = [], n = 30;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, e = ease(u), x = p0.x + (to.x - p0.x) * e;
+        const arc = Math.abs(Math.sin(u * Math.PI * hops)) * (name === 'lion' ? 26 : 60) * (1 - u * 0.4);
+        const y = p0.y + (to.y - p0.y) * e - arc, s = s0 + (s1 - s0) * u;
+        const face = u < 0.85 ? (Math.sign(to.x - p0.x) || face1) : face1;
+        const tilt = name === 'dolphin' ? (u < 0.9 ? -Math.cos(u * Math.PI * hops) * 30 * Math.sign(to.x - p0.x || 1) : -25 * face1) : Math.sin(u * Math.PI * hops * 2) * 6;
+        fr.push({ transform: T(x, y, s * face, tilt, s), offset: u });
+      }
+      fr[0].transform = T(p0.x, p0.y, s0 * (f0 || face1), 0, s0);
+      keep(g.animate(fr, { duration: dur, delay: t0, easing: 'linear', fill: 'both' }));
+      keep(wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: L.out, delay: L.hold + 200, easing: 'ease-in', fill: 'both' }));
+      return { wrap, g, to, s1, face1 };
+    };
+    const lion = beast('lion', [[LV_MANE, '#d9820f', '#7a5a10'], [LV_LION, LV_COL.lion, '#7a5a10']], { x: -60, y: 470 }, { x: 108, y: 490 - 16 * 0.85 }, 0.85, 1, 4, L.beasts[0], L.beasts[1]);
+    const dolphin = beast('dolphin', [[LV_DOLPHIN, LV_COL.dolphin, '#d6ebff']], { x: 460, y: 460 }, { x: 296, y: 468 }, 0.8, -1, 2, L.beasts[0] + 150, L.beasts[1]);
+    // the dolphin's ring of light on the floor, rippling
+    const ring = svgEl('g', {}, front);
+    front.insertBefore(ring, dolphin.wrap);
+    [0, 1, 2].forEach(k => {
+      const e = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: 30, ry: 7, fill: k ? 'none' : '#5cc0f2', 'fill-opacity': 0.35, stroke: '#bff0ff', 'stroke-width': k ? 1.4 : 2, opacity: 0 }, ring));
+      if (!k) keep(e.animate([{ transform: T(296, 490, 0.2), opacity: 0 }, { transform: T(296, 490, 1), opacity: 1, offset: 400 / (end - L.ring) },
+        { transform: T(296, 490, 1), opacity: 1, offset: (L.hold - L.ring) / (end - L.ring) }, { transform: T(296, 490, 1), opacity: 0 }], { duration: end - L.ring, delay: L.ring, easing: 'ease-out', fill: 'both' }));
+      else keep(e.animate([{ transform: T(296, 490, 1), opacity: 0.9 }, { transform: T(296, 490, 2.2), opacity: 0 }], { duration: 1200, delay: L.ring + 400 + k * 500, iterations: 3, easing: 'ease-out' }));
+    });
+    // each beast answers as its medallion lights: the lion roars, the dolphin hops in its ring
+    const { x: lx, y: ly } = lion.to, { x: dx, y: dy } = dolphin.to;
+    keep(lion.g.animate([{ transform: T(lx, ly, 0.85, 0, 0.85) }, { transform: T(lx, ly, 0.78, 4, 0.92), offset: 0.2 }, { transform: T(lx, ly, 1.05, -8, 1.0), offset: 0.45 },
+      { transform: T(lx, ly, 1.0, 5, 0.97), offset: 0.65 }, { transform: T(lx, ly, 0.85, 0, 0.85) }], { duration: 800, delay: lit('lion'), easing: 'ease-out' }));
+    const roar = pin(svgEl('path', { d: 'M0 -14 Q10 0 0 14 M8 -22 Q22 0 8 22', fill: 'none', stroke: '#ffe58a', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, front));
+    keep(roar.animate([{ transform: T(lx + 32, ly - 8, 0.6), opacity: 0 }, { transform: T(lx + 40, ly - 8, 1), opacity: 1, offset: 0.3 }, { transform: T(lx + 58, ly - 8, 1.5), opacity: 0 }],
+      { duration: 700, delay: lit('lion') + 200, easing: 'ease-out', fill: 'both' }));
+    keep(dolphin.g.animate([{ transform: T(dx, dy, -0.8, 25, 0.8) }, { transform: T(dx - 6, dy - 40, -0.8, -10, 0.8), offset: 0.45 }, { transform: T(dx - 10, dy - 30, -0.8, -40, 0.8), offset: 0.65 },
+      { transform: T(dx, dy, -0.8, 25, 0.8) }], { duration: 900, delay: lit('dolphin'), easing: 'ease-in-out' }));
+
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => { back.remove(); front.remove(); });
+  }
 
   // Maskman flight (Axel, 2026-12-11: "Rides a petal" + "Brush stroke of aura" + "Flame of five colours" together).
   // A stroke of aura is painted from the bench to the robot like one sweep of a brush, its colour running through
