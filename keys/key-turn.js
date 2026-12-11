@@ -2704,7 +2704,8 @@
         r.petal.setAttribute('d', `M${-pw} ${py - ph * 0.6} Q${-pw * 0.55} ${py + ph} 0 ${py + ph} Q${pw * 0.55} ${py + ph} ${pw} ${py - ph * 0.6} Q${pw * 0.4} ${py + ph * 0.1} 0 ${py + ph * 0.25} Q${-pw * 0.4} ${py + ph * 0.1} ${-pw} ${py - ph * 0.6} Z`);
         r.vein.setAttribute('d', `M${-pw * 0.55} ${py + ph * 0.45} Q0 ${py + ph * 0.85} ${pw * 0.55} ${py + ph * 0.45}`);
         // the flame: one outline with three tongues, flickering, rising from the petal round the part
-        const f = 1 + Math.sin(ms / 90) * 0.08, fw = w * 0.56, top = -w * 0.85 * f;
+        // (Axel, 2026-12-11: the fire in the hands bigger) wide and tall enough to wrap the whole hand
+        const f = 1 + Math.sin(ms / 90) * 0.08, fw = w * 0.8, top = -w * 1.35 * f;
         r.outer.setAttribute('d', `M${-fw} ${py} Q${-fw * 1.15} ${-w * 0.2} ${-fw * 0.6} ${top * 0.72} Q${-fw * 0.45} ${-w * 0.15} ${-fw * 0.15} ${top * 0.55} Q${-fw * 0.1} ${top * 0.8} 0 ${top} Q${fw * 0.1} ${top * 0.8} ${fw * 0.15} ${top * 0.55} Q${fw * 0.45} ${-w * 0.15} ${fw * 0.6} ${top * 0.72} Q${fw * 1.15} ${-w * 0.2} ${fw} ${py} Z`);
         r.outer.setAttribute('fill', col);
         r.outer.setAttribute('stroke', mmMix(col, '#ffffff', 0.55));
@@ -2818,12 +2819,25 @@
         { transform: T(200, 532, 1.1), opacity: 1, offset: (d0 + 250) / (d0 + 1700) }, { transform: T(200, 532, 2.6, 2.2), opacity: 0 }],
         { duration: d0 + 1700, easing: 'cubic-bezier(.25,.6,.4,1)', fill: 'both' }));
     }
+    // the ceiling lamps flare (Axel, 2026-12-11): a surge with a flicker as the hands lock in, a beam of light down
+    // over the robot that dims, and a second flare when the hands meet in the salute
+    [-100, 120, 280, 500].forEach((lx, n) => {
+      const beam = svgEl('path', { d: `M${lx - 26} 31 L${lx + 26} 31 L${lx + 96} 490 L${lx - 96} 490 Z`, fill: '#ffe7b0' }, back);
+      const bulb = svgEl('rect', { x: lx - 36, y: 17, width: 72, height: 19, rx: 7, fill: '#fff8e6' }, back);
+      const o = x => x / L.end;
+      const surge = [{ opacity: 0 }, { opacity: 0, offset: o(60 + n * 40) }, { opacity: 1, offset: o(140 + n * 40) }, { opacity: 0.35, offset: o(240 + n * 40) },
+        { opacity: 1, offset: o(330 + n * 40) }, { opacity: 0.5, offset: o(1400) }, { opacity: 0.3, offset: o(L.meet - 80) }, { opacity: 1, offset: o(L.meet + 120) },
+        { opacity: 0.3, offset: o(L.meet + 1100) }, { opacity: 0.3, offset: o(L.lower) }, { opacity: 0 }];
+      anims.push(bulb.animate(surge, { duration: L.end, easing: 'ease-out', fill: 'both' }));
+      anims.push(beam.animate(surge.map(k => Object.assign({}, k, { opacity: k.opacity * 0.26 })), { duration: L.end, easing: 'ease-out', fill: 'both' }));
+    });
     MM_HAND.forEach(([hx, hy], i) => {
       const side = pose ? pose.sides[i] : null;
       const home = side ? side.hand : layer;
       // the flame soaks in: five tongues, one per member, each sinking into the hand after the one before
       MM_FLAME.forEach((colour, k) => {
-        const w = 18 - k * 1.8, h = 44 - k * 4;
+        // (Axel, 2026-12-11: bigger, and the pink one on top was too small) all five nearly the same size, red a little the biggest
+        const w = 26 - k, h = 66 - k * 3;
         const tongue = at(svgEl('path', { d: `M${-w} 0 Q${-w * 1.1} ${-h * 0.45} ${-w * 0.35} ${-h * 0.7} Q0 ${-h * 1.05} ${w * 0.35} ${-h * 0.7} Q${w * 1.1} ${-h * 0.45} ${w} 0 Q0 ${h * 0.18} ${-w} 0 Z`,
           fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.75 }, home), hx, hy + 10);
         const t0 = L.sink + k * L.sinkGap;
@@ -2837,6 +2851,33 @@
         anims.push(ink.animate([{ transform: T(hx, hy), opacity: 0 }, { transform: T(hx, hy), opacity: 0.42, offset: 0.3 }, { transform: T(hx, hy), opacity: 0 }],
           { duration: 600, delay: t0 + L.sinkMs * 0.6, easing: 'ease-out', fill: 'both' }));
       });
+      // the flame comes back for the salute (Axel, 2026-12-11: "keep the flame as he salutes"): five tongues fanned
+      // round each hand, lit as the arms come up, flickering, flaring as the hands meet, gone as the arms go down.
+      // The holder turns against the forearm, so the tongues keep pointing up while the arm swings.
+      if (side) {
+        const a = i ? MM_SALUTE : -MM_SALUTE, from = L.raise - 250, life = L.lower + L.lowerMs - from;
+        const R = r => `translate(${hx}px, ${hy}px) rotate(${r}deg)`;
+        const holder = at(svgEl('g', {}, home), hx, hy);
+        const turn = L.raise - from, up = turn + L.raiseMs, down = L.lower - from;
+        anims.push(holder.animate([{ transform: R(0) }, { transform: R(0), offset: turn / life }, { transform: R(-a), offset: up / life },
+          { transform: R(-a), offset: down / life }, { transform: R(0) }],
+          { duration: life, delay: from, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'both' }));
+        [[0, 0, 64], [1, -22, 54], [2, 22, 54], [3, -42, 44], [4, 42, 44]].forEach(([k, ang, h]) => {
+          const colour = MM_FLAME[k], w = 15;
+          const tongue = at(svgEl('path', { d: `M${-w} 0 Q${-w * 1.1} ${-h * 0.45} ${-w * 0.35} ${-h * 0.7} Q0 ${-h * 1.05} ${w * 0.35} ${-h * 0.7} Q${w * 1.1} ${-h * 0.45} ${w} 0 Q0 ${h * 0.18} ${-w} 0 Z`,
+            fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.6 }, holder), 0, 0);
+          const Tk = (sx, sy) => `translate(0px, 6px) rotate(${ang}deg) translate(0px, 8px) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`;
+          const frames = [], steps = Math.round(life / 110);
+          for (let n = 0; n <= steps; n++) {
+            const t = n / steps, ms = t * life + from;
+            const env = ms < from + 450 ? (ms - from) / 450 : ms > L.lower ? Math.max(0, 1 - (ms - L.lower) / 600) : 1;
+            const flare = Math.max(0, 1 - Math.abs(ms - (L.meet + 100)) / 500) * 0.35;
+            const flick = 1 + Math.sin(n * 1.9 + k * 1.3) * 0.12;
+            frames.push({ transform: Tk(Math.max(0.05, env * (1 + flare)), Math.max(0.05, env * (flick + flare))), opacity: Math.min(1, env * 0.95), offset: t });
+          }
+          anims.push(tongue.animate(frames, { duration: life, delay: from, easing: 'linear', fill: 'both' }));
+        });
+      }
       // the aura edge that stays: one breath, in, out, and it rests faint until the salute is over
       const edge = at(svgEl('rect', { x: -17, y: -20, width: 34, height: 40, rx: 9, fill: 'none', stroke: '#fff1d6', 'stroke-width': 1.6 }, home), hx, hy);
       const life = L.end - L.edge;
