@@ -2470,7 +2470,7 @@
   const MM_EDGE = ['#ffb3a8', '#c4c4d4', '#b8d8ff', '#fff0b0', '#ffd0e6'];   // a light rim, so the black petal shows on a dark page
   const MM_FAN = [0, -36, 36, -72, 72];                                      // degrees from straight up, in the order they open
   const MM_C = [120, 112];                                                   // the lotus flame's centre on the key
-  const MM = { inhale: 2600, hold: 1100, release: 800, bloom: 4300, petalGap: 650, petalOpen: 1000, strike: 8700, windup: 380, punch: 420, ring: 1300 };
+  const MM = { inhale: 2600, hold: 1100, release: 800, bloom: 4300, petalGap: 300, petalOpen: 600, strike: 6500, windup: 380, punch: 420, ring: 1300 };
   const MM_LOTUS = 'M120 64 Q142 108 120 156 Q98 108 120 64 Z M120 156 Q84 140 72 96 Q104 108 120 156 Z M120 156 Q156 140 168 96 Q136 108 120 156 Z';
   function mmPetal(L) {   // pointing up, base at 0 0
     const w = L * 0.3;
@@ -2539,7 +2539,8 @@
 
       // 2. The lotus blooms: one huge petal for each member opens behind the key, one after another, and the
       //    member's mark on the key lights in the same colour as its petal opens.
-      const L = Math.max(box.height * 0.55, Math.min(vh * 0.46, Math.max(vw, vh) * 0.42));
+      // about twice the bow's height: big enough to frame the key, not so big it fills the page (Axel: the first cut was way too big)
+      const L = Math.min(box.height * 0.62, Math.min(vw, vh) * 0.4);
       const petals = [];
       if (page) {
         // behind the key: the petals are hidden where the bow is, so the key stands in front of its lotus
@@ -2568,7 +2569,7 @@
         if (!mark) return;
         at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 186);
         keep(mark.animate([{ fill: MM_TEAM[i], stroke: MM_EDGE[i], transform: 'scale(1.6)' }, { fill: MM_TEAM[i], stroke: MM_EDGE[i], transform: 'scale(1)' }],
-          { duration: 600, delay: MM.bloom + i * MM.petalGap + 250, easing: 'ease-out', fill: 'forwards' }));
+          { duration: 500, delay: MM.bloom + i * MM.petalGap + 150, easing: 'ease-out', fill: 'forwards' }));
       });
 
       // 3. The palm strike. A palm of light gathers on the lotus and draws back, the petals lean in, then it strikes
