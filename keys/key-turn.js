@@ -2245,14 +2245,19 @@
   // up" (Axel picked both, in that order): three deep beats from below the bench, each one a ring of light rising
   // up the page and the crack on the globe flickering; on the third the crack bursts and the five shards of light
   // fly out of the key and sink into the ground at the bottom of the page. The page darkens, light wells up from
-  // below, and from where each shard sank a column of light in its member's colour rises into the key, carrying
-  // the shard back to its place on the rim. When all five are home the crack blazes, the heart flashes, the marks
-  // take the team colours and the dark lifts (about 6.5 s).
+  // below, and from where each shard sank a column of light in its member's colour rises to the key and sets the
+  // shard circling it. When all five are circling the crack blazes, the heart flashes, the marks take the team
+  // colours and the dark lifts (about 6.5 s). The shards do not go back into the rim (Axel, 2026-12-11: one journey
+  // from beginning to end): they keep circling the key until the flight picks them up as the part's escort, and the
+  // key's rim stays empty until they come home to it at the end of the landing.
   const EC_TEAM = ['#ff3b2f', '#3b3e48', '#2f86ff', '#f4f6ff', '#ff5fa8'];   // red, black, blue, white, pink
   const EC_ANGLE = [-95, -30, 35, 145, 210];                                  // where each shard sits on the rim
   const EC_CRACK = 3, EC_HEART = 4, EC_SHARD = 5, EC_C = [120, 104], EC_R = 54;
   const EC = { beats: [200, 1150, 2000], ripple: 1500, burstOut: 1100, dark: 2900, well: 3100, rise: 3500, stagger: 160, travel: 1150, home: 5500, end: 6600 };
   const ecEmber = '#5a2a20';
+  const ECS_SIZE = 9, ECS_TURN = 2600;   // the escort's shard size (flight), and one turn round the key in ms
+  const ecOrbitAngle = (i, t) => (-90 + i * 72) * Math.PI / 180 + t / ECS_TURN * Math.PI * 2;
+  let ecHover = null;                   // the five shards circling the key, handed from the click to the flight
   function ecShardPath(s) { return `M0 ${-s} L${s * 0.32} ${s * 0.1} L0 ${s * 0.45} L${-s * 0.32} ${s * 0.1} Z`; }
 
   async function earthClick({ rotor, face, layer }) {
@@ -2276,6 +2281,9 @@
     overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
     const wait = ms => overlay.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms }).finished;
     const page = pageLayer();
+    // the shards fly on a layer of their own, which outlives the click: the flight takes them over from it
+    const hover = page ? pageLayer() : null;
+    const orbits = [], ghosts = [];
     const box = rotor.getBoundingClientRect();
     const toPage = (x, y) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
     const [kx, ky] = toPage(...EC_C);
@@ -2313,12 +2321,11 @@
       const order = EC_ANGLE.map((d, i) => [Math.cos(d * Math.PI / 180), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
       const ground = [];
       order.forEach((i, slot) => { ground[i] = vw * (0.1 + 0.2 * slot); });
-      const ghosts = [];
-      if (page) EC_ANGLE.forEach((d, i) => {
+      if (hover) EC_ANGLE.forEach((d, i) => {
         const a = d * Math.PI / 180, [rx, ry] = toPage(...rim[i]);
         const ox = rx + Math.cos(a) * Math.min(vw, vh) * 0.16, oy = ry + Math.sin(a) * Math.min(vw, vh) * 0.16;
         const gx = ground[i], gy = vh - 6;
-        const g = pin(svgEl('g', { opacity: 0 }, page));
+        const g = pin(svgEl('g', { opacity: 0 }, hover));
         svgEl('path', { d: ecShardPath(S), fill: EC_TEAM[i], stroke: i === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g);
         ghosts.push({ g, gx, gy });
         const r1 = d + 90, r2 = 180;   // tip outward, then tip down into the ground
@@ -2353,13 +2360,16 @@
           { duration: EC.home + 600 - EC.well, delay: EC.well, easing: 'ease-out', fill: 'forwards' }));
 
         const columns = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
+        // where they circle: a ring round the globe, wide enough to clear the key, the five evenly spaced and turning
+        // together (each one joins the ring at the angle its place on the ring has reached when it arrives)
+        const orbitR = Math.max(26, EC_R * box.width / 240 * 1.9), small = ECS_SIZE / S;
         ghosts.forEach(({ g, gx }, i) => {
-          const [ex, ey] = toPage(...rim[i]);
-          // it comes up out of the ground, swings wide and comes in to the globe from outside, along its own shard's line
-          const da = EC_ANGLE[i] * Math.PI / 180, hook = Math.max(60, Math.min(vw, vh) * 0.22);
-          const p0 = [gx, vh + 20], p1 = [gx, (vh + ey) * 0.5], p2 = [ex + Math.cos(da) * hook, ey + Math.sin(da) * hook], p3 = [ex, ey];
+          const start = EC.rise + i * EC.stagger, arrive = start + EC.travel;
+          const th = ecOrbitAngle(i, arrive - EC.rise), ex = kx + Math.cos(th) * orbitR, ey = ky + Math.sin(th) * orbitR;
+          // it comes up out of the ground and swings into the ring along it, already moving the way the ring turns
+          const hook = Math.max(60, Math.min(vw, vh) * 0.22), tx = -Math.sin(th), ty = Math.cos(th);
+          const p0 = [gx, vh + 20], p1 = [gx, (vh + ey) * 0.5], p2 = [ex - tx * hook, ey - ty * hook], p3 = [ex, ey];
           const d = `M${p0.map(v => v.toFixed(1)).join(' ')} C${[...p1, ...p2, ...p3].map(v => v.toFixed(1)).join(' ')}`;
-          const start = EC.rise + i * EC.stagger;
           const draw = (attrs) => {
             const c = svgEl('path', Object.assign({ d, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, attrs), columns);
             keep(c.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: EC.travel, delay: start, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }));
@@ -2368,27 +2378,33 @@
           draw({ stroke: i === 1 ? '#d7dbe4' : EC_TEAM[i], 'stroke-width': 18, opacity: i === 1 ? 0.3 : 0.24 });
           draw({ stroke: EC_TEAM[i], 'stroke-width': 4.5, opacity: 0.95 });
           if (i === 1) draw({ stroke: '#e8ecf4', 'stroke-width': 1.2, opacity: 0.8 });
-          // the shard rides the head of its column, tip first, shrinking to the key's size as it docks
+          // the shard rides the head of its column, tip first, shrinking to the escort's size; it eases out of the
+          // ground and is still moving when it reaches the ring, so it carries straight on round it
           const B = t => { const u = 1 - t; return [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
           const frames = [];
-          for (let n = 0; n <= 12; n++) {
-            const t = n / 12, ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          for (let n = 0; n <= 16; n++) {
+            const t = n / 16, ease = 1.5 * t * t - 0.5 * t * t * t;
             const [x, y] = B(ease), [x2, y2] = B(Math.min(1, ease + 0.02)), [x0, y0] = B(Math.max(0, ease - 0.02));
-            const rot = Math.atan2(y2 - y0, x2 - x0) * 180 / Math.PI + 90;
-            frames.push({ offset: t, opacity: n === 12 ? 0 : 1, transform: T(x, y, 1 + (keyScale - 1) * Math.pow(t, 3), rot) });
+            const rot = n === 16 ? th * 180 / Math.PI + 180 : Math.atan2(y2 - y0, x2 - x0) * 180 / Math.PI + 90;
+            frames.push({ offset: t, opacity: 1, transform: T(x, y, 1 + (small - 1) * Math.pow(t, 1.5), rot) });
           }
           keep(g.animate(frames, { duration: EC.travel, delay: start, easing: 'linear', fill: 'forwards' }));
-          // and it pops back into its place on the rim
-          keep(shards[i].animate([{ transform: 'scale(0)' }, { transform: 'scale(1.7)', offset: 0.35 }, { transform: 'scale(1)' }],
-            { duration: 460, delay: start + EC.travel - 40, easing: 'ease-out', fill: 'forwards' }));
-          keep(crack.animate([{ fill: ecEmber }, { fill: crackFill, offset: 0.3 }, { fill: ecEmber }], { duration: 500, delay: start + EC.travel }));
+          // then it circles the key (made after the ride, so it takes over from the ride's last frame)
+          const turn = [];
+          for (let n = 0; n <= 24; n++) {
+            const a = th + n / 24 * Math.PI * 2;
+            turn.push({ offset: n / 24, opacity: 1, transform: T(kx + Math.cos(a) * orbitR, ky + Math.sin(a) * orbitR, small, a * 180 / Math.PI + 180) });
+          }
+          orbits.push(g.animate(turn, { duration: ECS_TURN, delay: arrive, iterations: Infinity, easing: 'linear' }));
+          // the crack answers each one as it arrives
+          keep(crack.animate([{ fill: ecEmber }, { fill: crackFill, offset: 0.3 }, { fill: ecEmber }], { duration: 500, delay: arrive }));
         });
       } else {
         shards.forEach((s, i) => keep(s.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.7)', offset: 0.35 }, { transform: 'scale(1)' }],
           { duration: 460, delay: EC.rise + i * EC.stagger + EC.travel, easing: 'ease-out', fill: 'forwards' })));
       }
 
-      // 4. All five home: the crack blazes white and settles hot, the heart flashes, the marks take the team colours.
+      // 4. All five circling: the crack blazes white and settles hot, the heart flashes, the marks take the team colours.
       keep(crack.animate([{ fill: ecEmber }, { fill: '#ffffff', offset: 0.25 }, { fill: crackFill }], { duration: 900, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
       keep(heart.animate([{ transform: 'scale(.35)', opacity: 0.5 }, { transform: 'scale(2.2)', opacity: 1, offset: 0.3 }, { transform: 'scale(1)', opacity: 1 }],
         { duration: 900, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
@@ -2412,10 +2428,22 @@
       }
       await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
     } finally {
-      // leave the emblem and marks exactly as the key draws them
+      // leave the emblem and marks as the key draws them, except the rim: its shards are out circling the key
       [emblem, crack, heart, ...shards, ...Array.from((layer(face, 'marks') || { children: [] }).children)].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
       if (page) page.remove();
+      if (hover) {
+        shards.forEach(s => { s.style.opacity = '0'; });
+        const mine = { layer: hover, shards: ghosts.map(h => h.g), orbits };
+        ecHover = mine;
+        // if no flight comes to take them (a key shown on its own), they fade after a while and the rim fills again
+        mine.fade = hover.animate([{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: 12000, fill: 'forwards' });
+        mine.fade.finished.then(() => {
+          if (ecHover !== mine) return;
+          ecHover = null; orbits.forEach(a => a.cancel()); hover.remove();
+          shards.forEach(s => { s.style.opacity = ''; });
+        }, () => {});
+      }
     }
   }
 
@@ -2423,7 +2451,8 @@
   // bench floor and the Earth carries it underground, a coral seam opening along the ground behind it, while the
   // five shards skim the surface above it. Under the robot the ground glows and a column of coral light rises to the
   // slot; the part comes up on it with the five shards spiralling round it, each leaving a trail in its member's
-  // colour. Three hops of SentaiInstall (dash, with a hold before the second and third): sink, travel, rise.
+  // colour. Three hops of SentaiInstall (dash, with a hold before the second and third): sink, travel, rise. The five
+  // shards are the ones the click left circling the key: they peel off it and join the part as it lifts.
   // (a function, so the themes table at the top of the file can use it before this point)
   function earthFlight() { return { duration: 6000, dash: true, rest: 0.32, path: earthPath, trail: earthCarry, land: earthLand }; }
   let ecJourney = null, ecHandoff = null;
@@ -2473,9 +2502,25 @@
     const shards = EC_TEAM.map((c, i) => {
       const trail = svgEl('path', { stroke: i === 1 ? '#c9ced8' : c, 'stroke-width': 3, opacity: 0.75 }, group);
       const g = svgEl('g', {}, group);
-      svgEl('path', { d: ecShardPath(9), fill: c, stroke: i === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 }, g);
+      svgEl('path', { d: ecShardPath(ECS_SIZE), fill: c, stroke: i === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 }, g);
       return { g, trail, history: [], phase: i * Math.PI * 2 / 5 };
     });
+    // the shards the click left circling the key: they keep circling (hidden) while these ones, drawn where they
+    // are, peel away from that ring and slide over to their places round the part
+    const hover = ecHover;
+    ecHover = null;
+    if (hover) { if (hover.fade) hover.fade.cancel(); hover.layer.style.opacity = '0'; }
+    const join = Math.min(1400, duration * 0.22);
+    const dropHover = () => { if (!hover || hover.gone) return; hover.gone = true; hover.orbits.forEach(a => a.cancel()); hover.layer.remove(); };
+    const hoverAt = i => {
+      const node = hover && hover.shards[i];
+      if (!node || !node.isConnected) return null;
+      const m = getComputedStyle(node).transform;
+      const v = m && m !== 'none' ? m.replace(/^matrix\(|\)$/g, '').split(',').map(Number) : null;
+      if (!v || v.length !== 6 || v.some(n => !isFinite(n))) return null;
+      const L = hover.layer.getBoundingClientRect(), o = stage.getBoundingClientRect();
+      return [L.left + v[4] - o.left, L.top + v[5] - o.top, Math.atan2(v[1], v[0]) * 180 / Math.PI];
+    };
     let raf = 0, alive = true, seamOpen = 0;
     (function frame() {
       if (!alive) return;
@@ -2494,14 +2539,18 @@
       const R = Math.max(22, Math.min(60, Math.max(b.width, b.height) * 0.75));
       const under = Math.max(0, Math.min(1, (py - (gy - 50)) / 50));   // 0 in the air, 1 at ground level
       const spin = t * Math.PI * 2 * 3.2;
+      const u = hover ? Math.min(1, (clock.currentTime || 0) / join) : 1, blend = u * u * (3 - 2 * u);
+      if (blend >= 1) dropHover();
       shards.forEach((s, i) => {
         const a = s.phase + spin;
         // in the air they circle the part; at the ground they skim the surface above it, in a loose braid
         const ox = px + Math.cos(a) * R, oy = py + Math.sin(a) * R * 0.55;
         const gx = px - dir * (i - 2) * 14 + Math.cos(a * 1.5) * 6, gyy = gy - 6 - Math.abs(Math.sin(a + i)) * 9;
-        const x = ox + (gx - ox) * under, y = oy + (gyy - oy) * under;
+        let x = ox + (gx - ox) * under, y = oy + (gyy - oy) * under;
+        const was = blend < 1 ? hoverAt(i) : null;
+        if (was) { x = was[0] + (x - was[0]) * blend; y = was[1] + (y - was[1]) * blend; }
         const prev = s.history[s.history.length - 1];
-        const rot = prev ? Math.atan2(y - prev.y, x - prev.x) * 180 / Math.PI + 90 : 0;
+        const rot = prev && Math.hypot(x - prev.x, y - prev.y) > 0.3 ? Math.atan2(y - prev.y, x - prev.x) * 180 / Math.PI + 90 : (was ? was[2] : 0);
         s.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)})`);
         s.history.push({ x, y });
         if (s.history.length > 9) s.history.shift();
@@ -2511,6 +2560,7 @@
     })();
     return () => {
       alive = false; cancelAnimationFrame(raf);
+      dropHover();
       fades.forEach(a => a.cancel());
       // the landing takes the shards over where they are (window pixels), so these ones go at once
       const o = stage.getBoundingClientRect();
@@ -2627,8 +2677,21 @@
       { duration: 1400, delay: EC_LOCK + ROOT, easing: 'ease-out', fill: 'forwards' }));
     return roots;
   }
+  // The key on the rack waits with an empty rim until its shards come home: a class per shard on the rack's holder
+  // hides that shard (the holder stays while the page redraws the key inside it, so the class outlives the redraw).
+  function ecRackWait(rack, k, on) {
+    if (!rack || !rack.classList || typeof document === 'undefined') return;
+    if (on && !document.getElementById('ec-wait-style')) {
+      const st = document.createElement('style');
+      st.id = 'ec-wait-style';
+      st.textContent = EC_TEAM.map((_, n) => `.ec-wait-${n} [id$="-emblem"] > :nth-child(${EC_SHARD + 1 + n}){opacity:0}`).join('\n');
+      document.head.appendChild(st);
+    }
+    rack.classList.toggle('ec-wait-' + k, !!on);
+  }
   function earthLand({ robot, bbox, rack }) {
     const { bay, vb } = bayBox(robot);
+    EC_TEAM.forEach((_, k) => ecRackWait(rack, k, true));
     const anims = [];
     const back = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
     bay.insertBefore(back, robot);
@@ -2671,7 +2734,10 @@
     // once the joint has locked, the shards go home down the roots
     const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: EC_LOCK + 60 });
     const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack, roots }), () => null);
-    return Promise.allSettled([...anims.map(a => a.finished), home]).then(() => { back.remove(); front.remove(); });
+    return Promise.allSettled([...anims.map(a => a.finished), home]).then(() => {
+      back.remove(); front.remove();
+      EC_TEAM.forEach((_, k) => ecRackWait(rack, k, false));
+    });
   }
 
   // The way home, drawn in window pixels so it can leave the bay: down its root (or out of the joint) to the floor, along it and up
@@ -2737,6 +2803,16 @@
       anims.push(ring.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 560, delay: delay + dur, easing: 'ease-out', fill: 'forwards' }));
       const spark = svgEl('circle', { cx: ex, cy: ey, r: 3.5, fill: '#ffffff', opacity: 0 }, g);
       anims.push(spark.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: 320, delay: delay + dur, fill: 'forwards' }));
+      // and the key's own shard appears in its place on the rim with a small pop
+      anims.push(g.animate([{ opacity: 1 }, { opacity: 1 }], { duration: delay + dur }));
+      anims[anims.length - 1].finished.then(() => {
+        ecRackWait(rack, k, false);
+        const svg = rack && (String(rack.tagName).toLowerCase() === 'svg' ? rack : rack.querySelector && rack.querySelector('svg'));
+        const em = svg && svg.querySelector('[id$="-emblem"]'), node = em && em.children[EC_SHARD + k];
+        if (!node) return;
+        node.style.transformBox = 'fill-box'; node.style.transformOrigin = 'center';
+        node.animate([{ transform: 'scale(.2)' }, { transform: 'scale(1.8)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+      }, () => {});
     });
     // when the last one is home the key's crest glows once, coral then white
     if (crest) {
