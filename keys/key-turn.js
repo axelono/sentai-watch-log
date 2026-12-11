@@ -1195,12 +1195,12 @@
       const mark = marks[m], c = CM_TEAM[m];
       if (!mark) return;
       at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 192);
-      anims.push(mark.animate([{ filter: 'none', transform: 'scale(1)' },
-        { fill: c.core, filter: `drop-shadow(0 0 4px ${c.glow})`, transform: 'scale(1.3)', offset: .4 },
-        { fill: c.core, filter: `drop-shadow(0 0 3px ${c.glow})`, transform: 'scale(1.1)' }], { duration: 300, fill: 'forwards' }));
+      anims.push(mark.animate([{ transform: 'scale(1)' },
+        { fill: c.glow, transform: 'scale(1.3)', offset: .4 },
+        { fill: c.core, transform: 'scale(1.1)' }], { duration: 300, fill: 'forwards' }));
     });
     const releaseMarks = () => marks.forEach(mark => anims.push(mark.animate([
-      { filter: 'brightness(1.8) drop-shadow(0 0 6px #fff)', transform: 'scale(1.3)' }, { filter: 'none', transform: 'scale(1)' }],
+      { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
       { duration: 900, easing: 'ease-out', fill: 'forwards' })));
     try {
       // 1. Three tremors. Each one shakes the key, squeezes the coil and lengthens the cracks.
@@ -1215,11 +1215,10 @@
           { duration: 260, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }));
         anims.push(upper.animate([{ transform: `translateY(${6 * i}px)` }, { transform: `translateY(${6 * (i + 1)}px)` }],
           { duration: 260, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }));
-        anims.push(pearl.animate([{ filter: `brightness(${1 + i * 0.4}) drop-shadow(0 0 ${2 + i * 3}px #ff9a3c)` },
-          { filter: `brightness(${1.4 + i * 0.4}) drop-shadow(0 0 ${5 + i * 3}px #ff9a3c)` }], { duration: 260, fill: 'forwards' }));
+        anims.push(pearl.animate([{ fill: i ? '#ffd08a' : '#fff4dc' }, { fill: ['#ffd08a', '#ffb060', '#ff8a3c'][i] }], { duration: 260, fill: 'forwards' }));
         if (cracks) cracks.grow(i, PULSES);
         lightMarks(i);
-        if (page) quakeDust(page, kx, ky + box.height * 0.2, box, 4 + i * 3);
+        if (page) quakeDust(page, kx, ky + box.height * 0.2, box, 3 + i * 2);
         await new Promise(r => setTimeout(r, PULSE));
       }
       // 2. A held beat: everything still, the cracks glow.
@@ -1232,8 +1231,9 @@
       anims.push(upper.animate([{ transform: 'translateY(18px)' }, { transform: 'translateY(-64px) scale(1.12)', offset: .22 },
         { transform: 'translateY(-58px) scale(1.12)', offset: .42 }, { transform: 'translateY(6px)', offset: .72 }, { transform: 'translateY(-4px)', offset: .86 },
         { transform: 'translateY(0)' }], { duration: LEAP, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
-      anims.push(pearl.animate([{ filter: 'brightness(2.2) drop-shadow(0 0 12px #ffd08a)' }, { filter: 'brightness(1)' }], { duration: LEAP, fill: 'forwards' }));
-      anims.push(face.animate([{ filter: 'none' }, { filter: 'drop-shadow(0 0 9px #ff9a3c) brightness(1.15)', offset: .2 }, { filter: 'none' }], { duration: 700 }));
+      // the pearl flashes, then its warm tremor colours drain back to its own ivory
+      pearl.getAnimations().forEach(x => x.cancel());
+      anims.push(pearl.animate([{ fill: '#fff4dc' }, { fill: '#ffd08a', offset: .3 }], { duration: LEAP }));
       // the marks flash white and the team colours drain back into the enamel as the spring lets go
       // (the lit state is dropped and the end keyframe left out, so each mark goes back to the key's own ivory)
       marks.forEach(mark => mark.getAnimations().forEach(x => x.cancel()));
@@ -1243,7 +1243,7 @@
       if (page) {
         if (cracks) cracks.release();
         springBurst(page, kx, ky, box);
-        quakeDust(page, kx, ky, box, 14);
+        quakeDust(page, kx, ky, box, 8);
         // On the small HQ key the leap is hard to see, so a big ghost of the head leaps at page scale too.
         if (box.width < 140) leapGhost(page, upper, box, LEAP);
       }
@@ -1274,8 +1274,7 @@
         x += Math.cos(dir) * len; y += Math.sin(dir) * len;
         d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
       }
-      const glow = svgEl('path', { d, stroke: team.glow, 'stroke-width': 7, opacity: .5 }, g);
-      glow.style.filter = 'blur(3px)';
+      const glow = svgEl('path', { d, stroke: team.glow, 'stroke-width': 6, opacity: .3 }, g);
       const core = svgEl('path', { d, stroke: team.core, 'stroke-width': 2.4 }, g);
       const L = core.getTotalLength();
       for (const p of [glow, core]) { p.style.strokeDasharray = L; p.style.strokeDashoffset = L; }
@@ -1293,7 +1292,7 @@
         g.animate([{ opacity: 1 }, { opacity: .6 }, { opacity: 1 }], { duration: 260 });
       },
       release() {
-        done = g.animate([{ opacity: 1, filter: 'none' }, { opacity: 1, filter: 'brightness(2.2)', offset: .12 }, { opacity: 0, filter: 'none' }],
+        done = g.animate([{ opacity: 1 }, { opacity: 1, offset: .12 }, { opacity: 0 }],
           { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => g.remove(), () => g.remove());
       },
       get done() { return done; },
@@ -1322,7 +1321,6 @@
       .finished.then(() => ring.remove(), () => ring.remove());
     const h = Math.max(120, box.height * 0.9), w = Math.max(18, box.width * 0.35);
     const plume = svgEl('path', { d: `M${kx - w} ${ky} Q${kx} ${ky - h * 1.2} ${kx + w} ${ky} Z`, fill: '#ffd08a', opacity: 0 }, page);
-    plume.style.filter = 'blur(4px)';
     plume.animate([{ opacity: 0 }, { opacity: .55, offset: .2 }, { opacity: 0 }], { duration: 560, easing: 'ease-out', fill: 'forwards' })
       .finished.then(() => plume.remove(), () => plume.remove());
   }
@@ -1336,7 +1334,6 @@
     ghost.removeAttribute('style');
     ghost.setAttribute('transform', 'translate(-120 -120)');
     holder.appendChild(ghost);
-    holder.style.filter = 'drop-shadow(0 0 6px #ff9a3c)';
     const lift = Math.max(50, box.height * 0.5);
     holder.animate([
       { transform: `translate(${cx}px, ${cy}px) scale(${s0})`, opacity: 0 },
@@ -1353,9 +1350,10 @@
     overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
     const SEGS = 14;
     const dragons = pieces.map(piece => {
-      const w = Math.max(14, piece.getBoundingClientRect().width);
+      // the dragon is drawn smaller than the part so it reads as carrying it, not swallowing it
+      const w = Math.max(9, piece.getBoundingClientRect().width * 0.6);
       const glow = svgEl('path', { stroke: '#ff9a6a', 'stroke-width': w * 0.75, opacity: .35 }, group);
-      glow.style.filter = 'blur(5px)';
+      glow.style.filter = 'blur(3px)';
       const body = Array.from({ length: SEGS }, (_, k) => svgEl('path', { stroke: k % 2 ? '#f18d70' : '#ffb38f', 'stroke-width': Math.max(2, w * 0.34 * (1 - k / SEGS)) }, group));
       const fins = svgEl('path', { fill: '#c4593e', stroke: 'none' }, group);
       const head = svgEl('g', {}, group);
