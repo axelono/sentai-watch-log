@@ -21,8 +21,9 @@
     // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art, click and flight; the dragon landing is replaced next
     changeman: { charge: earthClick, flight: earthFlight() },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
-    // click: one long breath, the lotus blooms, the palm strike (Axel's picks, 2026-12-11); flight and landing still the default
-    maskman: { charge: lotusClick },
+    // click: one long breath, the lotus blooms, the palm strike; flight: a petal on a brush stroke of aura, in a five-colour flame
+    // (Axel's picks, 2026-12-11); landing still the default
+    maskman: { charge: lotusClick, flight: { duration: 2600, path: mmRecordEnds, trail: mmTrail } },
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
   };
@@ -2617,6 +2618,93 @@
       if (page) page.remove();
     }
   }
+
+  // Maskman flight (Axel, 2026-12-11: "Rides a petal" + "Brush stroke of aura" + "Flame of five colours" together).
+  // A stroke of aura is painted from the bench to the robot like one sweep of a brush, its colour running through
+  // the five members' colours along its length; the part rides it on a lotus petal, wrapped in a flame of aura that
+  // shifts through the same five colours as it goes. The part flies the shared arc; the stroke is drawn on that arc,
+  // a little ahead of it. path() hands no hops back: it only records the two ends so the trail can draw the arc.
+  let mmEnds = null;
+  function mmRecordEnds({ start, slot }) { mmEnds = { start, slot }; return []; }
+  function mmMix(a, b, t) {
+    const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  }
+  const MM_FLAME = ['#e5383b', '#4a4a5c', '#2f7fe0', '#f2c230', '#ff7ab8'];   // the black member's flame a little lighter, to read on the dark page
+  function mmFlameAt(t) {                                                    // t 0-1 along the flight: red, black, blue, yellow, pink
+    const x = Math.max(0, Math.min(1, t)) * 4, i = Math.min(3, Math.floor(x));
+    return mmMix(MM_FLAME[i], MM_FLAME[i + 1], x - i);
+  }
+  function mmTrail({ overlay, pieces, stage, duration }) {
+    const ends = mmEnds; mmEnds = null;
+    const group = svgEl('g', { 'aria-hidden': 'true' });
+    overlay.insertBefore(group, pieces[0] || null);
+    const anims = [];
+    let brush = null;
+    if (ends) {
+      // the same arc the part flies (robot/part-install.js): control point above the middle, raised by a third of the distance
+      const { start: s, slot: e } = ends, x0 = s.x - e.x, y0 = s.y + 14 - e.y;
+      const cx = e.x + x0 / 2, cy = e.y + Math.min(s.y - e.y, 0) - Math.max(50, Math.hypot(x0, y0) * 0.35);
+      const d = `M${s.x.toFixed(1)} ${s.y.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${e.x.toFixed(1)} ${(e.y - 6).toFixed(1)}`;
+      const id = 'mm-stroke-' + Math.random().toString(36).slice(2, 8);
+      const grad = svgEl('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: s.x, y1: s.y, x2: e.x, y2: e.y }, svgEl('defs', {}, group));
+      MM_FLAME.forEach((c, i) => svgEl('stop', { offset: i / 4, 'stop-color': c }, grad));
+      brush = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, group);
+      // a broad wash, the main stroke, and three bristle lines along it, each a little offset, like one sweep of a brush
+      const lines = [[`url(#${id})`, 26, 0.28, 0, 0], [`url(#${id})`, 12, 0.85, 0, 0], ['#fff4dc', 2.5, 0.8, 0, 0], ['#fff4dc', 1.2, 0.55, 4, -3], [`url(#${id})`, 1.6, 0.9, -5, 4]];
+      lines.forEach(([stroke, w, op, dx, dy], i) => {
+        const p = svgEl('path', { d, stroke, 'stroke-width': w, opacity: op, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1,
+          transform: `translate(${dx} ${dy})` }, brush);
+        // painted ahead of the part: the whole stroke is down before the part is halfway
+        anims.push(p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: duration * 0.42, delay: i * 40, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'forwards' }));
+      });
+    }
+    // under each piece a lotus petal, cupped like a small boat; behind it the flame
+    const riders = pieces.map(piece => {
+      const g = svgEl('g', {}, group);
+      const flame = svgEl('g', {}, g);
+      const outer = svgEl('path', { 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'fill-opacity': 0.55 }, flame);
+      const core = svgEl('path', { fill: '#fff6e2', opacity: 0.75 }, flame);
+      const petal = svgEl('path', { fill: '#f7cbd8', stroke: '#fff7f2', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+      const vein = svgEl('path', { fill: 'none', stroke: '#c9708c', 'stroke-width': 1, opacity: 0.8 }, g);
+      return { piece, g, outer, core, petal, vein, last: null };
+    });
+    const t0 = performance.now();
+    let raf = 0, alive = true;
+    (function frame(now) {
+      if (!alive) return;
+      const o = stage.getBoundingClientRect(), t = Math.min(1, ((now || t0) - t0) / duration), col = mmFlameAt(t);
+      for (const r of riders) {
+        const b = r.piece.getBoundingClientRect();
+        const x = b.left - o.left + b.width / 2, y = b.top - o.top + b.height / 2, w = Math.max(18, Math.max(b.width, b.height));
+        // the petal tilts with the way the part is going, and rocks a little like a leaf on the air
+        let tilt = 0;
+        if (r.last) tilt = Math.max(-25, Math.min(25, Math.atan2(y - r.last[1], x - r.last[0]) * 180 / Math.PI * (x < r.last[0] ? -1 : 1) * 0.35));
+        r.last = [x, y];
+        tilt += Math.sin(((now || t0) - t0) / 260) * 6;
+        const pw = w * 0.75, ph = w * 0.32, py = b.height / 2 + 2;
+        r.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
+        r.petal.setAttribute('d', `M${-pw} ${py - ph * 0.6} Q${-pw * 0.55} ${py + ph} 0 ${py + ph} Q${pw * 0.55} ${py + ph} ${pw} ${py - ph * 0.6} Q${pw * 0.4} ${py + ph * 0.1} 0 ${py + ph * 0.25} Q${-pw * 0.4} ${py + ph * 0.1} ${-pw} ${py - ph * 0.6} Z`);
+        r.vein.setAttribute('d', `M${-pw * 0.55} ${py + ph * 0.45} Q0 ${py + ph * 0.85} ${pw * 0.55} ${py + ph * 0.45}`);
+        // the flame: one outline with three tongues, flickering, rising from the petal round the part
+        const f = 1 + Math.sin(((now || t0) - t0) / 90) * 0.08, fw = w * 0.62, top = -w * 0.95 * f;
+        r.outer.setAttribute('d', `M${-fw} ${py} Q${-fw * 1.15} ${-w * 0.2} ${-fw * 0.6} ${top * 0.72} Q${-fw * 0.45} ${-w * 0.15} ${-fw * 0.15} ${top * 0.55} Q${-fw * 0.1} ${top * 0.8} 0 ${top} Q${fw * 0.1} ${top * 0.8} ${fw * 0.15} ${top * 0.55} Q${fw * 0.45} ${-w * 0.15} ${fw * 0.6} ${top * 0.72} Q${fw * 1.15} ${-w * 0.2} ${fw} ${py} Z`);
+        r.outer.setAttribute('fill', col);
+        r.outer.setAttribute('stroke', mmMix(col, '#ffffff', 0.55));
+        r.core.setAttribute('d', `M${-fw * 0.45} ${py} Q${-fw * 0.5} ${-w * 0.1} 0 ${top * 0.6} Q${fw * 0.5} ${-w * 0.1} ${fw * 0.45} ${py} Z`);
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      // the part has landed: petal and flame go at once, the stroke fades from the bench end to the robot
+      riders.forEach(r => r.g.remove());
+      if (brush) brush.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' }).finished
+        .then(() => group.remove(), () => group.remove());
+      else group.remove();
+    };
+  }
+
 
   // Changeman flight (Axel, 2026-12-11, "Earth carries it" + "shard escort" together): the part sinks through the
   // bench floor and the Earth carries it underground, a coral seam opening along the ground behind it, while the
