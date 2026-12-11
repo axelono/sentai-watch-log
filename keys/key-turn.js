@@ -19,7 +19,9 @@
     sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
     changeman: { charge: springClick, flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
-    flashman: { charge: supernovaClick }
+    // flight: light speed; variants.hop is the star hop, kept side by side until Axel picks (preview: ?flight=hop)
+    flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 560, trail: lightspeedTrail },
+      variants: { hop: { duration: 2880, path: starHopPath, trail: starHopTrail } } }
   };
 
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -2417,6 +2419,7 @@
         const a = (-90 + i * 72 + nudge[i]) * Math.PI / 180;
         return [clamp(kx + Math.cos(a) * vw * 0.38 * spread[i], M, vw - M), clamp(ky + Math.sin(a) * vh * 0.32 * spread[i], M, vh - M)];
       });
+      fmSky = sky.map(([x, y]) => ({ x: x + scrollX, y: y + scrollY }));
       let links = null, lights = [];
       if (page) {
         links = svgEl('g', { fill: 'none', stroke: '#fff6dc', 'stroke-width': 1.4, 'stroke-linecap': 'round', opacity: 0.55 }, page);
@@ -2535,6 +2538,136 @@
       overlay.remove();
       if (page) page.remove();
     }
+  }
+
+  // Flashman flights (Axel, 2026-12-11: he wants to watch both before picking). The click leaves the five page
+  // spots of its star map here (page coordinates), so the star hop can visit the same spots.
+  let fmSky = null, fmHop = null, fmWarp = null;
+  const fmStage = (stage, p) => { const r = stage.getBoundingClientRect(); return { x: p.x - scrollX - r.left, y: p.y - scrollY - r.top }; };
+
+  // Light speed. Cue: stars come out all over the page, then stretch into streaks pointing away from the robot's
+  // empty slot, the way stars stretch at a jump to light speed. Flight: the part shoots across on a white trail while
+  // the streaks rush past and fade, then everything drops back to normal at contact.
+  async function lightspeedCue({ screen }) {
+    const page = pageLayer();
+    if (!page || !screen || !screen.slot) return;
+    const vw = innerWidth, vh = innerHeight, V = screen.slot, streaks = [];
+    const anims = [];
+    for (let i = 0; i < 70; i++) {
+      const colour = i < 15 ? FM_TEAM[i % 5] : '#fff6dc';
+      const x = Math.random() * vw, y = Math.random() * vh;
+      const dx = x - V.x, dy = y - V.y, d = Math.hypot(dx, dy) || 1;
+      if (d < 30) continue;
+      const ux = dx / d, uy = dy / d, L = d * 0.45 + 18;
+      const path = svgEl('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)} L${(x + ux * L).toFixed(1)} ${(y + uy * L).toFixed(1)}`, stroke: colour,
+        'stroke-width': i < 15 ? 2.2 : 1.4, 'stroke-linecap': 'round', fill: 'none', opacity: 0.9 }, page);
+      path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+      const dot = svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: i < 15 ? 2.4 : 1.5, fill: colour, opacity: 0 }, page);
+      anims.push(dot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: Math.random() * 320, fill: 'both' }));
+      anims.push(path.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 650, delay: 520, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both' }));
+      streaks.push({ path, dot, ux, uy, d });
+    }
+    fmWarp = { page, streaks };
+    await Promise.all(anims.map(a => a.finished.catch(() => {})));
+  }
+
+  function lightspeedTrail({ overlay, pieces, stage, duration }) {
+    const warp = fmWarp;
+    fmWarp = null;
+    if (warp) for (const s of warp.streaks) {
+      const push = `translate(${(s.ux * s.d * 0.9).toFixed(1)}px, ${(s.uy * s.d * 0.9).toFixed(1)}px)`;
+      for (const n of [s.path, s.dot]) n.animate([{ transform: 'translate(0px, 0px)', opacity: 1 }, { transform: push, opacity: 0 }],
+        { duration, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+    }
+    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const trails = pieces.map(piece => ({ piece, history: [],
+      glow: svgEl('path', { stroke: '#fff6dc', 'stroke-width': 10, opacity: 0.3 }, group),
+      core: svgEl('path', { stroke: '#ffffff', 'stroke-width': 3 }, group) }));
+    let raf = 0, alive = true;
+    (function frame() {
+      if (!alive) return;
+      const origin = stage.getBoundingClientRect();
+      for (const t of trails) {
+        const r = t.piece.getBoundingClientRect();
+        t.history.push({ x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2 });
+        if (t.history.length > 14) t.history.shift();
+        if (t.history.length < 2) continue;
+        const d = t.history.map((p, k) => (k ? ' L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join('');
+        t.glow.setAttribute('d', d); t.core.setAttribute('d', d);
+      }
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      // the flight overlay hides at contact, so the trail fades on a layer of its own
+      const layer = svgEl('svg', { 'aria-hidden': 'true' });
+      layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
+      stage.appendChild(layer); layer.appendChild(group);
+      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' }).finished.then(() => layer.remove(), () => layer.remove());
+      if (warp) warp.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' })
+        .finished.then(() => warp.page.remove(), () => warp.page.remove());
+    };
+  }
+
+  // Star hop (about 480 ms a hop: five spots and the dive, 2880 ms). The part hops through the five spots of the click's star map, going round the ring so it ends on the
+  // spot nearest the robot, and each spot lights again in its member's colour as the part lands on it, joined by
+  // the constellation line; then it dives onto the robot.
+  function starHopPath({ stage, start, slot }) {
+    let spots = fmSky ? fmSky.map(p => fmStage(stage, p)) : null;
+    if (!spots) {
+      // without the click's map (preview of the flight alone): five spots on an arch between the bench and the slot
+      const dx = slot.x - start.x, dy = slot.y - start.y, len = Math.hypot(dx, dy) || 1;
+      spots = [0, 1, 2, 3, 4].map(k => {
+        const t = (k + 1) / 6, lift = Math.sin(Math.PI * t) * len * 0.45 + (k % 2 ? 20 : -20);
+        return { x: start.x + dx * t, y: start.y + dy * t - lift };
+      });
+    }
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const end = spots.reduce((best, p, i) => dist(p, slot) < dist(spots[best], slot) ? i : best, 0);
+    const up = (end + 1) % 5, down = (end + 4) % 5;
+    const first = dist(spots[up], start) <= dist(spots[down], start) ? up : down, dir = first === up ? 1 : -1;
+    const order = [0, 1, 2, 3, 4].map(k => (first + dir * k + 10) % 5);
+    fmHop = { spots: order.map(i => spots[i]), colours: order.map(i => FM_TEAM[i]), start, slot };
+    return fmHop.spots;
+  }
+  function starHopTrail({ overlay, stage, duration }) {
+    const hop = fmHop;
+    fmHop = null;
+    const group = svgEl('g', { 'aria-hidden': 'true' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    if (!hop) return () => group.remove();
+    const n = hop.spots.length + 1, seg = duration / n;
+    const S = Math.max(8, Math.min(innerWidth, innerHeight) * 0.022);
+    const lines = svgEl('g', { fill: 'none', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: 0.7 }, group);
+    const pts = [hop.start, ...hop.spots, hop.slot];
+    pts.slice(1).forEach((b, k) => {
+      const a = pts[k], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, last = k === n - 1;
+      // the first hop leaves the bench and the last dives to the robot: those two lines are gold, the rest join the stars
+      const line = svgEl('path', { d: `M${a.x.toFixed(1)} ${a.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
+        stroke: k && !last ? '#fff6dc' : '#FFE08A' }, lines);
+      line.style.strokeDasharray = L; line.style.strokeDashoffset = L;
+      const rest = k ? 0.18 : 0;
+      line.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: seg * (1 - rest), delay: seg * (k + rest), easing: 'ease-in-out', fill: 'both' });
+      if (last) return;
+      // the star lights as the part lands on its spot
+      const g = svgEl('g', { opacity: 0 }, group);
+      g.style.transformBox = 'view-box'; g.style.transformOrigin = '0px 0px';
+      const T = s => `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) scale(${s})`;
+      g.style.transform = T(0);
+      svgEl('circle', { r: S * 1.8, fill: 'none', stroke: hop.colours[k], 'stroke-width': 1.2, opacity: 0.5 }, g);
+      svgEl('path', { d: fmStarPath(S), fill: hop.colours[k], stroke: '#fff6dc', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, g);
+      svgEl('circle', { r: S * 0.28, fill: '#ffffff' }, g);
+      g.animate([{ opacity: 0, transform: T(0) }, { opacity: 1, transform: T(1.7), offset: 0.3 }, { opacity: 1, transform: T(1) }],
+        { duration: 420, delay: seg * (k + 1), easing: 'ease-out', fill: 'both' });
+    });
+    return () => {
+      const layer = svgEl('svg', { 'aria-hidden': 'true' });
+      layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
+      stage.appendChild(layer); layer.appendChild(group);
+      group.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 900, fill: 'forwards' })
+        .finished.then(() => layer.remove(), () => layer.remove());
+    };
   }
 
   // A layer over the whole page in screen pixels, for effects that start beyond the key (or the window).
