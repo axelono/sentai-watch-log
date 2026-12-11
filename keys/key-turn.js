@@ -2770,12 +2770,54 @@
     const layer = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
     const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
     const T = (x, y, s = 1, sy = s) => `translate(${x}px, ${y}px) scale(${s}, ${sy})`;
+    // The hangar answers as the hands lock in (Axel, 2026-12-11: "Floor ring lights up" + "Lotus on the back wall"):
+    // drawn in the bay behind the robot (the robot's svg sits in the bay's own 400 x 560 box, so the units match)
+    const bay = robot.parentNode && robot.parentNode.namespaceURI === robot.namespaceURI ? robot.parentNode : null;
+    const back = bay ? svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }) : svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
+    if (bay) bay.insertBefore(back, robot); else if (robot.firstChild !== back) robot.insertBefore(back, robot.firstChild);
+    // a giant lotus of light opens on the back wall, one petal per member as in the click (red straight up, black and
+    // blue either side, yellow and pink lowest), glows behind the robot, flares when the hands meet, and fades as the arms go down
+    const MM_LOTUS = [[0, 250, 62], [-30, 230, 58], [30, 230, 58], [-62, 200, 54], [62, 200, 54]];
+    MM_FLAME.forEach((colour, k) => {
+      const [ang, h, w] = MM_LOTUS[k], t0 = 120 + k * 150;
+      const g = at(svgEl('g', {}, back), 200, 420);
+      svgEl('path', { d: `M0 0 Q${-w} ${-h * 0.42} 0 ${-h} Q${w} ${-h * 0.42} 0 0 Z`, transform: `rotate(${ang})`,
+        fill: colour === '#4a4a5c' ? '#6a6a80' : colour, 'fill-opacity': 0.3, stroke: mmMix(colour, '#ffffff', 0.5), 'stroke-width': 3, 'stroke-linejoin': 'round' }, g);
+      svgEl('path', { d: `M0 -12 Q${w * 0.18} ${-h * 0.5} 0 ${-h * 0.88}`, transform: `rotate(${ang})`, fill: 'none', stroke: '#fff4dc', 'stroke-width': 1.6, opacity: 0.6 }, g);
+      const o = x => x / L.end;
+      anims.push(g.animate([{ transform: T(200, 420, 0.2, 0.05), opacity: 0 }, { transform: T(200, 420, 0.2, 0.05), opacity: 0, offset: o(t0) },
+        { transform: T(200, 420, 1.08), opacity: 0.95, offset: o(t0 + 520) }, { transform: T(200, 420, 1), opacity: 0.6, offset: o(t0 + 1100) },
+        { transform: T(200, 420, 1), opacity: 0.6, offset: o(L.meet - 60) }, { transform: T(200, 420, 1.06), opacity: 0.95, offset: o(L.meet + 200) },
+        { transform: T(200, 420, 1), opacity: 0.55, offset: o(L.meet + 900) }, { transform: T(200, 420, 1), opacity: 0.55, offset: o(L.lower) },
+        { transform: T(200, 420, 1.03), opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
+    });
+    // the floor ring lights up in the five colours, one ring inside the next, and a ring of aura flame runs out across the floor
+    MM_FLAME.forEach((colour, k) => {
+      const rx = 104 + k * 9, ring = svgEl('ellipse', { cx: 200, cy: 532, rx, ry: rx * 0.13, fill: 'none',
+        stroke: colour === '#4a4a5c' ? '#8a8aa0' : colour, 'stroke-width': 3.2 }, back);
+      anims.push(ring.animate([{ opacity: 0 }, { opacity: 0, offset: k * 0.05 }, { opacity: 1, offset: k * 0.05 + 0.1 }, { opacity: 0.7, offset: 0.55 }, { opacity: 0 }],
+        { duration: 2600, easing: 'ease-out', fill: 'both' }));
+    });
+    const pool = svgEl('ellipse', { cx: 200, cy: 532, rx: 150, ry: 24, fill: '#fff4dc' }, back);
+    anims.push(pool.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.15 }, { opacity: 0 }], { duration: 1800, easing: 'ease-out', fill: 'both' }));
+    for (let wave = 0; wave < 2; wave++) {
+      const fire = at(svgEl('g', {}, back), 200, 532);
+      for (let j = 0; j < 24; j++) {
+        const a = j / 24 * Math.PI * 2, x = Math.cos(a) * 118, y = Math.sin(a) * 15, c = MM_FLAME[j % 5], h = 16 + (j % 3) * 5;
+        svgEl('path', { d: `M${(x - 6).toFixed(1)} ${y.toFixed(1)} Q${(x - 5).toFixed(1)} ${(y - h * 0.6).toFixed(1)} ${x.toFixed(1)} ${(y - h).toFixed(1)} Q${(x + 5).toFixed(1)} ${(y - h * 0.6).toFixed(1)} ${(x + 6).toFixed(1)} ${y.toFixed(1)} Z`,
+          fill: c === '#4a4a5c' ? '#6a6a80' : c, 'fill-opacity': 0.8, stroke: mmMix(c, '#ffffff', 0.55), 'stroke-width': 1 }, fire);
+      }
+      const d0 = 150 + wave * 650;
+      anims.push(fire.animate([{ transform: T(200, 532, 0.85), opacity: 0 }, { transform: T(200, 532, 0.85), opacity: 0, offset: d0 / (d0 + 1700) },
+        { transform: T(200, 532, 1.1), opacity: 1, offset: (d0 + 250) / (d0 + 1700) }, { transform: T(200, 532, 2.6, 2.2), opacity: 0 }],
+        { duration: d0 + 1700, easing: 'cubic-bezier(.25,.6,.4,1)', fill: 'both' }));
+    }
     MM_HAND.forEach(([hx, hy], i) => {
       const side = pose ? pose.sides[i] : null;
       const home = side ? side.hand : layer;
       // the flame soaks in: five tongues, one per member, each sinking into the hand after the one before
       MM_FLAME.forEach((colour, k) => {
-        const w = 13 - k * 1.4, h = 30 - k * 3;
+        const w = 18 - k * 1.8, h = 44 - k * 4;
         const tongue = at(svgEl('path', { d: `M${-w} 0 Q${-w * 1.1} ${-h * 0.45} ${-w * 0.35} ${-h * 0.7} Q0 ${-h * 1.05} ${w * 0.35} ${-h * 0.7} Q${w * 1.1} ${-h * 0.45} ${w} 0 Q0 ${h * 0.18} ${-w} 0 Z`,
           fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.75 }, home), hx, hy + 10);
         const t0 = L.sink + k * L.sinkGap;
@@ -2831,7 +2873,7 @@
           { duration: 1500, delay: L.meet + 80 + k * 110, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }));
       });
     }
-    return Promise.allSettled(anims.map(x => x.finished)).then(() => { layer.remove(); if (pose) pose.done(); });
+    return Promise.allSettled(anims.map(x => x.finished)).then(() => { layer.remove(); back.remove(); if (pose) pose.done(); });
   }
 
 
