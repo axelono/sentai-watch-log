@@ -3401,7 +3401,7 @@
   // medallions light in a run round the roundel and each beast answers as its own lights. All of it holds, then the
   // falcon takes off and the rest fades. Robot units throughout (the bay's 400 x 560 drawing).
   const LVL = { fly: 1500, scan: 2600, beasts: [250, 1700], ring: 1300, habitats: [1500, 1000], crest: [2300, 900], medal: 3150, run: 260,
-    glow: 3950, hold: 6000, out: 1000 };
+    glow: 3950, hold: 6000, out: 1000, dive: 6100 };
   let lvHand = null;            // handed from the flight's release to the landing
   // the crest on the back wall: the key's frame, roundel and medallions (keys/vector-keys.js, liveman), in key units
   const LV_CREST = 'M14 34 Q66 34 92 12 Q120 28 148 12 Q174 34 226 34 V132 Q226 206 120 256 Q14 206 14 132 Z';
@@ -3594,7 +3594,6 @@
       }
       fr[0].transform = T(p0.x, p0.y, s0 * (f0 || face1), 0, s0);
       keep(g.animate(fr, { duration: dur, delay: t0, easing: 'linear', fill: 'both' }));
-      keep(wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: L.out, delay: L.hold + 200, easing: 'ease-in', fill: 'both' }));
       return { wrap, g, to, s1, face1 };
     };
     const lion = beast('lion', [[LV_MANE, '#d9820f', '#7a5a10'], [LV_LION, LV_COL.lion, '#7a5a10']], { x: -60, y: 470 }, { x: 108, y: 490 - 16 * 0.85 }, 0.85, 1, 4, L.beasts[0], L.beasts[1]);
@@ -3604,8 +3603,10 @@
     front.insertBefore(ring, dolphin.wrap);
     [0, 1, 2].forEach(k => {
       const e = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: 30, ry: 7, fill: k ? 'none' : '#5cc0f2', 'fill-opacity': 0.35, stroke: '#bff0ff', 'stroke-width': k ? 1.4 : 2, opacity: 0 }, ring));
-      if (!k) keep(e.animate([{ transform: T(296, 490, 0.2), opacity: 0 }, { transform: T(296, 490, 1), opacity: 1, offset: 400 / (end - L.ring) },
-        { transform: T(296, 490, 1), opacity: 1, offset: (L.hold - L.ring) / (end - L.ring) }, { transform: T(296, 490, 1), opacity: 0 }], { duration: end - L.ring, delay: L.ring, easing: 'ease-out', fill: 'both' }));
+      const ringEnd = L.dive + 1500;
+      if (!k) keep(e.animate([{ transform: T(296, 490, 0.2), opacity: 0 }, { transform: T(296, 490, 1), opacity: 1, offset: 400 / (ringEnd - L.ring) },
+        { transform: T(296, 490, 1), opacity: 1, offset: (L.dive + 820 - L.ring) / (ringEnd - L.ring) }, { transform: T(296, 490, 1.5, 0, 1.8), opacity: 1, offset: (L.dive + 950 - L.ring) / (ringEnd - L.ring) },
+        { transform: T(296, 490, 0.1), opacity: 0 }], { duration: ringEnd - L.ring, delay: L.ring, easing: 'ease-in-out', fill: 'both' }));
       else keep(e.animate([{ transform: T(296, 490, 1), opacity: 0.9 }, { transform: T(296, 490, 2.2), opacity: 0 }], { duration: 1200, delay: L.ring + 400 + k * 500, iterations: 3, easing: 'ease-out' }));
     });
     // each beast answers as its medallion lights: the lion roars, the dolphin hops in its ring
@@ -3617,6 +3618,31 @@
       { duration: 700, delay: lit('lion') + 200, easing: 'ease-out', fill: 'both' }));
     keep(dolphin.g.animate([{ transform: T(dx, dy, -0.8, 25, 0.8) }, { transform: T(dx - 6, dy - 40, -0.8, -10, 0.8), offset: 0.45 }, { transform: T(dx - 10, dy - 30, -0.8, -40, 0.8), offset: 0.65 },
       { transform: T(dx, dy, -0.8, 25, 0.8) }], { duration: 900, delay: lit('dolphin'), easing: 'ease-in-out' }));
+
+    // they leave on their own: the lion turns and bounds off past the left edge, the dolphin leaps once and dives
+    // into its ring of light, which flares and closes behind it
+    {
+      const fr = [{ transform: T(lx, ly, 0.85, 0, 0.85), offset: 0 }, { transform: T(lx + 3, ly + 3, -0.85, 5, 0.74), offset: 0.16 }];
+      const gone = vb.x - 90, hops = 3;
+      for (let i = 1; i <= 24; i++) {
+        const u = i / 24, x = lx + (gone - lx) * (u * u * 0.35 + u * 0.65), y = ly - Math.abs(Math.sin(u * Math.PI * hops)) * 30;
+        fr.push({ transform: T(x, y, -0.85, -Math.cos(u * Math.PI * hops * 2) * 8, 0.85), offset: 0.16 + 0.84 * u });
+      }
+      keep(lion.g.animate(fr, { duration: 1500, delay: L.hold - 200, easing: 'linear', fill: 'forwards' }));
+    }
+    const clip = svgEl('clipPath', { id: uid + '-floor', clipPathUnits: 'userSpaceOnUse' }, defs);
+    svgEl('rect', { x: vb.x - 200, y: -1000, width: vb.width + 400, height: 1000 + 492 }, clip);
+    dolphin.wrap.setAttribute('clip-path', `url(#${uid}-floor)`);
+    keep(dolphin.g.animate([{ transform: T(dx, dy, -0.8, 25, 0.8) }, { transform: T(dx + 4, dy + 4, -0.8, 30, 0.72), offset: 0.14 },
+      { transform: T(dx - 14, dy - 70, -0.8, 5, 0.8), offset: 0.42 }, { transform: T(dx - 18, dy - 82, -0.8, -25, 0.8), offset: 0.52 },
+      { transform: T(dx - 8, dy - 40, -0.8, -70, 0.8), offset: 0.7 }, { transform: T(296, 486, -0.8, -88, 0.8), offset: 0.84 },
+      { transform: T(296, 540, -0.8, -90, 0.8) }], { duration: 1100, delay: L.dive, easing: 'ease-in-out', fill: 'forwards' }));
+    // the splash as it goes in
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI / 2 + (i - 3) * 0.32, drop = pin(svgEl('circle', { cx: 0, cy: 0, r: 2.6 - Math.abs(i - 3) * 0.3, fill: '#d6f1ff', opacity: 0 }, front));
+      keep(drop.animate([{ transform: T(296, 488), opacity: 1 }, { transform: T(296 + Math.cos(a) * 26, 488 + Math.sin(a) * 34), opacity: 1, offset: 0.5 },
+        { transform: T(296 + Math.cos(a) * 38, 494), opacity: 0 }], { duration: 650, delay: L.dive + 900, easing: 'ease-out' }));
+    }
 
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { back.remove(); front.remove(); });
   }
