@@ -204,11 +204,11 @@
         // laurel: a stem either side with leaves along it, outside the roundel
         for (const side of [1, -1]) {
           const stem = [], leaves = [];
-          for (let deg = 120; deg <= 212; deg += 4) { const [x, y] = at(deg, 72); stem.push([side > 0 ? x : 240 - x, y]); }
-          for (let deg = 124; deg <= 206; deg += 13) {
+          for (let deg = 120; deg <= 208; deg += 4) { const [x, y] = at(deg, 77); stem.push([side > 0 ? x : 240 - x, y]); }
+          for (let deg = 124; deg <= 202; deg += 13) {
             for (const off of [-1, 1]) {
-              const [x, y] = at(deg + 3, 72 + off * 7), tilt = deg - 90 + off * 28;
-              leaves.push(side > 0 ? ellipsePath(x, y, 7.5, 3.2, tilt) : ellipsePath(240 - x, y, 7.5, 3.2, 180 - tilt));
+              const [x, y] = at(deg + 3, 77 + off * 6.5), tilt = deg - 90 + off * 28;
+              leaves.push(side > 0 ? ellipsePath(x, y, 7, 3.4, tilt) : ellipsePath(240 - x, y, 7, 3.4, 180 - tilt));
             }
           }
           parts.push(['M' + stem.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'), 'w2']);
@@ -231,9 +231,12 @@
           parts.push([circle(x, y, 21), colour]);
           if (beast) parts.push([move(beast, x, y), 'ivory']);
           else {
-            parts.push([star(x, y, 16, 11.5, 14), 'ivory']);
-            parts.push([circle(x, y + 1, 8), colour]);
-            parts.push([`M${x - 3} ${y + 3} Q${x} ${y + 6} ${x + 3} ${y + 3}`, 'line']);
+            // a soft scalloped mane (a spiky one read as a sun), round ears, and a face with eyes and a muzzle
+            parts.push([polar(x, y, 60, a => 14.5 + 1.8 * Math.cos(10 * a)), 'ivory']);
+            parts.push([circle(x - 7, y - 7, 3.6) + ' ' + circle(x + 7, y - 7, 3.6), colour]);
+            parts.push([`M${x} ${y - 8} Q${x + 9} ${y - 8} ${x + 9} ${y + 1} Q${x + 8} ${y + 9} ${x} ${y + 10} Q${x - 8} ${y + 9} ${x - 9} ${y + 1} Q${x - 9} ${y - 8} ${x} ${y - 8} Z`, colour]);
+            parts.push([circle(x - 3.6, y - 1, 1.5) + ' ' + circle(x + 3.6, y - 1, 1.5), -0.75]);
+            parts.push([`M${x - 2.5} ${y + 3} L${x + 2.5} ${y + 3} L${x} ${y + 5.5} Z`, -0.75]);
           }
         }
         parts.push([circle(cx, cy, 7), 'ivory']);
