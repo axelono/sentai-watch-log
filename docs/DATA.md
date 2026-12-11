@@ -78,7 +78,7 @@ The frontend should tolerate `null` values and fields it does not know. It shows
 - Super Sentai Strongest Battle!! (2019 four-part TV special) goes after LuPat, where it aired between LuPat's finale and Ryusoulger's premiere. Its short preview of the next team is treated as a trailer, not a spoiler.
 - Left out on purpose: Kamen Rider-led crossovers with only a Sentai cameo (Kamen Rider Taisen, Super Hero Taisen GP), the Toei Hero Daishugou compilation, the kids' "Super Video" extras, and anything from Zenkaiger onward.
 
-Run `python3 tools/validate.py` after editing either data file; GitHub runs it, plus its regression tests (`tools/test_validate.py`), on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
+Run `python3 tools/validate.py` after editing either data file; GitHub runs it, plus its regression tests (`tools/test_validate.py`, `tools/test_log.py`, `tools/test_undo.py`, and `tools/test_issue_title.py`, which presses the log button through the whole real log), on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
 
 ## Logging progress
 Progress is only ever changed through `tools/log.py`, so the data stays consistent:
@@ -92,3 +92,4 @@ All of them are idempotent (repeating one changes nothing). The script stores on
 Two ways to use it:
 - **Chat:** Axel tells Claude what he watched; Claude runs the script and commits.
 - **Page button:** the roll-call screen shows "Log episode N of …" or "Mark watched: …" for the current item. It opens a pre-filled GitHub issue titled `log: …`; `.github/workflows/log-from-issue.yml` applies it (only for issues opened by the repo owner), commits to `main`, and comments and closes the issue. On failure it comments the error and changes nothing. If `main` moved meanwhile it rebases and retries the push up to 3 times; if saving still fails, it says so on the issue and leaves it open, so the same issue can be submitted again. A `log: rank …` issue works the same way. The button is hidden in sample mode.
+- **Undo:** an issue titled `log: undo` runs `tools/undo.py`, which puts the data file back as it was before the newest change, but only when that change came from a `log: …` issue. It refuses after a hand edit or a merged pull request, and a second undo in a row refuses too, so it can only take back the last button press.
