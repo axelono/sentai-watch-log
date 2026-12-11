@@ -1161,6 +1161,12 @@
   // orange light spread out from the key, the dragon's coil squeezes tighter with each one and the pearl heats up;
   // after a held beat the spring lets go, the head leaps out over the top of the shield and settles back.
   // The emblem's children follow the part order in keys/vector-keys.js (stroked parts draw two paths).
+  // The five members' colours (Dragon red, Griffon black, Pegasus blue, Mermaid white, Phoenix pink); the black
+  // one is drawn as a dark core with a pale halo so it reads on the dark page.
+  const CM_TEAM = [
+    { core: '#ff3b2f', glow: '#ff7a5a' }, { core: '#24242b', glow: '#d9dae2' }, { core: '#2f86ff', glow: '#7fb8ff' },
+    { core: '#ffffff', glow: '#dff3ff' }, { core: '#ff5fa8', glow: '#ff9fcb' },
+  ];
   const CM_COIL = 6;      // fins, tail, coil body and pearl: the first six children of the emblem
   const CM_PEARL = 5;
   async function springClick({ rotor, face, layer }) {
@@ -1182,6 +1188,20 @@
     const [kx, ky] = [box.left + box.width / 2, box.top + box.height * 150 / 545];
     const anims = [];
     const PULSE = 560, PULSES = 3;
+    // the five marks light in the members' colours over the three tremors: two, two, then the last one
+    const marks = Array.from((layer(face, 'marks') || { children: [] }).children);
+    const markWave = [[0, 1], [2, 3], [4]];
+    const lightMarks = i => (markWave[i] || []).forEach(m => {
+      const mark = marks[m], c = CM_TEAM[m];
+      if (!mark) return;
+      at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 192);
+      anims.push(mark.animate([{ filter: 'none', transform: 'scale(1)' },
+        { fill: c.core, filter: `drop-shadow(0 0 4px ${c.glow})`, transform: 'scale(1.3)', offset: .4 },
+        { fill: c.core, filter: `drop-shadow(0 0 3px ${c.glow})`, transform: 'scale(1.1)' }], { duration: 300, fill: 'forwards' }));
+    });
+    const releaseMarks = () => marks.forEach(mark => anims.push(mark.animate([
+      { filter: 'brightness(1.8) drop-shadow(0 0 6px #fff)', transform: 'scale(1.3)' }, { filter: 'none', transform: 'scale(1)' }],
+      { duration: 900, easing: 'ease-out', fill: 'forwards' })));
     try {
       // 1. Three tremors. Each one shakes the key, squeezes the coil and lengthens the cracks.
       const cracks = page ? earthCracks(page, kx, ky, box) : null;
@@ -1198,6 +1218,7 @@
         anims.push(pearl.animate([{ filter: `brightness(${1 + i * 0.4}) drop-shadow(0 0 ${2 + i * 3}px #ff9a3c)` },
           { filter: `brightness(${1.4 + i * 0.4}) drop-shadow(0 0 ${5 + i * 3}px #ff9a3c)` }], { duration: 260, fill: 'forwards' }));
         if (cracks) cracks.grow(i, PULSES);
+        lightMarks(i);
         if (page) quakeDust(page, kx, ky + box.height * 0.2, box, 4 + i * 3);
         await new Promise(r => setTimeout(r, PULSE));
       }
@@ -1213,6 +1234,12 @@
         { transform: 'translateY(0)' }], { duration: LEAP, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
       anims.push(pearl.animate([{ filter: 'brightness(2.2) drop-shadow(0 0 12px #ffd08a)' }, { filter: 'brightness(1)' }], { duration: LEAP, fill: 'forwards' }));
       anims.push(face.animate([{ filter: 'none' }, { filter: 'drop-shadow(0 0 9px #ff9a3c) brightness(1.15)', offset: .2 }, { filter: 'none' }], { duration: 700 }));
+      // the marks flash white and the team colours drain back into the enamel as the spring lets go
+      // (the lit state is dropped and the end keyframe left out, so each mark goes back to the key's own ivory)
+      marks.forEach(mark => mark.getAnimations().forEach(x => x.cancel()));
+      marks.forEach((mark, m) => anims.push(mark.animate([{ fill: CM_TEAM[m % 5].core }, { fill: CM_TEAM[m % 5].core, offset: .6 }],
+        { duration: 900, fill: 'forwards' })));
+      releaseMarks();
       if (page) {
         if (cracks) cracks.release();
         springBurst(page, kx, ky, box);
@@ -1223,17 +1250,21 @@
       await Promise.all(anims.map(a => a.finished.catch(() => {})));
       if (cracks) await cracks.done;
     } finally {
+      // leave the marks exactly as the key draws them
+      marks.forEach(mark => mark.getAnimations().forEach(a => a.cancel()));
       face.style.overflow = overflow;
       if (page) page.remove();
     }
   }
 
-  // Changeman: jagged cracks of orange light that run out from the key across the workbench (screen pixels).
+  // Changeman: jagged cracks of light in the five members' colours that run out from the key across the workbench (screen pixels).
   function earthCracks(page, kx, ky, box) {
     const reach = Math.max(140, box.width * 3.2);
     const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
-    const cracks = Array.from({ length: 7 }, (_, n) => {
-      const a = -Math.PI / 2 + (n - 3) * 0.55 + Math.PI + (Math.random() - 0.5) * 0.3;
+    // ten cracks, two in each member's colour, fanning out across the workbench
+    const cracks = Array.from({ length: 10 }, (_, n) => {
+      const team = CM_TEAM[n % 5];
+      const a = (n / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
       let x = kx, y = ky + box.height * 0.25, d = `M${x.toFixed(1)} ${y.toFixed(1)}`, dir = a;
       const steps = 9, len = reach * (0.7 + Math.random() * 0.4) / steps;
       for (let s = 0; s < steps; s++) {
@@ -1241,9 +1272,9 @@
         x += Math.cos(dir) * len; y += Math.sin(dir) * len;
         d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
       }
-      const glow = svgEl('path', { d, stroke: '#ff7a1a', 'stroke-width': 7, opacity: .45 }, g);
+      const glow = svgEl('path', { d, stroke: team.glow, 'stroke-width': 7, opacity: .5 }, g);
       glow.style.filter = 'blur(3px)';
-      const core = svgEl('path', { d, stroke: '#ffd08a', 'stroke-width': 2.2 }, g);
+      const core = svgEl('path', { d, stroke: team.core, 'stroke-width': 2.4 }, g);
       const L = core.getTotalLength();
       for (const p of [glow, core]) { p.style.strokeDasharray = L; p.style.strokeDashoffset = L; }
       return { glow, core, L };
@@ -1314,7 +1345,7 @@
   }
 
   // Changeman flight: a dragon of light carries the shoulder joint, its body weaving behind the part and its
-  // head out in front (stage pixels).
+  // head out in front, with the other four members as an escort of coloured lights (stage pixels).
   function dragonCarry({ overlay, pieces, stage }) {
     const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
@@ -1330,7 +1361,15 @@
       svgEl('path', { d: 'M-4 -6 Q-12 -14 -20 -14 Q-10 -10 -2 -3 Z M2 -8 Q-4 -18 -12 -20 Q-4 -12 4 -6 Z', fill: '#c4593e' }, head);
       svgEl('circle', { cx: 4, cy: -3, r: 1.8, fill: '#2b1408' }, head);
       svgEl('path', { d: 'M18 -2 Q26 -8 24 -16', stroke: '#ffe3c8', 'stroke-width': 1, fill: 'none' }, head);
-      return { piece, w, history: [], glow, body, fins, head };
+      // the other four members fly as an escort of coloured lights, weaving round the dragon
+      const escort = CM_TEAM.slice(1).map((c, k) => {
+        const tail = svgEl('path', { stroke: c.glow, 'stroke-width': Math.max(2, w * 0.14), opacity: .7 }, group);
+        const halo = svgEl('circle', { r: Math.max(4, w * 0.22), fill: c.glow, opacity: .55 }, group);
+        halo.style.filter = 'blur(2px)';
+        const dot = svgEl('circle', { r: Math.max(2.5, w * 0.12), fill: c.core, stroke: c.glow, 'stroke-width': 1.2 }, group);
+        return { tail, halo, dot, lag: 3 + k * 2, phase: k * Math.PI / 2 };
+      });
+      return { piece, w, history: [], glow, body, fins, head, escort };
     });
     const start = performance.now();
     let raf = 0, alive = true;
@@ -1360,6 +1399,16 @@
           f += `M${(p.x + p.nx * s * 0.6).toFixed(1)} ${(p.y + p.ny * s * 0.6).toFixed(1)} L${(p.x + p.nx * s * 2.2).toFixed(1)} ${(p.y + p.ny * s * 2.2).toFixed(1)} L${(pts[i + 1].x + p.nx * s * 0.6).toFixed(1)} ${(pts[i + 1].y + p.ny * s * 0.6).toFixed(1)} Z `;
         }
         d.fins.setAttribute('d', f);
+        for (const e of d.escort) {
+          const trail = [];
+          for (let j = 0; j < 6 && e.lag + j < pts.length; j++) {
+            const p = pts[e.lag + j], s = Math.sin(t * 6 + e.phase - j * 0.4) * d.w * 1.1, c = Math.cos(t * 6 + e.phase - j * 0.4) * d.w * 0.4;
+            trail.push({ x: p.x + p.nx * s - p.ny * c, y: p.y + p.ny * s + p.nx * c });
+          }
+          if (!trail.length) continue;
+          e.tail.setAttribute('d', 'M' + trail.map(q => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' L'));
+          for (const n of [e.halo, e.dot]) { n.setAttribute('cx', trail[0].x.toFixed(1)); n.setAttribute('cy', trail[0].y.toFixed(1)); }
+        }
         // the head rides just ahead of the part, facing the way it flies
         const a = h[0], b = h[Math.min(4, h.length - 1)];
         const ang = Math.atan2(a.y - b.y, a.x - b.x), sc = Math.max(0.6, d.w / 30);
