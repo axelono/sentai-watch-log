@@ -166,3 +166,24 @@ aside ul { padding-left:20px }
   header span { flex-basis:100%; max-width:none; text-align:left }
 }
 .log-button[aria-disabled="true"] { opacity:.55; cursor:not-allowed; filter:saturate(.4) }
+
+/* Motion: the console is never fully still, but every effect here is ambient and switched off for reduced motion.
+   None of it transforms or filters an ancestor of #stage, so the install animations' geometry is untouched. */
+@media (prefers-reduced-motion: no-preference) {
+  header .lamps i { animation:lamp-chase 5s ease-in-out infinite }
+  header .lamps i:nth-child(2) { animation-delay:.3s }
+  header .lamps i:nth-child(3) { animation-delay:.6s }
+  header .lamps i:nth-child(4) { animation-delay:.9s }
+  header .lamps i:nth-child(5) { animation-delay:1.2s }
+  .screen { animation:power-on .9s linear backwards }
+  .rank-board:nth-child(2) { animation-delay:.15s }
+  .screen::after { content:""; position:absolute; inset:-30% 0 auto; height:30%; pointer-events:none;
+    background:linear-gradient(transparent,#a8ffc614 45%,#a8ffc624 50%,transparent); animation:scan-sweep 8s linear infinite }
+  .rack button[data-status="watching"] .rack-key { animation:slot-call 2.6s ease-in-out infinite }
+  #lamp.lit { animation:lamp-breathe 3.2s ease-in-out infinite }
+}
+@keyframes lamp-chase { 0%,55%,100% { filter:none } 66% { filter:brightness(1.6) saturate(1.25) } }
+@keyframes power-on { 0% { opacity:0 } 18% { opacity:.75 } 28% { opacity:.15 } 44% { opacity:1 } 54% { opacity:.55 } 100% { opacity:1 } }
+@keyframes scan-sweep { 0% { transform:translateY(0) } 45%,100% { transform:translateY(450%) } }
+@keyframes slot-call { 0%,100% { filter:drop-shadow(0 0 0 #b897ca00) } 50% { filter:drop-shadow(0 0 7px #c9a6ff) } }
+@keyframes lamp-breathe { 0%,100% { box-shadow:0 0 4px #8fe7b0 } 50% { box-shadow:0 0 11px #8fe7b0,0 0 2px #fff } }

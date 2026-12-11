@@ -22,7 +22,24 @@ function showProgress(id, season) {
     progress.value = season.watched;
     progress.setAttribute('aria-label', id === 'assembly' ? 'Workbench assembly' : 'Season episodes');
     area.append(progress);
+    if (id === 'episodes') countUp(area.querySelector('strong'), progress, season.watched);
   }
+}
+
+// The roll-call number and its bar count up from zero when the page loads (skipped for reduced motion).
+function countUp(number, bar, to) {
+  if (!(to > 1) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const start = performance.now(), duration = 800;
+  const tick = now => {
+    const t = Math.min(1, (now - start) / duration);
+    const value = Math.round(to * (1 - (1 - t) ** 3));
+    number.textContent = value;
+    bar.value = value;
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  number.textContent = 0;
+  bar.value = 0;
+  requestAnimationFrame(tick);
 }
 
 function rememberInstalled(seasons) {
