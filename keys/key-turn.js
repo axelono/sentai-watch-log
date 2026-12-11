@@ -2591,7 +2591,7 @@
       // 1. Three heartbeats of the Earth, each stronger than the last.
       EC.beats.forEach((t, b) => {
         const k = 1 + b * 0.5;
-        keep(emblem.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.04 * k})`, offset: 0.25 }, { transform: 'scale(1)' }],
+        keep(emblem.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.05 * k})`, offset: 0.25 }, { transform: 'scale(1)' }],
           { duration: 360, delay: t, easing: 'ease-out' }));
         keep(crack.animate([{ fill: ecEmber }, { fill: b === 2 ? '#ffffff' : crackFill, offset: 0.2 }, { fill: ecEmber }],
           { duration: 520, delay: t, easing: 'ease-out' }));
@@ -2600,7 +2600,8 @@
           const cy = vh + 40, reach = Math.hypot(Math.max(kx, vw - kx), cy) + 30;
           [['#F18D70', 3 + 2.5 * b, 0.9], ['#fff3e6', 1.2 + b, 0.7]].forEach(([c, w, o], n) => {
             const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': w, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
-            keep(ring.animate([{ opacity: 0, transform: T(kx, cy, 0.02) }, { opacity: o, transform: T(kx, cy, 0.12), offset: 0.08 }, { opacity: 0, transform: T(kx, cy, 1) }],
+            const seen = (o * (0.55 + 0.225 * b)).toFixed(2);   // the first beats are fainter, the third full strength
+            keep(ring.animate([{ opacity: 0, transform: T(kx, cy, 0.02) }, { opacity: seen, transform: T(kx, cy, 0.12), offset: 0.08 }, { opacity: seen, transform: T(kx, cy, 0.55), offset: 0.55 }, { opacity: 0, transform: T(kx, cy, 1) }],
               { duration: EC.ripple, delay: t + n * 60, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }));
           });
         }
@@ -2651,7 +2652,9 @@
         const columns = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
         ghosts.forEach(({ g, gx }, i) => {
           const [ex, ey] = toPage(...rim[i]);
-          const p0 = [gx, vh + 20], p1 = [gx, vh * 0.5 + ey * 0.3], p2 = [ex + (gx - ex) * 0.25, ey + (vh - ey) * 0.35], p3 = [ex, ey];
+          // it comes up out of the ground, swings wide and comes in to the globe from outside, along its own shard's line
+          const da = EC_ANGLE[i] * Math.PI / 180, hook = Math.max(60, Math.min(vw, vh) * 0.22);
+          const p0 = [gx, vh + 20], p1 = [gx, (vh + ey) * 0.5], p2 = [ex + Math.cos(da) * hook, ey + Math.sin(da) * hook], p3 = [ex, ey];
           const d = `M${p0.map(v => v.toFixed(1)).join(' ')} C${[...p1, ...p2, ...p3].map(v => v.toFixed(1)).join(' ')}`;
           const start = EC.rise + i * EC.stagger;
           const draw = (attrs) => {
@@ -2669,7 +2672,7 @@
             const t = n / 12, ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
             const [x, y] = B(ease), [x2, y2] = B(Math.min(1, ease + 0.02)), [x0, y0] = B(Math.max(0, ease - 0.02));
             const rot = Math.atan2(y2 - y0, x2 - x0) * 180 / Math.PI + 90;
-            frames.push({ offset: t, opacity: n === 12 ? 0 : 1, transform: T(x, y, 1 + (keyScale - 1) * Math.pow(t, 3), n === 12 ? EC_ANGLE[i] + 90 : rot) });
+            frames.push({ offset: t, opacity: n === 12 ? 0 : 1, transform: T(x, y, 1 + (keyScale - 1) * Math.pow(t, 3), rot) });
           }
           keep(g.animate(frames, { duration: EC.travel, delay: start, easing: 'linear', fill: 'forwards' }));
           // and it pops back into its place on the rim
