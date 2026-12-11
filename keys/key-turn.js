@@ -1501,7 +1501,7 @@
       : [[bbox.x + bbox.width / 2, bbox.y + bbox.height / 2]];
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
     // the ring circles the whole robot, not the part
-    const rcx = 200, rcy = 290, R = Math.min(vb.width * 0.42, 190), RY = Math.min(R * 1.2, rcy - vb.y - 30);
+    const rcx = 200, rcy = 290, R = Math.min(vb.width * 0.42, 190, vb.width / 2 - 50), RY = Math.min(R * 1.2, rcy - vb.y - 30);
     const corner = [null, [.17, .13], [.83, .13], [.17, .86], [.83, .86]];
     const big = vb.width * 0.23 / 64, mid = Math.min(big * 0.8, R * 0.5 / 64);
     const at = (k, turn) => {
@@ -1539,14 +1539,21 @@
         put(T.corners, pose(home, mid * .6, 0));
         put(T.glide, pose(home, mid * .6, 0));             // the dragon is still on the part: it joins on the ring
       }
-      put(T.orbit, pose(at(k, 0), mid, 1));
+      const size = k ? mid : mid * 1.35;                  // the dragon leads, so it rides bigger
+      put(T.orbit, pose(at(k, 0), size, 1));
       // a quarter turn round the robot, in steps so the beasts stay upright
-      for (let i = 1; i <= 4; i++) put(T.orbit + (T.dive - T.orbit) * i / 4, pose(at(k, i / 4), mid, 1));
-      put(T.dive + lag, pose(at(k, 1), mid * 1.1, 1));
+      for (let i = 1; i <= 4; i++) put(T.orbit + (T.dive - T.orbit) * i / 4, pose(at(k, i / 4), size, 1));
+      put(T.dive + lag, pose(at(k, 1), size * 1.1, 1));
       put(T.hit - 60 + lag * .4, pose(dive, mid * .12, .9));
       put(T.hit + lag * .4, pose(dive, 0.01, 0));
       put(T.end, pose(dive, 0.01, 0));
       anims.push(beast.animate(frames, { duration: span, delay: T.corners, easing: 'ease-in-out', fill: 'both' }));
+      // a streak of the beast's colour from the ring to where it dives in
+      const [sx, sy] = at(k, 1), streak = svgEl('path', { d: `M${sx.toFixed(1)} ${sy.toFixed(1)} L${dive[0].toFixed(1)} ${dive[1].toFixed(1)}`, stroke: ink(k), 'stroke-width': 4, opacity: 0 }, front);
+      const SL = Math.hypot(dive[0] - sx, dive[1] - sy) + 1;
+      streak.style.strokeDasharray = `${SL} ${SL}`;
+      anims.push(streak.animate([{ strokeDashoffset: SL, opacity: 0 }, { strokeDashoffset: SL * .6, opacity: .9, offset: .25 }, { strokeDashoffset: 0, opacity: .7, offset: .7 }, { strokeDashoffset: -SL, opacity: 0 }],
+        { duration: T.hit + 200 - T.dive, delay: T.dive + lag, easing: 'ease-in', fill: 'both' }));
       const drawAt = corner[k] ? T.corners + (k - 1) * 110 : T.glide;
       for (const p of [wide, line]) anims.push(p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }],
         { duration: 650, delay: drawAt, easing: 'ease-out', fill: 'both' }));
@@ -1580,12 +1587,12 @@
     // the shockwave: a five-colour ring from the part out past the bay's walls, and a wave along the floor both ways
     const reachOut = Math.hypot(vb.width, vb.height);
     team.forEach((c, k) => {
-      const ring = svgEl('circle', { cx, cy, r: 20, stroke: ink(k), 'stroke-width': 3, fill: 'none' }, back);
+      const ring = svgEl('circle', { cx, cy, r: 20, stroke: ink(k), 'stroke-width': 5, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
       ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx}px ${cy}px`;
       anims.push(ring.animate([{ transform: 'scale(1)', opacity: 0 }, { transform: 'scale(1.2)', opacity: .95, offset: .03 }, { transform: `scale(${(reachOut / 20).toFixed(1)})`, opacity: 0 }],
         { duration: 1000, delay: T.hit + k * 45, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
     });
-    const floor = svgEl('ellipse', { cx, cy: floorY, rx: 20, ry: 4, stroke: '#fff0e0', 'stroke-width': 3, fill: 'none' }, back);
+    const floor = svgEl('ellipse', { cx, cy: floorY, rx: 20, ry: 4, stroke: '#fff0e0', 'stroke-width': 4, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
     floor.style.transformBox = 'view-box'; floor.style.transformOrigin = `${cx}px ${floorY}px`;
     anims.push(floor.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.1)', opacity: .9, offset: .03 }, { transform: `scale(${(vb.width / 30).toFixed(1)}, 2.2)`, opacity: 0 }],
       { duration: 900, delay: T.hit + 60, easing: 'ease-out', fill: 'both' }));
