@@ -78,18 +78,18 @@ The frontend should tolerate `null` values and fields it does not know. It shows
 - Super Sentai Strongest Battle!! (2019 four-part TV special) goes after LuPat, where it aired between LuPat's finale and Ryusoulger's premiere. Its short preview of the next team is treated as a trailer, not a spoiler.
 - Left out on purpose: Kamen Rider-led crossovers with only a Sentai cameo (Kamen Rider Taisen, Super Hero Taisen GP), the Toei Hero Daishugou compilation, the kids' "Super Video" extras, and anything from Zenkaiger onward.
 
-Run `python3 tools/validate.py` after editing either data file; GitHub runs it, plus its regression tests (`tools/test_validate.py`, `tools/test_log.py`, `tools/test_undo.py`, and `tools/test_issue_title.py`, which presses the log button through the whole real log), on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
+Run `node tools/validate.mjs` after editing either data file, and `node --test` for the regression tests (`tools/validate.test.mjs`, `tools/log.test.mjs`, `tools/undo.test.mjs`, and `tools/issue-title.test.mjs`, which presses the log button through the whole real log). The tools need Node 22 or later and nothing installed. GitHub runs both on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
 
 ## Logging progress
-Progress is only ever changed through `tools/log.py`, so the data stays consistent:
-- `python3 tools/log.py episode <season-id> <n>` sets how many episodes of that season are watched.
-- `python3 tools/log.py special <special-id>` marks a special as watched (`unspecial` undoes it).
-- `python3 tools/log.py rank <id> <position>` puts a finished season in `rankings`, or a watched special in `special_rankings`, at that place (1 = best; a number past the end puts it last; an already ranked item moves). `unrank <id>` takes it out.
-- `python3 tools/log.py note <id> <text>` sets the one-line `note` on a season or special; `note <id>` alone clears it.
+Progress is only ever changed through `tools/log.mjs`, so the data stays consistent:
+- `node tools/log.mjs episode <season-id> <n>` sets how many episodes of that season are watched.
+- `node tools/log.mjs special <special-id>` marks a special as watched (`unspecial` undoes it).
+- `node tools/log.mjs rank <id> <position>` puts a finished season in `rankings`, or a watched special in `special_rankings`, at that place (1 = best; a number past the end puts it last; an already ranked item moves). `unrank <id>` takes it out.
+- `node tools/log.mjs note <id> <text>` sets the one-line `note` on a season or special; `note <id>` alone clears it.
 
 All of them are idempotent (repeating one changes nothing). The script stores only `watched` counts and watched specials; every `status` and `current.id` is derived by walking the watch order (each season's episodes, its mid-season specials after their `after_episode`, then its end-of-season specials). It runs the checker and refuses any result that breaks these rules.
 
 Two ways to use it:
 - **Chat:** Axel tells Claude what he watched; Claude runs the script and commits.
 - **Page button:** the roll-call screen shows "Log episode N of …" or "Mark watched: …" for the current item. It opens a pre-filled GitHub issue titled `log: …`; `.github/workflows/log-from-issue.yml` applies it (only for issues opened by the repo owner), commits to `main`, and comments and closes the issue. On failure it comments the error and changes nothing. If `main` moved meanwhile it rebases and retries the push up to 3 times; if saving still fails, it says so on the issue and leaves it open, so the same issue can be submitted again. A `log: rank …` issue works the same way. The button is hidden in sample mode.
-- **Undo:** an issue titled `log: undo` runs `tools/undo.py`, which puts the data file back as it was before the newest change, but only when that change came from a `log: …` issue. It refuses after a hand edit or a merged pull request, and a second undo in a row refuses too, so it can only take back the last button press.
+- **Undo:** an issue titled `log: undo` runs `tools/undo.mjs`, which puts the data file back as it was before the newest change, but only when that change came from a `log: …` issue. It refuses after a hand edit or a merged pull request, and a second undo in a row refuses too, so it can only take back the last button press.
