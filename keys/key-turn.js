@@ -1212,8 +1212,9 @@
   }
   // opts.from (Changeman rebuild): five points in bay units where the flight's shards were at contact. Each beast then
   // grows out of its own shard there (dragon included). Without it they enter from the bay's corners (no caller does that now).
+  // opts.quiet: stop after the dive (no pillar, shockwave, white flash or jolt) and keep the hit flashes small.
   function beastsFinish(back, front, bay, vb, bbox, anims, opts = {}) {
-    const seeds = opts.from || null;
+    const seeds = opts.from || null, quiet = !!opts.quiet;
     const T = CM_FIN, team = CM_TEAM;
     const ink = k => k === 1 ? '#d9dae2' : team[k].core;        // black reads as silver light on the dark bay
     const haze = k => k === 1 ? '#8a8aa6' : team[k].glow;
@@ -1342,9 +1343,12 @@
       ghost.style.transformBox = 'view-box'; ghost.style.transformOrigin = '0px 0px'; ghost.style.opacity = 0;
       drawBeast(ghost, k, ink(k), haze(k), 3);
       const gp = (s, o) => ({ transform: `translate(${dive[0].toFixed(1)}px, ${(dive[1] - 6).toFixed(1)}px) scale(${(s * flip).toFixed(3)}, ${s.toFixed(3)})`, opacity: o });
-      anims.push(ghost.animate([gp(size * .5, 0), { ...gp(size * 1.45, 1), offset: .2 }, gp(size * 1.9, 0)],
+      anims.push(ghost.animate(quiet ? [gp(size * .4, 0), { ...gp(size * .9, .7), offset: .25 }, gp(size * 1.1, 0)]
+        : [gp(size * .5, 0), { ...gp(size * 1.45, 1), offset: .2 }, gp(size * 1.9, 0)],
         { duration: 700, delay: A + 50, easing: 'ease-out', fill: 'both' }));
     });
+    // opts.quiet (Changeman rebuild): the caller draws its own ending at the joint, so no pillar, shockwave or flash
+    if (quiet) return;
 
     // the pillar: five colour bands side by side with a white core, from floor to ceiling, behind the robot
     const pw = Math.max(60, Math.min(vb.width * 0.26, 130));
@@ -2527,6 +2531,102 @@
   // the joint (pillar, shockwave, jolt: the old finish he called perfect). Then the five shards slip back out of the
   // joint, run down to the floor, along it and up to the key on the rack, and light its five shards as they arrive.
   function ecEnter(k) { return CM_FIN.corners + k * 200; }
+  // Changeman landing, the joint (Axel, 2026-12-11, picks "crest seals the joint" + "roots into the ground", in place of
+  // the old pillar): as each beast dives in, one arm of the Earth crest's crack lights over the joint in its colour, so
+  // the crest builds up arm by arm; after the dragon, the arms turn a fifth and close into the joint while a coral ring
+  // tightens round it like a lock. From the locked joint five seams of light run down the robot into the floor as
+  // roots, the ground under the robot glows and a seam spreads along the floor. Returns the roots (bay units), which
+  // the shards follow on their way home.
+  const EC_LOCK = CM_FIN.hit + 650;                       // ms from contact when the joint has locked
+  function ecArm(r, deg) {
+    const a = deg * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, s = r / 30;
+    const jag = [0, 3, -2.6, 2.2, 0], L = [], R = [];
+    jag.forEach((j, i) => {
+      const t = i / 4, w = 3.2 * s * (1 - t) + .2, bx = ux * r * t + nx * j * s, by = uy * r * t + ny * j * s;
+      L.push(`${(bx + nx * w).toFixed(2)} ${(by + ny * w).toFixed(2)}`); R.unshift(`${(bx - nx * w).toFixed(2)} ${(by - ny * w).toFixed(2)}`);
+    });
+    return `M${L.join(' L')} L${R.join(' L')} Z`;
+  }
+  function ecSealAndRoots(back, front, bay, vb, bbox, anims, unit) {
+    const T = CM_FIN;
+    const pair = bbox.width > bbox.height * 2, cy = bbox.y + bbox.height / 2;
+    const joints = pair ? [[bbox.x + bbox.height / 2, cy], [bbox.x + bbox.width - bbox.height / 2, cy]] : [[bbox.x + bbox.width / 2, cy]];
+    const arm = Math.max(16, Math.min(30, bbox.height * 1.3));
+    const close = T.hit + 260, floorY = vb.y + vb.height * 0.955;
+    const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
+    joints.forEach(([jx, jy]) => {
+      // the crest's arms, each lit as its beast's comet lands (comets land at hit - k*gap, +100 for the comet's lag)
+      const crest = svgEl('g', {}, front);
+      crest.style.transformBox = 'view-box'; crest.style.transformOrigin = `${jx}px ${jy}px`;
+      EC_TEAM.forEach((c, k) => {
+        const g = svgEl('g', { transform: `translate(${jx.toFixed(1)} ${jy.toFixed(1)})` }, crest);
+        const d = ecArm(arm, EC_ANGLE[k]);
+        svgEl('path', { d, fill: 'none', stroke: glow(k), 'stroke-width': 5 * unit, opacity: .3, 'stroke-linejoin': 'round' }, g);
+        svgEl('path', { d, fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': .9 * unit }, g);
+        g.style.opacity = 0;
+        const lit = T.hit - k * T.gap + 100;
+        anims.push(g.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: .85 }], { duration: 320, delay: lit, easing: 'ease-out', fill: 'forwards' }));
+      });
+      // a white heart at the crossing
+      const heart = svgEl('circle', { cx: jx, cy: jy, r: 3.2 * unit, fill: '#fffaf2', opacity: 0 }, front);
+      anims.push(heart.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: T.hit + 100, fill: 'forwards' }));
+      anims.push(heart.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: EC_LOCK - close + 260, delay: close, fill: 'forwards' }));
+      // the arms turn a fifth and close into the joint
+      anims.push(crest.animate([{ transform: 'rotate(0deg) scale(1)', opacity: 1 }, { transform: 'rotate(10deg) scale(1.12)', opacity: 1, offset: .25 },
+        { transform: 'rotate(72deg) scale(0)', opacity: .6 }], { duration: EC_LOCK - close, delay: close, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }));
+      // the coral ring tightens round the joint like a lock, then a small pulse as it clicks shut
+      const lock = svgEl('circle', { cx: jx, cy: jy, r: arm * 1.5, stroke: '#F18D70', 'stroke-width': 3 * unit, opacity: 0 }, front);
+      lock.style.transformBox = 'view-box'; lock.style.transformOrigin = `${jx}px ${jy}px`;
+      anims.push(lock.animate([{ transform: 'scale(1.2)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(.22)', opacity: 1 }],
+        { duration: EC_LOCK - close, delay: close, easing: 'ease-in', fill: 'forwards' }));
+      anims.push(lock.animate([{ transform: 'scale(.22)', opacity: 1 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 420, delay: EC_LOCK, easing: 'ease-out', fill: 'forwards' }));
+    });
+    // a small settle as the lock clicks (much lighter than the old jolt)
+    anims.push(bay.animate([[0, 0], [0, 2], [0, -1], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 240, delay: EC_LOCK, easing: 'linear' }));
+    // the roots: from each joint, down the robot to the floor, each a jagged seam in its member's colour
+    const colX = bbox.x + bbox.width / 2, ROOT = 700, roots = [];
+    EC_TEAM.forEach((c, k) => {
+      const [jx, jy] = joints[k % joints.length];
+      const a = EC_ANGLE[k] * Math.PI / 180;
+      const spread = pair ? (k % 2 ? [-1, 1][(k - 1) / 2] * 9 : [-1, 0, 1][k / 2] * 12) : (k - 2) * 10;
+      const endX = jx + (colX - jx) * 0.25 + spread, endY = floorY - 3;
+      const start = [jx + Math.cos(a) * 6, jy + Math.max(2, Math.sin(a) * 6)];
+      const pts = [[jx, jy], start];
+      const n = 6;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, side = (i % 2 ? 1 : -1) * (k % 2 ? -1 : 1);
+        pts.push([start[0] + (endX - start[0]) * t + (i < n ? side * (4 + (k * 7 + i * 3) % 5) : 0), start[1] + (endY - start[1]) * t]);
+      }
+      roots.push(pts);
+      const d = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+      const len = pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0) + 1;
+      const delay = EC_LOCK + k * 60;
+      for (const [w, o] of [[6, .28], [2.2, .95]]) {
+        const seam = svgEl('path', { d, stroke: w > 3 ? glow(k) : (k === 1 ? '#e8ecf4' : c), 'stroke-width': w * unit, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: 0 }, front);
+        seam.style.strokeDasharray = `${len} ${len}`;
+        anims.push(seam.animate([{ strokeDashoffset: len, opacity: o }, { strokeDashoffset: 0, opacity: o }], { duration: ROOT, delay, easing: 'ease-in', fill: 'forwards' }));
+        anims.push(seam.animate([{ strokeDashoffset: 0, opacity: o }, { strokeDashoffset: 0, opacity: 0 }], { duration: 900, delay: delay + ROOT + 900, easing: 'ease-in', fill: 'forwards' }));
+      }
+      // where the root reaches the floor, two short tendrils spread into the ground
+      for (const dir of [-1, 1]) {
+        const tl = 16 + (k % 3) * 5;
+        const tend = svgEl('path', { d: `M${endX.toFixed(1)} ${endY.toFixed(1)} q${(dir * tl / 2).toFixed(1)} 3 ${(dir * tl).toFixed(1)} 2`, stroke: glow(k), 'stroke-width': 1.8 * unit, opacity: 0 }, back);
+        tend.style.strokeDasharray = `${tl + 4} ${tl + 4}`;
+        anims.push(tend.animate([{ strokeDashoffset: tl + 4, opacity: .9 }, { strokeDashoffset: 0, opacity: .9, offset: .4 }, { strokeDashoffset: 0, opacity: 0 }],
+          { duration: 1500, delay: delay + ROOT - 40, easing: 'ease-out', fill: 'forwards' }));
+      }
+    });
+    // the ground answers: it glows under the robot and a coral seam spreads along the floor both ways
+    const ground = svgEl('ellipse', { cx: colX, cy: floorY, rx: vb.width * 0.3, ry: 9, fill: '#F18D70', opacity: 0 }, back);
+    ground.style.transformBox = 'view-box'; ground.style.transformOrigin = `${colX}px ${floorY}px`;
+    anims.push(ground.animate([{ transform: 'scale(.3, .6)', opacity: 0 }, { transform: 'scale(1, 1)', opacity: .42, offset: .35 }, { transform: 'scale(1.2, 1)', opacity: 0 }],
+      { duration: 1600, delay: EC_LOCK + ROOT - 100, easing: 'ease-out', fill: 'forwards' }));
+    const seam = svgEl('line', { x1: vb.x, y1: floorY, x2: vb.x + vb.width, y2: floorY, stroke: '#ffd2bf', 'stroke-width': 2.5 * unit, opacity: 0 }, back);
+    seam.style.transformBox = 'view-box'; seam.style.transformOrigin = `${colX}px ${floorY}px`;
+    anims.push(seam.animate([{ transform: 'scaleX(0)', opacity: .9 }, { transform: 'scaleX(1)', opacity: .7, offset: .55 }, { transform: 'scaleX(1)', opacity: 0 }],
+      { duration: 1400, delay: EC_LOCK + ROOT, easing: 'ease-out', fill: 'forwards' }));
+    return roots;
+  }
   function earthLand({ robot, bbox, rack }) {
     const { bay, vb } = bayBox(robot);
     const anims = [];
@@ -2565,16 +2665,18 @@
       pop.style.transformBox = 'fill-box'; pop.style.transformOrigin = 'center';
       anims.push(pop.animate([{ transform: 'scale(.3)', opacity: 0.95 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 520, delay: go, easing: 'ease-out', fill: 'forwards' }));
     });
-    beastsFinish(back, front, bay, vb, bbox, anims, { from });
-    // once the joint has locked, the shards go home
-    const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: CM_FIN.hit + 450 });
-    const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack }), () => null);
+    beastsFinish(back, front, bay, vb, bbox, anims, { from, quiet: true });
+    // the crest seals the joint, then its arms run down the robot as roots into the ground
+    const roots = ecSealAndRoots(back, front, bay, vb, bbox, anims, unit);
+    // once the joint has locked, the shards go home down the roots
+    const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: EC_LOCK + 60 });
+    const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack, roots }), () => null);
     return Promise.allSettled([...anims.map(a => a.finished), home]).then(() => { back.remove(); front.remove(); });
   }
 
-  // The way home, drawn in window pixels so it can leave the bay: out of the joint, down to the floor, along it and up
+  // The way home, drawn in window pixels so it can leave the bay: down its root (or out of the joint) to the floor, along it and up
   // to the key's own shards on the rack. With no rack to go to, the shards sink back into the floor under the robot.
-  function ecShardsHome({ bay, vb, bbox, rack }) {
+  function ecShardsHome({ bay, vb, bbox, rack, roots }) {
     if (typeof document === 'undefined' || !bay.getScreenCTM || !bay.createSVGPoint) return null;
     const ctm = bay.getScreenCTM();
     if (!ctm) return null;
@@ -2597,8 +2699,9 @@
     EC_TEAM.forEach((c, k) => {
       const ink = k === 1 ? '#c9ced8' : c, a = EC_ANGLE[k] * Math.PI / 180, off = (k - 2) * 6;
       const j = scr(...joints[k % joints.length]);
-      const pts = [j, [j[0] + Math.cos(a) * 30, j[1] + Math.sin(a) * 22], [colX + off, floor - 5 - Math.abs(off) * 0.4]];
-      if (dest) pts.push([dest[k][0], floor - 5 - Math.abs(off) * 0.4], dest[k]);
+      const pts = roots && roots[k] ? roots[k].map(p => scr(p[0], p[1]))
+        : [j, [j[0] + Math.cos(a) * 30, j[1] + Math.sin(a) * 22], [colX + off, floor - 5 - Math.abs(off) * 0.4]];
+      if (dest) pts.push([dest[k][0], pts[pts.length - 1][1]], dest[k]);
       const segs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
       const L = segs.reduce((x, y) => x + y, 0) || 1;
       const at = d => {                                          // point and heading a distance d along the way
