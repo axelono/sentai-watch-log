@@ -2664,16 +2664,19 @@
       const g = svgEl('g', {}, group);
       const flame = svgEl('g', {}, g);
       const outer = svgEl('path', { 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'fill-opacity': 0.55 }, flame);
-      const core = svgEl('path', { fill: '#fff6e2', opacity: 0.75 }, flame);
+      const core = svgEl('path', { fill: '#fff6e2', opacity: 0.5 }, flame);
       const petal = svgEl('path', { fill: '#f7cbd8', stroke: '#fff7f2', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
       const vein = svgEl('path', { fill: 'none', stroke: '#c9708c', 'stroke-width': 1, opacity: 0.8 }, g);
       return { piece, g, outer, core, petal, vein, last: null };
     });
-    const t0 = performance.now();
+    // a still animation as the clock, so the colour keeps pace with the flight when the page slows animations down
+    const clock = group.animate([{ opacity: 1 }, { opacity: 1 }], { duration });
+    anims.push(clock);
     let raf = 0, alive = true;
-    (function frame(now) {
+    (function frame() {
       if (!alive) return;
-      const o = stage.getBoundingClientRect(), t = Math.min(1, ((now || t0) - t0) / duration), col = mmFlameAt(t);
+      const ms = Number(clock.currentTime) || 0;
+      const o = stage.getBoundingClientRect(), t = Math.min(1, ms / duration), col = mmFlameAt(t);
       riders.forEach((r, i) => {
         // a paired part flies as two copies of the whole part, each clipped to its own half (left, then right),
         // so the box is the whole pair's: the petal goes under the half that shows
@@ -2684,13 +2687,13 @@
         let tilt = 0;
         if (r.last) tilt = Math.max(-25, Math.min(25, Math.atan2(y - r.last[1], x - r.last[0]) * 180 / Math.PI * (x < r.last[0] ? -1 : 1) * 0.35));
         r.last = [x, y];
-        tilt += Math.sin(((now || t0) - t0) / 260) * 6;
+        tilt += Math.sin(ms / 260) * 6;
         const pw = w * 0.75, ph = w * 0.32, py = Math.min(b.height, w) / 2 + 2;
         r.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
         r.petal.setAttribute('d', `M${-pw} ${py - ph * 0.6} Q${-pw * 0.55} ${py + ph} 0 ${py + ph} Q${pw * 0.55} ${py + ph} ${pw} ${py - ph * 0.6} Q${pw * 0.4} ${py + ph * 0.1} 0 ${py + ph * 0.25} Q${-pw * 0.4} ${py + ph * 0.1} ${-pw} ${py - ph * 0.6} Z`);
         r.vein.setAttribute('d', `M${-pw * 0.55} ${py + ph * 0.45} Q0 ${py + ph * 0.85} ${pw * 0.55} ${py + ph * 0.45}`);
         // the flame: one outline with three tongues, flickering, rising from the petal round the part
-        const f = 1 + Math.sin(((now || t0) - t0) / 90) * 0.08, fw = w * 0.62, top = -w * 0.95 * f;
+        const f = 1 + Math.sin(ms / 90) * 0.08, fw = w * 0.56, top = -w * 0.85 * f;
         r.outer.setAttribute('d', `M${-fw} ${py} Q${-fw * 1.15} ${-w * 0.2} ${-fw * 0.6} ${top * 0.72} Q${-fw * 0.45} ${-w * 0.15} ${-fw * 0.15} ${top * 0.55} Q${-fw * 0.1} ${top * 0.8} 0 ${top} Q${fw * 0.1} ${top * 0.8} ${fw * 0.15} ${top * 0.55} Q${fw * 0.45} ${-w * 0.15} ${fw * 0.6} ${top * 0.72} Q${fw * 1.15} ${-w * 0.2} ${fw} ${py} Z`);
         r.outer.setAttribute('fill', col);
         r.outer.setAttribute('stroke', mmMix(col, '#ffffff', 0.55));
@@ -2699,7 +2702,7 @@
       raf = requestAnimationFrame(frame);
     })();
     return () => {
-      alive = false; cancelAnimationFrame(raf);
+      alive = false; cancelAnimationFrame(raf); clock.cancel();
       // the part has landed: petal and flame go at once, the stroke fades from the bench end to the robot
       riders.forEach(r => r.g.remove());
       if (brush) brush.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' }).finished
