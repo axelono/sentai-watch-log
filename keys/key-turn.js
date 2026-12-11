@@ -18,7 +18,8 @@
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
-    changeman: { charge: springClick, flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
+    // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): the old spring click was built on the dragon art, so it is off until the new click lands
+    changeman: { flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
