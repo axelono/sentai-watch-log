@@ -33,7 +33,7 @@ D['fm-prism']={...base,accent:'#E8F2FF',
 const star=(cx,cy,o,i,n)=>'M'+Array.from({length:n*2},(_,k)=>{const r=k%2?i:o,a=-Math.PI/2+k*Math.PI/n;return(cx+Math.cos(a)*r).toFixed(1)+' '+(cy+Math.sin(a)*r).toFixed(1)}).join(' L')+' Z';
 const circ=(cx,cy,r)=>`M${cx-r} ${cy} a${r} ${r} 0 1 0 ${2*r} 0 a${r} ${r} 0 1 0 ${-2*r} 0 Z`;
 D['fm-nova']={...base,accent:'#FFE08A',
-  parts:[[circ(120,108,64),'w4'],[star(120,108,54,16,8),0],[star(120,108,30,12,8),-0.3],[circ(120,108,10),'ivory']],
+  parts:[[circ(120,106,58),'w4'],[star(120,106,48,15,8),0],[star(120,106,27,11,8),-0.3],[circ(120,106,9),'ivory']],
   lines:['M120 26 V36','M60 168 L70 160','M180 168 L170 160']};
 delete D['fm-prism'].emblem; delete D['fm-nova'].emblem; delete D['fm-prism'].facets; delete D['fm-nova'].facets;
 // the five coloured rays (drawn after the emblem; the renderer only knows one accent colour)
