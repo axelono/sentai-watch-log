@@ -1488,7 +1488,7 @@
   // As the dragon roars, the griffin, pegasus, mermaid and phoenix draw themselves in the bay's four corners. They
   // glide onto a ring round the whole robot, where the dragon joins them, and the ring turns a quarter. Then all five
   // dive into the part, it fires a pillar of light in the five colours from floor to ceiling, a shockwave crosses the
-  // bay and runs along the floor, and the bay jolts (robot units, about 3.6 s from contact).
+  // bay and runs along the floor, and the bay jolts (robot units, about 5.9 s from contact).
   // Moving parts, in the same 64-unit box: d, the pivot it moves round, and how (flap folds a wing down, swish turns a
   // tail, gallop swings legs, sway rocks the whole dragon). ms is one beat; they alternate there and back.
   const CM_LIMBS = [
@@ -1501,7 +1501,7 @@
   ];
   // Timing in ms from contact. Entrances start at `corners`; the beasts leave the ring one by one as comets and the
   // last one (the dragon) lands at `hit`, which fires the pillar.
-  const CM_FIN = { corners: 380, glide: 1080, orbit: 1400, hit: 2500, gap: 85, comet: 330, end: 3600 };
+  const CM_FIN = { corners: 380, glide: 2100, orbit: 2700, hit: 4700, gap: 190, comet: 560, fold: 180, end: 5900 };
   // Draws one beast (body plus moving parts) as a line of light with a wide faint glow; returns the moving groups.
   function drawBeast(parent, k, ink, haze, width) {
     const out = [];
@@ -1530,7 +1530,7 @@
     const rcx = 200, rcy = 290, R = Math.min(vb.width * 0.42, 190, vb.width / 2 - 50), RY = Math.min(R * 1.2, rcy - vb.y - 30);
     const corner = [null, [.17, .13], [.83, .13], [.17, .86], [.83, .86]];
     const big = vb.width * 0.23 / 64, mid = Math.min(big * 0.8, R * 0.5 / 64);
-    const SPIN = 0.55;                                          // ring turns per second
+    const SPIN = 0.32;                                          // ring turns per second
     const angle = (k, t) => -Math.PI / 2 + k * Math.PI * 2 / 5 + Math.max(0, t - T.orbit) / 1000 * SPIN * Math.PI * 2;
     const onRing = (k, t) => { const a = angle(k, t); return [rcx + Math.cos(a) * R, rcy + Math.sin(a) * RY]; };
     const arrive = k => T.hit - k * T.gap;                      // phoenix first, dragon last
@@ -1552,7 +1552,7 @@
       const home = corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : onRing(0, T.orbit);
       const size = k ? mid : mid * 1.35;                        // the dragon leads, so it rides bigger
       const dive = targets[k % targets.length];
-      const enter = T.corners + Math.max(0, k - 1) * 140, ENTER = 520;
+      const enter = T.corners + Math.max(0, k - 1) * 260, ENTER = 900;
       // each beast's own way in
       const entrance = u => {
         if (k === 1) return { p: bez([home[0] - 40, vb.y - 70], [home[0] - 80, home[1] + 40], home, ease(u)), s: big, r: lerp(-30, 0, u) };   // griffin swoops down
@@ -1565,8 +1565,8 @@
         const t0 = k ? enter : T.glide, t1 = k ? enter + ENTER : T.orbit;
         if (t < t0) return { ...entrance(0), o: 0 };
         if (t < t1) { const u = (t - t0) / (t1 - t0); return { ...entrance(u), o: Math.min(1, u * 4) }; }
-        if (t >= depart(k) + 110) return { p: dive, s: .01, r: 0, o: 0 };
-        const bob = Math.sin((t - T.corners) / 420 * Math.PI * 2 + k) * 3;
+        if (t >= depart(k) + T.fold) return { p: dive, s: .01, r: 0, o: 0 };
+        const bob = Math.sin((t - T.corners) / 700 * Math.PI * 2 + k) * 3;
         if (k && t < T.glide) return { p: [home[0], home[1] + bob], s: big, r: 0, o: 1 };
         if (k && t < T.orbit) {                                  // glide from the corner onto the ring
           const u = ease((t - T.glide) / (T.orbit - T.glide)), q = onRing(k, T.orbit);
@@ -1575,13 +1575,13 @@
         const a = angle(k, t), q = onRing(k, t);
         const ride = { p: [q[0], q[1] + bob], s: size, r: Math.cos(a) * 12, o: 1 };   // leans into the turn
         if (t < depart(k)) return ride;
-        const u = (t - depart(k)) / 110;                            // folds into its comet
+        const u = (t - depart(k)) / T.fold;                            // folds into its comet
         return { p: [lerp(ride.p[0], dive[0], u * .2), lerp(ride.p[1], dive[1], u * .2)], s: size * lerp(1.1, .25, u), r: ride.r, o: 1 - u };
       };
       const frames = [];
       const times = [];
       for (let t = T.corners; t < T.end; t += STEP) times.push(t);
-      for (const t of [enter, enter + ENTER, T.glide, T.orbit, depart(k), depart(k) + 110, T.end]) times.push(t);
+      for (const t of [enter, enter + ENTER, T.glide, T.orbit, depart(k), depart(k) + T.fold, T.end]) times.push(t);
       [...new Set(times.map(t => Math.round(t)))].filter(t => t >= T.corners && t <= T.end).sort((a, b) => a - b).forEach(t => {
         const { p, s, r, o } = state(t);
         frames.push({ offset: (t - T.corners) / span, opacity: +o.toFixed(3),
@@ -1592,7 +1592,7 @@
       const body = svgEl('g', {}, beast);
       anims.push(beast.animate(frames, { duration: span, delay: T.corners, easing: 'linear', fill: 'both' }));
       // wings beat, legs gallop, the tail swishes and the dragon sways, for as long as the beast is out
-      const live = depart(k) + 110 - T.corners;
+      const live = depart(k) + T.fold - T.corners;
       for (const { limb, g } of drawBeast(body, k, ink(k), haze(k), 3.6)) {
         const target = limb.sway ? body : g;
         if (limb.sway) target.style.transformOrigin = `${limb.at[0]}px ${limb.at[1]}px`;
@@ -1608,13 +1608,13 @@
         flame.style.transformBox = 'view-box'; flame.style.transformOrigin = `${home[0]}px ${home[1] + 12}px`;
         for (const r of [-38, 0, 38]) svgEl('path', { d: `M${home[0]} ${home[1] + 12} q-12 -22 0 -52 q12 30 0 52 Z`, fill: r ? haze(4) : '#ffb060', opacity: .85, transform: `rotate(${r} ${home[0]} ${home[1] + 12})` }, flame);
         anims.push(flame.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: .9, offset: .3 }, { transform: 'scale(1.5)', opacity: 0 }],
-          { duration: 520, delay: enter - 60, easing: 'ease-out', fill: 'both' }));
+          { duration: 900, delay: enter - 80, easing: 'ease-out', fill: 'both' }));
       }
       if (k === 3) {
         const splash = svgEl('ellipse', { cx: home[0] + 30, cy: floorY, rx: 14, ry: 3, stroke: ink(3), 'stroke-width': 2.5, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
         splash.style.transformBox = 'view-box'; splash.style.transformOrigin = `${home[0] + 30}px ${floorY}px`;
         anims.push(splash.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.2)', opacity: .9, offset: .05 }, { transform: 'scale(4, 2)', opacity: 0 }],
-          { duration: 600, delay: enter, easing: 'ease-out', fill: 'both' }));
+          { duration: 900, delay: enter, easing: 'ease-out', fill: 'both' }));
       }
       // the comet: a bright head with a streak of the beast's colour, from where it left the ring to the part
       const from = state(depart(k)).p, A = arrive(k);
@@ -1624,9 +1624,9 @@
       // the streak is drawn exactly as far as the comet has got (same keyframes as the comet below), then pulls in after it
       anims.push(streak.animate([{ strokeDashoffset: SL, opacity: 0 }, { strokeDashoffset: SL * .92, opacity: .95, offset: .2 },
         { strokeDashoffset: SL * .4, opacity: .9, offset: .7 }, { strokeDashoffset: 0, opacity: .9 }],
-        { duration: T.comet, delay: depart(k) + 60, easing: 'ease-in', fill: 'backwards' }));
+        { duration: T.comet, delay: depart(k) + 100, easing: 'ease-in', fill: 'backwards' }));
       anims.push(streak.animate([{ strokeDashoffset: 0, opacity: .9 }, { strokeDashoffset: -SL, opacity: .2 }],
-        { duration: 220, delay: A + 60, easing: 'ease-out', fill: 'forwards' }));
+        { duration: 320, delay: A + 100, easing: 'ease-out', fill: 'forwards' }));
       const comet = svgEl('g', {}, front);
       comet.style.transformBox = 'view-box'; comet.style.transformOrigin = '0px 0px';
       svgEl('circle', { r: 13, fill: haze(k), opacity: .45 }, comet);
@@ -1635,15 +1635,15 @@
       const cp = u => `translate(${lerp(from[0], dive[0], u).toFixed(1)}px, ${lerp(from[1], dive[1], u).toFixed(1)}px)`;
       anims.push(comet.animate([{ transform: cp(0) + ' scale(.6)', opacity: 0 }, { transform: cp(.08) + ' scale(1.2)', opacity: 1, offset: .2 },
         { transform: cp(.6) + ' scale(1)', opacity: 1, offset: .7 }, { transform: cp(1) + ' scale(.7)', opacity: 1 }],
-        { duration: T.comet, delay: depart(k) + 60, easing: 'ease-in', fill: 'both' }));
-      anims.push(comet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, delay: A + 60, fill: 'forwards' }));
+        { duration: T.comet, delay: depart(k) + 100, easing: 'ease-in', fill: 'both' }));
+      anims.push(comet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, delay: A + 100, fill: 'forwards' }));
       // ...and it flashes into its beast as it hits
       const ghost = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, front);
       ghost.style.transformBox = 'view-box'; ghost.style.transformOrigin = '0px 0px'; ghost.style.opacity = 0;
       drawBeast(ghost, k, ink(k), haze(k), 3);
       const gp = (s, o) => ({ transform: `translate(${dive[0].toFixed(1)}px, ${(dive[1] - 6).toFixed(1)}px) scale(${(s * flip).toFixed(3)}, ${s.toFixed(3)})`, opacity: o });
       anims.push(ghost.animate([gp(size * .5, 0), { ...gp(size * 1.45, 1), offset: .2 }, gp(size * 1.9, 0)],
-        { duration: 420, delay: A + 50, easing: 'ease-out', fill: 'both' }));
+        { duration: 700, delay: A + 50, easing: 'ease-out', fill: 'both' }));
     });
 
     // the pillar: five colour bands side by side with a white core, from floor to ceiling, behind the robot
