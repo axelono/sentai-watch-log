@@ -22,7 +22,7 @@
     {"id": "megaranger", "title": "Denji Sentai Megaranger", "short": "Megaranger", "year": 1997, "era": "Heisei", "episodes": 51, "watched": 0, "status": "planned", "note": null, "enamel_episode": 24},
     {"id": "gingaman", "title": "Seijuu Sentai Gingaman", "short": "Gingaman", "year": 1998, "era": "Heisei", "episodes": 50, "watched": 0, "status": "planned", "note": null, "enamel_episode": 25},
     {"id": "gogofive", "title": "Kyuukyuu Sentai GoGoFive", "short": "GoGoFive", "year": 1999, "era": "Heisei", "episodes": 50, "watched": 0, "status": "planned", "note": null, "enamel_episode": 21},
-    {"id": "timeranger", "title": "Mirai Sentai Timeranger", "short": "Timeranger", "year": 2000, "era": "Heisei", "episodes": 50, "watched": 0, "status": "planned", "note": null, "enamel_episode": 27},
+    {"id": "timeranger", "title": "Mirai Sentai Timeranger", "short": "Timeranger", "year": 2000, "era": "Heisei", "episodes": 51, "watched": 0, "status": "planned", "note": null, "enamel_episode": 27},
     {"id": "gaoranger", "title": "Hyakujuu Sentai Gaoranger", "short": "Gaoranger", "year": 2001, "era": "Heisei", "episodes": 51, "watched": 0, "status": "planned", "note": null, "enamel_episode": 24},
     {"id": "hurricaneger", "title": "Ninpuu Sentai Hurricaneger", "short": "Hurricaneger", "year": 2002, "era": "Heisei", "episodes": 51, "watched": 0, "status": "planned", "note": null, "enamel_episode": 21},
     {"id": "abaranger", "title": "Bakuryuu Sentai Abaranger", "short": "Abaranger", "year": 2003, "era": "Heisei", "episodes": 50, "watched": 0, "status": "planned", "note": null, "enamel_episode": 8},
