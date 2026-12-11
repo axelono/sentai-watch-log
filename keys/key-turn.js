@@ -18,7 +18,8 @@
     'goggle-v': { charge: ribbonSnap, flight: { trail: ribbonTrail, land: goggleLock } },
     sunvulcan: { charge: sunriseClick, flight: { duration: 1300, trail: sunApproach, land: solarFlare } },
     denziman: { afterFlood: sparkDenziman, flight: { zigzag: 26, trail: electricTrail, land: sparkBurst } },
-    changeman: { charge: springClick, flight: { duration: 1300, trail: dragonCarry, land: dragonRoar } },
+    // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art, click and flight; the dragon landing is replaced next
+    changeman: { charge: earthClick, flight: earthFlight() },
     // flight: warp jumps (Axel's pick, 2026-12-11): three straight dashes, about 760 ms each with a hold between
     flashman: { charge: supernovaClick, flight: { cue: lightspeedCue, duration: 2280, dash: true, rest: 0.5, path: warpJumpPath, trail: warpJumpTrail,
       land: starConstellation } }
@@ -1160,322 +1161,12 @@
   }
 
 
-  // Changeman (Axel, 2026-12-11). Click, "shake and spring": the workbench shakes in three pulses as cracks of
-  // orange light spread out from the key, the dragon's coil squeezes tighter with each one and the pearl heats up;
-  // after a held beat the spring lets go, the head leaps out over the top of the shield and settles back.
-  // The emblem's children follow the part order in keys/vector-keys.js (stroked parts draw two paths).
-  // The five members' colours (Dragon red, Griffon black, Pegasus blue, Mermaid white, Phoenix pink); the black
-  // one is drawn as a dark core with a pale halo so it reads on the dark page.
+  // Changeman: the five members' colours (Dragon red, Griffon black, Pegasus blue, Mermaid white, Phoenix pink); the
+  // black one is drawn as a dark core with a pale halo so it reads on the dark page.
   const CM_TEAM = [
     { core: '#ff3b2f', glow: '#ff7a5a' }, { core: '#24242b', glow: '#d9dae2' }, { core: '#2f86ff', glow: '#7fb8ff' },
     { core: '#ffffff', glow: '#dff3ff' }, { core: '#ff5fa8', glow: '#ff9fcb' },
   ];
-  const CM_COIL = 6;      // fins, tail, coil body and pearl: the first six children of the emblem
-  const CM_PEARL = 5;
-  async function springClick({ rotor, face, layer }) {
-    const emblem = layer(face, 'emblem');
-    const kids = emblem ? Array.from(emblem.children) : [];
-    if (kids.length <= CM_COIL) return;
-    const coil = svgEl('g', {}), upper = svgEl('g', {});
-    emblem.insertBefore(coil, kids[0]);
-    emblem.insertBefore(upper, kids[CM_COIL]);
-    kids.slice(0, CM_COIL).forEach(k => coil.appendChild(k));
-    kids.slice(CM_COIL).forEach(k => upper.appendChild(k));
-    const pearl = kids[CM_PEARL];
-    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
-    at(coil, 120, 180); at(upper, 120, 120); at(pearl, 120, 148);
-    const overflow = face.style.overflow;
-    face.style.overflow = 'visible';
-    const page = pageLayer();
-    const box = rotor.getBoundingClientRect();
-    const [kx, ky] = [box.left + box.width / 2, box.top + box.height * 150 / 545];
-    const anims = [];
-    const PULSE = 560, PULSES = 3;
-    // the five marks light in the members' colours over the three tremors: two, two, then the last one
-    const marks = Array.from((layer(face, 'marks') || { children: [] }).children);
-    const markWave = [[0, 1], [2, 3], [4]];
-    const lightMarks = i => (markWave[i] || []).forEach(m => {
-      const mark = marks[m], c = CM_TEAM[m];
-      if (!mark) return;
-      at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 192);
-      anims.push(mark.animate([{ transform: 'scale(1)' },
-        { fill: c.glow, transform: 'scale(1.3)', offset: .4 },
-        { fill: c.core, transform: 'scale(1.1)' }], { duration: 300, fill: 'forwards' }));
-    });
-    const releaseMarks = () => marks.forEach(mark => anims.push(mark.animate([
-      { transform: 'scale(1.3)' }, { transform: 'scale(1)' }],
-      { duration: 900, easing: 'ease-out', fill: 'forwards' })));
-    try {
-      // 1. Three tremors. Each one shakes the key, squeezes the coil and lengthens the cracks.
-      const cracks = page ? earthCracks(page, kx, ky, box) : null;
-      for (let i = 0; i < PULSES; i++) {
-        const amp = 1.2 + i * 1.1;
-        anims.push(rotor.animate(Array.from({ length: 9 }, (_, k) => ({
-          transform: `translate(${(k % 2 ? 1 : -1) * amp * (1 - k / 9)}px, ${(k % 3 - 1) * amp * 0.5}px)`
-        })), { duration: 380, composite: 'add', easing: 'linear' }));
-        const squeeze = 1 - 0.1 * (i + 1);
-        anims.push(coil.animate([{ transform: `scale(1, ${1 - 0.1 * i})` }, { transform: `scale(1.03, ${squeeze})` }],
-          { duration: 260, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }));
-        anims.push(upper.animate([{ transform: `translateY(${6 * i}px)` }, { transform: `translateY(${6 * (i + 1)}px)` }],
-          { duration: 260, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }));
-        anims.push(pearl.animate([{ fill: i ? '#ffd08a' : '#fff4dc' }, { fill: ['#ffd08a', '#ffb060', '#ff8a3c'][i] }], { duration: 260, fill: 'forwards' }));
-        if (cracks) cracks.grow(i, PULSES);
-        lightMarks(i);
-        if (page) quakeDust(page, kx, ky + box.height * 0.2, box, 3 + i * 2);
-        await new Promise(r => setTimeout(r, PULSE));
-      }
-      // 2. A held beat: everything still, the cracks glow.
-      if (cracks) cracks.hold();
-      await new Promise(r => setTimeout(r, 260));
-      // 3. The spring lets go: the coil kicks up, the head leaps out past the top of the shield, then settles back.
-      const LEAP = 1100;
-      anims.push(coil.animate([{ transform: 'scale(1.03, .7)' }, { transform: 'scale(.96, 1.2)', offset: .18 }, { transform: 'scale(1.02, .94)', offset: .45 },
-        { transform: 'scale(1, 1.03)', offset: .7 }, { transform: 'scale(1, 1)' }], { duration: LEAP, easing: 'ease-out', fill: 'forwards' }));
-      anims.push(upper.animate([{ transform: 'translateY(18px)' }, { transform: 'translateY(-64px) scale(1.12)', offset: .22 },
-        { transform: 'translateY(-58px) scale(1.12)', offset: .42 }, { transform: 'translateY(6px)', offset: .72 }, { transform: 'translateY(-4px)', offset: .86 },
-        { transform: 'translateY(0)' }], { duration: LEAP, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
-      // the pearl flashes, then its warm tremor colours drain back to its own ivory
-      pearl.getAnimations().forEach(x => x.cancel());
-      anims.push(pearl.animate([{ fill: '#fff4dc' }, { fill: '#ffd08a', offset: .3 }], { duration: LEAP }));
-      // the marks flash white and the team colours drain back into the enamel as the spring lets go
-      // (the lit state is dropped and the end keyframe left out, so each mark goes back to the key's own ivory)
-      marks.forEach(mark => mark.getAnimations().forEach(x => x.cancel()));
-      marks.forEach((mark, m) => anims.push(mark.animate([{ fill: CM_TEAM[m % 5].core }, { fill: CM_TEAM[m % 5].core, offset: .6 }],
-        { duration: 900, fill: 'forwards' })));
-      releaseMarks();
-      if (page) {
-        if (cracks) cracks.release();
-        springBurst(page, kx, ky, box);
-        quakeDust(page, kx, ky, box, 8);
-        // On the small HQ key the leap is hard to see, so a big ghost of the head leaps at page scale too.
-        if (box.width < 140) leapGhost(page, upper, box, LEAP);
-      }
-      // Skip the animations cancelled above: a cancelled animation hands out a fresh `finished` promise that never
-      // settles, and waiting on it froze the key here.
-      await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
-      if (cracks) await cracks.done;
-    } finally {
-      // leave the marks exactly as the key draws them
-      marks.forEach(mark => mark.getAnimations().forEach(a => a.cancel()));
-      face.style.overflow = overflow;
-      if (page) page.remove();
-    }
-  }
-
-  // Changeman: jagged cracks of light in the five members' colours that run out from the key across the workbench (screen pixels).
-  function earthCracks(page, kx, ky, box) {
-    const reach = Math.max(140, box.width * 3.2);
-    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
-    // ten cracks, two in each member's colour, fanning out across the workbench
-    const cracks = Array.from({ length: 10 }, (_, n) => {
-      const team = CM_TEAM[n % 5];
-      const a = (n / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-      let x = kx, y = ky + box.height * 0.25, d = `M${x.toFixed(1)} ${y.toFixed(1)}`, dir = a;
-      const steps = 9, len = reach * (0.7 + Math.random() * 0.4) / steps;
-      for (let s = 0; s < steps; s++) {
-        dir += (Math.random() - 0.5) * 0.9;
-        x += Math.cos(dir) * len; y += Math.sin(dir) * len;
-        d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
-      }
-      const glow = svgEl('path', { d, stroke: team.glow, 'stroke-width': 6, opacity: .3 }, g);
-      const core = svgEl('path', { d, stroke: team.core, 'stroke-width': 2.4 }, g);
-      const L = core.getTotalLength();
-      for (const p of [glow, core]) { p.style.strokeDasharray = L; p.style.strokeDashoffset = L; }
-      return { glow, core, L };
-    });
-    let done = Promise.resolve();
-    return {
-      grow(i, of) {
-        for (const c of cracks) for (const p of [c.glow, c.core]) {
-          p.animate([{ strokeDashoffset: c.L * (1 - i / of) }, { strokeDashoffset: c.L * (1 - (i + 1) / of) }],
-            { duration: 300, easing: 'ease-out', fill: 'forwards' });
-        }
-      },
-      hold() {
-        g.animate([{ opacity: 1 }, { opacity: .6 }, { opacity: 1 }], { duration: 260 });
-      },
-      release() {
-        done = g.animate([{ opacity: 1 }, { opacity: 1, offset: .12 }, { opacity: 0 }],
-          { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => g.remove(), () => g.remove());
-      },
-      get done() { return done; },
-    };
-  }
-
-  // Changeman: grit jumps off the workbench with each tremor (screen pixels).
-  function quakeDust(page, kx, ky, box, count) {
-    for (let i = 0; i < count; i++) {
-      const x = kx + (Math.random() - 0.5) * box.width * 2.4, y = ky + (Math.random() - 0.3) * box.width * 0.6;
-      const r = 1.2 + Math.random() * 2.2;
-      const p = svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: Math.random() < 0.5 ? '#c9a27a' : '#ffb070' }, page);
-      const up = 14 + Math.random() * 30, side = (Math.random() - 0.5) * 24;
-      p.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${side * 0.6}px, ${-up}px)`, opacity: 1, offset: .45 },
-        { transform: `translate(${side}px, ${up * 0.3}px)`, opacity: 0 }], { duration: 520 + Math.random() * 260, easing: 'ease-out', fill: 'forwards' })
-        .finished.then(() => p.remove(), () => p.remove());
-    }
-  }
-
-  // Changeman: as the spring lets go, a ring of force and a plume of light go up from the key (screen pixels).
-  function springBurst(page, kx, ky, box) {
-    const R = Math.max(60, box.width * 1.6);
-    const ring = svgEl('ellipse', { cx: kx, cy: ky + box.height * 0.2, rx: R, ry: R * 0.35, fill: 'none', stroke: '#ffb070', 'stroke-width': 4 }, page);
-    ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
-    ring.animate([{ transform: 'scale(.15)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 620, easing: 'ease-out', fill: 'forwards' })
-      .finished.then(() => ring.remove(), () => ring.remove());
-    const h = Math.max(120, box.height * 0.9), w = Math.max(18, box.width * 0.35);
-    const plume = svgEl('path', { d: `M${kx - w} ${ky} Q${kx} ${ky - h * 1.2} ${kx + w} ${ky} Z`, fill: '#ffd08a', opacity: 0 }, page);
-    plume.animate([{ opacity: 0 }, { opacity: .55, offset: .2 }, { opacity: 0 }], { duration: 560, easing: 'ease-out', fill: 'forwards' })
-      .finished.then(() => plume.remove(), () => plume.remove());
-  }
-
-  // Changeman: a large copy of the dragon's head and neck leaps up from the small key (screen pixels).
-  function leapGhost(page, upper, box, duration) {
-    const s0 = box.width / 240, s1 = Math.max(s0 * 2.4, 0.55);
-    const cx = box.left + box.width / 2, cy = box.top + box.height * 120 / 545;
-    const holder = svgEl('g', {}, page);
-    const ghost = upper.cloneNode(true);
-    ghost.removeAttribute('style');
-    ghost.setAttribute('transform', 'translate(-120 -120)');
-    holder.appendChild(ghost);
-    const lift = Math.max(50, box.height * 0.5);
-    holder.animate([
-      { transform: `translate(${cx}px, ${cy}px) scale(${s0})`, opacity: 0 },
-      { transform: `translate(${cx}px, ${cy - lift}px) scale(${s1})`, opacity: .9, offset: .25 },
-      { transform: `translate(${cx}px, ${cy - lift * 0.9}px) scale(${s1})`, opacity: .8, offset: .45 },
-      { transform: `translate(${cx}px, ${cy}px) scale(${s0})`, opacity: 0 }
-    ], { duration, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).finished.then(() => holder.remove(), () => holder.remove());
-  }
-
-  // Changeman flight: a dragon of light carries the shoulder joint, its body weaving behind the part and its
-  // head out in front, with the other four members as an escort of coloured lights (stage pixels).
-  function dragonCarry({ overlay, pieces, stage }) {
-    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
-    const SEGS = 14;
-    const dragons = pieces.map(piece => {
-      // the dragon is drawn smaller than the part so it reads as carrying it, not swallowing it
-      const w = Math.max(9, piece.getBoundingClientRect().width * 0.6);
-      // wide and faint instead of blurred: a blur redrawn every frame lags phones
-      const glow = svgEl('path', { stroke: '#ff9a6a', 'stroke-width': w * 0.75, opacity: .22 }, group);
-      const body = Array.from({ length: SEGS }, (_, k) => svgEl('path', { stroke: k % 2 ? '#f18d70' : '#ffb38f', 'stroke-width': Math.max(2, w * 0.34 * (1 - k / SEGS)) }, group));
-      const fins = svgEl('path', { fill: '#c4593e', stroke: 'none' }, group);
-      const head = svgEl('g', {}, group);
-      svgEl('path', { d: 'M-8 -7 Q4 -10 14 -4 L20 -1 L13 1 L19 4 L12 6 Q2 10 -8 7 Z', fill: '#ffb38f', stroke: '#7a2c18', 'stroke-width': 1.2 }, head);
-      svgEl('path', { d: 'M-4 -6 Q-12 -14 -20 -14 Q-10 -10 -2 -3 Z M2 -8 Q-4 -18 -12 -20 Q-4 -12 4 -6 Z', fill: '#c4593e' }, head);
-      svgEl('circle', { cx: 4, cy: -3, r: 1.8, fill: '#2b1408' }, head);
-      svgEl('path', { d: 'M18 -2 Q26 -8 24 -16', stroke: '#ffe3c8', 'stroke-width': 1, fill: 'none' }, head);
-      // the other four members fly as an escort of coloured lights, weaving round the dragon
-      const escort = CM_TEAM.slice(1).map((c, k) => {
-        const tail = svgEl('path', { stroke: c.glow, 'stroke-width': Math.max(2, w * 0.14), opacity: .7 }, group);
-        const halo = svgEl('circle', { r: Math.max(4, w * 0.22), fill: c.glow, opacity: .35 }, group);
-        const dot = svgEl('circle', { r: Math.max(2.5, w * 0.12), fill: c.core, stroke: c.glow, 'stroke-width': 1.2 }, group);
-        return { tail, halo, dot, lag: 3 + k * 2, phase: k * Math.PI / 2 };
-      });
-      return { piece, w, history: [], glow, body, fins, head, escort };
-    });
-    const start = performance.now();
-    let raf = 0, alive = true;
-    (function frame(now) {
-      if (!alive) return;
-      const o = stage.getBoundingClientRect(), t = ((now || start) - start) / 1000;
-      for (const d of dragons) {
-        const r = d.piece.getBoundingClientRect();
-        d.history.unshift({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 });
-        if (d.history.length > 28) d.history.pop();
-        const h = d.history;
-        if (h.length < 3) continue;
-        // the body weaves: each point is pushed sideways by a wave that travels back along it
-        const pts = h.map((p, i) => {
-          const a = h[Math.min(i + 1, h.length - 1)], b = h[Math.max(i - 1, 0)];
-          const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
-          const wave = Math.sin(t * 9 - i * 0.55) * d.w * 0.55 * Math.min(1, i / 4);
-          return { x: p.x - dy / l * wave, y: p.y + dx / l * wave, nx: -dy / l, ny: dx / l };
-        });
-        const line = q => 'M' + q.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L');
-        d.glow.setAttribute('d', line(pts));
-        const per = Math.max(2, Math.floor(pts.length / SEGS));
-        d.body.forEach((seg, k) => seg.setAttribute('d', pts.length > k * per + 1 ? line(pts.slice(k * per, k * per + per + 1)) : ''));
-        let f = '';
-        for (let i = 3; i < pts.length - 1; i += 4) {
-          const p = pts[i], s = d.w * 0.22 * (1 - i / pts.length);
-          f += `M${(p.x + p.nx * s * 0.6).toFixed(1)} ${(p.y + p.ny * s * 0.6).toFixed(1)} L${(p.x + p.nx * s * 2.2).toFixed(1)} ${(p.y + p.ny * s * 2.2).toFixed(1)} L${(pts[i + 1].x + p.nx * s * 0.6).toFixed(1)} ${(pts[i + 1].y + p.ny * s * 0.6).toFixed(1)} Z `;
-        }
-        d.fins.setAttribute('d', f);
-        for (const e of d.escort) {
-          const trail = [];
-          for (let j = 0; j < 6 && e.lag + j < pts.length; j++) {
-            const p = pts[e.lag + j], s = Math.sin(t * 6 + e.phase - j * 0.4) * d.w * 1.1, c = Math.cos(t * 6 + e.phase - j * 0.4) * d.w * 0.4;
-            trail.push({ x: p.x + p.nx * s - p.ny * c, y: p.y + p.ny * s + p.nx * c });
-          }
-          if (!trail.length) continue;
-          e.tail.setAttribute('d', 'M' + trail.map(q => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' L'));
-          for (const n of [e.halo, e.dot]) { n.setAttribute('cx', trail[0].x.toFixed(1)); n.setAttribute('cy', trail[0].y.toFixed(1)); }
-        }
-        // the head rides just ahead of the part, facing the way it flies
-        const a = h[0], b = h[Math.min(4, h.length - 1)];
-        const ang = Math.atan2(a.y - b.y, a.x - b.x), sc = Math.max(0.6, d.w / 30);
-        d.head.setAttribute('transform', `translate(${(a.x + Math.cos(ang) * d.w * 0.55).toFixed(1)} ${(a.y + Math.sin(ang) * d.w * 0.55).toFixed(1)}) rotate(${(ang * 180 / Math.PI).toFixed(1)}) scale(${sc.toFixed(2)})`);
-      }
-      raf = requestAnimationFrame(frame);
-    })();
-    return () => {
-      alive = false; cancelAnimationFrame(raf);
-      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished
-        .then(() => group.remove(), () => group.remove());
-    };
-  }
-
-  // Changeman landing: the dragon of light coils once round the shoulder joint and roars. Rings of force cross the
-  // whole bay and the bay jolts (robot units).
-  function dragonRoar({ robot, bbox }) {
-    const { bay, vb } = bayBox(robot);
-    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
-    const reach = Math.max(40, Math.max(bbox.width, bbox.height) * 0.9);
-    const anims = [];
-    const back = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
-    bay.insertBefore(back, robot);
-    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' }, bay);
-    const centred = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${cx}px ${cy}px`; return node; };
-
-    // warm wash behind the robot
-    const wash = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#ff8a4a' }, back);
-    anims.push(wash.animate([{ opacity: 0 }, { opacity: .32, offset: .2 }, { opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }));
-
-    // the coil: a spiral of light drawn round the part, then fading
-    let d = '';
-    for (let i = 0; i <= 60; i++) {
-      const a = -Math.PI / 2 + i / 60 * Math.PI * 2.6, r = reach * (1.25 - i / 60 * 0.55);
-      d += (i ? ' L' : 'M') + (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r * 0.8).toFixed(1);
-    }
-    for (const [stroke, width, op] of [['#ff9a6a', 10, .3], ['#ffd2b8', 3.5, 1]]) {
-      const coil = svgEl('path', { d, stroke, 'stroke-width': width, opacity: op }, front);
-      const L = coil.getTotalLength();
-      coil.style.strokeDasharray = L;
-      anims.push(coil.animate([{ strokeDashoffset: L, opacity: op }, { strokeDashoffset: 0, opacity: op, offset: .45 }, { strokeDashoffset: -L * 0.4, opacity: 0 }],
-        { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' }));
-    }
-
-    // the roar: three rings that cross the whole bay, wobbling as they go
-    const span = Math.hypot(vb.width, vb.height);
-    for (let k = 0; k < 3; k++) {
-      let rd = '';
-      for (let i = 0; i <= 40; i++) {
-        const a = i / 40 * Math.PI * 2, r = reach * 0.6 * (1 + Math.sin(a * 8 + k) * 0.06);
-        rd += (i ? ' L' : 'M') + (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r).toFixed(1);
-      }
-      const ring = centred(svgEl('path', { d: rd + ' Z', stroke: k ? '#ffb38f' : '#fff0e0', 'stroke-width': 5 - k }, back));
-      anims.push(ring.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(.6)', opacity: .95, offset: .1 }, { transform: `scale(${span / (reach * 0.6)})`, opacity: 0 }],
-        { duration: 1200, delay: 380 + k * 170, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
-    }
-
-    // the bay jolts with the roar
-    const jolt = [[0, 0], [-4, 2], [4, -2], [-3, 1], [3, -1], [-1, 0], [0, 0]];
-    anims.push(bay.animate(jolt.map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 460, delay: 380, easing: 'linear' }));
-    // the other four beasts answer from the bay's corners, circle the whole robot with the dragon, then dive into the
-    // part and it fires a five-colour pillar the height of the bay
-    beastsFinish(back, front, bay, vb, bbox, anims);
-    return Promise.allSettled(anims.map(a => a.finished)).then(() => { back.remove(); front.remove(); });
-  }
 
   // Changeman's five beasts as simple outlines of light in a 64-unit box centred on 0,0, in team order:
   // dragon, griffin, pegasus, mermaid, phoenix. CM_BEASTS is each body; CM_LIMBS are the parts that move on their own.
@@ -1487,9 +1178,9 @@
     "M0 -12 Q5 -2 0 8 Q-5 -2 0 -12 Z M0 -12 Q2 -20 6 -20 L11 -18 L5 -16 M2 -20 Q-2 -26 -6 -26 M4 -20 Q2 -28 -2 -31 M0 8 Q-10 14 -12 24 Q-14 30 -8 30 M0 8 Q-1 20 2 32 M0 8 Q10 14 12 24 Q14 30 8 30"
   ];
 
-  // Changeman finish (Axel, 2026-12-11: the first gather was too weak; he picked a bay-sized ring + the pillar).
-  // As the dragon roars, the griffin, pegasus, mermaid and phoenix draw themselves in the bay's four corners. They
-  // glide onto a ring round the whole robot, where the dragon joins them, and the ring turns a quarter. Then all five
+  // Changeman finish (Axel, 2026-12-11: a bay-sized ring + the pillar; in the rebuild each beast grows out of one of
+  // the flight's shards, see earthLand). The beasts glide onto a ring round the whole robot and the ring turns a
+  // quarter. Then all five
   // dive into the part, it fires a pillar of light in the five colours from floor to ceiling, a shockwave crosses the
   // bay and runs along the floor, and the bay jolts (robot units, about 5.9 s from contact).
   // Moving parts, in the same 64-unit box: d, the pivot it moves round, and how (flap folds a wing down, swish turns a
@@ -1519,7 +1210,11 @@
     }
     return out;
   }
-  function beastsFinish(back, front, bay, vb, bbox, anims) {
+  // opts.from (Changeman rebuild): five points in bay units where the flight's shards were at contact. Each beast then
+  // grows out of its own shard there (dragon included). Without it they enter from the bay's corners (no caller does that now).
+  // opts.quiet: stop after the dive (no pillar, shockwave, white flash or jolt) and keep the hit flashes small.
+  function beastsFinish(back, front, bay, vb, bbox, anims, opts = {}) {
+    const seeds = opts.from || null, quiet = !!opts.quiet;
     const T = CM_FIN, team = CM_TEAM;
     const ink = k => k === 1 ? '#d9dae2' : team[k].core;        // black reads as silver light on the dark bay
     const haze = k => k === 1 ? '#8a8aa6' : team[k].glow;
@@ -1552,12 +1247,15 @@
     team.forEach((c, k) => {
       // beasts on the right-hand side face left, towards the robot (the phoenix is drawn facing front)
       const flip = k === 0 || k === 4 ? 1 : (corner[k][0] > .5 ? -1 : 1);
-      const home = corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : onRing(0, T.orbit);
+      const home = seeds ? seeds[k] : corner[k] ? [vb.x + vb.width * corner[k][0], vb.y + vb.height * corner[k][1]] : onRing(0, T.orbit);
       const size = k ? mid : mid * 1.35;                        // the dragon leads, so it rides bigger
       const dive = targets[k % targets.length];
-      const enter = T.corners + Math.max(0, k - 1) * 260, ENTER = 900;
+      const enter = seeds ? ecEnter(k) : T.corners + Math.max(0, k - 1) * 260, ENTER = 900;
+      const glides = k || seeds;                                 // every beast that starts off the ring glides onto it
       // each beast's own way in
       const entrance = u => {
+        // out of its shard: it rises a little and grows past full size, turning upright as it does
+        if (seeds) return { p: [home[0], home[1] + 16 * (1 - ease(u))], s: big * (u < .6 ? lerp(.12, 1.15, u / .6) : lerp(1.15, 1, (u - .6) / .4)), r: lerp(k % 2 ? 70 : -70, 0, ease(u)) };
         if (k === 1) return { p: bez([home[0] - 40, vb.y - 70], [home[0] - 80, home[1] + 40], home, ease(u)), s: big, r: lerp(-30, 0, u) };   // griffin swoops down
         if (k === 2) return { p: [lerp(vb.x + vb.width + 60, home[0], 1 - Math.pow(1 - u, 2)), home[1] - Math.abs(Math.sin(u * Math.PI * 3)) * 8], s: big, r: 0 };  // pegasus gallops in
         if (k === 3) return { p: bez([home[0] + 30, floorY + 60], [home[0] + 10, home[1] - 110], home, u), s: big, r: lerp(-40, 0, u) };  // mermaid leaps up
@@ -1565,13 +1263,13 @@
         return { p: bez([cx, cy], [cx, home[1] - 30], home, ease(u)), s: lerp(size * .3, size, u), r: 0 };                          // dragon rises off the part
       };
       const state = t => {
-        const t0 = k ? enter : T.glide, t1 = k ? enter + ENTER : T.orbit;
+        const t0 = glides ? enter : T.glide, t1 = glides ? enter + ENTER : T.orbit;
         if (t < t0) return { ...entrance(0), o: 0 };
         if (t < t1) { const u = (t - t0) / (t1 - t0); return { ...entrance(u), o: Math.min(1, u * 4) }; }
         if (t >= depart(k) + T.fold) return { p: dive, s: .01, r: 0, o: 0 };
         const bob = Math.sin((t - T.corners) / 700 * Math.PI * 2 + k) * 3;
-        if (k && t < T.glide) return { p: [home[0], home[1] + bob], s: big, r: 0, o: 1 };
-        if (k && t < T.orbit) {                                  // glide from the corner onto the ring
+        if (glides && t < T.glide) return { p: [home[0], home[1] + bob], s: big, r: 0, o: 1 };
+        if (glides && t < T.orbit) {                                  // glide from the corner onto the ring
           const u = ease((t - T.glide) / (T.orbit - T.glide)), q = onRing(k, T.orbit);
           return { p: [lerp(home[0], q[0], u), lerp(home[1], q[1], u) + bob], s: lerp(big, size, u), r: 0, o: 1 };
         }
@@ -1613,7 +1311,7 @@
         anims.push(flame.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: .9, offset: .3 }, { transform: 'scale(1.5)', opacity: 0 }],
           { duration: 900, delay: enter - 80, easing: 'ease-out', fill: 'both' }));
       }
-      if (k === 3) {
+      if (k === 3 && !seeds) {
         const splash = svgEl('ellipse', { cx: home[0] + 30, cy: floorY, rx: 14, ry: 3, stroke: ink(3), 'stroke-width': 2.5, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, back);
         splash.style.transformBox = 'view-box'; splash.style.transformOrigin = `${home[0] + 30}px ${floorY}px`;
         anims.push(splash.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.2)', opacity: .9, offset: .05 }, { transform: 'scale(4, 2)', opacity: 0 }],
@@ -1645,9 +1343,12 @@
       ghost.style.transformBox = 'view-box'; ghost.style.transformOrigin = '0px 0px'; ghost.style.opacity = 0;
       drawBeast(ghost, k, ink(k), haze(k), 3);
       const gp = (s, o) => ({ transform: `translate(${dive[0].toFixed(1)}px, ${(dive[1] - 6).toFixed(1)}px) scale(${(s * flip).toFixed(3)}, ${s.toFixed(3)})`, opacity: o });
-      anims.push(ghost.animate([gp(size * .5, 0), { ...gp(size * 1.45, 1), offset: .2 }, gp(size * 1.9, 0)],
+      anims.push(ghost.animate(quiet ? [gp(size * .4, 0), { ...gp(size * .9, .7), offset: .25 }, gp(size * 1.1, 0)]
+        : [gp(size * .5, 0), { ...gp(size * 1.45, 1), offset: .2 }, gp(size * 1.9, 0)],
         { duration: 700, delay: A + 50, easing: 'ease-out', fill: 'both' }));
     });
+    // opts.quiet (Changeman rebuild): the caller draws its own ending at the joint, so no pillar, shockwave or flash
+    if (quiet) return;
 
     // the pillar: five colour bands side by side with a white core, from floor to ceiling, behind the robot
     const pw = Math.max(60, Math.min(vb.width * 0.26, 130));
@@ -1685,7 +1386,7 @@
     floor.style.transformBox = 'view-box'; floor.style.transformOrigin = `${cx}px ${floorY}px`;
     anims.push(floor.animate([{ transform: 'scale(1, 1)', opacity: 0 }, { transform: 'scale(1.3, 1.1)', opacity: .9, offset: .03 }, { transform: `scale(${(vb.width / 30).toFixed(1)}, 2.2)`, opacity: 0 }],
       { duration: 900, delay: T.hit + 60, easing: 'ease-out', fill: 'both' }));
-    // the bay lights up white for a beat, then jolts harder than the roar
+    // the bay lights up white for a beat, then jolts harder than the beasts' landing
     const white = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#fff6ec' }, back);
     anims.push(white.animate([{ opacity: 0 }, { opacity: .4, offset: .15 }, { opacity: 0 }], { duration: 700, delay: T.hit, easing: 'ease-out', fill: 'both' }));
     const jolt = [[0, 0], [-6, 3], [6, -3], [-4, 2], [4, -1], [-2, 1], [0, 0]];
@@ -2537,6 +2238,604 @@
       overlay.remove();
       if (page) page.remove();
     }
+  }
+
+  // Changeman rebuild (Axel, 2026-12-11): the whole key is about the Earth answering, since in the team's first
+  // battle the Earth itself trembles and gives them their power. Click, "heartbeat of the Earth, then light wells
+  // up" (Axel picked both, in that order): three deep beats from below the bench, each one a ring of light rising
+  // up the page and the crack on the globe flickering; on the third the crack bursts and the five shards of light
+  // fly out of the key and sink into the ground at the bottom of the page. The page darkens, light wells up from
+  // below, and from where each shard sank a column of light in its member's colour rises to the key and sets the
+  // shard circling it. When all five are circling the crack blazes, the heart flashes, the marks take the team
+  // colours and the dark lifts (about 6.5 s). The shards do not go back into the rim (Axel, 2026-12-11: one journey
+  // from beginning to end): they keep circling the key until the flight picks them up as the part's escort, and the
+  // key's rim stays empty until they come home to it at the end of the landing.
+  const EC_TEAM = ['#ff3b2f', '#3b3e48', '#2f86ff', '#f4f6ff', '#ff5fa8'];   // red, black, blue, white, pink
+  const EC_ANGLE = [-95, -30, 35, 145, 210];                                  // where each shard sits on the rim
+  const EC_CRACK = 3, EC_HEART = 4, EC_SHARD = 5, EC_C = [120, 104], EC_R = 54;
+  const EC = { beats: [200, 1150, 2000], ripple: 1500, burstOut: 1100, dark: 2900, well: 3100, rise: 3500, stagger: 160, travel: 1150, home: 5500, end: 6600 };
+  const ecEmber = '#5a2a20';
+  const ECS_SIZE = 9, ECS_TURN = 2600;   // the escort's shard size (flight), and one turn round the key in ms
+  const ecOrbitAngle = (i, t) => (-90 + i * 72) * Math.PI / 180 + t / ECS_TURN * Math.PI * 2;
+  let ecHover = null;                   // the five shards circling the key, handed from the click to the flight
+  function ecShardPath(s) { return `M0 ${-s} L${s * 0.32} ${s * 0.1} L0 ${s * 0.45} L${-s * 0.32} ${s * 0.1} Z`; }
+
+  async function earthClick({ rotor, face, layer }) {
+    const emblem = layer(face, 'emblem');
+    const kids = emblem ? Array.from(emblem.children) : [];
+    if (kids.length < EC_SHARD + 5) return;
+    const crack = kids[EC_CRACK], heart = kids[EC_HEART], shards = kids.slice(EC_SHARD, EC_SHARD + 5);
+    // the silver face under the enamel draws the same shards in grey; hide them too, or their shapes show through
+    // the empty rim while the enamel floods in (the rim stays empty until the shards come home)
+    const bareEmblem = rotor.querySelector('.kt-before svg [id$="-emblem"]');
+    const bareShards = bareEmblem ? Array.from(bareEmblem.children).slice(EC_SHARD, EC_SHARD + 5) : [];
+    bareShards.forEach(n => { n.style.opacity = '0'; });
+    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = `${x}px ${y}px`; return node; };
+    const rim = EC_ANGLE.map(d => { const a = d * Math.PI / 180; return [EC_C[0] + Math.cos(a) * EC_R, EC_C[1] + Math.sin(a) * EC_R]; });
+    at(emblem, ...EC_C); at(heart, ...EC_C);
+    shards.forEach((s, i) => at(s, ...rim[i]));
+    const crackFill = crack.getAttribute('fill') || '#f5a58e';
+    const anims = [];
+    const keep = a => { anims.push(a); return a; };
+    // the crack starts closed and dim, the heart small, the shards not there yet
+    keep(crack.animate([{ fill: ecEmber }, { fill: ecEmber }], { duration: 1, fill: 'forwards' }));
+    keep(heart.animate([{ transform: 'scale(.35)', opacity: 0.5 }, { transform: 'scale(.35)', opacity: 0.5 }], { duration: 1, fill: 'forwards' }));
+    shards.forEach(s => keep(s.animate([{ transform: 'scale(0)' }, { transform: 'scale(0)' }], { duration: 1, fill: 'forwards' })));
+
+    const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
+    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
+    const wait = ms => overlay.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms }).finished;
+    const page = pageLayer();
+    // the shards fly on a layer of their own, which outlives the click: the flight takes them over from it
+    const hover = page ? pageLayer() : null;
+    const orbits = [], ghosts = [];
+    const box = rotor.getBoundingClientRect();
+    const toPage = (x, y) => [box.left + box.width * x / 240, box.top + box.height * y / 545];
+    const [kx, ky] = toPage(...EC_C);
+    const vw = typeof innerWidth === 'number' ? innerWidth : 800, vh = typeof innerHeight === 'number' ? innerHeight : 600;
+    const S = Math.max(12, Math.min(vw, vh) * 0.035);                 // a shard's length out on the page
+    const keyScale = Math.max(0.05, box.width * 24 / 240 / S);        // the same shard at the key's size
+    const T = (x, y, s = 1, rot = 0) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${s})`;
+    const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    // Everything that waits for its turn starts hidden by its own attributes and only holds its last frame
+    // (fill forwards), so a later animation on the same node never takes over before it starts.
+    try {
+      // 1. Three heartbeats of the Earth, each stronger than the last.
+      EC.beats.forEach((t, b) => {
+        const k = 1 + b * 0.5;
+        keep(emblem.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.05 * k})`, offset: 0.25 }, { transform: 'scale(1)' }],
+          { duration: 360, delay: t, easing: 'ease-out' }));
+        keep(crack.animate([{ fill: ecEmber }, { fill: b === 2 ? '#ffffff' : crackFill, offset: 0.2 }, { fill: ecEmber }],
+          { duration: 520, delay: t, easing: 'ease-out' }));
+        if (page) {
+          // a ring of light rising up the page from below the bench
+          const cy = vh + 40, reach = Math.hypot(Math.max(kx, vw - kx), cy) + 30;
+          [['#F18D70', 3 + 2.5 * b, 0.9], ['#fff3e6', 1.2 + b, 0.7]].forEach(([c, w, o], n) => {
+            const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': w, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+            const seen = (o * (0.55 + 0.225 * b)).toFixed(2);   // the first beats are fainter, the third full strength
+            keep(ring.animate([{ opacity: 0, transform: T(kx, cy, 0.02) }, { opacity: seen, transform: T(kx, cy, 0.12), offset: 0.08 }, { opacity: seen, transform: T(kx, cy, 0.55), offset: 0.55 }, { opacity: 0, transform: T(kx, cy, 1) }],
+              { duration: EC.ripple, delay: t + n * 60, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }));
+          });
+        }
+      });
+
+      // 2. On the third beat the crack bursts and the five shards fly out of the key and sink into the ground.
+      const out = EC.beats[2] + 120;
+      // each shard sinks in its own fifth of the ground, ordered left to right by which side of the globe it sits on,
+      // so no two columns rise in the same place and none rises straight up through the key
+      const order = EC_ANGLE.map((d, i) => [Math.cos(d * Math.PI / 180), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+      const ground = [];
+      order.forEach((i, slot) => { ground[i] = vw * (0.1 + 0.2 * slot); });
+      if (hover) EC_ANGLE.forEach((d, i) => {
+        const a = d * Math.PI / 180, [rx, ry] = toPage(...rim[i]);
+        const ox = rx + Math.cos(a) * Math.min(vw, vh) * 0.16, oy = ry + Math.sin(a) * Math.min(vw, vh) * 0.16;
+        const gx = ground[i], gy = vh - 6;
+        const g = pin(svgEl('g', { opacity: 0 }, hover));
+        svgEl('path', { d: ecShardPath(S), fill: EC_TEAM[i], stroke: i === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, g);
+        ghosts.push({ g, gx, gy });
+        const r1 = d + 90, r2 = 180;   // tip outward, then tip down into the ground
+        keep(g.animate([{ opacity: 1, transform: T(rx, ry, keyScale, r1) }, { opacity: 1, transform: T(ox, oy, 1.2, r1), offset: 0.3 },
+          { opacity: 1, transform: T(gx, gy - S * 0.6, 1, r2), offset: 0.85 }, { opacity: 0, transform: T(gx, gy + S * 0.4, 0.6, r2) }],
+          { duration: EC.burstOut, delay: out + i * 40, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'forwards' }));
+        // where it sinks, a small ring in its colour spreads along the ground
+        const dust = pin(svgEl('ellipse', { rx: S * 2.4, ry: S * 0.5, fill: 'none', stroke: i === 1 ? '#c9ced8' : EC_TEAM[i], 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+        keep(dust.animate([{ opacity: 0.9, transform: T(gx, gy, 0.1) }, { opacity: 0, transform: T(gx, gy, 1) }],
+          { duration: 600, delay: out + i * 40 + EC.burstOut * 0.9, easing: 'ease-out', fill: 'forwards' }));
+      });
+      const flare = at(svgEl('circle', { cx: EC_C[0], cy: EC_C[1], r: 50, fill: '#fff3e6', opacity: 0 }, overlay), ...EC_C);
+      keep(flare.animate([{ opacity: 0.9, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(1.3)' }], { duration: 420, delay: out, easing: 'ease-out', fill: 'forwards' }));
+
+      // 3. The dark, and light welling up from below: a warm glow rises from the bottom of the page and, from where
+      //    each shard sank, a column of light in its member's colour rises into the key and carries the shard home.
+      if (page) {
+        const hole = Math.max(40, box.width * 0.62);
+        const dark = svgEl('path', { d: `M0 0 H${vw} V${vh} H0 Z M${(kx - hole).toFixed(1)} ${ky.toFixed(1)} a${hole.toFixed(1)} ${hole.toFixed(1)} 0 1 0 ${(2 * hole).toFixed(1)} 0 a${hole.toFixed(1)} ${hole.toFixed(1)} 0 1 0 ${(-2 * hole).toFixed(1)} 0 Z`,
+          'fill-rule': 'evenodd', fill: '#05070f', opacity: 0 }, page);
+        keep(dark.animate([{ opacity: 0 }, { opacity: 0.62, offset: 500 / (EC.end - EC.dark) }, { opacity: 0.62, offset: (EC.home + 200 - EC.dark) / (EC.end - EC.dark) }, { opacity: 0 }],
+          { duration: EC.end - EC.dark, delay: EC.dark, easing: 'ease-in-out', fill: 'forwards' }));
+        const gid = 'cm-well-' + Math.random().toString(36).slice(2, 8);
+        const defs = svgEl('defs', {}, page);
+        const grad = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+        svgEl('stop', { offset: 0, 'stop-color': '#F18D70', 'stop-opacity': 0 }, grad);
+        svgEl('stop', { offset: 0.6, 'stop-color': '#F18D70', 'stop-opacity': 0.28 }, grad);
+        svgEl('stop', { offset: 1, 'stop-color': '#ffd9b8', 'stop-opacity': 0.55 }, grad);
+        const well = pin(svgEl('rect', { x: 0, y: 0, width: vw, height: vh * 0.55, fill: `url(#${gid})`, opacity: 0 }, page));
+        keep(well.animate([{ opacity: 0, transform: `translate(0px, ${vh.toFixed(1)}px)` }, { opacity: 1, transform: `translate(0px, ${(vh * 0.62).toFixed(1)}px)`, offset: 0.45 },
+          { opacity: 1, transform: `translate(0px, ${(vh * 0.5).toFixed(1)}px)`, offset: 0.8 }, { opacity: 0, transform: `translate(0px, ${(vh * 0.5).toFixed(1)}px)` }],
+          { duration: EC.home + 600 - EC.well, delay: EC.well, easing: 'ease-out', fill: 'forwards' }));
+
+        const columns = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
+        // where they circle: an oval round the whole shield, just clear of its edge, the five evenly spaced and
+        // turning together (each one joins it at the angle its place on it has reached when it arrives)
+        const sc = box.width / 240, [ocx, ocy] = toPage(120, 128), orx = 106 * sc + 14, ory = 128 * sc + 14, small = ECS_SIZE / S;
+        const onOval = a => [ocx + Math.cos(a) * orx, ocy + Math.sin(a) * ory];
+        const heading = a => Math.atan2(Math.cos(a) * ory, -Math.sin(a) * orx);   // the way round, at angle a
+        ghosts.forEach(({ g, gx }, i) => {
+          const start = EC.rise + i * EC.stagger, arrive = start + EC.travel;
+          const th = ecOrbitAngle(i, arrive - EC.rise), [ex, ey] = onOval(th), hd = heading(th);
+          // it comes up out of the ground and swings onto the oval along it, already moving the way the oval turns
+          const hook = Math.max(60, Math.min(vw, vh) * 0.22), tx = Math.cos(hd), ty = Math.sin(hd);
+          const p0 = [gx, vh + 20], p1 = [gx, (vh + ey) * 0.5], p2 = [ex - tx * hook, ey - ty * hook], p3 = [ex, ey];
+          const d = `M${p0.map(v => v.toFixed(1)).join(' ')} C${[...p1, ...p2, ...p3].map(v => v.toFixed(1)).join(' ')}`;
+          const draw = (attrs) => {
+            const c = svgEl('path', Object.assign({ d, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, attrs), columns);
+            keep(c.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: EC.travel, delay: start, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }));
+            keep(c.animate([{ opacity: attrs.opacity }, { opacity: 0 }], { duration: 700, delay: EC.home + 100, fill: 'forwards' }));
+          };
+          draw({ stroke: i === 1 ? '#d7dbe4' : EC_TEAM[i], 'stroke-width': 18, opacity: i === 1 ? 0.3 : 0.24 });
+          draw({ stroke: EC_TEAM[i], 'stroke-width': 4.5, opacity: 0.95 });
+          if (i === 1) draw({ stroke: '#e8ecf4', 'stroke-width': 1.2, opacity: 0.8 });
+          // the shard rides the head of its column, tip first, shrinking to the escort's size; it eases out of the
+          // ground and is still moving when it reaches the ring, so it carries straight on round it
+          const B = t => { const u = 1 - t; return [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
+          const frames = [];
+          for (let n = 0; n <= 16; n++) {
+            const t = n / 16, ease = 1.5 * t * t - 0.5 * t * t * t;
+            const [x, y] = B(ease), [x2, y2] = B(Math.min(1, ease + 0.02)), [x0, y0] = B(Math.max(0, ease - 0.02));
+            const rot = (n === 16 ? hd : Math.atan2(y2 - y0, x2 - x0)) * 180 / Math.PI + 90;
+            frames.push({ offset: t, opacity: 1, transform: T(x, y, 1 + (small - 1) * Math.pow(t, 1.5), rot) });
+          }
+          keep(g.animate(frames, { duration: EC.travel, delay: start, easing: 'linear', fill: 'forwards' }));
+          // then it circles the key (made after the ride, so it takes over from the ride's last frame)
+          const turn = [];
+          for (let n = 0; n <= 24; n++) {
+            const a = th + n / 24 * Math.PI * 2, [x, y] = onOval(a);
+            let r = heading(a) * 180 / Math.PI + 90;
+            while (turn.length && r < turn[turn.length - 1].rot - 180) r += 360;   // keep turning the same way
+            turn.push({ offset: n / 24, opacity: 1, rot: r, transform: T(x, y, small, r) });
+          }
+          turn.forEach(f => { delete f.rot; });
+          orbits.push(g.animate(turn, { duration: ECS_TURN, delay: arrive, iterations: Infinity, easing: 'linear' }));
+          // the crack answers each one as it arrives
+          keep(crack.animate([{ fill: ecEmber }, { fill: crackFill, offset: 0.3 }, { fill: ecEmber }], { duration: 500, delay: arrive }));
+        });
+      } else {
+        shards.forEach((s, i) => keep(s.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.7)', offset: 0.35 }, { transform: 'scale(1)' }],
+          { duration: 460, delay: EC.rise + i * EC.stagger + EC.travel, easing: 'ease-out', fill: 'forwards' })));
+      }
+
+      // 4. All five circling: the crack blazes white and settles hot, the heart flashes, the marks take the team colours.
+      keep(crack.animate([{ fill: ecEmber }, { fill: '#ffffff', offset: 0.25 }, { fill: crackFill }], { duration: 900, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
+      keep(heart.animate([{ transform: 'scale(.35)', opacity: 0.5 }, { transform: 'scale(2.2)', opacity: 1, offset: 0.3 }, { transform: 'scale(1)', opacity: 1 }],
+        { duration: 900, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
+      keep(emblem.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.25 }, { transform: 'scale(1)' }], { duration: 500, delay: EC.home, easing: 'ease-out' }));
+      const blaze = at(svgEl('circle', { cx: EC_C[0], cy: EC_C[1], r: 70, fill: '#fff6dc', opacity: 0 }, overlay), ...EC_C);
+      keep(blaze.animate([{ opacity: 0.95, transform: 'scale(.1)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 560, delay: EC.home, easing: 'ease-out', fill: 'forwards' }));
+      const marks = Array.from((layer(face, 'marks') || { children: [] }).children);
+      marks.forEach((mark, m) => {
+        at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 192);
+        keep(mark.animate([{ fill: EC_TEAM[m % 5], transform: 'scale(1.4)' }, { fill: EC_TEAM[m % 5], transform: 'scale(1)', offset: 0.6 }],
+          { duration: 1000, delay: EC.home + 100 + m * 60, easing: 'ease-out' }));
+      });
+      if (page) {
+        // the light that rose through the ground leaves the key as one ring across the page
+        const reach = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)) + 24;
+        [['#F18D70', 6, 0], ['#ffffff', 2, 50]].forEach(([c, w, delay]) => {
+          const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': w, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+          keep(ring.animate([{ opacity: 0, transform: T(kx, ky, 0.02) }, { opacity: 1, transform: T(kx, ky, 0.06), offset: 0.05 }, { opacity: 0, transform: T(kx, ky, 1) }],
+            { duration: 1000, delay: EC.home + 80 + delay, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'forwards' }));
+        });
+      }
+      await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
+    } finally {
+      // leave the emblem and marks as the key draws them, except the rim: its shards are out circling the key
+      [emblem, crack, heart, ...shards, ...Array.from((layer(face, 'marks') || { children: [] }).children)].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
+      overlay.remove();
+      if (page) page.remove();
+      if (!hover) bareShards.forEach(n => { n.style.opacity = ''; });
+      if (hover) {
+        shards.forEach(s => { s.style.opacity = '0'; });
+        const mine = { layer: hover, shards: ghosts.map(h => h.g), orbits };
+        ecHover = mine;
+        // if no flight comes to take them (a key shown on its own), they fade after a while and the rim fills again
+        mine.fade = hover.animate([{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: 12000, fill: 'forwards' });
+        mine.fade.finished.then(() => {
+          if (ecHover !== mine) return;
+          ecHover = null; orbits.forEach(a => a.cancel()); hover.remove();
+          shards.forEach(s => { s.style.opacity = ''; });
+          bareShards.forEach(n => { n.style.opacity = ''; });
+        }, () => {});
+      }
+    }
+  }
+
+  // Changeman flight (Axel, 2026-12-11, "Earth carries it" + "shard escort" together): the part sinks through the
+  // bench floor and the Earth carries it underground, a coral seam opening along the ground behind it, while the
+  // five shards skim the surface above it. Under the robot the ground glows and a column of coral light rises to the
+  // slot; the part comes up on it with the five shards spiralling round it, each leaving a trail in its member's
+  // colour. Three hops of SentaiInstall (dash, with a hold before the second and third): sink, travel, rise. The five
+  // shards are the ones the click left circling the key: they peel off it and join the part as it lifts.
+  // (a function, so the themes table at the top of the file can use it before this point)
+  function earthFlight() { return { duration: 6000, dash: true, rest: 0.32, path: earthPath, trail: earthCarry, land: earthLand }; }
+  let ecJourney = null, ecHandoff = null;
+  function earthPath({ stage, start, slot }) {
+    const h = stage.getBoundingClientRect().height;
+    const ground = Math.max(start.y, slot.y) + Math.max(24, (h - Math.max(start.y, slot.y)) * 0.75);
+    ecJourney = { start, slot, ground };
+    return [{ x: start.x, y: ground }, { x: slot.x, y: ground }];
+  }
+  function earthCarry({ overlay, pieces, stage, duration }) {
+    const j = ecJourney;
+    ecJourney = null;
+    if (!j) return null;
+    const seg = duration / 3, rest = earthFlight().rest;
+    const riseAt = (2 + rest) / 3;                                   // share of the flight when the part starts to rise
+    // the part fades as it goes into the ground and comes back as it rises out of it
+    const fades = pieces.map(p => p.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0, offset: 0.28 },
+      { opacity: 0, offset: riseAt + 0.02 }, { opacity: 1, offset: riseAt + 0.09 }, { opacity: 1 }], { duration, easing: 'linear' }));
+    const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
+    const anims = [];
+    const keep = a => { anims.push(a); return a; };
+    // the clock runs on an animation, so slow-motion previews slow the shards too
+    const clock = keep(group.animate([{ opacity: 1 }, { opacity: 1 }], { duration }));
+    const gy = j.ground, x0 = j.start.x, x1 = j.slot.x, dir = Math.sign(x1 - x0) || 1;
+    // where the part goes in: a small burst of coral grit
+    const mouth = svgEl('ellipse', { cx: x0, cy: gy, rx: 34, ry: 7, stroke: '#F18D70', 'stroke-width': 3, opacity: 0 }, group);
+    mouth.style.transformBox = 'fill-box'; mouth.style.transformOrigin = 'center';
+    keep(mouth.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 0.95, transform: 'scale(.6)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.5)' }],
+      { duration: seg * 0.5, delay: seg * 0.55, easing: 'ease-out', fill: 'forwards' }));
+    // the seam along the ground: it opens behind the part, glowing, and stays until the part is home
+    const seamD = `M${x0.toFixed(1)} ${gy.toFixed(1)} L${x1.toFixed(1)} ${gy.toFixed(1)}`;
+    const seams = [['#F18D70', 12, 0.3], ['#ffb59e', 4, 0.95], ['#fff3e6', 1.4, 0.9]].map(([c, w, o]) =>
+      svgEl('path', { d: seamD, stroke: c, 'stroke-width': w, opacity: o, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, group));
+    // the glow on the ground under the robot, and the column the part rises on
+    const pool = svgEl('ellipse', { cx: x1, cy: gy, rx: 46, ry: 10, fill: '#F18D70', opacity: 0 }, group);
+    pool.style.transformBox = 'fill-box'; pool.style.transformOrigin = 'center';
+    keep(pool.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0.55, transform: 'scale(1)', offset: 0.5 }, { opacity: 0.35, transform: 'scale(1.15)' }],
+      { duration: seg * rest + 200, delay: 2 * seg, easing: 'ease-out', fill: 'forwards' }));
+    const colD = `M${x1.toFixed(1)} ${gy.toFixed(1)} L${x1.toFixed(1)} ${(j.slot.y - 30).toFixed(1)}`;
+    const column = [['#F18D70', 26, 0.22], ['#ffb59e', 7, 0.7], ['#fff3e6', 2, 0.9]].map(([c, w, o]) => {
+      const p = svgEl('path', { d: colD, stroke: c, 'stroke-width': w, opacity: o, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, group);
+      keep(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: seg * rest, delay: 2 * seg, easing: 'cubic-bezier(.3,0,.3,1)', fill: 'forwards' }));
+      return p;
+    });
+    // the five shards, each with a short trail in its colour
+    const shards = EC_TEAM.map((c, i) => {
+      const trail = svgEl('path', { stroke: i === 1 ? '#c9ced8' : c, 'stroke-width': 3, opacity: 0.75 }, group);
+      const g = svgEl('g', {}, group);
+      svgEl('path', { d: ecShardPath(ECS_SIZE), fill: c, stroke: i === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 }, g);
+      return { g, trail, history: [], phase: i * Math.PI * 2 / 5 };
+    });
+    // the shards the click left circling the key: they keep circling (hidden) while these ones, drawn where they
+    // are, peel away from that ring and slide over to their places round the part
+    const hover = ecHover;
+    ecHover = null;
+    if (hover) { if (hover.fade) hover.fade.cancel(); hover.layer.style.opacity = '0'; }
+    const join = Math.min(1400, duration * 0.22);
+    const dropHover = () => { if (!hover || hover.gone) return; hover.gone = true; hover.orbits.forEach(a => a.cancel()); hover.layer.remove(); };
+    const hoverAt = i => {
+      const node = hover && hover.shards[i];
+      if (!node || !node.isConnected) return null;
+      const m = getComputedStyle(node).transform;
+      const v = m && m !== 'none' ? m.replace(/^matrix\(|\)$/g, '').split(',').map(Number) : null;
+      if (!v || v.length !== 6 || v.some(n => !isFinite(n))) return null;
+      const L = hover.layer.getBoundingClientRect(), o = stage.getBoundingClientRect();
+      return [L.left + v[4] - o.left, L.top + v[5] - o.top, Math.atan2(v[1], v[0]) * 180 / Math.PI];
+    };
+    let raf = 0, alive = true, seamOpen = 0;
+    (function frame() {
+      if (!alive) return;
+      const t = Math.max(0, Math.min(1, (clock.currentTime || 0) / duration));
+      const origin = stage.getBoundingClientRect(), b = pieces[0].getBoundingClientRect();
+      let px = b.left - origin.left + b.width / 2, py = b.top - origin.top + b.height / 2;
+      if (pieces.length > 1) {
+        const b2 = pieces[pieces.length - 1].getBoundingClientRect();
+        px = (px + b2.left - origin.left + b2.width / 2) / 2;
+      }
+      // the seam follows the hidden part along the ground
+      if (py > gy - 6) {
+        seamOpen = Math.max(seamOpen, Math.max(0, Math.min(100, (px - x0) / ((x1 - x0) || 1) * 100)));
+        seams.forEach(s => s.setAttribute('stroke-dashoffset', (100 - seamOpen).toFixed(1)));
+      }
+      const R = Math.max(22, Math.min(60, Math.max(b.width, b.height) * 0.75));
+      const under = Math.max(0, Math.min(1, (py - (gy - 50)) / 50));   // 0 in the air, 1 at ground level
+      const spin = t * Math.PI * 2 * 3.2;
+      const u = hover ? Math.min(1, (clock.currentTime || 0) / join) : 1, blend = u * u * (3 - 2 * u);
+      if (blend >= 1) dropHover();
+      shards.forEach((s, i) => {
+        const a = s.phase + spin;
+        // in the air they circle the part; at the ground they skim the surface above it, in a loose braid
+        const ox = px + Math.cos(a) * R, oy = py + Math.sin(a) * R * 0.55;
+        const gx = px - dir * (i - 2) * 14 + Math.cos(a * 1.5) * 6, gyy = gy - 6 - Math.abs(Math.sin(a + i)) * 9;
+        let x = ox + (gx - ox) * under, y = oy + (gyy - oy) * under;
+        const was = blend < 1 ? hoverAt(i) : null;
+        if (was) { x = was[0] + (x - was[0]) * blend; y = was[1] + (y - was[1]) * blend; }
+        const prev = s.history[s.history.length - 1];
+        const rot = prev && Math.hypot(x - prev.x, y - prev.y) > 0.3 ? Math.atan2(y - prev.y, x - prev.x) * 180 / Math.PI + 90 : (was ? was[2] : 0);
+        s.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)})`);
+        s.history.push({ x, y });
+        if (s.history.length > 9) s.history.shift();
+        if (s.history.length > 1) s.trail.setAttribute('d', s.history.map((p, k) => (k ? ' L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(''));
+      });
+      raf = requestAnimationFrame(frame);
+    })();
+    return () => {
+      alive = false; cancelAnimationFrame(raf);
+      dropHover();
+      fades.forEach(a => a.cancel());
+      // the landing takes the shards over where they are (window pixels), so these ones go at once
+      const o = stage.getBoundingClientRect();
+      ecHandoff = shards.map(s => { const p = s.history[s.history.length - 1]; return p ? [o.left + p.x, o.top + p.y] : null; });
+      if (ecHandoff.some(p => !p)) ecHandoff = null;
+      shards.forEach(s => { s.g.remove(); s.trail.remove(); });
+      // the flight overlay hides at contact, so the seam, column and shards fade on a layer of their own
+      const layer = svgEl('svg', { 'aria-hidden': 'true' });
+      layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
+      stage.appendChild(layer); layer.appendChild(group);
+      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' }).finished.then(() => layer.remove(), () => layer.remove());
+      void column;
+    };
+  }
+
+  // Changeman landing (Axel, 2026-12-11, picks "shards wake the beasts" + "shards go home"). The five shards that
+  // escorted the part each grow into their beast where they are, the beasts ride the ring round the robot and dive into
+  // the joint (pillar, shockwave, jolt: the old finish he called perfect). Then the five shards slip back out of the
+  // joint, run down to the floor, along it and up to the key on the rack, and light its five shards as they arrive.
+  function ecEnter(k) { return CM_FIN.corners + k * 200; }
+  // Changeman landing, the joint (Axel, 2026-12-11, picks "crest seals the joint" + "roots into the ground", in place of
+  // the old pillar): as each beast dives in, one arm of the Earth crest's crack lights over the joint in its colour, so
+  // the crest builds up arm by arm; after the dragon, the arms turn a fifth and close into the joint while a coral ring
+  // tightens round it like a lock. From the locked joint five seams of light run down the robot into the floor as
+  // roots, the ground under the robot glows and a seam spreads along the floor. Returns the roots (bay units), which
+  // the shards follow on their way home.
+  const EC_LOCK = CM_FIN.hit + 650;                       // ms from contact when the joint has locked
+  function ecArm(r, deg) {
+    const a = deg * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, s = r / 30, sw = Math.min(s, 1.15);
+    const jag = [0, 3, -2.6, 2.2, 0], L = [], R = [];
+    jag.forEach((j, i) => {
+      const t = i / 4, w = 3.2 * sw * (1 - t) + .2, bx = ux * r * t + nx * j * s, by = uy * r * t + ny * j * s;
+      L.push(`${(bx + nx * w).toFixed(2)} ${(by + ny * w).toFixed(2)}`); R.unshift(`${(bx - nx * w).toFixed(2)} ${(by - ny * w).toFixed(2)}`);
+    });
+    return `M${L.join(' L')} L${R.join(' L')} Z`;
+  }
+  function ecSealAndRoots(back, front, bay, vb, bbox, anims, unit) {
+    const T = CM_FIN;
+    const pair = bbox.width > bbox.height * 2, cy = bbox.y + bbox.height / 2;
+    const joints = pair ? [[bbox.x + bbox.height / 2, cy], [bbox.x + bbox.width - bbox.height / 2, cy]] : [[bbox.x + bbox.width / 2, cy]];
+    // long arms (Axel, 2026-12-11: "make the cracks longer"), reaching well past the joint; thickness stays as it was
+    const arm = Math.max(30, Math.min(58, bbox.height * 2.6));
+    const close = T.hit + 260, floorY = vb.y + vb.height * 0.955;
+    const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
+    joints.forEach(([jx, jy]) => {
+      // the crest's arms, each lit as its beast's comet lands (comets land at hit - k*gap, +100 for the comet's lag)
+      const crest = svgEl('g', {}, front);
+      crest.style.transformBox = 'view-box'; crest.style.transformOrigin = `${jx}px ${jy}px`;
+      EC_TEAM.forEach((c, k) => {
+        const g = svgEl('g', { transform: `translate(${jx.toFixed(1)} ${jy.toFixed(1)})` }, crest);
+        const d = ecArm(arm, EC_ANGLE[k]);
+        svgEl('path', { d, fill: 'none', stroke: glow(k), 'stroke-width': 5 * unit, opacity: .3, 'stroke-linejoin': 'round' }, g);
+        svgEl('path', { d, fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': .9 * unit }, g);
+        g.style.opacity = 0;
+        const lit = T.hit - k * T.gap + 100;
+        anims.push(g.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: .85 }], { duration: 320, delay: lit, easing: 'ease-out', fill: 'forwards' }));
+      });
+      // a white heart at the crossing
+      const heart = svgEl('circle', { cx: jx, cy: jy, r: 3.2 * unit, fill: '#fffaf2', opacity: 0 }, front);
+      anims.push(heart.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: T.hit + 100, fill: 'forwards' }));
+      anims.push(heart.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: EC_LOCK - close + 260, delay: close, fill: 'forwards' }));
+      // the arms turn a fifth and close into the joint
+      anims.push(crest.animate([{ transform: 'rotate(0deg) scale(1)', opacity: 1 }, { transform: 'rotate(10deg) scale(1.12)', opacity: 1, offset: .25 },
+        { transform: 'rotate(72deg) scale(0)', opacity: .6 }], { duration: EC_LOCK - close, delay: close, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }));
+      // the coral ring tightens round the joint like a lock, then a small pulse as it clicks shut
+      const lock = svgEl('circle', { cx: jx, cy: jy, r: arm * 1.15, stroke: '#F18D70', 'stroke-width': 3 * unit, opacity: 0 }, front);
+      lock.style.transformBox = 'view-box'; lock.style.transformOrigin = `${jx}px ${jy}px`;
+      anims.push(lock.animate([{ transform: 'scale(1.2)', opacity: 0 }, { transform: 'scale(1)', opacity: .9, offset: .25 }, { transform: 'scale(.22)', opacity: 1 }],
+        { duration: EC_LOCK - close, delay: close, easing: 'ease-in', fill: 'forwards' }));
+      anims.push(lock.animate([{ transform: 'scale(.22)', opacity: 1 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 420, delay: EC_LOCK, easing: 'ease-out', fill: 'forwards' }));
+    });
+    // a small settle as the lock clicks (much lighter than the old jolt)
+    anims.push(bay.animate([[0, 0], [0, 2], [0, -1], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 240, delay: EC_LOCK, easing: 'linear' }));
+    // the roots: from each joint, down the robot to the floor, each a jagged seam in its member's colour
+    const colX = bbox.x + bbox.width / 2, ROOT = 700, roots = [];
+    EC_TEAM.forEach((c, k) => {
+      const [jx, jy] = joints[k % joints.length];
+      const a = EC_ANGLE[k] * Math.PI / 180;
+      const spread = pair ? (k % 2 ? [-1, 1][(k - 1) / 2] * 9 : [-1, 0, 1][k / 2] * 12) : (k - 2) * 10;
+      const endX = jx + (colX - jx) * 0.25 + spread, endY = floorY - 3;
+      const start = [jx + Math.cos(a) * 6, jy + Math.max(2, Math.sin(a) * 6)];
+      const pts = [[jx, jy], start];
+      const n = 6;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, side = (i % 2 ? 1 : -1) * (k % 2 ? -1 : 1);
+        pts.push([start[0] + (endX - start[0]) * t + (i < n ? side * (4 + (k * 7 + i * 3) % 5) : 0), start[1] + (endY - start[1]) * t]);
+      }
+      roots.push(pts);
+      const d = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+      const len = pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0) + 1;
+      const delay = EC_LOCK + k * 60;
+      for (const [w, o] of [[6, .28], [2.2, .95]]) {
+        const seam = svgEl('path', { d, stroke: w > 3 ? glow(k) : (k === 1 ? '#e8ecf4' : c), 'stroke-width': w * unit, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: 0 }, front);
+        seam.style.strokeDasharray = `${len} ${len}`;
+        anims.push(seam.animate([{ strokeDashoffset: len, opacity: o }, { strokeDashoffset: 0, opacity: o }], { duration: ROOT, delay, easing: 'ease-in', fill: 'forwards' }));
+        anims.push(seam.animate([{ strokeDashoffset: 0, opacity: o }, { strokeDashoffset: 0, opacity: 0 }], { duration: 900, delay: delay + ROOT + 900, easing: 'ease-in', fill: 'forwards' }));
+      }
+      // where the root reaches the floor, two short tendrils spread into the ground
+      for (const dir of [-1, 1]) {
+        const tl = 16 + (k % 3) * 5;
+        const tend = svgEl('path', { d: `M${endX.toFixed(1)} ${endY.toFixed(1)} q${(dir * tl / 2).toFixed(1)} 3 ${(dir * tl).toFixed(1)} 2`, stroke: glow(k), 'stroke-width': 1.8 * unit, opacity: 0 }, back);
+        tend.style.strokeDasharray = `${tl + 4} ${tl + 4}`;
+        anims.push(tend.animate([{ strokeDashoffset: tl + 4, opacity: .9 }, { strokeDashoffset: 0, opacity: .9, offset: .4 }, { strokeDashoffset: 0, opacity: 0 }],
+          { duration: 1500, delay: delay + ROOT - 40, easing: 'ease-out', fill: 'forwards' }));
+      }
+    });
+    // the ground answers: it glows under the robot and a coral seam spreads along the floor both ways
+    const ground = svgEl('ellipse', { cx: colX, cy: floorY, rx: vb.width * 0.3, ry: 9, fill: '#F18D70', opacity: 0 }, back);
+    ground.style.transformBox = 'view-box'; ground.style.transformOrigin = `${colX}px ${floorY}px`;
+    anims.push(ground.animate([{ transform: 'scale(.3, .6)', opacity: 0 }, { transform: 'scale(1, 1)', opacity: .42, offset: .35 }, { transform: 'scale(1.2, 1)', opacity: 0 }],
+      { duration: 1600, delay: EC_LOCK + ROOT - 100, easing: 'ease-out', fill: 'forwards' }));
+    const seam = svgEl('line', { x1: vb.x, y1: floorY, x2: vb.x + vb.width, y2: floorY, stroke: '#ffd2bf', 'stroke-width': 2.5 * unit, opacity: 0 }, back);
+    seam.style.transformBox = 'view-box'; seam.style.transformOrigin = `${colX}px ${floorY}px`;
+    anims.push(seam.animate([{ transform: 'scaleX(0)', opacity: .9 }, { transform: 'scaleX(1)', opacity: .7, offset: .55 }, { transform: 'scaleX(1)', opacity: 0 }],
+      { duration: 1400, delay: EC_LOCK + ROOT, easing: 'ease-out', fill: 'forwards' }));
+    return roots;
+  }
+  // The key on the rack waits with an empty rim until its shards come home: a class per shard on the rack's holder
+  // hides that shard (the holder stays while the page redraws the key inside it, so the class outlives the redraw).
+  function ecRackWait(rack, k, on) {
+    if (!rack || !rack.classList || typeof document === 'undefined') return;
+    if (on && !document.getElementById('ec-wait-style')) {
+      const st = document.createElement('style');
+      st.id = 'ec-wait-style';
+      st.textContent = EC_TEAM.map((_, n) => `.ec-wait-${n} [id$="-emblem"] > :nth-child(${EC_SHARD + 1 + n}){opacity:0}`).join('\n');
+      document.head.appendChild(st);
+    }
+    rack.classList.toggle('ec-wait-' + k, !!on);
+  }
+  function earthLand({ robot, bbox, rack }) {
+    const { bay, vb } = bayBox(robot);
+    EC_TEAM.forEach((_, k) => ecRackWait(rack, k, true));
+    const anims = [];
+    const back = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.insertBefore(back, robot);
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' }, bay);
+    // where the flight left the shards, in bay units (or a ring round the part if there is no hand-off)
+    const hand = ecHandoff; ecHandoff = null;
+    const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
+    let from = null, unit = 1;
+    try {
+      const m = hand && bay.getScreenCTM && bay.createSVGPoint && bay.getScreenCTM();
+      if (m) {
+        const inv = m.inverse();
+        unit = 1 / (Math.hypot(m.a, m.b) || 1);
+        from = hand.map(([x, y]) => { const q = bay.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(inv); return [r.x, r.y]; });
+      }
+    } catch (e) { from = null; }
+    if (!from) {
+      const R = Math.max(30, bbox.width * 0.6);
+      from = EC_ANGLE.map(a => [cx + Math.cos(a * Math.PI / 180) * R, cy + Math.sin(a * Math.PI / 180) * R * 0.7]);
+    }
+    const pad = 24;
+    from = from.map(([x, y]) => [Math.max(vb.x + pad, Math.min(vb.x + vb.width - pad, x)), Math.max(vb.y + pad, Math.min(vb.y + vb.height - pad, y))]);
+    // the shards themselves: they hang where they stopped, then each one bursts open into its beast
+    from.forEach(([x, y], k) => {
+      const at = svgEl('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, front);
+      const g = svgEl('g', {}, at);
+      g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
+      svgEl('path', { d: ecShardPath(9 * unit), fill: EC_TEAM[k], stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 * unit }, g);
+      const go = ecEnter(k) - 40;
+      anims.push(g.animate([{ transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(40deg) scale(1.15)' }], { duration: go, easing: 'ease-in-out', fill: 'forwards' }));
+      anims.push(g.animate([{ transform: 'rotate(40deg) scale(1.15)', opacity: 1 }, { transform: 'rotate(90deg) scale(2.6)', opacity: 0 }],
+        { duration: 320, delay: go, easing: 'ease-out', fill: 'forwards' }));
+      const pop = svgEl('circle', { r: 14 * unit, stroke: k === 1 ? '#d9dae2' : EC_TEAM[k], 'stroke-width': 3 * unit, opacity: 0 }, at);
+      pop.style.transformBox = 'fill-box'; pop.style.transformOrigin = 'center';
+      anims.push(pop.animate([{ transform: 'scale(.3)', opacity: 0.95 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 520, delay: go, easing: 'ease-out', fill: 'forwards' }));
+    });
+    beastsFinish(back, front, bay, vb, bbox, anims, { from, quiet: true });
+    // the crest seals the joint, then its arms run down the robot as roots into the ground
+    const roots = ecSealAndRoots(back, front, bay, vb, bbox, anims, unit);
+    // once the joint has locked, the shards go home down the roots
+    const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: EC_LOCK + 60 });
+    const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack, roots }), () => null);
+    return Promise.allSettled([...anims.map(a => a.finished), home]).then(() => {
+      back.remove(); front.remove();
+      EC_TEAM.forEach((_, k) => ecRackWait(rack, k, false));
+    });
+  }
+
+  // The way home, drawn in window pixels so it can leave the bay: down its root (or out of the joint) to the floor, along it and up
+  // to the key's own shards on the rack. With no rack to go to, the shards sink back into the floor under the robot.
+  function ecShardsHome({ bay, vb, bbox, rack, roots }) {
+    if (typeof document === 'undefined' || !bay.getScreenCTM || !bay.createSVGPoint) return null;
+    const ctm = bay.getScreenCTM();
+    if (!ctm) return null;
+    const scr = (x, y) => { const q = bay.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(ctm); return [r.x, r.y]; };
+    const pair = bbox.width > bbox.height * 2, cy = bbox.y + bbox.height / 2;
+    const joints = pair ? [[bbox.x + bbox.height / 2, cy], [bbox.x + bbox.width - bbox.height / 2, cy]] : [[bbox.x + bbox.width / 2, cy]];
+    const [colX, floor] = scr(bbox.x + bbox.width / 2, vb.y + vb.height * 0.955);
+    // the five shards of the key on the rack (the key art draws them past the globe's rim at these angles)
+    const keySvg = rack && (String(rack.tagName).toLowerCase() === 'svg' ? rack : rack.querySelector && rack.querySelector('svg'));
+    const km = keySvg && keySvg.getScreenCTM && keySvg.getScreenCTM();
+    const kp = (x, y) => { const q = keySvg.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(km); return [r.x, r.y]; };
+    const dest = km ? EC_ANGLE.map(a => kp(EC_C[0] + Math.cos(a * Math.PI / 180) * (EC_R + 8), EC_C[1] + Math.sin(a * Math.PI / 180) * (EC_R + 8))) : null;
+    const crest = km ? { c: kp(EC_C[0], EC_C[1]), r: Math.max(6, Math.hypot(...[0, 1].map(i => kp(EC_C[0] + EC_R, EC_C[1])[i] - kp(EC_C[0], EC_C[1])[i]))) } : null;
+    const page = pageLayer();
+    if (!page) return null;
+    const anims = [];
+    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
+    const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    let last = 0;
+    EC_TEAM.forEach((c, k) => {
+      const ink = k === 1 ? '#c9ced8' : c, a = EC_ANGLE[k] * Math.PI / 180, off = (k - 2) * 6;
+      const j = scr(...joints[k % joints.length]);
+      const pts = roots && roots[k] ? roots[k].map(p => scr(p[0], p[1]))
+        : [j, [j[0] + Math.cos(a) * 30, j[1] + Math.sin(a) * 22], [colX + off, floor - 5 - Math.abs(off) * 0.4]];
+      if (dest) pts.push([dest[k][0], pts[pts.length - 1][1]], dest[k]);
+      const segs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+      const L = segs.reduce((x, y) => x + y, 0) || 1;
+      const at = d => {                                          // point and heading a distance d along the way
+        for (let i = 0; i < segs.length; i++) {
+          if (d <= segs[i] || i === segs.length - 1) {
+            const u = segs[i] ? Math.min(1, d / segs[i]) : 1, p = pts[i], q = pts[i + 1];
+            return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI + 90];
+          }
+          d -= segs[i];
+        }
+        return [...pts[pts.length - 1], 0];
+      };
+      const dur = Math.max(1800, Math.min(3200, L * 2.4)), delay = k * 130, tail = 70;
+      last = Math.max(last, delay + dur);
+      const trail = svgEl('path', { d: 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L'), stroke: ink, 'stroke-width': 3, opacity: 0.8,
+        'stroke-dasharray': `${tail} ${(L + tail + 10).toFixed(0)}`, 'stroke-dashoffset': tail }, g);
+      const shard = svgEl('g', { opacity: 0 }, g);
+      svgEl('path', { d: ecShardPath(8), fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 }, shard);
+      const N = 40, moves = [], dashes = [];
+      for (let i = 0; i <= N; i++) {
+        const d = ease(i / N) * L, [x, y, r] = at(d);
+        moves.push({ offset: i / N, opacity: 1, transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${r.toFixed(0)}deg)` });
+        dashes.push({ offset: i / N, strokeDashoffset: (tail - d).toFixed(1) });
+      }
+      anims.push(shard.animate(moves, { duration: dur, delay, easing: 'linear', fill: 'forwards' }));
+      anims.push(trail.animate(dashes, { duration: dur, delay, easing: 'linear', fill: 'forwards' }));
+      // arrival: the trail pulls in, the shard sets into the key with a ring in its colour
+      anims.push(trail.animate([{ strokeDashoffset: tail - L }, { strokeDashoffset: -L }], { duration: 320, delay: delay + dur, easing: 'ease-out', fill: 'forwards' }));
+      anims.push(shard.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, delay: delay + dur, fill: 'forwards' }));
+      const [ex, ey] = pts[pts.length - 1];
+      const ring = svgEl('circle', { cx: ex, cy: ey, r: 5, stroke: ink, 'stroke-width': 2.5, opacity: 0 }, g);
+      ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+      anims.push(ring.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 560, delay: delay + dur, easing: 'ease-out', fill: 'forwards' }));
+      const spark = svgEl('circle', { cx: ex, cy: ey, r: 3.5, fill: '#ffffff', opacity: 0 }, g);
+      anims.push(spark.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: 320, delay: delay + dur, fill: 'forwards' }));
+      // and the key's own shard appears in its place on the rim with a small pop
+      anims.push(g.animate([{ opacity: 1 }, { opacity: 1 }], { duration: delay + dur }));
+      anims[anims.length - 1].finished.then(() => {
+        ecRackWait(rack, k, false);
+        const svg = rack && (String(rack.tagName).toLowerCase() === 'svg' ? rack : rack.querySelector && rack.querySelector('svg'));
+        const em = svg && svg.querySelector('[id$="-emblem"]'), node = em && em.children[EC_SHARD + k];
+        if (!node) return;
+        node.style.transformBox = 'fill-box'; node.style.transformOrigin = 'center';
+        node.animate([{ transform: 'scale(.2)' }, { transform: 'scale(1.8)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+      }, () => {});
+    });
+    // when the last one is home the key's crest glows once, coral then white
+    if (crest) {
+      const glow = svgEl('circle', { cx: crest.c[0], cy: crest.c[1], r: crest.r * 1.2, fill: '#fff3e6', opacity: 0 }, g);
+      anims.push(glow.animate([{ opacity: 0 }, { opacity: .55, offset: .25 }, { opacity: 0 }], { duration: 700, delay: last + 80, easing: 'ease-out', fill: 'forwards' }));
+      const wave = svgEl('circle', { cx: crest.c[0], cy: crest.c[1], r: crest.r, stroke: '#F18D70', 'stroke-width': 3, opacity: 0 }, g);
+      wave.style.transformBox = 'fill-box'; wave.style.transformOrigin = 'center';
+      anims.push(wave.animate([{ transform: 'scale(.6)', opacity: .95 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 800, delay: last + 80, easing: 'ease-out', fill: 'forwards' }));
+    }
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => page.remove());
   }
 
   // Flashman flight: warp jumps (Axel, 2026-12-11). He liked light speed's star field but said it felt like the
