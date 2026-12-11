@@ -183,13 +183,13 @@ The workbench shows assembly progress as `watched / episodes` when the episode t
 ### Visual pass (Dec 2026)
 
 Axel found the page "a bit dry" and chose a mix of three directions: closer to the console mockup, ambient motion, and polished details and rankings. Rules for future changes:
-- **Type:** Saira Condensed (plates, titles, names) and Share Tech Mono (everything on a green screen, chips, status text), loaded from Google Fonts with system fallbacks. Tokens in `:root`: `--font-plate`, `--font-screen`, `--enamel`, `--stripe`, `--phosphor*`.
+- **Type:** Saira Condensed (plates, titles, names) and Share Tech Mono (everything on a green screen, chips, status text), loaded from Google Fonts with system fallbacks. Tokens in `:root` (`css/base.css`): `--font-plate`, `--font-screen`, `--enamel`, `--stripe`, `--phosphor*`.
 - **Plates:** `.nameplate` is slanted with the yellow `//` stripes after the text; the header brand keeps its own leading stripes.
 - **Screens:** glass highlight (`::before`) and a scan sweep (`::after`) on every `.screen`; keep both pseudo-elements free for that.
 - **Rack slots:** recessed bays; name on a small plate that turns red enamel once complete; status as a chip with a coloured dot (green complete, violet in progress, grey unwatched). `.rack-key` must stay the slot's first child with no padding, because the key flies back to its exact box.
 - **Rankings:** numbered counter tiles, number one lit gold, a "no data" empty state.
 - **Season details:** dark readout with chips (`.chip[data-kind]`), an episode bar, the robot part, and `.console-btn` buttons (the install button in red enamel).
-- **Motion:** only ambient effects (lamp chase, screen power-on and scan, the in-progress slot's glow, bench lamp breathing, roll-call count-up, panel fade-in), all inside `prefers-reduced-motion: no-preference`. Never transform or filter `body`, `.hero`, the Hangar `figure` or `#stage`: the install animations measure those boxes and use fixed layers on `body`.
+- **Motion:** only ambient effects (lamp chase, screen power-on and scan, the in-progress slot's glow, bench lamp breathing, roll-call count-up, panel fade-in), all inside `prefers-reduced-motion: no-preference` in `css/motion.css`. Never transform or filter `body`, `.hero`, the Hangar `figure` or `#stage`: the install animations measure those boxes and use fixed layers on `body`.
 
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.

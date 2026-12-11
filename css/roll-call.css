@@ -1,0 +1,18 @@
+/* Roll-call screen: the active season, its episode count and bar, the specials line and the log button. */
+#season-meta { margin:0; font:15px var(--font-screen); letter-spacing:.12em; text-transform:uppercase; color:var(--phosphor-dim) }
+h1 { margin:10px 0 20px; font:800 clamp(40px,4.6vw,74px)/.95 var(--font-plate); letter-spacing:-.01em; overflow-wrap:anywhere;
+  color:var(--phosphor-bright); text-shadow:0 0 14px #7be79a66 }
+#episodes { font:clamp(18px,2vw,24px) var(--font-screen) }
+#episodes small { color:var(--phosphor-dim) }
+#episodes strong { font-size:clamp(38px,5vw,70px); color:#d4ffce }
+#specials { margin:20px 0 0; border-top:1px dashed #507460; padding-top:14px; line-height:1.5; font-family:var(--font-screen); font-size:15px }
+.log-button { align-self:flex-start; margin-top:16px; padding:10px 16px; min-height:44px; display:inline-flex; align-items:center;
+  border:2px solid var(--phosphor); border-radius:6px; background:#0f3a29; color:#d8ffe1; font:15px var(--font-screen); text-decoration:none;
+  box-shadow:0 0 10px #7be79a55,inset 0 0 8px #7be79a33 }
+.log-button::before { content:"▶"; margin-right:.6em; font-size:.8em; color:var(--phosphor) }
+.log-button:hover,.log-button:focus-visible { background:#1c5a3f; outline:2px solid #e8ffe9; outline-offset:2px }
+.log-button[hidden] { display:none }
+.log-button[aria-disabled="true"] { opacity:.55; cursor:not-allowed; filter:saturate(.4) }
+.screen progress { --accent:#7be79a; height:16px; outline:1px solid #7ba888; outline-offset:2px }
+.screen progress::-webkit-progress-value { background:repeating-linear-gradient(90deg,#7be79a 0 12px,#30563c 12px 14px) }
+.screen progress::-moz-progress-bar { background:repeating-linear-gradient(90deg,#7be79a 0 12px,#30563c 12px 14px) }
