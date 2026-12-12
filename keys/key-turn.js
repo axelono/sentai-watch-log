@@ -2044,6 +2044,10 @@
     const embers = svgEl('g', {}, fire);
     const heat = t => t < 0.5 ? mix('#8a1b0b', '#ff7a1a', t / 0.5) : mix('#ff7a1a', '#fff3c0', (t - 0.5) / 0.5);
     const beamColour = t => t < 0.5 ? mix('#ffd25a', '#ff8a2a', t / 0.5) : mix('#ff8a2a', '#d8282a', (t - 0.5) / 0.5);
+    // the ride's average speed (px per 16 ms), so the comet can tell when the part is diving faster than it climbed
+    let arcLen = 0;
+    if (ride && ride.c) for (let i = 1, q0 = ride.start; i <= 40; i++) { const q1 = qPt(ride.start, ride.c, ride.slot, i / 40); arcLen += Math.hypot(q1.x - q0.x, q1.y - q0.y); q0 = q1; }
+    const avgV = Math.max(0.5, (arcLen || 400) / duration * 16);
     const start = performance.now();
     let raf = 0, alive = true;
     (function frame(stamp) {
@@ -2060,7 +2064,8 @@
         const prev = tr.history[tr.history.length - 1];
         const mv = prev ? Math.hypot(p.x - prev.x, p.y - prev.y) : 0, v = mv / dt * 16;
         tr.v = (tr.v || 0) * 0.6 + v * 0.4;
-        const fast = Math.min(1, tr.v / 22);
+        // 0 while it climbs, rising from the top of the arc, 1 once it is falling about three and a half times as fast as average
+        const fast = Math.max(0, Math.min(1, (tr.v / avgV - 1) / 2.5));
         if (prev && mv > 0.5) { tr.dir = { x: (p.x - prev.x) / mv, y: (p.y - prev.y) / mv }; }
         tr.last = p;
         tr.history.push(p);
@@ -2082,7 +2087,7 @@
         tr.piece.style.filter = `sepia(1) saturate(${(4 + t * 3).toFixed(1)}) hue-rotate(-28deg) brightness(${(1.05 + t * 0.35 + (flicker - 1) * 0.4).toFixed(2)})`
           + ` drop-shadow(0 0 ${(5 + t * 6).toFixed(0)}px ${glowA}) drop-shadow(0 0 ${(12 + t * 12).toFixed(0)}px ${glowB})`;
         // at speed, streaks of fire tear off behind the part, like a comet's
-        if (fast > 0.35 && tr.dir) {
+        if (fast > 0.2 && tr.dir) {
           for (let n = 0; n < 1 + Math.round(fast * 2); n++) {
             const side = (Math.random() - 0.5) * tr.width * 0.7, len = 40 + Math.random() * 70 * fast;
             const sx = p.x - tr.dir.y * side - tr.dir.x * 8, sy = p.y + tr.dir.x * side - tr.dir.y * 8;
@@ -2137,8 +2142,12 @@
       alive = false; cancelAnimationFrame(raf);
       // the comet hits: a hot shock ring and a spray of sparks thrown on in the direction it was going
       if (typeof document !== 'undefined') {
-        const hit = svgEl('g', { 'aria-hidden': 'true', fill: 'none' });
-        overlay.appendChild(hit);
+        // its own layer on the stage: the flight's overlay is hidden the moment the part lands
+        const hitSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        hitSvg.setAttribute('aria-hidden', 'true');
+        hitSvg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:6';
+        stage.appendChild(hitSvg);
+        const hit = svgEl('g', { fill: 'none' }, hitSvg);
         const hanims = [];
         for (const tr of trails) {
           if (!tr.last) continue;
@@ -2158,7 +2167,7 @@
               { duration: 420 + Math.random() * 300, easing: 'cubic-bezier(.15,.7,.4,1)', fill: 'forwards' }));
           }
         }
-        Promise.allSettled(hanims.map(a => a.finished)).then(() => hit.remove());
+        Promise.allSettled(hanims.map(a => a.finished)).then(() => hitSvg.remove());
       }
       for (const tr of trails) tr.piece.style.filter = '';
       fire.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished.then(() => fire.remove(), () => fire.remove());
