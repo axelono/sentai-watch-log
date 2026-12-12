@@ -1,5 +1,6 @@
 // Shared helpers for the key animation: keys/key-turn.js and the season themes in keys/seasons/*.js.
-// Load it before them; each season file adds its theme to SentaiKeyTurnKit.themes.
+// Load it before keys/key-turn.js. The season files are not script tags: load(id) fetches one when its key is about to
+// play, and each file adds its theme to SentaiKeyTurnKit.themes.
 (function (root) {
   'use strict';
   // Season themes, by season id: charge or afterFlood runs on the key, flight is handed to SentaiInstall for the
@@ -59,5 +60,33 @@
   // a random suffix for SVG ids, so two runs of an effect on one page never share a gradient or clip path
   const randomId = (prefix = '') => prefix + Math.random().toString(36).slice(2, 8);
 
-  root.SentaiKeyTurnKit = { themes, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer };
+  // Season files, fetched on demand so a visit downloads only the seasons it shows. A season with a theme file is
+  // listed here; any other season plays the generic key animation. A new season's file is added to this list.
+  const SEASONS = ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman',
+    'turboranger', 'fiveman', 'jetman'];
+  // keys/seasons/ beside this file, wherever the page that loads it sits.
+  const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
+  const loading = {};
+  // Resolves with the season's theme once its file has run, or with undefined (the generic animation) when the season
+  // has no file, the file fails to load, or it takes longer than 15 s; a failed file is tried again next time.
+  function load(id) {
+    if (themes[id] || !SEASONS.includes(id) || !here) return Promise.resolve(themes[id]);
+    if (!loading[id]) {
+      loading[id] = new Promise(resolve => {
+        const script = document.createElement('script');
+        script.src = new URL('seasons/' + id + '.js', here).href;
+        script.onload = () => resolve(themes[id]);
+        script.onerror = () => { delete loading[id]; script.remove(); resolve(undefined); };
+        document.head.appendChild(script);
+      });
+    }
+    return Promise.race([loading[id], wait(15000).then(() => themes[id])]);
+  }
+  // Fetches the seasons likely to play next while the page is idle, so their keys start without a pause.
+  function preload(ids) {
+    const later = root.requestIdleCallback ? f => root.requestIdleCallback(f, { timeout: 2000 }) : f => setTimeout(f, 300);
+    later(() => ids.forEach(id => load(id)));
+  }
+
+  root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer };
 })(typeof window !== 'undefined' ? window : globalThis);

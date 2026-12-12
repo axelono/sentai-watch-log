@@ -46,18 +46,6 @@ button:disabled{opacity:.65;cursor:default}
 <script src="../../robot/vector-robot.js"></script>
 <script src="../../robot/hangar-bay.js"></script>
 <script src="../../keys/key-turn-kit.js"></script>
-<script src="../../keys/seasons/denziman.js"></script>
-<script src="../../keys/seasons/sunvulcan.js"></script>
-<script src="../../keys/seasons/goggle-v.js"></script>
-<script src="../../keys/seasons/dynaman.js"></script>
-<script src="../../keys/seasons/bioman.js"></script>
-<script src="../../keys/seasons/changeman.js"></script>
-<script src="../../keys/seasons/flashman.js"></script>
-<script src="../../keys/seasons/maskman.js"></script>
-<script src="../../keys/seasons/liveman.js"></script>
-<script src="../../keys/seasons/turboranger.js"></script>
-<script src="../../keys/seasons/fiveman.js"></script>
-<script src="../../keys/seasons/jetman.js"></script>
 <script src="../../keys/key-turn.js"></script>
 <script src="../../robot/part-install.js"></script>
 <script>
@@ -88,6 +76,7 @@ async function play(){
   requestAnimationFrame(slowLoop);
   $('season').disabled=$('play').disabled=$('rm').disabled=true;
   try {
+    await SentaiKeyTurn.load(seasons[+$('season').value].id);
     const {s,accent,part}=setup();
     const reduce=$('rm').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
     const settle=()=>{
@@ -154,5 +143,5 @@ fetch('../../data/sentai.json').then(r=>r.json()).then(d=>{
   setup();
   $('play').disabled=false;
 });
-$('season').onchange=setup;$('play').onclick=play;
+$('season').onchange=()=>{const id=seasons[+$('season').value].id;SentaiKeyTurn.load(id).then(()=>{if(!running&&seasons[+$('season').value].id===id)setup();});};$('play').onclick=play;
 </script></html>
