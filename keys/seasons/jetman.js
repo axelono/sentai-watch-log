@@ -288,9 +288,13 @@
         jmClouds(cloudsG, pg.defs, vw, vh, { n: 5, y0: vh * 0.2, y1: vh * 0.95, size: cs, speed: cs * 1.6, op: 0.8 }, rnd);
         keep(cloudsG.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: C.clouds, fill: 'forwards' }));
 
-        // 2. the wings unfold from the key bird's wingtips out to the edges of the screen, beat once, and fold back
-        JM_WINGTIPS.forEach(([wx, wy], k) => {
-          const side = k ? 1 : -1, [rx, ry] = toScreen(wx, wy), Lw = (side < 0 ? rx : vw - rx) + 40;
+        // 2. the wings unfold from the key bird's wingtips, beat once, and fold back. Both wings are the same length:
+        //    about the key's own height, and never past the nearer screen edge, so the pair stays even and in scale
+        //    with the key wherever it sits on the page (one length per side made the far wing huge)
+        const wingTips = JM_WINGTIPS.map(([wx, wy]) => toScreen(wx, wy));
+        const Lw = Math.max(40, Math.min(box.height * 0.9, wingTips[0][0] + 30, vw - wingTips[1][0] + 30));
+        wingTips.forEach(([rx, ry], k) => {
+          const side = k ? 1 : -1;
           const wing = pin(svgEl('g', {}, wingsG));
           jmWing(wing, Lw);
           const S = (s, r = 0, sy = s) => TF(rx, ry, side * s, side * r, sy);
@@ -788,10 +792,13 @@
       jmClouds(sky, pg.defs, vw, vh, { n: 8, y0: vh * 0.8, y1: vh * 0.92, size: cs * 1.1, speed: cs * 0.25, op: 0.9 }, rnd);
       keep(sky.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
 
-      // the wings: from behind the robot's back, out to the edges of the screen, tilted up; a beat, then they fold
+      // the wings: from behind the robot's back, tilted up; a beat, then they fold. Both the same length, about the
+      // robot's height and never past the nearer screen edge, so they stay even and in scale with the robot
       const sx = m.a * 200 + m.c * 120 + m.e, sy = m.b * 200 + m.d * 120 + m.f;
+      const rb = robot.getBoundingClientRect ? robot.getBoundingClientRect() : null, rh = rb && rb.height ? rb.height : br.height;
+      const Lw = Math.max(40, Math.min(rh * 0.95, sx + 30, vw - sx + 30));
       [-1, 1].forEach(side => {
-        const Lw = (side < 0 ? sx : vw - sx) + 40, wing = pin(svgEl('g', {}, pg.back));
+        const wing = pin(svgEl('g', {}, pg.back));
         jmWing(wing, Lw);
         const S = (s, r, ssy = s, op = 1) => ({ transform: TF(sx, sy, side * s, side * r, ssy), opacity: op });
         keep(wing.animate([{ ...S(0.05, 10, 0.2, 0), offset: 0 }, { ...S(0.05, 10, 0.2, 0), offset: o(L.wings) }, { ...S(0.05, 10, 0.2, 1), offset: o(L.wings + 1), easing: 'cubic-bezier(.2,.7,.3,1)' },
