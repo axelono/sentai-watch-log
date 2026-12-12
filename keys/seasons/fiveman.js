@@ -257,7 +257,7 @@
         [100, 114, 128].forEach(y => svgEl('path', { d: `M132 ${y} Q152 ${y - 8} 174 ${y - 2}`, stroke: FM_RULE, 'stroke-width': 1.2, fill: 'none' }, pg));
         const ms = 170 + rr() * 110;
         keep(pg.animate([{ transform: 'scale(1, 1)', opacity: 1 }, { transform: 'scale(0.04, 1.04)', opacity: 1, offset: 0.5 }, { transform: 'scale(-1, 1)', opacity: 1, offset: 0.98 }, { transform: 'scale(-1, 1)', opacity: 0 }],
-          { duration: ms, delay: t, easing: 'ease-in-out', fill: 'both' }));
+          { duration: ms, delay: t, easing: 'ease-in-out', fill: 'forwards' }));
         t += ms * (0.45 + rr() * 0.5);
       }
       // the folio snaps shut (both pages fold to the spine) with the chalk dust, and opens again as the click clears
@@ -352,7 +352,7 @@
             const wave = pin(svgEl('circle', { r: 100, fill: 'none', stroke: '#fff4cf', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, fg));
             fg.insertBefore(wave, fg.firstChild);
             keep(wave.animate([{ transform: TF(bx, by + bs * 0.5, 0.3), opacity: 0.7 }, { transform: TF(bx, by + bs * 0.5, reach / 100 * (0.8 + j * 0.25)), opacity: 0 }],
-              { duration: 1300, delay: t + j * 110, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
+              { duration: 1300, delay: t + j * 110, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }));
           });
         }
 
@@ -415,7 +415,7 @@
           const bolt = fmChalk(fg, d, FM_CHALK[i], 4, t, 260, keep, 0.95);
           keep(bolt.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 700, delay: t, fill: 'forwards' }));
           const burst = pin(svgEl('circle', { r: 30, fill: fmGlow(fdefs, FM_CHALK[i]), opacity: 0 }, fg));
-          keep(burst.animate([{ transform: TF(b.x, b.y, 0.3), opacity: 1 }, { transform: TF(b.x, b.y, 2.2), opacity: 0 }], { duration: 600, delay: t + 260, easing: 'ease-out', fill: 'both' }));
+          keep(burst.animate([{ transform: TF(b.x, b.y, 0.3), opacity: 1 }, { transform: TF(b.x, b.y, 2.2), opacity: 0 }], { duration: 600, delay: t + 260, easing: 'ease-out', fill: 'forwards' }));
         });
         const flare = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: FM_WHITE, opacity: 0 }, fg);
         keep(flare.animate([{ opacity: 0 }, { opacity: 0.16, offset: 0.2 }, { opacity: 0 }], { duration: 500, delay: C.push, easing: 'ease-out', fill: 'both' }));
@@ -426,12 +426,12 @@
           const a = rnd() * Math.PI * 2, d = reach * (0.15 + rnd() * 0.8), r0 = 26 * sc * (0.7 + rnd() * 0.8);
           const puff = pin(svgEl('ellipse', { rx: px(r0), ry: px(r0 * 0.78), fill: puffFill[k % puffFill.length], opacity: 0 }, dust));
           keep(puff.animate([{ transform: TF(kx, ky, 0.3, 0), opacity: 0.85 }, { transform: TF(kx + Math.cos(a) * d * 0.7, ky + Math.sin(a) * d * 0.7, 2.4 + rnd() * 2, rnd() * 90), opacity: 0.6, offset: 0.4 },
-            { transform: TF(kx + Math.cos(a) * d, ky + Math.sin(a) * d + 30, 3.4 + rnd() * 2, rnd() * 140), opacity: 0 }], { duration: 1700 + rnd() * 700, delay: C.dust + rnd() * 120, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'both' }));
+            { transform: TF(kx + Math.cos(a) * d, ky + Math.sin(a) * d + 30, 3.4 + rnd() * 2, rnd() * 140), opacity: 0 }], { duration: 1700 + rnd() * 700, delay: C.dust + rnd() * 120, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'forwards' }));
         }
         for (let k = 0; k < 60; k++) {
           const a = rnd() * Math.PI * 2, d = reach * (0.2 + rnd() * 0.85), c = [FM_WHITE, ...FM_CHALK][k % 6];
           const speck = pin(svgEl('circle', { r: px(1.4 + rnd() * 2.4), fill: c, opacity: 0 }, dust));
-          keep(speck.animate([{ transform: TF(kx, ky), opacity: 1 }, { transform: TF(kx + Math.cos(a) * d, ky + Math.sin(a) * d + 20), opacity: 0 }], { duration: 900 + rnd() * 700, delay: C.dust, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }));
+          keep(speck.animate([{ transform: TF(kx, ky), opacity: 1 }, { transform: TF(kx + Math.cos(a) * d, ky + Math.sin(a) * d + 20), opacity: 0 }], { duration: 900 + rnd() * 700, delay: C.dust, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' }));
         }
         const clap = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: FM_WHITE, opacity: 0 }, fg);
         keep(clap.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.15 }, { opacity: 0 }], { duration: 600, delay: C.snap + 120, easing: 'ease-out', fill: 'both' }));
@@ -925,7 +925,7 @@
         const edge = k % 3, u = rnd(), sx = edge === 2 ? br.left + br.width / 2 : edge ? br.right : br.left, sy = edge === 2 ? by + H * u : by + H * (0.3 + u * 0.7);
         const dir = edge === 2 ? (u < 0.5 ? -1 : 1) * 0.3 : edge ? 1 : -1, a = Math.atan2(-0.6 - rnd(), dir), d = 40 + rnd() * clamp(vw * 0.12, 40, 160), r = 10 + rnd() * 18;
         const c = pin(svgEl('circle', { r: px(r), fill: k % 4 ? puff : fmGlow(fdefs, FM_CHALK[k % 5]), opacity: 0 }, dust));
-        keep(c.animate([{ transform: TF(sx, sy, 0.3), opacity: 0.9 }, { transform: TF(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.6, 1.8), opacity: 0 }], { duration: 900 + rnd() * 500, delay: shut + rnd() * 80, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }));
+        keep(c.animate([{ transform: TF(sx, sy, 0.3), opacity: 0.9 }, { transform: TF(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.6, 1.8), opacity: 0 }], { duration: 900 + rnd() * 500, delay: shut + rnd() * 80, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' }));
       }
 
       // full marks: the stamp comes down from above, slams onto the middle of the screen and lifts away, leaving a
@@ -949,7 +949,7 @@
         { transform: TF(sx, sy, 1, -8), opacity: 1, offset: o(hit) }, { transform: TF(sx, sy + 4, 1.02, -8, 0.95), opacity: 1, offset: o(hit + 120) }, { transform: TF(sx, sy, 1, -8), opacity: 1, offset: o(L.lift), easing: 'cubic-bezier(.4,0,.6,1)' },
         { transform: TF(sx, sy + up, 1.3, -14), opacity: 1, offset: o(L.lift + 600) }, { transform: TF(sx, sy + up, 1.3, -14), opacity: 0 }], { duration: L.end, fill: 'both' }));
       const ring = pin(svgEl('circle', { r: px(S * 0.5), fill: 'none', stroke: FM_GOLD, 'stroke-width': 4, opacity: 0 }, front));
-      keep(ring.animate([{ transform: TF(sx, sy, 0.9), opacity: 0.9 }, { transform: TF(sx, sy, 2.4), opacity: 0 }], { duration: 650, delay: hit, easing: 'ease-out', fill: 'both' }));
+      keep(ring.animate([{ transform: TF(sx, sy, 0.9), opacity: 0.9 }, { transform: TF(sx, sy, 2.4), opacity: 0 }], { duration: 650, delay: hit, easing: 'ease-out', fill: 'forwards' }));
       const flash = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: '#fff6d8', opacity: 0 }, front);
       keep(flash.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.2 }, { opacity: 0 }], { duration: 450, delay: hit, easing: 'ease-out', fill: 'both' }));
       fmShake([front, backPage], hit, 500, clamp(Math.min(vw, vh) * 0.016, 5, 14), keep);
