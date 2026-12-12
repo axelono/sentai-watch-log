@@ -1970,6 +1970,8 @@
     const pool = svgEl('ellipse', { cx: vb.x + vb.width / 2, cy: Hy + (vb.y + vb.height - Hy) * 0.45, rx: vb.width * 0.16, ry: (vb.y + vb.height - Hy) * 0.35, fill: '#ffd88a', opacity: 0 }, room);
     pool.style.filter = 'blur(8px)';
     room.insertBefore(sweep, night); room.insertBefore(road, night);
+    // the sun stays in sight over the coming night until it has gone down through the horizon
+    room.insertBefore(sunWrap, stars);
     const horizon = svgEl('line', { x1: vb.x, y1: Hy, x2: vb.x + vb.width, y2: Hy, stroke: '#ffb060', 'stroke-width': 2.5, opacity: 0 }, room);
     const haze = svgEl('g', { stroke: '#ffd9a0', 'stroke-width': 2, 'stroke-linecap': 'round', fill: 'none' }, room);
     const bands = Array.from({ length: 7 }, (_, i) => ({ el: svgEl('path', { opacity: 0 }, haze), y: vb.y + vb.height * (0.3 + i * 0.09), ph: Math.random() * 6 }));
@@ -1986,7 +1988,7 @@
     sunBands.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.5 }, { opacity: 0.75 }], f(0.15, 0.9));
     sunHalo.animate([{ fill: '#ffb04a', opacity: 0.4 }, { fill: '#c8202a', opacity: 0.55 }], f(0.2, 0.9));
     road.animate([{ opacity: 0 }, { opacity: 0.7, offset: 0.3 }, { opacity: 0 }], f(0.05, 0.9));
-    night.animate([{ opacity: 0 }, { opacity: 0.92 }], f(0.4, 1));
+    night.animate([{ opacity: 0 }, { opacity: 0.92 }], f(0.45, 1));
     stars.animate([{ opacity: 0 }, { opacity: 1 }], f(0.6, 1));
 
     // the beam's light on the robot as the part passes over it: a warm wash in front of the robot
