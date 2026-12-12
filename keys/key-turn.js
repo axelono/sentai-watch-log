@@ -11,7 +11,7 @@
   'use strict';
   const VB = { w: 240, h: 545 };
 
-  const SVF_RIDE = 3200;   // Sun Vulcan's slide down the sunbeam, ms (used by the themes below)
+  const SVF_RIDE = 4400;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
@@ -21,7 +21,7 @@
     // click: one sunrise over a horizon across the page, then an eclipse over the whole page; flight: slides down a
     // sunbeam while the hangar goes from sunset to night; landing: the sun rises behind the robot, its light finds sky,
     // sea and land on the back wall, and a bigger solar flare (Axel's picks, 2026-12-12)
-    sunvulcan: { charge: sunriseClick, flight: { cue: svBeamCue, route: svRoutePts, duration: SVF_RIDE, wake: false, easing: 'cubic-bezier(.5,0,.35,1)', trail: sunApproach, land: svLanding } },
+    sunvulcan: { charge: sunriseClick, flight: { cue: svBeamCue, route: svRoutePts, duration: SVF_RIDE, wake: false, easing: 'cubic-bezier(.62,0,.86,.55)', trail: sunApproach, land: svLanding } },
     // flight: rides a power line down a strip of board that unrolls from the bench, under a storm that follows it;
     // landing: a bolt drives it in, the hangar becomes a board, the emblem draws itself, the mecha's outline lights up
     denziman: { afterFlood: sparkDenziman, flight: { cue: dzTrackCue, route: dzRoutePts, duration: 3400, wake: false, trail: dzRideTrail, land: sparkBurst } },
@@ -1810,15 +1810,27 @@
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
   }
 
-  // Sun Vulcan's flight (Axel's picks, 2026-12-12: "Rides a sunbeam" and "Sunset to night"). Before the lift a
-  // sunbeam reaches from the key down to the workpiece and on to the empty slot, and the hip frame slides down it as a
-  // comet of fire. The beam turns from gold to orange to red and dims behind the part, and the hangar behind the robot
-  // passes from sunset to night: the sky goes violet and orange, a sun sets on the floor's horizon, then the dark and
-  // the stars come. The night is handed to the landing, where the sun rises again. Stage pixels for the beam and the
-  // fire, bay units for the hangar.
-  const SVF = { beam: 820, ride: SVF_RIDE };
+  // Sun Vulcan's flight (Axel's picks, 2026-12-12: "Rides a sunbeam" and "Sunset to night", then the rework: "Sun's
+  // arc", "Broad sunbeam", "Visible sunset", "Whole page at dusk" and "Surge"). Before the lift a broad sunbeam arcs
+  // from the workpiece over to the empty slot, the way the sun crosses the sky, and the hip frame rides it as a comet
+  // of fire, slow at first and surging at the end. The beam turns from gold to orange to red, dims behind the part and
+  // lights the robot and the floor as the part comes over. The hangar passes from sunset to night: a big sun sinks
+  // through the floor's horizon while bands of sunset colour sweep down the bay, and the whole page goes orange, then
+  // dark, except the hangar and the beam. The night is handed to the landing, where the sun rises again. Stage pixels
+  // for the beam and the fire, bay units for the hangar, window pixels for the dusk.
+  const SVF = { beam: 1100, ride: SVF_RIDE };
   let svBeam = null;     // the beam, handed from the cue to the trail
   let pendingNight = null; // the night room, handed from the trail to the landing
+  // The sun's arc (Axel's pick, 2026-12-12): the beam rises out of the workpiece, peaks and comes down on the robot,
+  // the way the sun crosses the sky. One control point for a quadratic curve; the cue draws it and the route rides it.
+  function svArc(start, slot) {
+    const L = Math.hypot(slot.x - start.x, slot.y - start.y) || 1;
+    const H = Math.max(70, Math.min(240, L * 0.5));
+    let cy = Math.min(start.y, slot.y) - H;
+    cy = Math.max(cy, (64 - start.y - slot.y) / 2); // keep the peak inside the stage, 16 px from its top
+    return { x: (start.x + slot.x) / 2, y: cy };
+  }
+  const qPt = (a, c, b, t) => ({ x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x, y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y });
   async function svBeamCue({ stage, start, slot, screen }) {
     svBeam = null;
     if (typeof document === 'undefined' || !stage || !start || !slot) return;
@@ -1832,35 +1844,43 @@
     const uid = 'svb-' + Math.random().toString(36).slice(2, 8);
     const defs = svgEl('defs', {}, under);
     const anims = [], keep = a => (anims.push(a), a);
-    const dx = slot.x - start.x, dy = slot.y - start.y, L = Math.hypot(dx, dy) || 1;
-    // extend the beam a little past both ends, so it reads as light passing through, not a stick
-    const ax = start.x - dx / L * 26, ay = start.y - dy / L * 26, bx = slot.x + dx / L * 18, by = slot.y + dy / L * 18;
-    // one gradient along the beam carries its colour and how far the part has slid (the part's side of it is dimmer)
+    const c = svArc(start, slot);
+    const L = Math.hypot(slot.x - start.x, slot.y - start.y) || 1;
+    // run a little past both ends along the curve's own direction, so it reads as light passing through
+    const t0x = c.x - start.x, t0y = c.y - start.y, t0 = Math.hypot(t0x, t0y) || 1;
+    const t1x = slot.x - c.x, t1y = slot.y - c.y, t1 = Math.hypot(t1x, t1y) || 1;
+    const ax = start.x - t0x / t0 * 30, ay = start.y - t0y / t0 * 30, bx = slot.x + t1x / t1 * 22, by = slot.y + t1y / t1 * 22;
+    // one gradient along the chord carries the beam's colour and how far the part has gone (its wake is dimmer)
     const grad = svgEl('linearGradient', { id: uid + '-g', gradientUnits: 'userSpaceOnUse', x1: ax, y1: ay, x2: bx, y2: by }, defs);
     const stops = [[0, 0.3], [0, 0.3], [0, 1], [1, 1]].map(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#ffd25a', 'stop-opacity': a }, grad));
-    const d = `M${ax.toFixed(1)} ${ay.toFixed(1)} L${bx.toFixed(1)} ${by.toFixed(1)}`;
-    const w = Math.max(16, Math.min(40, L * 0.09));
-    const glow = svgEl('path', { d, stroke: `url(#${uid}-g)`, 'stroke-width': w * 2.2, opacity: 0.35 }, under);
-    glow.style.filter = 'blur(10px)';
+    const f1 = v => v.toFixed(1);
+    const d = `M${f1(ax)} ${f1(ay)} L${f1(start.x)} ${f1(start.y)} Q${f1(c.x)} ${f1(c.y)} ${f1(slot.x)} ${f1(slot.y)} L${f1(bx)} ${f1(by)}`;
+    // a broad sunbeam (Axel's pick): a wide soft shaft, the beam's body and a bright core
+    const w = Math.max(34, Math.min(84, L * 0.2));
+    const shaft = svgEl('path', { d, stroke: `url(#${uid}-g)`, 'stroke-width': w * 3.4, opacity: 0.2 }, under);
+    shaft.style.filter = 'blur(18px)';
+    const glow = svgEl('path', { d, stroke: `url(#${uid}-g)`, 'stroke-width': w * 1.8, opacity: 0.35 }, under);
+    glow.style.filter = 'blur(9px)';
     const body = svgEl('path', { d, stroke: `url(#${uid}-g)`, 'stroke-width': w, opacity: 0.55 }, under);
     body.style.filter = 'blur(3px)';
     const cgrad = svgEl('linearGradient', { id: uid + '-c', gradientUnits: 'userSpaceOnUse', x1: ax, y1: ay, x2: bx, y2: by }, defs);
     const coreStops = [[0, 0.25], [0, 0.25], [0, 1], [1, 1]].map(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#fff6d2', 'stop-opacity': a }, cgrad));
-    const core = svgEl('path', { d, stroke: `url(#${uid}-c)`, 'stroke-width': Math.max(2.5, w * 0.16), opacity: 0.9 }, under);
-    const beam = [glow, body, core];
+    const core = svgEl('path', { d, stroke: `url(#${uid}-c)`, 'stroke-width': Math.max(3, w * 0.14), opacity: 0.9 }, under);
+    const beam = [shaft, glow, body, core];
     for (const n of beam) {
       n.setAttribute('pathLength', 1); n.setAttribute('stroke-dasharray', '1 1'); n.setAttribute('stroke-dashoffset', 1);
       keep(n.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: SVF.beam, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'forwards' }));
     }
-    // motes of light drifting down the beam
+    // motes of light drifting along the arc, spread across the beam's width
     const motes = svgEl('g', { fill: '#fff3c0' }, under);
-    for (let i = 0; i < 16; i++) {
-      const k0 = Math.random(), side = (Math.random() - 0.5) * w * 0.8, nx = -dy / L * side, ny = dx / L * side;
-      const m = svgEl('circle', { cx: (ax + (bx - ax) * k0 + nx).toFixed(1), cy: (ay + (by - ay) * k0 + ny).toFixed(1), r: (1 + Math.random() * 1.8).toFixed(1) }, motes);
-      const run = (0.15 + Math.random() * 0.25) * L;
-      keep(m.animate([{ opacity: 0, transform: 'translate(0px, 0px)' }, { opacity: 1, offset: 0.3 },
-        { opacity: 0, transform: `translate(${(dx / L * run).toFixed(1)}px, ${(dy / L * run).toFixed(1)}px)` }],
-        { duration: 900 + Math.random() * 700, delay: SVF.beam * 0.4 + Math.random() * 600, iterations: 4, easing: 'linear' }));
+    for (let i = 0; i < 26; i++) {
+      const k0 = Math.random() * 0.85, run = 0.1 + Math.random() * 0.2, side = (Math.random() - 0.5) * w * 1.1;
+      const at = k => { const q = qPt(start, c, slot, Math.min(1, k)), q2 = qPt(start, c, slot, Math.min(1, k + 0.01)), tx = q2.x - q.x, ty = q2.y - q.y, tl = Math.hypot(tx, ty) || 1;
+        return { x: q.x - ty / tl * side, y: q.y + tx / tl * side }; };
+      const p0 = at(k0);
+      const m = svgEl('circle', { cx: f1(p0.x), cy: f1(p0.y), r: (1 + Math.random() * 2.2).toFixed(1) }, motes);
+      const frames = [0, 0.25, 0.5, 0.75, 1].map(u => { const q = at(k0 + run * u); return { transform: `translate(${f1(q.x - p0.x)}px, ${f1(q.y - p0.y)}px)`, opacity: u === 0 || u === 1 ? 0 : 1 }; });
+      keep(m.animate(frames, { duration: 1000 + Math.random() * 800, delay: SVF.beam * 0.4 + Math.random() * 700, iterations: 5, easing: 'linear' }));
     }
     // where the beam comes from: a shaft of light from the key on the page down to the workpiece
     let page = null;
@@ -1868,29 +1888,33 @@
       page = pageLayer();
       if (page) {
         const sr = stage.getBoundingClientRect(), [px, py] = [sr.left + start.x, sr.top + start.y];
-        const shaft = svgEl('path', { d: `M${screen.key.x.toFixed(1)} ${screen.key.y.toFixed(1)} L${px.toFixed(1)} ${py.toFixed(1)}`,
-          stroke: '#ffe08a', 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, page);
-        shaft.style.filter = 'blur(4px)';
-        keep(shaft.animate([{ strokeDashoffset: 1, opacity: 0.9 }, { strokeDashoffset: 0, opacity: 0.9, offset: 0.5 }, { strokeDashoffset: 0, opacity: 0 }],
+        const ks = svgEl('path', { d: `M${f1(screen.key.x)} ${f1(screen.key.y)} L${f1(px)} ${f1(py)}`,
+          stroke: '#ffe08a', 'stroke-width': 12, 'stroke-linecap': 'round', fill: 'none', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, page);
+        ks.style.filter = 'blur(4px)';
+        keep(ks.animate([{ strokeDashoffset: 1, opacity: 0.9 }, { strokeDashoffset: 0, opacity: 0.9, offset: 0.5 }, { strokeDashoffset: 0, opacity: 0 }],
           { duration: SVF.beam * 1.6, easing: 'ease-out', fill: 'forwards' }));
       }
     }
-    svBeam = { under, stops, coreStops, beam, motes, ax, ay, bx, by, L: Math.hypot(bx - ax, by - ay) };
+    svBeam = { under, stops, coreStops, beam, motes, ax, ay, bx, by, L: Math.hypot(bx - ax, by - ay), c, start, slot, w, d };
     await new Promise(r => setTimeout(r, SVF.beam));
-    // the page shaft clears itself
     if (page) Promise.allSettled(anims.map(a => a.finished)).then(() => page.remove());
     // a cue that never reaches the trail (the flight was cut short) cleans up after a while
     const mine = svBeam;
     setTimeout(() => { if (svBeam === mine) { svBeam = null; under.remove(); } }, SVF.ride + 4000);
   }
-  // The part slides down a straight sunbeam: one midpoint makes part-install.js travel in a straight line.
-  function svRoutePts({ start, slot }) { return start && slot ? [{ x: (start.x + slot.x) / 2, y: (start.y + slot.y) / 2 }] : []; }
+  // The part rides the beam's arc: points along the same curve (part-install.js travels them at an even pace, and the
+  // theme's easing makes it start slow and surge towards the robot).
+  function svRoutePts({ start, slot }) {
+    if (!start || !slot) return [];
+    const c = svBeam && svBeam.c ? svBeam.c : svArc(start, slot);
+    return Array.from({ length: 23 }, (_, i) => qPt(start, c, slot, (i + 1) / 24));
+  }
 
   function sunApproach({ overlay, pieces, stage, robot, bbox, duration }) {
     const { bay, vb } = bayBox(robot);
     const ride = svBeam; svBeam = null;
     const uid = 'svn-' + Math.random().toString(36).slice(2, 8);
-    const Hy = vb.y + vb.height * 0.9, sunX = vb.x + vb.width * 0.76;
+    const Hy = vb.y + vb.height * 0.9, sunX = vb.x + vb.width * 0.68, R = vb.width * 0.3;
     // bay-wide, behind the robot: sunset, then night
     const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
     bay.insertBefore(room, robot);
@@ -1908,10 +1932,15 @@
     svgEl('rect', { x: vb.x - 50, y: vb.y - 50, width: vb.width + 100, height: Hy - vb.y + 50 }, clip);
     const sunWrap = svgEl('g', { 'clip-path': `url(#${uid}-clip)` }, room);
     const sun = svgEl('g', {}, sunWrap);
-    const sunHalo = svgEl('circle', { cx: sunX, cy: Hy - 60, r: 80, fill: '#ff9a3a', opacity: 0.35 }, sun);
-    sunHalo.style.filter = 'blur(14px)';
-    const sunGold = svgEl('circle', { cx: sunX, cy: Hy - 60, r: 44, fill: '#ffd36a' }, sun);
-    const sunRed = svgEl('circle', { cx: sunX, cy: Hy - 60, r: 44, fill: '#e2391f', opacity: 0 }, sun);
+    // a big sun (Axel's pick, "visible sunset"): most of it above the floor's horizon at first, gone below it by the end
+    const sunY = Hy - R * 0.85;
+    const sunHalo = svgEl('circle', { cx: sunX, cy: sunY, r: R * 1.75, fill: '#ff9a3a', opacity: 0.4 }, sun);
+    sunHalo.style.filter = 'blur(22px)';
+    const sunGold = svgEl('circle', { cx: sunX, cy: sunY, r: R, fill: '#ffd36a' }, sun);
+    const sunRed = svgEl('circle', { cx: sunX, cy: sunY, r: R, fill: '#e2391f', opacity: 0 }, sun);
+    // bands of thin cloud across its face, darkening as it sets
+    const sunBands = svgEl('g', { fill: '#7a1d3a', opacity: 0 }, sun);
+    [0.18, 0.42, 0.62].forEach((k, i) => svgEl('rect', { x: sunX - R * (1.3 - i * 0.2), y: sunY - R * 0.2 + R * k, width: R * (2.4 - i * 0.3), height: R * (0.07 + i * 0.02), rx: R * 0.04 }, sunBands));
     const night = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height,
       fill: grad('-night', [[0, '#04071a'], [0.85, '#0b1640'], [1, '#0a0f2a']]), opacity: 0 }, room);
     const stars = svgEl('g', { fill: '#ffffff', opacity: 0 }, room);
@@ -1919,6 +1948,28 @@
       const s = svgEl('circle', { cx: (vb.x + Math.random() * vb.width).toFixed(1), cy: (vb.y + Math.random() * (Hy - vb.y) * 0.85).toFixed(1), r: (0.6 + Math.random() * 1.2).toFixed(2) }, stars);
       s.animate([{ opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }], { duration: 600 + Math.random() * 900, delay: Math.random() * 500, iterations: 8 });
     }
+    // sunset colour sweeping down through the hangar: wide soft bands, gold first, then rose and violet
+    const sweep = svgEl('g', { 'aria-hidden': 'true' }, room);
+    const sweepCols = ['#ffd36a', '#ffae4a', '#ff7a3a', '#f0506a', '#c03a7a', '#7a3090', '#4a2a8a', '#2a1a6a'];
+    sweepCols.forEach((col, i) => {
+      const hh = vb.height * 0.16;
+      const band = svgEl('rect', { x: vb.x - 20, y: vb.y - hh, width: vb.width + 40, height: hh, fill: col, opacity: 0 }, sweep);
+      band.style.filter = 'blur(12px)';
+      band.animate([{ transform: 'translateY(0px)', opacity: 0 }, { opacity: 0.38, offset: 0.25 }, { opacity: 0.3, offset: 0.75 },
+        { transform: `translateY(${(Hy - vb.y + hh * 0.4).toFixed(0)}px)`, opacity: 0 }],
+        { duration: duration * 0.55, delay: duration * (0.04 + i * 0.055), easing: 'ease-in-out', fill: 'both' });
+    });
+    // the sun's road on the floor: glints under it that fade as it goes down
+    const road = svgEl('g', { fill: '#ffc46a', opacity: 0 }, room);
+    for (let i = 0; i < 9; i++) {
+      const yy = Hy + 4 + i * (vb.y + vb.height - Hy - 6) / 9, ww = R * (0.25 + i * 0.12) * (0.7 + Math.random() * 0.5);
+      const g = svgEl('rect', { x: sunX - ww / 2 + (Math.random() - 0.5) * 8, y: yy, width: ww, height: 2.2, rx: 1.1 }, road);
+      g.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], { duration: 500 + Math.random() * 600, iterations: Infinity });
+    }
+    // a pool of the beam's light on the floor, under the part once it is over the bay
+    const pool = svgEl('ellipse', { cx: vb.x + vb.width / 2, cy: Hy + (vb.y + vb.height - Hy) * 0.45, rx: vb.width * 0.16, ry: (vb.y + vb.height - Hy) * 0.35, fill: '#ffd88a', opacity: 0 }, room);
+    pool.style.filter = 'blur(8px)';
+    room.insertBefore(sweep, night); room.insertBefore(road, night);
     const horizon = svgEl('line', { x1: vb.x, y1: Hy, x2: vb.x + vb.width, y2: Hy, stroke: '#ffb060', 'stroke-width': 2.5, opacity: 0 }, room);
     const haze = svgEl('g', { stroke: '#ffd9a0', 'stroke-width': 2, 'stroke-linecap': 'round', fill: 'none' }, room);
     const bands = Array.from({ length: 7 }, (_, i) => ({ el: svgEl('path', { opacity: 0 }, haze), y: vb.y + vb.height * (0.3 + i * 0.09), ph: Math.random() * 6 }));
@@ -1928,13 +1979,50 @@
     horizon.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.4 }, { opacity: 0.25 }], f(0, 1));
     // the sun sets: down through the horizon, flattening, gold to deep red
     sun.style.transformBox = 'view-box'; sun.style.transformOrigin = `${sunX}px ${Hy}px`;
-    sun.animate([{ transform: 'translateY(0px) scale(1, 1)' }, { transform: 'translateY(40px) scale(1.05, .9)', offset: 0.6 }, { transform: 'translateY(118px) scale(1.1, .82)' }],
-      { duration: duration * 0.95, easing: 'ease-in', fill: 'both' });
-    sunWrap.animate([{ opacity: 0 }, { opacity: 1 }], f(0, 0.3));
-    sunRed.animate([{ opacity: 0 }, { opacity: 0.85 }], f(0.15, 0.8));
-    sunHalo.animate([{ fill: '#ffb04a' }, { fill: '#c8202a' }], f(0.2, 0.9));
+    sun.animate([{ transform: 'translateY(0px) scale(1, 1)' }, { transform: `translateY(${(R * 0.7).toFixed(0)}px) scale(1.04, .93)`, offset: 0.5 },
+      { transform: `translateY(${(R * 2.05).toFixed(0)}px) scale(1.1, .84)` }], { duration: duration * 0.96, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'both' });
+    sunWrap.animate([{ opacity: 0 }, { opacity: 1 }], f(0, 0.22));
+    sunRed.animate([{ opacity: 0 }, { opacity: 0.88 }], f(0.12, 0.75));
+    sunBands.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.5 }, { opacity: 0.75 }], f(0.15, 0.9));
+    sunHalo.animate([{ fill: '#ffb04a', opacity: 0.4 }, { fill: '#c8202a', opacity: 0.55 }], f(0.2, 0.9));
+    road.animate([{ opacity: 0 }, { opacity: 0.7, offset: 0.3 }, { opacity: 0 }], f(0.05, 0.9));
     night.animate([{ opacity: 0 }, { opacity: 0.92 }], f(0.4, 1));
     stars.animate([{ opacity: 0 }, { opacity: 1 }], f(0.6, 1));
+
+    // the beam's light on the robot as the part passes over it: a warm wash in front of the robot
+    const wash = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.insertBefore(wash, robot.nextSibling);
+    const wg = svgEl('radialGradient', { id: uid + '-wash' }, defs);
+    [[0, '#ffe2a0', 0.75], [0.5, '#ffb050', 0.3], [1, '#ff9030', 0]].forEach(([o, c, a]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, wg));
+    const washDisc = svgEl('circle', { cx: 0, cy: 0, r: vb.width * 0.28, fill: `url(#${uid}-wash)`, opacity: 0 }, wash);
+    // the whole page at dusk (Axel's pick): the window goes orange, then dark, except the hangar, which has its own
+    // sunset, and the beam, which stays lit through the dusk
+    const dusk = pageLayer();
+    let duskG = null;
+    if (dusk && ride) {
+      const vw = innerWidth, vh = innerHeight, so = stage.getBoundingClientRect(), br = bay.getBoundingClientRect();
+      const dd = svgEl('defs', {}, dusk);
+      const dg = svgEl('linearGradient', { id: uid + '-dusk', x1: 0, y1: 1, x2: 0, y2: 0 }, dd);
+      [[0, '#ff8a3a'], [0.45, '#d8506a'], [1, '#5a2a8a']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, dg));
+      const mk = svgEl('mask', { id: uid + '-dmask', maskUnits: 'userSpaceOnUse', x: -50, y: -50, width: vw + 100, height: vh + 100 }, dd);
+      svgEl('rect', { x: -50, y: -50, width: vw + 100, height: vh + 100, fill: '#fff' }, mk);
+      const hole = svgEl('rect', { x: br.left + 6, y: br.top + 6, width: br.width - 12, height: br.height - 12, rx: 14, fill: '#000' }, mk);
+      hole.style.filter = 'blur(10px)';
+      const lane = svgEl('path', { d: ride.d, transform: `translate(${so.left.toFixed(1)} ${so.top.toFixed(1)})`, stroke: '#000', 'stroke-width': ride.w * 2.4, 'stroke-linecap': 'round', fill: 'none' }, mk);
+      lane.style.filter = 'blur(14px)';
+      duskG = svgEl('g', { mask: `url(#${uid}-dmask)` }, dusk);
+      const orange = svgEl('rect', { x: -50, y: -50, width: vw + 100, height: vh + 100, fill: `url(#${uid}-dusk)`, opacity: 0 }, duskG);
+      const dark = svgEl('rect', { x: -50, y: -50, width: vw + 100, height: vh + 100, fill: '#070a22', opacity: 0 }, duskG);
+      orange.animate([{ opacity: 0 }, { opacity: 0.42, offset: 0.55 }, { opacity: 0.25 }], f(0, 0.85));
+      dark.animate([{ opacity: 0 }, { opacity: 0.62 }], f(0.4, 1));
+      const dstars = svgEl('g', { fill: '#fff', opacity: 0 }, duskG);
+      for (let i = 0; i < 40; i++) svgEl('circle', { cx: (Math.random() * vw).toFixed(0), cy: (Math.random() * vh * 0.7).toFixed(0), r: (0.6 + Math.random() * 1.1).toFixed(1) }, dstars);
+      dstars.animate([{ opacity: 0 }, { opacity: 0.85 }], f(0.7, 1));
+    }
+    const toBay = (o, p) => {
+      const br = bay.getBoundingClientRect();
+      return { x: vb.x + (o.left + p.x - br.left) / (br.width || 1) * vb.width, y: vb.y + (o.top + p.y - br.top) / (br.height || 1) * vb.height, inside: o.left + p.x > br.left };
+    };
 
     // the fire trail in stage pixels, in front of everything
     const fire = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
@@ -2004,6 +2092,13 @@
         ride.coreStops[1].setAttribute('offset', Math.max(0, k - 0.04).toFixed(3));
         ride.coreStops[2].setAttribute('offset', Math.min(1, k + 0.02).toFixed(3));
       }
+      // the beam's light follows the part over the bay: on the robot and in a pool on the floor
+      if (lead) {
+        const q = toBay(o, lead), on = q.inside ? Math.min(1, t * 1.6) : 0;
+        washDisc.setAttribute('cx', q.x.toFixed(1)); washDisc.setAttribute('cy', q.y.toFixed(1));
+        washDisc.setAttribute('opacity', (0.5 * on).toFixed(2));
+        pool.setAttribute('cx', q.x.toFixed(1)); pool.setAttribute('opacity', (0.35 * on).toFixed(2));
+      }
       // a light haze over the bay as the heat comes down the beam
       bands.forEach(b => {
         let d = '';
@@ -2021,7 +2116,10 @@
       alive = false; cancelAnimationFrame(raf);
       for (const tr of trails) tr.piece.style.filter = '';
       fire.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished.then(() => fire.remove(), () => fire.remove());
-      haze.remove(); sunWrap.remove();
+      haze.remove(); sunWrap.remove(); road.remove(); pool.remove(); sweep.remove();
+      wash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => wash.remove(), () => wash.remove());
+      if (dusk) dusk.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1100, easing: 'ease-in-out', fill: 'forwards' }).finished
+        .then(() => dusk.remove(), () => dusk.remove());
       if (ride) ride.under.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-out', fill: 'forwards' }).finished
         .then(() => ride.under.remove(), () => ride.under.remove());
       pendingNight = handoff;
