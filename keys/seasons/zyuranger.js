@@ -14,7 +14,7 @@
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
   'use strict';
-  const { themes, svgEl, randomId, bayBox, pageLayer } = root.SentaiKeyTurnKit;
+  const { themes, svgEl, randomId, mix, bayBox, pageLayer } = root.SentaiKeyTurnKit;
 
   const ZY_TEAM = ['#d63a2f', '#2b2b30', '#2f6fd6', '#f2c230', '#ef7fb4'];   // Tyrannosaurus, Mastodon, Triceratops, sabre-tooth, Pteranodon
   const ZY_EDGE = ['#ffb3a0', '#c9c2b4', '#b8d4ff', '#fff0b0', '#ffd0e6'];   // a rim, so the black shows on the dusk and on the rock
@@ -65,21 +65,45 @@
   }
   function zyHole(pg, r) { pg.cut(`M${px(r.left)} ${px(r.top)} H${px(r.left + r.width)} V${px(r.top + r.height)} H${px(r.left)} Z`); }
   // While the flight and the landing run, the bay is lifted above the page (z-index 5 against the page's 4), so the
-  // robot never shows only through a hole in the page. Put back when the landing ends, or after a minute.
+  // robot never shows only through a hole in the page, and the hangar drawn behind the robot is hidden, so the page's
+  // world shows through the bay from the flight's first frame: the robot stands in the same world as the rest of the
+  // screen, not in a box. Put back when the landing ends (the hangar fades in as everything else fades out), or after
+  // a minute.
   let zyLifted = null;
-  function zyLift(bay) {
+  function zyLift(bay, robot) {
     if (!bay || !bay.style) return;
     if (!zyLifted || zyLifted.bay !== bay) {
       zyDrop();
-      zyLifted = { bay, position: bay.style.position, zIndex: bay.style.zIndex };
+      zyLifted = { bay, position: bay.style.position, zIndex: bay.style.zIndex, art: [] };
       bay.style.position = 'relative'; bay.style.zIndex = '5';
+    }
+    // the hangar: everything in the bay's drawing before the robot's own
+    let own = robot;
+    while (own && own.parentNode && own.parentNode !== bay) own = own.parentNode;
+    if (own && own.parentNode === bay && !zyLifted.art.length) {
+      for (let n = bay.firstElementChild; n && n !== own; n = n.nextElementSibling) {
+        if (!n.style || n.tagName === 'defs' || n.tagName === 'title') continue;
+        zyLifted.art.push({ n, v: n.style.visibility });
+        n.style.visibility = 'hidden';
+      }
     }
     clearTimeout(zyLifted.timer);
     zyLifted.timer = setTimeout(zyDrop, 60000);
   }
+  // the hangar back, fading in over ms
+  function zyShowArt(ms) {
+    const l = zyLifted;
+    if (!l) return;
+    l.art.forEach(({ n, v }) => {
+      n.style.visibility = v;
+      if (ms && n.animate) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-in-out' });
+    });
+    l.art = [];
+  }
   function zyDrop() {
     const l = zyLifted;
     if (!l) return;
+    zyShowArt(0);
     zyLifted = null; clearTimeout(l.timer);
     l.bay.style.position = l.position; l.bay.style.zIndex = l.zIndex;
   }
@@ -106,31 +130,84 @@
   }
 
   // The five guardian beasts, side on, facing right, feet on 0 0, about 120 long (the Pteranodon is drawn flying,
-  // its middle on 0 0). Silhouettes in the member's colour with a pale rim, an eye and a few marks.
+  // its middle on 0 0). Each is the body in the member's colour with a pale rim; behind it the far legs (and the
+  // spines, plates or ear that stick out) a shade darker; inside it, clipped to the body, a darker back, a lighter
+  // belly, stripes and patches, and lines for muscles, folds and fur; over it the ivory teeth, horns, fangs and claws,
+  // an eye with a brow and a glint.
   const ZY_BEASTS = [
     { // Tyrannosaurus
       body: 'M-70 -36 Q-40 -50 -16 -50 Q4 -58 18 -66 L46 -68 Q60 -66 60 -56 L42 -52 L54 -48 Q38 -38 24 -40 Q18 -30 14 -26 L22 -24 L20 -20 L12 -21 Q8 -14 8 -8 L13 0 L2 0 L-2 -10 L-8 0 L-19 0 Q-16 -16 -24 -26 Q-44 -32 -70 -36 Z',
-      eye: [40, -61], marks: 'M44 -52 L48 -50 M50 -52 L53 -50', head: [30, -58], len: 130 },
+      far: 'M-58 -40 l4 -5 l3 4 Z M-44 -44 l4 -6 l3 5 Z M-30 -47 l4 -6 l3 5 Z M-16 -50 l4 -6 l3 5 Z M-2 -54 l4 -6 l3 5 Z M10 -60 l4 -6 l3 5 Z',
+      back: 'M-70 -37 Q-40 -51 -16 -51 Q4 -59 18 -67 L46 -69 Q60 -67 61 -57',
+      belly: 'M24 -40 Q16 -30 10 -14 M8 -10 Q-4 -16 -22 -24 Q-44 -31 -70 -35',
+      spots: 'M-48 -45 l3 -2 l2 9 l-3 1 Z M-36 -48 l3 -2 l2 10 l-3 1 Z M-24 -50 l3 -2 l2 10 l-3 1 Z M-12 -51 l3 -2 l2 10 l-3 1 Z M0 -55 l3 -2 l2 9 l-3 1 Z M55.5 -62.5 l2.2 0 l0 1.2 l-2.2 0 Z',
+      lines: 'M-22 -24 Q-14 -14 -4 -12 M42 -52.4 L59 -56 M20 -48 q3 4 2 9 M27 -50 q3 4 2 9 M2 -10 l5 -1 M-58 -36 l2 -3 M-48 -33 l2 -3',
+      ivory: 'M45 -52.7 l1.2 2.8 l1.2 -3.1 Z M49 -53.6 l1.2 2.8 l1.2 -3.1 Z M53 -54.4 l1.2 2.8 l1.2 -3.1 Z M57 -55.3 l1.1 2.6 l1.1 -2.9 Z M46 -50.6 l1 -2.4 l1 2.7 Z M50 -49.3 l1 -2.4 l1 2.7 Z M22 -24 l2.8 1.4 l-2.9 0.8 Z M13 0 l3.2 -0.3 l-3.2 -2.4 Z M-8 0 l3.2 -0.3 l-3.2 -2.4 Z',
+      brow: 'M35 -64 Q40 -68 45 -64', eye: [40, -61], head: [30, -58], len: 130 },
     { // Mastodon
       body: 'M-52 -4 L-52 -30 Q-54 -54 -30 -62 Q-6 -68 14 -60 Q30 -58 36 -46 Q46 -36 44 -20 Q42 -8 48 -2 L42 0 Q35 -8 34 -22 L30 -24 L30 0 L18 0 L17 -20 L-30 -20 L-30 0 L-41 0 L-41 -18 Q-46 -12 -52 -4 Z',
-      eye: [26, -48], tusk: 'M34 -30 Q52 -26 58 -42', head: [30, -44], len: 115 },
+      far: 'M24 -22 L25 -1 L35 -1 L34 -22 Z M-36 -22 L-35 -1 L-25 -1 L-24 -22 Z M-52 -12 q-5 6 -3 12 l3 -1 q-1 -5 2 -8 Z',
+      back: 'M-53 -30 Q-54 -55 -30 -63 Q-6 -69 14 -61 Q30 -59 37 -46',
+      belly: 'M-41 -19 L17 -20 M-52 -6 L-52 -26',
+      spots: 'M6 -56 Q-6 -50 -2 -34 Q8 -28 16 -40 Q15 -51 6 -56 Z',
+      lines: 'M-48 -36 l-3 6 M-44 -46 l-3 6 M-36 -54 l-2 7 M-26 -58 l-1 7 M-14 -60 l0 7 M-2 -61 l1 7 M-40 -30 l-2 6 M-30 -38 l-2 7 M-18 -44 l-1 7 M-6 -46 l0 7 M-34 -26 l-1 5 M-22 -30 l-1 6 M-10 -32 l0 6 M2 -26 l1 5 M24 -30 l1 6 M-26 -10 l0 5 M22 -12 l0 5 M37 -30 l6 -1 M38 -22 l6 0 M40 -14 l6 1 M43 -7 l5 1 M4 -50 q3 6 1 12',
+      ivory: 'M19 0 q2 -2.6 4 0 Z M24 0 q2 -2.6 4 0 Z M-40 0 q2 -2.6 4 0 Z M-35 0 q2 -2.6 4 0 Z',
+      brow: 'M22 -51 Q26 -53.5 30 -50', eye: [26, -48], tusk: 'M34 -30 Q52 -26 58 -42', head: [30, -44], len: 115 },
     { // Triceratops
       body: 'M-64 -22 Q-42 -38 -14 -40 Q6 -42 18 -34 L22 -50 Q26 -64 36 -58 L40 -46 L58 -52 L46 -42 L50 -38 L62 -34 Q54 -24 40 -22 L31 -18 L31 0 L20 0 L18 -16 L-20 -16 L-22 0 L-33 0 L-33 -18 Q-48 -20 -64 -22 Z',
-      eye: [38, -36], marks: 'M24 -48 Q30 -54 34 -46', head: [38, -36], len: 130 },
+      far: 'M24 -20 L25 -1 L35 -1 L34 -20 Z M-28 -18 L-27 -1 L-17 -1 L-16 -18 Z M-46 -30 l5 -7 l5 4 Z M-34 -35 l5 -7 l5 4 Z M-22 -38 l5 -7 l5 4 Z M-10 -40 l5 -7 l5 4 Z M2 -40 l5 -6 l5 4 Z',
+      back: 'M-64 -23 Q-42 -39 -14 -41 Q6 -43 18 -35',
+      belly: 'M-33 -17 L18 -15 M31 -19 L40 -22',
+      spots: 'M21 -46 Q24 -60 34 -56 Q31 -48 27 -40 Z M-40 -30 a3 2 0 1 0 6 0 a3 2 0 1 0 -6 0 Z M-24 -34 a3 2 0 1 0 6 0 a3 2 0 1 0 -6 0 Z M-8 -35 a3 2 0 1 0 6 0 a3 2 0 1 0 -6 0 Z',
+      lines: 'M-10 -30 q4 4 0 8 M0 -31 q4 4 0 8 M-26 -24 Q-27 -19 -25 -16 M26 -24 Q29 -20 27 -17 M51 -33 L43 -29 M18 -34 L28 -40',
+      ivory: 'M40 -46 L58 -52 L46 -42 Z M52 -37.5 L55 -45 L57.5 -36.5 Z M21 -48 l-4 -2 l4 -2 Z M23 -55 l-3 -4 l4 0 Z M28 -60 l0 -5 l4 3 Z M33 -60 l3 -4 l1 5 Z M21 0 q2 -2.4 4 0 Z M26 0 q2 -2.4 4 0 Z M-32 0 q2 -2.4 4 0 Z M-27 0 q2 -2.4 4 0 Z',
+      brow: 'M34 -40 Q38 -42.5 42 -39', eye: [38, -36], marks: 'M24 -48 Q30 -54 34 -46', head: [38, -36], len: 130 },
     { // sabre-toothed tiger
       body: 'M-56 -28 Q-50 -42 -38 -34 Q-20 -38 10 -36 Q22 -46 36 -42 L48 -35 Q50 -28 43 -26 L41 -12 L37 -24 L29 -22 Q24 -16 20 -14 L22 0 L13 0 L12 -12 L-20 -12 L-24 0 L-33 0 L-31 -16 Q-40 -22 -40 -30 Q-46 -34 -56 -28 Z',
-      eye: [36, -35], marks: 'M-10 -34 L-6 -28 M0 -35 L4 -29 M10 -34 L13 -29', head: [36, -32], len: 110 },
+      far: 'M16 -16 L18 -1 L26 -1 L24 -16 Z M-28 -14 L-29 -1 L-21 -1 L-20 -14 Z M24 -43 L26 -51 L31 -44 Z',
+      back: 'M-38 -35 Q-20 -39 10 -37 Q22 -47 36 -43 L48 -36',
+      belly: 'M-31 -13 L12 -13 M20 -15 Q26 -18 30 -22',
+      spots: 'M-26 -37 l4 -1 l-1 10 l-2 0 Z M-14 -37.5 l4 -1 l-1 11 l-2 0 Z M-2 -37.5 l4 -1 l-1 11 l-2 0 Z M8 -37 l4 -2 l-1 10 l-2 0 Z M-48 -34 l3 -2 l1 6 l-2 1 Z M-56 -28 Q-54 -33 -50 -34 L-49 -30 Z M46 -36.5 l2 0 l0 1.6 l-2 0 Z',
+      lines: 'M43 -31 Q46 -30 48 -33 M37 -24 L43 -26 M14 -30 Q20 -24 18 -16 M-30 -26 Q-26 -20 -28 -14 M30 -40 q2 4 0 8',
+      ivory: 'M43 -26 L41 -12 L38.5 -24.5 Z M22 0 l2.6 -0.3 l-2.6 -2.2 Z M-24 0 l2.6 -0.3 l-2.6 -2.2 Z',
+      whisk: 'M46 -31 l7 -2 M46 -30 l7 1 M45 -29 l6 3',
+      brow: 'M32 -38.5 Q36 -41 40 -38', eye: [36, -35], head: [36, -32], len: 110 },
     { // Pteranodon, flying
       body: 'M-74 6 Q-44 -24 -8 -4 L2 -9 L0 -22 L12 -9 L40 -6 L12 -1 Q44 -24 74 6 Q34 -4 4 7 Q-34 -4 -74 6 Z',
+      far: 'M-5 4 l-4 6 l1.6 0.6 l4 -6 Z M-1 5 l-3 6 l1.6 0.6 l3 -6 Z',
+      back: 'M-74 5 Q-44 -25 -8 -5 M12 -2 Q44 -25 74 5',
+      belly: 'M-74 7 Q-34 -3 4 8 Q34 -3 74 7',
+      spots: 'M0 -22 L2 -9 L7 -12 Z M-6 -3 Q2 -8 10 -3 Q2 3 -6 -3 Z',
+      lines: 'M-8 -4 Q-30 -12 -60 0 M-10 -2 Q-30 -4 -46 2 M-10 0 Q-24 2 -32 3 M12 -1 Q34 -12 60 0 M12 0 Q30 -4 46 2 M12 2 Q22 2 32 3 M14 -6 L38 -6',
+      ivory: 'M-42.5 -11.5 l-2 -3.6 l3.6 1.4 Z M42.5 -11.5 l2 -3.6 l-3.6 1.4 Z',
       eye: [8, -6], head: [10, -6], len: 150, fly: true },
   ];
   function zyBeast(parent, i, s) {
-    const B = ZY_BEASTS[i], g = svgEl('g', { 'stroke-linejoin': 'round' }, parent);
-    svgEl('path', { d: B.body, fill: ZY_TEAM[i], stroke: ZY_EDGE[i], 'stroke-width': px(2.6 / Math.max(0.4, s)) }, g);
-    if (B.tusk) svgEl('path', { d: B.tusk, fill: 'none', stroke: ZY_IVORY, 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+    const B = ZY_BEASTS[i], c = ZY_TEAM[i], g = svgEl('g', { 'stroke-linejoin': 'round' }, parent);
+    const dark = mix(c, '#000000', 0.42), ink = i === 1 ? '#77716a' : mix(c, '#000000', 0.55), light = mix(c, '#ffffff', i === 1 ? 0.22 : 0.4);
+    const rim = px(2.6 / Math.max(0.4, s));
+    if (B.far) svgEl('path', { d: B.far, fill: i === 1 ? '#1a1a1e' : dark, stroke: ZY_EDGE[i], 'stroke-width': rim, opacity: 0.95 }, g);
+    svgEl('path', { d: B.body, fill: c }, g);
+    // the shading and the patterns, clipped to the body
+    const cid = randomId('zy-b-');
+    svgEl('path', { d: B.body }, svgEl('clipPath', { id: cid }, svgEl('defs', {}, g)));
+    const sh = svgEl('g', { 'clip-path': `url(#${cid})`, fill: 'none', 'stroke-linecap': 'round' }, g);
+    if (B.back) svgEl('path', { d: B.back, stroke: i === 1 ? '#121216' : dark, 'stroke-width': 10, opacity: 0.6 }, sh);
+    if (B.belly) svgEl('path', { d: B.belly, stroke: light, 'stroke-width': 8, opacity: 0.7 }, sh);
+    if (B.spots) svgEl('path', { d: B.spots, fill: i === 1 ? '#4a4644' : ink, opacity: 0.75 }, sh);
+    if (B.lines) svgEl('path', { d: B.lines, stroke: ink, 'stroke-width': 1.5, opacity: 0.9 }, sh);
+    svgEl('path', { d: B.body, fill: 'none', stroke: ZY_EDGE[i], 'stroke-width': rim }, g);
+    if (B.tusk) {
+      svgEl('path', { d: B.tusk, fill: 'none', stroke: '#6b5a3c', 'stroke-width': 6.4, 'stroke-linecap': 'round' }, g);
+      svgEl('path', { d: B.tusk, fill: 'none', stroke: ZY_IVORY, 'stroke-width': 4.6, 'stroke-linecap': 'round' }, g);
+    }
+    if (B.ivory) svgEl('path', { d: B.ivory, fill: ZY_IVORY, stroke: '#6b5a3c', 'stroke-width': 0.7 }, g);
+    if (B.whisk) svgEl('path', { d: B.whisk, fill: 'none', stroke: ZY_IVORY, 'stroke-width': 0.8, 'stroke-linecap': 'round', opacity: 0.85 }, g);
     if (B.marks) svgEl('path', { d: B.marks, fill: 'none', stroke: ZY_EDGE[i], 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.8 }, g);
     svgEl('circle', { cx: B.eye[0], cy: B.eye[1], r: 2.8, fill: ZY_IVORY }, g);
-    svgEl('circle', { cx: B.eye[0] + 0.6, cy: B.eye[1], r: 1.3, fill: '#1d1a12' }, g);
+    svgEl('circle', { cx: B.eye[0] + 0.6, cy: B.eye[1], r: 1.4, fill: '#1d1a12' }, g);
+    svgEl('circle', { cx: B.eye[0] + 1.1, cy: B.eye[1] - 0.6, r: 0.5, fill: '#ffffff' }, g);
+    if (B.brow) svgEl('path', { d: B.brow, fill: 'none', stroke: i === 1 ? ZY_EDGE[1] : ink, 'stroke-width': 2, 'stroke-linecap': 'round' }, g);
     return g;
   }
 
@@ -597,8 +674,9 @@
     const ages = zyAges(pg, stack, vw, vh, cm ? cm.b * 200 + cm.d * 200 + cm.f : vh * 0.6);
     const bay = robot ? bayBox(robot).bay : null;
     if (bay && bay.getBoundingClientRect) {
-      zyLift(bay);
-      zyHole(pg, bay.getBoundingClientRect());
+      // lifted, with its hangar hidden, so the world runs on behind the robot; a hole only where the bay can't be lifted
+      if (bay.style) zyLift(bay, robot);
+      else zyHole(pg, bay.getBoundingClientRect());
     }
     const fly = { page, pg, vw, vh, W, stack, H: ages.H };
     fly.timer = setTimeout(() => { if (zyFly === fly) zyFly = null; zyDropFly(fly); }, 30000);
@@ -718,6 +796,7 @@
         fly.timer = setTimeout(() => {
           if (zyLand !== fly) return;
           zyLand = null;
+          zyShowArt(900);
           fly.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then(() => fly.page.remove(), () => fly.page.remove());
         }, 1500);
       }
@@ -740,7 +819,7 @@
     const L = ZYL, anims = [], keep = a => { anims.push(a); return a; };
     const o = ms => clamp(ms / L.end, 0, 1);
     const { vb, bay: owner } = bayBox(robot);
-    zyLift(owner);
+    zyLift(owner, robot);
     const part = robot.querySelector('[data-part-number="13"]') || flown;
     // visibility, not opacity: the install job puts the part's opacity back when it ends, which in the app is at contact
     if (part) part.style.visibility = 'hidden';
@@ -756,18 +835,13 @@
     const S2 = (x, y) => m ? [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] : [x, y];
     const Gs = m ? S2(200, 200)[1] : vh * 0.4, ds = m ? Math.abs(m.d) || 1 : 1;
 
-    // the dig pit: the page's sky and rock drawn again in the bay, in screen units under the inverse of the robot's
-    // screen transform, so the layers at the bay's edges carry straight on into the page's
-    const pit = svgEl('g', {}, back);
+    // the dig pit: the bay is see-through (its hangar hidden), so the page's sky and rock behind it are the pit's;
+    // only where there is no page are they drawn in the bay itself
+    const pit = svgEl('g', {}, back), pitScene = svgEl('g', {}, pit);
     const drawScene = (parent, defs) => {
       zySkyRect(parent, defs, -60, -60, vw + 120, Gs + 64, ZY_TODAY);
       zyBands(parent, -60, vw + 60, Gs, vh + 60, 3013, { n: 8, grass: true, shift: 1 });
     };
-    if (m) {
-      const det = m.a * m.d - m.b * m.c || 1, ia = m.d / det, ib = -m.b / det, ic = -m.c / det, id = m.a / det;
-      const ie = -(ia * m.e + ic * m.f), iff = -(ib * m.e + id * m.f);
-      drawScene(svgEl('g', { transform: `matrix(${[ia, ib, ic, id, ie, iff].map(v => +v.toFixed(6)).join(' ')})` }, pit), ldefs);
-    } else drawScene(pit, ldefs);
     // the excavation grid: strings between pegs over the pit floor, a sieve and a trowel by the robot's feet
     const grid = svgEl('g', { stroke: '#f2e6c8', 'stroke-width': 1.4, opacity: 0.8 }, pit);
     const gTop = Math.max(top, (Gs - (m ? m.f : 0)) / ds) + 30;
@@ -832,14 +906,23 @@
     if (fly) { clearTimeout(fly.timer); zyLand = null; }
     const backPage = m ? zyLayer(4) : null, front = m ? zyLayer(null) : null;
     const br = owner && owner.getBoundingClientRect ? owner.getBoundingClientRect() : null;
-    // the flight's page stays up over the landing's own, which is there at full strength from contact, and fades off it
+    // the flight's page stays up over the landing's own (both under the lifted bay, which shows them through it), and
+    // fades off it; the landing's is there at full strength from contact
+    if (!(backPage && front && br)) {
+      if (m) {
+        const det = m.a * m.d - m.b * m.c || 1, ia = m.d / det, ib = -m.b / det, ic = -m.c / det, id = m.a / det;
+        const ie = -(ia * m.e + ic * m.f), iff = -(ib * m.e + id * m.f);
+        drawScene(svgEl('g', { transform: `matrix(${[ia, ib, ic, id, ie, iff].map(v => +v.toFixed(6)).join(' ')})` }, pitScene), ldefs);
+      } else drawScene(pitScene, ldefs);
+    }
+    // the hangar comes back into the bay as everything else fades out
+    const artTimer = setTimeout(() => zyShowArt(L.end - L.fadeOut), L.fadeOut);
     if (fly) {
-      if (backPage) { fly.page.style.zIndex = '5'; fly.page.parentNode.appendChild(fly.page); }
+      if (backPage) fly.page.parentNode.appendChild(fly.page);
       fly.page.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 1000, easing: 'ease-in', fill: 'forwards' }).finished.then(() => fly.page.remove(), () => fly.page.remove());
     }
     if (backPage && front && br) {
       const pg = zyPage(backPage, vw, vh);
-      zyHole(pg, br);
       const scene = svgEl('g', {}, pg.back);
       drawScene(scene, pg.defs);
       keep(scene.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
@@ -932,7 +1015,7 @@
       keep(fg.animate([{ opacity: 1 }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, fill: 'both' }));
     }
     return Promise.allSettled(anims.map(x => x.finished)).then(() => {
-      clearTimeout(revealTimer);
+      clearTimeout(revealTimer); clearTimeout(artTimer);
       if (part) part.style.visibility = '';
       layer.remove(); back.remove();
       zyDrop();
