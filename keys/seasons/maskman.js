@@ -30,30 +30,36 @@
   }
   // a tongue of flame pointing up, its base at 0 0
   const mmTongue = (w, h) => `M${px(-w)} 0 Q${px(-w * 1.1)} ${px(-h * 0.45)} ${px(-w * 0.35)} ${px(-h * 0.7)} Q0 ${px(-h * 1.05)} ${px(w * 0.35)} ${px(-h * 0.7)} Q${px(w * 1.1)} ${px(-h * 0.45)} ${px(w)} 0 Q0 ${px(h * 0.18)} ${px(-w)} 0 Z`;
-  function mmBlur(defs, sd) {
-    const id = randomId('mm-blur-'), f = svgEl('filter', { id, x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
-    svgEl('feGaussianBlur', { stdDeviation: sd }, f);
+  // A soft fill for mist, spray and glows: a radial fade to clear. It stands in for a blur filter, which phones have
+  // to redraw on every frame and which made the whole page flicker (Axel, 2026-12-12).
+  function mmGlow(defs, colour) {
+    const id = randomId('mm-glow-'), g = svgEl('radialGradient', { id }, defs);
+    [[0, 1], [0.45, 0.7], [0.75, 0.25], [1, 0]].forEach(([off, op]) => svgEl('stop', { offset: off, 'stop-color': colour, 'stop-opacity': op }, g));
     return `url(#${id})`;
   }
   function mmLayer(z) { const p = pageLayer(); if (p && z != null) p.style.zIndex = String(z); return p; }
   const mmView = () => [typeof innerWidth === 'number' ? innerWidth : 800, typeof innerHeight === 'number' ? innerHeight : 600];
 
   // The ink page: a layer at z-index 4, above the bench and the bay but under the flying part (its overlay is at 5),
-  // so the part flies in front of the mountains. Everything on it sits in one group behind a mask, so holes can be cut
-  // where the key and the bay show through.
+  // so the part flies in front of the mountains. Everything on it sits in one group behind a clip path, an outline of
+  // the window with holes cut (even-odd) where the key and the bay show through. (It was a mask three windows wide,
+  // which a phone redraws whole on every frame: the page-wide flicker Axel saw.)
   function mmInkPage(page, vw, vh) {
-    const defs = svgEl('defs', {}, page), id = randomId('mm-ink-');
-    const mask = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: -vw, y: -vh, width: vw * 3, height: vh * 3 }, defs);
-    svgEl('rect', { x: -vw, y: -vh, width: vw * 3, height: vh * 3, fill: '#fff' }, mask);
-    const back = svgEl('g', { mask: `url(#${id})` }, page);
-    const night = svgEl('rect', { x: px(-vw * 0.1), y: px(-vh * 0.1), width: px(vw * 1.2), height: px(vh * 1.2), fill: MM_INK, opacity: 0 }, back);
-    return { page, defs, mask, back, night };
+    const defs = svgEl('defs', {}, page), id = randomId('mm-ink-'), m = 60;
+    const outer = `M${-m} ${-m} H${px(vw + m)} V${px(vh + m)} H${-m} Z`, holes = [];
+    const cut = svgEl('path', { d: outer, 'clip-rule': 'evenodd' }, svgEl('clipPath', { id, clipPathUnits: 'userSpaceOnUse' }, defs));
+    const back = svgEl('g', { 'clip-path': `url(#${id})` }, page);
+    const night = svgEl('rect', { x: -m, y: -m, width: px(vw + 2 * m), height: px(vh + 2 * m), fill: MM_INK, opacity: 0 }, back);
+    return { page, defs, back, night, cut(d) { holes.push(d); cut.setAttribute('d', outer + ' ' + holes.join(' ')); } };
   }
-  // a hole in the ink, opening over ms from t (or there at once)
+  // a path with every x, y pair moved through f (absolute M, L, Q and C commands only)
+  const mmMapPath = (d, f) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, x, y) => f(+x, +y).map(px).join(' '));
+  // a hole in the ink, there at once; with t, a veil of ink over it fades from t over ms, so it seems to open
   function mmHole(ink, r, keep, t, ms) {
-    const hole = svgEl('rect', { x: px(r.left), y: px(r.top), width: px(r.width), height: px(r.height), rx: 6, fill: '#000', opacity: t == null ? 1 : 0 }, ink.mask);
-    if (t != null) keep(hole.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, delay: t, fill: 'forwards' }));
-    return hole;
+    ink.cut(`M${px(r.left)} ${px(r.top)} H${px(r.left + r.width)} V${px(r.top + r.height)} H${px(r.left)} Z`);
+    if (t == null) return;
+    const veil = svgEl('rect', { x: px(r.left), y: px(r.top), width: px(r.width), height: px(r.height), fill: MM_INK, opacity: 0.94 }, ink.page);
+    keep(veil.animate([{ opacity: 0.94 }, { opacity: 0 }], { duration: ms, delay: t, fill: 'both' }));
   }
 
   // Misty mountains, four ridges from far (high, pale) to near (low, dark), across the whole page: sharp peaks with
@@ -91,9 +97,9 @@
     });
   }
   // Mist: soft bands between the ridges, drifting slowly (the drift is not waited on).
-  function mmMist(land, vw, vh, blur, t0, keep) {
+  function mmMist(land, vw, vh, soft, t0, keep) {
     [[0.4, 0.5], [0.52, 0.45], [0.65, 0.4], [0.78, 0.35]].forEach(([y, op], i) => {
-      const band = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: px(vw * 0.5), ry: px(vh * 0.04), fill: '#d6cff0', filter: blur, opacity: t0 == null ? op : 0 }, land));
+      const band = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: px(vw * 0.58), ry: px(vh * 0.075), fill: soft, opacity: t0 == null ? op : 0 }, land));
       const x0 = vw * (0.15 + 0.25 * i), drift = vw * 0.12 * (i % 2 ? -1 : 1);
       band.animate([{ transform: TR(x0, vh * y) }, { transform: TR(x0 + drift, vh * y) }], { duration: 26000, easing: 'linear', fill: 'forwards' });
       if (t0 != null) keep(band.animate([{ opacity: 0 }, { opacity: op }], { duration: 1400, delay: t0 + i * 220, easing: 'ease-out', fill: 'forwards' }));
@@ -106,11 +112,13 @@
     const colour = MM_AURA[i], rim = MM_EDGE[i];
     const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
     const lines = (target, d, w) => {
+      svgEl('path', { d, stroke: colour, 'stroke-width': w + 11, opacity: 0.16 }, target);    // the aura round the figure
       svgEl('path', { d, stroke: rim, 'stroke-width': w + 3.5, opacity: 0.55 }, target);
       svgEl('path', { d, stroke: colour, 'stroke-width': w }, target);
     };
     lines(g, 'M-4 -47 L-17 -27 L-25 0 M4 -47 L17 -27 L25 0', 7);
     lines(g, 'M0 -48 L0 -76 M-8 -75 L8 -75', 9);
+    svgEl('circle', { cx: 0, cy: -87, r: 14, fill: colour, opacity: 0.16 }, g);
     svgEl('circle', { cx: 0, cy: -87, r: 8.5, fill: colour, stroke: rim, 'stroke-width': 2 }, g);
     const arms = [-1, 1].map(side => {
       const sx = side * 7;
@@ -151,6 +159,7 @@
   const MM_EYES = 'M-8.5 -2 L-1.5 0.5 L-2.5 4 L-8.5 1.5 Z M8.5 -2 L1.5 0.5 L2.5 4 L8.5 1.5 Z';
   function mmMask(parent, i) {
     const g = svgEl('g', {}, parent);
+    svgEl('path', { d: MM_MASK, fill: 'none', stroke: MM_AURA[i], 'stroke-width': 7, 'stroke-linejoin': 'round', opacity: 0.35 }, g);   // its aura
     svgEl('path', { d: MM_MASK, fill: MM_TEAM[i], stroke: MM_EDGE[i], 'stroke-width': 1.6, 'stroke-linejoin': 'round' }, g);
     svgEl('path', { d: 'M0 -16 L0 -7 M-7 9 Q0 12 7 9', fill: 'none', stroke: MM_EDGE[i], 'stroke-width': 1.3, opacity: 0.8 }, g);
     svgEl('path', { d: MM_EYES, fill: '#15121c' }, g);
@@ -243,8 +252,8 @@
         const ink = mmInkPage(inkPage, vw, vh);
         // the key shows through the ink
         const frame = layer(face, 'frame'), frameD = frame && frame.getAttribute && frame.getAttribute('d');
-        if (frameD) svgEl('path', { d: frameD, fill: '#000', transform: `translate(${px(box.left)} ${px(box.top)}) scale(${(box.width / 240).toFixed(4)} ${(box.height / 545).toFixed(4)})` }, ink.mask);
-        const soft = mmBlur(ink.defs, 14), fdefs = svgEl('defs', {}, front), fsoft = mmBlur(fdefs, 10);
+        if (frameD) ink.cut(mmMapPath(frameD, (x, y) => [box.left + x * box.width / 240, box.top + y * box.height / 545]));
+        const fdefs = svgEl('defs', {}, front);
         const fg = svgEl('g', {}, front);
         // 1. the page goes ink black
         keep(ink.night.animate([{ opacity: 0 }, { opacity: 0.94 }], { duration: C.inkMs, easing: 'ease-in', fill: 'forwards' }));
@@ -265,7 +274,7 @@
         const land = svgEl('g', {}, ink.back);
         const ridges = mmRidges(vw, vh, 1987);
         mmPaint(land, ridges, C.paint, C.ridgeGap, C.ridgeMs, keep);
-        mmMist(land, vw, vh, soft, C.mist, keep);
+        mmMist(land, vw, vh, mmGlow(ink.defs, '#d6cff0'), C.mist, keep);
         // and the floor of boards comes up in front of them
         const floor = pin(svgEl('g', {}, ink.back));
         svgEl('rect', { x: -10, y: px(floorY), width: px(vw + 20), height: px(vh - floorY + 10), fill: '#2a1d13', opacity: 0.96 }, floor);
@@ -291,7 +300,6 @@
         const faces = spots.map(([fx, s], i) => {
           const t = C.figures + i * C.figGap, holder = pin(svgEl('g', { opacity: 0 }, actors));
           const fig = mmFigure(holder, i);
-          fig.g.style.filter = `drop-shadow(0 0 6px ${MM_AURA[i]})`;
           mmSetPose(fig, 'rest');
           keep(holder.animate([{ transform: TR(fx, feet + 18, s * 0.92), opacity: 0 }, { transform: TR(fx, feet, s), opacity: 1 }], { duration: 650, delay: t, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }));
           const strike = i % 2 ? 'punchR' : 'punchL';
@@ -306,22 +314,25 @@
         faces.forEach(([fx, fy, s], i) => {
           const m = mmMask(fg, i), g = pin(m.g), t = C.masks + i * C.maskGap, spin = i % 2 ? -1 : 1;
           const a = (-90 + i * 72) * Math.PI / 180, rx = kx + Math.cos(a) * ringR, ry = ky + Math.sin(a) * ringR, ms = s * 0.78;
-          g.style.filter = `drop-shadow(0 0 5px ${MM_AURA[i]})`;
           keep(g.animate([{ transform: TR(starts[i][0], starts[i][1], 2.2, spin * 220), opacity: 0 }, { transform: TR(rx, ry, 1.6, spin * 30), opacity: 1, offset: 0.55 },
             { transform: TR(rx, ry, 1.6, 0), opacity: 1, offset: 0.68 }, { transform: TR(fx, fy, ms, 0), opacity: 1 }],
             { duration: C.maskFly, delay: t, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' }));
           const lit = C.eyes + i * C.eyeGap;
           keep(m.eyes.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.85 }], { duration: 500, delay: lit, easing: 'ease-out', fill: 'forwards' }));
+          // the colour is a dot laid over the key's own mark, which pops with it and fades as the click clears, so
+          // the mark is never snapped back to ivory at the end (Axel saw the key's parts jump as it locked in)
           const mark = marks[i];
           if (mark) {
-            at(mark, +mark.getAttribute('cx') || 120, +mark.getAttribute('cy') || 186);
-            keep(mark.animate([{ fill: MM_TEAM[i], stroke: MM_EDGE[i], transform: 'scale(1.6)' }, { fill: MM_TEAM[i], stroke: MM_EDGE[i], transform: 'scale(1)' }],
-              { duration: 500, delay: lit + 80, easing: 'ease-out', fill: 'forwards' }));
+            const mx = +mark.getAttribute('cx') || 120, my = +mark.getAttribute('cy') || 186, mr = +mark.getAttribute('r') || 8;
+            const dot = at(svgEl('circle', { cx: mx, cy: my, r: mr, fill: MM_TEAM[i], stroke: MM_EDGE[i], 'stroke-width': 1.6, opacity: 0 }, overlay), mx, my);
+            keep(dot.animate([{ opacity: 0 }, { opacity: 0, offset: o(lit + 80) }, { opacity: 1, offset: o(lit + 160) }, { opacity: 1, offset: o(C.clear) }, { opacity: 0 }],
+              { duration: E, easing: 'ease-in-out', fill: 'both' }));
+            [mark, dot].forEach(n => { at(n, mx, my); keep(n.animate([{ transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 500, delay: lit + 80, easing: 'ease-out' })); });
           }
         });
         // 6. a waterfall of light pours down onto the key, which holds still under it, with spray where it lands
         mmFalls(fg, fallX, fallW, -20, ky, C.falls, C.burst, keep, 13);
-        const spray = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: px(fallW * 0.6), ry: 16, fill: '#e6f3ff', filter: fsoft, opacity: 0 }, fg));
+        const spray = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: px(fallW * 0.8), ry: 28, fill: mmGlow(fdefs, '#e6f3ff'), opacity: 0 }, fg));
         keep(spray.animate([{ transform: TR(kx, ky), opacity: 0 }, { transform: TR(kx, ky, 1.1, 0, 1.3), opacity: 0.55, offset: 0.2 }, { transform: TR(kx, ky, 0.9), opacity: 0.4, offset: 0.6 },
           { transform: TR(kx, ky, 1.1, 0, 1.3), opacity: 0.55, offset: 0.9 }, { transform: TR(kx, ky, 1.6), opacity: 0 }], { duration: C.burst + 500 - C.falls, delay: C.falls, fill: 'both' }));
         const rnd = mmRandom(8);
@@ -342,7 +353,7 @@
         keep(wash.animate([{ transform: TR(kx, ky, 0.05), opacity: 0 }, { transform: TR(kx, ky, reach / 90), opacity: 1, offset: ok(C.kiMs) },
           { transform: TR(kx, ky, reach / 85), opacity: 0.85, offset: ok(C.shout - C.burst) }, { transform: TR(kx, ky, reach / 70), opacity: 1, offset: ok(C.shout - C.burst + 200) },
           { transform: TR(kx, ky, reach / 70), opacity: 0.8, offset: ok(C.clear - C.burst) }, { transform: TR(kx, ky, reach / 60), opacity: 0 }], { duration: kiLife, delay: C.burst, easing: 'ease-out', fill: 'both' }));
-        const fire = pin(svgEl('g', { filter: fsoft, opacity: 0 }, fg)), base = Math.min(vh + 40, ky + reach * 0.35), big = reach / 110;
+        const fire = pin(svgEl('g', { opacity: 0 }, fg)), base = Math.min(vh + 40, ky + reach * 0.35), big = reach / 110;
         [[0, 0, 1], [1, -26, 0.85], [2, 26, 0.85], [3, -50, 0.7], [4, 50, 0.7]].forEach(([i, ang, h]) => {
           const tongue = pin(svgEl('path', { d: mmTongue(30, 130 * h), fill: MM_AURA[i], 'fill-opacity': 0.42 }, fire)), frames = [];
           for (let n = 0; n <= 16; n++) frames.push({ transform: `rotate(${ang}deg) scale(${(1 + Math.sin(n * 1.7 + i) * 0.06).toFixed(3)}, ${(1 + Math.sin(n * 2.3 + i * 1.4) * 0.12).toFixed(3)})`, offset: n / 16 });
@@ -450,11 +461,11 @@
       keep(ink.night.animate([{ opacity: 0 }, { opacity: 0.94 }], { duration: 500, fill: 'forwards' }));
       land = svgEl('g', {}, ink.back);
       mmPaint(land, mmRidges(vw, vh, 1987), 0, 120, 600, keep);
-      mmMist(land, vw, vh, mmBlur(ink.defs, 14), 0, keep);
+      mmMist(land, vw, vh, mmGlow(ink.defs, '#d6cff0'), 0, keep);
     }
     const bay = robot ? bayBox(robot).bay : null;
     if (bay && bay.getBoundingClientRect) mmHole(ink, bay.getBoundingClientRect(), keep, 0, 600);
-    const r = stage.getBoundingClientRect(), soft = mmBlur(svgEl('defs', {}, mistPage), 12);
+    const r = stage.getBoundingClientRect(), soft = mmGlow(svgEl('defs', {}, mistPage), '#e2dcf6');
     const banks = mmPlan.stances.map((s, i) => {
       const x = r.left + s.x, y = r.top + s.y;
       // the ensō: one brush circle, not quite closed, in the colour of the kick that lands there
@@ -462,7 +473,7 @@
         'stroke-linecap': 'round', opacity: 0.85, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, ink.back);
       keep(enso.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 520, delay: 200 + i * 160, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }));
       return [-1, 1].map(side => {
-        const puff = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: 70, ry: 26, fill: '#e2dcf6', filter: soft, opacity: 0 }, mistPage));
+        const puff = pin(svgEl('ellipse', { cx: 0, cy: 0, rx: 96, ry: 42, fill: soft, opacity: 0 }, mistPage));
         keep(puff.animate([{ transform: TR(x + side * 60, y), opacity: 0 }, { transform: TR(x + side * 34, y), opacity: 0.5 }], { duration: 700, delay: 300 + i * 160, easing: 'ease-out', fill: 'forwards' }));
         return { puff, x, y, side };
       });
@@ -485,7 +496,6 @@
     if (fly) clearTimeout(fly.timer);
     const group = svgEl('g', { 'aria-hidden': 'true' });
     overlay.insertBefore(group, pieces[0] || null);
-    const defs = svgEl('defs', {}, group), soft = mmBlur(defs, 3);
     if (plan) {
       // a trail along every kick arc in one member's colour, drawn as the part flies it, lingering a while
       plan.kicks.forEach((kick, k) => {
@@ -528,10 +538,11 @@
       }
     }
     // the comet: five bands of colour and a white core behind every piece, with a glowing head
-    const comet = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', filter: soft }, group);
+    const comet = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, group);
     const trails = pieces.map(piece => {
-      const bands = [[MM_AURA[4], 24, 0.35], [MM_AURA[3], 18, 0.45], [MM_AURA[2], 13, 0.55], [MM_AURA[1], 9, 0.65], [MM_AURA[0], 5.5, 0.85], [MM_LIGHT, 2.2, 1]]
+      const bands = [[MM_LIGHT, 36, 0.1], [MM_AURA[4], 24, 0.35], [MM_AURA[3], 18, 0.45], [MM_AURA[2], 13, 0.55], [MM_AURA[1], 9, 0.65], [MM_AURA[0], 5.5, 0.85], [MM_LIGHT, 2.2, 1]]
         .map(([stroke, w, op]) => svgEl('path', { stroke, 'stroke-width': w, opacity: op }, comet));
+      svgEl('circle', { r: 24, fill: MM_LIGHT, opacity: 0.18 }, comet);
       const head = svgEl('circle', { r: 14, fill: MM_LIGHT, opacity: 0.55 }, comet);
       return { piece, bands, head, history: [] };
     });
@@ -603,8 +614,10 @@
       copy(hand, clip('k' + i, `M${x0} 314 H${x1} V1599 H${x0} Z`), fingers);
       return { fore, hand: handG, fingers };
     });
-    arm.style.opacity = '0'; hand.style.opacity = '0';
-    return { g, sides, done() { arm.style.opacity = ''; hand.style.opacity = ''; g.remove(); } };
+    // visibility, not opacity: the install job puts the part's opacity back when it ends, which in the app is at
+    // contact, and the real hands showed over the moving copies
+    arm.style.visibility = 'hidden'; hand.style.visibility = 'hidden';
+    return { g, sides, done() { arm.style.visibility = ''; hand.style.visibility = ''; g.remove(); } };
   }
   function mmLanding({ robot }) {
     const L = MML, anims = [], keep = a => { anims.push(a); return a; };
@@ -642,7 +655,6 @@
     [[0.5, 0, 1.45], [0.3, 1, 1], [0.7, 2, 1], [0.1, 3, 1], [0.9, 4, 1]].forEach(([fx, i, big], n) => {
       const holder = pin(svgEl('g', { opacity: 0 }, crew)), sc = 2.9 * big, x = vb.x + vb.width * fx;
       const fig = mmFigure(holder, i);
-      fig.g.style.filter = `drop-shadow(0 0 10px ${MM_AURA[i]})`;
       mmSetPose(fig, 'rest');
       const mask = mmMask(fig.g, i);
       mask.g.setAttribute('transform', 'translate(0 -87) scale(0.78)');
