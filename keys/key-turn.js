@@ -8662,7 +8662,7 @@
   function ecFloorAndPillars(back, bay, vb, roots, anims, unit, colX, ROOT) {
     const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
     const core = k => k === 1 ? '#e8ecf4' : EC_TEAM[k];
-    const reach = EC_LOCK + ROOT, close = reach + 4700;
+    const reach = EC_LOCK + ROOT, close = reach + 5900;
     const dirs = [-1, 1, -1, 1, 1], depth = [498, 501, 549, 553, 526];
     let fseed = 23;
     const frnd = () => (fseed = (fseed * 16807) % 2147483647) / 2147483647;
@@ -8701,7 +8701,7 @@
     const holder = svgEl('g', { 'clip-path': `url(#${cid})` }, back);
     const slots = [0, -100, 100, -150, 150], tall = [178, 122, 134, 104, 114], order = [2, 0, 3, 1, 4];   // the dragon's in the middle, tallest
     EC_TEAM.forEach((c, k) => {
-      const px = colX + slots[k], H = tall[k], w = 15 + (k ? 0 : 3), rise = reach + 520 + order[k] * 230, sink = reach + 4300 + order[k] * 90;
+      const px = colX + slots[k], H = tall[k], w = 15 + (k ? 0 : 3), rise = reach + 520 + order[k] * 230, sink = reach + 5500 + order[k] * 90;
       const left = [], right = [];
       for (let i = 0; i <= 6; i++) {
         const y = baseY + 6 - (H + 6) * i / 6, taper = 1 - 0.18 * i / 6;
