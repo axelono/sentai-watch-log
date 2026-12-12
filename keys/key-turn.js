@@ -975,7 +975,7 @@
     const vw = innerWidth, vh = innerHeight;
     const stopY = Math.max(40, box.top - Math.max(24, box.height * 0.25));
     // it comes down from the Bio Planet when there is one (Axel, 2026-12-12), otherwise from above the window
-    const top = from ? Math.min(from.y, stopY - 60) : -40;
+    const top = from ? Math.min(from.y, stopY - 120) : -40;
     const sx = from ? from.x : kx + (kx > vw / 2 ? -1 : 1) * Math.min(120, vw * 0.15);
     const descend = 720 * BIO_SLOW, unzip = 360 * BIO_SLOW, begin = performance.now();
     const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
@@ -1133,7 +1133,7 @@
   function bioPlanet(page, [kx, ky], box, at) {
     const vw = innerWidth, vh = innerHeight;
     const R = bioClamp(Math.min(vw, vh) * 0.17, 46, 100);
-    const px = kx + (kx > vw / 2 ? -1 : 1) * Math.min(70, vw * 0.12), py = Math.max(R * 0.55, box.top - R - 40);
+    const px = kx + (kx > vw / 2 ? -1 : 1) * Math.min(70, vw * 0.12), py = Math.max(R * 0.55, box.top - R - Math.min(150, box.top * 0.3)); // high enough that the lineage has a way to come down
     const uid = 'bp' + Math.random().toString(36).slice(2, 8);
     const defs = svgEl('defs', {}, page);
     const gr = svgEl('radialGradient', { id: uid + 'g', cx: 0.36, cy: 0.3, r: 0.78 }, defs);
