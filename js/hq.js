@@ -52,6 +52,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   function select(season) {
     for (const button of rack.children) button.setAttribute('aria-pressed', String(button.value === season.id));
     selected = season;
+    SentaiKeyTurn.preload([season.id]);
     scene(installed, installed.has(number(season)) ? number(season) : null);
     renderDetails(season, {
       installed: installed.has(number(season)),
@@ -91,5 +92,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   byId('lamp').classList.toggle('lit', installed.size > 0);
   // ?preview=<season id> plays that season's install on the real HQ once, after any real ones.
   const preview = seasons.find(s => s.id === previewId);
+  // The keys likely to play on this visit: the ones installing now, a ?preview= one and the season being watched.
+  SentaiKeyTurn.preload([...pending, preview, active].filter(Boolean).map(s => s.id));
   return playInstallations().then(() => preview && playInstallations([preview], {preview: true}));
 }

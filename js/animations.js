@@ -76,6 +76,7 @@ export function createInstaller(hq) {
         byId('tray').replaceChildren();
         byId('part').textContent = 'Installing ' + partName(season);
         byId('assembly').hidden = true;
+        await SentaiKeyTurn.load(season.id);
         const turn = SentaiKeyTurn.mount(well, season.id, {accent});
         const job = SentaiInstall.create({stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), part: n, bench: byId('tray'), accent,
           flight: SentaiKeyTurn.themes[season.id]?.flight, rack: slot.firstElementChild});
