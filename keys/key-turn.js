@@ -1663,10 +1663,15 @@
     svgEl('rect', { x: 0, y: 0, width: 4, height: 1, fill: '#c9fbf8' }, pat);
     const sweepG = svgEl('linearGradient', { id: uid + '-sweep', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     [[0, 0], [0.75, 0.45], [0.95, 1], [1, 0]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': GV_AQUA, 'stop-opacity': a }, sweepG));
-    const g = svgEl('g', {}, page);
+    const hole = svgEl('radialGradient', { id: uid + '-hole' }, defs);
+    [[0, 1], [0.6, 1], [1, 0]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#000', 'stop-opacity': a }, hole));
+    const mask = svgEl('mask', { id: uid + '-mask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: vw, height: vh }, defs);
+    svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: '#fff' }, mask);
+    svgEl('circle', { cx: box.left + box.width / 2, cy: box.top + box.height * 120 / 545, r: box.width * 0.62, fill: `url(#${uid}-hole)` }, mask);
+    const g = svgEl('g', {}, page), tinted = svgEl('g', { mask: `url(#${uid}-mask)` }, g);
     const fadeIn = (node, delay, dur, to) => keep(node.animate([{ opacity: 0 }, { opacity: to }], { delay, duration: dur, easing: 'ease-out', fill: 'both' }));
-    fadeIn(svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: GV_AQUA, opacity: 0 }, g), 0, 400, 0.12);
-    fadeIn(svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: `url(#${uid}-scan)`, opacity: 0 }, g), 100, 400, 0.22);
+    fadeIn(svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: GV_AQUA, opacity: 0 }, tinted), 0, 400, 0.12);
+    fadeIn(svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: `url(#${uid}-scan)`, opacity: 0 }, tinted), 100, 400, 0.22);
     let ticks = '';
     for (let y = 12; y < vh; y += 24) { const l = (y / 24) % 4 < 1 ? 14 : 7; ticks += `M0 ${y} H${l} M${vw} ${y} H${vw - l} `; }
     for (let x = 12; x < vw; x += 24) { const l = (x / 24) % 4 < 1 ? 14 : 7; ticks += `M${x} 0 V${l} M${x} ${vh} V${vh - l} `; }
@@ -1779,7 +1784,7 @@
   // floor, and the ribbon takes it through a loop and into the robot. All the way it leaves a trail of faceted gems
   // in the five gem colours and a thin band of their light. Stage pixels; the apparatus wait in place from the start.
   let gvRelay = null;   // the relay's stations, handed from the cue to the route and the trail
-  function gvRelayGeo(start, slot, stageH, stageW) {
+  function gvRelayGeo(start, slot, stageH, stageW, ph = 40) {
     const dir = slot.x >= start.x ? 1 : -1, W = Math.max(180, Math.abs(slot.x - start.x));
     const X = k => gvClamp(start.x + dir * W * k, 34, (stageW || 1e4) - 34), top = 20, bottom = Math.max(slot.y + 60, (stageH || slot.y + 200) - 26);
     const pts = [], mark = {};
@@ -1801,25 +1806,38 @@
     // hoop: down through a hoop standing in the air
     const hoop = { x: X(0.68), y: Math.min(bottom - 60, (clubs.y + slot.y) / 2 + 8) };
     line(clubs, hoop, 7); mark.hoop = pts.length - 1;
-    // ball: off a ball on the floor in front of the robot
-    const ball = { x: X(0.83), y: Math.min(bottom - 14, slot.y + gvClamp(W * 0.26, 50, 120)) };
+    // ball: the part comes down onto a ball on the bay floor in front of the robot (its feet touch the ball)
+    const s = gvClamp(Math.max(W * 0.06, ph * 0.35), 14, 30), ballR = s * 1.2 * 0.72;
+    const floorY = Math.max(slot.y + 40, (stageH || slot.y + 220) * 0.9), ballY = floorY - ballR;
+    const ball = { x: X(0.83), y: Math.max(hoop.y + 20, ballY - ballR - ph * 0.9) };
     line(hoop, ball, 7); mark.ball = pts.length - 1;
     // ribbon: up into a loop and down into the slot
-    const loopR = gvClamp(W * 0.075, 16, 34), l0 = { x: X(0.93), y: Math.min(slot.y - 10, ball.y - loopR * 3) };
+    const loopR = gvClamp(Math.max(W * 0.075, ph * 0.55), 16, 60);
+    const l0 = { x: X(0.93), y: Math.max(top + ph + loopR * 2, Math.min(slot.y - 10, ball.y - loopR * 2.2)) };
     line(ball, l0, 6); mark.ribbon = pts.length - 1;
     const lc = { x: l0.x, y: l0.y - loopR };
     for (let k = 1; k <= 16; k++) { const a = Math.PI / 2 + dir * Math.PI * 2 * k / 16; push({ x: lc.x + Math.cos(a) * loopR * -dir, y: lc.y + Math.sin(a) * loopR }); }
     mark.loop1 = pts.length - 1;
     line(pts[pts.length - 1], slot, 5);
     pts.pop(); // the flight adds the slot itself
-    const s = gvClamp(W * 0.045, 10, 20);
-    return { pts, mark, start, slot, anchor, r, clubs, hoop, ball, lc, loopR, s, dir, W };
+    const hr = Math.max(s * 1.7, ph * 1.1);
+    return { pts, mark, start, slot, anchor, r, clubs, hoop, hr, ball, ballY, ballR, lc, loopR, s, dir, W, ph };
   }
   async function gvLaunchCue({ robot, bbox, stage, start, slot }) {
     gvRelay = null;
     if (typeof document === 'undefined' || !stage || !start || !slot) return;
     const sr = stage.getBoundingClientRect();
-    const geo = gvRelayGeo(start, slot, sr.height, sr.width);
+    // the workpiece's half height on the bench, worked out the way the install fits it there
+    let half = 0;
+    try {
+      const tray = document.getElementById && document.getElementById('tray'), m = robot && robot.getScreenCTM && robot.getScreenCTM();
+      if (tray && m && bbox) {
+        const tb = tray.getBoundingClientRect(), sc = Math.hypot(m.a, m.b) || 1;
+        const fit = Math.min(1, 0.86 * tb.width / (bbox.width * sc), 0.8 * tb.height / (bbox.height * sc));
+        if (fit > 0) half = bbox.height * sc * fit / 2;
+      }
+    } catch (e) { /* keep the default */ }
+    const geo = gvRelayGeo(start, slot, sr.height, sr.width, half > 0 ? half : 40);
     const mk = z => {
       const l = svgEl('svg', { 'aria-hidden': 'true' });
       l.style.cssText = `position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:${z}`;
@@ -1836,17 +1854,8 @@
     [[0, '#fff3c4', 1], [0.4, '#ff9a3c', 0.9], [1, '#7a1d0b', 0]].forEach(([o, c, a]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, pitG));
     const anims = [], keep = a => (anims.push(a), a);
     // the launch pad, under the workpiece
-    // the pad sits under the workpiece's feet: its height on the bench, worked out the way the install fits it
-    let foot = 30;
-    try {
-      const tray = document.getElementById && document.getElementById('tray'), m = robot && robot.getScreenCTM && robot.getScreenCTM();
-      if (tray && m && bbox) {
-        const tb = tray.getBoundingClientRect(), sc = Math.hypot(m.a, m.b) || 1;
-        const fit = Math.min(1, 0.86 * tb.width / (bbox.width * sc), 0.8 * tb.height / (bbox.height * sc));
-        if (fit > 0) foot = 14 + bbox.height * sc * fit / 2 + 4;
-      }
-    } catch (e) { /* keep the default */ }
-    const px = start.x, py = start.y + foot, pw = gvClamp(geo.W * 0.3, 70, 130);
+    // the pad sits under the workpiece's feet
+    const px = start.x, py = start.y + (half > 0 ? 14 + half + 4 : 30), pw = gvClamp(geo.W * 0.3, 70, 130);
     const pad = svgEl('g', {}, back);
     gvRelay.pad = pad;
     const frame = svgEl('rect', { x: px - pw / 2 - 6, y: py - 8, width: pw + 12, height: 16, rx: 2, fill: `url(#${uid}-hz)`, opacity: 0 }, pad);
@@ -1887,12 +1896,12 @@
     // hoop: standing edge-on to the flight, its far half behind the part and its near half in front
     st.hoopBack = svgEl('g', { transform: `translate(${geo.hoop.x} ${geo.hoop.y})`, opacity: 0 }, back);
     st.hoopFront = svgEl('g', { transform: `translate(${geo.hoop.x} ${geo.hoop.y})`, opacity: 0 }, front);
-    const hr = s * 1.7;
+    const hr = geo.hr;
     svgEl('path', { d: `M0 ${-hr} A${hr * 0.45} ${hr} 0 0 0 0 ${hr}`, fill: 'none', stroke: team[2].glow, 'stroke-width': s * 0.28 }, st.hoopBack);
     svgEl('path', { d: `M0 ${-hr} A${hr * 0.45} ${hr} 0 0 1 0 ${hr}`, fill: 'none', stroke: team[2].glow, 'stroke-width': s * 0.28 }, st.hoopFront);
     appear(st.hoopBack, 500); appear(st.hoopFront, 500);
     // ball: on the floor
-    st.ball = svgEl('g', { transform: `translate(${geo.ball.x} ${geo.ball.y + s * 0.95})`, opacity: 0 }, back);
+    st.ball = svgEl('g', { transform: `translate(${geo.ball.x} ${geo.ballY})`, opacity: 0 }, back);
     st.ballInner = gvApparatus('ball', st.ball, s * 1.2, team[3]);
     appear(st.ball, 650);
     // ribbon: the stick floats by the loop
@@ -1944,10 +1953,10 @@
         st.ballInner.style.transformBox = 'fill-box'; st.ballInner.style.transformOrigin = '50% 100%';
         st.ballInner.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(1.35, .62)', offset: 0.2 }, { transform: 'scale(.9, 1.1)', offset: 0.45 }, { transform: 'scale(1, 1)' }],
           { duration: 420, easing: 'ease-out', fill: 'forwards' });
-        burst(geo.ball.x, geo.ball.y + s * 0.4, GV_TEAM[3].glow, 10, s * 2);
-        if (st.ball) st.ball.animate([{ opacity: 1, transform: `translate(${geo.ball.x}px, ${geo.ball.y + s * 0.95}px)` },
-          { opacity: 1, transform: `translate(${geo.ball.x + geo.dir * s * 2}px, ${geo.ball.y - s * 1.2}px)`, offset: 0.4 },
-          { opacity: 0, transform: `translate(${geo.ball.x + geo.dir * s * 4}px, ${geo.ball.y + s * 0.95}px)` }], { delay: 200, duration: 900, easing: 'ease-out', fill: 'forwards' });
+        burst(geo.ball.x, geo.ballY - geo.ballR, GV_TEAM[3].glow, 10, s * 2);
+        if (st.ball) st.ball.animate([{ opacity: 1, transform: `translate(${geo.ball.x}px, ${geo.ballY}px)` },
+          { opacity: 1, transform: `translate(${geo.ball.x - geo.dir * s * 2.5}px, ${geo.ballY - s * 3}px)`, offset: 0.4 },
+          { opacity: 0, transform: `translate(${geo.ball.x - geo.dir * s * 5}px, ${geo.ballY}px)` }], { delay: 200, duration: 900, easing: 'ease-out', fill: 'forwards' });
       } else if (name === 'ribbon') {
         if (st.ribbon) st.ribbon.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
         ribbon.animate([{ opacity: 0 }, { opacity: 0.95 }], { duration: 200, fill: 'forwards' });
