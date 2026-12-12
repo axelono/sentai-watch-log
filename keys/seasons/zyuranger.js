@@ -107,6 +107,13 @@
     zyLifted = null; clearTimeout(l.timer);
     l.bay.style.position = l.position; l.bay.style.zIndex = l.zIndex;
   }
+  // the bay and its robot, found on the page (the click is handed only the key)
+  function zyFindBay() {
+    const doc = root.document, bay = doc && doc.querySelector ? doc.querySelector('svg[data-era]') : null;
+    if (!bay || !bay.style) return null;
+    for (let n = bay.lastElementChild; n; n = n.previousElementSibling) if (n.localName === 'svg') return { bay, robot: n };
+    return null;
+  }
   function zyShake(nodes, t, ms, amp, keep, seed) {
     const rnd = zyRandom(seed || 61), frames = [];
     for (let n = 0; n <= 14; n++) {
@@ -347,7 +354,7 @@
     claws: 12700, clawGap: 110, clear: 14000, clearMs: 900 };
   // the world the click leaves up for the flight
   let zyHeld = null;
-  function zyDropHeld() { if (!zyHeld) return; clearTimeout(zyHeld.timer); zyHeld.page.remove(); zyHeld = null; }
+  function zyDropHeld() { if (!zyHeld) return; clearTimeout(zyHeld.timer); zyHeld.page.remove(); zyHeld = null; zyDrop(); }
 
   async function dinoClick({ rotor, face, layer }) {
     zyDropHeld();
@@ -369,7 +376,7 @@
     const sc = clamp(Math.min(vw, vh) / 480, 0.75, 1.8), ku = box.width / 240;
     const backPage = zyLayer(4), front = zyLayer(null);
     const rnd = zyRandom(1992);
-    let held = null;
+    let held = null, showTimer = 0;
     try {
       // On the key: each footprint mark takes its member's colour as that member's footprint lands (a copy over the
       // mark, gone by the end, so nothing snaps as it locks in).
@@ -434,6 +441,15 @@
         const frame = layer(face, 'frame'), frameD = frame && frame.getAttribute && frame.getAttribute('d');
         if (frameD) pg.cut(zyMapPath(frameD, (x, y) => toScreen(x, y)));
         const W = zyWorld(pg, pg.back, vw, vh), G = W.G;
+        // the robot: buried under the rock until the rock sinks, then it fades in standing in the dusk (the bay lifted
+        // over the page with its hangar hidden) and stays there through the flight
+        const found = zyFindBay();
+        if (found) {
+          showTimer = setTimeout(() => {
+            zyLift(found.bay, found.robot);
+            if (found.bay.animate) found.bay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: C.sinkMs * 0.8, easing: 'ease-out' });
+          }, C.sink);
+        }
         const fdefs = svgEl('defs', {}, front), fg = svgEl('g', {}, front);
         const lowFx = svgEl('g', {}, fg), paradeG = svgEl('g', {}, fg), topFx = svgEl('g', {}, fg);
 
@@ -558,12 +574,16 @@
       }
       await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
     } finally {
+      clearTimeout(showTimer);
       [emblem, ...marks].filter(Boolean).forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
       if (front) front.remove();
       if (held && backPage && backPage.isConnected !== false) {
         zyHeld = { page: backPage, pg: held.pg, W: held.W, vw: held.vw, vh: held.vh, timer: setTimeout(zyDropHeld, 15000) };
-      } else if (backPage) backPage.remove();
+      } else {
+        if (backPage) backPage.remove();
+        zyDrop();
+      }
     }
   }
 
