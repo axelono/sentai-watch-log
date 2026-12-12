@@ -658,7 +658,7 @@
         [0, 1, 2, 3, 4, 5, 6].forEach(k => {
           const ring = pin(svgEl('circle', { r: 100, fill: 'none', stroke: k % 2 ? '#ffd77a' : '#e0a64a', 'stroke-width': px((6 - k * 0.6) * sc), 'vector-effect': 'non-scaling-stroke', opacity: 0 }, lowFx));
           const R1 = Math.hypot(Math.max(gx, vw - gx), Math.max(gy, vh - gy)) * 1.05;
-          keep(ring.animate([{ transform: TF(gx, gy, GR / 100), opacity: 0.95 }, { transform: TF(gx, gy, R1 / 100), opacity: 0 }], { duration: 1500, delay: C.strike + k * 170, easing: 'cubic-bezier(.2,.5,.4,1)', fill: 'both' }));
+          keep(ring.animate([{ transform: TF(gx, gy, GR / 100), opacity: 0.95 }, { transform: TF(gx, gy, R1 / 100), opacity: 0 }], { duration: 1500, delay: C.strike + k * 170, easing: 'cubic-bezier(.2,.5,.4,1)', fill: 'forwards' }));
         });
         const gflash = pin(svgEl('circle', { r: 100, fill: drGlow(fdefs, '#fff0c0'), opacity: 0 }, gongG));
         keep(gflash.animate([{ transform: TF(gx, gy, GR / 60), opacity: 1 }, { transform: TF(gx, gy, GR / 25), opacity: 0 }], { duration: 700, delay: C.strike, easing: 'ease-out', fill: 'forwards' }));
