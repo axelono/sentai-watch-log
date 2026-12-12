@@ -10,7 +10,9 @@
 //   jagged lightning path, snapping from point to point, instead of a smooth arc. duration (ms) slows the flight. path(ctx) -> [{x, y}, …] (stage pixels) makes the part hop from
 //   point to point on its way, with ctx { stage, key, start, slot } (key: the seal, start: the lifted workpiece, slot: the
 //   landing point, all in stage pixels); with dash: true the hops are straight jumps that snap from rest to rest instead
-//   of arcs, and rest (0-1, default 0.18) is the share of each hop spent holding on its point. trail runs during the arc with
+//   of arcs, and rest (0-1, default 0.18) is the share of each hop spent holding on its point. route(ctx) -> [{x, y}, …]
+//   (same ctx, stage pixels) instead sends the part along a polyline at an even pace along its length, eased as a whole
+//   by easing (CSS easing). trail runs during the arc with
 //   ctx { overlay, pieces, stage, accent, robot, bbox, duration } (overlay is in stage pixels; pieces are the flying groups;
 //   robot and bbox give the landing point in robot units, for bay-wide build-ups);
 //   land runs at contact with ctx { robot, part, bbox, sides, accent, rack } in robot units.
@@ -165,8 +167,12 @@
       // a theme may send the part hopping through points of its own (flight.path, stage pixels)
       const hops = o.flight && o.flight.path
         ? (o.flight.path({ stage: o.stage, key: from || null, start: { x: g.bx, y: g.by - lift }, slot: { x: g.cx, y: g.cy } }) || []) : [];
+      // or along a route of its own (flight.route, stage pixels): a polyline it travels at an even pace along its
+      // length, like current down a wire, growing to size and splitting over the last stretch
+      const route = !hops.length && o.flight && o.flight.route
+        ? (o.flight.route({ stage: o.stage, key: from || null, start: { x: g.bx, y: g.by - lift }, slot: { x: g.cx, y: g.cy } }) || []) : [];
       // a theme that draws its own route turns the enamel wake off (flight.wake: false)
-      if (hops.length || (o.flight && o.flight.wake === false)) wake.remove();
+      if (hops.length || route.length || (o.flight && o.flight.wake === false)) wake.remove();
       else wake.animate([
         {strokeDashoffset: '.22', opacity: 0},
         {strokeDashoffset: '0', opacity: .85, offset: .18},
@@ -200,8 +206,25 @@
         if (f[0].offset !== 0) f.unshift({ transform: at(x0, y0 - lift, g.fit, -g.pinch, side), offset: 0 });
         return f;
       };
+      const routeFrames = side => {
+        const pts = [[x0, y0 - lift], ...route.map(h => [h.x - g.cx, h.y - g.cy]), [0, 0]];
+        const cum = [0];
+        for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        const L = cum[cum.length - 1] || 1, N = 72, f = [];
+        for (let i = 0, j = 0; i <= N; i++) {
+          const t = i / N, d = L * t;
+          while (j < pts.length - 2 && cum[j + 1] < d) j++;
+          const u = Math.min(1, (d - cum[j]) / ((cum[j + 1] - cum[j]) || 1));
+          const x = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * u, y = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * u;
+          const e = Math.max(0, (t - 0.8) / 0.2), w = Math.max(0, (t - 0.86) / 0.14);
+          f.push({ transform: at(x, y, g.fit + (1 - g.fit) * e, -g.pinch * (1 - w) + 2 * g.scale * Math.sin(w * Math.PI), side), offset: t });
+        }
+        f[N] = { transform: at(0, 0, 1, 0, side), offset: 1 };
+        return f;
+      };
       const frames = side => {
         if (hops.length) return hopFrames(side);
+        if (route.length) return routeFrames(side);
         const f = [];
         for (let i = 0; i <= 10; i++) {
           const t = i / 10 * 0.9, u = 1 - t;
@@ -226,7 +249,7 @@
         // A zigzag flight moves smoothly along its jagged path: the sharp corners carry the lightning look.
         // (It used steps() before, which read as the page freezing rather than as current jumping.)
         await Promise.all(pieces.map(pc => pc.wrap.animate(frames(pc.side),
-          { duration: flightMs, easing: zig || hops.length ? 'linear' : 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
+          { duration: flightMs, easing: zig || hops.length ? 'linear' : route.length ? (o.flight.easing || 'cubic-bezier(.45,.05,.4,1)') : 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards' }).finished));
       } finally {
         if (stopTrail) stopTrail();
       }
