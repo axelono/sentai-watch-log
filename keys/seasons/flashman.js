@@ -282,9 +282,10 @@
   // the outer point of the elbow and two fingertips). Each outline star belongs to the joint that lights it.
   function fmArmPlan(stage, start, slot) {
     const r = stage.getBoundingClientRect(), w = r.width || 400, h = r.height || 400;
-    const B = Math.max(120, Math.min(w * 0.62, h * 0.9)), ox = w * 0.5, oy = h * 0.47;
+    // a flexed arm across the whole stage: upper arm out from the bench, forearm up past the robot, fist raised
+    const B = Math.max(120, Math.min(w * 0.78, h)), ox = w * 0.5, oy = h * 0.5;
     const P = (u, v) => ({ x: Math.max(20, Math.min(w - 20, ox + u * B)), y: Math.max(20, Math.min(h - 20, oy + v * B)) });
-    const joints = [P(-0.38, -0.3), P(-0.2, 0.32), P(0.18, 0), P(0.3, -0.28)];
+    const joints = [P(-0.42, 0.14), P(0.06, 0.26), P(0.26, -0.1), P(0.3, -0.32)];
     const [s, e, wr, k] = joints;
     const unit = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; };
     const nrm = d => ({ x: -d.y, y: d.x });
