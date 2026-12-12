@@ -21,6 +21,7 @@
     return d + ' Z';
   }
   async function supernovaClick({ rotor, face, layer }) {
+    fmDropChart();
     const emblem = layer(face, 'emblem');
     const kids = emblem ? Array.from(emblem.children) : [];
     if (kids.length < FM_NOVA + 5) return;
@@ -56,6 +57,7 @@
     const homeScale = Math.max(0.05, box.width * 10 / 240 / S);   // the same star at the key's size
     const T = (x, y, s = 1, extra = '') => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${extra} scale(${s})`;
     const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    let chart = null, chartAt = null;  // the star chart, kept after the click for the flight
     try {
       // 1. The star map: each member's home star lights far out on the page, in the same direction as its star on
       //    the key, and a faint line links it to the one before. Its star on the key answers with a ping.
@@ -65,12 +67,13 @@
         const a = (-90 + i * 72 + nudge[i]) * Math.PI / 180;
         return [clamp(kx + Math.cos(a) * vw * 0.38 * spread[i], M, vw - M), clamp(ky + Math.sin(a) * vh * 0.32 * spread[i], M, vh - M)];
       });
-      let links = null, lights = [], chart = null;
+      let links = null, lights = [];
       if (page) {
         // the star chart: the page becomes a sky map around the key, rings and hour lines drawing in with dim stars,
-        // so the five home stars light in a real sky (swept away by the supernova)
+        // so the five home stars light in a real sky; it stays up after the click and the flight takes it over
         const far = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)), step = Math.max(40, Math.min(vw, vh) * 0.14);
         chart = svgEl('g', { fill: 'none', stroke: '#a9bcff', 'stroke-width': 1 }, page);
+        chartAt = { kx, ky, step, far };
         for (let k = 1; k * step < far + step; k++) {
           const ring = svgEl('circle', { cx: kx, cy: ky, r: k * step, opacity: k % 2 ? 0.22 : 0.14, pathLength: 100, 'stroke-dasharray': k % 2 ? '100 100' : '0.6 1.4' }, chart);
           if (k % 2) keep(ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 900, delay: 60 * k, easing: 'ease-out', fill: 'both' }));
@@ -206,7 +209,7 @@
       });
       if (page) {
         if (dimmer) keep(dimmer.animate([{ opacity: 0.5 }, { opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' }));
-        if (chart) keep(chart.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 420, delay: 80, easing: 'ease-out', fill: 'forwards' }));
+        if (chart) keep(chart.animate([{ opacity: 0.55 }, { opacity: 0.9 }], { duration: 700, delay: 80, easing: 'ease-out', fill: 'forwards' }));
         const reach = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)) + 24;
         const Rf = Math.max(30, Math.min(vw, vh) * 0.2);
         const disc = pin(svgEl('circle', { r: Rf, fill: '#fffbe6', opacity: 0 }, page));
@@ -257,8 +260,24 @@
       // leave the emblem and marks exactly as the key draws them
       [nova, core, ...stars, ...Array.from((layer(face, 'marks') || { children: [] }).children)].forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
-      if (page) page.remove();
+      if (page && chart && chartAt) {
+        // the star chart stays on the page after the click (Axel: "the star chart doesn't stay after the key click
+        // animation"); everything else goes, and the flight's cue takes the chart over
+        Array.from(page.childNodes).forEach(c => { if (c !== chart) c.remove(); });
+        fmKeepChart(page, chart, chartAt);
+      } else if (page) page.remove();
     }
+  }
+
+  // The click's star chart, waiting for the flight. If no flight comes for it, it goes after a while.
+  let fmChart = null;
+  function fmDropChart() {
+    if (!fmChart) return;
+    clearTimeout(fmChart.timer); fmChart.page.remove(); fmChart = null;
+  }
+  function fmKeepChart(page, chart, at) {
+    fmDropChart();
+    fmChart = { page, chart, ...at, timer: setTimeout(fmDropChart, 15000) };
   }
 
   // Flashman flight: warp jumps (Axel, 2026-12-11). He liked light speed's star field but said it felt like the
@@ -270,67 +289,67 @@
   // settle and twinkle; near stars are bigger and streak further than far ones; a flash of light marks every launch
   // and every arrival.
   // Then "the flight can make a bigger constellation, keep the star chart and build something": the click's star chart
-  // comes back behind the flight and the course is plotted on it first; the part's stops are the shoulder, elbow,
-  // wrist and fist of a giant arm (the part being installed), each jump draws a bone of it, at every stop lines branch
+  // comes back behind the flight and the course is plotted on it first; the part's stops are the shoulder, elbow
+  // and forearm end of a giant copy of the robot's arm frame (the part being installed), each jump draws a bone of it, at every stop lines branch
   // out to the stars of its outline, and once the fist is in, the whole arm blazes and settles into the chart before
-  // the last jump onto the robot. Its fifteen stars are kept for the landing, where they come down into the bay.
+  // the last jump onto the robot. Its stars are kept for the landing, where they come down into the bay.
   let fmWarp = null, fmPlan = null, fmFig = null;
   const FM_FLY = { duration: 8000, rest: 0.72, course: 1300 };
 
-  // The arm, in stage pixels: shoulder, elbow, wrist and fist of a flexed arm (fist up), and the fifteen stars of
-  // its figure: those four joints and eleven on its outline (both sides of the shoulder, upper arm, forearm and wrist,
-  // the outer point of the elbow and two fingertips). Each outline star belongs to the joint that lights it.
+  // The arm, in stage pixels: the robot's own arm frame (part 7 in vector-robot.js, its left arm, in the robot's
+  // units) drawn huge in the same pose, so it reads as the robot arm (Axel: "the constellation doesn't look like the
+  // arm ... as the robot arm at least"). The stops are the shoulder joint, the elbow joint and the end of the
+  // forearm. Its stars are those three joints first, then the corners of the frame: the shoulder joint's ring, the
+  // upper arm strut and its steel edge, the elbow joint's ring, the forearm strut and its inner rod. Each outline star
+  // belongs to the stop that lights it, and the edges are the frame's own outlines, joined star to star.
   function fmArmPlan(stage, start, slot) {
     const r = stage.getBoundingClientRect(), w = r.width || 400, h = r.height || 400;
-    // a flexed arm across the whole stage: upper arm out from the bench, forearm up past the robot, fist raised
-    const B = Math.max(120, Math.min(w * 0.78, h)), ox = w * 0.5, oy = h * 0.5;
-    const P = (u, v) => ({ x: Math.max(20, Math.min(w - 20, ox + u * B)), y: Math.max(20, Math.min(h - 20, oy + v * B)) });
-    const joints = [P(-0.42, 0.14), P(0.06, 0.26), P(0.26, -0.1), P(0.3, -0.32)];
-    const [s, e, wr, k] = joints;
-    const unit = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; };
-    const nrm = d => ({ x: -d.y, y: d.x });
-    const add = (p, n, t) => ({ x: p.x + n.x * t, y: p.y + n.y * t });
-    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-    const dU = unit(s, e), dF = unit(e, wr), dH = unit(wr, k);
-    const nU = nrm(dU), nF = nrm(dF), nE = nrm(unit(s, wr)), nH = nrm(dH);
-    // the arm bends toward the side its turn goes; the elbow's point is on the other side
-    const turn = dU.x * dF.y - dU.y * dF.x, outer = turn > 0 ? -1 : 1;
-    const stars = joints.map((p, j) => ({ ...p, joint: j }));
-    const side = [[], []];
-    [1, -1].forEach((sg, si) => {
-      const pts = [
-        { ...add(s, nU, sg * B * 0.12), joint: 0 },
-        { ...add(mid(s, e), nU, sg * B * (sg === outer ? 0.09 : 0.12)), joint: 1 },
-        sg === outer ? { ...add(e, nE, sg * B * 0.09), joint: 1 } : null,
-        { ...add(mid(e, wr), nF, sg * B * 0.085), joint: 2 },
-        { ...add(wr, nF, sg * B * 0.06), joint: 2 },
-        { ...add(add(k, dH, B * 0.1), nH, sg * B * 0.05), joint: 3 },
-      ].filter(Boolean);
-      pts.forEach(p => { p.i = stars.length; stars.push(p); side[si].push(p.i); });
+    const k = Math.max(1.2, Math.min(h * 0.86 / 172, w * 0.5 / 40)), cx = w * 0.45, cy = h * 0.5;
+    const F = (x, y, joint) => ({ x: cx + (x - 120) * k, y: cy + (y - 212) * k, joint });
+    const ring = (x, y, rad, n, joint, a0) => Array.from({ length: n }, (_, m) => {
+      const a = (a0 + m * 360 / n) * Math.PI / 180;
+      return F(x + Math.cos(a) * rad, y + Math.sin(a) * rad, joint);
     });
-    return { stage, points: [start, ...joints, slot], stars, side };
+    const joints = [F(128, 138, 0), F(112, 230, 1), F(114, 298, 2)];
+    const stars = [...joints], edges = [];
+    const add = (pts, closed) => { const ids = pts.map(p => stars.push(p) - 1); edges.push({ ids, closed }); return ids; };
+    add(ring(128, 138, 12, 6, 0, -90), true);                                                      // shoulder joint
+    const arm = add([F(121, 148, 1), F(131, 150, 1), F(117, 228, 1), F(107, 226, 1)], true);       // upper arm strut
+    const edge = [F(137, 154, 1), F(122, 213, 1)].map(p => stars.push(p) - 1);                       // its steel edge
+    edges.push({ ids: [arm[1], ...edge, arm[2]], closed: false });
+    add(ring(112, 230, 8, 5, 1, -54), true);                                                       // elbow joint
+    const fore = add([F(108, 239, 2), F(117, 239, 2), F(119, 298, 2), F(109, 298, 2)], true);      // forearm strut
+    const rod = [F(103, 244, 2), F(105, 290, 2)].map(p => stars.push(p) - 1);                        // inner rod
+    edges.push({ ids: [fore[0], ...rod, fore[3]], closed: false });
+    return { stage, points: [start, ...joints, slot], joints: joints.length, stars, edges };
   }
 
-  // Cue: the click's star chart draws back in round the key, the course is plotted across it stop by stop, then stars
+  // Cue: the click's star chart stays up round the key (drawn again only if it has gone), the course is plotted across it stop by stop, then stars
   // come out all over the page (the team colours among them) and brighten once together, the charge.
   async function lightspeedCue({ screen, stage, start, slot }) {
-    const page = pageLayer();
+    // the click's chart is still up: the cue carries on on its layer (a fresh one only if it has gone)
+    const held = fmChart;
+    if (held) { clearTimeout(held.timer); fmChart = null; }
+    const page = held ? held.page : pageLayer();
     fmPlan = stage && start && slot ? fmArmPlan(stage, start, slot) : null;
-    if (!page || !screen || !screen.slot) return;
+    if (!page || !screen || !screen.slot) { if (page) page.remove(); return; }
     const vw = innerWidth, vh = innerHeight, stars = [], anims = [], keep = a => { anims.push(a); return a; };
-    const kx = screen.key ? screen.key.x : vw * 0.3, ky = screen.key ? screen.key.y : vh * 0.5;
-    // the chart: rings and hour lines round the key, as in the click, faint enough to sit behind everything
-    const far = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)), step = Math.max(40, Math.min(vw, vh) * 0.14);
-    const chart = svgEl('g', { fill: 'none', stroke: '#a9bcff', 'stroke-width': 1 }, page);
-    for (let k = 1; k * step < far + step; k++) {
-      const ring = svgEl('circle', { cx: kx, cy: ky, r: k * step, opacity: 0, 'stroke-dasharray': k % 2 ? 'none' : '0.6 1.4', pathLength: 100 }, chart);
-      keep(ring.animate([{ opacity: 0 }, { opacity: k % 2 ? 0.2 : 0.13 }], { duration: 500, delay: 40 * k, fill: 'both' }));
-    }
-    for (let k = 0; k < 12; k++) {
-      const a = k * 30 * Math.PI / 180, r0 = step * 0.6;
-      const hour = svgEl('path', { d: `M${(kx + Math.cos(a) * r0).toFixed(1)} ${(ky + Math.sin(a) * r0).toFixed(1)} L${(kx + Math.cos(a) * far).toFixed(1)} ${(ky + Math.sin(a) * far).toFixed(1)}`,
-        opacity: 0 }, chart);
-      keep(hour.animate([{ opacity: 0 }, { opacity: 0.12 }], { duration: 500, delay: 80 + k * 25, fill: 'both' }));
+    const kx = held ? held.kx : screen.key ? screen.key.x : vw * 0.3, ky = held ? held.ky : screen.key ? screen.key.y : vh * 0.5;
+    const far = held ? held.far : Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)), step = held ? held.step : Math.max(40, Math.min(vw, vh) * 0.14);
+    if (held) keep(held.chart.animate([{ opacity: 0.9 }, { opacity: 1 }], { duration: 400, fill: 'forwards' }));
+    else {
+      // the chart drawn again: rings and hour lines round the key, as in the click, faint enough to sit behind everything
+      const chart = svgEl('g', { fill: 'none', stroke: '#a9bcff', 'stroke-width': 1 }, page);
+      for (let k = 1; k * step < far + step; k++) {
+        const ring = svgEl('circle', { cx: kx, cy: ky, r: k * step, opacity: 0, 'stroke-dasharray': k % 2 ? 'none' : '0.6 1.4', pathLength: 100 }, chart);
+        keep(ring.animate([{ opacity: 0 }, { opacity: k % 2 ? 0.2 : 0.13 }], { duration: 500, delay: 40 * k, fill: 'both' }));
+      }
+      for (let k = 0; k < 12; k++) {
+        const a = k * 30 * Math.PI / 180, r0 = step * 0.6;
+        const hour = svgEl('path', { d: `M${(kx + Math.cos(a) * r0).toFixed(1)} ${(ky + Math.sin(a) * r0).toFixed(1)} L${(kx + Math.cos(a) * far).toFixed(1)} ${(ky + Math.sin(a) * far).toFixed(1)}`,
+          opacity: 0 }, chart);
+        keep(hour.animate([{ opacity: 0 }, { opacity: 0.12 }], { duration: 500, delay: 80 + k * 25, fill: 'both' }));
+      }
     }
     // the plotted course: a dotted line runs from the bench through every stop to the robot, and each stop gets a
     // crosshair and its bearing ticked on the nearest ring as the line reaches it
@@ -382,7 +401,7 @@
       { duration: 420, easing: 'ease-in-out' }).finished.catch(() => {})));
   }
 
-  // Path: the four joints of the arm, plotted in the cue (or now, if the cue had no page to draw on).
+  // Path: the three stops on the arm, plotted in the cue (or now, if the cue had no page to draw on).
   function warpJumpPath({ stage, start, slot }) {
     if (!fmPlan || fmPlan.stage !== stage) fmPlan = fmArmPlan(stage, start, slot);
     fmPlan.points[0] = start; fmPlan.points[fmPlan.points.length - 1] = slot;
@@ -477,29 +496,31 @@
       // the bones: each jump draws a line behind the part (the last one, onto the robot, too)
       win.forEach((w, k) => line(seg2(pts[k], pts[k + 1]), w.start, w.len, FM_TEAM[k % 5], k && k < n - 1 ? 1.2 : 1));
       node(pts[0], win[0].start, FM_TEAM[0], true);
-      const figStars = plan.stars;
-      figStars.forEach(st => { if (st.joint != null && st.i == null) node(st, arrive(st.joint), FM_TEAM[(st.joint + 1) % 5], true); });
-      // the outline: at each stop, once the part is in, lines branch out from the joint to its outline stars, and
-      // each new outline star joins the one before it on its side, so the arm's contour grows stop by stop
-      const branchAt = j => arrive(j) + 180;
-      plan.side.forEach(chain => chain.forEach((i, c) => {
-        const st = figStars[i], local = chain.slice(0, c).filter(j => figStars[j].joint === st.joint).length;
-        const t = branchAt(st.joint) + local * 70, joint = figStars[st.joint];
-        line(seg2(joint, st), t, 260, FM_TEAM[(st.joint + 1) % 5], 0.7);
-        node(st, t + 220, FM_TEAM[(st.joint + 1) % 5], false);
-        if (c) {
-          const prev = figStars[chain[c - 1]];
-          line(seg2(prev, st), Math.max(t, branchAt(prev.joint)) + 200, 300, '#a9bcff', 0.8);
-        }
-      }));
-      // the shoulder cap and the fist close the outline
-      const [a0, b0] = [plan.side[0][0], plan.side[1][0]].map(i => figStars[i]);
-      const [a1, b1] = [plan.side[0][plan.side[0].length - 1], plan.side[1][plan.side[1].length - 1]].map(i => figStars[i]);
-      line(seg2(a0, b0), branchAt(0) + 480, 300, '#a9bcff', 0.8);
-      line(seg2(a1, b1), branchAt(3) + 480, 300, '#a9bcff', 0.8);
+      const figStars = plan.stars, J = plan.joints, lit = [];
+      figStars.slice(0, J).forEach((st, j) => { lit[j] = arrive(j); node(st, lit[j], FM_TEAM[(j + 1) % 5], true); });
+      // at each stop, once the part is in, faint lines branch out from the joint to the frame's corners round it, and
+      // each corner lights as a star
+      const branchAt = j => arrive(j) + 180, count = [];
+      figStars.forEach((st, i) => {
+        if (i < J) return;
+        const c = count[st.joint] = (count[st.joint] || 0) + 1, t = branchAt(st.joint) + (c - 1) * 55;
+        line(seg2(figStars[st.joint], st), t, 240, FM_TEAM[(st.joint + 1) % 5], 0.45);
+        node(st, t + 200, FM_TEAM[(st.joint + 1) % 5], false);
+        lit[i] = t + 200;
+      });
+      // then the frame's outlines join its stars, the joints' rings and the struts' edges, in gold
+      let built = 0;
+      plan.edges.forEach(e => {
+        const ids = e.closed ? [...e.ids, e.ids[0]] : e.ids, t0 = Math.max(...e.ids.map(i => lit[i])) + 60;
+        ids.slice(1).forEach((id, m) => {
+          const t = t0 + m * 80;
+          line(seg2(figStars[ids[m]], figStars[id]), t, 220, '#FFE08A', 1.1);
+          built = Math.max(built, t + 220);
+        });
+      });
       // the figure blazes: with the fist in, the whole arm flares white and gold, every star swells, then it all
       // settles back to a quieter glow in the chart
-      const blaze = branchAt(n - 2) + 620, dAll = lines.filter((_, i) => i !== n - 1).join(' ');
+      const blaze = built + 220, dAll = lines.filter((_, i) => i !== n - 1).join(' ');
       {
         for (const [wd, c, op] of [[14, '#FFE08A', 0.55], [4, '#ffffff', 1]]) {
           const p = svgEl('path', { d: dAll, stroke: c, 'stroke-width': wd, opacity: 0 }, figure);
@@ -508,7 +529,7 @@
         nodes.forEach(({ g, p }, k) => g.animate([{ transform: at(p, 1) }, { transform: at(p, 2), offset: 0.25 }, { transform: at(p, 1) }],
           { duration: 700, delay: blaze + (k % 5) * 20, easing: 'ease-out', composite: 'replace' }));
         figure.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0.62 }], { duration: 1600, delay: blaze, fill: 'forwards' });
-        const centre = figStars.slice(0, 4).reduce((m, p) => ({ x: m.x + p.x / 4, y: m.y + p.y / 4 }), { x: 0, y: 0 });
+        const centre = figStars.slice(0, J).reduce((m, p) => ({ x: m.x + p.x / J, y: m.y + p.y / J }), { x: 0, y: 0 });
         const halo = pins(svgEl('circle', { r: 60, fill: '#fffbe6', stroke: 'none', opacity: 0 }, group));
         halo.animate([{ opacity: 0, transform: at(centre, 0.4) }, { opacity: 0.35, transform: at(centre, 1.6), offset: 0.2 }, { opacity: 0, transform: at(centre, 3) }],
           { duration: 900, delay: blaze, easing: 'ease-out', fill: 'both' });
@@ -527,7 +548,7 @@
         frames.push({ opacity: 0, stroke: FM_TEAM[4], transform: at(p, 1.3) });
         halo.animate(frames, { duration: hold - 80, delay: start, easing: 'ease-in-out', fill: 'both' });
       }
-      // the landing takes the figure's fifteen stars down into the bay, from where they are on the screen
+      // the landing takes the figure's stars down into the bay, from where they are on the screen
       const r = stage.getBoundingClientRect();
       fmFig = figStars.map(p => ({ x: r.left + p.x, y: r.top + p.y }));
     }
@@ -569,7 +590,7 @@
   // planetarium; the stars glare with light spikes and shoot a ray to the next at the flash; and when the lights come
   // back the stars lift off the joints and fly up into the band.
   // Then "the landing can go harder": the whole page goes night, not just the bay; the flight's arm comes down, its
-  // fifteen stars sinking into the bay to become the target rings; a meteor shower crosses the page and falls into
+  // stars sinking into the bay to become the target rings; a meteor shower crosses the page and falls into
   // the bay; each member comes in as one comet from beyond the screen that runs down its line, leaving its stars
   // and drawing the line as it goes, and locks in at the end; at the flash the stars' spikes stretch across the whole
   // screen; and the turning sky winds up into a spiral galaxy round the robot before the stars join the band.
@@ -705,7 +726,7 @@
         { opacity: 0.14, offset: (reach + L.run + 300 - t0) / life }, { opacity: 0 }], { duration: life, delay: t0, easing: 'ease-in-out', fill: 'both' }));
     });
 
-    // the arm comes down: the flight's fifteen stars sink from where they hang on the screen into the bay, each to the
+    // the arm comes down: the flight's arm stars sink from where they hang on the screen into the bay, each to the
     // nearest joint still free, and become the target ring the member's star will land in
     const joints = [];
     FM_JOINTS.forEach((js, member) => js.forEach(([x, y], k) => joints.push({ x, y, member, k })));
@@ -932,7 +953,7 @@
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { back.remove(); front.remove(); if (page) page.remove(); });
   }
 
-  // flight: warp jumps (Axel's pick, 2026-12-11), now through the four joints of a giant arm
+  // flight: warp jumps (Axel's pick, 2026-12-11), now through the joints of a giant copy of the robot's arm frame
   themes.flashman = { charge: supernovaClick, flight: { cue: lightspeedCue, duration: FM_FLY.duration, dash: true, rest: FM_FLY.rest, path: warpJumpPath, trail: warpJumpTrail,
     land: starConstellation } };
 })(typeof window !== 'undefined' ? window : globalThis);
