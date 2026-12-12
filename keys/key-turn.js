@@ -21,7 +21,7 @@
     // click: one sunrise over a horizon across the page, then an eclipse over the whole page; flight: slides down a
     // sunbeam while the hangar goes from sunset to night; landing: the sun rises behind the robot, its light finds sky,
     // sea and land on the back wall, and a bigger solar flare (Axel's picks, 2026-12-12)
-    sunvulcan: { charge: sunriseClick, flight: { cue: svBeamCue, route: svRoutePts, duration: SVF_RIDE, wake: false, easing: 'cubic-bezier(.62,0,.86,.55)', trail: sunApproach, land: svLanding } },
+    sunvulcan: { charge: sunriseClick, flight: { cue: svBeamCue, route: svRoutePts, duration: SVF_RIDE, wake: false, easing: 'cubic-bezier(.55,0,.8,.65)', trail: sunApproach, land: svLanding } },
     // flight: rides a power line down a strip of board that unrolls from the bench, under a storm that follows it;
     // landing: a bolt drives it in, the hangar becomes a board, the emblem draws itself, the mecha's outline lights up
     denziman: { afterFlood: sparkDenziman, flight: { cue: dzTrackCue, route: dzRoutePts, duration: 3400, wake: false, trail: dzRideTrail, land: sparkBurst } },
@@ -1981,8 +1981,8 @@
     horizon.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.4 }, { opacity: 0.25 }], f(0, 1));
     // the sun sets: down through the horizon, flattening, gold to deep red
     sun.style.transformBox = 'view-box'; sun.style.transformOrigin = `${sunX}px ${Hy}px`;
-    sun.animate([{ transform: 'translateY(0px) scale(1, 1)' }, { transform: `translateY(${(R * 0.7).toFixed(0)}px) scale(1.04, .93)`, offset: 0.5 },
-      { transform: `translateY(${(R * 2.05).toFixed(0)}px) scale(1.1, .84)` }], { duration: duration * 0.96, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'both' });
+    sun.animate([{ transform: 'translateY(0px) scale(1, 1)' }, { transform: `translateY(${(R * 0.8).toFixed(0)}px) scale(1.04, .93)`, offset: 0.6 },
+      { transform: `translateY(${(R * 2.05).toFixed(0)}px) scale(1.1, .84)` }], { duration: duration, easing: 'linear', fill: 'both' });
     sunWrap.animate([{ opacity: 0 }, { opacity: 1 }], f(0, 0.22));
     sunRed.animate([{ opacity: 0 }, { opacity: 0.88 }], f(0.12, 0.75));
     sunBands.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.5 }, { opacity: 0.75 }], f(0.15, 0.9));
