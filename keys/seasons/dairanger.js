@@ -449,10 +449,11 @@
   // The temple gate over the whole page: a red pillar at each edge, a beam with a gold band and a roof of jade tiles
   // with upturned eaves along the top, and two red doors studded with gold, hinged on the pillars and meeting at the
   // key (sx), each with a gold ring. The doors are handed back to swing.
-  function drGate(parent, defs, vw, vh, sx, m) {
+  function drGate(parent, defs, vw, vh, m) {
     const g = pin(svgEl('g', {}, parent)), mn = Math.min(vw, vh);
     const pw = clamp(vw * 0.05, 22, 60), roofH = clamp(vh * 0.12, 48, 130), sp = clamp(mn * 0.085, 26, 70);
-    const seam = clamp(sx, pw + sp, vw - pw - sp);
+    // two even doors that meet in the middle of the page
+    const seam = vw / 2;
     const doorFill = drLinear(defs, [[0, '#8e1216'], [0.5, '#c8302a'], [1, '#8e1216']], 0, 0, 1, 0);
     const door = (dir, dw) => {
       const d = pin(svgEl('g', {}, g)), x0 = dir > 0 ? 0 : -dw, top = roofH, h = vh + m - top;
@@ -586,7 +587,7 @@
         keep(W.world.animate([{ opacity: 0 }, { opacity: 0, offset: o(C.shut + C.shutMs) }, { opacity: 1, offset: o(C.shut + C.shutMs + 1) }, { opacity: 1 }], { duration: E, easing: 'linear', fill: 'both' }));
         // the clouds drift and their scrolls turn
         W.rows.forEach((row, r) => keep(row.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${px((r % 2 ? -1 : 1) * vw * 0.06)}px, 0px)` }], { duration: E, easing: 'linear', fill: 'both' })));
-        const gate = drGate(pg.back, pg.defs, vw, vh, kx, pg.m);
+        const gate = drGate(pg.back, pg.defs, vw, vh, pg.m);
         // the robot: behind the doors until they open, then standing in the clouds (the bay lifted over the page with
         // its hangar hidden), and there through the flight; timed by an animation, so it keeps step with the preview
         const found = drFindBay();
@@ -621,7 +622,7 @@
         const burst = pin(svgEl('circle', { r: 100, fill: 'none', stroke: '#ffe8a0', 'stroke-width': 5, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, topFx));
         keep(burst.animate([{ transform: TF(kx, ky, 0.1), opacity: 1 }, { transform: TF(kx, ky, 1.8 * sc), opacity: 0 }], { duration: 600, delay: C.kiMs, easing: 'ease-out', fill: 'forwards' }));
 
-        // 2. the temple gate: it drops round the page with the doors standing open, the doors swing shut on the key
+        // 2. the temple gate: it drops round the page with the doors standing open, the doors swing shut across the page
         //    with a thud, then swing open on the sea of clouds; the gate rushes past us and is gone
         const swing = (s, a) => `skewY(${px(a)}deg) scale(${s.toFixed(3)}, 1)`;
         const L0 = `translate(${px(gate.pw)}px, 0px) `, R0 = `translate(${px(vw - gate.pw)}px, 0px) `;
