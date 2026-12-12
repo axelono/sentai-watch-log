@@ -813,7 +813,7 @@
   // with exhaust flames out of both sides, and a streak of light runs a victory lap round the bay.
   const TBL = { burst: 0, burstMs: 450, garage: 200, garageMs: 1000, slide: 1300, lock: 2700, armsIn: 2900, armsInMs: 600,
     bolts: [3800, 4560, 4100, 4860], boltMs: 450, armsOut: 5600, armsOutMs: 700, flag: 5700, flagMs: 2200, reveal: 6100, revealMs: 900,
-    lights: 6400, exhaust: 6600, exhaustGap: 480, park: 7000, parkGap: 340, parkMs: 1200, lap: 8000, lapMs: 2000, end: 11000 };
+    lights: 6400, exhaust: 6600, exhaustGap: 480, park: 7200, parkGap: 300, parkMs: 1100, lap: 8000, lapMs: 2000, end: 12500 };
   const TB_CHEST = [200, 164];
   const TB_PANELS = [
     [[188, 124], [212, 124], [216, 164], [200, 172], [184, 164]],
@@ -1005,9 +1005,9 @@
 
     // pit lane: the five cars come in off the race in the order they finished, pull into the garage along the floor and
     // park nose to tail in front of the robot, rocking on their springs as they stop
-    const parked = svgEl('g', {}, layer), floorY = bottom - 20, ps = 0.62;
+    const parked = svgEl('g', {}, layer), floorY = bottom - 20, ps = 0.8;
     [4, 2, 1, 3, 0].forEach((i, k) => {
-      const car = pin(tbCar(parked, i)), t = L.park + k * L.parkGap, x = 112 + k * 40, x0 = right + 50;
+      const car = pin(tbCar(parked, i)), t = L.park + k * L.parkGap, x = 104 + k * 48, x0 = right + 50;
       const at = (ms, xx, r = 180, op = 1) => ({ transform: TF(xx, floorY, ps, r), opacity: op, offset: o(ms) });
       keep(car.animate([at(0, x0, 180, 0), at(t, x0, 180, 0), { ...at(t + 80, x0 - 14), easing: 'cubic-bezier(.2,.6,.3,1)' }, at(t + L.parkMs, x - 3, 180),
         at(t + L.parkMs + 140, x + 1, 184), at(t + L.parkMs + 300, x, 178), at(t + L.parkMs + 420, x, 180), at(L.end - 1000, x, 180), at(L.end - 400, x, 180, 0), at(L.end, x, 180, 0)],
