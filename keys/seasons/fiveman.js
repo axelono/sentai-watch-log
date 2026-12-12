@@ -456,7 +456,8 @@
   // flight out like a problem as the planes reach them; loose pages flutter in the wake; near the bay the planes
   // unfold back into the shells.
   const FM_FLY = { duration: 9000 };
-  let fmPlan = null, fmFly = null;
+  // fmLand: the flight's board, handed to the landing at contact so the board never fades out and in again
+  let fmPlan = null, fmFly = null, fmLand = null;
   // The space the part can fly in, in stage pixels: the window, cut down to every box round the stage that clips
   // what spills out of it (the app's console screen does)
   function fmFlySpace(stage, r) {
@@ -529,6 +530,7 @@
     const held = fmHeld;
     if (held) { clearTimeout(held.timer); fmHeld = null; }
     fmDropFly(fmFly); fmFly = null;
+    fmDropFly(fmLand); fmLand = null;
     fmPlan = stage && start && slot ? fmLinePlan(stage, start, slot) : null;
     const [vw, vh] = held ? [held.vw, held.vh] : fmView();
     const page = held ? held.page : fmLayer(4);
@@ -695,17 +697,26 @@
       stage.appendChild(layer); layer.appendChild(group);
       planesG.remove();
       group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then(() => layer.remove(), () => layer.remove());
-      if (fly) fly.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then(() => fly.page.remove(), () => fly.page.remove());
+      // the board stays up for the landing, which takes it over at contact; if no landing does, it fades
+      if (fly) {
+        clearTimeout(fly.timer);
+        fmLand = fly;
+        fly.timer = setTimeout(() => {
+          if (fmLand !== fly) return;
+          fmLand = null;
+          fly.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then(() => fly.page.remove(), () => fly.page.remove());
+        }, 1500);
+      }
     };
   }
   // Fiveman landing (robot units, the bay's 400 x 560 drawing, from contact): the shells pop loose and hover while the
   // bay turns into a classroom (a board with the lesson chalked on it, a clock, desks in the team's colours) and dotted
   // outlines with arrows show where they go; out on the page a giant globe spins and five rings in the team's colours
   // wrap round the Earth; the shells slide home, the folio closes over the bay with a thump and a puff of chalk dust,
-  // and stays shut while a giant gold-star stamp slams down: full marks; the closed book fades out with the rest.
+  // and stays shut; last of all a giant gold-star stamp slams down, full marks, and everything fades out together.
   const FML = { pop: 0, popMs: 420, room: 200, roomMs: 1000, write: 900, guide: 1800, globe: 2300, globeMs: 1000, rings: 3400,
     ringGaps: [0, 260, 480, 760, 980], ringMs: 700, home: 5300, homeMs: 600, bookIn: 5500, close: 6000, closeMs: 650, swap: 6750,
-    stamp: 7700, stampMs: 420, lift: 8800, fadeOut: 11500, end: 12500 };
+    stamp: 9900, stampMs: 420, lift: 11300, fadeOut: 12400, end: 13400 };
   const FM_SHELL = [[110, 118], [146, 114], [150, 126], [146, 162], [114, 166], [106, 144]];
   const fmShellD = side => 'M' + FM_SHELL.map(([x, y]) => `${side < 0 ? x : 400 - x} ${y}`).join(' L') + ' Z';
   // the biggest clear stretch of the window beside a box (left, right, above or below it): its middle and its size
@@ -862,14 +873,22 @@
     // the page: the board again round the bay, the giant globe beside it, the folio closing over the bay, and the stamp
     const m = robot.getScreenCTM ? robot.getScreenCTM() : null;
     const [vw, vh] = fmView();
-    const backPage = m ? fmLayer(4) : null, front = m ? fmLayer(null) : null;
+    // the flight's board carries straight on (its bay hole already cut), so nothing fades out and back in at contact
+    const fly = fmLand && fmLand.vw === vw && fmLand.vh === vh && fmLand.page.isConnected !== false ? fmLand : null;
+    if (fmLand) { clearTimeout(fmLand.timer); if (!fly) fmDropFly(fmLand); fmLand = null; }
+    const backPage = m ? (fly ? fly.page : fmLayer(4)) : (fly && fly.page.remove(), null), front = m ? fmLayer(null) : null;
     const br = owner && owner.getBoundingClientRect ? owner.getBoundingClientRect() : null;
+    if (backPage && !(front && br)) backPage.remove();
     if (backPage && front && br) {
-      const pg = fmPage(backPage, vw, vh);
-      fmHole(pg, br, keep);
-      keep(pg.board.animate([{ opacity: 0 }, { opacity: 0.97, offset: o(700) }, { opacity: 0.97, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
+      const pg = fly ? fly.pg : fmPage(backPage, vw, vh), b0 = fly ? 0.97 : 0;
+      if (fly) {
+        // the flight's chalk (the route, the faded lesson, the old frame) wipes off as the new lesson goes up
+        [...pg.back.children].filter(n => n !== pg.board).forEach(n => keep(n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in', fill: 'forwards' })));
+      } else fmHole(pg, br, keep);
+      pg.board.getAnimations().forEach(a => a.cancel());
+      keep(pg.board.animate([{ opacity: b0 }, { opacity: 0.97, offset: o(700) }, { opacity: 0.97, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
       const frame = fmFrame(pg.back, vw, vh);
-      keep(frame.animate([{ opacity: 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, fill: 'both' }));
+      keep(frame.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, fill: 'both' }));
       // the lesson's chalk round the bay: lines of writing where there is room
       const lesson = svgEl('g', {}, pg.back), lh = clamp(vh * 0.022, 9, 16), bay = { l: br.left - 20, r: br.right + 20, t: br.top - 20, b: br.bottom + 20 };
       const spot = fmFree(br, vw, vh), R = spot.s > 140 ? clamp(spot.s * 0.32, 50, 240) : clamp(Math.max(br.width, br.height) * 0.62, 80, 420);
