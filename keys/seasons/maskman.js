@@ -56,21 +56,24 @@
     return hole;
   }
 
-  // Misty mountains, four ridges from far (high, pale) to near (low, dark), across the whole page.
+  // Misty mountains, four ridges from far (high, pale) to near (low, dark), across the whole page: sharp peaks with
+  // steep, hollow sides, as an ink painting draws them.
   function mmRidges(vw, vh, seed) {
     const rnd = mmRandom(seed);
-    return [[0.44, 0.2, 0.25], [0.56, 0.17, 0.5], [0.69, 0.14, 0.75], [0.82, 0.11, 1]].map(([base, amp, tone], k) => {
-      const n = 6 + k * 2, pts = [];
+    return [[0.46, 0.27, 0.25, 3], [0.58, 0.22, 0.5, 4], [0.7, 0.16, 0.75, 5], [0.83, 0.1, 1, 6]].map(([base, amp, tone, peaks], k) => {
+      const pts = [], n = peaks * 2, step = vw * 1.1 / n;
       for (let i = 0; i <= n; i++) {
-        const peak = i % 2 ? 0.75 + rnd() * 0.25 : 0.15 + rnd() * 0.3;
-        pts.push([-vw * 0.05 + vw * 1.1 * i / n, vh * (base - amp * peak)]);
+        const x = -vw * 0.05 + step * i + (i && i < n ? (rnd() - 0.5) * step * 0.7 : 0);
+        const lift = i % 2 ? (0.55 + rnd() * 0.45) * (i === 1 + 2 * Math.floor(rnd() * peaks) ? 1.3 : 1) : rnd() * 0.18;
+        pts.push([x, vh * (base - amp * lift)]);
       }
       let d = `M${px(pts[0][0])} ${px(pts[0][1])}`;
-      for (let i = 1; i < pts.length - 1; i++) {
-        const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
-        d += ` Q${px(pts[i][0])} ${px(pts[i][1])} ${px(mx)} ${px(my)}`;
+      for (let i = 1; i <= n; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], up = i % 2 === 1;
+        // the side bows in, so it rises steeply into a sharp peak and spreads out at the foot
+        const cx = up ? x0 + (x1 - x0) * 0.72 : x0 + (x1 - x0) * 0.28, cy = up ? y0 + (y1 - y0) * 0.25 : y1 + (y0 - y1) * 0.25;
+        d += ` Q${px(cx)} ${px(cy)} ${px(x1)} ${px(y1)}`;
       }
-      d += ` L${px(pts[n][0])} ${px(pts[n][1])}`;
       return { d, fill: `${d} L${px(vw * 1.05)} ${px(vh * 1.1)} L${px(-vw * 0.05)} ${px(vh * 1.1)} Z`, tone, k };
     });
   }
@@ -636,8 +639,8 @@
     const crew = svgEl('g', {}, back);
     const steps = [[0, 'rest'], [L.guard, 'guard'], [L.punchL - 200, 'guard'], [L.punchL, 'punchL'], [L.punchR - 250, 'guard'], [L.punchR, 'punchR'],
       [L.block - 250, 'guard'], [L.block, 'block'], [L.raise, 'block'], [L.meet, 'salute'], [L.lower, 'salute'], [L.lower + L.lowerMs, 'rest']].map(([ms, p]) => [Math.max(0, ms - L.figures), p]);
-    [[0.5, 0, 1.12], [0.3, 1, 1], [0.7, 2, 1], [0.1, 3, 1], [0.9, 4, 1]].forEach(([fx, i, big], n) => {
-      const holder = pin(svgEl('g', { opacity: 0 }, crew)), sc = 4.7 * big, x = vb.x + vb.width * fx;
+    [[0.5, 0, 1.45], [0.3, 1, 1], [0.7, 2, 1], [0.1, 3, 1], [0.9, 4, 1]].forEach(([fx, i, big], n) => {
+      const holder = pin(svgEl('g', { opacity: 0 }, crew)), sc = 2.9 * big, x = vb.x + vb.width * fx;
       const fig = mmFigure(holder, i);
       fig.g.style.filter = `drop-shadow(0 0 10px ${MM_AURA[i]})`;
       mmSetPose(fig, 'rest');
@@ -646,21 +649,21 @@
       mask.eyes.setAttribute('opacity', '0.9');
       const t = L.figures + n * 150;
       keep(holder.animate([{ transform: T(x, 560, sc * 0.95), opacity: 0 }, { transform: T(x, 560, sc * 0.95), opacity: 0, offset: o(t) },
-        { transform: T(x, 532, sc), opacity: 0.62, offset: o(t + 800) }, { transform: T(x, 532, sc), opacity: 0.62, offset: o(L.end - 900) }, { transform: T(x, 532, sc), opacity: 0 }],
+        { transform: T(x, 532, sc), opacity: 0.55, offset: o(t + 800) }, { transform: T(x, 532, sc), opacity: 0.55, offset: o(L.end - 900) }, { transform: T(x, 532, sc), opacity: 0 }],
         { duration: L.end, easing: 'ease-out', fill: 'both' }));
       mmKata(fig, steps, L.figures, keep);
     });
     // a scroll unrolls on each side of the robot, with a brush lotus and a red seal on it
-    [[30, 76], [324, 370]].forEach(([x0, x1], side) => {
-      const wd = x1 - x0, top = 60, len = 300, cx = (x0 + x1) / 2;
+    [[24, 62], [338, 376]].forEach(([x0, x1], side) => {
+      const wd = x1 - x0, top = 44, len = 190, cx = (x0 + x1) / 2;
       const roll = svgEl('g', {}, back);
       const paper = pin(svgEl('g', {}, roll));
       svgEl('rect', { x: x0, y: top, width: wd, height: len, fill: '#7a2e2a' }, paper);
       svgEl('rect', { x: x0 + 4, y: top + 14, width: wd - 8, height: len - 28, fill: '#efe3c6' }, paper);
       svgEl('path', { d: `M${cx} ${top + 40} Q${cx + 11} ${top + 70} ${cx} ${top + 96} Q${cx - 11} ${top + 70} ${cx} ${top + 40} Z M${cx} ${top + 96} Q${cx - 16} ${top + 88} ${cx - 18} ${top + 66} Q${cx - 6} ${top + 74} ${cx} ${top + 96} Z M${cx} ${top + 96} Q${cx + 16} ${top + 88} ${cx + 18} ${top + 66} Q${cx + 6} ${top + 74} ${cx} ${top + 96} Z`,
-        fill: 'none', stroke: '#1a1622', 'stroke-width': 2.2, 'stroke-linejoin': 'round' }, paper);
-      svgEl('path', { d: `M${cx - 6} ${top + 120} Q${cx + 8} ${top + 160} ${cx - 2} ${top + 200} Q${cx - 9} ${top + 226} ${cx + 4} ${top + 246}`, fill: 'none', stroke: '#1a1622', 'stroke-width': 3.2, 'stroke-linecap': 'round' }, paper);
-      svgEl('rect', { x: cx - 6, y: top + len - 40, width: 12, height: 12, fill: '#c22a2a' }, paper);
+        fill: 'none', stroke: '#1a1622', 'stroke-width': 2.6, 'stroke-linejoin': 'round', transform: `translate(${cx} ${top + 66}) scale(0.72) translate(${-cx} ${-(top + 66)})` }, paper);
+      svgEl('path', { d: `M${cx - 5} ${top + 108} Q${cx + 7} ${top + 124} ${cx - 2} ${top + 138} Q${cx - 8} ${top + 148} ${cx + 3} ${top + 156}`, fill: 'none', stroke: '#1a1622', 'stroke-width': 3.2, 'stroke-linecap': 'round' }, paper);
+      svgEl('rect', { x: cx - 5, y: top + len - 28, width: 10, height: 10, fill: '#c22a2a' }, paper);
       svgEl('rect', { x: x0 - 4, y: top - 4, width: wd + 8, height: 7, rx: 3, fill: '#3a2414' }, roll);
       const rod = pin(svgEl('rect', { x: x0 - 5, y: -4, width: wd + 10, height: 8, rx: 4, fill: '#3a2414' }, roll));
       const t0 = L.scroll + side * 160, unroll = s => `translate(0px, ${top}px) scale(1, ${s}) translate(0px, ${-top}px)`;
