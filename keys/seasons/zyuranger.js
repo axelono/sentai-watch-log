@@ -88,7 +88,7 @@
       }
     }
     clearTimeout(zyLifted.timer);
-    zyLifted.timer = setTimeout(zyDrop, 60000);
+    zyLifted.timer = setTimeout(zyDrop, 240000);
   }
   // the hangar back, fading in over ms
   function zyShowArt(ms) {
@@ -109,10 +109,9 @@
   }
   // the bay and its robot, found on the page (the click is handed only the key)
   function zyFindBay() {
-    const doc = root.document, bay = doc && doc.querySelector ? doc.querySelector('svg[data-era]') : null;
-    if (!bay || !bay.style) return null;
-    for (let n = bay.lastElementChild; n; n = n.previousElementSibling) if (n.localName === 'svg') return { bay, robot: n };
-    return null;
+    const doc = root.document, robot = doc && doc.querySelector ? doc.querySelector('svg[data-era] svg[data-robot]') : null;
+    const bay = robot && robot.ownerSVGElement;
+    return bay && bay.style ? { bay, robot } : null;
   }
   function zyShake(nodes, t, ms, amp, keep, seed) {
     const rnd = zyRandom(seed || 61), frames = [];
@@ -397,7 +396,7 @@
     const sc = clamp(Math.min(vw, vh) / 480, 0.75, 1.8), ku = box.width / 240;
     const backPage = zyLayer(4), front = zyLayer(null);
     const rnd = zyRandom(1992);
-    let held = null, showTimer = 0;
+    let held = null;
     try {
       // On the key: each footprint mark takes its member's colour as that member's footprint lands (a copy over the
       // mark, gone by the end, so nothing snaps as it locks in).
@@ -466,10 +465,12 @@
         // over the page with its hangar hidden) and stays there through the flight
         const found = zyFindBay();
         if (found) {
-          showTimer = setTimeout(() => {
+          // timed by an animation, not a timer, so it keeps step when the preview slows everything down
+          overlay.animate([{ opacity: 1 }, { opacity: 1 }], { duration: C.sink }).finished.then(() => {
+            if (!overlay.isConnected) return;
             zyLift(found.bay, found.robot);
             if (found.bay.animate) found.bay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: C.sinkMs * 0.8, easing: 'ease-out' });
-          }, C.sink);
+          }, () => {});
         }
         const fdefs = svgEl('defs', {}, front), fg = svgEl('g', {}, front);
         const lowFx = svgEl('g', {}, fg), paradeG = svgEl('g', {}, fg), topFx = svgEl('g', {}, fg);
@@ -610,7 +611,6 @@
       }
       await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
     } finally {
-      clearTimeout(showTimer);
       [emblem, ...marks].filter(Boolean).forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
       if (front) front.remove();
