@@ -32,7 +32,7 @@
   const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
   const TF = (x, y, s = 1, r = 0, sy = Math.abs(s)) => `translate(${px(x)}px, ${px(y)}px) rotate(${px(r)}deg) scale(${(+s).toFixed(3)}, ${(+sy).toFixed(3)})`;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const deg = r => r * 180 / Math.PI;
+  const deg = r => r * 180 / Math.PI, deg2r = d => d * Math.PI / 180;
   function zyRandom(seed) {
     let a = seed >>> 0;
     return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -126,6 +126,27 @@
   // ---------- drawings ----------
 
   // A three-toed footprint round 0 0, toes pointing up (-y), about 2s long: a pad and three plump toes.
+  // A claw gash along +x from 0 to L, W across at its widest (just past where the claw bit in), bowed by bend: a torn,
+  // lit rim; the dark gash, pointed at both ends; a deeper cut along its upper side; a hot lower lip.
+  function zyGash(parent, L, W, bend, rnd) {
+    const N = 30, prof = u => Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.85);
+    const edge = (k, sh, jag) => {
+      const up = [], dn = [];
+      for (let n = 0; n <= N; n++) {
+        const u = n / N, x = u * L, c = bend * Math.sin(Math.PI * u) + sh * W * prof(u), h = W * k * prof(u);
+        up.push([x, c - h - (h > 0.5 ? rnd() * jag * W : 0)]);
+        dn.push([x, c + h + (h > 0.5 ? rnd() * jag * W : 0)]);
+      }
+      return zyPoly(up.concat(dn.reverse()));
+    };
+    svgEl('path', { d: edge(1.5, 0, 0.35), fill: '#ffe6b8', opacity: 0.8 }, parent);
+    svgEl('path', { d: edge(1, 0, 0.12), fill: '#2a120c' }, parent);
+    svgEl('path', { d: edge(0.42, -0.3, 0.05), fill: '#0b0503' }, parent);
+    // the lower lip, lit hot from inside the cut
+    const lip = [];
+    for (let n = 0; n <= N; n++) { const u = n / N; lip.push(`${n ? 'L' : 'M'}${px(u * L)} ${px(bend * Math.sin(Math.PI * u) + W * 0.72 * prof(u))}`); }
+    svgEl('path', { d: lip.join(' '), fill: 'none', stroke: '#ff8a4a', 'stroke-width': px(Math.max(1.5, W * 0.14)), 'stroke-linecap': 'round', opacity: 0.85 }, parent);
+  }
   function zyPrint(parent, s, attrs) {
     const g = svgEl('g', attrs || {}, parent);
     svgEl('ellipse', { cx: 0, cy: px(0.18 * s), rx: px(0.34 * s), ry: px(0.3 * s) }, g);
@@ -554,18 +575,33 @@
           }
         });
 
-        // 8. the claw marks: the key's three fossil ridges rake across the whole screen, from low on the left up to the
-        //    right, as three huge gashes with bright edges; the page jolts and the gashes close
-        const claws = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, topFx);
-        [0, 1, 2].forEach(k => {
-          const off = (k - 1) * Math.min(vw, vh) * 0.1, a = { x: vw * 0.04 + off, y: vh * 0.92 + off * 0.4 }, b = { x: vw * 0.96 + off * 0.6, y: vh * 0.06 + off }, c = { x: vw * 0.38 + off * 1.6, y: vh * 0.16 + off };
-          const d = `M${px(a.x)} ${px(a.y)} Q${px(c.x)} ${px(c.y)} ${px(b.x)} ${px(b.y)}`, t = C.claws + k * C.clawGap, w = clamp(Math.min(vw, vh) * 0.03, 10, 30);
-          [[ZY_GREEN, w * 2.2, 0.45], ['#1e0e0a', w, 1], [ZY_IVORY, w * 0.22, 0.95]].forEach(([col, sw, op]) => {
-            const p = svgEl('path', { d, stroke: col, 'stroke-width': px(sw), pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: 0 }, claws);
-            keep(p.animate([{ strokeDashoffset: 1, opacity: op }, { strokeDashoffset: 0, opacity: op }], { duration: 300, delay: t, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' }));
-          });
+        // 8. the claw marks: three claws rake down across the whole screen, from high on the right to low on the left,
+        //    one just after the other and fanned a little; each leaves a gash that is pointed at both ends and widest
+        //    just past where the claw bit in, dark and deep, with a torn, lit rim and a hot lower lip, and flicks
+        //    chips of rock off its tail. The page jolts, the gashes hold, then close.
+        const claws = svgEl('g', {}, topFx);
+        const cs = Math.min(vw, vh), gw = clamp(cs * 0.034, 11, 34), sp = clamp(cs * 0.13, 40, 130);
+        const S0 = { x: vw * 0.94, y: vh * 0.03 }, E0 = { x: vw * 0.08, y: vh * 0.95 };
+        const base = Math.atan2(E0.y - S0.y, E0.x - S0.x), full = Math.hypot(E0.x - S0.x, E0.y - S0.y);
+        const nx = -Math.sin(base), ny = Math.cos(base);
+        [-1, 0, 1].forEach((side, k) => {
+          const ang = deg(base) + side * 2.5, L = full * (k === 1 ? 1 : 0.9), lead = k === 1 ? 0 : full * 0.04;
+          const sx = S0.x + nx * side * sp + Math.cos(base) * lead, sy = S0.y + ny * side * sp + Math.sin(base) * lead;
+          const t = C.claws + k * C.clawGap, W = gw * (k === 1 ? 1.1 : 0.95);
+          const g = pin(svgEl('g', { opacity: 0 }, claws));
+          zyGash(g, L, W, W * 0.5 * (k % 2 ? -1 : 1), zyRandom(70 + k));
+          keep(g.animate([{ transform: TF(sx, sy, 0.02, ang, 1), opacity: 1 }, { transform: TF(sx, sy, 1, ang, 1), opacity: 1 }],
+            { duration: 260, delay: t, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }));
+          // chips of rock flicked off the tail of the gash
+          const ex = sx + Math.cos(deg2r(ang)) * L, ey = sy + Math.sin(deg2r(ang)) * L;
+          for (let n = 0; n < 6; n++) {
+            const a = deg2r(ang) + (rnd() - 0.5) * 1.4, d = cs * (0.06 + rnd() * 0.1), r = W * (0.18 + rnd() * 0.2);
+            const chip = pin(svgEl('path', { d: zyPoly([[-r, -r * 0.6], [r * 0.9, -r * 0.3], [r * 0.5, r * 0.8], [-r * 0.7, r * 0.5]]), fill: n % 2 ? '#8a6a48' : '#3a2618', stroke: '#ffe6b8', 'stroke-width': 0.8, opacity: 0 }, claws));
+            keep(chip.animate([{ transform: TF(ex, ey, 1, 0), opacity: 1 }, { transform: TF(ex + Math.cos(a) * d, ey + Math.sin(a) * d + cs * 0.05, 0.7, (rnd() - 0.5) * 300), opacity: 0 }],
+              { duration: 600, delay: t + 240, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }));
+          }
         });
-        keep(claws.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 1300, delay: C.claws + 300, easing: 'ease-in', fill: 'forwards' }));
+        keep(claws.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: 1800, delay: C.claws + 300, easing: 'ease-in', fill: 'forwards' }));
         zyShake([pg.back, fg], C.claws + 80, 640, 12 * sc, keep, 44);
 
         // 9. everything but the world clears for the flight; the eruption settles to a glow and a wisp of smoke
