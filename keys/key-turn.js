@@ -12,7 +12,7 @@
   const VB = { w: 240, h: 545 };
 
   const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
-  const DYF_RIDE = 12500;   // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms
+  const DYF_RIDE = 8400;    // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms (Axel, 2026-12-12: "Faster all round", was 12500)
   const GVF_RIDE = 13000;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
@@ -331,8 +331,8 @@
         { duration: 1300, delay: finale + 900 + Math.random() * 300, fill: 'both' }));
     }
 
-    // fireworks finale: the smoke clears into a night sky and the five colours burst over the robot
-    const show = dyBayFireworks(bay, robot, vb, floorY, a => (anims.push(a), a), DET + 2500);
+    // fireworks finale: shells fly out of the fireball, the bay goes to a night sky and the five colours burst over the robot
+    const show = dyBayFireworks(bay, robot, vb, { x: cx, y: cy }, a => (anims.push(a), a), DET + 120);
 
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); chain.remove(); haze.remove(); dust.remove(); fire.remove(); flicker.remove(); column.remove(); show.remove(); });
   }
@@ -1200,10 +1200,11 @@
 
   // One firework shell: it climbs from fromY to (x, y) and bursts, either as a peony of sparks drooping under gravity
   // or as an atom (three tilted rings of sparks with electrons, spinning out). Any svg units.
-  function dyShell(parent, x, y, m, kind, R, t, keep, fromY, big) {
-    const rise = 560, lean = (Math.random() - 0.5) * R * 0.4;
+  function dyShell(parent, x, y, m, kind, R, t, keep, fromY, big, opt = {}) {
+    const rise = opt.rise || 560, lean = (Math.random() - 0.5) * R * 0.4 + (typeof opt.fromX === 'number' ? opt.fromX - x : 0);
     const shell = svgEl('g', { opacity: 0 }, parent);
-    svgEl('line', { x1: x, y1: y, x2: x, y2: y + R * 0.28, stroke: m.glow, 'stroke-width': Math.max(1, R * 0.018), 'stroke-linecap': 'round', opacity: 0.7 }, shell);
+    const back = Math.hypot(lean, fromY - y) || 1, tail = R * 0.28;   // the streak points back along the launch
+    svgEl('line', { x1: x, y1: y, x2: x + lean / back * tail, y2: y + (fromY - y) / back * tail, stroke: m.glow, 'stroke-width': Math.max(1, R * 0.018), 'stroke-linecap': 'round', opacity: 0.7 }, shell);
     svgEl('circle', { cx: x, cy: y, r: Math.max(1.6, R * 0.025), fill: '#fff4d6' }, shell);
     keep(shell.animate([{ opacity: 0, transform: `translate(${lean.toFixed(1)}px, ${(fromY - y).toFixed(1)}px)` },
       { opacity: 1, offset: 0.1 }, { opacity: 1, transform: 'translate(0px, 0px)', offset: 0.94 }, { opacity: 0, transform: 'translate(0px, 0px)' }],
@@ -1277,7 +1278,7 @@
 
   // The landing's fireworks finale (bay units): a night sky with stars behind the robot, shells climbing from the
   // floor and bursting over it at uneven times, a few as atoms, then one burst of all five; the lights come back.
-  function dyBayFireworks(bay, robot, vb, floorY, keep, t0) {
+  function dyBayFireworks(bay, robot, vb, from, keep, t0) {
     const uid = gvId('dyb');
     const sky = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
     bay.insertBefore(sky, robot);
@@ -1287,15 +1288,17 @@
     const grad = svgEl('linearGradient', { id: uid + '-night', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     [[0, '#02030a'], [1, '#121a3c']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, grad));
     const R = vb.width * 0.17;
-    const shells = [[300, 0.2, 0.18, 0, 'peony'], [520, 0.76, 0.12, 2, 'atom'], [760, 0.5, 0.06, 3, 'peony'], [1100, 0.12, 0.28, 4, 'peony'],
-      [1260, 0.88, 0.22, 1, 'peony'], [1580, 0.36, 0.1, 2, 'atom'], [1800, 0.66, 0.2, 0, 'peony'], [2150, 0.9, 0.3, 4, 'atom'], [2300, 0.08, 0.14, 3, 'peony']];
-    const FIN = 2700;
+    // (Axel, 2026-12-12: "Fireworks out of the blast" and "Quicker show") every shell is fired out of the fireball,
+    // the first while it is still burning, with short rises and the bursts packed close
+    const shells = [[0, 0.2, 0.18, 0, 'peony'], [110, 0.76, 0.12, 2, 'atom'], [230, 0.5, 0.06, 3, 'peony'], [380, 0.12, 0.28, 4, 'peony'],
+      [470, 0.88, 0.22, 1, 'peony'], [620, 0.36, 0.1, 2, 'atom'], [720, 0.66, 0.2, 0, 'peony'], [880, 0.9, 0.3, 4, 'atom'], [960, 0.08, 0.14, 3, 'peony']];
+    const FIN = 1250, out = { rise: 380, fromX: from.x };
     let fin = 0;
-    shells.forEach(([t, fx, fy, ci, kind], i) => dyShell(over, vb.x + vb.width * fx, vb.y + vb.height * fy, DY_TEAM[ci], kind, R * (0.85 + (i % 3) * 0.12), t0 + t, keep, floorY, false));
-    DY_TEAM.forEach((m, i) => { fin = dyShell(over, vb.x + vb.width * (0.1 + i * 0.2), vb.y + vb.height * (0.12 + [0.08, 0, 0.12, 0.03, 0.07][i]), m, i === 2 ? 'atom' : 'peony', R * 1.3, t0 + FIN, keep, floorY, true); });
-    const span = fin + 1900 - t0, at = ms => (ms - t0) / span;
+    shells.forEach(([t, fx, fy, ci, kind], i) => dyShell(over, vb.x + vb.width * fx, vb.y + vb.height * fy, DY_TEAM[ci], kind, R * (0.85 + (i % 3) * 0.12), t0 + t, keep, from.y, false, out));
+    DY_TEAM.forEach((m, i) => { fin = dyShell(over, vb.x + vb.width * (0.1 + i * 0.2), vb.y + vb.height * (0.12 + [0.08, 0, 0.12, 0.03, 0.07][i]), m, i === 2 ? 'atom' : 'peony', R * 1.3, t0 + FIN, keep, from.y, true, out); });
+    const span = fin + 1700 - t0, at = ms => (ms - t0) / span;
     const night = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: `url(#${uid}-night)`, opacity: 0 }, sky);
-    keep(night.animate([{ opacity: 0 }, { opacity: 0.93, offset: at(t0 + 450) }, { opacity: 0.93, offset: at(fin + 900) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
+    keep(night.animate([{ opacity: 0 }, { opacity: 0.93, offset: at(t0 + 900) }, { opacity: 0.93, offset: at(fin + 900) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
     for (let i = 0; i < 26; i++) {
       const star = svgEl('circle', { cx: vb.x + Math.random() * vb.width, cy: vb.y + Math.random() * vb.height * 0.6, r: 0.8 + Math.random() * 1.1, fill: '#f4f1ff', opacity: 0 }, sky);
       keep(star.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.2 }, { opacity: 0.3, offset: 0.45 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0 }],
@@ -1304,7 +1307,7 @@
     // the robot dims a little so the bursts light it
     const dim = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#02030a', opacity: 0 }, over);
     over.insertBefore(dim, over.firstChild);
-    keep(dim.animate([{ opacity: 0 }, { opacity: 0.3, offset: at(t0 + 450) }, { opacity: 0.3, offset: at(fin + 900) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
+    keep(dim.animate([{ opacity: 0 }, { opacity: 0.3, offset: at(t0 + 900) }, { opacity: 0.3, offset: at(fin + 900) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
     const white = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#fff8e8', opacity: 0 }, over);
     keep(white.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.12 }, { opacity: 0 }], { delay: fin, duration: 560, easing: 'ease-out', fill: 'both' }));
     return { remove() { sky.remove(); over.remove(); } };
@@ -1360,18 +1363,19 @@
       const [x, y] = onOrbit(C.x, C.y, Rx, Ry, tilt, 0.55 + i * 0.95 + o);
       bumpers.push({ x, y });
     }));
-    // the order of hits: the nearest electron first, then always the farthest one left, off the nucleus halfway
+    // the order of hits (Axel, 2026-12-12: "Fewer pinball hits", four): the nearest electron, then the farthest one
+    // left, off the nucleus, and out off the farthest one again
     const order = [];
     const left = bumpers.map((b, j) => j);
     let from = K[4];
-    while (left.length) {
+    while (left.length && order.length < 4) {
       let pick = 0;
       for (let j = 1; j < left.length; j++) {
         const d = q => Math.hypot(bumpers[q].x - from.x, bumpers[q].y - from.y);
         if (order.length ? d(left[j]) > d(left[pick]) : d(left[j]) < d(left[pick])) pick = j;
       }
       order.push(left[pick]); from = bumpers[left[pick]]; left.splice(pick, 1);
-      if (order.length === 3) order.push(-1);
+      if (order.length === 2) order.push(-1);
     }
     const hits = [];
     order.forEach((j, h) => {
