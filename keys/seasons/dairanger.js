@@ -228,9 +228,12 @@
         scales.setAttribute('d', drLine(sc));
         // fins down the back
         let fd = '';
+        // sized from the body's width, not the spacing of the points, so a fast stretch of body doesn't grow sails
         for (let i = 3; i <= n - 5; i += 3) {
-          const a = at(i - 1, -hw[i - 1] * 0.95), b = at(i + 1, -hw[i + 1] * 0.95), q = at(i, -hw[i] - W * 0.42);
-          fd += drPoly([a, [q[0] - T[i][0] * W * 0.25, q[1] - T[i][1] * W * 0.25], b]) + ' ';
+          const base = at(i, -hw[i] * 0.9), tx = T[i][0], ty = T[i][1], fl = W * 0.3 * (0.4 + hw[i] / (W / 2) * 0.6), nx = -N[i][0], ny = -N[i][1];
+          const a = [base[0] + tx * fl, base[1] + ty * fl], b = [base[0] - tx * fl, base[1] - ty * fl];
+          const q = [base[0] + nx * fl * 1.3 - tx * fl * 0.9, base[1] + ny * fl * 1.3 - ty * fl * 0.9];
+          fd += drPoly([a, q, b]) + ' ';
         }
         fins.setAttribute('d', fd || 'M0 0');
         // four legs on the belly side, bent back, three claws each
