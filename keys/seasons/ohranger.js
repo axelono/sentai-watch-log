@@ -28,7 +28,7 @@
   // five marks, the stamps, the gates and the officers all go in this order
   const OH_ROW = [1, 2, 0, 3, 4];
   const OH_GOLD = '#EEB747', OH_GOLD_LT = '#fff0b8', OH_GOLD_DK = '#9a6a14';
-  const OH_STONE = '#d9c290', OH_STONE_DK = '#a88d5e', OH_STONE_LN = '#6e5636';
+  const OH_STONE_LN = '#6e5636';
   const OH_METAL = '#6a7480', OH_METAL_LT = '#a3adb8', OH_METAL_DK = '#2a3038', OH_ALARM = '#ff3b30', OH_RADAR = '#59f29a';
   const OH_SOCKET = [120, 228], OH_APEX = [120, 92];
   const OH_MARKS = [76, 98, 120, 142, 164].map(x => [x, 198]);
@@ -339,7 +339,7 @@
     const pyr = svgEl('g', { transform: `translate(${px(PX)} ${px(PT)}) scale(${G.toFixed(4)})` }, pyrG);
     svgEl('path', { d: ohPoly([[-25, 22], [25, 22], [58, 81], [-58, 81]]), fill: '#3e2c18' }, pyr);
     const topGlow = svgEl('circle', { cx: 0, cy: 13, r: 34, fill: ohGlow(defs, OH_GOLD_LT, [[0, 0.95], [0.35, 0.5], [1, 0]]), opacity: 0.35 }, pyr);
-    const stoneF = ohLinear(defs, [[0, '#f2deae'], [0.45, OH_STONE], [1, OH_STONE_DK]], 0, 0, 0, 1);
+    const stoneF = ohLinear(defs, [[0, '#dcc08a'], [0.45, '#bd9a62'], [1, '#8a6b45']], 0, 0, 0, 1);
     const glyphs = [];
     let shade = '', joint = '', lip = '';
     OH_TIERS.forEach(t => {
@@ -355,10 +355,10 @@
     const carveG = svgEl('g', {}, pyr), litG = svgEl('g', {}, pyr);
     glyphs.forEach(gq => {
       const d = ohGlyph(gq.kind, gq.x, gq.y, 4.4);
-      svgEl('path', Object.assign({ d, fill: 'none', stroke: '#5e4428', 'stroke-width': 1.8 }, NS), carveG);
+      svgEl('path', Object.assign({ d, fill: 'none', stroke: '#4a3218', 'stroke-width': 1.8 }, NS), carveG);
       const lit = svgEl('g', { opacity: 0 }, litG);
-      svgEl('path', Object.assign({ d, fill: 'none', stroke: OH_GOLD, 'stroke-width': 7, opacity: 0.32 }, NS), lit);
-      svgEl('path', Object.assign({ d, fill: 'none', stroke: '#fff2c0', 'stroke-width': 2.2 }, NS), lit);
+      svgEl('path', Object.assign({ d, fill: 'none', stroke: '#ffb21e', 'stroke-width': 8, opacity: 0.5 }, NS), lit);
+      svgEl('path', Object.assign({ d, fill: 'none', stroke: '#fff1b8', 'stroke-width': 2.4 }, NS), lit);
       gq.lit = lit;
       // the screen point, for the ones the page shows
       gq.sx = PX + gq.x * G; gq.sy = PT + gq.y * G;
@@ -371,7 +371,7 @@
     const P = clamp(mn * 0.2, 70, 150), plateG = svgEl('g', {}, world), metalF = ohLinear(defs, [[0, OH_METAL_LT], [0.5, OH_METAL], [1, '#454d57']], 0, 0, 1, 1);
     const plates = [];
     for (let y = -m; y < vh + m; y += P) for (let x = -m; x < vw + m; x += P) {
-      const cx = x + P / 2, cy = y + P / 2, rel = relIn(cx, cy, P * 0.28);
+      const cx = x + P / 2, cy = y + P / 2, rel = relIn(cx, cy, P * 0.45);
       const g = around(svgEl('g', {}, plateG), cx, cy);
       svgEl('rect', { x: px(x + 1), y: px(y + 1), width: px(P - 2), height: px(P - 2), rx: 3, fill: metalF, stroke: OH_METAL_DK, 'stroke-width': 2 }, g);
       const ri = P * 0.12, rr = clamp(P * 0.032, 2, 4.5);
@@ -443,7 +443,7 @@
   // across the page like searchlights. The robot stands in front of the pyramid from the moment it rises.
   const OHC = { creep: 100, creepMs: 2100, gears: 600, gearsMs: 1500, alarm: 2500, alarmMs: 2500, ghost: 4500, ghostMs: 800, rise: 5200, riseMs: 1500,
     glyph: 6900, glyphMs: 1500, pour: 8600, pourMs: 1900, stamp: 10700, stampFly: 650, rays: 13100, raysMs: 2300, clear: 15600, clearMs: 900 };
-  const OH_STAMP_AT = [0, 1650, 700, 1100, 420];   // by row: the outer pair first, then blue and yellow, red last
+  const OH_STAMP_AT = [0, 700, 1650, 1100, 420];   // by row: the outer pair first, then blue and yellow, red last
   // the page the click leaves up for the flight
   let ohHeld = null;
   function ohDropHeld() { if (!ohHeld) return; clearTimeout(ohHeld.timer); ohHeld.page.remove(); ohHeld = null; ohDrop(); }
@@ -623,24 +623,32 @@
         // 5. gold pours down the steps: out of the open top, over each tier in turn, spreading as it goes; from the tier
         //    nearest the key a stream runs along to the socket
         const S = (x, y) => [W.PX + x * W.G, W.PT + y * W.G];
-        const pour = svgEl('g', {}, clickBack), goldF = ohLinear(pg.defs, [[0, OH_GOLD_LT], [0.6, OH_GOLD], [1, OH_GOLD_DK]], 0, 0, 0, 1);
-        const sheet = (pts, t, ms) => {
-          const ys = pts.map(p => p[1]), y0 = Math.min(...ys);
-          const el = around(svgEl('path', { d: ohPoly(pts), fill: goldF, opacity: 0 }, pour), W.PX, y0);
-          keep(el.animate([{ transform: 'scale(1, 0)', opacity: 0.95 }, { transform: 'scale(1, 0)', opacity: 0.95, offset: o(t) }, { transform: 'scale(1, 1)', opacity: 0.95, offset: o(t + ms) }, { transform: 'scale(1, 1)', opacity: 0.85 }], { duration: E, easing: 'ease-out', fill: 'both' }));
+        const pour = svgEl('g', {}, clickBack), goldF = ohLinear(pg.defs, [[0, OH_GOLD_LT], [0.5, OH_GOLD], [1, '#d99a1c']], 0, 0, 0, 1);
+        const tierAt = [];
+        // a narrow run of gold down the middle of a step, top to foot
+        const run = (y0, y1, w0, w1, t, ms) => {
+          const el = around(svgEl('path', { d: ohPoly([S(-w0, y0), S(w0, y0), S(w1, y1), S(-w1, y1)]), fill: goldF, opacity: 0 }, pour), W.PX, S(0, y0)[1]);
+          keep(el.animate([{ transform: 'scale(1, 0)', opacity: 0.95 }, { transform: 'scale(1, 0)', opacity: 0.95, offset: o(t) }, { transform: 'scale(1, 1)', opacity: 0.95, offset: o(t + ms) }, { transform: 'scale(1, 1)', opacity: 0.8 }], { duration: E, easing: 'ease-in', fill: 'both' }));
+        };
+        // the gold spreading out both ways along a step's top edge
+        const spread = (t, at0, ms) => {
+          const y = S(0, t.y0)[1], h = Math.max(3, 2.6 * W.G), el = around(svgEl('g', { opacity: 0 }, pour), W.PX, y);
+          svgEl('path', { d: ohPoly([[W.PX - t.ht * W.G, y - h * 0.2], [W.PX + t.ht * W.G, y - h * 0.2], [W.PX + t.ht * W.G, y + h], [W.PX - t.ht * W.G, y + h]]), fill: OH_GOLD }, el);
+          svgEl('path', { d: `M${px(W.PX - t.ht * W.G)} ${px(y)} H${px(W.PX + t.ht * W.G)}`, stroke: '#fff6d0', 'stroke-width': px(Math.max(1.5, h * 0.3)), 'stroke-linecap': 'round' }, el);
+          keep(el.animate([{ transform: 'scale(0, 1)', opacity: 1 }, { transform: 'scale(0, 1)', opacity: 1, offset: o(at0) }, { transform: 'scale(1, 1)', opacity: 1, offset: o(at0 + ms) }, { transform: 'scale(1, 1)', opacity: 0.9 }], { duration: E, easing: 'ease-out', fill: 'both' }));
         };
         let tp = C.pour;
-        sheet([S(-4, 9), S(4, 9), S(5, 26), S(-5, 26)], tp, 260); tp += 240;
-        const tierAt = [];
+        run(10, 26, 2.2, 3, tp, 300); tp += 280;
         OH_TIERS.forEach(t => {
-          const hw = 9 + 7 * t.k;
-          sheet([S(-hw, t.y0), S(hw, t.y0), S(hw + 4, t.y1), S(-hw - 4, t.y1)], tp, 280); tierAt.push(tp); tp += 280;
-          if (t.k < 2) { sheet([S(-hw - 2, t.y1), S(hw + 2, t.y1), S(hw + 3, t.y1 + 6), S(-hw - 3, t.y1 + 6)], tp, 120); tp += 110; }
+          tierAt.push(tp);
+          spread(t, tp, 420);
+          run(t.y0, t.y1, 3 + t.k * 0.8, 3.6 + t.k * 0.8, tp + 160, 300); tp += 420;
+          if (t.k < 2) { run(t.y1, t.y1 + 6, 3.6 + t.k * 0.8, 4 + t.k * 0.8, tp, 140); tp += 130; }
         });
         // the tier whose top is nearest the socket's height, and the stream from its gold to the socket
         let best = 0;
         OH_TIERS.forEach((t, k) => { if (Math.abs(S(0, t.y0)[1] - ky) < Math.abs(S(0, OH_TIERS[best].y0)[1] - ky)) best = k; });
-        const tb = OH_TIERS[best], dir = kx < W.PX ? -1 : 1, [s0x, s0y] = S(dir * (9 + 7 * best), tb.y0 + 2);
+        const tb = OH_TIERS[best], dir = kx < W.PX ? -1 : 1, [s0x, s0y] = S(dir * tb.ht, tb.y0 + 1);
         const sd = `M${px(s0x)} ${px(s0y)} Q${px(kx + (s0x - kx) * 0.15)} ${px(s0y)} ${px(kx)} ${px(ky)}`;
         const tS = tierAt[best] + 200, tE = C.pour + C.pourMs - 150;
         [[14 * sc, 0.35, OH_GOLD], [6 * sc, 1, OH_GOLD_LT]].forEach(([w, op, c]) => {
@@ -786,13 +794,13 @@
     through([...way, [X(0.22), Math.max(way[way.length - 1][1] + box.h * 0.08, Y(0.5))]], 14, 1.05);
     const gear1 = raw.length - 1;
     // 4. the gates: five in a wave rising across the middle of the sky, in the row's order
-    const gR = clamp(mn * 0.085, 34, 80);
-    const gates = OH_ROW.map((i, k) => ({ i, k, x: X(0.32 + 0.14 * k), y: Y([0.36, 0.24, 0.32, 0.19, 0.27][k]), R: gR }));
+    const gR = clamp(mn * 0.15, 62, 130);
+    const gates = OH_ROW.map((i, k) => ({ i, k, x: X(0.18 + 0.16 * k), y: Y([0.42, 0.24, 0.38, 0.2, 0.34][k]), R: gR }));
     const gateIdx = [];
     gates.forEach(g => { through([[g.x, g.y]], 16, 1.15); gateIdx.push(raw.length - 1); });
     // 5. the jet run: a climb to the top right, a long dive across to the left and a loop
     const jet0 = raw.length - 1;
-    bez({ x: X(0.98), y: Y(0.2) }, { x: X(0.72), y: Y(0.06) }, 12, 0.6);
+    bez({ x: X(0.86), y: Y(0.2) }, { x: X(0.62), y: Y(0.07) }, 12, 0.6);
     bez({ x: X(0.5), y: Y(0.12) }, { x: X(0.2), y: Y(0.44) }, 18, 0.6);
     const lr = Math.min(box.w * 0.12, box.h * 0.09), lc = { x: X(0.2) + lr, y: Y(0.44) };
     for (let j = 1; j <= 24; j++) { const a = Math.PI + j / 24 * Math.PI * 2; add(lc.x + Math.cos(a) * lr, lc.y + Math.sin(a) * lr * 1.1, 0.6); }
@@ -895,8 +903,8 @@
       }
     });
     // the beam: a column of gold light up out of the open top, growing with them
-    const beamG = svgEl('g', { opacity: 0 }, group), BW = clamp(16 * sc, 12, 30);
-    const beamGlow = svgEl('rect', { fill: ohLinear(defs, [[0, OH_GOLD, 0], [0.5, OH_GOLD, 0.45], [1, OH_GOLD, 0]], 0, 0, 1, 0) }, beamG);
+    const beamG = svgEl('g', { opacity: 0 }, group), BW = clamp(22 * sc, 16, 40);
+    const beamGlow = svgEl('rect', { fill: ohLinear(defs, [[0, OH_GOLD, 0], [0.5, OH_GOLD, 0.65], [1, OH_GOLD, 0]], 0, 0, 1, 0) }, beamG);
     const beamCore = svgEl('rect', { fill: ohLinear(defs, [[0, OH_GOLD_LT, 0], [0.5, '#ffffff', 0.95], [1, OH_GOLD_LT, 0]], 0, 0, 1, 0) }, beamG);
     const setBeam = (y0, y1) => {
       const h = Math.max(0, y1 - y0);
@@ -920,12 +928,15 @@
     // the glyph line: written on the page itself (window pixels), or in the flight's own layer where there is no page
     const lineG = fly ? svgEl('g', {}, fly.W.glyphTrail) : svgEl('g', {}, group), ox = fly ? sr.left : 0, oy = fly ? sr.top : 0;
     const gs = clamp(11 * sc, 8, 18), gsp = gs * 2.9, gdefs = fly ? fly.pg.defs : defs;
-    function centre(pc) {
+    // a guard's own middle in stage pixels: the pair's middle (the wrapper's origin, moved by its transform) plus the
+    // guard's offset from the robot's middle line, at the robot's scale times the flight's
+    function centre(pc, side) {
       const cs = typeof getComputedStyle === 'function' ? getComputedStyle(pc) : null, mt = cs && cs.transform;
       const mm = mt && /matrix\(([^)]+)\)/.exec(mt), org = (pc.style.transformOrigin || '').match(/-?\d*\.?\d+/g);
       if (mm && org && org.length >= 2) {
-        const v = mm[1].split(',').map(Number);
-        if (v.length === 6 && v.every(Number.isFinite)) return [+org[0] + v[4], +org[1] + v[5]];
+        const v = mm[1].split(',').map(Number), u = pc.firstElementChild, mu = u && /matrix\(([^)]+)\)/.exec(u.getAttribute('transform') || '');
+        const a = mu ? Math.abs(+mu[1].split(/[\s,]+/)[0]) || 0 : 0;
+        if (v.length === 6 && v.every(Number.isFinite)) return [+org[0] + v[4] + side * (OH_GUARD[1][0] - 200) * a * v[0], +org[1] + v[5]];
       }
       return null;
     }
@@ -971,7 +982,7 @@
         const [j0, j1] = plan.jet;
         if (f >= j0 && f <= j1) {
           pieces.forEach((pc, n) => {
-            const c = centre(pc) || [s.x, s.y], tr = trails[n], lp = tr.hist[tr.hist.length - 1];
+            const c = centre(pc, pieces.length > 1 ? (n ? 1 : -1) : 0) || [s.x, s.y], tr = trails[n], lp = tr.hist[tr.hist.length - 1];
             if (!lp || Math.hypot(c[0] - lp[0], c[1] - lp[1]) > 3) { tr.hist.push(c); if (tr.hist.length > 70) tr.hist.shift(); }
             if (tr.hist.length > 1) { tr.wide.setAttribute('d', ohLine(tr.hist)); tr.core.setAttribute('d', ohLine(tr.hist.slice(-28))); }
           });
@@ -1088,7 +1099,7 @@
         const ht = hw0 + k * (th + tg) * 0.9;
         tiers.push({ k, y0, y1: y0 + th, ht, hb: ht + th * 0.55 });
       }
-      const nearG = svgEl('g', {}, W.extra), nearF = ohLinear(pg.defs, [[0, '#ecd6a2'], [0.55, '#c6a872'], [1, '#8e7248']], 0, 0, 0, 1);
+      const nearG = svgEl('g', {}, W.extra), nearF = ohLinear(pg.defs, [[0, '#dcc08a'], [0.55, '#bd9a62'], [1, '#8a6b45']], 0, 0, 0, 1);
       tiers.forEach(t => {
         const g = pin(svgEl('g', { opacity: 0 }, nearG));
         svgEl('path', { d: ohPoly([[rcx - t.ht, t.y0], [rcx + t.ht, t.y0], [rcx + t.hb, t.y1], [rcx - t.hb, t.y1]]), fill: nearF, stroke: OH_STONE_LN, 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
@@ -1112,8 +1123,11 @@
       ohShake([owner && owner.style ? owner : null], ts - 200, 380, 4 * sc, keep, 41);
 
       // 17. five officers march in from the sides to the foot of the page, the red one up the middle, and salute
-      const Hs = clamp(rh * 0.2, 46, 130), os = Hs / 100, foot = vh - Math.max(6, vh * 0.012), sp = Math.min(Hs * 0.62, (vw - 24) / 5.4);
-      const cxr = clamp(rcx, sp * 2.5 + 12, vw - sp * 2.5 - 12);
+      // the row stands beside the robot where there is room for it (left first), clear of its feet and of the steps
+      // under it; under the robot only where neither side has room
+      const Hs = clamp(rh * 0.2, 46, 130), os = Hs / 100, foot = vh - Math.max(6, vh * 0.012), sp = Math.min(Hs * 0.62, (vw - 24) / 5.4), half = sp * 2.5 + 12;
+      const rL = rb0.left != null ? rb0.left : rcx - 150, rR = rb0.right != null ? rb0.right : rcx + 150;
+      const cxr = rL - 8 >= 2 * half ? Math.max(half, rL - 8 - half) : vw - rR - 8 >= 2 * half ? Math.min(vw - half, rR + 8 + half) : clamp(rcx, half, vw - half);
       OH_ROW.forEach((i, j) => {
         const x = cxr + (j - 2) * sp, off = ohOfficer(offG, i, os), g = pin(off.g), t0 = L.march + [80, 260, 520, 300, 120][j];
         const x0 = j < 2 ? -Hs * 0.6 - (1 - j) * sp : j > 2 ? vw + Hs * 0.6 + (j - 3) * sp : x, y0 = j === 2 ? foot + Hs * 1.1 : foot;
