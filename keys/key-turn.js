@@ -8878,8 +8878,20 @@
   // a row of curved fangs bursts up from the bottom of the window and another breaks down from the top, set half a
   // tooth apart so they interlock, closing in from the edges towards the hangar. Each is rock at the root, turning
   // to bone at the point, with a seam in one of the five colours. Then the jaws bite once.
-  function ecJaw(g, anims, { scr, vb, vw, vh }) {
+  // Then (Axel, 2026-12-12, "the teeth don't seem attached to the dragon", picking jaw ridges, jaws moving as one and the
+  // snout to the eye): each row grows out of a scaled ridge of the dragon's hide along the edge of the window. The ridge
+  // and the hide behind it are one solid jaw with its fangs, so the whole jaw bites. The upper jaw carries on up into
+  // the snout, nostrils and the face round the eye, so the pan down to the eye travels along one head.
+  function ecJaw(g, anims, { scr, vb, vw, vh, drop }) {
     const J = EC_JAW, glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
+    const HIDE = '#360c0a', SCALE = '#5c1a13', LIP = '#4a120e', LINE = '#1a0504';
+    const ridgeH = Math.max(26, vh * .085);
+    const scales = (y0, y1) => {                                   // rows of overlapping scale arcs, like the hide round the eye
+      let d = '';
+      for (let y = y0, r = 0; y < y1; y += 30, r++)
+        for (let x = (r % 2) * 22 - 44; x < vw + 44; x += 44) d += `M${x.toFixed(0)} ${y.toFixed(0)} q22 26 44 0 `;
+      return d;
+    };
     const [b0, b1] = [scr(vb.x, vb.y), scr(vb.x + vb.width, vb.y + vb.height)];
     const midX = (b0[0] + b1[0]) / 2, far = Math.max(midX, vw - midX) || 1;
     let seed = 59;
@@ -8899,13 +8911,26 @@
     let n = 0;
     rows.forEach(row => {
       const jaw = svgEl('g', {}, g), dir = row.top ? 1 : -1;
+      // behind the fangs: the hide of the head above the upper jaw, the chin below the lower one
+      const body = svgEl('g', {}, jaw);
+      const edge = row.top ? ridgeH : vh - ridgeH;                // where the fangs come out of the ridge
+      if (row.top) {
+        const yTop = -drop - vh * .6;
+        svgEl('rect', { x: -20, y: yTop, width: vw + 40, height: ridgeH * .6 - yTop, fill: HIDE }, body);
+        svgEl('path', { d: scales(yTop, ridgeH * .4), stroke: SCALE, 'stroke-width': 2, fill: 'none', opacity: .8 }, body);
+        ecSnout(body, { vw, vh, drop, LINE, LIP, SCALE });
+      } else {
+        svgEl('rect', { x: -20, y: vh - ridgeH * .6, width: vw + 40, height: ridgeH * .6 + vh * .45, fill: HIDE }, body);
+        svgEl('path', { d: scales(vh - ridgeH * .4, vh * 1.45), stroke: SCALE, 'stroke-width': 2, fill: 'none', opacity: .8 }, body);
+      }
+      const teeth = svgEl('g', {}, jaw);
       for (let x0 = gap * row.off; x0 < vw + gap * .6; x0 += gap) {
         const px = x0 + (rnd() - .5) * gap * .12, canine = n % 4 === 2;
         const w = gap * (canine ? .4 : .33) * (.9 + rnd() * .2);
-        const H = vh * (row.h[0] + rnd() * (row.h[1] - row.h[0])) * (canine ? 1.18 : 1);
+        const H = vh * (row.h[0] + rnd() * (row.h[1] - row.h[0])) * (canine ? 1.18 : 1) + ridgeH;   // the root sits in the ridge
         const k = n++ % 5, base = row.top ? -8 : vh + 8, tip = base + dir * H;
         const lean = (px < midX ? 1 : -1) * w * .55;              // they lean in towards the middle of the mouth
-        const fang = svgEl('g', {}, jaw);
+        const fang = svgEl('g', {}, teeth);
         const outline = `M${(px - w).toFixed(1)} ${base} C${(px - w).toFixed(1)} ${(base + dir * H * .5).toFixed(1)} ${(px - w * .3 + lean).toFixed(1)} ${(tip - dir * H * .25).toFixed(1)} ${(px + lean).toFixed(1)} ${tip.toFixed(1)}`
           + ` C${(px + w * .3 + lean).toFixed(1)} ${(tip - dir * H * .3).toFixed(1)} ${(px + w).toFixed(1)} ${(base + dir * H * .45).toFixed(1)} ${(px + w).toFixed(1)} ${base} Z`;
         svgEl('path', { d: outline, fill: row.grad, stroke: '#21140f', 'stroke-width': 1.5 }, fang);
@@ -8927,8 +8952,8 @@
           { duration: 560, delay: rise, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' }));
         for (const [node, o] of [[sg, .75], [sc, 1]])
           anims.push(node.animate([{ opacity: 0 }, { opacity: o }], { duration: 260, delay: rise + 420, easing: 'ease-out', fill: 'forwards' }));
-        // dust and chips where it breaks through the edge of the window
-        const dust = svgEl('ellipse', { cx: px, cy: base, rx: w * 1.4, ry: 9, fill: '#8a6250', opacity: 0 }, g);
+        // dust and chips where it breaks out of the ridge
+        const dust = svgEl('ellipse', { cx: px, cy: edge, rx: w * 1.4, ry: 9, fill: '#8a6250', opacity: 0 }, g);
         dust.style.transformBox = 'fill-box'; dust.style.transformOrigin = 'center'; dust.style.filter = 'blur(5px)';
         anims.push(dust.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: .55, transform: 'scale(1.3)', offset: .3 }, { opacity: 0, transform: `scale(2.2, 1.8) translateY(${dir * 8}px)` }],
           { duration: 1000, delay: rise, easing: 'ease-out', fill: 'forwards' }));
@@ -8936,11 +8961,32 @@
           const side = c % 2 ? 1 : -1, sz = 2.4 + (c % 3) * 1.2, hh = 18 + rnd() * 26, dx = w + 8 + rnd() * 22;
           const chip = svgEl('path', { d: `M${-sz} 0 L${-sz * .3} ${-sz} L${sz} ${-sz * .4} L${sz * .6} ${sz * .7} Z`, fill: c === 0 ? glow(k) : '#5c3a2c', opacity: 0 }, g);
           chip.style.transformBox = 'view-box'; chip.style.transformOrigin = '0px 0px';
-          const cf = (u, h) => `translate(${(px + side * dx * u).toFixed(1)}px, ${(base + dir * h).toFixed(1)}px) rotate(${(side * u * 280).toFixed(0)}deg)`;
+          const cf = (u, h) => `translate(${(px + side * dx * u).toFixed(1)}px, ${(edge + dir * h).toFixed(1)}px) rotate(${(side * u * 280).toFixed(0)}deg)`;
           anims.push(chip.animate([{ transform: cf(0, 0), opacity: 1 }, { transform: cf(.5, hh), opacity: 1, offset: .4 }, { transform: cf(1, -10), opacity: 0 }],
             { duration: 720, delay: rise + 30 + c * 30, easing: 'linear', fill: 'forwards' }));
         }
       }
+      // the ridge in front of the roots: scaled lip with its edge arching up between the fangs
+      const b = ridgeH * .28, outer = row.top ? -30 : vh + 30;
+      let lip = `M-30 ${outer} L-30 ${(edge - dir * b).toFixed(1)}`;
+      for (let fx = gap * row.off - gap; fx < vw + gap; fx += gap)
+        lip += ` Q${fx.toFixed(1)} ${(edge + dir * b * .7).toFixed(1)} ${(fx + gap / 2).toFixed(1)} ${(edge - dir * b).toFixed(1)}`;
+      lip += ` L${(vw + 30).toFixed(0)} ${outer} Z`;
+      const ridge = svgEl('g', {}, jaw), cid = `ec-ridge-${row.top ? 't' : 'b'}-${uid}`;
+      svgEl('path', { d: lip }, svgEl('clipPath', { id: cid }, defs));
+      svgEl('path', { d: lip, fill: LIP }, ridge);
+      svgEl('path', { d: scales(row.top ? -30 : edge - ridgeH, row.top ? edge + ridgeH : vh + 30), stroke: SCALE, 'stroke-width': 2, fill: 'none', 'clip-path': `url(#${cid})` }, ridge);
+      svgEl('path', { d: lip, fill: 'none', stroke: LINE, 'stroke-width': 3, 'stroke-linejoin': 'round' }, ridge);
+      const sheen = svgEl('path', { d: lip, fill: 'none', stroke: '#7a2a1c', 'stroke-width': 2, opacity: .7 }, ridge);
+      sheen.setAttribute('transform', `translate(0 ${(-dir * 5).toFixed(0)})`);
+      // the jaw arrives first, its hide with it, and the fangs then grow out of it from the edges inwards
+      const inOff = -dir * (ridgeH + b + 40);
+      for (const part of [body, ridge])
+        anims.push(part.animate([{ transform: `translateY(${inOff.toFixed(1)}px)`, opacity: 0 }, { transform: `translateY(${inOff.toFixed(1)}px)`, opacity: 1, offset: .001 },
+          { transform: `translateY(${dir * 6}px)`, opacity: 1, offset: .7 }, { transform: 'translateY(0px)', opacity: 1 }],
+          { duration: 520, delay: J.rise - 480 + (row.top ? 120 : 0), easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' }));
+      // once the eye has shut, the head fades off the hangar with it
+      if (row.top) anims.push(body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: J.gone - J.shut - 380, delay: J.shut + 380, easing: 'ease-in', fill: 'forwards' }));
       // the bite: both jaws snap together, the points sliding past each other, hold, and part again
       anims.push(jaw.animate([{ transform: 'translateY(0px)' }, { transform: 'translateY(0px)', offset: .05 }, { transform: `translateY(${(dir * bite).toFixed(1)}px)`, offset: .3 },
         { transform: `translateY(${(dir * bite * .96).toFixed(1)}px)`, offset: .62 }, { transform: 'translateY(0px)' }],
@@ -8952,6 +8998,32 @@
     anims.push(snap.animate([{ opacity: 0 }, { opacity: .85, offset: .2 }, { opacity: 0 }], { duration: 500, delay: J.bite + 180, easing: 'ease-out', fill: 'forwards' }));
   }
 
+  // The face between the upper jaw and the eye, which the pan travels up: a lighter bridge up the middle of the snout,
+  // the two nostrils near the lip, folds in the hide beside them and a line of bony plates up to the eye.
+  function ecSnout(g, { vw, vh, drop, LINE, LIP, SCALE }) {
+    const cx = vw / 2, W = Math.min(vw * .9, vh * 1.45), Hh = W * .2;   // the eye's size, as ecDragonEye draws it
+    const eyeLow = vh * .47 - drop + Hh * 1.1 + 10;                  // the lower rim of the eye, in the jaw's own pixels
+    const bw = Math.min(vw * .34, 300);
+    svgEl('path', { d: `M${(cx - bw).toFixed(1)} ${(-vh * .02).toFixed(1)} C${(cx - bw * .9).toFixed(1)} ${(eyeLow * .5).toFixed(1)} ${(cx - bw * .5).toFixed(1)} ${eyeLow.toFixed(1)} ${cx.toFixed(1)} ${(eyeLow - 20).toFixed(1)}`
+      + ` C${(cx + bw * .5).toFixed(1)} ${eyeLow.toFixed(1)} ${(cx + bw * .9).toFixed(1)} ${(eyeLow * .5).toFixed(1)} ${(cx + bw).toFixed(1)} ${(-vh * .02).toFixed(1)} Z`, fill: LIP, opacity: .85 }, g);
+    const rx = Math.min(vw * .055, 42), ry = rx * .55, nx = Math.max(rx * 2.3, vw * .1), ny = -vh * .12;
+    [-1, 1].forEach(s => {
+      const nos = svgEl('g', { transform: `translate(${(cx + s * nx).toFixed(1)} ${ny.toFixed(1)}) rotate(${s * -22})` }, g);
+      svgEl('ellipse', { cx: 0, cy: 0, rx: rx * 1.35, ry: ry * 1.6, fill: SCALE, stroke: LINE, 'stroke-width': 2.5 }, nos);
+      svgEl('ellipse', { cx: s * rx * .1, cy: ry * .15, rx, ry, fill: '#120302' }, nos);
+      for (let f = 0; f < 3; f++) {                                  // folds in the hide beside the nostril
+        const fy = ny + ry * 2 + f * 11, fx = cx + s * (nx + rx * 1.6 + f * 6);
+        svgEl('path', { d: `M${fx.toFixed(1)} ${fy.toFixed(1)} q${(s * rx * .9).toFixed(1)} -8 ${(s * rx * 1.7).toFixed(1)} 4`, stroke: LINE, 'stroke-width': 2, fill: 'none', opacity: .7, 'stroke-linecap': 'round' }, g);
+      }
+    });
+    const n = Math.max(2, Math.min(7, Math.floor((ny - eyeLow) / 46)));   // bony plates up the bridge
+    for (let i = 0; i < n; i++) {
+      const y = ny - 30 - (ny - 30 - eyeLow - 10) * i / Math.max(1, n - 1) * .9, s = 15 - i * .8;
+      svgEl('path', { d: `M${(cx - s).toFixed(1)} ${(y + s * .5).toFixed(1)} L${cx.toFixed(1)} ${(y - s).toFixed(1)} L${(cx + s).toFixed(1)} ${(y + s * .5).toFixed(1)} Q${cx.toFixed(1)} ${(y + s * .2).toFixed(1)} ${(cx - s).toFixed(1)} ${(y + s * .5).toFixed(1)} Z`,
+        fill: '#7a3a26', stroke: LINE, 'stroke-width': 2, 'stroke-linejoin': 'round' }, g);
+    }
+  }
+
   // After the bite the view pans down to the dragon's eye (Axel, 2026-12-12, "have it bite, then have it pan down to the
   // dragon's eye"): its scaled red hide slides down over the window from above, the eye opens on a burning gold iris,
   // the slit pupil narrows as it looks out at you, then the lids close and the hide fades away off the hangar.
@@ -8961,12 +9033,7 @@
     const uid = Math.random().toString(36).slice(2, 8);
     const pan = svgEl('g', {}, g);
     pan.style.transformBox = 'view-box';
-    // the hide: deep red, scaled, reaching down far enough to meet the roots of the top fangs as both slide
-    svgEl('rect', { x: -20, y: -vh * .25, width: vw + 40, height: vh * 1.42, fill: '#360c0a' }, pan);
-    let sc = '';
-    for (let y = -vh * .25, r = 0; y < vh * 1.17; y += 30, r++)
-      for (let x = (r % 2) * 22 - 44; x < vw + 44; x += 44) sc += `M${x.toFixed(0)} ${y.toFixed(0)} q22 26 44 0 `;
-    svgEl('path', { d: sc, stroke: '#5c1a13', 'stroke-width': 2, fill: 'none', opacity: .8 }, pan);
+    // the scaled hide round the eye is the upper jaw's head, drawn by ecJaw, which slides down with the same pan
     // the brow ridge over the eye, with its row of spikes
     let brow = `M${(cx - W * .62).toFixed(1)} ${(cy - Hh * .2).toFixed(1)}`;
     for (let i = 0; i <= 8; i++) {
@@ -9034,10 +9101,10 @@
     // everything here is one picture that the view pans down from: the fangs go in first so the cracks run over them
     const world = svgEl('g', {}, page);
     world.style.transformBox = 'view-box';
-    if (vb) ecJaw(svgEl('g', {}, world), anims, { scr, vb, vw, vh });
+    const J = EC_JAW, drop = vh * 1.1;
+    if (vb) ecJaw(svgEl('g', {}, world), anims, { scr, vb, vw, vh, drop });
     const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, world);
     if (vb) {
-      const J = EC_JAW, drop = vh * 1.1;
       anims.push(world.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${drop.toFixed(0)}px)` }], { duration: J.panFor, delay: J.pan, easing: 'cubic-bezier(.55,0,.35,1)', fill: 'forwards' }));
       ecDragonEye(svgEl('g', {}, page), anims, { vw, vh, drop });
     }
