@@ -2261,7 +2261,9 @@
     const traces = [], parts = [];
     const n = 14;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+      let a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+      // none run straight down, where they would cross the key's own blade
+      if (Math.sin(a) > 0.75) a = Math.cos(a) >= 0 ? 0.5 : Math.PI - 0.5;
       let x = fc[0] + Math.cos(a) * frx, y = fc[1] + Math.sin(a) * fry;
       const pts = [[x, y]];
       let horizontal = Math.abs(Math.cos(a)) > 0.45;
