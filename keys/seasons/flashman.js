@@ -65,8 +65,28 @@
         const a = (-90 + i * 72 + nudge[i]) * Math.PI / 180;
         return [clamp(kx + Math.cos(a) * vw * 0.38 * spread[i], M, vw - M), clamp(ky + Math.sin(a) * vh * 0.32 * spread[i], M, vh - M)];
       });
-      let links = null, lights = [];
+      let links = null, lights = [], chart = null;
       if (page) {
+        // the star chart: the page becomes a sky map around the key, rings and hour lines drawing in with dim stars,
+        // so the five home stars light in a real sky (swept away by the supernova)
+        const far = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)), step = Math.max(40, Math.min(vw, vh) * 0.14);
+        chart = svgEl('g', { fill: 'none', stroke: '#a9bcff', 'stroke-width': 1 }, page);
+        for (let k = 1; k * step < far + step; k++) {
+          const ring = svgEl('circle', { cx: kx, cy: ky, r: k * step, opacity: k % 2 ? 0.22 : 0.14, pathLength: 100, 'stroke-dasharray': k % 2 ? '100 100' : '0.6 1.4' }, chart);
+          if (k % 2) keep(ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 900, delay: 60 * k, easing: 'ease-out', fill: 'both' }));
+          else keep(ring.animate([{ opacity: 0 }, { opacity: 0.14 }], { duration: 600, delay: 60 * k, fill: 'both' }));
+        }
+        for (let k = 0; k < 12; k++) {
+          const a = k * 30 * Math.PI / 180, r0 = step * 0.6;
+          const hour = svgEl('path', { d: `M${(kx + Math.cos(a) * r0).toFixed(1)} ${(ky + Math.sin(a) * r0).toFixed(1)} L${(kx + Math.cos(a) * far).toFixed(1)} ${(ky + Math.sin(a) * far).toFixed(1)}`,
+            opacity: 0.13, pathLength: 100, 'stroke-dasharray': '100 100' }, chart);
+          keep(hour.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 800, delay: 120 + k * 35, easing: 'ease-out', fill: 'both' }));
+        }
+        for (let k = 0; k < 70; k++) {
+          const op = 0.25 + Math.random() * 0.55, dim = svgEl('circle', { cx: Math.random() * vw, cy: Math.random() * vh, r: 0.6 + Math.random() * 1.1, fill: '#fff6dc', stroke: 'none', opacity: 0 }, chart);
+          keep(dim.animate([{ opacity: 0 }, { opacity: op, offset: 0.3 }, { opacity: op * 0.4, offset: 0.6 }, { opacity: op }], { duration: 1600 + Math.random() * 900, delay: Math.random() * 700, fill: 'forwards' }));
+        }
+
         links = svgEl('g', { fill: 'none', stroke: '#fff6dc', 'stroke-width': 1.4, 'stroke-linecap': 'round', opacity: 0.55 }, page);
         lights = sky.map(([x, y], i) => {
           const g = pin(svgEl('g', { opacity: 0 }, page));
@@ -141,6 +161,7 @@
         dimmer = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: '#040716', opacity: 0 });
         page.insertBefore(dimmer, page.firstChild);
         keep(dimmer.animate([{ opacity: 0 }, { opacity: 0.5 }], { duration: FM.collapse, easing: 'ease-in', fill: 'forwards' }));
+        if (chart) keep(chart.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: FM.collapse, fill: 'forwards' }));
         for (let k = 0; k < 48; k++) {
           const x = Math.random() * vw, y = Math.random() * vh, d0 = Math.random() * FM.collapse * 0.35;
           const speck = pin(svgEl('circle', { r: 1.1 + Math.random() * 1.7, fill: k % 4 ? '#fff6dc' : FM_TEAM[k % 5], opacity: 0 }, page));
@@ -185,6 +206,7 @@
       });
       if (page) {
         if (dimmer) keep(dimmer.animate([{ opacity: 0.5 }, { opacity: 0 }], { duration: 700, easing: 'ease-out', fill: 'forwards' }));
+        if (chart) keep(chart.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 420, delay: 80, easing: 'ease-out', fill: 'forwards' }));
         const reach = Math.hypot(Math.max(kx, vw - kx), Math.max(ky, vh - ky)) + 24;
         const Rf = Math.max(30, Math.min(vw, vh) * 0.2);
         const disc = pin(svgEl('circle', { r: Rf, fill: '#fffbe6', opacity: 0 }, page));
@@ -200,26 +222,34 @@
         const sweep = (node, delay) => keep(pin(node).animate([{ opacity: 0, transform: T(kx, ky, 0.02) }, { opacity: 1, transform: T(kx, ky, 0.06), offset: 0.04 },
           { opacity: 1, transform: T(kx, ky, 0.7), offset: 0.6 }, { opacity: 0, transform: T(kx, ky, 1) }],
           { duration: FM.burst, delay, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'both' }));
-        sweep(svgEl('circle', { r: reach, fill: 'none', stroke: '#FFE08A', 'stroke-width': 6, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page), 0);
-        sweep(svgEl('circle', { r: reach, fill: 'none', stroke: '#ffffff', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page), 50);
-        // the five colours ride just behind the light, each on the side of its own star
-        const arcs = svgEl('g', { fill: 'none', 'stroke-width': 7, 'stroke-linecap': 'round', opacity: 0 }, page);
+        // the light sweeps out as a five-point star, its points on the five members' sides
+        const R = reach * 1.3, Ri = R * 0.52;
+        const shell = { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none', 'vector-effect': 'non-scaling-stroke', opacity: 0 };
+        sweep(svgEl('path', { ...shell, d: fmStarPath(R, 5, Ri), stroke: '#FFE08A', 'stroke-width': 6 }, page), 0);
+        sweep(svgEl('path', { ...shell, d: fmStarPath(R, 5, Ri), stroke: '#ffffff', 'stroke-width': 2 }, page), 50);
+        // the five colours ride just behind the light, each on its own point of the star
+        const arcs = svgEl('g', { fill: 'none', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0 }, page);
+        const vx = (r, deg) => `${(Math.cos(deg * Math.PI / 180) * r).toFixed(1)} ${(Math.sin(deg * Math.PI / 180) * r).toFixed(1)}`;
         FM_TEAM.forEach((c, i) => {
-          const r = reach * 0.94, a0 = (-90 + i * 72 - 32) * Math.PI / 180, a1 = (-90 + i * 72 + 32) * Math.PI / 180;
-          svgEl('path', { d: `M${(Math.cos(a0) * r).toFixed(1)} ${(Math.sin(a0) * r).toFixed(1)} A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${(Math.cos(a1) * r).toFixed(1)} ${(Math.sin(a1) * r).toFixed(1)}`,
-            stroke: c, 'vector-effect': 'non-scaling-stroke' }, arcs);
+          const a = -90 + i * 72, r = 0.94;
+          svgEl('path', { d: `M${vx(Ri * r, a - 36)} L${vx(R * r, a)} L${vx(Ri * r, a + 36)}`, stroke: c, 'vector-effect': 'non-scaling-stroke' }, arcs);
         });
         sweep(arcs, 140);
-        // embers: once the light has passed, sparks of the five colours are left behind, drift outward and burn out
-        for (let k = 0; k < 40; k++) {
+        // embers become stars: once the light has passed, sparks of the five colours are left behind, drift out a little,
+        // then stop and hang round the key as a field of small stars that twinkle before they fade
+        for (let k = 0; k < 46; k++) {
           const x = Math.random() * vw, y = Math.random() * vh, d = Math.hypot(x - kx, y - ky) || 1;
-          const drift = 18 + Math.random() * 42, ex = x + (x - kx) / d * drift, ey = y + (y - ky) / d * drift + 24;
-          const ember = pin(svgEl('g', { opacity: 0 }, page));
-          svgEl('circle', { r: S * 0.6, fill: FM_TEAM[k % 5], opacity: 0.35 }, ember);
-          svgEl('circle', { r: S * 0.22, fill: '#fffbe6' }, ember);
-          keep(ember.animate([{ opacity: 0, transform: T(x, y, 1.4) }, { opacity: 1, transform: T(x, y, 1.2), offset: 0.08 },
-            { opacity: 0.8, transform: T((x + ex) / 2, (y + ey) / 2, 0.9), offset: 0.5 }, { opacity: 0, transform: T(ex, ey, 0.35) }],
-            { duration: 1500 + Math.random() * 700, delay: 80 + FM.burst * 0.35 * d / reach, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
+          const drift = 14 + Math.random() * 30, ex = x + (x - kx) / d * drift, ey = y + (y - ky) / d * drift;
+          const ember = pin(svgEl('g', { opacity: 0 }, page)), sz = 0.7 + Math.random() * 0.6;
+          svgEl('circle', { r: S * 0.7 * sz, fill: FM_TEAM[k % 5], opacity: 0.3 }, ember);
+          svgEl('path', { d: fmStarPath(S * 0.5 * sz), fill: FM_TEAM[k % 5], stroke: '#fffbe6', 'stroke-width': 0.8, 'stroke-linejoin': 'round' }, ember);
+          svgEl('circle', { r: S * 0.14 * sz, fill: '#ffffff' }, ember);
+          const tw = Math.random() * 0.06, spin = Math.round(Math.random() * 60 - 30);
+          const E = (sc, deg = spin) => T(ex, ey, sc, ` rotate(${deg}deg)`);
+          keep(ember.animate([{ opacity: 0, transform: T(x, y, 1.6, ' rotate(0deg)') }, { opacity: 1, transform: T(x, y, 1.3, ' rotate(0deg)'), offset: 0.05 },
+            { opacity: 1, transform: E(1), offset: 0.3 }, { opacity: 0.55, transform: E(0.7), offset: 0.42 + tw }, { opacity: 1, transform: E(1.15), offset: 0.55 + tw },
+            { opacity: 0.6, transform: E(0.8), offset: 0.68 + tw }, { opacity: 1, transform: E(1), offset: 0.8 }, { opacity: 0, transform: E(0.3, spin + 40) }],
+            { duration: 2600 + Math.random() * 800, delay: 80 + FM.burst * 0.35 * d / reach, easing: 'ease-out', fill: 'both' }));
         }
       }
       await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
@@ -336,6 +366,26 @@
           { duration: 460, delay: Math.max(0, t), easing: 'ease-out', fill: 'both' });
       };
       const pts = jumps.points;
+      // the flight draws its own constellation: each jump leaves a line behind the part and each stop a star, and the
+      // figure stays on the screen until the part docks
+      const figure = svgEl('g', {}, group);
+      win.forEach((w, k) => {
+        const a = pts[k], b = pts[k + 1], d = `M${a.x.toFixed(1)} ${a.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+        for (const [width, colour, op] of [[6, FM_TEAM[k * 2], 0.25], [1.6, '#fff6dc', 0.85]]) {
+          const line = svgEl('path', { d, stroke: colour, 'stroke-width': width, opacity: 0, pathLength: 100, 'stroke-dasharray': '100 100' }, figure);
+          line.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: w.len, delay: w.start, easing: 'cubic-bezier(.7,0,.3,1)', fill: 'both' });
+          line.animate([{ opacity: 0 }, { opacity: op }], { duration: 60, delay: w.start, fill: 'both' });
+        }
+      });
+      pts.slice(0, 3).forEach((p, k) => {
+        const node = pins(svgEl('g', { opacity: 0 }, figure));
+        const glow = svgEl('circle', { r: 13, fill: FM_TEAM[k * 2], stroke: 'none', opacity: 0.22 }, node);
+        svgEl('path', { d: fmStarPath(7), fill: '#fff6dc', stroke: FM_TEAM[k * 2], 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, node);
+        const t = k ? win[k - 1].start + win[k - 1].len : win[0].start;
+        node.animate([{ opacity: 0, transform: at(p, 0.2) }, { opacity: 1, transform: at(p, 1.5), offset: 0.4 }, { opacity: 1, transform: at(p, 1) }],
+          { duration: 360, delay: t, easing: 'ease-out', fill: 'both' });
+        glow.animate([{ opacity: 0.22 }, { opacity: 0.5 }, { opacity: 0.22 }], { duration: 700, delay: t + 360, iterations: Math.max(1, Math.ceil((duration - t) / 700)) });
+      });
       win.forEach((w, k) => {
         flash(pts[k], w.start - 30, '#fff6dc', false);
         // the last arrival is the landing itself, which brings its own light
@@ -385,6 +435,10 @@
   // arms flash white, every star answers, and the lights come back (robot units, about 6.6 s from contact).
   // Detail pass (Axel, 2026-12-12): the night has a faint band of stars in the five colours behind the robot, each
   // streak home leaves a thin line of light on the page for a moment, and a spark runs out along every line once drawn.
+  // Then "go harder on the star and constellation motif": an astronomer's chart (rings, dashed guide lines, target
+  // rings on the joints) appears before the stars and they fill it in; the sky turns slowly like a planetarium; the
+  // stars glare with light spikes and shoot a ray to the next at the flash; and when the lights come back the stars
+  // lift off the joints and fly up into the band.
   const FM_JOINTS = [
     [[200, 92], [200, 190], [200, 292]],
     [[128, 138], [112, 230], [112, 288]],
@@ -394,7 +448,7 @@
   ];
   // where each member's line leaves the body: the arms from the neck, the legs from the pelvis
   const FM_ROOT = [null, [200, 92], [200, 92], [200, 292], [200, 292]];
-  const FM_LAND = { dark: 450, home: 650, travel: 900, stagger: 90, lines: 2400, line: 520, lineGap: 170, spark: 620, flash: 4200, lights: 5500, end: 6600 };
+  const FM_LAND = { dark: 450, home: 650, travel: 900, stagger: 90, lines: 2400, line: 520, lineGap: 170, spark: 620, flash: 4200, lights: 5500, rise: 1300, end: 7300, turn: 12 };
   function starConstellation({ robot, bbox }) {
     const { bay, vb } = bayBox(robot);
     const L = FM_LAND, anims = [];
@@ -410,10 +464,14 @@
     const dim = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#040716' }, front);
     anims.push(dim.animate([{ opacity: 0 }, { opacity: 0.32, offset: L.dark / L.end }, { opacity: 0.32, offset: L.flash / L.end },
       { opacity: 0, offset: (L.flash + 200) / L.end }, { opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
-    // the band: a faint river of stars across the bay, tinted by the five colours, fading in and out with the night
-    const band = svgEl('g', { transform: `rotate(-28 ${(vb.x + vb.width / 2).toFixed(1)} ${(vb.y + vb.height * 0.42).toFixed(1)})`, opacity: 0 });
-    back.insertBefore(band, dark.nextSibling);
+    // the sky (band and stars) turns slowly round the band's centre, like a planetarium dome
     const bx = vb.x + vb.width / 2, by = vb.y + vb.height * 0.42, blur = randomId('fm-band-');
+    const heavens = svgEl('g', {});
+    back.insertBefore(heavens, dark.nextSibling);
+    heavens.style.transformBox = 'view-box'; heavens.style.transformOrigin = `${bx.toFixed(1)}px ${by.toFixed(1)}px`;
+    anims.push(heavens.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${L.turn}deg)` }], { duration: L.end, easing: 'linear', fill: 'both' }));
+    // the band: a faint river of stars across the bay, tinted by the five colours, fading in and out with the night
+    const band = svgEl('g', { transform: `rotate(-28 ${bx.toFixed(1)} ${by.toFixed(1)})`, opacity: 0 }, heavens);
     const soft = svgEl('filter', { id: blur, x: '-20%', y: '-60%', width: '140%', height: '220%' }, band);
     svgEl('feGaussianBlur', { stdDeviation: 10 }, soft);
     const haze = svgEl('g', { filter: `url(#${blur})` }, band);
@@ -424,14 +482,40 @@
       svgEl('circle', { cx: bx + (Math.random() - 0.5) * vb.width * 1.5, cy: by + spread, r: 0.4 + Math.random() * 0.9,
         fill: i % 4 ? '#fff6dc' : FM_TEAM[i % 5], opacity: 0.3 + Math.random() * 0.5 }, band);
     }
-    anims.push(band.animate([{ opacity: 0 }, { opacity: 1, offset: (L.dark + 300) / L.end }, { opacity: 1, offset: L.lights / L.end }, { opacity: 0 }],
+    // the band holds until the stars have flown up into it
+    anims.push(band.animate([{ opacity: 0 }, { opacity: 1, offset: (L.dark + 300) / L.end }, { opacity: 1, offset: (L.lights + L.rise) / L.end }, { opacity: 0 }],
       { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
     for (let i = 0; i < 34; i++) {
-      const sky = svgEl('circle', { cx: vb.x + Math.random() * vb.width, cy: vb.y + Math.random() * vb.height, r: 0.8 + Math.random() * 1.1, fill: '#fff6dc' }, back);
+      const sky = svgEl('circle', { cx: vb.x + Math.random() * vb.width, cy: vb.y + Math.random() * vb.height, r: 0.8 + Math.random() * 1.1, fill: '#fff6dc' }, heavens);
       const t0 = L.dark * 0.6 + Math.random() * 500, peak = 0.35 + Math.random() * 0.5;
       anims.push(sky.animate([{ opacity: 0 }, { opacity: peak, offset: 0.12 }, { opacity: peak * 0.4, offset: 0.4 }, { opacity: peak, offset: 0.7 }, { opacity: 0 }],
         { duration: L.lights + 600 - t0, delay: t0, easing: 'ease-in-out', fill: 'both' }));
     }
+
+    // the map: before the stars arrive, an astronomer's chart appears: rings round the robot behind it, a dashed guide
+    // along each member's line and a target ring on every joint, for the stars to fill in
+    const mapAt = L.dark + 100, S0 = 6.5;
+    const rings = svgEl('g', { fill: 'none', stroke: '#a9bcff', 'stroke-width': 1, 'stroke-dasharray': '3 5' }, back);
+    back.insertBefore(rings, heavens.nextSibling);
+    [70, 130, 190, 250].forEach((r, k) => {
+      const ring = svgEl('circle', { cx: 200, cy: 290, r, opacity: 0 }, rings);
+      anims.push(ring.animate([{ opacity: 0 }, { opacity: 0.26, offset: 0.1 }, { opacity: 0.26, offset: 0.85 }, { opacity: 0 }],
+        { duration: L.lights + 300 - mapAt - k * 90, delay: mapAt + k * 90, easing: 'ease-in-out', fill: 'both' }));
+    });
+    FM_JOINTS.forEach((joints, member) => {
+      const pts = FM_ROOT[member] ? [FM_ROOT[member], ...joints] : joints;
+      const guide = svgEl('path', { d: 'M' + pts.map(([x, y]) => `${x} ${y}`).join(' L'), stroke: '#fff6dc', 'stroke-width': 1.2, 'stroke-dasharray': '4 6', opacity: 0 }, front);
+      const t0 = mapAt + member * 80, life = L.lights - t0;
+      anims.push(guide.animate([{ opacity: 0 }, { opacity: 0.5, offset: 500 / life }, { opacity: 0.5, offset: (L.lines + member * L.lineGap + L.line - t0) / life },
+        { opacity: 0.14, offset: (L.lines + member * L.lineGap + L.line + 300 - t0) / life }, { opacity: 0 }], { duration: life, delay: t0, easing: 'ease-in-out', fill: 'both' }));
+      joints.forEach(([x, y], k) => {
+        const land = L.home + (member * 3 + k) * L.stagger + L.travel;
+        const target = pin(svgEl('circle', { r: S0 * 2.2, stroke: '#fff6dc', 'stroke-width': 1, 'stroke-dasharray': '2 3', opacity: 0 }, front), x, y);
+        const tl = land + 300 - t0, TT = sc => `translate(${x}px, ${y}px) scale(${sc})`;
+        anims.push(target.animate([{ opacity: 0, transform: TT(1.6) }, { opacity: 0.6, transform: TT(1), offset: 400 / tl }, { opacity: 0.6, transform: TT(1), offset: (tl - 300) / tl },
+          { opacity: 0, transform: TT(0.4) }], { duration: tl, delay: t0, easing: 'ease-out', fill: 'both' }));
+      });
+    });
 
     // the robot's joints on the screen, for the streaks that come back from beyond it
     const m = robot.getScreenCTM ? robot.getScreenCTM() : null;
@@ -471,15 +555,24 @@
         { transform: `translate(${x}px, ${y}px) scale(1.4)`, opacity: 0 }], { duration: 560, delay: at, easing: 'ease-out', fill: 'both' }));
       const star = pin(svgEl('g', { opacity: 0 }, front), x, y);
       svgEl('circle', { r: S * 1.6, fill: colour, opacity: 0.22 }, star);
+      // the glare: long light spikes, and shorter ones on the diagonals, that breathe while the star waits
+      const spikes = svgEl('g', { stroke: '#ffffff' }, star);
+      svgEl('path', { d: `M${-S * 4.2} 0 H${S * 4.2} M0 ${-S * 4.2} V${S * 4.2}`, 'stroke-width': 0.9, opacity: 0.8 }, spikes);
+      svgEl('path', { d: `M${-S * 2.1} ${-S * 2.1} L${S * 2.1} ${S * 2.1} M${S * 2.1} ${-S * 2.1} L${-S * 2.1} ${S * 2.1}`, 'stroke-width': 0.6, opacity: 0.5 }, spikes);
       svgEl('path', { d: fmStarPath(S), fill: colour, stroke: '#fff6dc', 'stroke-width': 1 }, star);
       svgEl('circle', { r: S * 0.3, fill: '#ffffff' }, star);
+      anims.push(spikes.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], { duration: 760 + n * 23, delay: at + 380, iterations: Math.max(1, Math.floor((L.lights - at - 380) / (760 + n * 23))), easing: 'ease-in-out' }));
       const T = sc => `translate(${x}px, ${y}px) scale(${sc})`;
-      const life = L.end - at;
+      // joining the sky: when the lights come back the star lifts off its joint and flies up into the band
+      const ang = (-28 + L.turn * (L.lights + L.rise) / L.end) * Math.PI / 180, u = (n / 14 - 0.5) * vb.width * 0.9 + (Math.random() - 0.5) * 24;
+      const tx = bx + Math.cos(ang) * u, ty = by + Math.sin(ang) * u;
+      const life = L.end - at, up = L.lights + 120 * (n % 5) / 4;
       anims.push(star.animate([
         { opacity: 0, transform: T(0.2) }, { opacity: 1, transform: T(1.6), offset: 140 / life }, { opacity: 1, transform: T(1), offset: 380 / life },
         { opacity: 1, transform: T(1), offset: (L.flash - at) / life }, { opacity: 1, transform: T(1.7), offset: (L.flash + 160 - at) / life },
-        { opacity: 1, transform: T(1), offset: (L.flash + 520 - at) / life }, { opacity: 1, transform: T(1), offset: (L.lights - at) / life },
-        { opacity: 0, transform: T(0.6) },
+        { opacity: 1, transform: T(1), offset: (L.flash + 520 - at) / life }, { opacity: 1, transform: T(1), offset: (up - at) / life, easing: 'cubic-bezier(.5,0,.3,1)' },
+        { opacity: 0.95, transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(.38)`, offset: (L.lights + L.rise - at) / life },
+        { opacity: 0, transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(.3)` },
       ], { duration: life, delay: at, easing: 'ease-out', fill: 'both' }));
     }));
 
@@ -497,6 +590,15 @@
           { strokeDashoffset: 0, opacity: op, offset: (L.lights - start) / life }, { strokeDashoffset: 0, opacity: 0 },
         ], { duration: life, delay: start, easing: 'ease-in-out', fill: 'both' }));
       }
+      // at the flash, each star shoots a ray of light to the next one along the line
+      joints.slice(0, -1).forEach(([x1, y1], j) => {
+        const [x2, y2] = joints[j + 1];
+        for (const [width, colour, op] of [[7, FM_TEAM[member], 0.45], [2.4, '#ffffff', 1]]) {
+          const ray = svgEl('path', { d: `M${x1} ${y1} L${x2} ${y2}`, stroke: colour, 'stroke-width': width, opacity: 0, pathLength: 100, 'stroke-dasharray': '100 100' }, front);
+          anims.push(ray.animate([{ strokeDashoffset: 100, opacity: 0 }, { strokeDashoffset: 95, opacity: op, offset: 0.02 }, { strokeDashoffset: 0, opacity: op, offset: 0.35 }, { strokeDashoffset: 0, opacity: 0 }],
+            { duration: 560, delay: L.flash - 200 + j * 90 + member * 25, easing: 'ease-out', fill: 'both' }));
+        }
+      });
       // once the line is drawn, a spark runs along it from the body out to the last joint
       for (const [width, colour, op] of [[8, FM_TEAM[member], 0.5], [3, '#ffffff', 1]]) {
         const spark = svgEl('path', { d, stroke: colour, 'stroke-width': width, opacity: 0, pathLength: 100, 'stroke-dasharray': '6 106' }, front);
