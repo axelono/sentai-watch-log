@@ -1241,6 +1241,7 @@
         { duration: T.moon, easing: 'cubic-bezier(.3,.2,.4,1)', fill: 'forwards' }));
       // darkness grows as the moon covers more of the sun
       const dark = { delay: T.moon * 0.4, duration: T.moon * 0.6, easing: 'ease-in', fill: 'forwards' };
+      setTimeout(() => sunObj.shade(true, T.moon * 0.35), T.moon * 0.65);
       keep(dawn.animate([{ opacity: 0.72 }, { opacity: 0.05 }], dark));
       keep(clouds.animate([{ opacity: 1 }, { opacity: 0.15 }], dark));
       keep(veil.animate([{ opacity: 0.6 }, { opacity: 0.86 }], dark));
@@ -1267,8 +1268,9 @@
       keep(flash.animate([{ opacity: 0 }, { opacity: 0.42, offset: 0.25 }, { opacity: 0 }], { duration: T.diamond, easing: 'ease-out', fill: 'forwards' }));
       await new Promise(r => setTimeout(r, 300));
       // the moon slides off, the corona goes and day comes back, brighter than before
-      keep(moon.animate([{ transform: 'translate(0px, 0px)', opacity: 1 }, { transform: `translate(${(-R * 2.6).toFixed(1)}px, ${(R * 1.1).toFixed(1)}px)`, opacity: 0 }],
-        { duration: T.off, easing: 'ease-in', fill: 'forwards' }));
+      keep(moon.animate([{ transform: 'translate(0px, 0px)', opacity: 1 }, { transform: `translate(${(-R * 2).toFixed(1)}px, ${(R * 0.85).toFixed(1)}px)`, opacity: 1, offset: 0.75 },
+        { transform: `translate(${(-R * 2.6).toFixed(1)}px, ${(R * 1.1).toFixed(1)}px)`, opacity: 0 }], { duration: T.off, easing: 'ease-in', fill: 'forwards' }));
+      sunObj.shade(false, T.off);
       for (const n of [streamers, ring, proms, glow]) keep(n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.off, fill: 'forwards' }));
       const day = { duration: T.off + 300, easing: 'ease-out', fill: 'forwards' };
       keep(dawn.animate([{ opacity: 0.05 }, { opacity: 0.85 }], day));
@@ -1339,13 +1341,15 @@
         });
       },
       fade(ms) { wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }); },
+      // in totality the sun's own rays and halo go, so only the corona shows round the moon
+      shade(on, ms) { for (const n of [rays, halo]) n.animate([{ opacity: on ? 1 : 0 }, { opacity: on ? 0 : 1 }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); },
       stop() { alive = false; cancelAnimationFrame(raf); wrap.remove(); },
     };
   }
 
   // A gold ring that runs out across the page from the key as its rays burst.
   function svKeyBurstRing(page, kx, ky, keyR, keep) {
-    const ring = svgEl('circle', { cx: kx, cy: ky, r: Math.max(12, keyR * 1.4), fill: 'none', stroke: '#ffd45a', 'stroke-width': 5 }, page);
+    const ring = svgEl('circle', { cx: kx, cy: ky, r: Math.max(12, keyR * 1.4), fill: 'none', stroke: '#ffd45a', 'stroke-width': 5, 'vector-effect': 'non-scaling-stroke' }, page);
     ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${kx}px ${ky}px`;
     const far = Math.hypot(innerWidth, innerHeight) / Math.max(12, keyR * 1.4);
     keep(ring.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${(far * 0.6).toFixed(2)})`, opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }));
@@ -1840,7 +1844,9 @@
     glow.style.filter = 'blur(10px)';
     const body = svgEl('path', { d, stroke: `url(#${uid}-g)`, 'stroke-width': w, opacity: 0.55 }, under);
     body.style.filter = 'blur(3px)';
-    const core = svgEl('path', { d, stroke: '#fff6d2', 'stroke-width': Math.max(2.5, w * 0.16), opacity: 0.9 }, under);
+    const cgrad = svgEl('linearGradient', { id: uid + '-c', gradientUnits: 'userSpaceOnUse', x1: ax, y1: ay, x2: bx, y2: by }, defs);
+    const coreStops = [[0, 0.25], [0, 0.25], [0, 1], [1, 1]].map(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#fff6d2', 'stop-opacity': a }, cgrad));
+    const core = svgEl('path', { d, stroke: `url(#${uid}-c)`, 'stroke-width': Math.max(2.5, w * 0.16), opacity: 0.9 }, under);
     const beam = [glow, body, core];
     for (const n of beam) {
       n.setAttribute('pathLength', 1); n.setAttribute('stroke-dasharray', '1 1'); n.setAttribute('stroke-dashoffset', 1);
@@ -1869,7 +1875,7 @@
           { duration: SVF.beam * 1.6, easing: 'ease-out', fill: 'forwards' }));
       }
     }
-    svBeam = { under, stops, beam, motes, ax, ay, bx, by, L: Math.hypot(bx - ax, by - ay) };
+    svBeam = { under, stops, coreStops, beam, motes, ax, ay, bx, by, L: Math.hypot(bx - ax, by - ay) };
     await new Promise(r => setTimeout(r, SVF.beam));
     // the page shaft clears itself
     if (page) Promise.allSettled(anims.map(a => a.finished)).then(() => page.remove());
@@ -1993,7 +1999,10 @@
         ride.stops[2].setAttribute('offset', Math.min(1, k + 0.02).toFixed(3));
         ride.stops[0].setAttribute('stop-opacity', (0.3 - t * 0.2).toFixed(2));
         ride.stops[1].setAttribute('stop-opacity', (0.3 - t * 0.2).toFixed(2));
-        ride.beam[2].setAttribute('stroke', mix('#fff6d2', '#ffb07a', t));
+        const cc = mix('#fff6d2', '#ffb07a', t);
+        ride.coreStops.forEach(s => s.setAttribute('stop-color', cc));
+        ride.coreStops[1].setAttribute('offset', Math.max(0, k - 0.04).toFixed(3));
+        ride.coreStops[2].setAttribute('offset', Math.min(1, k + 0.02).toFixed(3));
       }
       // a light haze over the bay as the heat comes down the beam
       bands.forEach(b => {
@@ -2082,7 +2091,7 @@
     clouds.style.filter = 'blur(1.2px)';
     // sea on the left: rows of waves in teal, below a far horizon
     const farY = Hy - vb.height * 0.16, coast = vb.x + vb.width * 0.5;
-    svgEl('rect', { x: vb.x, y: farY, width: coast - vb.x, height: Hy - farY, fill: grad('-sea', [[0, '#1f8f86'], [1, '#0b3d3a']]), opacity: 0.85 }, lit);
+    svgEl('rect', { x: vb.x, y: farY, width: coast - vb.x + 60, height: Hy - farY, fill: grad('-sea', [[0, '#1f8f86'], [1, '#0b3d3a']]), opacity: 0.85 }, lit);
     const waves = svgEl('g', { fill: 'none', stroke: '#9ff5ea', 'stroke-linecap': 'round' }, lit);
     for (let r = 0; r < 5; r++) {
       const y = farY + (Hy - farY) * (0.15 + r * 0.19);
@@ -2092,10 +2101,11 @@
       wv.animate([{ transform: 'translateX(0px)' }, { transform: 'translateX(7px)' }], { duration: 900 + r * 120, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
     }
     // land on the right: hills with a gold rim
-    const peaks = [[0, 0.05], [0.16, 0.12], [0.34, 0.08], [0.55, 0.16], [0.75, 0.1], [0.9, 0.14], [1, 0.09]];
+    // the first point is as high as the far sea, so the hills rise out of the water with no corner of sea showing
+    const peaks = [[0, 0.165], [0.16, 0.12], [0.34, 0.15], [0.55, 0.2], [0.75, 0.13], [0.9, 0.17], [1, 0.11]];
     const ridge = peaks.map(([k, h]) => [coast - 14 + (vb.x + vb.width - coast + 14) * k, Hy - h * vb.height]);
     const ridgeD = 'M' + ridge.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L');
-    svgEl('path', { d: `${ridgeD} L${vb.x + vb.width} ${Hy} L${coast - 14} ${Hy} Z`, fill: grad('-land', [[0, '#5a3a12'], [1, '#2a1a08']]), opacity: 0.92 }, lit);
+    svgEl('path', { d: `${ridgeD} L${vb.x + vb.width} ${Hy} L${coast - 44} ${Hy} Z`, fill: grad('-land', [[0, '#5a3a12'], [1, '#2a1a08']]), opacity: 0.92 }, lit);
     const rimGlow = svgEl('path', { d: ridgeD, fill: 'none', stroke: SV_DOMAINS[2][0], 'stroke-width': 6, opacity: 0.8, 'stroke-linejoin': 'round' }, lit);
     rimGlow.style.filter = 'blur(3px)';
     svgEl('path', { d: ridgeD, fill: 'none', stroke: '#ffd98a', 'stroke-width': 2, 'stroke-linejoin': 'round' }, lit);
@@ -2118,7 +2128,8 @@
     keep(hg.animate([{ transform: 'scale(0, 1)' }, { transform: 'scale(1, 1)' }], { delay: SVL.line, duration: 700, easing: 'ease-out', fill: 'both' }));
     const clip = svgEl('clipPath', { id: uid + '-c' }, defs);
     svgEl('rect', { x: vb.x - 300, y: vb.y - 300, width: vb.width + 600, height: Hy - vb.y + 300 }, clip);
-    const sunWrap = svgEl('g', { 'clip-path': `url(#${uid}-c)` }, room);
+    const sunWrap = svgEl('g', { 'clip-path': `url(#${uid}-c)` });
+    wall.insertBefore(sunWrap, lit);
     const sunG = svgEl('g', {}, sunWrap);
     const bodyG = svgEl('radialGradient', { id: uid + '-sun' }, defs);
     [[0, '#fffbe4'], [0.6, '#ffe07a'], [1, '#ffa82e']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, bodyG));
