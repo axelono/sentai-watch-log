@@ -2187,9 +2187,9 @@
         const rx = puff * (0.9 + Math.random() * 0.8), ry = rx * (0.5 + Math.random() * 0.2);
         const y = base - ry * 0.4 - Math.random() * puff * 0.9;
         const body = svgEl('ellipse', { cx: x, cy: y, rx, ry, fill: '#1b2640' }, bank);
-        body.style.filter = `blur(${Math.round(puff * 0.18)}px)`;
+        body.style.filter = `blur(${Math.round(puff * 0.1)}px)`;
         const top = svgEl('ellipse', { cx: x - rx * 0.15, cy: y - ry * 0.35, rx: rx * 0.7, ry: ry * 0.5, fill: '#3a4a6c', opacity: 0.7 }, bank);
-        top.style.filter = `blur(${Math.round(puff * 0.22)}px)`;
+        top.style.filter = `blur(${Math.round(puff * 0.14)}px)`;
       }
       // a dark underside, so the base reads as heavy
       const under = svgEl('ellipse', { cx: (from + to) / 2, cy: base, rx: span / 2 + puff, ry: puff * 0.5, fill: '#0b1226', opacity: 0.85 }, bank);
@@ -2254,7 +2254,8 @@
     glowG.style.filter = 'blur(3px)';
     const unit = Math.max(7, Math.min(16, box.width * 0.16));
     const fx = Math.max(box.width * 3.2, 170), fy = Math.max(box.height * 0.55, 150);
-    const area = { left: Math.max(8, kx - fx), right: Math.min(vw - 8, kx + fx), top: Math.max(8, ky - fy), bottom: Math.min(vh - 8, ky + fy * 0.9) };
+    const pad = unit * 2;   // keeps the parts at the ends of the traces inside the window
+    const area = { left: Math.max(pad, kx - fx), right: Math.min(vw - pad, kx + fx), top: Math.max(pad, ky - fy), bottom: Math.min(vh - pad, ky + fy * 0.9) };
     const clampX = x => Math.max(area.left, Math.min(area.right, x)), clampY = y => Math.max(area.top, Math.min(area.bottom, y));
     const fc = [box.left + box.width / 2, box.top + box.height * 130 / 545], frx = box.width * 0.48, fry = box.height * 0.23;
     const traces = [], parts = [];
