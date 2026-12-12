@@ -12,7 +12,7 @@
   const VB = { w: 240, h: 545 };
 
   const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
-  const DYF_RIDE = 8400;    // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms (Axel, 2026-12-12: "Faster all round", was 12500)
+  const DYF_RIDE = 10000;   // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms (Axel, 2026-12-12: "Faster all round", then "meet in the middle", was 12500)
   const GVF_RIDE = 13000;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
@@ -125,13 +125,19 @@
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
     const anims = [];
-    const DET = 320; // the collapse before the detonation
+    // Critical mass (Axel, 2026-12-12): the five electrons spiral in onto the part (CM), everything holds still while
+    // it glows white-hot (FREEZE), then it detonates (DET)
+    const CM = 620, FREEZE = 260, DET = CM + FREEZE;
     const floorY = vb.y + vb.height - 72;
 
-    // 1. collapse: the bay dims and three atom rings snap inward onto the part, which strains white-hot
+    // the lab from the click shows up on the bay walls as the part comes down
+    const lab = dyBayLab(bay, robot, vb, floorY, a => (anims.push(a), a), DET);
+
+    // 1. critical mass: the bay dims, three atom rings snap inward and the five electrons spiral in onto the part,
+    // which strains white-hot, then holds dead still for a beat
     const dim = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#08070c', 'aria-hidden': 'true', 'pointer-events': 'none' });
     bay.appendChild(dim);
-    anims.push(dim.animate([{ opacity: 0 }, { opacity: 0.5, offset: 0.8 }, { opacity: 0.55 }], { duration: DET, easing: 'ease-in', fill: 'forwards' }));
+    anims.push(dim.animate([{ opacity: 0 }, { opacity: 0.5, offset: CM / DET * 0.8 }, { opacity: 0.62, offset: CM / DET }, { opacity: 0.68 }], { duration: DET, easing: 'ease-in', fill: 'forwards' }));
     const implode = svgEl('g', { fill: 'none', 'aria-hidden': 'true', 'pointer-events': 'none' });
     bay.appendChild(implode);
     const mid = Math.max(vb.width, vb.height) * 0.4;
@@ -143,13 +149,27 @@
       anims.push(ring.animate([
         { transform: 'scale(1) rotate(0deg)', opacity: 0 }, { transform: 'scale(.8) rotate(-30deg)', opacity: 1, offset: 0.25 },
         { transform: 'scale(.03) rotate(-120deg)', opacity: 1 },
-      ], { duration: DET, delay: i * 15, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' }));
+      ], { duration: CM, delay: i * 15, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' }));
     });
     const strain = svgEl('circle', { cx, cy, r: Math.max(18, Math.max(bbox.width, bbox.height) * 0.35), fill: '#fff9e6' }, implode);
     strain.style.filter = 'drop-shadow(0 0 12px #ff9b42)';
     strain.style.transformBox = 'fill-box'; strain.style.transformOrigin = 'center';
     anims.push(strain.animate(Array.from({ length: 9 }, (_, i) => ({
-      opacity: i / 8, transform: `translate(${i % 2 ? 2 : -2}px,0) scale(${0.3 + i * 0.06})` })), { duration: DET, fill: 'forwards' }));
+      opacity: i / 8, offset: i / 8 * CM / DET, transform: `translate(${i % 2 ? 2 : -2}px,0) scale(${0.3 + i * 0.06})` }))
+      .concat([{ opacity: 1, offset: (CM + 40) / DET, transform: 'translate(0px,0) scale(0.86)' }, { opacity: 1, transform: 'translate(0px,0) scale(0.86)' }]), { duration: DET, fill: 'forwards' }));
+    const hush = svgEl('circle', { cx, cy, r: Math.max(18, Math.max(bbox.width, bbox.height) * 0.35) * 1.6, fill: 'none', stroke: '#fffaf0', 'stroke-width': 2, opacity: 0 }, implode);
+    anims.push(hush.animate([{ opacity: 0 }, { opacity: 0, offset: CM / DET }, { opacity: 0.9, offset: (CM + 30) / DET }, { opacity: 0.9 }], { duration: DET, fill: 'forwards' }));
+    const R0 = Math.max(vb.width, vb.height) * 0.34;
+    DY_TEAM.forEach((m, i) => {
+      const e = svgEl('circle', { cx, cy, r: 7, fill: '#fff5d6', stroke: m.glow, 'stroke-width': 3, opacity: 0 }, implode);
+      e.style.filter = `drop-shadow(0 0 6px ${m.glow})`;
+      const frames = [];
+      for (let k = 0; k <= 12; k++) {
+        const u = k / 12, a = i * Math.PI * 2 / 5 + u * Math.PI * 2.5, r = R0 * (1 - u) * (1 - u * 0.15);
+        frames.push({ transform: `translate(${(Math.cos(a) * r).toFixed(1)}px, ${(Math.sin(a) * r * 0.55).toFixed(1)}px)`, opacity: k === 0 ? 0 : k === 12 ? 0 : 1 });
+      }
+      anims.push(e.animate(frames, { duration: CM, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }));
+    });
     setTimeout(() => { dim.remove(); implode.remove(); }, DET + 20);
 
     // 2. detonation, whole bay: white-out into an orange wash, the atom rings blow out past the walls
@@ -267,25 +287,9 @@
       requestAnimationFrame(frame);
     })(start);
 
-    // chain reaction: as the rings reach the walls they set off small atom bursts round the bay, nearest first
+    // the roll-call pyro and the smoke (the fission chain in the fireworks finale replaced the ring of small atom bursts)
     const chain = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
     bay.insertBefore(chain, robot);
-    const spots = [];
-    for (let i = 0; i < 20; i++) {
-      const side = i % 3;
-      const x = side === 0 ? vb.x + 26 + Math.random() * 40 : side === 1 ? vb.x + vb.width - 26 - Math.random() * 40 : vb.x + 60 + Math.random() * (vb.width - 120);
-      const y = side === 2 ? vb.y + 40 + Math.random() * 60 : vb.y + 80 + Math.random() * (vb.height - 200);
-      spots.push({ x, y, dist: Math.hypot(x - cx, y - cy) });
-    }
-    spots.sort((a, b) => a.dist - b.dist).forEach((spot, i) => {
-      const atom = svgEl('g', { fill: 'none' }, chain);
-      ATOM_TILTS.forEach(tilt => svgEl('path', { d: orbitPath(spot.x, spot.y, 28, 9, tilt), stroke: '#ffb35c', 'stroke-width': 2.6 }, atom));
-      const core = svgEl('circle', { cx: spot.x, cy: spot.y, r: 7, fill: '#fff4d0' }, atom);
-      core.style.filter = 'drop-shadow(0 0 6px #ff9b42)';
-      atom.style.transformBox = 'view-box'; atom.style.transformOrigin = `${spot.x}px ${spot.y}px`;
-      anims.push(atom.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.6) rotate(40deg)' }],
-        { duration: 480, delay: DET + 300 + i * 50, easing: 'ease-out', fill: 'both' }));
-    });
 
     // roll-call finale: five explosions in the member colours, in sequence along the bay floor behind the robot
     const DYNA = ['#e33b32', '#3a3a44', '#2f6fe0', '#f2c230', '#ff6fae'];
@@ -331,10 +335,13 @@
         { duration: 1300, delay: finale + 900 + Math.random() * 300, fill: 'both' }));
     }
 
-    // fireworks finale: shells fly out of the fireball, the bay goes to a night sky and the five colours burst over the robot
-    const show = dyBayFireworks(bay, robot, vb, { x: cx, y: cy }, a => (anims.push(a), a), DET + 120);
+    // robot as the nucleus, then the fireworks finale: the fission chain out of the fireball, the night sky, and the
+    // electrons flying off the robot into one giant atom
+    const keep = a => (anims.push(a), a), volleyAt = DET + 1500;
+    const nucleus = dyNucleus(bay, robot, vb, keep, DET + 40, volleyAt);
+    const show = dyBayFireworks(bay, robot, vb, { x: cx, y: cy }, keep, DET + 80, nucleus, volleyAt);
 
-    return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); chain.remove(); haze.remove(); dust.remove(); fire.remove(); flicker.remove(); column.remove(); show.remove(); });
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); chain.remove(); haze.remove(); dust.remove(); fire.remove(); flicker.remove(); column.remove(); show.remove(); nucleus.remove(); lab.remove(); });
   }
 
 
@@ -1201,7 +1208,7 @@
   // One firework shell: it climbs from fromY to (x, y) and bursts, either as a peony of sparks drooping under gravity
   // or as an atom (three tilted rings of sparks with electrons, spinning out). Any svg units.
   function dyShell(parent, x, y, m, kind, R, t, keep, fromY, big, opt = {}) {
-    const rise = opt.rise || 560, lean = (Math.random() - 0.5) * R * 0.4 + (typeof opt.fromX === 'number' ? opt.fromX - x : 0);
+    const rise = opt.rise || 560, lean = (opt.still ? 0 : (Math.random() - 0.5) * R * 0.4) + (typeof opt.fromX === 'number' ? opt.fromX - x : 0);
     const shell = svgEl('g', { opacity: 0 }, parent);
     const back = Math.hypot(lean, fromY - y) || 1, tail = R * 0.28;   // the streak points back along the launch
     svgEl('line', { x1: x, y1: y, x2: x + lean / back * tail, y2: y + (fromY - y) / back * tail, stroke: m.glow, 'stroke-width': Math.max(1, R * 0.018), 'stroke-linecap': 'round', opacity: 0.7 }, shell);
@@ -1276,9 +1283,132 @@
     return { fin };
   }
 
-  // The landing's fireworks finale (bay units): a night sky with stars behind the robot, shells climbing from the
-  // floor and bursting over it at uneven times, a few as atoms, then one burst of all five; the lights come back.
-  function dyBayFireworks(bay, robot, vb, from, keep, t0) {
+  // Lab in the bay (Axel, 2026-12-12): the click's lab shows up on the bay walls as the part comes down, a
+  // chalkboard on the upper back wall and two shelves of flasks at the sides; the detonation lights the board's
+  // formulas, spins its chalk atom and shakes the flasks off the shelves to smash on the floor.
+  function dyBayLab(bay, robot, vb, floorY, keep, det) {
+    const lab = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
+    bay.insertBefore(lab, robot);
+    const W = vb.width, H = vb.height, X = f => vb.x + W * f;
+    const life = det + 2600;
+    keep(lab.animate([{ opacity: 0 }, { opacity: 1, offset: 450 / life }, { opacity: 1, offset: (life - 600) / life }, { opacity: 0 }], { duration: life, fill: 'both' }));
+    // the board
+    const bx = X(0.07), bw = W * 0.86, by = vb.y + H * 0.075, bh = H * 0.15;
+    svgEl('rect', { x: bx - 5, y: by - 5, width: bw + 10, height: bh + 10, rx: 3, fill: '#6b4a2c' }, lab);
+    svgEl('rect', { x: bx, y: by, width: bw, height: bh, fill: '#1d3a2c' }, lab);
+    svgEl('rect', { x: bx - 2, y: by + bh + 2, width: bw + 4, height: 4, fill: '#8a6a48' }, lab);
+    const fs = gvClamp(bh * 0.2, 9, 20);
+    const lines = [[0.04, 0.34, 'E = mc²'], [0.04, 0.7, 'p⁺ n⁰ e⁻'], [0.3, 0.52, 'ΔE = Δm·c²'], [0.62, 0.34, 'λ = h/p'], [0.62, 0.72, 'F = ma']];
+    const chalk = svgEl('g', { 'font-family': "'Courier New', monospace", 'font-size': fs.toFixed(1) }, lab);
+    const hot = svgEl('g', { 'font-family': "'Courier New', monospace", 'font-size': fs.toFixed(1), opacity: 0 }, lab);
+    hot.style.filter = 'drop-shadow(0 0 4px #ff9b42)';
+    lines.forEach(([fx, fy, s]) => {
+      const at = { x: (bx + bw * fx).toFixed(1), y: (by + bh * fy + fs * 0.35).toFixed(1) };
+      svgEl('text', Object.assign({ fill: '#eef2e4', opacity: 0.85 }, at), chalk).textContent = s;
+      svgEl('text', Object.assign({ fill: '#ffd08a' }, at), hot).textContent = s;
+    });
+    keep(hot.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0 }], { delay: det + 60, duration: 2200, fill: 'both' }));
+    // the chalk atom at the board's right end, spinning up when the blast lights it
+    const ar = bh * 0.34, ax = bx + bw - ar * 1.4, ay = by + bh * 0.5;
+    const atom = svgEl('g', { fill: 'none', stroke: '#eef2e4', 'stroke-width': 1.4, opacity: 0.85 }, lab);
+    ATOM_TILTS.forEach(tilt => svgEl('path', { d: orbitPath(ax, ay, ar, ar * 0.34, tilt) }, atom));
+    svgEl('circle', { cx: ax, cy: ay, r: Math.max(2, ar * 0.13), fill: '#eef2e4', stroke: 'none' }, atom);
+    atom.style.transformBox = 'view-box'; atom.style.transformOrigin = `${ax.toFixed(1)}px ${ay.toFixed(1)}px`;
+    keep(atom.animate([{ transform: 'rotate(0deg)', stroke: '#eef2e4' }, { transform: 'rotate(240deg)', stroke: '#ffd08a', offset: 0.3 }, { transform: 'rotate(900deg)', stroke: '#eef2e4' }],
+      { delay: det + 60, duration: 2200, easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'forwards' }));
+    // the shelves, one each side, with the five flasks; the blast throws them off and they smash on the floor
+    const shelfY = vb.y + H * 0.5, sw = W * 0.2;
+    [[X(0.03), 3], [X(0.97) - sw, 2]].forEach(([sx, n], side) => {
+      svgEl('rect', { x: sx, y: shelfY, width: sw, height: 5, fill: '#8a6a48' }, lab);
+      svgEl('rect', { x: sx + 4, y: shelfY + 5, width: 4, height: 10, fill: '#6b4a2c' }, lab);
+      svgEl('rect', { x: sx + sw - 8, y: shelfY + 5, width: 4, height: 10, fill: '#6b4a2c' }, lab);
+      for (let k = 0; k < n; k++) {
+        const m = DY_TEAM[side ? 3 + k : k], fh = gvClamp(H * 0.05, 14, 34), fw = fh * 0.62;
+        const fx = sx + sw * (n === 3 ? 0.2 + k * 0.3 : 0.3 + k * 0.4), base = shelfY;
+        const flask = svgEl('g', {}, lab);
+        svgEl('path', { d: `M${(fx - fw * 0.16).toFixed(1)} ${(base - fh).toFixed(1)} V${(base - fh * 0.62).toFixed(1)} L${(fx - fw / 2).toFixed(1)} ${base.toFixed(1)} H${(fx + fw / 2).toFixed(1)} L${(fx + fw * 0.16).toFixed(1)} ${(base - fh * 0.62).toFixed(1)} V${(base - fh).toFixed(1)} Z`, fill: '#d8eef2', 'fill-opacity': 0.25, stroke: '#d8eef2', 'stroke-width': 1.2 }, flask);
+        svgEl('path', { d: `M${(fx - fw * 0.33).toFixed(1)} ${(base - fh * 0.3).toFixed(1)} L${(fx - fw / 2 + 1).toFixed(1)} ${(base - 1).toFixed(1)} H${(fx + fw / 2 - 1).toFixed(1)} L${(fx + fw * 0.33).toFixed(1)} ${(base - fh * 0.3).toFixed(1)} Z`, fill: m.colour }, flask);
+        flask.style.transformBox = 'view-box'; flask.style.transformOrigin = `${fx.toFixed(1)}px ${base.toFixed(1)}px`;
+        // a rattle through the critical mass, then off the shelf, tumbling, onto the floor
+        const away = (side ? 1 : -1) * (8 + Math.random() * 14), spin = (side ? 1 : -1) * (160 + Math.random() * 200), drop = floorY - base, fall = 520 + k * 60;
+        const rattle = Array.from({ length: 7 }, (_, j) => ({ transform: `translate(0px, 0px) rotate(${j % 2 ? 4 : -4}deg)`, offset: 0.1 + j * 0.05 }));
+        const total = det + 40 + fall;
+        keep(flask.animate([{ transform: 'translate(0px, 0px) rotate(0deg)', opacity: 1 }, ...rattle.map(f => Object.assign({}, f, { offset: f.offset * det / total })),
+          { transform: 'translate(0px, 0px) rotate(0deg)', offset: (det + 40) / total },
+          { transform: `translate(${away.toFixed(1)}px, ${(-fh * 0.6).toFixed(1)}px) rotate(${(spin * 0.25).toFixed(0)}deg)`, offset: (det + 40 + fall * 0.25) / total, easing: 'cubic-bezier(.5,0,.9,.5)' },
+          { transform: `translate(${(away * 2).toFixed(1)}px, ${drop.toFixed(1)}px) rotate(${spin.toFixed(0)}deg)`, opacity: 1, offset: 0.995 },
+          { transform: `translate(${(away * 2).toFixed(1)}px, ${drop.toFixed(1)}px) rotate(${spin.toFixed(0)}deg)`, opacity: 0 }], { duration: total, fill: 'both' }));
+        // the smash: a splash in the member's colour and glass flying
+        const hx = fx + away * 2, hit = total;
+        const splash = svgEl('ellipse', { cx: hx, cy: floorY - 2, rx: fw * 1.4, ry: fw * 0.3, fill: m.colour, opacity: 0 }, lab);
+        splash.style.transformBox = 'fill-box'; splash.style.transformOrigin = 'center';
+        keep(splash.animate([{ opacity: 0, transform: 'scale(.2,.4)' }, { opacity: 0.85, transform: 'scale(1,1)', offset: 0.15 }, { opacity: 0, transform: 'scale(1.6,1.2)' }], { delay: hit, duration: 900, easing: 'ease-out', fill: 'both' }));
+        for (let g = 0; g < 7; g++) {
+          const a = -Math.PI * (0.1 + Math.random() * 0.8), d = fh * (0.8 + Math.random() * 1.2);
+          const shard = svgEl('path', { d: `M${hx.toFixed(1)} ${(floorY - 3).toFixed(1)} l3 -1 l-1 3 Z`, fill: '#e8f6fa', opacity: 0 }, lab);
+          keep(shard.animate([{ opacity: 0, transform: 'translate(0px, 0px)' }, { opacity: 1, offset: 0.05 },
+            { opacity: 0, transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d * 0.6 + fh * 0.4).toFixed(1)}px)` }], { delay: hit, duration: 600, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }));
+        }
+      }
+    });
+    return { remove() { lab.remove(); } };
+  }
+
+  // Robot as the nucleus (Axel, 2026-12-12): with the detonation three huge orbit rings snap round the whole robot
+  // and five electrons in the member colours race round it, faster and faster, until they fly off (L).
+  function dyNucleus(bay, robot, vb, keep, start, L) {
+    let rb = null;
+    try { rb = robot.getBBox ? robot.getBBox() : null; } catch (e) { rb = null; }
+    if (!rb || !(rb.width > 40) || !(rb.height > 40)) rb = { x: vb.x + vb.width * 0.25, y: vb.y + 50, width: vb.width * 0.5, height: vb.height - 120 };
+    const cx = rb.x + rb.width / 2, cy = rb.y + rb.height * 0.52;
+    const rx = gvClamp(Math.max(rb.width * 0.62, rb.height * 0.5), 60, vb.width * 0.47), ry = rx * 0.3;
+    const back = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.insertBefore(back, robot);
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
+    bay.appendChild(front);
+    const half = (tilt, from) => {
+      let d = '';
+      for (let k = 0; k <= 16; k++) { const [x, y] = onOrbit(cx, cy, rx, ry, tilt, from + k / 16 * Math.PI); d += (k ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }
+      return d;
+    };
+    const ringOpen = L + 260 - start;
+    ATOM_TILTS.forEach((tilt, i) => [[back, Math.PI, 0.55], [front, 0, 0.9]].forEach(([g, from, op]) => {
+      const ring = svgEl('g', {}, g);
+      svgEl('path', { d: half(tilt, from), stroke: '#ff8b30', 'stroke-width': 7, opacity: op * 0.4 }, ring);
+      svgEl('path', { d: half(tilt, from), stroke: '#ffe2b0', 'stroke-width': 2, opacity: op }, ring);
+      ring.style.transformBox = 'view-box'; ring.style.transformOrigin = `${cx.toFixed(1)}px ${cy.toFixed(1)}px`;
+      keep(ring.animate([{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'scale(.94)', offset: 420 / ringOpen, easing: 'ease-out' },
+        { opacity: 1, transform: 'scale(1)', offset: 560 / ringOpen }, { opacity: 1, transform: 'scale(1)', offset: 0.85 }, { opacity: 0, transform: 'scale(1.08)' }],
+        { delay: start + i * 30, duration: ringOpen, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'both' }));
+    }));
+    // the electrons: phase, ring, and an angle that winds up faster and faster
+    const e0 = start + 300;
+    const angle = (i, t) => { const s = Math.max(0, t - e0) / 1000; return i * 1.3 + Math.PI * 2 * s * (0.7 + 1.6 * s); };
+    const posAt = (i, t) => onOrbit(cx, cy, rx, ry, ATOM_TILTS[i % 3], angle(i, t));
+    const dots = DY_TEAM.map(m => {
+      const e = svgEl('circle', { r: 6, fill: '#fff5d6', stroke: m.glow, 'stroke-width': 3, opacity: 0 }, front);
+      e.style.filter = `drop-shadow(0 0 5px ${m.glow})`;
+      return e;
+    });
+    const t00 = performance.now();
+    (function frame(now) {
+      const t = now - t00;
+      if (t > L + 40) { dots.forEach(d => d.remove()); return; }
+      DY_TEAM.forEach((m, i) => {
+        const [x, y] = posAt(i, t);
+        dots[i].setAttribute('cx', x.toFixed(1)); dots[i].setAttribute('cy', y.toFixed(1));
+        dots[i].setAttribute('opacity', t < e0 ? '0' : t > L ? '0' : '1');
+      });
+      requestAnimationFrame(frame);
+    })(t00);
+    return { posAt, centre: { x: cx, y: cy }, top: rb.y, remove() { back.remove(); front.remove(); } };
+  }
+
+  // Fireworks finale over the bay. Fission chain (Axel, 2026-12-12): a nucleus leaves the fireball (from) and
+  // splits, each half splits again, and the third split is the shells that burst over the bay; one more goes up
+  // straight. Atom-shaped volley: the five electrons fly off the robot's orbits and burst together as one giant
+  // atom over it. "Fireworks out of the blast" and "Quicker show" still hold: it all starts in the fireball.
+  function dyBayFireworks(bay, robot, vb, from, keep, t0, nucleus, volleyAt) {
     const uid = gvId('dyb');
     const sky = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' });
     bay.insertBefore(sky, robot);
@@ -1288,17 +1418,69 @@
     const grad = svgEl('linearGradient', { id: uid + '-night', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     [[0, '#02030a'], [1, '#121a3c']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, grad));
     const R = vb.width * 0.17;
-    // (Axel, 2026-12-12: "Fireworks out of the blast" and "Quicker show") every shell is fired out of the fireball,
-    // the first while it is still burning, with short rises and the bursts packed close
-    const shells = [[0, 0.2, 0.18, 0, 'peony'], [110, 0.76, 0.12, 2, 'atom'], [230, 0.5, 0.06, 3, 'peony'], [380, 0.12, 0.28, 4, 'peony'],
-      [470, 0.88, 0.22, 1, 'peony'], [620, 0.36, 0.1, 2, 'atom'], [720, 0.66, 0.2, 0, 'peony'], [880, 0.9, 0.3, 4, 'atom'], [960, 0.08, 0.14, 3, 'peony']];
-    const FIN = 1250, out = { rise: 380, fromX: from.x };
-    let fin = 0;
-    shells.forEach(([t, fx, fy, ci, kind], i) => dyShell(over, vb.x + vb.width * fx, vb.y + vb.height * fy, DY_TEAM[ci], kind, R * (0.85 + (i % 3) * 0.12), t0 + t, keep, from.y, false, out));
-    DY_TEAM.forEach((m, i) => { fin = dyShell(over, vb.x + vb.width * (0.1 + i * 0.2), vb.y + vb.height * (0.12 + [0.08, 0, 0.12, 0.03, 0.07][i]), m, i === 2 ? 'atom' : 'peony', R * 1.3, t0 + FIN, keep, from.y, true, out); });
-    const span = fin + 1700 - t0, at = ms => (ms - t0) / span;
+    const shells = [[0.2, 0.18, 0, 'peony'], [0.76, 0.12, 2, 'atom'], [0.5, 0.06, 3, 'peony'], [0.12, 0.3, 4, 'peony'],
+      [0.88, 0.24, 1, 'peony'], [0.36, 0.1, 2, 'atom'], [0.64, 0.2, 0, 'peony'], [0.92, 0.34, 4, 'atom']];
+    // the fission tree: leaves sorted round the fireball, paired, and paired again
+    const leaves = shells.map(([fx, fy], i) => ({ i, x: vb.x + vb.width * fx, y: vb.y + vb.height * fy }));
+    leaves.forEach(l => { l.a = Math.atan2(l.y - from.y, l.x - from.x); });
+    leaves.sort((a, b) => a.a - b.a);
+    const mean = ps => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
+    const mix = (p, q, u) => ({ x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u });
+    const SPLIT = [250, 230], RISE = 340;
+    const frag = (p, q, t, dur) => {
+      const f = svgEl('g', { opacity: 0 }, over);
+      svgEl('line', { x1: q.x, y1: q.y, x2: q.x + (p.x - q.x) * 0.18, y2: q.y + (p.y - q.y) * 0.18, stroke: '#ffb35c', 'stroke-width': 2, 'stroke-linecap': 'round' }, f);
+      svgEl('circle', { cx: q.x, cy: q.y, r: 4.5, fill: '#fff4d0', stroke: '#ff8b30', 'stroke-width': 2 }, f);
+      keep(f.animate([{ opacity: 0, transform: `translate(${(p.x - q.x).toFixed(1)}px, ${(p.y - q.y).toFixed(1)}px)` }, { opacity: 1, offset: 0.1 },
+        { opacity: 1, transform: 'translate(0px, 0px)', offset: 0.97 }, { opacity: 0, transform: 'translate(0px, 0px)' }], { delay: t, duration: dur, easing: 'cubic-bezier(.3,.6,.5,1)', fill: 'both' }));
+    };
+    const split = (p, t) => {
+      const s = svgEl('g', { fill: 'none', opacity: 0 }, over);
+      ATOM_TILTS.forEach(tilt => svgEl('path', { d: orbitPath(p.x, p.y, 15, 5, tilt), stroke: '#ffd08a', 'stroke-width': 1.8 }, s));
+      svgEl('circle', { cx: p.x, cy: p.y, r: 5, fill: '#ffffff', stroke: 'none' }, s);
+      s.style.transformBox = 'view-box'; s.style.transformOrigin = `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`;
+      keep(s.animate([{ opacity: 0, transform: 'scale(.3) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.1) rotate(30deg)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.8) rotate(70deg)' }],
+        { delay: t, duration: 420, easing: 'ease-out', fill: 'both' }));
+    };
+    const root = { x: from.x, y: from.y };
+    let last = t0;
+    [0, 4].forEach(h => {
+      const four = leaves.slice(h, h + 4), n1 = mix(root, mean(four), 0.32);
+      frag(root, n1, t0, SPLIT[0]); split(n1, t0 + SPLIT[0]);
+      [0, 2].forEach(q => {
+        const two = four.slice(q, q + 2), n2 = mix(n1, mean(two), 0.45), t2 = t0 + SPLIT[0];
+        frag(n1, n2, t2, SPLIT[1]); split(n2, t2 + SPLIT[1]);
+        two.forEach(l => {
+          const [, , ci, kind] = shells[l.i];
+          last = Math.max(last, dyShell(over, l.x, l.y, DY_TEAM[ci], kind, R * (0.85 + (l.i % 3) * 0.12), t2 + SPLIT[1], keep, n2.y, false, { rise: RISE, fromX: n2.x, still: true }));
+        });
+      });
+    });
+    // one more straight up out of the fireball
+    dyShell(over, vb.x + vb.width * 0.06, vb.y + vb.height * 0.14, DY_TEAM[3], 'peony', R * 0.9, t0 + 500, keep, from.y, false, { rise: 380, fromX: from.x });
+    // the atom-shaped volley: each electron flies from where it is on the robot's orbit to its place on a giant atom
+    const GR = Math.min(vb.width * 0.4, 190), GA = { x: nucleus.centre.x, y: Math.max(vb.y + GR * 0.45, Math.min(nucleus.top + 10, vb.y + vb.height * 0.22)) };
+    const FLY = 440, burst = volleyAt + FLY;
+    DY_TEAM.forEach((m, i) => {
+      const [px, py] = nucleus.posAt(i, volleyAt);
+      const [tx, ty] = onOrbit(GA.x, GA.y, GR, GR * 0.32, ATOM_TILTS[i % 3], 0.6 + i * 1.25);
+      dyShell(over, tx, ty, m, 'peony', R * 0.85, volleyAt, keep, py, true, { rise: FLY, fromX: px, still: true });
+    });
+    const giant = svgEl('g', { fill: 'none', opacity: 0 }, over);
+    ATOM_TILTS.forEach(tilt => {
+      svgEl('path', { d: orbitPath(GA.x, GA.y, GR, GR * 0.32, tilt), stroke: '#ffb35c', 'stroke-width': 7, opacity: 0.35 }, giant);
+      svgEl('path', { d: orbitPath(GA.x, GA.y, GR, GR * 0.32, tilt), stroke: '#fff4d6', 'stroke-width': 2.4, 'stroke-dasharray': '1.5 7', 'stroke-linecap': 'round' }, giant);
+    });
+    const core = svgEl('circle', { cx: GA.x, cy: GA.y, r: GR * 0.1, fill: '#fff8e8', stroke: '#ff8b30', 'stroke-width': 4 }, giant);
+    core.style.filter = 'drop-shadow(0 0 10px #ff9b42)';
+    giant.style.transformBox = 'view-box'; giant.style.transformOrigin = `${GA.x.toFixed(1)}px ${GA.y.toFixed(1)}px`;
+    keep(giant.animate([{ opacity: 0, transform: 'scale(.15) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.05) rotate(20deg)', offset: 0.18 },
+      { opacity: 0.9, transform: 'scale(1.1) rotate(45deg)', offset: 0.65 }, { opacity: 0, transform: 'translate(0px, 16px) scale(1.18) rotate(60deg)' }],
+      { delay: burst - 40, duration: 2100, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'both' }));
+    const fin = Math.max(last, burst);
+    const span = fin + 1900 - t0, at = ms => (ms - t0) / span;
     const night = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: `url(#${uid}-night)`, opacity: 0 }, sky);
-    keep(night.animate([{ opacity: 0 }, { opacity: 0.93, offset: at(t0 + 900) }, { opacity: 0.93, offset: at(fin + 900) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
+    keep(night.animate([{ opacity: 0 }, { opacity: 0.93, offset: at(t0 + 900) }, { opacity: 0.93, offset: at(fin + 1000) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
     for (let i = 0; i < 26; i++) {
       const star = svgEl('circle', { cx: vb.x + Math.random() * vb.width, cy: vb.y + Math.random() * vb.height * 0.6, r: 0.8 + Math.random() * 1.1, fill: '#f4f1ff', opacity: 0 }, sky);
       keep(star.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.2 }, { opacity: 0.3, offset: 0.45 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0 }],
@@ -1307,9 +1489,9 @@
     // the robot dims a little so the bursts light it
     const dim = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#02030a', opacity: 0 }, over);
     over.insertBefore(dim, over.firstChild);
-    keep(dim.animate([{ opacity: 0 }, { opacity: 0.3, offset: at(t0 + 900) }, { opacity: 0.3, offset: at(fin + 900) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
+    keep(dim.animate([{ opacity: 0 }, { opacity: 0.3, offset: at(t0 + 900) }, { opacity: 0.3, offset: at(fin + 1000) }, { opacity: 0 }], { delay: t0, duration: span, fill: 'both' }));
     const white = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#fff8e8', opacity: 0 }, over);
-    keep(white.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.12 }, { opacity: 0 }], { delay: fin, duration: 560, easing: 'ease-out', fill: 'both' }));
+    keep(white.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.12 }, { opacity: 0 }], { delay: burst, duration: 600, easing: 'ease-out', fill: 'both' }));
     return { remove() { sky.remove(); over.remove(); } };
   }
 
