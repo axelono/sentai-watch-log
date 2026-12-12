@@ -61,9 +61,7 @@
       const x = rnd() * vw, y = rnd() * vh, w = 60 + rnd() * 180;
       svgEl('path', { d: `M${px(x - w)} ${px(y + 10)} Q${px(x)} ${px(y - 30 - rnd() * 30)} ${px(x + w)} ${px(y + 10)}`, 'stroke-width': px(26 + rnd() * 30) }, smudge);
     }
-    const set = () => cut.setAttribute('d', [outer, ...holes.map(h => h.d)].join(' '));
-    return { page, defs, back, board, cut(d, tag) { holes.push({ d, tag }); set(); },
-      others: tag => holes.filter(h => h.tag !== tag).map(h => h.d), keepOnly(tag) { holes.splice(0, holes.length, ...holes.filter(h => h.tag === tag)); set(); } };
+    return { page, defs, back, board, cut(d) { holes.push(d); cut.setAttribute('d', outer + ' ' + holes.join(' ')); } };
   }
   // the wooden frame round the window's edge and a chalk tray along the bottom with a stick of each colour
   function fmFrame(parent, vw, vh) {
@@ -78,8 +76,8 @@
   const fmMapPath = (d, f) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, x, y) => f(+x, +y).map(px).join(' '));
   // a hole in the page, there at once; with t, a veil fades from t over ms, so it seems to open (on veilPage when
   // given, a layer of its own above a lifted bay)
-  function fmHole(pg, r, keep, t, ms, veilPage, tag) {
-    pg.cut(`M${px(r.left)} ${px(r.top)} H${px(r.left + r.width)} V${px(r.top + r.height)} H${px(r.left)} Z`, tag);
+  function fmHole(pg, r, keep, t, ms, veilPage) {
+    pg.cut(`M${px(r.left)} ${px(r.top)} H${px(r.left + r.width)} V${px(r.top + r.height)} H${px(r.left)} Z`);
     if (t == null) return null;
     const veil = svgEl('rect', { x: px(r.left), y: px(r.top), width: px(r.width), height: px(r.height), fill: FM_BOARD, opacity: 0.95 }, veilPage || pg.page);
     return keep(veil.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: ms, delay: t, fill: 'both' }));
@@ -458,7 +456,7 @@
   // flight out like a problem as the planes reach them; loose pages flutter in the wake; near the bay the planes
   // unfold back into the shells.
   const FM_FLY = { duration: 9000 };
-  // fmLand: the flight's board, handed to the landing at contact so the board never fades out and in again
+  // fmLand: the flight's board, kept up at contact so the landing can fade it off its own board
   let fmPlan = null, fmFly = null, fmLand = null;
   // The space the part can fly in, in stage pixels: the window, cut down to every box round the stage that clips
   // what spills out of it (the app's console screen does)
@@ -548,7 +546,7 @@
     if (bay && bay.getBoundingClientRect) {
       const veilPage = fmLayer(5);
       fmLift(bay);
-      const veil = fmHole(pg, bay.getBoundingClientRect(), keep, 0, 600, veilPage, 'bay');
+      const veil = fmHole(pg, bay.getBoundingClientRect(), keep, 0, 600, veilPage);
       if (veilPage && veil) veil.finished.then(() => veilPage.remove(), () => veilPage.remove());
     }
     const r = stage.getBoundingClientRect(), plan = fmPlan, S = plan.samples, ox = r.left, oy = r.top;
@@ -875,28 +873,19 @@
     // the page: the board again round the bay, the giant globe beside it, the folio closing over the bay, and the stamp
     const m = robot.getScreenCTM ? robot.getScreenCTM() : null;
     const [vw, vh] = fmView();
-    // the flight's board carries straight on (its bay hole already cut), so nothing fades out and back in at contact
-    const fly = fmLand && fmLand.vw === vw && fmLand.vh === vh && fmLand.page.isConnected !== false ? fmLand : null;
-    if (fmLand) { clearTimeout(fmLand.timer); if (!fly) fmDropFly(fmLand); fmLand = null; }
-    const backPage = m ? (fly ? fly.page : fmLayer(4)) : (fly && fly.page.remove(), null), front = m ? fmLayer(null) : null;
+    // the flight's board stays up over the landing's own board, which is there at full strength from contact, and
+    // fades off it; the board never fades out and back in, so the page never shows through (it flickered when it did)
+    const fly = fmLand;
+    if (fly) { clearTimeout(fly.timer); fmLand = null; }
+    const backPage = m ? fmLayer(4) : null, front = m ? fmLayer(null) : null;
     const br = owner && owner.getBoundingClientRect ? owner.getBoundingClientRect() : null;
-    if (backPage && !(front && br)) backPage.remove();
+    if (fly) {
+      if (backPage) { fly.page.style.zIndex = '5'; fly.page.parentNode.appendChild(fly.page); }
+      fly.page.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 1000, easing: 'ease-in', fill: 'forwards' }).finished.then(() => fly.page.remove(), () => fly.page.remove());
+    }
     if (backPage && front && br) {
-      const pg = fly ? fly.pg : fmPage(backPage, vw, vh), b0 = fly ? 0.97 : 0;
-      if (fly) {
-        // the flight's chalk (the route, the faded lesson, the old frame) wipes off as the new lesson goes up
-        [...pg.back.children].filter(n => n !== pg.board).forEach(n => keep(n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in', fill: 'forwards' })));
-        // the key's old hole in the board fills in with board, then only the bay's hole is left cut
-        const rest = pg.others('bay');
-        if (rest.length) {
-          const fill = svgEl('path', { d: rest.join(' '), fill: FM_BOARD, opacity: 0 }, backPage);
-          keep(fill.animate([{ opacity: 0 }, { opacity: 0.97 }], { duration: 600, easing: 'ease-in-out', fill: 'forwards' })).finished.then(() => {
-            pg.keepOnly('bay');
-            keep(fill.animate([{ opacity: 0.97 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
-          }, () => {});
-        }
-      } else fmHole(pg, br, keep);
-      pg.board.getAnimations().forEach(a => a.cancel());
+      const pg = fmPage(backPage, vw, vh), b0 = fly ? 0.97 : 0;
+      fmHole(pg, br, keep);
       keep(pg.board.animate([{ opacity: b0 }, { opacity: 0.97, offset: o(700) }, { opacity: 0.97, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
       const frame = fmFrame(pg.back, vw, vh);
       keep(frame.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, fill: 'both' }));
