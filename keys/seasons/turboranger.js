@@ -16,6 +16,15 @@
 
   const TB_TEAM = ['#e5383b', '#2b2b35', '#2f7fe0', '#f2c230', '#ff7ab8'];   // red, black, blue, yellow, pink
   const TB_EDGE = ['#ffb3a8', '#c4c4d4', '#b8d8ff', '#fff0b0', '#ffd0e6'];   // a light rim, so the black car shows on the dark page
+  // each car on the grid: how hard it revs and twitches, how it creeps forward, when it gets away at green and how
+  // hard; red fishtails, black is clean, blue jumps the start, yellow spins its wheels, pink gets away first
+  const TB_GRID = [
+    { rev: 3.5, twitch: 6, creep: 0.05, creepMs: 520, delay: 170, launchMs: 1000, punch: 2, fish: 22 },
+    { rev: 1.2, twitch: 1, creep: 0.02, creepMs: 900, delay: 90, launchMs: 950, punch: 2, fish: 0 },
+    { rev: 3, twitch: 4, creep: 0.04, creepMs: 380, delay: 260, launchMs: 900, punch: 2.2, fish: 0, jump: true },
+    { rev: 2.5, twitch: 3, creep: 0.03, creepMs: 640, delay: 600, launchMs: 820, punch: 2.4, fish: 6, spin: true },
+    { rev: 1, twitch: 1, creep: 0.015, creepMs: 760, delay: 0, launchMs: 720, punch: 1.7, fish: 0 },
+  ];
   const TB_GLOW = ['#ff5a4e', '#b4b8cc', '#5aa2ff', '#ffd75a', '#ff9ccc'];   // the lights' glow (the black member's is silver)
   const TB_NIGHT = '#0e0f14', TB_TARMAC = '#262830', TB_LINE = '#eef1f6', TB_KERB = '#e23b33', TB_GREEN = '#3df06a';
   const TB_SEAL = '#c9a2ff', TB_SEAL_DARK = '#5b3f86', TB_HOT = '#FA785A', TB_LIGHT = '#fff6e0', TB_SMOKE = '#d4d8e0';
@@ -326,13 +335,26 @@
             { duration: 1300, delay: G + n * 20, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }));
         }
 
-        // 5. five cars in the team's colours drive in from the edges and circle the key, revving; at green they launch
+        // 5. five cars in the team's colours drive in from the edges and circle the key, each revving and creeping in
+        //    its own way; one jumps the start and backs up. At green they scramble: one gets away first, one spins its
+        //    wheels in a cloud of smoke, one fishtails, and each leaves along its own tangent
         const cars = svgEl('g', {}, fg), cs = clamp(Math.min(vw, vh) / 520, 0.8, 1.6);
         const orbit = clamp(Math.min(vw, vh) * 0.33, 110, 280), w = Math.PI * 2 / 2600;
         const entries = [[kx, vh + 60], [-60, vh * 0.3], [vw + 60, vh * 0.3], [-60, vh * 0.85], [vw + 60, vh * 0.85]];
         TB_TEAM.forEach((_, i) => {
-          const car = pin(tbCar(cars, i)), t0 = C.cars + i * C.carGap, t1 = t0 + C.carIn, frames = [];
-          const theta = t => -Math.PI / 2 + (t - C.cars) * w + i * Math.PI * 2 / 5;
+          const car = pin(tbCar(cars, i)), t0 = C.cars + i * C.carGap, t1 = t0 + C.carIn, frames = [], st = TB_GRID[i];
+          // the car's own creep: small surges forward round the ring at its own rhythm, bigger once the lights start;
+          // the jumper lunges well forward on the third light and rolls back
+          const creep = t => {
+            const on = clamp((t - C.lights + 600) / 600, 0, 1), beat = Math.max(0, Math.sin((t - t1) * Math.PI * 2 / st.creepMs + i));
+            let a = st.creep * (0.4 + on) * beat * beat;
+            if (st.jump) {
+              const j0 = C.lights + 2 * C.lightGap + 120, u = (t - j0) / 1100;
+              if (u > 0 && u < 1) a += 0.34 * (u < 0.2 ? Math.sin(u / 0.2 * Math.PI / 2) : Math.cos((u - 0.2) / 0.8 * Math.PI / 2) ** 2);
+            }
+            return a;
+          };
+          const theta = t => -Math.PI / 2 + (t - C.cars) * w + i * Math.PI * 2 / 5 + creep(t);
           const ring = (t, wob = 0) => { const a = theta(t), r = orbit + wob; return [kx + Math.cos(a) * r, ky + Math.sin(a) * r * 0.82, deg(Math.atan2(Math.cos(a) * 0.82, -Math.sin(a)))]; };
           const [ax, ay, ah] = ring(t1), [ex, ey] = entries[i], tan = ah * Math.PI / 180;
           const cx = ax - Math.cos(tan) * orbit * 1.1, cy = ay - Math.sin(tan) * orbit * 1.1;
@@ -344,17 +366,20 @@
             const dx = 2 * v * (cx - ex) + 2 * e * (ax - cx), dy = 2 * v * (cy - ey) + 2 * e * (ay - cy);
             frames.push({ transform: TF(x, y, cs, deg(Math.atan2(dy, dx))), opacity: 1, offset: o(t) });
           }
-          // circling: the revs shake them harder once all five lights are on
-          for (let t = t1, k = 0; t <= G; t += step, k++) {
-            const rev = t > C.lights + 4 * C.lightGap ? 3 : t > C.lights ? 1.5 : 0;
-            const [x, y, h] = ring(t, rev * (k % 2 ? 1 : -1));
-            frames.push({ transform: TF(x, y, cs, h), opacity: 1, offset: o(t) });
+          // circling: each car shakes with its own revs (harder once all five lights are on) and twitches its nose;
+          // the wheelspinner stops on the spot at green, sliding its tail from side to side before it bites
+          const go = G + st.delay, held = st.spin ? G : go;
+          for (let t = t1, k = 0; t < go; t += step, k++) {
+            const rev = (t > C.lights + 4 * C.lightGap ? 2 : t > C.lights ? 1 : 0.35) * st.rev, tt = Math.min(t, held);
+            const [x, y, h] = ring(tt, rev * (k % 2 ? 1 : -1));
+            const twitch = t > held ? (k % 2 ? 1 : -1) * 14 : st.twitch * Math.sin(t / 97 + i * 2);
+            frames.push({ transform: TF(x, y, cs, h + twitch), opacity: 1, offset: o(t) });
           }
-          // launch: straight off along the tangent, faster and faster, past the edge of the screen
-          const [gx, gy, gh] = ring(G), gr = gh * Math.PI / 180, out = Math.hypot(vw, vh) * 1.1;
-          for (let k = 1; k <= 8; k++) {
-            const u = k / 8, d = out * u * u;
-            frames.push({ transform: TF(gx + Math.cos(gr) * d, gy + Math.sin(gr) * d, cs, gh), opacity: 1, offset: o(G + 80 + u * 900) });
+          // launch: off along the tangent, each at its own pace; the fishtailer swings its tail as it goes
+          const [gx, gy, gh] = ring(held), gr = gh * Math.PI / 180, out = Math.hypot(vw, vh) * 1.1, nx = -Math.sin(gr), ny = Math.cos(gr);
+          for (let k = 1; k <= 10; k++) {
+            const u = k / 10, d = out * Math.pow(u, st.punch), fish = st.fish * Math.sin(u * Math.PI * 2.5) * (1 - u);
+            frames.push({ transform: TF(gx + Math.cos(gr) * d + nx * fish * 0.6, gy + Math.sin(gr) * d + ny * fish * 0.6, cs, gh + fish), opacity: 1, offset: o(go + 40 + u * st.launchMs) });
           }
           frames.push({ transform: TF(gx + Math.cos(gr) * out, gy + Math.sin(gr) * out, cs, gh), opacity: 0, offset: 1 });
           keep(car.animate(frames, { duration: E, easing: 'linear', fill: 'both' }));
@@ -363,7 +388,17 @@
             'stroke-linecap': 'round', opacity: 0, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, cars);
           cars.insertBefore(streak, cars.firstChild);
           keep(streak.animate([{ strokeDashoffset: 1, opacity: 0.8 }, { strokeDashoffset: 0, opacity: 0.6, offset: 0.6 }, { strokeDashoffset: 0, opacity: 0 }],
-            { duration: 1300, delay: G + 80, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'both' }));
+            { duration: st.launchMs + 400, delay: go + 40, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'both' }));
+          // the wheelspinner's smoke boils up round it while it sits there, then trails it away
+          if (st.spin) {
+            for (let n = 0; n < 9; n++) {
+              const puff = pin(svgEl('ellipse', { rx: px(22 * cs), ry: px(16 * cs), fill: soft, opacity: 0 }, cars)), a = gr + Math.PI + (n % 2 ? 0.5 : -0.5) * (0.4 + n * 0.08);
+              cars.insertBefore(puff, cars.firstChild);
+              const bx = gx - Math.cos(gr) * 20 * cs, by = gy - Math.sin(gr) * 20 * cs, dd = (40 + n * 9) * cs;
+              keep(puff.animate([{ transform: TF(bx, by, 0.5), opacity: 0.75 }, { transform: TF(bx + Math.cos(a) * dd, by + Math.sin(a) * dd, 2.6 + n * 0.15, n * 20), opacity: 0 }],
+                { duration: 1100, delay: G + n * (st.delay / 9), easing: 'ease-out', fill: 'both' }));
+            }
+          }
         });
 
         // 6. the gantry of five start lights drops in over the track; they light one by one in the team's colours,
@@ -568,6 +603,71 @@
     return copy;
   }
 
+  // The race round the circuit: where each car is over the flight, as a gap behind the part (a share of the flight;
+  // below zero is ahead of it) and a lane across the road (a share of the road's width, to the right of travel). The
+  // moves hang on the first corners: at the first, pink takes the part on the inside and yellow dives past black;
+  // down the next straight blue sits in yellow's slipstream, pulls out and slingshots past; at the second corner red
+  // spins out, then hunts the pack down; black and yellow race side by side to the third, nudging; then the pack fans
+  // out for the finish line near the bay and crosses it one car at a time.
+  const TB_LINES = [-0.3, 0.18, 0.3, 0.46, 0];     // each car's line through a corner: red wide, blue dives inside, yellow on the kerb
+  const TB_FINISH = [[-0.016, 0.32], [-0.068, 0.04], [-0.094, -0.3], [-0.042, -0.17], [-0.12, 0.3]];
+  function tbRace(plan) {
+    const S = plan.samples, last = S.length - 1;
+    let len = 0;
+    for (let k = 1; k <= last; k++) len += Math.hypot(S[k].x - S[k - 1].x, S[k].y - S[k - 1].y);
+    len = Math.max(len, 1);
+    const peak = Math.max(0.0001, ...S.map(q => Math.abs(q.turn)));
+    // a point on the racing line at a share of the flight; before the start and past the end it runs on straight
+    const at = t => {
+      if (t <= 0) { const q = S[0]; return { x: q.x + Math.cos(q.h) * t * len, y: q.y + Math.sin(q.h) * t * len, h: q.h, turn: 0 }; }
+      if (t >= 1) { const q = S[last]; return { x: q.x + Math.cos(q.h) * (t - 1) * len, y: q.y + Math.sin(q.h) * (t - 1) * len, h: q.h, turn: 0 }; }
+      let lo = 0, hi = last;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m].t <= t) lo = m; else hi = m; }
+      const a = S[lo], b = S[hi], u = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+      let dh = b.h - a.h;
+      while (dh > Math.PI) dh -= Math.PI * 2;
+      while (dh < -Math.PI) dh += Math.PI * 2;
+      return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, h: a.h + dh * u, turn: a.turn + (b.turn - a.turn) * u };
+    };
+    const mids = plan.corners.map(c => S[Math.round((c.i0 + c.i1) / 2)]).filter(q => q.t > 0.1 && q.t < 0.66);
+    const A = clamp(mids[0] ? mids[0].t : 0.2, 0.12, 0.3);
+    const B = clamp(mids[1] && mids[1].t > A + 0.1 ? mids[1].t : A + 0.18, A + 0.1, 0.48);
+    const C = clamp(mids.find(q => q.t > B + 0.08) ? mids.find(q => q.t > B + 0.08).t : B + 0.16, B + 0.08, 0.62);
+    const side = t => Math.sign(at(t).turn) || 1, sA = side(A), sB = side(B);
+    const M = (A + B) / 2, F0 = Math.max(C + 0.04, 0.64), FIN = 0.84;
+    const keys = [
+      [[0, 0.08, 0.1], [A, 0.075, 0.1], [B - 0.02, 0.07, 0], [B + 0.05, 0.15, -0.42 * sB], [C + 0.04, 0.08, 0.12]],
+      [[0, 0.035, -0.15], [A - 0.04, 0.035, -0.15], [A + 0.03, 0.05, -0.12], [B + 0.01, 0.05, -0.1], [B + 0.05, 0.045, -0.22], [C, 0.045, -0.22], [C + 0.04, 0.035, -0.1]],
+      [[0, 0.05, 0.15], [A, 0.05, 0.15], [A + 0.06, 0.047, 0], [M, 0.045, 0], [M + 0.03, 0.04, 0.3], [B - 0.03, 0.015, 0.25], [C, -0.02, 0.3]],
+      [[0, 0.065, -0.15], [A - 0.04, 0.065, -0.15], [A + 0.03, 0.03, 0.22 * sA], [A + 0.06, 0.03, 0], [B - 0.03, 0.03, -0.05], [B + 0.05, 0.045, 0.22], [C, 0.045, 0.22], [C + 0.04, 0.05, 0.05]],
+      [[0, 0.02, 0.15], [A - 0.05, 0.02, 0.15], [A + 0.02, -0.025, 0.3 * sA], [B - 0.02, -0.035, 0], [C, -0.05, 0.1]],
+    ].map((k, i) => {
+      k.push([F0, ...TB_FINISH[i]]);
+      for (let n = 1; n < k.length; n++) k[n][0] = Math.max(k[n][0], k[n - 1][0] + 0.006);
+      return k;
+    });
+    return { at, len, peak, keys, A, B, C, FIN, spin: [B - 0.005, B + 0.045], spinSide: -sB, nudges: [B + (C - B) * 0.35, B + (C - B) * 0.72] };
+  }
+  // a puff of tyre smoke off the rear of a car at c (from carAt), drifting out and fading
+  function tbPuff(parent, fill, c, cs) {
+    const bx = c.x - Math.cos(c.h) * 22 * cs, by = c.y - Math.sin(c.h) * 22 * cs, ox = Math.sin(c.h) * c.side * 26 * cs, oy = -Math.cos(c.h) * c.side * 26 * cs;
+    const puff = pin(svgEl('ellipse', { rx: px(16 * cs), ry: px(12 * cs), fill, opacity: 0 }, parent));
+    const a = puff.animate([{ transform: TF(bx, by, 0.6), opacity: 0.7 }, { transform: TF(bx + ox, by + oy, 2.4, 40), opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+    a.finished.then(() => puff.remove(), () => puff.remove());
+  }
+  const tbSmooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  function tbKey(keys, f) {
+    if (f <= keys[0][0]) return [keys[0][1], keys[0][2]];
+    for (let n = 1; n < keys.length; n++) {
+      if (f <= keys[n][0]) {
+        const a = keys[n - 1], b = keys[n], u = tbSmooth((f - a[0]) / (b[0] - a[0]));
+        return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+      }
+    }
+    const z = keys[keys.length - 1];
+    return [z[1], z[2]];
+  }
+
   function circuitTrail({ overlay, pieces, stage, duration }) {
     const plan = tbPlan, fly = tbFly;
     tbPlan = null; tbFly = null;
@@ -596,9 +696,35 @@
         }
       });
     }
-    // the five cars ride alongside: two either side and red behind, each a few frames back along the part's own path
+    // the five cars race the part round the circuit (see tbRace); without a plan they ride alongside it instead, a few
+    // frames back along its own path
     const LANE = [[0, 9], [-0.62, 4], [0.62, 4], [-1.2, 7], [1.2, 7]], cs = rw / 78;
     const cars = TB_TEAM.map((_, i) => { const g = tbCar(carsG, i); g.setAttribute('opacity', '0'); return g; });
+    const race = plan ? tbRace(plan) : null, crossed = [false, false, false, false, false];
+    let finish = null, puffSoft = null, lastPuff = [0, 0, 0, 0, 0];
+    if (race) {
+      // the finish line: a checkered band across the road near the bay, which flashes each car's colour as it crosses
+      const q = race.at(race.FIN), cell = rw / 8;
+      finish = svgEl('g', { transform: `translate(${px(q.x)} ${px(q.y)}) rotate(${px(deg(q.h))})`, opacity: 0 }, marksG);
+      svgEl('rect', { x: px(-cell), y: px(-rw / 2), width: px(cell * 2), height: px(rw), fill: '#f4f4f4' }, finish);
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 2; c++) if ((r + c) % 2) svgEl('rect', { x: px(-cell + c * cell), y: px(-rw / 2 + r * cell), width: px(cell), height: px(cell), fill: '#101014' }, finish);
+      [-1, 1].forEach(e => svgEl('rect', { x: px(-cell * 0.6), y: px(e * (rw / 2 + cell * 0.8) - cell * 0.5), width: px(cell * 1.2), height: px(cell), rx: 2, fill: TB_HOT }, finish));
+      finish.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: duration * 0.3, fill: 'forwards' });
+      puffSoft = tbGlow(svgEl('defs', {}, group), TB_SMOKE, [[0, 0.55], [0.5, 0.3], [1, 0]]);
+    }
+    // a car's place at a share of the flight: its gap and lane from the race, its own line through corners, the
+    // weaver's swerves, the duel's nudges, and the peel off out of the race once past the finish
+    const carAt = (i, f) => {
+      const [gap, lane0] = tbKey(race.keys[i], f), fin = TB_FINISH[i], crossF = race.FIN + fin[0];
+      const peel = clamp((f - crossF - 0.012) / 0.12, 0, 1), tp = f - gap + peel * peel * 0.05, q = race.at(tp);
+      const corner = tbSmooth(Math.abs(q.turn) / race.peak / 0.6), side = Math.sign(q.turn) || 1;
+      let lane = lane0 + TB_LINES[i] * side * corner * (1 - peel);
+      if (i === 2) lane += 0.1 * Math.sin(f * 46) * (1 - corner) * (1 - peel);
+      if (i === 1 || i === 3) race.nudges.forEach(t => { const u = (f - t) / 0.02; if (u > -1 && u < 1) lane += (i === 1 ? 1 : -1) * 0.09 * (1 - u * u); });
+      lane = clamp(lane, -0.5, 0.5) + Math.sign(fin[1] || 1) * peel * peel * 3;
+      const off = lane * rw;
+      return { x: q.x - Math.sin(q.h) * off, y: q.y + Math.cos(q.h) * off, h: q.h, tp, corner, side, peel, lane };
+    };
     // the speed lines: streaks across the whole page that run back past the part, longer and brighter as it goes faster
     const rnd = tbRandom(7), vw = fly ? fly.vw : 0, vh = fly ? fly.vh : 0;
     const lines = fly ? Array.from({ length: 26 }, () => ({ x: rnd() * vw, y: rnd() * vh, k: 0.6 + rnd() * 0.8,
@@ -630,9 +756,33 @@
           l.el.setAttribute('d', `M${px(l.x)} ${px(l.y)} L${px(l.x + ux * len)} ${px(l.y + uy * len)}`);
           l.el.setAttribute('opacity', px(clamp((speed - 1.5) / 9, 0, 0.5) * (1 - Math.max(0, f - 0.9) * 10)));
         });
-        // the cars: in from behind over the first moments, peeling off outward and away over the last stretch
-        const peel = Math.max(0, (f - 0.78) / 0.22), show = Math.min(1, f / 0.06) * (1 - peel);
-        cars.forEach((car, i) => {
+        // the cars: in from behind over the first moments, racing, then over the line and away
+        if (race) {
+          const show = Math.min(1, f / 0.06);
+          cars.forEach((car, i) => {
+            const c = carAt(i, f), b = carAt(i, Math.max(0, f - 0.004)), d = Math.hypot(c.x - b.x, c.y - b.y);
+            let rot = deg(d > 0.6 ? Math.atan2(c.y - b.y, c.x - b.x) : c.h), sc = cs;
+            if (i === 0) {
+              // red drifts every corner sideways, nose in, smoke off the rear; at the second corner it spins right round
+              rot += c.side * 28 * c.corner;
+              const [s0, s1] = race.spin, u = (f - s0) / (s1 - s0);
+              if (u > 0) rot += 360 * tbSmooth(u) * race.spinSide;
+              if ((c.corner > 0.45 || (u > 0 && u < 1.3)) && now - lastPuff[i] > 90 && marksG.childNodes.length < 90) { lastPuff[i] = now; tbPuff(marksG, puffSoft, c, cs); }
+            } else if (i === 3 && Math.abs(c.lane) > 0.36) {
+              // yellow bounces over the kerbs
+              sc = cs * (1 + 0.08 * Math.abs(Math.sin(now / 38)));
+              rot += 4 * Math.sin(now / 27);
+            }
+            car.setAttribute('transform', `translate(${px(c.x)} ${px(c.y)}) rotate(${px(rot)}) scale(${sc.toFixed(3)})`);
+            car.setAttribute('opacity', px(show * (1 - c.peel)));
+            if (!crossed[i] && c.tp >= race.FIN) {
+              crossed[i] = true;
+              const flash = svgEl('rect', { x: px(-rw / 8), y: px(-rw / 2), width: px(rw / 4), height: px(rw), fill: TB_GLOW[i], opacity: 0 }, finish);
+              flash.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'forwards' });
+            }
+          });
+        } else cars.forEach((car, i) => {
+          const peel = Math.max(0, (f - 0.78) / 0.22), show = Math.min(1, f / 0.06) * (1 - peel);
           const [lane, lag] = LANE[i], k = Math.max(0, n - 1 - lag), q = hist[k], h = dirAt(k);
           const hh = h == null ? heading : h, off = lane * rw * (1 + peel * peel * 6), fwd = peel * peel * rw * 4 * (i ? 1 : -0.3);
           const x = q.x - origin.left - Math.sin(hh) * off + Math.cos(hh) * fwd, y = q.y - origin.top + Math.cos(hh) * off + Math.sin(hh) * fwd;
@@ -663,7 +813,7 @@
   // with exhaust flames out of both sides, and a streak of light runs a victory lap round the bay.
   const TBL = { burst: 0, burstMs: 450, garage: 200, garageMs: 1000, slide: 1300, lock: 2700, armsIn: 2900, armsInMs: 600,
     bolts: [3800, 4560, 4100, 4860], boltMs: 450, armsOut: 5600, armsOutMs: 700, flag: 5700, flagMs: 2200, reveal: 6100, revealMs: 900,
-    lights: 6400, exhaust: 6600, exhaustGap: 480, lap: 8000, lapMs: 2000, end: 11000 };
+    lights: 6400, exhaust: 6600, exhaustGap: 480, park: 7000, parkGap: 340, parkMs: 1200, lap: 8000, lapMs: 2000, end: 11000 };
   const TB_CHEST = [200, 164];
   const TB_PANELS = [
     [[188, 124], [212, 124], [216, 164], [200, 172], [184, 164]],
@@ -851,6 +1001,17 @@
         const puff = pin(svgEl('ellipse', { rx: 14, ry: 10, fill: tbGlow(ldefs, '#aab0bc'), opacity: 0 }, lamps));
         keep(puff.animate([{ transform: T(ex + side * 30, y), opacity: 0.6 }, { transform: T(ex + side * 90, y - 30, 3), opacity: 0 }], { duration: 900, delay: t + 200, easing: 'ease-out', fill: 'both' }));
       }
+    });
+
+    // pit lane: the five cars come in off the race in the order they finished, pull into the garage along the floor and
+    // park nose to tail in front of the robot, rocking on their springs as they stop
+    const parked = svgEl('g', {}, layer), floorY = bottom - 20, ps = 0.62;
+    [4, 2, 1, 3, 0].forEach((i, k) => {
+      const car = pin(tbCar(parked, i)), t = L.park + k * L.parkGap, x = 112 + k * 40, x0 = right + 50;
+      const at = (ms, xx, r = 180, op = 1) => ({ transform: TF(xx, floorY, ps, r), opacity: op, offset: o(ms) });
+      keep(car.animate([at(0, x0, 180, 0), at(t, x0, 180, 0), { ...at(t + 80, x0 - 14), easing: 'cubic-bezier(.2,.6,.3,1)' }, at(t + L.parkMs, x - 3, 180),
+        at(t + L.parkMs + 140, x + 1, 184), at(t + L.parkMs + 300, x, 178), at(t + L.parkMs + 420, x, 180), at(L.end - 1000, x, 180), at(L.end - 400, x, 180, 0), at(L.end, x, 180, 0)],
+      { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
     });
 
     // the victory lap: a streak of white with a tail in the team's colours runs twice round the bay's edge, then the
