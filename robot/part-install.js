@@ -12,7 +12,8 @@
 //   landing point, all in stage pixels); with dash: true the hops are straight jumps that snap from rest to rest instead
 //   of arcs, and rest (0-1, default 0.18) is the share of each hop spent holding on its point. route(ctx) -> [{x, y}, …]
 //   (same ctx, stage pixels) instead sends the part along a polyline at an even pace along its length, eased as a whole
-//   by easing (CSS easing). trail runs during the arc with
+//   by easing (CSS easing); points may carry w (pace weight, > 1 slower) and r (the part's spin, degrees), and then
+//   the part reaches each point at a time set by length times w and turns with r, landing on a whole turn. trail runs during the arc with
 //   ctx { overlay, pieces, stage, accent, robot, bbox, duration } (overlay is in stage pixels; pieces are the flying groups;
 //   robot and bbox give the landing point in robot units, for bay-wide build-ups);
 //   land runs at contact with ctx { robot, part, bbox, sides, accent, rack } in robot units.
@@ -206,7 +207,32 @@
         if (f[0].offset !== 0) f.unshift({ transform: at(x0, y0 - lift, g.fit, -g.pinch, side), offset: 0 });
         return f;
       };
+      // a route whose points carry w (pace: a segment takes its length times the w of the point it reaches, so
+      // w > 1 lingers and w < 1 snaps) or r (the part's spin in degrees at that point) gets one keyframe per point,
+      // timed by those weights; the last spin is rounded to a whole turn so the part lands upright
+      const timedFrames = side => {
+        const pts = [{ x: x0, y: y0 - lift, r: 0 }, ...route.map(h => ({ x: h.x - g.cx, y: h.y - g.cy, w: h.w, r: h.r })), { x: 0, y: 0 }];
+        let spin = 0;
+        for (const q of pts) { if (typeof q.r === 'number') spin = q.r; else q.r = spin; }
+        const end = Math.round(spin / 360) * 360;
+        pts[pts.length - 1].r = end;
+        const cost = [0];
+        for (let i = 1; i < pts.length; i++) {
+          const w = typeof pts[i].w === 'number' && pts[i].w > 0 ? pts[i].w : 1;
+          cost.push(cost[i - 1] + (Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) + 0.5) * w);
+        }
+        const C = cost[cost.length - 1] || 1;
+        const f = pts.map((q, i) => {
+          const t = cost[i] / C, e = Math.max(0, (t - 0.8) / 0.2), w = Math.max(0, (t - 0.86) / 0.14);
+          return { transform: `${at(q.x, q.y, g.fit + (1 - g.fit) * e, -g.pinch * (1 - w) + 2 * g.scale * Math.sin(w * Math.PI), side)} rotate(${q.r.toFixed(1)}deg)`, offset: t };
+        });
+        f[0].offset = 0;
+        f[f.length - 1] = { transform: `${at(0, 0, 1, 0, side)} rotate(${end}deg)`, offset: 1 };
+        return f;
+      };
+      const timed = route.some(h => typeof h.w === 'number' || typeof h.r === 'number');
       const routeFrames = side => {
+        if (timed) return timedFrames(side);
         const pts = [[x0, y0 - lift], ...route.map(h => [h.x - g.cx, h.y - g.cy]), [0, 0]];
         const cum = [0];
         for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));

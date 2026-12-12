@@ -12,13 +12,13 @@
   const VB = { w: 240, h: 545 };
 
   const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
-  const GVF_RIDE = 7200;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
+  const GVF_RIDE = 13000;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
     bioman: { charge: bioInfusion, flight: { cue: chestHeartbeat, trail: helixTrail, land: bioLanding } },
     dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
-    'goggle-v': { charge: gvClick, flight: { cue: gvLaunchCue, route: gvRelayRoute, duration: GVF_RIDE, wake: false, easing: 'cubic-bezier(.12,.45,.7,.75)', trail: gvRelayTrail, land: gvLanding } },
+    'goggle-v': { charge: gvClick, flight: { cue: gvLaunchCue, route: gvRelayRoute, duration: GVF_RIDE, wake: false, easing: 'linear', trail: gvRelayTrail, land: gvLanding } },
     // click: one sunrise over a horizon across the page, then an eclipse over the whole page; flight: slides down a
     // sunbeam while the hangar goes from sunset to night; landing: the sun rises behind the robot, its light finds sky,
     // sea and land on the back wall, and a bigger solar flare (Axel's picks, 2026-12-12)
@@ -1785,43 +1785,109 @@
   // in the five gem colours and a thin band of their light. Stage pixels; the apparatus wait in place from the start.
   let gvRelay = null;   // the relay's stations, handed from the cue to the route and the trail
   function gvRelayGeo(start, slot, stageH, stageW, ph = 40) {
-    const dir = slot.x >= start.x ? 1 : -1, W = Math.max(180, Math.abs(slot.x - start.x));
-    const X = k => gvClamp(start.x + dir * W * k, 34, (stageW || 1e4) - 34), top = 20, bottom = Math.max(slot.y + 60, (stageH || slot.y + 200) - 26);
+    const dir = slot.x >= start.x ? 1 : -1;
+    const SW = stageW || Math.max(start.x, slot.x) + 220, SH = stageH || slot.y + 220;
+    const W = Math.max(180, Math.abs(slot.x - start.x));
+    ph = gvClamp(ph, 18, SH * 0.2);
+    // the routine is laid out with the bench on the left; F flips a point to the real side
+    const F = q => ({ x: dir > 0 ? q.x : SW - q.x, y: q.y });
+    const S = F(start), L = F(slot), top = 20, hi = top + ph * 0.55;
+    const floorY = Math.max(slot.y + 40, SH * 0.9);
     const pts = [], mark = {};
-    const push = p => pts.push({ x: p.x, y: p.y });
-    const line = (a, b, n) => { for (let k = 1; k <= n; k++) push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }); };
-    // launch: straight up out of the bench
-    const p1 = { x: start.x, y: Math.max(top + 70, start.y - gvClamp((start.y - top) * 0.5, 80, 170)) };
-    line(start, p1, 8); mark.launch = pts.length - 1;
-    // rope: a pendulum from an anchor up and ahead; the part swings from 45 degrees on one side to 45 on the other
-    const r = gvClamp(W * 0.17, 44, (p1.y - top) / Math.SQRT2);
-    const anchor = { x: p1.x + dir * r / Math.SQRT2, y: p1.y - r / Math.SQRT2 };
+    let spin = 0;
+    // each point carries w (pace: > 1 lingers, < 1 snaps) and r (the part's spin, already flipped for the side)
+    const push = (q, w, r) => { if (typeof r === 'number') spin = r; const o = F(q); pts.push({ x: o.x, y: o.y, w, r: spin * dir }); };
+    const lerp = (a, b, u) => a + (b - a) * u;
+    const curve = (a, b, c, d, n, wf, r0, r1) => {   // cubic Bezier from a to d; wf(u) gives each point's pace
+      for (let k = 1; k <= n; k++) {
+        const u = k / n, v = 1 - u;
+        push({ x: v * v * v * a.x + 3 * v * v * u * b.x + 3 * v * u * u * c.x + u * u * u * d.x,
+          y: v * v * v * a.y + 3 * v * v * u * b.y + 3 * v * u * u * c.y + u * u * u * d.y }, wf(u), lerp(r0, r1, u));
+      }
+    };
+    const hold = (q, units) => push(q, units / 0.5, spin);   // a pause where the part stands
+    const last = () => { const q = pts[pts.length - 1]; return F({ x: q.x, y: q.y }); };
+    // wider floor (Axel's pick): the stations spread over the whole stage, rope by the bench, clubs high in the
+    // middle, the hoop up on the far side, the ball on the far floor, the ribbon over the slot
+    // 1. launch: straight up off the pad, fast
+    let R = gvClamp(Math.min(SH * 0.24, SW * 0.2), 46, Math.max(46, (SH - 2 * ph - 60) / 2));
+    R = Math.max(40, Math.min(R, (floorY - ph * 0.8 - hi) / 2));
+    const T0 = 50 * Math.PI / 180;
+    const A = { x: Math.max(R + 30, S.x + R * Math.sin(T0)), y: hi + R };
+    const onRope = th => ({ x: A.x + R * Math.sin(th), y: A.y + R * Math.cos(th) });
+    const p1 = onRope(-T0);
+    for (let k = 1; k <= 8; k++) push({ x: lerp(S.x, p1.x, k / 8), y: lerp(S.y, p1.y, k / 8) }, 0.5, 0);
+    mark.launch = pts.length - 1;
+    // 2. rope: a giant swing, one and a quarter turns round the hook, slow over the top and fast through the bottom;
+    // the part turns with the rope, and over the last quarter the rope wraps round it
     mark.swing0 = pts.length;
-    for (let k = 1; k <= 18; k++) { const a = -Math.PI / 4 + Math.PI / 2 * k / 18; push({ x: anchor.x + dir * Math.sin(a) * r, y: anchor.y + Math.cos(a) * r }); }
+    for (let deg = -40; deg <= 400; deg += 10) {
+      const th = deg * Math.PI / 180, up = Math.pow((1 - Math.cos(th)) / 2, 1.5);
+      push(onRope(th), 0.5 + 1.5 * up, deg + 50);
+      if (deg === 300) mark.wrap0 = pts.length - 1;
+    }
     mark.swing1 = pts.length - 1;
-    const p2 = pts[pts.length - 1];
-    // clubs: a flick up to where the clubs bat it
-    const clubs = { x: dir > 0 ? Math.max(p2.x + 28, X(0.5)) : Math.min(p2.x - 28, X(0.5)), y: Math.max(top + 26, p2.y - 46) };
-    line(p2, clubs, 6); mark.clubs = pts.length - 1;
-    // hoop: down through a hoop standing in the air
-    const hoop = { x: X(0.68), y: Math.min(bottom - 60, (clubs.y + slot.y) / 2 + 8) };
-    line(clubs, hoop, 7); mark.hoop = pts.length - 1;
-    // ball: the part comes down onto a ball on the bay floor in front of the robot (its feet touch the ball)
-    const s = gvClamp(Math.max(W * 0.06, ph * 0.35), 14, 30), ballR = s * 1.2 * 0.72;
-    const floorY = Math.max(slot.y + 40, (stageH || slot.y + 220) * 0.9), ballY = floorY - ballR;
-    const ball = { x: X(0.83), y: Math.max(hoop.y + 20, ballY - ballR - ph * 0.9) };
-    line(hoop, ball, 7); mark.ball = pts.length - 1;
-    // ribbon: up into a loop and down into the slot
-    const loopR = gvClamp(Math.max(W * 0.075, ph * 0.55), 16, 60);
-    const l0 = { x: X(0.93), y: Math.max(top + ph + loopR * 2, Math.min(slot.y - 10, ball.y - loopR * 2.2)) };
-    line(ball, l0, 6); mark.ribbon = pts.length - 1;
-    const lc = { x: l0.x, y: l0.y - loopR };
-    for (let k = 1; k <= 16; k++) { const a = Math.PI / 2 + dir * Math.PI * 2 * k / 16; push({ x: lc.x + Math.cos(a) * loopR * -dir, y: lc.y + Math.sin(a) * loopR }); }
+    const rel = last();
+    // 3. clubs: let go, it spins out of the wrap up to the clubs; the first club bats it back to an upside-down hang,
+    // it drops back, and the second club bats it on
+    const C1 = { x: gvClamp(SW * 0.6, A.x + R * 0.8, SW - 140), y: Math.max(hi + 44, top + 60) };
+    curve(rel, { x: lerp(rel.x, C1.x, 0.2), y: rel.y - 90 }, { x: C1.x - 40, y: C1.y - 30 }, C1, 12, u => 0.45 + 0.35 * u, 450, 1080);
+    mark.clubs = pts.length - 1;
+    const P1 = { x: C1.x - 52, y: Math.max(hi, C1.y - 42) };
+    curve(C1, { x: C1.x - 12, y: C1.y - 34 }, { x: P1.x + 14, y: P1.y }, P1, 7, u => 0.6 + 3 * u * u, 1080, 900);
+    hold(P1, 130);
+    curve(P1, { x: P1.x + 14, y: P1.y }, { x: C1.x - 12, y: C1.y - 34 }, C1, 7, u => 3.2 - 2.7 * u, 900, 720);
+    mark.clubs2 = pts.length - 1;
+    // 4. hoop: batted high over the robot, it dives head first through the hoop; the hoop catches it and spins round
+    // it while the part somersaults through a loop, then it shoots out through the hoop again
+    const RL = gvClamp(ph * 0.9, 30, 64);
+    const H = { x: gvClamp(SW - 30 - 2 * RL - ph * 0.4, C1.x + 70, SW - 2 * RL - 20), y: Math.max(hi + RL, SH * 0.36) };
+    curve(C1, { x: C1.x + 50, y: C1.y - 70 }, { x: H.x, y: Math.max(top, H.y - 120) }, H, 13, u => u < 0.5 ? 0.6 + 2 * u : 1.6 - 2.2 * (u - 0.5), 720, 900);
+    mark.hoop = pts.length - 1;
+    for (let k = 1; k <= 24; k++) {
+      const ph2 = Math.PI - 2 * Math.PI * k / 24;
+      push({ x: H.x + RL + RL * Math.cos(ph2), y: H.y + RL * Math.sin(ph2) * 1.05 }, 0.6 + 1.6 * Math.pow((1 - Math.sin(ph2)) / 2, 2), 900 - 360 * k / 24);
+    }
+    mark.hoopOut = pts.length - 1;
+    // 5. ball: down onto the ball on the far floor, the ball squashes, then carries it up on the bounce; a hang at
+    // the top and the part springs off with a spin
+    const s = gvClamp(Math.max(W * 0.06, ph * 0.35), 14, 30), ballR = s * 1.2 * 0.72, ballY = floorY - ballR;
+    const bx = Math.min(SW - 30 - ballR * 1.6, H.x + RL * 1.5);
+    const BC = { x: bx, y: ballY - ballR - ph * 0.9 };
+    curve(H, { x: H.x, y: H.y + 70 }, { x: bx, y: BC.y - 70 }, BC, 10, () => 0.45, 540, 360);
+    mark.ball = pts.length - 1;
+    const dip = { x: bx, y: BC.y + ballR * 0.55 };
+    for (let k = 1; k <= 3; k++) push({ x: bx, y: lerp(BC.y, dip.y, k / 3) }, 1.6, 360);
+    for (let k = 1; k <= 3; k++) push({ x: bx, y: lerp(dip.y, BC.y, k / 3) }, 0.9, 360);
+    const CA = { x: bx - 8, y: Math.max(hi + 10, BC.y - Math.max(110, (BC.y - hi) * 0.6)) };
+    curve(BC, { x: bx, y: BC.y - 50 }, { x: CA.x, y: CA.y + 30 }, CA, 10, u => 0.6 + 2.6 * u * u, 360, 360);
+    hold(CA, 150);
+    mark.carry1 = pts.length - 1;
+    // 6. ribbon: it springs off into the ribbon, which spirals it in, tightening and speeding up, and snaps it down
+    // into the slot
+    const So = gvClamp(ph * 1.0, 40, 80), Si = gvClamp(ph * 0.3, 14, 26);
+    const Sc = { x: L.x, y: Math.max(hi + So, L.y - Si - ph * 0.6) };
+    const S0 = { x: Sc.x + So, y: Sc.y };
+    curve(CA, { x: CA.x + 10, y: CA.y - 60 }, { x: S0.x + 30, y: S0.y + 40 }, S0, 10, u => 0.5 + 0.6 * u, 360, -180);
+    mark.ribbon = pts.length - 1;
+    for (let k = 1; k <= 32; k++) {
+      const u = k / 32, a = -u * 1.75 * 2 * Math.PI, rr = lerp(So, Si, u);
+      push({ x: Sc.x + rr * Math.cos(a), y: Sc.y + rr * Math.sin(a) }, 1.25 - 0.85 * u, -180 - 630 * u);
+    }
     mark.loop1 = pts.length - 1;
-    line(pts[pts.length - 1], slot, 5);
+    const e = last();
+    for (let k = 1; k <= 5; k++) push({ x: lerp(e.x, L.x, k / 5), y: lerp(e.y, L.y, k / 5) }, 0.4, -810 + 90 * k / 5);
     pts.pop(); // the flight adds the slot itself
+    // when the part reaches each point, as a share of the flight (the same sums the flight makes)
+    const full = [start, ...pts, slot], cost = [0];
+    for (let i = 1; i < full.length; i++) {
+      const w = typeof full[i].w === 'number' && full[i].w > 0 ? full[i].w : 1;
+      cost.push(cost[i - 1] + (Math.hypot(full[i].x - full[i - 1].x, full[i].y - full[i - 1].y) + 0.5) * w);
+    }
+    const tm = cost.map(c => c / (cost[cost.length - 1] || 1));
     const hr = Math.max(s * 1.7, ph * 1.1);
-    return { pts, mark, start, slot, anchor, r, clubs, hoop, hr, ball, ballY, ballR, lc, loopR, s, dir, W, ph };
+    return { pts, mark, tm, start, slot, anchor: F(A), r: R, clubs: F(C1), hoop: F(H), hr, RL, ball: F({ x: bx, y: BC.y }), ballY, ballR,
+      floor: floorY, lc: F(Sc), loopR: So, s, dir, W, ph };
   }
   async function gvLaunchCue({ robot, bbox, stage, start, slot }) {
     gvRelay = null;
@@ -2035,7 +2101,8 @@
     const gems = svgEl('g', {}, fx);
     const ribbon = svgEl('path', { stroke: GV_TEAM[4].glow, 'stroke-width': 5, opacity: 0 }, fx);
     const fired = {}, history = [];
-    let idx = 0, travelled = 0, gemNo = 0, raf = 0, alive = true;
+    let idx = 0, travelled = 0, gemNo = 0, raf = 0, alive = true, hoopRide = 0, ballRide = false;
+    const ballAt = { x: geo ? geo.ball.x : 0, y: geo ? geo.ballY : 0 };
     const burst = (x, y, colour, n, spread) => {
       for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2, d = spread * (0.5 + Math.random() * 0.8);
@@ -2077,6 +2144,16 @@
         // the rope lets go and cracks like a whip: it lashes out ahead in three quick shapes and snaps at the tip
         const a = geo.anchor, r = geo.r;
         if (st.ropeSwing) st.ropeSwing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, fill: 'forwards' });
+        if (p) {
+          // the wrap unspools and spins the part out
+          [0, 1].forEach(k => {
+            const loop = svgEl('ellipse', { cx: p.x, cy: p.y, rx: geo.ph * 0.5, ry: geo.ph * 0.18, stroke: GV_TEAM[0].glow, 'stroke-width': 2.4, opacity: 0 }, fx);
+            loop.style.transformBox = 'fill-box'; loop.style.transformOrigin = 'center';
+            loop.animate([{ transform: 'scale(1) rotate(0deg)', opacity: 1 }, { transform: `scale(${2.6 + k}) rotate(${d * (90 + k * 60)}deg)`, opacity: 0 }],
+              { delay: k * 70, duration: 520, easing: 'ease-out', fill: 'forwards' }).finished.then(() => loop.remove(), () => loop.remove());
+          });
+          burst(p.x, p.y, GV_TEAM[0].glow, 12, s * 2.2);
+        }
         const shapes = [
           `M${a.x} ${a.y} Q${a.x + d * r * 0.3} ${a.y + r * 1.05} ${a.x + d * r * 0.95} ${a.y + r * 0.55}`,
           `M${a.x} ${a.y} C${a.x + d * r * 0.25} ${a.y + r * 0.7} ${a.x + d * r * 0.8} ${a.y - r * 0.2} ${a.x + d * r * 1.25} ${a.y + r * 0.3}`,
@@ -2093,7 +2170,17 @@
         setTimeout(() => { if (alive) burst(tip.x, tip.y, GV_TEAM[0].glow, 14, s * 2.6); }, 150);
         st.rope.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 520, duration: 400, fill: 'forwards' });
       } else if (name === 'clubs' && st.clubsInner) {
-        // the clubs bat it on and spin like mad, throwing arcs of light round themselves
+        // the first club bats it back: a quick swing at the part, a crack of light, and the juggling goes on
+        flareOn('clubs');
+        const c = relay.clubsAt || geo.clubs;
+        st.clubsInner.style.transformBox = 'fill-box'; st.clubsInner.style.transformOrigin = 'center';
+        st.clubsInner.animate([{ transform: 'rotate(0deg) scale(1)' }, { transform: `rotate(${-d * 120}deg) scale(1.35)`, offset: 0.3 },
+          { transform: 'rotate(0deg) scale(1)' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.35,1)' });
+        burst(geo.clubs.x, geo.clubs.y, GV_TEAM[1].glow, 12, s * 2.2);
+        star(geo.clubs.x, geo.clubs.y, s * 0.9, '#ffffff');
+        ringAt(c.x, c.y, GV_TEAM[1].glow, s * 0.5, s * 2.6, 420);
+      } else if (name === 'clubs2' && st.clubsInner) {
+        // the second club bats it on, and the clubs spin like mad, throwing arcs of light round themselves
         pauseIdle('clubs');
         flareOn('clubs');
         const c = relay.clubsAt || geo.clubs;
@@ -2110,38 +2197,42 @@
         star(geo.clubs.x, geo.clubs.y, s * 1.1, '#ffffff');
         if (st.clubs) st.clubs.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1150, fill: 'forwards' });
       } else if (name === 'hoop' && st.hoopFront) {
-        // the hoop flares, grows and flips over and over as the part goes through, then spins away to nothing
-        pauseIdle('hoop0'); pauseIdle('hoop1');
+        // the hoop catches the part as it dives through: a flash and rings, and from here it rides round the part
+        if (idle.hoop0) idle.hoop0.cancel();
+        if (idle.hoop1) idle.hoop1.cancel();
         flareOn('hoop');
-        const hx = geo.hoop.x, hy = geo.hoop.y, T = sc => `translate(${hx.toFixed(1)}px, ${hy.toFixed(1)}px) ${sc}`;
-        for (const h of [st.hoopFront, st.hoopBack]) {
-          h.animate([{ transform: T('scale(1, 1)') }, { transform: T('scale(1.35, 1.35)'), offset: 0.15 }, { transform: T('scale(-1.3, 1.3)'), offset: 0.33 },
-            { transform: T('scale(1.3, 1.3)'), offset: 0.5 }, { transform: T('scale(-1.2, 1.2)'), offset: 0.66 }, { transform: T('scale(1.1, 1.1)'), offset: 0.8 },
-            { transform: T('scale(-.4, .4)') }], { duration: 1000, easing: 'ease-in-out', fill: 'forwards' });
-          h.animate([{ opacity: 1, filter: 'brightness(2.4)' }, { opacity: 1, filter: 'brightness(1.3)', offset: 0.35 }, { opacity: 1, offset: 0.8 }, { opacity: 0, filter: 'brightness(1)' }],
-            { duration: 1000, fill: 'forwards' });
-        }
+        const hx = geo.hoop.x, hy = geo.hoop.y;
+        for (const h of [st.hoopFront, st.hoopBack]) h.animate([{ filter: 'brightness(2.4)' }, { filter: 'brightness(1.2)' }], { duration: 600, fill: 'forwards' });
         ringAt(hx, hy, GV_TEAM[2].glow, geo.hr * 0.8, geo.hr * 3, 600);
         ringAt(hx, hy, '#ffffff', geo.hr * 0.6, geo.hr * 2.2, 460, 60, 2);
         burst(hx, hy, GV_TEAM[2].glow, 18, s * 3);
+        hoopRide = performance.now();
+      } else if (name === 'hoopOff' && st.hoopFront && p) {
+        // the part shoots out through the hoop again and the hoop flips away over and over to nothing
+        hoopRide = 0;
+        const T = (x, y, sc) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${sc}`, ex = p.x + d * s * 4, ey = p.y - s * 3;
+        for (const h of [st.hoopFront, st.hoopBack]) {
+          h.animate([{ transform: T(p.x, p.y, 'scale(1, 1)') }, { transform: T(p.x + d * s, p.y - s, 'scale(1.35, 1.35)'), offset: 0.15 },
+            { transform: T(p.x + d * s * 2, p.y - s * 2, 'scale(-1.3, 1.3)'), offset: 0.33 }, { transform: T(p.x + d * s * 3, p.y - s * 2.6, 'scale(1.2, 1.2)'), offset: 0.55 },
+            { transform: T(ex, ey, 'scale(-.4, .4)') }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+          h.animate([{ opacity: 1, filter: 'brightness(2.4)' }, { opacity: 1, filter: 'brightness(1.3)', offset: 0.35 }, { opacity: 1, offset: 0.75 }, { opacity: 0, filter: 'brightness(1)' }],
+            { duration: 900, fill: 'forwards' });
+        }
+        ringAt(p.x, p.y, GV_TEAM[2].glow, geo.hr * 0.6, geo.hr * 2.6, 520);
+        star(p.x, p.y, s * 1.1, '#ffffff');
+        burst(p.x, p.y, GV_TEAM[2].glow, 14, s * 2.6);
       } else if (name === 'ball' && st.ball) {
-        // the part smashes the ball into the floor: a big squash, a ring of dust, cracks of light on the floor, and
-        // the ball rebounds high and away
-        pauseIdle('ball');
+        // the part lands on the ball and drives it into the floor: a big squash, a ring of dust and cracks of light;
+        // from here the ball carries the part up on the bounce
+        if (idle.ball) idle.ball.cancel();
         flareOn('ball');
-        const bx = geo.ball.x, by = geo.ballY, bR = geo.ballR, floor = by + bR, A = (x, y, r) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${r}`;
-        st.ball.animate([{ transform: A(bx, by, 'scale(1, 1) rotate(0deg)') }, { transform: A(bx, by + bR * 0.55, 'scale(1.65, .45) rotate(0deg)'), offset: 0.1 },
-          { transform: A(bx, by - bR * 0.1, 'scale(.82, 1.25) rotate(0deg)'), offset: 0.2 },
-          { transform: A(bx - d * s * 3, by - s * 6.5, `scale(1, 1) rotate(${-d * 260}deg)`), offset: 0.55 },
-          { transform: A(bx - d * s * 6, by - s * 0.5, `scale(1, 1) rotate(${-d * 480}deg)`), opacity: 1, offset: 0.85 },
-          { transform: A(bx - d * s * 7, by - s * 1.5, `scale(1, 1) rotate(${-d * 540}deg)`), opacity: 0 }],
-          { duration: 1300, easing: 'linear', fill: 'forwards' });
-        const ring = svgEl('ellipse', { cx: bx, cy: floor, rx: bR * 1.2, ry: bR * 0.3, stroke: '#e9dcc0', 'stroke-width': 3, opacity: 0 }, fx);
+        const bx = geo.ball.x, floor = geo.ballY + geo.ballR;
+        const ring = svgEl('ellipse', { cx: bx, cy: floor, rx: geo.ballR * 1.2, ry: geo.ballR * 0.3, stroke: '#e9dcc0', 'stroke-width': 3, opacity: 0 }, fx);
         ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
         ring.animate([{ transform: 'scale(.6)', opacity: 0.95 }, { transform: 'scale(5, 3.6)', opacity: 0 }], { duration: 700, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'both' })
           .finished.then(() => ring.remove(), () => ring.remove());
         for (let k = 0; k < 12; k++) {
-          const side = k % 2 ? 1 : -1, dust = svgEl('circle', { cx: bx + side * bR * 0.6, cy: floor - 2, r: 3 + Math.random() * 5, fill: '#d8ccb2', opacity: 0 }, fx);
+          const side = k % 2 ? 1 : -1, dust = svgEl('circle', { cx: bx + side * geo.ballR * 0.6, cy: floor - 2, r: 3 + Math.random() * 5, fill: '#d8ccb2', opacity: 0 }, fx);
           dust.style.filter = 'blur(2.5px)';
           dust.animate([{ opacity: 0.85, transform: 'translate(0px, 0px) scale(.6)' }, { opacity: 0, transform: `translate(${(side * (14 + Math.random() * 40)).toFixed(0)}px, ${(-4 - Math.random() * 16).toFixed(0)}px) scale(2.2)` }],
             { delay: Math.random() * 60, duration: 700 + Math.random() * 300, easing: 'ease-out', fill: 'forwards' }).finished.then(() => dust.remove(), () => dust.remove());
@@ -2152,7 +2243,22 @@
             stroke: GV_TEAM[3].glow, 'stroke-width': 2, opacity: 0 }, fx);
           crack.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 600, fill: 'both' }).finished.then(() => crack.remove(), () => crack.remove());
         }
-        burst(bx, floor - bR, GV_TEAM[3].glow, 14, s * 2.6);
+        burst(bx, floor - geo.ballR, GV_TEAM[3].glow, 14, s * 2.6);
+        ballRide = true;
+      } else if (name === 'ballOff' && st.ball && p) {
+        // the part springs off the top of the ball with a spin; the ball drops, bounces and rolls away
+        ballRide = false;
+        const A = (x, y, r) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${r}`, bR = geo.ballR, by = geo.ballY;
+        const x0 = ballAt.x, y0 = ballAt.y;
+        st.ball.animate([{ transform: A(x0, y0, 'scale(1, 1) rotate(0deg)'), easing: 'cubic-bezier(.5,0,.9,.5)' },
+          { transform: A(x0 - d * s, by + bR * 0.4, `scale(1.4, .6) rotate(${-d * 90}deg)`), offset: 0.42 },
+          { transform: A(x0 - d * s * 1.6, by - s * 2.2, `scale(.95, 1.05) rotate(${-d * 200}deg)`), offset: 0.62, easing: 'cubic-bezier(.5,0,.9,.5)' },
+          { transform: A(x0 - d * s * 2.4, by, `scale(1.15, .88) rotate(${-d * 300}deg)`), offset: 0.78 },
+          { transform: A(x0 - d * s * 5, by, `scale(1, 1) rotate(${-d * 560}deg)`), opacity: 1, offset: 0.92 },
+          { transform: A(x0 - d * s * 6, by, `scale(1, 1) rotate(${-d * 620}deg)`), opacity: 0 }], { duration: 1500, easing: 'linear', fill: 'forwards' });
+        star(p.x, p.y + geo.ph * 0.9, s * 1.2, '#ffffff');
+        ringAt(p.x, p.y + geo.ph * 0.9, GV_TEAM[3].glow, s * 0.4, s * 3, 460);
+        burst(p.x, p.y + geo.ph * 0.9, GV_TEAM[3].glow, 12, s * 2.4);
       } else if (name === 'ribbon') {
         // the ribbon takes over: a wide streamer whipping round the part through the loop
         pauseIdle('ribbon');
@@ -2175,11 +2281,25 @@
       const mv = prev ? Math.hypot(p.x - prev.x, p.y - prev.y) : 0;
       history.push(p); if (history.length > 26) history.shift();
       if (geo) {
-        // where along the relay the part is: the nearest route point, searching forwards only
-        let best = Infinity;
-        for (let k = idx; k < Math.min(geo.pts.length, idx + 14); k++) {
-          const d = Math.hypot(geo.pts[k].x - p.x, geo.pts[k].y - p.y);
-          if (d < best) { best = d; idx = k; }
+        // where along the relay the part is: by the flight's own clock where it can be read (the route crosses
+        // itself, so the nearest point can mislead), otherwise the nearest route point, searching forwards only
+        let u = -1;
+        if (geo.tm && pieces[0].getAnimations) {
+          let an = null;
+          for (const a of pieces[0].getAnimations()) {
+            const d = a.effect && a.effect.getTiming ? Number(a.effect.getTiming().duration) : 0;
+            if (d > 1000 && (!an || d > an.d)) an = { a, d };
+          }
+          if (an && an.a.currentTime != null) u = Math.min(1, Math.max(0, an.a.currentTime / an.d));
+        }
+        if (u >= 0) {
+          while (idx < geo.pts.length - 1 && geo.tm[idx + 2] <= u) idx++;
+        } else {
+          let best = Infinity;
+          for (let k = idx; k < Math.min(geo.pts.length, idx + 14); k++) {
+            const d = Math.hypot(geo.pts[k].x - p.x, geo.pts[k].y - p.y);
+            if (d < best) { best = d; idx = k; }
+          }
         }
         const M = geo.mark;
         // the jet: a flame under the part while it climbs out of the bench
@@ -2200,15 +2320,43 @@
         // the rope holds the part through the swing, then lets go
         if (st.ropeLine) {
           if (idx >= M.swing0 - 1 && idx <= M.swing1) {
-            st.ropeLine.setAttribute('d', `M${geo.anchor.x.toFixed(1)} ${geo.anchor.y.toFixed(1)} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+            let d = `M${geo.anchor.x.toFixed(1)} ${geo.anchor.y.toFixed(1)} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+            if (idx >= M.wrap0) {
+              // over the last quarter of the swing the rope wraps round the part, more turns as it goes
+              const q = Math.min(1, (idx - M.wrap0 + 1) / Math.max(1, M.swing1 - M.wrap0)), turns = 1 + q * 2.5;
+              const cr = geo.ph * 0.42, hh = geo.ph * 0.5, n = Math.ceil(turns * 14);
+              for (let k = 0; k <= n; k++) {
+                const a = k / 14 * Math.PI * 2, f = k / n;
+                d += ` L${(p.x + Math.cos(a) * cr).toFixed(1)} ${(p.y - hh + f * hh * 2 + Math.sin(a) * cr * 0.35).toFixed(1)}`;
+              }
+            }
+            st.ropeLine.setAttribute('d', d);
             act('rope', p);
             st.ropeHandle.setAttribute('x', (p.x - 2).toFixed(1)); st.ropeHandle.setAttribute('y', (p.y - 4).toFixed(1));
           } else if (idx > M.swing1) act('ropeOff', p);
         }
         if (idx >= M.clubs - 1) act('clubs', p);
+        if (idx >= M.clubs2 - 1) act('clubs2', p);
         if (idx >= M.hoop) act('hoop', p);
+        if (hoopRide && st.hoopFront) {
+          // the hoop rides round the part through the loop, spinning about its upright axis
+          const ph = (performance.now() - hoopRide) / 230 * Math.PI, sx = Math.cos(ph) * 1.1;
+          const tf = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) rotate(${(Math.sin(ph * 0.5) * 14).toFixed(1)}deg) scale(${sx.toFixed(3)}, 1.1)`;
+          st.hoopFront.style.transform = tf; st.hoopBack.style.transform = tf;
+        }
+        if (idx >= M.hoopOut) act('hoopOff', p);
         if (idx >= M.ball) act('ball', p);
-        if (idx >= M.ball + 1) act('ribbon', p);
+        if (ballRide && st.ball) {
+          // the ball sits under the part: squashed into the floor while the part presses down, carrying it up after
+          const floor = geo.ballY + geo.ballR, bR = geo.ballR, topY = p.y + geo.ph * 0.9;
+          let cy, sx = 1, sy = 1;
+          if (topY > floor - bR * 2) { const h = Math.max(bR * 0.5, floor - topY); sy = h / (bR * 2); sx = 1 + (1 - sy) * 1.3; cy = floor - h / 2; }
+          else cy = topY + bR;
+          ballAt.x = p.x; ballAt.y = cy;
+          st.ball.style.transform = `translate(${p.x.toFixed(1)}px, ${cy.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+        }
+        if (idx > M.carry1) act('ballOff', p);
+        if (idx >= M.ribbon) act('ribbon', p);
         if (idx >= M.loop1) act('ribbonCrack', p);
       }
       // the gem trail: a thin band of the five gem colours, and a faceted gem dropped every so often
