@@ -17,6 +17,7 @@
   const JM_TEAM = ['#e5383b', '#2b2b35', '#f2c230', '#f4f4f8', '#2f7fe0'];   // hawk red, condor black, owl yellow, swan white, swallow blue
   const JM_EDGE = ['#ffb3a8', '#c4c4d4', '#fff0b0', '#9fb3c8', '#b8d8ff'];   // a rim, so the black shows on the sky and the white on a cloud
   const JM_GLOW = ['#ff8a80', '#b8b4e0', '#ffe58a', '#ffffff', '#8fc4ff'];   // the colours as light (the black member's is a pale violet)
+  const JM_TRAIL = ['#e5383b', '#8a86b8', '#f2c230', '#ffffff', '#2f7fe0'];   // contrails: the black member's shows as smoky violet
   const JM_RED = '#973E45', JM_SKY = '#8ED8F2', JM_DEEP = '#5e1f27', JM_CREAM = '#f7f1e3';
   const JM_RIFT = '#12081f', JM_RIFT_EDGE = '#d36bff', JM_RIFT_GLOW = '#9b3dff';
   const JM_SKY_STOPS = [[0, '#2d62b3'], [0.55, '#6aaee6'], [1, '#cde8f6']], JM_SKY_MID = '#5c9fdc';
@@ -233,20 +234,20 @@
       // (a dot over the mark, gone by the end, so nothing snaps as it locks in).
       keyLines.forEach((line, k) => {
         const L = +line.dataset.len || 60, t = C.keyLines[k % C.keyLines.length];
-        keep(line.animate([{ strokeDashoffset: L }, { strokeDashoffset: L, offset: o(t) }, { strokeDashoffset: 0, offset: o(t + 420) }, { strokeDashoffset: 0 }], { duration: E, easing: 'ease-out', fill: 'both' }));
+        keep(line.animate([{ strokeDashoffset: L }, { strokeDashoffset: L, offset: o(t) }, { strokeDashoffset: 0, offset: o(t + 420) }, { strokeDashoffset: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
       });
       marks.forEach((mark, i) => {
         const lit = C.birds[i % 5] + C.birdMs * 0.5;
         const mx = +mark.getAttribute('cx') || 120, my = +mark.getAttribute('cy') || 184, mr = +mark.getAttribute('r') || 8;
         const dot = at(svgEl('circle', { cx: mx, cy: my, r: mr, fill: JM_TEAM[i % 5], stroke: JM_EDGE[i % 5], 'stroke-width': 1.6, opacity: 0 }, overlay), mx, my);
-        keep(dot.animate([{ opacity: 0 }, { opacity: 0, offset: o(lit) }, { opacity: 1, offset: o(lit + 120) }, { opacity: 1, offset: o(C.clear) }, { opacity: 0 }], { duration: E, easing: 'ease-in-out', fill: 'both' }));
+        keep(dot.animate([{ opacity: 0 }, { opacity: 0, offset: o(lit) }, { opacity: 1, offset: o(lit + 120) }, { opacity: 1, offset: o(C.clear) }, { opacity: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
         [mark, dot].forEach(n => { at(n, mx, my); keep(n.animate([{ transform: 'scale(1.7)' }, { transform: 'scale(1)' }], { duration: 480, delay: lit, easing: 'ease-out' })); });
       });
       // the key's bird beats with the wings, and swells as the wave leaves the seal
       at(emblem, JM_SEAL[0], JM_SEAL[1]);
       keep(emblem.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(1, 1)', offset: o(C.wings) }, { transform: 'scale(1.12, 0.94)', offset: o(C.wings + 300) }, { transform: 'scale(1, 1)', offset: o(C.wings + 700) },
         { transform: 'scale(1, 1)', offset: o(C.wave - 150) }, { transform: 'scale(1.2, 1.2)', offset: o(C.wave + 60) }, { transform: 'scale(1, 1)', offset: o(C.wave + 600) }, { transform: 'scale(1, 1)' }],
-      { duration: E, easing: 'ease-in-out', fill: 'both' }));
+      { duration: E, easing: 'linear', fill: 'both' }));
 
       if (backPage && front) {
         const pg = jmPage(backPage, vw, vh), rnd = jmRandom(1991);
@@ -322,7 +323,7 @@
           const a = { x: fromLeft ? -60 : vw + 60, y: y0 }, len = Math.hypot(vw, vh) + 160, b = { x: a.x + (fromLeft ? 1 : -1) * Math.cos(ang) * len, y: a.y + Math.sin(Math.abs(ang)) * -len * 0.75 };
           const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + vh * 0.06 * (i % 2 ? 1 : -1) };
           const trail = `M${px(a.x)} ${px(a.y)} Q${px(c.x)} ${px(c.y)} ${px(b.x)} ${px(b.y)}`;
-          [[JM_GLOW[i], 9 * js, 0.55], [JM_CREAM, 3 * js, 0.85]].forEach(([col, w, op]) => {
+          [[JM_TRAIL[i], 8 * js, 0.7], [JM_CREAM, 3 * js, 0.9]].forEach(([col, w, op]) => {
             const p = svgEl('path', { d: trail, fill: 'none', stroke: col, 'stroke-width': px(w), 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: 0 }, skyFx);
             keep(p.animate([{ strokeDashoffset: 1, opacity: op }, { strokeDashoffset: 0, opacity: op }], { duration: C.jetMs, delay: t, easing: 'linear', fill: 'forwards' }));
             keep(p.animate([{ opacity: op }, { opacity: 0 }], { duration: 1600, delay: t + C.jetMs, easing: 'ease-in', fill: 'forwards' }));
@@ -556,7 +557,7 @@
       return { g, b };
     });
     // each jet's contrail: where it has been over the last stretch, drawn as a soft wide ribbon with a bright core
-    const ribbons = JM_TEAM.map((c, i) => ({ pts: [], wide: svgEl('path', { stroke: JM_GLOW[i], 'stroke-width': px(7 * js), opacity: 0.5 }, trails), core: svgEl('path', { stroke: JM_CREAM, 'stroke-width': px(2.2 * js), opacity: 0.8 }, trails) }));
+    const ribbons = JM_TEAM.map((c, i) => ({ pts: [], wide: svgEl('path', { stroke: JM_TRAIL[i], 'stroke-width': px(7 * js), opacity: 0.6 }, trails), core: svgEl('path', { stroke: JM_CREAM, 'stroke-width': px(2.2 * js), opacity: 0.8 }, trails) }));
     // a piece's middle in stage pixels: from its transform (translate and scale round its origin)
     function centre(pc, f) {
       const cs = typeof getComputedStyle === 'function' ? getComputedStyle(pc) : null, mt = cs && cs.transform;
@@ -711,7 +712,7 @@
     [wl, wr].forEach(x => svgEl('circle', { cx: px(x), cy: px(wy), r: 5, fill: '#6b7380', stroke: '#c9ced6', 'stroke-width': 1.5 }, deck));
     wire.style.transformBox = 'view-box'; wire.style.transformOrigin = `${px(vx)}px ${px(wy)}px`;
     keep(wire.animate([{ transform: 'scale(1, 1)' }, { transform: 'translateY(5px)' }, { transform: 'translateY(-3px)' }, { transform: 'translateY(1.5px)' }, { transform: 'translateY(0px)' }], { duration: 600, delay: L.home + L.homeMs, easing: 'ease-out' }));
-    keep(deck.animate([{ opacity: 0 }, { opacity: 0, offset: o(L.deck) }, { opacity: 1, offset: o(L.deck + L.deckMs) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
+    keep(deck.animate([{ opacity: 0 }, { opacity: 0, offset: o(L.deck) }, { opacity: 1, offset: o(L.deck + L.deckMs) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
 
     // the hip guards, as copies of the real part cut in half: they pop loose at contact, hover, then slide home
     const loose = svgEl('g', {}, layer), halves = [];
@@ -743,7 +744,7 @@
     const jetsG = svgEl('g', {}, layer);
     JM_DOCK.forEach(([dx, dy], i) => {
       const t = L.dock[i], side = dx < 200 ? -1 : dx > 200 ? 1 : 0, a = { x: dx + side * 150 + (side ? 0 : 120), y: top - 40 }, c = { x: dx + side * 60, y: dy - 120 }, b = { x: dx, y: dy };
-      const jet = pin(jmJet(jetsG, i, 0.55, ldefs));
+      const jet = pin(jmJet(jetsG, i, 0.95, ldefs));
       const frames = jmCurve(a, c, b, 12, 1).map(fr => ({ ...fr, opacity: 1 }));
       frames[frames.length - 1] = { transform: TF(b.x, b.y, 1, -90), opacity: 1, offset: 1 };
       const tIn = (ms) => o(t + ms);
@@ -785,7 +786,7 @@
       const cs = clamp(Math.min(vw, vh) * 0.32, 110, 320);
       jmClouds(sky, pg.defs, vw, vh, { n: 6, y0: vh * 0.05, y1: vh * 0.5, size: cs * 0.55, speed: cs * 0.3, op: 0.55 }, rnd);
       jmClouds(sky, pg.defs, vw, vh, { n: 8, y0: vh * 0.8, y1: vh * 0.92, size: cs * 1.1, speed: cs * 0.25, op: 0.9 }, rnd);
-      keep(sky.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
+      keep(sky.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
 
       // the wings: from behind the robot's back, out to the edges of the screen, tilted up; a beat, then they fold
       const sx = m.a * 200 + m.c * 190 + m.e, sy = m.b * 200 + m.d * 190 + m.f;
@@ -793,11 +794,11 @@
         const Lw = (side < 0 ? sx : vw - sx) + 40, wing = pin(svgEl('g', {}, pg.back));
         jmWing(wing, Lw);
         const S = (s, r, ssy = s, op = 1) => ({ transform: TF(sx, sy, side * s, side * r, ssy), opacity: op });
-        keep(wing.animate([{ ...S(0.05, 10, 0.2, 0), offset: 0 }, { ...S(0.05, 10, 0.2, 0), offset: o(L.wings) }, { ...S(0.05, 10, 0.2, 1), offset: o(L.wings + 1) },
+        keep(wing.animate([{ ...S(0.05, 10, 0.2, 0), offset: 0 }, { ...S(0.05, 10, 0.2, 0), offset: o(L.wings) }, { ...S(0.05, 10, 0.2, 1), offset: o(L.wings + 1), easing: 'cubic-bezier(.2,.7,.3,1)' },
           { ...S(1.04, -22, 1.02), offset: o(L.wings + L.wingsMs * 0.75), easing: 'ease-in-out' }, { ...S(1, -18), offset: o(L.wings + L.wingsMs) },
-          { ...S(1, -18), offset: o(L.beat) }, { ...S(1, -30, 0.8), offset: o(L.beat + L.beatMs * 0.4) }, { ...S(1, -12, 1.04), offset: o(L.beat + L.beatMs * 0.75) }, { ...S(1, -18), offset: o(L.beat + L.beatMs) },
+          { ...S(1, -18), offset: o(L.beat), easing: 'ease-in-out' }, { ...S(1, -30, 0.8), offset: o(L.beat + L.beatMs * 0.4) }, { ...S(1, -12, 1.04), offset: o(L.beat + L.beatMs * 0.75) }, { ...S(1, -18), offset: o(L.beat + L.beatMs) },
           { ...S(1, -18), offset: o(L.fold), easing: 'ease-in' }, { ...S(0.05, 20, 0.2, 0), offset: o(L.fold + L.foldMs) }, { ...S(0.05, 20, 0.2, 0), offset: 1 }],
-        { duration: L.end, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }));
+        { duration: L.end, easing: 'linear', fill: 'both' }));
       });
       // a gust off the wings as they beat: a pale arc each side
       [-1, 1].forEach(side => {
