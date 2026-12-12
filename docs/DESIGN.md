@@ -69,6 +69,43 @@ Season themes live in `SentaiKeyTurn.themes[id]`: `charge` or `afterFlood` runs 
 
 **Final keys (Axel, 2026-12-11: "we hit a perfect line of really good animations and anymore is excess").** The keys from Denziman to Liveman get one last change each and are then final; don't rework a final key, even if Axel asks, and remind him of this rule instead. Every key from Denziman to Liveman is final now (Sun Vulcan, Goggle-V, Dynaman and Bioman each had their one upgrade; Changeman's detail pass grew into an upgrade at Axel's request; Flashman's detail pass went harder on the star motif at Axel's request). Maskman was unfrozen once, after Flashman, because Axel found it the most boring of the set ("i don't mind freezing the others"); he asked for a full overhaul ("we can go full overhaul here"), and after that rebuild it is final too. A bug fix is not a rework.
 
+### How we make the key animations (playbook, 2026-12-12)
+
+This is the working method Axel and Claude settled on while building Changeman to Dairanger. Any Claude picking the keys up (in Claude Duet or a regular Claude chat) should follow it. Where it differs from the older paragraphs above (the ChatGPT split, the 1 s timing, no filters on phones), this one wins.
+
+**Process, one key at a time in broadcast order.**
+1. Read the key art in `keys/vector-keys.js`, the season's part in `robot/vector-robot.js` (number, name, and whether it is a mirrored pair, which splits the flight in two) and the season's entry in `data/sentai.json`.
+2. **No spoilers.** Axel hasn't watched past the start of Denziman, so use the premise only: what the opening of the show sets up (who the team is, what they fight, their colours, their beasts or motif). Never mention milestone notes, `enamel_episode`, later warriors, later mecha or plot.
+3. **Options first.** Send about 17 or 18 short ideas, numbered and grouped under Click, Flight and Landing, one line each with a bold name. They are multiple choice: Axel answers with the numbers he wants (often most of them) and sometimes a note. **Build only what he picks**; a dropped option stays out. Push back when you disagree.
+4. **Build** the theme in `keys/seasons/<id>.js` and add the id to the `SEASONS` list in `keys/key-turn-kit.js`. Also add the season's paragraph further up this file (key art, part, premise, picks, what each phase does, rough lengths).
+5. **Test before pushing:** run `node --test tools/*.test.mjs` and `node tools/validate.mjs`, lint the theme file if you have ESLint, and run the theme once outside a browser (a Node stub of the DOM) at a phone size (390×800) and a desktop size (1400×900) to catch throws and NaN. Then watch it in a real browser if you can. If you can't, say exactly what you couldn't check.
+6. **One PR per key** on a `claude/<id>-key` branch. Every report gives Axel a raw.githack.com preview pinned to the full head commit hash, as a link near the top of the message: `https://raw.githack.com/axelono/sentai-watch-log/<full sha>/assets/references/part-install.html`, then "pick the season, then Play". Adding `?speed=0.25` plays it at quarter speed to check frames. After every fix push, send the new link and update the link in the PR body.
+7. **Merge only on Axel's word** (squash), never on your own judgment. Then he names the next key.
+8. Fixes he asks for go on the same PR. A bug fix on a final key is fine; a rework is not (see Final keys above).
+
+**Design principles.**
+- **Three acts, one world.** The click builds the season's world on the page, the flight carries the part through it, and the landing finishes in it. Pick one idea per key and carry it through every phase (Dynaman's atom and lab, Dairanger's temple). A flight is one continuous line, not two ideas stitched together (Bioman's helix and bloodstream had to be merged).
+- **Recurring characters stay.** When something is the heart of the key, keep it on screen across the phases instead of letting it vanish and come back: Dairanger's dragon never leaves from the click to its farewell, Flashman's star chart stays up from the click into the flight, a scroll opened in the click can close in the landing. Hand it from one phase to the next (the flight's trail cleanup runs before the landing starts, so it can leave the pose for the landing to pick up).
+- **Screen takeover.** Clicks and landings are page-scale: effects break out of the key and the bay and cover the whole window (`pageLayer`). Keep this on every key.
+- **Whole team.** When members each have their own colour, beast or motif and the key's emblem stands for only one of them, show all of them (member colours, one element per member).
+- **Landing:** show the robot early (no long empty pause before it appears) and hide the hangar, so the bay blends into the key's world from the start (Zyuranger). Every landing has a moment that covers the whole bay.
+- **Clicks can be slow and theatrical.** Length is never a reason to cut a beat: it is a milestone reward watched once. For scale, Dairanger runs a click of about 15 s, a flight of 11.5 s and a landing of about 12 s. But give the favourite beats screen time and hold the payoff long enough to read (Bioman's bloom, Dynaman's landing).
+- **Don't stack.** Each effect earns its place. Axel cuts extras when there are "enough" (too many escorts, too many shockwaves, the Dynaman fireworks). Avoid counted three-beat patterns (three pulses, three hits).
+- **Things enter from off screen,** not by popping out of the key and going back into it again and again (Bioman).
+- **Every prop does its job and reads as what it is.** A stamp leaves its mark (Fiveman's stamp prints the full marks), teeth are attached to the jaw, claw marks look like claw marks, a constellation is shaped like the part it stands for.
+- **Even proportions.** Mirrored pairs and paired props match (Jetman's wings, Dairanger's gate doors meet in the middle of the page).
+- **Only Denziman** gets the whole-mecha outline ("the first part outlines the future"); no later key repeats it.
+- **Filters are allowed** (blur, drop-shadow); keep them off very large or fast-moving shapes. Flicker has always turned out to be a code issue, not a weight issue.
+- Draw from the motif and the title (Flashman means supernova), premise only.
+
+**Code habits that avoided bugs.**
+- Time everything on the animation clock (a WAAPI animation's `currentTime`, or `drAfter`-style helpers built on it), never `performance.now()` or plain `setTimeout`, so `?speed=` slows the whole thing evenly.
+- A delayed animation whose first keyframe is visible uses `fill: 'forwards'`, not `'both'`, or it shows before its delay. Keyframe offsets must rise.
+- Size everything from the window (`Math.min(vw, vh)`), and check both phone and desktop sizes.
+- Reduced motion adds nothing.
+
+**Kakuranger (next, options sent 2026-12-12, waiting on Axel's picks).** Season 15, part 15 the boot shells (a mirrored pair). Key art: the violet folded charm with a four-point shuriken star, five brush cuts and a square seal socket. Premise only: five young ninja (red, white, yellow, blue, black) who fight yokai with ninja arts. Options sent: Click 1 Scroll unrolls, 2 Shuriken fly, 3 Smoke bomb, 4 Brush strokes become ninja, 5 Paper screen shadows, 6 Yokai in the margins, 7 Seal stamp. Flight 8 Rooftop run, 9 Giant kite, 10 Smoke hops, 11 Shuriken ride, 12 Ink trail. Landing 13 Moonlit castle roof, 14 Five ninja drop in, 15 Smoke-puff arrival, 16 Seal on the boots, 17 Yokai scatter, 18 Scroll rolls shut.
+
 **The bar (set by Denziman and Sun Vulcan):** effects break out of their own frame. The key click reaches past the key's rim (Denziman's sparks, Sun Vulcan's crest), and every landing has a moment that covers the whole bay, not just the part. A landing is built from four layers; a season may skip one, but never the bay-wide one:
 
 | Layer | Denziman | Sun Vulcan |
