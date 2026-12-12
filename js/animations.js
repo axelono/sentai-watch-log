@@ -51,6 +51,37 @@ async function installKey(turn, job, slot) {
     {duration: 480, easing: 'ease-in-out', fill: 'forwards'}).finished;
 }
 
+// While a season-complete moment plays, the page holds still with the workbench and hangar in view. The key's
+// page-wide effects are drawn over the window, so scrolling mid-animation would pull the key away from them and
+// open gaps where a full-window effect no longer covers the page. Wheel, touch and scroll keys are ignored until
+// the landing ends; the page doesn't switch to overflow:hidden, because the scrollbar vanishing on desktop would
+// shift the layout mid-effect.
+function holdScroll(stage) {
+  const box = stage.getBoundingClientRect();
+  if (box.top < 0 || box.bottom > innerHeight) stage.scrollIntoView({block: box.height > innerHeight ? 'start' : 'center', behavior: 'instant'});
+  const x = scrollX, y = scrollY;
+  const stop = event => { if (event.cancelable) event.preventDefault(); };
+  const keys = event => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key) &&
+      !event.target.closest?.('input, textarea, select, [contenteditable]')) event.preventDefault();
+  };
+  const pin = () => { if (scrollX !== x || scrollY !== y) scrollTo(x, y); }; // a scrollbar drag still gets through
+  addEventListener('wheel', stop, {passive: false});
+  addEventListener('touchmove', stop, {passive: false});
+  addEventListener('keydown', keys);
+  addEventListener('scroll', pin);
+  const release = () => {
+    clearTimeout(safety);
+    removeEventListener('wheel', stop);
+    removeEventListener('touchmove', stop);
+    removeEventListener('keydown', keys);
+    removeEventListener('scroll', pin);
+  };
+  // never trap the page: if an animation hangs, give scrolling back after two minutes anyway
+  const safety = setTimeout(release, 120000);
+  return release;
+}
+
 // Returns playInstallations(list, {preview}), which plays the key turn and part install for each season in
 // list. preview: a replay or a ?preview= link, which changes nothing: the rack slot and the robot go back
 // to their real state once the landing ends. hq carries the HQ's state and drawing callbacks.
@@ -61,6 +92,7 @@ export function createInstaller(hq) {
     if (!list.length || rack.inert) return;
     rack.inert = byId('log-next').inert = true;
     byId('panel').hidden = true;
+    const release = holdScroll(byId('stage'));
     try {
       for (const season of list) {
         const slot = slotOf(season);
@@ -104,6 +136,7 @@ export function createInstaller(hq) {
         }
       }
     } finally {
+      release();
       rack.inert = byId('log-next').inert = false;
       byId('assembly').hidden = false;
       scene(installed);
