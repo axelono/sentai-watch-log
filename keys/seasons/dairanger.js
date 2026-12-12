@@ -153,6 +153,37 @@
     while (pts.length <= NB) pts.push(prev);
     return pts;
   }
+  // the point d pixels along a polyline from its first point (its last point beyond its end)
+  function drAlong(poly, d) {
+    for (let i = 1; i < poly.length; i++) {
+      const a = poly[i - 1], b = poly[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (d <= l) { const u = l ? d / l : 0; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; }
+      d -= l;
+    }
+    return poly[poly.length - 1];
+  }
+  // The dragon between phases: it never leaves the screen, so its last pose (window pixels) is held on a page layer of
+  // its own, breathing gently, until the next phase takes it up and draws on from it (or, if none does, it fades)
+  let drBaton = null;
+  function drDropBaton(fade) {
+    const b = drBaton;
+    if (!b) return;
+    drBaton = null; clearTimeout(b.timer);
+    if (fade && b.page.animate) b.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).finished.then(() => b.page.remove(), () => b.page.remove());
+    else b.page.remove();
+  }
+  function drHold(pts, W, extra, ms) {
+    drDropBaton();
+    if (!pts || pts.length < 2 || !pts.every(q => Number.isFinite(q[0]) && Number.isFinite(q[1]))) return;
+    const page = drLayer(null);
+    if (!page) return;
+    const g = pin(svgEl('g', {}, page)), dragon = drDragon(g);
+    dragon.update(pts, W);
+    if (g.animate) g.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(0px, ${px(-W * 0.1)}px)` }], { duration: 650, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+    drBaton = Object.assign({ page, pts, W }, extra || {});
+    drBaton.timer = setTimeout(() => drDropBaton(true), ms);
+  }
+  function drTakeBaton() { const b = drBaton; if (!b) return null; drBaton = null; clearTimeout(b.timer); b.page.remove(); return b; }
   // run fn after ms of animation time (an animation, not a timer, so it keeps step when the preview slows things down)
   function drAfter(parent, ms, fn) {
     const tick = svgEl('g', {}, parent);
@@ -528,6 +559,7 @@
 
   async function dragonClick({ rotor, face, layer }) {
     drDropHeld();
+    drDropBaton();
     const emblem = layer(face, 'emblem');
     if (!emblem) return;
     const C = DRC, E = C.clear + C.clearMs, anims = [];
@@ -549,7 +581,7 @@
     // the giant star across the middle of the screen
     const SX = vw / 2, SY = vh / 2, SR = mn * 0.42, star = drStarPts(SX, SY, SR, SR * 0.46);
     const arrive = i => C.star + i * C.starGap + C.starFly;
-    let held = null, raf = 0;
+    let held = null, raf = 0, lastPts = null, lastW = 0, lastT = 0;
     try {
       // On the key: each silver star lights in its member's colour when it reaches its point of the giant star (a copy
       // over the mark, gone by the end, so nothing snaps as it locks in).
@@ -559,8 +591,9 @@
         keep(dot.animate([{ opacity: 0 }, { opacity: 0, offset: o(lit) }, { opacity: 1, offset: o(lit + 120) }, { opacity: 1, offset: o(C.clear) }, { opacity: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
         [mark, dot].forEach(n => { at(n, mx, my); keep(n.animate([{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(0.4) rotate(-200deg)', offset: 0.35 }, { transform: 'scale(1.6) rotate(-360deg)', offset: 0.7 }, { transform: 'scale(1) rotate(-360deg)' }], { duration: 900, delay: C.star + i * C.starGap, easing: 'ease-out' })); });
       });
-      // the dragon leaves the key (its emblem fades to a ghost) and comes home at the end
-      keep(emblem.animate([{ opacity: 1 }, { opacity: 1, offset: o(C.dragon - 150) }, { opacity: 0.18, offset: o(C.dragon + 400) }, { opacity: 0.18, offset: o(C.home - 250) }, { opacity: 1, offset: o(C.home + 150) }, { opacity: 1 }],
+      // the dragon leaves the key (its emblem fades to a ghost); it stays out for the flight and the landing, so the
+      // emblem only comes back as the click clears
+      keep(emblem.animate([{ opacity: 1 }, { opacity: 1, offset: o(C.dragon - 150) }, { opacity: 0.18, offset: o(C.dragon + 400) }, { opacity: 0.18, offset: o(C.clear) }, { opacity: 1 }],
         { duration: E, easing: 'linear', fill: 'both' }));
       // 1. the key fills with ki: a gold glow swells round the seal and the star's outline burns gold
       const frame = layer(face, 'frame'), frameD = frame && frame.getAttribute && frame.getAttribute('d');
@@ -596,8 +629,9 @@
           drLift(found.bay, found.robot);
           if (found.bay.animate) found.bay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
         });
-        const fdefs = svgEl('defs', {}, front), fg = svgEl('g', {}, front);
-        const lowFx = svgEl('g', {}, fg), gongG = svgEl('g', {}, fg), starG = svgEl('g', {}, fg), dragonG = svgEl('g', {}, fg), pearlG = svgEl('g', {}, fg), topFx = svgEl('g', {}, fg);
+        // the dragon on a group of its own between the rest, as everything else clears for the flight and it stays
+        const fdefs = svgEl('defs', {}, front), fg = svgEl('g', {}, front), dragonG = svgEl('g', {}, front), fgTop = svgEl('g', {}, front);
+        const lowFx = svgEl('g', {}, fg), gongG = svgEl('g', {}, fg), starG = svgEl('g', {}, fg), pearlG = svgEl('g', {}, fgTop), topFx = svgEl('g', {}, fgTop);
 
         // 1. ki: motes of golden light spiral in from beyond the edges of the screen and pour into the key, with
         //    streams of ki drawn along the same spirals
@@ -633,7 +667,7 @@
           keep(d.animate([{ transform: base + swing(0.1, -12 * s) }, { transform: base + swing(0.1, -12 * s), offset: o(C.shut), easing: 'cubic-bezier(.6,0,1,.7)' }, { transform: base + swing(1, 0), offset: o(C.shut + C.shutMs) }, { transform: base + swing(1, 0), offset: o(C.open), easing: 'cubic-bezier(.3,0,.3,1)' },
             { transform: base + swing(0.08, -14 * s), offset: o(C.open + C.openMs) }, { transform: base + swing(0.08, -14 * s) }], { duration: E, easing: 'linear', fill: 'both' }));
         });
-        drShake([pg.back, fg], C.shut + C.shutMs, 420, 7 * sc, keep, 8);
+        drShake([pg.back, fg, fgTop], C.shut + C.shutMs, 420, 7 * sc, keep, 8);
         // light floods through the gap as the doors open
         const gap = svgEl('rect', { x: px(gate.seam - 4), y: 0, width: 8, height: vh, fill: '#fff2c8', opacity: 0 }, lowFx);
         pin(gap); gap.style.transformOrigin = `${px(gate.seam)}px ${px(vh / 2)}px`; gap.style.transformBox = 'view-box';
@@ -720,18 +754,20 @@
           const u = 1 - Math.pow(1 - clamp((t - C.chaseEnd) / (C.catch - C.chaseEnd), 0, 1), 2);
           return [star[0][0] + (SX - star[0][0]) * u, star[0][1] + (SY - star[0][1]) * u];
         };
+        const KV = [SX - kx, SY - ky], KL = Math.hypot(KV[0], KV[1]) || 1, KA = 1.6 * Math.PI, KW = Math.PI * 2 / 2600;
+        const KR = Math.min(clamp(mn * 0.13, 40, 120), KL * 0.8) / KL;
+        const orbitKey = (a, r) => [kx + (KV[0] * Math.cos(a) - KV[1] * Math.sin(a)) * r, ky + (KV[0] * Math.sin(a) + KV[1] * Math.cos(a)) * r];
         const headAt = t => {
           if (t <= C.dragon) return [kx, ky];
           if (t < C.dragon + 800) { const u = ease((t - C.dragon) / 800), p = pearlAt(t - LAG); return [kx + (p[0] - kx) * u, ky + (p[1] - ky) * u]; }
           if (t < C.catch - 650) return pearlAt(t - LAG);
           if (t < C.catch) { const lag = LAG * (1 - ease((t - C.catch + 650) / 650)); return pearlAt(t - lag); }
-          if (t < C.home) {
-            const u = ease((t - C.catch) / (C.home - C.catch)), vx0 = SX - kx, vy0 = SY - ky, a = u * 1.6 * Math.PI, r = 1 - u;
-            return [kx + (vx0 * Math.cos(a) - vy0 * Math.sin(a)) * r, ky + (vx0 * Math.sin(a) + vy0 * Math.cos(a)) * r];
-          }
-          return [kx, ky];
+          // it spirals in to the key with the pearl, drops it into the socket and circles the key, waiting
+          if (t < C.home) { const u = ease((t - C.catch) / (C.home - C.catch)); return orbitKey(u * KA, 1 - u * (1 - KR)); }
+          const s = t - C.home;
+          return orbitKey(KA + KW * (s - 300 * (1 - Math.exp(-s / 300))), KR);
         };
-        const sizeAt = t => t < C.dragon + 800 ? 0.3 + 0.7 * ease((t - C.dragon) / 800) : t < C.catch ? 1 : 1 - 0.7 * ease((t - C.catch) / (C.home - C.catch));
+        const sizeAt = t => t < C.dragon + 800 ? 0.3 + 0.7 * ease((t - C.dragon) / 800) : t < C.catch ? 1 : 1 - 0.15 * ease((t - C.catch) / (C.home - C.catch));
         // the catch: a flash, rings and a jolt when the jaws close on the pearl; a flash at the key when it is home
         [[C.catch, SX, SY, 1.6], [C.home, kx, ky, 1]].forEach(([t, x, y, s], k) => {
           const fl = pin(svgEl('circle', { r: 100, fill: drGlow(fdefs, '#fff0c0'), opacity: 0 }, topFx));
@@ -745,12 +781,14 @@
         const frame1 = () => {
           if (!overlay.isConnected) return;
           const t = +clock.currentTime || 0;
-          if (t >= C.dragon - 1 && t < C.clear + C.clearMs) {
+          if (t >= C.dragon - 1) {
             const k = sizeAt(t);
-            dragon.update(drBodyPts(headAt, t, NB, DW * k * 0.42), DW * k);
+            lastPts = drBodyPts(headAt, t, NB, DW * k * 0.42); lastW = DW * k; lastT = t;
+            dragon.update(lastPts, lastW);
           } else dragon.update([], 0);
           let p;
           if (t < C.rise || t > C.home + 50) p = null;
+          else if (t >= C.home - 300) { const u = ease((t - C.home + 300) / 350); p = [dragon.jaw.x + (kx - dragon.jaw.x) * u, dragon.jaw.y + (ky - dragon.jaw.y) * u]; }
           else if (t >= C.catch) p = [dragon.jaw.x, dragon.jaw.y];
           else p = pearlAt(t);
           if (p) { pearl.g.removeAttribute('opacity'); pearl.g.setAttribute('transform', `translate(${px(p[0])} ${px(p[1])}) scale(${(t >= C.catch ? sizeAt(t) : 1).toFixed(3)})`); } else pearl.g.setAttribute('opacity', '0');
@@ -758,13 +796,15 @@
         };
         raf = requestAnimationFrame(frame1);
 
-        // 7. everything but the sea of clouds clears for the flight
-        keep(fg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: C.clearMs, delay: C.clear, easing: 'ease-in', fill: 'forwards' }));
+        // 7. everything but the sea of clouds and the dragon clears for the flight
+        [fg, fgTop].forEach(n => keep(n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: C.clearMs, delay: C.clear, easing: 'ease-in', fill: 'forwards' })));
         held = { pg, vw, vh, W, gate };
       }
       await Promise.all(anims.filter(a => a.playState !== 'idle').map(a => a.finished.catch(() => {})));
     } finally {
       cancelAnimationFrame(raf);
+      // the dragon stays on the screen, circling the key, until the flight takes it up
+      if (held && lastPts && lastT >= C.clear) drHold(lastPts, lastW, {}, 15000);
       [emblem, ...marks].filter(Boolean).forEach(n => n.getAnimations && n.getAnimations().forEach(a => a.cancel()));
       overlay.remove();
       if (front) front.remove();
@@ -846,7 +886,7 @@
     const samples = pts.map((p, i) => ({ x: p.x, y: p.y, t: cum[i] / T }));
     const route = pts.slice(1, -1).map(p => ({ x: p.x, y: p.y, w: p.w }));
     const i0 = map[s0], i1 = map[s1];
-    return { stage, r, route, samples, L, star: [samples[i0].t, samples[i1].t], starD: drLine(pts.slice(i0, i1 + 1).map(p => [p.x, p.y])) };
+    return { stage, r, route, samples, L, R, slot: { x: slot.x, y: slot.y }, star: [samples[i0].t, samples[i1].t], starD: drLine(pts.slice(i0, i1 + 1).map(p => [p.x, p.y])) };
   }
   function drPlanAt(plan, f) {
     const S = plan.samples;
@@ -855,16 +895,27 @@
     const a = S[lo], b = S[hi], u = clamp((f - a.t) / ((b.t - a.t) || 1), 0, 1);
     return [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u];
   }
-  // where the dragon is at u along the plan: before the start it comes up from below; past U1 it leaves the path and
-  // climbs away into the sky, so the plates go on down into the bay alone
+  // where the dragon is at u along the plan: before the start it comes from where the click left it (plan.pre: the
+  // path's start, then the held dragon from its head back), or else up from below; past the let-go it leaves the path
+  // and circles above the bay (plan.orb), so the plates go on down into the bay alone and the dragon waits there
   const DR_LET_GO = 0.9;
-  function drRide(plan, u) {
-    if (u < 0) { const p = drPlanAt(plan, 0); return [p[0], p[1] - u * plan.L]; }
-    if (u <= DR_LET_GO) return drPlanAt(plan, u);
+  function drOrbit(plan) {
+    if (plan.orb) return plan.orb;
     const p = drPlanAt(plan, DR_LET_GO), q = drPlanAt(plan, DR_LET_GO - 0.01), l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
-    const hx = (p[0] - q[0]) / l, hy = (p[1] - q[1]) / l, s = clamp((u - DR_LET_GO) * plan.L / (plan.L * 0.45), 0, 1.4), v = 1 - s;
-    const c = [p[0] + hx * plan.L * 0.12, p[1] + hy * plan.L * 0.12], e = [p[0] + hx * plan.L * 0.06, p[1] - plan.L * 0.45];
-    return [v * v * p[0] + 2 * v * s * c[0] + s * s * e[0], v * v * p[1] + 2 * v * s * c[1] + s * s * e[1]];
+    const hx = (p[0] - q[0]) / l, hy = (p[1] - q[1]) / l, R = plan.R || 120, x = plan.slot.x, y = plan.slot.y - R * 0.85, r = R * 0.32;
+    const a0 = Math.atan2(p[1] - y, p[0] - x), dir = hx * -Math.sin(a0) + hy * Math.cos(a0) < 0 ? -1 : 1;
+    plan.orb = { p, hx, hy, x, y, r, a0, dir };
+    return plan.orb;
+  }
+  function drRide(plan, u) {
+    if (u < 0) {
+      if (plan.pre) return drAlong(plan.pre, -u * plan.L);
+      const p = drPlanAt(plan, 0); return [p[0], p[1] - u * plan.L];
+    }
+    if (u <= DR_LET_GO || !plan.slot) return drPlanAt(plan, u);
+    const o = drOrbit(plan), s = (u - DR_LET_GO) * plan.L, a = o.a0 + o.dir * s / o.r, b = ease(clamp(s / (plan.L * 0.05), 0, 1));
+    const lx = o.p[0] + o.hx * s, ly = o.p[1] + o.hy * s, cx = o.x + Math.cos(a) * o.r, cy = o.y + Math.sin(a) * o.r;
+    return [lx + (cx - lx) * b, ly + (cy - ly) * b];
   }
   function drDropFly(fly) { if (!fly) return; clearTimeout(fly.timer); fly.page.remove(); }
 
@@ -936,6 +987,15 @@
     }
     const dragonG = svgEl('g', {}, group), ribbonG = svgEl('g', { opacity: 0.88 }, group), sparkG = svgEl('g', {}, group);
     const dragon = drDragon(dragonG), DW = clamp(Math.min(vw, vh) * 0.045, 13, 38), NB = 44;
+    // the dragon the click left circling the key: it swoops from there to the plates and takes them up
+    const baton = drTakeBaton(), sr = stage && stage.getBoundingClientRect ? stage.getBoundingClientRect() : { left: 0, top: 0 };
+    let c0 = 0, W0 = DW, lastPts = null, lastW = DW, handed = false;
+    if (plan && baton) {
+      const bp = baton.pts.map(([x, y]) => [x - sr.left, y - sr.top]), s0 = drPlanAt(plan, 0);
+      plan.pre = [s0].concat(bp);
+      c0 = Math.hypot(bp[0][0] - s0[0], bp[0][1] - s0[1]) / (plan.L || 1);
+      W0 = baton.W;
+    }
     const ribbons = DR_TEAM.map(c => svgEl('path', { fill: c, stroke: 'none' }, ribbonG)), hist = [], RW = 4.6 * sc;
     function centre(pc) {
       const cs = typeof getComputedStyle === 'function' ? getComputedStyle(pc) : null, mt = cs && cs.transform;
@@ -968,9 +1028,11 @@
       if (!alive) return;
       const now = performance.now(), f = (+clock.currentTime || 0) / duration;
       // the dragon: its head a little ahead of the plates on the path, its body back along it under them
-      if (plan) {
-        dragon.update(drBodyPts(u => drRide(plan, u), f + DW * 4 / plan.L, NB, DW * 0.42, 0.5, 0.0003), DW);
-        dragonG.setAttribute('opacity', px(clamp(f / 0.04, 0, 1)));
+      if (plan && !handed) {
+        const lead = DW * 4 / plan.L, k = baton ? ease(clamp(f / 0.08, 0, 1)) : 1, w = W0 + (DW - W0) * k;
+        lastPts = drBodyPts(u => drRide(plan, u), f + (baton ? -c0 + (c0 + lead) * k : lead), NB, w * 0.42, 0.5, 0.0003); lastW = w;
+        dragon.update(lastPts, w);
+        dragonG.setAttribute('opacity', baton ? '1' : px(clamp(f / 0.04, 0, 1)));
         const prog = clamp((f - plan.star[0]) / (plan.star[1] - plan.star[0]), 0, 1);
         starLine.forEach(l => l.setAttribute('stroke-dashoffset', (1 - prog).toFixed(4)));
       }
@@ -998,6 +1060,12 @@
     })();
     return () => {
       ending = performance.now();
+      // the dragon, circling above the bay, is held on the page for the landing to take up
+      if (plan && lastPts && plan.slot) {
+        handed = true; dragonG.remove();
+        const o = drOrbit(plan), s2 = stage && stage.getBoundingClientRect ? stage.getBoundingClientRect() : { left: 0, top: 0 };
+        drHold(lastPts.map(([x, y]) => [x + s2.left, y + s2.top]), lastW, { orbit: { x: o.x + s2.left, y: o.y + s2.top, r: o.r, dir: o.dir }, speed: plan.L / duration }, 2500);
+      }
       scroll.forEach(a => { try { a.finish(); } catch (e) { /* gone */ } });
       // the flight overlay hides at contact, so the star, the ribbons and the climbing dragon fade on a layer of their own
       const layer = svgEl('svg', { 'aria-hidden': 'true' });
@@ -1112,7 +1180,9 @@
     });
     if (part) drAfter(layer, L.lock + 380, () => { part.style.visibility = ''; });
 
-    // the page: the courtyard, the star through the points, the beasts, the silver stars and the dragon
+    // the page: the courtyard, the star through the points, the beasts, the silver stars and the dragon (circling
+    // above the bay since the flight)
+    const baton = drTakeBaton();
     const fly = drLand;
     if (fly) { clearTimeout(fly.timer); drLand = null; }
     const backPage = m ? drLayer(4) : null, front = m ? drLayer(null) : null;
@@ -1217,7 +1287,14 @@
       const [p0x, p0y] = P[0], rc = clamp(mn * 0.07, 24, 70), from = [p0x - vw * 0.55, -vh * 0.35], ctl = [p0x + vw * 0.25, p0y - vh * 0.05];
       const ERx = clamp(rw * 0.62, 60, vw * 0.5 - 16), ERy = clamp(rh * 0.5, 60, vh * 0.5 - 16), coilAt = t => { const th = (t - L.coil) / 1300 * Math.PI * 2; return [p0x + Math.cos(th) * rc, p0y - 14 * bs + Math.sin(th) * rc * 0.55]; };
       const ringAt = t => { const a = -Math.PI / 2 + clamp((t - L.farewell) / (L.circleEnd - L.farewell), 0, 1) * Math.PI * 2; return [rcx + Math.cos(a) * ERx, rcy + Math.sin(a) * ERy]; };
+      // from the flight: it goes on circling above the robot as the courtyard builds, then settles into its coil
+      const bt = baton && baton.orbit && baton.pts && baton.pts.length > 1 ? baton : null, bo = bt ? bt.orbit : null;
+      const aH = bt ? Math.atan2(bt.pts[0][1] - bo.y, bt.pts[0][0] - bo.x) : 0, om = bt ? bo.dir * bt.speed / bo.r : 0, T0 = L.coil - 1200;
+      const orbitAt = t => [bo.x + Math.cos(aH + om * t) * bo.r, bo.y + Math.sin(aH + om * t) * bo.r];
       const headAt = t => {
+        if (bt && t < 0) return drAlong(bt.pts, -t * bt.speed);
+        if (bt && t < T0) return orbitAt(t);
+        if (bt && t < L.coil) { const b = ease((t - T0) / 1200), q = orbitAt(t), c = coilAt(t); return [q[0] + (c[0] - q[0]) * b, q[1] + (c[1] - q[1]) * b]; }
         if (t < L.dragonIn) { const d = L.dragonIn - t; return [from[0] - d * 0.25, from[1] - d * 0.15]; }
         if (t < L.coil) { const u = ease((t - L.dragonIn) / (L.coil - L.dragonIn)), v = 1 - u, e = coilAt(L.coil); return [v * v * from[0] + 2 * v * u * ctl[0] + u * u * e[0], v * v * from[1] + 2 * v * u * ctl[1] + u * u * e[1]]; }
         if (t < L.farewell) return coilAt(t);
@@ -1230,8 +1307,9 @@
       const frame = () => {
         if (!layer.isConnected) return;
         const t = +clock.currentTime || 0;
-        if (t > L.dragonIn - 100) {
-          dragon.update(drBodyPts(headAt, t, NB, DW * 0.42), DW * widthAt(t));
+        if (bt ? t >= 0 : t > L.dragonIn - 100) {
+          const w = (bt ? bt.W + (DW - bt.W) * ease(t / 800) : DW) * widthAt(t);
+          dragon.update(drBodyPts(headAt, t, NB, w * 0.42), w);
         } else dragon.update([], 0);
         if (clock.playState !== 'finished') raf = requestAnimationFrame(frame);
       };
