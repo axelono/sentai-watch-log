@@ -617,7 +617,6 @@
     const p = 'k' + (++uid) + '-';
     const after = state === 'after';
     const empty = state === 'empty';
-    const acc = after ? d.accent : null;
     const bare = d.bare || BARE;
     const cx = 120, cy = 132;
     const marksY = d.marksY ?? 196, socketY = d.socketY ?? 226;
