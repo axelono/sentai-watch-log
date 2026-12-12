@@ -1815,7 +1815,7 @@
     const s = gvClamp(W * 0.045, 10, 20);
     return { pts, mark, start, slot, anchor, r, clubs, hoop, ball, lc, loopR, s, dir, W };
   }
-  async function gvLaunchCue({ stage, start, slot }) {
+  async function gvLaunchCue({ robot, bbox, stage, start, slot }) {
     gvRelay = null;
     if (typeof document === 'undefined' || !stage || !start || !slot) return;
     const sr = stage.getBoundingClientRect();
@@ -1836,7 +1836,17 @@
     [[0, '#fff3c4', 1], [0.4, '#ff9a3c', 0.9], [1, '#7a1d0b', 0]].forEach(([o, c, a]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, pitG));
     const anims = [], keep = a => (anims.push(a), a);
     // the launch pad, under the workpiece
-    const px = start.x, py = start.y + 30, pw = gvClamp(geo.W * 0.3, 70, 130);
+    // the pad sits under the workpiece's feet: its height on the bench, worked out the way the install fits it
+    let foot = 30;
+    try {
+      const tray = document.getElementById && document.getElementById('tray'), m = robot && robot.getScreenCTM && robot.getScreenCTM();
+      if (tray && m && bbox) {
+        const tb = tray.getBoundingClientRect(), sc = Math.hypot(m.a, m.b) || 1;
+        const fit = Math.min(1, 0.86 * tb.width / (bbox.width * sc), 0.8 * tb.height / (bbox.height * sc));
+        if (fit > 0) foot = 14 + bbox.height * sc * fit / 2 + 4;
+      }
+    } catch (e) { /* keep the default */ }
+    const px = start.x, py = start.y + foot, pw = gvClamp(geo.W * 0.3, 70, 130);
     const pad = svgEl('g', {}, back);
     gvRelay.pad = pad;
     const frame = svgEl('rect', { x: px - pw / 2 - 6, y: py - 8, width: pw + 12, height: 16, rx: 2, fill: `url(#${uid}-hz)`, opacity: 0 }, pad);
@@ -2046,7 +2056,7 @@
     fade(svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#050813' }, room), 0, T.dim, 0.62);
     // the monuments along the foot of the back wall
     const base = vb.y + vb.height * 0.9;
-    const xs = [0.11, 0.29, 0.5, 0.71, 0.89], hs = [0.24, 0.28, 0.32, 0.25, 0.29];
+    const xs = [0.1, 0.28, 0.5, 0.72, 0.9], hs = [0.14, 0.16, 0.17, 0.14, 0.16];
     GV_TEAM.forEach((m, i) => {
       const x = vb.x + vb.width * xs[i], h = vb.height * hs[i], d = gvMonument(m.civ, x, base, h), t = T.mons + i * T.wave;
       const g = svgEl('g', {}, room);
@@ -2080,11 +2090,11 @@
     ropeG.style.transformBox = 'view-box'; ropeG.style.transformOrigin = `${cx}px ${rY}px`;
     const ropeFrames = [];
     for (let k = 0; k <= 20; k++) {
-      const u = k / 20, turns = 2.5;
+      const u = k / 20, turns = 3;
       ropeFrames.push({ transform: `scale(1, ${Math.cos(u * turns * Math.PI * 2).toFixed(3)})`, opacity: u < 0.04 ? 0 : 1, offset: u });
     }
-    // the rope ends on a held arc over the head (cos of 2.5 turns ends at -1, the arc above)
-    ropeFrames[ropeFrames.length - 1] = { transform: 'scale(1, -0.55)', opacity: 1, offset: 1 };
+    // the rope ends held up in an arc over the head
+    ropeFrames[ropeFrames.length - 1] = { transform: 'scale(1, 0.85)', opacity: 1, offset: 1 };
     ropeFrames[0].opacity = 0;
     keep(ropeG.animate(ropeFrames, runOpts({ easing: 'linear' })));
     // hoop: spins down the legs and back up to the hip
@@ -2093,7 +2103,7 @@
     svgEl('ellipse', { cx: 0, cy: 0, rx: w * 0.95, ry: 10, stroke: '#ffffff', 'stroke-width': 1.4, 'stroke-dasharray': '10 14' }, hoopG);
     const hoopFrames = [];
     for (let k = 0; k <= 16; k++) {
-      const u = k / 16, y = legY - 40 + Math.sin(u * Math.PI * 1.5) * -1 * 0 + (footY - 30 - (legY - 40)) * Math.sin(u * Math.PI) ;
+      const u = k / 16, y = legY - 40 + (footY - 30 - (legY - 40)) * Math.sin(u * Math.PI);
       hoopFrames.push({ transform: `translate(${cx}px, ${y.toFixed(1)}px) rotate(${(Math.sin(u * Math.PI * 4) * 8).toFixed(1)}deg)`, opacity: u < 0.05 ? 0 : 1, offset: u });
     }
     hoopFrames[0].opacity = 0;
@@ -2127,7 +2137,7 @@
     keep(rib.animate([{ strokeDashoffset: 0.35, opacity: 0 }, { strokeDashoffset: 0.3, opacity: 1, offset: 0.05 }, { strokeDashoffset: -0.62, opacity: 1 }], runOpts({ easing: 'ease-in-out' })));
     const stick = placed('ribbon', GV_TEAM[4], 0.9);
     keep(stick.animate([{ transform: `translate(${cx + w + 30}px, ${footY}px)`, opacity: 0 }, { transform: `translate(${cx + w + 30}px, ${footY - 20}px)`, opacity: 1, offset: 0.08 },
-      { transform: `translate(${cx + w * 0.8}px, ${headY + 12}px) rotate(20deg)`, opacity: 1 }], runOpts({ easing: 'ease-in-out' })));
+      { transform: `translate(${cx + w + 24}px, ${headY + 110}px) rotate(20deg)`, opacity: 1 }], runOpts({ easing: 'ease-in-out' })));
 
     // the freeze: a white flash, everything holds the pose, the spotlights swing in
     const flash = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#ffffff' }, room);
