@@ -139,9 +139,9 @@
   // The dragon's body: NB + 1 points spaced seg apart along where the head has been, walking back in time from t
   // (so the dragon keeps its length however fast it goes); when the head has been still, the rest of the points wait
   // where it was a few seconds ago, bunched up
-  function drBodyPts(headAt, t, NB, seg, back = 4000) {
+  function drBodyPts(headAt, t, NB, seg, back = 4000, dt0 = 6) {
     const pts = [headAt(t)];
-    let prev = pts[0], dt = 6, tt = t, acc = 0;
+    let prev = pts[0], dt = dt0, tt = t, acc = 0;
     while (pts.length <= NB && t - tt < back) {
       tt -= dt;
       const q = headAt(tt), d = Math.hypot(q[0] - prev[0], q[1] - prev[1]);
@@ -934,8 +934,8 @@
       [['#b0702a', 8, 0.45], [DR_GOLD, 3.2, 1]].forEach(([col, w, op]) => starLine.push(svgEl('path', { d: plan.starD, fill: 'none', stroke: col, 'stroke-width': px(w * sc), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: op, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, group)));
     }
     const dragonG = svgEl('g', {}, group), ribbonG = svgEl('g', { opacity: 0.88 }, group), sparkG = svgEl('g', {}, group);
-    const dragon = drDragon(dragonG), DW = clamp(Math.min(vw, vh) * 0.045, 13, 38), NB = 44, DH = 0.055, DK = 0.0055;
-    const ribbons = DR_TEAM.map(c => svgEl('path', { fill: c, stroke: 'none' }, ribbonG)), hist = [], RW = 3.4 * sc;
+    const dragon = drDragon(dragonG), DW = clamp(Math.min(vw, vh) * 0.045, 13, 38), NB = 44;
+    const ribbons = DR_TEAM.map(c => svgEl('path', { fill: c, stroke: 'none' }, ribbonG)), hist = [], RW = 4.6 * sc;
     function centre(pc) {
       const cs = typeof getComputedStyle === 'function' ? getComputedStyle(pc) : null, mt = cs && cs.transform;
       const mm = mt && /matrix\(([^)]+)\)/.exec(mt), org = (pc.style.transformOrigin || '').match(/-?\d*\.?\d+/g);
@@ -968,9 +968,7 @@
       const now = performance.now(), f = (+clock.currentTime || 0) / duration;
       // the dragon: its head a little ahead of the plates on the path, its body back along it under them
       if (plan) {
-        const pts = [];
-        for (let n = 0; n <= NB; n++) pts.push(drRide(plan, f + DH - n * DK));
-        dragon.update(pts, DW);
+        dragon.update(drBodyPts(u => drRide(plan, u), f + DW * 4 / plan.L, NB, DW * 0.42, 0.5, 0.0003), DW);
         dragonG.setAttribute('opacity', px(clamp(f / 0.04, 0, 1)));
         const prog = clamp((f - plan.star[0]) / (plan.star[1] - plan.star[0]), 0, 1);
         starLine.forEach(l => l.setAttribute('stroke-dashoffset', (1 - prog).toFixed(4)));
@@ -1073,7 +1071,7 @@
       const pw = clamp(vw * 0.034, 16, 44), sp = clamp(vw * 0.17, 100, 280), pf = drLinear(defs, [[0, '#7a1010'], [0.35, '#d23a2c'], [1, '#6a0c0c']], 0, 0, 1, 0);
       const pillars = [];
       [-1, 1].forEach(dir => {
-        for (let x = rcx + dir * Math.max(rw * 0.6, pw * 2); x > -pw * 2 && x < vw + pw * 2; x += dir * sp) {
+        for (let x = rcx + dir * Math.max(rw * 0.85, pw * 2); x > -pw * 2 && x < vw + pw * 2; x += dir * sp) {
           const p = svgEl('g', {}, court);
           svgEl('rect', { x: px(x - pw / 2), y: px(roofH - 4), width: px(pw), height: px(Gf - roofH + 4), fill: pf, stroke: '#3a0606', 'stroke-width': 1.5 }, p);
           svgEl('rect', { x: px(x - pw * 0.8), y: px(Gf - pw * 0.5), width: px(pw * 1.6), height: px(pw * 0.5), fill: '#e8b24a', stroke: '#7a4c0c', 'stroke-width': 1 }, p);
@@ -1146,10 +1144,12 @@
 
       // the points of the star round the robot: the dragon at the top, then the lion, the pegasus, the kirin and the
       // phoenix clockwise; kept on the screen
-      const Rx = clamp(rw * 0.72, 90, vw * 0.5 - 30), Ry = clamp(rh * 0.56, 90, vh * 0.5 - 20), bs = clamp(rh / 620, 0.45, 1.3);
-      const P = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-90 + 72 * k); return [clamp(rcx + Math.cos(a) * Rx, 55 * bs + 10, vw - 55 * bs - 10), clamp(rcy + Math.sin(a) * Ry, 70 * bs + 20, vh - 24)]; });
+      const bs = clamp(mn / 520, 0.6, 1.4), Rx = Math.max(60, Math.min(vw * 0.44 - 40 * bs, Math.max(rw * 1.05, 130))), Ry = clamp(rh * 0.62, 100, vh * 0.42);
+      // the star's centre: the robot's, moved in from the edge of the screen just enough for the beasts to fit
+      const scx = clamp(rcx, Rx + 50 * bs, vw - Rx - 50 * bs), scy = rcy;
+      const P = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-90 + 72 * k); return [clamp(scx + Math.cos(a) * Rx, 55 * bs + 10, vw - 55 * bs - 10), clamp(rcy + Math.sin(a) * Ry, 70 * bs + 20, vh - 24)]; });
       // the gold star through the points, on the page behind the robot
-      const inner = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-54 + 72 * k); return [rcx + Math.cos(a) * Rx * 0.42, rcy + Math.sin(a) * Ry * 0.42]; });
+      const inner = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-54 + 72 * k); return [scx + Math.cos(a) * Rx * 0.42, scy + Math.sin(a) * Ry * 0.42]; });
       const starPts = [];
       P.forEach((p, k) => { starPts.push([p[0], p[1] - 10 * bs], inner[k]); });
       const starD = drPoly(starPts);
