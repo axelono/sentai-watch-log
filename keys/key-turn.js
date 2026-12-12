@@ -8651,18 +8651,24 @@
     seam.style.transformBox = 'view-box'; seam.style.transformOrigin = `${colX}px ${floorY}px`;
     anims.push(seam.animate([{ transform: 'scaleX(0)', opacity: .9 }, { transform: 'scaleX(1)', opacity: .7, offset: .55 }, { transform: 'scaleX(1)', opacity: 0 }],
       { duration: 1400, delay: EC_LOCK + ROOT, easing: 'ease-out', fill: 'forwards' }));
-    ecFloorAndPillars(back, bay, vb, roots, anims, unit, colX, ROOT);
+    roots.crowns = ecFloorAndPillars(back, bay, vb, roots, anims, unit, colX, ROOT);
     return roots;
   }
   function rcxOf(vb) { return vb.x + vb.width / 2; }
   // Upgrade (Axel, 2026-12-12, "floor splits open" + "rock pillars rise"): where the roots reach the floor, cracks in
   // the five colours run out across the whole hangar floor to the walls with light pouring up out of them; then out of
   // the floor five pillars of rock heave up round the robot, one per beast, each crowned with its shard of light.
-  // They hold while the shards go home, then sink back as the cracks close.
+  // Then each shard leaves from its crown for home (Axel, 2026-12-12, "shards leave from the crowns"), the dragon's
+  // last, and each pillar sinks back behind its shard; the cracks close after the last one. Axel, same night:
+  // "make the pillars bigger and have the cracks take over more of the screen", so the pillars are taller and wider
+  // and the cracks also climb the back wall, branching, nearly to the ceiling.
   function ecFloorAndPillars(back, bay, vb, roots, anims, unit, colX, ROOT) {
     const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
     const core = k => k === 1 ? '#e8ecf4' : EC_TEAM[k];
-    const reach = EC_LOCK + ROOT, close = reach + 5900;
+    const reach = EC_LOCK + ROOT;
+    const depOrder = [4, 2, 3, 0, 1], DEPART = reach + 2900, DGAP = 260;     // outer pillars first, the dragon's last
+    const departOf = k => DEPART + depOrder[k] * DGAP, close = DEPART + 4 * DGAP + 1300;
+    const crowns = [], edges = [];
     const dirs = [-1, 1, -1, 1, 1], depth = [498, 501, 549, 553, 526];
     let fseed = 23;
     const frnd = () => (fseed = (fseed * 16807) % 2147483647) / 2147483647;
@@ -8693,15 +8699,43 @@
         for (let z = 0; z <= 10; z++) fl.push({ offset: z / 10, opacity: z === 0 || z === 10 ? 0 : +(0.4 + ((z * 37 + m * 11) % 10) / 40).toFixed(2), transform: `scaleY(${z === 0 ? 0.05 : z < 2 ? 1.1 : 1 - ((z * 17) % 10) / 60})` });
         anims.push(shaft.animate(fl, { duration: close + 500 - t0, delay: t0, easing: 'ease-out', fill: 'forwards' }));
       });
+      edges.push({ k, x: tx, y: ty, side: dirs[k], t: at + 650 });
+      // and the cracks climb the back wall, branching; the second runs right up to the ceiling and out of the bay
+      [.3, .72].forEach((f, m) => {
+        const q = pts[Math.round(f * n)], topY = m ? vb.y + 2 : vb.y + 90 + frnd() * 90, steps = 10;
+        const wall = [[q[0], q[1] - 4]];
+        for (let i = 1; i <= steps; i++) {
+          const u = i / steps, prev = wall[i - 1];
+          wall.push([prev[0] + (i % 2 ? 1 : -1) * (5 + frnd() * 9) + dirs[k] * 3, q[1] - 4 + (topY - q[1] + 4) * u]);
+        }
+        const t0 = at + 650 * Math.pow(f, .6) + 60, dur = 900;
+        const lines = [wall];
+        [3, 6].forEach((b, bi) => {                               // two branches off it
+          const o = wall[b], side = (b + k + m) % 2 ? 1 : -1, br = [o];
+          for (let i = 1; i <= 4; i++) br.push([o[0] + side * i * (9 + frnd() * 5), o[1] - i * (7 + frnd() * 6)]);
+          lines.push(br);
+        });
+        lines.forEach((ln, li) => {
+          const dd = 'M' + ln.map(v => v[0].toFixed(1) + ' ' + v[1].toFixed(1)).join(' L');
+          const t = li ? t0 + dur * ([3, 6][li - 1] / steps) : t0, du = li ? 380 : dur;
+          [[li ? 5 : 7, .75, 3], [li ? 1.4 : 2, 1, 0]].forEach(([w, o, bl]) => {
+            const cr = svgEl('path', { d: dd, stroke: bl ? glow(k) : core(k), 'stroke-width': w * unit, 'stroke-linejoin': 'round', opacity: 0, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, back);
+            if (bl) cr.style.filter = `blur(${(bl * unit).toFixed(1)}px)`;
+            anims.push(cr.animate([{ strokeDashoffset: 1, opacity: o }, { strokeDashoffset: 0, opacity: o }], { duration: du, delay: t, easing: 'ease-out', fill: 'forwards' }));
+            anims.push(cr.animate([{ opacity: o }, { opacity: 0 }], { duration: 800, delay: close, easing: 'ease-in', fill: 'forwards' }));
+          });
+        });
+        if (m) edges.push({ k, x: wall[steps][0], y: vb.y, up: true, t: t0 + dur });
+      });
     });
     // the pillars, behind the robot at the back of the floor, clipped so they come up out of it
     const baseY = 497, cid = 'cm-floor-' + Math.random().toString(36).slice(2, 8);
     const clip = svgEl('clipPath', { id: cid }, back);
     svgEl('rect', { x: vb.x - 20, y: vb.y - 200, width: vb.width + 40, height: baseY - vb.y + 200 }, clip);
     const holder = svgEl('g', { 'clip-path': `url(#${cid})` }, back);
-    const slots = [0, -100, 100, -150, 150], tall = [178, 122, 134, 104, 114], order = [2, 0, 3, 1, 4];   // the dragon's in the middle, tallest
+    const slots = [0, -104, 104, -160, 160], tall = [262, 182, 198, 156, 170], order = [2, 0, 3, 1, 4];   // the dragon's in the middle, tallest
     EC_TEAM.forEach((c, k) => {
-      const px = colX + slots[k], H = tall[k], w = 15 + (k ? 0 : 3), rise = reach + 520 + order[k] * 230, sink = reach + 5500 + order[k] * 90;
+      const px = colX + slots[k], H = tall[k], w = 24 + (k ? 0 : 5), rise = reach + 520 + order[k] * 230, depart = departOf(k), sink = depart + 300;
       const left = [], right = [];
       for (let i = 0; i <= 6; i++) {
         const y = baseY + 6 - (H + 6) * i / 6, taper = 1 - 0.18 * i / 6;
@@ -8722,20 +8756,31 @@
       // a seam of its colour running up the rock, and the crown: its shard of light
       const vein = svgEl('path', { d: `M${px - 2} ${baseY} L${px + 3} ${baseY - H * .35} L${px - 1} ${baseY - H * .65} L${px + 2} ${top + 4}`, stroke: glow(k), 'stroke-width': 1.6, opacity: 0 }, g);
       vein.style.filter = `drop-shadow(0 0 3px ${glow(k)})`;
-      const halo = svgEl('circle', { cx: px, cy: top - 14, r: 16, fill: glow(k), opacity: 0 }, g);
+      const halo = svgEl('circle', { cx: px, cy: top - 20, r: 24, fill: glow(k), opacity: 0 }, g);
       halo.style.filter = 'blur(6px)';
-      const crown = svgEl('path', { d: ecShardPath(13), transform: `translate(${px} ${top - 14})`, fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2, opacity: 0 }, g);
+      const crown = svgEl('path', { d: ecShardPath(19), transform: `translate(${px} ${top - 20})`, fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2, opacity: 0 }, g);
       crown.style.filter = `drop-shadow(0 0 5px ${glow(k)})`;
       const up = H + 14, life = sink + 900 - rise;
       const of = ms => Math.min(1, ms / life);
       anims.push(g.animate([{ transform: `translateY(${up}px)`, opacity: 0 }, { transform: `translateY(${up - 1}px)`, opacity: 1, offset: 0.001 }, { transform: 'translateY(-7px)', opacity: 1, offset: of(520) }, { transform: 'translateY(2px)', opacity: 1, offset: of(640) },
         { transform: 'translateY(0px)', opacity: 1, offset: of(760) }, { transform: 'translateY(0px)', opacity: 1, offset: of(sink - rise) }, { transform: `translateY(${up}px)`, opacity: 1, offset: 0.999 }, { transform: `translateY(${up}px)`, opacity: 0 }],
         { duration: life, delay: rise, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' }));
-      for (const [node, o] of [[vein, .9], [halo, .7], [crown, 1]])
-        anims.push(node.animate([{ opacity: 0 }, { opacity: 0, offset: of(560) }, { opacity: o, offset: of(700) }, { opacity: o, offset: of(sink - rise) }, { opacity: 0, offset: of(sink + 300 - rise) }, { opacity: 0 }],
+      // the vein dims as the pillar sinks; the crown and its halo go out the moment its shard leaves (the shard
+      // itself carries on from there, drawn on the page so it can fly out of the bay)
+      for (const [node, o, out] of [[vein, .9, sink], [halo, .7, depart], [crown, 1, depart]])
+        anims.push(node.animate([{ opacity: 0 }, { opacity: 0, offset: of(560) }, { opacity: o, offset: of(700) }, { opacity: o, offset: of(out - rise) }, { opacity: 0, offset: of(out + (out === sink ? 300 : 90) - rise) }, { opacity: 0 }],
           { duration: life, delay: rise, easing: 'linear', fill: 'both' }));
+      crowns[k] = { x: px, y: top - 20, size: 19, delay: depart - DEPART };
+      // as it leaves, the crown gives a white burst and a ring in its colour
+      const launch = svgEl('circle', { cx: px, cy: top - 20, r: 12, fill: '#ffffff', opacity: 0 }, back);
+      launch.style.transformBox = 'fill-box'; launch.style.transformOrigin = 'center'; launch.style.filter = 'blur(3px)';
+      anims.push(launch.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.3)', offset: .2 }, { opacity: 0, transform: 'scale(2.4)' }],
+        { duration: 480, delay: depart - 40, easing: 'ease-out', fill: 'forwards' }));
+      const lring = svgEl('circle', { cx: px, cy: top - 20, r: 10, stroke: glow(k), 'stroke-width': 2.5, opacity: 0 }, back);
+      lring.style.transformBox = 'fill-box'; lring.style.transformOrigin = 'center';
+      anims.push(lring.animate([{ opacity: .95, transform: 'scale(.5)' }, { opacity: 0, transform: 'scale(3.2)' }], { duration: 600, delay: depart, easing: 'ease-out', fill: 'forwards' }));
       // the crown flashes as it lights
-      const flash = svgEl('circle', { cx: px, cy: top - 14, r: 10, fill: '#ffffff', opacity: 0 }, back);
+      const flash = svgEl('circle', { cx: px, cy: top - 20, r: 10, fill: '#ffffff', opacity: 0 }, back);
       flash.style.transformBox = 'fill-box'; flash.style.transformOrigin = 'center'; flash.style.filter = 'blur(3px)';
       anims.push(flash.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: .95, transform: 'scale(1.4)', offset: .25 }, { opacity: 0, transform: 'scale(2.6)' }],
         { duration: 520, delay: rise + 600, easing: 'ease-out', fill: 'forwards' }));
@@ -8754,6 +8799,7 @@
         { duration: 1100, delay: rise + 20, easing: 'ease-out', fill: 'forwards' }));
       anims.push(bay.animate([[0, 0], [1.5, 2.5], [-1.5, -1], [1, 1], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 300, delay: rise + 380, easing: 'linear' }));
     });
+    return { at: DEPART, list: crowns, edges, cracksAt: reach + 700, close };
   }
   // The key on the rack waits with an empty rim until its shards come home: a class per shard on the rack's holder
   // hides that shard (the holder stays while the page redraws the key inside it, so the class outlives the redraw).
@@ -8810,18 +8856,80 @@
     beastsFinish(back, front, bay, vb, bbox, anims, { from, quiet: true, lamps });
     // the crest seals the joint, then its arms run down the robot as roots into the ground
     const roots = ecSealAndRoots(back, front, bay, vb, bbox, anims, unit, lamps);
-    // once the joint has locked, the shards go home down the roots
-    const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: EC_LOCK + 60 });
-    const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack, roots }), () => null);
-    return Promise.allSettled([...anims.map(a => a.finished), home]).then(() => {
+    // the shards go home from the crowns of the pillars (or, with no pillars, down the roots once the joint locks)
+    const crowns = roots && roots.crowns;
+    const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: crowns ? crowns.at : EC_LOCK + 60 });
+    const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack, roots, crowns: crowns && crowns.list }), () => null);
+    // the screen takeover: the cracks run on out of the bay and across the whole page
+    const gate2 = crowns && back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: crowns.cracksAt });
+    const spill = gate2 ? gate2.finished.then(() => ecPageCracks({ bay, edges: crowns.edges, from: crowns.cracksAt, close: crowns.close }), () => null) : null;
+    return Promise.allSettled([...anims.map(a => a.finished), home, spill]).then(() => {
       back.remove(); front.remove();
       EC_TEAM.forEach((_, k) => ecRackWait(rack, k, false));
     });
   }
 
+  // The screen takeover for Changeman's hangar beat (Axel, 2026-12-12, "have the cracks take over more of the screen,
+  // keeping the screen takeover theme"): where each crack reaches the edge of the bay it carries on across the page
+  // in its colour, out to the edge of the window, splitting into branches as it goes, and they all close together.
+  function ecPageCracks({ bay, edges, from, close }) {
+    if (typeof document === 'undefined' || !bay.getScreenCTM || !bay.createSVGPoint || !edges || !edges.length) return null;
+    const ctm = bay.getScreenCTM();
+    if (!ctm) return null;
+    const scr = (x, y) => { const q = bay.createSVGPoint(); q.x = x; q.y = y; const r = q.matrixTransform(ctm); return [r.x, r.y]; };
+    const page = pageLayer();
+    if (!page) return null;
+    const vw = innerWidth, vh = innerHeight, anims = [];
+    const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
+    const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k], core = k => k === 1 ? '#e8ecf4' : EC_TEAM[k];
+    let seed = 41;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const out = p => p[0] < -20 || p[0] > vw + 20 || p[1] < -20 || p[1] > vh + 20;
+    // a jagged run from p heading `ang` (radians) until it leaves the window or runs `max` steps
+    const run = (p, ang, max) => {
+      const line = [p];
+      for (let i = 0; i < max && !out(line[line.length - 1]); i++) {
+        const q = line[line.length - 1], step = 34 + rnd() * 30, a = ang + (rnd() - .5) * 0.7;
+        line.push([q[0] + Math.cos(a) * step, q[1] + Math.sin(a) * step]);
+      }
+      return line;
+    };
+    const draw = (line, k, t, main) => {
+      if (line.length < 2) return;
+      const d = 'M' + line.map(v => v[0].toFixed(1) + ' ' + v[1].toFixed(1)).join(' L');
+      let L = 0;
+      for (let i = 1; i < line.length; i++) L += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+      const du = Math.max(300, L * 0.9);
+      [[main ? 10 : 6, .7, main ? 4 : 3], [main ? 3 : 1.6, 1, 0]].forEach(([w, o, bl]) => {
+        const cr = svgEl('path', { d, stroke: bl ? glow(k) : core(k), 'stroke-width': w, opacity: 0, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, g);
+        if (bl) cr.style.filter = `blur(${bl}px)`;
+        anims.push(cr.animate([{ strokeDashoffset: 1, opacity: o }, { strokeDashoffset: 0, opacity: o }], { duration: du, delay: t, easing: 'cubic-bezier(.3,.6,.5,1)', fill: 'forwards' }));
+        anims.push(cr.animate([{ opacity: o }, { opacity: 0 }], { duration: 800, delay: Math.max(t + du + 200, close - from), easing: 'ease-in', fill: 'forwards' }));
+      });
+      return du;
+    };
+    edges.forEach(e => {
+      const p = scr(e.x, e.y), t = Math.max(0, e.t - from);
+      const ang = e.up ? -Math.PI / 2 + (rnd() - .5) * 0.5 : (e.side > 0 ? 0 : Math.PI) + (rnd() - .5) * 0.5;
+      const main = run(p, ang, 40), du = draw(main, e.k, t, true) || 0;
+      // it splits as it goes: branches peel off up and down (left and right on the climbing ones)
+      for (let b = 2; b < main.length - 1; b += 2 + Math.floor(rnd() * 2)) {
+        const side = (b + e.k) % 2 ? 1 : -1, ba = ang + side * (0.6 + rnd() * 0.5);
+        const br = run(main[b], ba, 3 + Math.floor(rnd() * 5));
+        draw(br, e.k, t + du * b / (main.length - 1), false);
+        if (br.length > 3 && rnd() < .5) draw(run(br[2], ba + side * 0.5, 3), e.k, t + du * b / (main.length - 1) + 200, false);
+      }
+      // a flash where it breaks out of the bay
+      const burst = svgEl('circle', { cx: p[0], cy: p[1], r: 14, fill: glow(e.k), opacity: 0 }, g);
+      burst.style.transformBox = 'fill-box'; burst.style.transformOrigin = 'center'; burst.style.filter = 'blur(5px)';
+      anims.push(burst.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: .9, transform: 'scale(1.4)', offset: .25 }, { opacity: 0, transform: 'scale(2.4)' }], { duration: 600, delay: t, easing: 'ease-out', fill: 'forwards' }));
+    });
+    return Promise.allSettled(anims.map(a => a.finished)).then(() => page.remove());
+  }
+
   // The way home, drawn in window pixels so it can leave the bay: down its root (or out of the joint) to the floor, along it and up
   // to the key's own shards on the rack. With no rack to go to, the shards sink back into the floor under the robot.
-  function ecShardsHome({ bay, vb, bbox, rack, roots }) {
+  function ecShardsHome({ bay, vb, bbox, rack, roots, crowns }) {
     if (typeof document === 'undefined' || !bay.getScreenCTM || !bay.createSVGPoint) return null;
     const ctm = bay.getScreenCTM();
     if (!ctm) return null;
@@ -8844,9 +8952,23 @@
     EC_TEAM.forEach((c, k) => {
       const ink = k === 1 ? '#c9ced8' : c, a = EC_ANGLE[k] * Math.PI / 180, off = (k - 2) * 6;
       const j = scr(...joints[k % joints.length]);
-      const pts = roots && roots[k] ? roots[k].map(p => scr(p[0], p[1]))
-        : [j, [j[0] + Math.cos(a) * 30, j[1] + Math.sin(a) * 22], [colX + off, floor - 5 - Math.abs(off) * 0.4]];
-      if (dest) pts.push([dest[k][0], pts[pts.length - 1][1]], dest[k]);
+      const cr = crowns && crowns[k];
+      let pts;
+      if (cr) {                                                   // from its crown: up and over in one arc, home
+        const s0 = scr(cr.x, cr.y), end = dest ? dest[k] : [colX + off, floor + 4];
+        const lift = dest ? Math.max(90, Math.hypot(end[0] - s0[0], end[1] - s0[1]) * 0.38) : 40;
+        const c1 = [s0[0] + (end[0] - s0[0]) * 0.25, Math.min(s0[1], end[1]) - lift];
+        pts = [];
+        for (let i = 0; i <= 18; i++) {
+          const u = i / 18, v = 1 - u;
+          pts.push([v * v * s0[0] + 2 * v * u * c1[0] + u * u * end[0], v * v * s0[1] + 2 * v * u * c1[1] + u * u * end[1]]);
+        }
+      } else {
+        pts = roots && roots[k] ? roots[k].map(p => scr(p[0], p[1]))
+          : [j, [j[0] + Math.cos(a) * 30, j[1] + Math.sin(a) * 22], [colX + off, floor - 5 - Math.abs(off) * 0.4]];
+        if (dest) pts.push([dest[k][0], pts[pts.length - 1][1]], dest[k]);
+      }
+      const big = cr ? cr.size * Math.hypot(ctm.a, ctm.b) / 8 : 1;   // it leaves the crown at the crown's size
       const segs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
       const L = segs.reduce((x, y) => x + y, 0) || 1;
       const at = d => {                                          // point and heading a distance d along the way
@@ -8859,7 +8981,7 @@
         }
         return [...pts[pts.length - 1], 0];
       };
-      const dur = Math.max(1800, Math.min(3200, L * 2.4)), delay = k * 130, tail = 70;
+      const dur = Math.max(1800, Math.min(3200, L * 2.4)), delay = cr ? cr.delay : k * 130, tail = 70;
       last = Math.max(last, delay + dur);
       const trail = svgEl('path', { d: 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L'), stroke: ink, 'stroke-width': 3, opacity: 0.85, style: `filter: drop-shadow(0 0 3px ${ink})`,
         'stroke-dasharray': `${tail} ${(L + tail + 10).toFixed(0)}`, 'stroke-dashoffset': tail }, g);
@@ -8867,8 +8989,8 @@
       svgEl('path', { d: ecShardPath(8), fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2 }, shard);
       const N = 40, moves = [], dashes = [];
       for (let i = 0; i <= N; i++) {
-        const d = ease(i / N) * L, [x, y, r] = at(d);
-        moves.push({ offset: i / N, opacity: 1, transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${r.toFixed(0)}deg)` });
+        const d = ease(i / N) * L, [x, y, r] = at(d), sc = big + (1 - big) * Math.min(1, i / N / 0.3);
+        moves.push({ offset: i / N, opacity: 1, transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${r.toFixed(0)}deg) scale(${sc.toFixed(3)})` });
         dashes.push({ offset: i / N, strokeDashoffset: (tail - d).toFixed(1) });
       }
       anims.push(shard.animate(moves, { duration: dur, delay, easing: 'linear', fill: 'forwards' }));
