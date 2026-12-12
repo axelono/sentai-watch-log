@@ -13,12 +13,13 @@
 
   const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
   const DYF_RIDE = 10000;   // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms (Axel, 2026-12-12: "Faster all round", then "meet in the middle", was 12500)
+  const DYL_SLOW = 1.7;     // Dynaman's landing plays this much slower (Axel, 2026-12-12: "goes too quick to appreciate the details")
   const GVF_RIDE = 13000;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
     bioman: { charge: bioInfusion, flight: { cue: chestHeartbeat, trail: helixTrail, land: bioLanding } },
-    // click: a lab over the page, five flasks pour the team's colours into the key, fireworks over the page; flight:
+    // click: a lab over the page, five flasks pour the team's colours into the key and the lab blows away; flight:
     // rides the roll-call blasts, pinballs between a giant atom's electrons, drills under the floor and bursts up
     // into the foot; landing: a bigger detonation and a fireworks finale (Axel's picks, 2026-12-12)
     dynaman: { charge: dyClick, flight: { cue: dyLaunchCue, route: dyRoute, duration: DYF_RIDE, wake: false, easing: 'linear', trail: dyTrail, land: atomBurst } },
@@ -124,7 +125,9 @@
     const bay = robot.ownerSVGElement || robot;
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
-    const anims = [];
+    // every animation of the landing plays DYL_SLOW times slower (the times below stay in the landing's own clock)
+    const anims = [], push0 = anims.push.bind(anims);
+    anims.push = (...as) => { as.forEach(a => { if (a && typeof a.playbackRate === 'number') a.playbackRate = 1 / DYL_SLOW; }); return push0(...as); };
     // Critical mass (Axel, 2026-12-12): the five electrons spiral in onto the part (CM), everything holds still while
     // it glows white-hot (FREEZE), then it detonates (DET)
     const CM = 620, FREEZE = 260, DET = CM + FREEZE;
@@ -170,7 +173,7 @@
       }
       anims.push(e.animate(frames, { duration: CM, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }));
     });
-    setTimeout(() => { dim.remove(); implode.remove(); }, DET + 20);
+    setTimeout(() => { dim.remove(); implode.remove(); }, (DET + 20) * DYL_SLOW);
 
     // 2. detonation, whole bay: white-out into an orange wash, the atom rings blow out past the walls
     const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none' });
@@ -274,11 +277,11 @@
     const electrons = ATOM_TILTS.map(() => svgEl('circle', { r: 4, fill: '#fff5d6', stroke: '#ff8b30', 'stroke-width': 1.6 }, settle));
     anims.push(settle.animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.35 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
       { duration: 1000, delay: DET, fill: 'both' }));
-    const start = performance.now() + DET;
+    const start = performance.now() + DET * DYL_SLOW;
     let finish;
     anims.push({ finished: new Promise(resolve => { finish = resolve; }) });
     (function frame(now) {
-      const t = Math.max(0, (now - start) / 1000);
+      const t = Math.max(0, (now - start) / 1000 / DYL_SLOW);
       if (t >= 1) { finish(); return; }
       ATOM_TILTS.forEach((tilt, i) => {
         const [ex, ey] = onOrbit(cx, cy, rx, ry, tilt, t * 11 * (1 - t * 0.5) + i * 2.1); // slowing down as they settle
@@ -831,7 +834,7 @@
     { colour: '#f2c230', glow: '#ffdc5a' },
     { colour: '#ff6fae', glow: '#ff9ccb' },
   ];
-  const DYK = { fillAt: 1300, fill: 1500, boilAt: 2900, boil: 1100, pourAt: 4000, arrive: 800, punch: 640, fwAt: 220, fw: 3400 };
+  const DYK = { fillAt: 1300, fill: 1500, boilAt: 2900, boil: 1100, pourAt: 4000, arrive: 800, punch: 640, sinkOut: 1100 };
 
   // a soft hole in a page-wide mask round the key, so the key stays clear of what covers the page
   function dyHole(defs, box, uid) {
@@ -857,8 +860,8 @@
   // runs over the necks and steam rises while the board and the bench rattle. Then the five flasks lift, tip
   // together and pour five streams into the key's core: its marks light in the five colours and the colours become
   // five electrons racing round the key's orbits. The three electrons streak in together, critical mass, and the
-  // blast; the lab sinks away and the whole window becomes a night sky of fireworks in the five colours, some of
-  // them bursting as atoms, ending in one burst of all five. Screen pixels, on a layer over the page.
+  // blast; the lab sinks away (the fireworks over the page came out, Axel 2026-12-12). Screen pixels, on a layer
+  // over the page.
   async function dyClick({ rotor, face, layer }) {
     const back = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
     back.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
@@ -967,12 +970,10 @@
       keep(rotor.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)', offset: 0.23 }, { transform: 'rotate(2deg)', offset: 0.64 }, { transform: 'rotate(0)' }],
         { duration: 210, delay: click, fill: 'forwards' }));
       await wait(click);
-      // the blast blows the lab away and the window becomes a night sky of fireworks
+      // the blast blows the lab away and hands over to the flight (the fireworks over the page came out:
+      // Axel, 2026-12-12, "the fireworks at the end of the key animation feels unnecesary")
       if (lab) lab.sink();
-      await wait(T.fwAt);
-      const fw = page ? dyFireworks(page, box, keep) : { fin: 0 };
-      // hand over to the flight as the last burst fades
-      await wait(fw.fin + 700);
+      await wait(T.sinkOut);
       Promise.all([Promise.allSettled(anims.map(a => a.finished)), wait(1600)]).then(cleanup);
     } catch (err) {
       cleanup();
@@ -1260,29 +1261,6 @@
     return at;
   }
 
-  // Fireworks over the page: the window goes to a night sky and shells burst in the five colours at uneven times,
-  // a few of them as atoms, then one burst of all five across the window. Returns when the last burst goes off.
-  function dyFireworks(page, box, keep) {
-    const vw = innerWidth, vh = innerHeight, uid = gvId('dyf'), TOTAL = DYK.fw;
-    const defs = svgEl('defs', {}, page);
-    const sky = svgEl('g', { mask: dyHole(defs, box, uid) }, page);
-    const grad = svgEl('linearGradient', { id: uid + '-night', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-    [[0, '#02030a'], [1, '#141c3e']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, grad));
-    const night = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: `url(#${uid}-night)`, opacity: 0 }, sky);
-    keep(night.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.08 }, { opacity: 0.9, offset: 0.78 }, { opacity: 0 }], { duration: TOTAL, fill: 'both' }));
-    const R = gvClamp(Math.min(vw, vh) * 0.17, 50, 180);
-    [[0, 0.22, 0.24, 0, 'peony'], [230, 0.76, 0.16, 2, 'peony'], [380, 0.5, 0.06, 3, 'atom'], [700, 0.12, 0.42, 4, 'peony'],
-      [860, 0.86, 0.38, 1, 'atom'], [1180, 0.34, 0.12, 2, 'peony'], [1420, 0.66, 0.3, 0, 'peony'], [1530, 0.92, 0.1, 4, 'peony'],
-      [1880, 0.2, 0.08, 3, 'atom']].forEach(([t, fx, fy, ci, kind], i) =>
-      dyShell(sky, vw * fx, vh * (0.1 + fy), DY_TEAM[ci], kind, R * (0.8 + (i % 3) * 0.12), t, keep, vh + 20, false));
-    const FIN = 2250;
-    let fin = 0;
-    DY_TEAM.forEach((m, i) => { fin = dyShell(sky, vw * (0.1 + i * 0.2), vh * (0.18 + [0.1, 0, 0.14, 0.04, 0.08][i]), m, i === 2 ? 'atom' : 'peony', R * 1.25, FIN, keep, vh + 20, true); });
-    const white = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: '#fff8e8', opacity: 0 }, sky);
-    keep(white.animate([{ opacity: 0 }, { opacity: 0.28, offset: 0.12 }, { opacity: 0 }], { delay: fin, duration: 520, easing: 'ease-out', fill: 'both' }));
-    return { fin };
-  }
-
   // Lab in the bay (Axel, 2026-12-12): the click's lab shows up on the bay walls as the part comes down, a
   // chalkboard on the upper back wall and two shelves of flasks at the sides; the detonation lights the board's
   // formulas, spins its chalk atom and shakes the flasks off the shelves to smash on the floor.
@@ -1392,7 +1370,7 @@
     });
     const t00 = performance.now();
     (function frame(now) {
-      const t = now - t00;
+      const t = (now - t00) / DYL_SLOW;   // the landing's own clock (see DYL_SLOW)
       if (t > L + 40) { dots.forEach(d => d.remove()); return; }
       DY_TEAM.forEach((m, i) => {
         const [x, y] = posAt(i, t);
