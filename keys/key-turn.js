@@ -2666,24 +2666,26 @@
       const { page, storm } = hand, pr = page.getBoundingClientRect();
       ride.toPage = (x, y) => ({ x: r.left + x - pr.left, y: r.top + y - pr.top });
       const s0 = ride.toPage(start.x, start.y), puff = storm.puff, base = storm.base;
-      const cell = svgEl('g', { opacity: 0 }, page);
+      // the outer group follows the spine by its inline transform; the inner one carries the entrance,
+      // so a filled entrance animation never pins the transform
+      const cell = svgEl('g', {}, page), body = svgEl('g', { opacity: 0 }, cell);
       cell.style.transformBox = 'view-box'; cell.style.transformOrigin = '0px 0px';
       for (let i = 0; i < 9; i++) {
         const x = s0.x + (i / 8 - 0.5) * puff * 4.4 + (Math.random() - 0.5) * puff * 0.4;
         const rx = puff * (0.8 + Math.random() * 0.6), ry = rx * (0.55 + Math.random() * 0.2), y = base - ry * 0.2 - Math.random() * puff * 0.6;
-        const b = svgEl('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: rx.toFixed(1), ry: ry.toFixed(1), fill: '#16203a' }, cell);
+        const b = svgEl('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: rx.toFixed(1), ry: ry.toFixed(1), fill: '#16203a' }, body);
         b.style.filter = `blur(${Math.round(puff * 0.1)}px)`;
-        const t = svgEl('ellipse', { cx: (x - rx * 0.15).toFixed(1), cy: (y - ry * 0.35).toFixed(1), rx: (rx * 0.7).toFixed(1), ry: (ry * 0.5).toFixed(1), fill: '#3a4a6c', opacity: 0.75 }, cell);
+        const t = svgEl('ellipse', { cx: (x - rx * 0.15).toFixed(1), cy: (y - ry * 0.35).toFixed(1), rx: (rx * 0.7).toFixed(1), ry: (ry * 0.5).toFixed(1), fill: '#3a4a6c', opacity: 0.75 }, body);
         t.style.filter = `blur(${Math.round(puff * 0.14)}px)`;
       }
-      const under = svgEl('ellipse', { cx: s0.x.toFixed(1), cy: base.toFixed(1), rx: (puff * 2.6).toFixed(1), ry: (puff * 0.45).toFixed(1), fill: '#0b1226', opacity: 0.9 }, cell);
+      const under = svgEl('ellipse', { cx: s0.x.toFixed(1), cy: base.toFixed(1), rx: (puff * 2.6).toFixed(1), ry: (puff * 0.45).toFixed(1), fill: '#0b1226', opacity: 0.9 }, body);
       under.style.filter = `blur(${Math.round(puff * 0.22)}px)`;
       ride.glows = [0, 1, 2].map(() => {
-        const g = svgEl('ellipse', { cx: (s0.x + (Math.random() - 0.5) * puff * 2.5).toFixed(1), cy: (base - puff * 0.5).toFixed(1), rx: (puff * 1.3).toFixed(1), ry: (puff * 0.6).toFixed(1), fill: '#bfe6ff', opacity: 0 }, cell);
+        const g = svgEl('ellipse', { cx: (s0.x + (Math.random() - 0.5) * puff * 2.5).toFixed(1), cy: (base - puff * 0.5).toFixed(1), rx: (puff * 1.3).toFixed(1), ry: (puff * 0.6).toFixed(1), fill: '#bfe6ff', opacity: 0 }, body);
         g.style.filter = `blur(${Math.round(puff * 0.4)}px)`;
         return g;
       });
-      keep(cell.animate([{ opacity: 0, transform: 'translate(0px, -20px)' }, { opacity: 1, transform: 'translate(0px, 0px)' }], { duration: 700, easing: 'ease-out', fill: 'forwards' }));
+      keep(body.animate([{ opacity: 0, transform: 'translate(0px, -20px)' }, { opacity: 1, transform: 'translate(0px, 0px)' }], { duration: 700, easing: 'ease-out', fill: 'forwards' }));
       ride.cell = cell; ride.cellX0 = s0.x;
     }
     dzRide = ride;
