@@ -1141,25 +1141,45 @@
           .concat([{ transform: 'rotate(0deg)' }]), { duration: T.boil }));
         boardIn.style.transformBox = 'fill-box'; boardIn.style.transformOrigin = 'center top';
       },
-      // the five flasks lift, tip and pour together into the key's core; the streams arrive after T.arrive ms
+      // the five flasks fly up into a fan round the key and tip their necks down at its core, pouring together;
+      // the streams arrive after T.arrive ms
       pour() {
         const [kx, ky] = core;
+        const er = box.width * 0.5, R = er + h * 0.55 + Math.max(14, box.width * 0.2);
+        // the fan: five spots on an arc over the key, turned toward the side with room so they stay in the window
+        const spot = (c, i) => (c - 76 + i * 38) * Math.PI / 180;
+        const fits = c => [0, 1, 2, 3, 4].every(i => {
+          const x = kx + R * Math.cos(spot(c, i)), y = ky + R * Math.sin(spot(c, i));
+          return x > h * 0.5 && x < vw - h * 0.5 && y > h * 0.6;
+        });
+        const lean = kx < vw / 2 ? 1 : -1;
+        let fanC = -90;
+        for (let k = 0; k <= 14 && !fits(fanC); k++) fanC = -90 + lean * k * 4;
         flasks.forEach((F, i) => {
-          const side = kx >= F.x ? 1 : -1, ang = side * 118, lift = h * 0.7;
-          const ox = F.x, oy = F.base - h * 0.45;
-          const tf = (a, up) => `translate(0px, ${(-up).toFixed(1)}px) translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) rotate(${a}deg) translate(${(-ox).toFixed(1)}px, ${(-oy).toFixed(1)}px)`;
-          keep(F.pour.animate([{ transform: tf(0, 0), easing: 'cubic-bezier(.4,0,.3,1)' }, { transform: tf(ang, lift), offset: 0.22 },
-            { transform: tf(ang, lift), offset: 0.7, easing: 'cubic-bezier(.4,0,.3,1)' }, { transform: tf(0, 0) }], { duration: 2000, fill: 'forwards' }));
-          keep(F.liquid.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${(h * 0.53).toFixed(1)}px)` }],
-            { delay: 380, duration: 900, easing: 'ease-in', fill: 'forwards' }));
-          const rad = ang * Math.PI / 180, tip = { x: ox + h * 0.55 * Math.sin(rad), y: oy - h * 0.55 * Math.cos(rad) - lift };
-          const dist = Math.hypot(kx - tip.x, ky - tip.y), c = { x: (tip.x + kx) / 2, y: Math.min(tip.y, ky) - dist * 0.25 };
+          const fa = spot(fanC, i);
+          const tx = gvClamp(kx + R * Math.cos(fa), h * 0.5, vw - h * 0.5), ty = gvClamp(ky + R * Math.sin(fa), h * 0.6, vh - h * 0.6);
+          const dx = kx - tx, dy = ky - ty, dl = Math.hypot(dx, dy) || 1;
+          let ang = Math.atan2(dx / dl, -dy / dl) * 180 / Math.PI;   // the neck points at the core
+          const ox = F.x, oy = F.base - h * 0.45, mx = tx - ox, my = ty - oy;
+          const tf = (u, a) => `translate(${(mx * u).toFixed(1)}px, ${(my * u - Math.sin(u * Math.PI) * h * 0.4).toFixed(1)}px) translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) rotate(${a.toFixed(1)}deg) translate(${(-ox).toFixed(1)}px, ${(-oy).toFixed(1)}px)`;
+          keep(F.pour.animate([
+            { transform: tf(0, 0), easing: 'cubic-bezier(.4,0,.3,1)' },
+            { transform: tf(0.5, ang * 0.3), offset: 0.1 },
+            { transform: tf(1, ang), offset: 0.2 },
+            { transform: tf(1, ang), offset: 0.7, easing: 'cubic-bezier(.4,0,.3,1)' },
+            { transform: tf(0.5, ang * 0.3), offset: 0.85 },
+            { transform: tf(0, 0) }], { duration: 2000, fill: 'forwards' }));
+          // the liquid runs out through the neck
+          keep(F.liquid.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${(-h * 1.05).toFixed(1)}px)` }],
+            { delay: 420, duration: 900, easing: 'ease-in', fill: 'forwards' }));
+          const tip = { x: tx + dx / dl * h * 0.55, y: ty + dy / dl * h * 0.55 };
+          const c = { x: (tip.x + kx) / 2, y: (tip.y + ky) / 2 + Math.abs(dx / dl) * Math.hypot(kx - tip.x, ky - tip.y) * 0.18 };
           const d = `M${tip.x.toFixed(1)} ${tip.y.toFixed(1)} Q${c.x.toFixed(1)} ${c.y.toFixed(1)} ${kx.toFixed(1)} ${ky.toFixed(1)}`;
           [[F.m.glow, h * 0.085, 0.95], ['#ffffff', h * 0.03, 0.8]].forEach(([stroke, width, op]) => {
             const s = svgEl('path', { d, fill: 'none', stroke, 'stroke-width': Math.max(1.5, width).toFixed(1), 'stroke-linecap': 'round', opacity: op,
               pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, page);
             keep(s.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0, offset: 0.33 }, { strokeDashoffset: 0, offset: 0.72 }, { strokeDashoffset: -1 }],
-              { delay: 360, duration: 1300, easing: 'linear', fill: 'both' }));
+              { delay: 400, duration: 1300, easing: 'linear', fill: 'both' }));
           });
           // the splash where each stream meets the core
           const ring = svgEl('circle', { cx: kx, cy: ky, r: 8, fill: 'none', stroke: F.m.glow, 'stroke-width': 3, opacity: 0 }, page);
