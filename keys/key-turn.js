@@ -11,7 +11,7 @@
   'use strict';
   const VB = { w: 240, h: 545 };
 
-  const SVF_RIDE = 4400;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
+  const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
@@ -21,7 +21,7 @@
     // click: one sunrise over a horizon across the page, then an eclipse over the whole page; flight: slides down a
     // sunbeam while the hangar goes from sunset to night; landing: the sun rises behind the robot, its light finds sky,
     // sea and land on the back wall, and a bigger solar flare (Axel's picks, 2026-12-12)
-    sunvulcan: { charge: sunriseClick, flight: { cue: svBeamCue, route: svRoutePts, duration: SVF_RIDE, wake: false, easing: 'cubic-bezier(.55,0,.8,.65)', trail: sunApproach, land: svLanding } },
+    sunvulcan: { charge: sunriseClick, flight: { cue: svBeamCue, route: svRoutePts, duration: SVF_RIDE, wake: false, easing: 'cubic-bezier(.35,.2,.98,.35)', trail: sunApproach, land: svLanding } },
     // flight: rides a power line down a strip of board that unrolls from the bench, under a storm that follows it;
     // landing: a bolt drives it in, the hangar becomes a board, the emblem draws itself, the mecha's outline lights up
     denziman: { afterFlood: sparkDenziman, flight: { cue: dzTrackCue, route: dzRoutePts, duration: 3400, wake: false, trail: dzRideTrail, land: sparkBurst } },
@@ -2031,7 +2031,7 @@
     overlay.insertBefore(fire, overlay.firstChild ? overlay.firstChild.nextSibling : null);
     // A comet of fire (Axel: more prominent): a long tail drawn in segments that taper from the part back,
     // in three layers, a wide blurred glow, the flame and a white-hot core.
-    const SEGS = 8, TAIL = 40;
+    const SEGS = 8, TAIL = 26, TAIL_MAX = 72;
     const layer = (width, opacity, blur) => Array.from({ length: SEGS }, (_, k) => {
       const el = svgEl('path', { 'stroke-width': width * (k + 1) / SEGS, opacity }, fire);
       if (blur) el.style.filter = `blur(${blur}px)`;
@@ -2051,13 +2051,21 @@
       const now = stamp || performance.now();
       const t = Math.min(1, (now - start) / duration), o = stage.getBoundingClientRect();
       let lead = null;
+      const dt = Math.max(1, now - (frame.last || now - 16)); frame.last = now;
       for (const tr of trails) {
         const r = tr.piece.getBoundingClientRect();
         const p = { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 };
         lead = lead || p;
+        // how fast the part is going (px per 16 ms): the comet stretches, widens and throws more sparks with speed
+        const prev = tr.history[tr.history.length - 1];
+        const mv = prev ? Math.hypot(p.x - prev.x, p.y - prev.y) : 0, v = mv / dt * 16;
+        tr.v = (tr.v || 0) * 0.6 + v * 0.4;
+        const fast = Math.min(1, tr.v / 22);
+        if (prev && mv > 0.5) { tr.dir = { x: (p.x - prev.x) / mv, y: (p.y - prev.y) / mv }; }
+        tr.last = p;
         tr.history.push(p);
-        if (tr.history.length > TAIL) tr.history.shift();
-        const h = tr.history, flicker = 0.85 + Math.random() * 0.3;
+        while (tr.history.length > TAIL + (TAIL_MAX - TAIL) * fast) tr.history.shift();
+        const h = tr.history, flicker = 0.85 + Math.random() * 0.3, boost = 1 + fast * 0.7;
         for (let k = 0; k < SEGS; k++) {
           // segment k covers its share of the tail; the last segment ends at the part and is the widest
           const a = Math.floor(h.length * k / SEGS), b = Math.min(h.length - 1, Math.ceil(h.length * (k + 1) / SEGS));
@@ -2066,14 +2074,25 @@
           for (const [paths, base, warm] of [[tr.glow, 38, -0.2], [tr.flame, 20, 0], [tr.core, 7, 0.35]]) {
             paths[k].setAttribute('d', d || 'M0 0');
             paths[k].setAttribute('stroke', heat(Math.max(0, Math.min(1, t * 0.8 + f * 0.35 + warm))));
-            paths[k].setAttribute('stroke-width', (base * f * flicker).toFixed(1));
+            paths[k].setAttribute('stroke-width', (base * f * flicker * boost).toFixed(1));
           }
         }
         // the part itself glows red-hot, heating towards white as it nears the robot, until it locks in
         const glowA = heat(Math.min(1, 0.25 + t * 0.75)), glowB = heat(Math.max(0, t * 0.6));
         tr.piece.style.filter = `sepia(1) saturate(${(4 + t * 3).toFixed(1)}) hue-rotate(-28deg) brightness(${(1.05 + t * 0.35 + (flicker - 1) * 0.4).toFixed(2)})`
           + ` drop-shadow(0 0 ${(5 + t * 6).toFixed(0)}px ${glowA}) drop-shadow(0 0 ${(12 + t * 12).toFixed(0)}px ${glowB})`;
-        for (let n = 0; n < 2; n++) {
+        // at speed, streaks of fire tear off behind the part, like a comet's
+        if (fast > 0.35 && tr.dir) {
+          for (let n = 0; n < 1 + Math.round(fast * 2); n++) {
+            const side = (Math.random() - 0.5) * tr.width * 0.7, len = 40 + Math.random() * 70 * fast;
+            const sx = p.x - tr.dir.y * side - tr.dir.x * 8, sy = p.y + tr.dir.x * side - tr.dir.y * 8;
+            const st = svgEl('path', { d: `M${sx.toFixed(1)} ${sy.toFixed(1)} l${(-tr.dir.x * len).toFixed(1)} ${(-tr.dir.y * len).toFixed(1)}`,
+              stroke: heat(0.55 + Math.random() * 0.45), 'stroke-width': (1.2 + Math.random() * 2.2 * fast).toFixed(1) }, fire);
+            st.animate([{ opacity: 0.95, transform: 'translate(0px, 0px)' }, { opacity: 0, transform: `translate(${(-tr.dir.x * 34).toFixed(1)}px, ${(-tr.dir.y * 34).toFixed(1)}px)` }],
+              { duration: 240 + Math.random() * 120, easing: 'ease-out', fill: 'forwards' }).finished.then(() => st.remove(), () => st.remove());
+          }
+        }
+        for (let n = 0; n < 2 + Math.round(fast * 4); n++) {
           const e = svgEl('circle', { cx: p.x + (Math.random() - 0.5) * tr.width * 0.5, cy: p.y + (Math.random() - 0.5) * tr.width * 0.3, r: 1.8 + Math.random() * 3.2, fill: heat(Math.min(1, t + Math.random() * 0.3)) }, embers);
           e.style.filter = 'drop-shadow(0 0 3px #ff7a1a)';
           e.animate([{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 44}px, ${14 + Math.random() * 46}px)` }],
@@ -2116,6 +2135,31 @@
     const handoff = { room, night, stars, horizon, sky, floor, Hy, claimed: false };
     return () => {
       alive = false; cancelAnimationFrame(raf);
+      // the comet hits: a hot shock ring and a spray of sparks thrown on in the direction it was going
+      if (typeof document !== 'undefined') {
+        const hit = svgEl('g', { 'aria-hidden': 'true', fill: 'none' });
+        overlay.appendChild(hit);
+        const hanims = [];
+        for (const tr of trails) {
+          if (!tr.last) continue;
+          const { x, y } = tr.last, dir = tr.dir || { x: 1, y: 0 };
+          const ring = svgEl('circle', { cx: x, cy: y, r: 10, stroke: '#fff1c0', 'stroke-width': 4 }, hit);
+          ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+          hanims.push(ring.animate([{ transform: 'scale(.4)', opacity: 1, stroke: '#fff1c0' }, { transform: 'scale(5.5)', opacity: 0, stroke: '#ff5a1a' }],
+            { duration: 460, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }));
+          const flash = svgEl('circle', { cx: x, cy: y, r: tr.width * 0.7, fill: '#ffd27a' }, hit);
+          flash.style.filter = 'blur(6px)';
+          hanims.push(flash.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'forwards' }));
+          for (let n = 0; n < 16; n++) {
+            const a = Math.atan2(dir.y, dir.x) + (Math.random() - 0.5) * 2.4, dist = 30 + Math.random() * 70;
+            const sp = svgEl('circle', { cx: x, cy: y, r: (1.5 + Math.random() * 2.5).toFixed(1), fill: heat(0.6 + Math.random() * 0.4) }, hit);
+            hanims.push(sp.animate([{ transform: 'translate(0px, 0px)', opacity: 1 },
+              { transform: `translate(${(Math.cos(a) * dist).toFixed(1)}px, ${(Math.sin(a) * dist + 18).toFixed(1)}px)`, opacity: 0 }],
+              { duration: 420 + Math.random() * 300, easing: 'cubic-bezier(.15,.7,.4,1)', fill: 'forwards' }));
+          }
+        }
+        Promise.allSettled(hanims.map(a => a.finished)).then(() => hit.remove());
+      }
       for (const tr of trails) tr.piece.style.filter = '';
       fire.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).finished.then(() => fire.remove(), () => fire.remove());
       haze.remove(); sunWrap.remove(); road.remove(); pool.remove(); sweep.remove();
