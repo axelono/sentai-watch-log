@@ -1503,8 +1503,8 @@
     // the screen"): out over the middle, back across to the bench side, over to the far side, and down on the floor
     // for the last one, which fires it up into the atom. sit = how far the part rests above its charge's foot.
     const sit = ph * 1.6 + 6, low = ground - sit, at$ = f => top + H * f;
-    const K = [S, { x: X(0.55), y: Math.min(low, at$(0.36)) }, { x: X(0.1), y: Math.min(low, at$(0.62)) },
-      { x: X(0.86), y: Math.min(low, at$(0.4)) }, { x: X(0.3), y: low }];
+    const K = [S, { x: X(0.55), y: Math.min(low, at$(0.16)) }, { x: X(0.08), y: Math.min(low, at$(0.5)) },
+      { x: X(0.86), y: Math.min(low, at$(0.22)) }, { x: X(0.3), y: low }];
     const ups = [0.3, 0.28, 0.32, 0.2], tumble = [520, -560, 600, -420];
     for (let i = 0; i < 4; i++) {
       const P = K[i], Q = K[i + 1], apex = Math.max(top, Math.min(P.y, Q.y) - H * ups[i]);
