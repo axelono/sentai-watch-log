@@ -8862,17 +8862,104 @@
     const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack, roots, crowns: crowns && crowns.list }), () => null);
     // the screen takeover: the cracks run on out of the bay and across the whole page
     const gate2 = crowns && back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: crowns.cracksAt });
-    const spill = gate2 ? gate2.finished.then(() => ecPageCracks({ bay, edges: crowns.edges, from: crowns.cracksAt, close: crowns.close }), () => null) : null;
+    const spill = gate2 ? gate2.finished.then(() => ecPageCracks({ bay, vb, rack, edges: crowns.edges, from: crowns.cracksAt, close: crowns.close }), () => null) : null;
     return Promise.allSettled([...anims.map(a => a.finished), home, spill]).then(() => {
       back.remove(); front.remove();
       EC_TEAM.forEach((_, k) => ecRackWait(rack, k, false));
     });
   }
 
+  // More pillars, filling the screen (Axel, 2026-12-12, "more pillars that fill out the screen"): while the cracks spill
+  // across the page, rock pillars burst up from the bottom of the window in a wave out from the hangar, a back rank and
+  // a front rank, and shorter ones break down from the top edge. Each carries a seam in one of the five colours. They
+  // stay clear of the hangar and the key on the rack, so the crowned pillars and the shards going home stay in view,
+  // and they sink back from the outside in as the cracks close.
+  function ecPagePillars(g, anims, { scr, vb, rack, vw, vh, close }) {
+    const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
+    const [b0, b1] = [scr(vb.x, vb.y), scr(vb.x + vb.width, vb.y + vb.height)];
+    const keep = [{ l: Math.min(b0[0], b1[0]), r: Math.max(b0[0], b1[0]), t: Math.min(b0[1], b1[1]), b: Math.max(b0[1], b1[1]) }];
+    try {
+      const ks = rack && (String(rack.tagName).toLowerCase() === 'svg' ? rack : rack.querySelector && rack.querySelector('svg'));
+      const kr = ks && ks.getBoundingClientRect && ks.getBoundingClientRect();
+      if (kr && kr.width && [kr.left, kr.right, kr.top, kr.bottom].every(Number.isFinite)) keep.push({ l: kr.left, r: kr.right, t: kr.top, b: kr.bottom });
+    } catch (e) { /* no rack to keep clear */ }
+    const midX = (keep[0].l + keep[0].r) / 2;
+    let seed = 59;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // the tallest a pillar at x can be without reaching into the hangar or the rack key
+    const room = (x, w, fromTop, want) => {
+      let H = want;
+      for (const k of keep) {
+        if (x + w < k.l - 10 || x - w > k.r + 10) continue;
+        H = Math.min(H, fromTop ? k.t - 10 : vh - (k.b + 10));
+      }
+      return H;
+    };
+    const ranks = [
+      { gap: 62, w: [15, 24], h: [.42, .74], top: false, fill: '#3f2a22', side: '#2f1f19', edge: '#6e4d3e', lag: 0 },
+      { gap: 74, w: [18, 28], h: [.2, .44], top: false, fill: '#5e4033', side: '#46302a', edge: '#8a6250', lag: 140 },
+      { gap: 88, w: [12, 20], h: [.12, .28], top: true, fill: '#4a3129', side: '#36241d', edge: '#7a5645', lag: 380 }
+    ];
+    const far = Math.max(midX, vw - midX) || 1;
+    let n = 0;
+    ranks.forEach((rk, ri) => {
+      for (let x0 = rk.gap * (ri % 2 ? .5 : .2); x0 < vw + rk.gap * .4; x0 += rk.gap) {
+        const px = x0 + (rnd() - .5) * rk.gap * .35, w = rk.w[0] + rnd() * (rk.w[1] - rk.w[0]);
+        const H = room(px, w, rk.top, vh * (rk.h[0] + rnd() * (rk.h[1] - rk.h[0])));
+        if (!(H >= 26)) continue;
+        const k = n++ % 5, dir = rk.top ? 1 : -1, base = rk.top ? -8 : vh + 8, tip = base + dir * H;
+        const left = [], right = [];
+        for (let i = 0; i <= 6; i++) {
+          const y = base + dir * H * i / 6, taper = 1 - 0.3 * i / 6;
+          left.push([px - w * taper + (rnd() - .5) * 4, y]); right.unshift([px + w * taper + (rnd() - .5) * 4, y]);
+        }
+        const peak = [[px - w * .5, tip + dir * 5], [px - w * .05, tip + dir * (8 + rnd() * 6)], [px + w * .35, tip + dir * 2], [px + w * .62, tip + dir * 7]];
+        const outline = [...left, ...peak, ...right];
+        const pg = svgEl('g', {}, g);
+        svgEl('path', { d: 'M' + outline.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L') + ' Z', fill: rk.fill, stroke: '#21140f', 'stroke-width': 1.4 }, pg);
+        svgEl('path', { d: `M${(px + w * .22).toFixed(1)} ${base} L${(px + w * .18).toFixed(1)} ${(tip + dir * 6).toFixed(1)} L${(px + w * .6).toFixed(1)} ${(tip + dir * 7).toFixed(1)} L${right[right.length - 1][0].toFixed(1)} ${base} Z`, fill: rk.side, opacity: .9 }, pg);
+        svgEl('path', { d: `M${(left[0][0] + 2).toFixed(1)} ${base} L${(left[left.length - 1][0] + 2).toFixed(1)} ${(tip + dir * 4).toFixed(1)}`, stroke: rk.edge, 'stroke-width': 1.6 }, pg);
+        for (let i = 1; i < 4; i++) {
+          const y = base + dir * H * i / 4.3;
+          svgEl('path', { d: `M${(px - w * .55).toFixed(1)} ${y.toFixed(1)} l${(w * .4).toFixed(1)} ${(3 + i).toFixed(1)} l${(w * .45).toFixed(1)} -2`, stroke: '#21140f', 'stroke-width': 1.1, fill: 'none' }, pg);
+        }
+        const seam = `M${px - 2} ${base} L${(px + 3).toFixed(1)} ${(base + dir * H * .35).toFixed(1)} L${(px - 1).toFixed(1)} ${(base + dir * H * .68).toFixed(1)} L${(px + 2).toFixed(1)} ${(tip + dir * 9).toFixed(1)}`;
+        const sg = svgEl('path', { d: seam, stroke: glow(k), 'stroke-width': 6, opacity: 0, fill: 'none', 'stroke-linejoin': 'round' }, pg);
+        sg.style.filter = 'blur(3px)';
+        const sc = svgEl('path', { d: seam, stroke: k === 1 ? '#e8ecf4' : EC_TEAM[k], 'stroke-width': 1.8, opacity: 0, fill: 'none', 'stroke-linejoin': 'round' }, pg);
+        // up in a wave out from the hangar; down again from the outside in
+        const reachOut = Math.min(1, Math.abs(px - midX) / far);
+        const rise = 260 + rk.lag + reachOut * 900 + rnd() * 120, sink = Math.max(rise + 1400, close - 500 + (1 - reachOut) * 500 + rnd() * 80);
+        const life = sink + 700 - rise, of = ms => Math.min(.998, ms / life), off = -dir * (H + 16);
+        anims.push(pg.animate([{ transform: `translateY(${off}px)`, opacity: 0 }, { transform: `translateY(${off}px)`, opacity: 1, offset: .001 },
+          { transform: `translateY(${dir * 9}px)`, opacity: 1, offset: of(340) }, { transform: `translateY(${-dir * 3}px)`, opacity: 1, offset: of(450) },
+          { transform: 'translateY(0px)', opacity: 1, offset: of(560) }, { transform: 'translateY(0px)', opacity: 1, offset: of(sink - rise) },
+          { transform: `translateY(${off}px)`, opacity: 1, offset: .999 }, { transform: `translateY(${off}px)`, opacity: 0 }],
+          { duration: life, delay: rise, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' }));
+        for (const [node, o] of [[sg, .75], [sc, 1]])
+          anims.push(node.animate([{ opacity: 0 }, { opacity: 0, offset: of(420) }, { opacity: o, offset: of(620) }, { opacity: o, offset: of(sink - rise - 100) }, { opacity: 0, offset: of(sink - rise + 200) }, { opacity: 0 }],
+            { duration: life, delay: rise, easing: 'linear', fill: 'both' }));
+        // dust and chips where it breaks through the edge of the window
+        const dust = svgEl('ellipse', { cx: px, cy: base, rx: w * 1.4, ry: 9, fill: '#8a6250', opacity: 0 }, g);
+        dust.style.transformBox = 'fill-box'; dust.style.transformOrigin = 'center'; dust.style.filter = 'blur(5px)';
+        anims.push(dust.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: .55, transform: 'scale(1.3)', offset: .3 }, { opacity: 0, transform: `scale(2.2, 1.8) translateY(${dir * 8}px)` }],
+          { duration: 1000, delay: rise, easing: 'ease-out', fill: 'forwards' }));
+        for (let c = 0; c < 4; c++) {
+          const side = c % 2 ? 1 : -1, sz = 2.4 + (c % 3) * 1.2, hh = 18 + rnd() * 26, dx = w + 8 + rnd() * 22;
+          const chip = svgEl('path', { d: `M${-sz} 0 L${-sz * .3} ${-sz} L${sz} ${-sz * .4} L${sz * .6} ${sz * .7} Z`, fill: c === 0 ? glow(k) : '#5c3a2c', opacity: 0 }, g);
+          chip.style.transformBox = 'view-box'; chip.style.transformOrigin = '0px 0px';
+          const cf = (u, h) => `translate(${(px + side * dx * u).toFixed(1)}px, ${(base + dir * h).toFixed(1)}px) rotate(${(side * u * 280).toFixed(0)}deg)`;
+          anims.push(chip.animate([{ transform: cf(0, 0), opacity: 1 }, { transform: cf(.5, hh), opacity: 1, offset: .4 }, { transform: cf(1, -10), opacity: 0 }],
+            { duration: 720, delay: rise + 30 + c * 30, easing: 'linear', fill: 'forwards' }));
+        }
+      }
+    });
+  }
+
   // The screen takeover for Changeman's hangar beat (Axel, 2026-12-12, "have the cracks take over more of the screen,
   // keeping the screen takeover theme"): where each crack reaches the edge of the bay it carries on across the page
   // in its colour, out to the edge of the window, splitting into branches as it goes, and they all close together.
-  function ecPageCracks({ bay, edges, from, close }) {
+  function ecPageCracks({ bay, vb, rack, edges, from, close }) {
     if (typeof document === 'undefined' || !bay.getScreenCTM || !bay.createSVGPoint || !edges || !edges.length) return null;
     const ctm = bay.getScreenCTM();
     if (!ctm) return null;
@@ -8880,6 +8967,8 @@
     const page = pageLayer();
     if (!page) return null;
     const vw = innerWidth, vh = innerHeight, anims = [];
+    // the rock pillars go in first so the cracks run over them
+    if (vb) ecPagePillars(svgEl('g', {}, page), anims, { scr, vb, rack, vw, vh, close: close - from });
     const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
     const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k], core = k => k === 1 ? '#e8ecf4' : EC_TEAM[k];
     let seed = 41;
