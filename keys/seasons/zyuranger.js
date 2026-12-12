@@ -567,7 +567,7 @@
     svgEl('circle', { cx: px(vw * 0.82), cy: px(-H + vh * 0.14), r: px(Math.max(vw, vh) * 0.28), fill: zyGlow(pg.defs, '#fff6d6', [[0, 0.55], [0.3, 0.25], [1, 0]]) }, g);
     zyBands(g, -m, vw + m, rockTop, -56, 2026, { n: 12, grass: true, shift: 3 });
     // the dark underside of the rock over the dusk, with roots and drips
-    svgEl('path', { d: `M${-m} -6 H${px(vw + m)} V8 Q${px(vw * 0.7)} 2 ${px(vw * 0.5)} 10 Q${px(vw * 0.3)} 2 ${-m} 8 Z`, fill: '#3a2618' }, g);
+    svgEl('path', { d: `M${-m} -18 H${px(vw + m)} V0 Q${px(vw * 0.7)} -8 ${px(vw * 0.5)} 0 Q${px(vw * 0.3)} -8 ${-m} 0 Z`, fill: '#3a2618' }, g);
     return { g, H };
   }
 
@@ -874,7 +874,7 @@
       // the beasts gather: each walks in from the nearer screen edge along the ground in front of the bay, round the
       // front of the robot on an ellipse to its place, turns to face the robot and bows; the Pteranodon circles over
       // the robot's head and hovers there to bow
-      const bs = clamp(rh / 600, 0.4, 1.5), erx = Math.max(rw * 0.5, Math.min(vw * 0.42, rw * 0.95)), ery = Math.max(10, rh * 0.06);
+      const bs = clamp(rh / 600, 0.55, 1.5), erx = Math.max(rw * 0.5, Math.min(vw * 0.42, rw * 0.95)), ery = Math.max(10, rh * 0.06);
       ZY_BEASTS.forEach((B, i) => {
         const s = bs * (i === 0 ? 1.2 : i === 1 ? 1.1 : 0.95), node = pin(zyBeast(beastG, i, s)), t = L.walk[i], frames = [];
         node.style.opacity = '0';
