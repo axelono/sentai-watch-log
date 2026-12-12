@@ -185,9 +185,9 @@
     for (let k = 0; k <= n; k++) { const ph = rnd() * 6, amp = k ? 3 + rnd() * 7 : 2; wave.push(x => amp * Math.sin(x / (40 + 30 * (k % 3)) + ph) + amp * 0.5 * Math.sin(x / 13 + ph * 2)); }
     for (let k = 0; k < n; k++) {
       const t = tops[k], b = tops[k + 1];
-      let d = `M${px(x0)} ${px(b + 2)}`;
+      let d = `M${px(x0)} ${px(b + 16)}`;
       for (let x = x0; x <= x1 + step; x += step) d += ` L${px(Math.min(x, x1))} ${px(t + wave[k](x))}`;
-      d += ` L${px(x1)} ${px(b + 2)} Z`;
+      d += ` L${px(x1)} ${px(b + 16)} Z`;
       const col = o.grass && k === 0 ? ZY_STRATA[0] : ZY_STRATA[1 + (k + (o.shift || 0)) % (ZY_STRATA.length - 1)];
       svgEl('path', { d, fill: col }, g);
       // a darker seam along the band's top
@@ -370,7 +370,7 @@
             const [sx, sy] = toScreen(r % 2 === 0 ? 30 + k * 36 : 210 - k * 36, [40, 95, 150, 210][r]);
             const puff = pin(svgEl('circle', { r: 14, fill: zyGlow(fdefs, '#b08a62', [[0, 0.75], [0.6, 0.35], [1, 0]]), opacity: 0 }, lowFx));
             const dx = (rnd() - 0.5) * 120 * sc, dy = -40 * sc - rnd() * 60 * sc, tt = t + C.brushMs[r] * k / 6;
-            keep(puff.animate([{ transform: TF(sx, sy, 0.5 * sc), opacity: 0.85 }, { transform: TF(sx + dx, sy + dy, 2.6 * sc), opacity: 0 }], { duration: 900, delay: tt, easing: 'ease-out', fill: 'both' }));
+            keep(puff.animate([{ transform: TF(sx, sy, 0.5 * sc), opacity: 0.85 }, { transform: TF(sx + dx, sy + dy, 2.6 * sc), opacity: 0 }], { duration: 900, delay: tt, easing: 'ease-out', fill: 'forwards' }));
           }
         });
 
@@ -386,7 +386,7 @@
         const flash = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: '#ffe9b0', opacity: 0 }, topFx);
         keep(flash.animate([{ opacity: 0 }, { opacity: 0.55, offset: 0.12 }, { opacity: 0 }], { duration: 600, delay: C.shatter, easing: 'ease-out', fill: 'both' }));
         const ring = pin(svgEl('circle', { r: 100, fill: 'none', stroke: '#ffd27a', 'stroke-width': 5, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, topFx));
-        keep(ring.animate([{ transform: TF(kx, ky, 0.2), opacity: 0.9 }, { transform: TF(kx, ky, reach / 100), opacity: 0 }], { duration: 900, delay: C.shatter, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }));
+        keep(ring.animate([{ transform: TF(kx, ky, 0.2), opacity: 0.9 }, { transform: TF(kx, ky, reach / 100), opacity: 0 }], { duration: 900, delay: C.shatter, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }));
         zyShake([pg.back, fg], C.shatter, 520, 9 * sc, keep, 7);
 
         // 4. the jungle unfurls from the edges of the screen along the ground
@@ -394,9 +394,9 @@
 
         // 5. the five footprints stomp across the page, one stride each, in the team's colours; each lands with a
         //    puff of dust and a jolt, and lights its mark on the key
-        const ps = clamp(Math.min(vw, vh) * 0.11, 46, 150);
+        const ps = clamp(Math.min(vw * 0.09, (vh - G) * 0.2), 30, 120);
         C.steps.forEach((t, i) => {
-          const u = (i + 0.5) / 5, x = vw * (0.1 + u * 0.8), y = (i % 2 ? G * 0.62 : G * 0.42) + (rnd() - 0.5) * vh * 0.05, rot = 72 + (i % 2 ? 10 : -10);
+          const u = (i + 0.5) / 5, x = vw * (0.1 + u * 0.8), y = G + (vh - G) * (i % 2 ? 0.66 : 0.36), rot = 82 + (i % 2 ? 8 : -8);
           const glow = pin(svgEl('circle', { r: ps * 1.3, fill: zyGlow(fdefs, ZY_GLOW[i]), opacity: 0 }, lowFx));
           keep(glow.animate([{ transform: TF(x, y, 0.5), opacity: 0 }, { transform: TF(x, y, 1.1), opacity: 0.8, offset: 0.15 }, { transform: TF(x, y, 1.4), opacity: 0 }], { duration: 900, delay: t, easing: 'ease-out', fill: 'both' }));
           const fp = pin(zyPrint(lowFx, ps, { fill: ZY_TEAM[i], stroke: ZY_EDGE[i], 'stroke-width': 3, opacity: 0 }));
@@ -404,7 +404,7 @@
             { duration: 2400, delay: t - 80, easing: 'linear', fill: 'both' }));
           for (let k = 0; k < 6; k++) {
             const a = k / 6 * Math.PI * 2 + rnd(), puff = pin(svgEl('circle', { r: 12, fill: zyGlow(fdefs, '#c8a678', [[0, 0.7], [0.6, 0.3], [1, 0]]), opacity: 0 }, lowFx));
-            keep(puff.animate([{ transform: TF(x, y, 0.6 * sc), opacity: 0.8 }, { transform: TF(x + Math.cos(a) * ps * 1.3, y + Math.sin(a) * ps * 0.8, 2.2 * sc), opacity: 0 }], { duration: 700, delay: t + 20, easing: 'ease-out', fill: 'both' }));
+            keep(puff.animate([{ transform: TF(x, y, 0.6 * sc), opacity: 0.8 }, { transform: TF(x + Math.cos(a) * ps * 1.3, y + Math.sin(a) * ps * 0.8, 2.2 * sc), opacity: 0 }], { duration: 700, delay: t + 20, easing: 'ease-out', fill: 'forwards' }));
           }
           zyShake([pg.back], t, 260, 4 * sc, keep, 20 + i);
         });
@@ -414,7 +414,7 @@
         const [cx, cy] = W.volcano.crater, vs = W.volcano.w;
         keep(W.volcano.glow.animate([{ opacity: 0.4 }, { opacity: 0.4, offset: o(C.erupt - 300) }, { opacity: 1, offset: o(C.erupt + 200) }, { opacity: 0.7, offset: o(C.clear) }, { opacity: 0.55 }], { duration: E, easing: 'linear', fill: 'both' }));
         const vflash = pin(svgEl('circle', { r: 100, fill: zyGlow(pg.defs, '#ffb060'), opacity: 0 }, W.fx));
-        keep(vflash.animate([{ transform: TF(cx, cy, 0.2), opacity: 1 }, { transform: TF(cx, cy, vs / 50), opacity: 0 }], { duration: 1200, delay: C.erupt, easing: 'ease-out', fill: 'both' }));
+        keep(vflash.animate([{ transform: TF(cx, cy, 0.2), opacity: 1 }, { transform: TF(cx, cy, vs / 50), opacity: 0 }], { duration: 1200, delay: C.erupt, easing: 'ease-out', fill: 'forwards' }));
         for (let k = 0; k < 7; k++) {
           const puff = pin(svgEl('circle', { r: vs * 0.2, fill: zyGlow(pg.defs, k % 2 ? '#4a3a40' : '#5e4a4a', [[0, 0.85], [0.6, 0.5], [1, 0]]), opacity: 0 }, W.fx));
           const dx = (rnd() - 0.3) * vs * 0.4, top = cy - vh * (0.35 + rnd() * 0.15);
@@ -457,7 +457,7 @@
           if (!B.fly) for (let k = 0; k < 7; k++) {
             const u = (k + 0.5) / 7, puff = pin(svgEl('circle', { r: 10, fill: zyGlow(fdefs, '#c8a678', [[0, 0.6], [0.6, 0.25], [1, 0]]), opacity: 0 }, lowFx));
             const xx = x0 + (x1 - x0) * u - dir * B.len * s * 0.35;
-            keep(puff.animate([{ transform: TF(xx, G + 6, 0.6 * s), opacity: 0.8 }, { transform: TF(xx - dir * 30 * s, G - 18 * s, 2.4 * s), opacity: 0 }], { duration: 800, delay: t + C.paradeMs * u, easing: 'ease-out', fill: 'both' }));
+            keep(puff.animate([{ transform: TF(xx, G + 6, 0.6 * s), opacity: 0.8 }, { transform: TF(xx - dir * 30 * s, G - 18 * s, 2.4 * s), opacity: 0 }], { duration: 800, delay: t + C.paradeMs * u, easing: 'ease-out', fill: 'forwards' }));
           }
         });
 
@@ -819,10 +819,10 @@
     // the armour shows: a glint and sparks in the five colours off each guard
     stones.forEach(({ cx, cy }, gi) => {
       const g = pin(svgEl('circle', { r: 40, fill: zyGlow(ldefs, ZY_GREEN), opacity: 0 }, layer));
-      keep(g.animate([{ transform: TF(cx, cy, 0.4), opacity: 1 }, { transform: TF(cx, cy, 1.9), opacity: 0 }], { duration: 800, delay: L.split + gi * 60, easing: 'ease-out', fill: 'both' }));
+      keep(g.animate([{ transform: TF(cx, cy, 0.4), opacity: 1 }, { transform: TF(cx, cy, 1.9), opacity: 0 }], { duration: 800, delay: L.split + gi * 60, easing: 'ease-out', fill: 'forwards' }));
       for (let k = 0; k < 10; k++) {
         const a = k / 10 * Math.PI * 2 + rnd() * 0.4, sp = pin(svgEl('circle', { r: 2.6, fill: ZY_GLOW[k % 5], opacity: 0 }, layer)), d = 40 + rnd() * 30;
-        keep(sp.animate([{ transform: TF(cx, cy, 1), opacity: 1 }, { transform: TF(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0.4), opacity: 0 }], { duration: 650, delay: L.split + 60 + gi * 60, easing: 'ease-out', fill: 'both' }));
+        keep(sp.animate([{ transform: TF(cx, cy, 1), opacity: 1 }, { transform: TF(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0.4), opacity: 0 }], { duration: 650, delay: L.split + 60 + gi * 60, easing: 'ease-out', fill: 'forwards' }));
       }
     });
 
@@ -855,7 +855,7 @@
         zyShake([pg.back, owner && owner.style ? owner : null, fg], t, 520, 9 * sc, keep, 70 + gi);
         for (let k = 0; k < 8; k++) {
           const a = Math.PI + k / 7 * Math.PI, puff = pin(svgEl('circle', { r: 14, fill: zyGlow(fdefs, '#c8a678', [[0, 0.7], [0.6, 0.3], [1, 0]]), opacity: 0 }, crackG));
-          keep(puff.animate([{ transform: TF(gx, fy, 0.6 * sc), opacity: 0.85 }, { transform: TF(gx + Math.cos(a) * rw * 0.5, fy + Math.sin(a) * 30 * sc, 2.4 * sc), opacity: 0 }], { duration: 750, delay: t, easing: 'ease-out', fill: 'both' }));
+          keep(puff.animate([{ transform: TF(gx, fy, 0.6 * sc), opacity: 0.85 }, { transform: TF(gx + Math.cos(a) * rw * 0.5, fy + Math.sin(a) * 30 * sc, 2.4 * sc), opacity: 0 }], { duration: 750, delay: t, easing: 'ease-out', fill: 'forwards' }));
         }
         [-1, 1].forEach(dir => {
           let x = gx, y = fy, d = `M${px(x)} ${px(y)}`;
@@ -873,7 +873,7 @@
       // the beasts gather: each walks in from the nearer screen edge along the ground in front of the bay, round the
       // front of the robot on an ellipse to its place, turns to face the robot and bows; the Pteranodon circles over
       // the robot's head and hovers there to bow
-      const bs = clamp(rh / 300, 0.6, 2.6), erx = rw * 0.62, ery = Math.max(10, rh * 0.05);
+      const bs = clamp(rh / 600, 0.4, 1.5), erx = Math.max(rw * 0.5, Math.min(vw * 0.42, rw * 0.95)), ery = Math.max(10, rh * 0.06);
       ZY_BEASTS.forEach((B, i) => {
         const s = bs * (i === 0 ? 1.2 : i === 1 ? 1.1 : 0.95), node = pin(zyBeast(beastG, i, s)), t = L.walk[i], frames = [];
         node.style.opacity = '0';
@@ -888,12 +888,13 @@
           keep(node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, delay: L.wither, fill: 'forwards' }));
           return;
         }
-        const ang = ZY_STATIONS[i] * Math.PI / 180, fromLeft = Math.cos(ang) < 0, ex = rcx + Math.cos(ang) * erx, ey = fy + Math.sin(ang) * ery;
+        const ang = ZY_STATIONS[i] * Math.PI / 180, fromLeft = Math.cos(ang) < 0, edge = B.len * s * 0.55, ex = clamp(rcx + Math.cos(ang) * erx, edge, vw - edge), ey = fy + Math.sin(ang) * ery;
         const sideA = fromLeft ? Math.PI : 0, x0 = fromLeft ? -B.len * s : vw + B.len * s, n = 12;
         const pts = [];
-        for (let k = 0; k <= n; k++) pts.push([x0 + ((rcx + Math.cos(sideA) * erx) - x0) * k / n, fy]);
+        const side0 = clamp(rcx + Math.cos(sideA) * erx, edge, vw - edge);
+        for (let k = 0; k <= n; k++) pts.push([x0 + (side0 - x0) * k / n, fy]);
         // round the front of the ellipse from the side to the station (sin > 0 is the front, below the robot's middle)
-        for (let k = 1; k <= n; k++) { const a = sideA + (ang - sideA) * k / n; pts.push([rcx + Math.cos(a) * erx, fy + Math.sin(a) * ery]); }
+        for (let k = 1; k <= n; k++) { const a = sideA + (ang - sideA) * k / n; pts.push([clamp(rcx + Math.cos(a) * erx, edge, vw - edge), fy + Math.sin(a) * ery]); }
         pts[pts.length - 1] = [ex, ey];
         const face = ex < rcx ? 1 : -1;
         pts.forEach(([x, y], k) => {
