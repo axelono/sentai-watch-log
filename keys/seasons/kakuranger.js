@@ -27,7 +27,7 @@
   const KK_MARKS = [52, 82, 112, 142, 172].map(y => [45, y]);                    // the brush cuts' middles
   const KK_BOOT = [[132, 482], [186, 482], [192, 493], [192, 502], [198, 513], [198, 531], [193, 535], [122, 535], [118, 530], [121, 515], [126, 508]];
   // where each member stands in the row, left to right: blue, white, red, yellow, black (red in the middle)
-  const KK_ROW = [2, 1, 3, 0, 4];
+  const KK_ROW = [3, 1, 0, 2, 4];
 
   const px = v => (+v).toFixed(1);
   const pin = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
@@ -628,7 +628,7 @@
 
         // 5. the brush cuts become the ninja: each flies off the key as a drop of ink in its member's colour, sweeps a
         //    stroke of colour on the rooftops and becomes that ninja, the red one in the middle
-        const hN = clamp(vh * 0.16, 60, 150), feet = vh - Math.max(8, vh * 0.02), spc = clamp(hN * 0.75, 40, 160);
+        const hN = clamp(vh * 0.16, 60, 150), feet = vh - Math.max(8, vh * 0.02), spc = Math.min(clamp(hN * 0.75, 40, 160), (vw - hN * 0.8) / 4);
         const ninjaAt = {};
         KK_ROW.forEach((i, k) => { ninjaAt[i] = [vw / 2 + (k - 2) * spc, feet - (k === 2 ? 0 : hN * 0.06)]; });
         // in front of the lifted robot, along the foot of the page (the strokes behind them)
@@ -1079,7 +1079,10 @@
 
       // the five ninja drop in, flipping, and land crouched round the robot; the red one last, in the middle
       const H = castle.eave - Gf, ns = clamp(rh / 420 * 1.1, 0.55, 1.6), hx = Math.max(40, Math.min(rw * 1.15, vw / 2 - 30 * ns));
-      const spot = { 1: [-hx, Gf], 2: [-hx * 0.62, Gf], 0: [0, Gf + H * 0.55], 3: [hx * 0.62, Gf], 4: [hx, Gf] };
+      // the four round the robot keep inside the page (on a phone the robot stands right of the middle), the red one
+      // under its feet, low on the slope below the seals
+      const mg = 26 * ns + 8, cx0 = clamp(rcx, Math.min(vw / 2, hx + mg), Math.max(vw / 2, vw - hx - mg)) - rcx;
+      const spot = { 1: [cx0 - hx, Gf], 2: [cx0 - hx * 0.6, Gf], 0: [0, Gf + H * 0.9], 3: [cx0 + hx * 0.6, Gf], 4: [cx0 + hx, Gf] };
       [1, 2, 3, 4, 0].forEach((i, k) => {
         const t = L.ninja[k], x = clamp(rcx + spot[i][0], 26 * ns + 8, vw - 26 * ns - 8), y = Math.min(spot[i][1], vh - 4), face = i === 0 ? 1 : x < rcx ? 1 : -1;
         const nj = pin(svgEl('g', {}, W.extra)), hop = pin(svgEl('g', {}, nj));
