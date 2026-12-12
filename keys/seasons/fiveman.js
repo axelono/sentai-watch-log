@@ -934,8 +934,8 @@
         keep(c.animate([{ transform: TF(sx, sy, 0.3), opacity: 0.9 }, { transform: TF(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.6, 1.8), opacity: 0 }], { duration: 900 + rnd() * 500, delay: shut + rnd() * 80, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' }));
       }
 
-      // full marks: the stamp comes down from above, slams onto the middle of the screen and lifts away, leaving a
-      // red ring, a gold star and FULL MARKS
+      // full marks: a round rubber stamp, seen from above, comes down out of the screen onto the middle of the page,
+      // presses, and lifts away; the mark it leaves under it is the red ring, the gold star and FULL MARKS
       const S = clamp(Math.min(vw, vh) * 0.3, 110, 300), sx = vw / 2, sy = vh / 2, hit = L.stamp + L.stampMs;
       const print = pin(svgEl('g', { opacity: 0 }, front));
       svgEl('circle', { cx: 0, cy: 0, r: px(S * 0.5), fill: 'none', stroke: FM_INK, 'stroke-width': px(S * 0.045) }, print);
@@ -943,17 +943,28 @@
       svgEl('path', { d: fmStar(S * 0.3), fill: FM_GOLD, stroke: '#a8822f', 'stroke-width': px(S * 0.015), 'stroke-linejoin': 'round', transform: `translate(0 ${px(-S * 0.05)})` }, print);
       const word = svgEl('text', { x: 0, y: px(S * 0.33), 'font-family': FM_FONT, 'font-size': px(S * 0.105), 'font-weight': 700, fill: FM_INK, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'letter-spacing': px(S * 0.01) }, print);
       word.textContent = 'FULL MARKS';
-      keep(print.animate([{ transform: TF(sx, sy, 1.15, -8), opacity: 0 }, { transform: TF(sx, sy, 1.15, -8), opacity: 0, offset: o(hit) }, { transform: TF(sx, sy, 1, -8), opacity: 0.95, offset: o(hit + 90) },
-        { transform: TF(sx, sy, 1, -8), opacity: 0.9, offset: o(L.fadeOut) }, { transform: TF(sx, sy, 1, -8), opacity: 0 }], { duration: L.end, easing: 'ease-out', fill: 'both' }));
-      const tool = pin(svgEl('g', {}, front));
-      svgEl('rect', { x: px(-S * 0.55), y: px(-S * 0.14), width: px(S * 1.1), height: px(S * 0.14), rx: 4, fill: FM_INK, opacity: 0.9 }, tool);
-      svgEl('rect', { x: px(-S * 0.5), y: px(-S * 0.34), width: px(S), height: px(S * 0.2), rx: 6, fill: '#8a5a32', stroke: '#4c3119', 'stroke-width': 2 }, tool);
-      svgEl('path', { d: `M${px(-S * 0.1)} ${px(-S * 0.34)} L${px(-S * 0.12)} ${px(-S * 0.75)} H${px(S * 0.12)} L${px(S * 0.1)} ${px(-S * 0.34)} Z`, fill: '#b07a44', stroke: '#4c3119', 'stroke-width': 2 }, tool);
-      svgEl('ellipse', { cx: 0, cy: px(-S * 0.82), rx: px(S * 0.2), ry: px(S * 0.13), fill: FM_TEAM[0], stroke: '#7a1d1d', 'stroke-width': 2 }, tool);
-      const up = -S * 1.4 - sy;
-      keep(tool.animate([{ transform: TF(sx, sy + up, 1.4, -8), opacity: 0 }, { transform: TF(sx, sy + up, 1.4, -8), opacity: 0, offset: o(L.stamp) }, { transform: TF(sx, sy - S * 0.6, 1.25, -8), opacity: 1, offset: o(L.stamp + L.stampMs * 0.55), easing: 'cubic-bezier(.6,0,1,1)' },
-        { transform: TF(sx, sy, 1, -8), opacity: 1, offset: o(hit) }, { transform: TF(sx, sy + 4, 1.02, -8, 0.95), opacity: 1, offset: o(hit + 120) }, { transform: TF(sx, sy, 1, -8), opacity: 1, offset: o(L.lift), easing: 'cubic-bezier(.4,0,.6,1)' },
-        { transform: TF(sx, sy + up, 1.3, -14), opacity: 1, offset: o(L.lift + 600) }, { transform: TF(sx, sy + up, 1.3, -14), opacity: 0 }], { duration: L.end, fill: 'both' }));
+      // the mark is inked at the hit, under the stamp, and shows as the stamp lifts off it
+      keep(print.animate([{ transform: TF(sx, sy, 1, -8), opacity: 0 }, { transform: TF(sx, sy, 1, -8), opacity: 0, offset: o(hit) }, { transform: TF(sx, sy, 1, -8), opacity: 0.95, offset: o(hit + 1) },
+        { transform: TF(sx, sy, 1, -8), opacity: 0.9, offset: o(L.fadeOut) }, { transform: TF(sx, sy, 1, -8), opacity: 0 }], { duration: L.end, fill: 'both' }));
+      // the stamp's shadow on the page: wide and faint while it is high, tight and dark as it presses
+      const shadow = pin(svgEl('circle', { r: px(S * 0.62), fill: fmGlow(fdefs, '#000000', [[0, 0.5], [0.7, 0.3], [1, 0]]), opacity: 0 }, front));
+      keep(shadow.animate([{ transform: TF(sx + S * 0.25, sy + S * 0.3, 1.8), opacity: 0 }, { transform: TF(sx + S * 0.25, sy + S * 0.3, 1.8), opacity: 0, offset: o(L.stamp) },
+        { transform: TF(sx + S * 0.05, sy + S * 0.06, 1.02), opacity: 0.85, offset: o(hit) }, { transform: TF(sx + S * 0.05, sy + S * 0.06, 1.02), opacity: 0.85, offset: o(L.lift) },
+        { transform: TF(sx + S * 0.3, sy + S * 0.35, 1.9), opacity: 0, offset: o(L.lift + 650) }, { transform: TF(sx + S * 0.3, sy + S * 0.35, 1.9), opacity: 0 }], { duration: L.end, easing: 'ease-in', fill: 'both' }));
+      // the stamp from above: a wooden disc a little wider than the mark, red ink round its rim, a turned knob on top
+      const tool = pin(svgEl('g', { opacity: 0 }, front));
+      svgEl('circle', { r: px(S * 0.57), fill: FM_INK, opacity: 0.9 }, tool);
+      svgEl('circle', { r: px(S * 0.53), fill: '#8a5a32', stroke: '#4c3119', 'stroke-width': 2 }, tool);
+      svgEl('circle', { r: px(S * 0.42), fill: 'none', stroke: '#6b4627', 'stroke-width': px(S * 0.02), opacity: 0.7 }, tool);
+      svgEl('circle', { r: px(S * 0.3), fill: 'none', stroke: '#6b4627', 'stroke-width': px(S * 0.012), opacity: 0.5 }, tool);
+      svgEl('circle', { r: px(S * 0.22), fill: '#b07a44', stroke: '#4c3119', 'stroke-width': 2 }, tool);
+      svgEl('circle', { r: px(S * 0.14), fill: FM_TEAM[0], stroke: '#7a1d1d', 'stroke-width': 2 }, tool);
+      svgEl('ellipse', { cx: px(-S * 0.05), cy: px(-S * 0.06), rx: px(S * 0.06), ry: px(S * 0.035), fill: '#ffffff', opacity: 0.45 }, tool);
+      keep(tool.animate([{ transform: TF(sx + S * 0.2, sy - S * 0.3, 3.2, -30), opacity: 0 }, { transform: TF(sx + S * 0.2, sy - S * 0.3, 3.2, -30), opacity: 0, offset: o(L.stamp) },
+        { transform: TF(sx + S * 0.08, sy - S * 0.1, 1.9, -16), opacity: 1, offset: o(L.stamp + L.stampMs * 0.45), easing: 'cubic-bezier(.6,0,1,1)' },
+        { transform: TF(sx, sy, 1, -8), opacity: 1, offset: o(hit) }, { transform: TF(sx, sy, 0.95, -8), opacity: 1, offset: o(hit + 110) },
+        { transform: TF(sx, sy, 0.97, -8), opacity: 1, offset: o(L.lift), easing: 'cubic-bezier(.4,0,.8,.6)' },
+        { transform: TF(sx + S * 0.3, sy - S * 0.4, 3, 6), opacity: 0, offset: o(L.lift + 650) }, { transform: TF(sx + S * 0.3, sy - S * 0.4, 3, 6), opacity: 0 }], { duration: L.end, fill: 'both' }));
       const ring = pin(svgEl('circle', { r: px(S * 0.5), fill: 'none', stroke: FM_GOLD, 'stroke-width': 4, opacity: 0 }, front));
       keep(ring.animate([{ transform: TF(sx, sy, 0.9), opacity: 0.9 }, { transform: TF(sx, sy, 2.4), opacity: 0 }], { duration: 650, delay: hit, easing: 'ease-out', fill: 'forwards' }));
       const flash = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: '#fff6d8', opacity: 0 }, front);
