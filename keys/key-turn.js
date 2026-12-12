@@ -3035,9 +3035,28 @@
     "M-6 -26 Q-15 -20 -14 -10 M6 -26 Q15 -20 13 -12 M-2 -22 L-2 -21 M2 -22 L2 -21 M-3 9 q2 2 4 0 M-1 13 q2 2 4 0 M3 16 q2 2 4 0 M8 17 q2 2 3 0",
     "M-2 -20 Q-4 -26 0 -30 Q2 -26 1 -22 M-12 26 q-2 -3 1 -4 q3 1 1 4 M0 29 q-2 -3 1 -4 q3 1 1 4 M10 26 q-2 -3 1 -4 q3 1 1 4 M-2 -2 q2 2 4 0 M-2 2 q2 2 4 0",
   ];
-  // Timing in ms from contact. Entrances start at `corners`; the beasts leave the ring one by one as comets and the
-  // last one (the dragon) lands at `hit`, which fires the pillar.
-  const CM_FIN = { corners: 380, glide: 2100, orbit: 2700, hit: 4700, gap: 190, comet: 560, fold: 180, end: 5900 };
+  // Timing in ms from contact. Entrances start at `corners`; the beasts glide onto their lap at `orbit`, fly one lap of
+  // the whole hangar (`lap`), rear back and roar together (`roar`), then leave one by one as comets and the last one
+  // (the dragon) lands at `hit`. Upgrade (Axel, 2026-12-12, "beasts fly the hangar" + "roar together", no shockwave).
+  const CM_FIN = { corners: 380, glide: 2100, orbit: 2700, lap: 3400, roar: 800, hit: 8300, gap: 190, comet: 560, fold: 180, end: 9500 };
+  // where each beast's head is (64-unit box), for its roar
+  const CM_HEAD = [[30, -12], [26, -12], [24, -20], [0, -24], [6, -21]];
+  // the ceiling lamps of the bay (robot/hangar-bay.js draws each as a soft bar, a bar and a beam, top level in the bay)
+  function bayLamps(bay) {
+    const out = new Map();
+    const kids = bay && bay.children ? Array.from(bay.children) : [];
+    for (const n of kids) {
+      const tag = (n.tagName || '').toLowerCase();
+      let cx = null;
+      if (tag === 'rect' && (n.getAttribute('height') === '7' || n.getAttribute('height') === '9') && +n.getAttribute('y') < 30) cx = +n.getAttribute('x') + +n.getAttribute('width') / 2;
+      else if (tag === 'path' && /beam\)$/.test(n.getAttribute('fill') || '')) { const m = /^M(-?[\d.]+)/.exec(n.getAttribute('d') || ''); if (m) cx = +m[1] + 26; }
+      if (cx == null || !isFinite(cx)) continue;
+      const key = Math.round(cx);
+      if (!out.has(key)) out.set(key, { cx: key, nodes: [] });
+      out.get(key).nodes.push(n);
+    }
+    return [...out.values()];
+  }
   // Draws one beast (body plus moving parts) as a line of light with a wide faint glow; returns the moving groups.
   function drawBeast(parent, k, ink, haze, width) {
     const out = [];
@@ -3073,11 +3092,16 @@
       : [[bbox.x + bbox.width / 2, bbox.y + bbox.height / 2]];
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
     // the ring circles the whole robot, not the part
-    const rcx = 200, rcy = 290, R = Math.min(vb.width * 0.42, 190, vb.width / 2 - 50), RY = Math.min(R * 1.2, rcy - vb.y - 30);
+    // the lap (upgrade): round the whole hangar, up past the ceiling lamps and out across the side trusses
+    const rcx = vb.x + vb.width / 2, rcy = vb.y + vb.height * 0.45, R = Math.min(vb.width / 2 - 42, 172), RY = vb.height * 0.45 - 52;
     const corner = [null, [.17, .13], [.83, .13], [.17, .86], [.83, .86]];
     const big = vb.width * 0.23 / 64, mid = Math.min(big * 0.8, R * 0.5 / 64);
-    const SPIN = 0.32;                                          // ring turns per second
-    const angle = (k, t) => -Math.PI / 2 + k * Math.PI * 2 / 5 + Math.max(0, t - T.orbit) / 1000 * SPIN * Math.PI * 2;
+    const lapU = t => { const u = Math.max(0, Math.min(1, (t - T.orbit) / T.lap)); return u - Math.sin(u * Math.PI * 2) / (Math.PI * 2) * 0.6; };
+    const angle = (k, t) => -Math.PI / 2 + k * Math.PI * 2 / 5 + lapU(t) * Math.PI * 2;   // one full lap, back to its place
+    const roarAt = T.orbit + T.lap;
+    const roarEnv = t => { const u = (t - roarAt) / T.roar; return u <= 0 || u >= 1 ? 0 : u < .22 ? Math.sin(u / .22 * Math.PI / 2) : u > .78 ? Math.sin((1 - u) / .22 * Math.PI / 2) : 1; };
+    // which way a beast faces on the lap: the way it is flying (it turns edge-on at the sides); the phoenix faces front
+    const facing = (k, a) => k === 4 ? 1 : Math.max(-1, Math.min(1, -Math.sin(a) * 2.4));
     const onRing = (k, t) => { const a = angle(k, t); return [rcx + Math.cos(a) * R, rcy + Math.sin(a) * RY]; };
     const arrive = k => T.hit - k * T.gap;                      // phoenix first, dragon last
     const depart = k => arrive(k) - T.comet;
@@ -3117,24 +3141,27 @@
         if (t >= depart(k) + T.fold) return { p: dive, s: .01, r: 0, o: 0 };
         const bob = Math.sin((t - T.corners) / 700 * Math.PI * 2 + k) * 3;
         if (glides && t < T.glide) return { p: [home[0], home[1] + bob], s: big, r: 0, o: 1 };
-        if (glides && t < T.orbit) {                                  // glide from the corner onto the ring
-          const u = ease((t - T.glide) / (T.orbit - T.glide)), q = onRing(k, T.orbit);
-          return { p: [lerp(home[0], q[0], u), lerp(home[1], q[1], u) + bob], s: lerp(big, size, u), r: 0, o: 1 };
+        if (glides && t < T.orbit) {                                  // glide from the corner onto the lap
+          const u = ease((t - T.glide) / (T.orbit - T.glide)), a0 = angle(k, T.orbit), q = onRing(k, T.orbit);
+          return { p: [lerp(home[0], q[0], u), lerp(home[1], q[1], u) + bob], s: lerp(big, size * (0.82 + 0.3 * (Math.sin(a0) + 1) / 2), u), r: 0, o: 1, fx: lerp(flip, facing(k, a0), u) };
         }
-        const a = angle(k, t), q = onRing(k, t);
-        const ride = { p: [q[0], q[1] + bob], s: size, r: Math.cos(a) * 12, o: 1 };   // leans into the turn
+        const a = angle(k, t), q = onRing(k, t), fx = facing(k, a);
+        const depth = 0.82 + 0.3 * (Math.sin(a) + 1) / 2;             // bigger on the near (lower) side of the lap
+        const env = roarEnv(t);                                        // rears back for the roar
+        const ride = { p: [q[0], q[1] + bob * (1 - env) - 6 * env], s: size * depth * (1 + 0.18 * env), r: Math.cos(a) * 12 - 18 * env * Math.sign(fx || 1), o: 1, fx };
         if (t < depart(k)) return ride;
         const u = (t - depart(k)) / T.fold;                            // folds into its comet
-        return { p: [lerp(ride.p[0], dive[0], u * .2), lerp(ride.p[1], dive[1], u * .2)], s: size * lerp(1.1, .25, u), r: ride.r, o: 1 - u };
+        return { p: [lerp(ride.p[0], dive[0], u * .2), lerp(ride.p[1], dive[1], u * .2)], s: ride.s * lerp(1.1, .25, u), r: ride.r, o: 1 - u, fx };
       };
       const frames = [];
       const times = [];
       for (let t = T.corners; t < T.end; t += STEP) times.push(t);
-      for (const t of [enter, enter + ENTER, T.glide, T.orbit, depart(k), depart(k) + T.fold, T.end]) times.push(t);
+      for (const t of [enter, enter + ENTER, T.glide, T.orbit, roarAt, roarAt + T.roar, depart(k), depart(k) + T.fold, T.end]) times.push(t);
       [...new Set(times.map(t => Math.round(t)))].filter(t => t >= T.corners && t <= T.end).sort((a, b) => a - b).forEach(t => {
-        const { p, s, r, o } = state(t);
+        const { p, s, r, o, fx } = state(t);
+        const sx = s * (fx == null ? flip : (Math.abs(fx) < 0.02 ? 0.02 * Math.sign(fx || 1) : fx));
         frames.push({ offset: (t - T.corners) / span, opacity: +o.toFixed(3),
-          transform: `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${(s * flip).toFixed(3)}, ${s.toFixed(3)})` });
+          transform: `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) rotate(${r.toFixed(1)}deg) scale(${sx.toFixed(3)}, ${s.toFixed(3)})` });
       });
       const beast = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, front);
       beast.style.transformBox = 'view-box'; beast.style.transformOrigin = '0px 0px'; beast.style.opacity = 0;
@@ -3155,6 +3182,42 @@
           : [`rotate(${-(limb.swish || limb.sway)}deg)`, `rotate(${limb.swish || limb.sway}deg)`];
         anims.push(target.animate(pose.map(transform => ({ transform })),
           { duration: limb.ms, delay: T.corners, iterations: Math.max(2, Math.ceil(live / limb.ms)), direction: 'alternate', easing: 'ease-in-out' }));
+      }
+      // the roar (upgrade): all five rear back and roar at once; lines of sound pulse out of each head, twice
+      if (seeds) {
+        const [hx, hy] = CM_HEAD[k];
+        for (let n = 0; n < 3; n++) {
+          const arc = svgEl('path', { d: `M${hx + 6 + n * 5} ${hy - 7 - n * 2} q${4 + n * 2} ${7 + n * 2} 0 ${14 + n * 4}`, stroke: ink(k), 'stroke-width': 2.4, opacity: 0 }, beast);
+          arc.style.transformOrigin = `${hx}px ${hy}px`;
+          for (let m = 0; m < 2; m++)
+            anims.push(arc.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 0.95, transform: 'scale(1)', offset: .3 }, { opacity: 0, transform: 'scale(1.5)' }],
+              { duration: 340, delay: roarAt + 140 + m * 300 + n * 50, easing: 'ease-out', fill: 'forwards' }));
+        }
+        // as it flies past a ceiling lamp the lamp flares in its light; as it crosses a side truss the truss catches it
+        const lampXs = (opts.lamps && opts.lamps.length ? opts.lamps.map(l => l.cx) : [120, 280]).filter(x => x > vb.x + 10 && x < vb.x + vb.width - 10);
+        const passes = [];
+        let prev = null;
+        for (let t = T.orbit; t <= roarAt; t += 20) {
+          const [x, y] = onRing(k, t);
+          if (prev) {
+            for (const lx of lampXs) if ((prev[0] - lx) * (x - lx) <= 0 && y < rcy) passes.push({ t, x: lx, lamp: true });
+            for (const tx of [rcx - 168, rcx + 168]) if ((prev[0] - tx) * (x - tx) <= 0 || (Math.abs(x - tx) < 14 && Math.abs(prev[0] - tx) >= 14)) passes.push({ t, x: tx, y, lamp: false });
+          }
+          prev = [x, y];
+        }
+        passes.forEach(({ t, x, y, lamp }) => {
+          if (lamp) {
+            const beam = svgEl('path', { d: `M${x - 26} 31 L${x + 26} 31 L${x + 90} 490 L${x - 90} 490 Z`, fill: haze(k), opacity: 0 }, back);
+            const bulb = svgEl('rect', { x: x - 34, y: 18, width: 68, height: 16, rx: 6, fill: '#fff8e6', opacity: 0 }, back);
+            bulb.style.filter = `drop-shadow(0 0 6px ${haze(k)})`;
+            anims.push(bulb.animate([{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: .4, offset: .5 }, { opacity: 0 }], { duration: 620, delay: t - 60, easing: 'ease-out', fill: 'forwards' }));
+            anims.push(beam.animate([{ opacity: 0 }, { opacity: .3, offset: .2 }, { opacity: .1, offset: .5 }, { opacity: 0 }], { duration: 620, delay: t - 60, easing: 'ease-out', fill: 'forwards' }));
+          } else {
+            const glowT = svgEl('ellipse', { cx: x, cy: y, rx: 34, ry: 70, fill: haze(k), opacity: 0 }, back);
+            glowT.style.filter = 'blur(10px)';
+            anims.push(glowT.animate([{ opacity: 0 }, { opacity: .55, offset: .3 }, { opacity: 0 }], { duration: 560, delay: t - 120, easing: 'ease-out', fill: 'forwards' }));
+          }
+        });
       }
       // the phoenix bursts out of a flame; the mermaid's leap splashes the floor
       if (k === 4) {
@@ -6314,7 +6377,10 @@
   const EC_TEAM = ['#ff3b2f', '#3b3e48', '#2f86ff', '#f4f6ff', '#ff5fa8'];   // red, black, blue, white, pink
   const EC_ANGLE = [-95, -30, 35, 145, 210];                                  // where each shard sits on the rim
   const EC_CRACK = 3, EC_HEART = 4, EC_SHARD = 5, EC_C = [120, 104], EC_R = 54;
-  const EC = { beats: [200, 1150, 2000], ripple: 1500, burstOut: 1100, dark: 2900, well: 3100, rise: 3500, stagger: 160, travel: 1150, home: 5500, end: 6600 };
+  // Upgrade (Axel, 2026-12-12, "heartbeat without the count"): the beats come unevenly and faster and faster, not three
+  // counted ones; the crack bursts on the last one. Everything after it moved 900 ms later.
+  const EC = { beats: [150, 950, 1420, 1900, 2180, 2470, 2620, 2790, 2900], ripple: 1500, burstOut: 1100, dark: 3800, well: 4000, rise: 4400, stagger: 160, travel: 1150, home: 6400, end: 7500 };
+  const EC_NB = EC.beats.length, ecBeatW = b => 2 * b / (EC_NB - 1);   // how strong a beat is, 0 (first) to 2 (last)
   const ecEmber = '#5a2a20';
   const ECS_SIZE = 9, ECS_TURN = 2600;   // the escort's shard size (flight), and one turn round the key in ms
   const ecOrbitAngle = (i, t) => (-90 + i * 72) * Math.PI / 180 + t / ECS_TURN * Math.PI * 2;
@@ -6379,10 +6445,12 @@
       // cracks branching off its arms each time; they blaze with it at the end.
       const branchG = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, overlay);
       EC.beats.forEach((t, b) => {
+        if (b % 2) return;                                           // it grows on every other beat
+        const gi = b / 2, gn = Math.floor((EC_NB - 1) / 2);
         EC_ANGLE.forEach((deg, i) => {
-          const a = deg * Math.PI / 180, side = (i + b) % 2 ? 1 : -1, f = [0.4, 0.6, 0.8][b];
+          const a = deg * Math.PI / 180, side = (i + b) % 2 ? 1 : -1, f = 0.32 + 0.48 * gi / Math.max(1, gn);
           const bx = EC_C[0] + Math.cos(a) * 52 * f, by = EC_C[1] + Math.sin(a) * 52 * f;
-          const a1 = a + side * (0.65 + 0.1 * b), L = 7 + b * 3 + (i % 2) * 2, a2 = a1 + side * 0.35;
+          const a1 = a + side * (0.65 + 0.05 * gi), L = 7 + gi * 2 + (i % 2) * 2, a2 = a1 + side * 0.35;
           const mx = bx + Math.cos(a1) * L * 0.55, my = by + Math.sin(a1) * L * 0.55;
           const d = `M${bx.toFixed(1)} ${by.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)} L${(mx + Math.cos(a2) * L * 0.5).toFixed(1)} ${(my + Math.sin(a2) * L * 0.5).toFixed(1)}`;
           [[3.6, 1.4], [1.5, 0]].forEach(([w, bl]) => {
@@ -6395,39 +6463,39 @@
           });
         });
       });
-      // 1. Three heartbeats of the Earth, each stronger than the last.
+      // 1. The Earth's heartbeat, uneven and quickening, each beat stronger than the last.
       EC.beats.forEach((t, b) => {
-        const k = 1 + b * 0.5;
+        const w = ecBeatW(b), k = 1 + w * 0.5, last = b === EC_NB - 1;
         keep(emblem.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.05 * k})`, offset: 0.25 }, { transform: 'scale(1)' }],
           { duration: 360, delay: t, easing: 'ease-out' }));
-        keep(crack.animate([{ fill: ecEmber }, { fill: b === 2 ? '#ffffff' : crackFill, offset: 0.2 }, { fill: ecEmber }],
+        keep(crack.animate([{ fill: ecEmber }, { fill: last ? '#ffffff' : crackFill, offset: 0.2 }, { fill: ecEmber }],
           { duration: 520, delay: t, easing: 'ease-out' }));
         if (page) {
           // a ring of light rising up the page from below the bench
           const cy = vh + 40, reach = Math.hypot(Math.max(kx, vw - kx), cy) + 30;
           // each beat throws up dust and pebbles from under the bench, more with every beat (detail pass)
-          for (let n = 0; n < 7 + b * 6; n++) {
-            const peb = pebble(2 + rnd() * 2.5 + b, n % 3 ? '#6b4a3a' : (n % 2 ? '#F18D70' : '#a8705a'), page);
-            toss(peb, kx + (rnd() - 0.5) * (90 + 70 * b), vh + 6, (rnd() - 0.5) * (60 + 40 * b), (70 + 80 * b) * (0.5 + rnd() * 0.7), 900 + 150 * b, t + 30 + rnd() * 90, 40);
+          for (let n = 0, many = Math.round(3 + 4 * w); n < many; n++) {
+            const peb = pebble(2 + rnd() * 2.5 + w, n % 3 ? '#6b4a3a' : (n % 2 ? '#F18D70' : '#a8705a'), page);
+            toss(peb, kx + (rnd() - 0.5) * (90 + 70 * w), vh + 6, (rnd() - 0.5) * (60 + 40 * w), (70 + 80 * w) * (0.5 + rnd() * 0.7), 900 + 150 * w, t + 30 + rnd() * 90, 40);
           }
-          for (let n = 0; n < 2 + b; n++) {
-            const puff = blur(pin(svgEl('ellipse', { rx: 44 + 18 * b, ry: 16 + 4 * b, fill: n % 2 ? '#8a6250' : '#b07a62', opacity: 0 }, page)), 8);
-            const px = kx + (n - (1 + b) / 2) * (50 + 10 * b);
-            keep(puff.animate([{ opacity: 0, transform: T(px, vh, 0.3) }, { opacity: 0.35 + 0.1 * b, transform: T(px, vh - 10, 1), offset: 0.3 }, { opacity: 0, transform: T(px, vh - 40 - 20 * b, 1.6) }],
+          for (let n = 0, puffs = b % 2 ? 0 : 1 + Math.round(w * 0.6); n < puffs; n++) {
+            const puff = blur(pin(svgEl('ellipse', { rx: 44 + 18 * w, ry: 16 + 4 * w, fill: n % 2 ? '#8a6250' : '#b07a62', opacity: 0 }, page)), 8);
+            const px = kx + (n - (puffs - 1) / 2) * (50 + 10 * w);
+            keep(puff.animate([{ opacity: 0, transform: T(px, vh, 0.3) }, { opacity: 0.3 + 0.12 * w, transform: T(px, vh - 10, 1), offset: 0.3 }, { opacity: 0, transform: T(px, vh - 40 - 20 * w, 1.6) }],
               { duration: 1300, delay: t + 20 + n * 60, easing: 'ease-out', fill: 'forwards' }));
           }
-          [['#F18D70', 3 + 2.5 * b, 0.9], ['#fff3e6', 1.2 + b, 0.7]].forEach(([c, w, o], n) => {
-            const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': w, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
+          [['#F18D70', 3 + 2.5 * w, 0.9], ['#fff3e6', 1.2 + w, 0.7]].forEach(([c, sw, o], n) => {
+            const ring = pin(svgEl('circle', { r: reach, fill: 'none', stroke: c, 'stroke-width': sw, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, page));
             if (!n) ring.style.filter = 'drop-shadow(0 0 6px #F18D70)';   // a real glow
-            const seen = (o * (0.55 + 0.225 * b)).toFixed(2);   // the first beats are fainter, the third full strength
+            const seen = (o * (0.4 + 0.3 * w)).toFixed(2);   // the first beats are faint, the last full strength
             keep(ring.animate([{ opacity: 0, transform: T(kx, cy, 0.02) }, { opacity: seen, transform: T(kx, cy, 0.12), offset: 0.08 }, { opacity: seen, transform: T(kx, cy, 0.55), offset: 0.55 }, { opacity: 0, transform: T(kx, cy, 1) }],
               { duration: EC.ripple, delay: t + n * 60, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }));
           });
         }
       });
 
-      // 2. On the third beat the crack bursts and the five shards fly out of the key and sink into the ground.
-      const out = EC.beats[2] + 120;
+      // 2. On the last beat the crack bursts and the five shards fly out of the key and sink into the ground.
+      const out = EC.beats[EC_NB - 1] + 120;
       // each shard sinks in its own fifth of the ground, ordered left to right by which side of the globe it sits on,
       // so no two columns rise in the same place and none rises straight up through the key
       const order = EC_ANGLE.map((d, i) => [Math.cos(d * Math.PI / 180), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
@@ -6501,6 +6569,36 @@
         keep(well.animate([{ opacity: 0, transform: `translate(0px, ${vh.toFixed(1)}px)` }, { opacity: 1, transform: `translate(0px, ${(vh * 0.62).toFixed(1)}px)`, offset: 0.45 },
           { opacity: 1, transform: `translate(0px, ${(vh * 0.5).toFixed(1)}px)`, offset: 0.8 }, { opacity: 0, transform: `translate(0px, ${(vh * 0.5).toFixed(1)}px)` }],
           { duration: EC.home + 600 - EC.well, delay: EC.well, easing: 'ease-out', fill: 'forwards' }));
+
+        // Upgrade (Axel, 2026-12-12, "beasts behind the key"): as each shard starts circling, the faint giant outline of
+        // its beast looms out of the dark round the key, alive (it breathes, beats its wings, gallops, swishes), flares
+        // when the crack blazes and fades with the dark. Out past the clear circle round the key, facing it.
+        const loomS = Math.max(0.9, Math.min(vw, vh) * 0.21 / 64), loomR = hole + 64 * loomS * 0.62 + 6;
+        CM_TEAM.forEach((c, i) => {
+          const a = EC_ANGLE[i] * Math.PI / 180, pad = 34 * loomS;
+          const lx = Math.max(pad, Math.min(vw - pad, kx + Math.cos(a) * loomR)), ly = Math.max(pad, Math.min(vh - pad, ky + Math.sin(a) * loomR * 0.85));
+          const flip = i === 4 ? 1 : (lx < kx ? 1 : -1);
+          const show = EC.rise + i * EC.stagger + EC.travel * 0.55, life = EC.end - 60 - show;
+          const g = pin(svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0 }, page));
+          const breath = svgEl('g', {}, g), body = svgEl('g', {}, breath);
+          const ink = i === 1 ? '#d9dae2' : c.core, haze = i === 1 ? '#8a8aa6' : c.glow;
+          const at0 = (s, o) => ({ opacity: o, transform: `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px) scale(${(s * flip).toFixed(3)}, ${s.toFixed(3)})` });
+          const lf = ms => ms / life;
+          keep(g.animate([at0(loomS * 0.82, 0), { ...at0(loomS, 0.3), offset: lf(700) }, { ...at0(loomS, 0.3), offset: lf(EC.home - show) },
+            { ...at0(loomS * 1.06, 0.62), offset: lf(EC.home + 180 - show) }, { ...at0(loomS * 1.04, 0.4), offset: lf(EC.home + 700 - show) }, at0(loomS * 1.1, 0)],
+            { duration: life, delay: show, easing: 'ease-in-out', fill: 'forwards' }));
+          keep(breath.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.04, 1.06)' }],
+            { duration: 760 + i * 50, delay: show, iterations: Math.max(2, Math.ceil(life / (760 + i * 50))), direction: 'alternate', easing: 'ease-in-out' }));
+          for (const { limb, g: lg } of drawBeast(body, i, ink, haze, 2.6)) {
+            const target = limb.sway ? body : lg;
+            if (limb.sway) target.style.transformOrigin = `${limb.at[0]}px ${limb.at[1]}px`;
+            const ms = limb.ms * 1.6;   // slower: they are huge
+            const pose = limb.flap ? ['scale(1, 1)', `scale(1, ${limb.flap})`]
+              : limb.gallop ? [`skewX(${limb.gallop}deg)`, `skewX(${-limb.gallop}deg)`]
+              : [`rotate(${-(limb.swish || limb.sway)}deg)`, `rotate(${limb.swish || limb.sway}deg)`];
+            keep(target.animate(pose.map(transform => ({ transform })), { duration: ms, delay: show, iterations: Math.max(2, Math.ceil(life / ms)), direction: 'alternate', easing: 'ease-in-out' }));
+          }
+        });
 
         const columns = svgEl('g', { fill: 'none', 'stroke-linecap': 'round' }, page);
         // where they circle: an oval round the whole shield, just clear of its edge, the five evenly spaced and
@@ -8165,7 +8263,7 @@
     const riseAt = (2 + rest) / 3;                                   // share of the flight when the part starts to rise
     // the part fades as it goes into the ground and comes back as it rises out of it
     const fades = pieces.map(p => p.animate([{ opacity: 1 }, { opacity: 1, offset: 0.15 }, { opacity: 0, offset: 0.28 },
-      { opacity: 0, offset: riseAt + 0.02 }, { opacity: 1, offset: riseAt + 0.09 }, { opacity: 1 }], { duration, easing: 'linear' }));
+      { opacity: 0, offset: riseAt + 0.012 }, { opacity: 1, offset: riseAt + 0.035 }, { opacity: 1 }], { duration, easing: 'linear' }));
     const group = svgEl('g', { 'aria-hidden': 'true', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     overlay.insertBefore(group, overlay.firstChild ? overlay.firstChild.nextSibling : null);
     const anims = [];
@@ -8232,11 +8330,60 @@
     }
     keep(pool.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0.55, transform: 'scale(1)', offset: 0.5 }, { opacity: 0.35, transform: 'scale(1.15)' }],
       { duration: seg * rest + 200, delay: 2 * seg, easing: 'ease-out', fill: 'forwards' }));
+    // Upgrade (Axel, 2026-12-12, "the part bursts out"): the ground under the robot strains while the part waits below,
+    // then it blows open: a white flash, rays of light, a ring along the ground, rocks flung up and out, a cloud of
+    // dust, and the part shoots out of it on the column.
+    const blastAt = duration * riseAt, strain = 2 * seg + 120;
+    for (let n = 0; n < 4; n++) {                     // the ground strains: little jumps of grit, closer and closer
+      const at = strain + (blastAt - strain) * (1 - Math.pow(0.62, n + 1)) / (1 - Math.pow(0.62, 4)) - 160;
+      for (let m = 0; m < 4 + n; m++) {
+        const side = m % 2 ? 1 : -1, far = 4 + (m * 9 + n * 5) % 22, up = 6 + n * 4 + (m * 7) % 9, sz = 1.4 + (m % 3) * 0.7;
+        const peb = svgEl('path', { d: `M${-sz} 0 L${-sz * .3} ${-sz} L${sz} ${-sz * .4} L${sz * .6} ${sz * .7} Z`, fill: m % 3 ? '#6b4535' : '#F18D70', stroke: 'none', opacity: 0 }, group);
+        peb.style.transformBox = 'view-box'; peb.style.transformOrigin = '0px 0px';
+        const pf = (u, h) => `translate(${(x1 + side * (far * 0.4 + far * 0.6 * u)).toFixed(1)}px, ${(gy - h).toFixed(1)}px)`;
+        keep(peb.animate([{ transform: pf(0, 0), opacity: 1 }, { transform: pf(.5, up), opacity: 1, offset: .45 }, { transform: pf(1, 0), opacity: 0 }],
+          { duration: 420, delay: at + m * 18, easing: 'linear', fill: 'forwards' }));
+      }
+    }
+    const flashB = svgEl('circle', { cx: x1, cy: gy, r: 46, fill: '#fff3e6', opacity: 0, stroke: 'none' }, group);
+    flashB.style.transformBox = 'fill-box'; flashB.style.transformOrigin = 'center'; flashB.style.filter = 'blur(10px)';
+    keep(flashB.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.2)', offset: .15 }, { opacity: 0, transform: 'scale(2.2)' }],
+      { duration: 620, delay: blastAt, easing: 'ease-out', fill: 'forwards' }));
+    for (let n = 0; n < 9; n++) {                      // rays fanning up out of the hole
+      const a = -Math.PI * (0.12 + 0.76 * n / 8), L = 70 + (n * 37) % 50, wd = 0.07;
+      const d = `M${x1.toFixed(1)} ${gy.toFixed(1)} L${(x1 + Math.cos(a - wd) * L).toFixed(1)} ${(gy + Math.sin(a - wd) * L).toFixed(1)} L${(x1 + Math.cos(a + wd) * L).toFixed(1)} ${(gy + Math.sin(a + wd) * L).toFixed(1)} Z`;
+      const ray = svgEl('path', { d, fill: n % 2 ? '#ffd2bf' : '#fff3e6', stroke: 'none', opacity: 0 }, group);
+      ray.style.transformBox = 'view-box'; ray.style.transformOrigin = `${x1}px ${gy}px`;
+      keep(ray.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 0.85, transform: 'scale(1)', offset: .25 }, { opacity: 0, transform: 'scale(1.5)' }],
+        { duration: 560, delay: blastAt + 20 + (n % 3) * 25, easing: 'ease-out', fill: 'forwards' }));
+    }
+    const groundRing = svgEl('ellipse', { cx: x1, cy: gy, rx: 26, ry: 6, stroke: '#ffd2bf', 'stroke-width': 3, opacity: 0 }, group);
+    groundRing.style.transformBox = 'fill-box'; groundRing.style.transformOrigin = 'center';
+    keep(groundRing.animate([{ opacity: 1, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(4.5, 3)' }], { duration: 700, delay: blastAt + 30, easing: 'ease-out', fill: 'forwards' }));
+    for (let n = 0; n < 18; n++) {                     // rocks flung up and out, falling back past the ground
+      const side = n % 2 ? 1 : -1, across = side * (20 + (n * 23) % 110), up = 70 + (n * 41) % 110, sz = 2.5 + (n % 4) * 1.6, ms = 900 + (n * 53) % 400;
+      const rock = svgEl('path', { d: `M${-sz} ${sz * .2} L${-sz * .5} ${-sz} L${sz * .6} ${-sz * .8} L${sz} ${sz * .1} L${sz * .3} ${sz} L${-sz * .6} ${sz * .8} Z`,
+        fill: n % 5 ? (n % 2 ? '#6b4535' : '#57342a') : '#F18D70', stroke: n % 5 ? '#8a5a46' : '#ffd2bf', 'stroke-width': .8, opacity: 0 }, group);
+      rock.style.transformBox = 'view-box'; rock.style.transformOrigin = '0px 0px';
+      const f = [];
+      for (let m = 0; m <= 10; m++) {
+        const u = m / 10, yy = gy - 4 * up * u * (1 - u) + 40 * u * u;
+        f.push({ offset: u, opacity: u > .85 ? (1 - u) / .15 : 1, transform: `translate(${(x1 + across * u).toFixed(1)}px, ${yy.toFixed(1)}px) rotate(${(side * u * (300 + n * 20)).toFixed(0)}deg)` });
+      }
+      keep(rock.animate(f, { duration: ms, delay: blastAt + 10 + (n % 4) * 15, easing: 'linear', fill: 'forwards' }));
+    }
+    for (let n = 0; n < 4; n++) {                      // the dust cloud billows out of the hole and drifts away
+      const side = n - 1.5, cloud = svgEl('ellipse', { cx: x1 + side * 14, cy: gy - 6, rx: 22, ry: 11, fill: n % 2 ? '#8a6250' : '#a8775f', opacity: 0, stroke: 'none' }, group);
+      cloud.style.transformBox = 'fill-box'; cloud.style.transformOrigin = 'center'; cloud.style.filter = 'blur(6px)';
+      keep(cloud.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0.6, transform: `scale(1.3) translate(${side * 8}px, -8px)`, offset: .25 },
+        { opacity: 0, transform: `scale(2.6, 2) translate(${side * 14}px, -22px)` }], { duration: 1500, delay: blastAt + 40, easing: 'ease-out', fill: 'forwards' }));
+    }
     const colD = `M${x1.toFixed(1)} ${gy.toFixed(1)} L${x1.toFixed(1)} ${(j.slot.y - 30).toFixed(1)}`;
     const column = [['#F18D70', 28, 0.6], ['#ffb59e', 7, 0.7], ['#fff3e6', 2, 0.9]].map(([c, w, o]) => {
       const p = svgEl('path', { d: colD, stroke: c, 'stroke-width': w, opacity: o, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, group);
       if (w > 20) p.style.filter = 'blur(8px)';   // a real glow
-      keep(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: seg * rest, delay: 2 * seg, easing: 'cubic-bezier(.3,0,.3,1)', fill: 'forwards' }));
+      // (upgrade, "the part bursts out") it fires up all at once with the blast
+      keep(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 260, delay: blastAt, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }));
       return p;
     });
     // light swirls up the column: two strands winding round it, climbing for the rest of the flight
@@ -8249,8 +8396,8 @@
       }
       const sw = svgEl('path', { d, stroke: n ? '#fff3e6' : '#ffd2bf', 'stroke-width': 2, opacity: 0, pathLength: 100, 'stroke-dasharray': '14 10' }, group);
       sw.style.filter = 'drop-shadow(0 0 3px #F18D70)';
-      keep(sw.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0.9 }], { duration: seg * rest, delay: 2 * seg + 200, fill: 'forwards' }));
-      keep(sw.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 48 }], { duration: 700, delay: 2 * seg + 200, iterations: Math.max(1, Math.ceil((seg * (1 - rest) + seg * rest + 400) / 700)), easing: 'linear' }));
+      keep(sw.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0.9 }], { duration: 500, delay: blastAt + 120, fill: 'forwards' }));
+      keep(sw.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 48 }], { duration: 700, delay: blastAt + 120, iterations: Math.max(1, Math.ceil((duration - blastAt) / 700)), easing: 'linear' }));
     });
     // the five shards, each with a short trail in its colour
     const shards = EC_TEAM.map((c, i) => {
@@ -8356,7 +8503,7 @@
     });
     return `M${L.join(' L')} L${R.join(' L')} Z`;
   }
-  function ecSealAndRoots(back, front, bay, vb, bbox, anims, unit) {
+  function ecSealAndRoots(back, front, bay, vb, bbox, anims, unit, lamps = []) {
     const T = CM_FIN;
     const pair = bbox.width > bbox.height * 2, cy = bbox.y + bbox.height / 2;
     const joints = pair ? [[bbox.x + bbox.height / 2, cy], [bbox.x + bbox.width - bbox.height / 2, cy]] : [[bbox.x + bbox.width / 2, cy]];
@@ -8392,8 +8539,45 @@
         { duration: EC_LOCK - close, delay: close, easing: 'ease-in', fill: 'forwards' }));
       anims.push(lock.animate([{ transform: 'scale(.22)', opacity: 1 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 420, delay: EC_LOCK, easing: 'ease-out', fill: 'forwards' }));
     });
-    // a small settle as the lock clicks (much lighter than the old jolt)
-    anims.push(bay.animate([[0, 0], [0, 2], [0, -1], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 240, delay: EC_LOCK, easing: 'linear' }));
+    // Upgrade (Axel, 2026-12-12, "bay quake"): as the lock clicks the whole hangar shakes, dust pours down off the side
+    // trusses and the ceiling, and the lamps swing on their mounts and flicker.
+    const quake = [];
+    for (let n = 0; n <= 22; n++) {
+      const u = n / 22, amp = 6 * Math.pow(1 - u, 1.4);
+      quake.push({ offset: u, transform: n === 0 || n === 22 ? 'translate(0px,0px)' : `translate(${(Math.sin(n * 2.3) * amp).toFixed(1)}px,${(Math.cos(n * 3.1) * amp * 0.7).toFixed(1)}px)` });
+    }
+    anims.push(bay.animate(quake, { duration: 1150, delay: EC_LOCK, easing: 'linear' }));
+    lamps.forEach(({ cx: lx, nodes }, n) => {
+      const sgn = n % 2 ? -1 : 1;
+      nodes.forEach(node => {
+        node.style.transformBox = 'view-box'; node.style.transformOrigin = `${lx}px -24px`;
+        anims.push(node.animate([0, 7, -6, 4.6, -3.4, 2.2, -1.2, 0.5, 0].map((d, m, all) => ({ offset: m / (all.length - 1), transform: `rotate(${(d * sgn).toFixed(1)}deg)` })),
+          { duration: 2800, delay: EC_LOCK + n * 40, easing: 'ease-in-out' }));
+        anims.push(node.animate([{ opacity: 1 }, { opacity: .25, offset: .15 }, { opacity: 1, offset: .3 }, { opacity: .45, offset: .5 }, { opacity: 1, offset: .62 }, { opacity: 1 }],
+          { duration: 700, delay: EC_LOCK + 60 + n * 70, easing: 'linear', composite: 'replace' }));
+      });
+    });
+    let dseed = 7;
+    const drnd = () => (dseed = (dseed * 16807) % 2147483647) / 2147483647;
+    const falls = [[rcxOf(vb) - 194, 52], [rcxOf(vb) + 142, 52]];
+    lamps.forEach(({ cx: lx }) => falls.push([lx - 30, 60]));
+    falls.forEach(([fx0, fw], f) => {
+      for (let n = 0; n < (f < 2 ? 14 : 6); n++) {
+        const x = fx0 + drnd() * fw, y0 = f < 2 ? 40 + drnd() * 200 : 34, y1 = 486 + drnd() * 10, sz = 0.8 + drnd() * 1.4;
+        const speck = svgEl('circle', { cx: 0, cy: 0, r: sz, fill: n % 3 ? '#a08066' : '#d8b89a', opacity: 0 }, back);
+        speck.style.transformBox = 'view-box'; speck.style.transformOrigin = '0px 0px';
+        const drift = (drnd() - 0.5) * 14;
+        anims.push(speck.animate([{ opacity: 0, transform: `translate(${x.toFixed(1)}px, ${y0.toFixed(1)}px)` }, { opacity: .9, transform: `translate(${(x + drift * .2).toFixed(1)}px, ${(y0 + 20).toFixed(1)}px)`, offset: .1 },
+          { opacity: .7, transform: `translate(${(x + drift).toFixed(1)}px, ${y1.toFixed(1)}px)`, offset: .95 }, { opacity: 0, transform: `translate(${(x + drift).toFixed(1)}px, ${y1.toFixed(1)}px)` }],
+          { duration: 900 + drnd() * 700, delay: EC_LOCK + 80 + drnd() * 700, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }));
+      }
+      for (let n = 0; n < (f < 2 ? 3 : 1); n++) {          // and a soft stream of dust with them
+        const x = fx0 + fw * (0.25 + 0.25 * n), stream = svgEl('ellipse', { cx: x, cy: f < 2 ? 160 + n * 60 : 90, rx: 6, ry: 46, fill: '#b8977c', opacity: 0 }, back);
+        stream.style.transformBox = 'fill-box'; stream.style.transformOrigin = 'center top'; stream.style.filter = 'blur(5px)';
+        anims.push(stream.animate([{ opacity: 0, transform: 'translateY(-20px) scaleY(.4)' }, { opacity: .38, transform: 'translateY(30px) scaleY(1.4)', offset: .35 }, { opacity: 0, transform: 'translateY(140px) scaleY(2)' }],
+          { duration: 1500, delay: EC_LOCK + 120 + n * 160 + f * 50, easing: 'ease-in', fill: 'forwards' }));
+      }
+    });
     // the roots: from each joint, down the robot to the floor, each a jagged seam in its member's colour
     const colX = bbox.x + bbox.width / 2, ROOT = 700, roots = [];
     EC_TEAM.forEach((c, k) => {
@@ -8467,7 +8651,109 @@
     seam.style.transformBox = 'view-box'; seam.style.transformOrigin = `${colX}px ${floorY}px`;
     anims.push(seam.animate([{ transform: 'scaleX(0)', opacity: .9 }, { transform: 'scaleX(1)', opacity: .7, offset: .55 }, { transform: 'scaleX(1)', opacity: 0 }],
       { duration: 1400, delay: EC_LOCK + ROOT, easing: 'ease-out', fill: 'forwards' }));
+    ecFloorAndPillars(back, bay, vb, roots, anims, unit, colX, ROOT);
     return roots;
+  }
+  function rcxOf(vb) { return vb.x + vb.width / 2; }
+  // Upgrade (Axel, 2026-12-12, "floor splits open" + "rock pillars rise"): where the roots reach the floor, cracks in
+  // the five colours run out across the whole hangar floor to the walls with light pouring up out of them; then out of
+  // the floor five pillars of rock heave up round the robot, one per beast, each crowned with its shard of light.
+  // They hold while the shards go home, then sink back as the cracks close.
+  function ecFloorAndPillars(back, bay, vb, roots, anims, unit, colX, ROOT) {
+    const glow = k => k === 1 ? '#c9ced8' : EC_TEAM[k];
+    const core = k => k === 1 ? '#e8ecf4' : EC_TEAM[k];
+    const reach = EC_LOCK + ROOT, close = reach + 4700;
+    const dirs = [-1, 1, -1, 1, 1], depth = [498, 501, 549, 553, 526];
+    let fseed = 23;
+    const frnd = () => (fseed = (fseed * 16807) % 2147483647) / 2147483647;
+    EC_TEAM.forEach((c, k) => {
+      const end = roots[k] ? roots[k][roots[k].length - 1] : [colX, vb.y + vb.height * 0.955];
+      const sx = end[0], sy = end[1] + 2, tx = dirs[k] > 0 ? vb.x + vb.width - 6 : vb.x + 6, ty = depth[k];
+      const pts = [[sx, sy]];
+      const n = 11;
+      for (let i = 1; i <= n; i++) {
+        const u = i / n, j = i < n ? (i % 2 ? 1 : -1) * (2 + frnd() * 4) : 0;
+        pts.push([sx + (tx - sx) * u, sy + (ty - sy) * u + j * 0.6]);
+      }
+      const d = 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L');
+      const at = reach + k * 60 + 80;
+      [[7, .8, 3], [2.2, 1, 0]].forEach(([w, o, bl]) => {
+        const cr = svgEl('path', { d, stroke: bl ? glow(k) : core(k), 'stroke-width': w * unit, 'stroke-linejoin': 'round', opacity: 0, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, back);
+        if (bl) cr.style.filter = `blur(${(bl * unit).toFixed(1)}px)`;
+        anims.push(cr.animate([{ strokeDashoffset: 1, opacity: o }, { strokeDashoffset: 0, opacity: o }], { duration: 650, delay: at, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }));
+        anims.push(cr.animate([{ opacity: o }, { opacity: 0 }], { duration: 800, delay: close, easing: 'ease-in', fill: 'forwards' }));
+      });
+      // light pours up out of it, in shafts along its length as the crack reaches them
+      [.18, .42, .66, .9].forEach((f, m) => {
+        const q = pts[Math.round(f * n)], h = 70 + frnd() * 70, w = 9 + frnd() * 7;
+        const shaft = svgEl('rect', { x: q[0] - w / 2, y: q[1] - h, width: w, height: h, rx: w / 2, fill: glow(k), opacity: 0 }, back);
+        shaft.style.transformBox = 'fill-box'; shaft.style.transformOrigin = 'center bottom'; shaft.style.filter = `blur(${(5 * unit).toFixed(1)}px)`;
+        const t0 = at + 650 * Math.pow(f, .6);
+        const fl = [];
+        for (let z = 0; z <= 10; z++) fl.push({ offset: z / 10, opacity: z === 0 || z === 10 ? 0 : +(0.4 + ((z * 37 + m * 11) % 10) / 40).toFixed(2), transform: `scaleY(${z === 0 ? 0.05 : z < 2 ? 1.1 : 1 - ((z * 17) % 10) / 60})` });
+        anims.push(shaft.animate(fl, { duration: close + 500 - t0, delay: t0, easing: 'ease-out', fill: 'forwards' }));
+      });
+    });
+    // the pillars, behind the robot at the back of the floor, clipped so they come up out of it
+    const baseY = 497, cid = 'cm-floor-' + Math.random().toString(36).slice(2, 8);
+    const clip = svgEl('clipPath', { id: cid }, back);
+    svgEl('rect', { x: vb.x - 20, y: vb.y - 200, width: vb.width + 40, height: baseY - vb.y + 200 }, clip);
+    const holder = svgEl('g', { 'clip-path': `url(#${cid})` }, back);
+    const slots = [0, -100, 100, -150, 150], tall = [178, 122, 134, 104, 114], order = [2, 0, 3, 1, 4];   // the dragon's in the middle, tallest
+    EC_TEAM.forEach((c, k) => {
+      const px = colX + slots[k], H = tall[k], w = 15 + (k ? 0 : 3), rise = reach + 520 + order[k] * 230, sink = reach + 4300 + order[k] * 90;
+      const left = [], right = [];
+      for (let i = 0; i <= 6; i++) {
+        const y = baseY + 6 - (H + 6) * i / 6, taper = 1 - 0.18 * i / 6;
+        left.push([px - w * taper + ((i * 5 + k) % 3 - 1) * 2, y]); right.unshift([px + w * taper + ((i * 7 + k) % 3 - 1) * 2, y]);
+      }
+      const top = baseY - H;
+      const peak = [[px - w * .55, top - 6], [px - w * .1, top - 2], [px + w * .3, top - 9], [px + w * .7, top - 3]];
+      const outline = [...left, ...peak, ...right];
+      const g = svgEl('g', {}, holder);
+      g.style.transformBox = 'view-box'; g.style.transformOrigin = `${px}px ${baseY}px`;
+      svgEl('path', { d: 'M' + outline.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L') + ' Z', fill: '#5e4033', stroke: '#2e1d17', 'stroke-width': 1.2 }, g);
+      svgEl('path', { d: `M${px + w * .25} ${baseY + 6} L${px + w * .2} ${top - 4} L${px + w * .78} ${top - 2} L${(right[right.length - 1][0]).toFixed(1)} ${baseY + 6} Z`, fill: '#46302a', opacity: .9 }, g);
+      svgEl('path', { d: `M${(left[0][0] + 2).toFixed(1)} ${baseY} L${(left[left.length - 1][0] + 2).toFixed(1)} ${top}`, stroke: '#8a6250', 'stroke-width': 1.4 }, g);
+      for (let i = 1; i < 4; i++) {
+        const y = baseY - H * i / 4.2;
+        svgEl('path', { d: `M${(px - w * .6).toFixed(1)} ${y.toFixed(1)} l${(w * .4).toFixed(1)} ${(3 + i).toFixed(1)} l${(w * .5).toFixed(1)} -2`, stroke: '#2e1d17', 'stroke-width': 1 }, g);
+      }
+      // a seam of its colour running up the rock, and the crown: its shard of light
+      const vein = svgEl('path', { d: `M${px - 2} ${baseY} L${px + 3} ${baseY - H * .35} L${px - 1} ${baseY - H * .65} L${px + 2} ${top + 4}`, stroke: glow(k), 'stroke-width': 1.6, opacity: 0 }, g);
+      vein.style.filter = `drop-shadow(0 0 3px ${glow(k)})`;
+      const halo = svgEl('circle', { cx: px, cy: top - 14, r: 16, fill: glow(k), opacity: 0 }, g);
+      halo.style.filter = 'blur(6px)';
+      const crown = svgEl('path', { d: ecShardPath(13), transform: `translate(${px} ${top - 14})`, fill: c, stroke: k === 1 ? '#e8ecf4' : '#fff6dc', 'stroke-width': 1.2, opacity: 0 }, g);
+      crown.style.filter = `drop-shadow(0 0 5px ${glow(k)})`;
+      const up = H + 14, life = sink + 900 - rise;
+      const of = ms => Math.min(1, ms / life);
+      anims.push(g.animate([{ transform: `translateY(${up}px)`, opacity: 0 }, { transform: `translateY(${up - 1}px)`, opacity: 1, offset: 0.001 }, { transform: 'translateY(-7px)', opacity: 1, offset: of(520) }, { transform: 'translateY(2px)', opacity: 1, offset: of(640) },
+        { transform: 'translateY(0px)', opacity: 1, offset: of(760) }, { transform: 'translateY(0px)', opacity: 1, offset: of(sink - rise) }, { transform: `translateY(${up}px)`, opacity: 1, offset: 0.999 }, { transform: `translateY(${up}px)`, opacity: 0 }],
+        { duration: life, delay: rise, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'both' }));
+      for (const [node, o] of [[vein, .9], [halo, .7], [crown, 1]])
+        anims.push(node.animate([{ opacity: 0 }, { opacity: 0, offset: of(560) }, { opacity: o, offset: of(700) }, { opacity: o, offset: of(sink - rise) }, { opacity: 0, offset: of(sink + 300 - rise) }, { opacity: 0 }],
+          { duration: life, delay: rise, easing: 'linear', fill: 'both' }));
+      // the crown flashes as it lights
+      const flash = svgEl('circle', { cx: px, cy: top - 14, r: 10, fill: '#ffffff', opacity: 0 }, back);
+      flash.style.transformBox = 'fill-box'; flash.style.transformOrigin = 'center'; flash.style.filter = 'blur(3px)';
+      anims.push(flash.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: .95, transform: 'scale(1.4)', offset: .25 }, { opacity: 0, transform: 'scale(2.6)' }],
+        { duration: 520, delay: rise + 600, easing: 'ease-out', fill: 'forwards' }));
+      // the floor bursts where it comes up: rocks tumble off and dust rises; the bay gives a short jolt
+      for (let n = 0; n < 7; n++) {
+        const side = n % 2 ? 1 : -1, far = 8 + (n * 7 + k * 3) % 18, h = 14 + (n * 9) % 22, sz = 1.8 + (n % 3) * 1.1;
+        const rock = svgEl('path', { d: `M${-sz} 0 L${-sz * .3} ${-sz} L${sz} ${-sz * .4} L${sz * .6} ${sz * .7} Z`, fill: n % 3 ? '#5c3a2c' : glow(k), opacity: 0 }, back);
+        rock.style.transformBox = 'view-box'; rock.style.transformOrigin = '0px 0px';
+        const rf = (u, hh) => `translate(${(px + side * (w + far * u)).toFixed(1)}px, ${(baseY - hh).toFixed(1)}px) rotate(${(side * u * 260).toFixed(0)}deg)`;
+        anims.push(rock.animate([{ transform: rf(0, 0), opacity: 1 }, { transform: rf(.5, h), opacity: 1, offset: .4 }, { transform: rf(1, -8), opacity: 0 }],
+          { duration: 760, delay: rise + 40 + n * 25, easing: 'linear', fill: 'forwards' }));
+      }
+      const dust = svgEl('ellipse', { cx: px, cy: baseY, rx: 26, ry: 7, fill: '#8a6250', opacity: 0 }, back);
+      dust.style.transformBox = 'fill-box'; dust.style.transformOrigin = 'center'; dust.style.filter = 'blur(4px)';
+      anims.push(dust.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: .6, transform: 'scale(1.3)', offset: .3 }, { opacity: 0, transform: 'scale(2.2, 1.8) translateY(-6px)' }],
+        { duration: 1100, delay: rise + 20, easing: 'ease-out', fill: 'forwards' }));
+      anims.push(bay.animate([[0, 0], [1.5, 2.5], [-1.5, -1], [1, 1], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 300, delay: rise + 380, easing: 'linear' }));
+    });
   }
   // The key on the rack waits with an empty rim until its shards come home: a class per shard on the rack's holder
   // hides that shard (the holder stays while the page redraws the key inside it, so the class outlives the redraw).
@@ -8520,9 +8806,10 @@
       pop.style.transformBox = 'fill-box'; pop.style.transformOrigin = 'center';
       anims.push(pop.animate([{ transform: 'scale(.3)', opacity: 0.95 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 520, delay: go, easing: 'ease-out', fill: 'forwards' }));
     });
-    beastsFinish(back, front, bay, vb, bbox, anims, { from, quiet: true });
+    const lamps = bayLamps(bay);
+    beastsFinish(back, front, bay, vb, bbox, anims, { from, quiet: true, lamps });
     // the crest seals the joint, then its arms run down the robot as roots into the ground
-    const roots = ecSealAndRoots(back, front, bay, vb, bbox, anims, unit);
+    const roots = ecSealAndRoots(back, front, bay, vb, bbox, anims, unit, lamps);
     // once the joint has locked, the shards go home down the roots
     const gate = back.animate([{ opacity: 1 }, { opacity: 1 }], { duration: EC_LOCK + 60 });
     const home = gate.finished.then(() => ecShardsHome({ bay, vb, bbox, rack, roots }), () => null);
