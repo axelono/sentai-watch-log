@@ -8968,16 +8968,16 @@
       }
       // the ridge in front of the roots: scaled lip with its edge arching up between the fangs
       const b = ridgeH * .28, outer = row.top ? -30 : vh + 30;
-      let lip = `M-30 ${outer} L-30 ${(edge - dir * b).toFixed(1)}`;
+      let rim = `M-30 ${(edge - dir * b).toFixed(1)}`;
       for (let fx = gap * row.off - gap; fx < vw + gap; fx += gap)
-        lip += ` Q${fx.toFixed(1)} ${(edge + dir * b * .7).toFixed(1)} ${(fx + gap / 2).toFixed(1)} ${(edge - dir * b).toFixed(1)}`;
-      lip += ` L${(vw + 30).toFixed(0)} ${outer} Z`;
+        rim += ` Q${fx.toFixed(1)} ${(edge + dir * b * .7).toFixed(1)} ${(fx + gap / 2).toFixed(1)} ${(edge - dir * b).toFixed(1)}`;
+      const lip = `M-30 ${outer} L` + rim.slice(1) + ` L${(vw + 30).toFixed(0)} ${outer} Z`;
       const ridge = svgEl('g', {}, jaw), cid = `ec-ridge-${row.top ? 't' : 'b'}-${uid}`;
       svgEl('path', { d: lip }, svgEl('clipPath', { id: cid }, defs));
       svgEl('path', { d: lip, fill: LIP }, ridge);
       svgEl('path', { d: scales(row.top ? -30 : edge - ridgeH, row.top ? edge + ridgeH : vh + 30), stroke: SCALE, 'stroke-width': 2, fill: 'none', 'clip-path': `url(#${cid})` }, ridge);
-      svgEl('path', { d: lip, fill: 'none', stroke: LINE, 'stroke-width': 3, 'stroke-linejoin': 'round' }, ridge);
-      const sheen = svgEl('path', { d: lip, fill: 'none', stroke: '#7a2a1c', 'stroke-width': 2, opacity: .7 }, ridge);
+      svgEl('path', { d: rim, fill: 'none', stroke: LINE, 'stroke-width': 3, 'stroke-linejoin': 'round' }, ridge);   // only the edge the fangs come out of
+      const sheen = svgEl('path', { d: rim, fill: 'none', stroke: '#7a2a1c', 'stroke-width': 2, opacity: .7 }, ridge);
       sheen.setAttribute('transform', `translate(0 ${(-dir * 5).toFixed(0)})`);
       // the jaw arrives first, its hide with it, and the fangs then grow out of it from the edges inwards
       const inOff = -dir * (ridgeH + b + 40);
