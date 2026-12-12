@@ -2288,7 +2288,8 @@
           let an = null;
           for (const a of pieces[0].getAnimations()) {
             const d = a.effect && a.effect.getTiming ? Number(a.effect.getTiming().duration) : 0;
-            if (d > 1000 && (!an || d > an.d)) an = { a, d };
+            // only the flight itself: the lift before it is short and already finished
+            if (d >= 5000 && a.playState !== 'finished' && (!an || d > an.d)) an = { a, d };
           }
           if (an && an.a.currentTime != null) u = Math.min(1, Math.max(0, an.a.currentTime / an.d));
         }
