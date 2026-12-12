@@ -68,6 +68,9 @@
 
   function atomTrail({ overlay, pieces, stage, hidden }) {
     const group = svgEl('g', { 'aria-hidden': 'true' }, overlay);
+    // the smoke goes behind the part, so the part stays in sight while it hangs or turns in its own smoke
+    const smoke = svgEl('g', { 'aria-hidden': 'true' });
+    overlay.insertBefore(smoke, overlay.firstChild);
     const sets = pieces.map(piece => ({
       piece,
       rings: ATOM_TILTS.map(() => svgEl('path', { fill: 'none', stroke: '#ffa651', 'stroke-width': 2, opacity: 0.85 }, group)),
@@ -80,13 +83,13 @@
       const o = stage.getBoundingClientRect(), t = ((now || start) - start) / 1000;
       // (a flight that hides the part, as Dynaman's drill run does under the floor, hides its orbits too)
       const off = !!(hidden && hidden());
-      if (group.getAttribute('opacity') !== (off ? '0' : '1')) group.setAttribute('opacity', off ? '0' : '1');
+      if (group.getAttribute('opacity') !== (off ? '0' : '1')) { group.setAttribute('opacity', off ? '0' : '1'); smoke.setAttribute('opacity', off ? '0' : '1'); }
       if (off) { raf = requestAnimationFrame(frame); return; }
       // launched by the blast: the part sheds smoke as it flies
       for (const set of sets) {
         if (Math.random() < 0.5) {
           const r0 = set.piece.getBoundingClientRect();
-          const puff = svgEl('circle', { cx: r0.left - o.left + r0.width / 2, cy: r0.top - o.top + r0.height / 2, r: 6 + Math.random() * 6, fill: '#8b8580' }, group);
+          const puff = svgEl('circle', { cx: r0.left - o.left + r0.width / 2, cy: r0.top - o.top + r0.height / 2, r: 6 + Math.random() * 6, fill: '#8b8580' }, smoke);
           puff.style.transformBox = 'fill-box'; puff.style.transformOrigin = 'center';
           puff.animate([{ opacity: 0.55, transform: 'scale(.6)' }, { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 20}px, -16px) scale(2)` }],
             { duration: 600, fill: 'forwards' }).finished.then(() => puff.remove(), () => puff.remove());
@@ -107,8 +110,8 @@
     })();
     return () => {
       alive = false; cancelAnimationFrame(raf);
-      group.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished
-        .then(() => group.remove(), () => group.remove());
+      [group, smoke].forEach(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished
+        .then(() => g.remove(), () => g.remove()));
     };
   }
 
