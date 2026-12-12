@@ -51,7 +51,32 @@
   }
   function kkLayer(z) { const p = pageLayer(); if (p && z != null) p.style.zIndex = String(z); return p; }
   const kkView = () => [typeof innerWidth === 'number' ? innerWidth : 800, typeof innerHeight === 'number' ? innerHeight : 600];
-  const kkMapPath = (d, f) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, x, y) => f(+x, +y).map(px).join(' '));
+  // a path's points mapped through f: every command (absolute or relative M L H V Q C S T Z) is tracked from the
+  // current point and written back absolute, H and V as L, so no coordinate is left in the path's own units
+  function kkMapPath(d, f) {
+    const toks = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) || [], out = [];
+    const N = { M: 2, L: 2, T: 2, H: 1, V: 1, Q: 4, S: 4, C: 6, Z: 0 };
+    let i = 0, cmd = null, cx = 0, cy = 0, sx = 0, sy = 0;
+    const pt = (x, y) => f(x, y).map(px).join(' ');
+    while (i < toks.length) {
+      if (/[a-zA-Z]/.test(toks[i])) cmd = toks[i++];
+      if (!cmd) break;
+      const U = cmd.toUpperCase(), rel = cmd !== U, n = N[U];
+      if (n == null) break;
+      if (U === 'Z') { out.push('Z'); cx = sx; cy = sy; cmd = null; continue; }
+      const a = toks.slice(i, i + n).map(Number);
+      if (a.length < n || a.some(v => !Number.isFinite(v))) break;
+      i += n;
+      if (U === 'H') { cx = rel ? cx + a[0] : a[0]; out.push('L' + pt(cx, cy)); continue; }
+      if (U === 'V') { cy = rel ? cy + a[0] : a[0]; out.push('L' + pt(cx, cy)); continue; }
+      const ps = [];
+      for (let k = 0; k < n; k += 2) ps.push([rel ? cx + a[k] : a[k], rel ? cy + a[k + 1] : a[k + 1]]);
+      out.push(U + ps.map(([x, y]) => pt(x, y)).join(' '));
+      [cx, cy] = ps[ps.length - 1];
+      if (U === 'M') { sx = cx; sy = cy; cmd = rel ? 'l' : 'L'; }
+    }
+    return out.join(' ');
+  }
   const kkPoly = pts => 'M' + pts.map(([x, y]) => `${px(x)} ${px(y)}`).join(' L') + ' Z';
   const kkLine = pts => 'M' + pts.map(([x, y]) => `${px(x)} ${px(y)}`).join(' L');
   const kkDot = (x, y, r) => `M${px(x - r)} ${px(y)} a${px(r)} ${px(r)} 0 1 0 ${px(2 * r)} 0 a${px(r)} ${px(r)} 0 1 0 ${px(-2 * r)} 0 Z`;
@@ -70,7 +95,7 @@
     const outer = `M${-m} ${-m} H${px(vw + m)} V${px(vh + m)} H${-m} Z`, holes = [];
     const cut = svgEl('path', { d: outer, 'clip-rule': 'evenodd' }, svgEl('clipPath', { id, clipPathUnits: 'userSpaceOnUse' }, defs));
     const back = svgEl('g', { 'clip-path': `url(#${id})` }, page);
-    return { page, defs, back, m, cut(d) { holes.push(d); cut.setAttribute('d', outer + ' ' + holes.join(' ')); } };
+    return { page, defs, back, m, cut(d) { holes.push(d); cut.setAttribute('d', outer + ' ' + holes.join(' ')); }, uncut() { holes.length = 0; cut.setAttribute('d', outer); } };
   }
   // While the scroll is up, the bay is lifted above the page (z-index 5 against the page's 4) and the hangar drawn
   // behind the robot is hidden, so the robot stands in the painting, not in a box. Put back as the scroll rolls shut
@@ -603,10 +628,12 @@
 
         // 5. the brush cuts become the ninja: each flies off the key as a drop of ink in its member's colour, sweeps a
         //    stroke of colour on the rooftops and becomes that ninja, the red one in the middle
-        const hN = clamp(vh * 0.16, 60, 150), feet = clamp(W.roofY, vh * 0.55, vh - 20), spc = clamp(hN * 0.75, 40, 160);
+        const hN = clamp(vh * 0.16, 60, 150), feet = vh - Math.max(8, vh * 0.02), spc = clamp(hN * 0.75, 40, 160);
         const ninjaAt = {};
         KK_ROW.forEach((i, k) => { ninjaAt[i] = [vw / 2 + (k - 2) * spc, feet - (k === 2 ? 0 : hN * 0.06)]; });
-        const ninjaG = svgEl('g', {}, clickBack);
+        // in front of the lifted robot, along the foot of the page (the strokes behind them)
+        const strokeG = svgEl('g', {}, front), ninjaG = svgEl('g', {}, front);
+        front.insertBefore(strokeG, fx); front.insertBefore(ninjaG, fx);
         for (let i = 0; i < 5; i++) {
           const t = tBrush(i), [mx, my] = toScreen(...KK_MARKS[i]), [nx, ny] = ninjaAt[i], cy = ny - hN * 0.5;
           const blob = pin(svgEl('g', { opacity: 0 }, fx));
@@ -618,12 +645,12 @@
           // the stroke: a pale sweep of paper first, so even the black ninja's colour reads on the night
           const tp = t + C.brushFly - 60, dir = i % 2 ? 1 : -1;
           const sweep = `M${px(nx - hN * 0.55 * dir)} ${px(ny - hN * 0.05)} Q${px(nx - hN * 0.1 * dir)} ${px(ny - hN * 1.1)} ${px(nx + hN * 0.6 * dir)} ${px(ny - hN * 0.85)}`;
-          [[KK_PAPER, 0.5, 0.75], [KK_TEAM[i], 0.36, 0.95]].forEach(([col, w, op]) => {
-            const st = svgEl('path', { d: sweep, fill: 'none', stroke: col, 'stroke-width': px(hN * w), 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: op }, clickBack);
+          [[KK_PAPER, 0.5, 0.6], [KK_TEAM[i], 0.36, 0.95]].forEach(([col, w, op]) => {
+            const st = svgEl('path', { d: sweep, fill: 'none', stroke: col, 'stroke-width': px(hN * w), 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: op }, strokeG);
             keep(st.animate([{ strokeDashoffset: 1, opacity: op }, { strokeDashoffset: 1, opacity: op, offset: o(tp) }, { strokeDashoffset: 0, opacity: op, offset: o(tp + C.paint) }, { strokeDashoffset: 0, opacity: op * 0.35, offset: o(tp + C.paint + 900) },
               { strokeDashoffset: 0, opacity: op * 0.35, offset: o(C.clear) }, { strokeDashoffset: 0, opacity: 0, offset: o(C.clear + 500) }, { strokeDashoffset: 0, opacity: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
           });
-          const nj = pin(svgEl('g', { opacity: 0 }, ninjaG)), glow = svgEl('circle', { cx: 0, cy: px(-hN * 0.5), r: px(hN * 0.75), fill: kkGlow(pg.defs, KK_GLOW[i], [[0, 0.55], [0.5, 0.2], [1, 0]]) }, nj);
+          const nj = pin(svgEl('g', { opacity: 0 }, ninjaG)), glow = svgEl('circle', { cx: 0, cy: px(-hN * 0.5), r: px(hN * 0.75), fill: kkGlow(fdefs, KK_GLOW[i], [[0, 0.55], [0.5, 0.2], [1, 0]]) }, nj);
           glow.setAttribute('opacity', '0.8');
           kkNinja(svgEl('g', { transform: `scale(${nx > vw / 2 + 1 ? -1 : 1} 1)` }, nj), i, hN / 100, 'stand', false);
           const tn = tp + C.paint * 0.6, tl = C.clear + Math.abs(KK_ROW.indexOf(i) - 2) * 90, side = nx < vw / 2 ? -1 : nx > vw / 2 + 1 ? 1 : 0;
@@ -871,11 +898,11 @@
     let ink = [], inkPath = null;
     const inkBreak = () => { ink = []; inkPath = null; };
     const inkAdd = (x, y, w) => {
-      if (!inkPath) inkPath = svgEl('path', { fill: KK_INK, opacity: 0.88 }, inkPar);
+      if (!inkPath) inkPath = svgEl('path', { fill: KK_INK, opacity: 0.88, stroke: '#a99bd0', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, inkPar);
       ink.push({ x: x + ox, y: y + oy, w });
       inkPath.setAttribute('d', kkStrokePath(ink));
       // freeze the stroke in pieces, so the frame never redraws more than a short tail
-      if (ink.length >= 60) { const lastP = ink[ink.length - 1]; inkPath = svgEl('path', { fill: KK_INK, opacity: 0.88 }, inkPar); ink = [lastP]; }
+      if (ink.length >= 60) { const lastP = ink[ink.length - 1]; inkPath = svgEl('path', { fill: KK_INK, opacity: 0.88, stroke: '#a99bd0', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, inkPar); ink = [lastP]; }
     };
     // the giant shuriken (ridden round the loop) and the kite (glided on), under the boots
     const kiteTails = svgEl('g', {}, group), kiteG = svgEl('g', { opacity: 0 }, group), rideG = svgEl('g', { opacity: 0 }, group), puffG = svgEl('g', {}, group);
@@ -1026,6 +1053,8 @@
 
     // the page: the scroll from the flight (unrolled afresh if it has gone) and the effects over the robot
     let page = fly ? fly.page : null, pg = fly ? fly.pg : null, W = fly ? fly.W : null;
+    // the key has left its socket for the rack: close the hole the scroll kept round it
+    if (pg) pg.uncut();
     const front = m ? kkLayer(null) : null;
     if (m && !page) {
       page = kkLayer(4);
