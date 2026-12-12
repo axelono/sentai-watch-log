@@ -61,7 +61,9 @@
       const x = rnd() * vw, y = rnd() * vh, w = 60 + rnd() * 180;
       svgEl('path', { d: `M${px(x - w)} ${px(y + 10)} Q${px(x)} ${px(y - 30 - rnd() * 30)} ${px(x + w)} ${px(y + 10)}`, 'stroke-width': px(26 + rnd() * 30) }, smudge);
     }
-    return { page, defs, back, board, cut(d) { holes.push(d); cut.setAttribute('d', outer + ' ' + holes.join(' ')); } };
+    const set = () => cut.setAttribute('d', [outer, ...holes.map(h => h.d)].join(' '));
+    return { page, defs, back, board, cut(d, tag) { holes.push({ d, tag }); set(); },
+      others: tag => holes.filter(h => h.tag !== tag).map(h => h.d), keepOnly(tag) { holes.splice(0, holes.length, ...holes.filter(h => h.tag === tag)); set(); } };
   }
   // the wooden frame round the window's edge and a chalk tray along the bottom with a stick of each colour
   function fmFrame(parent, vw, vh) {
@@ -76,8 +78,8 @@
   const fmMapPath = (d, f) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, x, y) => f(+x, +y).map(px).join(' '));
   // a hole in the page, there at once; with t, a veil fades from t over ms, so it seems to open (on veilPage when
   // given, a layer of its own above a lifted bay)
-  function fmHole(pg, r, keep, t, ms, veilPage) {
-    pg.cut(`M${px(r.left)} ${px(r.top)} H${px(r.left + r.width)} V${px(r.top + r.height)} H${px(r.left)} Z`);
+  function fmHole(pg, r, keep, t, ms, veilPage, tag) {
+    pg.cut(`M${px(r.left)} ${px(r.top)} H${px(r.left + r.width)} V${px(r.top + r.height)} H${px(r.left)} Z`, tag);
     if (t == null) return null;
     const veil = svgEl('rect', { x: px(r.left), y: px(r.top), width: px(r.width), height: px(r.height), fill: FM_BOARD, opacity: 0.95 }, veilPage || pg.page);
     return keep(veil.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: ms, delay: t, fill: 'both' }));
@@ -546,7 +548,7 @@
     if (bay && bay.getBoundingClientRect) {
       const veilPage = fmLayer(5);
       fmLift(bay);
-      const veil = fmHole(pg, bay.getBoundingClientRect(), keep, 0, 600, veilPage);
+      const veil = fmHole(pg, bay.getBoundingClientRect(), keep, 0, 600, veilPage, 'bay');
       if (veilPage && veil) veil.finished.then(() => veilPage.remove(), () => veilPage.remove());
     }
     const r = stage.getBoundingClientRect(), plan = fmPlan, S = plan.samples, ox = r.left, oy = r.top;
@@ -884,6 +886,15 @@
       if (fly) {
         // the flight's chalk (the route, the faded lesson, the old frame) wipes off as the new lesson goes up
         [...pg.back.children].filter(n => n !== pg.board).forEach(n => keep(n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in', fill: 'forwards' })));
+        // the key's old hole in the board fills in with board, then only the bay's hole is left cut
+        const rest = pg.others('bay');
+        if (rest.length) {
+          const fill = svgEl('path', { d: rest.join(' '), fill: FM_BOARD, opacity: 0 }, backPage);
+          keep(fill.animate([{ opacity: 0 }, { opacity: 0.97 }], { duration: 600, easing: 'ease-in-out', fill: 'forwards' })).finished.then(() => {
+            pg.keepOnly('bay');
+            keep(fill.animate([{ opacity: 0.97 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
+          }, () => {});
+        }
       } else fmHole(pg, br, keep);
       pg.board.getAnimations().forEach(a => a.cancel());
       keep(pg.board.animate([{ opacity: b0 }, { opacity: 0.97, offset: o(700) }, { opacity: 0.97, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
