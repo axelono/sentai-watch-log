@@ -1146,10 +1146,10 @@
       // phoenix clockwise; kept on the screen
       const bs = clamp(mn / 520, 0.6, 1.4), Rx = Math.max(60, Math.min(vw * 0.44 - 40 * bs, Math.max(rw * 1.05, 130))), Ry = clamp(rh * 0.62, 100, vh * 0.42);
       // the star's centre: the robot's, moved in from the edge of the screen just enough for the beasts to fit
-      const scx = clamp(rcx, Rx + 50 * bs, vw - Rx - 50 * bs), scy = rcy;
-      const P = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-90 + 72 * k); return [clamp(scx + Math.cos(a) * Rx, 55 * bs + 10, vw - 55 * bs - 10), clamp(rcy + Math.sin(a) * Ry, 70 * bs + 20, vh - 24)]; });
+      const stx = clamp(rcx, Rx + 50 * bs, vw - Rx - 50 * bs), sty = rcy;
+      const P = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-90 + 72 * k); return [clamp(stx + Math.cos(a) * Rx, 55 * bs + 10, vw - 55 * bs - 10), clamp(rcy + Math.sin(a) * Ry, 70 * bs + 20, vh - 24)]; });
       // the gold star through the points, on the page behind the robot
-      const inner = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-54 + 72 * k); return [scx + Math.cos(a) * Rx * 0.42, scy + Math.sin(a) * Ry * 0.42]; });
+      const inner = [0, 1, 2, 3, 4].map(k => { const a = deg2r(-54 + 72 * k); return [stx + Math.cos(a) * Rx * 0.42, sty + Math.sin(a) * Ry * 0.42]; });
       const starPts = [];
       P.forEach((p, k) => { starPts.push([p[0], p[1] - 10 * bs], inner[k]); });
       const starD = drPoly(starPts);
