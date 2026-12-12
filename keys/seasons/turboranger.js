@@ -423,14 +423,31 @@
   // its corners (slower, sliding sideways, leaving tyre marks and smoke), the five cars race alongside and peel off
   // near the bay, and the whole page streaks with speed while the part leaves afterimages.
   const TB_FLY = { duration: 9000 };
-  const TB_APEX = [[0.16, 0.3], [0.62, 0.14], [0.86, 0.46], [0.32, 0.64]];
+  // the apexes, as shares of the space the part can fly in: up the left, over the top, down the right, then in to the
+  // bay from below on the right, so on a wide screen the circuit runs round the bay and not under it
+  const TB_APEX = [[0.12, 0.34], [0.52, 0.08], [0.9, 0.3], [0.84, 0.86]];
   let tbPlan = null, tbFly = null;
+  // The space the part can fly in, in stage pixels: the window, cut down to every box round the stage that clips
+  // what spills out of it (the app's console screen does)
+  function tbFlySpace(stage, r) {
+    const [vw, vh] = tbView();
+    let x0 = 0, y0 = 0, x1 = vw, y1 = vh;
+    for (let n = stage.parentElement; n && n !== document.body && n.getBoundingClientRect; n = n.parentElement) {
+      const cs = typeof getComputedStyle === 'function' ? getComputedStyle(n) : null;
+      if (!cs || !/(hidden|clip|auto|scroll)/.test(cs.overflow + cs.overflowX + cs.overflowY)) continue;
+      const b = n.getBoundingClientRect();
+      if (!(b.width > 0 && b.height > 0)) continue;
+      x0 = Math.max(x0, b.left); y0 = Math.max(y0, b.top); x1 = Math.min(x1, b.right); y1 = Math.min(y1, b.bottom);
+    }
+    if (!(x1 - x0 > 80 && y1 - y0 > 80)) { x0 = r.left; y0 = r.top; x1 = r.left + (r.width || 400); y1 = r.top + (r.height || 400); }
+    return { x: x0 - r.left, y: y0 - r.top, w: x1 - x0, h: y1 - y0 };
+  }
   // The racing line in stage pixels: a smooth curve through the apexes, sampled closely. Each point's pace (w) is
   // slower where the line bends and its spin (r) is the drift, the part sliding sideways into the bend. Timed the
   // way SentaiInstall times a route: each point costs its distance from the last (plus a half) times its w.
   function tbLinePlan(stage, start, slot) {
-    const r = stage.getBoundingClientRect(), w = r.width || 400, h = r.height || 400;
-    const P = [start, ...TB_APEX.map(([x, y]) => ({ x: w * x, y: h * y })), slot];
+    const r = stage.getBoundingClientRect(), box = tbFlySpace(stage, r), w = box.w, h = box.h;
+    const P = [start, ...TB_APEX.map(([x, y]) => ({ x: box.x + w * x, y: box.y + h * y })), slot];
     const n = 20, pts = [];
     for (let i = 0; i < P.length - 1; i++) {
       const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
@@ -891,8 +908,10 @@
         for (let n = 0; n <= steps; n++) frames.push({ transform: TF(0, Math.sin(n / 8 * Math.PI * 2 - c * 0.7) * amp), offset: n / steps });
         keep(col.animate(frames, { duration: L.flagMs, delay: L.flag, easing: 'linear', fill: 'both' }));
       }
-      const fy = (vh - fh) / 2;
-      keep(flag.animate([{ transform: TF(-fw - 40, fy + 40, 1, -10), opacity: 1 }, { transform: TF(vw * 0.5 - fw * 0.5, fy, 1, -4), opacity: 0.95, offset: 0.5 }, { transform: TF(vw + 40, fy - 30, 1, 4), opacity: 1 }],
+      // tilted and rippling, its far corners reach past the cloth's own width, so it starts and ends far enough out
+      // to be wholly off screen while it waits and after it has gone
+      const fy = (vh - fh) / 2, reach = (fh + cell * 2.6) * 0.2 + wave + 30;
+      keep(flag.animate([{ transform: TF(-fw - reach, fy + 40, 1, -10), opacity: 1 }, { transform: TF(vw * 0.5 - fw * 0.5, fy, 1, -4), opacity: 0.95, offset: 0.5 }, { transform: TF(vw + reach, fy - 30, 1, 4), opacity: 1 }],
         { duration: L.flagMs, delay: L.flag, easing: 'cubic-bezier(.35,.1,.55,.9)', fill: 'both' }));
       const glint = svgEl('rect', { x: 0, y: 0, width: vw, height: vh, fill: TB_LIGHT, opacity: 0 }, front);
       keep(glint.animate([{ opacity: 0 }, { opacity: 0.22, offset: 0.2 }, { opacity: 0 }], { duration: 500, delay: Math.max(...L.bolts) + 80, easing: 'ease-out', fill: 'both' }));
