@@ -130,7 +130,7 @@
   // a loose feather round 0 0, about 2s long, with its quill
   function jmLooseFeather(parent, colour, edge, s) {
     const g = svgEl('g', {}, parent);
-    svgEl('path', { d: jmFeatherD(-s, 0, 0, s * 2, s * 0.34), fill: colour, stroke: edge, 'stroke-width': px(Math.max(0.8, s * 0.07)), 'stroke-linejoin': 'round' }, g);
+    svgEl('path', { d: jmFeatherD(-s, 0, 0, s * 2, s * 0.46), fill: colour, stroke: edge, 'stroke-width': px(Math.max(0.8, s * 0.07)), 'stroke-linejoin': 'round' }, g);
     svgEl('path', { d: `M${px(-s * 1.25)} 0 L${px(s * 0.9)} 0`, stroke: edge, 'stroke-width': px(Math.max(0.6, s * 0.05)), opacity: 0.8 }, g);
     return g;
   }
@@ -389,7 +389,7 @@
 
         // 7. the feather storm: feathers in the five colours whirl up round the key in a widening spiral and scatter
         for (let k = 0; k < 46; k++) {
-          const i = k % 5, f = pin(jmLooseFeather(birdsG, JM_TEAM[i], JM_EDGE[i], 9 * sc * (0.7 + rnd() * 0.6)));
+          const i = k % 5, f = pin(jmLooseFeather(birdsG, JM_TEAM[i], JM_EDGE[i], 14 * sc * (0.7 + rnd() * 0.6)));
           f.style.opacity = '0';
           const a0 = rnd() * Math.PI * 2, turns = 1.1 + rnd() * 0.8, r1 = reach * (0.35 + rnd() * 0.6), rise = vh * (0.25 + rnd() * 0.4), frames = [];
           for (let n = 0; n <= 12; n++) {
@@ -789,15 +789,15 @@
       keep(sky.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
 
       // the wings: from behind the robot's back, out to the edges of the screen, tilted up; a beat, then they fold
-      const sx = m.a * 200 + m.c * 190 + m.e, sy = m.b * 200 + m.d * 190 + m.f;
+      const sx = m.a * 200 + m.c * 120 + m.e, sy = m.b * 200 + m.d * 120 + m.f;
       [-1, 1].forEach(side => {
         const Lw = (side < 0 ? sx : vw - sx) + 40, wing = pin(svgEl('g', {}, pg.back));
         jmWing(wing, Lw);
         const S = (s, r, ssy = s, op = 1) => ({ transform: TF(sx, sy, side * s, side * r, ssy), opacity: op });
         keep(wing.animate([{ ...S(0.05, 10, 0.2, 0), offset: 0 }, { ...S(0.05, 10, 0.2, 0), offset: o(L.wings) }, { ...S(0.05, 10, 0.2, 1), offset: o(L.wings + 1), easing: 'cubic-bezier(.2,.7,.3,1)' },
-          { ...S(1.04, -22, 1.02), offset: o(L.wings + L.wingsMs * 0.75), easing: 'ease-in-out' }, { ...S(1, -18), offset: o(L.wings + L.wingsMs) },
-          { ...S(1, -18), offset: o(L.beat), easing: 'ease-in-out' }, { ...S(1, -30, 0.8), offset: o(L.beat + L.beatMs * 0.4) }, { ...S(1, -12, 1.04), offset: o(L.beat + L.beatMs * 0.75) }, { ...S(1, -18), offset: o(L.beat + L.beatMs) },
-          { ...S(1, -18), offset: o(L.fold), easing: 'ease-in' }, { ...S(0.05, 20, 0.2, 0), offset: o(L.fold + L.foldMs) }, { ...S(0.05, 20, 0.2, 0), offset: 1 }],
+          { ...S(1.04, -34, 1.02), offset: o(L.wings + L.wingsMs * 0.75), easing: 'ease-in-out' }, { ...S(1, -30), offset: o(L.wings + L.wingsMs) },
+          { ...S(1, -30), offset: o(L.beat), easing: 'ease-in-out' }, { ...S(1, -44, 0.8), offset: o(L.beat + L.beatMs * 0.4) }, { ...S(1, -22, 1.04), offset: o(L.beat + L.beatMs * 0.75) }, { ...S(1, -30), offset: o(L.beat + L.beatMs) },
+          { ...S(1, -30), offset: o(L.fold), easing: 'ease-in' }, { ...S(0.05, 20, 0.2, 0), offset: o(L.fold + L.foldMs) }, { ...S(0.05, 20, 0.2, 0), offset: 1 }],
         { duration: L.end, easing: 'linear', fill: 'both' }));
       });
       // a gust off the wings as they beat: a pale arc each side
@@ -809,7 +809,7 @@
       // feathers drift down over the whole screen, swaying, and settle low on the page, then fade with everything
       const fall = svgEl('g', {}, front), sc = clamp(Math.min(vw, vh) / 480, 0.75, 1.7);
       for (let k = 0; k < 38; k++) {
-        const i = k % 5, f = pin(jmLooseFeather(fall, JM_TEAM[i], JM_EDGE[i], 9 * sc * (0.7 + rnd() * 0.6)));
+        const i = k % 5, f = pin(jmLooseFeather(fall, JM_TEAM[i], JM_EDGE[i], 15 * sc * (0.7 + rnd() * 0.6)));
         const x0 = rnd() * vw, y1 = vh * (0.55 + rnd() * 0.4), sway = 20 + rnd() * 40, t = L.feathers + rnd() * 1800, ms = 2600 + rnd() * 1400, rot = rnd() * 360, frames = [];
         for (let n = 0; n <= 10; n++) { const u = n / 10, e = 1 - Math.pow(1 - u, 1.6); frames.push({ transform: TF(x0 + Math.sin(u * Math.PI * 3 + k) * sway * (1 - u * 0.6), -60 + (y1 + 60) * e, 1, rot + Math.sin(u * Math.PI * 3 + k) * 50), offset: u }); }
         keep(f.animate(frames, { duration: ms, delay: t, easing: 'linear', fill: 'both' }));
