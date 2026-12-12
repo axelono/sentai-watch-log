@@ -3,7 +3,7 @@
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
   'use strict';
-  const { themes, svgEl, clamp, lerp, wait, randomId, mix, pageLayer } = root.SentaiKeyTurnKit;
+  const { themes, svgEl, clamp, lerp, wait, randomId, pageLayer } = root.SentaiKeyTurnKit;
 
   const DYF_RIDE = 11000;   // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms (Axel, 2026-12-12: "Faster all round", then "meet in the middle" at 10 s, then 11 s to fit the charges spread round the screen; was 12500)
   const DYL_SLOW = 1.7;     // Dynaman's landing plays this much slower (Axel, 2026-12-12: "goes too quick to appreciate the details")
@@ -229,7 +229,7 @@
     // afterwards: electrons settle into small orbits round the part, then fade
     const rx = Math.max(30, bbox.width * 0.75), ry = rx * 0.3;
     const settle = svgEl('g', { fill: 'none' }, front);
-    const rings = ATOM_TILTS.map(tilt => svgEl('path', { d: orbitPath(cx, cy, rx, ry, tilt), stroke: '#ffa651', 'stroke-width': 1.6, opacity: 0.8 }, settle));
+    ATOM_TILTS.forEach(tilt => svgEl('path', { d: orbitPath(cx, cy, rx, ry, tilt), stroke: '#ffa651', 'stroke-width': 1.6, opacity: 0.8 }, settle));
     const electrons = ATOM_TILTS.map(() => svgEl('circle', { r: 4, fill: '#fff5d6', stroke: '#ff8b30', 'stroke-width': 1.6 }, settle));
     anims.push(settle.animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.35 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
       { duration: 1000, delay: DET, fill: 'both' }));
@@ -338,7 +338,7 @@
   }
 
   // Dynaman: the blast at page scale behind the workbench: a white core, two fireballs, a shock ring, rising smoke.
-  function pageBlast(page, [kx, ky], box) {
+  function pageBlast(page, [kx, ky]) {
     const R = Math.max(34, Math.min(innerWidth, innerHeight) * 0.11);
     const g = svgEl('g', {}, page);
     for (const side of [-1, 1]) {
@@ -478,7 +478,7 @@
         return { transform: `translate(${(j * a).toFixed(2)}px, ${(-j * a * 0.6).toFixed(2)}px)` };
       }), { duration: click }));
       keep(face.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.4) drop-shadow(0 0 7px #ff9b42)' }, { filter: 'none' }], { duration: click + 200 }));
-      setTimeout(() => { if (page && page.parentNode) pageBlast(page, core, box); }, click);
+      setTimeout(() => { if (page && page.parentNode) pageBlast(page, core); }, click);
       const star = svgEl('path', { d: layer(face, 'frame').getAttribute('d'), fill: 'none', stroke: '#ffcf61', 'stroke-width': 8, 'stroke-linejoin': 'round', pathLength: 120 }, front);
       star.style.transformOrigin = '120px 132px';
       keep(star.animate([

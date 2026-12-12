@@ -400,7 +400,6 @@
 
     const overlay = svgEl('svg', { viewBox: '0 0 240 545', 'aria-hidden': 'true' }, rotor);
     overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
-    const wait = ms => overlay.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms }).finished;
     const page = pageLayer();
     // the shards fly on a layer of their own, which outlives the click: the flight takes them over from it
     const hover = page ? pageLayer() : null;
@@ -1214,7 +1213,7 @@
         }
         const t0 = at + 650 * Math.pow(f, .6) + 60, dur = 900;
         const lines = [wall];
-        [3, 6].forEach((b, bi) => {                               // two branches off it
+        [3, 6].forEach(b => {                               // two branches off it
           const o = wall[b], side = (b + k + m) % 2 ? 1 : -1, br = [o];
           for (let i = 1; i <= 4; i++) br.push([o[0] + side * i * (9 + frnd() * 5), o[1] - i * (7 + frnd() * 6)]);
           lines.push(br);

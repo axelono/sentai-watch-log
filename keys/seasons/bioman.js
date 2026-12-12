@@ -327,7 +327,7 @@
     return bioRelay.geo.route;
   }
 
-  function bioTrail({ overlay, pieces, stage }) {
+  function bioTrail({ pieces, stage }) {
     const relay = bioRelay; bioRelay = null;
     if (!relay || !relay.art) return () => {};
     const { geo, art } = relay;
@@ -594,12 +594,11 @@
     for (const b of BEATS) if (b > HELIX + 500 && b < UNWIND - 200) rungsG.animate([{ opacity: 1 }, { opacity: 0.45, offset: 0.25 }, { opacity: 1 }], { duration: 420, delay: b });
 
     // the helix forms from the folded cells, pulses with the beats, then unwinds as the lights come back
-    let sa = '', sb = '', rungs = '';
+    let sa = '', sb = '';
     for (let k = 0; k <= 96; k++) {
       const f = k / 96, y = hy(f), xa = hx(f, 0), xb = hx(f, 1);
       sa += (k ? ' L' : 'M') + xa.toFixed(1) + ' ' + y.toFixed(1);
       sb += (k ? ' L' : 'M') + xb.toFixed(1) + ' ' + y.toFixed(1);
-      if (k % 4 === 2) rungs += `M${xa.toFixed(1)} ${y.toFixed(1)} L${xb.toFixed(1)} ${y.toFixed(1)} `;
     }
     for (const [d, colour] of [[sa, BIO_LIGHT], [sb, BIO_LIME]]) {
       const glow = svgEl('path', { d, stroke: BIO_GLOW, 'stroke-width': 14, opacity: 0.35, pathLength: 100, 'stroke-dasharray': '100 100' }, strandsG);
@@ -711,7 +710,7 @@
   // and dive to the key, where the key's own motes take over (screen pixels).
   // the key's part of Bioman plays slower than the rest, so the lineage and the bloom can be seen (Axel)
   const BIO_SLOW = 1.5;
-  function bioLineage(page, [kx, ky], box, chosen, from, onUnzip) {
+  function bioLineage(page, [kx], box, chosen, from, onUnzip) {
     const vw = innerWidth, vh = innerHeight;
     const stopY = Math.max(40, box.top - Math.max(24, box.height * 0.25));
     // it comes down from the Bio Planet when there is one (Axel, 2026-12-12), otherwise from above the window
@@ -917,7 +916,7 @@
   // the Bio Planet: a green planet rises above the key and fights the machines back (push), then fires the wave that
   // burns them away (flare); the lineage comes down from it, it stays up through the rest of the click, and sets as
   // the key locks (Axel, 2026-12-12: "planet fights back", "burn from the planet", "planet stays")
-  function bioPlanet(page, [kx, ky], box, at) {
+  function bioPlanet(page, [kx], box, at) {
     const vw = innerWidth, vh = innerHeight;
     const R = clamp(Math.min(vw, vh) * 0.17, 46, 100);
     const px = kx + (kx > vw / 2 ? -1 : 1) * Math.min(70, vw * 0.12), py = Math.max(R * 0.55, box.top - R - Math.min(150, box.top * 0.3)); // high enough that the lineage has a way to come down

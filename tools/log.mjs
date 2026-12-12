@@ -21,7 +21,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Float, ROOT, check, parseJson, repr } from './validate.mjs';
+import { Float, ROOT, check, parseJson } from './validate.mjs';
 
 export class LogError extends Error {}
 

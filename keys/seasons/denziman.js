@@ -3,7 +3,7 @@
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
   'use strict';
-  const { themes, svgEl, wait, randomId, bayBox, pageLayer } = root.SentaiKeyTurnKit;
+  const { themes, svgEl, randomId, bayBox, pageLayer } = root.SentaiKeyTurnKit;
 
   // Denziman flight (Axel's pick "Brighter lightning flight"): the spine rides a crackling arc that glows, with
   // forks flickering off its sides and sparks falling away behind it, and the spine itself glows as it rides.
@@ -218,7 +218,7 @@
     }
     // four feed the emblem's corners from the nearest bus
     const corners = [[10, 64], [230, 64], [10, 196], [230, 196]].map(dzKeyToBay);
-    corners.forEach(([ex, ey], i) => {
+    corners.forEach(([ex, ey]) => {
       const bus = buses[(ey > cy ? 0 : 2) + (ex > cx ? 1 : 0)];
       const o = along(bus, 0.3 + Math.random() * 0.15);
       trace(dzChamfer([[o.x, o.y], [o.x, ey], [ex, ey]], 8), o.at, 0.45, false);
@@ -1017,7 +1017,7 @@
       // 3. One charge: the board feeds the current back in, and it creeps along all six of the key's lines at
       //    once, faster and brighter as it goes, while the key glows, trembles and crackles, until it reaches the bolt.
       const anims = board ? board.charge(DZC.charge) : [];
-      const feeds = DZ_FEEDS.map((d, i) => {
+      const feeds = DZ_FEEDS.map(d => {
         const lag = Math.random() * 300;
         const glow = svgEl('path', { d, pathLength: 100, stroke: DZ_BLUE, 'stroke-width': 9, opacity: 0.7, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100 }, overlay);
         glow.style.filter = 'blur(2px)';
@@ -1075,7 +1075,7 @@
         svgEl('path', { d, stroke: DZ_WHITE, 'stroke-width': 4 }, f);
         return f;
       });
-      forks.forEach((f, i) => out.push(f.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0.4, offset: 0.35 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }],
+      forks.forEach(f => out.push(f.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0.4, offset: 0.35 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }],
         { duration: 420 + Math.random() * 160, delay: Math.random() * 120, fill: 'forwards' })));
       for (const [glow, core] of feeds) {
         out.push(core.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 120, fill: 'forwards' }));

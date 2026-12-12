@@ -1033,7 +1033,7 @@
     // rope: turns over and under the robot, held at both sides; ends held up over the head in a V
     const ropeG = svgEl('g', {}, front);
     const rL = cx - w - 26, rR = cx + w + 26, rY = (headY + footY) / 2, span = (footY - headY) / 2 + 30;
-    const rope = svgEl('path', { d: `M${rL} ${rY} Q${cx} ${rY - span * 2} ${rR} ${rY}`, stroke: GV_TEAM[0].glow, 'stroke-width': 4, 'stroke-linecap': 'round' }, ropeG);
+    svgEl('path', { d: `M${rL} ${rY} Q${cx} ${rY - span * 2} ${rR} ${rY}`, stroke: GV_TEAM[0].glow, 'stroke-width': 4, 'stroke-linecap': 'round' }, ropeG);
     for (const x of [rL, rR]) svgEl('rect', { x: x - 3, y: rY - 7, width: 6, height: 14, rx: 2, fill: '#f4f4f4' }, ropeG);
     ropeG.style.transformBox = 'view-box'; ropeG.style.transformOrigin = `${cx}px ${rY}px`;
     const ropeFrames = [];

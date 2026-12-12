@@ -189,7 +189,6 @@
     fade(rimGlow, r0 + rd * 0.4, rd * 0.5, 0.85, 0, 'ease-in-out');
     keep(rim.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { delay: r0 + rd * 0.3, duration: rd * 0.6, easing: 'ease-out', fill: 'both' }));
 
-    const tMoon = r0 + rd;
     const eclipse = async (sunObj) => {
       // the moon slides over the sun; the page goes dark and the stars come back
       const ecl = svgEl('g', {}, page);
@@ -435,7 +434,7 @@
     return Array.from({ length: 23 }, (_, i) => qPt(start, c, slot, (i + 1) / 24));
   }
 
-  function sunApproach({ overlay, pieces, stage, robot, bbox, duration }) {
+  function sunApproach({ overlay, pieces, stage, robot, duration }) {
     const { bay, vb } = bayBox(robot);
     const ride = svBeam; svBeam = null;
     const uid = randomId('svn-');
@@ -461,7 +460,7 @@
     const sunY = Hy - R * 0.85;
     const sunHalo = svgEl('circle', { cx: sunX, cy: sunY, r: R * 1.75, fill: '#ff9a3a', opacity: 0.4 }, sun);
     sunHalo.style.filter = 'blur(22px)';
-    const sunGold = svgEl('circle', { cx: sunX, cy: sunY, r: R, fill: '#ffd36a' }, sun);
+    svgEl('circle', { cx: sunX, cy: sunY, r: R, fill: '#ffd36a' }, sun);
     const sunRed = svgEl('circle', { cx: sunX, cy: sunY, r: R, fill: '#e2391f', opacity: 0 }, sun);
     // bands of thin cloud across its face, darkening as it sets
     const sunBands = svgEl('g', { fill: '#7a1d3a', opacity: 0 }, sun);

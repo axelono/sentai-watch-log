@@ -311,7 +311,7 @@
     const L = MML, anims = [];
     const pose = mmPose(robot);
     const layer = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
-    const at = (node, x, y) => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
+    const at = node => { node.style.transformBox = 'view-box'; node.style.transformOrigin = '0px 0px'; return node; };
     const T = (x, y, s = 1, sy = s) => `translate(${x}px, ${y}px) scale(${s}, ${sy})`;
     // The hangar answers as the hands lock in (Axel, 2026-12-11: "Floor ring lights up" + "Lotus on the back wall"):
     // drawn in the bay behind the robot (the robot's svg sits in the bay's own 400 x 560 box, so the units match)
@@ -323,13 +323,13 @@
     // big enough to reach past the shoulders and out to the trusses, so it reads around the robot and not only between its legs
     const MM_LOTUS = [[0, 330, 92], [-27, 305, 88], [27, 305, 88], [-54, 245, 82], [54, 245, 82]], LB = 384;
     // a soft disc of light behind the lotus, so the wall itself seems to glow
-    const halo = at(svgEl('circle', { cx: 0, cy: 0, r: 190, fill: '#fff2cc' }, back), 200, 250);
+    const halo = at(svgEl('circle', { cx: 0, cy: 0, r: 190, fill: '#fff2cc' }, back));
     anims.push(halo.animate([{ transform: T(200, 250, 0.3), opacity: 0 }, { transform: T(200, 250, 1), opacity: 0.16, offset: 0.12 },
       { transform: T(200, 250, 1), opacity: 0.1, offset: (L.meet - 60) / L.end }, { transform: T(200, 250, 1.08), opacity: 0.22, offset: (L.meet + 200) / L.end },
       { transform: T(200, 250, 1), opacity: 0.1, offset: L.lower / L.end }, { transform: T(200, 250, 1), opacity: 0 }], { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
     MM_FLAME.forEach((colour, k) => {
       const [ang, h, w] = MM_LOTUS[k], t0 = 120 + k * 150;
-      const g = at(svgEl('g', {}, back), 200, LB);
+      const g = at(svgEl('g', {}, back));
       svgEl('path', { d: `M0 0 Q${-w} ${-h * 0.42} 0 ${-h} Q${w} ${-h * 0.42} 0 0 Z`, transform: `rotate(${ang})`,
         fill: colour === '#4a4a5c' ? '#6a6a80' : colour, 'fill-opacity': 0.42, stroke: mmMix(colour, '#ffffff', 0.5), 'stroke-width': 3.5, 'stroke-linejoin': 'round' }, g);
       svgEl('path', { d: `M0 -12 Q${w * 0.18} ${-h * 0.5} 0 ${-h * 0.88}`, transform: `rotate(${ang})`, fill: 'none', stroke: '#fff4dc', 'stroke-width': 1.6, opacity: 0.6 }, g);
@@ -350,7 +350,7 @@
     const pool = svgEl('ellipse', { cx: 200, cy: 532, rx: 150, ry: 24, fill: '#fff4dc' }, back);
     anims.push(pool.animate([{ opacity: 0 }, { opacity: 0.3, offset: 0.15 }, { opacity: 0 }], { duration: 1800, easing: 'ease-out', fill: 'both' }));
     for (let wave = 0; wave < 2; wave++) {
-      const fire = at(svgEl('g', {}, back), 200, 532);
+      const fire = at(svgEl('g', {}, back));
       for (let j = 0; j < 24; j++) {
         const a = j / 24 * Math.PI * 2, x = Math.cos(a) * 118, y = Math.sin(a) * 15, c = MM_FLAME[j % 5], h = 16 + (j % 3) * 5;
         svgEl('path', { d: `M${(x - 6).toFixed(1)} ${y.toFixed(1)} Q${(x - 5).toFixed(1)} ${(y - h * 0.6).toFixed(1)} ${x.toFixed(1)} ${(y - h).toFixed(1)} Q${(x + 5).toFixed(1)} ${(y - h * 0.6).toFixed(1)} ${(x + 6).toFixed(1)} ${y.toFixed(1)} Z`,
@@ -381,7 +381,7 @@
         // (Axel, 2026-12-11: bigger, and the pink one on top was too small) all five nearly the same size, red a little the biggest
         const w = 26 - k, h = 66 - k * 3;
         const tongue = at(svgEl('path', { d: `M${-w} 0 Q${-w * 1.1} ${-h * 0.45} ${-w * 0.35} ${-h * 0.7} Q0 ${-h * 1.05} ${w * 0.35} ${-h * 0.7} Q${w * 1.1} ${-h * 0.45} ${w} 0 Q0 ${h * 0.18} ${-w} 0 Z`,
-          fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.75 }, home), hx, hy + 10);
+          fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.75 }, home));
         const t0 = L.sink + k * L.sinkGap;
         // every tongue is on the hand as it lands (the flame it flew in), and waits its turn to sink
         const span = t0 + L.sinkMs, from = t0 / span;
@@ -389,7 +389,7 @@
           { transform: T(hx, hy + 12, 0.9, 0.55), opacity: 0.9, offset: from + (1 - from) * 0.5 }, { transform: T(hx, hy + 14, 0.6, 0.02), opacity: 0 }],
           { duration: span, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'both' }));
         // where it soaks in, the metal takes the colour for a moment
-        const ink = at(svgEl('rect', { x: -15, y: -18, width: 30, height: 36, rx: 6, fill: colour }, home), hx, hy);
+        const ink = at(svgEl('rect', { x: -15, y: -18, width: 30, height: 36, rx: 6, fill: colour }, home));
         anims.push(ink.animate([{ transform: T(hx, hy), opacity: 0 }, { transform: T(hx, hy), opacity: 0.42, offset: 0.3 }, { transform: T(hx, hy), opacity: 0 }],
           { duration: 600, delay: t0 + L.sinkMs * 0.6, easing: 'ease-out', fill: 'both' }));
       });
@@ -400,7 +400,7 @@
         const a = i ? MM_SALUTE : -MM_SALUTE, from = L.raise - 250, life = L.lower + L.lowerMs - from;
         const R = r => `translate(${hx}px, ${hy}px) rotate(${r}deg)`;
         // behind the hand, so the fist and the open palm still read in front of the fire
-        const holder = at(svgEl('g', {}, home), hx, hy);
+        const holder = at(svgEl('g', {}, home));
         home.insertBefore(holder, home.firstChild);
         const turn = L.raise - from, up = turn + L.raiseMs, down = L.lower - from;
         anims.push(holder.animate([{ transform: R(0) }, { transform: R(0), offset: turn / life }, { transform: R(-a), offset: up / life },
@@ -409,7 +409,7 @@
         [[0, 0, 100], [1, -22, 86], [2, 22, 86], [3, -42, 70], [4, 42, 70]].forEach(([k, ang, h]) => {
           const colour = MM_FLAME[k], w = 19;
           const tongue = at(svgEl('path', { d: `M${-w} 0 Q${-w * 1.1} ${-h * 0.45} ${-w * 0.35} ${-h * 0.7} Q0 ${-h * 1.05} ${w * 0.35} ${-h * 0.7} Q${w * 1.1} ${-h * 0.45} ${w} 0 Q0 ${h * 0.18} ${-w} 0 Z`,
-            fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.7 }, holder), 0, 0);
+            fill: colour, stroke: mmMix(colour, '#ffffff', 0.55), 'stroke-width': 1, 'fill-opacity': 0.7 }, holder));
           const Tk = (sx, sy) => `translate(0px, 6px) rotate(${ang}deg) translate(0px, 8px) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`;
           const frames = [], steps = Math.round(life / 110);
           for (let n = 0; n <= steps; n++) {
@@ -423,7 +423,7 @@
         });
       }
       // the aura edge that stays: one breath, in, out, and it rests faint until the salute is over
-      const edge = at(svgEl('rect', { x: -17, y: -20, width: 34, height: 40, rx: 9, fill: 'none', stroke: '#fff1d6', 'stroke-width': 1.6 }, home), hx, hy);
+      const edge = at(svgEl('rect', { x: -17, y: -20, width: 34, height: 40, rx: 9, fill: 'none', stroke: '#fff1d6', 'stroke-width': 1.6 }, home));
       const life = L.end - L.edge;
       anims.push(edge.animate([{ transform: T(hx, hy, 0.9), opacity: 0 }, { transform: T(hx, hy, 1.12), opacity: 0.9, offset: 700 / life },
         { transform: T(hx, hy, 1), opacity: 0.35, offset: 1500 / life }, { transform: T(hx, hy, 1), opacity: 0.35, offset: (L.lower - L.edge) / life },
@@ -432,11 +432,11 @@
       if (side) anims.push(side.hand.animate([{ transform: 'scale(1)' }, { transform: 'scale(.92)', offset: 0.3 }, { transform: 'scale(1.22)', offset: 0.45 },
         { transform: 'scale(1.22)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 900, delay: L.push, easing: 'ease-in-out', fill: 'both' }));
       // the print: a palm of light, and five outlines of it in the members' colours going out from it
-      const flat = at(svgEl('path', { d: MM_PALM, fill: '#fff4dc', 'fill-rule': 'nonzero' }, layer), hx, hy);
+      const flat = at(svgEl('path', { d: MM_PALM, fill: '#fff4dc', 'fill-rule': 'nonzero' }, layer));
       anims.push(flat.animate([{ transform: T(hx, hy, 0.8), opacity: 0 }, { transform: T(hx, hy, 1.3), opacity: 0.7, offset: 0.15 }, { transform: T(hx, hy, 2.2), opacity: 0 }],
         { duration: 1300, delay: L.print, easing: 'ease-out', fill: 'both' }));
       MM_FLAME.forEach((colour, k) => {
-        const ring = at(svgEl('path', { d: MM_PALM, fill: 'none', stroke: colour, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, layer), hx, hy);
+        const ring = at(svgEl('path', { d: MM_PALM, fill: 'none', stroke: colour, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, layer));
         anims.push(ring.animate([{ transform: T(hx, hy, 1), opacity: 0 }, { transform: T(hx, hy, 1.4 + k * 0.25), opacity: 0.95, offset: 0.2 },
           { transform: T(hx, hy, 3 + k * 0.7), opacity: 0 }], { duration: 1600, delay: L.print + k * 90, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }));
       });
@@ -455,11 +455,11 @@
       });
       // where they meet, a ring in the five colours, one after another, and a small light
       const mx = 200, my = 197;
-      const glow = at(svgEl('circle', { r: 16, fill: '#fff4dc' }, layer), mx, my);
+      const glow = at(svgEl('circle', { r: 16, fill: '#fff4dc' }, layer));
       anims.push(glow.animate([{ transform: T(mx, my, 0.3), opacity: 0 }, { transform: T(mx, my, 1), opacity: 0.75, offset: 0.25 }, { transform: T(mx, my, 1.6), opacity: 0 }],
         { duration: 900, delay: L.meet, easing: 'ease-out', fill: 'both' }));
       MM_FLAME.forEach((colour, k) => {
-        const ring = at(svgEl('circle', { r: 20, fill: 'none', stroke: colour, 'stroke-width': 2.4, 'vector-effect': 'non-scaling-stroke' }, layer), mx, my);
+        const ring = at(svgEl('circle', { r: 20, fill: 'none', stroke: colour, 'stroke-width': 2.4, 'vector-effect': 'non-scaling-stroke' }, layer));
         anims.push(ring.animate([{ transform: T(mx, my, 0.4), opacity: 0 }, { transform: T(mx, my, 1.2), opacity: 0.95, offset: 0.15 }, { transform: T(mx, my, 5 + k), opacity: 0 }],
           { duration: 1500, delay: L.meet + 80 + k * 110, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }));
       });

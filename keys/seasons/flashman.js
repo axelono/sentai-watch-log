@@ -2,7 +2,7 @@
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
   'use strict';
-  const { themes, svgEl, clamp, wait, bayBox, pageLayer } = root.SentaiKeyTurnKit;
+  const { themes, svgEl, bayBox, pageLayer } = root.SentaiKeyTurnKit;
 
   // Flashman (Axel, 2026-12-11). Click, "star map, then supernova": the five members' home stars light one by one far
   // out across the page, joined by a faint constellation line, and each one calls to its own star on the key. They fly

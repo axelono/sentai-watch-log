@@ -631,7 +631,6 @@
       if (!alive) return;
       const now = Number(life.currentTime) || 0, dt = clamp(now - st.last, 0, 64); st.last = now;
       const o = stage.getBoundingClientRect(); st.ox = o.left; st.oy = o.top;
-      const ft = st.flight ? clamp((Number(st.flight.currentTime) || 0) / st.duration, 0, 1) : 0;
       // where the part is: the union of its pieces' boxes, in stage pixels
       let pcx = start.x, pcy = start.y, ptop = start.y - 14, pw = 54;
       if (st.pieces && st.pieces.length) {

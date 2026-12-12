@@ -18,7 +18,6 @@
     return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
   }
   const P = pts => 'M' + pts.map(([x, y]) => x + ' ' + y).join(' L') + ' Z';
-  const R = (x, y, w, h) => P([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
   const C = (cx, cy, r) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
   const mirrorPts = pts => pts.map(([x, y]) => [2 * MID - x, y]).reverse();
   // shape helpers: s(material, points, mirrored?) ; r(material, x, y, w, h, mirrored?) ; c(material, cx, cy, r, mirrored?)
