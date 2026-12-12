@@ -730,9 +730,16 @@
     const vb = bay.viewBox && bay.viewBox.baseVal && bay.viewBox.baseVal.width ? bay.viewBox.baseVal : { x: 0, y: 0, width: 400, height: 560 };
     const cx = bbox.x + bbox.width / 2, cy = bbox.y + bbox.height / 2;
     const LIFE = 1800;
-    const BEATS = [0, 640, 1420, 2180, 2930, 3680, 4430, 5180, 5930, 6680, 7430].map(t => LIFE + t);
-    const GENS = 6, GEN = 380, CELLS = LIFE + 150, FOLD = CELLS + GEN * GENS + 500, HELIX = FOLD + 720;
-    const GARDEN = HELIX + 200, ALIVE = BEATS[7], EYES = BEATS[8], END = BEATS[10] + 900;
+    // the cells hold the full bloom for a few beats, then gather onto the helix pair by pair, top first, each pair
+    // flashing as it locks, and stay there as the helix's beads until it unwinds (Axel, 2026-12-12: "hold the full
+    // bloom", "visible gathering", "cells stay on the helix", "lock flash")
+    const GENS = 6, GEN = 380, CELLS = LIFE + 150, BLOOM = CELLS + GEN * GENS, GATHER = BLOOM + 2400;
+    const PAIR_GAP = 70, TRAVEL = 1400, LOCKED = GATHER + PAIR_GAP * 31 + TRAVEL, HELIX = LOCKED + 150;
+    const BEATS = [0, 640, 1420].map(t => LIFE + t);
+    while (BEATS[BEATS.length - 1] < HELIX + 3700) BEATS.push(BEATS[BEATS.length - 1] + 750);
+    const after = t => BEATS.find(b => b >= t);
+    const GARDEN = HELIX + 200, ALIVE = after(HELIX + 1500), EYES = after(ALIVE + 1), END = BEATS[BEATS.length - 1] + 900;
+    const UNWIND = END - 900;
     const anims = [], keep = a => (anims.push(a), a);
     const room = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none', fill: 'none', 'stroke-linecap': 'round' });
     bay.insertBefore(room, robot);
@@ -853,35 +860,84 @@
       const left = hx(f, 0) < hx(f, 1) ? 0 : 1;
       leaves[p].fold = { x: hx(f, left), y: hy(f) }; leaves[q].fold = { x: hx(f, 1 - left), y: hy(f) };
     }
-    const cellsG = svgEl('g', {}, room);
+    // the helix group holds the strands, the rungs and the cells, so they all unwind together
+    const helix = svgEl('g', {}, room);
+    helix.style.transformBox = 'view-box'; helix.style.transformOrigin = `${cx}px ${(top + bottom) / 2}px`;
+    const strandsG = svgEl('g', {}, helix), rungsG = svgEl('g', {}, helix);
+    const cellsG = svgEl('g', {}, helix);
     cellsG.style.filter = `drop-shadow(0 0 5px ${BIO_GLOW})`;
-    const SC = [2.4, 1.9, 1.55, 1.3, 1.12, 0.98, 0.86], dur = HELIX + 260 - CELLS;
+    const SC = [2.4, 1.9, 1.55, 1.3, 1.12, 0.98, 0.86], BEAD = 0.72, dur = END - CELLS;
+    const off = t => bioClamp((t - CELLS) / dur, 0, 1);
     const at = (p, sx, sy) => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    const ease = u => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    // each pair's place on the helix, top first: pair j holds byY[2j] and byY[2j+1]
+    const pairOf = new Array(N);
+    for (let j = 0; j < N; j += 2) { pairOf[byY[j]] = j / 2; pairOf[byY[j + 1]] = j / 2; }
+    const lockAt = j => GATHER + j * PAIR_GAP + TRAVEL;
     leaves.forEach((leaf, i) => {
       const pos = g => {
         const c = leaf.chain[g], k = Math.pow(g / GENS, 0.85);
         return { x: cx + (c.x - cx) * k, y: cy + (c.y - cy) * k };
       };
       const colour = BIO_MEMBERS[(i >> 3) % 5], lime = ((i >> 3) % 8) >= 5;
-      const cell = svgEl('g', {}, cellsG);
-      svgEl('circle', { cx: 0, cy: 0, r: 10, fill: BIO_LIME, 'fill-opacity': 0.28, stroke: BIO_LIGHT, 'stroke-width': 1.4 }, cell);
-      const nucleus = svgEl('circle', { cx: 1.5, cy: -1, r: 3.6, fill: lime ? BIO_LIME : colour }, cell);
-      const f = [{ transform: at(pos(0), 0.2, 0.2), opacity: 0, offset: 0 }, { transform: at(pos(0), SC[0], SC[0]), opacity: 1, offset: 220 / dur }];
+      const cell = svgEl('g', {}, cellsG), body = svgEl('g', {}, cell);
+      svgEl('circle', { cx: 0, cy: 0, r: 10, fill: BIO_LIME, 'fill-opacity': 0.28, stroke: BIO_LIGHT, 'stroke-width': 1.4 }, body);
+      const nucleus = svgEl('circle', { cx: 1.5, cy: -1, r: 3.6, fill: lime ? BIO_LIME : colour }, body);
+      const io = 'ease-in-out';
+      const f = [{ transform: at(pos(0), 0.2, 0.2), opacity: 0, offset: 0, easing: io }, { transform: at(pos(0), SC[0], SC[0]), opacity: 1, offset: off(CELLS + 220), easing: io }];
       for (let g = 1; g <= GENS; g++) {
-        const tg = g * GEN, a = pos(g - 1), b = pos(g), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        const s = SC[g - 1], horiz = Math.abs(b.x - a.x) > Math.abs(b.y - a.y);
-        f.push({ transform: at(a, s, s), opacity: 1, offset: tg / dur });
-        f.push({ transform: at(m, horiz ? s * 1.25 : s * 0.8, horiz ? s * 0.8 : s * 1.25), opacity: 1, offset: (tg + GEN * 0.4) / dur });
-        f.push({ transform: at(b, SC[g], SC[g]), opacity: 1, offset: (tg + GEN * 0.8) / dur });
+        const tg = CELLS + g * GEN, a = pos(g - 1), b = pos(g), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const s0 = SC[g - 1], horiz = Math.abs(b.x - a.x) > Math.abs(b.y - a.y);
+        f.push({ transform: at(a, s0, s0), opacity: 1, offset: off(tg), easing: io });
+        f.push({ transform: at(m, horiz ? s0 * 1.25 : s0 * 0.8, horiz ? s0 * 0.8 : s0 * 1.25), opacity: 1, offset: off(tg + GEN * 0.4), easing: io });
+        f.push({ transform: at(b, SC[g], SC[g]), opacity: 1, offset: off(tg + GEN * 0.8), easing: io });
       }
-      f.push({ transform: at(leaf.home, SC[GENS], SC[GENS]), opacity: 1, offset: (FOLD - CELLS) / dur });
-      f.push({ transform: at(leaf.fold, 0.55, 0.55), opacity: 0.95, offset: (HELIX - CELLS) / dur });
-      f.push({ transform: at(leaf.fold, 0.3, 0.3), opacity: 0, offset: 1 });
-      keep(cell.animate(f, { duration: dur, delay: CELLS, easing: 'ease-in-out', fill: 'both' }));
+      // the full bloom holds, filling the bay
+      const j = pairOf[i], go = GATHER + j * PAIR_GAP, lock = lockAt(j);
+      f.push({ transform: at(leaf.home, SC[GENS], SC[GENS]), opacity: 1, offset: off(Math.max(BLOOM + 60, go - 1)) });
+      // then it swims to its place on the helix on a swirling curve
+      const h = leaf.home, d = leaf.fold, mx = (h.x + d.x) / 2, my = (h.y + d.y) / 2, len = Math.hypot(d.x - h.x, d.y - h.y) || 1;
+      const side = d.x < cx ? 1 : -1, ctl = { x: mx - (d.y - h.y) / len * len * 0.45 * side, y: my + (d.x - h.x) / len * len * 0.45 * side };
+      for (let k = 1; k <= 10; k++) {
+        const u = ease(k / 10), v = 1 - u;
+        const p = { x: v * v * h.x + 2 * v * u * ctl.x + u * u * d.x, y: v * v * h.y + 2 * v * u * ctl.y + u * u * d.y };
+        const sc = SC[GENS] + (BEAD - SC[GENS]) * u;
+        f.push({ transform: at(p, sc, sc), opacity: 1, offset: off(go + TRAVEL * k / 10) });
+      }
+      // and stays there as a bead of the helix until the helix unwinds
+      f.push({ transform: at(d, BEAD, BEAD), opacity: 1, offset: 1 });
+      keep(cell.animate(f, { duration: dur, delay: CELLS, fill: 'both' }));
       // the cells take the members' colours as they divide
       keep(nucleus.animate([{ opacity: 0 }, { opacity: 0, offset: 3 * GEN / dur }, { opacity: 1, offset: 4 * GEN / dur }, { opacity: 1 }],
         { duration: dur, delay: CELLS, fill: 'both' }));
+      // they pulse with the heart while the bloom holds and while they sit on the helix
+      const beatsHere = BEATS.filter(b => (b > BLOOM && b < go - 200) || (b > lock + 100 && b < UNWIND - 200));
+      if (beatsHere.length) {
+        body.style.transformBox = 'fill-box'; body.style.transformOrigin = 'center';
+        const bf = [{ transform: 'scale(1)', offset: 0 }];
+        for (const b of beatsHere) {
+          bf.push({ transform: 'scale(1)', offset: off(b) }, { transform: 'scale(1.32)', offset: off(b + 90) }, { transform: 'scale(1)', offset: off(b + 380) });
+        }
+        bf.push({ transform: 'scale(1)', offset: 1 });
+        keep(body.animate(bf, { duration: dur, delay: CELLS, fill: 'both' }));
+      }
     });
+    // lock flash: as each pair reaches its two strands, both cells flash and the rung between them lights
+    for (let j = 0; j < N / 2; j++) {
+      const p = leaves[byY[2 * j]].fold, q = leaves[byY[2 * j + 1]].fold, t = lockAt(j);
+      const rung = svgEl('path', { d: `M${p.x.toFixed(1)} ${p.y.toFixed(1)} L${q.x.toFixed(1)} ${q.y.toFixed(1)}`, stroke: BIO_LIGHT, 'stroke-width': 3, pathLength: 1, 'stroke-dasharray': '1 1' }, rungsG);
+      keep(rung.animate([{ strokeDashoffset: 1, opacity: 1, stroke: '#ffffff' }, { strokeDashoffset: 0, opacity: 1, stroke: '#ffffff', offset: 0.3 }, { strokeDashoffset: 0, opacity: 0.85, stroke: BIO_GLOW }],
+        { duration: 600, delay: t - 60, easing: 'ease-out', fill: 'both' }));
+      for (const c of [p, q]) {
+        const ring = svgEl('circle', { cx: c.x, cy: c.y, r: 12, stroke: '#ffffff', 'stroke-width': 2.5 }, rungsG);
+        ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+        keep(ring.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)', offset: 0.2 }, { opacity: 0, transform: 'scale(2.2)' }],
+          { duration: 520, delay: t - 40, easing: 'ease-out', fill: 'both' }));
+        const pop = svgEl('circle', { cx: c.x, cy: c.y, r: 7, fill: '#ffffff' }, cellsG);
+        keep(pop.animate([{ opacity: 0 }, { opacity: 0.95, offset: 0.2 }, { opacity: 0 }], { duration: 360, delay: t - 40, fill: 'both' }));
+      }
+    }
+    for (const b of BEATS) if (b > HELIX + 500 && b < UNWIND - 200) rungsG.animate([{ opacity: 1 }, { opacity: 0.45, offset: 0.25 }, { opacity: 1 }], { duration: 420, delay: b });
 
     // the helix forms from the folded cells, pulses with the beats, then unwinds as the lights come back
     let sa = '', sb = '', rungs = '';
@@ -891,19 +947,13 @@
       sb += (k ? ' L' : 'M') + xb.toFixed(1) + ' ' + y.toFixed(1);
       if (k % 4 === 2) rungs += `M${xa.toFixed(1)} ${y.toFixed(1)} L${xb.toFixed(1)} ${y.toFixed(1)} `;
     }
-    const helix = svgEl('g', {}, room);
-    helix.style.transformBox = 'view-box'; helix.style.transformOrigin = `${cx}px ${(top + bottom) / 2}px`;
     for (const [d, colour] of [[sa, BIO_LIGHT], [sb, BIO_LIME]]) {
-      const glow = svgEl('path', { d, stroke: BIO_GLOW, 'stroke-width': 14, opacity: 0.35, pathLength: 100, 'stroke-dasharray': '100 100' }, helix);
-      const core = svgEl('path', { d, stroke: colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100' }, helix);
-      for (const p of [glow, core]) keep(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 520, delay: HELIX - 260, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'both' }));
+      const glow = svgEl('path', { d, stroke: BIO_GLOW, 'stroke-width': 14, opacity: 0.35, pathLength: 100, 'stroke-dasharray': '100 100' }, strandsG);
+      const core = svgEl('path', { d, stroke: colour, 'stroke-width': 5, pathLength: 100, 'stroke-dasharray': '100 100' }, strandsG);
+      for (const p of [glow, core]) keep(p.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 700, delay: HELIX - 300, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'both' }));
     }
-    const rungPath = svgEl('path', { d: rungs, stroke: BIO_GLOW, 'stroke-width': 2.5 }, helix);
-    keep(rungPath.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: 300, delay: HELIX + 200, fill: 'both' }));
-    for (const b of BEATS) if (b > HELIX + 500 && b < END - 900) rungPath.animate([{ opacity: 0.9 }, { opacity: 0.3, offset: 0.25 }, { opacity: 0.9 }], { duration: 420, delay: b });
-    const unwind = END - 900;
     keep(helix.animate([
-      { transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: (unwind - HELIX) / (END - HELIX) },
+      { transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: (UNWIND - HELIX) / (END - HELIX) },
       { transform: 'scaleX(0)', opacity: 0 },
     ], { duration: END - HELIX, delay: HELIX, easing: 'ease-in', fill: 'forwards' }));
     // and Bio Particles rain across the bay as it forms
