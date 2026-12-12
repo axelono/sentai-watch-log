@@ -538,7 +538,7 @@
     const head = all.map((p, k) => { const a = all[Math.max(0, k - 1)], b = all[Math.min(all.length - 1, k + 1)]; return Math.atan2(b.y - a.y, b.x - a.x); });
     const climb = [at[4], at[7]];
     const route = [];
-    for (let k = 1; k < all.length - 1; k++) route.push({ x: all[k].x, y: all[k].y, w: k > climb[0] && k <= climb[1] ? 1.35 : 1 });
+    for (let k = 1; k < all.length - 1; k++) route.push({ x: all[k].x, y: all[k].y, w: k <= climb[0] ? 1.5 : k <= climb[1] ? 1.3 : 1 });
     const cost = (p, q2, wt) => (Math.hypot(q2.x - p.x, q2.y - p.y) + 0.5) * wt;
     let run = 0, prev = start;
     const times = [0];
@@ -561,11 +561,11 @@
   // The ages above the prehistoric world, in screen units: from today's sky (top) down through the grass and the rock
   // layers, younger at the top, to the bottom edge of the rock, which sits on top of the world's dusk (y 0). The
   // whole stack is lifted by H when the flight has risen all the way.
-  function zyAges(pg, parent, vw, vh) {
-    const g = svgEl('g', {}, parent), m = pg.m, H = vh * 2.6, rockTop = -vh * 1.7;
+  function zyAges(pg, parent, vw, vh, Gs) {
+    const g = svgEl('g', {}, parent), m = pg.m, rockTop = -vh * 1.7, H = clamp(Gs, vh * 0.25, vh * 0.85) - rockTop;
     zySkyRect(g, pg.defs, -m, -H - m, vw + 2 * m, H + rockTop + m + 4, ZY_TODAY);
     svgEl('circle', { cx: px(vw * 0.82), cy: px(-H + vh * 0.14), r: px(Math.max(vw, vh) * 0.28), fill: zyGlow(pg.defs, '#fff6d6', [[0, 0.55], [0.3, 0.25], [1, 0]]) }, g);
-    zyBands(g, -m, vw + m, rockTop, 0, 2026, { n: 12, grass: true, shift: 3 });
+    zyBands(g, -m, vw + m, rockTop, -56, 2026, { n: 12, grass: true, shift: 3 });
     // the dark underside of the rock over the dusk, with roots and drips
     svgEl('path', { d: `M${-m} -6 H${px(vw + m)} V8 Q${px(vw * 0.7)} 2 ${px(vw * 0.5)} 10 Q${px(vw * 0.3)} 2 ${-m} 8 Z`, fill: '#3a2618' }, g);
     return { g, H };
@@ -593,7 +593,8 @@
     // one group that holds the world and the ages above it, so the rise moves them together
     const stack = pin(svgEl('g', {}, pg.back));
     stack.appendChild(W.world);
-    const ages = zyAges(pg, stack, vw, vh);
+    const cm = robot && robot.getScreenCTM ? robot.getScreenCTM() : null;
+    const ages = zyAges(pg, stack, vw, vh, cm ? cm.b * 200 + cm.d * 200 + cm.f : vh * 0.6);
     const bay = robot ? bayBox(robot).bay : null;
     if (bay && bay.getBoundingClientRect) {
       zyLift(bay);
@@ -635,7 +636,7 @@
     const herdG = fly ? svgEl('g', {}, fly.W.world) : null, dustG = fly ? svgEl('g', {}, fly.W.world) : null, skyFx = fly ? svgEl('g', {}, fly.W.world) : null;
     const pdefs = fly ? fly.pg.defs : defs;
     const bs = clamp(Math.min(vw, vh) / 460, 0.8, 2.2);
-    const herd = herdG ? ZY_BEASTS.map((B, i) => ({ i, B, s: bs * (i === 0 ? 1.2 : i === 1 ? 1.1 : 0.95), node: zyBeast(herdG, i, bs * (i === 0 ? 1.2 : i === 1 ? 1.1 : 0.95)), x: -200, dust: 0 })) : [];
+    const herd = herdG ? ZY_BEASTS.map((B, i) => ({ i, B, s: bs * (i === 0 ? 1.2 : i === 1 ? 1.1 : 0.95), node: zyBeast(herdG, i, bs * (i === 0 ? 1.2 : i === 1 ? 1.1 : 0.95)), x: null, dust: 0 })) : [];
     herd.forEach(h => h.node.setAttribute('opacity', '0'));
     function centre(pc, f) {
       const cs = typeof getComputedStyle === 'function' ? getComputedStyle(pc) : null, mt = cs && cs.transform;
@@ -687,7 +688,7 @@
         const gx = sr.left + cx, G = fly.W.G, into = clamp(f / 0.06, 0, 1), lag = clamp((f - rise0 + 0.04) / 0.1, 0, 1);
         herd.forEach(h => {
           const [ax, dy] = ZY_HERD[h.i], target = gx + ax * h.B.len * h.s * 0.7 - lag * vw * 0.4;
-          h.x = h.x < -100 ? -h.B.len * h.s : h.x + (target - h.x) * 0.14;
+          h.x = h.x == null ? -h.B.len * h.s : h.x + (target - h.x) * 0.08;
           const step = Math.sin(now / (90 + h.i * 12)), y = h.B.fly ? G * (1 + dy) + step * 10 * h.s : G + dy * sc - Math.abs(step) * 6 * h.s;
           h.node.setAttribute('transform', `translate(${px(h.x)} ${px(y)}) rotate(${px(h.B.fly ? step * 4 : step * 3)}) scale(${h.s.toFixed(3)} ${(h.B.fly ? h.s * (0.72 + 0.28 * Math.abs(step)) : h.s).toFixed(3)})`);
           h.node.setAttribute('opacity', px(into));
