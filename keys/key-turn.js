@@ -440,9 +440,10 @@
     return api;
   }
 
-  // Bioman flight (Axel's picks, 2026-12-12: zip down the helix, bloodstream ride, heartbeat pace). The part climbs
-  // to the top of an open double helix and slides down it like a zipper, the strands closing behind it, then rides an
-  // artery to the robot with blood cells flowing beside it. It surges on every heartbeat and drifts between them, the
+  // Bioman flight (Axel's picks, 2026-12-12: zip down the helix, bloodstream ride, heartbeat pace, then "helix of
+  // blood vessels" so the two read as one line). The part climbs to the top of a double helix whose strands are blood
+  // vessels and slides down it like a zipper, the strands closing behind it; at the foot they uncoil into one artery
+  // and it rides on to the robot with the same blood flowing beside it. It surges on every heartbeat and drifts between them, the
   // heart beating faster as it nears the robot, and a heart-monitor line traces its path. Stage pixels.
   let bioRelay = null;
   const bioClamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -529,7 +530,10 @@
     return { pts, route, beats, vel, sAtTime, T, E, artery, acum, posAt, hs0: cum[mark.helix0], hs1: cum[mark.helix1], amp, turns: 4.5, W, H };
   }
 
-  // the run's art, drawn in the stage before the lift: the open helix and the artery with its blood
+  // the run's art, drawn in the stage before the lift (Axel, 2026-12-12: "helix of blood vessels", one line): the
+  // helix's two strands are blood vessels with blood running down inside them; ahead of the part they hang open, and
+  // behind it they zip shut, rung by rung. At the bottom the strands uncoil and run together into the one artery
+  // that carries on to the slot, so the blood that came down the helix flows on into the artery.
   function bioRunArt(stage, geo) {
     const mk = z => {
       const l = svgEl('svg', { 'aria-hidden': 'true' });
@@ -539,78 +543,110 @@
     };
     const back = mk(4), front = mk(6);
     const anims = [];
-    // the artery
+    const WALL = '#7a1d2a', LUMEN = '#c63a48';
+    // the artery: twice as wide as one strand, since it is where the two meet
     const ad = bioD(geo.artery);
     const vessel = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, back);
     const halo = svgEl('path', { d: ad, stroke: BIO_GLOW, 'stroke-width': 28, opacity: 0.22, pathLength: 1, 'stroke-dasharray': '1 1' }, vessel);
-    const wall = svgEl('path', { d: ad, stroke: '#7a1d2a', 'stroke-width': 18, opacity: 0.85, pathLength: 1, 'stroke-dasharray': '1 1' }, vessel);
-    const lumen = svgEl('path', { d: ad, stroke: '#c63a48', 'stroke-width': 11, opacity: 0.8, pathLength: 1, 'stroke-dasharray': '1 1' }, vessel);
+    const wall = svgEl('path', { d: ad, stroke: WALL, 'stroke-width': 18, opacity: 0.9, pathLength: 1, 'stroke-dasharray': '1 1' }, vessel);
+    const lumen = svgEl('path', { d: ad, stroke: LUMEN, 'stroke-width': 11, opacity: 0.85, pathLength: 1, 'stroke-dasharray': '1 1' }, vessel);
     halo.style.filter = 'blur(4px)';
-    for (const p of [halo, wall, lumen]) anims.push(p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 760, delay: 300, easing: 'ease-in-out', fill: 'both' }));
-    const blood = svgEl('g', {}, back);
-    const cells = Array.from({ length: 26 }, (_, i) => {
-      const lime = i % 6 === 5;
-      const el = svgEl('circle', { cx: -99, cy: -99, r: lime ? 2 : 3 + Math.random() * 1.6, fill: lime ? BIO_LIGHT : '#ff5d63', stroke: lime ? BIO_LIME : '#ffd0d0', 'stroke-width': lime ? 1.4 : 1 }, blood);
-      return { el, q: i / 26 + Math.random() * 0.02, side: (Math.random() - 0.5) * 9 };
-    });
-    anims.push(blood.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 900, fill: 'both' }));
-    // the helix: zipped strands (bright, with rungs) behind the part, open strands ahead of it
+    // the artery fills on from the foot of the helix after the helix is in place
+    for (const p of [halo, wall, lumen]) anims.push(p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 900, delay: 520, easing: 'ease-in-out', fill: 'both' }));
+    // the helix: two vessels, each drawn as wall and lumen, bright and zipped behind the part, dim and open ahead
     const helix = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, back);
-    helix.style.filter = `drop-shadow(0 0 4px ${BIO_GLOW})`;
-    const aO = svgEl('path', { stroke: BIO_LIGHT, 'stroke-width': 2.4, opacity: 0.5 }, helix);
-    const bO = svgEl('path', { stroke: BIO_LIME, 'stroke-width': 2.4, opacity: 0.5 }, helix);
-    const aZ = svgEl('path', { stroke: BIO_LIGHT, 'stroke-width': 3.6 }, helix);
-    const bZ = svgEl('path', { stroke: BIO_LIME, 'stroke-width': 3.6 }, helix);
-    const rungs = svgEl('path', { stroke: BIO_GLOW, 'stroke-width': 2 }, helix);
+    const glow = svgEl('g', { opacity: 0.5 }, helix), open = svgEl('g', { opacity: 0.55 }, helix), shut = svgEl('g', {}, helix);
+    const vesselPair = (parent, w) => ({
+      halo: parent === shut ? svgEl('path', { stroke: BIO_GLOW, 'stroke-width': w + 8, opacity: 0.25 }, glow) : null,
+      wall: svgEl('path', { stroke: WALL, 'stroke-width': w }, parent),
+      lumen: svgEl('path', { stroke: LUMEN, 'stroke-width': w * 0.55 }, parent),
+    });
+    const aO = vesselPair(open, 8), bO = vesselPair(open, 8), aZ = vesselPair(shut, 9), bZ = vesselPair(shut, 9);
+    glow.style.filter = 'blur(3px)';
+    const rungs = svgEl('path', { stroke: BIO_LIME, 'stroke-width': 2.2 }, helix);
+    rungs.style.filter = `drop-shadow(0 0 3px ${BIO_GLOW})`;
     anims.push(helix.animate([{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 560, easing: 'ease-out', fill: 'both' }));
     const { T, E } = geo, ax = E.x - T.x, ay = E.y - T.y, al = Math.hypot(ax, ay) || 1, nx = -ay / al, ny = ax / al;
+    const smooth = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
+    // a strand's offset from the axis at f (0 top, 1 foot of the helix), with the zipper at u, at time t
+    let zu = 0, zt = 0;
+    const strandOff = (f, u = zu, t = zt) => {
+      const ph = f * geo.turns * Math.PI * 2 * (1 - 0.3 * f) - t * 0.0022;   // the coil loosens towards the foot
+      const op = smooth((f - u) / 0.12);
+      const taper = 1 - smooth((f - 0.8) / 0.2);                             // the strands run together at the foot
+      return (Math.sin(ph) * geo.amp * (1 - 0.35 * op) + op * geo.amp * 1.6) * taper;
+    };
+    const strandAt = (f, side, u, t) => {
+      const off = strandOff(f, u, t) * side;
+      return { x: T.x + ax * f + nx * off, y: T.y + ay * f + ny * off };
+    };
+    const setPair = (pair, d) => { for (const k of ['halo', 'wall', 'lumen']) if (pair[k]) pair[k].setAttribute('d', d || 'M0 0'); };
     let locked = 0;
     const zip = (u, t) => {
-      const N = 72, amp = geo.amp;
+      zu = u; zt = t;
+      const N = 72;
       let a1 = '', b1 = '', a2 = '', b2 = '', r = '', count = 0;
       for (let k = 0; k <= N; k++) {
-        const f = k / N, px = T.x + ax * f, py = T.y + ay * f;
-        const ph = f * geo.turns * Math.PI * 2 - t * 0.0022;
-        const o = Math.max(0, Math.min(1, (f - u) / 0.12)), open = o * o * (3 - 2 * o);
-        const off = Math.sin(ph) * amp * (1 - 0.35 * open) + open * amp * 1.6;
-        const xa = px + nx * off, ya = py + ny * off, xb = px - nx * off, yb = py - ny * off;
-        const pa = `${xa.toFixed(1)} ${ya.toFixed(1)}`, pb = `${xb.toFixed(1)} ${yb.toFixed(1)}`;
+        const f = k / N, pa0 = strandAt(f, 1, u, t), pb0 = strandAt(f, -1, u, t);
+        const pa = `${pa0.x.toFixed(1)} ${pa0.y.toFixed(1)}`, pb = `${pb0.x.toFixed(1)} ${pb0.y.toFixed(1)}`;
         if (f <= u + 1 / N) { a1 += (a1 ? ' L' : 'M') + pa; b1 += (b1 ? ' L' : 'M') + pb; }
         if (f >= u - 1 / N) { a2 += (a2 ? ' L' : 'M') + pa; b2 += (b2 ? ' L' : 'M') + pb; }
-        if (k % 3 === 0 && f < u) { r += `M${pa} L${pb} `; count++; }
+        if (k % 3 === 0 && f < u && f < 0.86) { r += `M${pa} L${pb} `; count++; }
       }
-      aZ.setAttribute('d', a1 || 'M0 0'); bZ.setAttribute('d', b1 || 'M0 0');
-      aO.setAttribute('d', a2 || 'M0 0'); bO.setAttribute('d', b2 || 'M0 0');
+      setPair(aZ, a1); setPair(bZ, b1); setPair(aO, a2); setPair(bO, b2);
       rungs.setAttribute('d', r || 'M0 0');
       // each rung that locks behind the part gives a small flash
       if (count > locked) {
         const f = (count - 1) * 3 / N, px = T.x + ax * f, py = T.y + ay * f;
         const spark = svgEl('circle', { cx: px, cy: py, r: geo.amp * 0.9, fill: BIO_LIGHT, opacity: 0 }, front);
+        spark.style.transformBox = 'fill-box'; spark.style.transformOrigin = 'center';
         spark.animate([{ opacity: 0.9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.4)' }], { duration: 300, easing: 'ease-out' })
           .finished.then(() => spark.remove(), () => spark.remove());
-        spark.style.transformBox = 'fill-box'; spark.style.transformOrigin = 'center';
         locked = count;
       }
     };
     zip(0, 0);
+    // the blood: one stream down both strands of the helix and on along the artery; a cell in a strand keeps to
+    // its strand, and where the strands meet they all run on into the artery
+    const Lh = al, La = geo.acum[geo.acum.length - 1] || 1, Lt = Lh + La;
+    const blood = svgEl('g', {}, back);
+    const cells = Array.from({ length: 46 }, (_, i) => {
+      const lime = i % 6 === 5;
+      const el = svgEl('circle', { cx: -99, cy: -99, r: lime ? 2 : 2.6 + Math.random() * 1.4, fill: lime ? BIO_LIGHT : '#ff5d63', stroke: lime ? BIO_LIME : '#ffd0d0', 'stroke-width': lime ? 1.4 : 1 }, blood);
+      return { el, q: i / 46 + Math.random() * 0.01, strand: i % 2 ? 1 : -1, side: (Math.random() - 0.5) * 9 };
+    });
+    anims.push(blood.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 700, fill: 'both' }));
     // the blood flows at the heart's pace: it surges on each beat like the part
-    const La = geo.acum[geo.acum.length - 1] || 1;
     const flow = (t, step) => {
-      const adv = 0.17 * geo.vel(t) * step / La;
+      const adv = 0.17 * geo.vel(t) * step / Lt;
       for (const c of cells) {
         c.q = (c.q + adv) % 1;
-        const p = geo.posAt(c.q * La, geo.artery, geo.acum), p2 = geo.posAt(Math.min(La, c.q * La + 2), geo.artery, geo.acum);
-        const dx = p2.x - p.x, dy = p2.y - p.y, l = Math.hypot(dx, dy) || 1;
-        c.el.setAttribute('cx', (p.x - dy / l * c.side).toFixed(1));
-        c.el.setAttribute('cy', (p.y + dx / l * c.side).toFixed(1));
+        const s = c.q * Lt;
+        let x, y;
+        if (s < Lh) {
+          const p = strandAt(s / Lh, c.strand);
+          x = p.x; y = p.y;
+        } else {
+          const sa = s - Lh, p = geo.posAt(sa, geo.artery, geo.acum), p2 = geo.posAt(Math.min(La, sa + 2), geo.artery, geo.acum);
+          const dx = p2.x - p.x, dy = p2.y - p.y, l = Math.hypot(dx, dy) || 1;
+          const side = c.side * Math.min(1, sa / 40);                            // they spread out once in the artery
+          x = p.x - dy / l * side; y = p.y + dx / l * side;
+        }
+        c.el.setAttribute('cx', x.toFixed(1));
+        c.el.setAttribute('cy', y.toFixed(1));
       }
     };
     flow(0, 0);
-    // a beat: the artery's walls swell and the helix glows
+    // a beat: every vessel swells, the glow brightens and the rungs flash
     const beat = () => {
       wall.animate([{ strokeWidth: 18 }, { strokeWidth: 23, offset: 0.25 }, { strokeWidth: 18 }], { duration: 360, easing: 'ease-out' });
       lumen.animate([{ strokeWidth: 11 }, { strokeWidth: 16, offset: 0.25 }, { strokeWidth: 11 }], { duration: 360, easing: 'ease-out' });
       halo.animate([{ opacity: 0.22 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0.22 }], { duration: 420 });
+      for (const pair of [aZ, bZ, aO, bO]) {
+        const w = Number(pair.wall.getAttribute('stroke-width'));
+        pair.wall.animate([{ strokeWidth: w }, { strokeWidth: w * 1.35, offset: 0.25 }, { strokeWidth: w }], { duration: 360, easing: 'ease-out' });
+      }
+      glow.animate([{ opacity: 0.5 }, { opacity: 1, offset: 0.25 }, { opacity: 0.5 }], { duration: 420 });
       rungs.animate([{ opacity: 1 }, { opacity: 0.4, offset: 0.2 }, { opacity: 1 }], { duration: 360 });
     };
     return { back, front, zip, flow, beat, ready: Promise.allSettled(anims.map(a => a.finished)) };
@@ -1054,82 +1090,129 @@
     return `M${pts.join(' L')} Z M${-h} 0 a${h} ${h} 0 1 0 ${2 * h} 0 a${h} ${h} 0 1 0 ${-2 * h} 0 Z`;
   }
 
-  // the machines: grey gears and static creep in from the edges of the page; burn(x, y) sends a green wave of Bio
-  // Particles out from that point that burns them away
+  // the machines: grey gears and static take their time creeping in from the edges of the page and grind round the
+  // key (Axel, 2026-12-12: "machines take over first"); push(...) is the planet's light shoving them back a little
+  // while they strain against it; burn(x, y) sends a slow green wave out from that point that sets the gears alight
+  // one by one, with sparks and smoke, before they crumble ("slower burn").
+  const BIO_CREEP = 3000;
   function bioMachines(page, vw, vh, [kx, ky]) {
     const uid = 'bm' + Math.random().toString(36).slice(2, 8);
     const defs = svgEl('defs', {}, page);
     const vg = svgEl('radialGradient', { id: uid, gradientUnits: 'userSpaceOnUse', cx: kx, cy: ky, r: Math.hypot(vw, vh) * 0.75 }, defs);
-    [[0, 0], [0.4, 0], [1, 0.85]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#1d2226', 'stop-opacity': a }, vg));
+    [[0, 0], [0.32, 0], [1, 0.9]].forEach(([o, a]) => svgEl('stop', { offset: o, 'stop-color': '#1d2226', 'stop-opacity': a }, vg));
     const g = svgEl('g', {}, page);
     const veil = svgEl('rect', { x: -20, y: -20, width: vw + 40, height: vh + 40, fill: `url(#${uid})` }, g);
-    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1500, easing: 'ease-in', fill: 'forwards' });
+    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BIO_CREEP, easing: 'ease-in', fill: 'forwards' });
     const R = Math.min(vw, vh), gears = [], bars = [];
-    for (let i = 0; i < 12; i++) {
-      const side = i % 4, f = 0.12 + (i >> 2) * 0.3 + Math.random() * 0.12;
+    for (let i = 0; i < 14; i++) {
+      const side = i % 4, f = 0.1 + Math.floor(i / 4) * 0.26 + Math.random() * 0.1;
       const [x, y] = side === 0 ? [vw * f, 0] : side === 1 ? [vw, vh * f] : side === 2 ? [vw * (1 - f), vh] : [0, vh * (1 - f)];
       const r = R * (0.06 + Math.random() * 0.07), n = 8 + (i % 4) * 2, d = bioGear(r, n);
-      const ex = x + (kx - x) * 0.1, ey = y + (ky - y) * 0.1;
-      const outer = svgEl('g', {}, g), crumble = svgEl('g', {}, outer), spin = svgEl('g', {}, crumble);
+      const reach = 0.16 + Math.random() * 0.1, ex = x + (kx - x) * reach, ey = y + (ky - y) * reach;
+      const outer = svgEl('g', {}, g), shove = svgEl('g', {}, outer), crumble = svgEl('g', {}, shove), spin = svgEl('g', {}, crumble);
       svgEl('path', { d, fill: '#5d646a', stroke: '#2d3236', 'stroke-width': 2, 'fill-rule': 'evenodd' }, spin);
       const hot = svgEl('path', { d, fill: BIO_LIME, stroke: BIO_LIGHT, 'stroke-width': 2, 'fill-rule': 'evenodd', opacity: 0 }, spin);
       for (const n2 of [crumble, spin]) { n2.style.transformBox = 'fill-box'; n2.style.transformOrigin = 'center'; }
-      outer.animate([{ transform: `translate(${(x + (x - kx) * 0.12).toFixed(1)}px, ${(y + (y - ky) * 0.12).toFixed(1)}px)` }, { transform: `translate(${ex.toFixed(1)}px, ${ey.toFixed(1)}px)` }],
-        { duration: 1500, easing: 'ease-out', fill: 'forwards' });
+      // each gear grinds in on its own, in fits and starts, not all together
+      const wait = Math.random() * 700;
+      const ol = Math.hypot(x - kx, y - ky) || 1, off = r * 1.2 + 14;   // starts fully off the page
+      const from = `translate(${(x + (x - kx) / ol * off).toFixed(1)}px, ${(y + (y - ky) / ol * off).toFixed(1)}px)`;
+      const mid = (k, j) => `translate(${(x + (ex - x) * k + j).toFixed(1)}px, ${(y + (ey - y) * k + j).toFixed(1)}px)`;
+      outer.animate([{ transform: from }, { transform: mid(0.35, 2), offset: 0.3 }, { transform: mid(0.4, -1), offset: 0.45 }, { transform: mid(0.75, 1), offset: 0.7 },
+        { transform: mid(0.8, 0), offset: 0.82 }, { transform: `translate(${ex.toFixed(1)}px, ${ey.toFixed(1)}px)` }],
+        { duration: BIO_CREEP - wait, delay: wait, easing: 'ease-out', fill: 'both' });
       spin.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${i % 2 ? 360 : -360}deg)` }], { duration: 2600 + Math.random() * 2000, iterations: Infinity });
-      gears.push({ x: ex, y: ey, r, crumble, hot });
+      gears.push({ x: ex, y: ey, r, shove, crumble, hot, spin });
     }
-    // static: grey bars that flicker round the edges, away from the key
-    for (let i = 0; i < 40; i++) {
+    // static: grey bars that flicker round the edges, away from the key, building as the machines close in
+    for (let i = 0; i < 48; i++) {
       let x, y, tries = 0;
-      do { x = Math.random() * vw; y = Math.random() * vh; } while (Math.hypot(x - kx, y - ky) < R * 0.38 && ++tries < 12);
+      do { x = Math.random() * vw; y = Math.random() * vh; } while (Math.hypot(x - kx, y - ky) < R * 0.34 && ++tries < 12);
       const bar = svgEl('rect', { x: x.toFixed(1), y: y.toFixed(1), width: (10 + Math.random() * 44).toFixed(1), height: (1.5 + Math.random() * 2).toFixed(1), fill: i % 3 ? '#9aa1a6' : '#d5d9dc', opacity: 0 }, g);
       bar.animate([{ opacity: 0 }, { opacity: 0.75 }, { opacity: 0.1 }, { opacity: 0.55 }, { opacity: 0 }],
-        { duration: 260 + Math.random() * 280, delay: 300 + Math.random() * 1100, iterations: Infinity });
+        { duration: 260 + Math.random() * 280, delay: 300 + Math.random() * BIO_CREEP, iterations: Infinity });
       bars.push({ el: bar, x, y });
     }
-    function burn(ox, oy) {
-      const far = Math.max(...[[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([x, y]) => Math.hypot(x - ox, y - oy))) + 40, W = 1150;
-      const when = (x, y) => W * Math.hypot(x - ox, y - oy) / far;
+    // the planet's light pushes the gears back from (ox, oy): they strain and shake, give ground, and hold there
+    function push(ox, oy, at, dur) {
+      const anims = [];
+      for (const gr of gears) {
+        const dx = gr.x - ox, dy = gr.y - oy, l = Math.hypot(dx, dy) || 1, k = bioClamp(320 / l, 0.35, 1.4);
+        const px = dx / l * (gr.r * 0.6 + 22) * k, py = dy / l * (gr.r * 0.6 + 22) * k;
+        const at2 = (f, j) => `translate(${(px * f + j).toFixed(1)}px, ${(py * f - j).toFixed(1)}px)`;
+        anims.push(gr.shove.animate([{ transform: at2(0, 0) }, { transform: at2(0.15, 2) }, { transform: at2(0.12, -2), offset: 0.2 }, { transform: at2(0.4, 2), offset: 0.35 },
+          { transform: at2(0.34, -2), offset: 0.45 }, { transform: at2(0.75, 1.5), offset: 0.62 }, { transform: at2(0.7, -1.5), offset: 0.72 }, { transform: at2(1, 0) }],
+        { duration: dur, delay: at, easing: 'ease-in-out', fill: 'both' }));
+        // they grind slower against the light
+        anims.push(gr.spin.animate([{ opacity: 1 }, { opacity: 0.7, offset: 0.5 }, { opacity: 0.85 }], { duration: dur, delay: at, fill: 'both' }));
+        gr.x += px; gr.y += py;
+      }
+      return anims;
+    }
+    function burn(ox, oy, at = 0) {
+      const anims = [];
+      const far = Math.max(...[[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([x, y]) => Math.hypot(x - ox, y - oy))) + 40, W = 2600;
+      const when = (x, y) => at + W * Math.hypot(x - ox, y - oy) / far;
       const wave = svgEl('g', {}, page);
       const fillDisc = svgEl('circle', { cx: ox, cy: oy, r: far, fill: BIO_GLOW, opacity: 0 }, wave);
-      const ring = svgEl('circle', { cx: ox, cy: oy, r: far, fill: 'none', stroke: BIO_LIME, 'stroke-width': 26, opacity: 0 }, wave);
+      const ring = svgEl('circle', { cx: ox, cy: oy, r: far, fill: 'none', stroke: BIO_LIME, 'stroke-width': 30, opacity: 0 }, wave);
       ring.style.filter = `drop-shadow(0 0 12px ${BIO_GLOW})`;
       for (const c of [fillDisc, ring]) { c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center'; }
-      ring.animate([{ transform: 'scale(.01)', opacity: 0 }, { transform: 'scale(.06)', opacity: 0.95, offset: 0.05 }, { transform: 'scale(1)', opacity: 0.35 }],
-        { duration: W, easing: 'linear', fill: 'forwards' });
-      fillDisc.animate([{ transform: 'scale(.01)', opacity: 0 }, { transform: 'scale(.9)', opacity: 0.18, offset: 0.85 }, { transform: 'scale(1)', opacity: 0 }],
-        { duration: W + 300, easing: 'linear', fill: 'forwards' });
+      anims.push(ring.animate([{ transform: 'scale(.01)', opacity: 0 }, { transform: 'scale(.05)', opacity: 0.95, offset: 0.04 }, { transform: 'scale(1)', opacity: 0.35 }],
+        { duration: W, delay: at, easing: 'linear', fill: 'both' }));
+      anims.push(fillDisc.animate([{ transform: 'scale(.01)', opacity: 0 }, { transform: 'scale(.9)', opacity: 0.16, offset: 0.85 }, { transform: 'scale(1)', opacity: 0 }],
+        { duration: W + 400, delay: at, easing: 'linear', fill: 'both' }));
       // motes ride the wave out
-      for (let i = 0; i < 30; i++) {
-        const a = Math.random() * Math.PI * 2, d = far * (0.5 + Math.random() * 0.5);
+      for (let i = 0; i < 40; i++) {
+        const a = Math.random() * Math.PI * 2, d = far * (0.4 + Math.random() * 0.6);
         const m = svgEl('circle', { cx: ox, cy: oy, r: 2 + Math.random() * 2.5, fill: i % 3 ? BIO_LIME : BIO_LIGHT, opacity: 0 }, wave);
-        m.animate([{ transform: 'translate(0px, 0px)', opacity: 0 }, { opacity: 1, offset: 0.1 }, { transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d).toFixed(1)}px)`, opacity: 0 }],
-          { duration: W * d / far, easing: 'linear', fill: 'forwards' });
+        anims.push(m.animate([{ transform: 'translate(0px, 0px)', opacity: 0 }, { transform: 'translate(0px, 0px)', opacity: 1, offset: 0.1 },
+          { transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d).toFixed(1)}px)`, opacity: 0 }],
+        { duration: W * d / far, delay: at, easing: 'linear', fill: 'both' }));
       }
-      veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: W, easing: 'ease-out', fill: 'forwards' });
+      anims.push(veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: W, delay: at, easing: 'ease-out', fill: 'forwards' }));
+      let last = 0;
       for (const gr of gears) {
         const tb = when(gr.x, gr.y);
-        gr.hot.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0.8 }], { duration: 420, delay: tb, fill: 'forwards' });
-        gr.crumble.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.1)', opacity: 1, offset: 0.4 }, { transform: 'scale(.3)', opacity: 0 }],
-          { duration: 620, delay: tb, easing: 'ease-in', fill: 'forwards' });
-        // embers and ash
-        for (let k = 0; k < 12; k++) {
+        last = Math.max(last, tb);
+        // it catches: the lime creeps over it and flickers, sparks fly, smoke rises, then it crumbles into embers
+        anims.push(gr.hot.animate([{ opacity: 0 }, { opacity: 0.5, offset: 0.25 }, { opacity: 0.25, offset: 0.35 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0.6, offset: 0.75 }, { opacity: 1 }],
+          { duration: 800, delay: tb, fill: 'both' }));
+        anims.push(gr.crumble.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.55 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.7 },
+          { transform: 'scale(.3)', opacity: 0 }], { duration: 1500, delay: tb, easing: 'ease-in', fill: 'both' }));
+        for (let k = 0; k < 10; k++) {   // sparks while it burns
+          const a = Math.random() * Math.PI * 2, d = gr.r * (1.2 + Math.random() * 1.5), when2 = tb + Math.random() * 800;
+          const sp = svgEl('circle', { cx: gr.x, cy: gr.y, r: 1.3 + Math.random() * 1.2, fill: k % 2 ? BIO_LIGHT : '#fff3b0', opacity: 0 }, page);
+          anims.push(sp.animate([{ transform: 'translate(0px, 0px)', opacity: 0 }, { transform: 'translate(0px, 0px)', opacity: 1, offset: 0.05 },
+            { transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d).toFixed(1)}px)`, opacity: 0 }],
+          { duration: 380 + Math.random() * 260, delay: when2, easing: 'ease-out', fill: 'both' }));
+        }
+        for (let k = 0; k < 3; k++) {    // smoke
+          const sm = svgEl('circle', { cx: gr.x + (k - 1) * gr.r * 0.4, cy: gr.y, r: gr.r * 0.5, fill: '#6f767b', opacity: 0 }, page);
+          sm.style.filter = 'blur(6px)'; sm.style.transformBox = 'fill-box'; sm.style.transformOrigin = 'center';
+          anims.push(sm.animate([{ transform: 'translate(0px, 0px) scale(.4)', opacity: 0 }, { transform: 'translate(0px, -10px) scale(.8)', opacity: 0.5, offset: 0.25 },
+            { transform: `translate(${((k - 1) * 14).toFixed(1)}px, ${(-gr.r * 2.2 - 30).toFixed(1)}px) scale(1.8)`, opacity: 0 }],
+          { duration: 1800, delay: tb + 300 + k * 160, easing: 'ease-out', fill: 'both' }));
+        }
+        for (let k = 0; k < 14; k++) {   // embers and ash as it crumbles
           const a = Math.random() * Math.PI * 2, d = gr.r * (1 + Math.random() * 1.6);
-          const e = svgEl('circle', { cx: gr.x, cy: gr.y, r: 1.5 + Math.random() * 2, fill: k % 3 === 0 ? '#8a8f93' : k % 3 === 1 ? '#ffb347' : BIO_LIME }, page);
-          e.animate([{ transform: 'translate(0px, 0px)', opacity: 0 }, { transform: 'translate(0px, 0px)', opacity: 1, offset: 0.05 },
+          const e = svgEl('circle', { cx: gr.x, cy: gr.y, r: 1.5 + Math.random() * 2, fill: k % 3 === 0 ? '#8a8f93' : k % 3 === 1 ? '#ffb347' : BIO_LIME, opacity: 0 }, page);
+          anims.push(e.animate([{ transform: 'translate(0px, 0px)', opacity: 0 }, { transform: 'translate(0px, 0px)', opacity: 1, offset: 0.05 },
             { transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d - 30).toFixed(1)}px)`, opacity: 0 }],
-          { duration: 700 + Math.random() * 400, delay: tb + 200, easing: 'ease-out', fill: 'both' });
+          { duration: 900 + Math.random() * 500, delay: tb + 1000, easing: 'ease-out', fill: 'both' }));
         }
       }
-      for (const b of bars) b.el.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 160, delay: when(b.x, b.y), fill: 'forwards' });
-      g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: W + 500, fill: 'forwards' });
-      wave.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: W, fill: 'forwards' });
+      for (const b of bars) anims.push(b.el.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 200, delay: when(b.x, b.y), fill: 'forwards' }));
+      anims.push(g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: last + 1500, fill: 'forwards' }));
+      anims.push(wave.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: at + W, fill: 'forwards' }));
+      return anims;
     }
-    return { burn };
+    return { push, burn };
   }
 
-  // the Bio Planet: a green planet rises above the key, and the lineage comes down from it
+  // the Bio Planet: a green planet rises above the key and fights the machines back (push), then fires the wave that
+  // burns them away (flare); the lineage comes down from it, it stays up through the rest of the click, and sets as
+  // the key locks (Axel, 2026-12-12: "planet fights back", "burn from the planet", "planet stays")
   function bioPlanet(page, [kx, ky], box, at) {
     const vw = innerWidth, vh = innerHeight;
     const R = bioClamp(Math.min(vw, vh) * 0.17, 46, 100);
@@ -1138,9 +1221,14 @@
     const defs = svgEl('defs', {}, page);
     const gr = svgEl('radialGradient', { id: uid + 'g', cx: 0.36, cy: 0.3, r: 0.78 }, defs);
     [[0, '#f1ffd1'], [0.22, '#a6ec53'], [0.6, '#3dbb5b'], [1, '#0f4a2a']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, gr));
+    const lg = svgEl('radialGradient', { id: uid + 'l' }, defs);
+    [[0, BIO_GLOW, 0.5], [0.5, BIO_GLOW, 0.18], [1, BIO_GLOW, 0]].forEach(([o, c, a]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, lg));
     const clip = svgEl('clipPath', { id: uid + 'c' }, defs);
     svgEl('circle', { cx: 0, cy: 0, r: R }, clip);
     const g = svgEl('g', { opacity: 0 }, page);
+    // its light, which swells as it pushes the machines back
+    const light = svgEl('circle', { cx: 0, cy: 0, r: R * 4, fill: `url(#${uid}l)`, opacity: 0 }, g);
+    light.style.transformBox = 'fill-box'; light.style.transformOrigin = 'center';
     const halo = svgEl('circle', { cx: 0, cy: 0, r: R * 1.35, fill: BIO_GLOW, opacity: 0.3 }, g);
     halo.style.filter = 'blur(14px)';
     svgEl('circle', { cx: 0, cy: 0, r: R, fill: `url(#${uid}g)` }, g);
@@ -1155,99 +1243,139 @@
       });
       svgEl('path', { d: `M${pts.join(' L')} Z`, fill: '#1f7a3e', opacity: 0.55, 'stroke-linejoin': 'round', stroke: '#1f7a3e', 'stroke-width': R * 0.08 }, lands);
     }
-    lands.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${(R * 0.6).toFixed(1)}px)` }], { duration: 9000, fill: 'forwards' });
-    svgEl('circle', { cx: 0, cy: 0, r: R, fill: 'none', stroke: BIO_LIGHT, 'stroke-width': 2, opacity: 0.6 }, g);
+    lands.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${(R * 1.2).toFixed(1)}px)` }], { duration: 18000, fill: 'forwards' });
+    const rim = svgEl('circle', { cx: 0, cy: 0, r: R, fill: 'none', stroke: BIO_LIGHT, 'stroke-width': 2, opacity: 0.6 }, g);
+    const flash = svgEl('circle', { cx: 0, cy: 0, r: R, fill: '#f6ffe0', opacity: 0 }, g);
+    const placed = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) scale(1)`;
     const rise = g.animate([
       { transform: `translate(${px.toFixed(1)}px, ${(py + R * 1.4).toFixed(1)}px) scale(.85)`, opacity: 0 },
-      { transform: `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) scale(1)`, opacity: 1 },
-    ], { duration: 1300, delay: at, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+      { transform: placed, opacity: 1 },
+    ], { duration: 1600, delay: at, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
     return {
-      rise,
+      rise, x: px, y: py, R,
       mouth: { x: px, y: py + R * 0.7 },
-      fade() { g.animate([{ opacity: 1 }, { opacity: 0, transform: `translate(${px.toFixed(1)}px, ${(py - R * 0.4).toFixed(1)}px) scale(.9)` }], { duration: 1100, easing: 'ease-in', fill: 'forwards' }); },
+      // one long push: its light swells out and holds the machines off
+      push(t, dur) {
+        return [
+          light.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0.6, transform: 'scale(.7)', offset: 0.3 }, { opacity: 0.9, transform: 'scale(1)', offset: 0.85 }, { opacity: 0.75, transform: 'scale(.95)' }],
+            { duration: dur, delay: t, easing: 'ease-in-out', fill: 'both' }),
+          halo.animate([{ opacity: 0.3 }, { opacity: 0.6, offset: 0.8 }, { opacity: 0.5 }], { duration: dur, delay: t, fill: 'both' }),
+          rim.animate([{ opacity: 0.6 }, { opacity: 1, offset: 0.8 }, { opacity: 0.8 }], { duration: dur, delay: t, fill: 'both' }),
+        ];
+      },
+      // it flares and the burn goes out from it
+      flare(t) {
+        return [
+          flash.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.15 }, { opacity: 0 }], { duration: 900, delay: t, easing: 'ease-out', fill: 'both' }),
+          light.animate([{ opacity: 0.75, transform: 'scale(.95)' }, { opacity: 1, transform: 'scale(1.25)', offset: 0.15 }, { opacity: 0.25, transform: 'scale(.8)' }],
+            { duration: 1400, delay: t, easing: 'ease-out', fill: 'forwards' }),  // forwards only: its backward fill would undo the push
+        ];
+      },
+      // it sinks away below the key as the key locks
+      set(t, dur) {
+        return [g.animate([{ transform: placed, opacity: 1 }, { transform: `translate(${px.toFixed(1)}px, ${(py + R * 1.2).toFixed(1)}px) scale(.9)`, opacity: 0.6, offset: 0.6 },
+          { transform: `translate(${px.toFixed(1)}px, ${(py + R * 1.8).toFixed(1)}px) scale(.85)`, opacity: 0 }], { duration: dur, delay: t, easing: 'ease-in', fill: 'forwards' })];
+      },
     };
   }
 
-  // cells split out: the key divides into five cells in the members' colours, which drift out round the page, hold,
-  // drift back and fuse into the key
-  function bioCellSplit(page, [kx, ky], at, dur) {
+  // cells from offscreen: five cells in the members' colours drift in from beyond the edges of the page, hold in a
+  // ring round the key, then dive in and fuse with it (Axel, 2026-12-12: "cells from offscreen")
+  function bioCellsIn(page, [kx, ky], at, dur) {
     const vw = innerWidth, vh = innerHeight, anims = [];
     const R = bioClamp(Math.min(vw, vh) * 0.3, 90, 230), move = (x, y, sx, sy = sx) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${sx}, ${sy})`;
-    const flash = t => {
-      const f = svgEl('circle', { cx: kx, cy: ky, r: 40, fill: 'none', stroke: BIO_LIME, 'stroke-width': 6 }, page);
-      f.style.filter = `drop-shadow(0 0 8px ${BIO_GLOW})`; f.style.transformBox = 'fill-box'; f.style.transformOrigin = 'center';
-      anims.push(f.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.2 }, { opacity: 0, transform: 'scale(2)' }], { duration: 520, delay: t, easing: 'ease-out', fill: 'both' }));
-    };
-    flash(at);
     BIO_MEMBERS.forEach((colour, i) => {
-      const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
-      const tx = bioClamp(kx + Math.cos(a) * R, 34, vw - 34), ty = bioClamp(ky + Math.sin(a) * R, 34, vh - 34);
-      const ux = Math.cos(a) * 14, uy = Math.sin(a) * 14;
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 5 + 0.3;
+      const cx = Math.cos(a), cy = Math.sin(a);
+      const tx = bioClamp(kx + cx * R, 34, vw - 34), ty = bioClamp(ky + cy * R, 34, vh - 34);
+      // where the ray from the key leaves the page, plus a margin
+      const tEdge = Math.min(cx > 0 ? (vw - kx) / cx : cx < 0 ? -kx / cx : Infinity, cy > 0 ? (vh - ky) / cy : cy < 0 ? -ky / cy : Infinity) + 60;
+      const sx = kx + cx * tEdge, sy = ky + cy * tEdge;
+      // it comes in on a curve, not straight
+      const bx = (sx + tx) / 2 - cy * 60 * (i % 2 ? 1 : -1), by = (sy + ty) / 2 + cx * 60 * (i % 2 ? 1 : -1);
       const cell = svgEl('g', {}, page);
       const mem = svgEl('circle', { cx: 0, cy: 0, r: 24, fill: colour, 'fill-opacity': 0.3, stroke: colour, 'stroke-width': 3 }, cell);
       mem.style.filter = `drop-shadow(0 0 7px ${colour})`;
       svgEl('circle', { cx: 4, cy: -3, r: 8, fill: colour }, cell);
       svgEl('circle', { cx: 5.5, cy: -5, r: 2.6, fill: BIO_LIGHT }, cell);
       for (const [ox, oy] of [[-10, 7], [-6, -12], [10, 10]]) svgEl('circle', { cx: ox, cy: oy, r: 2, fill: BIO_LIGHT, opacity: 0.8 }, cell);
-      anims.push(cell.animate([
-        { transform: move(kx, ky, 0.15), opacity: 0 },
-        { transform: move(kx, ky, 0.5), opacity: 1, offset: 0.05 },
-        { transform: move(kx + ux, ky + uy, 1.25, 0.75), opacity: 1, offset: 0.12 },
-        { transform: move(tx, ty, 1), opacity: 1, offset: 0.38 },
-        { transform: move(tx, ty, 1.08, 0.93), opacity: 1, offset: 0.5 },
-        { transform: move(tx, ty, 0.94, 1.07), opacity: 1, offset: 0.6 },
-        { transform: move(tx, ty, 1), opacity: 1, offset: 0.68 },
-        { transform: move(kx + ux, ky + uy, 0.8, 1.1), opacity: 1, offset: 0.9 },
-        { transform: move(kx, ky, 0.15), opacity: 0 },
-      ], { duration: dur, delay: at + i * 40, easing: 'ease-in-out', fill: 'both' }));
+      const frames = [];
+      for (let k = 0; k <= 6; k++) {   // the drift in, 0 to 0.42
+        const u = k / 6, v = 1 - u, e = 1 - Math.pow(1 - u, 2);
+        const x = v * v * sx + 2 * v * u * bx + u * u * tx, y = v * v * sy + 2 * v * u * by + u * u * ty;
+        frames.push({ transform: move(x, y, 1 + 0.08 * Math.sin(u * 6), 1 - 0.08 * Math.sin(u * 6)), opacity: 1, offset: 0.42 * e });
+      }
+      frames.push({ transform: move(tx, ty, 1.08, 0.93), opacity: 1, offset: 0.52 });
+      frames.push({ transform: move(tx, ty, 0.94, 1.07), opacity: 1, offset: 0.62 });
+      frames.push({ transform: move(tx, ty, 1), opacity: 1, offset: 0.7 });
+      frames.push({ transform: move((tx + kx) / 2, (ty + ky) / 2, 0.85, 1.12), opacity: 1, offset: 0.86 });
+      frames.push({ transform: move(kx, ky, 0.2), opacity: 0, offset: 1 });
+      anims.push(cell.animate(frames, { duration: dur, delay: at + i * 110, easing: 'ease-in-out', fill: 'both' }));
     });
-    flash(at + dur - 120);
+    const f = svgEl('circle', { cx: kx, cy: ky, r: 40, fill: 'none', stroke: BIO_LIME, 'stroke-width': 6 }, page);
+    f.style.filter = `drop-shadow(0 0 8px ${BIO_GLOW})`; f.style.transformBox = 'fill-box'; f.style.transformOrigin = 'center';
+    anims.push(f.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.2 }, { opacity: 0, transform: 'scale(2)' }],
+      { duration: 620, delay: at + dur + 4 * 110 - 100, easing: 'ease-out', fill: 'both' }));
     return anims;
   }
 
-  // the living key: vines spread from the bow across the page, cells pulse along them, and they draw back into the
-  // key as it locks
-  function bioKeyVines(page, [kx, ky], at, dur) {
+  // the living key: vines creep in from beyond the edges of the page and reach the key, beads of light running along
+  // them to it, then they wither, drop their leaves and fade (Axel, 2026-12-12: "vines from the edges")
+  function bioEdgeVines(page, [kx, ky], at, dur) {
     const vw = innerWidth, vh = innerHeight, anims = [], diag = Math.hypot(vw, vh);
     const g = svgEl('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, page);
     g.style.filter = `drop-shadow(0 0 4px ${BIO_GLOW})`;
-    const grow = [{ strokeDashoffset: 1 }, { strokeDashoffset: 0, offset: 0.34 }, { strokeDashoffset: 0, offset: 0.72 }, { strokeDashoffset: 1 }];
+    const grow = [{ strokeDashoffset: 1 }, { strokeDashoffset: 0, offset: 0.4 }, { strokeDashoffset: 0 }];
+    const out = (x, y) => x < -30 || y < -30 || x > vw + 30 || y > vh + 30;
     for (let i = 0; i < 9; i++) {
-      const steps = 26, len = diag * (0.26 + Math.random() * 0.16), step = len / steps, curl = i % 2 ? 1 : -1;
-      let a = i * Math.PI * 2 / 9 + (Math.random() - 0.5) * 0.3, x = kx, y = ky;
+      const step = diag * 0.016, curl = i % 2 ? 1 : -1;
+      let a = i * Math.PI * 2 / 9 + 0.2 + (Math.random() - 0.5) * 0.3, x = kx, y = ky;
+      // drawn from the key outwards until it is off the page, then turned round, so it grows in from the edge
       const pts = [{ x, y }], heads = [];
-      for (let k = 1; k <= steps; k++) {
-        a += Math.sin(k * 0.45 + i) * 0.12 + (k > 19 ? curl * 0.32 : 0);
+      for (let k = 1; k <= 90 && !out(x, y); k++) {
+        a += Math.sin(k * 0.45 + i) * 0.12 + (k < 7 ? curl * 0.34 : 0);
         x += Math.cos(a) * step; y += Math.sin(a) * step;
         pts.push({ x, y }); heads.push(a);
       }
-      const d = bioD(pts), delay = at + i * 45;
+      pts.reverse(); heads.reverse();
+      const steps = pts.length - 1, d = bioD(pts), delay = at + i * 70;
+      const stems = [];
       for (const [w, c] of [[4.5, '#2f9e52'], [1.6, BIO_LIME]]) {
         const stem = svgEl('path', { d, stroke: c, 'stroke-width': w, pathLength: 1, 'stroke-dasharray': '1 1' }, g);
         anims.push(stem.animate(grow, { duration: dur, delay, easing: 'ease-in-out', fill: 'both' }));
+        stems.push(stem);
       }
-      // cells pulse out along the vine while it is grown
+      // it withers: brown and limp, then gone
+      const vine = svgEl('g', {}, g);
+      for (const st of stems) vine.appendChild(st);
+      anims.push(stems[0].animate([{ stroke: '#2f9e52' }, { stroke: '#2f9e52', offset: 0.7 }, { stroke: '#7a6233', offset: 0.85 }, { stroke: '#5a4826' }], { duration: dur, delay, fill: 'both' }));
+      anims.push(stems[1].animate([{ stroke: BIO_LIME }, { stroke: BIO_LIME, offset: 0.7 }, { stroke: '#a68b4a', offset: 0.85 }, { stroke: '#7a6a3a' }], { duration: dur, delay, fill: 'both' }));
+      anims.push(vine.animate([{ opacity: 1, transform: 'translateY(0px)' }, { opacity: 1, transform: 'translateY(0px)', offset: 0.78 }, { opacity: 0, transform: 'translateY(8px)' }],
+        { duration: dur, delay, easing: 'ease-in', fill: 'both' }));
+      // beads of light run along it to the key while it is grown
       const beads = svgEl('path', { d, stroke: BIO_LIGHT, 'stroke-width': 5, pathLength: 1, 'stroke-dasharray': '0.03 0.22' }, g);
-      anims.push(beads.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1, offset: 0.38 }, { opacity: 1, offset: 0.66 }, { opacity: 0, offset: 0.72 }, { opacity: 0 }],
+      anims.push(beads.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1, offset: 0.44 }, { opacity: 1, offset: 0.66 }, { opacity: 0, offset: 0.72 }, { opacity: 0 }],
         { duration: dur, delay, fill: 'both' }));
       anims.push(beads.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -1 }], { duration: dur, delay, easing: 'linear', fill: 'both' }));
-      [8, 14, 20].forEach((k, j) => {
-        const p = pts[k], f = k / steps;
+      [0.3, 0.55, 0.78].forEach((fr, j) => {
+        const k = Math.max(1, Math.min(steps - 1, Math.round(steps * fr))), p = pts[k];
         const holder = svgEl('g', { transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(heads[k - 1] * 180 / Math.PI + (j % 2 ? 50 : -50)).toFixed(1)})` }, g);
         const leaf = svgEl('ellipse', { cx: 7, cy: 0, rx: 8, ry: 3.2, fill: '#3dbb5b', stroke: '#2f9e52', 'stroke-width': 1 }, holder);
         leaf.style.transformBox = 'fill-box'; leaf.style.transformOrigin = 'left center';
-        const on = 0.34 * Math.pow(f, 0.7), off = 0.72 + 0.28 * (1 - f) * 0.9;
-        anims.push(leaf.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 0, transform: 'scale(0)', offset: on }, { opacity: 1, transform: 'scale(1)', offset: on + 0.06 },
-          { opacity: 1, transform: 'scale(1)', offset: off - 0.06 }, { opacity: 0, transform: 'scale(0)', offset: off }, { opacity: 0, transform: 'scale(0)' }], { duration: dur, delay, fill: 'both' }));
+        const on = 0.4 * fr;
+        anims.push(leaf.animate([{ opacity: 0, transform: 'scale(0)', fill: '#3dbb5b' }, { opacity: 0, transform: 'scale(0)', fill: '#3dbb5b', offset: on }, { opacity: 1, transform: 'scale(1)', fill: '#3dbb5b', offset: on + 0.06 },
+          { opacity: 1, transform: 'scale(1)', fill: '#3dbb5b', offset: 0.7 }, { opacity: 1, transform: 'scale(1)', fill: '#9a7b3c', offset: 0.78 }, { opacity: 0, transform: 'translate(4px, 34px) rotate(70deg) scale(.8)', fill: '#7a6233' }],
+        { duration: dur, delay, fill: 'both' }));
       });
     }
     return anims;
   }
 
-  // Bioman click (Axel's picks, 2026-12-12). Grey gears and static creep in over the page and the Bio Planet rises
-  // above the key; the lineage comes down from the planet and unzips, and its green wave burns the machines away.
-  // The chosen five dive into the key, whose own helix opens and blooms; then the key splits into five cells that
-  // drift round the page and fuse back, and vines spread from the bow across the page and draw back in as it locks.
+  // Bioman click (Axel's picks, 2026-12-12, reworked the same night). Grey gears and static take over the page and
+  // grind round the key before anything else; the Bio Planet rises above the key and its light pushes them back, then
+  // it flares and its green wave burns them away slowly, gear by gear. The lineage comes down from the planet and
+  // unzips; the chosen five dive into the key, whose own helix opens and blooms; five cells drift in from beyond the
+  // page and fuse into the key, vines creep in from the edges and wither, and the planet sets as the key locks.
   async function bioInfusion({ rotor, face, layer }) {
     const overlay = svgEl('svg', { viewBox:'0 0 240 545', 'aria-hidden':'true' }, rotor);
     overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
@@ -1255,10 +1383,10 @@
     const closedStrands = root.SentaiKeys.designs.bioman.emblem.strands;
     // the page comes first: the machines, the planet and the lineage; everything on the key waits for it (lead)
     const page = pageLayer();
-    const S = BIO_SLOW, PLANET = 450, LINEAGE = 1750;
+    const S = BIO_SLOW, PLANET = BIO_CREEP - 600, PUSH = PLANET + 1600, PUSH_FOR = 1800, BURN = PUSH + PUSH_FOR, LINEAGE = BURN + 900;
     const lead = page ? LINEAGE + 1000 * S : 0;
-    const CELLS = lead + 900 * S, CELLS_FOR = 2400, VINES = CELLS + CELLS_FOR - 150, VINES_FOR = 2700;
-    const LOCK = page ? VINES + VINES_FOR - 250 : lead + 890 * S;
+    const CELLS = lead + 900 * S, CELLS_FOR = 2600, VINES = CELLS + CELLS_FOR - 150, VINES_FOR = 3000;
+    const LOCK = page ? VINES + VINES_FOR - 300 : lead + 890 * S;
     // Each incoming mote touches its own member lamp before passing into the open helix.
     const starts = [[-56,60],[-32,-18],[132,-48],[274,-12],[295,120]];
     let lineage = Promise.resolve();
@@ -1270,11 +1398,13 @@
         const machines = bioMachines(page, innerWidth, innerHeight, key);
         const planet = bioPlanet(page, key, box, PLANET);
         animations.push(planet.rise);
+        animations.push(...planet.push(PUSH, PUSH_FOR), ...machines.push(planet.x, planet.y, PUSH, PUSH_FOR));
+        animations.push(...planet.flare(BURN), ...machines.burn(planet.x, planet.y, BURN));
         lineage = new Promise(r => setTimeout(r, LINEAGE)).then(() => bioLineage(page, key, box,
-          starts.map((st, i) => ({ to: keyPx(st), at: lead - LINEAGE + (115 + i * 32 + 30) * S })), planet.mouth,
-          (x, y) => { machines.burn(x, y); setTimeout(() => planet.fade(), 500); }));
-        animations.push(...bioCellSplit(page, key, CELLS, CELLS_FOR));
-        animations.push(...bioKeyVines(page, key, VINES, VINES_FOR));
+          starts.map((st, i) => ({ to: keyPx(st), at: lead - LINEAGE + (115 + i * 32 + 30) * S })), planet.mouth, null));
+        animations.push(...bioCellsIn(page, key, CELLS, CELLS_FOR));
+        animations.push(...bioEdgeVines(page, key, VINES, VINES_FOR));
+        animations.push(...planet.set(LOCK - 1000, 1400));
       }
       // Keep the two ends anchored. The middle of each sampled strand curls past the bow.
       closedStrands.forEach((closed, i) => {
@@ -1323,7 +1453,7 @@
         animations.push(mark.animate([{fill:BIO_MEMBERS[i]}, {fill:'#f4ffd2', offset:.4}, {fill:'#d0ef72'}],
           {duration:320 * S, delay:lead + (307 + i * 32) * S}));
       });
-      // the key glows as it lets the cells out and takes them back, then locks with one lime pulse
+      // the key glows as the cells fuse into it and the vines reach it, then locks with one lime pulse
       if (page) {
         const glow = svgEl('ellipse', {cx:120, cy:112, rx:80, ry:52, fill:'#d0ef72'}, overlay);
         glow.style.filter = 'blur(10px)';
