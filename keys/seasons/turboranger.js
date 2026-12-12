@@ -610,7 +610,7 @@
   // spins out, then hunts the pack down; black and yellow race side by side to the third, nudging; then the pack fans
   // out for the finish line near the bay and crosses it one car at a time.
   const TB_LINES = [-0.3, 0.18, 0.3, 0.46, 0];     // each car's line through a corner: red wide, blue dives inside, yellow on the kerb
-  const TB_FINISH = [[-0.016, 0.32], [-0.068, 0.04], [-0.094, -0.3], [-0.042, -0.17], [-0.12, 0.3]];
+  const TB_FINISH = [[-0.02, 0.32], [-0.1, 0.04], [-0.14, -0.3], [-0.06, -0.17], [-0.18, 0.3]];
   function tbRace(plan) {
     const S = plan.samples, last = S.length - 1;
     let len = 0;
@@ -632,9 +632,9 @@
     const mids = plan.corners.map(c => S[Math.round((c.i0 + c.i1) / 2)]).filter(q => q.t > 0.1 && q.t < 0.66);
     const A = clamp(mids[0] ? mids[0].t : 0.2, 0.12, 0.3);
     const B = clamp(mids[1] && mids[1].t > A + 0.1 ? mids[1].t : A + 0.18, A + 0.1, 0.48);
-    const C = clamp(mids.find(q => q.t > B + 0.08) ? mids.find(q => q.t > B + 0.08).t : B + 0.16, B + 0.08, 0.62);
+    const C = clamp(mids.find(q => q.t > B + 0.08) ? mids.find(q => q.t > B + 0.08).t : B + 0.16, B + 0.08, 0.58);
     const side = t => Math.sign(at(t).turn) || 1, sA = side(A), sB = side(B);
-    const M = (A + B) / 2, F0 = Math.max(C + 0.04, 0.64), FIN = 0.84;
+    const M = (A + B) / 2, F0 = clamp(C + 0.03, 0.6, 0.63), FIN = 0.84;
     const keys = [
       [[0, 0.08, 0.1], [A, 0.075, 0.1], [B - 0.02, 0.07, 0], [B + 0.05, 0.15, -0.42 * sB], [C + 0.04, 0.08, 0.12]],
       [[0, 0.035, -0.15], [A - 0.04, 0.035, -0.15], [A + 0.03, 0.05, -0.12], [B + 0.01, 0.05, -0.1], [B + 0.05, 0.045, -0.22], [C, 0.045, -0.22], [C + 0.04, 0.035, -0.1]],
