@@ -136,6 +136,23 @@
     }
     nodes.filter(Boolean).forEach(node => keep(node.animate(frames, { duration: ms, delay: t, easing: 'linear' })));
   }
+  // The dragon's body: NB + 1 points spaced seg apart along where the head has been, walking back in time from t
+  // (so the dragon keeps its length however fast it goes); when the head has been still, the rest of the points wait
+  // where it was a few seconds ago, bunched up
+  function drBodyPts(headAt, t, NB, seg, back = 4000) {
+    const pts = [headAt(t)];
+    let prev = pts[0], dt = 6, tt = t, acc = 0;
+    while (pts.length <= NB && t - tt < back) {
+      tt -= dt;
+      const q = headAt(tt), d = Math.hypot(q[0] - prev[0], q[1] - prev[1]);
+      if (acc + d >= seg) {
+        const f = (seg - acc) / (d || 1), c = [prev[0] + (q[0] - prev[0]) * f, prev[1] + (q[1] - prev[1]) * f];
+        pts.push(c); prev = c; acc = 0; tt += dt * (1 - f);
+      } else { acc += d; prev = q; }
+    }
+    while (pts.length <= NB) pts.push(prev);
+    return pts;
+  }
   // run fn after ms of animation time (an animation, not a timer, so it keeps step when the preview slows things down)
   function drAfter(parent, ms, fn) {
     const tick = svgEl('g', {}, parent);
@@ -644,7 +661,7 @@
           keep(ring.animate([{ transform: TF(gx, gy, GR / 100), opacity: 0.95 }, { transform: TF(gx, gy, R1 / 100), opacity: 0 }], { duration: 1500, delay: C.strike + k * 170, easing: 'cubic-bezier(.2,.5,.4,1)', fill: 'both' }));
         });
         const gflash = pin(svgEl('circle', { r: 100, fill: drGlow(fdefs, '#fff0c0'), opacity: 0 }, gongG));
-        keep(gflash.animate([{ transform: TF(gx, gy, GR / 60), opacity: 1 }, { transform: TF(gx, gy, GR / 25), opacity: 0 }], { duration: 700, delay: C.strike, easing: 'ease-out', fill: 'both' }));
+        keep(gflash.animate([{ transform: TF(gx, gy, GR / 60), opacity: 1 }, { transform: TF(gx, gy, GR / 25), opacity: 0 }], { duration: 700, delay: C.strike, easing: 'ease-out', fill: 'forwards' }));
         drShake([pg.back, lowFx, starG], C.strike, 800, 9 * sc, keep, 21);
 
         // 4. the giant star: each silver star flies from its mark out to a point of a star across the screen, spinning,
@@ -681,7 +698,7 @@
         const pr = clamp(mn * 0.028, 9, 24), pearl = drPearl(pearlG, fdefs, pr);
         pearl.g.setAttribute('opacity', '0');
         keep(pearl.flames.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(720deg)' }], { duration: E, easing: 'linear' }));
-        const dragon = drDragon(dragonG), DW = clamp(mn * 0.05, 14, 44), NB = 44, DT = 34, LAG = 700;
+        const dragon = drDragon(dragonG), DW = clamp(mn * 0.05, 14, 44), NB = 44, LAG = 700;
         const ex = vw * 0.4, ey = vh * 0.38, loopA0 = -Math.PI / 2 - 2.5 * Math.PI;
         const perim = [], plen = [0];
         star.concat([star[0]]).forEach((p, k, all) => { if (k) plen.push(plen[k - 1] + Math.hypot(p[0] - all[k - 1][0], p[1] - all[k - 1][1])); perim.push(p); });
@@ -717,9 +734,9 @@
         // the catch: a flash, rings and a jolt when the jaws close on the pearl; a flash at the key when it is home
         [[C.catch, SX, SY, 1.6], [C.home, kx, ky, 1]].forEach(([t, x, y, s], k) => {
           const fl = pin(svgEl('circle', { r: 100, fill: drGlow(fdefs, '#fff0c0'), opacity: 0 }, topFx));
-          keep(fl.animate([{ transform: TF(x, y, 0.2 * s), opacity: 1 }, { transform: TF(x, y, 2.2 * s * sc), opacity: 0 }], { duration: 800, delay: t, easing: 'ease-out', fill: 'both' }));
+          keep(fl.animate([{ transform: TF(x, y, 0.2 * s), opacity: 1 }, { transform: TF(x, y, 2.2 * s * sc), opacity: 0 }], { duration: 800, delay: t, easing: 'ease-out', fill: 'forwards' }));
           const rg = pin(svgEl('circle', { r: 100, fill: 'none', stroke: DR_GOLD, 'stroke-width': 4, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, topFx));
-          keep(rg.animate([{ transform: TF(x, y, 0.1), opacity: 1 }, { transform: TF(x, y, (k ? 1.2 : 3.2) * sc), opacity: 0 }], { duration: 700, delay: t, easing: 'ease-out', fill: 'both' }));
+          keep(rg.animate([{ transform: TF(x, y, 0.1), opacity: 1 }, { transform: TF(x, y, (k ? 1.2 : 3.2) * sc), opacity: 0 }], { duration: 700, delay: t, easing: 'ease-out', fill: 'forwards' }));
         });
         drShake([pg.back, lowFx, starG], C.catch, 500, 8 * sc, keep, 33);
         // the clock: an animation the length of the click, read every frame
@@ -728,9 +745,8 @@
           if (!overlay.isConnected) return;
           const t = +clock.currentTime || 0;
           if (t >= C.dragon - 1 && t < C.clear + C.clearMs) {
-            const k = sizeAt(t), pts = [];
-            for (let n = 0; n <= NB; n++) pts.push(headAt(t - n * DT * (0.6 + 0.4 * k)));
-            dragon.update(pts, DW * k);
+            const k = sizeAt(t);
+            dragon.update(drBodyPts(headAt, t, NB, DW * k * 0.42), DW * k);
           } else dragon.update([], 0);
           let p;
           if (t < C.rise || t > C.home + 50) p = null;
@@ -929,7 +945,8 @@
       }
       return null;
     }
-    const start = performance.now();
+    // the flight's clock: an animation the length of the flight, so it keeps step with the plates when animations slow
+    const clock = svgEl('g', {}, group).animate([{ opacity: 1 }, { opacity: 1 }], { duration: duration * 1.3, fill: 'forwards' });
     let alive = true, raf = 0, ending = 0, lastSpark = 0;
     function drawRibbons(fade) {
       const n = hist.length;
@@ -948,7 +965,7 @@
     }
     (function frame() {
       if (!alive) return;
-      const now = performance.now(), f = (now - start) / duration;
+      const now = performance.now(), f = (+clock.currentTime || 0) / duration;
       // the dragon: its head a little ahead of the plates on the path, its body back along it under them
       if (plan) {
         const pts = [];
@@ -1183,19 +1200,19 @@
       });
       sh.forEach(([x, y], k) => {
         const fl = pin(svgEl('circle', { r: 100, fill: drGlow(fdefs, '#fff6d0'), opacity: 0 }, fx));
-        keep(fl.animate([{ transform: TF(x, y, 0.2), opacity: 1 }, { transform: TF(x, y, ox / 60), opacity: 0 }], { duration: 800, delay: L.lock + k * 40, easing: 'ease-out', fill: 'both' }));
+        keep(fl.animate([{ transform: TF(x, y, 0.2), opacity: 1 }, { transform: TF(x, y, ox / 60), opacity: 0 }], { duration: 800, delay: L.lock + k * 40, easing: 'ease-out', fill: 'forwards' }));
         const rg = pin(svgEl('circle', { r: 100, fill: 'none', stroke: '#dfe6f2', 'stroke-width': 4, 'vector-effect': 'non-scaling-stroke', opacity: 0 }, fx));
-        keep(rg.animate([{ transform: TF(x, y, 0.1), opacity: 1 }, { transform: TF(x, y, ox / 40), opacity: 0 }], { duration: 650, delay: L.lock, easing: 'ease-out', fill: 'both' }));
+        keep(rg.animate([{ transform: TF(x, y, 0.1), opacity: 1 }, { transform: TF(x, y, ox / 40), opacity: 0 }], { duration: 650, delay: L.lock, easing: 'ease-out', fill: 'forwards' }));
         for (let n = 0; n < 10; n++) {
           const a = n / 10 * Math.PI * 2 + rnd() * 0.4, sp = pin(svgEl('circle', { r: px(2.6 * sc), fill: DR_GLOW[n % 5], opacity: 0 }, fx)), d = ox * (0.5 + rnd() * 0.5);
-          keep(sp.animate([{ transform: TF(x, y, 1), opacity: 1 }, { transform: TF(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, 0.4), opacity: 0 }], { duration: 650, delay: L.lock + 30, easing: 'ease-out', fill: 'both' }));
+          keep(sp.animate([{ transform: TF(x, y, 1), opacity: 1 }, { transform: TF(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, 0.4), opacity: 0 }], { duration: 650, delay: L.lock + 30, easing: 'ease-out', fill: 'forwards' }));
         }
       });
       drShake([pg.back, owner && owner.style ? owner : null, fx], L.lock, 520, 9 * sc, keep, 71);
 
       // the dragon: in from beyond the top of the screen to coil round the top point; then once round the robot, and
       // up and out of the sky. Moved every frame from the landing's own clock.
-      const dragon = drDragon(dragonG), DW = clamp(mn * 0.036, 11, 30), NB = 44, DT = 34;
+      const dragon = drDragon(dragonG), DW = clamp(mn * 0.036, 11, 30), NB = 44;
       const [p0x, p0y] = P[0], rc = clamp(mn * 0.07, 24, 70), from = [p0x - vw * 0.55, -vh * 0.35], ctl = [p0x + vw * 0.25, p0y - vh * 0.05];
       const ERx = clamp(rw * 0.62, 60, vw * 0.5 - 16), ERy = clamp(rh * 0.5, 60, vh * 0.5 - 16), coilAt = t => { const th = (t - L.coil) / 1300 * Math.PI * 2; return [p0x + Math.cos(th) * rc, p0y - 14 * bs + Math.sin(th) * rc * 0.55]; };
       const ringAt = t => { const a = -Math.PI / 2 + clamp((t - L.farewell) / (L.circleEnd - L.farewell), 0, 1) * Math.PI * 2; return [rcx + Math.cos(a) * ERx, rcy + Math.sin(a) * ERy]; };
@@ -1213,9 +1230,7 @@
         if (!layer.isConnected) return;
         const t = +clock.currentTime || 0;
         if (t > L.dragonIn - 100) {
-          const pts = [];
-          for (let n = 0; n <= NB; n++) pts.push(headAt(t - n * DT));
-          dragon.update(pts, DW * widthAt(t));
+          dragon.update(drBodyPts(headAt, t, NB, DW * 0.42), DW * widthAt(t));
         } else dragon.update([], 0);
         if (clock.playState !== 'finished') raf = requestAnimationFrame(frame);
       };
