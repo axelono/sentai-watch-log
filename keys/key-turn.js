@@ -12,7 +12,7 @@
   const VB = { w: 240, h: 545 };
 
   const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
-  const DYF_RIDE = 10000;   // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms (Axel, 2026-12-12: "Faster all round", then "meet in the middle", was 12500)
+  const DYF_RIDE = 11000;   // Dynaman's run: the roll-call blasts, the giant atom and the drill run, ms (Axel, 2026-12-12: "Faster all round", then "meet in the middle" at 10 s, then 11 s to fit the charges spread round the screen; was 12500)
   const DYL_SLOW = 1.7;     // Dynaman's landing plays this much slower (Axel, 2026-12-12: "goes too quick to appreciate the details")
   const GVF_RIDE = 13000;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
 
@@ -1498,10 +1498,14 @@
     const push = (q, w, r) => { if (typeof r === 'number') spin = r; at = q; const o = F(q); pts.push({ x: o.x, y: o.y, w, r: spin * dir }); };
     const hold = (q, units) => push(q, units / 0.5, spin);
     const line = (q, n, w, r1) => { const a = at, r0 = spin; for (let k = 1; k <= n; k++) push({ x: lerp(a.x, q.x, k / n), y: lerp(a.y, q.y, k / n) }, w, lerp(r0, r1, k / n)); };
-    // 1. the roll-call blasts: each one kicks the part up in an arc that hangs at the top and falls onto the next
-    const low = ground - ph * 1.6 - 6;
-    const K = [S, { x: X(0.13), y: low }, { x: X(0.26), y: low }, { x: X(0.38), y: low }, { x: X(0.5), y: low }];
-    const ups = [0.46, 0.3, 0.38, 0.24], tumble = [400, -380, 420, -360];
+    // 1. the roll-call blasts: each one kicks the part up in an arc that hangs at the top and falls onto the next.
+    // The charges are spread round the screen (Axel, 2026-12-12: "have him bouncing around, like spread them around
+    // the screen"): out over the middle, back across to the bench side, over to the far side, and down on the floor
+    // for the last one, which fires it up into the atom. sit = how far the part rests above its charge's foot.
+    const sit = ph * 1.6 + 6, low = ground - sit, at$ = f => top + H * f;
+    const K = [S, { x: X(0.55), y: Math.min(low, at$(0.36)) }, { x: X(0.1), y: Math.min(low, at$(0.62)) },
+      { x: X(0.86), y: Math.min(low, at$(0.4)) }, { x: X(0.3), y: low }];
+    const ups = [0.3, 0.28, 0.32, 0.2], tumble = [520, -560, 600, -420];
     for (let i = 0; i < 4; i++) {
       const P = K[i], Q = K[i + 1], apex = Math.max(top, Math.min(P.y, Q.y) - H * ups[i]);
       const C = { x: (P.x + Q.x) / 2, y: 2 * apex - (P.y + Q.y) / 2 }, r0 = spin, n = 11;
@@ -1509,7 +1513,7 @@
         const u = k / n, v = 1 - u;
         // fast off the blast, a hang over the top, falling faster onto the next charge
         push({ x: v * v * P.x + 2 * v * u * C.x + u * u * Q.x, y: v * v * P.y + 2 * v * u * C.y + u * u * Q.y },
-          0.3 + 1.6 * Math.exp(-Math.pow((u - 0.5) / 0.17, 2)), r0 + tumble[i] * u);
+          0.22 + 1.1 * Math.exp(-Math.pow((u - 0.5) / 0.17, 2)), r0 + tumble[i] * u);
       }
       mark.kick.push(pts.length - 1);
     }
@@ -1588,7 +1592,7 @@
     const tilts = ATOM_TILTS.map(t => dir > 0 ? t : -t);
     return {
       pts, mark, tm, dir, ph, pw, ground, top, H, start, slot,
-      blasts: K.map((k, i) => i ? F({ x: k.x, y: ground }) : F({ x: S.x, y: S.y + ph * 1.1 })),
+      blasts: K.map((k, i) => i ? Object.assign(F({ x: k.x, y: k.y + sit }), { air: k.y + sit < ground - 4 }) : F({ x: S.x, y: S.y + ph * 1.1 })),
       atom: { c: F(C), rx: Rx, ry: Ry, tilts, bumpers: bumpers.map(F), br, nr, hits: hits.map(h => Object.assign({}, h, F(h))) },
       dive: F(D), emerge: F({ x: L.x, y: ground }), up: F(Up),
     };
@@ -1735,7 +1739,7 @@
         { opacity: 0.85, transform: tf(1.3, -R * 0.4), offset: 0.5, filter: 'grayscale(.35)' }, { opacity: 0, transform: tf(1.6, -R * 1.3), filter: 'grayscale(1)' }],
         { duration: 950, easing: 'ease-out', fill: 'forwards' }).finished.then(() => kill(ball), () => kill(ball));
       burst(low, b.x, b.y - R * 0.5, m.glow, 18, R * 2.4, 2.2);
-      ringAt(low, b.x, b.y, m.glow, R * 0.6, R * 4.5, 650, 0.25, 3);
+      ringAt(low, b.x, b.air ? b.y - R * 0.5 : b.y, m.glow, R * 0.6, R * (b.air ? 3.4 : 4.5), 650, b.air ? 1 : 0.25, 3);
       for (let k = 0; k < 5; k++) puff(low, b.x + (Math.random() - 0.5) * R, b.y - R * 0.6, k % 2 ? '#8b8580' : '#a39d97', R * 0.35, (Math.random() - 0.5) * R * 2, -R * (1.2 + Math.random()), 1200);
       const f = relay.flares && relay.flares[i];
       if (f) f.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0.45, offset: 0.4 }, { opacity: 0 }], { duration: 1000, easing: 'ease-out', fill: 'forwards' });
