@@ -12,13 +12,13 @@
   const VB = { w: 240, h: 545 };
 
   const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
-  const GVF_RIDE = 6800;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
+  const GVF_RIDE = 7200;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
 
   // Season themes: afterFlood runs on the key; flight is passed to SentaiInstall for the part's trip.
   const themes = {
     bioman: { charge: bioInfusion, flight: { cue: chestHeartbeat, trail: helixTrail, land: bioLanding } },
     dynaman: { charge: atomicPunch, flight: { trail: atomTrail, land: atomBurst } },
-    'goggle-v': { charge: gvClick, flight: { cue: gvLaunchCue, route: gvRelayRoute, duration: GVF_RIDE, wake: false, easing: 'cubic-bezier(.3,.1,.7,.9)', trail: gvRelayTrail, land: gvLanding } },
+    'goggle-v': { charge: gvClick, flight: { cue: gvLaunchCue, route: gvRelayRoute, duration: GVF_RIDE, wake: false, easing: 'cubic-bezier(.12,.45,.7,.75)', trail: gvRelayTrail, land: gvLanding } },
     // click: one sunrise over a horizon across the page, then an eclipse over the whole page; flight: slides down a
     // sunbeam while the hangar goes from sunset to night; landing: the sun rises behind the robot, its light finds sky,
     // sea and land on the back wall, and a bigger solar flare (Axel's picks, 2026-12-12)
@@ -1853,62 +1853,171 @@
     const pitG = svgEl('radialGradient', { id: uid + '-pit' }, defs);
     [[0, '#fff3c4', 1], [0.4, '#ff9a3c', 0.9], [1, '#7a1d0b', 0]].forEach(([o, c, a]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, pitG));
     const anims = [], keep = a => (anims.push(a), a);
-    // the launch pad, under the workpiece
-    // the pad sits under the workpiece's feet
+    const idle = gvRelay.idle = {};
+    // colour flares (Axel's pick): a wash of light in each member's colour, centred on their station, lit as the
+    // part passes; screen-blended over the whole stage so the bay and the robot pick up the colour
+    const fl = svgEl('g', {}, front);
+    fl.style.mixBlendMode = 'screen';
+    const FR = Math.max(sr.width, sr.height) * 0.85;
+    const flareAt = (name, x, y, m, core) => {
+      const id = `${uid}-fl-${name}`;
+      const gr = svgEl('radialGradient', { id, gradientUnits: 'userSpaceOnUse', cx: x, cy: y, r: FR }, defs);
+      [[0, core || '#ffffff', 0.6], [0.07, m.glow, 0.62], [0.38, m.colour, 0.3], [1, m.colour, 0]]
+        .forEach(([o, c, a]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, gr));
+      return svgEl('rect', { x: -40, y: -40, width: sr.width + 80, height: sr.height + 80, fill: `url(#${id})`, opacity: 0 }, fl);
+    };
+    const clubsAt = { x: geo.clubs.x + geo.dir * s * 0.6, y: geo.clubs.y - s * 0.4 };
+    gvRelay.clubsAt = clubsAt;
+    gvRelay.flares = {
+      rope: flareAt('rope', geo.anchor.x, geo.anchor.y + geo.r * 0.7, GV_TEAM[0]),
+      clubs: flareAt('clubs', clubsAt.x, clubsAt.y, GV_TEAM[1]),
+      hoop: flareAt('hoop', geo.hoop.x, geo.hoop.y, GV_TEAM[2]),
+      ball: flareAt('ball', geo.ball.x, geo.ballY, GV_TEAM[3]),
+      ribbon: flareAt('ribbon', geo.lc.x, geo.lc.y, GV_TEAM[4]),
+    };
+    // the launch pad, under the workpiece's feet
     const px = start.x, py = start.y + (half > 0 ? 14 + half + 4 : 30), pw = gvClamp(geo.W * 0.3, 70, 130);
+    const CD = 700, STEP = 260, BLAST = 2150;   // the countdown starts, each lamp after the last, the blast
     const pad = svgEl('g', {}, back);
     gvRelay.pad = pad;
     const frame = svgEl('rect', { x: px - pw / 2 - 6, y: py - 8, width: pw + 12, height: 16, rx: 2, fill: `url(#${uid}-hz)`, opacity: 0 }, pad);
     keep(frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'both' }));
     const pit = svgEl('ellipse', { cx: px, cy: py, rx: pw / 2, ry: 6, fill: `url(#${uid}-pit)`, opacity: 0 }, pad);
-    keep(pit.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0.6, offset: 0.7 }, { opacity: 1 }], { delay: 350, duration: 800, fill: 'both' }));
+    keep(pit.animate([{ opacity: 0 }, { opacity: 0.6, offset: 0.25 }, { opacity: 0.4, offset: 0.5 }, { opacity: 0.8, offset: 0.8 }, { opacity: 1 }],
+      { delay: 350, duration: BLAST - 350, fill: 'both' }));
     [-1, 1].forEach(side => {
       const door = svgEl('rect', { x: side < 0 ? px - pw / 2 : px, y: py - 5, width: pw / 2, height: 10, fill: '#5d646b', stroke: '#2b3035', 'stroke-width': 1 }, pad);
       keep(door.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${side * pw / 2}px)` }], { delay: 300, duration: 450, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }));
     });
-    // five lamps light left to right in the member colours
+    // the countdown (Axel's pick, "Launch blast"): the five lamps light one after another in the member colours,
+    // each with a ping, while the pad shakes harder and steam leaks out; then they all flash white
     GV_TEAM.forEach((m, i) => {
-      const lamp = svgEl('circle', { cx: px - pw * 0.36 + i * pw * 0.18, cy: py + 16, r: 3.4, fill: m.glow, opacity: 0 }, pad);
-      keep(lamp.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 420 + i * 150, duration: 90, fill: 'both' }));
+      const lx = px - pw * 0.36 + i * pw * 0.18, ly = py + 16, t = CD + i * STEP;
+      const lamp = svgEl('circle', { cx: lx, cy: ly, r: 3.6, fill: m.glow, opacity: 0 }, pad);
+      keep(lamp.animate([{ opacity: 0 }, { opacity: 1 }], { delay: t, duration: 80, fill: 'both' }));
+      const ping = svgEl('circle', { cx: lx, cy: ly, r: 3.6, fill: 'none', stroke: m.glow, 'stroke-width': 1.6, opacity: 0 }, pad);
+      ping.style.transformBox = 'fill-box'; ping.style.transformOrigin = 'center';
+      keep(ping.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(3.4)' }], { delay: t, duration: 380, easing: 'ease-out', fill: 'forwards' }));
+      const white = svgEl('circle', { cx: lx, cy: ly, r: 4.2, fill: '#ffffff', opacity: 0 }, pad);
+      keep(white.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0.2, offset: 0.45 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+        { delay: BLAST - 230, duration: 420, fill: 'both' }));
     });
-    // steam vents from both sides of the pad
-    for (let k = 0; k < 10; k++) {
-      const side = k % 2 ? 1 : -1, puff = svgEl('circle', { cx: px + side * (pw / 2 + 4), cy: py - 2, r: 5 + Math.random() * 5, fill: '#dfe6ea', opacity: 0 }, pad);
-      puff.style.filter = 'blur(3px)';
-      keep(puff.animate([{ opacity: 0, transform: 'translate(0px, 0px) scale(.6)' }, { opacity: 0.7, offset: 0.2 },
-        { opacity: 0, transform: `translate(${(side * (10 + Math.random() * 24)).toFixed(0)}px, ${(-20 - Math.random() * 30).toFixed(0)}px) scale(1.8)` }],
-        { delay: 500 + k * 70, duration: 700, easing: 'ease-out', fill: 'both' }));
+    const shake = [];
+    for (let k = 0; k <= 30; k++) {
+      const u = k / 30, amp = 0.4 + u * u * 3.2;
+      shake.push({ transform: `translate(${((Math.random() - 0.5) * 2 * amp).toFixed(2)}px, ${((Math.random() - 0.5) * amp).toFixed(2)}px)`, offset: u });
     }
-    // the apparatus wait at their stations
+    shake[0].transform = shake[30].transform = 'translate(0px, 0px)';
+    keep(pad.animate(shake, { delay: CD + 200, duration: BLAST - CD - 200, fill: 'none' }));
+    const puff = (x, y, r0, dx, dy, delay, dur, colour, blur) => {
+      const c = svgEl('circle', { cx: x, cy: y, r: r0, fill: colour || '#dfe6ea', opacity: 0 }, pad);
+      c.style.filter = `blur(${blur || 3}px)`;
+      keep(c.animate([{ opacity: 0, transform: 'translate(0px, 0px) scale(.6)' }, { opacity: 0.75, offset: 0.18 },
+        { opacity: 0, transform: `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) scale(2)` }], { delay, duration: dur, easing: 'ease-out', fill: 'both' }));
+    };
+    for (let k = 0; k < 16; k++) {
+      const side = k % 2 ? 1 : -1, u = k / 15;
+      puff(px + side * (pw / 2 + 4), py - 2, 3 + u * 6 + Math.random() * 3, side * (8 + u * 26 + Math.random() * 14), -12 - u * 26 - Math.random() * 16,
+        800 + k * 85, 620, '#dfe6ea', 2.5);
+    }
+    // the blast: an ignition flash, two shock rings along the bench, a column of fire, billows of steam and sparks,
+    // and the stage lights orange for a moment
+    const ign = svgEl('radialGradient', { id: uid + '-ign' }, defs);
+    [[0, '#ffffff', 1], [0.3, '#fff0b0', 1], [0.65, '#ff9a3c', 0.8], [1, '#ff5a1f', 0]].forEach(([o, c, a]) => svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, ign));
+    const flash = svgEl('circle', { cx: px, cy: py - 6, r: pw * 0.45, fill: `url(#${uid}-ign)`, opacity: 0 }, front);
+    flash.style.transformBox = 'fill-box'; flash.style.transformOrigin = 'center';
+    keep(flash.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.3)', offset: 0.18 }, { opacity: 0, transform: 'scale(2.8)' }],
+      { delay: BLAST, duration: 560, easing: 'ease-out', fill: 'both' }));
+    ['#fff3c4', '#ff9a3c'].forEach((stroke, k) => {
+      const ring = svgEl('ellipse', { cx: px, cy: py, rx: pw * 0.5, ry: 7, fill: 'none', stroke, 'stroke-width': 4 - k, opacity: 0 }, front);
+      ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+      keep(ring.animate([{ opacity: 1, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(3.6, 2.4)' }], { delay: BLAST + k * 90, duration: 640, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' }));
+    });
+    const colH = gvClamp(start.y - 10, 60, 200);
+    const column = svgEl('g', { opacity: 0 }, back);
+    svgEl('path', { d: `M${px - pw * 0.24} ${py} Q${px - pw * 0.1} ${py - colH * 0.6} ${px} ${py - colH} Q${px + pw * 0.1} ${py - colH * 0.6} ${px + pw * 0.24} ${py} Z`, fill: '#ff9a3c' }, column);
+    svgEl('path', { d: `M${px - pw * 0.1} ${py} Q${px} ${py - colH * 0.5} ${px} ${py - colH * 0.8} Q${px} ${py - colH * 0.5} ${px + pw * 0.1} ${py} Z`, fill: '#fff4cf' }, column);
+    column.style.filter = 'blur(1.5px)';
+    column.style.transformBox = 'view-box'; column.style.transformOrigin = `${px}px ${py}px`;
+    keep(column.animate([{ opacity: 0, transform: 'scale(.6, 0)' }, { opacity: 1, transform: 'scale(1, 1)', offset: 0.2 }, { opacity: 0.8, transform: 'scale(.8, .9)', offset: 0.55 },
+      { opacity: 0, transform: 'scale(.4, .7)' }], { delay: BLAST, duration: 600, easing: 'ease-out', fill: 'both' }));
+    for (let k = 0; k < 18; k++) {
+      const side = k % 2 ? 1 : -1;
+      puff(px + side * (pw * 0.3 + Math.random() * pw * 0.2), py - 4, 7 + Math.random() * 9, side * (30 + Math.random() * 70), -8 - Math.random() * 46,
+        BLAST + k * 14, 900 + Math.random() * 300, k % 3 ? '#e9eef1' : '#ffd9a8', 4);
+    }
+    for (let k = 0; k < 22; k++) {
+      const a = -Math.PI * (0.08 + Math.random() * 0.84), d = 40 + Math.random() * 80;
+      const sp = svgEl('circle', { cx: px, cy: py - 4, r: 1.4 + Math.random() * 1.8, fill: k % 3 ? '#ffcf6a' : '#ffffff', opacity: 0 }, front);
+      keep(sp.animate([{ opacity: 1, transform: 'translate(0px, 0px)' }, { opacity: 0, transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d + 30).toFixed(1)}px)` }],
+        { delay: BLAST + Math.random() * 60, duration: 520 + Math.random() * 260, easing: 'cubic-bezier(.2,.7,.5,1)', fill: 'forwards' }));
+    }
+    const glow = svgEl('rect', { x: -40, y: -40, width: sr.width + 80, height: sr.height + 80, fill: '#ff9a3c', opacity: 0 }, fl);
+    keep(glow.animate([{ opacity: 0 }, { opacity: 0.32, offset: 0.12 }, { opacity: 0 }], { delay: BLAST, duration: 600, easing: 'ease-out', fill: 'both' }));
+
+    // the apparatus wait at their stations, already performing (Axel: "have the routine as it passes a bit more
+    // animated"). Each idle loop carries its station's position in its keyframes, so nothing depends on a parent's
+    // transform; the trail pauses a loop where it stands and takes over when the part arrives.
     const st = gvRelay.stations, team = GV_TEAM;
     const appear = (node, delay) => keep(node.animate([{ opacity: 0 }, { opacity: 1 }], { delay, duration: 400, easing: 'ease-out', fill: 'both' }));
-    // rope: a hook in the air and the rope hanging from it
-    st.rope = svgEl('g', { opacity: 0 }, back);
-    svgEl('circle', { cx: geo.anchor.x, cy: geo.anchor.y, r: 3.5, fill: 'none', stroke: '#f4f4f4', 'stroke-width': 1.6 }, st.rope);
-    st.ropeLine = svgEl('path', { d: `M${geo.anchor.x} ${geo.anchor.y} Q${geo.anchor.x + 6} ${geo.anchor.y + geo.r / 2} ${geo.anchor.x} ${geo.anchor.y + geo.r}`,
-      fill: 'none', stroke: team[0].glow, 'stroke-width': 2.6, 'stroke-linecap': 'round' }, st.rope);
-    st.ropeHandle = svgEl('rect', { x: geo.anchor.x - 2, y: geo.anchor.y + geo.r - 2, width: 4, height: 9, rx: 1.5, fill: '#f4f4f4' }, st.rope);
+    const at = (x, y, rest = '') => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${rest ? ' ' + rest : ''}`;
+    // rope: a hook in the air and the rope hanging from it, swinging
+    const ax = geo.anchor.x, ay = geo.anchor.y;
+    st.rope = svgEl('g', { opacity: 0, fill: 'none' }, back);
+    svgEl('circle', { cx: ax, cy: ay, r: 3.5, stroke: '#f4f4f4', 'stroke-width': 1.6 }, st.rope);
+    st.ropeSwing = svgEl('g', {}, st.rope);
+    st.ropeLine = svgEl('path', { d: `M${ax} ${ay} Q${ax + 6} ${ay + geo.r / 2} ${ax} ${ay + geo.r}`,
+      stroke: team[0].glow, 'stroke-width': 2.6, 'stroke-linecap': 'round' }, st.ropeSwing);
+    st.ropeHandle = svgEl('rect', { x: ax - 2, y: ay + geo.r - 2, width: 4, height: 9, rx: 1.5, fill: '#f4f4f4' }, st.ropeSwing);
+    const pivot = a => `translate(${ax.toFixed(1)}px, ${ay.toFixed(1)}px) rotate(${a}deg) translate(${(-ax).toFixed(1)}px, ${(-ay).toFixed(1)}px)`;
+    idle.rope = st.ropeSwing.animate([{ transform: pivot(-18) }, { transform: pivot(18) }], { duration: 760, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
     appear(st.rope, 200);
-    // clubs: crossed, waiting to bat
-    st.clubs = svgEl('g', { transform: `translate(${geo.clubs.x + geo.dir * s * 0.6} ${geo.clubs.y - s * 0.4})`, opacity: 0 }, back);
-    st.clubsInner = gvApparatus('clubs', st.clubs, s, team[1]);
+    // clubs: juggled in place, tossed up and spun
+    st.clubs = svgEl('g', { opacity: 0 }, back);
+    st.clubsIdle = svgEl('g', {}, st.clubs);
+    st.clubsInner = gvApparatus('clubs', st.clubsIdle, s, team[1]);
+    idle.clubs = st.clubsIdle.animate([{ transform: at(clubsAt.x, clubsAt.y, 'rotate(0deg)'), easing: 'cubic-bezier(.2,.6,.4,1)' },
+      { transform: at(clubsAt.x, clubsAt.y - s * 1.5, 'rotate(180deg)'), offset: 0.5, easing: 'cubic-bezier(.6,0,.8,.4)' },
+      { transform: at(clubsAt.x, clubsAt.y, 'rotate(360deg)') }], { duration: 640, iterations: Infinity });
     appear(st.clubs, 350);
-    // hoop: standing edge-on to the flight, its far half behind the part and its near half in front
-    st.hoopBack = svgEl('g', { transform: `translate(${geo.hoop.x} ${geo.hoop.y})`, opacity: 0 }, back);
-    st.hoopFront = svgEl('g', { transform: `translate(${geo.hoop.x} ${geo.hoop.y})`, opacity: 0 }, front);
-    const hr = geo.hr;
-    svgEl('path', { d: `M0 ${-hr} A${hr * 0.45} ${hr} 0 0 0 0 ${hr}`, fill: 'none', stroke: team[2].glow, 'stroke-width': s * 0.28 }, st.hoopBack);
-    svgEl('path', { d: `M0 ${-hr} A${hr * 0.45} ${hr} 0 0 1 0 ${hr}`, fill: 'none', stroke: team[2].glow, 'stroke-width': s * 0.28 }, st.hoopFront);
+    // hoop: standing edge-on to the flight, its far half behind the part and its near half in front; it rocks and
+    // a band of light runs round it as if it were spinning
+    const hr = geo.hr, hx = geo.hoop.x, hy = geo.hoop.y;
+    st.hoopBack = svgEl('g', { opacity: 0, fill: 'none' }, back);
+    st.hoopFront = svgEl('g', { opacity: 0, fill: 'none' }, front);
+    [[st.hoopBack, 0], [st.hoopFront, 1]].forEach(([g, sweep]) => {
+      const d = `M0 ${-hr} A${hr * 0.45} ${hr} 0 0 ${sweep} 0 ${hr}`;
+      svgEl('path', { d, stroke: team[2].glow, 'stroke-width': s * 0.28 }, g);
+      const band = svgEl('path', { d, stroke: '#ffffff', 'stroke-width': s * 0.1, 'stroke-dasharray': `${(hr * 0.35).toFixed(1)} ${(hr * 0.55).toFixed(1)}` }, g);
+      band.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -hr * 1.8 * (sweep ? 1 : -1) }], { duration: 520, iterations: Infinity, easing: 'linear' });
+      idle['hoop' + sweep] = g.animate([{ transform: at(hx, hy, 'rotate(-9deg)') }, { transform: at(hx, hy, 'rotate(9deg)') }],
+        { duration: 700, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+    });
     appear(st.hoopBack, 500); appear(st.hoopFront, 500);
-    // ball: on the floor
-    st.ball = svgEl('g', { transform: `translate(${geo.ball.x} ${geo.ballY})`, opacity: 0 }, back);
-    st.ballInner = gvApparatus('ball', st.ball, s * 1.2, team[3]);
+    // ball: bouncing on the floor, squashing a little each time it lands
+    const bs = s * 1.2, bR = geo.ballR, bx = geo.ball.x, by = geo.ballY;
+    st.ball = svgEl('g', { opacity: 0 }, back);
+    st.ballInner = gvApparatus('ball', st.ball, bs, team[3]);
+    idle.ball = st.ball.animate([
+      { transform: at(bx, by + bR * 0.18, 'scale(1.18, .82)'), easing: 'ease-out' },
+      { transform: at(bx, by, 'scale(.94, 1.06)'), offset: 0.12, easing: 'cubic-bezier(.2,.6,.4,1)' },
+      { transform: at(bx, by - s * 1.1, 'scale(1, 1)'), offset: 0.5, easing: 'cubic-bezier(.6,0,.8,.4)' },
+      { transform: at(bx, by, 'scale(.96, 1.04)'), offset: 0.94 },
+      { transform: at(bx, by + bR * 0.18, 'scale(1.18, .82)') }], { duration: 520, iterations: Infinity });
     appear(st.ball, 650);
-    // ribbon: the stick floats by the loop
-    st.ribbon = svgEl('g', { transform: `translate(${geo.lc.x + geo.dir * (geo.loopR + s)} ${geo.lc.y})`, opacity: 0 }, back);
-    gvApparatus('ribbon', st.ribbon, s, team[4]);
+    // ribbon: the stick sways by the loop and the ribbon ripples off it
+    const rx0 = geo.lc.x + geo.dir * (geo.loopR + s), ry0 = geo.lc.y;
+    st.ribbon = svgEl('g', { opacity: 0 }, back);
+    const ribbonIdle = svgEl('g', {}, st.ribbon);
+    gvApparatus('ribbon', ribbonIdle, s, team[4]);
+    let wave = `M${(s * 0.15).toFixed(1)} ${(-s * 0.1).toFixed(1)}`;
+    for (let k = 1; k <= 24; k++) wave += ` L${(s * 0.15 + Math.sin(k * 0.9) * s * 0.35).toFixed(1)} ${(-s * 0.1 - k * s * 0.15).toFixed(1)}`;
+    const ripple = svgEl('path', { d: wave, fill: 'none', stroke: team[4].glow, 'stroke-width': s * 0.13, 'stroke-linecap': 'round', 'stroke-dasharray': `${(s * 0.9).toFixed(1)} ${(s * 0.35).toFixed(1)}` }, ribbonIdle);
+    ripple.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -s * 2.5 }], { duration: 420, iterations: Infinity, easing: 'linear' });
+    idle.ribbon = ribbonIdle.animate([{ transform: at(rx0, ry0, 'rotate(-22deg)') }, { transform: at(rx0, ry0, 'rotate(26deg)') }],
+      { duration: 480, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
     appear(st.ribbon, 800);
-    await new Promise(r => setTimeout(r, 1300));
+    await new Promise(r => setTimeout(r, BLAST + 50));
   }
   function gvRelayRoute({ start, slot, stage }) {
     if (!start || !slot) return [];
@@ -1924,7 +2033,7 @@
     const flame = svgEl('path', { fill: '#ffb347', opacity: 0 }, fx);
     const core = svgEl('path', { fill: '#fff4cf', opacity: 0 }, fx);
     const gems = svgEl('g', {}, fx);
-    const ribbon = svgEl('path', { stroke: GV_TEAM[4].glow, 'stroke-width': 4, opacity: 0 }, fx);
+    const ribbon = svgEl('path', { stroke: GV_TEAM[4].glow, 'stroke-width': 5, opacity: 0 }, fx);
     const fired = {}, history = [];
     let idx = 0, travelled = 0, gemNo = 0, raf = 0, alive = true;
     const burst = (x, y, colour, n, spread) => {
@@ -1935,33 +2044,127 @@
           { duration: 380 + Math.random() * 240, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).finished.then(() => sp.remove(), () => sp.remove());
       }
     };
-    const act = name => {
+    const idle = relay && relay.idle ? relay.idle : {};
+    const pauseIdle = name => { const a = idle[name]; if (a && a.playState === 'running') a.pause(); };
+    const flareOn = name => {
+      const f = relay && relay.flares && relay.flares[name];
+      if (f) f.animate([{ opacity: 0 }, { opacity: 1, offset: 0.14 }, { opacity: 0.5, offset: 0.45 }, { opacity: 0 }], { duration: 1100, easing: 'ease-out', fill: 'forwards' });
+    };
+    const ringAt = (x, y, colour, r0, r1, dur, delay = 0, width = 3) => {
+      const c = svgEl('circle', { cx: x, cy: y, r: r0, stroke: colour, 'stroke-width': width, opacity: 0 }, fx);
+      c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center';
+      c.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${(r1 / r0).toFixed(2)})`, opacity: 0 }], { delay, duration: dur, easing: 'ease-out', fill: 'forwards' })
+        .finished.then(() => c.remove(), () => c.remove());
+    };
+    const star = (x, y, size, colour, delay = 0) => {
+      const k = size, q = size * 0.18;
+      const c = svgEl('path', { d: `M${x} ${y - k} L${x + q} ${y - q} L${x + k} ${y} L${x + q} ${y + q} L${x} ${y + k} L${x - q} ${y + q} L${x - k} ${y} L${x - q} ${y - q} Z`, fill: colour, opacity: 0 }, fx);
+      c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center';
+      c.animate([{ transform: 'scale(.2) rotate(0deg)', opacity: 1 }, { transform: 'scale(1.5) rotate(20deg)', opacity: 1, offset: 0.3 }, { transform: 'scale(.4) rotate(45deg)', opacity: 0 }],
+        { delay, duration: 360, easing: 'ease-out', fill: 'forwards' }).finished.then(() => c.remove(), () => c.remove());
+    };
+    // the apparatus go all out (Axel's pick) and each station flares in its member's colour as the part passes
+    const act = (name, p) => {
       if (fired[name] || !geo) return;
       fired[name] = true;
-      const s = geo.s;
-      if (name === 'clubs' && st.clubsInner) {
+      const s = geo.s, d = geo.dir;
+      if (name === 'rope') {
+        // the rope catches the part: it stops swinging on its own and grabs on with a flash
+        if (idle.rope) idle.rope.cancel();
+        flareOn('rope');
+        if (p) { burst(p.x, p.y, GV_TEAM[0].glow, 10, s * 1.8); ringAt(p.x, p.y, GV_TEAM[0].glow, s * 0.4, s * 2.4, 420); }
+      } else if (name === 'ropeOff' && st.rope) {
+        // the rope lets go and cracks like a whip: it lashes out ahead in three quick shapes and snaps at the tip
+        const a = geo.anchor, r = geo.r;
+        if (st.ropeSwing) st.ropeSwing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 60, fill: 'forwards' });
+        const shapes = [
+          `M${a.x} ${a.y} Q${a.x + d * r * 0.3} ${a.y + r * 1.05} ${a.x + d * r * 0.95} ${a.y + r * 0.55}`,
+          `M${a.x} ${a.y} C${a.x + d * r * 0.25} ${a.y + r * 0.7} ${a.x + d * r * 0.8} ${a.y - r * 0.2} ${a.x + d * r * 1.25} ${a.y + r * 0.3}`,
+          `M${a.x} ${a.y} C${a.x + d * r * 0.5} ${a.y + r * 0.25} ${a.x + d * r * 1.0} ${a.y - r * 0.05} ${a.x + d * r * 1.45} ${a.y + r * 0.05}`];
+        shapes.forEach((dd, k) => {
+          const w = svgEl('path', { d: dd, fill: 'none', stroke: GV_TEAM[0].glow, 'stroke-width': 2.8, 'stroke-linecap': 'round', opacity: 0 }, st.rope);
+          w.animate(k < 2 ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }],
+            { delay: k * 70, duration: k < 2 ? 70 : 520, fill: k < 2 ? 'none' : 'forwards' });
+        });
+        const tip = { x: a.x + d * r * 1.45, y: a.y + r * 0.05 };
+        star(tip.x, tip.y, s * 1.3, '#ffffff', 150);
+        ringAt(tip.x, tip.y, '#ffffff', s * 0.3, s * 2.6, 380, 150, 2.4);
+        ringAt(tip.x, tip.y, GV_TEAM[0].glow, s * 0.3, s * 3.6, 520, 190, 2);
+        setTimeout(() => { if (alive) burst(tip.x, tip.y, GV_TEAM[0].glow, 14, s * 2.6); }, 150);
+        st.rope.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 520, duration: 400, fill: 'forwards' });
+      } else if (name === 'clubs' && st.clubsInner) {
+        // the clubs bat it on and spin like mad, throwing arcs of light round themselves
+        pauseIdle('clubs');
+        flareOn('clubs');
+        const c = relay.clubsAt || geo.clubs;
         st.clubsInner.style.transformBox = 'fill-box'; st.clubsInner.style.transformOrigin = 'center';
-        st.clubsInner.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${-geo.dir * 70}deg)`, offset: 0.25 }, { transform: `rotate(${geo.dir * 380}deg)` }],
-          { duration: 600, easing: 'cubic-bezier(.3,.8,.4,1)', fill: 'forwards' });
-        burst(geo.clubs.x, geo.clubs.y, GV_TEAM[1].glow, 10, s * 2.2);
-        if (st.clubs) st.clubs.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900, fill: 'forwards' });
+        st.clubsInner.animate([{ transform: 'rotate(0deg) scale(1)' }, { transform: `rotate(${-d * 80}deg) scale(1.3)`, offset: 0.14 },
+          { transform: `rotate(${d * 1500}deg) scale(1.1)` }], { duration: 1050, easing: 'cubic-bezier(.2,.8,.35,1)', fill: 'forwards' });
+        [1.3, 1.75].forEach((k, i) => {
+          const arc = svgEl('circle', { cx: c.x, cy: c.y, r: s * k, stroke: i ? '#ffffff' : GV_TEAM[1].glow, 'stroke-width': s * 0.16, 'stroke-dasharray': `${(s * 2.2).toFixed(1)} ${(s * 5).toFixed(1)}`, opacity: 0 }, fx);
+          arc.style.transformBox = 'fill-box'; arc.style.transformOrigin = 'center';
+          arc.animate([{ transform: 'rotate(0deg)', opacity: 1 }, { transform: `rotate(${d * (720 + i * 180)}deg)`, opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.6,.5,1)', fill: 'both' })
+            .finished.then(() => arc.remove(), () => arc.remove());
+        });
+        burst(geo.clubs.x, geo.clubs.y, GV_TEAM[1].glow, 18, s * 2.8);
+        star(geo.clubs.x, geo.clubs.y, s * 1.1, '#ffffff');
+        if (st.clubs) st.clubs.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1150, fill: 'forwards' });
       } else if (name === 'hoop' && st.hoopFront) {
-        burst(geo.hoop.x, geo.hoop.y, GV_TEAM[2].glow, 12, s * 2.4);
-        for (const h of [st.hoopFront, st.hoopBack]) h.animate([{ opacity: 1, filter: 'brightness(2.2)' }, { opacity: 1, filter: 'brightness(1)', offset: 0.4 }, { opacity: 0, filter: 'brightness(1)' }],
-          { duration: 800, fill: 'forwards' });
-      } else if (name === 'ball' && st.ballInner) {
-        st.ballInner.style.transformBox = 'fill-box'; st.ballInner.style.transformOrigin = '50% 100%';
-        st.ballInner.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(1.35, .62)', offset: 0.2 }, { transform: 'scale(.9, 1.1)', offset: 0.45 }, { transform: 'scale(1, 1)' }],
-          { duration: 420, easing: 'ease-out', fill: 'forwards' });
-        burst(geo.ball.x, geo.ballY - geo.ballR, GV_TEAM[3].glow, 10, s * 2);
-        if (st.ball) st.ball.animate([{ opacity: 1, transform: `translate(${geo.ball.x}px, ${geo.ballY}px)` },
-          { opacity: 1, transform: `translate(${geo.ball.x - geo.dir * s * 2.5}px, ${geo.ballY - s * 3}px)`, offset: 0.4 },
-          { opacity: 0, transform: `translate(${geo.ball.x - geo.dir * s * 5}px, ${geo.ballY}px)` }], { delay: 200, duration: 900, easing: 'ease-out', fill: 'forwards' });
+        // the hoop flares, grows and flips over and over as the part goes through, then spins away to nothing
+        pauseIdle('hoop0'); pauseIdle('hoop1');
+        flareOn('hoop');
+        const hx = geo.hoop.x, hy = geo.hoop.y, T = sc => `translate(${hx.toFixed(1)}px, ${hy.toFixed(1)}px) ${sc}`;
+        for (const h of [st.hoopFront, st.hoopBack]) {
+          h.animate([{ transform: T('scale(1, 1)') }, { transform: T('scale(1.35, 1.35)'), offset: 0.15 }, { transform: T('scale(-1.3, 1.3)'), offset: 0.33 },
+            { transform: T('scale(1.3, 1.3)'), offset: 0.5 }, { transform: T('scale(-1.2, 1.2)'), offset: 0.66 }, { transform: T('scale(1.1, 1.1)'), offset: 0.8 },
+            { transform: T('scale(-.4, .4)') }], { duration: 1000, easing: 'ease-in-out', fill: 'forwards' });
+          h.animate([{ opacity: 1, filter: 'brightness(2.4)' }, { opacity: 1, filter: 'brightness(1.3)', offset: 0.35 }, { opacity: 1, offset: 0.8 }, { opacity: 0, filter: 'brightness(1)' }],
+            { duration: 1000, fill: 'forwards' });
+        }
+        ringAt(hx, hy, GV_TEAM[2].glow, geo.hr * 0.8, geo.hr * 3, 600);
+        ringAt(hx, hy, '#ffffff', geo.hr * 0.6, geo.hr * 2.2, 460, 60, 2);
+        burst(hx, hy, GV_TEAM[2].glow, 18, s * 3);
+      } else if (name === 'ball' && st.ball) {
+        // the part smashes the ball into the floor: a big squash, a ring of dust, cracks of light on the floor, and
+        // the ball rebounds high and away
+        pauseIdle('ball');
+        flareOn('ball');
+        const bx = geo.ball.x, by = geo.ballY, bR = geo.ballR, floor = by + bR, A = (x, y, r) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${r}`;
+        st.ball.animate([{ transform: A(bx, by, 'scale(1, 1) rotate(0deg)') }, { transform: A(bx, by + bR * 0.55, 'scale(1.65, .45) rotate(0deg)'), offset: 0.1 },
+          { transform: A(bx, by - bR * 0.1, 'scale(.82, 1.25) rotate(0deg)'), offset: 0.2 },
+          { transform: A(bx - d * s * 3, by - s * 6.5, `scale(1, 1) rotate(${-d * 260}deg)`), offset: 0.55 },
+          { transform: A(bx - d * s * 6, by - s * 0.5, `scale(1, 1) rotate(${-d * 480}deg)`), opacity: 1, offset: 0.85 },
+          { transform: A(bx - d * s * 7, by - s * 1.5, `scale(1, 1) rotate(${-d * 540}deg)`), opacity: 0 }],
+          { duration: 1300, easing: 'linear', fill: 'forwards' });
+        const ring = svgEl('ellipse', { cx: bx, cy: floor, rx: bR * 1.2, ry: bR * 0.3, stroke: '#e9dcc0', 'stroke-width': 3, opacity: 0 }, fx);
+        ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+        ring.animate([{ transform: 'scale(.6)', opacity: 0.95 }, { transform: 'scale(5, 3.6)', opacity: 0 }], { duration: 700, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'both' })
+          .finished.then(() => ring.remove(), () => ring.remove());
+        for (let k = 0; k < 12; k++) {
+          const side = k % 2 ? 1 : -1, dust = svgEl('circle', { cx: bx + side * bR * 0.6, cy: floor - 2, r: 3 + Math.random() * 5, fill: '#d8ccb2', opacity: 0 }, fx);
+          dust.style.filter = 'blur(2.5px)';
+          dust.animate([{ opacity: 0.85, transform: 'translate(0px, 0px) scale(.6)' }, { opacity: 0, transform: `translate(${(side * (14 + Math.random() * 40)).toFixed(0)}px, ${(-4 - Math.random() * 16).toFixed(0)}px) scale(2.2)` }],
+            { delay: Math.random() * 60, duration: 700 + Math.random() * 300, easing: 'ease-out', fill: 'forwards' }).finished.then(() => dust.remove(), () => dust.remove());
+        }
+        for (let k = 0; k < 5; k++) {
+          const a = Math.PI * (0.1 + k * 0.2), len = s * (1.6 + Math.random() * 1.6);
+          const crack = svgEl('path', { d: `M${bx} ${floor} l${(Math.cos(a) * len * 0.5).toFixed(1)} ${(Math.sin(a) * len * 0.08).toFixed(1)} l${(Math.cos(a) * len * 0.5).toFixed(1)} ${(Math.sin(a) * len * 0.1 + 2).toFixed(1)}`,
+            stroke: GV_TEAM[3].glow, 'stroke-width': 2, opacity: 0 }, fx);
+          crack.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 600, fill: 'both' }).finished.then(() => crack.remove(), () => crack.remove());
+        }
+        burst(bx, floor - bR, GV_TEAM[3].glow, 14, s * 2.6);
       } else if (name === 'ribbon') {
+        // the ribbon takes over: a wide streamer whipping round the part through the loop
+        pauseIdle('ribbon');
+        flareOn('ribbon');
         if (st.ribbon) st.ribbon.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
         ribbon.animate([{ opacity: 0 }, { opacity: 0.95 }], { duration: 200, fill: 'forwards' });
-      } else if (name === 'ropeOff' && st.rope) {
-        st.rope.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' });
+        ringAt(geo.lc.x, geo.lc.y, GV_TEAM[4].glow, geo.loopR * 0.6, geo.loopR * 2.4, 700);
+      } else if (name === 'ribbonCrack' && p) {
+        // and snaps it towards the slot with a crack
+        star(p.x, p.y, s * 1.2, '#ffffff');
+        ringAt(p.x, p.y, GV_TEAM[4].glow, s * 0.4, s * 3.2, 480);
+        burst(p.x, p.y, GV_TEAM[4].glow, 12, s * 2.4);
       }
     };
     (function frame(now) {
@@ -1982,23 +2185,31 @@
         // the jet: a flame under the part while it climbs out of the bench
         const jet = idx <= M.launch + 1 && mv > 0.2;
         if (jet) {
-          const w = r.width * 0.18, len = 26 + Math.random() * 18, by = p.y + r.height * 0.4;
+          const w = r.width * 0.28, len = 46 + Math.random() * 34, by = p.y + r.height * 0.4;
           flame.setAttribute('d', `M${(p.x - w).toFixed(1)} ${by.toFixed(1)} Q${p.x.toFixed(1)} ${(by + len * 1.2).toFixed(1)} ${(p.x + w).toFixed(1)} ${by.toFixed(1)} Z`);
           core.setAttribute('d', `M${(p.x - w * 0.5).toFixed(1)} ${by.toFixed(1)} Q${p.x.toFixed(1)} ${(by + len * 0.6).toFixed(1)} ${(p.x + w * 0.5).toFixed(1)} ${by.toFixed(1)} Z`);
           flame.setAttribute('opacity', '0.95'); core.setAttribute('opacity', '1');
-          if (Math.random() < 0.5) burst(p.x + (Math.random() - 0.5) * w, by + len, '#ffcf8a', 1, 14);
+          if (Math.random() < 0.8) burst(p.x + (Math.random() - 0.5) * w, by + len, '#ffcf8a', 2, 20);
+          if (Math.random() < 0.5) {
+            const smoke = svgEl('circle', { cx: p.x + (Math.random() - 0.5) * w * 2, cy: by + len * 0.8, r: 5 + Math.random() * 6, fill: '#cfd6da', opacity: 0 }, fx);
+            smoke.style.filter = 'blur(3px)';
+            smoke.animate([{ opacity: 0.6, transform: 'scale(.6)' }, { opacity: 0, transform: `translate(${((Math.random() - 0.5) * 30).toFixed(0)}px, 18px) scale(2)` }],
+              { duration: 700, easing: 'ease-out', fill: 'both' }).finished.then(() => smoke.remove(), () => smoke.remove());
+          }
         } else { flame.setAttribute('opacity', '0'); core.setAttribute('opacity', '0'); }
         // the rope holds the part through the swing, then lets go
         if (st.ropeLine) {
           if (idx >= M.swing0 - 1 && idx <= M.swing1) {
             st.ropeLine.setAttribute('d', `M${geo.anchor.x.toFixed(1)} ${geo.anchor.y.toFixed(1)} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+            act('rope', p);
             st.ropeHandle.setAttribute('x', (p.x - 2).toFixed(1)); st.ropeHandle.setAttribute('y', (p.y - 4).toFixed(1));
-          } else if (idx > M.swing1) act('ropeOff');
+          } else if (idx > M.swing1) act('ropeOff', p);
         }
-        if (idx >= M.clubs - 1) act('clubs');
-        if (idx >= M.hoop) act('hoop');
-        if (idx >= M.ball) act('ball');
-        if (idx >= M.ball + 1) act('ribbon');
+        if (idx >= M.clubs - 1) act('clubs', p);
+        if (idx >= M.hoop) act('hoop', p);
+        if (idx >= M.ball) act('ball', p);
+        if (idx >= M.ball + 1) act('ribbon', p);
+        if (idx >= M.loop1) act('ribbonCrack', p);
       }
       // the gem trail: a thin band of the five gem colours, and a faceted gem dropped every so often
       if (history.length > 2) {
@@ -2019,7 +2230,7 @@
           for (let k = 0; k < h.length; k++) {
             const a = h[Math.max(0, k - 1)], b = h[Math.min(h.length - 1, k + 1)];
             const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, age = (h.length - 1 - k) / (h.length - 1);
-            const off = Math.sin(t * 13 + k * 0.6) * (4 + age * 16);
+            const off = Math.sin(t * 15 + k * 0.7) * (6 + age * 26);
             d += (k ? ' L' : 'M') + (h[k].x - dy / len * off).toFixed(1) + ' ' + (h[k].y + dx / len * off).toFixed(1);
           }
           ribbon.setAttribute('d', d);
@@ -2090,7 +2301,7 @@
     const w = Math.max(bbox.width * 0.75, 70);
     const sz = 16, R0 = T.routine, D = T.run;
     const runOpts = extra => Object.assign({ delay: R0, duration: D, fill: 'both' }, extra || {});
-    const placed = (kind, m, scale) => { const g = svgEl('g', {}, front); gvApparatus(kind, g, sz * (scale || 1), m); return g; };
+    const placed = (kind, m, scale, parent) => { const g = svgEl('g', {}, parent || front); gvApparatus(kind, g, sz * (scale || 1), m); return g; };
     // rope: turns over and under the robot, held at both sides; ends held up over the head in a V
     const ropeG = svgEl('g', {}, front);
     const rL = cx - w - 26, rR = cx + w + 26, rY = (headY + footY) / 2, span = (footY - headY) / 2 + 30;
@@ -2106,8 +2317,10 @@
     ropeFrames[ropeFrames.length - 1] = { transform: 'scale(1, 0.85)', opacity: 1, offset: 1 };
     ropeFrames[0].opacity = 0;
     keep(ropeG.animate(ropeFrames, runOpts({ easing: 'linear' })));
+    // what the robot wears (the hoop round its hips, the ribbon round its body) jumps with it
+    const jumper = svgEl('g', {}, front);
     // hoop: spins down the legs and back up to the hip
-    const hoopG = svgEl('g', {}, front);
+    const hoopG = svgEl('g', {}, jumper);
     svgEl('ellipse', { cx: 0, cy: 0, rx: w * 0.95, ry: 10, stroke: GV_TEAM[2].glow, 'stroke-width': 4.5 }, hoopG);
     svgEl('ellipse', { cx: 0, cy: 0, rx: w * 0.95, ry: 10, stroke: '#ffffff', 'stroke-width': 1.4, 'stroke-dasharray': '10 14' }, hoopG);
     const hoopFrames = [];
@@ -2142,11 +2355,43 @@
       const u = k / 80, y = footY - (footY - headY) * u, a = u * Math.PI * 9, rx = w * (1.15 - u * 0.4);
       spiral += (k ? ' L' : 'M') + (cx + Math.cos(a) * rx).toFixed(1) + ' ' + (y + Math.sin(a) * 9).toFixed(1);
     }
-    const rib = svgEl('path', { d: spiral, stroke: GV_TEAM[4].glow, 'stroke-width': 4, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '0.35 1', 'stroke-dashoffset': 0.35 }, front);
+    const rib = svgEl('path', { d: spiral, stroke: GV_TEAM[4].glow, 'stroke-width': 4, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '0.35 1', 'stroke-dashoffset': 0.35 }, jumper);
     keep(rib.animate([{ strokeDashoffset: 0.35, opacity: 0 }, { strokeDashoffset: 0.3, opacity: 1, offset: 0.05 }, { strokeDashoffset: -0.62, opacity: 1 }], runOpts({ easing: 'ease-in-out' })));
-    const stick = placed('ribbon', GV_TEAM[4], 0.9);
+    const stick = placed('ribbon', GV_TEAM[4], 0.9, jumper);
     keep(stick.animate([{ transform: `translate(${cx + w + 30}px, ${footY}px)`, opacity: 0 }, { transform: `translate(${cx + w + 30}px, ${footY - 20}px)`, opacity: 1, offset: 0.08 },
       { transform: `translate(${cx + w + 24}px, ${headY + 110}px) rotate(20deg)`, opacity: 1 }], runOpts({ easing: 'ease-in-out' })));
+
+    // the stuck landing (Axel's pick): the robot crouches, jumps the rope on its last pass under its feet and comes
+    // down planted, squashing on the landing, with a ring of dust and a flash on the floor; then the freeze
+    const tJump = R0 + D * 5 / 6, J0 = tJump - 480, JD = 900;
+    const jumpH = Math.min(84, (footY - headY) * 0.2), at = t => +((t - J0) / JD).toFixed(4);
+    const jumpFrames = (withSquash) => [
+      { transform: `translate(0px, 0px)${withSquash ? ' scale(1, 1)' : ''}`, offset: 0, easing: 'ease-in-out' },
+      { transform: `translate(0px, 0px)${withSquash ? ' scale(1.05, .88)' : ''}`, offset: at(tJump - 290), easing: 'ease-out' },
+      { transform: `translate(0px, ${(-jumpH * 0.3).toFixed(1)}px)${withSquash ? ' scale(.95, 1.08)' : ''}`, offset: at(tJump - 190), easing: 'cubic-bezier(.2,.7,.4,1)' },
+      { transform: `translate(0px, ${(-jumpH).toFixed(1)}px)${withSquash ? ' scale(1, 1)' : ''}`, offset: at(tJump), easing: 'cubic-bezier(.6,0,.85,.45)' },
+      { transform: `translate(0px, 0px)${withSquash ? ' scale(1.08, .86)' : ''}`, offset: at(tJump + 220), easing: 'ease-out' },
+      { transform: `translate(0px, 0px)${withSquash ? ' scale(.98, 1.03)' : ''}`, offset: at(tJump + 330), easing: 'ease-in-out' },
+      { transform: `translate(0px, 0px)${withSquash ? ' scale(1, 1)' : ''}`, offset: 1 }];
+    const body = (robot.children ? Array.from(robot.children) : []).filter(n => n.getAttribute && n.getAttribute('data-part-number'));
+    body.forEach(part => {
+      part.style.transformBox = 'view-box'; part.style.transformOrigin = `${cx}px ${footY}px`;
+      keep(part.animate(jumpFrames(true), { delay: J0, duration: JD, fill: 'none' }));
+    });
+    keep(jumper.animate(jumpFrames(false), { delay: J0, duration: JD, fill: 'none' }));
+    const tLand = tJump + 220;
+    const dustRing = svgEl('ellipse', { cx, cy: footY + 4, rx: w * 0.55, ry: 6, stroke: '#eadfc6', 'stroke-width': 3, opacity: 0 }, front);
+    dustRing.style.transformBox = 'fill-box'; dustRing.style.transformOrigin = 'center';
+    keep(dustRing.animate([{ opacity: 0.95, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(3, 2.2)' }], { delay: tLand, duration: 700, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' }));
+    const thud = svgEl('ellipse', { cx, cy: footY + 4, rx: w * 0.8, ry: 9, fill: GV_AQUA, opacity: 0 }, front);
+    thud.style.filter = 'blur(5px)';
+    keep(thud.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.1 }, { opacity: 0 }], { delay: tLand, duration: 600, easing: 'ease-out', fill: 'both' }));
+    for (let k = 0; k < 14; k++) {
+      const side = k % 2 ? 1 : -1, dust = svgEl('circle', { cx: cx + side * w * (0.2 + Math.random() * 0.35), cy: footY, r: 4 + Math.random() * 6, fill: '#d8ccb2', opacity: 0 }, front);
+      dust.style.filter = 'blur(3px)';
+      keep(dust.animate([{ opacity: 0.85, transform: 'translate(0px, 0px) scale(.5)' }, { opacity: 0, transform: `translate(${(side * (24 + Math.random() * 60)).toFixed(0)}px, ${(-6 - Math.random() * 22).toFixed(0)}px) scale(2.2)` }],
+        { delay: tLand + Math.random() * 60, duration: 750 + Math.random() * 300, easing: 'ease-out', fill: 'forwards' }));
+    }
 
     // the freeze: a white flash, everything holds the pose, the spotlights swing in
     const flash = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#ffffff' }, room);
