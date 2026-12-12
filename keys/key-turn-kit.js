@@ -63,7 +63,7 @@
   // Season files, fetched on demand so a visit downloads only the seasons it shows. A season with a theme file is
   // listed here; any other season plays the generic key animation. A new season's file is added to this list.
   const SEASONS = ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman',
-    'turboranger', 'fiveman', 'jetman'];
+    'turboranger', 'fiveman', 'jetman', 'zyuranger'];
   // keys/seasons/ beside this file, wherever the page that loads it sits.
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const loading = {};
