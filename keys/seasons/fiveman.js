@@ -702,10 +702,10 @@
   // bay turns into a classroom (a board with the lesson chalked on it, a clock, desks in the team's colours) and dotted
   // outlines with arrows show where they go; out on the page a giant globe spins and five rings in the team's colours
   // wrap round the Earth; the shells slide home, the folio closes over the bay with a thump and a puff of chalk dust,
-  // then opens on the shoulders fitted; a gold shine runs over them and a giant gold-star stamp slams down: full marks.
+  // and stays shut while a giant gold-star stamp slams down: full marks; the closed book fades out with the rest.
   const FML = { pop: 0, popMs: 420, room: 200, roomMs: 1000, write: 900, guide: 1800, globe: 2300, globeMs: 1000, rings: 3400,
     ringGaps: [0, 260, 480, 760, 980], ringMs: 700, home: 5300, homeMs: 600, bookIn: 5500, close: 6000, closeMs: 650, swap: 6750,
-    open: 7700, openMs: 750, shine: 8400, stamp: 9000, stampMs: 420, lift: 9900, fadeOut: 11500, end: 12500 };
+    stamp: 7700, stampMs: 420, lift: 8800, fadeOut: 11500, end: 12500 };
   const FM_SHELL = [[110, 118], [146, 114], [150, 126], [146, 162], [114, 166], [106, 144]];
   const fmShellD = side => 'M' + FM_SHELL.map(([x, y]) => `${side < 0 ? x : 400 - x} ${y}`).join(' L') + ' Z';
   // the biggest clear stretch of the window beside a box (left, right, above or below it): its middle and its size
@@ -859,17 +859,6 @@
     let revealTimer = 0;
     if (part) revealTimer = setTimeout(() => { part.style.visibility = ''; }, L.swap);
 
-    // the shine: gold runs over both shells once the book opens, and a few small stars glint off them
-    const shine = svgEl('g', {}, layer);
-    [-1, 1].forEach(side => {
-      const d = fmShellD(side), edge = svgEl('path', { d, fill: FM_GOLD, 'fill-opacity': 0.35, stroke: FM_GOLD, 'stroke-width': 3, 'stroke-linejoin': 'round', opacity: 0 }, shine);
-      keep(edge.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.6, offset: 0.6 }, { opacity: 0 }], { duration: 1100, delay: L.shine, easing: 'ease-out', fill: 'both' }));
-      [[side < 0 ? 118 : 282, 122], [side < 0 ? 144 : 256, 150]].forEach(([x, y], k) => {
-        const s = pin(svgEl('path', { d: fmStar(7, 0.3), fill: '#fff6d8', opacity: 0 }, shine));
-        keep(s.animate([{ transform: TF(x, y, 0.2), opacity: 0 }, { transform: TF(x, y, 1.3, 45), opacity: 1, offset: 0.4 }, { transform: TF(x, y, 0.3, 90), opacity: 0 }], { duration: 700, delay: L.shine + 250 + k * 220 + (side > 0 ? 120 : 0), easing: 'ease-out', fill: 'both' }));
-      });
-    });
-
     // the page: the board again round the bay, the giant globe beside it, the folio closing over the bay, and the stamp
     const m = robot.getScreenCTM ? robot.getScreenCTM() : null;
     const [vw, vh] = fmView();
@@ -899,7 +888,7 @@
       fmGlobe(pg.back, pg.defs, gx, gy, R, keep, L, o);
 
       // the folio: two covers hinged at the bay's sides lie open as pages, swing shut over the bay meeting in the
-      // middle (cover side up, the gold emblem whole), thump, then swing open again
+      // middle (cover side up, the gold emblem whole), thump, and stay shut, fading out with the classroom
       const book = svgEl('g', {}, front), H = br.height + 16, Wc = br.width / 2 + 6, by = br.top - 8;
       const ease = u => u * u, cross = Math.SQRT1_2;
       [1, -1].forEach(side => {
@@ -907,14 +896,12 @@
         const at = (t, ang, op = 1) => ({ transform: `translate(${px(hx)}px, ${px(by)}px) scale(${(side * Math.cos(ang)).toFixed(3)}, 1)`, opacity: op, offset: o(t) });
         const frames = [at(0, Math.PI, 0), at(L.bookIn, Math.PI, 0), at(L.close - 50, Math.PI, 1)];
         for (let k = 0; k <= 8; k++) frames.push(at(L.close + L.closeMs * k / 8, Math.PI * (1 - ease(k / 8))));
-        frames.push(at(L.open, 0));
-        for (let k = 1; k <= 8; k++) frames.push(at(L.open + L.openMs * k / 8, Math.PI * Math.sqrt(k / 8)));
-        frames.push(at(L.open + L.openMs + 250, Math.PI, 0), at(L.end, Math.PI, 0));
+        frames.push(at(L.fadeOut, 0), at(L.end, 0, 0));
         keep(flap.animate(frames, { duration: L.end, easing: 'linear', fill: 'both' }));
         // which side faces up turns over as the cover passes upright
-        const cIn = L.close + L.closeMs * cross, cOut = L.open + L.openMs * 0.25;
-        keep(cv.cover.animate([{ opacity: 0 }, { opacity: 0, offset: o(cIn) }, { opacity: 1, offset: o(cIn + 1) }, { opacity: 1, offset: o(cOut) }, { opacity: 0, offset: o(cOut + 1) }, { opacity: 0 }], { duration: L.end, fill: 'both' }));
-        keep(cv.page.animate([{ opacity: 1 }, { opacity: 1, offset: o(cIn) }, { opacity: 0, offset: o(cIn + 1) }, { opacity: 0, offset: o(cOut) }, { opacity: 1, offset: o(cOut + 1) }, { opacity: 1 }], { duration: L.end, fill: 'both' }));
+        const cIn = L.close + L.closeMs * cross;
+        keep(cv.cover.animate([{ opacity: 0 }, { opacity: 0, offset: o(cIn) }, { opacity: 1, offset: o(cIn + 1) }, { opacity: 1 }], { duration: L.end, fill: 'both' }));
+        keep(cv.page.animate([{ opacity: 1 }, { opacity: 1, offset: o(cIn) }, { opacity: 0, offset: o(cIn + 1) }, { opacity: 0 }], { duration: L.end, fill: 'both' }));
       });
       // the thump: a flash along the seam, a shake, and a puff of chalk dust out from under the covers
       const shut = L.close + L.closeMs, seam = svgEl('rect', { x: px(br.left + br.width / 2 - 3), y: px(by), width: 6, height: px(H), fill: FM_GOLD, opacity: 0 }, book);
