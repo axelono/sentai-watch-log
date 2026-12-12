@@ -138,15 +138,15 @@
   function jmWing(parent, L) {
     const g = svgEl('g', { 'stroke-linejoin': 'round' }, parent), sw = px(clamp(L * 0.006, 1, 3));
     for (let k = 8; k >= 0; k--) {
-      const a = -0.32 + k * 0.095, len = L * (1 - k * 0.055), w = L * (0.05 + k * 0.004);
+      const a = -0.52 + k * 0.09, len = L * (1 - k * 0.055), w = L * (0.05 + k * 0.004);
       svgEl('path', { d: jmFeatherD(L * 0.06, L * 0.01 * k, a, len, w), fill: k % 2 ? JM_RED : '#a84650', stroke: JM_SKY, 'stroke-width': sw }, g);
     }
     for (let k = 6; k >= 0; k--) {
-      const a = -0.26 + k * 0.1, len = L * (0.5 - k * 0.02), w = L * 0.055;
+      const a = -0.46 + k * 0.1, len = L * (0.5 - k * 0.02), w = L * 0.055;
       svgEl('path', { d: jmFeatherD(L * 0.02, L * 0.006 * k, a, len, w), fill: k % 2 ? '#b85862' : '#c9656e', stroke: '#e8c3c6', 'stroke-width': sw }, g);
     }
-    svgEl('path', { d: `M0 0 Q${px(L * 0.25)} ${px(-L * 0.12)} ${px(L * 0.5)} ${px(-L * 0.12)}`, fill: 'none', stroke: JM_DEEP, 'stroke-width': px(clamp(L * 0.03, 3, 12)), 'stroke-linecap': 'round' }, g);
-    svgEl('path', { d: `M0 0 Q${px(L * 0.25)} ${px(-L * 0.12)} ${px(L * 0.5)} ${px(-L * 0.12)}`, fill: 'none', stroke: JM_SKY, 'stroke-width': sw, 'stroke-linecap': 'round', opacity: 0.8 }, g);
+    svgEl('path', { d: `M0 0 Q${px(L * 0.2)} ${px(-L * 0.15)} ${px(L * 0.47)} ${px(-L * 0.25)}`, fill: 'none', stroke: JM_DEEP, 'stroke-width': px(clamp(L * 0.03, 3, 12)), 'stroke-linecap': 'round' }, g);
+    svgEl('path', { d: `M0 0 Q${px(L * 0.2)} ${px(-L * 0.15)} ${px(L * 0.47)} ${px(-L * 0.25)}`, fill: 'none', stroke: JM_SKY, 'stroke-width': sw, 'stroke-linecap': 'round', opacity: 0.8 }, g);
     return g;
   }
 
@@ -353,7 +353,7 @@
         spark.setAttribute('d', sd);
         keep(spark.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 0.8 }, { opacity: 0 }], { duration: 420, delay: C.rift + C.riftMs, iterations: 3, fill: 'none' }));
         const rT = (sx, op) => ({ transform: TF(rxp, ryp, sx, -8, 1), opacity: op });
-        keep(rift.animate([{ ...rT(0.03, 1), offset: 0 }, { ...rT(0.6, 1), offset: 0.35 }, { ...rT(0.45, 1), offset: 0.5 }, { ...rT(1, 1), offset: 1 }], { duration: C.riftMs, delay: C.rift, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+        keep(rift.animate([{ ...rT(0.03, 0), offset: 0 }, { ...rT(0.2, 1), offset: 0.1 }, { ...rT(0.6, 1), offset: 0.35 }, { ...rT(0.45, 1), offset: 0.5 }, { ...rT(1, 1), offset: 1 }], { duration: C.riftMs, delay: C.rift, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
         keep(rift.animate([rT(1, 1), { ...rT(1.06, 1), offset: 0.6 }, rT(1, 1)], { duration: C.close - C.rift - C.riftMs, delay: C.rift + C.riftMs, easing: 'ease-in-out' }));
         keep(rift.animate([rT(1, 1), { ...rT(0.6, 1), offset: 0.6 }, rT(0.01, 0)], { duration: C.closeMs, delay: C.close, easing: 'cubic-bezier(.7,0,1,.6)', fill: 'forwards' }));
         C.diveGaps.forEach((g, i) => {
@@ -810,7 +810,7 @@
       for (let k = 0; k < 38; k++) {
         const i = k % 5, f = pin(jmLooseFeather(fall, JM_TEAM[i], JM_EDGE[i], 9 * sc * (0.7 + rnd() * 0.6)));
         const x0 = rnd() * vw, y1 = vh * (0.55 + rnd() * 0.4), sway = 20 + rnd() * 40, t = L.feathers + rnd() * 1800, ms = 2600 + rnd() * 1400, rot = rnd() * 360, frames = [];
-        for (let n = 0; n <= 10; n++) { const u = n / 10, e = 1 - Math.pow(1 - u, 1.6); frames.push({ transform: TF(x0 + Math.sin(u * Math.PI * 3 + k) * sway * (1 - u * 0.6), -30 + (y1 + 30) * e, 1, rot + Math.sin(u * Math.PI * 3 + k) * 50), offset: u }); }
+        for (let n = 0; n <= 10; n++) { const u = n / 10, e = 1 - Math.pow(1 - u, 1.6); frames.push({ transform: TF(x0 + Math.sin(u * Math.PI * 3 + k) * sway * (1 - u * 0.6), -60 + (y1 + 60) * e, 1, rot + Math.sin(u * Math.PI * 3 + k) * 50), offset: u }); }
         keep(f.animate(frames, { duration: ms, delay: t, easing: 'linear', fill: 'both' }));
       }
       keep(fall.animate([{ opacity: 1 }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, fill: 'both' }));
