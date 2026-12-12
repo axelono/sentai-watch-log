@@ -2,10 +2,12 @@
 // Load it before them; each season file adds its theme to SentaiKeyTurnKit.themes.
 (function (root) {
   'use strict';
+  // Season themes, by season id: charge or afterFlood runs on the key, flight is handed to SentaiInstall for the
+  // part's trip (cue, route or path, trail, land).
   const themes = {};
 
   const SVGNS = 'http://www.w3.org/2000/svg';
-
+  // An SVG element with these attributes, appended to parent when one is given.
   const svgEl = (tag, attrs, parent) => {
     const e = document.createElementNS(SVGNS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -13,8 +15,10 @@
     return e;
   };
 
+  // A point on a quadratic curve from a through control point c to b, at t (0 to 1).
   const qPt = (a, c, b, t) => ({ x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x, y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y });
 
+  // A colour between two #rrggbb colours, t of the way from a to b (t is clamped to 0 to 1).
   function mix(a, b, t) {
     const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
     return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, '0')).join('');

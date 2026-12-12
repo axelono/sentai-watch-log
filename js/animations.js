@@ -1,6 +1,7 @@
 // Animation: the roll-call count-up, and the key turn plus part install that plays when a season is
 // completed (or replayed / previewed from the details panel). The effects themselves live in
-// keys/key-turn.js (SentaiKeyTurn) and robot/part-install.js (SentaiInstall).
+// keys/key-turn.js (SentaiKeyTurn, with each season's theme in keys/seasons/) and robot/part-install.js
+// (SentaiInstall).
 import { byId } from './dom.js';
 import { rememberInstalled } from './storage.js';
 

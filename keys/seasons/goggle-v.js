@@ -5,7 +5,7 @@
   'use strict';
   const { themes, svgEl, clamp, lerp, wait, randomId, qPt, bayBox, pageLayer } = root.SentaiKeyTurnKit;
 
-  const GVF_RIDE = 13000;   // Goggle-V's relay through the five apparatus, ms (used by the themes below)
+  const GVF_RIDE = 13000;   // Goggle-V's relay through the five apparatus, ms (used by the theme at the end of this file)
 
   // ---------------------------------------------------------------------------------------------------------------
   // Goggle-V upgrade (Axel's picks, 2026-12-12; final after this). The old key was built on one ribbon, which is only
@@ -1178,5 +1178,7 @@
     return Promise.allSettled(anims.map(a => a.finished)).then(() => { room.remove(); front.remove(); });
   }
 
+  // click: the five apparatus, the ruins and the visor over the page; flight: the launch pad and the team relay through
+  // the apparatus with a gem trail; landing: the monuments and the routine finish with a 10.0 board (Axel's picks, 2026-12-12)
   themes['goggle-v'] = { charge: gvClick, flight: { cue: gvLaunchCue, route: gvRelayRoute, duration: GVF_RIDE, wake: false, easing: 'linear', trail: gvRelayTrail, land: gvLanding } };
 })(typeof window !== 'undefined' ? window : globalThis);

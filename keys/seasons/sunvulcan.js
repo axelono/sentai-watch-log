@@ -5,7 +5,7 @@
   'use strict';
   const { themes, svgEl, clamp, wait, randomId, qPt, mix, bayBox, pageLayer } = root.SentaiKeyTurnKit;
 
-  const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the themes below)
+  const SVF_RIDE = 4800;   // Sun Vulcan's ride along the sunbeam, ms (used by the theme at the end of this file)
 
   // Sun Vulcan's click (Axel's picks, 2026-12-12: "One sunrise", "Horizon across the page" and "Eclipse over the
   // whole page"; no counted beats). A horizon draws itself across the window, sky above, sea and land below, and one

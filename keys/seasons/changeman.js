@@ -1774,6 +1774,8 @@
     return Promise.allSettled(anims.map(a => a.finished)).then(() => page.remove());
   }
 
-  // rebuild in progress (Axel, 2026-12-11: "the Earth answers"): new key art, click and flight; the dragon landing is replaced next
+  // click: the Earth answers with an uneven heartbeat, the beasts loom behind the key and the shards leave; flight: the
+  // carry round the hangar; landing: the roar, the quake and the floor cracks, the jaws of fangs bite, the camera pans up
+  // the snout to the dragon's eye, then the shards go home (Axel's picks, 2026-12-11 and 2026-12-12)
   themes.changeman = { charge: earthClick, flight: earthFlight() };
 })(typeof window !== 'undefined' ? window : globalThis);

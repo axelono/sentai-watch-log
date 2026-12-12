@@ -1,5 +1,6 @@
 // Liveman (1988): the habitats across the page and the beasts waking on the academy badge, the blueprint flight
-// carried by the falcon, and the landing.
+// carried by the falcon, and the landing where the falcon perches, the plan becomes the robot and the crest
+// draws itself over the habitats on the back wall.
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
   'use strict';
