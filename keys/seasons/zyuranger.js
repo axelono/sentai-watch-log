@@ -265,7 +265,7 @@
   // the volcano erupts; the five beasts parade along the ground; the three fossil ridges rake the screen as claw marks;
   // everything but the world clears for the flight.
   const ZYC = { rock: 0, rockMs: 700, amber: 250, amberMs: 450, brush: [900, 1380, 1880, 2260], brushMs: [520, 470, 560, 430],
-    crack: 2850, crackMs: 520, shatter: 3450, sink: 3800, sinkMs: 1250, jungle: 4500, jungleMs: 1700,
+    crack: 2750, crackMs: 420, shatter: 3450, sink: 3800, sinkMs: 1250, jungle: 4500, jungleMs: 1700,
     steps: [5700, 6150, 6520, 7020, 7360], erupt: 8000, parade: [8700, 9150, 9700, 10100, 10450], paradeMs: 3600,
     claws: 12700, clawGap: 110, clear: 14000, clearMs: 900 };
   // the world the click leaves up for the flight
@@ -345,7 +345,7 @@
         let x = ZY_SEAL[0], y = ZY_SEAL[1], d = `M${x} ${y}`;
         for (let s = 0; s < 5; s++) { const aa = a + (rnd() - 0.5) * 0.8, l = 16 + rnd() * 14; x += Math.cos(aa) * l; y += Math.sin(aa) * l; d += ` L${px(clamp(x, 4, 236))} ${px(clamp(y, 6, 244))}`; }
         const c = svgEl('path', { d, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, cracks);
-        keep(c.animate([{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 1, opacity: 1, offset: o(C.crack + k * 40) }, { strokeDashoffset: 0, opacity: 1, offset: o(C.crack + k * 40 + C.crackMs) }, { strokeDashoffset: 0, opacity: 1, offset: o(C.shatter) }, { strokeDashoffset: 0, opacity: 0, offset: o(C.shatter + 1) }, { strokeDashoffset: 0, opacity: 0 }],
+        keep(c.animate([{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 1, opacity: 1, offset: o(C.crack + k * 20) }, { strokeDashoffset: 0, opacity: 1, offset: o(C.crack + k * 20 + C.crackMs) }, { strokeDashoffset: 0, opacity: 1, offset: o(C.shatter) }, { strokeDashoffset: 0, opacity: 0, offset: o(C.shatter + 1) }, { strokeDashoffset: 0, opacity: 0 }],
           { duration: E, easing: 'linear', fill: 'both' }));
       }
       // the amber glows from inside as it cracks
@@ -732,7 +732,7 @@
   // robot to their places and bow; the stone cracks and falls away from the coloured armour; the jungle grows back over
   // the page, vines and ferns, then withers as everything fades out together.
   const ZYL = { pit: 100, pitMs: 900, rise: 0, riseMs: 500, stomp: [1100, 1750], walk: [2500, 2800, 3150, 3400, 3700], walkMs: 2600, bow: 6500, bowMs: 900,
-    crack: 7300, crackMs: 600, split: 8000, jungle: 8600, jungleMs: 2000, wither: 11000, witherMs: 1400, fadeOut: 11900, end: 13000 };
+    crack: 7300, crackMs: 560, split: 8000, jungle: 8600, jungleMs: 2000, wither: 11000, witherMs: 1400, fadeOut: 11900, end: 13000 };
   const ZY_STATIONS = [62, 118, 34, 146, null];                            // where each beast ends, on the ellipse round the robot (degrees, front half)
 
   function dinoLanding({ robot, part: flown }) {
@@ -797,7 +797,7 @@
       });
       // the cracks that run over the stone before it breaks
       const crack = svgEl('path', { d: `M${cx} ${cy - 44} L${cx - 4} ${cy - 16} L${cx + 5} ${cy + 2} L${cx - 3} ${cy + 22} L${cx + 2} ${cy + 46} M${cx - 18} ${cy} L${cx + 18} ${cy + 4}`, fill: 'none', stroke: '#fff3c8', 'stroke-width': 2.2, 'stroke-linejoin': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, hg);
-      keep(crack.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 1, offset: o(L.crack + gi * 140) }, { strokeDashoffset: 0, offset: o(L.crack + gi * 140 + L.crackMs) }, { strokeDashoffset: 0, offset: o(L.split) }, { strokeDashoffset: 0, opacity: 0, offset: o(L.split + 1) }, { strokeDashoffset: 0, opacity: 0 }],
+      keep(crack.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 1, offset: o(L.crack + gi * 100) }, { strokeDashoffset: 0, offset: o(L.crack + gi * 100 + L.crackMs) }, { strokeDashoffset: 0, offset: o(L.split) }, { strokeDashoffset: 0, opacity: 0, offset: o(L.split + 1) }, { strokeDashoffset: 0, opacity: 0 }],
         { duration: L.end, easing: 'linear', fill: 'both' }));
       // the rise and the stomp: up and hover, then down hard with a squash
       const P = (dy, s = 1, sy = s) => `translate(${px(cx)}px, ${px(cy + dy)}px) scale(${s.toFixed(3)}, ${sy.toFixed(3)}) translate(${px(-cx)}px, ${px(-cy)}px)`, st = L.stomp[gi];
