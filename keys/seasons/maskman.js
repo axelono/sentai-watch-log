@@ -71,7 +71,7 @@
       for (let i = 1; i <= n; i++) {
         const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], up = i % 2 === 1;
         // the side bows in, so it rises steeply into a sharp peak and spreads out at the foot
-        const cx = up ? x0 + (x1 - x0) * 0.72 : x0 + (x1 - x0) * 0.28, cy = up ? y0 + (y1 - y0) * 0.25 : y1 + (y0 - y1) * 0.25;
+        const cx = up ? x0 + (x1 - x0) * 0.6 : x0 + (x1 - x0) * 0.4, cy = up ? y0 + (y1 - y0) * 0.42 : y1 + (y0 - y1) * 0.42;
         d += ` Q${px(cx)} ${px(cy)} ${px(x1)} ${px(y1)}`;
       }
       return { d, fill: `${d} L${px(vw * 1.05)} ${px(vh * 1.1)} L${px(-vw * 0.05)} ${px(vh * 1.1)} Z`, tone, k };
