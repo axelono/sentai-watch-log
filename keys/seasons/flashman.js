@@ -301,11 +301,12 @@
   // arm ... as the robot arm at least"). The stops are the shoulder joint, the elbow joint and the end of the
   // forearm. Its stars are those three joints first, then the corners of the frame: the shoulder joint's ring, the
   // upper arm strut and its steel edge, the elbow joint's ring, the forearm strut and its inner rod. Each outline star
-  // belongs to the stop that lights it, and the edges are the frame's own outlines, joined star to star.
+  // belongs to the stop nearest it, which lights it, and the edges are the frame's own outlines, joined star to star.
   function fmArmPlan(stage, start, slot) {
     const r = stage.getBoundingClientRect(), w = r.width || 400, h = r.height || 400;
-    const k = Math.max(1.2, Math.min(h * 0.86 / 172, w * 0.5 / 40)), cx = w * 0.45, cy = h * 0.5;
-    const F = (x, y, joint) => ({ x: cx + (x - 120) * k, y: cy + (y - 212) * k, joint });
+    // the frame is tall and thin, so it is drawn wider than true (kx) to keep its struts and joints apart
+    const k = Math.max(1.2, Math.min(h * 0.86 / 172, w * 0.5 / 40)), kx = Math.min(k * 1.7, w * 0.42 / 40), cx = w * 0.45, cy = h * 0.5;
+    const F = (x, y, joint) => ({ x: cx + (x - 120) * kx, y: cy + (y - 212) * k, joint });
     const ring = (x, y, rad, n, joint, a0) => Array.from({ length: n }, (_, m) => {
       const a = (a0 + m * 360 / n) * Math.PI / 180;
       return F(x + Math.cos(a) * rad, y + Math.sin(a) * rad, joint);
@@ -321,6 +322,11 @@
     const fore = add([F(108, 239, 2), F(117, 239, 2), F(119, 298, 2), F(109, 298, 2)], true);      // forearm strut
     const rod = [F(103, 244, 2), F(105, 290, 2)].map(p => stars.push(p) - 1);                        // inner rod
     edges.push({ ids: [fore[0], ...rod, fore[3]], closed: false });
+    // each corner lights at the stop nearest to it, so the lines that branch out to it stay short
+    stars.forEach((p, i) => {
+      if (i < joints.length) return;
+      p.joint = joints.reduce((b, q, j) => Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(joints[b].x - p.x, joints[b].y - p.y) ? j : b, 0);
+    });
     return { stage, points: [start, ...joints, slot], joints: joints.length, stars, edges };
   }
 
