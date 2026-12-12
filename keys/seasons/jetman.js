@@ -688,7 +688,11 @@
     // the flight deck: sky down to a horizon, the deck below it in perspective, its edge lines and dashed centre line
     // running to the robot's feet, two rows of landing lights that chase towards the robot, and an arrester wire
     const deck = svgEl('g', {}, back), hz = top + vb.height * 0.42, vx = U(200);
-    const sid = randomId('jm-deck-sky-'), sg = svgEl('linearGradient', { id: sid, x1: 0, y1: 0, x2: 0, y2: 1 }, ldefs);
+    // the bay's sky uses the page sky's own gradient, laid over the whole screen height, so at the bay's edges the
+    // two skies are the same colour and the bay reads as a window on the page's sky, not a separate picture
+    const cm = robot.getScreenCTM ? robot.getScreenCTM() : null, vh0 = jmView()[1];
+    const skyY = ys => (cm && cm.d ? (ys - cm.f) / cm.d : top + (bottom - top) * ys / vh0);
+    const sid = randomId('jm-deck-sky-'), sg = svgEl('linearGradient', { id: sid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: px(skyY(0)), x2: 0, y2: px(skyY(vh0)) }, ldefs);
     JM_SKY_STOPS.forEach(([off, c]) => svgEl('stop', { offset: off, 'stop-color': c }, sg));
     svgEl('rect', { x: left, y: top, width: W, height: hz - top, fill: `url(#${sid})` }, deck);
     svgEl('rect', { x: left, y: hz - 14, width: W, height: 14, fill: '#eef6fb', opacity: 0.9 }, deck);
@@ -789,7 +793,40 @@
       jmSky(pg, sky, vw, vh);
       const cs = clamp(Math.min(vw, vh) * 0.32, 110, 320);
       jmClouds(sky, pg.defs, vw, vh, { n: 6, y0: vh * 0.05, y1: vh * 0.5, size: cs * 0.55, speed: cs * 0.3, op: 0.55 }, rnd);
-      jmClouds(sky, pg.defs, vw, vh, { n: 8, y0: vh * 0.8, y1: vh * 0.92, size: cs * 1.1, speed: cs * 0.25, op: 0.9 }, rnd);
+      // the flight deck runs on past the bay across the whole page: the same horizon, the same vanishing point, the
+      // deck's edge lines, centre line and landing lights carried on out to the screen edges and down to the bottom,
+      // so the bay is a window on one big carrier deck rather than a picture cut off from the sky round it
+      const S2 = (x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f], [, hs] = S2(vx, hz), ds = Math.abs(m.d) || 1;
+      jmClouds(sky, pg.defs, vw, vh, { n: 7, y0: hs - cs * 0.28, y1: hs - cs * 0.12, size: cs * 1.1, speed: cs * 0.2, op: 0.85 }, rnd);
+      const pdeck = svgEl('g', {}, pg.back);
+      // v for a screen height: the deck's depth runs on past the bay's bottom (v > 1) down to the screen's bottom
+      const vEnd = Math.max(1, ((vh + 30 - m.f) / ds - hz) / (bottom - hz));
+      const P = (u, v) => S2(...lane(u, v));
+      svgEl('rect', { x: -pg.m, y: px(hs), width: px(vw + 2 * pg.m), height: px(Math.max(0, vh - hs + pg.m)), fill: '#2b3138' }, pdeck);
+      // the deck's darker centre lane (between lane u = 0 and u = 1), the haze on the horizon and the yellow edge lines
+      const [a0, b0] = P(0, 0), [a1, b1] = P(1, 0), [c1, d1] = P(1, vEnd), [c0, d0] = P(0, vEnd);
+      svgEl('path', { d: `M${px(a0)} ${px(b0)} L${px(a1)} ${px(b1)} L${px(c1)} ${px(d1)} L${px(c0)} ${px(d0)} Z`, fill: '#3b424b' }, pdeck);
+      svgEl('rect', { x: -pg.m, y: px(hs - 14 * ds), width: px(vw + 2 * pg.m), height: px(14 * ds), fill: '#eef6fb', opacity: 0.9 }, pdeck);
+      [0.06, 0.94].forEach(u => { const [x0, y0] = P(u, 0), [x1, y1] = P(u, vEnd); svgEl('path', { d: `M${px(x0)} ${px(y0)} L${px(x1)} ${px(y1)}`, stroke: '#f2c230', 'stroke-width': px(3 * ds) }, pdeck); });
+      for (let k = 0; k < 9 * vEnd; k++) {
+        const v0 = Math.pow(k / 9, 1.6), v1 = Math.pow((k + 0.5) / 9, 1.6);
+        if (v0 > vEnd) break;
+        const [x0, y0] = P(0.5, v0), [x1, y1] = P(0.5, Math.min(v1, vEnd));
+        svgEl('path', { d: `M${px(x0)} ${px(y0)} L${px(x1)} ${px(y1)}`, stroke: '#f4f4f8', 'stroke-width': px((1.5 + v1 * 4) * ds), opacity: 0.85 }, pdeck);
+      }
+      // the landing lights carry on down the deck's two edges, chasing on from the bay's own rows
+      const nPage = Math.ceil((nLights - 1) * Math.pow(vEnd, 1 / 1.5));
+      for (let k = 0; k <= nPage; k++) {
+        const v = Math.pow(k / (nLights - 1), 1.5);
+        if (v > vEnd) break;
+        [0, 1].forEach(u => {
+          const [x, y] = P(u, v), r = (2 + v * 5) * ds;
+          svgEl('circle', { cx: px(x), cy: px(y), r: px(r), fill: '#5a4a1e' }, pdeck);
+          const lamp = svgEl('circle', { cx: px(x), cy: px(y), r: px(r * 1.6), fill: jmGlow(pg.defs, '#ffe58a'), opacity: 0 }, pdeck);
+          keep(lamp.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], { duration: L.lightsGap, delay: L.lights + k * 90, iterations: runs, fill: 'none' }));
+        });
+      }
+      keep(pdeck.animate([{ opacity: 0 }, { opacity: 0, offset: o(L.deck) }, { opacity: 1, offset: o(L.deck + L.deckMs) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
       keep(sky.animate([{ opacity: fly ? 1 : 0 }, { opacity: 1, offset: o(700) }, { opacity: 1, offset: o(L.fadeOut) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
 
       // the wings: from behind the robot's back, tilted up; a beat, then they fold. Both the same length, in scale
