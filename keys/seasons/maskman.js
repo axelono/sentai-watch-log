@@ -54,12 +54,34 @@
   }
   // a path with every x, y pair moved through f (absolute M, L, Q and C commands only)
   const mmMapPath = (d, f) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, x, y) => f(+x, +y).map(px).join(' '));
-  // a hole in the ink, there at once; with t, a veil of ink over it fades from t over ms, so it seems to open
-  function mmHole(ink, r, keep, t, ms) {
+  // a hole in the ink, there at once; with t, a veil of ink over it fades from t over ms, so it seems to open (on
+  // veilPage when given, a layer of its own above a lifted bay)
+  function mmHole(ink, r, keep, t, ms, veilPage) {
     ink.cut(`M${px(r.left)} ${px(r.top)} H${px(r.left + r.width)} V${px(r.top + r.height)} H${px(r.left)} Z`);
     if (t == null) return;
-    const veil = svgEl('rect', { x: px(r.left), y: px(r.top), width: px(r.width), height: px(r.height), fill: MM_INK, opacity: 0.94 }, ink.page);
+    const veil = svgEl('rect', { x: px(r.left), y: px(r.top), width: px(r.width), height: px(r.height), fill: MM_INK, opacity: 0.94 }, veilPage || ink.page);
     keep(veil.animate([{ opacity: 0.94 }, { opacity: 0 }], { duration: ms, delay: t, fill: 'both' }));
+  }
+  // While the flight and the landing run, the bay is lifted above the ink page (z-index 5 against the page's 4; the
+  // flying part's overlay is also at 5 and later in the page, so it still passes in front). Seen only through the
+  // ink's hole, the robot blinked out on a phone whenever the ink was redrawn (Axel, 2026-12-12); the hole stays,
+  // in case a page puts the bay where it can't be lifted. Put back when the landing ends, or after a minute.
+  let mmLifted = null;
+  function mmLift(bay) {
+    if (!bay || !bay.style) return;
+    if (!mmLifted || mmLifted.bay !== bay) {
+      mmDrop();
+      mmLifted = { bay, position: bay.style.position, zIndex: bay.style.zIndex };
+      bay.style.position = 'relative'; bay.style.zIndex = '5';
+    }
+    clearTimeout(mmLifted.timer);
+    mmLifted.timer = setTimeout(mmDrop, 60000);
+  }
+  function mmDrop() {
+    const l = mmLifted;
+    if (!l) return;
+    mmLifted = null; clearTimeout(l.timer);
+    l.bay.style.position = l.position; l.bay.style.zIndex = l.zIndex;
   }
 
   // Misty mountains, four ridges from far (high, pale) to near (low, dark), across the whole page: sharp peaks with
@@ -464,7 +486,12 @@
       mmMist(land, vw, vh, mmGlow(ink.defs, '#d6cff0'), 0, keep);
     }
     const bay = robot ? bayBox(robot).bay : null;
-    if (bay && bay.getBoundingClientRect) mmHole(ink, bay.getBoundingClientRect(), keep, 0, 600);
+    if (bay && bay.getBoundingClientRect) {
+      const veilPage = mmLayer(5);
+      mmLift(bay);
+      mmHole(ink, bay.getBoundingClientRect(), keep, 0, 600, veilPage);
+      if (veilPage) anims[anims.length - 1].finished.then(() => veilPage.remove(), () => veilPage.remove());
+    }
     const r = stage.getBoundingClientRect(), soft = mmGlow(svgEl('defs', {}, mistPage), '#e2dcf6');
     const banks = mmPlan.stances.map((s, i) => {
       const x = r.left + s.x, y = r.top + s.y;
@@ -624,6 +651,7 @@
     const o = ms => Math.max(0, Math.min(1, ms / L.end));
     const pose = mmPose(robot);
     const { vb } = bayBox(robot);
+    mmLift(bayBox(robot).bay);
     const layer = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, robot);
     // drawn in the bay behind the robot (the robot's svg sits in the bay's own box, so the units match)
     const bay = robot.parentNode && robot.parentNode.namespaceURI === robot.namespaceURI ? robot.parentNode : null;
@@ -798,6 +826,7 @@
     }
     return Promise.allSettled(anims.map(x => x.finished)).then(() => {
       layer.remove(); back.remove(); if (pose) pose.done();
+      mmDrop();
       if (inkPage) inkPage.remove();
       if (front) front.remove();
     });
