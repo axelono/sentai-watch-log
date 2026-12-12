@@ -1924,6 +1924,7 @@
     sun.style.transformBox = 'view-box'; sun.style.transformOrigin = `${sunX}px ${Hy}px`;
     sun.animate([{ transform: 'translateY(0px) scale(1, 1)' }, { transform: 'translateY(40px) scale(1.05, .9)', offset: 0.6 }, { transform: 'translateY(118px) scale(1.1, .82)' }],
       { duration: duration * 0.95, easing: 'ease-in', fill: 'both' });
+    sunWrap.animate([{ opacity: 0 }, { opacity: 1 }], f(0, 0.3));
     sunRed.animate([{ opacity: 0 }, { opacity: 0.85 }], f(0.15, 0.8));
     sunHalo.animate([{ fill: '#ffb04a' }, { fill: '#c8202a' }], f(0.2, 0.9));
     night.animate([{ opacity: 0 }, { opacity: 0.92 }], f(0.4, 1));
