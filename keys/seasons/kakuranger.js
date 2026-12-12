@@ -8,8 +8,9 @@
 // flies off the key and paints one ninja in their own colour on the rooftops; the shuriken on the key spins loose,
 // slices round the page past every yokai and comes home; a huge red seal stamps the scroll and its ink runs to the
 // key's socket; the ninja leap off the top of the page. Flight: the boot shells run along the painted rooftops under
-// the moon, vanish in smoke and reappear further on, ride a giant spinning shuriken round a loop and then a huge
-// ninja kite across the sky, and all the way a single brush stroke paints their path on the scroll. Landing: a
+// the moon, vanish in smoke and reappear further on, ride a giant spinning shuriken round the outline of a huge
+// four-point star framing the seal, painting it in ink on the scroll (it fills and glints when it closes), and then
+// glide on a huge ninja kite across the sky. Landing: a
 // castle roof rises under the robot's feet, the five ninja drop back in and crouch round it, the yokai creep close,
 // the boots arrive in a puff of smoke and two red seals stamp them, the yokai scatter, and the scroll rolls shut
 // across the page, taking the painting with it.
@@ -737,9 +738,10 @@
 
   // Kakuranger flight: the scroll stays up; the boot shells run along the painted rooftops in long leaps, the far
   // hills, the town and the near roofs scrolling by at their own speeds; they vanish in a puff of smoke and reappear
-  // further on, three times across the page; a giant shuriken spins in under them and they ride it round a loop; a
-  // huge ninja kite swoops in under them and they glide across the sky on it; then down into the bay. All the way a
-  // single brush stroke of ink paints their path on the scroll, thin where they are fast and thick where they slow.
+  // further on, three times across the page; a giant shuriken spins in under them and they ride it round the outline
+  // of the key's four-point star, huge, round the seal printed in the click, a brush stroke of ink painting the star
+  // on the scroll as they go (when it closes it fills with ink and its edge glints blue); a huge ninja kite swoops in
+  // under them and they glide across the sky on it; then down into the bay. Only the star is painted.
   const KK_FLY = { duration: 13000 };
   // kkLand: the flight's page, kept up at contact so the landing can go on with the same scroll
   let kkPlan = null, kkFly = null, kkLand = null;
@@ -760,8 +762,8 @@
     return { x: x0 - r.left, y: y0 - r.top, w: x1 - x0, h: y1 - y0 };
   }
   // The flight path in stage pixels: up onto the near roofs at the left; four leaps along them; a pause, then three
-  // dashes in smoke across the page (hidden while they dash), each with a pause after it; round a loop in the middle
-  // (the shuriken ride); up to the top left and a long swaying glide to the top right (the kite); down into the bay.
+  // dashes in smoke across the page (hidden while they dash), each with a pause after it; round the outline of a
+  // four-point star in the middle, its corners kept sharp (the shuriken ride), and a pause as it fills; up to the top left and a long swaying glide to the top right (the kite); down into the bay.
   // Sampled every few pixels and smoothed, each point timed by its distance from the last (plus a half) times its
   // pace w, as the install job times it. h marks the points where the boots are hidden in the smoke.
   function kkLinePlan(stage, start, slot, roofY) {
@@ -784,13 +786,19 @@
       dashes.push([i0, raw.length - 1]);
       hover();
     });
-    // 4. the shuriken ride: once round a loop in the middle
-    const R = Math.min(box.w, box.h) * 0.4, rr = Math.max(40, Math.min(R * 0.55, box.w * 0.3, box.h * 0.22)), lc = { x: X(0.5), y: Y(0.42) };
-    const a4 = last(), g0 = Math.atan2(a4.y - lc.y, a4.x - lc.x), e = { x: lc.x + Math.cos(g0) * rr, y: lc.y + Math.sin(g0) * rr };
-    bez({ x: (a4.x + e.x) / 2, y: (a4.y + e.y) / 2 - rr * 0.2 }, e, 8, 1);
+    // 4. the shuriken ride: round the outline of a huge four-point star centred on the seal's print, from its top
+    //    point clockwise, every edge straight and every corner sharp (the points are kept out of the smoothing)
+    const lc = { x: X(0.5), y: Y(0.42) }, Rs = Math.max(60, Math.min(box.w * 0.46, box.h * 0.36, Y(0.42) - box.y - 24 * sc)), star = kkStar4(lc.x, lc.y, Rs, Rs * 0.29);
+    bez({ x: (last().x + star[0][0]) / 2, y: Math.min(last().y, star[0][1]) - box.h * 0.06 }, { x: star[0][0], y: star[0][1] }, 10, 1);
     const ride0 = raw.length - 1;
-    for (let n = 1; n <= 40; n++) { const g = g0 + n / 40 * Math.PI * 2; add(lc.x + Math.cos(g) * rr, lc.y + Math.sin(g) * rr, 0.9); }
+    raw[ride0].k = 1;
+    for (let e = 1; e <= 8; e++) {
+      const [ax, ay] = star[e - 1], [bx, by] = star[e % 8];
+      for (let j = 1; j <= 8; j++) { add(ax + (bx - ax) * j / 8, ay + (by - ay) * j / 8, 0.75); last().k = 1; }
+    }
     const ride1 = raw.length - 1;
+    // a pause on the top point as the star fills and glints
+    for (let j = 1; j <= 6; j++) { add(star[0][0] + Math.sin(j / 6 * Math.PI * 2) * 4 * sc, star[0][1] - (1 - Math.cos(j / 6 * Math.PI * 2)) * 3 * sc, 6); last().k = 1; }
     // 5. the kite: up to the top left, then a long glide across the sky, swaying
     bez({ x: X(0.3), y: Y(0.05) }, { x: X(0.12), y: Y(0.15) }, 14, 1);
     const kite0 = raw.length - 1;
@@ -803,12 +811,12 @@
     const pts = [{ x: raw[0].x, y: raw[0].y, w: 1, h: 0 }], map = [0];
     for (let i = 1; i < raw.length; i++) {
       const a = raw[i - 1], b = raw[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 12));
-      for (let j = 1; j <= n; j++) pts.push({ x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n, w: b.w, h: b.h });
+      for (let j = 1; j <= n; j++) pts.push({ x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n, w: b.w, h: b.h, k: b.k && (a.k || j === n) });
       map.push(pts.length - 1);
     }
     for (let pass = 0; pass < 2; pass++) {
       const prev = pts.map(p => ({ x: p.x, y: p.y }));
-      for (let i = 1; i < pts.length - 1; i++) { pts[i].x = (prev[i - 1].x + 2 * prev[i].x + prev[i + 1].x) / 4; pts[i].y = (prev[i - 1].y + 2 * prev[i].y + prev[i + 1].y) / 4; }
+      for (let i = 1; i < pts.length - 1; i++) { if (pts[i].k) continue; pts[i].x = (prev[i - 1].x + 2 * prev[i].x + prev[i + 1].x) / 4; pts[i].y = (prev[i - 1].y + 2 * prev[i].y + prev[i + 1].y) / 4; }
     }
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + (Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) + 0.5) * pts[i].w);
@@ -817,7 +825,7 @@
     const ft = i => samples[map[i]].t, at = i => [samples[map[i]].x, samples[map[i]].y];
     return {
       stage, r, samples, route: pts.slice(1, -1).map(p => ({ x: p.x, y: p.y, w: p.w })), slot: { x: slot.x, y: slot.y },
-      ride: [ft(ride0), ft(ride1)], kite: [ft(kite0), ft(kite1)], dashes: dashes.map(([i0, i1]) => ({ f0: ft(i0), f1: ft(i1), a: at(i0), b: at(i1) }))
+      ride: [ft(ride0), ft(ride1)], star: { pts: star, c: [lc.x, lc.y], R: Rs }, kite: [ft(kite0), ft(kite1)], dashes: dashes.map(([i0, i1]) => ({ f0: ft(i0), f1: ft(i1), a: at(i0), b: at(i1) }))
     };
   }
   function kkSampleAt(plan, f) {
@@ -894,7 +902,7 @@
     if (fly) fly.W.layers.forEach(({ g, shift }) => scroll.push(g.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${px(-shift)}px, 0px)` }], { duration, easing: 'linear', fill: 'forwards' })));
     // the ink: painted on the scroll itself (window pixels), or in the flight's own layer where there is no scroll
     const inkPar = fly ? svgEl('g', {}, fly.W.inkG) : svgEl('g', {}, group), ox = fly ? sr.left : 0, oy = fly ? sr.top : 0;
-    const IW = clamp(10 * sc, 6, 18);
+    const IW = clamp(10 * sc, 6, 18), starFill = svgEl('g', {}, inkPar);
     let ink = [], inkPath = null;
     const inkBreak = () => { ink = []; inkPath = null; };
     const inkAdd = (x, y, w) => {
@@ -923,7 +931,7 @@
     }
     const clock = svgEl('g', {}, group).animate([{ opacity: 1 }, { opacity: 1 }], { duration: duration * 1.3, fill: 'forwards' });
     const done = new Set(), khist = [];
-    let alive = true, raf = 0, lastC = null, lastT = 0, hidden = false, rideEnd = null, kiteEnd = null;
+    let alive = true, raf = 0, lastC = null, hidden = false, rideEnd = null, kiteEnd = null;
     const puff = (x, y, r) => kkPuff(puffG, defs, x, y, r, 0, keepNone, rnd, { n: 9, ms: 900 });
     const setHidden = h => { if (h === hidden) return; hidden = h; pieces.forEach(pc => { pc.style.opacity = h ? '0' : ''; }); };
     (function frame() {
@@ -941,11 +949,30 @@
           if (f >= d.f1 && !done.has('b' + j)) { done.add('b' + j); puff(d.b[0], d.b[1], clamp(mn * 0.12, 40, 110)); }
         });
         setHidden(!!s.h && f < 1);
-        // the ink: on while they are seen, broken where they vanish; thinner the faster they go
-        if (hidden) inkBreak();
-        else if (f > 0.005 && f < 0.985) {
-          const d = lastC ? Math.hypot(cx - lastC[0], cy - lastC[1]) : 0, dt = Math.max(1, t - lastT);
-          if (!lastC || d > 3) { inkAdd(cx, cy + 6 * sc, IW * clamp(1.35 - d / dt / (0.5 * sc), 0.35, 1.3)); lastC = [cx, cy]; lastT = t; }
+        // the ink: the star alone, painted along the planned outline (so its corners stay sharp) as they ride it,
+        // the brush pressing a little harder at each point; when it closes it fills with ink and its edge glints
+        const [i0, i1] = plan.ride;
+        if (f >= i0 && f <= i1 + 0.002) {
+          const g = kkSampleAt(plan, clamp(f, i0, i1)), d = lastC ? Math.hypot(g.x - lastC[0], g.y - lastC[1]) : 99;
+          if (d > 3) {
+            const dc = Math.hypot(g.x - plan.star.c[0], g.y - plan.star.c[1]) / plan.star.R;
+            inkAdd(g.x, g.y, IW * (0.85 + 0.45 * clamp(dc, 0, 1)));
+            lastC = [g.x, g.y];
+          }
+        } else if (f > i1 + 0.002 && !done.has('fill')) {
+          done.add('fill'); inkBreak();
+          const poly = kkPoly(plan.star.pts.map(([x, y]) => [x + ox, y + oy]));
+          const fill = svgEl('path', { d: poly, fill: KK_INK, opacity: 0 }, starFill);
+          fill.animate([{ opacity: 0 }, { opacity: 0.62 }], { duration: 700, easing: 'ease-out', fill: 'forwards' });
+          const edge = svgEl('path', { d: poly, fill: 'none', stroke: KK_ACCENT, 'stroke-width': px(3 * sc), 'stroke-linejoin': 'miter', opacity: 0 }, inkPar);
+          edge.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.55 }], { duration: 1100, easing: 'ease-out', fill: 'forwards' });
+          plan.star.pts.forEach(([x, y], n) => {
+            if (n % 2) return;
+            const gl = svgEl('path', { d: kkPoly(kkStar4(x + ox, y + oy, 16 * sc, 3.5 * sc)), fill: '#ffffff', opacity: 0 }, inkPar);
+            gl.style.transformOrigin = `${px(x + ox)}px ${px(y + oy)}px`;
+            gl.animate([{ opacity: 0, transform: 'scale(0.3) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.3) rotate(45deg)', offset: 0.35 }, { opacity: 0, transform: 'scale(0.6) rotate(90deg)' }],
+              { duration: 900, delay: 150 + n * 60, easing: 'ease-out', fill: 'both' });
+          });
         }
         // the shuriken ride
         const [r0, r1] = plan.ride;
