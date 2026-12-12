@@ -695,6 +695,21 @@
     const sid = randomId('jm-deck-sky-'), sg = svgEl('linearGradient', { id: sid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: px(skyY(0)), x2: 0, y2: px(skyY(vh0)) }, ldefs);
     JM_SKY_STOPS.forEach(([off, c]) => svgEl('stop', { offset: off, 'stop-color': c }, sg));
     svgEl('rect', { x: left, y: top, width: W, height: hz - top, fill: `url(#${sid})` }, deck);
+    // the page's clouds drift on through the bay's sky too: the same clouds (same seed, started together), drawn in
+    // screen units under the inverse of the robot's screen transform, so a cloud crossing the bay's edge carries on
+    // inside it instead of slipping behind the bay
+    const [vw0] = jmView(), cs0 = clamp(Math.min(vw0, vh0) * 0.32, 110, 320), hs0 = cm ? cm.b * vx + cm.d * hz + cm.f : vh0 * 0.5;
+    const skyClouds = (parent, defs) => {
+      const r = jmRandom(1972);
+      jmClouds(parent, defs, vw0, vh0, { n: 6, y0: vh0 * 0.05, y1: vh0 * 0.5, size: cs0 * 0.55, speed: cs0 * 0.3, op: 0.55 }, r);
+      jmClouds(parent, defs, vw0, vh0, { n: 7, y0: hs0 - cs0 * 0.28, y1: hs0 - cs0 * 0.12, size: cs0 * 1.1, speed: cs0 * 0.2, op: 0.85 }, r);
+    };
+    if (cm) {
+      const det = cm.a * cm.d - cm.b * cm.c || 1, ia = cm.d / det, ib = -cm.b / det, ic = -cm.c / det, id = cm.a / det;
+      const ie = -(ia * cm.e + ic * cm.f), iff = -(ib * cm.e + id * cm.f);
+      const inBay = svgEl('g', { transform: `matrix(${[ia, ib, ic, id, ie, iff].map(v => +v.toFixed(6)).join(' ')})` }, deck);
+      skyClouds(inBay, ldefs);
+    }
     svgEl('rect', { x: left, y: hz - 14, width: W, height: 14, fill: '#eef6fb', opacity: 0.9 }, deck);
     const nearL = left - W * 0.1, nearR = right + W * 0.1, farL = vx - W * 0.16, farR = vx + W * 0.16;
     svgEl('path', { d: `M${px(farL)} ${px(hz)} L${px(farR)} ${px(hz)} L${px(nearR)} ${px(bottom)} L${px(nearL)} ${px(bottom)} Z`, fill: '#3b424b' }, deck);
@@ -791,13 +806,11 @@
       jmHole(pg, br, keep);
       const sky = svgEl('g', {}, pg.back);
       jmSky(pg, sky, vw, vh);
-      const cs = clamp(Math.min(vw, vh) * 0.32, 110, 320);
-      jmClouds(sky, pg.defs, vw, vh, { n: 6, y0: vh * 0.05, y1: vh * 0.5, size: cs * 0.55, speed: cs * 0.3, op: 0.55 }, rnd);
       // the flight deck runs on past the bay across the whole page: the same horizon, the same vanishing point, the
       // deck's edge lines, centre line and landing lights carried on out to the screen edges and down to the bottom,
       // so the bay is a window on one big carrier deck rather than a picture cut off from the sky round it
       const S2 = (x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f], [, hs] = S2(vx, hz), ds = Math.abs(m.d) || 1;
-      jmClouds(sky, pg.defs, vw, vh, { n: 7, y0: hs - cs * 0.28, y1: hs - cs * 0.12, size: cs * 1.1, speed: cs * 0.2, op: 0.85 }, rnd);
+      skyClouds(sky, pg.defs);
       const pdeck = svgEl('g', {}, pg.back);
       // v for a screen height: the deck's depth runs on past the bay's bottom (v > 1) down to the screen's bottom
       const vEnd = Math.max(1, ((vh + 30 - m.f) / ds - hz) / (bottom - hz));
