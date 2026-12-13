@@ -328,10 +328,10 @@
       for (let k = 0; k < 30; k++) { const sx = body.x0 + body.w * ((k * 0.618) % 1), sy = body.y0 + (hz - body.y0) * ((k * 0.381 + 0.07) % 1); svgEl('path', { d: mgRect(sx, sy, 1.6, 1.6), fill: MG_MINT_LT, opacity: 0.5 }, inner); }
       svgEl('use', { href: '#' + iid }, win.g);
       // a Save button on the title bar, for the landing
-      const bw = 34 * s, bx = x + w - 3 * s - 3 * (tb - 3 * s) - 10 * s - bw, by = y + 3 * s + 2 * s;
+      const bw = 44 * s, bx = x + w - 3 * s - 3 * (tb - 3 * s) - 10 * s - bw, by = y + 3 * s + 2 * s;
       const save = mgButton(win.g, bx, by, bw, tb - 4 * s, '', s);
       mgFloppy(save, bx + 8 * s, by + (tb - 4 * s) / 2, 0.26 * s);
-      mgText(save, bx + bw * 0.62, by + (tb - 4 * s) / 2 + 0.5, 8.5 * s, 'Save', MG_INK, { 'font-weight': 400 });
+      mgText(save, bx + 29 * s, by + (tb - 4 * s) / 2 + 0.5, 8.5 * s, 'Save', MG_INK, { 'font-weight': 400 });
       hangar = { win, body, iid, save, saveAt: [bx + bw / 2, by + (tb - 4 * s) / 2], rect: R(x, y, x + w, y + h) };
     }
     // the taskbar
@@ -516,7 +516,7 @@
         const lgc = svgEl('g', { transform: `translate(${px(lx - 70 * sc)} ${px(ly - 34 * sc)}) scale(${(2.4 * sc).toFixed(3)})` }, lg);
         mgCursor(lgc);
         mgText(lg, lx + 16 * sc, ly - 14 * sc, 34 * sc, 'MEGA', MG_MINT, { 'letter-spacing': px(4 * sc) });
-        mgText(lg, lx + 16 * sc, ly + 12 * sc, 10 * sc, 'O P E R A T I N G   S Y S T E M', MG_MINT_LT, { 'font-weight': 400 });
+        mgText(lg, lx + 16 * sc, ly + 12 * sc, 10 * sc, 'OPERATING\u00a0\u00a0SYSTEM', MG_MINT_LT, { 'font-weight': 400, 'letter-spacing': px(3.2 * sc) });
         const lbw = 180 * sc, lbx = lx - lbw / 2, lby = ly + 34 * sc, cells = 16, cw = lbw / cells;
         svgEl('path', { d: mgRect(lbx - 3, lby - 3, lbw + 6, 14 * sc + 6), fill: 'none', stroke: MG_MINT, 'stroke-width': 1.5 }, lg);
         tl(lg, [[0, { opacity: 0 }], [C.boot + 1650, { opacity: 0, easing: STEP }], [C.boot + 1651, { opacity: 1 }]]);
@@ -654,8 +654,10 @@
         });
         tl(dialG, [[0, { opacity: 1 }], [C.connect + 500, { opacity: 1 }], [C.connect + 1100, { opacity: 0 }]]);
         [['beee-dee-dee', 0.3, C.dial + 500], ['KSSHHHHH', 0.55, C.dial + 1100], ['bong... bong', 0.75, C.dial + 1700]].forEach(([str, u, t]) => {
-          const p = cord[Math.round(u * 40)], b = pin(svgEl('g', {}, fx));
-          mgText(b, 0, 0, clamp(12 * sc, 10, 18), str, '#ffffff', { stroke: MG_IND_DK, 'stroke-width': px(3 * sc), 'paint-order': 'stroke' });
+          const fs = clamp(12 * sc, 10, 18), half = str.length * fs * 0.32 + 6, c0 = cord[Math.round(u * 40)];
+          // kept on screen: on a narrow screen the cord comes in near the edge
+          const p = [clamp(c0[0], half, Math.max(half, vw - half)), c0[1]], b = pin(svgEl('g', {}, fx));
+          mgText(b, 0, 0, fs, str, '#ffffff', { stroke: MG_IND_DK, 'stroke-width': px(3 * sc), 'paint-order': 'stroke' });
           tl(b, [[0, { transform: TF(p[0], p[1] - 22 * sc, 0.5), opacity: 0 }], [t, { transform: TF(p[0], p[1] - 22 * sc, 0.5), opacity: 0 }], [t + 120, { transform: TF(p[0], p[1] - 26 * sc, 1.1), opacity: 1 }], [t + 650, { transform: TF(p[0], p[1] - 34 * sc, 1), opacity: 0 }]]);
         });
         const free = mgFree(R(0, 0, vw, W.tbY), W.hangar ? W.hangar.rect : null);
@@ -926,6 +928,15 @@
     const ok = !!(plan && W), s = W ? W.s : 1, cz = W ? W.cz : 1.4, sc = W ? W.sc : 1;
     const pageG = ok ? svgEl('g', {}, W.flyG) : null;
     if (W) { W.cursor.style.visibility = 'hidden'; W.coins = 0; }
+    // the icons under the arrow the network draws step back while it is up, so the arrow reads on its own
+    if (ok && plan.V) {
+      const xs = plan.V.map(v => v.x), ys = plan.V.map(v => v.y), m = 26 * s;
+      const box = R(Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m);
+      Object.keys(W.icons).forEach(k => {
+        const ic = W.icons[k];
+        if (ic.x > box.x0 && ic.x < box.x1 && ic.y > box.y0 && ic.y < box.y1) ic.g.animate([{ opacity: 1 }, { opacity: 0.12, offset: 0.05 }, { opacity: 0.12, offset: 0.95 }, { opacity: 1 }], { duration });
+      });
+    }
     const ms = f => f * duration;
     let barFill = null, pct = null, title2 = null, cells = [], inner = [], monitors = [], coins = [], scoreTx = null, coinTx = null, clearTx = null, score = 0;
     if (ok) {
@@ -1201,7 +1212,8 @@
       // 15. save the game: the cursor clicks Save; a big pixel floppy turns over, its shutter slides and the drive
       //     light blinks as it writes, GAME SAVED, and it drops into the Save button
       const cur = pin(svgEl('g', {}, top)), curIn = mgCursor(cur);
-      const park = [clamp(saveAt[0] - 60 * s, 10, vw - 10), clamp(saveAt[1] + 40 * s, 10, W.tbY - 10)];
+      // it waits out on the desktop, off the robot, while the scores come in
+      const park = [clamp(free.x1 - 26 * s, 10, vw - 10), clamp(free.y1 - 30 * s, 10, W.tbY - 10)];
       keep(cur.animate(mgCursorFrames(E, [[0, start[0], start[1]], [L.move, start[0], start[1]], [L.click - 150, saveAt[0] + 2 * s, saveAt[1] + 2 * s], [L.click + 400, saveAt[0] + 2 * s, saveAt[1] + 2 * s], [L.board + 400, park[0], park[1]]], [L.click], W.cz), { duration: E, easing: 'linear', fill: 'both' }));
       tl(curIn, [[0, { opacity: 1 }], [L.idle + 300, { opacity: 1 }], [L.idle + 700, { opacity: 0 }]]);
       if (W.hangar) {
@@ -1212,7 +1224,7 @@
       // the floppy turns over in the open desktop beside the HANGAR window, so the robot stays in view
       const fsz = clamp(Math.min(free.w, free.h) * 0.42, 60, 200), fcx = (free.x0 + free.x1) / 2, fcy = clamp((free.y0 + free.y1) / 2 - fsz * 0.2, fsz * 0.6, Math.max(fsz * 0.6, W.tbY - fsz));
       const fl = pin(svgEl('g', {}, fg)), flip = svgEl('g', {}, fl), disk = mgFloppy(flip, 0, 0, fsz / 40);
-      const light = svgEl('path', { d: mgRect(fsz * 0.36, fsz * 0.28, fsz * 0.08, fsz * 0.08), fill: '#29ff7a', stroke: MG_INK, 'stroke-width': 1 }, fl);
+      const light = svgEl('path', { d: mgRect(fsz * 0.36, fsz * 0.28, fsz * 0.08, fsz * 0.08), fill: '#29ff7a', stroke: MG_INK, 'stroke-width': 1 }, flip);
       tl(fl, [[0, { transform: TF(fcx, fcy, 0), opacity: 0 }], [L.floppy, { transform: TF(fcx, fcy, 0), opacity: 1, easing: 'steps(4, end)' }], [L.floppy + 260, { transform: TF(fcx, fcy, 1), opacity: 1 }],
         [L.savedOut, { transform: TF(fcx, fcy, 1), opacity: 1, easing: 'ease-in' }], [L.savedOut + 400, { transform: TF(saveAt[0], saveAt[1], 0.08), opacity: 1 }], [L.savedOut + 420, { transform: TF(saveAt[0], saveAt[1], 0.08), opacity: 0 }]]);
       const ff = [[0, { transform: 'scaleX(1)' }], [L.floppy + 260, { transform: 'scaleX(1)', easing: 'ease-in' }]];
@@ -1245,7 +1257,7 @@
       const board = svgEl('g', {}, fg);
       svgEl('path', { d: mgRect(bx, by, pw, ph), fill: '#05060f', stroke: MG_MINT, 'stroke-width': px(2 * s) }, board);
       svgEl('path', { d: mgRect(bx + 4 * s, by + 4 * s, pw - 8 * s, ph - 8 * s), fill: 'none', stroke: MG_IND, 'stroke-width': px(1.4 * s) }, board);
-      const rowH = (ph - 56 * s) / 5, fsR = clamp(rowH * 0.5, 9, 18 * s);
+      const rowH = (ph - 70 * s) / 5, fsR = clamp(rowH * 0.5, 9, 18 * s);
       const ttl = mgText(board, bx + pw / 2, by + 18 * s, clamp(15 * s, 12, 24), 'HIGH SCORES', '#ffe58a', { 'letter-spacing': px(2 * s) });
       const tf = [[0, { fill: '#ffe58a' }]];
       for (let t = L.board, n = 0; t < L.idle; t += 220, n++) tf.push([t, { fill: ['#ffe58a', MG_MINT, '#ff6ab0', '#9cc4ff'][n % 4], easing: STEP }]);
