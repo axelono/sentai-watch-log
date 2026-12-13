@@ -14,6 +14,8 @@
     .scene-goggle-v .gem { animation:gv-gem 5s ease-in-out infinite }
     @keyframes gv-gem { 0%,70%,100% { opacity:.3 } 80% { opacity:1 } }
 
+    .scene-goggle-v .silk { animation:goggle-v-silk 3s ease-in-out infinite;  }
+    @keyframes goggle-v-silk { 0%,100% {d:path("M296 45Q306 29 317 45T340 41Q347 33 352 46")} 50% {d:path("M296 45Q307 62 318 44T340 46Q347 55 352 39")} }
     @media (prefers-reduced-motion: reduce) { .scene-goggle-v * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -36,4 +38,5 @@
   <!-- Stadium floodlights -->
   <path d="M167 113V82l8-3v8l-12 4v-8zm105 27V80l10-3v8l-13 4v-8z" stroke-width="1.35"/>
   <path d="M166 86l7-2m99 0 8-3m-108 28 11-4m4-2q32-11 65 0m-48 14v-5h7v5m21 0v-5h7v5" opacity=".63" stroke-width="1"/>
+<path class="silk" d="M296 45Q306 29 317 45T340 41Q347 33 352 46" opacity=".75" stroke-width="2"/>
 </svg>

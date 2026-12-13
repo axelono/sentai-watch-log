@@ -9,6 +9,8 @@
     @keyframes fm-met { 0%,70% { opacity:0; transform:translate(0,0) } 75% { opacity:1 } 90%,100% { opacity:0; transform:translate(-30px,15px) } }
     @keyframes fm-nova { 0%,100% { transform:scale(.6); opacity:.4 } 45% { transform:scale(1.15); opacity:1 } }
 
+    .scene-flashman .ring-glint { animation:flashman-ring-glint 6s ease-in-out infinite; stroke-dasharray:10 58; }
+    @keyframes flashman-ring-glint { 0%,100% {stroke-dashoffset:0; opacity:.35} 50% {stroke-dashoffset:-44; opacity:1} }
     @media (prefers-reduced-motion: reduce) { .scene-flashman * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -25,4 +27,5 @@
   <!-- Crater rims and planetary bands -->
   <path d="M163 116q10-7 26-4 10 2 5 5-11 5-26 2m104-4q9-8 25-4 4 2 0 4-11 4-23 2m19-68q-8 13 2 26" stroke-width="1.35"/>
   <path d="M166 116q10 2 21-1m90-1 12-1m-73-12 7-4 8 5m84-1 6 3 6-1m-26-51 6 4" opacity=".63" stroke-width="1"/>
+<g transform="rotate(-18 300 62)"><path class="ring-glint" d="M270 62c0 9 60 9 60 0" stroke-width="2.6"/></g>
 </svg>

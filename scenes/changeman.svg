@@ -10,6 +10,8 @@
     .scene-changeman .ring { transform-box:fill-box; transform-origin:center; animation:cm-ring 2.5s ease-out infinite }
     @keyframes cm-ring { 0% { transform:scale(.4); opacity:.8 } 100% { transform:scale(1.5); opacity:0 } }
 
+    .scene-changeman .seismic { animation:changeman-seismic 2.5s ease-out infinite; transform-box:fill-box; transform-origin:center; }
+    @keyframes changeman-seismic { 0% {transform:scaleX(.14); opacity:.15} 28% {opacity:1} 94%,100% {transform:scaleX(1); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-changeman * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -23,4 +25,5 @@
   <!-- Tracking dish and blast doors -->
   <path d="M275 93q10 5 18-9-2 15-18 9zm8 4v3m0-9 2-8m-38 34v-8h32v8m-16-8v8" stroke-width="1.35"/>
   <path d="M196 82l4 13 9 6m35-29-2 11-12 15m64-18 2 8 8 7m-64 15h4m39 0h5" opacity=".63" stroke-width="1"/>
+<path class="seismic" d="M179 116h27l5-4 4 4h15l5-8 5 9 6-4 5 3h27l6-6 4 7h15l5-4 4 3h22"/>
 </svg>

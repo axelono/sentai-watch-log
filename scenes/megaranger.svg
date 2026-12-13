@@ -10,12 +10,14 @@
     .scene-megaranger .drive { animation:mg-drive .7s steps(1,end) infinite }
     @keyframes mg-drive { 30% { opacity:.2 } 60% { opacity:1 } 80% { opacity:.3 } }
 
+    .scene-megaranger .invaders { animation:mg-march 3s steps(4) infinite alternate }
+    @keyframes mg-march { to {transform:translate(-8px,4px)} }
     @media (prefers-reduced-motion: reduce) { .scene-megaranger * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M206 92 V24 C206 20 210 18 214 18 H296 C300 18 304 20 304 24 V92 Z M214 26 H296 V84 H214 Z M236 92 V100 H274 V92 M226 104 H284"/>
   <g stroke-width="1"><g class="ship"><path d="M236 76 l4 -6 l4 6 z"/><path class="shot" d="M240 68 v-4"/></g>
-    <path d="M228 34 h6 v4 h-6 z M248 38 h6 v4 h-6 z M268 32 h6 v4 h-6 z M282 40 h6 v4 h-6 z" opacity=".8"/>
+    <path class="invaders" d="M227 36h2v-2h4v2h2v3h-2v-1h-4v1h-2z M247 40h2v-2h4v2h2v3h-2v-1h-4v1h-2z M267 34h2v-2h4v2h2v3h-2v-1h-4v1h-2z M281 42h2v-2h4v2h2v3h-2v-1h-4v1h-2z" opacity=".8"/>
     <path class="cursor" d="M286 80 h6" stroke-width="1.6"/></g>
   <path d="M312 118 V44 H344 V118 M318 54 H338 M318 62 H338 M320 92 h16"/><circle class="drive" cx="338" cy="106" r="1.6" fill="#7be79a"/>
   <path d="M196 118 L204 108 H300 L308 118 Z" stroke-width="1.2"/>
