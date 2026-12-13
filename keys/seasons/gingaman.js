@@ -1,4 +1,5 @@
-// Gingaman (1998), a new key (Axel, 2026-12-12: 17 of 18 picks, all but the galaxy through the leaves). Premise only:
+// Gingaman (1998), a new key (Axel, 2026-12-12: 17 of 18 picks, all but the galaxy through the leaves; 2026-12-13:
+// more star beasts and the click's sword circle through the flight and landing). Premise only:
 // the warriors of a forest hidden from the world, each with a star beast, fight space pirates with a power that comes
 // from the Earth; five members, red, green, blue, yellow and pink (lion, falcon, gorilla, wolf, wildcat), with fire,
 // wind, water, thunder and flowers. The one idea through the whole moment: the hidden forest's giant old trees. The
@@ -11,11 +12,17 @@
 // Flight: the green falcon swoops down and takes the collar; it weaves between the trunks with branches rushing past at
 // different depths, leaves swirling round it in a gust; it skims a forest river, throwing up spray; it climbs drawing
 // one of the key's antlers in the air, flowers blooming along the line; and it bursts out through a veil of mist into
-// the clearing.
+// the clearing. All the way the other four star beasts run along the ground below it, and the five swords from the
+// click fly after the beasts, each sword chasing its own beast (2026-12-13 picks): a sword circle opens at every turn
+// and the part goes through it, and runes light up in the bark of each trunk as the part passes.
 // Landing: a great tree grows up behind the robot, its roots spreading over the floor and its branches out to the
-// sides; a wreath of vines and leaves wraps the neck and hardens into the metal collar; the five star beasts appear on
-// the branches, each in its colour; the tree goes through spring, summer, autumn and winter and turns green again; then
-// mist and vines close back over the page, and the forest hides.
+// sides; the click's sword circle opens on the floor round the robot's feet and the five swords drop into its points;
+// the beasts rise out of the circle in pillars of light, each in front of its sword (the falcon flies down to hover
+// over its own), and send their element up to the neck; a wreath of vines and leaves wraps the neck, runes ring it and
+// close in, and it hardens into the metal collar; the beasts face the robot and roar together, then leap up to the
+// branches; the tree goes through spring, summer, autumn and winter and turns green again; then the circle stands up
+// as a great seal with a pentagram, runes and the five swords, covers the page, and closes into the collar as the
+// forest hides.
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
   'use strict';
@@ -1204,7 +1211,9 @@
             r.op = 1 - clamp((u - 0.55) / 0.45, 0, 1);
             r.lean = -face * 20 * u;
           } else {
-            const tx = t < r.go ? r.x : clamp(p.x - face * r.bsz * (0.75 + r.j * 0.95), r.lo, r.hi), dx = (tx - r.x) * (1 - Math.exp(-dt / 260));
+            // at the edge of the page they wait in a line, each a body apart, instead of piling up in one spot
+            const gap = r.bsz * 0.85, back = face > 0 ? 3 - r.j : r.j;
+            const tx = t < r.go ? r.x : clamp(p.x - face * r.bsz * (0.75 + r.j * 0.95), r.lo + back * gap, r.hi - (3 - back) * gap), dx = (tx - r.x) * (1 - Math.exp(-dt / 260));
             x = r.x + dx;
             const v = dt ? dx / dt : 0;
             r.ph += Math.abs(dx) / (r.bsz * 0.32);
@@ -1230,7 +1239,12 @@
           const op = t < 300 ? 0 : at.op;
           b.g.style.transform = TF(x, y, 1, b.ang);
           b.g.style.opacity = String(op);
-          if (far) b.tail.setAttribute('d', `M${px(far.x)} ${px(far.y - b.up)} Q${px(was.x)} ${px(was.y - b.up)} ${px(x)} ${px(y)}`);
+          if (far) {
+            // a short tail: never longer than a sword or two, however fast the beast goes
+            const tx = far.x - x, ty = far.y - b.up - y, tL = Math.hypot(tx, ty), kT = tL > 80 * s ? 80 * s / tL : 1;
+            const mx = x + (was.x - x) * kT, my = y + (was.y - b.up - y) * kT;
+            b.tail.setAttribute('d', `M${px(x + tx * kT)} ${px(y + ty * kT)} Q${px(mx)} ${px(my)} ${px(x)} ${px(y)}`);
+          }
           b.tail.style.opacity = String(op * clamp(sp / 8, 0, 1));
         });
         // a flash as the part goes through each sword circle
@@ -1565,7 +1579,9 @@
         if (i !== 1) {
           // the roar: rings out of its mouth in its colour
           for (let q = 0; q < 3; q++) {
-            const rr = around(svgEl('circle', { cx: 0, cy: -46, r: 30, fill: 'none', stroke: GM_LIGHT[i], 'stroke-width': 4 }, spot), 0, -46), tq = L.roar + 120 + q * 170;
+            // an arc in front of its face, opening toward the robot, so the sound goes at it
+            const dr = Math.sign(rcx - P.x) || 1, ca = 22 * Math.cos(Math.PI * 55 / 180), sa = 22 * Math.sin(Math.PI * 55 / 180);
+            const rr = around(svgEl('path', { d: `M${dr * ca} ${-64 - sa} A22 22 0 0 ${dr > 0 ? 1 : 0} ${dr * ca} ${-64 + sa}`, fill: 'none', stroke: GM_LIGHT[i], 'stroke-width': 4, 'stroke-linecap': 'round' }, spot), 0, -64), tq = L.roar + 120 + q * 170;
             tl(rr, [[0, { opacity: 0, transform: 'scale(0.5)' }], [tq, { opacity: 0, transform: 'scale(0.5)' }], [tq + 10, { opacity: 0.9, transform: 'scale(0.6)' }], [tq + 650, { opacity: 0, transform: 'scale(2.8)' }]]);
           }
           gift(i, { x: P.x, y: P.y - bsz * 0.55 }, tR + L.gift);
