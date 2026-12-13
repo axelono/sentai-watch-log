@@ -1206,7 +1206,10 @@
       const fdefs = svgEl('defs', {}, front), fg = svgEl('g', {}, front), top = svgEl('g', {}, front), s = W.s, sc = W.sc;
       W.cursor.style.visibility = 'hidden';
       const [rcx, rcy] = S2(200, 260), hb = W.hangar ? W.hangar.body : R(rcx - 120, rcy - 200, rcx + 120, rcy + 200);
-      const free = mgFree(R(0, 0, vw, W.tbY), W.hangar ? W.hangar.rect : W.bayR);
+      // the open desktop beside the HANGAR window, kept off the icon columns down the edges where it has room
+      const free0 = mgFree(R(0, 0, vw, W.tbY), W.hangar ? W.hangar.rect : W.bayR);
+      const freeIn = R(Math.max(free0.x0, 92 * s), free0.y0, Math.min(free0.x1, vw - 92 * s), free0.y1);
+      const free = freeIn.w > 220 * s ? freeIn : free0;
       const saveAt = W.hangar ? W.hangar.saveAt : [hb.x1 - 20, hb.y0 + 10], start = W.cursorAt || S2(200, 244);
       
       // 15. save the game: the cursor clicks Save; a big pixel floppy turns over, its shutter slides and the drive
@@ -1243,6 +1246,7 @@
         const b = svgEl('path', { d: mgRect(-fsz * 0.55 + k * bwid + 1, fsz * 0.66, bwid - 2, fsz * 0.08), fill: k < 9 ? MG_MINT : MG_MINT_LT }, blocks), t = L.write + (k + 1) / nb * L.writeMs * (0.85 + rnd() * 0.15);
         tl(b, [[0, { opacity: 0 }], [t, { opacity: 0, easing: STEP }], [t + 1, { opacity: 1 }]]);
       }
+      tl(blocks, [[0, { opacity: 1 }], [L.saved, { opacity: 1, easing: STEP }], [L.saved + 1, { opacity: 0 }]]);
       const saving = mgText(fl, 0, fsz * 0.86, clamp(fsz * 0.1, 9, 16), 'SAVING', '#ffffff', { stroke: MG_IND_DK, 'stroke-width': px(3 * sc), 'paint-order': 'stroke' });
       tl(saving, [[0, { opacity: 0 }], [L.write, { opacity: 0, easing: STEP }], [L.write + 1, { opacity: 1, easing: STEP }], [L.saved, { opacity: 0 }]]);
       const gs = pin(svgEl('g', {}, fg));
