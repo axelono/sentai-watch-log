@@ -15,6 +15,12 @@
 // the clearing. All the way the other four star beasts run along the ground below it, and the five swords from the
 // click fly after the beasts, each sword chasing its own beast (2026-12-13 picks): a sword circle opens at every turn
 // and the part goes through it, and runes light up in the bark of each trunk as the part passes.
+// Each beast in the flight (2026-12-13, second round): runs in its own gait (the lion bounds, the gorilla rocks along
+// on its knuckles, the wolf stretches into long strides, the wildcat darts and pauses); logs drop and roots heave up
+// just ahead and each beast knocks its own out of the way; at each low sword circle the beasts leap through it in
+// turn, and one sends its element through it (fire, thunder, water, petals); at the river the lion swims, the gorilla
+// wades, the wolf bounds through the shallows and the wildcat hops across stepping stones; three climb the antler's
+// tines as it blooms and perch at the tips, the lion takes the top and breathes fire; then all leap into the mist.
 // Landing: a great tree grows up behind the robot, its roots spreading over the floor and its branches out to the
 // sides; the click's sword circle opens on the floor round the robot's feet and the five swords drop into its points;
 // the beasts rise out of the circle in pillars of light, each in front of its sword (the falcon flies down to hover
