@@ -1,12 +1,21 @@
-// Roll-call scenes: a still CRT line drawing per season, drawn from the show's premise only, in scenes/<id>.svg.
-// Only the active season's file is fetched. Seasons without a drawing yet just show the plain screen.
+// Roll-call scenes: a CRT line drawing per season, drawn from the show's premise only, in scenes/<id>.svg.
+// Only the active season's file is fetched, and it is inlined so the page's Pause motion can still its animation.
+// Seasons without a drawing yet just show the plain screen.
 export const SCENES = new Set(['denziman']);
 
-export function showScene(img, season) {
+export async function showScene(box, season) {
   const id = season && SCENES.has(season.id) ? season.id : null;
-  img.hidden = true;
-  if (!id) { img.removeAttribute('src'); return; }
-  img.onload = () => { img.hidden = false; };
-  img.onerror = () => { img.hidden = true; };
-  img.src = 'scenes/' + id + '.svg';
+  box.hidden = true;
+  box.replaceChildren();
+  if (!id) return;
+  try {
+    const response = await fetch('scenes/' + id + '.svg');
+    if (!response.ok) return;
+    const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (svg.nodeName !== 'svg') return;
+    svg.setAttribute('aria-hidden', 'true');
+    box.append(document.importNode(svg, true));
+    box.hidden = false;
+  } catch { /* no scene is fine */ }
 }

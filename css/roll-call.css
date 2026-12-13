@@ -25,4 +25,7 @@
 /* a dark halo keeps the season name readable where it crosses the drawing */
 .console #active, .console #season-meta { text-shadow:0 0 4px #0c251c,0 0 10px #0c251c,0 0 14px #7be79a66 }
 .scene[hidden] { display:none }
+.scene svg { display:block; width:100%; height:auto }
+:root[data-motion="paused"] .scene svg * { animation:none !important }
+:root[data-motion="paused"] .scene .bolt, :root[data-motion="paused"] .scene .sparks { opacity:1 }
 .console .screen > :not(.scene) { position:relative; z-index:1 }
