@@ -1,6 +1,7 @@
 /* Base: design tokens, era palettes and the page shell. Every other stylesheet reads these variables. */
 /* Fonts, self-hosted Latin subsets (SIL Open Font License, see fonts/OFL-*.txt). index.html preloads the 800 weight,
    which the roll-call season name (the LCP element on phones) uses. */
+@font-face { font-family:"Saira Condensed"; font-style:normal; font-weight:600; font-display:swap; src:url(../fonts/saira-condensed-600.woff2) format("woff2") }
 @font-face { font-family:"Saira Condensed"; font-style:normal; font-weight:700; font-display:swap; src:url(../fonts/saira-condensed-700.woff2) format("woff2") }
 @font-face { font-family:"Saira Condensed"; font-style:normal; font-weight:800; font-display:swap; src:url(../fonts/saira-condensed-800.woff2) format("woff2") }
 @font-face { font-family:"Share Tech Mono"; font-style:normal; font-weight:400; font-display:swap; src:url(../fonts/share-tech-mono-400.woff2) format("woff2") }

@@ -11,4 +11,3 @@ Axel's Super Sentai watch-through log (Denziman → Kiramager), built together w
 
 Later this repo also serves as the test case for a multi-AI collaboration extension (separate repo).
 - `tools/log.mjs`: logs episodes and specials (see `docs/DATA.md`, "Logging progress")
-- `tools/page-check.mjs`: browser check of the page, run by GitHub on every pull request (locally: `npm install`, `npx playwright install chromium`, then `npm run test:page`)

@@ -610,8 +610,6 @@
 
   const BARE = ['#eef0ec', '#a9adab', '#6c706f'];
   let uid = 0;
-  // labels come from the watch log, so they go into the markup as text
-  const escapeText = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   function renderKey(id, state, opts) {
     const d = designs[id];
@@ -622,7 +620,7 @@
     const bare = d.bare || BARE;
     const cx = 120, cy = 132;
     const marksY = d.marksY ?? 196, socketY = d.socketY ?? 226;
-    const label = opts && opts.label ? `<title>${escapeText(opts.label)}</title>` : '';
+    const label = opts && opts.label ? `<title>${opts.label}</title>` : '';
 
     const defs = `<defs>
 <linearGradient id="${p}silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f6f1"/><stop offset=".45" stop-color="#a9adb0"/><stop offset=".72" stop-color="#dcdfdf"/><stop offset="1" stop-color="#6b7073"/></linearGradient>

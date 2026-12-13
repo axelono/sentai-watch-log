@@ -5,12 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sentai HQ · Watch Log</title>
   <link rel="preload" href="fonts/saira-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-  <script>
-    try { if (localStorage.getItem('sentai-hq-motion') === 'paused') document.documentElement.dataset.motion = 'paused'; } catch {}
-    // Start downloading the watch log now rather than after app.js and its modules load; js/storage.js picks it up.
-    window.sentaiLogRequest = (file => ({ file, response: fetch(file).catch(() => null) }))(
-      new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json');
-  </script>
+  <script>try { if (localStorage.getItem('sentai-hq-motion') === 'paused') document.documentElement.dataset.motion = 'paused'; } catch {}</script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/console.css">
   <link rel="stylesheet" href="css/header.css">
@@ -27,18 +22,10 @@
   <script src="keys/key-turn.js" defer></script>
   <script src="robot/part-install.js" defer></script>
   <script type="module" src="app.js"></script>
-  <!-- app.js's modules, fetched in parallel instead of one import level at a time -->
-  <link rel="modulepreload" href="js/storage.js">
-  <link rel="modulepreload" href="js/dom.js">
-  <link rel="modulepreload" href="js/motion.js">
-  <link rel="modulepreload" href="js/hq.js">
-  <link rel="modulepreload" href="js/view.js">
-  <link rel="modulepreload" href="js/log-button.js">
-  <link rel="modulepreload" href="js/animations.js">
 </head>
 <body>
   <header>
-    <h1 class="nameplate brand">Sentai HQ <small>Watch log</small></h1>
+    <h1 class="nameplate brand">Sentai HQ</h1>
     <div class="header-lines" aria-hidden="true"></div>
     <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="header-side">
@@ -51,14 +38,9 @@
     <div id="hq" hidden>
       <section class="hero">
         <div class="console frame">
-          <div class="roll-controls">
-            <h2 class="nameplate">Roll-call</h2>
-            <label id="scene-control" hidden>Preview scenery <select id="scene-choice"></select></label>
-          </div>
+          <h2 class="nameplate">Roll-call</h2>
           <div class="screen">
-            <div class="roll-heading"><div><p id="season-meta"></p><h3 id="active"></h3></div>
-              <div id="scene" class="scene" aria-hidden="true" hidden></div>
-            </div>
+            <p id="season-meta"></p><h3 id="active"></h3>
             <div id="episodes"></div><p id="specials"></p>
             <a id="log-next" class="log-button" target="_blank" rel="noopener" hidden></a>
           </div>
@@ -82,21 +64,13 @@
       </section>
       <section class="lower frame" aria-labelledby="rack-heading">
         <h2 class="nameplate" id="rack-heading">Season key rack</h2>
-        <div class="rack-rail">
-          <button type="button" class="rail-arrow" id="rack-prev" aria-label="Scroll to earlier keys" aria-controls="keys">◀</button>
-          <div class="rack" id="keys"></div>
-          <button type="button" class="rail-arrow" id="rack-next" aria-label="Scroll to later keys" aria-controls="keys">▶</button>
-        </div>
+        <div class="rack" id="keys"></div>
       </section>
       <section class="lower frame" aria-labelledby="rankings-heading">
         <h2 class="nameplate" id="rankings-heading">Rankings</h2>
-        <div class="rank-switch" role="group" aria-label="Show rankings">
-          <button type="button" aria-controls="season-board" aria-pressed="true">Seasons</button>
-          <button type="button" aria-controls="film-board" aria-pressed="false">Movies &amp; specials</button>
-        </div>
         <div class="rank-boards">
-          <div class="screen rank-board" id="season-board"><h3>Seasons</h3><ol id="rank-seasons"></ol></div>
-          <div class="screen rank-board" id="film-board" hidden><h3>Movies &amp; specials</h3><ol id="rank-specials"></ol></div>
+          <div class="screen rank-board"><h3>Seasons</h3><ol id="rank-seasons"></ol></div>
+          <div class="screen rank-board"><h3>Movies &amp; specials</h3><ol id="rank-specials"></ol></div>
         </div>
       </section>
 

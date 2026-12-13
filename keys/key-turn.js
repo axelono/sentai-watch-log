@@ -21,14 +21,11 @@
     const accent = opts.accent || '#ffd96b';
     holder.innerHTML = `<div class="kt-key" style="position:absolute;inset:0;transform-origin:50% 75%">
       <div class="kt-rotor" style="position:absolute;inset:0;transform-style:preserve-3d">
-      <div class="kt-before" style="position:absolute;inset:0">${root.SentaiKeys.renderKey(id, 'before')}</div>
-      <div class="kt-after" style="position:absolute;inset:0;clip-path:circle(0% at 50% 50%)">${root.SentaiKeys.renderKey(id, 'after')}</div>
+      <div class="kt-before" style="position:absolute;inset:0">${root.SentaiKeys.renderKey(id, 'before', { label: opts.label })}</div>
+      <div class="kt-after" style="position:absolute;inset:0;clip-path:circle(0% at 50% 50%)">${root.SentaiKeys.renderKey(id, 'after', { label: opts.label })}</div>
       </div></div>`;
     holder.querySelectorAll('svg').forEach(s => { s.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; });
     const key = holder.querySelector('.kt-key');
-    // One image for assistive technology: the key box carries the name and both drawn faces are hidden.
-    holder.querySelectorAll('svg').forEach(s => s.setAttribute('aria-hidden', 'true'));
-    if (opts.label) { key.setAttribute('role', 'img'); key.setAttribute('aria-label', opts.label); }
     const rotor = holder.querySelector('.kt-rotor');
     const before = holder.querySelector('.kt-before svg');
     const afterBox = holder.querySelector('.kt-after');

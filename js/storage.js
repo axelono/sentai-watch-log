@@ -4,16 +4,8 @@ const params = new URLSearchParams(location.search);
 export const dataFile = params.has('sample') ? 'data/sample.json' : 'data/sentai.json';
 export const previewId = params.get('preview');
 
-// index.html starts the request before the modules load (window.sentaiLogRequest); fetch again if it failed
-// or came back with an error status (a 503 resolves, so the server may have recovered by now).
-async function request() {
-  const early = window.sentaiLogRequest;
-  const response = early?.file === dataFile ? await early.response : null;
-  return response?.ok ? response : fetch(dataFile);
-}
-
 export async function loadWatchLog() {
-  const response = await request();
+  const response = await fetch(dataFile);
   if (!response.ok) throw new Error('Watch log unavailable');
   return response.json();
 }

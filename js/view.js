@@ -72,11 +72,10 @@ export function renderBench(active, number, partName) {
   byId('part').textContent = active ? partName(active) : 'Robot online';
   if (!working) return;
   const after = working.enamel_episode != null && working.watched >= working.enamel_episode;
-  well.innerHTML = SentaiKeys.renderKey(working.id, after ? 'after' : 'before', {label: keyLabel(working)});
+  well.innerHTML = SentaiKeys.renderKey(working.id, after ? 'after' : 'before');
   const tray = byId('tray');
   tray.innerHTML = SentaiRobot.render([number(working)], { cradle: false });
   const svg = tray.firstElementChild;
-  svg.setAttribute('aria-hidden', 'true'); // the part's name and progress are written out beside it
   const part = svg.querySelector('[data-part-number]');
   const box = part.getBBox();
   svg.setAttribute('viewBox', [box.x - 4, box.y - 4, box.width + 8, box.height + 8].join(' '));
@@ -97,9 +96,6 @@ export function renderBench(active, number, partName) {
   svg.append(fill);
   fill.append(part);
 }
-
-// The accessible name of a season's key drawing.
-export const keyLabel = season => (season.short ?? season.title) + ' key';
 
 // One rack slot: the season's key (installed or empty), its name and its status.
 export function rackSlot(season, {installed, installing}) {

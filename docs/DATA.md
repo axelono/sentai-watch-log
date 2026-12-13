@@ -78,7 +78,7 @@ The frontend should tolerate `null` values and fields it does not know. It shows
 - Super Sentai Strongest Battle!! (2019 four-part TV special) goes after LuPat, where it aired between LuPat's finale and Ryusoulger's premiere. Its short preview of the next team is treated as a trailer, not a spoiler.
 - Left out on purpose: Kamen Rider-led crossovers with only a Sentai cameo (Kamen Rider Taisen, Super Hero Taisen GP), the Toei Hero Daishugou compilation, the kids' "Super Video" extras, and anything from Zenkaiger onward.
 
-Run `node tools/validate.mjs` after editing either data file, and `node --test` for the regression tests (`tools/validate.test.mjs`, `tools/log.test.mjs`, `tools/undo.test.mjs`, and `tools/issue-title.test.mjs`, which presses the log button through the whole real log). The tools need Node 22 or later and nothing installed. GitHub runs both on every pull request, and also runs the browser check of the page (see `docs/DESIGN.md`, "How the repo works"). The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
+Run `node tools/validate.mjs` after editing either data file, and `node --test` for the regression tests (`tools/validate.test.mjs`, `tools/log.test.mjs`, `tools/undo.test.mjs`, and `tools/issue-title.test.mjs`, which presses the log button through the whole real log). The tools need Node 22 or later and nothing installed. GitHub runs both on every pull request. The checker enforces container shapes and every field type listed above, and tells a missing required field apart from an allowed `null`.
 
 ## Logging progress
 Progress is only ever changed through `tools/log.mjs`, so the data stays consistent:
