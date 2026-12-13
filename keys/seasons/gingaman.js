@@ -169,6 +169,41 @@
     }
   }
 
+  // a star beast's element let out from x y along ux uy: fire from the lion, water from the gorilla, thunder from the
+  // wolf, petals from the wildcat; k scales it
+  function gmElement(parent, kind, x, y, ux, uy, s, rnd, k = 1) {
+    const L = Math.hypot(ux, uy) || 1, nx = -uy / L, ny = ux / L;
+    ux /= L; uy /= L;
+    const go = (el, kf, d, delay) => el.animate(kf, { duration: d, delay: delay || 0, easing: 'ease-out', fill: 'both' }).finished.then(() => el.remove(), () => {});
+    if (kind === 'thunder') {
+      [-0.35, 0.3].forEach((sp, b) => {
+        const len = (110 + rnd() * 40) * s * k, ax = ux + nx * sp, ay = uy + ny * sp, pts = [[x, y]];
+        for (let q = 1; q <= 6; q++) { const d = len * q / 6, off = q < 6 ? (rnd() - 0.5) * 24 * s * k : 0; pts.push([x + ax * d + nx * off, y + ay * d + ny * off]); }
+        const d = 'M' + pts.map(p => `${px(p[0])} ${px(p[1])}`).join(' L'), bg = svgEl('g', { opacity: 0 }, parent);
+        svgEl('path', { d, fill: 'none', stroke: GM_TEAM[3], 'stroke-width': px(8 * s * k), 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: 0.45 }, bg);
+        svgEl('path', { d, fill: 'none', stroke: '#fffbe0', 'stroke-width': px(2.4 * s * k), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, bg);
+        go(bg, [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0.2, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], 520 + b * 60, b * 50);
+      });
+      gmSparks(parent, x + ux * 40 * s * k, y + uy * 40 * s * k, 30 * s * k, 0, a => a, rnd, ['#fffbe0', GM_TEAM[3], '#ffffff'], 8, 2 * s);
+      return;
+    }
+    const cols = { fire: ['#fff2b0', '#ffc04a', '#ff7a2a', '#d8342c'], water: ['#ffffff', '#d8f0ff', '#8fd4ff', GM_TEAM[2]], petals: ['#ffd0e6', GM_TEAM[4], '#ffffff', '#ffbcdc'] }[kind];
+    const n = Math.round(13 * k);
+    for (let q = 0; q < n; q++) {
+      const sp = (rnd() - 0.5) * 0.9, ax = ux + nx * sp, ay = uy + ny * sp, d = (60 + rnd() * 80) * s * k, c = cols[q % cols.length], dl = rnd() * 140;
+      if (kind === 'fire') {
+        const el = pin(svgEl('circle', { r: px((3 + rnd() * 3) * s * k), fill: c }, parent));
+        go(el, [{ transform: TF(x, y, 0.5), opacity: 1 }, { transform: TF(x + ax * d * 0.6, y + ay * d * 0.6 - 6 * s, 1.5), opacity: 0.95, offset: 0.45 }, { transform: TF(x + ax * d, y + ay * d - 22 * s, 0.4), opacity: 0 }], 520 + rnd() * 260, dl);
+      } else if (kind === 'water') {
+        const el = pin(svgEl('circle', { r: px((2 + rnd() * 2.2) * s * k), fill: c }, parent)), up = (18 + rnd() * 26) * s * k;
+        go(el, [{ transform: TF(x, y, 1), opacity: 1 }, { transform: TF(x + ax * d * 0.55, y + ay * d * 0.55 - up, 1), opacity: 1, offset: 0.5 }, { transform: TF(x + ax * d, y + ay * d + 18 * s, 0.6), opacity: 0 }], 620 + rnd() * 240, dl);
+      } else {
+        const el = pin(svgEl('path', { d: gmLeafD(5.5 * s * k), fill: c, stroke: '#c0507e', 'stroke-width': 0.5 }, parent)), r0 = rnd() * 360, sw = (rnd() - 0.5) * 50 * s;
+        go(el, [{ transform: TF(x, y, 0.6, r0), opacity: 1 }, { transform: TF(x + ax * d * 0.6, y + ay * d * 0.6, 1, r0 + 180), opacity: 1, offset: 0.5 }, { transform: TF(x + ax * d + nx * sw, y + ay * d + 30 * s, 0.8, r0 + 400), opacity: 0 }], 1000 + rnd() * 300, dl);
+      }
+    }
+  }
+
   const gmRect = (x, y, w, h) => `M${px(x)} ${px(y)} h${px(w)} v${px(h)} h${px(-w)} Z`;
   // ---------- small helpers ----------
 
@@ -976,6 +1011,15 @@
   }
   const gmFlap = (w, ms, n) => w.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(1, -0.35)', offset: 0.45 }, { transform: 'scale(1, 1)' }], { duration: ms, iterations: n, easing: 'ease-in-out' });
 
+  // how each star beast runs: amp (bound height), step (stride), tau (how quick it closes up), sq (squash), lean
+  // (how far it leans in), and rock (a knuckle-walk's roll), long (a lope's stretch) and dart (dashes ahead); el, its
+  // element
+  const GM_GAIT = {
+    0: { amp: 0.38, step: 0.52, tau: 260, sq: 0.16, lean: 16, el: 'fire' },
+    2: { amp: 0.07, step: 0.3, tau: 340, sq: 0.05, lean: 8, rock: 7, el: 'water' },
+    3: { amp: 0.15, step: 0.66, tau: 220, sq: 0.07, lean: 22, long: 0.08, el: 'thunder' },
+    4: { amp: 0.13, step: 0.17, tau: 120, sq: 0.06, lean: 12, dart: 0.4, el: 'petals' }
+  };
   function gmTrail({ overlay, pieces, stage, duration }) {
     const plan = gmPlan, fly = gmFly;
     gmPlan = null; gmFly = null;
@@ -994,7 +1038,8 @@
     const toStage = (x, y) => [x - sr.left, y - sr.top];
     const [vw, vh] = fly ? [fly.vw, fly.vh] : gmView();
     let blooms = [], ripples = [], mistG = null, puffs = [], groundY = W ? W.floorY : 0;
-    const runeGs = [], portalAt = [];
+    const runeGs = [], portalAt = [], circles = [];
+    let surf = 0, stoneY = 0, stones = [];
     if (ok) {
       const fr = plan.fr;
       // the river along the floor: it fills in from the far side as the part dives, and ripples and shimmers
@@ -1022,6 +1067,22 @@
       for (let k = 0; k < nS; k++) d += ` Q${px(xa + dx * (k + 0.5))} ${px(ry - rh * 0.5 - 3 * sc)} ${px(xa + dx * (k + 1))} ${px(ry - rh * 0.4)}`;
       d += ` C${px(xb + e * rh * 0.8)} ${px(ry - rh * 0.4)} ${px(xb + e * rh * 0.8)} ${px(ry + rh * 0.7)} ${px(xb)} ${px(ry + rh * 0.7)} L${px(xa)} ${px(ry + rh * 0.7)} Z`;
       svgEl('path', { d, fill: gmLinear(pdefs, [[0, '#8fd4ff'], [0.4, GM_TEAM[2]], [1, '#123a6a']], 0, 0, 0, 1), stroke: '#d8f0ff', 'stroke-width': px(1.6 * sc) }, riv);
+      // stepping stones along the skim, for the wildcat to hop across (they come in with the river)
+      surf = ry - rh * 0.3 - sr.top;
+      {
+        const xs = plan.samples.filter(S => S.t >= plan.river[0] && S.t <= plan.river[1]).map(S => S.x);
+        const bs = clamp(Math.min(vw, vh) * 0.11, 42, 92), gapS = bs * 0.8;
+        if (xs.length) {
+          const a = Math.min(...xs) - gapS, b = Math.max(...xs) + gapS, nSt = Math.max(2, Math.round((b - a) / gapS));
+          for (let k = 0; k <= nSt; k++) {
+            const x = a + (b - a) * k / nSt, wx = x + sr.left;
+            stones.push(x);
+            stoneY = ry - rh * 0.22 - bs * 0.07 - sr.top;
+            svgEl('ellipse', { cx: px(wx), cy: px(ry - rh * 0.22), rx: px(bs * 0.24), ry: px(bs * 0.085), fill: '#7d847a', stroke: '#3c423a', 'stroke-width': px(1.2 * sc) }, riv);
+            svgEl('ellipse', { cx: px(wx - bs * 0.04), cy: px(ry - rh * 0.22 - bs * 0.03), rx: px(bs * 0.13), ry: px(bs * 0.035), fill: '#b4bbae', opacity: 0.8 }, riv);
+          }
+        }
+      }
       const shim = svgEl('g', {}, riv);
       for (let k = 0; k < Math.max(8, fr.w / 50); k++) {
         const x = rx0 + rnd() * (rx1 - rx0), y = ry - rh * 0.1 + rnd() * rh * 0.6, l = (10 + rnd() * 22) * sc;
@@ -1121,9 +1182,14 @@
           const ra = an + Math.PI / 5;
           gmRune(Math.cos(ra) >= 0 ? front : back, n * 5 + j, Math.cos(ra) * rx * 1.25, Math.sin(ra) * rr * 1.12, 5.5 * s, 1.3 * s, GM_GOLD);
         });
-        const t = ms(f), t0 = Math.max(0, t - 650), D = t + 1100 - t0, o = q => clamp((q - t0) / D, 0, 1);
+        // the circles the beasts leap through after the falcon (all but the antler's top, where they are perched,
+        // and the mist, which they leap into) stay up until the last of them is through
+        const t = ms(f), held = n < 4 ? 1500 : 0, t0 = Math.max(0, t - 650), D = t + 1100 + held - t0, o = q => clamp((q - t0) / D, 0, 1);
         const kf = [{ offset: 0, transform: TF(p.x, p.y, 0.1, rot), opacity: 0 }, { offset: o(t - 180), transform: TF(p.x, p.y, 1, rot), opacity: 1 }, { offset: o(t + 60), transform: TF(p.x, p.y, 1.12, rot), opacity: 1 },
-          { offset: o(t + 380), transform: TF(p.x, p.y, 1, rot), opacity: 0.9 }, { offset: 1, transform: TF(p.x, p.y, 1.5, rot), opacity: 0 }];
+          { offset: o(t + 380), transform: TF(p.x, p.y, 1, rot), opacity: 0.9 }];
+        if (held) kf.push({ offset: o(t + 380 + held), transform: TF(p.x, p.y, 1, rot), opacity: 0.9 });
+        kf.push({ offset: 1, transform: TF(p.x, p.y, 1.5, rot), opacity: 0 });
+        circles.push({ n, t, x: p.x, y: p.y, rot, rr, rx });
         halves.forEach(g => { g.style.opacity = '0'; g.animate(kf, { duration: D, delay: t0, easing: 'ease-out', fill: 'forwards' }); });
         portalAt.push({ t, x: p.x, y: p.y });
       });
@@ -1144,7 +1210,7 @@
     // the star beasts run through the forest under the falcon, bounding along the floor (or the river bank) behind the
     // part, and the five swords chase them through the air, each after its own beast (the green one after the falcon),
     // point first with a streak of its colour behind; at the mist they all leap into it and are gone
-    const runners = [], blades = [];
+    const runners = [], blades = [], fires = [], obstacles = [];
     if (ok) {
       const bsz = clamp(Math.min(vw, vh) * 0.11, 42, 92), kb = bsz / 100, fr = plan.fr;
       const lo = fr.x0 - sr.left + bsz * 0.45, hi = Math.max(lo, fr.x1 - sr.left - bsz * 0.45), gy = groundY - sr.top;
@@ -1153,9 +1219,12 @@
       // front to back behind the part: lion, wolf, wildcat, gorilla
       [0, 3, 4, 2].forEach((i, j) => {
         const g = pin(svgEl('g', {}, runG)), b = gmBeast(g, i, false), x0 = plan.dir > 0 ? -bsz * (1.5 + j) : vw + bsz * (1.5 + j);
-        void b;
+        // a clip at the water line, in the beast's own units, so a swimmer or a wader sinks into the river
+        const cid = randomId('gm-wade-'), cp = svgEl('clipPath', { id: cid }, defs);
+        const clipR = svgEl('rect', { x: -120, y: -400, width: 240, height: 2000 }, cp);
+        b.g.setAttribute('clip-path', `url(#${cid})`);
         g.style.transform = TF(x0, gy, kb);
-        runners.push({ g, i, j, x: x0, y: gy, ph: j * 1.3, lean: 0, op: 1, go: 500 + j * 220, hist: [] });
+        runners.push({ g, i, j, x: x0, y: gy, rx: x0, ry: gy, ph: j * 1.3, lean: 0, op: 1, go: 500 + j * 220, hist: [], clipR, clipH: 2000, leaps: [], leap: null, lastSp: 0, lastRip: 0, sx: kb, sy: kb });
       });
       const SL = clamp(bsz * 0.95, 44, 90);
       [1, 0, 3, 4, 2].forEach((i, j) => {
@@ -1169,6 +1238,60 @@
       });
       runners.forEach(r => { r.bsz = bsz; r.kb = kb; r.lo = lo; r.hi = hi; r.gy = gy; });
       blades.forEach(b => { b.up = b.who ? bsz * 1.15 : 34 * s; });
+      const byI = i => runners.find(r => r.i === i);
+      // through the circles: each beast leaps through every circle after the falcon, in turn, and the one whose
+      // element it is lets it out as it goes through (fire, thunder, water, petals)
+      const ELEM = { 0: [0, 'fire'], 1: [3, 'thunder'], 2: [2, 'water'], 3: [4, 'petals'] };
+      circles.filter(c => c.n < 4).forEach(c => runners.forEach(r => {
+        const h = Math.max(0, gy - c.y), dur = clamp(520 + h * 1.1, 560, 1250);
+        r.leaps.push({ c, tP: c.t + 300 + r.j * 240, dur, el: ELEM[c.n][0] === r.i ? ELEM[c.n][1] : null });
+      }));
+      // the antler's top: the lion breathes fire at it from its tine
+      const top = circles.find(c => c.n === 4);
+      if (top) fires.push({ t: top.t + 250, c: top, who: byI(0) });
+      // the river: from just after each one's leap into it until the antler, each crosses in its own way
+      runners.forEach(r => { r.rv0 = ms(plan.river[0]) + 650 + r.j * 260; r.rv1 = ms(plan.river[1]) + r.j * 160; });
+      // up the antler: each climbs to its own perch, hopping from flower to flower once the falcon has drawn it
+      const exitAt = ms(plan.mist - 0.025), A = plan.antler.map(ln => ln.pts.map(p => ({ x: p.x - sr.left, y: p.y - sr.top })));
+      const beam = q => A[0][Math.round(clamp(q, 0, 1) * (A[0].length - 1))], tine = n => A[1 + n] || A[0];
+      const tipT = n => ms(plan.blossomAt(tine(n)[tine(n).length - 1].x + sr.left, tine(n)[tine(n).length - 1].y + sr.top));
+      const route = {
+        0: [tipT(0) + 120, [beam(0.18), tine(0)[0], tine(0)[tine(0).length - 1]]],
+        3: [tipT(1) + 120, [beam(0.3), tine(1)[0], tine(1)[tine(1).length - 1]]],
+        4: [tipT(2) + 120, [beam(0.4), beam(0.7), tine(2)[0], tine(2)[tine(2).length - 1]]],
+        2: [ms(plan.ant[1]) + 150 - 4 * 380, [beam(0.3), beam(0.6), beam(0.85), beam(1)]]
+      };
+      runners.forEach(r => {
+        const [t0, pts] = route[r.i];
+        let hop = 380;
+        if (t0 + pts.length * hop > exitAt - 120) hop = Math.max(200, (exitAt - 120 - t0) / pts.length);
+        r.climb = { t0: Math.min(t0, exitAt - 120 - pts.length * hop), pts, hop, at: null };
+      });
+      // clear the path: fallen logs and roots across the floor ahead, each knocked away by its own beast, who
+      // surges to the front for it: the lion swipes, the wolf rams, the gorilla smashes, the wildcat pounces
+      const obsG = svgEl('g', {}, group);
+      group.insertBefore(obsG, runG);
+      const Xw = q => plan.dir > 0 ? fr.x1 - fr.w * q : fr.x0 + fr.w * q;
+      [[0.3, 0], [0.47, 3], [0.64, 2], [0.81, 4]].forEach(([q, who], k) => {
+        const ox = Xw(q) - sr.left;
+        let best = 1e9, ft = plan.weave[0];
+        plan.samples.forEach(S => { if (S.t >= plan.weave[0] && S.t <= plan.weave[1] && Math.abs(S.x - ox) < best) { best = Math.abs(S.x - ox); ft = S.t; } });
+        const g = pin(svgEl('g', {}, obsG)), L = bsz * 1.25, hh = bsz * 0.24;
+        if (k % 2 === 0) {
+          svgEl('path', { d: `M${px(-L / 2)} ${px(-hh)} H${px(L / 2)} A${px(hh * 0.45)} ${px(hh / 2)} 0 0 1 ${px(L / 2)} 0 H${px(-L / 2)} Z`, fill: '#5a3a20', stroke: '#24150a', 'stroke-width': px(1.4 * s) }, g);
+          svgEl('ellipse', { cx: px(-L / 2), cy: px(-hh / 2), rx: px(hh * 0.45), ry: px(hh / 2), fill: '#c89a60', stroke: '#24150a', 'stroke-width': px(1.2 * s) }, g);
+          svgEl('ellipse', { cx: px(-L / 2), cy: px(-hh / 2), rx: px(hh * 0.22), ry: px(hh * 0.25), fill: 'none', stroke: '#8a6236', 'stroke-width': px(1 * s) }, g);
+          svgEl('path', { d: `M${px(-L * 0.3)} ${px(-hh)} q${px(L * 0.2)} ${px(-hh * 0.5)} ${px(L * 0.5)} 0`, fill: 'none', stroke: '#3f7a3c', 'stroke-width': px(4 * s), 'stroke-linecap': 'round' }, g);
+          svgEl('path', { d: `M${px(L * 0.1)} ${px(-hh)} l${px(L * 0.08)} ${px(-hh * 0.9)} M${px(L * 0.18)} ${px(-hh * 1.5)} l${px(L * 0.07)} ${px(-hh * 0.2)}`, fill: 'none', stroke: '#3b2412', 'stroke-width': px(2.2 * s), 'stroke-linecap': 'round' }, g);
+        } else {
+          [[-0.45, 0.2, 1.1], [-0.1, 0.5, 1.3], [0.2, 0.45, 0.9]].forEach(([a, w, hk]) => svgEl('path', { d: `M${px(L * a)} 0 C${px(L * a)} ${px(-hh * 2.4 * hk)} ${px(L * (a + w))} ${px(-hh * 2.4 * hk)} ${px(L * (a + w))} 0`, fill: 'none', stroke: '#4a3020', 'stroke-width': px(5 * s), 'stroke-linecap': 'round' }, g));
+          svgEl('path', { d: `M${px(-L * 0.5)} 0 H${px(L * 0.55)}`, stroke: '#2c1a0c', 'stroke-width': px(3 * s), 'stroke-linecap': 'round' }, g);
+        }
+        g.style.transform = TF(ox, gy);
+        g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 300 + k * 120, fill: 'backwards' });
+        obstacles.push({ g, x: ox, y: gy, who: byI(who), tH: ms(ft) + 220, done: false, k });
+      });
+      obstacles.forEach(o => { o.who.rush = o; });
     }
     const atLag = (hist, t) => {
       if (!hist.length) return null;
@@ -1176,6 +1299,13 @@
       while (k > 0 && hist[k].t > t) k--;
       const a = hist[k], b = hist[Math.min(k + 1, hist.length - 1)], q = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0;
       return { x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, op: a.op };
+    };
+    // a circle flashes in a beast's colour as it goes through
+    const flashRing = (c, i) => {
+      const g = pin(svgEl('g', {}, above));
+      [[GM_TEAM[i], 5], ['#ffffff', 1.6]].forEach(([col, w]) => svgEl('ellipse', { rx: px(c.rx), ry: px(c.rr), fill: 'none', stroke: col, 'stroke-width': px(w * s) }, g));
+      g.animate([{ transform: TF(c.x, c.y, 1, c.rot), opacity: 1 }, { transform: TF(c.x, c.y, 1.3, c.rot), opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'forwards' }).finished.then(() => g.remove(), () => {});
+      gmSparks(group, c.x, c.y, c.rr * 0.9, 0, a => a, rnd, [GM_TEAM[i], GM_LIGHT[i], '#ffffff'], 8, 2.2 * s);
     };
     const falHist = [];
     let lastT = 0, exitT = null;
@@ -1203,26 +1333,141 @@
         lastT = t;
         if (exitT == null && f >= plan.mist - 0.025) exitT = t;
         runners.forEach(r => {
-          let x, y;
+          let x, y, sx = r.kb, sy = r.kb, clipAt = 2000;
+          const G = GM_GAIT[r.i], bsz = r.bsz;
           if (exitT != null && t > exitT + r.j * 90) {
-            if (r.ex == null) { r.ex = r.x; r.ey = r.y; }
+            // into the mist: the last circle flashes in each one's colour as it goes through, and each lets out its
+            // element on the way
+            if (r.ex == null) { r.ex = r.rx; r.ey = r.ry; r.leap = null; }
             const u = clamp((t - exitT - r.j * 90) / 650, 0, 1), M = { x: plan.M.x - sr.left, y: plan.M.y - sr.top };
-            x = r.ex + (M.x - r.ex) * ease(u); y = r.ey + (M.y - r.ey) * ease(u) - Math.sin(u * Math.PI) * r.bsz * 1.2;
+            x = r.ex + (M.x - r.ex) * ease(u); y = r.ey + (M.y - r.ey) * ease(u) - Math.sin(u * Math.PI) * bsz * 1.2;
             r.op = 1 - clamp((u - 0.55) / 0.45, 0, 1);
             r.lean = -face * 20 * u;
+            sx *= r.k2 || 1; sy *= r.k2 || 1;
+            if (u >= 0.5 && !r.misted) {
+              r.misted = true;
+              const c = circles.find(q => q.n === 5);
+              if (c) flashRing(c, r.i);
+              gmElement(group, GM_GAIT[r.i].el, x, y - 60 * r.kb, plan.sw.x - sr.left - x, plan.sw.y - sr.top - y, s, rnd, 0.6);
+            }
+          } else if (r.climb.at != null || (t >= r.climb.t0 && !r.leap)) {
+            // up the antler: hop by hop to its perch, petals bursting where it lands, then waits there
+            const C = r.climb;
+            if (C.at == null) { C.at = t; C.from = { x: r.rx, y: r.ry }; C.k = 0; }
+            const k = Math.min(Math.floor((t - C.at) / C.hop), C.pts.length);
+            while (C.k < k) { const L = C.pts[C.k++]; gmSparks(group, L.x, L.y, 22 * s, 0, a => a, rnd, ['#ffd0e6', GM_TEAM[4], '#ffffff', GM_LIGHT[r.i]], 8, 2 * s); }
+            const sc2 = 1 - 0.18 * clamp((t - C.at) / (C.hop * C.pts.length), 0, 1);
+            if (k >= C.pts.length) {
+              const P = C.pts[C.pts.length - 1];
+              x = P.x; y = P.y - Math.abs(Math.sin(t / 420 + r.j)) * 2 * s;
+              r.lean *= 0.9;
+            } else {
+              const a = k ? C.pts[k - 1] : C.from, b = C.pts[k], u = (t - C.at - k * C.hop) / C.hop, hgt = Math.max(bsz * 0.3, (a.y - b.y) * 0.35);
+              x = a.x + (b.x - a.x) * ease(u); y = a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * hgt;
+              r.lean += (clamp((b.x - a.x) * 0.25, -20, 20) - r.lean) * 0.3;
+              sy *= 1 + 0.1 * Math.sin(u * Math.PI); sx *= 1 - 0.06 * Math.sin(u * Math.PI);
+            }
+            sx *= sc2; sy *= sc2; r.k2 = sc2;
+            r.x = x;
           } else {
-            // at the edge of the page they wait in a line, each a body apart, instead of piling up in one spot
-            const gap = r.bsz * 0.85, back = face > 0 ? 3 - r.j : r.j;
-            const tx = t < r.go ? r.x : clamp(p.x - face * r.bsz * (0.75 + r.j * 0.95), r.lo + back * gap, r.hi - (3 - back) * gap), dx = (tx - r.x) * (1 - Math.exp(-dt / 260));
-            x = r.x + dx;
-            const v = dt ? dx / dt : 0;
-            r.ph += Math.abs(dx) / (r.bsz * 0.32);
-            y = r.gy - Math.abs(Math.sin(r.ph)) * r.bsz * 0.24 * clamp(Math.abs(v) * 5, 0, 1);
-            r.lean += (clamp(v * 40, -16, 16) - r.lean) * 0.2;
+            // the run, in each one's own way: the lion bounds, the gorilla knuckle-walks, the wolf lopes long and
+            // low, the wildcat darts ahead and checks
+            const gap = bsz * 0.85, back = face > 0 ? 3 - r.j : r.j;
+            const dart = G.dart ? face * bsz * G.dart * (((t / 700 + r.j * 0.37) % 1) < 0.45 ? 1 : -0.3) : 0;
+            const tx = t < r.go ? r.x : clamp(p.x - face * bsz * (0.75 + r.j * 0.95) + dart, r.lo + back * gap, r.hi - (3 - back) * gap), dx = (tx - r.x) * (1 - Math.exp(-dt / G.tau));
+            r.x += dx;
+            const v = dt ? dx / dt : 0, mv = clamp(Math.abs(v) * 5, 0, 1);
+            r.ph += Math.abs(dx) / (bsz * G.step);
+            const bob = Math.abs(Math.sin(r.ph));
+            x = r.x;
+            y = r.gy - bob * bsz * G.amp * mv;
+            r.lean += (clamp(v * 40, -1, 1) * G.lean + (G.rock ? Math.sin(r.ph) * G.rock * mv : 0) - r.lean) * 0.2;
+            const st = mv * (bob - 0.4) * G.sq;
+            sx *= 1 - st * 0.6 + (G.long || 0) * mv; sy *= 1 + st - (G.long || 0) * 0.7 * mv;
+            // the river: the lion swims, the gorilla wades, the wolf leaps it in long bounds, the wildcat hops the stones
+            const w = clamp(Math.min((t - r.rv0) / 380, (r.rv1 - t) / 380), 0, 1);
+            if (w > 0) {
+              const ww = ease(w);
+              let wx = x, wy, onStone = false;
+              if (r.i === 0) wy = surf + bsz * 0.56 + Math.sin(t / 260 + r.j) * 1.5 * s;
+              else if (r.i === 2) wy = surf + bsz * 0.36 - bob * bsz * 0.05;
+              else if (r.i === 3) wy = surf + bsz * 0.04 - bob * bsz * 0.55 * mv;
+              else {
+                if (stones.length > 1) {
+                  const g0 = stones[0], gp = stones[1] - stones[0], f2 = clamp((x - g0) / gp, 0, stones.length - 1), k = Math.min(Math.floor(f2), stones.length - 2), q = f2 - k;
+                  const qh = clamp((q - 0.55) / 0.45, 0, 1);
+                  wx = g0 + (k + ease(qh)) * gp; wy = stoneY - Math.sin(qh * Math.PI) * bsz * 0.32;
+                  onStone = qh < 0.04;
+                } else wy = stoneY;
+              }
+              x += (wx - x) * ww; y += (wy - y) * ww;
+              clipAt = surf + (1 - ww) * bsz * 2;
+              // spray and rings on the water
+              if (ww > 0.5 && mv > 0.2) {
+                if ((r.i === 0 || r.i === 2) && t - r.lastRip > 300) {
+                  r.lastRip = t;
+                  const rg = pin(svgEl('ellipse', { rx: px(bsz * 0.35), ry: px(bsz * 0.08), fill: 'none', stroke: '#e8f8ff', 'stroke-width': px(1.4 * s) }, spray));
+                  rg.animate([{ transform: TF(x, surf, 0.5), opacity: 0.9 }, { transform: TF(x, surf, 1.8), opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' }).finished.then(() => rg.remove(), () => {});
+                }
+                const touch = r.i === 3 ? bob < 0.12 : r.i === 2 ? bob > 0.9 : r.i === 4 ? onStone && ww > 0.9 : false;
+                if (touch && t - r.lastSp > (r.i === 3 ? 240 : 320)) {
+                  r.lastSp = t;
+                  for (let q = 0; q < (r.i === 4 ? 2 : 4); q++) {
+                    const d = pin(svgEl('circle', { r: px((1.6 + rnd() * 1.4) * s), fill: q % 2 ? '#d8f0ff' : '#ffffff' }, spray)), ddx = (rnd() - 0.5) * bsz * 0.8, up = (10 + rnd() * 18) * s;
+                    d.animate([{ transform: TF(x, surf), opacity: 1 }, { transform: TF(x + ddx * 0.6, surf - up, 1), opacity: 1, offset: 0.5 }, { transform: TF(x + ddx, surf + 6 * s, 0.6), opacity: 0 }], { duration: 560, easing: 'ease-out', fill: 'forwards' }).finished.then(() => d.remove(), () => {});
+                  }
+                }
+              }
+            }
+            // clear the path: it surges to the front for its log or root and knocks it out of the way
+            const o = r.rush;
+            if (o && t > o.tH - 450 && t < o.tH + 550) {
+              const bl = t < o.tH ? ease((t - (o.tH - 450)) / 450) : 1 - ease((t - o.tH) / 550), wd = -plan.dir;
+              x += (o.x - wd * bsz * 0.4 - x) * bl;
+              const u = clamp((t - (o.tH - 380)) / 380, 0, 1);
+              if (r.i === 2 || r.i === 4) y -= Math.sin(u * Math.PI) * bsz * (r.i === 2 ? 0.5 : 0.45) * bl;
+              r.lean += (wd * (r.i === 3 ? 26 : r.i === 0 ? 30 : 12) * bl - r.lean) * 0.3;
+              if (t >= o.tH && !o.done) {
+                o.done = true;
+                const dd = (150 + rnd() * 60) * s, spn = wd * (200 + rnd() * 160);
+                o.g.animate([{ transform: TF(o.x, o.y), opacity: 1 }, { transform: TF(o.x + wd * dd * 0.6, o.y - (r.i === 2 ? 60 : 130) * s, 0.9, spn * 0.5), opacity: 1, offset: 0.45 }, { transform: TF(o.x + wd * dd, o.y + 40 * s, 0.7, spn), opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+                gmSparks(group, o.x, o.y - bsz * 0.15, 40 * s, 0, a => a, rnd, [GM_LEAF[3], GM_LEAF[4], '#8a6236', GM_LIGHT[r.i]], 12, 2.4 * s);
+              }
+            }
+            // a leap through a circle, the circle flashing its colour as it goes through
+            if (!r.leap) {
+              while (r.leaps.length && t >= r.leaps[0].tP - r.leaps[0].dur / 2) {
+                const L = r.leaps.shift(), late = t - (L.tP - L.dur / 2);
+                if (late > 500 || r.climb.at != null) { if (L.el) gmElement(group, L.el, x, y - 60 * r.kb, L.c.x - x, L.c.y - y, s, rnd); continue; }
+                const S = { x, y }, dl = Math.sign(L.c.x - S.x) || face, E = { x: clamp(L.c.x + dl * Math.max(bsz * 1.2, Math.abs(L.c.x - S.x) * 0.8), r.lo, r.hi), y: r.gy };
+                r.leap = Object.assign(L, { S, E, at: t, Q: { x: 2 * L.c.x - (S.x + E.x) / 2, y: 2 * L.c.y - (S.y + E.y) / 2 }, through: false });
+                break;
+              }
+            }
+            const L = r.leap;
+            if (L) {
+              const u = clamp((t - L.at) / L.dur, 0, 1), v2 = 1 - u;
+              x = v2 * v2 * L.S.x + 2 * v2 * u * L.Q.x + u * u * L.E.x;
+              y = v2 * v2 * L.S.y + 2 * v2 * u * L.Q.y + u * u * L.E.y;
+              const tdx = 2 * v2 * (L.Q.x - L.S.x) + 2 * u * (L.E.x - L.Q.x), tdy = 2 * v2 * (L.Q.y - L.S.y) + 2 * u * (L.E.y - L.Q.y);
+              r.lean += (clamp(Math.atan2(tdy, Math.abs(tdx) + 0.001) * 90 / Math.PI, -30, 30) * (tdx >= 0 ? 1 : -1) - r.lean) * 0.3;
+              sx = r.kb * 0.94; sy = r.kb * 1.1;
+              if (u >= 0.5 && !L.through) {
+                L.through = true;
+                flashRing(L.c, r.i);
+                if (L.el) gmElement(group, L.el, x, y - 60 * r.kb, L.E.x - L.S.x, L.E.y - L.S.y - bsz, s, rnd);
+              }
+              if (u >= 1) { r.leap = null; r.x = L.E.x; }
+            }
           }
-          r.x = x; r.y = y;
-          r.g.style.transform = TF(x, y, r.kb, r.lean);
+          // the lion's fire at the antler's top, from its perch
+          while (fires.length && fires[0].t <= t) { const F2 = fires.shift(); if (F2.who) gmElement(group, 'fire', F2.who.rx, F2.who.ry - 60 * F2.who.kb, F2.c.x - F2.who.rx, F2.c.y - F2.who.ry, s, rnd); }
+          r.rx = x; r.ry = y;
+          r.g.style.transform = TF(x, y, sx, r.lean, sy);
           r.g.style.opacity = String(r.op);
+          // the water line, in the beast's own units
+          const cl = clipAt >= 1999 ? 2000 : Math.round(clamp((clipAt - y) / ((sy + sx) / 2) + 400, 0, 2000));
+          if (cl !== r.clipH) { r.clipH = cl; r.clipR.setAttribute('height', cl); }
           r.hist.push({ t, x, y, op: r.op });
           if (r.hist.length > 90) r.hist.shift();
         });
