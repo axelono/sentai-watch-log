@@ -1,7 +1,9 @@
 // Roll-call scenes: a CRT line drawing per season, drawn from the show's premise only, in scenes/<id>.svg.
 // Only the active season's file is fetched, and it is inlined so the page's Pause motion can still its animation.
 // Seasons without a drawing yet just show the plain screen.
-export const SCENES = new Set(['denziman']);
+export const SCENES = new Set([
+  'denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman', 'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman',
+]);
 
 export async function showScene(box, season) {
   const id = season && SCENES.has(season.id) ? season.id : null;

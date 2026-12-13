@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-sunvulcan" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Sun Vulcan: sunrise over a horizon split into sky, sea and land. The sun climbs and pulses, the waves roll. */
+    .scene-sunvulcan .sun { animation:sv-rise 10s ease-in-out infinite alternate }
+    @keyframes sv-rise { from { transform:translateY(8px) } to { transform:translateY(-4px) } }
+    .scene-sunvulcan .rays { animation:sv-rays 4s ease-in-out infinite }
+    @keyframes sv-rays { 0%,100% { opacity:.35 } 50% { opacity:.9 } }
+    .scene-sunvulcan .waves { animation:sv-roll 3s linear infinite }
+    @keyframes sv-roll { to { stroke-dashoffset:-16 } }
+    .scene-sunvulcan .gull { animation:sv-gull 6s ease-in-out infinite alternate }
+    @keyframes sv-gull { to { transform:translate(-10px,3px) } }
+
+    @media (prefers-reduced-motion: reduce) { .scene-sunvulcan * { animation:none !important } }
+  </style>
+<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <g class="sun"><path d="M258 118 A38 38 0 0 1 334 118"/><path d="M270 118 A26 26 0 0 1 322 118" opacity=".6"/><path d="M282 118 A14 14 0 0 1 310 118" opacity=".4"/>
+    <g class="rays" stroke-width="1.2"><path d="M296 72 V58 M268 82 l-9 -9 M324 82 l9 -9 M252 104 h-12 M340 104 h12 M281 74 l-4 -12 M311 74 l4 -12"/></g></g>
+  <g stroke-width="1.2"><path d="M150 118 C166 104 178 102 192 110 C202 98 218 96 236 118"/>
+    <path d="M168 112 l6 -5 M186 114 l6 -6 M206 112 l6 -6" opacity=".5"/></g>
+  <g class="waves" stroke-width="1" opacity=".7" stroke-dasharray="6 2"><path d="M246 123 C252 121 258 125 264 123 S276 121 282 123 S294 125 300 123 S312 121 318 123 S330 125 336 123 S348 121 356 123"/>
+    <path d="M262 127 C268 125 274 129 280 127 S292 125 298 127 S310 129 316 127 S328 125 334 127"/></g>
+  <g class="gull" stroke-width="1.1"><path d="M220 46 q5 -5 10 0 q5 -5 10 0"/><path d="M246 34 q4 -4 8 0 q4 -4 8 0"/></g>
+</svg>
