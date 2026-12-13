@@ -919,9 +919,10 @@
     const add = (x, y, w) => raw.push({ x, y, w });
     const bez = (c, b, n, w) => { const a = last(); for (let j = 1; j <= n; j++) { const u = j / n, v = 1 - u; add(v * v * a.x + 2 * v * u * c.x + u * u * b.x, v * v * a.y + 2 * v * u * c.y + u * u * b.y, w); } };
     const line = (b, w) => { const a = last(), n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 14)); for (let j = 1; j <= n; j++) add(a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n, w); };
-    // 1. the map, over the sky above the garage, and its streets
-    const my0 = Math.max(by0 + 10, vh * 0.06), my1 = clamp(Math.min(W.top - 14 * sc, vh * 0.46), my0 + vh * 0.16, by1 - 40);
-    const mh = my1 - my0, mw = Math.min((bx1 - bx0) * 0.88, mh * 2.6), mx0 = clamp(vw / 2, bx0 + mw / 2 + 8, bx1 - mw / 2 - 8) - mw / 2, mx1 = mx0 + mw;
+    // 1. the map, over the sky above the garage, and its streets;
+    //    big: it may cover the garage's sign and roof, down to just above the opening
+    const my0 = Math.max(by0 + 10, vh * 0.05), my1 = clamp(Math.min(W.O.t - 10 * sc, vh * 0.6), my0 + vh * 0.2, by1 - 40);
+    const mh = my1 - my0, mw = Math.min((bx1 - bx0) * 0.92, mh * 2.2), mx0 = clamp(vw / 2, bx0 + mw / 2 + 8, bx1 - mw / 2 - 8) - mw / 2, mx1 = mx0 + mw;
     const gx0 = mx0 + mw * 0.1, gw = mw * 0.8, gy0 = my0 + mh * 0.14, gh = mh * 0.72;
     const mirror = W.se < vw / 2;
     const node = ([c, rr]) => ({ x: gx0 + (mirror ? 4 - c : c) * gw / 4, y: gy0 + rr * gh / 2 });
