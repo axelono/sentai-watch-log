@@ -58,9 +58,14 @@ async function installKey(turn, job, slot) {
 // open gaps where a full-window effect no longer covers the page. Wheel, touch and scroll keys are ignored until
 // the landing ends; the page doesn't switch to overflow:hidden, because the scrollbar vanishing on desktop would
 // shift the layout mid-effect.
-function holdScroll(stage) {
+function holdScroll(stage, rackKey) {
   const box = stage.getBoundingClientRect();
-  if (box.top < 0 || box.bottom > innerHeight) stage.scrollIntoView({block: box.height > innerHeight ? 'start' : 'center', behavior: 'instant'});
+  const bottom = rackKey.getBoundingClientRect().bottom;
+  // Frame both ends of the install before page-wide effects measure the window.
+  if (box.top < 0 || bottom > innerHeight) {
+    const spare = Math.max(0, innerHeight - (bottom - box.top));
+    scrollBy({top: box.top - spare / 2, behavior: 'instant'});
+  }
   const x = scrollX, y = scrollY;
   const stop = event => { if (event.cancelable) event.preventDefault(); };
   const keys = event => {
@@ -94,7 +99,7 @@ export function createInstaller(hq) {
     if (!list.length || rack.inert) return;
     rack.inert = byId('log-next').inert = true;
     byId('panel').hidden = true;
-    const release = holdScroll(byId('stage'));
+    const release = holdScroll(byId('stage'), slotOf(list[0]).firstElementChild);
     try {
       for (const season of list) {
         const slot = slotOf(season);

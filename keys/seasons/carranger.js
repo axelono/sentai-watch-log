@@ -986,7 +986,9 @@
       streetIdx.push(raw.length - 1); streetF.push(f);
     }
     // 4. the overpass: a ramp from the street's far end up above the rooftops, a loop, and on back toward the garage
-    const ov0 = raw.length - 1, roofY = clamp(W.Gs - vh * 0.34, vh * 0.2, W.Gs - 60 * sc), lr = clamp(Math.min(W.spanLen * 0.12, vh * 0.1), 28, 110);
+    const ov0 = raw.length - 1, roofY = clamp(W.Gs - vh * 0.34, vh * 0.2, W.Gs - 60 * sc);
+    // The helmet rides two radii above the ramp at the crown of the loop.
+    const lr = Math.min(clamp(Math.min(W.spanLen * 0.12, vh * 0.1), 28, 110), Math.max(1, (roofY - by0 - 32 * sc) / 2));
     const back = -W.dir, LC = { x: clamp(W.sa + back * Math.max(W.spanLen * 0.32, lr * 2.4), bx0 + lr + 10, bx1 - lr - 10), y: roofY - lr };
     const ribbon0 = raw.length - 1;
     bez({ x: W.sa, y: roofY }, { x: LC.x, y: roofY }, 22, 0.85);

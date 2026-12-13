@@ -919,7 +919,7 @@
   function bioPlanet(page, [kx], box, at) {
     const vw = innerWidth, vh = innerHeight;
     const R = clamp(Math.min(vw, vh) * 0.17, 46, 100);
-    const px = kx + (kx > vw / 2 ? -1 : 1) * Math.min(70, vw * 0.12), py = Math.max(R * 0.55, box.top - R - Math.min(150, box.top * 0.3)); // high enough that the lineage has a way to come down
+    const px = kx + (kx > vw / 2 ? -1 : 1) * Math.min(70, vw * 0.12), py = Math.max(R + 2, box.top - R - Math.min(150, box.top * 0.3)); // high enough that the lineage has a way to come down
     const uid = randomId('bp');
     const defs = svgEl('defs', {}, page);
     const gr = svgEl('radialGradient', { id: uid + 'g', cx: 0.36, cy: 0.3, r: 0.78 }, defs);

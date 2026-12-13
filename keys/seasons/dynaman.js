@@ -1043,7 +1043,8 @@
     const ups = [0.3, 0.28, 0.32, 0.2], tumble = [520, -560, 600, -420];
     for (let i = 0; i < 4; i++) {
       const P = K[i], Q = K[i + 1], apex = Math.max(top, Math.min(P.y, Q.y) - H * ups[i]);
-      const C = { x: (P.x + Q.x) / 2, y: 2 * apex - (P.y + Q.y) / 2 }, r0 = spin, n = 11;
+      // Unequal launch and landing heights put the apex away from halfway.
+      const C = { x: (P.x + Q.x) / 2, y: apex - Math.sqrt(Math.max(0, P.y - apex) * Math.max(0, Q.y - apex)) }, r0 = spin, n = 11;
       for (let k = 1; k <= n; k++) {
         const u = k / n, v = 1 - u;
         // fast off the blast, a hang over the top, falling faster onto the next charge
