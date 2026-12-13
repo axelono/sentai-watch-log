@@ -1,25 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="scene-turboranger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
   <style>
-    /* Turboranger: a high school by the road, ancient seal stones in the hills. Headlights sweep past along the road. */
-    .scene-turboranger .lane { animation:tb-lane 1.2s linear infinite }
-    @keyframes tb-lane { to { stroke-dashoffset:-14 } }
-    .scene-turboranger .car { animation:tb-car 5s ease-in infinite }
-    @keyframes tb-car { 0% { transform:translate(0,0) scale(.5); opacity:0 } 10% { opacity:1 } 60% { transform:translate(-60px,14px) scale(1.3); opacity:1 } 70%,100% { transform:translate(-80px,18px) scale(1.5); opacity:0 } }
+    /* Turboranger: the race circuit. A curve of track with kerbs, the start-light gantry above it and old seal stones on the run-off. The lights count down, a car laps the curve and the seals glow. */
+    .scene-turboranger .light { animation:tb-light 5s steps(1,end) infinite }
+    .scene-turboranger .light:nth-child(2) { animation-delay:.4s } .scene-turboranger .light:nth-child(3) { animation-delay:.8s }
+    .scene-turboranger .light:nth-child(4) { animation-delay:1.2s } .scene-turboranger .light:nth-child(5) { animation-delay:1.6s }
+    @keyframes tb-light { 0% { fill:none } 10% { fill:#7be79a } 60%,100% { fill:none } }
+    .scene-turboranger .car { offset-path:path('M176 118 C220 100 300 104 350 92'); animation:tb-lap 4s ease-in infinite }
+    @keyframes tb-lap { 0% { offset-distance:0%; opacity:0 } 10% { opacity:1 } 90% { opacity:1 } 100% { offset-distance:100%; opacity:0 } }
     .scene-turboranger .seal { animation:tb-seal 6s ease-in-out infinite }
-    @keyframes tb-seal { 50% { opacity:.35 } }
+    @keyframes tb-seal { 50% { opacity:.3 } }
 
     @media (prefers-reduced-motion: reduce) { .scene-turboranger * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <path d="M276 104 L200 128 M286 104 L356 128"/>
-  <g class="lane" stroke-width="1.2" stroke-dasharray="7 7"><path d="M281 104 L278 128"/></g>
-  <path d="M276 104 H286" stroke-width="1"/>
-  <path d="M168 118 V90 H244 V118 M168 90 L206 78 L244 90 M200 118 V104 H212 V118"/>
-  <circle cx="206" cy="86" r="4" stroke-width="1"/><path d="M206 86 v-2 M206 86 h2" stroke-width="1"/>
-  <g stroke-width="1.6" stroke-dasharray="3 5" opacity=".7"><path d="M174 98 H198 M214 98 H238 M174 108 H194 M218 108 H238"/></g>
-  <path d="M290 104 C306 90 322 84 340 86 S356 96 356 104" opacity=".8"/>
-  <g class="seal" stroke-width="1.2"><path d="M310 92 V80 h6 V92 M326 88 V74 h6 V88 M344 92 V82 h5 V92"/>
-    <path d="M311 84 h4 M327 80 h4 M345 86 h3" stroke-width=".9"/></g>
-  <g class="car"><g transform="translate(281 106)"><circle cx="-3" cy="0" r="1.6" fill="#7be79a"/><circle cx="3" cy="0" r="1.6" fill="#7be79a"/>
-    <path d="M-3 0 l-6 6 M3 0 l6 6" stroke-width=".8" opacity=".6"/></g></g>
+  <path d="M168 126 C214 108 296 110 356 96"/><path d="M186 112 C224 96 300 98 350 86" opacity=".8"/>
+  <g stroke-width="2.4" stroke-dasharray="4 4" opacity=".6"><path d="M168 126 C214 108 296 110 356 96"/></g>
+  <path d="M240 108 V60 M320 100 V54 M240 60 H320 M236 66 H324" stroke-width="1.2"/>
+  <g stroke-width="1.1"><circle class="light" cx="256" cy="72" r="3.4"/><circle class="light" cx="270" cy="72" r="3.4"/><circle class="light" cx="284" cy="72" r="3.4"/>
+    <circle class="light" cx="298" cy="72" r="3.4"/><circle class="light" cx="312" cy="72" r="3.4"/></g>
+  <g class="seal" stroke-width="1.2"><path d="M198 92 V80 h6 V92 M214 90 V76 h6 V90 M332 80 V68 h5 V80"/><path d="M199 86 h4 M215 82 h4 M333 74 h3" stroke-width=".9"/></g>
+  <g class="car"><path d="M-6 0 h12 l-2 -3 h-8 z" stroke-width="1.2"/></g>
 </svg>

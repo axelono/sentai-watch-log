@@ -19,4 +19,6 @@
   <path d="M162 118 V96 M156 96 H200 M168 118 V96 M188 118 V96 M194 118 V96 M156 92 H200 L196 96 M160 92 L164 96 M206 118 V104 l4 -2 l-2 -4 l4 0 V118" stroke-width="1.2"/>
   <g opacity=".5" stroke-width="1"><path d="M172 118 l4 -6 l6 2 M214 118 l6 -4"/></g>
   <g class="ptero" stroke-width="1.3"><path d="M330 30 l-14 -8 l6 8 l-12 2 l12 2 l-6 8 l14 -8 l8 -2 z M338 30 l6 -2"/></g>
+  <g stroke-width="1" opacity=".7"><path d="M214 116 l2 -3 l2 3 m-2 -3 v-2 M226 110 l2 -3 l2 3 m-2 -3 v-2 M238 116 l2 -3 l2 3 m-2 -3 v-2"/>
+    <path d="M344 118 C344 108 350 102 356 100 M344 110 l-5 -3 M346 106 l-4 -4 M350 102 l-1 -5"/></g>
 </svg>

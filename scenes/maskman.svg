@@ -1,23 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="scene-maskman" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
   <style>
-    /* Maskman: a dojo on the surface and an underground kingdom drawn beneath it. Aura rings breathe out from the dojo. */
+    /* Maskman: an ink painting. A dojo under a waterfall, brush-line ridges behind it and mist between them. The water falls and the mist drifts. */
+    .scene-maskman .fall { animation:mk-fall .9s linear infinite }
+    @keyframes mk-fall { to { stroke-dashoffset:-12 } }
+    .scene-maskman .mist { animation:mk-mist 12s ease-in-out infinite alternate }
+    @keyframes mk-mist { to { transform:translateX(-16px) } }
     .scene-maskman .aura { transform-box:fill-box; transform-origin:center; animation:mk-aura 4s ease-out infinite }
-    .scene-maskman .aura.b { animation-delay:-2s }
-    @keyframes mk-aura { 0% { transform:scale(.6); opacity:.9 } 100% { transform:scale(1.5); opacity:0 } }
-    .scene-maskman .under { animation:mk-under 6s ease-in-out infinite }
-    @keyframes mk-under { 50% { opacity:.3 } }
+    @keyframes mk-aura { 0% { transform:scale(.6); opacity:.8 } 100% { transform:scale(1.5); opacity:0 } }
 
     @media (prefers-reduced-motion: reduce) { .scene-maskman * { animation:none !important } }
   </style>
-  <g opacity=".5" stroke-width="1"><path d="M0 76 H360"/></g>
-  <path d="M150 76 H356" stroke-width="1.6"/>
-  <path d="M244 76 V60 H316 V76 M236 60 C252 54 262 46 280 42 C298 46 308 54 324 60 Z M270 76 V66 H290 V76"/>
-  <path d="M232 60 l-6 -3 M328 60 l6 -3" stroke-width="1.1"/>
-  <path d="M206 76 V64 M200 64 h12 M200 68 h12" stroke-width="1.1"/>
-  <ellipse class="aura" cx="280" cy="58" rx="56" ry="20" stroke-width="1"/><ellipse class="aura b" cx="280" cy="58" rx="56" ry="20" stroke-width="1"/>
-  <g class="under" stroke-width="1" opacity=".7" stroke-dasharray="4 3">
-    <path d="M170 126 C176 100 200 90 230 94 S300 84 330 96 S356 112 356 126"/>
-    <path d="M250 126 V108 l6 -10 l6 10 V126 M270 126 V102 l8 -14 l8 14 V126 M296 126 V108 l6 -10 l6 10 V126"/>
-    <path d="M196 106 l-6 8 M214 98 l-4 10 M326 104 l6 8"/></g>
-  <g opacity=".45" stroke-width="1"><path d="M160 82 l4 4 M184 80 l6 6 M330 82 l4 4 M346 80 l4 6"/></g>
+<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <path d="M160 86 C180 70 196 74 210 62 C222 52 236 58 248 50 C262 42 278 50 292 44" stroke-width="1.6"/>
+  <path d="M230 100 C252 88 270 92 290 80 C304 72 322 78 340 70 C348 66 354 68 358 70" stroke-width="1.2" opacity=".8"/>
+  <path d="M300 118 V40 M326 118 V40 M300 40 C306 36 320 36 326 40"/>
+  <g class="fall" stroke-width="1.2" stroke-dasharray="6 6"><path d="M306 42 V118 M313 42 V118 M320 42 V118"/></g>
+  <path d="M296 118 C304 112 322 112 330 118" stroke-width="1"/>
+  <path d="M196 118 V104 H252 V118 M188 104 C202 100 210 94 224 90 C238 94 246 100 260 104 Z M218 118 V108 H230 V118 M184 104 l-6 -3 M264 104 l6 -3"/>
+  <ellipse class="aura" cx="224" cy="102" rx="34" ry="12" stroke-width="1"/>
+  <g class="mist" stroke-width="1" opacity=".5" stroke-dasharray="14 5 4 5"><path d="M180 74 H290 M240 92 H350"/></g>
 </svg>

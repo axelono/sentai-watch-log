@@ -17,4 +17,6 @@
   <g opacity=".45" stroke-width="1"><path d="M210 72 l-6 12 M262 60 l-8 14 M322 88 l-4 8"/></g>
   <path d="M248 72 V64 H276 V72 M242 64 C250 62 254 58 262 56 C270 58 274 62 282 64 M252 56 V50 H272 V56 M248 50 C254 48 258 46 262 44 C266 46 270 48 276 50 M256 44 V40 H268 V44 M254 40 L262 34 L270 40" stroke-width="1.2"/>
   <g class="lamp" stroke-width="1.6" stroke-dasharray="1.5 4"><path d="M254 68 H272 M258 53 H268"/></g>
+  <g stroke-width="1.1"><path d="M290 118 V110 M286 110 L296 104 L306 110 M306 118 V110 M312 118 V112 M308 112 L318 106 L328 112 M328 118 V112 M334 118 V110 M330 110 L340 104 L350 110 M350 118 V110"/>
+    <path d="M288 113 H304 M310 115 H326 M332 113 H348" stroke-dasharray="2 2" opacity=".6"/></g>
 </svg>

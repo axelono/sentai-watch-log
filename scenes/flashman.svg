@@ -20,4 +20,6 @@
   <g stroke-width="1.1"><path class="star" d="M180 40 h4 m-2 -2 v4"/><path class="star" d="M200 64 h4 m-2 -2 v4"/><path class="star" d="M254 54 h4 m-2 -2 v4"/>
     <path class="star" d="M268 20 h4 m-2 -2 v4"/><path class="star" d="M332 26 h4 m-2 -2 v4"/><path class="star" d="M346 70 h4 m-2 -2 v4"/>
     <path class="star" d="M190 90 h4 m-2 -2 v4"/><path class="star" d="M318 96 h4 m-2 -2 v4"/><path class="star" d="M240 90 h4 m-2 -2 v4"/></g>
+  <g stroke-width=".9" opacity=".55" stroke-dasharray="2 3"><path d="M182 40 L256 54 L270 20 L334 26 L348 70"/></g>
+  <g fill="#7be79a" stroke="none"><circle cx="182" cy="40" r="1.6"/><circle cx="256" cy="54" r="1.6"/><circle cx="270" cy="20" r="1.6"/><circle cx="334" cy="26" r="1.6"/><circle cx="348" cy="70" r="1.6"/></g>
 </svg>
