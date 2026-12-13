@@ -441,8 +441,9 @@
   let gmGen = 0, gmStopLanding = null;
 
   // n spots, size across, spread over the window and kept off the boxes in avoid
-  function gmSpots(vw, vh, avoid, n, size, rnd, y0 = 0.3, y1 = 0.66) {
-    const out = [], tries = [];
+  // (soft boxes are kept clear where the page has room, and crossed as little as it can where it doesn't)
+  function gmSpots(vw, vh, avoid, n, size, rnd, y0 = 0.3, y1 = 0.66, soft = []) {
+    const out = [], tries = [], spare = [];
     for (let k = 0; k < 7; k++) for (let j = 0; j < 4; j++) tries.push([0.08 + k * 0.84 / 6 + (rnd() - 0.5) * 0.04, y0 + (y1 - y0) * ((j * 0.37 + k * 0.23) % 1)]);
     tries.sort(() => rnd() - 0.5);
     for (const [fx, fy] of tries) {
@@ -450,8 +451,12 @@
       const x = fx * vw, y = fy * vh, b = R(x - size / 2, y - size / 2, x + size / 2, y + size / 2);
       if (avoid.some(a => a && intersects(a, b, 6))) continue;
       if (out.some(o => Math.hypot(o.x - x, o.y - y) < size * 1.1)) continue;
+      const hits = soft.filter(a => intersects(a, b, 4)).length;
+      if (hits) { spare.push({ x, y, hits }); continue; }
       out.push({ x, y });
     }
+    spare.sort((a, b) => a.hits - b.hits);
+    for (const sp of spare) { if (out.length >= n) break; if (!out.some(o => Math.hypot(o.x - sp.x, o.y - sp.y) < size * 1.1)) out.push({ x: sp.x, y: sp.y }); }
     while (out.length < n) out.push({ x: vw * (0.1 + out.length * 0.2), y: vh * 0.2 });
     return out.sort((a, b) => a.x - b.x);
   }
@@ -463,6 +468,16 @@
     return out;
   }
   // points along a quadratic curve, n of them
+  // a tapered limb along the curve a c b, w0 wide at a and w1 at b, with a round tip
+  function gmLimbD(a, c, b, w0, w1) {
+    const P = gmCurve(a, c, b, 18), up = [], dn = [];
+    P.forEach((p, k) => {
+      const q = P[Math.min(k + 1, P.length - 1)], o = P[Math.max(k - 1, 0)], tx = q.x - o.x, ty = q.y - o.y, l = Math.hypot(tx, ty) || 1;
+      const w = (w0 + (w1 - w0) * k / (P.length - 1)) / 2, nx = -ty / l * w, ny = tx / l * w;
+      up.push(`${px(p.x + nx)} ${px(p.y + ny)}`); dn.push(`${px(p.x - nx)} ${px(p.y - ny)}`);
+    });
+    return `M${up.join(' L')} A${px(w1 / 2)} ${px(w1 / 2)} 0 0 1 ${dn[dn.length - 1]} L${dn.reverse().join(' L')} Z`;
+  }
   const gmCurve = (a, c, b, n) => Array.from({ length: n + 1 }, (_, k) => { const t = k / n, u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y }; });
 
   async function gmClick({ rotor, face, layer }) {
@@ -609,19 +624,21 @@
           });
           if (b.tip) {
             for (let k = 0; k < 2; k++) {
-              const lf = around(svgEl('path', { d: gmLeafD((8 + rnd() * 6) * sc), fill: GM_LEAF[3 + (k % 2)], stroke: '#0f2a18', 'stroke-width': 0.8, transform: `translate(${px(b.b.x)} ${px(b.b.y)}) rotate(${px(b.ang * 180 / Math.PI - 90 + (k ? 40 : -40))})` }, leafG), 0, 0);
+              const at = svgEl('g', { transform: `translate(${px(b.b.x)} ${px(b.b.y)}) rotate(${px(b.ang * 180 / Math.PI - 90 + (k ? 40 : -40))})` }, leafG);
+              const lf = pin(svgEl('path', { d: gmLeafD((13 + rnd() * 7) * sc), fill: GM_LEAF[3 + (k % 2)], stroke: '#0f2a18', 'stroke-width': 0.8 }, at));
               const tb = C.bud + rnd() * 700;
               tl(lf, [[0, { transform: 'scale(0)' }], [tb, { transform: 'scale(0)', easing: 'cubic-bezier(.3,1.6,.6,1)' }], [tb + 380, { transform: 'scale(1)' }]]);
             }
           }
         });
-        tl(crownG, [[0, { opacity: 1 }], [C.lift, { opacity: 1 }], [C.lift + C.liftMs, { opacity: 0 }]]);
+        tl(crownG, [[0, { opacity: 1 }], [C.dusk, { opacity: 1 }], [C.dusk + C.duskMs, { opacity: 0.32 }], [C.ring, { opacity: 0.32 }], [C.ring + C.ringMs, { opacity: 1 }], [C.lift, { opacity: 1 }], [C.lift + C.liftMs, { opacity: 0 }]]);
 
         // 4. dusk falls, and five pairs of eyes open in the trees: the star beasts, only their outlines and their eyes
         //    in the team colours; each flares as its element arrives
         tl(dusk, [[0, { opacity: 0 }], [C.dusk, { opacity: 0 }], [C.dusk + C.duskMs, { opacity: 0.62 }], [C.lift, { opacity: 0.62 }], [C.lift + C.liftMs, { opacity: 0 }]]);
         const bsz = clamp(Math.min(vw, vh) * 0.16, 58, 150);
-        const spots = gmSpots(vw, vh, [keyR, W.bayR], 5, bsz * 1.1, rnd);
+        const limbs = tips.filter(b => b.d <= 2).map(b => R(Math.min(b.a.x, b.b.x) - 8, Math.min(b.a.y, b.b.y) - 8, Math.max(b.a.x, b.b.x) + 8, Math.max(b.a.y, b.b.y) + 8));
+        const spots = gmSpots(vw, vh, [keyR, W.bayR], 5, bsz * 1.1, rnd, 0.3, 0.66, limbs);
         // left to right in the row order, so the team stands as on the key
         GM_ROW.forEach((i, j) => {
           const sp = spots[j], bt = gmBeast(beastG, i, true), k = bsz / 100, t0 = C.eyes[GM_EYE_ORDER.indexOf(i)], tf = tMember(i);
@@ -701,8 +718,8 @@
 
         // 6. five swords plunge into the ground round the key, each blade lit by its element, and a ring of light joins
         //    them; the key flares, the dusk lifts and the beasts fade back into the trees
-        const [rcx, rcy] = toScreen(120, 150), rx = Math.max(box.width * 0.82, 120 * sc), ry = rx * 0.32, SL = clamp(110 * sc, 80, 190);
-        const angs = [126, 198, 270, 342, 54].map(a => a * Math.PI / 180);
+        const [rcx, rcy] = toScreen(120, 200), rx = Math.max(box.width * 1.1, 140 * sc), ry = rx * 0.35, SL = clamp(110 * sc, 80, 190);
+        const angs = [90, 200, 340, 160, 20].map(a => a * Math.PI / 180);
         const ringD = `M${px(rcx - rx)} ${px(rcy)} A${px(rx)} ${px(ry)} 0 1 0 ${px(rcx + rx)} ${px(rcy)} A${px(rx)} ${px(ry)} 0 1 0 ${px(rcx - rx)} ${px(rcy)}`;
         const ringG = svgEl('g', {}, swordG);
         [[GM_GOLD, 12 * sc, 0.35], [GM_GOLD_LT, 3.5 * sc, 1]].forEach(([c, w, op]) => {
@@ -807,17 +824,20 @@
     const R0 = { x: X(0.97), y: yR };
     bez({ x: X(1.02), y: (last().y + yR) / 2 }, R0, 16, 0.85);
     const river0 = raw.length - 1;
-    line({ x: X(0.42), y: yR }, 0.8);
+    // the beam's foot: where the antler stands clearest of the key
+    const kx = W.keyR ? (W.keyR.x0 + W.keyR.x1) / 2 : -1e9;
+    const bq = [0.46, 0.56, 0.66, 0.76].reduce((a, q) => Math.abs(X(q - 0.12) - kx) > Math.abs(X(a - 0.12) - kx) ? q : a, 0.56);
+    line({ x: X(bq), y: yR }, 0.8);
     const river1 = raw.length - 1;
     // 4. the antler: its beam climbs from the river with a lean toward the bay, and the part goes out to the tip of
     //    each tine and back
-    const H = Math.min(fr.h * 0.62, yR - fr.y0 - 10), Lt = clamp(Math.min(fr.w * 0.14, H * 0.3), 30, 150);
-    const A0 = { x: X(0.42), y: yR }, A1 = { x: X(0.3), y: yR - H };
-    const beam = q => ({ x: A0.x + (A1.x - A0.x) * q * q, y: A0.y + (A1.y - A0.y) * q });
+    const H = Math.min(fr.h * 0.66, yR - fr.y0 - 10), Lt = clamp(Math.min(fr.w * 0.2, H * 0.4), 40, 230);
+    const A0 = { x: X(bq), y: yR }, A1 = { x: X(bq - 0.24), y: yR - H }, Ac = { x: X(bq + 0.07), y: yR - H * 0.55 };
+    const beam = q => { const u = 1 - q; return { x: u * u * A0.x + 2 * u * q * Ac.x + q * q * A1.x, y: u * u * A0.y + 2 * u * q * Ac.y + q * q * A1.y }; };
     const ant0 = raw.length - 1, tines = [];
     [[0.36, 0.9], [0.62, 0.75], [0.84, 0.6]].forEach(([q, k], n) => {
       for (let j = 1; j <= 10; j++) { const p = beam((n ? [0.36, 0.62, 0.84][n - 1] : 0) + (q - (n ? [0.36, 0.62, 0.84][n - 1] : 0)) * j / 10); add(p.x, p.y, 1.3); }
-      const b = last(), a = -Math.PI / 2 - dir * (0.95 - n * 0.12), tip = { x: b.x + Math.cos(a) * Lt * k, y: b.y + Math.sin(a) * Lt * k };
+      const b = last(), a = -Math.PI / 2 - dir * (0.78 - n * 0.14), tip = { x: b.x + Math.cos(a) * Lt * k, y: b.y + Math.sin(a) * Lt * k };
       line(tip, 1.3); tines.push(raw.length - 1); line({ x: b.x, y: b.y }, 1.1);
     });
     for (let j = 1; j <= 8; j++) { const p = beam(0.84 + 0.16 * j / 8); add(p.x, p.y, 1.3); }
@@ -946,12 +966,14 @@
     if (ok) {
       const fr = plan.fr;
       // the river along the floor: it fills in from the far side as the part dives, and ripples and shimmers
-      const rh = clamp(30 * sc, 22, 60), rx0 = fr.x0 - 80, rx1 = fr.x1 + 80, ry = plan.yR + 6 * sc;
+      const rh = clamp(30 * sc, 22, 60), ry = plan.yR + 6 * sc, e = plan.dir;
+      const xa = e > 0 ? -fly.pg.m - 40 : vw + fly.pg.m + 40, xb = e > 0 ? fr.x1 + 50 * sc : fr.x0 - 50 * sc;
+      const rx0 = Math.min(xa, xb), rx1 = Math.max(xa, xb), stp = 30 * sc, nS = Math.max(1, Math.round(Math.abs(xb - xa) / stp)), dx = (xb - xa) / nS;
       const riv = svgEl('g', {}, pageG);
-      let top = `M${px(rx0)} ${px(ry - rh * 0.4)}`, bot = '';
-      for (let x = rx0; x <= rx1; x += 30 * sc) top += ` Q${px(x + 15 * sc)} ${px(ry - rh * 0.5 - 3 * sc)} ${px(x + 30 * sc)} ${px(ry - rh * 0.4)}`;
-      bot = ` L${px(rx1 + 30 * sc)} ${px(ry + rh * 0.7)} L${px(rx0)} ${px(ry + rh * 0.7)} Z`;
-      svgEl('path', { d: top + bot, fill: gmLinear(pdefs, [[0, '#8fd4ff'], [0.4, GM_TEAM[2]], [1, '#123a6a']], 0, 0, 0, 1), stroke: '#d8f0ff', 'stroke-width': px(1.6 * sc) }, riv);
+      let d = `M${px(xa)} ${px(ry - rh * 0.4)}`;
+      for (let k = 0; k < nS; k++) d += ` Q${px(xa + dx * (k + 0.5))} ${px(ry - rh * 0.5 - 3 * sc)} ${px(xa + dx * (k + 1))} ${px(ry - rh * 0.4)}`;
+      d += ` C${px(xb + e * rh * 0.8)} ${px(ry - rh * 0.4)} ${px(xb + e * rh * 0.8)} ${px(ry + rh * 0.7)} ${px(xb)} ${px(ry + rh * 0.7)} L${px(xa)} ${px(ry + rh * 0.7)} Z`;
+      svgEl('path', { d, fill: gmLinear(pdefs, [[0, '#8fd4ff'], [0.4, GM_TEAM[2]], [1, '#123a6a']], 0, 0, 0, 1), stroke: '#d8f0ff', 'stroke-width': px(1.6 * sc) }, riv);
       const shim = svgEl('g', {}, riv);
       for (let k = 0; k < Math.max(8, fr.w / 50); k++) {
         const x = rx0 + rnd() * (rx1 - rx0), y = ry - rh * 0.1 + rnd() * rh * 0.6, l = (10 + rnd() * 22) * sc;
@@ -960,8 +982,7 @@
       }
       // it floods in from the far side, ahead of the dive
       const t0 = Math.max(0, ms(plan.weave[1]) - 1200), t1 = ms(plan.river[0]) - 100;
-      around(riv, plan.dir > 0 ? rx0 : rx1, ry);
-      riv.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: Math.max(200, t1 - t0), delay: t0, easing: 'ease-out', fill: 'both' });
+      riv.animate([{ transform: `translateX(${px(-e * (rx1 - rx0 + rh * 2))}px)` }, { transform: 'translateX(0px)' }], { duration: Math.max(200, t1 - t0), delay: t0, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
       ripples = { g: svgEl('g', {}, pageG), ry, last: -1 };
 
       // the blossoms: flowers along the antler, each opening as the part passes it
@@ -1024,7 +1045,7 @@
     spin.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 1800, iterations: Math.ceil(duration / 1800) + 4, easing: 'linear' });
     gust.style.opacity = '0';
     const fal = pin(svgEl('g', {}, above)), F = gmFalcon(fal);
-    const fk = 1.05 * s;
+    const fk = 1.4 * s;
     F.wings.forEach(w => gmFlap(w, 420, Math.ceil(duration / 420) + 8));
     fal.style.transform = TF(-200, -200, fk);
     const spray = svgEl('g', {}, group);
@@ -1034,7 +1055,7 @@
     blooms.sort((a, b) => a.t - b.t);
     // where the falcon comes from: off the page on the far side, high up
     const [enX, enY] = ok ? toStage(plan.dir > 0 ? -120 : vw + 120, -80) : [-120, -80];
-    const holdY = 20 * s;
+    const holdY = 26 * s;
     (function frame() {
       if (!alive) return;
       const t = +clock.currentTime || 0, f = t / duration;
@@ -1210,12 +1231,12 @@
         const ex = sd ? clamp(tx + sd * reach * len, bsz * 0.6, vw - bsz * 0.6) : clamp(tx + (rnd() - 0.5) * 30 * sc, bsz * 0.6, vw - bsz * 0.6);
         const sy = sd ? y + bsz * 0.9 : Math.max(y + bsz * 1.1, bay.y0 + bay.h * 0.2), sx = tx + sd * tw * 0.3;
         const c = { x: sx + (ex - sx) * 0.45, y: sd ? sy - bsz * 0.1 : (sy + y) / 2 };
-        const d = `M${px(sx)} ${px(sy)} Q${px(c.x)} ${px(c.y)} ${px(ex)} ${px(y)}`, t = L.branch + [0, 250, 500, 150, 380][n];
-        const b = svgEl('g', {}, tree);
-        [[GM_BARK, 16 * sc], [GM_BARK_LT, 6 * sc]].forEach(([col, w], q) => {
-          const p = svgEl('path', { d, fill: 'none', stroke: col, 'stroke-width': px(w), 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1', transform: q ? `translate(0 ${px(-3 * sc)})` : '' }, b);
-          tl(p, [[0, { strokeDashoffset: 1 }], [t, { strokeDashoffset: 1, easing: 'ease-out' }], [t + L.branchMs, { strokeDashoffset: 0 }]]);
-        });
+        const t = L.branch + [0, 250, 500, 150, 380][n];
+        // a limb that tapers from the trunk to its tip, with a lit upper edge; it grows out from the trunk
+        const b = around(svgEl('g', {}, tree), sx, sy);
+        svgEl('path', { d: gmLimbD({ x: sx, y: sy }, c, { x: ex, y }, 20 * sc, 5 * sc), fill: GM_BARK, stroke: '#1c120a', 'stroke-width': px(1.2 * sc) }, b);
+        svgEl('path', { d: gmLimbD({ x: sx, y: sy - 4 * sc }, { x: c.x, y: c.y - 3 * sc }, { x: ex, y: y - 1.5 * sc }, 6 * sc, 1.6 * sc), fill: GM_BARK_LT, opacity: 0.85 }, b);
+        tl(b, [[0, { transform: 'scale(0)' }], [t, { transform: 'scale(0)', easing: 'cubic-bezier(.3,1.15,.5,1)' }], [t + L.branchMs, { transform: 'scale(1)' }]]);
         return { sx, sy, c, ex, ey: y, t, n, sd };
       });
       // the trunk, in front of the roots and the branches' foot, behind the robot
@@ -1276,7 +1297,7 @@
         pop.push([L.hide + 300, { opacity: 1 }], [L.hide + 1100, { opacity: 0 }]);
         // the falcon is not there when it lands: it flies in from the collar, and only then sits down on its branch
         if (i === 1) {
-          const from = (fly && fly.falconAt) || S2(...GM_NECK), fl = pin(svgEl('g', {}, fx)), F = gmFalcon(fl), fk = 1.05 * W.s, face = b.ex >= from[0] ? 1 : -1;
+          const from = (fly && fly.falconAt) || S2(...GM_NECK), fl = pin(svgEl('g', {}, fx)), F = gmFalcon(fl), fk = 1.4 * W.s, face = b.ex >= from[0] ? 1 : -1;
           F.wings.forEach(w => keep(gmFlap(w, 360, Math.ceil(t / 360) + 2)));
           const mid = [(from[0] + b.ex) / 2, Math.min(from[1], b.ey) - 60 * sc];
           tl(fl, [[0, { transform: TF(from[0], from[1], face * fk, 0, fk), opacity: 1 }], [Math.max(400, t - 1300), { transform: TF(from[0], from[1] - 30 * sc, face * fk, -10 * face, fk), easing: 'ease-in-out' }],
