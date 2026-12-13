@@ -1289,9 +1289,17 @@
           [[-0.45, 0.2, 1.1], [-0.1, 0.5, 1.3], [0.2, 0.45, 0.9]].forEach(([a, w, hk]) => svgEl('path', { d: `M${px(L * a)} 0 C${px(L * a)} ${px(-hh * 2.4 * hk)} ${px(L * (a + w))} ${px(-hh * 2.4 * hk)} ${px(L * (a + w))} 0`, fill: 'none', stroke: '#4a3020', 'stroke-width': px(5 * s), 'stroke-linecap': 'round' }, g));
           svgEl('path', { d: `M${px(-L * 0.5)} 0 H${px(L * 0.55)}`, stroke: '#2c1a0c', 'stroke-width': px(3 * s), 'stroke-linecap': 'round' }, g);
         }
+        // they come just ahead of the pack: a log drops out of the canopy, a root heaves up out of the ground
+        const tH = ms(ft) + 220, wd = -plan.dir;
         g.style.transform = TF(ox, gy);
-        g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 300 + k * 120, fill: 'backwards' });
-        obstacles.push({ g, x: ox, y: gy, who: byI(who), tH: ms(ft) + 220, done: false, k });
+        if (k % 2 === 0) {
+          g.animate([{ transform: TF(ox, -sr.top - bsz * 2, 1, -50 * wd) }, { transform: TF(ox, gy, 1, 0), offset: 0.75, easing: 'ease-out' }, { transform: TF(ox, gy - 8 * s, 1, 4 * wd), offset: 0.88 }, { transform: TF(ox, gy) }],
+            { duration: 560, delay: Math.max(0, tH - 1150), easing: 'ease-in', fill: 'backwards' });
+        } else {
+          g.animate([{ transform: TF(ox, gy, 1, 0, 0.01) }, { transform: TF(ox, gy, 1, 0, 1.15), offset: 0.7 }, { transform: TF(ox, gy) }],
+            { duration: 520, delay: Math.max(0, tH - 1100), easing: 'ease-out', fill: 'backwards' });
+        }
+        obstacles.push({ g, x: ox, y: gy, who: byI(who), tH, done: false, k, land: Math.max(0, tH - 1150) + 420 });
       });
       obstacles.forEach(o => { o.who.rush = o; });
     }
@@ -1334,6 +1342,9 @@
         const dt = clamp(t - lastT, 0, 80);
         lastT = t;
         if (exitT == null && f >= plan.mist - 0.025) exitT = t;
+        obstacles.forEach(o => {
+          if (!o.landed && t >= o.land) { o.landed = true; gmSparks(group, o.x, o.y, 30 * s, 0, a => a, rnd, ['#8a6236', '#5a3a20', GM_LEAF[3]], 8, 2 * s); }
+        });
         runners.forEach(r => {
           let x, y, sx = r.kb, sy = r.kb, clipAt = 2000;
           const G = GM_GAIT[r.i], bsz = r.bsz;
