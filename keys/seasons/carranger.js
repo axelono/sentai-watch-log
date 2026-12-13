@@ -281,7 +281,7 @@
   function crBubble(parent, word, w, colour = '#fffdf4') {
     const g = svgEl('g', {}, parent), h = w * 0.5;
     P(g, `M${px(-w / 2)} ${px(-h - w * 0.18)} H${px(w / 2)} V${px(-w * 0.18)} H${px(w * 0.08)} L0 0 L${px(-w * 0.08)} ${px(-w * 0.18)} H${px(-w / 2)} Z`, colour);
-    crText(g, 0, -h / 2 - w * 0.18, h * 0.62, word, '#1b1d24');
+    crText(g, 0, -h / 2 - w * 0.18, Math.min(h * 0.62, w * 0.88 / (word.length * 0.62)), word, '#1b1d24');
     return g;
   }
   // a road sign on a pole, the pole's foot on 0 0, about 70 tall at s = 1
@@ -518,9 +518,10 @@
     [O.l - 3 * sc, O.r - 3 * sc].forEach(x => svgEl('path', { d: crRect(x, O.t, 6 * sc, O.b - O.t + m), fill: CR_RED, stroke: '#5a1a18', 'stroke-width': 1.2 }, garage));
     svgEl('path', { d: crRound(fx0 + 6, ft + 5, fx1 - fx0 - 12, boardH, 4 * sc), fill: CR_RED, stroke: '#5a1a18', 'stroke-width': 2 }, garage);
     crText(garage, (fx0 + fx1) / 2, ft + 5 + boardH / 2, boardH * 0.62, 'GARAGE', CR_CREAM, { 'letter-spacing': px(boardH * 0.12) });
-    // the neon sign on the wall beside the opening, Open and Closed faces
-    const nw = clamp(56 * sc, 40, 96), nh = nw * 0.42, nx = (cx => clamp(cx, nw / 2 + 4, vw - nw / 2 - 4))(R.cx > vw / 2 || covered ? O.l - wallW / 2 : O.r + wallW / 2);
-    const ny = O.t + nh * 1.1;
+    // the neon sign on the roof, over the middle of the board, on two posts; Open and Closed faces
+    const nw = clamp(64 * sc, 44, 110), nh = nw * 0.42, nx = clamp((Math.max(fx0, 0) + Math.min(fx1, vw)) / 2, nw / 2 + 4, vw - nw / 2 - 4);
+    const ny = ft - nh / 2 - clamp(10 * sc, 7, 18), top = ny - nh / 2 - 4 * sc;
+    svgEl('path', { d: crRect(nx - nw * 0.3 - 1.5 * sc, ny, 3 * sc, ft - ny) + ' ' + crRect(nx + nw * 0.3 - 1.5 * sc, ny, 3 * sc, ft - ny), fill: '#4a4d55' }, garage);
     const neon = around(svgEl('g', {}, garage), nx, ny), neonOn = svgEl('g', { opacity: 0 }, neon), neonOff = svgEl('g', { opacity: 0 }, neon);
     svgEl('path', { d: crRound(nx - nw / 2, ny - nh / 2, nw, nh, nh * 0.25), fill: '#201a26', stroke: '#0e0b12', 'stroke-width': 2 }, neon);
     const neonDark = crText(neon, nx, ny, nh * 0.56, 'OPEN', '#5a3a4a');
@@ -542,11 +543,14 @@
     const signS = clamp(vh * 0.07 / 70, 0.42, 1.15), kerbY = Gs - 1;
     const street = svgEl('g', {}, world);
     const LIGHT_F = [0.1, 0.35, 0.64, 0.86];
-    const lights = LIGHT_F.map(f => { const l = crLight(street, defs, signS); pin(l.g).style.transform = TF(X(f), kerbY); return Object.assign(l, { f, x: X(f) }); });
+    // nothing stands on the sidewalk in front of the opening, where it would hide the robot
+    const clear = x => x > O.l - 10 * sc && x < O.r + 10 * sc;
+    const lights = LIGHT_F.map(f => { const l = crLight(street, defs, signS); pin(l.g).style.transform = TF(X(f), kerbY); if (clear(X(f))) l.g.style.display = 'none'; return Object.assign(l, { f, x: X(f) }); });
     const SIGN_F = [0.02, 0.18, 0.27, 0.47, 0.54, 0.74, 0.8], KNOCK = { 0: 12, 1: -18, 2: 24 };
     const signs = SIGN_F.map((f, k) => {
       const g = pin(crSign(street, CR_SIGNS[(k + 4) % 7], signS));
       g.style.transform = TF(X(f), kerbY);
+      if (clear(X(f))) g.style.display = 'none';
       return { g, f, x: X(f), tilt: KNOCK[k] || 0 };
     });
     // the bus parked in the upper lane, the cones in the lower lane and the cat on the kerb by the crossing
@@ -591,7 +595,7 @@
     const lane = f => [X(f), yL + slalom(f)];
     const W = {
       world, R, rw, rh, Gs, Gf, covered, roadTop, band, yU, yL, gap, carS, se, sa, dir, X, spanLen, slalom, lane, sc,
-      towns, O, fx0, fx1, ft, neon, neonOn, neonOff, neonDark, lift, hooks, tools, toolS, lights, signs, busG, busFace, cones, cat, catG,
+      towns, O, fx0, fx1, ft, top, neon, neonOn, neonOff, neonDark, lift, hooks, tools, toolS, lights, signs, busG, busFace, cones, cat, catG,
       scorch, rods, stripeG, flyG, extra, garage, kerbY, BUS_F, CAT_F, CONE0, CONE_STEP, CATCH_F, signS,
       stripeD: null,
       // the state the click leaves: the sign lit, the town's windows lit, the tools hung, the gang parked on their
@@ -693,7 +697,8 @@
         const nf = [{ opacity: 0 }, { opacity: 0, offset: o(C.neon) }];
         [[60, 1], [110, 0], [190, 0.8], [230, 0], [380, 1], [420, 0.2], [470, 1]].forEach(([d, v]) => nf.push({ opacity: v, offset: o(C.neon + d) }));
         nf.push({ opacity: 1 });
-        wk(W.neonOn.animate(nf, { duration: E, easing: 'steps(1, end)', fill: 'both' }));
+        nf.forEach(k => { k.easing = 'steps(1, end)'; });
+        wk(W.neonOn.animate(nf, { duration: E, easing: 'linear', fill: 'both' }));
         wk(W.neonDark.animate([{ opacity: 1 }, { opacity: 1, offset: o(C.neon + 470) }, { opacity: 0, offset: o(C.neon + 471) }, { opacity: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
 
         // 2. the shutter rattles up over the empty bay (on the front layer, over everything in the opening)
@@ -811,7 +816,7 @@
         });
         // 8. the spray job: a spray gun paints a red racing stripe with white pinstripes right across the page, from
         //    the far side to the key's socket, in a mist of red
-        const far = kx < vw / 2 ? vw + pg.m : -pg.m, y0 = clamp(W.ft - vh * 0.05, vh * 0.08, ky);
+        const far = kx < vw / 2 ? vw + pg.m : -pg.m, y0 = clamp(W.top - vh * 0.06, vh * 0.08, ky);
         const P0 = [far, y0], P1 = [far + (kx - far) * 0.45, y0 - vh * 0.03], P2 = [kx + (far - kx) * 0.22, ky - (ky - y0) * 0.15], P3 = [kx, ky];
         const bez = u => { const v = 1 - u; return [0, 1].map(k => v * v * v * P0[k] + 3 * v * v * u * P1[k] + 3 * v * u * u * P2[k] + u * u * u * P3[k]); };
         const sd = `M${px(P0[0])} ${px(P0[1])} C${px(P1[0])} ${px(P1[1])} ${px(P2[0])} ${px(P2[1])} ${px(P3[0])} ${px(P3[1])}`;
@@ -908,7 +913,7 @@
     const bez = (c, b, n, w) => { const a = last(); for (let j = 1; j <= n; j++) { const u = j / n, v = 1 - u; add(v * v * a.x + 2 * v * u * c.x + u * u * b.x, v * v * a.y + 2 * v * u * c.y + u * u * b.y, w); } };
     const line = (b, w) => { const a = last(), n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 14)); for (let j = 1; j <= n; j++) add(a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n, w); };
     // 1. the map, over the sky above the garage, and its streets
-    const my0 = Math.max(by0 + 10, vh * 0.06), my1 = clamp(Math.min(W.ft - 18 * sc, vh * 0.46), my0 + vh * 0.16, by1 - 40);
+    const my0 = Math.max(by0 + 10, vh * 0.06), my1 = clamp(Math.min(W.top - 14 * sc, vh * 0.46), my0 + vh * 0.16, by1 - 40);
     const mh = my1 - my0, mw = Math.min((bx1 - bx0) * 0.88, mh * 2.6), mx0 = clamp(vw / 2, bx0 + mw / 2 + 8, bx1 - mw / 2 - 8) - mw / 2, mx1 = mx0 + mw;
     const gx0 = mx0 + mw * 0.1, gw = mw * 0.8, gy0 = my0 + mh * 0.14, gh = mh * 0.72;
     const mirror = W.se < vw / 2;
@@ -1394,13 +1399,13 @@
         for (let n = 0; n < 8; n++) {
           const t = L.brushIn + L.brushMs + n * 200 + rnd() * 120, fy = y0 + brH * (0.15 + rnd() * 0.7);
           const fl = pin(svgEl('circle', { r: px(clamp(4 * su, 2.5, 8)), fill: '#ffffff', stroke: '#bfe2f6', 'stroke-width': 1, opacity: 0 }, fx));
-          keep(fl.animate([{ transform: TF(xIn - sd * brW * 0.5, fy, 1), opacity: 1 }, { transform: TF(xIn - sd * brW * (1.4 + rnd()), fy - (20 + rnd() * 30) * sc, 0.5), opacity: 0 }], { duration: 600, delay: t, easing: 'ease-out', fill: 'both' }));
+          keep(fl.animate([{ transform: TF(xIn - sd * brW * 0.5, fy, 1), opacity: 1 }, { transform: TF(xIn - sd * brW * (1.4 + rnd()), fy - (20 + rnd() * 30) * sc, 0.5), opacity: 0 }], { duration: 600, delay: t, easing: 'ease-out', fill: 'forwards' }));
         }
       });
       for (let k = 0; k < 40; k++) {
         const x = bx0 + bw * (0.08 + rnd() * 0.84), t = L.rinse + rnd() * L.rinseMs, ln = (10 + rnd() * 12) * sc;
         const dr = pin(svgEl('path', { d: `M0 0 V${px(ln)}`, stroke: k % 3 ? '#8cd0ff' : '#e8f6ff', 'stroke-width': px(2 * sc), 'stroke-linecap': 'round', opacity: 0 }, fx));
-        keep(dr.animate([{ transform: TF(x, by0 - 30 * sc), opacity: 0.9 }, { transform: TF(x + 6 * sc, by1 - ln), opacity: 0.6 }], { duration: 520 + rnd() * 200, delay: t, easing: 'ease-in', fill: 'both' }));
+        keep(dr.animate([{ transform: TF(x, by0 - 30 * sc), opacity: 0.9 }, { transform: TF(x + 6 * sc, by1 - ln), opacity: 0.6, offset: 0.9 }, { transform: TF(x + 6 * sc, by1 - ln), opacity: 0 }], { duration: 560 + rnd() * 200, delay: t, easing: 'ease-in', fill: 'forwards' }));
       }
       for (let k = 0; k < 14; k++) {
         const x = bx0 + bw * (0.12 + rnd() * 0.76), y = by0 + bh * (0.06 + rnd() * 0.85), t = L.polish + (k / 14) * L.polishMs * 0.8, sz = clamp((8 + rnd() * 10) * su, 6, 26);
@@ -1428,7 +1433,7 @@
       const sEnd = Math.max(edgeS + 80 * cs + offs[offs.length - 1] + 70 * cs, sStop + 200);
       const cy = r => r.y - 14 * cs, chains = rods.map(() => svgEl('path', { fill: 'none', stroke: '#2a2d33', 'stroke-width': px(clamp(3 * cs, 1.5, 4)), 'stroke-dasharray': `${px(4 * cs)} ${px(2 * cs)}`, 'stroke-linecap': 'round', opacity: 0 }, W.extra));
       W.extra.insertBefore(truck.g, null);
-      const beep = pin(crBubble(W.extra, 'BEEP BEEP', clamp(64 * sc, 46, 110)));
+      const beepW = clamp(84 * sc, 64, 140), beep = pin(crBubble(W.extra, 'BEEP BEEP', beepW)), beepX = () => clamp(xOf(sStop + 40 * ts), beepW / 2 + 4, vw - beepW / 2 - 4);
       beep.style.opacity = '0';
       let beepOn = false;
       const hookY = yL - 32 * ts;
@@ -1444,8 +1449,8 @@
         if (!beepOn && t >= L.tow + 100) {
           beepOn = true;
           const by = yL - 100 * ts;
-          beep.animate([{ transform: TF(clamp(xOf(sStop + 40 * ts), 50 * sc, vw - 50 * sc), by, 0), opacity: 0 }, { transform: TF(clamp(xOf(sStop + 40 * ts), 50 * sc, vw - 50 * sc), by, 1.1, -4), opacity: 1, offset: 0.12 },
-            { transform: TF(clamp(xOf(sStop + 40 * ts), 50 * sc, vw - 50 * sc), by, 1, 3), opacity: 1, offset: 0.85 }, { transform: TF(clamp(xOf(sStop + 40 * ts), 50 * sc, vw - 50 * sc), by - 8 * sc, 0.9), opacity: 0 }], { duration: L.towMs + 200, easing: 'ease-out', fill: 'forwards' });
+          beep.animate([{ transform: TF(beepX(), by, 0), opacity: 0 }, { transform: TF(beepX(), by, 1.1, -4), opacity: 1, offset: 0.12 },
+            { transform: TF(beepX(), by, 1, 3), opacity: 1, offset: 0.85 }, { transform: TF(beepX(), by - 8 * sc, 0.9), opacity: 0 }], { duration: L.towMs + 200, easing: 'ease-out', fill: 'forwards' });
         }
         // the hot rods: they straighten up on the street once hooked, and each moves only when its chain is pulled taut
         const su2 = clamp((t - L.hook - 300) / 500, 0, 1);
@@ -1476,13 +1481,14 @@
       });
       crPuff(W.extra, pg.defs, xOf(sStop + 64 * ts), yL - 10 * ts, 50 * ts, L.pull, keep, rnd, { colour: '#9aa0aa', n: 5, ms: 900 });
 
-      // 17. the crew step out beside the robot in their overalls, blue, green, red, yellow, pink, and wave their shop
-      //     rags; the row stands beside the robot where there is room for it, clear of its feet, else in front of it
-      const Hs = clamp(rh * 0.2, 46, 130), os = Hs / 100, foot = Math.min(vh - Math.max(6, vh * 0.012), W.Gs - 2), sp = Math.min(Hs * 0.62, (vw - 24) / 5.4), half = sp * 2.5 + 12;
-      const rL = rb0.left != null ? rb0.left : rcx - 150, rR = rb0.right != null ? rb0.right : rcx + 150;
-      const garageSide = W.se < W.sa ? -1 : 1;
-      const leftOk = rL - 8 >= 2 * half, rightOk = vw - rR - 8 >= 2 * half;
-      const cxr = (leftOk && (garageSide < 0 || !rightOk)) ? Math.max(half, rL - 8 - half) : rightOk ? Math.min(vw - half, rR + 8 + half) : leftOk ? Math.max(half, rL - 8 - half) : clamp(rcx, half, vw - half);
+      // 17. the crew step out of the garage's side onto the sidewalk in their overalls, blue, green, red, yellow,
+      //     pink, and wave their shop rags; they stand beside the garage's front, on whichever side has more room, else
+      //     in front of the opening
+      const roomL = Math.max(0, W.fx0), roomR = Math.max(0, vw - W.fx1), side = roomL >= roomR ? -1 : 1, room = Math.max(roomL, roomR);
+      const fits = room >= 2.75 * 40 + 16;
+      const Hs = fits ? Math.min(clamp(rh * 0.2, 46, 130), (room - 16) / 2.75) : clamp(rh * 0.16, 40, 110), os = Hs / 100;
+      const foot = Math.min(vh - Math.max(6, vh * 0.012), W.Gs - 2), sp = Hs * 0.55, half = sp * 2.5 + 8;
+      const cxr = fits ? (side < 0 ? Math.max(half, W.fx0 - 8 - half) : Math.min(vw - half, W.fx1 + 8 + half)) : clamp(rcx, half, vw - half);
       CR_ROW.forEach((i, j) => {
         const x = cxr + (j - 2) * sp, cr = crCrew(crewG, i, os), g = pin(cr.g), t0 = L.crew + [120, 300, 0, 260, 80][j];
         const x0 = cxr < vw / 2 ? -Hs * 0.6 - (4 - j) * sp * 0.6 : vw + Hs * 0.6 + j * sp * 0.6;
@@ -1502,7 +1508,7 @@
       keep(nf.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(1)', offset: o(L.neon) }, { transform: 'scaleX(0)', offset: o(L.neon + 220) }, { transform: 'scaleX(1.1)', offset: o(L.neon + 440) }, { transform: 'scaleX(1)', offset: o(L.neon + 560) }, { transform: 'scaleX(1)' }],
         { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
       keep(W.neonOn.animate([{ opacity: 1 }, { opacity: 1, offset: o(L.neon + 220) }, { opacity: 0, offset: o(L.neon + 221) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
-      keep(W.neonOff.animate([{ opacity: 0 }, { opacity: 0, offset: o(L.neon + 220) }, { opacity: 1, offset: o(L.neon + 221) }, { opacity: 0.7, offset: o(L.neon + 320) }, { opacity: 1, offset: o(L.neon + 400) }, { opacity: 1 }], { duration: L.end, easing: 'steps(1, end)', fill: 'both' }));
+      keep(W.neonOff.animate([{ opacity: 0 }, { opacity: 0, offset: o(L.neon + 220) }, { opacity: 1, offset: o(L.neon + 221) }, { opacity: 0.7, offset: o(L.neon + 320) }, { opacity: 1, offset: o(L.neon + 400) }, { opacity: 1 }].map(k => Object.assign(k, { easing: 'steps(1, end)' })), { duration: L.end, easing: 'linear', fill: 'both' }));
       const O = W.O, ob = Math.min(O.b, vh + pg.m), sh = around(svgEl('g', {}, shutG), 0, O.t), shH = ob - O.t;
       svgEl('path', { d: crRect(O.l, O.t, O.r - O.l, shH), fill: crLinear(fdefs, [[0, '#c9ced6'], [0.5, '#9aa2ad'], [1, '#c3c9d1']], 0, 0, 1, 0), stroke: '#3a3f47', 'stroke-width': 2 }, sh);
       let slats = '';
