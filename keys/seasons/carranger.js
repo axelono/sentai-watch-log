@@ -642,8 +642,13 @@
   const CR_HONK = ['HONK!', 'BEEP!', 'HONK!'];
   let crHeld = null;
   function crDropHeld() { if (!crHeld) return; clearTimeout(crHeld.timer); crHeld.page.remove(); crHeld = null; crDrop(); }
+  // a new click while a landing still plays (a replay in the preview) stops that landing at once, and the landing's
+  // own clean-up then leaves the bay alone, since the new click has it
+  let crGen = 0, crStopLanding = null;
 
   async function crClick({ rotor, face, layer }) {
+    crGen++;
+    if (crStopLanding) { const s = crStopLanding; crStopLanding = null; s(); }
     crDropHeld();
     const emblem = layer(face, 'emblem');
     if (!emblem) return;
@@ -1341,6 +1346,7 @@
 
   function crLanding({ robot, part: flown }) {
     const L = CRL, anims = [], keep = a => { anims.push(a); return a; };
+    const gen = crGen, mine = fn => () => { if (gen === crGen) fn(); };
     const o = ms => clamp(ms / L.end, 0, 1);
     const { bay: owner } = bayBox(robot);
     crLift(owner, robot);
@@ -1355,7 +1361,7 @@
     const S2 = (x, y) => m ? [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] : [x, y];
     const fly = crLand;
     if (fly) { clearTimeout(fly.timer); crLand = null; }
-    if (part) crAfter(layer, L.lock, () => { part.style.visibility = ''; });
+    if (part) crAfter(layer, L.lock, mine(() => { part.style.visibility = ''; }));
     const clock = keep(svgEl('g', {}, layer).animate([{ opacity: 1 }, { opacity: 1 }], { duration: L.end }));
     const moved = [];
 
@@ -1598,17 +1604,20 @@
       crPuff(fx, fdefs, (O.l + O.r) / 2, Math.min(O.b, vh) - 4 * sc, 70 * sc, L.shutter + L.shutterMs * 0.88, keep, rnd, { colour: '#d8d2c2', n: 6, ms: 900 });
       keep(page.animate([{ opacity: 1 }, { opacity: 1, offset: o(L.fade) }, { opacity: 0, offset: o(L.fade + L.fadeMs) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
       keep(front.animate([{ opacity: 1 }, { opacity: 1, offset: o(L.fade) }, { opacity: 0, offset: o(L.fade + L.fadeMs) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
-      crAfter(layer, L.art, () => crShowArt(L.end - L.art));
+      crAfter(layer, L.art, mine(() => crShowArt(L.end - L.art)));
     } else {
       if (page) page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' });
-      crAfter(layer, L.art, () => crShowArt(L.end - L.art));
+      crAfter(layer, L.art, mine(() => crShowArt(L.end - L.art)));
     }
+    const stopNow = () => anims.forEach(a => a.cancel());
+    crStopLanding = stopNow;
     return Promise.allSettled(anims.map(x => x.finished)).then(() => {
+      if (crStopLanding === stopNow) crStopLanding = null;
       if (stop) stop();
       moved.forEach(a => a.cancel());
       if (part) part.style.visibility = '';
       layer.remove();
-      crDrop();
+      if (gen === crGen) crDrop();
       if (page) page.remove();
       if (front) front.remove();
     });
