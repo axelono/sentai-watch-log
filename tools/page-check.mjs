@@ -17,12 +17,17 @@ const DESKTOP = { width: 1280, height: 900 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
 
-// A plain static server for the repo, like GitHub Pages.
+// A plain static server for the repo, mounted under the project path like GitHub Pages
+// (https://axelono.github.io/sentai-watch-log/), so a root-relative URL such as /data/... 404s here too.
+const PREFIX = '/sentai-watch-log/';
 const server = createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   try {
+    if (!url.startsWith(PREFIX)) throw new Error('outside the project path');
+    let path = normalize(url.slice(PREFIX.length));
     if (path.startsWith('..')) throw new Error('outside the repo');
-    const body = await readFile(join(ROOT, path || 'index.html'));
+    if (path === '.' || path.endsWith('/')) path = join(path, 'index.html');
+    const body = await readFile(join(ROOT, path));
     res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
   } catch {
     res.writeHead(404).end();
@@ -31,7 +36,7 @@ const server = createServer(async (req, res) => {
 let base, browser;
 before(async () => {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
-  base = `http://127.0.0.1:${server.address().port}/index.html`;
+  base = `http://127.0.0.1:${server.address().port}${PREFIX}`;
   browser = await chromium.launch();
 });
 after(async () => {
@@ -43,28 +48,39 @@ after(async () => {
 async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preference' } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion });
   const page = await context.newPage();
-  const problems = [];
+  const problems = [], logRequests = [];
+  page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m) logRequests.push(m[0]); });
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console ${m.type()}: ${m.text()}`); });
   page.on('pageerror', e => problems.push('page error: ' + e.message));
   page.on('requestfailed', r => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   page.on('response', r => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
   await page.goto(base + query, { waitUntil: 'networkidle' });
   await page.locator('#hq').waitFor();
-  return { page, problems, close: () => context.close() };
+  return { page, problems, logRequests, close: () => context.close() };
 }
+
+// What the roll-call screen should show for a log: the season hq.js picks, by the same rule.
+async function expectedActive(file) {
+  const { seasons } = JSON.parse(await readFile(join(ROOT, file), 'utf8'));
+  const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
+    ?? seasons.find(s => s.status !== 'done');
+  return active ? active.short ?? active.title : 'Watch-through complete';
+}
+const LOGS = [['real log', '', 'data/sentai.json'], ['sample', '?sample', 'data/sample.json']];
 
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const looping = page => page.evaluate(() =>
   document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).length);
 
-for (const [name, query] of [['real log', ''], ['sample', '?sample']]) {
+for (const [name, query, file] of LOGS) {
   describe(`${name} at 412 px`, () => {
-    test('loads with no console messages, failed requests or horizontal overflow', async () => {
-      const { page, problems, close } = await open(query);
+    test('loads its own log with no console messages, failed requests or horizontal overflow', async () => {
+      const { page, problems, logRequests, close } = await open(query);
       await page.waitForTimeout(1000);
       assert.deepEqual(problems, []);
       assert.equal(await overflow(page), 0, 'page is wider than the screen');
-      assert.notEqual(await page.textContent('#active'), '');
+      assert.deepEqual(logRequests, [file], 'the page requested the wrong watch log');
+      assert.equal(await page.textContent('#active'), await expectedActive(file));
       await close();
     });
 
@@ -80,11 +96,11 @@ for (const [name, query] of [['real log', ''], ['sample', '?sample']]) {
       await close();
     });
 
-    test('axe: no WCAG 2.2 AA or best-practice violations', async () => {
+    test('axe: no WCAG 2.2 A/AA or best-practice violations', async () => {
       const { page, close } = await open(query);
       await page.addScriptTag({ content: AXE });
       const { violations } = await page.evaluate(() =>
-        axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice'] }));
+        axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'] }));
       assert.deepEqual(violations.map(v => `${v.id} (${v.impact}): ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), []);
       await close();
     });
@@ -130,17 +146,18 @@ describe('motion', () => {
 test('install preview plays through, with one named key image during the turn', { timeout: 90_000 }, async () => {
   const id = 'denziman';
   const { page, problems, close } = await open(`?sample&preview=${id}`);
-  const short = await page.evaluate(id => fetch('data/sample.json').then(r => r.json())
-    .then(d => { const s = d.seasons.find(s => s.id === id); return s.short ?? s.title; }), id);
+  const season = JSON.parse(await readFile(join(ROOT, 'data/sample.json'), 'utf8')).seasons.find(s => s.id === id);
+  const short = season.short ?? season.title;
   await page.locator('#keywell .kt-key').waitFor({ timeout: 20_000 });
   assert.equal(await page.locator('#keywell').ariaSnapshot(), `- img "${short} key"`);
   await page.waitForFunction(() => !document.getElementById('keys').inert, null, { timeout: 75_000, polling: 250 });
-  const rack = await page.evaluate(() => {
+  // Centred on the selected slot, or as close as the rack's scroll range allows (first and last slots).
+  const { actual, wanted } = await page.evaluate(() => {
     const r = document.getElementById('keys'), s = r.querySelector('[aria-pressed="true"]');
-    const a = r.getBoundingClientRect(), b = s.getBoundingClientRect();
-    return Math.round(b.left + b.width / 2 - (a.left + a.width / 2));
+    const centred = s.offsetLeft - (r.clientWidth - s.offsetWidth) / 2;
+    return { actual: r.scrollLeft, wanted: Math.min(Math.max(centred, 0), r.scrollWidth - r.clientWidth) };
   });
-  assert.ok(Math.abs(rack) <= 1, `selected rack slot is ${rack} px off centre after the install`);
+  assert.ok(Math.abs(actual - wanted) <= 1, `rack scrolled to ${actual} px, expected ${wanted} px after the install`);
   assert.deepEqual(problems, []);
   await close();
 });
