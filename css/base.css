@@ -1,4 +1,10 @@
 /* Base: design tokens, era palettes and the page shell. Every other stylesheet reads these variables. */
+/* Fonts, self-hosted Latin subsets (SIL Open Font License, see fonts/OFL-*.txt). index.html preloads the 800 weight,
+   which the roll-call season name (the LCP element on phones) uses. */
+@font-face { font-family:"Saira Condensed"; font-style:normal; font-weight:600; font-display:swap; src:url(../fonts/saira-condensed-600.woff2) format("woff2") }
+@font-face { font-family:"Saira Condensed"; font-style:normal; font-weight:700; font-display:swap; src:url(../fonts/saira-condensed-700.woff2) format("woff2") }
+@font-face { font-family:"Saira Condensed"; font-style:normal; font-weight:800; font-display:swap; src:url(../fonts/saira-condensed-800.woff2) format("woff2") }
+@font-face { font-family:"Share Tech Mono"; font-style:normal; font-weight:400; font-display:swap; src:url(../fonts/share-tech-mono-400.woff2) format("woff2") }
 * { box-sizing:border-box }
 :root {
   color-scheme:light;
@@ -24,7 +30,7 @@
 :root[data-era="Heisei"] { --accent:#8ad9f5; --bay:#1c303c; --light:#4c91a8; --housing:#e4dbcb }
 :root[data-era="Reiwa"] { --accent:#95f8de; --bay:#193832; --light:#70bdb1; --housing:#ece6d8; --housing-light:#fffaf0 }
 body {
-  max-width:1300px; margin:0 auto; min-height:100vh;
+  max-width:1300px; margin:0 auto; min-height:100dvh;
   background:linear-gradient(115deg,var(--housing-light),var(--housing) 60%,var(--housing-edge));
   border-inline:solid 3px #726b5c;
 }

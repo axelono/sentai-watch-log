@@ -4,9 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sentai HQ · Watch Log</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&amp;family=Share+Tech+Mono&amp;display=swap">
+  <link rel="preload" href="fonts/saira-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+  <script>try { if (localStorage.getItem('sentai-hq-motion') === 'paused') document.documentElement.dataset.motion = 'paused'; } catch {}</script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/console.css">
   <link rel="stylesheet" href="css/header.css">
@@ -26,10 +25,13 @@
 </head>
 <body>
   <header>
-    <strong class="nameplate brand">Sentai HQ</strong>
+    <h1 class="nameplate brand">Sentai HQ</h1>
     <div class="header-lines" aria-hidden="true"></div>
     <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    <span>Watch log</span>
+    <div class="header-side">
+      <span>Watch log</span>
+      <button id="motion-toggle" class="console-btn" type="button" hidden>Pause motion</button>
+    </div>
   </header>
   <main>
     <p id="loading" role="status">Loading watch log…</p>
@@ -38,7 +40,7 @@
         <div class="console frame">
           <h2 class="nameplate">Roll-call</h2>
           <div class="screen">
-            <p id="season-meta"></p><h1 id="active"></h1>
+            <p id="season-meta"></p><h3 id="active"></h3>
             <div id="episodes"></div><p id="specials"></p>
             <a id="log-next" class="log-button" target="_blank" rel="noopener" hidden></a>
           </div>
@@ -60,12 +62,12 @@
           </aside>
         </figure>
       </section>
-      <section class="lower frame">
-        <h2 class="nameplate">Season key rack</h2>
+      <section class="lower frame" aria-labelledby="rack-heading">
+        <h2 class="nameplate" id="rack-heading">Season key rack</h2>
         <div class="rack" id="keys"></div>
       </section>
-      <section class="lower frame">
-        <h2 class="nameplate">Rankings</h2>
+      <section class="lower frame" aria-labelledby="rankings-heading">
+        <h2 class="nameplate" id="rankings-heading">Rankings</h2>
         <div class="rank-boards">
           <div class="screen rank-board"><h3>Seasons</h3><ol id="rank-seasons"></ol></div>
           <div class="screen rank-board"><h3>Movies &amp; specials</h3><ol id="rank-specials"></ol></div>
