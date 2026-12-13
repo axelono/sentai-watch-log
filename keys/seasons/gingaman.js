@@ -719,15 +719,17 @@
         // 6. five swords plunge into the ground round the key, each blade lit by its element, and a ring of light joins
         //    them; the key flares, the dusk lifts and the beasts fade back into the trees
         const [rcx, rcy] = toScreen(120, 200), rx = Math.max(box.width * 1.1, 140 * sc), ry = rx * 0.35, SL = clamp(110 * sc, 80, 190);
-        const angs = [270, 200, 340, 160, 20].map(a => a * Math.PI / 180);
-        const ringD = `M${px(rcx - rx)} ${px(rcy)} A${px(rx)} ${px(ry)} 0 1 0 ${px(rcx + rx)} ${px(rcy)} A${px(rx)} ${px(ry)} 0 1 0 ${px(rcx - rx)} ${px(rcy)}`;
+        const angs = [270, 215, 325, 145, 35].map(a => a * Math.PI / 180);
+        // on a narrow page the ring hugs the key on the short side, so every sword stays on screen
+        const rxL = Math.max(box.width * 0.62, Math.min(rx, rcx - 26 * sc)), rxR = Math.max(box.width * 0.62, Math.min(rx, vw - rcx - 26 * sc)), rxA = a => Math.cos(a) < 0 ? rxL : rxR;
+        const ringD = `M${px(rcx)} ${px(rcy - ry)} A${px(rxL)} ${px(ry)} 0 0 0 ${px(rcx)} ${px(rcy + ry)} A${px(rxR)} ${px(ry)} 0 0 0 ${px(rcx)} ${px(rcy - ry)}`;
         const ringG = svgEl('g', {}, swordG);
         [[GM_GOLD, 12 * sc, 0.35], [GM_GOLD_LT, 3.5 * sc, 1]].forEach(([c, w, op]) => {
           const p = svgEl('path', { d: ringD, fill: 'none', stroke: c, 'stroke-width': px(w), opacity: op, pathLength: 1, 'stroke-dasharray': '1 1' }, ringG);
           tl(p, [[0, { strokeDashoffset: 1 }], [C.ring, { strokeDashoffset: 1, easing: 'ease-in-out' }], [C.ring + C.ringMs, { strokeDashoffset: 0 }]]);
         });
         tl(ringG, [[0, { opacity: 1 }], [C.clear, { opacity: 1 }], [E, { opacity: 0 }]]);
-        const sws = angs.map((a, n) => ({ a, x: rcx + Math.cos(a) * rx, y: rcy + Math.sin(a) * ry, i: GM_SWORD_ORDER[n] })).sort((p, q) => p.y - q.y);
+        const sws = angs.map((a, n) => ({ a, x: rcx + Math.cos(a) * rxA(a), y: rcy + Math.sin(a) * ry, i: GM_SWORD_ORDER[n] })).sort((p, q) => p.y - q.y);
         sws.forEach(sw => {
           const i = sw.i, t = C.swords[GM_SWORD_ORDER.indexOf(i)], depth = 0.8 + 0.2 * (sw.y - (rcy - ry)) / (2 * ry), L = SL * depth;
           const holder = pin(svgEl('g', {}, swordG)), sword = gmSword(holder, L, GM_TEAM[i]);
