@@ -7,6 +7,8 @@
 //   cv      turn content-visibility off on the rack and rankings
 //   grain   panels: today's corner screws, but the original gradient grain instead of the image tile
 //   frame0  panels exactly as on main (before today's panel change)
+//   nohas   remove today's ":root:has(#keys[inert])" rules (loops keep running during installs, as on main)
+//   nohalo  remove the watching slot's halo
 //   blur    drop the two big blurred shadows: the glow round the page and the screens' inner shadow
 // Combine with commas: ?probe=scene,paint
 const switches = new Set((new URLSearchParams(location.search).get('probe') || 'meter').split(','));
@@ -17,6 +19,13 @@ if (switches.has('paint')) css.push(`*,*::before,*::after{box-shadow:none!import
   .screen{background-color:#0b2a22!important} .frame{background-color:#b7b6c2!important}`);
 if (switches.has('grain')) css.push('.frame{background:radial-gradient(circle at 9px 10px,var(--screw)) left top / 20px 20px no-repeat,radial-gradient(circle at 11px 10px,var(--screw)) right top / 20px 20px no-repeat,radial-gradient(circle at 9px 10px,var(--screw)) left bottom / 20px 20px no-repeat,radial-gradient(circle at 11px 10px,var(--screw)) right bottom / 20px 20px no-repeat,linear-gradient(29deg,transparent 35%,#a3182e 35% 43%,#ef4853 43% 46%,transparent 46%) left center / 9px 85% no-repeat,linear-gradient(-29deg,transparent 35%,#951127 35% 43%,#df3e4f 43% 46%,transparent 46%) right center / 9px 85% no-repeat,repeating-linear-gradient(2deg,#ffffff09 0 1px,transparent 1px 3px),linear-gradient(115deg,#a5a6b4,var(--housing-light) 18%,#aeabb7 46%,var(--housing) 72%,#8b8b9b)!important}');
 if (switches.has('frame0')) css.push('.frame{background:radial-gradient(circle at 9px 10px,var(--screw)),radial-gradient(circle at calc(100% - 9px) 10px,var(--screw)),radial-gradient(circle at 9px calc(100% - 10px),var(--screw)),radial-gradient(circle at calc(100% - 9px) calc(100% - 10px),var(--screw)),linear-gradient(29deg,transparent 35%,#a3182e 35% 43%,#ef4853 43% 46%,transparent 46%) left center / 9px 85% no-repeat,linear-gradient(-29deg,transparent 35%,#951127 35% 43%,#df3e4f 43% 46%,transparent 46%) right center / 9px 85% no-repeat,repeating-linear-gradient(2deg,#ffffff09 0 1px,transparent 1px 3px),linear-gradient(115deg,#a5a6b4,var(--housing-light) 18%,#aeabb7 46%,var(--housing) 72%,#8b8b9b)!important}');
+if (switches.has('nohalo')) css.push('.rack button[data-status="watching"]::before{display:none!important}');
+if (switches.has('nohas')) {
+  const strip = list => { for (let i = list.length - 1; i >= 0; i--) { const r = list[i];
+    if (r.cssRules && !r.selectorText) strip(r.cssRules);
+    else if (r.selectorText && r.selectorText.startsWith(':root:has(#keys[inert])')) (r.parentRule || r.parentStyleSheet).deleteRule(i); } };
+  for (const sheet of document.styleSheets) { try { strip(sheet.cssRules); } catch (e) { /* cross-origin */ } }
+}
 if (switches.has('blur')) css.push('body{box-shadow:none!important} .screen{box-shadow:0 0 0 2px #95949d!important}');
 if (switches.has('cv')) css.push('.lower{content-visibility:visible!important;contain-intrinsic-size:none!important}');
 if (switches.has('loops')) document.documentElement.dataset.motion = 'paused';
