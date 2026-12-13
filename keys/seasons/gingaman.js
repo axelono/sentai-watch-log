@@ -719,7 +719,7 @@
         // 6. five swords plunge into the ground round the key, each blade lit by its element, and a ring of light joins
         //    them; the key flares, the dusk lifts and the beasts fade back into the trees
         const [rcx, rcy] = toScreen(120, 200), rx = Math.max(box.width * 1.1, 140 * sc), ry = rx * 0.35, SL = clamp(110 * sc, 80, 190);
-        const angs = [90, 200, 340, 160, 20].map(a => a * Math.PI / 180);
+        const angs = [270, 200, 340, 160, 20].map(a => a * Math.PI / 180);
         const ringD = `M${px(rcx - rx)} ${px(rcy)} A${px(rx)} ${px(ry)} 0 1 0 ${px(rcx + rx)} ${px(rcy)} A${px(rx)} ${px(ry)} 0 1 0 ${px(rcx - rx)} ${px(rcy)}`;
         const ringG = svgEl('g', {}, swordG);
         [[GM_GOLD, 12 * sc, 0.35], [GM_GOLD_LT, 3.5 * sc, 1]].forEach(([c, w, op]) => {
