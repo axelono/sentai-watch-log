@@ -1,0 +1,77 @@
+// TEMPORARY lag probe (branch claude/lag-probe, never merged). ?probe=<switches> adds a frame meter and turns
+// off one suspect at a time, so the slow parts can be found on a real phone:
+//   meter   only the frame meter (no change to the page)
+//   scene   hide the roll-call scene
+//   loops   stop the looping effects (same as Pause motion)
+//   paint   flat panels: no gradients, scanlines, shadows or glows (raster cost)
+//   cv      turn content-visibility off on the rack and rankings
+// Combine with commas: ?probe=scene,paint
+const switches = new Set((new URLSearchParams(location.search).get('probe') || 'meter').split(','));
+const css = [];
+if (switches.has('scene')) css.push('#scene{display:none!important}');
+if (switches.has('paint')) css.push(`*,*::before,*::after{box-shadow:none!important;text-shadow:none!important}
+  header,.frame,.screen,.rack,.rack button,.rack-rail,.bench,.lamps,.lamps i,.nameplate,.rank-board,#installed{background-image:none!important}
+  .screen{background-color:#0b2a22!important} .frame{background-color:#b7b6c2!important}`);
+if (switches.has('cv')) css.push('.lower{content-visibility:visible!important;contain-intrinsic-size:none!important}');
+if (switches.has('loops')) document.documentElement.dataset.motion = 'paused';
+if (css.length) document.head.append(Object.assign(document.createElement('style'), { textContent: css.join('\n') }));
+
+// Frame meter. Live: frames per second and the slowest frame over the last 2 seconds. Results stay on screen:
+// a summary since the page opened, and one per install (from the rack locking to it unlocking), so an install
+// can be watched first and read afterwards. "Slow" is a frame over 25 ms (at least one missed 60 Hz frame);
+// a hitch is a frame over 50 ms.
+const meter = Object.assign(document.createElement('div'), { ariaHidden: 'true' });
+meter.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99999;padding:6px 9px;border-radius:6px;pointer-events:none;' +
+  'font:12px/1.35 monospace;color:#fff;background:#000d;white-space:pre;max-width:calc(100vw - 12px)';
+document.body.append(meter);
+const label = [...switches].join(',');
+const all = [];          // every frame duration since load
+let recent = [];         // [time, duration] for the last 2 s
+let install = null;      // frame durations during the current install
+const installs = [];     // finished install summaries
+let last = 0;
+
+function summary(list) {
+  if (!list.length) return 'no frames yet';
+  const total = list.reduce((a, d) => a + d, 0);
+  const slow = list.filter(d => d > 25).length, hitches = list.filter(d => d > 50).length;
+  return `avg ${(1000 * list.length / total).toFixed(0)} fps  slow ${(100 * slow / list.length).toFixed(0)}%  worst ${Math.max(...list).toFixed(0)} ms  hitches ${hitches}`;
+}
+function tick(t) {
+  if (last) {
+    const d = t - last;
+    all.push(d);
+    recent.push([t, d]);
+    if (install) install.push(d);
+  }
+  last = t;
+  recent = recent.filter(([at]) => t - at < 2000);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// An install locks the rack (inert) and unlocks it when the landing ends.
+const watchRack = () => {
+  const rack = document.getElementById('keys');
+  if (!rack) return setTimeout(watchRack, 500);
+  new MutationObserver(() => {
+    if (rack.inert && !install) install = [];
+    else if (!rack.inert && install) {
+      const seconds = install.reduce((a, d) => a + d, 0) / 1000;
+      installs.push(`install ${installs.length + 1} (${seconds.toFixed(1)} s): ${summary(install)}`);
+      install = null;
+    }
+  }).observe(rack, { attributes: true, attributeFilter: ['inert'] });
+  if (rack.inert) install = [];
+};
+watchRack();
+
+setInterval(() => {
+  const now = recent.map(([, d]) => d);
+  meter.textContent = [
+    `probe: ${label}`,
+    `now: ${(now.length / 2).toFixed(0)} fps  worst ${Math.max(0, ...now).toFixed(0)} ms` + (install ? '  (install running)' : ''),
+    `since load (${(all.reduce((a, d) => a + d, 0) / 1000).toFixed(0)} s): ${summary(all)}`,
+    ...installs,
+  ].join('\n');
+}, 500);
