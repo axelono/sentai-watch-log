@@ -5,6 +5,8 @@
 //   loops   stop the looping effects (same as Pause motion)
 //   paint   flat panels: no gradients, scanlines, shadows or glows (raster cost)
 //   cv      turn content-visibility off on the rack and rankings
+//   grain   panels: today's corner screws, but the original gradient grain instead of the image tile
+//   frame0  panels exactly as on main (before today's panel change)
 //   blur    drop the two big blurred shadows: the glow round the page and the screens' inner shadow
 // Combine with commas: ?probe=scene,paint
 const switches = new Set((new URLSearchParams(location.search).get('probe') || 'meter').split(','));
@@ -13,6 +15,8 @@ if (switches.has('scene')) css.push('#scene{display:none!important}');
 if (switches.has('paint')) css.push(`*,*::before,*::after{box-shadow:none!important;text-shadow:none!important}
   header,.frame,.screen,.rack,.rack button,.rack-rail,.bench,.lamps,.lamps i,.nameplate,.rank-board,#installed{background-image:none!important}
   .screen{background-color:#0b2a22!important} .frame{background-color:#b7b6c2!important}`);
+if (switches.has('grain')) css.push('.frame{background:radial-gradient(circle at 9px 10px,var(--screw)) left top / 20px 20px no-repeat,radial-gradient(circle at 11px 10px,var(--screw)) right top / 20px 20px no-repeat,radial-gradient(circle at 9px 10px,var(--screw)) left bottom / 20px 20px no-repeat,radial-gradient(circle at 11px 10px,var(--screw)) right bottom / 20px 20px no-repeat,linear-gradient(29deg,transparent 35%,#a3182e 35% 43%,#ef4853 43% 46%,transparent 46%) left center / 9px 85% no-repeat,linear-gradient(-29deg,transparent 35%,#951127 35% 43%,#df3e4f 43% 46%,transparent 46%) right center / 9px 85% no-repeat,repeating-linear-gradient(2deg,#ffffff09 0 1px,transparent 1px 3px),linear-gradient(115deg,#a5a6b4,var(--housing-light) 18%,#aeabb7 46%,var(--housing) 72%,#8b8b9b)!important}');
+if (switches.has('frame0')) css.push('.frame{background:radial-gradient(circle at 9px 10px,var(--screw)),radial-gradient(circle at calc(100% - 9px) 10px,var(--screw)),radial-gradient(circle at 9px calc(100% - 10px),var(--screw)),radial-gradient(circle at calc(100% - 9px) calc(100% - 10px),var(--screw)),linear-gradient(29deg,transparent 35%,#a3182e 35% 43%,#ef4853 43% 46%,transparent 46%) left center / 9px 85% no-repeat,linear-gradient(-29deg,transparent 35%,#951127 35% 43%,#df3e4f 43% 46%,transparent 46%) right center / 9px 85% no-repeat,repeating-linear-gradient(2deg,#ffffff09 0 1px,transparent 1px 3px),linear-gradient(115deg,#a5a6b4,var(--housing-light) 18%,#aeabb7 46%,var(--housing) 72%,#8b8b9b)!important}');
 if (switches.has('blur')) css.push('body{box-shadow:none!important} .screen{box-shadow:0 0 0 2px #95949d!important}');
 if (switches.has('cv')) css.push('.lower{content-visibility:visible!important;contain-intrinsic-size:none!important}');
 if (switches.has('loops')) document.documentElement.dataset.motion = 'paused';
