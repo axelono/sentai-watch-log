@@ -6,9 +6,11 @@
 //   animations.js  roll-call count-up and the key turn / part install sequence
 //   log-button.js  the "Log episode" button and the GitHub issue it opens
 //   hq.js          state, season selection and events
+//   motion.js      the header's Pause motion / Play motion button
 import { dataFile, previewId, loadWatchLog } from './js/storage.js';
 import { byId } from './js/dom.js';
 import { showHQ } from './js/hq.js';
+import './js/motion.js';
 
 const note = document.querySelector('header span');
 if (dataFile === 'data/sample.json') {
