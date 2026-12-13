@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-turboranger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Turboranger: a high school by the road, ancient seal stones in the hills. Headlights sweep past along the road. */
+    .scene-turboranger .lane { animation:tb-lane 1.2s linear infinite }
+    @keyframes tb-lane { to { stroke-dashoffset:-14 } }
+    .scene-turboranger .car { animation:tb-car 5s ease-in infinite }
+    @keyframes tb-car { 0% { transform:translate(0,0) scale(.5); opacity:0 } 10% { opacity:1 } 60% { transform:translate(-60px,14px) scale(1.3); opacity:1 } 70%,100% { transform:translate(-80px,18px) scale(1.5); opacity:0 } }
+    .scene-turboranger .seal { animation:tb-seal 6s ease-in-out infinite }
+    @keyframes tb-seal { 50% { opacity:.35 } }
+
+    @media (prefers-reduced-motion: reduce) { .scene-turboranger * { animation:none !important } }
+  </style>
+<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <path d="M276 104 L200 128 M286 104 L356 128"/>
+  <g class="lane" stroke-width="1.2" stroke-dasharray="7 7"><path d="M281 104 L278 128"/></g>
+  <path d="M276 104 H286" stroke-width="1"/>
+  <path d="M168 118 V90 H244 V118 M168 90 L206 78 L244 90 M200 118 V104 H212 V118"/>
+  <circle cx="206" cy="86" r="4" stroke-width="1"/><path d="M206 86 v-2 M206 86 h2" stroke-width="1"/>
+  <g stroke-width="1.6" stroke-dasharray="3 5" opacity=".7"><path d="M174 98 H198 M214 98 H238 M174 108 H194 M218 108 H238"/></g>
+  <path d="M290 104 C306 90 322 84 340 86 S356 96 356 104" opacity=".8"/>
+  <g class="seal" stroke-width="1.2"><path d="M310 92 V80 h6 V92 M326 88 V74 h6 V88 M344 92 V82 h5 V92"/>
+    <path d="M311 84 h4 M327 80 h4 M345 86 h3" stroke-width=".9"/></g>
+  <g class="car"><g transform="translate(281 106)"><circle cx="-3" cy="0" r="1.6" fill="#7be79a"/><circle cx="3" cy="0" r="1.6" fill="#7be79a"/>
+    <path d="M-3 0 l-6 6 M3 0 l6 6" stroke-width=".8" opacity=".6"/></g></g>
+</svg>

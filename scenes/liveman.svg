@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-liveman" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Liveman: a science academy on its island, with a launch tower. Its beacon blinks and the waves roll in. */
+    .scene-liveman .beacon { animation:lv-blink 2.2s steps(1,end) infinite }
+    @keyframes lv-blink { 0%,100% { fill:#7be79a } 50% { fill:none } }
+    .scene-liveman .waves { animation:lv-roll 3.5s linear infinite }
+    @keyframes lv-roll { to { stroke-dashoffset:-16 } }
+    .scene-liveman .sig { transform-box:fill-box; transform-origin:left center; animation:lv-sig 3s ease-out infinite }
+    .scene-liveman .sig.b { animation-delay:-1s } .scene-liveman .sig.c { animation-delay:-2s }
+    @keyframes lv-sig { 0% { opacity:.9; transform:scale(.4) } 100% { opacity:0; transform:scale(1.2) } }
+
+    @media (prefers-reduced-motion: reduce) { .scene-liveman * { animation:none !important } }
+  </style>
+<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <path d="M176 118 C196 106 214 100 236 98 H318 C332 102 346 110 356 118"/>
+  <path d="M232 98 V82 H290 V98 M244 82 C246 68 276 68 278 82 M258 82 V98 M300 98 V88 H316 V98"/>
+  <g stroke-width="1.6" stroke-dasharray="1.5 5"><path d="M236 92 H288"/></g>
+  <path d="M330 104 V40 M322 104 L330 40 L338 104 M324 88 H336 M325 72 H335 M327 56 H333" stroke-width="1"/>
+  <path d="M344 104 V58 C344 52 348 48 348 48 C348 48 352 52 352 58 V104 M344 96 l-4 8 M352 96 l4 8"/>
+  <circle class="beacon" cx="330" cy="38" r="2.2"/>
+  <g stroke-width="1"><path class="sig" d="M336 34 q6 4 0 8"/><path class="sig b" d="M340 30 q10 8 0 16"/><path class="sig c" d="M344 26 q14 12 0 24"/></g>
+  <g class="waves" stroke-width="1" opacity=".7" stroke-dasharray="6 2"><path d="M150 123 C156 121 162 125 168 123 S180 121 186 123 S198 125 204 123 S216 121 222 123"/>
+    <path d="M300 124 C306 122 312 126 318 124 S330 122 336 124 S348 126 356 124"/></g>
+</svg>

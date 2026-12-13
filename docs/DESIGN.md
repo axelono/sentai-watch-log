@@ -191,6 +191,10 @@ This is the working method Axel and Claude settled on while building Changeman t
 
 **Dynaman key click:** Three lights circle the atom emblem and spiral into its core. The star contracts and holds for a beat. Two orange fireballs bloom behind the seated key as it recoils. A twelve-point gold outline punches forward, breaks into glowing fragments and fades, cueing the foot-frame install.
 
+### Roll-call scenes (2026-12-13)
+
+Each season gets a CRT line drawing in the roll-call screen, from Axel's mood mockup. Pure line art in one green (`#7be79a`), no fills, `viewBox 0 0 360 128`, horizon around y 118, the subject kept right of x 150 (on phones the season name covers the left). Premise only, like the keys; overlap with the key's world is fine. Each has a little looping life (CSS in the SVG), scoped to its root class `.scene-<id>` with its own keyframe prefix, because the drawing is inlined into the page (`js/scenes.js` fetches only the active season's file) and its style becomes page-wide. Under Pause motion and reduced motion everything stops and every element stays visible. Add a season by drawing `scenes/<id>.svg` and adding the id to `SCENES` in `js/scenes.js`. Review them all at `assets/references/scenes.html` (`?still` freezes them). Done: Denziman to Gingaman (Axel approved the one-line subjects).
+
 ### Key art style (current)
 
 Decided by Axel on 2026-12-09; this overrides the horizontal key drawings below wherever they differ.

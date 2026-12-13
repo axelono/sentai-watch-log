@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-goggle-v" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Goggle-V: a gymnastics arena with ribbons looping overhead. The ribbons trace and fade. */
+    .scene-goggle-v .ribbon { stroke-dasharray:60 400; animation:gv-trace 6s ease-in-out infinite }
+    .scene-goggle-v .ribbon.b { animation-delay:-2s } .scene-goggle-v .ribbon.c { animation-delay:-4s }
+    @keyframes gv-trace { from { stroke-dashoffset:460 } to { stroke-dashoffset:0 } }
+    .scene-goggle-v .lamps { animation:gv-lamps 2.4s steps(2,end) infinite }
+    @keyframes gv-lamps { 50% { opacity:.3 } }
+
+    @media (prefers-reduced-motion: reduce) { .scene-goggle-v * { animation:none !important } }
+  </style>
+<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <path d="M176 118 C176 96 214 86 266 86 S356 96 356 118"/>
+  <path d="M190 118 C192 104 222 98 266 98 S340 104 342 118" opacity=".6"/>
+  <path d="M206 118 V108 M236 118 V102 M266 118 V100 M296 118 V102 M326 118 V108" opacity=".45" stroke-width="1"/>
+  <g class="lamps" stroke-width="1.6" stroke-dasharray="1.5 6"><path d="M196 90 C220 82 312 82 340 92"/></g>
+  <path d="M206 92 V70 M326 92 V70 M200 70 h12 M320 70 h12" stroke-width="1.1"/>
+  <g stroke-width="1.5"><path class="ribbon" d="M190 70 C210 20 250 20 262 46 S300 80 322 40 S350 20 352 36"/>
+    <path class="ribbon b" d="M200 60 C230 10 280 30 270 54 S236 70 260 30 S320 10 340 50"/>
+    <path class="ribbon c" d="M182 44 C220 60 240 8 276 24 S330 70 350 58"/></g>
+</svg>
