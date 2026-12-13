@@ -7,6 +7,8 @@
     .scene-ohranger .red.b { animation-delay:-.9s }
     @keyframes oh-red { 50% { opacity:.2 } }
 
+    .scene-ohranger .seal-light { animation:ohranger-seal-light 4s ease-out infinite; stroke-dasharray:14 70; }
+    @keyframes ohranger-seal-light { 0%,28% {stroke-dashoffset:84; opacity:0} 40% {opacity:1} 85%,100% {stroke-dashoffset:0; opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-ohranger * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -19,4 +21,5 @@
   <!-- Pyramid passage and descending steps -->
   <path d="M253 116l2-18h13l2 18m-12-3 1-11h6l1 11m-12 4h15m-18 3h21m-24 3h28" stroke-width="1.35"/>
   <path d="M268 69l1 5m-11 9 1 5m10-5 1 5m13-5 2 5m-42 13-2 5m58-5 3 5m-103 14q9-3 18-1m105 3 12-1" opacity=".63" stroke-width="1"/>
+<path class="seal-light" d="M272 53l-13 19h15l-21 26m19-45 15 21h-11l19 25" stroke-width="2"/>
 </svg>

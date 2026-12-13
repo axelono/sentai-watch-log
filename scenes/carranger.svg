@@ -7,6 +7,8 @@
     .scene-carranger .star:nth-child(2n) { animation-delay:-1.5s }
     @keyframes cr-tw { 50% { opacity:.2 } }
 
+    .scene-carranger .exhaust { animation:carranger-exhaust 2s ease-out infinite; transform-box:fill-box; transform-origin:right center; }
+    @keyframes carranger-exhaust { 0% {transform:translate(4px,2px) scale(.45); opacity:.85} 85%,100% {transform:translate(-10px,-4px) scale(1.25); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-carranger * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -21,4 +23,5 @@
   <!-- Garage fascia and tyre rack -->
   <path d="M232 77h45l5 4h-54zm-21 37q5-2 11 0v4q-5 2-11 0zm0-4q5-2 11 0v4m-11-8q5-2 11 0v4" stroke-width="1.35"/>
   <path d="M236 78l-2 2m9-2-2 2m9-2-2 2m9-2-2 2m9-2-2 2m9-2-2 2m-40 8h17m30 0h15m-36 28h8" opacity=".63" stroke-width="1"/>
+<path class="exhaust" d="M168 116q-5 2-8-1-5 0-5-4 0-3 4-3 2-4 6-1 3 1 2 4"/>
 </svg>

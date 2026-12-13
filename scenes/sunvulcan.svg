@@ -10,6 +10,8 @@
     .scene-sunvulcan .gull { animation:sv-gull 6s ease-in-out infinite alternate }
     @keyframes sv-gull { to { transform:translate(-10px,3px) } }
 
+    .scene-sunvulcan .reflection { animation:sunvulcan-reflection 5s ease-in-out alternate infinite; transform-box:fill-box; transform-origin:center; }
+    @keyframes sunvulcan-reflection { from {transform:scaleX(.55); opacity:.4} to {transform:scaleX(1.14); opacity:.94} }
     @media (prefers-reduced-motion: reduce) { .scene-sunvulcan * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -23,4 +25,5 @@
   <!-- Headland lighthouse -->
   <path d="M203 101l3-22h8l3 23m-14-24h14m-12-2v-8l5-5 5 5v8zm0-8h10" stroke-width="1.35"/>
   <path d="M206 86l8-4m-10 14 11-5m-5-22v5m-16 36 8-5m17 6 8 4m-72 7q17-3 31-1m8 2h20" opacity=".63" stroke-width="1"/>
+<path class="reflection" d="M292 116h9m-15 3h22m-27 3h16m3 0h11m-28 3h12m4 0h8" stroke-width="2"/>
 </svg>

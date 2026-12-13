@@ -8,13 +8,15 @@
     .scene-maskman .aura { transform-box:fill-box; transform-origin:center; animation:mk-aura 4s ease-out infinite }
     @keyframes mk-aura { 0% { transform:scale(.6); opacity:.8 } 100% { transform:scale(1.5); opacity:0 } }
 
+    .scene-maskman .spray { animation:maskman-spray 1.8s ease-out infinite; transform-box:fill-box; transform-origin:bottom center; }
+    @keyframes maskman-spray { 0% {transform:translateY(4px) scaleX(.5); opacity:.15} 40% {opacity:.95} 100% {transform:translateY(-3px) scaleX(1.2); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-maskman * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M160 86 C180 70 196 74 210 62 C222 52 236 58 248 50 C262 42 278 50 292 44" stroke-width="1.6"/>
   <path d="M230 100 C252 88 270 92 290 80 C304 72 322 78 340 70 C348 66 354 68 358 70" stroke-width="1.2" opacity=".8"/>
   <path d="M300 118 V40 M326 118 V40 M300 40 C306 36 320 36 326 40"/>
-  <g class="fall" stroke-width="1.2" stroke-dasharray="6 6"><path d="M306 42 V118 M313 42 V118 M320 42 V118"/></g>
+  <g class="fall" stroke-width="1.2" stroke-dasharray="6 6"><path d="M306 42q-3 14 0 36t-1 37 M313 42q2 18-1 38t2 34 M320 42q-1 23 1 41t-2 32"/></g>
   <path d="M296 118 C304 112 322 112 330 118" stroke-width="1"/>
   <path d="M196 118 V104 H252 V118 M188 104 C202 100 210 94 224 90 C238 94 246 100 260 104 Z M218 118 V108 H230 V118 M184 104 l-6 -3 M264 104 l6 -3"/>
   <ellipse class="aura" cx="224" cy="102" rx="34" ry="12" stroke-width="1"/>
@@ -22,4 +24,5 @@
   <!-- Waterfall ledges and dojo screens -->
   <path d="M295 41l-8 10 4 11-9 9 3 9m44-40 10 3-5 12 9 5-5 14 11 6m-151 28h15v9h-15zm36 0h14v9h-14z" stroke-width="1.35"/>
   <path d="M203 109v7m5-7v7m30-7v7m5-7v7m-43-5h11m24 0h10m42-52 8-4m41 12 9 3m-46 51q15 4 29 0" opacity=".63" stroke-width="1"/>
+<path class="spray" d="M308 117q-2-6-6-7m11 4q0-5-2-8m7 9q3-7 7-8m-23 7-3-2m28 2 3-2"/>
 </svg>

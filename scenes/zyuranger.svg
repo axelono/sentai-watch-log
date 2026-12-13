@@ -9,6 +9,8 @@
     .scene-zyuranger .lava { animation:zy-lava 3s ease-in-out infinite }
     @keyframes zy-lava { 50% { opacity:.3 } }
 
+    .scene-zyuranger .magma { animation:zyuranger-magma 3s ease-out infinite; stroke-dasharray:13 40; }
+    @keyframes zyuranger-magma { 0% {stroke-dashoffset:53; opacity:.2} 32% {opacity:1} 88%,100% {stroke-dashoffset:0; opacity:.2} }
     @media (prefers-reduced-motion: reduce) { .scene-zyuranger * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -24,4 +26,5 @@
   <!-- Volcanic ridges and temple masonry -->
   <path d="M274 62l-7 15 2 7-14 12-6 12m40-47 5 16-3 6 15 11 6 13m-154-16 8-7h23l9 7m-39 26h12m14 0h12" stroke-width="1.35"/>
   <path d="M278 69l-4 14m12-15 3 10m-123 24v12m25-12v12m-28-23h27m-18-4h8m50 23 11-7" opacity=".63" stroke-width="1"/>
+<path class="magma" d="M277 59l-5 12 2 5-6 9 2 4-8 8-2 8" stroke-width="2.2"/>
 </svg>

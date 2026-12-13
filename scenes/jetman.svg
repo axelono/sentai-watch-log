@@ -3,8 +3,8 @@
     /* Jetman: a city skyline, a squadron of jets in formation and a rift torn in the sky. Contrails stream behind the jets. */
     .scene-jetman .trail { animation:jt-trail 1.4s linear infinite }
     @keyframes jt-trail { to { stroke-dashoffset:16 } }
-    .scene-jetman .jets { animation:jt-jets 4s ease-in-out infinite alternate }
-    @keyframes jt-jets { to { transform:translate(4px,-3px) } }
+    .scene-jetman .jets { transform-origin:274px 43px; animation:jt-jets 4s ease-in-out infinite alternate }
+    @keyframes jt-jets { 0%,18% {transform:translate(-14px,6px) rotate(3deg)} 68% {transform:translate(3px,-2px) rotate(-5deg)} 100% {transform:translate(14px,-7px) rotate(-2deg)} }
     .scene-jetman .rift { animation:jt-rift 3s steps(1,end) infinite }
     @keyframes jt-rift { 0%,100% { opacity:.9 } 60% { opacity:.4 } 63% { opacity:1 } 66% { opacity:.5 } }
 

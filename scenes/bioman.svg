@@ -10,6 +10,8 @@
     .scene-bioman .p:nth-child(2) { animation-delay:-2s } .scene-bioman .p:nth-child(3) { animation-delay:-4s } .scene-bioman .p:nth-child(4) { animation-delay:-1s }
     @keyframes bm-fall { 0% { transform:translateY(0); opacity:0 } 15% { opacity:1 } 100% { transform:translateY(40px); opacity:0 } }
 
+    .scene-bioman .unfurl { animation:bioman-unfurl 4s ease-in-out infinite; transform-box:fill-box; transform-origin:bottom center; }
+    @keyframes bioman-unfurl { 0%,20%,100% {transform:scale(.65,.55)} 66%,83% {transform:scale(1,1)} }
     @media (prefers-reduced-motion: reduce) { .scene-bioman * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -25,4 +27,5 @@
   <!-- Planet terminator and new shoots -->
   <path d="M281 21q-16 21 3 39m-11 47q0-8-8-10 0 7 8 10zm1-1q0-11 9-15 1 9-9 15zm25 3q2-7 10-9-2 7-10 9z" stroke-width="1.35"/>
   <path d="M297 23q7 2 10 8m-17 21q5-2 11-1m-55 62 12-3 8 1m17 3 8-3 9 1m-126 7 9-3" opacity=".63" stroke-width="1"/>
+<path class="unfurl" d="M290 99v-9q-9 0-11-7 10-1 11 7 2-11 13-12-1 10-13 12" fill="#244f36"/>
 </svg>

@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="scene-gingaman" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
   <style>
     /* Gingaman: the hidden forest, with a giant tree and a star beast resting by it. Leaves fall and fireflies drift. */
-    .scene-gingaman .leaf { animation:gg-leaf 7s linear infinite }
+    .scene-gingaman .leaf { transform-box:fill-box; transform-origin:center; animation:gg-leaf 7s linear infinite }
     .scene-gingaman .leaf:nth-child(2) { animation-delay:-2.3s } .scene-gingaman .leaf:nth-child(3) { animation-delay:-4.6s }
-    @keyframes gg-leaf { 0% { transform:translate(0,0) rotate(0); opacity:0 } 10% { opacity:.9 } 100% { transform:translate(-18px,56px) rotate(160deg); opacity:0 } }
+    @keyframes gg-leaf { 0% { transform:translate(0,0) rotate(0); opacity:0 } 14% { opacity:.9 } 36% {transform:translate(-10px,17px) rotate(52deg)} 65% {transform:translate(1px,34px) rotate(-27deg)} 100% { transform:translate(-18px,56px) rotate(160deg); opacity:0 } }
     .scene-gingaman .fly { animation:gg-fly 5s ease-in-out infinite }
     .scene-gingaman .fly:nth-child(2) { animation-delay:-1.7s } .scene-gingaman .fly:nth-child(3) { animation-delay:-3.4s }
     @keyframes gg-fly { 0%,100% { transform:translate(0,0); opacity:.2 } 50% { transform:translate(6px,-8px); opacity:1 } }

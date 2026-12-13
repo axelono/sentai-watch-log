@@ -9,6 +9,8 @@
     .scene-dynaman .win.b { animation-delay:-1.3s }
     @keyframes dy-win { 0%,100% { opacity:.9 } 40% { opacity:.25 } 55% { opacity:.9 } }
 
+    .scene-dynaman .nucleus { animation:dynaman-nucleus 3s ease-out infinite; transform-box:fill-box; transform-origin:center; }
+    @keyframes dynaman-nucleus { 0%,100% {transform:scale(.6); opacity:.35} 40% {transform:scale(1); opacity:.95} 80% {transform:scale(1.4); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-dynaman * { animation:none !important } }
   </style>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
@@ -26,4 +28,5 @@
   <!-- Observatory dome and access road -->
   <path d="M270 73q4-15 16-13 12 1 16 13m-18 14v-9h9v9m-6 5q-24 4-20 7t20 4q6 3-40 15" stroke-width="1.35"/>
   <path d="M277 74q1-8 9-13m-32 20h17m29 0h16m-99 29 15-7 14-4m61 14 10 2" opacity=".63" stroke-width="1"/>
+<g class="nucleus"><circle cx="286" cy="40" r="6"/><path d="M276 40h3m14 0h3m-10-10v3m0 14v3"/></g>
 </svg>
