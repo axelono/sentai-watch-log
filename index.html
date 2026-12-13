@@ -38,7 +38,7 @@
 </head>
 <body>
   <header>
-    <h1 class="nameplate brand">Sentai HQ</h1>
+    <h1 class="nameplate brand">Sentai HQ <small>Watch log</small></h1>
     <div class="header-lines" aria-hidden="true"></div>
     <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="header-side">
@@ -53,7 +53,9 @@
         <div class="console frame">
           <h2 class="nameplate">Roll-call</h2>
           <div class="screen">
-            <p id="season-meta"></p><h3 id="active"></h3>
+            <div class="roll-heading"><div><p id="season-meta"></p><h3 id="active"></h3></div>
+              <img id="roll-scene" alt="" hidden width="400" height="140">
+            </div>
             <div id="episodes"></div><p id="specials"></p>
             <a id="log-next" class="log-button" target="_blank" rel="noopener" hidden></a>
           </div>
@@ -77,13 +79,21 @@
       </section>
       <section class="lower frame" aria-labelledby="rack-heading">
         <h2 class="nameplate" id="rack-heading">Season key rack</h2>
-        <div class="rack" id="keys"></div>
+        <div class="rack-rail">
+          <button type="button" class="rail-arrow" id="rack-prev" aria-label="Scroll to earlier keys" aria-controls="keys">◀</button>
+          <div class="rack" id="keys"></div>
+          <button type="button" class="rail-arrow" id="rack-next" aria-label="Scroll to later keys" aria-controls="keys">▶</button>
+        </div>
       </section>
       <section class="lower frame" aria-labelledby="rankings-heading">
         <h2 class="nameplate" id="rankings-heading">Rankings</h2>
+        <div class="rank-switch" role="group" aria-label="Show rankings">
+          <button type="button" aria-controls="season-board" aria-pressed="true">Seasons</button>
+          <button type="button" aria-controls="film-board" aria-pressed="false">Movies &amp; specials</button>
+        </div>
         <div class="rank-boards">
-          <div class="screen rank-board"><h3>Seasons</h3><ol id="rank-seasons"></ol></div>
-          <div class="screen rank-board"><h3>Movies &amp; specials</h3><ol id="rank-specials"></ol></div>
+          <div class="screen rank-board" id="season-board"><h3>Seasons</h3><ol id="rank-seasons"></ol></div>
+          <div class="screen rank-board" id="film-board" hidden><h3>Movies &amp; specials</h3><ol id="rank-specials"></ol></div>
         </div>
       </section>
 

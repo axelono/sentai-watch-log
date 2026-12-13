@@ -11,6 +11,18 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
+  const art = byId('roll-scene');
+  if (['denziman', 'sunvulcan', 'kakuranger'].includes(active?.id)) {
+    art.src = 'assets/roll-call/' + active.id + '.svg';
+    art.hidden = false;
+  }
+  const switches = document.querySelectorAll('.rank-switch button');
+  for (const control of switches) control.onclick = () => {
+    for (const button of switches) {
+      button.setAttribute('aria-pressed', String(button === control));
+      byId(button.getAttribute('aria-controls')).hidden = button !== control;
+    }
+  };
   const era = active?.era ?? 'Reiwa';
   document.documentElement.dataset.era = era;
   byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
@@ -34,6 +46,9 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const accent = SentaiHangar.ERAS[era].accent;
   const installed = new Set(completed.filter(s => !pending.includes(s)).map(number));
   const rack = byId('keys');
+  for (const [id, direction] of [['rack-prev', -1], ['rack-next', 1]]) {
+    byId(id).onclick = () => rack.scrollBy({left: direction * rack.clientWidth, behavior: 'instant'});
+  }
   const slotOf = season => rack.children[number(season) - 1];
 
   let lastScene = null;

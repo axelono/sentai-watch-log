@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 140" fill="none" stroke="#9ee6a8">
+  <defs><pattern id="sun" width="4" height="5" patternUnits="userSpaceOnUse"><path d="M0 1h4" stroke-width="2"/></pattern></defs>
+  <path d="M182 90a51 51 0 0 1 102 0z" fill="url(#sun)"/><path d="m180 60-47-27m86 0-7-29m61 36 35-31" stroke-width="2"/>
+  <path d="M1 91h198m-189 7h100m41 0h68m-81 10h89m-53 10h47m-25 10h25m18-37 35-9 11 2 27-18 15 3 39-31 32 6m-142 53 39-6 23-13 14 1 33-21 29-5m-145 51 37-2m17-6h17"/>
+</svg>
