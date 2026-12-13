@@ -1,7 +1,7 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { installationsSinceLastVisit, previewId } from './storage.js';
+import { dataFile, installationsSinceLastVisit, previewId } from './storage.js';
 import { labels, keyLabel, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
@@ -12,9 +12,26 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
   const art = byId('roll-scene');
-  if (['denziman', 'sunvulcan', 'kakuranger'].includes(active?.id)) {
-    art.querySelector('image').setAttribute('href', 'assets/roll-call/' + active.id + '.svg');
-    art.dataset.season = active.id;
+  const sceneIds = ['denziman', 'sunvulcan', 'kakuranger'];
+  function showScenery(id) {
+    if (sceneIds.includes(id)) {
+      art.querySelector('image').setAttribute('href', 'assets/roll-call/' + id + '.svg');
+      art.dataset.season = id;
+    } else {
+      delete art.dataset.season;
+      art.querySelector('image').removeAttribute('href');
+    }
+  }
+  showScenery(active?.id);
+  if (dataFile === 'data/sample.json') {
+    const choice = byId('scene-choice');
+    if (!sceneIds.includes(active?.id)) choice.add(new Option('Current season', ''));
+    for (const season of seasons.filter(s => sceneIds.includes(s.id))) {
+      choice.add(new Option(season.short ?? season.title, season.id));
+    }
+    choice.value = art.dataset.season ?? '';
+    choice.onchange = () => showScenery(choice.value);
+    byId('scene-control').hidden = false;
   }
   const switches = document.querySelectorAll('.rank-switch button');
   for (const control of switches) control.onclick = () => {

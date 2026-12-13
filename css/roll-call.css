@@ -66,3 +66,6 @@
   52% { opacity:.95; transform:translateX(10px) }
   68% { opacity:.24; transform:translateX(16px) }
 }
+.roll-controls { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px }
+#scene-control { font:700 13px var(--font-plate); color:#17202c }
+#scene-choice { padding:5px; font:inherit; color:#fff4d0; background:#202736; border:1px solid #586071; border-radius:3px }
