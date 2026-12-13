@@ -13,8 +13,8 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     ?? seasons.find(s => s.status !== 'done');
   const art = byId('roll-scene');
   if (['denziman', 'sunvulcan', 'kakuranger'].includes(active?.id)) {
-    art.src = 'assets/roll-call/' + active.id + '.svg';
-    art.hidden = false;
+    art.querySelector('image').setAttribute('href', 'assets/roll-call/' + active.id + '.svg');
+    art.dataset.season = active.id;
   }
   const switches = document.querySelectorAll('.rank-switch button');
   for (const control of switches) control.onclick = () => {

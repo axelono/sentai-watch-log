@@ -28,3 +28,41 @@
 #specials { margin:6px 0 0; padding:6px 0 0 }
 .log-button { align-self:stretch; border:1px solid #8fbba9; background:#0c302a; border-radius:3px; margin-top:8px; box-shadow:inset 0 1px #ffffff1c }
 @media(max-width:540px){#roll-scene {width:36%} #specials,.log-button {font-size:13px}}
+
+#roll-scene:not([data-season]), #roll-scene > g { display:none }
+#roll-scene[data-season="kakuranger"] .moon-cloud,
+#roll-scene[data-season="denziman"] .city-signal,
+#roll-scene[data-season="sunvulcan"] .water-glint { display:inline }
+.moon-cloud { opacity:.7 }
+.signal-trace,.tower-tip { opacity:0 }
+.water-glint { opacity:.45 }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="paused"]) #hq:not(:has(#keys[inert])) #roll-scene {
+    &[data-season="kakuranger"] .moon-cloud { animation:moon-drift 16s linear infinite }
+    &[data-season="denziman"] .signal-trace { stroke-dasharray:9 101; animation:circuit-pulse 12s linear infinite }
+    &[data-season="denziman"] .tower-tip { animation:tower-light 12s ease-in-out infinite }
+    &[data-season="sunvulcan"] .water-glint { animation:tide-shimmer 11s ease-in-out infinite }
+  }
+}
+@keyframes moon-drift {
+  0%,28% { opacity:.7; transform:translateX(0) }
+  64% { opacity:.7 }
+  76% { opacity:0; transform:translateX(76px) }
+  77%,88% { opacity:0; transform:translateX(0) }
+  100% { opacity:.7 }
+}
+@keyframes circuit-pulse {
+  0%,30% { opacity:0; stroke-dashoffset:9 }
+  33% { opacity:.95; stroke-dashoffset:8 }
+  56% { opacity:.95; stroke-dashoffset:-93 }
+  59%,100% { opacity:0; stroke-dashoffset:-101 }
+}
+@keyframes tower-light {
+  0%,55%,75%,100% { opacity:0 }
+  60%,64% { opacity:.9 }
+}
+@keyframes tide-shimmer {
+  0%,32%,100% { opacity:.45; transform:translateX(0) }
+  52% { opacity:.95; transform:translateX(10px) }
+  68% { opacity:.24; transform:translateX(16px) }
+}
