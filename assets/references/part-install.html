@@ -141,7 +141,7 @@ async function play(){
 fetch('../../data/sentai.json').then(r=>r.json()).then(d=>{
   seasons=d.seasons.map(s=>({id:s.id,name:s.short||s.title}));
   $('season').innerHTML=seasons.map((s,i)=>SentaiKeys.ids.includes(s.id)?`<option value="${i}">${i+1}. ${s.name} → ${SentaiRobot.parts[i].name}</option>`:'').join('');
-  $('season').value=seasons.findIndex(s=>s.id==='carranger');
+  $('season').value=seasons.findIndex(s=>s.id==='megaranger');
   setup();
   $('play').disabled=false;
 });
