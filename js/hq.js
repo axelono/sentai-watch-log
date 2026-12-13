@@ -2,7 +2,7 @@
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
 import { installationsSinceLastVisit, previewId } from './storage.js';
-import { labels, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
+import { labels, keyLabel, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 
@@ -47,7 +47,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   }
   const playInstallations = createInstaller({rack, pending, completed, installed, accent, doneLabel: labels.done,
-    number, partName, slotOf, scene, showBench, centerSlot, selected: () => selected});
+    number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected: () => selected});
 
   function select(season) {
     for (const button of rack.children) button.setAttribute('aria-pressed', String(button.value === season.id));

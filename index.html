@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sentai HQ · Watch Log</title>
   <link rel="preload" href="fonts/saira-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-  <script>try { if (localStorage.getItem('sentai-hq-motion') === 'paused') document.documentElement.dataset.motion = 'paused'; } catch {}</script>
+  <script>
+    try { if (localStorage.getItem('sentai-hq-motion') === 'paused') document.documentElement.dataset.motion = 'paused'; } catch {}
+    // Start downloading the watch log now rather than after app.js and its modules load; js/storage.js picks it up.
+    window.sentaiLogRequest = (file => ({ file, response: fetch(file).catch(() => null) }))(
+      new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json');
+  </script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/console.css">
   <link rel="stylesheet" href="css/header.css">
@@ -22,6 +27,14 @@
   <script src="keys/key-turn.js" defer></script>
   <script src="robot/part-install.js" defer></script>
   <script type="module" src="app.js"></script>
+  <!-- app.js's modules, fetched in parallel instead of one import level at a time -->
+  <link rel="modulepreload" href="js/storage.js">
+  <link rel="modulepreload" href="js/dom.js">
+  <link rel="modulepreload" href="js/motion.js">
+  <link rel="modulepreload" href="js/hq.js">
+  <link rel="modulepreload" href="js/view.js">
+  <link rel="modulepreload" href="js/log-button.js">
+  <link rel="modulepreload" href="js/animations.js">
 </head>
 <body>
   <header>
