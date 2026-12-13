@@ -44,6 +44,7 @@ const all = [];          // every frame duration since load
 let recent = [];         // [time, duration] for the last 2 s
 let install = null;      // frame durations during the current install
 const installs = [];     // finished install summaries
+let opening = [], installT = 0;  // the first 3 s of the latest install (its opening)
 let last = 0;
 
 function summary(list) {
@@ -57,7 +58,7 @@ function tick(t) {
     const d = t - last;
     all.push(d);
     recent.push([t, d]);
-    if (install) install.push(d);
+    if (install) { install.push(d); if (installT < 3000) { opening.push(d); installT += d; } }
   }
   last = t;
   recent = recent.filter(([at]) => t - at < 2000);
@@ -70,14 +71,14 @@ const watchRack = () => {
   const rack = document.getElementById('keys');
   if (!rack) return setTimeout(watchRack, 500);
   new MutationObserver(() => {
-    if (rack.inert && !install) install = [];
+    if (rack.inert && !install) { install = []; opening = []; installT = 0; }
     else if (!rack.inert && install) {
       const seconds = install.reduce((a, d) => a + d, 0) / 1000;
       installs.push(`install ${installs.length + 1} (${seconds.toFixed(1)} s): ${summary(install)}`);
       install = null;
     }
   }).observe(rack, { attributes: true, attributeFilter: ['inert'] });
-  if (rack.inert) install = [];
+  if (rack.inert) { install = []; opening = []; installT = 0; }
 };
 watchRack();
 
@@ -88,5 +89,6 @@ setInterval(() => {
     `now: ${(now.length / 2).toFixed(0)} fps  worst ${Math.max(0, ...now).toFixed(0)} ms` + (install ? '  (install running)' : ''),
     `since load (${(all.reduce((a, d) => a + d, 0) / 1000).toFixed(0)} s): ${summary(all)}`,
     ...installs,
+    ...(opening.length ? [`opening (first 3 s): ${summary(opening)}`] : []),
   ].join('\n');
 }, 500);

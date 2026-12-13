@@ -553,25 +553,9 @@
           const u = clamp((t - C.unroll) / C.unrollMs, 0, 1), s = ease(clamp(u / 0.35, 0, 1)), w = ease(clamp((u - 0.1) / 0.9, 0, 1));
           W.reveal(fx0 + (ox0 - fx0) * w, fx0 + (ox1 - fx0) * w, Math.max(0.02, s), fy0);
         };
-        // the parallax rows drift a little as the scroll settles. While it unrolls, the drift is set by hand in the
-        // same frame as the clip: a running animation would put each wide row on a layer of its own, and every
-        // change of the clip repaints all of them (about two thirds of the opening's drawing on a phone). Once the
-        // scroll is open, the animation takes over from the same point.
-        const drift = ({ shift }, t) => `translate(${px(-shift * 0.04 * clamp(t / E, 0, 1))}px, 0px)`;
-        let drifting = false;
-        stopDrive = kkDrive(overlay, clock, t => {
-          if (t <= C.unroll + C.unrollMs + 50) {
-            unrollAt(t);
-            W.layers.forEach(l => { l.g.style.transform = drift(l, t); });
-          } else if (!drifting) {
-            drifting = true;
-            W.layers.forEach(({ g, shift }) => {
-              const a = keep(g.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${px(-shift * 0.04)}px, 0px)` }], { duration: E, easing: 'linear', fill: 'both' }));
-              a.currentTime = t;
-              g.style.transform = '';
-            });
-          }
-        });
+        stopDrive = kkDrive(overlay, clock, t => { if (t <= C.unroll + C.unrollMs + 50) unrollAt(t); });
+        // the parallax rows drift a little as the scroll settles
+        W.layers.forEach(({ g, shift }) => keep(g.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${px(-shift * 0.04)}px, 0px)` }], { duration: E, easing: 'linear', fill: 'both' })));
         // a flash of the key's blue where the scroll comes out of the corner
         const fl0 = pin(svgEl('circle', { r: 100, fill: kkGlow(fdefs, KK_ACCENT), opacity: 0 }, fx));
         keep(fl0.animate([{ transform: TF(fx0, fy0, 0.2), opacity: 1 }, { transform: TF(fx0, fy0, 1.4 * sc), opacity: 0 }], { duration: 700, delay: C.unroll, easing: 'ease-out', fill: 'forwards' }));
@@ -741,7 +725,7 @@
         held.W.full();
         // the yokai stay at their places (their transforms, so the flight and the landing start from them)
         held.W.yokai.forEach(y => { y.g.getAnimations().forEach(a => a.cancel()); y.jolt.getAnimations().forEach(a => a.cancel()); });
-        held.W.layers.forEach(({ g }) => { g.getAnimations().forEach(a => a.cancel()); g.style.transform = ''; });
+        held.W.layers.forEach(({ g }) => g.getAnimations().forEach(a => a.cancel()));
         kkHeld = { page: backPage, pg: held.pg, W: held.W, vw: held.vw, vh: held.vh, timer: setTimeout(kkDropHeld, 15000) };
       } else {
         if (backPage) backPage.remove();
