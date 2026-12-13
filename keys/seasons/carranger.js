@@ -4,11 +4,14 @@
 // moment: a day at the little garage in town. The town at dusk is the world on the page, the garage stands round the
 // robot, and the space gang's hot rods stay in it from the click to the landing.
 // Click: the shutter rattles up and the neon Open sign flickers on; the robot rises into view on the garage's car
-// lift; the key turns like an ignition key, sputters puffs of exhaust and catches, and the town's windows light up;
+// lift; a spray gun paints a red racing stripe across the page to the key, then it is lit and burns along like a fuse,
+// leaving a glowing ember line; the key turns like an ignition key, sputters puffs of exhaust and catches as the spark
+// reaches it, and the town's windows light up;
 // each mark on the key flies out as a tool in its member's colour and hangs itself on the pegboard; the space gang's
 // hot rods drop out of the sky onto the street, honk and leave scorch marks; road signs sprout all along the street and
-// the hot rods knock a few crooked; a spray gun paints a red racing stripe across the whole page, ending at the key.
-// Flight: a road map of the town unfolds over the sky and the helmet drives its streets; down onto the street, where
+// the hot rods knock a few crooked.
+// Flight: a road map of the town unfolds over the sky, the ember line lifts off the page in pieces that land on it
+// as the route, and the helmet drives that route; down onto the street, where
 // the hot rods bolt and it chases them through the traffic (a bus, cones, a crossing with a confused cat), the traffic
 // lights turning green ahead of it, catching them one by one so they spin out; then the road lifts off into a looping
 // overpass above the rooftops that brings it down into the garage. Landing: the lift raises the robot and lowers it
@@ -602,7 +605,7 @@
       world, R, rw, rh, Gs, Gf, covered, roadTop, band, yU, yL, gap, carS, se, sa, dir, X, spanLen, slalom, lane, sc,
       towns, O, fx0, fx1, ft, top, neon, neonOn, neonOff, neonDark, lift, hooks, tools, toolS, lights, signs, busG, busFace, busAway, busOffX, cones, cat, catG,
       scorch, rods, stripeG, flyG, extra, garage, kerbY, BUS_F, CAT_F, CONE0, CONE_STEP, CATCH_F, signS,
-      stripeD: null,
+      stripeD: null, stripePts: null,
       // the state the click leaves: the sign lit, the town's windows lit, the tools hung, the gang parked on their
       // scorch marks, the signs up (a few crooked) and the stripe painted
       settle() {
@@ -611,7 +614,7 @@
         tools.forEach(t => t.g.setAttribute('opacity', '1'));
         rods.forEach(r => { r.sco.setAttribute('opacity', '1'); r.g.style.transform = TF(r.x, r.y, dir, 0, 1); });
         signs.forEach(s => { s.g.style.transform = TF(s.x, kerbY, 1, s.tilt); });
-        stripeG.querySelectorAll('path').forEach(p => p.setAttribute('stroke-dashoffset', '0'));
+        stripeG.querySelectorAll('path').forEach(p => p.setAttribute('stroke-dashoffset', p.getAttribute('data-k') === 'paint' ? '-1' : '0'));
       },
       // the gang's hot rods spun out where the helmet caught them (for a landing with no flight before it)
       caught() {
@@ -624,15 +627,16 @@
   // ---------- click ----------
 
   // Carranger click: the town at dusk fades up round the key and the garage stands round the robot's place; the neon
-  // Open sign flickers on and the shutter rattles up on an empty bay; the robot rises into it on the lift; the key
-  // turns like an ignition key, coughs puffs of exhaust out of its socket and catches with a roar, the town's windows
+  // Open sign flickers on and the shutter rattles up on an empty bay; the robot rises into it on the lift; a spray gun
+  // paints a red racing stripe across the page to the key and it is lit at the far end like a fuse; the key
+  // turns like an ignition key, coughs puffs of exhaust out of its socket and catches with a roar as the spark burns into it, the town's windows
   // lighting up from the key outwards; each mark flies off the key as a tool in its member's colour and hangs itself on
   // the pegboard; the space gang's hot rods drop out of the sky on rocket flames, bounce onto the street, leave scorch
   // marks and honk; road signs spring up all along the street, and the hot rods rev and lurch and knock a few of them
-  // crooked; a spray gun paints a red racing stripe right across the page, ending at the key.
+  // crooked.
   const CRC = { fade: 0, fadeMs: 600, neon: 600, neonMs: 700, shutter: 1300, shutterMs: 1600, rise: 2100, riseMs: 1800,
-    sputter: [3950, 4300, 4620, 5000], catch: 5450, tools: 6500, toolFly: 720, gang: 8600, honk: 10100, signs: 10800, rev: 11900, knock: 12150,
-    paint: 12900, paintMs: 2400, clear: 15800, clearMs: 800 };
+    paint: 4000, paintMs: 2000, fuse: 6300, fuseMs: 2500, sputter: [6750, 7300, 7800, 8250], catch: 8800, tools: 9600, toolFly: 720,
+    gang: 11700, honk: 13200, signs: 13900, rev: 15000, knock: 15250, clear: 16400, clearMs: 800 };
   const CR_TOOL_AT = [0, 380, 950, 600, 1250];   // by row
   const CR_DROP_AT = [0, 260, 610];
   const CR_HONK = ['HONK!', 'BEEP!', 'HONK!'];
@@ -663,7 +667,7 @@
     try {
       // On the key: the socket coughs teal with each sputter and lights for good when the engine catches, the lines
       // light with it; each mark lights in its member's colour as its tool flies off and stays dim until the end; the
-      // flag flashes red when the stripe reaches the key
+      // flag flashes red when the fuse burns into the key
       const [sx, sy] = CR_SOCKET, sock = around(svgEl('g', { opacity: 0 }, overlay), sx, sy);
       svgEl('circle', { cx: sx, cy: sy, r: 48, fill: crGlow(odefs, CR_TEAL) }, sock);
       svgEl('circle', { cx: sx, cy: sy, r: 16, fill: CR_TEAL, stroke: CR_TEAL_LT, 'stroke-width': 2.5 }, sock);
@@ -684,7 +688,7 @@
         keep(lit.animate([{ opacity: 0, transform: 'scale(1)' }, { opacity: 0, offset: o(t) }, { opacity: 1, transform: 'scale(1.5)', offset: o(t + 140) }, { opacity: 0, transform: 'scale(1)', offset: o(t + 460) }, { opacity: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
         keep(mark.animate([{ opacity: 1 }, { opacity: 1, offset: o(t + 150) }, { opacity: 0.3, offset: o(t + 400) }, { opacity: 0.3, offset: o(C.clear) }, { opacity: 1, offset: o(C.clear + 500) }, { opacity: 1 }], { duration: E, easing: 'linear', fill: 'both' }));
       });
-      const paintEnd = C.paint + C.paintMs, flag = around(svgEl('g', { opacity: 0 }, overlay), 136, 106);
+      const paintEnd = C.catch, flag = around(svgEl('g', { opacity: 0 }, overlay), 136, 106);
       Array.from(emblem.querySelectorAll('path')).forEach(p => svgEl('path', { d: p.getAttribute('d') || '', fill: '#ff8a7a', stroke: '#ffffff', 'stroke-width': 2 }, flag));
       keep(flag.animate([{ opacity: 0, transform: 'scale(1)' }, { opacity: 0, offset: o(paintEnd - 40) }, { opacity: 1, transform: 'scale(1.1)', offset: o(paintEnd + 120) }, { opacity: 0, transform: 'scale(1)', offset: o(paintEnd + 700) }, { opacity: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
 
@@ -819,8 +823,10 @@
           fr.push({ transform: TF(s.x, W.kerbY, 1, s.tilt, 1) });
           wk(s.g.animate(fr, { duration: E, easing: 'ease-out', fill: 'both' }));
         });
-        // 8. the spray job: a spray gun paints a red racing stripe with white pinstripes right across the page, from
-        //    the far side to the key's socket, in a mist of red
+        // 8. (plays between the rise and the ignition) the spray job: a spray gun paints a red racing stripe with white pinstripes right across the page, from
+        //    the far side to the key's socket, in a mist of red; then it is lit at the far end and burns along like a
+        //    fuse, the paint burning off behind the spark and leaving a glowing ember line, and when the spark reaches
+        //    the key the engine catches (the ember line later becomes the route on the town map)
         const far = kx < vw / 2 ? vw + pg.m : -pg.m, y0 = clamp(W.top - vh * 0.06, vh * 0.08, ky);
         // over the garage's roof, in the sky, and down past its wall to the key
         const gx = far > kx ? clamp(W.fx0 - 40 * sc, kx, far) : clamp(W.fx1 + 40 * sc, far, kx);
@@ -828,13 +834,21 @@
         const bez = u => { const v = 1 - u; return [0, 1].map(k => v * v * v * P0[k] + 3 * v * v * u * P1[k] + 3 * v * u * u * P2[k] + u * u * u * P3[k]); };
         const sd = `M${px(P0[0])} ${px(P0[1])} C${px(P1[0])} ${px(P1[1])} ${px(P2[0])} ${px(P2[1])} ${px(P3[0])} ${px(P3[1])}`;
         W.stripeD = sd;
-        const SW = clamp(18 * sc, 12, 32), T0 = C.paint, TM = C.paintMs;
+        const SW = clamp(18 * sc, 12, 32), T0 = C.paint, TM = C.paintMs, F0 = C.fuse, FM = C.catch - C.fuse;
+        // painted on from the far side, then burnt off from the far side as the fuse runs
+        const burn = [{ strokeDashoffset: 1 }, { strokeDashoffset: 1, offset: o(T0) }, { strokeDashoffset: 0, offset: o(T0 + TM) }, { strokeDashoffset: 0, offset: o(F0) },
+          { strokeDashoffset: -1, offset: o(F0 + FM) }, { strokeDashoffset: -1 }];
         [[SW * 1.5, '#fffaf0'], [SW * 1.15, CR_RED], [SW * 0.9, '#e2352d']].forEach(([w, c]) => {
-          const st = svgEl('path', { d: sd, fill: 'none', stroke: c, 'stroke-width': px(w), 'stroke-linecap': 'butt', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, W.stripeG);
-          wk(st.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 1, offset: o(T0) }, { strokeDashoffset: 0, offset: o(T0 + TM) }, { strokeDashoffset: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
+          const st = svgEl('path', { d: sd, fill: 'none', stroke: c, 'stroke-width': px(w), 'stroke-linecap': 'butt', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, 'data-k': 'paint' }, W.stripeG);
+          wk(st.animate(burn, { duration: E, easing: 'linear', fill: 'both' }));
         });
-        const pin2 = svgEl('path', { d: sd, fill: 'none', stroke: '#fffaf0', 'stroke-width': px(1.2 * sc), pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: 0.8 }, W.stripeG);
-        wk(pin2.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 1, offset: o(T0) }, { strokeDashoffset: 0, offset: o(T0 + TM) }, { strokeDashoffset: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
+        const pin2 = svgEl('path', { d: sd, fill: 'none', stroke: '#fffaf0', 'stroke-width': px(1.2 * sc), pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: 0.8, 'data-k': 'paint' }, W.stripeG);
+        wk(pin2.animate(burn, { duration: E, easing: 'linear', fill: 'both' }));
+        // the ember line the fuse leaves behind: a soft glow and a hot core, drawn in behind the spark
+        [[SW * 0.75, '#ff7a3c', 0.3], [SW * 0.28, '#ff5a3c', 1]].forEach(([w, c, op]) => {
+          const em = svgEl('path', { d: sd, fill: 'none', stroke: c, 'stroke-width': px(w), 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: op, 'data-k': 'ember' }, W.stripeG);
+          wk(em.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 1, offset: o(F0) }, { strokeDashoffset: 0, offset: o(F0 + FM) }, { strokeDashoffset: 0 }], { duration: E, easing: 'linear', fill: 'both' }));
+        });
         // the gun, at the head of the stripe by length along it
         const N = 60, pts = [], cum = [0];
         for (let n = 0; n <= N; n++) { pts.push(bez(n / N)); if (n) cum.push(cum[n - 1] + Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1])); }
@@ -849,9 +863,31 @@
         gfr[0].opacity = 0;
         keep(gun.animate(gfr, { duration: TM, delay: T0, easing: 'linear', fill: 'none' }));
         for (let n = 0; n < N; n += 4) crPuff(fx, fdefs, pts[n][0], pts[n][1], SW * 1.6, T0 + cum[n] / Ltot * TM, keep, rnd, { colour: '#ff6a5a', n: 3, ms: 700 });
-        crSparks(fx, kx, ky, 34 * sc, T0 + TM, keep, rnd, ['#ff6a5a', '#ffffff', CR_TEAL_LT], 10, 2.4 * sc);
+        W.stripePts = pts;
+        // the fuse: a lighter's flame at the far end, then a fizzing spark that runs along the stripe to the key, throwing
+        // sparks as it goes
+        const spark = pin(svgEl('g', { opacity: 0 }, fx)), sr = clamp(9 * sc, 7, 16);
+        svgEl('circle', { r: px(sr * 2.4), fill: crGlow(fdefs, '#ffb347') }, spark);
+        const star = svgEl('g', {}, spark);
+        for (let n = 0; n < 8; n++) {
+          const a = n * Math.PI / 4, l = n % 2 ? sr * 0.9 : sr * 1.6;
+          svgEl('path', { d: `M0 0 L${px(Math.cos(a) * l)} ${px(Math.sin(a) * l)}`, stroke: n % 2 ? '#ffd76a' : '#fff6c8', 'stroke-width': px(1.6 * sc), 'stroke-linecap': 'round' }, star);
+        }
+        svgEl('circle', { r: px(sr * 0.45), fill: '#ffffff' }, spark);
+        const sfr = [];
+        for (let n = 0; n <= N; n += 2) sfr.push({ transform: TF(pts[n][0], pts[n][1]), opacity: 1, offset: cum[n] / Ltot });
+        sfr[0].opacity = 0; sfr[1].opacity = 1;
+        keep(spark.animate(sfr, { duration: FM, delay: F0, easing: 'linear', fill: 'none' }));
+        keep(star.animate([{ transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(40deg) scale(1.3)' }, { transform: 'rotate(80deg) scale(0.9)' }, { transform: 'rotate(120deg) scale(1.2)' }],
+          { duration: 220, delay: F0, iterations: Math.ceil(FM / 220), easing: 'linear' }));
+        const lit = pin(svgEl('g', {}, fx));
+        svgEl('circle', { r: px(sr * 3), fill: crGlow(fdefs, '#ffb347') }, lit);
+        keep(lit.animate([{ transform: TF(pts[0][0], pts[0][1], 0.2), opacity: 0 }, { transform: TF(pts[0][0], pts[0][1], 1.2), opacity: 1, offset: 0.4 }, { transform: TF(pts[0][0], pts[0][1], 0.6), opacity: 0 }],
+          { duration: 600, delay: F0 - 300, easing: 'ease-out', fill: 'both' }));
+        for (let n = 0; n < N; n += 3) crSparks(fx, pts[n][0], pts[n][1], 22 * sc, F0 + cum[n] / Ltot * FM, keep, rnd, ['#ffd76a', '#ff8a3c', '#ffffff'], 4, 1.8 * sc);
+        crSparks(fx, kx, ky, 40 * sc, C.catch, keep, rnd, ['#ffd76a', '#ffffff', CR_TEAL_LT], 14, 2.6 * sc);
 
-        // 9. the effects clear for the flight; the town, the garage, the gang and the stripe stay
+        // 9. the effects clear for the flight; the town, the garage, the gang and the ember line stay
         keep(fg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: C.clearMs, delay: C.clear, easing: 'ease-in', fill: 'forwards' }));
         keep(fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: C.clearMs, delay: C.clear, easing: 'ease-in', fill: 'forwards' }));
         held = { pg, vw, vh, W, clickBack };
@@ -1095,6 +1131,26 @@
         p.shade.animate([{ opacity: 0.45 }, { opacity: 0 }], { duration: 300, delay: t, easing: 'ease-out', fill: 'both' });
       });
       dotG = svgEl('g', {}, pageG);
+      // the route: the ember line the fuse left breaks into red dots that lift off the page, the key's end first, and
+      // land along the map's streets from the star to the garage, just before the helmet drives over them
+      const [m0, m1] = plan.map.f, route = [];
+      for (let n = 0; n <= 400; n++) {
+        const q = crSampleAt(plan, m0 + (m1 - m0) * n / 400), x = q.x + sr.left, y = q.y + sr.top, l = route[route.length - 1];
+        if (!l || Math.hypot(x - l[0], y - l[1]) >= 11 * sc) route.push([x, y]);
+      }
+      const SP = W.stripePts, K = route.length, rr = px(clamp(2.8 * sc, 2, 5)), tA = t0 + 100;
+      if (SP && SP.length > 1) W.stripeG.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: tA, easing: 'ease-in', fill: 'forwards' });
+      route.forEach(([rx, ry], k) => {
+        const d = pin(svgEl('circle', { r: rr, fill: '#e2352d', stroke: '#7a1010', 'stroke-width': 0.8, opacity: 0 }, dotG));
+        const u = K > 1 ? k / (K - 1) : 0, lag = u * 650, fly = 650, tot = lag + fly;
+        if (SP && SP.length > 1) {
+          const [qx, qy] = SP[Math.round((1 - u) * (SP.length - 1))], mx = (qx + rx) / 2, my = Math.min(qy, ry) - 40 * sc;
+          d.animate([{ transform: TF(qx, qy, 1.2), opacity: 0 }, { transform: TF(qx, qy, 1.2), opacity: 1, offset: 120 / tot }, { transform: TF(qx, qy, 1.2), opacity: 1, offset: Math.max(120, lag) / tot },
+            { transform: TF(mx, my, 1.5), opacity: 1, offset: (lag + fly * 0.5) / tot }, { transform: TF(rx, ry, 1), opacity: 1 }], { duration: tot, delay: tA, easing: 'ease-in-out', fill: 'forwards' });
+        } else {
+          d.animate([{ transform: TF(rx, ry, 0.2), opacity: 1 }, { transform: TF(rx, ry, 1.4), opacity: 1, offset: 0.5 }, { transform: TF(rx, ry, 1), opacity: 1 }], { duration: 300, delay: tA + lag, easing: 'ease-out', fill: 'forwards' });
+        }
+      });
       // the overpass: a road deck with light edges, drawn ahead of the helmet, on pillars down to the street
       const rd = crLine(plan.ribbon), RW = clamp(16 * sc, 11, 28);
       const ovG = svgEl('g', {}, pageG), pilG = svgEl('g', {}, ovG);
@@ -1121,7 +1177,7 @@
     const hist = [];
     const clock = svgEl('g', {}, group).animate([{ opacity: 1 }, { opacity: 1 }], { duration: duration * 1.3, fill: 'forwards' });
     const done = new Set();
-    let alive = true, raf = 0, lastDot = null;
+    let alive = true, raf = 0;
     // when the last hot rod still running is past street fraction fs (or never reaches it), as a flight fraction
     const passed = fs => {
       let f = plan.st[0];
@@ -1134,14 +1190,9 @@
       if (!alive) return;
       const t = +clock.currentTime || 0, f = t / duration;
       if (ok) {
-        const s = crSampleAt(plan, clamp(f, 0, 1)), wxp = s.x + sr.left, wyp = s.y + sr.top;
-        // the map: a red dot every few steps along the streets, then it folds away behind the helmet
-        const [m0, m1] = plan.map.f;
-        if (f >= m0 && f <= m1 && (!lastDot || Math.hypot(wxp - lastDot[0], wyp - lastDot[1]) >= 11 * sc)) {
-          lastDot = [wxp, wyp];
-          const d = pin(svgEl('circle', { r: px(clamp(2.8 * sc, 2, 5)), fill: '#e2352d', stroke: '#7a1010', 'stroke-width': 0.8 }, dotG));
-          d.animate([{ transform: TF(wxp, wyp, 0.2) }, { transform: TF(wxp, wyp, 1.4), offset: 0.5 }, { transform: TF(wxp, wyp, 1) }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
-        }
+        const s = crSampleAt(plan, clamp(f, 0, 1));
+        // the map folds away behind the helmet
+        const m1 = plan.map.f[1];
         if (f >= m1 + 0.015 && !done.has('fold')) {
           done.add('fold');
           panels.forEach(p => {
