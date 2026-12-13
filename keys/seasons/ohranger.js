@@ -772,7 +772,9 @@
     for (let j = 1; j <= 14; j++) add(A.x, A.y + (Bt.y - A.y) * j / 14, 0.45, 1);
     const beam1 = raw.length - 1;
     // 2. over to the right, then the glyph line along the sky to the left
-    const gy = Y(0.075), G0 = { x: X(0.92), y: gy }, G1 = { x: X(0.08), y: gy };
+    // Both armour plates span the glyph line together, including at its ends.
+    const edge = Math.min(box.w / 4, Math.max(44, box.w * 0.08));
+    const gy = Y(0.075), G0 = { x: box.x + box.w - edge, y: gy }, G1 = { x: box.x + edge, y: gy };
     bez({ x: Math.min(X(0.98), A.x + box.w * 0.34), y: Y(0.0) }, G0, 14, 1);
     raw[raw.length - 1].k = 1;
     const line0 = raw.length - 1;
@@ -785,8 +787,8 @@
     left.forEach(g => {
       const gap = g.R + 26 * sc;
       let s = side;
-      if (g.x + s * gap > box.x + box.w - 16 || g.x + s * gap < box.x + 16) s = -s;
-      way.push([clamp(g.x + s * gap, box.x + 16, box.x + box.w - 16), g.y]);
+      if (g.x + s * gap > box.x + box.w - edge || g.x + s * gap < box.x + edge) s = -s;
+      way.push([clamp(g.x + s * gap, box.x + edge, box.x + box.w - edge), g.y]);
       side = -s;
     });
     if (!way.length) way.push([X(0.12), Y(0.3)], [X(0.25), Y(0.45)]);

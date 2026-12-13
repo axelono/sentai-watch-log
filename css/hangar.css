@@ -27,3 +27,16 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
   #tray { width:100%; height:48px }
   #robot > svg { height:auto }
 }
+
+/* On short landscape screens, put the socket beside the bay during an install
+   so the robot, socket and destination key can fit in the same locked view. */
+@media (orientation:landscape) and (max-height:660px) {
+  #hq:has(#keys[inert]) .stage {
+    flex:none; margin-top:auto;
+    grid-template-columns:minmax(0,1.5fr) minmax(108px,1fr);
+  }
+  #hq:has(#keys[inert]) .bench { display:grid; grid-template-columns:minmax(52px,1fr) 1fr }
+  #hq:has(#keys[inert]) .station { flex-direction:row }
+  #hq:has(#keys[inert]) #robot > svg { height:clamp(120px,42vh,220px) }
+  #hq:has(#keys[inert]) .lower:has(#keys) > h2 { display:none }
+}

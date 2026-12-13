@@ -788,7 +788,7 @@
     });
     // 4. the shuriken ride: round the outline of a huge four-point star centred on the seal's print, from its top
     //    point clockwise, every edge straight and every corner sharp (the points are kept out of the smoothing)
-    const lc = { x: X(0.5), y: Y(0.42) }, Rs = Math.max(60, Math.min(box.w * 0.46, box.h * 0.36, Y(0.42) - box.y - 24 * sc)), star = kkStar4(lc.x, lc.y, Rs, Rs * 0.29);
+    const lc = { x: X(0.5), y: Y(0.42) }, Rs = Math.max(1, Math.min(box.w * 0.46, box.w / 2 - 44, box.h * 0.36, Y(0.42) - box.y - 24 * sc)), star = kkStar4(lc.x, lc.y, Rs, Rs * 0.29);
     bez({ x: (last().x + star[0][0]) / 2, y: Math.min(last().y, star[0][1]) - box.h * 0.06 }, { x: star[0][0], y: star[0][1] }, 10, 1);
     const ride0 = raw.length - 1;
     raw[ride0].k = 1;

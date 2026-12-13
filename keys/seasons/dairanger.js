@@ -849,7 +849,11 @@
   // distance from the last (plus a half) times its pace w (slower along the star, slower still in the coils).
   function drLinePlan(stage, start, slot) {
     const r = stage.getBoundingClientRect(), box = drFlySpace(stage, r);
-    const cx = box.x + box.w / 2, cy = box.y + box.h * 0.46, R = Math.max(60, Math.min(box.w * 0.42, box.h * 0.38)), rl = R * 0.12;
+    const cx = box.x + box.w / 2, cy = box.y + box.h * 0.46;
+    // Each coil reaches two loop radii past its star point. Keep room beyond
+    // that outer turn for the dragon's head and both shin plates.
+    const margin = clamp(Math.min(box.w, box.h) * 0.09, 28, 64);
+    const R = Math.max(1, (Math.min(box.w / 2, cy - box.y) - margin) / 1.24), rl = R * 0.12;
     const V = k => { const a = deg2r(-90 + 72 * k); return { x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R }; };
     const raw = [];
     const bez = (a, c, b, n, w) => { for (let j = 1; j <= n; j++) { const u = j / n, v = 1 - u; raw.push({ x: v * v * a.x + 2 * v * u * c.x + u * u * b.x, y: v * v * a.y + 2 * v * u * c.y + u * u * b.y, w }); } };
