@@ -5,6 +5,7 @@ import { installationsSinceLastVisit, previewId } from './storage.js';
 import { labels, keyLabel, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
+import { showScene } from './scenes.js';
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
@@ -16,6 +17,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
   byId('active').textContent = active?.short ?? active?.title ?? 'Watch-through complete';
   byId('active').title = active?.title ?? '';
+  showScene(byId('scene'), active);
   if (active) {
     showProgress('episodes', active);
     showProgress('assembly', active);
