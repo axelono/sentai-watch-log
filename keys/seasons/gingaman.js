@@ -972,6 +972,19 @@
       const xa = e > 0 ? -fly.pg.m - 40 : vw + fly.pg.m + 40, xb = e > 0 ? fr.x1 + 50 * sc : fr.x0 - 50 * sc;
       const rx0 = Math.min(xa, xb), rx1 = Math.max(xa, xb), stp = 30 * sc, nS = Math.max(1, Math.round(Math.abs(xb - xa) / stp)), dx = (xb - xa) / nS;
       const riv = svgEl('g', {}, pageG);
+      // where the free page ends well above the floor (a tall, narrow page), the river runs along a mossy bank of
+      // earth, so it isn't left hanging in the air
+      if (ry < W.floorY - 60 * sc) {
+        const bh = clamp(46 * sc, 34, 80), yb = ry + rh * 0.55;
+        let bd = `M${px(xa)} ${px(yb)} L${px(xb)} ${px(yb)} C${px(xb + e * bh * 0.7)} ${px(yb)} ${px(xb + e * bh * 0.4)} ${px(yb + bh)} ${px(xb - e * bh * 0.2)} ${px(yb + bh)}`;
+        for (let k = 1; k <= nS; k++) bd += ` Q${px(xb - dx * (k - 0.5))} ${px(yb + bh * (k % 2 ? 1.25 : 0.85))} ${px(xb - dx * k)} ${px(yb + bh)}`;
+        svgEl('path', { d: bd + ' Z', fill: gmLinear(pdefs, [[0, '#4a3420'], [1, '#22160c']], 0, 0, 0, 1), stroke: '#1a1008', 'stroke-width': px(1.2 * sc) }, riv);
+        svgEl('path', { d: `M${px(xa)} ${px(yb + 2 * sc)} L${px(xb + e * bh * 0.3)} ${px(yb + 2 * sc)}`, stroke: '#3f7a3c', 'stroke-width': px(7 * sc), 'stroke-linecap': 'round' }, riv);
+        for (let k = 0; k < Math.abs(xb - xa) / (34 * sc); k++) {
+          const x = xa + (xb - xa) * (k + rnd() * 0.6) / (Math.abs(xb - xa) / (34 * sc)), l = (10 + rnd() * 26) * sc;
+          svgEl('path', { d: `M${px(x)} ${px(yb + bh * 0.8)} q${px(4 * sc)} ${px(l * 0.5)} ${px(-2 * sc)} ${px(l)}`, fill: 'none', stroke: rnd() < 0.5 ? '#2f5a2c' : '#3b2a1a', 'stroke-width': px(2.2 * sc), 'stroke-linecap': 'round' }, riv);
+        }
+      }
       let d = `M${px(xa)} ${px(ry - rh * 0.4)}`;
       for (let k = 0; k < nS; k++) d += ` Q${px(xa + dx * (k + 0.5))} ${px(ry - rh * 0.5 - 3 * sc)} ${px(xa + dx * (k + 1))} ${px(ry - rh * 0.4)}`;
       d += ` C${px(xb + e * rh * 0.8)} ${px(ry - rh * 0.4)} ${px(xb + e * rh * 0.8)} ${px(ry + rh * 0.7)} ${px(xb)} ${px(ry + rh * 0.7)} L${px(xa)} ${px(ry + rh * 0.7)} Z`;
