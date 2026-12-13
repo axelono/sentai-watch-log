@@ -20,4 +20,7 @@
   <g class="waves" stroke-width="1" opacity=".7" stroke-dasharray="6 2"><path d="M246 123 C252 121 258 125 264 123 S276 121 282 123 S294 125 300 123 S312 121 318 123 S330 125 336 123 S348 121 356 123"/>
     <path d="M262 127 C268 125 274 129 280 127 S292 125 298 127 S310 129 316 127 S328 125 334 127"/></g>
   <g class="gull" stroke-width="1.1"><path d="M220 46 q5 -5 10 0 q5 -5 10 0"/><path d="M246 34 q4 -4 8 0 q4 -4 8 0"/></g>
+  <!-- Headland lighthouse -->
+  <path d="M203 101l3-22h8l3 23m-14-24h14m-12-2v-8l5-5 5 5v8zm0-8h10" stroke-width="1.35"/>
+  <path d="M206 86l8-4m-10 14 11-5m-5-22v5m-16 36 8-5m17 6 8 4m-72 7q17-3 31-1m8 2h20" opacity=".63" stroke-width="1"/>
 </svg>

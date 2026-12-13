@@ -23,4 +23,7 @@
   <g class="orbit"><circle cx="310" cy="40" r="2" fill="#7be79a"/></g>
   <g class="orbit b"><g transform="rotate(60 286 40)"><circle cx="262" cy="40" r="2" fill="#7be79a"/></g></g>
   <g class="orbit c"><g transform="rotate(-60 286 40)"><circle cx="310" cy="40" r="2" fill="#7be79a"/></g></g>
+  <!-- Observatory dome and access road -->
+  <path d="M270 73q4-15 16-13 12 1 16 13m-18 14v-9h9v9m-6 5q-24 4-20 7t20 4q6 3-40 15" stroke-width="1.35"/>
+  <path d="M277 74q1-8 9-13m-32 20h17m29 0h16m-99 29 15-7 14-4m61 14 10 2" opacity=".63" stroke-width="1"/>
 </svg>

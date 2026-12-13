@@ -20,4 +20,7 @@
   <g class="mist b" stroke-width="1" opacity=".45" stroke-dasharray="10 6"><path d="M240 100 H350 M180 106 H270"/></g>
   <circle class="pearl" cx="292" cy="22" r="4"/>
   <path d="M168 118 V100 M190 118 V100 M162 100 H196 M164 96 H194 M166 92 C172 94 186 94 192 92" stroke-width="1.2"/>
+  <!-- Mountain shrine and stone pilgrimage steps -->
+  <path d="M219 39q11-4 22 0m-17-12q6-3 12 0m-53 75v14m-12-17 4 6h9l4-6m38-55-3 6h7l-7 5h7l-10 7h6l-10 8" stroke-width="1.35"/>
+  <path d="M226 35v3m5-4v3m5-2v3m-48 37 2 8 9 9m70-30-2 13 10 9m36-7 1 8 9 8m-151 12h11" opacity=".63" stroke-width="1"/>
 </svg>
