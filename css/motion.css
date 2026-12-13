@@ -17,6 +17,11 @@
   :root[data-motion="paused"] :is(header .lamps i,#lamp.lit),
   :root[data-motion="paused"] .screen::after,
   :root[data-motion="paused"] .rack button[data-status="watching"]::before { animation:none }
+  /* During an install the eye is on the install, so the looping effects stop as under Pause motion (the roll-call
+     scene already does, css/roll-call.css): on a mid-range phone they cost the install about a fifth of its frames. */
+  :root:has(#keys[inert]) :is(header .lamps i,#lamp.lit),
+  :root:has(#keys[inert]) .screen::after,
+  :root:has(#keys[inert]) .rack button[data-status="watching"]::before { animation:none }
 }
 @keyframes lamp-chase { 0%,55%,100% { filter:none } 66% { filter:brightness(1.6) saturate(1.25) } }
 /* One smooth warm-up: the screen brightens from dim, never hidden and never flashing (WCAG 2.3.1), so it does not hold back LCP. */
