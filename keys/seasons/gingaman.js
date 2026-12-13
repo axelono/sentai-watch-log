@@ -341,6 +341,28 @@
     return { g, blade, lit };
   }
 
+  // Runes (the sword circle's script): six marks, each a few strokes in a box two units across round 0 0
+  const GM_RUNE_D = [
+    'M0 -1 V1 M0 -0.35 L0.6 -0.95 M0 0.2 L0.6 -0.4',
+    'M0 -1 V1 M0 -0.15 L-0.62 -0.9 M0 -0.15 L0.62 -0.9',
+    'M0 -1 L0.6 -0.35 L0 0.3 L-0.6 -0.35 Z M-0.6 1 L0 0.3 L0.6 1',
+    'M0 -1 V1 M-0.62 -0.4 L0 -1 L0.62 -0.4',
+    'M-0.4 -1 V1 M-0.4 -1 L0.42 -0.52 L-0.4 0 L0.42 1',
+    'M-0.5 -1 V1 M0.5 -1 V1 M-0.5 -0.3 L0.5 0.3'
+  ];
+  // rune k at x y, r tall (half), in a glow and a bright core; sy squashes it (a rune lying on the ground); hands back
+  // its group, placed by its transform attribute (wrap it to move it with CSS)
+  function gmRune(parent, k, x, y, r, w, col, sy = 1) {
+    const g = svgEl('g', { transform: `translate(${px(x)} ${px(y)}) scale(${(+r).toFixed(3)} ${(r * sy).toFixed(3)})` }, parent), d = GM_RUNE_D[k % GM_RUNE_D.length];
+    svgEl('path', { d, fill: 'none', stroke: col || GM_GOLD, 'stroke-width': (w * 2.6 / r).toFixed(3), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.35 }, g);
+    svgEl('path', { d, fill: 'none', stroke: GM_GOLD_LT, 'stroke-width': (w / r).toFixed(3), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+    return g;
+  }
+  // an ellipse rx ry round cx cy as two half arcs (left rxL, right rxR), for a ring drawn in one stroke
+  const gmRingD = (cx, cy, rxL, rxR, ry) => `M${px(cx)} ${px(cy - ry)} A${px(rxL)} ${px(ry)} 0 0 0 ${px(cx)} ${px(cy + ry)} A${px(rxR)} ${px(ry)} 0 0 0 ${px(cx)} ${px(cy - ry)}`;
+  // a point along the quadratic a c b at q
+  const gmQ = (a, c, b, q) => { const u = 1 - q; return { x: u * u * a.x + 2 * u * q * c.x + q * q * b.x, y: u * u * a.y + 2 * u * q * c.y + q * q * b.y }; };
+
   // ---------- the forest ----------
 
   // The page as the hidden forest (window pixels): a deep green dusk under the trees, faint far trunks, middle and near
@@ -964,25 +986,29 @@
     const ms = f => f * duration;
     const toStage = (x, y) => [x - sr.left, y - sr.top];
     const [vw, vh] = fly ? [fly.vw, fly.vh] : gmView();
-    let blooms = [], ripples = [], mistG = null, puffs = [];
+    let blooms = [], ripples = [], mistG = null, puffs = [], groundY = W ? W.floorY : 0;
+    const runeGs = [], portalAt = [];
     if (ok) {
       const fr = plan.fr;
       // the river along the floor: it fills in from the far side as the part dives, and ripples and shimmers
       const rh = clamp(30 * sc, 22, 60), ry = plan.yR + 6 * sc, e = plan.dir;
       const xa = e > 0 ? -fly.pg.m - 40 : vw + fly.pg.m + 40, xb = e > 0 ? fr.x1 + 50 * sc : fr.x0 - 50 * sc;
       const rx0 = Math.min(xa, xb), rx1 = Math.max(xa, xb), stp = 30 * sc, nS = Math.max(1, Math.round(Math.abs(xb - xa) / stp)), dx = (xb - xa) / nS;
-      const riv = svgEl('g', {}, pageG);
+      const bankG = svgEl('g', {}, pageG), riv = svgEl('g', {}, pageG);
       // where the free page ends well above the floor (a tall, narrow page), the river runs along a mossy bank of
-      // earth, so it isn't left hanging in the air
+      // earth, so it isn't left hanging in the air; the bank is there from the start (the beasts run along it) and the
+      // river floods in over it later
+      groundY = W.floorY + 4 * sc;
       if (ry < W.floorY - 60 * sc) {
         const bh = clamp(46 * sc, 34, 80), yb = ry + rh * 0.55;
+        groundY = yb + 3 * sc;
         let bd = `M${px(xa)} ${px(yb)} L${px(xb)} ${px(yb)} C${px(xb + e * bh * 0.7)} ${px(yb)} ${px(xb + e * bh * 0.4)} ${px(yb + bh)} ${px(xb - e * bh * 0.2)} ${px(yb + bh)}`;
         for (let k = 1; k <= nS; k++) bd += ` Q${px(xb - dx * (k - 0.5))} ${px(yb + bh * (k % 2 ? 1.25 : 0.85))} ${px(xb - dx * k)} ${px(yb + bh)}`;
-        svgEl('path', { d: bd + ' Z', fill: gmLinear(pdefs, [[0, '#4a3420'], [1, '#22160c']], 0, 0, 0, 1), stroke: '#1a1008', 'stroke-width': px(1.2 * sc) }, riv);
-        svgEl('path', { d: `M${px(xa)} ${px(yb + 2 * sc)} L${px(xb + e * bh * 0.3)} ${px(yb + 2 * sc)}`, stroke: '#3f7a3c', 'stroke-width': px(7 * sc), 'stroke-linecap': 'round' }, riv);
+        svgEl('path', { d: bd + ' Z', fill: gmLinear(pdefs, [[0, '#4a3420'], [1, '#22160c']], 0, 0, 0, 1), stroke: '#1a1008', 'stroke-width': px(1.2 * sc) }, bankG);
+        svgEl('path', { d: `M${px(xa)} ${px(yb + 2 * sc)} L${px(xb + e * bh * 0.3)} ${px(yb + 2 * sc)}`, stroke: '#3f7a3c', 'stroke-width': px(7 * sc), 'stroke-linecap': 'round' }, bankG);
         for (let k = 0; k < Math.abs(xb - xa) / (34 * sc); k++) {
           const x = xa + (xb - xa) * (k + rnd() * 0.6) / (Math.abs(xb - xa) / (34 * sc)), l = (10 + rnd() * 26) * sc;
-          svgEl('path', { d: `M${px(x)} ${px(yb + bh * 0.8)} q${px(4 * sc)} ${px(l * 0.5)} ${px(-2 * sc)} ${px(l)}`, fill: 'none', stroke: rnd() < 0.5 ? '#2f5a2c' : '#3b2a1a', 'stroke-width': px(2.2 * sc), 'stroke-linecap': 'round' }, riv);
+          svgEl('path', { d: `M${px(x)} ${px(yb + bh * 0.8)} q${px(4 * sc)} ${px(l * 0.5)} ${px(-2 * sc)} ${px(l)}`, fill: 'none', stroke: rnd() < 0.5 ? '#2f5a2c' : '#3b2a1a', 'stroke-width': px(2.2 * sc), 'stroke-linecap': 'round' }, bankG);
         }
       }
       let d = `M${px(xa)} ${px(ry - rh * 0.4)}`;
@@ -998,6 +1024,7 @@
       // it floods in from the far side, ahead of the dive
       const t0 = Math.max(0, ms(plan.weave[1]) - 1200), t1 = ms(plan.river[0]) - 100;
       riv.animate([{ transform: `translateX(${px(-e * (rx1 - rx0 + rh * 2))}px)` }, { transform: 'translateX(0px)' }], { duration: Math.max(200, t1 - t0), delay: t0, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+      bankG.animate([{ transform: `translateX(${px(-e * (rx1 - rx0 + 120 * sc))}px)` }, { transform: 'translateX(0px)' }], { duration: 1300, delay: 100, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
       ripples = { g: svgEl('g', {}, pageG), ry, last: -1 };
 
       // the blossoms: flowers along the antler, each opening as the part passes it
@@ -1032,6 +1059,20 @@
       const wd2 = ms(plan.weave[1]) - ms(plan.weave[0]);
       W.near.forEach(t => t.g.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${px(plan.dir * 40 * sc)}px)` }, { transform: 'translateX(0px)' }], { duration: wd2 + 1600, delay: ms(plan.weave[0]), easing: 'ease-in-out' }));
       W.mid.forEach(t => t.g.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${px(plan.dir * 16 * sc)}px)` }, { transform: 'translateX(0px)' }], { duration: wd2 + 1600, delay: ms(plan.weave[0]), easing: 'ease-in-out' }));
+
+      // runes in the bark: on every trunk, marks of the circle's script light up gold as the part goes past it, and
+      // stay glowing
+      const passAt = x => {
+        let best = 1e9, bt = 0;
+        for (const S of plan.samples) { const d = Math.abs(S.x + plan.r.left - x); if (d < best - 0.5) { best = d; bt = S.t; } }
+        return bt;
+      };
+      [...W.near.map(t => [t, 1]), ...W.mid.map(t => [t, 0.75])].forEach(([t, k], n) => {
+        const rg = svgEl('g', { opacity: 0 }, t.g), r = clamp(t.w * 0.17, 6 * sc, 16 * sc), t0 = ms(passAt(t.x));
+        [0.34, 0.5, 0.66].forEach((f, j) => gmRune(rg, n * 3 + j, t.x + (rnd() - 0.5) * t.w * 0.2, W.floorY * f, r, 1.6 * sc * k, GM_GOLD));
+        rg.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.6 }], { duration: 1100, delay: Math.max(0, t0 - 200), easing: 'ease-out', fill: 'both' });
+        runeGs.push(rg);
+      });
     }
 
     // branches rush past in front during the weave (stage pixels, over everything)
@@ -1051,6 +1092,36 @@
       }
     }
 
+    // a sword circle at every turn: a ring of light stands across the way, five small swords set in it pointing in and
+    // runes round it; it opens just before the part gets there, the part goes through it (the near half of the ring
+    // is drawn over the part, the far half under it), it flares and it widens away
+    if (ok) {
+      const turns = [plan.weave[0], plan.weave[1], plan.river[0], plan.ant[0], plan.ant[1], plan.mist];
+      turns.forEach((f, n) => {
+        const p = gmSampleAt(plan, f), a = gmSampleAt(plan, clamp(f - 0.006, 0, 1)), b = gmSampleAt(plan, clamp(f + 0.006, 0, 1));
+        const rot = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, rr = (n === 5 ? 60 : 46) * s, rx = rr * 0.36;
+        const halves = [pin(svgEl('g', {}, group)), pin(svgEl('g', {}, above))];
+        const back = halves[0], front = halves[1];
+        svgEl('ellipse', { rx: px(rx * 0.9), ry: px(rr * 0.92), fill: gmGlow(defs, GM_GOLD_LT, [[0, 0.35], [0.7, 0.18], [1, 0]]) }, back);
+        [[back, 0], [front, 1]].forEach(([g, sw]) => {
+          [[GM_GOLD, 7 * s, 0.4], [GM_GOLD_LT, 2.4 * s, 1]].forEach(([c, w, op]) => svgEl('path', { d: `M0 ${px(-rr)} A${px(rx)} ${px(rr)} 0 0 ${sw} 0 ${px(rr)}`, fill: 'none', stroke: c, 'stroke-width': px(w), opacity: op, 'stroke-linecap': 'round' }, g));
+        });
+        GM_ROW.forEach((i, j) => {
+          const an = -Math.PI / 2 + j / 5 * Math.PI * 2 + n * 0.4, x = Math.cos(an) * rx, y = Math.sin(an) * rr;
+          const hold = svgEl('g', { transform: `translate(${px(x)} ${px(y)}) rotate(${px(Math.atan2(-y, -x) * 180 / Math.PI - 90)})` }, x >= 0 ? front : back);
+          const sw = gmSword(hold, rr * 0.5, GM_TEAM[i]);
+          sw.lit.setAttribute('opacity', '0.95');
+          const ra = an + Math.PI / 5;
+          gmRune(Math.cos(ra) >= 0 ? front : back, n * 5 + j, Math.cos(ra) * rx * 1.25, Math.sin(ra) * rr * 1.12, 5.5 * s, 1.3 * s, GM_GOLD);
+        });
+        const t = ms(f), t0 = Math.max(0, t - 650), D = t + 1100 - t0, o = q => clamp((q - t0) / D, 0, 1);
+        const kf = [{ offset: 0, transform: TF(p.x, p.y, 0.1, rot), opacity: 0 }, { offset: o(t - 180), transform: TF(p.x, p.y, 1, rot), opacity: 1 }, { offset: o(t + 60), transform: TF(p.x, p.y, 1.12, rot), opacity: 1 },
+          { offset: o(t + 380), transform: TF(p.x, p.y, 1, rot), opacity: 0.9 }, { offset: 1, transform: TF(p.x, p.y, 1.5, rot), opacity: 0 }];
+        halves.forEach(g => { g.style.opacity = '0'; g.animate(kf, { duration: D, delay: t0, easing: 'ease-out', fill: 'forwards' }); });
+        portalAt.push({ t, x: p.x, y: p.y });
+      });
+    }
+
     // the gust of leaves round the part (under the pieces), and the falcon that carries it (over them)
     const gust = pin(svgEl('g', {}, group)), spin = around(svgEl('g', {}, gust), 0, 0);
     for (let k = 0; k < 9; k++) {
@@ -1063,6 +1134,44 @@
     const fk = 1.4 * s;
     F.wings.forEach(w => gmFlap(w, 420, Math.ceil(duration / 420) + 8));
     fal.style.transform = TF(-200, -200, fk);
+    // the star beasts run through the forest under the falcon, bounding along the floor (or the river bank) behind the
+    // part, and the five swords chase them through the air, each after its own beast (the green one after the falcon),
+    // point first with a streak of its colour behind; at the mist they all leap into it and are gone
+    const runners = [], blades = [];
+    if (ok) {
+      const bsz = clamp(Math.min(vw, vh) * 0.11, 42, 92), kb = bsz / 100, fr = plan.fr;
+      const lo = fr.x0 - sr.left + bsz * 0.45, hi = Math.max(lo, fr.x1 - sr.left - bsz * 0.45), gy = groundY - sr.top;
+      const runG = svgEl('g', {}, group), bladeG = svgEl('g', {}, group);
+      group.insertBefore(bladeG, gust); group.insertBefore(runG, bladeG);
+      // front to back behind the part: lion, wolf, wildcat, gorilla
+      [0, 3, 4, 2].forEach((i, j) => {
+        const g = pin(svgEl('g', {}, runG)), b = gmBeast(g, i, false), x0 = plan.dir > 0 ? -bsz * (1.5 + j) : vw + bsz * (1.5 + j);
+        void b;
+        g.style.transform = TF(x0, gy, kb);
+        runners.push({ g, i, j, x: x0, y: gy, ph: j * 1.3, lean: 0, op: 1, go: 500 + j * 220, hist: [] });
+      });
+      const SL = clamp(bsz * 0.95, 44, 90);
+      [1, 0, 3, 4, 2].forEach((i, j) => {
+        const g = pin(svgEl('g', {}, bladeG)), tail = svgEl('path', { fill: 'none', stroke: GM_TEAM[i], 'stroke-width': px(4 * s), 'stroke-linecap': 'round', opacity: 0.5 }, bladeG);
+        const glow = svgEl('ellipse', { cx: 0, cy: px(-SL * 0.42), rx: px(SL * 0.15), ry: px(SL * 0.48), fill: gmGlow(defs, GM_TEAM[i]), opacity: 0.8 }, g), sw = gmSword(g, SL, GM_TEAM[i]);
+        void glow;
+        sw.lit.setAttribute('opacity', '0.95');
+        bladeG.insertBefore(tail, g);
+        g.style.opacity = '0'; tail.style.opacity = '0';
+        blades.push({ g, tail, i, who: i === 1 ? null : runners.find(r => r.i === i), lag: 300 + j * 40, ang: 90, hist: [] });
+      });
+      runners.forEach(r => { r.bsz = bsz; r.kb = kb; r.lo = lo; r.hi = hi; r.gy = gy; });
+      blades.forEach(b => { b.up = b.who ? bsz * 1.15 : 34 * s; });
+    }
+    const atLag = (hist, t) => {
+      if (!hist.length) return null;
+      let k = hist.length - 1;
+      while (k > 0 && hist[k].t > t) k--;
+      const a = hist[k], b = hist[Math.min(k + 1, hist.length - 1)], q = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0;
+      return { x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, op: a.op };
+    };
+    const falHist = [];
+    let lastT = 0, exitT = null;
     const spray = svgEl('g', {}, group);
     const clock = svgEl('g', {}, group).animate([{ opacity: 1 }, { opacity: 1 }], { duration: duration * 1.3, fill: 'forwards' });
     const done = new Set();
@@ -1082,6 +1191,53 @@
         let fx = p.x, fy = p.y - holdY;
         if (t < 900) { const u = ease(t / 900); fx = enX + (fx - enX) * u; fy = enY + (fy - enY) * u; if (t < 880) face = plan.dir > 0 ? 1 : -1; }
         fal.style.transform = TF(fx, fy, face * fk, tilt, fk);
+        // the beasts: each eases toward its place behind the part, bounding as it goes and leaning into its run
+        const dt = clamp(t - lastT, 0, 80);
+        lastT = t;
+        if (exitT == null && f >= plan.mist - 0.025) exitT = t;
+        runners.forEach(r => {
+          let x, y;
+          if (exitT != null && t > exitT + r.j * 90) {
+            if (r.ex == null) { r.ex = r.x; r.ey = r.y; }
+            const u = clamp((t - exitT - r.j * 90) / 650, 0, 1), M = { x: plan.M.x - sr.left, y: plan.M.y - sr.top };
+            x = r.ex + (M.x - r.ex) * ease(u); y = r.ey + (M.y - r.ey) * ease(u) - Math.sin(u * Math.PI) * r.bsz * 1.2;
+            r.op = 1 - clamp((u - 0.55) / 0.45, 0, 1);
+            r.lean = -face * 20 * u;
+          } else {
+            const tx = t < r.go ? r.x : clamp(p.x - face * r.bsz * (0.75 + r.j * 0.95), r.lo, r.hi), dx = (tx - r.x) * (1 - Math.exp(-dt / 260));
+            x = r.x + dx;
+            const v = dt ? dx / dt : 0;
+            r.ph += Math.abs(dx) / (r.bsz * 0.32);
+            y = r.gy - Math.abs(Math.sin(r.ph)) * r.bsz * 0.24 * clamp(Math.abs(v) * 5, 0, 1);
+            r.lean += (clamp(v * 40, -16, 16) - r.lean) * 0.2;
+          }
+          r.x = x; r.y = y;
+          r.g.style.transform = TF(x, y, r.kb, r.lean);
+          r.g.style.opacity = String(r.op);
+          r.hist.push({ t, x, y, op: r.op });
+          if (r.hist.length > 90) r.hist.shift();
+        });
+        falHist.push({ t, x: fx, y: fy, op: exitT != null ? 1 - clamp((t - exitT) / 650, 0, 1) : 1 });
+        if (falHist.length > 90) falHist.shift();
+        // the swords: each where its beast was a moment ago, above it, pointing the way it is going
+        blades.forEach(b => {
+          const h = b.who ? b.who.hist : falHist, at = atLag(h, t - b.lag), was = atLag(h, t - b.lag - 140), far = atLag(h, t - b.lag - 260);
+          if (!at || !was) return;
+          const x = at.x, y = at.y - b.up, vx = at.x - was.x, vy = at.y - was.y, sp = Math.hypot(vx, vy);
+          const want = sp > 3 ? Math.atan2(vy, vx) * 180 / Math.PI - 90 : 0;
+          let dA = ((want - b.ang) % 360 + 540) % 360 - 180;
+          b.ang += dA * 0.18;
+          const op = t < 300 ? 0 : at.op;
+          b.g.style.transform = TF(x, y, 1, b.ang);
+          b.g.style.opacity = String(op);
+          if (far) b.tail.setAttribute('d', `M${px(far.x)} ${px(far.y - b.up)} Q${px(was.x)} ${px(was.y - b.up)} ${px(x)} ${px(y)}`);
+          b.tail.style.opacity = String(op * clamp(sp / 8, 0, 1));
+        });
+        // a flash as the part goes through each sword circle
+        while (portalAt.length && portalAt[0].t <= t) {
+          const pc = portalAt.shift();
+          gmSparks(group, pc.x, pc.y, 46 * s, 0, a => a, rnd, [GM_GOLD_LT, '#ffffff', GM_GOLD], 12, 2.4 * s);
+        }
         gust.style.transform = TF(p.x, p.y);
         gust.style.opacity = t > 700 ? '1' : String(clamp((t - 300) / 400, 0, 1));
         lastP = p;
@@ -1149,9 +1305,10 @@
   // collar; the star beasts come out on the branches one at a time (the falcon flying up from the collar to its own),
   // each with its own move; the seasons pass over the tree, blossom, summer, autumn and snow, and back to green; then the
   // mist and the vines close over the forest and it hides again, and the hangar is back.
-  const GML = { tree: 0, treeMs: 2400, roots: 500, rootsMs: 1800, branch: 900, branchMs: 1500, crown: 1700, wreath: 1800, wreathMs: 1800,
-    steel: 3600, steelMs: 1000, show: 4000, glint: 4500, beasts: [5000, 5400, 6250, 7000, 7700], act: 900, season: [8600, 10000, 11400, 12800], seasonMs: 1400,
-    green: 14000, hide: 14400, hideMs: 1700, art: 15400, end: 16400 };
+  const GML = { tree: 0, treeMs: 2400, roots: 500, rootsMs: 1800, branch: 900, branchMs: 1500, crown: 1700, circle: 600, circleMs: 1200,
+    swords: [1900, 2150, 2400, 2650, 2900], rise: [3400, 3900, 4400, 4900, 5400], gift: 650, giftMs: 800, wreath: 3600, wreathMs: 3000,
+    runes: 6400, runesMs: 1600, steel: 8000, steelMs: 1000, show: 8400, glint: 8900, roar: 8400, leap: [9800, 10050, 10300, 10550, 10800], act: 1100,
+    season: [12800, 14200, 15600, 17000], seasonMs: 1400, green: 18200, hide: 18600, art: 21950, end: 23600 };
   // the order the beasts come out, by member: the falcon flies up first, then the gorilla, lion, wildcat and wolf
   const GM_OUT = [1, 2, 0, 4, 3];
   const GM_SEASONS = [
@@ -1209,6 +1366,21 @@
     tl(glint, [[0, { opacity: 0, strokeDashoffset: 0.2 }], [L.glint, { opacity: 0, strokeDashoffset: 0.2 }], [L.glint + 80, { opacity: 1, strokeDashoffset: 0.15 }], [L.glint + 700, { opacity: 1, strokeDashoffset: -0.75 }], [L.glint + 800, { opacity: 0, strokeDashoffset: -0.8 }]]);
     const gl = around(svgEl('circle', { cx: nx, cy: ny, r: 40, fill: gmGlow(ldefs, GM_GOLD_LT) }, layer), nx, ny);
     tl(gl, [[0, { opacity: 0, transform: 'scale(0.5)' }], [L.show - 60, { opacity: 0, transform: 'scale(0.5)' }], [L.show + 60, { opacity: 0.9, transform: 'scale(1.2)' }], [L.show + 700, { opacity: 0, transform: 'scale(1.6)' }]]);
+    // runes ring the collar: a ring of light round the neck with the circle's runes on it, turning and drawing in
+    //     tight onto the wreath just as it hardens into steel
+    const cring = around(svgEl('ellipse', { cx: nx, cy: ny, rx: 48, ry: 17, fill: 'none', stroke: GM_GOLD_LT, 'stroke-width': 1.6, pathLength: 1, 'stroke-dasharray': '0.05 0.03' }, layer), nx, ny);
+    tl(cring, [[0, { opacity: 0, transform: 'scale(1.5)', strokeDashoffset: 0 }], [L.runes, { opacity: 0, transform: 'scale(1.5)', strokeDashoffset: 0 }], [L.runes + 300, { opacity: 1, transform: 'scale(1.45)' }],
+      [L.steel, { opacity: 1, transform: 'scale(1)', strokeDashoffset: -1.2 }], [L.steel + 450, { opacity: 0, transform: 'scale(0.95)', strokeDashoffset: -1.4 }]]);
+    for (let k = 0; k < 10; k++) {
+      const w = pin(svgEl('g', {}, layer)), a0 = k / 10 * Math.PI * 2, kf = [[0, { transform: TF(nx, ny, 0), opacity: 0 }]];
+      gmRune(w, k, 0, 0, 5.5, 1.2, GM_GOLD);
+      for (let q = 0; q <= 12; q++) {
+        const u = q / 12, a = a0 + u * Math.PI * 2.5, sc2 = 1.5 - 0.5 * ease(u);
+        kf.push([L.runes + (L.steel - L.runes) * u, { transform: TF(nx + Math.cos(a) * 48 * sc2, ny + Math.sin(a) * 17 * sc2), opacity: q ? 1 : 0 }]);
+      }
+      kf.push([L.steel + 150, { opacity: 1 }], [L.steel + 500, { opacity: 0 }]);
+      tl(w, kf);
+    }
 
     // the page: the forest from the flight (built afresh if it has gone) and the effects in front
     let page = fly ? fly.page : null, pg = fly ? fly.pg : null, W = fly ? fly.W : null;
@@ -1275,19 +1447,122 @@
         tl(c, [[0, { transform: 'scale(0)' }], [sp.t, { transform: 'scale(0)', easing: 'cubic-bezier(.3,1.4,.6,1)' }], [sp.t + 500, { transform: 'scale(1)' }]]);
       });
 
-      // 16. the beasts come out on the branch tips, each with its own move; the falcon flies up from the collar to its
-      //     branch first
-      const beasts = svgEl('g', {}, fx);
+      // 16. the sword circle returns: a ring of light draws itself on the floor round the robot's feet with runes lying
+      //     round it, and the five swords plunge into it, each at its own point; the star beasts rise out of the circle
+      //     in pillars of light, each in front of its sword (the falcon flies down from the collar to hover over its
+      //     own); each sends its element up into the wreath on the neck; they all turn to the robot and roar together
+      //     as the collar locks; then they leap up to the branch tips, and each has its own move there
+      const [Nx, Ny] = S2(nx, ny), N = { x: Nx, y: Ny }, rcx = (rb.x0 + rb.x1) / 2;
+      const cRx = Math.max(rb.w * 0.5 + bsz * 0.75, 110 * sc);
+      const cRxL = Math.max(bsz * 0.8, Math.min(cRx, rcx - bsz * 0.55)), cRxR = Math.max(bsz * 0.8, Math.min(cRx, vw - rcx - bsz * 0.55));
+      const cRy = Math.max(cRxL, cRxR) * 0.26, rcy = Math.min(rb.y1 - 2 * sc, vh - cRy - 8 * sc), cRxA = a => Math.cos(a) < 0 ? cRxL : cRxR;
+      const circ = svgEl('g', {}, pg.back);
+      const cglow = svgEl('ellipse', { cx: px(rcx), cy: px(rcy), rx: px((cRxL + cRxR) / 2), ry: px(cRy), fill: gmGlow(pg.defs, GM_GOLD, [[0, 0.45], [0.7, 0.16], [1, 0]]) }, circ);
+      tl(cglow, [[0, { opacity: 0 }], [L.circle, { opacity: 0 }], [L.circle + L.circleMs, { opacity: 1 }]]);
+      [[1, GM_GOLD, 12, 0.35, 0], [1, GM_GOLD_LT, 3.5, 1, 0], [0.76, GM_GOLD_LT, 1.6, 0.75, 300]].forEach(([k, c, w, op, dt]) => {
+        const p = svgEl('path', { d: gmRingD(rcx, rcy, cRxL * k, cRxR * k, cRy * k), fill: 'none', stroke: c, 'stroke-width': px(w * sc), opacity: op, pathLength: 1, 'stroke-dasharray': '1 1' }, circ);
+        tl(p, [[0, { strokeDashoffset: 1 }], [L.circle + dt, { strokeDashoffset: 1, easing: 'ease-in-out' }], [L.circle + dt + L.circleMs, { strokeDashoffset: 0 }]]);
+      });
+      const nRu = 16, ruR = clamp(Math.min(cRxL, cRxR) * 0.05, 4 * sc, 11 * sc);
+      for (let k = 0; k < nRu; k++) {
+        const a = k / nRu * Math.PI * 2, g = gmRune(circ, k, rcx + Math.cos(a) * cRxA(a) * 0.88, rcy + Math.sin(a) * cRy * 0.88, ruR, 1.3 * sc, GM_GOLD, 0.55), t = L.circle + 300 + k / nRu * L.circleMs;
+        tl(g, [[0, { opacity: 0 }], [t, { opacity: 0 }], [t + 200, { opacity: 1 }], [t + 600, { opacity: 0.75 }]]);
+      }
+      tl(circ, [[0, { opacity: 1 }], [L.hide + 100, { opacity: 1 }], [L.hide + 500, { opacity: 0 }]]);
+      // the five points, left to right in the row order: the two sides, the two front corners and the middle front
+      const cAng = [180, 145, 90, 35, 0].map(a => a * Math.PI / 180);
+      const cPts = cAng.map(a => ({ x: rcx + Math.cos(a) * cRxA(a), y: rcy + Math.sin(a) * cRy }));
+      const SLc = clamp(bsz * 1.35, 60, 170);
+      const swordsG = svgEl('g', {}, fx), giftG = svgEl('g', {}, fx), beasts = svgEl('g', {}, fx);
       GM_ROW.forEach((i, j) => {
-        const b = branches[j], t = L.beasts[GM_OUT.indexOf(i)], ta = t + L.act;
+        const P = cPts[j], ts = L.swords[GM_OUT.indexOf(i)];
+        const holder = pin(svgEl('g', {}, swordsG)), sword = gmSword(holder, SLc, GM_TEAM[i]);
+        const glow = svgEl('ellipse', { cx: 0, cy: px(-SLc * 0.4), rx: px(SLc * 0.16), ry: px(SLc * 0.5), fill: gmGlow(fdefs, GM_TEAM[i]), opacity: 0 }, holder);
+        holder.insertBefore(glow, sword.g);
+        const y = P.y - 3 * sc;
+        tl(holder, [[0, { transform: TF(P.x, y - vh, 1), opacity: 0 }], [ts - 300, { transform: TF(P.x, y - vh, 1), opacity: 1, easing: 'cubic-bezier(.6,0,1,1)' }], [ts, { transform: TF(P.x, y + 3 * sc, 1) }],
+          [ts + 80, { transform: TF(P.x, y, 1, 2) }], [ts + 160, { transform: TF(P.x, y, 1, -1.2) }], [ts + 260, { transform: TF(P.x, y, 1, 0) }]]);
+        tl(sword.lit, [[0, { opacity: 0 }], [ts + 120, { opacity: 0 }], [ts + 380, { opacity: 0.95 }]]);
+        tl(glow, [[0, { opacity: 0 }], [ts + 120, { opacity: 0 }], [ts + 380, { opacity: 0.8 }], [L.roar, { opacity: 0.8 }], [L.roar + 150, { opacity: 1 }], [L.roar + 800, { opacity: 0.7 }]]);
+        gmSparks(fx, P.x, P.y, 34 * sc, ts, keep, rnd, [GM_TEAM[i], '#d8c8a0', '#ffffff'], 8, 2.2 * sc);
+      });
+      // what each beast sends up into the wreath: its element along a ribbon, flaring on the neck as it arrives
+      const gift = (i, from, tg) => {
+        const col = GM_TEAM[i], lt = GM_LIGHT[i], c = { x: (from.x + N.x) / 2, y: Math.min(from.y, N.y) - 90 * sc }, pts = gmCurve(from, c, N, 14);
+        const g = svgEl('g', {}, giftG), t1 = tg + L.giftMs;
+        tl(g, [[0, { opacity: 1 }], [t1 + 300, { opacity: 1 }], [t1 + 800, { opacity: 0 }]]);
+        if (i === 3) {
+          // thunder: a jagged bolt up to the neck, flickering
+          const zz = [[from.x, from.y]];
+          for (let n = 1; n < 8; n++) { const q = n / 8, p = gmQ(from, c, N, q); zz.push([p.x + (rnd() - 0.5) * 30 * sc, p.y + (rnd() - 0.5) * 16 * sc]); }
+          zz.push([N.x, N.y]);
+          const bolt = svgEl('g', {}, g), bd = gmLine(zz);
+          svgEl('path', { d: bd, fill: 'none', stroke: col, 'stroke-width': px(9 * sc), opacity: 0.45, 'stroke-linejoin': 'round' }, bolt);
+          svgEl('path', { d: bd, fill: 'none', stroke: '#ffffff', 'stroke-width': px(2.6 * sc), 'stroke-linejoin': 'round' }, bolt);
+          tl(bolt, [[0, { opacity: 0 }], [t1 - 140, { opacity: 0, easing: STEP }], [t1 - 139, { opacity: 1 }], [t1 + 40, { opacity: 0.2, easing: STEP }], [t1 + 100, { opacity: 1 }], [t1 + 450, { opacity: 0 }]]);
+        } else {
+          const d = gmLine(pts.map(p => [p.x, p.y]));
+          [[col, 9 * sc, 0.45], [lt, 3 * sc, 1]].forEach(([cc, w, op]) => {
+            const p = svgEl('path', { d, fill: 'none', stroke: cc, 'stroke-width': px(w), opacity: op, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1' }, g);
+            tl(p, [[0, { strokeDashoffset: 1 }], [tg, { strokeDashoffset: 1, easing: 'ease-in' }], [t1, { strokeDashoffset: 0 }]]);
+          });
+          const head = pin(svgEl('g', {}, g)), hk = [[0, { transform: TF(from.x, from.y, 0), opacity: 0 }], [tg, { transform: TF(from.x, from.y, 1), opacity: 1 }]];
+          pts.forEach((p, n) => { if (n) hk.push([tg + L.giftMs * Math.pow(n / 14, 1.6), { transform: TF(p.x, p.y, 1, Math.atan2(p.y - pts[n - 1].y, p.x - pts[n - 1].x) * 180 / Math.PI) }]); });
+          hk.push([t1 + 1, { transform: TF(N.x, N.y, 1.4), opacity: 0 }]);
+          if (i === 0) {          // fire: a flame
+            svgEl('path', { d: `M${px(-16 * sc)} 0 Q${px(-6 * sc)} ${px(-12 * sc)} ${px(12 * sc)} 0 Q${px(-6 * sc)} ${px(12 * sc)} ${px(-16 * sc)} 0 Z`, fill: '#ff8a2a' }, head);
+            svgEl('path', { d: `M${px(-8 * sc)} 0 Q${px(-2 * sc)} ${px(-6 * sc)} ${px(8 * sc)} 0 Q${px(-2 * sc)} ${px(6 * sc)} ${px(-8 * sc)} 0 Z`, fill: '#fff1a8' }, head);
+          } else if (i === 1) {   // wind: leaves in a whirl
+            for (let k = 0; k < 3; k++) svgEl('path', { d: gmLeafD(10 * sc), fill: GM_LEAF[3 + (k % 2)], transform: `translate(${px(-k * 12 * sc)} ${px((k - 1) * 8 * sc)}) rotate(${-90 + k * 60})` }, head);
+          } else if (i === 2) {   // water: a drop
+            svgEl('path', { d: `M${px(-14 * sc)} ${px(6 * sc)} Q${px(-4 * sc)} ${px(-14 * sc)} ${px(12 * sc)} ${px(-2 * sc)} Q${px(2 * sc)} ${px(-2 * sc)} 0 ${px(8 * sc)} Z`, fill: '#bfe4ff', stroke: col, 'stroke-width': 1.5 }, head);
+          } else {                // flowers: a blossom
+            gmFlower(head, 9 * sc, col, '#fff3b0');
+          }
+          tl(head, hk);
+        }
+        const fl = around(svgEl('circle', { cx: px(N.x), cy: px(N.y), r: px(46 * sc), fill: gmGlow(fdefs, col) }, giftG), N.x, N.y);
+        tl(fl, [[0, { opacity: 0, transform: 'scale(0.4)' }], [t1 - 20, { opacity: 0, transform: 'scale(0.4)' }], [t1 + 100, { opacity: 1, transform: 'scale(1.2)' }], [t1 + 700, { opacity: 0, transform: 'scale(1.6)' }]]);
+        gmSparks(fx, N.x, N.y, 34 * sc, t1, keep, rnd, [col, lt, '#ffffff'], 10, 2.2 * sc);
+      };
+      GM_ROW.forEach((i, j) => {
+        const b = branches[j], P = cPts[j], kO = GM_OUT.indexOf(i), tR = L.rise[kO], tL = L.leap[kO], ta = tL + L.act;
+        const lean = Math.sign(rcx - P.x) * 9;
         const spot = pin(svgEl('g', {}, beasts));
-        spot.style.transform = TF(b.ex, b.ey - 4 * sc, kb);
+        const bx = b.ex, by = b.ey - 4 * sc, mid = [(P.x + bx) / 2, Math.min(P.y, by) - bsz * 1.2];
+        if (i === 1) spot.style.transform = TF(bx, by, kb);
+        else {
+          tl(spot, [[0, { transform: TF(P.x, P.y, kb, 0) }], [L.roar - 450, { transform: TF(P.x, P.y, kb, 0), easing: 'ease-in-out' }], [L.roar - 100, { transform: TF(P.x, P.y, kb, lean) }],
+            [L.roar + 1000, { transform: TF(P.x, P.y, kb, lean), easing: 'ease-in-out' }], [tL, { transform: TF(P.x, P.y, kb, 0), easing: 'ease-out' }],
+            [tL + 350, { transform: TF(mid[0], mid[1], kb, -lean), easing: 'ease-in' }], [tL + 700, { transform: TF(bx, by, kb, 0) }]]);
+          // a pillar of light where it rises out of the ground
+          const pil = around(svgEl('path', { d: gmRect(P.x - bsz * 0.4, P.y - bsz * 2.4, bsz * 0.8, bsz * 2.4), fill: gmLinear(fdefs, [[0, GM_TEAM[i], 0], [0.6, GM_LIGHT[i], 0.45], [1, '#ffffff', 0.75]], 0, 0, 0, 1) }, beasts), P.x, P.y);
+          beasts.insertBefore(pil, beasts.firstChild);
+          tl(pil, [[0, { opacity: 0, transform: 'scale(0.4, 0)' }], [tR - 250, { opacity: 0, transform: 'scale(0.4, 0)', easing: 'ease-out' }], [tR, { opacity: 1, transform: 'scale(1, 1)' }], [tR + 500, { opacity: 0.8, transform: 'scale(0.8, 1)' }], [tR + 1100, { opacity: 0, transform: 'scale(0.3, 1.1)' }]]);
+          gmSparks(fx, P.x, P.y - bsz * 0.4, 50 * sc, tR, keep, rnd, [GM_TEAM[i], GM_LIGHT[i], '#ffffff'], 10, 2.4 * sc);
+          // the leap leaves a streak of its colour
+          gmSparks(fx, P.x, P.y - bsz * 0.3, 30 * sc, tL, keep, rnd, [GM_TEAM[i], GM_LIGHT[i]], 6, 2 * sc);
+          gmSparks(fx, bx, by - bsz * 0.3, 30 * sc, tL + 700, keep, rnd, [GM_TEAM[i], GM_LIGHT[i], '#ffffff'], 8, 2 * sc);
+        }
         const ring = around(svgEl('circle', { cx: 0, cy: -50, r: 70, fill: gmGlow(fdefs, GM_TEAM[i]) }, spot), 0, -50);
-        tl(ring, [[0, { opacity: 0, transform: 'scale(0.4)' }], [t, { opacity: 0, transform: 'scale(0.4)' }], [t + 200, { opacity: 0.9, transform: 'scale(1.1)' }], [t + 900, { opacity: 0.3, transform: 'scale(1)' }], [L.hide + 400, { opacity: 0.3 }], [L.hide + 1000, { opacity: 0 }]]);
-        const body = around(svgEl('g', {}, spot), 0, 0), bt = gmBeast(body, i, false);
-        void bt;
-        // out from behind the leaves
-        const pop = [[0, { transform: 'translate(0px, 40px) scale(0.4)', opacity: 0 }], [t, { transform: 'translate(0px, 40px) scale(0.4)', opacity: 0, easing: 'cubic-bezier(.3,1.5,.6,1)' }], [t + 450, { transform: 'translate(0px, 0px) scale(1)', opacity: 1 }]];
+        const tOn = i === 1 ? tL + 800 : tR;
+        tl(ring, [[0, { opacity: 0, transform: 'scale(0.4)' }], [tOn, { opacity: 0, transform: 'scale(0.4)' }], [tOn + 200, { opacity: 0.9, transform: 'scale(1.1)' }], [tOn + 900, { opacity: 0.3, transform: 'scale(1)' }]]);
+        const body = around(svgEl('g', {}, spot), 0, 0);
+        gmBeast(body, i, false);
+        // out of the ground, then the roar with the others as the collar locks, then the leap to the branch
+        const pop = [[0, { transform: 'translate(0px, 60px) scale(0.3)', opacity: 0 }], [tR, { transform: 'translate(0px, 60px) scale(0.3)', opacity: 0, easing: 'cubic-bezier(.3,1.5,.6,1)' }], [tR + 500, { transform: 'translate(0px, 0px) scale(1)', opacity: 1 }],
+          [L.roar, { transform: 'translate(0px, 0px) scale(1)', easing: 'ease-out' }], [L.roar + 160, { transform: 'translate(0px, -8px) scale(1.18)' }], [L.roar + 260, { transform: 'translate(-3px, -8px) scale(1.18)' }],
+          [L.roar + 360, { transform: 'translate(3px, -8px) scale(1.18)' }], [L.roar + 460, { transform: 'translate(-2px, -8px) scale(1.18)' }], [L.roar + 800, { transform: 'translate(0px, 0px) scale(1)' }],
+          [tL - 140, { transform: 'translate(0px, 0px) scale(1)', easing: 'ease-in' }], [tL, { transform: 'translate(0px, 6px) scale(0.92)', easing: 'ease-out' }], [tL + 120, { transform: 'translate(0px, -4px) scale(1.05)' }],
+          [tL + 700, { transform: 'translate(0px, 0px) scale(1)', easing: 'ease-out' }], [tL + 820, { transform: 'translate(0px, 4px) scale(0.95)' }], [tL + 960, { transform: 'translate(0px, 0px) scale(1)' }]];
+        if (i !== 1) {
+          // the roar: rings out of its mouth in its colour
+          for (let q = 0; q < 3; q++) {
+            const rr = around(svgEl('circle', { cx: 0, cy: -46, r: 30, fill: 'none', stroke: GM_LIGHT[i], 'stroke-width': 4 }, spot), 0, -46), tq = L.roar + 120 + q * 170;
+            tl(rr, [[0, { opacity: 0, transform: 'scale(0.5)' }], [tq, { opacity: 0, transform: 'scale(0.5)' }], [tq + 10, { opacity: 0.9, transform: 'scale(0.6)' }], [tq + 650, { opacity: 0, transform: 'scale(2.8)' }]]);
+          }
+          gift(i, { x: P.x, y: P.y - bsz * 0.55 }, tR + L.gift);
+        }
         if (i === 0) {          // lion: a roar, the mane flaring, and a ring out from its mouth
           pop.push([ta, { transform: 'translate(0px, 0px) scale(1)', easing: 'ease-out' }], [ta + 160, { transform: 'translate(0px, -6px) scale(1.16)' }], [ta + 260, { transform: 'translate(-3px, -6px) scale(1.16)' }], [ta + 360, { transform: 'translate(3px, -6px) scale(1.16)' }], [ta + 700, { transform: 'translate(0px, 0px) scale(1)' }]);
           for (let q = 0; q < 3; q++) {
@@ -1309,16 +1584,29 @@
           pop.push([ta, { transform: 'translate(0px, 0px) scale(1, 1)', easing: 'ease-in-out' }], [ta + 400, { transform: 'translate(0px, 4px) scale(1.2, 0.82)' }], [ta + 800, { transform: 'translate(0px, 4px) scale(1.2, 0.82)', easing: 'ease-in-out' }], [ta + 1100, { transform: 'translate(0px, -4px) scale(0.96, 1.06)' }], [ta + 1300, { transform: 'translate(0px, 0px) scale(1, 1)' }]);
           pop.forEach(k => { k[1].transform = k[1].transform.replace(/scale\(([\d.]+)\)$/, 'scale($1, $1)'); });
         }
-        pop.push([L.hide + 300, { opacity: 1 }], [L.hide + 1100, { opacity: 0 }]);
-        // the falcon is not there when it lands: it flies in from the collar, and only then sits down on its branch
+        // the falcon flies down from the collar and hovers over its sword, sends up its wind, cries out with the others as
+        // the collar locks, then flies up to its branch and sits down there
         if (i === 1) {
-          const from = (fly && fly.falconAt) || S2(...GM_NECK), fl = pin(svgEl('g', {}, fx)), F = gmFalcon(fl), fk = 1.4 * W.s, face = b.ex >= from[0] ? 1 : -1;
-          F.wings.forEach(w => keep(gmFlap(w, 360, Math.ceil(t / 360) + 2)));
-          const mid = [(from[0] + b.ex) / 2, Math.min(from[1], b.ey) - 60 * sc];
-          tl(fl, [[0, { transform: TF(from[0], from[1], face * fk, 0, fk), opacity: 1 }], [Math.max(400, t - 1300), { transform: TF(from[0], from[1] - 30 * sc, face * fk, -10 * face, fk), easing: 'ease-in-out' }],
-            [t - 500, { transform: TF(mid[0], mid[1], face * fk, -18 * face, fk), easing: 'ease-in' }], [t, { transform: TF(b.ex, b.ey - bsz * 0.5, face * fk, 10 * face, fk), opacity: 1, easing: STEP }], [t + 1, { opacity: 0 }]]);
-          pop.splice(1, 2, [t, { transform: 'translate(0px, 0px) scale(1)', opacity: 0, easing: STEP }], [t + 1, { transform: 'translate(0px, 0px) scale(1)', opacity: 1 }], [t + 120, { transform: 'translate(0px, -5px) scale(1.06, 0.94)' }], [t + 300, { transform: 'translate(0px, 0px) scale(1)' }]);
-          gmSparks(fx, b.ex, b.ey - bsz * 0.5, 40 * sc, t, keep, rnd, [GM_TEAM[1], GM_LIGHT[1], '#ffffff'], 10, 2.4 * sc);
+          const from = (fly && fly.falconAt) || [N.x, N.y], fl = pin(svgEl('g', {}, fx)), F = gmFalcon(fl), fk = 1.4 * W.s, tA = tL + 800;
+          const H = [P.x, P.y - SLc - 22 * sc], f1 = H[0] >= from[0] ? 1 : -1, f2 = bx >= H[0] ? 1 : -1;
+          const m1 = [(from[0] + H[0]) / 2, Math.min(from[1], H[1]) - 40 * sc], m2 = [(H[0] + bx) / 2, Math.min(H[1], by) - 70 * sc];
+          F.wings.forEach(w => keep(gmFlap(w, 380, Math.ceil(tA / 380) + 4)));
+          const fkf = [[0, { transform: TF(from[0], from[1], f1 * fk, 0, fk), opacity: 1 }], [tR - 700, { transform: TF(m1[0], m1[1], f1 * fk, -12 * f1, fk), easing: 'ease-in-out' }], [tR, { transform: TF(H[0], H[1], f1 * fk, 6 * f1, fk) }]];
+          for (let q = tR + 450, n = 0; q < tL - 250; q += 500, n++) if (q < L.roar - 300 || q > L.roar + 700) fkf.push([q, { transform: TF(H[0], H[1] - (n % 2 ? 0 : 8 * sc), f1 * fk, 0, fk), easing: 'ease-in-out' }]);
+          fkf.push([L.roar, { transform: TF(H[0], H[1] - 6 * sc, f1 * fk * 1.3, -12 * f1, fk * 1.3), easing: 'ease-in-out' }], [L.roar + 600, { transform: TF(H[0], H[1], f1 * fk, 0, fk) }],
+            [tL, { transform: TF(H[0], H[1], f1 * fk, 0, fk), easing: 'ease-in-out' }], [tL + 400, { transform: TF(m2[0], m2[1], f2 * fk, -16 * f2, fk), easing: 'ease-in' }],
+            [tA, { transform: TF(bx, by - bsz * 0.5, f2 * fk, 10 * f2, fk), opacity: 1, easing: STEP }], [tA + 1, { opacity: 0 }]);
+          fkf.sort((p, q) => p[0] - q[0]);
+          tl(fl, fkf);
+          gift(1, { x: H[0], y: H[1] }, tR + L.gift);
+          for (let q = 0; q < 3; q++) {
+            const rr = around(svgEl('circle', { cx: px(H[0]), cy: px(H[1]), r: px(20 * sc), fill: 'none', stroke: GM_LIGHT[1], 'stroke-width': px(3 * sc) }, fx), H[0], H[1]), tq = L.roar + 120 + q * 170;
+            tl(rr, [[0, { opacity: 0, transform: 'scale(0.5)' }], [tq, { opacity: 0, transform: 'scale(0.5)' }], [tq + 10, { opacity: 0.9, transform: 'scale(0.6)' }], [tq + 650, { opacity: 0, transform: 'scale(2.8)' }]]);
+          }
+          pop.length = 0;
+          pop.push([0, { transform: 'translate(0px, 0px) scale(1)', opacity: 0 }], [tA, { transform: 'translate(0px, 0px) scale(1)', opacity: 0, easing: STEP }], [tA + 1, { transform: 'translate(0px, 0px) scale(1)', opacity: 1 }],
+            [tA + 120, { transform: 'translate(0px, -5px) scale(1.06)' }], [tA + 300, { transform: 'translate(0px, 0px) scale(1)' }]);
+          gmSparks(fx, bx, by - bsz * 0.5, 40 * sc, tA, keep, rnd, [GM_TEAM[1], GM_LIGHT[1], '#ffffff'], 10, 2.4 * sc);
         }
         tl(body, pop);
       });
@@ -1358,28 +1646,46 @@
         tl(lf, [[0, { transform: TF(sp.x, sp.y, 0), opacity: 0 }], [t0, { transform: TF(sp.x, sp.y, 0), opacity: 1, easing: 'ease-out' }], [t0 + 800, { transform: TF(sp.x + Math.cos(a) * d, sp.y + Math.sin(a) * d, 1, rnd() * 180), opacity: 0 }]]);
       }
 
-      // 18. the forest hides again: mist rolls in from the floor and the sides and the vines drop back over it; then
-      //     it all fades and the hangar is back in the bay
-      const veil = svgEl('g', {}, top), puffFill = gmGlow(fdefs, '#ffffff', [[0, 0.85], [0.55, 0.45], [1, 0]]);
-      for (let k = 0; k < 22; k++) {
-        const side = k % 3, r0 = (80 + rnd() * 80) * sc;
-        const [x0, y0] = side === 0 ? [rnd() * vw, vh + r0] : side === 1 ? [-r0, rnd() * vh] : [vw + r0, rnd() * vh];
-        const x1 = side === 0 ? x0 : (side === 1 ? rnd() * vw * 0.55 : vw - rnd() * vw * 0.55), y1 = side === 0 ? vh * (0.2 + rnd() * 0.8) : y0;
-        const p = pin(svgEl('ellipse', { rx: px(r0), ry: px(r0 * 0.65), fill: puffFill }, veil)), t0 = L.hide + rnd() * 600;
-        tl(p, [[0, { transform: TF(x0, y0, 0.6), opacity: 0 }], [t0, { transform: TF(x0, y0, 0.6), opacity: 0, easing: 'ease-out' }], [t0 + 1100, { transform: TF(x1, y1, 1.2), opacity: 1 }]]);
+      // 18. the forest is sealed: the circle lifts off the floor, stands up and grows round the robot into a great sigil
+      //     (rings, runes, the five swords pointing in and the star that joins them), turning slowly; its face fills in
+      //     and it widens until it covers the whole page; behind it the forest goes and the hangar comes back; then the
+      //     seal closes down into the collar and is gone in a flash
+      const scx = (rb.x0 + rb.x1) / 2, scy = (rb.y0 + rb.y1) / 2, r0 = clamp(Math.min(vw, vh) * 0.42, 120, 520);
+      const Rf = (Math.hypot(Math.max(scx, vw - scx), Math.max(scy, vh - scy)) + 40) / r0;
+      const seal = pin(svgEl('g', {}, top)), sid = randomId('gm-seal-'), sgr = svgEl('radialGradient', { id: sid }, fdefs);
+      [[0, '#2a6a46'], [0.55, '#123a26'], [0.9, '#0a2418'], [1, '#06140c']].forEach(([o, c]) => svgEl('stop', { offset: o, 'stop-color': c }, sgr));
+      const face = svgEl('circle', { r: px(r0), fill: `url(#${sid})`, opacity: 0 }, seal);
+      const sig = svgEl('g', {}, seal);
+      [[1, GM_GOLD, 16, 0.35], [1, GM_GOLD_LT, 4.5, 1], [0.8, GM_GOLD_LT, 2.2, 0.85], [0.36, GM_GOLD_LT, 2.2, 0.85]].forEach(([k, c, w, op]) => svgEl('circle', { r: px(r0 * k), fill: 'none', stroke: c, 'stroke-width': px(w * sc), opacity: op }, sig));
+      const star = [];
+      for (let j = 0; j < 5; j++) { const a = -Math.PI / 2 + j * 2 * 2 * Math.PI / 5; star.push([Math.cos(a) * r0 * 0.8, Math.sin(a) * r0 * 0.8]); }
+      [[GM_GOLD, 8, 0.35], [GM_GOLD_LT, 2.2, 0.9]].forEach(([c, w, op]) => svgEl('path', { d: gmPoly(star), fill: 'none', stroke: c, 'stroke-width': px(w * sc), opacity: op, 'stroke-linejoin': 'round' }, sig));
+      for (let k = 0; k < 20; k++) {
+        const a = k / 20 * Math.PI * 2;
+        const g = svgEl('g', { transform: `rotate(${px(a * 180 / Math.PI + 90)})` }, sig);
+        gmRune(g, k, 0, -r0 * 0.9, r0 * 0.045, 1.6 * sc, GM_GOLD);
       }
-      const drop = svgEl('g', {}, veil);
-      for (let x = -10 * sc; x < vw + 10 * sc; x += (18 + rnd() * 14) * sc) {
-        if (x > rb.x0 + 10 && x < rb.x1 - 10 && rnd() < 0.6) continue;
-        const l = vh * (0.25 + rnd() * 0.4);
-        svgEl('path', { d: `M${px(x)} ${px(-pg.m)} q${px(6 * sc)} ${px(l * 0.5)} 0 ${px(l)}`, fill: 'none', stroke: mix('#1f4a2a', '#3f7a3c', rnd()), 'stroke-width': px((2.4 + rnd() * 2) * sc), 'stroke-linecap': 'round' }, drop);
-        svgEl('path', { d: gmLeafD(12 * sc), fill: GM_LEAF[3], transform: `translate(${px(x)} ${px(l - pg.m)})` }, drop);
-      }
-      tl(drop, [[0, { transform: `translate(0px, ${px(-vh)}px)` }], [L.hide + 200, { transform: `translate(0px, ${px(-vh)}px)`, easing: 'cubic-bezier(.3,1.3,.6,1)' }], [L.hide + 1100, { transform: 'translate(0px, 0px)' }]]);
-      tl(veil, [[0, { opacity: 1 }], [L.art, { opacity: 1, easing: 'ease-in-out' }], [E, { opacity: 0 }]]);
-      tl(page, [[0, { opacity: 1 }], [L.hide + L.hideMs - 200, { opacity: 1, easing: 'ease-in' }], [L.hide + L.hideMs + 200, { opacity: 0 }]]);
-      tl(fx, [[0, { opacity: 1 }], [L.hide + 600, { opacity: 1, easing: 'ease-in' }], [L.hide + L.hideMs, { opacity: 0 }]]);
-      gmAfter(layer, L.art, mine(() => gmShowArt(E - L.art)));
+      GM_ROW.forEach((i, j) => {
+        const a = -90 + j * 72, hold = svgEl('g', { transform: `rotate(${a + 90}) translate(0 ${px(-r0 * 1.02)})` }, sig), sw = gmSword(hold, r0 * 0.3, GM_TEAM[i]);
+        sw.g.setAttribute('transform', 'rotate(180)');
+        sw.lit.setAttribute('opacity', '0.95');
+        const gl2 = svgEl('circle', { cy: px(r0 * 0.22), r: px(r0 * 0.12), fill: gmGlow(fdefs, GM_TEAM[i]) }, hold);
+        hold.insertBefore(gl2, sw.g);
+      });
+      svgEl('circle', { r: px(r0 * 0.3), fill: gmGlow(fdefs, GM_GOLD_LT, [[0, 0.8], [0.5, 0.35], [1, 0]]) }, sig);
+      const flat = (cRxL + cRxR) / 2 / r0, h0 = L.hide, up = h0 + 500, stand = h0 + 1700, cover0 = h0 + 2500, cover1 = h0 + 3300, close0 = h0 + 3700, close1 = h0 + 4700;
+      tl(seal, [[0, { transform: TF(rcx, rcy, flat, 0, cRy / r0), opacity: 0 }], [h0, { transform: TF(rcx, rcy, flat, 0, cRy / r0), opacity: 0 }], [h0 + 400, { transform: TF(rcx, rcy, flat, 0, cRy / r0), opacity: 1 }],
+        [up, { transform: TF(rcx, rcy, flat, 0, cRy / r0), easing: 'ease-in-out' }], [stand, { transform: TF(scx, scy, 1, 40, 1) }], [cover0, { transform: TF(scx, scy, 1, 75, 1), easing: 'ease-in' }],
+        [cover1, { transform: TF(scx, scy, Rf, 120, Rf) }], [close0, { transform: TF(scx, scy, Rf, 135, Rf), easing: 'cubic-bezier(.6,0,.4,1)' }], [close1, { transform: TF(N.x, N.y, 0.03, 300, 0.03), opacity: 1 }], [close1 + 80, { opacity: 0 }]]);
+      tl(face, [[0, { opacity: 0 }], [stand - 300, { opacity: 0 }], [cover1 - 200, { opacity: 1 }]]);
+      // once the seal covers the page, the forest goes behind it and the hangar is back in the bay
+      tl(page, [[0, { opacity: 1 }], [cover1 + 50, { opacity: 1, easing: STEP }], [cover1 + 51, { opacity: 0 }]]);
+      tl(fx, [[0, { opacity: 1 }], [cover1 + 50, { opacity: 1, easing: STEP }], [cover1 + 51, { opacity: 0 }]]);
+      // the flash where it closes into the collar
+      const flash = around(svgEl('circle', { cx: px(N.x), cy: px(N.y), r: px(70 * sc), fill: gmGlow(fdefs, GM_GOLD_LT) }, top), N.x, N.y);
+      tl(flash, [[0, { opacity: 0, transform: 'scale(0.3)' }], [close1 - 60, { opacity: 0, transform: 'scale(0.3)' }], [close1 + 60, { opacity: 1, transform: 'scale(1.4)' }], [close1 + 700, { opacity: 0, transform: 'scale(2.2)' }]]);
+      gmSparks(top, N.x, N.y, 60 * sc, close1, keep, rnd, [GM_GOLD_LT, '#ffffff', ...GM_TEAM], 14, 2.6 * sc);
+      gmAfter(layer, L.art, mine(() => gmShowArt(200)));
     } else {
       if (page) page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' });
       gmAfter(layer, L.art, mine(() => gmShowArt(L.end - L.art)));
