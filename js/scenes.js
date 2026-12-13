@@ -24,37 +24,3 @@ export async function showScene(box, season) {
     box.hidden = false;
   } catch { /* no scene is fine */ }
 }
-
-// The scene's CSS animations would otherwise make Chrome restyle, lay out and repaint the page on every frame
-// (an animated inline SVG can't be handed to the compositor): about 270 ms of work a second on a mid-range phone.
-// So each one is paused as it starts and stepped by hand: FPS times a second while the scene is on screen and the
-// tab is visible, not at all otherwise. Pause motion, reduced motion and installs still remove the animations in
-// CSS, which cancels them and drops them from the set.
-const FPS = 12;
-const sceneBox = document.getElementById('scene');
-const stepped = new Set();
-let onScreen = true;
-if (sceneBox) {
-  sceneBox.addEventListener('animationstart', event => {
-    for (const animation of event.target.getAnimations()) {
-      if (animation.animationName !== event.animationName) continue;
-      animation.pause();
-      stepped.add(animation);
-    }
-  });
-  sceneBox.addEventListener('animationcancel', event => {
-    for (const animation of stepped) {
-      if (animation.effect?.target === event.target && animation.animationName === event.animationName) stepped.delete(animation);
-    }
-  });
-  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(sceneBox);
-  setInterval(() => {
-    if (!stepped.size || !onScreen || document.hidden) return;
-    const now = document.timeline.currentTime;
-    for (const animation of stepped) {
-      // a scene swapped out (sample picker, new active season) takes its animations with it
-      if (animation.effect?.target?.isConnected) animation.currentTime = now;
-      else stepped.delete(animation);
-    }
-  }, 1000 / FPS);
-}

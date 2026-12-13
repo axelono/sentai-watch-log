@@ -10,23 +10,17 @@
   .rank-board:nth-child(2) { animation-delay:.15s }
   .screen::after { content:""; position:absolute; inset:-30% 0 auto; height:30%; pointer-events:none;
     background:linear-gradient(transparent,#a8ffc614 45%,#a8ffc624 50%,transparent); animation:scan-sweep 8s linear infinite }
-  .rack button[data-status="watching"]::before { animation:slot-call 2.6s ease-in-out infinite }
+  .rack button[data-status="watching"] .rack-key { animation:slot-call 2.6s ease-in-out infinite }
   #lamp.lit { animation:lamp-breathe 3.2s ease-in-out infinite }
   #panel:not([hidden]) { animation:panel-in .25s ease-out }
   /* "Pause motion" in the header (js/motion.js): stops the looping effects; one-off ones still play. */
-  :root[data-motion="paused"] :is(header .lamps i,#lamp.lit),
-  :root[data-motion="paused"] .screen::after,
-  :root[data-motion="paused"] .rack button[data-status="watching"]::before { animation:none }
-  /* During an install the eye is on the install, so the looping effects stop as under Pause motion (the roll-call
-     scene already does, css/roll-call.css): on a mid-range phone they cost the install about a fifth of its frames. */
-  :root:has(#keys[inert]) :is(header .lamps i,#lamp.lit),
-  :root:has(#keys[inert]) .screen::after,
-  :root:has(#keys[inert]) .rack button[data-status="watching"]::before { animation:none }
+  :root[data-motion="paused"] :is(header .lamps i,.rack button[data-status="watching"] .rack-key,#lamp.lit),
+  :root[data-motion="paused"] .screen::after { animation:none }
 }
 @keyframes lamp-chase { 0%,55%,100% { filter:none } 66% { filter:brightness(1.6) saturate(1.25) } }
 /* One smooth warm-up: the screen brightens from dim, never hidden and never flashing (WCAG 2.3.1), so it does not hold back LCP. */
 @keyframes power-on { from { filter:brightness(.45) saturate(.6) } }
 @keyframes scan-sweep { 0% { transform:translateY(0) } 45%,100% { transform:translateY(450%) } }
-@keyframes slot-call { 50% { opacity:1 } }
+@keyframes slot-call { 0%,100% { filter:drop-shadow(0 0 0 #b897ca00) } 50% { filter:drop-shadow(0 0 7px #c9a6ff) } }
 @keyframes panel-in { from { opacity:0; translate:0 8px } }
 @keyframes lamp-breathe { 0%,100% { box-shadow:0 0 4px #8fe7b0 } 50% { box-shadow:0 0 11px #8fe7b0,0 0 2px #fff } }

@@ -18,12 +18,7 @@
 .rack button[data-status="planned"] .rack-key,.rack button[data-status="next"] .rack-key { opacity:.72 }
 .rack button[data-status="done"] { --status:#7be79a; border-color:#3f6b4c; box-shadow:inset 0 2px 7px #000c,inset 0 0 14px #7be79a22,0 1px #5a5c52 }
 .rack button[data-status="done"] > span { background:linear-gradient(#c43a35,var(--enamel) 45%,var(--enamel-dark)); border-color:#eed6ab; color:#fff6dc }
-.rack button[data-status="watching"] { --status:#c9a6ff; border-color:#b897ca; box-shadow:inset 0 2px 7px #000c,inset 0 0 12px #9178ab60; position:relative }
-/* The in-progress slot's halo behind the key; css/motion.css pulses its opacity, which the compositor animates on its own
-   (the old drop-shadow filter on the key was redrawn on the main thread every frame). */
-.rack button[data-status="watching"]::before { content:""; position:absolute; inset:4px 8% 38%; border-radius:50%; pointer-events:none;
-  background:radial-gradient(closest-side,#c9a6ff70,#c9a6ff00); opacity:0 }
-.rack button[data-status="watching"] > * { position:relative }
+.rack button[data-status="watching"] { --status:#c9a6ff; border-color:#b897ca; box-shadow:inset 0 2px 7px #000c,inset 0 0 12px #9178ab60 }
 .rack button[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 0 12px var(--light),0 0 10px var(--accent) }
 .rack button:hover:not([aria-pressed="true"]) { border-color:#9a937d }
 .rack button:hover,.rack button:focus-visible { outline:2px solid #fff6ce; outline-offset:1px }

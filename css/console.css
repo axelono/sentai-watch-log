@@ -61,16 +61,11 @@ main { padding:6px clamp(5px,1vw,14px) 18px }
   --screw:#252333 1px,#9a99a7 1.6px,#484957 2.5px,#eff1ef 3.4px,transparent 4px;
   padding:10px clamp(13px,2.7vw,32px) 15px; border:2px solid #a3a3b3; border-radius:15px 5px 15px 5px;
   box-shadow:inset 1px 2px 0 #f8f5ec,inset -2px -3px 0 #716d80,0 2px 0 #080914;
-  /* Cheap to redraw on phones (an install's page-wide effects repaint what lies under them): each screw is drawn
-     in its own 20 px corner tile instead of across the whole panel, and the 2deg brushed grain is a small image
-     tile (86 x 3 px, its lines rising 3 px across, so it repeats seamlessly) instead of a per-pixel gradient. */
-  background:radial-gradient(circle at 9px 10px,var(--screw)) left top / 20px 20px no-repeat,
-    radial-gradient(circle at 11px 10px,var(--screw)) right top / 20px 20px no-repeat,
-    radial-gradient(circle at 9px 10px,var(--screw)) left bottom / 20px 20px no-repeat,
-    radial-gradient(circle at 11px 10px,var(--screw)) right bottom / 20px 20px no-repeat,
+  background:radial-gradient(circle at 9px 10px,var(--screw)),radial-gradient(circle at calc(100% - 9px) 10px,var(--screw)),
+    radial-gradient(circle at 9px calc(100% - 10px),var(--screw)),radial-gradient(circle at calc(100% - 9px) calc(100% - 10px),var(--screw)),
     linear-gradient(29deg,transparent 35%,#a3182e 35% 43%,#ef4853 43% 46%,transparent 46%) left center / 9px 85% no-repeat,
     linear-gradient(-29deg,transparent 35%,#951127 35% 43%,#df3e4f 43% 46%,transparent 46%) right center / 9px 85% no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='86' height='3'%3E%3Cpath fill='%23fff' fill-opacity='.035' d='M0 0h.01L86-3v1L0 1zM0 3l86-3v1L0 4z'/%3E%3C/svg%3E") 0 0 / 86px 3px,
+    repeating-linear-gradient(2deg,#ffffff09 0 1px,transparent 1px 3px),
     linear-gradient(115deg,#a5a6b4,var(--housing-light) 18%,#aeabb7 46%,var(--housing) 72%,#8b8b9b);
 }
 .lower { margin-top:5px }
