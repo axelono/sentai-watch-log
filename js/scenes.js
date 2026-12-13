@@ -18,7 +18,7 @@ export async function showScene(box, season) {
     const svg = doc.documentElement;
     if (svg.nodeName !== 'svg' || box.dataset.season !== id) return;
     // In the desk the scene has its own space beside the name. Crop the blank title margin.
-    svg.setAttribute('viewBox', id === 'denziman' ? '88 0 272 128' : '144 0 216 128');
+    svg.setAttribute('viewBox', '144 0 216 128');
     svg.setAttribute('aria-hidden', 'true');
     box.replaceChildren(document.importNode(svg, true));
     box.hidden = false;
