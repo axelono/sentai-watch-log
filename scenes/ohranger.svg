@@ -16,4 +16,7 @@
   <path d="M150 118 C176 112 196 112 220 118 M314 118 C326 114 338 114 356 118" opacity=".7" stroke-width="1"/>
   <path d="M176 112 V72 M170 112 L176 72 L182 112 M172 96 H180 M173 84 H179 M336 112 V64 M330 112 L336 64 L342 112 M332 94 H340 M333 80 H339 M348 112 V82 H354 V112" stroke-width="1.1"/>
   <circle class="red" cx="176" cy="70" r="1.8" fill="#7be79a"/><circle class="red b" cx="336" cy="62" r="1.8" fill="#7be79a"/>
+  <!-- Pyramid passage and descending steps -->
+  <path d="M253 116l2-18h13l2 18m-12-3 1-11h6l1 11m-12 4h15m-18 3h21m-24 3h28" stroke-width="1.35"/>
+  <path d="M268 69l1 5m-11 9 1 5m10-5 1 5m13-5 2 5m-42 13-2 5m58-5 3 5m-103 14q9-3 18-1m105 3 12-1" opacity=".63" stroke-width="1"/>
 </svg>

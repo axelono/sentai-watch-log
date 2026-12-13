@@ -33,4 +33,7 @@
     <path class="ribbon" d="M296 44 C306 30 318 56 330 40 S350 34 352 48" stroke-width="1.5"/>
     <path d="M296 44 l-4 6" stroke-width="2"/>
   </g>
+  <!-- Stadium floodlights -->
+  <path d="M167 113V82l8-3v8l-12 4v-8zm105 27V80l10-3v8l-13 4v-8z" stroke-width="1.35"/>
+  <path d="M166 86l7-2m99 0 8-3m-108 28 11-4m4-2q32-11 65 0m-48 14v-5h7v5m21 0v-5h7v5" opacity=".63" stroke-width="1"/>
 </svg>

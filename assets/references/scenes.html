@@ -7,7 +7,7 @@
 <!-- Every season's roll-call scene in a phone-sized roll-call screen, animated (add ?still to freeze them). -->
 <style>
   body { margin:0; padding:16px; background:#1b1e1a; color:#bdfacc; font:14px ui-monospace,monospace }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); gap:14px }
   .screen { position:relative; height:170px; padding:18px; border:6px solid #333932; border-radius:10px; overflow:hidden;
     background:repeating-linear-gradient(0deg,transparent 0 3px,#01171030 3px 4px),radial-gradient(ellipse at top left,#1a553e,#0c251c 80%) }
   .screen h3 { position:relative; z-index:1; margin:22px 0 0; font:800 34px/1 system-ui,sans-serif; color:#d4ffce;

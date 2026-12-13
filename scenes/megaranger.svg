@@ -21,4 +21,7 @@
   <path d="M196 118 L204 108 H300 L308 118 Z" stroke-width="1.2"/>
   <g stroke-width="1" stroke-dasharray="3 2" opacity=".7"><path d="M210 112 H298 M206 115 H302"/></g>
   <path d="M168 118 C168 112 172 110 182 110 C192 110 194 114 194 118 M181 110 V98 M178 98 h6" stroke-width="1.2"/>
+  <!-- Curved monitor glass and diskette drive -->
+  <path d="M218 39q0-9 8-9h60q6 0 6 8m-72 39q1 3 7 3h55m34-13h23v11h-23zm3 4h17m-8 3h7" stroke-width="1.35"/>
+  <path d="M217 88h9m3 0h4m49-1v2m4-2v2m4-2v2m25 8h11m-11 4h11m-11 4h8m-146 9q-10 0-8 5t20 2" opacity=".63" stroke-width="1"/>
 </svg>

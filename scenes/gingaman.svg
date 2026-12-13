@@ -18,4 +18,7 @@
   <path d="M222 118 V108 C222 100 230 96 238 98 l4 -6 l2 6 c4 0 8 4 8 10 V118 M226 104 h-4 M230 100 c2 -2 4 -2 6 0" stroke-width="1.2"/>
   <g stroke-width="1"><path class="leaf" d="M300 60 q3 -3 6 0 q-3 3 -6 0"/><path class="leaf" d="M262 66 q3 -3 6 0 q-3 3 -6 0"/><path class="leaf" d="M284 50 q3 -3 6 0 q-3 3 -6 0"/></g>
   <g fill="#7be79a" stroke="none"><circle class="fly" cx="210" cy="96" r="1.4"/><circle class="fly" cx="318" cy="98" r="1.4"/><circle class="fly" cx="250" cy="92" r="1.2"/></g>
+  <!-- Forked boughs and buttress roots -->
+  <path d="M282 116q3-20-1-30-4-11-22-20m24 26q2-19 18-28m-14 20q3-13 2-25m-9 41q-2 10-16 16m24-14q3 9 18 15" stroke-width="1.35"/>
+  <path d="M245 54q6-10 16-7m37-12q10-2 13 6m-8 24q12-3 13-10m-38 6-7-6m-21 62q-1-7-8-9m9 8q0-9 7-13" opacity=".63" stroke-width="1"/>
 </svg>

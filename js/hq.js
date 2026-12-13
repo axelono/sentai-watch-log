@@ -1,17 +1,34 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { installationsSinceLastVisit, previewId } from './storage.js';
+import { dataFile, installationsSinceLastVisit, previewId } from './storage.js';
 import { labels, keyLabel, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
-import { showScene } from './scenes.js';
+import { SCENES, showScene } from './scenes.js';
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
   showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
+  if (dataFile === 'data/sample.json') {
+    const choice = byId('scene-choice');
+    if (!SCENES.has(active?.id)) choice.add(new Option('Current season', ''));
+    for (const season of seasons.filter(s => SCENES.has(s.id))) {
+      choice.add(new Option(season.short ?? season.title, season.id));
+    }
+    choice.value = SCENES.has(active?.id) ? active.id : '';
+    choice.onchange = () => showScene(byId('scene'), seasons.find(s => s.id === choice.value));
+    byId('scene-control').hidden = false;
+  }
+  const switches = document.querySelectorAll('.rank-switch button');
+  for (const control of switches) control.onclick = () => {
+    for (const button of switches) {
+      button.setAttribute('aria-pressed', String(button === control));
+      byId(button.getAttribute('aria-controls')).hidden = button !== control;
+    }
+  };
   const era = active?.era ?? 'Reiwa';
   document.documentElement.dataset.era = era;
   byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
@@ -36,6 +53,9 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const accent = SentaiHangar.ERAS[era].accent;
   const installed = new Set(completed.filter(s => !pending.includes(s)).map(number));
   const rack = byId('keys');
+  for (const [id, direction] of [['rack-prev', -1], ['rack-next', 1]]) {
+    byId(id).onclick = () => rack.scrollBy({left: direction * rack.clientWidth, behavior: 'instant'});
+  }
   const slotOf = season => rack.children[number(season) - 1];
 
   let lastScene = null;
