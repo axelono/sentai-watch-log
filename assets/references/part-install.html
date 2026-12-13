@@ -99,6 +99,7 @@ async function play(){
       {translate:`0 ${depth}px`},
     ],{duration:340,easing:'ease-out',fill:'forwards'});
     await press.finished;
+    const restoreInsertionMask=turn.maskSeatedKey(slot.top);
     // The key turns; its seal lights, the landing outline appears, the lines charge and the enamel floods out from the seal
     $('state').textContent='Turning…';
     await turn.play({seat:false,onSeal:()=>{$('state').textContent='Seal lit…';job.outline();}});
@@ -109,6 +110,7 @@ async function play(){
     $('state').textContent=`${part} installed`;
     $('lamp').animate([{background:'#8e784c'},{background:'#ffe589',boxShadow:'0 0 14px #ffc65c',offset:.45},{background:'#8fe7b0',boxShadow:'0 0 6px #8fe7b0'}],{duration:420,...o});
     await new Promise(r=>setTimeout(r,380/SPEED));
+    restoreInsertionMask();
     const withdraw=keyNode.animate([{translate:`0 ${depth}px`},{translate:'0 0'}],
       {duration:200,easing:'ease-in',fill:'forwards'});
     await withdraw.finished;

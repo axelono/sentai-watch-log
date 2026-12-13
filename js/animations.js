@@ -33,10 +33,12 @@ async function installKey(turn, job, slot) {
   const press = turn.key.animate([{translate: '0 0'}, {translate: `0 ${depth}px`}],
     {duration: 340, easing: 'ease-out', fill: 'forwards'});
   await press.finished;
+  const restoreInsertionMask = turn.maskSeatedKey(lip.top);
   await turn.play({seat: false, onSeal: () => job.outline()});
   await job.fly(turn.sealPoint(byId('stage')));
   byId('lamp').classList.add('lit');
   byId('lamp').animate([{background: '#ffe589'}, {background: '#8fe7b0'}], 420);
+  restoreInsertionMask();
   await turn.key.animate([{translate: `0 ${depth}px`}, {translate: '0 0'}], 200).finished;
   press.cancel();
   well.style.clipPath = '';

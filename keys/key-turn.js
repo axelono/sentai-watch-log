@@ -134,7 +134,21 @@
       return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
     }
 
-    return { play, finish, sealPoint, key };
+    // Once seated, only the physical key disappears behind the lip. The rotor also
+    // hosts effects that intentionally cross the sides of the well and the bench.
+    function maskSeatedKey(lipTop) {
+      const insertionMask = holder.style.clipPath;
+      const faces = [before, after, rotor.querySelector('.kt-edge')];
+      const bottom = Math.max(0, before.getBoundingClientRect().bottom - lipTop);
+      for (const svg of faces) svg.style.clipPath = `inset(-100vmax -100vmax ${bottom}px)`;
+      holder.style.clipPath = '';
+      return () => {
+        holder.style.clipPath = insertionMask;
+        for (const svg of faces) svg.style.clipPath = '';
+      };
+    }
+
+    return { play, finish, sealPoint, maskSeatedKey, key };
   }
 
   root.SentaiKeyTurn = { mount, themes, load, preload };
