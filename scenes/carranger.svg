@@ -9,6 +9,18 @@
 
     @media (prefers-reduced-motion: reduce) { .scene-carranger * { animation:none !important } }
   </style>
+  <!-- Distant skyline and nearer rooftops -->
+    <defs>
+    <linearGradient id="carranger-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <linearGradient id="carranger-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="carranger-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#carranger-slope-fade)"/></mask>
+    <mask id="carranger-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#carranger-slope-foot)"/></mask>
+  </defs>
+  <g mask="url(#carranger-slope-sides)"><g mask="url(#carranger-slope-base)"><g stroke-width="1">
+    <path d="M146 92l11-6 8 1 13-12 6 2 15-15 8 2 8-8 9 6 6-1 13 10 V121 H146Z" fill="#173d32" stroke="none"/><path d="M146 92l11-6 8 1 13-12 6 2 15-15 8 2 8-8 9 6 6-1 13 10" stroke="#548268"/>
+    <path d="M150 104v-8h11v-9h11v5h7V80l11 4v9h7V79l11 4v10h5 V121 H150Z" fill="#124131" stroke="none"/><path d="M150 104v-8h11v-9h11v5h7V80l11 4v9h7V79l11 4v10h5" stroke="#72aa83"/>
+    <path d="M182 88h5m13-1 5 1m-42 4h6" stroke="#609d76"/>
+  </g></g></g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M214 118 V84 H306 V118 M208 84 L222 74 H298 L312 84"/>
   <path d="M226 118 V94 H294 V118 M226 100 H294 M226 106 H294 M226 112 H294" stroke-width="1"/>

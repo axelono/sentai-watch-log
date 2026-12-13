@@ -10,6 +10,18 @@
 
     @media (prefers-reduced-motion: reduce) { .scene-jetman * { animation:none !important } }
   </style>
+  <!-- Distant skyline and nearer rooftops -->
+    <defs>
+    <linearGradient id="jetman-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <linearGradient id="jetman-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="jetman-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#jetman-slope-fade)"/></mask>
+    <mask id="jetman-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#jetman-slope-foot)"/></mask>
+  </defs>
+  <g mask="url(#jetman-slope-sides)"><g mask="url(#jetman-slope-base)"><g stroke-width="1">
+    <path d="M148 102v-9h8V80h10v5h8V72h10v9h6V66h10v13h10V64h12v13h9v-5h10v12h11v-7h9v14h16v-8h11v12h15 V121 H148Z" fill="#173d32" stroke="none"/><path d="M148 102v-9h8V80h10v5h8V72h10v9h6V66h10v13h10V64h12v13h9v-5h10v12h11v-7h9v14h16v-8h11v12h15" stroke="#548268"/>
+    <path d="M267 111v-7h8V92h11v9h7V86h13v6h5V78h16v12h7v16h11v6h11 V121 H267Z" fill="#124131" stroke="none"/><path d="M267 111v-7h8V92h11v9h7V86h13v6h5V78h16v12h7v16h11v6h11" stroke="#72aa83"/>
+    <path d="M295 91h8m-8 5h8m10-12h10m-10 5h10m-9 5h9" stroke="#609d76"/>
+  </g></g></g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M160 118 V100 H172 V118 M172 118 V86 H186 V118 M186 118 V96 H198 V118 M198 118 V74 H212 V118 M212 118 V92 H226 V118 M226 118 V82 H238 V118 M238 118 V98 H250 V118 M250 118 V88 H262 V118 M262 118 V104 H274 V118" stroke-width="1.2"/>
   <path d="M205 74 V64" stroke-width="1.1"/>

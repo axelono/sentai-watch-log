@@ -12,7 +12,27 @@
 
     @media (prefers-reduced-motion: reduce) { .scene-liveman * { animation:none !important } }
   </style>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <!-- Mountain watershed above the grassland -->
+    <defs>
+    <linearGradient id="liveman-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <linearGradient id="liveman-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="liveman-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#liveman-slope-fade)"/></mask>
+    <mask id="liveman-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#liveman-slope-foot)"/></mask>
+  </defs>
+  <g mask="url(#liveman-slope-sides)"><g mask="url(#liveman-slope-base)"><g>
+    <path d="M148 88l17-6 9-9 9 2 18-17 9 4 14-13 7 7 9 1 20 16 11 2 12 7 V128 H148 Z" fill="#173d32" stroke="none"/>
+    <path d="M148 88l17-6 9-9 9 2 18-17 9 4 14-13 7 7 9 1 20 16 11 2 12 7" stroke="#569274" stroke-width="1.2"/>
+    <path d="M186 77l15-19-4 11 8-5m7-1 12-14-3 12 7-5 12 11" stroke="#45785e" stroke-width="1"/>
+    <path d="M150 101q15-9 28-9l19-12 10 1 12-8 10 1 22 12 V128 H150 Z" fill="#124131" stroke="none"/>
+    <path d="M150 101q15-9 28-9l19-12 10 1 12-8 10 1 22 12" stroke="#79b28a" stroke-width="1.2"/>
+    <path d="M172 97l24-14 11 1m5-1 9-6 8 2" stroke="#5c956f" stroke-width="1"/>
+  </g></g></g>
+  <defs><path id="liveman-ridge-pine" d="M0 1l-4 7 3-1-5 6 4-1-6 7 7-2v4h2v-4l6 1-5-6 4 1-5-6 3 1Z"/></defs>
+  <g fill="#133e31" stroke="#6aa383" stroke-width="1">
+    <use href="#liveman-ridge-pine" transform="translate(162 93) scale(0.52)"/>
+    <use href="#liveman-ridge-pine" transform="translate(171 91) scale(0.39)"/>
+  </g>
+  <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <circle cx="300" cy="28" r="10"/><path d="M300 12 v-4 M316 28 h4 M288 16 l-3 -3 M312 16 l3 -3" stroke-width="1"/>
   <path d="M156 118 C176 100 196 96 214 104 C228 92 248 92 264 106 L276 118"/>
   <g class="grass" stroke-width="1" opacity=".7"><path d="M168 118 l2 -6 M176 118 l-1 -7 M196 118 l2 -6 M240 118 l1 -6 M252 118 l-2 -7"/></g>

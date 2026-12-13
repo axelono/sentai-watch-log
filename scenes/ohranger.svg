@@ -9,6 +9,21 @@
 
     @media (prefers-reduced-motion: reduce) { .scene-ohranger * { animation:none !important } }
   </style>
+  <!-- Wind-carved desert plateaus -->
+    <defs>
+    <linearGradient id="ohranger-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ohranger-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="ohranger-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#ohranger-slope-fade)"/></mask>
+    <mask id="ohranger-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#ohranger-slope-foot)"/></mask>
+  </defs>
+  <g mask="url(#ohranger-slope-sides)"><g mask="url(#ohranger-slope-base)"><g>
+    <path d="M149 88l15-5 7-14 19-1 4 7 10 1 9-13 18-3 7 12 7 2 V128 H149 Z" fill="#173d32" stroke="none"/>
+    <path d="M149 88l15-5 7-14 19-1 4 7 10 1 9-13 18-3 7 12 7 2" stroke="#569274" stroke-width="1.2"/>
+    <path d="M166 84l8-13 13-1m21 9 8-13 14-3m-11 7-4 8" stroke="#45785e" stroke-width="1"/>
+    <path d="M148 103q17-13 44-12t49-10 V128 H148 Z" fill="#124131" stroke="none"/>
+    <path d="M148 103q17-13 44-12t49-10" stroke="#79b28a" stroke-width="1.2"/>
+    <path d="M152 106q20-10 38-10m10 2 18-5" stroke="#5c956f" stroke-width="1"/>
+  </g></g></g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M226 118 L272 52 L318 118 M272 52 L280 118"/>
   <g opacity=".5" stroke-width="1"><path d="M240 98 H304 M250 84 H294 M258 72 H286 M266 62 H278"/></g>

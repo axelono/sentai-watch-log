@@ -11,7 +11,28 @@
     @keyframes dr-pearl { 50% { fill:#7be79a; opacity:.7 } }
     @media (prefers-reduced-motion: reduce) { .scene-dairanger * { animation:none !important } }
   </style>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <!-- Karst spires behind the shrine -->
+    <defs>
+    <linearGradient id="dairanger-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <linearGradient id="dairanger-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="dairanger-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#dairanger-slope-fade)"/></mask>
+    <mask id="dairanger-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#dairanger-slope-foot)"/></mask>
+  </defs>
+  <g mask="url(#dairanger-slope-sides)"><g mask="url(#dairanger-slope-base)"><g>
+    <path d="M145 84l11-7 5-21 4-2 4 5 3 13 6-4 5-29 6-6 5 7 3 19 7 6 6-3 7-17 V128 H145 Z" fill="#173d32" stroke="none"/>
+    <path d="M145 84l11-7 5-21 4-2 4 5 3 13 6-4 5-29 6-6 5 7 3 19 7 6 6-3 7-17" stroke="#569274" stroke-width="1.2"/>
+    <path d="M157 77l6-20-1 12m16 3 9-34-2 20 5-7 3 12" stroke="#45785e" stroke-width="1"/>
+    <path d="M292 92l12-10 7-27 7-4 5 8 4 14 6-3 6-26 5-6 6 9 8 23 V128 H292 Z" fill="#124131" stroke="none"/>
+    <path d="M292 92l12-10 7-27 7-4 5 8 4 14 6-3 6-26 5-6 6 9 8 23" stroke="#79b28a" stroke-width="1.2"/>
+    <path d="M306 79l10-24-3 17 5-6m16 4 10-29-4 23 5-6" stroke="#5c956f" stroke-width="1"/>
+  </g></g></g>
+  <defs><path id="dairanger-ridge-pine" d="M0 1l-4 7 3-1-5 6 4-1-6 7 7-2v4h2v-4l6 1-5-6 4 1-5-6 3 1Z"/></defs>
+  <g fill="#133e31" stroke="#6aa383" stroke-width="1">
+    <use href="#dairanger-ridge-pine" transform="translate(201 91) scale(0.55)"/>
+    <use href="#dairanger-ridge-pine" transform="translate(286 107) scale(0.76)"/>
+    <use href="#dairanger-ridge-pine" transform="translate(336 95) scale(0.5)"/>
+  </g>
+  <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M160 118 L190 66 L206 90 L230 40 L252 80 L270 58 L300 118 M286 118 L314 70 L340 98 L356 86"/>
   <g opacity=".45" stroke-width="1"><path d="M230 40 l-8 18 M190 66 l-6 12 M314 70 l-6 14"/></g>
   <path d="M218 40 H242 M222 40 C224 34 236 34 238 40 M214 36 C222 30 238 30 246 36 M226 33 V28 M220 28 H240 M224 28 C226 22 234 22 236 28 M230 22 V16" stroke-width="1.1"/>

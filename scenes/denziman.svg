@@ -19,6 +19,21 @@
     .scene-denziman.still * { animation:none !important }
     .scene-denziman.still .bolt, .scene-denziman.still .sparks { opacity:1 }
   </style>
+  <!-- Distant harbour headlands -->
+    <defs>
+    <linearGradient id="denziman-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <linearGradient id="denziman-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="denziman-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#denziman-slope-fade)"/></mask>
+    <mask id="denziman-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#denziman-slope-foot)"/></mask>
+  </defs>
+  <g mask="url(#denziman-slope-sides)"><g mask="url(#denziman-slope-base)"><g>
+    <path d="M108 99l19-9 8 1 17-12 8 2 16-15 10 6 9-1 19 13 15-2 16 9 V128 H108 Z" fill="#173d32" stroke="none"/>
+    <path d="M108 99l19-9 8 1 17-12 8 2 16-15 10 6 9-1 19 13 15-2 16 9" stroke="#569274" stroke-width="1.2"/>
+    <path d="M164 87l12-21-3 11 7-4 11 8m8 4 7 1 8 5" stroke="#45785e" stroke-width="1"/>
+    <path d="M169 99q13-6 21-6l9-5 13 2 12 8 10 3 V128 H169 Z" fill="#124131" stroke="none"/>
+    <path d="M169 99q13-6 21-6l9-5 13 2 12 8 10 3" stroke="#79b28a" stroke-width="1.2"/>
+    <path d="M197 95l6-4 7 3" stroke="#5c956f" stroke-width="1"/>
+  </g></g></g>
   <!-- Denziman (premise only): Denzi Land, the island fortress from planet Denzi, waiting off the coast of a modern city,
        its tower catching a bolt. Pure CRT line art: one colour, no fills. -->
   <g opacity=".45" stroke-width="1">
