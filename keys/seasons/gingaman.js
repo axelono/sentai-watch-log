@@ -1246,20 +1246,22 @@
         const h = Math.max(0, gy - c.y), dur = clamp(520 + h * 1.1, 560, 1250);
         r.leaps.push({ c, tP: c.t + 300 + r.j * 240, dur, el: ELEM[c.n][0] === r.i ? ELEM[c.n][1] : null });
       }));
-      // the antler's top: the lion breathes fire at it from its tine
+      // the antler's top: the lion lands on it and roars fire up through the circle there
       const top = circles.find(c => c.n === 4);
-      if (top) fires.push({ t: top.t + 250, c: top, who: byI(0) });
+      if (top) fires.push({ t: top.t + 420, c: top, who: byI(0) });
       // the river: from just after each one's leap into it until the antler, each crosses in its own way
-      runners.forEach(r => { r.rv0 = ms(plan.river[0]) + 650 + r.j * 260; r.rv1 = ms(plan.river[1]) + r.j * 160; });
+      runners.forEach(r => { r.rv0 = ms(plan.river[0]) + 650 + r.j * 260; r.rv1 = Math.max(ms(plan.river[1]) + r.j * 160, r.rv0 + 2000); });
       // up the antler: each climbs to its own perch, hopping from flower to flower once the falcon has drawn it
       const exitAt = ms(plan.mist - 0.025), A = plan.antler.map(ln => ln.pts.map(p => ({ x: p.x - sr.left, y: p.y - sr.top })));
       const beam = q => A[0][Math.round(clamp(q, 0, 1) * (A[0].length - 1))], tine = n => A[1 + n] || A[0];
       const tipT = n => ms(plan.blossomAt(tine(n)[tine(n).length - 1].x + sr.left, tine(n)[tine(n).length - 1].y + sr.top));
+      // the wolf and the wildcat take the low tines, the gorilla the high one, the lion the top of the beam (the
+      // swimmers last out of the water)
       const route = {
-        0: [tipT(0) + 120, [beam(0.18), tine(0)[0], tine(0)[tine(0).length - 1]]],
-        3: [tipT(1) + 120, [beam(0.3), tine(1)[0], tine(1)[tine(1).length - 1]]],
-        4: [tipT(2) + 120, [beam(0.4), beam(0.7), tine(2)[0], tine(2)[tine(2).length - 1]]],
-        2: [ms(plan.ant[1]) + 150 - 4 * 380, [beam(0.3), beam(0.6), beam(0.85), beam(1)]]
+        3: [tipT(0) + 120, [beam(0.18), tine(0)[0], tine(0)[tine(0).length - 1]]],
+        4: [tipT(1) + 120, [beam(0.3), tine(1)[0], tine(1)[tine(1).length - 1]]],
+        2: [tipT(2) + 120, [beam(0.4), beam(0.7), tine(2)[0], tine(2)[tine(2).length - 1]]],
+        0: [ms(plan.ant[1]) + 150 - 4 * 380, [beam(0.3), beam(0.6), beam(0.85), beam(1)]]
       };
       runners.forEach(r => {
         const [t0, pts] = route[r.i];
@@ -1461,7 +1463,7 @@
             }
           }
           // the lion's fire at the antler's top, from its perch
-          while (fires.length && fires[0].t <= t) { const F2 = fires.shift(); if (F2.who) gmElement(group, 'fire', F2.who.rx, F2.who.ry - 60 * F2.who.kb, F2.c.x - F2.who.rx, F2.c.y - F2.who.ry, s, rnd); }
+          while (fires.length && fires[0].t <= t) { const F2 = fires.shift(), wh = F2.who; if (wh) { const hx = wh.rx, hy = wh.ry - 60 * wh.kb, far = Math.hypot(F2.c.x - hx, F2.c.y - hy) > wh.bsz; gmElement(group, 'fire', hx, hy, far ? F2.c.x - hx : plan.sw.x - sr.left - hx, far ? F2.c.y - hy : -wh.bsz * 2, s, rnd); } }
           r.rx = x; r.ry = y;
           r.g.style.transform = TF(x, y, sx, r.lean, sy);
           r.g.style.opacity = String(r.op);
