@@ -5,6 +5,7 @@ header { display:flex; gap:16px; align-items:center; padding-block:17px; backgro
 header span { font:13px/1.3 var(--font-screen); text-align:right; max-width:23ch; color:#d9d2bb }
 .header-side { display:flex; align-items:center; gap:12px }
 #motion-toggle { padding-inline:12px; font-size:13px; white-space:nowrap }
+#motion-toggle[hidden] { display:none } /* .console-btn sets display, which would override [hidden] */
 .header-lines { flex:1; height:10px; border-block:2px solid #4c5149 }
 .brand { white-space:nowrap; font-size:clamp(28px,4.2vw,46px); padding-inline:15px; letter-spacing:.02em }
 .brand::after { display:none }
