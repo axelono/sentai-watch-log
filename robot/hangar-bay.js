@@ -90,8 +90,8 @@
     const e = ERAS[era] || ERAS.Showa;
     const robot = root.SentaiRobot ? root.SentaiRobot.render(installed, Object.assign({ accent: e.accent }, robotOpts || {})) : '';
     const bay = render(era, Object.assign({ label: (robotOpts && robotOpts.label) || `${era} Hangar` }, bayOpts || {}));
-    // the robot svg shares the bay's 400 x 560 box, so it nests directly on top
-    return bay.replace(/<\/svg>$/, robot.replace('<svg ', `<svg x="0" y="0" width="${W}" height="${H}" `) + '</svg>');
+    // the robot svg shares the bay's 400 x 560 box, so it nests directly on top; the bay's title names the scene
+    return bay.replace(/<\/svg>$/, robot.replace('<svg ', `<svg x="0" y="0" width="${W}" height="${H}" aria-hidden="true" `) + '</svg>');
   }
 
   root.SentaiHangar = { render, scene, ERAS };
