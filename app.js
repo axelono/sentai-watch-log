@@ -11,6 +11,7 @@ import { dataFile, previewId, loadWatchLog } from './js/storage.js';
 import { byId } from './js/dom.js';
 import { showHQ } from './js/hq.js';
 import './js/motion.js';
+if (new URLSearchParams(location.search).has('probe')) import('./js/probe.js'); // TEMPORARY lag probe
 
 const note = document.querySelector('header span');
 if (dataFile === 'data/sample.json') {
