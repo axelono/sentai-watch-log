@@ -1536,8 +1536,15 @@
             [L.roar + 1000, { transform: TF(P.x, P.y, kb, lean), easing: 'ease-in-out' }], [tL, { transform: TF(P.x, P.y, kb, 0), easing: 'ease-out' }],
             [tL + 350, { transform: TF(mid[0], mid[1], kb, -lean), easing: 'ease-in' }], [tL + 700, { transform: TF(bx, by, kb, 0) }]]);
           // a pillar of light where it rises out of the ground
-          const pil = around(svgEl('path', { d: gmRect(P.x - bsz * 0.4, P.y - bsz * 2.4, bsz * 0.8, bsz * 2.4), fill: gmLinear(fdefs, [[0, GM_TEAM[i], 0], [0.6, GM_LIGHT[i], 0.45], [1, '#ffffff', 0.75]], 0, 0, 0, 1) }, beasts), P.x, P.y);
+          // three nested tapered beams, so the light has soft sides instead of a hard box
+          const pil = around(svgEl('g', {}, beasts), P.x, P.y);
           beasts.insertBefore(pil, beasts.firstChild);
+          const pH = bsz * 2.6;
+          [[0.55, 0.3], [0.34, 0.45], [0.14, 0.8]].forEach(([hw, op]) => {
+            const wB = bsz * hw, wT = wB * 0.45;
+            svgEl('path', { d: `M${P.x - wB},${P.y} Q${P.x - wB},${P.y + wB * 0.3} ${P.x},${P.y + wB * 0.3} Q${P.x + wB},${P.y + wB * 0.3} ${P.x + wB},${P.y} L${P.x + wT},${P.y - pH} L${P.x - wT},${P.y - pH}Z`,
+              fill: gmLinear(fdefs, [[0, GM_LIGHT[i], 0], [0.55, GM_LIGHT[i], op * 0.6], [1, '#ffffff', op]], 0, 0, 0, 1) }, pil);
+          });
           tl(pil, [[0, { opacity: 0, transform: 'scale(0.4, 0)' }], [tR - 250, { opacity: 0, transform: 'scale(0.4, 0)', easing: 'ease-out' }], [tR, { opacity: 1, transform: 'scale(1, 1)' }], [tR + 500, { opacity: 0.8, transform: 'scale(0.8, 1)' }], [tR + 1100, { opacity: 0, transform: 'scale(0.3, 1.1)' }]]);
           gmSparks(fx, P.x, P.y - bsz * 0.4, 50 * sc, tR, keep, rnd, [GM_TEAM[i], GM_LIGHT[i], '#ffffff'], 10, 2.4 * sc);
           // the leap leaves a streak of its colour
