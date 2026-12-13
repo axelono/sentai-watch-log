@@ -1516,6 +1516,12 @@
         wv.push({ transform: 'rotate(0deg)', offset: o(L.wave + j * 70 + 180 + 10 * 260 + 200) }, { transform: 'rotate(0deg)' });
         keep(cr.arm.animate(wv, { duration: L.end, easing: 'ease-in-out', fill: 'both' }));
       });
+      // the signs and lights where they stand step aside, so the crew have the sidewalk to themselves
+      const cl = cxr - half - 12 * sc, cr2 = cxr + half + 12 * sc;
+      W.lights.concat(W.signs).forEach(s => {
+        if (s.x < cl || s.x > cr2 || s.g.style.display === 'none') return;
+        keep(s.g.animate([{ opacity: 1 }, { opacity: 1, offset: o(L.crew - 200) }, { opacity: 0, offset: o(L.crew + 250) }, { opacity: 0 }], { duration: L.end, easing: 'linear', fill: 'both' }));
+      });
 
       // 18. closing time: the neon sign flips over to Closed and the shutter rolls down over the bay, then the page
       //     fades and the hangar comes back into the bay
