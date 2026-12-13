@@ -27,3 +27,29 @@ header .lamps { margin-left:auto }
   .header-side { flex-basis:100%; justify-content:space-between }
   header span { max-width:none; text-align:left }
 }
+
+header { position:relative; flex-wrap:wrap; gap:0; padding:0 clamp(12px,3vw,36px) 8px;
+  border:2px solid #898899; border-radius:6px 6px 14px 14px;
+  background:linear-gradient(119deg,transparent 0 34%,#ffd149 34% 35%,#f4eddd 35% 36%,#4375c3 36% 37%,transparent 37%) top / 100% 65px no-repeat,
+    linear-gradient(115deg,#dedbd7,#838598 40%,#d3d1d4 80%,#888a9b);
+  box-shadow:inset 0 2px #f4f1ea,0 3px #0d1320 }
+header .brand { display:grid; grid-template-columns:auto auto; column-gap:.25em; row-gap:0; padding:3px 22px 6px 14px;
+  font-size:clamp(30px,4vw,49px); line-height:.94; letter-spacing:-.025em; margin:0; color:#fff6e6 }
+.brand small { grid-column:2; font:700 10px/1.2 var(--font-plate); letter-spacing:.33em }
+.brand::before { grid-row:span 2; width:.65em; height:.65em; transform:none; border:0; margin:0; background:linear-gradient(#fff59b,#ffc02d 53%,#df711d);
+  clip-path:polygon(0 6%,50% 48%,100% 6%,83% 55%,50% 93%,17% 55%) }
+.header-lines { margin:0 3%; height:11px; border-color:#727381; box-shadow:0 1px #f3ede0 }
+header .lamps { display:flex; gap:clamp(6px,1.3vw,16px); margin:4px 0 4px auto; padding:5px 15px;
+  border:3px ridge #aaa8b6; border-radius:5px 5px 14px 5px; background:#101522 }
+header .lamps i { position:relative; width:clamp(18px,3.4vw,37px); height:auto; aspect-ratio:.90; border-radius:46% 46% 39% 39%;
+  border:1px solid color-mix(in srgb,var(--lamp) 65%,white);
+  background:radial-gradient(ellipse at 34% 18%,#fffa,transparent 30%),linear-gradient(155deg,var(--lamp) 32%,color-mix(in srgb,var(--lamp) 55%,black) 76%,var(--lamp));
+  box-shadow:0 0 9px color-mix(in srgb,var(--lamp) 45%,transparent),inset -2px -2px 2px #0005 }
+.lamps i::before,.lamps i::after { content:""; position:absolute; inset:37% 4% 31%; background:#171927;
+  clip-path:polygon(0 4%,35% 25%,65% 25%,100% 4%,84% 80%,55% 100%,43% 100%,16% 80%) }
+.lamps i::after { inset:73% 24% 13%; background:#dfdfe4; clip-path:polygon(0 0,100% 0,76% 100%,24% 100%) }
+.header-side { flex-basis:100%; justify-content:space-between; min-width:0; margin-top:4px; padding:3px 12px;
+  background:linear-gradient(#232938,#131824); border:2px inset #797887; border-radius:5px }
+.header-side span { max-width:none; text-align:left }
+#motion-toggle { min-height:32px; padding:2px 9px; color:#ffe89c }
+@media(max-width:440px){header .lamps { padding:4px 8px; gap:5px } header .brand {padding:4px 12px} .header-side {padding-inline:7px}}

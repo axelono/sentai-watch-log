@@ -286,6 +286,9 @@ Axel found the page "a bit dry" and chose a mix of three directions: closer to t
 - **Season details:** dark readout with chips (`.chip[data-kind]`), an episode bar, the robot part, and `.console-btn` buttons (the install button in red enamel).
 - **Motion:** only ambient effects (lamp chase, screen power-on and scan, the in-progress slot's glow, bench lamp breathing, roll-call count-up, panel fade-in), all inside `prefers-reduced-motion: no-preference` in `css/motion.css`. The screen power-on is a smooth brightness warm-up that never hides or flashes the text. The header's **Pause motion** / **Play motion** button (`js/motion.js`, shown only when reduced motion is off, saved in `localStorage`) stops the looping effects (lamp chase, scan sweep, slot glow, lamp breathing). Never transform or filter `body`, `.hero`, the Hangar `figure` or `#stage`: the install animations measure those boxes and use fixed layers on `body`.
 
+### Command desk prototype
+The roll-call, hangar, rack and ranking readouts share silver fascias, red enamel nameplates and a five-helmet lamp bank. The Roll-Call CRT carries a phosphor illustration for the active season. The sample desk’s “Preview scenery” selector cycles through all nineteen drawings from Denziman to Gingaman without changing watch progress. The gallery uses the same drawings. Each scene shows its still composition during an install, with Pause motion, or under reduced motion. Browsing the rack leaves the active season on the CRT. The workbench uses the existing key and robot vectors; the stage and its ancestors stay free of transforms and clipping masks.
+
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.

@@ -19,4 +19,7 @@
   <path d="M196 118 V104 H252 V118 M188 104 C202 100 210 94 224 90 C238 94 246 100 260 104 Z M218 118 V108 H230 V118 M184 104 l-6 -3 M264 104 l6 -3"/>
   <ellipse class="aura" cx="224" cy="102" rx="34" ry="12" stroke-width="1"/>
   <g class="mist" stroke-width="1" opacity=".5" stroke-dasharray="14 5 4 5"><path d="M180 74 H290 M240 92 H350"/></g>
+  <!-- Waterfall ledges and dojo screens -->
+  <path d="M295 41l-8 10 4 11-9 9 3 9m44-40 10 3-5 12 9 5-5 14 11 6m-151 28h15v9h-15zm36 0h14v9h-14z" stroke-width="1.35"/>
+  <path d="M203 109v7m5-7v7m30-7v7m5-7v7m-43-5h11m24 0h10m42-52 8-4m41 12 9 3m-46 51q15 4 29 0" opacity=".63" stroke-width="1"/>
 </svg>

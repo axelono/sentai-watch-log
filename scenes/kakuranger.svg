@@ -19,4 +19,7 @@
   <g class="lamp" stroke-width="1.6" stroke-dasharray="1.5 4"><path d="M254 68 H272 M258 53 H268"/></g>
   <g stroke-width="1.1"><path d="M290 118 V110 M286 110 L296 104 L306 110 M306 118 V110 M312 118 V112 M308 112 L318 106 L328 112 M328 118 V112 M334 118 V110 M330 110 L340 104 L350 110 M350 118 V110"/>
     <path d="M288 113 H304 M310 115 H326 M332 113 H348" stroke-dasharray="2 2" opacity=".6"/></g>
+  <!-- Castle stonework and moon relief -->
+  <path d="M247 73h30l5 8h-39zm-4 8-4 5h47l-4-5m-31-15v4m6-4v4m8-4v4m7-4v4" stroke-width="1.35"/>
+  <path d="M249 77h27m-20-4-2 4m12 0 2 4m5 1 2 3m-25-4-2 4m64-65q-5 9 1 17m9-18 4 2m-7 8 4 1" opacity=".63" stroke-width="1"/>
 </svg>

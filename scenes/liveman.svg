@@ -21,4 +21,7 @@
     <path d="M290 127 C296 125 302 129 308 127 S320 125 326 127 S338 129 352 127"/></g>
   <path class="dolphin" d="M318 118 C322 106 338 104 344 114 l4 -2 l-2 5 M330 108 l2 -5" stroke-width="1.3"/>
   <path class="falcon" d="M246 40 l-12 -6 l6 6 l-6 6 l12 -6 l6 -2 z M252 38 l4 -1" stroke-width="1.3"/>
+  <!-- Coastal bluff and grass -->
+  <path d="M157 115q15-16 28-14l-4 7 9 1-6 8m64-12q12 4 18 13l13 2m-86-6q0-10-7-13m7 13q4-11 8-12" stroke-width="1.35"/>
+  <path d="M165 112l9-6m-1 10 7-5m75-1 7 5m17 8q11-3 19-1m13 1 7-1m-138-26q8-5 15-5" opacity=".63" stroke-width="1"/>
 </svg>

@@ -22,4 +22,7 @@
   <path d="M236 118 C250 106 268 102 290 104 S320 110 330 118"/>
   <path d="M262 104 V96 M258 100 l4 -4 l4 4 M290 104 V92 M285 97 l5 -5 l5 5 M312 106 V98 M308 102 l4 -4 l4 4" stroke-width="1.1"/>
   <g fill="#7be79a" stroke="none"><circle class="p" cx="270" cy="66" r="1.5"/><circle class="p" cx="292" cy="70" r="1.4"/><circle class="p" cx="308" cy="64" r="1.6"/><circle class="p" cx="280" cy="74" r="1.2"/></g>
+  <!-- Planet terminator and new shoots -->
+  <path d="M281 21q-16 21 3 39m-11 47q0-8-8-10 0 7 8 10zm1-1q0-11 9-15 1 9-9 15zm25 3q2-7 10-9-2 7-10 9z" stroke-width="1.35"/>
+  <path d="M297 23q7 2 10 8m-17 21q5-2 11-1m-55 62 12-3 8 1m17 3 8-3 9 1m-126 7 9-3" opacity=".63" stroke-width="1"/>
 </svg>

@@ -7,6 +7,7 @@ export const SCENES = new Set([
 
 export async function showScene(box, season) {
   const id = season && SCENES.has(season.id) ? season.id : null;
+  box.dataset.season = id ?? '';
   box.hidden = true;
   box.replaceChildren();
   if (!id) return;
@@ -15,9 +16,11 @@ export async function showScene(box, season) {
     if (!response.ok) return;
     const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
     const svg = doc.documentElement;
-    if (svg.nodeName !== 'svg') return;
+    if (svg.nodeName !== 'svg' || box.dataset.season !== id) return;
+    // In the desk the scene has its own space beside the name. Crop the blank title margin.
+    svg.setAttribute('viewBox', id === 'denziman' ? '88 0 272 128' : '144 0 216 128');
     svg.setAttribute('aria-hidden', 'true');
-    box.append(document.importNode(svg, true));
+    box.replaceChildren(document.importNode(svg, true));
     box.hidden = false;
   } catch { /* no scene is fine */ }
 }

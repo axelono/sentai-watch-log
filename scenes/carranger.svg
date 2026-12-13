@@ -18,4 +18,7 @@
   <path d="M170 118 v-6 h6 l4 -6 h16 l4 6 h6 v6 M176 118 a3 3 0 0 0 6 0 M192 118 a3 3 0 0 0 6 0" stroke-width="1.1"/>
   <g stroke-width="1.1"><path class="star" d="M236 30 h4 m-2 -2 v4"/><path class="star" d="M270 20 h4 m-2 -2 v4"/><path class="star" d="M300 36 h4 m-2 -2 v4"/>
     <path class="star" d="M336 18 h4 m-2 -2 v4"/><path class="star" d="M196 44 h4 m-2 -2 v4"/><path class="star" d="M344 48 h4 m-2 -2 v4"/></g>
+  <!-- Garage fascia and tyre rack -->
+  <path d="M232 77h45l5 4h-54zm-21 37q5-2 11 0v4q-5 2-11 0zm0-4q5-2 11 0v4m-11-8q5-2 11 0v4" stroke-width="1.35"/>
+  <path d="M236 78l-2 2m9-2-2 2m9-2-2 2m9-2-2 2m9-2-2 2m9-2-2 2m-40 8h17m30 0h15m-36 28h8" opacity=".63" stroke-width="1"/>
 </svg>

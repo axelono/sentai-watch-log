@@ -40,3 +40,13 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
   #hq:has(#keys[inert]) #robot > svg { height:clamp(120px,42vh,220px) }
   #hq:has(#keys[inert]) .lower:has(#keys) > h2 { display:none }
 }
+
+.bench { border-color:#a1a0ad; background:linear-gradient(140deg,#243638,#112629 80%); color:#e7f0e9 }
+.bench strong { align-self:start; font:italic 800 17px var(--font-plate); letter-spacing:.055em }
+#installed { background:#17202c; border-color:#9d97a4; color:#ffe5a2 }
+@media(min-width:741px){
+  .stage {grid-template-columns:minmax(0,1.8fr) minmax(185px,1fr)}
+  .bench {display:flex; flex-direction:column; justify-content:center; gap:12px; padding:20px}
+  .station {align-items:flex-end; gap:22px}
+  #robot > svg {height:clamp(255px,34vh,350px)}
+}
