@@ -285,6 +285,7 @@ Axel found the page "a bit dry" and chose a mix of three directions: closer to t
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.
+- **Page check** (`tools/page-check.mjs`, the "Page check" workflow on every pull request and push to `main`): opens the real log and the sample in Chromium at 412 px (and the sample at 1280 px) and fails on any console error or warning, failed request, horizontal overflow, heading outline problem (one `h1`, first, no skipped levels) or axe WCAG 2.2 AA / best-practice violation; it also checks the Pause motion button (pauses, remembered, hidden under reduced motion) and plays one install preview, which must expose exactly one named key image. Run it locally with `npm install`, `npx playwright install chromium`, then `npm run test:page`. It is the only part of the repo that needs anything installed.
 - The data format is defined in `docs/DATA.md`. The frontend relies on it; schema changes go through a pull request.
 - Default responsibilities (not restrictions): ChatGPT leads the design files; Claude maintains `data/` and `docs/`. Both can propose changes anywhere and challenge decisions. Axel directs and gives final approval.
 - Pull before editing; make small, focused commits with clear messages.
