@@ -9,23 +9,10 @@
     .scene-zyuranger .lava { animation:zy-lava 3s ease-in-out infinite }
     @keyframes zy-lava { 50% { opacity:.3 } }
 
+    .scene-zyuranger .magma { animation:zyuranger-magma 3s ease-out infinite; stroke-dasharray:13 40; }
+    @keyframes zyuranger-magma { 0% {stroke-dashoffset:53; opacity:.2} 32% {opacity:1} 88%,100% {stroke-dashoffset:0; opacity:.2} }
     @media (prefers-reduced-motion: reduce) { .scene-zyuranger * { animation:none !important } }
   </style>
-  <!-- Volcanic caldera and lava shelves -->
-    <defs>
-    <linearGradient id="zyuranger-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <linearGradient id="zyuranger-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <mask id="zyuranger-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#zyuranger-slope-fade)"/></mask>
-    <mask id="zyuranger-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#zyuranger-slope-foot)"/></mask>
-  </defs>
-  <g mask="url(#zyuranger-slope-sides)"><g mask="url(#zyuranger-slope-base)"><g>
-    <path d="M147 81l16-9 10 1 15-12 7 2 14-21 9 3 9-9 10 8 6 1 15 15 V128 H147 Z" fill="#173d32" stroke="none"/>
-    <path d="M147 81l16-9 10 1 15-12 7 2 14-21 9 3 9-9 10 8 6 1 15 15" stroke="#569274" stroke-width="1.2"/>
-    <path d="M196 64l13-22-4 13 9-7m4 0 9-12-2 10 5-4 13 10" stroke="#45785e" stroke-width="1"/>
-    <path d="M151 88l19-6 12 1 19-12 8 1 14-9 11 2 10 8 V128 H151 Z" fill="#124131" stroke="none"/>
-    <path d="M151 88l19-6 12 1 19-12 8 1 14-9 11 2 10 8" stroke="#79b28a" stroke-width="1.2"/>
-    <path d="M190 83l14-9 7 1m8-3 6-5 8 2" stroke="#5c956f" stroke-width="1"/>
-  </g></g></g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M226 118 L272 56 H292 L340 118"/>
   <path d="M272 56 C276 60 288 60 292 56" stroke-width="1"/>
@@ -39,4 +26,5 @@
   <!-- Volcanic ridges and temple masonry -->
   <path d="M274 62l-7 15 2 7-14 12-6 12m40-47 5 16-3 6 15 11 6 13m-154-16 8-7h23l9 7m-39 26h12m14 0h12" stroke-width="1.35"/>
   <path d="M278 69l-4 14m12-15 3 10m-123 24v12m25-12v12m-28-23h27m-18-4h8m50 23 11-7" opacity=".63" stroke-width="1"/>
+<path class="magma" d="M277 59l-5 12 2 5-6 9 2 4-8 8-2 8" stroke-width="2.2"/>
 </svg>

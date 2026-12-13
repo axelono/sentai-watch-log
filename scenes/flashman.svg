@@ -9,23 +9,10 @@
     @keyframes fm-met { 0%,70% { opacity:0; transform:translate(0,0) } 75% { opacity:1 } 90%,100% { opacity:0; transform:translate(-30px,15px) } }
     @keyframes fm-nova { 0%,100% { transform:scale(.6); opacity:.4 } 45% { transform:scale(1.15); opacity:1 } }
 
+    .scene-flashman .ring-glint { animation:flashman-ring-glint 6s ease-in-out infinite; stroke-dasharray:10 58; }
+    @keyframes flashman-ring-glint { 0%,100% {stroke-dashoffset:0; opacity:.35} 50% {stroke-dashoffset:-44; opacity:1} }
     @media (prefers-reduced-motion: reduce) { .scene-flashman * { animation:none !important } }
   </style>
-  <!-- Eroded mesas under the ringed planet -->
-    <defs>
-    <linearGradient id="flashman-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <linearGradient id="flashman-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <mask id="flashman-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#flashman-slope-fade)"/></mask>
-    <mask id="flashman-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#flashman-slope-foot)"/></mask>
-  </defs>
-  <g mask="url(#flashman-slope-sides)"><g mask="url(#flashman-slope-base)"><g>
-    <path d="M147 96l20-6 9-14 18-2 5 12 12 1 7-5 7-14 19-1 6 12 19 6 V128 H147 Z" fill="#173d32" stroke="none"/>
-    <path d="M147 96l20-6 9-14 18-2 5 12 12 1 7-5 7-14 19-1 6 12 19 6" stroke="#569274" stroke-width="1.2"/>
-    <path d="M174 88l6-10 13-1m28 9 8-15 13-1m-8 4-5 8m16-6 3 5" stroke="#45785e" stroke-width="1"/>
-    <path d="M150 107l19-6 8-8 15-1 7 6 8 1 13-5 V128 H150 Z" fill="#124131" stroke="none"/>
-    <path d="M150 107l19-6 8-8 15-1 7 6 8 1 13-5" stroke="#79b28a" stroke-width="1.2"/>
-    <path d="M167 105l12-8 11-2" stroke="#5c956f" stroke-width="1"/>
-  </g></g></g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M150 118 L178 104 L196 110 L222 94 L244 108 L262 100 L290 112 L318 98 L340 108 L356 104"/>
   <g opacity=".5" stroke-width="1"><path d="M222 94 l-6 10 M262 100 l-4 8 M318 98 l-6 10"/></g>
@@ -40,4 +27,5 @@
   <!-- Crater rims and planetary bands -->
   <path d="M163 116q10-7 26-4 10 2 5 5-11 5-26 2m104-4q9-8 25-4 4 2 0 4-11 4-23 2m19-68q-8 13 2 26" stroke-width="1.35"/>
   <path d="M166 116q10 2 21-1m90-1 12-1m-73-12 7-4 8 5m84-1 6 3 6-1m-26-51 6 4" opacity=".63" stroke-width="1"/>
+<g transform="rotate(-18 300 62)"><path class="ring-glint" d="M270 62c0 9 60 9 60 0" stroke-width="2.6"/></g>
 </svg>

@@ -15,7 +15,7 @@
     <g id="kk-pine" stroke="#8add9f" stroke-linejoin="round"><path d="M0 0v29m0-28-6 9 6-2 7 3-6-10m-2 8-10 10 11-4 10 3-9-9m-2 7-13 10 13-4 13 3-12-9" fill="#174838"/></g>
   </defs>
   <circle cx="299" cy="32" r="23" fill="url(#kk-phosphor)" stroke="#96f2ad"/>
-  <path class="cloud" d="M255 35q11-4 19-2t14-2h20m-33 9h17" stroke="#79ba91" opacity=".7"/>
+  <path class="cloud" d="M245 35q9-1 13-4 3-5 10-4 5-8 13-4 4 1 7 6 10-2 15 3l12 1q-9 4-22 3l-15 2-18-2z" stroke="#79ba91" opacity=".7"/>
   <g stroke="#5fab88" stroke-linejoin="round">
     <path d="m4 109 47-29 17 4 45-28 14 4 47-45 19 15 12 2 37 34 27-13 12 6 14-10 63 46 33 9"/>
     <path d="m43 104 70-48-20 31 21-13m11-13 49-46-12 29-20 13m32-42 8 25 12 4 27 25m-42-39 13 6m85 26 17-12-6 14 31 19m-204 21 35-28 14 2 22-21 20 11 12-3 32 27"/>

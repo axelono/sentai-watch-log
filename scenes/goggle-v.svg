@@ -14,23 +14,10 @@
     .scene-goggle-v .gem { animation:gv-gem 5s ease-in-out infinite }
     @keyframes gv-gem { 0%,70%,100% { opacity:.3 } 80% { opacity:1 } }
 
+    .scene-goggle-v .silk { animation:goggle-v-silk 3s ease-in-out infinite;  }
+    @keyframes goggle-v-silk { 0%,100% {d:path("M296 45Q306 29 317 45T340 41Q347 33 352 46")} 50% {d:path("M296 45Q307 62 318 44T340 46Q347 55 352 39")} }
     @media (prefers-reduced-motion: reduce) { .scene-goggle-v * { animation:none !important } }
   </style>
-  <!-- Valley beyond the stadium -->
-    <defs>
-    <linearGradient id="goggle-v-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <linearGradient id="goggle-v-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <mask id="goggle-v-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#goggle-v-slope-fade)"/></mask>
-    <mask id="goggle-v-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#goggle-v-slope-foot)"/></mask>
-  </defs>
-  <g mask="url(#goggle-v-slope-sides)"><g mask="url(#goggle-v-slope-base)"><g>
-    <path d="M150 86l22-10 9 2 21-16 10 3 21-20 8 9 9 1 20 18 13 4 V128 H150 Z" fill="#173d32" stroke="none"/>
-    <path d="M150 86l22-10 9 2 21-16 10 3 21-20 8 9 9 1 20 18 13 4" stroke="#569274" stroke-width="1.2"/>
-    <path d="M190 78l12-16-3 10 9-3m12-8 13-16-5 15 8-5 15 12" stroke="#45785e" stroke-width="1"/>
-    <path d="M153 96l21-8 11 1 17-8 14-1 15 5 21 4 V128 H153 Z" fill="#124131" stroke="none"/>
-    <path d="M153 96l21-8 11 1 17-8 14-1 15 5 21 4" stroke="#79b28a" stroke-width="1.2"/>
-    <path d="M183 93l17-8 10-1m11 2 9 3" stroke="#5c956f" stroke-width="1"/>
-  </g></g></g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <g opacity=".6" stroke-width="1.1">
     <path d="M236 118 V82 M246 118 V82 M232 82 H250 M233 78 H249 M300 118 V96 M310 118 V90 M306 90 H318 L314 86"/>
@@ -51,4 +38,5 @@
   <!-- Stadium floodlights -->
   <path d="M167 113V82l8-3v8l-12 4v-8zm105 27V80l10-3v8l-13 4v-8z" stroke-width="1.35"/>
   <path d="M166 86l7-2m99 0 8-3m-108 28 11-4m4-2q32-11 65 0m-48 14v-5h7v5m21 0v-5h7v5" opacity=".63" stroke-width="1"/>
+<path class="silk" d="M296 45Q306 29 317 45T340 41Q347 33 352 46" opacity=".75" stroke-width="2"/>
 </svg>

@@ -1,39 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="scene-gingaman" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
   <style>
     /* Gingaman: the hidden forest, with a giant tree and a star beast resting by it. Leaves fall and fireflies drift. */
-    .scene-gingaman .leaf { animation:gg-leaf 7s linear infinite }
+    .scene-gingaman .leaf { transform-box:fill-box; transform-origin:center; animation:gg-leaf 7s linear infinite }
     .scene-gingaman .leaf:nth-child(2) { animation-delay:-2.3s } .scene-gingaman .leaf:nth-child(3) { animation-delay:-4.6s }
-    @keyframes gg-leaf { 0% { transform:translate(0,0) rotate(0); opacity:0 } 10% { opacity:.9 } 100% { transform:translate(-18px,56px) rotate(160deg); opacity:0 } }
+    @keyframes gg-leaf { 0% { transform:translate(0,0) rotate(0); opacity:0 } 14% { opacity:.9 } 36% {transform:translate(-10px,17px) rotate(52deg)} 65% {transform:translate(1px,34px) rotate(-27deg)} 100% { transform:translate(-18px,56px) rotate(160deg); opacity:0 } }
     .scene-gingaman .fly { animation:gg-fly 5s ease-in-out infinite }
     .scene-gingaman .fly:nth-child(2) { animation-delay:-1.7s } .scene-gingaman .fly:nth-child(3) { animation-delay:-3.4s }
     @keyframes gg-fly { 0%,100% { transform:translate(0,0); opacity:.2 } 50% { transform:translate(6px,-8px); opacity:1 } }
 
     @media (prefers-reduced-motion: reduce) { .scene-gingaman * { animation:none !important } }
   </style>
-  <!-- Wooded slopes beyond the ancient tree -->
-    <defs>
-    <linearGradient id="gingaman-slope-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".14" stop-color="white"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <linearGradient id="gingaman-slope-foot" x2="0" y2="1"><stop offset=".54" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <mask id="gingaman-slope-sides" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#gingaman-slope-fade)"/></mask>
-    <mask id="gingaman-slope-base" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#gingaman-slope-foot)"/></mask>
-  </defs>
-  <g mask="url(#gingaman-slope-sides)"><g mask="url(#gingaman-slope-base)"><g>
-    <path d="M145 83q15-5 25-16l9 2 19-15 8 1 14-11 10 5 11 2 V128 H145 Z" fill="#173d32" stroke="none"/>
-    <path d="M145 83q15-5 25-16l9 2 19-15 8 1 14-11 10 5 11 2" stroke="#569274" stroke-width="1.2"/>
-    <path d="M172 74l8-4 18-16-5 10 9-5m8-4 10-11-3 8 8-3" stroke="#45785e" stroke-width="1"/>
-    <path d="M147 101q16-11 28-10l10-6 6 1 14-9 10 2 16 8 V128 H147 Z" fill="#124131" stroke="none"/>
-    <path d="M147 101q16-11 28-10l10-6 6 1 14-9 10 2 16 8" stroke="#79b28a" stroke-width="1.2"/>
-    <path d="M162 98l13-4m9-5 7-1 13-8" stroke="#5c956f" stroke-width="1"/>
-  </g></g></g>
-  <defs><path id="gingaman-ridge-pine" d="M0 1l-4 7 3-1-5 6 4-1-6 7 7-2v4h2v-4l6 1-5-6 4 1-5-6 3 1Z"/></defs>
-  <g fill="#133e31" stroke="#6aa383" stroke-width="1">
-    <use href="#gingaman-ridge-pine" transform="translate(160 83) scale(1.14)"/>
-    <use href="#gingaman-ridge-pine" transform="translate(173 86) scale(0.75)"/>
-    <use href="#gingaman-ridge-pine" transform="translate(190 74) scale(0.93)"/>
-    <use href="#gingaman-ridge-pine" transform="translate(200 80) scale(0.57)"/>
-    <use href="#gingaman-ridge-pine" transform="translate(344 88) scale(0.82)"/>
-  </g>
-  <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M276 118 C278 100 278 88 274 74 M292 118 C290 100 290 88 294 74 M268 118 l8 -6 M300 118 l-8 -6"/>
   <path d="M246 74 C232 70 230 50 246 46 C246 30 266 22 278 30 C288 18 312 22 314 38 C330 40 334 60 318 70 C312 80 290 80 284 74 C276 80 254 82 246 74 Z"/>
   <g opacity=".5" stroke-width="1"><path d="M260 58 c6 -4 10 0 14 -4 M290 50 c6 2 10 -2 14 2 M270 40 c4 2 8 0 10 -2"/></g>
