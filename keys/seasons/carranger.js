@@ -525,6 +525,7 @@
     const neon = around(svgEl('g', {}, garage), nx, ny), neonOn = svgEl('g', { opacity: 0 }, neon), neonOff = svgEl('g', { opacity: 0 }, neon);
     svgEl('path', { d: crRound(nx - nw / 2, ny - nh / 2, nw, nh, nh * 0.25), fill: '#201a26', stroke: '#0e0b12', 'stroke-width': 2 }, neon);
     const neonDark = crText(neon, nx, ny, nh * 0.56, 'OPEN', '#5a3a4a');
+    neon.appendChild(neonOn); neon.appendChild(neonOff);
     svgEl('circle', { cx: px(nx), cy: px(ny), r: px(nw * 0.95), fill: crGlow(defs, CR_NEON, [[0, 0.55], [0.5, 0.18], [1, 0]]) }, neonOn);
     crText(neonOn, nx, ny, nh * 0.56, 'OPEN', '#ffd6ea', { stroke: CR_NEON, 'stroke-width': px(1.6 * sc), 'paint-order': 'stroke' });
     svgEl('circle', { cx: px(nx), cy: px(ny), r: px(nw * 0.95), fill: crGlow(defs, '#ff3b30', [[0, 0.45], [0.5, 0.15], [1, 0]]) }, neonOff);
@@ -557,6 +558,10 @@
     const BUS_F = 0.42, busG = pin(svgEl('g', {}, street)), busFace = dir < 0 ? 1 : -1;
     crBus(busG, carS * 0.9);
     busG.style.transform = TF(X(BUS_F), yU, busFace, 0, 1);
+    // where the bus's stop would be in front of the opening, it isn't parked there: it comes the other way down the
+    // street during the flight, off the page until then
+    const busAway = clear(X(BUS_F)), busOffX = (dir > 0 ? vw + m : -m) + dir * 110 * carS;
+    if (busAway) busG.style.transform = TF(busOffX, yU, -busFace, 0, 1);
     const cones = [0, 1, 2, 3].map(k => {
       const g = pin(crCone(street, clamp(carS * 1.05, 0.35, 1)));
       const f = CONE0 + k * CONE_STEP, y = yL + A * 0.95 * (k % 2 ? -1 : 1);
@@ -595,7 +600,7 @@
     const lane = f => [X(f), yL + slalom(f)];
     const W = {
       world, R, rw, rh, Gs, Gf, covered, roadTop, band, yU, yL, gap, carS, se, sa, dir, X, spanLen, slalom, lane, sc,
-      towns, O, fx0, fx1, ft, top, neon, neonOn, neonOff, neonDark, lift, hooks, tools, toolS, lights, signs, busG, busFace, cones, cat, catG,
+      towns, O, fx0, fx1, ft, top, neon, neonOn, neonOff, neonDark, lift, hooks, tools, toolS, lights, signs, busG, busFace, busAway, busOffX, cones, cat, catG,
       scorch, rods, stripeG, flyG, extra, garage, kerbY, BUS_F, CAT_F, CONE0, CONE_STEP, CATCH_F, signS,
       stripeD: null,
       // the state the click leaves: the sign lit, the town's windows lit, the tools hung, the gang parked on their
@@ -817,7 +822,9 @@
         // 8. the spray job: a spray gun paints a red racing stripe with white pinstripes right across the page, from
         //    the far side to the key's socket, in a mist of red
         const far = kx < vw / 2 ? vw + pg.m : -pg.m, y0 = clamp(W.top - vh * 0.06, vh * 0.08, ky);
-        const P0 = [far, y0], P1 = [far + (kx - far) * 0.45, y0 - vh * 0.03], P2 = [kx + (far - kx) * 0.22, ky - (ky - y0) * 0.15], P3 = [kx, ky];
+        // over the garage's roof, in the sky, and down past its wall to the key
+        const gx = far > kx ? clamp(W.fx0 - 40 * sc, kx, far) : clamp(W.fx1 + 40 * sc, far, kx);
+        const P0 = [far, y0], P1 = [far + (kx - far) * 0.45, y0 - vh * 0.03], P2 = [gx, y0 - vh * 0.01], P3 = [kx, ky];
         const bez = u => { const v = 1 - u; return [0, 1].map(k => v * v * v * P0[k] + 3 * v * v * u * P1[k] + 3 * v * u * u * P2[k] + u * u * u * P3[k]); };
         const sd = `M${px(P0[0])} ${px(P0[1])} C${px(P1[0])} ${px(P1[1])} ${px(P2[0])} ${px(P2[1])} ${px(P3[0])} ${px(P3[1])}`;
         W.stripeD = sd;
@@ -1141,7 +1148,7 @@
             p.pan.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 260, delay: tt, easing: 'ease-in', fill: 'forwards' });
             p.shade.animate([{ opacity: 0 }, { opacity: 0.45 }], { duration: 260, delay: tt, easing: 'ease-in', fill: 'forwards' });
           });
-          dotG.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 200, fill: 'forwards' });
+          dotG.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: 0, fill: 'forwards' });
         }
         // the street run: the speed streak behind the helmet
         const st0 = plan.st[0];
@@ -1182,11 +1189,19 @@
           }
         });
         // the bus pulls out into the lane once the hot rods are past, honks as the helmet hops it, and pulls back in
-        if (f >= busOut && !done.has('busOut') && busOut < fBus - 250 / duration) {
+        if (f >= busOut - (W.busAway ? 1300 / duration : 0) && !done.has('busOut') && busOut < fBus - 250 / duration) {
           done.add('busOut');
           const x = W.X(W.BUS_F), a = TF(x, W.yU, W.busFace, 0, 1), b = TF(x, W.yL, W.busFace, 0, 1);
-          W.busG.animate([{ transform: a }, { transform: TF(x, (W.yU + W.yL) / 2, W.busFace, W.busFace * -3, 1), offset: 0.5 }, { transform: b }], { duration: 520, easing: 'ease-in-out', fill: 'forwards' });
-          W.busG.animate([{ transform: b }, { transform: a }], { duration: 700, delay: ms(fBus - busOut) + 500, easing: 'ease-in-out', fill: 'forwards' });
+          if (W.busAway) {
+            // the bus comes the other way, swerves across into the helmet's lane in front of it and carries on past
+            // the garage and off the page once the helmet has hopped it
+            const fc = -W.busFace, a2 = TF(x, W.yU, fc, 0, 1), b2 = TF(x, W.yL, fc, 0, 1), xe = (W.dir > 0 ? -fly.pg.m : vw + fly.pg.m) - W.dir * 110 * W.carS;
+            W.busG.animate([{ transform: TF(W.busOffX, W.yU, fc, 0, 1) }, { transform: a2, offset: 0.7 }, { transform: TF(x, (W.yU + W.yL) / 2, fc, fc * 3, 1), offset: 0.85 }, { transform: b2 }], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
+            W.busG.animate([{ transform: b2 }, { transform: TF(xe, W.yL, fc, 0, 1) }], { duration: 1400, delay: 1300 + ms(fBus - busOut) + 450, easing: 'ease-in', fill: 'forwards' });
+          } else {
+            W.busG.animate([{ transform: a }, { transform: TF(x, (W.yU + W.yL) / 2, W.busFace, W.busFace * -3, 1), offset: 0.5 }, { transform: b }], { duration: 520, easing: 'ease-in-out', fill: 'forwards' });
+            W.busG.animate([{ transform: b }, { transform: a }], { duration: 700, delay: ms(fBus - busOut) + 500, easing: 'ease-in-out', fill: 'forwards' });
+          }
         }
         if (f >= fBus - 0.006 && !done.has('busHonk')) {
           done.add('busHonk');
