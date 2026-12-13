@@ -5,32 +5,21 @@ import { dataFile, installationsSinceLastVisit, previewId } from './storage.js';
 import { labels, keyLabel, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
+import { SCENES, showScene } from './scenes.js';
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
   showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
-  const art = byId('roll-scene');
-  const sceneIds = ['denziman', 'sunvulcan', 'kakuranger'];
-  function showScenery(id) {
-    if (sceneIds.includes(id)) {
-      art.querySelector('image').setAttribute('href', 'assets/roll-call/' + id + '.svg');
-      art.dataset.season = id;
-    } else {
-      delete art.dataset.season;
-      art.querySelector('image').removeAttribute('href');
-    }
-  }
-  showScenery(active?.id);
   if (dataFile === 'data/sample.json') {
     const choice = byId('scene-choice');
-    if (!sceneIds.includes(active?.id)) choice.add(new Option('Current season', ''));
-    for (const season of seasons.filter(s => sceneIds.includes(s.id))) {
+    if (!SCENES.has(active?.id)) choice.add(new Option('Current season', ''));
+    for (const season of seasons.filter(s => SCENES.has(s.id))) {
       choice.add(new Option(season.short ?? season.title, season.id));
     }
-    choice.value = art.dataset.season ?? '';
-    choice.onchange = () => showScenery(choice.value);
+    choice.value = SCENES.has(active?.id) ? active.id : '';
+    choice.onchange = () => showScene(byId('scene'), seasons.find(s => s.id === choice.value));
     byId('scene-control').hidden = false;
   }
   const switches = document.querySelectorAll('.rank-switch button');
@@ -45,6 +34,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
   byId('active').textContent = active?.short ?? active?.title ?? 'Watch-through complete';
   byId('active').title = active?.title ?? '';
+  showScene(byId('scene'), active);
   if (active) {
     showProgress('episodes', active);
     showProgress('assembly', active);

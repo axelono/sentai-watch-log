@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-fiveman" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Fiveman: the chalkboard lesson. A board in its frame with a circle, a triangle and a parabola worked out in chalk, and an invader ship sketched in the corner. The chalk writes itself and the ship’s light blinks. */
+    .scene-fiveman .chalk { stroke-dasharray:120; animation:fv-write 8s ease-in-out infinite }
+    .scene-fiveman .chalk.b { animation-delay:-2.6s } .scene-fiveman .chalk.c { animation-delay:-5.2s }
+    @keyframes fv-write { 0% { stroke-dashoffset:120 } 40%,85% { stroke-dashoffset:0 } 100% { stroke-dashoffset:0; opacity:0 } }
+    .scene-fiveman .blink { animation:fv-blink 1.6s steps(1,end) infinite }
+    @keyframes fv-blink { 50% { opacity:.2 } }
+
+    @media (prefers-reduced-motion: reduce) { .scene-fiveman * { animation:none !important } }
+  </style>
+  <path d="M168 104 V14 H356 V104 Z M164 104 H360 M172 104 V110 H352 V104" stroke-width="1.6"/>
+  <path d="M176 112 H200 M206 112 H214" stroke-width="1" opacity=".6"/>
+  <g stroke-width="1.1">
+    <path class="chalk" d="M200 50 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 M200 50 h14 M222 46 h12 M222 52 h8"/>
+    <path class="chalk b" d="M250 76 L250 40 L284 76 Z M250 70 h6 v6 M262 84 h16"/>
+    <path class="chalk c" d="M296 84 V30 M290 78 H350 M300 36 C314 92 330 92 344 36"/>
+  </g>
+  <g stroke-width="1"><path d="M316 22 C320 16 344 16 348 22 C344 28 320 28 316 22 Z M326 19 C328 14 336 14 338 19"/>
+    <circle class="blink" cx="332" cy="25" r="1.4" fill="#7be79a"/><path d="M322 28 l-4 6 M342 28 l4 6" stroke-dasharray="2 2"/></g>
+</svg>

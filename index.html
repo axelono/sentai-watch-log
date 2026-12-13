@@ -57,19 +57,7 @@
           </div>
           <div class="screen">
             <div class="roll-heading"><div><p id="season-meta"></p><h3 id="active"></h3></div>
-              <svg id="roll-scene" viewBox="0 0 400 140" aria-hidden="true">
-                <image width="400" height="140"/>
-                <g class="moon-cloud" fill="#173e34" stroke="#8ac49e" stroke-linejoin="round">
-                  <path d="M239 42q4-5 11-5 3-7 12-6 5-5 12 0 7-2 11 4 9-1 14 5l-18 1-15 2z"/>
-                </g>
-                <g class="city-signal" fill="none" stroke="#c3ffd1">
-                  <path class="signal-trace" d="M52 120h63l13 12h66l20-20V15" pathLength="100" stroke-width="3" stroke-linecap="round"/>
-                  <circle class="tower-tip" cx="214" cy="15" r="4" fill="#c3ffd1"/>
-                </g>
-                <g class="water-glint" fill="none" stroke="#c1efb3" stroke-linecap="round">
-                  <path d="M205 98h24m-39 10h20m5 10h13" stroke-width="2"/>
-                </g>
-              </svg>
+              <div id="scene" class="scene" aria-hidden="true" hidden></div>
             </div>
             <div id="episodes"></div><p id="specials"></p>
             <a id="log-next" class="log-button" target="_blank" rel="noopener" hidden></a>

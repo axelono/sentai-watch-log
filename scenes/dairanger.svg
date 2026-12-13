@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-dairanger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Dairanger: a temple on misty mountain peaks. Mist drifts and a dragon coils through the clouds. */
+    .scene-dairanger .mist { animation:dr-mist 14s ease-in-out infinite alternate }
+    .scene-dairanger .mist.b { animation-duration:18s }
+    @keyframes dr-mist { to { transform:translateX(-18px) } }
+    .scene-dairanger .dragon { stroke-dasharray:40 240; animation:dr-coil 8s linear infinite }
+    @keyframes dr-coil { from { stroke-dashoffset:280 } to { stroke-dashoffset:0 } }
+
+    .scene-dairanger .pearl { animation:dr-pearl 3s ease-in-out infinite }
+    @keyframes dr-pearl { 50% { fill:#7be79a; opacity:.7 } }
+    @media (prefers-reduced-motion: reduce) { .scene-dairanger * { animation:none !important } }
+  </style>
+<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
+  <path d="M160 118 L190 66 L206 90 L230 40 L252 80 L270 58 L300 118 M286 118 L314 70 L340 98 L356 86"/>
+  <g opacity=".45" stroke-width="1"><path d="M230 40 l-8 18 M190 66 l-6 12 M314 70 l-6 14"/></g>
+  <path d="M218 40 H242 M222 40 C224 34 236 34 238 40 M214 36 C222 30 238 30 246 36 M226 33 V28 M220 28 H240 M224 28 C226 22 234 22 236 28 M230 22 V16" stroke-width="1.1"/>
+  <path class="dragon" d="M150 52 C176 30 196 70 222 56 S256 24 280 44 S318 70 340 40 S356 26 352 20" stroke-width="1.6"/>
+  <g class="mist" stroke-width="1" opacity=".55" stroke-dasharray="14 5 4 5"><path d="M170 76 H260 M200 84 H300"/></g>
+  <g class="mist b" stroke-width="1" opacity=".45" stroke-dasharray="10 6"><path d="M240 100 H350 M180 106 H270"/></g>
+  <circle class="pearl" cx="292" cy="22" r="4"/>
+  <path d="M168 118 V100 M190 118 V100 M162 100 H196 M164 96 H194 M166 92 C172 94 186 94 192 92" stroke-width="1.2"/>
+</svg>
