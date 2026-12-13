@@ -3,36 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Roll-call scenes</title>
-<!-- Every season's roll-call scene in a phone-sized roll-call screen, animated (add ?still to freeze them). -->
-<style>
-  body { margin:0; padding:16px; background:#1b1e1a; color:#bdfacc; font:14px ui-monospace,monospace }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); gap:14px }
-  .screen { position:relative; height:170px; padding:18px; border:6px solid #333932; border-radius:10px; overflow:hidden;
-    background:repeating-linear-gradient(0deg,transparent 0 3px,#01171030 3px 4px),radial-gradient(ellipse at top left,#1a553e,#0c251c 80%) }
-  .screen h3 { position:relative; z-index:1; margin:22px 0 0; font:800 34px/1 system-ui,sans-serif; color:#d4ffce;
-    text-shadow:0 0 4px #0c251c,0 0 10px #0c251c,0 0 14px #7be79a66 }
-  .screen p { position:relative; z-index:1; margin:0; letter-spacing:.12em; color:#7fb894; text-shadow:0 0 4px #0c251c }
-  .art { position:absolute; top:10px; left:8px; right:8px; opacity:.7; filter:drop-shadow(0 0 3px #7be79a88);
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%); mask-image:linear-gradient(90deg,transparent,#000 22%) }
-  .art svg { display:block; width:100%; height:auto }
-  .still .art svg * { animation:none !important }
-</style>
+<title>Roll-Call // Seasons · Sentai HQ</title>
+<link rel="stylesheet" href="scenes.css">
 </head>
 <body>
-<div class="grid" id="grid"></div>
-<script type="module">
-  import { SCENES } from '../../js/scenes.js';
-  const data = await (await fetch('../../data/sentai.json')).json();
-  if (new URLSearchParams(location.search).has('still')) document.body.classList.add('still');
-  for (const season of data.seasons.filter(s => SCENES.has(s.id))) {
-    const card = document.createElement('div');
-    card.className = 'screen';
-    card.innerHTML = `<div class="art"></div><p>${season.year} / ${season.era}</p><h3>${season.short ?? season.title}</h3>`;
-    const svg = await (await fetch('../../scenes/' + season.id + '.svg')).text();
-    card.querySelector('.art').innerHTML = svg;
-    document.getElementById('grid').append(card);
-  }
-</script>
+<main>
+<header>
+  <h1>Roll-Call // Seasons <i aria-hidden="true">///</i></h1>
+  <div class="vents" aria-hidden="true"></div>
+  <div class="controls">
+    <label>View <select id="view"><option value="plates">Illustrated</option><option value="vectors">Live vectors</option></select></label>
+    <button type="button" id="motion">Pause motion</button>
+  </div>
+  <div class="stripes" aria-hidden="true"></div>
+</header>
+<div class="tray">
+  <div id="grid"></div>
+  <p id="status" role="status">Loading seasons…</p>
+</div>
+<footer aria-hidden="true"><span></span></footer>
+</main>
+<script type="module" src="scenes-gallery.js"></script>
 </body>
 </html>
