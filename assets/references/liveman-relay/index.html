@@ -116,10 +116,11 @@ function paint(display) {
     };
     const u=Math.max(0,Math.min(1,(next-88)/38));
     const focusX=34+44*u;
-    const focusY=64-21*u-24*Math.sin(Math.PI*u);
+    // Leave clearance above the frame for the falcon and below it for the planted paws.
+    const focusY=id==='canvas' ? 8 : 64-21*u-24*Math.sin(Math.PI*u);
     const zoom=ramp(84,101)*(1-ramp(122,132));
     film.style.transformOrigin=focusX+'% '+focusY+'%';
-    film.style.transform='scale('+(1+.85*zoom)+')';
+    film.style.transform='scale('+(1+(id==='canvas' ? .48 : .85)*zoom)+')';
   }
   const beat = shot!==undefined ? shotNames[id][shot] : next >= 72
     ? next >= 146 ? ['Academia · Falcon', 'Academia · Lion', 'Academia · Dolphin'][Math.min(2, Math.floor((next-146)/15))]

@@ -1,3 +1,4 @@
+import {falcon, lion, dolphin} from './live-beasts.js';
 import {harmonicLock} from './harmonics.js';
 // A tuning-fork key. Each tine leaves a different standing wave in the glass blade.
 export function resonance(canvas, academy) {
@@ -13,13 +14,31 @@ export function resonance(canvas, academy) {
   function rounded(x,y,w,h,r,fill) {
     g.beginPath(); g.roundRect(x,y,w,h,r); g.fillStyle = fill; g.fill();
   }
+  const ease = u => {
+    const k=Math.min(1,Math.max(0,u));
+    return k*k*(3-2*k);
+  };
+  function dolphinPose(frame){
+    const rise=ease((frame-114)/5.6);
+    const dive=ease((frame-119.6)/5.8);
+    const settle=ease((frame-125.4)/6);
+    const salute=Math.sin(Math.PI*ease((frame-174)/9));
+    return {
+      x:258+29*rise+26*dive-28*settle,
+      y:164-74*rise+64*dive-11*salute,
+      pitch:-.82*Math.sin(Math.PI*rise)+.88*Math.sin(Math.PI*dive)-.25*salute,
+      roll:Math.PI*2*dive,
+    };
+  }
   return (frame, clock) => {
     const w = canvas.width, h = canvas.height;
     g.setTransform(w/416,0,0,h/248,0,0);
     g.fillStyle='#142230'; g.fillRect(0,0,416,248);
     const progress = (start, span) => Math.max(0, Math.min(1, (frame-start)/span));
     const reveal = progress(71,16);
-    const travel = progress(88,38);
+    const travel = progress(89.5,36.5);
+    const grip=ease((frame-86.5)/3);
+    const sag=3.8*Math.sin(Math.PI*grip);
     const dock = progress(126,10);
     const time = Math.min(frame,71)/12;
     if (reveal) {
@@ -122,8 +141,15 @@ export function resonance(canvas, academy) {
     g.restore();
     if (frame<84) return;
     function carrier(u) {
-      return [146+178*u,164-61*u-67*Math.sin(Math.PI*u)];
+      return [146+178*u,164-61*u-52*Math.sin(Math.PI*u)];
     }
+    // The lion's pressure pulse reaches the carrier before its gold channel wakes.
+    const plant=ease((frame-101)/2.8);
+    const roar=Math.sin(Math.PI*ease((frame-104)/3.6));
+    const pressure=ease((frame-105)/4);
+    const pingFrame=119.6;
+    const echo=ease((frame-pingFrame)/3.6);
+    const channels=[grip,ease((frame-109)/2.2),ease((frame-123.2)/2)];
     for(let i=0;i<3;i++) {
       const wave=[];
       for(let j=0;j<=64;j++) {
@@ -131,16 +157,49 @@ export function resonance(canvas, academy) {
         const [x,y]=carrier(u);
         wave.push([x,y+Math.sin(u*Math.PI)*Math.sin(u*23-clock*.38+i*2)*7]);
       }
-      g.globalAlpha=progress([87,103,117][i],4)*(1-dock)*(.30+.35*Math.sin(Math.PI*travel));
+      g.globalAlpha=channels[i]*(1-dock)*(.30+.35*Math.sin(Math.PI*travel));
       line(wave,colours[i],2);
       // Follow the energy down each open channel as the next animal takes over.
-      if(frame>=[87,103,117][i] && frame<126) {
+      if(channels[i]>0 && frame<126) {
         const dot=wave[(Math.floor(clock*.85)+i*19)%wave.length];
         g.fillStyle=colours[i];g.beginPath();g.arc(dot[0],dot[1],3,0,2*Math.PI);g.fill();
       }
     }
     g.globalAlpha=1;
-    const [x,y]=carrier(travel);
+    const [x,pathY]=carrier(travel);
+    const catchBeat=Math.sin(Math.PI*ease((frame-109)/2.2));
+    const y=pathY+sag-3*catchBeat;
+    if(pressure>0 && pressure<1){
+      // Gold compression fronts travel from the open jaw up to the load.
+      const start=[234,127], end=carrier((109-89.5)/36.5);
+      const heading=Math.atan2(end[1]-start[1],end[0]-start[0]);
+      g.save();g.translate(...start);g.rotate(heading);
+      g.strokeStyle=colours[1];
+      for(let j=0;j<3;j++){
+        const k=Math.max(0,pressure-j*.07);
+        g.globalAlpha=Math.sin(Math.PI*k);
+        const r=Math.hypot(end[0]-start[0],end[1]-start[1])*k;
+        g.beginPath();g.arc(0,0,r,-.46,.46);g.lineWidth=2.8-j*.6;g.stroke();
+      }
+      g.restore();
+    }
+    // Fix the sonar origin at emission. The dolphin can already be rolling away
+    // when the wave reaches the jaws of the neck mount.
+    if(echo>0 && echo<1){
+      const emit=dolphinPose(pingFrame);
+      const sx=emit.x+24,sy=emit.y-1;
+      const r=Math.hypot(324-sx,123-sy)*echo;
+      g.save();g.globalAlpha=Math.sin(Math.PI*echo)*.85;
+      g.strokeStyle=colours[2];g.lineWidth=2;
+      g.beginPath();g.arc(sx,sy,r,0,2*Math.PI);g.stroke();
+      g.restore();
+    }
+    const receiver=Math.sin(Math.PI*ease((frame-123.2)/3.2));
+    if(receiver>0){
+      g.save();g.globalAlpha=receiver;g.strokeStyle=colours[2];
+      g.beginPath();g.ellipse(324,123,9+receiver*10,3+4*receiver,0,0,2*Math.PI);g.stroke();
+      g.restore();
+    }
     harmonicLock(g,x,y+4*dock,frame,colours);
     g.save(); g.translate(x,y+4*dock);
     g.rotate(Math.sin(Math.PI*travel)*.28);
@@ -154,24 +213,38 @@ export function resonance(canvas, academy) {
     line([[-19,-4],[-15,-6],[15,-6],[19,-4]],'#e1b77b',2);
     colours.forEach((c,i)=>rounded(-10+i*8,12,5,6,1,c));
     g.restore();
-    // A wingbeat launches the carrier, a roar braces it, and a sonar return
-    // resolves the socket before the clamps close. Each source remains visible.
-    const actors = [[x,y-29],[218,137],[301,89]];
-    const starts = [87,103,117];
-    for(let i=0;i<3;i++){
-      const age=frame-starts[i];
-      if(age<0) continue;
-      const reply=Math.max(0,1-Math.abs(frame-(148+i*15))/6);
-      const [ax,ay]=actors[i];
-      const height=ay-7*reply;
-      const pose=(age<20 || reply>0) ? Math.floor(clock/2)%4 : 0;
-      g.drawImage(academy,pose*96,i*80,96,80,ax-26,height-22,52,44);
-      if (age<16 || reply>0) {
-        const u=reply>0 ? 1-reply : age/16;
-        g.globalAlpha=1-u;
-        g.beginPath();g.ellipse(ax+8,height+5,5+28*u,3+13*u,0,0,Math.PI*2);
-        g.strokeStyle=colours[i];g.lineWidth=2;g.stroke();g.globalAlpha=1;
-      }
+    // Toe tips follow the brow through its rotation. Open the grip once the
+    // neck clamps bear the weight, then climb clear for the roll call.
+    const approach=ease((frame-84)/4.5);
+    const release=ease((frame-128)/6);
+    const salute=Math.sin(Math.PI*ease((frame-146)/8));
+    const beat=Math.sin(clock*.34);
+    g.save();g.globalAlpha=approach;
+    g.translate(x,y+4*dock);g.rotate(.28*Math.sin(Math.PI*travel));
+    const cup=Math.sin(Math.PI*grip)+.55*grip*(1-release);
+    falcon(g,-24*(1-approach)-12*release,
+      -32-15*(1-approach)-13*release-4*salute,
+      beat*(.73-.46*cup)+salute*.5,cup,grip*(1-release),-.2*(1-approach));
+    g.restore();
+
+    if(frame>=98){
+      const run=ease((frame-98)/5.5);
+      const rest=ease((frame-109)/5);
+      const roarAgain=Math.sin(Math.PI*ease((frame-160)/7));
+      g.save();g.globalAlpha=ease((frame-98)/2);
+      // A pressure plate gives the paws a visible contact surface.
+      rounded(186,152,47,4,2,'#58656a');
+      rounded(187,151,45*plant,2,1,'#dfaf5b');
+      lion(g,178+32*run,151,plant*(1-rest)+.6*roarAgain,
+        Math.max(roar,roarAgain),Math.sin(clock*.53)*(1-plant),
+        .55*Math.sin(clock*.13));
+      g.restore();
+    }
+    if(frame>=114){
+      const swimmer=dolphinPose(frame);
+      g.save();g.globalAlpha=ease((frame-114)/1.8);
+      dolphin(g,swimmer.x,swimmer.y,swimmer.pitch,swimmer.roll,Math.sin(clock*.28));
+      g.restore();
     }
     if(frame>=139){
       const seals=[146,161,176].filter(start=>frame>=start).length;
