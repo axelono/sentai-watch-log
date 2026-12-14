@@ -20,7 +20,10 @@
 .console .screen { padding:clamp(15px,2.5vw,28px) clamp(16px,3.5vw,38px) }
 .roll-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; isolation:isolate }
 .roll-heading > div { min-width:0 }
-.scene { position:relative; width:44%; flex:none; pointer-events:none }
+.scene { position:relative; width:44%; flex:none; pointer-events:none;
+  /* soft left and bottom edges, so filled ground never ends in a hard line against the screen */
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%),linear-gradient(#000 80%,transparent);
+  -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg,transparent,#000 10%),linear-gradient(#000 80%,transparent); mask-composite:intersect }
 .scene-fx { position:absolute; inset:0; width:100%; height:100% }
 [data-fx-resting] svg * { animation-play-state:paused !important }
 .scene svg {display:block; width:100%; height:clamp(80px,12vw,140px)}
