@@ -11,25 +11,61 @@
     @keyframes fiveman-underline { 0%,42% {stroke-dashoffset:38; opacity:0} 47% {opacity:1} 65%,88% {stroke-dashoffset:0; opacity:1} 100% {opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-fiveman * { animation:none !important } }
   </style>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M149 119V9h208v4H165v91h-16Zm0-9h207v9H149Z"/><path d="M150 26h14m-15 21h15m-14 21h14m-15 20h15m0 26h166" fill="none"/></g>
-  <g id="fiveman">
-    <defs><linearGradient id="fiveman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M168 14h188v96H172v-6h-4Z" fill="url(#fiveman-tone)" stroke="none"/>
-    <path d="M169 15h186v4H174v80h-5Z" fill="#32784e" stroke="none"/>
-    <path d="M174 21h164m-161 78h61m-63 8h106m26-76h3m-3 4h2" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M171 16h181v84m-175-4 12-11m-6 10 9-8m111 14h26m-75-20h8m55 2h5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <pattern id="fiveman-phosphor" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="3" fill="#295d42" stroke="none"/>
+      <path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/>
+    </pattern>
+    <linearGradient id="fiveman-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="fiveman-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#fiveman-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#fiveman-vignette)">
+    <rect x="145" y="7" width="214" height="114" fill="#103329" stroke="#4f826e" stroke-width=".85"/>
+    <rect x="146" y="17" width="24" height="75" fill="#174838" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M146,66 154,57 158,59 169,43 V86 H146.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M154 57l-2.0 11.2 -3.6 10.0 3.3 -5.0 1.6 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M154 57l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M157 19v67m-11-44h23m-23 44h23" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M170 10h186m-187 92h188" fill="none" stroke="#4f826e" stroke-width="0.85"/>
   </g>
-  <path d="M168 104 V14 H356 V104 Z M164 104 H360 M172 104 V110 H352 V104" stroke-width="1.6"/>
-  <path d="M176 112 H200 M206 112 H214" stroke-width="1" opacity=".6"/>
+  <!-- Middle distance and subject -->
+  <g mask="url(#fiveman-vignette)">
+    <path d="M166 14l6-5h182l4 5v92l-5 5H166Z" fill="#246047" stroke="#a5f3af" stroke-width="0.85"/>
+    <rect x="172" y="16" width="179" height="85" fill="#092c25" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M175 19h172v77H175Z" fill="#164536" stroke="#4f826e" stroke-width="0.85"/>
+    <path d="M179 28l8-5m-7 9 10-7m88 66 17-1m-84-4 9-2m37-55 12-1m24 56 12-1" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    <path d="M164 103h194l-5 7H166Z" fill="#246047" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M179 100l19-21v21Zm7-4h8v-9Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M300 103v-6l28-1 5 3v4Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M309 100l19-1m-140 7h23" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M314 24q15-14 33-3-13 11-33 3Zm8-3q6-12 14-5l3 3Z" fill="url(#fiveman-phosphor)" stroke="#74bd90" stroke-width="0.85"/>
+  </g>
+  <g fill="#1f513d" stroke="#a5dca9" stroke-width=".9">
+    <path d="M176 116l7-3 20 1-6 4Zm8-1 11 1m84-2 9-3 18 2-7 3Z"/>
+    <path d="M148 124v-17q2-4 7-3l12 3v9l-15-3v11Zm183-8v-9q1-4 6-5l15-2v9l-17 3v4Z"/>
+  </g>
+  <!-- Moving elements -->
   <g stroke-width="1.1">
     <path class="chalk" d="M200 50 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 M200 50 h14 M222 46 h12 M222 52 h8"/>
     <path class="chalk b" d="M250 76 L250 40 L284 76 Z M250 70 h6 v6 M262 84 h16"/>
     <path class="chalk c" d="M296 84 V30 M290 78 H350 M300 36 C314 92 330 92 344 36"/>
   </g>
-  <g stroke-width="1"><path d="M316 22 C320 16 344 16 348 22 C344 28 320 28 316 22 Z M326 19 C328 14 336 14 338 19"/>
-    <circle class="blink" cx="332" cy="25" r="1.4" fill="#7be79a"/><path d="M322 28 l-4 6 M342 28 l4 6" stroke-dasharray="2 2"/></g>
-  <!-- Chalk tray and set square -->
-  <path d="M179 94l22-20v20zm7-4 11-10v10zm120 13v-6l26-1 3 3v4zm0-4h29" stroke-width="1.35"/>
-  <path d="M203 91h11m-11-4h6m98 13v2m5-2v2m5-2v2m5-2v2m-20-23v4m8-4v4m8-4v4m8-4v4m-36-16h4m-4-9h4" opacity=".63" stroke-width="1"/>
-<path class="underline" d="M187 70q12-2 26-1m-21 4 15-1" stroke-width="1.7"/>
+  <g stroke-width="1">
+    <circle class="blink" cx="332" cy="25" r="1.4" fill="#7be79a"/>
+  </g>
+  <path class="underline" d="M187 70q12-2 26-1m-21 4 15-1" stroke-width="1.7"/>
+  <!-- Foreground -->
+  <g mask="url(#fiveman-vignette)">
+    <path d="M144 122l32-9 47 2 13 5-27 5-65 1Zm110-4 21-7 54 1 15 5-29 5Z" fill="#246047" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M144 126l65-1 27-5v5l-24 3h-68Zm112-7 58 4 29-6v4l-27 7-61-5Z" fill="#092c25" stroke="#4f826e" stroke-width="0.85"/>
+    <path d="M168 119l9-3 21 1m83-2 25 1" fill="none" stroke="#a5f3af" stroke-width="0.85"/>
+  </g>
 </svg>

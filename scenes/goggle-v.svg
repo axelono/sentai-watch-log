@@ -18,34 +18,96 @@
     @keyframes goggle-v-silk { 0%,100% {d:path("M296 45Q306 29 317 45T340 41Q347 33 352 46")} 50% {d:path("M296 45Q307 62 318 44T340 46Q347 55 352 39")} }
     @media (prefers-reduced-motion: reduce) { .scene-goggle-v * { animation:none !important } }
   </style>
-  <defs><pattern id="goggle-v-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M235 116V83h12v35Zm65 1V96l10-5v27Zm25 1v-10h5V98h4V88h12v10h4v10h5v10Z"/><path d="M238 86v20m4-20v22m61-8v14m34-22h6m-11 10h15m-19 10h24" fill="none"/></g>
-  <g id="goggle-v">
-    <defs><linearGradient id="goggle-v-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M168 118c4-26 100-27 104 0Z" fill="url(#goggle-v-tone)" stroke="none"/>
-    <path d="M170 113q45-24 96-3-51-12-96 3Z" fill="#32784e" stroke="none"/>
-    <path d="M179 112l6-3m7-3 7-2m8-2 7-1m7 0h7m7 1 7 1m6 2 8 3" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M173 114q45-22 91-2m-72-4 2-3m11 1 1-4m13 2v-4m13 4-1-3m13 6-2-4m11 7-1-3m-88-17 3-1m2-1 3-1m99-2 3-1m1-1 3-1" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <pattern id="goggle-v-phosphor" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="3" fill="#295d42" stroke="none"/>
+      <path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/>
+    </pattern>
+    <linearGradient id="goggle-v-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="goggle-v-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#goggle-v-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#goggle-v-vignette)">
+    <path d="M144,76 162,67 171,68 189,53 202,58 220,45 239,59 251,56 269,70 294,63 314,73 330,62 343,62 360,51 V104 H144.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M162 67l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M162 67l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M189 53l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M189 53l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M220 45l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M220 45l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M251 56l-2.9 11.2 -5.5 10.0 5.0 -5.0 2.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M251 56l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M294 63l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M294 63l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <g transform="translate(151 26) scale(0.62)">
+      <path d="M0 10q8-2 12-6 3-3 9-2 7-8 15-3 4 2 5 5 8-2 14 4l11 2-20 1-14 2-15-2Z" fill="#10392e" stroke="#4f826e" stroke-width="0.8"/>
+      <path d="M12 13h13m8 1h12" fill="none" stroke="#4f826e" stroke-width="0.7"/>
+    </g>
   </g>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <g opacity=".6" stroke-width="1.1">
-    <path d="M236 118 V82 M246 118 V82 M232 82 H250 M233 78 H249 M300 118 V96 M310 118 V90 M306 90 H318 L314 86"/>
-    <path d="M326 118 V108 H354 V118 M330 108 V98 H350 V108 M334 98 V88 H346 V98"/>
-    <path d="M262 118 V104 l4 -2 l-2 -4 l4 0 V118" /></g>
+  <!-- Middle distance and subject -->
+  <g mask="url(#goggle-v-vignette)">
+    <path d="M144 112l31-11 16-4 29-1 32 3 33-10 22 2 27-11 26 5v43H144Z" fill="#174838" stroke="#4f826e" stroke-width="0.85"/>
+    <g transform="translate(301 98) scale(1.4)">
+      <path d="M0 0v-13l3-3h12l3 3V0h-4v-10q-5-7-10 0V0Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+      <path d="M1-11h3m9-2 3 1M6-14l1 3m4-3-1 3" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(325 98) scale(1.18)">
+      <path d="M0 0v-13l3-3h12l3 3V0h-4v-10q-5-7-10 0V0Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+      <path d="M1-11h3m9-2 3 1M6-14l1 3m4-3-1 3" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <path d="M296 99h60v5h-62Zm14-31h30v5h-31Z" fill="#246047" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M152 101q7-15 62-17 43-2 70 10l-6 15q-40 17-106 8l-14-5Z" fill="#174838" stroke="#a5f3af" stroke-width="1.2"/>
+    <ellipse cx="218" cy="98" rx="62" ry="11" fill="#246047" stroke="#74bd90" stroke-width=".85"/>
+    <ellipse cx="219" cy="98" rx="50" ry="7" fill="#092c25" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M164 103q54 14 113-2m-111 9q50 13 107-1" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M174 105l4 9m7-8 3 9m9-8 2 8m11-7v8m11-8v9m11-10-1 9m11-10-2 8m12-9-2 7m12-10-3 8" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    <path d="M168 96V71l-7-1v-8l15 2v8l-6-1v25Zm112-1V69l-6-1v-7l15-3v8l-7 2v27Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+  </g>
+  <g stroke-linejoin="round">
+    <path d="M169 99q15-11 51-12 38-1 55 8l-6 1q-43-12-95 6Z" fill="#30674b" stroke="#99d8a6" stroke-width=".8"/>
+    <path d="M172 99q41-16 97-4m-92 3 3-3m6 1 3-4m8 2 2-4m11 2 1-4m11 4v-4m10 4-1-4m12 5-2-4m12 5-3-4" stroke="#7db48e" stroke-width=".65"/>
+    <path d="M190 101l27-7 29 3-25 7Z" fill="#24533e" stroke="#80bc90" stroke-width=".7"/>
+  </g>
+  <!-- Moving elements -->
   <path class="gem" fill="url(#goggle-v-phosphor)" d="M340 82 l4 -4 l4 4 l-4 5 z" stroke-width="1.2"/>
-  <path d="M168 118 C170 104 192 98 220 98 S270 104 272 118" stroke-width="1.3"/>
-  <path d="M180 118 C182 110 198 106 220 106 S258 110 260 118" opacity=".6"/>
-  <path d="M188 118 V112 M204 118 V108 M220 118 V106 M236 118 V108 M252 118 V112" opacity=".45" stroke-width="1"/>
   <g stroke-width="1.3">
-    <g transform="translate(184 56)"><path class="rope" d="M0 0 C-6 14 10 22 16 8"/><path d="M0 0 v-3 M16 8 v-3" stroke-width="2"/></g>
-    <g transform="translate(214 40)"><g class="clubs"><path d="M-6 -6 l10 10 M-6 6 l10 -10"/><circle cx="-6" cy="-6" r="1.6"/><circle cx="-6" cy="6" r="1.6"/></g>
-    </g><ellipse class="hoop" cx="246" cy="58" rx="10" ry="10"/>
-    <g class="ball"><circle cx="276" cy="66" r="5"/><path d="M272 64 q4 -3 8 0" stroke-width=".8" opacity=".6"/></g>
+    <g transform="translate(184 56)">
+      <path class="rope" d="M0 0 C-6 14 10 22 16 8"/>
+    </g>
+    <g transform="translate(214 40)">
+      <g class="clubs">
+        <path d="M-6 -6 l10 10 M-6 6 l10 -10"/>
+        <circle cx="-6" cy="-6" r="1.6"/>
+        <circle cx="-6" cy="6" r="1.6"/>
+      </g>
+    </g>
+    <ellipse class="hoop" cx="246" cy="58" rx="10" ry="10"/>
+    <g class="ball">
+      <circle cx="276" cy="66" r="5"/>
+      <path d="M272 64 q4 -3 8 0" stroke-width=".8" opacity=".6"/>
+    </g>
     <path class="ribbon" d="M296 44 C306 30 318 56 330 40 S350 34 352 48" stroke-width="1.5"/>
-    <path d="M296 44 l-4 6" stroke-width="2"/>
   </g>
-  <!-- Stadium floodlights -->
-  <path d="M167 113V82l8-3v8l-12 4v-8zm105 27V80l10-3v8l-13 4v-8z" stroke-width="1.35"/>
-  <path d="M166 86l7-2m99 0 8-3m-108 28 11-4m4-2q32-11 65 0m-48 14v-5h7v5m21 0v-5h7v5" opacity=".63" stroke-width="1"/>
-<path class="silk" d="M296 45Q306 29 317 45T340 41Q347 33 352 46" opacity=".75" stroke-width="2"/>
+  <path class="silk" d="M296 45Q306 29 317 45T340 41Q347 33 352 46" opacity=".75" stroke-width="2"/>
+  <!-- Foreground -->
+  <g mask="url(#goggle-v-vignette)">
+    <path d="M144 124q36-9 67-6t73-7l29-8 47 1v24H144Z" fill="#092c25" stroke="#4f826e" stroke-width="0.85"/>
+    <path d="M148 125q23-6 49-5m48 2 28-5 37-7" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <g transform="translate(328 124) scale(0.69)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(350 125) scale(0.65)">
+      <path d="M0 0q1-7-6-15 7 3 10 11-2-14 3-22l1 16q3-8 10-12-5 8-6 16 6-7 11-7-5 4-8 12Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-2l-2-6m5 6 4-9" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+  </g>
 </svg>

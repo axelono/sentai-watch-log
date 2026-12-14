@@ -12,25 +12,82 @@
     @keyframes maskman-spray { 0% {transform:translateY(4px) scaleX(.5); opacity:.15} 40% {opacity:.95} 100% {transform:translateY(-3px) scaleX(1.2); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-maskman * { animation:none !important } }
   </style>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M149 91q27-16 42-17l22-14 21-4 15-7 23-3 22-6v8l-16 4-15 10-20 6-21 12-22 5-17 8Z"/><path d="M160 86l30-9 22-12m2 8 18-12 13-4m16-6-13 9m-60 21 16-3" fill="none"/></g>
-  <g id="maskman">
-    <defs><linearGradient id="maskman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M300 118V40q12-6 26 0v78Z M188 104l36-14 36 14h-8v14h-56v-14Z" fill="url(#maskman-tone)" stroke="none"/>
-    <path d="M301 42q6-2 11-2-7 32-4 72l-7 5Zm-108 61 31-12 24 9-24-5Z" fill="#32784e" stroke="none"/>
-    <path d="M309 46q-2 8-1 15m8 6-1 13m7 10v12m-123 0 24-9 22 8" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M194 102l28-11m-20 11 19-8m-7 8 9-5m7 4-4-5m15 5-13-7m78-50-2 18m11-16 1 10m6 4-2 14m-7 14-1 16m-10-27-1 10" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <linearGradient id="maskman-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="maskman-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#maskman-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#maskman-vignette)">
+    <path d="M144,72 164,61 174,62 189,42 199,45 212,26 224,41 236,44 250,61 269,55 285,39 301,43 315,32 333,46 349,41 360,46 V104 H144.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M164 61l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M164 61l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M189 42l-3.7 11.2 -6.8 10.0 6.2 -5.0 2.9 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M189 42l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M212 26l-3.2 11.2 -5.9 10.0 5.4 -5.0 2.5 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M212 26l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M285 39l-3.9 11.2 -7.3 10.0 6.6 -5.0 3.1 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M285 39l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M315 32l-3.4 11.2 -6.4 10.0 5.8 -5.0 2.7 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M315 32l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M349 41l-3.9 11.2 -7.3 10.0 6.6 -5.0 3.1 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M349 41l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <g transform="translate(164 26) scale(0.52)">
+      <path d="M0 10q8-2 12-6 3-3 9-2 7-8 15-3 4 2 5 5 8-2 14 4l11 2-20 1-14 2-15-2Z" fill="#10392e" stroke="#4f826e" stroke-width="0.8"/>
+      <path d="M12 13h13m8 1h12" fill="none" stroke="#4f826e" stroke-width="0.7"/>
+    </g>
   </g>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <path d="M160 86 C180 70 196 74 210 62 C222 52 236 58 248 50 C262 42 278 50 292 44" stroke-width="1.6"/>
-  <path d="M230 100 C252 88 270 92 290 80 C304 72 322 78 340 70 C348 66 354 68 358 70" stroke-width="1.2" opacity=".8"/>
-  <path d="M300 118 V40 M326 118 V40 M300 40 C306 36 320 36 326 40"/>
-  <g class="fall" stroke-width="1.2" stroke-dasharray="6 6"><path d="M306 42q-3 14 0 36t-1 37 M313 42q2 18-1 38t2 34 M320 42q-1 23 1 41t-2 32"/></g>
-  <path d="M296 118 C304 112 322 112 330 118" stroke-width="1"/>
-  <path d="M196 118 V104 H252 V118 M188 104 C202 100 210 94 224 90 C238 94 246 100 260 104 Z M218 118 V108 H230 V118 M184 104 l-6 -3 M264 104 l6 -3"/>
+  <!-- Middle distance and subject -->
+  <g mask="url(#maskman-vignette)">
+    <path d="M144 91l22-13 17-2 16-12 22 2 30-16 20-3 15-9 18 1 9-5 13 3 14-5 20 9v84H144Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M264 91l12-17 1-11 11-21 10-3-9 19-2 13-12 12Zm61-52 11-3 12 5-8 8-6 22-7 9Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+    <path d="M299 41q11-6 27-1-3 25-1 46 0 19 5 30-12 5-33 1 5-12 4-29t-2-47Z" fill="#286246" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M272 76l5-9 2-13m7 10 4-14m43 15 4-10 6-7m-10 39 10-16 2-12m-159 31 15-11" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    <path d="M180 107l11-5 24-15 8-11 8 8 17 10 16 6-8 3-18-4-16-9-16 11-15 6Z" fill="#092c25" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M193 105l29-14 30 12v14l-29 5-30-6Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M223 94v24m-24-13v10m8-14v14m26-16v15m9-11v10m-45-5 20-10m10 3 20 6" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+  </g>
+  <g stroke="#9cdab0" stroke-width=".75">
+    <path d="M302 42q3 16 1 38t-1 33l4-5q-1-16 1-35t-1-32Z" fill="#417d57"/>
+    <path d="M313 41q2 16 1 34t1 32m4-62q-2 31 1 54m3-30q1 10 0 23" fill="none"/>
+    <path d="M294 118q5-3 11-3 9-6 17-2l9 4 8 2q-12 3-24 1l-16 1Z" fill="#2c6249"/>
+  </g>
+  <!-- Moving elements -->
+  <g class="fall" stroke-width="1.2" stroke-dasharray="6 6">
+    <path d="M306 42q-3 14 0 36t-1 37 M313 42q2 18-1 38t2 34 M320 42q-1 23 1 41t-2 32"/>
+  </g>
   <ellipse class="aura" cx="224" cy="102" rx="34" ry="12" stroke-width="1"/>
-  <g class="mist" stroke-width="1" opacity=".5" stroke-dasharray="14 5 4 5"><path d="M180 74 H290 M240 92 H350"/></g>
-  <!-- Waterfall ledges and dojo screens -->
-  <path d="M295 41l-8 10 4 11-9 9 3 9m44-40 10 3-5 12 9 5-5 14 11 6m-151 28h15v9h-15zm36 0h14v9h-14z" stroke-width="1.35"/>
-  <path d="M203 109v7m5-7v7m30-7v7m5-7v7m-43-5h11m24 0h10m42-52 8-4m41 12 9 3m-46 51q15 4 29 0" opacity=".63" stroke-width="1"/>
-<path class="spray" d="M308 117q-2-6-6-7m11 4q0-5-2-8m7 9q3-7 7-8m-23 7-3-2m28 2 3-2"/>
+  <g class="mist" stroke-width="1" opacity=".5" stroke-dasharray="14 5 4 5">
+    <path d="M180 74 H290 M240 92 H350"/>
+  </g>
+  <path class="spray" d="M308 117q-2-6-6-7m11 4q0-5-2-8m7 9q3-7 7-8m-23 7-3-2m28 2 3-2"/>
+  <!-- Foreground -->
+  <g mask="url(#maskman-vignette)">
+    <path d="M146 121q23-7 45-4l31 6 43-5q37-6 58-3l37-2v15H144Z" fill="#123c32" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M273 121q16-4 35-2m6 3 25-4m-49 7 20-1" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <g transform="translate(147 124) scale(0.75)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(170 118) scale(1.02)">
+      <path d="M-1 1l1-8-10 2 5-5-4 1 7-8-4 2 7-12 6 10-3-1 6 8-5-1 7 6-10-2 1 8Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M-6-6l6-2 5 1m-8-6 4-2 3 1" fill="none" stroke="#4f826e" stroke-width="0.9"/>
+    </g>
+    <g transform="translate(325 126) scale(0.68)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(348 124) scale(0.62)">
+      <path d="M0 0q1-7-6-15 7 3 10 11-2-14 3-22l1 16q3-8 10-12-5 8-6 16 6-7 11-7-5 4-8 12Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-2l-2-6m5 6 4-9" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+  </g>
 </svg>

@@ -14,27 +14,78 @@
     @keyframes mg-march { to {transform:translate(-8px,4px)} }
     @media (prefers-reduced-motion: reduce) { .scene-megaranger * { animation:none !important } }
   </style>
-  <defs><pattern id="megaranger-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M150 117l32-12h171l6 13-2 5H150Z"/><path d="M151 120h205m-203-3 27-10m11 14h45m84-13h26" fill="none"/></g>
-  <g id="megaranger">
-    <defs><linearGradient id="megaranger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M206 92V24q0-6 8-6h82q8 0 8 7v67h-30v8h-38v-8Z M312 44h32v74h-32Z" fill="url(#megaranger-tone)" stroke="none"/>
-    <path d="M207 24q0-5 8-5h80l-4 5h-79v62l-5 5Zm106 21h30l-5 5h-21v63l-4 4Z" fill="#32784e" stroke="none"/>
-    <path d="M220 29h23m48 3v9m-71 39h20m77-26h20m-19 28h8m-8 4h6" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M209 23l4-3h50m33 4 5 3v8m-89 54h17m-10-58h10m67 43v6h-12m33-20h17m-17 4h17m-18 18h18" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <pattern id="megaranger-phosphor" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="3" fill="#295d42" stroke="none"/>
+      <path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/>
+    </pattern>
+    <linearGradient id="megaranger-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="megaranger-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#megaranger-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#megaranger-vignette)">
+    <rect x="145" y="5" width="214" height="119" fill="#10362b" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M145 64l38-9 176 3m-176-3V5m-38 23 35-5" fill="none" stroke="#4f826e" stroke-width="0.85"/>
+    <path d="M147 12l31-4v43l-31 7Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M148,46 155,37 161,39 169,29 176,32 V51 H148.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M155 37l-1.7 6.3 -3.2 5.6 2.9 -2.8 1.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M155 37l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M169 29l-2.0 9.9 -3.6 8.8 3.3 -4.4 1.6 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M169 29l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M161 11v43m-13-21 28-5" fill="none" stroke="#74bd90" stroke-width="0.85"/>
   </g>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <path d="M206 92 V24 C206 20 210 18 214 18 H296 C300 18 304 20 304 24 V92 Z M214 26 H296 V84 H214 Z M236 92 V100 H274 V92 M226 104 H284"/>
-  <rect x="214" y="26" width="82" height="58" fill="url(#megaranger-phosphor)" opacity=".62"/>
-  <g stroke="#82d89c" opacity=".6" stroke-width=".85"><circle cx="270" cy="57" r="13"/><ellipse cx="270" cy="57" rx="6" ry="13"/><ellipse cx="270" cy="57" rx="13" ry="5"/><path d="M257 57h26m-13-13v26"/></g>
-  <g stroke-width="1"><g class="ship"><path d="M236 76 l4 -6 l4 6 z"/><path class="shot" d="M240 68 v-4"/></g>
+  <!-- Middle distance and subject -->
+  <g mask="url(#megaranger-vignette)">
+    <path d="M145 106l41-18 153-1 21 14v23H144Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M199 23l8-10 83-1 13 7 4 7v61l-6 9-91 1-11-9Z" fill="#246047" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M202 25l8-6h85l7 5v62l-7 7h-84l-9-7Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M211 31q1-5 8-5h71q6 1 6 7v44q0 5-6 6h-72q-6 0-7-6Z" fill="url(#megaranger-phosphor)" stroke="#74bd90" stroke-width="0.85"/>
+    <ellipse cx="272" cy="57" rx="15" ry="15" fill="none" stroke="#74bd90" stroke-width=".85"/>
+    <ellipse cx="272" cy="57" rx="7" ry="15" fill="none" stroke="#74bd90" stroke-width=".85"/>
+    <ellipse cx="272" cy="57" rx="15" ry="6" fill="none" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M258 57h29m-15-14v28m-59 17h12m3 0h5m47 0h4m4-1h5" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M236 96h39l4 6h-47Zm-5 7h52l4 2h-60Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M311 46l8-8h23l6 6v67l-7 6h-30Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+    <rect x="315" y="50" width="23" height="9" fill="#092c25" stroke="#74bd90" stroke-width=".85"/>
+    <rect x="315" y="64" width="23" height="10" fill="#092c25" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M318 54h17m-16 15h16m-2 3h2m-16 9h15m-15 4h15m-15 4h15m-15 5h10" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+  </g>
+  <!-- Moving elements -->
+  <g stroke-width="1">
+    <g class="ship">
+      <path d="M236 76 l4 -6 l4 6 z"/>
+      <path class="shot" d="M240 68 v-4"/>
+    </g>
     <path class="invaders" d="M227 36h2v-2h4v2h2v3h-2v-1h-4v1h-2z M247 40h2v-2h4v2h2v3h-2v-1h-4v1h-2z M267 34h2v-2h4v2h2v3h-2v-1h-4v1h-2z M281 42h2v-2h4v2h2v3h-2v-1h-4v1h-2z" opacity=".8"/>
-    <path class="cursor" d="M286 80 h6" stroke-width="1.6"/></g>
-  <path d="M312 118 V44 H344 V118 M318 54 H338 M318 62 H338 M320 92 h16"/><circle class="drive" cx="338" cy="106" r="1.6" fill="#7be79a"/>
-  <path d="M196 118 L204 108 H300 L308 118 Z" stroke-width="1.2"/>
-  <g stroke-width="1" stroke-dasharray="3 2" opacity=".7"><path d="M210 112 H298 M206 115 H302"/></g>
-  <path d="M168 118 C168 112 172 110 182 110 C192 110 194 114 194 118 M181 110 V98 M178 98 h6" stroke-width="1.2"/>
-  <!-- Curved monitor glass and diskette drive -->
-  <path d="M218 39q0-9 8-9h60q6 0 6 8m-72 39q1 3 7 3h55m34-13h23v11h-23zm3 4h17m-8 3h7" stroke-width="1.35"/>
-  <path d="M217 88h9m3 0h4m49-1v2m4-2v2m4-2v2m25 8h11m-11 4h11m-11 4h8m-146 9q-10 0-8 5t20 2" opacity=".63" stroke-width="1"/>
+    <path class="cursor" d="M286 80 h6" stroke-width="1.6"/>
+  </g>
+  <circle class="drive" cx="338" cy="106" r="1.6" fill="#7be79a"/>
+  <!-- Foreground -->
+  <g mask="url(#megaranger-vignette)">
+    <path d="M144 121l40-12 26 1-15 9 100 2 27-6 38-1v14H144Z" fill="#092c25" stroke="#4f826e" stroke-width="0.85"/>
+    <path d="M193 119l12-13h89l16 12-3 4-112 1Z" fill="#246047" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M202 116l6-7h82l10 7Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M209 111h78m-80 3h86m-67 4h33" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M214 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M220 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M226 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M232 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M238 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M244 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M250 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M256 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M262 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M268 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M274 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M280 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M286 110l-2 5" fill="none" stroke="#74bd90" stroke-width="0.6"/>
+    <path d="M159 116q3-13 16-11 10 0 12 9l-4 3-21 2Zm12-12q0-10 10-10t10-7" fill="none" stroke="#a5f3af" stroke-width="0.85"/>
+  </g>
 </svg>

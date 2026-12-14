@@ -13,26 +13,87 @@
     @keyframes zyuranger-magma { 0% {stroke-dashoffset:53; opacity:.2} 32% {opacity:1} 88%,100% {stroke-dashoffset:0; opacity:.2} }
     @media (prefers-reduced-motion: reduce) { .scene-zyuranger * { animation:none !important } }
   </style>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M156 92h44v4h-6v22h-6V96h-20v22h-6V96h-6ZM151 119q-5-15 2-21-1 10 5 12-3-13 5-18-4 13 1 21l9-8-6 14Zm175 1q-3-13-9-17 9 1 14 12-2-13 6-21-2 12 1 16 4-8 12-9-7 8-9 19Z"/><path d="M152 103l6 13m-1 1 4-15m171 15 2-12m4 11 6-8m-178 3v-9m24 8v-9" fill="none"/></g>
-  <g id="zyuranger">
-    <defs><linearGradient id="zyuranger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M226 118l46-62h20l48 62Z" fill="url(#zyuranger-tone)" stroke="none"/>
-    <path d="M272 57l9 2-14 15-4 14-15 12-12 12Z" fill="#32784e" stroke="none"/>
-    <path d="M255 96l8-7m10-20 4-4m13 5 8 12m-4 15 9 12m7-9 6 8" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M266 66l-8 12-1 5-11 9m32-24-1 8-5 8m21-14 8 13 2 7 13 12m-41-7-5 7-1 5m23-4 5 8m-61-2 9-5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <linearGradient id="zyuranger-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="zyuranger-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#zyuranger-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#zyuranger-vignette)">
+    <path d="M144,77 161,66 169,67 186,48 197,54 210,44 226,62 240,58 257,69 286,75 308,56 319,60 341,39 354,48 360,47 V103 H144.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M161 66l-4.2 11.2 -7.7 10.0 7.0 -5.0 3.3 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M161 66l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M186 48l-4.2 11.2 -7.7 10.0 7.0 -5.0 3.3 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M186 48l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M210 44l-3.2 11.2 -5.9 10.0 5.4 -5.0 2.5 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M210 44l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M240 58l-3.4 11.2 -6.4 10.0 5.8 -5.0 2.7 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M240 58l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M308 56l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M308 56l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M341 39l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M341 39l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <g transform="translate(161 24) scale(0.52)">
+      <path d="M0 10q8-2 12-6 3-3 9-2 7-8 15-3 4 2 5 5 8-2 14 4l11 2-20 1-14 2-15-2Z" fill="#10392e" stroke="#4f826e" stroke-width="0.8"/>
+      <path d="M12 13h13m8 1h12" fill="none" stroke="#4f826e" stroke-width="0.7"/>
+    </g>
   </g>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <path d="M226 118 L272 56 H292 L340 118"/>
-  <path d="M272 56 C276 60 288 60 292 56" stroke-width="1"/>
-  <g class="lava" stroke-width="1.2" opacity=".8"><path d="M278 60 L270 80 L276 82 L266 104 M288 60 L294 76 L290 78 L298 96"/></g>
-  <g stroke-width="1.2"><path class="smoke" d="M278 52 c-6 -6 2 -10 6 -8 c2 -6 12 -4 10 2 c6 0 6 8 0 8"/><path class="smoke b" d="M284 50 c-6 -6 2 -10 6 -8 c2 -6 12 -4 10 2 c6 0 6 8 0 8"/></g>
-  <path d="M162 118 V96 M156 96 H200 M168 118 V96 M188 118 V96 M194 118 V96 M156 92 H200 L196 96 M160 92 L164 96 M206 118 V104 l4 -2 l-2 -4 l4 0 V118" stroke-width="1.2"/>
-  <g opacity=".5" stroke-width="1"><path d="M172 118 l4 -6 l6 2 M214 118 l6 -4"/></g>
-  <g class="ptero" stroke-width="1.3"><path d="M330 30 l-14 -8 l6 8 l-12 2 l12 2 l-6 8 l14 -8 l8 -2 z M338 30 l6 -2"/></g>
-  <g stroke-width="1" opacity=".7"><path d="M214 116 l2 -3 l2 3 m-2 -3 v-2 M226 110 l2 -3 l2 3 m-2 -3 v-2 M238 116 l2 -3 l2 3 m-2 -3 v-2"/>
-    <path d="M344 118 C344 108 350 102 356 100 M344 110 l-5 -3 M346 106 l-4 -4 M350 102 l-1 -5"/></g>
-  <!-- Volcanic ridges and temple masonry -->
-  <path d="M274 62l-7 15 2 7-14 12-6 12m40-47 5 16-3 6 15 11 6 13m-154-16 8-7h23l9 7m-39 26h12m14 0h12" stroke-width="1.35"/>
-  <path d="M278 69l-4 14m12-15 3 10m-123 24v12m25-12v12m-28-23h27m-18-4h8m50 23 11-7" opacity=".63" stroke-width="1"/>
-<path class="magma" d="M277 59l-5 12 2 5-6 9 2 4-8 8-2 8" stroke-width="2.2"/>
+  <!-- Middle distance and subject -->
+  <g mask="url(#zyuranger-vignette)">
+    <path d="M190 119l28-16 16-15 15-9 22-25 20 1 15 20 14 7 15 17 25 13v16H190Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M209 115l29-23 16-9 19-25 9 2-13 17-2 13-14 6-13 14Zm78-58 11 17 2 11 9 6-3 10 15 10-12-4-12-13-8-7Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+    <ellipse cx="282" cy="56" rx="10" ry="2.4" fill="#092c25" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M224 108l21-15 7-8m-14 22 15-12 5-11m9-6 8-12m24 23 15 15m-28-30 3 13 8 9m11-13 9 7 5 8" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    <path d="M151 87l8-8h36l9 7-4 6h-48Zm4 6h11v23h-13Zm32 0h11v22h-12Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M154 86h47m-43-2h32m-33 12v14m6-14v18m27-18v15m4-16v17m-42 4h16m17 0h14" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    <g transform="translate(205 118) scale(0.9)">
+      <path d="M0 0v-13l3-3h12l3 3V0h-4v-10q-5-7-10 0V0Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+      <path d="M1-11h3m9-2 3 1M6-14l1 3m4-3-1 3" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+  </g>
+  <!-- Moving elements -->
+  <g class="lava" stroke-width="1.2" opacity=".8">
+    <path d="M278 60 L270 80 L276 82 L266 104 M288 60 L294 76 L290 78 L298 96"/>
+  </g>
+  <g stroke-width="1.2">
+    <path class="smoke" d="M278 52 c-6 -6 2 -10 6 -8 c2 -6 12 -4 10 2 c6 0 6 8 0 8"/>
+    <path class="smoke b" d="M284 50 c-6 -6 2 -10 6 -8 c2 -6 12 -4 10 2 c6 0 6 8 0 8"/>
+  </g>
+  <g class="ptero" stroke-width="1.3">
+    <path d="M330 30 l-14 -8 l6 8 l-12 2 l12 2 l-6 8 l14 -8 l8 -2 z M338 30 l6 -2"/>
+  </g>
+  <path class="magma" d="M277 59l-5 12 2 5-6 9 2 4-8 8-2 8" stroke-width="2.2"/>
+  <!-- Foreground -->
+  <g mask="url(#zyuranger-vignette)">
+    <path d="M144 122l16-8 18 4 19-5 21 7 24-4 17 7 27-6 26 5 21-9 27 2v13H144Z" fill="#092c25" stroke="#4f826e" stroke-width="0.85"/>
+    <g transform="translate(148 126) scale(0.87)">
+      <path d="M0 0q1-7-6-15 7 3 10 11-2-14 3-22l1 16q3-8 10-12-5 8-6 16 6-7 11-7-5 4-8 12Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-2l-2-6m5 6 4-9" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(169 127) scale(0.66)">
+      <path d="M0 0q1-7-6-15 7 3 10 11-2-14 3-22l1 16q3-8 10-12-5 8-6 16 6-7 11-7-5 4-8 12Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-2l-2-6m5 6 4-9" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(192 125) scale(0.72)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(307 124) scale(0.65)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(347 126) scale(1)">
+      <path d="M0 0q1-7-6-15 7 3 10 11-2-14 3-22l1 16q3-8 10-12-5 8-6 16 6-7 11-7-5 4-8 12Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-2l-2-6m5 6 4-9" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <path d="M255 123l2-2 4 1-2 2zm11 3 3-2 4 1-3 2Z" fill="#246047" stroke="#74bd90" stroke-width="0.85"/>
+  </g>
 </svg>
