@@ -186,6 +186,8 @@ try {
     film.append(canvas);
     if (id === 'canvas' || id === 'webgl') {
       const atlas = new Image();
+      // The preview host redirects PNGs to a separate origin. Both renderers read the pixels.
+      atlas.crossOrigin = 'anonymous';
       atlas.src = 'academy.png';
       await atlas.decode();
       if(id==='canvas'){
