@@ -120,8 +120,8 @@
     return s;
   }
 
-  // Vader smog: murky puffs on the back canvas. They rise from the bottom of the page, drift, and burn away (a soft
-  // glowing front and a few embers) wherever current or the rider passes.
+  // Vader smog: murky puffs on the back canvas. They rise from the bottom of the page, drift, and burn away (a warm
+  // smoulder and a few embers) wherever current or the rider passes.
   function smogCloud(s) {
     const { vw, vh, u } = s;
     const puffs = [];
@@ -162,13 +162,13 @@
           g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r, 0, tau); g.fill();
           if (p.burn) {
             g.save(); g.globalCompositeOperation = 'lighter';
-            // a soft glowing front that eats outwards from the middle, not a drawn ring
-            const e = 0.25 + p.burn * 0.7, ba = (1 - p.burn) * 0.5 * this.alpha;
-            const br = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-            br.addColorStop(Math.max(0, e - 0.22), 'rgba(255,120,40,0)');
-            br.addColorStop(e, `rgba(255,150,60,${ba})`);
-            br.addColorStop(Math.min(1, e + 0.1), 'rgba(255,120,40,0)');
-            g.fillStyle = br; g.beginPath(); g.arc(p.x, p.y, p.r, 0, tau); g.fill(); g.restore();
+            // the puff smoulders: a warm glow through its middle that dies with it, and a few embers (no ring)
+            const ba = (1 - p.burn) * (1 - p.burn) * 0.32 * this.alpha;
+            const br = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 0.8);
+            br.addColorStop(0, `rgba(255,150,60,${ba})`);
+            br.addColorStop(1, 'rgba(255,120,40,0)');
+            g.fillStyle = br; g.beginPath(); g.arc(p.x, p.y, p.r * 0.8, 0, tau); g.fill(); g.restore();
+            if (Math.random() < 0.08 * k && s.sparks) s.sparks.emit(p.x + R(-0.5, 0.5) * p.r, p.y + R(-0.5, 0.5) * p.r, 1, { speed: 0.8, gravity: -0.01, decay: 0.025, hot: 1.2 });
           }
         }
         return true;
