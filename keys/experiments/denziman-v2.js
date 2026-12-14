@@ -70,6 +70,10 @@
     svgEl('stop', { offset: 0, 'stop-color': '#0b121b' }, grad);
     svgEl('stop', { offset: 0.6, 'stop-color': '#1b2837' }, grad);
     svgEl('stop', { offset: 1, 'stop-color': '#2e3f55' }, grad);
+    const lit = svgEl('radialGradient', { id: gid + '-lit', cx: 0.5, cy: 0.95, r: 0.75 }, grad.parentNode);
+    svgEl('stop', { offset: 0, 'stop-color': '#5d7a9c', 'stop-opacity': 0.55 }, lit);
+    svgEl('stop', { offset: 0.55, 'stop-color': '#3a5070', 'stop-opacity': 0.18 }, lit);
+    svgEl('stop', { offset: 1, 'stop-color': '#3a5070', 'stop-opacity': 0 }, lit);
     s.banks = [-1, 1].map(side => {
       const g = svgEl('g', { fill: `url(#${gid})` }, page);
       const x0 = side < 0 ? -80 : vw * 0.42, x1 = side < 0 ? vw * 0.58 : vw + 80;
@@ -79,11 +83,18 @@
       for (let y = -40; y < s.cb - 50 * u; y += R(38, 52) * u) {
         svgEl('circle', { cx: (edge + R(-14, 14) * u).toFixed(1), cy: y.toFixed(1), r: (R(42, 60) * u).toFixed(1) }, g);
       }
-      for (let x = x0; x < x1; x += R(34, 58) * u) {
-        const r = R(30, 62) * u;
-        svgEl('circle', { cx: x.toFixed(1), cy: (s.cb - r * R(0.55, 0.95)).toFixed(1), r: r.toFixed(1) }, g);
+      const lobes = [];
+      for (let x = x0; x < x1; x += R(30, 56) * u) {
+        const r = R(26, 70) * u;
         svgEl('circle', { cx: (x + R(-20, 20) * u).toFixed(1), cy: (s.cb - r * 1.6 - R(0, 30) * u).toFixed(1), r: (r * R(0.8, 1.2)).toFixed(1) }, g);
+        lobes.push([x, s.cb - r * R(0.2, 0.75), r]);
       }
+      // the underside hangs in lobes of different sizes, each lit a little from below, so the base reads as
+      // heavy puffs and not a flat curtain
+      lobes.sort((a, b) => a[1] - b[1]).forEach(([x, y, r]) => {
+        svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1) }, g);
+        svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: `url(#${gid}-lit)` }, g);
+      });
       g.dataset.from = String(side < 0 ? -(x1 + 60 * u + 40) : vw - x0 + 60 * u + 40);
       if (!instant) g.style.transform = `translate(${g.dataset.from}px, 0px)`;
       return g;
