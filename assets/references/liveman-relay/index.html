@@ -117,7 +117,7 @@ function paint(display) {
     const u=Math.max(0,Math.min(1,(next-88)/38));
     const focusX=34+44*u;
     const focusY=64-21*u-24*Math.sin(Math.PI*u);
-    const zoom=ramp(84,101)*(1-ramp(131,152));
+    const zoom=ramp(84,101)*(1-ramp(122,132));
     film.style.transformOrigin=focusX+'% '+focusY+'%';
     film.style.transform='scale('+(1+.85*zoom)+')';
   }

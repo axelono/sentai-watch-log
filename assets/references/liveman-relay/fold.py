@@ -111,6 +111,18 @@ for i,c in enumerate(['df6054','e9b44e','47bdce']):
     pin(0,0,hinge)
     parent=hinge
 pin(66,0,parent)
+# A radial bank of enamel shutters fans out behind the neck when its pawl catches.
+iris=node('Docking iris',325,112)
+shutters=[]
+for i in range(15):
+    rotor=node('Sector bearing',0,0,iris)
+    blade=node('Sliding enamel ray',0,0,rotor)
+    shutters.append((rotor,blade))
+    for colour,outline in [
+        ('d6b381',[(18,-4),(48,-8),(68,-2),(53,4),(20,4)]),
+        (COLOURS[i%3][1:],[(24,-2),(48,-6),(63,-2),(51,1),(24,2)]),
+        ('fff1bf',[(41,-4),(56,-3),(45,-2)])]:
+        layers.append((None,(blade,outline,colour)))
 bay=node('Shoulder assembly',490,146)
 for side in (-1,1):
     shape('Shoulder plate',side*35,7,43,24,'647d86',bay,radius=6,angle=side*.29)
@@ -200,6 +212,14 @@ def animate(obj, tracks):
         record(26,{53:prop})
         for frame,value in points:
             record(30,{67:frame,68:1,70:value})
+
+extension=[(0,0),(121,0),(124,.27),(126,.22),(129,1.08),(132,.90),(137,.94),(143,0)]
+animate(iris,{16:extension,17:extension,15:[(121,-.31),(129,.12),(143,.28)]})
+for i,(rotor,blade) in enumerate(shutters):
+    angle=i*2*pi/len(shutters)
+    animate(rotor,{15:[(121,angle-.45),(130,angle+.05),(136,angle),(143,angle+.20)]})
+    lag=i%3
+    animate(blade,{13:[(122,0),(126+lag,0),(130+lag,10),(135+lag,4),(143,0)]})
 
 animate(theatre,{14:[(0,-270),(70,-270),(91,0)]})
 for vane,side,i in plumage:

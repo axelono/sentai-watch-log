@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from academy import tile
+from flares import signal
 from math import cos, sin, pi
 from PIL import Image, ImageDraw
 
@@ -207,6 +208,9 @@ def flight(n, key, clock):
         dolphin(Sprite(d,dx,dy),int(clock//3)%4)
         for i in range(6):
             d.point((dx-12-i,82-round(abs(sin(clock*.18+i))*5*(1-leap))),fill=LIGHT)
+    # Launch three signal shells from the quay when the head latches.
+    for i,(sx,sy) in enumerate([(94,24),(128,18),(177,21)]):
+        signal(d,sx,sy,(n-126)*2.4-i*8,TEAMS[i],17,24)
     # Pull the key onto the service platform as the waiting torso enters.
     k = key.resize((round(W*(1-.63*reveal)),round(H*(1-.63*reveal))),Image.Resampling.NEAREST)
     im.paste(k,(0,round(60*reveal)),k)
@@ -226,6 +230,14 @@ def flight(n, key, clock):
         mount.line([(-6+i*5,12),(-4+i*5,12)],col if n>140+i*8 else INK)
     x=round(65+96*travel)
     y=round(80-31*travel-40*sin(pi*travel)+3*settle)
+    if 0<travel<1:
+        # Parallel ribbons follow the actual flight arc and overtake one another.
+        for i,col in enumerate(TEAMS):
+            ribbon=[]
+            for j in range(16):
+                v=max(0,travel-(15-j)*.009)
+                ribbon.append((round(65+96*v),round(80-31*v-40*sin(pi*v)+sin(v*23+i*2)*5*sin(v*pi))))
+            d.line(ribbon,fill=col)
     if n>=86:
         for i,col in enumerate(TEAMS):
             if 0<travel<1:

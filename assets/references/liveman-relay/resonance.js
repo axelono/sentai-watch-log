@@ -1,3 +1,4 @@
+import {harmonicLock} from './harmonics.js';
 // A tuning-fork key. Each tine leaves a different standing wave in the glass blade.
 export function resonance(canvas, academy) {
   const g = canvas.getContext('2d');
@@ -81,6 +82,18 @@ export function resonance(canvas, academy) {
         wave.push([120+x,126+Math.sin(x/(12-c*2)-clock*.48+c)*amp*strength*(9-c)*Math.sin(Math.PI*x/194)]);
       }
       line(wave,colours[c],1.7);
+      const sweep=(frame-[3,23,43][c])/17;
+      if(sweep>0 && sweep<1){
+        // Follow the pluck through the glass as a bright packet with a long tail.
+        const at=Math.min(wave.length-1,Math.floor(sweep*(wave.length-1)));
+        g.save();g.globalCompositeOperation='lighter';g.shadowColor=colours[c];g.shadowBlur=8;
+        g.globalAlpha=Math.sin(sweep*Math.PI);
+        line(wave.slice(Math.max(0,at-14),at+1),colours[c],4);
+        const [cx,cy]=wave[at];
+        line([[cx-5,cy],[cx+5,cy]],'#ffebc4',2);
+        line([[cx,cy-4],[cx,cy+4]],'#ffebc4',1.2);
+        g.restore();
+      }
       rounded(345,112+c*10,7,6,1,attack>.5?colours[c]:'#3c5359');
     }
     rounded(95,96,15,61,3,shell);
@@ -128,6 +141,7 @@ export function resonance(canvas, academy) {
     }
     g.globalAlpha=1;
     const [x,y]=carrier(travel);
+    harmonicLock(g,x,y+4*dock,frame,colours);
     g.save(); g.translate(x,y+4*dock);
     g.rotate(Math.sin(Math.PI*travel)*.28);
     g.scale(Math.min(1,(frame-83)/5),Math.min(1,(frame-83)/5));

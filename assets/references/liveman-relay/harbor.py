@@ -4,6 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 from draw import W,H,Sprite,bird,lion,dolphin,TEAMS,DARK,INK,LIGHT,GOLD,CREAM,STEEL
 from academy import tile
+from flares import signal
 
 def ease(a):
     a=max(0,min(1,a))
@@ -84,6 +85,8 @@ def reel(kind,f,count):
             if active:
                 dx=round(40*sin(f*.04+j))
                 d.line((xx,yy-4,xx+dx,yy-31),fill=TEAMS[j])
+        for j,(xx,yy) in enumerate([(47,34),(102,21),(160,32)]):
+            signal(d,xx,yy,(f-(68+j*55))*.61,TEAMS[j],23,29)
         water=94+round(2*sin(f*.15))
         d.polygon([(ship-17,water-3),(ship+17,water-3),(ship+10,water+3),(ship-11,water+3)],fill=LIGHT)
         d.rectangle((ship-7,water-9,ship+5,water-4),fill=GOLD)

@@ -75,6 +75,19 @@ export function soundstage(canvas,atlas){
       g.beginPath();g.ellipse(208,116,73+106*response,54+62*response,0,0,Math.PI*2);
       g.strokeStyle=ink;g.lineWidth=2;g.stroke();g.globalAlpha=1;
     }
+    // The impression releases three sheets of luminous sand across the plate.
+    if(response>0 && response<1){
+      g.save();g.globalCompositeOperation='lighter';
+      for(let j=0;j<78;j++){
+        const band=j%3;
+        const angle=j*2.399963+response*.25;
+        const distance=54+response*(40+(j*31)%89);
+        const x=208+Math.cos(angle)*distance, y=116+.70*Math.sin(angle)*distance;
+        g.globalAlpha=(1-response)*Math.sin(Math.min(1,response*6)*Math.PI/2);
+        stroke([[x,y],[x+Math.cos(angle)*(2+7*response),y+.7*Math.sin(angle)*(2+7*response)]],palette[band],1.6);
+      }
+      g.restore();
+    }
     for(let i=0;i<67;i++){
       const base=Math.abs(Math.sin(i*.29+f*.14)*Math.cos(i*.09-f*.06));
       const h=3+base*(10+18*Math.sin(local*Math.PI));

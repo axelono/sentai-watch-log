@@ -25,6 +25,15 @@ def make_escapement(node,shape,layers):
         for y in (23,225):
             shape('Case screw',x,y,9,9,'afb4a2',box,4)
             shape('Slot',x,y,6,1,'374852',box,angle=-.65)
+    # A curved enamel wake follows each herald around the great wheel.
+    wakes=[]
+    for i in range(3):
+        pivot=node('Comet wheel',137,124,box)
+        wakes.append(pivot)
+        for j in range(10):
+            a=-j*.069
+            shape('Enamel tracer',74*cos(a),74*sin(a),6-j*.39,6-j*.39,
+                  COLOURS[i][1:],pivot,4)
     units=[]
     for i in range(3):
         x,y=332,50+72*i
@@ -45,15 +54,19 @@ def make_escapement(node,shape,layers):
                 pts=[(px-hx,py-hy) for px,py in pts]
             layers.append((None,(layer,pts,colour[1:])))
         units.append((pivot,limbs))
-    return box,rotors,units
+    return box,rotors,units,wakes
 
 def key_escapement(rig,animate):
-    box,rotors,units=rig
+    box,rotors,units,wakes=rig
     animate(box,{14:[(0,-300),(191,-300),(192,0)]})
     for i,shaft in enumerate(rotors):
         ratio=(1,-2.25,2.25)[i]
         animate(shaft,{15:[(192,0),(475,ratio*pi*4),(480,ratio*pi*4.15),
                             (649,ratio*pi*8),(718,ratio*pi*8.8),(731,ratio*pi*9)]})
+    for i,pivot in enumerate(wakes):
+        start=2*pi*(i/3-.20)
+        grow=[(192,0),(502,0),(546,1)]
+        animate(pivot,{16:grow,17:grow,15:[(480,start),(731,start+2*pi*.83)]})
     for i,(pivot,limbs) in enumerate(units):
         values={13:[],14:[],15:[],16:[],17:[]}
         for f in range(192,732):

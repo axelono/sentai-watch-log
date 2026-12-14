@@ -80,6 +80,18 @@ vec2 model(vec3 p){
       if(d<best.x)best=vec2(d,float(i)+2.);
     }
   }
+  // Three loose crystal splinters orbit the rim, then sink into its sockets.
+  if(t>9.6 && t<11.7){
+    float draw=smoothstep(9.6,10.05,t)*(1.-smoothstep(11.25,11.7,t));
+    for(int i=0;i<3;i++){
+      float j=float(i), a=j*2.0944+(t-9.6)*3.0;
+      float radius=mix(.76,.28,smoothstep(10.1,11.5,t));
+      vec3 shard=p-vec3(1.42+radius*cos(a),.30+radius*.67*sin(a),.25+.15*sin(a));
+      shard.xy=rot(a)*shard.xy;
+      float cut=(abs(shard.x)*.75+abs(shard.y)*1.7+abs(shard.z)*1.1-.12*draw)*.48;
+      if(cut<best.x)best=vec2(cut,j+2.);
+    }
+  }
   return best;
 }
 vec3 enamel(float i){
@@ -127,6 +139,14 @@ void main(){
   vec3 ro=vec3(world,3.1), rd=vec3(0.,0.,-1.);
   vec3 bg=mix(vec3(.053,.082,.13),vec3(.14,.23,.27),clamp(.75-length(uv*.98),0.,1.));
   bg=mix(bg,vault(world),smoothstep(5.92,7.2,t));
+  // The solid frame and robot occlude the flare on the rear wall.
+  if(t<5.92){
+    float beat=clamp(floor((t-.3)/1.35),0.,2.);
+    float u=(t-(.3+1.35*beat))/1.35;
+    vec2 center=vec2(-.88*cos(.38+.82*sin(t*1.04-.65)),.04);
+    bg+=diffraction(world-center,u,1.06)*enamel(beat);
+  }
+  bg+=diffraction(world-vec2(1.42,.31),(t-10.5)/1.52,1.65);
   float travel=0.; vec2 hit;
   for(int i=0;i<72;i++){
     hit=model(ro+rd*travel); if(hit.x<.0015||travel>4.4)break;

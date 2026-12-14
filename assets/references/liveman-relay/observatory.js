@@ -4,6 +4,26 @@ uniform float reel;
 uniform float reelTime;
 uniform float reelPhase;
 
+// Diffracted light separates at the edge of a hexagonal wavefront.
+vec3 diffraction(vec2 offset,float phase,float scale){
+  if(phase<=0. || phase>=1.)return vec3(0.);
+  float u=phase;
+  vec2 q=offset/scale;
+  float envelope=smoothstep(0.,.14,u)*(1.-smoothstep(.45,1.,u));
+  float angle=atan(q.y,q.x+.00001);
+  float r=length(q);
+  vec3 light=vec3(0.);
+  for(int i=0;i<3;i++){
+    float j=float(i);
+    float front=.13+u*(.85+.13*j);
+    vec2 turned=rot(j*.05+u*.13)*q;
+    float ring=exp(-62.*abs(hex(turned)-front));
+    float ray=pow(max(0.,cos(6.*angle+.15*j)),20.);
+    float span=smoothstep(.14,.28,r)*(1.-smoothstep(front,front+.38,r));
+    light+=enamel(j)*envelope*(ring*.72+ray*span*.72);
+  }
+  return light;
+}
 vec2 optic(vec3 p,int i){
   float j=float(i);
   vec3 q=p-vec3((j-1.)*1.03,0.,0.);
@@ -72,10 +92,12 @@ vec3 exposePlate(vec2 uv){
   }
   if(group){
     float resolve=smoothstep(.43,.78,reelPhase);
+    col+=diffraction(wp-vec2(0.,.83),(reelPhase-.66)/.34,1.45);
     vec4 crest=seal(wp,vec2(0.,.83),vec2(.88,.733)*max(.02,resolve),3.,3.);
     col=mix(col,crest.rgb,crest.a*resolve);
     float echo=fract(reelTime*.46);
     col+=vec3(.19,.21,.15)*(1.-echo)*resolve*exp(-60.*abs(length(wp-vec2(0.,.8))-.12-echo*.8));
   }
+  if(!group)col+=diffraction(wp-aim,(reelPhase-.58)/.42,.85);
   return col;
 }`;
