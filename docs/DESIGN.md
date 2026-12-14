@@ -197,6 +197,40 @@ Each season gets a CRT line drawing in the roll-call screen, from Axel's mood mo
 
 **Canvas effects layer (Axel's pick after the formats comparison, `assets/references/scene-formats.html`).** A transparent canvas sits over the SVG scene for what line art can't do: rain, a new random bolt each strike, sparks. The SVG keeps its CSS life underneath. Effects live in one library, `js/scene-fx.js`; a season only declares which it uses and where, in scene units (`FX.denziman = { rain, bolt: { to: [281, 28] } }`). It runs at ~30 fps and only while the roll-call is on screen; Pause motion, reduced motion, a background tab and an install stop it and leave one still frame. Every scene now shows through the same window, `viewBox="144 0 216 128"`, so keep everything right of x 144. Level of detail: Kakuranger's (layered ridges, dark fills under the lines, a phosphor scanline pattern on light sources); Denziman and Gingaman are redrawn to it.
 
+### Roll-call scenes, signature events (for Codex, Axel 2026-12-13)
+
+Axel's verdict after #102 and #104: Denziman still reads best, because of its random thunderbolts. The other scenes have steady ambience (drift, mist, twinkle) but no **moment**. Give every season one signature event, like Denziman's bolt:
+
+- It happens at **random intervals** (roughly every 3-8 s) and is **shaped differently every time** (random path, spread, size or position), so it never looks like a loop.
+- It has a **build, a hit and an aftermath**: a short tell, a bright peak with a flash or burst, then something that settles (sparks, embers, ripples, dust).
+- It **touches the drawing**: a part of the SVG reacts at the peak (a window lights, the beacon flares, a column brightens), through the canvas or a class the canvas toggles on the SVG.
+- It is a **general, parameterised effect** in the library, configured per season in `FX` (same rules as the effects job: still frame for Pause motion and reduced motion, stops when hidden or during installs).
+
+Proposed events (Axel may swap any before Codex builds them):
+- **Sun Vulcan** - a solar flare: the sun swells, a ray shoots across the sea and the water flashes along it.
+- **Goggle-V** - a gem flash: one of the five gems on the ruins bursts and its colour-less sparkle arcs onto an apparatus mid-trick.
+- **Dynaman** - the atom fires: the nucleus flashes and a random electron path breaks loose and pops like a small firework.
+- **Bioman** - a Bio burst: a shower of particles spills from the planet down onto the land, and a gear stops for a beat where it lands.
+- **Changeman** - a column surges: one of the five columns blazes, a quake ripple runs along the crack and dust jumps.
+- **Flashman** - a meteor on a random path, or the supernova flares and the constellation lights up star by star.
+- **Maskman** - an aura blast from the dojo: a ring bursts outward and the waterfall's spray jumps.
+- **Liveman** - the dolphin's leap on a random arc with a splash, or the falcon's dive.
+- **Turboranger** - the start: the lights count down and a streak of a car blasts around the curve, sparks off the kerb.
+- **Fiveman** - the lesson: a new chalk diagram scrawls itself on the board, or the invader ship sweeps its beam across the board.
+- **Jetman** - the rift tears: crackling bolts along its edges and a gust that bends the contrails.
+- **Zyuranger** - an eruption: a burst of embers in a new spray each time, lava glows down a random channel.
+- **Dairanger** - the dragon passes: a sinuous body slides through the mist on a random line, and the pearl flares.
+- **Kakuranger** - a shuriken streak across the moon, or a ninja shadow leaps between roofs.
+- **Ohranger** - the pyramid's apex fires a beam into the sky and the towers' lights answer in a chain.
+- **Carranger** - a car drives past with its headlights sweeping the garage, the sign flickers when they hit it.
+- **Megaranger** - the screen glitches: a burst of pixels, a new game wave, data rushing up from the tower.
+- **Gingaman** - the star beast wakes: its eyes flare, a wind gust shakes the crown and leaves burst off it.
+
+Also in this pass:
+- **Bottom fade:** several scenes end in a hard line where their filled ground meets the bottom of the frame (Sun Vulcan, Bioman, Changeman, Flashman, Liveman, Goggle-V). Fade the bottom like the left edge.
+- **Even the set:** after #104, Denziman, Gingaman and Kakuranger are the lightest drawings. Give them the same depth (far terrain, filled middle, foreground) without changing their subjects; keep Denziman's rain and bolts exactly as they are.
+- **PR #98** (the older gallery console) is superseded; close it unless something in it is still wanted.
+
 ### Roll-call scenes, next job (for Codex, picked by Axel 2026-12-13)
 
 Bring the other 18 scenes up to Denziman's level: a Kakuranger-level redraw of the SVG plus canvas effects from `js/scene-fx.js`. Gingaman is already redrawn and only needs its effects. **Keep every subject as it is**: Axel approved them and they echo each season's key. Don't swap a subject for something "cooler" (no trains for Turboranger, no pyramid outside Ohranger, no generic base on a cliff).
