@@ -64,20 +64,27 @@
     s.veil = svgEl('rect', { x: -40, y: -40, width: vw + 80, height: vh + 80, fill: '#040a12', opacity: instant ? 0.8 : 0 }, page);
     // the sky above the clouds and two banks of cloud that roll in from the sides and meet
     const gid = 'dz2-cloud-' + Math.random().toString(36).slice(2, 7);
-    const grad = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, svgEl('defs', {}, page));
-    svgEl('stop', { offset: 0, 'stop-color': '#3a4f66' }, grad);
-    svgEl('stop', { offset: 0.55, 'stop-color': '#1f2c3d' }, grad);
-    svgEl('stop', { offset: 1, 'stop-color': '#0d1520' }, grad);
+    // one gradient over the whole sky in page units, so every puff and the bank behind it shade as one mass:
+    // dark up top, the underside lit from below by the city and the strikes
+    const grad = svgEl('linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: -60, x2: 0, y2: s.cb }, svgEl('defs', {}, page));
+    svgEl('stop', { offset: 0, 'stop-color': '#0b121b' }, grad);
+    svgEl('stop', { offset: 0.6, 'stop-color': '#1b2837' }, grad);
+    svgEl('stop', { offset: 1, 'stop-color': '#2e3f55' }, grad);
     s.banks = [-1, 1].map(side => {
       const g = svgEl('g', { fill: `url(#${gid})` }, page);
-      const x0 = side < 0 ? -80 : vw * 0.45, x1 = side < 0 ? vw * 0.58 : vw + 80;
-      svgEl('rect', { x: x0, y: -60, width: x1 - x0, height: s.cb - 40 * u + 60, fill: '#16212f' }, g);
+      const x0 = side < 0 ? -80 : vw * 0.42, x1 = side < 0 ? vw * 0.58 : vw + 80;
+      // the leading edge is a column of puffs, so a bank never shows a straight side as it rolls in or out
+      const edge = side < 0 ? x1 - 30 * u : x0 + 30 * u;
+      svgEl('rect', { x: side < 0 ? x0 : edge, y: -60, width: side < 0 ? edge - x0 : x1 - edge, height: s.cb - 40 * u + 60 }, g);
+      for (let y = -40; y < s.cb - 50 * u; y += R(38, 52) * u) {
+        svgEl('circle', { cx: (edge + R(-14, 14) * u).toFixed(1), cy: y.toFixed(1), r: (R(42, 60) * u).toFixed(1) }, g);
+      }
       for (let x = x0; x < x1; x += R(34, 58) * u) {
         const r = R(30, 62) * u;
         svgEl('circle', { cx: x.toFixed(1), cy: (s.cb - r * R(0.55, 0.95)).toFixed(1), r: r.toFixed(1) }, g);
         svgEl('circle', { cx: (x + R(-20, 20) * u).toFixed(1), cy: (s.cb - r * 1.6 - R(0, 30) * u).toFixed(1), r: (r * R(0.8, 1.2)).toFixed(1) }, g);
       }
-      g.dataset.from = String(side < 0 ? -(x1 + 40) : vw - x0 + 40);
+      g.dataset.from = String(side < 0 ? -(x1 + 60 * u + 40) : vw - x0 + 60 * u + 40);
       if (!instant) g.style.transform = `translate(${g.dataset.from}px, 0px)`;
       return g;
     });
