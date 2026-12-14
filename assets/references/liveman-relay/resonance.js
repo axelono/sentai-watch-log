@@ -12,7 +12,7 @@ export function resonance(canvas, academy) {
   function rounded(x,y,w,h,r,fill) {
     g.beginPath(); g.roundRect(x,y,w,h,r); g.fillStyle = fill; g.fill();
   }
-  return frame => {
+  return (frame, clock) => {
     const w = canvas.width, h = canvas.height;
     g.setTransform(w/416,0,0,h/248,0,0);
     g.fillStyle='#142230'; g.fillRect(0,0,416,248);
@@ -31,7 +31,7 @@ export function resonance(canvas, academy) {
       for(let c=0;c<3;c++){
         const cx=66+c*137, cy=58, signal=progress(138+c*9,8);
         rounded(cx-44,11,88,91,8,'#101e29');
-        const radius=28+2*Math.sin(frame*.47+c)*signal;
+        const radius=28+2*Math.sin(clock*.47+c)*signal;
         const cone=g.createRadialGradient(cx-4,cy-6,1,cx,cy,radius);
         ['#8ba7a5','#324650','#20313d','#526570','#101c26'].forEach((v,i)=>cone.addColorStop(i/4,v));
         g.fillStyle=cone;g.beginPath();g.arc(cx,cy,radius,0,Math.PI*2);g.fill();
@@ -70,7 +70,7 @@ export function resonance(canvas, academy) {
       const amp=attack*(frame>64 ? (72-Math.min(frame,71))/8 : 1);
       const y=78+c*37, pts=[];
       for(let x=0;x<=94;x+=2) {
-        const vibration=amp*4*Math.pow(1-x/94,2)*Math.sin(time*17+c+x/45);
+        const vibration=amp*4*Math.pow(1-x/94,2)*Math.sin(clock*1.2+c+x/45);
         pts.push([13+x,y+vibration+(126-y)*Math.pow(x/94,3)]);
       }
       g.lineCap='round';g.lineJoin='round';
@@ -78,7 +78,7 @@ export function resonance(canvas, academy) {
       const wave=[];
       for(let x=0;x<=193;x+=2){
         const strength=Math.min(1,Math.max(0,(attack*230-x)/25));
-        wave.push([120+x,126+Math.sin(x/(12-c*2)-time*6+c)*amp*strength*(9-c)*Math.sin(Math.PI*x/194)]);
+        wave.push([120+x,126+Math.sin(x/(12-c*2)-clock*.48+c)*amp*strength*(9-c)*Math.sin(Math.PI*x/194)]);
       }
       line(wave,colours[c],1.7);
       rounded(345,112+c*10,7,6,1,attack>.5?colours[c]:'#3c5359');
@@ -116,10 +116,15 @@ export function resonance(canvas, academy) {
       for(let j=0;j<=64;j++) {
         const u=j/64;
         const [x,y]=carrier(u);
-        wave.push([x,y+Math.sin(u*Math.PI)*Math.sin(u*23-frame*.38+i*2)*7]);
+        wave.push([x,y+Math.sin(u*Math.PI)*Math.sin(u*23-clock*.38+i*2)*7]);
       }
       g.globalAlpha=progress([87,103,117][i],4)*(1-dock)*(.30+.35*Math.sin(Math.PI*travel));
       line(wave,colours[i],2);
+      // Follow the energy down each open channel as the next animal takes over.
+      if(frame>=[87,103,117][i] && frame<126) {
+        const dot=wave[(Math.floor(clock*.85)+i*19)%wave.length];
+        g.fillStyle=colours[i];g.beginPath();g.arc(dot[0],dot[1],3,0,2*Math.PI);g.fill();
+      }
     }
     g.globalAlpha=1;
     const [x,y]=carrier(travel);
@@ -145,7 +150,7 @@ export function resonance(canvas, academy) {
       const reply=Math.max(0,1-Math.abs(frame-(148+i*15))/6);
       const [ax,ay]=actors[i];
       const height=ay-7*reply;
-      const pose=(age<20 || reply>0) ? Math.floor(frame/2)%4 : 0;
+      const pose=(age<20 || reply>0) ? Math.floor(clock/2)%4 : 0;
       g.drawImage(academy,pose*96,i*80,96,80,ax-26,height-22,52,44);
       if (age<16 || reply>0) {
         const u=reply>0 ? 1-reply : age/16;

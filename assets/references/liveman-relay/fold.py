@@ -3,6 +3,7 @@ from pathlib import Path
 from struct import pack
 from math import pi
 from academy import animal, COLOURS
+from escapement import make_escapement, key_escapement
 
 data = bytearray(b'RIVE\x07\x00\x00\x00')
 def uint(n):
@@ -177,6 +178,7 @@ for i,(x,y) in enumerate([(0,-15),(-16,11),(16,11)]):
     seals.append(enamel)
     shape('Enamel',0,0,28,28,'263b47',enamel,4)
     engraving(enamel,i,.36)
+clock = make_escapement(node,shape,layers)
 # Rive paints the earliest drawable on top. Emit the foreground first.
 for args, kwargs in reversed(layers):
     if args is None:
@@ -184,7 +186,7 @@ for args, kwargs in reversed(layers):
     else:
         write_shape(*args, **kwargs)
 
-record(31,{55:'Unfold',56:12,57:191,59:0})
+record(31,{55:'Unfold',56:12,57:731,59:0})
 angles=[[-56,-56,12,-5,0,0,0,0], [129,129,129,110,-12,0,0,0],
         [-114,-114,-114,-114,-114,-60,8,0]]
 for hinge,values in zip(joints,angles):
@@ -210,9 +212,9 @@ zoom=[(0,1),(71,1),(86,.44)]
 animate(key,{16:zoom,17:zoom,14:[(0,0),(71,0),(86,111)]})
 animate(bay,{13:[(0,490),(71,490),(87,325)]})
 appear=[(0,0),(84,0),(89,1)]
-animate(head,{16:appear,17:appear,13:[(0,144),(88,144),(100,185),(114,268),(126,325)],
-              14:[(0,165),(88,165),(99,106),(109,79),(116,84),(126,107),(134,113)],
-              15:[(0,0),(98,-.35),(112,.15),(126,0)]})
+animate(head,{16:appear,17:appear,13:[(0,144),(88,144),(95,154),(100,185),(106,208),(110,229),(114,268),(126,325)],
+              14:[(0,165),(88,165),(94,131),(99,106),(103,87),(106,84),(109,79),(113,82),(116,84),(126,107),(134,113)],
+              15:[(0,0),(94,-.19),(98,-.35),(103,-.12),(106,.10),(109,-.06),(112,.15),(119,-.12),(126,0),(129,.06),(135,0)]})
 for i,wing in enumerate(wings):
     side=i*2-1
     trigger=(103,117)[i]
@@ -234,4 +236,5 @@ for i,(beast,points) in enumerate(zip(familiars,tracks)):
     animate(seals[i],{16:open_seal,17:open_seal})
 present=[(0,0),(138,0),(145,1)]
 animate(crest,{16:present,17:present})
+key_escapement(clock,animate)
 Path(__file__).with_name('feather-lock.riv').write_bytes(data)

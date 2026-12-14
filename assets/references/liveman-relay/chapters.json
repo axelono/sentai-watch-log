@@ -1,0 +1,16 @@
+[
+  {"sec":0,"name":"Ignition","from":0,"to":22},
+  {"sec":3,"name":"Falcon","shot":0},
+  {"sec":11,"name":"Second signal","from":23,"to":42},
+  {"sec":14,"name":"Lion","shot":1},
+  {"sec":22,"name":"Third signal","from":43,"to":62},
+  {"sec":25,"name":"Dolphin","shot":2},
+  {"sec":33,"name":"Key lock","from":63,"to":71},
+  {"sec":35,"name":"Launch bay","from":72,"to":86},
+  {"sec":40,"name":"Lift","from":87,"to":102},
+  {"sec":47,"name":"Brace","from":103,"to":116},
+  {"sec":54,"name":"Guide","from":117,"to":125},
+  {"sec":60,"name":"Dock","from":126,"to":145},
+  {"sec":66,"name":"Roll call","from":146,"to":191},
+  {"sec":75,"name":"Finale","shot":3}
+]

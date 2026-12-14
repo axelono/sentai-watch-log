@@ -1,11 +1,11 @@
-"""Original indexed-colour flipbook. Run python draw.py (Pillow) to rebuild relay.png."""
+"""Original indexed-colour flipbook. Run python draw.py (Pillow) to rebuild the relay sprite sheets."""
+import json
 from pathlib import Path
 from academy import tile
 from math import cos, sin, pi
 from PIL import Image, ImageDraw
 
 W, H = 208, 124
-COLS, FRAMES = 8, 192
 INK, DARK, GRID, STEEL, LIGHT = '#121b29', '#182638', '#25394a', '#546f76', '#b7ccc1'
 BRONZE, BRASS, GOLD, CREAM = '#754437', '#ba7449', '#efb968', '#ffedab'
 RED, YELLOW, BLUE = '#f66556', '#ffc550', '#58d2e7'
@@ -56,7 +56,8 @@ class Sprite:
         self.d.point((self.x+x,self.y+y),fill=colour)
 
 animals = (bird,lion,dolphin)
-def frame(n, transparent=False):
+def frame(n, transparent=False, clock=None):
+    clock = n if clock is None else clock
     im=Image.new('RGBA',(W,H)) if transparent else Image.new('RGB',(W,H),DARK)
     d=ImageDraw.Draw(im)
     if not transparent:
@@ -98,7 +99,7 @@ def frame(n, transparent=False):
     cx,cy=54,62
     for r,col in [(25,INK),(23,STEEL),(21,BRASS),(19,INK),(17,'#21434b')]:
         d.ellipse((cx-r,cy-r,cx+r,cy+r),fill=col)
-    kind=min(2,max(0,(n-3)//20))
+    kind=int(min(2,max(0,(n-3)//20)))
     tick=(n-3)%20
     for a in range(24):
         theta=(a/12+min(tick,4)/48)*pi
@@ -107,7 +108,7 @@ def frame(n, transparent=False):
         start=148+i*120
         d.arc((cx-18,cy-18,cx+18,cy+18),start,start+94,fill=TEAMS[i] if i<=installed else STEEL,width=2)
     if n < 63:
-        animals[kind](Sprite(d,cx+1,cy+1),n//3%4)
+        animals[kind](Sprite(d,cx+1,cy+1),int(clock//3)%4)
     else:
         # The completed dial is a three-colour pawl, with the tooth in its hub.
         for i,col in enumerate(TEAMS):
@@ -129,7 +130,7 @@ def frame(n, transparent=False):
         if tick<17:
             for j in (1,2,3):
                 d.line((x-10-j*4,y+2+j,x-9-j*4,y+2+j),fill=(STEEL,BRASS,TEAMS[kind])[3-j])
-            animals[kind](Sprite(d,x,y),tick//2%4)
+            animals[kind](Sprite(d,x,y),int(clock//2)%4)
             d.rectangle((x-1,y+9,x+2,y+11),fill=CREAM)
         else:
             y=round(46+(tick-16)*10)
@@ -150,7 +151,7 @@ def frame(n, transparent=False):
             d.line((174+i*2,74-i,178+i,70-i),fill=col)
     return im
 
-def flight(n, key):
+def flight(n, key, clock):
     im = Image.new('RGB', (W,H), DARK)
     d = ImageDraw.Draw(im)
     reveal = min(1,(n-71)/16)
@@ -167,7 +168,7 @@ def flight(n, key):
     d.rectangle((0,62,W,96),fill='#214554')
     for lane in range(13):
         for column in range(5):
-            x=round((column*47+lane*11+n*(.22+lane*.025))%225)-10
+            x=round((column*47+lane*11+clock*(.22+lane*.025))%225)-10
             y=63+lane*2
             d.line((x,y,x+3+lane//2,y),fill='#599295' if column%3 else STEEL)
     for x in (7,24,38,181,197):
@@ -196,16 +197,16 @@ def flight(n, key):
         lx=round(35+92*escort)
         answer=max(0,1-abs(n-163)/7)
         ly=round(82-7*abs(sin(escort*3*pi))-6*answer)
-        lion(Sprite(d,lx,ly),n//3%4 if escort<1 or answer else 0)
+        lion(Sprite(d,lx,ly),int(clock//3)%4 if escort<1 or answer else 0)
         for i in range(4):
             d.point((lx-12-i*2,ly+5-i%2),fill=BRASS)
         swim=min(1,(n-89)/28)
         leap=abs(sin(swim*2.5*pi))
         dx=round(28+151*swim)
         dy=round(83-12*leap-12*max(0,1-abs(n-178)/7))
-        dolphin(Sprite(d,dx,dy),n//3%4)
+        dolphin(Sprite(d,dx,dy),int(clock//3)%4)
         for i in range(6):
-            d.point((dx-12-i,82-round(abs(sin(n*.18+i))*5*(1-leap))),fill=LIGHT)
+            d.point((dx-12-i,82-round(abs(sin(clock*.18+i))*5*(1-leap))),fill=LIGHT)
     # Pull the key onto the service platform as the waiting torso enters.
     k = key.resize((round(W*(1-.63*reveal)),round(H*(1-.63*reveal))),Image.Resampling.NEAREST)
     im.paste(k,(0,round(60*reveal)),k)
@@ -239,7 +240,7 @@ def flight(n, key):
             d.rectangle((x-6+i*5,y+5,x-4+i*5,y+7),fill=col)
         rise=round(15*sin(pi*max(0,min(1,(n-126)/22))))+max(0,n-171)*3
         if rise<55:
-            bird(Sprite(d,x,y-14-rise),n//2%4)
+            bird(Sprite(d,x,y-14-rise),int(clock//2)%4)
     if 126<=n<138:
         r=(n-126)*2+5
         for i in range(8):
@@ -261,9 +262,25 @@ def flight(n, key):
     return im
 
 if __name__=='__main__':
-    sheet=Image.new('RGB',(W*COLS,H*(FRAMES//COLS)),DARK)
+    folder=Path(__file__).parent
+    chapters=json.loads((folder/'chapters.json').read_text())
     badges=[tile(3,i).resize((60,50),Image.Resampling.NEAREST) for i in range(4)]
-    key = frame(71, transparent=True)
-    for n in range(FRAMES):
-        sheet.paste(frame(n) if n<72 else flight(n,key),(n%COLS*W,n//COLS*H))
-    sheet.convert('P',palette=Image.Palette.ADAPTIVE,colors=32).save(Path(__file__).with_name('relay.png'),optimize=True)
+    key=frame(71,transparent=True)
+    index=0
+    for chapter,following in zip(chapters,chapters[1:]):
+        if 'shot' in chapter:
+            continue
+        count=(following['sec']-chapter['sec'])*12
+        for elapsed in range(count):
+            n=chapter['from']+(chapter['to']-chapter['from'])*elapsed/(count-1)
+            clock=chapter['sec']*12+elapsed
+            if index%306==0:
+                sheet=Image.new('RGB',(W*18,H*17),DARK)
+            im=frame(n,clock=clock) if n<72 else flight(n,key,clock)
+            slot=index%306
+            sheet.paste(im,(slot%18*W,slot//18*H))
+            if slot==305:
+                file='relay.png' if index<306 else 'relay-b.png'
+                sheet.convert('P',palette=Image.Palette.ADAPTIVE,colors=64).save(folder/file,optimize=True)
+            index+=1
+    assert index==612

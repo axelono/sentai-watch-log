@@ -1,3 +1,4 @@
+import {observatory} from './observatory.js';
 // Ray-marched solid: a bored hexagonal bow, a notched blade and three coloured glass slugs.
 const vertex = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const fragment = `
@@ -117,8 +118,10 @@ vec3 vault(vec2 p){
   }
   return colour;
 }
+${observatory}
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*res)/res.y;
+  if(reel>=0.){gl_FragColor=vec4(exposePlate(uv),1.);return;}
   float closeup=smoothstep(11.5,15.1,t);
   vec2 world=uv*mix(3.15,2.16,closeup)+vec2(1.20,-.12)*closeup;
   vec3 ro=vec3(world,3.1), rd=vec3(0.,0.,-1.);
@@ -192,7 +195,13 @@ export function prism(canvas, atlas){
   const pos=gl.getAttribLocation(program,'p');
   gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
   const size=gl.getUniformLocation(program,'res'),time=gl.getUniformLocation(program,'t');
-  return frame=>{
+  const reel=gl.getUniformLocation(program,'reel');
+  const reelTime=gl.getUniformLocation(program,'reelTime');
+  const reelPhase=gl.getUniformLocation(program,'reelPhase');
+  return (frame,shot=-1,elapsed=0,u=0)=>{
+    gl.uniform1f(reel,shot);
+    gl.uniform1f(reelTime,elapsed/12);
+    gl.uniform1f(reelPhase,u);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.uniform2f(size,canvas.width,canvas.height);gl.uniform1f(time,frame/12);
     gl.drawArrays(gl.TRIANGLES,0,3);
