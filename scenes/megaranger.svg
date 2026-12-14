@@ -14,8 +14,19 @@
     @keyframes mg-march { to {transform:translate(-8px,4px)} }
     @media (prefers-reduced-motion: reduce) { .scene-megaranger * { animation:none !important } }
   </style>
+  <defs><pattern id="megaranger-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M150 117l32-12h171l6 13-2 5H150Z"/><path d="M151 120h205m-203-3 27-10m11 14h45m84-13h26" fill="none"/></g>
+  <g id="megaranger">
+    <defs><linearGradient id="megaranger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M206 92V24q0-6 8-6h82q8 0 8 7v67h-30v8h-38v-8Z M312 44h32v74h-32Z" fill="url(#megaranger-tone)" stroke="none"/>
+    <path d="M207 24q0-5 8-5h80l-4 5h-79v62l-5 5Zm106 21h30l-5 5h-21v63l-4 4Z" fill="#32784e" stroke="none"/>
+    <path d="M220 29h23m48 3v9m-71 39h20m77-26h20m-19 28h8m-8 4h6" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M209 23l4-3h50m33 4 5 3v8m-89 54h17m-10-58h10m67 43v6h-12m33-20h17m-17 4h17m-18 18h18" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M206 92 V24 C206 20 210 18 214 18 H296 C300 18 304 20 304 24 V92 Z M214 26 H296 V84 H214 Z M236 92 V100 H274 V92 M226 104 H284"/>
+  <rect x="214" y="26" width="82" height="58" fill="url(#megaranger-phosphor)" opacity=".62"/>
+  <g stroke="#82d89c" opacity=".6" stroke-width=".85"><circle cx="270" cy="57" r="13"/><ellipse cx="270" cy="57" rx="6" ry="13"/><ellipse cx="270" cy="57" rx="13" ry="5"/><path d="M257 57h26m-13-13v26"/></g>
   <g stroke-width="1"><g class="ship"><path d="M236 76 l4 -6 l4 6 z"/><path class="shot" d="M240 68 v-4"/></g>
     <path class="invaders" d="M227 36h2v-2h4v2h2v3h-2v-1h-4v1h-2z M247 40h2v-2h4v2h2v3h-2v-1h-4v1h-2z M267 34h2v-2h4v2h2v3h-2v-1h-4v1h-2z M281 42h2v-2h4v2h2v3h-2v-1h-4v1h-2z" opacity=".8"/>
     <path class="cursor" d="M286 80 h6" stroke-width="1.6"/></g>

@@ -14,13 +14,22 @@
     @keyframes bioman-unfurl { 0%,20%,100% {transform:scale(.65,.55)} 66%,83% {transform:scale(1,1)} }
     @media (prefers-reduced-motion: reduce) { .scene-bioman * { animation:none !important } }
   </style>
+  <defs><pattern id="bioman-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M147 118l19-8 14 1 11-9 18-3 17 8 14-3 16 8 17 6Z"/><path d="M153 116l15-4 10 1m20-10 9-2 7 3m6 7 16-4" fill="none"/></g>
+  <g id="bioman">
+    <defs><linearGradient id="bioman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M268 40a22 22 0 1 0 44 0 22 22 0 1 0-44 0Z" fill="url(#bioman-tone)" stroke="none"/>
+    <path d="M280 21q-14 18 2 37l-7-4q-14-18 5-33Z" fill="#32784e" stroke="none"/>
+    <path d="M289 22q7 1 11 4m-21 13 8-2 5 2m4 15 6-2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M272 32q3-6 7-8m-7 17 4 2 6-1m7 8 6 1 5-3m-9-23 6 1 5 4m-59 85 9-2m43-4 7 2" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <circle cx="290" cy="40" r="22"/><path d="M276 34 c6 -4 12 2 18 -2 s10 4 12 0 M274 46 c8 3 14 -3 22 1" stroke-width="1" opacity=".7"/>
+  <circle fill="url(#bioman-phosphor)" cx="290" cy="40" r="22"/><path d="M276 34 c6 -4 12 2 18 -2 s10 4 12 0 M274 46 c8 3 14 -3 22 1" stroke-width="1" opacity=".7"/>
   <circle class="wave" cx="290" cy="40" r="26" stroke-width="1"/>
   <g stroke-width="1.2" opacity=".75">
-    <g class="gear"><circle cx="196" cy="106" r="10"/><circle cx="196" cy="106" r="3"/><path d="M196 92 v4 M196 116 v4 M182 106 h4 M206 106 h4 M186 96 l3 3 M203 113 l3 3 M206 96 l-3 3 M189 113 l-3 3"/></g>
-    <g class="gear b"><circle cx="222" cy="112" r="7"/><circle cx="222" cy="112" r="2"/><path d="M222 102 v3 M222 119 v3 M212 112 h3 M229 112 h3"/></g>
-    <g class="gear b"><circle cx="340" cy="108" r="8"/><circle cx="340" cy="108" r="2.4"/><path d="M340 97 v3 M340 116 v3 M329 108 h3 M348 108 h3 M332 100 l2 2 M346 114 l2 2"/></g></g>
+    <g fill="#174633" class="gear"><circle cx="196" cy="106" r="10"/><circle cx="196" cy="106" r="3"/><path d="M196 92 v4 M196 116 v4 M182 106 h4 M206 106 h4 M186 96 l3 3 M203 113 l3 3 M206 96 l-3 3 M189 113 l-3 3"/></g>
+    <g fill="#174633" class="gear b"><circle cx="222" cy="112" r="7"/><circle cx="222" cy="112" r="2"/><path d="M222 102 v3 M222 119 v3 M212 112 h3 M229 112 h3"/></g>
+    <g fill="#174633" class="gear b"><circle cx="340" cy="108" r="8"/><circle cx="340" cy="108" r="2.4"/><path d="M340 97 v3 M340 116 v3 M329 108 h3 M348 108 h3 M332 100 l2 2 M346 114 l2 2"/></g></g>
   <path d="M236 118 C250 106 268 102 290 104 S320 110 330 118"/>
   <path d="M262 104 V96 M258 100 l4 -4 l4 4 M290 104 V92 M285 97 l5 -5 l5 5 M312 106 V98 M308 102 l4 -4 l4 4" stroke-width="1.1"/>
   <g fill="#7be79a" stroke="none"><circle class="p" cx="270" cy="66" r="1.5"/><circle class="p" cx="292" cy="70" r="1.4"/><circle class="p" cx="308" cy="64" r="1.6"/><circle class="p" cx="280" cy="74" r="1.2"/></g>

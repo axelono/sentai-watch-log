@@ -12,6 +12,14 @@
 
     @media (prefers-reduced-motion: reduce) { .scene-turboranger * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M145 99l18-12 15 1 18-13 16 3 19-11 14 5 13 9 13 3v15ZM154 101V85l27-8 15 3-36 10v11Zm100-6V80h52v13Z"/><path d="M162 92l30-10m-29 14 23-6m71-6h44m-42 3v6m10-6v6m10-6v6m10-6v5" fill="none"/></g>
+  <g id="turboranger">
+    <defs><linearGradient id="turboranger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M168 126q46-18 103-20t85-10l-6-10q-42 12-94 14t-70 12Z" fill="url(#turboranger-tone)" stroke="none"/>
+    <path d="M185 123q45-15 97-18l-4 3q-52 3-93 15Z" fill="#32784e" stroke="none"/>
+    <path d="M198 118l8-3m14-3 10-2m19-3 9-1m35-5 11-2m21-4 10-2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M240 63h80m-72 1 4-3 3 3m8 0 4-3 3 3m9 0 4-3 3 3m9 0 4-3 3 3m-81 48 6-1m52-8 8-1" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M168 126 C214 108 296 110 356 96"/><path d="M186 112 C224 96 300 98 350 86" opacity=".8"/>
   <g stroke-width="2.4" stroke-dasharray="4 4" opacity=".6"><path d="M168 126 C214 108 296 110 356 96"/></g>

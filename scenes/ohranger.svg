@@ -11,6 +11,14 @@
     @keyframes ohranger-seal-light { 0%,28% {stroke-dashoffset:84; opacity:0} 40% {opacity:1} 85%,100% {stroke-dashoffset:0; opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-ohranger * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M145 114q33-20 63-11t65 2q38-17 84 4v10H145Z"/><path d="M151 113q27-13 44-10m-35 13 22-6m132-5q15-2 31 3m-25 2 17 2" fill="none"/></g>
+  <g id="ohranger">
+    <defs><linearGradient id="ohranger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M226 118l46-66 46 66Z" fill="url(#ohranger-tone)" stroke="none"/>
+    <path d="M227 117l45-64 7 64Z" fill="#32784e" stroke="none"/>
+    <path d="M246 95l3-4m8-8 3-5m10-12 2-4m8 35 14-1m-11 9 17-1m-48 5 4-5" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M256 77h27m-34 13h45m-51 13h59m-66 8h72m-50-33-2 4m8 4-2 4m13 5 1 4m12-4 2 5m-47 7-3 5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M226 118 L272 52 L318 118 M272 52 L280 118"/>
   <g opacity=".5" stroke-width="1"><path d="M240 98 H304 M250 84 H294 M258 72 H286 M266 62 H278"/></g>

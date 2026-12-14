@@ -13,6 +13,15 @@
     @keyframes dairanger-pearl-halo { 0% {transform:scale(.55);opacity:.85} 75%,100% {transform:scale(1.5);opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-dairanger * { animation:none !important } }
   </style>
+  <defs><pattern id="dairanger-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M160 118l30-52 16 24 24-50 22 40 18-22 30 60Zm127 0 27-48 26 28 16-12v32Z"/><path d="M173 104l16-31-3 18m24-5 18-36-6 22m16-13 11 22m6 0 14-19-4 18m37 17 12-20-4 16" fill="none"/></g>
+  <g id="dairanger">
+    <defs><linearGradient id="dairanger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M214 36q16-13 32 0l-5 2v4h-22v-4Zm6-8q10-12 20 0l-4 2v4h-13v-4Z" fill="url(#dairanger-tone)" stroke="none"/>
+    <path d="M216 36l14-6 12 6Zm7-8 7-5 7 5Z" fill="#32784e" stroke="none"/>
+    <path d="M220 38h19m-13-8h9m-8 2v2m5-2v2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M218 36l9-4m6 0 8 4m-17 4v-2m4 2v-2m5 2v-2m-57 70v7m8-8v7m6-42-3 6m82-12-3 6" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M160 118 L190 66 L206 90 L230 40 L252 80 L270 58 L300 118 M286 118 L314 70 L340 98 L356 86"/>
   <g opacity=".45" stroke-width="1"><path d="M230 40 l-8 18 M190 66 l-6 12 M314 70 l-6 14"/></g>
@@ -20,7 +29,7 @@
   <path class="dragon" d="M150 52 C176 30 196 70 222 56 S256 24 280 44 S318 70 340 40 S356 26 352 20" stroke-width="1.6"/>
   <g class="mist" stroke-width="1" opacity=".55" stroke-dasharray="14 5 4 5"><path d="M170 76 H260 M200 84 H300"/></g>
   <g class="mist b" stroke-width="1" opacity=".45" stroke-dasharray="10 6"><path d="M240 100 H350 M180 106 H270"/></g>
-  <circle class="pearl" cx="292" cy="22" r="4"/>
+  <circle class="pearl" fill="url(#dairanger-phosphor)" cx="292" cy="22" r="4"/>
   <path d="M168 118 V100 M190 118 V100 M162 100 H196 M164 96 H194 M166 92 C172 94 186 94 192 92" stroke-width="1.2"/>
   <!-- Mountain shrine and stone pilgrimage steps -->
   <path d="M219 39q11-4 22 0m-17-12q6-3 12 0m-53 75v14m-12-17 4 6h9l4-6m38-55-3 6h7l-7 5h7l-10 7h6l-10 8" stroke-width="1.35"/>
