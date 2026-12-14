@@ -197,6 +197,37 @@ Each season gets a CRT line drawing in the roll-call screen, from Axel's mood mo
 
 **Canvas effects layer (Axel's pick after the formats comparison, `assets/references/scene-formats.html`).** A transparent canvas sits over the SVG scene for what line art can't do: rain, a new random bolt each strike, sparks. The SVG keeps its CSS life underneath. Effects live in one library, `js/scene-fx.js`; a season only declares which it uses and where, in scene units (`FX.denziman = { rain, bolt: { to: [281, 28] } }`). It runs at ~30 fps and only while the roll-call is on screen; Pause motion, reduced motion, a background tab and an install stop it and leave one still frame. Every scene now shows through the same window, `viewBox="144 0 216 128"`, so keep everything right of x 144. Level of detail: Kakuranger's (layered ridges, dark fills under the lines, a phosphor scanline pattern on light sources); Denziman and Gingaman are redrawn to it.
 
+### Roll-call scenes, next job (for Codex, picked by Axel 2026-12-13)
+
+Bring the other 18 scenes up to Denziman's level: a Kakuranger-level redraw of the SVG plus canvas effects from `js/scene-fx.js`. Gingaman is already redrawn and only needs its effects. **Keep every subject as it is**: Axel approved them and they echo each season's key. Don't swap a subject for something "cooler" (no trains for Turboranger, no pyramid outside Ohranger, no generic base on a cliff).
+
+**How to work**
+- Redraw = layered depth (a far ridge in the dim green, mid cliffs or buildings with dark fills `#113b30`/`#174633` and hatching, a ground or sea strip, foreground foliage or detail), lines in `#7be79a`/`#a5f3af`/`#5fab88`, the phosphor scanline `<pattern>` on light sources (moon, sun, screens, domes), ids prefixed per season. Keep the scene's existing CSS life unless the canvas takes that job over (as the bolt did for Denziman); keep everything right of x 144 and inside y 0-128.
+- Effects: add what's missing to the library as general, parameterised effects (never season-specific code in the loop), then give each season one line in `FX`. Positions are in scene units (the 360x128 viewBox); read them off the SVG.
+- New effects the list below needs: `particles` (drift/fall/rise of dots: count, area, direction, speed, colour), `leaves` (fluttering falling shapes), `fireflies` (wandering blinking dots), `embers` (rising and fading from a point), `smoke` (soft puffs rising from a point), `mist` (slow horizontal bands), `glints` (sparkles at random spots along a line, for water), `spray` (fine droplets bursting up from a point), `stars` (twinkle at given points or random in an area), `meteor` (a streak at random intervals), `streams` (dots running along given polylines, for data or light), `beams` (a light cone that sweeps), `pulse` (rings expanding from a point). Each must draw a sensible still frame for Pause motion and reduced motion.
+- Same budget as Denziman: one canvas, ~30 fps, nothing runs while hidden, paused or during an install. Keep particles to a few dozen per scene.
+- Check each one at 412x915 on the sample's "Preview scenery" picker and in `assets/references/scenes.html`; no console errors; still frames look intentional. Batches of six, each PR with a preview link; merge on Axel's word.
+
+**Per season** (subject stays; detail pass; canvas effects)
+- **Sun Vulcan** - sun rising over the split horizon. Detail: hatched hill range, sea with long reflection band, sun disc in phosphor. FX: `glints` on the sea under the sun, `particles` of warm motes rising, gulls stay SVG.
+- **Goggle-V** - five apparatus over the arena, ruins behind. Detail: the arena as a solid stadium bowl with tiers, ruins with fills, the gem in phosphor. FX: `stars` (sparkle) trailing each apparatus, `glints` off the gem.
+- **Dynaman** - hilltop lab with the atom. Detail: hill with hatched slopes, lab building with windows, dome in phosphor. FX: `particles` orbiting (electron trails), occasional `pulse` from the nucleus.
+- **Bioman** - Bio Planet over a land of gears. Detail: planet with phosphor surface, gears with fills, hills and saplings. FX: `particles` of Bio light falling from the planet onto the land, `pulse` rings from the planet.
+- **Changeman** - five light columns rising from the crack under the base. Detail: mountains with hatching, base with fills, the crack glowing. FX: `particles` rising up each column, `pulse` along the ground from the crack, small `smoke`/dust at the crack.
+- **Flashman** - distant planet, the five home stars in their constellation, the ridge. Detail: planet with rings in phosphor, rocky ridge with fills. FX: `stars` twinkling, `meteor` now and then, a `pulse` from the supernova.
+- **Maskman** - ink-painting dojo under the waterfall. Detail: brush ridges with fills, the dojo roof solid, the pool. FX: `spray` at the foot of the falls, `mist` bands drifting, `pulse` (aura) from the dojo.
+- **Liveman** - sky, grassland, sea with falcon, lion, dolphin. Detail: grass hills with fills, sea with depth lines, the three beasts solid. FX: `glints` on the sea, `spray` when the dolphin re-enters, `leaves`-style grass seeds drifting.
+- **Turboranger** - the race circuit with the start lights and seal stones. Detail: grandstand and pit building with fills, track with kerbs, hills behind. FX: `streams` of light along the track (cars passing), `particles` of dust behind them, `pulse` from the seal stones.
+- **Fiveman** - the chalkboard lesson with the invader sketch. Detail: board frame solid, chalk tray, classroom wall. FX: `particles` of chalk dust drifting down from the writing, `glints` on the invader's window.
+- **Jetman** - city skyline, jet squadron, the rift (borrow the giant bird beaming over the city from ChatGPT's sheet if it fits). Detail: city with depth and fills, the rift edges. FX: `streams` for contrails, `particles` crackling at the rift, `beams` from the bird.
+- **Zyuranger** - volcano and ruins, pterosaur, footprints. Detail: volcano with hatched slopes, jungle ferns with fills, ruins solid. FX: `embers` and `smoke` from the crater, `fireflies` in the ferns.
+- **Dairanger** - temple on misty peaks, dragon, pearl, gate. Detail: peaks with ink-style fills, temple roofs solid, the pearl in phosphor. FX: `mist` bands, `particles` around the pearl, a `pulse` from the pearl.
+- **Kakuranger** - already at the level. FX only: `leaves` (cherry petals) drifting, a `meteor`-like shuriken streak now and then, `fireflies` over the town.
+- **Ohranger** - the pyramid with machine towers. Detail: desert dunes with hatching, pyramid blocks, towers as lattice with fills. FX: `particles` of sand blowing, `pulse` from the apex, tower lights stay SVG.
+- **Carranger** - the garage at dusk under the stars. Detail: street with kerb and lamp, garage with tools inside, the car solid. FX: `stars` twinkling, `particles` of exhaust from the car, a `glints` flicker on the sign.
+- **Megaranger** - the late-90s home computer (borrow the wireframe globe on the monitor from ChatGPT's sheet). Detail: desk, monitor bezel and tower with fills, screen in phosphor. FX: `streams` of data running up from the tower into the screen, `particles` of pixels on the screen.
+- **Gingaman** - already redrawn. FX only: `leaves`, `fireflies`, `particles` of star-light rising from the beast.
+
 ### Key art style (current)
 
 Decided by Axel on 2026-12-09; this overrides the horizontal key drawings below wherever they differ.
