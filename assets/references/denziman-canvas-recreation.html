@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Denziman's current animation, recreated on canvas (curiosity demo)</title>
+<!-- The live Denziman season-complete sequence (DESIGN.md: "Denziman upgrade" + "Denziman flight and landing"),
+     redrawn beat for beat on one full-window canvas instead of SVG + Web Animations. Phone HQ layout: bay on top,
+     workbench key below. Tap to replay. -->
+<style>
+  html,body { margin:0; height:100%; background:#05100c; color:#bdfacc; font:12px ui-monospace,monospace; overflow:hidden }
+  canvas { position:fixed; inset:0; width:100%; height:100% }
+  #hud { position:fixed; left:10px; bottom:8px; opacity:.7; pointer-events:none }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">Denziman · current animation on canvas · <span id="beat"></span> · tap to replay</div>
+<script src="../../keys/vector-keys.js"></script>
+<script src="../../robot/vector-robot.js"></script>
+<script>
+(async () => {
+  const cv = document.getElementById('c'), g = cv.getContext('2d'), beatLabel = document.getElementById('beat');
+  let W, H;
+  function size() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); if (run) layout(); }
+  const load = svg => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  const keyBefore = await load(SentaiKeys.renderKey('denziman', 'before'));
+  const keyAfter = await load(SentaiKeys.renderKey('denziman', 'after'));
+  const [RW, RH] = SentaiRobot.size;
+  const robotEmpty = await load(SentaiRobot.render([], { ghost: true }));
+  const robotDone = await load(SentaiRobot.render([1], { ghost: true }));
+  const spineOnly = await load(SentaiRobot.render([1], { cradle: false }));
+  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden';
+  probe.innerHTML = SentaiRobot.render([1], { cradle: false }); document.body.append(probe);
+  const sb = probe.querySelector('[data-part-number="1"]').getBBox(); probe.remove();
+  const SPINE = { x: sb.x - 4, y: sb.y - 4, w: sb.width + 8, h: sb.height + 8 };
+  const OUTLINES = SentaiRobot.shapes.map(p => ({ n: p.n, paths: p.d.map(d => new Path2D(d)) }));
+
+  const R = (a, b) => a + Math.random() * (b - a), tau = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const seg = (t, a, b) => clamp((t - a) / (b - a));
+  const ease = p => 1 - (1 - p) ** 3;
+  const BLUE = '#3fb0ff', PALE = '#cfeeff', GOLD = '#ffd75e';
+
+  // ---- shared drawing ----
+  function poly(pts) { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }
+  function partial(pts, p) {           // the first p (0..1) of a polyline, by length
+    const L = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(l); tot += l; }
+    let want = tot * p; const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) { if (want >= L[i - 1]) { out.push(pts[i]); want -= L[i - 1]; } else { const f = want / L[i - 1]; out.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]); break; } }
+    return out;
+  }
+  function at(pts, p) { const q = partial(pts, p); return q[q.length - 1]; }
+  function jag(a, b, rough, n = 9) { const pts = [a]; for (let i = 1; i < n; i++) { const t = i / n; pts.push([a[0] + (b[0] - a[0]) * t + R(-rough, rough), a[1] + (b[1] - a[1]) * t + R(-rough, rough) * .35]); } pts.push(b); return pts; }
+  function lightning(a, b, rough, forks = 3) { const main = jag(a, b, rough, 12); return { main, forks: Array.from({ length: forks }, () => { const s = main[Math.floor(R(2, main.length - 2))]; return jag(s, [s[0] + R(-rough * 2, rough * 2), s[1] + R(rough * .5, rough * 2.5)], rough / 2, 5); }) }; }
+  function glow(pts, w, a, colour = PALE) {
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
+    g.globalAlpha = a * .35; g.strokeStyle = BLUE; g.shadowColor = BLUE; g.shadowBlur = 24; g.lineWidth = w * 4; poly(pts); g.stroke();
+    g.globalAlpha = a; g.shadowBlur = 8; g.strokeStyle = colour; g.lineWidth = w; poly(pts); g.stroke();
+    g.restore();
+  }
+  function drawLightning(l, w, a) { glow(l.main, w, a, '#ffffff'); for (const f of l.forks) glow(f, w * .5, a * .8); }
+  function flash(a, c = '220,240,255') { if (a > 0) { g.fillStyle = `rgba(${c},${a})`; g.fillRect(0, 0, W, H); } }
+  function ring(x, y, r, a, w = 2) { if (a <= 0) return; g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = PALE; g.shadowColor = BLUE; g.shadowBlur = 14; g.globalAlpha = a; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, tau); g.stroke(); g.restore(); }
+  function sparks(list) { g.save(); g.globalCompositeOperation = 'lighter'; for (const s of list) { if (s.life <= 0) continue; g.fillStyle = s.c || PALE; g.globalAlpha = s.life; g.fillRect(s.x, s.y, 2, 2); s.x += s.vx; s.y += s.vy; s.vy += s.gr ?? .2; s.vx *= .985; s.life -= s.decay ?? .02; } g.restore(); }
+  function burst(x, y, n, v, extra = {}) { for (let i = 0; i < n; i++) { const a = R(0, tau), s = R(.3, 1) * v; run.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * .2, life: 1, ...extra }); } }
+  function cloudBank(x, y, w, dir, a, inner) {
+    // one union of overlapping puffs, filled only (stroking each puff would show every circle)
+    g.save(); g.globalAlpha = a;
+    const grad = g.createLinearGradient(0, y - 30, 0, y + 26); grad.addColorStop(0, '#2c4150'); grad.addColorStop(1, '#101c24'); g.fillStyle = grad;
+    g.shadowColor = '#000'; g.shadowBlur = 10;
+    g.beginPath(); for (let i = 0; i <= 10; i++) { const px = x + dir * i * w / 10, r = 16 + 9 * Math.abs(Math.sin(i * 1.7 + x * .01)), py = y + 6 * Math.sin(i * 2.3); g.moveTo(px + r, py); g.arc(px, py, r, 0, tau); }
+    g.rect(Math.min(x, x + dir * w), y, w, 14); g.fill(); g.shadowBlur = 0;
+    if (inner > 0) { g.globalCompositeOperation = 'lighter'; const gx = x + dir * w * R(.2, .8); const gr = g.createRadialGradient(gx, y, 2, gx, y, 60); gr.addColorStop(0, `rgba(160,210,255,${inner})`); gr.addColorStop(1, 'rgba(160,210,255,0)'); g.fillStyle = gr; g.fillRect(gx - 60, y - 60, 120, 120); }
+    g.restore();
+  }
+  // a dark circuit part sitting on the board; lit 0..1 lights it
+  function part(p, lit) {
+    const { x, y, kind } = p; g.save(); g.lineWidth = 1.2;
+    g.strokeStyle = lit > .05 ? `rgba(207,238,255,${.4 + .6 * lit})` : '#2f5a6e'; g.fillStyle = lit > .05 ? `rgba(63,176,255,${.25 + .5 * lit})` : '#0d1f29';
+    if (lit > .05) { g.shadowColor = BLUE; g.shadowBlur = 12 * lit; }
+    if (kind === 'chip') { g.fillRect(x - 7, y - 5, 14, 10); g.strokeRect(x - 7, y - 5, 14, 10); for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(x + i * 4, y - 5); g.lineTo(x + i * 4, y - 8); g.moveTo(x + i * 4, y + 5); g.lineTo(x + i * 4, y + 8); g.stroke(); } }
+    else if (kind === 'light') { g.beginPath(); g.arc(x, y, 3.2, 0, tau); g.fill(); g.stroke(); }
+    else if (kind === 'res') { g.fillRect(x - 6, y - 2.5, 12, 5); g.strokeRect(x - 6, y - 2.5, 12, 5); }
+    else { g.beginPath(); g.moveTo(x - 4, y - 5); g.lineTo(x - 4, y + 5); g.moveTo(x + 1, y - 5); g.lineTo(x + 1, y + 5); g.stroke(); }
+    g.restore();
+  }
+  // a right-angled trace with cut (45°) corners
+  function trace(x, y, steps, len) {
+    const pts = [[x, y]]; let dir = [[1, 0], [0, 1], [-1, 0], [0, -1]][Math.floor(R(0, 4))];
+    for (let i = 0; i < steps; i++) {
+      const l = R(len * .5, len), [px, py] = pts.at(-1); const c = 7;
+      pts.push([px + dir[0] * (l - c), py + dir[1] * (l - c)]);
+      const turn = Math.random() < .5 ? [dir[1], -dir[0]] : [-dir[1], dir[0]];
+      pts.push([px + dir[0] * l + turn[0] * c, py + dir[1] * l + turn[1] * c]); dir = turn;
+    }
+    return pts;
+  }
+
+  // ---- layout and one run ----
+  let run;
+  function layout() {
+    const bayH = H * .58, rs = Math.min(W * .86 / RW, bayH * .9 / RH);
+    run.bayBox = { x: W * .04, y: H * .04, w: W * .92, h: bayH };
+    run.bay = { x: (W - RW * rs) / 2, y: H * .04 + (bayH - RH * rs) / 2, s: rs };
+    const kw = Math.min(W * .14, H * .075, 90);
+    run.key = { x: W * .3, y: H * .8, w: kw, h: kw * 545 / 240 };
+    const b = run.bay; run.slot = { x: b.x + SPINE.x * rs, y: b.y + SPINE.y * rs, w: SPINE.w * rs, h: SPINE.h * rs };
+    run.joint = [run.slot.x + run.slot.w / 2, run.slot.y + run.slot.h * .55];
+  }
+  function start() {
+    run = { t0: performance.now(), sparks: [] };
+    layout();
+    const { key } = run;
+    // the click's circuit board, out from the key across the page
+    run.board = Array.from({ length: 14 }, () => { const pts = trace(key.x + R(-10, 10), key.y + R(-30, 30), Math.floor(R(3, 6)), Math.min(W, H) * .16); return { pts, parts: pts.slice(2).filter((_, i) => i % 2).map(([x, y]) => ({ x, y, kind: ['chip', 'light', 'res', 'cap'][Math.floor(R(0, 4))] })), dist: Math.hypot(pts.at(-1)[0] - key.x, pts.at(-1)[1] - key.y) }; });
+    // the power line from the bench to the joint: right angles, cut corners, pads, joints and parts on side traces
+    const [jx, jy] = run.joint, sx = key.x + key.w, sy = key.y - key.h * .2;
+    const mid1 = sx + (jx - sx) * .5;
+    const line = [[sx, sy], [mid1 - 8, sy], [mid1, sy - 8], [mid1, run.bayBox.y + run.bayBox.h + 16], [mid1 + Math.sign(jx - mid1) * 8, run.bayBox.y + run.bayBox.h + 8], [jx - Math.sign(jx - mid1) * 8, run.bayBox.y + run.bayBox.h + 8], [jx, run.bayBox.y + run.bayBox.h], [jx, jy]];
+    run.line = line;
+    run.lineJoints = line.slice(1, -1);
+    run.lineParts = run.lineJoints.map(([x, y], i) => ({ x: x + (i % 2 ? 16 : -16), y: y + (i % 2 ? -12 : 12), kind: ['chip', 'light', 'res', 'cap'][i % 4] }));
+    // the bay's back wall as a board: buses from the joint out to floor, ceiling and both walls, parts at the ends
+    const bb = run.bayBox, buses = [[jx, bb.y + 6], [jx, bb.y + bb.h - 6], [bb.x + 6, jy + R(-40, 40)], [bb.x + bb.w - 6, jy + R(-40, 40)], [bb.x + bb.w * .2, bb.y + 6], [bb.x + bb.w * .8, bb.y + bb.h - 6]];
+    run.wall = buses.map(([ex, ey]) => { const pts = [[jx, jy], [ex, jy + (ey - jy) * .45], [ex, ey]]; return { pts, phase: R(0, 1), part: { x: ex, y: ey, kind: ['chip', 'light', 'res', 'cap'][Math.floor(R(0, 4))] } }; });
+    run.pads = Array.from({ length: 90 }, () => [R(bb.x + 8, bb.x + bb.w - 8), R(bb.y + 8, bb.y + bb.h - 8)]);
+    run.flightBolts = []; run.events = {};
+  }
+  function once(name, fn) { if (!run.events[name]) { run.events[name] = true; fn(); } }
+
+  const T = { strike: 1.2, board: 1.9, charge: 3.1, discharge: 6.3, flight: 7.2, ride: 8.7, land: 12.1, surge: 14.1, lights: 16.7, end: 18.5 };
+  function frame(now) {
+    const t = (now - run.t0) / 1000, { key, bay, bayBox, slot } = run, [jx, jy] = run.joint;
+    beatLabel.textContent = t < T.strike ? 'storm rolls in' : t < T.board ? 'strike' : t < T.charge ? 'circuit board' : t < T.discharge ? 'one long charge' : t < T.flight ? 'discharge' : t < T.land ? 'flight: the power line' : t < T.surge ? 'landing: the wall becomes the board' : t < T.lights ? 'the surge' : 'lights back';
+    // room, bay and robot
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.shadowBlur = 0;
+    g.fillStyle = '#0a1d17'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#0d2230'; g.fillRect(bayBox.x, bayBox.y, bayBox.w, bayBox.h); g.strokeStyle = '#6c8a96'; g.lineWidth = 3; g.strokeRect(bayBox.x, bayBox.y, bayBox.w, bayBox.h);
+    const installed = t > T.land;
+    g.drawImage(installed ? robotDone : robotEmpty, bay.x, bay.y, RW * bay.s, RH * bay.s);
+    // workbench
+    g.fillStyle = '#132a2b'; g.fillRect(W * .04, H * .66, W * .92, H * .28); g.strokeStyle = '#5f7477'; g.lineWidth = 2; g.strokeRect(W * .04, H * .66, W * .92, H * .28);
+
+    // darkness: around the key during the click, the bay during the landing
+    const clickDark = seg(t, 0, .8) * (1 - seg(t, T.discharge + .3, T.flight + .3) * .5) * (t < T.land ? 1 : 1 - seg(t, T.land, T.land + .5));
+    flash(.55 * clickDark, '2,8,10');
+    const bayDark = t > T.land - .2 ? (1 - seg(t, T.lights, T.lights + 1.2)) : 0;
+    if (bayDark) { g.fillStyle = `rgba(1,6,10,${.85 * bayDark})`; g.fillRect(bayBox.x, bayBox.y, bayBox.w, bayBox.h); }
+
+    // storm: two banks roll in from either side and meet above the key; sheet lightning inside
+    const roll = ease(seg(t, .1, 1.1)), leave = seg(t, T.discharge + .2, T.discharge + 1.4), thin = t > T.flight ? .55 : 1, gone = seg(t, T.land - .3, T.land + .6);
+    const cloudA = .95 * thin * (1 - gone);
+    if (cloudA > .02) {
+      const sheet = Math.random() < .08 ? R(.3, .7) : 0, cy = H * .06;
+      cloudBank(-W * .5 + roll * W * .5 - leave * W * .3, cy, W * .55, 1, cloudA, sheet);
+      cloudBank(W * 1.5 - roll * W * .5 + leave * W * .3, cy + 6, W * .55, -1, cloudA, sheet);
+    }
+    // the key (trembling during the charge)
+    const charge = seg(t, T.charge, T.discharge), tremble = t > T.charge && t < T.discharge + .1 ? 1 + charge * charge * 5 : 0;
+    const turned = seg(t, T.discharge, T.discharge + .4);
+    g.save(); g.translate(key.x + R(-tremble, tremble), key.y + R(-tremble, tremble));
+    if (charge > 0 && t < T.flight) { g.shadowColor = BLUE; g.shadowBlur = 30 * charge; }
+    g.drawImage(keyBefore, -key.w / 2, -key.h / 2, key.w, key.h); g.globalAlpha = turned; g.drawImage(keyAfter, -key.w / 2, -key.h / 2, key.w, key.h);
+    g.restore(); g.globalAlpha = 1;
+
+    // the strike: a bolt feels its way down in jumps, then hits with a glow, a page flash and a ring, flickering out
+    if (t > T.strike - .5 && t < T.board + .4) {
+      once('leader', () => { run.strikeBolt = lightning([key.x + R(-40, 40), H * .07], [key.x, key.y - key.h * .45], 28, 4); });
+      const reach = seg(t, T.strike - .5, T.strike), steps = Math.floor(reach * 6) / 6;
+      if (t < T.strike) glow(partial(run.strikeBolt.main, steps), 1.4, .7);
+      else { const a = 1 - seg(t, T.strike, T.board + .4), flick = Math.random() < .35 ? .35 : 1; drawLightning(run.strikeBolt, 2.2, a * flick); flash(.6 * (1 - seg(t, T.strike, T.strike + .25))); ring(key.x, key.y, 10 + seg(t, T.strike, T.strike + .7) * W * .4, 1 - seg(t, T.strike, T.strike + .7)); once('hit', () => burst(key.x, key.y - key.h * .45, 40, 5)); }
+    }
+    // the circuit board spreads out from the key; parts come up dark at turns and ends
+    const boardFade = (1 - seg(t, T.discharge + .15, T.discharge + .9)) * (t > T.flight ? .35 : 1) * (1 - seg(t, T.land, T.land + .6));
+    if (t > T.board && boardFade > .02) {
+      const grow = ease(seg(t, T.board, T.charge + .2)), bright = .35 + .65 * charge, drainFlash = t > T.discharge && t < T.discharge + .2 ? 1 : 0;
+      for (const tr of run.board) {
+        const shown = partial(tr.pts, grow);
+        g.save(); g.strokeStyle = `rgba(63,176,255,${(.35 + .5 * bright + drainFlash) * boardFade})`; g.lineWidth = 1.6; g.shadowColor = BLUE; g.shadowBlur = 6 * bright; poly(shown); g.stroke(); g.restore();
+        for (const p of tr.parts) { const lit = charge > 0 ? clamp((charge * 1.4) - (1 - tr.dist / (Math.min(W, H) * .9))) : 0; if (grow > .3) { g.globalAlpha = boardFade; part(p, lit); g.globalAlpha = 1; } }
+        if (charge > 0 && t < T.discharge) { // streams of light running back in toward the key
+          for (let k = 0; k < 2; k++) { const pp = 1 - ((t * (.5 + charge) + k * .5 + tr.dist * .003) % 1); const [sx, sy] = at(tr.pts, pp); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#e6f6ff'; g.shadowColor = BLUE; g.shadowBlur = 10; g.beginPath(); g.arc(sx, sy, 2.2, 0, tau); g.fill(); g.restore(); }
+        }
+      }
+    }
+    // during the charge: a ring of light closes on the key, small arcs crawl over it more and more often
+    if (charge > 0 && t < T.discharge) {
+      ring(key.x, key.y, key.w * (2.4 - charge * 1.8), .3 + .6 * charge, 1.5);
+      if (Math.random() < .15 + charge * .7) glow(jag([key.x + R(-key.w / 2, key.w / 2), key.y + R(-key.h / 2, key.h / 3)], [key.x + R(-key.w / 2, key.w / 2), key.y + R(-key.h / 2, key.h / 3)], 6, 4), 1, R(.5, 1));
+    }
+    // the discharge: the bolt flashes white, sparks fan out past the rim, a flash and a ring across the page
+    if (t > T.discharge && t < T.discharge + 1) {
+      once('discharge', () => burst(key.x, key.y - key.h * .1, 90, 8));
+      flash(.5 * (1 - seg(t, T.discharge, T.discharge + .3))); ring(key.x, key.y, seg(t, T.discharge, T.discharge + .8) * Math.max(W, H) * .7, 1 - seg(t, T.discharge, T.discharge + .8), 3);
+    }
+
+    // flight: the power line unrolls from the bench to the joint as a stretch of board, then the spine rides it
+    if (t > T.flight && t < T.land + .8) {
+      const lay = ease(seg(t, T.flight, T.ride)), ride = seg(t, T.ride, T.land), fade = 1 - seg(t, T.land, T.land + .8);
+      const laid = partial(run.line, lay), litTo = ride;
+      g.save(); g.lineCap = 'round';
+      g.globalAlpha = fade; g.strokeStyle = '#1d4a63'; g.lineWidth = 9; poly(laid); g.stroke();                       // the board strip
+      g.strokeStyle = '#2f7fb0'; g.lineWidth = 2; poly(laid); g.stroke();                                              // its trace
+      g.fillStyle = '#6fa9c9'; for (let i = 0; i < 40; i++) { const p = i / 40; if (p > lay) break; const [px, py] = at(run.line, p); g.fillRect(px - 1, py - 6, 2, 2); g.fillRect(px - 1, py + 4, 2, 2); } // pads along its edges
+      g.restore();
+      run.lineJoints.forEach(([x, y], i) => { const jp = (i + 1) / (run.line.length - 1); if (jp <= lay) { g.globalAlpha = fade; g.fillStyle = ride > jp ? PALE : '#2f7fb0'; g.fillRect(x - 3, y - 3, 6, 6); g.strokeStyle = '#2f7fb0'; g.beginPath(); g.moveTo(x, y); g.lineTo(run.lineParts[i].x, run.lineParts[i].y); g.stroke(); part(run.lineParts[i], ride > jp ? 1 : 0); g.globalAlpha = 1; } });
+      if (ride > 0) {
+        glow(partial(run.line, litTo), 2, fade);                                                                       // lit white behind the spine
+        const [px, py] = at(run.line, ease(ride)), sw = slot.w * (.35 + .65 * ride), sh = slot.h * (.35 + .65 * ride);
+        run.lineJoints.forEach(([x, y], i) => { const jp = (i + 1) / (run.line.length - 1); if (Math.abs(ease(ride) - jp) < .03) once('j' + i, () => burst(x, y, 18, 4)); });
+        // the storm cell follows overhead and strikes the line ahead
+        const cellX = px, cellY = Math.max(H * .02, py - H * .18);
+        cloudBank(cellX - 50, cellY, 100, 1, .9 * fade, Math.random() < .2 ? .5 : 0);
+        if (Math.random() < .07 && ride < .9) { const ahead = at(run.line, Math.min(1, ease(ride) + R(.05, .15))); run.flightBolts.push({ l: lightning([cellX + R(-20, 20), cellY + 10], ahead, 14, 1), life: 1 }); }
+        for (const b of run.flightBolts) { if (b.life > 0) { drawLightning(b.l, 1.6, b.life); b.life -= .08; } }
+        g.save(); g.shadowColor = BLUE; g.shadowBlur = 24; if (t < T.land) g.drawImage(spineOnly, SPINE.x, SPINE.y, SPINE.w, SPINE.h, px - sw / 2, py - sh / 2, sw, sh); g.restore();
+      }
+      // the last and biggest bolt: a stepped leader, a flash over the page, onto the landing point
+      if (t > T.land - .45 && t < T.land + .5) {
+        once('final', () => { run.finalBolt = lightning([jx + R(-60, 60), H * .02], [jx, jy], 34, 5); });
+        if (t < T.land) glow(partial(run.finalBolt.main, Math.floor(seg(t, T.land - .45, T.land) * 6) / 6), 1.6, .8);
+        else { drawLightning(run.finalBolt, 3, (1 - seg(t, T.land, T.land + .5)) * (Math.random() < .3 ? .5 : 1)); flash(.7 * (1 - seg(t, T.land, T.land + .3))); }
+      }
+    }
+
+    // landing, in the dark bay: sparks and a ring at the joint, then the back wall becomes the board
+    if (t > T.land) {
+      once('joint', () => burst(jx, jy, 60, 6));
+      ring(jx, jy, 6 + seg(t, T.land, T.land + .6) * 60, 1 - seg(t, T.land, T.land + .6), 2.5);
+      const wall = seg(t, T.land + .3, T.land + 1.4), wallFade = 1 - seg(t, T.lights, T.lights + 1.4);
+      if (wall > 0 && wallFade > 0) {
+        g.save(); g.beginPath(); g.rect(bayBox.x, bayBox.y, bayBox.w, bayBox.h); g.clip();
+        g.fillStyle = `rgba(63,140,190,${.35 * wall * wallFade})`; for (const [x, y] of run.pads) g.fillRect(x - 1.5, y - 1.5, 3, 3);
+        for (const bus of run.wall) {
+          const shown = partial(bus.pts, ease(wall));
+          g.strokeStyle = `rgba(63,176,255,${.7 * wallFade})`; g.lineWidth = 2; g.shadowColor = BLUE; g.shadowBlur = 8; poly(shown); g.stroke(); g.shadowBlur = 0;
+          if (wall >= 1) { g.globalAlpha = wallFade; part(bus.part, .5 + .5 * Math.abs(Math.sin(t * 3 + bus.phase * 9))); g.globalAlpha = 1;
+            const pp = (t * .7 + bus.phase) % 1, [px, py] = at(bus.pts, pp); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#e6f6ff'; g.shadowColor = BLUE; g.shadowBlur = 10; g.beginPath(); g.arc(px, py, 2.4, 0, tau); g.fill(); g.restore(); }
+        }
+        // the key's emblem in traces behind the robot: a double octagon, its bolt filling with gold
+        const em = seg(t, T.land + 1, T.land + 2), cx = bayBox.x + bayBox.w / 2, cy = bayBox.y + bayBox.h * .3, er = Math.min(bayBox.w, bayBox.h) * .22;
+        if (em > 0) {
+          g.globalAlpha = wallFade; g.strokeStyle = '#3fb0ff'; g.lineWidth = 1.6; g.shadowColor = BLUE; g.shadowBlur = 10;
+          for (const r of [er, er * .82]) { g.beginPath(); for (let i = 0; i <= 8; i++) { const a = (i / 8) * tau + tau / 16; const p = [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; i ? g.lineTo(...p) : g.moveTo(...p); } g.stroke(); }
+          const boltPts = [[cx + er * .1, cy - er * .6], [cx - er * .25, cy + er * .05], [cx + er * .02, cy + er * .05], [cx - er * .12, cy + er * .6], [cx + er * .3, cy - er * .1], [cx + er * .02, cy - er * .1], [cx + er * .1, cy - er * .6]];
+          g.fillStyle = `rgba(255,215,94,${seg(t, T.land + 1.6, T.surge) * .85})`; poly(boltPts); g.fill(); g.strokeStyle = GOLD; g.stroke(); g.shadowBlur = 0; g.globalAlpha = 1;
+        }
+        g.restore();
+      }
+      // the surge: the finished robot's outline draws itself in electric blue outward from the joint, part by part
+      const surge = seg(t, T.surge, T.lights + .4), sFade = 1 - seg(t, T.lights + .4, T.end);
+      if (surge > 0 && sFade > 0) {
+        g.save(); g.translate(bay.x, bay.y); g.scale(bay.s, bay.s);
+        g.globalCompositeOperation = 'lighter'; g.lineWidth = 2.2 / bay.s * 1.5; g.shadowColor = BLUE; g.shadowBlur = 12;
+        OUTLINES.forEach((o, i) => {
+          const local = clamp(surge * 1.6 - i / OUTLINES.length * .9);
+          if (local <= 0) return;
+          g.strokeStyle = `rgba(150,215,255,${(.5 + .5 * (local >= 1 ? Math.abs(Math.sin(t * 6 + i)) : 1)) * sFade})`;
+          g.setLineDash([1000 * local, 1000]); for (const p of o.paths) g.stroke(p);
+          if (local >= 1 && !run.events['flash' + i]) { run.events['flash' + i] = true; run.partFlash = { i, t }; }
+        });
+        g.setLineDash([]);
+        if (run.partFlash && t - run.partFlash.t < .25) { const o = OUTLINES[run.partFlash.i]; g.fillStyle = `rgba(200,235,255,${.4 * (1 - (t - run.partFlash.t) / .25)})`; for (const p of o.paths) g.fill(p); }
+        g.restore();
+      }
+    }
+    sparks(run.sparks); run.sparks = run.sparks.filter(s => s.life > 0);
+    if (t > T.end + 1) start();
+    requestAnimationFrame(frame);
+  }
+  addEventListener('resize', size); addEventListener('pointerdown', start);
+  size(); start(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
