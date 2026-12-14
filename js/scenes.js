@@ -25,6 +25,6 @@ export async function showScene(box, season) {
     svg.setAttribute('aria-hidden', 'true');
     box.replaceChildren(document.importNode(svg, true));
     box.hidden = false;
-    startFx(box, id);
+    try { startFx(box, id); } catch (error) { console.error(error); }  // a broken effect must not hide the scene, nor fail silently
   } catch { /* no scene is fine */ }
 }

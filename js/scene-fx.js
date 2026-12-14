@@ -19,8 +19,8 @@ const active = new WeakMap();
 export function startFx(box, id) {
   stopFx(box);
   const config = FX[id] ?? {};
-  const events = prepareEvents(id, svg);
   const svg = box.querySelector('svg');
+  const events = svg ? prepareEvents(id, svg) : null;
   if ((!FX[id] && !events) || !svg) return;
   const canvas = document.createElement('canvas');
   canvas.className = 'scene-fx';
