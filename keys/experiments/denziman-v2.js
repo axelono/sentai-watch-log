@@ -27,7 +27,7 @@
 //  14 Drive-in bolt         the biggest strike of the run grows down as the spine arrives and drives it in
 //  15 Blackout              the bay goes dark; embers fall from the joint
 //  16 Reboot                current runs out along the bay floor and up the walls, and the lights stutter back
-//  17 The future, outlined  live current traces the whole finished robot (Denziman only), then a spark writes the emblem
+//  17 The future, outlined  live current traces the whole finished robot (Denziman only), then a spark writes the emblem over it
 //  18 Storm clears          the clouds part, the rain stops, the last smog goes and the hangar comes back
 (function (root) {
   'use strict';
@@ -784,17 +784,20 @@
       return true;
     } });
 
-    // ...then a spark writes the team's emblem large on the back wall behind the robot.
+    // ...then a spark writes the team's emblem large across the bay, over the robot, while the outline dims to let it read.
     await fx.wait(LA.emblem);
+    const front = svgEl('g', { 'aria-hidden': 'true', 'pointer-events': 'none' }, bay);
+    const fade = (to, ms) => { const a0 = outlineAlpha, t0 = fx.now(); fx.add({ draw(g, t) { const k = clamp((t - t0) / ms); outlineAlpha = a0 + (to - a0) * k; return k < 1; } }); };
+    fade(0.35, 500);
     const sE = vb.height * 0.62 / 136, cx = vb.x + vb.width / 2, cy = vb.y + vb.height * 0.44;
-    s.emblem = svgEl('g', { transform: `translate(${(cx - 123 * sE).toFixed(1)} ${(cy - 108 * sE).toFixed(1)}) scale(${sE.toFixed(3)})`, fill: 'none', 'stroke-linejoin': 'round' }, room);
+    s.emblem = svgEl('g', { transform: `translate(${(cx - 123 * sE).toFixed(1)} ${(cy - 108 * sE).toFixed(1)}) scale(${sE.toFixed(3)})`, fill: 'none', 'stroke-linejoin': 'round' }, front);
     const eGlow = svgEl('path', { d: EMBLEM, stroke: BLUE, 'stroke-width': 7, opacity: 0.5, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, s.emblem);
     eGlow.style.filter = 'blur(3px)';
     const eCore = svgEl('path', { d: EMBLEM, stroke: '#e8f7ff', 'stroke-width': 2, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, s.emblem);
     const eFill = svgEl('path', { d: EMBLEM, fill: '#ffcb57', stroke: 'none', opacity: 0 }, s.emblem);
     s.emblem.insertBefore(eFill, eGlow);
     for (const p of [eGlow, eCore]) anims.push(p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: LA.write, easing: 'linear', fill: 'forwards' }));
-    anims.push(eFill.animate([{ opacity: 0 }, { opacity: 0.35 }], { duration: 600, delay: LA.write, fill: 'forwards' }));
+    anims.push(eFill.animate([{ opacity: 0 }, { opacity: 0.6 }], { duration: 600, delay: LA.write, fill: 'forwards' }));
     // the spark at the pen's tip (canvas), following the path through the emblem's own screen matrix
     const EL = eCore.getTotalLength ? eCore.getTotalLength() : 0, tW = fx.now();
     if (EL) fx.add({ draw(g, t) {
@@ -816,6 +819,9 @@
       { density: 3, speed: 0.5 * u, colours: ['207,238,255', '255,240,190'] });
     fx.add(reboot);
     await fx.wait(LA.reboot * 0.6);
+    // the emblem sinks into the robot as its own lights come back, and the outline comes back up with them
+    anims.push(s.emblem.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LA.reboot, easing: 'ease-in', fill: 'forwards' }));
+    fade(1, LA.reboot * 0.6);
     const step = 'steps(1, end)';
     anims.push(dark.animate([{ opacity: 0.9, easing: step }, { opacity: 0.5, offset: 0.2, easing: step }, { opacity: 0.8, offset: 0.32, easing: step }, { opacity: 0.25, offset: 0.55, easing: step }, { opacity: 0.45, offset: 0.65, easing: step }, { opacity: 0, easing: step }],
       { duration: LA.reboot, fill: 'forwards' }));
@@ -826,12 +832,13 @@
     s.dark = false;
 
     // 18. The storm clears: the outline and the emblem fade, the clouds part, the rain stops, the hangar comes back.
-    const tF = fx.now();
-    fx.add({ draw(g, t) { outlineAlpha = Math.max(0, 1 - (t - tF) / LA.clear); return outlineAlpha > 0; } });
+    const tF = fx.now(), aF = outlineAlpha;
+    fx.add({ draw(g, t) { outlineAlpha = Math.max(0, aF * (1 - (t - tF) / LA.clear)); return outlineAlpha > 0; } });
     anims.push(room.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LA.clear, fill: 'forwards' }));
     await clearStorm(s);
     await Promise.allSettled(anims.map(a => a.finished));
     room.remove();
+    front.remove();
     robot.getAnimations().forEach(a => a.cancel());
     robot.style.filter = s.robotFilter || '';
   }
