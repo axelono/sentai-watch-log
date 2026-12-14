@@ -1,0 +1,155 @@
+"""Original indexed-colour flipbook. Run python draw.py (Pillow) to rebuild relay.png."""
+from pathlib import Path
+from math import cos, sin, pi
+from PIL import Image, ImageDraw
+
+W, H = 208, 124
+COLS, FRAMES = 8, 72
+INK, DARK, GRID, STEEL, LIGHT = '#121b29', '#182638', '#25394a', '#546f76', '#b7ccc1'
+BRONZE, BRASS, GOLD, CREAM = '#754437', '#ba7449', '#efb968', '#ffedab'
+RED, YELLOW, BLUE = '#f66556', '#ffc550', '#58d2e7'
+TEAMS = (RED, YELLOW, BLUE)
+# Each two-letter-wide step in the movement comes from a separate silhouette.
+# Coordinates are local to the animal; feet, flukes and wing tips change per pose.
+def bird(d, pose):
+    wings = [
+        [(1,0),(-3,-3),(-10,-11),(-11,-8),(-9,-3),(-13,-5),(-9,1),(-2,4)],
+        [(1,0),(-5,-2),(-15,-4),(-12,-1),(-16,-1),(-9,3),(-2,4)],
+        [(1,0),(-6,1),(-12,6),(-8,5),(-10,9),(-3,6),(3,2)],
+        [(1,0),(-5,-1),(-12,-6),(-10,-1),(-12,-2),(-8,3),(-1,4)]]
+    d.poly([(-10,4),(-5,1),(2,0),(4,-3),(7,-3),(10,-1),(8,1),(4,2),(0,5),(-9,7)],RED)
+    d.poly(wings[pose], RED)
+    d.line([(-8,2),(-4,3),(1,1)],'#ffb38c')
+    d.poly([(6,-3),(8,-2),(10,-1),(7,0),(4,0)],CREAM)
+    d.dot(7,-2,INK)
+
+def lion(d, pose):
+    legs = [(-9,-5,5,9),(-6,-3,1,5),(-3,0,-2,3),(-8,-5,4,7)][pose]
+    for x,foot in zip((-6,-4,3,5),legs):
+        d.poly([(x,1),(x+2,1),(foot+2,6),(foot+3,7),(foot,7),(x-1,3)],BRASS)
+    d.line([(-7,0),(-11,-1),(-13,-5),(-15,-4)],YELLOW)
+    d.dot(-15,-5,BRASS)
+    d.poly([(-8,1),(-8,-2),(-5,-4),(1,-4),(4,-3),(5,1),(2,3),(-5,3)],YELLOW)
+    d.poly([(1,-5),(3,-8),(7,-8),(9,-5),(11,-3),(9,0),(7,0),(5,3),(2,2),(0,-1)],BRASS)
+    d.poly([(4,-6),(7,-7),(8,-4),(11,-3),(10,-1),(6,-1),(4,-3)],YELLOW)
+    d.dot(8,-4,INK)
+    d.line([(-6,-3),(-2,-3)],CREAM)
+
+def dolphin(d, pose):
+    tail = [-5,-2,3,0][pose]
+    d.poly([(-7,2),(-11,tail),(-16,tail-2),(-13,tail+1),(-16,tail+3),(-11,tail+2),(-6,5)],BLUE)
+    d.poly([(-9,3),(-7,0),(-3,-3),(0,-4),(-1,-8),(3,-6),(4,-4),(8,-4),(11,-2),(12,0),(15,1),(12,2),(7,1),(3,3),(0,6),(-1,3),(-6,5)],BLUE)
+    d.line([(-7,4),(-3,2),(3,0),(8,-1)],'#b5f7e7')
+    d.dot(9,-2,INK)
+
+class Sprite:
+    def __init__(self, draw,x,y):
+        self.d,self.x,self.y=draw,x,y
+    def pts(self,points):
+        return [(self.x+x,self.y+y) for x,y in points]
+    def poly(self,points,colour):
+        self.d.polygon(self.pts(points),fill=colour)
+    def line(self,points,colour):
+        self.d.line(self.pts(points),fill=colour)
+    def dot(self,x,y,colour):
+        self.d.point((self.x+x,self.y+y),fill=colour)
+
+animals = (bird,lion,dolphin)
+def frame(n):
+    im=Image.new('RGB',(W,H),DARK)
+    d=ImageDraw.Draw(im)
+    for y in range(6,H,8):
+        for x in range(4,W,8):
+            d.point((x,y),GRID)
+    for x in (8,199):
+        for y in (8,115):
+            sign=1 if x==8 else -1
+            d.line([(x+sign*5,y),(x,y),(x,y+(4 if y==8 else -4))],fill=STEEL)
+    d.ellipse((22,94,191,103),fill=INK)
+    # The rail has three uncut brass tabs. Each handoff cuts a permanent ward.
+    ends=(21,41,61)
+    installed=sum(n>=end for end in ends)
+    edge=[(182,76),(173,84)]
+    for i,x in reversed(list(enumerate((115,137,159)))):
+        edge.extend([(x+10,84),(x+10,77),(x+5,77),(x+5,81),(x,81),(x,84)]
+                    if i<installed else [(x+10,84),(x,84)])
+    outline=[(70,57),(89,57),(94,61),(168,61),(182,68)]+edge+[(92,84),(87,89),(70,89)]
+    d.polygon([(x+1,y+3) for x,y in outline],fill=INK)
+    d.polygon(outline,fill=BRASS,outline=GOLD)
+    d.polygon([(93,62),(168,62),(178,68),(97,68)],fill=GOLD)
+    d.line([(94,63),(166,63),(172,66)],fill=CREAM)
+    d.polygon([(97,69),(177,69),(173,73),(97,73)],fill=BRONZE)
+    for i,x in enumerate((115,137,159)):
+        d.rectangle((x,69,x+9,71),fill=TEAMS[i] if installed>i else INK)
+    # Octagonal gearbox: separate castings, screws, drum teeth and enamel dial.
+    housing=[(23,45),(34,34),(72,34),(84,45),(84,79),(72,91),(34,91),(23,80)]
+    d.polygon([(x+2,y+4) for x,y in housing],fill=INK)
+    d.polygon(housing,fill=BRONZE,outline=GOLD)
+    d.line([(25,77),(25,46),(35,36),(70,36)],fill=CREAM,width=2)
+    d.line([(37,88),(71,88),(81,78),(81,48)],fill=BRASS,width=2)
+    d.rectangle((82,56,91,85),fill=STEEL,outline=INK)
+    for x in (84,87,90):
+        d.line((x,58,x,82),fill=LIGHT)
+    for x,y in [(32,45),(74,45),(32,80),(74,80)]:
+        d.rectangle((x-1,y-1,x+1,y+1),fill=GOLD)
+        d.point((x,y),fill=INK)
+    cx,cy=54,62
+    for r,col in [(25,INK),(23,STEEL),(21,BRASS),(19,INK),(17,'#21434b')]:
+        d.ellipse((cx-r,cy-r,cx+r,cy+r),fill=col)
+    kind=min(2,max(0,(n-3)//20))
+    tick=(n-3)%20
+    for a in range(24):
+        theta=(a/12+min(tick,4)/48)*pi
+        d.point((round(cx+22*cos(theta)),round(cy+22*sin(theta))),fill=CREAM)
+    for i in range(3):
+        start=148+i*120
+        d.arc((cx-18,cy-18,cx+18,cy+18),start,start+94,fill=TEAMS[i] if i<=installed else STEEL,width=2)
+    if n < 63:
+        animals[kind](Sprite(d,cx+1,cy+1),n//3%4)
+    else:
+        # The completed dial is a three-colour pawl, with the tooth in its hub.
+        for i,col in enumerate(TEAMS):
+            def polar(angle,r):
+                return (round(cx+r*cos(angle)),round(cy+r*sin(angle)))
+            a=i*2*pi/3-pi/2
+            d.polygon([polar(a,13),polar(a+.48,9),polar(a+.9,4),polar(a+.2,5)],fill=col)
+        d.rectangle((cx-2,cy-2,cx+2,cy+2),fill=CREAM)
+    for i in range(3):
+        x=45+i*8
+        d.rectangle((x,87,x+5,89),fill=TEAMS[i] if installed>i else DARK)
+    # Flipbook beats: launch from the dial, carry a tooth down the rail, stamp it.
+    if 3<=n<63:
+        amount=min(1,tick/16)
+        dx=(119,141,163)[kind]
+        x=round(59+(dx-59)*amount)
+        height=(24,7,18)[kind]
+        y=round(57-16*min(amount*4,1)-height*abs(sin(amount*pi*(2 if kind==1 else 1))))
+        if tick<17:
+            for j in (1,2,3):
+                d.line((x-10-j*4,y+2+j,x-9-j*4,y+2+j),fill=(STEEL,BRASS,TEAMS[kind])[3-j])
+            animals[kind](Sprite(d,x,y),tick//2%4)
+            d.rectangle((x-1,y+9,x+2,y+11),fill=CREAM)
+        else:
+            y=round(46+(tick-16)*10)
+            d.line((dx,y-9,dx,y-3),fill=TEAMS[kind])
+            d.rectangle((dx-2,y-2,dx+2,y),fill=CREAM)
+        if tick>=18:
+            for j in range(5):
+                a=(j+1)*pi/6
+                xx=dx+round(cos(a)*(tick-16)*3)
+                yy=79-round(sin(a)*(tick-16)*3)
+                d.point((xx,yy),fill=CREAM)
+    elif n>=63:
+        # All three channels discharge toward the tip, then hold on the finished key.
+        for i,col in enumerate(TEAMS):
+            x=100+i*18+(n-63)*5
+            if x<176:d.line((x,70,min(176,x+9),70),fill=col)
+        for i,col in enumerate(TEAMS):
+            d.line((174+i*2,74-i,178+i,70-i),fill=col)
+    return im
+
+if __name__=='__main__':
+    sheet=Image.new('RGB',(W*COLS,H*(FRAMES//COLS)),DARK)
+    for n in range(FRAMES):
+        sheet.paste(frame(n),(n%COLS*W,n//COLS*H))
+    sheet.convert('P',palette=Image.Palette.ADAPTIVE,colors=32).save(Path(__file__).with_name('relay.png'),optimize=True)

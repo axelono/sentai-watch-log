@@ -1,0 +1,77 @@
+// Ray-marched solid: a bored hexagonal bow, a notched blade and three coloured glass slugs.
+const vertex = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const fragment = `
+precision highp float;
+uniform vec2 res;
+uniform float t;
+mat2 rot(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
+float box(vec3 p,vec3 b){vec3 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
+float hex(vec2 p){p=abs(p);return max(p.y,dot(p,vec2(.866,.5)));}
+vec2 model(vec3 p){
+  p.xz=rot(.38+.82*sin(t*1.04-.65))*p.xz;
+  p.xy=rot(.12)*p.xy;
+  vec3 h=p-vec3(-.88,.04,0.);
+  float rim=max(max(hex(h.xy)-.52,.31-hex(h.xy)),abs(h.z)-.19)-.035;
+  float blade=box(p-vec3(.43,0.,0.),vec3(.91,.16,.115))-.035;
+  for(int i=0;i<3;i++){
+    float z=float(i);
+    blade=max(blade,-box(p-vec3(.56+z*.25,-.17+.04*z,0.),vec3(.057,.083,.22)));
+  }
+  vec2 best=vec2(min(rim,blade),1.);
+  for(int i=0;i<3;i++){
+    float j=float(i);
+    float advance=smoothstep(.3+j*1.35,1.4+j*1.35,t);
+    vec3 q=h; q.xy=rot(j*2.094+advance*.40)*q.xy;
+    q.y-=.30+(1.-advance)*.21;
+    float gem=abs(q.x)*.76+abs(q.y)*1.23+abs(q.z)*1.1-.26;
+    if(gem<best.x)best=vec2(gem,j+2.);
+  }
+  float flute=box(p-vec3(.35,.06,.112),vec3(.76,.025,.012))-.008;
+  if(flute<best.x)best=vec2(flute,5.);
+  return best;
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*res)/res.y;
+  vec3 ro=vec3(uv*3.15,3.1), rd=vec3(0.,0.,-1.);
+  vec3 bg=mix(vec3(.053,.082,.13),vec3(.14,.23,.27),clamp(.75-length(uv*.98),0.,1.));
+  float travel=0.; vec2 hit;
+  for(int i=0;i<72;i++){
+    hit=model(ro+rd*travel); if(hit.x<.0015||travel>4.4)break;
+    travel+=max(.001,hit.x*.84);
+  }
+  vec3 col=bg;
+  if(travel<=4.4 && hit.x<.003){
+    vec3 p=ro+rd*travel; vec2 e=vec2(.0015,0.);
+    vec3 n=normalize(vec3(model(p+e.xyy).x-model(p-e.xyy).x,model(p+e.yxy).x-model(p-e.yxy).x,model(p+e.yyx).x-model(p-e.yyx).x));
+    vec3 metal=vec3(.68,.59,.38);
+    if(hit.y>1.5)metal=hit.y<2.5?vec3(.99,.14,.12):hit.y<3.5?vec3(1.,.67,.12):hit.y<4.5?vec3(.05,.77,.94):vec3(.20,.32,.36);
+    vec3 l=normalize(vec3(-.45,.78,1.));float dif=max(dot(n,l),0.);
+    float band=smoothstep(.22,.30,n.y)*.28+smoothstep(.70,.73,n.x)*.45;
+    col=metal*(.34+.68*dif+band)+vec3(.93,.95,1.)*pow(max(dot(n,normalize(l-rd)),0.),29.)*.68;
+    col+=vec3(.12,.23,.26)*pow(1.-max(n.z,0.),2.);
+  }
+  gl_FragColor=vec4(col,1.);
+}`;
+export function prism(canvas){
+  const gl=canvas.getContext('webgl',{alpha:false,antialias:false});
+  if(!gl) throw new Error('WebGL is unavailable in this browser.');
+  const program=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+    const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const pos=gl.getAttribLocation(program,'p');
+  gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+  const size=gl.getUniformLocation(program,'res'),time=gl.getUniformLocation(program,'t');
+  return frame=>{
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.uniform2f(size,canvas.width,canvas.height);gl.uniform1f(time,frame/12);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  };
+}
