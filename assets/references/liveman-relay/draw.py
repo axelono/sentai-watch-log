@@ -4,7 +4,7 @@ from math import cos, sin, pi
 from PIL import Image, ImageDraw
 
 W, H = 208, 124
-COLS, FRAMES = 8, 144
+COLS, FRAMES = 8, 192
 INK, DARK, GRID, STEEL, LIGHT = '#121b29', '#182638', '#25394a', '#546f76', '#b7ccc1'
 BRONZE, BRASS, GOLD, CREAM = '#754437', '#ba7449', '#efb968', '#ffedab'
 RED, YELLOW, BLUE = '#f66556', '#ffc550', '#58d2e7'
@@ -155,10 +155,42 @@ def flight(n, key):
     reveal = min(1,(n-71)/16)
     travel = max(0,min(1,(n-88)/38))
     settle = max(0,min(1,(n-126)/8))
-    for x in range(4,W,12):
-        d.line((x,5,x,119), fill=GRID)
-    for y in range(7,H,12):
-        d.line((4,y,203,y), fill=GRID)
+    # A tidal launch yard: far islands, lit breakwater, moving surf and a rail deck.
+    sun_x=59+round(8*reveal)
+    d.ellipse((sun_x-14,14,sun_x+14,42),fill='#cf7961')
+    for y in range(29,44,3):
+        d.line((sun_x-15,y,sun_x+15,y),fill=DARK)
+    for base,amplitude,colour,speed in [(52,12,'#304359',4),(59,9,'#395467',10)]:
+        ridge=[(x,base-round(amplitude*abs(sin((x+speed*reveal)/28)+.4*sin(x/8)))) for x in range(-2,W+4,3)]
+        d.polygon(ridge+[(W,H),(0,H)],fill=colour)
+    d.rectangle((0,62,W,96),fill='#214554')
+    for lane in range(13):
+        for column in range(5):
+            x=round((column*47+lane*11+n*(.22+lane*.025))%225)-10
+            y=63+lane*2
+            d.line((x,y,x+3+lane//2,y),fill='#599295' if column%3 else STEEL)
+    for x in (7,24,38,181,197):
+        d.rectangle((x,50,x+2,67),fill=INK)
+        d.line((x,50,x+10,46,x+10,51),fill=STEEL)
+    d.polygon([(0,100),(W,88),(W,H),(0,H)],fill='#233241')
+    for x in range(-60,240,18):
+        d.line((x,124,x+40,98),fill=STEEL)
+    d.line((0,102,W,90),fill=LIGHT,width=2)
+    d.line((0,106,W,94),fill=BRONZE)
+    # Two beasts respond to the falcon: a runner on deck and a breaching escort.
+    if n>=89:
+        escort=min(1,(n-89)/49)
+        lx=round(22+108*escort)
+        ly=round(99-5*abs(sin(escort*8*pi)))
+        lion(Sprite(d,lx,ly),n//3%4 if escort<1 else 0)
+        for i in range(4):
+            d.point((lx-12-i*2,ly+5-i%2),fill=BRASS)
+        dx=round(20+164*escort)
+        leap=abs(sin(escort*3.5*pi))
+        dy=round(83-18*leap)
+        dolphin(Sprite(d,dx,dy),n//3%4)
+        for i in range(6):
+            d.point((dx-12-i,82-round(abs(sin(n*.18+i))*5*(1-leap))),fill=LIGHT)
     # Pull the key onto the service platform as the waiting torso enters.
     k = key.resize((round(W*(1-.63*reveal)),round(H*(1-.63*reveal))),Image.Resampling.NEAREST)
     im.paste(k,(0,round(60*reveal)),k)
@@ -169,6 +201,13 @@ def flight(n, key):
     for j in range(3):
         mount.line([(-7,21+j*4),(7,21+j*4)],LIGHT)
     mount.poly([(-6,-3),(-6,-12),(6,-12),(6,-3)],BRASS)
+    for side in (-1,1):
+        mount.poly([(side*8,0),(side*18,1),(side*23,7),(side*12,9)],'#394e61')
+        mount.line([(side*9,1),(side*18,3),(side*21,6)],LIGHT)
+        mount.poly([(side*18,14),(side*22,13),(side*25,31),(side*22,37),(side*19,30)],BRONZE)
+        mount.line([(side*20,17),(side*22,29)],GOLD)
+    for i,col in enumerate(TEAMS):
+        mount.line([(-6+i*5,12),(-4+i*5,12)],col if n>140+i*8 else INK)
     x=round(65+96*travel)
     y=round(80-31*travel-40*sin(pi*travel)+3*settle)
     if n>=86:
@@ -177,9 +216,13 @@ def flight(n, key):
                 d.line((x-24+i*3,y+2+i*3,x-9,y+i*3), fill=col)
         d.rounded_rectangle((x-11,y-9,x+11,y+8),radius=4,outline=GOLD,width=3)
         d.line((x-8,y-6,x+8,y-6),fill=CREAM)
+        d.line((x-13,y-3,x+13,y-3),fill=LIGHT)
+        for side in (-1,1):
+            d.line((x+side*8,y-4,x+side*7,y+3),fill=STEEL)
+            d.point((x+side*9,y+5),fill=CREAM)
         for i,col in enumerate(TEAMS):
             d.rectangle((x-6+i*5,y+5,x-4+i*5,y+7),fill=col)
-        rise=max(0,(n-126)*5)
+        rise=round(15*sin(pi*max(0,min(1,(n-126)/22))))+max(0,n-171)*3
         if rise<55:
             bird(Sprite(d,x,y-14-rise),n//2%4)
     if 126<=n<138:
@@ -187,6 +230,16 @@ def flight(n, key):
         for i in range(8):
             a=i*pi/4
             d.line([(161+round(cos(a)*v),52+round(sin(a)*v)) for v in (r,r+3)],fill=CREAM)
+    if n>=137:
+        # Signal from the installed head travels back down the quay, lamp by lamp.
+        for i in range(13):
+            xx=198-i*15
+            yy=94+round(i*.84)
+            active=n>=138+i*2
+            d.rectangle((xx-2,yy,xx+2,yy+1),fill=TEAMS[i%3] if active else INK)
+        if n<169:
+            y=61+int((n-137)*1.55)
+            d.line((145,y,177,y),fill=LIGHT)
     return im
 
 if __name__=='__main__':

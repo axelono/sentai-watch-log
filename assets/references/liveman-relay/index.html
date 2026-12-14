@@ -27,7 +27,7 @@ input{accent-color:#954424;width:clamp(95px,22vw,160px);height:44px}
 :focus-visible{outline:3px solid #995323;outline-offset:3px}
 @media(max-width:460px){label{width:100%;margin:0}input{flex:1}.controls{gap:8px}p{font-size:14px}}
 nav{display:flex;gap:3px;flex-wrap:wrap;margin-top:17px}nav a{font:14px Terminal,monospace;color:#253541;text-decoration:none;padding:10px 11px;border:1px solid #9c9d8e}nav a[aria-current]{background:#192634;color:#ffeac0;border-color:#192634}
-.stage{overflow:hidden;background:#142230}.stage.pixel{background:#182638 url(relay.png) no-repeat 0 0;background-size:800% 1800%}.stage canvas{display:block;width:100%;height:100%;image-rendering:auto}
+.stage{overflow:hidden;background:#142230}.film{width:100%;height:100%;will-change:transform}.pixel .film{background:#182638 url(relay.png) no-repeat 0 0;background-size:800% 2400%}.stage canvas{display:block;width:100%;height:100%;image-rendering:auto}
 </style>
 </head>
 <body>
@@ -38,10 +38,10 @@ nav{display:flex;gap:3px;flex-wrap:wrap;margin-top:17px}nav a{font:14px Terminal
 </nav><h1>Liveman relay key</h1></header>
 <p>A falcon, a lion and a dolphin each deliver one tooth to the brass blade. The dial locks when all three cuts are made.</p>
 <div class="stage" role="img" aria-label="A brass key with a rotary enamel dial. Three animal couriers stamp the blade in red, yellow and blue."></div>
-<div class="caption"><i aria-hidden="true"></i><span id="beat">Ready</span><output id="counter" aria-hidden="true">01 / 144</output></div>
+<div class="caption"><i aria-hidden="true"></i><span id="beat">Ready</span><output id="counter" aria-hidden="true">01 / 192</output></div>
 <div class="controls">
 <button id="play" type="button">Play</button><button id="replay" type="button">Replay</button>
-<label>Frame <input type="range" min="1" max="144" value="1"></label>
+<label>Frame <input type="range" min="1" max="192" value="1"></label>
 </div>
 </main>
 <script type="module">
@@ -60,6 +60,9 @@ document.querySelector('main > p').textContent = description + ' The key then la
 document.querySelector('a[href="?study='+id+'"]').setAttribute('aria-current','page');
 const stage = document.querySelector('.stage');
 stage.classList.add(id);
+const film = document.createElement('div');
+film.className = 'film';
+stage.append(film);
 stage.setAttribute('aria-label', document.querySelector('main > p').textContent);
 let render = () => {};
 const play = document.querySelector('#play');
@@ -72,16 +75,36 @@ let timer;
 function paint(next) {
   frame = next;
   render(next);
+  // Track the travelling part in close-up, then pull wide for the bay's response.
+  // The prism has its own world-space lens and inspection pass in the shader.
+  if (id !== 'webgl') {
+    const ramp = (start,end) => {
+      const u=Math.max(0,Math.min(1,(next-start)/(end-start)));
+      return u*u*(3-2*u);
+    };
+    const u=Math.max(0,Math.min(1,(next-88)/38));
+    const focusX=34+44*u;
+    const focusY=64-21*u-24*Math.sin(Math.PI*u);
+    const zoom=ramp(84,101)*(1-ramp(131,152));
+    film.style.transformOrigin=focusX+'% '+focusY+'%';
+    film.style.transform='scale('+(1+.85*zoom)+')';
+  }
   const finale = {
     pixel: ['Relay bay opens','Falcon airlift','Head frame docks'],
     canvas: ['Carrier wave builds','Riding the chord','Neck clamps close'],
     rive: ['Flight cradle opens','Feather glide','Head frame latches'],
     webgl: ['Prism chamber opens','Gyroscopic flight','Head frame seated'],
   };
-  const beat = next >= 72 ? finale[id][next < 88 ? 0 : next < 126 ? 1 : 2] : beats[next < 3 ? 0 : next < 23 ? 1 : next < 43 ? 2 : next < 63 ? 3 : 4];
+  const curtain = {
+    pixel: 'Harbor signal · relay complete',
+    canvas: 'Three chambers resonate',
+    rive: 'Clockwork falcon spreads its wings',
+    webgl: 'Optical lock · inspection pass',
+  };
+  const beat = next >= 141 ? curtain[id] : next >= 72 ? finale[id][next < 88 ? 0 : next < 126 ? 1 : 2] : beats[next < 3 ? 0 : next < 23 ? 1 : next < 43 ? 2 : next < 63 ? 3 : 4];
   document.querySelector('#beat').textContent = beat;
   document.querySelector('.caption').style.setProperty('--lamp', next < 23 ? '#f66556' : next < 43 ? '#ffc550' : next < 63 ? '#58d2e7' : '#9cbe92');
-  document.querySelector('#counter').textContent = String(next + 1).padStart(2, '0') + ' / 144';
+  document.querySelector('#counter').textContent = String(next + 1).padStart(2, '0') + ' / 192';
   scrub.value = next + 1;
   scrub.setAttribute('aria-valuetext', 'Frame ' + (next + 1) + ', ' + beat);
 }
@@ -112,13 +135,13 @@ try {
     sheet.src = 'relay.png';
     await sheet.decode();
     render = n => {
-      stage.style.backgroundPosition = ((n % 8) * 100 / 7) + '% ' + (Math.floor(n / 8) * 100 / 17) + '%';
+      film.style.backgroundPosition = ((n % 8) * 100 / 7) + '% ' + (Math.floor(n / 8) * 100 / 23) + '%';
     };
   } else {
     const canvas = document.createElement('canvas');
     canvas.width = 832;
     canvas.height = 496;
-    stage.append(canvas);
+    film.append(canvas);
     if (id === 'canvas') render = (await import('./resonance.js')).resonance(canvas);
     if (id === 'webgl') render = (await import('./prism.js')).prism(canvas);
     if (id === 'rive') render = await (await import('./feather.js')).feather(canvas);

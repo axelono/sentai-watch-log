@@ -44,6 +44,10 @@ vec2 model(vec3 p){
   for(int i=0;i<3;i++)
     torso=min(torso,box(b+vec3(0.,.62+.09*float(i),0.),vec3(.16,.026,.12))-.012);
   torso=min(torso,box(b-vec3(0.,.23,0.),vec3(.10,.17,.10))-.02);
+  vec3 ram=b;ram.x=abs(ram.x)-.57;
+  torso=min(torso,length(vec2(length(ram.xz)-.072,max(abs(ram.y+.37)-.22,0.)))-.024);
+  float cap=length(vec3(ram.x,ram.y+.16,ram.z-.13))-.115;
+  torso=min(torso,cap);
   if(torso<best.x)best=vec2(torso,5.);
   vec3 trim=b; trim.x=abs(trim.x)-.22; trim.xy=rot(.26)*trim.xy;
   float stripe=box(trim-vec3(0.,-.15,.20),vec3(.22,.036,.035))-.015;
@@ -56,6 +60,8 @@ vec2 model(vec3 p){
     h.xz=rot(6.28318*flight)*h.xz;
     h.xy=rot(.5*sin(flight*6.28318))*h.xy;
     float cage=max(max(hex(h.xy)-.30,.222-hex(h.xy)),abs(h.z)-.115)-.018;
+    float bar=box(h-vec3(0.,.055,.012),vec3(.34,.019,.085))-.012;
+    cage=min(cage,bar);
     if(cage*emerge<best.x)best=vec2(cage*emerge,1.);
     for(int i=0;i<3;i++){
       vec3 facet=h; facet.xy=rot(float(i)*2.0944)*facet.xy;
@@ -66,10 +72,48 @@ vec2 model(vec3 p){
   }
   return best;
 }
+vec3 enamel(float i){
+  return i<.5?vec3(.98,.23,.13):i<1.5?vec3(1.,.72,.16):vec3(.10,.80,1.);
+}
+// Cut-glass vault. Each crystal bends a narrow band into a separate receiver.
+vec3 vault(vec2 p){
+  vec3 colour=mix(vec3(.035,.065,.12),vec3(.10,.16,.22),clamp(.6+p.y*.23,0.,1.));
+  vec2 centre=vec2(.12,.12);
+  vec2 q=p-centre;
+  float radius=length(q);
+  float angle=atan(q.y,q.x+.00001);
+  float ticks=pow(max(0.,cos(angle*72.)),8.);
+  for(int i=0;i<3;i++){
+    float j=float(i);
+    float ring=.67+j*.23;
+    float edge=abs(radius-ring);
+    colour+=vec3(.24,.35,.40)*exp(-85.*edge);
+    colour+=vec3(.44,.33,.15)*ticks*exp(-48.*abs(edge-.042));
+    float lock=smoothstep(10.65+j*.67,11.55+j*.67,t);
+    float sector=.035+.965*pow(max(0.,cos(angle-j*2.094+t*.7*(1.-lock))),8.);
+    colour+=enamel(j)*sector*(.10+.48*lock)*exp(-26.*edge);
+    vec2 source=vec2(-2.30+j*.33,1.48);
+    vec2 target=vec2(1.42,.255);
+    vec2 ray=target-source;
+    float k=clamp(dot(p-source,ray)/dot(ray,ray),0.,1.);
+    float distanceToBeam=length(p-source-k*ray);
+    float ignite=smoothstep(7.+j*.27,8.1+j*.27,t);
+    colour+=enamel(j)*ignite*(.11*exp(-12.*distanceToBeam)+(.13+.35*lock)*exp(-140.*distanceToBeam));
+  }
+  if(p.y<-.78){
+    float depth=max(.06,-p.y-.57);
+    vec2 tile=abs(fract(vec2(p.x/depth,1./depth)*2.)-.5);
+    colour+=vec3(.08,.20,.23)*smoothstep(.45,.495,max(tile.x,tile.y));
+  }
+  return colour;
+}
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*res)/res.y;
-  vec3 ro=vec3(uv*3.15,3.1), rd=vec3(0.,0.,-1.);
+  float closeup=smoothstep(11.5,15.1,t);
+  vec2 world=uv*mix(3.15,2.16,closeup)+vec2(1.20,-.12)*closeup;
+  vec3 ro=vec3(world,3.1), rd=vec3(0.,0.,-1.);
   vec3 bg=mix(vec3(.053,.082,.13),vec3(.14,.23,.27),clamp(.75-length(uv*.98),0.,1.));
+  bg=mix(bg,vault(world),smoothstep(5.92,7.2,t));
   float travel=0.; vec2 hit;
   for(int i=0;i<72;i++){
     hit=model(ro+rd*travel); if(hit.x<.0015||travel>4.4)break;
@@ -84,6 +128,11 @@ void main(){
     vec3 l=normalize(vec3(-.45,.78,1.));float dif=max(dot(n,l),0.);
     float band=smoothstep(.22,.30,n.y)*.28+smoothstep(.70,.73,n.x)*.45;
     col=metal*(.34+.68*dif+band)+vec3(.93,.95,1.)*pow(max(dot(n,normalize(l-rd)),0.),29.)*.68;
+    if(t>10.6){
+      float sweep=.77-1.91*smoothstep(10.65,13.6,t);
+      col+=vec3(.45,.92,1.)*exp(-38.*abs(p.y-sweep))*smoothstep(.65,.95,p.x);
+      col+=vec3(.14,.11,.07)*pow(.5+.5*sin(115.*p.y+p.x*11.),12.);
+    }
     col+=vec3(.12,.23,.26)*pow(1.-max(n.z,0.),2.);
   }
   gl_FragColor=vec4(col,1.);

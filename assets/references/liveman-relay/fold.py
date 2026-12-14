@@ -56,6 +56,40 @@ def pin(x,y,parent):
     shape('Pin brass',x,y,9,9,'eec995',parent,4)
     shape('Screw slot',x,y,5,1.5,'6e4e44',parent,angle=-.55)
 
+# An automaton behind the workbench opens its brass fan as the head locks.
+theatre=node('Aviary back wall',0,-270)
+shape('Deep lacquer',208,124,416,248,'152935',theatre)
+for x in range(4,417,27):
+    shape('Fluted steel',x,124,7,248,'203946',theatre)
+    shape('Edge',x-3,124,1,248,'36515d',theatre)
+for y in (12,224):
+    shape('Gallery rail',208,y,416,8,'394a50',theatre)
+    shape('Rail highlight',208,y-3,416,1,'b79367',theatre)
+for radius,colour in [(76,'162733'),(73,'83684e'),(71,'304653'),(65,'233741'),(55,'344952')]:
+    shape('Orrery',160,103,2*radius,2*radius,colour,theatre,4)
+from math import sin, cos
+for i in range(40):
+    angle=i*pi/20
+    shape('Engraving',160+68*sin(angle),103-68*cos(angle),2,6 if i%5 else 10,
+          'baa07e',theatre,angle=angle)
+plumage=[]
+for side in (-1,1):
+    for i in range(5):
+        vane=node('Linked clockwork pinion',160+side*9,104+i*2,theatre)
+        plumage.append((vane,side,i))
+        length=76-i*7
+        shape('Feather casting',side*length/2,0,length,11,'977858',vane,radius=5)
+        shape('Enamel vane',side*length/2,-1,length-5,7,['984f49','ab844f','437988'][i%3],vane,radius=3)
+        shape('Filigree',side*length/2,-2,length-11,1,'ddc59d',vane)
+        for j in range(3):
+            shape('Barb',side*(18+9*j),1,1,5,'c4ac89',vane,angle=side*.45)
+shape('Keel',160,107,19,40,'b39571',theatre,radius=7)
+shape('Falcon crown',163,88,22,15,'e1c59b',theatre,radius=5)
+shape('Beak',175,92,10,5,'be8052',theatre,angle=.34)
+shape('Eye',167,86,4,4,'263644',theatre,4)
+for x in (18,397):
+    for y in range(30,220,24):
+        shape('Gantry strut',x,y,28,3,'6a7778',theatre,angle=.67 if y%48 else -.67)
 key=node('Key carriage',0,0)
 shape('Bow casting',92,124,90,75,'a98968',key,radius=22)
 shape('Bow enamel',92,121,83,68,'293d4b',key,radius=19)
@@ -80,6 +114,12 @@ for side in (-1,1):
     shape('Shoulder plate',side*35,7,43,24,'647d86',bay,radius=6,angle=side*.29)
     shape('Breastplate',side*18,28,43,30,'344c5a',bay,radius=7,angle=-side*.38)
     shape('Inlay',side*19,22,36,5,'dbb887',bay,radius=2,angle=-side*.38)
+for side in (-1,1):
+    shape('Upper arm ram',side*49,35,12,39,'768689',bay,radius=4,angle=-side*.12)
+    shape('Piston rod',side*51,57,6,20,'d5bfa0',bay,radius=2)
+    pin(side*44,19,bay)
+    for i in range(3):
+        shape('Vent',side*(20+5*i),20+i,2,9,'85989a',bay,angle=side*.5)
 for i in range(3):
     shape('Spine',0,46+8*i,24,5,'789295',bay,radius=2)
 shape('Neck socket',0,-9,17,26,'977858',bay,radius=4)
@@ -94,12 +134,16 @@ for side,colour in [(-1,'e36856'),(1,'51c5ce')]:
     wings.append(pivot)
     shape('Flight vane',side*15,0,33,8,colour,pivot,radius=4)
     pin(0,0,pivot)
+shape('Brow rail',0,-4,44,3,'c6b79c',head,radius=1)
+for side in (-1,1):
+    shape('Cheek brace',side*12,3,2,16,'80939b',head,angle=side*.22)
+    shape('Rivet',side*12,13,3,3,'e8dbba',head,4)
 shape('Jaw clasp',0,13,9,7,'efb54c',head,radius=2)
 # Rive paints the earliest drawable on top. Emit the foreground first.
 for args, kwargs in reversed(layers):
     write_shape(*args, **kwargs)
 
-record(31,{55:'Unfold',56:12,57:143,59:0})
+record(31,{55:'Unfold',56:12,57:191,59:0})
 angles=[[-56,-56,12,-5,0,0,0,0], [129,129,129,110,-12,0,0,0],
         [-114,-114,-114,-114,-114,-60,8,0]]
 for hinge,values in zip(joints,angles):
@@ -113,6 +157,13 @@ def animate(obj, tracks):
         record(26,{53:prop})
         for frame,value in points:
             record(30,{67:frame,68:1,70:value})
+
+animate(theatre,{14:[(0,-270),(70,-270),(91,0)]})
+for vane,side,i in plumage:
+    closed=(.78+i*.09)*side
+    spread=(-.95+i*.32)*side
+    animate(vane,{15:[(0,closed),(92,closed),(108+i*2,closed-.24*side),
+                      (131+i*2,closed),(151+i*2,spread-.09*side),(166+i*2,spread)]})
 
 zoom=[(0,1),(71,1),(86,.44)]
 animate(key,{16:zoom,17:zoom,14:[(0,0),(71,0),(86,111)]})

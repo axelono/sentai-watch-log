@@ -21,6 +21,41 @@ export function resonance(canvas) {
     const travel = progress(88,38);
     const dock = progress(126,10);
     const time = Math.min(frame,71)/12;
+    if (reveal) {
+      g.save();
+      g.globalAlpha=reveal;
+      const wall=g.createLinearGradient(0,0,0,248);
+      wall.addColorStop(0,'#1d3447'); wall.addColorStop(.65,'#10232e'); wall.addColorStop(1,'#273e49');
+      g.fillStyle=wall; g.fillRect(0,0,416,248);
+      // Three independently driven speaker diaphragms share a ribbed acoustic chamber.
+      for(let c=0;c<3;c++){
+        const cx=66+c*137, cy=58, signal=progress(138+c*9,8);
+        rounded(cx-44,11,88,91,8,'#101e29');
+        const radius=28+2*Math.sin(frame*.47+c)*signal;
+        const cone=g.createRadialGradient(cx-4,cy-6,1,cx,cy,radius);
+        ['#8ba7a5','#324650','#20313d','#526570','#101c26'].forEach((v,i)=>cone.addColorStop(i/4,v));
+        g.fillStyle=cone;g.beginPath();g.arc(cx,cy,radius,0,Math.PI*2);g.fill();
+        for(let j=0;j<4;j++){
+          g.beginPath();g.arc(cx,cy,12+j*4,0,Math.PI*2);g.strokeStyle='#59727b';g.lineWidth=.7;g.stroke();
+        }
+        g.beginPath();g.arc(cx,cy,8,0,Math.PI*2);g.fillStyle=signal>.2?colours[c]:'#55717a';g.fill();
+        for(let j=0;j<8;j++) rounded(cx-27+j*7,91,4,3,1,j/8<signal?colours[c]:'#314852');
+        for(const side of [-1,1]) for(const height of [20,83]) rounded(cx+side*36,height,3,3,1,'#748787');
+      }
+      for(let y=110;y<170;y+=7)line([[0,y],[416,y]],'#203948',2);
+      for(let x=-250;x<680;x+=39)line([[208+(x-208)*.22,170],[x,248]],'#49606a',1);
+      for(const y of [173,180,191,208,233])line([[0,y],[416,y]],'#3c5460',1);
+      // After contact, successive pressure fronts travel out across the floor.
+      for(let c=0;c<3;c++){
+        const u=progress(130+c*10,34);
+        if(u>0 && u<1){
+          g.globalAlpha=(1-u)*.8;
+          g.beginPath();g.ellipse(324,215,4+235*u,2+30*u,0,0,Math.PI*2);
+          g.strokeStyle=colours[c];g.lineWidth=3-2*u;g.stroke();
+        }
+      }
+      g.restore();
+    }
     for(let i=0;i<40;i++) line([[10+i*10,212],[10+i*10, i%5 ? 215 : 218]],'#42616b',1);
     g.save(); g.translate(0,112*reveal); g.scale(1-.60*reveal,1-.60*reveal); g.translate(25,8);
     const shell=g.createLinearGradient(0,78,0,153);
@@ -59,6 +94,12 @@ export function resonance(canvas) {
     line([[-40,27],[-24,56],[0,67],[24,56],[40,27]],'#394e5c',16);
     line([[-39,24],[0,41],[39,24]],'#ddb77d',6);
     for (let i=0;i<3;i++) rounded(-18,57+i*8,36,5,2,'#72868b');
+    for(const side of [-1,1]){
+      line([[side*49,31],[side*53,62],[side*48,79]],'#293d47',12);
+      line([[side*49,33],[side*52,59]],shell,6);
+      for(let i=0;i<4;i++)line([[side*(27+i*4),22+i],[side*(24+i*4),28+i]],'#71878a',1);
+    }
+    colours.forEach((c,i)=>rounded(-12+9*i,40,6,4,1,frame>137+i*9?c:'#43595d'));
     rounded(-8,-11,16,27,3,shell);
     const gap=11*(1-dock);
     for (const side of [-1,1]) {
@@ -87,6 +128,11 @@ export function resonance(canvas) {
     g.scale(Math.min(1,(frame-83)/5),Math.min(1,(frame-83)/5));
     const rim=[[-21,-12],[-14,-20],[14,-20],[21,-12],[18,10],[10,17],[-10,17],[-18,10],[-21,-12]];
     line(rim,'#0a1721',9); line(rim,shell,6);
+    for(const side of [-1,1]){
+      line([[side*12,-18],[side*15,-10],[side*12,9]],'#c4dadd',2);
+      rounded(side*22-2,-5,5,11,2,'#899ca0');
+    }
+    line([[-19,-4],[-15,-6],[15,-6],[19,-4]],'#e1b77b',2);
     colours.forEach((c,i)=>rounded(-10+i*8,12,5,6,1,c));
     g.restore();
   };
