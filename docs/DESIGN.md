@@ -412,7 +412,6 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 
 ## Polish backlog (after 1.0)
 
-- **Wider gap between the workbench key and the hangar (Axel, 2026-12-13; Claude, after Codex finishes the roll-call scenes).** Give the part flights more distance so they have more room to show off. Flights measure the key and slot at run time, so they should adapt, but the change touches every season: replay all of them at 412x915 and desktop afterwards.
 - Phones at 320 px: empty space around the bay, since it is shorter than the workbench column.
 - Desktop: opening season details stretches the roll-call screen.
 - Part flight: arc height for low parts such as the boots (`fly()` in `robot/part-install.js`).
