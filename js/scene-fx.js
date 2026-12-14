@@ -4,6 +4,7 @@
 // The loop runs at ~30 fps and only while the roll-call is on screen; it stops for Pause motion, reduced motion,
 // a background tab and while an install plays. When stopped it leaves one still frame (a bolt mid-strike).
 import { atmosphere, prepareAtmosphere, drawAtmosphere } from './scene-atmosphere.js';
+import { prepareEvents, drawEvents } from './scene-events.js';
 
 export const FX = {
   ...atmosphere,
@@ -17,16 +18,17 @@ const active = new WeakMap();
 
 export function startFx(box, id) {
   stopFx(box);
-  const config = FX[id];
+  const config = FX[id] ?? {};
+  const events = prepareEvents(id, svg);
   const svg = box.querySelector('svg');
-  if (!config || !svg) return;
+  if ((!FX[id] && !events) || !svg) return;
   const canvas = document.createElement('canvas');
   canvas.className = 'scene-fx';
   canvas.setAttribute('aria-hidden', 'true');
   box.append(canvas);
   const g = canvas.getContext('2d');
   if (!g) { canvas.remove(); return; }
-  const state = { box, effects: prepareAtmosphere(config, svg), elapsed: 0, canvas, g, svg, config, map: null, w: 0, h: 0, drops: [], bolt: null, flash: 0, sparks: [], next: 0,
+  const state = { box, events, effects: prepareAtmosphere(config ?? {}, svg), elapsed: 0, canvas, g, svg, config, map: null, w: 0, h: 0, drops: [], bolt: null, flash: 0, sparks: [], next: 0,
     visible: false, raf: 0, last: 0, stillDrawn: false };
   active.set(box, state);
 
@@ -114,6 +116,7 @@ function step(state, now, k) {
     state.flash -= .06 * k;
   }
   drawAtmosphere(state);
+  sceneEvents(state, false);
   if (config.rain) rain(state, k);
   if (config.bolt) {
     if (now > state.next) { strike(state); const [a, b] = config.bolt.every; state.next = now + a + Math.random() * (b - a); }
@@ -176,6 +179,17 @@ function drawStill(state) {
   const { g, w, h, config } = state;
   g.clearRect(0, 0, w, h);
   drawAtmosphere(state, true);
+  sceneEvents(state, true);
   if (config.rain) rain(state, 0);
   if (config.bolt) drawBolt(state, state.stillBolt ??= boltPath(state), 1);
+}
+
+// the season's signature event, drawn in scene units inside the same window as the atmosphere
+function sceneEvents(state, still) {
+  if (!state.events || !state.map) return;
+  const { g } = state, [x, y] = state.map(0, 0);
+  g.save(); g.translate(x, y); g.scale(state.scale, state.scale);
+  g.beginPath(); g.rect(144, 0, 216, 128); g.clip();
+  drawEvents(g, state.events, state.elapsed, still);
+  g.restore();
 }
