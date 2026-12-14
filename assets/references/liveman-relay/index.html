@@ -38,11 +38,11 @@ nav{display:flex;gap:3px;flex-wrap:wrap;margin-top:17px}nav a{font:14px Terminal
 </nav><h1>Liveman relay key</h1></header>
 <p>A falcon, a lion and a dolphin each deliver one tooth to the brass blade. The dial locks when all three cuts are made.</p>
 <div class="stage" role="img" aria-label="A brass key with a rotary enamel dial. Three animal couriers stamp the blade in red, yellow and blue."></div>
-<div class="caption"><i aria-hidden="true"></i><span id="beat">Ready</span><output id="counter" aria-hidden="true">0:00 / 1:36</output></div>
+<div class="caption"><i aria-hidden="true"></i><span id="beat">Ready</span><output id="counter" aria-hidden="true">0:00 / 0:29</output></div>
 <div class="controls">
 <button disabled id="play" type="button">Play</button><button disabled id="replay" type="button">Replay</button>
 <label>Chapter <select disabled id="chapter"></select></label>
-<label>Frame <input disabled type="range" min="1" max="1152" value="1"></label>
+<label>Frame <input disabled type="range" min="1" max="696" value="1"></label>
 </div>
 </main>
 <script type="module">
@@ -70,7 +70,8 @@ let render = () => {};
 const play = document.querySelector('#play');
 const scrub = document.querySelector('input');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const last = Number(scrub.max) - 1;
+scrub.max=total;
+const last=total-1;
 const frameTime = 1000 / fps;
 const shotNames={
   pixel:['Falcon retrieves the pennant','Lion crosses the trestle','Dolphin sounds the cable','Harbor escort'],
@@ -94,9 +95,9 @@ const finale = {
 };
 function paint(display) {
   frame = display;
-  const {chapter,elapsed,u,pose:next}=sceneAt(display);
+  const {chapter,elapsed,u,pose:next,atlasCell}=sceneAt(display);
   const shot=chapter.shot;
-  if(shot===undefined) render(next,display);
+  if(shot===undefined) render(next,display*12/fps,atlasCell);
   else renderShot(shot,elapsed,u);
   if(chapterMenu.dataset.active!==String(chapter.sec)){
     chapterMenu.value=chapter.sec;
@@ -173,13 +174,8 @@ try {
       film.style.backgroundSize=cols*100+'% '+rows*100+'%';
       film.style.backgroundPosition=(n%cols)*100/(cols-1)+'% '+Math.floor(n/cols)*100/(rows-1)+'%';
     };
-    render=(pose,display)=>{
-      // The sprite sheet omits the three 8-second inserts before the launch.
-      let index=display;
-      for(const end of [11,22,33]) if(display>=end*fps) index-=8*fps;
-      cell(files[Math.floor(index/306)],index%306,18,17);
-    };
-    renderShot=(shot,n)=>cell(files[shot+2],n,shot===3?14:12,shot===3?18:8);
+    render=(_pose,_clock,cellIndex)=>cell(files[Math.floor(cellIndex/306)],cellIndex%306,18,17);
+    renderShot=(shot,n)=>cell(files[shot+2],Math.round(n),shot===3?14:12,shot===3?18:8);
   } else {
     const canvas = document.createElement('canvas');
     canvas.width = 832;
