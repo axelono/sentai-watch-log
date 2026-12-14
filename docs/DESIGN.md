@@ -71,6 +71,8 @@ Season themes live in `SentaiKeyTurn.themes[id]`: `charge` or `afterFlood` runs 
 
 ### How we make the key animations (playbook, 2026-12-12)
 
+**SVG + canvas from GoGoFive on (Axel, 2026-12-14).** Every key from GoGoFive onward is built with both: SVG for the drawn, designed shapes (the key, clouds, parts, emblems, outlines; the choreography stays Web Animations as now) and a canvas layer on top for energy (lightning with real glow, sparks with gravity, current streaming along traces, flashes, anything that should come out different every run). Reuse the roll-call's canvas engine (`js/scene-fx.js`, `js/scene-atmosphere.js`, `js/scene-events.js`): one shared library, keys only declare which effects and where, same rules for Pause motion, reduced motion, hidden tabs and still frames. Keys up to Gingaman stay as they are (each is final once merged). Reference for what canvas adds: `assets/references/denziman-canvas-recreation.html` on branch `claude/denziman-canvas-demo` (Denziman's current animation redrawn on canvas; its clouds show why shapes stay SVG).
+
 This is the working method Axel and Claude settled on while building Changeman to Dairanger. Any Claude picking the keys up (in Claude Duet or a regular Claude chat) should follow it. Where it differs from the older paragraphs above (the ChatGPT split, the 1 s timing, no filters on phones), this one wins.
 
 **Process, one key at a time in broadcast order.**
