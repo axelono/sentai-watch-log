@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Denziman key, drawn on canvas (curiosity demo)</title>
+<title>Denziman, key to robot, drawn on canvas (curiosity demo)</title>
 <!-- A what-if, not a replacement: Denziman's season-complete moment drawn on a full-window canvas instead of
      SVG + Web Animations. Everything is generated per frame, so every run is different. Tap to replay. -->
 <style>
@@ -14,8 +14,9 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud">Denziman on canvas · tap to replay</div>
+<div id="hud">Denziman on canvas, key to robot · tap to replay</div>
 <script src="../../keys/vector-keys.js"></script>
+<script src="../../robot/vector-robot.js"></script>
 <script>
 (async () => {
   const cv = document.getElementById('c'), g = cv.getContext('2d');
@@ -25,6 +26,14 @@
   const load = svg => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
   const keyBefore = await load(SentaiKeys.renderKey('denziman', 'before'));
   const keyAfter = await load(SentaiKeys.renderKey('denziman', 'after'));
+  const [RW, RH] = SentaiRobot.size;
+  const robotBefore = await load(SentaiRobot.render([], { ghost: true }));
+  const robotAfter = await load(SentaiRobot.render([1], { ghost: true }));
+  const partOnly = await load(SentaiRobot.render([1], { cradle: false }));
+  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden';
+  probe.innerHTML = SentaiRobot.render([1], { cradle: false }); document.body.append(probe);
+  const pb = probe.querySelector('[data-part-number="1"]').getBBox(); probe.remove();
+  const PART = { x: pb.x - 6, y: pb.y - 6, w: pb.width + 12, h: pb.height + 12 };
   const R = (a, b) => a + Math.random() * (b - a), tau = Math.PI * 2;
 
   // lightning: midpoint displacement with branches
@@ -59,9 +68,12 @@
 
   let run;
   function start() {
-    const kw = Math.min(W * .22, H * .2, 150), kh = kw * 545 / 240;
-    const key = { x: W / 2, y: H * .66, w: kw, h: kh };
-    const target = [W / 2 + R(-W * .15, W * .15), H * .16];
+    const bayH = H * .6, rs = Math.min(W * .9 / RW, bayH * .92 / RH);
+    const bay = { x: (W - RW * rs) / 2, y: H * .04 + (bayH - RH * rs) / 2, s: rs, h: bayH };
+    const kw = Math.min(W * .16, H * .09, 110), kh = kw * 545 / 240;
+    const key = { x: W / 2, y: H * .8, w: kw, h: kh };
+    const slot = { x: bay.x + PART.x * rs, y: bay.y + PART.y * rs, w: PART.w * rs, h: PART.h * rs };
+    const target = [slot.x + slot.w / 2, slot.y + slot.h / 2];
     // circuit traces: manhattan walks out from the key
     const traces = Array.from({ length: 18 }, () => {
       let x = key.x + R(-kw / 3, kw / 3), y = key.y + R(-kh / 3, kh / 3); const pts = [[x, y]];
@@ -69,7 +81,7 @@
       for (let i = 0; i < 9; i++) { const l = R(30, 90); x += [l, 0, -l, 0][dir]; y += [0, l, 0, -l][dir]; pts.push([x, y]); dir = (dir + (Math.random() < .5 ? 1 : 3)) % 4; }
       return { pts, speed: R(.7, 1.3) };
     });
-    run = { t0: performance.now(), key, target, traces, strike: null, strands: [], sparks: [], flight: null, landed: null };
+    run = { t0: performance.now(), key, bay, slot, target, traces, strike: null, strands: [], sparks: [], flight: null, landed: null };
   }
   function sparksAt(x, y, n, v, colour) { for (let i = 0; i < n; i++) { const a = R(0, tau), s = R(.3, 1) * v; run.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * .3, life: 1, c: colour }); } }
   function along(pts, p) { const seg = Math.min(p * (pts.length - 1), pts.length - 1.0001), i = Math.floor(seg), f = seg - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; }
@@ -82,6 +94,10 @@
     g.strokeStyle = '#0f2d22'; g.lineWidth = 1;
     for (let x = 0; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
     for (let y = 0; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    // the hangar bay and the robot (ghost outlines until the part lands)
+    const { bay } = run;
+    g.fillStyle = '#0b2230'; g.fillRect(W * .03, H * .04, W * .94, bay.h); g.strokeStyle = '#5c7f8f'; g.lineWidth = 3; g.strokeRect(W * .03, H * .04, W * .94, bay.h);
+    g.drawImage(run.landed ? robotAfter : robotBefore, bay.x, bay.y, RW * bay.s, RH * bay.s);
     // 0-1.2 s: the storm gathers, the sky flickers
     if (t < 1.4) { g.fillStyle = `rgba(120,190,255,${Math.random() < .06 ? .12 : 0})`; g.fillRect(0, 0, W, H * .5); }
     // 1.2 s: the bolt comes down from off the top of the window onto the key
@@ -131,25 +147,34 @@
     }
     if (t > 4.2 && !run.burst) { run.burst = true; sparksAt(key.x, key.y, 140, 9, '#d9f1ff'); }
     if (t > 4.2 && t < 4.6) { g.fillStyle = `rgba(200,235,255,${(4.6 - t) * 1.2})`; g.fillRect(0, 0, W, H); }
-    // the part flies, zigzagging, with a live wire behind it
+    // the part flies: the real spine frame lifts off the key, zigzags up the bay with a live wire behind it,
+    // and grows to its slot
     if (t > 4.8 && !run.flight) run.flight = { t0: t, from: [key.x, key.y - key.h * .3], trail: [] };
     if (run.flight && !run.landed) {
-      const p = Math.min(1, (t - run.flight.t0) / 1.1), e = p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
-      const [fx, fy] = run.flight.from, [tx, ty] = run.target, zig = Math.sin(p * 22) * 30 * (1 - p);
+      const p = Math.min(1, (t - run.flight.t0) / 1.4), e = p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
+      const [fx, fy] = run.flight.from, [tx, ty] = run.target, zig = Math.sin(p * 18) * 34 * (1 - p);
       const x = fx + (tx - fx) * e + zig, y = fy + (ty - fy) * e;
-      run.flight.trail.push([x, y]); if (run.flight.trail.length > 18) run.flight.trail.shift();
-      if (run.flight.trail.length > 2) glowBolt({ pts: run.flight.trail.map(([a, b]) => [a + R(-3, 3), b + R(-3, 3)]), branches: [] }, .9);
-      g.fillStyle = '#d7f0ff'; g.shadowColor = '#3fb0ff'; g.shadowBlur = 18; g.fillRect(x - 10, y - 6, 20, 12); g.shadowBlur = 0;
-      if (p >= 1) { run.landed = t; sparksAt(tx, ty, 120, 8, '#bfe8ff'); }
+      run.flight.trail.push([x, y]); if (run.flight.trail.length > 22) run.flight.trail.shift();
+      if (run.flight.trail.length > 2) glowBolt({ pts: run.flight.trail.map(([a, b]) => [a + R(-4, 4), b + R(-4, 4)]), branches: [] }, .9);
+      const sc = .25 + .75 * e, pw = run.slot.w * sc, ph = run.slot.h * sc;
+      g.save(); g.shadowColor = '#3fb0ff'; g.shadowBlur = 22;
+      g.drawImage(partOnly, PART.x, PART.y, PART.w, PART.h, x - pw / 2, y - ph / 2, pw, ph); g.restore();
+      if (Math.random() < .5) sparksAt(x, y, 3, 3, '#bfe8ff');
+      if (p >= 1) { run.landed = t; sparksAt(tx, ty, 140, 8, '#bfe8ff'); }
     }
-    // landing: a shockwave and bolts out to the edges
+    // landing: a whiteout, bolts out of the part to the bay walls, a shockwave, then current crawling along the
+    // new part while the bay lights come back
     if (run.landed) {
-      const p = (t - run.landed) / 1.2, [tx, ty] = run.target;
+      const p = (t - run.landed) / 1.6, [tx, ty] = run.target, { slot } = run;
+      if (p < .15) { g.fillStyle = `rgba(220,240,255,${(.15 - p) * 4})`; g.fillRect(0, 0, W, H); }
       if (p < 1) {
         g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = '#9fd8ff'; g.lineWidth = 3 * (1 - p); g.globalAlpha = 1 - p;
-        g.beginPath(); g.arc(tx, ty, p * Math.max(W, H) * .6, 0, tau); g.stroke(); g.restore();
-        if (p < .4 && Math.random() < .5) glowBolt(bolt(tx, ty, Math.random() < .5 ? -10 : W + 10, R(0, H * .6), 60, 1), .8);
-        g.fillStyle = '#d7f0ff'; g.fillRect(tx - 10, ty - 6, 20, 12);
+        g.beginPath(); g.arc(tx, ty, p * Math.max(W, H) * .55, 0, tau); g.stroke(); g.restore();
+        if (p < .45 && Math.random() < .6) glowBolt(bolt(tx, ty + R(-slot.h / 2, slot.h / 2), Math.random() < .5 ? W * .04 : W * .96, R(H * .06, H * .6), 50, 1), .8);
+      }
+      if (p < 2.2) {
+        const a = Math.max(0, 1 - p / 2.2);
+        for (let i = 0; i < 2; i++) glowBolt(bolt(slot.x + R(0, slot.w), slot.y + R(0, slot.h * .2), slot.x + R(0, slot.w), slot.y + R(slot.h * .7, slot.h), slot.w * .4, 2), a * R(.4, .9));
       }
     }
     // sparks with gravity
@@ -157,7 +182,7 @@
     for (const s of run.sparks) { if (s.life <= 0) continue; g.fillStyle = s.c; g.globalAlpha = s.life; g.fillRect(s.x, s.y, 2, 2); s.x += s.vx; s.y += s.vy; s.vy += .25; s.vx *= .985; s.life -= .018; }
     g.restore();
     run.sparks = run.sparks.filter(s => s.life > 0);
-    if (t > 7.5) start();
+    if (t > 9.5) start();
     requestAnimationFrame(frame);
   }
   addEventListener('pointerdown', start);
