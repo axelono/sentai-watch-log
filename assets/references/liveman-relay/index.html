@@ -56,7 +56,7 @@ const id = Object.hasOwn(studies,requested) ? requested : 'pixel';
 const [title,description,beats] = studies[id];
 document.querySelector('h1').textContent = title;
 document.title = title;
-document.querySelector('main > p').textContent = description + ' The key then launches Liveman’s head frame into the mecha’s neck mount.';
+document.querySelector('main > p').textContent = description + ' Falcon, Lion and Dolphin install Liveman’s head frame together. Each earns a seal on the Academia crest.';
 document.querySelector('a[href="?study='+id+'"]').setAttribute('aria-current','page');
 const stage = document.querySelector('.stage');
 stage.classList.add(id);
@@ -72,6 +72,12 @@ const last = Number(scrub.max) - 1;
 const frameTime = 1000 / 12;
 let frame = 0;
 let timer;
+const finale = {
+  pixel: ['Harbor opens','Falcon lifts the frame','Lion releases the rail','Dolphin raises the guide buoy','Head frame docks'],
+  canvas: ['Carrier wave builds','Falcon launches the chord','Lion reinforces the wave','Dolphin sounds the socket','Clamps engage'],
+  rive: ['Cradle opens','Falcon takes the harness','Lion opens the port vane','Dolphin guides the starboard latch','Feathers lock'],
+  webgl: ['Vault opens','Falcon sights the lift','Lion sets the bearing','Dolphin triangulates the socket','Prism seated'],
+};
 function paint(next) {
   frame = next;
   render(next);
@@ -89,19 +95,10 @@ function paint(next) {
     film.style.transformOrigin=focusX+'% '+focusY+'%';
     film.style.transform='scale('+(1+.85*zoom)+')';
   }
-  const finale = {
-    pixel: ['Relay bay opens','Falcon airlift','Head frame docks'],
-    canvas: ['Carrier wave builds','Riding the chord','Neck clamps close'],
-    rive: ['Flight cradle opens','Feather glide','Head frame latches'],
-    webgl: ['Prism chamber opens','Gyroscopic flight','Head frame seated'],
-  };
-  const curtain = {
-    pixel: 'Harbor signal · relay complete',
-    canvas: 'Three chambers resonate',
-    rive: 'Clockwork falcon spreads its wings',
-    webgl: 'Optical lock · inspection pass',
-  };
-  const beat = next >= 141 ? curtain[id] : next >= 72 ? finale[id][next < 88 ? 0 : next < 126 ? 1 : 2] : beats[next < 3 ? 0 : next < 23 ? 1 : next < 43 ? 2 : next < 63 ? 3 : 4];
+  const beat = next >= 72
+    ? next >= 146 ? ['Academia · Falcon', 'Academia · Lion', 'Academia · Dolphin'][Math.min(2, Math.floor((next-146)/15))]
+      : finale[id][next < 87 ? 0 : next < 103 ? 1 : next < 117 ? 2 : next < 126 ? 3 : 4]
+    : beats[next < 3 ? 0 : next < 23 ? 1 : next < 43 ? 2 : next < 63 ? 3 : 4];
   document.querySelector('#beat').textContent = beat;
   document.querySelector('.caption').style.setProperty('--lamp', next < 23 ? '#f66556' : next < 43 ? '#ffc550' : next < 63 ? '#58d2e7' : '#9cbe92');
   document.querySelector('#counter').textContent = String(next + 1).padStart(2, '0') + ' / 192';
@@ -142,8 +139,14 @@ try {
     canvas.width = 832;
     canvas.height = 496;
     film.append(canvas);
-    if (id === 'canvas') render = (await import('./resonance.js')).resonance(canvas);
-    if (id === 'webgl') render = (await import('./prism.js')).prism(canvas);
+    if (id === 'canvas' || id === 'webgl') {
+      const atlas = new Image();
+      atlas.src = 'academy.png';
+      await atlas.decode();
+      render = id === 'canvas'
+        ? (await import('./resonance.js')).resonance(canvas, atlas)
+        : (await import('./prism.js')).prism(canvas, atlas);
+    }
     if (id === 'rive') render = await (await import('./feather.js')).feather(canvas);
   }
   controls.forEach(c => c.disabled = false);

@@ -1,5 +1,5 @@
 // A tuning-fork key. Each tine leaves a different standing wave in the glass blade.
-export function resonance(canvas) {
+export function resonance(canvas, academy) {
   const g = canvas.getContext('2d');
   const colours = ['#ff7969', '#ffd074', '#65e5e1'];
   const line = (points, colour, width) => {
@@ -118,7 +118,7 @@ export function resonance(canvas) {
         const [x,y]=carrier(u);
         wave.push([x,y+Math.sin(u*Math.PI)*Math.sin(u*23-frame*.38+i*2)*7]);
       }
-      g.globalAlpha=(1-dock)*(.30+.35*Math.sin(Math.PI*travel));
+      g.globalAlpha=progress([87,103,117][i],4)*(1-dock)*(.30+.35*Math.sin(Math.PI*travel));
       line(wave,colours[i],2);
     }
     g.globalAlpha=1;
@@ -135,5 +135,28 @@ export function resonance(canvas) {
     line([[-19,-4],[-15,-6],[15,-6],[19,-4]],'#e1b77b',2);
     colours.forEach((c,i)=>rounded(-10+i*8,12,5,6,1,c));
     g.restore();
+    // A wingbeat launches the carrier, a roar braces it, and a sonar return
+    // resolves the socket before the clamps close. Each source remains visible.
+    const actors = [[x,y-29],[218,137],[301,89]];
+    const starts = [87,103,117];
+    for(let i=0;i<3;i++){
+      const age=frame-starts[i];
+      if(age<0) continue;
+      const reply=Math.max(0,1-Math.abs(frame-(148+i*15))/6);
+      const [ax,ay]=actors[i];
+      const height=ay-7*reply;
+      const pose=(age<20 || reply>0) ? Math.floor(frame/2)%4 : 0;
+      g.drawImage(academy,pose*96,i*80,96,80,ax-26,height-22,52,44);
+      if (age<16 || reply>0) {
+        const u=reply>0 ? 1-reply : age/16;
+        g.globalAlpha=1-u;
+        g.beginPath();g.ellipse(ax+8,height+5,5+28*u,3+13*u,0,0,Math.PI*2);
+        g.strokeStyle=colours[i];g.lineWidth=2;g.stroke();g.globalAlpha=1;
+      }
+    }
+    if(frame>=139){
+      const seals=[146,161,176].filter(start=>frame>=start).length;
+      g.drawImage(academy,seals*96,240,96,80,17,17,96,80);
+    }
   };
 }

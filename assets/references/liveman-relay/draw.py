@@ -1,5 +1,6 @@
 """Original indexed-colour flipbook. Run python draw.py (Pillow) to rebuild relay.png."""
 from pathlib import Path
+from academy import tile
 from math import cos, sin, pi
 from PIL import Image, ImageDraw
 
@@ -178,16 +179,30 @@ def flight(n, key):
     d.line((0,102,W,90),fill=LIGHT,width=2)
     d.line((0,106,W,94),fill=BRONZE)
     # Two beasts respond to the falcon: a runner on deck and a breaching escort.
+    # The lion hits the switch to release the rail; the dolphin raises a guide buoy.
+    release=min(1,max(0,(n-104)/8))
+    buoy=min(1,max(0,(n-117)/8))
+    d.rectangle((122,91,137,96),fill=BRONZE,outline=LIGHT)
+    d.rectangle((125,88+round(3*release),134,92),fill=YELLOW)
+    d.line((135,92,145,87,145,67,152,67),fill=YELLOW if release else STEEL)
+    d.line((151-round(8*release),60,151,69),fill=GOLD,width=3)
+    by=82-round(15*buoy)
+    d.line((182,85,182,by),fill=LIGHT,width=2)
+    d.ellipse((178,by-3,186,by+2),fill=BLUE if buoy else STEEL)
+    if buoy:
+        d.line((178,by-1,166,60),fill=BLUE)
     if n>=89:
-        escort=min(1,(n-89)/49)
-        lx=round(22+108*escort)
-        ly=round(99-5*abs(sin(escort*8*pi)))
-        lion(Sprite(d,lx,ly),n//3%4 if escort<1 else 0)
+        escort=min(1,(n-89)/15)
+        lx=round(35+92*escort)
+        answer=max(0,1-abs(n-163)/7)
+        ly=round(82-7*abs(sin(escort*3*pi))-6*answer)
+        lion(Sprite(d,lx,ly),n//3%4 if escort<1 or answer else 0)
         for i in range(4):
             d.point((lx-12-i*2,ly+5-i%2),fill=BRASS)
-        dx=round(20+164*escort)
-        leap=abs(sin(escort*3.5*pi))
-        dy=round(83-18*leap)
+        swim=min(1,(n-89)/28)
+        leap=abs(sin(swim*2.5*pi))
+        dx=round(28+151*swim)
+        dy=round(83-12*leap-12*max(0,1-abs(n-178)/7))
         dolphin(Sprite(d,dx,dy),n//3%4)
         for i in range(6):
             d.point((dx-12-i,82-round(abs(sin(n*.18+i))*5*(1-leap))),fill=LIGHT)
@@ -240,10 +255,14 @@ def flight(n, key):
         if n<169:
             y=61+int((n-137)*1.55)
             d.line((145,y,177,y),fill=LIGHT)
+    if n>=139:
+        seal=badges[sum(n>=f for f in (146,161,176))]
+        im.paste(seal,(20,6),seal)
     return im
 
 if __name__=='__main__':
     sheet=Image.new('RGB',(W*COLS,H*(FRAMES//COLS)),DARK)
+    badges=[tile(3,i).resize((60,50),Image.Resampling.NEAREST) for i in range(4)]
     key = frame(71, transparent=True)
     for n in range(FRAMES):
         sheet.paste(frame(n) if n<72 else flight(n,key),(n%COLS*W,n//COLS*H))

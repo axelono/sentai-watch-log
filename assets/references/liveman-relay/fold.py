@@ -2,6 +2,7 @@
 from pathlib import Path
 from struct import pack
 from math import pi
+from academy import animal, COLOURS
 
 data = bytearray(b'RIVE\x07\x00\x00\x00')
 def uint(n):
@@ -20,7 +21,7 @@ def record(kind, props):
             data.extend(encoded)
         elif key == 37:
             data.extend(pack('<I',int(value,16)|0xff000000))
-        elif key in (7,8,13,14,15,20,21,31,70):
+        elif key in (7,8,13,14,15,20,21,24,25,31,70):
             data.extend(pack('<f',value))
         else:
             uint(value)
@@ -139,9 +140,49 @@ for side in (-1,1):
     shape('Cheek brace',side*12,3,2,16,'80939b',head,angle=side*.22)
     shape('Rivet',side*12,13,3,3,'e8dbba',head,4)
 shape('Jaw clasp',0,13,9,7,'efb54c',head,radius=2)
+def engraving(parent,kind,size,muted=False):
+    for colour,points in animal(kind,0):
+        polygon=[(x*size,y*size) for x,y in points]
+        layers.append((None,(parent,polygon,'9ba6a9' if muted else colour[1:])))
+
+def write_engraving(parent,points,colour):
+    obj=component(3,{5:parent})
+    path=component(16,{5:obj,32:1})
+    for x,y in points:
+        component(5,{5:path,24:x,25:y})
+    paint=component(20,{5:obj})
+    component(18,{5:paint,37:colour})
+
+# Three mechanical familiars operate the flight harness and its two latches.
+familiars=[]
+for i in range(3):
+    familiar=node(['Lift harness','Port latch','Starboard guide'][i],0,0)
+    familiars.append(familiar)
+    engraving(familiar,i,.66)
+crest=node('Academia laurel',62,65)
+shape('Gold rim',0,0,75,75,'dcba83',crest,4)
+shape('Academy blue',0,0,71,71,'1a3040',crest,4)
+for side in (-1,1):
+    for k in range(6):
+        a=.2+k*.22
+        shape('Laurel leaf',side*39*cos(a),34*sin(a),4,11,'e4bb79',crest,radius=2,angle=side*.6)
+shape('Scroll',0,34,67,7,'d1a970',crest,radius=2)
+seals=[]
+for i,(x,y) in enumerate([(0,-15),(-16,11),(16,11)]):
+    socket=node('Medallion',x,y,crest)
+    shape('Bezel',0,0,31,31,'ba9462',socket,4)
+    shape('Silver',0,0,28,28,'344450',socket,4)
+    engraving(socket,i,.36,True)
+    enamel=node('Beast seal',0,0,socket)
+    seals.append(enamel)
+    shape('Enamel',0,0,28,28,'263b47',enamel,4)
+    engraving(enamel,i,.36)
 # Rive paints the earliest drawable on top. Emit the foreground first.
 for args, kwargs in reversed(layers):
-    write_shape(*args, **kwargs)
+    if args is None:
+        write_engraving(*kwargs)
+    else:
+        write_shape(*args, **kwargs)
 
 record(31,{55:'Unfold',56:12,57:191,59:0})
 angles=[[-56,-56,12,-5,0,0,0,0], [129,129,129,110,-12,0,0,0],
@@ -174,6 +215,23 @@ animate(head,{16:appear,17:appear,13:[(0,144),(88,144),(100,185),(114,268),(126,
               15:[(0,0),(98,-.35),(112,.15),(126,0)]})
 for i,wing in enumerate(wings):
     side=i*2-1
-    animate(wing,{15:[(0,0),(91,-.55*side),(99,.25*side),(109,-.4*side),
-                      (119,.08*side),(126,0),(137,1.68*side)]})
+    trigger=(103,117)[i]
+    animate(wing,{15:[(0,0),(91,-.55*side),(99,.25*side),(trigger,.25*side),
+                      (trigger+4,-.65*side),(126,0),(137,1.68*side)]})
+tracks=[
+    [(82,85,107),(88,144,133),(100,185,75),(114,268,49),(126,325,79),(139,320,72)],
+    [(96,160,158),(104,213,113),(114,242,88),(126,289,105),(139,282,139)],
+    [(109,368,194),(116,337,128),(122,343,96),(128,349,107),(139,368,136)]]
+for i,(beast,points) in enumerate(zip(familiars,tracks)):
+    first=points[0][0]
+    wake=146+15*i
+    x,y=points[-1][1:]
+    grow=[(0,0),(first-1,0),(first+3,1)]
+    animate(beast,{16:grow,17:grow,13:[(t,x) for t,x,y in points],
+                   14:[(t,y) for t,x,y in points]+[(wake,y),(wake+4,y-8),(wake+9,y)],
+                   15:[(first,-.26),(first+7,.12),(first+14,0)]})
+    open_seal=[(0,0),(wake-1,0),(wake+2,1.15),(wake+5,1)]
+    animate(seals[i],{16:open_seal,17:open_seal})
+present=[(0,0),(138,0),(145,1)]
+animate(crest,{16:present,17:present})
 Path(__file__).with_name('feather-lock.riv').write_bytes(data)

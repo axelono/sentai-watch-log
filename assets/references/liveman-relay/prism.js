@@ -4,6 +4,15 @@ const fragment = `
 precision highp float;
 uniform vec2 res;
 uniform float t;
+uniform sampler2D academy;
+vec4 seal(vec2 p,vec2 centre,vec2 size,float row,float pose){
+  vec2 unit=(p-centre)/size+.5;
+  if(min(unit.x,unit.y)<0. || max(unit.x,unit.y)>1.) return vec4(0.);
+  return texture2D(academy,(vec2(pose,row)+vec2(unit.x,1.-unit.y))*.25);
+}
+vec2 station(float j){
+  return j<.5?vec2(-1.53,.68):j<1.5?vec2(-.20,-.61):vec2(.89,.94);
+}
 mat2 rot(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
 float box(vec3 p,vec3 b){vec3 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
 float hex(vec2 p){p=abs(p);return max(p.y,dot(p,vec2(.866,.5)));}
@@ -92,12 +101,13 @@ vec3 vault(vec2 p){
     float lock=smoothstep(10.65+j*.67,11.55+j*.67,t);
     float sector=.035+.965*pow(max(0.,cos(angle-j*2.094+t*.7*(1.-lock))),8.);
     colour+=enamel(j)*sector*(.10+.48*lock)*exp(-26.*edge);
-    vec2 source=vec2(-2.30+j*.33,1.48);
+    vec2 source=mix(station(j),vec2(1.20,-.12)+station(j)*.68,smoothstep(11.5,15.1,t));
     vec2 target=vec2(1.42,.255);
     vec2 ray=target-source;
     float k=clamp(dot(p-source,ray)/dot(ray,ray),0.,1.);
     float distanceToBeam=length(p-source-k*ray);
-    float ignite=smoothstep(7.+j*.27,8.1+j*.27,t);
+    float on=(87.+j*15.)/12.;
+    float ignite=smoothstep(on,on+.45,t);
     colour+=enamel(j)*ignite*(.11*exp(-12.*distanceToBeam)+(.13+.35*lock)*exp(-140.*distanceToBeam));
   }
   if(p.y<-.78){
@@ -135,9 +145,29 @@ void main(){
     }
     col+=vec3(.12,.23,.26)*pow(1.-max(n.z,0.),2.);
   }
+  // Heraldic projectors on the optical bench illuminate their own beam.
+  for(int i=0;i<3;i++){
+    float j=float(i),age=t*12.-(87.+j*15.);
+    if(age<0.)continue;
+    float answer=clamp(1.-abs(t*12.-(148.+j*15.))/6.,0.,1.);
+    vec2 at=station(j);
+    // The projectors travel on the inspection carriage so the team stays in shot.
+    at=mix(at,vec2(1.20,-.12)+station(j)*.68,closeup);
+    at.y+=.075*answer+.13*(1.-smoothstep(0.,6.,age));
+    float pose=age<13.||answer>0.?mod(floor(t*6.),4.):0.;
+    vec4 mark=seal(world,at,vec2(.73,.61),j,pose);
+    col=mix(col,mark.rgb,mark.a);
+    float wave=length(world-at)-(.13+.39*fract(age/12.));
+    col+=enamel(j)*exp(-55.*abs(wave))*.38*max(1.-smoothstep(0.,16.,age),answer);
+  }
+  if(t*12.>=139.){
+    float count=step(146.,t*12.)+step(161.,t*12.)+step(176.,t*12.);
+    vec4 badge=seal(uv,vec2(-.57,.22),vec2(.42,.35),3.,count);
+    col=mix(col,badge.rgb,badge.a*smoothstep(138.,145.,t*12.));
+  }
   gl_FragColor=vec4(col,1.);
 }`;
-export function prism(canvas){
+export function prism(canvas, atlas){
   const gl=canvas.getContext('webgl',{alpha:false,antialias:false});
   if(!gl) throw new Error('WebGL is unavailable in this browser.');
   const program=gl.createProgram();
@@ -149,6 +179,14 @@ export function prism(canvas){
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
+  const texture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+  gl.uniform1i(gl.getUniformLocation(program,'academy'),0);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const pos=gl.getAttribLocation(program,'p');
