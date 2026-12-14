@@ -197,7 +197,7 @@ Each season gets a CRT line drawing in the roll-call screen, from Axel's mood mo
 
 **Canvas effects layer (Axel's pick after the formats comparison, `assets/references/scene-formats.html`).** A transparent canvas sits over the SVG scene for what line art can't do: rain, a new random bolt each strike, sparks. The SVG keeps its CSS life underneath. Effects live in one library, `js/scene-fx.js`; a season only declares which it uses and where, in scene units (`FX.denziman = { rain, bolt: { to: [281, 28] } }`). It runs at ~30 fps and only while the roll-call is on screen; Pause motion, reduced motion, a background tab and an install stop it and leave one still frame. Every scene now shows through the same window, `viewBox="144 0 216 128"`, so keep everything right of x 144. Level of detail: Kakuranger's (layered ridges, dark fills under the lines, a phosphor scanline pattern on light sources); Denziman and Gingaman are redrawn to it.
 
-### Roll-call scenes, signature events (for Codex, Axel 2026-12-13)
+### Roll-call scenes, signature events (Axel 2026-12-13; built by Claude in `js/scene-events.js`)
 
 Axel's verdict after #102 and #104: Denziman still reads best, because of its random thunderbolts. The other scenes have steady ambience (drift, mist, twinkle) but no **moment**. Give every season one signature event, like Denziman's bolt:
 
@@ -206,7 +206,7 @@ Axel's verdict after #102 and #104: Denziman still reads best, because of its ra
 - It **touches the drawing**: a part of the SVG reacts at the peak (a window lights, the beacon flares, a column brightens), through the canvas or a class the canvas toggles on the SVG.
 - It is a **general, parameterised effect** in the library, configured per season in `FX` (same rules as the effects job: still frame for Pause motion and reduced motion, stops when hidden or during installs).
 
-Proposed events (Axel may swap any before Codex builds them):
+Events (built as listed; tune them in `EVENTS` in `js/scene-events.js`):
 - **Sun Vulcan** - a solar flare: the sun swells, a ray shoots across the sea and the water flashes along it.
 - **Goggle-V** - a gem flash: one of the five gems on the ruins bursts and its colour-less sparkle arcs onto an apparatus mid-trick.
 - **Dynaman** - the atom fires: the nucleus flashes and a random electron path breaks loose and pops like a small firework.
