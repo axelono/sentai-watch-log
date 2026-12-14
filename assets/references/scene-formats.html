@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roll-call scene formats · Denziman</title>
+<!-- One season, five ways to draw its roll-call scene, each in a phone-sized roll-call screen. -->
+<style>
+  body { margin:0; padding:16px; background:#1b1e1a; color:#d4ffce; font:14px/1.45 system-ui,sans-serif }
+  h1 { font-size:20px; margin:0 0 4px } .intro { color:#9fc7ab; margin:0 0 18px; max-width:760px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:18px }
+  figure { margin:0 } figcaption { margin-top:6px; color:#b9dcc2 } figcaption b { color:#e8ffe6 }
+  .screen { position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; height:150px;
+    padding:14px 16px; border:6px solid #9ea6ae; border-radius:12px; overflow:hidden;
+    background:repeating-linear-gradient(0deg,transparent 0 3px,#01171030 3px 4px),radial-gradient(ellipse at top left,#1a553e,#0c251c 80%) }
+  .who p { margin:0; font:12px ui-monospace,monospace; letter-spacing:.14em; color:#7fb894 }
+  .who h3 { margin:2px 0 0; font:italic 800 32px/1 system-ui,sans-serif; color:#b5ffb8; text-shadow:0 0 10px #7be79a66 }
+  .art { position:relative; width:52%; flex:none }
+  .art svg, .art img, .art canvas { display:block; width:100% }
+  /* CRT treatment shared by the image-based versions */
+  .crt::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg,#0000 0 2px,#00000038 2px 3px); mix-blend-mode:multiply }
+  .crt img { filter:drop-shadow(0 0 4px #7be79a55); animation:crt-flicker 6s steps(1,end) infinite }
+  @keyframes crt-flicker { 0%,100% { opacity:1 } 61% { opacity:.86 } 62% { opacity:1 } 63% { opacity:.92 } }
+  .ratio { aspect-ratio:807/330 }
+  /* soften the image's edges into the screen so it doesn't sit in a dark box */
+  .ratio img, .pixel { -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 94%,transparent),linear-gradient(0deg,transparent,#000 12%,#000 88%,transparent);
+    -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg,transparent,#000 14%,#000 94%,transparent),linear-gradient(0deg,transparent,#000 12%,#000 88%,transparent); mask-composite:intersect }
+  .ratio img { height:100%; object-fit:cover }
+  .over { position:absolute; inset:0; width:100%; height:100% }
+  .over .bolt { animation:hy-strike 7s steps(1,end) infinite }
+  @keyframes hy-strike { 0%,100% { opacity:0 } 70% { opacity:1 } 71% { opacity:.2 } 72% { opacity:1 } 76% { opacity:0 } }
+  .over .flash { animation:hy-flash 7s ease-out infinite }
+  @keyframes hy-flash { 0%,69%,100% { opacity:0 } 71% { opacity:.4 } 82% { opacity:0 } }
+  .over .glint { animation:hy-glint 2.4s ease-in-out infinite } .over .glint.b { animation-delay:-1.2s }
+  @keyframes hy-glint { 50% { opacity:.15 } }
+  .over .tip { animation:hy-tip 7s ease-out infinite }
+  @keyframes hy-tip { 0%,69%,100% { opacity:0 } 71% { opacity:1 } 88% { opacity:0 } }
+  .pixel { aspect-ratio:135/80; background:url(formats/denziman-pixel.png) 0 0/200% 100% no-repeat; image-rendering:pixelated;
+    animation:px-strike 7s steps(1,end) infinite; filter:drop-shadow(0 0 3px #7be79a44) }
+  @keyframes px-strike { 0%,100% { background-position:0 0 } 70% { background-position:100% 0 } 71% { background-position:0 0 } 72% { background-position:100% 0 } 78% { background-position:0 0 } }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important } }
+</style>
+</head>
+<body>
+<h1>Roll-call scene formats · Denziman</h1>
+<p class="intro">The same Denziman roll-call drawn five ways, at roughly the size it has on a phone. The raster and hybrid versions reuse a crop of ChatGPT's concept sheet, so they're softer than a real per-season image would be.</p>
+<div class="grid">
+  <figure><div class="screen"><div class="who"><p>1980 / SHOWA</p><h3>Denziman</h3></div><div class="art" id="svg-art"></div></div>
+    <figcaption><b>0 · SVG line art (now).</b> Every element can move on its own; tiny files; crisp at any size. Detail costs hand-drawing.</figcaption></figure>
+  <figure><div class="screen"><div class="who"><p>1980 / SHOWA</p><h3>Denziman</h3></div><div class="art crt ratio"><img src="formats/denziman-raster.webp" alt=""></div></div>
+    <figcaption><b>1 · Raster image.</b> As rich as the art you generate; ~30–80 KB. Only the whole picture can move (here: a CRT flicker).</figcaption></figure>
+  <figure><div class="screen"><div class="who"><p>1980 / SHOWA</p><h3>Denziman</h3></div><div class="art crt ratio"><img src="formats/denziman-raster.webp" alt="">
+    <svg class="over" viewBox="0 0 807 330" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse class="flash" cx="420" cy="0" rx="170" ry="44" fill="#7be79a"/>
+      <path class="bolt" d="M330 -10 L372 2 L356 6 L410 10 L396 14 L440 14" stroke="#e6ffe6" stroke-width="7" style="filter:drop-shadow(0 0 6px #7be79a)"/>
+      <circle class="tip" cx="440" cy="14" r="10" fill="#e6ffe6"/>
+      <path class="glint" d="M330 186 h22 M352 194 h40" stroke="#c7ffd0" stroke-width="3"/>
+      <path class="glint b" d="M520 186 h30 M536 194 h22" stroke="#c7ffd0" stroke-width="3"/>
+    </svg></div></div>
+    <figcaption><b>2 · Hybrid (image + SVG life).</b> The image's richness, plus small animated pieces on top: the bolt hits the antenna, the sky flashes, the windows glint.</figcaption></figure>
+  <figure><div class="screen"><div class="who"><p>1980 / SHOWA</p><h3>Denziman</h3></div><div class="art pixel"></div></div>
+    <figcaption><b>3 · Pixel art.</b> Four greens, Game Boy style; two frames swap for the strike. Tiny and very retro, but a different look from the line art.</figcaption></figure>
+  <figure><div class="screen"><div class="who"><p>1980 / SHOWA</p><h3>Denziman</h3></div><div class="art"><canvas id="cv" width="432" height="256"></canvas></div></div>
+    <figcaption><b>4 · Canvas.</b> Drawn by code every frame: rain, a new random bolt each strike, sparks. Most dynamic, but each season needs its own code.</figcaption></figure>
+</div>
+<script type="module">
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const text = await (await fetch('../../scenes/denziman.svg')).text();
+  const box = document.getElementById('svg-art');
+  box.innerHTML = text;
+  box.querySelector('svg').setAttribute('viewBox', '144 0 216 128');
+
+  // Canvas: the line-art scene as a still backdrop, with rain, random bolts and sparks drawn on top each frame.
+  const still = text.replace('viewBox="0 0 360 128"', 'viewBox="144 0 216 128"').replace(/<style>[\s\S]*?<\/style>/, '')
+    .replace('class="bolt"', 'class="bolt" opacity="0"').replace('class="sparks"', 'class="sparks" opacity="0"').replace('class="flash"', 'class="flash" opacity="0"');
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(still);
+  await img.decode();
+  const cv = document.getElementById('cv'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const tip = [W * (281 - 144) / 216, H * 28 / 128];
+  const drops = Array.from({length: 70}, () => [Math.random() * W, Math.random() * H, 3 + Math.random() * 3]);
+  let bolt = null, flash = 0, sparks = [], next = 1500;
+  function strike() {
+    const pts = [[tip[0] - 30 + Math.random() * 60, -4]];
+    while (pts.at(-1)[1] < tip[1] - 8) {
+      const [x, y] = pts.at(-1), left = tip[1] - y;
+      pts.push([x + (tip[0] - x) * 0.35 + (Math.random() - .5) * 26, y + Math.min(left, 10 + Math.random() * 10)]);
+    }
+    pts.push(tip); bolt = {pts, life: 1}; flash = 1;
+    sparks = Array.from({length: 14}, () => ({x: tip[0], y: tip[1], vx: (Math.random() - .5) * 5, vy: -Math.random() * 4, life: 1}));
+  }
+  function frame(t) {
+    g.clearRect(0, 0, W, H);
+    if (flash > 0) { g.fillStyle = `rgba(123,231,154,${flash * .25})`; g.fillRect(0, 0, W, H * .4); flash -= .04; }
+    g.drawImage(img, 0, 0, W, H);
+    g.strokeStyle = 'rgba(143,242,172,.35)'; g.lineWidth = 1;
+    for (const d of drops) {
+      g.beginPath(); g.moveTo(d[0], d[1]); g.lineTo(d[0] - 2, d[1] + 7); g.stroke();
+      if (!reduce) { d[1] += d[2]; d[0] -= d[2] * .3; if (d[1] > H) { d[1] = -8; d[0] = Math.random() * (W + 40); } }
+    }
+    if (bolt) {
+      g.strokeStyle = `rgba(230,255,230,${bolt.life})`; g.lineWidth = 2.5; g.shadowColor = '#7be79a'; g.shadowBlur = 12;
+      g.beginPath(); bolt.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.shadowBlur = 0;
+      bolt.life -= .05; if (bolt.life <= 0) bolt = null;
+    }
+    for (const s of sparks) {
+      if (s.life <= 0) continue;
+      g.fillStyle = `rgba(214,255,214,${s.life})`; g.fillRect(s.x, s.y, 2, 2);
+      s.x += s.vx; s.y += s.vy; s.vy += .25; s.life -= .03;
+    }
+    if (!reduce && t > next) { strike(); next = t + 3000 + Math.random() * 4000; }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
