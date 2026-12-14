@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Gallery underpainting. Coordinates match the animated paths in scenes/. -->
+  <g id="denziman">
+    <defs><linearGradient id="tone-denziman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M218 118Q228 99 247 91l13-13h46l30 40Z" fill="url(#tone-denziman)" stroke="none"/>
+    <path d="M260 79V70h46v12l-18-4-13 4-11 12-22 14Z" fill="#32784e" stroke="none"/>
+    <path d="M245 107l12-11 9-2m8-25q4-11 9-10 8 1 12 10m-36 37 14-11 11-1m14 5 13 10" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M264 68q4-7 9-9m2 9q3-9 7-10m5 10-2-10m12 10-7-8m-54 53 5-2 3-4m11-5 5-7 7-4m29 8 6 2 8 9m-33-62 4-5 4 5m-9 5 6-5 6 5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="sunvulcan">
+    <defs><linearGradient id="tone-sunvulcan" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M150 118q23-24 42-8 24-25 44 8Z" fill="url(#tone-sunvulcan)" stroke="none"/>
+    <path d="M203 101l3-22h8l3 23-6-2V81l-3 20Z" fill="#32784e" stroke="none"/>
+    <path d="M155 116l15-6 8 1m17 3 12-6m13 3 7 4m34 6h13m45 0h11" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M196 107l7-4 8 1m-5-23 7 1m-8 8 9 2m-9 4 10 1m-54 22h19m5 2h12m13-1h18m13 4h15" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="goggle-v">
+    <defs><linearGradient id="tone-goggle-v" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M168 118c4-26 100-27 104 0Z" fill="url(#tone-goggle-v)" stroke="none"/>
+    <path d="M170 113q45-24 96-3-51-12-96 3Z" fill="#32784e" stroke="none"/>
+    <path d="M179 112l6-3m7-3 7-2m8-2 7-1m7 0h7m7 1 7 1m6 2 8 3" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M173 114q45-22 91-2m-72-4 2-3m11 1 1-4m13 2v-4m13 4-1-3m13 6-2-4m11 7-1-3m-88-17 3-1m2-1 3-1m99-2 3-1m1-1 3-1" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="dynaman">
+    <defs><linearGradient id="tone-dynaman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M170 118q50-21 80-30V74h8c5-19 51-19 56 0h8v14q19 8 34 30Z" fill="url(#tone-dynaman)" stroke="none"/>
+    <path d="M260 73q6-14 25-14-10 4-13 14Zm-10 2h71v4h-71Z" fill="#32784e" stroke="none"/>
+    <path d="M252 86h69m-60 8 16-3m27 10 8 2m-88 7 13-4" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M263 72q6-10 18-12m-7 13q5-10 10-12m13 11-7-12m15 12-9-10m-41 22h20m19 0h24m-94 21 11-5 8-2m75-2 9 2 10 5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="bioman">
+    <defs><linearGradient id="tone-bioman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M268 40a22 22 0 1 0 44 0 22 22 0 1 0-44 0Z" fill="url(#tone-bioman)" stroke="none"/>
+    <path d="M280 21q-14 18 2 37l-7-4q-14-18 5-33Z" fill="#32784e" stroke="none"/>
+    <path d="M289 22q7 1 11 4m-21 13 8-2 5 2m4 15 6-2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M272 32q3-6 7-8m-7 17 4 2 6-1m7 8 6 1 5-3m-9-23 6 1 5 4m-59 85 9-2m43-4 7 2" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="changeman">
+    <defs><linearGradient id="tone-changeman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M236 118v-12h10v-6h34v6h10v12Z" fill="url(#tone-changeman)" stroke="none"/>
+    <path d="M239 106h48v4h-48Zm8-5h31v2h-31Z" fill="#32784e" stroke="none"/>
+    <path d="M242 113h3m36 0h4m-32-1v4m5-4v4m9-4v4m5-4v4" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M245 107v4m4-4v3m5-6h20m-24 10 2-2m22 4 2-2m-82-19 6-7m38 12 6-10m50 6 4 4" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="flashman">
+    <defs><linearGradient id="tone-flashman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M284 62a16 16 0 1 0 32 0 16 16 0 1 0-32 0Z" fill="url(#tone-flashman)" stroke="none"/>
+    <path d="M289 51q5-7 14-5-12 5-13 17l-5 2q-1-8 4-14Z" fill="#32784e" stroke="none"/>
+    <path d="M294 52q7-3 13-2m-14 9 8-2m-6 14 9-2 5-3" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M284 60q9-7 21-7m-18 12q9-6 24-7m-22 11q8-4 16-5m-90 36 4-5m81 8 8-5m-58 10 7-2" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="maskman">
+    <defs><linearGradient id="tone-maskman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M300 118V40q12-6 26 0v78Z M188 104l36-14 36 14h-8v14h-56v-14Z" fill="url(#tone-maskman)" stroke="none"/>
+    <path d="M301 42q6-2 11-2-7 32-4 72l-7 5Zm-108 61 31-12 24 9-24-5Z" fill="#32784e" stroke="none"/>
+    <path d="M309 46q-2 8-1 15m8 6-1 13m7 10v12m-123 0 24-9 22 8" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M194 102l28-11m-20 11 19-8m-7 8 9-5m7 4-4-5m15 5-13-7m78-50-2 18m11-16 1 10m6 4-2 14m-7 14-1 16m-10-27-1 10" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="liveman">
+    <defs><linearGradient id="tone-liveman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M156 118q26-26 58-14 33-24 62 14Z" fill="url(#tone-liveman)" stroke="none"/>
+    <path d="M160 116q26-21 48-12-28-3-48 12Z" fill="#32784e" stroke="none"/>
+    <path d="M166 116l11-5m61-12 9 1m29 24 13-2m11 4h8" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M172 111q12-6 23-6m38-6q9-1 15 2m-88 17 12-2m81 0 9 2m19 8 11-1m19-1h7m20 0h8" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="turboranger">
+    <defs><linearGradient id="tone-turboranger" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M168 126q46-18 103-20t85-10l-6-10q-42 12-94 14t-70 12Z" fill="url(#tone-turboranger)" stroke="none"/>
+    <path d="M185 123q45-15 97-18l-4 3q-52 3-93 15Z" fill="#32784e" stroke="none"/>
+    <path d="M198 118l8-3m14-3 10-2m19-3 9-1m35-5 11-2m21-4 10-2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M240 63h80m-72 1 4-3 3 3m8 0 4-3 3 3m9 0 4-3 3 3m9 0 4-3 3 3m-81 48 6-1m52-8 8-1" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="fiveman">
+    <defs><linearGradient id="tone-fiveman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M168 14h188v96H172v-6h-4Z" fill="url(#tone-fiveman)" stroke="none"/>
+    <path d="M169 15h186v4H174v80h-5Z" fill="#32784e" stroke="none"/>
+    <path d="M174 21h164m-161 78h61m-63 8h106m26-76h3m-3 4h2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M171 16h181v84m-175-4 12-11m-6 10 9-8m111 14h26m-75-20h8m55 2h5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="jetman">
+    <defs><linearGradient id="tone-jetman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M160 118v-18h12V86h14v10h12V74h14v18h14V82h12v16h12V88h12v16h12v14Z" fill="url(#tone-jetman)" stroke="none"/>
+    <path d="M198 74h5v44h-5Zm28 8h4v36h-4Zm24 6h4v30h-4Z" fill="#32784e" stroke="none"/>
+    <path d="M163 105h5m-5 4h5m11-18h4m7 11h4m8-22h6m10 19h5m24 5h3" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M174 99h3m3 0h3m-9 5h3m3 0h3m10 4h3m21-3h4m-4 5h4m13-7h4m-4 5h4m16-13h4" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="zyuranger">
+    <defs><linearGradient id="tone-zyuranger" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M226 118l46-62h20l48 62Z" fill="url(#tone-zyuranger)" stroke="none"/>
+    <path d="M272 57l9 2-14 15-4 14-15 12-12 12Z" fill="#32784e" stroke="none"/>
+    <path d="M255 96l8-7m10-20 4-4m13 5 8 12m-4 15 9 12m7-9 6 8" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M266 66l-8 12-1 5-11 9m32-24-1 8-5 8m21-14 8 13 2 7 13 12m-41-7-5 7-1 5m23-4 5 8m-61-2 9-5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="dairanger">
+    <defs><linearGradient id="tone-dairanger" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M214 36q16-13 32 0l-5 2v4h-22v-4Zm6-8q10-12 20 0l-4 2v4h-13v-4Z" fill="url(#tone-dairanger)" stroke="none"/>
+    <path d="M216 36l14-6 12 6Zm7-8 7-5 7 5Z" fill="#32784e" stroke="none"/>
+    <path d="M220 38h19m-13-8h9m-8 2v2m5-2v2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M218 36l9-4m6 0 8 4m-17 4v-2m4 2v-2m5 2v-2m-57 70v7m8-8v7m6-42-3 6m82-12-3 6" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="kakuranger">
+    <defs><linearGradient id="tone-kakuranger" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M246 87l5-8 24-1 5 8 19 9-18-4-20 1-20 6Z" fill="url(#tone-kakuranger)" stroke="none"/>
+    <path d="M252 87l5-6 10-1-4 5Z" fill="#32784e" stroke="none"/>
+    <path d="M241 97l11-4m22-4 8 1m-19 4 6-1" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M246 94l10-5m15-2 6 2m7 5 6 1" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="ohranger">
+    <defs><linearGradient id="tone-ohranger" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M226 118l46-66 46 66Z" fill="url(#tone-ohranger)" stroke="none"/>
+    <path d="M227 117l45-64 7 64Z" fill="#32784e" stroke="none"/>
+    <path d="M246 95l3-4m8-8 3-5m10-12 2-4m8 35 14-1m-11 9 17-1m-48 5 4-5" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M256 77h27m-34 13h45m-51 13h59m-66 8h72m-50-33-2 4m8 4-2 4m13 5 1 4m12-4 2 5m-47 7-3 5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="carranger">
+    <defs><linearGradient id="tone-carranger" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M208 84l14-10h76l14 10h-6v34h-92V84Z" fill="url(#tone-carranger)" stroke="none"/>
+    <path d="M209 84l13-10h76l-5 4h-67l-6 6Zm6 3h9v30h-9Z" fill="#32784e" stroke="none"/>
+    <path d="M230 97h58m-48 6h50m-52 6h47m-51 6h31m28-27h7" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M227 89h65m-63 8h37m12 0h9m-58 6h46m8 5h7m-112 4 4-4h5v4zm12 0v-4h4l3 4z" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="megaranger">
+    <defs><linearGradient id="tone-megaranger" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M206 92V24q0-6 8-6h82q8 0 8 7v67h-30v8h-38v-8Z M312 44h32v74h-32Z" fill="url(#tone-megaranger)" stroke="none"/>
+    <path d="M207 24q0-5 8-5h80l-4 5h-79v62l-5 5Zm106 21h30l-5 5h-21v63l-4 4Z" fill="#32784e" stroke="none"/>
+    <path d="M220 29h23m48 3v9m-71 39h20m77-26h20m-19 28h8m-8 4h6" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M209 23l4-3h50m33 4 5 3v8m-89 54h17m-10-58h10m67 43v6h-12m33-20h17m-17 4h17m-18 18h18" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+  <g id="gingaman">
+    <defs><linearGradient id="tone-gingaman" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M246 74q-21-10 0-28 3-22 32-16 23-17 36 8 26 12 4 32-16 14-34 4-19 13-38 0Z M274 73q8 21 1 44h19q-7-19 0-44Z" fill="url(#tone-gingaman)" stroke="none"/>
+    <path d="M239 53q9-9 17-6 2-16 22-15-13 5-16 20-12-5-23 6Zm44 44 6-15-3 30-4 5Z" fill="#32784e" stroke="none"/>
+    <path d="M246 58q7-6 12-2m8-17 6-3m10 7q6-7 13-3m2 19q6-6 13-3m-45 9q5-3 9-2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M238 58q4-9 13-9m2-6q3-8 13-9m3-2 5 1m13-6q10-5 16 1m9 12q9 1 12 8m-2 9q-4 9-12 11m-43 6q-8 0-13-4m27 12q3 9 2 15m5 4-1 10" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
+</svg>
