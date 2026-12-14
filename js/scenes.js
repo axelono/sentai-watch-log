@@ -1,6 +1,8 @@
 // Roll-call scenes: a CRT line drawing per season, drawn from the show's premise only, in scenes/<id>.svg.
 // Only the active season's file is fetched, and it is inlined so the page's Pause motion can still its animation.
 // Seasons without a drawing yet just show the plain screen.
+import { startFx, stopFx } from './scene-fx.js';
+
 export const SCENES = new Set([
   'denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman', 'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman',
 ]);
@@ -8,6 +10,7 @@ export const SCENES = new Set([
 export async function showScene(box, season) {
   const id = season && SCENES.has(season.id) ? season.id : null;
   box.dataset.season = id ?? '';
+  stopFx();
   box.hidden = true;
   box.replaceChildren();
   if (!id) return;
@@ -22,5 +25,6 @@ export async function showScene(box, season) {
     svg.setAttribute('aria-hidden', 'true');
     box.replaceChildren(document.importNode(svg, true));
     box.hidden = false;
+    startFx(box, id);
   } catch { /* no scene is fine */ }
 }

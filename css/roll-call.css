@@ -20,7 +20,8 @@
 .console .screen { padding:clamp(15px,2.5vw,28px) clamp(16px,3.5vw,38px) }
 .roll-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; isolation:isolate }
 .roll-heading > div { min-width:0 }
-.scene { width:44%; flex:none; pointer-events:none }
+.scene { position:relative; width:44%; flex:none; pointer-events:none }
+.scene-fx { position:absolute; inset:0; width:100%; height:100% }
 .scene svg {display:block; width:100%; height:clamp(80px,12vw,140px)}
 :root[data-motion="paused"] .scene *, #hq:has(#keys[inert]) .scene * {animation:none !important}
 #season-meta { font-size:clamp(12px,1.7vw,16px) }

@@ -1,14 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="scene-denziman" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
   <style>
     /* Denziman: Denzi Land, the rock-island fortress from planet Denzi, off the coast of a modern city under a storm.
-       The bolt strikes the tower every few seconds, the beacon and dome answer, the windows flicker, the fortress
-       lights run, the storm drifts and the sea swells. */
-    .scene-denziman .bolt, .scene-denziman .sparks { animation:dz-strike 7s steps(1,end) infinite }
-    @keyframes dz-strike { 0%,100% { opacity:0 } 70% { opacity:1 } 71% { opacity:.2 } 72% { opacity:1 } 76% { opacity:0 } }
-    .scene-denziman .flash { animation:dz-flash 7s ease-out infinite }
-    @keyframes dz-flash { 0%,69%,100% { opacity:0 } 71% { opacity:.35 } 80% { opacity:0 } }
-    .scene-denziman .beacon { animation:dz-beacon 7s ease-out infinite }
-    @keyframes dz-beacon { 0%,69% { fill:#174633 } 71% { fill:#d8ffd9 } 90%,100% { fill:#174633 } }
+       The storm drifts, the windows flicker, the fortress lights run and the sea swells. The rain and
+       the bolts are drawn by the canvas layer (js/scene-fx.js), so every strike is different. */
     .scene-denziman .windows { animation:dz-windows 9s linear infinite }
     @keyframes dz-windows { 0%,100% { opacity:.85 } 30% { opacity:.4 } 33% { opacity:.9 } 60% { opacity:.55 } }
     .scene-denziman .lights { animation:dz-lights 3s linear infinite }
@@ -22,8 +16,6 @@
   <defs>
     <pattern id="dz-phosphor" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1h4" stroke="#8ff2ac" opacity=".6"/></pattern>
   </defs>
-  <!-- sheet lightning glow in the storm -->
-  <ellipse class="flash" cx="300" cy="14" rx="60" ry="16" fill="#7be79a" stroke="none"/>
   <!-- storm banks -->
   <g class="storm" stroke="#5fab88" fill="#123a2e">
     <path d="M150 12 q8 -8 18 -4 q6 -8 16 -4 q8 -6 16 0 q10 -2 14 6 q-30 6 -64 2z"/>
@@ -53,9 +45,6 @@
     <circle class="beacon" cx="281" cy="28" r="2.6"/>
   </g>
   <g class="lights" stroke="#d8ffd9" stroke-width="1.5" stroke-dasharray="1.2 5"><path d="M258 73 H304"/></g>
-  <!-- the bolt that wakes it -->
-  <g class="bolt"><path d="M266 12 L276 22 L270 24 L286 30 L280 31 L282 28" stroke="#d8ffd9" stroke-width="1.8"/></g>
-  <g class="sparks" stroke="#a5f3af" stroke-width="1"><path d="M273 24 l-4 -3 M289 24 l4 -3 M290 30 l5 1 M272 30 l-5 1"/></g>
   <!-- sea -->
   <path d="M144 106 H360" stroke="#7be79a" stroke-width="1"/>
   <g class="swell" stroke="#5fab88" stroke-width="1"><path d="M150 112 h30 m10 0 h40 m14 0 h22 m12 0 h34 M160 118 h24 m14 0 h30 m20 0 h40 M170 124 h20 m20 0 h44 m24 0 h20"/></g>
