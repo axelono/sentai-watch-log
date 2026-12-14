@@ -14,27 +14,97 @@
     @keyframes bioman-unfurl { 0%,20%,100% {transform:scale(.65,.55)} 66%,83% {transform:scale(1,1)} }
     @media (prefers-reduced-motion: reduce) { .scene-bioman * { animation:none !important } }
   </style>
-  <defs><pattern id="bioman-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M147 118l19-8 14 1 11-9 18-3 17 8 14-3 16 8 17 6Z"/><path d="M153 116l15-4 10 1m20-10 9-2 7 3m6 7 16-4" fill="none"/></g>
-  <g id="bioman">
-    <defs><linearGradient id="bioman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M268 40a22 22 0 1 0 44 0 22 22 0 1 0-44 0Z" fill="url(#bioman-tone)" stroke="none"/>
-    <path d="M280 21q-14 18 2 37l-7-4q-14-18 5-33Z" fill="#32784e" stroke="none"/>
-    <path d="M289 22q7 1 11 4m-21 13 8-2 5 2m4 15 6-2" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M272 32q3-6 7-8m-7 17 4 2 6-1m7 8 6 1 5-3m-9-23 6 1 5 4m-59 85 9-2m43-4 7 2" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <pattern id="bioman-phosphor" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="3" fill="#295d42" stroke="none"/>
+      <path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/>
+    </pattern>
+    <linearGradient id="bioman-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="bioman-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#bioman-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#bioman-vignette)">
+    <path d="M144,81 158,73 170,75 191,59 205,60 219,46 236,53 254,75 276,73 299,84 320,69 336,65 348,55 360,63 V109 H144.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M158 73l-3.4 11.2 -6.4 10.0 5.8 -5.0 2.7 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M158 73l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M191 59l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M191 59l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M219 46l-3.4 11.2 -6.4 10.0 5.8 -5.0 2.7 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M219 46l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M276 73l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M276 73l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M348 55l-2.9 11.2 -5.5 10.0 5.0 -5.0 2.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M348 55l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M144 94q38-18 59-11t53 0q37-12 63-5l41-12v39H144Z" fill="#173e30" stroke="#4f826e" stroke-width="0.85"/>
+    <ellipse cx="290" cy="40" rx="22" ry="22" fill="url(#bioman-phosphor)" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M273 31l8-6 7 1 2 4-6 3-1 4-9 1Zm14 14 6-6 11-2 5 4-5 3-6 1-3 9-5-3Z" fill="#246047" stroke="#74bd90" stroke-width="0.85"/>
   </g>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <circle fill="url(#bioman-phosphor)" cx="290" cy="40" r="22"/><path d="M276 34 c6 -4 12 2 18 -2 s10 4 12 0 M274 46 c8 3 14 -3 22 1" stroke-width="1" opacity=".7"/>
+  <!-- Middle distance and subject -->
+  <g mask="url(#bioman-vignette)">
+    <path d="M144 112l22-10 18 4 20-9 16 3 19-10 21-2 21 7 18-2 26 7 35-8v36H144Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+    <g transform="translate(214 98) scale(0.98 0.84)">
+      <path d="M0 27l9-10 9-3 9-12 12-2 14 1 9-1 10 4 4 8 13 3 11 13-23-2-17 3-22-3-20 3Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5 23l13-9 9-12 14-2-7 4-5 9-8 5-8 1Zm36 0 7-11 5-10 5 1-3 8-7 5Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M16 24l8-5 5-9m0 13 6-8 3-9m15 16 7-10 1-6m5 17 4-8-1-6m5 4 4 4 1 6m6-5 5 6" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <path d="M251 103q7-8 6-16-8-1-12-8 12-1 14 8 1-12 12-16 0 12-10 17l-1 14Z" fill="#246047" stroke="#a5f3af" stroke-width="0.85"/>
+    <path d="M300 105q5-6 5-14-7-1-10-8 9 0 11 6 2-8 9-11-1 11-8 13l-1 14Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+  </g>
+  <!-- Moving elements -->
   <circle class="wave" cx="290" cy="40" r="26" stroke-width="1"/>
   <g stroke-width="1.2" opacity=".75">
-    <g fill="#174633" class="gear"><circle cx="196" cy="106" r="10"/><circle cx="196" cy="106" r="3"/><path d="M196 92 v4 M196 116 v4 M182 106 h4 M206 106 h4 M186 96 l3 3 M203 113 l3 3 M206 96 l-3 3 M189 113 l-3 3"/></g>
-    <g fill="#174633" class="gear b"><circle cx="222" cy="112" r="7"/><circle cx="222" cy="112" r="2"/><path d="M222 102 v3 M222 119 v3 M212 112 h3 M229 112 h3"/></g>
-    <g fill="#174633" class="gear b"><circle cx="340" cy="108" r="8"/><circle cx="340" cy="108" r="2.4"/><path d="M340 97 v3 M340 116 v3 M329 108 h3 M348 108 h3 M332 100 l2 2 M346 114 l2 2"/></g></g>
-  <path d="M236 118 C250 106 268 102 290 104 S320 110 330 118"/>
-  <path d="M262 104 V96 M258 100 l4 -4 l4 4 M290 104 V92 M285 97 l5 -5 l5 5 M312 106 V98 M308 102 l4 -4 l4 4" stroke-width="1.1"/>
-  <g fill="#7be79a" stroke="none"><circle class="p" cx="270" cy="66" r="1.5"/><circle class="p" cx="292" cy="70" r="1.4"/><circle class="p" cx="308" cy="64" r="1.6"/><circle class="p" cx="280" cy="74" r="1.2"/></g>
-  <!-- Planet terminator and new shoots -->
-  <path d="M281 21q-16 21 3 39m-11 47q0-8-8-10 0 7 8 10zm1-1q0-11 9-15 1 9-9 15zm25 3q2-7 10-9-2 7-10 9z" stroke-width="1.35"/>
-  <path d="M297 23q7 2 10 8m-17 21q5-2 11-1m-55 62 12-3 8 1m17 3 8-3 9 1m-126 7 9-3" opacity=".63" stroke-width="1"/>
-<path class="unfurl" d="M290 99v-9q-9 0-11-7 10-1 11 7 2-11 13-12-1 10-13 12" fill="#244f36"/>
+    <g fill="#174633" class="gear">
+      <polygon points="205.4,106.0 208.2,107.4 207.4,110.5 204.3,110.4 203.6,111.5 205.1,114.3 202.6,116.4 200.1,114.5 198.9,114.9 198.5,118.1 195.2,118.3 194.4,115.3 193.1,114.9 190.9,117.2 188.2,115.5 189.2,112.5 188.4,111.5 185.3,112.1 184.1,109.1 186.7,107.3 186.6,106.0 183.8,104.6 184.6,101.5 187.7,101.6 188.4,100.5 186.9,97.7 189.4,95.6 191.9,97.5 193.1,97.1 193.5,93.9 196.8,93.7 197.6,96.7 198.9,97.1 201.1,94.8 203.8,96.5 202.8,99.5 203.6,100.5 206.7,99.9 207.9,102.9 205.3,104.7" fill="#174838" stroke="#93dba2" stroke-width=".9"/>
+      <circle cx="196" cy="106" r="6.9" fill="#103329"/>
+      <circle cx="196" cy="106" r="10"/>
+      <circle cx="196" cy="106" r="3"/>
+      <path d="M196 92 v4 M196 116 v4 M182 106 h4 M206 106 h4 M186 96 l3 3 M203 113 l3 3 M206 96 l-3 3 M189 113 l-3 3"/>
+    </g>
+    <g fill="#174633" class="gear b">
+      <polygon points="228.6,112.0 230.6,113.0 230.0,115.2 227.8,115.1 227.3,115.9 228.3,117.8 226.6,119.3 224.9,117.9 224.0,118.3 223.7,120.4 221.5,120.6 220.8,118.5 220.0,118.3 218.4,119.8 216.5,118.6 217.3,116.6 216.7,115.9 214.5,116.2 213.7,114.1 215.5,112.9 215.4,112.0 213.4,111.0 214.0,108.8 216.2,108.9 216.7,108.1 215.7,106.2 217.4,104.7 219.1,106.1 220.0,105.7 220.3,103.6 222.5,103.4 223.2,105.5 224.0,105.7 225.6,104.2 227.5,105.4 226.7,107.4 227.3,108.1 229.5,107.8 230.3,109.9 228.5,111.1" fill="#174838" stroke="#93dba2" stroke-width=".9"/>
+      <circle cx="222" cy="112" r="4.83" fill="#103329"/>
+      <circle cx="222" cy="112" r="7"/>
+      <circle cx="222" cy="112" r="2"/>
+      <path d="M222 102 v3 M222 119 v3 M212 112 h3 M229 112 h3"/>
+    </g>
+    <g fill="#174633" class="gear b">
+      <polygon points="347.5,108.0 349.8,109.1 349.1,111.6 346.6,111.5 346.1,112.4 347.3,114.6 345.3,116.3 343.3,114.8 342.3,115.2 342.0,117.6 339.4,117.8 338.7,115.4 337.7,115.2 335.9,117.0 333.7,115.6 334.6,113.2 333.9,112.4 331.4,112.8 330.5,110.4 332.6,109.0 332.5,108.0 330.2,106.9 330.9,104.4 333.4,104.5 333.9,103.6 332.7,101.4 334.7,99.7 336.7,101.2 337.7,100.8 338.0,98.4 340.6,98.2 341.3,100.6 342.3,100.8 344.1,99.0 346.3,100.4 345.4,102.8 346.1,103.6 348.6,103.2 349.5,105.6 347.4,107.0" fill="#174838" stroke="#93dba2" stroke-width=".9"/>
+      <circle cx="340" cy="108" r="5.52" fill="#103329"/>
+      <circle cx="340" cy="108" r="8"/>
+      <circle cx="340" cy="108" r="2.4"/>
+      <path d="M340 97 v3 M340 116 v3 M329 108 h3 M348 108 h3 M332 100 l2 2 M346 114 l2 2"/>
+    </g>
+  </g>
+  <g fill="#7be79a" stroke="none">
+    <circle class="p" cx="270" cy="66" r="1.5"/>
+    <circle class="p" cx="292" cy="70" r="1.4"/>
+    <circle class="p" cx="308" cy="64" r="1.6"/>
+    <circle class="p" cx="280" cy="74" r="1.2"/>
+  </g>
+  <path class="unfurl" d="M290 99v-9q-9 0-11-7 10-1 11 7 2-11 13-12-1 10-13 12" fill="#244f36"/>
+  <!-- Foreground -->
+  <g mask="url(#bioman-vignette)">
+    <path d="M145 123l15-9 20 4 11 4 18-3 12 6 20-2 13 5H145Z" fill="#092c25" stroke="#4f826e" stroke-width="0.85"/>
+    <g transform="translate(149 126) scale(0.62)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(248 128) scale(0.73)">
+      <path d="M0 0q1-7-6-15 7 3 10 11-2-14 3-22l1 16q3-8 10-12-5 8-6 16 6-7 11-7-5 4-8 12Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-2l-2-6m5 6 4-9" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(293 125) scale(0.69)">
+      <path d="M0 0q1-7-6-15 7 3 10 11-2-14 3-22l1 16q3-8 10-12-5 8-6 16 6-7 11-7-5 4-8 12Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-2l-2-6m5 6 4-9" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <path d="M321 123l9-4 11 2 7-3 10 2" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+  </g>
 </svg>

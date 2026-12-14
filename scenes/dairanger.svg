@@ -13,26 +13,91 @@
     @keyframes dairanger-pearl-halo { 0% {transform:scale(.55);opacity:.85} 75%,100% {transform:scale(1.5);opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-dairanger * { animation:none !important } }
   </style>
-  <defs><pattern id="dairanger-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M160 118l30-52 16 24 24-50 22 40 18-22 30 60Zm127 0 27-48 26 28 16-12v32Z"/><path d="M173 104l16-31-3 18m24-5 18-36-6 22m16-13 11 22m6 0 14-19-4 18m37 17 12-20-4 16" fill="none"/></g>
-  <g id="dairanger">
-    <defs><linearGradient id="dairanger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M214 36q16-13 32 0l-5 2v4h-22v-4Zm6-8q10-12 20 0l-4 2v4h-13v-4Z" fill="url(#dairanger-tone)" stroke="none"/>
-    <path d="M216 36l14-6 12 6Zm7-8 7-5 7 5Z" fill="#32784e" stroke="none"/>
-    <path d="M220 38h19m-13-8h9m-8 2v2m5-2v2" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M218 36l9-4m6 0 8 4m-17 4v-2m4 2v-2m5 2v-2m-57 70v7m8-8v7m6-42-3 6m82-12-3 6" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <pattern id="dairanger-phosphor" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="3" fill="#295d42" stroke="none"/>
+      <path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/>
+    </pattern>
+    <linearGradient id="dairanger-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="dairanger-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#dairanger-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#dairanger-vignette)">
+    <path d="M144,93 157,69 163,66 175,32 181,25 188,52 197,56 204,81 216,71 226,37 234,47 250,81 269,68 277,45 286,40 294,62 305,68 318,35 327,28 335,54 345,60 355,43 360,51 V120 H144.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M181 25l-1.5 11.2 -2.7 10.0 2.5 -5.0 1.2 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M181 25l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M226 37l-2.4 11.2 -4.5 10.0 4.1 -5.0 2.0 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M226 37l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M286 40l-2.2 11.2 -4.1 10.0 3.7 -5.0 1.8 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M286 40l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M327 28l-2.2 11.2 -4.1 10.0 3.7 -5.0 1.8 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M327 28l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M355 43l-2.4 11.2 -4.5 10.0 4.1 -5.0 2.0 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M355 43l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <g transform="translate(153 18) scale(0.48)">
+      <path d="M0 10q8-2 12-6 3-3 9-2 7-8 15-3 4 2 5 5 8-2 14 4l11 2-20 1-14 2-15-2Z" fill="#10392e" stroke="#4f826e" stroke-width="0.8"/>
+      <path d="M12 13h13m8 1h12" fill="none" stroke="#4f826e" stroke-width="0.7"/>
+    </g>
   </g>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <path d="M160 118 L190 66 L206 90 L230 40 L252 80 L270 58 L300 118 M286 118 L314 70 L340 98 L356 86"/>
-  <g opacity=".45" stroke-width="1"><path d="M230 40 l-8 18 M190 66 l-6 12 M314 70 l-6 14"/></g>
-  <path d="M218 40 H242 M222 40 C224 34 236 34 238 40 M214 36 C222 30 238 30 246 36 M226 33 V28 M220 28 H240 M224 28 C226 22 234 22 236 28 M230 22 V16" stroke-width="1.1"/>
+  <!-- Middle distance and subject -->
+  <g mask="url(#dairanger-vignette)">
+    <path d="M144 118l20-21 12-25 11-3 12 14 10 2 9-25 8-19 13-2 11 24 9 8 11-9 11 5 20 39 18 5 14-19 15 4 12-5v37H144Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M205 107l16-38 8-28 8-1-3 16-8 7-7 24Zm72-35 9 6 5 16-8-7Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+    <path d="M180 78l-7 20m16-19 6 13m26-16 9-14m13-6 5 14m39 8 8 22m33 7 10-12" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    <g transform="translate(230 49) scale(0.71)">
+      <path d="M-26 0l4-6h44l5 6Zm6-7v-13h38v13Zm4-16v-10h30v10Zm6-13v-9h18v9Z" fill="#174838" stroke="#a5f3af" stroke-width="0.85"/>
+      <path d="M-28-20q11-2 20-12l8 3 8-3q7 9 19 10l-3 4h-48Zm7-13q10-2 16-11l5 2 5-2q6 8 15 9l-2 4h-36Zm7-12q8-2 14-12 5 9 14 11l-2 3h-23Z" fill="#246047" stroke="#a5f3af" stroke-width="0.85"/>
+      <path d="M-16-16v6m7-7v7m8-7v7m7-7v7m8-7v7m-25-17v5m6-6v6m8-6v5m-7-22v-5m-21 61h40" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+    </g>
+    <g transform="translate(248 65) scale(0.43)">
+      <path d="M-1 1l1-8-10 2 5-5-4 1 7-8-4 2 7-12 6 10-3-1 6 8-5-1 7 6-10-2 1 8Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M-6-6l6-2 5 1m-8-6 4-2 3 1" fill="none" stroke="#4f826e" stroke-width="0.9"/>
+    </g>
+    <g transform="translate(213 68) scale(0.39)">
+      <path d="M-1 1l1-8-10 2 5-5-4 1 7-8-4 2 7-12 6 10-3-1 6 8-5-1 7 6-10-2 1 8Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M-6-6l6-2 5 1m-8-6 4-2 3 1" fill="none" stroke="#4f826e" stroke-width="0.9"/>
+    </g>
+  </g>
+  <!-- Carved cloud dragon following the line of the passing spirit. -->
+  <g stroke="#72ad89" stroke-width=".85">
+    <path d="M255 39q15-9 29 5t33 8q13-4 19-14l-4 1 5-8 5-2 3-8 1 6 5-4-1 6 6 3-5 3-5-1-4 4-4 1q-9 16-25 18-17 3-32-11-12-11-26-7Z" fill="#173c30"/>
+    <path d="M274 39l5-2 2 5 6-1 1 6 6-1 2 5 7-1 3 4 7-2 3 1m22-17 4-4 3-1m3-1h1m1 5q5 5 10 1" fill="none"/>
+  </g>
+  <!-- Moving elements -->
   <path class="dragon" d="M150 52 C176 30 196 70 222 56 S256 24 280 44 S318 70 340 40 S356 26 352 20" stroke-width="1.6"/>
-  <g class="mist" stroke-width="1" opacity=".55" stroke-dasharray="14 5 4 5"><path d="M170 76 H260 M200 84 H300"/></g>
-  <g class="mist b" stroke-width="1" opacity=".45" stroke-dasharray="10 6"><path d="M240 100 H350 M180 106 H270"/></g>
+  <g class="mist" stroke-width="1" opacity=".55" stroke-dasharray="14 5 4 5">
+    <path d="M170 76 H260 M200 84 H300"/>
+  </g>
+  <g class="mist b" stroke-width="1" opacity=".45" stroke-dasharray="10 6">
+    <path d="M240 100 H350 M180 106 H270"/>
+  </g>
   <circle class="pearl" fill="url(#dairanger-phosphor)" cx="292" cy="22" r="4"/>
-  <path d="M168 118 V100 M190 118 V100 M162 100 H196 M164 96 H194 M166 92 C172 94 186 94 192 92" stroke-width="1.2"/>
-  <!-- Mountain shrine and stone pilgrimage steps -->
-  <path d="M219 39q11-4 22 0m-17-12q6-3 12 0m-53 75v14m-12-17 4 6h9l4-6m38-55-3 6h7l-7 5h7l-10 7h6l-10 8" stroke-width="1.35"/>
-  <path d="M226 35v3m5-4v3m5-2v3m-48 37 2 8 9 9m70-30-2 13 10 9m36-7 1 8 9 8m-151 12h11" opacity=".63" stroke-width="1"/>
-<g class="pearl-halo"><path d="M284 19q3-7 10-6m6 6q3 7-4 11m-7 0q-5-2-5-6"/></g>
+  <g class="pearl-halo">
+    <path d="M284 19q3-7 10-6m6 6q3 7-4 11m-7 0q-5-2-5-6"/>
+  </g>
+  <!-- Foreground -->
+  <g mask="url(#dairanger-vignette)">
+    <path d="M144 128l17-14 16-4 15 3 13 8 20 5 25-6 17-1 22 8 30-9 23-3 18 4v9Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+    <path d="M163 94q20 3 37-2l-3 5h-29Zm3 8h31v3h-31Zm4-5h4v20h-4Zm19 0h4v19h-4Z" fill="#246047" stroke="#a5f3af" stroke-width="0.85"/>
+    <g transform="translate(150 123) scale(0.79)">
+      <path d="M-1 1l1-8-10 2 5-5-4 1 7-8-4 2 7-12 6 10-3-1 6 8-5-1 7 6-10-2 1 8Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M-6-6l6-2 5 1m-8-6 4-2 3 1" fill="none" stroke="#4f826e" stroke-width="0.9"/>
+    </g>
+    <g transform="translate(337 122) scale(0.68)">
+      <path d="M-1 1l1-8-10 2 5-5-4 1 7-8-4 2 7-12 6 10-3-1 6 8-5-1 7 6-10-2 1 8Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M-6-6l6-2 5 1m-8-6 4-2 3 1" fill="none" stroke="#4f826e" stroke-width="0.9"/>
+    </g>
+    <g transform="translate(288 127) scale(0.55)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+  </g>
 </svg>

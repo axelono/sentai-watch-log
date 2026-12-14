@@ -13,28 +13,88 @@
     @keyframes flashman-ring-glint { 0%,100% {stroke-dashoffset:0; opacity:.35} 50% {stroke-dashoffset:-44; opacity:1} }
     @media (prefers-reduced-motion: reduce) { .scene-flashman * { animation:none !important } }
   </style>
-  <defs><pattern id="flashman-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
-  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M149 118l29-14 18 6 26-16 22 14 18-8 28 12 28-14 22 10 16-4v14Z"/><path d="M171 112l8-5 7 2m21-4 14-8-5 8m37 4 9-6 7 2m42 1 7-5 10 4" fill="none"/></g>
-  <g id="flashman">
-    <defs><linearGradient id="flashman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
-    <path d="M284 62a16 16 0 1 0 32 0 16 16 0 1 0-32 0Z" fill="url(#flashman-tone)" stroke="none"/>
-    <path d="M289 51q5-7 14-5-12 5-13 17l-5 2q-1-8 4-14Z" fill="#32784e" stroke="none"/>
-    <path d="M294 52q7-3 13-2m-14 9 8-2m-6 14 9-2 5-3" fill="none" stroke="#68ab81" stroke-width=".9"/>
-    <path d="M284 60q9-7 21-7m-18 12q9-6 24-7m-22 11q8-4 16-5m-90 36 4-5m81 8 8-5m-58 10 7-2" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  <defs>
+    <pattern id="flashman-phosphor" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="3" fill="#295d42" stroke="none"/>
+      <path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/>
+    </pattern>
+    <linearGradient id="flashman-edge">
+      <stop stop-color="black"/>
+      <stop offset=".07" stop-color="white"/>
+      <stop offset=".94" stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="flashman-vignette" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128">
+      <rect x="144" width="216" height="128" stroke="none" fill="url(#flashman-edge)"/>
+    </mask>
+  </defs>
+  <!-- Distance -->
+  <g mask="url(#flashman-vignette)">
+    <path d="M144,85 165,73 175,74 187,57 203,56 209,68 228,66 240,78 261,67 273,66 280,55 289,57 300,71 322,74 340,60 350,60 360,67 V109 H144.0Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+    <path d="M165 73l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M165 73l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M203 56l-3.9 11.2 -7.3 10.0 6.6 -5.0 3.1 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M203 56l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M228 66l-4.2 11.2 -7.8 10.0 7.1 -5.0 3.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M228 66l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <path d="M280 55l-1.7 11.2 -3.2 10.0 2.9 -5.0 1.4 -3 3 1 4 -4Z" fill="#214d3c" stroke="none" stroke-width="0.85"/>
+    <path d="M280 55l4 8 5 2 6 7" fill="none" stroke="#528269" stroke-width="0.75"/>
+    <ellipse cx="300" cy="62" rx="17" ry="17" fill="url(#flashman-phosphor)" stroke="#a5f3af" stroke-width=".85"/>
+    <g transform="rotate(-18 300 62)">
+      <ellipse cx="300" cy="62" rx="30" ry="6" fill="none" stroke="#a5f3af" stroke-width=".85"/>
+      <ellipse cx="300" cy="62" rx="27" ry="4" fill="none" stroke="#4f826e" stroke-width=".85"/>
+    </g>
+    <path d="M182 40l74 14 14-34 64 6 14 44" fill="none" stroke="#4f826e" stroke-width="0.65"/>
   </g>
-<g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <path d="M150 118 L178 104 L196 110 L222 94 L244 108 L262 100 L290 112 L318 98 L340 108 L356 104"/>
-  <g opacity=".5" stroke-width="1"><path d="M222 94 l-6 10 M262 100 l-4 8 M318 98 l-6 10"/></g>
+  <!-- Middle distance and subject -->
+  <g mask="url(#flashman-vignette)">
+    <path d="M144 98l22-8 20 5 27-8 23 5 28-9 20 4 20-9 20 5 22-12 14 3v54H144Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+    <g transform="translate(146 97) scale(0.7 0.9)">
+      <path d="M0 27l9-10 9-3 9-12 12-2 14 1 9-1 10 4 4 8 13 3 11 13-23-2-17 3-22-3-20 3Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5 23l13-9 9-12 14-2-7 4-5 9-8 5-8 1Zm36 0 7-11 5-10 5 1-3 8-7 5Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M16 24l8-5 5-9m0 13 6-8 3-9m15 16 7-10 1-6m5 17 4-8-1-6m5 4 4 4 1 6m6-5 5 6" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <g transform="translate(291 93) scale(0.69 1)">
+      <path d="M0 27l9-10 9-3 9-12 12-2 14 1 9-1 10 4 4 8 13 3 11 13-23-2-17 3-22-3-20 3Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5 23l13-9 9-12 14-2-7 4-5 9-8 5-8 1Zm36 0 7-11 5-10 5 1-3 8-7 5Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M16 24l8-5 5-9m0 13 6-8 3-9m15 16 7-10 1-6m5 17 4-8-1-6m5 4 4 4 1 6m6-5 5 6" fill="none" stroke="#4f826e" stroke-width="0.8"/>
+    </g>
+    <ellipse cx="249" cy="107" rx="21" ry="4" fill="#092c25" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M229 107q17-4 34 0m-30 3q21 5 36-2" fill="none" stroke="#4f826e" stroke-width="0.85"/>
+  </g>
+  <!-- Moving elements -->
   <path class="meteor" d="M346 10 L318 24" stroke-width="1.2" stroke-dasharray="4 3"/>
-  <circle fill="url(#flashman-phosphor)" cx="300" cy="62" r="16"/><ellipse cx="300" cy="62" rx="30" ry="6" transform="rotate(-18 300 62)" stroke-width="1"/>
-  <g class="nova" stroke-width="1.3"><path d="M226 30 v-14 M226 30 v14 M226 30 h-14 M226 30 h14 M226 30 l-8 -8 M226 30 l8 8 M226 30 l8 -8 M226 30 l-8 8"/></g>
-  <g stroke-width="1.1"><path class="star" d="M180 40 h4 m-2 -2 v4"/><path class="star" d="M200 64 h4 m-2 -2 v4"/><path class="star" d="M254 54 h4 m-2 -2 v4"/>
-    <path class="star" d="M268 20 h4 m-2 -2 v4"/><path class="star" d="M332 26 h4 m-2 -2 v4"/><path class="star" d="M346 70 h4 m-2 -2 v4"/>
-    <path class="star" d="M190 90 h4 m-2 -2 v4"/><path class="star" d="M318 96 h4 m-2 -2 v4"/><path class="star" d="M240 90 h4 m-2 -2 v4"/></g>
-  <g stroke-width=".9" opacity=".55" stroke-dasharray="2 3"><path d="M182 40 L256 54 L270 20 L334 26 L348 70"/></g>
-  <g fill="#7be79a" stroke="none"><circle cx="182" cy="40" r="1.6"/><circle cx="256" cy="54" r="1.6"/><circle cx="270" cy="20" r="1.6"/><circle cx="334" cy="26" r="1.6"/><circle cx="348" cy="70" r="1.6"/></g>
-  <!-- Crater rims and planetary bands -->
-  <path d="M163 116q10-7 26-4 10 2 5 5-11 5-26 2m104-4q9-8 25-4 4 2 0 4-11 4-23 2m19-68q-8 13 2 26" stroke-width="1.35"/>
-  <path d="M166 116q10 2 21-1m90-1 12-1m-73-12 7-4 8 5m84-1 6 3 6-1m-26-51 6 4" opacity=".63" stroke-width="1"/>
-<g transform="rotate(-18 300 62)"><path class="ring-glint" d="M270 62c0 9 60 9 60 0" stroke-width="2.6"/></g>
+  <g class="nova" stroke-width="1.3">
+    <path d="M226 30 v-14 M226 30 v14 M226 30 h-14 M226 30 h14 M226 30 l-8 -8 M226 30 l8 8 M226 30 l8 -8 M226 30 l-8 8"/>
+  </g>
+  <g stroke-width="1.1">
+    <path class="star" d="M180 40 h4 m-2 -2 v4"/>
+    <path class="star" d="M200 64 h4 m-2 -2 v4"/>
+    <path class="star" d="M254 54 h4 m-2 -2 v4"/>
+    <path class="star" d="M268 20 h4 m-2 -2 v4"/>
+    <path class="star" d="M332 26 h4 m-2 -2 v4"/>
+    <path class="star" d="M346 70 h4 m-2 -2 v4"/>
+    <path class="star" d="M190 90 h4 m-2 -2 v4"/>
+    <path class="star" d="M318 96 h4 m-2 -2 v4"/>
+    <path class="star" d="M240 90 h4 m-2 -2 v4"/>
+  </g>
+  <g transform="rotate(-18 300 62)">
+    <path class="ring-glint" d="M270 62c0 9 60 9 60 0" stroke-width="2.6"/>
+  </g>
+  <!-- Foreground -->
+  <g mask="url(#flashman-vignette)">
+    <path d="M144 122q19-12 40-7t46 3q42-9 70-1t60-8v19H144Z" fill="#092c25" stroke="#74bd90" stroke-width="0.85"/>
+    <g transform="translate(151 125) scale(0.65)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <ellipse cx="286" cy="122" rx="13" ry="3" fill="#14382c" stroke="#4f826e" stroke-width=".85"/>
+    <g transform="translate(322 126) scale(0.94)">
+      <path d="M0 0l6-7 7-2 5-6 9 2 6 8 8 5-14 2-9-1Z" fill="#174838" stroke="#74bd90" stroke-width="0.85"/>
+      <path d="M5-1l8-6 5-7 4 5-2 6-7 3Z" fill="#246047" stroke="none" stroke-width="0.85"/>
+      <path d="M17-10l3-3 5 2m-2 1 3 5 5 3m-23 2 5-2" fill="none" stroke="#89bf93" stroke-width="0.8"/>
+    </g>
+    <path d="M191 122l15-2m10 4 10-2m20 0 14-3" fill="none" stroke="#74bd90" stroke-width="0.85"/>
+  </g>
 </svg>
