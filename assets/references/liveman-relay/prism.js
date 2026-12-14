@@ -7,8 +7,8 @@ uniform float t;
 mat2 rot(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
 float box(vec3 p,vec3 b){vec3 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,max(d.y,d.z)),0.);}
 float hex(vec2 p){p=abs(p);return max(p.y,dot(p,vec2(.866,.5)));}
-vec2 model(vec3 p){
-  p.xz=rot(.38+.82*sin(t*1.04-.65))*p.xz;
+vec2 key(vec3 p){
+  p.xz=rot(.38+.82*sin(min(t,5.92)*1.04-.65))*p.xz;
   p.xy=rot(.12)*p.xy;
   vec3 h=p-vec3(-.88,.04,0.);
   float rim=max(max(hex(h.xy)-.52,.31-hex(h.xy)),abs(h.z)-.19)-.035;
@@ -28,6 +28,42 @@ vec2 model(vec3 p){
   }
   float flute=box(p-vec3(.35,.06,.112),vec3(.76,.025,.012))-.008;
   if(flute<best.x)best=vec2(flute,5.);
+  return best;
+}
+vec2 model(vec3 p){
+  if(t<6.) return key(p);
+  float reveal=smoothstep(6.,7.3,t), flight=smoothstep(7.3,10.5,t);
+  float dock=smoothstep(10.5,11.4,t);
+  float scale=mix(1.,.44,reveal);
+  vec2 best=key((p-vec3(-1.42,-.53,0.)*reveal)/scale);
+  best.x*=scale;
+  vec3 b=p-vec3(mix(3.7,1.42,reveal),-.39,0.);
+  vec3 shoulder=b; shoulder.x=abs(b.x)-.48; shoulder.xy=rot(.20)*shoulder.xy;
+  float torso=box(shoulder,vec3(.28,.15,.19))-.055;
+  torso=min(torso,box(b+vec3(0.,.23,0.),vec3(.39,.27,.16))-.07);
+  for(int i=0;i<3;i++)
+    torso=min(torso,box(b+vec3(0.,.62+.09*float(i),0.),vec3(.16,.026,.12))-.012);
+  torso=min(torso,box(b-vec3(0.,.23,0.),vec3(.10,.17,.10))-.02);
+  if(torso<best.x)best=vec2(torso,5.);
+  vec3 trim=b; trim.x=abs(trim.x)-.22; trim.xy=rot(.26)*trim.xy;
+  float stripe=box(trim-vec3(0.,-.15,.20),vec3(.22,.036,.035))-.015;
+  if(stripe<best.x)best=vec2(stripe,1.);
+  if(t>7.1){
+    float emerge=max(.01,smoothstep(7.1,7.45,t));
+    vec3 centre=mix(vec3(-1.82,-.49,.22),vec3(1.42,.31,0.),flight);
+    centre.y+=.99*sin(flight*3.14159)-.055*dock;
+    vec3 h=(p-centre)/emerge;
+    h.xz=rot(6.28318*flight)*h.xz;
+    h.xy=rot(.5*sin(flight*6.28318))*h.xy;
+    float cage=max(max(hex(h.xy)-.30,.222-hex(h.xy)),abs(h.z)-.115)-.018;
+    if(cage*emerge<best.x)best=vec2(cage*emerge,1.);
+    for(int i=0;i<3;i++){
+      vec3 facet=h; facet.xy=rot(float(i)*2.0944)*facet.xy;
+      facet.y-=.27+.095*sin(flight*3.14159);facet.z-=.095;
+      float d=(length(facet*vec3(1.,1.8,1.))- .084)*emerge;
+      if(d<best.x)best=vec2(d,float(i)+2.);
+    }
+  }
   return best;
 }
 void main(){

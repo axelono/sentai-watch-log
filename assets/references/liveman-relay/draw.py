@@ -4,7 +4,7 @@ from math import cos, sin, pi
 from PIL import Image, ImageDraw
 
 W, H = 208, 124
-COLS, FRAMES = 8, 72
+COLS, FRAMES = 8, 144
 INK, DARK, GRID, STEEL, LIGHT = '#121b29', '#182638', '#25394a', '#546f76', '#b7ccc1'
 BRONZE, BRASS, GOLD, CREAM = '#754437', '#ba7449', '#efb968', '#ffedab'
 RED, YELLOW, BLUE = '#f66556', '#ffc550', '#58d2e7'
@@ -55,16 +55,17 @@ class Sprite:
         self.d.point((self.x+x,self.y+y),fill=colour)
 
 animals = (bird,lion,dolphin)
-def frame(n):
-    im=Image.new('RGB',(W,H),DARK)
+def frame(n, transparent=False):
+    im=Image.new('RGBA',(W,H)) if transparent else Image.new('RGB',(W,H),DARK)
     d=ImageDraw.Draw(im)
-    for y in range(6,H,8):
-        for x in range(4,W,8):
-            d.point((x,y),GRID)
-    for x in (8,199):
-        for y in (8,115):
-            sign=1 if x==8 else -1
-            d.line([(x+sign*5,y),(x,y),(x,y+(4 if y==8 else -4))],fill=STEEL)
+    if not transparent:
+        for y in range(6,H,8):
+            for x in range(4,W,8):
+                d.point((x,y),GRID)
+        for x in (8,199):
+            for y in (8,115):
+                sign=1 if x==8 else -1
+                d.line([(x+sign*5,y),(x,y),(x,y+(4 if y==8 else -4))],fill=STEEL)
     d.ellipse((22,94,191,103),fill=INK)
     # The rail has three uncut brass tabs. Each handoff cuts a permanent ward.
     ends=(21,41,61)
@@ -148,8 +149,49 @@ def frame(n):
             d.line((174+i*2,74-i,178+i,70-i),fill=col)
     return im
 
+def flight(n, key):
+    im = Image.new('RGB', (W,H), DARK)
+    d = ImageDraw.Draw(im)
+    reveal = min(1,(n-71)/16)
+    travel = max(0,min(1,(n-88)/38))
+    settle = max(0,min(1,(n-126)/8))
+    for x in range(4,W,12):
+        d.line((x,5,x,119), fill=GRID)
+    for y in range(7,H,12):
+        d.line((4,y,203,y), fill=GRID)
+    # Pull the key onto the service platform as the waiting torso enters.
+    k = key.resize((round(W*(1-.63*reveal)),round(H*(1-.63*reveal))),Image.Resampling.NEAREST)
+    im.paste(k,(0,round(60*reveal)),k)
+    mount=Sprite(d,round(161+78*(1-reveal)),72)
+    mount.poly([(-28,11),(-23,1),(-8,-2),(8,-2),(23,1),(28,11),(19,19),(13,15),(9,34),(-9,34),(-13,15),(-20,19)],STEEL)
+    mount.poly([(-19,4),(0,1),(19,4),(12,14),(0,19),(-13,14)],BRONZE)
+    mount.line([(-19,5),(0,12),(19,5)],CREAM)
+    for j in range(3):
+        mount.line([(-7,21+j*4),(7,21+j*4)],LIGHT)
+    mount.poly([(-6,-3),(-6,-12),(6,-12),(6,-3)],BRASS)
+    x=round(65+96*travel)
+    y=round(80-31*travel-40*sin(pi*travel)+3*settle)
+    if n>=86:
+        for i,col in enumerate(TEAMS):
+            if 0<travel<1:
+                d.line((x-24+i*3,y+2+i*3,x-9,y+i*3), fill=col)
+        d.rounded_rectangle((x-11,y-9,x+11,y+8),radius=4,outline=GOLD,width=3)
+        d.line((x-8,y-6,x+8,y-6),fill=CREAM)
+        for i,col in enumerate(TEAMS):
+            d.rectangle((x-6+i*5,y+5,x-4+i*5,y+7),fill=col)
+        rise=max(0,(n-126)*5)
+        if rise<55:
+            bird(Sprite(d,x,y-14-rise),n//2%4)
+    if 126<=n<138:
+        r=(n-126)*2+5
+        for i in range(8):
+            a=i*pi/4
+            d.line([(161+round(cos(a)*v),52+round(sin(a)*v)) for v in (r,r+3)],fill=CREAM)
+    return im
+
 if __name__=='__main__':
     sheet=Image.new('RGB',(W*COLS,H*(FRAMES//COLS)),DARK)
+    key = frame(71, transparent=True)
     for n in range(FRAMES):
-        sheet.paste(frame(n),(n%COLS*W,n//COLS*H))
+        sheet.paste(frame(n) if n<72 else flight(n,key),(n%COLS*W,n//COLS*H))
     sheet.convert('P',palette=Image.Palette.ADAPTIVE,colors=32).save(Path(__file__).with_name('relay.png'),optimize=True)

@@ -56,13 +56,14 @@ def pin(x,y,parent):
     shape('Pin brass',x,y,9,9,'eec995',parent,4)
     shape('Screw slot',x,y,5,1.5,'6e4e44',parent,angle=-.55)
 
-shape('Bow casting',92,124,90,75,'a98968',radius=22)
-shape('Bow enamel',92,121,83,68,'293d4b',radius=19)
-shape('Grip aperture',77,121,28,37,'142230',radius=12)
+key=node('Key carriage',0,0)
+shape('Bow casting',92,124,90,75,'a98968',key,radius=22)
+shape('Bow enamel',92,121,83,68,'293d4b',key,radius=19)
+shape('Grip aperture',77,121,28,37,'142230',key,radius=12)
 for i,c in enumerate(['ea6956','ecb957','55c9d7']):
-    shape('Colour stud',103,108+12*i,7,7,c,kind=4)
+    shape('Colour stud',103,108+12*i,7,7,c,key,kind=4)
 joints=[]
-parent=0
+parent=key
 for i,c in enumerate(['df6054','e9b44e','47bdce']):
     hinge=node(['Shoulder','Elbow','Wrist'][i],124 if i==0 else 67,123 if i==0 else 0,parent)
     joints.append(hinge)
@@ -74,11 +75,31 @@ for i,c in enumerate(['df6054','e9b44e','47bdce']):
     pin(0,0,hinge)
     parent=hinge
 pin(66,0,parent)
+bay=node('Shoulder assembly',490,146)
+for side in (-1,1):
+    shape('Shoulder plate',side*35,7,43,24,'647d86',bay,radius=6,angle=side*.29)
+    shape('Breastplate',side*18,28,43,30,'344c5a',bay,radius=7,angle=-side*.38)
+    shape('Inlay',side*19,22,36,5,'dbb887',bay,radius=2,angle=-side*.38)
+for i in range(3):
+    shape('Spine',0,46+8*i,24,5,'789295',bay,radius=2)
+shape('Neck socket',0,-9,17,26,'977858',bay,radius=4)
+head=node('Glider head frame',144,165)
+for side in (-1,1):
+    shape('Temple',side*18,0,6,29,'b79978',head,radius=3,angle=side*.09)
+shape('Brow',0,-13,38,7,'e5c59b',head,radius=3)
+shape('Jaw',0,13,34,7,'a98763',head,radius=3)
+wings=[]
+for side,colour in [(-1,'e36856'),(1,'51c5ce')]:
+    pivot=node('Retracting feather',side*17,-7,head)
+    wings.append(pivot)
+    shape('Flight vane',side*15,0,33,8,colour,pivot,radius=4)
+    pin(0,0,pivot)
+shape('Jaw clasp',0,13,9,7,'efb54c',head,radius=2)
 # Rive paints the earliest drawable on top. Emit the foreground first.
 for args, kwargs in reversed(layers):
     write_shape(*args, **kwargs)
 
-record(31,{55:'Unfold',56:12,57:71,59:0})
+record(31,{55:'Unfold',56:12,57:143,59:0})
 angles=[[-56,-56,12,-5,0,0,0,0], [129,129,129,110,-12,0,0,0],
         [-114,-114,-114,-114,-114,-60,8,0]]
 for hinge,values in zip(joints,angles):
@@ -86,4 +107,22 @@ for hinge,values in zip(joints,angles):
     record(26,{53:15})
     for frame,deg in zip((0,5,18,24,38,44,60,71),values):
         record(30,{67:frame,68:1,70:deg*pi/180})
+def animate(obj, tracks):
+    record(25,{51:obj})
+    for prop, points in tracks.items():
+        record(26,{53:prop})
+        for frame,value in points:
+            record(30,{67:frame,68:1,70:value})
+
+zoom=[(0,1),(71,1),(86,.44)]
+animate(key,{16:zoom,17:zoom,14:[(0,0),(71,0),(86,111)]})
+animate(bay,{13:[(0,490),(71,490),(87,325)]})
+appear=[(0,0),(84,0),(89,1)]
+animate(head,{16:appear,17:appear,13:[(0,144),(88,144),(100,185),(114,268),(126,325)],
+              14:[(0,165),(88,165),(99,106),(109,79),(116,84),(126,107),(134,113)],
+              15:[(0,0),(98,-.35),(112,.15),(126,0)]})
+for i,wing in enumerate(wings):
+    side=i*2-1
+    animate(wing,{15:[(0,0),(91,-.55*side),(99,.25*side),(109,-.4*side),
+                      (119,.08*side),(126,0),(137,1.68*side)]})
 Path(__file__).with_name('feather-lock.riv').write_bytes(data)
