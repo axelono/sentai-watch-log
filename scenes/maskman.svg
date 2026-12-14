@@ -12,6 +12,14 @@
     @keyframes maskman-spray { 0% {transform:translateY(4px) scaleX(.5); opacity:.15} 40% {opacity:.95} 100% {transform:translateY(-3px) scaleX(1.2); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-maskman * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M149 91q27-16 42-17l22-14 21-4 15-7 23-3 22-6v8l-16 4-15 10-20 6-21 12-22 5-17 8Z"/><path d="M160 86l30-9 22-12m2 8 18-12 13-4m16-6-13 9m-60 21 16-3" fill="none"/></g>
+  <g id="maskman">
+    <defs><linearGradient id="maskman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M300 118V40q12-6 26 0v78Z M188 104l36-14 36 14h-8v14h-56v-14Z" fill="url(#maskman-tone)" stroke="none"/>
+    <path d="M301 42q6-2 11-2-7 32-4 72l-7 5Zm-108 61 31-12 24 9-24-5Z" fill="#32784e" stroke="none"/>
+    <path d="M309 46q-2 8-1 15m8 6-1 13m7 10v12m-123 0 24-9 22 8" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M194 102l28-11m-20 11 19-8m-7 8 9-5m7 4-4-5m15 5-13-7m78-50-2 18m11-16 1 10m6 4-2 14m-7 14-1 16m-10-27-1 10" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M160 86 C180 70 196 74 210 62 C222 52 236 58 248 50 C262 42 278 50 292 44" stroke-width="1.6"/>
   <path d="M230 100 C252 88 270 92 290 80 C304 72 322 78 340 70 C348 66 354 68 358 70" stroke-width="1.2" opacity=".8"/>

@@ -14,6 +14,14 @@
     @keyframes changeman-seismic { 0% {transform:scaleX(.14); opacity:.15} 28% {opacity:1} 94%,100% {transform:scaleX(1); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-changeman * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M158 118l38-38 20 18 28-28 24 26 24-20 32 28 16-14 18 22v6Z"/><path d="M169 110l25-26-7 15m35-4 21-21-8 17 8-5m26 16 21-22-5 13m13-5 11 11" fill="none"/></g>
+  <g id="changeman">
+    <defs><linearGradient id="changeman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M236 118v-12h10v-6h34v6h10v12Z" fill="url(#changeman-tone)" stroke="none"/>
+    <path d="M239 106h48v4h-48Zm8-5h31v2h-31Z" fill="#32784e" stroke="none"/>
+    <path d="M242 113h3m36 0h4m-32-1v4m5-4v4m9-4v4m5-4v4" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M245 107v4m4-4v3m5-6h20m-24 10 2-2m22 4 2-2m-82-19 6-7m38 12 6-10m50 6 4 4" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M158 118 L196 80 L216 98 L244 70 L268 96 L292 76 L324 104 L340 90 L358 112"/>
   <g opacity=".45" stroke-width="1"><path d="M196 80 l-8 14 M244 70 l-10 18 M292 76 l-8 16"/></g>

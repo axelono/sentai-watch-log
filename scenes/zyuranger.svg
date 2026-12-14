@@ -13,6 +13,14 @@
     @keyframes zyuranger-magma { 0% {stroke-dashoffset:53; opacity:.2} 32% {opacity:1} 88%,100% {stroke-dashoffset:0; opacity:.2} }
     @media (prefers-reduced-motion: reduce) { .scene-zyuranger * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M156 92h44v4h-6v22h-6V96h-20v22h-6V96h-6ZM151 119q-5-15 2-21-1 10 5 12-3-13 5-18-4 13 1 21l9-8-6 14Zm175 1q-3-13-9-17 9 1 14 12-2-13 6-21-2 12 1 16 4-8 12-9-7 8-9 19Z"/><path d="M152 103l6 13m-1 1 4-15m171 15 2-12m4 11 6-8m-178 3v-9m24 8v-9" fill="none"/></g>
+  <g id="zyuranger">
+    <defs><linearGradient id="zyuranger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M226 118l46-62h20l48 62Z" fill="url(#zyuranger-tone)" stroke="none"/>
+    <path d="M272 57l9 2-14 15-4 14-15 12-12 12Z" fill="#32784e" stroke="none"/>
+    <path d="M255 96l8-7m10-20 4-4m13 5 8 12m-4 15 9 12m7-9 6 8" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M266 66l-8 12-1 5-11 9m32-24-1 8-5 8m21-14 8 13 2 7 13 12m-41-7-5 7-1 5m23-4 5 8m-61-2 9-5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M226 118 L272 56 H292 L340 118"/>
   <path d="M272 56 C276 60 288 60 292 56" stroke-width="1"/>

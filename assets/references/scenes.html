@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Roll-call scenes</title>
+<link rel="icon" href="data:,">
 <!-- Every season's roll-call scene in a phone-sized roll-call screen, animated (add ?still to freeze them). -->
 <style>
   body { margin:0; padding:16px; background:#1b1e1a; color:#bdfacc; font:14px ui-monospace,monospace }
@@ -13,18 +14,31 @@
   .screen h3 { position:relative; z-index:1; margin:22px 0 0; font:800 34px/1 system-ui,sans-serif; color:#d4ffce;
     text-shadow:0 0 4px #0c251c,0 0 10px #0c251c,0 0 14px #7be79a66 }
   .screen p { position:relative; z-index:1; margin:0; letter-spacing:.12em; color:#7fb894; text-shadow:0 0 4px #0c251c }
-  .art { position:absolute; top:10px; left:8px; right:8px; opacity:.7; filter:drop-shadow(0 0 3px #7be79a88);
+  .art { position:absolute; top:10px; left:8px; right:8px; opacity:.92;
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%); mask-image:linear-gradient(90deg,transparent,#000 22%) }
+  .art canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+[data-fx-resting] svg * { animation-play-state:paused !important }
   .art svg { display:block; width:100%; height:auto }
+  #motion { margin-bottom:12px; padding:8px 14px; border:1px solid #608a72; background:#10271d; color:#d6f3db; font:inherit; cursor:pointer }
+  @media(prefers-reduced-motion:reduce) { #motion { display:none } }
   .still .art svg * { animation:none !important }
 </style>
 </head>
 <body>
+<button type="button" id="motion">Pause motion</button>
 <div class="grid" id="grid"></div>
 <script type="module">
   import { SCENES } from '../../js/scenes.js';
+  import { startFx } from '../../js/scene-fx.js';
   const data = await (await fetch('../../data/sentai.json')).json();
-  if (new URLSearchParams(location.search).has('still')) document.body.classList.add('still');
+  const control = document.querySelector('#motion');
+  function setStill(still) {
+    document.body.classList.toggle('still', still);
+    document.documentElement.dataset.motion = still ? 'paused' : 'playing';
+    control.textContent = still ? 'Play motion' : 'Pause motion';
+  }
+  setStill(new URLSearchParams(location.search).has('still'));
+  control.onclick = () => setStill(!document.body.classList.contains('still'));
   for (const season of data.seasons.filter(s => SCENES.has(s.id))) {
     const card = document.createElement('div');
     card.className = 'screen';
@@ -32,6 +46,7 @@
     const svg = await (await fetch('../../scenes/' + season.id + '.svg')).text();
     card.querySelector('.art').innerHTML = svg;
     document.getElementById('grid').append(card);
+    startFx(card.querySelector('.art'), season.id);
   }
 </script>
 </body>

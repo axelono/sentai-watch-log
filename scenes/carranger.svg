@@ -11,9 +11,17 @@
     @keyframes carranger-exhaust { 0% {transform:translate(4px,2px) scale(.45); opacity:.85} 85%,100% {transform:translate(-10px,-4px) scale(1.25); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-carranger * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M145 120l213-3v8l-213 2Zm25-2v-6h6l4-6h16l4 6h6v6Z"/><path d="M150 124l41-1m16 0 28-1m69-2h32m-10-45v4" fill="none"/></g>
+  <g id="carranger">
+    <defs><linearGradient id="carranger-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M208 84l14-10h76l14 10h-6v34h-92V84Z" fill="url(#carranger-tone)" stroke="none"/>
+    <path d="M209 84l13-10h76l-5 4h-67l-6 6Zm6 3h9v30h-9Z" fill="#32784e" stroke="none"/>
+    <path d="M230 97h58m-48 6h50m-52 6h47m-51 6h31m28-27h7" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M227 89h65m-63 8h37m12 0h9m-58 6h46m8 5h7m-112 4 4-4h5v4zm12 0v-4h4l3 4z" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M214 118 V84 H306 V118 M208 84 L222 74 H298 L312 84"/>
-  <path d="M226 118 V94 H294 V118 M226 100 H294 M226 106 H294 M226 112 H294" stroke-width="1"/>
+  <path d="M226 118 V94 H294 V118 M226 98 H294 M226 101 H294" stroke-width="1"/>
   <g class="sign"><path d="M236 70 V60 H284 V70 Z M236 70 V74 M284 70 V74"/>
     <path d="M250 65 l4 -3 l2 2 l-4 3 z M256 66 h8 M262 63 l3 3 l-3 3" stroke-width="1"/></g>
   <path d="M318 118 V74 C318 68 326 68 330 70 M330 70 l-3 3 h6 z" stroke-width="1.1"/>
@@ -24,4 +32,5 @@
   <path d="M232 77h45l5 4h-54zm-21 37q5-2 11 0v4q-5 2-11 0zm0-4q5-2 11 0v4m-11-8q5-2 11 0v4" stroke-width="1.35"/>
   <path d="M236 78l-2 2m9-2-2 2m9-2-2 2m9-2-2 2m9-2-2 2m9-2-2 2m-40 8h17m30 0h15m-36 28h8" opacity=".63" stroke-width="1"/>
 <path class="exhaust" d="M168 116q-5 2-8-1-5 0-5-4 0-3 4-3 2-4 6-1 3 1 2 4"/>
+  <g stroke="#8ad09e" stroke-width="1"><path d="M231 117v-10h26v10m-24-7h22m-21 1v4m4-4v4m29-11v8m-2-10q2 4 4 0m6 1v8m6-9-1 8"/><circle cx="286" cy="113" r="4"/></g>
 </svg>

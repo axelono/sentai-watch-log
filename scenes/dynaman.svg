@@ -13,10 +13,19 @@
     @keyframes dynaman-nucleus { 0%,100% {transform:scale(.6); opacity:.35} 40% {transform:scale(1); opacity:.95} 80% {transform:scale(1.4); opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-dynaman * { animation:none !important } }
   </style>
+  <defs><pattern id="dynaman-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M145 116l17-7 10 1 16-12 9 1 18-15 13 4 14 12 9 1 18 16Z"/><path d="M175 109l12-10-3 7m16-8 15-12-6 12m6-9 9 5m-12 10 7-4 9 5" fill="none"/></g>
+  <g id="dynaman">
+    <defs><linearGradient id="dynaman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M170 118q50-21 80-30V74h8c5-19 51-19 56 0h8v14q19 8 34 30Z" fill="url(#dynaman-tone)" stroke="none"/>
+    <path d="M260 73q6-14 25-14-10 4-13 14Zm-10 2h71v4h-71Z" fill="#32784e" stroke="none"/>
+    <path d="M252 86h69m-60 8 16-3m27 10 8 2m-88 7 13-4" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M263 72q6-10 18-12m-7 13q5-10 10-12m13 11-7-12m15 12-9-10m-41 22h20m19 0h24m-94 21 11-5 8-2m75-2 9 2 10 5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M170 118 C200 108 228 92 250 88 H322 C334 92 346 106 356 118"/>
   <g opacity=".5" stroke-width="1"><path d="M196 112 l8 -6 M214 112 l10 -8 M334 112 l6 -6"/></g>
-  <path d="M250 88 V74 H322 V88"/><path d="M258 74 C260 56 312 56 314 74"/>
+  <path d="M250 88 V74 H322 V88"/><path fill="url(#dynaman-phosphor)" d="M258 74 C260 56 312 56 314 74"/>
   <g stroke-width="1.6" stroke-dasharray="2 5"><path class="win" d="M256 81 H286"/><path class="win b" d="M292 81 H318"/></g>
   <circle cx="286" cy="40" r="3"/>
   <g stroke-width="1"><ellipse cx="286" cy="40" rx="24" ry="8" opacity=".7"/>

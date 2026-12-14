@@ -11,6 +11,14 @@
     @keyframes fiveman-underline { 0%,42% {stroke-dashoffset:38; opacity:0} 47% {opacity:1} 65%,88% {stroke-dashoffset:0; opacity:1} 100% {opacity:0} }
     @media (prefers-reduced-motion: reduce) { .scene-fiveman * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M149 119V9h208v4H165v91h-16Zm0-9h207v9H149Z"/><path d="M150 26h14m-15 21h15m-14 21h14m-15 20h15m0 26h166" fill="none"/></g>
+  <g id="fiveman">
+    <defs><linearGradient id="fiveman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M168 14h188v96H172v-6h-4Z" fill="url(#fiveman-tone)" stroke="none"/>
+    <path d="M169 15h186v4H174v80h-5Z" fill="#32784e" stroke="none"/>
+    <path d="M174 21h164m-161 78h61m-63 8h106m26-76h3m-3 4h2" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M171 16h181v84m-175-4 12-11m-6 10 9-8m111 14h26m-75-20h8m55 2h5" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
   <path d="M168 104 V14 H356 V104 Z M164 104 H360 M172 104 V110 H352 V104" stroke-width="1.6"/>
   <path d="M176 112 H200 M206 112 H214" stroke-width="1" opacity=".6"/>
   <g stroke-width="1.1">

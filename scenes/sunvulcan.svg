@@ -14,8 +14,17 @@
     @keyframes sunvulcan-reflection { from {transform:scaleX(.55); opacity:.4} to {transform:scaleX(1.14); opacity:.94} }
     @media (prefers-reduced-motion: reduce) { .scene-sunvulcan * { animation:none !important } }
   </style>
+  <defs><pattern id="sunvulcan-phosphor" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#174633" stroke="none"/><path d="M0 1h3" stroke="#82d89c" stroke-width=".85"/></pattern></defs>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M145 112l14-10 9 1 18-13 7 1 12-9 13 12 11 4 13 14Z"/><path d="M156 106l11-3 15-10-4 7m16-4 9-10-2 10m14 4 12 6m17 14h24m30 4h26" fill="none"/></g>
+  <g id="sunvulcan">
+    <defs><linearGradient id="sunvulcan-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M150 118q23-24 42-8 24-25 44 8Z" fill="url(#sunvulcan-tone)" stroke="none"/>
+    <path d="M203 101l3-22h8l3 23-6-2V81l-3 20Z" fill="#32784e" stroke="none"/>
+    <path d="M155 116l15-6 8 1m17 3 12-6m13 3 7 4m34 6h13m45 0h11" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M196 107l7-4 8 1m-5-23 7 1m-8 8 9 2m-9 4 10 1m-54 22h19m5 2h12m13-1h18m13 4h15" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
-  <g class="sun"><path d="M258 118 A38 38 0 0 1 334 118"/><path d="M270 118 A26 26 0 0 1 322 118" opacity=".6"/><path d="M282 118 A14 14 0 0 1 310 118" opacity=".4"/>
+  <g class="sun"><path fill="url(#sunvulcan-phosphor)" d="M258 118 A38 38 0 0 1 334 118"/><path d="M270 118 A26 26 0 0 1 322 118" opacity=".6"/><path d="M282 118 A14 14 0 0 1 310 118" opacity=".4"/>
     <g class="rays" stroke-width="1.2"><path d="M296 72 V58 M268 82 l-9 -9 M324 82 l9 -9 M252 104 h-12 M340 104 h12 M281 74 l-4 -12 M311 74 l4 -12"/></g></g>
   <g stroke-width="1.2"><path d="M150 118 C166 104 178 102 192 110 C202 98 218 96 236 118"/>
     <path d="M168 112 l6 -5 M186 114 l6 -6 M206 112 l6 -6" opacity=".5"/></g>

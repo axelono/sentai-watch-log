@@ -143,6 +143,28 @@ describe('motion', () => {
   });
 });
 
+test('each gallery scene keeps its own nonblank reduced-motion canvas', async () => {
+  const context = await browser.newContext({ viewport: PHONE, reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(base + 'assets/references/scenes.html', { waitUntil: 'networkidle' });
+    const cards = page.locator('.art');
+    const expected = await page.evaluate(async () => (await import('../../js/scenes.js')).SCENES.size);
+    await page.waitForFunction(n => document.querySelectorAll('.art canvas').length === n, expected);
+    const samples = await cards.evaluateAll(boxes => boxes.map(box => {
+      const canvas = box.querySelector('canvas');
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      return { resting: box.hasAttribute('data-fx-resting'), painted: pixels.some((v, i) => i % 4 === 3 && v > 0) };
+    }));
+    assert.ok(samples.every(s => s.resting && s.painted), JSON.stringify(samples));
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('install preview plays through, with one named key image during the turn', { timeout: 90_000 }, async () => {
   const id = 'denziman';
   const { page, problems, close } = await open(`?sample&preview=${id}`);

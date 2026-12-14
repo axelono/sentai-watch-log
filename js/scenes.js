@@ -10,7 +10,7 @@ export const SCENES = new Set([
 export async function showScene(box, season) {
   const id = season && SCENES.has(season.id) ? season.id : null;
   box.dataset.season = id ?? '';
-  stopFx();
+  stopFx(box);
   box.hidden = true;
   box.replaceChildren();
   if (!id) return;

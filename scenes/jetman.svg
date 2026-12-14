@@ -10,11 +10,20 @@
 
     @media (prefers-reduced-motion: reduce) { .scene-jetman * { animation:none !important } }
   </style>
+  <g fill="#113b30" stroke="#5fab88" stroke-width=".9"><path d="M147 118V90h7V78h10v5h6V67h9v8h7V62h12v11h10V60h13v8h10v9h16v8h17V72h13v10h9v-7h12v12h11v-6h10v16h17v-7h15v28Z"/><path d="M173 71h4m12-4h6m16-3h8m-6 5h7m48 9h7m14 2h6m27 15h8" fill="none"/></g>
+  <g id="jetman">
+    <defs><linearGradient id="jetman-tone" x2=".45" y2="1"><stop stop-color="#51996c"/><stop offset=".38" stop-color="#236948"/><stop offset="1" stop-color="#0c3025"/></linearGradient></defs>
+    <path d="M160 118v-18h12V86h14v10h12V74h14v18h14V82h12v16h12V88h12v16h12v14Z" fill="url(#jetman-tone)" stroke="none"/>
+    <path d="M198 74h5v44h-5Zm28 8h4v36h-4Zm24 6h4v30h-4Z" fill="#32784e" stroke="none"/>
+    <path d="M163 105h5m-5 4h5m11-18h4m7 11h4m8-22h6m10 19h5m24 5h3" fill="none" stroke="#68ab81" stroke-width=".9"/>
+    <path d="M174 99h3m3 0h3m-9 5h3m3 0h3m10 4h3m21-3h4m-4 5h4m13-7h4m-4 5h4m16-13h4" fill="none" stroke="#84bd94" stroke-width=".75"/>
+  </g>
 <g opacity=".45" stroke-width="1"><path d="M0 118 H360"/></g>
   <path d="M160 118 V100 H172 V118 M172 118 V86 H186 V118 M186 118 V96 H198 V118 M198 118 V74 H212 V118 M212 118 V92 H226 V118 M226 118 V82 H238 V118 M238 118 V98 H250 V118 M250 118 V88 H262 V118 M262 118 V104 H274 V118" stroke-width="1.2"/>
   <path d="M205 74 V64" stroke-width="1.1"/>
   <g stroke-width="1.6" stroke-dasharray="1.5 4" opacity=".7"><path d="M202 82 H208 M202 90 H208 M202 98 H208 M230 90 H234 M230 100 H234 M176 94 H182 M254 96 H258"/></g>
   <path class="rift" d="M306 6 L300 16 L310 22 L298 32 L312 38 L302 50" stroke-width="1.6"/>
+  <path d="M322 53q-7-9-22-13 9 1 17 3l5 4 3-3 2 1 19-6-13 9-8 2-3 6Z" fill="#24563e" stroke="#75bd8c"/>
   <g class="jets" stroke-width="1.2">
     <path d="M286 46 l8 -3 l-8 -3 l2 3 z"/><path d="M274 52 l8 -3 l-8 -3 l2 3 z"/><path d="M274 40 l8 -3 l-8 -3 l2 3 z"/>
     <path d="M262 58 l8 -3 l-8 -3 l2 3 z"/><path d="M262 34 l8 -3 l-8 -3 l2 3 z"/>
