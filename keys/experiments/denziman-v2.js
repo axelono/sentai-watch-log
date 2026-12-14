@@ -120,8 +120,8 @@
     return s;
   }
 
-  // Vader smog: murky puffs on the back canvas. They rise from the bottom of the page, drift, and burn away (an orange
-  // rim and a few embers) wherever current or the rider passes.
+  // Vader smog: murky puffs on the back canvas. They rise from the bottom of the page, drift, and burn away (a soft
+  // glowing front and a few embers) wherever current or the rider passes.
   function smogCloud(s) {
     const { vw, vh, u } = s;
     const puffs = [];
@@ -162,8 +162,13 @@
           g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r, 0, tau); g.fill();
           if (p.burn) {
             g.save(); g.globalCompositeOperation = 'lighter';
-            g.strokeStyle = `rgba(255,150,60,${(1 - p.burn) * 0.7 * this.alpha})`; g.lineWidth = 2;
-            g.beginPath(); g.arc(p.x, p.y, p.r * (0.4 + p.burn * 0.6), 0, tau); g.stroke(); g.restore();
+            // a soft glowing front that eats outwards from the middle, not a drawn ring
+            const e = 0.25 + p.burn * 0.7, ba = (1 - p.burn) * 0.5 * this.alpha;
+            const br = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+            br.addColorStop(Math.max(0, e - 0.22), 'rgba(255,120,40,0)');
+            br.addColorStop(e, `rgba(255,150,60,${ba})`);
+            br.addColorStop(Math.min(1, e + 0.1), 'rgba(255,120,40,0)');
+            g.fillStyle = br; g.beginPath(); g.arc(p.x, p.y, p.r, 0, tau); g.fill(); g.restore();
           }
         }
         return true;
@@ -268,7 +273,7 @@
     const out = [];
     s.banks.forEach(b => out.push(b.animate([{ transform: 'translate(0px, 0px)' }, { transform: `translate(${b.dataset.from}px, 0px)` }], { duration: ms, easing: 'ease-in', fill: 'forwards' })));
     if (s.cell) out.push(s.cell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.7, fill: 'forwards' }));
-    for (const g of [s.pylons, s.wire, s.emblem]) if (g) out.push(g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.8, fill: 'forwards' }));
+    for (const g of [s.pylons, s.wire, s.emblem]) if (g) out.push(g.animate([{ opacity: 0 }], { duration: ms * 0.8, fill: 'forwards' }));
     out.push(s.veil.animate([{ opacity: +s.veil.getAttribute('opacity') }, { opacity: 0 }], { duration: ms, delay: ms * 0.3, easing: 'ease-in-out', fill: 'forwards' }));
     if (s.robot) out.push(s.robot.animate([{ filter: s.robot.style.filter || 'none' }, { filter: 'none' }], { duration: ms, fill: 'forwards' }));
     const fade = { draw() { s.smog.alpha = Math.max(0, s.smog.alpha - 0.02); s.glow.rate = Math.max(0, s.glow.rate - 0.004); return s.smog.alpha > 0; } };
@@ -440,7 +445,7 @@
       const tFeed = fx.now();
       const burner = back.add({ draw(g, t) {
         const p = clamp((t - tFeed) / CL.feed);
-        feed.density = feed.alpha > 0 ? 0.3 + p * 2.6 : 0;
+        feed.density = feed.alpha > 0 ? 0.3 + p * 1.5 : 0;
         for (let i = 0; i < feed.beads.length; i += 3) { const [x, y] = feed.beads[i].line.at(feed.beads[i].s); s.smog.burn(x, y, 22 * u); }
         // the far end of each trace lights as its current leaves
         return feed.alpha > 0;
@@ -568,7 +573,7 @@
     lift(s);
     if (s.robot) {
       s.robotFilter = s.robot.style.filter;
-      s.robot.animate([{ filter: 'brightness(0)' }, { filter: 'brightness(.6) saturate(.8)' }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+      s.robot.animate([{ filter: 'brightness(.2) saturate(.8)' }, { filter: 'brightness(.6) saturate(.8)' }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
       s.robot.style.filter = 'brightness(.6) saturate(.8)';
     }
     s.rain.target = 0.85;
@@ -734,6 +739,9 @@
     bay.insertBefore(room, s.own && s.own.parentNode === bay ? s.own : robot);
     const dark = svgEl('rect', { x: vb.x, y: vb.y, width: vb.width, height: vb.height, fill: '#01050b', opacity: 0 }, room);
     anims.push(dark.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: 160, delay: 120, fill: 'forwards' }));
+    // the power line has done its job: the pylons and the wire go dark and sink back with the lights
+    for (const g of [s.pylons, s.wire]) if (g) anims.push(g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, delay: 200, easing: 'ease-in', fill: 'forwards' }));
+    if (s.pylons) anims.push(s.pylons.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${60 * u}px)` }], { duration: 1100, delay: 200, easing: 'ease-in', fill: 'forwards' }));
     robot.getAnimations().forEach(a => a.cancel());
     anims.push(robot.animate([{ filter: 'brightness(1.8)' }, { filter: 'brightness(.18) saturate(.6)' }], { duration: 420, delay: 80, easing: 'ease-out', fill: 'forwards' }));
     let emberOn = true;

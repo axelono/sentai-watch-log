@@ -207,17 +207,22 @@
         for (const line of lines) {
           if (Math.random() < state.density * dt / 90) beads.push({ line, s: 0, v: state.speed * R(0.7, 1.4), c: state.colours[Math.floor(Math.random() * state.colours.length)] });
         }
-        g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+        g.save(); g.lineCap = 'round'; g.globalAlpha = state.alpha;
+        const live = [];
         for (let i = beads.length - 1; i >= 0; i--) {
           const b = beads[i];
           b.s += b.v * dt;
           if (b.s >= b.line.L) { beads.splice(i, 1); if (opts.onArrive) opts.onArrive(b); continue; }
-          const [x, y] = b.line.at(b.s), [tx, ty] = b.line.at(b.s - 18);
-          g.globalAlpha = state.alpha;
-          g.strokeStyle = `rgba(${b.c},.35)`; g.lineWidth = 6; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke();
-          g.strokeStyle = `rgba(${b.c},1)`; g.lineWidth = 2; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke();
-          g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 1.6, 0, tau); g.fill();
+          live.push([b, b.line.at(b.s), b.line.at(b.s - 18)]);
         }
+        // the halo adds up as the current thickens; the cores are painted over it plainly, so a crowded line keeps
+        // its colours instead of burning out to white
+        g.globalCompositeOperation = 'lighter'; g.lineWidth = 6;
+        for (const [b, [x, y], [tx, ty]] of live) { g.strokeStyle = `rgba(${b.c},.2)`; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke(); }
+        g.globalCompositeOperation = 'source-over'; g.lineWidth = 2;
+        for (const [b, [x, y], [tx, ty]] of live) { g.strokeStyle = `rgb(${b.c})`; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke(); }
+        g.fillStyle = '#fff';
+        for (const [, [x, y]] of live) { g.beginPath(); g.arc(x, y, 1.4, 0, tau); g.fill(); }
         g.restore();
         return state.alpha > 0 || beads.length > 0;
       },
