@@ -15,7 +15,8 @@
     text-shadow:0 0 4px #0c251c,0 0 10px #0c251c,0 0 14px #7be79a66 }
   .screen p { position:relative; z-index:1; margin:0; letter-spacing:.12em; color:#7fb894; text-shadow:0 0 4px #0c251c }
   .art { position:absolute; top:10px; left:8px; right:8px; opacity:.92;
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%); mask-image:linear-gradient(90deg,transparent,#000 22%) }
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%),linear-gradient(#000 80%,transparent); -webkit-mask-composite:source-in;
+    mask-image:linear-gradient(90deg,transparent,#000 22%),linear-gradient(#000 80%,transparent); mask-composite:intersect }
   .art canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 [data-fx-resting] svg * { animation-play-state:paused !important }
   .art svg { display:block; width:100%; height:auto }

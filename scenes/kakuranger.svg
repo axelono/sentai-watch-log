@@ -17,7 +17,7 @@
   <circle cx="299" cy="32" r="23" fill="url(#kk-phosphor)" stroke="#96f2ad"/>
   <path class="cloud" d="M245 35q9-1 13-4 3-5 10-4 5-8 13-4 4 1 7 6 10-2 15 3l12 1q-9 4-22 3l-15 2-18-2z" stroke="#79ba91" opacity=".7"/>
   <g stroke="#5fab88" stroke-linejoin="round">
-    <path d="m4 109 47-29 17 4 45-28 14 4 47-45 19 15 12 2 37 34 27-13 12 6 14-10 63 46 33 9"/>
+    <path d="m4 109 47-29 17 4 45-28 14 4 47-45 19 15 12 2 37 34 27-13 12 6 14-10 63 46 33 9 V140 H4 Z" fill="#12382f"/>
     <path d="m43 104 70-48-20 31 21-13m11-13 49-46-12 29-20 13m32-42 8 25 12 4 27 25m-42-39 13 6m85 26 17-12-6 14 31 19m-204 21 35-28 14 2 22-21 20 11 12-3 32 27"/>
   </g>
   <path d="M5 131q71-3 129-16l42-9 15-11h74l13 10 42 12 62 9" fill="#113b30" stroke="#82cd94"/>
@@ -29,5 +29,8 @@
   </g>
   <use href="#kk-pine" transform="translate(160 94) scale(.65)"/><use href="#kk-pine" transform="translate(278 93) scale(.74)"/><use href="#kk-pine" transform="translate(144 105) scale(.48)"/>
   <path d="M8 135h224m13-1h111m-286-6h53m167-4h32" stroke="#65a882"/>
+  <path d="M0 160 v-14 l14 -6 l18 3 l12 -8 l16 6 l10 -3 l12 10 l8 12 Z" fill="#174838" stroke="#82cd94"/>
+  <path d="M300 160 l10 -14 l16 -5 l20 4 l16 -3 l10 18 Z" fill="#174838" stroke="#82cd94"/>
+  <use href="#kk-pine" transform="translate(30 132) scale(.9)"/><use href="#kk-pine" transform="translate(338 130) scale(1)"/><use href="#kk-pine" transform="translate(356 138) scale(.7)"/>
   </g>
 </svg>

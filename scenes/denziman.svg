@@ -22,7 +22,8 @@
     <path d="M262 10 q8 -9 20 -5 q8 -8 18 -2 q10 -6 18 1 q12 -2 16 6 q10 0 12 6 q-46 6 -84 -6z"/>
   </g>
   <!-- far shore ridge -->
-  <path d="M144 98 l14 -6 l12 3 l10 -7 l14 5" stroke="#4d8f70" stroke-width="1"/>
+  <path d="M144 104 V92 l10 -6 l8 2 l12 -12 l9 6 l10 -8 l12 9 l8 -3 l12 10 V104 Z" fill="#12382f" stroke="#4f826e" stroke-width="1"/>
+  <path d="M174 76 l-3 8 -5 6 M193 78 l-3 7 -4 5 M213 82 l3 7" stroke="#4f826e" stroke-width=".75"/>
   <!-- the city across the water -->
   <g stroke="#7be79a" stroke-width="1" fill="#123a2e">
     <path d="M150 104 V90 h8 V104 M158 104 V82 h9 V104 M167 104 V94 h6 V104 M173 104 V76 h8 V104 M181 104 V88 h7 V104 M188 104 V96 h6 V104"/>
@@ -49,4 +50,9 @@
   <path d="M144 106 H360" stroke="#7be79a" stroke-width="1"/>
   <g class="swell" stroke="#5fab88" stroke-width="1"><path d="M150 112 h30 m10 0 h40 m14 0 h22 m12 0 h34 M160 118 h24 m14 0 h30 m20 0 h40 M170 124 h20 m20 0 h44 m24 0 h20"/></g>
   <g stroke="#7be79a" stroke-width="1" opacity=".55"><path d="M270 110 v6 M281 110 v10 M292 110 v6"/></g>
+  <!-- the near shore: rocks and reeds in the foreground -->
+  <path d="M144 128 V116 l8 -4 l10 2 l8 -5 l9 4 l6 -2 l8 6 l6 7 Z" fill="#174838" stroke="#74bd90" stroke-width=".9"/>
+  <path d="M152 112 l-3 6 M162 114 l4 6 M170 109 l-4 8 M181 113 l3 7" stroke="#5fab88" stroke-width=".8"/>
+  <path d="M332 128 l6 -10 l9 -3 l13 2 V128 Z" fill="#174838" stroke="#74bd90" stroke-width=".9"/>
+  <path d="M340 118 l2 -9 M344 117 l1 -11 l3 -3 M349 116 l3 -8" stroke="#82cd94" stroke-width=".9"/>
 </svg>
