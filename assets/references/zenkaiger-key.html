@@ -17,7 +17,7 @@
 </head>
 <body>
 <h1>Zenkaiger · the launch key (draft)</h1>
-<p>A gear for a frame, fifteen teeth for the 45th anniversary (three per tooth), and inside it every Sentai colour turning round a golden gear: the key that holds all the others and sends the finished robot off.</p>
+<p>The transformation device is a gun you load with Sentai Gears, so the bow is its cylinder seen face-on: a fluted drum with five chambers, a gear loaded in each, one per team colour, round a gold pin. The key that fires the finished robot off.</p>
 <div class="row" id="row"></div>
 <script src="../../keys/vector-keys.js"></script>
 <script>
@@ -34,18 +34,27 @@
   };
   const circle = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
   const COLOURS = ['#E23B3B', '#2F6FE0', '#F2C230', '#2FB45A', '#F27AB3'];
-  const wedges = COLOURS.map((c, i) => { const a0 = -Math.PI / 2 + i * Math.PI * 2 / 5 + .07, a1 = a0 + Math.PI * 2 / 5 - .14; return [arc(36, 58, a0, a1), c]; });
+  // the bow is a revolver cylinder seen face-on: a fluted drum (a scallop between each pair of chambers),
+  // five chambers, and in each one a small gear in a team colour, loaded like a round
+  const R0 = 104, flute = 14;
+  const drum = (() => { const pts = [], step = Math.PI * 2 / 5; for (let i = 0; i <= 240; i++) { const a = i / 240 * Math.PI * 2 - Math.PI / 2;
+    const off = ((a + Math.PI / 2 - step / 2) % step + step) % step, d = Math.min(off, step - off);          // distance to the nearest flute
+    const r = R0 - flute * Math.exp(-((d / .2) ** 2)); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+    return 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L') + ' Z'; })();
+  const chamber = i => { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; return [cx + Math.cos(a) * 57, cy + Math.sin(a) * 57]; };
   SentaiKeys.designs.zenkaiger = {
     base: '#E9EDF2', accent: '#E9B949', marks: 5,
-    frame: gear(cx, cy, 116, 100, 15),
+    frame: drum,
     parts: [
-      [circle(cx, cy, 70) + ' ' + circle(cx, cy, 62), 0],
-      ...wedges,
-      [gear(cx, cy, 30, 23, 9), 0],
-      [circle(cx, cy, 9), -0.3],
+      ...COLOURS.map((c, i) => { const [x, y] = chamber(i); return [circle(x, y, 25) + ' ' + circle(x, y, 21), 0]; }),
+      ...COLOURS.map((c, i) => { const [x, y] = chamber(i); return [gear(x, y, 18, 13.5, 8), c]; }),
+      ...COLOURS.map((c, i) => { const [x, y] = chamber(i); return [circle(x, y, 4.5), -0.3]; }),
+      [circle(cx, cy, 18) + ' ' + circle(cx, cy, 12), 0],
+      [circle(cx, cy, 7), -0.3],
     ],
-    lines: Array.from({ length: 15 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / 15; return `M${(cx + Math.cos(a) * 74).toFixed(1)} ${(cy + Math.sin(a) * 74).toFixed(1)} L${(cx + Math.cos(a) * 92).toFixed(1)} ${(cy + Math.sin(a) * 92).toFixed(1)}`; }),
-    marksY: 196, socketY: 226,
+    lines: Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + (i + .5) * Math.PI * 2 / 5;
+      return `M${(cx + Math.cos(a) * 22).toFixed(1)} ${(cy + Math.sin(a) * 22).toFixed(1)} L${(cx + Math.cos(a) * 40).toFixed(1)} ${(cy + Math.sin(a) * 40).toFixed(1)}`; }),
+    marksY: 208, socketY: 238,
   };
   const row = document.getElementById('row');
   for (const [state, label, big] of [['after', 'Complete', true], ['before', 'In progress'], ['empty', 'Rack slot']]) {
