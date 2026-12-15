@@ -71,7 +71,7 @@ Season themes live in `SentaiKeyTurn.themes[id]`: `charge` or `afterFlood` runs 
 
 ### The ending (Axel, 2026-12-15)
 
-The watch-through doesn't stop at Kiramager: Axel will rewatch **Zenkaiger** last. Kiramager's part completes the robot; **Zenkaiger's key is the launch key**. It installs no part: its season-complete moment *is* the finale, the finished mecha launching off to fight, and it fires when the last thing in the log is done (Zenkaiger and anything after it). That makes 42 keys for 41 parts. Draft key at `assets/references/zenkaiger-key.html` (a gear frame with fifteen teeth for the 45th anniversary, every Sentai colour turning round a golden gear); not in `keys/vector-keys.js` or the data yet. Built with SVG + canvas like every key from GoGoFive on.
+The watch-through doesn't stop at Kiramager: Axel will rewatch **Zenkaiger** last. Kiramager's part completes the robot; **Zenkaiger's key is the launch key**. It installs no part: its season-complete moment *is* the finale, the finished mecha launching off to fight, and it fires when the last thing in the log is done (Zenkaiger and anything after it). That makes 42 keys for 41 parts. Draft key at `assets/references/zenkaiger-key.html` (Axel picked the revolver cylinder: the gear-loading gun seen face-on, a fluted drum with five chambers, a small gear in each in a team colour, round a gold pin); not in `keys/vector-keys.js` or the data yet. Built with SVG + canvas like every key from GoGoFive on.
 
 ### How we make the key animations (playbook, 2026-12-12)
 
