@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zenkaiger launch key (draft)</title>
+<!-- A draft of the 42nd key, Zenkaiger's launch key (DESIGN.md, "The ending"), in the shared key style.
+     Not in keys/vector-keys.js yet: the design is added to SentaiKeys here only, for this page. -->
+<style>
+  body { margin:0; padding:18px; background:#1b1e1a; color:#e8f2e8; font:14px/1.45 system-ui,sans-serif }
+  h1 { font-size:20px; margin:0 0 4px } p { color:#a9c2b1; max-width:720px }
+  .row { display:flex; flex-wrap:wrap; gap:22px; align-items:end }
+  figure { margin:0; text-align:center } figure div { width:150px } figure svg { display:block; width:100% }
+  figcaption { margin-top:6px; color:#b9dcc2 }
+  .big div { width:230px }
+</style>
+</head>
+<body>
+<h1>Zenkaiger · the launch key (draft)</h1>
+<p>A gear for a frame, fifteen teeth for the 45th anniversary (three per tooth), and inside it every Sentai colour turning round a golden gear: the key that holds all the others and sends the finished robot off.</p>
+<div class="row" id="row"></div>
+<script src="../../keys/vector-keys.js"></script>
+<script>
+  const cx = 120, cy = 124;
+  const arc = (r1, r2, a0, a1) => {
+    const p = (r, a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r].map(v => v.toFixed(1)).join(' ');
+    return `M${p(r2, a0)} A${r2} ${r2} 0 0 1 ${p(r2, a1)} L${p(r1, a1)} A${r1} ${r1} 0 0 0 ${p(r1, a0)} Z`;
+  };
+  const gear = (gx, gy, outer, inner, teeth) => {
+    const pts = [], step = Math.PI * 2 / teeth;
+    for (let i = 0; i < teeth; i++) { const a = -Math.PI / 2 + i * step;
+      for (const [k, r] of [[-.28, inner], [-.17, outer], [.17, outer], [.28, inner]]) pts.push([gx + Math.cos(a + step * k) * r, gy + Math.sin(a + step * k) * r]); }
+    return 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L') + ' Z';
+  };
+  const circle = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+  const COLOURS = ['#E23B3B', '#2F6FE0', '#F2C230', '#2FB45A', '#F27AB3'];
+  const wedges = COLOURS.map((c, i) => { const a0 = -Math.PI / 2 + i * Math.PI * 2 / 5 + .07, a1 = a0 + Math.PI * 2 / 5 - .14; return [arc(36, 58, a0, a1), c]; });
+  SentaiKeys.designs.zenkaiger = {
+    base: '#E9EDF2', accent: '#E9B949', marks: 5,
+    frame: gear(cx, cy, 116, 100, 15),
+    parts: [
+      [circle(cx, cy, 70) + ' ' + circle(cx, cy, 62), 0],
+      ...wedges,
+      [gear(cx, cy, 30, 23, 9), 0],
+      [circle(cx, cy, 9), -0.3],
+    ],
+    lines: Array.from({ length: 15 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / 15; return `M${(cx + Math.cos(a) * 74).toFixed(1)} ${(cy + Math.sin(a) * 74).toFixed(1)} L${(cx + Math.cos(a) * 92).toFixed(1)} ${(cy + Math.sin(a) * 92).toFixed(1)}`; }),
+    marksY: 196, socketY: 226,
+  };
+  const row = document.getElementById('row');
+  for (const [state, label, big] of [['after', 'Complete', true], ['before', 'In progress'], ['empty', 'Rack slot']]) {
+    const f = document.createElement('figure'); if (big) f.className = 'big';
+    f.innerHTML = `<div>${SentaiKeys.renderKey('zenkaiger', state, { label: 'Zenkaiger ' + label })}</div><figcaption>${label}</figcaption>`;
+    row.append(f);
+  }
+  const k = document.createElement('figure');
+  k.innerHTML = `<div>${SentaiKeys.renderKey('kiramager', 'after')}</div><figcaption>Kiramager, for scale</figcaption>`;
+  row.append(k);
+</script>
+</body>
+</html>
