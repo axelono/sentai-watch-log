@@ -970,7 +970,7 @@
   }
   // The flight path, worked out in window pixels (where the desktop is) and handed over in the stage's: an arc from
   // the key to the arrow's tip; round the arrow's seven corners and back to the tip; across to the browser's level,
-  // along it hopping the gaps and up to each coin; and an arc down into the bay. Sampled every few pixels and lightly
+  // along it hopping the gaps and up to each strike on the boss; and an arc down into the bay. Sampled every few pixels and lightly
   // smoothed, each point timed by its distance from the last (plus a half) times its pace w, as the install job times it.
   function mgLinePlan(stage, start, slot, W) {
     const r = stage.getBoundingClientRect(), box = mgFlySpace(stage, r), sc = W.sc, s = W.s;
@@ -1348,7 +1348,7 @@
   // Megaranger landing: the core casing renders in on the robot, a mint wireframe, then flat polygons that fill in,
   // then a scan line passes down it and the textured part shows; the cursor clicks Save on the HANGAR window and a big
   // pixel floppy spins, writes and says GAME SAVED; an arcade high score table fills in, each member entering their
-  // initials as their score counts up, red's taking the coin bonus from the flight; the cursor goes idle and the pipes
+  // initials as their score counts up, red's taking the perfect bonus from the flight; the cursor goes idle and the pipes
   // screensaver grows over the whole page round the robot; the screen powers off to a bright dot and the hangar is back.
   const MGL = { wire: 0, wireMs: 900, mesh: 800, meshMs: 1300, scan: 2300, scanMs: 900, glint: 3300, move: 3700, click: 4400, floppy: 4600,
     spinMs: 1100, write: 5700, writeMs: 1300, saved: 7000, savedOut: 8200, board: 8500, rowGap: 650, rowMs: 900, bonus: 12100,
@@ -1477,7 +1477,7 @@
       mgSparks(fg, fcx, fcy + fsz * 0.86, 70 * sc, L.saved, keep, rnd, [MG_MINT, '#ffffff', MG_MINT_LT, '#ffe58a'], 14, 2.6 * sc);
 
       // 16. the high score table: each member's row comes in, their initials ticking through the alphabet and
-      //     locking in as their score counts up; red's takes the coin bonus from the flight
+      //     locking in as their score counts up; red's takes the perfect bonus from the flight
       const pw = Math.min(free.w - 16, 300 * s), ph = Math.min(free.h - 16, 210 * s);
       const bx = clamp((free.x0 + free.x1) / 2 - pw / 2, 4, vw - pw - 4), by = clamp((free.y0 + free.y1) / 2 - ph / 2, 4, Math.max(4, W.tbY - ph - 4));
       const board = svgEl('g', {}, fg);
