@@ -1006,6 +1006,7 @@
         const { m: rm, body: rb } = member(0);
         tl(rm, [[0, { transform: TF(offL, gyB) }], [C.vsOut + 200, { transform: TF(offL, gyB), easing: 'ease-out' }], [C.round, { transform: TF(redX, gyB) }], [C.bout - 200, { transform: TF(redX, gyB), easing: 'ease-in' }], [C.bout + 80, { transform: TF(offL, gyB) }],
           [C.red, { transform: TF(offL, gyB), easing: 'ease-out' }], [C.red + 260, { transform: TF(redX, gyB) }]]);
+        const spT = C.special + 3 * C.specialGap + 160, koT = spT + 480;
         const smx = redX, smy = Math.max(gyB - Hf - 46 * sc, hy0 + hh + 60 * sc), sq = clamp(26 * sc, 20, 44), sgap = sq * 1.25;
         const arrowD = ang => { const r = sq * 0.3; const pts = [[-r, -r * 0.35], [r * 0.2, -r * 0.35], [r * 0.2, -r * 0.8], [r, 0], [r * 0.2, r * 0.8], [r * 0.2, r * 0.35], [-r, r * 0.35]]; const c = Math.cos(ang), n = Math.sin(ang); return mgPoly(pts.map(([x, y]) => [x * c - y * n, x * n + y * c])); };
         [Math.PI / 2, Math.PI / 4, 0, null].forEach((ang, k) => {
@@ -1017,11 +1018,11 @@
             svgEl('path', { d: mgRect(-sq / 2, -sq / 2, sq, sq), fill: '#12132a', stroke: MG_MINT, 'stroke-width': px(1.6 * sc) }, ig);
             svgEl('path', { d: arrowD(ang), fill: '#ffffff' }, ig);
           }
-          tl(ig, [[0, { transform: TF(x, smy, 0.3), opacity: 0 }], [t, { transform: TF(x, smy, 0.3), opacity: 0, easing: 'ease-out' }], [t + 120, { transform: TF(x, smy, 1.2), opacity: 1 }], [t + 200, { transform: TF(x, smy, 1), opacity: 1 }], [C.special + 1500, { transform: TF(x, smy, 1), opacity: 1 }], [C.special + 1800, { transform: TF(x, smy - 10 * sc, 1), opacity: 0 }]]);
+          tl(ig, [[0, { transform: TF(x, smy, 0.3), opacity: 0 }], [t, { transform: TF(x, smy, 0.3), opacity: 0, easing: 'ease-out' }], [t + 120, { transform: TF(x, smy, 1.2), opacity: 1 }], [t + 200, { transform: TF(x, smy, 1), opacity: 1 }], [koT, { transform: TF(x, smy, 1), opacity: 1 }], [koT + 250, { transform: TF(x, smy - 10 * sc, 1), opacity: 0 }]]);
         });
-        const spT = C.special + 3 * C.specialGap + 160, koT = spT + 480, sfs = clamp(30 * sc, 22, 56), spg = pin(svgEl('g', {}, fx)), spx = clamp(smx, sfs * 2.4, vw - sfs * 2.4);
+        const sfs = clamp(30 * sc, 22, 56), spg = pin(svgEl('g', {}, fx)), spx = clamp(smx, sfs * 2.4, vw - sfs * 2.4);
         mgText(spg, 0, 0, sfs, 'SPECIAL!', '#ffe14a', { stroke: '#a01010', 'stroke-width': px(sfs * 0.12), 'paint-order': 'stroke', 'font-style': 'italic' });
-        tl(spg, [[0, { transform: TF(spx, smy - sq * 1.3, 2.2), opacity: 0 }], [spT, { transform: TF(spx, smy - sq * 1.3, 2.2), opacity: 0, easing: 'ease-in' }], [spT + 140, { transform: TF(spx, smy - sq * 1.3, 1), opacity: 1 }], [C.special + 1500, { transform: TF(spx, smy - sq * 1.3, 1), opacity: 1 }], [C.special + 1800, { transform: TF(spx, smy - sq * 1.5, 1), opacity: 0 }]]);
+        tl(spg, [[0, { transform: TF(spx, smy - sq * 1.3, 2.2), opacity: 0 }], [spT, { transform: TF(spx, smy - sq * 1.3, 2.2), opacity: 0, easing: 'ease-in' }], [spT + 140, { transform: TF(spx, smy - sq * 1.3, 1), opacity: 1 }], [koT, { transform: TF(spx, smy - sq * 1.3, 1), opacity: 1 }], [koT + 250, { transform: TF(spx, smy - sq * 1.5, 1), opacity: 0 }]]);
         // red pushes both hands out and the fireball crosses: a mint pixel ball that grows as it goes
         limb(rb, mgRect(2 * uF, -11.6 * uF, 5.4 * uF, 2.6 * uF) + ' ' + mgRect(7 * uF, -12.2 * uF, 2 * uF, 3.8 * uF), MG_TEAM[0], 2 * uF, 0, spT - 60);
         const ball = pin(svgEl('g', { opacity: 0 }, bout)), br0 = 2.4 * uF;
