@@ -205,22 +205,161 @@
     return out;
   }
   const STEP = 'steps(1, end)';
-  // pixel sprites for the fights: each letter is one cell in its colour, '.' is clear. A member (helmet, visor, suit,
-  // white gloves and boots, silver belt) faces right; the glitch fighter is a body of corrupt pixels with red eyes
-  const MG_FIGHTER = ['...HHHH...', '..HHHHHH..', '..HVVVVH..', '..HHVVHH..', '...HHHH...', '...SSSS...', '.SSSSSSSS.', 'SS.SWWS.SS',
-    'SS.SSSS.SS', 'GG.SSSS.GG', '...BBBB...', '...SSSS...', '..SS..SS..', '..SS..SS..', '..SS..SS..', '..WW..WW..', '.WWW..WWW.'];
-  const MG_GLITCHER = ['...MMMMMM...', '..MMNMMMMM..', '..MRRMMRRM..', '..MMMMMNMM..', '...MKKKKM...', '....MMMM....', '.CCMMMMMMCC.',
-    'CC.MMNGMM.CC', 'CC.MMMMMM.CC', 'KK.MMMMNM.KK', '...MM..MM...', '..MN....MM..', '..MM....NM..', '..MM....MM..', '.KKK....KKK.'];
-  const MG_GLITCH_COLS = { M: '#ff2bd6', N: '#29ff7a', R: '#ff1a1a', K: '#14030f', C: '#2b6bff', G: '#ffffff' };
-  const mgFighterCols = i => ({ H: i === 1 ? '#4a4d5c' : MG_TEAM[i], S: MG_TEAM[i], V: '#0a0a12', W: '#f2f4ff', G: '#f2f4ff', B: '#c8ccd8' });
-  const mgWhite = map => { const o = {}; map.join('').split('').forEach(c => { if (c !== '.') o[c] = '#ffffff'; }); return o; };
-  // one path per colour, feet at 0, 0 and centred across, u px to a cell
-  function mgSprite(parent, map, u, cols) {
-    const g = svgEl('g', {}, parent), w = map[0].length, h = map.length, d = {};
-    map.forEach((row, y) => row.split('').forEach((ch, x) => { if (cols[ch]) (d[ch] = d[ch] || []).push(mgRect((x - w / 2) * u, (y - h) * u, u + 0.4, u + 0.4)); }));
+  // pixel-art fighters, drawn on a grid and shaded in code. A pose is a set of joints in cells (x to the right, y up,
+  // from the middle of the hips on the ground) for a figure facing right; limbs are thick lines, the back ones drawn
+  // first and darker; then each part gets a light rim at its top and left and a dark rim at its bottom and right, and
+  // the whole figure a dark outline. Each letter in the finished map is one cell in its colour, '.' is clear.
+  const MG_PW = 44, MG_PH = 56, MG_PAX = 15;
+  const MG_POSE = {
+    idle: { hip: [0, 19], neck: [1, 33], head: [1.6, 39], ab1: [0, 26], ab2: [4, 30], af1: [7, 27], af2: [9, 32], lb1: [-4, 10], lb2: [-7, 0], lf1: [5, 10], lf2: [5, 0] },
+    windup: { neck: [-0.5, 33], head: [-0.4, 39], ab1: [2, 27], ab2: [5, 31], af1: [3, 25], af2: [0, 29] },
+    punch: { hip: [1, 19], neck: [3.5, 33], head: [4.6, 38.6], ab1: [2, 27], ab2: [5, 31], af1: [10, 31], af2: [16, 31.5], lb1: [-4, 9], lb2: [-9, 0], lf1: [7, 10], lf2: [8, 0] },
+    kick: { neck: [-2, 32.5], head: [-2.4, 38.5], ab1: [-5, 26], ab2: [-8, 29], af1: [3, 26], af2: [7, 30], lb1: [-2, 10], lb2: [-2, 0], lf1: [9, 22], lf2: [18, 24] },
+    block: { hip: [0, 18], neck: [0, 31.5], head: [0.6, 37.5], ab1: [5, 24], ab2: [7.5, 33], af1: [6, 26], af2: [5, 35], lb1: [-5, 9], lb2: [-8, 0], lf1: [5, 9], lf2: [6, 0] },
+    hit: { hip: [-1, 18], neck: [-4.5, 31], head: [-6, 36.4], ab1: [-7, 30], ab2: [-11, 33], af1: [0, 25], af2: [-3, 20], lb1: [-6, 9], lb2: [-8, 0], lf1: [3, 9], lf2: [4, 0] },
+    upper: { hip: [0, 20], neck: [2, 34], head: [3, 40], ab1: [0, 27], ab2: [3, 30], af1: [6, 37], af2: [7, 46], lb1: [-4, 10], lb2: [-7, 0], lf1: [5, 12], lf2: [4, 2] },
+    sweep: { hip: [-1, 7], neck: [3, 19], head: [5, 24.5], ab1: [-2, 13], ab2: [-5, 9], af1: [6, 13], af2: [9, 16], lb1: [-5, 1.5], lb2: [-10, 1], lf1: [7, 3], lf2: [17, 1.5] },
+    special: { hip: [1, 19], neck: [3, 33], head: [4, 38.8], ab1: [8, 28], ab2: [14, 28.5], af1: [9, 31], af2: [15, 32], lb1: [-4, 9], lb2: [-9, 0], lf1: [7, 10], lf2: [8, 0] },
+    win: { neck: [0.5, 33], head: [1, 39], ab1: [-3, 26], ab2: [-1, 21], af1: [5, 40], af2: [5.5, 47], lb1: [-3, 10], lb2: [-4, 0], lf1: [3, 10], lf2: [4, 0] }
+  };
+  // the second idle frame: the same stance, the body sunk a cell for the bob
+  MG_POSE.idle2 = Object.fromEntries(Object.entries(MG_POSE.idle).map(([k, [x, y]]) => [k, [x, k === 'lb2' || k === 'lf2' ? y : y - (k === 'lb1' || k === 'lf1' ? 0.5 : 1)]]));
+  function mgJoints(name) {
+    const p = Object.assign({}, MG_POSE.idle, MG_POSE[name]), add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+    return Object.assign(p, { sb: add(p.neck, [-2.5, -1.5]), sf: add(p.neck, [2.5, -1.5]), hb: add(p.hip, [-2.2, 0]), hf: add(p.hip, [2.2, 0]), add });
+  }
+  function mgPix() {
+    const g = Array.from({ length: MG_PH }, () => Array(MG_PW).fill('.'));
+    const each = (x0, y0, x1, y1, test, c) => {
+      for (let r = Math.max(0, Math.floor(MG_PH - 1 - y1)); r <= Math.min(MG_PH - 1, Math.ceil(MG_PH - 1 - y0)); r++) {
+        for (let q = Math.max(0, Math.floor(MG_PAX + x0)); q <= Math.min(MG_PW - 1, Math.ceil(MG_PAX + x1)); q++) if (test(q - MG_PAX, MG_PH - 1 - r)) g[r][q] = c;
+      }
+    };
+    return {
+      g,
+      box: (x0, y0, x1, y1, c) => each(x0, y0, x1, y1, (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1, c),
+      disc: ([cx, cy], rx, ry, c) => each(cx - rx, cy - ry, cx + rx, cy + ry, (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1, c),
+      seg: ([ax, ay], [bx, by], w, c) => {
+        const r = w / 2, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+        each(Math.min(ax, bx) - r, Math.min(ay, by) - r, Math.max(ax, bx) + r, Math.max(ay, by) + r, (x, y) => {
+          const t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1), ex = ax + t * dx - x, ey = ay + t * dy - y;
+          return ex * ex + ey * ey <= r * r;
+        }, c);
+      }
+    };
+  }
+  // the rims and the outline; shade maps a part's letter to its light and dark letters
+  function mgFinish(g, shade) {
+    const H = g.length, Wd = g[0].length, src = g.map(r => r.slice()), at = (r, q) => (r < 0 || r >= H || q < 0 || q >= Wd ? '.' : src[r][q]);
+    for (let r = 0; r < H; r++) for (let q = 0; q < Wd; q++) {
+      const c = src[r][q], sh = shade[c];
+      if (!sh) continue;
+      if (at(r + 1, q) !== c || at(r, q + 1) !== c) g[r][q] = sh[1];
+      else if (at(r - 1, q) !== c || at(r, q - 1) !== c) g[r][q] = sh[0];
+    }
+    for (let r = 0; r < H; r++) for (let q = 0; q < Wd; q++) if (src[r][q] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(r + a, q + b) !== '.')) g[r][q] = 'O';
+    return g.map(r => r.join(''));
+  }
+  // a member: helmet with its visor, suit, silver collar and belt, white gloves and boots
+  function mgRanger(name) {
+    const p = mgJoints(name), { g, box, disc, seg } = mgPix(), A = p.add;
+    seg(p.hb, p.lb1, 4.6, 'D'); seg(p.lb1, A(p.lb2, [0, 2]), 4, 'D'); seg(A(p.lb2, [0, 1.4]), A(p.lb2, [2.6, 1]), 4.2, 'X');
+    seg(p.sb, p.ab1, 3.6, 'D'); seg(p.ab1, p.ab2, 3.4, 'D'); disc(p.ab2, 2.2, 2.2, 'X');
+    const chest = [p.hip[0] + (p.neck[0] - p.hip[0]) * 0.72, p.hip[1] + (p.neck[1] - p.hip[1]) * 0.72];
+    seg(p.hip, p.neck, 9, 'S'); disc(chest, 5.4, 4.6, 'S'); disc(p.hip, 4.6, 3, 'S');
+    seg(A(p.hb, [-0.6, 1.6]), A(p.hf, [0.6, 1.6]), 2, 'B'); disc(A(p.hip, [0.4, 1.6]), 1.2, 1.2, 'Z');
+    seg(A(p.neck, [-3, -0.6]), A(p.neck, [3, -0.6]), 1.8, 'B');
+    seg(p.hf, p.lf1, 5, 'S'); seg(p.lf1, A(p.lf2, [0, 2]), 4.4, 'S'); seg(A(p.lf2, [0, 1.4]), A(p.lf2, [2.8, 1]), 4.4, 'W');
+    seg(p.neck, A(p.head, [0, -4]), 2.8, 'D');
+    disc(p.head, 4.8, 5.4, 'H');
+    const [hx, hy] = p.head;
+    box(hx - 1.4, hy + 0.3, hx + 4.6, hy + 2.2, 'V'); box(hx + 1, hy - 2.4, hx + 2.6, hy + 0.3, 'V'); box(hx + 3, hy + 1.3, hx + 3.6, hy + 1.9, 'Y');
+    seg(p.sf, p.af1, 3.8, 'S'); seg(p.af1, p.af2, 3.6, 'S'); disc(p.af2, 2.4, 2.4, 'W');
+    return mgFinish(g, { S: ['L', 'D'], H: ['I', 'J'], W: ['W', 'X'], B: ['Z', 'C'] });
+  }
+  // the glitch fighter: a heavier frame of magenta, blue fists, a blocky head with red eyes, corrupt pixels through it
+  // and a couple of rows torn sideways; it faces left, so its map is mirrored
+  function mgGlitchFighter(name, seed) {
+    const p = mgJoints(name), { g, box, disc, seg } = mgPix();
+    seg(p.hb, p.lb1, 5.6, 'Q'); seg(p.lb1, p.lb2, 5, 'Q'); box(p.lb2[0] - 2.5, p.lb2[1], p.lb2[0] + 3.5, p.lb2[1] + 2.6, 'K');
+    seg(p.sb, p.ab1, 4.6, 'Q'); seg(p.ab1, p.ab2, 4.4, 'F'); disc(p.ab2, 3, 3, 'F');
+    const chest = [p.hip[0] + (p.neck[0] - p.hip[0]) * 0.7, p.hip[1] + (p.neck[1] - p.hip[1]) * 0.7];
+    seg(p.hip, p.neck, 11, 'M'); disc(chest, 7, 5.6, 'M'); disc(p.hip, 5.4, 3.4, 'M');
+    seg(p.hf, p.lf1, 6, 'M'); seg(p.lf1, p.lf2, 5.4, 'M'); box(p.lf2[0] - 2.5, p.lf2[1], p.lf2[0] + 4, p.lf2[1] + 2.8, 'K');
+    const [hx, hy] = p.head;
+    box(hx - 5, hy - 4.2, hx + 5, hy + 4.6, 'M');
+    for (let x = -5; x <= 5; x += 2) box(hx + x, hy + 4.6, hx + x + 0.9, hy + 5.6, 'M');
+    box(hx + 0.4, hy + 0.4, hx + 2.2, hy + 2, 'R'); box(hx + 3, hy + 0.4, hx + 4.8, hy + 2, 'R');
+    for (let x = 0.5; x < 4.6; x += 1.6) box(hx + x, hy - 2.8, hx + x + 0.9, hy - 1.6, 'K');
+    seg(p.sf, p.af1, 5, 'M'); seg(p.af1, p.af2, 4.8, 'C'); disc(p.af2, 3.2, 3.2, 'C');
+    const out = mgFinish(g, { M: ['P', 'Q'], C: ['E', 'F'] }).map(r => r.split(''));
+    let s = seed >>> 0;
+    const rn = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    out.forEach(row => row.forEach((c, q) => { if (c !== '.' && c !== 'O' && c !== 'R' && rn() < 0.07) row[q] = rn() < 0.7 ? 'N' : 'G'; }));
+    for (let k = 0; k < 2; k++) {
+      const r = 6 + Math.floor(rn() * (MG_PH - 14)), sh = rn() < 0.5 ? -2 : 2, row = out[r].slice();
+      out[r] = row.map((c, q) => row[q - sh] || '.');
+    }
+    return out.map(r => r.reverse().join(''));
+  }
+  // the robot as a sprite for the final round: silver head with a dark face and lit eyes, red shoulders, blue chest
+  // with a silver core, cream thighs, blue shins and forearms, red feet
+  function mgRobotSprite(name) {
+    const p = mgJoints(name), { g, box, disc, seg } = mgPix(), A = p.add;
+    seg(p.hb, p.lb1, 5.6, 'z'); seg(p.lb1, A(p.lb2, [0, 2.6]), 5.6, 'v'); box(p.lb2[0] - 2.5, p.lb2[1], p.lb2[0] + 3.5, p.lb2[1] + 2.8, 't');
+    box(p.sb[0] - 3, p.sb[1] - 2.5, p.sb[0] + 2, p.sb[1] + 2.2, 't');
+    seg(p.sb, p.ab1, 3.4, 'h'); seg(p.ab1, p.ab2, 4.6, 'v'); disc(p.ab2, 2.4, 2.4, 'h');
+    const mid = (k) => [p.hip[0] + (p.neck[0] - p.hip[0]) * k, p.hip[1] + (p.neck[1] - p.hip[1]) * k];
+    box(p.hip[0] - 5, p.hip[1] - 1, p.hip[0] + 5, p.hip[1] + 3, 'G'); seg(A(p.hip, [0, 2]), mid(0.45), 7, 'G');
+    seg(mid(0.45), A(p.neck, [0, -1.6]), 12, 'U'); disc(mid(0.66), 2, 2.4, 'G');
+    seg(p.hf, p.lf1, 6, 'Y'); seg(p.lf1, A(p.lf2, [0, 2.6]), 6, 'U'); disc(p.lf1, 2.6, 2.6, 'G'); box(p.lf2[0] - 2.5, p.lf2[1], p.lf2[0] + 4, p.lf2[1] + 3, 'R');
+    seg(p.neck, A(p.head, [0, -3]), 3, 'h');
+    const [hx, hy] = p.head;
+    box(hx - 4, hy - 3.5, hx + 4, hy + 3.5, 'G'); box(hx - 0.8, hy + 3.5, hx + 0.8, hy + 5.4, 'G');
+    box(hx - 0.5, hy - 2.5, hx + 4, hy + 1.5, 'V'); box(hx + 1, hy - 0.5, hx + 3.6, hy + 0.5, 'E');
+    box(p.sf[0] - 2, p.sf[1] - 2.5, p.sf[0] + 3.5, p.sf[1] + 2.2, 'R');
+    seg(p.sf, p.af1, 3.4, 'G'); seg(p.af1, p.af2, 4.8, 'U'); disc(p.af2, 2.6, 2.6, 'G');
+    return mgFinish(g, { G: ['g', 'h'], U: ['u', 'v'], R: ['r', 't'], Y: ['y', 'z'] });
+  }
+  const mgMix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  const MG_PIX_OUT = '#0b0b16';
+  const mgRangerCols = i => {
+    const S = MG_TEAM[i], L = i === 1 ? '#4a4d5c' : mgMix(S, MG_LIGHT[i], 0.55), D = mgMix(S, '#000000', i === 1 ? 0.45 : 0.4);
+    const H = i === 1 ? '#4a4d5c' : S, I = i === 1 ? '#7a7e90' : L, J = i === 1 ? '#2b2d36' : D;
+    return { S, L, D, H, I, J, V: '#141a3a', Y: '#9cc4ff', W: '#f2f4ff', X: '#aeb3c6', B: '#c8ccd8', Z: '#ffffff', C: '#7d8296', O: MG_PIX_OUT };
+  };
+  const MG_GLITCH_PIX = { M: '#ff2bd6', P: '#ff8af0', Q: '#a0128a', C: '#2b6bff', E: '#8ab0ff', F: '#1838a0', K: '#14030f', N: '#29ff7a', G: '#ffffff', R: '#ff1a1a', O: '#14030f' };
+  const MG_ROBOT_PIX = { G: '#bfc4cf', g: '#eef0f5', h: '#7d8290', U: '#2f56c8', u: '#6f93ff', v: '#1a2f78', R: '#d8343a', r: '#ff7a70', t: '#8a1a20', Y: '#e8dcb5', y: '#fff7de', z: '#a89c76', V: '#1a1c28', E: '#ffe14a', O: MG_PIX_OUT };
+  const mgWhite = map => { const o = {}; map.join('').split('').forEach(c => { if (c !== '.') o[c] = c === 'O' ? MG_PIX_OUT : '#ffffff'; }); return o; };
+  // one path per colour, u px to a cell; the hips' middle (column ax) sits on 0, 0 with the feet on the ground
+  function mgSprite(parent, map, u, cols, ax) {
+    const g = svgEl('g', {}, parent), h = map.length, d = {};
+    map.forEach((row, y) => row.split('').forEach((ch, x) => { if (cols[ch]) (d[ch] = d[ch] || []).push(mgRect((x - ax - 0.5) * u, (y - h) * u, u + 0.4, u + 0.4)); }));
     Object.keys(d).forEach(ch => svgEl('path', { d: d[ch].join(' '), fill: cols[ch] }, g));
     return g;
   }
+  // a fighter's frames, made the first time each pose is asked for, and a timeline that shows one at a time:
+  // seq is [time, pose] from 0 on
+  function mgFrames(parent, draw, u, cols, ax) {
+    const made = {};
+    return {
+      get: name => made[name] || (made[name] = mgSprite(svgEl('g', { opacity: 0 }, parent), draw(name), u, cols, ax).parentNode),
+      play(tl, seq) {
+        seq.forEach(([, n]) => this.get(n));
+        Object.keys(made).forEach(n => tl(made[n], seq.map(([t, m]) => [t, { opacity: m === n ? 1 : 0, easing: STEP }])));
+      }
+    };
+  }
+  // the idle bob between moves: [t, pose] pairs from t0 to t1
+  const mgBob = (t0, t1, gap = 280) => { const o = []; for (let t = t0, k = 0; t < t1; t += gap, k++) o.push([t, k % 2 ? 'idle2' : 'idle']); return o; };
+  // the bob from t0 to t1 with moves laid over it: events are [from, to, pose], in time order
+  function mgSeq(t0, t1, events) {
+    let seq = mgBob(t0, t1);
+    events.forEach(([a, b, n]) => { seq = seq.filter(([t]) => t < a || t >= b); seq.push([a, n]); if (b < t1) seq.push([b, 'idle']); });
+    seq.sort((x, y) => x[0] - y[0]);
+    return [[0, 'idle'], ...seq.filter(([t]) => t > 0)];
+  }
+  const mgSeed = n => n.length * 7919 + n.charCodeAt(0) * 31 + n.charCodeAt(n.length - 1);
   function mgInside(V, x, y) {
     let c = false;
     for (let i = 0, j = V.length - 1; i < V.length; j = i++) {
@@ -919,7 +1058,7 @@
         //     one, SPECIAL!, and the fireball is the K.O.; YOU WIN, and the stage clears for the flight
         const bout = svgEl('g', {}, vsG), boutHits = [];
         vsG.insertBefore(bout, lp);
-        const gyB = vh * 0.7, Hf = clamp(Math.min(vh * 0.2, vw * 0.3), 80, 230), uF = Hf / 17, uG = Hf * 1.12 / 15;
+        const gyB = vh * 0.7, Hf = clamp(Math.min(vh * 0.2, vw * 0.3), 80, 230), uF = Hf / 46, uG = Hf * 1.12 / 46;
         svgEl('path', { d: outer, fill: mgLinear(fdefs, [[0, '#07081a'], [0.6, '#160a2c'], [1, '#05040c']], 0, 0, 0, 1) }, bout);
         svgEl('path', { d: mgRect(-pg.m, gyB, vw + 2 * pg.m, vh - gyB + pg.m), fill: '#0d0f2e' }, bout);
         const grid = [];
@@ -943,67 +1082,61 @@
             : [[0, { opacity: 1 }], [t0 + 1000, { opacity: 1, easing: STEP }], [t0 + 1001, { opacity: 0 }]]);
         }
         // the glitch fighter, and its white flash for every hit
-        const gw = 12 * uG, fwid = 10 * uF, gx = clamp(vw * 0.72, mid + gw * 0.7, vw - gw * 0.6), contact = gx - gw * 0.42 - fwid * 0.5;
-        const redX = Math.max(fwid * 0.7, contact - Hf * 0.95), offL = -fwid - 40 * sc, offR = vw + gw + 40 * sc;
-        const gl = pin(svgEl('g', {}, bout)), glIn = svgEl('g', {}, gl);
-        mgSprite(glIn, MG_GLITCHER, uG, MG_GLITCH_COLS);
+        const gw = 22 * uG, fwid = 14 * uF, gx = clamp(vw * 0.72, mid + gw * 0.5, vw - gw * 0.55), contact = gx - 9 * uG - 15 * uF;
+        const redX = Math.max(fwid, contact - Hf * 0.45), offL = -22 * uF - 40 * sc, offR = vw + 16 * uG + 40 * sc;
+        const gl = pin(svgEl('g', {}, bout)), glIn = svgEl('g', {}, gl), gAx = MG_PW - 1 - MG_PAX, gEv = [];
+        const glF = mgFrames(glIn, n => mgGlitchFighter(n, mgSeed(n)), uG, MG_GLITCH_PIX, gAx), hitMap = mgGlitchFighter('hit', mgSeed('hit'));
         const glFl = svgEl('g', { opacity: 0 }, glIn);
-        mgSprite(glFl, MG_GLITCHER, uG, mgWhite(MG_GLITCHER));
+        mgSprite(glFl, hitMap, uG, mgWhite(hitMap), gAx);
         const gk = [[0, { transform: TF(offR, gyB) }], [C.vsOut + 200, { transform: TF(offR, gyB), easing: 'ease-out' }], [C.round, { transform: TF(gx, gyB) }]];
         const fl = [[0, { opacity: 0 }]], fill = [[0, { transform: 'scaleX(1)' }]], trail = [[0, { transform: 'scaleX(1)' }]];
         let hp = 1, hpTrail = 1;
         const strike = (t, x, y, to, col, big) => {
           fl.push([t, { opacity: 0, easing: STEP }], [t + 1, { opacity: 0.95 }], [t + 140, { opacity: 0 }]);
+          gEv.push([t, t + 260, 'hit']);
           fill.push([t, { transform: `scaleX(${hp.toFixed(3)})` }], [t + 120, { transform: `scaleX(${to.toFixed(3)})` }]);
           hp = to;
           boutHits.push({ t, x, y, shards: big ? 34 : 0, sparks: big ? 36 : 16, shake: big ? 16 : 6, col });
         };
         const settle = t => { trail.push([t, { transform: `scaleX(${hpTrail.toFixed(3)})` }], [t + 450, { transform: `scaleX(${hp.toFixed(3)})` }]); hpTrail = hp; };
         const knock = (t, dx, dy = 0, r = 0) => gk.push([t, { transform: TF(gx, gyB) }], [t + 70, { transform: TF(gx + dx, gyB + dy, 1, r), easing: 'ease-out' }], [t + 220, { transform: TF(gx, gyB) }]);
-        // a limb that shoots out from (ox, oy) and pulls back, in a member's own units
-        const limb = (g, d, col, ox, oy, t, vert) => {
-          const lg = around(svgEl('g', { opacity: 0 }, g), ox, oy);
-          svgEl('path', { d, fill: col }, lg);
-          const sx = v => vert ? `scaleY(${v})` : `scaleX(${v})`;
-          tl(lg, [[0, { transform: sx(0), opacity: 0 }], [t, { transform: sx(0), opacity: 0, easing: STEP }], [t + 1, { transform: sx(0), opacity: 1, easing: 'ease-out' }], [t + 80, { transform: sx(1), opacity: 1 }], [t + 220, { transform: sx(1), opacity: 1 }], [t + 280, { transform: sx(0), opacity: 1, easing: STEP }], [t + 281, { transform: sx(0), opacity: 0 }]]);
-        };
-        const member = i => { const m = pin(svgEl('g', {}, bout)), body = svgEl('g', {}, m); mgSprite(body, MG_FIGHTER, uF, mgFighterCols(i)); return { m, body }; };
-        const yHi = gyB - 10.5 * uF, yLo = gyB - 1.5 * uF, hitX = gx - gw * 0.38;
+        // a member and its frames
+        const member = i => { const m = pin(svgEl('g', {}, bout)), body = svgEl('g', {}, m); return { m, body, fr: mgFrames(body, mgRanger, uF, mgRangerCols(i), MG_PAX) }; };
+        const yHi = gyB - 31 * uF, yLo = gyB - 2 * uF, hitX = gx - 7 * uG;
         [1, 2, 3, 4].forEach((i, k) => {
-          const t0 = C.bout + k * C.tagMs, { m, body } = member(i), u = uF, col = MG_TEAM[i], lt = MG_LIGHT[i];
+          const t0 = C.bout + k * C.tagMs, { m, body, fr } = member(i), u = uF, lt = MG_LIGHT[i], ev = [];
           tl(m, [[0, { transform: TF(offL, gyB) }], [t0, { transform: TF(offL, gyB), easing: 'ease-out' }], [t0 + 260, { transform: TF(contact, gyB) }], [t0 + C.tagMs - 380, { transform: TF(contact, gyB), easing: 'ease-in' }], [t0 + C.tagMs - 120, { transform: TF(offL, gyB) }]]);
-          const arm = mgRect(2 * u, -11.2 * u, 5 * u, 1.6 * u) + ' ' + mgRect(6.6 * u, -11.6 * u, 1.8 * u, 2.4 * u);
           if (i === 1) {          // black: a double jab
-            limb(body, arm, col === MG_TEAM[1] ? '#4a4d5c' : col, 2 * u, 0, t0 + 380);
-            limb(body, arm, '#4a4d5c', 2 * u, 0, t0 + 640);
+            ev.push([t0 + 300, t0 + 380, 'windup'], [t0 + 380, t0 + 590, 'punch'], [t0 + 590, t0 + 640, 'windup'], [t0 + 640, t0 + 900, 'punch']);
             strike(t0 + 450, hitX, yHi, 0.88, lt); knock(t0 + 450, 1.5 * uG);
             strike(t0 + 710, hitX, yHi, 0.76, lt); knock(t0 + 710, 2.5 * uG);
           } else if (i === 2) {   // blue: a flying kick
-            tl(body, [[0, { transform: 'translateY(0px)' }], [t0 + 300, { transform: 'translateY(0px)', easing: 'ease-out' }], [t0 + 440, { transform: `translateY(${px(-5 * u)}px)`, easing: 'ease-in' }], [t0 + 700, { transform: 'translateY(0px)' }]]);
-            limb(body, mgRect(1 * u, -7.6 * u, 7 * u, 2 * u) + ' ' + mgRect(7.4 * u, -8 * u, 1.6 * u, 2.8 * u), col, 1 * u, 0, t0 + 400);
-            strike(t0 + 480, hitX, yHi + 2 * u - 5 * u, 0.58, lt); knock(t0 + 480, 4 * uG, -1 * uG, 8);
+            tl(body, [[0, { transform: 'translateY(0px)' }], [t0 + 300, { transform: 'translateY(0px)', easing: 'ease-out' }], [t0 + 440, { transform: `translateY(${px(-14 * u)}px)`, easing: 'ease-in' }], [t0 + 700, { transform: 'translateY(0px)' }]]);
+            ev.push([t0 + 280, t0 + 400, 'windup'], [t0 + 400, t0 + 720, 'kick']);
+            strike(t0 + 480, hitX, gyB - 36 * u, 0.58, lt); knock(t0 + 480, 4 * uG, -1 * uG, 8);
           } else if (i === 3) {   // yellow: the glitch lunges and yellow blocks, then an uppercut
             gk.push([t0 + 300, { transform: TF(gx, gyB), easing: 'ease-in' }], [t0 + 420, { transform: TF(gx - 2.5 * uG, gyB) }], [t0 + 620, { transform: TF(gx, gyB) }]);
-            const guard = around(svgEl('g', { opacity: 0 }, body), 5 * u, -8 * u);
-            svgEl('path', { d: `M${px(4.6 * u)} ${px(-13 * u)} Q${px(8.4 * u)} ${px(-8 * u)} ${px(4.6 * u)} ${px(-3 * u)}`, fill: 'none', stroke: MG_MINT_LT, 'stroke-width': px(1.4 * u), 'stroke-linecap': 'round' }, guard);
+            gEv.push([t0 + 300, t0 + 620, 'punch']);
+            const guard = around(svgEl('g', { opacity: 0 }, body), 13 * u, -30 * u);
+            svgEl('path', { d: `M${px(12 * u)} ${px(-44 * u)} Q${px(18 * u)} ${px(-30 * u)} ${px(12 * u)} ${px(-16 * u)}`, fill: 'none', stroke: MG_MINT_LT, 'stroke-width': px(2.6 * u), 'stroke-linecap': 'round' }, guard);
             tl(guard, [[0, { opacity: 0, transform: 'scale(0.6)' }], [t0 + 360, { opacity: 0, transform: 'scale(0.6)', easing: 'ease-out' }], [t0 + 420, { opacity: 1, transform: 'scale(1.15)' }], [t0 + 560, { opacity: 1, transform: 'scale(1)' }], [t0 + 680, { opacity: 0, transform: 'scale(1)' }]]);
             const bk = pin(svgEl('g', {}, bout)), bfs = clamp(14 * sc, 11, 24);
             mgText(bk, 0, 0, bfs, 'BLOCK', MG_MINT_LT, { stroke: MG_IND_DK, 'stroke-width': px(bfs * 0.2), 'paint-order': 'stroke', 'font-style': 'italic' });
-            const bxp = contact + 3 * u, byp = gyB - Hf - 10 * sc;
+            const bxp = contact + 8 * u, byp = gyB - Hf - 10 * sc;
             tl(bk, [[0, { transform: TF(bxp, byp, 0.4), opacity: 0 }], [t0 + 420, { transform: TF(bxp, byp, 0.4), opacity: 0, easing: 'ease-out' }], [t0 + 520, { transform: TF(bxp, byp, 1.1), opacity: 1 }], [t0 + 900, { transform: TF(bxp, byp - 8 * sc, 1), opacity: 1 }], [t0 + 1100, { transform: TF(bxp, byp - 12 * sc, 1), opacity: 0 }]]);
-            boutHits.push({ t: t0 + 420, x: contact + 6 * u, y: gyB - 8 * u, shards: 0, sparks: 10, shake: 3, col: MG_MINT_LT });
-            limb(body, mgRect(2.4 * u, -18.5 * u, 1.8 * u, 8 * u) + ' ' + mgRect(2 * u, -19.6 * u, 2.6 * u, 2 * u), col, 3.3 * u, -10.5 * u, t0 + 780, true);
-            strike(t0 + 850, hitX, gyB - 13 * u, 0.42, lt);
+            boutHits.push({ t: t0 + 420, x: contact + 14 * u, y: gyB - 30 * u, shards: 0, sparks: 10, shake: 3, col: MG_MINT_LT });
+            ev.push([t0 + 340, t0 + 700, 'block'], [t0 + 720, t0 + 790, 'windup'], [t0 + 790, t0 + 1120, 'upper']);
+            strike(t0 + 850, hitX, gyB - 40 * u, 0.42, lt);
             gk.push([t0 + 850, { transform: TF(gx, gyB) }], [t0 + 980, { transform: TF(gx + 1.5 * uG, gyB - 3.5 * uG, 1, 6), easing: 'ease-in' }], [t0 + 1180, { transform: TF(gx, gyB) }]);
           } else {                // pink: a crouch and a sweep, and the glitch trips
-            tl(body, [[0, { transform: 'scale(1, 1)' }], [t0 + 320, { transform: 'scale(1, 1)', easing: 'ease-out' }], [t0 + 400, { transform: 'scale(1.06, 0.74)' }], [t0 + 720, { transform: 'scale(1.06, 0.74)', easing: 'ease-in' }], [t0 + 820, { transform: 'scale(1, 1)' }]]);
-            limb(body, mgRect(0.5 * u, -2.4 * u, 9 * u, 2 * u) + ' ' + mgRect(9 * u, -2.8 * u, 1.8 * u, 2.8 * u), col, 0.5 * u, 0, t0 + 420);
+            ev.push([t0 + 300, t0 + 400, 'windup'], [t0 + 400, t0 + 820, 'sweep']);
             strike(t0 + 500, hitX, yLo, 0.26, lt); knock(t0 + 500, 1 * uG, -0.6 * uG, -18);
           }
+          fr.play(tl, mgSeq(t0, t0 + C.tagMs, ev));
           settle(t0 + C.tagMs - 500);
         });
         // red: in stance for FIGHT!, tags out, and comes back for the finish
-        const { m: rm, body: rb } = member(0);
+        const { m: rm, body: rb, fr: rf } = member(0);
         tl(rm, [[0, { transform: TF(offL, gyB) }], [C.vsOut + 200, { transform: TF(offL, gyB), easing: 'ease-out' }], [C.round, { transform: TF(redX, gyB) }], [C.bout - 200, { transform: TF(redX, gyB), easing: 'ease-in' }], [C.bout + 80, { transform: TF(offL, gyB) }],
           [C.red, { transform: TF(offL, gyB), easing: 'ease-out' }], [C.red + 260, { transform: TF(redX, gyB) }]]);
         const spT = C.special + 3 * C.specialGap + 160, koT = spT + 480;
@@ -1024,19 +1157,21 @@
         mgText(spg, 0, 0, sfs, 'SPECIAL!', '#ffe14a', { stroke: '#a01010', 'stroke-width': px(sfs * 0.12), 'paint-order': 'stroke', 'font-style': 'italic' });
         tl(spg, [[0, { transform: TF(spx, smy - sq * 1.3, 2.2), opacity: 0 }], [spT, { transform: TF(spx, smy - sq * 1.3, 2.2), opacity: 0, easing: 'ease-in' }], [spT + 140, { transform: TF(spx, smy - sq * 1.3, 1), opacity: 1 }], [koT, { transform: TF(spx, smy - sq * 1.3, 1), opacity: 1 }], [koT + 250, { transform: TF(spx, smy - sq * 1.5, 1), opacity: 0 }]]);
         // red pushes both hands out and the fireball crosses: a mint pixel ball that grows as it goes
-        limb(rb, mgRect(2 * uF, -11.6 * uF, 5.4 * uF, 2.6 * uF) + ' ' + mgRect(7 * uF, -12.2 * uF, 2 * uF, 3.8 * uF), MG_TEAM[0], 2 * uF, 0, spT - 60);
-        const ball = pin(svgEl('g', { opacity: 0 }, bout)), br0 = 2.4 * uF;
+        rf.play(tl, mgSeq(C.round, C.boutOut, [[spT - 80, koT + 500, 'special'], [koT + 850, C.boutOut + 1000, 'win']]));
+        const ball = pin(svgEl('g', { opacity: 0 }, bout)), br0 = 6 * uF;
         svgEl('circle', { cx: 0, cy: 0, r: px(br0 * 1.6), fill: MG_MINT, opacity: 0.35 }, ball);
         for (let a = -2; a < 2; a++) for (let c = -2; c < 2; c++) if (Math.abs(a + 0.5) + Math.abs(c + 0.5) < 3) svgEl('path', { d: mgRect(a * br0 / 2, c * br0 / 2, br0 / 2, br0 / 2), fill: (a + c) % 2 ? MG_MINT_LT : '#ffffff' }, ball);
-        const bx0 = redX + 9 * uF, by0 = gyB - 10.3 * uF;
+        const bx0 = redX + 17 * uF, by0 = gyB - 31 * uF;
         tl(ball, [[0, { transform: TF(bx0, by0, 0.4), opacity: 0 }], [spT, { transform: TF(bx0, by0, 0.4), opacity: 0, easing: STEP }], [spT + 1, { transform: TF(bx0, by0, 0.6, 0), opacity: 1, easing: 'linear' }], [koT, { transform: TF(hitX, by0, 1.6, 360), opacity: 1, easing: STEP }], [koT + 1, { transform: TF(hitX, by0, 1.6, 360), opacity: 0 }]]);
         strike(koT, hitX, by0, 0, '#ffffff', true);
         settle(koT + 200);
         gk.push([koT, { transform: TF(gx, gyB), easing: 'ease-out' }], [koT + 260, { transform: TF(gx + 4 * uG, gyB - 3 * uG, 1.3, 20), opacity: 1 }], [koT + 420, { transform: TF(gx + 5 * uG, gyB - 3 * uG, 1.6, 24), opacity: 0 }]);
         tl(gl, gk.map(([t, f]) => [t, Object.assign({ opacity: t > koT + 300 ? 0 : 1 }, f)]));
+        gEv.push([koT, C.boutOut + 1000, 'hit']);
+        glF.play(tl, mgSeq(C.round, C.boutOut, gEv.sort((a, b) => a[0] - b[0])));
         tl(glFl, fl); tl(rFi, fill); tl(rTr, trail);
         // red's win: a hop, K.O. over the stage, then YOU WIN
-        tl(rb, [[0, { transform: 'translateY(0px)' }], [koT + 900, { transform: 'translateY(0px)', easing: 'ease-out' }], [koT + 1060, { transform: `translateY(${px(-4 * uF)}px)`, easing: 'ease-in' }], [koT + 1240, { transform: 'translateY(0px)' }]]);
+        tl(rb, [[0, { transform: 'translateY(0px)' }], [koT + 900, { transform: 'translateY(0px)', easing: 'ease-out' }], [koT + 1060, { transform: `translateY(${px(-10 * uF)}px)`, easing: 'ease-in' }], [koT + 1240, { transform: 'translateY(0px)' }]]);
         const kfs = clamp(80 * sc, 54, 150), koG = pin(svgEl('g', {}, bout)), wfs = clamp(34 * sc, 24, 64), winG = pin(svgEl('g', {}, bout)), ky0 = vh * 0.4;
         mgText(koG, 0, 0, kfs, 'K.O.', '#ff3a2a', { stroke: '#ffe14a', 'stroke-width': px(kfs * 0.08), 'paint-order': 'stroke', 'font-style': 'italic' });
         mgText(winG, 0, 0, wfs, 'YOU WIN', '#ffe14a', { stroke: '#a01010', 'stroke-width': px(wfs * 0.12), 'paint-order': 'stroke', 'letter-spacing': px(3 * sc) });
@@ -1581,16 +1716,18 @@
       //      the save
       {
         const F = L.final, mx = vw / 2, my = vh * 0.42, fsc = clamp(Math.min(vw, vh) / 480, 0.75, 1.8);
-        const uL = clamp(hb.h * 0.4 / 15, 3, 16), gwL = 12 * uL, gxL = hb.x1 - gwL * 0.5 - 4 * s, gyL = hb.y1 - hb.h * 0.05;
-        const big = pin(svgEl('g', {}, fg)), bigIn = svgEl('g', {}, big);
-        mgSprite(bigIn, MG_GLITCHER, uL, MG_GLITCH_COLS);
-        const bigFl = svgEl('g', { opacity: 0 }, bigIn);
-        mgSprite(bigFl, MG_GLITCHER, uL, mgWhite(MG_GLITCHER));
-        const hit1 = F + 2700, hit2 = F + 3800, offX = vw + gwL;
+        // the robot turns into its own sprite for the round, on the left of the window, and the glitch fighter
+        // comes in on the right; both stand as tall as six tenths of the window
+        const uL = clamp(hb.h * 0.6 / 46, 2, 14), gyL = hb.y1 - hb.h * 0.05, prx = hb.x0 + hb.w * 0.3, gxL = hb.x0 + hb.w * 0.74, offX = vw + 20 * uL;
+        const hit1 = F + 2700, hit2 = F + 3800, back = L.move - 700;
+        const big = pin(svgEl('g', {}, fg)), bigIn = svgEl('g', {}, big), gAxL = MG_PW - 1 - MG_PAX, bigEv = [[F + 1900, F + 2300, 'punch'], [hit1, hit1 + 300, 'hit'], [hit2, E, 'hit']];
+        mgFrames(bigIn, n => mgGlitchFighter(n, mgSeed(n)), uL, MG_GLITCH_PIX, gAxL).play(tl, mgSeq(F + 200, back, bigEv));
+        const bigFl = svgEl('g', { opacity: 0 }, bigIn), bigHit = mgGlitchFighter('hit', mgSeed('hit'));
+        mgSprite(bigFl, bigHit, uL, mgWhite(bigHit), gAxL);
         tl(big, [[0, { transform: TF(offX, gyL), opacity: 1 }], [F + 200, { transform: TF(offX, gyL), opacity: 1, easing: 'ease-out' }], [F + 700, { transform: TF(gxL, gyL), opacity: 1 }],
-          [F + 1900, { transform: TF(gxL, gyL), opacity: 1, easing: 'ease-in' }], [F + 2050, { transform: TF(gxL - 3 * uL, gyL), opacity: 1 }], [F + 2300, { transform: TF(gxL, gyL), opacity: 1 }],
-          [hit1, { transform: TF(gxL, gyL), opacity: 1, easing: 'ease-out' }], [hit1 + 80, { transform: TF(gxL + 2.5 * uL, gyL, 1, 6), opacity: 1 }], [hit1 + 320, { transform: TF(gxL, gyL), opacity: 1 }],
-          [hit2, { transform: TF(gxL, gyL), opacity: 1, easing: 'ease-out' }], [hit2 + 200, { transform: TF(gxL + 2 * uL, gyL - 2 * uL, 1.35, 14), opacity: 1 }], [hit2 + 360, { transform: TF(gxL + 2 * uL, gyL - 2 * uL, 1.7, 18), opacity: 0 }]]);
+          [F + 1900, { transform: TF(gxL, gyL), opacity: 1, easing: 'ease-in' }], [F + 2050, { transform: TF(gxL - 4 * uL, gyL), opacity: 1 }], [F + 2300, { transform: TF(gxL, gyL), opacity: 1 }],
+          [hit1, { transform: TF(gxL, gyL), opacity: 1, easing: 'ease-out' }], [hit1 + 80, { transform: TF(gxL + 3 * uL, gyL, 1, 6), opacity: 1 }], [hit1 + 320, { transform: TF(gxL, gyL), opacity: 1 }],
+          [hit2, { transform: TF(gxL, gyL), opacity: 1, easing: 'ease-out' }], [hit2 + 200, { transform: TF(gxL + 3 * uL, gyL - 3 * uL, 1.3, 14), opacity: 1 }], [hit2 + 360, { transform: TF(gxL + 3 * uL, gyL - 3 * uL, 1.6, 18), opacity: 0 }]]);
         tl(bigFl, [[0, { opacity: 0 }], [hit1, { opacity: 0, easing: STEP }], [hit1 + 1, { opacity: 0.95 }], [hit1 + 160, { opacity: 0 }], [hit2, { opacity: 0, easing: STEP }], [hit2 + 1, { opacity: 0.95 }], [hit2 + 200, { opacity: 0.4 }]]);
         // the health bars, across the top of the window's body
         const hud = svgEl('g', {}, fg), hyL = hb.y0 + 6 * s, hhL = Math.max(5, 7 * s), cxL = (hb.x0 + hb.x1) / 2, gL = 8 * s, aL = [hb.x0 + 6 * s, cxL - gL], aR = [cxL + gL, hb.x1 - 6 * s];
@@ -1604,18 +1741,24 @@
         tl(fR, [[0, { transform: 'scaleX(1)' }], [hit1, { transform: 'scaleX(1)' }], [hit1 + 120, { transform: 'scaleX(0.45)' }], [hit2, { transform: 'scaleX(0.45)' }], [hit2 + 120, { transform: 'scaleX(0)' }]]);
         tl(tR, [[0, { transform: 'scaleX(1)' }], [hit1 + 300, { transform: 'scaleX(1)' }], [hit1 + 750, { transform: 'scaleX(0.45)' }], [hit2 + 300, { transform: 'scaleX(0.45)' }], [hit2 + 750, { transform: 'scaleX(0)' }]]);
         tl(hud, [[0, { opacity: 0 }], [F + 300, { opacity: 0, easing: 'steps(3, end)' }], [F + 500, { opacity: 1 }], [L.move - 300, { opacity: 1 }], [L.move, { opacity: 0 }]]);
-        // the robot: steps in for the punch, then for the finisher; a mint guard flashes in front of it for the block
-        const dxR = Math.min(hb.w * 0.09, 30 * s);
-        if (robot.animate) keep(robot.animate(mgKF(E, [[0, { translate: '0px 0px' }], [hit1 - 120, { translate: '0px 0px', easing: 'ease-in' }], [hit1, { translate: `${px(dxR)}px 0px` }], [hit1 + 280, { translate: '0px 0px' }],
-          [F + 3300, { translate: '0px 0px' }], [F + 3420, { translate: `${px(-dxR * 0.4)}px 0px`, easing: 'ease-in' }], [hit2, { translate: `${px(dxR * 1.4)}px 0px` }], [hit2 + 500, { translate: `${px(dxR * 1.4)}px 0px`, easing: 'ease-in-out' }], [hit2 + 900, { translate: '0px 0px' }]]),
-          { duration: E, easing: 'linear', fill: 'none' }));
-        const gdx = gxL - gwL * 0.55, gdy = gyL - 7 * uL, guard = around(svgEl('path', { d: `M${px(gdx)} ${px(gdy - 6 * uL)} Q${px(gdx + 3 * uL)} ${px(gdy)} ${px(gdx)} ${px(gdy + 6 * uL)}`, fill: 'none', stroke: MG_MINT_LT, 'stroke-width': px(1.2 * uL), 'stroke-linecap': 'round' }, fg), gdx, gdy);
+        // the robot breaks into pixels and its sprite steps out to the left, then the sprite steps back and the robot
+        // builds back up before the save; the sprite blocks the lunge, punches, charges and steps in for the K.O.
+        const pr = pin(svgEl('g', {}, fg)), dxR = 7 * uL, swap = [F + 300, F + 700];
+        if (robot && robot.animate) keep(robot.animate(mgKF(E, [[0, { opacity: 1 }], [swap[0], { opacity: 1, easing: 'steps(4, end)' }], [swap[1], { opacity: 0 }], [back, { opacity: 0, easing: 'steps(4, end)' }], [back + 400, { opacity: 1 }]]), { duration: E, easing: 'linear', fill: 'none' }));
+        mgFrames(pr, mgRobotSprite, uL, MG_ROBOT_PIX, MG_PAX).play(tl, mgSeq(swap[0], back + 400, [[F + 1950, F + 2350, 'block'], [hit1 - 250, hit1 - 100, 'windup'], [hit1 - 100, hit1 + 260, 'punch'], [F + 3100, F + 3650, 'special'], [F + 3650, hit2 + 420, 'punch'], [hit2 + 700, back + 400, 'win']]));
+        tl(pr, [[0, { transform: TF(rcx, gyL), opacity: 0 }], [swap[0], { transform: TF(rcx, gyL), opacity: 0, easing: 'steps(4, end)' }], [swap[1], { transform: TF(rcx, gyL), opacity: 1, easing: 'ease-in-out' }], [F + 1100, { transform: TF(prx, gyL), opacity: 1 }],
+          [hit1 - 120, { transform: TF(prx, gyL), opacity: 1, easing: 'ease-in' }], [hit1, { transform: TF(prx + dxR, gyL), opacity: 1 }], [hit1 + 280, { transform: TF(prx, gyL), opacity: 1 }],
+          [F + 3300, { transform: TF(prx, gyL), opacity: 1 }], [F + 3420, { transform: TF(prx - dxR * 0.4, gyL), opacity: 1, easing: 'ease-in' }], [hit2, { transform: TF(prx + dxR * 1.4, gyL), opacity: 1 }], [hit2 + 500, { transform: TF(prx + dxR * 1.4, gyL), opacity: 1, easing: 'ease-in-out' }],
+          [back - 500, { transform: TF(rcx, gyL), opacity: 1 }], [back, { transform: TF(rcx, gyL), opacity: 1, easing: 'steps(4, end)' }], [back + 400, { transform: TF(rcx, gyL), opacity: 0 }]]);
+        const gdx = prx + 14 * uL, gdy = gyL - 30 * uL, guard = around(svgEl('path', { d: `M${px(gdx)} ${px(gdy - 14 * uL)} Q${px(gdx + 6 * uL)} ${px(gdy)} ${px(gdx)} ${px(gdy + 14 * uL)}`, fill: 'none', stroke: MG_MINT_LT, 'stroke-width': px(2.4 * uL), 'stroke-linecap': 'round' }, fg), gdx, gdy);
         tl(guard, [[0, { opacity: 0, transform: 'scale(0.6)' }], [F + 1980, { opacity: 0, transform: 'scale(0.6)', easing: 'ease-out' }], [F + 2050, { opacity: 1, transform: 'scale(1.15)' }], [F + 2200, { opacity: 1, transform: 'scale(1)' }], [F + 2350, { opacity: 0, transform: 'scale(1)' }]]);
-        const ring = around(svgEl('circle', { cx: px(rcx), cy: px(rcy), r: px(Math.min(hb.w, hb.h) * 0.3), fill: 'none', stroke: MG_MINT, 'stroke-width': px(3 * s) }, fg), rcx, rcy);
+        const rgx = prx - dxR * 0.4, rgy = gyL - 24 * uL, ring = around(svgEl('circle', { cx: px(rgx), cy: px(rgy), r: px(26 * uL), fill: 'none', stroke: MG_MINT, 'stroke-width': px(3 * s) }, fg), rgx, rgy);
         tl(ring, [[0, { transform: 'scale(0.2)', opacity: 0 }], [F + 3150, { transform: 'scale(0.2)', opacity: 0, easing: 'ease-out' }], [F + 3200, { transform: 'scale(0.3)', opacity: 1 }], [F + 3600, { transform: 'scale(1.2)', opacity: 0 }]]);
+        mgSparks(fg, rcx, gyL - 23 * uL, 26 * uL, swap[0], keep, rnd, [MG_MINT_LT, '#ffffff', '#2f56c8', '#d8343a'], 14, 2.4 * s);
+        mgSparks(fg, rcx, gyL - 23 * uL, 26 * uL, back, keep, rnd, [MG_MINT_LT, '#ffffff', '#2f56c8', '#d8343a'], 14, 2.4 * s);
         mgSparks(fg, gdx, gdy, 22 * s, F + 2050, keep, rnd, [MG_MINT_LT, '#ffffff'], 8, 2 * s);
-        mgSparks(fg, gdx + uL, gyL - 9 * uL, 34 * s, hit1, keep, rnd, ['#ffffff', '#ffe14a', '#ff9a3a'], 12, 2.6 * s);
-        mgSparks(fg, gxL, gyL - 7 * uL, gwL * 1.1, hit2, keep, rnd, ['#ff2bd6', '#29ff7a', '#2b6bff', '#ffffff'], 20, 3.4 * s);
+        mgSparks(fg, gxL - 8 * uL, gyL - 30 * uL, 34 * s, hit1, keep, rnd, ['#ffffff', '#ffe14a', '#ff9a3a'], 12, 2.6 * s);
+        mgSparks(fg, gxL, gyL - 24 * uL, 20 * uL, hit2, keep, rnd, ['#ff2bd6', '#29ff7a', '#2b6bff', '#ffffff'], 20, 3.4 * s);
         // the words over the whole screen
         const bfs = clamp(40 * fsc, 28, 76), banner = pin(svgEl('g', {}, top));
         mgText(banner, 0, 0, bfs, 'FINAL ROUND', '#ffffff', { stroke: MG_IND_DK, 'stroke-width': px(bfs * 0.12), 'paint-order': 'stroke', 'letter-spacing': px(3 * fsc) });
