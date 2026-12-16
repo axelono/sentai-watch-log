@@ -1717,8 +1717,8 @@
       {
         const F = L.final, mx = vw / 2, my = vh * 0.42, fsc = clamp(Math.min(vw, vh) / 480, 0.75, 1.8);
         // the robot turns into its own sprite for the round, on the left of the window, and the glitch fighter
-        // comes in on the right; both stand as tall as six tenths of the window
-        const uL = clamp(hb.h * 0.6 / 46, 2, 14), gyL = hb.y1 - hb.h * 0.05, prx = hb.x0 + hb.w * 0.3, gxL = hb.x0 + hb.w * 0.74, offX = vw + 20 * uL;
+        // comes in on the right; both stand about half as tall as the window and fit inside it side by side
+        const uL = clamp(Math.min(hb.h * 0.52 / 46, hb.w / 72), 2, 14), gyL = hb.y1 - hb.h * 0.05, prx = hb.x0 + hb.w * 0.28, gxL = hb.x0 + hb.w * 0.7, offX = vw + 20 * uL;
         const hit1 = F + 2700, hit2 = F + 3800, back = L.move - 700;
         const big = pin(svgEl('g', {}, fg)), bigIn = svgEl('g', {}, big), gAxL = MG_PW - 1 - MG_PAX, bigEv = [[F + 1900, F + 2300, 'punch'], [hit1, hit1 + 300, 'hit'], [hit2, E, 'hit']];
         mgFrames(bigIn, n => mgGlitchFighter(n, mgSeed(n)), uL, MG_GLITCH_PIX, gAxL).play(tl, mgSeq(F + 200, back, bigEv));
