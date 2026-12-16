@@ -1163,8 +1163,8 @@
         monitors.push({ scr: mon.scr, f: vF[k], f2: vF[k + 1] != null ? vF[k + 1] : 2 });
       });
 
-      // the browser window and its level: sky, pixel clouds, brick ground with two gaps, five spinning coins, the
-      // score and the coin count; it opens a little before the part gets there
+      // the browser window and its level: sky, pixel clouds and brick ground with two gaps, where the boss fight
+      // plays; it opens a little before the part gets there
       const Bw = plan.br, vp = plan.vp, bwin = mgWin(pageG, pdefs, Bw.x0, Bw.y0, Bw.w, Bw.h, 'MEGA Explorer', s), bg = bwin.g;
       const ub = mgBevel(bg, Bw.x0 + 8 * s, Bw.y0 + 3 * s + plan.tb + 4 * s, Bw.w - 16 * s, plan.url - 4 * s, { in: true, fill: '#ffffff', b: 1.2 * s });
       mgText(ub, Bw.x0 + 14 * s, Bw.y0 + 3 * s + plan.tb + 2 * s + plan.url / 2, 9 * s, 'mega://arcade/level-1', '#1a1a8a', { 'text-anchor': 'start', 'font-weight': 400 });
