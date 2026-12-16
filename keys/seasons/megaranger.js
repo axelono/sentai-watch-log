@@ -15,8 +15,7 @@
 // and PERFECT, and it drops into the HANGAR window as the download reaches 100%.
 // Landing: the core casing renders in, wireframe, flat polygons, then texture; the cursor clicks Save and a floppy
 // spins and writes, GAME SAVED; a high score table fills in, the team entering initials as the scores count up, the
-// perfect bonus from the flight included; the cursor goes idle and the pipes screensaver grows round the robot over the whole
-// page; the screen powers off to a bright dot and the hangar comes back.
+// perfect bonus from the flight included; the screen powers off to a bright dot and the hangar comes back.
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
   'use strict';
@@ -1348,17 +1347,11 @@
   // Megaranger landing: the core casing renders in on the robot, a mint wireframe, then flat polygons that fill in,
   // then a scan line passes down it and the textured part shows; the cursor clicks Save on the HANGAR window and a big
   // pixel floppy spins, writes and says GAME SAVED; an arcade high score table fills in, each member entering their
-  // initials as their score counts up, red's taking the perfect bonus from the flight; the cursor goes idle and the pipes
-  // screensaver grows over the whole page round the robot; the screen powers off to a bright dot and the hangar is back.
+  // initials as their score counts up, red's taking the perfect bonus from the flight; the screen powers off to a bright dot and the hangar is back.
   const MGL = { wire: 0, wireMs: 900, mesh: 800, meshMs: 1300, scan: 2300, scanMs: 900, glint: 3300, move: 3700, click: 4400, floppy: 4600,
     spinMs: 1100, write: 5700, writeMs: 1300, saved: 7000, savedOut: 8200, board: 8500, rowGap: 650, rowMs: 900, bonus: 12100,
-    idle: 13400, pipes: 13700, pipeMs: 3400, pipeGap: 380, off: 19000, art: 19300, black: 19600, blackMs: 700, end: 20400 };
+    idle: 13400, off: 14200, art: 14500, black: 14800, blackMs: 700, end: 15600 };
   const MG_SCORES = [48200, 41700, 39900, 36400, 33100];   // red, black, blue, yellow, pink
-  // colour a mixed toward colour b by u (both #rrggbb)
-  function mix(a, b, u) {
-    const ca = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), cb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
-    return '#' + ca.map((v, i) => Math.round(v + (cb[i] - v) * u).toString(16).padStart(2, '0')).join('');
-  }
 
   function mgLanding({ robot, part: flown }) {
     const L = MGL, E = L.end, anims = [], keep = a => { anims.push(a); return a; };
@@ -1517,41 +1510,6 @@
         });
       });
 
-      // 17. the cursor goes idle and the pipes screensaver takes over: the desktop goes dark and pipes in the team's
-      //     colours and mint grow over the whole page, turning at ball joints, round the robot (which stands in front)
-      const ss = svgEl('g', {}, pg.back);
-      svgEl('path', { d: mgRect(-pg.m, -pg.m, vw + 2 * pg.m, vh + 2 * pg.m), fill: '#020210' }, ss);
-      tl(ss.firstChild, [[0, { opacity: 0 }], [L.idle, { opacity: 0 }], [L.idle + 500, { opacity: 0.94 }]]);
-      const gsz = clamp(Math.min(vw, vh) / 8, 34, 96), pwid = gsz * 0.34, colsP = Math.max(3, Math.floor(vw / gsz)), rowsP = Math.max(3, Math.floor(vh / gsz));
-      const ox = (vw - (colsP - 1) * gsz) / 2, oy = (vh - (rowsP - 1) * gsz) / 2;
-      [MG_TEAM[0], MG_MINT, MG_TEAM[2], MG_TEAM[3], '#5a5e78', MG_TEAM[4]].forEach((col, k) => {
-        let c = Math.floor(rnd() * colsP), r = Math.floor(rnd() * rowsP), d = Math.floor(rnd() * 4);
-        const pts = [[c, r]];
-        for (let n = 0; n < 16; n++) {
-          if (n) d = (d + (rnd() < 0.5 ? 1 : 3)) % 4;
-          const [dc, dr] = [[1, 0], [0, 1], [-1, 0], [0, -1]][d];
-          let len = 1 + Math.floor(rnd() * 3);
-          while (len > 0 && (c + dc * len < 0 || c + dc * len >= colsP || r + dr * len < 0 || r + dr * len >= rowsP)) len--;
-          if (!len) { d = (d + 2) % 4; continue; }
-          c += dc * len; r += dr * len; pts.push([c, r]);
-        }
-        const P = pts.map(([a, b]) => [ox + a * gsz, oy + b * gsz]), dd = mgLine(P), t0 = L.pipes + k * L.pipeGap;
-        const lt = mix(col, '#ffffff', 0.55), dk = mix(col, '#000000', 0.5);
-        const pg2 = svgEl('g', {}, ss);
-        [[dk, pwid, 0], [col, pwid * 0.7, 0], [lt, pwid * 0.2, -pwid * 0.16]].forEach(([c2, w, off]) => {
-          const p = svgEl('path', { d: dd, fill: 'none', stroke: c2, 'stroke-width': px(w), 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1', transform: off ? `translate(${px(off)} ${px(off)})` : '' }, pg2);
-          tl(p, [[0, { strokeDashoffset: 1 }], [t0, { strokeDashoffset: 1 }], [t0 + L.pipeMs, { strokeDashoffset: 0 }]]);
-        });
-        let tot = 0;
-        const segL = P.slice(1).map((p, n) => { const l = Math.hypot(p[0] - P[n][0], p[1] - P[n][1]); tot += l; return tot; });
-        P.slice(1, -1).forEach((p, n) => {
-          const j = around(svgEl('g', {}, pg2), p[0], p[1]), tj = t0 + segL[n] / (tot || 1) * L.pipeMs;
-          svgEl('circle', { cx: px(p[0]), cy: px(p[1]), r: px(pwid * 0.62), fill: col, stroke: dk, 'stroke-width': px(pwid * 0.14) }, j);
-          svgEl('circle', { cx: px(p[0] - pwid * 0.2), cy: px(p[1] - pwid * 0.2), r: px(pwid * 0.18), fill: lt }, j);
-          tl(j, [[0, { transform: 'scale(0)' }], [tj, { transform: 'scale(0)' }], [tj + 120, { transform: 'scale(1.2)' }], [tj + 200, { transform: 'scale(1)' }]]);
-        });
-      });
-
       // 18. the screen powers off: black, the picture squeezes to a bright line and then to a dot, which fades; the
       //     desktop goes and the hangar comes back into the bay as the black lifts
       const off = svgEl('g', {}, top);
@@ -1584,6 +1542,6 @@
 
   // click: boot, the desktop, the robot rendering in, the dial-up, the glitch blocks, the Setup wizard and the team's
   // pop-ups; flight: the download, the network drawing the pixel cursor and the side-scroller; landing: render in, save
-  // the game, the high scores, the pipes screensaver and the screen powering off
+  // the game, the high scores and the screen powering off
   themes.megaranger = { charge: mgClick, flight: { duration: MG_FLY.duration, cue: mgCue, route: mgRoute, easing: 'linear', wake: false, trail: mgTrail, land: mgLanding } };
 })(typeof window !== 'undefined' ? window : globalThis);
