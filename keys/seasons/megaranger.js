@@ -681,7 +681,7 @@
         blocks.forEach((b, k) => {
           const g = pin(svgEl('g', {}, fx)), cs = 7 * s, cols = ['#ff2bd6', '#29ff7a', '#101018', '#ffffff', '#2b6bff'];
           for (let a = 0; a < 4; a++) for (let c = 0; c < 4; c++) if (rnd() < 0.78) svgEl('path', { d: mgRect((a - 2) * cs, (c - 2) * cs, cs, cs), fill: cols[Math.floor(rnd() * cols.length)] }, g);
-          const fr = [[0, { transform: TF(b.from[0], b.from[1]), opacity: 0 }], [b.t0, { transform: TF(b.from[0], b.from[1]), opacity: 1, easing: 'steps(6, end)' }], [b.t0 + 500, { transform: TF(b.p[0], b.p[1]), opacity: 1 }]];
+          const fr = [[0, { transform: TF(b.from[0], b.from[1]), opacity: 0 }], [b.t0 - 1, { transform: TF(b.from[0], b.from[1]), opacity: 0 }], [b.t0, { transform: TF(b.from[0], b.from[1]), opacity: 1, easing: 'steps(6, end)' }], [b.t0 + 500, { transform: TF(b.p[0], b.p[1]), opacity: 1 }]];
           for (let t = b.t0 + 560; t < b.td - 60; t += 110) fr.push([t, { transform: TF(b.p[0] + (rnd() - 0.5) * 6 * s, b.p[1] + (rnd() - 0.5) * 6 * s), opacity: 1, easing: STEP }]);
           fr.push([b.td, { transform: TF(b.p[0], b.p[1]), opacity: 1, easing: 'ease-in-out' }], [b.td + C.dragMs, { transform: TF(trash.x, trash.y - 14 * s), opacity: 1, easing: 'ease-in' }], [b.td + C.dragMs + 160, { transform: TF(trash.x, trash.y, 0.1), opacity: 0 }]);
           tl(g, fr);
