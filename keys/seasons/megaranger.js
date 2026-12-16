@@ -11,10 +11,11 @@
 // Flight: a download dialog fills across the whole flight; the cursor drags the part through a network of glowing
 // cables between pixel monitors set at the corners of a giant cursor arrow, the part riding as a data packet and
 // leaving square pixels that fill in the arrow as pixel art; then a browser window opens on an 8-bit side-scroller
-// where the part hops the gaps and grabs the coins, and it drops into the HANGAR window as the download reaches 100%.
+// where the part hops the gaps and strikes a glitch boss at the top of each hop, the health bars draining to a K.O.
+// and PERFECT, and it drops into the HANGAR window as the download reaches 100%.
 // Landing: the core casing renders in, wireframe, flat polygons, then texture; the cursor clicks Save and a floppy
 // spins and writes, GAME SAVED; a high score table fills in, the team entering initials as the scores count up, the
-// coins from the flight included; the cursor goes idle and the pipes screensaver grows round the robot over the whole
+// perfect bonus from the flight included; the cursor goes idle and the pipes screensaver grows round the robot over the whole
 // page; the screen powers off to a bright dot and the hangar comes back.
 // Registers its theme in SentaiKeyTurnKit.themes; keys/key-turn.js plays it (see docs/DESIGN.md, "Part install").
 (function (root) {
@@ -404,7 +405,7 @@
   const MGC = { crt: 0, boot: 500, bootMs: 2700, desk: 3200, deskMs: 700, digit: 3700, digitMs: 2400, hop: 6300, hopMs: 600, net: 7300, dbl: 7800,
     dial: 8200, dialMs: 2300, connect: 10500, glitch: 10900, drag: [11800, 12650, 13500, 14350], dragMs: 520, setup: 15200, setupDbl: 15700,
     wiz: 16000, next: 16900, team: 17300, teamGap: 430, finish: 19700, wizOut: 19950, pop: 20300, popGap: 230, popMs: 1100, min: 21900, minGap: 150,
-    vs: 22900, vsOut: 25100, round: 25400, fight: 26300, park: 27000, clear: 27400, clearMs: 700 };
+    vs: 22900, vsOut: 25100, round: 25400, fight: 26300, special: 27300, specialGap: 220, park: 29000, clear: 29400, clearMs: 700 };
   // the click's canvas layer, over everything: sparks and pixel shards at each hit, and the CRT's scanlines with a
   // slow rolling band. Its clock is a Web Animation on the canvas, so it keeps pace with the rest of the click
   // (the preview's speed setting slows it too). Drawn from the time alone, so a hiccup skips frames, never effects.
@@ -839,12 +840,13 @@
         svgEl('path', { d: `M${px(vw + pg.m)} ${px(vh * 0.84)} H${px(mid - slant)}`, stroke: '#ff2bd6', 'stroke-width': px(3 * sc) }, rp);
         // the team: five portraits in a row, red in the middle and a step forward
         const hw = Math.min((mid - 24 * sc) / 5.6, 62 * sc), lcx = mid * 0.5, hy = vh * 0.47;
+        const labY = hy + Math.max(hw * 1.05, Math.min((vw - mid) * 0.32, vh * 0.17) + 14 * sc);
         for (let j = 0; j < 5; j++) {
           const i = MG_ROW[j], fwd = j === 2 ? 1.18 : 1, w = hw * fwd, x = lcx + (j - 2) * hw * 1.08 - w / 2, y = hy - w / 2 - (j === 2 ? 6 * sc : 0);
           svgEl('path', { d: mgRect(x, y, w, w), fill: MG_TEAM[i], stroke: MG_LIGHT[i], 'stroke-width': px(1.6 * sc) }, lp);
           helmet(lp, x, y, w, MG_LIGHT[i], MG_INK);
         }
-        mgText(lp, lcx, hy + hw * 1.05, clamp(16 * sc, 12, 26), 'MEGARANGER', MG_MINT_LT, { stroke: MG_IND_DK, 'stroke-width': px(3 * sc), 'paint-order': 'stroke', 'letter-spacing': px(2 * sc) });
+        mgText(lp, lcx, labY, clamp(16 * sc, 12, 26), 'MEGARANGER', MG_MINT_LT, { stroke: MG_IND_DK, 'stroke-width': px(3 * sc), 'paint-order': 'stroke', 'letter-spacing': px(2 * sc) });
         // the digital empire: a face of corrupt pixels with two red eyes
         const rcx = mid + (vw - mid) * 0.5, fr0 = Math.min((vw - mid) * 0.32, vh * 0.17), pxs = fr0 / 5, gcols = ['#ff2bd6', '#29ff7a', '#2b6bff', '#ffffff', '#5a0f4a'];
         for (let a = -5; a < 5; a++) for (let c = -6; c < 5; c++) {
@@ -853,7 +855,7 @@
           svgEl('path', { d: mgRect(rcx + a * pxs, hy + c * pxs, pxs - 1, pxs - 1), fill: gcols[Math.floor(rnd() * gcols.length)] }, rp);
         }
         [-1, 1].forEach(e => svgEl('path', { d: mgRect(rcx + e * pxs * 2.2 - pxs, hy - pxs * 1.6, pxs * 2, pxs * 1.2), fill: '#ff1a1a', stroke: '#000000', 'stroke-width': px(1.4 * sc) }, rp));
-        mgText(rp, rcx, hy + hw * 1.05, clamp(16 * sc, 12, 26), 'DIGITAL EMPIRE', '#ff9ae6', { stroke: '#14030f', 'stroke-width': px(3 * sc), 'paint-order': 'stroke', 'letter-spacing': px(2 * sc) });
+        mgText(rp, rcx, labY, clamp(16 * sc, 12, 26), 'DIGITAL EMPIRE', '#ff9ae6', { stroke: '#14030f', 'stroke-width': px(3 * sc), 'paint-order': 'stroke', 'letter-spacing': px(2 * sc) });
         const off = vw * 0.75 + pg.m;
         tl(lp, [[0, { transform: TF(-off, 0) }], [C.vs, { transform: TF(-off, 0), easing: 'cubic-bezier(.2,.9,.3,1.15)' }], [vsIn, { transform: TF(0, 0) }], [C.vsOut, { transform: TF(0, 0), easing: 'ease-in' }], [C.vsOut + 300, { transform: TF(-off, 0) }]]);
         tl(rp, [[0, { transform: TF(off, 0) }], [C.vs, { transform: TF(off, 0), easing: 'cubic-bezier(.2,.9,.3,1.15)' }], [vsIn, { transform: TF(0, 0) }], [C.vsOut, { transform: TF(0, 0), easing: 'ease-in' }], [C.vsOut + 300, { transform: TF(off, 0) }]]);
@@ -867,6 +869,34 @@
         mgText(fiT, 0, 0, ffs, 'FIGHT!', '#ff3a2a', { stroke: '#ffe14a', 'stroke-width': px(ffs * 0.08), 'paint-order': 'stroke', 'font-style': 'italic' });
         tl(fiT, [[0, { transform: TF(mid, vh / 2, 2.8), opacity: 0 }], [C.fight, { transform: TF(mid, vh / 2, 2.8), opacity: 0, easing: 'ease-in' }], [C.fight + 140, { transform: TF(mid, vh / 2, 1), opacity: 1 }], [C.fight + 260, { transform: TF(mid, vh / 2, 1.1), opacity: 1 }], [C.fight + 380, { transform: TF(mid, vh / 2, 1), opacity: 1 }], [C.fight + 600, { transform: TF(mid, vh / 2, 1), opacity: 1 }], [C.fight + 900, { transform: TF(mid, vh / 2, 1.5), opacity: 0 }]]);
 
+        // 8b-ii. the combo counter: each glitch the Trash gulps adds a hit, over the Trash, building to a 4 HIT COMBO
+        blocks.forEach((b, k) => {
+          const t = b.td + C.dragMs + 120, last = k === blocks.length - 1, cfs = clamp((last ? 20 : 16) * sc, 13, 34);
+          const cx = clamp(trash.x, 70 * sc, vw - 70 * sc), cy = clamp(trash.y - 70 * s, 40 * sc, vh), cg = pin(svgEl('g', {}, fx));
+          mgText(cg, 0, 0, cfs, last ? `${k + 1} HIT COMBO!` : `${k + 1} HIT${k ? 'S' : ''}`, last ? '#ffe14a' : '#ffffff', { stroke: '#a01010', 'stroke-width': px(cfs * 0.16), 'paint-order': 'stroke', 'font-style': 'italic' });
+          const tEnd = last ? t + 1300 : blocks[k + 1].td + C.dragMs + 120;
+          tl(cg, [[0, { transform: TF(cx, cy, 0.4), opacity: 0 }], [t, { transform: TF(cx, cy, 0.4), opacity: 0, easing: 'ease-out' }], [t + 110, { transform: TF(cx, cy, 1.3), opacity: 1 }], [t + 220, { transform: TF(cx, cy, 1), opacity: 1 }], [tEnd - 1, { transform: TF(cx, cy, 1), opacity: 1, easing: STEP }], [tEnd, { transform: TF(cx, cy, 1), opacity: 0 }]]);
+        });
+
+        // 8b-iii. the special move: the joystick motion and the button show by the key one by one, the button
+        //     flashes, SPECIAL! slams in, and the part fires out of the key as the flight starts
+        const smx = clamp(kx, 90 * sc, vw - 90 * sc), smy = clamp(ky - 120 * sc, 60 * sc, vh - 60 * sc), sq = clamp(26 * sc, 20, 44), sgap = sq * 1.25;
+        const arrowD = ang => { const r = sq * 0.3; const pts = [[-r, -r * 0.35], [r * 0.2, -r * 0.35], [r * 0.2, -r * 0.8], [r, 0], [r * 0.2, r * 0.8], [r * 0.2, r * 0.35], [-r, r * 0.35]]; const c = Math.cos(ang), n = Math.sin(ang); return mgPoly(pts.map(([x, y]) => [x * c - y * n, x * n + y * c])); };
+        [Math.PI / 2, Math.PI / 4, 0, null].forEach((ang, k) => {
+          const t = C.special + k * C.specialGap, x = smx + (k - 1.5) * sgap, ig = pin(svgEl('g', {}, fx));
+          if (ang == null) {
+            svgEl('circle', { cx: 0, cy: 0, r: sq * 0.48, fill: '#e23a3a', stroke: '#ffffff', 'stroke-width': px(2 * sc) }, ig);
+            mgText(ig, 0, 0, sq * 0.5, 'P', '#ffffff');
+          } else {
+            svgEl('path', { d: mgRect(-sq / 2, -sq / 2, sq, sq), fill: '#12132a', stroke: MG_MINT, 'stroke-width': px(1.6 * sc) }, ig);
+            svgEl('path', { d: arrowD(ang), fill: '#ffffff' }, ig);
+          }
+          tl(ig, [[0, { transform: TF(x, smy, 0.3), opacity: 0 }], [t, { transform: TF(x, smy, 0.3), opacity: 0, easing: 'ease-out' }], [t + 120, { transform: TF(x, smy, 1.2), opacity: 1 }], [t + 200, { transform: TF(x, smy, 1), opacity: 1 }], [C.special + 1500, { transform: TF(x, smy, 1), opacity: 1 }], [C.special + 1800, { transform: TF(x, smy - 10 * sc, 1), opacity: 0 }]]);
+        });
+        const spT = C.special + 3 * C.specialGap + 160, sfs = clamp(30 * sc, 22, 56), spg = pin(svgEl('g', {}, fx));
+        mgText(spg, 0, 0, sfs, 'SPECIAL!', '#ffe14a', { stroke: '#a01010', 'stroke-width': px(sfs * 0.12), 'paint-order': 'stroke', 'font-style': 'italic' });
+        tl(spg, [[0, { transform: TF(smx, smy - sq * 1.3, 2.2), opacity: 0 }], [spT, { transform: TF(smx, smy - sq * 1.3, 2.2), opacity: 0, easing: 'ease-in' }], [spT + 140, { transform: TF(smx, smy - sq * 1.3, 1), opacity: 1 }], [C.special + 1500, { transform: TF(smx, smy - sq * 1.3, 1), opacity: 1 }], [C.special + 1800, { transform: TF(smx, smy - sq * 1.5, 1), opacity: 0 }]]);
+
         // 8c. canvas: every hit throws sparks and shakes the screen; the glitch blocks shed pixel shards when the
         //     cursor grabs them and when the Trash gulps them; the CRT's scanlines and rolling band sit over all of it
         const hits = [];
@@ -877,6 +907,7 @@
         MG_LOCK.forEach(j => { const [x, y, t] = slots[j]; hits.push({ t, x, y, shards: 0, sparks: 12, shake: 3, col: MG_LIGHT[MG_ROW[j]] }); });
         hits.push({ t: vsIn, x: mid, y: vh / 2, shards: 0, sparks: 18, shake: 9 }, { t: vsIn + 260, x: mid, y: vh / 2, shards: 0, sparks: 26, shake: 12 });
         hits.push({ t: C.fight + 140, x: mid, y: vh / 2, shards: 0, sparks: 30, shake: 14 });
+        hits.push({ t: spT, x: smx + 1.5 * sgap, y: smy, shards: 0, sparks: 22, shake: 8, col: '#e23a3a' }, { t: spT + 60, x: kx, y: ky, shards: 0, sparks: 16, shake: 0, col: MG_MINT_LT });
         hits.sort((a, b) => a.t - b.t);
         const shk = [[0, { translate: '0px 0px' }]];
         hits.forEach(h => { if (!h.shake) return; const d = h.shake * Math.min(1.4, sc); shk.push([h.t, { translate: '0px 0px' }], [h.t + 40, { translate: `${px(d)}px ${px(-d * 0.6)}px` }], [h.t + 85, { translate: `${px(-d * 0.8)}px ${px(d * 0.5)}px` }], [h.t + 130, { translate: `${px(d * 0.4)}px 0px` }], [h.t + 180, { translate: '0px 0px' }]); });
@@ -915,8 +946,8 @@
   // across the whole flight. The cursor drags the part out of the key and into a network: glowing cables between
   // pixel monitors set at the corners of a giant cursor arrow; the part rides them as a data packet, bits spinning
   // round it, and leaves square pixels behind that fill in the arrow as pixel art. Then a browser window opens on an
-  // 8-bit side-scroller: the part runs along the ground, hops the two gaps and grabs the five coins, each feeding the
-  // score, and leaves the level for the HANGAR window as the download reaches 100%.
+  // 8-bit side-scroller with a fighting game's health bars and round timer: the part runs along the ground, hops the
+  // two gaps and strikes the glitch boss at the top of each of five hops, to a K.O. and PERFECT, and leaves the level for the HANGAR window as the download reaches 100%.
   const MG_FLY = { duration: 15000 };
   const MG_COINS = [[0.15, 0.055, 0.3], [0.34, 0.085, 0.5], [0.5, 0.055, 0.3], [0.69, 0.085, 0.5], [0.86, 0.055, 0.3]];   // run fraction, half width, height
   const MG_GAPS = [[0.3, 0.38], [0.65, 0.73]];
@@ -1087,7 +1118,7 @@
       });
     }
     const ms = f => f * duration;
-    let barFill = null, pct = null, title2 = null, cells = [], inner = [], monitors = [], coins = [], scoreTx = null, coinTx = null, clearTx = null, score = 0;
+    let barFill = null, pct = null, title2 = null, cells = [], inner = [], monitors = [], hits = [], fight = null;
     if (ok) {
       // the download dialog: it opens as the part leaves the key and fills across the whole flight
       const D = plan.dlg, dwin = mgWin(pageG, pdefs, D.x0, D.y0, D.w, D.h, 'Downloading...', s), db = dwin.body;
@@ -1156,21 +1187,53 @@
         for (let y = gy; y < vp.y1; y += cell * 1.4) svgEl('path', { d: mgRect(x + ((Math.round((y - gy) / (cell * 1.4)) % 2) * bw / 2) - bw / 2, y, bw - 1, cell * 1.4 - 1), fill: y === gy ? '#3fbf4a' : '#c0622a', stroke: y === gy ? '#1e7a2a' : '#6a2a10', 'stroke-width': 0.8 }, gb);
       }
       MG_GAPS.forEach(([a, b]) => { const x0 = Math.min(plan.X(a), plan.X(b)), x1 = Math.max(plan.X(a), plan.X(b)); svgEl('path', { d: mgRect(x0, gy, x1 - x0, vp.y1 - gy), fill: '#0a0a24' }, lv); });
-      plan.coins.forEach(c => {
-        const g = pin(svgEl('g', {}, lv)), sp = svgEl('g', {}, g);
-        svgEl('path', { d: mgDot(0, 0, 6.5 * s), fill: '#ffd23a', stroke: '#9a6a06', 'stroke-width': 1.2 }, sp);
-        svgEl('path', { d: mgRect(-1.4 * s, -3.6 * s, 2.8 * s, 7.2 * s), fill: '#fff3b0' }, sp);
-        g.style.transform = TF(c.x, c.y - 2 * s);
-        sp.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0.15)' }, { transform: 'scaleX(1)' }], { duration: 700, iterations: Math.ceil(duration / 700) + 4, easing: 'linear' });
-        coins.push(Object.assign({ g, done: false }, c));
-      });
-      scoreTx = mgText(lv, vp.x0 + 6 * s, vp.y0 + 9 * s, 9 * s, 'SCORE 000000', '#ffffff', { 'text-anchor': 'start', stroke: '#000000', 'stroke-width': px(2 * s), 'paint-order': 'stroke' });
-      coinTx = mgText(lv, vp.x1 - 6 * s, vp.y0 + 9 * s, 9 * s, 'COINS x0', '#ffe58a', { 'text-anchor': 'end', stroke: '#000000', 'stroke-width': px(2 * s), 'paint-order': 'stroke' });
-      clearTx = pin(mgText(lv, 0, 0, 14 * s, 'STAGE CLEAR!', '#ffffff', { stroke: '#e23a3a', 'stroke-width': px(3 * s), 'paint-order': 'stroke', opacity: 0 }));
-      clearTx.style.transform = TF((vp.x0 + vp.x1) / 2, vp.y0 + vp.h * 0.36);
+      // the boss fight: a glitch boss of corrupt pixels comes in from the edge of the level and waits over each of the
+      // part's hops; the part strikes it from below at the top of each one. Across the top of the game, the health
+      // bars (the team's full, the glitch's draining with each hit) and the round timer
+      const bossW = clamp(vp.h * 0.26, 18 * s, 44 * s), bp = bossW / 7, gcols = ['#ff2bd6', '#29ff7a', '#2b6bff', '#ffffff', '#5a0f4a', '#101018'];
+      const boss = pin(svgEl('g', {}, lv)), bIn = svgEl('g', {}, boss);
+      for (let a = 0; a < 7; a++) for (let c = 0; c < 7; c++) {
+        const ux = (a - 3) / 3.5, uy = (c - 3) / 3.5;
+        if (ux * ux + uy * uy > 1.05 || rnd() < 0.1) continue;
+        svgEl('path', { d: mgRect((a - 3.5) * bp, (c - 3.5) * bp, bp - 0.6, bp - 0.6), fill: gcols[Math.floor(rnd() * gcols.length)] }, bIn);
+      }
+      [-1, 1].forEach(e => svgEl('path', { d: mgRect(e * bp * 1.4 - bp * 0.9, -bp * 1.3, bp * 1.8, bp * 1.1), fill: '#ff1a1a', stroke: '#000000', 'stroke-width': 0.8 }, bIn));
+      const bFlash = svgEl('path', { d: mgDot(0, 0, bossW * 0.55), fill: '#ffffff', opacity: 0 }, bIn);
+      bIn.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${px(-3 * s)}px)` }, { transform: 'translateY(0px)' }], { duration: 900, iterations: Math.ceil(duration / 900) + 4 });
+      const hudY = vp.y0 + 4 * s, hh = Math.max(4, 6 * s), mid = (vp.x0 + vp.x1) / 2, hg = 13 * s, bL = [vp.x0 + 5 * s, mid - hg], bR = [mid + hg, vp.x1 - 5 * s];
+      [bL, bR].forEach(([x0, x1]) => svgEl('path', { d: mgRect(x0 - 1, hudY - 1, x1 - x0 + 2, hh + 2), fill: '#2a0a0a', stroke: '#000000', 'stroke-width': 1 }, lv));
+      svgEl('path', { d: mgRect(bL[0], hudY, bL[1] - bL[0], hh), fill: '#ffd23a' }, lv);
+      const rTrail = around(svgEl('path', { d: mgRect(bR[0], hudY, bR[1] - bR[0], hh), fill: '#e23a3a' }, lv), bR[1], 0);
+      const rFill = around(svgEl('path', { d: mgRect(bR[0], hudY, bR[1] - bR[0], hh), fill: '#ffd23a' }, lv), bR[1], 0);
+      const lab = { stroke: '#000000', 'stroke-width': px(1.6 * s), 'paint-order': 'stroke' };
+      mgText(lv, bL[0], hudY + hh + 6 * s, 6.5 * s, 'MEGA', '#ffffff', Object.assign({ 'text-anchor': 'start' }, lab));
+      mgText(lv, bR[1], hudY + hh + 6 * s, 6.5 * s, 'GLITCH', '#ff9ae6', Object.assign({ 'text-anchor': 'end' }, lab));
+      const timer = mgText(lv, mid, hudY + hh / 2 + 1 * s, 10 * s, '99', '#ffffff', lab);
+      const combo = pin(svgEl('g', { opacity: 0 }, lv)), comboTx = mgText(combo, 0, 0, 11 * s, '1 HIT', '#ffffff', { stroke: '#a01010', 'stroke-width': px(2.4 * s), 'paint-order': 'stroke', 'font-style': 'italic' });
+      const cAt = [plan.dir > 0 ? vp.x0 + vp.w * 0.2 : vp.x1 - vp.w * 0.2, vp.y0 + vp.h * 0.4];
+      hits = plan.coins.map(c => ({ x: c.x, y: Math.max(c.y - 4 * s - bossW / 2, hudY + hh + 12 * s + bossW / 2), px: c.x, py: c.y, f: c.f, done: false }));
+      const ent = { x: plan.dir > 0 ? vp.x1 + bossW : vp.x0 - bossW, y: hits[0].y }, f0 = plan.run[0] - 0.06;
+      const bossAt = f => {
+        const H = hits, L = H.length - 1, lp = (a, b, u) => [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u];
+        if (f < H[0].f) return lp(ent, H[0], ease(clamp((f - f0) / (H[0].f - 0.015 - f0), 0, 1)));
+        for (let k = 0; k < L; k++) {
+          if (f >= H[k + 1].f) continue;
+          const u = (f - H[k].f) / (H[k + 1].f - H[k].f), kb = { x: H[k].x + plan.dir * bossW * 0.5, y: H[k].y - bossW * 0.35 };
+          return u < 0.25 ? lp(H[k], kb, ease(u / 0.25)) : lp(kb, H[k + 1], ease(clamp((u - 0.25) / 0.6, 0, 1)));
+        }
+        return [H[L].x, H[L].y];
+      };
+      // K.O. and PERFECT, over the whole screen
+      const VW = root.innerWidth || 400, VH = root.innerHeight || 700, ksc = clamp(Math.min(VW, VH) / 480, 0.75, 1.8);
+      const ko = pin(svgEl('g', { opacity: 0 }, pageG)), kfs = clamp(80 * ksc, 54, 150), pfs = clamp(30 * ksc, 22, 56);
+      mgText(ko, 0, 0, kfs, 'K.O.', '#ff3a2a', { stroke: '#ffe14a', 'stroke-width': px(kfs * 0.08), 'paint-order': 'stroke', 'font-style': 'italic' });
+      const perf = pin(svgEl('g', { opacity: 0 }, pageG));
+      mgText(perf, 0, 0, pfs, 'PERFECT', '#ffe14a', { stroke: '#a01010', 'stroke-width': px(pfs * 0.12), 'paint-order': 'stroke', 'letter-spacing': px(3 * ksc) });
+      fight = { boss, bIn, bFlash, rFill, rTrail, timer, combo, comboTx, cAt, bossAt, ko, perf, VW, VH, kfs, bossW, win: null };
       around(bg, (Bw.x0 + Bw.x1) / 2, (Bw.y0 + Bw.y1) / 2);
       const tOpen = Math.max(0, ms(plan.run[0]) - 1500);
       bg.animate([{ transform: 'scale(0.3)', opacity: 0, easing: 'steps(4, end)' }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, delay: tOpen, fill: 'backwards' });
+      fight.win = bg;
     }
 
     // on the flying part (stage pixels): the data packet's bits spinning round it in the network, and the cursor
@@ -1222,23 +1285,33 @@
           const fl = svgEl('g', {}, pageG);
           svgEl('path', { d: mgPoly(plan.V.map(v => [v.x, v.y])), fill: '#ffffff', opacity: 0 }, fl).animate([{ opacity: 0 }, { opacity: 0.7, offset: 0.3 }, { opacity: 0 }], { duration: 600, delay: 18 * 45 + 100, fill: 'both' });
         }
-        // the coins: each pops up out of the level, +100, as the part reaches it
-        coins.forEach((c, k) => {
-          if (c.done || f < c.f) return;
-          c.done = true;
-          score += 100; W.coins++;
-          scoreTx.textContent = 'SCORE ' + String(score).padStart(6, '0');
-          coinTx.textContent = 'COINS x' + W.coins;
-          c.g.animate([{ transform: TF(c.x, c.y - 2 * s), opacity: 1 }, { transform: TF(c.x, c.y - 26 * s, 1.2), opacity: 1, offset: 0.5 }, { transform: TF(c.x, c.y - 34 * s, 0.6), opacity: 0 }], { duration: 450, easing: 'ease-out', fill: 'forwards' });
-          const pl = pin(mgText(pageG, 0, 0, 10 * s, '+100', '#ffe58a', { stroke: '#000000', 'stroke-width': px(2 * s), 'paint-order': 'stroke' }));
-          pl.animate([{ transform: TF(c.x, c.y - 14 * s), opacity: 1 }, { transform: TF(c.x, c.y - 44 * s), opacity: 0 }], { duration: 800, easing: 'ease-out', fill: 'forwards' });
-          mgSparks(group, ...toStage(c.x, c.y), 20 * s, 0, a => a, rnd, ['#ffe58a', '#ffffff'], 6, 2 * s);
-          void k;
+        // the boss fight: the boss glides to wait over the next hop; each strike flashes it, knocks it back, drains its
+        // bar and adds to the combo; the fifth is the K.O.
+        const Fi = fight, ko = hits.length && hits[hits.length - 1].done;
+        if (!ko) { const [bx, by] = Fi.bossAt(f); Fi.boss.style.transform = TF(bx, by); }
+        Fi.timer.textContent = String(Math.max(0, 99 - Math.floor(t / 400)));
+        hits.forEach((h, k) => {
+          if (h.done || f < h.f) return;
+          h.done = true; W.coins++;
+          const n = hits.length, was = 1 - k / n, left = 1 - (k + 1) / n, last = k === n - 1;
+          Fi.rFill.animate([{ transform: `scaleX(${was.toFixed(3)})` }, { transform: `scaleX(${left.toFixed(3)})` }], { duration: 120, fill: 'forwards' });
+          Fi.rTrail.animate([{ transform: `scaleX(${was.toFixed(3)})` }, { transform: `scaleX(${left.toFixed(3)})` }], { duration: 450, delay: 300, fill: 'forwards' });
+          Fi.bFlash.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 220 });
+          Fi.bIn.animate([{ rotate: '0deg' }, { rotate: `${plan.dir * 18}deg` }, { rotate: `${-plan.dir * 8}deg` }, { rotate: '0deg' }], { duration: 360, composite: 'add' });
+          mgSparks(group, ...toStage(h.px, h.py - 8 * s), 30 * s, 0, a => a, rnd, ['#ffffff', '#ffe14a', '#ff9a3a'], 10, 2.4 * s);
+          if (Fi.win) Fi.win.animate([{ translate: '0px 0px' }, { translate: `${px(4 * s)}px ${px(-3 * s)}px` }, { translate: `${px(-3 * s)}px ${px(2 * s)}px` }, { translate: '0px 0px' }], { duration: 180 });
+          Fi.comboTx.textContent = last ? `${n} HIT COMBO!` : `${k + 1} HIT${k ? 'S' : ''}`;
+          Fi.combo.animate([{ opacity: 1, transform: TF(Fi.cAt[0], Fi.cAt[1], 1.4) }, { opacity: 1, transform: TF(Fi.cAt[0], Fi.cAt[1], 1), offset: 0.15 }, { opacity: 1, transform: TF(Fi.cAt[0], Fi.cAt[1], 1), offset: 0.85 }, { opacity: 0, transform: TF(Fi.cAt[0], Fi.cAt[1], 1) }], { duration: last ? 1600 : 900, fill: 'forwards' });
+          if (last) {
+            Fi.bIn.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.3 }, { transform: 'scale(2)', opacity: 0 }], { duration: 450, fill: 'forwards' });
+            mgSparks(group, ...toStage(h.x, h.y), Fi.bossW * 1.6, 0, a => a, rnd, ['#ff2bd6', '#29ff7a', '#2b6bff', '#ffffff'], 18, 3 * s);
+            const cx = Fi.VW / 2, cy = Fi.VH * 0.42;
+            Fi.ko.animate([{ opacity: 0, transform: TF(cx, cy, 2.6) }, { opacity: 1, transform: TF(cx, cy, 1), offset: 0.08 }, { opacity: 1, transform: TF(cx, cy, 1.08), offset: 0.12 }, { opacity: 1, transform: TF(cx, cy, 1), offset: 0.16 }, { opacity: 1, transform: TF(cx, cy, 1), offset: 0.85 }, { opacity: 0, transform: TF(cx, cy, 1.3) }], { duration: 2000, fill: 'forwards' });
+            const py = cy + Fi.kfs * 0.75;
+            Fi.perf.animate([{ opacity: 0, transform: TF(cx, py, 0.4) }, { opacity: 0, transform: TF(cx, py, 0.4), offset: 0.25 }, { opacity: 1, transform: TF(cx, py, 1.2), offset: 0.33 }, { opacity: 1, transform: TF(cx, py, 1), offset: 0.4 }, { opacity: 1, transform: TF(cx, py, 1), offset: 0.85 }, { opacity: 0, transform: TF(cx, py, 1) }], { duration: 2000, fill: 'forwards' });
+            if (Fi.win) Fi.win.animate([{ translate: '0px 0px' }, { translate: `${px(9 * s)}px ${px(-6 * s)}px` }, { translate: `${px(-7 * s)}px ${px(5 * s)}px` }, { translate: `${px(4 * s)}px 0px` }, { translate: '0px 0px' }], { duration: 260 });
+          }
         });
-        if (f >= plan.run[1] && !done.has('clear')) {
-          done.add('clear');
-          clearTx.animate([{ opacity: 0, transform: TF((plan.vp.x0 + plan.vp.x1) / 2, plan.vp.y0 + plan.vp.h * 0.36, 0.3) }, { opacity: 1, transform: TF((plan.vp.x0 + plan.vp.x1) / 2, plan.vp.y0 + plan.vp.h * 0.36, 1.2), offset: 0.3 }, { opacity: 1, transform: TF((plan.vp.x0 + plan.vp.x1) / 2, plan.vp.y0 + plan.vp.h * 0.36, 1) }], { duration: 700, fill: 'forwards' });
-        }
       }
       raf = requestAnimationFrame(frame);
     })();
@@ -1425,7 +1498,7 @@
         tl(row, [[0, { opacity: 0 }], [t, { opacity: 0, easing: STEP }], [t + 1, { opacity: 1 }]]);
         rowsLive.push({ sTx, nTx, t, i });
       });
-      const bonus = (W.coins || 0) * 100, bTx = mgText(board, bx + pw / 2, by + ph - 9 * s, clamp(9 * s, 8, 14), `COIN BONUS +${bonus}`, '#ffe58a', { opacity: 0 });
+      const bonus = (W.coins || 0) * 100, bTx = mgText(board, bx + pw / 2, by + ph - 9 * s, clamp(9 * s, 8, 14), `PERFECT BONUS +${bonus}`, '#ffe58a', { opacity: 0 });
       if (bonus) tl(bTx, [[0, { opacity: 0 }], [L.bonus, { opacity: 0, easing: STEP }], [L.bonus + 1, { opacity: 1, easing: STEP }], [L.bonus + 150, { opacity: 0.2, easing: STEP }], [L.bonus + 300, { opacity: 1 }]]);
       tl(board, [[0, { opacity: 0 }], [L.board, { opacity: 0, easing: 'steps(3, end)' }], [L.board + 200, { opacity: 1 }], [L.idle, { opacity: 1, easing: 'steps(4, end)' }], [L.idle + 400, { opacity: 0 }]]);
       const clock = keep(svgEl('g', {}, layer).animate([{ opacity: 1 }, { opacity: 1 }], { duration: E }));
