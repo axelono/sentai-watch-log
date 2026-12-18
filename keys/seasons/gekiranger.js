@@ -1040,7 +1040,7 @@
     for (const p of pieces) p.style.visibility = 'hidden';
     const SC = 42000 / duration;
     const embers = Array.from({ length: 220 }, (_, i) => [(noise(i + 4100) - 0.5) * 3600, (noise(i + 4101) - 0.4) * 2200, (noise(i + 4102) - 0.5) * 3600, noise(i + 4103)]);
-    return shoot(duration, safe((b, c, ts) => {
+    const job = shoot(duration, safe((b, c, ts) => {
       const t = ts * SC;
       // the camera circles the anvil; it drops low for the strikes and pulls back for the dark and the triple
       const ca = 0.35 + 0.16 * t + 0.6 * gate(t, 27, 29, 33, 35), dark = gate(t, 20.5, 22.5, 26.4, 27.2);
@@ -1146,6 +1146,7 @@
       if (t > 40.4) box(c, -X * 1.5, -Y * 1.5, 3 * X, 3 * Y, rgba('#fff0d8', rise(t, 40.4, 42)));
       if (t < 1) box(c, -X * 1.5, -Y * 1.5, 3 * X, 3 * Y, rgba('#fff4e4', 1 - t));
     }), () => pair.forEach(p => p.remove()));
+    return job.stop;
   }
 
   // ======================================================================================================================
