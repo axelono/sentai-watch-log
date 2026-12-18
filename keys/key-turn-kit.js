@@ -367,9 +367,158 @@
       c.restore();
     }
 
+    // ---- space: a perspective camera and boxes in 3D (lifted from the GoGoFive rework, 2026-12-18). ----
+    // World units: x east, y up, z north; the camera looks down +z at yaw 0. Screen units match theatre()/stageLayers()
+    // (origin at the centre of the stage). Draw far to near: push { d, draw } items and hand them to paint().
+    const space = (() => {
+      const { sin, cos, atan2, hypot, min, max, floor } = Math;
+      // camera(pos, yaw, pitch, roll, { f, near }): f is the focal length in stage units (700 suits the 1000-unit
+      // short side), near the clip distance. roll is stored for the season to apply by rotating its contexts.
+      function camera(pos, yaw, pitch = 0, roll = 0, { f = 700, near = 6 } = {}) {
+        const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch);
+        const view = p => {
+          const dx = p[0] - pos[0], dy = p[1] - pos[1], dz = p[2] - pos[2], x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy;
+          return [x1, dy * cp - z1 * sp, dy * sp + z1 * cp];
+        };
+        const screen = v => [f * v[0] / v[2], -f * v[1] / v[2]];
+        const proj = p => { const v = view(p); return v[2] > near ? [f * v[0] / v[2], -f * v[1] / v[2], v[2]] : null; };
+        return { pos, yaw, pitch, roll, f, near, view, screen, proj, horizon: f * Math.tan(clamp(pitch, -1.45, 1.45)) };
+      }
+      // A camera at pos looking at the point at.
+      function aim(pos, at, roll = 0, opts) {
+        const dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
+        return camera(pos, atan2(dx, dz), atan2(dy, hypot(dx, dz)), roll, opts);
+      }
+      // Clip a polygon of view-space points to the near plane.
+      const cut = (a, b, near) => { const u = (near + 0.01 - a[2]) / (b[2] - a[2]); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, near + 0.01]; };
+      function clipNear(vs, near = 6) {
+        const out = [];
+        for (let i = 0; i < vs.length; i++) {
+          const a = vs[i], b = vs[(i + 1) % vs.length], ia = a[2] > near, ib = b[2] > near;
+          if (ia) out.push(a);
+          if (ia !== ib) out.push(ia ? cut(b, a, near) : cut(a, b, near));
+        }
+        return out;
+      }
+      // A flat polygon in the world (roads, floors, walls). fill may be a function of its screen points, for a gradient.
+      // Returns the screen points, or null when it is behind the camera.
+      function face(c, P, pts, fill, edge, width) {
+        const v = clipNear(pts.map(P.view), P.near);
+        if (v.length < 3) return null;
+        const q = v.map(P.screen);
+        poly(c, q, typeof fill === 'function' ? fill(q) : fill, edge, width);
+        return q;
+      }
+      // A line between two world points, clipped at the near plane.
+      function seg(c, P, a, b, col, w) {
+        let va = P.view(a), vb = P.view(b);
+        if (va[2] <= P.near && vb[2] <= P.near) return;
+        if (va[2] <= P.near) va = cut(va, vb, P.near); else if (vb[2] <= P.near) vb = cut(vb, va, P.near);
+        line(c, [P.screen(va), P.screen(vb)], col, w);
+      }
+      // A circle lying flat at height y (a ripple, a searchlight's pool, a ring on the floor).
+      function ringOn(c, P, x, z, r, col, width, y = 2, n = 40) {
+        let run = [];
+        const flush = () => { if (run.length > 1) line(c, run, col, width); run = []; };
+        for (let j = 0; j <= n; j++) { const a = j / n * tau, s = P.proj([x + r * cos(a), y, z + r * sin(a)]); if (s) run.push(s); else flush(); }
+        flush();
+      }
+      // Screen-space helpers: vertical extent and mean x, signed area (negative = facing the camera), and a
+      // three-stop vertical gradient across a polygon.
+      const span = q => { let a = Infinity, b = -Infinity, m = 0; for (const p of q) { a = min(a, p[1]); b = max(b, p[1]); m += p[0]; } return [a, b, m / q.length]; };
+      const area = q => { let s = 0; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+      const vfade = (c, q, ...cols) => { const [a, b, m] = span(q); return fade(c, m, b, m, a, ...cols); };
+      // Distance from the camera, -1 when well behind it; depthKey puts anything behind the camera first in the order.
+      const dist = (P, p) => { const v = P.view(p); return v[2] > -400 ? hypot(v[0], v[1], v[2]) : -1; };
+      const depthKey = (P, p) => { const d = dist(P, p); return d < 0 ? 1e5 : d; };
+      // A point on the sky at azimuth az and elevation el, for stars, a moon or far clouds that never get closer.
+      const farPoint = (P, az, el) => P.proj([P.pos[0] + 1e5 * sin(az) * cos(el), P.pos[1] + 1e5 * sin(el), P.pos[2] + 1e5 * cos(az) * cos(el)]);
+      // Draw a list of { d, draw } items far to near.
+      const paint = items => { items.sort((p, q) => q.d - p.d); for (const it of items) it.draw(); };
+
+      // A box s = { x0, x1, z0, z1, y1, y0?, seed, plain?, xf? } (xf maps each corner, e.g. to tilt it). Its faces (south,
+      // north, west, east, top) list corners bottom-left, bottom-right, top-right, top-left as seen from outside, so a
+      // face turned away winds the other way and is skipped. Light comes from the east.
+      const FACES = [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5], [4, 5, 7, 6]], SHADE = [0.92, 0.6, 0.72, 1.08, 1.3];
+      function corners(s) {
+        const out = [];
+        for (let i = 0; i < 8; i++) out.push([i & 1 ? s.x1 : s.x0, i & 4 ? s.y1 : (s.y0 || 0), i & 2 ? s.z1 : s.z0]);
+        return s.xf ? out.map(s.xf) : out;
+      }
+      const shade = (col, k) => k > 1 ? light(col, k - 1) : deep(col, 1 - k);
+      // The night-city palette (dark base, wall, rim) warmed toward fire by heat 0-1. Pass your own pal for day scenes.
+      const nightPal = heat => [mix('#03060c', '#ff5a1f', heat * 0.8), mix('#101a2e', '#5e2618', heat * 0.65), mix('#2d4068', '#ffb07a', heat * 0.45)];
+      // solid(c, P, s, look, depth): one shaded box with batched windows. look = { pal (three colours), heat 0-1, lit
+      // (window light 0-1), t (seconds, for flicker), map 0-1 (blueprint: tops become plan blocks, walls fade), and the
+      // optional colours lamp, hot (two, for burning windows), mapInk, mapTop }. depth is the box's distance; windows are
+      // drawn only under 1500 units and on faces at least 40 units tall on screen. Faces under 6 square units are skipped.
+      function solid(c, P, s, look, depth) {
+        const V = corners(s).map(P.view), pal = look.pal || nightPal(look.heat || 0), map = look.map || 0;
+        const lamp = look.lamp || '#ffd68c', hot = look.hot || ['#ff6a2a', '#ffb43a'], mapInk = look.mapInk || '#95e3ef', mapTop = look.mapTop || '#0a2a48';
+        for (let f = 0; f < 5; f++) {
+          const v = clipNear(FACES[f].map(j => V[j]), P.near);
+          if (v.length < 3) continue;
+          const q = v.map(P.screen), A = area(q);
+          if (A >= 0 || -A < 6) continue;
+          const k = SHADE[f];
+          if (f === 4) {
+            const top = shade(pal[1], 1.1), fill = map > 0.3 ? mix(top, mapTop, map) : -A > 80 ? vfade(c, q, top, shade(pal[1], k), pal[2]) : shade(pal[1], k);
+            poly(c, q, fill, map > 0 ? rgba(mix(pal[2], mapInk, map), 0.6 + 0.3 * map) : -A > 40 ? rgba(pal[2], 0.6) : null, 1 + 0.4 * map);
+          } else {
+            if (map > 0) { c.save(); c.globalAlpha *= 1 - map * 0.9; }
+            poly(c, q, -A > 60 ? vfade(c, q, pal[0], shade(pal[1], k), shade(pal[2], k)) : shade(pal[1], k));
+            if (map > 0) c.restore();
+          }
+          if (f < 4 && q.length === 4 && look.lit > 0 && depth < 1500 && !s.plain) {
+            const [ya, yb] = span(q);
+            if (yb - ya < 40) continue;
+            const wide = f < 2 ? s.x1 - s.x0 : s.z1 - s.z0, tall = s.y1 - (s.y0 || 0);
+            const rows = min(14, floor(tall / 30), floor((yb - ya) / 9)), cols = min(5, floor(wide / 22)), heat = look.heat || 0;
+            const at = (u, w) => mix2(mix2(q[0], q[1], u), mix2(q[3], q[2], u), w);
+            // Four batches (three lamp brightnesses and the burning ones), one fill each.
+            const bins = [[], [], [], []];
+            for (let r = 0; r < rows; r++) for (let kk = 0; kk < cols; kk++) {
+              const n = noise(s.seed + r * 7.3 + kk * 13.1 + f * 3.7);
+              if (n < 0.52) continue;
+              const u0 = (kk + 0.28) / cols, u1 = (kk + 0.72) / cols, w0 = (r + 0.3) / rows, w1 = (r + 0.68) / rows;
+              bins[heat > 0.25 && n > 0.82 ? 3 : min(2, floor((n - 0.52) / 0.16))].push([at(u0, w0), at(u1, w0), at(u1, w1), at(u0, w1)]);
+            }
+            const tones = [rgba(lamp, look.lit * 0.34), rgba(lamp, look.lit * 0.5), rgba(lamp, look.lit * 0.66), rgba(mix(hot[0], hot[1], 0.5 + 0.5 * sin(s.seed + (look.t || 0) * 3)), look.lit * 0.9)];
+            bins.forEach((bin, j) => {
+              if (!bin.length) return;
+              c.beginPath();
+              for (const w of bin) { c.moveTo(...w[0]); c.lineTo(...w[1]); c.lineTo(...w[2]); c.lineTo(...w[3]); c.closePath(); }
+              c.fillStyle = tones[j]; c.fill();
+            });
+          }
+        }
+      }
+      // blocks({ x: [gx0, gx1], z: [gz0, gz1], cell, skip(gx, gz), height(gx, gz, cx, cz), inset, jitter }): a grid of
+      // boxes for solid(), one per cell not skipped, each with a seed, a centre (cx, cz) and a bounding radius r for culling.
+      function blocks({ x, z, cell = 160, skip = () => false, height = () => 120, inset = [40, 53], jitter = 10 }) {
+        const out = [];
+        for (let gx = x[0]; gx <= x[1]; gx++) for (let gz = z[0]; gz <= z[1]; gz++) {
+          if (skip(gx, gz)) continue;
+          const cx = gx * cell + (noise(gx * 31 + gz) - 0.5) * jitter, cz = gz * cell + (noise(gx * 17 + gz * 5) - 0.5) * jitter;
+          const hw = lerp(inset[0], inset[1], noise(gx * 3 + gz * 11)), hd = lerp(inset[0], inset[1], noise(gx * 13 + gz * 3)), h = height(gx, gz, cx, cz);
+          out.push({ x0: cx - hw, x1: cx + hw, z0: cz - hd, z1: cz + hd, y1: h, h, cx, cz, gx, gz, seed: gx * 97 + gz * 13, r: Math.hypot(hw, hd, h / 2) });
+        }
+        return out;
+      }
+      // Is a box (by centre and radius) worth drawing? Off screen, past far, or under a pixel counts as no. view is
+      // P.view of its centre; X and Y are the stage half-sizes.
+      const inView = (P, v, r, X, Y, far = 5800) => {
+        const cull = Math.max(X, Y) / P.f + 0.35;
+        if (v[2] < -r || v[2] > far || Math.abs(v[0]) > Math.max(0, v[2]) * cull + r || Math.abs(v[1]) > Math.max(0, v[2]) * cull + r) return false;
+        return !(v[2] > 0 && r * P.f / v[2] < 1.2);
+      };
+      return { camera, aim, clipNear, face, seg, ringOn, span, area, vfade, dist, depthKey, farPoint, paint, corners, shade, nightPal, solid,
+        blocks, inView };
+    })();
+
     return { tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
       theatre, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
-      vortex, tunnel };
+      vortex, tunnel, space };
   })();
 
   root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer, canvas };
