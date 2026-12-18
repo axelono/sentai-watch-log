@@ -213,6 +213,7 @@
   }
 
   async function charge({ rotor }) {
+    if (stopLanding) stopLanding();
     const page = pageLayer();
     const w = innerWidth, h = innerHeight, cx = w / 2, cy = h * 0.47;
     const r = Math.min(w * 0.35, h * 0.215), spacing = Math.min(w / 5.6, h * 0.196);
@@ -648,8 +649,12 @@
     }
   }
 
+  // Explicit HQ previews bypass the automatic install queue's motion check.
+  // Read the preference when the key is mounted, including after a replay.
+  const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const flight = { duration: flightMs, wake: false, easing: 'linear', route, trail, land };
   themes.dynaman = {
-    charge: async options => { if (stopLanding) stopLanding(); await charge(options); },
-    flight: { duration: flightMs, wake: false, easing: 'linear', route, trail, land }
+    get charge() { return reduced() ? undefined : charge; },
+    get flight() { return reduced() ? undefined : flight; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
