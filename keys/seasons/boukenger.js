@@ -732,7 +732,9 @@
     const heartbeat = s => { let v = 0; for (const b0 of [38.9, 39.8, 40.6, 41.3, 41.9, 42.4, 42.8, 43.2]) v = max(v, gate(s, b0, b0 + 0.06, b0 + 0.12, b0 + 0.5)); return v; };
     const slashes = [];
 
-    const job = shoot(duration, (b, c, ts) => {
+    let shown = null;
+    const job = shoot(duration, (b, c, ts) => { try { draw2(b, c, ts); } catch (e) { shown = shown || ((ts * 1.1).toFixed(2) + ' ' + e.name + ': ' + e.message + ' | ' + String(e.stack).split('\n').slice(1, 3).join(' | ')); } if (shown) { c.restore(); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, innerWidth, 90); c.fillStyle = '#ff0'; c.font = '14px monospace'; c.textAlign = 'left'; c.fillText(shown.slice(0, 160), 8, 24); c.fillText(shown.slice(160, 320), 8, 46); c.fillText(shown.slice(320, 480), 8, 68); } }, () => { for (const p of pieces) p.style.visibility = ''; });
+    function draw2(b, c, ts) {
       const s = ts * 44000 / duration;
       let k = 0;
       while (k < cuts.length - 2 && s >= cuts[k + 1]) k++;
@@ -901,7 +903,7 @@
       if (s < 1.2) full(c, X, Y, rgba('#ffe0b0', 1 - rise(s, 0, 1.2)));
       const wipe = rise(s, 42.6, 44);
       if (wipe > 0) { glow(c, 0, 0, 300 + 2000 * wipe, '#ffd8a0', wipe); full(c, X, Y, rgba('#ffe8c8', rise(s, 43.2, 44))); }
-    }, () => { for (const p of pieces) p.style.visibility = ''; });
+    }
     return job.stop;
   }
   function stoneBall(c, P, ctr, R, rolled, t) {
