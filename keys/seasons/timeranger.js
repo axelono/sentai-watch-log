@@ -317,15 +317,28 @@
       b.globalAlpha = enter;
       box(b, -X, -Y, 2 * X, 2 * Y, fade(b, 0, -Y, 0, Y, '#03111a', '#061a28', '#0a0e22'));
       stars(b, X, Y, t, 0.8);
-      // The two eras inside the glass.
-      b.save(); b.clip(glassPath(g));
-      box(b, -g.b, -ht, 2 * g.b, ht, fade(b, 0, -ht, 0, 0, '#0c3445', '#155f6e'));
-      city3000(b, -g.b, g.b, -ht * 0.2, future, t, sc * 0.85);
-      box(b, -g.b, 0, 2 * g.b, ht, fade(b, 0, 0, 0, ht, '#070b1c', '#0d1430'));
-      stars(b, g.b, ht * 0.5, t, past * 0.6, 40);
-      city2000(b, -g.b, g.b, ht - 20, 1, t, past);
-      if (past < 1) box(b, -g.b, 0, 2 * g.b, ht, 'rgba(3,6,14,' + (0.55 * (1 - past)).toFixed(3) + ')');
-      b.restore();
+      // The two eras inside the glass. They turn over with it; as the sand settles a ripple through time puts them
+      // back, 3000 above and 2000 below, so the glass is upright and the eras are where they started.
+      const eras = (spin, alpha) => {
+        if (alpha <= 0) return;
+        b.save(); b.globalAlpha *= alpha;
+        b.translate(g.x, g.y); b.rotate(spin); b.translate(-g.x, -g.y);
+        b.clip(glassPath(g));
+        box(b, -g.b, -ht, 2 * g.b, ht, fade(b, 0, -ht, 0, 0, '#0c3445', '#155f6e'));
+        city3000(b, -g.b, g.b, -ht * 0.2, future, t, sc * 0.85);
+        box(b, -g.b, 0, 2 * g.b, ht, fade(b, 0, 0, 0, ht, '#070b1c', '#0d1430'));
+        stars(b, g.b, ht * 0.5, t, past * 0.6, 40);
+        city2000(b, -g.b, g.b, ht - 20, 1, t, past);
+        if (past < 1) box(b, -g.b, 0, 2 * g.b, ht, 'rgba(3,6,14,' + (0.55 * (1 - past)).toFixed(3) + ')');
+        b.restore();
+      };
+      const swap = rise(t, 43.8, 45);
+      if (turn <= 0) eras(0, 1);
+      else { eras(PI * turn, 1 - swap); eras(0, swap); }
+      if (t > 43.6 && t < 45.6) for (let j = 0; j < 3; j++) {
+        const q = phase(t, 43.6 + j * 0.25, 45 + j * 0.25);
+        if (q > 0 && q < 1) { ring(b, g.x, g.y, 40 + q * g.ht, lime, 7 * (1 - q) + 0.01); ring(b, g.x, g.y, 30 + q * g.ht * 0.96, white, 2 * (1 - q) + 0.01); }
+      }
 
       // The escape: a case of frozen figures cracks, they thaw and run for the gang's ship.
       const caseOn = rise(t, 7.4, 8.4) * (1 - rise(t, 10.4, 10.7));
@@ -366,7 +379,9 @@
       }
 
       // The glass and its sand. The glass turns over: the sand that lay in 2000 is lifted over 3000 and runs down.
+      b.save(); b.translate(g.x, g.y); b.rotate(turn < 1 ? PI * turn : 0); b.translate(-g.x, -g.y);
       glassTint(b, g, draw);
+      b.restore();
       b.save(); b.translate(g.x, g.y); b.rotate(PI * turn); b.translate(-g.x, -g.y);
       b.globalAlpha *= 1 - settle;
       sandIn(b, g, turn < 1 ? topSand : 0, turn < 1 ? bottomSand : 0.7);
