@@ -172,6 +172,10 @@ test('install preview plays through, with one named key image during the turn', 
   const short = season.short ?? season.title;
   await page.locator('#keywell .kt-key').waitFor({ timeout: 20_000 });
   assert.equal(await page.locator('#keywell').ariaSnapshot(), `- img "${short} key"`);
+  // Denziman runs for 140 seconds. Accelerate this tab's animation timeline
+  // after inspecting the key, so all three acts still run within the timeout.
+  const session = await page.context().newCDPSession(page);
+  await session.send('Animation.setPlaybackRate', { playbackRate: 5 });
   await page.waitForFunction(() => !document.getElementById('keys').inert, null, { timeout: 75_000, polling: 250 });
   // Centred on the selected slot, or as close as the rack's scroll range allows (first and last slots).
   const { actual, wanted } = await page.evaluate(() => {
