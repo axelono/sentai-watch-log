@@ -453,15 +453,28 @@
     });
   }
 
+  // Demon strikes along the route in Act 2 (seconds on its 51 s score); each lands beside the caps.
+  const hits = [5.4, 8.4, 15.6, 18.2, 23, 26.2, 32, 36.8, 43.6];
+  const hitAt = h => {
+    const m = mix(track(airKeys, h), track(waterKeys, h), 0.5);
+    return polar(...m, noise(h * 7) * tau, 190 + noise(h * 3) * 130);
+  };
+
   function trail({ pieces, duration }) {
     const sc = theatre(), { X, Y, place, shoot } = sc, caps = capPair(sc);
     for (const p of pieces) p.style.visibility = 'hidden';
     const capZ = 2.6;
-    const job = shoot(duration, (b, c, t) => {
+    // The act is written on a 51 s score and played faster, so everything keeps its order.
+    const job = shoot(duration, (b, c, ts) => {
+      const t = ts * 51000 / duration;
       const air = track(airKeys, t), water = track(waterKeys, t), mid = mix(air, water, 0.5);
       const wide = max(gate(t, 30.3, 31.8, 34.6, 36.2), gate(t, 42.4, 44, 47, 49.5));
       const zoom = lerp(lerp(1.08 - 0.24 * gate(t, 3, 5, 22, 25) + 0.12 * gate(t, 25, 26.5, 29.8, 30.8), 0.55, wide), 1.5, rise(t, 49, 51));
-      const [cx, cy] = mix(mid, [0, 0], wide);
+      let [cx, cy] = mix(mid, [0, 0], wide);
+      // The demons keep striking along the route: every hit shakes the map.
+      let jolt = 0;
+      for (const h of hits) jolt += gate(t, h, h + 0.05, h + 0.2, h + 0.8) * sin(t * 55 + h);
+      cx += jolt * 16 / zoom; cy += jolt * 11 / zoom;
       const hw = X / zoom + 60, hh = Y / zoom + 60;
       const states = pinState.map(f => f(t)), cleared = states.reduce((a, v) => a + v, 0) / 5;
       const rain = gate(t, 30, 31, 34.8, 36.2), light = cleared * (1 - 0.6 * rain);
@@ -480,6 +493,12 @@
       mapCrack(b, t, (1 - rise(t, 29.2, 30)) + rise(t, 41.5, 42.2) * (1 - rise(t, 43.2, 44)));
       mapFire(b, ...W[0], fireLevel(t), t);
       mapWind(b, ...W[4], 1 - rise(t, 37.5, 40.5), t);
+      for (const h of hits) if (t > h && t < h + 10) {
+        const [hx, hy] = hitAt(h), scar = (1 - rise(t, h + 7, h + 10)) * (1 - rise(t, 46, 47.5));
+        b.save(); b.globalAlpha *= 0.8 * scar; b.beginPath(); b.ellipse(hx, hy, 90, 62, 0.4, 0, tau); b.fillStyle = '#1a0a1e'; b.fill(); b.restore();
+        glow(b, hx, hy, 120, '#ff2b1c', 0.5 * scar * (0.7 + 0.3 * sin(t * 9 + h)));
+        mapFire(b, hx, hy, 0.55 * gate(t, h + 0.1, h + 0.6, h + 4.5, h + 7) * scar, t + h);
+      }
       // The bay, where the caps set out from and come home to.
       ring(b, 0, 0, 120, ice, 6); ring(b, 0, 0, 160 + 30 * sin(t * 2), '#95e3ef55', 3);
       // Shadow under the flying cap and the wake behind the one on the water.
@@ -553,6 +572,13 @@
         c.restore();
       }
       if (t > 41.4 && t < 42.8) bolt(c, 0, -Y, ...toStage(W[3]), 91, gate(t, 41.4, 41.6, 42, 42.8) * 0.5);
+      for (const h of hits) if (t > h - 0.2 && t < h + 1) {
+        const [hx, hy] = toStage(hitAt(h)), f = gate(t, h - 0.15, h, h + 0.15, h + 0.7), r = rise(t, h, h + 0.9);
+        bolt(c, hx * 0.4 + (noise(h) - 0.5) * X, -Y, hx, hy, h * 13, f);
+        ring(c, hx, hy, (40 + 260 * r) * zoom, siren, 10 * (1 - r) + 0.01);
+        glow(c, hx, hy, 260 * zoom, '#c47bff', 0.6 * f);
+        box(c, -X, -Y, 2 * X, 2 * Y, 'rgba(255,43,28,' + (0.16 * f).toFixed(3) + ')');
+      }
       countdown(c, X, Y, 50 + t, 1 - rise(t, 49.4, 50.6), false);
       if (t < 1.3) box(c, -X, -Y, 2 * X, 2 * Y, 'rgba(6,11,25,' + (1 - rise(t, 0, 1.3)).toFixed(3) + ')');
       if (t > 48.5) box(c, -X, -Y, 2 * X, 2 * Y, 'rgba(8,17,31,' + rise(t, 48.5, 51).toFixed(3) + ')');
@@ -711,7 +737,7 @@
   }
 
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const flight = { duration: 51000, wake: false, trail, land };
+  const flight = { duration: 41000, wake: false, trail, land };
   themes.gogofive = {
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
