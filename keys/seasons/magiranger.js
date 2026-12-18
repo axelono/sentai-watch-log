@@ -1132,13 +1132,74 @@
       for (let j = 0; j < 8; j++) { const a = j / 8 * tau; seg(b, P, WIN, [WIN[0] + cos(a) * WR, WIN[1] + sin(a) * WR, WIN[2]], rgba('#a07040', 0.85), 9 * k + 1); }
       b.restore();
       // Shafts of sunlight from the window to the floor.
-      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.12 + 0.3 * sunUp;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.18 + 0.6 * sunUp;
       for (let j = 0; j < 5; j++) {
         const s0 = P.proj([WIN[0] - 300 + j * 150, WIN[1] + 200, WIN[2] - 20]), s1 = P.proj([-500 + j * 170, 0, -500]);
         if (s0 && s1) { const w0 = F / s0[2] * 60, w1 = F / s1[2] * 180; poly(c, [[s0[0] - w0, s0[1]], [s0[0] + w0, s0[1]], [s1[0] + w1, s1[1]], [s1[0] - w1, s1[1]]], fade(c, 0, s0[1], 0, s1[1], rgba('#fff0c8', 0.35), rgba('#ffd8a0', 0.15), rgba('#ffd8a0', 0))); }
       }
       c.restore();
     }
+  }
+  // Act 3's camera: down from the dome through the candles, low for the seal, round the circle for the cast, in close
+  // for the mask, high and wide for the frost, then back for the flame and the morning.
+  const SH3 = [
+    [0, [0, 1480, -260], [0, 600, 420]],
+    [4.5, [-460, 1280, -880], [0, 640, 120]],
+    [9, [-640, 760, -820], [0, 520, 60]],
+    [13.6, [-300, 1080, -1040], [0, 560, 160]],
+    [19, [420, 1000, -980], [0, 700, 80]],
+    [22.4, [120, 1060, -560], [0, 990, 0]],
+    [25.4, [0, 1060, -660], [0, 880, 0]],
+    [28.6, [0, 1500, -1040], [0, 420, 200]],
+    [33, [-240, 1150, -1040], [0, 620, 300]],
+    [40, [-120, 1100, -1060], [0, 620, 300]],
+    [48, [80, 1060, -1060], [100, 540, 200]],
+  ];
+  // Pages that fly off the shelves and wheel round the robot during the cast.
+  const PAGES = Array.from({ length: 260 }, (_, i) => ({ a0: noise(i + 1800) * tau, h0: 120 + noise(i + 1801) * 1250, sp: 0.5 + noise(i + 1802) * 0.9, rr: 360 + noise(i + 1803) * 520, hh: 80 + noise(i + 1804) * 1150, d: noise(i + 1805) * 0.55, seed: i }));
+  function pages(b, c, P, t, u) {
+    if (u <= 0) return;
+    const bins = [[], []];
+    for (const pg of PAGES) {
+      const k = rise(u, pg.d, pg.d + 0.4);
+      if (k <= 0) continue;
+      const an = pg.a0 + t * pg.sp * 0.7 * k, W = [cos(pg.a0) * HR * 0.96, pg.h0, sin(pg.a0) * HR * 0.96], O = [cos(an) * pg.rr, pg.hh + 70 * sin(t * 1.3 + pg.seed), sin(an) * pg.rr];
+      const p = mix3(W, O, k), fl = sin(t * 7 + pg.seed) * 0.9, e1 = [-sin(an) * 14, 0, cos(an) * 14], e2 = [cos(an) * 9 * fl, 18, sin(an) * 9 * fl];
+      const q = [add3(add3(p, e1), e2, -1), add3(add3(p, e1, -1), e2, -1), add3(add3(p, e1, -1), e2), add3(add3(p, e1), e2)].map(v => P.proj(v));
+      if (q.some(v => !v || v[2] < 260)) continue;
+      bins[p[2] < 0 ? 1 : 0].push(q);
+    }
+    [b, c].forEach((ctx, j) => {
+      if (!bins[j].length) return;
+      ctx.beginPath();
+      for (const q of bins[j]) { ctx.moveTo(q[0][0], q[0][1]); ctx.lineTo(q[1][0], q[1][1]); ctx.lineTo(q[2][0], q[2][1]); ctx.lineTo(q[3][0], q[3][1]); ctx.closePath(); }
+      ctx.fillStyle = rgba('#f6ead2', 0.85); ctx.fill(); ctx.strokeStyle = rgba(gold, 0.5); ctx.lineWidth = 1; ctx.stroke();
+    });
+  }
+  // Each of the five raises a column of their element from their point of the circle while they cast.
+  function column(c, P, p, i, t, a) {
+    if (a <= 0) return;
+    const col = members[i], top = 1000;
+    c.save(); c.globalAlpha *= a; c.globalCompositeOperation = 'lighter';
+    const b0 = P.proj(p), b1 = P.proj([p[0], top, p[2]]);
+    if (b0 && b1) { const w0 = F / b0[2] * 60; poly(c, [[b0[0] - w0, b0[1]], [b0[0] + w0, b0[1]], [b1[0] + w0 * 0.3, b1[1]], [b1[0] - w0 * 0.3, b1[1]]], fade(c, 0, b0[1], 0, b1[1], rgba(col, 0.35), rgba(col, 0.12), rgba(col, 0))); }
+    if (i === 0) for (let j = 0; j < 7; j++) { const h = frac(t * 0.5 + j / 7) * top, s = P.proj([p[0] + 30 * sin(t * 3 + j), h, p[2]]); if (s) flame(c, s[0], s[1], clamp(F / s[2] * 110 * (1 - h / top * 0.6), 6, 200), 1, t, j, [red, ember, '#fff4d8']); }
+    if (i === 1 && floor(t * 8) % 2) { const s0 = P.proj(p), s1 = P.proj([p[0] * 0.2, top, p[2] * 0.2]); if (s0 && s1) zap(c, s1[0], s1[1], s0[0], s0[1], floor(t * 8) * 7, 1, '#fff2a0'); }
+    if (i === 2 || i === 3) for (let band = 0; band < (i === 2 ? 2 : 4); band++) {
+      const pts = [];
+      for (let q = 0; q <= 40; q++) { const an = q * (i === 2 ? 0.35 : 0.5) + t * (i === 2 ? 2 : 4) + band * tau / (i === 2 ? 2 : 4), s = P.proj([p[0] + cos(an) * 80, q * top / 40, p[2] + sin(an) * 80]); if (s) pts.push([s[0], s[1]]); }
+      if (pts.length > 2) { if (i === 2) { line(c, pts, rgba(col, 0.35), 18); line(c, pts, rgba(ice, 0.7), 3); } else ribbon(c, pts, 10, col, 0.9); }
+    }
+    if (i === 4) for (let j = 0; j < 8; j++) {
+      const an = j / 8 * tau + t * 1.4, h = frac(t * 0.3 + j / 8) * top, s = P.proj([p[0] + cos(an) * 90, h, p[2] + sin(an) * 90]);
+      if (!s) continue;
+      const r = clamp(F / s[2] * 22, 3, 40), ro = t * 2 + j;
+      c.globalCompositeOperation = 'source-over';
+      poly(c, [polar(s[0], s[1], ro, r), polar(s[0], s[1], ro + 2, r * 0.7), polar(s[0], s[1], ro + 3.4, r)], fade(c, s[0] - r, s[1] - r, s[0] + r, s[1] + r, '#c8ffb0', '#3a7a4a', '#0e2a1a'));
+      c.globalCompositeOperation = 'lighter';
+      glow(c, s[0], s[1], r * 2, green, 0.4);
+    }
+    c.restore();
   }
   async function land({ robot }) {
     const m = robot.getScreenCTM();
@@ -1152,9 +1213,9 @@
     await shoot(48000, (b, c, t) => {
       const fadeOut = rise(t, 41.5, 48), show = 1 - fadeOut;
       b.globalAlpha = c.globalAlpha = show;
-      const push = rise(t, 0, 12), quake = 8 * gate(t, 6, 7, 12, 13) + 10 * gate(t, 22.2, 22.3, 22.6, 23.4);
-      const camPos = [lerp(-260, 0, push) + 50 * sin(t * 0.1) + (noise(floor(t * 40)) - 0.5) * quake, lerp(1200, 1090, push) + (noise(floor(t * 40) + 3) - 0.5) * quake, lerp(-1120, -1080, push)];
-      const P = aim(camPos, [camPos[0] * 0.4, lerp(560, 470, push), 200]);
+      const quake = 8 * gate(t, 6, 7, 12, 13) + 10 * gate(t, 22.2, 22.3, 22.6, 23.4);
+      const cp0 = track(SH3, t, 1), camPos = [cp0[0] * fx + (noise(floor(t * 40)) - 0.5) * quake, cp0[1] + (noise(floor(t * 40) + 3) - 0.5) * quake, cp0[2]];
+      const lk = track(SH3, t, 2), P = aim(camPos, [lk[0] * fx, lk[1], lk[2]], 0.05 * sin(t * 0.3) * gate(t, 12, 14, 30, 32));
       const st = { gloom: gate(t, 6, 9, 24, 30), morning: rise(t, 30, 46) };
       hall(b, c, P, X, Y, t, st);
       // The floor circle with its five points, and the seal trying to open under it.
@@ -1178,6 +1239,18 @@
         for (let q = 0; q <= 14; q++) { const h = q / 14 * 700 * tendA, rr = 380 * (1 - q / 18) + 30 * sin(t * 2 + q * 0.6 + i); const s = P.proj([cos(an + q * 0.12 + 0.2 * sin(t + i)) * rr, h, sin(an + q * 0.12) * rr]); if (s) pts.push([s[0], s[1]]); }
         if (pts.length > 2) { const front = sin(an) < 0 ? c : b; line(front, pts, rgba('#1a0626', 0.85 * tendA), 14); line(front, pts, rgba(seal, 0.6 * tendA), 3); }
       }
+      // The dark knight rises out of the seal behind the robot, huge, and burns away in the gold gaze.
+      const kn = gate(t, 7, 9.5, 24.6, 27), kDis = phase(t, 24.6, 27.4), KP = [80, lerp(-500, 0, rise(t, 7, 11)), 560];
+      if (kn > 0) {
+        const q = P.proj(KP);
+        if (q) {
+          const s = F / q[2] * 1250 / 360;
+          b.save(); b.globalAlpha *= kn * 0.9; glow(b, q[0], q[1] - 450 * s, 700 * s, violet, 0.7);
+          b.beginPath(); b.rect(-X - 400, -Y - 400, 2 * X + 800, q[1] + Y + 400); b.clip();
+          rider(b, q[0], q[1], s, t, 0.15, 0, 0.5 + 0.5 * rise(t, 10, 12)); b.restore();
+          if (kDis > 0 && kDis < 1) { b.save(); b.globalCompositeOperation = 'lighter'; for (let i = 0; i < 120; i++) { const an = noise(i + 1900) * tau, rr = 340 * s * (0.3 + noise(i + 1901)) + kDis * 300 * s; disc(b, ...polar(q[0], q[1] - 200 * s, an, rr), 2 + 3 * (1 - kDis), rgba(i % 2 ? seal : gold, 1 - kDis)); } b.restore(); }
+        }
+      }
       // The robot frame stands in the circle; then it eases into the real bay.
       const A = P.proj([0, 722, 0]), z0 = A ? F * (1200 / 560) / A[2] : 1;
       const z = lerp(z0, m.a / k, fadeOut), x = lerp(A ? A[0] : 0, (m.e + 200 * m.a) / k - X, fadeOut), y = lerp(A ? A[1] : 40, (m.f + 223 * m.d) / k - Y, fadeOut);
@@ -1187,7 +1260,7 @@
       PT.forEach((p, i) => {
         const q = P.proj(p);
         if (!q) return;
-        const s = F / q[2] * 1.5, on = rise(t, 10 + i * 0.35, 11 + i * 0.35), cast = gate(t, 14 + i * 0.4, 14.8 + i * 0.4, 23.6, 25);
+        const s = F / q[2] * 1.3, on = rise(t, 10 + i * 0.35, 11 + i * 0.35), cast = gate(t, 14 + i * 0.4, 14.8 + i * 0.4, 23.6, 25);
         const ctx = p[2] > 60 ? b : c;
         if (on > 0 && on < 1) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ring(ctx, q[0], q[1], F / q[2] * 120 * on, rgba(members[i], 1 - on), 4); ctx.restore(); }
         ctx.save(); ctx.globalAlpha *= on;
@@ -1202,6 +1275,17 @@
           c.restore();
         }
       });
+      // Element columns at the points, three gold rings rising round the robot, and the pages of the shelves.
+      PT.forEach((p, i) => column(p[2] > 60 ? b : c, P, p, i, t, gate(t, 14 + i * 0.4, 15 + i * 0.4, 23.6, 25.4)));
+      for (let j = 0; j < 3; j++) {
+        const up = rise(t, 15 + j * 0.6, 18 + j * 0.6), lockR = rise(t, 22.2, 22.8), ra = gate(t, 15 + j * 0.6, 16 + j * 0.6, 31, 34);
+        if (ra <= 0) continue;
+        const o = { at: [0, lerp(10, 260 + j * 330, up), 0], r: (380 - j * 60) * (1 - 0.2 * lockR), col: j === 1 ? magenta : gold, spin: (j % 2 ? -0.9 : 0.8) * (1 - 0.7 * lockR), seed: j + 4, fill: 0.08 + 0.2 * gate(t, 22.2, 22.4, 22.8, 24) };
+        spellCircle(b, P, Object.assign({ a: ra }, o), t); spellCircle(c, P, Object.assign({ a: ra * 0.35, halo: 0 }, o), t);
+      }
+      pages(b, c, P, t, phase(t, 13, 19) * (1 - rise(t, 36, 42)));
+      const wave = phase(t, 22.3, 24.2);
+      if (wave > 0 && wave < 1) { spellCircle(b, P, { at: [0, 6, 0], r: 60 + HR * wave, col: gold, a: 1 - wave, runes: 0, spin: 0, w: 3 }, t); c.save(); c.globalCompositeOperation = 'lighter'; box(c, -X, -Y, 2 * X, 2 * Y, rgba('#ffe8b0', 0.25 * (1 - wave))); c.restore(); }
       // Candles over the hall: lit one by one, dimmed by the seal, out in the morning.
       c.save(); c.globalCompositeOperation = 'lighter';
       for (const cd of candles) {
