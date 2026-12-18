@@ -97,21 +97,53 @@
       line(c,[[-14,58*j],[0,58*j-4],[14,58*j]],ink,3);
     }
   }
-  // A rolling crease, with a different arc at the top and bottom corners.
-  function turnPage(c,q){
-    if(q<=0||q>=1)return;
-    const p=sin(PI*q);
-    for(let j=0;j<32;j++){
-      const strip=(i,d)=>{
-        const u=i/32,a=PI*q+0.41*p*(u-0.5)+0.13*p*d;
-        return [432*u*cos(a),d*(290+13*sin(PI*u))-sin(a)*u*85];
-      };
-      const shade=abs(cos(q*PI+0.51*j/32));
-      poly(c,[strip(j,-1),strip(j+1,-1),strip(j+1,1),strip(j,1)],
-        'rgb('+(194+61*shade)+','+(148+90*shade)+','+(99+106*shade)+')');
+  // The hinge stays on x=0. Project the entire face (including its ink)
+  // through one transform so no strip seams open up at grazing angles.
+  function half(c,side,draw){
+    c.save();c.beginPath();c.rect(side<0?-456:0,-330,456,672);c.clip();
+    draw();c.restore();
+  }
+  function hinge(c,q,openCover,front,back){
+    const width=cos(PI*q),lift=sin(PI*q),side=width>0?1:-1;
+    const edge=side*(openCover?452:431);
+    if(abs(width)<0.003)return;
+    c.save();
+    c.transform(width,-0.14*lift,0,1,0,0);
+    if(openCover&&width>0){
+      c.translate(226,0);cover(c);
+    }else{
+      const w=abs(edge);
+      if(width<0)c.scale(-1,1);
+      half(c,side,()=>{
+        spread(c);
+        (width>0?front:back)();
+      });
+      const shade=fade(c,0,0,edge,0,'#42231662','#fff4be3d','#6830166b');
+      c.globalAlpha*=lift;
+      box(c,Math.min(0,edge),-296,w,592,shade);
     }
-    const x=426*cos(PI*q);
-    line(c,[[x-48*p,-293-71*p],[x+48*p,292-84*p]],cream,3);
+    c.restore();
+  }
+  function journal(c,q,contents){
+    if(q===0){cover(c);return;}
+    if(q===1){
+      spread(c);
+      c.save();
+      c.beginPath();c.rect(-430,-294,860,584);c.clip();
+      contents();c.restore();return;
+    }
+    // Centre the changing footprint. The right leaf stays on the desk.
+    c.save();
+    c.translate(-226*(1+Math.min(0,cos(PI*q))),0);
+    half(c,1,()=>{spread(c);contents();});
+    hinge(c,q,true,null,contents);
+    c.restore();
+  }
+  function turnPage(c,q,previous,next){
+    if(q<=0||q>=1){(q<=0?previous:next)();return;}
+    half(c,-1,previous);
+    half(c,1,next);
+    hinge(c,q,false,previous,next);
   }
   // Little paper figures move about the fold at their hips.
   function figure(c,x,y,s,t,id,walk){
@@ -169,7 +201,7 @@
       }
     }
     for(let i=0;i<5;i++){
-      figure(c,(i-2)*85+run*739,244-26*abs(sin(t*9+i))*run,0.68,t+i,i,run);
+      figure(c,[-218,-133,-48,80,165][i]+run*739,244-26*abs(sin(t*9+i))*run,0.68,t+i,i,run);
     }
   }
   async function charge({rotor}){
@@ -181,36 +213,34 @@
       b.globalAlpha=enter;desk(b,X,Y,t);
       const z=1+0.075*gate(t,6,12,19,24);
       pose(b,0,-(Y+510)*(1-enter),z,-0.32*(1-enter));
-      if(opening<0.51||close>0.52){
-        pose(b,0,0,1,0.08*sin(t)*enter);b.scale(1.01-0.5*sin(PI*(opening+close)),1);cover(b);b.restore();
-      }else{
-        spread(b);
-        if(t<24.8)sidon(b,t);
-        else{
-          const grow=rise(t,25,34.8);
-          script(b,-211,-206,'Five siblings',35);script(b,211,-206,'Five paths',35);
-          for(let i=0;i<5;i++){
-            const x=(i-2)*153;
-            const q=rise(t,25+i*1.4,27.9+i*1.4);
-            figure(b,x,97,0.63+q*0.94,t+i,i,1-q);
-            writing(b,x-58,146,116,4);
-            box(b,x-55,116,110*q,7,paints[i]);
-          }
-          for(let j=0;j<6;j++){
-            const q=phase(t,24+j*1.69,25.4+j*1.69);
-            turnPage(b,q);
-          }
-          if(grow)for(let j=0;j<5;j++){
-            const q=rise(t,35+j*0.95,38+j*0.95),pts=[];
-            for(let i=0;i<=48;i++){
-              const v=i*q/48;
-              pts.push([(j-2)*153*(1-v)+43*sin(v*PI*2)*sin(j+t),116-229*v+114*sin(PI*v)]);
+      // Each sheet carries a snapshot of both ages. No mid-turn swap.
+      function siblings(age){
+        script(b,-211,-206,'Five siblings',35);script(b,211,-206,'Five paths',35);
+        for(let i=0;i<5;i++){
+          const x=[-338,-211,-83,119,295][i];
+          const grown=i<age;
+          figure(b,x,97,grown?1.57:0.63,t+i,i,grown?0:1);
+          writing(b,x-58,146,116,4);
+          if(grown)box(b,x-55,116,110,7,paints[i]);
+          if(t>35&&t<44.8){
+            b.save();b.globalAlpha*=1-rise(t,42.8,44.8);
+            const q=rise(t,35+i*0.95,38+i*0.95),pts=[];
+            for(let j=0;j<=48;j++){
+              const v=j*q/48;
+              pts.push([x*(1-v)+43*sin(v*PI*2)*sin(i+t),116-229*v+114*sin(PI*v)]);
             }
-            line(b,pts,paints[j],9);
+            line(b,pts,paints[i],9);b.restore();
           }
         }
-        turnPage(b,opening);turnPage(b,close);
       }
+      journal(b,opening*(1-close),()=>{
+        if(t<24)sidon(b,t);
+        else if(t<34.14){
+          const n=floor((t-24)/1.69);
+          turnPage(b,rise(t,24+n*1.69,25.4+n*1.69),
+            ()=>n?siblings(n-1):sidon(b,t),()=>siblings(n));
+        }else siblings(5);
+      });
       b.restore();
       const out=rise(t,34.3,37.9),twist=rise(t,43.6,47.7);
       const [x,y]=mix(start,[0,-113+89*twist],out);
@@ -467,7 +497,13 @@
           const p=polar(216,0,i*2.4,pop*(276+noise(i)*518));
           oval(c,...p,(1-pop)*22,4,paints[i%5],i-t*5);
         }
-        turnPage(c,phase(t,55,58));
+        // Turn the entire fold-out over the shells before the blank spread.
+        const wipe=rise(t,55,57.8);
+        if(wipe){
+          const edge=lerp(X+70,-X-70,wipe);
+          box(c,edge,-Y,X-edge+70,Y*2,cream);
+          box(c,edge,-Y,61,Y*2,fade(c,edge,0,edge+61,0,bronze,paper,cream));
+        }
       }
       specks(c,X,Y,t,'#a254313f');
     },()=>{for(const p of pieces)p.style.visibility='';});
@@ -525,35 +561,39 @@
       if(book){
         b.save();b.globalAlpha*=book;
         desk(b,X,Y,t);
-        if(t<46.4)spread(b);
-        else cover(b);
-        if(t<19){
-          script(b,-219,-222,'Last experiment',37);
-          writing(b,-370,-167,290,7);
-          line(b,[[-366,-21],[-292,-37],[-219,8],[-178,-3]],bronze,3);
-          const solved=rise(t,10.4,14.5);
-          script(b,196,-224,'Specimen  05',31);
-          for(let i=0;i<5;i++){
-            const q=rise(t,2.2+i*1.44,5.6+i*1.44);
-            if(!q)continue;
-            const a=i*tau/5-PI/2;
-            const pts=Array.from({length:45},(_,j)=>{
-              const v=q*j/44;
-              return polar(195,1,a+(v-0.5)*1.07,143*sin(PI*v));
-            });
-            line(b,pts,paints[i],6);
-            if(q<1)pencil(b,...pts[44],0.58+0.22*sin(t*3+i),paints[i]);
-            else pencil(b,-330+i*57,247-13*sin(t+i),-0.22,paints[i]);
+        journal(b,1-rise(t,44.4,46.4),()=>{
+          if(t<19){
+            script(b,-219,-222,'Last experiment',37);
+            writing(b,-370,-167,290,7);
+            line(b,[[-366,-21],[-292,-37],[-219,8],[-178,-3]],bronze,3);
+            const solved=rise(t,10.4,14.5);
+            script(b,196,-224,'Specimen  05',31);
+            for(let i=0;i<5;i++){
+              const q=rise(t,2.2+i*1.44,5.6+i*1.44);
+              if(!q)continue;
+              const a=i*tau/5-PI/2;
+              const pts=Array.from({length:45},(_,j)=>{
+                const v=q*j/44;
+                return polar(195,1,a+(v-0.5)*1.07,143*sin(PI*v));
+              });
+              line(b,pts,paints[i],6);
+              if(q<1)pencil(b,...pts[44],0.58+0.22*sin(t*3+i),paints[i]);
+              else pencil(b,-330+i*57,247-13*sin(t+i),-0.22,paints[i]);
+            }
+            if(solved){
+              bloom(b,195,1,0.83*solved,t);
+              label(b,-211,93,'GERMINATION',23,leaf);
+              box(b,-345,116,263*solved,8,leaf);
+            }
+          }else if(t<46.4){
+            writing(b,-382,-161,268,9);script(b,-223,-205,'Field notes',37);
+            script(b,205,218,'Specimen  05',31);
+            if(t>=44.4){
+              pose(b,204,-18,1.28,0.18);b.scale(1,0.75);
+              bloom(b,0,0,1,45,1);b.restore();
+            }
           }
-          if(solved){
-            bloom(b,195,1,0.83*solved,t);
-            label(b,-211,93,'GERMINATION',23,leaf);
-            box(b,-345,116,263*solved,8,leaf);
-          }
-        }else if(t<46.4){
-          writing(b,-382,-161,268,9);script(b,-223,-205,'Field notes',37);
-          script(b,205,218,'Specimen  05',31);
-        }
+        });
         b.restore();
       }
       const plant=rise(t,19.1,29.3),snap=rise(t,29.6,32.4);
@@ -587,7 +627,7 @@
         const q=rise(t,12.9,16.2),fall=phase(t,15.3,19.1);
         seed(c,195*(1-q),-113*q+464*fall*fall,gate(t,10,12,19,20)*(1+sin(q*PI)),t*4);
       }
-      if(t>31&&t<46.4){
+      if(t>31&&t<44.4){
         // Press the living flower back between the very same journal leaves.
         const size=rise(t,31.9,35.4);
         const bx=lerp(0,204,flatten),by=lerp(148,-18,flatten);
@@ -596,7 +636,6 @@
         if(t<43)glow(c,0,0,size*165,gold,0.38*size);
         bloom(c,0,0,size,lerp(t,45,flatten),rise(t,36.2,39));
         c.restore();
-        turnPage(c,phase(t,44.3,46.5));
       }
       if(t>=46.4){
         const text='To be continued.';
