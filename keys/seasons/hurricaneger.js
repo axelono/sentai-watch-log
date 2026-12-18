@@ -11,16 +11,10 @@
   'use strict';
   const { themes, svgEl, pageLayer, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, phase, rise, gate, noise, mix, polar, line, poly, disc, fade, glow,
-    theatre, pose, box, ring, label, path } = root.SentaiKeyTurnKit.canvas;
+    theatre, pose, box, ring, label, path, ease, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs,
+    ribbon, vortex: whirl, tunnel } = root.SentaiKeyTurnKit.canvas;
   const { sin, cos, PI, min, max, floor, hypot, abs, pow } = Math;
-  const frac = n => n - floor(n);
   const sides = [-1, 1];
-  const ease = u => u * u * (3 - 2 * u);
-  const rgba = (hex, a) => hex + Math.round(clamp(a, 0, 1) * 255).toString(16).padStart(2, '0');
-  const light = (col, u = 0.5) => tint(col, '#ffffff', u), deep = (col, u = 0.55) => tint(col, '#000000', u);
-  const curve = (a, k, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * k[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * k[1] + u * u * b[1]];
-  // How far a value that eases from 0 to 1 per second between a and b has carried by t (the integral of rise).
-  const ramp = (t, a, b) => { const u = phase(t, a, b); return (b - a) * (u * u * u - 0.5 * u * u * u * u) + max(0, t - b); };
 
   const red = '#e8382f', blue = '#2a7ee6', yellow = '#f4c531';
   const team = [blue, red, yellow];             // the key's three marks, left to right; red takes the middle
@@ -54,29 +48,6 @@
     c.globalAlpha *= alpha;
     disc(c, 0, 0, 12, fade(c, -8, -8, 8, 8, '#4fa3a4', teal, '#0f3a3b')); ring(c, 0, 0, 12, '#0f3a3b', 2);
     disc(c, 0, 0, 4.5, fade(c, 0, -4, 0, 4, '#ffe2b0', orange, '#b85a14'));
-    c.restore();
-  }
-  function cloud(c, x, y, r, top, bot, hi = '#ffffff', hiA = 0.18) {
-    if (r <= 0) return;
-    pose(c, x, y, r); c.scale(1, 0.56);
-    for (let j = 0; j < 12; j++) {
-      const rr = (26 + noise(j + 5) * 80) * (0.5 + 0.5 * sin((j + 0.5) * PI / 12)), xx = -150 + j * 27, yy = -rr * 0.7 + 12 * sin(j * 1.7);
-      disc(c, xx, yy, rr, fade(c, xx, yy - rr, xx, yy + rr, top, bot));
-      disc(c, xx + 10, yy - rr * 0.3, rr * 0.55, rgba(hi, hiA));
-    }
-    c.restore();
-  }
-  function bolt(c, x, y, ex, ey, seed, a) {
-    if (a <= 0) return;
-    const pts = [[x, y]];
-    for (let j = 1; j < 16; j++) { const [px, py] = mix([x, y], [ex, ey], j / 16); pts.push([px + (noise(j + seed) - 0.5) * 70, py]); }
-    pts.push([ex, ey]);
-    c.save(); c.globalAlpha *= a;
-    line(c, pts, rgba('#b9a8ff', 0.4), 14); line(c, pts, white, 2.6);
-    const k = 6 + floor(noise(seed + 3) * 5), br = [pts[k]], dir = noise(seed + 9) > 0.5 ? 1 : -1;
-    for (let j = 1; j < 7; j++) br.push([pts[k][0] + j * 18 * dir + (noise(j + seed + 20) - 0.5) * 30, pts[k][1] + j * 26]);
-    line(c, br, rgba('#b9a8ff', 0.35), 8); line(c, br, white, 1.6);
-    glow(c, x, y + 30, 200, '#b9a8ff', 0.6);
     c.restore();
   }
   // A mountain spire: a shaded body, a lit face, a rim of light and a few ledges.
@@ -166,44 +137,8 @@
     else { c.beginPath(); c.ellipse(0, 0, sz, sz * 0.42, 0, 0, tau); c.fillStyle = fade(c, -sz, 0, sz, 0, deep(col, 0.25), col, light(col, 0.4)); c.fill(); line(c, [[-sz, 0], [sz, 0]], rgba(deep(col, 0.5), 0.6), 1); }
     c.restore();
   }
-  // A funnel in depth. pass -1 draws the half behind its axis (and the inner glow), pass 1 the half in front, so things
-  // drawn between the two passes sit inside it. v: x, y0 (bottom), y1 (top), r0, r1, lean (top's shift), cols, spin,
-  // a (alpha), w (stroke scale), kind and debris (what it carries), ds (debris size), n (bands), seed.
-  function vortex(c, v, t, pass) {
-    if (!v.a || v.a <= 0) return;
-    const N = v.n || 18, cols = v.cols, seed = v.seed || 0, spin = v.spin || 1;
-    const rad = u => lerp(v.r0, v.r1, pow(u, 1.25));
-    const axis = u => [v.x + (v.lean || 0) * u * u + sin(t * 1.7 + u * 5 + seed) * rad(u) * 0.08, lerp(v.y0, v.y1, u)];
-    c.save(); c.globalAlpha *= v.a;
-    if (pass < 0) for (let i = 0; i < 7; i++) { const u = i / 6; glow(c, ...axis(u), rad(u) * 1.1, cols[i % cols.length], 0.16); }
-    for (let i = 0; i < N; i++) {
-      const u = i / (N - 1), [cx, cy] = axis(u), r = rad(u), ry = r * 0.2;
-      for (let k = 0; k < 4; k++) {
-        const a0 = spin * t * (3.4 - u * 1.8) + k * tau / 4 + noise(i * 7 + k + seed) * 2, len = 0.9 + 1.1 * noise(i * 3 + k + 40 + seed);
-        const col = cols[(i + k) % cols.length], w = (2 + 7 * (1 - u * 0.5)) * (0.6 + 0.7 * noise(i + k * 11 + seed)) * (v.w || 1);
-        let seg = [];
-        const flush = () => {
-          if (seg.length > 1) {
-            if (pass > 0) { line(c, seg, rgba(col, 0.92), w); line(c, seg, rgba(white, 0.4), w * 0.25); }
-            else line(c, seg, rgba(deep(col, 0.4), 0.7), w * 0.7);
-          }
-          seg = [];
-        };
-        for (let q = 0; q <= 12; q++) {
-          const an = a0 + spin * len * q / 12, sn = sin(an);
-          if ((sn >= 0) === (pass > 0)) seg.push([cx + cos(an) * r, cy + sn * ry]); else flush();
-        }
-        flush();
-      }
-    }
-    for (let j = 0; j < (v.debris || 0); j++) {
-      const u = frac(noise(j + 300 + seed) + t * 0.06), an = noise(j + 301 + seed) * tau + spin * t * (2.4 + noise(j + 302) * 2.2), sn = sin(an);
-      if ((sn >= 0) !== (pass > 0)) continue;
-      const [cx, cy] = axis(u), r = rad(u) * (1.05 + 0.3 * noise(j + 303)), sz = (3 + 6 * noise(j + 304)) * (1 + 0.5 * sn) * (v.ds || 1);
-      bit(c, v.kind, cx + cos(an) * r, cy + sn * r * 0.2, sz, an * 2 + j, v.kind === 'air' ? leafC[j % 4] : cols[j % cols.length]);
-    }
-    c.restore();
-  }
+  // The kit's vortex, carrying this season's debris: leaves in the air funnel, droplets, rocks or dark shards.
+  const vortex = (c, v, t, pass) => whirl(c, v.debris ? { ...v, bit: (cc, x, y, sz, rot, j) => bit(cc, v.kind, x, y, sz, rot, v.kind === 'air' ? leafC[j % 4] : v.cols[j % v.cols.length]) } : v, t, pass);
   // A ninja, drawn as a shaded figure with a rim of light and a long scarf. Feet at y, about 140 units tall. o: suit (0
   // to 1, training wear to suited), leap (0 to 1), crouch, run, step, arms (0 down to 1 up), bow, dir, alpha, scarf.
   function ninja(c, x, y, s, a, t, col, o = {}) {
@@ -249,35 +184,6 @@
     c.beginPath(); c.arc(0, -64, 15, -1.4, -0.2); c.lineWidth = 2.5; c.strokeStyle = rgba(white, 0.5); c.stroke();
     if (o.flash) glow(c, 0, -40, 120, white, o.flash);
     c.restore(); c.restore();
-  }
-  function streaks(c, X, Y, t, v, a, n, seed, col = white, y0 = -Y, y1 = Y) {
-    if (a <= 0) return;
-    const W = 2 * X + 600, dir = v < 0 ? -1 : 1;
-    for (let i = 0; i < n; i++) {
-      const sp = 0.6 + 0.8 * noise(i + seed + 1), y = lerp(y0, y1, noise(i + seed));
-      const x = -X - 300 + frac(noise(i + seed + 2) + t * v * sp / W) * W, len = (60 + 170 * noise(i + seed + 3)) * dir;
-      line(c, [[x, y], [x - len * 0.5, y + 3 * sin(t * 3 + i)], [x - len, y]], rgba(col, a * (0.2 + 0.5 * noise(i + seed + 4))), 1 + 2.5 * noise(i + seed + 5));
-    }
-  }
-  function puffs(c, x, y, r, u, seed, col = '#e2d4b8') {
-    if (u <= 0 || u >= 1) return;
-    c.save(); c.globalAlpha *= 1 - u;
-    for (let i = 0; i < 10; i++) {
-      const an = i * tau / 10 + noise(i + seed), d = r * ease(u) * (0.5 + 0.6 * noise(i + seed + 1)), rr = r * (0.25 + 0.35 * u) * (0.7 + 0.5 * noise(i + seed + 2));
-      const px = x + cos(an) * d, py = y + sin(an) * d * 0.35 - u * 20;
-      disc(c, px, py, rr, fade(c, px, py - rr, px, py + rr, light(col, 0.5), col, deep(col, 0.25)));
-    }
-    c.restore();
-  }
-  // Wind ribbons: a tapered band along a curve, clear at its tail and bright at its head.
-  function ribbon(c, pts, w, col, a) {
-    if (a <= 0 || pts.length < 2) return;
-    const top = [], bot = [];
-    pts.forEach((p, i) => {
-      const q = pts[min(i + 1, pts.length - 1)], o = pts[max(i - 1, 0)], dx = q[0] - o[0], dy = q[1] - o[1], l = hypot(dx, dy) || 1, ww = w * sin(PI * (i + 0.5) / pts.length);
-      top.push([p[0] - dy / l * ww, p[1] + dx / l * ww]); bot.push([p[0] + dy / l * ww, p[1] - dx / l * ww]);
-    });
-    poly(c, top.concat(bot.reverse()), fade(c, ...pts[0], ...pts[pts.length - 1], rgba(col, 0), rgba(col, 0.7 * a), rgba(white, 0.9 * a)));
   }
 
   // ---- Act 1: Eye of the Storm ----
@@ -450,30 +356,6 @@
     while (i + 1 < palettes.length && s >= palettes[i + 1][0]) i++;
     const [t0, cur] = palettes[i], prev = palettes[max(0, i - 1)][1], u = i ? rise(s, t0, t0 + 1.4) : 1;
     return cur.map((col, n) => tint(prev[n], col, u));
-  }
-  // The cyclone's wall from inside: rings of wind racing toward the camera from a vanishing point that drifts.
-  function tunnel(c, X, Y, t, sp, centre, pal, alpha, spinDir) {
-    if (alpha <= 0) return;
-    const reach = hypot(X, Y) * 1.3, rad = q => 50 + q * q * reach;
-    c.save(); c.globalAlpha *= alpha;
-    glow(c, ...centre, reach * 0.5, '#cfe6ff', 0.35);
-    glow(c, ...centre, 160, white, 0.6);
-    for (let j = 0; j < 16; j++) {
-      const q = (j + frac(sp)) / 16, r = rad(q), cen = mix(centre, [0, 0], q), fadeA = sin(min(1, q * 1.3) * PI * 0.5) * (1 - pow(q, 8));
-      ring(c, ...cen, r, rgba(pal[j % 4], 0.07 * fadeA), 6 + 60 * q * q);
-      for (let i = 0; i < 12; i++) {
-        const a0 = i * tau / 12 + spinDir * (t * 0.9 + q * 2.6) + noise(i + j * 9) * 0.5, len = 0.35 + 0.4 * noise(i + j * 13 + 7);
-        c.beginPath(); c.arc(...cen, r, a0, a0 + len);
-        c.strokeStyle = rgba(pal[(i + j) % 4], 0.85 * fadeA); c.lineWidth = (3 + 24 * q * q) * (0.5 + noise(i + j * 3)); c.stroke();
-        if (q > 0.4) { c.beginPath(); c.arc(...cen, r, a0 + len * 0.2, a0 + len * 0.6); c.strokeStyle = rgba(white, 0.35 * fadeA); c.lineWidth = 2 + 4 * q; c.stroke(); }
-      }
-    }
-    for (let i = 0; i < 70; i++) {
-      const q = frac(noise(i + 900) + sp * (0.8 + 0.6 * noise(i + 901)) / 4), an = noise(i + 902) * tau + spinDir * (t * 0.9 + q * 2.6), q2 = min(1, q + 0.08);
-      const p0 = polar(...mix(centre, [0, 0], q), an, rad(q)), p1 = polar(...mix(centre, [0, 0], q2), an + spinDir * 0.2, rad(q2));
-      line(c, [p0, p1], rgba(pal[i % 4], 0.8 * q), 1 + 5 * q * q);
-    }
-    c.restore();
   }
   function trail({ pieces, duration }) {
     const sc = theatre(), { X, Y, place, shoot } = sc, halves = packPair(sc);
