@@ -1399,6 +1399,54 @@
     return { g, scr };
   }
 
+  // Glitch lands on the far lip of each gap and fires back across it. Time the
+  // crossing against the casing's actual jump, which varies with the window.
+  function mgGapCounter(level, ink, plan, gap, hit, next, size, duration, poseEvents, timeline) {
+    const { dir, gy, vp } = plan, span = next.f - hit.f;
+    const ledgeX = clamp(plan.X(gap[1] + 0.06), vp.x0 + size / 2, vp.x1 - size / 2);
+    const ledgeY = gy - size * (121 - 64) / 128;
+    // Offset from the sprite pivot to the extended hand in the special pose.
+    const muzzleX = ledgeX - dir * size * 0.37, muzzleY = ledgeY - size * 0.07;
+    const endX = plan.X(gap[0] - 0.045), endY = gy - size * 0.04;
+    const crossAt = 0.91;
+    const crossing = mgSampleAt(plan, hit.f + crossAt * span);
+    const ratio = clamp((crossing.x + plan.r.left - muzzleX) / (endX - muzzleX), 0, 1);
+    const travel = 0.20, release = crossAt - travel * ratio;
+    const time = u => (hit.f + u * span) * duration;
+    const charge = time(0.36), fire = time(release), land = time(release + travel);
+    poseEvents.push([charge, fire - 1, 'windup'], [fire - 1, time(release + 0.10), 'special']);
+
+    const sizePx = clamp(size * 0.085, 2.5, 5.5);
+    const bolt = pin(svgEl('g', { opacity: 0 }, level));
+    const pixels = svgEl('g', { transform: `scale(${-dir * sizePx} ${sizePx})` }, bolt);
+    svgEl('path', { d: 'M-3 -1H0V-1.6H1.5L3 0 1.5 1.6H0V1H-3L-1.8 0Z', fill: '#d52284', stroke: '#351643', 'stroke-width': 0.45 }, pixels);
+    svgEl('path', { d: 'M-0.8 -0.45H1L1.8 0 1 0.45H-0.8ZM-4 -1.1H-3.35V-0.55H-4Z', fill: '#fff0fe' }, pixels);
+    timeline(bolt, [[0, { transform: TF(muzzleX, muzzleY), opacity: 0, easing: STEP }],
+      [fire, { transform: TF(muzzleX, muzzleY), opacity: 1 }],
+      [land, { transform: TF(endX, endY), opacity: 1, easing: STEP }],
+      [land + 1, { transform: TF(endX, endY), opacity: 0 }]]);
+
+    ink.pulse(charge, fire - charge, '#ff74c5', muzzleX, muzzleY, size * 0.48, size * 0.34, true);
+    ink.sweep(fire, (land - fire) / 0.72, '#ff4fa9', sizePx * 1.2, [muzzleX, muzzleY],
+      [(muzzleX + endX) / 2, (muzzleY + endY) / 2], [endX, endY]);
+    ink.pulse(land, 240, '#ff90ce', endX, gy, size * 0.42, size * 0.09);
+
+    // Snap back from the hit, plant on the ledge, then recoil into the jump
+    // that leaves Glitch exposed directly above the casing at the next hit.
+    return u => {
+      const advance = ease((u - 0.13) / 0.23);
+      if (u < 0.36) {
+        const x = hit.x + (ledgeX - hit.x) * advance;
+        const y = hit.y + (ledgeY - hit.y) * advance;
+        const recoil = Math.sin(Math.PI * clamp(u / 0.36, 0, 1));
+        return [x + dir * size * 0.23 * recoil, y - size * 0.18 * recoil];
+      }
+      const jump = clamp((u - release) / (1 - release), 0, 1);
+      return [ledgeX + (next.x - ledgeX) * ease(jump) + dir * size * 0.12 * Math.sin(Math.PI * jump),
+        ledgeY + (next.y - ledgeY) * ease(jump) - size * 0.14 * Math.sin(Math.PI * jump)];
+    };
+  }
+
   function mgTrail({ overlay, pieces, stage, duration }) {
     const plan = mgPlan, fly = mgFly;
     mgPlan = null; mgFly = null;
@@ -1493,15 +1541,15 @@
         for (let y = gy; y < vp.y1; y += cell * 1.4) svgEl('path', { d: mgRect(x + ((Math.round((y - gy) / (cell * 1.4)) % 2) * bw / 2) - bw / 2, y, bw - 1, cell * 1.4 - 1), fill: y === gy ? '#3fbf4a' : '#c0622a', stroke: y === gy ? '#1e7a2a' : '#6a2a10', 'stroke-width': 0.8 }, gb);
       }
       MG_GAPS.forEach(([a, b]) => { const x0 = Math.min(plan.X(a), plan.X(b)), x1 = Math.max(plan.X(a), plan.X(b)); svgEl('path', { d: mgRect(x0, gy, x1 - x0, vp.y1 - gy), fill: '#0a0a24' }, lv); });
-      // the boss fight: a glitch boss of corrupt pixels comes in from the edge of the level and waits over each of the
-      // part's hops; the part strikes it from below at the top of each one. Across the top of the game, the health
-      // bars (the team's full, the glitch's draining with each hit) and the round timer
+      // Glitch counters from the far ledge of both gaps. The casing clears each shot
+      // on its way to the next hit, keeping the team's health and combo intact.
       const bossW = clamp(vp.h * 0.26, 18 * s, 44 * s);
       const impactInk = mgFightInk(lv, vp);
       const boss = pin(svgEl('g', {}, lv)), bIn = svgEl('g', {}, boss);
-      mgCell(bIn, GLITCH, 'portrait', -bossW * 0.6, -bossW * 0.6, bossW * 1.2);
+      const size = bossW * 1.45;
+      const actor = svgEl('g', { transform: `translate(0 ${px(size * (121 - 64) / 128)}) scale(${plan.dir} 1)` }, bIn);
+      const timeline = (node, pairs) => node.animate(mgKF(duration, pairs), { duration, fill: 'both', easing: 'linear' });
       const bFlash = svgEl('path', { d: mgDot(0, 0, bossW * 0.55), fill: '#ffffff', opacity: 0 }, bIn);
-      bIn.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${px(-3 * s)}px)` }, { transform: 'translateY(0px)' }], { duration: 900, iterations: Math.ceil(duration / 900) + 4 });
       const hudY = vp.y0 + 4 * s, hh = Math.max(4, 6 * s), mid = (vp.x0 + vp.x1) / 2, hg = 13 * s, bL = [vp.x0 + 5 * s, mid - hg], bR = [mid + hg, vp.x1 - 5 * s];
       [bL, bR].forEach(([x0, x1]) => svgEl('path', { d: mgRect(x0 - 1, hudY - 1, x1 - x0 + 2, hh + 2), fill: '#2a0a0a', stroke: '#000000', 'stroke-width': 1 }, lv));
       svgEl('path', { d: mgRect(bL[0], hudY, bL[1] - bL[0], hh), fill: '#ffd23a' }, lv);
@@ -1528,6 +1576,15 @@
         impactInk.pulse(impact, 300, i === hits.length-1 ? '#ff87cc' : '#ffe390',
           h.x,h.y+bossW*0.32, bossW*(i === hits.length-1 ? 1.2 : 0.7),bossW*0.45);
       });
+      const poses = hits.map(h => [ms(h.f), ms(h.f) + 160, 'hit']);
+      const counters = new Map();
+      hits.slice(1).forEach((next, k) => {
+        const jumpX = MG_COINS[k + 1][0];
+        const gap = MG_GAPS.find(([a, b]) => a <= jumpX && jumpX <= b);
+        if (gap) counters.set(k, mgGapCounter(lv, impactInk, plan, gap, hits[k], next, size, duration, poses, timeline));
+      });
+      mgFrames(actor, GLITCH, size * 2.4 / 128).play(timeline,
+        mgSeq(ms(plan.run[0]), duration, poses.sort((a, b) => a[0] - b[0])));
       const ent = { x: plan.dir > 0 ? vp.x1 + bossW : vp.x0 - bossW, y: hits[0].y }, f0 = plan.run[0] - 0.06;
       const bossAt = f => {
         const H = hits, L = H.length - 1, lp = (a, b, u) => [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u];
@@ -1535,6 +1592,8 @@
         for (let k = 0; k < L; k++) {
           if (f >= H[k + 1].f) continue;
           const u = (f - H[k].f) / (H[k + 1].f - H[k].f), kb = { x: H[k].x + plan.dir * bossW * 0.5, y: H[k].y - bossW * 0.35 };
+          const counter = counters.get(k);
+          if (counter) return counter(u);
           if (u < 0.22) return lp(H[k], kb, ease(u / 0.22));
           const dash = clamp((u-0.22)/0.64, 0, 1);
           const [x,y] = lp(kb, H[k+1], ease(dash));
@@ -1607,8 +1666,8 @@
           const fl = svgEl('g', {}, pageG);
           svgEl('path', { d: mgPoly(plan.V.map(v => [v.x, v.y])), fill: '#ffffff', opacity: 0 }, fl).animate([{ opacity: 0 }, { opacity: 0.7, offset: 0.3 }, { opacity: 0 }], { duration: 600, delay: 18 * 45 + 100, fill: 'both' });
         }
-        // the boss fight: the boss glides to wait over the next hop; each strike flashes it, knocks it back, drains its
-        // bar and adds to the combo; the fifth is the K.O.
+        // The boss's movement, counter effects and casing follow the same flight clock.
+        // Damage and the combo advance once per contact; the fifth is the K.O.
         const Fi = fight, ko = hits.length && hits[hits.length - 1].done;
         Fi.impactInk.draw(t);
         if (!ko) { const [bx, by] = Fi.bossAt(f); Fi.boss.style.transform = TF(bx, by); }
