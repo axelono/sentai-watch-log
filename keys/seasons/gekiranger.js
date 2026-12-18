@@ -10,8 +10,8 @@
 (function (root) {
   'use strict';
   const { themes, svgEl, pageLayer, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
-  const { tau, phase, rise, gate, noise, mix, polar, line, poly, disc, fade, glow, theatre, box, ring, label,
-    frac, rgba, light, deep, curve, cloud, bolt, streaks, puffs, ribbon } = root.SentaiKeyTurnKit.canvas;
+  const { tau, phase, ease, rise, gate, noise, mix, polar, line, poly, disc, fade, glow, theatre, box, ring, label,
+    frac, rgba, light, deep, ramp, cloud, bolt, streaks, puffs, ribbon } = root.SentaiKeyTurnKit.canvas;
   const { aim: lensAim, face, seg, vfade, depthKey: dd, farPoint, paint, solid, blocks, inView } = root.SentaiKeyTurnKit.canvas.space;
   const { sin, cos, PI, abs, min, max, floor, hypot, atan2, sqrt } = Math;
   const F = 700, lens = { f: F, near: 6 };
@@ -19,8 +19,6 @@
   const mix3 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
   const add3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
   const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const bank = (ctxs, roll) => { for (const x of ctxs) { x.save(); x.rotate(roll); } };
-  const unbank = ctxs => { for (const x of ctxs) x.restore(); };
   const sides = [-1, 1];
 
   // The three, in mark order: cheetah (left mark), tiger (middle, red), jaguar (right mark).
@@ -217,38 +215,57 @@
   // far arm and leg [upper, lower]. Far limbs are drawn first and darker; every limb is a tapered capsule shaded across its
   // width, with a thin rim of light. look: { suit: [hi, base, deep], skin, hair, helmet, visor, belt, hat, scythe, robe,
   // ears, tail, mane, glow, small }. ----
-  function limb(c, a, b, w0, w1, cols, rim) {
+  // A limb from a to b, w0 to w1 thick, its sides bowed out by bulge (a muscle), shaded across with a rim of light.
+  function limb(c, a, b, w0, w1, cols, rim, bulge = 0.22) {
     const dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], wm = (w0 + w1) / 2 * (1 + bulge), mo = [m[0] - dx * 0.12, m[1] - dy * 0.12];
     c.beginPath();
-    c.moveTo(a[0] + nx * w0, a[1] + ny * w0); c.lineTo(b[0] + nx * w1, b[1] + ny * w1);
+    c.moveTo(a[0] + nx * w0, a[1] + ny * w0);
+    c.quadraticCurveTo(mo[0] + nx * wm * 1.15, mo[1] + ny * wm * 1.15, b[0] + nx * w1, b[1] + ny * w1);
     c.arc(b[0], b[1], w1, atan2(ny, nx), atan2(ny, nx) - PI, true);
-    c.lineTo(a[0] - nx * w0, a[1] - ny * w0);
+    c.quadraticCurveTo(m[0] - nx * wm, m[1] - ny * wm, a[0] - nx * w0, a[1] - ny * w0);
     c.arc(a[0], a[1], w0, atan2(-ny, -nx), atan2(-ny, -nx) - PI, true);
-    c.fillStyle = fade(c, a[0] + nx * w0, a[1] + ny * w0, a[0] - nx * w0, a[1] - ny * w0, cols[0], cols[1], cols[2]); c.fill();
-    if (rim) { c.beginPath(); c.moveTo(a[0] + nx * w0 * 0.8, a[1] + ny * w0 * 0.8); c.lineTo(b[0] + nx * w1 * 0.8, b[1] + ny * w1 * 0.8); c.strokeStyle = rim; c.lineWidth = 1.4; c.stroke(); }
+    c.fillStyle = fade(c, a[0] + nx * w0 * 1.2, a[1] + ny * w0 * 1.2, a[0] - nx * w0 * 1.2, a[1] - ny * w0 * 1.2, cols[0], cols[1], cols[2]); c.fill();
+    if (rim) { c.beginPath(); c.moveTo(a[0] + nx * w0 * 0.85, a[1] + ny * w0 * 0.85); c.quadraticCurveTo(mo[0] + nx * wm, mo[1] + ny * wm, b[0] + nx * w1 * 0.85, b[1] + ny * w1 * 0.85); c.strokeStyle = rim; c.lineWidth = 1.5; c.stroke(); }
   }
   const dim = (cols, k) => cols.map(v => deep(v, k));
+  // A fist or an open claw at h, pointing along the forearm (from e).
+  function hand(c, e, h, col, claw, clawCol, far) {
+    const dx = h[0] - e[0], dy = h[1] - e[1], l = hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, an = atan2(uy, ux);
+    c.save(); c.translate(h[0], h[1]); c.rotate(an);
+    const f = far ? deep(col[1], 0.3) : col[1];
+    c.beginPath(); c.ellipse(4, 0, 8.5, 6.8, 0, 0, tau); c.fillStyle = fade(c, 0, -7, 0, 7, far ? f : col[0], f, col[2]); c.fill();
+    if (claw) for (let j = -1; j <= 1; j++) { c.beginPath(); c.moveTo(9, j * 3.6); c.quadraticCurveTo(15, j * 4.4 - 1, 18, j * 5 + 3); c.strokeStyle = far ? deep(f, 0.2) : f; c.lineWidth = 3.2; c.stroke(); if (!far) { c.beginPath(); c.moveTo(16, j * 4.8 + 1); c.lineTo(20, j * 5.4 + 5); c.strokeStyle = clawCol || '#fff4d8'; c.lineWidth = 1.4; c.stroke(); } }
+    else { for (let j = 0; j < 3; j++) line(c, [[6, -4 + j * 3.6], [11, -4 + j * 3.6]], rgba('#000000', 0.25), 1); disc(c, 2, -5.5, 3.2, f); }
+    c.restore();
+  }
   function fig(c, x, y, s, pz, look, dir = 1, a = 1) {
     if (s <= 0.02 || a <= 0) return;
-    const L1 = 46, L2 = 46, U1 = 31, U2 = 29, T = 60;
+    const L1 = 46, L2 = 46, U1 = 31, U2 = 29, T = 60, tt = look.t || 0;
     c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s * dir, s);
     const legs = pz.legs || [[0, 0], [0, 0]], arms = pz.arms || [[0.1, 0.2], [-0.1, 0.1]], lean = pz.lean || 0;
     const ext = l => L1 * cos(l[0]) + L2 * cos(l[1]);
     const hipH = max(ext(legs[0]), ext(legs[1])) + (pz.lift || 0);
     const hip = [0, -hipH], neck = [hip[0] + T * sin(lean), hip[1] - T * cos(lean)];
-    const suit = look.suit, skin = look.skin || ['#ffd8b0', '#e0a070', '#8a5030'], rim = rgba(look.rimCol || white, 0.55);
+    const suit = look.suit, skin = look.skin || ['#ffd8b0', '#e0a070', '#8a5030'], rim = rgba(look.rimCol || white, 0.6);
+    // a soft contact shadow on the ground
+    if (!pz.lift || pz.lift < 20) { c.beginPath(); c.ellipse(4, 2, 34, 6, 0, 0, tau); c.fillStyle = rgba('#000000', 0.22); c.fill(); }
     const legEnd = (l, off) => { const h = [hip[0] + off, hip[1]], k = [h[0] + L1 * sin(l[0]), h[1] + L1 * cos(l[0])]; return [h, k, [k[0] + L2 * sin(l[1]), k[1] + L2 * cos(l[1])]]; };
     const sh = [neck[0] + 4 * sin(lean), neck[1] + 6];
     const armEnd = (r, off) => { const h = [sh[0] + off, sh[1]], e = [h[0] + U1 * sin(r[0]), h[1] + U1 * cos(r[0])]; return [h, e, [e[0] + U2 * sin(r[1]), e[1] + U2 * cos(r[1])]]; };
     const legCols = look.legs || suit, armCols = look.arms || suit;
     const drawLeg = (l, off, far) => {
       const [h, k, f] = legEnd(l, off), cl = far ? dim(legCols, 0.35) : legCols;
-      limb(c, h, k, 10, 8, cl, far ? null : rim); limb(c, k, f, 8, 6, cl, far ? null : rim);
-      c.beginPath(); c.ellipse(f[0] + 6, f[1] - 1, 10, 5, 0, 0, tau); c.fillStyle = far ? deep(look.boot || legCols[2], 0.3) : (look.boot || legCols[2]); c.fill();
+      limb(c, h, k, 11, 8, cl, far ? null : rim, 0.3); limb(c, k, f, 8, 5.5, cl, far ? null : rim, 0.35);
+      if (look.stripe && !far) { c.save(); c.globalAlpha *= 0.9; limb(c, mix(h, k, 0.15), mix(h, k, 0.85), 2.2, 2, [look.stripe, look.stripe, deep(look.stripe, 0.3)], null, 0); c.restore(); }
+      if (look.rags && !far) { const m = mix(k, f, 0.2); poly(c, [[m[0] - 9, m[1] - 6], [m[0] + 10, m[1] - 6], [m[0] + 7, m[1] + 4], [m[0] + 2, m[1] - 1], [m[0] - 3, m[1] + 5], [m[0] - 8, m[1] - 1]], legCols[2]); }
+      const bt = far ? deep(look.boot || legCols[2], 0.3) : (look.boot || legCols[2]);
+      c.beginPath(); c.moveTo(f[0] - 6, f[1] - 6); c.quadraticCurveTo(f[0] + 4, f[1] - 9, f[0] + 16, f[1] - 2); c.lineTo(f[0] + 17, f[1] + 1); c.lineTo(f[0] - 7, f[1] + 1); c.closePath();
+      c.fillStyle = fade(c, f[0], f[1] - 9, f[0], f[1] + 1, light(bt, 0.3), bt, deep(bt, 0.4)); c.fill();
     };
     const drawArm = (r, off, far) => {
       const [h, e, hd] = armEnd(r, off), cl = far ? dim(armCols, 0.35) : armCols;
-      limb(c, h, e, 7.5, 6.5, cl, far ? null : rim);
+      limb(c, h, e, 8, 6.5, cl, far ? null : rim, 0.35);
       if (look.scythe) {
         limb(c, e, hd, 6.5, 4, far ? dim(look.scythe, 0.3) : look.scythe, rim);
         const dx = hd[0] - e[0], dy = hd[1] - e[1], l = hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
@@ -257,50 +274,77 @@
         c.fillStyle = fade(c, e[0], e[1], hd[0], hd[1], light(look.scythe[1], 0.6), look.scythe[1], deep(look.scythe[1], 0.4)); c.fill();
         c.strokeStyle = rgba(white, far ? 0.2 : 0.7); c.lineWidth = 1.2; c.stroke();
       } else {
-        limb(c, e, hd, 6.5, 5.5, cl, far ? null : rim);
+        limb(c, e, hd, 6.5, 5, cl, far ? null : rim, 0.3);
         if (look.staff && !far) line(c, [[hd[0] + 6, hd[1] - 46], [hd[0] - 4, hd[1] + 96]], look.staff, 5);
-        const hc = look.gloves || (look.bare ? skin : null);
-        disc(c, hd[0], hd[1], 6.5, far ? deep((hc || cl)[1], 0.3) : (hc || cl)[1]);
-        if (pz.claw && !far) for (let j = -1; j <= 1; j++) line(c, [[hd[0] + 3, hd[1] + j * 3.5], [hd[0] + 11, hd[1] + j * 4.5 + 2]], rgba(look.clawCol || gold, 0.9), 1.6);
+        const hc = look.gloves || (look.bare ? skin : cl);
+        hand(c, e, hd, far ? dim(hc, 0.3) : hc, pz.claw, look.clawCol, far);
       }
     };
-    if (look.tail) { const tp = [[hip[0] - 8, hip[1] + 4], [hip[0] - 40, hip[1] + 20], [hip[0] - 34, hip[1] - 26]]; line(c, tp, look.tail, 6); }
+    if (look.tail) { const tp = [[hip[0] - 8, hip[1] + 4], [hip[0] - 40, hip[1] + 20 + 4 * sin(tt * 2)], [hip[0] - 34, hip[1] - 26]]; line(c, tp, deep(look.tail, 0.3), 8); line(c, tp, look.tail, 5); }
     if (look.aura) { glow(c, neck[0], (neck[1] + hip[1]) / 2, 150, look.aura, look.auraA ?? 0.6); }
-    drawArm(arms[1], -6, true);
+    drawArm(arms[1], -7, true);
     drawLeg(legs[1], -5, true);
-    // torso: shoulders 32 wide in 3/4, hips 24, robe flaring for the master.
-    const tw = look.robe ? 30 : 16, hw = look.robe ? 34 : 12;
-    const ca = cos(lean), sa = sin(lean);
-    const tq = [[neck[0] - tw * ca * 0.9, neck[1] - tw * sa * 0.9 + 4], [neck[0] + tw * ca, neck[1] + tw * sa + 4], [hip[0] + hw * ca, hip[1] + hw * sa + (look.robe ? 30 : 6)], [hip[0] - hw * ca, hip[1] - hw * sa + (look.robe ? 30 : 6)]];
-    c.beginPath(); c.moveTo(...tq[0]); c.quadraticCurveTo(neck[0], neck[1] - 6, ...tq[1]); c.quadraticCurveTo(tq[1][0] + 6 * ca, (tq[1][1] + tq[2][1]) / 2, ...tq[2]);
-    c.lineTo(...tq[3]); c.quadraticCurveTo(tq[0][0] - 6 * ca, (tq[0][1] + tq[3][1]) / 2, ...tq[0]);
-    c.fillStyle = fade(c, tq[1][0], tq[1][1], tq[3][0], tq[3][1], suit[0], suit[1], suit[2]); c.fill();
-    c.strokeStyle = rim; c.lineWidth = 1.4; c.stroke();
-    if (look.belt) { const b0 = mix(tq[3], tq[0], 0.18), b1 = mix(tq[2], tq[1], 0.18); line(c, [b0, b1], look.belt, 5); }
-    if (look.chest) { const m = mix(mix(tq[0], tq[1], 0.5), mix(tq[2], tq[3], 0.5), 0.3); look.chest(c, m[0], m[1], lean); }
+    // torso: a chest that narrows to the waist, a back that curves, shoulder caps; the master's robe flares
+    const ca = cos(lean), sa = sin(lean), robe = look.robe;
+    const P2 = (u, v) => [hip[0] + (neck[0] - hip[0]) * u + v * ca, hip[1] + (neck[1] - hip[1]) * u + v * sa];
+    const front = robe ? [[P2(1, 16), P2(0.6, 24), P2(0.2, 30), P2(-0.45, 40)]] : [[P2(1, 13), P2(0.72, 17), P2(0.35, 12), P2(0, 12)]];
+    const backS = robe ? [[P2(1, -14), P2(0.6, -22), P2(0.2, -28), P2(-0.45, -38)]] : [[P2(1, -13), P2(0.7, -14), P2(0.35, -10), P2(0, -12)]];
+    const F0 = front[0], B0 = backS[0];
+    c.beginPath(); c.moveTo(...B0[0]); c.quadraticCurveTo(neck[0] - 2 * sa, neck[1] - 8, ...F0[0]);
+    c.bezierCurveTo(...F0[1], ...F0[2], ...F0[3]);
+    c.lineTo(...B0[3]); c.bezierCurveTo(...B0[2], ...B0[1], ...B0[0]); c.closePath();
+    c.fillStyle = fade(c, F0[1][0], F0[1][1], B0[2][0], B0[2][1], suit[0], suit[1], suit[2]); c.fill();
+    c.strokeStyle = rim; c.lineWidth = 1.5; c.stroke();
+    // folds and seams
+    c.save(); c.clip();
+    if (look.trim) { line(c, [P2(0.95, 13), P2(0.5, 2), P2(0.05, 6)], look.trim, 5); line(c, [P2(0.95, -6), P2(0.55, -4)], look.trim, 3); }
+    if (look.stripe) for (let j = 0; j < 3; j++) line(c, [P2(0.85 - j * 0.2, -14), P2(0.75 - j * 0.2, 2), P2(0.8 - j * 0.2, 16)], rgba(look.stripe, 0.85), 3.2);
+    for (let j = 0; j < 3; j++) line(c, [P2(0.15 + j * 0.25, -8), P2(0.2 + j * 0.25, 4)], rgba('#000000', 0.12), 2);
+    if (look.rags) poly(c, [P2(0.05, -16), P2(-0.15, -10), P2(-0.05, -4), P2(-0.2, 2), P2(-0.05, 8), P2(-0.18, 14), P2(0.05, 16)], suit[2]);
+    c.restore();
+    for (const sdx of [1]) { const sc0 = P2(0.92, 9 * sdx); disc(c, sc0[0], sc0[1], 8.5, fade(c, sc0[0], sc0[1] - 8, sc0[0], sc0[1] + 8, armCols[0], armCols[1], armCols[2])); }
+    if (look.belt) { const b0 = P2(0.12, -13), b1 = P2(0.12, 13); line(c, [b0, b1], deep(look.belt, 0.3), 7); line(c, [b0, b1], look.belt, 4.5); const bk = P2(0.12, 9); box(c, bk[0] - 4, bk[1] - 4, 8, 8, light(look.belt, 0.4)); }
+    if (look.chest) { const m = P2(0.6, 4); look.chest(c, m[0], m[1], lean); }
     drawLeg(legs[0], 5, false);
-    // head
-    const hd = [neck[0] + 4 * sin(lean + (pz.head || 0)), neck[1] - 16 * cos(lean) - 2], hr = look.small ? 15 : 13;
+    // head: neck, jaw, nose, eye and brow; hair with strands, or a helmet with its visor
+    const hd = [neck[0] + 4 * sin(lean + (pz.head || 0)), neck[1] - 16 * cos(lean) - 2], hr = look.small ? 15 : 13, hl = pz.head || 0;
     if (look.mane) {
       c.save(); c.globalCompositeOperation = 'lighter';
-      for (let j = 0; j < 14; j++) { const an = j / 14 * tau + (look.t || 0) * 0.8, L = 26 + 12 * sin((look.t || 0) * 5 + j * 1.7); poly(c, [polar(hd[0], hd[1], an - 0.22, hr), polar(hd[0], hd[1], an, hr + L), polar(hd[0], hd[1], an + 0.22, hr)], rgba(look.mane, 0.6)); }
+      for (let j = 0; j < 14; j++) { const an = j / 14 * tau + tt * 0.8, L = 26 + 12 * sin(tt * 5 + j * 1.7); poly(c, [polar(hd[0], hd[1], an - 0.22, hr), polar(hd[0], hd[1], an, hr + L), polar(hd[0], hd[1], an + 0.22, hr)], rgba(look.mane, 0.6)); }
       c.restore();
     }
-    disc(c, hd[0], hd[1] + 9, 5, skin[2]);
+    limb(c, [hd[0] - 1, hd[1] + 6], [neck[0], neck[1] + 2], 5.5, 6.5, look.helmet ? suit : skin, null, 0);
     if (look.helmet) {
-      disc(c, hd[0], hd[1], hr, fade(c, hd[0] - hr, hd[1] - hr, hd[0] + hr, hd[1] + hr, light(look.helmet, 0.45), look.helmet, deep(look.helmet, 0.5)));
-      c.beginPath(); c.ellipse(hd[0] + 5, hd[1] + 1, 8, 5.5, 0, 0, tau); c.fillStyle = look.visor || '#101018'; c.fill();
-      c.beginPath(); c.arc(hd[0], hd[1], hr - 1, -2.4, -1.2); c.strokeStyle = rgba(white, 0.7); c.lineWidth = 2; c.stroke();
+      c.beginPath(); c.ellipse(hd[0], hd[1], hr, hr * 1.06, hl * 0.3, 0, tau);
+      c.fillStyle = fade(c, hd[0] - hr, hd[1] - hr, hd[0] + hr, hd[1] + hr, light(look.helmet, 0.5), look.helmet, deep(look.helmet, 0.55)); c.fill();
+      // a visor shaped like a beast's brow, with a gold rim
+      c.beginPath(); c.moveTo(hd[0] - 2, hd[1] - 4); c.quadraticCurveTo(hd[0] + 8, hd[1] - 7, hd[0] + 14, hd[1] - 2); c.lineTo(hd[0] + 12, hd[1] + 5); c.quadraticCurveTo(hd[0] + 5, hd[1] + 8, hd[0] - 1, hd[1] + 4); c.closePath();
+      c.fillStyle = fade(c, hd[0], hd[1] - 7, hd[0], hd[1] + 8, '#4a4a5a', look.visor || '#101018', '#000000'); c.fill(); c.strokeStyle = rgba(gold, 0.8); c.lineWidth = 1.2; c.stroke();
+      line(c, [[hd[0] + 1, hd[1] - 2], [hd[0] + 10, hd[1] - 4]], rgba(white, 0.5), 1.2);
+      for (let j = 0; j < 3; j++) line(c, [[hd[0] - 9 + j * 4, hd[1] - 11 + j], [hd[0] - 4 + j * 4, hd[1] - 4 + j]], rgba(look.stripe || '#000000', 0.7), 1.6);
+      c.beginPath(); c.arc(hd[0], hd[1], hr - 1.5, -2.5, -1.2); c.strokeStyle = rgba(white, 0.75); c.lineWidth = 2; c.stroke();
     } else {
-      disc(c, hd[0], hd[1], hr, fade(c, hd[0] + hr, hd[1] - hr, hd[0] - hr, hd[1] + hr, skin[0], skin[1], skin[2]));
+      c.beginPath(); c.moveTo(hd[0] - hr, hd[1] - 2); c.quadraticCurveTo(hd[0] - hr, hd[1] - hr * 1.05, hd[0] + 2, hd[1] - hr * 1.02); c.quadraticCurveTo(hd[0] + hr * 1.05, hd[1] - hr * 0.8, hd[0] + hr * 1.08, hd[1] + 1);
+      c.lineTo(hd[0] + hr * 1.18, hd[1] + 4); c.lineTo(hd[0] + hr * 0.98, hd[1] + 6); c.quadraticCurveTo(hd[0] + hr * 0.8, hd[1] + hr * 1.05, hd[0] + 1, hd[1] + hr * 0.95); c.quadraticCurveTo(hd[0] - hr * 0.8, hd[1] + hr * 0.6, hd[0] - hr, hd[1] - 2); c.closePath();
+      c.fillStyle = fade(c, hd[0] + hr, hd[1] - hr, hd[0] - hr, hd[1] + hr, skin[0], skin[1], skin[2]); c.fill();
+      disc(c, hd[0] - 3, hd[1] + 1, 3.2, skin[2]);
+      if (!look.ears) {
+        c.beginPath(); c.moveTo(hd[0] + 4, hd[1] - 5); c.lineTo(hd[0] + 10, hd[1] - 6); c.strokeStyle = deep(look.hair || skin[2], 0.2); c.lineWidth = 1.8; c.stroke();
+        c.beginPath(); c.ellipse(hd[0] + 7.5, hd[1] - 2, 2, 1.4 * (pz.blink ? 0.2 : 1), 0, 0, tau); c.fillStyle = look.eye || '#1a0e08'; c.fill();
+        if (pz.mouth) { c.beginPath(); c.ellipse(hd[0] + 9, hd[1] + 7, 3.5, 3.2 * pz.mouth, 0, 0, tau); c.fillStyle = '#3a0a06'; c.fill(); }
+        else line(c, [[hd[0] + 6, hd[1] + 7], [hd[0] + 10, hd[1] + 6.5]], rgba(skin[2], 0.8), 1.2);
+      }
       if (look.hair) {
-        c.beginPath(); c.arc(hd[0] - 2, hd[1] - 2, hr + 1.5, PI * 0.75, PI * 2.05);
-        if (look.wild) for (let j = 0; j < 7; j++) { const an = PI * 1.05 + j * 0.24; c.lineTo(...polar(hd[0] - 3, hd[1] - 3, an, hr + 7 + 3 * noise(j))); c.lineTo(...polar(hd[0] - 3, hd[1] - 3, an + 0.12, hr + 1)); }
-        c.closePath(); c.fillStyle = fade(c, hd[0], hd[1] - hr, hd[0], hd[1] + 4, light(look.hair, 0.25), look.hair, deep(look.hair, 0.5)); c.fill();
-        if (look.pigtails) for (const k of [-1, 1]) disc(c, hd[0] - 4 + k * 12, hd[1] - 4, 6, look.hair);
+        c.beginPath(); c.moveTo(hd[0] + hr * 0.95, hd[1] - 4); c.quadraticCurveTo(hd[0] + hr * 0.6, hd[1] - hr * 1.3, hd[0] - 2, hd[1] - hr * 1.15);
+        if (look.wild) for (let j = 0; j < 8; j++) { const an = PI * 1.3 + j * 0.2, sw = 2 * sin(tt * 4 + j); c.lineTo(...polar(hd[0] - 3, hd[1] - 3, an + 0.08, hr + 9 + 4 * noise(j) + sw)); c.lineTo(...polar(hd[0] - 3, hd[1] - 3, an + 0.2, hr + 1)); }
+        else { c.quadraticCurveTo(hd[0] - hr * 1.3, hd[1] - hr * 0.5, hd[0] - hr * 0.9, hd[1] + hr * (look.long ? 1.6 : 0.5)); }
+        c.lineTo(hd[0] - hr * 0.6, hd[1] + 2); c.quadraticCurveTo(hd[0] + 2, hd[1] - hr * 0.6, hd[0] + hr * 0.95, hd[1] - 4); c.closePath();
+        c.fillStyle = fade(c, hd[0], hd[1] - hr * 1.3, hd[0], hd[1] + 6, light(look.hair, 0.3), look.hair, deep(look.hair, 0.5)); c.fill();
+        line(c, [[hd[0] - 4, hd[1] - hr * 0.9], [hd[0] + 6, hd[1] - hr * 1.05]], rgba(white, 0.25), 1.4);
+        if (look.pigtails) for (const k of [-1, 1]) { disc(c, hd[0] - 4 + k * 13, hd[1] - 3, 6.5, fade(c, 0, hd[1] - 9, 0, hd[1] + 3, light(look.hair, 0.3), look.hair, deep(look.hair, 0.4))); disc(c, hd[0] - 4 + k * 9, hd[1] - 7, 2, '#ff6aa0'); }
       }
       if (look.ears) for (const k of [-1, 1]) poly(c, [[hd[0] - 4 + k * 8, hd[1] - 9], [hd[0] - 2 + k * 14, hd[1] - 24], [hd[0] + 2 + k * 4, hd[1] - 12]], skin[1], skin[2], 1);
-      if (look.eye) { disc(c, hd[0] + 7, hd[1] - 1, 2.2, look.eye); }
+      if (look.ears) { disc(c, hd[0] + 6, hd[1] - 2, 2.2, look.eye || '#2a1a0a'); disc(c, hd[0] + 12, hd[1] + 3, 1.6, '#4a2a1a'); }
       if (look.whiskers) for (const k of [-1, 1]) line(c, [[hd[0] + 9, hd[1] + 4], [hd[0] + 24, hd[1] + 3 + k * 4]], rgba(white, 0.7), 0.8);
     }
     if (look.glowEyes > 0) { c.save(); c.globalCompositeOperation = 'lighter'; for (const k of [0, 1]) { const ex = hd[0] + 4 + k * 8, ey = hd[1] - 2 + k; glow(c, ex, ey, 16, look.eyeCol || violet, look.glowEyes); c.beginPath(); c.ellipse(ex, ey, 4, 1.6 * look.glowEyes, -0.2, 0, tau); c.fillStyle = rgba(white, look.glowEyes); c.fill(); } c.restore(); }
@@ -311,7 +355,60 @@
       box(c, hd[0] - 9, hd[1] - 24, 18, 13, look.hat);
       box(c, hd[0] + 7, hd[1] - 8, 7, 22, '#e8d88a'); line(c, [[hd[0] + 9, hd[1] - 4], [hd[0] + 12, hd[1] + 8]], '#a02020', 1.4);
     }
-    drawArm(arms[0], 6, false);
+    drawArm(arms[0], 7, false);
+    c.restore();
+  }
+  // ---- The mantis, drawn as an insect warrior, not a man in green: a long segmented abdomen under folded wings, a
+  // narrow thorax, a triangular head with two huge compound eyes and mandibles, raptorial forelegs with spined femurs and
+  // folding blades, four thin walking legs. Feet at (x, y), about 190 tall at s = 1, facing dir. o: { raise (0..1 the
+  // blades up), cut (0..1 one blade knocked down), eyes, t }. ----
+  const MGR = ['#d8ff9a', '#5ab83a', '#0e3a12'];
+  function mantisArt(c, x, y, s, dir, o = {}) {
+    if (s <= 0.02) return;
+    const t = o.t || 0, raise = o.raise ?? 0.7, cut = o.cut || 0, sway = 3 * sin(t * 1.6);
+    c.save(); c.translate(x, y); c.scale(s * dir, s);
+    c.beginPath(); c.ellipse(0, 2, 60, 9, 0, 0, tau); c.fillStyle = rgba('#000000', 0.25); c.fill();
+    const thB = [-6, -96 + sway], thT = [12, -150 + sway], head = [26, -164 + sway];
+    // walking legs, far pair first
+    const wleg = (hx, hy, kx, ky, fx, far) => { const cl = far ? dim(MGR, 0.45) : MGR; limb(c, [hx, hy], [kx, ky], 4.5, 3.2, cl, far ? null : rgba(white, 0.5), 0.2); limb(c, [kx, ky], [fx, 0], 3.2, 1.8, cl, null, 0.1); };
+    wleg(-8, -96, -40, -120, -62, true); wleg(-4, -98, 26, -118, 40, true);
+    // the abdomen: segments tapering back and down, wings folded over it
+    const ab = []; for (let j = 0; j <= 7; j++) { const u = j / 7; ab.push([-6 - 78 * u - 8 * sin(t * 1.2 + u * 2) * u, -98 + 46 * u * u + 10 * u, 22 * (1 - 0.55 * u) + 4]); }
+    for (let j = 7; j >= 0; j--) { const [ax, ay, r] = ab[j]; c.beginPath(); c.ellipse(ax, ay, r * 1.05, r * 0.85, 0.4, 0, tau); c.fillStyle = fade(c, ax, ay - r, ax, ay + r, j % 2 ? MGR[0] : light(MGR[0], 0.1), MGR[1], MGR[2]); c.fill(); c.strokeStyle = rgba(MGR[2], 0.6); c.lineWidth = 1; c.stroke(); }
+    c.beginPath(); c.moveTo(-2, -106); c.quadraticCurveTo(-60, -132, -98, -64); c.quadraticCurveTo(-60, -96, -2, -96); c.closePath();
+    c.fillStyle = fade(c, -2, -130, -98, -64, rgba('#f0ffd8', 0.75), rgba('#9ae07a', 0.45), rgba('#2a6a2a', 0.3)); c.fill();
+    c.strokeStyle = rgba(white, 0.55); c.lineWidth = 1.2; c.stroke();
+    for (let j = 1; j < 6; j++) line(c, [[-6 - j * 4, -104], [-14 - j * 14, -86 - j * 2]], rgba('#2a5a2a', 0.35), 0.8);
+    wleg(-2, -100, -28, -128, -36, false); wleg(4, -102, 40, -124, 58, false);
+    // the thorax: a long neck of armour up to the head
+    limb(c, thB, thT, 12, 8, MGR, rgba(white, 0.6), 0.15);
+    for (let j = 1; j < 4; j++) { const p = mix(thB, thT, j / 4); line(c, [[p[0] - 8, p[1] + 2], [p[0] + 8, p[1] - 2]], rgba(MGR[2], 0.45), 1.2); }
+    // raptorial forelegs: coxa down, spined femur up, blade folding back
+    const fore = (far, k) => {
+      const cl = far ? dim(MGR, 0.4) : MGR, base = mix(thB, thT, 0.75), up = far ? raise * 0.85 : raise * (1 - cut);
+      const knee = [base[0] + 30 + 8 * up, base[1] + 18 - 70 * up], tip = [knee[0] + 18 - 30 * (1 - up), knee[1] + 40 - 30 * up];
+      limb(c, base, [base[0] + 10, base[1] + 18], 6, 5, cl, null);
+      limb(c, [base[0] + 10, base[1] + 18], knee, 7, 6, cl, far ? null : rgba(white, 0.6), 0.25);
+      for (let j = 1; j < 6; j++) { const p = mix([base[0] + 10, base[1] + 18], knee, j / 6), d = [knee[0] - base[0] - 10, knee[1] - base[1] - 18], l = hypot(...d) || 1; line(c, [p, [p[0] - d[1] / l * 8, p[1] + d[0] / l * 8]], far ? deep(MGR[2], 0.2) : '#e8ffc8', 1.4); }
+      c.beginPath(); c.moveTo(...knee); c.quadraticCurveTo(knee[0] + 24, (knee[1] + tip[1]) / 2 - 6, tip[0], tip[1]); c.quadraticCurveTo(knee[0] + 8, (knee[1] + tip[1]) / 2, knee[0] - 3, knee[1] + 6); c.closePath();
+      c.fillStyle = fade(c, knee[0], knee[1], tip[0], tip[1], far ? MGR[1] : '#f4ffe0', MGR[1], MGR[2]); c.fill();
+      if (!far) { c.strokeStyle = rgba(white, 0.8); c.lineWidth = 1.2; c.stroke(); }
+      k(knee, tip);
+    };
+    fore(true, () => {});
+    // the head: a wide triangle, compound eyes, mandibles, antennae
+    const hx = head[0], hy = head[1];
+    for (const k2 of [0, 1]) line(c, [[hx + 2 + k2 * 6, hy - 10], [hx + 14 + k2 * 14, hy - 44], [hx + 36 + k2 * 16, hy - 56 + 6 * sin(t * 3 + k2)]], '#b8f08a', 1.6);
+    c.beginPath(); c.moveTo(hx - 16, hy - 6); c.quadraticCurveTo(hx + 4, hy - 18, hx + 22, hy - 6); c.lineTo(hx + 6, hy + 18); c.closePath();
+    c.fillStyle = fade(c, hx, hy - 16, hx, hy + 18, MGR[0], MGR[1], MGR[2]); c.fill(); c.strokeStyle = rgba(white, 0.6); c.lineWidth = 1.2; c.stroke();
+    const ey = o.eyes ?? 0;
+    for (const [ex, er] of [[hx - 12, 8], [hx + 18, 9]]) {
+      c.beginPath(); c.ellipse(ex, hy - 6, er, er * 1.15, 0, 0, tau); c.fillStyle = fade(c, ex - er, hy - 14, ex + er, hy + 2, '#ff9ab8', '#d01a4a', '#3a0610'); c.fill();
+      for (let j = 0; j < 4; j++) disc(c, ex - 3 + (j % 2) * 5, hy - 9 + floor(j / 2) * 5, 1.3, rgba('#ffffff', 0.35));
+      if (ey > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, ex, hy - 6, er * 3.5, '#ff2a6a', ey); c.restore(); }
+    }
+    for (const k2 of [-1, 1]) line(c, [[hx + 2 + k2 * 4, hy + 14], [hx + 4 + k2 * 7, hy + 22], [hx + 1, hy + 24]], '#2a4a1a', 2);
+    fore(false, (knee, tip) => { if (o.slash > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, tip[0], tip[1], 30, '#c8ff8a', o.slash); c.restore(); } });
     c.restore();
   }
   // Poses: run (cycle), crawl (on all fours), stance (kung fu, tiger claws), hop (feet together, arms out), shield, leap,
@@ -330,7 +427,7 @@
       case 'punch': return { lean: 0.15, arms: [[1.57, 1.57], [0.3, 1.9]], legs: [[0.5, 0], [-0.5, -0.1]] };
       case 'balance': return { lean: 0, arms: [[1.9 + 0.1 * s, 2.3], [-1.9, -2.3]], legs: [[0, 0], [0.9, -0.7]] };
       case 'tap': return { lean: 0.1, arms: [[1.2 + 0.5 * max(0, s), 1.5 + 0.5 * max(0, s)], [0.2, 0.6]], legs: [[0, 0], [0.9, -0.7]] };
-      case 'cry': return { lean: 0.2, head: 0.4, arms: [[0.6, 2.8], [0.45, 2.7]], legs: [[0.2, 0], [-0.1, 0]] };
+      case 'cry': return { blink: 1, lean: 0.2, head: 0.4, arms: [[0.6, 2.8], [0.45, 2.7]], legs: [[0.2, 0], [-0.1, 0]] };
       case 'tumble': return { lean: 0.6 + 0.6 * s, arms: [[1.5 + s, 2], [2 - s, 2.5]], legs: [[1.2, 0.4 + s], [0.4, -0.5 - s]] };
       default: return { lean: 0, arms: [[0.15, 0.25], [-0.15, -0.05]], legs: [[0.05, 0], [-0.05, 0]] };
     }
@@ -338,16 +435,16 @@
   // Looks for the cast.
   const SKIN = ['#ffd8b4', '#e0a070', '#7a4428'];
   const LOOK = {
-    jan: { suit: ['#e8a870', '#b86a2c', '#5a2a10'], skin: SKIN, hair: '#2a1a12', wild: true, bare: true, arms: SKIN, legs: ['#c89060', '#8a5a2a', '#4a2a12'], belt: '#5a3a1a' },
-    janSuit: { suit: ['#ff8a70', red, '#7a0a06'], skin: SKIN, helmet: red, visor: '#1a1010', belt: gold, gloves: ['#ffffff', '#f0f0f0', '#c0c0c8'], legs: ['#ff8a70', red, '#7a0a06'], boot: '#f0f0f4' },
+    jan: { suit: ['#e8a870', '#b86a2c', '#5a2a10'], skin: SKIN, hair: '#2a1a12', wild: true, bare: true, arms: SKIN, legs: ['#c89060', '#8a5a2a', '#4a2a12'], belt: '#6a4a24', rags: true, boot: '#c88a5a', stripe: '#3a1a08' },
+    janSuit: { suit: ['#ff8a70', red, '#7a0a06'], skin: SKIN, helmet: red, visor: '#1a1010', belt: gold, stripe: '#1a0a08', trim: '#ffffff', gloves: ['#ffffff', '#f0f0f0', '#c0c0c8'], legs: ['#ff8a70', red, '#7a0a06'], boot: '#f0f0f4' },
     girl: { suit: ['#ffc0dc', '#ff7ab0', '#b03070'], skin: SKIN, hair: '#4a2a1a', pigtails: true, small: true, arms: SKIN, legs: SKIN, boot: '#c03060' },
     rinshi: { suit: ['#9a8ab0', '#5a4a72', '#241a34'], skin: ['#c8d0d8', '#8a98a8', '#4a5462'], hat: '#1a1424', arms: ['#9a8ab0', '#5a4a72', '#241a34'], boot: '#14101c', rimCol: '#c8a8ff' },
     mantis: { suit: ['#c8ff7a', '#4aa83a', '#103a18'], skin: ['#b8ff8a', '#4a9a3a', '#103a18'], helmet: '#3a9a3a', visor: '#2a0a3a', scythe: ['#e8ffb8', '#7ad85a', '#1a4a18'], antennae: '#9ae07a', bugEyes: '#ff2a6a', legs: ['#8ad860', '#3a8a2a', '#0e2a10'], rimCol: '#d8ff9a' },
-    mele: { suit: ['#9ad8a8', '#2a7a5a', '#0a2a22'], skin: ['#d8f0d0', '#8ab89a', '#3a5a4a'], hair: '#1a1424', legs: ['#6a3a8a', '#3a1a5a', '#140a22'], tail: '#2a7a5a', rimCol: '#c8a8ff' },
+    mele: { suit: ['#9ad8a8', '#2a7a5a', '#0a2a22'], skin: ['#d8f0d0', '#8ab89a', '#3a5a4a'], hair: '#1a1424', long: true, trim: '#c86aff', legs: ['#6a3a8a', '#3a1a5a', '#140a22'], tail: '#2a7a5a', rimCol: '#c8a8ff' },
     rio: { suit: ['#5a4a3a', '#1a1410', '#050302'], skin: ['#5a4a3a', '#2a2018', '#0a0806'], hair: '#140c06', mane: '#b05aff', arms: ['#3a2a1a', '#140c06', '#050302'], legs: ['#3a2a1a', '#140c06', '#050302'], rimCol: '#c88aff' },
     master: { suit: ['#f8e8c8', '#c8a878', '#6a5030'], skin: ['#fff0d8', '#d8b890', '#7a5838'], robe: true, ears: true, whiskers: true, small: true, staff: '#6a4a24', eye: '#2a1a0a', arms: ['#f8e8c8', '#c8a878', '#6a5030'], legs: ['#a88a60', '#6a5030', '#2a1a0a'] },
-    ran: { suit: ['#fff0a0', yellow, '#8a6a00'], skin: SKIN, helmet: yellow, belt: gold, gloves: ['#ffffff', '#f0f0f0', '#c0c0c8'], boot: '#f0f0f4' },
-    retsu: { suit: ['#a8d8ff', blue, '#0a2a7a'], skin: SKIN, helmet: blue, belt: gold, gloves: ['#ffffff', '#f0f0f0', '#c0c0c8'], boot: '#f0f0f4' },
+    ran: { suit: ['#fff0a0', yellow, '#8a6a00'], skin: SKIN, helmet: yellow, belt: gold, stripe: '#1a1208', trim: '#ffffff', gloves: ['#ffffff', '#f0f0f0', '#c0c0c8'], boot: '#f0f0f4' },
+    retsu: { suit: ['#a8d8ff', blue, '#0a2a7a'], skin: SKIN, helmet: blue, belt: gold, stripe: '#08101a', trim: '#ffffff', gloves: ['#ffffff', '#f0f0f0', '#c0c0c8'], boot: '#f0f0f4' },
   };
 
   // ---- Real animals, shaded in three-quarter side view: feet at (x, y), about 160 long at s = 1. o: { dir, phase, run,
@@ -746,7 +843,7 @@
       const q = P.proj(mp); if (!q) return;
       const s = F / q[2] * 205 * HS / 190;
       b.save(); if (mt > 0) { b.translate(q[0], q[1] - 90 * s); b.rotate(mt * 7); b.translate(-q[0], -(q[1] - 90 * s)); }
-      fig(b, q[0], q[1], s, g > 31.8 && g < 34.6 ? { lean: 0.2, arms: [[1.2 + 1.2 * swing, 2 + swing], [1.4 - 1.2 * swing, 2.2 - swing]], legs: [[0.5, 0], [-0.5, -0.1]] } : stance('stance2'), Object.assign({}, LOOK.mantis, { glowEyes: 0 }), -1);
+      mantisArt(b, q[0], q[1], s * 1.25, -1, { t: g, raise: g > 31.8 && g < 34.6 ? 0.5 + 0.5 * swing : 0.8, eyes: 0.6 });
       b.restore();
     } });
     // the girl, and the boy who lands beside her and shields her
@@ -821,7 +918,7 @@
     for (let i = 0; i < 26; i++) { const x = (i - 12.5) * 34 + 20 * sin(u * 3 + i), pts = []; for (let q = 0; q <= 12; q++) pts.push([x + 26 * sin(u * 6 + q * 0.7 + i) * q / 12, Y - q / 12 * (Y + 220 + 160 * noise(i + 3200)) * min(1, u * 1.5)]); ribbon(c, pts, 16 + 10 * noise(i), i % 3 ? '#ff6a1a' : gold, 0.8); }
     for (let i = 0; i < 220; i++) { const q = frac(noise(i + 3300) + u * (0.5 + noise(i + 3301))), an = -PI / 2 + (noise(i + 3302) - 0.5) * 2.6, d = q * 1.2 * max(X, Y); disc(c, cos(an) * d, -60 + sin(an) * d * 0.8, 1.5 + 3 * noise(i + 3303), rgba(i % 2 ? gold : hot, 1 - q)); }
     c.restore();
-    fig(c, -30, Y + 260, s * 1.45, { lean: -0.3, head: -0.6, arms: [[-2.3, -2.9], [-0.9, -0.3]], legs: [[0.4, 0.1], [-0.4, 0]] }, Object.assign({}, LOOK.jan, { aura: '#ff6a1a', auraA: 0.9 }), 1);
+    fig(c, -30, Y + 260, s * 1.45, { mouth: 1, lean: -0.3, head: -0.6, arms: [[-2.3, -2.9], [-0.9, -0.3]], legs: [[0.4, 0.1], [-0.4, 0]] }, Object.assign({}, LOOK.jan, { aura: '#ff6a1a', auraA: 0.9 }), 1);
     if (u < 0.35) box(c, -X, -Y, 2 * X, 2 * Y, rgba(white, 1 - u / 0.35));
   }
   async function charge({ rotor }) {
@@ -911,152 +1008,143 @@
   }
 
   // ======================================================================================================================
-  // ---- Act 2: The Run (42 s). The three beasts carry the two sensors down the avenue, bowling the undead fighters over,
-  // leap onto the roofs and stampede across them into the sunset beside a colourless trail that splits away; a wall
-  // ripples and the chameleon steps out to lash at a sensor; the world goes sepia while the master taps a beat and the
-  // strides fall in with it; the mantis rises giant and they run up its arm and over its head; three claw strikes cut a
-  // storm of dark energy open; and they dive through the skylight of the company's tower. ----
-  const RUNV = 260;
-  const roofOf = (gx, gz) => CITY.find(q => q.gx === gx && q.gz === gz);
-  function roofY(x, z) {
-    const gx = Math.round(x / CELL), u = z / CELL, i = Math.round(u), f = u - i;
-    const here = roofOf(gx, i), next = roofOf(gx, i + (f > 0 ? 1 : -1));
-    const hh = here ? here.h : 0, hn = next ? next.h : 0;
-    if (abs(f) < 0.36) return hh || hn;
-    const v = (abs(f) - 0.36) / 0.28, lo = hh || hn, hi = hn || hh;
-    return lerp(lo, hi, v) + 40 * sin(PI * v) * (abs(hi - lo) < 30 || !here || !next ? 1.6 : 1);
-  }
-  const ZM = 6620, TOWER = { x0: -170, x1: 170, z0: 8360, z1: 8640, y1: 940, h: 940, seed: 91, plain: true };
-  // The path of the lead beast through the act (world points at set times).
-  const LEAD = (() => {
-    const keys = [];
-    for (let t = 0; t <= 7; t += 0.5) keys.push([t, [18 * sin(t * 0.9), 0, 200 + RUNV * t]]);
-    for (let t = 7.5; t <= 24.5; t += 0.25) { const z = 200 + RUNV * t, y = roofY(CELL, z); keys.push([t, [CELL, y, z]]); }
-    keys.push([26, [90, 300, ZM - 260]], [27.4, [40, 560, ZM - 70]], [28.6, [10, 900, ZM - 10]], [29.6, [-60, 760, ZM + 160]], [31, [-CELL, roofY(-CELL, ZM + 420), ZM + 420]]);
-    for (let t = 31.5; t <= 36.5; t += 0.5) { const z = ZM + 420 + 150 * (t - 31); keys.push([t, [-CELL + 60 * rise(t, 33, 36), roofY(-CELL, z) + 30 * rise(t, 34, 36), z]]); }
-    keys.push([38, [-30, 1060, 8200], [39.4, [0, 1080, 8480]]], [40.4, [0, 900, 8500]], [42, [0, 500, 8500]]);
-    return keys.map(([t, p]) => [t, p, p]);
-  })();
-  const B = t => track(LEAD, t, 1);
-  const DOWNTOWN = ROWS.map((r, i) => ({ x: (i % 5 - 2) * 34 + (noise(i + 3400) - 0.5) * 10, z: 960 + floor(i / 5) * 60 + noise(i + 3401) * 20, seed: i + 7 }));
-  function runFrame(t) {
-    const d = sub3(B(t + 0.25), B(t - 0.25)), l = hypot(...d) || 1;
-    return { d: d.map(v => v / l), speed: l / 0.5 };
+  // ---- Act 2: The Forge (42 s). In the dark, the beasts' eyes open first; the two sensors fall onto a floating anvil
+  // still crusted in raw ore. The three circle it faster and faster, their tracks becoming rings of light, and leap in
+  // one at a time to strike it on the beat the master taps out in the dark: sparks fountain, chips of ore fly. Dark
+  // energy creeps in from the edges and a lion's face forms in it; the three roar together and blow it away. Then all
+  // three strike at once, the ore shatters, the sensors glow green and rise, and the beasts carry them up to the light. ----
+  const ANVIL = [0, 0, 0], SENS = [[-70, 175, 0], [70, 175, 0]];
+  const STRIKES = [9.4, 10.9, 12.3, 13.6, 14.8, 15.9, 16.9, 17.8, 18.6, 19.3];
+  const TRIPLE = 30.6;
+  const ORE = Array.from({ length: 16 }, (_, i) => ({ side: i % 2, an: (floor(i / 2) / 8) * tau + noise(i + 4000) * 0.6, r: 0.75 + 0.35 * noise(i + 4001), sz: 0.45 + 0.35 * noise(i + 4002), off: STRIKES[i % STRIKES.length] + 0.05, seed: i }));
+  // How far round the anvil a beast is (radians): it speeds up with the strikes, stalls in the dark, then races.
+  const orbitA = (t, j) => j * tau / 3 + 0.25 * t + 0.9 * (ramp(t, 8, 19) * 0.55) - 0.5 * ramp(t, 21, 26) * 0.3 + 1.6 * ramp(t, 27, 30) * 0.4;
+  function forgeBeast(t, j) {
+    const kind = TEAM[j], an = orbitA(t, j), R = 560 - 60 * rise(t, 8, 19) + 80 * gate(t, 21, 23, 26, 27.5);
+    let pos = [cos(an) * R, -40 + 20 * sin(t * 3 + j), sin(an) * R], yaw = an + PI, leap = 0, vel = [-sin(an) * 300, 0, cos(an) * 300];
+    // its strikes: every third beat is this beast's, plus the triple at the end
+    const mine = STRIKES.filter((_, i) => i % 3 === j).concat([TRIPLE]);
+    for (const ts of mine) {
+      const u = phase(t, ts - 0.55, ts + 0.45);
+      if (u <= 0 || u >= 1) continue;
+      const hit = add3(ANVIL, [cos(an) * 120, 110, sin(an) * 120]), up = u < 0.55 ? u / 0.55 : 1 - (u - 0.55) / 0.45;
+      pos = add3(mix3(pos, hit, sin(PI * min(1, u * 1.1)) * 0.98), [0, 220 * sin(PI * min(1, u / 0.55)) * (u < 0.55 ? 1 : 0), 0]);
+      yaw = atan2(-cos(an), -sin(an)) * 0 + an + PI * (u < 0.55 ? 1.5 : 0.5); leap = up; vel = [0, u < 0.55 ? -200 : 200, 0];
+    }
+    const rise2 = rise(t, 36, 41.5);
+    if (rise2 > 0) pos = add3(mix3(pos, [cos(an) * 160, 300, sin(an) * 160], rise2), [0, 1400 * rise2 * rise2, 0]);
+    return { kind, pos, yaw, s: 0.9, phase: t * (9 + 6 * rise(t, 8, 19)), leap, vel, eyes: 1, form: rise(t, 2.2 + j * 0.5, 4.5 + j * 0.5), from: add3([cos(an) * 560, 60, sin(an) * 560], [0, 0, 0]), j };
   }
   function trail({ pieces, duration }) {
     const sc = theatre(), { X, Y, place, shoot } = sc, pair = sensorPair(sc);
     for (const p of pieces) p.style.visibility = 'hidden';
     const SC = 42000 / duration;
+    const embers = Array.from({ length: 220 }, (_, i) => [(noise(i + 4100) - 0.5) * 3600, (noise(i + 4101) - 0.4) * 2200, (noise(i + 4102) - 0.5) * 3600, noise(i + 4103)]);
     return shoot(duration, safe((b, c, ts) => {
-      const t = ts * SC, g = B(t), { d } = runFrame(t), flash = gate(t, 19, 19.3, 22.6, 23);
-      // the camera rides behind the pack; it pulls back for the giant and climbs for the tower
-      const up = rise(t, 36.5, 38.4);
-      const back = lerp(230, 300, up), lift = lerp(70, 220, up);
-      const side = [d[2], 0, -d[0]];
-      let pos = add3(add3(g, d, -back), [0, lift, 0]);
-      pos = add3(pos, side, 70 * sin(t * 0.35));
-      if (t < 7) pos[1] = max(pos[1], 34);
-      let look = add3(add3(g, d, 320), [0, 10 - 120 * rise(t, 39.2, 40.4), 0]);
-      // for the giant, a fixed wide camera off to the side so the climb up its arm and over its head reads
-      const gw = gate(t, 24, 25.2, 30.2, 31.4);
-      pos = mix3(pos, [300 + 40 * sin(t * 0.4), 760 + 30 * (t - 24), ZM - 1150], gw);
-      look = mix3(look, mix3([0, 380, ZM], g, 0.35), gw);
-      const roll = 0.06 * sin(t * 0.7) + 0.08 * gate(t, 7, 7.5, 8.2, 8.8) * sin(t * 3) - 0.1 * gate(t, 39.2, 39.8, 41, 42);
-      const P = aim(pos, look, 0);
-      bank([b, c], roll);
-      const sunset = 0.35 + 0.65 * rise(t, 0, 20), w = { t, sunset, sunAz: 0.18, lit: 0.6 * rise(t, 16, 30), items: [], rk: 0.2 * gate(t, 30, 31, 34.2, 35.2) };
-      // the company's tower at the end of the avenue, with its skylight
-      w.items.push({ d: dd(P, [0, 470, 8500]), draw: () => {
-        solid(b, P, TOWER, { pal: ['#141020', '#4a5a78', '#ffc89a'], lit: 0 }, 0);
-        const sk = [[-90, 941, 8420], [90, 941, 8420], [90, 941, 8580], [-90, 941, 8580]];
-        face(b, P, sk, q => vfade(b, q, '#ffe8b0', '#ffb860', '#fff4d8'));
-        for (let j = 1; j < 4; j++) seg(b, P, [-90 + j * 45, 942, 8420], [-90 + j * 45, 942, 8580], '#3a2a1a', 2);
-        const q = P.proj([0, 960, 8500]); if (q) glow(c, q[0], q[1], F / q[2] * 260, '#ffd8a0', 0.4 + 0.6 * rise(t, 37, 40));
-      } });
-      // undead fighters in the avenue, bowled over as the pack goes through
-      if (t < 8) for (const r of DOWNTOWN) {
-        const pass = (r.z - 200) / RUNV, fly = phase(t, pass - 0.05, pass + 1.1), sgn = r.x > 0 ? 1 : -1;
-        const p = [r.x + sgn * 110 * fly, abs(sin(t * 5 + r.seed)) * 10 * (1 - fly) + 90 * sin(PI * min(1, fly * 1.2)), r.z + 50 * fly];
-        w.items.push({ d: dd(P, add3(p, [0, 28, 0])), draw: () => { const q = P.proj(p); if (!q) return; const s2 = F / q[2] * 175 * HS / 190; b.save(); b.translate(q[0], q[1] - 90 * s2); b.rotate(fly * 6 * sgn); b.translate(-q[0], -(q[1] - 90 * s2)); fig(b, q[0], q[1], s2, stance('hop', 0, 0.5), LOOK.rinshi, -1, 1 - rise(fly, 0.7, 1)); b.restore(); } });
+      const t = ts * SC;
+      // the camera circles the anvil; it drops low for the strikes and pulls back for the dark and the triple
+      const ca = 0.35 + 0.16 * t + 0.6 * gate(t, 27, 29, 33, 35), dark = gate(t, 20.5, 22.5, 26.4, 27.2);
+      const cr = lerp(1250, 860, rise(t, 6, 10)) + 500 * dark + 300 * gate(t, 29, 30, 32, 34) - 250 * rise(t, 36, 39);
+      const ch = lerp(520, 260, rise(t, 8, 12)) + 380 * dark + 200 * gate(t, 29, 30, 32, 34) + 900 * rise(t, 36.5, 41);
+      const quake = 14 * STRIKES.concat([TRIPLE]).reduce((m, s2) => max(m, gate(t, s2, s2 + 0.03, s2 + 0.1, s2 + 0.5) * (s2 === TRIPLE ? 2 : 1)), 0);
+      const pos = [cos(ca) * cr * -1 + (noise(floor(t * 40)) - 0.5) * quake, ch + (noise(floor(t * 40) + 3) - 0.5) * quake, sin(ca) * cr * -1];
+      const P = aim(pos, [0, 120 + 500 * rise(t, 37, 41), 0], 0.05 * sin(t * 0.4));
+      const heat = 0.3 + 0.7 * rise(t, 8, 12), dim2 = 1 - 0.6 * dark;
+      // the void: deep red-black, far embers drifting up, a violet haze in the corners
+      box(b, -X * 1.5, -Y * 1.5, 3 * X, 3 * Y, fade(b, 0, -Y, 0, Y, '#05020a', tint('#140608', '#2a0a06', heat * dim2), '#08030a'));
+      b.save(); b.globalCompositeOperation = 'lighter';
+      for (const e of embers) { const p = [e[0], e[1] + frac(e[3] + t * 0.04) * 900, e[2]], q = P.proj(p); if (q) disc(b, q[0], q[1], clamp(F / q[2] * 5, 0.6, 4), rgba(e[3] > 0.5 ? '#ff8a3a' : gold, 0.5 * dim2 * (0.4 + 0.6 * sin(t * 2 + e[3] * 9)))); }
+      const fq = P.proj(ANVIL); if (fq) glow(b, fq[0], fq[1], F / fq[2] * 1400, '#ff5a1a', 0.35 * heat * dim2);
+      b.restore();
+      // the floor far below: a round plate of dark stone with glowing seams, catching the light of the strikes
+      const flash = STRIKES.concat([TRIPLE]).reduce((m, s2) => max(m, gate(t, s2, s2 + 0.02, s2 + 0.05, s2 + 0.6)), 0);
+      const floorPts = []; for (let j = 0; j < 40; j++) floorPts.push([cos(j / 40 * tau) * 1600, -420, sin(j / 40 * tau) * 1600]);
+      face(b, P, floorPts, q => vfade(b, q, '#020104', tint('#0e0606', '#3a1a0a', heat * 0.4 + flash * 0.3), tint('#1a0c08', '#7a3a14', 0.25 * heat + 0.5 * flash)));
+      for (let j = 0; j < 12; j++) { const an = j / 12 * tau + 0.2, pts = []; for (let q = 0; q <= 6; q++) { const rr = 300 + q * 210, p = P.proj([cos(an + 0.08 * sin(q * 2 + j)) * rr, -419, sin(an + 0.08 * sin(q * 2 + j)) * rr]); if (p) pts.push([p[0], p[1]]); } if (pts.length > 1) { b.save(); b.globalCompositeOperation = 'lighter'; line(b, pts, rgba('#ff7a2a', 0.25 * heat * dim2 + 0.4 * flash), 3); b.restore(); } }
+      // the master's beat in the dark: a faint figure far behind the anvil, tapping as the strikes land
+      const ma = gate(t, 7, 8.5, 19.6, 21);
+      if (ma > 0) { const q = P.proj([cos(ca + 0.55) * 2700, -900, sin(ca + 0.55) * 2700]); if (q) { const s2 = F / q[2] * 2300 / 190; b.save(); b.globalAlpha *= ma * 0.4; glow(b, q[0], q[1] - 400 * s2 / 4, 300 * s2, '#ffd8a0', 0.25); fig(b, q[0], q[1], s2, stance('tap', (STRIKES.find(s3 => s3 > t) || 20) - t < 0.25 ? PI / 2 : 0), LOOK.master, 1); b.restore(); } }
+      // the anvil: a floating slab of dark stone with seams that glow hotter with every strike
+      const slab = [[-260, 60, -150], [260, 60, -150], [260, 60, 150], [-260, 60, 150]], sb = slab.map(p => add3(p, [0, -150, 0]));
+      const glowS = 0.3 + 0.5 * heat + 0.6 * flash;
+      for (let j = 0; j < 4; j++) { const a2 = slab[j], b2 = slab[(j + 1) % 4], c2 = sb[(j + 1) % 4], d2 = sb[j]; face(b, P, [d2, c2, b2, a2], q => vfade(b, q, '#0a0608', '#2a1a1a', tint('#4a3a3a', '#ff8a3a', 0.3 * glowS))); }
+      // the horn of the anvil, tapering out to one side
+      const hornT = [[260, 60, -90], [470, 40, 0], [260, 60, 90]], hornB = [[260, -40, -60], [470, 30, 0], [260, -40, 60]];
+      face(b, P, [hornB[0], hornB[1], hornT[1], hornT[0]], q => vfade(b, q, '#0a0608', '#2a1a1a', tint('#4a3a3a', '#ff8a3a', 0.3 * glowS)));
+      face(b, P, [hornT[2], hornT[1], hornB[1], hornB[2]], q => vfade(b, q, '#0a0608', '#2a1a1a', tint('#4a3a3a', '#ff8a3a', 0.3 * glowS)));
+      face(b, P, hornT, tint('#2a1c1a', '#c84a14', 0.4 * glowS));
+      face(b, P, slab, q => vfade(b, q, tint('#3a2a28', '#ffb060', 0.35 * glowS), tint('#2a1c1a', '#c84a14', 0.4 * glowS), '#140c0a'), rgba('#ffb060', 0.4 * glowS), 2);
+      b.save(); b.globalCompositeOperation = 'lighter';
+      for (let j = 0; j < 5; j++) seg(b, P, [-240 + j * 120, 61, -140], [-220 + j * 110, 61, 140], rgba('#ff9a3a', 0.35 * glowS), 2);
+      b.restore();
+      // rings of light left by the beasts' circling
+      const items = [];
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (let j = 0; j < 3; j++) {
+        const ra = rise(t, 6, 9) * (1 - 0.7 * dark) * (1 - rise(t, 36, 39));
+        if (ra <= 0) continue;
+        const pts = []; for (let q = 0; q <= 40; q++) { const tt = t - q * 0.06, o = forgeBeast(tt, j), p = P.proj(add3(o.pos, [0, 70, 0])); if (p) pts.push([p[0], p[1]]); }
+        c.globalAlpha = ra; ribbon(c, pts.reverse(), 10, KIND[TEAM[j]].cols[1], 1); c.globalAlpha = 1;
       }
-      // the chameleon: the wall of a block ahead ripples and she steps out, her tongue snaps at a sensor
-      const meleT = phase(t, 14.2, 18.6), mz = 200 + RUNV * 17.6, mp = [CELL, roofY(CELL, mz), mz];
-      if (meleT > 0 && meleT < 1) w.items.push({ d: dd(P, add3(mp, [0, 30, 0])), draw: () => {
-        const q = P.proj(mp); if (!q) return;
-        const s2 = F / q[2] * 300 * HS / 190, out = rise(meleT, 0.1, 0.35), hide = rise(meleT, 0.85, 1);
-        if (out < 1) { b.save(); b.globalCompositeOperation = 'lighter'; for (let j = 0; j < 7; j++) { const rr = s2 * (30 + 40 * j + 60 * frac(t * 1.5)); b.beginPath(); b.ellipse(q[0], q[1] - 90 * s2, rr * 0.5, rr, 0, 0, tau); b.strokeStyle = rgba('#b07aff', 0.25 * (1 - out)); b.lineWidth = 2; b.stroke(); } b.restore(); }
-        fig(b, q[0], q[1], s2, stance('stance2'), Object.assign({}, LOOK.mele, { glowEyes: out }), -1, out * (1 - hide));
-        const lash = gate(meleT, 0.42, 0.5, 0.62, 0.72);
-        if (lash > 0) { const tgt = P.proj(add3(B(t - 0.15), [-45, 80, 0])); if (tgt) { const h0 = [q[0] - 8 * s2, q[1] - 165 * s2], pts = []; for (let j = 0; j <= 18; j++) pts.push(curve(h0, [(h0[0] + tgt[0]) / 2, min(h0[1], tgt[1]) - 120], [lerp(h0[0], tgt[0], lash), lerp(h0[1], tgt[1], lash)], j / 18)); line(b, pts, '#c0306a', 7 * s2 + 2); line(b, pts, rgba('#ffa0c0', 0.8), 2); } }
-      } });
-      // the giant mantis between the buildings
-      const giant = gate(t, 22.5, 24.5, 30.8, 32), cut = rise(t, 28.3, 28.6);
-      if (giant > 0) w.items.push({ d: dd(P, [0, 450, ZM]), draw: () => {
-        const q = P.proj([0, lerp(-500, 0, rise(t, 22.5, 24.8)), ZM]); if (!q) return;
-        const s2 = F / q[2] * 900 / 190;
-        b.save(); b.globalAlpha *= giant;
-        glow(b, q[0], q[1] - 450 * s2, 600 * s2, '#3a8a2a', 0.3);
-        fig(b, q[0], q[1], s2, { lean: 0.15 - 0.1 * cut, head: 0.2, arms: [[2.0 - 0.6 * cut, 2.5 - 1.2 * cut], [1.3, 2.3]], legs: [[0.35, 0.05], [-0.35, 0]] }, Object.assign({}, LOOK.mantis, { glowEyes: 1, eyeCol: '#ff2a6a' }), 1);
-        b.restore();
-      } });
-      // the colourless trail on the next row of roofs, which runs beside them and splits away
-      const ta = gate(t, 8.6, 9.6, 12.6, 13.8);
-      if (ta > 0) w.items.push({ d: dd(P, add3(g, [-2 * CELL, 0, 0])), draw: () => {
-        const pts = [];
-        for (let j = 0; j <= 24; j++) { const tt = t - j * 0.05, peel = rise(tt, 11.6, 13.4), x = -CELL - 520 * peel * peel, z = 200 + RUNV * tt; const s2 = P.proj([x, roofY(-CELL, z) + 40 + 300 * peel * peel, z]); if (s2) pts.push([s2[0], s2[1]]); }
-        c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= ta; ribbon(c, pts.reverse(), 14, '#e8e8f4', 1); if (pts.length) glow(c, ...pts[pts.length - 1], 60, '#f0f0ff', 0.8); c.restore();
-      } });
-      // the three beasts, and the two sensors they carry on their backs
-      const beasts = TEAM.map((kind, j) => {
-        const lag = j === 1 ? 0.04 : j === 0 ? 0.14 : 0.2, sideOff = j === 1 ? 0 : j === 0 ? -62 : 62, p0 = B(t - lag), fr = runFrame(t - lag);
-        const sp = [fr.d[2], 0, -fr.d[0]], pos = add3(p0, sp, sideOff * (t > 24.5 && t < 31 ? 0.4 : 1));
-        const rate = 9 + 5 * rise(t, 19, 23);
-        return { kind, pos, yaw: atan2(fr.d[0], fr.d[2]), pitch: clamp(Math.asin(clamp(fr.d[1], -1, 1)), -0.8, 0.8), s: j === 1 ? 0.52 : 0.45, phase: t * rate + j * 1.7, leap: clamp(abs(fr.d[1]) * 2.2, 0, 1), vel: fr.d.map(v => v * 400), eyes: 1, j };
+      // the colourless spark that runs one lap with them and leaves
+      const ghost = gate(t, 12, 13, 16.5, 17.6);
+      if (ghost > 0) { const an = 0.25 * t * 3 + 1, rr = 720 + 900 * rise(t, 16.2, 17.6), q = P.proj([cos(an) * rr, 40 + 400 * rise(t, 16.2, 17.6), sin(an) * rr]); if (q) { glow(c, q[0], q[1], 50, '#f0f0ff', ghost); disc(c, q[0], q[1], 3, rgba(white, ghost)); } }
+      c.restore();
+      // the beasts
+      for (let j = 0; j < 3; j++) { const o = forgeBeast(t, j); o.a = 1 - rise(t, 40, 41.6); items.push({ d: dd(P, add3(o.pos, [0, 60, 0])), draw: () => beast(c, P, o, t) }); }
+      paint(items);
+      // eyes in the dark before the beasts take shape
+      if (t < 5.5) { c.save(); c.globalCompositeOperation = 'lighter'; for (let j = 0; j < 3; j++) { const an = orbitA(t, j), q = P.proj([cos(an) * 560, 120, sin(an) * 560]), op = rise(t, 0.6 + j * 0.5, 1.2 + j * 0.5) * (1 - rise(t, 3.5, 5.5)); if (!q || op <= 0) continue; for (const k2 of [-1, 1]) { const ex = q[0] + k2 * 16; glow(c, ex, q[1], 40, KIND[TEAM[j]].cols[1], op); c.beginPath(); c.ellipse(ex, q[1], 8, 3.5 * op, 0, 0, tau); c.fillStyle = rgba(white, op); c.fill(); } } c.restore(); }
+      // spark fountains off every strike
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (const s2 of STRIKES.concat([TRIPLE])) {
+        const tau2 = t - s2, big = s2 === TRIPLE ? 2.2 : 1;
+        if (tau2 < 0 || tau2 > 1.6) continue;
+        const n = s2 === TRIPLE ? 260 : 130;
+        c.beginPath();
+        for (let i = 0; i < n; i++) { const an = noise(i + s2 * 7) * tau, el = 0.3 + 1.1 * noise(i + s2 * 7 + 1), v = (300 + 700 * noise(i + s2 * 7 + 2)) * big, p = [cos(an) * cos(el) * v * tau2, 120 + sin(el) * v * tau2 - 900 * tau2 * tau2, sin(an) * cos(el) * v * tau2], q = P.proj(p); if (!q) continue; const r = clamp(F / q[2] * 4, 0.6, 5) * (1 - tau2 / 1.6); c.moveTo(q[0] + r, q[1]); c.arc(q[0], q[1], r, 0, tau); }
+        c.fillStyle = rgba(s2 === TRIPLE ? hot : gold, 0.9 * (1 - tau2 / 1.6)); c.fill();
+        const aq = P.proj([0, 120, 0]); if (aq && tau2 < 0.6) { ring(c, aq[0], aq[1], (60 + 900 * tau2) * big * F / aq[2] * 1.4, rgba(s2 === TRIPLE ? white : '#ffb060', 1 - tau2 / 0.6), 6 * big); glow(c, aq[0], aq[1], 300 * big, hot, 1 - tau2 / 0.6); }
+      }
+      c.restore();
+      // the sensors: fall onto the anvil crusted in ore; chips fly off at each strike; the ore shatters at the triple
+      const fall = rise(t, 3, 6.4), open2 = rise(t, TRIPLE + 0.2, TRIPLE + 1.6), lift = rise(t, 36.4, 41.6);
+      pair.forEach((g, k) => {
+        const wp = add3(add3(SENS[k], [0, lerp(1300, 0, fall) + 900 * lift * lift, 0]), [0, 8 * sin(t * 2 + k) * open2, 0]), q = P.proj(wp);
+        if (!q) { place(g, 0, 0, 1, 0, 0); return; }
+        const zf = clamp(F / q[2] * 4.2, 0.4, 8);
+        sensorGlow(c, q[0], q[1], 22 * zf * (0.4 + open2), 0.15 + 0.3 * flash + open2, t);
+        place(g, q[0], q[1], zf, (1 - fall) * 2 * sin(t), (0.35 + 0.65 * open2) * (1 - rise(t, 40.4, 41.6)));
+        // ore crust over the sensor, chipping away
+        for (const o of ORE) {
+          if (o.side !== k) continue;
+          const gone = o.off < TRIPLE ? phase(t, o.off, o.off + 1.2) : 0, shatter = phase(t, TRIPLE, TRIPLE + 1.4), u = max(gone, shatter);
+          if (u >= 1) continue;
+          const d = zf * (14 + 26 * ease(u) * 6), px = q[0] + cos(o.an) * zf * 9 * o.r + cos(o.an) * (u > 0 ? d : 0), py = q[1] + sin(o.an) * zf * 18 * o.r + (u > 0 ? sin(o.an) * d + 400 * u * u : 0), rr = zf * 10 * o.sz;
+          c.save(); c.translate(px, py); c.rotate(o.seed + u * 9 * (o.seed % 2 ? 1 : -1)); c.globalAlpha *= 1 - u;
+          poly(c, [[-rr, -rr * 0.6], [rr * 0.2, -rr], [rr, -rr * 0.2], [rr * 0.6, rr * 0.8], [-rr * 0.7, rr * 0.7]], fade(c, -rr, -rr, rr, rr, tint('#8a7a70', '#ffb060', 0.4 * flash), '#4a3c36', '#141010'), rgba('#c8a890', 0.5), 1);
+          c.restore();
+        }
       });
-      for (const o of beasts) w.items.push({ d: dd(P, add3(o.pos, [0, 50, 0])) - 10, draw: () => beast(c, P, o, t) });
-      city(b, c, P, X, Y, w);
-      // the dark storm: banks of violet cloud ahead, cut open by three claw strikes
-      const storm = gate(t, 31.2, 32, 35.6, 37.2), part = rise(t, 34.4, 36.4);
-      if (storm > 0) {
-        c.save(); c.globalAlpha *= storm;
-        for (let j = 0; j < 22; j++) {
-          const bx = (noise(j + 3500) - 0.5) * 1800, sx = bx + Math.sign(bx || 1) * 1500 * part, q = P.proj([sx, 60 + noise(j + 3501) * 1000, ZM + 1000 + 500 * noise(j + 3502)]);
-          if (q) cloud(c, q[0], q[1], F / q[2] * (1.6 + 2.4 * noise(j + 3503)) * (1 + 0.1 * sin(t + j)), j % 3 ? '#4a1a6a' : '#6a2a8a', '#0e0418', '#d0a0ff', 0.14);
+      // the dark creeps in from the edges and a lion's face forms in it; the joint roar blows it away
+      if (dark > 0) {
+        const blow = phase(t, 26.4, 27.6);
+        c.save(); c.globalAlpha *= dark;
+        for (let j = 0; j < 18; j++) { const an = j / 18 * tau, rr = max(X, Y) * (1.25 - 0.45 * rise(t, 20.5, 24) + 1.2 * blow); cloud(c, cos(an) * rr, sin(an) * rr * 0.8, 1.8 + 0.8 * noise(j + 4200), j % 2 ? '#2a0e3a' : '#1e0a2c', '#040106', '#9a60e0', 0.08); }
+        const face2 = gate(t, 22.6, 23.6, 26.2, 26.8);
+        if (face2 > 0) {
+          c.globalAlpha *= face2;
+          const fy = -Y * 0.25;
+          for (let j = 0; j < 22; j++) { const an = j / 22 * tau + 0.3 * sin(t + j), L = 200 + 80 * sin(t * 3 + j * 1.3); poly(c, [polar(0, fy, an - 0.12, 150), polar(0, fy, an, 150 + L), polar(0, fy, an + 0.12, 150)], rgba('#2a0a3a', 0.7)); }
+          disc(c, 0, fy, 160, fade(c, 0, fy - 160, 0, fy + 160, '#2a1038', '#12061a', '#05020a'));
+          c.globalCompositeOperation = 'lighter';
+          for (const k2 of [-1, 1]) { glow(c, k2 * 60, fy - 20, 90, violet, 1); c.beginPath(); c.ellipse(k2 * 60, fy - 20, 30, 8, k2 * 0.2, 0, tau); c.fillStyle = rgba('#f0d8ff', 0.9); c.fill(); }
         }
         c.restore();
-        c.save(); c.globalCompositeOperation = 'lighter';
-        for (let j = 0; j < 3; j++) {
-          const u = phase(t, 32.4 + j * 0.8, 33 + j * 0.8);
-          if (u <= 0 || u >= 1) continue;
-          const pts = []; for (let q = 0; q <= 20; q++) { const v = q / 20; pts.push([lerp(-X * 1.1, X * 1.1, v) + (j - 1) * 120, lerp(Y * 0.8, -Y * 0.9, v) + 80 * sin(PI * v) - (j - 1) * 60]); }
-          const vis = pts.slice(0, max(2, floor(21 * min(1, u * 2.5))));
-          line(c, vis, rgba(gold, 0.5 * (1 - u)), 40); line(c, vis, rgba(white, 0.95 * (1 - u)), 6);
-        }
-        if (part > 0) glow(c, 0, -Y * 0.1, max(X, Y) * 1.6 * part, '#ffb070', 0.6 * part * (1 - rise(t, 36, 37.2)));
-        c.restore();
+        if (blow > 0 && blow < 1) { c.save(); c.globalCompositeOperation = 'lighter'; for (let j = 0; j < 3; j++) ring(c, 0, 0, (blow * 1.6 + j * 0.15) * max(X, Y), rgba(TEAMCOL[j], 1 - blow), 24 * (1 - blow)); c.restore(); }
       }
-      // sensors on the tiger's and the cheetah's backs, glowing like eyes
-      [[1, 0], [0, 1]].forEach(([j, k]) => {
-        const o = beasts[j], top = add3(o.pos, [0, (KIND[o.kind].H + KIND[o.kind].R + 30) * o.s, 0]), q = P.proj(top);
-        if (!q) { place(pair[k], 0, 0, 1, 0, 0); return; }
-        const zf = clamp(F / q[2] * 1.1, 0.5, 4.5);
-        sensorGlow(c, q[0], q[1], 26 * zf, 1, t);
-        place(pair[k], q[0], q[1] + 4 * sin(t * 9 + k), zf, 0.15 * sin(t * 3 + k), 1 - rise(t, 40, 41.4));
-      });
-      // speed lines when they're flat out, and the sepia flashback with the master tapping out the beat
-      streaks(c, X * 1.2, Y * 1.2, t, -2200, 0.3 + 0.4 * gate(t, 19, 20, 31, 32), 40, 50, white);
-      if (flash > 0) {
-        c.save();
-        box(c, -X * 1.3, -Y * 1.3, 2.6 * X, 2.6 * Y, rgba('#3a2814', 0.55 * flash));
-        c.globalAlpha *= flash;
-        const mx = -X * 0.52, my = Y * 0.92, beat = frac(t * 2);
-        glow(c, mx, my - 200, 420, '#ffd8a0', 0.35);
-        fig(c, mx, my, 2.8, stance('tap', beat * tau), LOOK.master, 1);
-        for (let j = 0; j < 3; j++) { const q = frac(t * 2 - j * 0.33); ring(c, mx + 120, my, 40 + 600 * q, rgba('#ffe8c0', 0.6 * (1 - q)), 5 * (1 - q)); }
-        c.restore();
-      }
-      if (t > 40.4) box(c, -X * 1.3, -Y * 1.3, 2.6 * X, 2.6 * Y, rgba('#fff0d8', rise(t, 40.4, 42)));
-      unbank([b, c]);
+      if (t > 40.4) box(c, -X * 1.5, -Y * 1.5, 3 * X, 3 * Y, rgba('#fff0d8', rise(t, 40.4, 42)));
+      if (t < 1) box(c, -X * 1.5, -Y * 1.5, 3 * X, 3 * Y, rgba('#fff4e4', 1 - t));
     }), () => pair.forEach(p => p.remove()));
   }
 
