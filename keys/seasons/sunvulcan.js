@@ -96,10 +96,6 @@
     colours.forEach((v, j) => g.addColorStop(j / (colours.length - 1), v));
     return g;
   }
-  function caption(c, x, y, value, size, colour = white) {
-    c.textAlign = 'center'; c.font = 'bold ' + size + 'px monospace';
-    c.fillStyle = colour; c.fillText(value, x, y);
-  }
   const lamps = new Map();
   function glow(c, x, y, r, colour, strength = 1) {
     if (r <= 0 || strength <= 0) return;
@@ -123,7 +119,6 @@
 
 
   const colours = ['#ff4742', '#37cfff', '#ffd13c'];
-  const names = ['EAGLE', 'SHARK', 'PANTHER'];
   const wrap = n => n - Math.floor(n);
   const both = [-1, 1];
   const spin = (a,x=0,y=0) => ' rotate('+a+' '+x+' '+y+')';
@@ -348,129 +343,219 @@
     }
   }
 
-  function arctic(c,w,h,t) {
-    const u=Math.min(w,h), x=w/2, y=h*0.76, up=rise(t,5,9.8);
-    c.fillStyle=fade(c,0,0,0,h,'#06132b','#748cc3','#d4ffff'); c.fillRect(0,0,w,h);
-    mountains(c,w,h,t*0.05,true);
-    c.save(); c.translate(x,y); c.scale(u/480,u/480);
-    for(let j=-3;j<=3;j++) {
-      const X=j*52,Y=-(201-Math.abs(j)*40)*up;
-      poly(c,[[X-33,10],[X-20,Y+28],[X,Y-21],[X+20,Y+28],[X+32,10]],ink,'#879eaf',2);
-      for(let k=0;k<-Y/20;k++) line(c,[[X-13,Y+29+k*19],[X+13,Y+29+k*19]],k%2?'#ff2237':'#617996',5);
+  // The twelve mirror pivots share the angles and alternating lengths of
+  // the actual engraving. Coordinates in this shot are local to its centre.
+  function reflector(c, j, t, deploy, shade, focus, burst) {
+    const a = j*tau/12, long = j%2===0;
+    const reach = (long ? 128 : 98)*deploy;
+    const hinge = 139+18*(1-deploy);
+    const pitch = (1-deploy)*1.26 + 0.52*Math.sin(1.25*t+a)*(1-focus);
+    const glint = Math.cos(2*a-t*1.55+pitch*1.8)**12;
+    c.save();
+    c.rotate(a);
+    c.translate(hinge,0);
+    c.rotate((1-deploy)*0.82);
+    const d = reach*Math.cos(pitch);
+    const half = 3+deploy*(long ? 22 : 17);
+    // Telescoping brass rail and articulated mirror with a bevel on both sides.
+    line(c,[[-35,0],[d+8,0]],'#080d15',17);
+    line(c,[[-34,0],[d+7,0]],'#96663e',9);
+    line(c,[[-34,-2],[d+5,-2]],gold,2);
+    if (d>1) {
+      const hull = [[0,-9],[d*0.33,-half],[d,-half*0.7],[d+9,0],[d,half*0.7],[d*0.33,half],[0,9]];
+      const glass = fade(c,0,-half,d,half,'#291b25','#ff8840','#ffecac','#bf5826','#482432');
+      poly(c,hull,glass,'#ffcc83',2);
+      c.save(); c.clip();
+      const gloss = fade(c,0,-half,0,half,'#273e54','#9de6ff','#ffffff','#497988','#1d253d');
+      c.fillStyle=gloss; c.fillRect(3,-half,d,2*half);
+      for(let n=1;n<=4;n++) {
+        const x=d*n/5;
+        line(c,[[x,-half],[x+5,half]],'#061424a6',1.6);
+        line(c,[[x+1,-half],[x+6,half]],'#ffffffab',0.7);
+      }
+      const reflected = (0.5+0.52*Math.sin(t*1.6+a))*d;
+      poly(c,[[reflected-16,-half],[reflected+1,-half],[reflected+21,half],[reflected,half]],'#fff8e1a5');
+      c.fillStyle='rgba(0,5,20,'+shade*0.88+')';
+      c.fillRect(-5,-half,d+18,half*2);
+      glow(c,d*0.6,0,d,gold,focus);
+      c.restore();
+      glow(c,d,0,44,gold,glint*(1-shade)+burst*0.7);
+      star(c,d,0,glint*12*(1-shade),white);
     }
+    disc(c,0,0,10,'#0a0c17'); disc(c,0,0,7,'#ac7953');
+    disc(c,0,0,4,shade>0.8?'#b62728':white);
     c.restore();
-    c.fillStyle=fade(c,0,y,0,h,'#96ccec','#1d3857'); c.fillRect(0,y,w,h-y);
-    for(let j=-7;j<=7;j++) {
-      const pts=[[x,y]];
-      for(let k=0;k<12*up;k++) pts.push([x+u*(k*j/90+noise(k+j)*0.07),y+k*h*0.024]);
-      line(c,pts,'#142e51',3);
-    }
-    for(let j=0;j<230;j++) disc(c,wrap(noise(j)+t/8)*w,wrap(noise(j+85)+t/6)*h,noise(j+42)*2+0.4,'#ecffffba');
-    caption(c,x,h*0.137,'BLACK MAGMA  /  ARCTIC',u*0.038,white);
   }
 
-  function control(c,w,h,t) {
-    const u=Math.min(w,h);
-    c.save(); c.translate(w/2,h/2); c.scale(u/460,u/460);
-    c.fillStyle=ink; c.fillRect(-222,-196,444,392);
-    c.strokeStyle='#70869a'; c.lineWidth=6; c.strokeRect(-219,-193,438,386);
-    caption(c,0,-159,'EARTH PEACE DEFENSE FORCE',16,aqua);
-    c.translate(0,-28);
-    for(let i=1;i<=5;i++) {
-      c.beginPath(); c.arc(0,0,i*23,0,tau); c.strokeStyle='#266860'; c.lineWidth=1.5; c.stroke();
+  function collector(b,t,deploy,shade,focus,burst) {
+    // A moving sunlit edge sweeps the grooves like a sundial.
+    const sweep = t*0.48-2.7;
+    disc(b,0,0,161,fade(b,-93,-132,83,151,'#ffe3a5','#995125','#241925','#bc8154'));
+    disc(b,0,0,153,'#131b2a');
+    for(let k=0;k<144;k++) {
+      const a=k*tau/144;
+      line(b,[polar(0,0,a,k%12 ? 141 : 132),polar(0,0,a,150)],
+        k%12 ? '#cdab7e' : '#fff5cc',k%12 ? 1 : 3);
     }
-    for(let i=0;i<36;i++) line(c,[polar(0,0,i*tau/36,108),polar(0,0,i*tau/36,117)],aqua,1);
-    for(let i=0;i<65;i++) {
-      line(c,[[0,0],polar(0,0,t*3-i*0.018,110)],'rgba(69,255,170,'+(65-i)/120+')',2);
+    for(let k=0;k<12;k++) {
+      const local = rise(t,3.4+k*0.26,5.6+k*0.26)*deploy;
+      const shadow = shade*rise(t,12.8+Math.cos(k*tau/12),15.3+Math.cos(k*tau/12));
+      reflector(b,k,t,local,shadow,focus,burst);
+    }
+    disc(b,0,0,124,fade(b,-118,0,118,0,'#263442','#050914','#243044'));
+    glow(b,...polar(0,0,sweep,129),118,'#ff9e42',1-shade);
+    for(let k=0;k<72;k++) {
+      const a=k*tau/72;
+      line(b,[polar(0,0,a,90),polar(0,0,a,121)],'#10121e',3);
+    }
+  }
+
+  // The key sinks behind the lips of the socket. The key remains one SVG
+  // throughout the shot, so the ray burst stays registered to the enamel.
+  function socket(c,seat) {
+    const top=378-258*seat;
+    c.save(); c.translate(0,top);
+    const metal=fade(c,-100,0,100,0,'#14101d','#ab6943','#ffdd93','#623e36','#1b1828','#b18459','#fff2c5','#392727');
+    poly(c,[[-106,19],[-80,-9],[80,-9],[106,19],[90,77],[-90,77]],metal,gold,1.5);
+    poly(c,[[-94,22],[-76,4],[76,4],[94,22],[79,63],[-79,63]],'#141b28','#5c4950',2);
+    line(c,[[-50,0],[50,0]],ink,10);
+    for(const side of both) {
+      for(let k=0;k<4;k++) {
+        const x=side*(41+k*11);
+        line(c,[[x,39],[x+side*7,22]],gold,5);
+      }
     }
     for(let j=0;j<3;j++) {
-      const x=(j-1)*136, col=colours[j];
-      const p=polar(0,0,j*2-1.4,57+j*14);
-      if(t>14.15+j*0.64) {
-        star(c,...p,10+4*Math.sin(t*6),col);
-        line(c,[p,[x,142]],col,1.4);
-        caption(c,x,174,names[j],16,col);
+      const x=(j-1)*22;
+      disc(c,x,31,9,'#04050c');
+      disc(c,x,31,6,colours[j]);
+      glow(c,x,31,20,colours[j],seat);
+    }
+    c.restore();
+  }
+
+  function transit(c,t,darkness,release) {
+    const r=28+40*rise(t,9,12.8)-40*rise(t,23.1,26.1);
+    const pass=rise(t,12.2,17.6);
+    const shadow=2.1*r*(pass-1);
+    c.save();
+    sun(c,0,0,r,t,0.13);
+    if (darkness>0) {
+      // A single travelling shadow occludes both the enamel and the photosphere.
+      c.save();
+      c.beginPath(); c.arc(0,0,r+1,0,tau); c.clip();
+      disc(c,shadow,0,r*0.99*(1-rise(t,21.7,24.4)),'#050818');
+      c.restore();
+      const ring=gate(t,15.8,17.6,21.6,24.2);
+      for(let k=0;k<108;k++) {
+        const a=k*tau/108;
+        const f=ring*(0.25+0.75*Math.cos(t*2+4*a)**10);
+        glow(c,...polar(0,0,a,r),12,'#fff0b6',f);
       }
-      for(let i=0;i<12;i++) {
-        c.fillStyle=i<7+4*Math.cos(t*4+j)?col:'#303953'; c.fillRect(x-50+i*9,123,6,16);
+      // A thin rim of sunlight persists during totality, then tears open
+      // along the three colours reflected from the keyswitch.
+      c.globalAlpha*=darkness;
+      for(let j=0;j<3;j++) {
+        const a=tau*j/3-Math.PI/2;
+        const tip=polar(0,0,a,release*r);
+        const p=[(j-1)*22,62];
+        const point=mix(p,tip,rise(t,18.1,21.9));
+        line(c,[p,point],colours[j]+'98',3);
+        star(c,...point,6+release*16,colours[j]);
       }
+      glow(c,0,0,1.8*r,gold,release);
+      star(c,...polar(0,0,-0.37,r),44*gate(t,16,17.1,17.4,18.7),white);
     }
     c.restore();
   }
 
   async function charge({rotor}) {
     const {w,h,unit:u,vector,play}=stageLayers();
-    const x=w/2, y=h*0.41, r=u*0.204;
     const box=rotor.getBoundingClientRect();
     const start=[box.left+box.width/2,box.top+146*box.height/545];
     const key=vector(root.SentaiKeys.renderKey('sunvulcan','after'),-120,-146,240,545);
-    const cast=colours.map((_,i)=>guardian(vector,i));
     await play(39000,(b,c,t)=>{
-      const exit=rise(t,36.7,39), reveal=rise(t,30.6,33);
-      const z=lerp(Math.min(w/345,h/756),box.width/240,exit);
-      const p=mix([x,y],start,exit);
-      set(key,shift(...p)+' scale('+z+')');
-      key.setAttribute('opacity',reveal*(1-exit));
-      b.globalAlpha=gate(t,0,0.56,36.6,39);
-      sky(b,w,h,t);
-      if(t<6) {
-        sun(b,x,h*(0.71-0.4*rise(t,0,4.8)),u*0.135,t,0.24);
-        earth(b,x,h*0.59+w*0.84,w*0.89,t);
+      const inView=gate(t,0,2.1,36.6,39);
+      const seat=gate(t,1.3,4.3,35.7,37.5);
+      const deploy=gate(t,2.1,4.6,33.4,36.5);
+      const shade=gate(t,12.2,16.2,21.8,25.1);
+      const release=rise(t,20.8,24.2);
+      const focus=gate(t,21.4,26.5,31.6,35.2);
+      const burst=gate(t,28.1,29.6,30.1,33.6);
+      const centre=mix(start,[w/2,h*(0.264+0.211*seat)],inView);
+      const zoom=gate(t,9.3,16.9,21.8,27.1);
+      const fitted=lerp(Math.min(w/344,h/645),u/575,deploy);
+      const scale=lerp(box.width/240,lerp(fitted,u/244,zoom),inView);
+      const angle=3*Math.sin(1.4*t)*gate(t,3,7,10,13);
+      // Clip the buried blade at the socket lip rather than masking the background.
+      const bladeHeight=146+378-258*seat;
+      key.firstElementChild.setAttribute('height',bladeHeight);
+      key.firstElementChild.setAttribute('viewBox','0 0 240 '+bladeHeight);
+      key.firstElementChild.setAttribute('overflow','hidden');
+      set(key,shift(...centre)+spin(angle)+' scale('+scale+')');
+      key.setAttribute('opacity',gate(t,0,0.22,38.75,39));
+      b.globalAlpha=c.globalAlpha=inView;
+      b.fillStyle=fade(b,0,0,w,h,'#050918','#361820','#090f20');
+      b.fillRect(0,0,w,h);
+      glow(b,...centre,u*0.91,'#c74510',(1-shade)*(0.65+0.35*burst));
+      for(let j=0;j<170;j++) {
+        const px=noise(j)*w, py=wrap(noise(j+3)-t*(0.016+noise(j)*0.043))*h;
+        glow(b,px,py,1+noise(j+27)*5,gold,0.65*(1-shade));
       }
-      if(t>4 && t<11.3) {
-        b.save(); b.globalAlpha=gate(t,4,5.6,9.5,11.3); arctic(b,w,h,t); b.restore();
+      for(const ctx of [b,c]) {
+        ctx.translate(...centre); ctx.rotate(angle*tau/360); ctx.scale(scale,scale);
       }
-      if(t>9.6 && t<31) {
-        b.save(); b.globalAlpha=gate(t,9.6,11.1,29.6,31);
-        const radius=r*(1+0.31*gate(t,17,20,21,24));
-        sun(b,x,y,radius,t,gate(t,17,20,21,25));
-        if(t<18.3) {
-          eclipse(b,x,y,radius*1.01*rise(t,10.2,12),t,rise(t,11.3,13.8));
-          earth(b,x,h*0.86+w*0.8,w*0.9,t);
+      collector(b,t,deploy,shade,focus,burst);
+      socket(c,seat);
+      c.save();
+      c.globalAlpha*=shade;
+      disc(c,0,0,155,'#010418dc');
+      c.restore();
+      const sweep=rise(t,5.5,12)*tau;
+      for(let j=0;j<12;j++) {
+        const a=j*tau/12, r=j%2?46:54;
+        const f=rise(sweep,a,a+0.31)*(1-shade);
+        const dist=lerp(r,j%2?228:262,deploy);
+        const p=polar(0,0,a,dist);
+        const rail=polar(0,0,a,r);
+        const shine=0.5+0.5*Math.cos(a-sweep);
+        if(f>0) {
+          c.save(); c.globalAlpha*=f;
+          line(c,[polar(0,0,a,35),rail],gold,6);
+          line(c,[rail,p],'#ffcd674f',1.5+focus*3);
+          star(c,...rail,5+shine**14*20,white);
+          const q=mix(p,rail,wrap(t*(0.59+0.34*focus)+j/12));
+          glow(c,...q,12+focus*13,gold,0.65);
+          c.restore();
         }
-        b.restore();
+        if(burst>0) {
+          const radius=dist*(1+burst*(j%2?0.54:1.46));
+          const tip=polar(0,0,a,radius);
+          const fan=fade(c,0,0,...tip,'#fffbd2','#ffce43','#ff731700');
+          poly(c,[polar(0,0,a-0.16,38),tip,polar(0,0,a+0.16,38)],fan);
+          line(c,[[0,0],tip],fan,10*burst);
+          for(let k=0;k<25;k++) {
+            const n=j*25+k, q=wrap(t*(0.4+noise(n))+noise(n+81));
+            const pos=polar(0,0,a+0.17*(noise(n+50)-0.5),q*radius);
+            star(c,...pos,burst*(2+noise(n+65)*6),gold);
+          }
+        }
       }
-      if(t>13.5 && t<18.6) {
-        b.save(); b.globalAlpha=gate(t,13.5,14.1,17.4,18.6);
-        control(b,w,h,t); b.restore();
-      }
-      const converge=rise(t,29.4,33.3);
-      cast.forEach((show,i)=>{
-        const angle=i*tau/3-Math.PI/2;
-        const q=polar(x,y,angle,r*1.29);
-        const awake=rise(t,21+i*1.9,23+i*1.9);
-        const a=mix([x,y],q,awake);
-        const point=mix(a,[x+(i-1)*22*z,y+62*z],converge);
-        if(awake && converge<1) {
-          line(b,[[x,y],point],colours[i]+'66',12);
-          line(b,[[x,y],point],white,2);
-          glow(b,...point,u*0.29,colours[i]);
-        }
-        const focus=gate(t,21.4+2.3*i,22.5+2.3*i,23.3+2.3*i,24.4+2.3*i);
-        const pos=mix(point,[x,y],focus);
-        show(...pos,u*(0.305+0.54*focus)*awake*(1-converge),Math.sin(t*2+i)*8,t,awake*(1-converge));
-        if(focus) {
-          b.save(); b.globalAlpha=focus;
-          caption(b,x,h*0.79,'VUL '+names[i],u*0.063,colours[i]); b.restore();
-        }
-        if(t>31) star(c,p[0]+(i-1)*22*z,p[1]+62*z,18*z*gate(t,31,33,36,38),colours[i]);
-      });
-      if(t>29.7) {
-        const ignite=gate(t,32.8,34.6,35.2,37.4);
-        const radius=lerp(r,28*z,reveal);
-        c.globalAlpha=gate(t,29.7,31,36.7,39);
-        sun(c,...p,radius+ignite*u*0.093,t,ignite);
-        for(let j=0;j<12;j++) {
-          const angle=j*tau/12;
-          const d=(j%2?46:54)*z+ignite*u*(j%2?0.22:0.34);
-          const a=polar(...p,angle,d);
-          line(c,[polar(...p,angle,35*z),a],gold,6*z);
-          star(c,...a,ignite*u*0.097,white);
-        }
+      c.save();
+      c.globalAlpha*=gate(t,0.6,2.2,35.7,37.1);
+      // The mirrors focus back into the centre before the original twelve rays erupt.
+      const flare=gate(t,24.6,27.3,27.38,28.15);
+      glow(c,0,0,225,gold,flare*0.86);
+      if(t<25) transit(c,t,shade,release);
+      else sun(c,0,0,28+burst*66,t,burst);
+      c.restore();
+      for(let i=0;i<3;i++) {
+        const x=(i-1)*22;
+        glow(c,x,62,19,colours[i],seat);
+        disc(c,x,62,5.5*seat,colours[i]);
       }
     }).finished;
   }
-
 
   function clouds(c,w,h,t) {
     const u=Math.min(w,h);
