@@ -26,74 +26,152 @@
   const markAt = (x, y, z, i) => [x + z * (i - 2) * 22, y + z * 80];
 
   // ---- The Power Animals, side-on and facing +x, about 240 units nose to tail at scale 1. ----
-  function legs(c, t, hips, len, w, col, run) {
+  // A smooth closed shape through pts (corners rounded off), filled light on top and dark below.
+  function smooth(c, pts) {
+    const n = pts.length, m = i => [(pts[i][0] + pts[(i + 1) % n][0]) / 2, (pts[i][1] + pts[(i + 1) % n][1]) / 2];
+    c.beginPath(); c.moveTo(...m(n - 1));
+    for (let i = 0; i < n; i++) c.quadraticCurveTo(pts[i][0], pts[i][1], ...m(i));
+    c.closePath();
+  }
+  function shade(c, pts, col, edge, top, bottom, w = 3) {
+    smooth(c, pts);
+    c.fillStyle = fade(c, 0, top, 0, bottom, tint(col, '#ffffff', 0.3), col, tint(col, '#000000', 0.38)); c.fill();
+    if (edge) { c.lineWidth = w; c.strokeStyle = edge; c.stroke(); }
+  }
+  // One leg from the hip: a thick thigh, a thinner shin that folds on the way forward, and a paw.
+  function limb(c, hx, hy, len, w, col, step, run) {
+    const a = run ? 0.58 * sin(step) : 0.06;
+    const kx = hx + sin(a) * len * 0.5, ky = hy + cos(a) * len * 0.5;
+    const b2 = a - (run ? 0.25 + 0.55 * max(0, cos(step)) : 0);
+    const fx = kx + sin(b2) * len * 0.5, fy = ky + cos(b2) * len * 0.5;
+    line(c, [[hx, hy], [kx, ky]], col, w); line(c, [[kx, ky], [fx, fy]], col, w * 0.72);
+    c.beginPath(); c.ellipse(fx + w * 0.3, fy, w * 0.62, w * 0.34, 0, 0, tau); c.fillStyle = col; c.fill();
+  }
+  // hips: back far, back near, front far, front near. near 0 draws the far pair (behind the body), 1 the near pair.
+  function legs(c, t, hips, len, w, col, run, near) {
+    const far = tint(col, '#000000', 0.32);
     hips.forEach(([hx, hy], i) => {
-      const step = t * 9 + (i % 2) * PI + (i > 1 ? 1.1 : 0);
-      const a = run ? 0.6 * sin(step) : (i % 2 ? 0.08 : -0.08);
-      const kx = hx + sin(a) * len * 0.5, ky = hy + cos(a) * len * 0.5;
-      const b2 = a - (run ? 0.35 + 0.35 * sin(step) : 0);
-      line(c, [[hx, hy], [kx, ky], [kx + sin(b2) * len * 0.5, ky + cos(b2) * len * 0.5]], col, w);
+      if (i % 2 !== near) return;
+      limb(c, hx, hy, len, w, near ? col : far, t * 9 + (i > 1 ? PI * 0.85 : 0) + (i % 2) * 0.55, run);
     });
   }
-  function hull(c, rx, ry, fill, edge) {
-    c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, tau);
-    c.fillStyle = fill; c.fill(); c.lineWidth = 3; c.strokeStyle = edge; c.stroke();
+  function tailLine(c, t, col, tip, x = -62, y = -8) {
+    const sway = 12 * sin(t * 6);
+    c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - 30, y - 30 + sway, x - 52, y - 40 + sway, x - 60, y - 6 + sway * 0.5);
+    c.strokeStyle = tint(col, '#000000', 0.2); c.lineWidth = 8; c.stroke();
+    c.strokeStyle = col; c.lineWidth = 5; c.stroke();
+    for (let j = 0; j < 5; j++) poly(c, [[x - 60, y - 6 + sway * 0.5], polar(x - 60, y - 6 + sway * 0.5, PI * 0.55 + j * 0.25 + 0.1 * sin(t * 5 + j), 16), polar(x - 60, y - 6 + sway * 0.5, PI * 0.62 + j * 0.25, 10)], tip);
   }
-  function tailLine(c, t, col, tip) {
-    c.beginPath(); c.moveTo(-62, -8); c.quadraticCurveTo(-104, -46 + 12 * sin(t * 6), -120, -16);
-    c.strokeStyle = col; c.lineWidth = 7; c.stroke();
-    disc(c, -120, -16, 9, tip);
+  // A jaw hinged at (x, y) that drops open with roar; the mouth inside and four fangs.
+  function jaw(c, x, y, len, col, roar, teeth = '#fff8ec') {
+    if (roar > 0) {
+      poly(c, [[x, y - 2], [x + len, y - 4], [x + len * 0.9, y + 6 + 18 * roar], [x, y + 8]], '#3a0c0a');
+      for (let j = 0; j < 2; j++) {
+        const fx = x + len * (0.55 + j * 0.3);
+        poly(c, [[fx - 3, y - 3], [fx + 3, y - 3], [fx, y + 7 * roar]], teeth);
+      }
+    }
+    pose(c, x, y + 4, 1, 0.55 * roar);
+    shade(c, [[0, -2], [len * 0.95, -2], [len * 0.8, 8], [0, 9]], col, null, -2, 9);
+    if (roar > 0.2) for (let j = 0; j < 2; j++) poly(c, [[len * (0.5 + j * 0.3) - 3, -2], [len * (0.5 + j * 0.3) + 3, -2], [len * (0.5 + j * 0.3), -9 * roar]], teeth);
+    c.restore();
+  }
+  function eye(c, x, y, r, iris, lightCol) {
+    poly(c, [[x - r * 1.3, y], [x, y - r * 0.8], [x + r * 1.3, y - r * 0.2], [x, y + r * 0.6]], '#1a1210');
+    glow(c, x, y, r * 4, lightCol, 0.7); disc(c, x + r * 0.2, y - r * 0.1, r * 0.55, iris); disc(c, x + r * 0.35, y - r * 0.3, r * 0.2, '#ffffff');
   }
   function lion(c, t, run, roar) {
+    const shake = roar * 0.08 * sin(t * 30);
     tailLine(c, t, red, gold);
-    legs(c, t, [[-44, 10], [-28, 14], [40, 12], [54, 10]], 60, 13, '#a81f19', run);
-    hull(c, 72, 30, red, ember);
-    line(c, [[-50, -24], [0, -30], [48, -24]], gold, 4);
-    for (let j = 0; j < 14; j++) {
-      const a = j / 14 * tau;
-      poly(c, [polar(78, -26, a - 0.22, 30), polar(78, -26, a, 52), polar(78, -26, a + 0.22, 30)], gold);
+    legs(c, t, [[-46, 8], [-34, 12], [36, 10], [50, 12]], 62, 15, '#c22a22', run, 0);
+    shade(c, [[-72, -4], [-58, -28], [-10, -32], [40, -32], [68, -22], [72, 8], [52, 24], [-12, 22], [-60, 20]], red, '#7a1612', -32, 24);
+    c.beginPath(); c.moveTo(-58, -26); c.quadraticCurveTo(-10, -36, 46, -28); c.strokeStyle = gold; c.lineWidth = 5; c.stroke();
+    for (let j = 0; j < 4; j++) line(c, [[-40 + j * 22, -30], [-34 + j * 22, -16]], tint(red, '#000000', 0.25), 3);
+    legs(c, t, [[-46, 8], [-34, 12], [36, 10], [50, 12]], 62, 15, red, run, 1);
+    // The mane: two rings of flame-shaped tufts, swaying, then the face.
+    pose(c, 80, -24, 1, shake);
+    for (const [n, r0, r1, col, off] of [[16, 30, 62, '#e0a02a', 0], [13, 22, 46, gold, 0.24], [10, 16, 34, '#f6c84c', 0.5]]) {
+      for (let j = 0; j < n; j++) {
+        const a = j / n * tau + off + 0.06 * sin(t * 5 + j) * (1 + 3 * roar), r = r1 * (1 + 0.15 * roar);
+        poly(c, [polar(0, 0, a - 0.26, r0), polar(0, 0, a - 0.05, r * 0.86), polar(0, 0, a + 0.08, r), polar(0, 0, a + 0.26, r0)], col, tint(col, '#000000', 0.25), 1.5);
+      }
     }
-    disc(c, 78, -26, 34, '#f2a93a');
-    disc(c, 86, -24, 22, red);
-    poly(c, [[96, -22], [116, -14 - 5 * roar], [102, -6]], '#ffd7a0');
-    if (roar > 0) poly(c, [[98, -8], [118, -6 + 16 * roar], [100, 4 + 6 * roar]], '#3a0c0a');
-    glow(c, 94, -32, 14, ember, 0.8); disc(c, 94, -32, 3.5, '#fff6d0');
+    pose(c, 0, 2, 1.32);
+    shade(c, [[-8, -24], [14, -26], [30, -16], [36, 0], [26, 12], [6, 14], [-8, 4]], red, '#7a1612', -26, 14, 2);
+    poly(c, [[2, -26], [8, -40], [16, -24]], red, '#7a1612', 2);
+    c.beginPath(); c.ellipse(28, 2, 12, 9, 0, 0, tau); c.fillStyle = '#ffd7a0'; c.fill();
+    poly(c, [[34, -6], [40, -4], [36, 2]], '#3a1410');
+    eye(c, 16, -10, 5, gold, ember);
+    line(c, [[8, -18], [22, -16]], '#7a1612', 3);
+    jaw(c, 14, 8, 26, '#ffd7a0', roar);
+    c.restore(); c.restore();
   }
   function tiger(c, t, run, roar) {
-    tailLine(c, t, white, '#2b2b33');
-    legs(c, t, [[-44, 10], [-28, 14], [40, 12], [54, 10]], 58, 12, '#c9ced6', run);
-    hull(c, 70, 27, white, '#9aa3ad');
-    for (let j = 0; j < 6; j++) line(c, [[-48 + j * 18, -24], [-42 + j * 18, -6]], '#2b2b33', 5);
-    poly(c, [[70, -34], [76, -52], [86, -36]], white, '#9aa3ad', 2);
-    disc(c, 82, -18, 22, white);
-    line(c, [[76, -36], [82, -28]], '#2b2b33', 4);
-    poly(c, [[94, -18], [112, -10 - 4 * roar], [98, -2]], '#ffffff', '#9aa3ad', 2);
-    if (roar > 0) poly(c, [[98, -4], [114, -2 + 14 * roar], [98, 6]], '#3a0c0a');
-    glow(c, 90, -24, 12, '#ffd23c', 0.8); disc(c, 90, -24, 3, '#fff6d0');
+    const ink = '#2b2b33';
+    tailLine(c, t, white, ink);
+    legs(c, t, [[-46, 8], [-34, 12], [36, 10], [50, 12]], 60, 13, '#d9dde3', run, 0);
+    shade(c, [[-70, -4], [-56, -24], [-8, -28], [42, -26], [66, -16], [68, 8], [48, 20], [-12, 18], [-58, 16]], white, '#8d96a2', -28, 20);
+    for (let j = 0; j < 7; j++) {
+      const x = -52 + j * 16;
+      poly(c, [[x, -26], [x + 9, -26], [x + 4 + 3 * sin(j), -6], [x - 1, -10]], ink);
+      poly(c, [[x + 3, 18], [x + 9, 18], [x + 7, 8]], ink);
+    }
+    legs(c, t, [[-46, 8], [-34, 12], [36, 10], [50, 12]], 60, 13, white, run, 1);
+    for (let j = 0; j < 2; j++) line(c, [[34 + j * 8, 26], [36 + j * 8, 34]], ink, 3);
+    pose(c, 80, -16, 1, roar * 0.08 * sin(t * 30));
+    for (const d of [-1, 1]) poly(c, [[-6 + d * 6, -22], [-2 + d * 10, -38], [6 + d * 8, -22]], white, '#8d96a2', 2);
+    shade(c, [[-18, -14], [0, -26], [22, -22], [34, -6], [30, 8], [10, 14], [-14, 8]], white, '#8d96a2', -26, 14, 2);
+    for (let j = 0; j < 3; j++) poly(c, [[-2 + j * 7, -24], [3 + j * 7, -24], [1 + j * 7, -14]], ink);
+    line(c, [[-14, -4], [-4, -2]], ink, 3); line(c, [[-14, 4], [-4, 4]], ink, 3);
+    c.beginPath(); c.ellipse(26, 2, 11, 8, 0, 0, tau); c.fillStyle = '#ffffff'; c.fill();
+    poly(c, [[32, -5], [38, -3], [34, 2]], '#d07a8a');
+    eye(c, 14, -10, 4.5, '#ffd23c', '#ffd23c');
+    jaw(c, 12, 8, 24, '#ffffff', roar);
+    c.restore();
   }
   function bison(c, t, run, roar) {
-    tailLine(c, t, black, blackTrim);
-    legs(c, t, [[-42, 14], [-26, 18], [34, 18], [50, 14]], 50, 16, '#17181c', run);
-    hull(c, 70, 34, black, blackTrim);
-    disc(c, 8, -28, 32, black);
-    c.beginPath(); c.arc(8, -28, 32, PI * 1.1, PI * 1.9); c.strokeStyle = blackTrim; c.lineWidth = 4; c.stroke();
-    disc(c, 84, 8, 26, black);
-    horn(c, 74, -10, 40, -2.1, 12, -0.4); horn(c, 96, -10, 40, -1.0, 12, 0.4);
-    if (roar > 0) poly(c, [[96, 20], [112, 26 + 10 * roar], [92, 30]], '#3a0c0a');
-    glow(c, 94, 2, 12, blackTrim, 0.9); disc(c, 94, 2, 3, '#fff6d0');
+    const shag = '#3e3530';
+    tailLine(c, t, black, blackTrim, -64, 0);
+    legs(c, t, [[-42, 14], [-30, 18], [30, 18], [44, 14]], 52, 18, '#17181c', run, 0);
+    shade(c, [[-70, 4], [-58, -24], [-20, -34], [10, -64], [44, -54], [64, -20], [62, 22], [30, 32], [-30, 28], [-62, 22]], black, blackTrim, -64, 32);
+    for (let j = 0; j < 12; j++) {
+      const a = PI * 1.05 + j * 0.09, p = polar(18, -18, a, 44 + 6 * sin(j * 3));
+      line(c, [p, polar(...p, a + PI * 0.55, 18)], shag, 7);
+    }
+    c.beginPath(); c.moveTo(-50, -26); c.quadraticCurveTo(8, -78, 48, -50); c.strokeStyle = blackTrim; c.lineWidth = 5; c.stroke();
+    legs(c, t, [[-42, 14], [-30, 18], [30, 18], [44, 14]], 52, 18, black, run, 1);
+    pose(c, 80, 6, 1, roar * 0.06 * sin(t * 30));
+    shade(c, [[-20, -24], [10, -28], [26, -10], [28, 14], [14, 26], [-8, 22], [-22, 4]], black, blackTrim, -28, 26, 2);
+    for (let j = 0; j < 5; j++) line(c, [[-6 + j * 5, 20], [-8 + j * 5, 34 + 3 * sin(t * 4 + j)]], shag, 5);
+    horn(c, -6, -20, 46, -2.2, 14, -0.45); horn(c, 14, -22, 46, -1.0, 14, 0.45);
+    eye(c, 8, -6, 4, blackTrim, blackTrim);
+    poly(c, [[24, 6], [30, 8], [26, 14]], '#0c0c0e');
+    if (roar > 0) poly(c, [[16, 18], [30, 22 + 10 * roar], [12, 26]], '#3a0c0a');
+    c.restore();
   }
+  // A wing hinged at the shoulder (0, off): f 1 is up, -1 is down. Long primaries fan out from the wrist.
+  // A wing hinged at the shoulder: f 1 is up, -1 is down. A broad inner wing, then long primaries off the trailing edge.
   function wing(c, off, col, f) {
-    const tip = -86 * f, back = -60 * f;
-    poly(c, [[-18, off], [22, off], [-4, tip + off], [-40, back * 0.9 + off], [-58, back * 0.6 + off]], col, '#ff9a1e', 2);
+    const dark = tint(col, '#000000', 0.25), down = f >= 0 ? 1 : -1, wr = [-14, off - 52 * f], tip = [-64, off - 96 * f];
+    poly(c, [[24, off], wr, tip, [tip[0] - 14, tip[1] + 14 * down], [wr[0] - 34, wr[1] + 20 * down], [-50, off + 10 * down]], col, dark, 2);
+    for (let j = 0; j < 7; j++) {
+      const base = mix(wr, tip, j / 6), ang = Math.atan2(16 * down, -30) + (j - 3) * 0.06 * down, len = 40 + j * 3;
+      const end = polar(...base, ang, len);
+      c.beginPath(); c.moveTo(...polar(...base, ang + PI / 2, 7)); c.quadraticCurveTo(...polar(...mix(base, end, 0.6), ang + PI / 2, 6), ...end);
+      c.quadraticCurveTo(...polar(...mix(base, end, 0.6), ang - PI / 2, 6), ...polar(...base, ang - PI / 2, 7)); c.closePath();
+      c.fillStyle = j % 2 ? col : tint(col, '#000000', 0.12); c.fill(); c.lineWidth = 1.5; c.strokeStyle = dark; c.stroke();
+    }
+    line(c, [[24, off], wr, tip], tint(col, '#ffffff', 0.4), 4);
   }
   function eagle(c, t, run, roar) {
-    const f = sin(t * 7);
-    wing(c, -6, '#d9a81a', f * 0.9 + 0.15);
-    poly(c, [[-40, -4], [-76, -16], [-80, 10], [-40, 6]], '#d9a81a');
-    hull(c, 46, 15, yellow, '#ff9a1e');
-    disc(c, 46, -8, 14, yellow);
-    poly(c, [[56, -10], [74, -2 + 3 * roar], [56, 0]], '#ff9a1e');
-    glow(c, 50, -12, 10, ember, 0.8); disc(c, 50, -12, 3, '#fff6d0');
+    const f = sin(t * 7), dark = '#c48a12';
+    wing(c, -6, dark, f * 0.9 + 0.15);
+    for (let j = 0; j < 5; j++) poly(c, [[-38, -2], polar(-38, -2, PI - 0.34 + j * 0.15, 46), polar(-38, -2, PI - 0.2 + j * 0.15, 46)], j % 2 ? yellow : dark, '#b07a10', 1.5);
+    shade(c, [[-42, -2], [-10, -16], [30, -14], [52, -4], [40, 10], [-10, 12]], yellow, '#ff9a1e', -16, 12, 2);
+    shade(c, [[32, -10], [46, -22], [60, -16], [62, -4], [48, 2]], '#fff1c4', '#ff9a1e', -22, 2, 2);
+    c.beginPath(); c.moveTo(58, -14); c.quadraticCurveTo(76, -12, 72, 0 + 3 * roar); c.lineTo(62, -4); c.closePath(); c.fillStyle = '#ff9a1e'; c.fill();
+    eye(c, 52, -13, 3.6, '#ffb000', ember);
+    line(c, [[44, -18], [56, -18]], dark, 2.5);
     wing(c, 6, yellow, f);
   }
   function shark(c, t, run, roar) {
@@ -102,13 +180,15 @@
     c.restore();
     c.beginPath(); c.moveTo(-96, 0); c.quadraticCurveTo(-30, -40, 60, -24); c.quadraticCurveTo(110, -10, 118, 4);
     c.quadraticCurveTo(70, 30, -10, 24); c.quadraticCurveTo(-60, 18, -96, 0);
-    c.fillStyle = blue; c.fill(); c.lineWidth = 3; c.strokeStyle = '#a9d3ff'; c.stroke();
-    poly(c, [[-40, 14], [60, 16], [100, 10], [40, 24]], '#cfe4ff');
+    c.fillStyle = fade(c, 0, -34, 0, 26, '#6fb0ff', blue, '#174a9c'); c.fill(); c.lineWidth = 3; c.strokeStyle = '#a9d3ff'; c.stroke();
+    c.beginPath(); c.moveTo(-60, 14); c.quadraticCurveTo(20, 10, 104, 8); c.quadraticCurveTo(70, 26, -10, 23); c.closePath(); c.fillStyle = '#d8ebff'; c.fill();
     poly(c, [[-10, -32], [16, -78], [34, -28]], blue, '#a9d3ff', 2);
-    poly(c, [[20, 14], [0, 46], [44, 18]], blue, '#a9d3ff', 2);
-    for (let j = 0; j < 3; j++) line(c, [[64 + j * 7, -8], [60 + j * 7, 10]], '#163f80', 3);
-    if (roar > 0) poly(c, [[96, 6], [118, 4 + 12 * roar], [92, 14]], '#0c1a3a');
-    glow(c, 92, -6, 12, '#a9d3ff', 0.8); disc(c, 92, -6, 3.5, '#ffffff');
+    poly(c, [[20, 14], [0, 46], [44, 18]], '#2570d6', '#a9d3ff', 2);
+    for (let j = 0; j < 4; j++) { c.beginPath(); c.moveTo(58 + j * 7, -10); c.quadraticCurveTo(53 + j * 7, 0, 57 + j * 7, 10); c.strokeStyle = '#163f80'; c.lineWidth = 3; c.stroke(); }
+    eye(c, 92, -6, 4, '#ffffff', '#a9d3ff');
+    const open = 6 + 12 * roar;
+    poly(c, [[80, 8], [116, 4], [110, 8 + open * 0.5], [82, 10 + open * 0.3]], '#0c1a3a');
+    for (let j = 0; j < 5; j++) poly(c, [[84 + j * 6, 7], [88 + j * 6, 6], [86 + j * 6, 7 + 3 + 4 * roar]], '#ffffff');
   }
   const draws = { lion, tiger, bison, eagle, shark };
   const lightOf = { lion: red, tiger: white, bison: blackTrim, eagle: yellow, shark: blue };
@@ -117,94 +197,166 @@
   function beast(c, kind, x, y, s, dir, t, alpha = 1, a = 0, run = true, roar = 0, shine = 0) {
     if (alpha <= 0 || s <= 0) return;
     c.save(); c.globalAlpha *= alpha;
-    pose(c, x, y, s, a); c.scale(dir, 1);
+    pose(c, x, y, s, a + (run ? 0.035 * sin(t * 9 + 0.6) : 0)); c.scale(dir, 1);
     if (shine > 0) glow(c, 0, -10, 190, lightOf[kind], shine);
     draws[kind](c, t, run, roar);
     c.restore(); c.restore();
   }
   // Where the jaw is, in the scene, for a roar ring.
   const headOf = (kind, x, y, s, dir, a = 0) => {
-    const h = { lion: [104, -18], tiger: [100, -12], bison: [100, 14], eagle: [62, -6], shark: [108, 4] }[kind];
+    const h = { lion: [108, -12], tiger: [104, -8], bison: [106, 16], eagle: [62, -6], shark: [108, 4] }[kind];
     return [x + s * (dir * h[0] * cos(a) - h[1] * sin(a)), y + s * (dir * h[0] * sin(a) + h[1] * cos(a))];
   };
 
   // ---- The Orgs. ----
-  // A bone horn from (x, y) pointing at angle a, len long and w wide at the base, bent to one side.
+  // A bone horn from (x, y) pointing at angle a, len long and w wide at the base, bent to one side, with growth rings.
   function horn(c, x, y, len, a, w, bend = 0.35) {
     if (len <= 1) return;
     const tip = polar(x, y, a, len), mid = polar(x, y, a, len * 0.55), ctl = polar(...mid, a + PI / 2, len * bend * 0.5);
     const l = polar(x, y, a + PI / 2, w / 2), r = polar(x, y, a - PI / 2, w / 2);
+    const lc = polar(...ctl, a + PI / 2, w * 0.3), rc = polar(...ctl, a - PI / 2, w * 0.3);
     c.beginPath(); c.moveTo(...l);
-    c.quadraticCurveTo(...polar(...ctl, a + PI / 2, w * 0.3), ...tip);
-    c.quadraticCurveTo(...polar(...ctl, a - PI / 2, w * 0.3), ...r);
-    c.closePath(); c.fillStyle = bone; c.fill(); c.lineWidth = 2.5; c.strokeStyle = boneEdge; c.stroke();
+    c.quadraticCurveTo(...lc, ...tip);
+    c.quadraticCurveTo(...rc, ...r);
+    c.closePath(); c.fillStyle = fade(c, ...l, ...r, '#fffaf0', bone, '#b9a47a'); c.fill(); c.lineWidth = 2.5; c.strokeStyle = boneEdge; c.stroke();
+    for (let j = 1; j < 4; j++) {
+      const u = j * 0.2, p = curve(l, lc, tip, u), q = curve(r, rc, tip, u);
+      c.beginPath(); c.moveTo(...p); c.quadraticCurveTo(...mix(mix(p, q, 0.5), tip, -0.08), ...q);
+      c.strokeStyle = boneEdge; c.lineWidth = 1.6; c.stroke();
+    }
   }
-  const orgHead = 'M-72 -10 Q-86 -118 0 -128 Q86 -118 72 -10 Q44 30 0 32 Q-44 30 -72 -10Z';
+  // A billow of smoke: a soft haze and three lumps lit from above.
+  function billow(c, x, y, r, col, a) {
+    if (a <= 0 || r <= 0) return;
+    glow(c, x, y, r * 1.55, col, a * 0.75);
+    c.save(); c.globalAlpha *= min(1, a) * 0.5;
+    for (let j = 0; j < 3; j++) {
+      const bx = x + (j - 1) * r * 0.42, by = y - (j % 2) * r * 0.24, br = r * (0.4 + 0.12 * (j % 2));
+      c.beginPath(); c.arc(bx, by, br, 0, tau); c.fillStyle = fade(c, 0, by - br, 0, by + br, '#8d8475', col, smogDark); c.fill();
+    }
+    c.restore();
+  }
+  const orgHead = 'M-70 -18 Q-94 -78 -60 -116 Q0 -142 60 -116 Q94 -78 70 -18 Q60 22 30 42 Q0 54 -30 42 Q-60 22 -70 -18Z';
   // An Org knotted out of smog: a horned head on a body of smoke. blow scatters it.
   function org(c, x, y, s, t, on, eyes, blow = 0) {
     if (on <= 0 || s <= 0 || blow >= 1) return;
     c.save(); c.globalAlpha *= on; pose(c, x, y, s);
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 14; i++) {
       const a = noise(i) * tau, r = 30 + noise(i + 5) * 120, out = blow * (300 + 300 * noise(i + 2));
-      glow(c, cos(a) * (r * 1.1 + out) + 10 * sin(t * 0.8 + i), sin(a) * (r * 0.7 + out) + 60 + 10 * cos(t * 0.6 + i),
-        110 + 60 * noise(i + 9), i % 3 ? smogDark : smogC, 0.9 * (1 - blow));
+      billow(c, cos(a) * (r * 1.1 + out) + 12 * sin(t * 0.8 + i), sin(a) * (r * 0.7 + out) + 70 + 12 * cos(t * 0.6 + i),
+        80 + 40 * noise(i + 9), i % 3 ? smogDark : smogC, 0.9 * (1 - blow));
     }
     c.globalAlpha *= 1 - blow;
-    path(c, orgHead, orgSkin + 'dd', '#2a1d2e', 4);
-    horn(c, -44, -104, 84, -2.15, 24, -0.35); horn(c, 44, -104, 84, -0.99, 24, 0.35);
+    horn(c, -44, -104, 90, -2.15, 26, -0.35); horn(c, 44, -104, 90, -0.99, 26, 0.35);
+    horn(c, -66, -60, 40, -2.7, 14, -0.3); horn(c, 66, -60, 40, -0.44, 14, 0.3);
+    const p = new Path2D(orgHead);
+    c.fillStyle = fade(c, 0, -140, 0, 54, '#7a5d84', orgSkin, '#20152a'); c.fill(p);
+    c.strokeStyle = '#1a1020'; c.lineWidth = 4; c.stroke(p);
     for (const d of sides) {
-      glow(c, d * 28, -60, 34, orgEye, eyes);
-      disc(c, d * 28, -60, 8 + 2 * eyes, eyes > 0.1 ? '#ffd0a0' : '#2a1d2e');
+      line(c, [[d * 18, -126], [d * 30, -100], [d * 22, -86]], '#2f2238', 3);
+      line(c, [[d * 62, -40], [d * 48, -20], [d * 54, 0]], '#2f2238', 3);
     }
-    line(c, [[-40, 0], [-26, -12], [-12, 2], [0, -12], [12, 2], [26, -12], [40, 0]], bone, 4);
+    c.beginPath(); c.moveTo(-60, -70); c.quadraticCurveTo(-30, -92, -6, -66); c.lineTo(6, -66); c.quadraticCurveTo(30, -92, 60, -70);
+    c.lineTo(56, -60); c.quadraticCurveTo(30, -76, 0, -56); c.quadraticCurveTo(-30, -76, -56, -60); c.closePath(); c.fillStyle = '#251a2d'; c.fill();
+    for (const d of sides) {
+      glow(c, d * 30, -50, 46, orgEye, eyes);
+      poly(c, [[d * 8, -46], [d * 50, -62], [d * 44, -44], [d * 22, -40]], eyes > 0.1 ? '#ffd0a0' : '#1a1020');
+      if (eyes > 0.1) disc(c, d * 30, -50, 4, '#ff3a10');
+    }
+    poly(c, [[-6, -34], [6, -34], [0, -16]], '#2a1d32');
+    c.beginPath(); c.moveTo(-46, 0); c.quadraticCurveTo(0, -14 + 6 * sin(t * 2), 46, 0); c.quadraticCurveTo(30, 30, 0, 32); c.quadraticCurveTo(-30, 30, -46, 0);
+    c.fillStyle = '#14090f'; c.fill();
+    for (let j = 0; j < 7; j++) {
+      const fx = -36 + j * 12, top = -8 + Math.abs(fx) * 0.12;
+      poly(c, [[fx - 5, top], [fx + 5, top], [fx, top + (j % 3 ? 10 : 18)]], bone);
+      if (j % 2) poly(c, [[fx - 4, 28 - Math.abs(fx) * 0.25], [fx + 4, 28 - Math.abs(fx) * 0.25], [fx, 18 - Math.abs(fx) * 0.25]], bone);
+    }
     c.restore(); c.restore();
   }
   // Smog rising from the bottom of the scene. level 0 to 1 is how high; push = [x, y, r] clears a hole of radius r.
   function smog(c, X, Y, t, level, push) {
     if (level <= 0) return;
-    for (let i = 0; i < 40; i++) {
+    const a = min(1, level * 3);
+    for (let i = 0; i < 9; i++) {
+      const x0 = -X + 2 * X * noise(i + 120), q = frac(t * 0.05 + noise(i + 121)), h = level * 2 * Y * 0.85;
+      c.beginPath();
+      for (let j = 0; j <= 10; j++) {
+        const u = j / 10, yy = Y + 40 - h * u * (0.35 + 0.65 * q), xx = x0 + 50 * sin(u * 5 + t * 0.6 + i) * u;
+        j ? c.lineTo(xx, yy) : c.moveTo(xx, yy);
+      }
+      c.strokeStyle = rgba(smogC, 0.16 * a * (1 - 0.6 * q)); c.lineWidth = 26; c.stroke();
+    }
+    for (let i = 0; i < 34; i++) {
       let px = -X + 2 * X * frac(noise(i) + t * 0.012 * (noise(i + 7) - 0.5)) + 30 * sin(t * 0.5 + i);
       let py = Y + 80 - level * 2 * Y * 0.9 * noise(i + 3) + 20 * cos(t * 0.4 + i);
       if (push && push[2] > 0) {
         const dx = px - push[0], dy = py - push[1], d = hypot(dx, dy) || 1, reach = push[2] + 180 - d;
         if (reach > 0) { px += dx / d * reach; py += dy / d * reach; }
       }
-      glow(c, px, py, 150 + 100 * noise(i + 11), i % 3 ? smogC : smogDark, 0.6 * min(1, level * 3));
+      billow(c, px, py, 100 + 70 * noise(i + 11), i % 3 ? smogC : smogDark, 0.62 * a);
     }
   }
 
   // ---- Animarium, the city, the people. ----
-  // The sky island at scale s, its top 530 wide on an upside-down cone of rock, a waterfall off its edge, and the stone
-  // shrine where Tetomu's light burns. lit brightens that light.
+  // The sky island at scale s, its top 530 wide on an upside-down cone of layered rock with roots hanging off it, a
+  // waterfall off its edge, and the stone shrine where Tetomu's light burns. lit brightens that light.
+  const coneAt = i => { const u = i / 16; return [lerp(-264, 264, u), 10 + 300 * Math.pow(sin(PI * u), 1.6) * (0.72 + 0.28 * noise(i + 50))]; };
+  function tree(c, x, s, t, i) {
+    const sway = 0.04 * sin(t * 1.3 + i);
+    pose(c, x, 0, s, sway);
+    poly(c, [[-7, 0], [7, 0], [4, -56], [-4, -56]], '#5a3d24');
+    for (const [dx, dy, r, col] of [[-16, -62, 26, '#2a6f2a'], [18, -64, 24, '#2a6f2a'], [0, -82, 32, '#358a32'], [-8, -70, 22, '#46a33e'], [12, -90, 18, '#5cbc4c']]) {
+      c.beginPath(); c.arc(dx, dy, r, 0, tau); c.fillStyle = fade(c, 0, dy - r, 0, dy + r, tint(col, '#ffffff', 0.25), col, tint(col, '#000000', 0.3)); c.fill();
+    }
+    c.restore();
+  }
   function island(c, x, y, s, t, lit = 0, alpha = 1) {
     if (alpha <= 0 || s <= 0) return;
     c.save(); c.globalAlpha *= alpha; pose(c, x, y, s);
-    box(c, 200, 4, 22, 320, fade(c, 0, 0, 0, 330, '#cfefffdd', '#cfefff00'));
-    for (let j = 0; j < 5; j++) {
-      const q = frac(t * 0.9 + j * 0.21) * 280;
-      line(c, [[203 + j * 4, q], [203 + j * 4, q + 40]], '#ffffff88', 2);
+    // The waterfall and the mist it throws off far below.
+    box(c, 200, 4, 22, 330, fade(c, 0, 0, 0, 340, '#cfefffee', '#cfefff00'));
+    for (let j = 0; j < 6; j++) {
+      const q = frac(t * 0.9 + j * 0.17) * 290;
+      line(c, [[202 + j * 3.6, q], [202 + j * 3.6, q + 46]], '#ffffff99', 2);
     }
+    for (let j = 0; j < 4; j++) glow(c, 211 + 18 * sin(t + j * 2), 250 + j * 22, 46 + 10 * j, '#ffffff', 0.25);
+    // The cone of rock, banded, with dangling roots and a few gold crystals.
     c.beginPath(); c.moveTo(-264, 2);
-    for (let i = 0; i <= 14; i++) {
-      const u = i / 14;
-      c.lineTo(lerp(-264, 264, u), 10 + 300 * Math.pow(sin(PI * u), 1.6) * (0.72 + 0.28 * noise(i + 50)));
-    }
-    c.closePath(); c.fillStyle = fade(c, 0, 0, 0, 300, rock, rockDark, '#2e2116'); c.fill();
-    for (let j = 1; j < 4; j++) line(c, [[-250 + j * 30, 30 * j], [250 - j * 30, 30 * j + 8]], '#3e2d1e', 3);
+    for (let i = 0; i <= 16; i++) c.lineTo(...coneAt(i));
+    c.closePath(); c.save(); c.clip();
+    box(c, -280, 0, 560, 320, fade(c, 0, 0, 0, 310, rock, rockDark, '#2a1d12'));
     for (let j = 0; j < 7; j++) {
-      const rx = -200 + j * 66;
-      line(c, [[rx, 40], [rx + 6, 90 + 60 * noise(j + 60)]], '#3c5a2a', 2);
+      c.beginPath(); c.moveTo(-280, 26 + j * 38);
+      for (let i = 0; i <= 10; i++) c.lineTo(-280 + i * 56, 26 + j * 38 + 8 * sin(i * 1.7 + j));
+      c.lineTo(280, 26 + j * 38 + 16); c.lineTo(-280, 26 + j * 38 + 16); c.closePath();
+      c.fillStyle = j % 2 ? '#6b5038aa' : '#9a7a5688'; c.fill();
     }
+    for (let j = 0; j < 9; j++) line(c, [[-230 + j * 56, 20 + 20 * noise(j + 66)], [-224 + j * 56 + 10 * noise(j + 67), 120 + 80 * noise(j + 68)]], '#3e2d1e', 2.5);
+    glow(c, -80, 60, 120, '#ffffff', 0.12);
+    c.restore();
+    for (let j = 0; j < 4; j++) { const [cx, cy] = coneAt(3 + j * 3); poly(c, [[cx * 0.7, cy * 0.6], [cx * 0.7 + 8, cy * 0.6 + 14], [cx * 0.7, cy * 0.6 + 26], [cx * 0.7 - 8, cy * 0.6 + 14]], gold, '#ffffffaa', 1.5); glow(c, cx * 0.7, cy * 0.6 + 13, 22, gold, 0.4 + 0.3 * sin(t * 2 + j)); }
+    for (let j = 0; j < 8; j++) {
+      const rx = -210 + j * 60, len = 70 + 70 * noise(j + 60), sw = 10 * sin(t * 0.9 + j);
+      c.beginPath(); c.moveTo(rx, 30); c.quadraticCurveTo(rx + sw, 30 + len * 0.6, rx + sw * 1.6, 30 + len);
+      c.strokeStyle = j % 2 ? '#3c5a2a' : '#4f7234'; c.lineWidth = 2.5; c.stroke();
+      disc(c, rx + sw * 1.6, 30 + len, 4, '#5f8a3c');
+    }
+    // The grass top, its front rim tufted.
+    c.beginPath(); c.ellipse(0, 4, 270, 50, 0, 0, tau); c.fillStyle = '#4a6a2a'; c.fill();
     c.beginPath(); c.ellipse(0, 0, 268, 46, 0, 0, tau);
-    c.fillStyle = fade(c, 0, -46, 0, 46, '#8fd468', grass, grassDark); c.fill();
-    for (const [tx, ts] of [[-236, 1], [222, 0.85]]) {
-      box(c, tx - 6, -64 * ts, 12, 50 * ts, '#5a3d24');
-      disc(c, tx, -78 * ts, 34 * ts, '#2f7d2e'); disc(c, tx - 18 * ts, -62 * ts, 24 * ts, '#3e9a38'); disc(c, tx + 20 * ts, -64 * ts, 22 * ts, '#3e9a38');
+    c.fillStyle = fade(c, 0, -46, 0, 46, '#9be070', grass, grassDark); c.fill();
+    for (let j = 0; j < 30; j++) {
+      const a = j / 30 * PI, gx = -cos(a) * 262, gy = sin(a) * 44;
+      poly(c, [[gx - 6, gy], [gx, gy + 12 + 6 * noise(j)], [gx + 6, gy]], grassDark);
     }
-    box(c, -210, -26, 76, 14, '#cfc4aa');
-    box(c, -200, -80, 10, 54, '#d9cfb8'); box(c, -154, -80, 10, 54, '#d9cfb8');
-    poly(c, [[-218, -82], [-126, -82], [-136, -96], [-208, -96]], '#b9a888');
+    for (const [tx, ts, i] of [[-236, 1, 0], [-120, 0.7, 1], [150, 0.75, 2], [222, 0.9, 3]]) tree(c, tx, ts, t, i);
+    // Tetomu's shrine: steps, two pillars and a curved roof, and the light inside.
+    for (let j = 0; j < 3; j++) box(c, -214 + j * 6, -26 + j * 6 - 12, 84 - j * 12, 8, j % 2 ? '#bfb398' : '#d8cdb2');
     glow(c, -172, -52, 40 + 90 * lit, '#ffe9a0', min(1, 0.7 + 0.2 * sin(t * 2) + 0.3 * lit));
+    for (const px of [-202, -150]) { box(c, px, -82, 12, 52, fade(c, px, 0, px + 12, 0, '#efe6d0', '#c7bb9e')); box(c, px - 3, -84, 18, 5, '#b9a888'); }
+    c.beginPath(); c.moveTo(-226, -84); c.quadraticCurveTo(-200, -86, -172, -108); c.quadraticCurveTo(-144, -86, -118, -84); c.lineTo(-128, -92); c.lineTo(-216, -92); c.closePath();
+    c.fillStyle = fade(c, 0, -108, 0, -84, '#d8486a', '#9a2a3e'); c.fill(); c.strokeStyle = '#6a1c2a'; c.lineWidth = 2; c.stroke();
+    disc(c, -172, -102, 4, gold);
     disc(c, -172, -52, 6, '#fff8dc');
     c.restore(); c.restore();
   }
@@ -237,19 +389,37 @@
     c.restore();
   }
   // A person with feet at (x, y), about 110 tall at s = 1. kneel bends them down; suit puts them in their ranger
-  // suit; lit is a glow in light.
+  // suit (a lion-maned helmet for red); lit is a glow in light.
   function person(c, x, y, s, col, face, kneel = 0, suit = 0, lit = 0, light = col) {
     pose(c, x, y, s); c.scale(face, 1);
     if (lit > 0) glow(c, 0, -60, 110, light, lit);
-    const hip = -48 + 18 * kneel, wear = suit > 0.5, legC = wear ? col : '#2e3442', edge = col === black ? blackTrim : null;
-    line(c, [[-4, hip], [-8 + 22 * kneel, hip + 24 - 6 * kneel], [-10 + 2 * kneel, 0]], legC, 10);
-    line(c, [[4, hip], [10 + 14 * kneel, hip + 22 + 4 * kneel], [10 + 16 * kneel, 0]], legC, 10);
-    poly(c, [[-15, hip - 44], [15, hip - 44], [11, hip], [-11, hip]], wear ? col : tint(col === black ? '#4a4c55' : col, '#ffffff', 0.12), edge, 2);
-    line(c, [[8, hip - 38], [26, hip - 22 + 10 * kneel], [38, hip - 14 + 12 * kneel]], wear ? col : '#3a3f4c', 8);
-    const hy = hip - 58;
-    disc(c, 0, hy, 13, wear ? col : '#3a2a22');
-    if (wear) { line(c, [[-2, hy], [13, hy]], '#14161c', 6); line(c, [[-4, hy - 9], [10, hy - 9]], gold, 3); }
-    else disc(c, 5, hy + 3, 9, '#e7c2a0');
+    const hip = -48 + 18 * kneel, wear = suit > 0.5, edge = col === black ? blackTrim : '#00000055';
+    const legC = wear ? col : '#2e3442', far = tint(legC, '#000000', 0.32), body = wear ? col : tint(col === black ? '#4a4c55' : col, '#ffffff', 0.12);
+    const boot = wear ? '#f4f4f4' : '#1d1f26';
+    line(c, [[4, hip], [10 + 14 * kneel, hip + 22 + 4 * kneel], [10 + 16 * kneel, -3]], far, 10);
+    c.beginPath(); c.ellipse(14 + 16 * kneel, -3, 8, 4, 0, 0, tau); c.fillStyle = tint(boot, '#000000', 0.3); c.fill();
+    line(c, [[-6, hip - 38], [-14, hip - 20], [-8, hip - 6]], wear ? tint(col, '#000000', 0.3) : '#2a2f3a', 8);
+    line(c, [[-4, hip], [-8 + 22 * kneel, hip + 24 - 6 * kneel], [-10 + 2 * kneel, -3]], legC, 11);
+    c.beginPath(); c.ellipse(-6 + 2 * kneel, -3, 9, 4.5, 0, 0, tau); c.fillStyle = boot; c.fill();
+    shade(c, [[-14, hip - 46], [14, hip - 46], [17, hip - 32], [12, hip], [-12, hip], [-16, hip - 32]], body, edge, hip - 46, hip, 2);
+    if (wear) {
+      line(c, [[-12, hip - 42], [12, hip - 18]], '#ffffff', 4); box(c, -12, hip - 6, 24, 5, gold);
+      disc(c, 0, hip - 4, 3, '#ffffff');
+    } else line(c, [[2, hip - 44], [4, hip]], tint(body, '#000000', 0.3), 2);
+    line(c, [[8, hip - 40], [24, hip - 24 + 10 * kneel], [36, hip - 16 + 12 * kneel]], wear ? col : body, 8);
+    disc(c, 37, hip - 16 + 12 * kneel, 4.5, wear ? '#ffffff' : '#e7c2a0');
+    const hy = hip - 60;
+    box(c, -3, hy + 8, 6, 6, wear ? '#14161c' : '#d9ae8c');
+    if (wear) {
+      if (col === red) for (let j = 0; j < 9; j++) { const a = PI + j / 8 * PI; poly(c, [polar(0, hy, a - 0.2, 12), polar(0, hy, a, 21), polar(0, hy, a + 0.2, 12)], gold); }
+      c.beginPath(); c.arc(0, hy, 13, 0, tau); c.fillStyle = fade(c, 0, hy - 13, 0, hy + 13, tint(col, '#ffffff', 0.35), col, tint(col, '#000000', 0.3)); c.fill();
+      poly(c, [[-2, hy - 4], [13, hy - 5], [12, hy + 4], [-2, hy + 2]], '#14161c');
+      line(c, [[-4, hy - 10], [10, hy - 10]], gold, 3);
+    } else {
+      c.beginPath(); c.arc(1, hy, 12.5, 0, tau); c.fillStyle = '#e7c2a0'; c.fill();
+      c.beginPath(); c.arc(-1, hy - 3, 13, PI * 0.85, PI * 2.05); c.fillStyle = '#3a2a22'; c.fill();
+      disc(c, 7, hy - 1, 1.6, '#1a1410'); disc(c, -3, hy + 1, 3, '#d9ae8c');
+    }
     c.restore();
   }
   function bird(c, x, y, s, t, hurt) {
@@ -288,8 +458,8 @@
     const wide = X > 700;
     const keyHome = wide ? [-X * 0.05, -40] : [0, -Y * 0.14], kzHome = 0.6;
     const isleS = wide ? 0.55 : 0.6, isleHome = wide ? [X * 0.52, -Y + 150] : [0, -Y + 165];
-    const orgAt = wide ? [-X * 0.56, -Y * 0.22] : [X * 0.18, Y * 0.4], orgS = wide ? 0.85 : 0.68;
-    const vet = wide ? [-X + 190, Y - 70] : [-X + 120, Y - 90], vs = wide ? 0.9 : 0.85;
+    const orgAt = wide ? [-X * 0.56, -Y * 0.22] : [X * 0.18, Y * 0.4], orgS = wide ? 0.95 : 0.82;
+    const vet = wide ? [-X + 190, Y - 70] : [-X + 120, Y - 90], vs = wide ? 1.15 : 1.05;
     const ls = wide ? 1.2 : 0.95, lionStop = [vet[0] + 250 * ls, vet[1] - 70 * ls];
     const eyesAt = wide ? [-X + 150, -Y + 110] : [-X + 110, -Y * 0.55];
     const city = blocks(X, wide ? 16 : 9), stacks = city.filter(b => b.stack).map(b => [b.x + b.w * 0.18 + 7, Y - b.h - 44]);
@@ -328,7 +498,7 @@
       const turn = cos(PI * phase(t, 18, 18.6));
       for (const [lx, col, i] of waiting) {
         const p = onIsland(ix, iy, isleS, lx);
-        person(b, ...p, 0.5 * isleS, col, Math.abs(turn) < 0.02 ? 0.02 : turn, 0, 0, 0.9 * accessLit(i) + 0.3 * gate(t, 13.6, 14.4, 16, 17), lights[i]);
+        person(b, ...p, 0.62 * isleS, col, Math.abs(turn) < 0.02 ? 0.02 : turn, 0, 0, 0.9 * accessLit(i) + 0.3 * gate(t, 13.6, 14.4, 16, 17), lights[i]);
       }
       const empty = onIsland(ix, iy, isleS, 10), redLit = accessLit(2);
       ring(b, empty[0], empty[1] - 4, 16 * isleS + 6 * sin(t * 3), rgba(ember, 0.7 * rise(t, 14, 15) * (1 - redLit)), 3);
@@ -340,7 +510,7 @@
         if (u <= 0 || u >= 1) continue;
         const p = mix(src, orgAt, ease(u)), sw = sin(u * PI) * 90;
         const q = [p[0] + sw * cos(u * 9 + i), p[1] + sw * sin(u * 9 + i) * 0.5];
-        if (i % 4 === 0) { pose(b, ...q, 1, t * 3 + i); box(b, -7, -11, 14, 22, '#8b8f96'); b.restore(); }
+        if (i % 4 === 0) { b.save(); b.globalAlpha *= min(1, sin(u * PI) * 3); pose(b, ...q, 1, t * 3 + i); box(b, -7, -11, 14, 22, fade(b, -7, 0, 7, 0, '#a9adb4', '#6d7178')); b.restore(); b.restore(); }
         else glow(b, ...q, 60, smogDark, 0.8 * sin(u * PI));
       }
       org(b, orgAt[0] + shudder, orgAt[1], orgS * swell, t, knot, rise(t, 8.2, 9) * (0.8 + 0.2 * sin(t * 3)) + 0.5 * gate(t, 39, 40, 46, 48));
@@ -430,7 +600,7 @@
         if (callout > 0) {
           c.save(); c.globalAlpha *= callout;
           glow(c, phone[0] + 30, phone[1] - 160 * vs, 160, ember, 0.5);
-          label(c, phone[0] + (wide ? 60 : 110), phone[1] - 150 * vs, 'GAO ACCESS!', wide ? 40 : 34, '#fff4d6');
+          label(c, phone[0] + (wide ? 60 : 110), phone[1] - 150 * vs, 'GAO ACCESS!', wide ? 48 : 46, '#fff4d6');
           c.restore();
         }
       }
@@ -705,6 +875,27 @@
   // ---- Act 3: The First Roar. The bay becomes the team's ancient stone base under a roof open to the sky. The Orgs'
   // shadow and smog pour in and drag the island down; the five circle the robot; the vents lock in, the robot draws
   // its first breath and roars, the island rises, the five become the key's lion face, and far away something answers. ----
+  // The lion carved into the hall's wall: a mane of tufts round a face. Drawn once in stone, and once in gold
+  // lines when it glows.
+  function reliefLion(c, cy, stroke, w, fillMane, fillFace) {
+    for (let j = 0; j < 20; j++) {
+      const a = j / 20 * tau;
+      const pts = [polar(0, cy, a - 0.17, 190), polar(0, cy, a - 0.05, 300), polar(0, cy, a + 0.09, 322), polar(0, cy, a + 0.17, 196)];
+      if (fillMane) poly(c, pts, j % 2 ? fillMane : tint(fillMane, '#000000', 0.18), stroke, w); else line(c, [...pts, pts[0]], stroke, w);
+    }
+    const face = [[-120, cy - 110], [0, cy - 140], [120, cy - 110], [150, cy - 10], [100, cy + 120], [0, cy + 170], [-100, cy + 120], [-150, cy - 10]];
+    smooth(c, face);
+    if (fillFace) { c.fillStyle = fade(c, 0, cy - 140, 0, cy + 170, tint(fillFace, '#ffffff', 0.1), fillFace, tint(fillFace, '#000000', 0.3)); c.fill(); }
+    c.lineWidth = w; c.strokeStyle = stroke; c.stroke();
+    for (const d of sides) {
+      line(c, [[d * 30, cy - 30], [d * 70, cy - 52], [d * 92, cy - 34], [d * 64, cy - 20], [d * 30, cy - 30]], stroke, w);
+      line(c, [[d * 24, cy - 70], [d * 94, cy - 82]], stroke, w);
+      line(c, [[d * 6, cy + 74], [d * 40, cy + 96], [d * 74, cy + 84]], stroke, w);
+    }
+    line(c, [[0, cy - 10], [-24, cy + 44], [0, cy + 60], [24, cy + 44], [0, cy - 10]], stroke, w);
+    line(c, [[0, cy + 60], [0, cy + 80]], stroke, w);
+    line(c, [[-50, cy + 110], [0, cy + 130], [50, cy + 110]], stroke, w);
+  }
   function stoneBase(c, X, Y, t, draw, floorY, carve) {
     box(c, -X, -Y, 2 * X, 2 * Y, fade(c, 0, -Y, 0, Y, '#2b2620', '#15120f'));
     if (draw <= 0) return;
@@ -717,15 +908,10 @@
       for (let x = -X - off; x < X; x += 140) c.strokeRect(x, y, 140, rh);
     }
     const cy = -40;
-    for (let j = 0; j < 18; j++) {
-      const a = j / 18 * tau;
-      line(c, [polar(0, cy, a - 0.1, 220), polar(0, cy, a, 320), polar(0, cy, a + 0.1, 220)], '#4a4134', 9);
-    }
-    ring(c, 0, cy, 200, '#4a4134', 10);
+    reliefLion(c, cy, '#1e1a15', 6, '#3a332a', '#40382d');
     if (carve > 0) {
       glow(c, 0, cy, 420, gold, 0.5 * carve);
-      for (let j = 0; j < 18; j++) { const a = j / 18 * tau; line(c, [polar(0, cy, a - 0.1, 220), polar(0, cy, a, 320), polar(0, cy, a + 0.1, 220)], rgba(gold, carve), 4); }
-      ring(c, 0, cy, 200, rgba(gold, carve), 4);
+      reliefLion(c, cy, rgba(gold, carve), 3);
     }
     for (const d of sides) {
       const px = d * (X - 80);
