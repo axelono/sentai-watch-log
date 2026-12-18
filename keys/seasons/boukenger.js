@@ -647,7 +647,7 @@
     poly(c, [[q[0] - 16 * z, q[1]], [q[0] + 16 * z, q[1]], [q[0] + 10 * z, q[1] + 14 * z], [q[0] - 10 * z, q[1] + 14 * z]], fade(c, q[0] - 16 * z, 0, q[0] + 16 * z, 0, '#9a6a3a', '#5a3a1a', '#1a0e06'));
     if (lit <= 0) return;
     c.save(); c.globalCompositeOperation = 'lighter';
-    glow(c, q[0], q[1] - 20 * z, 260 * z, ember, 0.55 * lit);
+    glow(c, q[0], q[1] - 20 * z, min(260 * z, 1200), ember, 0.55 * lit);
     for (let k = 0; k < 4; k++) {
       const fl = 0.7 + 0.3 * sin(s * 13 + seed + k * 2), hh = (50 + 24 * k * 0.3) * z * fl * lit;
       poly(c, [[q[0] - (14 - k * 3) * z, q[1]], [q[0] + (14 - k * 3) * z, q[1]], [q[0] + 4 * sin(s * 9 + k) * z, q[1] - hh]], rgba(k > 1 ? '#fff0c0' : ember, 0.5 * lit));
@@ -659,14 +659,14 @@
     const w = o.w, h = o.h, ya = yOf(za), yb = yOf(zb), kk = 1 / (1 + pow(d / reach, 2)), pulse = o.pulse || 0;
     const lit = o.lit ? o.lit((za + zb) / 2) : 1, warm = kk * (0.45 + 0.55 * lit);
     const sh = (col, k2) => tint(black0, col, clamp(warm * k2, 0, 1));
-    const wall = q => vfade(c, q, sh(tone[0], 1), sh(tone[1], 1), sh(tone[2], 0.85));
+    const far = d > 2600, wall = far ? sh(tone[1], 0.9) : q => vfade(c, q, sh(tone[0], 1), sh(tone[1], 1), sh(tone[2], 0.85));
     const fl = o.floor ? o.floor(i, za, zb) : {};
     const low = o.low || 0;
     // Floor tiles (three across), each able to drop or light up.
     if (fl !== false) for (let q = 0; q < 3; q++) {
       const x0 = -w + q * w * 2 / 3, x1 = x0 + w * 2 / 3, dr = fl.drop ? fl.drop[q] || 0 : 0, gl = fl.glow ? fl.glow[q] || 0 : 0;
       if (dr > 900) continue;
-      face(c, P, [[x0 + 3, ya - dr, za + 3], [x1 - 3, ya - dr, za + 3], [x1 - 3, yb - dr, zb - 3], [x0 + 3, yb - dr, zb - 3]], q2 => vfade(c, q2, sh(tone[0], 0.9), sh(tone[1], 0.9), tint(sh(tone[2], 0.8), teal, gl)), rgba(black0, 0.5), 1.5);
+      face(c, P, [[x0 + 3, ya - dr, za + 3], [x1 - 3, ya - dr, za + 3], [x1 - 3, yb - dr, zb - 3], [x0 + 3, yb - dr, zb - 3]], far && !gl ? sh(tone[1], 0.85) : q2 => vfade(c, q2, sh(tone[0], 0.9), sh(tone[1], 0.9), tint(sh(tone[2], 0.8), teal, gl)), rgba(black0, 0.5), 1.5);
       if (gl > 0) { const m = P.proj([(x0 + x1) / 2, ya - dr + 2, (za + zb) / 2]); if (m) glow(c, m[0], m[1], P.f * 140 / m[2], teal, gl * 0.8); }
     }
     for (const sd of [-1, 1]) {
@@ -688,7 +688,7 @@
           seg(c, P, [xs, jy + cy, jz], [xs, jy + cy + h * 0.2, jz], rgba(sh(tone[0], 0.9), 0.5), 1.5);
         }
       }
-      if (i % 2 === 0 && d < 4800 && !(sd > 0 && o.slits && i % 3 === 1)) {
+      if (i % 2 === 0 && d < 3600 && !(sd > 0 && o.slits && i % 3 === 1)) {
         const gy = ya + h * 0.42, gz = (za + zb) / 2, gw = o.seg * 0.32, xg = x * 0.994;
         face(c, P, [[xg, gy - 46, gz - gw], [xg, gy - 46, gz + gw], [xg, gy + 46, gz + gw], [xg, gy + 46, gz - gw]], q2 => vfade(c, q2, sh(tone[0], 1.3), sh(tone[1], 0.7), sh(tone[0], 1.1)), rgba(sh(tone[2], 1.1), 0.6), 2);
         const eye = Array.from({ length: 10 }, (_, e) => { const an = e * tau / 10; return [xg, gy + 22 * sin(an) * (abs(cos(an)) < 0.4 ? 1.2 : 0.8), gz + gw * 0.8 * cos(an)]; });
@@ -699,7 +699,7 @@
         if (gq && pulse > 0.2) { const m = P.proj([xg, gy, gz]); if (m) glow(c, m[0], m[1], P.f * 120 / m[2], gordom, pulse * 0.8); }
       }
     }
-    face(c, P, [[-w, ya + h, za], [w, ya + h, za], [w, yb + h, zb], [-w, yb + h, zb]], q => vfade(c, q, sh(tone[0], 0.6), sh(tone[0], 0.9), sh(tone[1], 0.6)));
+    face(c, P, [[-w, ya + h, za], [w, ya + h, za], [w, yb + h, zb], [-w, yb + h, zb]], far ? sh(tone[0], 0.8) : q => vfade(c, q, sh(tone[0], 0.6), sh(tone[0], 0.9), sh(tone[1], 0.6)));
     seg(c, P, [-w, ya + h, za], [w, ya + h, za], rgba(black0, 0.4), 2);
   }
   // The rival run, seen through a slit in the right wall: the priest's soldiers racing down a red-lit parallel hall.
@@ -732,7 +732,11 @@
     const heartbeat = s => { let v = 0; for (const b0 of [38.9, 39.8, 40.6, 41.3, 41.9, 42.4, 42.8, 43.2]) v = max(v, gate(s, b0, b0 + 0.06, b0 + 0.12, b0 + 0.5)); return v; };
     const slashes = [];
 
+    let warned = false;
     const job = shoot(duration, (b, c, ts) => {
+      try { draw(b, c, ts); } catch (e) { if (!warned) { warned = true; root.console?.error?.('Boukenger Act 2 frame', e); } }
+    }, () => { for (const p of pieces) p.style.visibility = ''; });
+    function draw(b, c, ts) {
       const s = ts * 44000 / duration;
       let k = 0;
       while (k < cuts.length - 2 && s >= cuts[k + 1]) k++;
@@ -820,11 +824,11 @@
         const z = 200 + 700 * u;
         pos = [0, 180, z]; pitch = -0.02; roll = 0.04 * sin(u);
         const P = camera(pos, 0, pitch, 0, { f });
-        hall(items, b, P, { z0: 0, z1: 9000, w: 640, h: 560, seg: 200, torches: true, reach: 1800 }, s);
+        hall(items, b, P, { z0: 0, z1: 9000, w: 640, h: 560, seg: 240, torches: true, reach: 1800 }, s);
         for (let j = 0; j < 22; j++) for (const sd of [-1, 1]) {
           const pz = 500 + j * 420, pil = { x0: sd * 330 - 45, x1: sd * 330 + 45, y0: 0, y1: 560, z0: pz - 45, z1: pz + 45, seed: j * 7 + sd, plain: true };
           const d = depthKey(P, [sd * 330, 280, pz]);
-          if (d > 6500) continue;
+          if (d > 5200 || pz < pos[2] - 60) continue;
           const kk = 1 / (1 + pow(d / 1800, 2));
           items.push({ d, draw: () => solid(b, P, pil, { pal: sand.map(col => tint(black0, col, kk)), lit: 0 }, d) });
         }
@@ -901,7 +905,7 @@
       if (s < 1.2) full(c, X, Y, rgba('#ffe0b0', 1 - rise(s, 0, 1.2)));
       const wipe = rise(s, 42.6, 44);
       if (wipe > 0) { glow(c, 0, 0, 300 + 2000 * wipe, '#ffd8a0', wipe); full(c, X, Y, rgba('#ffe8c8', rise(s, 43.2, 44))); }
-    }, () => { for (const p of pieces) p.style.visibility = ''; });
+    }
     return job.stop;
   }
   function stoneBall(c, P, ctr, R, rolled, t) {
