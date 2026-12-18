@@ -63,7 +63,7 @@
   // Season files, fetched on demand so a visit downloads only the seasons it shows. A season with a theme file is
   // listed here; any other season plays the generic key animation. A new season's file is added to this list.
   const SEASONS = ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman',
-    'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman', 'gogofive', 'timeranger', 'gaoranger'];
+    'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman', 'gogofive', 'timeranger', 'gaoranger', 'hurricaneger'];
   // keys/seasons/ beside this file, wherever the page that loads it sits.
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const loading = {};
@@ -235,8 +235,141 @@
       if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(p); }
     }
 
+    // Depth helpers (2026-12-18, lifted from Hurricaneger's rebuild, the template for keys at the Flashman bar).
+    // Colours are 7-character hex; rgba() appends an alpha byte. See DESIGN.md, "Building for depth".
+    const white = '#ffffff';
+    const frac = n => n - Math.floor(n);
+    const rgba = (hex, a) => hex + Math.round(clamp(a, 0, 1) * 255).toString(16).padStart(2, '0');
+    const light = (col, u = 0.5) => mix(col, white, u), deep = (col, u = 0.55) => mix(col, '#000000', u);
+    const curve = (a, k, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * k[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * k[1] + u * u * b[1]];
+    // How far a value that eases from 0 to 1 per second between a and b has carried by t (the integral of rise):
+    // feed it to anything that should speed up smoothly, like a spin or a tunnel's travel.
+    const ramp = (t, a, b) => { const u = phase(t, a, b); return (b - a) * (u * u * u - 0.5 * u * u * u * u) + Math.max(0, t - b); };
+    // A billowing cloud of a dozen shaded lobes, about 300 by 170 units at r = 1.
+    function cloud(c, x, y, r, top, bot, hi = white, hiA = 0.18) {
+      if (r <= 0) return;
+      pose(c, x, y, r); c.scale(1, 0.56);
+      for (let j = 0; j < 12; j++) {
+        const rr = (26 + noise(j + 5) * 80) * (0.5 + 0.5 * Math.sin((j + 0.5) * Math.PI / 12)), xx = -150 + j * 27, yy = -rr * 0.7 + 12 * Math.sin(j * 1.7);
+        disc(c, xx, yy, rr, fade(c, xx, yy - rr, xx, yy + rr, top, bot));
+        disc(c, xx + 10, yy - rr * 0.3, rr * 0.55, rgba(hi, hiA));
+      }
+      c.restore();
+    }
+    // A forked lightning bolt from (x, y) to (ex, ey) with a halo; seed picks its shape.
+    function bolt(c, x, y, ex, ey, seed, a, halo = '#b9a8ff') {
+      if (a <= 0) return;
+      const pts = [[x, y]];
+      for (let j = 1; j < 16; j++) { const [px, py] = mix2([x, y], [ex, ey], j / 16); pts.push([px + (noise(j + seed) - 0.5) * 70, py]); }
+      pts.push([ex, ey]);
+      c.save(); c.globalAlpha *= a;
+      line(c, pts, rgba(halo, 0.4), 14); line(c, pts, white, 2.6);
+      const k = 6 + Math.floor(noise(seed + 3) * 5), br = [pts[k]], dir = noise(seed + 9) > 0.5 ? 1 : -1;
+      for (let j = 1; j < 7; j++) br.push([pts[k][0] + j * 18 * dir + (noise(j + seed + 20) - 0.5) * 30, pts[k][1] + j * 26]);
+      line(c, br, rgba(halo, 0.35), 8); line(c, br, white, 1.6);
+      glow(c, x, y + 30, 200, halo, 0.6);
+      c.restore();
+    }
+    // n speed lines crossing the whole stage at v units a second (negative runs right to left).
+    function streaks(c, X, Y, t, v, a, n, seed, col = white, y0 = -Y, y1 = Y) {
+      if (a <= 0) return;
+      const W = 2 * X + 600, dir = v < 0 ? -1 : 1;
+      for (let i = 0; i < n; i++) {
+        const sp = 0.6 + 0.8 * noise(i + seed + 1), y = lerp(y0, y1, noise(i + seed));
+        const x = -X - 300 + frac(noise(i + seed + 2) + t * v * sp / W) * W, len = (60 + 170 * noise(i + seed + 3)) * dir;
+        line(c, [[x, y], [x - len * 0.5, y + 3 * Math.sin(t * 3 + i)], [x - len, y]], rgba(col, a * (0.2 + 0.5 * noise(i + seed + 4))), 1 + 2.5 * noise(i + seed + 5));
+      }
+    }
+    // A ring of shaded dust puffs spreading from (x, y) as u runs 0 to 1 (a landing, a stamp, a lift-off).
+    function puffs(c, x, y, r, u, seed, col = '#e2d4b8') {
+      if (u <= 0 || u >= 1) return;
+      c.save(); c.globalAlpha *= 1 - u;
+      for (let i = 0; i < 10; i++) {
+        const an = i * tau / 10 + noise(i + seed), d = r * ease(u) * (0.5 + 0.6 * noise(i + seed + 1)), rr = r * (0.25 + 0.35 * u) * (0.7 + 0.5 * noise(i + seed + 2));
+        const px = x + Math.cos(an) * d, py = y + Math.sin(an) * d * 0.35 - u * 20;
+        disc(c, px, py, rr, fade(c, px, py - rr, px, py + rr, light(col, 0.5), col, deep(col, 0.25)));
+      }
+      c.restore();
+    }
+    // A tapered band along a curve, clear at its tail and white at its head (wind, a trail, a thrown light).
+    function ribbon(c, pts, w, col, a) {
+      if (a <= 0 || pts.length < 2) return;
+      const top = [], bot = [];
+      pts.forEach((p, i) => {
+        const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)], dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1, ww = w * Math.sin(Math.PI * (i + 0.5) / pts.length);
+        top.push([p[0] - dy / l * ww, p[1] + dx / l * ww]); bot.push([p[0] + dy / l * ww, p[1] - dx / l * ww]);
+      });
+      poly(c, top.concat(bot.reverse()), fade(c, ...pts[0], ...pts[pts.length - 1], rgba(col, 0), rgba(col, 0.7 * a), rgba(white, 0.9 * a)));
+    }
+    // A funnel in depth. Call it twice: pass -1 draws the half behind its axis (and an inner glow), pass 1 the half in
+    // front, so whatever is drawn between the two calls sits inside it. v: x, y0 (bottom), y1 (top), r0, r1, lean (the
+    // top's shift), cols, spin (1 or -1), a (alpha), w (stroke scale), n (bands), seed, debris (how many things it
+    // carries), ds (their size) and bit(c, x, y, size, rot, j), which draws one of them.
+    function vortex(c, v, t, pass) {
+      if (!v.a || v.a <= 0) return;
+      const N = v.n || 18, cols = v.cols, seed = v.seed || 0, spin = v.spin || 1;
+      const rad = u => lerp(v.r0, v.r1, Math.pow(u, 1.25));
+      const axis = u => [v.x + (v.lean || 0) * u * u + Math.sin(t * 1.7 + u * 5 + seed) * rad(u) * 0.08, lerp(v.y0, v.y1, u)];
+      c.save(); c.globalAlpha *= v.a;
+      if (pass < 0) for (let i = 0; i < 7; i++) { const u = i / 6; glow(c, ...axis(u), rad(u) * 1.1, cols[i % cols.length], 0.16); }
+      for (let i = 0; i < N; i++) {
+        const u = i / (N - 1), [cx, cy] = axis(u), r = rad(u), ry = r * 0.2;
+        for (let k = 0; k < 4; k++) {
+          const a0 = spin * t * (3.4 - u * 1.8) + k * tau / 4 + noise(i * 7 + k + seed) * 2, len = 0.9 + 1.1 * noise(i * 3 + k + 40 + seed);
+          const col = cols[(i + k) % cols.length], w = (2 + 7 * (1 - u * 0.5)) * (0.6 + 0.7 * noise(i + k * 11 + seed)) * (v.w || 1);
+          let seg = [];
+          const flush = () => {
+            if (seg.length > 1) {
+              if (pass > 0) { line(c, seg, rgba(col, 0.92), w); line(c, seg, rgba(white, 0.4), w * 0.25); }
+              else line(c, seg, rgba(deep(col, 0.4), 0.7), w * 0.7);
+            }
+            seg = [];
+          };
+          for (let q = 0; q <= 12; q++) {
+            const an = a0 + spin * len * q / 12, sn = Math.sin(an);
+            if ((sn >= 0) === (pass > 0)) seg.push([cx + Math.cos(an) * r, cy + sn * ry]); else flush();
+          }
+          flush();
+        }
+      }
+      if (v.bit) for (let j = 0; j < (v.debris || 0); j++) {
+        const u = frac(noise(j + 300 + seed) + t * 0.06), an = noise(j + 301 + seed) * tau + spin * t * (2.4 + noise(j + 302) * 2.2), sn = Math.sin(an);
+        if ((sn >= 0) !== (pass > 0)) continue;
+        const [cx, cy] = axis(u), r = rad(u) * (1.05 + 0.3 * noise(j + 303)), sz = (3 + 6 * noise(j + 304)) * (1 + 0.5 * sn) * (v.ds || 1);
+        v.bit(c, cx + Math.cos(an) * r, cy + sn * r * 0.2, sz, an * 2 + j, j);
+      }
+      c.restore();
+    }
+    // A tunnel racing at the camera: 16 rings from a vanishing point at centre out past the stage edges, broken into
+    // spinning arcs in a four-colour palette, plus 70 streaks. sp is how far it has travelled (feed it ramp() for speed
+    // changes), spinDir 1 or -1; move centre over time and rotate the context around it to bank the camera.
+    function tunnel(c, X, Y, t, sp, centre, pal, alpha, spinDir = 1, haze = '#cfe6ff') {
+      if (alpha <= 0) return;
+      const reach = Math.hypot(X, Y) * 1.3, rad = q => 50 + q * q * reach;
+      c.save(); c.globalAlpha *= alpha;
+      glow(c, ...centre, reach * 0.5, haze, 0.35);
+      glow(c, ...centre, 160, white, 0.6);
+      for (let j = 0; j < 16; j++) {
+        const q = (j + frac(sp)) / 16, r = rad(q), cen = mix2(centre, [0, 0], q), fadeA = Math.sin(Math.min(1, q * 1.3) * Math.PI * 0.5) * (1 - Math.pow(q, 8));
+        ring(c, ...cen, r, rgba(pal[j % 4], 0.07 * fadeA), 6 + 60 * q * q);
+        for (let i = 0; i < 12; i++) {
+          const a0 = i * tau / 12 + spinDir * (t * 0.9 + q * 2.6) + noise(i + j * 9) * 0.5, len = 0.35 + 0.4 * noise(i + j * 13 + 7);
+          c.beginPath(); c.arc(...cen, r, a0, a0 + len);
+          c.strokeStyle = rgba(pal[(i + j) % 4], 0.85 * fadeA); c.lineWidth = (3 + 24 * q * q) * (0.5 + noise(i + j * 3)); c.stroke();
+          if (q > 0.4) { c.beginPath(); c.arc(...cen, r, a0 + len * 0.2, a0 + len * 0.6); c.strokeStyle = rgba(white, 0.35 * fadeA); c.lineWidth = 2 + 4 * q; c.stroke(); }
+        }
+      }
+      for (let i = 0; i < 70; i++) {
+        const q = frac(noise(i + 900) + sp * (0.8 + 0.6 * noise(i + 901)) / 4), an = noise(i + 902) * tau + spinDir * (t * 0.9 + q * 2.6), q2 = Math.min(1, q + 0.08);
+        const p0 = polar(...mix2(centre, [0, 0], q), an, rad(q)), p1 = polar(...mix2(centre, [0, 0], q2), an + spinDir * 0.2, rad(q2));
+        line(c, [p0, p1], rgba(pal[i % 4], 0.8 * q), 1 + 5 * q * q);
+      }
+      c.restore();
+    }
+
     return { tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
-      theatre, pose, box, ring, label, path };
+      theatre, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
+      vortex, tunnel };
   })();
 
   root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer, canvas };
