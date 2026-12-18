@@ -63,7 +63,7 @@
   // Season files, fetched on demand so a visit downloads only the seasons it shows. A season with a theme file is
   // listed here; any other season plays the generic key animation. A new season's file is added to this list.
   const SEASONS = ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman',
-    'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman'];
+    'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman', 'gogofive'];
   // keys/seasons/ beside this file, wherever the page that loads it sits.
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const loading = {};
@@ -202,7 +202,41 @@
       c.globalAlpha = alpha;
     }
 
-    return { tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow };
+    // Blocking for the three-act keys (2026-12-18, GoGoFive): the short side of the window is 1000 units and the origin
+    // is its centre, so X and Y are the half extents. place() moves an SVG group there; shoot() plays a scene in units.
+    function theatre() {
+      const { w, h, unit, vector, play } = stageLayers(), k = unit / 1000;
+      const X = w / 2 / k, Y = h / 2 / k;
+      function place(el, x, y, z, a = 0, opacity = 1, ratio = 0) {
+        el.setAttribute('opacity', opacity);
+        el.setAttribute('transform', shift(w / 2 + k * x, h / 2 + k * y) + ' rotate(' + a * 180 / Math.PI + ') scale(' + z * k * (1 + ratio * 0.45) + ' ' + z * k * (1 - ratio) + ')');
+      }
+      function shoot(ms, draw, end) {
+        return play(ms, (b, c, t) => {
+          for (const ctx of [b, c]) { ctx.translate(w / 2, h / 2); ctx.scale(k, k); }
+          draw(b, c, t);
+        }, end);
+      }
+      return { X, Y, k, place, vector, shoot };
+    }
+    // Small drawing helpers the theatre keys share. pose() saves the context; restore it when done.
+    function pose(c, x, y, s = 1, a = 0) { c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); }
+    function box(c, x, y, bw, bh, colour) { c.fillStyle = colour; c.fillRect(x, y, bw, bh); }
+    function ring(c, x, y, r, colour, width = 3) {
+      if (r <= 0) return;
+      c.beginPath(); c.arc(x, y, r, 0, tau); c.lineWidth = width; c.strokeStyle = colour; c.stroke();
+    }
+    function label(c, x, y, text, size, colour, weight = 900) {
+      c.fillStyle = colour; c.font = weight + ' ' + size + 'px monospace'; c.textAlign = 'center'; c.fillText(text, x, y);
+    }
+    function path(c, d, fill, stroke, width = 2) {
+      const p = new Path2D(d);
+      if (fill) { c.fillStyle = fill; c.fill(p); }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(p); }
+    }
+
+    return { tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
+      theatre, pose, box, ring, label, path };
   })();
 
   root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer, canvas };
