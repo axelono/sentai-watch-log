@@ -732,9 +732,13 @@
     const heartbeat = s => { let v = 0; for (const b0 of [38.9, 39.8, 40.6, 41.3, 41.9, 42.4, 42.8, 43.2]) v = max(v, gate(s, b0, b0 + 0.06, b0 + 0.12, b0 + 0.5)); return v; };
     const slashes = [];
 
-    let warned = false;
+    let warned = false; const diag = { max: 0, at: '-', err: '' };
     const job = shoot(duration, (b, c, ts) => {
-      try { draw(b, c, ts); } catch (e) { if (!warned) { warned = true; root.console?.error?.('Boukenger Act 2 frame', e); } }
+      const t0 = performance.now();
+      try { draw(b, c, ts); } catch (e) { if (!warned) { warned = true; diag.err = (ts * 1.1).toFixed(2) + ' ' + e.name + ': ' + e.message; } }
+      const ms = performance.now() - t0; if (ms > diag.max) { diag.max = ms; diag.at = (ts * 1.1).toFixed(1); }
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000000b0'; c.fillRect(0, innerHeight - 46, innerWidth, 46); c.fillStyle = '#ffff00'; c.font = '15px monospace'; c.textAlign = 'left';
+      c.fillText('diag  scene ' + (ts * 1.1).toFixed(1) + 's  this frame ' + ms.toFixed(0) + ' ms  slowest ' + diag.max.toFixed(0) + ' ms at ' + diag.at + 's  ' + (diag.err || 'no errors'), 10, innerHeight - 18); c.restore();
     }, () => { for (const p of pieces) p.style.visibility = ''; });
     function draw(b, c, ts) {
       const s = ts * 44000 / duration;
