@@ -942,7 +942,9 @@
     };
     for (let g = 2; g >= 1; g--) face(c, P, pts(th - vel * 0.04 * g), rgba('#c8ccd0', 0.12));
     const q = face(c, P, pts(th), q2 => vfade(c, q2, '#2a2e34', '#a8aeb6', '#ffffff'), rgba('#ffffff', 0.8), 2.5);
-    if (q) { line(c, q.slice(0, 13), rgba('#fff8e0', 0.9), 3); const m = q[6]; glow(c, m[0], m[1], 60, '#fff2d0', 0.5 + 0.5 * min(1, abs(vel) / 2)); }
+    if (q) line(c, q.slice(0, 13), rgba('#fff8e0', 0.9), 3);
+    const m = P.proj([bob[0] + dv[0] * 130, bob[1] + dv[1] * 130, piv[2]]);
+    if (m) glow(c, m[0], m[1], P.f * 140 / m[2], '#fff2d0', 0.5 + 0.5 * min(1, abs(vel) / 2));
     void nv;
   }
   // The fork's end wall: three doorways; behind the right one the rivals' torches run past, down the middle one a
@@ -955,7 +957,7 @@
     doors.forEach(([a, bb], i) => {
       const chosen = i === 0 ? rise(u, 2.2, 2.6) : 0;
       const q = face(c, P, [[a, 0, Zf + 2], [bb, 0, Zf + 2], [bb, H, Zf + 2], [a, H, Zf + 2]], q2 => vfade(c, q2, '#020100', tint('#080402', '#0a5a5a', chosen), tint('#140a06', teal, chosen)));
-      if (!q) return;
+      if (!q || q.length !== 4) return;
       const m = q.reduce((p, r) => [p[0] + r[0] / 4, p[1] + r[1] / 4], [0, 0]), hh = abs(q[2][1] - q[1][1]);
       if (chosen > 0) glow(c, ...m, hh * 1.4, teal, chosen);
       c.save(); c.beginPath(); for (const p of q) c.lineTo(...p); c.closePath(); c.clip();
