@@ -88,5 +88,122 @@
     later(() => ids.forEach(id => load(id)));
   }
 
-  root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer };
+
+  // Canvas kit for the SVG + canvas keys (GoGoFive onward, and the rebuilt earlier keys). A season destructures what
+  // it needs from SentaiKeyTurnKit.canvas instead of copying these helpers. stageLayers() gives two canvas planes
+  // with the season's SVG between them, all on one Web Animation clock (pause, speed and cleanup come with it).
+  const canvas = (() => {
+    const tau = Math.PI * 2;
+    const phase = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+    const ease = u => u * u * (3 - 2 * u);
+    const rise = (t, a, b) => ease(phase(t, a, b));
+    const gate = (t, a, b, c, d) => rise(t, a, b) * (1 - rise(t, c, d));
+    const noise = i => {
+      const n = Math.sin(i * 52.871 + 37) * 64783.91;
+      return n - Math.floor(n);
+    };
+    const mix2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+    const shift = (x, y) => 'translate(' + x + ' ' + y + ')';
+    const polar = (x, y, a, r) => [x + r * Math.cos(a), y + r * Math.sin(a)];
+
+    // The SVG stage sits between the two canvas planes. A single Web Animation
+    // clock controls both planes, including pause, speed changes and cleanup.
+    let current;
+    function stageLayers() {
+      current?.stop();
+      const page = pageLayer(), w = innerWidth, h = innerHeight, unit = Math.min(w, h);
+      function plane() {
+        const host = svgEl('foreignObject', { width: w, height: h }, page);
+        const canvas = document.createElement('canvas');
+        const dpr = Math.min(root.devicePixelRatio || 1, 1.6, 1850 / Math.max(w, h));
+        canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
+        canvas.style.cssText = 'width:100%;height:100%;display:block';
+        host.appendChild(canvas);
+        const c = canvas.getContext('2d');
+        if (c) {
+          c.scale(canvas.width / w, canvas.height / h);
+          c.lineCap = c.lineJoin = 'round';
+        }
+        return { host, c };
+      }
+      const { host, c: back } = plane();
+      function vector(content, x, y, width, height) {
+        const g = svgEl('g', {}, page);
+        if (!content) return g;
+        g.innerHTML = content;
+        for (const [name, value] of Object.entries({ x, y, width, height, overflow: 'visible' }))
+          g.firstElementChild.setAttribute(name, value);
+        return g;
+      }
+      function play(duration, draw, release) {
+        const { c: front } = plane();
+        const clock = host.animate([{ opacity: 1 }, { opacity: 1 }], { duration, fill: 'both' });
+        let raf, last = -1, done = false;
+        function frame() {
+          if (!host.isConnected || clock.playState === 'idle') return stop();
+          const t = clock.currentTime || 0;
+          if (t !== last && back && front) {
+            last = t;
+            for (const c of [back, front]) { c.clearRect(0, 0, w, h); c.save(); }
+            draw(back, front, t / 1000);
+            back.restore(); front.restore();
+          }
+          if (clock.playState !== 'finished') raf = requestAnimationFrame(frame);
+        }
+        function stop() {
+          if (done) return;
+          done = true;
+          cancelAnimationFrame(raf);
+          clock.cancel();
+          page.remove();
+          release?.();
+          if (current === job) current = null;
+        }
+        const job = { stop, finished: clock.finished.catch(() => {}).finally(stop) };
+        current = job;
+        frame();
+        return job;
+      }
+      return { w, h, unit, vector, play };
+    }
+
+    function line(c, pts, colour, width = 1) {
+      c.beginPath();
+      for (const p of pts) c.lineTo(...p);
+      c.strokeStyle = colour; c.lineWidth = width; c.stroke();
+    }
+    function poly(c, pts, fill, edge, width = 1) {
+      c.beginPath();
+      for (const p of pts) c.lineTo(...p);
+      c.closePath(); c.fillStyle = fill; c.fill();
+      if (edge) { c.lineWidth = width; c.strokeStyle = edge; c.stroke(); }
+    }
+    function disc(c, x, y, r, colour) {
+      c.beginPath(); c.arc(x, y, r, 0, tau); c.fillStyle = colour; c.fill();
+    }
+    function fade(c, x, y, a, b, ...colours) {
+      const g = c.createLinearGradient(x, y, a, b);
+      colours.forEach((v, j) => g.addColorStop(j / (colours.length - 1), v));
+      return g;
+    }
+    const lamps = new Map();
+    function glow(c, x, y, r, colour, strength = 1) {
+      if (r <= 0 || strength <= 0) return;
+      if (!lamps.has(colour)) {
+        const pic = document.createElement('canvas');
+        pic.width = pic.height = 96;
+        const ctx = pic.getContext('2d'), g = ctx.createRadialGradient(48,48,0,48,48,48);
+        [colour, colour + '75', colour + '24', colour + '00'].forEach((v,i) => g.addColorStop([0,0.2,0.52,1][i],v));
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 96, 96); lamps.set(colour,pic);
+      }
+      const alpha = c.globalAlpha;
+      c.globalAlpha *= strength;
+      c.drawImage(lamps.get(colour), x-r, y-r, 2*r, 2*r);
+      c.globalAlpha = alpha;
+    }
+
+    return { tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow };
+  })();
+
+  root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer, canvas };
 })(typeof window !== 'undefined' ? window : globalThis);
