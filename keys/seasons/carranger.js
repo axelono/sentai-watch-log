@@ -1,7 +1,7 @@
 // Carranger — We Close at Six
 (function(root){
   'use strict';
-  const {themes,lerp}=root.SentaiKeyTurnKit;
+  const {themes,lerp,mix:tint}=root.SentaiKeyTurnKit;
   const {theatre,pose,box,ring,path,tau,phase,rise,gate,noise,mix,polar,line,poly,disc,fade,glow,
     light,deep,frac,cloud,puffs,ribbon,space,label}=root.SentaiKeyTurnKit.canvas;
   const {sin,cos,PI,abs,max,min,floor,hypot}=Math;
@@ -225,9 +225,9 @@
     }
     c.restore();
   }
-  function car(c,x,y,s,t,wreck,roll=0){
+  function car(c,x,y,s,t,wreck,roll=0,airborne=false){
     pose(c,x,y,s,roll);
-    oval(c,0,6,208,24,'#151027aa');
+    if(!airborne)oval(c,0,6,208,24,'#151027aa');
     for(const d of sides){
       pose(c,d*133,-121,1,d*0.26);
       panel(c,0,0,34,146,steel(c,-17,0,34,0));
@@ -255,7 +255,7 @@
     if(wreck)path(c,'M61 -63 L90 -44 L65 -28 L94 -2 L95 31',null,ink,7);
     c.restore();
     tire(c,-121,-48,58,t*7);
-    tire(c,131+17*wreck,-48+33*wreck,58,t*8);
+    tire(c,131+17*wreck,-48+6*wreck,58,t*8);
     c.restore();
   }
   function motor(c,t,power){
@@ -505,7 +505,7 @@
       poly(c,[[128,19],[172,19+len],[215,19]],fade(c,0,19,0,len,cream,mint,'#1279da00'));
       glow(c,172,18,96,mint);c.restore();
     }
-    car(c,0,0,1,t,0);
+    car(c,0,0,1,t,0,0,true);
     c.restore();
   }
   function clock(c,x,y,s,t){
@@ -555,6 +555,117 @@
   }
 
 
+  // Looking up from inside the bay. Each sheet tears along its own
+  // crease. The hot rod passes between the far and near lips of the roof.
+  function rafters(c,X,Y,v,front){
+    const split=rise(v,0,0.22),span=min(389,X*0.82);
+    const edge=(j,d)=>{
+      const x=j*span/7;
+      const rip=rise(v,0.007*abs(j),0.16+noise(j)*0.11);
+      const depth=(abs(j)===7?5:75+noise(83+d*j)*54)*rip;
+      return [x,-248+d*depth+12*sin(j)*rip];
+    };
+    if(!front){
+      box(c,-X,-Y,2*X,Y-72,fade(c,0,-Y,0,-72,'#25245a','#b05b96','#ffae72'));
+      for(let i=0;i<14;i++){
+        const x=i*64-431,y=-172-105*noise(i);
+        box(c,x,y,61,-71-y,'#553759');
+        for(let k=0;k<4;k++)box(c,x+8,y+9+k*19,34,6,orange);
+      }
+    }
+    if(!front&&Y>610){
+      const y=-(Y+395)/2;
+      for(let j=-1;j<=1;j++)line(c,[[j*215,y],[j*215,-383]],ink,11);
+      const tilt=split*(0.11+0.26*sin(v*6)*Math.exp(-max(0,v)*1.3));
+      pose(c,0,y,min(1,(Y-395)/421),tilt);
+      neon(c,0,0,536,119,'PIT STOP',red,69);c.restore();
+    }
+    const d=front?1:-1;
+    for(let j=-7;j<7;j++){
+      const a=edge(j,d),b=edge(j+1,d);
+      const y=front?-72:-Y-30;
+      const x=a[0],w=b[0]-x;
+      poly(c,[[x,y],[x+w,y],b,a],fade(c,x,0,x+w,0,ink,'#637e99','#374768','#263350'),ink,2);
+      line(c,[[x+9,y],[x+9,a[1]]],'#8096a8',3);
+      if(split){
+        const bend=split*(24+noise(j+68)*47);
+        const tip=[x+w*0.43+sin(j)*18*split,a[1]+bend];
+        poly(c,[a,b,tip],steel(c,x,a[1],27,bend),ink,2);
+        line(c,[a,b],cream,2);
+      }
+    }
+    for(const side of sides){
+      const x=side*span;
+      line(c,[[x,-Y],[x,-72]],ink,34);
+      line(c,[[x,-Y],[x,-72]],'#9c3046',19);
+      if(front){
+        const hinge=[x,-123],a=side*split*(0.42+0.48*Math.exp(-max(0,v)*1.8)*sin(v*9));
+        pose(c,...hinge,1,a);
+        const l=-side*(span-143*split);
+        line(c,[[0,0],[l,0]],ink,33);
+        line(c,[[0,0],[l,0]],red,22);
+        line(c,[[0,-7],[l,-7]],orange,4);
+        for(let k=0;k<6;k++)disc(c,l*k/6,0,4,cream);
+        c.restore();
+      }
+    }
+  }
+  function crash(b,c,X,Y,t){
+    const v=t-19.54,f=v-0.74,after=max(0,f);
+    const kick=(s,n)=>s<0?0:n*Math.exp(-s*4.7)*sin(41*s);
+    const jolt=kick(v,18)+kick(f,32);
+    const punch=gate(v,-0.25,0.11,0.21,0.7)+gate(f,-0.13,0.08,0.14,0.68);
+    pose(b,jolt*0.4,jolt,1.03+0.061*punch);
+    garage(b,X,Y,t,1,0,0,gate(f,0,0.17,0.3,1.16));
+    rafters(b,X,Y,v,false);
+    const floorY=218;
+    // Break through at speed, hang on contact, then drop onto the springs.
+    const fall=phase(v,0.095,0.74);
+    const bounce=(start,len,h)=>{const q=phase(after,start,start+len);return 4*h*q*(1-q);};
+    const lift=bounce(0.12,0.68,89)+bounce(0.8,0.36,23)+bounce(1.16,0.2,5);
+    const y=v<0?-249+v*1140:lerp(-249,floorY,0.44*fall+0.56*fall*fall)-lift;
+    const x=49*(1-rise(v,0,1.4))-16;
+    const compression=gate(f,0,0.065,0.09,0.23)*0.26+gate(f,0.77,0.8,0.83,0.92)*0.1;
+    oval(b,x,floorY+13,297-0.17*(floorY-y),25,'#0c102988');
+    const drawCar=()=>{
+      pose(b,x,y);b.scale(1+compression*0.3,1-compression);
+      car(b,0,0,1.29,t-min(after,6.8),rise(v,0,0.42),
+        -0.08*(1-rise(v,0,0.72))+0.1*Math.exp(-after*2.1)*sin(14*after),true);
+      b.restore();
+    };
+    rafters(b,X,Y,v,true);
+    drawCar();
+    // The inspection light breaks free at one end and keeps swinging.
+    const loose=rise(v,0,0.34);
+    pose(b,-335,-139,1,loose*(1.24+0.77*sin(v*5)*Math.exp(-max(0,v)*0.41)));
+    panel(b,84,0,184,29,ink);box(b,5,-7,157,14,mint);b.restore();
+    for(let j=0;j<37;j++){
+      const u=v-noise(j)*0.18;
+      if(u<=0||u>2.4)continue;
+      const d=j%2?1:-1;
+      const px=d*(68+noise(j)*216+(87+noise(j+5)*337)*u);
+      const py=-236-u*(76+noise(j+8)*468)+u*u*707;
+      pose(b,px,py,0.38+noise(j),d*u*9);
+      poly(b,[[-26,-13],[19,-9],[31,9],[-9,17]],steel(b,0,-15,22,23),ink,2);
+      b.restore();
+    }
+    for(const d of sides){
+      sparks(b,d*206,-212,phase(v,0,0.83),orange,317);
+      sparks(b,d*151,floorY,phase(f,0,0.8),yellow,229);
+      for(let j=0;j<5;j++){
+        puffs(b,d*(174+j*47),floorY,109,phase(f,0.045*j,0.97+j*0.17),j+21);
+      }
+    }
+    if(f>0&&f<0.83){
+      pose(b,0,floorY);b.scale(1,0.15);
+      ring(b,0,0,154+710*f,rgba(cream,1-f/0.83),10);b.restore();
+    }
+    b.restore();
+    pop(c,0,-291,phase(f,0.03,1.29),'CRUNCH!',yellow);
+    for(let i=0;i<5;i++)worker(c,(i-2)*144+(1-rise(f,2.18+i*0.22,3.45+i*0.22))*(X+460),421,1.04,i,t);
+    pop(c,38,-232,phase(f,4.69,6.39),'...OPEN?',cream);
+    cat(c,-361,256-36*gate(f,0,0.19,0.22,0.49),0.94,t);
+  }
   async function charge({rotor}){
     const {X,Y,k,place,shoot,vector}=theatre(),r=rotor.getBoundingClientRect();
     const start=[(r.left+r.width/2)/k-X,(r.top+r.height*116/545)/k-Y];
@@ -575,40 +686,18 @@
         }
         sign(c,0,238,0.88,close,t);
         cat(c,-280,363,1.21,t);
-      }else if(t<19){
+      }else if(t<18.4){
         // Follow the falling car from roof level down to the street.
-        const u=t-10,q=rise(u,0,9),z=lerp(-4290,-400,q);
+        const u=t-10,q=rise(u,0,8.6),z=lerp(-4290,-400,q);
         const P=aim([371*sin(u*0.72),1040-888*q,z],[0,688-583*q,z+970],0,optics);
         city(b,X,Y,P,t,0.19*sin(u*1.18));
-        const x=sin(u*1.57)*236,y=sin(u*2.13)*119-123+rise(u,6.4,9)*473;
+        const fall=max(0,u-6.5);
+        const x=sin(u*1.57)*min(157,X*0.22),y=sin(u*2.13)*73-49+fall*fall*237;
         for(const d of sides)ribbon(b,seq(24,j=>[x+d*70+86*sin(j*0.08),y-80-j*33]),24,mint,0.42);
-        saucer(c,x,y,0.35+0.65*q,t,0.37*cos(u*1.57)+tau*rise(u,3.6,5.9),rise(u,5.5,8));
-        pop(c,118,-264,phase(u,5.6,7.5),'BRAKE!',cream);
+        saucer(c,x,y,(0.35+0.65*q)*min(1,X/622),t,0.37*cos(u*1.57)+tau*rise(u,3.6,5.9),rise(u,5.5,8));
+        pop(c,111,268,phase(u,5.2,6.7),'BRAKE!',cream);
       }else if(t<27){
-        const u=t-19,hit=rise(u,0,1.4),shock=gate(u,1.22,1.45,1.66,2.66);
-        garage(b,X,Y,t,rise(u,2.6,5),0,shock*17*cos(t*38),shock);
-        // A torn opening in the corrugated shutter, with the night sky behind it.
-        pose(b,0,-244,hit);
-        poly(b,seq(34,i=>{
-          const [x,y]=polar(0,0,i*tau/34,(i%2?244:309)+31*noise(i));
-          return [x,y*0.46];
-        }),navy,cream,7);
-        for(let j=0;j<16;j++)disc(b,418*noise(j)-209,142*noise(j+2)-71,2,cream);
-        b.restore();
-        const y=lerp(-Y-250,257,hit)-129*abs(sin((u-1.4)*5))*gate(u,1.4,1.55,1.95,3.6);
-        car(b,0,y,1.49,t,hit,0.1*sin(u*3)*(1-hit));
-        for(let j=0;j<19;j++){
-          const v=phase(u,1.34,3.66+noise(j));
-          if(v===0||v===1)continue;
-          const d=j%2?1:-1;
-          pose(c,d*(135+v*(X*0.85+noise(j)*300)), -240-203*sin(v*PI)+v*v*(Y+411),1,v*12);
-          panel(c,0,0,36+67*noise(j),22,steel(c,0,-11,0,22));c.restore();
-        }
-        sparks(c,0,213,phase(u,1.4,2.8),yellow,482);
-        pop(c,0,-147,phase(u,1.45,3.1),'CRUNCH!',yellow);
-        for(let i=0;i<5;i++)worker(c,(i-2)*154+(1-rise(u,4+i*0.23,5.1+i*0.23))*(X+420),422,1.09,i,t);
-        pop(c,0,-101,phase(u,5.7,7.9),'...OPEN?',cream);
-        cat(c,-296,280,1,t);
+        crash(b,c,X,Y,t);
       }else if(t<34){
         timeClock(b,c,X,Y,t,t-27);
       }else{
@@ -629,7 +718,7 @@
         pop(c,0,355,phase(t,42.1,44.4),'VROOM!',mint);
         check(c,X,Y,rise(t,47.1,48));
       }
-      cuts(c,X,Y,t,[10,19,27,34]);
+      cuts(c,X,Y,t,[10,18.4,27,34]);
     }).finished;
   }
   // Small pieces of chrome follow the same SVG crop during the chase.
@@ -667,7 +756,7 @@
   // lift and dives into the wash booth, which coughs foam out of its roof.
   function cutaway(b,c,X,Y,t,u){
     const R=hypot(X,Y)+8,th=-0.82+0.34*rise(u,0,5);
-    const fit=max(1,0.85*Y/X);
+    const fit=max(1.15,min(1.47,0.82*Y/X));
     const P=aim([930*fit*sin(th),(800-60*u)*fit,930*fit*cos(th)],[20,30,20],0,optics);
     pose(b,0,0,1,0);sky(b,P,R,t);
     const F=(pts,col,e,w)=>face(b,P,pts,col,e,w);
@@ -766,7 +855,7 @@
   // 12-19 s: inside the hot wash, seen through the drum's round door.
   // The shell tumbles in suds and shrinks, then the door swings open.
   function washer(b,c,X,Y,t,u){
-    const k=1+0.03*u,R=min(X,Y)*0.58,spin=u*2.1+u*u*0.12,open=rise(u,5.7,6.5),heat=rise(u,0.8,3.2);
+    const k=1+0.023*u,R=min(X,Y)*0.56,spin=u*2.1+u*u*0.12,open=rise(u,5.7,6.5),heat=rise(u,0.8,3.2);
     const W=hypot(X,Y)+8;
     pose(b,0,36,k,0.015*sin(u*1.4));
     box(b,-W*1.2,-W*1.2,W*2.4,W*2.4,fade(b,0,-R*1.6,0,R*1.6,'#dfe8f0','#b7c6d6','#6f819c'));
@@ -802,7 +891,7 @@
     // Hot water sloshing in the bottom, with a foam crest.
     const lvl=R*(0.5-0.18*rise(u,0,2.2));
     const wave=seq(33,j=>{const x=-R*1.05+j*R*2.1/32;return [x,lvl+R*0.05*sin(j*0.7+u*4)+R*0.08*sin(u*1.3)*x/R];});
-    poly(b,[...wave,[R*1.05,R*1.1],[-R*1.05,R*1.1]],rgba(mix('#3ad0e8',orange,heat*0.35),0.55));
+    poly(b,[...wave,[R*1.05,R*1.1],[-R*1.05,R*1.1]],rgba(tint('#3ad0e8',orange,heat*0.35),0.55));
     for(let j=0;j<wave.length;j+=2)disc(b,wave[j][0],wave[j][1],R*(0.05+0.03*noise(j)),'#eefcff');
     for(let j=0;j<60;j++){
       const fr=frac(noise(j)+u*(0.2+noise(j+74)*0.3));
@@ -884,9 +973,10 @@
     const run=rise(u,0.2,4.6),out=rise(u,4.6,6.5);
     const hz=T+60+560*run+160*out,hx=18*sin(u*3)*(1-out)-330*out,hy=46+200*out*out;
     items.push({d:at(hx,1,hz)+30,draw:()=>shadowOn(b,P,hx,hz,46*(1-hy/600))});
-    city(b,X,Y,P,t,0.04*sin(u),items,0,(x,z)=>x<0&&abs(z-T-500)<2400);
+    const roll=0.04*sin(u);
+    city(b,X,Y,P,t,roll,items,0,(x,z)=>x<0&&abs(z-T-500)<2400);
     const h=spot(P,[hx,hy,hz],2.5);
-    return h?{x:h[0],y:h[1],s:h[2],a:-(hz-T)/48}:{x:0,y:-2*Y,s:0,a:0};
+    return h?{x:h[0]*cos(roll)-h[1]*sin(roll),y:h[0]*sin(roll)+h[1]*cos(roll),s:h[2],a:roll-(hz-T)/48}:{x:0,y:-2*Y,s:0,a:0};
   }
   // Quarter-turn into the cross street with matching entry and exit velocities.
   function bend(u){
@@ -914,7 +1004,7 @@
       }else if(t<19){
         const u=t-12;
         ({x,y,s,a}=washer(b,c,X,Y,t,u));
-        pop(c,X*0.3,-min(X,Y)*0.62,phase(u,4.8,6.8),'HOT WASH',yellow);
+        pop(c,min(140,X*0.21),-min(X,Y)*0.46,phase(u,4.8,6.8),'HOT WASH',yellow);
       }else if(t<24){
         const u=t-19;
         const P=aim([128*sin(u),134-u*21,-800+u*139],[0,78,370],0,optics);
