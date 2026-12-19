@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-kyoryuger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Kyoryuger: a giant mechanical T-rex partner stands roaring in a red-rock canyon at sunset, the battery in its side charged. Its jaw works, the battery glows, dust drifts across the canyon. */
+    .scene-kyoryuger .jaw { transform-box:fill-box; transform-origin:100% 0; animation:ky-jaw 3.2s ease-in-out infinite }
+    @keyframes ky-jaw { 0%,60%,100% { transform:rotate(0) } 75% { transform:rotate(14deg) } }
+    .scene-kyoryuger .cell { animation:ky-cell 2s ease-in-out infinite }
+    @keyframes ky-cell { 50% { opacity:.5 } }
+    .scene-kyoryuger .tail { transform-box:fill-box; transform-origin:0 0; animation:ky-tail 4s ease-in-out infinite alternate }
+    @keyframes ky-tail { to { transform:rotate(-4deg) } }
+    @media (prefers-reduced-motion: reduce) { .scene-kyoryuger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="ky-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="ky-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="ky-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#ky-edge)"/></mask>
+  </defs>
+  <g mask="url(#ky-v)">
+    <circle cx="190" cy="84" r="18" fill="url(#ky-ph)" stroke="#96f2ad"/>
+    <path d="M168 72h44m-46 6h48" stroke="#4f826e" stroke-width=".5"/>
+    <path d="M144 104V60l8-4 6 6 4-12 10 4 4 16 6 4v30Zm162 0V64l8-8 10 4 4-10 12 2 6 12 8-2 6 10v32Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M150 66h12m-14 10h20m-18 10h16m146-20h20m-18 10h24m-20 10h18" stroke="#4f826e" stroke-width=".6"/>
+  </g>
+  <g mask="url(#ky-v)">
+    <path d="M286 64 L280 86 L290 102 L280 112" stroke="#4f826e" stroke-width="6.6"/><path d="M286 64 L280 86 L290 102 L280 112" stroke="#10362b" stroke-width="5"/><path d="M280 112h-6m6 0-4 3" stroke="#4f826e" stroke-width="1"/>
+    <path d="M270 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M278 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M286 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M294 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M302 48l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M310 50l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M318 53l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M222.0 46.0 L226.0 40.0 L238.0 36.0 L252.0 36.0 L262.0 40.0 L268.0 46.0 L282.0 46.0 L298.0 46.0 L314.0 50.0 L332.0 58.0 L350.0 68.0 L358.0 74.0 L346.0 74.0 L326.0 68.0 L310.0 66.0 L304.0 74.0 L296.0 80.0 L282.0 82.0 L270.0 80.0 L262.0 72.0 L256.0 62.0 L250.0 58.0 L236.0 56.0 L224.0 54.0 L220.0 50.0Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M268 48q20 2 40 6m-34 8q10 6 26 6M232 44h14m12-2 6 4m40 12 16 6m6 4 14 6" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M226 42l12-3h10" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M236 40h7l1 3h-7Z" fill="url(#ky-ph)" stroke="#e8ffe8" stroke-width=".6"/>
+    <path class="jaw" d="M250 58l-26-2-2 3 2 4 20 4 8-3Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M224 54l2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3m-20 8 2-3 2 3 2-3 2 3 2-3 2 3" stroke="#e8ffe8" stroke-width=".55"/>
+    <path d="M262 72l-6 4-1 4m7-4-3 4m3-4 1 4" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M290 58q16-2 18 12 1 10-8 18l-6 2q-8-6-8-16 0-12 4-16Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/><path d="M298 86 L304 102 L294 114" stroke="#a5f3af" stroke-width="6.6"/><path d="M298 86 L304 102 L294 114" stroke="#246047" stroke-width="5"/><path d="M294 114h-8m8 0-6 3m8-3-2 3" stroke="#a5f3af" stroke-width="1"/><path d="M294 66q8 2 8 12" stroke="#74bd90" stroke-width=".7"/>
+    <rect class="cell" x="276" y="52" width="9" height="14" rx="2" fill="url(#ky-ph)" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M278 50h5m-7 10h-4m17 0h-4" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M144 110q40-4 80-2 50-4 100 0 20-2 36 0v10H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".85"/>
+  </g>
+  <g mask="url(#ky-v)">
+    <path d="M144 128v-10q16-8 30-2l14-4 20 6 60-2 30 4 16-6 18 2 28 2v10Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M154 120l8-4 6 2m146 2 8-4 8 2" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+</svg>

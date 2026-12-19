@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-ryusoulger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Ryusoulger: a knight's great sword stands in a stone ridge at the foot of old mountains, the bones of a great dinosaur half buried in the cliff beside it. The blade glows, banners stir on the ruined arch, dust drifts. */
+    .scene-ryusoulger .blade { animation:rs-blade 3.5s ease-in-out infinite }
+    @keyframes rs-blade { 50% { opacity:.55 } }
+    .scene-ryusoulger .pennant { transform-box:fill-box; transform-origin:0 0; animation:rs-flag 2.6s ease-in-out infinite alternate }
+    @keyframes rs-flag { to { transform:skewY(6deg) scaleX(.9) } }
+    @media (prefers-reduced-motion: reduce) { .scene-ryusoulger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="rs-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="rs-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="rs-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#rs-edge)"/></mask>
+  </defs>
+  <g mask="url(#rs-v)">
+    <circle cx="208" cy="28" r="12" fill="url(#rs-ph)" stroke="#96f2ad"/>
+    <path d="M144 90l20-24 14 10 22-26 20 18 18-10 22 22 20-16 24 18 20-12 18 10 18-4V100H144Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M200 50l4 14m-30 10-6 10m80-14 6 12" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+  <g mask="url(#rs-v)">
+    <path d="M148 112V92l10-10 16 2 12 10 0 18Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M156 98q4-6 10-4m-6 8q6-2 10 2m-10 6q4-4 8 0M162 90q-4 4-2 8" stroke="#a5f3af" stroke-width=".75"/>
+    <path d="M154 92l4-8 4 6 4-8 4 6" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M226 112V82h6v-6h20v6h6v30m-26 0V90q6-8 14-8t14 8" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path class="pennant" d="M232 76h8l-2 4 2 4h-8Zm18 0h8l-2 4 2 4h-8Z" fill="#246047" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M272 112l14-20h28l16 20Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M284 96l6 6m14-8-4 8m-20 6h36" stroke="#4f826e" stroke-width=".7"/>
+    <path class="blade" d="M297 94V34l3-6 3 6v60Z" fill="url(#rs-ph)" stroke="#e8ffe8" stroke-width=".85"/>
+    <path d="M300 32v60" stroke="#e8ffe8" stroke-width=".5"/>
+    <path d="M288 26h24l-3 4h-18Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M298 26V12h4v14" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
+    <circle cx="300" cy="10" r="3" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M290 26l-4 3m26-3 4 3" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M144 112h216v8H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+  <g mask="url(#rs-v)">
+    <path d="M144 128v-10q10-6 22-4 14-6 26 0 30-4 60 0 30-4 60 0 26-4 48 0v14Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M262 120l6-4 6 2m40 2 6-4 8 2" stroke="#74bd90" stroke-width=".7"/>
+  </g>
+</svg>

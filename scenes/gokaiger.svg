@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-gokaiger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Gokaiger: a pirate galleon sails through the sky over the sea, its flag with the hat and anchor flying. The ship rocks, the sails fill, the flag flaps, the sea glitters below. */
+    .scene-gokaiger .ship { transform-box:fill-box; transform-origin:50% 80%; animation:gk5-rock 5s ease-in-out infinite alternate }
+    @keyframes gk5-rock { 0% { transform:rotate(-1.5deg) translateY(0) } 100% { transform:rotate(1.5deg) translateY(-2px) } }
+    .scene-gokaiger .flag { transform-box:fill-box; transform-origin:0 50%; animation:gk5-flag .9s ease-in-out infinite alternate }
+    @keyframes gk5-flag { to { transform:skewY(-8deg) scaleX(.9) } }
+    .scene-gokaiger .sea { animation:gk5-sea 4s ease-in-out infinite alternate }
+    @keyframes gk5-sea { to { transform:translateX(-5px) } }
+    @media (prefers-reduced-motion: reduce) { .scene-gokaiger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="gk5-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="gk5-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="gk5-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#gk5-edge)"/></mask>
+  </defs>
+  <g mask="url(#gk5-v)">
+    <path d="M160 14h1M210 26h1M240 10h1M352 30h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M144 102V96h8v-4h6v-8h4v8h8v10h10V90h8v12h6V94h8v8" fill="#12382f" stroke="#4f826e" stroke-width=".8"/>
+    <path d="M144 104h216v24H144Z" fill="#10362b" stroke="none"/>
+    <path d="M144 104h216" stroke="#74bd90" stroke-width=".85"/>
+    <path class="sea" d="M152 108h20m12 0h26m30 2h24m20 0h30m14-2h20M160 114h30m40 0h30m30 2h40M150 120h20m40 2h40m30-2h40" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+  <g class="ship" mask="url(#gk5-v)">
+    <path d="M246 74h96l-8 12q-38 6-78 0Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M250 78h88m-84 4h78M262 76v2m10-2v2m10-2v2m10-2v2m10-2v2m10-2v2" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M336 74l8-8 4 2-8 8m-94-2-4-10h10l2 10" fill="#246047" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M344 66l16-6" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M272 74V18m24 56V10m24 64V22" stroke="#a5f3af" stroke-width="1.1"/>
+    <path d="M262 26q10 6 20 0v14q-10 6-20 0Zm0 18q10 6 20 0v14q-10 6-20 0Zm22-26q12 6 24 0v16q-12 6-24 0Zm0 20q12 6 24 0v16q-12 6-24 0Zm26-6q10 6 20 0v12q-10 6-20 0Zm0 16q10 6 20 0v10q-10 6-20 0Z" fill="#246047" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M290 26q6 4 12 0m-10 6 4 4 4-4m-8 0h8" stroke="#e8ffe8" stroke-width=".7"/>
+    <path class="flag" d="M296 10h14l-3 4 3 4h-14Z" fill="url(#gk5-ph)" stroke="#e8ffe8" stroke-width=".6"/>
+    <path d="M272 18h-4m28-8h-4m28 12h-4" stroke="#74bd90" stroke-width=".8"/>
+    <path d="M296 74l52-8m-76 8-28-10" stroke="#4f826e" stroke-width=".5"/>
+  </g>
+  <g mask="url(#gk5-v)">
+    <path d="M150 92q20-4 40 0m100 6q20-4 40 0" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M144 128v-6q30-4 60 0 40-4 80 0 40-4 76 0v6Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+</svg>
