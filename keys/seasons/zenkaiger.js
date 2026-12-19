@@ -81,6 +81,75 @@
     if (a > 0) full(c, X, Y, rgba(col, 0.94 * a));
   }
 
+  // ================================== light and motion ==================================
+  // A colour grade for one shot: a soft-light wash of the act's colour and a vignette, so each act has its own light.
+  // a builds in with the shot (u) and then holds; nothing here pulses.
+  function grade(c, X, Y, col, a = 0.2, vig = 0.4, mode = 'soft-light') {
+    if (a > 0) { c.save(); c.globalCompositeOperation = mode; c.globalAlpha *= min(1, a); c.fillStyle = col; c.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); c.restore(); }
+    if (vig > 0) {
+      const r = hypot(X, Y), g = c.createRadialGradient(0, 0, r * 0.42, 0, 0, r * 1.08);
+      g.addColorStop(0, rgba(ink, 0)); g.addColorStop(1, rgba(ink, vig)); c.fillStyle = g; c.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
+    }
+  }
+  // A shot with its grade: the wash and vignette go on the back canvas after the shot draws, so the key stays true.
+  const graded = (fn, col, a = 0.2, vig = 0.4, mode = 'soft-light') => (b, c, t, u, S, len) => {
+    const r = fn(b, c, t, u, S, len); grade(b, S.X, S.Y, col, a * (0.55 + 0.45 * rise(u, 0, 1.6)), vig, mode); return r;
+  };
+  // A warm rim behind a silhouette: a soft back light that makes a figure stand off the background.
+  function rim(c, x, y, r, col, a = 0.5) { if (r > 1 && a > 0) add(c, () => { glow(c, x, y, r, col, a); glow(c, x, y, r * 0.35, white, a * 0.4); }); }
+  // Sparks thrown from (x, y): each one a short hot streak on its own arc under gravity, born at rate per second.
+  function sparks(c, x, y, t, rate, n, seed, s = 1, col = '#ffc46a', a = 1, o = {}) {
+    if (a <= 0 || s <= 0) return;
+    const up = o.up ?? 1, spread = o.spread ?? 2.2, dir = o.dir ?? -PI / 2;
+    add(c, () => {
+      c.lineCap = 'round';
+      for (let i = 0; i < n; i++) {
+        const age = frac(t * rate / n + noise(seed + i * 1.7)), life = age * 0.8;
+        const an = dir + (noise(seed + i + 50) - 0.5) * spread, sp = (150 + 300 * noise(seed + i + 90)) * s;
+        const vx = cos(an) * sp, vy = sin(an) * sp * up, g = 980 * s;
+        const px = x + vx * life, py = y + vy * life + 0.5 * g * life * life, dvy = vy + g * life;
+        c.beginPath(); c.moveTo(px, py); c.lineTo(px - vx * 0.03, py - dvy * 0.03);
+        c.lineWidth = max(1, 2.2 * s * (1 - age * 0.5)); c.strokeStyle = rgba(tint(white, col, min(1, age * 1.6)), a * (1 - age)); c.stroke();
+      }
+    });
+  }
+  // Steam: soft puffs that rise from (x, y), swell and drift, a few at a time.
+  function steam(c, x, y, t, s, n = 5, seed = 0, col = '#dfe8ee', a = 0.35, drift = 0.3) {
+    if (a <= 0 || s <= 0) return;
+    for (let k = 0; k < n; k++) {
+      const ph = frac(t * 0.28 + k / n + noise(seed + k) * 0.3), wob = sin(t * 0.9 + k * 2 + seed);
+      glow(c, x + (wob * 14 + drift * ph * 160) * s, y - ph * 240 * s, (30 + 110 * ph) * s, col, a * (1 - ph) * min(1, ph * 5));
+    }
+  }
+  // A hanging cable from p to q (screen points) with a sag and a slow sway.
+  function cable(c, p, q, sag, t, sway = 0, col = '#0c1014', w = 2, seed = 0) {
+    const m = [(p[0] + q[0]) / 2 + sway * sin(t * 0.8 + seed), (p[1] + q[1]) / 2 + sag + sway * 0.3 * sin(t * 1.3 + seed)];
+    c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(m[0], m[1], q[0], q[1]); c.lineWidth = w; c.strokeStyle = col; c.stroke();
+  }
+  // A cloth banner hung from its top edge at (x, y): w wide, h long, rippling in a slow wind; gear emblem in its middle.
+  function banner(c, x, y, w, h, t, col, emblem = null, seed = 0, wind = 1) {
+    const L = [], R = [], n = 9;
+    for (let i = 0; i <= n; i++) {
+      const v = i / n, sw = wind * v * v * (10 * sin(t * 1.7 + v * 4 + seed) + 6 * sin(t * 2.9 + v * 7 + seed * 2)) * w / 120;
+      L.push([x - w / 2 + sw, y + v * h]); R.push([x + w / 2 + sw + wind * v * 4 * sin(t * 2.3 + seed), y + v * h + 3 * v * sin(t * 2 + seed)]);
+    }
+    const pts = [...L, ...R.reverse()];
+    poly(c, pts, fade(c, x - w / 2, y, x + w / 2, y + h * 0.3, deep(col, 0.35), col, light(col, 0.25)), rgba(ink, 0.5), 1);
+    // folds: darker bands down the cloth that move with it
+    for (let k = 1; k < 4; k++) { const fx = k / 4; line(c, L.map((p, i) => [lerp(p[0], R[n - i] ? R[n - i][0] : p[0], fx), p[1]]), rgba(ink, 0.18), max(1, w * 0.04)); }
+    if (emblem) { const m = L[floor(n * 0.45)], mr = R[n - floor(n * 0.45)]; const cx = (m[0] + mr[0]) / 2, cy = m[1]; c.beginPath(); gearPath(c, cx, cy, w * 0.26, 10, seed); c.lineWidth = max(1, w * 0.04); c.strokeStyle = emblem; c.stroke(); }
+  }
+  // Debris: chunks thrown out from (x, y) at t0, tumbling under gravity, fading as they fall away.
+  function debris(c, x, y, t, t0, n, seed, s = 1, col = '#6a6470', a = 1) {
+    const k = t - t0; if (k <= 0 || k > 3 || a <= 0) return;
+    for (let i = 0; i < n; i++) {
+      const an = -PI / 2 + (noise(seed + i) - 0.5) * 2.8, sp = (220 + 420 * noise(seed + i + 20)) * s, sz = (4 + 10 * noise(seed + i + 40)) * s;
+      const px = x + cos(an) * sp * k, py = y + sin(an) * sp * k + 700 * s * k * k, rot = k * (4 + 6 * noise(seed + i + 60));
+      const q = [0, 1, 2, 3].map(j => [px + cos(rot + j * 1.7) * sz * (0.7 + 0.3 * (j % 2)), py + sin(rot + j * 1.7) * sz * (0.7 + 0.3 * (j % 2))]);
+      poly(c, q, rgba(tint(col, ink, 0.2 * (i % 3)), a * (1 - k / 3)));
+    }
+  }
+
   // ================================== gears ==================================
   // A gear outline (outer radius R, teeth, turned by rot) traced onto the current path, with a hub hole when hole > 0.
   function gearPath(c, x, y, R, teeth, rot, depth = 0.16, hole = 0) {
@@ -142,6 +211,17 @@
       c.beginPath(); c.arc(x, y, R * 0.2, 0, tau); c.fillStyle = fade(c, x - R * 0.2, y - R * 0.2, x + R * 0.2, y + R * 0.2, light(hub, 0.6), hub, deep(hub, 0.5)); c.fill();
       c.beginPath(); c.arc(x, y, R * 0.08, 0, tau); c.fillStyle = deep(hub, 0.6); c.fill();
       if (R > 28) for (let i = 0; i < 6; i++) { const an = rot + i * tau / 6, bx = x + cos(an) * R * 0.28, by = y + sin(an) * R * 0.28; disc(c, bx, by, R * 0.03, fade(c, bx - R * 0.03, by - R * 0.03, bx + R * 0.03, by + R * 0.03, '#ffffff', '#a8a8b0', '#3a3a44')); }
+    }
+    if (R > 40 && !o.blank) {
+      // rivets round the rim, a few worn scratches that turn with the face, and a glint that stays with the light
+      const nr = min(24, teeth * 2); c.beginPath();
+      for (let i = 0; i < nr; i++) { const an = rot + (i + 0.5) * tau / nr, rx = x + cos(an) * R * 0.79, ry = y + sin(an) * R * 0.79; c.moveTo(rx + R * 0.022, ry); c.arc(rx, ry, R * 0.022, 0, tau); }
+      c.fillStyle = rgba(light(pal[1], 0.55), 0.9); c.fill();
+      if (!o.face) {
+        c.lineWidth = max(0.6, R * 0.008); c.strokeStyle = rgba(white, 0.2);
+        for (let i = 0; i < 5; i++) { const an = rot + noise(i * 3.1 + teeth) * tau, r0 = R * (0.34 + 0.3 * noise(i + teeth + 7)); c.beginPath(); c.arc(x, y, r0, an, an + 0.25 + 0.3 * noise(i + 3)); c.stroke(); }
+      }
+      add(c, () => glow(c, x + cos(-2.3) * R * 0.88, y + sin(-2.3) * R * 0.88, R * 0.2, white, 0.32));
     }
     if (o.blank) { c.beginPath(); gearPath(c, x, y, R, teeth, rot); c.fillStyle = rgba('#20242c', 0.45); c.fill(); }
     c.restore();
@@ -277,24 +357,45 @@
     c.fillStyle = fade(c, x, y - r, x, y + r * 0.4, S[0], S[1], S[2]); c.fillRect(x - r, y - r, r * 2, r * 2);
     add(c, () => glow(c, x + r * 0.35, y - r * 0.25, r * 0.7, W.sun, 0.7));
     disc(c, x + r * 0.35, y - r * 0.25, r * 0.12, light(W.sun, 0.5));
+    const big = r > 60, night2 = W.mark === 'stars' || W.mark === 'spark';
+    if (big) {
+      // a far range of hills in haze, and clouds drifting across (a nebula on the night worlds)
+      if (night2) add(c, () => { glow(c, x - r * 0.4, y - r * 0.5, r * 0.7, S[2], 0.28); glow(c, x + r * 0.5, y - r * 0.15, r * 0.45, '#ff9ad0', 0.16); });
+      else for (let i = 0; i < 3; i++) { const cx = x - r * 1.2 + frac(noise(i + 31) + t * 0.012 * (1 + i)) * r * 2.4, cy = y - r * (0.58 - 0.14 * i); cloud(c, cx, cy, r * 0.0017 * (1.4 - i * 0.3), tint(white, S[2], 0.3), tint(S[1], S[0], 0.3), white, 0.12); }
+      c.beginPath(); c.moveTo(x - r, y + r * 0.16);
+      for (let i = 0; i <= 24; i++) c.lineTo(x - r + i * r / 12, y + r * (0.08 - 0.12 * noise(i * 1.7 + W.key.length) - 0.04 * sin(i * 1.3)));
+      c.lineTo(x + r, y + r * 0.16); c.closePath(); c.fillStyle = rgba(tint(S[1], W.ground, 0.45), 0.8); c.fill();
+      c.fillStyle = fade(c, x, y - r * 0.06, x, y + r * 0.16, rgba(S[2], 0), rgba(S[2], 0.5)); c.fillRect(x - r, y - r * 0.06, r * 2, r * 0.22);
+    }
     if (W.mark === 'stars' || W.mark === 'spark') for (let i = 0; i < 18; i++) {
       const sx = x + (noise(i + r) - 0.5) * r * 1.8, sy = y - r + noise(i + r + 3) * r * 0.9;
       disc(c, sx, sy, r * 0.012 + 0.4, rgba(white, 0.4 + 0.5 * (0.5 + 0.5 * sin(t * 2 + i))));
     }
     // landmark against the sky
     c.fillStyle = deep(W.ground, 0.2);
-    if (W.mark === 'city') for (let i = 0; i < 9; i++) { const bx = x - r + i * r * 0.24, bh = r * (0.2 + 0.35 * noise(i + 7)); c.fillRect(bx, y + r * 0.15 - bh, r * 0.2, bh); }
+    if (W.mark === 'city') {
+      for (let i = 0; i < 9; i++) { const bx = x - r + i * r * 0.24, bh = r * (0.2 + 0.35 * noise(i + 7)); c.fillRect(bx, y + r * 0.15 - bh, r * 0.2, bh); }
+      if (big) { c.beginPath(); for (let i = 0; i < 9; i++) { const bx = x - r + i * r * 0.24, bh = r * (0.2 + 0.35 * noise(i + 7)); for (let rr = 0; rr < 7; rr++) for (let k = 0; k < 3; k++) if (noise(i * 13 + rr * 3 + k) > 0.5 && rr * r * 0.045 < bh - r * 0.04) c.rect(bx + r * (0.025 + k * 0.06), y + r * 0.12 - bh + r * 0.03 + rr * r * 0.045, r * 0.03, r * 0.025); }
+        c.fillStyle = rgba(W.sun, 0.7); c.fill(); c.fillStyle = deep(W.ground, 0.2); }
+    }
     else if (W.mark === 'jungle') for (let i = 0; i < 7; i++) { const bx = x - r + i * r * 0.32; c.beginPath(); c.arc(bx, y + r * 0.1, r * (0.16 + 0.1 * noise(i)), PI, 0); c.fill(); }
-    else if (W.mark === 'roof') { c.beginPath(); c.moveTo(x - r * 0.5, y); c.lineTo(x, y - r * 0.32); c.lineTo(x + r * 0.5, y); c.fill(); c.fillRect(x - r * 0.36, y, r * 0.72, r * 0.18); }
+    else if (W.mark === 'roof') { c.beginPath(); c.moveTo(x - r * 0.5, y); c.lineTo(x, y - r * 0.32); c.lineTo(x + r * 0.5, y); c.fill(); c.fillRect(x - r * 0.36, y, r * 0.72, r * 0.18);
+      if (big) for (const sd of [-1, 1]) { const lx = x + sd * r * 0.3, ly = y + r * 0.04 + r * 0.01 * sin(t * 1.5 + sd); line(c, [[lx, y], [lx, ly]], rgba(ink, 0.6), 1); c.beginPath(); c.ellipse(lx, ly + r * 0.03, r * 0.022, r * 0.032, 0, 0, tau); c.fillStyle = '#ff5a3a'; c.fill(); add(c, () => glow(c, lx, ly + r * 0.03, r * 0.1, '#ffb070', 0.5)); c.fillStyle = deep(W.ground, 0.2); } }
     else if (W.mark === 'isle') {
       // a floating island: rocky underside, a grassy top and a little waterfall
       const ix = x - r * 0.3, iy = y - r * 0.18, iw = r * 0.24;
       poly(c, [[ix - iw, iy], [ix + iw, iy], [ix + iw * 0.4, iy + iw * 0.5], [ix, iy + iw * 0.95], [ix - iw * 0.5, iy + iw * 0.45]], fade(c, ix, iy, ix, iy + iw, '#8a6a4a', '#5a4030', '#2a1e18'));
       c.beginPath(); c.ellipse(ix, iy, iw, iw * 0.24, 0, 0, tau); c.fillStyle = fade(c, ix, iy - iw * 0.24, ix, iy + iw * 0.24, '#b8e08a', '#6aa04a', '#3a6a2a'); c.fill();
       line(c, [[ix + iw * 0.5, iy + iw * 0.05], [ix + iw * 0.45, iy + iw * 0.9]], rgba('#e8f8ff', 0.6), max(1, iw * 0.05));
+      if (big) { const jx = x + r * 0.6, jy = y - r * 0.42 + r * 0.02 * sin(t * 0.6), jw = r * 0.1; poly(c, [[jx - jw, jy], [jx + jw, jy], [jx, jy + jw * 0.9]], '#4a3628'); c.beginPath(); c.ellipse(jx, jy, jw, jw * 0.24, 0, 0, tau); c.fillStyle = '#7ab05a'; c.fill(); c.fillStyle = deep(W.ground, 0.2); }
     }
-    else if (W.mark === 'storm') for (let i = 0; i < 3; i++) { cloud(c, x - r * 0.5 + i * r * 0.5, y - r * 0.45, r * 0.0018 * 1.6, S[1], S[0]); }
-    else if (W.mark === 'road') { c.beginPath(); c.moveTo(x - r * 0.08, y + r * 0.15); c.lineTo(x + r * 0.08, y + r * 0.15); c.lineTo(x + r * 0.5, y + r); c.lineTo(x - r * 0.5, y + r); c.fill(); }
+    else if (W.mark === 'storm') { for (let i = 0; i < 3; i++) { cloud(c, x - r * 0.5 + i * r * 0.5, y - r * 0.45, r * 0.0018 * 1.6, S[1], S[0]); }
+      if (big) { c.beginPath(); for (let i = 0; i < 36; i++) { const px = x - r + frac(noise(i + 60) - t * 0.15) * r * 2.2, py = y - r * 0.4 + frac(noise(i + 61) + t * 0.9) * r * 1.3; c.moveTo(px, py); c.lineTo(px - r * 0.03, py + r * 0.09); } c.lineWidth = max(0.6, r * 0.004); c.strokeStyle = rgba('#d8e8ff', 0.35); c.stroke(); c.fillStyle = deep(W.ground, 0.2); } }
+    else if (W.mark === 'road') { c.beginPath(); c.moveTo(x - r * 0.08, y + r * 0.15); c.lineTo(x + r * 0.08, y + r * 0.15); c.lineTo(x + r * 0.5, y + r); c.lineTo(x - r * 0.5, y + r); c.fill();
+      if (big) { for (let i = 0; i < 5; i++) { const k = frac(i / 5 + t * 0.25), k2 = min(1, k + 0.06); line(c, [[x, y + r * (0.15 + 0.85 * k * k)], [x, y + r * (0.15 + 0.85 * k2 * k2)]], rgba('#fff4c0', 0.8), max(1, r * 0.012 * (0.3 + k))); }
+        const ck = frac(t * 0.12), cy = y + r * (0.15 + 0.85 * ck * ck), cw = r * 0.05 * (0.3 + ck); c.fillStyle = '#e23b3b'; c.fillRect(x - r * 0.2 * ck - cw, cy - cw * 0.6, cw * 2, cw * 0.8); add(c, () => glow(c, x - r * 0.2 * ck, cy, cw * 1.5, '#fff0c0', 0.4)); c.fillStyle = deep(W.ground, 0.2); } }
+    // birds over the day worlds
+    if (big && !night2) { c.beginPath(); for (let i = 0; i < 5; i++) { const bx = x - r * 0.6 + frac(noise(i + 80) + t * 0.03) * r * 1.4, by = y - r * (0.3 + 0.2 * noise(i + 81)) + r * 0.01 * sin(t * 3 + i), w = r * 0.018, fl = sin(t * 8 + i) * w * 0.6; c.moveTo(bx - w, by - fl); c.lineTo(bx, by); c.lineTo(bx + w, by - fl); } c.lineWidth = max(0.8, r * 0.004); c.strokeStyle = rgba(deep(S[0], 0.4), 0.8); c.stroke(); }
     // ground
     c.fillStyle = fade(c, x, y + r * 0.1, x, y + r, W.ground, deep(W.ground, 0.5)); c.fillRect(x - r, y + r * 0.12, r * 2, r);
     // on a big face: two rolling ridges in front, with small trees along them
@@ -547,6 +648,111 @@
     if (s) { add(c, () => { glow(c, s[0], s[1], 520, pal.sun, 0.5); glow(c, s[0], s[1], 130, white, 0.6); }); }
     return s;
   }
+  // ---- the town's facades: windows, shopfronts and roof kit, so a block reads as a building, not a box ----
+  // Each wall gets one pattern fill (a 4 x 4 tile of windows drawn once into a small canvas) mapped onto the wall's
+  // screen quad, so a street of buildings costs a few calls each. Kinds: day glass, dusk (some windows lit), and the
+  // chrome towers' curtain wall.
+  const PAT = {}, CELL = [22, 30], PX = 2;
+  function patternFor(c, kind) {
+    if (kind in PAT) return PAT[kind];
+    let cv = null;
+    try { cv = root.document?.createElement('canvas'); } catch { cv = null; }
+    if (!cv || !cv.getContext || !c.createPattern) return (PAT[kind] = null);
+    const W = CELL[0] * 4 * PX, H = CELL[1] * 4 * PX; cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); if (!g) return (PAT[kind] = null);
+    g.translate(0, H); g.scale(1, -1);   // drawn world-up: the tile's first row sits on the wall's floor line
+    const cw = CELL[0] * PX, ch = CELL[1] * PX;
+    if (kind === 'tower') {
+      for (let i = 0; i < 8; i++) {
+        const x0 = i * W / 8, gr = g.createLinearGradient(0, 0, 0, H);
+        gr.addColorStop(0, i % 3 ? 'rgba(40,58,84,0.55)' : 'rgba(60,84,120,0.6)'); gr.addColorStop(1, 'rgba(190,220,250,0.42)');
+        g.fillStyle = gr; g.fillRect(x0 + 1.5, 0, W / 8 - 3, H);
+      }
+      g.fillStyle = 'rgba(230,240,250,0.55)'; for (let r = 0; r < 4; r++) g.fillRect(0, r * ch, W, 3);
+      g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(W * 0.3, 0, W * 0.06, H);
+    } else {
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+        const n = noise(r * 7.1 + k * 3.3 + (kind === 'dusk' ? 40 : 0)), x0 = k * cw, y0 = r * ch;
+        const wx = x0 + cw * 0.2, wy = y0 + ch * 0.26, ww = cw * 0.6, wh = ch * 0.56;
+        g.fillStyle = 'rgba(20,24,34,0.55)'; g.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);   // frame
+        const lit = kind === 'dusk' && n > 0.55, gr = g.createLinearGradient(0, wy, 0, wy + wh);
+        if (lit) { gr.addColorStop(0, 'rgba(255,170,80,0.95)'); gr.addColorStop(1, 'rgba(255,226,150,0.95)'); }
+        else if (kind === 'dusk') { gr.addColorStop(0, 'rgba(30,28,54,0.9)'); gr.addColorStop(1, 'rgba(120,90,130,0.85)'); }
+        else { gr.addColorStop(0, 'rgba(48,78,120,0.9)'); gr.addColorStop(0.7, 'rgba(140,184,228,0.9)'); gr.addColorStop(1, 'rgba(226,240,252,0.95)'); }
+        g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
+        if (!lit && n > 0.72) { g.fillStyle = kind === 'dusk' ? 'rgba(90,70,90,0.8)' : 'rgba(240,230,210,0.9)'; g.fillRect(wx, wy + wh * 0.62, ww, wh * 0.38); }   // blinds
+        if (!lit) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(wx + ww * 0.15, wy + wh); g.lineTo(wx + ww * 0.45, wy + wh); g.lineTo(wx + ww * 0.1, wy + wh * 0.35); g.closePath(); g.fill(); }
+        g.fillRect(wx, wy + wh * 0.48, ww, 1.4);   // transom bar
+        g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(wx - 3, wy - 4, ww + 6, 2.5);   // sill
+        if (n < 0.18 && r > 0) { g.fillStyle = 'rgba(40,40,48,0.7)'; g.fillRect(wx - 4, wy - 4, ww + 8, 3); for (let j = 0; j < 5; j++) g.fillRect(wx - 4 + j * (ww + 8) / 4 - 1, wy - 4, 2, wh * 0.35); }   // a balcony rail
+      }
+    }
+    return (PAT[kind] = c.createPattern(cv, 'repeat'));
+  }
+  // The walls of box s that face the camera, as [bl, br, tr, tl] world corners from y0 to y1, with their width.
+  function walls(s, y0, y1) {
+    const { x0, x1, z0, z1 } = s;
+    return [[[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], x1 - x0], [[x1, y0, z1], [x0, y0, z1], [x0, y1, z1], [x1, y1, z1], x1 - x0],
+      [[x0, y0, z1], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], z1 - z0], [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], z1 - z0]];
+  }
+  const shoelace = q => { let A = 0; for (let i = 0; i < q.length; i++) { const p = q[i], n = q[(i + 1) % q.length]; A += p[0] * n[1] - n[0] * p[1]; } return A / 2; };
+  // Fill one wall quad (screen points bl, br, tr, tl) with a pattern laid along the wall: wide x tall world units.
+  function patternWall(c, q, wide, tall, pat, shift = 0, a = 1) {
+    c.save(); c.globalAlpha *= a;
+    c.beginPath(); c.moveTo(q[0][0], q[0][1]); c.lineTo(q[1][0], q[1][1]); c.lineTo(q[2][0], q[2][1]); c.lineTo(q[3][0], q[3][1]); c.closePath();
+    const ux = (q[1][0] - q[0][0]) / wide / PX, uy = (q[1][1] - q[0][1]) / wide / PX, vx = (q[3][0] - q[0][0]) / tall / PX, vy = (q[3][1] - q[0][1]) / tall / PX;
+    c.transform(ux, uy, vx, vy, q[0][0], q[0][1]); c.translate(-shift, 0);
+    c.fillStyle = pat; c.fill(); c.restore();
+  }
+  function facade(b, P, s, box, d, t, mode, a = 1) {
+    if (d > 2800) return;
+    const sd = abs(s.seed);
+    const pat = patternFor(b, s.tower ? 'tower' : mode);
+    const far = rise(d, 2800, 2000) * a;
+    const yb = box.y0 || 0, shop = !s.tower && box.y1 - yb > 60, base = yb + (shop ? 30 : 0), cap = box.y1 - (s.tower ? 0 : 8);
+    for (const [bl, br, tr, tl, wide] of walls(box, base, cap)) {
+      const q = [bl, br, tr, tl].map(p => P.proj(p));
+      if (!q.every(p => p && p[2] > 8) || shoelace(q) >= -20) continue;
+      if (pat && cap > base + 10) patternWall(b, q, wide, cap - base, pat, (sd % 4) * CELL[0] * PX, far);
+      if (!shop || d > 1900) continue;
+      // the shopfront: dark glass, a striped awning in a candy colour, and a lit sign on some
+      const g0 = [[bl[0], yb + 2, bl[2]], [br[0], yb + 2, br[2]], [br[0], yb + 22, br[2]], [bl[0], yb + 22, bl[2]]].map(p => P.proj(p));
+      if (!g0.every(Boolean)) continue;
+      poly(b, g0, mode === 'dusk' ? rgba('#ffcf8a', 0.8 * far) : rgba('#1c2632', 0.75 * far));
+      const aw = [[bl[0], yb + 22, bl[2]], [br[0], yb + 22, br[2]], [br[0], yb + 28, br[2]], [bl[0], yb + 28, bl[2]]].map(p => P.proj(p));
+      if (aw.every(Boolean)) { const col = CANDY[(sd + 3) % CANDY.length][1]; poly(b, aw, rgba(deep(col, 0.15), far)); line(b, [aw[3], aw[2]], rgba(white, 0.7 * far), max(1, P.f * 1.2 / aw[0][2])); }
+      if (sd % 3 === 0) { const m = P.proj([(bl[0] + br[0]) / 2, yb + 25, (bl[2] + br[2]) / 2]); if (m) { const sc = P.f / m[2]; b.fillStyle = rgba(['#ff6a8a', '#5ad2ff', '#ffd25a'][(sd >> 2) % 3], far); b.fillRect(m[0] - 14 * sc, m[1] - 5 * sc, 28 * sc, 7 * sc); } }
+    }
+    // roof kit: a water tank on legs or a pair of air-con boxes, on the near blocks
+    if (!s.tower && d < 1500) {
+      const cx = (box.x0 + box.x1) / 2 + ((sd % 5) - 2) * 6, cz = (box.z0 + box.z1) / 2, y = box.y1;
+      if (sd % 2) {
+        for (const [lx, lz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) seg(b, P, [cx + lx, y, cz + lz], [cx + lx, y + 10, cz + lz], '#3a3a40', max(1, P.f * 1.4 / d));
+        solid(b, P, { x0: cx - 10, x1: cx + 10, z0: cz - 10, z1: cz + 10, y0: y + 10, y1: y + 30, seed: s.seed, plain: true }, { pal: ['#2e3a46', '#8aa2b8', '#e0ecf4'], lit: 0 }, d);
+      } else for (const k of [-1, 1]) solid(b, P, { x0: cx + k * 14 - 7, x1: cx + k * 14 + 7, z0: cz - 5, z1: cz + 5, y0: y, y1: y + 8, seed: s.seed + k, plain: true }, { pal: ['#5a5e66', '#a8aeb8', '#e8ecf0'], lit: 0 }, d);
+    }
+  }
+  // People on the pavements: small walkers in candy clothes. panic (0..1) turns them to run toward the camera and look
+  // back up; cheer (0..1) stops them and raises their arms.
+  const WALK = Array.from({ length: 46 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (78 + 26 * noise(i + 1600)), z0: -300 + 3600 * noise(i + 1601), sp: 40 + 30 * noise(i + 1602), dir: noise(i + 1603) > 0.5 ? 1 : -1, col: CANDY[i % 6][1], hair: ['#2a1a14', '#5a3a22', '#141418', '#8a6a3a'][i % 4] }));
+  function walkers(b, P, t, items, o = {}) {
+    const panic = o.panic || 0, cheer = o.cheer || 0;
+    for (const w of WALK) {
+      const run = panic > 0 ? -1 : w.dir, z = w.z0 + frac(noise(w.z0) + t * w.sp * (1 + panic * 2.5) * run / 3600) * 3600 - (run < 0 ? 0 : 0);
+      const v = P.view([w.x, 8, z]); if (v[2] < 30 || v[2] > 1700) continue;
+      const d = hypot(...v);
+      items.push({ d, draw: () => {
+        const ft = P.proj([w.x, 0, z]), hd = P.proj([w.x, 17, z]); if (!ft || !hd) return;
+        const sc = P.f / ft[2], step = sin(t * (8 + 8 * panic) + w.z0) * (1 - cheer) * 3 * sc, hip = [(ft[0] + hd[0]) / 2, lerp(ft[1], hd[1], 0.45)];
+        b.lineCap = 'round';
+        line(b, [[hip[0] - step, ft[1]], hip, [hip[0] + step, ft[1]]], '#2a2a34', max(1, 2.2 * sc));
+        line(b, [hip, [hd[0], hd[1] + 3 * sc]], w.col, max(1.2, 4.2 * sc));
+        const up = cheer > 0 ? cheer : panic * 0.5;
+        if (up > 0) { line(b, [[hd[0], hd[1] + 4 * sc], [hd[0] - 4 * sc, hd[1] - 5 * sc * up]], w.col, max(1, 1.6 * sc)); line(b, [[hd[0], hd[1] + 4 * sc], [hd[0] + 4 * sc, hd[1] - 5 * sc * up]], w.col, max(1, 1.6 * sc)); }
+        disc(b, hd[0], hd[1], max(0.8, 2.3 * sc), '#e8b896'); disc(b, hd[0], hd[1] - 0.8 * sc, max(0.7, 2 * sc), w.hair);
+      } });
+    }
+  }
   // Draws ground, street and blocks for camera P; extra items ({ d, draw }) are painted in depth with the blocks.
   function city(b, c, P, X, Y, t, o = {}) {
     const pal = o.pal || DAY, grow = o.grow || (() => 1), extra = o.items || [];
@@ -585,6 +791,7 @@
       const d = hypot(v[0], v[1], v[2]);
       items.push({ d, draw: () => {
         solid(b, P, box, { pal: (o.skin && o.skin(s)) || s.pal, lit: o.lit ?? 0, t }, d);
+        if (o.facades !== false) facade(b, P, s, box, d, t, o.mode || (pal === DUSK || (o.lit || 0) > 0.3 ? 'dusk' : 'day'), o.facades ?? 1);
         if (s.tower) {
           // brass bands and the crown gear, turning
           for (let k = 1; k < 4; k++) { const y = box.y1 * k / 4; seg(b, P, [s.x0, y, s.z0 - 1], [s.x1, y, s.z0 - 1], rgba(BRASS[1], 0.9), max(1, P.f * 6 / max(60, d))); }
@@ -613,6 +820,7 @@
       const p0 = [sx * 96, 0, z], v = P.view([sx * 96, 40, z]); if (v[2] < 20 || v[2] > 3600) continue;
       items.push({ d: hypot(...v), draw: () => { seg(b, P, p0, [sx * 96, 70, z], '#3a3e48', max(1, P.f * 3 / v[2])); seg(b, P, [sx * 96, 70, z], [sx * 80, 74, z], '#3a3e48', max(1, P.f * 2.4 / v[2])); const q = P.proj([sx * 80, 72, z]); if (q) { disc(b, q[0], q[1], max(1, P.f * 4 / q[2]), o.lamps ? '#fff0c8' : '#e8ecf0'); if (o.lamps) add(b, () => glow(b, q[0], q[1], P.f * 40 / q[2], '#ffd88a', 0.55 * o.lamps)); } } });
     }
+    if (o.walkers !== false) walkers(b, P, t, items, o.crowd || {});
     for (const [a, bb] of CITY.pipes) {
       const ga = grow(a), gb = grow(bb); if (min(ga, gb) < 0.9) continue;
       const ya = a.full * 0.7, yb = bb.full * 0.7, pa = [a.cx, ya, a.cz], pb = [bb.cx, yb, bb.cz], mid = [(a.cx + bb.cx) / 2, max(ya, yb) + 40, (a.cz + bb.cz) / 2];
@@ -741,24 +949,38 @@
   }
   // Kaito at the top of a tower in the wind, the cord tied off; two officers haul him back.
   function a1Tower(b, c, t, u, S) {
-    const { X, Y, f } = S;
-    const P = aim([lerp(150, 110, u / 4.5), 690, lerp(1440, 1480, u / 4.5)], [0, 772, 1700], 0, { f });
+    const { X, Y, f } = S, cu = ease(phase(u, 0, 4.5));
+    // high on a Kikaitopia tower's crown: the camera hangs off the edge and looks down past Kaito to the town
+    const P = aim([lerp(200, 120, cu), lerp(830, 790, cu), lerp(1410, 1470, cu)], [0, lerp(610, 690, cu), 1790], 0.025 * sin(u * 0.7), { f });
     const top = { x0: -60, x1: 60, z0: 1640, z1: 1760, y1: 740, seed: 3 };
-    skyFill(b, P, X, Y, DAY, 0.4, 0.8, t);
-    for (let i = 0; i < 6; i++) cloud(b, (noise(i + 900) - 0.5) * X * 2.2 - u * 30 * (1 + i % 3), -Y * 0.4 + noise(i + 901) * Y * 0.5, 0.8 + 0.6 * noise(i + 902), '#ffffff', '#bcd4ee');
-    solid(b, P, top, { pal: CHROME, lit: 0 }, 600);
-    for (let k = 1; k < 8; k++) seg(b, P, [-60, 740 - k * 40, 1639], [60, 740 - k * 40, 1639], rgba(BRASS[1], 0.9), 3);
-    gear3(b, P, [0, 790, 1700], [1, 0, 0], [0, 1, 0], 46, 14, t * 0.5, BRASS, 8);
-    seg(b, P, [0, 740, 1700], [0, 900, 1700], CHROME[1], 3);
+    const items = [{ d: depthKey(P, [0, 370, 1700]) + 400, draw: () => {
+      solid(b, P, top, { pal: CHROME, lit: 0 }, 600);
+      const pat = patternFor(b, 'tower');
+      if (pat) for (const [bl, br, tr, tl, wide] of walls(top, 0, 740)) { const q = [bl, br, tr, tl].map(p => P.proj(p)); if (q.every(p => p && p[2] > 8) && shoelace(q) < -20) patternWall(b, q, wide, 740, pat, 0, 0.9); }
+      for (let k = 1; k < 18; k++) seg(b, P, [-61, 740 - k * 40, 1639], [61, 740 - k * 40, 1639], rgba(BRASS[1], 0.9), max(1, 3 - k * 0.12));
+    } }];
+    items.push({ d: depthKey(P, [0, 790, 1700]), draw: () => {
+      gear3(b, P, [0, 790, 1700], [1, 0, 0], [0, 1, 0], 46, 14, t * 0.5, BRASS, 8);
+      gear3(b, P, [52, 760, 1698], [1, 0, 0], [0, 1, 0], 24, 8, -t * 0.5 * 14 / 8 + 0.2, CHROME, 5);
+      seg(b, P, [0, 740, 1700], [0, 900, 1700], CHROME[1], 3);
+      // the town's flag on the crown's mast, streaming in the wind up here
+      const fq = P.proj([0, 896, 1700]);
+      if (fq) { const sc = P.f / fq[2]; b.save(); b.translate(fq[0], fq[1]); b.rotate(-PI / 2 + 0.08 * sin(t * 1.3)); banner(b, -22 * sc, 0, 44 * sc, 110 * sc, t * 2.2, '#f4f0e6', '#e9b949', 7, 1.6); b.restore(); }
+    } });
     const haul = ease(phase(u, 2.6, 3.6)), lean = gate(u, 0.4, 1.4, 2.6, 3.4);
     const kaito = { x: lerp(40, 0, haul), y: 740, z: lerp(1645, 1700, haul), yaw: lerp(PI * 0.9, 0.2, haul), scale: 0.5 };
-    const items = [{ d: depthOf(P, kaito), draw: () => {
+    items.push({ d: depthOf(P, kaito), draw: () => {
       const r = KAITO.draw(b, P, kaito, blend3(poses.ready, poses.leap, lean * 0.6, haul), t);
       const cord = P.proj([0, 880, 1700]);
-      if (r && cord) { const h = r.joints.hips || r.joints.chest; if (h) { const mid = [(cord[0] + h[0]) / 2 + 20 * sin(t * 3), (cord[1] + h[1]) / 2 + 20]; line(b, [cord, mid, h], '#f2c230', 3); } }
-    } }];
+      if (r && cord) { const h = r.joints.hips || r.joints.chest; if (h) cable(b, cord, h, 26, t * 2, 18, '#f2c230', 3, 1); }
+    } });
     for (const s of [-1, 1]) { const off = { x: s * 50, y: 740, z: lerp(1760, 1715, haul), yaw: s * 0.6 + PI, scale: 0.5 }; if (u > 2) items.push({ d: depthOf(P, off), draw: () => PEOPLE[0].draw(b, P, off, haul > 0.4 ? poses.ready : cycle('run', u), t, { look: { suit: '#1a2a5a', trim: '#f4f4f4', accent: '#f2c230', visor: '#e8b896' } }) }); }
-    paint(items);
+    // clouds drifting past below the crown, between the camera and the street
+    for (let i = 0; i < 7; i++) {
+      const side = i % 2 ? 1 : -1, p3 = [side * (380 + 700 * noise(i + 905)) + u * 40 * (1 + i % 2), 360 + 160 * noise(i + 906), 2100 + 1400 * noise(i + 907)];
+      items.push({ d: depthKey(P, p3), draw: () => { const q = P.proj(p3); if (q) cloud(b, q[0], q[1], P.f * 1.9 / q[2] * (0.8 + 0.5 * noise(i + 908)), '#ffffff', '#c4d8ee', white, 0.25); } });
+    }
+    city(b, c, P, X, Y, t, { items, sunAz: 0.4, sunEl: 0.6, crowd: { cheer: 0 } });
     streaks(c, X, Y, t, 1.4, 0.35, 60, 31, '#e8f4ff');
   }
   const blend3 = (a, bb, ab, back) => rig.blend(rig.blend(a, bb, ab), poses.stand, back);
@@ -784,7 +1006,7 @@
     figure('brute', { tall: 0.95, build: 0.8, look: { suit: '#5a2a4a', trim: '#e0c0d0', dark: '#1a0a14', accent: '#b23aff', eye: '#ff3a8a' } })];
   function a1Throne(b, c, t, u, S) {
     const { X, Y, f } = S, cu = ease(phase(u, 0, 5.5));
-    const P = aim([lerp(-60, 60, cu), lerp(120, 200, cu), lerp(-200, 500, cu)], [0, 380, 2200], 0, { f });
+    const P = aim([lerp(-80, 70, cu), lerp(130, 230, cu), lerp(-200, 860, cu)], [0, lerp(380, 340, cu), 2200], 0.02 * sin(u * 0.5), { f });
     b.fillStyle = fade(b, 0, -Y, 0, Y, '#08040a', '#140a10', '#1e0e14'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
     face(b, P, [[-700, 0, -400], [700, 0, -400], [700, 0, 2200], [-700, 0, 2200]], q => vfade(b, q, '#2a1418', '#140a0e', '#060304'));
     for (let z = -300; z < 2200; z += 200) { seg(b, P, [-700, 1, z], [700, 1, z], rgba(TZ.lamp, 0.18), 1.5); }
@@ -793,11 +1015,24 @@
     for (const s of [-1, 1]) for (let z = 0; z < 2100; z += 300) {
       const col = { x0: s * 560 - 50, x1: s * 560 + 50, z0: z, z1: z + 100, y1: 900, seed: z + s };
       const v = P.view([s * 560, 450, z + 50]);
-      items.push({ d: hypot(...v), draw: () => { solid(b, P, col, { pal: [TZ.d, TZ.m, '#a07080'], lit: 0 }, 600); const q = P.proj([s * 500, 600, z + 50]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 80 / q[2], TZ.lamp, 0.5)); } });
+      items.push({ d: hypot(...v), draw: () => {
+        solid(b, P, col, { pal: [TZ.d, TZ.m, '#a07080'], lit: 0 }, 600);
+        // rivet rows up the column's inner face, its lamp, and a Tozitend banner hanging off it
+        for (let y = 120; y < 900; y += 110) seg(b, P, [s * 509, y, z + 4], [s * 509, y, z + 96], rgba('#c890a0', 0.35), max(1, P.f * 2 / max(60, v[2])));
+        const q = P.proj([s * 500, 600, z + 50]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 80 / q[2], TZ.lamp, 0.5));
+        const bq = P.proj([s * 507, 860, z + 50]);
+        if (bq && bq[2] > 40) { const sc = P.f / bq[2]; banner(b, bq[0], bq[1], 64 * sc, 300 * sc, t + z * 0.01, '#6a0c1c', '#ff9aa8', z + s, 0.35); }
+      } });
     }
     items.push({ d: 4000, draw: () => wallEmperor(b, P, t, phase(u, 1.2, 3.2)) });
     // three lieutenants before the wall, and a small blue janitor sweeping
-    LT.forEach((fg, i) => { const pl = { x: (i - 1) * 260, y: 0, z: 1700 - abs(i - 1) * 120, yaw: 0, scale: 1.7 }; items.push({ d: depthOf(P, pl), draw: () => fg.draw(b, P, pl, idle(i === 1 ? 'ready' : 'stand', t, i), t) }); });
+    LT.forEach((fg, i) => { const pl = { x: (i - 1) * 260, y: 0, z: 1700 - abs(i - 1) * 120, yaw: 0, scale: 1.7 }; items.push({ d: depthOf(P, pl), draw: () => {
+      const q = P.proj([pl.x, 170, pl.z + 40]); if (q) rim(b, q[0], q[1], P.f * 230 / q[2], i === 2 ? '#b23aff' : TZ.lamp, 0.45);
+      fg.draw(b, P, pl, idle(i === 1 ? 'ready' : 'stand', t, i), t);
+    } }); });
+    // the eye's light pooled on the floor in front of the wall, and slits of red light falling from high up
+    const fl = P.proj([0, 1, 1900]); if (fl) pool(b, fl[0], fl[1], P.f * 900 / fl[2], P.f * 220 / fl[2], TZ.lamp, 0.35 * phase(u, 1.2, 3.2));
+    for (const sd of [-1, 1]) { const q = P.proj([sd * 300, 900, 1500]), g2 = P.proj([sd * 120, 0, 1650]); if (q && g2) shafts(c, q[0], q[1], { angle: atan2(g2[1] - q[1], g2[0] - q[0]), spread: 0.18, length: hypot(g2[0] - q[0], g2[1] - q[1]), n: 3, width: P.f * 140 / q[2], col: TZ.lamp, a: 0.14, t, seed: 40 + sd, motes: 18 }); }
     const jan = { x: 300, y: 0, z: 900 + 30 * sin(u * 2), yaw: -PI / 2, scale: 0.5 };
     items.push({ d: depthOf(P, jan), draw: () => { const r = KIKAI[3].draw(b, P, jan, { ...poses.stand, armR: [0.9 + 0.3 * sin(u * 7), 0, -0.3], foreR: [0.6, 0, 0], armL: [0.9 + 0.3 * sin(u * 7), 0, 0.3], foreL: [0.6, 0, 0], chest: [0.3, 0, 0] }, t); if (r && r.joints.handR) { const h = r.joints.handR, fl = P.proj([jan.x + 40 * sin(u * 7), 2, jan.z - 30]); if (fl) { line(b, [h, fl], '#a07a4a', 3); poly(b, [[fl[0] - 12, fl[1]], [fl[0] + 12, fl[1]], [fl[0] + 8, fl[1] - 12], [fl[0] - 8, fl[1] - 12]], '#e8c870'); } } } });
     paint(items);
@@ -820,13 +1055,16 @@
       const st = noise(i + 960) * 2.2, k = phase(drop * 3.8, st, st + 1.2), gx = (noise(i + 961) - 0.5) * 900, gz = 1200 + 900 * noise(i + 962);
       if (k <= 0) continue;
       const pl = { x: lerp(gate3[0] + (noise(i + 963) - 0.5) * 300, gx, k), y: lerp(gate3[1], 0, ease(k)), z: lerp(gate3[2], gz, k), yaw: PI * (0.9 + 0.2 * noise(i)), scale: 0.3 };
-      items.push({ d: depthOf(P, pl), draw: () => { const r = KUDAK.draw(b, P, pl, k < 1 ? poses.leap : idle('ready', t, i), t); if (r) spear(b, r.joints, P.f * 0.3 / max(80, r.depth)); } });
+      items.push({ d: depthOf(P, pl), draw: () => {
+        const r = KUDAK.draw(b, P, pl, k < 1 ? poses.leap : idle('ready', t, i), t); if (r) spear(b, r.joints, P.f * 0.3 / max(80, r.depth));
+        const land = phase(drop * 3.8, st + 1.2, st + 2.2); if (land > 0 && land < 1) { const q = P.proj([pl.x, 4, pl.z]); if (q) { const sc = P.f / q[2]; for (let j = 0; j < 5; j++) glow(b, q[0] + (j - 2) * 22 * sc * (0.6 + land), q[1] - 8 * sc * land, (20 + 50 * land) * sc, '#c8bcb0', 0.4 * (1 - land)); } }
+      } });
     }
     // people run toward the camera; one Kikainoid stands while the people step back from it
     for (let i = 0; i < 6; i++) { const pl = { x: (noise(i + 970) - 0.5) * 120, y: 0, z: 760 - u * 90 * (0.8 + 0.4 * noise(i + 971)), yaw: 0, scale: 0.16 }; items.push({ d: depthOf(P, pl), draw: () => PEOPLE[i % 3].draw(b, P, pl, cycle('run', u * 1.6 + i * 0.3), t) }); }
     const kk = { x: 40, y: 0, z: 560, yaw: -0.3, scale: 0.16 }, pp = { x: -10, y: 0, z: 540 - 20 * phase(u, 2.5, 3.5), yaw: PI * 0.65, scale: 0.16 };
     items.push({ d: depthOf(P, kk), draw: () => KIKAI[1].draw(b, P, kk, idle('stand', t, 3), t) }, { d: depthOf(P, pp), draw: () => PEOPLE[2].draw(b, P, pp, rig.blend(poses.stand, poses.ready, phase(u, 2.5, 3.5)), t) });
-    city(b, c, P, X, Y, t, { items, pal: { ...DAY, top: tint(DAY.top, '#3a0a1a', 0.5 * open), mid: tint(DAY.mid, '#a04050', 0.35 * open) } });
+    city(b, c, P, X, Y, t, { items, pal: { ...DAY, top: tint(DAY.top, '#3a0a1a', 0.5 * open), mid: tint(DAY.mid, '#a04050', 0.35 * open) }, crowd: { panic: rise(u, 0.9, 2.2) } });
     wash(c, X, Y, '#3a0814', 0.18 * open);
   }
   // The candy cafe: jars on the shelves, warm lamps, grandmother behind the counter, Kaito leaning on it, and the
@@ -918,6 +1156,26 @@
       }
       for (let k = 1; k < pts.length; k++) seg(b, P, pts[k - 1], pts[k], rgba('#f4f0e8', 0.45 * all), 1);
     }
+    // pipes along the ceiling, cables slung between the light strips, swaying a little since the hatch opened
+    for (const sd of [-1, 1]) for (const [py, w] of [[Hh - 34, 9], [Hh - 58, 6]]) {
+      const a0 = P.proj([sd * 370, py, -300]), a1 = P.proj([sd * 370, py, D]);
+      if (a0 && a1) { seg(b, P, [sd * 370, py, -300], [sd * 370, py, D], tint('#141a20', '#5a6a78', all), P.f * w / 700); seg(b, P, [sd * 370, py + w * 0.4, -300], [sd * 370, py + w * 0.4, D], rgba(white, 0.18 * all), P.f * w * 0.25 / 700); }
+    }
+    for (let i = 0; i < rows - 1; i++) for (const sd of [-1, 1]) {
+      const q1 = P.proj([sd * (150 + 60 * noise(i + sd)), Hh - 4, -130 + i * 230]), q2 = P.proj([sd * (220 - 50 * noise(i + 4)), Hh - 4, 100 + i * 230]);
+      if (q1 && q2 && q1[2] > 30 && q2[2] > 30) cable(b, q1, q2, P.f * (40 + 30 * noise(i + 9)) / q1[2], t, P.f * 6 / q1[2], '#06080c', max(1, P.f * 2.4 / q1[2]), i * 2 + sd);
+    }
+    // the workbenches: a monitor scrolling the parents' notes on the left, a welding arm on the right
+    const benchL = { x0: -405, x1: -300, z0: 300, z1: 700, y1: 90, seed: 61 }, benchR = { x0: 300, x1: 405, z0: 320, z1: 680, y1: 90, seed: 62 };
+    for (const bn of [benchL, benchR]) solid(b, P, bn, { pal: ['#10161c', tint('#2a343e', '#5a6a78', all), '#a8b8c8'], lit: 0 }, 600);
+    const mon = [[-330, 100, 420], [-330, 100, 600], [-330, 210, 600], [-330, 210, 420]];
+    face(b, P, mon, q => vfade(b, q, '#06221e', tint('#06221e', '#1a6a5a', all), '#2affd4'), '#1a2228', 3);
+    for (let k = 0; k < 6; k++) { const yy = 120 + frac(k / 6 + t * 0.08) * 80; seg(b, P, [-331, yy, 440], [-331, yy, 440 + 120 * noise(k + floor(t * 0.08 + k / 6) * 7)], rgba('#bfffe8', 0.6 * all), 1.4); }
+    const mq = P.proj([-330, 160, 510]); if (mq) add(c, () => glow(c, mq[0], mq[1], P.f * 140 / mq[2], '#2affd4', 0.25 * all));
+    const sw = sin(t * 1.1) * 0.5 + 0.5, base3 = [350, 90, 500], sh = [350, 200, 500], el = [lerp(300, 280, sw), 170, lerp(470, 520, sw)], tip = [lerp(285, 265, sw), 104, lerp(480, 530, sw)];
+    for (const [a3, b3, w] of [[base3, sh, 10], [sh, el, 8], [el, tip, 6]]) { seg(b, P, a3, b3, '#e3b23c', P.f * w / 600); seg(b, P, a3, b3, rgba(white, 0.35), P.f * w * 0.25 / 600); }
+    const tq = P.proj(tip); if (tq && all > 0.4) { const sc = P.f / tq[2]; rim(c, tq[0], tq[1], 60 * sc, '#bfe8ff', 0.5 * all); sparks(c, tq[0], tq[1], t, 50, 22, 990, sc * 0.6, '#ffd08a', all, { spread: 2.6 }); }
+    for (const [vx, vz] of [[-330, 900], [330, 1100], [-330, 1300]]) { const q = P.proj([vx, 0, vz]); if (q) steam(c, q[0], q[1], t, P.f / q[2], 4, vx + vz, '#cfe0ea', 0.3 * all, 0.2); }
     // the case of gears on the back wall: 4 rows of 7, every one turning except one blank slot
     for (let r = 0; r < 4; r++) for (let k = 0; k < 7; k++) {
       const blank = r === 1 && k === 5, x = -270 + k * 90, y = 90 + r * 70, col = blank ? ['#2a2e34', '#5a5e66', '#7a7e86'] : [deep(WHEEL[(k + r) % 5], 0.55), WHEEL[(k + r) % 5], light(WHEEL[(k + r) % 5], 0.6)];
@@ -943,10 +1201,11 @@
     items.push({ d: depthOf(P, ju), draw: () => { const r = KIKAI[0].draw(b, P, ju, pose, t, { look: { decorate: dinoCrest } }); if (r && r.joints.handL) { const h = r.joints.handL, sc = P.f * 0.2 / max(60, r.depth); geartlinger(b, h[0] + 20 * sc, h[1] - 6 * sc, sc * 0.5, t, 1, '#e23b3b'); } } });
     items.push({ d: depthOf(P, kd), draw: () => { const r = KUDAK.draw(b, P, kd, hit > 0 ? poses.leap : idle('ready', t, 4), t); if (r) spear(b, r.joints, P.f * 0.2 / max(60, r.depth)); } });
     for (let i = 0; i < 4; i++) { const pl = { x: 160 + i * 60, y: 0, z: 760 + i * 40, yaw: 1.4, scale: 0.2 }; items.push({ d: depthOf(P, pl), draw: () => { const r = KUDAK.draw(b, P, pl, idle('ready', t, i + 6), t); if (r) spear(b, r.joints, P.f * 0.2 / max(60, r.depth)); } }); }
-    city(b, c, P, X, Y, t, { items });
+    city(b, c, P, X, Y, t, { items, crowd: { panic: rise(u, 2.2, 3.2) } });
     // the shot: a spinning gear of light, then a little burst and "!?" over Juran
     const a = P.proj([0, 36, 480]), bq = P.proj([kd.x, 30, kd.z]);
     if (a && bq && fire > 0 && hit < 0.3) { const k = clamp((u - 1.6) / 0.5, 0, 1), p = [lerp(a[0], bq[0], k), lerp(a[1], bq[1], k)]; shadedGear(c, p[0], p[1], 16, 8, t * 12, [deep('#e23b3b', 0.5), '#e23b3b', '#ffd0c0'], { glowA: 0.8, spokes: 3 }); }
+    if (bq && hit > 0) { const sc = P.f / bq[2]; sparks(c, bq[0], bq[1], u, 40, 26, 960, sc * 1.4, '#ffb070', 1 - phase(u, 2.4, 3.6), { spread: 3 }); debris(c, bq[0], bq[1], u, 2.0, 12, 970, sc * 1.2, '#5a5660'); }
     if (bq && hit > 0 && hit < 0.6) for (let i = 0; i < 16; i++) { const an = i / 16 * tau, d = 60 * hit; add(c, () => glow(c, bq[0] + cos(an) * d, bq[1] + sin(an) * d, 10, '#ffd0a0', 0.7 * (1 - hit / 0.6))); }
     const hq = P.proj([ju.x, 46, ju.z]);
     if (hq && u > 2.3) { const k = gate(u, 2.3, 2.6, 3.6, 4); c.save(); c.globalAlpha = k; label(c, hq[0], hq[1] - 30, '!?', 46, '#ffe27a'); c.restore(); }
@@ -962,6 +1221,14 @@
   function a1Change(b, c, t, u, S) {
     const { X, Y } = S;
     b.fillStyle = fade(b, -X, -Y, X, Y, '#0a0e24', '#1a1a4a', '#0a0a18'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
+    // far back: a wall of big dim gears turning slowly, drifting against the camera's push in
+    for (let i = 0; i < 9; i++) {
+      const R = Y * (0.3 + 0.45 * noise(i + 1700)), gx = (noise(i + 1701) - 0.5) * X * 2.6 - u * 14 * (i % 3), gy = (noise(i + 1702) - 0.5) * Y * 1.8;
+      shadedGear(b, gx, gy, R, 18 + i % 3 * 4, t * 0.08 * (i % 2 ? 1 : -1), ['#05060e', '#1a2050', '#4a5aa0'], { a: 0.32, spokes: 6, hub: '#4a5aa0' });
+    }
+    shafts(b, 0, -Y * 1.05, { angle: PI / 2, spread: 0.7, length: Y * 2, n: 7, width: X * 0.5, col: '#bfd4ff', a: 0.1 + 0.08 * phase(u, 2.4, 4), t, seed: 77, motes: 50 });
+    b.fillStyle = fade(b, 0, Y * 0.7, 0, Y * 1.2, '#1a1e3a', '#0a0c18', '#04050a'); b.fillRect(-X * 1.8, Y * 0.7, X * 3.6, Y * 1.2);
+    line(b, [[-X * 1.8, Y * 0.7], [X * 1.8, Y * 0.7]], rgba('#9ab0ff', 0.35), 2);
     // the train behind: a chain of gears in the five colours, driven by the gun's wheel
     const spin = ramp(u, 0.9, 1.8) * 6;
     const spec = chain(-X * 0.35, -60, -0.4, [150, 90, 120, 70, 110, 80, 130], 0.9, 12).map((g, i) => ({ ...g, col: [deep(WHEEL[i % 5], 0.6), tint(WHEEL[i % 5], '#2a2e3a', 0.35), light(WHEEL[i % 5], 0.5)] }));
@@ -977,7 +1244,8 @@
         const pl = { x, y: 0, z: 0, yaw, scale: 2.4 }, pose = idle('henshin', t, x);
         fg.draw(b, P, pl, pose, t, { look: { suit: '#12141c', trim: '#1a1c24', accent: '#2a2c34', visor: '#0a0a0e' } });
         c.save(); c.beginPath(); c.rect(-X * 1.8, -Y * 1.8, X * 3.6, ln + Y * 1.8); c.clip(); fg.draw(c, P, pl, pose, t); c.restore();
-        if (bu < 1) { for (let i = -6; i <= 6; i++) shadedGear(c, x + i * 26, ln, 15, 8, t * 6 * (i % 2 ? 1 : -1), [deep(col, 0.6), col, light(col, 0.7)], { spokes: 0, glowA: 0.5 }); }
+        pool(b, x, Y * 0.72, 300, 46, col === '#ffffff' ? '#bfd8ff' : col, 0.45 * bu);
+        if (bu < 1) { for (let i = -6; i <= 6; i++) shadedGear(c, x + i * 26, ln, 15, 8, t * 6 * (i % 2 ? 1 : -1), [deep(col, 0.6), col, light(col, 0.7)], { spokes: 0, glowA: 0.5 }); sparks(c, x, ln, t, 36, 18, x > 0 ? 1010 : 1030, 0.9, col === '#ffffff' ? '#cfe4ff' : '#ffb070', 1, { spread: 3.2, up: 0.6 }); }
       });
       const said = gate(u, 3.4, 3.8, 4.6, 5);
       if (said > 0) { c.save(); c.globalAlpha = said; label(c, -X * 0.22, Y * 0.86, 'ZENKAIZER!', 34, white); label(c, X * 0.22, Y * 0.86, 'ZENKAI JURAN!', 34, '#ffb0a0'); c.restore(); }
@@ -988,8 +1256,19 @@
   function a1Roll(b, c, t, u, S) {
     const { X, Y } = S;
     b.fillStyle = fade(b, 0, -Y, 0, Y, '#1a2a5a', '#5a7ac8', '#f4d8b0'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-    for (let i = 0; i < 9; i++) { const bx = -X * 1.1 + i * X * 0.26, h = Y * (0.5 + 0.5 * noise(i + 30)); b.fillStyle = fade(b, 0, Y * 0.5 - h, 0, Y * 0.5, '#6a7ab0', '#3a4a7a'); b.fillRect(bx, Y * 0.5 - h, X * 0.2, h); }
+    // two searchlights sweeping slowly behind the skyline, crossing over the pair
+    for (const sd of [-1, 1]) shafts(b, sd * X * 0.7, Y * 0.5, { angle: -PI / 2 + sd * 0.35 * sin(t * 0.35 + sd), spread: 0.06, length: Y * 1.9, n: 2, width: X * 0.12, col: sd < 0 ? '#ffe8b0' : '#bfe0ff', a: 0.26, t, seed: 50 + sd, motes: 0 });
+    for (let i = 0; i < 12; i++) {
+      const bx = -X * 1.3 + i * X * 0.23, bw = X * (0.15 + 0.06 * noise(i + 31)), h = Y * (0.4 + 0.6 * noise(i + 30)), y0 = Y * 0.5 - h;
+      b.fillStyle = fade(b, 0, y0, 0, Y * 0.5, '#5a6aa8', '#2e3a6a'); b.fillRect(bx, y0, bw, h);
+      b.fillStyle = rgba('#8a9ad0', 0.8); b.fillRect(bx, y0, bw, 3);
+      b.beginPath();
+      for (let r = 0; r < floor(h / 26); r++) for (let k = 0; k < floor(bw / 22); k++) if (noise(i * 31 + r * 7 + k) > 0.45) b.rect(bx + 6 + k * 22, y0 + 10 + r * 26, 10, 13);
+      b.fillStyle = rgba('#ffd890', 0.75); b.fill();
+    }
     b.fillStyle = fade(b, 0, Y * 0.5, 0, Y, '#4a4a5a', '#1a1a24'); b.fillRect(-X * 1.8, Y * 0.5, X * 3.6, Y);
+    for (let i = 0; i < 9; i++) steam(b, (i - 4) * X * 0.26, Y * 0.62, t, 1.3, 3, i * 7, '#c8cce8', 0.22, i % 2 ? 0.4 : -0.4);
+    for (const [px, col] of [[-X * 0.2, '#e8f0ff'], [X * 0.2, '#ff8a7a']]) pool(b, px, Y * 0.62, 280, 50, col, 0.4);
     const P = flat(1400, Y * 0.62);
     // Kudaks thrown back in the distance
     const blow = phase(u, 2.6, 3.8);
@@ -1046,8 +1325,12 @@
     const key = vector(root.SentaiKeys.renderKey('zenkaiger', 'after'), -120, -106, 240, 545);
     const wide = X > 700, S = { X, Y, f: wide ? 680 : 740, wide };
     const kHome = wide ? [-X + 150, -Y + 130] : [-X + 110, -Y + 120], kzHome = wide ? 0.4 : 0.42, kCentre = [0, -60], kzBig = min(1.05, Y / 520);
-    const list = [[0, a1Worlds], [ACT1[0], a1Escape], [ACT1[1], a1Wave], [ACT1[2], a1Month], [ACT1[3], a1Tower], [ACT1[4], a1Throne],
-      [ACT1[5], a1Invasion], [ACT1[6], a1Cafe], [ACT1[7], a1Lab], [ACT1[8], a1Juran], [ACT1[9], a1Change], [ACT1[10], a1Roll], [ACT1[11], a1Mush], [ACT1[12], null]];
+    // each shot carries its own grade: violet space, warm daylight, the crimson hall, the cafe's amber, the lab's teal
+    const list = [[0, graded(a1Worlds, '#4a2a9a', 0.16, 0.45)], [ACT1[0], graded(a1Escape, '#2a3a9a', 0.16, 0.45)], [ACT1[1], graded(a1Wave, '#ffcf90', 0.16, 0.3)],
+      [ACT1[2], graded(a1Month, '#ffe0b0', 0.14, 0.3)], [ACT1[3], graded(a1Tower, '#bfe0ff', 0.14, 0.32)], [ACT1[4], graded(a1Throne, '#9a0a2a', 0.32, 0.55)],
+      [ACT1[5], graded(a1Invasion, '#b02a3a', 0.2, 0.42)], [ACT1[6], graded(a1Cafe, '#ff9a50', 0.22, 0.45)], [ACT1[7], graded(a1Lab, '#2affd4', 0.14, 0.5)],
+      [ACT1[8], graded(a1Juran, '#ffb070', 0.15, 0.35)], [ACT1[9], graded(a1Change, '#5a6aff', 0.16, 0.5)], [ACT1[10], graded(a1Roll, '#ffb08a', 0.16, 0.4)],
+      [ACT1[11], graded(a1Mush, '#e08aff', 0.16, 0.35)], [ACT1[12], null]];
     await shoot(68000, safe('Act 1', (b, c, t) => {
       const enter = rise(t, 0, 2.4), toCentre = rise(t, ACT1[12] - 0.4, ACT1[12] + 0.8);
       const kz = lerp(lerp(rect.width / 240 / k, kzHome, enter), kzBig, toCentre), kp = mix(mix(start, kHome, enter), kCentre, toCentre);
@@ -1116,28 +1399,48 @@
     }
   }
   function a2Bridge(b, c, t, u, S) {
-    const { X, Y, f } = S;
-    const P = aim([lerp(-300, -220, u / 5), 150, lerp(480, 560, u / 5)], [40, 0, 1000], 0, { f });
-    skyFill(b, P, X, Y, GOLDEN, 1.1, 0.25, t);
-    // two halves of the city with a gorge between them (z 760 to 1240)
-    face(b, P, [[-3000, 0, -500], [3000, 0, -500], [3000, 0, 760], [-3000, 0, 760]], q => vfade(b, q, '#7a6a58', '#5a4c40', '#3a3028'));
-    face(b, P, [[-3000, -900, 760], [3000, -900, 760], [3000, 0, 760], [-3000, 0, 760]], q => vfade(b, q, '#140e0c', '#2a2018', '#4a3a2c'));
-    face(b, P, [[-3000, 0, 1240], [3000, 0, 1240], [3000, 0, 4000], [-3000, 0, 4000]], q => vfade(b, q, '#8a8ca0', '#5a5e70', '#3a3e4a'));
-    face(b, P, [[-3000, -900, 1240], [3000, -900, 1240], [3000, 0, 1240], [-3000, 0, 1240]], q => vfade(b, q, '#1a1c24', '#3a3e4a', '#6a7080'));
+    const { X, Y, f } = S, cu = u / 5;
+    // hanging in the gorge itself, looking along it: rock walls either side, the town on both rims, the gears lock
+    // across in front of the camera and the five run over them from the old town to the chrome one
+    const P = aim([lerp(-560, -380, cu), lerp(220, 190, cu), 1000], [500, -150, 1000 + 40 * sin(u * 0.4)], 0.02 * sin(u * 0.5), { f });
+    skyFill(b, P, X, Y, GOLDEN, 0.15, 0.18, t);
+    face(b, P, [[-3000, -900, 760], [4000, -900, 760], [4000, -900, 1240], [-3000, -900, 1240]], q => vfade(b, q, '#2a160c', '#120a06', '#060302'));
+    const bot = P.proj([1400, -900, 1000]); if (bot) { pool(b, bot[0], bot[1], P.f * 2600 / bot[2], P.f * 500 / bot[2], '#ff9a50', 0.45); add(b, () => glow(b, bot[0], bot[1], P.f * 1600 / bot[2], '#ffb070', 0.25)); }
+    for (const [z, rock] of [[760, ['#1a120e', '#4a3a2e', '#8a725a']], [1240, ['#140e0c', '#3a2e26', '#7a6450']]]) {
+      face(b, P, [[-3000, -900, z], [4000, -900, z], [4000, 0, z], [-3000, 0, z]], q => vfade(b, q, rock[0], rock[1], rock[2]));
+      for (let k = 1; k < 10; k++) seg(b, P, [-3000, -k * 88 - 20 * noise(k + z), z], [4000, -k * 88 - 20 * noise(k + z + 1), z], rgba(k % 2 ? '#000000' : '#e0c0a0', 0.22), 2);
+    }
+    face(b, P, [[-3000, 0, -500], [4000, 0, -500], [4000, 0, 760], [-3000, 0, 760]], q => vfade(b, q, '#7a6a58', '#5a4c40', '#3a3028'));
+    face(b, P, [[-3000, 0, 1240], [4000, 0, 1240], [4000, 0, 4000], [-3000, 0, 4000]], q => vfade(b, q, '#8a8ca0', '#5a5e70', '#3a3e4a'));
+    for (const z of [760, 1240]) seg(b, P, [-3000, 0.5, z], [4000, 0.5, z], rgba('#ffe0b0', 0.45), 2);
     const items = [];
-    for (let i = 0; i < 10; i++) { const bx = -900 + i * 220; items.push({ d: depthKey(P, [bx, 100, 300]), draw: () => solid(b, P, { x0: bx, x1: bx + 140, z0: 200, z1: 400, y1: 90 + 120 * noise(i + 30), seed: i }, { pal: CANDY[i % 6], lit: 0 }, 800) });
-      items.push({ d: depthKey(P, [bx, 200, 1700]), draw: () => { const hh = 300 + 300 * noise(i + 40); solid(b, P, { x0: bx, x1: bx + 120, z0: 1500, z1: 1620, y1: hh, seed: i + 50, plain: true }, { pal: CHROME, lit: 0 }, 900); gear3(b, P, [bx + 60, hh + 30, 1495], [1, 0, 0], [0, 1, 0], 40, 12, t * 0.5, BRASS, 6); } }); }
+    for (let i = 0; i < 12; i++) {
+      const bx = -300 + i * 230 + 40 * noise(i + 20), nb = { x0: bx, x1: bx + 150, z0: 480 + 60 * noise(i + 21), z1: 700, y1: 90 + 160 * noise(i + 30), seed: i + 300 }, nd = hypot(...P.view([bx + 75, 100, 600]));
+      items.push({ d: nd, draw: () => { solid(b, P, nb, { pal: CANDY[i % 6], lit: 0 }, 800); facade(b, P, { seed: nb.seed, tower: false }, nb, nd, t, 'day'); } });
+    }
+    for (let i = 0; i < 12; i++) {
+      const bx = -300 + i * 240, hh = 300 + 380 * noise(i + 40), fb = { x0: bx, x1: bx + 130, z0: 1300, z1: 1430 + 120 * noise(i + 41), y1: hh, seed: i + 50, plain: true }, fd = hypot(...P.view([bx + 65, 200, 1360]));
+      items.push({ d: fd, draw: () => { solid(b, P, fb, { pal: CHROME, lit: 0 }, 900); facade(b, P, { seed: fb.seed, tower: true }, fb, 1200, t, 'day'); gear3(b, P, [bx + 65, hh + 30, fb.z0 - 5], [1, 0, 0], [0, 1, 0], 40, 12, t * 0.5, BRASS, 6); } });
+    }
+    // broken pipes out of both walls, breathing steam; cables slung from rim to rim further down the gorge
+    for (let i = 0; i < 10; i++) { const px = -200 + i * 260 + 60 * noise(i + 70), py = -60 - 320 * noise(i + 71), zz = i % 2 ? 760 : 1240, dz = zz === 760 ? 70 : -70;
+      items.push({ d: hypot(...P.view([px, py, zz + dz])), draw: () => { seg(b, P, [px, py, zz], [px, py, zz + dz], '#3a4048', P.f * 16 / 900); seg(b, P, [px, py + 5, zz], [px, py + 5, zz + dz], rgba(white, 0.25), P.f * 4 / 900); const q = P.proj([px, py, zz + dz]); if (q) steam(b, q[0], q[1], t, P.f / q[2] * 0.6, 3, i * 5, '#e8d8c8', 0.3, 0.3); } }); }
+    for (let i = 0; i < 4; i++) { const cx = 500 + i * 420, q1 = P.proj([cx, -6, 760]), q2 = P.proj([cx + 60, -20, 1240]); if (q1 && q2) items.push({ d: hypot(...P.view([cx, -60, 1000])), draw: () => cable(b, q1, q2, P.f * 120 / q1[2], t, P.f * 6 / q1[2], '#1a1410', max(1, P.f * 3 / q1[2]), i) }); }
     // the gear bridge: flat gears lock in across the gorge, one after the next, each turning against its neighbour
     const n = 5, lay = phase(u, 0.2, 2.4);
     for (let i = 0; i < n; i++) {
       const k = clamp(lay * n - i, 0, 1), z = 760 + 40 + i * 100, p = [0, lerp(-500, -6, ease(k)), z];
       if (k <= 0) continue;
-      items.push({ d: depthKey(P, p) - 50, draw: () => gear3(b, P, p, [1, 0, 0], [0, 0, 1], 58, 14, t * (i % 2 ? 1.2 : -1.2), BRASS, 12, { glowA: k < 1 ? 0.4 : 0 }) });
+      items.push({ d: depthKey(P, p) - 50, draw: () => {
+        gear3(b, P, p, [1, 0, 0], [0, 0, 1], 58, 14, t * (i % 2 ? 1.2 : -1.2), BRASS, 12, { glowA: k < 1 ? 0.4 : 0 });
+        // the moment it locks: sparks off the mesh with the gear before, and grit falling into the gorge
+        const lockT = 0.2 + (i + 1) * 2.2 / n, mq = P.proj([0, -4, z - 50]);
+        if (mq && u > lockT - 0.1 && u < lockT + 1.2) { const sc = P.f / mq[2]; sparks(c, mq[0], mq[1], u, 30, 18, 1100 + i * 30, sc * 0.9, '#ffd08a', 1 - phase(u, lockT + 0.4, lockT + 1.2), { spread: 2.6 }); steam(b, mq[0], mq[1] + 40 * sc, -u, sc, 3, i, '#c8b090', 0.25 * (1 - phase(u, lockT, lockT + 1.2)), 0); }
+      } });
     }
     // the five cross it
     SUITS.forEach((fg, i) => { const k = phase(u, 2.2 + i * 0.12, 4.8 + i * 0.12), pl = { x: (i - 2) * 12, y: 6, z: lerp(620, 1400, k) - i * 30, yaw: PI, scale: 0.3 }; if (k > 0) items.push({ d: depthOf(P, pl), draw: () => fg.draw(b, P, pl, k < 1 ? cycle('run', u * 1.6 + i * 0.2) : 'stand', t) }); });
     paint(items);
-    puffs(c, 0, Y * 0.8, 160, 0.4, 3, '#d8c8b0');
   }
   // Inside a giant gear tower: ring gears with inward teeth turn round the camera as it climbs toward the light.
   function a2Tower(b, c, t, u, S) {
@@ -1190,12 +1493,28 @@
     if (part === 0) {
       b.fillStyle = fade(b, 0, -Y, 0, Y, '#2a3a7a', '#e07a5a', '#ffd8a0'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
       add(b, () => glow(b, X * 0.4, Y * 0.1, 400, '#ffe0a0', 0.6));
-      for (let i = 0; i < 6; i++) { const rx = -X * 1.1 + i * X * 0.45 - v * 80, h = Y * (0.3 + 0.2 * noise(i + 10)); b.fillStyle = fade(b, 0, Y * 0.6 - h, 0, Y, '#3a2a4a', '#1a1424'); b.fillRect(rx, Y * 0.6 - h * 0.4, X * 0.32, Y); }
+      // far skyline in haze with its windows coming on, then the near rooftops sliding past faster
+      b.beginPath(); const far = [];
+      for (let i = 0; i < 16; i++) { const fx = -X * 1.5 + i * X * 0.2 - v * 24, fh = Y * (0.3 + 0.4 * noise(i + 14)), fw = X * 0.15; far.push([fx, fh, fw]); b.rect(fx, Y * 0.42 - fh, fw, fh + Y); }
+      b.fillStyle = rgba('#5a3a5a', 0.75); b.fill();
+      b.beginPath(); for (const [fx, fh, fw] of far) for (let r = 0; r < floor(fh / 22); r++) for (let k = 0; k < floor(fw / 18); k++) if (noise(fx * 0.01 + r * 7 + k * 3) > 0.55) b.rect(fx + 5 + k * 18, Y * 0.42 - fh + 8 + r * 22, 7, 9);
+      b.fillStyle = rgba('#ffd890', 0.55); b.fill();
+      for (let i = 0; i < 6; i++) {
+        const rx = -X * 1.1 + i * X * 0.45 - v * 80, h = Y * (0.3 + 0.2 * noise(i + 10)), top = Y * 0.6 - h * 0.4, w = X * 0.32;
+        b.fillStyle = fade(b, 0, top, 0, Y, '#3a2a4a', '#1a1424'); b.fillRect(rx, top, w, Y);
+        b.fillStyle = rgba('#ffb88a', 0.55); b.fillRect(rx, top, w, 3);
+        if (i % 2) { b.fillStyle = '#241a2e'; b.fillRect(rx + w * 0.2, top - 46, 44, 30); for (const lx of [4, 36]) b.fillRect(rx + w * 0.2 + lx, top - 16, 4, 16); }
+        else { b.fillStyle = '#241a2e'; b.fillRect(rx + w * 0.55, top - 14, 30, 14); b.fillRect(rx + w * 0.55 + 36, top - 14, 30, 14); line(b, [[rx + w * 0.8, top], [rx + w * 0.8, top - 70]], '#241a2e', 3); line(b, [[rx + w * 0.8 - 14, top - 56], [rx + w * 0.8 + 14, top - 56]], '#241a2e', 2); }
+        b.beginPath(); for (let r = 0; r < 6; r++) for (let k = 0; k < 6; k++) if (noise(i * 17 + r * 5 + k) > 0.6) b.rect(rx + 12 + k * w / 6.4, top + 24 + r * 34, w / 14, 16); b.fillStyle = rgba('#ffcf8a', 0.7); b.fill();
+      }
       const k = v / 2, x = lerp(-X * 0.7, X * 0.7, k), y = -Y * 0.6 * sin(k * PI);
       SUITS[2].draw(c, P, { x, y: -y * 1.6, z: 0, yaw: -PI / 2, scale: 1.3 }, poses.leap, t);
       for (let i = 0; i < 12; i++) { const kk = max(0, k - i * 0.02); add(c, () => glow(c, lerp(-X * 0.7, X * 0.7, kk) * 0.92, Y * 0.2 - Y * 0.6 * sin(kk * PI) * 1.2, 30, '#ffd23a', 0.3)); }
     } else if (part === 1) {
       b.fillStyle = fade(b, 0, -Y, 0, Y, '#140a24', '#3a1a4a', '#1a0e20'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
+      for (let i = 0; i < 7; i++) shadedGear(b, (i - 3) * X * 0.36, -Y * 0.2 + 60 * sin(i), Y * (0.25 + 0.2 * noise(i + 90)), 16, t * 0.06 * (i % 2 ? 1 : -1), ['#0a0612', '#3a1a4a', '#8a4a9a'], { a: 0.3, spokes: 6, hub: '#8a4a9a' });
+      b.fillStyle = fade(b, 0, Y * 0.5, 0, Y, '#2a1438', '#0a0612'); b.fillRect(-X * 1.8, Y * 0.5, X * 3.6, Y * 1.3);
+      pool(b, 0, Y * 0.62, 560, 120, '#ff9ad0', 0.35);
       c.save(); c.translate(0, Y * 0.62); c.scale(1, 0.32);
       for (let i = 0; i < 10; i++) { const a = i * tau / 10 + v * 0.8; shadedGear(c, cos(a) * 420, sin(a) * 420, 60, 12, -v * 3 * (i % 2 ? 1 : -1), [deep('#f27ab3', 0.6), '#f27ab3', '#ffe0f0'], { glowA: 0.5 }); }
       add(c, () => { c.beginPath(); c.arc(0, 0, 420, 0, tau); c.lineWidth = 10; c.strokeStyle = rgba('#ff9ad0', 0.7); c.stroke(); c.beginPath(); c.arc(0, 0, 300, 0, tau); c.lineWidth = 4; c.strokeStyle = rgba('#ffd0f0', 0.6); c.stroke(); });
@@ -1204,7 +1523,13 @@
       SUITS[3].draw(c, P, { x: 0, y: 0, z: 0, yaw: 0, scale: 1.7 }, idle('henshin', t, 3), t);
     } else {
       b.fillStyle = fade(b, 0, -Y, 0, Y, '#5a8ac8', '#bcd8f0', '#e8e4dc'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-      for (let i = 0; i < 7; i++) { const bx = -X * 1.2 + i * X * 0.38; b.fillStyle = fade(b, 0, -Y * 0.4, 0, Y * 0.6, CANDY[i % 6][2], CANDY[i % 6][1]); b.fillRect(bx, -Y * 0.3 - 80 * noise(i), X * 0.3, Y); }
+      for (let i = 0; i < 7; i++) {
+        const bx = -X * 1.2 + i * X * 0.38, top = -Y * 0.3 - 80 * noise(i), w = X * 0.3;
+        b.fillStyle = fade(b, 0, -Y * 0.4, 0, Y * 0.6, CANDY[i % 6][2], CANDY[i % 6][1]); b.fillRect(bx, top, w, Y);
+        b.beginPath(); for (let r = 0; r < 6; r++) for (let k = 0; k < 4; k++) b.rect(bx + w * (0.08 + k * 0.23), top + 30 + r * 62, w * 0.14, 38);
+        b.fillStyle = fade(b, 0, top, 0, Y * 0.4, '#4a6a90', '#a8ccec'); b.fill();
+        b.fillStyle = deep(CANDY[(i + 2) % 6][1], 0.15); b.fillRect(bx, Y * 0.6 - 76, w, 14); b.fillStyle = rgba('#1c2632', 0.75); b.fillRect(bx + 8, Y * 0.6 - 62, w - 16, 62);
+      }
       b.fillStyle = fade(b, 0, Y * 0.6, 0, Y, '#6a6a72', '#3a3a42'); b.fillRect(-X * 1.8, Y * 0.6, X * 3.6, Y);
       const sweep = phase(v, 0.2, 1.9);
       for (let i = 0; i < 40; i++) { const k = clamp(sweep * 1.4 - noise(i + 30) * 0.4, 0, 1), x = X * 0.1 + (noise(i + 31) - 0.3) * X * 0.8 + k * X * 1.2, y = Y * 0.6 - 10 - 60 * noise(i + 32) * (1 - k); poly(c, [[x - 14, y], [x, y - 18], [x + 16, y - 4]], fade(c, x, y - 18, x, y, '#c8c0b0', '#8a8070', '#4a4440')); }
@@ -1221,16 +1546,32 @@
     const hit = phase(u, 2.4, 3.2), ju = { x: -120, y: 0, z: 1100, yaw: -1.3, scale: 2.6 }, kd = { x: 180 + 120 * ease(hit), y: 0, z: 1200, yaw: 1.4 + 0.6 * hit, scale: 2.8 };
     items.push({ d: depthOf(P, ju), draw: () => KIKAI[0].draw(b, P, ju, u < 2.2 ? idle('ready', t, 5) : rig.blend(poses.ready, poses.punch, ease(phase(u, 2.2, 2.6))), t, { look: { decorate: dinoCrest, haze: ['#ffb070', 600, 3000, 0.35] } }) });
     items.push({ d: depthOf(P, kd), draw: () => { const r = KUDAK.draw(b, P, kd, hit > 0 ? rig.blend(poses.ready, poses.leap, hit) : idle('ready', t, 6), t, { look: { haze: ['#ffb070', 600, 3000, 0.35] } }); if (r) spear(b, r.joints, P.f * 2.8 / max(100, r.depth)); } });
-    city(b, c, P, X, Y, t, { items, pal: DUSK, sunAz: 0.2, sunEl: 0.06, lamps: 0.6 });
+    city(b, c, P, X, Y, t, { items, pal: DUSK, sunAz: 0.2, sunEl: 0.06, lamps: 0.6, crowd: { panic: 1 } });
+    for (const [fx, fz, st] of [[ju.x, ju.z, 2.2], [kd.x, kd.z, 2.6]]) { const q2 = P.proj([fx, 4, fz]); if (q2) { const sc = P.f / q2[2], k = phase(u, st, st + 1.6); if (k > 0 && k < 1) for (let j = 0; j < 7; j++) glow(c, q2[0] + (j - 3) * 60 * sc * (0.5 + k), q2[1] - 30 * sc * k, (60 + 140 * k) * sc, '#d8b8a0', 0.4 * (1 - k)); } }
     const q = P.proj([60, 380, 1150]);
+    if (q && hit > 0) { sparks(c, q[0], q[1], u, 50, 30, 1200, 1.6, '#ffc070', 1 - phase(u, 3, 4.5), { spread: 3.4 }); debris(c, q[0], q[1], u, 2.4, 16, 1220, 1.4, '#6a6070'); }
     if (q && hit > 0 && hit < 1) { bloom(c, q[0], q[1], 90, '#ffd0a0', 0.8 * (1 - hit)); for (let i = 0; i < 24; i++) { const an = i / 24 * tau, d = 200 * hit; add(c, () => glow(c, q[0] + cos(an) * d, q[1] + sin(an) * d, 12, '#ffb070', 0.6 * (1 - hit))); } }
   }
   // The Geartlinger fires gears that ricochet between glowing bumpers through the monster.
   function a2Pinball(b, c, t, u, S) {
     const { X, Y } = S;
     b.fillStyle = fade(b, 0, -Y, 0, Y, '#1a0e2a', '#3a1a3a', '#120a1a'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
+    // the playfield tilting away: lanes converging to the top, arrow lights chasing up them, chrome rails at the sides
+    const vp = [0, -Y * 1.4], laneX = k => lerp(-X * 1.3, X * 1.3, k);
+    for (let i = 0; i <= 8; i++) line(b, [[laneX(i / 8), Y * 1.1], [lerp(vp[0], laneX(i / 8), 0.12), lerp(vp[1], Y * 1.1, 0.12)]], rgba('#b07aff', 0.2), 2);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) {
+      const k = (j + 0.5) / 6, cx = lerp(laneX((i + 0.5) / 8), vp[0], k * 0.85), cy = lerp(Y * 1.1, vp[1], k * 0.85), on = 0.25 + 0.75 * max(0, 1 - abs(frac(u * 0.8 + i * 0.13) * 6 - j)), sz = 16 * (1 - k * 0.8);
+      poly(b, [[cx - sz, cy + sz * 0.4], [cx, cy - sz * 0.5], [cx + sz, cy + sz * 0.4]], rgba(WHEEL[i % 5], 0.18 + 0.5 * on));
+    }
+    for (const sd of [-1, 1]) { line(b, [[sd * X * 1.05, Y * 1.1], [sd * X * 0.28, -Y * 0.95]], '#5a6070', 10); line(b, [[sd * X * 1.05, Y * 1.1 - 3], [sd * X * 0.28, -Y * 0.95 - 3]], rgba(white, 0.45), 3); }
     const bumpers = [[-X * 0.5, -Y * 0.4], [X * 0.4, -Y * 0.5], [X * 0.6, Y * 0.1], [-X * 0.6, Y * 0.2], [X * 0.1, -Y * 0.1], [-X * 0.15, Y * 0.45]];
-    bumpers.forEach((p, i) => { const hitK = gate(frac(u * 1.6 + i * 0.37), 0, 0.05, 0.1, 0.4); shadedGear(b, p[0], p[1], 50, 12, t * (i % 2 ? 1 : -1), [deep(WHEEL[i % 5], 0.6), WHEEL[i % 5], light(WHEEL[i % 5], 0.6)], { glowA: 0.3 + 0.6 * hitK }); });
+    bumpers.forEach((p, i) => {
+      const hitK = gate(frac(u * 1.6 + i * 0.37), 0, 0.05, 0.1, 0.4);
+      // a ring of small lamps round each bumper, the lit one running round
+      for (let j = 0; j < 10; j++) { const a = j * tau / 10, on = max(0, 1 - abs(((j - u * 6 - i) % 10 + 10) % 10 - 0) / 2); disc(b, p[0] + cos(a) * 66, p[1] + sin(a) * 66, 4, rgba(light(WHEEL[i % 5], 0.5), 0.3 + 0.7 * on)); }
+      shadedGear(b, p[0], p[1], 50, 12, t * (i % 2 ? 1 : -1), [deep(WHEEL[i % 5], 0.6), WHEEL[i % 5], light(WHEEL[i % 5], 0.6)], { glowA: 0.3 + 0.6 * hitK });
+      if (hitK > 0.5) sparks(c, p[0], p[1] - 40, u, 40, 10, 1300 + i * 20, 0.6, light(WHEEL[i % 5], 0.4), hitK);
+    });
     const P = flat(1400, Y * 0.5);
     WORLDO.draw(b, P, { x: 0, y: 0, z: 400, yaw: PI, scale: 1.3 + 0.1 * sin(u * 8) }, u > 2.6 ? poses.kneel : 'roar', t);
     geartlinger(c, -X * 0.75, Y * 0.62, 0.8, t * 2, 1, '#2f6fe0', 0.3);
@@ -1253,10 +1594,20 @@
     skyFill(b, P, X, Y, DUSK, 0, 0.05, t);
     face(b, P, [[-4000, -200, -800], [4000, -200, -800], [4000, -200, 5000], [-4000, -200, 5000]], q => vfade(b, q, '#4a3040', '#2a1a28', '#120a14'));
     const items = [];
+    // the town below and beyond, its windows lit at dusk, a river of street lamps between the blocks
+    for (let i = 0; i < 26; i++) {
+      const bx = (i - 13) * 260 + 80 * noise(i + 1400), bz = 2300 + 1800 * noise(i + 1401), bh = 80 + 300 * noise(i + 1402), tw = noise(i + 1403) > 0.78;
+      const box = { x0: bx - 70, x1: bx + 70, z0: bz - 70, z1: bz + 70, y0: -200, y1: -200 + bh * (tw ? 2 : 1), seed: i + 900, plain: tw };
+      items.push({ d: depthKey(P, [bx, -100, bz]), draw: () => { solid(b, P, box, { pal: tw ? CHROME : CANDY[i % 6].map(cc => tint(cc, '#4a2a4a', 0.45)), lit: 0 }, 2000); facade(b, P, { seed: box.seed, tower: tw }, box, 1700, t, 'dusk', 0.9); } });
+    }
+    for (let i = 0; i < 40; i++) { const q = P.proj([(noise(i + 1450) - 0.5) * 6000, -196, 1500 + 3000 * noise(i + 1451)]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 40 / q[2], '#ffd27a', 0.5)); }
+    for (let i = -6; i <= 6; i++) { const x = i * 220 + 110; items.push({ d: depthKey(P, [x, 60, 860]) - 2, draw: () => { seg(b, P, [x, 0, 856], [x, 120, 856], '#2a2028', max(1, P.f * 4 / 900)); seg(b, P, [x, 112, 856], [x, 112, 780], '#2a2028', max(1, P.f * 3 / 900)); } }); }
+    items.push({ d: 1150, draw: () => { const pts = []; for (let x = -1500; x <= 1500; x += 55) { const q = P.proj([x, 108 - 8 * sin(((x + 1650) % 220) / 220 * PI), 790]); if (q) pts.push(q); } if (pts.length > 1) line(b, pts, rgba('#1a1418', 0.9), 1.5); } });
+    const sunq = farPoint(P, 0, 0.05); if (sunq) rim(b, sunq[0], sunq[1] + 60, 520, '#ff9a6a', 0.35);
     for (let i = -6; i <= 6; i++) { const x = i * 220; items.push({ d: depthKey(P, [x, -100, 800]), draw: () => { solid(b, P, { x0: x - 30, x1: x + 30, y0: -200, z0: 760, z1: 840, y1: 0, seed: i }, { pal: ['#1a1418', '#6a5a60', '#e0b0a0'], lit: 0 }, 900); } }); }
     items.push({ d: 1200, draw: () => { solid(b, P, { x0: -1500, x1: 1500, y0: -20, z0: 740, z1: 860, y1: 0, seed: 1 }, { pal: ['#1a1418', '#8a7a80', '#ffd0b0'], lit: 0 }, 900); seg(b, P, [-1500, 2, 780], [1500, 2, 780], '#c0c0c8', 2); seg(b, P, [-1500, 2, 820], [1500, 2, 820], '#c0c0c8', 2); } });
     const turned = ease(phase(u, 1.8, 2.6));
-    SUITS.forEach((fg, i) => { const pl = { x: -100 - i * 50, y: 0, z: 800 + (i - 2) * 10, yaw: lerp(-PI / 2, 0.4, turned), scale: 0.55 }; items.push({ d: depthOf(P, pl) - 1, draw: () => fg.draw(b, P, pl, turned > 0.5 ? poses.ready : idle('stand', t, i, 0.4), t) }); });
+    SUITS.forEach((fg, i) => { const pl = { x: -100 - i * 50, y: 0, z: 800 + (i - 2) * 10, yaw: lerp(-PI / 2, 0.4, turned), scale: 0.55 }; items.push({ d: depthOf(P, pl) - 1, draw: () => { const q = P.proj([pl.x, 50, pl.z + 20]); if (q) rim(b, q[0], q[1], P.f * 80 / q[2], '#ffb07a', 0.35); fg.draw(b, P, pl, turned > 0.5 ? poses.ready : idle('stand', t, i, 0.4), t); } }); });
     for (let i = 0; i < 5; i++) { const pl = { x: 110 + i * 55 + 80 * turned * phase(u, 2.6, 3.4), y: 0, z: 800 + (i - 2) * 10, yaw: PI / 2, scale: 0.55 }; items.push({ d: depthOf(P, pl) - 1, draw: () => { const r = KUDAK.draw(b, P, pl, phase(u, 2.6, 3.4) > 0 ? poses.leap : idle('ready', t, i + 20, 0.3), t); if (r) spear(b, r.joints, P.f * 0.55 / max(60, r.depth)); } }); }
     paint(items);
     if (u > 0.4 && u < 1.8) { c.save(); c.globalAlpha = gate(u, 0.4, 0.7, 1.5, 1.8) * 0.6; for (let i = 0; i < 40; i++) { const x = (noise(i + 1300) - 0.5) * X * 2, y = (noise(i + 1301) - 0.5) * Y * 2; line(c, [[x, y], [x - 60, y]], rgba('#ffd8c0', 0.5), 1); } c.restore(); }
@@ -1297,8 +1648,10 @@
     for (const p of pieces || []) p.style.visibility = 'hidden';
     const key = vector(root.SentaiKeys.renderKey('zenkaiger', 'after'), -120, -106, 240, 545);
     const wide = X > 700, S = { X, Y, f: wide ? 660 : 720, wide }, kp = wide ? [-X + 150, -Y + 130] : [-X + 110, -Y + 120], kz = wide ? 0.4 : 0.42;
-    const list = [[0, a2Morph], [ACT2[0], a2Dive], [ACT2[1], a2Bridge], [ACT2[2], a2Tower], [ACT2[3], a2Forest], [ACT2[4], a2Members],
-      [ACT2[5], a2Giant], [ACT2[6], a2Pinball], [ACT2[7], a2Viaduct], [ACT2[8], a2Flight], [ACT2[9], a2Away]];
+    const list = [[0, graded(a2Morph, '#ffd8a0', 0.14, 0.3)], [ACT2[0], graded(a2Dive, '#c8a0ff', 0.14, 0.45)], [ACT2[1], graded(a2Bridge, '#ffc070', 0.18, 0.36)],
+      [ACT2[2], graded(a2Tower, '#ffd890', 0.14, 0.5)], [ACT2[3], graded(a2Forest, '#a8ff9a', 0.12, 0.45)], [ACT2[4], graded(a2Members, '#ff9a7a', 0.14, 0.4)],
+      [ACT2[5], graded(a2Giant, '#ff8a50', 0.2, 0.4)], [ACT2[6], graded(a2Pinball, '#b07aff', 0.16, 0.5)], [ACT2[7], graded(a2Viaduct, '#ff7a6a', 0.2, 0.45)],
+      [ACT2[8], graded(a2Flight, '#ffd8a0', 0.14, 0.3)], [ACT2[9], graded(a2Away, '#ff9a7a', 0.16, 0.4)]];
     const job = shoot(duration, safe('Act 2', (b, c, ts) => {
       const t = ts * 50000 / duration;
       shots(b, c, t, S, list);
@@ -1335,6 +1688,14 @@
     const F = part.faces && part.faces.front; if (!F || F.length < 4) return;
     const at = (u, v) => mix(mix(F[0], F[1], u), mix(F[3], F[2], u), v), u = part.unit || 1;
     const quad = (u0, u1, v0, v1, col) => { const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]; poly(c, q, fade(c, q[0][0], q[3][1], q[0][0], q[0][1], light(col, 0.35), col, deep(col, 0.45)), rgba(ink, 0.5), max(0.5, u * 0.6)); };
+    // panel seams, a rivet in each corner and a bright top edge on every plate
+    if (u > 0.3) {
+      line(c, [at(0.06, 0.5), at(0.94, 0.5)], rgba(ink, 0.22), max(0.5, u * 0.45));
+      if (part.name !== 'head' && part.name !== 'chest') line(c, [at(0.5, 0.08), at(0.5, 0.42)], rgba(ink, 0.18), max(0.5, u * 0.45));
+      c.beginPath(); for (const [a0, b0] of [[0.1, 0.1], [0.9, 0.1], [0.1, 0.88], [0.9, 0.88]]) { const p = at(a0, b0), r0 = max(0.6, u * 0.8); c.moveTo(p[0] + r0, p[1]); c.arc(p[0], p[1], r0, 0, tau); }
+      c.fillStyle = rgba('#4a4c58', 0.75); c.fill();
+      line(c, [at(0.03, 0.97), at(0.97, 0.97)], rgba(white, 0.5), max(0.5, u * 0.7));
+    }
     if (part.name === 'chest') {
       quad(0.14, 0.86, 0.38, 0.92, '#2a4ab8');
       const v = [at(0.12, 0.95), at(0.5, 0.48), at(0.88, 0.95)];
@@ -1458,9 +1819,11 @@
         for (const ay of [520, 840]) {
           const reach = lerp(300, 40, swing), end = [gx - sd * reach, ay, lerp(0, -260, swing)];
           solid(b, P, { x0: min(gx, end[0]) - 0, x1: max(gx, end[0]), z0: end[2] - 22, z1: end[2] + 22, y0: ay - 22, y1: ay + 22, seed: ay }, { pal: ['#141a20', '#e3b23c', '#fff0b0'], lit: 0 }, 900);
-          const q = P.proj(end); if (q) bloom(b, q[0], q[1], P.f * 26 / q[2], '#ffb070', 0.4);
+          const q = P.proj(end); if (q) { bloom(b, q[0], q[1], P.f * 26 / q[2], '#ffb070', 0.4); if (swing < 0.6) sparks(c, q[0], q[1], t, 24, 12, ay + sd * 7, P.f / q[2] * 0.7, '#ffc070', 1 - swing / 0.6, { spread: 2.8 }); }
         }
-        const bq = P.proj([gx, 1170, 0]); if (bq) { const k = 0.5 + 0.5 * sin(t * 1.4 + sd); add(c, () => glow(c, bq[0], bq[1], P.f * 70 / bq[2], '#ff7a3a', 0.35 + 0.25 * k)); }
+        const bq = P.proj([gx, 1170, 0]); if (bq) { const k = 0.5 + 0.5 * sin(t * 1.4 + sd); add(c, () => glow(c, bq[0], bq[1], P.f * 70 / bq[2], '#ff7a3a', 0.35 + 0.25 * k));
+          // the beacon on top turns once the launch sequence starts: a short soft beam sweeping round
+          if (o.roof > 0) { const an = t * 2.2 + sd, len = P.f * 520 / bq[2]; shafts(c, bq[0], bq[1], { angle: an, spread: 0.08, length: len, n: 1, width: P.f * 50 / bq[2], col: '#ff8a3a', a: 0.3 * min(1, o.roof * 3), t, seed: 60 + sd, motes: 0 }); } }
       } });
     }
     // crew on the catwalks, small and dark against the lit walls
@@ -1471,7 +1834,7 @@
     // cables hanging from the roof in long sags
     for (let i = 0; i < 6; i++) {
       const x0 = (i - 2.5) * 380, z0 = -800 + 300 * noise(i + 2200), pts = [];
-      for (let k = 0; k <= 16; k++) { const u2 = k / 16, q = P.proj([x0 + u2 * 260, H - 30 - sin(u2 * PI) * (260 + 120 * noise(i)), z0 + u2 * 400]); if (q) pts.push(q); }
+      for (let k = 0; k <= 16; k++) { const u2 = k / 16, sw = sin(u2 * PI) * 30 * sin(t * 0.7 + i), q = P.proj([x0 + u2 * 260 + sw, H - 30 - sin(u2 * PI) * (260 + 120 * noise(i)), z0 + u2 * 400]); if (q) pts.push(q); }
       items.push({ d: depthKey(P, [x0, H - 200, z0]), draw: () => { if (pts.length > 2) line(b, pts, '#0a0e12', 3); } });
     }
     paint(items);
@@ -1527,10 +1890,15 @@
       else if (t < ACT3[1]) {
         const u = t - ACT3[0];
         b.fillStyle = fade(b, -X, 0, X, 0, '#0a0e14', '#121a22', '#0a0e14'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
+        for (let i = 0; i < 8; i++) shadedGear(b, -X * 1.1 + i * X * 0.33 - u * 12, -Y * 0.35 + 90 * sin(i * 1.7), Y * (0.2 + 0.18 * noise(i + 2400)), 16, t * 0.05 * (i % 2 ? 1 : -1), ['#05070a', '#1a242e', '#3a4a5a'], { a: 0.5, spokes: 6, hub: '#3a4a5a' });
+        shafts(b, X * 0.2, -Y * 1.05, { angle: PI / 2 + 0.2, spread: 0.6, length: Y * 2.2, n: 5, width: 220, col: '#bff4ff', a: 0.1, t, seed: 21, motes: 40 });
+        b.fillStyle = fade(b, 0, Y * 0.55, 0, Y, '#1a232c', '#0c1218', '#05070a'); b.fillRect(-X * 1.8, Y * 0.55, X * 3.6, Y * 1.3);
+        line(b, [[-X * 1.8, Y * 0.55], [X * 1.8, Y * 0.55]], rgba('#5ff0d4', 0.25), 2);
         keyShow = 1; keyAt = [-X * 0.62, -Y * 0.12]; keyZ = min(0.9, Y / 560); keyRot = 0.25 * ease(phase(u, 0.2, 1));
         const spin = ramp(u, 0.8, 1.6) * 3, start = [keyAt[0] + 60, keyAt[1] + keyZ * 18];
         const spec = chain(start[0] + 120, start[1] + 140, -0.05, [90, 60, 80, 54, 90, 64, 84, 58, 100], 0.5, 77).map((g, i) => ({ ...g, col: i % 2 ? BRASS : CHROME }));
         drawTrain(b, spec, spin, null, { reveal: phase(u, 0.6, 3.4), glowA: 0.15 });
+        spec.forEach((g, i) => { if (i === 0) return; const at = 0.6 + 2.8 * i / spec.length, pv = spec[i - 1], mx = (g.x * pv.R + pv.x * g.R) / (g.R + pv.R), my = (g.y * pv.R + pv.y * g.R) / (g.R + pv.R); if (u > at && u < at + 1) sparks(c, mx, my, u, 30, 12, 2500 + i * 17, 0.8, '#ffd08a', 1 - phase(u, at + 0.3, at + 1), { spread: 3 }); });
         // the robot's feet at the right edge, lit as the last gear reaches them
         place(frame, X * 0.95, -Y * 0.25, min(1.6, Y / 300), 0, 1);
         rob = { at: q => [X * 0.95 + (q[0] - 200) * min(1.6, Y / 300), -Y * 0.25 + (q[1] - 223) * min(1.6, Y / 300)], z: min(1.6, Y / 300) };
@@ -1542,7 +1910,10 @@
         place(frame, 0, 0, 0.01, 0, 0);
         b.fillStyle = fade(b, 0, -Y, 0, Y, '#0a0c12', '#141a24', '#0a0c12'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
         const ry = -Y * 0.05;
+        shafts(b, 0, -Y * 1.05, { angle: PI / 2, spread: 0.9, length: Y * 1.6, n: 9, width: 200, col: '#fff0c8', a: 0.12, t, seed: 33, motes: 70 });
         b.fillStyle = fade(b, 0, ry + 120, 0, ry + 150, '#8a929a', '#4a5058', '#22262a'); b.fillRect(-X * 1.8, ry + 120, X * 3.6, 30);
+        const shx = lerp(-X * 1.4, X * 1.4, frac(u * 0.25)); b.fillStyle = fade(b, shx - 160, 0, shx + 160, 0, rgba(white, 0), rgba(white, 0.45), rgba(white, 0)); b.fillRect(shx - 160, ry + 121, 320, 10);
+        b.fillStyle = fade(b, 0, ry + 250, 0, Y, '#10141a', '#06080a'); b.fillRect(-X * 1.8, ry + 250, X * 3.6, Y);
         const drive = ramp(u, 0.4, 1.4) * 2;
         LOG.forEach((id, i) => {
           const x = -span / 2 + i * 92 - pan; if (abs(x) > X + 100) return;
@@ -1606,7 +1977,8 @@
         if (camY >= 2200) robJ = drawClimber();
         if (robJ) feetThrust(c, robJ.joints, P.f * 4.7 * 18 / max(200, robJ.depth), t, lightUp(u, 0, 0.6));
         // smoke rolling out from the pad, and cloud layers passing down past the camera
-        if (u < 4) for (let i = 0; i < 16; i++) { const q = P.proj([(noise(i + 1700) - 0.5) * 900 * (0.4 + u * 0.3), 40 + 120 * noise(i + 1701), (noise(i + 1702) - 0.5) * 900]); if (q) puffs(c, q[0], q[1], P.f * (140 + 80 * u) / q[2], 0.4, i, '#c8c0c8'); }
+        if (u < 4.5) for (let i = 0; i < 26; i++) { const an = noise(i + 1703) * tau, rr = (200 + 700 * noise(i + 1700)) * (0.3 + u * 0.35), q = P.proj([cos(an) * rr, 40 + 160 * noise(i + 1701) + u * 30, sin(an) * rr * 0.6]); if (q) { const sc2 = P.f / q[2], a2 = 0.5 * (1 - phase(u, 2.5, 4.5)); glow(c, q[0], q[1], (160 + 110 * u) * sc2, i % 3 ? '#d8d0d8' : '#ffd8b0', a2); glow(c, q[0] - 30 * sc2, q[1] - 30 * sc2, (90 + 60 * u) * sc2, white, a2 * 0.4); } }
+        if (u > 0.3 && u < 3) { const q = P.proj([0, 20, 0]); if (q) for (const sd of [-1, 1]) sparks(c, q[0] + sd * P.f * 300 / q[2], q[1], u, 40, 16, 2600 + sd, P.f / q[2] * 1.4, '#ffc070', 1 - phase(u, 1.5, 3), { dir: -PI / 2 + sd * 0.9, spread: 1.4 }); }
         const cl = phase(u, 4.2, 8);
         if (cl > 0) for (let i = 0; i < 9; i++) { const y = lerp(-Y * 1.5, Y * 1.6, frac(cl * 1.6 + noise(i + 1800))); cloud(c, (noise(i + 1801) - 0.5) * X * 2, y, 1.6 + noise(i + 1802), '#f4f0ff', '#8a90c0', white, 0.2); }
         b.restore(); c.restore();
@@ -1642,9 +2014,27 @@
         place(frame, 0, 0, 0.01, 0, 0);
         b.fillStyle = fade(b, 0, -Y, 0, Y, '#1a2a6a', '#e08a7a', '#ffe0b0'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
         add(b, () => { const pts = []; for (let i = 0; i <= 20; i++) pts.push([lerp(-X * 0.2, X * 0.5, i / 20), lerp(Y * 0.2, -Y * 1.1, i / 20) + 30 * sin(i * 0.6)]); ribbon(b, pts, 30, '#fff4e0', 0.5); });
-        for (let i = 0; i < 8; i++) { const bx = -X * 1.1 + i * X * 0.3, h = Y * (0.2 + 0.3 * noise(i + 50)); b.fillStyle = fade(b, 0, Y * 0.6 - h, 0, Y * 0.6, '#5a4a6a', '#2a2234'); b.fillRect(bx, Y * 0.6 - h, X * 0.24, h); }
-        b.fillStyle = fade(b, 0, Y * 0.6, 0, Y, '#3a3040', '#1a141e'); b.fillRect(-X * 1.8, Y * 0.6, X * 3.6, Y);
+        // the town at dusk below the trail: a far band in haze, then nearer blocks and gear towers, windows coming on
+        for (const [L, n, top, col, wcol] of [[0, 18, 0.38, '#7a5a7a', 0.35], [1, 10, 0.58, '#4a3a56', 0.7]]) {
+          const blds = []; b.beginPath();
+          for (let i = 0; i < n; i++) { const bw = X * (L ? 0.2 : 0.12), bx = -X * 1.3 + i * X * (L ? 0.28 : 0.15) + 30 * noise(i + L * 50), h = Y * (L ? 0.15 + 0.25 * noise(i + 50) : 0.1 + 0.2 * noise(i + 60)); blds.push([bx, h, bw]); b.rect(bx, Y * top - h, bw, h + Y); }
+          b.fillStyle = col; b.fill();
+          b.beginPath(); for (const [bx, h, bw] of blds) for (let r = 0; r < floor(h / 20); r++) for (let k = 0; k < floor(bw / 16); k++) if (noise(bx * 0.02 + r * 5 + k * 3 + L) > 0.5) b.rect(bx + 5 + k * 16, Y * top - h + 8 + r * 20, L ? 8 : 5, L ? 10 : 6);
+          b.fillStyle = rgba('#ffd890', lightUp(u, 0.2 + L * 0.4, 1.6 + L * 0.4) * wcol); b.fill();
+          if (L) for (const [bx, h, bw] of blds.filter((_, i) => i % 3 === 1)) { b.fillStyle = '#3a2e48'; b.fillRect(bx + bw * 0.25, Y * top - h - Y * 0.18, bw * 0.5, Y * 0.18); shadedGear(b, bx + bw * 0.5, Y * top - h - Y * 0.18 - 14, 22, 10, t * 0.4, ['#2a2040', '#7a6a9a', '#c8b8e8'], { spokes: 0 }); }
+        }
+        // the cafe's own roof: its floor, a low wall at the edge with a rail, a water tank, air-con boxes and an aerial
+        b.fillStyle = fade(b, 0, Y * 0.6, 0, Y, '#4a3a48', '#2a2030', '#120e16'); b.fillRect(-X * 1.8, Y * 0.6, X * 3.6, Y);
+        b.fillStyle = fade(b, 0, Y * 0.56, 0, Y * 0.62, '#8a6a78', '#4a3a48'); b.fillRect(-X * 1.8, Y * 0.56, X * 3.6, Y * 0.06);
+        b.fillStyle = rgba('#ffd0b0', 0.6); b.fillRect(-X * 1.8, Y * 0.56, X * 3.6, 2);
+        line(b, [[-X * 1.8, Y * 0.5], [X * 1.8, Y * 0.5]], '#2a2030', 3); for (let x = -X * 1.4; x < X * 1.4; x += 70) line(b, [[x, Y * 0.5], [x, Y * 0.56]], '#2a2030', 2);
+        b.fillStyle = '#2a2232'; b.fillRect(-X * 0.95, Y * 0.36, 120, 110); b.fillStyle = rgba('#8a7a98', 0.6); b.fillRect(-X * 0.95, Y * 0.36, 120, 6); for (const lx of [10, 100]) b.fillRect(-X * 0.95 + lx, Y * 0.46, 10, 40);
+        for (const ax of [X * 0.72, X * 0.86]) { b.fillStyle = '#2e2636'; b.fillRect(ax, Y * 0.5, 90, 56); disc(b, ax + 45, Y * 0.5 + 28, 20, '#1e1826'); line(b, [[ax + 45 + 18 * cos(t * 8), Y * 0.5 + 28 + 18 * sin(t * 8)], [ax + 45 - 18 * cos(t * 8), Y * 0.5 + 28 - 18 * sin(t * 8)]], '#4a3e58', 4); }
+        line(b, [[X * 0.6, Y * 0.56], [X * 0.6, Y * 0.05]], '#2a2030', 4); for (const ay of [0.12, 0.2, 0.28]) line(b, [[X * 0.6 - 40, Y * ay], [X * 0.6 + 40, Y * ay]], '#2a2030', 3);
+        add(b, () => glow(b, X * 0.6, Y * 0.05, 14, '#ff5a4a', 0.5 + 0.3 * sin(t * 1.5)));
+        for (let i = 0; i < 6; i++) { const bx = -X + frac(noise(i + 2700) + u * 0.06) * X * 2, by = -Y * (0.2 + 0.3 * noise(i + 2701)), w = 9, fl = sin(t * 7 + i) * 5; line(b, [[bx - w, by - fl], [bx, by], [bx + w, by - fl]], rgba('#2a2040', 0.8), 2); }
         const P = flat(1400, Y * 0.66);
+        TEAM.forEach((T, i) => rim(b, (i - 2) * X * 0.26, Y * 0.36, 220, light(T.g, 0.3), 0.3));
         SUITS.forEach((fg, i) => { const sal = ease(phase(u, 0.4 + i * 0.12, 1 + i * 0.12)); fg.draw(c, P, { x: (i - 2) * X * 0.26, y: 0, z: 0, yaw: PI * 0.95, scale: 1.7 }, rig.blend({ ...poses.stand, head: [-0.5, 0, 0] }, { ...poses.stand, head: [-0.5, 0, 0], armR: [2.2, 0, -0.9], foreR: [2.2, 0, 0] }, sal), t); });
         const said = lightUp(u, 1.4, 2.2);
         if (said > 0) { const word = 'ZENKAI!'; c.save(); c.globalAlpha = said; for (let i = 0; i < word.length; i++) label(c, (i - 3) * 74, -Y * 0.52, word[i], 96, i < 5 ? (i === 0 ? '#ffffff' : WHEEL[i]) : '#ffffff'); c.restore(); }
@@ -1654,8 +2044,21 @@
         const u = t - ACT3[7];
         place(frame, 0, 0, 0.01, 0, 0);
         b.fillStyle = fade(b, 0, -Y, 0, Y, '#4a2a1a', '#8a5232', '#2a160c'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
+        for (let x = -X * 1.2; x < X * 1.2; x += 60) { b.fillStyle = rgba('#ffe8c8', 0.05); b.fillRect(x, -Y * 1.2, 30, Y * 2.4); }
+        const wx = X * 0.78;
+        b.fillStyle = fade(b, wx, -Y * 0.95, wx, -Y * 0.45, '#3a3a7a', '#c87a6a', '#ffb070'); b.fillRect(wx - 130, -Y * 0.95, 260, Y * 0.5);
+        line(b, [[wx, -Y * 0.95], [wx, -Y * 0.45]], '#4a2a1a', 9); line(b, [[wx - 130, -Y * 0.7], [wx + 130, -Y * 0.7]], '#4a2a1a', 9);
+        shafts(c, wx, -Y * 0.7, { angle: PI * 0.72, spread: 0.45, length: X * 1.6, n: 6, width: 220, col: '#ffc890', a: 0.22, t, seed: 14, motes: 50 });
+        b.save(); b.globalAlpha *= 0.7;
+        for (let row = 0; row < 3; row++) { const sy = -Y * 0.72 + row * 150; b.fillStyle = fade(b, 0, sy, 0, sy + 14, '#c8884a', '#8a5226', '#4a2a14'); b.fillRect(-X * 1.2, sy, X * 1.55, 14); for (let i = 0; i < 12; i++) jar(b, -X * 1.12 + i * X * 0.125, sy, 50, 80 + 14 * noise(i + row * 11), WHEEL[(i + row) % 5], i * 13 + row * 7 + 500, t); }
+        b.restore();
+        full(b, X, Y, rgba('#4a2a1a', 0.35));
+        b.fillStyle = fade(b, 0, -Y * 0.3 + 46, 0, -Y * 0.3 + 60, '#c8884a', '#8a5226', '#4a2a14'); b.fillRect(X * 0.45, -Y * 0.3 + 46, X * 0.35, 14);
+        for (const lx of [-X * 0.55, X * 0.15]) { line(b, [[lx, -Y * 1.2], [lx, -Y * 0.84]], '#2a1810', 2); poly(b, [[lx - 36, -Y * 0.78], [lx + 36, -Y * 0.78], [lx + 16, -Y * 0.86], [lx - 16, -Y * 0.86]], fade(b, lx, -Y * 0.86, lx, -Y * 0.78, '#ffe3a0', '#c8963a', '#5a3a10')); add(c, () => glow(c, lx, -Y * 0.74, 200, '#ffd28a', 0.4)); }
         add(b, () => glow(b, X * 0.4, -Y * 0.5, 600, '#ffb070', 0.4));
         const cy = Y * 0.42;
+        b.fillStyle = '#f4ece0'; b.beginPath(); b.ellipse(X * 0.55, cy - 4, 34, 8, 0, 0, tau); b.fill(); b.fillRect(X * 0.55 - 24, cy - 44, 48, 40); b.beginPath(); b.arc(X * 0.55 + 28, cy - 26, 12, -PI / 2, PI / 2); b.lineWidth = 5; b.strokeStyle = '#f4ece0'; b.stroke();
+        steam(c, X * 0.55, cy - 48, t, 0.5, 4, 77, '#fff4ea', 0.4, 0.1);
         b.fillStyle = fade(b, 0, cy, 0, Y, '#c88a5a', '#7a4422', '#3a1e0e'); b.fillRect(-X * 1.8, cy, X * 3.6, Y);
         // the jar, its 42 sweets in the five colours and gold
         const jw = 300, jh = 380, jx = -X * 0.1;
@@ -1699,13 +2102,26 @@
         for (let i = 0; i < 120; i++) disc(b, (noise(i + 2000) - 0.5) * X * 2.4, -Y + noise(i + 2001) * Y * 0.9, 0.5 + noise(i + 2002), rgba(white, 0.5 * noise(i + 2003)));
         fireworks(c, X, Y, t, ACT3[9] - 1, 64, 1 - rise(t, 61.5, 64));
         // skyline with machine towers, then the ground and pad
-        for (let i = 0; i < 34; i++) { const bx = -X * 1.2 + i * X * 0.075, hh = Y * (0.08 + 0.14 * noise(i + 2100)) + (noise(i + 2101) > 0.82 ? Y * 0.22 : 0); b.fillStyle = fade(b, 0, Y * 0.5 - hh, 0, Y * 0.5, '#3b2f5e', '#6a4a72'); b.fillRect(bx, Y * 0.5 - hh, X * 0.06, hh); if (hh > Y * 0.25) shadedGear(b, bx + X * 0.03, Y * 0.5 - hh - 10, 16, 10, t * 0.3, ['#2a2040', '#4d3f70', '#8a7ab0'], { spokes: 0 }); }
+        // two searchlights from the town, crossing slowly over the pad (they build in, then keep their slow sweep)
+        for (const sd of [-1, 1]) shafts(b, sd * X * 0.62, Y * 0.5, { angle: -PI / 2 + sd * (0.3 + 0.18 * sin(t * 0.32 + sd)), spread: 0.05, length: Y * 1.7, n: 2, width: X * 0.09, col: sd < 0 ? '#bfe0ff' : '#ffe0b0', a: 0.22 * rise(u, 0.6, 2.6), t, seed: 70 + sd, motes: 0 });
+        const sky2 = [];
+        for (let i = 0; i < 34; i++) { const bx = -X * 1.2 + i * X * 0.075, hh = Y * (0.08 + 0.14 * noise(i + 2100)) + (noise(i + 2101) > 0.82 ? Y * 0.22 : 0); sky2.push([bx, hh]); b.fillStyle = fade(b, 0, Y * 0.5 - hh, 0, Y * 0.5, '#3b2f5e', '#6a4a72'); b.fillRect(bx, Y * 0.5 - hh, X * 0.06, hh); b.fillStyle = rgba('#c8a0c8', 0.5); b.fillRect(bx, Y * 0.5 - hh, X * 0.06, 2); if (hh > Y * 0.25) shadedGear(b, bx + X * 0.03, Y * 0.5 - hh - 10, 16, 10, t * 0.3, ['#2a2040', '#4d3f70', '#8a7ab0'], { spokes: 0 }); }
+        b.beginPath(); for (const [bx, hh] of sky2) for (let r = 0; r < floor(hh / 14); r++) for (let k = 0; k < 3; k++) if (noise(bx * 0.03 + r * 5 + k * 7) > 0.5) b.rect(bx + 4 + k * X * 0.018, Y * 0.5 - hh + 6 + r * 14, X * 0.009, 6);
+        b.fillStyle = rgba('#ffd890', 0.7); b.fill();
         b.fillStyle = fade(b, 0, Y * 0.5, 0, Y, '#3a3350', '#252036', '#110e1a'); b.fillRect(-X * 1.8, Y * 0.5, X * 3.6, Y);
+        // the pad's markings: spokes out from the centre and a dashed hazard ring
+        b.save(); b.translate(0, Y * 0.78); b.scale(1, 0.15);
+        for (let i = 0; i < 16; i++) { const an = i * tau / 16; line(b, [[cos(an) * 420 * min(1.2, Y / 360), sin(an) * 420 * min(1.2, Y / 360)], [cos(an) * 620 * min(1.2, Y / 360), sin(an) * 620 * min(1.2, Y / 360)]], rgba(i % 2 ? '#e3b23c' : '#4fe0c8', 0.35), 4 / 0.15); }
+        b.restore();
+        for (const sd of [-1, 1]) steam(b, sd * 520 * min(1.2, Y / 360), Y * 0.8, t, 1.1, 4, 80 + sd, '#d8d0e0', 0.25, sd * 0.2);
         const down = ease(phase(u, 0, 2.2)), z = min(1.2, Y / 360), gy = 0, ry = Y * 0.78 - (548 - 223) * z;
         const pad = [0, Y * 0.78];
         pool(b, pad[0], pad[1], 520 * z, 70 * z, '#4fe0c8', 0.35 + 0.3 * glowLim(down >= 1 ? 1 : 0, t));
         c.save(); c.translate(pad[0], pad[1]); c.scale(1, 0.15); ring(c, 0, 0, 380 * z, rgba('#4fe0c8', 0.6), 6 / 0.15); ring(c, 0, 0, 300 * z, rgba('#ffd27a', 0.45), 4 / 0.15); c.restore();
         void gy;
+        // a ring gear rises behind the robot once it has landed, turning slowly, and stays
+        const halo = ease(phase(u, 3.0, 5.0));
+        if (halo > 0) { const hr = 300 * z, hy = ry - 40 * z + 40 * (1 - halo); add(b, () => glow(b, 0, hy, hr * 1.3, GOLD, 0.14 * halo)); b.save(); b.beginPath(); b.arc(0, hy, hr * 1.07, 0, tau); gearPath(b, 0, hy, hr, 40, t * 0.08, 0.05); b.fillStyle = fade(b, 0, hy - hr, 0, hy + hr, rgba(goldH, 0.55 * halo), rgba(GOLD, 0.4 * halo), rgba(goldD, 0.3 * halo)); b.fill('evenodd'); b.restore(); b.beginPath(); b.arc(0, hy, hr * 1.07, 0, tau); b.lineWidth = 2; b.strokeStyle = rgba(goldH, 0.6 * halo); b.stroke(); }
         // the full body comes down, lands on one knee, rises into the hero pose and holds it under the fireworks
         const sc = z * 430 / 185, swap = rise(t, 62.4, 63.0), bodyPose = track([[0, FLY, 1.6], [2.2, poses.kneel, 0.7], [3.4, HERO, 1.9], [5.6, poses.stand]], u);
         if (swap < 1) {
@@ -1724,9 +2140,22 @@
         const stomp = phase(u, 2.2, 3.5); if (stomp > 0 && stomp < 1) { c.save(); c.translate(pad[0], pad[1]); c.scale(1, 0.2); ring(c, 0, 0, (200 + 600 * stomp) * z, rgba('#ffe0b0', 0.6 * (1 - stomp)), 8 / 0.2); c.restore(); puffs(c, -260 * z, pad[1], 200 * z * stomp, stomp, 3, '#c8b8c8'); puffs(c, 260 * z, pad[1], 200 * z * stomp, stomp, 5, '#c8b8c8'); }
         // the robot's lights settle, breathing slowly
         if (swap > 0 && rob) for (const q of partPositions(frame).slice(-1)) { const p = rob.at(q); bloom(c, p[0], p[1], 18 * fz, '#4fe07a', 0.5 * swap * breathe(t, 4, 0.3)); }
+        // the crowd along the bottom edge, heads and raised arms, cheering once it lands
+        const cheer = rise(u, 2.4, 3.4);
+        c.beginPath();
+        for (let i = 0; i < 46; i++) { const hx = -X * 1.15 + i * X * 0.05 + 10 * noise(i + 2900), hop = cheer * abs(sin(t * 4 + i * 1.3)) * 10, hy = Y * (0.9 + 0.05 * noise(i + 2901)) - hop, hr = 17 + 6 * noise(i + 2902);
+          c.moveTo(hx + hr, hy); c.arc(hx, hy, hr, 0, tau); c.moveTo(hx - hr * 2, Y * 1.2); c.quadraticCurveTo(hx - hr * 2, hy + hr * 1.2, hx, hy + hr * 1.1); c.quadraticCurveTo(hx + hr * 2, hy + hr * 1.2, hx + hr * 2, Y * 1.2); c.closePath();
+          if (cheer > 0.2 && noise(i + 2903) > 0.5) { const sw = sin(t * 3 + i) * 0.3, ax = hx + (noise(i + 2904) > 0.5 ? 1 : -1) * hr * 1.4; c.moveTo(ax - 4, hy + hr); c.lineTo(ax + 30 * sw - 4, hy - hr * 2.4 * cheer); c.lineTo(ax + 30 * sw + 4, hy - hr * 2.4 * cheer); c.lineTo(ax + 4, hy + hr); c.closePath(); } }
+        c.fillStyle = '#0c0a12'; c.fill();
         keyShow = rise(t, 58.6, 59.6) * (1 - rise(t, 62.5, 64)); keyAt = wide ? [-X + 180, -Y + 150] : [-X + 120, -Y + 130]; keyZ = 0.42;
         b.globalAlpha = c.globalAlpha = 1 - rise(t, 63.1, 64);
       }
+      // each part of the act keeps its own light: teal bay, gold rack, cool parts, amber countdown, night launch, violet
+      // worlds, sunset roof, warm cafe, gold card, dusk landing
+      const G3 = [['#5ff0d4', 0.1, 0.5], ['#e9b949', 0.1, 0.5], ['#ffe0a0', 0.1, 0.5], ['#bff4ff', 0.1, 0.5], ['#ffb070', 0.12, 0.45], ['#8a9aff', 0.14, 0.4],
+        ['#c8a0ff', 0.14, 0.45], ['#ff9a7a', 0.16, 0.4], ['#ff9a50', 0.2, 0.45], ['#e9b949', 0.1, 0.45], ['#ff8a6a', 0.16, 0.4]];
+      const gi = ACT3.filter(v => t >= v).length, g3 = G3[gi];
+      grade(b, X, Y, g3[0], g3[1], g3[2]);
       // the key, where a shot shows it: the ZENKAI gauge full once the robot has launched
       place(key, keyAt[0], keyAt[1], keyZ, keyRot, keyShow);
       if (keyShow > 0) { gauge(c, keyAt, keyZ, t < ACT3[4] ? 4 : 4 + rise(t, ACT3[4], ACT3[4] + 2), t, keyShow); keyLight(c, keyAt, keyZ, t, [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], keyShow); }
