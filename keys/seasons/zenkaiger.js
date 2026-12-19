@@ -57,6 +57,276 @@
 
   // Every act's draw runs inside this: a frame that throws is skipped (and reported once) instead of stopping the act.
   // The extra restores only unwind the broken frame's saves: the canvas's pixel scale sits under the first save.
+  const { pose: push, box: rect, path: silhouette, polar } = K;
+  const series = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const enamel = (c,y,h,col) => fade(c,0,y,0,y+h,light(col,0.65),col,deep(col,0.48));
+  const brass = (c,y,h) => fade(c,0,y,0,y+h,'#aa5316','#fff5bb','#edb749','#93471b','#ffcf6a');
+  function glint(c,x,y,r,a=1,col=goldH){
+    if(a<=0||r<=0)return;
+    push(c,x,y,r);c.globalAlpha*=a;
+    glow(c,0,0,1.9,col,0.55);
+    silhouette(c,'M0 -1Q.04 -.04 1.65 0Q.04 .04 0 1Q-.04 .04 -1.65 0Q-.04 -.04 0 -1',col);
+    c.restore();
+  }
+  function title(c,x,y,words,size,a=1){
+    if(a<=0)return;
+    c.save();c.globalAlpha*=a;c.translate(x,y);
+    c.font='italic 1000 '+size+'px sans-serif';c.textAlign='center';c.textBaseline='middle';
+    c.lineJoin='round';c.lineWidth=size*0.16;c.strokeStyle=night;
+    c.strokeText(words,0,3);c.fillStyle=brass(c,-0.55*size,1.1*size);c.fillText(words,0,0);
+    c.restore();
+  }
+  // Small inset lamps and fasteners on the fixed parts around the moving wheels.
+  function rimLights(c,x,y,r,t,a=1){
+    c.save();c.globalAlpha*=a;
+    for(let i=0;i<60;i++){
+      const ang=i*tau/60,p=polar(x,y,ang,r),col=WHEEL[floor(i/12)];
+      line(c,[p,polar(x,y,ang,r+(i%3?7:16))],rgba(col,0.78),4);
+      if(i%3===0)glow(c,...p,23,col,0.26+0.18*cos(t*1.3-ang));
+    }
+    c.restore();
+  }
+  function fittings(c,x,y,w,h,col){
+    const edge=9;
+    const outline=[[x+edge,y],[x+w-edge,y],[x+w,y+edge],[x+w,y+h-edge],
+      [x+w-edge,y+h],[x+edge,y+h],[x,y+h-edge],[x,y+edge]];
+    poly(c,outline,enamel(c,y,h,col),night,4);
+    line(c,outline.slice(0,3),rgba(white,0.61),2);
+    for(const dx of [12,w-12])for(const dy of [12,h-12]){
+      disc(c,x+dx,y+dy,4,night);disc(c,x+dx-1,y+dy-1,2.5,'#b7c5cd');
+    }
+  }
+  function sweets(c,X,cy,t){
+    const w=min(X*0.76,391);
+    for(const d of [-1,1]){
+      for(let j=0;j<5;j++){
+        const px=d*(w*0.54+42+j*59), y=cy+61+7*cos(j+t);
+        disc(c,px,y,23,'#3d1621');disc(c,px,y,20,enamel(c,y-22,43,WHEEL[j]));
+        ring(c,px,y,16,'#fff1be98',2);disc(c,px-6,y-9,4,white);
+      }
+    }
+    push(c,0,cy+65,w/340);
+    silhouette(c,'M-185 0L-155 -42H155L185 0L155 42H-155Z',enamel(c,-42,84,'#b62448'),goldH,4);
+    title(c,0,0,'COLORFUL',42);
+    c.restore();
+  }
+  // The tower is a shaft of concentric open races. A moving vanishing point
+  // and a gap between the near and far rims reveal the thickness of each ring.
+  function shaft(c,X,Y,t,u){
+    const exit=rise(u,3.9,5.5);
+    const centre=[146*sin(u*1.4)*(1-exit),89*cos(u*1.7)*(1-exit)];
+    full(c,X,Y,fade(c,0,-Y,0,Y,'#02061c','#102540','#281329'));
+    glow(c,...centre,231+276*exit,'#ffcd77',0.88);
+    for(let i=0;i<20;i++){
+      const a=i*tau/20;
+      line(c,[polar(...centre,a,62),polar(0,0,a,hypot(X,Y)*1.5)],i%4?'#61718b':'#ffac55',i%4?2:8);
+    }
+    const move=u*2.46+u*u*0.34;
+    for(let j=15;j>=0;j--){
+      const depth=j+1-frac(move);
+      const id=j+floor(move),r=1130/(depth+0.36),dir=id%2?1:-1;
+      if(r>hypot(X,Y)*1.6)continue;
+      const x=centre[0]*(1-r/1230),y=centre[1]*(1-r/1230),a=t*dir*0.43+id;
+      c.save();c.globalAlpha*=min(1,(16-depth)*0.46);
+      const color=id%3?'#536383':'#a75921';
+      // The inner path must be a separate subpath or its closing chord fills the opening.
+      for(const layer of [1,0]){
+        const R=r*(1-layer*0.082);
+        c.beginPath();c.arc(x,y,R*1.22,0,tau);c.closePath();
+        gearPath(c,x,y,R,32,a,0.105);
+        c.fillStyle=layer?deep(color,0.63):fade(c,x-R,y-R,x+R,y+R,night,color,light(color,0.66),color,night);
+        c.fill('evenodd');
+      }
+      ring(c,x,y,r*1.07,goldH,max(0.6,r*0.004));
+      for(let k=0;k<12;k++){
+        const p=polar(x,y,a+k*tau/12,r*1.126);
+        disc(c,...p,r*0.034,ink);disc(c,...p,r*0.021,k%3?'#7ce8ff':goldH);
+      }
+      c.restore();
+    }
+    TEAM.forEach((T,i)=>{
+      const arm=v=>polar(...centre,v*1.64+i*tau/5,239+59*sin(v*2+i)-132*exit);
+      ribbon(c,series(24,k=>arm(u-0.52+k*0.022)),14,T.g,0.65);
+      shadedGear(c,...arm(u),42+13*cos(u*2+i),13,t*2,T.g,{spokes:5,glowA:0.34});
+    });
+  }
+  // A line of brass roots and illuminated panels below the chrome canopy.
+  function roots(b,P,T,t){
+    const origin=P.proj([T.x,0,T.z]);
+    if(!origin||origin[2]<90)return;
+    const k=P.f/origin[2];
+    push(b,origin[0],origin[1],k);
+    b.scale(1,0.38);disc(b,0,0,96,'#19192c');
+    shadedGear(b,0,0,82,17,T.x,BRASS,{spokes:6});
+    for(let i=0;i<7;i++){
+      const a=i*tau/7;
+      const pts=series(13,j=>polar(0,0,a+0.28*sin(j*0.46),66+7*j));
+      line(b,pts,night,14);line(b,pts,'#a37244',9);
+      line(b,pts.slice(3,8),goldH,2);
+    }
+    b.restore();
+    for(let i=0;i<8;i++){
+      const p=P.proj([T.x,T.h*(i+0.55)/9,T.z]);
+      if(!p)continue;
+      rect(b,p[0]-5*k,p[1],10*k,18*k,rgba('#77fbd3',0.49+0.36*sin(i+t*1.3)));
+    }
+  }
+  // The 41 contacts run in watch order. The centre socket and the active
+  // gear share a coordinate so the scan stays in step even on a narrow screen.
+  function rack(b,c,X,Y,t,u){
+    const play=phase(u,0.47,5.5)*40, n=min(40,round(play)),y=-45;
+    full(b,X,Y,fade(b,0,-Y,0,Y,'#05091a','#172d45','#0b0d16'));
+    shafts(b,0,-Y,{angle:PI/2,spread:1.42,length:Y*2.2,width:219,a:0.18,t});
+    for(let i=0;i<13;i++)shadedGear(b,(i-6)*173,-311+65*cos(i),148,20,t*(i%2?0.1:-0.1),CHROME,{a:0.13});
+    fittings(b,-X-38,y+143,2*X+76,166,'#263954');
+    for(let j=0;j<41;j++){
+      const x=(j-play)*136;
+      if(abs(x)>X+158)continue;
+      const lit=rise(play,j-0.61,j+0.04),color=ERA_LIGHT[eraOf(j)];
+      fittings(b,x-62,y-156,124,296,lit?'#485670':'#22293a');
+      rect(b,x-49,y-133,98,250,fade(b,0,y-133,0,y+117,'#040819','#182237','#03061a'));
+      rect(b,x-31,y-149,62,6,lit?color:ink);
+      shadedGear(b,x,y+220,70,16,(j%2?-1:1)*play*0.57+(j%2?PI/16:0),lit?BRASS:CHROME,{spokes:6});
+      keySprite(c,x,y,211+23*lit,LOG[j],0.3*sin(j-play),0.35+0.65*lit,0.32*lit,1-lit);
+      if(lit)glow(c,x,y+121,49,color,0.55);
+    }
+    const light=ERA_LIGHT[eraOf(n)];
+    for(const d of [-1,1]){
+      line(c,[[d*38,y-173],[d*73,y-173],[d*73,y+148],[d*38,y+148]],light,5);
+      for(let i=0;i<4;i++)rect(c,d*107-12,-268-6*i,24,3,light);
+    }
+    title(c,0,-315,['SHOWA','HEISEI','REIWA'][eraOf(n)],58);
+    title(c,0,342,String(n+1).padStart(2,'0')+' / 41',61);
+    for(let j=0;j<41;j++)rect(c,(j-20)*18-7,394,14,10,j<=n?ERA_LIGHT[eraOf(j)]:'#30465b');
+  }
+  function ignition(b,c,X,Y,t,rob,progress,groups){
+    const n=round(progress);
+    const y=rob.at([200,252])[1];
+    rimLights(b,0,y,363,t,0.56);
+    for(const d of [-1,1]){
+      const x=d*min(X*0.83,512);
+      fittings(b,x-34,-329,68,682,'#2e455d');
+      for(let j=0;j<21;j++){
+        const id=2*j+(d<0?1:2);
+        if(id>41)continue;
+        const color=id<=n?ERA_LIGHT[eraOf(id-1)]:'#192332';
+        rect(b,x-18,305-j*30,36,18,enamel(b,305-j*30,18,color));
+      }
+    }
+    for(let i=0;i<groups.length;i++)groups[i].setAttribute('opacity',0.2+0.8*rise(progress-i,-0.3,1));
+    const name=n ? groups[n-1]?.getAttribute('data-part')||'' : 'SYSTEM CHECK';
+    title(c,0,-min(405,Y*0.81),String(n).padStart(2,'0')+'   '+name.toUpperCase(),36);
+  }
+  // The launch shaft slips down past the lens. Beams on the near side
+  // break away first to leave an unobstructed sightline to the robot.
+  function elevator(c,P,h,u){
+    const exit=rise(u,1.3,4.1);
+    if(exit>=1)return;
+    c.save();c.globalAlpha*=1-exit;
+    for(const d of [-1,1]){
+      const x=d*793;
+      for(let j=-1;j<10;j++){
+        const y=j*356;
+        const q=(dX,dY,z)=>[x+d*dX,y+dY,z];
+        face(c,P,[q(-72,0,474),q(86,0,474),q(86,356,474),q(-72,356,474)],'#15253b','#69859d',4);
+        for(const z of [467,-106]){
+          seg(c,P,q(-69,0,z),q(-69,356,z),'#5b738e',19);
+          seg(c,P,q(-70,0,z),q(-70,323,z),'#96e8ff',3);
+          seg(c,P,q(-55,0,z),q(44,339,z),'#394b68',17);
+        }
+        seg(c,P,q(-79,10,460),q(-79,10,-110),'#de8d49',14);
+        const p=P.proj(q(-73,32,453));
+        if(p&&p[2]>80)glow(c,p[0],p[1],87,'#3dceff',0.73);
+      }
+    }
+    for(let j=0;j<6;j++){
+      const y=206+j*455;
+      const col=y<h+550?'#64ffba':'#ffae4c';
+      seg(c,P,[-721,y,663],[721,y,663],'#15223d',44);
+      for(let i=-4;i<=4;i++)seg(c,P,[i*159-66,y,660],[i*159+66,y,660],col,6);
+    }
+    c.restore();
+  }
+  function booster(c,J,t,k){
+    if(!J||!k)return;
+    for(const name of ['footL','footR']){
+      const pt=J[name];if(!pt)continue;
+      const [x,y]=pt;
+      const len=309*k;
+      const pts=series(28,i=>[x+sin(t*7+i*0.29)*i*0.51,y+i*len/27]);
+      ribbon(c,pts,34*k,'#31bbff',0.51);
+      ribbon(c,pts,12*k,'#e5ffff',0.89);
+      for(let j=0;j<5;j++){
+        const u=frac(t*1.27+j/5);
+        push(c,x,y+len*u,1);c.scale(1,0.24);
+        ring(c,0,0,(17+59*u)*k,rgba('#88f6ff',0.51*(1-u)),4);
+        c.restore();
+      }
+    }
+  }
+  function cloudBreak(c,X,Y,t,u){
+    const a=gate(u,3.5,4.7,6.9,8);
+    if(!a)return;
+    for(const d of [-1,1]){
+      for(let i=0;i<15;i++){
+        const q=frac(noise(i+d*40)+u*(0.28+noise(i+9)*0.18));
+        const x=d*(X*(0.64+noise(i)*0.5)+114*q);
+        const y=Y*(q*3-1.5);
+        const r=131+116*noise(i+13)+57*q;
+        c.save();c.globalAlpha*=a*sin(PI*q);
+        const fog=c.createRadialGradient(x,y,1,x,y,r);
+        fog.addColorStop(0,'#a3bcf39a');fog.addColorStop(0.6,'#9786d958');fog.addColorStop(1,'#8c9cff00');
+        disc(c,x,y,r,fog);c.restore();
+      }
+    }
+    for(let i=0;i<71;i++){
+      const v=frac(t*0.57+noise(i)),x=(noise(i+82)-0.5)*2*X;
+      if(abs(x)<189)continue;
+      const y=Y*(2.5*v-1.2);
+      line(c,[[x,y],[x+5,y+32+v*140]],rgba(i%2?'#98ceff':white,0.36*a*sin(PI*v)),1.7);
+    }
+  }
+  function panels(c,X,Y,t){
+    const cols=Y>X?7:14,rows=42/cols;
+    const step=min(X*1.8/cols,Y*1.32/(rows*1.87),147);
+    const height=step*1.87,base=-0.06*Y;
+    full(c,X,Y,fade(c,0,-Y,0,Y,'#080d23','#193452','#100e21'));
+    shafts(c,-X*0.77,-Y,{t,angle:0.88,length:Y*3,a:0.31,width:310});
+    for(const d of [-1,1]){
+      shadedGear(c,d*X,Y*0.73,287,36,t*0.11*d,BRASS,{a:0.21,spokes:10});
+    }
+    const ids=[...LOG,'zenkaiger'];
+    for(let i=0;i<42;i++){
+      const row=floor(i/cols), x=(i%cols-(cols-1)/2)*step;
+      const y=base+(row-(rows-1)/2)*height;
+      const on=rise(t,0.06+i*0.043,0.58+i*0.043);
+      const w=step*0.94,h=height*0.96;
+      fittings(c,x-w/2,y-h/2,w,h,i===41?'#cc8924':'#3e5470');
+      rect(c,x-w*0.43,y-h*0.44,w*0.86,h*0.88,fade(c,0,y-h/2,0,y+h/2,night,'#102237',ink));
+      keySprite(c,x,y,h*0.83,ids[i],(1-on)*PI/2,on,on*0.4);
+      const lamp=i===41?goldH:ERA_LIGHT[eraOf(i)];
+      rect(c,x-w*0.26,y+h*0.424,w*0.52,4,on>0.65?lamp:night);
+      if(i===41)glint(c,x+w*0.21,y-h*0.29,w*0.38,on);
+    }
+    const cap=rise(t,1.86,2.59);
+    title(c,0,-Y*0.84,'41 PARTS   ·   42 KEYS',min(X*0.073,46),cap);
+    title(c,0,Y*0.81,'LOG COMPLETE',min(X*0.103,72),cap);
+    glint(c,lerp(-303,303,rise(t,2.5,4.4)),Y*0.81+22,46,cap);
+  }
+  // Brush lines and staking pins follow the moving wing, including the bank.
+  function feathers(c,root,mid,tip,back,w,side){
+    const p=xy=>[xy[0],xy[1]];
+    const a=p(root),q=p(mid),end=p(tip),tail=p(back);
+    for(const v of [0.24,0.48,0.72]){
+      const start=curve(a,q,end,v);
+      const to=mix(tail,end,v*0.94);
+      line(c,[start,to],rgba(ink,0.41),w*0.67);
+      line(c,[[start[0]+side*w,start[1]],to],rgba(white,0.41),w*0.31);
+      disc(c,...mix(start,to,0.16),w*0.66,goldH);
+    }
+    line(c,[mix(a,tail,0.17),tail,mix(end,tail,0.21)],'#e2f4ffbd',max(1,w*0.43));
+  }
+
   function safe(name, draw) {
     let told = false;
     return (b, c, t) => {
@@ -279,7 +549,7 @@
   }
   function drawTrain(c, spec, drive, col, o = {}) {
     const an = train(spec, drive);
-    spec.forEach((g, i) => { const u = o.reveal ? clamp(o.reveal * spec.length - i, 0, 1) : 1; if (u > 0) shadedGear(c, g.x, g.y, g.R * (0.6 + 0.4 * ease(u)), g.teeth, an[i], g.col || col, { a: u * (o.a ?? 1), spokes: g.spokes, glowA: o.glowA, glowCol: g.glow }); });
+    spec.forEach((g, i) => { const u = o.reveal != null ? clamp(o.reveal * spec.length - i, 0, 1) : 1; if (u > 0) shadedGear(c, g.x, g.y, g.R * (0.6 + 0.4 * ease(u)), g.teeth, an[i], g.col || col, { a: u * (o.a ?? 1), spokes: g.spokes, glowA: o.glowA, glowCol: g.glow }); });
     return an;
   }
   // A gear standing in the world: centre p, in the plane spanned by unit vectors u and v, radius R, turned by rot,
@@ -1001,6 +1271,22 @@
       items.push({ d, draw: () => {
         solid(b, P, { x0: x - 13, x1: x + 13, z0: z - 30, z1: z + 30, y1: 14, seed: i, plain: true }, { pal: col, lit: 0 }, d);
         solid(b, P, { x0: x - 10, x1: x + 10, y0: 14, z0: z - 14, z1: z + 16, y1: 24, seed: i + 1, plain: true }, { pal: ['#141a24', '#5a7aa0', '#dff4ff'], lit: 0 }, d);
+        // Trim on the near face gives passing cars a readable silhouette at street level.
+        if (d < 800) {
+          const end = z + (P.view([x, 12, z + 1])[2] < v[2] ? 30 : -30);
+          const scale = P.f / max(30, v[2] - 30);
+          const rear = (end - z) * dir < 0;
+          seg(b, P, [x-13, 3, end], [x+13, 3, end], '#233243', 3 * scale);
+          seg(b, P, [x-11, 24, z-14], [x+11, 24, z-14], col[1], 2 * scale);
+          seg(b, P, [x-5, 8, end], [x+5, 8, end], rear ? '#fff1d0' : '#293040', 3 * scale);
+          for (const dx of [-9, 9]) {
+            const q = P.proj([x + dx, 9, end]);
+            if (!q) continue;
+            disc(b, q[0], q[1], 3 * scale, '#292431');
+            disc(b, q[0], q[1], 2.2 * scale, rear ? '#ff4840' : '#ffefaa');
+            glow(b, q[0], q[1], 7 * scale, rear ? '#ff5040' : '#fff4c4', 0.45);
+          }
+        }
         if (o.lamps) for (const sx of [-8, 8]) { const q = P.proj([x + sx, 9, z - dir * 31]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 14 / q[2], dir > 0 ? '#ff5a4a' : '#fff4d0', 0.7 * o.lamps)); }
       } });
     }
@@ -1038,6 +1324,13 @@
     b.fillStyle = fade(b, 0, -Y, 0, Y, '#05040c', '#0c0a1e', '#120c22'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
     add(b, () => {
       for (let i = 0; i < 7; i++) glow(b, (noise(i + 300) - 0.5) * X * 2.4 - cam[0] * 0.1, (noise(i + 301) - 0.5) * Y * 2.2 - cam[1] * 0.1, 380 + 300 * noise(i + 302), [hue, '#1a2a5a', '#3a1a3a'][i % 3], 0.5);
+      // Two bands of ionised dust behind the travelling worlds.
+      for (let i = 0; i < 148; i++) {
+        const x = (noise(i + 850) - 0.5) * X * 2.8 - cam[0] * 0.24;
+        const y = -0.42 * x + 95 * sin(x * 0.005 + t * 0.07) + (noise(i + 910) - 0.5) * 270 - cam[1] * 0.22;
+        glow(b, x, y, 55 + 171 * noise(i + 980), i % 3 ? '#4b62ca' : '#ad467f', 0.072);
+        if (i % 6 === 0) glint(b, x, y, 3 + 6 * noise(i), 0.45 + 0.25 * sin(t + i), '#c1eaff');
+      }
       for (let i = 0; i < 260; i++) {
         const z = 1 + 4 * noise(i + 310), x = ((noise(i + 311) - 0.5) * X * 3 - cam[0] / z) % (X * 1.6), y = ((noise(i + 312) - 0.5) * Y * 3 - cam[1] / z) % (Y * 1.6);
         disc(b, x, y, 2.2 / z + 0.3, rgba('#e8e0ff', (0.3 + 0.6 * noise(i + 313)) * (0.6 + 0.4 * sin(t * (0.8 + noise(i)) + i))));
@@ -1262,7 +1555,7 @@
     figure('brute', { tall: 0.95, build: 0.8, look: { suit: '#5a2a4a', trim: '#e0c0d0', dark: '#1a0a14', accent: '#b23aff', eye: '#ff3a8a' } })];
   function a1Throne(b, c, t, u, S) {
     const { X, Y, f } = S, cu = ease(phase(u, 0, 5.5));
-    const P = aim(wob([lerp(-80, 70, cu), lerp(130, 230, cu), lerp(-200, 860, cu)], u, 1, 7), [0, lerp(380, 340, cu), 2200], 0.02 * sin(u * 0.5), { f });
+    const P = aim(wob([lerp(-80, 70, cu), lerp(130, 230, cu), lerp(160, 1130, cu)], u, 1, 7), [0, lerp(380, 340, cu), 2200], 0.02 * sin(u * 0.5), { f });
     b.fillStyle = fade(b, 0, -Y, 0, Y, '#08040a', '#140a10', '#1e0e14'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
     face(b, P, [[-700, 0, -400], [700, 0, -400], [700, 0, 2200], [-700, 0, 2200]], q => vfade(b, q, '#2a1418', '#140a0e', '#060304'));
     for (let z = -300; z < 2200; z += 200) { seg(b, P, [-700, 1, z], [700, 1, z], rgba(TZ.lamp, 0.18), 1.5); }
@@ -1360,11 +1653,11 @@
     bird(c, -X * 0.18, -Y * 0.62 - 34 - hop * 18, 1.3, t, { eye: wake, flip: u > 2.6 });
     if (wake > 0) for (let i = 0; i < 3; i++) { const k = phase(u, 2.4 + i * 0.25, 3.4 + i * 0.25); if (k > 0 && k < 1) { c.save(); c.globalAlpha = 1 - k; label(c, -X * 0.1 + i * 20, -Y * 0.62 - 90 - k * 50, '♪', 30, '#ffe8a0'); c.restore(); } }
     // grandmother and Kaito at the counter
-    const P = flat(1400, Y * 0.62);
-    GRAN.draw(b, P, { x: X * 0.12, y: 0, z: 120, yaw: 0.25, scale: 1.6 }, idle('stand', t, 2), t);
-    KAITO.draw(b, P, { x: -X * 0.42, y: 0, z: -40, yaw: -0.6, scale: 1.8 }, idle({ ...poses.stand, chest: [0.25, -0.3, 0], armR: [1.1, 0, -0.2], foreR: [1.4, 0, 0], head: [0, 0.6 * phase(u, 2.2, 2.8), 0] }, t, 1), t);
+    const P = flat(1900, Y * 0.38 + 131);
+    GRAN.draw(b, P, { x: X * 0.12, y: 0, z: 120, yaw: 0.25, scale: 2.14 }, idle('stand', t, 2), t);
+    KAITO.draw(b, P, { x: -X * 0.42, y: 0, z: -40, yaw: -0.6, scale: 2.36 }, idle({ ...poses.stand, chest: [0.25, -0.3, 0], armR: [1.1, 0, -0.2], foreR: [1.4, 0, 0], head: [0, 0.6 * phase(u, 2.2, 2.8), 0] }, t, 1), t);
     // a Kikainoid customer at the far end of the counter, and two cups steaming on it
-    KIKAI[2].draw(b, P, { x: X * 0.62, y: 0, z: 200, yaw: -0.5, scale: 1.5 }, idle({ ...poses.stand, armL: [1.0, 0, 0.3], foreL: [1.2, 0, 0] }, t, 6), t);
+    KIKAI[2].draw(b, P, { x: X * 0.62, y: 0, z: 200, yaw: -0.5, scale: 2.12 }, idle({ ...poses.stand, armL: [1.0, 0, 0.3], foreL: [1.2, 0, 0] }, t, 6), t);
     for (const [cx2, sd] of [[-X * 0.2, 1], [X * 0.45, 2]]) {
       const cyp = Y * 0.38 - 14;
       poly(c, [[cx2 - 22, cyp - 40], [cx2 + 22, cyp - 40], [cx2 + 18, cyp], [cx2 - 18, cyp]], fade(c, cx2 - 22, 0, cx2 + 22, 0, '#d8d0c8', '#ffffff', '#b8b0a8'), rgba('#5a4a3a', 0.6), 1.5);
@@ -1377,6 +1670,7 @@
     b.save(); c.fillStyle = fade(c, 0, cy, 0, Y * 1.2, '#b8784a', '#7a4422', '#3a1e0e'); c.fillRect(-X * 1.2, cy, X * 2.4, Y);
     c.fillStyle = fade(c, 0, cy - 14, 0, cy + 6, '#f4d8b0', '#c89060', '#7a4a22'); c.fillRect(-X * 1.2, cy - 14, X * 2.4, 20);
     for (let i = 0; i < 14; i++) line(c, [[-X * 1.1 + i * X * 0.17, cy + 20], [-X * 1.1 + i * X * 0.17, Y * 1.2]], rgba('#3a1e0e', 0.4), 2);
+    sweets(c,X,cy,t);
     b.restore();
     b.restore(); c.restore();
   }
@@ -1384,7 +1678,7 @@
   // of Sentai Gears (one blank that never turns) and the Geartlinger rising on its pedestal.
   function a1Lab(b, c, t, u, S) {
     const { X, Y, f } = S, cu = ease(phase(u, 0, 4.8));
-    const P = aim([lerp(0, 90, cu), lerp(350, 150, cu), lerp(-200, -140, cu)], [0, lerp(40, 140, cu), 900], 0, { f });
+    const P = aim([lerp(0, 90, cu), lerp(350, 150, cu), lerp(-180, 494, cu)], [0, lerp(40, 140, cu), 900], 0, { f });
     b.fillStyle = '#05070c'; b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
     const rows = 7, lit = i => lightUp(u, 0.6 + i * 0.32, 1.0 + i * 0.32), L = 420, Hh = 380, D = 1500;
     const all = rows ? clamp(lit(0) * 0.4 + lit(rows - 1) * 0.6, 0, 1) : 1;
@@ -1450,7 +1744,7 @@
   function a1Juran(b, c, t, u, S) {
     const { X, Y, f } = S;
     const fire = phase(u, 1.6, 2.0), hit = phase(u, 2.0, 3.4), kick = u > 1.6 ? 8 * Math.exp(-(u - 1.6) * 6) : 0;
-    const P = aim(wob([-70 - kick, 34, 310 - kick], u, 9, 4), [10, 34, 560], 0.01 * sin(u * 0.9), { f });
+    const P = aim(wob([-40 - kick, 27, 382 - kick], u, 9, 4), [30, 26, 541], 0.01 * sin(u * 0.9), { f });
     const ju = { x: -30, y: 0, z: 470, yaw: -1.1, scale: 0.2 }, kd = { x: 150 + 80 * ease(hit), y: 0, z: 640 + 40 * hit, yaw: 1.6 + hit * 2, scale: 0.2 };
     const items = [];
     const pose = u < 1.4 ? alive({ ...poses.victory, armR: [0.4, 0, -1.9], foreR: [0.6, 0, 0] }, t, 1, 1.4) : rig.blend(rig.blend(poses.victory, poses.point, pop(phase(u, 1.4, 1.7))), { ...poses.point, armL: [1.5 + 0.4 * Math.exp(-max(0, u - 2) * 5), 0, 0.3], chest: [-0.15 * Math.exp(-max(0, u - 2) * 5), 0, 0] }, fire);
@@ -1490,12 +1784,12 @@
     const spec = chain(-X * 0.35, -60, -0.4, [150, 90, 120, 70, 110, 80, 130], 0.9, 12).map((g, i) => ({ ...g, col: [deep(WHEEL[i % 5], 0.6), tint(WHEEL[i % 5], '#2a2e3a', 0.35), light(WHEEL[i % 5], 0.5)] }));
     b.save(); b.globalAlpha = 0.55; drawTrain(b, spec, spin, null, { reveal: phase(u, 0.6, 2.2) }); b.restore();
     const gunA = 1 - phase(u, 2.6, 3.0);
-    if (gunA > 0) { b.save(); b.globalAlpha = gunA; geartlinger(c, -X * 0.25, 40, min(X, Y) / 260, spin, phase(u, 0.2, 0.9), '#ffffff', 0.5 * phase(u, 0.9, 1.6)); b.restore(); }
+    if (gunA > 0) { c.save(); c.globalAlpha *= gunA; geartlinger(c, -X * 0.25, 40, min(X, Y) / 260, spin, phase(u, 0.2, 0.9), '#ffffff', 0.5 * phase(u, 0.9, 1.6)); c.restore(); }
     if (u < 1.2) { c.save(); c.globalAlpha = gate(u, 0, 0.2, 0.9, 1.2); label(c, -X * 0.25, -Y * 0.55, 'CLICK', 40, goldH); c.restore(); }
     // the two suits build from the head down, a band of gear teeth at the line
     const P = flat(1400, Y * 0.72), bu = phase(u, 2.6, 4.6);
     if (bu > 0) {
-      const top = -Y * 0.95, base = Y * 0.72, ln = lerp(top, base, ease(bu));
+      const top = Y * 0.72 - 567, base = Y * 0.72, ln = lerp(top, base, ease(bu));
       [[ZENKAIZER, -X * 0.22, 0.4, '#ffffff'], [JURAN, X * 0.22, -0.4, '#e23b3b']].forEach(([fg, x, yaw, col]) => {
         const pl = { x, y: 0, z: 0, yaw, scale: 2.4 }, pose = rig.blend(alive('stand', t, x, 1), alive('henshin', t, x, 1.1), pop(phase(u, 2.4, 2.9)));
         fg.draw(b, P, pl, pose, t, { look: { suit: '#12141c', trim: '#1a1c24', accent: '#2a2c34', visor: '#0a0a0e' } });
@@ -1548,7 +1842,7 @@
     b.restore(); c.restore();
     confetti(c, X, Y, t, t - u + 0.8, 70, 0.8);
     const said = gate(u, 0.4, 0.8, 3.8, 4.4);
-    if (said > 0) { c.save(); c.globalAlpha = said; label(c, 0, -Y * 0.78, 'KIKAI SENTAI', 30, goldH); label(c, 0, -Y * 0.66, 'ZENKAIGER!', 62, white); c.restore(); }
+    if (said > 0) { c.save(); c.globalAlpha = said; label(c, 0, -Y * 0.78, 'KIKAI SENTAI', 30, goldH); title(c,0,-Y*0.64,'ZENKAIGER!',min(86,X*0.135)); c.restore(); }
   }
   // Mushrooms sprout along the street toward the camera as another world starts to bleed in.
   function a1Mush(b, c, t, u, S) {
@@ -1569,6 +1863,29 @@
     const { X, Y } = S;
     multiverse(b, X, Y, t, [0, 0], '#3a2a1a');
     add(b, () => glow(b, kp[0], kp[1], 520, GOLD, 0.3));
+    // A five-way clutch under the key. The outer train winds down while
+    // the five enamel sectors stay aligned with the actual SVG chambers.
+    const settle = rise(u, 0, 0.88);
+    push(b, ...kp, kz * (1.32 - 0.32 * settle));
+    b.globalAlpha *= settle;
+    shadedGear(b, 0, 0, 310, 32, 0.8 * settle + 0.12 * u, CHROME);
+    disc(b, 0, 0, 249, brass(b, -249, 498));
+    disc(b, 0, 0, 238, '#141327');
+    rimLights(b, 0, 0, 214, t);
+    for (let i = 0; i < 5; i++) {
+      const a = i * tau / 5 - PI / 2, T = TEAM[i];
+      const on = rise(u, 0.92 + i * 0.22, 1.3 + i * 0.22);
+      const point = polar(0, 0, a, 190);
+      b.beginPath(); b.arc(0, 0, 189, a - 0.57, a + 0.57);
+      b.lineWidth = 29; b.strokeStyle = tint(T.d, T.g, on); b.stroke();
+      b.lineWidth = 4; b.strokeStyle = rgba(T.h, 0.35 + on * 0.6); b.stroke();
+      shadedGear(b, ...point, 32, 10, -2 * settle - u, BRASS);
+      disc(b, ...point, 17, T.d);
+      disc(b, ...point, 12, tint(T.g, T.h, on));
+      glint(b, ...point, 42, on, T.h);
+      glow(b, ...point, 114, T.g, 0.6 * on);
+    }
+    b.restore();
     const lands = TEAM.map((T, i) => {
       const k = phase(u, 0.1 + i * 0.22, 1.1 + i * 0.22), to = chamberAt(kp, kz, i), an = -PI / 2 + i * tau / 5, from = [to[0] + cos(an) * X * 1.3, to[1] + sin(an) * Y * 1.3];
       if (k > 0 && k < 1) { const ctl = [lerp(from[0], to[0], 0.5) + sin(an) * 200, lerp(from[1], to[1], 0.5) - cos(an) * 200], p = curve(from, ctl, to, ease(k)); shadedGear(c, p[0], p[1], lerp(80, 18 * kz, ease(k)), 10, t * 8, [deep(WHEEL[i], 0.55), WHEEL[i], light(WHEEL[i], 0.6)], { glowA: 0.6 }); }
@@ -1645,7 +1962,7 @@
   function a2Dive(b, c, t, u, S) {
     const { X, Y } = S, W = WORLDS[4], zoom = ease(phase(u, 0, 2.6));
     multiverse(b, X, Y, t);
-    const R = lerp(min(X, Y) * 0.5, hypot(X, Y) * 1.5, zoom);
+    const R = lerp(286, min(1360,hypot(X,Y)*1.29),zoom);
     worldGear(b, 0, 0, R, W, t * 0.05, t, { seal: lerp(0.85, 0.2, zoom), emblem: false });
     // inside: the light pulled up out of the world's sun by the five gears
     const pull = phase(u, 2.4, 4.8);
@@ -1661,7 +1978,7 @@
     const { X, Y, f } = S, cu = u / 5;
     // hanging in the gorge itself, looking along it: rock walls either side, the town on both rims, the gears lock
     // across in front of the camera and the five run over them from the old town to the chrome one
-    const P = aim([lerp(-560, -380, cu), lerp(220, 190, cu), 1000], [500, -150, 1000 + 40 * sin(u * 0.4)], 0.02 * sin(u * 0.5), { f });
+    const P = aim([lerp(-470, S.wide ? -254 : -385, ease(cu)), lerp(247, 82, ease(cu)), 1000 - 74 * sin(cu * PI)], [0, lerp(-60, 22, ease(cu)), 1000 + 54 * sin(cu * tau - PI / 2)], 0.02 * sin(u * 0.5), { f });
     skyFill(b, P, X, Y, GOLDEN, 0.15, 0.18, t);
     face(b, P, [[-3000, -900, 760], [4000, -900, 760], [4000, -900, 1240], [-3000, -900, 1240]], q => vfade(b, q, '#2a160c', '#120a06', '#060302'));
     const bot = P.proj([1400, -900, 1000]); if (bot) { pool(b, bot[0], bot[1], P.f * 2600 / bot[2], P.f * 500 / bot[2], '#ff9a50', 0.45); add(b, () => glow(b, bot[0], bot[1], P.f * 1600 / bot[2], '#ffb070', 0.25)); }
@@ -1698,30 +2015,12 @@
       } });
     }
     // the five cross it
-    SUITS.forEach((fg, i) => { const k = phase(u, 2.2 + i * 0.12, 4.8 + i * 0.12), pl = { x: (i - 2) * 12, y: 6, z: lerp(620, 1400, k) - i * 30, yaw: PI, scale: 0.3 }; if (k > 0) items.push({ d: depthOf(P, pl), draw: () => fg.draw(b, P, pl, k < 1 ? cycle('run', u * 1.6 + i * 0.2) : 'stand', t) }); });
+    SUITS.forEach((fg, i) => { const k = phase(u, 2.2 + i * 0.12, 4.8 + i * 0.12), pl = { x: (i - 2) * 12, y: 6, z: lerp(620, 1400, k) - i * 30, yaw: PI, scale: 0.42 }; if (k > 0) items.push({ d: depthOf(P, pl), draw: () => fg.draw(b, P, pl, k < 1 ? cycle('run', u * 1.6 + i * 0.2) : 'stand', t) }); });
     paint(items);
   }
   // Inside a giant gear tower: ring gears with inward teeth turn round the camera as it climbs toward the light.
   function a2Tower(b, c, t, u, S) {
-    const { X, Y } = S, climb = ramp(u, 0, 1.5) * 260, roll = 0.15 * u;
-    b.fillStyle = '#0a0a10'; b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-    add(b, () => { glow(b, 0, 0, 460, '#fff0c8', 0.7); glow(b, 0, 0, 140, white, 0.8); });
-    b.save(); c.save(); b.rotate(roll); c.rotate(roll);
-    const f = 520;
-    for (let k = 40; k >= 0; k--) {
-      const h = k * 130 - (climb % 130) + 40, r = f * 900 / max(30, h), rot = (k + floor(climb / 130)) % 2 ? t * 0.4 : -t * 0.4;
-      if (r > hypot(X, Y) * 3) continue;
-      const tone2 = clamp(1 - h / 5000, 0, 1), base = tint('#2a1e10', BRASS[1], 0.4 + 0.5 * tone2);
-      b.beginPath(); b.arc(0, 0, r * 1.25, 0, tau); gearPath(b, 0, 0, r, max(24, round(r / 16)), rot, 0.08);
-      b.fillStyle = fade(b, -r, -r, r, r, light(base, 0.3), base, deep(base, 0.6)); b.fill('evenodd');
-      b.beginPath(); gearPath(b, 0, 0, r, max(24, round(r / 16)), rot, 0.08); b.lineWidth = max(1, r * 0.006); b.strokeStyle = rgba(BRASS[2], 0.5 * tone2); b.stroke();
-      if (k % 4 === 0) for (let j = 0; j < 8; j++) { const a = j * tau / 8 + rot * 0.5; line(b, [[cos(a) * r, sin(a) * r], [cos(a) * r * 1.25, sin(a) * r * 1.25]], rgba(ink, 0.4), max(1, r * 0.01)); }
-    }
-    // the five gears spiralling up with the camera
-    const pts = TEAM.map((T, i) => { const a = t * 1.2 + i * tau / 5, r = 260 + 40 * sin(t + i); return [cos(a) * r, sin(a) * r * 0.9]; });
-    charges(c, pts, 30, t);
-    b.restore(); c.restore();
-    for (let i = 0; i < 80; i++) { const a = noise(i + 640) * tau, d = frac(noise(i + 641) + t * 0.3) * hypot(X, Y); add(c, () => glow(c, cos(a) * d, sin(a) * d, 3 + 6 * d / hypot(X, Y), '#ffe8b0', 0.6)); }
+    shaft(b,S.X,S.Y,t,u);
   }
   // The machine forest of Kikaitopia: chrome trunks, a canopy of turning gear leaves, light through the teeth.
   const TREES = Array.from({ length: 46 }, (_, i) => ({ x: (noise(i + 1100) - 0.5) * 2200, z: 200 + 2600 * noise(i + 1101), h: 520 + 420 * noise(i + 1102), r: 16 + 14 * noise(i + 1103) }));
@@ -1736,6 +2035,7 @@
         const a = P.proj([T.x, 0, T.z]), bq = P.proj([T.x, T.h, T.z]); if (!a || !bq) return;
         const w = P.f * T.r / a[2];
         poly(b, [[a[0] - w, a[1]], [a[0] + w, a[1]], [bq[0] + w * 0.6, bq[1]], [bq[0] - w * 0.6, bq[1]]], fade(b, a[0] - w, 0, a[0] + w, 0, CHROME[0], CHROME[1], CHROME[2]));
+        roots(b,P,T,t);
         for (let k = 1; k < 5; k++) { const y = T.h * k / 5, q = P.proj([T.x, y, T.z]); if (q) line(b, [[q[0] - w, q[1]], [q[0] + w, q[1]]], rgba(BRASS[1], 0.8), max(1, w * 0.2)); }
         for (let k = 0; k < 5; k++) { const an = k * tau / 5 + T.x, p = [T.x + cos(an) * 90, T.h - 40 + 40 * noise(k + T.z), T.z + sin(an) * 90]; gear3(b, P, p, [1, 0, 0], [0, 0, 1], 70 + 30 * noise(k + T.x), 12, t * (k % 2 ? 0.4 : -0.4), [['#1a3a1a', '#5a8a3a', '#c8f0a0'], ['#3a3010', '#a08a3a', '#f0e0a0']][k % 2], 4); }
       } });
@@ -1743,7 +2043,11 @@
     paint(items);
     shafts(c, 0, -Y * 1.1, { angle: PI / 2 + 0.15, spread: 1.0, length: Y * 2.4, n: 11, width: 200, col: '#fff0c0', a: 0.35, t, seed: 8, motes: 120 });
     const pts = TEAM.map((T, i) => { const p = P.proj([(i - 2) * 70 + 40 * sin(u + i), 120 + 30 * sin(u * 1.4 + i), 700 + 60 * cos(u * 0.8 + i)]); return p ? [p[0], p[1]] : null; });
-    charges(c, pts, 22, t);
+    for(const [i,p] of pts.entries())if(p){
+      const tail=series(19,k=>[p[0]+(i-2)*k*3,p[1]+k*10+13*sin(t*3+i+k*0.2)]);
+      ribbon(c,tail,13,WHEEL[i],0.6);
+    }
+    charges(c, pts, 34, t);
   }
   // Three short set pieces: the lion leaps the rooftops, a magic circle of gears, and the street swept clear.
   function a2Members(b, c, t, u, S) {
@@ -1804,14 +2108,14 @@
   function a2Giant(b, c, t, u, S) {
     const { X, Y, f } = S;
     const hit = phase(u, 2.4, 3.2), quake = u > 2.4 ? 14 * Math.exp(-(u - 2.4) * 4) * sin(u * 47) : 0;
-    const P = aim(wob([lerp(-30, 30, glide(u, 5)) + quake, 50 + quake * 0.5, lerp(240, 320, glide(u, 5))], u, 15, 6), [0, 300, 1200], 0.01 * sin(u * 0.7) + quake * 0.001, { f });
+    const P = aim(wob([lerp(-30, 30, glide(u, 5)) + quake, 50 + quake * 0.5, lerp(265, 465, glide(u, 5))], u, 15, 6), [0, 300, 1200], 0.01 * sin(u * 0.7) + quake * 0.001, { f });
     const items = [];
-    const ju = { x: -120, y: 0, z: 1100, yaw: -1.3, scale: 2.6 }, kd = { x: 180 + 120 * ease(hit), y: 0, z: 1200, yaw: 1.4 + 0.6 * hit, scale: 2.8 };
+    const ju = { x: -90, y: 0, z: 1100, yaw: -1.3, scale: 2.6 }, kd = { x: 95 + 190 * ease(hit), y: 0, z: 1200, yaw: 1.4 + 0.6 * hit, scale: 2.8 };
     items.push({ d: depthOf(P, ju), draw: () => KIKAI[0].draw(b, P, ju, track([[0, alive('ready', t, 5, 1.6)], [1.6, alive('ready', t, 5, 1.6)], [2.15, WINDUP], [2.4, poses.punch, 0.5], [3.6, alive('ready', t, 5, 1.2)]], u), t, { look: { decorate: dinoCrest, haze: ['#ffb070', 600, 3000, 0.35] } }) });
     items.push({ d: depthOf(P, kd), draw: () => { const r = KUDAK.draw(b, P, kd, hit > 0 ? rig.blend(rig.blend(poses.ready, poses.leap, pop(hit)), TUCK, 0.4 * sin(hit * PI)) : alive('ready', t, 6, 1.6), t, { look: { haze: ['#ffb070', 600, 3000, 0.35] } }); if (r) spear(b, r.joints, P.f * 2.8 / max(100, r.depth)); } });
     city(b, c, P, X, Y, t, { items, pal: DUSK, sunAz: 0.2, sunEl: 0.06, lamps: 0.6, crowd: { panic: 1 } });
     for (const [fx, fz, st] of [[ju.x, ju.z, 2.2], [kd.x, kd.z, 2.6]]) { const q2 = P.proj([fx, 4, fz]); if (q2) { const sc = P.f / q2[2], k = phase(u, st, st + 1.6); if (k > 0 && k < 1) for (let j = 0; j < 7; j++) glow(c, q2[0] + (j - 3) * 60 * sc * (0.5 + k), q2[1] - 30 * sc * k, (60 + 140 * k) * sc, '#d8b8a0', 0.4 * (1 - k)); } }
-    const q = P.proj([60, 380, 1150]);
+    const q = P.proj([60, 320, 1150]);
     if (q && hit > 0) { sparks(c, q[0], q[1], u, 50, 30, 1200, 1.6, '#ffc070', 1 - phase(u, 3, 4.5), { spread: 3.4 }); debris(c, q[0], q[1], u, 2.4, 16, 1220, 1.4, '#6a6070'); }
     if (q && hit > 0 && hit < 1) { bloom(c, q[0], q[1], 90, '#ffd0a0', 0.8 * (1 - hit)); for (let i = 0; i < 24; i++) { const an = i / 24 * tau, d = 200 * hit; add(c, () => glow(c, q[0] + cos(an) * d, q[1] + sin(an) * d, 12, '#ffb070', 0.6 * (1 - hit))); } }
   }
@@ -1828,7 +2132,19 @@
     }
     for (const sd of [-1, 1]) { line(b, [[sd * X * 1.05, Y * 1.1], [sd * X * 0.28, -Y * 0.95]], '#5a6070', 10); line(b, [[sd * X * 1.05, Y * 1.1 - 3], [sd * X * 0.28, -Y * 0.95 - 3]], rgba(white, 0.45), 3); }
     const bumpers = [[-X * 0.5, -Y * 0.4], [X * 0.4, -Y * 0.5], [X * 0.6, Y * 0.1], [-X * 0.6, Y * 0.2], [X * 0.1, -Y * 0.1], [-X * 0.15, Y * 0.45]];
+    for(const d of [-1,1]){
+      const x=d*X*0.82;
+      fittings(b,x-36,-Y*0.78,72,Y*1.56,'#462457');
+      for(let j=0;j<14;j++){
+        const y=Y*(j*0.1-0.65),col=WHEEL[j%5];
+        ring(b,x,y,14,goldH,2);disc(b,x,y,10,col);
+        glow(b,x,y,42,col,0.46+0.27*cos(j+u*2));
+      }
+    }
     bumpers.forEach((p, i) => {
+      const col=WHEEL[i%5];
+      disc(b,...p,78,night);ring(b,...p,75,col,5);
+      ring(b,...p,58,goldH,2);
       const hitK = gate(frac(u * 1.6 + i * 0.37), 0, 0.05, 0.1, 0.4);
       // a ring of small lamps round each bumper, the lit one running round
       for (let j = 0; j < 10; j++) { const a = j * tau / 10, on = max(0, 1 - abs(((j - u * 6 - i) % 10 + 10) % 10 - 0) / 2); disc(b, p[0] + cos(a) * 66, p[1] + sin(a) * 66, 4, rgba(light(WHEEL[i % 5], 0.5), 0.3 + 0.7 * on)); }
@@ -1997,6 +2313,7 @@
         c.fillStyle = fade(c, q[0][0], q[0][1], q[2][0], q[2][1], pal[0], pal[1], pal[2]); c.fill(); c.lineWidth = 1.2; c.strokeStyle = rgba('#1a0808', 0.6); c.stroke();
         const w = max(1, P.f * 3 * s / max(60, q[0][2]));
         c.beginPath(); c.moveTo(q[0][0], q[0][1]); c.quadraticCurveTo(q[1][0], q[1][1], q[2][0], q[2][1]); c.lineWidth = w; c.strokeStyle = '#e9b949'; c.stroke(); c.lineWidth = w * 0.35; c.strokeStyle = rgba('#fff4c0', 0.9); c.stroke();
+        feathers(c,...q,w,side);
         line(c, [q[0], [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2]], rgba(ink, 0.25), max(0.6, w * 0.4));
       });
       if (jq) { const jr = max(2, P.f * 9 * s / max(60, jq[2])); disc(c, jq[0], jq[1], jr, fade(c, jq[0] - jr, jq[1] - jr, jq[0] + jr, jq[1] + jr, '#fff1b8', '#e9b949', '#8a5e12')); }
@@ -2017,7 +2334,7 @@
       add(c, () => ribbon(c, pts.slice(0, 6), size * 0.5, '#fff4e0', 0.75 * k));
     }
   }
-  const eraOf = i => i < 9 ? 0 : i < 31 ? 1 : 2;       // Showa to Liveman, Heisei to Lupinranger VS Patranger, then Reiwa
+  const eraOf = i => i < 9 ? 0 : i < 39 ? 1 : 2;       // Showa to Liveman, Heisei to Lupinranger VS Patranger, then Reiwa
   const RS = 1.6, RW = sy => [0, (548 - sy) * RS, 0];
   // Where each of the 41 parts sits on the robot (robot units), read from the drawn robot when the browser can, or
   // spread up the body otherwise.
@@ -2152,7 +2469,17 @@
     let told = false;
     const tell = () => { if (!told) { told = true; try { launched && launched(); } catch { /* the page carries on */ } } };
     const glowLim = calm(0.6);
+    const groups=Array.from(frame.firstElementChild.querySelectorAll('[data-part-number]'))
+      .sort((a,b)=>Number(a.getAttribute('data-part-number'))-Number(b.getAttribute('data-part-number')));
+    const dogLayer=vector();
+    const dog=K.caretaker(()=>dogLayer);
+    dogLayer.setAttribute('opacity',0);
+    let inspecting=false;
     await shoot(64000, safe('Act 3', (b, c, t) => {
+      dogLayer.setAttribute('opacity',0);
+      if(inspecting && (t<ACT3[2]||t>=ACT3[3])){
+        groups.forEach(g=>g.removeAttribute('opacity')); inspecting=false;
+      }
       let rob = null, keyShow = 0, keyAt = [0, 0], keyZ = 0.5, keyRot = 0;
       // ---- the hangar at night: bay lights come on in era order ----
       if (t < ACT3[0]) {
@@ -2160,6 +2487,18 @@
         const P = aim([lerp(-700, -360, cu), lerp(200, 320, cu), lerp(-1500, -1350, cu)], [0, lerp(640, 520, cu), 0], 0, { f });
         bay(b, c, P, X, Y, t, { lights: i => lightUp(u, 0.6 + i * 0.4, 1.2 + i * 0.4) });
         rob = robotIn(P, frame, place, 0, rise(u, 0.2, 1.4));
+        // The first signal comes back to the caretaker on the foreground catwalk.
+        const floor=Y*0.7,walk=rise(u,0.55,3.85),x=lerp(-X-128,-min(X*0.58,397),walk);
+        fittings(b,-X-42,floor,2*X+84,79,'#293e57');
+        for(let j=-12;j<=12;j++)rect(b,j*119-23,floor+13,46,5,'#87faff');
+        const signal=dog((X+x)*k,(floor+Y)*k,241*k,u,{run:gate(u,0.5,1.1,3.37,3.97),
+          sit:rise(u,3.85,4.46),wag:rise(u,3.67,5.25),look:-21*rise(u,3,4),alpha:gate(u,0.6,1.2,6.4,7)});
+        const ax=signal.antenna[0]/k-X,ay=signal.antenna[1]/k-Y;
+        glint(c,ax,ay,37,gate(u,4.48,5.14,5.48,6.5),'#76e8ff');
+        if(u>4.6)for(let j=0;j<3;j++){
+          const q=phase(u,4.63+j*0.3,6.4+j*0.2);
+          if(q>0)ring(c,ax,ay,149*q,rgba('#84edff',0.63*(1-q)),3);
+        }
       }
       // ---- the key turns; a train of gears runs from it across to the robot's feet ----
       else if (t < ACT3[1]) {
@@ -2170,35 +2509,30 @@
         b.fillStyle = fade(b, 0, Y * 0.55, 0, Y, '#1a232c', '#0c1218', '#05070a'); b.fillRect(-X * 1.8, Y * 0.55, X * 3.6, Y * 1.3);
         line(b, [[-X * 1.8, Y * 0.55], [X * 1.8, Y * 0.55]], rgba('#5ff0d4', 0.25), 2);
         keyShow = 1; keyAt = [-X * 0.62, -Y * 0.12]; keyZ = min(0.9, Y / 560); keyRot = 0.25 * ease(phase(u, 0.2, 1));
-        const spin = ramp(u, 0.8, 1.6) * 3, start = [keyAt[0] + 60, keyAt[1] + keyZ * 18];
-        const spec = chain(start[0] + 120, start[1] + 140, -0.05, [90, 60, 80, 54, 90, 64, 84, 58, 100], 0.5, 77).map((g, i) => ({ ...g, col: i % 2 ? BRASS : CHROME }));
+        // Fit the same train between the pin and the near boot at any aspect ratio.
+        const z = min(1.38, Y / 390, X / 405), rx = X * 0.51, ry = min(Y * 0.49 - 333 * z, 0);
+        place(frame, rx, ry, z, 0, 1);
+        rob = { at: q => [rx + (q[0] - 200) * z, ry + (q[1] - 223) * z], z };
+        const boot = rob.at([158, 556]), spin = ramp(u, 0.8, 1.6) * 3;
+        const start = [keyAt[0] + 116 * keyZ, keyAt[1] + 57 * keyZ];
+        const dx = boot[0] - start[0], dy = boot[1] - start[1];
+        const raw = chain(0, 0, 0, [90, 60, 80, 54, 90, 64, 84, 58, 100], 0.34, 77);
+        const end = raw[raw.length - 1], scale = hypot(dx, dy) / hypot(end.x, end.y);
+        const angle = atan2(dy, dx) - atan2(end.y, end.x);
+        const spec = raw.map((g, i) => {
+          const [x, y] = turn([g.x, g.y], angle);
+          return { ...g, x: start[0] + scale * x, y: start[1] + scale * y, R: g.R * scale, col: i % 2 ? BRASS : CHROME };
+        });
+        pool(b, rx, boot[1], 184 * z, 22 * z, '#61efec', 0.5);
         drawTrain(b, spec, spin, null, { reveal: phase(u, 0.6, 3.4), glowA: 0.15 });
         spec.forEach((g, i) => { if (i === 0) return; const at = 0.6 + 2.8 * i / spec.length, pv = spec[i - 1], mx = (g.x * pv.R + pv.x * g.R) / (g.R + pv.R), my = (g.y * pv.R + pv.y * g.R) / (g.R + pv.R); if (u > at && u < at + 1) sparks(c, mx, my, u, 30, 12, 2500 + i * 17, 0.8, '#ffd08a', 1 - phase(u, at + 0.3, at + 1), { spread: 3 }); });
-        // the robot's feet at the right edge, lit as the last gear reaches them
-        place(frame, X * 0.95, -Y * 0.25, min(1.6, Y / 300), 0, 1);
-        rob = { at: q => [X * 0.95 + (q[0] - 200) * min(1.6, Y / 300), -Y * 0.25 + (q[1] - 223) * min(1.6, Y / 300)], z: min(1.6, Y / 300) };
-        const reach = lightUp(u, 3.2, 4.2); if (reach > 0) bloom(c, X * 0.62, Y * 0.5, 160, '#5ff0d4', 0.5 * reach);
+        const reach = lightUp(u, 3.2, 4.2);
+        if (reach > 0) bloom(c, ...boot, 160, '#5ff0d4', 0.5 * reach);
       }
       // ---- the whole log: 41 keys on the rack light in order, each turning its own gear in one train ----
       else if (t < ACT3[2]) {
-        const u = t - ACT3[1], span = 41 * 92, pan = lerp(-span / 2 + X * 0.6, span / 2 - X * 0.6, ease(phase(u, 0.3, 5.6)));
-        place(frame, 0, 0, 0.01, 0, 0);
-        b.fillStyle = fade(b, 0, -Y, 0, Y, '#0a0c12', '#141a24', '#0a0c12'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-        const ry = -Y * 0.05;
-        shafts(b, 0, -Y * 1.05, { angle: PI / 2, spread: 0.9, length: Y * 1.6, n: 9, width: 200, col: '#fff0c8', a: 0.12, t, seed: 33, motes: 70 });
-        b.fillStyle = fade(b, 0, ry + 120, 0, ry + 150, '#8a929a', '#4a5058', '#22262a'); b.fillRect(-X * 1.8, ry + 120, X * 3.6, 30);
-        const shx = lerp(-X * 1.4, X * 1.4, frac(u * 0.25)); b.fillStyle = fade(b, shx - 160, 0, shx + 160, 0, rgba(white, 0), rgba(white, 0.45), rgba(white, 0)); b.fillRect(shx - 160, ry + 121, 320, 10);
-        b.fillStyle = fade(b, 0, ry + 250, 0, Y, '#10141a', '#06080a'); b.fillRect(-X * 1.8, ry + 250, X * 3.6, Y);
-        const drive = ramp(u, 0.4, 1.4) * 2;
-        LOG.forEach((id, i) => {
-          const x = -span / 2 + i * 92 - pan; if (abs(x) > X + 100) return;
-          const lit = lightUp(u, 0.4 + i * 0.12, 0.9 + i * 0.12), era = ERA_LIGHT[eraOf(i)];
-          shadedGear(b, x, ry + 200, 48, 12, (i % 2 ? -1 : 1) * drive + (i % 2 ? PI / 12 : 0), lit > 0.5 ? BRASS : ['#1a1c20', '#4a4e54', '#8a8e94'], { glowA: 0.3 * lit, glowCol: era });
-          keySprite(c, x, ry, 190, id, 0.2 * sin(t + i) * lit, 0.4 + 0.6 * lit, 0.5 * lit, 1 - lit);
-          if (lit > 0) bloom(c, x, ry - 60, 30, era, 0.4 * lit);
-        });
-        const n = min(41, floor(phase(u, 0.4, 0.4 + 41 * 0.12) * 41 + 0.5));
-        c.save(); label(c, 0, Y * 0.78, n + ' / 41', 40, goldH); c.restore();
+        place(frame,0,0,1,0,0);
+        rack(b,c,X,Y,t,t-ACT3[1]);
       }
       // ---- every part lights in install order, the ignition lights last ----
       else if (t < ACT3[3]) {
@@ -2215,8 +2549,8 @@
           const flare = gate(u, 0.3 + i * 0.1, 0.5 + i * 0.1, 0.9 + i * 0.1, 1.6 + i * 0.1);
           bloom(c, p[0], p[1], (14 + 20 * flare) * z, col, (0.25 + 0.5 * flare) * on);
         });
-        const n = min(41, floor(phase(u, 0.3, 0.3 + 41 * 0.1) * 41 + 0.5));
-        label(c, 0, -Y * 0.84, 'PART ' + n + ' / 41', 30, goldH);
+        const n = 41 * phase(u, 0.3, 4.4);
+        inspecting=true; ignition(b,c,X,Y,t,rob,n,groups);
       }
       // ---- the countdown in gear teeth; the roof opens ----
       else if (t < ACT3[4]) {
@@ -2236,9 +2570,12 @@
         const u = t - ACT3[4], lift = 1800 * ramp(u, 0.4, 3) / 3.6, camY = lerp(60, lift * 0.85, rise(u, 2.2, 5)), roll = 0.06 * sin(u * 0.7);
         let robJ = null;
         const climber = { x: 0, y: lift, z: 0, yaw: 0.25 * sin(u * 0.6), scale: 4.7 }, climbPose = rig.blend(idle('stand', t, 3), FLY, rise(u, 0.3, 1.8));
-        const drawClimber = () => robotBody(b, P, climber, climbPose, t, { wings: 0.6 + 0.4 * rise(u, 0.6, 2) });
+        const drawClimber = () => {
+          elevator(b,P,lift,u);
+          return robotBody(b,P,climber,climbPose,t,{wings:0.2+0.8*rise(u,1.3,3.9)});
+        };
         if (u > 2) tell();
-        const P = aim([lerp(-500, -300, u / 8), camY, -1400], [0, max(500, lift + 500), 200], roll, { f });
+        const P = aim([-490*cos(u*0.71), camY, -1430-277*sin(u*0.84)], [0, max(500, lift + 500), 200], roll, { f });
         b.save(); c.save(); b.rotate(roll); c.rotate(roll);
         if (camY < 2200) {
           // outside the hangar: the fused city at night around it, the open roof
@@ -2251,11 +2588,11 @@
         place(frame, 0, 0, 0.01, 0, 0);
         if (camY >= 2200) robJ = drawClimber();
         if (robJ) feetThrust(c, robJ.joints, P.f * 4.7 * 18 / max(200, robJ.depth), t, lightUp(u, 0, 0.6));
+        booster(c,robJ?.joints,t,gate(u,0.64,2.38,6.9,8));
         // smoke rolling out from the pad, and cloud layers passing down past the camera
         if (u < 4.5) for (let i = 0; i < 26; i++) { const an = noise(i + 1703) * tau, rr = (200 + 700 * noise(i + 1700)) * (0.3 + u * 0.35), q = P.proj([cos(an) * rr, 40 + 160 * noise(i + 1701) + u * 30, sin(an) * rr * 0.6]); if (q) { const sc2 = P.f / q[2], a2 = 0.5 * (1 - phase(u, 2.5, 4.5)); glow(c, q[0], q[1], (160 + 110 * u) * sc2, i % 3 ? '#d8d0d8' : '#ffd8b0', a2); glow(c, q[0] - 30 * sc2, q[1] - 30 * sc2, (90 + 60 * u) * sc2, white, a2 * 0.4); } }
         if (u > 0.3 && u < 3) { const q = P.proj([0, 20, 0]); if (q) for (const sd of [-1, 1]) sparks(c, q[0] + sd * P.f * 300 / q[2], q[1], u, 40, 16, 2600 + sd, P.f / q[2] * 1.4, '#ffc070', 1 - phase(u, 1.5, 3), { dir: -PI / 2 + sd * 0.9, spread: 1.4 }); }
-        const cl = phase(u, 4.2, 8);
-        if (cl > 0) for (let i = 0; i < 9; i++) { const y = lerp(-Y * 1.5, Y * 1.6, frac(cl * 1.6 + noise(i + 1800))); cloud(c, (noise(i + 1801) - 0.5) * X * 2, y, 1.6 + noise(i + 1802), '#f4f0ff', '#8a90c0', white, 0.2); }
+        cloudBreak(c,X,Y,t,u);
         b.restore(); c.restore();
       }
       // ---- through a gear gate into the sky of worlds ----
@@ -2274,10 +2611,16 @@
         // the gate itself: a ring gear the robot flies through
         const gz = lerp(2.6, 0.25, ease(phase(u, 0, 2.6)));
         if (gz > 0.26) { const R = 420 / gz; c.save(); c.beginPath(); c.rect(-X * 2, -Y * 2, X * 4, Y * 4); gearPath(c, 0, 0, R * 0.8, 30, t * 0.4, 0.1); c.clip('evenodd'); shadedGear(c, 0, 0, R, 36, -t * 0.3, BRASS, { spokes: 0, glowA: 0.3 }); c.restore(); }
-        const rz = lerp(0.9, 0.38, ease(phase(u, 0, 3))) * min(1, Y / 450), ry = lerp(Y * 0.3, 0, ease(phase(u, 0, 3)));
+        const pass=gate(u,2.1,4.8,5.35,7);
+        const rz=lerp(0.91,0.44,fly)+0.44*pass,ry=73*cos(u*1.46);
+        const bankX=min(X*0.43,245)*sin(u*1.33)*sin(fly*PI);
+        for(let j=0;j<5;j++){
+          const tail=series(29,i=>[bankX+(j-2)*(23+4*i)+sin(i*0.25+t*2)*i*2,ry+117+i*19]);
+          ribbon(b,tail,16,WHEEL[j],0.57*pass);
+        }
         place(frame, 0, 0, 0.01, 0, 0);
         const sc = rz * 528 / 185, bank = 0.12 * sin(u * 0.9);
-        c.save(); c.rotate(bank);
+        c.save(); c.translate(bankX,0); c.rotate(bank*2.85);
         const fr = robotBody(c, flat(1400, ry + 92 * sc), { x: 0, y: 0, z: 0, yaw: 0.3 * sin(u * 0.5), scale: sc }, idle(FLY, t, 5, 0.6), t);
         if (fr) feetThrust(c, fr.joints, 20 * sc, t, 0.85);
         c.restore();
@@ -2344,7 +2687,9 @@
         c.lineWidth = 3; c.strokeStyle = rgba(white, 0.55); c.strokeRect(jx - jw / 2, cy - jh, jw, jh);
         line(c, [[jx - jw * 0.35, cy - jh * 0.92], [jx - jw * 0.35, cy - jh * 0.15]], rgba(white, 0.4), 6);
         c.fillStyle = fade(c, jx - jw / 2, 0, jx + jw / 2, 0, '#c8963a', '#ffe3a0', '#8a5a1a'); c.fillRect(jx - jw * 0.56, cy - jh - 24, jw * 1.12, 28);
-        label(c, jx, cy - jh * 0.5 - 150, '42', 0, white);
+        title(c,jx,cy-jh-63,'42',65);
+        sweets(c,X,cy,t);
+        for(const d of [-1,1])rect(c,jx+d*141,cy-jh+7,4,jh-17,'#ffffff77');
         bird(c, X * 0.32, cy - 40 - 20 * abs(sin(u * 3)) * gate(u, 0.6, 0.8, 2.6, 3), 1.8, t, { eye: 1, flip: true });
         for (let i = 0; i < 5; i++) { const k = phase(u, 0.8 + i * 0.5, 2.4 + i * 0.5); if (k > 0 && k < 1) { c.save(); c.globalAlpha = 1 - k; label(c, X * 0.25 - k * 80, cy - 150 - k * 140, i % 2 ? '♪' : '♫', 40, WHEEL[i]); c.restore(); } }
         // the blank gear on the shelf behind: one glint, then nothing
@@ -2358,14 +2703,7 @@
         place(frame, 0, 0, 0.01, 0, 0);
         b.fillStyle = fade(b, 0, -Y, 0, Y, '#0a0c14', '#14182a', '#0a0c14'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
         add(b, () => glow(b, 0, 0, hypot(X, Y), GOLD, 0.18 * lightUp(u, 0.2, 2)));
-        const ids = [...LOG, 'zenkaiger'], cols = 14, rows = 3, gx = min(X * 1.8 / cols, 120), h = min(gx * 2.1, Y * 0.5);
-        ids.forEach((id, i) => {
-          const r = floor(i / cols), col = i % cols, x = (col - (cols - 1) / 2) * gx, y = -Y * 0.42 + r * h * 1.05;
-          const k = lightUp(u, 0.1 + i * 0.03, 0.6 + i * 0.03);
-          keySprite(c, x, y, h * 0.9, id, 0, k, 0.35 * k, 0);
-        });
-        const said = lightUp(u, 1.6, 2.6);
-        if (said > 0) { c.save(); c.globalAlpha = said; label(c, 0, Y * 0.72, '41 PARTS  ·  42 KEYS', 34, goldH); label(c, 0, Y * 0.86, 'LOG COMPLETE', 58, white); c.restore(); }
+        panels(c,X,Y,u);
       }
       // ---- the landing on the pad outside at dusk, fireworks behind; then the page's own robot takes over ----
       else {
@@ -2398,10 +2736,10 @@
         const halo = ease(phase(u, 3.0, 5.0));
         if (halo > 0) { const hr = 300 * z, hy = ry - 40 * z + 40 * (1 - halo); add(b, () => glow(b, 0, hy, hr * 1.3, GOLD, 0.14 * halo)); b.save(); b.beginPath(); b.arc(0, hy, hr * 1.07, 0, tau); gearPath(b, 0, hy, hr, 40, t * 0.08, 0.05); b.fillStyle = fade(b, 0, hy - hr, 0, hy + hr, rgba(goldH, 0.55 * halo), rgba(GOLD, 0.4 * halo), rgba(goldD, 0.3 * halo)); b.fill('evenodd'); b.restore(); b.beginPath(); b.arc(0, hy, hr * 1.07, 0, tau); b.lineWidth = 2; b.strokeStyle = rgba(goldH, 0.6 * halo); b.stroke(); }
         // the full body comes down, lands on one knee, rises into the hero pose and holds it under the fireworks
-        const sc = z * 430 / 185, swap = rise(t, 62.4, 63.0), bodyPose = track([[0, FLY, 1.6], [2.2, poses.kneel, 0.7], [3.4, HERO, 1.9], [5.6, poses.stand]], u);
+        const sc = z * 482 / 185, swap = rise(t, 62.05, 62.96), bodyPose = track([[0, FLY, 1.6], [2.2, poses.kneel, 0.7], [3.4, HERO, 1.9], [5.6, poses.stand]], u);
         if (swap < 1) {
           b.save(); b.globalAlpha *= 1 - swap;
-          const fr = robotBody(b, flat(1400, Y * 0.78), { x: 0, y: lerp(Y * 2.6, 0, down), z: 0, yaw: lerp(0.5, 0.15, rise(u, 2.2, 3.6)) * (1 - rise(u, 5, 5.6)), scale: sc }, bodyPose, t, { wings: 1 });
+          const fr = robotBody(b, flat(1400, Y * 0.78), { x: 0, y: lerp(Y * 2.6, 0, down), z: 0, yaw: lerp(0.5, 0.15, rise(u, 2.2, 3.6)) * (1 - rise(u, 5, 5.6)), scale: sc }, bodyPose, t, { wings: 1-0.79*rise(u,3.68,5.64) });
           if (fr) feetThrust(c, fr.joints, 20 * sc, t, (1 - lightUp(u, 1.8, 2.4)) * (1 - swap));
           if (fr && fr.joints.head && u > 3.4) bloom(c, fr.joints.head[0], fr.joints.head[1], 20 * sc, '#7ff4ff', 0.5 * lightUp(u, 3.4, 4) * (1 - swap));
           b.restore();
@@ -2423,7 +2761,10 @@
           if (cheer > 0.2 && noise(i + 2903) > 0.5) { const sw = sin(t * 3 + i) * 0.3, ax = hx + (noise(i + 2904) > 0.5 ? 1 : -1) * hr * 1.4; c.moveTo(ax - 4, hy + hr); c.lineTo(ax + 30 * sw - 4, hy - hr * 2.4 * cheer); c.lineTo(ax + 30 * sw + 4, hy - hr * 2.4 * cheer); c.lineTo(ax + 4, hy + hr); c.closePath(); } }
         c.fillStyle = '#0c0a12'; c.fill();
         keyShow = rise(t, 58.6, 59.6) * (1 - rise(t, 62.5, 64)); keyAt = wide ? [-X + 180, -Y + 150] : [-X + 120, -Y + 130]; keyZ = 0.42;
-        b.globalAlpha = c.globalAlpha = 1 - rise(t, 63.1, 64);
+        const fadeOut=rise(t,63.1,64);
+        for(const ctx of [b,c]){
+          ctx.save();ctx.globalCompositeOperation='destination-out';full(ctx,X,Y,rgba(ink,fadeOut));ctx.restore();
+        }
       }
       // each part of the act keeps its own light: teal bay, gold rack, cool parts, amber countdown, night launch, violet
       // worlds, sunset roof, warm cafe, gold card, dusk landing

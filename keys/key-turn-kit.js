@@ -972,7 +972,96 @@
       return { bloom, aura, shafts, pool, wash, lightUp, swell, breathe, calm };
     })();
 
-    return { tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
+    // A ceramic rescue dog with sprung hocks and a hinged grabber in its jaw.
+    // Foot coordinates are relative to the floor. The contacts returned here
+    // drive the free end of the cable and the final spark at the antenna.
+    function caretaker(vector) {
+      const spin = (a,x=0,y=0) => ' rotate('+a+' '+x+' '+y+')';
+      const set = (node,s) => node.setAttribute('transform',s);
+      const gold='#ffce72', white='#f8ffff', aqua='#8fe2e0';
+      const dog=vector(), group=p=>svgEl('g',{},p);
+      const shell='#dce7df', alloy='#425673', graphite='#102337', trim='#e38535';
+      const shape=(p,d,fill=shell,stroke=graphite,width=2)=>
+        svgEl('path',{d,fill,stroke,'stroke-width':width,'stroke-linejoin':'round'},p);
+      const pin=(p,x,y,r,fill)=>svgEl('circle',{cx:x,cy:y,r,fill},p);
+      function joint(p,x,y,r) {
+        pin(p,x,y,r,graphite); pin(p,x,y,r*0.73,alloy);
+        pin(p,x,y,r*0.42,trim); pin(p,x-1,y-1,r*0.18,white);
+      }
+      const body=group(dog), tail=group(body);
+      shape(tail,'M-43 -66 Q-84 -58 -91 -98 L-81 -101 Q-76 -74 -42 -80Z',trim);
+      shape(tail,'M-87 -85 Q-99 -96 -88 -113 L-77 -102 -78 -91Z');
+      const legs=[];
+      function leg(front,far) {
+        const thigh=group(dog), shin=group(thigh), paw=group(shin);
+        const enamel=far?'#748398':shell;
+        shape(thigh,'M-12 -4 Q0 -18 12 -4 L7 31 -7 31Z',enamel);
+        shape(thigh,'M-7 2H7L3 20H-4Z',alloy);
+        shape(shin,'M-7 29 L-5 58 H6 L7 29Z',graphite);
+        shape(shin,'M-9 40 H9 L7 61 H-7Z',enamel);
+        shape(paw,'M-8 55 L9 55 18 63 16 68 H-10Z',enamel);
+        shape(paw,'M-10 64 H17 V69 H-10Z',graphite);
+        joint(shin,0,30,8); joint(thigh,0,0,11);
+        legs.push({front,far,thigh,shin,paw});
+      }
+      leg(true,true); leg(false,true);
+      shape(body,'M-56 -78 Q-44 -102 -5 -87 L38 -95 54 -73 35 -48 -33 -47 -57 -62Z',alloy);
+      shape(body,'M-57 -74 L-43 -94 -4 -92 20 -99 38 -82 25 -63 -36 -60Z');
+      shape(body,'M-35 -84 H15 L9 -68 H-30Z',graphite);
+      for(let i=0;i<5;i++) shape(body,'M'+(-29+i*8)+' -80 l-2 9 h5 l2 -9Z',i<3?aqua:trim,'none');
+      shape(body,'M13 -89 L31 -112 56 -99 43 -67Z',graphite);
+      shape(body,'M18 -98 L25 -108 53 -88 48 -77Z',trim);
+      leg(false,false); leg(true,false);
+      const head=group(body), ear=group(head), jaw=group(head), mast=group(head);
+      shape(head,'M64 -119 L76 -148 87 -140 83 -113Z',alloy);
+      shape(mast,'M38 -113 L23 -151', 'none',shell,3);
+      pin(mast,23,-151,5,gold);
+      shape(jaw,'M68 -88 L108 -87 101 -75 71 -76Z',trim);
+      shape(head,'M27 -100 L33 -124 55 -135 80 -128 94 -110 87 -86 61 -80 39 -87Z');
+      shape(head,'M46 -113 Q69 -128 89 -116 L97 -101 80 -92 54 -96Z',graphite);
+      const eyes=group(head);
+      for(const x of [63,83]) {
+        pin(eyes,x,-106,6,'#16758b'); pin(eyes,x,-106,4,aqua); pin(eyes,x+1,-108,1.8,white);
+      }
+      shape(head,'M66 -96 L104 -99 111 -88 97 -82 75 -85Z');
+      shape(head,'M96 -100 L112 -101 114 -92 102 -89Z',graphite);
+      shape(ear,'M40 -110 L17 -134 10 -123 21 -86 34 -91Z',trim);
+      shape(ear,'M30 -111 L17 -124 23 -98Z',graphite);
+      joint(head,38,-105,12);
+      return (x,y,size,t,{run=0,sit=0,sleep=0,look=0,bite=0,wag=0,alpha=1,shake=0}={})=>{
+        const a=t*10, z=size/220;
+        const bob=run*4*Math.sin(2*a)+shake*3*Math.cos(t*38)+sleep*31+sit*9;
+        const tilt=look+shake*12*Math.sin(t*31);
+        set(dog,shift(x,y)+' scale('+z+')');
+        dog.setAttribute('opacity',clamp(alpha,0,1));
+        set(body,shift(0,bob)+spin(-sit*18,31,-70));
+        set(head,spin(tilt,44,-91));
+        set(jaw,spin(bite*19,73,-85));
+        set(ear,spin(12*Math.cos(t*3)-sleep*64+run*17*Math.sin(a),35,-104));
+        set(mast,spin(7*Math.sin(t*3.5),38,-113));
+        set(tail,spin(-sleep*33+Math.sin(t*(4+wag*9))*(5+wag*36),-47,-69));
+        set(eyes,'translate(0 -106) scale(1 '+(0.18+0.82*Math.min(1,Math.abs(Math.cos(t*1.21))*14))+') translate(0 106)');
+        eyes.setAttribute('opacity',1-sleep);
+        for(const {front,far,thigh,shin,paw} of legs) {
+          const q=a+(front?0:Math.PI)+(far?Math.PI:0);
+          const fold=sleep*50+sit*(front?18:55);
+          const bend=run*31*Math.cos(q)+fold*(front?1:-1);
+          const hip=run*38*Math.sin(q)+bend;
+          const knee=-1.86*bend;
+          set(thigh,shift((front?32:-37)+(far?9:0),-68+bob+(front?0:sit*18))+spin(hip));
+          set(shin,spin(knee,0,30));
+          set(paw,spin(-hip-knee,0,59));
+        }
+        const rotate=(p,a,x,y)=>polar(x,y,Math.atan2(p[1]-y,p[0]-x)+a*tau/360,Math.hypot(p[0]-x,p[1]-y));
+        const world=p=>{
+          const q=rotate(rotate(p,tilt,44,-91),-sit*18,31,-70);
+          return [x+q[0]*z,y+(q[1]+bob)*z];
+        };
+        return {jaw:world([106,-84]), antenna:world(rotate([23,-151],7*Math.sin(t*3.5),38,-113))};
+      };
+    }
+
+    return { caretaker, tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
       theatre, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
       vortex, tunnel, space, rig, soft };
   })();
