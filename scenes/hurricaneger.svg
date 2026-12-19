@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-hurricaneger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Hurricaneger: a whirlwind coils down from the storm onto the sea below a cliff where a small ninja school stands. The funnel turns, the sea churns, the school lamp flickers. */
+    .scene-hurricaneger .coils ellipse { stroke-dasharray:5 4; animation:hc-turn 1.2s linear infinite }
+    .scene-hurricaneger .coils ellipse:nth-child(even) { animation-duration:.9s; animation-direction:reverse }
+    @keyframes hc-turn { to { stroke-dashoffset:-9 } }
+    .scene-hurricaneger .funnel { transform-box:fill-box; transform-origin:50% 0; animation:hc-sway 5s ease-in-out infinite alternate }
+    @keyframes hc-sway { to { transform:skewX(-4deg) } }
+    .scene-hurricaneger .lamp { animation:hc-lamp 3s steps(1,end) infinite }
+    @keyframes hc-lamp { 60% { opacity:.3 } 64% { opacity:1 } }
+    .scene-hurricaneger .wave { animation:hc-wave 3s ease-in-out infinite alternate }
+    @keyframes hc-wave { to { transform:translateX(-5px) } }
+    @media (prefers-reduced-motion: reduce) { .scene-hurricaneger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="hc-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="hc-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="hc-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#hc-edge)"/></mask>
+  </defs>
+  <g mask="url(#hc-v)">
+    <path d="M144 18q20-12 46-8 20-10 46-4 24-8 50 0 26-8 50 0 16-4 24 2v10q-40 6-80 2-40 6-80 0-30 4-56 0Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M160 16q20 4 40 0m30 2q24 4 50 0m20 2q20 3 40 0" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M144 104l20-10 14 4 18-8 12 6V110H144Z" fill="#10362b" stroke="#4f826e" stroke-width=".8"/>
+  </g>
+  <g mask="url(#hc-v)">
+    <g class="funnel"><g class="coils" stroke="#a5f3af" stroke-width=".85"><ellipse cx="260.4" cy="18" rx="30.0" ry="4.00"/><ellipse cx="259.8" cy="25" rx="28.2" ry="3.85"/><ellipse cx="259.2" cy="32" rx="26.4" ry="3.70"/><ellipse cx="258.6" cy="39" rx="24.6" ry="3.55"/><ellipse cx="258.0" cy="46" rx="22.8" ry="3.40"/><ellipse cx="257.4" cy="53" rx="21.0" ry="3.25"/><ellipse cx="256.8" cy="60" rx="19.2" ry="3.10"/><ellipse cx="256.2" cy="67" rx="17.4" ry="2.95"/><ellipse cx="255.6" cy="74" rx="15.6" ry="2.80"/><ellipse cx="255.0" cy="81" rx="13.8" ry="2.65"/><ellipse cx="254.4" cy="88" rx="12.0" ry="2.50"/><ellipse cx="253.8" cy="95" rx="10.2" ry="2.35"/><ellipse cx="253.2" cy="102" rx="8.4" ry="2.20"/><ellipse cx="252.6" cy="109" rx="6.6" ry="2.05"/></g>
+      <path d="M222 18q16 40 30 98m58-98q-22 40-32 98" stroke="#74bd90" stroke-width=".7" opacity=".7"/></g>
+    <path d="M144 112q30-2 60 0 30-3 60-1 30 2 50-1V120H144Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path class="wave" d="M150 114q6-2 12 0t12 0m14 0q6-2 12 0t12 0m30 0q6-2 12 0t12 0m24 0q6-2 12 0" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M232 116q20-6 40 0" stroke="#d6ffd6" stroke-width="1"/>
+    <path d="M296 120V74l8-10 10-2 10 6 12-4 10 8 14 2v46Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M304 80l6 10-2 12 6 8m10-38-4 14 6 10m14-14 4 10-6 12" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M318 62v-8h20v8" fill="#246047" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M312 54l16-8 16 8Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M314 54q-3 0-4 2m36-2q3 0 4 2M328 46v-3" stroke="#a5f3af" stroke-width=".8"/>
+    <path class="lamp" d="M322 57h4v3h-4zm8 0h4v3h-4z" fill="url(#hc-ph)" stroke="#a5f3af" stroke-width=".6"/>
+    <path d="M346 62v-6l3-3 3 3v6" stroke="#74bd90" stroke-width=".7"/>
+  </g>
+  <g mask="url(#hc-v)">
+    <path d="M144 128v-6q40-4 80-2 40-3 80 0 30-2 56-1v9Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M168 124q8-2 16 0m50 0q8-2 16 0m50 1q8-2 16 0" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+</svg>
