@@ -426,7 +426,7 @@
       }
     }
   }
-  function city(c,X,Y,P,t,bank=0,extras=[],plaza=0){
+  function city(c,X,Y,P,t,bank=0,extras=[],plaza=0,skip=null){
     const R=hypot(X,Y)+8;
     pose(c,0,0,1,bank);sky(c,P,R,t);
     const items=extras.slice();
@@ -437,6 +437,7 @@
     }
     for(const {x,z,h,seed,col} of blocks){
       if(plaza&&hypot(x,z)<plaza)continue;
+      if(skip&&skip(x,z))continue;
       const [sx,sy,d]=P.view([x,h/2,z]);
       if(d < -240||d>3840||abs(sx)>max(0,d)*R/P.f+320||abs(sy)>max(0,d)*R/P.f+h)continue;
       const distance=hypot(x-cx,z-cz),accent=team[seed%5];
@@ -631,65 +632,6 @@
       cuts(c,X,Y,t,[10,19,27,34]);
     }).finished;
   }
-  // The shop's service lane, the car wash and the underside of the
-  // transporter are built around the same moving, low-mounted camera.
-  function lane(c,X,Y,t,u,mode){
-    const washMode=mode==='wash',truck=mode==='truck';
-    const R=hypot(X,Y),z=u*(truck?537:304);
-    const h=truck?39+15*cos(u*2):100+38*sin(u*1.4);
-    const P=aim([sin(u*1.67)*(truck?17:54),h,z],[0,truck?46:139,z+741],0,optics);
-    const col=truck?orange:washMode?mint:yellow;
-    pose(c,0,0,1,0.087*sin(u*2));
-    sky(c,P,R,t);
-    const w=truck?137:267,H=truck?116:427;
-    const flat=(pts,color)=>face(c,P,pts,color,ink,1.4);
-    const segment=truck?164:248;
-    for(let i=27;i>=-1;i--){
-      const v=segment*i,end=v+segment;
-      if(end<z)break;
-      flat([[-w,0,v],[w,0,v],[w,0,end],[-w,0,end]],i%2?'#344263':'#2c3855');
-      flat([[-w,H,v],[w,H,v],[w,H,end],[-w,H,end]],truck?'#131428':'#283754');
-      for(const d of sides){
-        const x=w*d;
-        seg(c,P,[x*0.56,0,v],[x*0.56,0,end],col,4);
-        seg(c,P,[x*0.67,H,v+15],[x*0.67,H,end-15],truck?'#67708a':cream,6);
-        if(truck){
-          // Passing axles, exhaust pipe, springs and paired giant tires.
-          if(i%4<2){
-            flat([[x,0,v],[x,134,v],[x,134,v+93],[x,0,v+93]],navy);
-            for(let j=0;j<8;j++)seg(c,P,[x,0,v+j*12],[x,132,v+j*12+10],'#49526a',5);
-          }
-          seg(c,P,[x*0.34,H-18,v],[x*0.34,H-18,end],ink,24);
-          seg(c,P,[x*0.34,H-18,v],[x*0.34,H-18,end],'#8295ad',9);
-          if(i%3===1){
-            flat([[0,85,v],[x,85,v],[x,H,v],[0,H,v]],'#26364a');
-            seg(c,P,[0,86,v],[x,86,v],'#ac785e',4);
-            for(let j=0;j<4;j++){
-              const p=P.proj([d*(17+33*j),96,v]);
-              if(p)disc(c,p[0],p[1],min(42,3*P.f/p[2]),yellow);
-            }
-          }
-          seg(c,P,[x*0.68,106,v],[x*0.68,106,end],orange,4);
-          seg(c,P,[x*0.79,104,v],[x*0.79,104,end],iceBlue,3);
-        }else{
-          flat([[x,0,v],[x,H,v],[x,H,end],[x,0,end]],i%2?'#233559':'#255577');
-          seg(c,P,[x,0,v],[x,H,v],red,16);
-          seg(c,P,[x,271,v],[x,271,end],col,7);
-          const p=P.proj([x*0.82,134,v]);
-          if(!p||p[2]<103)continue;
-          pose(c,p[0],p[1],P.f/p[2]*0.59);
-          if(washMode)scrub(c,0,0,t+i,d);
-          else{
-            barrel(c,0,223,0);
-            for(let j=0;j<3;j++)tire(c,0,-j*101,59,t*0.43);
-          }
-          c.restore();
-        }
-      }
-      if(i%2===0)seg(c,P,[-w,H,v],[w,H,v],truck?ink:col,8);
-    }
-    c.restore();
-  }
   // Small pieces of chrome follow the same SVG crop during the chase.
   function flying(shell,c,x,y,s,a,t,flatten=0){
     shell(x,y,s,a,1,flatten);
@@ -702,13 +644,249 @@
     shine(c,22,-16,4+sin(t*6),iceBlue);
     c.restore();
   }
-  function bubbles(c,X,Y,u){
-    for(let j=0;j<125;j++){
-      const f=frac(noise(j)+u*(0.24+noise(j+74)*0.33));
-      const x=(noise(j+8)-0.5)*2*X,y=(0.5-f)*2*Y,r=12+noise(j+34)*49;
-      disc(c,x,y,r,'#c7f8ff42');ring(c,x,y,r,'#f2ffffc7',2);
-      disc(c,x-r*0.29,y-r*0.53,r*0.16,cream);
+  // ---- Act 2 replacements (Claude, Dec 19): no corridor shots. ----
+  // A projected point and the shell's screen scale for a world-sized helmet.
+  function spot(P,p,size){
+    const q=P.proj(p);
+    return q?[q[0],q[1],size*P.f/q[2]]:null;
+  }
+  // A shadow disc lying on the floor.
+  function shadowOn(c,P,x,z,r,a=0.42){
+    face(c,P,seq(18,i=>[x+r*cos(i*tau/18),1,z+r*0.8*sin(i*tau/18)]),rgba(navy,a));
+  }
+  // A small 3D car for the shop floor and the transporter decks.
+  function auto(c,P,x,y,z,col,d){
+    const pal=[deep(col,0.7),col,light(col,0.5)];
+    solid(c,P,{x0:x-62,x1:x+62,z0:z-150,z1:z+150,y0:y+16,y1:y+66,seed:3,plain:true},{pal},d);
+    solid(c,P,{x0:x-52,x1:x+52,z0:z-62,z1:z+74,y0:y+66,y1:y+112,seed:4,plain:true},{pal:[ink,'#3d6ea3','#a8e2ff']},d);
+    for(const d2 of sides)for(const w of [-96,96])
+      solid(c,P,{x0:x+d2*54,x1:x+d2*68,z0:z+w-26,z1:z+w+26,y0:y,y1:y+40,seed:5,plain:true},{pal:[ink,'#1a1f35','#4b5577']},d);
+  }
+  // 7-12 s: the shop as a roofless model, seen from a slow crane orbit.
+  // The shell ricochets off the brush rack, bounces over a car on the
+  // lift and dives into the wash booth, which coughs foam out of its roof.
+  function cutaway(b,c,X,Y,t,u){
+    const R=hypot(X,Y)+8,th=-0.82+0.34*rise(u,0,5);
+    const fit=max(1,0.85*Y/X);
+    const P=aim([930*fit*sin(th),(800-60*u)*fit,930*fit*cos(th)],[20,30,20],0,optics);
+    pose(b,0,0,1,0);sky(b,P,R,t);
+    const F=(pts,col,e,w)=>face(b,P,pts,col,e,w);
+    // Street apron, then the shop floor with its tiles and bay lines.
+    F([[-1500,0,-900],[1500,0,-900],[1500,0,1100],[-1500,0,1100]],'#232444');
+    for(let i=-4;i<=4;i++)seg(b,P,[i*300,0,680],[i*300+140,0,680],cream,5);
+    F([[-900,0,-600],[900,0,-600],[900,0,600],[-900,0,600]],'#2c3855',ink,3);
+    for(let i=-5;i<=5;i++){
+      seg(b,P,[i*160,0,-600],[i*160,0,600],'#36466a',2);
+      seg(b,P,[-900,0,i*110],[900,0,i*110],'#36466a',2);
     }
+    for(const x of [-260,200])seg(b,P,[x,0,-560],[x,0,560],yellow,4);
+    for(let i=0;i<18;i++)F([[-900+i*100,0,560],[-850+i*100,0,560],[-850+i*100,0,600],[-900+i*100,0,600]],i%2?cream:ink);
+    // The shell's hop path ends at the booth door.
+    const e=rise(u,0.15,4.45),gone=rise(u,4.4,4.75);
+    const hx=lerp(-580,405,e),hz=lerp(210,-40,e)+90*sin(e*PI);
+    const hy=48+(300-140*e)*abs(sin(e*PI*3));
+    if(gone<1)shadowOn(b,P,hx,hz,70*(1-hy/700)*(1-gone));
+    const items=[],cam=P.pos;
+    const at=(x,y,z)=>hypot(x-cam[0],y-cam[1],z-cam[2]);
+    const add=(s,pal,d)=>items.push({d:d??at((s.x0+s.x1)/2,((s.y0||0)+s.y1)/2,(s.z0+s.z1)/2),draw:()=>solid(b,P,{seed:2,plain:true,...s},{pal},999)});
+    const wall=['#0e1a35','#255577','#8ad8f0'];
+    add({x0:-900,x1:900,z0:-640,z1:-600,y1:230},wall);
+    add({x0:-940,x1:-900,z0:-640,z1:640,y1:230},wall);
+    add({x0:900,x1:940,z0:-640,z1:640,y1:230},wall);
+    for(const d of sides)add({x0:d>0?520:-940,x1:d>0?940:-520,z0:600,z1:640,y1:230},wall);
+    items.push({d:at(0,230,0)+900,draw:()=>{
+      for(const [p,q] of [[[-900,232,-600],[900,232,-600]],[[-900,232,-600],[-900,232,600]],[[900,232,-600],[900,232,600]]])
+        seg(b,P,p,q,red,6);
+    }});
+    // Tool racks with paint tins along the back wall.
+    for(let i=0;i<7;i++){
+      const x=-760+i*250;
+      add({x0:x-80,x1:x+80,z0:-598,z1:-560,y0:30,y1:190},['#141c36','#3b4560','#8b97b8']);
+      for(let j=0;j<3;j++)add({x0:x-66+j*46,x1:x-36+j*46,z0:-590,z1:-566,y0:190,y1:228},[ink,team[(i+j)%5],cream]);
+    }
+    // Parked customers' cars and the lifted car the shell hops over.
+    items.push({d:at(-470,40,-380),draw:()=>auto(b,P,-470,0,-380,'#18bb74',999)});
+    items.push({d:at(560,40,-410),draw:()=>auto(b,P,560,0,-410,pink,999)});
+    for(const d of sides)for(const w of [-120,120])add({x0:-60+d*96-9,x1:-60+d*96+9,z0:90+w-9,z1:90+w+9,y1:128},['#3a1a14',red,'#ffb3a4']);
+    items.push({d:at(-60,170,90),draw:()=>{
+      solid(b,P,{x0:-180,x1:60,z0:-90,z1:270,y0:120,y1:130,seed:2,plain:true},{pal:[ink,'#4d5a7a','#b4c4da']},999);
+      auto(b,P,-60,130,90,'#2788ff',999);
+    }});
+    // The brush rack: two spinning columns under a gantry.
+    for(const z of [130,290]){
+      add({x0:-665,x1:-615,z0:z-25,z1:z+25,y1:300},['#0d2350','#2863bf','#7fb4ff']);
+      items.push({d:at(-640,150,z)-40,draw:()=>{
+        for(let j=0;j<9;j++){
+          const y=24+j*31,w=frac(t*2.2+j*0.17);
+          seg(b,P,[-668,y,z-25+50*w],[-612,y,z-25+50*w],j%2?mint:'#38d9e3',5);
+        }
+      }});
+    }
+    add({x0:-690,x1:-590,z0:90,z1:330,y0:300,y1:330},['#3a1a14',red,'#ffb3a4']);
+    // The wash booth with its dark doorway and a foam cough at the end.
+    add({x0:420,x1:720,z0:-230,z1:110,y1:250},['#0b3b44','#1fa38f','#9ff5e2'],at(570,120,-60));
+    items.push({d:at(420,100,-60)-60,draw:()=>{
+      F([[419,0,-150],[419,0,40],[419,190,40],[419,190,-150]],'#0c1330',mint,4);
+      for(let j=0;j<6;j++){
+        const z=-140+j*34,sw=sin(t*9+j)*10;
+        seg(b,P,[419,190,z],[419,120+sw,z+6],j%2?'#38d9e3':'#2863bf',7);
+      }
+      const q=P.proj([570,300,-60]);
+      if(q){pose(b,q[0],q[1],P.f/q[2]*1.3);neon(b,0,0,190,58,'WASH',mint,30);b.restore();}
+    }});
+    // Crew on the floor, watching the runaway.
+    [[-330,330],[-170,420],[0,350],[150,430],[300,360]].forEach(([x,z],i)=>{
+      items.push({d:at(x,60,z),draw:()=>{
+        const q=P.proj([x,0,z]);
+        if(q)worker(b,q[0],q[1],P.f/q[2]*1.7,i,t+i*0.4,'wrench');
+      }});
+    });
+    items.push({d:at(-910,240,-250),draw:()=>{
+      const q=P.proj([-915,232,-250]);
+      if(q)cat(b,q[0],q[1],P.f/q[2]*0.75,t,rise(u,2,3));
+    }});
+    // Ceiling lamps hang over the open model.
+    for(const x of [-460,0,460]){
+      const q=P.proj([x,360,-120]);
+      if(q)items.push({d:0,draw:()=>{glow(b,q[0],q[1],170*P.f/q[2]*2,yellow,0.35);disc(b,q[0],q[1],10,cream);}});
+    }
+    paint(items);
+    // Foam bursts out of the booth roof once the shell is inside.
+    const burst=rise(u,4.5,5);
+    if(burst>0){
+      for(let j=0;j<26;j++){
+        const q=P.proj([470+noise(j)*220,250+burst*(80+noise(j+5)*260),-200+noise(j+9)*280]);
+        if(q){const r=(18+noise(j+3)*36)*P.f/q[2]*2.2*burst;disc(b,q[0],q[1],r,'#e9fbff');ring(b,q[0],q[1],r,'#8fe9f5',2);}
+      }
+    }
+    b.restore();
+    const h=spot(P,[hx,hy+50,hz],3);
+    return h?{x:h[0],y:h[1],s:h[2]*(1-gone),a:u*5.2}:{x:0,y:-2*Y,s:0,a:0};
+  }
+  // 12-19 s: inside the hot wash, seen through the drum's round door.
+  // The shell tumbles in suds and shrinks, then the door swings open.
+  function washer(b,c,X,Y,t,u){
+    const k=1+0.03*u,R=min(X,Y)*0.58,spin=u*2.1+u*u*0.12,open=rise(u,5.7,6.5),heat=rise(u,0.8,3.2);
+    const W=hypot(X,Y)+8;
+    pose(b,0,36,k,0.015*sin(u*1.4));
+    box(b,-W*1.2,-W*1.2,W*2.4,W*2.4,fade(b,0,-R*1.6,0,R*1.6,'#dfe8f0','#b7c6d6','#6f819c'));
+    for(let j=-9;j<=9;j++)line(b,[[j*R*0.3,-W],[j*R*0.3+R*0.2,W]],'#ffffff20',R*0.06);
+    // Control strip: temperature dial swinging to HOT, team buttons.
+    panel(b,0,-R*1.36,R*2.7,R*0.3,'#24304f',16);
+    const dx=-R*0.95,dy=-R*1.36;
+    disc(b,dx,dy,R*0.13,cream);ring(b,dx,dy,R*0.13,ink,4);
+    for(let j=0;j<7;j++)line(b,[polar(dx,dy,PI*0.8+j*0.235,R*0.09),polar(dx,dy,PI*0.8+j*0.235,R*0.12)],j>4?red:ink,3);
+    line(b,[[dx,dy],polar(dx,dy,PI*0.85+heat*1.35,R*0.1)],red,5);disc(b,dx,dy,6,ink);
+    label(b,dx+R*0.24,dy+8,'HOT',R*0.09,heat>0.6?red:'#6f819c');
+    team.forEach((col,i)=>{disc(b,R*0.25+i*R*0.17,dy,R*0.05,col);ring(b,R*0.25+i*R*0.17,dy,R*0.05,ink,3);});
+    // Door seal and the drum.
+    disc(b,0,0,R*1.17,'#56637f');disc(b,0,0,R*1.07,'#1a2240');
+    b.save();b.beginPath();b.arc(0,0,R*1.02,0,tau);b.clip();
+    disc(b,0,0,R*1.02,fade(b,0,-R,0,R,'#2c4270','#162345','#0a1230'));
+    const back=0.56,by=-R*0.05;
+    for(let r=0;r<6;r++){
+      const f=r/6,rr=lerp(R*0.98,R*back,f),cy=lerp(0,by,f);
+      for(let j=0;j<30;j++){
+        const a=j*tau/30+spin+r*0.1;
+        disc(b,rr*cos(a),cy+rr*sin(a),(5.5-3*f)*R/420,rgba('#7f9ccc',0.55+0.4*(1-f)));
+      }
+    }
+    disc(b,0,by,R*back,fade(b,0,by-R*back,0,by+R*back,'#3a5385','#1d2c52'));
+    for(let j=0;j<6;j++)line(b,[[0,by],polar(0,by,spin+j*tau/6,R*back*0.9)],'#5f7bb0',4);
+    ring(b,0,by,R*back,'#8fb0e0',3);
+    for(let i=0;i<3;i++){
+      const a=spin+i*tau/3,f=(ang,r,z)=>polar(0,lerp(0,by,z),ang,r*lerp(1,back,z));
+      poly(b,[f(a-0.09,R*0.99,0),f(a,R*0.78,0),f(a,R*0.78,1),f(a-0.09,R*0.99,1)],steel(b,-R,0,2*R,0),ink,3);
+      poly(b,[f(a,R*0.78,0),f(a+0.09,R*0.99,0),f(a+0.09,R*0.99,1),f(a,R*0.78,1)],'#9fb4cc',ink,3);
+    }
+    // Hot water sloshing in the bottom, with a foam crest.
+    const lvl=R*(0.5-0.18*rise(u,0,2.2));
+    const wave=seq(33,j=>{const x=-R*1.05+j*R*2.1/32;return [x,lvl+R*0.05*sin(j*0.7+u*4)+R*0.08*sin(u*1.3)*x/R];});
+    poly(b,[...wave,[R*1.05,R*1.1],[-R*1.05,R*1.1]],rgba(mix('#3ad0e8',orange,heat*0.35),0.55));
+    for(let j=0;j<wave.length;j+=2)disc(b,wave[j][0],wave[j][1],R*(0.05+0.03*noise(j)),'#eefcff');
+    for(let j=0;j<60;j++){
+      const fr=frac(noise(j)+u*(0.2+noise(j+74)*0.3));
+      const x=(noise(j+8)-0.5)*1.9*R,y=lvl-(fr*1.4*R),r=(8+noise(j+34)*26)*R/420;
+      disc(b,x,y,r,'#c7f8ff40');ring(b,x,y,r,'#f2ffffb0',2);
+    }
+    // Steam gathers under the glass as the dial climbs.
+    for(let j=0;j<9;j++){
+      const fr=frac(noise(j+40)+u*0.15);
+      disc(b,(noise(j+50)-0.5)*1.4*R,-R*0.6-fr*R*0.3,R*(0.18+0.1*noise(j)),rgba(cream,0.18*heat*(1-fr)));
+    }
+    b.restore();
+    ring(b,0,0,R*1.02,'#33405e',R*0.05);
+    // The door: chrome rim and glass, swinging open on its left hinge.
+    b.save();b.translate(-R*1.1,0);b.scale(1-0.82*open,1);b.translate(R*1.1,0);
+    if(open<0.98){
+      disc(b,0,0,R*0.97,rgba('#c9ecff',0.13));
+      b.save();b.globalAlpha*=0.5*(1-open);
+      line(b,seq(14,j=>polar(0,0,-2.5+j*0.07,R*0.82)),cream,R*0.05);
+      line(b,seq(6,j=>polar(0,0,-2.6+j*0.07,R*0.66)),cream,R*0.025);
+      b.restore();
+      ring(b,0,0,R*1.0,steel(b,-R,-R,2*R,2*R),R*0.11);
+      ring(b,0,0,R*1.06,ink,4);ring(b,0,0,R*0.94,ink,3);
+      box(b,R*0.98,-R*0.12,R*0.14,R*0.24,'#33405e');
+    }
+    b.restore();
+    for(const d of [-1,1])box(b,-R*1.16,d*R*0.42-R*0.06,R*0.1,R*0.12,'#33405e');
+    // Foam spills over the sill once the door is open.
+    if(open>0)for(let j=0;j<22;j++){
+      const fr=rise(u,5.8+noise(j)*0.5,7);
+      const p=[(noise(j+3)-0.5)*1.9*R,R*0.9+fr*R*(0.4+noise(j+6)*0.6)];
+      disc(b,...p,R*(0.07+0.07*noise(j+1))*open,'#eefcff');ring(b,...p,R*(0.07+0.07*noise(j+1))*open,'#8fe9f5',2);
+    }
+    b.restore();
+    // The shell rides the drum round, tumbling, and shrinks with the heat.
+    const ang=u*2.5+0.6,out=rise(u,6.05,6.95);
+    let x=R*0.36*cos(ang),y=R*0.22*sin(ang)+R*0.18;
+    x=lerp(x,X*0.55,out);y=lerp(y,-R*0.3,out)-R*0.5*sin(out*PI);
+    const s=(R/360)*(3.1-2.05*rise(u,1.6,4.6))*(1+1.2*out);
+    return {x:x*k,y:y*k+36,s:s*k,a:u*3.4+sin(u*2)*0.8};
+  }
+  // 24-31 s: a crane shot over the transporter as the tiny shell rolls
+  // along under the deck, between the axles, and darts out the side.
+  function crane(b,c,X,Y,t,u){
+    const T=-1300+480*u,lower=rise(u,0,6.5);
+    const P=aim([-980-160*lower,900-300*lower,T+120+60*u],[0,70,T+620+40*u],0,optics);
+    const items=[],cam=P.pos;
+    const at=(x,y,z)=>hypot(x-cam[0],y-cam[1],z-cam[2]);
+    const add=(s,pal)=>{const d=at((s.x0+s.x1)/2,((s.y0||0)+s.y1)/2,(s.z0+s.z1)/2);items.push({d,draw:()=>solid(b,P,{seed:6,plain:true,...s},{pal},d)});};
+    const metal=['#0d2238','#22699c','#8fcaf2'],cab=['#0d2238','#2f7fc0','#a8dcff'];
+    items.push({d:1e4,draw:()=>face(b,P,[[-175,1,T-30],[175,1,T-30],[175,1,T+1460],[-175,1,T+1460]],rgba(navy,0.55))});
+    add({x0:-150,x1:150,z0:T,z1:T+1130,y0:140,y1:168},metal);
+    add({x0:-150,x1:150,z0:T,z1:T+1130,y0:330,y1:348},metal);
+    add({x0:-36,x1:36,z0:T+20,z1:T+1300,y0:108,y1:140},['#0b0f1e','#2b3350','#6b7899']);
+    for(const d of sides)for(const z of [20,380,740,1100])add({x0:d*140-6,x1:d*140+6,z0:T+z-6,z1:T+z+6,y0:168,y1:330},['#3a1a14',red,'#ffb3a4']);
+    [[270,168,0],[760,168,1],[270,348,2],[760,348,3]].forEach(([z,y,i])=>items.push({d:at(0,y+60,T+z)-20,draw:()=>auto(b,P,0,y,T+z,team[i],999)}));
+    add({x0:-150,x1:150,z0:T+1160,z1:T+1440,y0:46,y1:320},cab);
+    add({x0:-120,x1:120,z0:T+1170,z1:T+1300,y0:320,y1:356},['#3a1708',orange,'#ffc07a']);
+    items.push({d:at(0,250,T+1442)-10,draw:()=>{
+      face(b,P,[[-130,190,T+1441],[130,190,T+1441],[130,300,T+1441],[-130,300,T+1441]],'#7fd0f0',ink,3);
+      for(const d of sides){const q=P.proj([d*110,90,T+1441]);if(q)glow(b,q[0],q[1],1900/q[2]*P.f/10,yellow,0.7);}
+    }});
+    for(const z of [80,200,880,1000,1260,1380])for(const d of sides){
+      add({x0:d>0?100:-152,x1:d>0?152:-100,z0:T+z-46,z1:T+z+46,y1:96},['#06080f','#1a1f35','#4b5577']);
+      items.push({d:at(d*153,48,T+z)-5,draw:()=>{
+        const q=P.proj([d*153,48,T+z]);
+        if(!q)return;
+        const r=40*P.f/q[2];
+        disc(b,q[0],q[1],r*0.55,'#9aa7c4');
+        for(let j=0;j<5;j++)line(b,[[q[0],q[1]],polar(q[0],q[1],-u*8+j*tau/5,r*0.5)],ink,2);
+      }});
+    }
+    items.push({d:at(-151,155,T+560)-8,draw:()=>{
+      for(let j=0;j<22;j++)seg(b,P,[-151,141,T+j*51],[-151,167,T+j*51+26],j%2?yellow:ink,6);
+      const q=P.proj([-152,240,T+560]);
+      if(q){pose(b,q[0],q[1],P.f/q[2]*1.4,0);neon(b,0,0,260,62,'WIDE LOAD',yellow,34);b.restore();}
+    }});
+    // The shell's line under the deck and out through the axle gap.
+    const run=rise(u,0.2,4.6),out=rise(u,4.6,6.5);
+    const hz=T+60+560*run+160*out,hx=18*sin(u*3)*(1-out)-330*out,hy=46+200*out*out;
+    items.push({d:at(hx,1,hz)+30,draw:()=>shadowOn(b,P,hx,hz,46*(1-hy/600))});
+    city(b,X,Y,P,t,0.04*sin(u),items,0,(x,z)=>x<0&&abs(z-T-500)<2400);
+    const h=spot(P,[hx,hy,hz],2.5);
+    return h?{x:h[0],y:h[1],s:h[2],a:-(hz-T)/48}:{x:0,y:-2*Y,s:0,a:0};
   }
   // Quarter-turn into the cross street with matching entry and exit velocities.
   function bend(u){
@@ -732,18 +910,11 @@
         pop(c,0,-192,phase(t,2.32,3.59),'STUCK',pink);
         check(c,X,Y,1-rise(t,0,0.95));
       }else if(t<12){
-        const u=t-7;
-        lane(b,X,Y,t,u,'bay');
-        x=211*sin(u*2.68);y=217-337*abs(sin(u*2.68));a=-x/73;
-        s=2.85;
-        for(const d of sides)if(abs(x-d*210)<21)glow(b,x,y,215,orange,0.75);
+        ({x,y,s,a}=cutaway(b,c,X,Y,t,t-7));
       }else if(t<19){
         const u=t-12;
-        lane(b,X,Y,t,u,'wash');
-        alpha(c,gate(u,0,1.5,5.7,7),()=>bubbles(c,X,Y,u));
-        x=163*sin(2*u);y=62*cos(u*3);a=sin(u*3)*0.32+tau*rise(u,1,4);
-        s=3.5-2.3*rise(u,2,4.7);
-        pop(c,0,-226,phase(u,4.8,6.8),'HOT WASH',yellow);
+        ({x,y,s,a}=washer(b,c,X,Y,t,u));
+        pop(c,X*0.3,-min(X,Y)*0.62,phase(u,4.8,6.8),'HOT WASH',yellow);
       }else if(t<24){
         const u=t-19;
         const P=aim([128*sin(u),134-u*21,-800+u*139],[0,78,370],0,optics);
@@ -764,9 +935,8 @@
         x=69*sin(u*1.63);y=119-u*31;s=1.34;a=2*t;
       }else if(t<31){
         const u=t-24;
-        lane(b,X,Y,t,u,'truck');
-        x=172*sin(u*1.91);y=114+79*sin(u*4.1);s=1.54+rise(u,4,6.7);a=t*5;
-        sparks(c,x,y+45,frac(u*1.27),yellow,109);
+        ({x,y,s,a}=crane(b,c,X,Y,t,u));
+        if(u<4.6)sparks(c,x,y+s*12,frac(u*1.27),yellow,60);
       }else if(t<43){
         const u=t-31;
         // Integrate the braking and acceleration curves. Both camera and
@@ -776,9 +946,10 @@
         const climb=rise(u,7,12),bank=-0.34*gate(u,5.55,6.62,7.14,7.93);
         const P=aim([cx,94+899*climb,cz],[cx+881*sin(yaw),118+215*climb,cz+881*cos(yaw)],0,optics);
         const traffic=[];
-        for(let j=0;j<16;j++){
-          // Keep the inside of the turn clear for the banking camera.
-          const vx=j%2?-125:134,vz=-2360+j*322+travel*144;
+        for(let j=0;j<9;j++){
+          // A calm street: a few cars parked at the kerb, nothing to dodge.
+          // The inside of the turn stays clear for the banking camera.
+          const vx=j%2?-150:156,vz=-2500+j*290;
           if(j===4||j===6)continue;
           traffic.push({d:hypot(vx-cx,vz-cz),draw:()=>van(b,P,vx,vz,team[j%5],t)});
         }
@@ -792,9 +963,9 @@
           const go=rise(u,2.66,3.87);
           car(b,lerp(-X-166,X+166,go),98,0.52,t,0);
         }
-        x=152*sin(u*2)*(1-wait)-131*wait;
-        y=129-211*abs(sin(u*1.71))*(1-wait)-182*climb;
-        s=2.42+0.54*climb;a=tau*(rise(u,0,2.6)+rise(u,4.1,6.7)+rise(u,8,11))-bank;
+        x=46*sin(u*0.9)*(1-wait)-131*wait;
+        y=129-44*sin(u*1.3)*(1-wait)-182*climb;
+        s=2.42+0.54*climb;a=0.16*sin(u*1.1)+tau*rise(u,4.1,6.7)-bank;
         for(const d of sides)ribbon(b,seq(22,j=>[x+d*54+sin(j*0.24)*27,y+29*j]),16,orange,climb);
       }else{
         const u=t-43,drop=rise(u,2,6.5);
@@ -812,8 +983,8 @@
         check(c,X,Y,rise(u,6.1,7));
       }
       flying(shell,c,x,y,s,a,t,squash);
-      if(t>=7&&t<43){
-        const speed=1-gate(t,32.9,33.63,34.98,35.6);
+      if(t>=19&&t<31){
+        const speed=0.8;
         for(let j=0;j<41;j++){
           const f=frac(t*(0.72+noise(j))+noise(j+9));
           const d=j%2?1:-1,ax=d*(0.5+0.7*f)*X,ay=(noise(j+3)-0.5)*2*Y*f;
