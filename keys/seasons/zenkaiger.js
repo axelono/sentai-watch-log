@@ -116,6 +116,16 @@
       c.beginPath(); gearPath(c, x + R * 0.03, y + R * 0.04, R, teeth, rot); c.stroke(); c.restore();
       // the groove inside the teeth and the face
       c.beginPath(); c.arc(x, y, R * 0.74, 0, tau); c.lineWidth = R * 0.05; c.strokeStyle = rgba(pal[0], 0.7); c.stroke();
+      c.beginPath(); c.arc(x, y, R * 0.7, PI * 1.05, PI * 1.6); c.lineWidth = R * 0.02; c.strokeStyle = rgba(white, 0.4); c.stroke();
+      if (R > 34 && !o.face) {
+        // brushed face: faint concentric rings and a sheen that turns with the gear
+        c.save(); c.globalAlpha *= 0.35;
+        for (let k = 3; k < 7; k++) { c.beginPath(); c.arc(x, y, R * k * 0.1, 0, tau); c.lineWidth = 0.8; c.strokeStyle = rgba(k % 2 ? white : pal[0], 0.5); c.stroke(); }
+        c.restore();
+        c.save(); c.beginPath(); c.arc(x, y, R * 0.68, 0, tau); c.clip();
+        c.fillStyle = fade(c, x + cos(rot) * R, y + sin(rot) * R, x - cos(rot) * R, y - sin(rot) * R, rgba(white, 0), rgba(white, 0.18), rgba(white, 0));
+        c.fillRect(x - R, y - R, R * 2, R * 2); c.restore();
+      }
     }
     if (o.face) {
       c.save(); c.beginPath(); c.arc(x, y, R * 0.7, 0, tau); c.clip();
@@ -131,6 +141,7 @@
       const hub = o.hub || GOLD;
       c.beginPath(); c.arc(x, y, R * 0.2, 0, tau); c.fillStyle = fade(c, x - R * 0.2, y - R * 0.2, x + R * 0.2, y + R * 0.2, light(hub, 0.6), hub, deep(hub, 0.5)); c.fill();
       c.beginPath(); c.arc(x, y, R * 0.08, 0, tau); c.fillStyle = deep(hub, 0.6); c.fill();
+      if (R > 28) for (let i = 0; i < 6; i++) { const an = rot + i * tau / 6, bx = x + cos(an) * R * 0.28, by = y + sin(an) * R * 0.28; disc(c, bx, by, R * 0.03, fade(c, bx - R * 0.03, by - R * 0.03, bx + R * 0.03, by + R * 0.03, '#ffffff', '#a8a8b0', '#3a3a44')); }
     }
     if (o.blank) { c.beginPath(); gearPath(c, x, y, R, teeth, rot); c.fillStyle = rgba('#20242c', 0.45); c.fill(); }
     c.restore();
@@ -296,8 +307,16 @@
     }
     // the emblem: that season's own key, standing in its sky
     if (o.emblem !== false && r > 18) keySprite(c, x - r * 0.42, y - r * 0.25, r * 0.62, W.key, 0.25 * sin(t * 0.7 + r), 0.85, 0.4);
-    // five small figures in a row, with a monster facing them on the bigger faces
-    if (r > 14) {
+    // five small figures in a row, with a monster facing them: rig bodies on the bigger faces, quick shapes on the small
+    if (r > 46) {
+      const fy = y + r * 0.36, sc = min(r * 0.26, 120) / 185, P = flat(1400, fy), fight = o.fight || 0;
+      for (let i = 0; i < 5; i++) {
+        const pl = { x: x - r * 0.42 + i * r * 0.15, y: 0, z: 0, yaw: -1.0 + 0.2 * i, scale: sc };
+        const pose = fight > 0.1 ? (frac(t * 0.9 + i * 0.37) < 0.5 ? 'ready' : 'punch') : 'stand';
+        WFIG[i].draw(c, P, pl, rig.blend('stand' === pose ? poses.stand : poses[pose], poses.stand, 1 - fight), t);
+      }
+      WMON.draw(c, P, { x: x + r * 0.5, y: 0, z: 0, yaw: 1.2, scale: sc * 1.25 }, fight > 0.1 ? 'roar' : 'stand', t);
+    } else if (r > 14) {
       const cols = ['#d23a2e', '#2f6fe0', '#f2c230', '#2fb45a', '#f27ab3'], fy = y + r * 0.34, s = min(r * 0.055, 12);
       for (let i = 0; i < 5; i++) {
         const fx = x - r * 0.25 + i * s * 2.6, bob = (o.fight || 0) * sin(t * 6 + i) * s * 0.4;
@@ -309,6 +328,9 @@
     // the light of that world, shown dimmer as the seal closes
     if (o.dim > 0) { c.fillStyle = rgba(ink, 0.8 * o.dim); c.fillRect(x - r, y - r, r * 2, r * 2); }
   }
+  // The bodies in the sealed worlds: five suits in the classic colours and a monster.
+  const WFIG = ['#d23a2e', '#2f6fe0', '#f2c230', '#2fb45a', '#f27ab3'].map(col => figure('ranger', { look: { suit: col, trim: '#ffffff', dark: '#1a1c24', accent: '#f2c230', visor: '#141820' } }));
+  const WMON = figure('brute', { tall: 1.1, look: { suit: '#5a2a3a', trim: '#e0c8a0', dark: '#1a0a10', accent: TZ.lamp, eye: '#ffd23a' } });
   // A Toziru Gear's lid: eight iris blades that close over the face as u goes 0 to 1, then a crimson lock ring.
   function seal(c, x, y, r, u, t) {
     if (u <= 0) return;
@@ -460,6 +482,26 @@
       if (m > 0) bloom(c, q[0], q[1], 12 * z + 4, T.id === 'white' ? '#dfeaff' : T.g, 0.6 * m * a);
     });
   }
+  // Drifting motes over the whole stage: two depths, slow twinkle, one colour per act.
+  function ambient(c, X, Y, t, col, n, seed, a = 0.5) {
+    if (a <= 0) return;
+    add(c, () => {
+      for (let i = 0; i < n; i++) {
+        const z = 1 + 2 * noise(i + seed), x = ((noise(i + seed + 1) - 0.5) * X * 2.4 + 40 * sin(t * 0.2 / z + i)), y = Y * 1.2 - frac(noise(i + seed + 2) + t * 0.015 / z) * Y * 2.4;
+        glow(c, x, y, (5 + 9 * noise(i + seed + 3)) / z, col, a * (0.4 + 0.6 * (0.5 + 0.5 * sin(t * (0.6 + noise(i + seed + 4)) + i))));
+      }
+    });
+  }
+  // Tiny gears in the five colours tumbling down after a big beat (from t0).
+  function confetti(c, X, Y, t, t0, n = 90, a = 1) {
+    const u = t - t0; if (u <= 0 || a <= 0) return;
+    for (let i = 0; i < n; i++) {
+      const st = noise(i + 2400) * 0.8, k = u - st; if (k <= 0) continue;
+      const x = (noise(i + 2401) - 0.5) * X * 2.2 + 60 * sin(k * 1.3 + i), y = -Y * 1.1 + k * (140 + 120 * noise(i + 2402)), r = 5 + 8 * noise(i + 2403);
+      if (y > Y * 1.1) continue;
+      c.save(); c.globalAlpha *= a * min(1, k * 2); c.translate(x, y); c.scale(1, 0.35 + 0.65 * abs(sin(k * 3 + i))); shadedGear(c, 0, 0, r, 8, k * 5 + i, [deep(WHEEL[i % 5], 0.5), WHEEL[i % 5], light(WHEEL[i % 5], 0.6)], { spokes: 0 }); c.restore();
+    }
+  }
   // The rolling gear wipe: a dark gear larger than the stage rolls across at each cut (cut at its centre), turning as
   // it rolls. Dark, never light.
   function gearWipe(c, X, Y, t, cuts, dir = 1) {
@@ -514,7 +556,20 @@
       const ax = (i - 20) * 260, h = 120 + 260 * noise(i + 77) + (noise(i + 78) > 0.8 ? 500 : 0);
       face(b, P, [[ax, 0, 7200], [ax + 200, 0, 7200], [ax + 200, h, 7200], [ax, h, 7200]], rgba(tint(pal.haze, pal.mid, 0.4), 0.55));
     }
+    // two layers of clouds drifting at different speeds, and birds crossing
+    if (o.clouds !== false) for (let i = 0; i < 14; i++) {
+      const layer = i % 2, az = (noise(i + 1200) - 0.5) * 2.6 + t * (layer ? 0.006 : 0.003), el = 0.12 + 0.3 * noise(i + 1201) + layer * 0.1;
+      const q = farPoint(P, az, el); if (!q || abs(q[0]) > X * 1.8 || abs(q[1]) > Y * 1.8) continue;
+      cloud(b, q[0], q[1], (layer ? 1.1 : 0.7) + 0.5 * noise(i + 1202), tint(white, pal.low, 0.25), tint(pal.mid, pal.top, 0.2), white, layer ? 0.3 : 0.15);
+    }
+    if (o.birds !== false) for (let i = 0; i < 10; i++) {
+      const az = (noise(i + 1250) - 0.5) * 2 + t * 0.02 * (0.6 + noise(i + 1251)), el = 0.18 + 0.12 * noise(i + 1252) + 0.01 * sin(t * 2 + i);
+      const q = farPoint(P, az, el); if (!q) continue; const w = 5 + 4 * noise(i + 1253), fl = sin(t * 9 + i * 2) * w * 0.5;
+      line(b, [[q[0] - w, q[1] - fl], [q[0], q[1]], [q[0] + w, q[1] - fl]], rgba(deep(pal.top, 0.5), 0.7), 1.6);
+    }
     face(b, P, [[-6000, 0, -800], [6000, 0, -800], [6000, 0, 7400], [-6000, 0, 7400]], q => vfade(b, q, pal.ground[2], pal.ground[1], pal.ground[0]));
+    // pavements along the main street
+    for (const s2 of [-1, 1]) face(b, P, [[s2 * 70, 0.6, -800], [s2 * 110, 0.6, -800], [s2 * 110, 0.6, 7400], [s2 * 70, 0.6, 7400]], q => vfade(b, q, tint(pal.ground[2], white, 0.15), pal.ground[1], pal.ground[0]));
     face(b, P, [[-70, 0.5, -800], [70, 0.5, -800], [70, 0.5, 7400], [-70, 0.5, 7400]], pal.road);
     for (let z = -700; z < 7000; z += 170) if (floor(z / 170) % 5) {
       const dash = [[-4, 1, z + 30], [4, 1, z + 30], [4, 1, z + 110], [-4, 1, z + 110]];
@@ -533,10 +588,30 @@
         if (s.tower) {
           // brass bands and the crown gear, turning
           for (let k = 1; k < 4; k++) { const y = box.y1 * k / 4; seg(b, P, [s.x0, y, s.z0 - 1], [s.x1, y, s.z0 - 1], rgba(BRASS[1], 0.9), max(1, P.f * 6 / max(60, d))); }
-          if (g > 0.6) gear3(b, P, [s.cx, box.y1 + s.crown, s.z0 - 4], [1, 0, 0], [0, 1, 0], s.crown * 1.6, 12, t * 0.6 * (s.seed % 2 ? 1 : -1), BRASS, 6, { a: rise(g, 0.6, 1) });
+          if (g > 0.6) {
+            const dir = s.seed % 2 ? 1 : -1;
+            gear3(b, P, [s.cx, box.y1 + s.crown, s.z0 - 4], [1, 0, 0], [0, 1, 0], s.crown * 1.6, 12, t * 0.6 * dir, BRASS, 6, { a: rise(g, 0.6, 1) });
+            if (d < 2600) gear3(b, P, [s.cx + s.crown * 2.3, box.y1 + s.crown * 0.6, s.z0 - 6], [1, 0, 0], [0, 1, 0], s.crown * 0.9, 8, -t * 0.6 * dir * 12 / 8 + 0.2, CHROME, 4, { a: rise(g, 0.6, 1) });
+            if (d < 3000 && s.seed % 3 === 0) { const q = P.proj([s.cx - s.crown, box.y1 + 10, s.z0]); if (q) for (let k = 0; k < 4; k++) { const ph = frac(t * 0.25 + k / 4 + noise(s.seed)), sc = P.f / q[2]; glow(b, q[0] - ph * 30 * sc, q[1] - ph * 160 * sc, (24 + 60 * ph) * sc, '#f4f0ec', 0.45 * (1 - ph)); } }
+          }
           if (o.lamps) { const q = P.proj([s.cx, box.y1 + s.crown, s.z0 - 8]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 60 / q[2], '#ffd27a', 0.5 * o.lamps)); }
         }
       } });
+    }
+    // traffic on the main street, both ways, and lamp posts along the pavements
+    if (o.traffic !== false) for (let i = 0; i < 18; i++) {
+      const dir = i % 2 ? 1 : -1, sp = 90 + 60 * noise(i + 1300), z = -600 + frac(noise(i + 1301) + dir * t * sp / 7600) * 7600, x = dir * (22 + 18 * noise(i + 1302));
+      const v = P.view([x, 12, z]); if (v[2] < 30 || v[2] > 4200) continue;
+      const col = [...CANDY[i % 6]], d = hypot(...v);
+      items.push({ d, draw: () => {
+        solid(b, P, { x0: x - 13, x1: x + 13, z0: z - 30, z1: z + 30, y1: 14, seed: i, plain: true }, { pal: col, lit: 0 }, d);
+        solid(b, P, { x0: x - 10, x1: x + 10, y0: 14, z0: z - 14, z1: z + 16, y1: 24, seed: i + 1, plain: true }, { pal: ['#141a24', '#5a7aa0', '#dff4ff'], lit: 0 }, d);
+        if (o.lamps) for (const sx of [-8, 8]) { const q = P.proj([x + sx, 9, z - dir * 31]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 14 / q[2], dir > 0 ? '#ff5a4a' : '#fff4d0', 0.7 * o.lamps)); }
+      } });
+    }
+    for (let z = -400; z < 4200; z += 340) for (const sx of [-1, 1]) {
+      const p0 = [sx * 96, 0, z], v = P.view([sx * 96, 40, z]); if (v[2] < 20 || v[2] > 3600) continue;
+      items.push({ d: hypot(...v), draw: () => { seg(b, P, p0, [sx * 96, 70, z], '#3a3e48', max(1, P.f * 3 / v[2])); seg(b, P, [sx * 96, 70, z], [sx * 80, 74, z], '#3a3e48', max(1, P.f * 2.4 / v[2])); const q = P.proj([sx * 80, 72, z]); if (q) { disc(b, q[0], q[1], max(1, P.f * 4 / q[2]), o.lamps ? '#fff0c8' : '#e8ecf0'); if (o.lamps) add(b, () => glow(b, q[0], q[1], P.f * 40 / q[2], '#ffd88a', 0.55 * o.lamps)); } } });
     }
     for (const [a, bb] of CITY.pipes) {
       const ga = grow(a), gb = grow(bb); if (min(ga, gb) < 0.9) continue;
@@ -630,7 +705,7 @@
   // the city camera: low on the main street looking north, rising a little
   function a1Wave(b, c, t, u, S) {
     const { X, Y, f } = S, shake = 3 * gate(u, 0.5, 1, 5, 5.8);
-    const P = aim([sin(u * 23) * shake, 40 + u * 6, -360 + u * 30], [0, 180 + u * 10, 2400], 0, { f });
+    const P = aim([sin(u * 23) * shake, 170 + u * 22, -420 + u * 40], [0, 150 + u * 20, 2400], 0, { f });
     const front = 3800 - 700 * u;               // the wave of towers rolls toward the camera
     const grow = s => !s.tower ? 1 : rise(front - s.cz, 0, 500);
     const dust = [];
@@ -640,7 +715,7 @@
     add(c, () => {
       for (const s of dust) { const q = P.proj([s.cx, 10, s.cz]); if (!q) continue; const sc = P.f / q[2]; c.save(); c.globalAlpha *= 0.55; puffs(c, q[0], q[1], 60 * sc, 0.5, s.seed, '#b0a490'); c.restore(); }
     });
-    for (const s of dust) for (let i = 0; i < 8; i++) {
+    for (const s of dust) for (let i = 0; i < 16; i++) {
       const g = grow(s), k = noise(s.seed + i), q = P.proj([s.cx + (k - 0.5) * 120, 20 + g * s.full * (0.4 + 0.6 * noise(s.seed + i + 9)), s.cz + (noise(s.seed + i + 3) - 0.5) * 120]);
       if (q) { const r = P.f * (6 + 6 * k) / q[2]; poly(c, [[q[0] - r, q[1]], [q[0], q[1] - r * 0.7], [q[0] + r * 0.8, q[1] + r * 0.3]], fade(c, q[0], q[1] - r, q[0], q[1] + r, CANDY[i % 6][2], CANDY[i % 6][1], CANDY[i % 6][0])); }
     }
@@ -794,6 +869,15 @@
     const P = flat(1400, Y * 0.62);
     GRAN.draw(b, P, { x: X * 0.12, y: 0, z: 120, yaw: 0.25, scale: 1.6 }, idle('stand', t, 2), t);
     KAITO.draw(b, P, { x: -X * 0.42, y: 0, z: -40, yaw: -0.6, scale: 1.8 }, idle({ ...poses.stand, chest: [0.25, -0.3, 0], armR: [1.1, 0, -0.2], foreR: [1.4, 0, 0], head: [0, 0.6 * phase(u, 2.2, 2.8), 0] }, t, 1), t);
+    // a Kikainoid customer at the far end of the counter, and two cups steaming on it
+    KIKAI[2].draw(b, P, { x: X * 0.62, y: 0, z: 200, yaw: -0.5, scale: 1.5 }, idle({ ...poses.stand, armL: [1.0, 0, 0.3], foreL: [1.2, 0, 0] }, t, 6), t);
+    for (const [cx2, sd] of [[-X * 0.2, 1], [X * 0.45, 2]]) {
+      const cyp = Y * 0.38 - 14;
+      poly(c, [[cx2 - 22, cyp - 40], [cx2 + 22, cyp - 40], [cx2 + 18, cyp], [cx2 - 18, cyp]], fade(c, cx2 - 22, 0, cx2 + 22, 0, '#d8d0c8', '#ffffff', '#b8b0a8'), rgba('#5a4a3a', 0.6), 1.5);
+      c.beginPath(); c.arc(cx2 + 26, cyp - 22, 10, -PI / 2, PI / 2); c.lineWidth = 4; c.strokeStyle = '#e8e0d8'; c.stroke();
+      for (let k = 0; k < 5; k++) { const ph = frac(t * 0.35 + k / 5 + sd * 0.3); c.save(); c.globalAlpha *= 0.3 * (1 - ph) * ph * 4; line(c, [[cx2, cyp - 44], [cx2 + 10 * sin(t * 2 + k), cyp - 44 - ph * 60], [cx2 - 6 * sin(t * 1.6 + k), cyp - 44 - ph * 120]], '#ffffff', 5); c.restore(); }
+    }
+    ambient(c, X, Y, t, '#ffe0b0', 40, 2800, 0.4);
     // the counter front
     const cy = Y * 0.38;
     b.save(); c.fillStyle = fade(c, 0, cy, 0, Y * 1.2, '#b8784a', '#7a4422', '#3a1e0e'); c.fillRect(-X * 1.2, cy, X * 2.4, Y);
@@ -806,7 +890,7 @@
   // of Sentai Gears (one blank that never turns) and the Geartlinger rising on its pedestal.
   function a1Lab(b, c, t, u, S) {
     const { X, Y, f } = S, cu = ease(phase(u, 0, 4.8));
-    const P = aim([lerp(0, 90, cu), lerp(520, 150, cu), lerp(-200, -140, cu)], [0, lerp(40, 140, cu), 900], 0, { f });
+    const P = aim([lerp(0, 90, cu), lerp(350, 150, cu), lerp(-200, -140, cu)], [0, lerp(40, 140, cu), 900], 0, { f });
     b.fillStyle = '#05070c'; b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
     const rows = 7, lit = i => lightUp(u, 0.6 + i * 0.32, 1.0 + i * 0.32), L = 420, Hh = 380, D = 1500;
     const all = rows ? clamp(lit(0) * 0.4 + lit(rows - 1) * 0.6, 0, 1) : 1;
@@ -924,6 +1008,7 @@
     const jr = JURAN.draw(c, P, { x: X * 0.2, y: 0, z: 0, yaw: -0.25, scale: 2.2 }, idle(u < 1.9 ? 'victory' : { ...poses.ready, armL: [2.4, 0, 0.3], foreL: [0.3, 0, 0] }, t, 2), t);
     // the past team's gear held up, its face showing that season's key
     if (jr && jr.joints.handL && u > 1.9) { const h = jr.joints.handL, k = phase(u, 1.9, 2.4); shadedGear(c, h[0], h[1] - 40, 54 * k, 12, t * 2, ['#4a3a10', '#e0b040', '#fff0b0'], { glowA: 0.6 * k, face: (cc, r) => { cc.fillStyle = fade(cc, h[0], h[1] - 40 - r, h[0], h[1] - 40 + r, '#2a0a14', '#8a2a3a', '#ffb88a'); cc.fillRect(h[0] - r, h[1] - 40 - r, r * 2, r * 2); keySprite(cc, h[0], h[1] - 40, r * 1.8, 'ninninger', 0, 1, 0); } }); }
+    confetti(c, X, Y, t, t - u + 0.8, 70, 0.8);
     const said = gate(u, 0.4, 0.8, 3.8, 4.4);
     if (said > 0) { c.save(); c.globalAlpha = said; label(c, 0, -Y * 0.78, 'KIKAI SENTAI', 30, goldH); label(c, 0, -Y * 0.66, 'ZENKAIGER!', 62, white); c.restore(); }
   }
@@ -973,6 +1058,7 @@
       gauge(c, kp, kz, t > ACT1[12] ? lands.reduce((s, v) => s + v, 0) * 0.2 : 0, t, keyA);
       keyLight(c, kp, kz, t, lands, lands, keyA * (t > ACT1[12] ? 1 : 0.5));
       place(key, kp[0], kp[1], kz, 0, keyA * (t < ACT1[12] - 0.4 && t > 2.4 ? 0.9 : 1));
+      ambient(c, X, Y, t, t < ACT1[1] || t > ACT1[12] ? '#c8c0ff' : '#fff0c8', 70, 2500, 0.35);
       gearWipe(c, X, Y, t, [ACT1[0], ACT1[2], ACT1[4], ACT1[6], ACT1[9], ACT1[12]]);
       dips(c, X, Y, t, [ACT1[1], ACT1[3], ACT1[5], ACT1[7], ACT1[8], ACT1[10], ACT1[11]]);
       if (t > 67.2) full(c, X, Y, rgba(night, 0.92 * rise(t, 67.2, 68)));
@@ -1220,6 +1306,7 @@
       gauge(c, kp, kz, 1 + 3 * rise(t, 1, 48), t, ka);
       keyLight(c, kp, kz, t, [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], ka * 0.6);
       place(key, kp[0], kp[1], kz, 0, ka * 0.92);
+      ambient(c, X, Y, t, '#ffe8b0', 80, 2600, 0.35);
       gearWipe(c, X, Y, t, [ACT2[1], ACT2[3], ACT2[5], ACT2[8]], -1);
       dips(c, X, Y, t, [ACT2[0], ACT2[2], ACT2[4], ACT2[6], ACT2[7], ACT2[9]]);
       if (t < 1.0) full(c, X, Y, rgba(night, 0.92 * (1 - rise(t, 0, 1.0))));
@@ -1240,6 +1327,60 @@
     'go-onger', 'shinkenger', 'goseiger', 'gokaiger', 'go-busters', 'kyoryuger', 'toqger', 'ninninger', 'zyuohger', 'kyuranger',
     'lupat', 'ryusoulger', 'kiramager'];
   const ERA_LIGHT = ['#ffb85a', '#7cc4ff', '#5ff0d4'];
+  // The finished robot as a full 3D body for the flight and the landing: the rig's mecha in the log robot's colours,
+  // with its red and white thruster wings behind the shoulders.
+  // The log robot's own markings painted onto the box parts: cobalt chest with a gold V and a red jewel, red shoulder
+  // pads and shin plates, cobalt forearm bands.
+  function robotPaint(c, part) {
+    const F = part.faces && part.faces.front; if (!F || F.length < 4) return;
+    const at = (u, v) => mix(mix(F[0], F[1], u), mix(F[3], F[2], u), v), u = part.unit || 1;
+    const quad = (u0, u1, v0, v1, col) => { const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]; poly(c, q, fade(c, q[0][0], q[3][1], q[0][0], q[0][1], light(col, 0.35), col, deep(col, 0.45)), rgba(ink, 0.5), max(0.5, u * 0.6)); };
+    if (part.name === 'chest') {
+      quad(0.14, 0.86, 0.38, 0.92, '#2a4ab8');
+      const v = [at(0.12, 0.95), at(0.5, 0.48), at(0.88, 0.95)];
+      line(c, v, '#e9b949', max(1.5, u * 5)); line(c, v, rgba('#fff4c0', 0.8), max(0.8, u * 1.6));
+      const j = at(0.5, 0.62); bloom(c, j[0], j[1], u * 10 + 2, '#ff3a3a', 0.7); disc(c, j[0], j[1], u * 5 + 1, '#d23a2e');
+    } else if (part.name === 'padL' || part.name === 'padR') quad(0.05, 0.95, 0.05, 0.95, '#d23a2e');
+    else if (part.name === 'shinL' || part.name === 'shinR') { quad(0.15, 0.85, 0.55, 0.92, '#d23a2e'); quad(0.3, 0.7, 0.2, 0.45, '#e9b949'); }
+    else if (part.name === 'foreL' || part.name === 'foreR') quad(0.05, 0.95, 0.15, 0.4, '#2a4ab8');
+    else if (part.name === 'hips') quad(0.3, 0.7, 0.2, 0.9, '#d23a2e');
+  }
+  const ROBOT = figure('mecha', { tall: 1, build: 1.12, look: { suit: '#ece6da', trim: '#d23a2e', dark: '#1e2a52', accent: '#e9b949', visor: '#151b2a', eye: '#7ff4ff', light: [-0.4, 0.8, -0.5], decorate: robotPaint } });
+  const HERO = { root: [0, -8, 0], chest: [-0.08, 0.28, 0], head: [-0.12, -0.3, 0], armR: [2.2, 0, -0.55], foreR: [0.5, 0, 0], armL: [0.35, 0, 0.6], foreL: [1.5, 0, 0],
+    legL: [0.12, 0, 0.34], shinL: [-0.12, 0, 0], legR: [-0.12, 0, -0.32], shinR: [-0.1, 0, 0], footL: [0.05, 0, 0], footR: [0.05, 0, 0] };
+  const FLY = { chest: [0.05, 0, 0], head: [-0.2, 0, 0], armR: [2.95, 0, -0.12], foreR: [0.1, 0, 0], armL: [0.25, 0, 0.3], foreL: [0.5, 0, 0],
+    legL: [0.2, 0, 0.05], shinL: [-0.55, 0, 0], legR: [-0.15, 0, -0.05], shinR: [-0.2, 0, 0], footL: [0.5, 0, 0], footR: [0.4, 0, 0] };
+  function robotBody(c, P, place, pose, t, o = {}) {
+    const s = place.scale || 1, yaw = place.yaw || 0, J = ROBOT.solve(place, pose), top = J.chest.z, ch = J.chest.a;
+    const R3 = [cos(yaw), 0, -sin(yaw)], B3 = [sin(yaw), 0, cos(yaw)], at = (o3, x, y, z) => [o3[0] + R3[0] * x * s + B3[0] * z * s, o3[1] + y * s, o3[2] + R3[2] * x * s + B3[2] * z * s];
+    const spread = o.wings ?? 1;
+    c.save(); c.globalAlpha *= o.a ?? 1;
+    // the wings, behind: an outer red blade and an inner white one on each side, with a gold leading edge
+    for (const side of [-1, 1]) {
+      const root = at(top, side * 24, -8, 14), tip = at(top, side * (50 + 80 * spread), 60 + 34 * spread, 46), low = at(top, side * (36 + 56 * spread), -60, 38), mid = at(top, side * (36 + 50 * spread), 8, 30);
+      const q = [root, tip, low].map(p => P.proj(p)), q2 = [root, mid, low].map(p => P.proj(p));
+      if (q.every(Boolean)) {
+        poly(c, q, fade(c, q[0][0], q[0][1], q[1][0], q[1][1], '#7a0e14', '#d23a2e', '#ff8a7a'), rgba('#2a0808', 0.6), 1.2);
+        line(c, [q[0], q[1]], rgba('#ffe08a', 0.9), max(1, P.f * 3 * s / max(60, q[0][2])));
+      }
+      if (q2.every(Boolean)) poly(c, q2, fade(c, q2[0][0], q2[0][1], q2[1][0], q2[1][1], '#8a92a8', '#f4f2ea', '#ffffff'), rgba('#2a2e38', 0.5), 1);
+    }
+    const r = ROBOT.draw(c, P, place, pose, t, o.look ? { look: o.look } : undefined);
+    c.restore();
+    void ch;
+    return r;
+  }
+  // Thruster flames under both feet (screen joints), length k.
+  function feetThrust(c, J, size, t, k) {
+    if (!J || k <= 0) return;
+    for (const f of ['footL', 'footR']) {
+      const p = J[f]; if (!p) continue;
+      bloom(c, p[0], p[1] + size * 0.2, size * 1.4, '#ffd8a0', 0.8 * k);
+      const pts = []; for (let i = 0; i <= 10; i++) pts.push([p[0] + size * 0.15 * sin(t * 30 + i), p[1] + size * 0.3 + i * size * 0.9 * k]);
+      add(c, () => ribbon(c, pts, size * 1.1, '#ffb070', 0.5 * k));
+      add(c, () => ribbon(c, pts.slice(0, 6), size * 0.5, '#fff4e0', 0.75 * k));
+    }
+  }
   const eraOf = i => i < 9 ? 0 : i < 31 ? 1 : 2;       // Showa to Liveman, Heisei to Lupinranger VS Patranger, then Reiwa
   const RS = 1.6, RW = sy => [0, (548 - sy) * RS, 0];
   // Where each of the 41 parts sits on the robot (robot units), read from the drawn robot when the browser can, or
@@ -1303,6 +1444,47 @@
     for (const s of [-1, 1]) for (let z = z0 + 100; z < z1; z += 300) seg(b, P, [s * (W - 4), 0, z], [s * (W - 4), H, z], '#2a3a44', 3);
     for (const s of [-1, 1]) seg(b, P, [s * (W - 4), 760, z0], [s * (W - 4), 760, z1], '#e3b23c', 4);
     const pq = P.proj([0, 0, 0]); if (pq) { pool(b, pq[0], pq[1], P.f * 700 / pq[2], P.f * 160 / pq[2], o.pad || '#5ff0d4', 0.35); ringOn(b, P, 0, 0, 520, rgba('#5ff0d4', 0.6), 3, 1); }
+    // hazard ring and floor markings round the pad
+    ringOn(b, P, 0, 0, 600, rgba('#e3b23c', 0.7), 5, 1, 60); ringOn(b, P, 0, 0, 640, rgba('#1a1a1a', 0.8), 5, 1, 60);
+    for (let i = 0; i < 24; i++) { const a0 = i / 24 * tau; seg(b, P, [cos(a0) * 600, 1, sin(a0) * 600], [cos(a0) * 640, 1, sin(a0) * 640], i % 2 ? '#e3b23c' : '#141414', 4); }
+    const items = [];
+    // the gantry towers either side of the robot, their arms holding its shoulders until they swing clear
+    const swing = o.gantry || 0;
+    for (const sd of [-1, 1]) {
+      const gx = sd * 620, tw = { x0: gx - 60, x1: gx + 60, z0: -60, z1: 60, y1: 1150, seed: 40 + sd };
+      items.push({ d: depthKey(P, [gx, 500, 0]), draw: () => {
+        solid(b, P, tw, { pal: ['#0e1418', '#3a4a54', '#9ab4c0'], lit: 0.4 }, 900);
+        for (let y = 80; y < 1150; y += 120) { seg(b, P, [gx - 61, y, -61], [gx + 61, y + 120, -61], '#22303a', 2); seg(b, P, [gx + 61, y, -61], [gx - 61, y + 120, -61], '#22303a', 2); }
+        for (const ay of [520, 840]) {
+          const reach = lerp(300, 40, swing), end = [gx - sd * reach, ay, lerp(0, -260, swing)];
+          solid(b, P, { x0: min(gx, end[0]) - 0, x1: max(gx, end[0]), z0: end[2] - 22, z1: end[2] + 22, y0: ay - 22, y1: ay + 22, seed: ay }, { pal: ['#141a20', '#e3b23c', '#fff0b0'], lit: 0 }, 900);
+          const q = P.proj(end); if (q) bloom(b, q[0], q[1], P.f * 26 / q[2], '#ffb070', 0.4);
+        }
+        const bq = P.proj([gx, 1170, 0]); if (bq) { const k = 0.5 + 0.5 * sin(t * 1.4 + sd); add(c, () => glow(c, bq[0], bq[1], P.f * 70 / bq[2], '#ff7a3a', 0.35 + 0.25 * k)); }
+      } });
+    }
+    // crew on the catwalks, small and dark against the lit walls
+    for (let i = 0; i < 10; i++) {
+      const sd = i % 2 ? 1 : -1, pl = { x: sd * (W - 60), y: 760, z: -1200 + i * 220, yaw: sd * PI / 2 + 0.3 * sin(t * 0.5 + i), scale: 0.5 };
+      items.push({ d: depthOf(P, pl), draw: () => PEOPLE[i % 3].draw(b, P, pl, frac(t * 0.2 + noise(i)) < 0.5 ? cycle('walk', t * 0.8 + i) : idle('stand', t, i), t, { look: { suit: '#e8743a', trim: '#f2f2f2', visor: '#2a2e38' } }) });
+    }
+    // cables hanging from the roof in long sags
+    for (let i = 0; i < 6; i++) {
+      const x0 = (i - 2.5) * 380, z0 = -800 + 300 * noise(i + 2200), pts = [];
+      for (let k = 0; k <= 16; k++) { const u2 = k / 16, q = P.proj([x0 + u2 * 260, H - 30 - sin(u2 * PI) * (260 + 120 * noise(i)), z0 + u2 * 400]); if (q) pts.push(q); }
+      items.push({ d: depthKey(P, [x0, H - 200, z0]), draw: () => { if (pts.length > 2) line(b, pts, '#0a0e12', 3); } });
+    }
+    paint(items);
+    // light shafts from the lit bars, dust in them, and steam from the floor vents
+    for (let i = 0; i < 12; i += 2) {
+      const z = z0 + 160 + i * 240, k = (o.lights || (() => 1))(i), q = P.proj([0, H - 20, z + 20]), fq = P.proj([0, 0, z + 20]);
+      if (q && fq && k > 0 && q[2] > 200) shafts(c, q[0], q[1], { angle: atan2(fq[1] - q[1], fq[0] - q[0]), spread: 0.35, length: hypot(fq[0] - q[0], fq[1] - q[1]), n: 4, width: P.f * 500 / q[2], col: ERA_LIGHT[i < 4 ? 0 : i < 8 ? 1 : 2], a: 0.16 * k, t, seed: i * 5, motes: 25 });
+    }
+    for (let i = 0; i < 8; i++) {
+      const vx = (i % 2 ? 1 : -1) * (760 + 160 * noise(i + 2300)), vz = -1200 + i * 300, q = P.proj([vx, 0, vz]); if (!q) continue;
+      const sc2 = P.f / q[2];
+      for (let k = 0; k < 4; k++) { const ph = frac(t * 0.3 + k / 4 + noise(i)); glow(c, q[0] + 20 * sc2 * sin(t + k), q[1] - ph * 260 * sc2, (40 + 120 * ph) * sc2, '#c8d8e0', 0.35 * (1 - ph)); }
+    }
   }
   // the robot as a billboard in a space shot, standing at world (0, lift, 0); returns { at(q), z } for robot units
   function robotIn(P, frame, place, lift = 0, a = 1) {
@@ -1394,7 +1576,7 @@
       else if (t < ACT3[4]) {
         const u = t - ACT3[3], cu = ease(phase(u, 0, 5));
         const P = aim([lerp(-200, 0, cu), lerp(140, 80, cu), lerp(-1300, -1000, cu)], [0, lerp(560, 900, cu), 0], 0, { f });
-        bay(b, c, P, X, Y, t, { roof: ease(phase(u, 1.2, 4.6)), pad: '#ffb070' });
+        bay(b, c, P, X, Y, t, { roof: ease(phase(u, 1.2, 4.6)), pad: '#ffb070', gantry: ease(phase(u, 0.2, 2.2)) });
         rob = robotIn(P, frame, place, 0);
         thrust(c, rob, t, 0.25 * lightUp(u, 3.4, 5));
         // the countdown gear: its rim at the foot of the screen, one tooth (and number) clicking past each half second
@@ -1406,19 +1588,23 @@
       // ---- the launch: out through the roof, past the towers and up through the clouds ----
       else if (t < ACT3[5]) {
         const u = t - ACT3[4], lift = 1800 * ramp(u, 0.4, 3) / 3.6, camY = lerp(60, lift * 0.85, rise(u, 2.2, 5)), roll = 0.06 * sin(u * 0.7);
+        let robJ = null;
+        const climber = { x: 0, y: lift, z: 0, yaw: 0.25 * sin(u * 0.6), scale: 4.7 }, climbPose = rig.blend(idle('stand', t, 3), FLY, rise(u, 0.3, 1.8));
+        const drawClimber = () => robotBody(b, P, climber, climbPose, t, { wings: 0.6 + 0.4 * rise(u, 0.6, 2) });
         if (u > 2) tell();
         const P = aim([lerp(-500, -300, u / 8), camY, -1400], [0, max(500, lift + 500), 200], roll, { f });
         b.save(); c.save(); b.rotate(roll); c.rotate(roll);
         if (camY < 2200) {
           // outside the hangar: the fused city at night around it, the open roof
           const nightPal = { top: '#04061a', mid: '#141a44', low: '#3a2a5a', sun: '#c8d8ff', ground: ['#2a2834', '#16141c', '#08080c'], road: '#14141a', haze: '#3a3a6a' };
-          city(b, c, P, X, Y, t, { pal: nightPal, sunAz: -0.5, sunEl: 0.5, lit: 0.9, lamps: 1, items: [{ d: depthKey(P, [0, 900, 0]) + 400, draw: () => { solid(b, P, { x0: -1400, x1: 1400, z0: -1700, z1: 1300, y1: 1900, seed: 1 }, { pal: ['#0a0e14', '#2a3a44', '#6a8a9a'], lit: 0.3 }, 1500); const q = P.proj([0, 1902, -200]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 1200 / q[2], '#ffd8a0', 0.4)); } }] });
+          city(b, c, P, X, Y, t, { pal: nightPal, sunAz: -0.5, sunEl: 0.5, lit: 0.9, lamps: 1, clouds: false, items: [{ d: -1, draw: () => { robJ = drawClimber(); } }, { d: depthKey(P, [0, 900, 0]) + 400, draw: () => { solid(b, P, { x0: -1400, x1: 1400, z0: -1700, z1: 1300, y1: 1900, seed: 1 }, { pal: ['#0a0e14', '#2a3a44', '#6a8a9a'], lit: 0.3 }, 1500); const q = P.proj([0, 1902, -200]); if (q) add(b, () => glow(b, q[0], q[1], P.f * 1200 / q[2], '#ffd8a0', 0.4)); } }] });
         } else {
           b.fillStyle = fade(b, 0, -Y, 0, Y, '#020410', '#0a1238', '#2a3a7a'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
           for (let i = 0; i < 160; i++) disc(b, (noise(i + 1600) - 0.5) * X * 2.4, (noise(i + 1601) - 0.5) * Y * 2.4, 1.2, rgba(white, 0.6 * noise(i + 1602)));
         }
-        rob = robotIn(P, frame, place, lift);
-        thrust(c, rob, t, lightUp(u, 0, 0.6));
+        place(frame, 0, 0, 0.01, 0, 0);
+        if (camY >= 2200) robJ = drawClimber();
+        if (robJ) feetThrust(c, robJ.joints, P.f * 4.7 * 18 / max(200, robJ.depth), t, lightUp(u, 0, 0.6));
         // smoke rolling out from the pad, and cloud layers passing down past the camera
         if (u < 4) for (let i = 0; i < 16; i++) { const q = P.proj([(noise(i + 1700) - 0.5) * 900 * (0.4 + u * 0.3), 40 + 120 * noise(i + 1701), (noise(i + 1702) - 0.5) * 900]); if (q) puffs(c, q[0], q[1], P.f * (140 + 80 * u) / q[2], 0.4, i, '#c8c0c8'); }
         const cl = phase(u, 4.2, 8);
@@ -1442,9 +1628,12 @@
         const gz = lerp(2.6, 0.25, ease(phase(u, 0, 2.6)));
         if (gz > 0.26) { const R = 420 / gz; c.save(); c.beginPath(); c.rect(-X * 2, -Y * 2, X * 4, Y * 4); gearPath(c, 0, 0, R * 0.8, 30, t * 0.4, 0.1); c.clip('evenodd'); shadedGear(c, 0, 0, R, 36, -t * 0.3, BRASS, { spokes: 0, glowA: 0.3 }); c.restore(); }
         const rz = lerp(0.9, 0.38, ease(phase(u, 0, 3))) * min(1, Y / 450), ry = lerp(Y * 0.3, 0, ease(phase(u, 0, 3)));
-        place(frame, 0, ry, rz, 0.08 * sin(u), 1);
-        rob = { at: q => [(q[0] - 200) * rz, ry + (q[1] - 223) * rz], z: rz };
-        thrust(c, rob, t, 0.8);
+        place(frame, 0, 0, 0.01, 0, 0);
+        const sc = rz * 528 / 185, bank = 0.12 * sin(u * 0.9);
+        c.save(); c.rotate(bank);
+        const fr = robotBody(c, flat(1400, ry + 92 * sc), { x: 0, y: 0, z: 0, yaw: 0.3 * sin(u * 0.5), scale: sc }, idle(FLY, t, 5, 0.6), t);
+        if (fr) feetThrust(c, fr.joints, 20 * sc, t, 0.85);
+        c.restore();
         add(c, () => { for (let i = 0; i < 60; i++) { const a = noise(i + 1900) * tau, d = frac(noise(i + 1901) + t * 0.4) * hypot(X, Y); line(c, [[cos(a) * d, sin(a) * d], [cos(a) * d * 1.08, sin(a) * d * 1.08]], rgba('#c8d8ff', 0.5 * d / hypot(X, Y)), 2); } });
       }
       // ---- the five below salute, ZENKAI! in their colours ----
@@ -1512,27 +1701,38 @@
         // skyline with machine towers, then the ground and pad
         for (let i = 0; i < 34; i++) { const bx = -X * 1.2 + i * X * 0.075, hh = Y * (0.08 + 0.14 * noise(i + 2100)) + (noise(i + 2101) > 0.82 ? Y * 0.22 : 0); b.fillStyle = fade(b, 0, Y * 0.5 - hh, 0, Y * 0.5, '#3b2f5e', '#6a4a72'); b.fillRect(bx, Y * 0.5 - hh, X * 0.06, hh); if (hh > Y * 0.25) shadedGear(b, bx + X * 0.03, Y * 0.5 - hh - 10, 16, 10, t * 0.3, ['#2a2040', '#4d3f70', '#8a7ab0'], { spokes: 0 }); }
         b.fillStyle = fade(b, 0, Y * 0.5, 0, Y, '#3a3350', '#252036', '#110e1a'); b.fillRect(-X * 1.8, Y * 0.5, X * 3.6, Y);
-        const down = ease(phase(u, 0, 3.2)), z = min(1.2, Y / 360), gy = Y * 0.78 - 335 * z * 0 , ry = lerp(-Y * 1.6, Y * 0.78 - (548 - 223) * z, down);
+        const down = ease(phase(u, 0, 2.2)), z = min(1.2, Y / 360), gy = 0, ry = Y * 0.78 - (548 - 223) * z;
         const pad = [0, Y * 0.78];
         pool(b, pad[0], pad[1], 520 * z, 70 * z, '#4fe0c8', 0.35 + 0.3 * glowLim(down >= 1 ? 1 : 0, t));
         c.save(); c.translate(pad[0], pad[1]); c.scale(1, 0.15); ring(c, 0, 0, 380 * z, rgba('#4fe0c8', 0.6), 6 / 0.15); ring(c, 0, 0, 300 * z, rgba('#ffd27a', 0.45), 4 / 0.15); c.restore();
         void gy;
-        // hand over to the page: the robot eases onto the HQ's own robot
-        const hand = rise(t, 61, 63.5);
+        // the full body comes down, lands on one knee, rises into the hero pose and holds it under the fireworks
+        const sc = z * 430 / 185, swap = rise(t, 62.4, 63.0), bodyPose = track([[0, FLY, 1.6], [2.2, poses.kneel, 0.7], [3.4, HERO, 1.9], [5.6, poses.stand]], u);
+        if (swap < 1) {
+          b.save(); b.globalAlpha *= 1 - swap;
+          const fr = robotBody(b, flat(1400, Y * 0.78), { x: 0, y: lerp(Y * 2.6, 0, down), z: 0, yaw: lerp(0.5, 0.15, rise(u, 2.2, 3.6)) * (1 - rise(u, 5, 5.6)), scale: sc }, bodyPose, t, { wings: 1 });
+          if (fr) feetThrust(c, fr.joints, 20 * sc, t, (1 - lightUp(u, 1.8, 2.4)) * (1 - swap));
+          if (fr && fr.joints.head && u > 3.4) bloom(c, fr.joints.head[0], fr.joints.head[1], 20 * sc, '#7ff4ff', 0.5 * lightUp(u, 3.4, 4) * (1 - swap));
+          b.restore();
+        }
+        // then the page's own robot takes over, and eases onto the HQ's robot
+        const hand = rise(t, 62.9, 63.8);
         let fx = 0, fy = ry, fz = z;
         if (m) { fx = lerp(0, (m.e + 200 * m.a) / k - X, hand); fy = lerp(ry, (m.f + 223 * m.d) / k - Y, hand); fz = lerp(z, m.a / k, hand); }
-        place(frame, fx, fy, fz, 0, 1);
+        place(frame, fx, fy, fz, 0, swap);
         rob = { at: q => [fx + (q[0] - 200) * fz, fy + (q[1] - 223) * fz], z: fz };
-        thrust(c, rob, t, 1 - lightUp(u, 2.4, 3.4));
-        const stomp = phase(u, 3.1, 4.4); if (stomp > 0 && stomp < 1) { c.save(); c.translate(pad[0], pad[1]); c.scale(1, 0.2); ring(c, 0, 0, (200 + 600 * stomp) * z, rgba('#ffe0b0', 0.6 * (1 - stomp)), 8 / 0.2); c.restore(); puffs(c, -260 * z, pad[1], 200 * z * stomp, stomp, 3, '#c8b8c8'); puffs(c, 260 * z, pad[1], 200 * z * stomp, stomp, 5, '#c8b8c8'); }
+        const stomp = phase(u, 2.2, 3.5); if (stomp > 0 && stomp < 1) { c.save(); c.translate(pad[0], pad[1]); c.scale(1, 0.2); ring(c, 0, 0, (200 + 600 * stomp) * z, rgba('#ffe0b0', 0.6 * (1 - stomp)), 8 / 0.2); c.restore(); puffs(c, -260 * z, pad[1], 200 * z * stomp, stomp, 3, '#c8b8c8'); puffs(c, 260 * z, pad[1], 200 * z * stomp, stomp, 5, '#c8b8c8'); }
         // the robot's lights settle, breathing slowly
-        if (down >= 1 && rob) for (const q of partPositions(frame).slice(-1)) { const p = rob.at(q); bloom(c, p[0], p[1], 18 * fz, '#4fe07a', 0.5 * breathe(t, 4, 0.3)); }
+        if (swap > 0 && rob) for (const q of partPositions(frame).slice(-1)) { const p = rob.at(q); bloom(c, p[0], p[1], 18 * fz, '#4fe07a', 0.5 * swap * breathe(t, 4, 0.3)); }
         keyShow = rise(t, 58.6, 59.6) * (1 - rise(t, 62.5, 64)); keyAt = wide ? [-X + 180, -Y + 150] : [-X + 120, -Y + 130]; keyZ = 0.42;
-        b.globalAlpha = c.globalAlpha = 1 - rise(t, 62.6, 64);
+        b.globalAlpha = c.globalAlpha = 1 - rise(t, 63.1, 64);
       }
       // the key, where a shot shows it: the ZENKAI gauge full once the robot has launched
       place(key, keyAt[0], keyAt[1], keyZ, keyRot, keyShow);
       if (keyShow > 0) { gauge(c, keyAt, keyZ, t < ACT3[4] ? 4 : 4 + rise(t, ACT3[4], ACT3[4] + 2), t, keyShow); keyLight(c, keyAt, keyZ, t, [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], keyShow); }
+      ambient(c, X, Y, t, t < ACT3[4] ? '#cfe8ff' : '#ffe8c8', 80, 2700, 0.35);
+      if (t > ACT3[6] && t < ACT3[7]) confetti(c, X, Y, t, ACT3[6] + 1.6, 110);
+      if (t > ACT3[8] && t < ACT3[9]) confetti(c, X, Y, t, ACT3[8] + 1.8, 90, 0.8);
       gearWipe(c, X, Y, t, [ACT3[1], ACT3[3], ACT3[5], ACT3[8]]);
       dips(c, X, Y, t, [ACT3[0], ACT3[2], ACT3[4], ACT3[6], ACT3[7], ACT3[9]]);
       if (t < 1.2) full(c, X, Y, rgba(night, 1 - rise(t, 0, 1.2)));
