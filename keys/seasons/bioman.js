@@ -1,890 +1,798 @@
-// Bioman — The Inheritance. Each act follows the same five family lines.
-(function (root) {
+// Bioman — A Lake Remembers. Five lights, five centuries, one shore.
+(function(root){
   'use strict';
-  const { themes, svgEl, clamp, lerp, pageLayer } = root.SentaiKeyTurnKit;
-  const BIO_LIME = '#d0ef72', BIO_LIGHT = '#f1ffd1';
-  function bioEcg(d) {
-    if (!(d >= 0) || d >= 420) return 0;
-    const seg = [[0, 0], [18, -0.18], [40, 1], [64, -0.4], [92, 0], [210, 0], [270, 0.24], [340, 0.24], [420, 0]];
-    for (let i = 1; i < seg.length; i++) if (d <= seg[i][0]) {
-      const [a, va] = seg[i - 1], [b, vb] = seg[i];
-      return va + (vb - va) * (d - a) / (b - a);
+  const {themes,lerp,mix:tint,canvas:K}=root.SentaiKeyTurnKit;
+  const {tau,phase,rise,gate,frac,noise,polar,mix,pose,box,disc,line,poly,ring,path,
+    fade,rgba,glow,ribbon,theatre,deep,space}=K;
+  const {cos,sin,PI,min,max,abs,floor,atan2}=Math;
+  const ink='#030916',blue='#0c3154',mint='#66ffdc',lime='#ceef76',sun='#fff4c3',white='#f1ffff';
+  const five=['#ff5659','#59f79a','#50a5ff','#ffdf51','#ff7dcc'];
+  const seq=(n,f)=>Array.from({length:n},(_,j)=>f(j));
+  const sides=[-1,1];
+  function dim(c,a,fn){
+    if(a<=0)return;
+    c.save();c.globalAlpha*=min(1,a);fn();c.restore();
+  }
+  function veil(c,X,Y,a,col=ink){
+    if(a>0)box(c,-X,-Y,2*X,2*Y,rgba(col,a));
+  }
+  function cut(c,X,Y,t,times){
+    for(const v of times)if(abs(t-v)<0.6)veil(c,X,Y,1-rise(abs(t-v),0,0.58));
+  }
+  function glint(c,x,y,r,col=sun){
+    if(r<0.1)return;
+    glow(c,x,y,r*1.8,col,0.59);
+    poly(c,seq(8,j=>polar(x,y,j*PI/4,j%2?0.09*r:j%4?r:1.61*r)),white);
+  }
+  function seed(c,x,y,r,col,t){
+    if(r<0.2)return;
+    glow(c,x,y,r*4,col,0.52);
+    pose(c,x,y,r/30,t*0.74);
+    disc(c,0,0,30,fade(c,-15,-26,15,26,white,col,deep(col,0.74)));
+    ring(c,0,0,32,rgba(col,0.78),2);
+    for(let i=0;i<3;i++){
+      c.rotate(tau/3);
+      path(c,'M0 0 Q-31 -4 -4 -27 Q14 -15 0 0',rgba(ink,0.41),white,1.1);
     }
-    return 0;
+    disc(c,0,0,9,white);c.restore();
   }
-
-  const tau = Math.PI * 2;
-  const mint = '#58ffd0', gold = '#ffe18f', teal = '#15cbb9';
-  const phase = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
-  const smooth = u => u * u * (3 - 2 * u);
-  const rise = (t, a, b) => smooth(phase(t, a, b));
-  const noise = i => {
-    const f = Math.sin(i * 84.19 + 1.33) * 37419.27;
-    return f - Math.floor(f);
-  };
-  const move = (x, y) => 'translate(' + x + ' ' + y + ')';
-  const group = (parent, transform = '') => svgEl('g', { transform }, parent);
-  // A canvas belongs to the SVG it illuminates, including its scroll offset.
-  function surface(parent, w, h) {
-    const host = svgEl('foreignObject', { width: w, height: h }, parent);
-    const canvas = document.createElement('canvas');
-    const ratio = Math.min(1.6, root.devicePixelRatio || 1, 1750 / Math.max(w, h));
-    canvas.width = Math.ceil(w * ratio);
-    canvas.height = Math.ceil(h * ratio);
-    canvas.style.cssText = 'width:100%;height:100%;display:block';
-    host.appendChild(canvas);
-    const c = canvas.getContext('2d');
-    if (c) c.scale(canvas.width / w, canvas.height / h);
-    return c;
-  }
-
-  function drive(node, duration, render) {
-    const clock = node.animate([{ opacity: 1 }, { opacity: 1 }], { duration, fill: 'both' });
-    let raf, previous = -1;
-    function frame() {
-      if (!node.isConnected || clock.playState === 'idle') return;
-      const t = clock.currentTime || 0;
-      if (t !== previous) render(t);
-      previous = t;
-      if (clock.playState !== 'finished') raf = requestAnimationFrame(frame);
-    }
-    raf = requestAnimationFrame(frame);
-    return { finished: clock.finished.catch(() => {}), stop() {
-      cancelAnimationFrame(raf);
-      clock.cancel();
-    } };
-  }
-
-  // Reuse tiny phosphor textures for the thousands of moving particles.
-  const lights = new Map();
-  function glow(c, x, y, r, colour, alpha = 1) {
-    if (alpha <= 0 || r <= 0) return;
-    if (!lights.has(colour)) {
-      const sprite = document.createElement('canvas');
-      sprite.width = sprite.height = 96;
-      const ctx = sprite.getContext('2d');
-      const gradient = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
-      gradient.addColorStop(0, colour);
-      gradient.addColorStop(0.22, colour + '9c');
-      gradient.addColorStop(0.62, colour + '29');
-      gradient.addColorStop(1, colour + '00');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 96, 96);
-      lights.set(colour, sprite);
-    }
-    const old = c.globalAlpha;
-    c.globalAlpha *= alpha;
-    c.drawImage(lights.get(colour), x - r, y - r, r * 2, r * 2);
-    c.globalAlpha = old;
-  }
-  function dot(c, x, y, r, colour) {
-    c.fillStyle = colour;
-    c.beginPath();
-    c.arc(x, y, r, 0, tau);
-    c.fill();
-  }
-  function stroke(c, points, colour, width) {
-    c.beginPath();
-    for (const p of points) c.lineTo(p.x, p.y);
-    c.strokeStyle = colour;
-    c.lineWidth = width;
-    c.stroke();
-  }
-
-  // The membrane breathes; on contact it stretches along the direction of travel.
-  function cell(c, x, y, r, colour, time, strain = 0) {
-    if (r < 0.5) return;
-    c.save();
-    c.translate(x, y);
-    c.scale(1 + strain, 1 / (1 + strain));
-    const skin = c.createRadialGradient(-r * 0.2, -r * 0.15, 0, 0, 0, r);
-    skin.addColorStop(0, colour + '98');
-    skin.addColorStop(0.56, colour + '18');
-    skin.addColorStop(0.89, colour + '36');
-    skin.addColorStop(1, colour + 'aa');
-    c.beginPath();
-    for (let i = 0; i < 72; i++) {
-      const a = tau * i / 72;
-      const rad = r * (1 + 0.054 * Math.sin(a * 3 + time) + 0.028 * Math.cos(a * 5 - time));
-      c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-    }
-    c.closePath();
-    c.fillStyle = skin;
-    c.fill();
-    c.lineWidth = Math.max(1, r * 0.023);
-    c.strokeStyle = colour;
-    c.stroke();
-    for (let k = 0; k < 22; k++) {
-      const a = k * 2.4 + time * (0.15 + noise(k) * 0.23), d = r * (0.32 + noise(k + 17) * 0.53);
-      dot(c, Math.cos(a) * d, Math.sin(a) * d, r * (0.012 + noise(-k) * 0.045), colour + 'ac');
-    }
-    glow(c, 0, 0, r * 0.7, colour);
-    dot(c, 0, 0, r * 0.18, colour);
-    glow(c, -r * 0.06, -r * 0.06, r * 0.23, '#ffffff');
-    c.beginPath();
-    c.arc(0, 0, r * 0.85, 3.62, 4.5);
-    c.strokeStyle = '#effff4b0';
-    c.lineWidth = r * 0.045;
-    c.stroke();
-    c.restore();
-  }
-
-  function helix(back, front, at, radius, turns, spin) {
-    const count = Math.round(turns * 28);
-    const previous = [];
-    for (let k = 0; k <= count; k++) {
-      const u = k / count, centre = at(u), a = spin + u * turns * tau;
-      const ends = [];
-      for (let side = 0; side < 2; side++) {
-        const sign = side ? -1 : 1, z = Math.cos(a) * sign;
-        const colour = side ? mint : BIO_LIME;
-        const offset = sign * radius * Math.sin(a);
-        const p = { x: centre.x + centre.nx * offset, y: centre.y + centre.ny * offset };
-        const c = z > 0 ? front : back;
-        const size = Math.max(1.2, radius * (0.062 + z * 0.026));
-        if (previous[side]) {
-          stroke(c, [previous[side], p], colour + '36', size * 2.3);
-          stroke(c, [previous[side], p], colour + (z > 0 ? 'ed' : '80'), size * 0.77);
-        }
-        if (k % 2 === 0) {
-          glow(c, p.x, p.y, size * 3.4, colour, 0.66);
-          dot(c, p.x, p.y, size, z > 0 ? BIO_LIGHT : colour);
-        }
-        ends.push(p);
-        previous[side] = p;
-      }
-      if (k % 2 === 0) {
-        ends.forEach((p, side) => {
-          const q = ends[1 - side], f = 0.495;
-          const tip = { x: lerp(p.x, q.x, f), y: lerp(p.y, q.y, f) };
-          const colour = colours[(k / 2 + side + 1) % 5];
-          stroke(back, [p, tip], colour + 'c5', Math.max(1.5, radius * 0.049));
-        });
-      }
+  function pollen(c,X,Y,t,count,col,drift=0){
+    for(let i=0;i<count;i++){
+      const a=noise(i+130),r=0.7+3*a*a;
+      const x=X*(2*frac(noise(i)+drift*t*0.036)-1)+32*cos(t*0.63+i);
+      const y=Y*(1-2*frac(noise(i+47)+t*(0.027+0.023*a)));
+      const f=0.58+0.36*sin(t*1.7+i);
+      if(i%6===0)glow(c,x,y,r*7,col,f*0.69);
+      disc(c,x,y,r,rgba(col,f));
     }
   }
-
-  function neural(c, a, b, growth, colour, size, seed) {
-    if (growth <= 0) return;
-    let p = a;
-    for (let j = 1; j <= 16; j++) {
-      const u = j / 16;
-      if (u > growth) break;
-      const q = { x: lerp(a.x, b.x, u) + (noise(j + seed) - 0.5) * size * Math.sin(u * Math.PI),
-        y: lerp(a.y, b.y, u) + (noise(seed - j) - 0.5) * size * Math.sin(u * Math.PI) };
-      stroke(c, [p, q], colour + '85', 1.7);
-      if (j % 3 === 1) {
-        const branch = { x: q.x + size * (noise(j) - 0.5) * 2, y: q.y - size * 0.65 };
-        stroke(c, [q, branch], colour + '72', 1);
-        glow(c, branch.x, branch.y, 5, colour);
-      }
-      glow(c, q.x, q.y, j + 1 > growth * 16 ? 12 : 4, colour);
-      p = q;
-    }
-  }
-
-  const colours = ['#ff5452', '#58ed91', '#55abff', '#ffdc45', '#ff85c6'];
-  const point = (x, y) => ({ x, y });
-  const between = (a, b, u) => point(lerp(a.x, b.x, u), lerp(a.y, b.y, u));
-  const windowed = (t, a, b, c, d) => rise(t, a, b) * (1 - rise(t, c, d));
-  const dark = '#020915';
-  let active;
-
-  // All drawing is a function of the shared animation clock. Seeking, pausing
-  // and replaying must never advance a separate particle simulation.
-  function scene() {
-    active?.stop();
-    const w = innerWidth, h = innerHeight, page = pageLayer();
-    const back = surface(page, w, h), art = group(page), front = surface(page, w, h);
-    function play(seconds, render, cleanup) {
-      let stopped = false;
-      const clock = drive(page, seconds * 1000, ms => {
-        if (!back || !front) return;
-        for (const c of [back, front]) {
-          c.clearRect(0, 0, w, h);
-          c.save();
-          c.lineCap = c.lineJoin = 'round';
-        }
-        render(ms / 1000);
-        back.restore();
-        front.restore();
-      });
-      function stop() {
-        if (stopped) return;
-        stopped = true;
-        clock.stop();
-        cleanup?.();
-        page.remove();
-        if (active === job) active = null;
-      }
-      const job = { stop, finished: clock.finished.finally(stop) };
-      active = job;
-      return job;
-    }
-    return { w, h, art, back, front, play };
-  }
-
-  function sky(c, w, h, t, speed = 0) {
-    c.fillStyle = dark;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 7; i++)
-      glow(c, w * i / 6, h * (0.65 - i / 20 + 0.09 * Math.cos(t / 4 + i)), h * 0.58,
-        i % 2 ? '#234b91' : '#08485e', 0.58);
-    for (let i = 0; i < 460; i++) {
-      const z = noise(i * 7), y = noise(i + 120) * h;
-      const x = w * ((noise(i) + 40 - (t / 54 + speed) * z) % 1);
-      c.fillStyle = i % 3 ? '#9fefff' : '#fff8d5';
-      c.globalAlpha = 0.5 + 0.36 * Math.sin(i + t * 1.7);
-      c.fillRect(x, y, 0.65 + z * z * 1.5, 0.6 + z);
-    }
-    c.globalAlpha = 1;
-  }
-
-  // Generate a map once and project its latitude strips onto the moving globe.
-  function world(earth) {
-    const map = document.createElement('canvas');
-    map.width = 1024; map.height = 512;
-    const c = map.getContext('2d');
-    c.fillStyle = earth ? '#15599a' : '#145467';
-    c.fillRect(0, 0, 1024, 512);
-    for (let i = 0; i < 68; i++) {
-      let x = noise(i) * 1024, y = noise(i + 788) * 512;
-      for (let k = 0; k < 68; k++) {
-        const n = i * 89 + k;
-        const end = point(x + 38 * (noise(n) - 0.5), y + 23 * (noise(n + 788) - 0.5));
-        if (earth) dot(c, x, y, noise(n) * 17, i % 2 ? '#68ac87' : '#a8b67f');
-        else {
-          stroke(c, [point(x, y), end], k % 3 ? '#65ffc779' : '#95eaff85', 1.5);
-          dot(c, x, y, noise(n) * 2, '#deffff');
-          if (!(k % 11)) glow(c, x, y, 15, mint);
-        }
-        x = end.x; y = end.y;
-      }
-    }
-    for (let j = 0; j < 1700; j++) {
-      const x = noise(j) * 1024, y = noise(j + 53) * 512;
-      c.fillStyle = earth ? '#efffffa0' : '#91d4ff32';
-      c.fillRect(x, y + 21 * Math.sin(x / 70), noise(j + 7) * 40, 2);
-    }
-    return map;
-  }
-
-  function globe(c, map, x, y, r, t, decay) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(-0.34);
-    glow(c, 0, 0, r * 1.58, '#4cf5fe');
-    c.beginPath(); c.arc(0, 0, r, 0, tau); c.clip();
-    for (let j = 0; j < 300; j++) {
-      const v = j / 150 - 1, span = Math.sqrt(1 - v * v);
-      c.drawImage(map, 512 + t * 16 - span * 250, 252 + 160 * Math.asin(v), 500 * span + 1, 3,
-        -r * span, v * r, 2 * r * span + 1, r / 150 + 1);
-    }
-    const shade = c.createRadialGradient(-r * 0.59, -r * 0.53, 0, 0, 0, r);
-    ['#ecffff60', '#02123838', '#01051deb', '#103953', '#9ffcff'].forEach((s, i) =>
-      shade.addColorStop([0, 0.38, 0.89, 0.98, 1][i], s));
-    c.fillStyle = shade;
-    c.fillRect(-r, -r, 2 * r, 2 * r);
-    if (decay) {
-      c.fillStyle = 'rgba(2,3,19,' + decay * 0.85 + ')';
-      c.fillRect(-r, -r, 2 * r, 2 * r);
-      for (let i = 0; i < 13; i++) {
-        c.rotate(2.4);
-        let p = point(0, 0);
-        for (let k = 1; k < 29 * decay; k++) {
-          const q = point(k * r / 24, (noise(i * 29 + k) - 0.5) * r * 0.12);
-          stroke(c, [p, q], '#ff563660', r / 28);
-          stroke(c, [p, q], '#ffefbe', r / 140);
-          glow(c, q.x, q.y, r / 9, '#ff8547', 0.42);
-          p = q;
-        }
-      }
-    }
-    c.restore();
-  }
-
-  function figure(c, x, y, size, colour) {
-    c.save();
-    c.translate(x, y);
-    c.scale(size, size);
-    dot(c, 0, -0.89, 0.099, colour);
-    c.fillStyle = colour;
-    c.beginPath();
-    for (const [u, v] of [[-0.08,-0.8],[-0.18,-0.74],[-0.22,-0.4],[-0.16,-0.4],[-0.1,-0.62],
-      [-0.14,0],[-0.06,0],[0,-0.36],[0.07,0],[0.15,0],[0.1,-0.62],[0.16,-0.4],[0.22,-0.4],
-      [0.18,-0.74],[0.08,-0.8]]) c.lineTo(u, v);
-    c.fill();
-    c.restore();
-  }
-
-  // Repeat the same asymmetric branches in the final memory, down to each fork.
-  function forest(w, h) {
-    const span = Math.min(w * 0.19, h * 0.26);
-    return colours.map((colour, i) => {
-      const base = point(w / 2 + (i - 2) * span, h * 0.79), branches = [];
-      function fork(a, depth, direction, seed, lineage) {
-        const length = h * 0.106 * 0.88 ** depth;
-        const b = point(a.x + (direction + noise(seed) - 0.5) * span * 0.25 * 0.9 ** depth,
-          a.y - length * (1.05 - 0.19 * Math.abs(direction)));
-        branches.push({ a, b, depth, lineage, seed });
-        if (depth === 9) return lineage ? b : null;
-        const side = noise(seed + 14) > 0.5 ? 1 : -1;
-        fork(b, depth + 1, direction * 0.65 + side, seed * 2, false);
-        return fork(b, depth + 1, direction * 0.48 - side * 0.44, seed * 2 + 1, lineage);
-      }
-      const tip = fork(base, 0, 0, i + 17, true);
-      return { base, tip, colour, branches };
+  function caption(c,y,text,size,a,col=sun){
+    dim(c,a,()=>{
+      c.font='600 '+size+'px monospace';c.textAlign='center';c.textBaseline='middle';
+      c.lineWidth=6;c.lineJoin='round';c.strokeStyle=ink;c.strokeText(text,0,y);
+      c.fillStyle=col;c.fillText(text,0,y);
     });
   }
-
-  function memories(c, trees, h, t, age, select, pull, target, ancestors) {
-    trees.forEach(({ base, tip, colour, branches }, i) => {
-      const q = smooth(clamp(pull * 1.32 - 0.08 * i, 0, 1));
-      c.save();
-      c.translate(target.x * q, target.y * q);
-      c.scale(1 - q, 1 - q);
-      c.globalAlpha *= 1 - q;
-      const opacity = c.globalAlpha;
-      for (const { a, b, depth, lineage, seed } of branches) {
-        const u = phase(age * 10, depth, depth + 1);
-        if (u === 0) continue;
-        c.globalAlpha = opacity * (lineage ? 1 : (1 - select) * (0.35 + 0.4 * noise(seed)));
-        if (!c.globalAlpha) continue;
-        const end = u === 1 ? b : between(a, b, u);
-        c.beginPath(); c.moveTo(a.x, a.y);
-        c.quadraticCurveTo(a.x, lerp(a.y, b.y, 0.74), end.x, end.y);
-        c.strokeStyle = lineage ? BIO_LIGHT : colour;
-        c.lineWidth = Math.max(0.65, (10 - depth) ** 1.65 * h / 6400);
-        c.stroke();
-        if (lineage || !(seed % 21)) {
-          glow(c, end.x, end.y, 4 + 4 * Math.sin(t * 2 + seed) ** 2, colour);
-          if (ancestors && !lineage) figure(c, end.x, end.y, h * 0.022, BIO_LIGHT);
-        }
+  // Build the helix as a strip in depth. Far rails and bonds go behind
+  // the SVG, the close rail goes on the front glass. No screen-space spin.
+  function dna(b,c,n,axis,width,spin,turns,amount,alpha=1){
+    if(amount<=0||alpha<=0)return;
+    const verts=seq(n*4+1,i=>{
+      const u=i/(4*n),a=u*turns*tau+spin;
+      const p=axis(u),q=axis(u+0.001),angle=atan2(q[1]-p[1],q[0]-p[0])+PI/2;
+      const r=width(u)*cos(a);
+      return {p:polar(...p,angle,r),q:polar(...p,angle,-r),z:sin(a),u};
+    });
+    for(let i=0;i<verts.length;i+=4){
+      const {p,q,u}=verts[i],on=alpha*rise(amount-u,-0.04,0.025);
+      if(on<=0)continue;
+      const color=five[(i/4)%5];
+      line(b,[p,q],rgba(color,0.23*on),12);
+      line(b,[p,q],rgba(white,0.8*on),2.2);
+      for(let j=1;j<=4;j++)disc(b,...mix(p,q,j/5),3.6,rgba(color,on));
+    }
+    for(let i=1;i<verts.length;i++){
+      const {p,q,z,u}=verts[i],on=alpha*rise(amount-u,-0.04,0.025);
+      if(on<=0)continue;
+      for(const d of sides){
+        const layer=z*d>0?c:b,col=d>0?mint:lime;
+        const pts=d>0?[verts[i-1].p,p]:[verts[i-1].q,q],k=1+0.43*z*d;
+        line(layer,pts,rgba(col,0.15*on),21*k);
+        line(layer,pts,rgba(col,on*0.84),8*k);
+        line(layer,pts,rgba(white,on*0.92),2*k);
+        if(i%4===0)dim(layer,on,()=>seed(layer,...pts[1],6.6*k,col,u*17+spin));
       }
-      c.globalAlpha = opacity;
-      glow(c, base.x, base.y, h * 0.096, colour);
-      figure(c, base.x, base.y + h * 0.065, h * 0.102, dark);
-      if (select > 0 || ancestors) {
-        glow(c, tip.x, tip.y, h * 0.08, colour, ancestors ? 1 : select);
-        figure(c, tip.x, tip.y + h * 0.024, h * 0.064 * (ancestors ? 1 : select), colour);
+    }
+  }
+  // Five translucent petals, each with a different vein and seed.
+  function bloom(c,x,y,r,t,q){
+    if(q<=0)return;
+    pose(c,x,y,r/206,0.13*sin(t*0.43));
+    for(let j=0;j<5;j++){
+      const col=five[j],open=rise(q,j*0.07,0.7+j*0.07);
+      if(!open)continue;
+      pose(c,0,0,open,tau*j/5);
+      c.scale(0.32+0.68*open,1);
+      path(c,'M0 0 Q-117 -73 0 -214 Q119 -67 0 0',fade(c,0,-214,0,0,rgba(col,0.88),rgba(col,0.24),ink),col,3);
+      for(const d of sides)for(let i=1;i<=9;i++){
+        const a=i/10;
+        const p=seq(12,k=>{
+          const u=k/11;
+          return [d*sin(PI*a)*45*u,-164*a-u*38-18*sin(PI*u)];
+        });
+        line(c,p,rgba(white,0.58),1.5);
+      }
+      line(c,[[0,0],[0,-199]],sun,2);
+      seed(c,0,-106,16,col,t);
+      c.restore();
+    }
+    glow(c,0,0,171,mint,q*0.7);
+    glint(c,0,0,64*q);c.restore();
+  }
+  // A drowned observatory. Its reflecting basin holds the dying sky.
+  function observatory(c,X,Y,t){
+    const death=rise(t,2,10);
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,ink,'#112552','#72436f',ink));
+    pollen(c,X,Y,t*0.12,230,white);
+    const r=301+99*death,x=92-0.18*r,y=-123+44*death;
+    glow(c,x,y,r*1.96,mint,0.66);
+    pose(c,x,y,r/320);
+    disc(c,0,0,320,fade(c,-200,-228,160,231,'#91f7e4','#226a89','#1b2252',ink));
+    c.save();c.beginPath();c.arc(0,0,320,0,tau);c.clip();
+    for(let j=0;j<54;j++){
+      const a=j*2.4-t*0.04,z=90+230*noise(j);
+      const [cx,cy]=polar(0,0,a,z);
+      poly(c,seq(19,i=>polar(cx,cy,i*tau/19,34+43*noise(i+j*13))),rgba(j%3?'#30808d':'#68caba',0.32));
+    }
+    disc(c,128,113,350,'#040d2c98');
+    for(let j=0;j<13;j++){
+      const angle=j*2.4;
+      const pts=seq(24,i=>polar(0,-27,angle+noise(j*24+i)*0.22,18*i*death));
+      line(c,pts,rgba('#ff4f48',death*0.49),15);
+      line(c,pts,rgba(sun,death*0.93),3);
+    }
+    c.restore();
+    ring(c,0,0,320,mint,3);c.restore();
+    for(const d of sides)for(let j=0;j<7;j++){
+      const sx=d*(173+154*j+death*j*29),h=270+noise(j+d)*529;
+      pose(c,sx,320,1,d*(0.04+death*0.16));
+      path(c,'M-55 0L-55 -216L-30 -251L-27 -300L0 -356L42 -232L53 0Z',navy,blue,3);
+      box(c,-18,-h,34,h,ink);
+      for(let i=1;i<h/26;i++)box(c,-13,-i*26,9,11,i%5?blue:'#eb7958');
+      c.restore();
+    }
+    box(c,-X,280,2*X,Y,fade(c,0,280,0,Y,blue,ink));
+    for(let j=0;j<95;j++){
+      const x=(noise(j+60)-0.5)*X*2,y=281+noise(j)*Y*0.6;
+      line(c,[[x,y],[x+66+50*sin(t+j),y]],rgba(j%2?mint:sun,0.18),3);
+    }
+  }
+  const navy='#08162c';
+  // The shore is drawn in three distances. Low buildings survive at
+  // the waterline as new towers replace the fields behind them.
+  function town(c,X,Y,t,age,night,pan,water){
+    const sky=tint('#ffad7c','#193263',night);
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,water,ink,tint('#415d9e','#102245',night),sky,tint(sun,'#bd7495',night)));
+    const sx=X*0.49-pan*0.11,sy=water-376-67*cos(t*0.36);
+    glow(c,sx,sy,418,sun,0.35);disc(c,sx,sy,98,sun);
+    for(let i=0;i<90;i++){
+      const x=(noise(i)-0.5)*2*X;
+      disc(c,x,-Y+noise(i+17)*Y,1.6,rgba(white,night*0.71));
+    }
+    for(let i=0;i<3;i++){
+      const ridge=seq(141,j=>{
+        const x=(j/70-1)*X,u=x*0.005+pan*0.001+i;
+        return [x,water-91+32*i-(190-45*i)*abs(cos(u*0.73)+0.19*sin(u*5)+0.06*cos(u*13))];
+      });
+      poly(c,[...ridge,[X,water],[-X,water]],tint(['#735485','#443e73','#163959'][i],ink,night*0.45));
+      line(c,ridge,rgba(sun,0.27),2);
+    }
+    const modern=rise(age,0.76,0.99);
+    // The town changes twice before the glass towers arrive.
+    for(const d of sides){
+      const x=d*330-pan*0.42;
+      for(let j=0;j<5;j++){
+        const h=rise(age,0.17+0.047*j,0.32+0.047*j);
+        if(!h)continue;
+        pose(c,x,water-44-j*51,1-j*0.11);
+        c.scale(1,h);
+        box(c,-51,-74,102,74,'#472a41');
+        for(let w=-2;w<=2;w++)box(c,w*17-5,-52,10,44,'#ffa96f');
+        path(c,'M-112 -39 Q-52 -31 -18 -85 H18 Q52 -31 112 -39 L71 -23 H-71Z',navy,'#d38269',2);
+        for(let k=-5;k<=5;k++)line(c,[[4*k,-79],[14*k,-34]],'#4c6380',2);
+        if(j===4){
+          line(c,[[0,-82],[0,-200]],ink,7);
+          for(let k=0;k<6;k++)disc(c,0,-94-k*16,11-k,sun);
+        }
+        c.restore();
+      }
+    }
+    for(let j=-28;j<=28;j++){
+      const x=j*66-pan*0.35,h=(110+357*noise(j+103))*rise(age,0.68+noise(j)*0.19,0.98);
+      if(abs(x)>X+120||h<2)continue;
+      box(c,x,water-h,65,h,fade(c,x,0,x+64,0,navy,blue,ink));
+      if(j%4===0)line(c,[[x+32,water-h],[x+32,water-h-44]],ink,4);
+      for(let k=1;k<h/21;k++)for(let a=0;a<4;a++){
+        if(noise(k*4+a+j*431)>0.52)box(c,x+7+a*14,water-21*k,8,9,rgba(k%3?sun:mint,0.33+night*0.64));
+      }
+    }
+    for(let j=-16;j<=16;j++){
+      const x=j*122-pan*0.67,h=56+37*noise(j+21);
+      if(abs(x)>X+175)continue;
+      pose(c,x,water,0.85+age*0.24);
+      box(c,-61,-h,122,h,navy);
+      for(let k=-2;k<=2;k++){
+        box(c,k*21-7,-h+15,14,28,k%3?rgba('#ffd477',0.86):ink);
+        line(c,[[k*21,-h+14],[k*21,-h+42]],ink,2);
+      }
+      if(!modern||j%3){
+        const floors=j%9===1?4:1;
+        for(let k=0;k<floors;k++){
+          pose(c,0,-h-50*k,1-0.13*k);
+          box(c,-28,-35,56,43,blue);
+          path(c,'M-85 3 Q-47 3 -19 -36 H19 Q47 3 85 3 L52 14 H-52Z',ink,'#bf7962',2);
+          for(let n=-4;n<=4;n++)line(c,[[n*5,-34],[n*15,5]],'#475176',1.7);
+          c.restore();
+        }
       }
       c.restore();
-    });
-  }
-
-
-  function thread(c, a, b, colour, t, strength, curl, pulse) {
-    const path = [];
-    for (let k = 0; k <= 48; k++) {
-      const f = k / 48;
-      const p = between(a, b, f);
-      const bend = curl * Math.sin(Math.PI * f);
-      p.x += bend * Math.cos(t + f * 6);
-      p.y += bend * Math.sin(t + f * 9);
-      path.push(p);
     }
-    stroke(c, path, colour + '38', strength * 4);
-    stroke(c, path, colour, strength);
-    if (pulse >= 0 && pulse <= 1) {
-      const p = path[Math.round(48 * pulse)];
-      glow(c, p.x, p.y, strength * 11, colour);
-      dot(c, p.x, p.y, strength * 1.5, BIO_LIGHT);
-    }
-  }
-
-  function valley(c, w, h, t, age) {
-    const sunset = c.createLinearGradient(0, 0, 0, h);
-    sunset.addColorStop(0, '#050f28');
-    const seasons = [[186,104,143],[57,119,121],[189,105,66],[98,140,166]];
-    const k = Math.min(2, Math.floor(3 * age));
-    const band = seasons[k].map((v, i) => Math.round(lerp(v, seasons[k + 1][i], smooth(3 * age - k))));
-    sunset.addColorStop(0.68, 'rgb(' + band.join(',') + ')');
-    sunset.addColorStop(1, dark);
-    c.fillStyle = sunset;
-    c.fillRect(0, 0, w, h);
-    const r = Math.min(w, h);
-    glow(c, w * 0.72, h * 0.38, r / 4, gold, 0.55);
-    dot(c, w * 0.72, h * 0.38, r / 18, '#fff3cd');
-    for (let j = 0; j < 4; j++) {
-      c.beginPath(); c.moveTo(0, h);
-      for (let k = 0; k <= 140; k++) {
-        const x = k / 140;
-        const y = 0.55 + 0.095 * j + 0.047 * Math.sin(x * 13 + 4 * j) + 0.02 * noise(k + j * 81);
-        c.lineTo(w * x, h * y);
+    if(age>0.53){
+      const h=rise(age,0.53,0.71);
+      for(let j=-6;j<=6;j++){
+        const x=j*296-pan*0.83,y=water-221*h;
+        line(c,[[x,water],[x,y]],navy,8);
+        line(c,[[x-30,y+6],[x+30,y+6]],ink,6);
+        for(let k=0;k<2;k++)line(c,seq(21,i=>[x+14.8*i,y+10+16*k+41*sin(i*PI/20)]),ink,2);
       }
-      c.lineTo(w, h);
-      c.fillStyle = ['#27395777','#182842cc','#0c1c34',dark][j]; c.fill();
     }
-    // The eaves and crossbars sit in silhouette against the valley.
-    c.save(); c.translate(w * 0.14, h * 0.67); c.scale(r / 400, r / 400);
-    for (let j = 0; j < 4; j++) {
-      const s = 28 - 4 * j, y = -13 * j;
-      c.fillStyle = '#10162b';
-      c.fillRect(-s * 0.53, y - 10, s * 1.06, 23);
-      c.beginPath();
-      c.moveTo(-s, y - 7); c.quadraticCurveTo(-6, y - 9, 0, y - 22);
-      c.quadraticCurveTo(6, y - 9, s, y - 7); c.fill();
-      c.fillStyle = gold;
-      for (let x = -1; x <= 1; x++) c.fillRect(x * 5, y - 5, 2, 4);
+    box(c,-X,water,X*2,Y-water,fade(c,0,water,0,Y,blue,'#102b46',ink));
+    for(let j=0;j<315;j++){
+      const x=(noise(j+153)-0.5)*2*X,y=water+noise(j+39)**2*(Y-water);
+      const a=sin(t*2.2+j),l=4+noise(j+76)*41;
+      const warm=abs(x-sx)<82+53*a||j%7===1;
+      line(c,[[x-l,y+a*3],[x+l,y+a*3]],rgba(warm?sun:mint,warm?0.51:0.14),1+3*noise(j));
+    }
+  }
+  function ripple(c,x,y,r,col,a){
+    if(a<=0)return;
+    pose(c,x,y);c.scale(1,0.21);
+    ring(c,0,0,r,rgba(col,a),5);ring(c,0,0,r*0.84,rgba(col,a*0.54),3);
+    c.restore();
+  }
+  function person(c,x,y,s,col,t,modern){
+    pose(c,x,y,s);
+    const cloth=tint(col,ink,0.62);
+    for(const d of sides){
+      line(c,[[d*7,-53],[d*11,-6],[d*18,-4]],ink,13);
+      line(c,[[d*7,-53],[d*11,-10]],cloth,9);
+    }
+    path(c,modern?'M-18 -90L17 -90L23 -41L-22 -41Z':'M-18 -90L17 -90L28 -17L-28 -17Z',cloth,ink,3);
+    line(c,[[-15,-86],[13,-60]],col,4);
+    box(c,-19,-61,38,8,modern?white:ink);
+    disc(c,0,-103,15,'#e4a984');
+    path(c,'M-16 -101Q-19 -126 7 -119Q21 -113 14 -92L7 -108L-8 -102L-11 -91Z',ink);
+    if(!modern)disc(c,-7,-119,8,ink);
+    const hand=[27,-77+5*sin(t*2)];
+    line(c,[[13,-83],[21,-66],hand],ink,14);
+    line(c,[[13,-83],[21,-66],hand],col,8);
+    disc(c,...hand,5,sun);
+    seed(c,hand[0],hand[1]-17,9,col,t);c.restore();
+  }
+
+
+  // A drop becomes a lens on the five Bio Particles. Use a slow change
+  // in magnification rather than cutting between two planet shots.
+  function lens(c,x,y,r,t){
+    if(r<1)return;
+    pose(c,x,y,r/200);
+    disc(c,0,0,200,fade(c,-130,-161,143,140,'#2b898f',ink,blue,'#88ffc6'));
+    ring(c,0,0,199,mint,4);
+    ring(c,0,0,184,'#b7f6ee64',3);
+    for(let j=0;j<90;j++){
+      const a=j*2.4+t*0.17;
+      const p=polar(0,0,a,110+51*cos(j+t*0.28));
+      disc(c,...p,2+noise(j)*5,rgba(mint,0.32));
+    }
+    for(let j=0;j<5;j++){
+      const p=polar(0,0,j*tau/5+t*0.9,88+32*sin(j+t));
+      seed(c,...p,20,five[j],t);
+    }
+    path(c,'M-157 -62Q-119 -180 10 -171Q-76 -144 -157 -62','#efffffaf');
+    glint(c,-114,-147,24);c.restore();
+  }
+  // A spit of rock across the shallows anchors the silhouettes. Keep
+  // the reflections broken into short streaks instead of mirroring the sky.
+  function shoal(c,x,y,w,t){
+    pose(c,x,y);
+    const edge=seq(43,i=>[w*(i/21-1),-9-18*noise(i)*sin(i*PI/42)]);
+    poly(c,[...edge,[w*0.84,8],[-w*0.9,8]],navy);
+    line(c,edge,rgba(mint,0.39),2);
+    for(let j=0;j<16;j++){
+      const u=noise(j+7)*w*1.8-w*0.9;
+      line(c,[[u,9+2*j],[u+31+15*cos(j+t),9+2*j]],rgba(white,0.27),2);
     }
     c.restore();
-    for (let k = 0; k < 105; k++) {
-      const x = w * ((noise(k) + t / 23) % 1), y = h * ((noise(k + 40) + t / 12) % 1);
-      dot(c, x + Math.sin(t + k) * 17, y, 0.7 + noise(k) * 1.8, age < 0.4 ? '#ffbfdbac' : '#fff1c4ad');
+  }
+  function landingParty(c,t,y,modern,arrive){
+    for(let j=0;j<5;j++){
+      const x=(j-2)*154,s=1.15+0.37*cos((j-2)*0.77);
+      const foot=y+63+35*cos(j*1.9);
+      shoal(c,x,foot+9,94,t);
+      ripple(c,x,foot,64+30*sin(t+j),five[j],0.55);
+      pose(c,x,foot);c.scale(1,-0.55);
+      dim(c,0.21,()=>person(c,0,0,s,five[j],t+j,modern));c.restore();
+      person(c,x,foot,s,five[j],t+j,modern);
+      const k=rise(arrive,j*0.13,0.47+j*0.13);
+      const at=v=>[x+27*s+(1-v)*169*sin(6*v+j),foot-94*s-(1-v)*667];
+      ribbon(c,seq(28,i=>at(max(0,k-0.27+0.01*i))),13,five[j],1-k**9);
+      seed(c,...at(k),17-6*k,five[j],t);
+      glow(c,x,foot-76,166,five[j],0.36*k);
     }
   }
-
-  function vector(parent, content, x, y, width, height) {
-    const wrap = group(parent);
-    wrap.innerHTML = content;
-    const svg = wrap.firstElementChild;
-    for (const [name, value] of Object.entries({ x, y, width, height, overflow: 'visible' }))
-      svg.setAttribute(name, value);
-    return wrap;
-  }
-
-  async function charge({ rotor }) {
-    const { w, h, back, front, art, play } = scene();
-    const r = Math.min(w, h), cx = w / 2, cy = h * 0.43;
-    const bio = world(false), earth = world(true), trees = forest(w, h);
-    const key = vector(art, root.SentaiKeys.renderKey('bioman', 'after'), -120, -112, 240, 545);
-    const box = rotor.getBoundingClientRect();
-    const origin = point(box.left + box.width / 2, box.top + box.height * 112 / 545);
-    const emblem = point(cx, cy);
-    const scale = Math.min(w / 380, h / 798);
-    await play(35, t => {
-      const leave = rise(t, 33.6, 35);
-      back.globalAlpha = front.globalAlpha = windowed(t, 0, 0.42, 34, 35);
-      const alpha = back.globalAlpha;
-      if (t < 13) {
-        sky(back, w, h, t, rise(t, 6, 11) * 2.5);
-        back.globalAlpha = alpha;
-        if (t < 7.7) {
-          const collapse = rise(t, 5.4, 7.7);
-          globe(back, bio, cx, cy, r * (0.29 + 0.058 * rise(t, 0, 5)) * (1 - collapse * 0.97),
-            t, rise(t, 1.3, 5.9));
-          glow(back, cx, cy, r * 0.57, '#ffac6f', windowed(t, 4, 6, 6.2, 7.7));
-          for (let k = 0; k < 230; k++) {
-            const a = noise(k) * tau, d = r * (0.25 + noise(19 + k) * 0.37) * rise(t, 4, 7.7);
-            glow(back, cx + Math.cos(a) * d, cy + Math.sin(a) * d, 6, gold, collapse * (1 - collapse) * 3);
-          }
+  async function charge({rotor}){
+    const {X,Y,k,place,shoot,vector}=theatre(),r=rotor.getBoundingClientRect();
+    const key=vector(root.SentaiKeys.renderKey('bioman','after'),-120,-112,240,545);
+    const start=[(r.left+r.width/2)/k-X,(r.top+r.height*112/545)/k-Y];
+    await shoot(46000,(b,c,t)=>{
+      const enter=rise(t,0,2.1),leave=rise(t,2,5),returning=rise(t,27,31);
+      const small=leave*(1-returning),turn=rise(t,40,42.6);
+      const p=mix(start,mix([0,-73],[-X+94,-Y+99],small),enter);
+      const scale=lerp(r.width/240/k,lerp(1.13,0.36,small),enter);
+      place(key,...p,scale,turn*PI/2,1);
+      b.globalAlpha=c.globalAlpha=enter;
+      if(t<11){
+        observatory(b,X,Y,t);
+        const birth=rise(t,3.2,9.7);
+        for(let j=0;j<5;j++){
+          const a=j*tau/5+0.36*t;
+          const at=u=>polar(0,190-292*u,a+u*2,32+u*211);
+          const u=rise(t,2.8+j*0.49,8.2+j*0.5);
+          seed(c,...at(u),23*birth,five[j],t);
+          ribbon(b,seq(25,i=>at(max(0,u-0.48+0.02*i))),14,five[j],birth);
         }
-        if (t > 7) {
-          const approach = rise(t, 7, 11.8);
-          globe(back, earth, cx, h * (1.18 - approach * 0.22), r * (0.1 + approach * 0.59), t, 0);
+        caption(c,min(391,Y*0.8),'B I O',30,gate(t,1.6,3,6.3,8));
+      }else if(t<20){
+        const u=t-11,reach=rise(u,4,9);
+        box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,ink,'#0e2741',ink));
+        pollen(b,X,Y,t,162,white,1.1);
+        const y=-72+reach*(Y+178);
+        lens(b,0,y,74+219*rise(u,0,3.9)-279*reach,t);
+        for(const d of sides){
+          const at=v=>[d*(225+142*cos(5*v))*(1-reach),y-822*v];
+          ribbon(b,seq(32,j=>at(j/31)),21,d>0?mint:lime,reach*(1-reach)*3);
         }
+        dna(b,c,18,v=>[0,y+(v-0.5)*850],v=>306*sin(v*PI),t*2,1.65,rise(u,0,3),gate(u,0,1,4.1,7));
+      }else if(t<30){
+        const u=t-20;
+        town(b,X,Y,t,0,0.85,78*sin(u*0.46),45);
+        for(let j=0;j<9;j++){
+          const q=phase(u,j*0.25,3.9+j*0.25);
+          ripple(b,0,168,9+942*q,mint,1-q);
+        }
+        landingParty(b,t,135,false,phase(u,0.7,7.5));
+        caption(c,-min(391,Y*0.81),'J A P A N    /    1 4 8 4',32,gate(u,0.3,1.5,5.8,7.2));
+        pollen(c,X,Y,t,75,mint);
+      }else{
+        const u=t-30;
+        veil(b,X,Y,1);
+        glow(b,0,-73,618,blue);
+        bloom(b,0,-73,414,t,rise(u,0,5.6));
+        const wind=rise(u,5,10.3);
+        // Nine luminous bonds contract to the etched rungs on the key.
+        dna(b,c,9,v=>[(v-0.5)*lerp(864,168,wind),-73],
+          ()=>lerp(196,25,wind),t*1.6*(1-wind)-PI/2,1.5,rise(u,1.6,5.7),gate(u,1,2,10,11.5));
+        for(let j=0;j<5;j++){
+          const a=j*tau/5-PI/2,lock=rise(u,5+j*0.61,7.8+j*0.53);
+          const target=[(j-2)*24.8,4];
+          const q=mix(polar(0,-73,a+2*(1-lock),329),target,lock);
+          seed(c,...q,(21-13*lock)*gate(u,0.3,2.7,10,10.6),five[j],t);
+        }
+        for(let j=0;j<8;j++){
+          const q=phase(u,10+j*0.34,13.2+j*0.34);
+          ripple(c,0,93,q*1150,five[j%5],sin(q*PI));
+        }
+        pollen(c,X,Y,t,105,mint);
+        veil(c,X,Y,rise(u,14.4,16));
       }
-      const age = rise(t, 13.4, 21.5), select = rise(t, 20.4, 23);
-      if (t > 10.5) {
-        back.globalAlpha = alpha * rise(t, 10.5, 12.5);
-        valley(back, w, h, t, age);
-        back.globalAlpha *= rise(t, 11.4, 12.7);
-        memories(back, trees, h, t, age, select, rise(t, 23.2, 27.5), emblem, false);
-        back.globalAlpha *= 1 - rise(t, 22.8, 24);
-        back.font = 'bold ' + r * 0.06 + 'px monospace';
-        back.textAlign = 'center'; back.fillStyle = BIO_LIGHT;
-        back.fillText(String(1484 + Math.round(500 * age)), cx, h * 0.105);
-        back.globalAlpha = alpha * rise(t, 23, 28) * 0.92;
-        back.fillStyle = dark; back.fillRect(0, 0, w, h);
-        back.globalAlpha = alpha;
-      }
-      trees.forEach(({ base, tip, colour }, i) => {
-        if (t > 4 && t < 13.5) {
-          const path = time => {
-            const u = rise(time, 4 + i * 0.16, 12.6);
-            const p = between(emblem, base, u);
-            p.y -= h * 0.33 * Math.sin(Math.PI * u);
-            p.x += Math.sin(Math.PI * u) * (Math.cos(time * 1.3 + i) * 0.14 + (i - 2) * 0.09) * w;
-            return p;
-          };
-          const p = path(t);
-          for (let k = 1; k <= 36; k++)
-            stroke(front, [path(t - k / 40), path(t - (k - 1) / 40)], colour, (37 - k) * r / 6000);
-          glow(front, p.x, p.y, r * 0.065, colour, 1 - rise(t, 12.6, 13.5));
-          dot(front, p.x, p.y, 3, BIO_LIGHT);
-        }
-        if (t > 22.5 && t < 29) {
-          const u = rise(t, 22.5 + i / 5, 27 + i / 5);
-          const target = point(cx + (i - 2) * 22 * scale, cy + 68 * scale);
-          const a = between(tip, emblem, rise(t, 24 + i / 5, 28));
-          thread(front, a, between(a, target, u), colour, t + i, 2.4 * (1 - rise(t, 27, 29)), r * 0.13 * u, u);
-        }
-      });
-      const appear = rise(t, 23.8, 26.6);
-      const seat = rise(t, 29, 31.8);
-      const centre = between(point(cx, cy - seat * h * 0.126), origin, leave);
-      const z = lerp(scale * (0.65 + 0.35 * appear), box.width / 240, leave);
-      const twist = 1 - Math.sin(Math.PI * rise(t, 31, 33.3)) * 0.89;
-      key.setAttribute('opacity', appear * (1 - leave));
-      key.setAttribute('transform', move(centre.x, centre.y) + ' scale(' + z * twist + ' ' + z + ')');
-      if (appear) {
-        front.save(); front.translate(centre.x, centre.y); front.scale(z * twist, z);
-        front.globalAlpha *= appear;
-        for (let j = 0; j < 12; j++) {
-          const a = j * tau / 12;
-          neural(front, point(0, 0), point(82 * Math.cos(a), 76 * Math.sin(a)),
-            rise(t, 25 + j / 10, 29.2), mint, 12, j * 7);
-        }
-        helix(front, front, u => ({ x: 148 * u - 74, y: 0, nx: 0, ny: 1 }),
-          22 * appear, 1.5, (1 - seat) * (t - 23) * 1.4);
-        colours.forEach((colour, i) => {
-          glow(front, (i - 2) * 22, 68, 21, colour, rise(t, 27.2 + i * 0.39, 27.8 + i * 0.39));
-          dot(front, (i - 2) * 22, 68, 6 * rise(t, 27.2 + i * 0.39, 27.8 + i * 0.39), colour);
-        });
-        front.restore();
-        if (seat) {
-          const socket = centre.y + z * (446 - 116 * seat);
-          front.globalAlpha *= seat;
-          const housing = front.createLinearGradient(centre.x - z * 90, 0, centre.x + z * 90, 0);
-          ['#07202a','#617f8e','#0b2533','#133946','#516678','#031c2a'].forEach((v, j) =>
-            housing.addColorStop(j / 5, v));
-          front.fillStyle = housing;
-          front.beginPath();
-          front.roundRect(centre.x - z * 91, socket, z * 182, z * 111, [0, 0, 25 * z, 25 * z]);
-          front.fill();
-          for (let j = 0; j < 5; j++) {
-            const x = centre.x + (j - 2) * 24 * z;
-            front.fillStyle = colours[j];
-            front.fillRect(x - 5 * z, socket + 40 * z, 10 * z, 26 * z);
-            glow(front, x, socket + 53 * z, 28 * z, colours[j], 1 - twist);
-          }
-          front.fillStyle = '#031523'; front.strokeStyle = mint; front.lineWidth = z * 4;
-          front.beginPath(); front.ellipse(centre.x, socket, z * 91, z * 18, 0, 0, tau);
-          front.fill(); front.stroke();
-
-          for (let j = 0; j < 14; j++) {
-            const side = j % 2 ? 1 : -1;
-            const a = point(centre.x + z * 78 * side, socket);
-            const b = point(centre.x + z * twist * 23 * side, socket - z * (38 + j * 8));
-            thread(front, a, between(a, b, seat), j % 3 ? mint : BIO_LIME, t + j, 2 * z, 17 * z, (t + j / 14) % 1);
-          }
-        }
-      }
+      cut(c,X,Y,t,[11,20,30]);
     }).finished;
   }
 
-
-  const plans = new WeakMap();
-  function route({ stage, start, slot }) {
-    plans.set(stage, { start, slot });
-    return [slot];
-  }
-
-  // Sample the actual SVG contours once. Sprouting veins stay on the metal,
-  // including when the two chest bars pull apart in the rejection.
-  function outlines(svg) {
-    return Array.from(svg.querySelectorAll('[data-part-number] > path'), node => {
-      const length = node.getTotalLength(), count = Math.ceil(length / 2);
-      return { node, points: Array.from({ length: count }, (_, i) => node.getPointAtLength(2 * i)) };
-    });
-  }
-
-  function tissue(c, w, h, t, tension) {
-    c.fillStyle = dark; c.fillRect(0, 0, w, h);
-    const size = Math.min(w, h);
-    glow(c, w / 2, h / 2, Math.max(w, h) * 0.68, '#075458', 0.85);
-    glow(c, w / 2, h / 2, size * 0.87, '#922b46', tension);
-    for (let j = 0; j < 52; j++) {
-      const speed = 0.03 + 0.03 * noise(j);
-      const y = ((noise(j + 90) + 6 - t * speed) % 1) * h;
-      const x = w * noise(13 + j) + Math.sin(t + j) * 16;
-      const r = size * (0.01 + 0.09 * noise(j + 28) ** 4);
-      c.save(); c.globalAlpha *= 0.17 + noise(j + 94) * 0.19;
-      if (r > 0.04 * size) cell(c, x, y, r, teal, t + j, Math.sin(t + j) * 0.2);
-      else glow(c, x, y, r, mint);
-      c.restore();
+  // The old willow is the fixed point in the time lapse. A branch has
+  // its own birth time so the tree grows from the trunk to the tips.
+  const branches=[];
+  function branch(x,y,angle,len,level,id){
+    const q=polar(x,y,angle,len);
+    branches.push({x,y,q,level,id});
+    if(level<6)for(const d of sides){
+      const turn=0.23+0.52*noise(id*11+d);
+      branch(...q,angle*0.82-0.18*PI/2+d*turn,len*(0.65+0.24*noise(id+d)),level+1,id*2+(d+1)/2);
     }
   }
-
-  function trail({ stage, pieces, robot, duration }) {
-    const { start, slot } = plans.get(stage);
-    plans.delete(stage);
-    const { w, h, back, front, art, play } = scene();
-    const rect = stage.getBoundingClientRect(), size = Math.min(w, h);
-    const screen = p => point(p.x + rect.left, p.y + rect.top);
-    const from = screen(start), to = screen(slot), unit = robot.getScreenCTM().a;
-    // A second render of part 5 allows a macro shot outside the stage clip.
-    const frame = vector(art, root.SentaiRobot.render([5], { cradle: false }), -200, -165, 400, 560);
-    const paths = outlines(frame);
-    const source = point(w * 0.5, h * 0.865);
-    const key = vector(art, root.SentaiKeys.renderKey('bioman', 'after'), -120, -112, 240, 545);
-    key.firstElementChild.setAttribute('viewBox', '0 0 240 258');
-    key.firstElementChild.setAttribute('height', 258);
-    key.firstElementChild.setAttribute('overflow', 'hidden');
-    key.setAttribute('transform', move(source.x, source.y) + ' scale(' + size / 1450 + ')');
-    pieces[0].style.visibility = 'hidden';
-    const job = play(duration / 1000, t => {
-      const enter = rise(t, 0, 2.6), approach = rise(t, 23, 28.5);
-      const reject = windowed(t, 10.8, 13, 16.8, 21);
-      const repair = rise(t, 17, 23), pull = phase(t, 27, 30) ** 3;
-      const focus = point(w / 2 + size * (0.05 * Math.sin(t) + reject * 0.079 * Math.sin(t * 1.7)),
-        h * 0.45 + size * 0.075 * Math.cos(t * 0.83));
-      const wait = point(lerp(w / 2, to.x, 0.48), to.y + (to.y < h / 2 ? 1 : -1) * size * 0.22);
-      const p = between(between(between(from, focus, enter), wait, approach), to, pull);
-      const s = lerp(unit, size / 225 * (1 + 0.23 * windowed(t, 5, 8, 10, 12)),
-        enter * (1 - approach * 0.68) * (1 - pull));
-      const angle = tau * rise(t, 11.4, 17.5) + (0.15 * Math.sin(t) + reject * 0.36 * Math.sin(t * 4)) * enter * (1 - approach);
-      frame.setAttribute('transform', move(p.x, p.y) + ' rotate(' + angle * 360 / tau + ') scale(' + s + ')');
-      key.setAttribute('opacity', windowed(t, 0, 2, 21, 24));
-      back.globalAlpha = windowed(t, 0, 1.6, 23.5, 28.5);
-      tissue(back, w, h, t, reject);
-      back.globalAlpha = 1;
-      const intact = 1 - reject;
-      colours.forEach((colour, i) => {
-        const signal = phase(t, 17 + i * 0.56, 18.4 + i * 0.56);
-        const connection = i === 2 ? 1 : 1 - windowed(t, 11 + i * 0.34, 12 + i * 0.34, 17 + i * 0.56, 18.4 + i * 0.56);
-        const a = point(source.x + (i - 2) * size * 22 / 1450, source.y + size * 68 / 1450);
-        const b = point(p.x + (i - 2) * s * 18, p.y);
-        back.save(); back.globalAlpha = windowed(t, 0, 1.2, 21.7, 24);
-        thread(back, a, between(a, b, 0.19 + 0.81 * connection), colour, i + t, 1.8, size * 0.065, signal);
-        if (connection < 1) thread(back, b, between(b, a, 0.25 * (1 - connection)), colour, t + i, 1.3, 18);
-        back.restore();
-        glow(front, a.x, a.y, size * 0.06, colour, Math.sin(signal * Math.PI));
-      });
-      for (const c of [back, front]) {
-        c.save(); c.translate(p.x, p.y); c.rotate(angle); c.scale(s, s); c.translate(-200, -165);
+  for(const d of sides)branch(0,0,-PI/2+d*0.31,143,0,d<0?2:3);
+  function willow(c,x,y,s,age,t,season){
+    pose(c,x,y,s);
+    const leaf=tint('#62c496','#ff966c',rise(season,0.38,0.66));
+    for(const d of sides)for(let j=0;j<4;j++){
+      line(c,[[d*7,-41],[d*(26+j*9),-7],[d*(64+j*18),4]],ink,11-j*2);
+    }
+    for(const a of branches){
+      const f=rise(age,a.level*0.104,a.level*0.104+0.26);
+      if(!f)continue;
+      const [xx,yy]=mix([a.x,a.y],a.q,f);
+      const q=[xx+(a.level>3?5*sin(t*1.7+a.id):0),yy];
+      line(c,[[a.x,a.y],q],ink,4+4*(6-a.level));
+      line(c,[[a.x-4,a.y],q],'#846575',1.1+(6-a.level)*0.81);
+      if(a.level<5)continue;
+      const snow=gate(season,0.69,0.83,0.9,1);
+      disc(c,...q,f*(13+19*noise(a.id)),rgba(leaf,0.47*(1-snow)));
+      for(let k=0;k<4;k++){
+        const p=polar(...q,k*1.56+a.id,22*f);
+        disc(c,...p,(4+noise(k+a.id)*7)*f,tint(tint('#ffabc6',leaf,rise(season,0.16,0.27)),white,snow));
       }
-      const growth = rise(t, 5.7, 10.4);
-      back.save();
-      back.globalAlpha = windowed(t, 0.1, 1.1, 3.8, 5.5);
-      for (let k = -8; k <= 8; k++) {
-        stroke(back, [point(115, 165 + k * 8), point(285, 165 + k * 8)], '#69f7e62d', 0.4);
-        stroke(back, [point(200 + k * 10, 105), point(200 + k * 10, 225)], '#69f7e62d', 0.4);
+    }
+    c.restore();
+  }
+  function rail(c,X,y,t,q){
+    if(!q)return;
+    pose(c,0,y+395*(1-q));
+    for(let x=-X;x<X;x+=302){
+      box(c,x,0,36,560,navy);line(c,[[x,91],[x+143,0]],blue,18);
+    }
+    box(c,-X,0,2*X,32,ink);
+    line(c,[[-X,2],[X,2]],mint,2);
+    const run=phase(t,28,36);
+    for(let j=0;j<7;j++){
+      const x=lerp(-X-365,X+2470,run)-338*j;
+      if(abs(x)>X+211)continue;
+      pose(c,x,-10);
+      path(c,'M-162 0V-130Q-162 -154 -130 -154H132L162 -119V0Z',fade(c,0,-154,0,0,white,'#6d879b',blue),ink,3);
+      box(c,-161,-56,321,19,'#ca3440');
+      for(let k=-3;k<=3;k++){
+        box(c,k*42-17,-121,34,56,ink);
+        box(c,k*42-14,-118,28,48,sun);
+        disc(c,k*42,-84,9,ink);box(c,k*42-11,-76,22,7,ink);
       }
-      paths.forEach(({ points }) => stroke(back, points, mint, 0.52));
-      back.restore();
-      paths.forEach(({ node, points }, j) => {
-        const assemble = rise(t, 1 + j % 6 * 0.32, 3.25 + j % 6 * 0.32);
-        const offset = (1 - assemble) * 36 + reject * 13 * Math.sin(t * 3 + j);
-        const x = offset * Math.cos(j * 2.4), y = offset * Math.sin(j * 2.4);
-        node.setAttribute('transform', move(x, y));
-        node.style.opacity = (1 - rise(t, 0, 0.9) + assemble) * (1 - repair * (1 - approach) * 0.34);
-        if (!growth) return;
-        front.save(); front.translate(x, y);
-        const count = Math.floor(points.length * growth * (1 - reject * 0.7));
-        const vein = points.slice(0, count);
-        stroke(front, vein, '#22f8cb64', 2.2);
-        stroke(front, vein, mint, 0.35);
-        for (let k = 0; k < count; k += 7) {
-          const b = points[k], a = point(200 + 0.74 * (b.x - 200), 165 + 0.74 * (b.y - 165));
-          stroke(front, [b, between(b, a, growth * intact)], '#6affcf82', 0.4);
-          glow(front, b.x, b.y, 3, mint, 0.43 + 0.35 * Math.sin(k - t * 6));
+      if(!j)glow(c,151,-35,110,sun);
+      c.restore();
+    }
+    c.restore();
+  }
+  // Successive hands meet at the same five points under the frame.
+  // One adult and one child occupy each lane. The child grows into the
+  // next adult without losing its light at the generation boundary.
+  function succession(c,t,age){
+    const q=gate(t,6,8.5,26,28);
+    if(!q)return;
+    dim(c,q,()=>{
+      for(let j=0;j<5;j++){
+        const x=(j-2)*163,y=310+23*cos(j*3);
+        const phase=frac((t-6)/6+j*0.089),pass=rise(phase,0.24,0.61);
+        const grow=rise(phase,0.64,1);
+        const small=0.51+0.47*grow;
+        const left=x-46-70*grow,right=x+46-92*grow;
+        shoal(c,x,y+10,89,t);
+        dim(c,1-grow,()=>person(c,left,y,0.98,five[j],t+j,age>0.63));
+        dim(c,rise(phase,0,0.19),()=>person(c,right,y,small,five[j],t+2+j,age>0.59));
+        const point=mix([left+26,y-94],[right+27*small,y-94*small],pass);
+        point[1]-=sin(pass*PI)*38;
+        seed(c,...point,11+7*sin(pass*PI),five[j],t);
+      }
+    });
+  }
+  // In 1984 a cold machine signal erases the reflection first. Five
+  // independent beams perforate its advancing grid, restoring the colour.
+  function blackout(c,X,Y,t){
+    const attack=gate(t,32.8,35.4,37,41.7);
+    if(!attack)return;
+    const y=lerp(Y+18,-Y,attack);
+    c.save();c.beginPath();c.rect(-X,y,2*X,Y-y);c.clip();
+    veil(c,X,Y,0.67*attack,ink);
+    for(let j=-14;j<15;j++){
+      const x=j*137;
+      line(c,[[x,y],[x,Y]],'#8491ad66',1.6);
+    }
+    for(let j=0;j<(Y-y)/77;j++)line(c,[[-X,y+77*j],[X,y+77*j]],'#8b9cc84d',2);
+    line(c,[[-X,y],[X,y]],'#ef426f',3);
+    for(let j=0;j<5;j++){
+      const x=(j-2)*154,q=rise(t,36.6+0.39*j,38.75+0.39*j);
+      const len=Y*q*1.6;
+      const col=five[j];
+      const pts=seq(26,i=>[x+28*sin(i*0.23+t*2),161-len*i/25]);
+      ribbon(c,pts,24,col,q);
+      glow(c,x,127,142,col,q*0.66);
+      glint(c,...pts[25],35*q,col);
+    }
+    c.restore();
+  }
+  // A matched close-up across generations. The coloured edge of the
+  // receiving sleeve is the same colour as the light leaving the palm.
+  function palm(c,x,y,s,d,angle,col){
+    pose(c,x,y,s,angle);c.scale(d,1);
+    const skin=fade(c,0,-47,0,114,'#ffe8bb','#c58167','#693d4c','#321f3a');
+    // Fingertips curve upward, with the far fingers tucked behind.
+    for(let i=2;i>=0;i--){
+      pose(c,-22,18-13*i,1-i*0.09,-0.11*i);
+      path(c,'M-54 -11 Q1 -31 48 -21 L105 -42 Q136 -51 125 -29 L74 4 Q40 35 -34 48Z',skin,ink,3);
+      c.restore();
+    }
+    path(c,'M-249 43 L-132 15 Q-100 -4 -70 -8 L-16 -49 Q14 -68 21 -48 Q25 -38 -2 -19 L-18 -2 Q22 8 53 3 L121 -27 Q141 -34 138 -17 Q133 -1 71 34 Q26 70 -78 75 L-235 132Z',skin,ink,4);
+    path(c,'M-77 1 Q-34 -21 -18 30 Q-56 3 -77 1','#7d454b');
+    line(c,[[-97,19],[-67,1],[-12,19],[49,16]],'#ffcca2',3);
+    path(c,'M-980 84 L-172 2 L-139 127 L-960 426Z',fade(c,-158,-6,-145,130,col,blue,ink),ink,5);
+    for(let i=0;i<3;i++)line(c,[[-183-i*18,9+i],[-152-i*18,123+i*3]],i===1?mint:sun,6);
+    c.restore();
+  }
+  function handover(c,X,Y,t){
+    const u=t-9,pass=rise(u,1.6,5.2);
+    const left=gate(u,-0.5,1.6,2.5,6.3),right=rise(u,0.1,4.9);
+    const lx=-317+151*left,rx=327-153*right;
+    veil(c,X,Y,0.85);
+    glow(c,0,11,559,blue);
+    pollen(c,X,Y,t,99,mint,0.21);
+    palm(c,lx,46+73*(1-left),1,1,-0.06*left,'#c25064');
+    palm(c,rx,86-25*right,0.74,-1,0.15*right,'#56b3c9');
+    for(let j=0;j<5;j++){
+      const v=rise(u,1.29+j*0.38,3.66+j*0.38);
+      const at=f=>[lerp(lx+24,rx-11,f)+(j-2)*21,
+        lerp(-57,-19,f)-(125+32*j)*sin(PI*f)+14*sin(u*2+j)];
+      const p=at(v);
+      ribbon(c,seq(24,k=>at(max(0,v-(23-k)*0.014))),9,five[j],sin(PI*v));
+      seed(c,...p,13+7*sin(PI*v),five[j],u);
+    }
+    glow(c,lx,0,161,sun,0.39*(1-pass));
+    glow(c,rx,0,161,mint,0.45*pass);
+  }
+  function chest(sc){
+    const g=sc.vector(root.SentaiRobot.render([5],{cradle:false}),-200,-165,400,560);
+    return (...args)=>sc.place(g,...args);
+  }
+  function trail({pieces,duration}){
+    const sc=theatre(),{X,Y,shoot}=sc,frame=chest(sc);
+    for(const p of pieces)p.style.visibility='hidden';
+    const job=shoot(duration,(b,c,t)=>{
+      const age=rise(t,4,34),season=frac(t/9.5+0.13);
+      const night=0.5+0.39*cos(t*0.54),pan=211*sin(t*0.16);
+      const end=rise(t,39,48),y=-61+21*sin(t*0.92)-114*end;
+      const z=2.91+0.44*cos(t*0.58)+1.22*end;
+      town(b,X,Y,t,age,night,pan,129);
+      shoal(b,-313-pan,242,175,t);
+      shoal(b,415-pan,221,146,t);
+      willow(b,-313-pan,236,1.2,0.19+age,t,season);
+      willow(b,415-pan,213,0.87,0.11+age,t,season);
+      succession(b,t,age);
+      rail(b,X,318,t,rise(t,24,28));
+      blackout(b,X,Y,t);
+      for(let i=0;i<93;i++){
+        const k=frac(noise(i)+0.11*t),x=(2*noise(i+9)-1)*X+103*sin(k*4+i),py=-Y+2*k*Y;
+        const col=season<0.22?'#ffb0d2':season<0.47?mint:season<0.73?'#ff9953':white;
+        if(season>0.72)disc(b,x,py,3+noise(i)*4,col);
+        else{
+          pose(b,x,py,0.43+noise(i),t+i);
+          path(b,'M-9 0Q0 -9 12 0Q0 8 -9 0',col);b.restore();
         }
-        front.restore();
-      });
-      if (t > 4 && t < 6.6) {
-        const y = lerp(40, 126, phase(t, 4, 5.8) ** 2);
-        cell(front, 200, y, 6 * (1 - rise(t, 5.8, 6.6)), mint, t, -0.35 + rise(t, 5.6, 6.5));
       }
-      colours.forEach((colour, i) => {
-        const u = rise(t, 7 + i * 0.48, 8.6 + i * 0.48);
-        const a = point(160 + i * 20, 166 + reject * 16 * Math.cos(t * 3 + i));
-        const pulse = Math.sin(t * 4 + (1 - repair) * i);
-        glow(front, a.x, a.y, 19 * u, colour, 1 - reject * (0.5 + pulse * 0.45));
-        cell(front, a.x, a.y, (5.5 + pulse) * u, colour, t + i);
-        if (repair) neural(front, a, point(a.x, 126), repair, colour, 4, i * 29);
-      });
-      for (const c of [back, front]) c.restore();
-      if (approach) for (let j = 0; j < 18; j++) {
-        const a = point(to.x + Math.sin(j * 7) * unit * 53, to.y);
-        const b = point(p.x + Math.sin(j * 7) * s * 51, p.y);
-        const meet = rise(t, 23.6 + noise(j) * 2.5, 26.6 + noise(j) * 2.5);
-        for (const [start, end] of [[a, b], [b, a]])
-          thread(front, start, between(start, end, meet * 0.52), j % 3 ? mint : colours[j % 5],
-            t + j, meet * 1.4, meet * (1 - pull) * 13, (t + j / 18) % 1);
+      // The frame remains suspended above the same rock. Families pass
+      // their light across the rails, one generation at a time.
+      const grow=rise(t,0,3.3);
+      const close=gate(t,8.9,9.8,15.4,16.3);
+      frame(0,y,z,0,grow*(1-close),0.09*sin(t*0.75));
+      glow(b,0,y,415,ink,0.92);
+      for(let j=0;j<5;j++){
+        const x=(j-2)*20*z,wave=sin(t*2.1+j);
+        const v=rise(t,4+j*1.68,7+j*1.68);
+        const at=u=>[x+71*sin(u*5+j+t*0.8)*(1-u),lerp(246,y,u)];
+        const pts=seq(41,k=>at(k/40*v));
+        line(b,pts,rgba(five[j],0.21),13);
+        line(b,pts,five[j],3);
+        seed(c,x,y+7*wave,15*grow*(1-gate(t,33.7,35.8,36.6+j*0.39,38.75+j*0.39)),five[j],t);
+        for(let k=0;k<4;k++){
+          const f=frac(k/4+t*0.34+j/5);
+          glow(b,...at(f*v),18,five[j],v);
+        }
+        ripple(b,at(0)[0],246,66+38*wave,five[j],0.39);
       }
-    }, () => { pieces[0].style.visibility = ''; });
+      dna(b,c,28,u=>[0,y+(u-0.5)*784],u=>(216+36*sin(t+4*u))*sin(u*PI),
+        -t*1.4,2.7,rise(t,15.3,20.6),gate(t,15.5,16.4,21,24));
+      if(t>35)dim(c,rise(t,35,39)*(1-end),()=>landingParty(c,t,128,true,1));
+      dim(c,close,()=>handover(c,X,Y,t));
+      const year=1484+Math.round(500*age);
+      pose(c,0,-min(623,Y*0.84));
+      dim(c,gate(t,0.6,2,40,42),()=>{
+        box(c,-154,-37,308,74,'#061429ec');
+        for(const d of sides)line(c,[[-139,32*d],[139,32*d]],mint,1.5);
+        caption(c,0,String(year).split('').join(' '),46,1);
+      });
+      c.restore();
+      // Release the suspension in place. Ripples contract toward the keel.
+      for(let j=0;j<5;j++){
+        const u=phase(t,39.8+j,43.5+j);
+        if(u<=0||u>=1)continue;
+        const r=(1-u)*487;
+        ripple(c,0,y,r,five[j],sin(PI*u));
+        for(const d of sides)glint(c,d*r,y,33*sin(PI*u),five[j]);
+      }
+      veil(c,X,Y,1-grow+rise(t,46,48));
+    },()=>{for(const p of pieces)p.style.visibility='';});
     return job.stop;
   }
 
 
-  // Trace the future silhouette with nerves, never install any of its plates.
-  function anatomy() {
-    return root.SentaiRobot.shapes.flatMap(({ n, d }) => d.map(data => {
-      const path = svgEl('path', { d: data }), length = path.getTotalLength();
-      const samples = [];
-      for (let j = 0; j < length; j += 4) samples.push(path.getPointAtLength(j));
-      return { n, samples, path: new Path2D(data) };
-    }));
-  }
-
-  function vitals(c, w, h, t, beats) {
-    const trace = [];
-    for (let x = 0; x <= w; x += 1.5) {
-      const time = t - (0.82 - x / w) * 3;
-      let signal = 0;
-      for (const beat of beats) signal += bioEcg((time - beat) * 1000);
-      trace.push(point(x, h * 0.91 - signal * h * 0.065));
+  // Under the lake, layers of suspended plankton and the ribs of a
+  // submerged dock move in parallax as the camera cranes down and round.
+  const particles=seq(350,i=>[2380*noise(i+570)-1190,2090*noise(i+713),2280*noise(i+77)-1140]);
+  function deepLake(c,X,Y,t,energy){
+    const {aim,face,seg,ringOn,paint}=space;
+    const angle=0.41*t,depth=rise(t,0,11);
+    const P=aim([960*sin(angle),1880-1524*depth,-960*cos(angle)],[0,1560-1180*depth,0],0,{f:651,near:64});
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,tint('#165f81','#229d99',energy),blue,ink,'#01050d'));
+    for(let j=-5;j<6;j++){
+      const x=242*j+177*sin(t*0.44+j);
+      poly(c,[[x,-Y],[x+110,-Y],[x-520,Y],[x-873,Y]],
+        fade(c,0,-Y,0,Y,'#b4f9f925','#21708712','#03172400'));
     }
-    stroke(c, trace, '#29ff9352', 5);
-    stroke(c, trace, mint, 1.4);
+    const items=[];
+    for(let j=0;j<24;j++){
+      const a=j*tau/24,r=1230+193*cos(3*a),h=352+noise(j)*580;
+      const at=(da,y,dr=0)=>[(r+dr)*sin(a+da),y,(r+dr)*cos(a+da)];
+      const d=P.view(at(0,h/2))[2];
+      if(d<52)continue;
+      items.push({d,draw:()=>{
+        face(c,P,[at(-0.049,0),at(0.05,0),at(0.035,h,-103),at(-0.037,h,-103)],
+          pts=>space.vfade(c,pts,ink,navy,'#156777'),ink,2);
+        for(let n=0;n<6;n++){
+          const q=(n+1)/7;
+          seg(c,P,at(-0.036,q*h,-100*q),at(0.036,q*h,-100*q),n%2?blue:mint,2);
+        }
+        const p=P.proj(at(0,h,-103));
+        if(p)glow(c,p[0],p[1],min(190,94000/p[2]),five[j%5],energy);
+      }});
+    }
+    paint(items);
+    for(let j=0;j<6;j++)ringOn(c,P,0,0,216+j*83,rgba(j%2?mint:lime,0.18+energy*0.43),3,15+j*4,72);
+    particles.forEach(([x,y,z],j)=>{
+      const p=P.proj([x,(y+t*39)%2090,z]);
+      if(!p||abs(p[0])>X||abs(p[1])>Y)return;
+      const r=min(8,1854/p[2]);
+      disc(c,p[0],p[1],r,rgba(j%2?mint:lime,0.45));
+      if(j%6===0)glow(c,p[0],p[1],r*8,mint,0.29);
+    });
   }
-
-  async function land({ robot, bbox }) {
-    const m = robot.getScreenCTM();
-    if (!m) return;
-    const { w, h, back, front, art, play } = scene();
-    const start = point(m.e + m.a * (bbox.x + bbox.width / 2), m.f + m.d * (bbox.y + bbox.height / 2));
-    const size = Math.min(w / 404, h / 647);
-    const centre = point(w / 2, h * 0.48 - 115 * size);
-    const body = vector(art, root.SentaiRobot.render(5), -200, -165, 400, 560);
-    const trees = forest(w, h), nerves = anatomy();
-    const bones = [...body.querySelectorAll('[data-part-number]')];
-    const beats = [6.4, 8.8, 10.7, 12.4, 14, 15.5, 16.9, 18.2, 19.4, 20.6, 21.8, 23, 24.2,
-      25.4, 26.6, 27.8, 28.9, 29.9, 30.8, 31.6, 32.3, 33, 34.3, 36.5, 38.7];
-    await play(40, t => {
-      const focus = windowed(t, 0.1, 5.8, 35, 39.5);
-      const pos = between(start, centre, focus), s = lerp(m.a, size, focus);
-      const last = beats.filter(time => time <= t).pop();
-      const elapsed = last == null ? 9 : t - last;
-      const beat = (Math.exp(-elapsed * 8) + 0.53 * Math.exp(-Math.abs(elapsed - 0.24) * 23)) * rise(t, 6, 12);
-      const climax = windowed(t, 33.9, 34.32, 34.48, 35.6);
-      const memory = windowed(t, 19, 21, 27, 28.3);
-      const projection = windowed(t, 32.6, 34.3, 35.7, 37.3);
-      const tissueAlpha = windowed(t, 0, 1, 36, 39.8);
-      back.globalAlpha = focus;
-      back.fillStyle = dark; back.fillRect(0, 0, w, h);
-      glow(back, pos.x, pos.y, h * 0.86, '#074658', 0.56 + beat * 0.34);
-      if (memory) {
-        back.globalAlpha = memory;
-        valley(back, w, h, t, 1);
-        back.fillStyle = '#03081989'; back.fillRect(0, 0, w, h);
-        memories(back, trees, h, t, rise(t, 19.4, 22.3), 0, rise(t, 24.2, 28), pos, true);
-        trees.forEach(({ tip, colour }, i) => {
-          thread(back, tip, between(tip, pos, rise(t, 22.4 + i / 4, 25.4)), colour,
-            t / 2 + i, 1.3, w * 0.052, (t * 1.2 + i / 5) % 1);
-        });
+  // A ray has a flexible leading edge, trailing ribs and two sensory
+  // filaments. Centre to tip phase lag gives each wing a travelling wave.
+  function ray(c,x,y,s,angle,t,col){
+    pose(c,x,y,s,angle);
+    const tail=seq(48,j=>[22*sin(j*0.15+t*3)*j/47,18+4.6*j]);
+    ribbon(c,tail,5,col,0.94);
+    for(const d of sides){
+      const edge=(v,back)=>{
+        const flap=sin(t*2.48-v*2.4)*v;
+        return [d*v*177,-49+v*26+flap*87+back*121*(1-v)**1.9];
+      };
+      const points=seq(25,i=>edge(i/24,0)).concat(seq(25,i=>edge(1-i/24,1)));
+      poly(c,points,fade(c,0,0,d*170,0,navy,rgba(col,0.51),white),mint,2);
+      for(let j=1;j<16;j++){
+        const v=j/16;
+        line(c,[edge(v*0.62,1),edge(v,0)],rgba(white,0.52),1.6);
+        disc(c,...edge(v,0),2.8,white);
       }
-      body.setAttribute('transform', move(pos.x, pos.y) + ' scale(' + s + ')');
-      const straighten = windowed(t, 11, 16, 32, 34.3);
-      for (const bone of bones) {
-        const n = Number(bone.getAttribute('data-part-number'));
-        const y = n === 5 ? 0 : (n === 1 ? 4 : 9) * straighten;
-        bone.setAttribute('transform', move(0, y) + ' rotate(' + (n === 5 ? -4 : 1.6) * straighten + ' 200 165)');
+      line(c,[[d*13,-38],[d*25,-72],[d*15,-91+8*sin(t*4)]],col,4);
+      glint(c,d*21,-31,8,col);
+    }
+    seed(c,0,0,13,col,t);
+    c.restore();
+  }
+  // Generate a short, local pressure wave for each beat. The signal
+  // reaches the foot frames after it leaves the centre of the chest.
+  const beats=[12.4,15.1,17.2,19.1,20.8,22.3,23.7,25,26.3,27.6,28.9,30.2,31.5,32.8,34.1,35.4,36.7,38];
+  function beat(t){
+    let v=0;
+    for(const b of beats)v+=gate(t,b,b+0.16,b+0.21,b+0.45)+0.54*gate(t,b+0.34,b+0.51,b+0.57,b+0.83);
+    return min(1,v);
+  }
+  function trace(c,X,y,t,a){
+    const points=seq(421,i=>{
+      const time=t-3.4*(0.82-i/420);
+      let v=0;
+      for(const b of beats){
+        const u=time-b;
+        if(u<0||u>0.56)continue;
+        v+=gate(u,0,0.055,0.06,0.106)*16-gate(u,0.08,0.135,0.15,0.22)*66+
+          gate(u,0.16,0.23,0.24,0.32)*30-gate(u,0.31,0.41,0.46,0.56)*13;
       }
-      body.setAttribute('opacity', focus * (1 - 0.66 * windowed(t, 11, 14, 34, 36)));
-      front.globalAlpha = windowed(t, 5, 6.4, 38.5, 39.9);
-      vitals(front, w, h, t, beats);
-      for (const c of [back, front]) {
-        c.globalAlpha = tissueAlpha;
-        c.save(); c.translate(pos.x, pos.y); c.scale(s, s); c.translate(-200, -165);
+      return [X*1.7*(i/420-0.5),y+v];
+    });
+    line(c,points,rgba(mint,0.25*a),11);line(c,points,rgba(mint,a),3);
+  }
+  function nerves(c,x,y,s,t,energy){
+    pose(c,x,y,s);
+    for(const d of sides){
+      const pts=[[0,0],[d*47,-4],[d*36,35],[0,38],[0,132],[d*32,153],[d*32,234],[d*44,316],[d*44,353],[d*70,360]];
+      const at=v=>{
+        const i=min(8,floor(v*9));
+        return mix(pts[i],pts[i+1],v*9-i);
+      };
+      const q=rise(t,12.4,19.6);
+      const path=seq(87,i=>at(q*i/86));
+      line(c,path,rgba(mint,energy*0.24),8);
+      line(c,path,rgba(mint,energy),1.9);
+      for(let j=0;j<9;j++){
+        const a=beat(t-j*0.163);
+        glow(c,...pts[j],17+29*a,mint,a*energy);
+        disc(c,...pts[j],2+2*a,rgba(white,a*energy));
       }
-      const heart = point(200, 165);
-      if (t < 6) for (let i = 0; i < 4; i++) {
-        const x = 200 + (i % 2 ? 1 : -1) * (i < 2 ? 51 : 43), y = i < 2 ? 127 : 203;
-        const lock = rise(t, i * 0.84, 0.77 + i * 0.84);
-        const a = point(x + (x - 200) * 0.38 * (1 - lock), y);
-        front.save(); front.globalAlpha *= 1 - rise(t, 3.9, 5.6);
-        dot(front, a.x, a.y, 7, '#41546b'); dot(front, a.x, a.y, 4, gold);
-        glow(front, a.x, a.y, 23, mint, Math.sin(lock * Math.PI));
-        neural(front, a, heart, lock, mint, 7, i * 20);
-        front.restore();
-      }
-      const fuse = rise(t, 27.6, 30.6);
-      colours.forEach((colour, i) => {
-        const a = point(160 + 20 * i, 166);
-        const theta = i * tau / 5 + t * 0.35;
-        const nest = point(200 + 18 * Math.cos(theta), 165 + 18 * Math.sin(theta));
-        const p = between(between(a, nest, rise(t, 1, 5)), heart, fuse);
-        thread(front, p, heart, colour, t + i, 1.3, 5);
-        glow(front, p.x, p.y, 22 + beat * 13, colour);
-        cell(front, p.x, p.y, 6 - beat, colour, t + i);
-      });
-      const pulse = 1 - 0.19 * beat;
-      glow(front, 200, 165, (40 + beat * 76) * rise(t, 5, 11), mint, 0.79);
-      if (fuse) {
-        front.save(); front.translate(200, 165); front.scale(pulse * fuse, pulse * fuse);
-        for (let i = 0; i < 5; i++) {
-          front.rotate(tau / 5);
-          stroke(front, [point(-9, -20), point(0, -23), point(11, -17)], colours[i], 5);
-          stroke(front, [point(-7, -17), point(0, -10)], BIO_LIGHT, 2);
+    }
+    c.restore();
+  }
+  async function land({robot}){
+    const m=robot.getScreenCTM();
+    if(!m)return;
+    const sc=theatre(),{X,Y,k,place,vector,shoot}=sc;
+    const body=vector(root.SentaiRobot.render(4),-200,-165,400,560);
+    const frame=chest(sc);
+    const dest=[(m.e+200*m.a)/k-X,(m.f+165*m.d)/k-Y];
+    await shoot(54000,(b,c,t)=>{
+      const dock=rise(t,2,8.2),pulse=beat(t),wake=rise(t,12,21),returning=rise(t,49,54);
+      const surface=rise(t,36,41),a=1-returning;
+      const widen=rise(t,14,22);
+      const z=lerp(3.51-2.11*widen+0.17*surface,m.a/k,returning);
+      const [x,y]=mix([0,lerp(-43,-184,widen)+0.12*(1-dock)*Y],dest,returning);
+      const scale=lerp(4.6,z,dock);
+      b.globalAlpha=c.globalAlpha=a;
+      if(surface<1)deepLake(b,X,Y,t,wake);
+      dim(b,surface,()=>town(b,X,Y,t,1,1-rise(t,40,49),61*sin(t*0.34),177));
+      veil(b,X,Y,gate(t,7.9,9.6,12.4,14.6)*0.72);
+      if(t<12){
+        for(const d of sides){
+          const width=238+rise(t,7.8,12)*(X+200);
+          line(b,[[d*X,0],[d*width,y]],'#14314b',67);
+          line(b,[[d*X,0],[d*width,y]],'#487089',32);
+          ring(b,d*width,y,32,mint,3);
         }
-        cell(front, 0, 0, 12, BIO_LIGHT, t); front.restore();
       }
-      // Traverse each contour in order. The first five are present metal,
-      // the remaining paths are a transient view of the machine's potential.
-      for (const { n, path, samples } of nerves) {
-        if (!samples.length) continue;
-        const start = samples[0], colour = colours[(n - 1) % 5];
-        const distance = Math.hypot(start.x - 200, start.y - 165);
-        const delay = distance / 62 + noise(n) * 0.8;
-        const grow = rise(t, 11.4 + delay, 14.3 + delay);
-        const strength = n <= 5 ? rise(t, 6 + distance / 77, 9 + distance / 77)
-          : grow * projection;
-        if (!strength) continue;
-        back.save(); back.globalAlpha *= strength;
-        if (projection) {
-          back.fillStyle = '#55edd333'; back.fill(path, 'evenodd');
+      place(body,x,y+(1-dock)*476,z,0,a*rise(t,0.9,4.2));
+      frame(x,y-215*(1-dock),scale,(1-dock)*0.28*sin(t*2),a);
+      const fuel=gate(t,2,5.5,8,10);
+      for(let j=0;j<5;j++){
+        const q=polar(x,y,t*1.5+j*tau/5,lerp(312,0,rise(t,5,8.2)));
+        seed(c,...q,fuel*17,five[j],t);
+        glint(c,...q,34*gate(t,7.7,8.1,8.23,8.89),five[j]);
+      }
+      if(t<27)trace(c,X,min(Y*0.79,382),t,gate(t,8.1,9.7,21.4,26));
+      // A small pulse at each contact, then the frame goes quiet until
+      // the delayed heartbeat. No full-field flash on contact.
+      for(const d of sides){
+        const lock=gate(t,7.85,8.24,8.46,9.23);
+        glint(c,x+d*51*z,y-10*z,51*lock,mint);
+      }
+      const lit=gate(t,12.3,14.1,46,51);
+      if(lit){
+        glow(c,x,y,132+137*pulse,mint,lit*(0.45+pulse*0.4));
+        seed(c,x,y,(21+14*pulse)*lit,mint,t);
+        nerves(c,x,y,z,t,lit);
+      }
+      for(const b0 of beats){
+        const v=phase(t,b0,b0+2.3);
+        if(v>0&&v<1){
+          ring(b,x,y,814*v,rgba(mint,0.41*(1-v)),4);
+          ripple(b,x,y+361*z,v*771,mint,1-v);
         }
-        back.strokeStyle = projection > 0.7 ? BIO_LIGHT : colour;
-        back.lineWidth = 0.85 + 0.85 * beat;
-        back.stroke(path);
-        back.restore();
-        front.save(); front.globalAlpha *= strength;
-        const count = Math.floor(samples.length * (n <= 5 ? 1 : grow));
-        const index = Math.floor(((t / 1.5 + noise(n)) % 1) * count);
-        for (let j = 0; j < count; j += 6) {
-          const p = samples[j], q = samples[Math.min(j + 5, count - 1)];
-          const branch = point(p.x + (noise(j + n) - 0.5) * 17, p.y + (noise(j - n) - 0.5) * 17);
-          stroke(front, [p, branch, q], colour + 'bd', 0.6);
+      }
+      if(t>18&&t<41){
+        // The water answers. Five rays circle the dock, then climb.
+        const lift=rise(t,32,41);
+        for(let j=0;j<5;j++){
+          const col=five[j],v=(t-20)*0.54+j*tau/5;
+          const r=min(0.7*X,557);
+          const size=0.79+0.33*cos(v);
+          const scale=size*gate(t,18+j,21+j,37+j*0.2,40+j*0.2);
+          const px=r*sin(v),py=246*cos(v*2+j)-lift*(Y+287);
+          if(scale>0)ray(cos(v)>0?c:b,px,py,scale,0.67*cos(v),t+j,col);
         }
-        if (count) {
-          const p = samples[index];
-          glow(front, p.x, p.y, 5 + beat * 6, colour);
-          dot(front, p.x, p.y, 1, BIO_LIGHT);
+        dna(b,c,42,u=>[117*sin(u*6+t*0.63),Y-u*2*Y],u=>241+53*cos(u*11+t),
+          t*1.4,3.4,rise(t,25,33),gate(t,25,27,35,39)*0.84);
+      }
+      if(surface>0){
+        ripple(b,0,393,332+62*cos(t*2),mint,surface);
+        // Golden rain returns to the same shoreline as the opening drop.
+        for(let i=0;i<84;i++){
+          const k=frac(t*0.46+noise(i+11)),px=(noise(i)-0.5)*2*X,py=lerp(-Y,226+133*noise(i+4),k);
+          line(b,[[px+8,py-41],[px,py]],rgba(sun,0.34*surface),2);
+          if(k>0.88)ripple(b,px,226+133*noise(i+4),380*(k-0.88),sun,(1-k)*4*surface);
         }
-        front.restore();
-      }
-      if (t > 9) for (let i = 0; i < 84; i++) {
-        const a = nerves[(i * 17) % nerves.length].samples[0];
-        if (!a) continue;
-        const colour = colours[i % 5], u = rise(t, 9 + i * 0.09, 14 + i * 0.09);
-        front.save(); front.globalAlpha *= (0.29 + beat * 0.35) * (1 - 0.8 * memory);
-        const tip = between(heart, a, u);
-        thread(front, heart, tip, colour, t * 0.3 + i, 0.92, 19, (t * 0.65 + i / 84) % 1);
-        for (let j = 0; j < 8; j++) {
-          const b = point(tip.x + Math.cos(i + j) * 15 * u, tip.y + Math.sin(i + j) * 20 * u);
-          stroke(front, [tip, b], colour, 0.7);
-          dot(front, b.x, b.y, 1.1, BIO_LIGHT);
+        dim(b,gate(t,38,42,46.8,51),()=>bloom(b,0,-73,421,t,rise(t,38,45)));
+        for(let j=0;j<5;j++){
+          const q=rise(t,43+j*0.6,47+j*0.58);
+          const p=mix(polar(0,-73,j*tau/5-PI/2,278),[x,y],q);
+          glint(c,...p,51*gate(t,41,44,48,50),five[j]);
         }
-        front.restore();
       }
-      if (t > 27 && t < 35) {
-        const height = rise(t, 27, 31.1) * 530, open = rise(t, 31.3, 33.9);
-        const axis = u => ({ x: 200, y: 542 - u * height, nx: 1, ny: 0 });
-        back.save(); front.save();
-        back.globalAlpha = front.globalAlpha = 1 - open;
-        helix(back, front, axis, 154 * rise(t, 27, 28.7), 2.3, t * 1.7);
-        back.restore(); front.restore();
-        colours.forEach((colour, i) => {
-          const points = [];
-          for (let j = 0; j <= 130; j++) {
-            const u = j / 130, a = t * 1.65 + u * tau * 2.3 + i * tau / 5;
-            points.push(point(200 + Math.sin(a) * (158 - 48 * open), 542 - u * height));
-          }
-          front.save(); front.globalAlpha *= open * (1 - rise(t, 33.5, 34.6));
-          stroke(front, points, colour + '53', 10);
-          stroke(front, points, colour, 2.6);
-          front.restore();
-        });
-      }
-      glow(front, 200, 165, 305, mint, climax * 0.64);
-      for (const c of [back, front]) c.restore();
-      if (t > 34) for (let k = 0; k < 380; k++) {
-        const u = phase(t, 34.4 + noise(k) * 1.7, 38 + noise(k + 1) * 2);
-        const a = nerves[k % nerves.length].samples[0];
-        if (!a || !u) continue;
-        const x = pos.x + (a.x - 200) * s + Math.sin(k + u * 3.5) * u * w * 0.22;
-        const y = pos.y + (a.y - 165) * s - u * h * 0.23;
-        glow(front, x, y, 3 + noise(k) * 9, colours[k % 5], Math.sin(u * Math.PI));
-      }
+      pollen(c,X,Y,t,94,mint,0.16);
+      veil(c,X,Y,1-rise(t,0,1.64));
     }).finished;
   }
-
-  const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const flight = { route, trail, land, wake: false, easing: 'linear', duration: 30000 };
-  themes.bioman = {
-    get charge() { return reduced() ? undefined : charge; },
-    get flight() { return reduced() ? undefined : flight; }
-  };
-})(typeof window !== 'undefined' ? window : globalThis);
+  const reduced=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const flight={duration:48000,wake:false,trail,land};
+  themes.bioman={get charge(){return reduced()?undefined:charge;},get flight(){return reduced()?undefined:flight;}};
+})(typeof window!=='undefined'?window:globalThis);
