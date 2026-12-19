@@ -3,7 +3,7 @@
   'use strict';
   const {themes,svgEl,pageLayer,lerp,mix:tint}=root.SentaiKeyTurnKit;
   const {theatre,pose,box,ring,path,tau,phase,rise,gate,noise,mix,polar,line,poly,disc,fade,glow,
-    light,deep,frac,ramp,cloud,puffs,ribbon,space}=root.SentaiKeyTurnKit.canvas;
+    light,deep,frac,ramp,cloud,bolt,puffs,ribbon,space}=root.SentaiKeyTurnKit.canvas;
   const {aim,face,seg,ringOn,paint}=space;
   const {sin,cos,PI,abs,hypot,min,max,floor,atan2}=Math;
   const ink='#160f25',white='#fffbe7',gold='#ffcc56',jade='#34dfc3',violet='#c64dff';
@@ -102,6 +102,30 @@
     const pts=Array.from({length:10},(_,j)=>polar(x,y,a+j*PI/5,r*(j%2?0.44:1)));
     poly(c,pts,fade(c,x-r,y-r,x+r,y+r,white,col,deep(col)),white,2);
     for(let j=0;j<10;j+=2)line(c,[pts[j],[x,y]],white,1.8);
+  }
+  // A charged brush stroke has a broad ink edge and a hot, broken centre.
+  function stroke(c,at,u,col,w,tail=0.42){
+    if(u<=0||u>=1+tail)return;
+    const pts=Array.from({length:36},(_,j)=>at(lerp(max(0,u-tail),min(1,u),j/35)));
+    ribbon(c,pts,w*1.43,ink,0.94);
+    ribbon(c,pts,w,col,1);
+    ribbon(c,pts,w*0.29,white,1);
+    for(let j=1;j<35;j+=3){
+      const [x,y]=pts[j],a=j*13+u*2;
+      line(c,[polar(x,y,a,w),polar(x,y,a,w*(1+noise(j)))],col,3);
+    }
+  }
+  function speed(c,X,Y,t,x,y,f,col){
+    if(!f)return;
+    c.save();c.globalAlpha*=f;
+    for(let j=0;j<127;j++){
+      const q=frac(noise(j)+t*(0.7+noise(j+5)));
+      const r=195+q*q*hypot(X,Y),a=j*2.4;
+      const p=polar(x,y,a,r);
+      poly(c,[p,polar(x,y,a-0.006,r+209),polar(x,y,a+0.006,r+209)],
+        fade(c,...p,...polar(x,y,a,r+209),col+'00',col+'a2',col+'00'));
+    }
+    c.restore();
   }
   function peaks(c,X,Y,t,yaw,night){
     box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y*0.6,tint('#205c79',ink,night),
@@ -225,19 +249,26 @@
   }
   // Sample a continuous helix in the same space as the columns. Its near
   // scales pass over the SVG props, its far scales go behind them.
-  function dragon(P,queue,t,size,leave){
+  function dragon(P,queue,t,size,leave,action){
     if(size<=0)return;
     const at=u=>{
       const a=u*1.22+0.47*sin(u*2);
       const r=(398+162*sin(u*2.1))*size;
-      return P.proj(ray(a,r,314+size*139*sin(2.3*u)+leave*1680));
+      const p=P.proj(ray(a,r,314+size*139*sin(2.3*u)+leave*1680));
+      if(!p||!action)return p;
+      // Each section follows the head a beat later. Blend back into the
+      // world projection as the last scales sweep past the lens.
+      const [x,y,z,f]=action(u);
+      return [lerp(p[0],x,f),lerp(p[1],y,f),lerp(p[2],z,f)];
     };
     for(let j=0;j<107;j++){
       const u=t-j*0.028,p=at(u),prev=at(u-0.03);
       if(!p||!prev)continue;
       const [x,y,z]=p,a=atan2(y-prev[1],x-prev[0]);
-      const s=min(2.5,752/z)*size*(1-(j/108)**3);
-      queue.push({d:z,draw:c=>{
+      const s=min(4.1,752/z)*size*(1-(j/108)**3);
+      // Keep the snout above its trailing scales as the head turns away.
+      const closeUp=!j&&action===pursuit&&t>23.5&&t<25.4;
+      queue.push({d:closeUp?1:z,draw:c=>{
         pose(c,x,y,s,a);
         if(!j)dragonFace(c,t);
         else{
@@ -257,7 +288,7 @@
       }});
     }
   }
-  function court(b,c,X,Y,t,{yaw,high,night,lifts,lit,scale,leave=0,distance=1080,roll=0}){
+  function court(b,c,X,Y,t,{yaw,high,night,lifts,lit,scale,leave=0,distance=1080,roll=0,action}){
     const pos=ray(yaw,distance,high);
     const P=aim(pos,[0,257,0],roll,{f:756,near:40});
     peaks(b,X,Y,t,yaw,night);
@@ -274,7 +305,7 @@
         column(ctx,P,a,lifts[Math.round(i/2)%5]);ctx.restore();
       }});
     }
-    dragon(P,queue,t,scale,leave);
+    dragon(P,queue,t,scale,leave,action);
     paint(queue.map(it=>({d:it.d,draw:()=>it.draw(it.d<centre-22?c:b)})));
     b.restore();c.restore();
   }
@@ -303,6 +334,17 @@
       }
     }
   }
+  // The pearl feints twice, then doubles back down the lens.
+  function pearlPath(u){
+    const a=(u-19)*2.11;
+    return [326*sin(a),211*sin(a*2)-52];
+  }
+  function pursuit(u){
+    const lunge=gate(u,22.7,23.92,24.09,25.62);
+    const [x,y]=pearlPath(u-0.29);
+    return [lerp(x,-121+120*(u-24),lunge),lerp(y,-106,lunge),
+      lerp(792+300*cos(u*2),195,lunge),gate(u,16,19,24.9,27)];
+  }
   async function charge({rotor}){
     const {X,Y,k,vector,place,shoot}=theatre(),r=rotor.getBoundingClientRect();
     const key=vector(root.SentaiKeys.renderKey('dairanger','after'),-120,-134,240,545);
@@ -313,13 +355,23 @@
       b.globalAlpha=c.globalAlpha=enter;
       court(b,c,X,Y,t,{yaw:-PI/2+0.35*sin(t*0.45)+0.21*ramp(t,10,16),
         high:798-641*open+390*rise(t,21,29),night:0.32*(1-wake),lifts:five.map(()=>0),
-        lit:wake,scale:wake,distance:2010-1011*open,roll:0.13*sin(t*0.9)*open});
+        lit:wake,scale:wake,distance:2010-1011*open,action:pursuit,roll:0.13*sin(t*0.9)*open*(1-gate(t,16,19,25,27))});
       if(open<1){
         for(const d of sides){
           pose(c,d*(open+1-enter)*(X+25),0);c.scale(d,1);
           box(c,0,-Y,X,Y*2,fade(c,0,0,X,0,'#531726','#be3227','#661528'));
           for(let j=0;j<7;j++)for(let i=-4;i<=4;i++)pearl(c,(j+0.48)*X/7,i*Y/4,10);
           box(c,0,-Y,15,2*Y,gold);c.restore();
+        }
+      }
+      // The studs break rank and hammer the rim in five waves.
+      if(t<11)for(const i of five){
+        const u=(t-2.25-i*1.03)/1.08;
+        for(const d of sides){
+          const at=v=>mix([d*(X+43),-Y*0.74+i*Y*0.36],polar(0,-45,i*tau/5+d*0.21,223),v);
+          stroke(c,at,u,DR_GLOW[i],16);
+          if(u>0&&u<1)pearl(c,...at(u),23,DR_GLOW[i]);
+          impact(c,...at(1),phase(u,1,1.76),DR_GLOW[i],116);
         }
       }
       gong(c,t,gate(t,2.3,5,9.3,12));
@@ -333,12 +385,30 @@
         line(c,[polar(x,y,a,rad),polar(x,y,a+0.12,rad+31)],DR_GLOW[i%5],ki*4);
       }
       const lift=gate(t,15,20,35.5,38.7);
-      const orb=u=>mix([x,y],polar(0,-44,u*1.7,294+50*sin(u*3)),lift);
+      const snap=gate(t,22.6,23.98,24.19,25.4);
+      const orb=u=>mix([x,y],mix(meridian(u),[98,-102],snap),lift);
+      function meridian(u){
+        return mix(pearlPath(u),polar(0,-44,u*1.7,294+50*sin(u*3)),rise(u,24,27));
+      }
+      speed(c,X,Y,t,0,-90,snap,gold);
+      impact(c,98,-102,phase(t,24,25.7),gold,475);
+      if(t>24&&t<29)for(const i of five){
+        const u=(t-24-i*0.18)/2.31;
+        const at=v=>mix([98,-102],seal(i),v);
+        stroke(c,at,u,DR_GLOW[i],22);
+        if(u>0&&u<1)star(c,...at(u),41,t*5,DR_TEAM[i]);
+        impact(c,...seal(i),phase(u,1,1.65),DR_GLOW[i],105);
+      }
       if(lift){
         ribbon(c,Array.from({length:40},(_,i)=>orb(t-0.82+i*0.021)),17,gold,0.9);
         pearl(c,...orb(t),35,jade);
       }
       c.save();c.globalAlpha*=form;pattern(c,t,phase(t,26,35));c.restore();
+      if(t>34)for(const i of five){
+        const u=(t-35-i*0.47)/2;
+        stroke(c,v=>polar(x,y,spoke(i)+v*4.8,396*(1-v)),u,DR_GLOW[i],32,0.68);
+      }
+      speed(c,X,Y,t,x,y,gate(t,39,41,41.6,43.7),jade);
       impact(c,x,y,phase(t,38.5,41),jade);
       impact(c,x,y,phase(t,41.4,44.9),gold,649);
       petals(c,X,Y,t,open);wash(c,X,Y,rise(t,43.2,46));
@@ -390,6 +460,36 @@
     line(c,[mix(knee,foot,0.79),mix(knee,foot,0.9)],gold,34);
     c.restore();
   }
+  // Afterimages retrace an airborne turn. The last stroke follows the
+  // boot into the parry, then the counter travels out to a star point.
+  function exchange(b,c,X,Y,t,u,d,tilt,leap,flip,windup,contact,col){
+    if(u < -windup-0.65||u>1.55)return;
+    const rush=gate(u,-windup,-1.12,0.05,0.73);
+    speed(b,X,Y,t,...contact,rush*0.64,violet);
+    if(flip&&rush)for(let j=4;j>=1;j--){
+      const v=u-j*0.091;
+      b.save();b.globalAlpha*=rush*0.13;
+      shadow(b,t,0,43-leap*gate(v,-windup,-0.69,-0.32,0.71),1,d,
+        gate(v,-1.17,-0.61,-0.54,0.23),flip*tau*rise(v,-windup,-0.81),tilt);
+      b.restore();
+    }
+    const u1=(u+windup)/windup;
+    stroke(c,v=>{
+      const r=233+63*v;
+      return [d*cos(tilt+(v-1)*3.88*(flip||1))*r,43-leap+sin(tilt+(v-1)*3.88*(flip||1))*r];
+    },u1,violet,30,0.39);
+    if(u>0){
+      const k=gate(u,0,0.06,0.14,0.45);
+      for(let j=0;j<4;j++)bolt(c,...contact,...polar(...contact,2.4*j,281),j+floor(t*16),k,col);
+      for(let j=0;j<28;j++){
+        const v=phase(u,0,1.31);
+        if(v===1)break;
+        const [x,y]=polar(...contact,j*2.4,(0.43+noise(j))*487*v);
+        pose(c,x,y+381*v*v,(1-v)*(0.35+noise(j)),j+v*13);
+        poly(c,[[-17,-9],[9,-13],[17,4],[-5,12]],j%2?col:'#426471',ink,2);c.restore();
+      }
+    }
+  }
   const hitTimes=[6,12,17,21,24.5];
   function trail({pieces,duration}){
     const sc=theatre(),{X,Y,shoot}=sc,plate=plates(sc);
@@ -401,7 +501,7 @@
       const lifts=lift.map(u=>u*145*(1-finish));
       const yaw=-PI/2+0.32*t+0.8*sin(t*0.83);
       court(b,c,X,Y,t,{yaw,high:295+118*sin(t*1.6)+top*877,night:storm,
-        distance:1060-top*924,scale:1-0.41*storm,lit:0.65,lifts,roll:sin(t*1.49)*0.19*storm});
+        distance:1060-top*924,scale:1-0.41*storm,lit:0.65,lifts,roll:sin(t*1.49)*0.19*storm+hitTimes.reduce((a,h,j)=>a+(j%2?1:-1)*0.24*gate(t,h,h+0.14,h+0.19,h+0.83),0)});
       const i=hitTimes.filter(h=>t>h+1.55).length;
       const u=t-(hitTimes[i]||39),side=i%2?-1:1;
       // High, low, rising, spinning, then a downward heel strike.
@@ -416,6 +516,7 @@
       const foot=polar(0,43-leap,tilt,208);
       foot[0]*=side;
       const contact=[side*293,foot[1]];
+      if(i<5)exchange(b,c,X,Y,t,u,side,tilt,leap,flip,windup,contact,DR_GLOW[i]);
       shadow(c,t,...centre,stance,side,kick,spin,tilt);
       const orbit=gate(t,25.5,29,36,41);
       const centreHit=[0,12];
@@ -460,7 +561,20 @@
         c.save();c.globalAlpha*=1-finish;
         pattern(c,t,phase(t,27,34));c.restore();
         const q=gate(t,28,32,38,42);
-        shadow(c,t,0,0,q*0.76,1,0.46,tau*rise(t,34,38));
+        const catchTime=rise(t,36.7,39.8);
+        for(const j of five){
+          const pos=seal(j*2),a=atan2(-pos[1],-pos[0]);
+          const v=(t-29.1-j*1.43)/1.03;
+          const f=gate(v,-0.46,-0.1,0.45,1.16);
+          if(f){
+            const [x,y]=mix(pos,[0,0],0.45*rise(v,0,0.62));
+            shadow(c,t,x,y,f*0.64,1,1,a+tau*rise(v,-0.45,0.1));
+            stroke(c,k=>mix(pos,[0,0],k),v,DR_GLOW[j],27);
+          }
+          impact(c,0,0,phase(v,0.77,1.6),DR_GLOW[j],176);
+        }
+        shadow(c,t,0,0,q*0.76*(1-catchTime),1,0.46,tau*rise(t,34,38));
+        speed(c,X,Y,t,0,0,gate(t,37,39,41,42.7),jade);
         for(const j of five){
           const p=polar(0,0,t*2.3+j*tau/5,231*q);
           pearl(c,...p,21*q,DR_GLOW[j]);
@@ -476,11 +590,49 @@
           pearl(c,0,161,41,d<0?gold:jade);c.restore();
         }
       }
+      for(const d of sides){
+        stroke(c,v=>[d*X*(1.3-2.6*v),Y*(1.2-2.4*v)],(t-42.1-d*0.43)/1.06,d<0?gold:jade,42);
+      }
       impact(c,0,0,phase(t,41.6,46.6),jade,787);
       petals(c,X,Y,t,0.92);
       wash(c,X,Y,1-rise(t,0,1.5)+rise(t,46,49));
     },()=>{for(const p of pieces)p.style.visibility='';});
     return job.stop;
+  }
+  // The dragon winds from ankle to crown. Every coil crosses the
+  // robot twice, with the depth test deciding which half is in front.
+  function coronation(u){
+    const a=(u-28.4)*3.42,climb=rise(u,28.4,34.9);
+    const breakFree=rise(u,35.1,38.3);
+    return [(206+85*climb)*sin(a)*(1-breakFree),
+      199-478*climb+cos(a)*64-breakFree*1190,
+      1160-498*cos(a)-397*breakFree,gate(u,26,28.5,40.9,43)];
+  }
+  // Summons, trails and the plates themselves share one flight path.
+  function platePath(t,d){
+    const a=t*1.91,wind=gate(t,14,18,23,26);
+    return [d*(177+34*sin(a)+59*wind),161+65*cos(a)+wind*117*sin(a*1.6)];
+  }
+  function forge(c,t,x,y,d){
+    const u=phase(t,28.32,32.25);
+    if(u<=0||u>=1)return;
+    c.save();c.globalAlpha*=1-rise(u,0.56,1);
+    for(let j=0;j<63;j++){
+      const v=phase(u,noise(j)*0.24,0.71+noise(j+12)*0.28);
+      const at=q=>[x+d*q*(112+noise(j)*421),y-q*(996+noise(j+23)*808)+q*q*1641];
+      line(c,[at(max(0,v-0.044)),at(v)],j%3?gold:white,3+noise(j+4)*4);
+      disc(c,...at(v),4,white);
+    }
+    c.restore();
+  }
+  function awaken(c,i,t,x,y){
+    const q=(t-3-i*1.5)/3;
+    if(q<0||q>1.74)return;
+    for(let j=-1;j<=1;j++){
+      const at=v=>[x+(1-v)*231*sin(6*v+j*0.66),y-46-757*(1-v)+j*29];
+      stroke(c,at,q,DR_GLOW[i],j?12:34);
+    }
+    impact(c,x,y-48,phase(q,1,1.64),DR_GLOW[i],183);
   }
   async function land({robot}){
     const m=robot.getScreenCTM();
@@ -496,7 +648,7 @@
       b.globalAlpha=c.globalAlpha=show;
       const yaw=-PI/2-1.33*(1-arrive)+0.23*sin(t*0.58)+release*PI;
       court(b,c,X,Y,t,{yaw,high:350+360*(1-arrive)+174*sin(t*0.32),night:1-arrive,
-        distance:1050+201*(1-gather),scale:1-0.28*gather,leave:release,
+        distance:1050+201*(1-gather),scale:1-0.28*gather,leave:release,action:coronation,
         lifts:five.map(i=>92*(1-rise(t,0.5*i,4.7+i*0.5))),lit:1-release});
       const x=lerp(0,(m.e+200*m.a)/k-X,restore);
       const y=lerp(163+(1-arrive)*Y,(m.f+454*m.d)/k-Y,restore);
@@ -515,6 +667,19 @@
           cloud(b,bx,by,0.73,white,'#7994bd');
           glow(b,bx,v,141,DR_GLOW[i]);
         }
+        awaken(c,i,t,bx,by);
+        const call=(t-12-(i-1)*2.19)/1.8;
+        if(call>0&&call<1.59){
+          const d=Math.sign(bx);
+          const target=platePath(t,d);
+          const arc=v=>{
+            const p=mix([bx,by-54],target,v);
+            return [p[0]+d*117*sin(v*tau),p[1]-175*sin(v*PI)];
+          };
+          stroke(c,arc,call,DR_GLOW[i],26);
+          if(call<1)pearl(c,...arc(call),23,DR_GLOW[i]);
+          impact(c,...target,phase(call,1,1.51),DR_GLOW[i],127);
+        }
         place(beasts[i-1],bx,by,1.21,0,show*f);
       }
       if(gather){
@@ -524,8 +689,7 @@
       for(const d of sides){
         const a=t*1.91;
         const wind=gate(t,14,18,23,26);
-        const ax=d*(177+34*sin(a)+59*wind);
-        const ay=161+65*cos(a)+wind*117*sin(a*1.6);
+        const [ax,ay]=platePath(t,d);
         const gx=lerp(ax,x+d*34*z,lock),gy=lerp(ay,y,lock);
         const s=lerp(1.94+0.3*sin(t*2),z,lock);
         plate(d,gx,gy,s,d*(tau*rise(t,2,6)+tau*rise(t,21,27)),show);
@@ -537,6 +701,8 @@
             star(c,p[0]+r*cos(a+i),p[1]+r*sin(a+i),28*gate(t,19,21,26.7,28),a,DR_TEAM[i]);
           }
         }
+        forge(c,t,gx,gy,d);
+        if(wind)ribbon(b,Array.from({length:30},(_,j)=>platePath(t-1.45+0.05*j,d)),21,jade,wind);
         impact(c,gx,gy,phase(t,28.34,30.3),gold,218);
         puffs(c,gx,gy+74,196,phase(t,28.45,31),d+3);
       }
@@ -550,6 +716,17 @@
           pearl(c,...at(t),19*echo,DR_GLOW[i]);
         }
       }
+      // The five colours return to the sky as one ascending star.
+      const riseUp=phase(t,35.6,41.8);
+      if(riseUp>0&&riseUp<1){
+        for(const i of five){
+          const arc=v=>polar(0,137-v*(Y+263),spoke(i)+v*tau,274*sin(v*PI));
+          stroke(c,arc,riseUp,DR_GLOW[i],23,0.31);
+          star(c,...arc(riseUp),28,t*4,DR_TEAM[i]);
+        }
+      }
+      impact(c,0,-Y*0.65,phase(t,40.45,43.7),gold,526);
+      speed(c,X,Y,t,0,-266,gate(t,35,37,39,41),gold);
       petals(c,X,Y,t,0.43+0.53*release);
       wash(c,X,Y,1-rise(t,0,1.4)+0.59*gate(t,28.4,28.61,28.7,29.43));
     }).finished;
