@@ -693,27 +693,117 @@
     c.restore();
   }
 
-  // ---- The giant: the Galleon and its machines standing as one figure, backlit by Earth, its rim lit in gold. ----
+  // ---- The giant: the Galleon and its four machines joined into one mecha. The hull is its chest with the gun ports
+  // lit, the machines are its arms and legs in the team's colours, it wears a pirate hat with the mark, two masts with
+  // sails stand on its back, and it carries two sabres. Lit warm from above and rimmed in blue by Earth's glow below.
+  // a runs 0-1 as the parts fly in and lock; slash 0-1 swings the right sabre. Returns the right sabre's tip.
+  function plate(c, pts, col, o = {}) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, cx = 0, cy = 0;
+    for (const [x, y] of pts) { x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y); cx += x; cy += y; }
+    cx /= pts.length; cy /= pts.length;
+    poly(c, pts, fade(c, x0, y0, x1 * 0.6 + x0 * 0.4, y1, light(col, o.hi ?? 0.42), col, deep(col, o.lo ?? 0.62)), rgba('#08060a', 0.85), 2.6);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 3.2;
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k], b = pts[(k + 1) % pts.length], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      if (my > cy + 4) { c.strokeStyle = rgba('#7ad0ff', 0.4); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
+      else if (my < cy - 4 && mx < cx + 10) { c.strokeStyle = rgba('#fff0c8', 0.45); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
+    }
+    c.restore();
+  }
+  const mirror = pts => pts.map(([x, y]) => [-x, y]);
+  function sabre(c, x, y, ang, len, a = 1, hot = 0) {
+    const tip = polar(x, y, ang, len), n = [-sin(ang) * 12, cos(ang) * 12];
+    poly(c, [[x + n[0], y + n[1]], [tip[0] + n[0] * 0.3, tip[1] + n[1] * 0.3], tip, [x - n[0] * 0.4, y - n[1] * 0.4]], fade(c, x, y, tip[0], tip[1], '#f4f8ff', '#b8c4d4', '#6a7484'), rgba('#10141a', 0.8), 2);
+    line(c, [[x + n[0] * 0.6, y + n[1] * 0.6], mix([x, y], tip, 0.92)], rgba(white, 0.8), 2);
+    poly(c, [polar(x, y, ang + PI / 2, 34), polar(x, y, ang - PI / 2, 34), polar(x, y, ang + PI, 14)], fade(c, x - 30, y - 30, x + 30, y + 30, '#fff0a0', gold, goldD), rgba('#2a1a04', 0.8), 2);
+    if (hot > 0) { c.save(); c.globalCompositeOperation = 'lighter'; line(c, [[x, y], tip], rgba('#ffe8a0', 0.5 * hot), 34); glow(c, tip[0], tip[1], 140, gold, hot); c.restore(); }
+    return tip;
+  }
   function giant(c, x, y, s, a, t, slash = 0) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s, s);
-    const dark = fade(c, -200, -600, 200, 300, '#3a1a1a', '#1a0c0c', '#060304');
-    const P2 = [[-90, -380], [90, -380], [130, -300], [150, -120], [100, -40], [110, 300], [40, 300], [20, 0], [-20, 0], [-40, 300], [-110, 300], [-100, -40], [-150, -120], [-130, -300]];
-    poly(c, P2, dark, rgba(gold, 0.7), 3);
-    poly(c, [[-130, -300], [-230, -220], [-250, -60], [-200, -40], [-170, -180]], dark, rgba(gold, 0.6), 3);
-    poly(c, [[130, -300], [220, -260], [300, -330], [320, -300], [240, -200], [170, -180]], dark, rgba(gold, 0.6), 3);
-    // the head: a helmet with a brim like a pirate hat and a crest
-    poly(c, [[-60, -380], [60, -380], [50, -460], [-50, -460]], dark, rgba(gold, 0.7), 3);
-    poly(c, [[-110, -440], [110, -440], [70, -480], [0, -520], [-70, -480]], fade(c, 0, -520, 0, -440, '#4a1a1a', '#200a0a', '#080404'), rgba(gold, 0.8), 3);
-    c.save(); c.globalCompositeOperation = 'lighter'; glow(c, -20, -420, 30, '#ffe080', 1); glow(c, 20, -420, 30, '#ffe080', 1); glow(c, 0, -230, 70, gold, 0.6);
-    // the hull on its chest, with ports
-    for (let q = 0; q < 5; q++) disc(c, -60 + q * 30, -220, 6, rgba('#ffd27a', 0.9));
+    if (a <= 0) return null;
+    const RED_ = '#c8222a', NAVY = '#1c2a5a', IRON = '#2a2c34', SILV = '#c8ccd6';
+    // each group flies in from its own side, then locks
+    const grp = (k, dx, dy) => { const u = ease(phase(a, k * 0.14, k * 0.14 + 0.42)); return { u, dx: dx * (1 - u), dy: dy * (1 - u) }; };
+    const G = { legs: grp(0, 0, 700), torso: grp(1, 0, -700), armL: grp(2, -800, 80), armR: grp(3, 800, 80), head: grp(4, 0, -600) };
+    c.save(); c.translate(x, y); c.scale(s, s);
+    const at = (g, fn) => { if (g.u <= 0) return; c.save(); c.globalAlpha *= min(1, g.u * 2.5); c.translate(g.dx, g.dy); fn(); c.restore(); };
+    // masts and sails on its back
+    at(G.torso, () => {
+      for (const sd of [-1, 1]) {
+        line(c, [[sd * 110, -250], [sd * 160, -600]], '#4a2a14', 14);
+        for (const [y0, w] of [[-560, 70], [-470, 90]]) poly(c, [[sd * 160 - w, y0], [sd * 160 + w * 0.7, y0 + 6], [sd * 150 + w * 0.8, y0 + 80], [sd * 150 - w * 1.05, y0 + 74]], fade(c, sd * 160 - w, y0, sd * 160 + w, y0 + 80, '#fffaf0', sailC, '#a8987a'), rgba('#2a1a0a', 0.6), 2);
+        poly(c, [[sd * 160, -600], [sd * 160 + sd * 70, -588], [sd * 160, -574]], '#121216');
+      }
+    });
+    // legs: one machine pink, one green; gold knee guards, iron feet
+    at(G.legs, () => {
+      for (const [sd, col] of [[-1, '#e8509a'], [1, '#1f9a46']]) {
+        const P2 = pts => sd < 0 ? pts : mirror(pts);
+        plate(c, P2([[-128, 20], [-38, 20], [-44, 140], [-130, 140]]), deep(col, 0.15));
+        plate(c, P2([[-136, 182], [-34, 182], [-26, 282], [-146, 282]]), col);
+        plate(c, P2([[-118, 196], [-58, 196], [-62, 262], [-116, 262]]), SILV, { hi: 0.6 });
+        plate(c, P2([[-148, 128], [-30, 128], [-40, 188], [-140, 188]]), gold, { hi: 0.55, lo: 0.5 });
+        plate(c, P2([[-160, 282], [-20, 282], [-6, 312], [-176, 312]]), IRON);
+      }
+      // the waist: a navy skirt with a gold belt and the mark on the buckle
+      plate(c, [[-140, -16], [140, -16], [128, 46], [40, 60], [-40, 60], [-128, 46]], NAVY);
+      plate(c, [[-146, -30], [146, -30], [142, -6], [-142, -6]], gold, { hi: 0.6, lo: 0.5 });
+      disc(c, 0, -18, 26, fade(c, -26, -44, 26, 8, '#fff0a0', gold, goldD)); skull(c, 0, -18, 15, '#2a1a04');
+    });
+    // the torso: the Galleon's hull, bow down, a gold wale across it and its ports lit
+    at(G.torso, () => {
+      plate(c, [[-176, -268], [176, -268], [166, -150], [120, -60], [50, -26], [-50, -26], [-120, -60], [-166, -150]], RED_);
+      plate(c, [[-172, -214], [172, -214], [168, -190], [-168, -190]], gold, { hi: 0.6, lo: 0.5 });
+      plate(c, [[-150, -150], [150, -150], [118, -86], [-118, -86]], deep(RED_, 0.25));
+      for (let q = 0; q < 5; q++) {
+        const px = -104 + q * 52, py = -126;
+        poly(c, [[px - 16, py - 12], [px + 16, py - 12], [px + 16, py + 12], [px - 16, py + 12]], '#1a0a06', rgba(gold, 0.9), 3);
+        c.save(); c.globalCompositeOperation = 'lighter'; glow(c, px, py, 46, '#ffb040', 0.75 + 0.25 * sin(t * 7 + q)); c.restore();
+      }
+      // the stern windows high on the chest, and the mark in the middle
+      for (let q = 0; q < 4; q++) { const px = -84 + q * 56; poly(c, [[px - 16, -258], [px + 16, -258], [px + 14, -228], [px - 14, -228]], '#ffd27a', rgba('#3a1a06', 0.8), 2); }
+      c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, -244, 160, '#ffb040', 0.5); c.restore();
+      disc(c, 0, -62, 30, fade(c, -30, -92, 30, -32, '#2a2a30', '#121216', '#050506')); skull(c, 0, -62, 20, gold);
+    });
+    // the left arm (the yellow machine), its sabre held low and out
+    at(G.armL, () => {
+      plate(c, [[-262, -200], [-180, -200], [-186, -90], [-258, -90]], '#d8a810');
+      plate(c, [[-272, -96], [-172, -96], [-178, 30], [-280, 30]], '#f0bc12');
+      plate(c, [[-276, -40], [-168, -40], [-170, -16], [-280, -16]], IRON);
+      plate(c, [[-268, 30], [-184, 30], [-190, 84], [-264, 84]], IRON);
+      sabre(c, -226, 60, 2.3, 380, 1, slash > 0 ? 0.3 : 0);
+    });
+    // the right arm (the blue machine), its sabre raised and then swung
+    let tip = null;
+    at(G.armR, () => {
+      const sw = lerp(-1.75, 0.2, ease(clamp(slash * 1.5, 0, 1))), sh = [216, -236];
+      c.save(); c.translate(...sh); c.rotate(sw - PI / 2);
+      plate(c, [[-38, 0], [38, 0], [34, 112], [-34, 112]], '#1a52c0');
+      plate(c, [[-44, 106], [44, 106], [40, 230], [-46, 230]], '#1f5fd6');
+      plate(c, [[-48, 160], [46, 160], [44, 182], [-50, 182]], IRON);
+      plate(c, [[-36, 226], [36, 226], [32, 278], [-34, 278]], IRON);
+      c.restore();
+      const hand = polar(sh[0], sh[1], sw, 252);
+      tip = sabre(c, hand[0], hand[1], sw - 0.2, 460, 1, 0.4 + 0.6 * gate(slash, 0, 0.1, 0.6, 1));
+    });
+    // shoulder pads: navy with gold trim, over the arms
+    at(G.torso, () => {
+      for (const sd of [-1, 1]) { const P2 = pts => sd < 0 ? pts : mirror(pts); plate(c, P2([[-276, -300], [-150, -296], [-140, -196], [-284, -186]]), NAVY); plate(c, P2([[-286, -196], [-138, -204], [-138, -186], [-288, -176]]), gold, { hi: 0.6, lo: 0.5 }); }
+    });
+    // the head: a silver face, yellow eyes, a red helmet and a black pirate hat with the mark
+    at(G.head, () => {
+      plate(c, [[-30, -300], [30, -300], [26, -266], [-26, -266]], IRON);
+      plate(c, [[-62, -392], [62, -392], [56, -330], [0, -300], [-56, -330]], SILV, { hi: 0.6 });
+      poly(c, [[-46, -364], [-10, -356], [-12, -342], [-44, -348]], '#ffe040'); poly(c, [[46, -364], [10, -356], [12, -342], [44, -348]], '#ffe040');
+      c.save(); c.globalCompositeOperation = 'lighter'; glow(c, -28, -352, 40, '#ffe040', 0.9); glow(c, 28, -352, 40, '#ffe040', 0.9); c.restore();
+      plate(c, [[-30, -330], [30, -330], [20, -306], [-20, -306]], '#3a3e48');
+      plate(c, [[-70, -392], [70, -392], [62, -444], [-62, -444]], RED_);
+      plate(c, [[-160, -430], [160, -430], [124, -470], [60, -462], [0, -520], [-60, -462], [-124, -470]], '#16161c', { hi: 0.3 });
+      line(c, [[-160, -430], [-124, -470], [-60, -462], [0, -520], [60, -462], [124, -470], [160, -430]], rgba(gold, 0.9), 5);
+      skull(c, 0, -464, 22, white);
+    });
     c.restore();
-    // its sabre and the crescent it throws
-    const sw = -1.3 + 1.6 * ease(clamp(slash * 1.6, 0, 1)), tip = [310 + 420 * cos(sw), -315 + 420 * sin(sw)];
-    line(c, [[310, -315], tip], '#e0e4ea', 18); line(c, [[310, -315], tip], white, 5);
-    if (slash > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, tip[0], tip[1], 160, gold, 0.8 * (1 - slash)); line(c, [[310, -315], tip], rgba('#ffe8a0', 0.6), 40); c.restore(); }
-    c.restore();
+    return tip ? [x + tip[0] * s, y + tip[1] * s] : null;
   }
 
   // A town at noon: low blocks with warm walls and tiled roofs, for the Galleon to cross over and the street fights.
@@ -820,8 +910,8 @@
         // dust kicked up by the charge
         motes(b, X, Y, t, 120, '#ff9a6a', 0.35 * gate(t, 1, 2, 7, 8), 1800, 3);
         b.restore();
-        const flash = gate(t, 9.1, 9.5, 9.9, 10.6);
-        if (flash > 0) full(c, X, Y, rgba('#fff6e8', flash));
+        const flash = gate(t, 8.9, 9.7, 9.9, 10.9);
+        if (flash > 0) full(c, X, Y, rgba('#ffe8d0', flash * 0.7));
         // the 34 lights hang as keys and scatter outward
         const sc = phase(t, 9.8, 11.2);
         if (sc > 0) {
@@ -973,23 +1063,24 @@
         // the last ships, to the right
         const P2 = aim([0, 0, -2000], [0, 0, 0], 0, { f: f0 });
         for (let i = 0; i < 6; i++) {
-          const te = 33.2 + i * 0.12, gone = rise(t, te, te + 0.2), c0 = [400 + i * 260, 300 - i * 90 + 30 * sin(t + i), 2400 + 300 * noise(i + 2300)];
+          const te = 33.45 + i * 0.07, gone = rise(t, te, te + 0.2), c0 = [400 + i * 260, 300 - i * 90 + 30 * sin(t + i), 2400 + 300 * noise(i + 2300)];
           if (gone < 1) drawFaces(b, P2, warshipFaces({ c: c0, s: 2.4, yaw: PI + 1.2, eng: 1 }), { L: unit([-0.6, -0.3, -0.6]) });
           const q = P2.proj(c0), bu = phase(t, te, te + 1.2);
           if (q && bu > 0 && bu < 1) burst(c, q[0], q[1], 110, bu, i * 19);
         }
-        // the ship becoming the giant: a light, then the figure
-        const form = rise(t, 32.0, 32.6), gx = -X * (wide ? 0.38 : 0.3), gy = Y * 0.45, gs = Y / 760;
-        if (t < 32.6) {
-          const o = { c: [-700, -100, 1200], s: 1, yaw: 0.6, pitch: -0.4 * rise(t, 31.6, 32.4), sail: 0.9, lit: 0.3, flagT: t };
-          c.save(); c.globalAlpha *= 1 - form; drawFaces(c, P2, galleonFaces(o), { L: unit([0.2, -0.5, 0.8]), k: 0.6, rim: '#bfefff' }); c.restore();
+        // the ship becoming the giant: a light, then its parts flying in and locking
+        const asm = phase(t, 31.95, 33.0), gx = -X * (wide ? 0.34 : 0.22), gy = Y * 0.46, gs = Y / (wide ? 620 : 700);
+        if (t < 32.4) {
+          const o = { c: [-700, -100, 1200], s: 1, yaw: 0.6, pitch: -0.4 * rise(t, 31.6, 32.3), sail: 0.9, lit: 0.3, flagT: t };
+          c.save(); c.globalAlpha *= 1 - rise(t, 32.0, 32.4); drawFaces(c, P2, galleonFaces(o), { L: unit([0.2, -0.5, 0.8]), k: 0.6, rim: '#bfefff' }); c.restore();
         }
-        c.save(); c.globalCompositeOperation = 'lighter'; glow(c, gx, gy - 200 * gs, 900 * gs, '#ffe8a0', gate(t, 31.9, 32.3, 32.5, 33.2)); c.restore();
-        const sl = phase(t, 32.9, 33.9);
-        giant(c, gx, gy, gs, form, t, sl);
-        // the crescent: a blade of gold light thrown across the fleet
-        if (sl > 0.2 && sl < 1) {
-          const cu = ease(phase(sl, 0.2, 1)), cxp = lerp(gx + 500 * gs, X * 1.4, cu), cyp = lerp(gy - 420 * gs, -Y * 0.05, cu), R = Y * 0.55;
+        c.save(); c.globalCompositeOperation = 'lighter'; glow(c, gx, gy - 200 * gs, 900 * gs, '#ffe8a0', gate(t, 31.9, 32.2, 32.5, 33.1)); c.restore();
+        for (let q = 0; q < 5; q++) { const lu = phase(t, 32.1 + q * 0.14, 32.6 + q * 0.14); if (lu > 0 && lu < 1) ring(c, gx, gy - [0, 150, 180, 180, 350][q] * gs, 40 + lu * 500 * gs, rgba(TEAM[[3, 2, 1, 0, 2][q]].g, 0.8 * (1 - lu)), 6 * (1 - lu) + 1.5); }
+        const sl = phase(t, 33.0, 33.9);
+        const tipP = giant(c, gx, gy, gs, asm, t, sl) || [gx + 300 * gs, gy - 500 * gs];
+        // the crescent: a blade of gold light thrown from the sabre across the fleet
+        if (sl > 0.3 && sl < 1) {
+          const cu = ease(phase(sl, 0.3, 1)), cxp = lerp(tipP[0], X * 1.4, cu), cyp = lerp(tipP[1], -Y * 0.05, cu), R = Y * 0.55;
           c.save(); c.globalCompositeOperation = 'lighter';
           c.beginPath(); c.arc(cxp, cyp, R, -1.2, 1.2); c.arc(cxp - R * 0.35, cyp, R * 0.82, 1.05, -1.05, true); c.closePath();
           c.fillStyle = fade(c, cxp - R, cyp, cxp + R, cyp, rgba(gold, 0), rgba('#ffe8a0', 0.85), rgba(white, 0.95)); c.fill();
@@ -998,7 +1089,7 @@
           c.restore();
         }
         // five lights joining it
-        for (let j = 0; j < 5; j++) { const ju = phase(t, 31.7 + j * 0.06, 32.4 + j * 0.06); if (ju > 0 && ju < 1) { const p = mix(polar(gx, gy - 200 * gs, j * 1.25, Y), [gx, gy - 220 * gs], ease(ju)); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 50, TEAM[j].g, 1); c.restore(); } }
+        for (let j = 0; j < 5; j++) { const ju = phase(t, 31.6 + j * 0.06, 32.2 + j * 0.06); if (ju > 0 && ju < 1) { const p = mix(polar(gx, gy - 200 * gs, j * 1.25, Y), [gx, gy - 220 * gs], ease(ju)); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 50, TEAM[j].g, 1); c.restore(); } }
       }
 
       // 7. Down to Earth (34.5 to 37.5 s): entry fire around the bow, then the Galleon passing over the town at noon,
@@ -1134,14 +1225,14 @@
         const fs = wide ? 0.95 : 0.78, sp = min(X * 0.34, 300);
         for (let j = 0; j < 5; j++) {
           const px = (j - 2) * sp, py = Y * 0.6 + (j === 2 ? 10 : 0);
-          const step = (t - 47.2 - j * 0.08) / 0.42, n = floor(step), on = step >= 0 && n < 6;
+          const step = (t - 47.2 - j * 0.08) / 0.62, n = floor(step), on = step >= 0 && n < 4;
           const id = on ? LEGEND[(n === 0 ? 0 : 3 + ((j * 6 + n * 5) % LOG.length))] : null;
           if (on) {
-            const [base] = keyCol(id), flick = 1 - frac(step);
-            b.save(); b.globalCompositeOperation = 'lighter'; glow(b, px, py - 170 * fs, 330 * fs, base, 0.5 + 0.4 * flick); b.restore();
-            keySprite(b, px, py - 220 * fs, 420 * fs, id, (frac(step) - 0.5) * PI * 0.9, 0.55 + 0.35 * flick, 0.8);
+            const [base] = keyCol(id), inA = gate(frac(step), 0, 0.25, 0.75, 1);
+            b.save(); b.globalCompositeOperation = 'lighter'; glow(b, px, py - 170 * fs, 330 * fs, base, 0.45 * inA); b.restore();
+            keySprite(b, px, py - 220 * fs, 420 * fs, id, (frac(step) - 0.5) * PI * 0.5, 0.75 * inA, 0.6);
           }
-          pirate(c, px, py, fs * (j === 2 ? 1.06 : 1), j, { suit: 1, t, face: j < 2 ? 1 : -1, pose: 'spin', col: on ? tint(TEAM[j].c, keyCol(id)[0], 0.75) : null, flare: 0.4 });
+          pirate(c, px, py, fs * (j === 2 ? 1.06 : 1), j, { suit: 1, t, face: j < 2 ? 1 : -1, pose: 'spin', col: on ? tint(TEAM[j].c, keyCol(id)[0], 0.6 * gate(frac(step), 0, 0.3, 0.7, 1)) : null, flare: 0.4 });
           const hand = [px + (j < 2 ? 1 : -1) * 92 * fs, py - 236 * fs];
           keySprite(c, hand[0], hand[1], 70 * fs, id || 'gokaiger', t * 9 + j, 1, 0.6);
           lit[j] = 1;
@@ -1180,22 +1271,23 @@
         for (let j = 0; j < 5; j++) lit[j] = 1 + gate(t, 54.2 + j * 0.16, 54.3 + j * 0.16, 54.8 + j * 0.16, 55.6);
       }
 
-      // the cuts: a short flash between scenes
-      for (const ct of cuts) { const fl = gate(t, ct - 0.18, ct - 0.02, ct + 0.04, ct + 0.3); if (fl > 0) full(c, X, Y, rgba(ct === 11 ? '#fff6e8' : '#fff4dc', fl * 0.85)); }
+      // the cuts: a soft dip to dark between scenes (no bright flashes; Axel, 2026-12-18: frequent flashing is hard on
+      // his eyes)
+      for (const ct of cuts) { const fl = gate(t, ct - 0.35, ct - 0.02, ct + 0.02, ct + 0.4); if (fl > 0) full(c, X, Y, rgba('#06070c', fl * 0.6)); }
 
       // the key: in its corner through the act, the marks lighting at the change; at the end it comes to the middle
       const mid = rise(t, 53.3, 54.1), kc = mix(kp, [0, -Y * 0.08], mid), kzc = lerp(kzNow, wide ? 0.95 : 1.05, mid);
       if (mid > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, kc[0], kc[1] - 56 * kzc, 300 * kzc, gold, mid * (0.6 + 0.4 * sin(t * 4))); c.restore(); }
       keyLight(c, kc, kzc, t, lit, enter * (1 - rise(t, 55.4, 56)));
       place(key, kc[0], kc[1], kzc, 0, 1 - rise(t, 55.6, 56));
-      const fin = rise(t, 55.3, 56);
-      if (fin > 0) { glow(c, kc[0], kc[1], 200 + 2600 * fin, '#fff4d8', fin); full(c, X, Y, rgba('#fff8ec', fin)); }
+      const fin = rise(t, 54.6, 56);
+      if (fin > 0) { glow(c, kc[0], kc[1], 200 + 1600 * fin, '#ffe0a8', fin * 0.6); full(c, X, Y, rgba('#f4e8d4', fin)); }
       // the reveal: the first scene opens out of the key's anchor ring
       if (t < 2.2) { const rv = rise(t, 0.3, 2.2), r = lerp(20, hypot(X, Y) * 1.5, rv), ap = [kp[0], kp[1] - 56 * kzNow]; c.save(); c.beginPath(); c.rect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); c.arc(ap[0], ap[1], r, 0, tau, true); c.fillStyle = '#0a0a1a'; c.fill('evenodd'); c.restore(); ring(c, ap[0], ap[1], r, rgba(gold, 0.9 * (1 - rv)), 5); }
     })).finished;
     if (rotor.isConnected && !reduced()) {
       const veil = pageLayer();
-      svgEl('rect', { width: '100%', height: '100%', fill: '#fff8ec' }, veil);
+      svgEl('rect', { width: '100%', height: '100%', fill: '#f4e8d4' }, veil);
       veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900 }).finished.then(() => veil.remove(), () => veil.remove());
     }
   }
@@ -1521,8 +1613,8 @@
         for (let j = 0; j < 2; j++) trimGlow(c, at[j], z, s, 1, hist[j].length > 2 ? hist[j] : null);
         place(trims[0], ...at[0], z, roll, 1); place(trims[1], ...at[1], z, roll, 1);
       } else { hist[0].length = hist[1].length = 0; place(trims[0], 0, 0, 0.01, 0, 0); place(trims[1], 0, 0, 0.01, 0, 0); }
-      for (const ct of cuts.slice(1, -1)) { const fl = gate(s, ct - 0.22, ct - 0.04, ct + 0.04, ct + 0.3); if (fl > 0) { full(c, X, Y, rgba('#fff6e4', fl)); if (fl > 0.6) { hist[0].length = hist[1].length = 0; } } }
-      if (s < 0.9) full(c, X, Y, rgba('#fff8ec', 1 - rise(s, 0, 0.9)));
+      for (const ct of cuts.slice(1, -1)) { const fl = gate(s, ct - 0.35, ct - 0.02, ct + 0.02, ct + 0.4); if (fl > 0) { full(c, X, Y, rgba('#06070c', fl * 0.6)); if (fl > 0.5) { hist[0].length = hist[1].length = 0; } } }
+      if (s < 1.2) full(c, X, Y, rgba('#f4e8d4', 1 - rise(s, 0, 1.2)));
     }), () => { for (const p of pieces) p.style.visibility = ''; });
     return job.stop;
   }
