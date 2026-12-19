@@ -919,12 +919,8 @@
     line(c, [[-4, 22], [-6, 32]], '#5a3410', 2.2); line(c, [[8, 22], [10, 32]], '#5a3410', 2.2);
     c.restore();
   }
-  // The Geartlinger, side on: a white gun with a gear wheel set in its top, team-colour trim and a muzzle.
-  // spin turns the wheel; load (0-1) brings a gear down into the slot; colour is the loaded gear's colour.
-  // The Geartlinger, the gear-loading gun: a white body with a red spine and a black frame, a rubber grip with a red
-  // side plate, a chrome barrel with gear-toothed muzzle rings and cooling vents, a turning wheel half sunk in the top
-  // slot where the Sentai Gear seats, and five indicator lamps that light as it loads. Drawn in its own units with a
-  // shadow under it, crisp outlines and lit edges, then scaled by s.
+  // A removable enamel cartridge drops onto a recessed five-contact drum.
+  // All appearances share the same pivot, grip and muzzle coordinates.
   function geartlinger(c, x, y, s, spin, load = 1, col = '#ffffff', glowA = 0) {
     c.save(); c.translate(x, y); c.scale(s, s); c.lineJoin = 'round'; c.lineCap = 'round';
     const OUT = '#1a1d26', k = ease(clamp(load, 0, 1));
@@ -947,12 +943,16 @@
     line(c, [[-90, -21], [124, -24]], rgba(white, 0.85), 1.6);
     for (const [ax, bx] of [[-60, -58], [56, 58], [96, 98]]) line(c, [[ax, -22], [bx, 10]], rgba('#5a6476', 0.55), 1.2);
     for (const [sx, sy] of [[-80, -10], [-50, 4], [70, -14], [112, -2]]) { disc(c, sx, sy, 2.4, '#8a94a6'); line(c, [[sx - 1.6, sy], [sx + 1.6, sy]], OUT, 1); }
-    // the five indicator lamps, lighting in order as the gear seats
+    // Armoured cheek, red return flange and a row of recessed glass lamps.
+    shape([[-100,-23],[-81,-43],[-32,-43],[-44,-24],[-89,-19]], enamel(c,-43,24,'#dc1e32'),1.6);
+    shape([[-96,-12],[-76,-19],[-23,-19],[-30,8],[-78,8],[-96,1]], enamel(c,-19,27,'#313748'),1.5);
+    shape([[-92,-9],[-78,-16],[-36,-16],[-41,-11],[-78,-11],[-92,-5]], brass(c,-16,11),0);
     WHEEL.forEach((wc, i) => {
-      const on = clamp(k * 5.5 - i, 0, 1), lx = -62 + i * 16, ly = 2;
-      c.beginPath(); c.roundRect ? c.roundRect(lx, ly - 4, 12, 8, 2) : c.rect(lx, ly - 4, 12, 8);
-      c.fillStyle = tint(deep(wc, 0.6), wc, on); c.fill(); c.lineWidth = 1; c.strokeStyle = OUT; c.stroke();
-      if (on > 0.5) add(c, () => glow(c, lx + 6, ly, 12, wc === '#ffffff' ? '#cfe8ff' : wc, 0.5 * on));
+      const on = clamp(k * 6 - i, 0, 1), lx = -85 + i * 10;
+      disc(c,lx,-2,5,ink);
+      disc(c,lx,-2,3.9,enamel(c,-6,8,tint(deep(wc,0.78),wc,on)));
+      disc(c,lx-1,-3,1.2,white);
+      if (on) glow(c,lx,-2,10,wc,0.38*on);
     });
     // the barrel: a chrome shroud with vents, two gear-toothed muzzle rings, and the dark bore
     shape([[112, -24], [176, -24], [180, -18], [180, 2], [176, 8], [112, 8]], fade(c, 0, -24, 0, 8, '#f4f8ff', '#9aa6b8', '#3a4252'));
@@ -960,15 +960,61 @@
     line(c, [[114, -21], [176, -21]], rgba(white, 0.8), 1.4);
     for (const mx of [172, 188]) { c.save(); c.translate(mx, -8); c.scale(0.32, 1); c.beginPath(); gearPath(c, 0, 0, 20, 12, spin * 0.5, 0.18); c.restore(); c.fillStyle = fade(c, mx, -28, mx, 12, '#ffffff', '#b8c2d2', '#4a5262'); c.fill(); c.lineWidth = 1.4; c.strokeStyle = OUT; c.stroke(); }
     c.beginPath(); c.ellipse(192, -8, 4, 9, 0, 0, tau); c.fillStyle = '#05060a'; c.fill();
-    // the wheel in the top slot: a chrome gear half sunk into the body, the loaded Sentai Gear on its face
-    c.save(); c.beginPath(); c.rect(-80, -160, 200, 128); c.clip();
-    shadedGear(c, 26, -34, 54, 16, spin, ['#3a4252', '#c8d2e0', '#ffffff'], { spokes: 0, hub: GOLD, face: (cc, r) => {
-      cc.fillStyle = fade(cc, 26, -34 - r, 26, -34 + r, '#2a3040', '#141820', '#0a0c10'); cc.fillRect(26 - r, -34 - r, r * 2, r * 2);
-      if (k > 0) shadedGear(cc, 26, -34 - (1 - k) * 90, r * 0.92, 10, spin * 1.6, [deep(col, 0.55), col, light(col, 0.6)], { spokes: 0, a: k, hub: GOLD });
-    } });
+    // Stepped fore-end, polished rails and an insulated collar behind the muzzle.
+    shape([[36,-47],[98,-47],[120,-33],[141,-33],[133,-21],[93,-21],[77,5],[42,10]],
+      fade(c,0,-47,0,10,white,'#ccd9ee','#788297','#eef5ff'),1.8);
+    shape([[58,-41],[95,-41],[116,-28],[91,-28],[74,-2],[58,1]],enamel(c,-41,42,'#cf1428'),1);
+    shape([[72,-38],[94,-38],[103,-33],[87,-33],[72,-10]],brass(c,-38,28),0);
+    shape([[85,7],[99,-15],[115,-15],[115,11],[100,19],[69,19]],enamel(c,-15,34,'#242837'),1.5);
+    for(let j=0;j<3;j++){
+      const x=88+j*8;
+      line(c,[[x,10],[x+7,-3]],'#96abc4',3);
+      line(c,[[x,8],[x+7,-5]],ink,2);
+    }
+    for(const x of [116,165,179]) {
+      rect(c,x,-28,8,40,OUT);
+      rect(c,x+1,-27,6,38,brass(c,-27,38));
+      rect(c,x+1,-20,6,3,white);
+    }
+    line(c,[[126,10],[163,10]],'#24293b',5);
+    line(c,[[126,9],[163,9]],'#a1edff',1.6);
+    // Socket and bearing stay still as the coloured sectors turn.
+    c.save(); c.translate(21,-21);
+    disc(c,0,3,57,OUT);
+    disc(c,0,0,55,fade(c,-35,-45,30,44,'#394051',white,'#788ba4','#24273a','#e0eaff'));
+    disc(c,0,0,51,ink);
+    shadedGear(c,0,0,49,18,spin,BRASS,{spokes:0});
+    disc(c,0,0,39,'#192235');
+    for(let j=0;j<5;j++){
+      const a=j*tau/5-PI/2;
+      disc(c,...polar(0,0,a,29),4,GOLD);
+      disc(c,...polar(0,0,a,53),1.6,ink);
+    }
+    if(load>0){
+      c.save();
+      c.globalAlpha*=rise(load,0,0.16);
+      c.translate(0,-110*(1-k));
+      c.rotate(spin-(1-k)*1.3);
+      disc(c,0,2,40,ink);
+      disc(c,0,0,39,brass(c,-39,78));
+      disc(c,0,0,36,OUT);
+      for(const wc of WHEEL){
+        c.rotate(tau/5);
+        shape([[-7,-15],[-17,-28],[0,-39,17,-28],[7,-15]],
+          fade(c,-10,-32,7,-13,white,wc,deep(wc,0.65)),0.7,ink);
+        line(c,[[-11,-28],[0,-30],[11,-28]],rgba(white,0.67),1.5);
+      }
+      c.restore();
+      // The centre badge rides the cartridge but stays readable during spin.
+      c.save(); c.globalAlpha*=rise(load,0,0.16); c.translate(0,-110*(1-k));
+      disc(c,0,0,18,brass(c,-18,36));
+      disc(c,0,0,15,enamel(c,-15,30,deep(col,0.86)));
+      title(c,0,0,'45',17);
+      c.restore();
+    }
+    glint(c,-36,-34,12,glowA*1.6);
     c.restore();
-    shape([[-30, -36], [84, -38], [84, -33], [-30, -31]], fade(c, 0, -38, 0, -31, '#5a6476', '#2a2e38'), 1);   // the slot's lip over the wheel
-    if (glowA > 0) add(c, () => { glow(c, 26, -34, 130, col === '#ffffff' ? '#cfe8ff' : col, glowA); glow(c, 192, -8, 40, '#cfe8ff', glowA * 0.6); });
+    if (glowA > 0) glow(c,192,-8,40,'#cfe8ff',glowA);
     c.restore();
   }
   // A mushroom: a shaded cap on a pale stem (for the world that starts to bleed in at the end of Act 1).
@@ -1188,22 +1234,24 @@
       } else for (const k of [-1, 1]) solid(b, P, { x0: cx + k * 14 - 7, x1: cx + k * 14 + 7, z0: cz - 5, z1: cz + 5, y0: y, y1: y + 8, seed: s.seed + k, plain: true }, { pal: ['#5a5e66', '#a8aeb8', '#e8ecf0'], lit: 0 }, d);
     }
   }
-  // People on the pavements: small walkers in candy clothes. panic (0..1) turns them to run toward the camera and look
-  // back up; cheer (0..1) stops them and raises their arms.
+  // Pedestrians are shot-specific. Keep the invasion to one evacuation,
+  // with elapsed time since the alarm instead of a looping city layer.
   const WALK = Array.from({ length: 46 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (78 + 26 * noise(i + 1600)), z0: -300 + 3600 * noise(i + 1601), sp: 40 + 30 * noise(i + 1602), dir: noise(i + 1603) > 0.5 ? 1 : -1, col: CANDY[i % 6][1], hair: ['#2a1a14', '#5a3a22', '#141418', '#8a6a3a'][i % 4] }));
-  function walkers(b, P, t, items, o = {}) {
-    const panic = o.panic || 0, cheer = o.cheer || 0;
+  function walkers(b, P, t, items, crowd) {
+    const elapsed = crowd.evacuation, panic = elapsed == null ? 0 : rise(elapsed, 0, 0.6);
     for (const w of WALK) {
-      const run = panic > 0 ? -1 : w.dir, z = w.z0 + frac(noise(w.z0) + t * w.sp * (1 + panic * 2.5) * run / 3600) * 3600 - (run < 0 ? 0 : 0);
+      const speed = w.sp * 0.32;
+      const z = elapsed == null ? w.z0 + w.dir * t * speed
+        : w.z0 + w.dir * min(0, elapsed) * speed - max(0, elapsed) * w.sp * 1.65;
       const v = P.view([w.x, 8, z]); if (v[2] < 30 || v[2] > 1700) continue;
       const d = hypot(...v);
       items.push({ d, draw: () => {
         const ft = P.proj([w.x, 0, z]), hd = P.proj([w.x, 17, z]); if (!ft || !hd) return;
-        const sc = P.f / ft[2], step = sin(t * (8 + 8 * panic) + w.z0) * (1 - cheer) * 3 * sc, hip = [(ft[0] + hd[0]) / 2, lerp(ft[1], hd[1], 0.45)];
+        const sc = P.f / ft[2], step = sin(t * 4 + max(0, elapsed ?? 0) * 10 + w.z0) * (1.4 + panic * 1.6) * sc, hip = [(ft[0] + hd[0]) / 2, lerp(ft[1], hd[1], 0.45)];
         b.lineCap = 'round';
         line(b, [[hip[0] - step, ft[1]], hip, [hip[0] + step, ft[1]]], '#2a2a34', max(1, 2.2 * sc));
         line(b, [hip, [hd[0], hd[1] + 3 * sc]], w.col, max(1.2, 4.2 * sc));
-        const up = cheer > 0 ? cheer : panic * 0.5;
+        const up = panic * 0.5;
         if (up > 0) { line(b, [[hd[0], hd[1] + 4 * sc], [hd[0] - 4 * sc, hd[1] - 5 * sc * up]], w.col, max(1, 1.6 * sc)); line(b, [[hd[0], hd[1] + 4 * sc], [hd[0] + 4 * sc, hd[1] - 5 * sc * up]], w.col, max(1, 1.6 * sc)); }
         disc(b, hd[0], hd[1], max(0.8, 2.3 * sc), '#e8b896'); disc(b, hd[0], hd[1] - 0.8 * sc, max(0.7, 2 * sc), w.hair);
       } });
@@ -1294,7 +1342,7 @@
       const p0 = [sx * 96, 0, z], v = P.view([sx * 96, 40, z]); if (v[2] < 20 || v[2] > 3600) continue;
       items.push({ d: hypot(...v), draw: () => { seg(b, P, p0, [sx * 96, 70, z], '#3a3e48', max(1, P.f * 3 / v[2])); seg(b, P, [sx * 96, 70, z], [sx * 80, 74, z], '#3a3e48', max(1, P.f * 2.4 / v[2])); const q = P.proj([sx * 80, 72, z]); if (q) { disc(b, q[0], q[1], max(1, P.f * 4 / q[2]), o.lamps ? '#fff0c8' : '#e8ecf0'); if (o.lamps) add(b, () => glow(b, q[0], q[1], P.f * 40 / q[2], '#ffd88a', 0.55 * o.lamps)); } } });
     }
-    if (o.walkers !== false) walkers(b, P, t, items, o.crowd || {});
+    if (o.crowd) walkers(b, P, t, items, o.crowd);
     for (const [a, bb] of CITY.pipes) {
       const ga = grow(a), gb = grow(bb); if (min(ga, gb) < 0.9) continue;
       const ya = a.full * 0.7, yb = bb.full * 0.7, pa = [a.cx, ya, a.cz], pb = [bb.cx, yb, bb.cz], mid = [(a.cx + bb.cx) / 2, max(ya, yb) + 40, (a.cz + bb.cz) / 2];
@@ -1467,7 +1515,7 @@
     const grow = s => !s.tower ? 1 : rise(front - s.cz, 0, 500);
     const rising = [];
     for (const s of CITY.towers) { const g = grow(s); if (g > 0.02 && g < 0.98) rising.push(s); }
-    city(b, c, P, X, Y, t, { grow });
+    city(b, c, P, X, Y, t, { grow, crowd: {} });
     // dust at the feet of rising towers, debris flung up
     add(c, () => {
     });
@@ -1529,7 +1577,7 @@
       const side = i % 2 ? 1 : -1, p3 = [side * (380 + 700 * noise(i + 905)) + u * 40 * (1 + i % 2), 360 + 160 * noise(i + 906), 2100 + 1400 * noise(i + 907)];
       items.push({ d: depthKey(P, p3), draw: () => { const q = P.proj(p3); if (q) cloud(b, q[0], q[1], P.f * 1.9 / q[2] * (0.8 + 0.5 * noise(i + 908)), '#ffffff', '#c4d8ee', white, 0.25); } });
     }
-    city(b, c, P, X, Y, t, { items, sunAz: 0.4, sunEl: 0.6, crowd: { cheer: 0 } });
+    city(b, c, P, X, Y, t, { items, sunAz: 0.4, sunEl: 0.6, crowd: {} });
     streaks(c, X, Y, t, 1.4, 0.35, 60, 31, '#e8f4ff');
   }
   const blend3 = (a, bb, ab, back) => rig.blend(rig.blend(a, bb, ab), poses.stand, back);
@@ -1613,7 +1661,7 @@
     for (let i = 0; i < 6; i++) { const pl = { x: (noise(i + 970) - 0.5) * 120, y: 0, z: 760 - u * 90 * (0.8 + 0.4 * noise(i + 971)), yaw: 0, scale: 0.16 }; items.push({ d: depthOf(P, pl), draw: () => PEOPLE[i % 3].draw(b, P, pl, cycle('run', u * 1.6 + i * 0.3), t) }); }
     const kk = { x: 40, y: 0, z: 560, yaw: -0.3, scale: 0.16 }, pp = { x: -10, y: 0, z: 540 - 20 * phase(u, 2.5, 3.5), yaw: PI * 0.65, scale: 0.16 };
     items.push({ d: depthOf(P, kk), draw: () => KIKAI[1].draw(b, P, kk, idle('stand', t, 3), t) }, { d: depthOf(P, pp), draw: () => PEOPLE[2].draw(b, P, pp, rig.blend(poses.stand, poses.ready, phase(u, 2.5, 3.5)), t) });
-    city(b, c, P, X, Y, t, { items, pal: { ...DAY, top: tint(DAY.top, '#3a0a1a', 0.5 * open), mid: tint(DAY.mid, '#a04050', 0.35 * open) }, crowd: { panic: rise(u, 0.9, 2.2) } });
+    city(b, c, P, X, Y, t, { items, pal: { ...DAY, top: tint(DAY.top, '#3a0a1a', 0.5 * open), mid: tint(DAY.mid, '#a04050', 0.35 * open) }, crowd: { evacuation: u - 0.9 } });
     wash(c, X, Y, '#3a0814', 0.18 * open);
   }
   // The candy cafe: jars on the shelves, warm lamps, grandmother behind the counter, Kaito leaning on it, and the
@@ -1748,12 +1796,26 @@
     const ju = { x: -30, y: 0, z: 470, yaw: -1.1, scale: 0.2 }, kd = { x: 150 + 80 * ease(hit), y: 0, z: 640 + 40 * hit, yaw: 1.6 + hit * 2, scale: 0.2 };
     const items = [];
     const pose = u < 1.4 ? alive({ ...poses.victory, armR: [0.4, 0, -1.9], foreR: [0.6, 0, 0] }, t, 1, 1.4) : rig.blend(rig.blend(poses.victory, poses.point, pop(phase(u, 1.4, 1.7))), { ...poses.point, armL: [1.5 + 0.4 * Math.exp(-max(0, u - 2) * 5), 0, 0.3], chest: [-0.15 * Math.exp(-max(0, u - 2) * 5), 0, 0] }, fire);
-    items.push({ d: depthOf(P, ju), draw: () => { const r = KIKAI[0].draw(b, P, ju, pose, t, { look: { decorate: dinoCrest } }); if (r && r.joints.handL) { const h = r.joints.handL, sc = P.f * 0.2 / max(60, r.depth); geartlinger(b, h[0] + 20 * sc, h[1] - 6 * sc, sc * 0.5, t, 1, '#e23b3b'); } } });
+    let muzzle;
+    items.push({ d: depthOf(P, ju), draw: () => {
+      const r = KIKAI[0].draw(b, P, ju, pose, t, { look: { decorate: dinoCrest } });
+      if (!r?.joints.handL) return;
+      const [hx, hy] = r.joints.handL, scale = P.f * 0.085 / max(60, r.depth);
+      // Pin the grip to the animated palm and fire from the drawn barrel.
+      const x = hx + 26 * scale, y = hy - 52 * scale;
+      geartlinger(b, x, y, scale, t, 1, '#e23b3b');
+      muzzle = [x + 192 * scale, y - 8 * scale];
+      for (const dy of [-9,0,9]) {
+        const finger = [[hx-20*scale, hy+dy*scale], [hx+9*scale, hy+(dy-2)*scale]];
+        line(b, finger, '#241923', scale*11);
+        line(b, finger, '#953637', scale*7);
+      }
+    } });
     items.push({ d: depthOf(P, kd), draw: () => { const r = KUDAK.draw(b, P, kd, hit > 0 ? rig.blend(poses.leap, TUCK, sin(hit * PI)) : alive('ready', t, 4, 1.3), t); if (r) spear(b, r.joints, P.f * 0.2 / max(60, r.depth)); } });
     for (let i = 0; i < 4; i++) { const flinch = gate(u, 2.0 + i * 0.08, 2.2 + i * 0.08, 2.6, 3.2), pl = { x: 160 + i * 60 + 20 * flinch, y: 0, z: 760 + i * 40, yaw: 1.4 + 0.3 * flinch, scale: 0.2 }; items.push({ d: depthOf(P, pl), draw: () => { const r = KUDAK.draw(b, P, pl, rig.blend(alive('ready', t, i + 6, 1.2), poses.kneel, flinch * 0.4), t); if (r) spear(b, r.joints, P.f * 0.2 / max(60, r.depth)); } }); }
-    city(b, c, P, X, Y, t, { items, crowd: { panic: rise(u, 2.2, 3.2) } });
+    city(b, c, P, X, Y, t, { items });
     // the shot: a spinning gear of light, then a little burst and "!?" over Juran
-    const a = P.proj([0, 36, 480]), bq = P.proj([kd.x, 30, kd.z]);
+    const a = muzzle, bq = P.proj([kd.x, 30, kd.z]);
     if (a && bq && fire > 0 && hit < 0.3) { const k = clamp((u - 1.6) / 0.5, 0, 1), p = [lerp(a[0], bq[0], k), lerp(a[1], bq[1], k)]; shadedGear(c, p[0], p[1], 16, 8, t * 12, [deep('#e23b3b', 0.5), '#e23b3b', '#ffd0c0'], { glowA: 0.8, spokes: 3 }); }
     if (bq && hit > 0) { const sc = P.f / bq[2]; sparks(c, bq[0], bq[1], u, 40, 26, 960, sc * 1.4, '#ffb070', 1 - phase(u, 2.4, 3.6), { spread: 3 }); debris(c, bq[0], bq[1], u, 2.0, 12, 970, sc * 1.2, '#5a5660'); }
     if (bq && hit > 0 && hit < 0.6) for (let i = 0; i < 16; i++) { const an = i / 16 * tau, d = 60 * hit; add(c, () => glow(c, bq[0] + cos(an) * d, bq[1] + sin(an) * d, 10, '#ffd0a0', 0.7 * (1 - hit / 0.6))); }
@@ -1783,9 +1845,17 @@
     const spin = ramp(u, 0.9, 1.8) * 6;
     const spec = chain(-X * 0.35, -60, -0.4, [150, 90, 120, 70, 110, 80, 130], 0.9, 12).map((g, i) => ({ ...g, col: [deep(WHEEL[i % 5], 0.6), tint(WHEEL[i % 5], '#2a2e3a', 0.35), light(WHEEL[i % 5], 0.5)] }));
     b.save(); b.globalAlpha = 0.55; drawTrain(b, spec, spin, null, { reveal: phase(u, 0.6, 2.2) }); b.restore();
-    const gunA = 1 - phase(u, 2.6, 3.0);
-    if (gunA > 0) { c.save(); c.globalAlpha *= gunA; geartlinger(c, -X * 0.25, 40, min(X, Y) / 260, spin, phase(u, 0.2, 0.9), '#ffffff', 0.5 * phase(u, 0.9, 1.6)); c.restore(); }
-    if (u < 1.2) { c.save(); c.globalAlpha = gate(u, 0, 0.2, 0.9, 1.2); label(c, -X * 0.25, -Y * 0.55, 'CLICK', 40, goldH); c.restore(); }
+    const gunA = 1 - rise(u, 2.29, 2.6);
+    if (gunA > 0) {
+      const zoom = min(X / 182, Y / 175) * (0.91 + 0.09 * rise(u,0,2.5));
+      const lock = gate(u,0.81,0.94,1.03,1.32);
+      c.save();
+      c.globalAlpha *= gunA;
+      c.translate(-47 * zoom, 26 * zoom + 10 * lock);
+      c.rotate(-0.12 + 0.05 * lock);
+      geartlinger(c,0,0,zoom,spin,phase(u,0.2,0.9),white,0.3 * rise(u,0.9,1.6) + lock * 0.32);
+      c.restore();
+    }
     // the two suits build from the head down, a band of gear teeth at the line
     const P = flat(1400, Y * 0.72), bu = phase(u, 2.6, 4.6);
     if (bu > 0) {
@@ -2113,7 +2183,7 @@
     const ju = { x: -90, y: 0, z: 1100, yaw: -1.3, scale: 2.6 }, kd = { x: 95 + 190 * ease(hit), y: 0, z: 1200, yaw: 1.4 + 0.6 * hit, scale: 2.8 };
     items.push({ d: depthOf(P, ju), draw: () => KIKAI[0].draw(b, P, ju, track([[0, alive('ready', t, 5, 1.6)], [1.6, alive('ready', t, 5, 1.6)], [2.15, WINDUP], [2.4, poses.punch, 0.5], [3.6, alive('ready', t, 5, 1.2)]], u), t, { look: { decorate: dinoCrest, haze: ['#ffb070', 600, 3000, 0.35] } }) });
     items.push({ d: depthOf(P, kd), draw: () => { const r = KUDAK.draw(b, P, kd, hit > 0 ? rig.blend(rig.blend(poses.ready, poses.leap, pop(hit)), TUCK, 0.4 * sin(hit * PI)) : alive('ready', t, 6, 1.6), t, { look: { haze: ['#ffb070', 600, 3000, 0.35] } }); if (r) spear(b, r.joints, P.f * 2.8 / max(100, r.depth)); } });
-    city(b, c, P, X, Y, t, { items, pal: DUSK, sunAz: 0.2, sunEl: 0.06, lamps: 0.6, crowd: { panic: 1 } });
+    city(b, c, P, X, Y, t, { items, pal: DUSK, sunAz: 0.2, sunEl: 0.06, lamps: 0.6 });
     for (const [fx, fz, st] of [[ju.x, ju.z, 2.2], [kd.x, kd.z, 2.6]]) { const q2 = P.proj([fx, 4, fz]); if (q2) { const sc = P.f / q2[2], k = phase(u, st, st + 1.6); if (k > 0 && k < 1) for (let j = 0; j < 7; j++) glow(c, q2[0] + (j - 3) * 60 * sc * (0.5 + k), q2[1] - 30 * sc * k, (60 + 140 * k) * sc, '#d8b8a0', 0.4 * (1 - k)); } }
     const q = P.proj([60, 320, 1150]);
     if (q && hit > 0) { sparks(c, q[0], q[1], u, 50, 30, 1200, 1.6, '#ffc070', 1 - phase(u, 3, 4.5), { spread: 3.4 }); debris(c, q[0], q[1], u, 2.4, 16, 1220, 1.4, '#6a6070'); }
