@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Zenkaiger launch key (draft)</title>
-<!-- A draft of the 42nd key, Zenkaiger's launch key (DESIGN.md, "The ending"), in the shared key style.
-     Not in keys/vector-keys.js yet: the design is added to SentaiKeys here only, for this page. -->
+<title>Zenkaiger launch key</title>
+<!-- The 42nd key, Zenkaiger's launch key (DESIGN.md, "The ending"); its design lives in keys/vector-keys.js. -->
 <style>
   body { margin:0; padding:18px; background:#1b1e1a; color:#e8f2e8; font:14px/1.45 system-ui,sans-serif }
   h1 { font-size:20px; margin:0 0 4px } p { color:#a9c2b1; max-width:720px }
@@ -16,46 +15,11 @@
 </style>
 </head>
 <body>
-<h1>Zenkaiger · the launch key (draft)</h1>
-<p>The transformation device is a gun you load with Sentai Gears, so the bow is its cylinder seen face-on: a fluted drum with five chambers, a gear loaded in each, one per team colour, round a gold pin. The key that fires the finished robot off.</p>
+<h1>Zenkaiger · the launch key</h1>
+<p>The transformation device is a gun you load with Sentai Gears, so the bow is its cylinder seen face-on: a fluted drum with five chambers, a gear loaded in each in the team's colours (white at the top, then red, yellow, pink and blue), round a gold pin. The key that fires the finished robot off.</p>
 <div class="row" id="row"></div>
 <script src="../../keys/vector-keys.js"></script>
 <script>
-  const cx = 120, cy = 124;
-  const arc = (r1, r2, a0, a1) => {
-    const p = (r, a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r].map(v => v.toFixed(1)).join(' ');
-    return `M${p(r2, a0)} A${r2} ${r2} 0 0 1 ${p(r2, a1)} L${p(r1, a1)} A${r1} ${r1} 0 0 0 ${p(r1, a0)} Z`;
-  };
-  const gear = (gx, gy, outer, inner, teeth) => {
-    const pts = [], step = Math.PI * 2 / teeth;
-    for (let i = 0; i < teeth; i++) { const a = -Math.PI / 2 + i * step;
-      for (const [k, r] of [[-.28, inner], [-.17, outer], [.17, outer], [.28, inner]]) pts.push([gx + Math.cos(a + step * k) * r, gy + Math.sin(a + step * k) * r]); }
-    return 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L') + ' Z';
-  };
-  const circle = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
-  const COLOURS = ['#E23B3B', '#2F6FE0', '#F2C230', '#2FB45A', '#F27AB3'];
-  // the bow is a revolver cylinder seen face-on: a fluted drum (a scallop between each pair of chambers),
-  // five chambers, and in each one a small gear in a team colour, loaded like a round
-  const R0 = 104, flute = 14;
-  const drum = (() => { const pts = [], step = Math.PI * 2 / 5; for (let i = 0; i <= 240; i++) { const a = i / 240 * Math.PI * 2 - Math.PI / 2;
-    const off = ((a + Math.PI / 2 - step / 2) % step + step) % step, d = Math.min(off, step - off);          // distance to the nearest flute
-    const r = R0 - flute * Math.exp(-((d / .2) ** 2)); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
-    return 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L') + ' Z'; })();
-  const chamber = i => { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; return [cx + Math.cos(a) * 57, cy + Math.sin(a) * 57]; };
-  SentaiKeys.designs.zenkaiger = {
-    base: '#E9EDF2', accent: '#E9B949', marks: 5,
-    frame: drum,
-    parts: [
-      ...COLOURS.map((c, i) => { const [x, y] = chamber(i); return [circle(x, y, 25) + ' ' + circle(x, y, 21), 0]; }),
-      ...COLOURS.map((c, i) => { const [x, y] = chamber(i); return [gear(x, y, 18, 13.5, 8), c]; }),
-      ...COLOURS.map((c, i) => { const [x, y] = chamber(i); return [circle(x, y, 4.5), -0.3]; }),
-      [circle(cx, cy, 18) + ' ' + circle(cx, cy, 12), 0],
-      [circle(cx, cy, 7), -0.3],
-    ],
-    lines: Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + (i + .5) * Math.PI * 2 / 5;
-      return `M${(cx + Math.cos(a) * 22).toFixed(1)} ${(cy + Math.sin(a) * 22).toFixed(1)} L${(cx + Math.cos(a) * 40).toFixed(1)} ${(cy + Math.sin(a) * 40).toFixed(1)}`; }),
-    marksY: 208, socketY: 238,
-  };
   const row = document.getElementById('row');
   for (const [state, label, big] of [['after', 'Complete', true], ['before', 'In progress'], ['empty', 'Rack slot']]) {
     const f = document.createElement('figure'); if (big) f.className = 'big';
