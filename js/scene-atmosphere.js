@@ -37,7 +37,7 @@ export const atmosphere = {
   timeranger: { particles:{orbit:[296,46,46,12],count:26}, stars:{area:[150,4,206,40],count:9}, streams:{paths:[[[296,44],[296,64]]],period:1.1,count:3} },
   gaoranger: { mist:{area:[146,78,214,22],count:12}, spray:{at:[331,90],spread:14,height:6}, leaves:{area:[250,28,80,60],count:6,size:.8}, particles:{area:[146,60,214,36],velocity:[-4,0],count:12} },
   hurricaneger: { rain:{count:45,slant:.7}, leaves:{area:[196,18,120,92],count:14,size:.8}, particles:{orbit:[252,72,34,6],count:24}, spray:{at:[252,114],spread:30,height:8} },
-  abaranger: { particles:{area:[248,10,28,100],velocity:[0,-6],count:18,colour:'#c8f7c0'}, fireflies:{area:[150,86,90,20],count:6}, leaves:{area:[248,40,30,70],count:6,size:.6}, meteor:{from:[176,8],to:[236,40],period:9} },
+  abaranger: { particles:{area:[242,8,40,100],velocity:[0,-6],count:18,colour:'#c8f7c0'}, fireflies:{area:[150,86,90,20],count:6}, leaves:{area:[248,40,30,70],count:6,size:.6}, meteor:{from:[176,8],to:[236,40],period:9} },
   dekaranger: { streams:{paths:[[[362,123],[300,123],[220,123],[144,123]],[[144,120],[240,120],[362,120]]],period:3,count:6}, stars:{area:[150,4,200,30],count:8}, glints:{line:[[293,26],[307,26]],count:3} },
   magiranger: { stars:{area:[150,4,206,46],count:10}, particles:{orbit:[296,26,22,6],count:20}, fireflies:{area:[220,80,130,24],count:10}, embers:{at:[296,22],height:16,count:10} },
   boukenger: { glints:{line:[[150,104],[356,104]],count:10}, fireflies:{area:[150,60,200,36],count:8}, mist:{area:[150,92,210,14]}, particles:{area:[270,66,28,30],velocity:[0,-5],count:10,colour:'#e3f4cf'} },

@@ -21,22 +21,18 @@
     <path d="M150 66h12m-14 10h20m-18 10h16m146-20h20m-18 10h24m-20 10h18" stroke="#4f826e" stroke-width=".6"/>
   </g>
   <g mask="url(#ky-v)">
-    <path class="tail" d="M312 62q22 4 34 14 8 6 14 8-10 3-22-3-14-7-28-7Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
-    <path d="M300 84l-6 12 4 12h-12m22-34 6 14 8 10h-12" stroke="#4f826e" stroke-width="3.2"/>
-    <path d="M304 84l6 14 8 10h-12" stroke="#74bd90" stroke-width="1"/>
-    <path d="M262 54l14-6h18l16 8 8 10-6 10-14 8h-20l-10-8-4-10Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
-    <path d="M286 82l6 12-6 14h-12" stroke="#a5f3af" stroke-width="3"/>
-    <path d="M286 82l6 12-6 14h-12" stroke="#174838" stroke-width="1.2"/>
-    <path d="M268 50l3-5 3 4 3-6 3 5 3-6 3 5 4-5 2 6 4-4 2 6 4-3 2 6" stroke="#a5f3af" stroke-width=".8"/>
-    <path d="M270 60l10 4h16m-26 6 10 2h14m6-8 8 4" stroke="#4f826e" stroke-width=".7"/>
-    <path d="M266 58l-4-14-10-8h-28l-8 6 2 6h24l6 4 10 2Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/>
-    <path class="jaw" d="M244 50l-26-2q-3 4 0 7l20 4 10-4Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
-    <path d="M220 48l2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3" stroke="#e8ffe8" stroke-width=".6"/>
-    <path d="M236 40h6l2 3h-6Z" fill="url(#ky-ph)" stroke="#e8ffe8" stroke-width=".6"/>
-    <path d="M250 38l8 6m-34-4h8" stroke="#74bd90" stroke-width=".7"/>
-    <path d="M264 64l-6 6 2 4m-2-4-5 1" stroke="#a5f3af" stroke-width=".9"/>
-    <rect class="cell" x="284" y="58" width="9" height="15" rx="2" fill="url(#ky-ph)" stroke="#e8ffe8" stroke-width=".7"/>
-    <path d="M286 56h5" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M286 64 L280 86 L290 102 L280 112" stroke="#4f826e" stroke-width="6.6"/><path d="M286 64 L280 86 L290 102 L280 112" stroke="#10362b" stroke-width="5"/><path d="M280 112h-6m6 0-4 3" stroke="#4f826e" stroke-width="1"/>
+    <path d="M270 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M278 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M286 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M294 46l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M302 48l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M310 50l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/><path d="M318 53l3-6 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M222.0 46.0 L226.0 40.0 L238.0 36.0 L252.0 36.0 L262.0 40.0 L268.0 46.0 L282.0 46.0 L298.0 46.0 L314.0 50.0 L332.0 58.0 L350.0 68.0 L358.0 74.0 L346.0 74.0 L326.0 68.0 L310.0 66.0 L304.0 74.0 L296.0 80.0 L282.0 82.0 L270.0 80.0 L262.0 72.0 L256.0 62.0 L250.0 58.0 L236.0 56.0 L224.0 54.0 L220.0 50.0Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M268 48q20 2 40 6m-34 8q10 6 26 6M232 44h14m12-2 6 4m40 12 16 6m6 4 14 6" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M226 42l12-3h10" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M236 40h7l1 3h-7Z" fill="url(#ky-ph)" stroke="#e8ffe8" stroke-width=".6"/>
+    <path class="jaw" d="M250 58l-26-2-2 3 2 4 20 4 8-3Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M224 54l2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3m-20 8 2-3 2 3 2-3 2 3 2-3 2 3" stroke="#e8ffe8" stroke-width=".55"/>
+    <path d="M262 72l-6 4-1 4m7-4-3 4m3-4 1 4" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M290 58q16-2 18 12 1 10-8 18l-6 2q-8-6-8-16 0-12 4-16Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/><path d="M298 86 L304 102 L294 114" stroke="#a5f3af" stroke-width="6.6"/><path d="M298 86 L304 102 L294 114" stroke="#246047" stroke-width="5"/><path d="M294 114h-8m8 0-6 3m8-3-2 3" stroke="#a5f3af" stroke-width="1"/><path d="M294 66q8 2 8 12" stroke="#74bd90" stroke-width=".7"/>
+    <rect class="cell" x="276" y="52" width="9" height="14" rx="2" fill="url(#ky-ph)" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M278 50h5m-7 10h-4m17 0h-4" stroke="#a5f3af" stroke-width=".7"/>
     <path d="M144 110q40-4 80-2 50-4 100 0 20-2 36 0v10H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".85"/>
   </g>
   <g mask="url(#ky-v)">
