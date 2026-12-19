@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-lupat" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Lupinranger VS Patranger: rooftops at night, a domed museum where a treasure waits, a police tower's searchlight on one side and a thief's grappling line strung from a roof on the other. The searchlight swings, the windows blink, the line sways. */
+    .scene-lupat .light { transform-box:view-box; transform-origin:330px 40px; animation:lp-swing 5s ease-in-out infinite alternate }
+    @keyframes lp-swing { from { transform:rotate(-24deg) } to { transform:rotate(22deg) } }
+    .scene-lupat .line { transform-box:fill-box; transform-origin:0 0; animation:lp-line 3s ease-in-out infinite alternate }
+    @keyframes lp-line { to { transform:skewX(2deg) } }
+    .scene-lupat .lit { animation:lp-lit 4s steps(1,end) infinite }
+    @keyframes lp-lit { 55% { opacity:.3 } }
+    .scene-lupat .gem { animation:lp-gem 3s ease-in-out infinite }
+    @keyframes lp-gem { 50% { opacity:.5 } }
+    @media (prefers-reduced-motion: reduce) { .scene-lupat * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="lp-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="lp-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="lp-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#lp-edge)"/></mask>
+  </defs>
+  <g mask="url(#lp-v)">
+    <path d="M154 10h1M180 26h1M212 8h1M246 22h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M210 18q-6-6 0-12 -10 2-10 6t10 6Z" fill="url(#lp-ph)" stroke="#96f2ad" stroke-width=".8"/>
+    <path d="M144 100V82h10v-6h8v24h8V86h14v14h120V78h8v22h12V84h14v16Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+  <g mask="url(#lp-v)">
+    <path class="light" d="M330 40l-60 -26 -4 14Z" fill="#a5f3af" stroke="none" opacity=".16"/>
+    <path d="M324 112V46h12v66Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M322 46h16l-2-6h-12Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <circle cx="330" cy="40" r="2.4" fill="url(#lp-ph)" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M326 54h8m-8 10h8m-8 10h8m-8 10h8m-8 10h8" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M250 112V74h60v38Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M256 74q24-26 48 0Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M262 74q18-18 36 0m-18-14v-6m-2 0h4" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M254 80h52m-52 4h52M258 84v28m10-28v28m10-28v28m10-28v28m10-28v28" stroke="#74bd90" stroke-width=".7"/>
+    <path class="gem" d="M280 96l4-4 4 4-4 6Z" fill="url(#lp-ph)" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M196 112V70h30v42Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M194 70h34" stroke="#a5f3af" stroke-width="1"/>
+    <path class="lit" d="M200 76h4v3h-4zM208 76h4v3h-4zM216 76h4v3h-4zM200 84h4v3h-4zM208 84h4v3h-4zM216 84h4v3h-4zM200 92h4v3h-4zM208 92h4v3h-4zM216 92h4v3h-4zM200 100h4v3h-4zM208 100h4v3h-4zM216 100h4v3h-4z" fill="url(#lp-ph)" stroke="none"/>
+    <path class="line" d="M222 70q30 10 34 6" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M216 70l2-6 3 2-1 4m-1-4 2-3 3 3" stroke="#e8ffe8" stroke-width=".9"/>
+    <path d="M144 112h216v6H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".8"/>
+    <path d="M150 112V92h12v20m4 0V96h16v16m154 0V90h14v22" fill="#174838" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+  <g mask="url(#lp-v)">
+    <path d="M144 128v-10h216v10Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M152 123h16m16 0h20m40 0h30m40 0h20m20 0h16" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+</svg>

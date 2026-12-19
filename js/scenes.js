@@ -5,6 +5,9 @@ import { startFx, stopFx } from './scene-fx.js';
 
 export const SCENES = new Set([
   'denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman', 'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman',
+  'gogofive', 'timeranger', 'gaoranger', 'hurricaneger', 'abaranger', 'dekaranger',
+  'magiranger', 'boukenger', 'gekiranger', 'go-onger', 'shinkenger', 'goseiger',
+  'gokaiger', 'go-busters', 'kyoryuger', 'toqger', 'ninninger', 'zyuohger', 'kyuranger', 'lupat', 'ryusoulger', 'kiramager', 'zenkaiger',
 ]);
 
 export async function showScene(box, season) {

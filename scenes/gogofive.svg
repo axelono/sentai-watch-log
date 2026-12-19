@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-gogofive" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* GoGoFive: a tower block burning at night, a rescue ladder truck reaching up to it. Flames flicker, the jet of water runs, the beacon turns. */
+    .scene-gogofive .fire { transform-box:fill-box; transform-origin:50% 100%; animation:gf-fire .7s ease-in-out infinite alternate }
+    .scene-gogofive .fire.b { animation-duration:.9s; animation-delay:-.4s }
+    @keyframes gf-fire { to { transform:scale(.86,1.18) } }
+    .scene-gogofive .jet { stroke-dasharray:3 3; animation:gf-jet .6s linear infinite }
+    @keyframes gf-jet { to { stroke-dashoffset:-6 } }
+    .scene-gogofive .beacon { animation:gf-beacon 1.6s ease-in-out infinite }
+    @keyframes gf-beacon { 50% { opacity:.25 } }
+    .scene-gogofive .lit { animation:gf-lit 5s steps(1,end) infinite }
+    @keyframes gf-lit { 40% { opacity:.4 } 46% { opacity:1 } }
+    @media (prefers-reduced-motion: reduce) { .scene-gogofive * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="gf-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="gf-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="gf-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#gf-edge)"/></mask>
+  </defs>
+  <g mask="url(#gf-v)">
+    <path d="M168 14h1M204 9h1M232 20h1M252 8h1M342 12h1M196 30h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M144 106V90h8v-6h10v10h6V80h9v12h7v-8h12v20h8V84h10v10h6V76h8v26h18V92h6v-8h10v20h6V82h10v22h14v-12h10v14Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path class="lit" d="M154 92h2v1h-2zM159 92h2v1h-2zM154 97h2v1h-2zM159 97h2v1h-2zM186 88h2v1h-2zM191 88h2v1h-2zM186 93h2v1h-2zM191 93h2v1h-2zM186 98h2v1h-2zM191 98h2v1h-2zM222 82h2v1h-2zM226 82h2v1h-2zM222 87h2v1h-2zM226 87h2v1h-2zM222 92h2v1h-2zM226 92h2v1h-2zM222 97h2v1h-2zM226 97h2v1h-2z" fill="#4f826e" stroke="none"/>
+    <path d="M144 112q40-4 90-2l40-1 86 1V118H144Z" fill="#10362b" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+  <g mask="url(#gf-v)">
+    <path d="M322 118V62l4-4h22l4 4v56Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M326 66h4v3h-4zM334 66h4v3h-4zM342 66h4v3h-4zM326 74h4v3h-4zM334 74h4v3h-4zM342 74h4v3h-4zM326 82h4v3h-4zM334 82h4v3h-4zM342 82h4v3h-4zM326 90h4v3h-4zM334 90h4v3h-4zM342 90h4v3h-4zM326 98h4v3h-4zM334 98h4v3h-4zM342 98h4v3h-4zM326 106h4v3h-4zM334 106h4v3h-4zM342 106h4v3h-4z" fill="#092c25" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M276 118V24l3-4h36l3 4v94Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M297 20v-9m-4 3h8M286 20v-3h22v3" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M281 52h5v4h-5zM289 52h5v4h-5zM297 52h5v4h-5zM305 52h5v4h-5zM281 60h5v4h-5zM289 60h5v4h-5zM297 60h5v4h-5zM305 60h5v4h-5zM281 68h5v4h-5zM289 68h5v4h-5zM297 68h5v4h-5zM305 68h5v4h-5zM281 76h5v4h-5zM289 76h5v4h-5zM297 76h5v4h-5zM305 76h5v4h-5zM281 84h5v4h-5zM289 84h5v4h-5zM297 84h5v4h-5zM305 84h5v4h-5zM281 92h5v4h-5zM289 92h5v4h-5zM297 92h5v4h-5zM305 92h5v4h-5zM281 100h5v4h-5zM289 100h5v4h-5zM297 100h5v4h-5zM305 100h5v4h-5zM281 108h5v4h-5zM289 108h5v4h-5zM297 108h5v4h-5zM305 108h5v4h-5z" fill="#092c25" stroke="#4f826e" stroke-width=".7"/>
+    <path class="lit" d="M281 76h5v4h-5zM305 100h5v4h-5z" fill="url(#gf-ph)" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M281 26h5v4h-5zM289 26h5v4h-5zM297 26h5v4h-5zM305 26h5v4h-5zM281 34h5v4h-5zM289 34h5v4h-5zM297 34h5v4h-5zM305 34h5v4h-5zM281 42h5v4h-5zM289 42h5v4h-5zM297 42h5v4h-5zM305 42h5v4h-5z" fill="url(#gf-ph)" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M276 50h42M276 34h42" stroke="#4f826e" stroke-width=".6"/>
+    <g fill="#a5f3af" stroke="#d6ffd6" stroke-width=".6">
+      <path class="fire" d="M281 27q-1-5 2-8 0 3 2 4 1-4 4-6-1 5 1 7 1-2 2-2-1 3-1 5Z"/>
+      <path class="fire b" d="M297 27q-2-6 2-10 0 4 2 5 1-5 5-7-2 6 0 9 2-2 3-2-2 3-2 5Z"/>
+      <path class="fire" d="M305 35q-1-4 1-6 1 2 2 3 1-3 3-4 0 4 1 5 1-1 2-1-1 2-1 3Z"/>
+      <path class="fire b" d="M289 43q-1-4 2-6 0 2 1 3 1-3 3-4-1 4 0 5l2-1-1 3Z"/>
+      <path class="fire" d="M291 19q-1-5 3-9 0 4 2 5 2-5 6-7-2 6 0 9 2-1 3-1-2 2-2 3Z"/>
+    </g>
+    <path class="jet" d="M283 47q5-16 13-8" stroke="#d6ffd6" stroke-width="1.3"/>
+  </g>
+  <g mask="url(#gf-v)">
+    <path d="M238 104l43-56m-40 58 43-56" stroke="#a5f3af" stroke-width="1"/>
+    <path d="M241.4 99.5l3 2M246.0 93.6l3 2M250.5 87.8l3 2M255.0 81.9l3 2M259.5 76.0l3 2M264.0 70.1l3 2M268.5 64.2l3 2M273.0 58.4l3 2M277.6 52.5l3 2" stroke="#74bd90" stroke-width=".8"/>
+    <path d="M194 118v-10l6-8h14v18Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M198 108l4-5h8v5Z" fill="url(#gf-ph)" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M214 118v-12h44v12Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M218 110h36m-36 4h36M232 106v-4h12v4" stroke="#74bd90" stroke-width=".7"/>
+    <path class="beacon" d="M203 99h8" stroke="#e8ffe8" stroke-width="2"/>
+    <circle cx="204" cy="118" r="4.2" fill="#092c25" stroke="#a5f3af" stroke-width=".9"/>
+    <circle cx="248" cy="118" r="4.2" fill="#092c25" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M144 120q40-1 80 0l136-1V128H144Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M168 124h18m30 1h40m30-1h22m14 1h20" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M264 119v-6h4v6m-5-4h6" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M178 120l3-7 3 7Zm84 0" fill="#174838" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M282 124h22m-18 3h14" stroke="#a5f3af" stroke-width=".6" opacity=".6"/>
+  </g>
+</svg>

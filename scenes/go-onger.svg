@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-go-onger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Go-onger: a living Engine with big round eyes speeds along a mountain highway at night, a ring-shaped gate to the other worlds open in the sky. The gate turns, the road lights run, the Engine blinks. */
+    .scene-go-onger .gate { transform-box:fill-box; transform-origin:center; animation:gn-turn 20s linear infinite }
+    .scene-go-onger .gate.b { animation-duration:12s; animation-direction:reverse }
+    @keyframes gn-turn { to { transform:rotate(360deg) } }
+    .scene-go-onger .engine { animation:gn-bob .35s ease-in-out infinite alternate }
+    @keyframes gn-bob { to { transform:translateY(-.8px) } }
+    .scene-go-onger .blink { animation:gn-blink 5s steps(1,end) infinite }
+    @keyframes gn-blink { 86% { opacity:0 } 89% { opacity:1 } }
+    .scene-go-onger .dash { stroke-dasharray:4 5; animation:gn-dash .5s linear infinite }
+    @keyframes gn-dash { to { stroke-dashoffset:9 } }
+    @media (prefers-reduced-motion: reduce) { .scene-go-onger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="gn-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="gn-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="gn-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#gn-edge)"/></mask>
+  </defs>
+  <g mask="url(#gn-v)">
+    <path d="M168 10h1M226 24h1M352 14h1M248 8h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <g stroke="#a5f3af" stroke-width=".85">
+      <circle class="gate" cx="300" cy="32" r="22" stroke-dasharray="7 3"/>
+      <circle class="gate b" cx="300" cy="32" r="17" stroke="#74bd90" stroke-dasharray="2 4"/>
+      <circle cx="300" cy="32" r="12" fill="url(#gn-ph)" stroke="#74bd90"/>
+      <path d="M294 30h4v-4m8 4h-4v8" stroke="#4f826e" stroke-width=".8"/>
+    </g>
+    <path d="M144 96l22-26 14 10 20-22 18 14 14-8 20 18 20-14 18 10 26-24 22 18 22-6V108H144Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M166 70l4 16m30-28-6 18m80-14 6 14m26-24-4 18" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+  <g mask="url(#gn-v)">
+    <path d="M144 112q40-10 80-12t80-10q30-4 56-14v14q-30 12-60 16t-80 10q-40 4-76 14Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
+    <path class="dash" d="M146 117q40-10 80-12t80-10q30-4 54-12" stroke="#d6ffd6" stroke-width=".8"/>
+    <path d="M170 116v12m40-22v22m40-26v26m40-32v32m40-42v42" stroke="#4f826e" stroke-width=".9"/>
+    <path d="M168 112v-6l4-2m36-2v-6l4-2m76-8v-6l4-2m36-8v-6l4-2" stroke="#74bd90" stroke-width=".7"/>
+    <circle cx="172" cy="104" r="1.2" fill="#d6ffd6" stroke="none"/><circle cx="212" cy="94" r="1.2" fill="#d6ffd6" stroke="none"/><circle cx="292" cy="80" r="1.2" fill="#d6ffd6" stroke="none"/><circle cx="332" cy="66" r="1.2" fill="#d6ffd6" stroke="none"/>
+    <g class="engine">
+      <path d="M238 100l2-8 10-4h14l8 4 6 4v4l-4 2h-34Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/>
+      <path d="M246 90h18l6 4h-24Z" fill="#10362b" stroke="#74bd90" stroke-width=".7"/>
+      <g class="blink"><circle cx="270" cy="97" r="2.6" fill="url(#gn-ph)" stroke="#e8ffe8" stroke-width=".7"/><circle cx="262" cy="97" r="2.6" fill="url(#gn-ph)" stroke="#e8ffe8" stroke-width=".7"/></g>
+      <path d="M276 101h-6" stroke="#a5f3af" stroke-width=".8"/>
+      <circle cx="246" cy="102" r="3.2" fill="#092c25" stroke="#a5f3af" stroke-width=".85"/><circle cx="270" cy="102" r="3.2" fill="#092c25" stroke="#a5f3af" stroke-width=".85"/>
+      <path d="M236 98h-8m6 3h-10m8-6h-6" stroke="#74bd90" stroke-width=".7"/>
+    </g>
+  </g>
+  <g mask="url(#gn-v)">
+    <path d="M144 128v-6l30-4 20 2 24-4 30 4 40-6 30 4 42-4v14Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M154 124h14m30 0h20m40-2h18m40 0h20" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+</svg>

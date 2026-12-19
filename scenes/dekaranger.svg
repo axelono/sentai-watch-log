@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-dekaranger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Dekaranger: the space police tower stands over Megalopolis at sunset, its star badge lit. The beacon turns, the traffic runs, the sun sinks behind the blocks. */
+    .scene-dekaranger .beacon { animation:dk-beacon 2s ease-in-out infinite }
+    @keyframes dk-beacon { 50% { opacity:.3 } }
+    .scene-dekaranger .badge { animation:dk-badge 5s ease-in-out infinite }
+    @keyframes dk-badge { 50% { opacity:.7 } }
+    .scene-dekaranger .car { animation:dk-car 7s linear infinite }
+    @keyframes dk-car { from { transform:translateX(30px) } to { transform:translateX(-90px) } }
+    .scene-dekaranger .lit { animation:dk-lit 4.5s steps(1,end) infinite }
+    @keyframes dk-lit { 60% { opacity:.35 } }
+    @media (prefers-reduced-motion: reduce) { .scene-dekaranger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="dk-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="dk-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="dk-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#dk-edge)"/></mask>
+  </defs>
+  <g mask="url(#dk-v)">
+    <circle cx="206" cy="96" r="20" fill="url(#dk-ph)" stroke="#96f2ad"/>
+    <path d="M180 76h52m-56 6h60m-62 6h64" stroke="#4f826e" stroke-width=".6"/>
+    <path d="M144 106V92h8v-8h10v22h6V88h12v18h70V86h10v-6h8v26h8V90h12v16h16V84h10v8h8v14Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M220 104V96h8v8" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+  <g mask="url(#dk-v)">
+    <path d="M286 118V60l6-10h16l6 10v58Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M290 46l4-8h12l4 8Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M292 50h16m-16 0-6 10m22-10 6 10" stroke="#74bd90" stroke-width=".7"/>
+    <circle cx="300" cy="26" r="11" fill="#10362b" stroke="#a5f3af" stroke-width=".9"/>
+    <polygon class="badge" points="300.0,20.0 301.5,23.9 305.7,24.1 302.5,26.8 303.5,30.9 300.0,28.6 296.5,30.9 297.5,26.8 294.3,24.1 298.5,23.9" fill="url(#dk-ph)" stroke="#e8ffe8" stroke-width=".8"/>
+    <path d="M300 37v1m-6 0h12" stroke="#74bd90" stroke-width=".8"/>
+    <path class="beacon" d="M296 38h8" stroke="#e8ffe8" stroke-width="1.8"/>
+    <path d="M291 64h3v4h-3zM297 64h3v4h-3zM303 64h3v4h-3zM291 72h3v4h-3zM297 72h3v4h-3zM303 72h3v4h-3zM291 80h3v4h-3zM297 80h3v4h-3zM303 80h3v4h-3zM291 88h3v4h-3zM297 88h3v4h-3zM303 88h3v4h-3zM291 96h3v4h-3zM297 96h3v4h-3zM303 96h3v4h-3zM291 104h3v4h-3zM297 104h3v4h-3zM303 104h3v4h-3z" fill="#092c25" stroke="#4f826e" stroke-width=".6"/>
+    <path class="lit" d="M291 72h3v4h-3zM303 96h3v4h-3z" fill="url(#dk-ph)" stroke="none"/>
+    <path d="M270 118V92l16-6m28 0 16 6v26" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M276 98h8m-8 6h8m-8 6h8m36-12h6m-6 6h6m-6 6h6" stroke="#4f826e" stroke-width=".8"/>
+    <path d="M330 118V78h20v40m-50 0" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path class="lit" d="M334 82h3v3h-3zM342 82h3v3h-3zM334 90h3v3h-3zM342 90h3v3h-3zM334 98h3v3h-3zM342 98h3v3h-3zM334 106h3v3h-3zM342 106h3v3h-3z" fill="url(#dk-ph)" stroke="none"/>
+    <path d="M150 118V100h14v18m4 0V96h16v22m6 0v-12h18v12m8 0V102h12v16" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M154 104h2v2h-2zM159 104h2v2h-2zM154 110h2v2h-2zM159 110h2v2h-2zM172 100h2v2h-2zM178 100h2v2h-2zM172 106h2v2h-2zM178 106h2v2h-2zM172 112h2v2h-2zM178 112h2v2h-2z" fill="#092c25" stroke="#4f826e" stroke-width=".5"/>
+  </g>
+  <g mask="url(#dk-v)">
+    <path d="M144 128v-10h216v10Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M150 123h10m10 0h10m10 0h10m10 0h10m10 0h10m10 0h10m10 0h10m10 0h10m10 0h10m10 0h10m10 0h10" stroke="#4f826e" stroke-width=".7"/>
+    <g class="car" stroke="#a5f3af" stroke-width=".85"><path d="M300 121v-3l4-3h10l4 3v3Z" fill="#246047"/><path d="M306 115h6" stroke="#e8ffe8" stroke-width="1.4"/></g>
+  </g>
+</svg>
