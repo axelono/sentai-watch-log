@@ -722,19 +722,18 @@
     if (e > 0.85) { disc(c, x, y, 4, rgba(white, (e - 0.85) / 0.15)); glow(c, x, y, r * 1.6, col, (e - 0.85) * 3); }
     c.restore();
   }
-  // Scene changes: the screen's corner brackets close on the centre, lock with a lime flash, and open on the new shot.
+  // Scene changes: the screen's corner brackets close on the centre and open on the new shot. No flash: Axel found a
+  // bright frame at every cut hard on the eyes (2026-12-18).
   function lockCuts(c, X, Y, t, cuts) {
     for (const ct of cuts) {
       const close = rise(t, ct - 0.42, ct - 0.02), open = 1 - rise(t, ct + 0.02, ct + 0.5), u = t < ct ? close : open;
       if (u <= 0.01 || t < ct - 0.5 || t > ct + 0.6) continue;
       c.save(); c.globalCompositeOperation = 'lighter';
       const bw = lerp(X * 1.02, 150, ease(u)), bh = lerp(Y * 1.02, 110, ease(u)), l = lerp(140, 46, u);
-      c.strokeStyle = rgba(lime, 0.95); c.lineWidth = 5;
+      c.strokeStyle = rgba(lime, 0.6); c.lineWidth = 4;
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(sx * bw, sy * (bh - l)); c.lineTo(sx * bw, sy * bh); c.lineTo(sx * (bw - l), sy * bh); c.stroke(); }
-      if (u > 0.6) { ring(c, 0, 0, 70 + 40 * (1 - u), rgba(lime, (u - 0.6) * 2), 3); line(c, [[-30, 0], [30, 0]], rgba(lime, u), 2); line(c, [[0, -30], [0, 30]], rgba(lime, u), 2); }
+      if (u > 0.6) { ring(c, 0, 0, 70 + 40 * (1 - u), rgba(lime, (u - 0.6) * 1.2), 2); line(c, [[-30, 0], [30, 0]], rgba(lime, u * 0.5), 2); line(c, [[0, -30], [0, 30]], rgba(lime, u * 0.5), 2); }
       c.restore();
-      const fl = gate(t, ct - 0.08, ct - 0.02, ct + 0.02, ct + 0.14);
-      if (fl > 0) full(c, X, Y, rgba('#eaffd8', fl * 0.85));
     }
   }
   // A caption in the corner, typed in.
