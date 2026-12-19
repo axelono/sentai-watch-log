@@ -275,11 +275,25 @@
     if (W.mark === 'city') for (let i = 0; i < 9; i++) { const bx = x - r + i * r * 0.24, bh = r * (0.2 + 0.35 * noise(i + 7)); c.fillRect(bx, y + r * 0.15 - bh, r * 0.2, bh); }
     else if (W.mark === 'jungle') for (let i = 0; i < 7; i++) { const bx = x - r + i * r * 0.32; c.beginPath(); c.arc(bx, y + r * 0.1, r * (0.16 + 0.1 * noise(i)), PI, 0); c.fill(); }
     else if (W.mark === 'roof') { c.beginPath(); c.moveTo(x - r * 0.5, y); c.lineTo(x, y - r * 0.32); c.lineTo(x + r * 0.5, y); c.fill(); c.fillRect(x - r * 0.36, y, r * 0.72, r * 0.18); }
-    else if (W.mark === 'isle') { c.beginPath(); c.ellipse(x - r * 0.3, y - r * 0.1, r * 0.35, r * 0.12, 0, 0, tau); c.fill(); }
+    else if (W.mark === 'isle') {
+      // a floating island: rocky underside, a grassy top and a little waterfall
+      const ix = x - r * 0.3, iy = y - r * 0.18, iw = r * 0.24;
+      poly(c, [[ix - iw, iy], [ix + iw, iy], [ix + iw * 0.4, iy + iw * 0.5], [ix, iy + iw * 0.95], [ix - iw * 0.5, iy + iw * 0.45]], fade(c, ix, iy, ix, iy + iw, '#8a6a4a', '#5a4030', '#2a1e18'));
+      c.beginPath(); c.ellipse(ix, iy, iw, iw * 0.24, 0, 0, tau); c.fillStyle = fade(c, ix, iy - iw * 0.24, ix, iy + iw * 0.24, '#b8e08a', '#6aa04a', '#3a6a2a'); c.fill();
+      line(c, [[ix + iw * 0.5, iy + iw * 0.05], [ix + iw * 0.45, iy + iw * 0.9]], rgba('#e8f8ff', 0.6), max(1, iw * 0.05));
+    }
     else if (W.mark === 'storm') for (let i = 0; i < 3; i++) { cloud(c, x - r * 0.5 + i * r * 0.5, y - r * 0.45, r * 0.0018 * 1.6, S[1], S[0]); }
     else if (W.mark === 'road') { c.beginPath(); c.moveTo(x - r * 0.08, y + r * 0.15); c.lineTo(x + r * 0.08, y + r * 0.15); c.lineTo(x + r * 0.5, y + r); c.lineTo(x - r * 0.5, y + r); c.fill(); }
     // ground
     c.fillStyle = fade(c, x, y + r * 0.1, x, y + r, W.ground, deep(W.ground, 0.5)); c.fillRect(x - r, y + r * 0.12, r * 2, r);
+    // on a big face: two rolling ridges in front, with small trees along them
+    if (r > 120) for (let L = 0; L < 2; L++) {
+      const base = y + r * (0.2 + L * 0.14), col = L ? deep(W.ground, 0.35) : light(W.ground, 0.12);
+      c.beginPath(); c.moveTo(x - r, y + r);
+      for (let i = 0; i <= 40; i++) { const px = x - r + i * r / 20; c.lineTo(px, base - r * 0.05 * (1 + sin(i * 0.7 + L * 2 + r * 0.01)) ); }
+      c.lineTo(x + r, y + r); c.closePath(); c.fillStyle = fade(c, x, base - r * 0.1, x, y + r, light(col, 0.15), col, deep(col, 0.5)); c.fill();
+      for (let i = 0; i < 26; i++) { const px = x - r + (i + noise(i + L)) * r / 13, py = base - r * 0.05 * (1 + sin((px - x + r) / (r / 20) * 0.7 + L * 2 + r * 0.01)), h = r * (0.04 + 0.03 * noise(i + L * 5)); poly(c, [[px - h * 0.4, py + 2], [px, py - h], [px + h * 0.4, py + 2]], deep(col, 0.3)); }
+    }
     // the emblem: that season's own key, standing in its sky
     if (o.emblem !== false && r > 18) keySprite(c, x - r * 0.42, y - r * 0.25, r * 0.62, W.key, 0.25 * sin(t * 0.7 + r), 0.85, 0.4);
     // five small figures in a row, with a monster facing them on the bigger faces
@@ -624,7 +638,7 @@
     city(b, c, P, X, Y, t, { grow });
     // dust at the feet of rising towers, debris flung up
     add(c, () => {
-      for (const s of dust) { const q = P.proj([s.cx, 10, s.cz]); if (!q) continue; const sc = P.f / q[2]; puffs(c, q[0], q[1], 90 * sc, 0.5, s.seed, '#d8ccb8'); }
+      for (const s of dust) { const q = P.proj([s.cx, 10, s.cz]); if (!q) continue; const sc = P.f / q[2]; c.save(); c.globalAlpha *= 0.55; puffs(c, q[0], q[1], 60 * sc, 0.5, s.seed, '#b0a490'); c.restore(); }
     });
     for (const s of dust) for (let i = 0; i < 8; i++) {
       const g = grow(s), k = noise(s.seed + i), q = P.proj([s.cx + (k - 0.5) * 120, 20 + g * s.full * (0.4 + 0.6 * noise(s.seed + i + 9)), s.cz + (noise(s.seed + i + 3) - 0.5) * 120]);
