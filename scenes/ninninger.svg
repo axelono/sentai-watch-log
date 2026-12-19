@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-ninninger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Ninninger: a lantern festival in the town, a festival drum tower strung with lanterns, and the giant five-blade shuriken turning behind it like a moon. The wheel turns, the lanterns sway and glow. */
+    .scene-ninninger .wheel { transform-box:view-box; transform-origin:296px 34px; animation:nn-turn 16s linear infinite }
+    @keyframes nn-turn { to { transform:rotate(360deg) } }
+    .scene-ninninger .lanterns { animation:nn-sway 3s ease-in-out infinite alternate }
+    @keyframes nn-sway { to { transform:translateY(1px) } }
+    .scene-ninninger .lanterns path { animation:nn-glow 2.6s ease-in-out infinite }
+    .scene-ninninger .lanterns path:nth-child(3n) { animation-delay:-1.3s }
+    @keyframes nn-glow { 50% { opacity:.55 } }
+    @media (prefers-reduced-motion: reduce) { .scene-ninninger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="nn-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="nn-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="nn-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#nn-edge)"/></mask>
+  </defs>
+  <g mask="url(#nn-v)">
+    <circle cx="296" cy="34" r="28" fill="#10362b" stroke="#4f826e" stroke-width=".8"/>
+    <g class="wheel" fill="#174838" stroke="#a5f3af" stroke-width=".85"><path d="M296 34 L296.0 25.0 L301.9 10.7 L301.8 23.5Z"/><path d="M296 34 L304.6 31.2 L320.0 32.5 L307.8 36.2Z"/><path d="M296 34 L301.3 41.3 L304.9 56.3 L297.5 45.9Z"/><path d="M296 34 L290.7 41.3 L277.5 49.3 L285.2 39.1Z"/><path d="M296 34 L287.4 31.2 L275.7 21.2 L287.8 25.3Z"/><circle cx="296" cy="34" r="5" fill="url(#nn-ph)" stroke="#e8ffe8"/></g>
+    <path d="M144 96l20-6 14 4 22-8 20 6 24-6 24 6 26-6 26 6 20-4 20 4V104H144Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+  <g mask="url(#nn-v)">
+    <path d="M150 112V98l12-8 12 8v14m6 0v-12l10-6 10 6v12m8 0V96l14-8 14 8v16m46 0V96l12-8 12 8v16m6 0v-12l10-6 10 6v12" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M150 98h24m6 2h20m8-4h28m46 0h24m6 4h20" stroke="#4f826e" stroke-width=".6"/>
+    <path d="M276 112V76m40 36V76m-36 36V82m32 30V82" stroke="#a5f3af" stroke-width="1.1"/>
+    <path d="M272 76h48l-4-6h-40Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M276 70l20-10 20 10" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M276 86h40m-40 12h40m-36-12 32 12m0-12-32 12" stroke="#74bd90" stroke-width=".7"/>
+    <ellipse cx="296" cy="80" rx="6" ry="3.4" fill="url(#nn-ph)" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M160 60q28 10 56 0m24-4q14 8 30 4m50-2q14 8 30 4" stroke="#74bd90" stroke-width=".6"/>
+    <path d="M216 60l60 10m40 0 14-12" stroke="#74bd90" stroke-width=".6"/>
+    <g class="lanterns" fill="url(#nn-ph)" stroke="#e8ffe8" stroke-width=".6"><path d="M166 62q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M178 64q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M190 65q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M202 64q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M214 62q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M242 58q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M254 60q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M266 61q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M330 60q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M342 62q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/><path d="M354 63q-2.6 0-2.6 3t2.6 3q2.6 0 2.6-3t-2.6-3Z"/></g>
+    <path d="M144 112h216v6H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+  <g mask="url(#nn-v)">
+    <path d="M144 128v-10h216v10Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M160 124h10m6 0h4m20 0h14m30 0h8m40 0h12m30 0h10" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M250 124q2-6 6-6t6 6m20 0q2-6 6-6t6 6" fill="#174838" stroke="#74bd90" stroke-width=".7"/>
+  </g>
+</svg>

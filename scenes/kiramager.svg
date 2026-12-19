@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-kiramager" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Kiramager: a great cluster of crystals of the gem planet rises from a rocky shore under the stars, light running in its facets. The facets shine in turn, the core glows, sparkles drift up. */
+    .scene-kiramager .core { animation:km-core 3s ease-in-out infinite }
+    @keyframes km-core { 50% { opacity:.5 } }
+    .scene-kiramager .facet { animation:km-facet 4s ease-in-out infinite }
+    .scene-kiramager .facet.b { animation-delay:-1.3s } .scene-kiramager .facet.c { animation-delay:-2.6s }
+    @keyframes km-facet { 0%,100% { opacity:.15 } 50% { opacity:.95 } }
+    @media (prefers-reduced-motion: reduce) { .scene-kiramager * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="km-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="km-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="km-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#km-edge)"/></mask>
+  </defs>
+  <g mask="url(#km-v)">
+    <path d="M152 12h1M176 34h1M204 8h1M230 26h1M350 14h1M356 46h1M222 52h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M144 100l22-14 18 6 20-12 22 10 18-6 30 8 30-6 28 6 28-4V108H144Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M170 92l6-8 8 6 6-10 8 8m110-10 6-6 6 6" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+  <g mask="url(#km-v)">
+    <path d="M255 110V75.7L258.0 66.0L261.2 79.7V110Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/><path d="M261.2 110V79.7L258.0 66.0L269 75.7V110Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/><path d="M316 110V78.8L327.0 70.0L323.0 82.8V110Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/><path d="M323.0 110V82.8L327.0 70.0L328 78.8V110Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/><path d="M267 112V63.6L274.0 50.0L275.6 67.6V112Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/><path d="M275.6 112V67.6L274.0 50.0L285 63.6V112Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/><path d="M298 112V68.3L309.0 56.0L306.6 72.3V112Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/><path d="M306.6 112V72.3L309.0 56.0L314 68.3V112Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/><path d="M280 114V46.9L291.0 28.0L291.0 50.9V114Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/><path d="M291.0 114V50.9L291.0 28.0L302 46.9V114Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/><path d="M243 112V91.7L245.0 86.0L247.4 95.7V112Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/><path d="M247.4 112V95.7L245.0 86.0L253 91.7V112Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/><path d="M333 112V93.3L341.0 88.0L338.6 97.3V112Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/><path d="M338.6 112V97.3L341.0 88.0L343 93.3V112Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
+    <path class="core" d="M291 108V48l-4 10v44Z" fill="url(#km-ph)" stroke="#e8ffe8" stroke-width=".7"/>
+    <path class="facet" d="M276 92l-6-28" stroke="#e8ffe8" stroke-width="1"/>
+    <path class="facet b" d="M306 96l4-30" stroke="#e8ffe8" stroke-width="1"/>
+    <path class="facet c" d="M262 100l-3-24m63 24 3-22" stroke="#e8ffe8" stroke-width="1"/>
+    <path d="M200 112l6-8 6 2 4-6 4 6 6-2 4 8Z" fill="#174838" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M206 104l2-6 3 6m5-4 2-5 2 5" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M144 112q40-4 80-2 40-6 80-2 30-4 56 0v12H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".85"/>
+  </g>
+  <g mask="url(#km-v)">
+    <path d="M144 128v-10q16-6 30-2l20-4 20 6 50-2 20 4 30-6 20 4 26 2v8Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M168 118l3-6 3 6m150-2 3-5 3 5" stroke="#a5f3af" stroke-width=".7"/>
+  </g>
+</svg>

@@ -88,7 +88,8 @@
     if (halo > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y - h * 0.22, h * 0.95, id === LONE ? '#8a9098' : acc, halo * (id === LONE ? 0.25 : 1)); c.restore(); }
     c.translate(x, y); c.scale(abs(sx) < 0.06 ? 0.06 : sx, 1);
     const im = KEYIMG[id];
-    if (im) c.drawImage(im, -w / 2, -h / 2, w, h);
+    if (id==="first"||id==="second"||id==="third") heirloom(c,id,h,base,acc);
+    else if (im) c.drawImage(im, -w / 2, -h / 2, w, h);
     else {
       const lone = id === LONE, bow = h * 0.21;
       c.fillStyle = fade(c, -w / 2, -h / 2, w / 2, 0, lone ? '#5a5e66' : '#f4f2ea', lone ? '#2a2e34' : '#a8acae', lone ? '#14161a' : '#6a6e70');
@@ -146,10 +147,10 @@
       if (o.dmin != null && d < o.dmin && !f.back) continue;
       if (o.dmax != null && (d >= o.dmax || f.back)) continue;
       const k = (0.4 + 0.62 * max(0, dot3(n, L)) + 0.12 * n[1]) * (o.k ?? 1) + (f.lit || 0);
-      let c1 = tone(f.col, k + 0.3), c2 = tone(f.col, k), c3 = tone(f.col, k - 0.34);
+      let c1 = tone(f.col, k + 0.17), c2 = tone(f.col, k), c3 = tone(f.col, k - 0.16);
       if (o.fog) { const u = clamp((d - o.fog[1]) / (o.fog[2] - o.fog[1]), 0, 0.92); c1 = tint(c1, o.fog[0], u); c2 = tint(c2, o.fog[0], u); c3 = tint(c3, o.fog[0], u); }
       if (f.a != null) { c.save(); c.globalAlpha *= f.a; }
-      poly(c, q, A > 160 ? vfade(c, q, c1, c2, c3) : c2, k > 0.85 && A > 90 ? rgba(o.rim || white, 0.2) : null, 1.1);
+      poly(c, q, A > 160 ? vfade(c, q, c1, c2, c3) : c2, rgba(c2, 0.68), 0.84);
       if (f.a != null) c.restore();
       if (f.em > 0) { const m = P.proj(cen); if (m) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, m[0], m[1], min(500, P.f * (f.er || 60) / m[2]), f.emc || f.col, f.em); c.restore(); } }
     }
@@ -198,10 +199,13 @@
       const z = -300 + j * 90, w = hw(z) * 1.03 * side, y = rail(z) * 0.5, g = typeof o.ports === 'function' ? o.ports(j, side) : (o.ports || 0);
       out.push(quad(T([w, y - 14, z - 16]), T([w, y - 14, z + 16]), T([w, y + 14, z + 16]), T([w, y + 14, z - 16]), g > 0.05 ? '#ffd27a' : '#141014', { ctr: ctrL(z), em: g, emc: '#ffb040', er: 70, lit: g * 0.6 }));
     }
+    fittings(T,out,o);
     // masts, yards and sails
     const masts = [[250, 720, 0.82], [10, 860, 1], [-250, 660, 0.74]];
     masts.forEach(([mz, mh, sc], mi) => {
-      if (o.noMain && mi === 1) return;
+      // Looking forward from the quarterdeck puts the rear cloth between
+      // the lens and the fighters. Frame that shot from inside both yards.
+      if ((o.noMain && mi === 1) || (o.onDeck && mz < 200)) return;
       const r = 12 * sc, y0 = 100;
       for (let q = 0; q < 4; q++) {
         const a0 = q * PI / 2 + PI / 4, a1 = a0 + PI / 2;
@@ -210,13 +214,13 @@
       // two sails per mast, stacked, billowing forward
       for (let s2 = 0; s2 < 2; s2++) {
         const yb = y0 + mh * (0.22 + s2 * 0.38), yt = yb + mh * 0.34 * (1 - s2 * 0.15), wb = 190 * sc * (1 - s2 * 0.18), wt = 170 * sc * (1 - s2 * 0.24);
-        const bul = (40 + 70 * (o.sail ?? 0.6)) * sc, N = 4, M = 3;
-        const S = (u, v) => { const w = lerp(wb, wt, v); return [lerp(-w, w, u), lerp(yb, yt, v), mz + 14 + bul * sin(PI * u) * sin(PI * (0.15 + 0.85 * v))]; };
+        const bul = (40 + 70 * (o.sail ?? 0.6)) * sc, N = 6, M = 4;
+        const S = (u, v) => cloth(mz,wb,wt,yb,yt,bul,u,v);
         for (let a = 0; a < N; a++) for (let bb = 0; bb < M; bb++) {
-          out.push(quad(T(S(a / N, bb / M)), T(S((a + 1) / N, bb / M)), T(S((a + 1) / N, (bb + 1) / M)), T(S(a / N, (bb + 1) / M)), sailC, { two: true, lit: (o.lit || 0) * (0.3 + 0.2 * sin(a + bb)) }));
+          out.push(quad(T(S(a / N, bb / M)), T(S((a + 1) / N, bb / M)), T(S((a + 1) / N, (bb + 1) / M)), T(S(a / N, (bb + 1) / M)), (a===0||a===N-1)?hullR:bb===0?brass:a%2?sailC:ivory, { two: true, lit: 0.18+(o.lit || 0) * (0.3 + 0.2 * sin(a + bb)) }));
         }
         // the yard above each sail
-        out.push(quad(T([-wt * 1.06, yt + 4, mz + 8]), T([wt * 1.06, yt + 4, mz + 8]), T([wt * 1.06, yt + 14, mz + 8]), T([-wt * 1.06, yt + 14, mz + 8]), '#4a2a14', { two: true }));
+        out.push(quad(...[[-1,4],[1,4],[1,14],[-1,14]].map(([d,dy])=>T([d*wt*1.06,yt+dy,mz+14+d*wt*0.5724])), '#4a2a14', {two:true}));
       }
     });
     return out;
@@ -226,10 +230,11 @@
     const T = xform(o);
     if (!o.noMain) {
       const mz = 10, mh = 860, yb = 100 + mh * 0.22, yt = yb + mh * 0.34, bul = 40 + 70 * (o.sail ?? 0.6);
-      const S = (u, v) => [lerp(-190, 190, u), lerp(yb, yt, v), mz + 15 + bul * sin(PI * u) * sin(PI * (0.15 + 0.85 * v))];
+      const S = (u, v) => cloth(mz,190,170,yb,yt,bul,u,v);
       emblemOn(c, P, (u, v) => T(S(0.5 + u * 0.22, 0.5 + v * 0.3)), a);
     }
     if (o.noMain) return;
+    ports(c,P,o);
     // the flag: a black pennant rippling from the main masthead
     const top = [0, 100 + 860 + 10, 10], flagT = o.flagT || 0, pts = [];
     for (let j = 0; j <= 6; j++) pts.push([0, 0, -j * 26, 18 * sin(flagT * 6 - j * 0.9) * (j / 6)]);
@@ -325,6 +330,7 @@
     const hz = P ? P.horizon : 0;
     c.fillStyle = fade(c, 0, -Y * 1.8, 0, max(-Y * 1.2, min(Y * 1.6, hz + 60)), cols[0], cols[1], cols[2]);
     c.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
+    skySea(c,X,Y,hz,cols[2],13);
     if (o.sun && P) {
       const sp = farPoint(P, o.sun[0], o.sun[1]);
       if (sp) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, sp[0], sp[1], o.sunR || 900, o.sunC || '#ffd8a0', 0.6); glow(c, sp[0], sp[1], 240, o.sunC || '#fff0c8', 0.8); disc(c, sp[0], sp[1], o.disc || 38, rgba('#fff8e8', 0.95)); c.restore(); }
@@ -364,13 +370,12 @@
     g.addColorStop(0, '#8ad8ff'); g.addColorStop(0.45, '#2a78c8'); g.addColorStop(0.85, '#0a2a6a'); g.addColorStop(1, '#040c24');
     disc(c, x, y, r, g);
     c.save(); c.beginPath(); c.arc(x, y, r, 0, tau); c.clip();
-    for (let i = 0; i < 7; i++) { const yy = y - r * 0.8 + i * r * 0.27, xx = x - r + frac(noise(i + 80) + t * 0.01) * r * 2; c.fillStyle = rgba('#4a9a5a', 0.55); c.beginPath(); c.ellipse(xx, yy, r * (0.2 + 0.2 * noise(i + 81)), r * 0.08, 0.2, 0, tau); c.fill(); }
-    for (let i = 0; i < 9; i++) { const yy = y - r * 0.9 + i * r * 0.22, xx = x - r * 1.2 + frac(noise(i + 90) + t * 0.02) * r * 2.4; c.fillStyle = rgba(white, 0.5); c.beginPath(); c.ellipse(xx, yy, r * (0.3 + 0.3 * noise(i + 91)), r * 0.035, 0.1, 0, tau); c.fill(); }
+    world(c,x,y,r,t);
     const night = c.createRadialGradient(x + r * 0.5, y + r * 0.5, r * 0.2, x + r * 0.3, y + r * 0.3, r * 1.3);
     night.addColorStop(0, rgba('#000010', 0.7)); night.addColorStop(1, rgba('#000010', 0));
     c.fillStyle = night; c.fillRect(x - r, y - r, r * 2, r * 2);
     c.restore();
-    ring(c, x, y, r, rgba('#bfefff', 0.6), max(1, r * 0.02));
+    ring(c, x, y, r, rgba('#bfefff', 0.6), max(1, r * 0.006));
     c.restore();
   }
   // A deck of clouds at height y, drawn as depth items so the ships can pass in front and behind.
@@ -628,6 +633,7 @@
     c.save(); c.beginPath(); for (const p of pts) c.lineTo(...p); c.closePath(); c.clip();
     c.fillStyle = fade(c, 0, 0, W, H, '#f8e8b8', '#e0c48a', '#b8945a'); c.fillRect(0, 0, w, H);
     const g = c.createRadialGradient(w / 2, H / 2, H * 0.2, w / 2, H / 2, max(w, H) * 0.8); g.addColorStop(0, rgba('#fff6d8', 0)); g.addColorStop(1, rgba('#5a3a12', 0.55)); c.fillStyle = g; c.fillRect(0, 0, w, H);
+    chart(c,W,H);
     // ink: isles, wave marks and the route
     c.strokeStyle = rgba('#5a3a1a', 0.85); c.lineWidth = max(1, W * 0.0035);
     for (const [ix, iy, ir] of ISLES) {
@@ -693,24 +699,6 @@
     c.restore();
   }
 
-  // ---- The giant: the Galleon and its four machines joined into one mecha. The hull is its chest with the gun ports
-  // lit, the machines are its arms and legs in the team's colours, it wears a pirate hat with the mark, two masts with
-  // sails stand on its back, and it carries two sabres. Lit warm from above and rimmed in blue by Earth's glow below.
-  // a runs 0-1 as the parts fly in and lock; slash 0-1 swings the right sabre. Returns the right sabre's tip.
-  function plate(c, pts, col, o = {}) {
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, cx = 0, cy = 0;
-    for (const [x, y] of pts) { x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y); cx += x; cy += y; }
-    cx /= pts.length; cy /= pts.length;
-    poly(c, pts, fade(c, x0, y0, x1 * 0.6 + x0 * 0.4, y1, light(col, o.hi ?? 0.42), col, deep(col, o.lo ?? 0.62)), rgba('#08060a', 0.85), 2.6);
-    c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 3.2;
-    for (let k = 0; k < pts.length; k++) {
-      const a = pts[k], b = pts[(k + 1) % pts.length], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-      if (my > cy + 4) { c.strokeStyle = rgba('#7ad0ff', 0.4); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
-      else if (my < cy - 4 && mx < cx + 10) { c.strokeStyle = rgba('#fff0c8', 0.45); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
-    }
-    c.restore();
-  }
-  const mirror = pts => pts.map(([x, y]) => [-x, y]);
   function sabre(c, x, y, ang, len, a = 1, hot = 0) {
     const tip = polar(x, y, ang, len), n = [-sin(ang) * 12, cos(ang) * 12];
     poly(c, [[x + n[0], y + n[1]], [tip[0] + n[0] * 0.3, tip[1] + n[1] * 0.3], tip, [x - n[0] * 0.4, y - n[1] * 0.4]], fade(c, x, y, tip[0], tip[1], '#f4f8ff', '#b8c4d4', '#6a7484'), rgba('#10141a', 0.8), 2);
@@ -719,91 +707,593 @@
     if (hot > 0) { c.save(); c.globalCompositeOperation = 'lighter'; line(c, [[x, y], tip], rgba('#ffe8a0', 0.5 * hot), 34); glow(c, tip[0], tip[1], 140, gold, hot); c.restore(); }
     return tip;
   }
-  function giant(c, x, y, s, a, t, slash = 0) {
-    if (a <= 0) return null;
-    const RED_ = '#c8222a', NAVY = '#1c2a5a', IRON = '#2a2c34', SILV = '#c8ccd6';
-    // each group flies in from its own side, then locks
-    const grp = (k, dx, dy) => { const u = ease(phase(a, k * 0.14, k * 0.14 + 0.42)); return { u, dx: dx * (1 - u), dy: dy * (1 - u) }; };
-    const G = { legs: grp(0, 0, 700), torso: grp(1, 0, -700), armL: grp(2, -800, 80), armR: grp(3, 800, 80), head: grp(4, 0, -600) };
-    c.save(); c.translate(x, y); c.scale(s, s);
-    const at = (g, fn) => { if (g.u <= 0) return; c.save(); c.globalAlpha *= min(1, g.u * 2.5); c.translate(g.dx, g.dy); fn(); c.restore(); };
-    // masts and sails on its back
-    at(G.torso, () => {
-      for (const sd of [-1, 1]) {
-        line(c, [[sd * 110, -250], [sd * 160, -600]], '#4a2a14', 14);
-        for (const [y0, w] of [[-560, 70], [-470, 90]]) poly(c, [[sd * 160 - w, y0], [sd * 160 + w * 0.7, y0 + 6], [sd * 150 + w * 0.8, y0 + 80], [sd * 150 - w * 1.05, y0 + 74]], fade(c, sd * 160 - w, y0, sd * 160 + w, y0 + 80, '#fffaf0', sailC, '#a8987a'), rgba('#2a1a0a', 0.6), 2);
-        poly(c, [[sd * 160, -600], [sd * 160 + sd * 70, -588], [sd * 160, -574]], '#121216');
-      }
-    });
-    // legs: one machine pink, one green; gold knee guards, iron feet
-    at(G.legs, () => {
-      for (const [sd, col] of [[-1, '#e8509a'], [1, '#1f9a46']]) {
-        const P2 = pts => sd < 0 ? pts : mirror(pts);
-        plate(c, P2([[-128, 20], [-38, 20], [-44, 140], [-130, 140]]), deep(col, 0.15));
-        plate(c, P2([[-136, 182], [-34, 182], [-26, 282], [-146, 282]]), col);
-        plate(c, P2([[-118, 196], [-58, 196], [-62, 262], [-116, 262]]), SILV, { hi: 0.6 });
-        plate(c, P2([[-148, 128], [-30, 128], [-40, 188], [-140, 188]]), gold, { hi: 0.55, lo: 0.5 });
-        plate(c, P2([[-160, 282], [-20, 282], [-6, 312], [-176, 312]]), IRON);
-      }
-      // the waist: a navy skirt with a gold belt and the mark on the buckle
-      plate(c, [[-140, -16], [140, -16], [128, 46], [40, 60], [-40, 60], [-128, 46]], NAVY);
-      plate(c, [[-146, -30], [146, -30], [142, -6], [-142, -6]], gold, { hi: 0.6, lo: 0.5 });
-      disc(c, 0, -18, 26, fade(c, -26, -44, 26, 8, '#fff0a0', gold, goldD)); skull(c, 0, -18, 15, '#2a1a04');
-    });
-    // the torso: the Galleon's hull, bow down, a gold wale across it and its ports lit
-    at(G.torso, () => {
-      plate(c, [[-176, -268], [176, -268], [166, -150], [120, -60], [50, -26], [-50, -26], [-120, -60], [-166, -150]], RED_);
-      plate(c, [[-172, -214], [172, -214], [168, -190], [-168, -190]], gold, { hi: 0.6, lo: 0.5 });
-      plate(c, [[-150, -150], [150, -150], [118, -86], [-118, -86]], deep(RED_, 0.25));
-      for (let q = 0; q < 5; q++) {
-        const px = -104 + q * 52, py = -126;
-        poly(c, [[px - 16, py - 12], [px + 16, py - 12], [px + 16, py + 12], [px - 16, py + 12]], '#1a0a06', rgba(gold, 0.9), 3);
-        c.save(); c.globalCompositeOperation = 'lighter'; glow(c, px, py, 46, '#ffb040', 0.75 + 0.25 * sin(t * 7 + q)); c.restore();
-      }
-      // the stern windows high on the chest, and the mark in the middle
-      for (let q = 0; q < 4; q++) { const px = -84 + q * 56; poly(c, [[px - 16, -258], [px + 16, -258], [px + 14, -228], [px - 14, -228]], '#ffd27a', rgba('#3a1a06', 0.8), 2); }
-      c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, -244, 160, '#ffb040', 0.5); c.restore();
-      disc(c, 0, -62, 30, fade(c, -30, -92, 30, -32, '#2a2a30', '#121216', '#050506')); skull(c, 0, -62, 20, gold);
-    });
-    // the left arm (the yellow machine), its sabre held low and out
-    at(G.armL, () => {
-      plate(c, [[-262, -200], [-180, -200], [-186, -90], [-258, -90]], '#d8a810');
-      plate(c, [[-272, -96], [-172, -96], [-178, 30], [-280, 30]], '#f0bc12');
-      plate(c, [[-276, -40], [-168, -40], [-170, -16], [-280, -16]], IRON);
-      plate(c, [[-268, 30], [-184, 30], [-190, 84], [-264, 84]], IRON);
-      sabre(c, -226, 60, 2.3, 380, 1, slash > 0 ? 0.3 : 0);
-    });
-    // the right arm (the blue machine), its sabre raised and then swung
-    let tip = null;
-    at(G.armR, () => {
-      const sw = lerp(-1.75, 0.2, ease(clamp(slash * 1.5, 0, 1))), sh = [216, -236];
-      c.save(); c.translate(...sh); c.rotate(sw - PI / 2);
-      plate(c, [[-38, 0], [38, 0], [34, 112], [-34, 112]], '#1a52c0');
-      plate(c, [[-44, 106], [44, 106], [40, 230], [-46, 230]], '#1f5fd6');
-      plate(c, [[-48, 160], [46, 160], [44, 182], [-50, 182]], IRON);
-      plate(c, [[-36, 226], [36, 226], [32, 278], [-34, 278]], IRON);
-      c.restore();
-      const hand = polar(sh[0], sh[1], sw, 252);
-      tip = sabre(c, hand[0], hand[1], sw - 0.2, 460, 1, 0.4 + 0.6 * gate(slash, 0, 0.1, 0.6, 1));
-    });
-    // shoulder pads: navy with gold trim, over the arms
-    at(G.torso, () => {
-      for (const sd of [-1, 1]) { const P2 = pts => sd < 0 ? pts : mirror(pts); plate(c, P2([[-276, -300], [-150, -296], [-140, -196], [-284, -186]]), NAVY); plate(c, P2([[-286, -196], [-138, -204], [-138, -186], [-288, -176]]), gold, { hi: 0.6, lo: 0.5 }); }
-    });
-    // the head: a silver face, yellow eyes, a red helmet and a black pirate hat with the mark
-    at(G.head, () => {
-      plate(c, [[-30, -300], [30, -300], [26, -266], [-26, -266]], IRON);
-      plate(c, [[-62, -392], [62, -392], [56, -330], [0, -300], [-56, -330]], SILV, { hi: 0.6 });
-      poly(c, [[-46, -364], [-10, -356], [-12, -342], [-44, -348]], '#ffe040'); poly(c, [[46, -364], [10, -356], [12, -342], [44, -348]], '#ffe040');
-      c.save(); c.globalCompositeOperation = 'lighter'; glow(c, -28, -352, 40, '#ffe040', 0.9); glow(c, 28, -352, 40, '#ffe040', 0.9); c.restore();
-      plate(c, [[-30, -330], [30, -330], [20, -306], [-20, -306]], '#3a3e48');
-      plate(c, [[-70, -392], [70, -392], [62, -444], [-62, -444]], RED_);
-      plate(c, [[-160, -430], [160, -430], [124, -470], [60, -462], [0, -520], [-60, -462], [-124, -470]], '#16161c', { hi: 0.3 });
-      line(c, [[-160, -430], [-124, -470], [-60, -462], [0, -520], [60, -462], [124, -470], [160, -430]], rgba(gold, 0.9), 5);
-      skull(c, 0, -464, 22, white);
-    });
+  const { rig, pose, path } = root.SentaiKeyTurnKit.canvas;
+  const series = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
+  const ink = '#070f27', ivory = '#fff4cb', brass = '#f2b84e';
+  const metal = (c, y, h) => fade(c, 0, y, 0, y + h, '#9d551c', '#fff3b1', '#e5a339', '#934213');
+  // A shot can take longer without slowing the motions authored on either side.
+  function score(clock, beats) {
+    let prev = [0, 0];
+    for (const end of beats) {
+      if (clock <= end[0]) return lerp(prev[1], end[1], phase(clock, prev[0], end[0]));
+      prev = end;
+    }
+    return prev[1];
+  }
+  function heading(c, x, y, words, size, a = 1) {
+    if (a <= 0) return;
+    c.save(); c.translate(x, y); c.globalAlpha *= a;
+    c.font = 'italic 1000 ' + size + 'px sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.strokeStyle = ink; c.lineWidth = size * 0.15;
+    c.strokeText(words, 0, 2); c.fillStyle = metal(c, -size * 0.48, size);
+    c.fillText(words, 0, 0);
     c.restore();
-    return tip ? [x + tip[0] * s, y + tip[1] * s] : null;
+  }
+  function finish(c, X, Y) {
+    const v = c.createRadialGradient(0, 0, 330, 0, 0, hypot(X, Y));
+    v.addColorStop(0, '#05031a00'); v.addColorStop(0.72, '#05031a1a'); v.addColorStop(1, '#03061d96');
+    full(c, X, Y, v);
+  }
+  function gleam(c, x, y, r, a, color = ivory) {
+    if (r <= 0 || a <= 0) return;
+    pose(c, x, y, r); c.globalAlpha *= a;
+    glow(c, 0, 0, 1.6, color, 0.63);
+    path(c, 'M0 -1Q.04 -.04 1.55 0Q.04 .04 0 1Q-.04 .04 -1.55 0Q-.04 -.04 0 -1', color);
+    c.restore();
+  }
+  function wheel(c, x, y, r, spin, a) {
+    pose(c, x, y, r / 400, spin); c.globalAlpha *= a;
+    for (const radius of [322, 334, 369, 392]) ring(c, 0, 0, radius, brass, radius === 334 ? 7 : 2);
+    for (let i = 0; i < 96; i++) {
+      c.rotate(tau / 96);
+      box(c, -1.7, -368, 3.4, i % 4 ? 11 : 27, ivory);
+      if (i % 12) continue;
+      poly(c, [[0,-403],[38,-292],[0,-230],[-38,-292]], ink, gold, 4);
+      poly(c, [[0,-390],[25,-292],[0,-244]], metal(c, -390, 146));
+      ring(c, 0, -293, 9, gold, 4);
+    }
+    c.restore();
+  }
+  // Moving light on cloud banks below the flight path. Keep the horizon continuous
+  // even when the camera points below it and the projected clouds run out.
+  function skySea(c, X, Y, hz, color, seed) {
+    const y = clamp(hz, -Y, Y);
+    const shade = tint(color, '#542861', 0.66);
+    box(c, -2*X, y, 4*X, 2*Y-y, fade(c, 0, y, 0, 1.65*Y, color, shade, ink));
+    for (let k = 0; k < 6; k++) {
+      const h = y + (Y-y+130) * (k/6) ** 1.74;
+      const crest=light(color,0.19-0.023*k);
+      const bank=fade(c,0,h-72,0,h+138,crest,tint(color,shade,0.31+0.084*k),shade);
+      c.beginPath(); c.moveTo(-2*X,2*Y);
+      for(let i=0;i<52;i++){
+        const x=(i/13-2)*X,n=i+seed+123*k;
+        const top=h-(k+1)*(11*noise(n)+8*sin(i*0.44));
+        c.lineTo(x,top);
+        c.bezierCurveTo(x,top-10-k*3,x+X/13,top-9-k*2,x+X/13,top);
+      }
+      c.lineTo(2*X,2*Y); c.fillStyle=bank;c.save();c.globalAlpha*=0.33;c.fill();c.restore();
+      c.save();c.globalAlpha*=0.46;
+      for(let j=0;j<8;j++)cloud(c,(j/3.5-1)*X,h,0.43+0.67*noise(j+12*k),crest,shade,ivory,0.06);
+      c.restore();
+    }
+  }
+  // Screen-anchored scatter on the night side, broken coasts and spiral clouds
+  // on the day side. All clipped to the limb of the planet.
+  function world(c, x, y, r, t) {
+    pose(c, x, y, r);
+    for (let j = 0; j < 15; j++) {
+      const dx = 2.8*frac(noise(j+80)+t*0.006)-1.4, dy = 1.7*noise(j+90)-0.95;
+      const land = series(46, i => {
+        const a = i*tau/46, m = 0.056+0.119*noise(j*50+i)+0.083*sin(2*a+j)+0.031*cos(7*a+j);
+        return [dx+m*cos(a),dy+(0.51+0.6*noise(j))*m*sin(a)];
+      });
+      poly(c, land, fade(c,dx,dy-0.12,dx,dy+0.13,'#679d87','#266769','#184b58'), '#a4d4be', 0.002);
+      for (const p of land) if (p[1] > -0.42) disc(c,...p,0.0019,ivory);
+    }
+    for (let j=0;j<18;j++) {
+      const dx = 2.9*frac(noise(j+23)+t*0.009)-1.45, dy = noise(j+44)*1.88-0.94;
+      for(let k=0;k<6;k++) {
+        const pts=series(27,i=>{
+          const a=i*0.32+t*0.054, m=i*0.013;
+          return [dx+cos(a)*m,dy+0.31*m*sin(a)+k*0.005+noise(i+k*31)*0.012];
+        });
+        ribbon(c,pts,0.004+k*0.001,white,0.23);
+      }
+    }
+    c.restore();
+  }
+  // The sails are braced across the ship rather than fixed perpendicular to
+  // the keel. Use this surface for both the insignia and the cloth.
+  function cloth(mz, wb, wt, yb, yt, bul, u, v) {
+    const w = lerp(wb, wt, v), x = (2*u-1)*w;
+    return [x, lerp(yb,yt,v)-19*sin(PI*u)*(1-v),
+      mz+14+0.54*x+bul*sin(PI*u)*sin(PI*(0.15+0.85*v))];
+  }
+  function fittings(T, out, o) {
+    const strip = (p,q,w,color,dir=[0,1,0])=>{
+      const shift = (a,k)=>a.map((v,i)=>v+dir[i]*w*k);
+      out.push(quad(T(shift(p,-1)),T(shift(q,-1)),T(shift(q,1)),T(shift(p,1)),color,{two:true,lit:0.22}));
+    };
+    for(const d of [-1,1]){
+      for(let i=1;i<HULL_Z.length;i++){
+        const a=HULL_Z[i-1], b=HULL_Z[i];
+        for(const [idx,w,color] of [[1,3,brass],[2,4,gold],[4,4,ink],[5,6,brass]]){
+          const edge=z=>{
+            const p=hullSection(z,d)[idx]; p[0]+=d*2; return p;
+          };
+          strip(edge(a),edge(b),w,color);
+        }
+      }
+      for(let i=0;i<13;i++){
+        const z=-399+i*61, x=hw(z)*0.91*d;
+        strip([x,rail(z),z],[x,rail(z)+30,z],3,brass,[0,0,1]);
+        strip([x,rail(z)+30,z],[hw(z+61)*0.91*d,rail(z+61)+30,z+61],3,brass);
+      }
+      for(const [z,h] of [[-250,660],[10,860],[250,720]]){
+        if((o.noMain&&z===10)||(o.onDeck&&z<200))continue;
+        const top=[0,100+h,z];
+        for(const off of [-95,0,95]){
+          strip([d*hw(z+off)*0.88,rail(z+off),z+off],top,1.8,'#30202a',[1,0,0.75]);
+        }
+        strip([0,h+91,z],[0,h+71,z+221],2,ink);
+        strip([0,h+52,z-38],[0,h+52,z+38],10,brass);
+      }
+    }
+    for(let z=-240;z<=299;z+=36)strip([-120,91,z],[120,91,z],1,'#351620',[0,0,1]);
+    // Triangular foresail and gilded figurehead.
+    out.push({p:[[0,764,250],[0,243,620],[0,306,371]].map(T),col:'#ca2737',two:true,lit:0.22});
+    strip([0,764,250],[0,243,620],4,brass);
+    for(const d of [-1,1]){
+      out.push({p:[[0,79,456],[0,205,542],[d*81,218,407],[d*44,134,435]].map(T),col:gold,two:true,lit:0.29});
+    }
+  }
+  // A brass prow over a midnight breastplate. The same riveted V joins the
+  // crew's armour and their giant, even at the wide end of the camera move.
+  function insignia(c, part) {
+    if (part.name !== 'chest') return;
+    const mid = mix(part.a,part.b,0.57);
+    pose(c,...mid,part.unit,atan2(part.b[0]-part.a[0],part.a[1]-part.b[1]));
+    path(c,'M-23 -16L0 -8L23 -16L15 9L0 19L-15 9Z',ink,gold,2);
+    skull(c,0,0,9,ivory);
+    c.restore();
+  }
+  const crew = TEAM.map(o=>rig.figure('ranger',{look:{suit:o.c,trim:gold,dark:ink,accent:ivory,visor:'#040c26',decorate:insignia}}));
+  const admiral = rig.figure('brute',{look:{suit:'#642959',dark:'#19142d',trim:'#e89462',horn:'#f8c494',eye:'#ff343a'}});
+  const titan = rig.figure('mecha',{build:1.12,look:{
+    suit:'#c82633',trim:gold,dark:'#172243',accent:'#ffda6d',visor:ink,eye:'#40edff',
+    decorate(c,p){
+      insignia(c,p);
+      if (p.name==='head'){
+        pose(c,...p.b,p.unit);
+        path(c,'M-29 -5L-13 -3L0 -15L13 -3L29 -5L20 6L-20 6Z',ink,gold,2);
+        skull(c,0,-4,6,ivory); c.restore();
+      }
+      if(!/^(fore|shin)/.test(p.name))return;
+      const i={foreL:0,foreR:1,shinL:3,shinR:4}[p.name];
+      if(i==null)return;
+      pose(c,...mix(p.a,p.b,0.5),p.unit,atan2(p.a[0]-p.b[0],p.b[1]-p.a[1]));
+      path(c,'M-11 -15H11L9 12L0 16L-9 12Z',fade(c,-10,0,11,0,navy,TEAM[i].g,TEAM[i].c),gold,1);
+      box(c,-8,-11,16,2,ivory); c.restore();
+    }
+  }});
+  function giant(c, x, y, s, a, t, slash){
+    const lock=rise(a,0.15,0.91),wind=rise(a,0.6,1),cut=rise(slash,0.12,0.56);
+    if(!lock)return;
+    const {poses,blend,flat}=rig;
+    const action=blend(blend(poses.kneel,poses.victory,wind),poses.punch,cut);
+    const size=s*(1.04+1.32*lock+0.28*cut);
+    const cx=x+112*cut;
+    c.save(); c.globalAlpha*=lock;
+    // Folding fins converge on the shoulders as the hull rolls upright.
+    for(const d of [-1,1]){
+      pose(c,cx+d*size*(28+140*(1-lock)),y-149*size,size,d*(0.33+0.42*cut));
+      c.scale(d,1);
+      path(c,'M0 22L8 -89L48 -75L38 -69L66 -54L22 28Z',ink,gold,2);
+      for(let i=0;i<3;i++)path(c,'M10 '+(-74+i*26)+'l29 14l-4 13l-25 -7Z',i===1?brass:ivory);
+      c.restore();
+    }
+    const body=titan.draw(c,flat(2180,y),{x:cx,y:0,z:0,scale:size,yaw:0.55-1.13*cut},action,t);
+    let tip;
+    for(const d of [-1,1]){
+      const hand=body?.joints[d<0?'handR':'handL'];
+      if(!hand)continue;
+      const angle=d>0?-1.38+1.78*cut:PI+1.17+0.94*cut;
+      const end=sabre(c,...xy(hand),angle,88*size,1,wind*0.85);
+      if(d>0)tip=end;
+      if(cut>0&&cut<1)ribbon(c,series(22,i=>polar(...xy(hand),angle-d*i*0.047,87*size)),18,ivory,sin(PI*cut));
+    }
+    c.restore();return tip;
+  }
+  function stage(c,X,Y,t){
+    full(c,X,Y,fade(c,0,-Y,0,Y,ink,'#242153','#9e3248','#23122a',ink));
+    const floorY=160;
+    for(let i=-12;i<=12;i++){
+      const h=noise(i+89)*211+55, x=i*117;
+      box(c,x,floorY-h,115,h,'#1b1530');
+      for(let j=0;j<18;j++)if(noise(j*43+i)>0.42)box(c,x+8+j%6*17,floorY-h+15+floor(j/6)*16,10,6,'#ec8750');
+      line(c,[[0,floorY],[x*3,Y]],'#eaa06d49',2);
+    }
+    for(let j=0;j<12;j++)box(c,-X,floorY+j*j*6,2*X,2,'#fbb27645');
+    motes(c,X,Y,t,98,brass,0.75,716);
+  }
+  function change(b,c,X,Y,t,lit){
+    const shifts=t>=47, end=t>=50;
+    const {poses,blend,flat}=rig;
+    stage(b,X,Y,t);
+    const boom=phase(t,52.15,53.1);
+    const target=[min(0.56*X,387),32];
+    if(end&&boom<0.49){
+      c.save();c.globalAlpha*=1-rise(boom,0,0.49);
+      admiral.draw(c,flat(1690,249),{x:target[0]+293*boom,y:0,z:0,scale:2.29,yaw:0.8-boom*3},blend(poses.roar,poses.kneel,boom),t);
+      c.restore();
+    }
+    for(const j of [0,4,1,3,2]){
+      const delta=j-2, team=TEAM[j];
+      const sweep=rise(t,45.61+j*0.18,46.14+j*0.18);
+      const lunge=rise(t,50.35+j*0.084,51.39+j*0.056);
+      const x=end?-min(X*0.41,333)+delta*min(X*0.167,135)+68*lunge:delta*min(0.365*X,255);
+      const y=289-44*abs(delta)+11*sin(3*t+j);
+      const h=(end?1.36:2.14)-0.18*abs(delta);
+      const step=phase(t-j*0.05,47,49.76)*4, i=floor(step);
+      const id=i===0?LEGEND[0]:LOG[(i*7+j*4)%LOG.length];
+      const flare=shifts&&!end?sin(frac(step)*PI):0;
+      const color=tint(team.c,keyCol(id)[0],0.79*flare);
+      if(!end){
+        const half=min(X*0.16,112);
+        const lightY=y-322*sweep;
+        poly(b,[[x-half,y],[x+half,y],[x+half*1.5,-Y],[x-half*1.5,-Y]],fade(b,0,-Y,0,y,rgba(color,0.04),rgba(color,0.89),ink));
+        glow(b,x,lightY,216,team.g,0.52);
+        if(flare>0)keySprite(b,x,-205,369,id,frac(step)*PI,flare,0.45);
+        if(sweep<0.5)pirate(c,x,y,h*0.64,j,{pose:'stand',face:delta<0?1:-1,t});
+        gleam(c,x,lightY,137,sin(PI*sweep),team.g);
+      }
+      if(sweep<0.5)continue;
+      lit[j]=1;
+      const wind=blend(poses.henshin,poses.ready,sweep);
+      const action=end?blend(poses.victory,poses.punch,lunge):blend(wind,[poses.point,poses.leap,poses.henshin,poses.ready,poses.victory][j],flare);
+      const actor=crew[j].draw(c,flat(1770,y),{x,y:0,z:0,scale:h,yaw:end?-0.75:0.22*delta+0.26*sin(4*t+j)},action,t,{look:{suit:color}});
+      const hand=actor?.joints.handL;
+      if(!hand)continue;
+      if(!end){
+        keySprite(c,...xy(hand),76,flare?id:'gokaiger',t*4+j,1,0.34);
+        continue;
+      }
+      const tip=sabre(c,...xy(hand),-1.76+1.52*lunge,125,1,lunge);
+      const u=phase(t,51.26+j*0.07,52.15);
+      if(u>0&&u<1){
+        const arc=q=>curve(tip,[0,-388+j*113],target,q);
+        ribbon(c,series(24,k=>arc(u*k/23)),23,team.g,0.83);
+        const p=arc(u);gleam(c,...p,59,0.93);
+        ribbon(c,series(25,k=>polar(p[0]-66,p[1],-1.19+k*0.1,91)),10,ivory,1);
+      }
+    }
+    if(boom>0)burst(c,...target,422,boom,2900,fire);
+    if(end)heading(c,0,-343,'FINAL WAVE',76,gate(t,50.22,50.62,52.48,53));
+  }
+  // One continuous move down the ship's gallery. Each of the 34 lights
+  // becomes its own key. The empty centre in the final array belongs to 35.
+  const names = ['Gorenger','JAKQ','Battle Fever J','Denziman','Sun Vulcan','Goggle-V',
+    'Dynaman','Bioman','Changeman','Flashman','Maskman','Liveman','Turboranger','Fiveman',
+    'Jetman','Zyuranger','Dairanger','Kakuranger','Ohranger','Carranger','Megaranger',
+    'Gingaman','GoGoFive','Timeranger','Gaoranger','Hurricaneger','Abaranger','Dekaranger',
+    'Magiranger','Boukenger','Gekiranger','Go-onger','Shinkenger','Goseiger'];
+  function gallery(c,X,Y,u){
+    const span=min(X*0.63,512), gather=rise(u,15.55,18.9), open=gate(u,0,0.75,20,21);
+    if(!open)return;
+    // Draw above the SVG so no deck geometry bisects the key art.
+    c.save();c.globalAlpha*=open;
+    full(c,X,Y,fade(c,0,-Y,0,Y,'#010617','#1c3867','#13112c','#04051c'));
+    const P=aim([0,0,0],[0,0,1]);
+    starfield(c,P,1,0.038*u,u);nebula(c,P,0.57);
+    wheel(c,0,0,407+29*sin(u*0.63),u*0.105,0.19+0.35*gather);
+    const scroll=(u-1.6)*2.32;
+    for(let j=0;j<13;j++){
+      const v=frac(j/13+u*0.14),r=60+v*v*hypot(X,Y);
+      ring(c,0,0,r,rgba('#91d4ff',0.18*sin(PI*v)*(1-gather)),1+v*3);
+    }
+    for(const d of [-1,1]){
+      const pts=series(100,i=>{
+        const a=i*0.088-u*0.87;
+        return [d*(span+53*sin(a)),(i/99-0.5)*2.3*Y];
+      });
+      ribbon(c,pts,6,brass,0.56*(1-gather));
+    }
+    const order=series(34,i=>i).sort((a,b)=>abs(b-scroll)-abs(a-scroll));
+    for(const i of order){
+      const dist=i-scroll, h=1/(1+0.28*dist*dist),id=LEGEND[i];
+      const angle=tau*i/34-PI/2+0.47*(1-gather)+0.11*(u-19);
+      const dest=[cos(angle)*min(X*0.83,604),sin(angle)*min(Y*0.81,595)];
+      const q=rise(u,15.36+0.038*i,18.12+0.028*i);
+      const v=gate(dist,-4.5,-3.4,3.4,4.5);
+      if(v+q<=0)continue;
+      const from=[span*0.83*Math.tanh(dist*0.79),184*sin(0.99*dist)*min(1,abs(dist)*0.78)];
+      const p=mix(from,dest,q);
+      p[1]+=sin(q*PI)*209*cos(i);
+      const size=lerp(112+h*366,113,q);
+      if(q<0.01&&v<0.03)continue;
+      const alpha=lerp(v*(0.32+0.68*h),1,q);
+      keySprite(c,...p,size,id,0.58*Math.tanh(dist)*(1-q)+tau*q,alpha,0.41);
+      if(h>0.88&&q===0)gleam(c,p[0]+size*0.13,p[1]-size*0.37,48,(h-0.88)*6);
+    }
+    const id=clamp(Math.round(scroll),0,33);
+    const cap=gate(u,0.64,1.31,15.95,16.6);
+    heading(c,0,331,names[id].toUpperCase(),51,cap);
+    if(cap>0){
+      c.save(); c.globalAlpha*=cap;
+      label(c,0,-325,'LEGEND   '+String(id+1).padStart(2,'0')+'   /   34',29,ivory); c.restore();
+    }
+    const crown=rise(u,17.2,18.76);
+    if(crown){
+      keySprite(c,0,-38,439*crown,'gokaiger',tau*(1-crown),crown,0.86);
+      heading(c,0,204,'35',121,crown);
+      gleam(c,47,-226,83,crown*(0.54+0.42*cos(6*u)));
+    }
+    motes(c,X,Y,u,90,gold,0.55,7001);
+    c.restore();
+  }
+  const {soft}=root.SentaiKeyTurnKit.canvas;
+  // The rear guard runs past the lens before lifting off to join the other
+  // companies. Each light has a path from a specific place in the formation.
+  function rearGuard(c,X,Y,t){
+    if(t>=7.78)return;
+    const launch=rise(t,5.4,7.68);
+    const near=rise(t,1.37,4.98);
+    c.save(); c.globalAlpha*=gate(t,1.45,2.41,6.54,7.62);
+    for(let row=0;row<3;row++){
+      for(let i=-8;i<=8;i++){
+        const scale=(0.48+row*0.44)*(1.1-0.48*near);
+        const x=i*123*scale+sin(2*i+row)*43;
+        if(abs(x)>X+115)continue;
+        const u=rise(t,5.2+row*0.39+abs(i)*0.05,7.2+row*0.15);
+        const beat=9*t+3*i+row;
+        const y=lerp(115+row*182,87+row*46,near)-u*u*780;
+        const team=TEAM[(i+10+row*3)%5];
+        const p=[x*(1-u*0.53),y];
+        soft.pool(c,x,y,83*scale,20*scale,team.g,0.44*(1-u));
+        pose(c,...p,scale);
+        for(const d of [-1,1]){
+          const stride=sin(beat)*d*23*(1-launch);
+          line(c,[[d*13,-78],[d*22+stride,-41],[d*24-stride,-6-13*max(0,d*cos(beat))]],ink,22);
+          line(c,[[d*28,-116],[d*43-stride,-85-launch*67],[d*49,-72+stride-launch*116]],team.c,17);
+        }
+        path(c,'M-34 -126L0 -139L34 -126L19 -67H-19Z',fade(c,0,-137,0,-69,team.g,team.c,ink));
+        path(c,'M-31 -124L0 -100L31 -124L0 -112Z',ivory);
+        disc(c,0,-151,22,team.c);ring(c,0,-151,22,team.g,3);
+        box(c,-21,-82,42,7,gold);
+        if(u>0){
+          ribbon(c,[[0,-105],[0,25],[0,120+410*u]],23,team.g,u);
+          glow(c,0,-105,160,team.g,u);
+        }
+        c.restore();
+      }
+    }
+    c.restore();
+  }
+  // Move inside the rail at the start of the installation. The back plane
+  // opens onto the sunset and the gold strips move on the same clock as the SVG.
+  function dais(b,X,Y,t,k){
+    if(k<=0)return;
+    b.save(); b.globalAlpha*=k;
+    full(b,X,Y,fade(b,0,-Y,0,Y,'#0c1336','#5c2e57','#f88d53','#fdd091','#563034','#171123'));
+    glow(b,0,-129,616,brass,0.52);
+    wheel(b,0,0,407,0.14*t,0.64);
+    for(const d of [-1,1]){
+      b.save();b.scale(d,1);
+      for(let i=0;i<7;i++){
+        const x=432+i*126;
+        line(b,[[x,355],[x+53,-Y]],'#1c162a',46);
+        line(b,[[x-12,355],[x+41,-Y]],brass,5);
+        line(b,[[x,119],[x+118,-173]],ink,5);
+      }
+      for(let j=0;j<4;j++)box(b,0,289+j*49,X,44,fade(b,0,289+j*49,0,333+j*49,'#622737','#29111a'));
+      b.restore();
+    }
+    box(b,-X,270,2*X,21,metal(b,270,21));
+    soft.shafts(b,0,-Y,{spread:1.6,length:2.5*Y,width:246,col:ivory,a:0.29,t});
+    motes(b,X,Y,t,112,ivory,0.7);
+    b.restore();
+  }
+  function salute(c,X,Y,t){
+    if(t<23||t>33)return;
+    for(const i of [0,4,1,3,2]){
+      const delay=[0,1.34,3,2,0.59][i];
+      const u=t-23.68-delay;
+      if(u<=0||u>=4.36)continue;
+      const x=(i-2)*min(X*0.354,263),y=-min(Y*0.65,483)+98*abs(i-2);
+      const m=rise(u,0,1.48),color=TEAM[i].g;
+      const pos=v=>curve([0,151],[x,61],[x,y],v);
+      ribbon(c,series(24,j=>pos(max(0,m-0.023*(23-j)))),5,color,1-rise(u,1.36,1.96));
+      gleam(c,...pos(m),31,1-rise(u,1.28,1.87),color);
+      const q=phase(u,1.38,4.36);
+      if(q<=0)continue;
+      const radius=(i===2?298:196)*(1-(1-q)**4);
+      for(let j=0;j<54;j++){
+        const a=j*tau/54, r=radius*(0.53+noise(j+i*67)*0.58);
+        const p=polar(x,y+q*q*205,a,r);
+        line(c,[polar(x,y+q*q*177,a,r*(0.81+q*0.17)),p],rgba(color,0.84*(1-q)),5-4*q);
+        disc(c,...p,3.7*(1-q),ivory);
+      }
+      glow(c,x,y,198,color,0.62*(1-q)**3);
+    }
+  }
+  function coffer(c,x,y,s,open,t){
+    pose(c,x,y,s);
+    box(c,-163,-119,326,138,fade(c,0,-119,0,19,'#bd6237','#692733','#271323'));
+    for(let i=0;i<4;i++)box(c,-162,-93+i*29,324,3,'#3d1522');
+    for(const d of [-1,1]){
+      box(c,d*128-15,-119,30,137,metal(c,-119,137));
+      for(let i=0;i<4;i++)disc(c,d*128,-97+i*31,4,ink);
+    }
+    box(c,-172,-123,344,17,metal(c,-123,17));
+    box(c,-172,6,344,17,metal(c,6,17));
+    pose(c,0,-123,1);
+    c.scale(1,1-open*0.76);
+    path(c,'M-172 0V-40Q-172 -94 -112 -94H112Q172 -94 172 -40V0Z',fade(c,0,-94,0,0,'#462536','#b85b34','#592033'),brass,8);
+    for(const d of [-1,1])box(c,d*128-15,-94,30,94,metal(c,-94,94));
+    c.restore();
+    if(open>0){
+      box(c,-155,-121,310,15,ivory);
+      soft.shafts(c,0,-109,{angle:-PI/2,spread:1.94,length:567,width:122,a:0.64*open,t,col:'#ffcc66'});
+    }
+    ring(c,0,-69,43,brass,10);disc(c,0,-69,39,ink);
+    skull(c,0,-69,32,ivory);
+    c.restore();
+  }
+  function chart(c,W,H){
+    c.save();
+    c.strokeStyle='#783a2059'; c.lineWidth=2;
+    for(const d of [0.043,0.056])c.strokeRect(d*W,d*H,W*(1-2*d),H*(1-2*d));
+    for(let i=0;i<13;i++){
+      box(c,W*i/12,0,1,H,'#763a201f');
+      box(c,0,H*i/12,W,1,'#763a201f');
+    }
+    for(let i=0;i<215;i++){
+      const x=W*noise(i+21),y=H*noise(i+873);
+      disc(c,x,y,0.4+noise(i)*2,'#7c38122d');
+      if(i%6===0)line(c,[[x-16,y],[x-8,y-5],[x,y],[x+8,y-5],[x+16,y]],'#80412269',2);
+    }
+    c.restore();
+  }
+
+  // Three original medals stand for the seasons before the first logged key.
+  function heirloom(c,id,h,base,acc){
+    pose(c,0,-0.28*h,h/245);
+    const n=id==='first'?5:id==='second'?4:8;
+    const rim=series(n*2,k=>polar(0,0,k*PI/n-PI/2,k%2?39:52));
+    box(c,-10,38,20,149,fade(c,-10,0,10,0,goldD,ivory,brass,goldD));
+    for(let j=0;j<5;j++)box(c,8,96+17*j,j%2?9:15,9,brass);
+    poly(c,rim,metal(c,-52,104),ink,2.5);
+    c.scale(0.84,0.84);poly(c,rim,fade(c,-25,-42,25,42,light(base,0.5),base,deep(base,0.48)),ink,3);
+    ring(c,0,0,29,ivory,2);
+    if(n===5)for(let j=0;j<5;j++)disc(c,...polar(0,0,j*tau/5-PI/2,16),7,TEAM[j].g);
+    if(n===4)path(c,'M0 -21L14 0L0 21L-14 0Z',acc,ivory,2);
+    if(n===8){
+      ring(c,0,0,21,acc,3);
+      for(let j=-1;j<=1;j++)line(c,[[-17,j*9],[17,j*9]],acc,2);
+      c.beginPath(); c.ellipse(0,0,10,21,0,0,tau); c.strokeStyle=acc;c.lineWidth=2;c.stroke();
+    }
+    c.restore();
+  }
+  function wake(c,P,o,t,opacity){
+    const T=xform(o);
+    c.save(); c.globalAlpha*=opacity;
+    for(let j=0;j<5;j++){
+      const at=u=>P.proj(T([(j-2)*(31+49*u)+u*79*sin(7*u+t*2+j),93+u*134*sin(t*1.57+j+8*u),-462-1890*u]));
+      const pts=series(52,i=>at(i/51)).filter(p=>p&&p[2]>123).map(xy);
+      if(pts.length<2)continue;
+      ribbon(c,pts,15,TEAM[j].g,0.38);
+      ribbon(c,pts,3,ivory,0.62);
+      for(let k=0;k<10;k++){
+        const u=frac(noise(j*10+k)+t*0.58),p=at(u);
+        if(p&&p[2]>123)gleam(c,...xy(p),7+9*noise(k),1-u);
+      }
+    }
+    c.restore();
+  }
+  // Project fittings on the visible side only. This avoids the shallow
+  // intersections that can hide the gun ports under a painted hull panel.
+  function ports(c,P,o){
+    const T=xform(o);
+    for(const d of [-1,1]){
+      const facing=dot3(unit(sub(T([d,0,0]),o.c)),unit(sub(P.pos,o.c)));
+      if(facing<0.41)continue;
+      c.save();c.globalAlpha*=rise(facing,0.41,0.7);
+      for(let j=0;j<7;j++){
+        const z=-300+j*90;
+        const p=P.proj(T([hw(z)*d*1.04,rail(z)*0.27,z]));
+        if(!p||p[2]<360)continue;
+        const k=P.f*(o.s||1)/p[2];
+        pose(c,...xy(p),k);c.scale(facing,1);
+        box(c,-23,-18,46,36,metal(c,-18,36));
+        box(c,-18,-14,36,28,ink);
+        ring(c,0,0,10,'#98583a',4);
+        const fireU=typeof o.ports==='function'?o.ports(j,d):o.ports;
+        if(fireU)glow(c,0,0,66,'#ffac33',fireU);
+        for(let m=0;m<3;m++)box(c,-14+12*m,-62,8,14,'#ffcf72');
+        c.restore();
+      }
+      c.restore();
+    }
+  }
+  // The chest fills the lower third during its opening. Its screen position
+  // then becomes the origin of the two physical SVG pieces.
+  function prize(c,X,Y,t,open,a){
+    if(!a)return;
+    c.save();c.globalAlpha*=a;
+    full(c,X,Y,fade(c,0,-Y,0,Y,ink,'#ac405f','#ffb35d','#542239',ink));
+    glow(c,0,-157,566,gold,0.74);
+    wheel(c,0,-90,377,t*0.089,0.39);
+    box(c,-X,38,2*X,Y,fade(c,0,38,0,Y,'#9e4428','#271126',ink));
+    for(let i=-13;i<=13;i++)line(c,[[i*51,38],[i*238,Y]],ink,5);
+    for(const d of [-1,1]){
+      line(c,[[d*451,-Y],[d*258,32]],ink,17);
+      for(let j=0;j<13;j++)box(c,d*(425+j*69),-64,18,114,ink);
+    }
+    box(c,-X,-74,2*X,22,metal(c,-74,22));
+    for(const j of [0,4,1,3,2]){
+      const x=(j-2)*min(X*0.36,211),h=rise(t,11.3+0.18*j,13+0.17*j);
+      const pos=rig.blend(rig.poses.kneel,j===2?rig.poses.victory:rig.poses.ready,h);
+      crew[j].draw(c,rig.flat(1960,139-27*abs(j-2)),{x,y:0,z:0,yaw:(j-2)*0.21,scale:j===2?2.01:1.69},pos,t);
+    }
+    coffer(c,0,324,1.46,open,t);
+    motes(c,X,Y,t,143,brass,0.73);
+    c.restore();
+  }
+
+  function inn(c,X,Y,t){
+    // Timber arches, bottle glass and a chalk menu behind the crew.
+    for(let x=-X;x<X;x+=89){
+      box(c,x,-Y,3,Y*1.12,'#562d243f');
+      for(let j=0;j<4;j++)box(c,x+13+j*14,-Y,2,Y*noise(j+x),'#ffebbc44');
+    }
+    for(let j=0;j<4;j++){
+      const x=-X+2*X*j/3;
+      box(c,x-21,-Y,42,Y*1.21,fade(c,x-21,0,x+21,0,'#371529','#976034','#341824'));
+      for(let y=-Y;y<Y*0.13;y+=120)disc(c,x,y+29,5,gold);
+    }
+    for(let j=0;j<3;j++){
+      const y=-98-j*128;
+      box(c,-X,y,X*0.64,19,'#572629');
+      box(c,-X,y,X*0.64,4,brass);
+      for(let i=0;i<floor(X/67);i++){
+        const x=-X+28+i*42, h=37+30*noise(j*20+i);
+        const color=['#184846','#902834','#205070'][i%3];
+        box(c,x-4,y-h-21,8,24,color);
+        box(c,x-12,y-h,24,h,fade(c,x-12,0,x+12,0,ink,color,ivory,color,ink));
+        box(c,x-11,y-h+16,22,18,ivory);
+      }
+    }
+    pose(c,-112,-211,1,-0.05);
+    box(c,-103,-140,206,280,'#633220');box(c,-94,-131,188,262,'#112e33');
+    heading(c,0,-87,'MENU',32);
+    for(let i=0;i<6;i++){
+      box(c,-66,-48+i*25,55+noise(i)*35,3,'#ffebc997');
+      box(c,42,-48+i*25,22,3,ivory);
+    }
+    c.restore();
+    for(let i=0;i<8;i++)box(c,-X,Y*0.12+28+i*71,2*X,4,'#32142264');
+    motes(c,X,Y,t,54,gold,0.33);
+  }
+  function hold(c,P,z){
+    for(let j=0;j<=8;j++){
+      const a=z+j*50;
+      face(c,P,[[-360,0,a],[360,0,a],[360,3,a],[-360,3,a]],'#221125');
+      for(const d of [-1,1]){
+        face(c,P,[[d*355,j*50,z],[d*355,j*50,z+400],[d*355,j*50+4,z+400],[d*355,j*50+4,z]],'#2c171d');
+      }
+    }
+    for(const d of [-1,1]){
+      face(c,P,[[d*358,0,z],[d*308,0,z],[d*308,418,z],[d*358,418,z]],'#261421','#bf743c',2);
+      face(c,P,[[d*306,260,z],[d*306,323,z],[d*172,415,z],[d*116,415,z]],'#783b28',brass,2);
+      const p=P.proj([d*276,289,z]);
+      if(!p||p[2]<109)continue;
+      pose(c,...xy(p),P.f/p[2]);
+      line(c,[[0,-153],[0,-30]],ink,5);
+      glow(c,0,0,167,'#ff8d2f',0.74);
+      path(c,'M-19 -18L0 -41L19 -18L14 23L0 32L-14 23Z',ink,brass,4);
+      box(c,-10,-14,20,32,ivory); c.restore();
+    }
   }
 
   // A town at noon: low blocks with warm walls and tiled roofs, for the Galleon to cross over and the street fights.
@@ -815,11 +1305,11 @@
       if (!inView(P, v, bx.r, X, Y, far)) continue;
       const d = hypot(v[0], v[1], v[2]);
       const pal = WALLS[i % WALLS.length].map(col => tint(col, '#ffb070', warm));
-      items.push({ d, draw: () => solid(c, P, bx, { pal, lit: 0, t: 0 }, d) });
+      items.push({ d, draw: () => solid(c, P, bx, { pal:[pal[0],deep(pal[1],0.29),tint(pal[2],navy,0.44)], lit: 0.96, lamp: ink, t: 0 }, d) });
     }
   }
 
-  // ======================================= ACT 1: The Legend War to the key (56 s) =======================================
+  // ======================================= ACT 1: The Legend War to the key (74 s, 56 s score) =======================================
   // The Legend War on a rocky plain under a burning sky; the keys scatter and drift while the stars wheel (one goes off
   // alone, unlit); the Galleon sails in among them; Navi points at Earth and the map unrolls; the blockade and the
   // broadside; the giant's crescent; down through the sky over the town; lunch, the flagship at the window, the soldiers
@@ -841,7 +1331,9 @@
     const debris = Array.from({ length: 40 }, (_, i) => [noise(i + 1600), noise(i + 1601), noise(i + 1602), noise(i + 1603)]);
     const cuts = [11, 16.5, 22, 26.5, 31.5, 34.5, 35.7, 37.5, 41.6, 42.8, 44, 45.6, 47, 50, 53];
 
-    await shoot(56000, safe('Act 1', (b, c, t) => {
+    await shoot(74000, safe('Act 1', (b, c, clock) => {
+      const t=score(clock,[[11,11],[16.5,16.5],[24,22],[28.5,26.5],[34,31.5],[41,34.5],[44,37.5],
+        [51,44],[54,45.6],[56,47],[64,50],[70,53],[74,56]]);
       const enter = rise(t, 0, 2.4), kzNow = lerp(rect.width / 240 / k, kz, enter), kp = mix(start, kHome, enter);
       const shake = gate(t, 7.2, 7.3, 9.2, 10.2) * 8 + gate(t, 40.2, 40.3, 40.6, 41.4) * 10 + gate(t, 52.2, 52.3, 52.7, 53.3) * 9;
       for (const ctx of [b, c]) ctx.translate(sin(t * 53) * shake, cos(t * 47) * shake);
@@ -910,8 +1402,8 @@
         // dust kicked up by the charge
         motes(b, X, Y, t, 120, '#ff9a6a', 0.35 * gate(t, 1, 2, 7, 8), 1800, 3);
         b.restore();
-        const flash = gate(t, 8.9, 9.7, 9.9, 10.9);
-        if (flash > 0) full(c, X, Y, rgba('#ffe8d0', flash * 0.7));
+        rearGuard(c,X,Y,t);
+        soft.wash(c,X,Y,'#e38e71',gate(t,8.9,9.7,9.9,10.9)*0.22);
         // the 34 lights hang as keys and scatter outward
         const sc = phase(t, 9.8, 11.2);
         if (sc > 0) {
@@ -951,16 +1443,17 @@
       // snapping; keys still adrift are drawn in through its stern windows; a wake of stardust.
       else if (t < 22) {
         const u = phase(t, 16.5, 22), cu = ease(u);
-        const at = [lerp(-1600, 900, cu), lerp(-300, 60, cu), lerp(9000, 700, cu)];
-        const P = aim([0, 260 - 80 * u, -700], [at[0] * 0.8, at[1] + 220, at[2]], -0.05 + 0.08 * u, { f: f0 });
-        const o = { c: at, s: 1.7, yaw: PI + 0.5 - 0.35 * cu, roll: 0.05 * sin(t * 1.2), pitch: 0.03 * sin(t), sail: 0.8, lit: 0.45 * rise(t, 17, 19), ports: 0.15, flagT: t };
+        const at = [lerp(-1600, 900, cu), lerp(-300, 60, cu), lerp(5900, 1300, cu)];
+        const P = aim([0, 260 - 80 * u, -700], [at[0] * 0.8, at[1] + 603, at[2]], -0.05 + 0.08 * u, { f: f0 });
+        const o = { c: at, s: 1.7, yaw: PI + 0.44 - 1.95 * cu, roll: 0.05 * sin(t * 1.2), pitch: 0.03 * sin(t), sail: 0.8, lit: 0.45 * rise(t, 17, 19), ports: 0.15, flagT: t };
         b.fillStyle = fade(b, 0, -Y, 0, Y, '#03040e', '#08102a', '#120a22'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
         b.save(); b.rotate(P.roll);
         nebula(b, P, 1); starfield(b, P, 1, 0, t);
+        wake(b,P,o,t,rise(t,16.6,18.4));
         // the wake: stardust left along the path behind the stern
         b.save(); b.globalCompositeOperation = 'lighter';
         for (let i = 0; i < 120; i++) {
-          const back = noise(i + 2100) * 1.6, uu = max(0, cu - back * 0.25), wp = [lerp(-1600, 900, uu) + (noise(i + 2101) - 0.5) * 240, lerp(-300, 60, uu) + 100 + (noise(i + 2102) - 0.5) * 240, lerp(9000, 700, uu) + 600 * 1.7];
+          const back = noise(i + 2100) * 1.6, uu = max(0, cu - back * 0.25), wp = [lerp(-1600, 900, uu) + (noise(i + 2101) - 0.5) * 240, lerp(-300, 60, uu) + 100 + (noise(i + 2102) - 0.5) * 240, lerp(5900, 1300, uu) + 600 * 1.7];
           const q = P.proj(wp); if (!q) continue;
           const sz = P.f * (8 + 14 * noise(i + 2103)) / q[2];
           disc(b, q[0], q[1], max(0.7, sz), rgba(i % 4 ? '#ffe8a0' : '#a8d8ff', 0.7 * (1 - back / 1.6)));
@@ -989,11 +1482,11 @@
       else if (t < 26.5) {
         const u = phase(t, 22, 26.5);
         const o = { c: [0, 0, 0], s: 1, yaw: 0, roll: 0.03 * sin(t * 0.9), pitch: 0.012 * sin(t * 1.3), sail: 0.85, lit: 0.3, ports: 0.1, flagT: t };
-        const P = aim([90, 300, 330 + 40 * u], [0, 250, 3000], 0, { f: f0 * 0.9 });
+        const P = aim([53, 337, 589 + 22 * u], [0, 298, 3000], 0, { f: f0 * 0.9 });
         b.fillStyle = fade(b, 0, -Y, 0, Y, '#03040e', '#0a1430', '#121a3a'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
         nebula(b, P, 0.7); starfield(b, P, 1, 0, t);
         const ep = farPoint(P, 0.02, 0.02);
-        if (ep) planet(b, ep[0], ep[1], lerp(60, 110, u) * (wide ? 1.2 : 1), t, 1);
+        if (ep) planet(b, ep[0], ep[1], lerp(102, 149, u) * (wide ? 1.2 : 1), t, 1);
         drawFaces(b, P, galleonFaces(o), { L: unit([0.5, 0.6, -0.4]), k: 0.9 });
         galleonMarks(b, P, o);
         // Navi: flies in, hovers, spins, points at the planet
@@ -1004,7 +1497,7 @@
         if (pt > 0 && ep) { c.save(); c.globalCompositeOperation = 'lighter'; c.setLineDash([12, 14]); line(c, [[np[0] - 70, np[1] - 30], [ep[0], ep[1]]], rgba(gold, 0.6 * pt), 3); c.setLineDash([]); glow(c, ep[0], ep[1], 160, gold, 0.6 * pt); c.restore(); }
         // the map
         const W = min(X * 1.5, 980), H = W * 0.58;
-        treasureMap(c, -X * 0.12, Y * 0.42, W, H, { open: rise(t, 24.2, 25.2), route: phase(t, 25.0, 26.3), t, a: rise(t, 24.1, 24.4), ang: -0.04 });
+        treasureMap(c, -X * 0.08, min(233,Y * 0.35), W, H, { open: rise(t, 24.2, 25.2), route: phase(t, 25.0, 26.3), t, a: rise(t, 24.1, 24.4), ang: -0.04 });
       }
 
       // 5. The blockade (26.5 to 31.5 s): Zangyack's advance fleet across the way to Earth, their bolts flashing past;
@@ -1069,7 +1562,7 @@
           if (q && bu > 0 && bu < 1) burst(c, q[0], q[1], 110, bu, i * 19);
         }
         // the ship becoming the giant: a light, then its parts flying in and locking
-        const asm = phase(t, 31.95, 33.0), gx = -X * (wide ? 0.34 : 0.22), gy = Y * 0.46, gs = Y / (wide ? 620 : 700);
+        const asm = phase(t, 31.95, 33.0), gx = -min(X*0.33,240), gy = 277, gs = 0.96;
         if (t < 32.4) {
           const o = { c: [-700, -100, 1200], s: 1, yaw: 0.6, pitch: -0.4 * rise(t, 31.6, 32.3), sail: 0.9, lit: 0.3, flagT: t };
           c.save(); c.globalAlpha *= 1 - rise(t, 32.0, 32.4); drawFaces(c, P2, galleonFaces(o), { L: unit([0.2, -0.5, 0.8]), k: 0.6, rim: '#bfefff' }); c.restore();
@@ -1108,15 +1601,19 @@
           c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, Y * 0.1, Y * 0.9, '#ff6a2a', 0.5 * (1 - u)); c.restore();
         } else {
           const u = phase(t, 35.7, 37.5);
-          const P = aim([0, 420, -900], [0, 560, 2200], 0.02, { f: f0 * 0.85 });
+          const P = aim([90, 105, -400+330*u], [0, 709, 2200], 0.02, { f: f0 * 0.85 });
           skyBack(b, X, Y, P, SKIES.noon, { sun: [0.4, 0.9], sunC: '#fff4d8' });
           const items = [];
           face(b, P, [[-8000, 0, -2000], [8000, 0, -2000], [8000, 0, 12000], [-8000, 0, 12000]], q => vfade(b, q, '#b8b0a0', '#8a8478', '#5a564e'));
+          for(let i=0;i<31;i++){
+            const z=i*210;
+            face(b,P,[[82,1,z],[98,1,z],[98,1,z+93],[82,1,z+93]],ivory);
+          }
           townItems(items, b, P, X, Y, 6000);
           const sh = [lerp(-1900, 1700, u), 0, 2300];
           items.push({ d: 1e5 - 1, draw: () => { face(b, P, [[sh[0] - 300, 1, sh[2] - 700], [sh[0] + 300, 1, sh[2] - 700], [sh[0] + 200, 1, sh[2] + 700], [sh[0] - 200, 1, sh[2] + 700]], rgba('#000000', 0.25)); } });
           paint(items);
-          const o = { c: [lerp(-2200, 1400, u), 820, 2600], s: 1.5, yaw: PI / 2 + 0.25, roll: 0.04 * sin(t), sail: 0.9, flagT: t, ports: 0.1 };
+          const o = { c: [lerp(-2200, 1400, u), 530, 1820], s: 1.72, yaw: PI / 2 + 0.25, roll: 0.04 * sin(t), sail: 0.9, flagT: t, ports: 0.1 };
           drawFaces(c, P, galleonFaces(o), { L: unit([-0.4, 0.6, -0.6]), k: 1.05, rim: '#fff4d8' });
           galleonMarks(c, P, o);
           motes(c, X, Y, t, 60, white, 0.2, 2500);
@@ -1134,7 +1631,8 @@
           // the room: a warm wall, wood below, a big window at the right
           b.fillStyle = fade(b, 0, -Y, 0, Y * 0.3, '#f4dcb0', '#e0b884', '#a87a4a'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
           b.fillStyle = fade(b, 0, Y * 0.1, 0, Y, '#8a5a32', '#6a4024', '#3a2010'); b.fillRect(-X * 1.8, Y * 0.12, X * 3.6, Y * 2);
-          const wx = X * 0.15, wy = -Y * 0.78, ww = min(X * 0.75, 700), wh = Y * 0.75;
+          inn(b,X,Y,t);
+          const wx = X * 0.15, wy = -min(469,Y * 0.78), ww = min(X * 0.75, 700), wh = min(483,Y * 0.75);
           b.save(); b.beginPath(); b.rect(wx, wy, ww, wh); b.clip();
           b.fillStyle = fade(b, 0, wy, 0, wy + wh, '#3a80d0', '#8ac0ec', '#e8f4ff'); b.fillRect(wx, wy, ww, wh);
           for (let q = 0; q < 10; q++) { const rx = wx + q * ww / 9, rh = wh * (0.18 + 0.2 * noise(q + 2600)); poly(b, [[rx - 30, wy + wh], [rx - 30, wy + wh - rh], [rx + 20, wy + wh - rh - 30], [rx + 70, wy + wh - rh], [rx + 70, wy + wh]], fade(b, 0, wy + wh - rh - 30, 0, wy + wh, '#c86a4a', '#a84a32', '#6a2a1a')); }
@@ -1158,13 +1656,15 @@
             if (du < 1) { debris.forEach(([d0, d1, d2, d3], q) => { const an = -0.6 + d0 * 1.2, dd = du * (300 + 900 * d1), p = [hx + cos(an) * dd, hy + sin(an) * dd + du * du * 700 * d2]; c.save(); c.translate(...p); c.rotate(du * 8 * (d3 - 0.5)); poly(c, [[-14 - 20 * d2, -10], [16, -14 - 10 * d1], [12 + 10 * d3, 12], [-10, 14]], fade(c, -20, -14, 20, 14, '#e8d0b0', '#a88a6a', '#5a4434')); c.restore(); }); puffs(c, hx + 120, hy + Y * 0.3, Y * 0.5, du, 2750, '#d8c8b0'); }
           }
           // the table and the five
-          const tableY = Y * 0.42, stand = rise(t, 42.9, 43.5);
-          const fs = wide ? 0.86 : 0.74, spread = min(X * 0.3, 260);
+          const tableY = min(Y*0.44,257), stand = rise(t, 42.9, 43.5);
+          const fs = wide ? 1.48 : 1.01, spread = min(X * 0.39, 265);
           for (let j = 0; j < 5; j++) {
-            const px = (j - 2) * spread * 0.8 + (j === 2 ? 0 : 0), py = tableY - 10 + (j % 2 ? -18 : 0);
-            pirate(c, px, py + 40 * stand, fs * (j === 2 ? 1.05 : 1), j, { pose: 'sit', stand, t: t + j, face: j < 2 ? 1 : j > 2 ? -1 : 1, flare: stand * gate(t, 43.2, 43.4, 44, 44.5) });
+            const px = (j - 2) * spread * 0.8 + (j === 2 ? 0 : 0), py = tableY + 104 + (j % 2 ? -18 : 0);
+            pirate(c, px, py - 61 * stand, fs * (j === 2 ? 1.05 : 1), j, { pose: 'sit', stand, t: t + j, face: j < 2 ? 1 : j > 2 ? -1 : 1, flare: stand * gate(t, 43.2, 43.4, 44, 44.5) });
           }
           poly(c, [[-X * 1.1, tableY], [X * 1.1, tableY], [X * 1.2, tableY + 70], [-X * 1.2, tableY + 70]], fade(c, 0, tableY, 0, tableY + 70, '#e8d8c0', '#c8b498', '#8a7458'));
+          box(c,-X,tableY+69,X*2,Y,fade(c,0,tableY+69,0,Y,'#683626','#301c25',ink));
+          box(c,-X,tableY+69,X*2,7,brass);
           for (let j = 0; j < 5; j++) {
             const px = (j - 2) * spread * 0.8, py = tableY + 10;
             c.fillStyle = fade(c, px - 50, py - 10, px + 50, py + 10, white, '#e8e8ea', '#b8b8c0'); c.beginPath(); c.ellipse(px, py, 56, 14, 0, 0, tau); c.fill();
@@ -1176,7 +1676,7 @@
           if (dark > 0) full(c, X, Y, rgba('#3a0a10', 0.12 * dark));
           b.restore(); c.restore();
           const call = gate(t, 43.3, 43.5, 44, 44.2);
-          if (call > 0) { c.save(); c.globalAlpha *= call; label(c, 0, -Y * 0.55, "LET'S MAKE IT SHOWY!", wide ? 54 : 40, white); c.restore(); }
+          if (call > 0) { c.save(); c.globalAlpha *= call; heading(c,0,-322,"LET'S MAKE IT SHOWY!",wide?64:43); c.restore(); }
         } else {
           // outside: two women and three children shrinking back against a wall; soldiers coming in from the left
           const u = phase(t, 41.6, 42.8);
@@ -1184,8 +1684,8 @@
           b.fillStyle = fade(b, 0, -Y * 0.6, 0, Y * 0.3, '#e8d0b0', '#c8a888', '#8a6a52'); b.fillRect(-X * 1.8, -Y * 0.6, X * 3.6, Y * 0.95);
           for (let q = 0; q < 8; q++) { const wx = -X + q * X * 0.3; b.fillStyle = fade(b, wx, -Y * 0.45, wx + 90, -Y * 0.1, '#5a7a9a', '#2a3a4a', '#1a2028'); b.fillRect(wx, -Y * 0.45, 90, 120); }
           b.fillStyle = fade(b, 0, Y * 0.35, 0, Y, '#8a8478', '#6a6458', '#3a362e'); b.fillRect(-X * 1.8, Y * 0.35, X * 3.6, Y * 1.5);
-          puffs(c, -X * 0.2, Y * 0.5, Y * 0.6, 0.3 + 0.5 * u, 2800, '#c8b8a0');
-          const ps = wide ? 0.9 : 0.75;
+          puffs(c, -X * 0.2, Y * 0.5, 199, 0.3 + 0.5 * u, 2800, '#c8b8a0');
+          const ps = wide ? 1.24 : 0.92;
           [['woman', '#6a8ac8', X * 0.36], ['child', '#e8a040', X * 0.5], ['woman', '#c86a8a', X * 0.64], ['child', '#5ab87a', X * 0.44], ['child', '#d85a5a', X * 0.58]].forEach(([kd, col, px], q) => person(c, px, Y * 0.62 + (kd === 'child' ? 20 : 0) + q * 6, ps, kd, col, { face: -1, cower: 0.6 + 0.3 * sin(t * 8 + q) * 0.2 }));
           for (let q = 0; q < 4; q++) soldier(c, lerp(-X * 1.1, -X * 0.1 + q * 80, rise(t, 41.6 + q * 0.1, 42.8)), Y * 0.6 + q * 10, ps, t, { seed: q });
         }
@@ -1201,66 +1701,11 @@
           mobirate(c, 0, Y * 0.1, wide ? 1.2 : 1.05, kin, kt, t);
           for (let q = 0; q < 3; q++) { const ru = phase(t, 45.1 + q * 0.12, 45.6 + q * 0.12); if (ru > 0 && ru < 1) ring(c, 0, -Y * 0.05, 60 + ru * hypot(X, Y), rgba(q === 1 ? '#ff5a4a' : gold, 0.7 * (1 - ru)), 10 * (1 - ru) + 2); }
           const call = gate(t, 45.0, 45.15, 45.5, 45.65);
-          if (call > 0) { c.save(); c.globalAlpha *= call; label(c, 0, -Y * 0.62, 'GOKAI CHANGE!', wide ? 64 : 48, white); c.restore(); }
-        } else {
-          b.fillStyle = fade(b, 0, -Y, 0, Y, '#6aa8e0', '#e8f0f4', '#d8c8b0'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-          b.fillStyle = fade(b, 0, Y * 0.35, 0, Y, '#8a8478', '#6a6458', '#3a362e'); b.fillRect(-X * 1.8, Y * 0.35, X * 3.6, Y * 1.5);
-          const sweep = lerp(-X * 1.2, X * 1.2, phase(t, 45.7, 46.6)), fs = wide ? 1.0 : 0.82, sp = min(X * 0.34, 300);
-          for (let j = 0; j < 5; j++) {
-            const px = (j - 2) * sp, suit = sweep > px ? 1 : 0;
-            if (suit) lit[j] = 1 + 0.6 * gate(sweep - px, 0, 30, 200, 400);
-            pirate(c, px, Y * 0.62 + (j === 2 ? 10 : 0), fs * (j === 2 ? 1.06 : 1), j, { suit, t, face: j < 2 ? 1 : -1, flare: 0.5 });
-            const fl = gate(sweep - px, -40, 0, 30, 160);
-            if (fl > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, px, Y * 0.62 - 150 * fs, 260 * fs, TEAM[j].g, fl); c.restore(); }
-          }
-          c.save(); c.globalCompositeOperation = 'lighter'; poly(c, [[sweep - 40, -Y * 1.2], [sweep + 40, -Y * 1.2], [sweep + 10, Y * 1.2], [sweep - 70, Y * 1.2]], rgba('#fff6d0', 0.5 * gate(t, 45.6, 45.7, 46.5, 46.7))); c.restore();
-        }
+          if (call > 0) { c.save(); c.globalAlpha *= call; heading(c,0,-Y*0.68,'GOKAI CHANGE!',wide?70:56); c.restore(); }
+        } else change(b,c,X,Y,t,lit);
       }
-
-      // 11. The legend shifts (47 to 50 s): each of the five spins a key and flickers through earlier teams, one key after
-      // another behind them, starting with the very first; then back to their own colours.
-      else if (t < 50) {
-        b.fillStyle = fade(b, 0, -Y, 0, Y, '#0a0a1a', '#1a1a3a', '#0a0a14'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-        rays(b, 0, Y * 0.1, 36, hypot(X, Y) * 1.4, 0.04, '#bfd0ff', 0.18, t * 0.15);
-        const fs = wide ? 0.95 : 0.78, sp = min(X * 0.34, 300);
-        for (let j = 0; j < 5; j++) {
-          const px = (j - 2) * sp, py = Y * 0.6 + (j === 2 ? 10 : 0);
-          const step = (t - 47.2 - j * 0.08) / 0.62, n = floor(step), on = step >= 0 && n < 4;
-          const id = on ? LEGEND[(n === 0 ? 0 : 3 + ((j * 6 + n * 5) % LOG.length))] : null;
-          if (on) {
-            const [base] = keyCol(id), inA = gate(frac(step), 0, 0.25, 0.75, 1);
-            b.save(); b.globalCompositeOperation = 'lighter'; glow(b, px, py - 170 * fs, 330 * fs, base, 0.45 * inA); b.restore();
-            keySprite(b, px, py - 220 * fs, 420 * fs, id, (frac(step) - 0.5) * PI * 0.5, 0.75 * inA, 0.6);
-          }
-          pirate(c, px, py, fs * (j === 2 ? 1.06 : 1), j, { suit: 1, t, face: j < 2 ? 1 : -1, pose: 'spin', col: on ? tint(TEAM[j].c, keyCol(id)[0], 0.6 * gate(frac(step), 0, 0.3, 0.7, 1)) : null, flare: 0.4 });
-          const hand = [px + (j < 2 ? 1 : -1) * 92 * fs, py - 236 * fs];
-          keySprite(c, hand[0], hand[1], 70 * fs, id || 'gokaiger', t * 9 + j, 1, 0.6);
-          lit[j] = 1;
-        }
-      }
-
-      // 12. The Final Wave (50 to 53 s): five sabres light; five crescents fly at the commander and he goes up.
-      else if (t < 53) {
-        b.fillStyle = fade(b, 0, -Y, 0, Y, '#ffb070', '#f4d8b0', '#c8a888'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-        b.fillStyle = fade(b, 0, Y * 0.3, 0, Y, '#8a7a68', '#6a5a4a', '#2a2018'); b.fillRect(-X * 1.8, Y * 0.3, X * 3.6, Y * 1.5);
-        const fs = wide ? 0.8 : 0.62, sp = min(X * 0.2, 170), cx = X * (wide ? 0.55 : 0.5), cy = Y * 0.66;
-        const boom = phase(t, 52.15, 53.4);
-        if (boom < 0.3) commander(c, cx, cy, wide ? 1.1 : 0.9, t, { face: -1, a: 1 - rise(boom, 0.1, 0.3) });
-        const glowS = rise(t, 50.2, 51.2);
-        for (let j = 0; j < 5; j++) {
-          const px = -X * 0.42 + (j - 2) * sp, py = Y * 0.66 + (j % 2) * 18;
-          pirate(c, px, py, fs, j, { suit: 1, t, pose: 'sabre', sabre: glowS, face: 1, flare: 0.6 });
-          const tip = [px + (96 + 150 * cos(-1.1)) * fs, py + (-240 - 34 + 150 * sin(-1.1)) * fs];
-          const cu = phase(t, 51.3 + j * 0.05, 52.15);
-          if (cu > 0 && cu < 1) {
-            const p = curve(tip, [mix(tip, [cx, cy - 200], 0.5)[0], -Y * 0.4 + j * 40], [cx, cy - 220], ease(cu)), ang = atan2(cy - 220 - tip[1], cx - tip[0]);
-            c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = rgba(TEAM[j].g, 0.9); c.lineWidth = 14; c.beginPath(); c.arc(p[0], p[1], 70, ang - 1.2, ang + 1.2); c.stroke(); c.strokeStyle = rgba(white, 0.9); c.lineWidth = 4; c.stroke(); glow(c, p[0], p[1], 90, TEAM[j].g, 0.8); c.restore();
-          }
-        }
-        if (boom > 0) burst(c, cx, cy - 200, Y * 0.5, boom, 2900, '#ff8a3a');
-        const call = gate(t, 51.4, 51.6, 52.6, 52.9);
-        if (call > 0) { c.save(); c.globalAlpha *= call; label(c, 0, -Y * 0.62, 'FINAL WAVE', wide ? 60 : 46, white); c.restore(); }
-      }
+      // The coloured columns carry the five through the legend shifts into one strike.
+      else if(t<53) change(b,c,X,Y,t,lit);
 
       // 13. The key (53 to 56 s): on navy with gold rays, the keys circling far off, the key comes to the middle, the
       // anchor shines and the marks light.
@@ -1271,6 +1716,7 @@
         for (let j = 0; j < 5; j++) lit[j] = 1 + gate(t, 54.2 + j * 0.16, 54.3 + j * 0.16, 54.8 + j * 0.16, 55.6);
       }
 
+      finish(c,X,Y);
       // the cuts: a soft dip to dark between scenes (no bright flashes; Axel, 2026-12-18: frequent flashing is hard on
       // his eyes)
       for (const ct of cuts) { const fl = gate(t, ct - 0.35, ct - 0.02, ct + 0.02, ct + 0.4); if (fl > 0) full(c, X, Y, rgba('#06070c', fl * 0.6)); }
@@ -1281,13 +1727,13 @@
       keyLight(c, kc, kzc, t, lit, enter * (1 - rise(t, 55.4, 56)));
       place(key, kc[0], kc[1], kzc, 0, 1 - rise(t, 55.6, 56));
       const fin = rise(t, 54.6, 56);
-      if (fin > 0) { glow(c, kc[0], kc[1], 200 + 1600 * fin, '#ffe0a8', fin * 0.6); full(c, X, Y, rgba('#f4e8d4', fin)); }
+      if (fin > 0) { glow(c, kc[0], kc[1], 200 + 1600 * fin, '#ffe0a8', fin * 0.6); full(c, X, Y, rgba(ink, fin)); }
       // the reveal: the first scene opens out of the key's anchor ring
       if (t < 2.2) { const rv = rise(t, 0.3, 2.2), r = lerp(20, hypot(X, Y) * 1.5, rv), ap = [kp[0], kp[1] - 56 * kzNow]; c.save(); c.beginPath(); c.rect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); c.arc(ap[0], ap[1], r, 0, tau, true); c.fillStyle = '#0a0a1a'; c.fill('evenodd'); c.restore(); ring(c, ap[0], ap[1], r, rgba(gold, 0.9 * (1 - rv)), 5); }
     })).finished;
     if (rotor.isConnected && !reduced()) {
       const veil = pageLayer();
-      svgEl('rect', { width: '100%', height: '100%', fill: '#f4e8d4' }, veil);
+      svgEl('rect', { width: '100%', height: '100%', fill: ink }, veil);
       veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900 }).finished.then(() => veil.remove(), () => veil.remove());
     }
   }
@@ -1317,7 +1763,7 @@
     c.restore();
   }
 
-  // ======================================= ACT 2: The Trim's Voyage (46 s score) =======================================
+  // ======================================= ACT 2: The Trim's Voyage (54 s, 46 s score) =======================================
   // Set pieces, not a chase: fired from the Galleon's cannon over the town; swinging rope to rope through the rigging
   // as the sails fill; across the gap between the Galleon and the flagship between their volleys; through the hold,
   // where chests of collected keys glow; bouncing blade to blade as soldiers board and one is walked off the plank; a
@@ -1332,16 +1778,19 @@
     const wide = X > 700, f = wide ? 660 : 720;
     const cuts = [0, 5, 11, 17, 22, 27, 31, 35, 41, 46];
     const hist = [[], []];
+    let previous = -1;
 
     const job = shoot(duration, safe('Act 2', (b, c, ts) => {
-      const s = ts * 46000 / duration;
+      const s = score(ts,[[5,5],[11,11],[18,17],[25,22],[33,27],[37,31],[41,35],[48,41],[54,46]]);
       let k = 0;
       while (k < cuts.length - 2 && s >= cuts[k + 1]) k++;
       const u = s - cuts[k], len = cuts[k + 1] - cuts[k], U = clamp(u / len, 0, 1);
+      if(k!==previous) hist[0].length=hist[1].length=0;
+      previous=k;
       let at = null, z = 3, roll = 0;
 
       if (k === 0) {            // the cannon: the fuse, the boom, the trim flying out over the town
-        const P = aim([0, 1900, 0], [3000, 700, 4200], 0.02 * sin(s), { f });
+        const P = aim([-440, 1170, -950], [1010, 749, 3800], 0.02 * sin(s), { f });
         skyBack(b, X, Y, P, SKIES.day, { sun: [0.2, 0.7], sunC: '#fff4d8' });
         const items = [];
         face(b, P, [[-9000, 0, -3000], [12000, 0, -3000], [12000, 0, 16000], [-9000, 0, 16000]], q => vfade(b, q, '#b8b0a0', '#8a8a7a', '#6a7a6a'));
@@ -1352,10 +1801,12 @@
         const fl = phase(u, 2.1, 4.2), kick = gate(u, 2.1, 2.15, 2.4, 3.2) * 40;
         poly(c, [[-X * 1.2, Y * 0.62], [X * 1.2, Y * 0.5], [X * 1.2, Y * 1.2], [-X * 1.2, Y * 1.2]], fade(c, 0, Y * 0.5, 0, Y, '#8a5a32', '#5a3418', '#2a1408'));
         line(c, [[-X * 1.2, Y * 0.62], [X * 1.2, Y * 0.5]], '#c8964a', 6);
-        const base = [-X * 0.55 - kick, Y * 0.55 + kick * 0.3], ang = -0.42, mouth = polar(base[0], base[1], ang, 520);
+        const base = [-X * 0.55 - kick, min(392,Y * 0.55) + kick * 0.3], ang = -0.42, mouth = polar(base[0], base[1], ang, 520);
         c.save(); c.translate(...base); c.rotate(ang);
         c.fillStyle = fade(c, 0, -60, 0, 60, '#e0b060', '#a8741c', '#4a2e08'); c.beginPath(); c.moveTo(-60, -66); c.lineTo(520, -42); c.lineTo(520, 42); c.lineTo(-60, 66); c.closePath(); c.fill();
         for (const bx of [40, 260, 470]) { c.fillStyle = fade(c, 0, -60, 0, 60, '#fff0a0', gold, '#6a4a10'); c.fillRect(bx, -58 + bx * 0.04, 26, 116 - bx * 0.08); }
+        skull(c,151,0,42,ink,0.9);
+        for(let j=0;j<9;j++)disc(c,309+j*16,-18,4,ivory);
         disc(c, -70, 0, 44, fade(c, -110, -40, -30, 40, '#e0b060', '#a8741c', '#4a2e08'));
         c.fillStyle = '#100806'; c.beginPath(); c.ellipse(522, 0, 12, 40, 0, 0, tau); c.fill();
         c.restore();
@@ -1445,6 +1896,7 @@
             face(b, P, [[-360, 0, L0], [-360, 420, L0], [-360, 420, L1], [-360, 0, L1]], q => vfade(b, q, '#5a3418', '#3a2010', '#1a0c04'));
             face(b, P, [[360, 0, L0], [360, 420, L0], [360, 420, L1], [360, 0, L1]], q => vfade(b, q, '#5a3418', '#3a2010', '#1a0c04'));
           } });
+          items.push({d:depthKey(P,[0,210,zz]),draw:()=>hold(b,P,L0)});
           items.push({ d: depthKey(P, [0, 410, zz]) - 1, draw: () => drawFaces(b, P, [quad([-360, 392, zz - 20], [360, 392, zz - 20], [360, 392, zz + 20], [-360, 392, zz + 20], '#3a2010', { two: true }), quad([-360, 392, zz + 20], [360, 392, zz + 20], [360, 420, zz + 20], [-360, 420, zz + 20], '#4a2a14', { two: true })], { fog: [fogC, 600, 4600], sort: false }) });
         }
         for (const ch of HOLD) {
@@ -1468,8 +1920,8 @@
         const q = P.proj(w);
         if (q) { z = 2.6; at = [[q[0] - 50 * z * 0.6, q[1] + 6 * sin(s * 2)], [q[0] + 50 * z * 0.6, q[1] - 6 * sin(s * 2)]].map(p => turn(p, roll)); }
       } else if (k === 4) {     // boarders: soldiers swing in, the five cross sabres, the trim bounces blade to blade; the plank
-        const o = { c: [0, 0, 0], s: 1, yaw: 0, roll: 0.03 * sin(s * 0.9), sail: 0.8, flagT: s, ports: 0 };
-        const P = aim([-170, 225, -440], [70, 180, 240], 0.02 * sin(s), { f: f * 0.9 });
+        const o = { c: [0, 0, 0], s: 1, yaw: 0, roll: 0.03 * sin(s * 0.9), sail: 0.8, flagT: s, ports: 0, noMain:true, onDeck:true };
+        const P = aim([-104+149*U, 278+45*sin(U*PI), -222+47*sin(U*PI)], [48*rise(U,0.42,0.82), 182, 117], 0.02 * sin(s), { f: f * 0.9 });
         skyBack(b, X, Y, P, skyMix('day', 'gold', 0.4), { sun: [-0.4, 0.4], sunC: '#ffe8b8' });
         const items = [];
         cloudDeck(items, b, P, -800, [white, '#c8d0e0', '#fff4e0'], { drift: -s * 120 });
@@ -1496,15 +1948,20 @@
         // the five with sabres; the trim bouncing from blade to blade, sparks at each touch
         const tips = [];
         for (let j = 0; j < 5; j++) {
-          const w2 = [100 - j * 50, 104, 40 + (j % 2) * 70 + j * 20], ff = figAt(w2);
+          const w2 = [118 - j * 58, 90, 92 + (j % 2) * 46 + j * 8], ff = figAt(w2);
           if (!ff) continue;
           const swing = 0.3 * sin(s * 3 + j);
-          pirate(c, ff.x, ff.y, ff.s, j, { suit: 1, t: s, pose: 'sabre', face: -1, sabre: 0.3, flare: 0.3 + 0.2 * sin(s * 2 + j) });
-          tips.push([ff.x - (96 + 150 * cos(-1.1 + swing)) * ff.s, ff.y + (-274 + 150 * sin(-1.1)) * ff.s, ff.s]);
+          const contact=cos(tau*(U*1.6-j/5));
+          const arm = rig.blend(rig.poses.ready,rig.poses.victory,0.5+0.48*contact);
+          soft.pool(c,ff.x,ff.y,72*ff.s,21*ff.s,TEAM[j].g,0.38);
+          const fighter=crew[j].draw(c,rig.flat(1900,ff.y),{x:ff.x,y:0,z:0,scale:ff.s*1.42,yaw:0.42},arm,s);
+          if(!fighter?.joints.handR)continue;
+          const tip=sabre(c,...xy(fighter.joints.handR),PI+1.1-swing,150*ff.s,1,0.4);
+          tips.push([...tip,ff.s]);
         }
         if (tips.length > 1) {
           const h = (u / len) * (tips.length * 1.6), j = floor(h) % tips.length, hu = frac(h), a0 = tips[j], a1 = tips[(j + 1) % tips.length];
-          const p = [lerp(a0[0], a1[0], hu), lerp(a0[1], a1[1], hu) - 90 * a0[2] * 3 * sin(hu * PI)];
+          const p = [lerp(a0[0], a1[0], hu), lerp(a0[1], a1[1], hu) - 81 * a0[2] * 1.49 * sin(hu * PI)];
           z = clamp(a0[2] * 6, 0.6, 3.2);
           at = [[p[0] - 28 * z, p[1]], [p[0] + 28 * z, p[1] + 4]];
           const sp = gate(hu, 0, 0.02, 0.08, 0.2);
@@ -1513,14 +1970,8 @@
       } else if (k === 5) {     // gold rain: a chest bursts and the two strips split through the coins
         b.fillStyle = fade(b, 0, -Y, 0, Y, '#3a1a08', '#8a4a18', '#2a1004'); b.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
         rays(b, 0, Y * 0.4, 30, hypot(X, Y) * 1.4, 0.05, '#ffd070', 0.35 * rise(u, 0.4, 1.2), s * 0.2);
-        const cy = Y * 0.55, open = rise(u, 0.3, 0.7);
-        // the chest
-        poly(c, [[-170, cy - 110], [170, cy - 110], [180, cy + 60], [-180, cy + 60]], fade(c, -170, cy - 110, 170, cy + 60, '#9a5a28', '#6a3a18', '#2a1408'));
-        for (const bx of [-130, 110]) poly(c, [[bx, cy - 110], [bx + 22, cy - 110], [bx + 24, cy + 60], [bx - 2, cy + 60]], fade(c, bx, 0, bx + 22, 0, '#fff0a0', gold, '#6a4a10'));
-        c.save(); c.translate(0, cy - 110); c.rotate(-open * 1.9 + 0.2 * gate(u, 0.6, 0.7, 0.8, 1.2) * sin(s * 30));
-        poly(c, [[-176, 0], [176, 0], [160, -90], [-160, -90]], fade(c, 0, -90, 0, 0, '#b86a30', '#7a4a20', '#3a1a08'));
-        c.restore();
-        c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, cy - 120, 600 * open, '#ffd070', open); c.restore();
+        const cy = min(331,Y * 0.55), open = rise(u, 0.3, 0.7);
+        coffer(c,0,cy+37,1.1,open,s);
         // the coins: a slow-motion fountain, spinning
         for (const [c0, c1, c2, c3] of COINS) {
           const tt = (u - 0.5 - c3 * 0.9) * 0.55; if (tt <= 0) continue;
@@ -1589,7 +2040,7 @@
         }
         const xe = P.proj(PATH[PATH.length - 1]);
         if (xe) { const r = max(6, P.f * 300 / xe[2]), gl = 0.5 + 0.5 * sin(s * 4); c.lineWidth = r * 0.4; c.strokeStyle = rgba('#ff4a2a', 0.8 * gl); c.beginPath(); c.moveTo(xe[0] - r, xe[1] - r); c.lineTo(xe[0] + r, xe[1] + r); c.moveTo(xe[0] + r, xe[1] - r); c.lineTo(xe[0] - r, xe[1] + r); c.stroke(); glow(c, xe[0], xe[1], r * 4, '#ff6a2a', 0.6 * gl); }
-        const hp = PATH[n], w = [hp[0], hp[1] + 120, hp[2]], q = P.proj(w);
+        const hp = mix3(PATH[n],PATH[min(n+1,PATH.length-1)],frac(head*(PATH.length-1))), w = [hp[0], hp[1] + 120, hp[2]], q = P.proj(w);
         if (q) { z = clamp(P.f * 60 / q[2] / 40 * 3.2, 0.5, 3.6); at = [[q[0] - 32 * z, q[1]], [q[0] + 32 * z, q[1] + 4]].map(p => turn(p, roll)); }
         c.restore();
       } else {                  // into the sunset: the Galleon against a huge sun, the trim ahead
@@ -1597,16 +2048,26 @@
         skyBack(b, X, Y, P, SKIES.dusk, { sun: [0.06, 0.03], sunC: '#ffb060', sunR: 1800, disc: 160 });
         const items = [];
         cloudDeck(items, b, P, 1000, ['#ffc0a0', '#8a4a6a', '#ffe0c0'], { drift: -s * 30, far: 16000 });
-        const g = { c: [lerp(-1600, 400, U), 1350, lerp(800, 2600, U)], s: 1.2, yaw: 0.7, roll: 0.04 * sin(s), sail: 0.9, flagT: s };
+        const g = { c: [lerp(-700, 400, U), 1070, lerp(-160, 1700, U)], s: 1.6, yaw: 0.05+U*0.97, roll: 0.04 * sin(s), sail: 0.9, flagT: s };
         items.push({ d: depthKey(P, g.c), draw: () => { drawFaces(b, P, galleonFaces(g).map(f2 => Object.assign(f2, { col: f2.em ? f2.col : deep(f2.col, 0.55) })), { L: unit([0, 0.3, 1]), k: 0.7, rim: '#ffb070' }); galleonMarks(b, P, g, 0.6); } });
         paint(items);
         motes(c, X, Y, s, 90, '#ffd0a0', 0.3, 3700);
         const p = [lerp(-X * 0.3, X * 0.1, ease(U)), lerp(-Y * 0.05, -Y * 0.2, ease(U))];
         z = lerp(2.4, 1.4, U);
         at = [[p[0] - 40 * z, p[1]], [p[0] + 40 * z, p[1] + 6]];
-        if (u > len - 1.4) full(c, X, Y, rgba('#ffe0b0', rise(u, len - 1.4, len)));
+        if (u > len - 1.4) full(c, X, Y, rgba('#3c1f3b', rise(u, len - 1.4, len)));
       }
 
+      finish(c,X,Y);
+      // Keep the paired strips legible at the ends of the projected ropes.
+      if(at){
+        const pad=min(214,33*max(1,z));
+        for(const [i,limit] of [X,Y].entries()){
+          const low=min(at[0][i],at[1][i]),high=max(at[0][i],at[1][i]);
+          const shift=max(0,pad-limit-low)-max(0,high+pad-limit);
+          for(const pt of at)pt[i]+=shift;
+        }
+      }
       // the trim: a gold shimmer and a short tail, then the pieces themselves
       if (at) {
         for (let j = 0; j < 2; j++) { hist[j].push(at[j]); if (hist[j].length > 9) hist[j].shift(); }
@@ -1614,12 +2075,12 @@
         place(trims[0], ...at[0], z, roll, 1); place(trims[1], ...at[1], z, roll, 1);
       } else { hist[0].length = hist[1].length = 0; place(trims[0], 0, 0, 0.01, 0, 0); place(trims[1], 0, 0, 0.01, 0, 0); }
       for (const ct of cuts.slice(1, -1)) { const fl = gate(s, ct - 0.35, ct - 0.02, ct + 0.02, ct + 0.4); if (fl > 0) { full(c, X, Y, rgba('#06070c', fl * 0.6)); if (fl > 0.5) { hist[0].length = hist[1].length = 0; } } }
-      if (s < 1.2) full(c, X, Y, rgba('#f4e8d4', 1 - rise(s, 0, 1.2)));
+      if (s < 1.2) full(c, X, Y, rgba(ink, 1 - rise(s, 0, 1.2)));
     }), () => { for (const p of pieces) p.style.visibility = ''; });
     return job.stop;
   }
 
-  // ======================================= ACT 3: On Deck at Sunset (50 s) =======================================
+  // ======================================= ACT 3: On Deck at Sunset (75 s, 50 s score) =======================================
   // The bay is gone: the robot stands on the Galleon's deck above the clouds at sunset. The keys come home from every
   // side and circle it, the lone one staying out at the edge; the five open a chest and the trim rises out of its gold
   // light; the strips lock on, one side and then the other; the guns fire a salute in five colours of smoke; the flag
@@ -1627,19 +2088,21 @@
   // in the cabin a sixth hook stays empty; the Galleon lifts toward the stars with the keys trailing; the key, its marks
   // and the call.
   const GS = 2.5, DECK_Y = 90 * GS, RB = [0, DECK_Y, 40], RH = 1050;
-  const CHEST = [330, DECK_Y, -330];
-  const CREW = [[470, -250], [430, -470], [220, -520], [170, -330], [540, -400]].map(([x, z2]) => [x, DECK_Y, z2]);
+  const CHEST = [135, DECK_Y, -280];
+  const CREW = [[110,-85],[-12,-150],[-37,-275],[-15,-399],[100,-475]].map(([x, z2]) => [x, DECK_Y, z2]);
   async function land({ robot }) {
     const m = robot.getScreenCTM();
     if (!m) return;
     const sc = theatre(), { X, Y, k, place, vector, shoot } = sc;
     const frame = vector(root.SentaiRobot.render(31), -200, -223, 400, 560), trims = [trimPiece(sc, -1), trimPiece(sc, 1)];
     const key = vector(root.SentaiKeys.renderKey('gokaiger', 'after'), -120, -106, 240, 545);
-    const wide = X > 700, kz = 0.42, keyAt = [-min(X - 110, 380), -Y + 210], lockL = 20.1, lockT = 21.5, f = wide ? 620 : 680;
+    const wide = X > 700, kz = 0.42, keyAt = [-min(X - 110, 540), -Y + 105], lockL = 20.1, lockT = 21.5, f = wide ? 620 : 680;
     const homeFrom = LEGEND.map((id, i) => ({ id, from: [(noise(i + 4000) - 0.5) * 14000, 2400 + 4000 * noise(i + 4001), (noise(i + 4002) - 0.5) * 14000], t0: 4 + 3.4 * noise(i + 4003), an: i * tau / 34, h: (noise(i + 4004) - 0.5) * 260 }));
 
-    await shoot(50000, safe('Act 3', (b, c, t) => {
-      const fadeOut = rise(t, 43.5, 48.5), show = 1 - fadeOut;
+    await shoot(75000, safe('Act 3', (b, c, clock) => {
+      const t=score(clock,[[7,7],[28,10],[37,19],[43,22],[54,33],[60,39],[64,41.5],[68,45],[75,50]]);
+      const fadeOut = rise(t, 47.6, 49.95), show = 1 - fadeOut;
+      const close=gate(t,14.3,18.67,22.1,23.83);
       b.globalAlpha = c.globalAlpha = show;
       const shake = gate(t, lockL, lockL + 0.1, lockL + 0.4, lockL + 1) * 5 + gate(t, lockT, lockT + 0.1, lockT + 0.5, lockT + 1.4) * 8;
       for (const ctx of [b, c]) ctx.translate(sin(t * 53) * shake, cos(t * 47) * shake);
@@ -1651,9 +2114,9 @@
       const T = xform(o), W = p => T([p[0] / GS, p[1] / GS, p[2] / GS]);
       // the camera: craning down from high above to the deck, round to the robot, wide for the salute, back for the sail
       const crane = rise(t, 0, 6), round = rise(t, 6, 16), push = rise(t, 16, 21), wideU = rise(t, 22.5, 25) * (1 - rise(t, 41, 43)), back = rise(t, 41, 46);
-      const an = -0.75 + 0.5 * round - 0.15 * push + 0.25 * wideU, rr = lerp(6600, 2300, crane) - 600 * push + 1300 * wideU + 3500 * back;
-      const camH = lerp(4200, DECK_Y + 760, crane) - 160 * push + 450 * wideU + 1200 * back;
-      const look = W([RB[0], RB[1] + RH * 0.62 - 120 * push, RB[2]]);
+      const an = -0.75 + 0.5 * round - 0.15 * push + 0.25 * wideU, rr = lerp(3450, 1630, crane) - 420 * push + 1360 * wideU + 2100 * back;
+      const camH = lerp(2290, DECK_Y + 760, crane) - 325 * push + 450 * wideU + 1200 * back;
+      const look = W([RB[0], RB[1] + RH * 0.52 - 145 * push, RB[2]]);
       const P = aim([look[0] + rr * cos(an), camH + o.c[1], look[2] + rr * sin(an)], look, 0.02 * sin(t * 0.5), { f });
       const sk = skyMix('gold', 'dusk', rise(t, 8, 36)).map((col, j) => tint(col, SKIES.eve[j], rise(t, 36, 46)));
       b.save(); b.rotate(P.roll);
@@ -1667,32 +2130,50 @@
       cloudDeck(items, b, P, -1300, [tint('#ffd0a0', sk[1], 0.3), tint('#8a5a7a', sk[0], 0.4), '#ffe0b8'], { drift: t * 30, a: 0.95, far: 16000 });
       paint(items);
       // where the robot stands in the order: in front of it on the front canvas, behind it on the back
+      if(clock>7.75 && clock<27){
+        // The full-screen gallery covers both canvases and the SVG deck.
+        // Hide those layers while they are out of shot.
+        place(frame,0,0,1,0,0);
+        for(const part of [...trims,key]) place(part,0,0,1,0,0);
+        gallery(c,X,Y,clock-7);finish(c,X,Y);
+        b.restore();return;
+      }
+      if(lift)wake(b,P,o,t,lift);
       const feetW = W(RB), feet = P.proj(feetW), rD = feet ? depthKey(P, W([RB[0], RB[1] + RH * 0.4, RB[2]])) : 1e9;
       const faces = galleonFaces(o);
       drawFaces(b, P, faces, { L: SUN, dmin: rD, rim: '#ffd8a0' });
       galleonMarks(b, P, o, 1);
       b.restore();
       c.save(); c.rotate(P.roll);
+      c.globalAlpha*=1-close;
       drawFaces(c, P, faces, { L: SUN, dmax: rD, rim: '#ffd8a0' });
       c.restore();
 
+      dais(b,X,Y,t,close);
       // the robot, rolled with the camera, lerping to its place in the bay as the scene fades
       const robA = rise(t, 1.6, 2.6);
       let robot2 = null, hips = null;
       if (feet) {
         const sz = (RH / 540) * P.f / feet[2], rp = turn([feet[0], feet[1] - 312 * sz], P.roll);
         const fx = (m.e + 200 * m.a) / k - X, fy = (m.f + 223 * m.d) / k - Y, fz = m.a / k;
-        const x = lerp(rp[0], fx, fadeOut), y = lerp(rp[1], fy, fadeOut), zz = lerp(sz, fz, fadeOut);
-        robot2 = { x, y, z: zz, sz };
-        place(frame, x, y, zz, lerp(P.roll, 0, fadeOut), robA);
-        hips = [[x - 39 * zz, y + 93 * zz], [x + 39 * zz, y + 93 * zz]];
+        const zz = lerp(lerp(sz,2.75,close),fz,fadeOut);
+        const x = lerp(lerp(rp[0],0,close),fx,fadeOut);
+        const y = lerp(lerp(rp[1],-93*zz,close),fy,fadeOut);
+        const angle=P.roll*(1-fadeOut)*(1-close);
+        robot2 = {x,y,z:zz,sz};
+        place(frame,x,y,zz,angle,robA*show);
+        hips=[-1,1].map(d=>{
+          const offset=turn([d*39*zz,93*zz],angle);
+          return [x+offset[0],y+offset[1]];
+        });
       } else place(frame, 0, 0, 0.01, 0, 0);
 
       // the keys coming home: from every side into a ring round the robot; the lone one waits at the edge
       const ringU = (t2) => rise(t2, 0, 1);
-      const rise2 = rise(t, 30, 36) * (1 - back * 0);
-      homeFrom.forEach((h, i) => {
-        const u = phase(t, h.t0, h.t0 + 3.2);
+      const rise2 = rise(t, 30, 36);
+      const orbit=1-rise(t,8,10);
+      if(orbit>0||back>0)homeFrom.forEach((h, i) => {
+        const u = phase(t, h.t0-2, h.t0 + 1.2);
         if (u <= 0) return;
         const an2 = h.an + t * 0.35, r0 = 820 + 120 * sin(i * 1.7), ringP = W([RB[0] + r0 * cos(an2), RB[1] + RH * 0.62 + h.h * 0.6 + 500 * rise2, RB[2] + r0 * sin(an2)]);
         let w = mix3(h.from, ringP, ease(u));
@@ -1700,44 +2181,53 @@
         const q = P.proj(w); if (!q) return;
         const ctx = depthKey(P, w) < rD ? c : b;
         ctx.save(); ctx.rotate(P.roll);
-        keySprite(ctx, q[0], q[1], P.f * 230 / q[2], h.id, t * 2 + i, ringU(u * 3) * (1 - rise(t, 40, 41.2)) + rise(t, 41.4, 42) * (1 - rise(t, 44, 46)), 0.8);
-        if (u < 1) { const qa = P.proj(mix3(h.from, ringP, max(0, ease(u) - 0.08))); if (qa) { ctx.globalCompositeOperation = 'lighter'; line(ctx, [xy(qa), xy(q)], rgba(keyCol(h.id)[1], 0.4), max(1, P.f * 40 / q[2])); } }
+        keySprite(ctx, q[0], q[1], P.f * 230 / q[2], h.id, t * 2 + i, ringU(u * 3)*orbit + rise(t, 41.4, 42) * (1 - rise(t, 44, 46)), 0.8);
+        if (u < 1 && orbit>0) { const qa = P.proj(mix3(h.from, ringP, max(0, ease(u) - 0.08))); if (qa) { ctx.globalCompositeOperation = 'lighter'; line(ctx, [xy(qa), xy(q)], rgba(keyCol(h.id)[1], 0.4), max(1, P.f * 40 / q[2])); } }
         ctx.restore();
       });
       { const lq = P.proj(W([RB[0] - 3600, RB[1] + RH * 0.9, RB[2] + 2600])); if (lq) { b.save(); b.rotate(P.roll); keySprite(b, lq[0], lq[1], P.f * 300 / lq[2], LONE, t * 0.6, rise(t, 7, 9) * (1 - rise(t, 40, 41)), 0.3); b.restore(); } }
 
       // the chest at the robot's feet, the five round it; its lid opens on gold light
       const chestQ = P.proj(W(CHEST)), open = rise(t, 12.4, 13.6);
-      if (chestQ) {
-        const cs = P.f * 150 / chestQ[2], ctx = depthKey(P, W(CHEST)) < rD ? c : b;
-        ctx.save(); ctx.rotate(P.roll);
-        CREW.forEach((cw, j) => { const q = P.proj(W(cw)); if (q && q[2] > chestQ[2]) pirate(ctx, q[0], q[1], P.f * 180 / q[2] / 300, j, { suit: 1, t, face: q[0] < chestQ[0] ? 1 : -1, pose: t > 23 && t < 27 ? 'raise' : 'stand', flare: 0.3, a: rise(t, 8, 9.5) * (1 - rise(t, 40, 41)) }); });
-        const cx = chestQ[0], cy = chestQ[1];
-        poly(ctx, [[cx - cs * 1.1, cy - cs * 0.9], [cx + cs * 1.1, cy - cs * 0.9], [cx + cs * 1.15, cy], [cx - cs * 1.15, cy]], fade(ctx, cx, cy - cs, cx, cy, '#a8643a', '#6a3a18', '#2a1408'));
-        for (const bx of [-0.85, 0.7]) poly(ctx, [[cx + bx * cs, cy - cs * 0.9], [cx + (bx + 0.14) * cs, cy - cs * 0.9], [cx + (bx + 0.15) * cs, cy], [cx + (bx - 0.01) * cs, cy]], fade(ctx, cx + bx * cs, 0, cx + (bx + 0.14) * cs, 0, '#fff0a0', gold, '#6a4a10'));
-        ctx.save(); ctx.translate(cx - cs * 1.1, cy - cs * 0.9); ctx.rotate(-open * 1.7);
-        poly(ctx, [[0, 0], [cs * 2.2, 0], [cs * 2.05, -cs * 0.6], [cs * 0.15, -cs * 0.6]], fade(ctx, 0, -cs * 0.6, 0, 0, '#c87a40', '#7a4a20', '#3a1a08'));
-        ctx.restore();
-        if (open > 0) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, cx, cy - cs, cs * 3.2 * open, '#ffd070', 0.8 * open * (1 - rise(t, 18, 21))); rays(ctx, cx, cy - cs, 18, cs * 9, 0.04, '#ffe090', 0.22 * open * (1 - rise(t, 18, 21)), t * 0.3); for (let q = 0; q < 30; q++) { const uu = frac(noise(q + 4100) + t * 0.4); disc(ctx, cx + (noise(q + 4101) - 0.5) * cs * 2, cy - cs - uu * cs * 5, 2 + 2 * noise(q + 4102), rgba(gold, open * (1 - uu))); } ctx.globalCompositeOperation = 'source-over'; }
-        CREW.forEach((cw, j) => { const q = P.proj(W(cw)); if (q && q[2] <= chestQ[2]) pirate(ctx, q[0], q[1], P.f * 180 / q[2] / 300, j, { suit: 1, t, face: q[0] < chestQ[0] ? 1 : -1, pose: t > 23 && t < 27 ? 'raise' : 'stand', flare: 0.3, a: rise(t, 8, 9.5) * (1 - rise(t, 40, 41)) }); });
-        ctx.restore();
+      const insert=gate(t,10.1,10.86,13.4,14.77);
+      if(chestQ&&t>9&&t<18.7){
+        const cs=P.f*133/chestQ[2];
+        c.save(); c.globalAlpha*=gate(t,9,10.5,14.3,18.65);c.rotate(P.roll);
+        for(const [j,cw] of CREW.entries()){
+          const q=P.proj(W(cw));if(!q)continue;
+          const salute=rise(t,11.9+0.19*j,13.37+0.19*j);
+          crew[j].draw(c,rig.flat(1600,q[1]),{x:q[0],y:0,z:0,scale:P.f*1.03/q[2],yaw:0.29*(j-2)},
+            rig.blend(rig.poses.kneel,rig.poses.victory,salute),t);
+        }
+        coffer(c,chestQ[0],chestQ[1],cs/161,open,t);
+        c.restore();
       }
 
+      prize(c,X,Y,t,open,insert);
       // the trim: out of the chest, hovering before the robot, then onto the hips, left and then right
       if (hips && chestQ && t > 13.4) {
-        const rz = robot2.z, cq = turn(xy(chestQ), P.roll), up = ease(phase(t, 13.4, 16.6)), sp = ease(phase(t, 16, 18.4));
+        const rz = robot2.z, cq = mix(turn(xy(chestQ),P.roll),[0,177],insert), up = ease(phase(t, 13.4, 16.6)), sp = ease(phase(t, 16, 18.4));
         const hover = [mix(cq, [robot2.x, robot2.y + 40 * rz], up)[0], lerp(cq[1] - 40, robot2.y + 40 * rz, up) - 120 * rz * sin(up * PI)];
-        const side0 = [hips[0][0] - 220 * rz, hips[0][1] - 160 * rz], side1 = [hips[1][0] + 220 * rz, hips[1][1] - 160 * rz];
+        const gap=min(X-195,144*rz);
+        const side0=[hips[0][0]-gap, hips[0][1]-59*rz], side1=[hips[1][0]+gap,hips[1][1]-59*rz];
         let p0 = mix([hover[0] - 30 * rz, hover[1]], side0, sp), p1 = mix([hover[0] + 30 * rz, hover[1]], side1, sp);
         p0 = mix(p0, hips[0], rise(t, lockL - 1.6, lockL)); p1 = mix(p1, hips[1], rise(t, lockT - 1.6, lockT));
-        let z = lerp(rz * 1.8, rz * 1.4, sp);
-        z = lerp(z, rz, rise(t, lockL - 1.6, lockT));
-        if (fadeOut > 0) z = robot2.z;
-        const fx0 = (m.e + 161 * m.a) / k - X, fx1 = (m.e + 239 * m.a) / k - X, fy = (m.f + 316 * m.d) / k - Y;
-        p0 = [lerp(p0[0], fx0, fadeOut), lerp(p0[1], fy, fadeOut)]; p1 = [lerp(p1[0], fx1, fadeOut), lerp(p1[1], fy, fadeOut)];
-        const ga = (1 - rise(t, lockT, lockT + 0.8)) * show;
-        trimGlow(c, p0, z * 1.2, t, ga * (1 - rise(t, lockL, lockL + 0.6))); trimGlow(c, p1, z * 1.2, t, ga);
-        place(trims[0], ...p0, z, 0, show); place(trims[1], ...p1, z, 0, show);
+        const ga=1-rise(t,lockT,lockT+0.66);
+        for(const [j,pt] of [p0,p1].entries()){
+          const lt=j?lockT:lockL;
+          const locked=rise(t,lt-1.6,lt);
+          const size=rz*lerp(1.45,1,locked);
+          const angle=(j?1:-1)*(1-locked)*(1-sp)*tau+P.roll*(1-fadeOut)*(1-close)*locked;
+          const point=hips[j];
+          if(close&&locked<1){
+            c.save();c.globalAlpha*=close*(1-locked);
+            c.setLineDash([7,9]);line(c,[pt,point],brass,2);c.restore();
+            ring(c,...point,63,rgba(gold,0.6*close*(1-locked)),2);
+          }
+          trimGlow(c,pt,size,t,ga*(1-rise(t,lt,lt+0.56))*0.41);
+          place(trims[j],...pt,size,angle,show);
+          gleam(c,...point,85,gate(t,lt-0.19,lt,lt+0.12,lt+0.54));
+        }
         for (const [lt, e] of [[lockL, p0], [lockT, p1]]) {
           const lk = phase(t, lt, lt + 1.6);
           if (lk > 0 && lk < 1) { c.save(); c.globalCompositeOperation = 'lighter'; for (let q = 0; q < 3; q++) { const uu = clamp(lk - q * 0.1, 0, 1); ring(c, ...e, 14 + uu * hypot(X, Y) * 0.35, rgba([gold, white, '#ff8a4a'][q], 0.6 * (1 - uu)), 10 * (1 - uu) + 2); } glow(c, ...e, 200, '#fff0c0', 1 - lk); c.restore(); }
@@ -1756,8 +2246,9 @@
           puffs(c, q[0] + sd * s2 * 0.8, q[1] - s2 * 0.3, s2 * 0.45, fu, j * 7 + 4200, col);
         }
       }
+      salute(c,X,Y,t);
       // the anchor dropping from the bow on its chain
-      const drop = rise(t, 29.2, 31.6), bow = P.proj(T([0, 150, 450]));
+      const drop = gate(t,29.2,31.6,34.4,39.2), bow = P.proj(T([0, 150, 450]));
       if (bow && drop > 0) {
         const len = P.f * 900 / bow[2] * drop, ax = bow[0], ay = bow[1] + len, as = P.f * 120 / bow[2];
         for (let q = 0; q < 16; q++) { const yy = bow[1] + len * q / 16; c.strokeStyle = '#5a5e66'; c.lineWidth = max(1, as * 0.08); c.beginPath(); c.ellipse(ax, yy, as * 0.08, as * 0.12, 0, 0, tau); c.stroke(); }
@@ -1785,7 +2276,7 @@
       }
       // the keys and the flagship's lamps leave a warm haze
       motes(c, X, Y, t, 100, '#ffd8a0', 0.25 * show, 4300);
-      if (t < 1.2) full(c, X, Y, rgba('#ffe0b0', 1 - phase(t, 0, 1.2)));
+      if (t < 1.2) full(c, X, Y, rgba('#3c1f3b', 1 - phase(t, 0, 1.2)));
 
       // the map (34 to 39 s): the route complete; the X burns where the robot stands; the stamp comes down
       const mp = gate(t, 34, 34.6, 38.6, 39.2);
@@ -1812,10 +2303,15 @@
         for (let q = 0; q < 9; q++) { const py = -Y + q * Y * 0.25; c.fillStyle = fade(c, 0, py, 0, py + Y * 0.25, '#6a4022', '#4a2c14', '#2a1608'); c.fillRect(-X * 1.8, py, X * 3.6, Y * 0.24); }
         c.save(); c.globalCompositeOperation = 'lighter'; glow(c, -X * 0.6, -Y * 0.5, 700, '#ffb050', 0.6); c.restore();
         const span = min(X * 0.28, 230);
+        wheel(c,0,0,399,t*0.03,0.15);
+        soft.shafts(c,-X*0.62,-Y,{angle:1.12,t,length:Y*2.7,a:0.28});
+        motes(c,X,Y,t,78,brass,0.57);
         line(c, [[-span * 3, -Y * 0.25], [span * 3, -Y * 0.25]], '#2a1608', 26); line(c, [[-span * 3, -Y * 0.27], [span * 3, -Y * 0.27]], '#8a5a30', 4);
         for (let q = 0; q < 6; q++) {
           const hx = (q - 2.5) * span, sw = q === 5 ? 0.3 * sin(t * 2.4) : 0;
           c.save(); c.translate(hx, -Y * 0.25); c.rotate(sw);
+          ring(c,0,0,19,gold,6);
+          if(q===5)gleam(c,12,54,36,gate(t,39.68,40.28,40.62,41.24));
           c.lineWidth = 9; c.strokeStyle = fade(c, -10, 0, 10, 60, '#fff0a0', gold, '#6a4a10'); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 40); c.arc(-14, 40, 14, 0, PI * 0.9); c.stroke();
           if (q < 5) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, 150, 120, TEAM[q].g, 0.5); c.restore(); keySprite(c, 0, 160, 230, 'gokaiger', 0.15 * sin(t + q), 1, 0); c.fillStyle = rgba(TEAM[q].c, 0.55); c.beginPath(); c.arc(0, 160 - 230 * 0.29, 230 * 0.21 * 0.78, 0, tau); c.fill(); }
           c.restore();
@@ -1823,8 +2319,20 @@
         c.restore();
       }
 
+      if(clock>7&&clock<28)gallery(c,X,Y,clock-7);
+      if(t>41.5){
+        const launch=rise(t,41.5,46.5);
+        const stern=P.proj(T([0,121,-476]));
+        if(stern){
+          for(let i=0;i<34;i++){
+            const u=frac(i/34+0.24*t),q=curve(xy(stern),[-X*0.42,219+87*sin(i)],[-X*1.2,Y*0.39+132*cos(i)],u);
+            keySprite(c,...q,33+102*u,LEGEND[i],u*3+i,0.92*launch*sin(PI*u),0.42);
+          }
+        }
+      }
+      finish(c,X,Y);
       // the key, its marks and the call
-      const keyA = rise(t, 44, 45) * (1 - fadeOut * 0) * 1;
+      const keyA = gate(t,44,45,47.4,48.4);
       c.save(); c.globalAlpha = 1;
       place(key, ...keyAt, kz, 0, keyA * (1 - rise(t, 49.2, 50)));
       if (keyA > 0) {
@@ -1832,14 +2340,18 @@
         const ap = [keyAt[0], keyAt[1] - 56 * kz], an2 = gate(t, 45, 45.3, 47.5, 49);
         if (an2 > 0) { c.globalCompositeOperation = 'lighter'; glow(c, ...ap, 120, gold, an2); c.globalCompositeOperation = 'source-over'; }
       }
-      const call = gate(t, 46, 46.4, 48.2, 49.2);
-      if (call > 0) { c.globalAlpha = call; label(c, X > 650 ? min(X * 0.5, 420) : 0, X > 650 ? -Y * 0.55 : -Y * 0.62, 'GOKAIGER!', wide ? 56 : 52, white); }
+      const call = gate(t,45.12,46.17,47.9,48.78);
+      if(call>0){
+        const y0=-min(391,Y*0.68);
+        heading(c,0,y0,'GOKAIGER!',min(95,X*0.14),call);
+        gleam(c,lerp(-274,274,rise(t,46,47.68)),y0+28,44,call);
+      }
       c.restore();
     })).finished;
     SUN = unit([-0.5, 0.7, -0.4]);
   }
 
-  const flight = { duration: 46000, wake: false, trail, land };
+  const flight = { duration: 54000, wake: false, trail, land };
   themes.gokaiger = {
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-boukenger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Boukenger: an old temple half sunk in a jungle lake, a relic glowing in its doorway, a survey compass needle in the sky. The relic pulses, the water ripples, the vines sway. */
+    .scene-boukenger .relic { animation:bk-relic 3.6s ease-in-out infinite }
+    @keyframes bk-relic { 50% { opacity:.55 } }
+    .scene-boukenger .needle { transform-box:fill-box; transform-origin:center; animation:bk-needle 7s ease-in-out infinite alternate }
+    @keyframes bk-needle { 0% { transform:rotate(-14deg) } 60% { transform:rotate(9deg) } 100% { transform:rotate(-3deg) } }
+    .scene-boukenger .ripple { animation:bk-ripple 3.5s ease-in-out infinite alternate }
+    @keyframes bk-ripple { to { transform:translateX(-4px) } }
+    .scene-boukenger .vine { transform-box:fill-box; transform-origin:50% 0; animation:bk-vine 5s ease-in-out infinite alternate }
+    @keyframes bk-vine { to { transform:rotate(5deg) } }
+    @media (prefers-reduced-motion: reduce) { .scene-boukenger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="bk-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="bk-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="bk-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#bk-edge)"/></mask>
+  </defs>
+  <g mask="url(#bk-v)">
+    <g stroke="#4f826e" stroke-width=".8">
+      <circle cx="194" cy="28" r="17"/><circle cx="194" cy="28" r="13" stroke-dasharray="1 2.4"/>
+      <path d="M194 9v4m0 30v4m-19-19h4m30 0h4"/>
+      <g class="needle"><path d="M194 16l3 12-3 12-3-12Z" fill="#12382f" stroke="#74bd90"/><path d="M194 16l3 12h-6Z" fill="url(#bk-ph)" stroke="none"/></g>
+    </g>
+    <path d="M144 92l16-20 14 10 16-18 20 16 18-12 22 14 26-22 20 14 18-8 16 10 30 4V104H144Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M160 72l6 12m24-20-4 14m54-6 8 10m16-26 6 14" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+  <g mask="url(#bk-v)">
+    <path d="M250 98l4-30 30-14 30 14 4 30Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M246 70l38-18 38 18Zm8-6 30-14 30 14" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M260 98V74m12 24V72m24 26V72m12 26V74" stroke="#74bd90" stroke-width="1.6"/>
+    <path d="M261 74v24m12-26v26m24-26v26m12-24v24" stroke="#092c25" stroke-width=".6"/>
+    <path d="M278 98V80q6-8 12 0v18Z" fill="#092c25" stroke="#a5f3af" stroke-width=".85"/>
+    <circle class="relic" cx="284" cy="86" r="4" fill="url(#bk-ph)" stroke="#e8ffe8" stroke-width=".8"/>
+    <path d="M284 60l3 3-3 3-3-3Z" fill="url(#bk-ph)" stroke="#a5f3af" stroke-width=".6"/>
+    <path d="M314 76l8-4 4 8-6 4m-62-6-10 2 2 8" stroke="#74bd90" stroke-width=".8"/>
+    <path class="vine" d="M256 70q-2 8 2 14-2 6 0 10m50-26q4 8 0 14 4 6 1 10" stroke="#a5f3af" stroke-width=".75"/>
+    <path d="M144 98h216v12H144Z" fill="#10362b" stroke="none"/>
+    <path d="M144 98h216" stroke="#74bd90" stroke-width=".85"/>
+    <path class="ripple" d="M262 102h44m-40 4h36m-30 4h24M150 104q10-2 20 0m20 2q10-2 20 0m110-4q10-2 20 0m-4 6q8-2 16 0" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M280 104h8m-6 3h4" stroke="#a5f3af" stroke-width=".7" opacity=".7"/>
+    <path d="M152 98q-2-26 12-34m-4 4q8-4 14 2m-12-2q-8-2-12 4m192 26q2-24-12-32m4 4q-8-4-14 2m12-2q8-2 12 4" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M164 64q-10-2-14 6m8-6q2-10 12-10m-6 8q10-4 16 2m174 0q10-2 14 6m-8-6q-2-10-12-10m6 8q-10-4-16 2" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+  <g mask="url(#bk-v)">
+    <path d="M144 128v-14q16-8 30-2 10-6 20 0l12 4 60-2 40 2 12-6 20 2 22 4v12Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M168 112q4-10 10-12m-2 12q2-8 8-10m154 12q-4-10-10-12" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+</svg>

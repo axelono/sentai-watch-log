@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-toqger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* ToQger: a rainbow railway made of light arcs up over a low town at dusk, a little train of light running along it. The rails shimmer, the town lights blink, the signal turns. */
+    .scene-toqger .bed { stroke-dasharray:3 2; animation:tq-run .7s linear infinite }
+    @keyframes tq-run { to { stroke-dashoffset:-5 } }
+    .scene-toqger .train { offset-path:path('M144 116q40-6 70-26t60-42q30-20 86-22'); offset-rotate:auto; animation:tq-train 6s linear infinite }
+    @keyframes tq-train { from { offset-distance:0% } to { offset-distance:100% } }
+    .scene-toqger .signal { animation:tq-sig 4s steps(1,end) infinite }
+    @keyframes tq-sig { 50% { opacity:.2 } }
+    .scene-toqger .lit { animation:tq-lit 5s steps(1,end) infinite }
+    @keyframes tq-lit { 40% { opacity:.4 } }
+    @media (prefers-reduced-motion: reduce) { .scene-toqger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="tq-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="tq-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="tq-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#tq-edge)"/></mask>
+  </defs>
+  <g mask="url(#tq-v)">
+    <circle cx="204" cy="22" r="10" fill="url(#tq-ph)" stroke="#96f2ad"/>
+    <path d="M172 12h1M240 10h1M330 42h1M352 56h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M144 104l24-10 20 4 26-10 30 6 30-8 26 6 30-4 30 6V110H144Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+  <g mask="url(#tq-v)">
+    <g stroke-width=".9"><path d="M144 116q40-6 70-26t60-42q30-20 86-22" stroke="#4f826e" transform="translate(0 4)"/><path d="M144 116q40-6 70-26t60-42q30-20 86-22" stroke="#74bd90" transform="translate(0 2)"/><path class="bed" d="M144 116q40-6 70-26t60-42q30-20 86-22" stroke="#e8ffe8"/><path d="M144 116q40-6 70-26t60-42q30-20 86-22" stroke="#a5f3af" transform="translate(0 -2)"/><path d="M144 116q40-6 70-26t60-42q30-20 86-22" stroke="#74bd90" transform="translate(0 -4)"/></g>
+    <path d="M200 98v18m40-46v46m40-76v72m40-86v40" stroke="#4f826e" stroke-width="1.1"/>
+    <g class="train" fill="#246047" stroke="#e8ffe8" stroke-width=".7"><path d="M-14 -8h12v5h-12Zm13 0h12l2 3-2 2h-12Z"/><path d="M-10 -7h2m4 0h2m5 0h2m4 0h2" stroke="#a5f3af"/></g>
+    <path d="M330 26v-10m-3 0h6" stroke="#a5f3af" stroke-width=".9"/>
+    <circle class="signal" cx="330" cy="14" r="1.6" fill="#e8ffe8" stroke="none"/>
+    <path d="M152 118V104l8-6 8 6v14m4 0v-10h14v10m6 0v-16l10-8 10 8v16m6 0v-12h16v12m30 0v-14l8-6 8 6v14m6 0v-10h12v10m8 0V102l10-8 10 8v16m6 0v-12h14v12" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path class="lit" d="M157 108h3v3h-3zm19 2h3v3h-3zm22-2h3v3h-3zm22 2h3v3h-3zm36 0h3v3h-3zm42-4h3v3h-3zm22 2h3v3h-3z" fill="url(#tq-ph)" stroke="none"/>
+  </g>
+  <g mask="url(#tq-v)">
+    <path d="M144 128v-10h216v10Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M150 122h210m-210 3h210" stroke="#4f826e" stroke-width=".6"/>
+    <path d="M152 120v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6m10-6v6" stroke="#4f826e" stroke-width=".5"/>
+  </g>
+</svg>
