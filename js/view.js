@@ -54,13 +54,14 @@ function bayWidth() {
   return height ? Math.max(400, 560 * box.clientWidth / height) : 400;
 }
 
-export function renderScene(era, parts, highlight) {
+// outside: after the launch the robot stands outside under the sky instead of in the bay.
+export function renderScene(era, parts, highlight, outside = false) {
   const box = byId('robot');
   const width = bayWidth();
-  box.innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width });
+  box.innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width, outside });
   // the first render sizes the box; draw once more if the panel turned out wider than that
   const fitted = bayWidth();
-  if (Math.abs(fitted - width) > 8) box.innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width: fitted });
+  if (Math.abs(fitted - width) > 8) box.innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width: fitted, outside });
 }
 
 // The workbench: the in-progress season's key in the socket and its part filling up on the tray.
@@ -74,6 +75,26 @@ export function renderBench(active, number, partName) {
   const after = working.enamel_episode != null && working.watched >= working.enamel_episode;
   well.innerHTML = SentaiKeys.renderKey(working.id, after ? 'after' : 'before', {label: keyLabel(working)});
   const tray = byId('tray');
+  if (working.launch) {
+    // the launch key has no part: the finished robot charges on the tray as the season is watched
+    tray.innerHTML = SentaiRobot.render(SentaiRobot.parts.length, { cradle: false });
+    const svg = tray.firstElementChild;
+    svg.setAttribute('aria-hidden', 'true');
+    const clip = document.createElementNS(svg.namespaceURI, 'clipPath');
+    clip.id = 'workpiece-progress';
+    const rect = document.createElementNS(svg.namespaceURI, 'rect');
+    const [w, h] = SentaiRobot.size, filled = working.episodes ? h * working.watched / working.episodes : 0;
+    for (const [name, value] of Object.entries({x: 0, y: h - filled, width: w, height: filled})) rect.setAttribute(name, value);
+    clip.append(rect);
+    svg.querySelector('defs')?.append(clip);
+    const lit = document.createElementNS(svg.namespaceURI, 'g');
+    lit.setAttribute('clip-path', 'url(#workpiece-progress)');
+    for (const node of [...svg.children]) if (node.tagName !== 'defs') lit.append(node.cloneNode(true));
+    for (const node of [...svg.children]) if (node.tagName !== 'defs') node.setAttribute('opacity', '.25');
+    svg.append(lit);
+    lit.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    return;
+  }
   tray.innerHTML = SentaiRobot.render([number(working)], { cradle: false });
   const svg = tray.firstElementChild;
   svg.setAttribute('aria-hidden', 'true'); // the part's name and progress are written out beside it
@@ -117,7 +138,7 @@ export function rackSlot(season, {installed, installing}) {
 
 // Season details: chips for year, era, status and rank (coloured by data-kind), the episode bar,
 // the robot part, the install button and the specials that follow the season.
-export function renderDetails(season, {installed, rank, partName, related, onReplay}) {
+export function renderDetails(season, {installed, launch = false, rank, partName, related, onReplay}) {
   const details = byId('details');
   const chip = (text, kind) => {
     const node = element('span', text);
@@ -136,10 +157,10 @@ export function renderDetails(season, {installed, rank, partName, related, onRep
   if (season.episodes > 0) watched.append(progressBar(season, 'Episodes watched in ' + (season.short ?? season.title)));
   const part = element('p', '');
   part.className = 'detail-part';
-  part.append(element('span', 'Robot part'), element('strong', partName));
+  part.append(element('span', launch ? 'Finale' : 'Robot part'), element('strong', launch ? 'Launches the finished robot' : partName));
   details.append(watched, part);
   // Every season can show its key turn and part install: a replay once installed, a preview before.
-  const replay = element('button', installed ? 'Replay install' : 'Preview install');
+  const replay = element('button', (installed ? 'Replay ' : 'Preview ') + (launch ? 'launch' : 'install'));
   replay.type = 'button';
   replay.className = 'console-btn replay';
   replay.onclick = onReplay;

@@ -76,6 +76,7 @@ const SEASON_FIELDS = [
   ['status', true, false, (v) => STATUSES.includes(v), oneOf(STATUSES)],
   ['note', true, true, isText, 'a non-empty string or null'],
   ['enamel_episode', false, true, (v) => isInt(v) && v >= 1, 'a positive integer or null'],
+  ['launch', false, false, (v) => v === true, 'true (leave it out otherwise)'],
 ];
 const SPECIAL_FIELDS = [
   ['id', true, false, slug, 'a lowercase slug'],
@@ -129,7 +130,10 @@ export function check(data) {
   const ids = new Map();
 
   // Seasons
-  if (seasons.length !== 41) err(`expected 41 seasons, found ${seasons.length}`);
+  // 41 seasons install the robot's 41 parts; the 42nd, the launch season (Zenkaiger), comes last and installs none.
+  if (seasons.length !== 42) err(`expected 42 seasons, found ${seasons.length}`);
+  const launches = seasons.filter((s) => isObject(s) && s.launch === true);
+  if (launches.length !== 1 || seasons[seasons.length - 1]?.launch !== true) err('exactly one season, the last, must have launch: true');
   let lastYear = 0;
   seasons.forEach((s, n) => {
     const sid = s.id;

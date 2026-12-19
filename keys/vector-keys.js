@@ -606,6 +606,36 @@
       marksY: 188, socketY: 218,
       socket: { kind: 'gem', x: 120, y: 218, r: 17 },
     },
+    // The launch key (docs/DESIGN.md, "The ending"): the Geartlinger's gear cylinder seen face-on, a fluted drum with
+    // five chambers round a gold pin, a Sentai Gear loaded in each in the team's colours (Zenkaizer's white at the top,
+    // then red, yellow, pink and blue). It installs no part: it launches the finished robot.
+    zenkaiger: (() => {
+      const cx = 120, cy = 124, R0 = 104, flute = 14, step = Math.PI * 2 / 5;
+      const pts = [];
+      for (let i = 0; i <= 240; i++) {
+        const a = i / 240 * Math.PI * 2 - Math.PI / 2;
+        const off = ((a + Math.PI / 2 - step / 2) % step + step) % step, d = Math.min(off, step - off);
+        const r = R0 - flute * Math.exp(-((d / .2) ** 2));
+        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      }
+      const at = i => { const a = -Math.PI / 2 + i * step; return [cx + Math.cos(a) * 57, cy + Math.sin(a) * 57]; };
+      const TEAM = ['#FFFFFF', '#E23B3B', '#F2C230', '#F27AB3', '#2F6FE0'];
+      return {
+        base: '#E9EDF2', accent: '#E9B949', marks: 5,
+        frame: poly(pts),
+        parts: [
+          ...TEAM.map((c, i) => [ring(...at(i), 25, 21), 0]),
+          ...TEAM.map((c, i) => [circle(...at(i), 20), -0.55]),
+          ...TEAM.map((c, i) => [gear(...at(i), 18, 13.5, 8), c]),
+          ...TEAM.map((c, i) => [circle(...at(i), 4.5), -0.3]),
+          [ring(cx, cy, 18, 12), 0],
+          [circle(cx, cy, 7), -0.3],
+        ],
+        lines: Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + (i + .5) * step;
+          return `M${(cx + Math.cos(a) * 22).toFixed(1)} ${(cy + Math.sin(a) * 22).toFixed(1)} L${(cx + Math.cos(a) * 40).toFixed(1)} ${(cy + Math.sin(a) * 40).toFixed(1)}`; }),
+        marksY: 208, socketY: 238,
+      };
+    })(),
   };
 
   const BARE = ['#eef0ec', '#a9adab', '#6c706f'];

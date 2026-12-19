@@ -45,39 +45,47 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     + (currentSpecial ? ' · Current: ' + currentSpecial.title : '');
   showLogButton(seasons, specials, current);
 
-  const completed = seasons.filter(s => s.status === 'done');
+  // The launch season (Zenkaiger, DESIGN.md "The ending") installs no part: its key launches the finished robot, and it
+  // counts as complete only once the specials watched after it are done too, since it fires when the log is finished.
+  const finished = s => s.status === 'done' && (!s.launch || specials.filter(x => x.after === s.id).every(x => x.status === 'done'));
+  const completed = seasons.filter(finished);
   const pending = installationsSinceLastVisit(completed);
   let selected = active ?? seasons[seasons.length - 1];
-  const number = season => seasons.indexOf(season) + 1;
-  const partName = season => SentaiRobot.parts[number(season) - 1].name;
+  const parts = seasons.filter(s => !s.launch);
+  const number = season => season.launch ? null : parts.indexOf(season) + 1;
+  const partName = season => season.launch ? 'Launch' : SentaiRobot.parts[number(season) - 1].name;
   const accent = SentaiHangar.ERAS[era].accent;
-  const installed = new Set(completed.filter(s => !pending.includes(s)).map(number));
+  const installed = new Set(completed.filter(s => !pending.includes(s) && !s.launch).map(number));
+  // launched: the robot stands outside (Axel's pick for after the launch); preview flips it only while one plays
+  const state = {launched: completed.some(s => s.launch && !pending.includes(s))};
+  const done = season => season.launch ? state.launched : installed.has(number(season));
   const rack = byId('keys');
   for (const [id, direction] of [['rack-prev', -1], ['rack-next', 1]]) {
     byId(id).onclick = () => rack.scrollBy({left: direction * rack.clientWidth, behavior: 'instant'});
   }
-  const slotOf = season => rack.children[number(season) - 1];
+  const slotOf = season => rack.children[seasons.indexOf(season)];
 
   let lastScene = null;
-  function scene(parts, highlight) {
-    lastScene = [parts, highlight];
-    renderScene(era, parts, highlight);
-    byId('installed').textContent = installed.size + ' / ' + seasons.length + ' installed';
+  function scene(list, highlight) {
+    lastScene = [list, highlight];
+    renderScene(era, list, highlight, state.launched);
+    byId('installed').textContent = installed.size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
   }
   const showBench = () => renderBench(active, number, partName);
   function centerSlot(slot) {
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   }
-  const playInstallations = createInstaller({rack, pending, completed, installed, accent, doneLabel: labels.done,
+  const playInstallations = createInstaller({rack, pending, completed, installed, state, accent, doneLabel: labels.done,
     number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected: () => selected});
 
   function select(season) {
     for (const button of rack.children) button.setAttribute('aria-pressed', String(button.value === season.id));
     selected = season;
     SentaiKeyTurn.preload([season.id]);
-    scene(installed, installed.has(number(season)) ? number(season) : null);
+    scene(installed, !season.launch && installed.has(number(season)) ? number(season) : null);
     renderDetails(season, {
-      installed: installed.has(number(season)),
+      installed: done(season),
+      launch: !!season.launch,
       rank: rankings.indexOf(season.id),
       partName: partName(season),
       related: specials.filter(s => s.after === season.id),
@@ -85,7 +93,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     });
   }
   seasons.forEach((s, i) => {
-    const button = rackSlot(s, {installed: installed.has(i + 1), installing: pending.includes(s)});
+    const button = rackSlot(s, {installed: done(s), installing: pending.includes(s)});
     button.addEventListener('click', () => {
       select(s);
       byId('panel').hidden = false;

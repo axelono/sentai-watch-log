@@ -456,6 +456,18 @@
       "watched": 0,
       "status": "planned",
       "note": null
+    },
+    {
+      "id": "zenkaiger",
+      "title": "Kikai Sentai Zenkaiger",
+      "short": "Zenkaiger",
+      "year": 2021,
+      "era": "Reiwa",
+      "episodes": 49,
+      "watched": 0,
+      "status": "planned",
+      "note": null,
+      "launch": true
     }
   ],
   "specials": [

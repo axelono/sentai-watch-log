@@ -93,13 +93,14 @@ function holdScroll(stage, rackKey) {
 // list. preview: a replay or a ?preview= link, which changes nothing: the rack slot and the robot go back
 // to their real state once the landing ends. hq carries the HQ's state and drawing callbacks.
 export function createInstaller(hq) {
-  const {rack, pending, completed, installed, accent, doneLabel, number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected} = hq;
+  const {rack, pending, completed, installed, state, accent, doneLabel, number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected} = hq;
   const well = byId('keywell');
   return async function playInstallations(list = pending, {preview = false} = {}) {
     if (!list.length || rack.inert) return;
     rack.inert = byId('log-next').inert = true;
     byId('panel').hidden = true;
     const release = holdScroll(byId('stage'), slotOf(list[0]).firstElementChild);
+    const wasLaunched = state.launched;
     try {
       for (const season of list) {
         const slot = slotOf(season);
@@ -111,14 +112,19 @@ export function createInstaller(hq) {
         }
         centerSlot(slot);
         const n = number(season);
-        scene([...installed, n]);
+        // the launch season has no part: the robot starts in the bay and its key launches it (DESIGN.md, "The ending")
+        if (season.launch) state.launched = false;
+        scene(season.launch ? installed : [...installed, n]);
         byId('tray').replaceChildren();
-        byId('part').textContent = 'Installing ' + partName(season);
+        byId('part').textContent = season.launch ? 'Launch' : 'Installing ' + partName(season);
         byId('assembly').hidden = true;
         await SentaiKeyTurn.load(season.id);
         const turn = SentaiKeyTurn.mount(well, season.id, {accent, label: keyLabel(season)});
-        const job = SentaiInstall.create({stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), part: n, bench: byId('tray'), accent,
-          flight: SentaiKeyTurn.themes[season.id]?.flight, rack: slot.firstElementChild});
+        const options = {stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), bench: byId('tray'), accent,
+          flight: SentaiKeyTurn.themes[season.id]?.flight, rack: slot.firstElementChild};
+        const job = season.launch
+          ? SentaiInstall.launch({...options, onLaunched: () => { state.launched = true; scene(installed); }})
+          : SentaiInstall.create({...options, part: n});
         try {
           await installKey(turn, job, slot);
         } catch (error) {
@@ -129,9 +135,10 @@ export function createInstaller(hq) {
           job.destroy();
           well.style.clipPath = '';
         }
+        if (season.launch) state.launched = true;
         if (!preview) {
-          installed.add(n);
-          rememberInstalled(completed.filter(s => installed.has(number(s))));
+          if (!season.launch) installed.add(n);
+          rememberInstalled(completed.filter(s => s.launch ? state.launched : installed.has(number(s))));
         }
         slot.firstElementChild.innerHTML = SentaiKeys.renderKey(season.id, 'after');
         slot.querySelector('small').textContent = doneLabel;
@@ -143,6 +150,7 @@ export function createInstaller(hq) {
         }
       }
     } finally {
+      if (preview) state.launched = wasLaunched;
       release();
       rack.inert = byId('log-next').inert = false;
       byId('assembly').hidden = false;
