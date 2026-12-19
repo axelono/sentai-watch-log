@@ -58,7 +58,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const installed = new Set(completed.filter(s => !pending.includes(s) && !s.launch).map(number));
   // launched: the robot stands outside (Axel's pick for after the launch); preview flips it only while one plays
   const state = {launched: completed.some(s => s.launch && !pending.includes(s))};
-  const done = season => season.launch ? state.launched : installed.has(number(season));
+  const isDone = season => season.launch ? state.launched : installed.has(number(season));
   const rack = byId('keys');
   for (const [id, direction] of [['rack-prev', -1], ['rack-next', 1]]) {
     byId(id).onclick = () => rack.scrollBy({left: direction * rack.clientWidth, behavior: 'instant'});
@@ -84,7 +84,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     SentaiKeyTurn.preload([season.id]);
     scene(installed, !season.launch && installed.has(number(season)) ? number(season) : null);
     renderDetails(season, {
-      installed: done(season),
+      installed: isDone(season),
       launch: !!season.launch,
       rank: rankings.indexOf(season.id),
       partName: partName(season),
@@ -93,7 +93,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     });
   }
   seasons.forEach((s, i) => {
-    const button = rackSlot(s, {installed: done(s), installing: pending.includes(s)});
+    const button = rackSlot(s, {installed: isDone(s), installing: pending.includes(s)});
     button.addEventListener('click', () => {
       select(s);
       byId('panel').hidden = false;
