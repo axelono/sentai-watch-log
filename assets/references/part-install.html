@@ -59,16 +59,21 @@ function setup(){
   $('keywell').style.clipPath='';
   if(job)job.destroy();
   for(const a of $('stage').getAnimations({subtree:true}))a.cancel();
-  const i=+$('season').value, s=seasons[i], n=i+1, era=eraOf(n), accent=SentaiHangar.ERAS[era].accent;
+  const i=+$('season').value, s=seasons[i], n=s.launch?41:i+1, era=eraOf(n), accent=SentaiHangar.ERAS[era].accent;
+  const partName=s.launch?'Launch':SentaiRobot.parts[i].name;
   $('rackKey').innerHTML=SentaiKeys.renderKey(s.id,'empty',{label:s.name+' rack slot'});
   $('rack').classList.remove('complete');
   turn=SentaiKeyTurn.mount($('keywell'),s.id,{label:s.name,accent});
-  $('hangar').innerHTML=SentaiHangar.scene(era,n,{label:`${era} Hangar`});
+  $('hangar').innerHTML=SentaiHangar.scene(era,s.launch?41:n,{label:`${era} Hangar`});
+  $('tray').replaceChildren();
   $('lamp').style.background='#8e784c';$('lamp').style.boxShadow='';
   const robot=$('hangar').querySelector('svg[data-robot]');
-  job=SentaiInstall.create({stage:$('stage'),robot,part:n,bench:$('tray'),accent,flight:SentaiKeyTurn.themes[s.id]?.flight,rack:$('rackKey')});
-  $('state').textContent=`${s.name} · ${SentaiRobot.parts[i].name} on the bench`;
-  return {s,n,accent,part:SentaiRobot.parts[i].name};
+  // the launch season (Zenkaiger) has no part: its key launches the finished robot, which is left standing outside
+  const o={stage:$('stage'),robot,bench:$('tray'),accent,flight:SentaiKeyTurn.themes[s.id]?.flight,rack:$('rackKey')};
+  job=s.launch?SentaiInstall.launch({...o,onLaunched:()=>{$('hangar').innerHTML=SentaiHangar.scene(era,41,{label:'The robot outside the Hangar'},{outside:true});}})
+    :SentaiInstall.create({...o,part:n});
+  $('state').textContent=s.launch?`${s.name} · the launch key`:`${s.name} · ${partName} on the bench`;
+  return {s,n,accent,part:partName};
 }
 async function play(){
   if(running || !seasons.length)return;
@@ -82,7 +87,7 @@ async function play(){
     const settle=()=>{
       $('rackKey').innerHTML=SentaiKeys.renderKey(s.id,'after',{label:s.name+' completed key'});
       $('rack').classList.add('complete');
-      turn.key.style.opacity=0;turn.finish();$('lamp').style.background='#8fe7b0';$('state').textContent=`${part} installed · key back on the rack`;};
+      turn.key.style.opacity=0;turn.finish();$('lamp').style.background='#8fe7b0';$('state').textContent=s.launch?'Launched · key back on the rack':`${part} installed · key back on the rack`;};
     if(reduce){job.done();settle();return}
     const o={fill:'forwards'};
     const keyNode=turn.key;
@@ -139,9 +144,13 @@ async function play(){
   }
 }
 fetch('../../data/sentai.json').then(r=>r.json()).then(d=>{
-  seasons=d.seasons.map(s=>({id:s.id,name:s.short||s.title}));
-  $('season').innerHTML=seasons.map((s,i)=>SentaiKeys.ids.includes(s.id)?`<option value="${i}">${i+1}. ${s.name} → ${SentaiRobot.parts[i].name}</option>`:'').join('');
-  $('season').value=seasons.findIndex(s=>s.id==='gingaman');
+  seasons=d.seasons.map(s=>({id:s.id,name:s.short||s.title,launch:!!s.launch}));
+  $('season').innerHTML=seasons.map((s,i)=>SentaiKeys.ids.includes(s.id)?`<option value="${i}">${i+1}. ${s.name} → ${s.launch?'Launch':SentaiRobot.parts[i].name}</option>`:'').join('');
+  // ?season=<id> picks the season to open on (Gingaman by default)
+  const want=new URLSearchParams(location.search).get('season');
+  const at=seasons.findIndex(s=>s.id===want);
+  $('season').value=at>=0&&SentaiKeys.ids.includes(want)?at:seasons.findIndex(s=>s.id==='gingaman');
+  SentaiKeyTurn.load(seasons[+$('season').value].id);
   setup();
   $('play').disabled=false;
 });

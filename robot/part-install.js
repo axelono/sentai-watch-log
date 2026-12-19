@@ -317,5 +317,31 @@
     return { outline, fly, done: () => land(false), destroy, split, get landingFinished() { return landingFinished; } };
   }
 
-  root.SentaiInstall = { create };
+  // The launch (Zenkaiger, DESIGN.md "The ending"): no part flies. The season's flight.trail runs for flight.duration
+  // with no pieces (a stop() is called when it ends), then flight.land plays the launch and the robot left outside.
+  // onLaunched runs as the landing starts, so the page can put the robot outside under the theme's full-page canvas.
+  //   const job = SentaiInstall.launch({ stage, robot, accent, flight, rack, onLaunched });
+  // Same job shape as create(): outline() does nothing, fly() plays both acts, done() and destroy() clean up.
+  function launch(o) {
+    let landingFinished, ended = false;
+    const flight = o.flight || {};
+    const finish = () => { if (!ended) { ended = true; if (o.onLaunched) o.onLaunched(); } };
+    async function fly() {
+      if (flight.trail) {
+        const ms = flight.duration || 1000;
+        let stop = null;
+        try { stop = flight.trail({ overlay: null, pieces: [], stage: o.stage, accent: o.accent, robot: o.robot, bbox: null, duration: ms }); }
+        catch (e) { root.console && console.warn('Launch: the second act failed to start.', e); }
+        if (stop) await new Promise(r => setTimeout(r, ms));
+        if (typeof stop === 'function') stop();
+      }
+      if (flight.land) {
+        landingFinished = Promise.resolve().then(() => flight.land({ robot: o.robot, accent: o.accent, rack: o.rack || null, launched: finish }))
+          .catch(e => { root.console && console.warn('Launch: the last act failed.', e); }).then(finish);
+      } else finish();
+    }
+    return { outline() {}, fly, done: finish, destroy() {}, split: false, get landingFinished() { return landingFinished; } };
+  }
+
+  root.SentaiInstall = { create, launch };
 })(typeof window !== 'undefined' ? window : globalThis);

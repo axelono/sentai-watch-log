@@ -7,7 +7,7 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 |---|---|---|
 | `current` | object | Pointer to what Axel is watching right now |
 | `current.id` | string | `id` of a season or of a special |
-| `seasons` | array | The 41 seasons, in broadcast order |
+| `seasons` | array | The 42 seasons, in broadcast order: 41 that install the robot's parts, then the launch season (Zenkaiger) |
 | `specials` | array | Movies, VS movies, V-Cinema, specials (in watch order) |
 | `rankings` | array of strings | Season `id`s, best first. Only watched seasons |
 | `special_rankings` | array of strings | Special `id`s (movies, VS movies, V-Cinema, specials), best first, ranked separately from seasons. Only watched specials |
@@ -27,6 +27,7 @@ The frontend may rely on everything listed here. Any change to this schema (rena
 | `status` | string | `"planned"`, `"next"`, `"watching"`, `"done"` |
 | `note` | string or null | Axel's one-line note on the season, shown beside its place in the ranking (like "very close to the top"). There is no numeric rating: the ranking order is the rating, as in his Ultraman Watch Log |
 | `enamel_episode` | integer or null (optional) | Episode at which the key's detail turns to its second enamel (the season's extra-warrior milestone). Missing or `null` = not decided yet. The frontend applies it once `watched >= enamel_episode` and must never display the number before then, to avoid spoilers |
+| `launch` | `true` (optional) | Only on the last season (Zenkaiger): its key installs no part and launches the finished robot instead (DESIGN.md, "The ending"). It fires once the season and every special with `after` set to it are done. Leave the field out on every other season |
 
 ## Special object
 | Field | Type | Values |

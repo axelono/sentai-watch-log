@@ -42,7 +42,8 @@
     {"id": "kyuranger", "title": "Uchuu Sentai Kyuranger", "short": "Kyuranger", "year": 2017, "era": "Heisei", "episodes": 48, "watched": 0, "status": "planned", "note": null, "enamel_episode": 9},
     {"id": "lupat", "title": "Kaitou Sentai Lupinranger VS Keisatsu Sentai Patranger", "short": "Lupinranger VS Patranger", "year": 2018, "era": "Heisei", "episodes": 51, "watched": 0, "status": "planned", "note": null, "enamel_episode": 20},
     {"id": "ryusoulger", "title": "Kishiryu Sentai Ryusoulger", "short": "Ryusoulger", "year": 2019, "era": "Reiwa", "episodes": 48, "watched": 0, "status": "planned", "note": null, "enamel_episode": 14},
-    {"id": "kiramager", "title": "Mashin Sentai Kiramager", "short": "Kiramager", "year": 2020, "era": "Reiwa", "episodes": 45, "watched": 0, "status": "planned", "note": null, "enamel_episode": 11}
+    {"id": "kiramager", "title": "Mashin Sentai Kiramager", "short": "Kiramager", "year": 2020, "era": "Reiwa", "episodes": 45, "watched": 0, "status": "planned", "note": null, "enamel_episode": 11},
+    {"id": "zenkaiger", "title": "Kikai Sentai Zenkaiger", "short": "Zenkaiger", "year": 2021, "era": "Reiwa", "episodes": 49, "watched": 0, "status": "planned", "note": null, "enamel_episode": null, "launch": true}
   ],
   "specials": [
     {"id": "denshi-sentai-denziman-the-movie", "title": "Denshi Sentai Denziman: The Movie", "year": 1980, "type": "movie", "after": "denziman", "status": "planned"},
