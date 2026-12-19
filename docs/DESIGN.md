@@ -414,7 +414,7 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Roll-call scenes (2026-12-13)
 
-Each season gets a CRT line drawing in the roll-call screen, from Axel's mood mockup. Green CRT linework (`#7be79a`) with subdued green shading where it helps the subject read, `viewBox 0 0 360 128`, horizon around y 118, the subject kept right of x 150 (on phones the season name covers the left). Premise only, like the keys; overlap with the key's world is fine. Animate details of the chosen subject, such as spray where the waterfall lands or reflections below the rising sun. Each has a little looping life (CSS in the SVG), scoped to its root class `.scene-<id>` with its own keyframe prefix, because the drawing is inlined into the page (`js/scenes.js` fetches only the active season's file) and its style becomes page-wide. Under Pause motion and reduced motion everything stops and every element stays visible. Add a season by drawing `scenes/<id>.svg` and adding the id to `SCENES` in `js/scenes.js`. Review them all at `assets/references/scenes.html` (`?still` freezes them). Done: Denziman to Gingaman (Axel approved the one-line subjects).
+Each season gets a CRT line drawing in the roll-call screen, from Axel's mood mockup. Green CRT linework (`#7be79a`) with subdued green shading where it helps the subject read, `viewBox 0 0 360 128`, horizon around y 118, the subject kept right of x 150 (on phones the season name covers the left). Premise only, like the keys; overlap with the key's world is fine. Animate details of the chosen subject, such as spray where the waterfall lands or reflections below the rising sun. Each has a little looping life (CSS in the SVG), scoped to its root class `.scene-<id>` with its own keyframe prefix, because the drawing is inlined into the page (`js/scenes.js` fetches only the active season's file) and its style becomes page-wide. Under Pause motion and reduced motion everything stops and every element stays visible. Add a season by drawing `scenes/<id>.svg` and adding the id to `SCENES` in `js/scenes.js`. Review them all at `assets/references/scenes.html` (`?still` freezes them). Done: Denziman to Zenkaiger (Axel approved the one-line subjects).
 
 **Canvas effects layer (Axel's pick after the formats comparison, `assets/references/scene-formats.html`).** A transparent canvas sits over the SVG scene for what line art can't do: rain, a new random bolt each strike, sparks. The SVG keeps its CSS life underneath. Effects live in one library, `js/scene-fx.js`; a season only declares which it uses and where, in scene units (`FX.denziman = { rain, bolt: { to: [281, 28] } }`). It runs at ~30 fps and only while the roll-call is on screen; Pause motion, reduced motion, a background tab and an install stop it and leave one still frame. Every scene now shows through the same window, `viewBox="144 0 216 128"`, so keep everything right of x 144. Level of detail: Kakuranger's (layered ridges, dark fills under the lines, a phosphor scanline pattern on light sources); Denziman and Gingaman are redrawn to it.
 
@@ -451,6 +451,34 @@ Also in this pass:
 - **Bottom fade:** several scenes end in a hard line where their filled ground meets the bottom of the frame (Sun Vulcan, Bioman, Changeman, Flashman, Liveman, Goggle-V). Fade the bottom like the left edge.
 - **Even the set:** after #104, Denziman, Gingaman and Kakuranger are the lightest drawings. Give them the same depth (far terrain, filled middle, foreground) without changing their subjects; keep Denziman's rain and bolts exactly as they are.
 - **PR #98** (the older gallery console) is superseded; close it unless something in it is still wanted.
+
+### Roll-call scenes, GoGoFive to Zenkaiger (Claude, 2026-12-19)
+
+Axel: "the crt animations, we only had it up to gingaman because those were the only keys made"; the subjects stay as proposed, framed to fill the screen, and every scene as dynamic as Denziman: a steady canvas effect plus a random signature event shaped differently each time (`atmosphere` in `js/scene-atmosphere.js`, `EVENTS` in `js/scene-events.js`). Events are local bursts, rings, streaks and beams, never a full-screen flash. Each subject echoes its key and keeps clear of the older scenes (no second volcano, pyramid, castle under a moon, race track or garage). One new streak head, `train`.
+
+- **GoGoFive** - a tower block burning at night, a ladder truck reaching it. Ash, smoke and embers; the fire flares and a jet of water answers.
+- **Timeranger** - the split hourglass over the city of 2000, time rings round it. Orbiting motes and running sand; a time gate cracks open and something escapes, or arrives.
+- **Gaoranger** - the sky island over a sea of clouds, a lion rock at its brow, a waterfall off its edge. Mist and spray; an eagle crosses, the lion roars leaves loose, or a shark leaps from the clouds.
+- **Hurricaneger** - a whirlwind over the sea below a cliff-top ninja school. Rain and whipped leaves; gusts streak across and the funnel's foot bursts.
+- **Abaranger** - a rift to Dino Earth over the city, a frilled dinosaur beyond it. Motes rising in the rift and an old meteor; the rift crackles and leaves blow through.
+- **Dekaranger** - the police tower with its star badge at sunset. Traffic lights on the street; the badge sweeps an alarm beam, or a patrol car speeds past.
+- **Magiranger** - the family house on a wooded hill under a turning spell circle. Fireflies and sparks; a spell drops a star to the house, or something stirs under the town.
+- **Boukenger** - a temple half sunk in a jungle lake, a relic in its door, a survey compass in the sky. Glints and mist; the relic beams up, or the compass needle points the way to the temple.
+- **Gekiranger** - misty stone pillars and a waterfall at dawn, a tiger's eyes in the undergrowth. Spray and motes; three claw slashes tear across, left or right.
+- **Go-onger** - a living Engine on a mountain highway at night, a gate to the other worlds above. Road lights; the Engine boosts, or another bursts out of the gate.
+- **Shinkenger** - the samurai house gate between crest banners, mist seeping from cracks in the yard. Petals and mist; a sword arc cuts the frame.
+- **Goseiger** - the sky tribe's tower above the clouds, halo and carved wings. Drifting feathers; a card of light comes down onto it.
+- **Gokaiger** - the galleon sailing through the sky over the sea. Wisps and sea glints; a cannon shot splashes down, or the flag glints.
+- **Go-Busters** - the Enetron tower over its tank farm. Energy runs in the pipes; the core surges down the pipes, or Hyper Space crackles in the sky.
+- **Kyoryuger** - a mechanical T-rex partner roaring in a canyon, its battery charged. Dust and sparks; a charged roar.
+- **ToQger** - a rainbow rail of light arching over a low town. Lights running the rail; a train of light runs it, or a new rail draws itself.
+- **Ninninger** - a festival drum tower with lanterns, the giant shuriken turning behind it. Lantern glow and confetti; a single firework, or the wheel throws sparks.
+- **Zyuohger** - the cube in the sky over the forest. Motes and leaves; the cube beams down, or an eagle crosses.
+- **Kyuranger** - a starship over a planet's curve, nine lucky-star orbs round it. Stars; the orbs light in turn and one shoots to the planet.
+- **Lupinranger VS Patranger** - rooftops at night, a domed museum with a treasure, a police searchlight and a thief's line. A helicopter light; the thief dashes roof to roof, or the police beam sweeps.
+- **Ryusoulger** - a knight's sword in a stone ridge beside a buried dinosaur skull and a ruined arch. Dust and sparks; the blade beams, or the ground shakes.
+- **Kiramager** - a crystal cluster of the gem planet on a rocky shore. Sparkles on the tips; the facets light in turn, or a ray sweeps out.
+- **Zenkaiger** - gear worlds fused into the city round a great sky gear. Motes on the seam; the gears pass a spark, or the seam crackles open.
 
 ### Roll-call scenes, next job (for Codex, picked by Axel 2026-12-13)
 
@@ -576,7 +604,7 @@ Axel found the page "a bit dry" and chose a mix of three directions: closer to t
 - **Motion:** only ambient effects (lamp chase, screen power-on and scan, the in-progress slot's glow, bench lamp breathing, roll-call count-up, panel fade-in), all inside `prefers-reduced-motion: no-preference` in `css/motion.css`. The screen power-on is a smooth brightness warm-up that never hides or flashes the text. The header's **Pause motion** / **Play motion** button (`js/motion.js`, shown only when reduced motion is off, saved in `localStorage`) stops the looping effects (lamp chase, scan sweep, slot glow, lamp breathing). Never transform or filter `body`, `.hero`, the Hangar `figure` or `#stage`: the install animations measure those boxes and use fixed layers on `body`.
 
 ### Command desk prototype
-The roll-call, hangar, rack and ranking readouts share silver fascias, red enamel nameplates and a five-helmet lamp bank. The Roll-Call CRT carries a phosphor illustration for the active season. The sample desk’s “Preview scenery” selector cycles through all nineteen drawings from Denziman to Gingaman without changing watch progress. The gallery uses the same drawings. Each scene shows its still composition during an install, with Pause motion, or under reduced motion. Browsing the rack leaves the active season on the CRT. The workbench uses the existing key and robot vectors; the stage and its ancestors stay free of transforms and clipping masks.
+The roll-call, hangar, rack and ranking readouts share silver fascias, red enamel nameplates and a five-helmet lamp bank. The Roll-Call CRT carries a phosphor illustration for the active season. The sample desk’s “Preview scenery” selector cycles through all 42 drawings from Denziman to Zenkaiger without changing watch progress. The gallery uses the same drawings. Each scene shows its still composition during an install, with Pause motion, or under reduced motion. Browsing the rack leaves the active season on the CRT. The workbench uses the existing key and robot vectors; the stage and its ancestors stay free of transforms and clipping masks.
 
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.

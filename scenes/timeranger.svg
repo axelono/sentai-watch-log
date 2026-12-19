@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-timeranger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Timeranger: a split hourglass hanging over the city of the year 2000, time rings turning round it. The sand runs, the rings turn, the crack glints. */
+    .scene-timeranger .sand { stroke-dasharray:1.5 2.5; animation:tr-sand .5s linear infinite }
+    @keyframes tr-sand { to { stroke-dashoffset:-4 } }
+    .scene-timeranger .ring { transform-box:fill-box; transform-origin:center; animation:tr-ring 24s linear infinite }
+    .scene-timeranger .ring.b { animation-duration:36s; animation-direction:reverse }
+    @keyframes tr-ring { to { transform:rotate(360deg) } }
+    .scene-timeranger .crack { animation:tr-crack 4.5s steps(1,end) infinite }
+    @keyframes tr-crack { 70% { opacity:.35 } 74% { opacity:1 } }
+    .scene-timeranger .blink { animation:tr-blink 2.2s steps(1,end) infinite }
+    @keyframes tr-blink { 50% { opacity:.2 } }
+    @media (prefers-reduced-motion: reduce) { .scene-timeranger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="tr-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="tr-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="tr-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#tr-edge)"/></mask>
+  </defs>
+  <g mask="url(#tr-v)">
+    <path d="M176 12h1M214 22h1M346 18h1M240 8h1M336 40h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <g stroke="#4f826e" stroke-width=".7">
+      <ellipse class="ring" cx="296" cy="46" rx="46" ry="12" stroke-dasharray="6 4"/>
+      <ellipse class="ring b" cx="296" cy="46" rx="34" ry="8" stroke-dasharray="2 5"/>
+    </g>
+    <path d="M144 100V86h10v-8h8v12h10V74h6v-6h2v6h6v22h12V82h14v12h8V70l4-6 4 6v26h10V86h12v8h10V78h14v14h8v-8h12v10h14V84h12v16Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M158 80h2v1h-2zM158 86h2v1h-2zM158 92h2v1h-2zM186 86h2v1h-2zM191 86h2v1h-2zM186 91h2v1h-2zM191 91h2v1h-2zM248 82h2v1h-2zM248 88h2v1h-2zM248 94h2v1h-2zM326 88h2v1h-2zM331 88h2v1h-2zM326 93h2v1h-2zM331 93h2v1h-2z" fill="#4f826e" stroke="none"/>
+  </g>
+  <g mask="url(#tr-v)">
+    <path d="M144 118V104l14-4 6-14h4l6 14 22 2V92h16v10l20-2V88h10v-8h8v8h10v12l18 2 V94h20v8h14V90h12v12l18 2v14Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path class="blink" d="M166 86v-6m-2 0h4" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M196 96h3v2h-3zM202 96h3v2h-3zM196 102h3v2h-3zM202 102h3v2h-3zM236 92h3v2h-3zM242 92h3v2h-3zM236 98h3v2h-3zM242 98h3v2h-3zM236 104h3v2h-3zM242 104h3v2h-3zM292 98h3v2h-3zM297 98h3v2h-3zM302 98h3v2h-3zM324 94h3v2h-3zM330 94h3v2h-3zM324 100h3v2h-3zM330 100h3v2h-3z" fill="#092c25" stroke="#4f826e" stroke-width=".6"/>
+    <path d="M276 14h40l-2 4h-36Zm0 64h40l-2-4h-36Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M279 18v56m34-56v56" stroke="#74bd90" stroke-width="1.1"/>
+    <path d="M282 18q0 16 12 26 2 2 0 3-12 10-12 27h28q0-17-12-27-2-1 0-3 12-10 12-26Z" fill="#10362b" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M286 30q10 0 20 0-4 8-10 13-6-5-10-13Z" fill="url(#tr-ph)" stroke="none"/>
+    <path d="M285 73q0-7 11-10 11 3 11 10Z" fill="url(#tr-ph)" stroke="#74bd90" stroke-width=".6"/>
+    <path class="sand" d="M296 44v20" stroke="#d6ffd6" stroke-width="1"/>
+    <path class="crack" d="M289 24l5 8-2 5 5 6-1 6 5 7-2 6 4 5" stroke="#e8ffe8" stroke-width=".9"/>
+  </g>
+  <g mask="url(#tr-v)">
+    <path d="M144 128v-8q50-4 104-2 60 2 112-1v11Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M160 124h30m20 1h46m24-1h40m10 1h20" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M296 120h10m-6 3h8" stroke="#a5f3af" stroke-width=".6" opacity=".6"/>
+  </g>
+</svg>

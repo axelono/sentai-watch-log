@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-abaranger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Abaranger: a rift to Dino Earth hangs over the city, ferns and a frilled dinosaur on the far side. The rift shimmers, the ferns sway, a meteor trail hangs in the old sky. */
+    .scene-abaranger .rift { animation:ab-rift 2.4s ease-in-out infinite alternate }
+    @keyframes ab-rift { to { opacity:.55 } }
+    .scene-abaranger .fern { transform-box:fill-box; transform-origin:50% 100%; animation:ab-fern 4s ease-in-out infinite alternate }
+    .scene-abaranger .fern.b { animation-duration:5.2s; animation-delay:-2s }
+    @keyframes ab-fern { to { transform:rotate(4deg) } }
+    .scene-abaranger .eye { animation:ab-eye 5s steps(1,end) infinite }
+    @keyframes ab-eye { 80% { opacity:.15 } 83% { opacity:1 } }
+    .scene-abaranger .lit { animation:ab-lit 4s steps(1,end) infinite }
+    @keyframes ab-lit { 50% { opacity:.4 } }
+    @media (prefers-reduced-motion: reduce) { .scene-abaranger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="ab-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="ab-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="ab-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#ab-edge)"/></mask>
+  </defs>
+  <g mask="url(#ab-v)">
+    <path d="M172 12h1M340 16h1M352 34h1M196 26h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M150 104V90h10V80h8v10h6V72h12v28h10V86h8v14" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M300 104V84h8v-8h10v24h8V70h10v14h8v-10h10v30" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M176 78h2v1h-2zM181 78h2v1h-2zM176 84h2v1h-2zM181 84h2v1h-2zM176 90h2v1h-2zM181 90h2v1h-2zM328 74h2v1h-2zM328 80h2v1h-2zM328 86h2v1h-2zM328 92h2v1h-2z" fill="#4f826e" stroke="none"/>
+  </g>
+  <g mask="url(#ab-v)">
+    <path d="M262 8q-20 26-16 56 2 26 16 52 14-26 16-52 2-30-16-56Z" fill="#10362b" stroke="none"/>
+    <path d="M247 70q10-8 22-6 6-4 9 2" fill="none" stroke="#4f826e" stroke-width=".8"/>
+    <path d="M250 96q6-14 12-18 10-2 14 4M256 86l4 4" stroke="#4f826e" stroke-width=".7"/>
+    <polygon points="259.0,42.5 264.9,42.9 264.5,37.0 269.4,40.3 272.0,35.0 274.6,40.3 279.5,37.0 279.1,42.9 285.0,42.5 281.7,47.4 287.0,50.0 281.7,52.6 285.0,57.5 279.1,57.1 279.5,63.0 272,50" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M268 56l-8-10-8 2-8 6 2 4 6 0 4 4 8 2Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M262 48l-12-10m14 8-6-14m-14 22-4-6" stroke="#e8ffe8" stroke-width=".9"/>
+    <path d="M246 58l6 2m4-6 4 4" stroke="#74bd90" stroke-width=".7"/>
+    <circle class="eye" cx="258" cy="50" r="1" fill="#e8ffe8" stroke="none"/>
+    <g fill="#174838" stroke="#a5f3af" stroke-width=".8">
+      <path class="fern" d="M252 112q-2-14 4-24m-4 10 6-4m-5 8 6-3m-6 9 6-2"/>
+      <path class="fern b" d="M270 112q2-16-4-26m4 12-6-4m6 10-6-3m5 9-6-2"/>
+    </g>
+    <path class="rift" d="M262 8q-20 26-16 56 2 26 16 52 14-26 16-52 2-30-16-56Z" stroke="#d6ffd6" stroke-width="1.3"/>
+    <path d="M262 8q-24 26-20 56 2 28 20 52m0-108q24 26 20 56-2 28-20 52" stroke="#74bd90" stroke-width=".7" stroke-dasharray="3 3"/>
+    <path d="M196 30l40 12" stroke="#a5f3af" stroke-width=".7" stroke-dasharray="1 3"/>
+    <path d="M144 118V104l10-2V92h14v10h8V86h12v6h8v22h10V96h10v18h8V98h8v16l12 2 12-2V90h12v-8h8v8h10v24h10V94h14v-6h8v26h12V100h10v18Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path class="lit" d="M150 106h2v2h-2zM155 106h2v2h-2zM182 94h3v2h-3zM182 99h3v2h-3zM182 104h3v2h-3zM290 92h3v2h-3zM295 92h3v2h-3zM290 98h3v2h-3zM295 98h3v2h-3zM290 104h3v2h-3zM295 104h3v2h-3zM326 96h3v2h-3zM332 96h3v2h-3zM326 102h3v2h-3zM332 102h3v2h-3z" fill="url(#ab-ph)" stroke="none"/>
+    <path d="M198 100h3v2h-3zM198 106h3v2h-3zM214 102h3v2h-3zM214 108h3v2h-3zM310 90h3v2h-3zM310 96h3v2h-3zM310 102h3v2h-3z" fill="#092c25" stroke="#4f826e" stroke-width=".5"/>
+  </g>
+  <g mask="url(#ab-v)">
+    <path d="M144 128v-8q50-3 110-2 50 1 106-1v11Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M160 124h30m30 1h36m30-1h30m10 1h20" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M256 121h12m-9 3h7" stroke="#a5f3af" stroke-width=".6" opacity=".6"/>
+  </g>
+</svg>

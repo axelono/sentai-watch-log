@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-goseiger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Goseiger: a slender tower of the sky tribe rises above a sea of clouds, a halo and a pair of carved wings at its top. The halo turns, the wings glint, feathers drift down. */
+    .scene-goseiger .halo { transform-box:fill-box; transform-origin:center; animation:gs-halo 14s linear infinite }
+    @keyframes gs-halo { to { transform:rotate(360deg) } }
+    .scene-goseiger .wing { animation:gs-wing 5s ease-in-out infinite }
+    @keyframes gs-wing { 50% { opacity:.6 } }
+    .scene-goseiger .cloud { animation:gs-cloud 20s ease-in-out infinite alternate }
+    .scene-goseiger .cloud.b { animation-duration:27s; animation-delay:-9s }
+    @keyframes gs-cloud { to { transform:translateX(-12px) } }
+    @media (prefers-reduced-motion: reduce) { .scene-goseiger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="gs-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="gs-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="gs-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#gs-edge)"/></mask>
+  </defs>
+  <g mask="url(#gs-v)">
+    <path d="M160 16h1M190 34h1M226 10h1M350 22h1M338 50h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M144 76q20-6 40-2 20-8 40-2" stroke="#4f826e" stroke-width=".8"/>
+    <path class="cloud b" d="M150 66q8-6 16-2 8-6 16 0 6-4 12 2m130-4q8-6 16-2 8-6 16 2" stroke="#4f826e" stroke-width=".8"/>
+  </g>
+  <g mask="url(#gs-v)">
+    <path d="M288 112V40l4-12h8l4 12v72Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M292 44h16m-16 12h16m-16 12h16m-16 12h16" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M296 32v76m4-76v76" stroke="#74bd90" stroke-width=".6"/>
+    <path class="wing" d="M292 34q-12-12-30-10 8 4 12 10-10-2-18 2 10 2 16 6-8 2-12 6 14 0 32-6Zm16 0q12-12 30-10-8 4-12 10 10-2 18 2-10 2-16 6 8 2 12 6-14 0-32-6Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M276 32q-6-2-10-2m48 2q6-2 10-2m-50 6q-6 0-12 2m52-2q6 0 12 2" stroke="#74bd90" stroke-width=".6"/>
+    <ellipse class="halo" cx="296" cy="16" rx="10" ry="3.4" stroke="#e8ffe8" stroke-width="1" stroke-dasharray="3 2"/>
+    <circle cx="296" cy="24" r="3" fill="url(#gs-ph)" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M326 112V70l3-6 3 6v42m-82 0V80l3-6 3 6v32" fill="#12382f" stroke="#74bd90" stroke-width=".8"/>
+    <path class="cloud" d="M144 104q8-10 20-6 8-10 20-4 10-8 22 0 10-6 20 2 10-6 20 2 8-4 14 2l40-2q10-8 20 0 8-6 18 0 10-6 20 2 8-4 14 2v18H144Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
+    <path class="cloud b" d="M152 94q8-6 16-2 6-6 14 0m140-4q8-6 16-2 6-6 14 0" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+  <g mask="url(#gs-v)">
+    <path d="M144 128v-14q16-6 30-2 14-8 30-2 16-6 30 0 20-6 36 0 14-6 28 0 16-6 30 0 18-4 32 2v16Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M160 118q10-3 20 0m40 0q12-3 24 0m40 0q14-3 28 0m20 0q10-3 20 0" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+</svg>

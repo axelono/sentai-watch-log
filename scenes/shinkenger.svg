@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-shinkenger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Shinkenger: the samurai house gate at dusk, banners with the crest on either side, the river of the dead seeping mist through cracks in the yard. The banners stir, mist creeps, the lanterns glow. */
+    .scene-shinkenger .banner { transform-box:fill-box; transform-origin:0 0; animation:sk-flag 3.4s ease-in-out infinite alternate }
+    .scene-shinkenger .banner.b { animation-duration:4.1s; animation-delay:-1.5s }
+    @keyframes sk-flag { to { transform:skewY(4deg) } }
+    .scene-shinkenger .lantern { animation:sk-lamp 4s ease-in-out infinite }
+    @keyframes sk-lamp { 50% { opacity:.55 } }
+    .scene-shinkenger .crack { animation:sk-crack 3s ease-in-out infinite alternate }
+    @keyframes sk-crack { to { opacity:.45 } }
+    @media (prefers-reduced-motion: reduce) { .scene-shinkenger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="sk-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="sk-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="sk-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#sk-edge)"/></mask>
+  </defs>
+  <g mask="url(#sk-v)">
+    <circle cx="198" cy="30" r="12" fill="url(#sk-ph)" stroke="#96f2ad"/>
+    <path d="M176 30h44m-46 5h48" stroke="#4f826e" stroke-width=".5"/>
+    <path d="M144 94l24-16 20 8 28-18 26 12 30-16 26 14 24-8 38 10V104H144Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+  <g mask="url(#sk-v)">
+    <path d="M144 104h216v8H144Z" fill="#10362b" stroke="none"/>
+    <path d="M144 98h56v8h-56Zm192 0h24v8h-24Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M140 96l6-4h56l4 4m128 0 4-4h26" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M150 100h44m146 0h18" stroke="#4f826e" stroke-width=".6"/>
+    <path d="M258 104V58m76 46V58" stroke="#a5f3af" stroke-width="2.2"/>
+    <path d="M262 104V62m68 42V62" stroke="#74bd90" stroke-width="1"/>
+    <path d="M262 66h68v8h-68Z" fill="#174838" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M248 58q48-10 96 0l-4-6q-44-10-88 0Z" fill="#246047" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M252 54q44-8 88 0m-82-4q38-8 76 0M296 40v4" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M286 46h20v10h-20Z" fill="#092c25" stroke="#a5f3af" stroke-width=".7"/>
+    <polygon class="crest" points="296.0,46.8 297.2,49.4 300.0,49.7 297.9,51.6 298.5,54.4 296.0,53.0 293.5,54.4 294.1,51.6 292.0,49.7 294.8,49.4" fill="url(#sk-ph)" stroke="#e8ffe8" stroke-width=".6"/>
+    <path d="M268 104V74h56v30" fill="#092c25" stroke="#74bd90" stroke-width=".8"/>
+    <path d="M296 74v30" stroke="#4f826e" stroke-width=".8"/>
+    <path d="M226 104V38m-2 0h8m116 66V38m-2 0h8" stroke="#a5f3af" stroke-width=".9"/>
+    <path class="banner" d="M227 40h12v40h-12Z" fill="#174838" stroke="#a5f3af" stroke-width=".8"/>
+    <path class="banner b" d="M349 40h10v40h-10Z" fill="#174838" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M233 48v6m-3-3h6m-3 10v14m116-27v6m-2-3h4m-2 10v14" stroke="#74bd90" stroke-width=".8"/>
+    <path class="lantern" d="M252 80q-4 0-4 5t4 5q4 0 4-5t-4-5Zm88 0q-4 0-4 5t4 5q4 0 4-5t-4-5Z" fill="url(#sk-ph)" stroke="#a5f3af" stroke-width=".7"/>
+    <path d="M252 78v2m88-2v2" stroke="#a5f3af" stroke-width=".6"/>
+  </g>
+  <g mask="url(#sk-v)">
+    <path d="M144 128v-22h216v22Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M160 112h20m10 4h30m60-6h20m20 6h24" stroke="#4f826e" stroke-width=".6"/>
+    <path class="crack" d="M206 114l8-3 6 4 10-2 6 3m52 4 8-3 10 3 6-2" stroke="#d6ffd6" stroke-width=".9"/>
+  </g>
+</svg>

@@ -73,6 +73,144 @@ export const EVENTS = {
   gingaman: { every: [4.5, 8.5], react: '.eye', steps: [
     { kind: 'ring', at: [330, 98], radius: 10, dur: .8 },
     { kind: 'burst', at: [267, 48], count: 26, speed: 1.1, dir: 160, spread: 60, gravity: .02, life: 2.4, shape: 'leaf', delay: .3 } ] },
+  gogofive: { every: [3.5, 7], react: '.fire', steps: [
+    { kind: 'ring', at: [298, 30], radius: 14, aspect: .7, dur: .9 },
+    { kind: 'burst', at: [298, 26], count: 34, speed: 1.9, dir: -90, spread: 100, gravity: .03, life: 1.5, shape: 'ember' },
+    { kind: 'beam', from: [283, 47], to: [284, 22, 24, 22], width: 3, dur: 1.6, delay: .5 },
+    { kind: 'burst', at: [298, 30], count: 12, speed: .6, dir: -90, spread: 50, gravity: -.004, life: 2.6, shape: 'puff', colour: '#8fb59a', delay: .6 } ] },
+  timeranger: { every: [4, 8], react: '.crack', choices: [
+    { steps: [ { kind: 'ring', at: [296, 46], radius: 40, aspect: .3, dur: 1.3 },
+      { kind: 'bolt', from: [252, 44, 4, 4], to: [338, 44, 4, 6], branches: 2, dur: .6, delay: .1 },
+      { kind: 'streak', from: [296, 46], to: [150, 10, 50, 50], arc: -16, dur: 1, tail: .4, head: 'dot', delay: .3, id: 'out' },
+      { kind: 'burst', at: 'out', count: 18, speed: 1.2, spread: 360, gravity: 0, life: .9, shape: 'star', delay: 1.25 } ] },
+    { steps: [ { kind: 'streak', from: [350, 2, 10, 24], to: [296, 46], arc: 10, dur: .8, tail: .5, head: 'dot' },
+      { kind: 'ring', at: [296, 46], radius: 26, dur: 1, delay: .75 },
+      { kind: 'burst', at: [296, 46], count: 22, speed: 1.3, spread: 360, gravity: 0, life: 1.1, shape: 'star', delay: .75 } ] } ] },
+  gaoranger: { every: [4, 8], choices: [
+    { steps: [ { kind: 'streak', from: [358, 6, 4, 20], to: [150, 26, 20, 36], arc: 16, dur: 1.5, tail: .35, head: 'bird' } ] },
+    { react: '.eye', steps: [ { kind: 'ring', at: [314, 34], radius: 20, dur: 1 }, { kind: 'ring', at: [314, 34], radius: 36, dur: 1.2, delay: .2 },
+      { kind: 'burst', at: [266, 36], count: 22, speed: 1.2, dir: 200, spread: 70, gravity: .02, life: 2.2, shape: 'leaf', delay: .25 } ] },
+    { steps: [ { kind: 'streak', from: [170, 98, 40, 2], to: [220, 98, 50, 2], arc: -34, dur: 1.1, tail: .25, head: 'dolphin', id: 'leap' },
+      { kind: 'burst', at: 'leap', count: 20, speed: 1.3, dir: -90, spread: 90, gravity: .07, life: 1, delay: 1.05 } ] } ] },
+  hurricaneger: { every: [3.5, 7], react: '.lamp', steps: [
+    { kind: 'streak', from: [146, 24, 10, 40], to: [356, 14, 4, 60], wave: 6, dur: 1.1, tail: .6, width: 1, head: 'dot' },
+    { kind: 'streak', from: [146, 50, 10, 40], to: [356, 40, 4, 60], wave: 5, dur: 1.2, tail: .6, width: 1, head: 'dot', delay: .15 },
+    { kind: 'ring', at: [252, 114], radius: 40, aspect: .18, dur: 1.2, delay: .4 },
+    { kind: 'burst', at: [252, 112], count: 34, speed: 1.6, dir: -90, spread: 120, gravity: .05, life: 1.2, delay: .45 } ] },
+  abaranger: { every: [3.5, 7], react: '.rift', steps: [
+    { kind: 'bolt', from: [262, 8, 2, 4], to: [246, 46, 4, 30], branches: 1, dur: .6 },
+    { kind: 'bolt', from: [262, 8, 2, 4], to: [274, 46, 4, 30], branches: 1, dur: .6, delay: .08 },
+    { kind: 'ring', at: [262, 62], radius: 32, aspect: .35, dur: 1.2, delay: .1 },
+    { kind: 'burst', at: [262, 64], count: 24, speed: 1.4, spread: 360, gravity: .02, life: 1.8, shape: 'leaf', delay: .15 } ] },
+  dekaranger: { every: [4, 8], react: '.badge', choices: [
+    { steps: [ { kind: 'ring', at: [300, 26], radius: 16, dur: .9 },
+      { kind: 'beam', from: [300, 26], to: [150, 0, 60, 6], width: 10, dur: 1.8, sweep: true, delay: .1 } ] },
+    { steps: [ { kind: 'streak', path: [[362, 121], [300, 121], [220, 121], [144, 121]], dur: 1.3, tail: .2, head: 'car' },
+      { kind: 'ring', at: [300, 26], radius: 14, dur: .8, delay: .2 } ] } ] },
+  magiranger: { every: [4, 8], react: '.window', choices: [
+    { steps: [ { kind: 'ring', at: [296, 26], radius: 26, dur: 1.1 },
+      { kind: 'burst', at: [296, 26], count: 24, speed: 1.3, spread: 360, gravity: .01, life: 1.3, shape: 'star' },
+      { kind: 'streak', from: [296, 30], to: [284, 76, 16, 6], arc: 10, dur: .9, tail: .4, head: 'star', delay: .3 } ] },
+    { steps: [ { kind: 'ring', at: [214, 120], radius: 30, aspect: .15, dur: 1.4 },
+      { kind: 'burst', at: [214, 118], count: 16, speed: .6, dir: -90, spread: 50, gravity: -.004, life: 2.5, shape: 'puff', colour: '#8fb59a' },
+      { kind: 'ring', at: [296, 26], radius: 22, dur: 1, delay: .6 } ] } ] },
+  boukenger: { every: [4, 8], react: '.relic', choices: [
+    { steps: [ { kind: 'ring', at: [284, 86], radius: 18, dur: 1 },
+      { kind: 'beam', from: [284, 84], to: [280, 0, 8, 2], width: 5, dur: 1.6, delay: .1 },
+      { kind: 'burst', at: [284, 86], count: 20, speed: 1.2, spread: 360, gravity: 0, life: 1.2, shape: 'star', delay: .1 } ] },
+    { steps: [ { kind: 'ring', at: [194, 28], radius: 20, dur: .9 },
+      { kind: 'streak', from: [194, 28], to: [282, 58, 4, 4], arc: -12, dur: 1, tail: .4, head: 'dot', delay: .3 },
+      { kind: 'ring', at: [284, 62], radius: 14, dur: 1, delay: 1.25 } ] } ] },
+  gekiranger: { every: [3.5, 7], react: '.eyes', choices: [
+    { steps: [ { kind: 'streak', from: [218, 26, 4, 4], to: [256, 92, 4, 4], dur: .35, tail: .8, width: 2.2, head: 'dot' },
+      { kind: 'streak', from: [228, 24, 4, 4], to: [266, 90, 4, 4], dur: .35, tail: .8, width: 2.2, head: 'dot', delay: .06 },
+      { kind: 'streak', from: [238, 22, 4, 4], to: [276, 88, 4, 4], dur: .35, tail: .8, width: 2.2, head: 'dot', delay: .12 },
+      { kind: 'burst', at: [248, 58], count: 26, speed: 1.6, spread: 360, gravity: .02, life: 1.2, shape: 'ember', delay: .3 } ] },
+    { steps: [ { kind: 'streak', from: [340, 24, 4, 4], to: [300, 92, 4, 4], dur: .35, tail: .8, width: 2.2, head: 'dot' },
+      { kind: 'streak', from: [350, 28, 4, 4], to: [310, 96, 4, 4], dur: .35, tail: .8, width: 2.2, head: 'dot', delay: .06 },
+      { kind: 'streak', from: [358, 34, 2, 4], to: [320, 100, 4, 4], dur: .35, tail: .8, width: 2.2, head: 'dot', delay: .12 },
+      { kind: 'burst', at: [318, 60], count: 26, speed: 1.6, spread: 360, gravity: .02, life: 1.2, shape: 'ember', delay: .3 } ] } ] },
+  'go-onger': { every: [4, 8], choices: [
+    { react: '.blink', steps: [ { kind: 'streak', path: [[146, 116], [226, 104], [306, 94], [360, 82]], dur: 1, tail: .45, head: 'car' },
+      { kind: 'burst', at: [240, 98], count: 14, speed: 1.2, dir: 180, spread: 40, gravity: 0, life: .8 } ] },
+    { steps: [ { kind: 'ring', at: [300, 32], radius: 30, dur: 1.2 },
+      { kind: 'streak', from: [300, 32], to: [150, 60, 60, 30], arc: -12, dur: 1.1, tail: .4, head: 'car', delay: .2 } ] } ] },
+  shinkenger: { every: [3.5, 7], react: '.crest', choices: [
+    { steps: [ { kind: 'streak', from: [180, 14, 20, 20], to: [340, 78, 20, 20], arc: 20, dur: .45, tail: .85, width: 2.2, head: 'dot' },
+      { kind: 'burst', at: [262, 50], count: 18, speed: 1.3, spread: 360, gravity: .01, life: 1, shape: 'star', delay: .3 } ] },
+    { steps: [ { kind: 'streak', from: [150, 70, 10, 30], to: [358, 60, 2, 30], arc: -10, dur: .4, tail: .9, width: 2, head: 'dot' },
+      { kind: 'burst', at: [218, 112], count: 14, speed: .6, dir: -90, spread: 40, gravity: -.004, life: 2.5, shape: 'puff', colour: '#8fb59a', delay: .3 } ] } ] },
+  goseiger: { every: [4, 8], react: '.wing', choices: [
+    { steps: [ { kind: 'streak', from: [296, 0], to: [296, 22], dur: .7, tail: .5, head: 'star' },
+      { kind: 'ring', at: [296, 24], radius: 18, dur: 1, delay: .65 },
+      { kind: 'burst', at: [296, 30], count: 22, speed: 1.2, spread: 360, gravity: .015, life: 2.4, shape: 'leaf', colour: '#e8f6e0', delay: .7 } ] },
+    { steps: [ { kind: 'streak', from: [150, 0, 110, 8], to: [296, 24], arc: 8, dur: 1, tail: .4, head: 'star' },
+      { kind: 'ring', at: [296, 104], radius: 50, aspect: .15, dur: 1.3, delay: .9 },
+      { kind: 'burst', at: [296, 24], count: 18, speed: 1.1, spread: 360, gravity: .015, life: 2, shape: 'leaf', colour: '#e8f6e0', delay: .95 } ] } ] },
+  gokaiger: { every: [4, 8], react: '.flag', choices: [
+    { steps: [ { kind: 'burst', at: [262, 80], count: 10, speed: .5, dir: 180, spread: 60, gravity: -.002, life: 1.6, shape: 'puff', colour: '#8fb59a' },
+      { kind: 'streak', from: [258, 80], to: [150, 104, 50, 4], arc: -14, dur: .9, tail: .35, head: 'dot', id: 'shot' },
+      { kind: 'burst', at: 'shot', count: 20, speed: 1.4, dir: -90, spread: 60, gravity: .07, life: 1, delay: .9 } ] },
+    { steps: [ { kind: 'ring', at: [303, 14], radius: 14, dur: .9 },
+      { kind: 'burst', at: [303, 14], count: 18, speed: 1.2, spread: 360, gravity: .01, life: 1.2, shape: 'star' } ] } ] },
+  'go-busters': { every: [3.5, 7], react: '.core', choices: [
+    { steps: [ { kind: 'ring', at: [300, 56], radius: 16, dur: .9 },
+      { kind: 'streak', path: [[300, 64], [300, 104], [262, 104], [222, 108], [214, 116], [176, 116]], dur: 1, tail: .4, head: 'dot' },
+      { kind: 'burst', at: [180, 116], count: 16, speed: 1.2, dir: -90, spread: 90, gravity: .04, life: 1, delay: .9 } ] },
+    { steps: [ { kind: 'bolt', from: [190, 8, 40, 8], to: [200, 30, 40, 10], branches: 2, dur: .5 },
+      { kind: 'bolt', from: [190, 8, 40, 8], to: [200, 30, 40, 10], branches: 1, dur: .5, delay: .15 },
+      { kind: 'ring', at: [300, 56], radius: 12, dur: .8, delay: .3 } ] } ] },
+  kyoryuger: { every: [3.5, 7], react: '.cell', steps: [
+    { kind: 'ring', at: [226, 50], radius: 26, aspect: .8, dur: 1.1 },
+    { kind: 'ring', at: [226, 50], radius: 40, aspect: .8, dur: 1.2, delay: .2 },
+    { kind: 'bolt', from: [287, 62, 2, 6], to: [262, 36, 40, 20], branches: 2, dur: .5 },
+    { kind: 'burst', at: [290, 110], count: 20, speed: .9, dir: -90, spread: 140, gravity: .04, life: 1.2, shape: 'puff', colour: '#8fb59a' } ] },
+  toqger: { every: [4, 8], react: '.signal', choices: [
+    { steps: [ { kind: 'streak', path: [[144, 116], [180, 104], [214, 90], [244, 70], [274, 48], [304, 32], [350, 26]], dur: 1.4, tail: .35, head: 'train' },
+      { kind: 'burst', at: [350, 26], count: 16, speed: 1.1, spread: 360, gravity: 0, life: 1, shape: 'star', delay: 1.3 } ] },
+    { steps: [ { kind: 'streak', from: [350, 26], to: [150, 20, 30, 60], wave: 4, dur: 1.4, tail: .9, width: 1.4, head: 'dot' } ] } ] },
+  ninninger: { every: [4, 8], choices: [
+    { steps: [ { kind: 'streak', from: [170, 110, 60, 2], to: [170, 12, 60, 20], dur: .8, tail: .5, head: 'dot', id: 'fw' },
+      { kind: 'burst', at: 'fw', count: 30, speed: 1.3, spread: 360, gravity: .02, life: 1.4, shape: 'star', delay: .8 } ] },
+    { react: '.lanterns', steps: [ { kind: 'ring', at: [296, 34], radius: 30, dur: 1 },
+      { kind: 'burst', at: [296, 34], count: 26, speed: 1.6, spread: 360, gravity: .01, life: 1, shape: 'ember' } ] } ] },
+  zyuohger: { every: [4, 8], react: '.face', choices: [
+    { steps: [ { kind: 'ring', at: [296, 34], radius: 26, dur: 1 },
+      { kind: 'beam', from: [296, 52], to: [276, 104, 40, 2], width: 14, dur: 1.6 },
+      { kind: 'burst', at: [296, 104], count: 18, speed: 1.2, dir: -90, spread: 160, gravity: .02, life: 2, shape: 'leaf', delay: .4 } ] },
+    { steps: [ { kind: 'streak', from: [358, 10, 2, 20], to: [150, 40, 20, 30], arc: 14, dur: 1.4, tail: .35, head: 'bird' },
+      { kind: 'ring', at: [296, 34], radius: 18, dur: .9, delay: .6 } ] } ] },
+  kyuranger: { every: [4, 8], react: { sel: '.orb', stagger: .1 }, choices: [
+    { steps: [ { kind: 'ring', at: [278, 30], radius: 10, dur: .6 },
+      { kind: 'streak', from: [280, 52], to: [200, 88, 100, 8], arc: 8, dur: .8, tail: .4, head: 'dot', id: 'hit' },
+      { kind: 'ring', at: 'hit', radius: 14, aspect: .4, dur: 1, delay: .8 },
+      { kind: 'burst', at: 'hit', count: 18, speed: 1.2, spread: 360, gravity: 0, life: 1, shape: 'star', delay: .8 } ] },
+    { steps: [ { kind: 'burst', at: [290, 40], count: 30, speed: 1.6, spread: 360, gravity: 0, life: 1.3, shape: 'star' },
+      { kind: 'ring', at: [290, 40], radius: 50, aspect: .3, dur: 1.3 } ] } ] },
+  lupat: { every: [4, 8], react: '.gem', choices: [
+    { steps: [ { kind: 'streak', from: [218, 68], to: [296, 72, 8, 6], arc: -16, dur: 1, tail: .5, head: 'dot' },
+      { kind: 'burst', at: [284, 96], count: 16, speed: 1, spread: 360, gravity: 0, life: 1, shape: 'star', delay: .8 } ] },
+    { steps: [ { kind: 'ring', at: [330, 40], radius: 16, dur: .9 },
+      { kind: 'beam', from: [330, 40], to: [150, 50, 100, 50], width: 10, dur: 1.6, sweep: true } ] } ] },
+  ryusoulger: { every: [4, 8], react: '.blade', choices: [
+    { steps: [ { kind: 'ring', at: [300, 28], radius: 16, dur: .9 },
+      { kind: 'beam', from: [300, 26], to: [296, 0, 8, 2], width: 6, dur: 1.4 },
+      { kind: 'burst', at: [300, 40], count: 20, speed: 1.2, spread: 360, gravity: .01, life: 1.2, shape: 'star' } ] },
+    { steps: [ { kind: 'ring', at: [300, 112], radius: 40, aspect: .15, dur: 1.2 },
+      { kind: 'burst', at: [300, 110], count: 20, speed: .9, dir: -90, spread: 140, gravity: .04, life: 1.2, shape: 'puff', colour: '#8fb59a' },
+      { kind: 'burst', at: [166, 98], count: 10, speed: .6, dir: -90, spread: 60, gravity: -.004, life: 2, shape: 'puff', colour: '#8fb59a', delay: .3 } ] } ] },
+  kiramager: { every: [3.5, 7], react: { sel: '.facet', stagger: .12 }, choices: [
+    { steps: [ { kind: 'burst', at: [291, 40], count: 32, speed: 1.5, spread: 360, gravity: 0, life: 1.3, shape: 'star' },
+      { kind: 'ring', at: [291, 60], radius: 30, aspect: .6, dur: 1.2 } ] },
+    { steps: [ { kind: 'streak', from: [350, 4, 10, 10], to: [291, 30], arc: 6, dur: .7, tail: .5, head: 'star' },
+      { kind: 'beam', from: [291, 30], to: [150, 20, 40, 60], width: 4, dur: 1.3, sweep: true, delay: .6 } ] } ] },
+  zenkaiger: { every: [3.5, 7], react: '.seam', choices: [
+    { steps: [ { kind: 'ring', at: [296, 36], radius: 34, dur: 1.2 },
+      { kind: 'burst', at: [296, 36], count: 26, speed: 1.5, spread: 360, gravity: .02, life: 1.2, shape: 'star' },
+      { kind: 'streak', from: [296, 36], to: [258, 64], dur: .4, tail: .6, head: 'dot', delay: .3 },
+      { kind: 'ring', at: [258, 64], radius: 14, dur: .8, delay: .65 } ] },
+    { steps: [ { kind: 'bolt', from: [150, 62, 20, 4], to: [350, 46, 10, 6], branches: 3, dur: .7 },
+      { kind: 'ring', at: [296, 36], radius: 26, dur: 1, delay: .2 } ] } ] },
 };
 
 // ---- steps: each returns { at (start, s), dur, draw(g, p) } with random shape chosen now
@@ -127,6 +265,7 @@ function streak(o, ctx) {
     else if (o.head === 'dragon') { g.beginPath(); g.moveTo(4, 0); g.lineTo(-2, -2.5); g.lineTo(-1, 0); g.lineTo(-2, 2.5); g.closePath(); g.fill(); }
     else if (o.head === 'dolphin') { g.beginPath(); g.ellipse(0, 0, 5, 1.6, 0, 0, tau); g.fill(); line(g, -5, 0, -2, -2); line(g, -5, 0, -2, 2); }
     else if (o.head === 'bird') { line(g, 0, 0, -4, -3); line(g, 0, 0, -4, 3); }
+    else if (o.head === 'train') { for (const dx of [-15, -8, -1]) g.fillRect(dx, -2, 6, 3.4); }
     else if (o.head === 'star') { line(g, -2, 0, 4, 0); line(g, 0, -2, 0, 4); }
     else dot(g, 0, 0, 1.8);
     g.restore(); g.lineWidth = 1.5;

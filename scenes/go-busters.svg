@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-go-busters" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Go-Busters: the Enetron tower with its glowing core over a tank farm, glass pipes running out under the street. The core pulses, the warning lamps blink, the tanks hum. */
+    .scene-go-busters .core { animation:gb-core 2.6s ease-in-out infinite }
+    @keyframes gb-core { 50% { opacity:.55 } }
+    .scene-go-busters .lamp { animation:gb-lamp 1.8s steps(1,end) infinite }
+    .scene-go-busters .lamp.b { animation-delay:-.9s }
+    @keyframes gb-lamp { 50% { opacity:.15 } }
+    .scene-go-busters .flow { stroke-dasharray:2 4; animation:gb-flow .8s linear infinite }
+    @keyframes gb-flow { to { stroke-dashoffset:-6 } }
+    @media (prefers-reduced-motion: reduce) { .scene-go-busters * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="gb-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="gb-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="gb-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#gb-edge)"/></mask>
+  </defs>
+  <g mask="url(#gb-v)">
+    <path d="M150 12h1M196 22h1M344 16h1M226 8h1" stroke="#a5f3af" stroke-width="1.2"/>
+    <path d="M144 100V86h10v-8h8v22h6V80h12v20h8V90h10v10h120V84h10v-6h8v22h10V88h14v12Z" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+  </g>
+  <g mask="url(#gb-v)">
+    <path d="M292 34l-10 76m26-76 10 76" stroke="#a5f3af" stroke-width="1.1"/>
+    <path d="M292.0 34l16.0 8M308.0 34l-16.0 8M290.8 42l18.4 8M309.2 42l-18.4 8M289.6 50l20.8 8M310.4 50l-20.8 8M288.4 58l23.2 8M311.6 58l-23.2 8M287.2 66l25.6 8M312.8 66l-25.6 8M286.0 74l28.0 8M314.0 74l-28.0 8M284.8 82l30.4 8M315.2 82l-30.4 8M283.6 90l32.8 8M316.4 90l-32.8 8M282.4 98l35.2 8M317.6 98l-35.2 8" stroke="#74bd90" stroke-width=".7"/>
+    <path d="M288 34h24l-4-6h-16Z" fill="#246047" stroke="#a5f3af" stroke-width=".85"/>
+    <path d="M300 28V14m-3 0h6" stroke="#a5f3af" stroke-width=".9"/>
+    <circle class="lamp" cx="300" cy="13" r="1.4" fill="#e8ffe8" stroke="none"/>
+    <circle cx="300" cy="56" r="9" fill="#10362b" stroke="#a5f3af" stroke-width=".9"/>
+    <circle class="core" cx="300" cy="56" r="6" fill="url(#gb-ph)" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M291 56h-6m24 0h6m-15-9v-5m0 23v5" stroke="#a5f3af" stroke-width=".8"/>
+    <g fill="#174838" stroke="#a5f3af" stroke-width=".85">
+      <path d="M214 110V88q0-4 14-4t14 4v22Z"/><path d="M246 110V92q0-3 11-3t11 3v18Z"/><path d="M326 110V86q0-4 14-4t14 4v24Z"/>
+    </g>
+    <path d="M214 88q14 4 28 0m4 4q11 3 22 0m58-6q14 4 28 0M220 96h16m-16 6h16m16-4h10m-10 6h10m70-12h16m-16 6h16" stroke="#4f826e" stroke-width=".7"/>
+    <circle class="lamp b" cx="228" cy="84" r="1.2" fill="#e8ffe8" stroke="none"/><circle class="lamp" cx="340" cy="82" r="1.2" fill="#e8ffe8" stroke="none"/>
+    <path d="M242 104h40m36 0h8m-104 4h-10l-6 8h-30m186-12 6 8h24" stroke="#a5f3af" stroke-width="1.6"/>
+    <path class="flow" d="M242 104h40m36 0h8m-104 4h-10l-6 8h-30m186-12 6 8h24" stroke="#e8ffe8" stroke-width=".7"/>
+    <path d="M144 112h216v6H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".8"/>
+  </g>
+  <g mask="url(#gb-v)">
+    <path d="M144 128v-10h216v10Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path class="flow" d="M150 123h60l10-3h60l10 3h70" stroke="#a5f3af" stroke-width=".7"/>
+  </g>
+</svg>

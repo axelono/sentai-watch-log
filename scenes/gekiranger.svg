@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="scene-gekiranger" viewBox="0 0 360 128" fill="none" stroke="#7be79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    /* Gekiranger: misty stone pillars with jungle crowns and a waterfall at dawn, and a tiger's eyes in the undergrowth. The water falls, the crowns sway, the eyes open and close. */
+    .scene-gekiranger .fall { stroke-dasharray:2 3; animation:gk-fall .5s linear infinite }
+    @keyframes gk-fall { to { stroke-dashoffset:-5 } }
+    .scene-gekiranger .crown { transform-box:fill-box; transform-origin:50% 100%; animation:gk-sway 6s ease-in-out infinite alternate }
+    .scene-gekiranger .crown.b { animation-duration:7.5s; animation-delay:-3s }
+    @keyframes gk-sway { to { transform:rotate(2deg) } }
+    .scene-gekiranger .eyes { animation:gk-eyes 7s steps(1,end) infinite }
+    @keyframes gk-eyes { 0%,58% { opacity:0 } 60%,88% { opacity:1 } 90% { opacity:.1 } 92%,100% { opacity:1 } }
+    @media (prefers-reduced-motion: reduce) { .scene-gekiranger * { animation:none !important } }
+  </style>
+  <defs>
+    <pattern id="gk-ph" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#295d42" stroke="none"/><path d="M0 1h3" stroke="#92dda5" stroke-width=".8"/></pattern>
+    <linearGradient id="gk-edge"><stop stop-color="black"/><stop offset=".07" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="gk-v" maskUnits="userSpaceOnUse" x="144" y="0" width="216" height="128"><rect x="144" width="216" height="128" stroke="none" fill="url(#gk-edge)"/></mask>
+  </defs>
+  <g mask="url(#gk-v)">
+    <circle cx="214" cy="70" r="16" fill="url(#gk-ph)" stroke="#96f2ad"/>
+    <path d="M190 58h48m-50 6h52m-52 6h52" stroke="#4f826e" stroke-width=".5"/>
+    <path d="M150 100V62l4-6 6 4v40m30 0V48l5-8 7 6v54m92 0V44l6-6 6 8v54m30 0V58l5-4 5 6v40" fill="#12382f" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M153 64v20m39-28v30m96-28v24m34-14v24" stroke="#4f826e" stroke-width=".6"/>
+  </g>
+  <g mask="url(#gk-v)">
+    <path d="M236 112V40l4-8 10-2 6 6 4 10 0 66Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M300 112V30l6-10 10 2 8 8 2 14v68Z" fill="#174838" stroke="#a5f3af" stroke-width=".9"/>
+    <path d="M240 46l4 14-2 16 4 12m6-46 2 18-4 14 4 20m54-72 4 16-2 18 4 14m10-46-2 22 4 16m-4 12 2 16" stroke="#4f826e" stroke-width=".7"/>
+    <path d="M206 112V70l4-4 6 2 4 8v36Z" fill="#174838" stroke="#74bd90" stroke-width=".85"/>
+    <g class="crown" fill="#246047" stroke="#a5f3af" stroke-width=".8"><path d="M232 34q-4-8 4-12 2-8 10-6 8-4 12 4 8 2 6 10-4 6-10 4-6 6-12 2-6 4-10-2Z"/></g>
+    <g class="crown b" fill="#246047" stroke="#a5f3af" stroke-width=".8"><path d="M296 24q-4-8 4-12 2-8 12-6 8-4 14 4 8 2 6 12-4 6-12 4-6 6-12 2-8 4-12-4Z"/></g>
+    <path d="M204 70q-2-6 4-8 4-4 8 0 6 0 4 6" fill="#246047" stroke="#a5f3af" stroke-width=".8"/>
+    <path d="M300 36q-6 4-6 12m30-10q6 6 4 14" stroke="#74bd90" stroke-width=".7"/>
+    <path class="fall" d="M262 40q4 30 2 72m3-72q3 30 2 72m3-70q2 30 1 70" stroke="#d6ffd6" stroke-width=".9"/>
+    <path d="M144 108q30-4 60 0 30-4 60-1 30-3 60 1 20-3 36 0V118H144Z" fill="#10362b" stroke="#74bd90" stroke-width=".85"/>
+    <path d="M150 112q14-2 28 0m80-2q8-2 16 0m30 2q14-2 28 0" stroke="#4f826e" stroke-width=".7"/>
+  </g>
+  <g mask="url(#gk-v)">
+    <path d="M144 128v-10q8-12 18-8 4-10 14-6 8-6 14 2 8-2 10 6l10 6 70-2 8-8 10 0 6-8 12 2 6-6 12 4 8 6 18 2v18Z" fill="#092c25" stroke="#4f826e" stroke-width=".85"/>
+    <path d="M150 116q4-12 12-14m6 12q6-14 16-12m-12 4q-4-6-10-4m152 10q4-12 14-12m8 12q-2-10 6-14m-10 6q6-4 10 0" stroke="#74bd90" stroke-width=".8"/>
+    <g class="eyes" fill="#e8ffe8" stroke="none"><path d="M178 112l4-1.4 1 1.4-4 .8Zm9 0 4-1.4 1 1.4-4 .8Z"/></g>
+  </g>
+</svg>
