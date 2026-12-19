@@ -516,9 +516,465 @@
         blocks, inView };
     })();
 
+    // ---- rig: jointed figures with named poses (2026-12-19, for the last keys; see DESIGN.md, "Figure and mecha rig"). ----
+    // A body is 15 bones (hips, chest, head, arm/fore/hand and leg/shin/foot on each side) in a figure frame that stands
+    // on y = 0, faces -z and is about 185 units tall at scale 1, with its L side at +x. A pose gives each bone a rotation
+    // [rx, ry, rz] relative to its parent (rx swings forward, rz swings out for L, ry twists) plus root: [dx, dy, dz].
+    // Poses are authored for L and mirrored with sym(). Figures draw through a projector: a space camera, or flat() for
+    // a theatre stage. Three bodies ship: 'ranger' (rounded limbs, block torso, visor), 'mecha' (all boxes, shoulder
+    // pads, visor and crest, emblem) and 'brute' (a monster: bulk, horns, spikes, claws, mottled hide, glowing eyes).
+    const rig = (() => {
+      const { sin, cos, atan2, hypot, max, min, abs, sqrt } = Math;
+      const rotX = a => { const c = cos(a), s = sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+      const rotY = a => { const c = cos(a), s = sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+      const rotZ = a => { const c = cos(a), s = sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+      const mul = (A, B) => {
+        const o = new Array(9);
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j];
+        return o;
+      };
+      const app = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
+      const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+      const euler = r => r ? mul(rotY(r[1] || 0), mul(rotX(r[0] || 0), rotZ(r[2] || 0))) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
+      const AXIS = { up: [0, 1, 0], down: [0, -1, 0], fwd: [0, 0, -1] };
+      const norm = v => { const l = hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+
+      // Bone table: [name, parent, joint (in the parent's frame, from its start), axis, length, size [w0, d0, w1, d1],
+      // material, hard (a box rather than a rounded limb)]. tall stretches lengths, build widens sizes.
+      function bones(kind, tall = 1, build = 1) {
+        const B = kind === 'brute', M = kind === 'mecha';
+        const t = tall, b = build * (B ? 1.45 : M ? 1.25 : 1);
+        const legLen = (B ? 38 : 46) * t, shinLen = (B ? 38 : 44) * t, hipY = legLen + shinLen + (B ? 8 : 5);
+        const arm = (B ? 36 : M ? 32 : 30) * t, fore = (B ? 34 : M ? 30 : 28) * t, chest = (B ? 50 : M ? 46 : 42) * t;
+        const sh = (B ? 30 : M ? 28 : 22) * b;
+        const list = [
+          ['hips', null, [0, hipY, 0], 'up', 18 * t, [30 * b, 18 * b, 32 * b, 19 * b], M ? 'dark' : 'suit', true],
+          ['chest', 'hips', [0, 18 * t, 0], 'up', chest, B ? [34 * b, 28 * b, 44 * b, 30 * b] : [30 * b, 19 * b, 44 * b, 22 * b], 'suit', !B],
+          ['head', 'chest', [0, chest + (M ? 3 : B ? 2 : 4) * t, B ? -14 : 0], 'up', (B ? 24 : M ? 28 : 26) * t, M ? [24, 23, 21, 21] : B ? [30, 30, 28, 28] : [26, 26, 26, 26], M ? 'suit' : B ? 'suit' : 'suit', M]
+        ];
+        for (const [s, x] of [['L', 1], ['R', -1]]) {
+          list.push(['arm' + s, 'chest', [x * sh, chest - 6 * t, 0], 'down', arm, [12 * b, 12 * b, 10 * b, 10 * b], 'suit', M]);
+          list.push(['fore' + s, 'arm' + s, [0, -arm, 0], 'down', fore, M ? [12 * b, 12 * b, 14 * b, 14 * b] : [10 * b, 10 * b, 8 * b, 8 * b], M ? 'suit' : 'suit', M]);
+          list.push(['hand' + s, 'fore' + s, [0, -fore, 0], 'down', (B ? 13 : 9) * t, [9 * b, 6 * b, 8 * b, 5 * b], M ? 'dark' : B ? 'suit' : 'trim', M]);
+          list.push(['leg' + s, 'hips', [x * 10 * b, 0, 0], 'down', legLen, B ? [19 * b, 19 * b, 16 * b, 16 * b] : [15 * b, 15 * b, 12 * b, 12 * b], M ? 'suit' : 'suit', M]);
+          list.push(['shin' + s, 'leg' + s, [0, -legLen, 0], 'down', shinLen, M ? [14 * b, 15 * b, 16 * b, 18 * b] : B ? [16 * b, 16 * b, 12 * b, 12 * b] : [12 * b, 12 * b, 9 * b, 9 * b], 'suit', M]);
+          list.push(['foot' + s, 'shin' + s, [0, -shinLen, -2], 'fwd', (B ? 20 : 17) * t, [10 * b, 7 * b, 9 * b, 5 * b], B ? 'dark' : M ? 'dark' : 'trim', true]);
+          if (M) list.push(['pad' + s, 'arm' + s, [x * 7 * b, 2 * t, 0], 'down', 16 * t, [21 * b, 22 * b, 19 * b, 20 * b], 'trim', true]);
+        }
+        return list.map(([name, parent, joint, axis, len, size, mat, hard]) => ({ name, parent, joint, axis: AXIS[axis], len, size, mat, hard }));
+      }
+
+      // Mirror an L-authored pose onto R (rz and ry flip). Bones given for R explicitly are kept.
+      function sym(p) {
+        const o = { ...p };
+        for (const k in p) if (k.endsWith('L') && !(k.slice(0, -1) + 'R' in p)) { const r = p[k]; o[k.slice(0, -1) + 'R'] = [r[0], -(r[1] || 0), -(r[2] || 0)]; }
+        return o;
+      }
+      const poses = {
+        stand: sym({ armL: [0.04, 0, 0.12], foreL: [0.14, 0, 0], legL: [0, 0, 0.04], shinL: [-0.03, 0, 0], footL: [0.03, 0, 0] }),
+        ready: { root: [0, -7, 0], hips: [0, 0.35, 0], chest: [0.1, -0.22, 0], head: [0, -0.15, 0], armL: [0.95, 0, 0.32], foreL: [1.65, 0, 0], armR: [0.6, 0, -0.42],
+          foreR: [1.9, 0, 0], legL: [0.38, 0, 0.26], shinL: [-0.5, 0, 0], footL: [0.12, 0, 0], legR: [-0.3, 0, -0.22], shinR: [-0.3, 0, 0], footR: [0.4, 0, 0] },
+        point: { head: [0, 0.3, 0], armL: [1.55, 0, 0.55], foreL: [0.05, 0, 0], armR: [0.25, 0, -0.3], foreR: [1.3, 0, 0], legL: [0.05, 0, 0.3], shinL: [-0.05, 0, 0],
+          legR: [0, 0, -0.32], shinR: [0, 0, 0], footL: [0, 0, 0], footR: [0, 0, 0] },
+        henshin: { chest: [0, 0.2, 0], head: [0.1, -0.2, 0], armL: [1.3, 0, -0.55], foreL: [1.45, 0, 0], armR: [2.7, 0, -0.25], foreR: [0.35, 0, 0],
+          legL: [0, 0, 0.18], shinL: [0, 0, 0], legR: [0, 0, -0.18], shinR: [0, 0, 0] },
+        victory: sym({ chest: [-0.12, 0, 0], head: [-0.25, 0, 0], armL: [0.25, 0, 2.45], foreL: [0.5, 0, 0], legL: [0, 0, 0.2], shinL: [0, 0, 0] }),
+        leap: { root: [0, 34, 0], hips: [-0.18, 0, 0], chest: [0.15, 0, 0], legL: [1.25, 0, 0.1], shinL: [-1.7, 0, 0], legR: [-0.45, 0, -0.1], shinR: [-1.25, 0, 0],
+          armL: [2.25, 0, 0.42], foreL: [0.4, 0, 0], armR: [-0.65, 0, -0.32], foreR: [0.65, 0, 0], footL: [0.3, 0, 0], footR: [0.6, 0, 0] },
+        kneel: { root: [0, -43, 0], chest: [0.22, 0, 0], head: [0.15, 0, 0], legL: [1.5, 0, 0.1], shinL: [-1.5, 0, 0], footL: [0, 0, 0], legR: [-0.05, 0, -0.06],
+          shinR: [-1.62, 0, 0], footR: [1.3, 0, 0], armL: [0.75, 0, 0.18], foreL: [0.9, 0, 0], armR: [0.1, 0, -0.2], foreR: [0.3, 0, 0] },
+        punch: { root: [0, -6, 0], hips: [0, -0.4, 0], chest: [0.08, -0.35, 0], head: [0, 0.4, 0], armR: [1.55, 0, -0.08], foreR: [0, 0, 0], armL: [0.6, 0, 0.3],
+          foreL: [2.05, 0, 0], legL: [0.45, 0, 0.22], shinL: [-0.45, 0, 0], legR: [-0.38, 0, -0.18], shinR: [-0.2, 0, 0], footR: [0.4, 0, 0] },
+        roar: sym({ root: [0, -4, 0], chest: [-0.3, 0, 0], head: [-0.45, 0, 0], armL: [0.6, 0, 1.15], foreL: [1.1, -0.4, 0], handL: [0.4, 0, 0],
+          legL: [0.12, 0, 0.32], shinL: [-0.25, 0, 0], footL: [0.1, 0, 0] })
+      };
+
+      // Blend two poses, u from 0 to 1 (missing bones count as rest).
+      function blend(a, b, u) {
+        const o = {};
+        for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+          const p = a[k] || [0, 0, 0], q = b[k] || [0, 0, 0];
+          o[k] = [lerp(p[0] || 0, q[0] || 0, u), lerp(p[1] || 0, q[1] || 0, u), lerp(p[2] || 0, q[2] || 0, u)];
+        }
+        return o;
+      }
+      const get = p => typeof p === 'string' ? poses[p] || poses.stand : p;
+      // A pose track: keys [[time, pose, hold?], ...] (pose by name or object). Between two keys the pose eases from one
+      // to the next over (gap - hold) seconds, then holds; before the first key and after the last it holds.
+      function track(keys, t) {
+        if (t <= keys[0][0]) return get(keys[0][1]);
+        for (let i = 0; i < keys.length - 1; i++) {
+          const [t0, p0, hold = 0] = keys[i], [t1, p1] = keys[i + 1];
+          if (t < t1) return blend(get(p0), get(p1), rise(t, t0 + hold, t1));
+        }
+        return get(keys[keys.length - 1][1]);
+      }
+      // Procedural cycles at phase (cycles per unit; feed it t * steps-per-second): 'run', 'walk', 'idle' (breathing).
+      function cycle(kind, ph) {
+        const s = sin(ph * tau), c2 = cos(ph * tau), k = kind === 'run' ? 1 : kind === 'walk' ? 0.45 : 0;
+        if (!k) return blend(poses.stand, { chest: [0.03 * s, 0, 0], head: [-0.03 * s, 0, 0], root: [0, 1.2 * s, 0] }, 0.5);
+        return {
+          root: [0, (kind === 'run' ? 7 : 2) * abs(c2), 0], hips: [0.1 * k, 0.12 * s * k, 0], chest: [0.22 * k, -0.2 * s * k, 0],
+          legL: [0.95 * s * k, 0, 0.03], shinL: [-(0.4 + 1.1 * max(0, -c2)) * k * 1.1, 0, 0], footL: [0.2 * k, 0, 0],
+          legR: [-0.95 * s * k, 0, -0.03], shinR: [-(0.4 + 1.1 * max(0, c2)) * k * 1.1, 0, 0], footR: [0.2 * k, 0, 0],
+          armL: [-0.9 * s * k, 0, 0.14], foreL: [1.3 * k + 0.2, 0, 0], armR: [0.9 * s * k, 0, -0.14], foreR: [1.3 * k + 0.2, 0, 0]
+        };
+      }
+      // A little life on a held pose: slow breathing and a drift unique to seed (amount 0 to 1).
+      function idle(p, t, seed = 0, amount = 1) {
+        const o = { ...get(p) }, s = sin(t * 1.6 + seed), d = (noise(seed + 3) - 0.5) * 0.06;
+        const bump = (k, v) => { const r = o[k] || [0, 0, 0]; o[k] = [r[0] + v[0] * amount, r[1] + v[1] * amount, r[2] + v[2] * amount]; };
+        bump('chest', [0.025 * s, d * sin(t * 0.7 + seed), 0]); bump('head', [-0.02 * s, 0.05 * sin(t * 0.5 + seed * 2), 0]);
+        bump('armL', [0, 0, 0.02 * s]); bump('armR', [0, 0, -0.02 * s]);
+        return o;
+      }
+
+      // A projector for a flat theatre stage: a camera f units in front of z = 0, with the ground (y = 0) at screen y
+      // ground (theatre units, y down) and x at screen x. Figures at z = 0 and scale 1 are their true size.
+      function flat(f = 1400, ground = 300) {
+        return { f, near: 6, pos: [0, 0, -f], view: p => [p[0], p[1], p[2] + f], screen: v => [f * v[0] / v[2], ground - f * v[1] / v[2]],
+          proj(p) { const v = this.view(p); return v[2] > this.near ? [...this.screen(v), v[2]] : null; } };
+      }
+      // The yaw that turns a figure at from to face the point to (both [x, y, z]).
+      const face = (from, to) => atan2(-(to[0] - from[0]), -(to[2] - from[2]));
+      // Places for n figures: kind 'arc' (a bowl opening toward the camera), 'line', or 'v' (a wedge, the middle
+      // member in front). spread is the width, depth how far the ends pull back, at the centre [x, y, z]; each place
+      // faces look ([x, y, z], default the flat camera) and scale is passed through.
+      function formation(n, { kind = 'arc', spread = 900, depth = 260, at = [0, 0, 0], scale = 1, look = [0, 0, -1400] } = {}) {
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const u = n > 1 ? i / (n - 1) * 2 - 1 : 0;
+          const z = kind === 'line' ? 0 : kind === 'v' ? abs(u) * depth : (1 - sqrt(max(0, 1 - u * u))) * depth;
+          const p = [at[0] + u * spread / 2, at[1], at[2] + z];
+          out.push({ x: p[0], y: p[1], z: p[2], yaw: face(p, look), scale, i });
+        }
+        return out;
+      }
+
+      // Forward kinematics: world start and end, rotation and size for every bone. place: { x, y, z, yaw, scale }.
+      function solve(body, place, pose) {
+        const P = get(pose), Y = rotY(place.yaw || 0), s = place.scale || 1, origin = [place.x || 0, place.y || 0, place.z || 0];
+        const toWorld = v => add(origin, app(Y, v), s), out = {}, root = P.root || [0, 0, 0];
+        for (const b of body) {
+          const parent = b.parent ? out[b.parent] : null, R = euler(P[b.name]);
+          const W = parent ? mul(parent.W, R) : R;
+          const start = parent ? add(parent.local, app(parent.W, b.joint)) : add(b.joint, root);
+          const end = add(start, app(W, b.axis), b.len);
+          out[b.name] = { b, W, local: start, a: toWorld(start), z: toWorld(end), WY: mul(Y, W), s };
+        }
+        return out;
+      }
+
+      // Draw one bone. Rounded limbs are a tapered capsule shaded across its width toward the light; hard bones are
+      // boxes shaded per face. Parts with an end behind the near plane are skipped (the camera-clip guard).
+      function drawPart(c, P, j, look, info) {
+        const { b, a: wa, z: wb, WY, s } = j;
+        const va = P.view(wa), vb = P.view(wb);
+        if (va[2] <= P.near * 2 || vb[2] <= P.near * 2) return null;
+        const A = P.screen(va), Bp = P.screen(vb), mid = (va[2] + vb[2]) / 2, unit = P.f * s / mid;
+        if (!isFinite(A[0] + A[1] + Bp[0] + Bp[1]) || unit > 400) return null;
+        let col = look[b.mat] || look.suit;
+        const back = info.root - mid;
+        if (back < 0) col = mix(col, deep(col, 0.6), clamp(-back / (60 * s), 0, 0.35));
+        if (look.haze) col = mix(col, look.haze[0], clamp((mid - look.haze[1]) / (look.haze[2] - look.haze[1]), 0, look.haze[3] ?? 0.75));
+        const dx = Bp[0] - A[0], dy = Bp[1] - A[1], L = hypot(dx, dy) || 1e-6, n = [-dy / L, dx / L];
+        const lit = n[0] * info.ls[0] + n[1] * info.ls[1] >= 0 ? 1 : -1;
+        const part = { name: b.name, a: A, b: Bp, n, lit, unit, depth: mid, col, faces: null, W: WY, look };
+        if (b.hard) {
+          const [w0, d0, w1, d1] = b.size, X = app(WY, [1, 0, 0]), Z = app(WY, b.axis[2] ? [0, 1, 0] : [0, 0, 1]);
+          const cs = [];
+          for (const [p, w, d] of [[wa, w0, d0], [wb, w1, d1]]) for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) cs.push(add(add(p, X, sx * w * s / 2), Z, sz * d * s / 2));
+          const V = cs.map(P.view);
+          const centre = V.reduce((m, v) => add(m, v, 1 / 8), [0, 0, 0]), wcentre = cs.reduce((m, v) => add(m, v, 1 / 8), [0, 0, 0]);
+          const F = { front: [0, 1, 5, 4], back: [3, 2, 6, 7], left: [1, 2, 6, 5], right: [3, 0, 4, 7], start: [0, 3, 2, 1], end: [4, 5, 6, 7] };
+          part.faces = {};
+          const order = [];
+          for (const k in F) {
+            const idx = F[k], fc = idx.reduce((m, i) => add(m, V[i], 0.25), [0, 0, 0]), out = add(fc, centre, -1);
+            if (out[0] * fc[0] + out[1] * fc[1] + out[2] * fc[2] >= 0) continue;
+            const wfc = idx.reduce((m, i) => add(m, cs[i], 0.25), [0, 0, 0]), nw = norm(add(wfc, wcentre, -1));
+            const q = idx.map(i => P.screen(V[i])), lam = nw[0] * info.L[0] + nw[1] * info.L[1] + nw[2] * info.L[2];
+            order.push({ k, q, k2: 0.62 + 0.55 * max(0, lam) + 0.12 * nw[1] });
+          }
+          for (const f of order) {
+            const ar = abs(space.area(f.q)), fill = shadeTo(col, f.k2);
+            poly(c, f.q, info.lod || ar < 160 ? fill : space.vfade(c, f.q, deep(fill, 0.25), fill, light(fill, 0.22)), info.lod ? null : rgba(deep(col, 0.7), 0.75), max(0.5, unit * 0.5));
+            if (!info.lod && f.k2 > 1.05 && ar > 60) line(c, [f.q[3], f.q[2]], rgba(white, 0.35 * (f.k2 - 1)), max(0.6, unit * 0.7));
+            part.faces[f.k] = f.q;
+          }
+        } else {
+          const [w0, d0, w1, d1] = b.size, X = app(WY, [1, 0, 0]), Z = app(WY, [0, 0, 1]);
+          const pv = v => { const p = P.view(add(wa, v, 10)); return [p[0] - va[0], -(p[1] - va[1])]; };
+          const ex = pv(X), ez = pv(Z), lx = hypot(...ex) / 10 || 1, lz = hypot(...ez) / 10 || 1;
+          const wx = abs(ex[0] * n[0] + ex[1] * n[1]) / 10 / lx, wz = abs(ez[0] * n[0] + ez[1] * n[1]) / 10 / lz;
+          const width = (w, d) => 0.5 * hypot(w * wx, d * wz) * s * P.f;
+          const r0 = max(0.4, width(w0, d0) / va[2]), r1 = max(0.4, width(w1, d1) / vb[2]), rm = max(r0, r1);
+          part.r = rm;
+          const g = info.lod ? col : fade(c, (A[0] + Bp[0]) / 2 + n[0] * lit * rm, (A[1] + Bp[1]) / 2 + n[1] * lit * rm, (A[0] + Bp[0]) / 2 - n[0] * lit * rm, (A[1] + Bp[1]) / 2 - n[1] * lit * rm,
+            light(col, 0.42), col, deep(col, 0.52));
+          const ang = atan2(dy, dx);
+          c.beginPath();
+          if (b.name === 'head') c.arc((A[0] + Bp[0]) / 2, (A[1] + Bp[1]) / 2, max(rm, L / 2), 0, tau);
+          else {
+            c.moveTo(A[0] + n[0] * r0, A[1] + n[1] * r0); c.lineTo(Bp[0] + n[0] * r1, Bp[1] + n[1] * r1);
+            c.arc(Bp[0], Bp[1], r1, ang + Math.PI / 2, ang - Math.PI / 2, true);
+            c.lineTo(A[0] - n[0] * r0, A[1] - n[1] * r0);
+            c.arc(A[0], A[1], r0, ang - Math.PI / 2, ang + Math.PI / 2, true);
+          }
+          c.fillStyle = g; c.fill();
+          if (!info.lod) {
+            c.lineWidth = max(0.5, unit * 0.45); c.strokeStyle = rgba(deep(col, 0.75), 0.6); c.stroke();
+            if (b.name !== 'head') line(c, [[A[0] + n[0] * lit * r0 * 0.78, A[1] + n[1] * lit * r0 * 0.78], [Bp[0] + n[0] * lit * r1 * 0.78, Bp[1] + n[1] * lit * r1 * 0.78]], rgba(white, 0.42), max(0.6, rm * 0.16));
+          }
+          if (b.name === 'head') part.r = max(rm, L / 2);
+        }
+        return part;
+      }
+      const shadeTo = (col, k) => k > 1 ? light(col, min(0.6, k - 1)) : deep(col, min(0.8, 1 - k));
+      // The forward direction of a part on screen (where its -z points), from its rotation.
+      // dir is the screen offset of a point k units (in figure units) in front of the part's start: foreshortened, so
+      // it shrinks to nothing when the part faces the camera head on.
+      function forward(P, j, k = 13) {
+        const f = app(j.WY, [0, 0, -1]), v0 = P.view(j.a), v1 = P.view(add(j.a, f, k * j.s)), p0 = P.screen(v0), p1 = P.screen(v1);
+        return { towards: v1[2] < v0[2], dir: [p1[0] - p0[0], p1[1] - p0[1]] };
+      }
+
+      // Built-in trim per body: visor, belt, chest V and emblem on rangers; visor, eyes, crest and emblem on mechas;
+      // horns, eyes, spikes, claws and hide spots on brutes.
+      function decorate(c, P, kind, part, j, look, t) {
+        const { unit, a: A, b: Bp, n } = part;
+        if (part.name === 'head') {
+          const cx = (A[0] + Bp[0]) / 2, cy = (A[1] + Bp[1]) / 2, fw = forward(P, j), up = norm([Bp[0] - A[0], Bp[1] - A[1], 0]), r = part.r || 10 * unit;
+          if (kind === 'ranger') {
+            if (fw.towards) {
+              const ox = cx + fw.dir[0] * 0.5, oy = cy + fw.dir[1] * 0.5, ang = atan2(up[1], up[0]) + Math.PI / 2;
+              pose(c, ox, oy, 1, ang);
+              c.beginPath(); c.ellipse(0, -r * 0.05, r * 0.62, r * 0.24, 0, 0, tau);
+              c.fillStyle = fade(c, 0, -r * 0.3, 0, r * 0.2, light(look.visor, 0.25), look.visor, deep(look.visor, 0.5)); c.fill();
+              c.beginPath(); c.ellipse(-r * 0.18, -r * 0.12, r * 0.22, r * 0.05, -0.15, 0, tau); c.fillStyle = rgba(white, 0.4); c.fill();
+              c.restore();
+            }
+            line(c, [[cx + up[0] * r * 0.95, cy + up[1] * r * 0.95], [cx + up[0] * r * 0.2 + fw.dir[0] * 0.5, cy + up[1] * r * 0.2 + fw.dir[1] * 0.5]], rgba(white, 0.3), max(0.6, r * 0.1));
+          } else if (kind === 'brute') {
+            for (const sd of [-1, 1]) {
+              const bx = cx + n[0] * sd * r * 0.55 + up[0] * r * 0.55, by = cy + n[1] * sd * r * 0.55 + up[1] * r * 0.55;
+              const tip = [bx + n[0] * sd * r * 1.05 + up[0] * r * 1.35, by + n[1] * sd * r * 1.05 + up[1] * r * 1.35], kk = [bx + n[0] * sd * r * 1.2 + up[0] * r * 0.2, by + n[1] * sd * r * 1.2 + up[1] * r * 0.2];
+              const pts = [];
+              for (let i = 0; i <= 8; i++) pts.push(curve([bx, by], kk, tip, i / 8));
+              const left = pts.map((p, i) => [p[0] + up[0] * r * 0.22 * (1 - i / 8), p[1] + up[1] * r * 0.22 * (1 - i / 8)]);
+              const right = pts.map((p, i) => [p[0] - up[0] * r * 0.22 * (1 - i / 8), p[1] - up[1] * r * 0.22 * (1 - i / 8)]).reverse();
+              poly(c, left.concat(right), fade(c, bx, by, ...tip, look.horn, light(look.horn, 0.3), white), rgba(deep(look.horn, 0.6), 0.8), max(0.5, unit * 0.5));
+            }
+            if (fw.towards) for (const sd of [-1, 1]) {
+              const ex = cx + fw.dir[0] * 0.55 + n[0] * sd * r * 0.32, ey = cy + fw.dir[1] * 0.55 + n[1] * sd * r * 0.32;
+              glow(c, ex, ey, r * 0.9, look.eye, 0.55);
+              pose(c, ex, ey, 1, atan2(n[1], n[0]) + sd * 0.35); c.beginPath(); c.ellipse(0, 0, r * 0.2, r * 0.07, 0, 0, tau); c.fillStyle = light(look.eye, 0.5); c.fill(); c.restore();
+            }
+          }
+          return;
+        }
+        if (part.faces) {
+          const fq = part.faces.front;
+          if (part.name === 'chest' && fq) {
+            const at = (u, v) => mix2(mix2(fq[3], fq[2], u), mix2(fq[0], fq[1], u), v);
+            if (kind === 'ranger') {
+              poly(c, [at(0.02, 0.05), at(0.5, 0.55), at(0.98, 0.05), at(0.98, 0.22), at(0.5, 0.72), at(0.02, 0.22)], rgba(look.trim, 0.92), rgba(deep(look.trim, 0.5), 0.6), max(0.5, unit * 0.4));
+              const e = at(0.5, 0.82); disc(c, e[0], e[1], max(1, unit * 3.2), look.accent); disc(c, e[0] - unit, e[1] - unit, max(0.5, unit * 1.1), rgba(white, 0.55));
+            } else if (kind === 'mecha') {
+              const e = at(0.5, 0.42), r = max(1.5, unit * 8);
+              poly(c, [[e[0], e[1] - r], [e[0] + r, e[1]], [e[0], e[1] + r], [e[0] - r, e[1]]], fade(c, e[0], e[1] - r, e[0], e[1] + r, light(look.accent, 0.4), look.accent, deep(look.accent, 0.4)), rgba(white, 0.5), max(0.5, unit * 0.6));
+              for (const u of [0.15, 0.85]) for (const v of [0.68, 0.78, 0.88]) line(c, [at(u - 0.08, v), at(u + 0.08, v)], rgba(deep(look.suit, 0.7), 0.85), max(0.6, unit * 1.1));
+              glow(c, e[0], e[1], r * 3, look.accent, 0.3);
+            }
+          }
+          if (part.name === 'hips' && fq && kind === 'ranger') {
+            const at = (u, v) => mix2(mix2(fq[3], fq[2], u), mix2(fq[0], fq[1], u), v);
+            poly(c, [at(0, 0.0), at(1, 0.0), at(1, 0.38), at(0, 0.38)], look.dark);
+            const e = at(0.5, 0.19); disc(c, e[0], e[1], max(1, unit * 4), fade(c, e[0], e[1] - unit * 4, e[0], e[1] + unit * 4, '#fff4c4', '#e0b445', '#8a6416'));
+          }
+          if (kind === 'mecha' && fq) {
+            const at = (u, v) => mix2(mix2(fq[3], fq[2], u), mix2(fq[0], fq[1], u), v), ink = rgba(deep(look.suit, 0.7), 0.8), w = max(0.6, unit);
+            if (part.name.startsWith('shin')) {
+              poly(c, [at(0.12, 0.02), at(0.88, 0.02), at(0.78, 0.24), at(0.22, 0.24)], fade(c, ...at(0.5, 0.02), ...at(0.5, 0.24), light(look.trim, 0.3), look.trim, deep(look.trim, 0.35)));
+              line(c, [at(0.5, 0.34), at(0.5, 0.92)], ink, w);
+            }
+            if (part.name.startsWith('leg')) line(c, [at(0.3, 0.15), at(0.3, 0.85)], ink, w);
+            if (part.name.startsWith('fore')) poly(c, [at(0, 0.78), at(1, 0.78), at(1, 0.9), at(0, 0.9)], look.trim);
+          }
+        }
+        if (kind === 'brute') {
+          if (part.name === 'chest') {
+            const r = part.r || 20 * unit, mx = (A[0] + Bp[0]) / 2, my = (A[1] + Bp[1]) / 2;
+            for (let i = 0; i < 9; i++) {
+              const u = noise(i + 40), v = noise(i + 41) - 0.5;
+              const p = [lerp(A[0], Bp[0], u) + n[0] * v * r * 1.4, lerp(A[1], Bp[1], u) + n[1] * v * r * 1.4];
+              disc(c, p[0], p[1], r * (0.08 + 0.1 * noise(i + 42)), rgba(deep(part.col, 0.5), 0.5));
+            }
+            for (let i = 0; i < 5; i++) {
+              const u = 0.35 + i * 0.15, sd = -part.lit, base = [lerp(A[0], Bp[0], u) + n[0] * sd * r * 0.9, lerp(A[1], Bp[1], u) + n[1] * sd * r * 0.9];
+              const tip = [base[0] + n[0] * sd * r * 0.55, base[1] + n[1] * sd * r * 0.55], dd = [(Bp[0] - A[0]) * 0.05, (Bp[1] - A[1]) * 0.05];
+              poly(c, [[base[0] - dd[0], base[1] - dd[1]], tip, [base[0] + dd[0], base[1] + dd[1]]], fade(c, ...base, ...tip, deep(look.horn, 0.3), look.horn, white));
+            }
+            glow(c, mx, my, r * 0.9, look.accent, 0.12);
+          }
+          if (part.name.startsWith('hand')) {
+            const d = norm([Bp[0] - A[0], Bp[1] - A[1], 0]), r = part.r || 5 * unit;
+            for (const k of [-1, 0, 1]) {
+              const base = [Bp[0] + n[0] * k * r * 0.7, Bp[1] + n[1] * k * r * 0.7], tip = [base[0] + d[0] * r * 1.8 + n[0] * k * r * 0.4, base[1] + d[1] * r * 1.8 + n[1] * k * r * 0.4];
+              poly(c, [[base[0] - n[0] * r * 0.25, base[1] - n[1] * r * 0.25], tip, [base[0] + n[0] * r * 0.25, base[1] + n[1] * r * 0.25]], fade(c, ...base, ...tip, look.horn, light(look.horn, 0.4), white));
+            }
+          }
+        }
+      }
+      // The mecha's head is a box: a visor across its front face with two eyes, and a V crest above.
+      function mechaHead(c, P, part, j, look) {
+        const fq = part.faces && part.faces.front, u = part.unit;
+        const up = norm([part.b[0] - part.a[0], part.b[1] - part.a[1], 0]), n = part.n;
+        const top = [part.b[0], part.b[1]], w = 16 * u;
+        poly(c, [[top[0] - up[0] * 2 * u, top[1] - up[1] * 2 * u], [top[0] + n[0] * w + up[0] * w * 0.9, top[1] + n[1] * w + up[1] * w * 0.9], [top[0] + up[0] * 5 * u, top[1] + up[1] * 5 * u],
+          [top[0] - n[0] * w + up[0] * w * 0.9, top[1] - n[1] * w + up[1] * w * 0.9]], fade(c, top[0], top[1], top[0] + up[0] * w, top[1] + up[1] * w, deep(look.trim, 0.3), look.trim, light(look.trim, 0.5)), rgba(deep(look.trim, 0.6), 0.8), max(0.5, u * 0.5));
+        if (!fq) return;
+        const at = (a, b) => mix2(mix2(fq[3], fq[2], a), mix2(fq[0], fq[1], a), b);
+        poly(c, [at(0.08, 0.3), at(0.92, 0.3), at(0.86, 0.55), at(0.14, 0.55)], fade(c, ...at(0.5, 0.3), ...at(0.5, 0.55), light(look.visor, 0.3), look.visor, deep(look.visor, 0.5)));
+        for (const e of [at(0.3, 0.43), at(0.7, 0.43)]) { glow(c, e[0], e[1], 12 * u, look.eye, 0.7); disc(c, e[0], e[1], max(0.8, 2.4 * u), light(look.eye, 0.6)); }
+        poly(c, [at(0.4, 0.7), at(0.6, 0.7), at(0.56, 0.95), at(0.44, 0.95)], look.trim);
+      }
+
+      const LOOKS = {
+        ranger: { suit: '#d23a2e', trim: '#f4f1ea', dark: '#1c1d24', accent: '#f2c230', visor: '#121828' },
+        mecha: { suit: '#e8e3d8', trim: '#d23a2e', dark: '#3a3f4c', accent: '#3a8fe0', visor: '#151b2a', eye: '#7ff4ff' },
+        brute: { suit: '#5b3d7a', trim: '#e0d6c2', dark: '#2a1f33', accent: '#b23aff', horn: '#ead9b0', eye: '#ffd23a' }
+      };
+      // figure(kind, { look, tall, build }) returns { kind, body, look, solve(place, pose), draw(c, P, place, pose, t) }.
+      // look overrides LOOKS[kind]: suit, trim, dark, accent, visor, eye, horn, light ([x, y, z] towards the light) and
+      // haze ([colour, from, to, most]: fade toward colour with distance). draw returns { depth, joints } with each
+      // joint's screen point (head, handL, footR…) for beams, glows and props, or null when the figure is off camera.
+      function figure(kind = 'ranger', opts = {}) {
+        const body = bones(kind, opts.tall, opts.build), look = { ...LOOKS[kind] || LOOKS.ranger, ...opts.look || {} };
+        if (!look.eye) look.eye = look.accent;
+        if (!look.horn) look.horn = look.trim;
+        let told = false;
+        function draw(c, P, place, pose, t = 0, more = {}) {
+          const lk = more.look ? { ...look, ...more.look } : look;
+          const J = solve(body, place, pose), rootV = P.view(J.chest.a);
+          if (rootV[2] <= P.near * 2) return null;
+          const L = norm(lk.light || [-0.5, 0.8, -0.4]), ls = norm([L[0], -L[1], 0]);
+          const scaleOnScreen = P.f * (place.scale || 1) * 185 / rootV[2];
+          const info = { L, ls, root: rootV[2], lod: scaleOnScreen < 34 };
+          const list = body.map(b => ({ b, j: J[b.name], d: hypot(...P.view(add(J[b.name].a, J[b.name].z, 1).map(v => v / 2))) }));
+          list.sort((p, q) => q.d - p.d);
+          const joints = {};
+          for (const { b, j } of list) {
+            c.save();
+            try {
+              const part = drawPart(c, P, j, lk, info);
+              if (part) {
+                joints[b.name] = part.b; joints[b.name + 'Start'] = part.a;
+                if (!info.lod) {
+                  if (kind === 'mecha' && b.name === 'head') mechaHead(c, P, part, j, lk); else decorate(c, P, kind, part, j, lk, t);
+                  if (lk.decorate) lk.decorate(c, part, t);
+                }
+              }
+            } catch (e) { if (!told) { told = true; root.console?.warn?.('rig: skipped a part', b.name, e); } } // skip the part, never the frame
+            c.restore();
+          }
+          return { depth: rootV[2], joints };
+        }
+        return { kind, body, look, solve: (place, pose) => solve(body, place, pose), draw };
+      }
+      // Distance of a placed figure from the camera, for paint() ordering in a space scene.
+      const depthOf = (P, place) => { const v = P.view([place.x || 0, (place.y || 0) + 100 * (place.scale || 1), place.z || 0]); return v[2] > -400 ? hypot(...v) : 1e5; };
+
+      return { figure, poses, sym, blend, track, cycle, idle, flat, face, formation, depthOf, solve: (body, place, pose) => solve(body, place, pose), bones };
+    })();
+
+    // ---- soft: calm light (2026-12-19; see DESIGN.md, "Soft light"). Bloom, glowing edges, light shafts, pools and
+    // slow build-ups. There is no flash here on purpose (Axel: rapid full-screen flashes are "not great for my eyes"):
+    // wash() caps its alpha, breathe() won't pulse faster than once every 2.5 s, and calm() slews any light value so
+    // it can't jump. ----
+    const soft = (() => {
+      const { sin, cos, max, min, PI } = Math;
+      const additive = (c, f) => { c.save(); c.globalCompositeOperation = 'lighter'; try { f(); } finally { c.restore(); } };
+      // A light that blooms: a wide halo, a body and a white-hot core, all from glow()'s cached sprite.
+      function bloom(c, x, y, r, col, a = 1) {
+        if (r <= 0 || a <= 0) return;
+        additive(c, () => { glow(c, x, y, r * 2.6, col, 0.28 * a); glow(c, x, y, r, col, 0.6 * a); glow(c, x, y, r * 0.32, white, 0.75 * a); });
+      }
+      // A soft glow round a shape's edge: shape is a Path2D, an array of points (closed), or a function that builds
+      // the path on c. Five widening, fading strokes, then a crisp core line; width is the outer reach in stage units.
+      function aura(c, shape, col, a = 1, width = 14, core = true) {
+        if (a <= 0) return;
+        const build = () => {
+          if (typeof shape === 'function') { c.beginPath(); shape(c); return null; }
+          if (Array.isArray(shape)) { c.beginPath(); shape.forEach(p => c.lineTo(...p)); c.closePath(); return null; }
+          return shape;
+        };
+        additive(c, () => {
+          for (let i = 4; i >= 0; i--) {
+            const p = build(); c.lineWidth = width * (0.25 + i * 0.4); c.strokeStyle = rgba(col, a * 0.16 / (1 + i * 0.6));
+            p ? c.stroke(p) : c.stroke();
+          }
+          if (core) { const p = build(); c.lineWidth = max(1, width * 0.12); c.strokeStyle = rgba(light(col, 0.5), a * 0.85); p ? c.stroke(p) : c.stroke(); }
+        });
+      }
+      // Light shafts from a source at (x, y): o = { angle (centre direction, radians, 0 = right, PI/2 = down), spread
+      // (radians), length, n (shafts), width (at the far end), col, a, t (seconds), seed, motes (dust count) }. Each shaft
+      // drifts and breathes slowly on its own (periods of 7 s or more), so the light moves without ever pulsing.
+      function shafts(c, x, y, o = {}) {
+        const { angle = PI / 2, spread = 0.9, length = 900, n = 7, width = 120, col = '#fff1c8', a = 0.5, t = 0, seed = 0, motes = 60 } = o;
+        if (a <= 0) return;
+        additive(c, () => {
+          for (let i = 0; i < n; i++) {
+            const an = angle + (noise(i + seed) - 0.5) * spread + 0.04 * sin(t * 0.13 + i * 1.7 + seed);
+            const len = length * (0.7 + 0.45 * noise(i + seed + 1)), w = width * (0.45 + 0.9 * noise(i + seed + 2));
+            const k = a * (0.35 + 0.65 * noise(i + seed + 3)) * (0.75 + 0.25 * sin(t * tau / (7 + 6 * noise(i + seed + 4)) + i));
+            const ex = x + cos(an) * len, ey = y + sin(an) * len, nx = -sin(an), ny = cos(an), w0 = w * 0.08;
+            c.beginPath();
+            c.moveTo(x + nx * w0, y + ny * w0); c.lineTo(ex + nx * w / 2, ey + ny * w / 2); c.lineTo(ex - nx * w / 2, ey - ny * w / 2); c.lineTo(x - nx * w0, y - ny * w0); c.closePath();
+            c.fillStyle = fade(c, x, y, ex, ey, rgba(col, 0.55 * k), rgba(col, 0.22 * k), rgba(col, 0)); c.fill();
+          }
+          for (let i = 0; i < motes; i++) {
+            const an = angle + (noise(i + seed + 50) - 0.5) * spread * 0.9, d = length * frac(noise(i + seed + 51) + t * 0.012 * (0.5 + noise(i + seed + 52)));
+            const px = x + cos(an) * d + 14 * sin(t * 0.4 + i), py = y + sin(an) * d + 10 * cos(t * 0.31 + i * 2), tw = 0.5 + 0.5 * sin(t * (0.6 + noise(i + seed + 53)) + i);
+            disc(c, px, py, 1 + 2.2 * noise(i + seed + 54), rgba(col, a * 0.7 * tw * (1 - d / length)));
+          }
+        });
+      }
+      // A pool of light on the ground: an ellipse of radii rx by ry, soft at its edge.
+      function pool(c, x, y, rx, ry, col, a = 0.6) {
+        if (a <= 0 || rx <= 0 || ry <= 0) return;
+        additive(c, () => { pose(c, x, y); c.scale(1, ry / rx); glow(c, 0, 0, rx, col, a); glow(c, 0, 0, rx * 0.45, white, a * 0.25); c.restore(); });
+      }
+      // A tint over the whole stage (X, Y the half sizes), its alpha capped at 0.35 so it can never white out the frame.
+      // Feed a changing alpha through calm() so it can't jump either.
+      function wash(c, X, Y, col, a) {
+        const k = clamp(a, 0, 0.35);
+        if (k <= 0) return;
+        c.save(); c.fillStyle = rgba(col, k); c.fillRect(-X, -Y, 2 * X, 2 * Y); c.restore();
+      }
+      // A softer ease for light (smootherstep): rises from a to b with no sudden start or end.
+      const lightUp = (t, a, b) => { const u = phase(t, a, b); return u * u * u * (u * (u * 6 - 15) + 10); };
+      // Light that comes up over a to b, holds, and dies away over c to d.
+      const swell = (t, a, b, c, d) => lightUp(t, a, b) * (1 - lightUp(t, c, d));
+      // A slow breathing multiplier between 1 - depth and 1. period is at least 2.5 s and depth at most 0.4.
+      const breathe = (t, period = 4, depth = 0.25) => 1 - clamp(depth, 0, 0.4) * (0.5 - 0.5 * cos(t * tau / max(2.5, period)));
+      // A slew limiter: const lim = calm(rate); lim(value, t) follows value but moves at most rate per second
+      // (default 0.8, so a full swing takes over a second). Use one per light, per act.
+      function calm(rate = 0.8) {
+        let v = null, last = null;
+        return (target, t) => {
+          if (v === null || last === null || t < last) { v = target; last = t; return v; }
+          const step = rate * min(0.25, t - last);
+          v += clamp(target - v, -step, step); last = t;
+          return v;
+        };
+      }
+      return { bloom, aura, shafts, pool, wash, lightUp, swell, breathe, calm };
+    })();
+
     return { tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
       theatre, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
-      vortex, tunnel, space };
+      vortex, tunnel, space, rig, soft };
   })();
 
   root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer, canvas };

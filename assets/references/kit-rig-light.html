@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kit demo · figure rig and soft light</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10131a;color:#eee6d2;font:15px system-ui,sans-serif;min-height:100vh}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;background:#10131acc}
+button{background:#2c3a55;color:#fff;border:2px outset #7f95c0;padding:10px 14px;font-weight:bold;cursor:pointer;min-height:44px}
+button[aria-pressed=true]{background:#82302a;border-color:#d0a783}
+#note{font:13px monospace;color:#cbbf9f}
+</style>
+<div class="bar" role="toolbar" aria-label="Scenes">
+ <button data-scene="nine">Nine on the ridge</button>
+ <button data-scene="giant">Giant in the city</button>
+ <button data-scene="poses">Pose sheet</button>
+ <span id="note"></span>
+</div>
+<script src="../../keys/key-turn-kit.js"></script>
+<script src="kit-rig-light.js"></script>
+<script>
+// Plays one demo scene through the kit's own theatre(), like a key's act. ?scene=nine|giant|poses, ?speed=0.25 for
+// slow motion, ?t=12 to hold the frame at 12 s (for still checks).
+(function () {
+  const q = new URLSearchParams(location.search), speed = +q.get('speed') || 1, hold = q.has('t') ? +q.get('t') : null;
+  const note = document.getElementById('note');
+  let job;
+  function run(name) {
+    const sc = KitRigLightScenes[name] || KitRigLightScenes.nine;
+    document.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scene === name)));
+    job?.stop();
+    const th = SentaiKeyTurnKit.canvas.theatre();
+    let told = false;
+    job = th.shoot(sc.ms, (b, c, t) => {
+      try { sc.draw(b, c, t, th.X, th.Y); } catch (e) {
+        // A frame that throws is skipped, not the scene: unwind to the base state (keeps the pixel scale), save once more.
+        for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); }
+        if (!told) { told = true; console.warn('kit demo: skipped a frame', e); }
+      }
+    }, () => {});
+    const clocks = document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().duration === sc.ms);
+    for (const a of clocks) { a.playbackRate = speed; if (hold !== null) { a.currentTime = hold * 1000; a.pause(); } }
+    job.finished.then(() => { if (hold === null && current === name) run(name); });
+    current = name;
+    note.textContent = name + (speed !== 1 ? ' · speed ' + speed : '') + (hold !== null ? ' · held at ' + hold + ' s' : '');
+  }
+  let current = null;
+  document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => run(b.dataset.scene)));
+  run(q.get('scene') || 'nine');
+})();
+</script>
