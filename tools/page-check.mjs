@@ -290,7 +290,8 @@ describe('log button', () => {
     assert.equal(await button.getAttribute('aria-disabled'), 'true');
     let asked = 0;
     page.on('dialog', d => { asked++; d.dismiss(); });
-    await button.click();
+    // Playwright won't click an aria-disabled button, so send the click straight to it
+    await button.dispatchEvent('click');
     await page.waitForTimeout(300);
     assert.equal(asked, 0);
     assert.equal(sent.length, 0);
