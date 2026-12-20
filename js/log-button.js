@@ -20,11 +20,15 @@ let watching = null;
 const tokens = tokenStore(globalThis.localStorage);
 
 function fill(button, {id, headline, kicker, name, sample}) {
-  const key = element('span', '');
+  // Same season as before (the next episode after a tap): keep the drawn key, so only the text changes
+  const old = button.querySelector('.log-key');
+  const reuse = old && old.dataset.season === String(id);
+  const key = reuse ? old : element('span', '');
   key.className = 'log-key';
+  key.dataset.season = String(id);
   key.setAttribute('aria-hidden', 'true');
   const design = id && window.SentaiKeys?.designs?.[id];
-  if (design) {
+  if (design && !reuse) {
     key.innerHTML = SentaiKeys.renderKey(id, 'after');
     button.style.setProperty('--season', design.base);
     button.style.setProperty('--season-accent', design.accent);
@@ -118,15 +122,15 @@ async function logged(command, {seasons, specials, current, season, special}) {
     say('logged', 'Logged ✔', 'EP ' + n + ' · saving to the log');
     season.watched = n;
     season.status = 'watching';
+    // Update in place: the counter ticks up by one and the button changes its text. No rebuild, so nothing recounts
+    // from zero or redraws, which made it feel like a page refresh.
     setTimeout(() => {
-      // showProgress rebuilds #episodes, which holds the button and its setup line: lift them out first
-      const button = byId('log-next');
-      byId('log-setup')?.remove();
-      byId('episodes').after(button);
-      showProgress('episodes', season);
+      const number = byId('episodes').querySelector('strong'), bar = byId('episodes').querySelector('progress');
+      if (number) number.textContent = n;
+      if (bar) bar.value = n;
       if (byId('assembly')) showProgress('assembly', season);
       showLogButton(seasons, specials, current);
-    }, 1600);
+    }, 700);
     return;
   }
   // A finished season or special: reload once the new log is live, so the hangar installs it
