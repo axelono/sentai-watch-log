@@ -695,6 +695,7 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-09: **1.0 shipped** (tag `1.0`, published as a GitHub release): integrated HQ with all 41 vector keys, the era-lit Hangar with the 41-part robot, the workbench, logging from the page, inspection, and the season-complete key turn and part install. Further work is polish, taken slowly.
 - 2026-12-11: Visual pass (Axel chose the mix of three directions): fonts, slanted plates, rack bays, ranking tiles, details readout and ambient motion, built by Claude in one PR for Codex to review first.
 - 2026-12-13: Mobile audit fixes (Axel): smooth screen power-on (no flashing), self-hosted fonts, `content-visibility` on the rack and rankings, a Pause motion button, the header brand as the page `h1` (season name now `h3`), `100dvh` body.
+- 2026-12-20: The page installs as a phone app (Axel): `manifest.json` (standalone, start and scope at the site path), Denziman-bow icons in `assets/app/`, theme colour from the header. No service worker on purpose, so `data/sentai.json` always loads fresh; the Log button stays `target="_blank"`, so GitHub opens outside the app window.
 
 ## Polish backlog (after 1.0)
 
