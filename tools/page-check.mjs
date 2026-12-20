@@ -187,3 +187,116 @@ test('install preview plays through, with one named key image during the turn', 
   assert.deepEqual(problems, []);
   await close();
 });
+
+// The log button logs directly (js/log-button.js, js/log-dispatch.js). GitHub is never reached: the dispatch
+// endpoint is answered here, and the token is a made-up string shaped like one.
+describe('log button', () => {
+  const FAKE = 'github_pat_' + 'x'.repeat(30);
+  const tokenIn = page => page.evaluate(() => localStorage.getItem('sentai-log-token'));
+  async function logPage(query = '', status = 204) {
+    const opened = await open(query);
+    const sent = [], popups = [];
+    await opened.page.route('https://api.github.com/**', route => { sent.push(route.request()); return route.fulfill({ status }); });
+    opened.page.context().on('page', p => popups.push(p.url()));
+    return { ...opened, sent, popups, start: opened.page.url() };
+  }
+
+  test('is a button; the first tap asks for a token, and cancelling sends and opens nothing', async () => {
+    const { page, sent, popups, start, close } = await logPage();
+    const button = page.locator('#log-next');
+    assert.equal(await button.evaluate(b => b.tagName + ' ' + b.type), 'BUTTON button');
+    const dialogs = [];
+    page.once('dialog', d => { dialogs.push(d.type()); d.dismiss(); });
+    await button.click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(dialogs, ['prompt']);
+    assert.equal(sent.length, 0);
+    assert.deepEqual(popups, []);
+    assert.equal(page.url(), start);
+    assert.equal(await tokenIn(page), null);
+    assert.equal(await button.getAttribute('data-state'), null);
+    await close();
+  });
+
+  test('a token logs directly, shows Logged and moves on to the next episode', async () => {
+    const { page, sent, popups, start, close } = await logPage();
+    const data = JSON.parse(await readFile(join(ROOT, 'data/sentai.json'), 'utf8'));
+    const season = data.seasons.find(s => s.id === data.current.id);
+    const button = page.locator('#log-next');
+    page.once('dialog', d => d.accept(FAKE));
+    await button.click();
+    await page.locator('#log-next[data-state="logged"]').waitFor({ timeout: 5000 });
+    assert.equal(await tokenIn(page), FAKE);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].method(), 'POST');
+    assert.ok(sent[0].url().endsWith('/repos/axelono/sentai-watch-log/actions/workflows/log-from-issue.yml/dispatches'));
+    assert.equal(sent[0].headers().authorization, 'Bearer ' + FAKE);
+    if (season && season.status !== 'done') {
+      const n = season.watched + 1;
+      assert.deepEqual(JSON.parse(sent[0].postData()), { ref: 'main', inputs: { command: `episode ${season.id} ${n}` } });
+      if (n < season.episodes) {
+        await page.waitForFunction(next => document.querySelector('#log-next .log-ep')?.textContent === next
+          && !document.getElementById('log-next').dataset.state, 'EP ' + (n + 1), { timeout: 5000 });
+        // the next tap uses the saved token without asking
+        let asked = 0;
+        page.on('dialog', d => { asked++; d.dismiss(); });
+        await button.click();
+        await page.locator('#log-next[data-state="logged"]').waitFor({ timeout: 5000 });
+        assert.equal(asked, 0);
+        assert.deepEqual(JSON.parse(sent[1].postData()).inputs, { command: `episode ${season.id} ${n + 1}` });
+      }
+    }
+    assert.deepEqual(popups, []);
+    assert.equal(page.url(), start);
+    await close();
+  });
+
+  test('a turned-down token is forgotten and the next tap asks for a new one', async () => {
+    const { page, sent, close } = await logPage('', 401);
+    const button = page.locator('#log-next');
+    page.once('dialog', d => d.accept(FAKE));
+    await button.click();
+    await page.locator('#log-next[data-state="failed"]').waitFor({ timeout: 5000 });
+    assert.equal(await button.locator('.log-kicker').textContent(), 'Token not accepted');
+    assert.equal(await tokenIn(page), null);
+    assert.equal(await page.locator('#log-setup').textContent(), 'Set up logging on this device');
+    const dialogs = [];
+    page.once('dialog', d => { dialogs.push(d.type()); d.dismiss(); });
+    await button.click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(dialogs, ['prompt']);
+    assert.equal(sent.length, 1);
+    await close();
+  });
+
+  test('turning it off asks first, says the token must be set up again, and removes it', async () => {
+    const { page, close } = await logPage();
+    await page.evaluate(t => localStorage.setItem('sentai-log-token', t), FAKE);
+    await page.reload({ waitUntil: 'networkidle' });
+    const setup = page.locator('#log-setup');
+    assert.equal(await setup.textContent(), 'Logging on this device · turn off');
+    let message = '';
+    page.once('dialog', d => { message = d.message(); d.accept(); });
+    await setup.click();
+    assert.match(message, /set up again/);
+    assert.equal(await tokenIn(page), null);
+    assert.equal(await setup.textContent(), 'Set up logging on this device');
+    await close();
+  });
+
+  test('stays inactive on the sample page', async () => {
+    const { page, sent, popups, start, close } = await logPage('?sample');
+    const button = page.locator('#log-next');
+    assert.equal(await button.getAttribute('aria-disabled'), 'true');
+    let asked = 0;
+    page.on('dialog', d => { asked++; d.dismiss(); });
+    await button.click();
+    await page.waitForTimeout(300);
+    assert.equal(asked, 0);
+    assert.equal(sent.length, 0);
+    assert.deepEqual(popups, []);
+    assert.equal(page.url(), start);
+    assert.ok(await page.locator('#log-setup').isHidden());
+    await close();
+  });
+});

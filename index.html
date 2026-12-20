@@ -39,6 +39,7 @@
   <link rel="modulepreload" href="js/hq.js">
   <link rel="modulepreload" href="js/view.js">
   <link rel="modulepreload" href="js/log-button.js">
+  <link rel="modulepreload" href="js/log-dispatch.js">
   <link rel="modulepreload" href="js/animations.js">
 </head>
 <body>
@@ -65,7 +66,7 @@
               <div id="scene" class="scene" aria-hidden="true" hidden></div>
             </div>
             <div id="episodes"></div>
-            <a id="log-next" class="log-button" target="_blank" rel="noopener" hidden></a>
+            <button id="log-next" class="log-button" type="button" hidden></button>
             <p id="specials"></p>
           </div>
 
@@ -106,7 +107,7 @@
         </div>
       </section>
 
-      <a id="log-dock" class="log-button log-dock" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true" hidden></a>
+      <button id="log-dock" class="log-button log-dock" type="button" tabindex="-1" aria-hidden="true" hidden></button>
     </div>
   </main>
 </body>

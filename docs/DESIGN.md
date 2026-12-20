@@ -696,6 +696,7 @@ Codex tasks are expensive on Axel's ChatGPT plan (each one starts a fresh enviro
 - 2026-12-11: Visual pass (Axel chose the mix of three directions): fonts, slanted plates, rack bays, ranking tiles, details readout and ambient motion, built by Claude in one PR for Codex to review first.
 - 2026-12-13: Mobile audit fixes (Axel): smooth screen power-on (no flashing), self-hosted fonts, `content-visibility` on the rack and rankings, a Pause motion button, the header brand as the page `h1` (season name now `h3`), `100dvh` body.
 - 2026-12-20: The page installs as a phone app (Axel): `manifest.json` (standalone, start and scope at the site path), Denziman-bow icons in `assets/app/`, theme colour from the header. No service worker on purpose, so `data/sentai.json` always loads fresh; the Log button stays `target="_blank"`, so GitHub opens outside the app window.
+- 2026-12-20: The log controls are buttons that log directly (Axel): the first tap asks for the Actions token, then every tap starts the log workflow, so nothing opens outside the installed app and the `target="_blank"` note above no longer applies. See `docs/DATA.md`, "Logging progress".
 
 ## Polish backlog (after 1.0)
 
