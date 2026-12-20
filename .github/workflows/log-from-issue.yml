@@ -1,9 +1,17 @@
 name: Log from issue
 # Axel taps a logging button on the page, which opens a pre-filled issue titled "log: ...".
 # This applies it with tools/log.mjs (or tools/undo.mjs for "log: undo"), validates, commits to main, and closes the issue.
+# One-tap logging: on a device with a saved token, the button starts this workflow directly (workflow_dispatch with
+# the same command), so no issue is opened. Only accounts with write access can dispatch; the owner check stays anyway.
 on:
   issues:
     types: [opened]
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'What to log, as in an issue title without "log:" (e.g. episode denziman 3)'
+        required: true
+        type: string
 permissions:
   contents: write
   issues: write
@@ -12,7 +20,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   log:
-    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'log:')
+    if: >-
+      (github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'log:'))
+      || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +34,7 @@ jobs:
           node-version: 22
       - id: apply
         env:
-          TITLE: ${{ github.event.issue.title }}
+          TITLE: "${{ github.event.issue.title || format('log: {0}', inputs.command) }}"
         run: |
           set +e
           if [ "$(echo "$TITLE" | tr '[:upper:]' '[:lower:]' | xargs)" = "log: undo" ]; then
@@ -40,14 +50,14 @@ jobs:
         name: Commit
         if: steps.apply.outputs.code == '0'
         env:
-          TITLE: ${{ github.event.issue.title }}
-          NUMBER: ${{ github.event.issue.number }}
+          TITLE: "${{ github.event.issue.title || format('log: {0}', inputs.command) }}"
+          SOURCE: "${{ github.event.issue.number && format('#{0}', github.event.issue.number) || 'button' }}"
         run: |
           node tools/validate.mjs
           if git diff --quiet; then echo "Nothing changed"; exit 0; fi
           git config user.name "watch-log bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "$TITLE (#$NUMBER)"
+          git commit -am "$TITLE ($SOURCE)"
           # main may have moved since checkout (a merge, another log): replay on top and retry
           for try in 1 2 3; do
             if git push origin HEAD:main; then exit 0; fi
@@ -58,8 +68,8 @@ jobs:
           echo "Could not push to main after 3 tries"
           exit 1
       - name: Report and close
-        # always: a failed commit or push must still be reported on the issue
-        if: always()
+        # always: a failed commit or push must still be reported on the issue (a dispatched log has none: the run shows it)
+        if: always() && github.event_name == 'issues'
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}

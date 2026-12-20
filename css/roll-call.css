@@ -63,6 +63,11 @@
 .log-go::after { content:" ▶" }
 .log-button[data-state="opened"] .log-kicker { color:#d4ffce }
 .log-button[data-state="opened"] .log-go { background:linear-gradient(#d4ffce,#7be79a 55%,#3f9c5c); box-shadow:inset 0 1px #fff6, 0 2px 0 #1f5a33 }
+.log-button[data-state="sending"] { pointer-events:none }
+.log-button[data-state="failed"] .log-kicker { color:#ffd0c4 }
+.log-setup { display:block; margin:-6px 0 12px auto; padding:6px 2px; border:0; background:none; color:#ffe3cfb3;
+  font:12px/1.3 var(--font-screen); letter-spacing:.06em; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
+.log-setup[hidden] { display:none }
 .log-button[aria-disabled="true"] { cursor:not-allowed; filter:saturate(.55) brightness(.9) }
 
 /* Phones: a pinned copy slides up once the roll-call button has scrolled away. */
