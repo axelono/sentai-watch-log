@@ -1,8 +1,8 @@
 name: Log from issue
-# Axel taps a logging button on the page, which opens a pre-filled issue titled "log: ...".
-# This applies it with tools/log.mjs (or tools/undo.mjs for "log: undo"), validates, commits to main, and closes the issue.
-# One-tap logging: on a device with a saved token, the button starts this workflow directly (workflow_dispatch with
-# the same command), so no issue is opened. Only accounts with write access can dispatch; the owner check stays anyway.
+# The page's log button starts this workflow directly (workflow_dispatch with a command such as "episode denziman 3",
+# using a token saved on that device), so no issue is opened. A "log: ..." issue opened by hand still works the same way
+# (undo, rank, or a device without a token). Both apply the command with tools/log.mjs (or tools/undo.mjs for
+# "log: undo"), validate, and commit to main; an issue also gets a comment and is closed. Only the owner's runs apply.
 on:
   issues:
     types: [opened]

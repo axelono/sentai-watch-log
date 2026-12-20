@@ -1,8 +1,9 @@
 // Tests for what the page's log button sends. Run: node --test
 //
-// The button (js/log-button.js) opens an issue titled "log: <command>"; the workflow passes that title
-// to tools/log.mjs unchanged. These tests press the button, as the page would, through the whole
-// real log, and check how log.mjs's command line treats the title around it.
+// The button (js/log-button.js) starts the log workflow with a command; the workflow turns it into the
+// title "log: <command>", the same title a hand-opened "log: ..." issue carries, and passes it to
+// tools/log.mjs unchanged. These tests press the button, as the page would, through the whole real
+// log, and check how log.mjs's command line treats the title around it.
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,8 +20,8 @@ function run(...argv) {
   return [code, lines.join('\n')];
 }
 
-// Same encoding the button uses; GitHub decodes it into the issue title.
-const title = (command) => decodeURIComponent(encodeURIComponent('log: ' + command));
+// What the workflow hands tools/log.mjs for a dispatched command: format('log: {0}', inputs.command).
+const title = (command) => 'log: ' + command;
 
 // The command js/log-button.js builds for the current item, or null when nothing is left.
 function buttonCommand(data) {
@@ -43,11 +44,13 @@ describe('button titles', () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  test('js/log-button.js still builds the titles tested here', () => {
+  test('js/log-button.js still builds the commands tested here, and the workflow turns them into titles', () => {
     const app = readFileSync(join(ROOT, 'js', 'log-button.js'), 'utf8');
-    assert.ok(app.includes("encodeURIComponent('log: ' + command)"));
     assert.ok(app.includes("command = 'episode ' + season.id + ' ' + n;"));
     assert.ok(app.includes("command = 'special ' + special.id;"));
+    assert.ok(app.includes('dispatchLog(command, '));
+    const wf = readFileSync(join(ROOT, '.github', 'workflows', 'log-from-issue.yml'), 'utf8');
+    assert.ok(wf.includes("format('log: {0}', inputs.command)"));
   });
 
   test('pressing the button walks the whole log', () => {
@@ -95,9 +98,14 @@ describe('button titles', () => {
     assert.deepEqual(readFileSync(file), before);
   });
 
-  test('the workflow only takes log titles from the owner', () => {
+  test('the workflow only logs for the owner, from an issue or from the button', () => {
     const wf = readFileSync(join(ROOT, '.github', 'workflows', 'log-from-issue.yml'), 'utf8');
+    // hand-opened "log: ..." issues (undo, rank, a device without a token) keep working
+    assert.match(wf, /^  issues:\n    types: \[opened\]/m);
     assert.ok(wf.includes('github.event.issue.user.login == github.repository_owner'));
     assert.ok(wf.includes("startsWith(github.event.issue.title, 'log:')"));
+    // the button's direct start
+    assert.match(wf, /^  workflow_dispatch:\n    inputs:\n      command:/m);
+    assert.ok(wf.includes("github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner"));
   });
 });

@@ -4,7 +4,8 @@
 //   storage.js     which watch log to load, loading it, the local snapshot of installed keys
 //   view.js        everything drawn: progress, rankings, Hangar scene, workbench, rack slots, details
 //   animations.js  roll-call count-up and the key turn / part install sequence
-//   log-button.js  the "Log episode" button and the GitHub issue it opens
+//   log-button.js  the "Log episode" / "Mark watched" button, which logs directly
+//   log-dispatch.js  the token saved on this device and the request that starts the log workflow
 //   hq.js          state, season selection and events
 //   motion.js      the header's Pause motion / Play motion button
 import { dataFile, previewId, loadWatchLog } from './js/storage.js';

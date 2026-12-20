@@ -1,6 +1,7 @@
 {
   "name": "sentai-watch-log",
   "private": true,
+  "type": "module",
   "description": "Only for the browser check (tools/page-check.mjs); the other tools need nothing installed.",
   "scripts": {
     "test:page": "node --test tools/page-check.mjs"

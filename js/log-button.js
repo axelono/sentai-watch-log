@@ -1,27 +1,25 @@
-// Logging: the button opens a pre-filled GitHub issue; .github/workflows/log-from-issue.yml applies it
-// with tools/log.mjs. Titles are idempotent ("episode <id> <n>", "special <id>"), so a double tap is harmless.
+// Logging: the button logs directly. It starts .github/workflows/log-from-issue.yml through workflow_dispatch with the
+// same command an issue title would carry ("episode <id> <n>", "special <id>"); the workflow applies it with
+// tools/log.mjs. Commands are idempotent, so a double tap is harmless. js/log-dispatch.js holds the token and the request.
 // The button sits under the roll-call counter: the season's key, "EP <n>" as the headline, the season name small.
 // On phones a pinned copy (#log-dock) slides up from the bottom once the roll-call button scrolls out of view.
+// Both are real <button>s (no link, nothing opens), so they work the same in the installed app's standalone window.
 // The button's name is its visible text ("Log episode EP 2 of Denziman"), which axe's label-content check needs.
-// After a tap both read "Opened on GitHub · press Submit there", since the log only changes once the issue is sent.
-// One tap (Axel, 2026-12-20): a device with a saved token skips the issue. The button starts the same workflow directly
-// (workflow_dispatch, same command), shows "Logged", and moves on to the next episode. A tap that finishes a season or
-// a special waits for the new log to be live, then reloads, so the install plays. The token is a fine-grained one for
-// this repo with only Actions: read and write; it stays in this browser's localStorage and never enters the repo.
+// First tap on a device (Axel, 2026-12-20): it asks for a fine-grained token for this repo with only Actions: read and
+// write, saves it in this browser's localStorage, then logs. Cancelling, a bad paste or a browser that cannot keep the
+// token changes nothing: no request, no navigation. After a tap the button shows "Logged ✔" and moves on to the next
+// episode. A tap that finishes a season or a special waits for the new log to be live, then reloads, so the install plays.
+// A turned-down token is forgotten, and the next tap asks for a new one. Opening a "log: ..." issue by hand still works
+// (undo, rank, or logging from a device without a token); the workflow keeps its issue trigger.
 import { byId, element } from './dom.js';
 import { dataFile } from './storage.js';
 import { showProgress } from './view.js';
+import { TOKEN_PROMPT, dispatchLog, tokenForLogging, tokenStore } from './log-dispatch.js';
 
-const REPO = 'axelono/sentai-watch-log';
-const TOKEN_KEY = 'sentai-log-token';
 let watching = null;
+const tokens = tokenStore(globalThis.localStorage);
 
-const savedToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-function saveToken(token) {
-  try { token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY); return true; } catch { return false; }
-}
-
-function fill(button, {id, headline, kicker, name, href, sample}) {
+function fill(button, {id, headline, kicker, name, sample}) {
   const key = element('span', '');
   key.className = 'log-key';
   key.setAttribute('aria-hidden', 'true');
@@ -43,8 +41,7 @@ function fill(button, {id, headline, kicker, name, href, sample}) {
   go.setAttribute('aria-hidden', 'true');
   button.replaceChildren(key, text, go);
   delete button.dataset.state;
-  if (href) button.href = href;
-  else button.removeAttribute('href');
+  button.removeAttribute('aria-busy');
 }
 
 export function showLogButton(seasons, specials, current) {
@@ -62,18 +59,12 @@ export function showLogButton(seasons, specials, current) {
   }
   if (!command) { button.hidden = true; if (dock) dock.hidden = true; return; }
   const sample = dataFile !== 'data/sentai.json';
-  const href = sample ? null : 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent('log: ' + command)
-    + '&body=' + encodeURIComponent('Submit this issue to log it. The watch-log bot updates the log, then closes the issue.');
   for (const node of [button, dock]) {
     if (!node) continue;
-    fill(node, {...look, href, sample, name: look.name + (sample ? ' · sample' : '')});
+    fill(node, {...look, sample, name: look.name + (sample ? ' · sample' : '')});
     // Sample data: the same button, inactive, so the layout matches the real page
     if (sample) { node.setAttribute('aria-disabled', 'true'); node.title = 'Logging is off on the sample page'; }
-    node.onclick = sample ? event => event.preventDefault() : event => {
-      if (!savedToken()) return opened();
-      event.preventDefault();
-      if (!sending) logNow(command, {seasons, specials, current, season, special});
-    };
+    node.onclick = sample ? null : () => tap(command, {seasons, specials, current, season, special});
   }
   button.hidden = false;
   showSetup(sample, button);
@@ -83,45 +74,48 @@ export function showLogButton(seasons, specials, current) {
   if (dock) dockWhenScrolledPast(button, dock);
 }
 
-// Both copies switch to the reminder; tapping again opens the same issue, which is harmless.
-function opened() { say('opened', 'Opened on GitHub', 'Press Submit there'); }
-
 function say(state, kicker, line) {
   for (const node of [byId('log-next'), byId('log-dock')]) {
     if (!node?.querySelector('.log-kicker')) continue;
     node.dataset.state = state;
+    if (state === 'sending') node.setAttribute('aria-busy', 'true'); else node.removeAttribute('aria-busy');
     node.querySelector('.log-kicker').textContent = kicker;
     node.querySelector('.log-season').textContent = line;
   }
 }
 
 let sending = false;
-async function logNow(command, {seasons, specials, current, season, special}) {
+// A tap: the saved token, or ask for one first. Without a usable, saved token nothing is sent and nothing opens.
+async function tap(command, context) {
+  if (sending) return;
+  const got = tokenForLogging(tokens, () => prompt(TOKEN_PROMPT));
+  if (got.cancelled) return;
+  if (got.invalid) return say('failed', 'Not logged', 'That wasn’t a GitHub token · tap to try again');
+  if (got.unsaved) return say('failed', 'Not logged', 'This browser could not save the token');
+  showSetup(false, byId('log-next'));
   sending = true;
   say('sending', 'Logging…', 'Sending to GitHub');
-  let response;
-  try {
-    response = await fetch('https://api.github.com/repos/' + REPO + '/actions/workflows/log-from-issue.yml/dispatches', {
-      method: 'POST',
-      headers: {Authorization: 'Bearer ' + savedToken(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json'},
-      body: JSON.stringify({ref: 'main', inputs: {command}}),
-    });
-  } catch {
-    sending = false;
-    return say('failed', 'Not logged', 'No connection · tap to retry');
-  }
+  const result = await dispatchLog(command, got.token);
   sending = false;
-  if (response.status === 401) {
-    saveToken(null);
-    showSetup(false, byId('log-next'));
-    return say('failed', 'Token expired', 'Set it up again below');
+  if (!result.ok) {
+    if (result.reason === 'token') {
+      // Expired, revoked or missing Actions access: forget it, so the next tap asks for a new one
+      tokens.forget();
+      showSetup(false, byId('log-next'));
+      return say('failed', 'Token not accepted', 'GitHub said ' + result.status + ' · tap to enter a new one');
+    }
+    if (result.reason === 'offline') return say('failed', 'Not logged', 'No connection · tap to retry');
+    return say('failed', 'Not logged', 'GitHub said ' + result.status + ' · tap to retry');
   }
-  if (!response.ok) return say('failed', 'Not logged', 'GitHub said ' + response.status + ' · tap to retry');
+  logged(command, context);
+}
 
+// The workflow was started: show it, and move the page on.
+async function logged(command, {seasons, specials, current, season, special}) {
   const n = season ? Number(command.split(' ')[2]) : null;
   if (season && n < season.episodes) {
     // Mid-season: the page catches up on its own, and the next episode is ready to log
-    say('opened', 'Logged ✔', 'EP ' + n + ' · saving to the log');
+    say('logged', 'Logged ✔', 'EP ' + n + ' · saving to the log');
     season.watched = n;
     season.status = 'watching';
     setTimeout(() => {
@@ -136,7 +130,8 @@ async function logNow(command, {seasons, specials, current, season, special}) {
     return;
   }
   // A finished season or special: reload once the new log is live, so the hangar installs it
-  say('opened', 'Logged ✔', 'Installing once it’s live…');
+  sending = true;  // already logged: further taps wait for the reload
+  say('logged', 'Logged ✔', 'Installing once it’s live…');
   const done = data => season
     ? data.seasons.find(s => s.id === season.id)?.watched >= n
     : data.specials.find(s => s.id === special.id)?.status === 'done';
@@ -147,10 +142,11 @@ async function logNow(command, {seasons, specials, current, season, special}) {
       if (fresh.ok && done(await fresh.json())) return location.reload();
     } catch { /* offline for a moment: keep waiting */ }
   }
-  say('opened', 'Logged ✔', 'Reload in a minute to install');
+  sending = false;
+  say('logged', 'Logged ✔', 'Reload in a minute to install');
 }
 
-// The quiet line under the button: set up one-tap logging on this device, or turn it off.
+// The quiet line under the button: set up logging on this device ahead of the first tap, or turn it off.
 function showSetup(sample, button) {
   let setup = byId('log-setup');
   if (sample) { if (setup) setup.hidden = true; return; }
@@ -162,15 +158,16 @@ function showSetup(sample, button) {
   }
   button.after(setup);
   setup.hidden = false;
-  const on = Boolean(savedToken());
-  setup.textContent = on ? 'One-tap logging on · turn off' : 'Set up one-tap logging';
+  const on = Boolean(tokens.get());
+  setup.textContent = on ? 'Logging on this device · turn off' : 'Set up logging on this device';
   setup.onclick = () => {
     if (on) {
-      if (confirm('Turn off one-tap logging on this device? The button will open GitHub issues again.')) saveToken(null);
+      if (confirm('Turn off logging on this device? The token is removed from this browser, '
+        + 'so logging from this device will need the token set up again.')) tokens.forget();
     } else {
-      const token = prompt('Paste a fine-grained GitHub token for sentai-watch-log with Actions: Read and write. '
-        + 'It stays in this browser only.');
-      if (token?.trim() && !saveToken(token.trim())) alert('This browser could not save the token.');
+      const got = tokenForLogging(tokens, () => prompt(TOKEN_PROMPT));
+      if (got.invalid) alert('That doesn’t look like a GitHub token. Nothing was saved.');
+      if (got.unsaved) alert('This browser could not save the token.');
     }
     showSetup(false, button);
   };
