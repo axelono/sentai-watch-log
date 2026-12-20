@@ -2,6 +2,7 @@
 // with tools/log.mjs. Titles are idempotent ("episode <id> <n>", "special <id>"), so a double tap is harmless.
 // The button sits under the roll-call counter: the season's key, "EP <n>" as the headline, the season name small.
 // On phones a pinned copy (#log-dock) slides up from the bottom once the roll-call button scrolls out of view.
+// The button's name is its visible text ("Log episode EP 2 of Denziman"), which axe's label-content check needs.
 // After a tap both read "Opened on GitHub · press Submit there", since the log only changes once the issue is sent.
 import { byId, element } from './dom.js';
 import { dataFile } from './storage.js';
@@ -39,15 +40,13 @@ export function showLogButton(seasons, specials, current) {
   const button = byId('log-next'), dock = byId('log-dock');
   const season = seasons.find(s => s.id === current?.id);
   const special = specials.find(s => s.id === current?.id);
-  let command = null, label = null, look = null;
+  let command = null, look = null;
   if (season && season.status !== 'done' && Number.isInteger(season.episodes)) {
     const n = season.watched + 1;
     command = 'episode ' + season.id + ' ' + n;
-    label = 'Log episode ' + n + ' of ' + (season.short ?? season.title);
     look = {id: season.id, headline: 'EP ' + n, kicker: 'Log episode', name: 'of ' + (season.short ?? season.title)};
   } else if (special && special.status !== 'done') {
     command = 'special ' + special.id;
-    label = 'Mark watched: ' + special.title;
     look = {id: special.after, headline: 'Special', kicker: 'Mark watched', name: special.title};
   }
   if (!command) { button.hidden = true; if (dock) dock.hidden = true; return; }
@@ -57,10 +56,9 @@ export function showLogButton(seasons, specials, current) {
   for (const node of [button, dock]) {
     if (!node) continue;
     fill(node, {...look, href, sample, name: look.name + (sample ? ' · sample' : '')});
-    node.setAttribute('aria-label', sample ? label + ' (logging is off on the sample page)' : label);
     // Sample data: the same button, inactive, so the layout matches the real page
     if (sample) { node.setAttribute('aria-disabled', 'true'); node.title = 'Logging is off on the sample page'; }
-    node.onclick = sample ? event => event.preventDefault() : () => opened(label);
+    node.onclick = sample ? event => event.preventDefault() : opened;
   }
   button.hidden = false;
   // under the counter, above the progress bar
@@ -70,13 +68,12 @@ export function showLogButton(seasons, specials, current) {
 }
 
 // Both copies switch to the reminder; tapping again opens the same issue, which is harmless.
-function opened(label) {
+function opened() {
   for (const node of [byId('log-next'), byId('log-dock')]) {
     if (!node) continue;
     node.dataset.state = 'opened';
     node.querySelector('.log-kicker').textContent = 'Opened on GitHub';
     node.querySelector('.log-season').textContent = 'Press Submit there';
-    node.setAttribute('aria-label', label + ', opened on GitHub: press Submit there to log it');
   }
 }
 
