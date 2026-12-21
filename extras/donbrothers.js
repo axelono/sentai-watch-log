@@ -1,8 +1,8 @@
-// EX 02 · Special Delivery. A folktale gets the wrong address and breaks into the festival.
+// EX 02 · Special Delivery. Even the exit gets an invitation.
 export const badge={selector:'#shades',anchor:236,gems:10,target:-205,scale:0.51,glint:-205};
-export const duration=105;
-export const acts=[[0,'Down the river'],[29,'Wrong address'],[69,'The festival']];
-export const description='A peach sails through a woodblock seascape, puts on sunglasses and becomes a delivery key. A parcel bounces through a maze of impossible doors to a lantern parade, where the HQ robot tries on the shades.';
+export const duration=187;
+export const acts=[[0,'Down the river'],[29,'Nobody gets to leave'],[107,'An encore for the exit']];
+export const description='A peach with shades conducts a festival that spills out of its own comic. The only escape door swallows the delivery. Five performers combine to drum it back out again.';
 
 const {sin,cos,PI,min,max,abs,floor}=Math;
 const ink='#171126', paper='#fff0cf', red='#de1438', pink='#ff3883', cyan='#39f3ee', gold='#ffd348';
@@ -242,17 +242,24 @@ export function frame(S,t) {
       });
       S.ribbon(c,pts,34,j===1?pink:cyan,1);
     }
-    box(x,y,0.92+0.21*sin(u*5),-bank*1.45);
+    const close=r(u,6.4,11.61);
+    shrine(-x*0.64,-124+26*hop,0.33+0.47*close,bank,2);
+    gatecrasher(x,y,0.62+0.14*sin(u*5),-bank*1.45,0.35+0.46*hop,0);
     rays(0,0,u,cyan,409);
-    // A stray address sticker re-routes the delivery at the last second.
-    if(u>9.4) {
-      const q=r(u,9.5,11.42);
-      at(x*q,lerp(-Y-170,y,q),3.4-2.07*q,(1-q)*tau-0.18,()=>{
-        rect(-81,-39,162,78,paper);
-        text('???',0,0,73,red);
-      });
+    if(u>4.04 && u<7.7)placard(0,387,-0.03,718,'NOBODY GETS TO LEAVE.',gold,68);
+    const wall=r(u,9.37,12.35);
+    if(wall) {
+      for(const j of signs) {
+        const a=lerp(X+230,0,wall);
+        at(j*a,0,j,0,()=>{
+          rect(0,-Y,X+21,Y*2,red);
+          for(let k=0;k<10;k++)rect(13+85*k,-Y,53,2*Y,'#941640');
+          line([[0,-Y],[0,Y]],gold,13);
+          fan(0,0,1.92,0,0.99,red);
+        },1);
+      }
+      burst(0,0,u-12.24,gold,531);
     }
-    impact(u-11.43,'HUH?!',-151,-128,1.36,cyan);
   }
 
   // Three escalating comic panels. The same box survives a noodle bowl, a cab and a giant stamp.
@@ -402,10 +409,11 @@ export function frame(S,t) {
     const close=gate(u,6.9,10.3,13.1,16.3);
     const punch=sin(beat), bob=abs(punch);
     sky('#0b112d','#431553','#ba2249',ink);
-    const sun=lerp(-Y*0.65,-162,walk);
+    const sun=lerp(-Y*0.65,-162,walk)-dance*183;
     glow(0,sun,622,pink,0.8);
     disc(0,sun,220,'#fc515c');
     for(let i=0;i<16;i++)rect(-212,sun-15+14*i,424,2+i*0.71,'#682144');
+    if(dance)jewel(0,sun,1.84*dance,0.15*punch);
     for(let k=0;k<26;k++) {
       const x=(k%2?1:-1)*(122+0.8*n(k)*X);
       const y=-Y*0.95+n(k+5)*Y*0.68;
@@ -413,7 +421,7 @@ export function frame(S,t) {
     }
     const room=1+0.12*sin(t*2);
     for(let i=-14;i<=14;i++) {
-      const x=i*142, h=126+n(i)*210;
+      const x=i*142, h=126+n(i)*210+dance*57*sin(beat+i*0.66);
       rect(x-69,140-h,138,h,ink);
       for(let k=0;k<5;k++) for(let j=0;j<4;j++) {
         if(n(i*75+k*11+j)>0.34)rect(x-48+k*22,150-h+j*26,11,16,j%2?gold:pink);
@@ -491,6 +499,7 @@ export function frame(S,t) {
       const x=(2*n(i)-1)*X+46*sin(3*t+i),y=Y*(frac(n(i+64)+t*0.21)*2-1);
       at(x,y,0.8+n(i),t*4+i,()=>rect(-5,-9,10*cos(i+t*6),18,i%2?gold:cyan));
     }
+    curtainCall(u);
     impact(u-16.92,'DON!',-232,-201,1.12,pink);
     impact(u-19.52,'DON!',207,-237,1.11,cyan,0.21);
     impact(u-22.13,'DON!',-227,-214,1.22,gold);
@@ -511,14 +520,718 @@ export function frame(S,t) {
       }));
     }
   }
+  // One 135 bpm pulse runs through the procession, ink panels and
+  // combination. The quick dog takes two steps for every heavy footfall.
+  const beat=(t-29)*tau*1.125;
+  const hop=abs(sin(beat));
+  const brass=()=>fade(-85,0,93,0,'#ba5716',paper,gold,'#f48520');
+  function rod(points,col,w) {
+    line(points,ink,w+10);line(points,col,w);
+    line(points,rgba(paper,0.49),max(2,w*0.18));
+  }
+  function hinge(x,y,s,col=gold) {
+    disc(x,y,s+4,ink);disc(x,y,s,col);disc(x,y,s*0.52,ink);
+    disc(x-s*0.1,y-s*0.1,s*0.29,paper);
+  }
+  function glove(x,y,s,a,col) {
+    at(x,y,s,a,()=>{
+      poly([[-42,-29],[-29,-54],[35,-47],[52,7],[36,48],[-29,45]],col,ink,7);
+      for(let i=0;i<4;i++) {
+        rect(-41,-36+i*19,65,19,ink);rect(-39,-34+i*19,59,13,col);
+        rect(-37,-32+i*19,24,4,paper);
+      }
+      rect(16,-38,32,56,ink);rect(21,-32,23,44,col);
+    });
+  }
+  // The peach from the woodcut conducts the whole street from a gilded litter.
+  function conductor(x,y,s,a,call,fold=0) {
+    at(x,y,s,a,()=>{
+      for(const d of signs)at(0,0,d,0,()=>{
+        for(let j=0;j<4;j++){
+          const end=polar(28,80,0.7+j*0.19+0.19*sin(beat+j),161);
+          poly([[0,-5],[87,29],end,[end[0]-29,end[1]+9]],j%2?red:'#9e155c',gold,3);
+        }
+        const cue=d>0?call:1-call;
+        const hand=[191-52*fold,56-154*cue*(1-fold)];
+        rod([[76,21],[125,69],hand],red,36);
+        hinge(127,65,21);
+        glove(...hand,0.71,0,gold);
+        if(!fold)fan(...hand,0.75,-1.65+cue,0.56+0.43*cue,red);
+      },1);
+      poly([[-105,-7],[105,-7],[84,137],[0,165],[-84,137]],red,ink,8);
+      for(let k=0;k<4;k++)line([[-79,59+k*19],[0,94+15*k],[79,59+k*19]],gold,6);
+      peach(0,-40,0.84,-0.08+0.14*call,1);
+    });
+  }
+  // A rolling blue taiko with enormous, independently articulated lifting arms.
+  function carrier(x,y,s,a,load,fold=0) {
+    at(x,y,s,a,()=>{
+      for(const d of signs) {
+        const q=d*sin(beat);
+        if(fold<1)at(0,0,1-fold,0,()=>{
+          const foot=[d*(47+35*q),151-38*max(q,0)];
+          rod([[d*33,69],foot],cols[0],41);
+          rect(foot[0]-46,foot[1]-18,92,33,ink);
+          rect(foot[0]-40,foot[1]-12,80,19,cols[0]);
+        });
+        const end=[d*(176-146*fold),lerp(54+52*q,-143,load)*(1-fold)+199*fold];
+        rod([[d*61,-28],[d*144,30-49*load],end],cols[0],68);
+        hinge(d*144,30-49*load,31);
+        glove(...end,1.41,d*(0.2-load),cols[0]);
+      }
+      ellipse(0,0,115,104,fade(-100,0,104,0,'#142f94','#59d8ff','#2246aa'),ink,9);
+      for(const j of signs)disc(j*66,-45,24,gold);
+      ellipse(0,-23,68,47,ink);
+      for(const j of signs)line([[49*j,-41],[16*j,-29]],cyan,12);
+      ellipse(0,15,57,39,brass(),ink,5);
+      line([[-31,17],[31,17]],ink,7);
+    });
+  }
+  function brush(x,y,s,a,fold=0) {
+    at(x,y,s,a,()=>{
+      const point=[141+37*cos(beat),-31-71*sin(beat)];
+      for(const d of signs){
+        rod([[d*32,10],d>0?point:[-83,46]],gold,23);
+        if(fold<1)rod([[d*27,36],[d*42,122-33*max(0,d*cos(beat))]],ink,23);
+      }
+      poly([[-69,-59],[57,-72],[81,72],[-62,96]],gold,ink,8);
+      poly([[-63,-41],[44,-56],[59,49],[-52,69]],paper,ink,4);
+      for(let i=0;i<4;i++)line([[-37,8+i*12],[24,3+i*12]],ink,3);
+      poly([[-62,-65],[-24,-117],[0,-202],[22,-118],[77,-69],[49,-7],[-44,-5]],gold,ink,8);
+      line([[-45,-69],[-5,-52],[52,-68]],ink,14);
+      disc(20,-64,7,pink);
+      at(...point,1,0.7*sin(beat),()=>{
+        rod([[0,54],[0,-129]],red,17);
+        path('M-8 -111 Q-47 -148 3 -212 Q7 -165 13 -156 Q32 -138 9 -111Z',ink);
+        hinge(0,0,17);
+      });
+    });
+  }
+  function pup(x,y,s,a,fold=0) {
+    at(x,y,s,a,()=>{
+      const wag=sin(beat*3);
+      rod([[-45,0],[-89,-29],[-99+13*wag,-53]],ink,12);
+      if(fold<1)for(const d of signs)for(const j of signs){
+        const q=sin(beat*2.1+j+d*3);
+        rod([[d*28,19],[d*31+j*q*31,59-19*max(q,0)]],ink,17);
+      }
+      ellipse(0,0,63,41,'#353044',ink,6);hinge(-16,-8,14);
+      at(38,-29+wag*3,1,0.08*wag,()=>{
+        poly([[-52,-21],[-57,-75],[-21,-45],[19,-51],[43,-87],[56,-4],[89,6],[74,36],[-29,27]],'#29263a',ink,9);
+        line([[-41,-41],[-49,-63],[-29,-48]],pink,6);
+        ellipse(54,15,28,18,paper);disc(79,4,11,ink);
+        disc(21,-17,14,paper);disc(26,-16,9,ink);
+        line([[-38,32],[36,39]],red,11);disc(8,45,9,gold);
+      });
+    });
+  }
+  function bird(x,y,s,a,fold=0) {
+    at(x,y,s,a,()=>{
+      for(const d of signs){
+        const q=sin(beat*0.5)*d;
+        const knee=[56*d+54*q,166-80*fold],foot=[43*d,348-111*max(0,q)-202*fold];
+        rod([[33*d,9],knee,foot],pink,17);hinge(...knee,14);
+        line([[foot[0]-10,foot[1]],[foot[0]+44,foot[1]]],gold,15);
+      }
+      ellipse(0,8,69,99,pink,ink,8);
+      for(const j of signs)fan(43*j,-12,0.71,j>0?-0.87:PI+0.87,0.63,pink);
+      const head=[84*sin(beat*0.5),-316-45*cos(beat*0.5)+211*fold];
+      rod([[0,-43],[-31,-122],head],pink,28);
+      at(...head,1,0.18*sin(beat),()=>{
+        for(let i=0;i<3;i++)poly([[-15,-12],[-122,-104+28*i],[8,-67+i*22]],red,ink,4);
+        ellipse(0,0,62,47,pink,ink,7);
+        poly([[31,0],[141,6+21*sin(beat)],[38,27]],gold,ink,5);
+        line([[-39,-17],[29,-6]],ink,16);disc(19,-7,6,cyan);
+      });
+    });
+  }
+
+  function shrine(x,y,s,a,u) {
+    at(x,y,s,a,()=>{
+      for(const j of signs){
+        rect(-308,96+24*j,616,21,ink);
+        rect(-304,99+24*j,608,12,brass());
+        rect(161*j-10,-179,22,271,red);
+        rect(161*j-5,-179,7,271,gold);
+        lantern(213*j,-68,0.69,red,0.28*sin(beat));
+        fan(169*j,-136,0.86,j===1?-1:PI+1,0.73,gold);
+      }
+      path('M-270 -244 Q-147 -195 0 -359 Q141 -196 270 -244 L209 -154 L-209 -154Z',ink,gold,11);
+      path('M-209 -213 Q-93 -209 0 -326 Q102 -214 209 -213 L0 -183Z',red,gold,6);
+      peach(0,-334,0.35,0);
+      rect(-214,23,428,84,ink);
+      rect(-205,31,410,61,red);
+      for(let j=-4;j<=4;j++)hinge(43*j,62,14);
+      conductor(0,-46+11*hop,0.72,0.09*cos(beat),0.5+0.5*sin(beat));
+      carrier(0,246,0.82,0,1);
+      if(u>1) {
+        bird(263,84,0.78,0.11*sin(beat*0.5));
+        brush(-246,199,0.69,0.11*cos(beat));
+        pup(-220+178*sin(beat*0.23),315-136*hop,0.55,0.24*sin(beat*2));
+      }
+    });
+  }
+  function ticker(t,count=102) {
+    for(let j=0;j<count;j++){
+      const v=frac(n(j+3)+t*(0.23+0.09*n(j+6)));
+      const x=X*(n(j)*2-1)+73*sin(7*v+j);
+      at(x,Y*(v*2-1),n(j)+0.48,j+t*4,()=>rect(0,0,11*cos(t*7+j),28,cols[j%5]));
+    }
+  }
+
+  // The delivery label unfolds into an invitation. The street has a second
+  // exposure visible through the glasses. Both versions share a vanishing point.
+  function street(u,digital=false) {
+    const wall=digital?'#1c1644':'#631335', edge=digital?cyan:gold;
+    sky(...(digital?['#10082d','#7923ae',ink]:['#4c1047','#fa3954','#ffad73']));
+    const h=-87;
+    disc(0,h-148,182,digital?pink:paper);
+    for(let j=0;j<10;j++)rect(-180,h-140+j*16,360,3+j*0.64,digital?wall:'#ff8e67');
+    rect(-X,h,2*X,Y-h,fade(0,h,0,Y,wall,ink));
+    for(let j=-13;j<=13;j++) line([[0,h],[j*Y*0.27,Y]],rgba(edge,0.41),3);
+    for(let i=0;i<20;i++){
+      const v=frac(i/20+u*0.19)**2;
+      rect(-X,h+v*(Y-h),2*X,1+5*v,rgba(edge,0.5));
+    }
+    for(const d of signs) at(0,h,d,0,()=>{
+      for(let k=0;k<13;k++){
+        const q=(k+frac(u*2.4))/13, z=0.09+q*q*max(1.87,X/340);
+        const x=349*z,y=181*z;
+        at(x,y,z,0,()=>{
+          const height=390+n(k-floor(u*2.4))*310;
+          poly([[0,0],[0,-height],[126,-height-81],[126,64]],wall,edge,4);
+          for(let i=0;i<5;i++)line([[17,-45-i*65],[108,-26-i*72]],digital?pink:ink,24);
+          poly([[-21,-height],[0,-height-60],[126,-height-143],[142,-height-87]],ink,edge,5);
+          if(digital) {
+            rect(-79,-407,72,164,ink);
+            for(let j=0;j<5;j++)rect(-71,-394+j*29,15+n(j)*42,17,j%2?edge:pink);
+          } else {
+            line([[0,-343],[-69,-343],[-69,-285]],ink,10);
+            lantern(-69,-219,0.81,k%2?red:gold,0.16*sin(beat));
+          }
+        });
+      }
+    },1);
+  }
+  function placard(x,y,angle,width,word,col=gold,size=63) {
+    at(x,y,1,angle,()=>{
+      rect(-width/2-7,-51,width+14,108,ink);
+      rect(-width/2,-44,width,88,col);
+      text(word,0,4,size,ink);
+    });
+  }
+  function invitation(u) {
+    street(u);
+    const q=r(u,0,1.28), open=r(u,1.1,1.7), off=r(u,4.44,5.33);
+    rays(0,0,t,paper,288);
+    shrine(0,25-hop*40,(0.28+0.92*off)*open,0.1*sin(beat),0);
+    if(off<1) {
+      box(0,-248+555*q+1120*off,7.4-6.05*q,-0.08*q,open);
+      at(0,168*(1-open)-116-1500*off,open,-0.097+0.03*cos(beat),()=>{
+        rect(-379,-187,758,400,ink);
+        rect(-366,-178,732,377,paper);
+        text('EVERYBODY IS INVITED',0,-103,74,ink);
+        text('TO THE FESTIVAL.',0,-6,97,red);
+        if(u>2.67)at(0,113,1.81-0.81*r(u,2.67,2.94),0.15,()=>{
+          placard(0,0,0,818,'NOBODY GETS TO LEAVE.',pink,77);
+        });
+      });
+      burst(0,130,u-2.88,red,544);
+    }
+    ticker(t);
+    impact(u-5.08,'GO!',213,139,1.15,cyan);
+  }
+  function procession(u) {
+    const wide=r(u,0,3), lens=r(u,4,6.6), through=r(u,7.8,10.92);
+    street(u,through===1);
+    if(lens>0 && through<1) {
+      // Track through one lens so that the bridge never fills the camera.
+      const zoom=lens*(1+10*through);
+      const offset=213*zoom*r(through,0,0.54);
+      at(-offset,(1-lens)*(Y+320),zoom,-0.08*(1-through),()=>{
+        for(const j of signs)at(0,0,j,0,()=>{
+          const pts=[[9,-90],[425,-184],[359,135],[134,168],[17,9]];
+          poly(pts,ink,gold,28);
+          c.clip(new Path2D('M9 -90 L425 -184 359 135 134 168 17 9Z'));
+          at(j*offset/zoom,0,j/zoom,0,()=>street(u,true),1/zoom);
+          line([[145,-181],[316,170]],rgba(paper,0.18),56);
+        },1);
+        rect(-27,-103,54,66,gold);
+      });
+    }
+    const dip=gate(u,3.75,5.88,7.97,10.54);
+    at(0,dip*281,1-0.5*dip,0,()=>{
+      const slide=sin(u*1.44)*97;
+      for(const j of signs){
+        const x=j*(270-wide*14)+slide;
+        drum(x,158-45*hop,wide*0.84,beat+j,j===1?gold:cyan);
+      }
+      shrine(slide,19-31*hop,1.2-0.46*wide+0.15*through,0.08*sin(beat),0);
+      if(u>1.25){
+        pup(lerp(-X-140,300,r(u,1.25,3.15))+78*sin(beat/3),263-137*hop,0.64,0.38*cos(beat));
+        brush(-296+66*cos(beat/3),lerp(Y+250,272,r(u,2.5,4.15))-61*hop,0.88,-0.18);
+        bird(lerp(X+260,300,r(u,3.64,5.5)),6-21*hop,1.09,0.12*sin(beat));
+      }
+    });
+    ticker(t);
+    const lunge=r(u,10.6,12.6);
+    if(lunge)conductor(0,lerp(Y+370,83,lunge),1.47*lunge,-0.12,lunge);
+    impact(u-11.58,'YOU!',221,211,0.99,gold);
+  }
+
+  // Yellow inks a gutter. Blue beats it like a drum. The smallest member
+  // gets catapulted up the tallest one and out through the top of the page.
+  function breakFrame(u) {
+    const page=r(u,0.3,2.85);
+    street(u,true);
+    const track=r(u,7.72,10.43), fall=r(u,13,15.2);
+    const top=-Y*page;
+    rect(-X,top,2*X,2*Y*page,paper);
+    if(page===1) {
+      screen(ink);
+      // Screen-tone gradients and offset printing stay visible in the gutters.
+      for(const d of signs)for(let i=0;i<8;i++)for(let k=-15;k<=15;k++){
+        const x=k*74+37*(i%2),y=d*(Y-6-i*29);
+        disc(x,y,13-i*1.48,d>0?red:ink);
+      }
+      const trail=gate(u,4.6,7.74,13.96,15.31);
+      alpha(trail,()=>rays(21,-69,u,pink,213));
+      for(const d of signs) {
+        const edge=min(X-31,656);
+        line([[d*(edge-106),-Y],[d*(edge+19),Y]],ink,19);
+        line([[d*(edge-77),-Y],[d*(edge+48),Y]],pink,9);
+      }
+    }
+    at(0,0,1,-0.07,()=>{
+      const j=24*sin(beat);
+      for(let k=0;k<3;k++) {
+        const y=128+(k-1)*298;
+        line([[-X-150,y],[-X+(2*X+300)*r(u,1.15+k*0.77,2.32+k*0.77)-150,y+j]],ink,22);
+      }
+      const draw=p(u,1,3.42);
+      if(u<4.5) {
+        brush(-267+445*draw,185-71*hop+(1-r(u,0,0.8))*(Y+260),1.37,-0.28+0.41*draw);
+        const pts=Array.from({length:51},(_,i)=>[i*11*draw-326,17-i*3*draw+112*sin(i*draw/5)]);
+        line(pts,ink,20);line(pts,gold,8);
+        impact(u-2.72,'INK!',-226,-245,1.24,pink);
+      }
+    });
+    if(u<4.2)return;
+    if(u<5.31)burst(-170,71,u-4.16,cyan,500);
+    const kick=r(u,7.42,8.24), pan=track-fall;
+    const leave=r(u,14.74,16.22);
+    at(-leave*(X+414),936*pan,1,0,()=>{
+      const size=0.95+0.11*hop;
+      carrier(-132,179-34*hop,1.27,0.12*sin(beat),kick);
+      drum(-141,89-18*hop,size,beat,cyan);
+      bird(lerp(X+270,237,r(u,5,6.78)), -315+72*sin(beat/2),1.87,0.03*cos(beat));
+      const angle=beat*0.5;
+      for(let j=0;j<3;j++)burst(-141,45,u-5.38-j*1.31,gold,280);
+      const arc=r(u,7.72,10.43);
+      const x=lerp(-135,265,arc)-430*fall, y=lerp(-64,-1172,arc)-96*hop+1269*fall;
+      for(let i=0;i<12;i++) {
+        const q=frac(i/12+u);
+        line([[x+60*cos(i*19),y+34+246*q],[x+60*cos(i*19),y+145+246*q]],pink,7);
+      }
+      pup(x,y,0.88+0.39*pan,0.19*sin(angle)+tau*(arc+fall));
+      impact(u-7.59,'BOING!',-81,-269,1.36,gold);
+      impact(u-10.62,'?!',-141,-1030,1.34,cyan);
+      // Little paws punch straight through the printed frame.
+      if(u>9.7 && u<13.6) for(let i=0;i<55;i++){
+        const q=p(u,9.7+n(i),12.7+n(i)),a=tau*n(i+27);
+        const [px,py]=polar(204,-822,a,695*q);
+        if(q>0 && q<1)at(px,py+317*q*q,1.4*(1-q),a+q*6,()=>{
+          poly([[-33,0],[0,-13],[24,35]],i%2?gold:paper,ink,4);
+        });
+      }
+    });
+    const smash=r(u,14.7,15.35);
+    if(smash) {
+      rays(0,0,u,ink,330);
+      const z=smash*(1+0.04*sin(beat));
+      box(0,167,1.33*z,0.07*sin(beat));
+      pup(0,16-81*hop,1.25*z,0.13*sin(beat));
+      burst(0,120,u-15.25,pink,411);
+      impact(u-15.39,'HQ?!',-218,-231,1.16,gold);
+      const exit=r(u,16.68,19.74);
+      for(const j of signs)at(0,0,j,0,()=>{
+        line([[X+100,295],[X+79-342*exit,258-510*exit],[X+174-759*exit,107-134*exit]],ink,31);
+      },1);
+      brush(-267,lerp(Y+347,214-47*hop,exit),0.85,-0.12);
+      conductor(273,lerp(Y+345,104,exit),0.73,0.12,hop);
+    }
+  }
+
+  function panel(x,y,w,h,a,col,paint) {
+    at(x,y,1,a,()=>{
+      rect(-w/2-10,-h/2-10,w+20,h+20,ink);
+      rect(-w/2,-h/2,w,h,col);
+      c.beginPath();c.rect(-w/2,-h/2,w,h);c.clip();
+      paint();
+    });
+  }
+  function funnyPages(u) {
+    sky(paper);
+    screen(ink);
+    const shift=r(u,9.1,11.6);
+    for(const j of signs) {
+      const y=j*(Y-36);
+      rect(-X,y-33,2*X,66,ink);
+      for(let i=-6;i<7;i++) {
+        const x=i*319+j*319*frac(t*0.45);
+        text(j<0?'SPECIAL DELIVERY':'TO THE FESTIVAL!',x,y,37,i%2?cyan:gold);
+      }
+    }
+    const w=min(650,X*0.87), h=min(Y*0.61,438);
+    for(let i=0;i<3;i++){
+      const v=u-i*1.68;
+      const x=(1-r(v,-2.1,0.42))*(X+595)*(i%2?-1:1);
+      panel(x-w*0.26,(i-1)*h*1.063,w*1.37,h,0.038*sin(i*4+u),cols[i],()=>{
+        at(0,0,min(w/655,h/755),0,()=>detour(i,max(0,v)%7));
+      });
+    }
+    for(const j of signs){
+      panel(w*0.72,j*h*0.72,w*0.55,h*1.39,0.059*j,j>0?pink:cyan,()=>{
+        rays(0,0,u,ink,105);
+        if(j<0) conductor(0,66-31*hop,0.91,0.16*sin(beat),hop);
+        else brush(-53,61-44*hop,0.97,-0.21);
+      });
+    }
+    const x=lerp(-X-250,X+167,p(u,4.6,8.9));
+    pup(x,108-267*hop,0.74,0.51*sin(beat));
+    if(shift) {
+      at(0,0,shift,0.24-0.24*shift,()=>{
+        rect(-X,-Y,2*X,2*Y,ink);
+        gatecrasher(0,-66,1.67,0.08*sin(beat),1,0);
+        box(0,101,1,0.06*sin(beat));
+      });
+    }
+  }
+
+  // An escape door that thinks it can eat the delivery and leave the story.
+  function gatecrasher(x,y,s,a,bite,dance) {
+    at(x,y,s,a,()=>{
+      const gap=56*bite;
+      for(const j of signs) {
+        const knee=[j*(91+41*sin(beat)),163+gap];
+        rod([[j*76,88+gap],knee,[j*132+51*sin(beat),218+gap-58*max(0,j*cos(beat))]],'#592e99',31);
+        const fist=[j*(211-52*bite),45-84*hop-105*dance];
+        rod([[94*j,-5],[161*j,19],fist],cyan,21);
+        glove(...fist,0.83,j*0.25,pink);
+      }
+      rect(-126,-143-gap,252,286+2*gap,ink);
+      for(const j of signs){
+        const y=j<0?-136-gap:44+gap;
+        rect(-118,y,236,92,'#7139b9');
+        rect(-112,y+6,224,80,ink);
+        for(let k=0;k<7;k++){
+          const x=33*k-113;
+          poly([[x,j*(42+gap)],[x+30,j*(42+gap)],[x+15,j*(9+gap)]],paper);
+        }
+        line([[j*86,-105-gap+31*dance],[j*37,-77-gap-26*dance]],dance?gold:pink,17);
+      }
+      for(let i=0;i<8;i++) {
+        const x=213*(n(i+floor(9*t))-0.5);
+        rect(x,215*n(i)-105,32,6,i%2?cyan:pink);
+      }
+      placard(0,-178-gap,-0.06,227,dance?'ENCORE':'EXIT',dance?gold:cyan,57);
+      if(dance)jewel(0,-95-gap,1.14);
+    });
+  }
+  function escape(u) {
+    street(u,true);
+    const gulp=r(u,0.21,1.02), recoil=r(u,1.1,3.37), bluff=r(u,4.13,6);
+    const cue=r(u,6,7.54), reverse=r(u,8.5,11.2);
+    const lead=-185*recoil+346*reverse;
+    const x=lead+21*sin(beat);
+    gatecrasher(x,-66-56*hop*recoil,1.67-0.72*recoil,0.08*sin(beat)+bluff*0.21,1-gulp+0.35*hop*gulp,0);
+    if(gulp<1)box(0,101-156*gulp,1-gulp,0.06*sin(beat));
+    burst(0,0,u-0.94,cyan,320);
+    impact(u-0.97,'GULP!',164,213,1.17,gold);
+    const zoom=bluff*(1-r(u,8.57,9.8));
+    shrine(lerp(X+391,203-429*reverse,recoil)+zoom*X,66-30*hop,0.76,-0.09+reverse*0.21,2);
+    if(u>3.61 && u<7.14)placard(0,-358,0.05,642,'FESTIVAL CANCELLED',cyan);
+    if(bluff && u<9.8) {
+      const z=zoom;
+      conductor(56,lerp(Y+284,94,z),1.78*z,-0.12,1-cue);
+      if(cue) {
+        rays(0,43,u,pink,285);
+        impact(u-7.06,'NO.',-224,-166,1.24,gold);
+        burst(0,0,u-7.26,gold,603);
+      }
+    }
+    ticker(t,80);
+    if(reverse)placard(0,371,0,626,'WRONG WAY!',paper,76);
+  }
+
+  // The parade becomes its own machine. Each player moves from their seat
+  // on the circle into a socket and keeps playing even while combined.
+  function festivalMachine(u,strike=0,release=0) {
+    const lock=r(u,4.1,11.5)*(1-release);
+    const lean=sin(beat/2)*lock;
+    const joints=[
+      [-203-61*strike,-79+51*lean-137*strike,0.72,0.18+strike*1.79],
+      [198+62*strike,-89-51*lean-137*strike,0.81,-0.24-strike*1.67],
+      [22*lean,-126-14*hop,0.93,lean*0.15],
+      [-114+30*lean,256-59*max(lean,0),0.96,0.05+0.23*lean],
+      [112+30*lean,208+62*min(lean,0),0.61,-0.09+0.14*lean]
+    ];
+    if(lock)at(0,0,lock,0,()=>{
+      for(const j of signs) {
+        const end=j<0?joints[3]:joints[4];
+        const shoulder=joints[j<0?0:1];
+        rod([[j*42,-111],[j*127,-93],shoulder.slice(0,2)],gold,69);
+        rod([[j*39,39],[j*83,125],end.slice(0,2)],'#61143b',81);
+        hinge(j*83,123,45);
+        const footY=end[1]+(j<0?23:85);
+        rect(end[0]-66,footY,154,43,ink);
+        rect(end[0]-59,footY+7,140,16,red);
+        at(j*65,-14,j,0,()=>{
+          fan(0,0,1.58,-1.19+0.16*hop,0.91,red);
+          lantern(218,3,0.74,gold,-0.23*lean);
+        },1);
+      }
+      path('M-144 -147 L-53 -173 L0 -241 L57 -173 L144 -147 L89 76 L0 135 L-86 76Z',ink,gold,10);
+      for(let i=0;i<3;i++)line([[-89,15+i*24],[0,57+i*24],[89,15+i*24]],red,14);
+      for(let j=-2;j<=2;j++)hinge(j*36,39,14,cols[j+2]);
+    });
+    const call=[6.7,8.1,9.74,3.47,5];
+    for(const i of [4,3,0,1,2]) {
+      const [ex,ey,es,ea]=joints[i];
+      const v=u-call[i], q=r(v,0,1.33)*(1-release);
+      const radius=298+37*hop-110*sin(PI*q)+552*release;
+      const angle=tau*(i/5-0.25+0.037*u+0.46*r(u,0,3.7)+release);
+      const x=lerp(cos(angle)*radius,ex,q),y=lerp(sin(angle)*radius,ey,q);
+      if(q<1) {
+        glow(x,y,194,cols[i],0.59);
+        for(let j=1;j<=5;j++)disc(...polar(0,0,angle-0.042*j,radius),13-j*2,cols[i]);
+        if(v>0 && !release)line([[x,y],[ex,ey]],gold,9);
+      }
+      const a=lerp(0.16*sin(beat),ea,q)+tau*q;
+      const s=lerp([0.74,0.68,0.61,1.04,0.48][i],es,q)+0.37*sin(q*PI);
+      if(i===0)carrier(x,y,s,a,hop,q);
+      if(i===1)brush(x,y,s,a,q);
+      if(i===2)conductor(x,y,s,a,0.5+0.5*lean,q);
+      if(i===3)pup(x,y,s,a,q);
+      if(i===4)bird(x,y,s,a,q);
+      burst(ex,ey,v-1.26,cols[i],231);
+      glint(ex,ey,106*gate(v,1.18,1.3,1.39,1.67),paper,a);
+    }
+    if(u>11.16 && release<1){
+      const z=r(u,11.16,11.83)*(1-release);
+      at(22*lean,-239-hop*14,z,lean*0.15,()=>{
+        for(const j of signs)poly([[j*6,0],[j*164,-111],[j*117,-12],[j*20,33]],gold,ink,6);
+        peach(0,-32,0.34,0);
+      });
+      drum(0,38,0.70*z,beat,red);
+    }
+  }
+  function unite(u) {
+    sky('#1e0a31','#aa074d',ink);
+    const radius=304+31*hop;
+    rays(0,0,u,gold,radius);
+    glow(0,0,566,red,0.87);
+    for(let k=0;k<3;k++)ring(0,0,radius+48*k,k%2?pink:gold,5+6*k);
+    for(let i=0;i<24;i++){
+      const a=i*tau/24-u*0.42;
+      const [x,y]=polar(0,0,a,radius+63);
+      if(i%2)lantern(x,y,0.54,cols[i%5],a+PI/2);
+      else hinge(x,y,24);
+    }
+    const hit=r(u,11.2,12.08);
+    const crash=gate(u,12.54,14.3,14.84,16.52);
+    at(0,hit*13+201*crash,1+0.94*crash,0.041*cos(beat),()=>festivalMachine(u));
+    if(u<3.5)placard(0,414,-0.054,659,'ALL TOGETHER!',gold,79);
+    burst(0,-91,u-11.73,paper,608,104);
+    impact(u-12,'DON!',-249,172,1.12,cyan);
+    ticker(t,111);
+    if(u>15)gatecrasher(335,lerp(Y+221,268,r(u,15,16.41))-46*hop,0.56,0.19,0.41,0);
+  }
+  // Taiko drum worlds roll past the camera. The nearer rim occludes the
+  // back rim as the camera flies over it toward the next suspended drum.
+  function drumRoad(u) {
+    sky('#070931','#830960','#fc5457',ink);
+    const dist=1284*u,bank=0.37*sin(1.56*u);
+    for(let k=0;k<55;k++){
+      const a=tau*n(k),q=frac(u*0.75+n(k+1));
+      line([polar(0,-141,a,305+q*710),polar(0,-141,a,389+q*810)],rgba(gold,q*0.7),3);
+    }
+    const track=z=>[312*sin(z/880),245+118*sin(z/410),z];
+    const here=track(dist),ahead=track(dist+811);
+    const P=space.aim([here[0]+294*sin(u*2.6),here[1]+485,dist],ahead,0,{f:508});
+    at(0,0,1,bank,()=>{
+      for(let k=9;k>=-1;k--) {
+        const i=k+floor(dist/764)+1;
+        const z=i*764,[cx,cy]=track(z);
+        const pts=(j,y,rad=269)=>[cx+rad*cos(j*tau/24),cy+y,z+rad*sin(j*tau/24)];
+        const face=(pts,col,edge,w=3)=>space.face(c,P,pts,col,edge,w);
+        for(let j=12;j<24;j++){
+          face([pts(j,0),pts(j+1,0),pts(j+1,-232),pts(j,-232)],j%2?red:'#8d1231',ink);
+          space.seg(c,P,pts(j,0),pts(j+1,-232),gold,5);
+        }
+        face(Array.from({length:24},(_,j)=>pts(j,0)),paper,gold,10);
+        for(let j=0;j<24;j++) {
+          space.seg(c,P,pts(j,0,221),pts(j+1,0,221),ink,6);
+          if(j%4===0)face([pts(j,0,60),pts(j+3,0,124),[cx,cy,z]],red);
+        }
+        for(const j of signs) {
+          const [x,y]=[cx+j*502,cy+396];
+          const lamp=P.proj([x,y+123,z]);
+          if(lamp && lamp[2]>180)lantern(lamp[0],lamp[1],620/lamp[2],i%2?gold:pink,bank);
+          face([[x-46,y+76,z],[x+46,y+76,z],[x+46,y-77,z],[x-46,y-77,z]],pink,gold);
+          space.seg(c,P,[x,y-87,z],[x,cy-300,z],cyan,4);
+          space.seg(c,P,[x,cy-284,z],[track(z+764)[0]+j*395,track(z+764)[1]-284,z+764],gold,6);
+        }
+      }
+    });
+  }
+
+  // Every downbeat knocks the EXIT through a different drawing convention.
+  // Downsample only the arcade round, and keep its canvas local to this player.
+  function arcade() {
+    if(!c.canvas?.width)return;
+    const target=S.arcade ||= document.createElement('canvas');
+    const w=Math.round(X*0.32),h=Math.round(Y*0.32);
+    if(target.width!==w || target.height!==h){target.width=w;target.height=h;}
+    target.getContext('2d').drawImage(c.canvas,0,0,w,h);
+    c.save();c.resetTransform();c.imageSmoothingEnabled=false;
+    c.drawImage(target,0,0,c.canvas.width,c.canvas.height);c.restore();
+  }
+  function encore(u) {
+    const round=min(3,floor(u/4)),v=u-round*4;
+    const strike=gate(v,0.49,1,1.12,1.67);
+    const hit=r(v,0.96,1.36);
+    const kick=abs(sin(PI*p(v,1,3.94)));
+    if(round===0) {
+      sky(paper,'#ffbc66',red);screen(ink);
+      disc(177,-200,216,red);
+      surf(-54,u,2);surf(99,u,1);
+    } else if(round===1){
+      sky(paper);screen(ink);rays(81,-81,u,ink,202);
+      for(let i=-10;i<11;i++)at(i*177,12,1,-0.46,()=>rect(-32,-1600,44,3200,rgba(pink,0.35)));
+    } else if(round===2){
+      street(u,true);
+      for(let k=0;k<53;k++) {
+        const y=Y*(2*frac(u*0.36+n(k))-1);
+        rect((2*n(k+12)-1)*X,y,19,14,gold);
+      }
+    } else drumRoad(u);
+    const smash=gate(v,0.8,0.99,1.03,1.81);
+    const arc=round%2?-1:1;
+    if(round===2) {
+      placard(0,390,0,798,'COMBO   x   '+(18+floor(v*3)),cyan,62);
+    }
+    if(round===3) {
+      // Scatter energy from both sides of the procession into the final beat.
+      for(let i=0;i<5;i++){
+        const a=tau*i/5+u*2;
+        const pts=Array.from({length:29},(_,j)=>{
+          const q=j/28;
+          return polar(118,149,a+q*1.3,1100*q*(1-0.29*strike));
+        });
+        S.ribbon(c,pts,18+16*strike,cols[i],0.83);
+        glint(...pts[3],86*strike);
+      }
+    }
+    const scale=[0.89,1.02,0.93,0.91][round]-kick*(round===3?0.48:0.21);
+    const sway=round===3?235*sin(v*2.1)*kick:0;
+    at(arc*(128-100*hit)+sway+14*smash*sin(v*64),-63+44*hop,scale,-arc*(0.17+0.32*strike),()=>{
+      festivalMachine(18+u,strike);
+    });
+    const s=1.53+0.25*smash-(round===3?0.6*kick:0);
+    drum(-arc*118,191+35*smash,s,beat,round%2?pink:red);
+    if(v<1.42) for(const j of signs){
+      const x=-arc*118;
+      rod([[arc*99+j*105,-151],[x+j*41,167-314*(1-strike)]],gold,23);
+    }
+    const x=-arc*83+arc*169*sin(kick*PI*1.56);
+    const y=39-271*kick-79*hop*(1-hit)-(round===3?1450*r(v,2.51,4.05):0);
+    if(round===3) {
+      const z=gate(v,0.96,1.38,2.88,3.83);
+      glow(x,y,413,gold,z*0.78);
+      for(let i=0;i<8;i++){
+        const a=tau*i/8+v;
+        line([[x,y],polar(x,y,a,891*z)],rgba(gold,0.36*z),18*max(z,0.01));
+      }
+    }
+    gatecrasher(x,y,0.54+0.31*kick,arc*tau*r(v,1,3.89),strike+0.23,0);
+    burst(-arc*118,81,v-0.94,round===1?cyan:gold,497,108);
+    impact(v-1.06,['DON!','BAM!','+999','DON!!'][round],arc*252,98,1.08,[gold,pink,cyan,red][round]);
+    if(round===2)arcade();
+    if(round===3 && v>2.78)rays(0,-Y,t,paper,308);
+  }
+
+  function bloom(u) {
+    sky('#190c35','#431553',ink);
+    const lift=r(u,0,1.33);
+    for(let j=0;j<5;j++){
+      const q=r(u,0.15*j,1.26+0.09*j);
+      const z=(j-2)*117;
+      line([[z*0.31,Y],[z,lerp(Y,-93,q)]],cols[j],9);
+      burst(z,-93,u-1.28-0.062*j,cols[j],490,101);
+    }
+    const petals=r(u,1.12,2.51);
+    if(petals)at(0,-52,petals,0,()=>{
+      const q=1-r(u,3.37,4.41);
+      alpha(q,()=>{
+        glow(0,-74,508,red,0.75);
+        path('M0 -371 C39 -237 324 -234 330 -25 Q334 213 9 202 Q-283 253 -330 13 C-369 -227 -42 -223 0 -371Z',
+          rgba(red,0.35),gold,8);
+        path('M0 202 Q-203 260 -436 117 Q-264 332 0 264 Q260 332 436 117 Q203 260 0 202Z',cyan,gold,7);
+      });
+    });
+    for(let i=0;i<144;i++){
+      const a=tau*i/144;
+      const x=325*sin(a), y=-237*cos(a)-109*max(0,cos(a))**24;
+      const q=petals*(0.9+0.1*n(i));
+      const fall=179*r(u,3.28,5.7)*n(i);
+      if(q) {
+        line([[x*q,y*q-73+fall],[x*q*0.87,y*q*0.87-73+fall]],i%2?pink:gold,4);
+        glint(x*q,y*q-73+fall,10+9*sin(i+beat));
+      }
+    }
+    gatecrasher(0,lerp(Y+171,-96,lift),0.67+0.21*hop,0.11*cos(beat),hop,r(u,1.43,2.17));
+    at(0,324,0.54,0,()=>festivalMachine(34+u,0,r(u,1.33,4.8)));
+    if(u>2.94) {
+      const out=r(u,2.94,4.51);
+      box(0,-96+out*(Y+295),0.95*out,tau*out);
+      ticker(t);
+    }
+  }
+
+  function curtainCall(u) {
+    const bow=gate(u,14.6,16,25.8,27.1);
+    if(bow) {
+      const swing=sin(beat*0.5);
+      gatecrasher(282,204-81*hop,0.49*bow,0.24*swing,hop,1);
+      bird(-352,71-61*hop,0.73*bow,0.17*swing);
+      carrier(-172,318-39*hop,0.55*bow,0.22*swing,hop);
+      brush(114,326-hop*54,0.61*bow,-0.22*swing);
+      pup(-275+245*swing,373-154*hop,0.53*bow,0.33*swing);
+      conductor(0,198-hop*31,0.64*bow,0.14*swing,hop);
+    }
+    if(u>30.4) {
+      const pop=r(u,30.4,31.24);
+      const y=lerp(Y+182,138,pop);
+      box(-296,y,0.91,-0.12,r(u,32.17,32.36));
+      if(u>32.1) {
+        pup(-315,y-123*r(u,32.1,32.49)-15*hop,0.54,0.07*sin(beat));
+        impact(u-32.37,'DON!',-289,-107,0.63,gold);
+      }
+    }
+  }
+
   if(t<12.6)river(t);
   else if(t<29)unlock(t-12.6);
-  else if(t<42)run(t-29);
-  else if(t<63)detour(floor((t-42)/7),(t-42)%7);
-  else if(t<69)returnTrip(t-63);
-  else parade(t-69);
-  for(const cut of [12.6,29,42,49,56,63,69]){
-    const a=gate(t,cut-0.16,cut,cut,cut+0.25);
-    if(a>0)sky(rgba(cut===12.6?ink:paper,a));
-  }
+  else if(t<36)invitation(t-29);
+  else if(t<49)procession(t-36);
+  else if(t<69)breakFrame(t-49);
+  else if(t<81)funnyPages(t-69);
+  else if(t<94)escape(t-81);
+  else if(t<107)run(t-94);
+  else if(t<124)unite(t-107);
+  else if(t<140)encore(t-124);
+  else if(t<145)bloom(t-140);
+  else if(t<151)returnTrip(t-145);
+  else parade(t-151);
 }
