@@ -65,11 +65,16 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   }
   const slotOf = season => rack.children[seasons.indexOf(season)];
 
+  // The rooms behind the page (js/base/), told about everything they show.
+  let base = null;
+  const baseState = () => ({era, done: installed.size, parts: parts.length, next: parts.findIndex(s => !installed.has(number(s))) + 1 || parts.length + 1,
+    launched: state.launched, active, seasons, specials, rankings, specialRankings: special_rankings, isDone});
   let lastScene = null;
   function scene(list, highlight) {
     lastScene = [list, highlight];
     renderScene(era, list, highlight, state.launched);
     byId('installed').textContent = installed.size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
+    base?.update(baseState());
   }
   const showBench = () => renderBench(active, number, partName);
   function centerSlot(slot) {
@@ -121,6 +126,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   showBench();
   byId('lamp').classList.toggle('lit', installed.size > 0);
   // ?preview=<season id> plays that season's install on the real HQ once, after any real ones.
+  import('./base/main.js').then(async m => { await m.open(baseState()); base = m; }).catch(error => console.error('The base did not open.', error));
   const preview = seasons.find(s => s.id === previewId);
   // The keys likely to play on this visit: the ones installing now, a ?preview= one and the season being watched.
   SentaiKeyTurn.preload([...pending, preview, active].filter(Boolean).map(s => s.id));
