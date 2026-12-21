@@ -72,7 +72,7 @@
     if (a <= 0.003) return;
     const R = turn(pitch, yaw, 0), u = app(R, [w / 2, 0, 0]), v = app(R, [0, h / 2, 0]), k = (i, j) => P.proj([at[0] + u[0] * i + v[0] * j, at[1] + u[1] * i + v[1] * j, at[2] + u[2] * i + v[2] * j]);
     let q = [k(-1, 1), k(1, 1), k(1, -1), k(-1, -1)];
-    if (q.some(p => !p)) return;
+    if (q.some(p => !p || p[2] < P.near * 3)) return;
     const flip = space.area(q) < 0; if (flip) q = [q[1], q[0], q[3], q[2]];
     if (abs(space.area(q)) < 4) return;
     const cc = flip ? back : col, s = P.f / q[0][2], mixq = (A, B, e) => [lerp(A[0], B[0], e), lerp(A[1], B[1], e)];
@@ -105,8 +105,11 @@
   // ---- The shin rails: one set is two bars, in the robot's own units round its own middle (34, 80, -14 on the left shin). ----
   const steelM = mats.metal('#c2c7c9', { metal: 0.55 }), darkM = mats.plastic('#1b2027'), midM = mats.metal('#7f888e', { metal: 0.5 });
   const HOME = [34, 80, -14], BARS = sides.map(s => s * 13);
-  const railSet = lazy(() => join(...BARS.map(x => move(join(block(6, 58, 8, 'metal', { bevel: 1.5, y: -29 }), over(move(block(1.7, 49, 1, 'strip', { bevel: 0.3, y: -24.5 }), { at: [-1, 0, -4.2] }), 2),
-    ...[-26.6, 26.6].map(y => over(move(lathe([[0, 0], [1.1, 0], [1.1, 0.7], [0, 0.9]], 8, 'bolt'), { at: [1.7, y, -4], turn: [-PI / 2, 0, 0] }), 2)), ...[-19, 19].map(y => move(block(4, 7, 7, darkM, { bevel: 1, y: -3.5 }), { at: [0, y, 6.4] }))), { at: [x, 0, 0] }))));
+  const railBar = lazy(() => join(block(6, 58, 8, 'metal', { bevel: 1.5, y: -29 }), over(move(block(1.7, 49, 1, 'strip', { bevel: 0.3, y: -24.5 }), { at: [-1, 0, -4.2] }), 2),
+    ...[-26.6, 26.6].map(y => over(move(lathe([[0, 0], [1.1, 0], [1.1, 0.7], [0, 0.9]], 8, 'bolt'), { at: [1.7, y, -4], turn: [-PI / 2, 0, 0] }), 2)), ...[-19, 19].map(y => move(block(4, 7, 7, darkM, { bevel: 1, y: -3.5 }), { at: [0, y, 6.4] }))));
+  const railSet = lazy(() => join(...BARS.map(x => move(railBar(), { at: [x, 0, 0] }))));
+  // The two bars of a set as places for railBar(), gap apart from the middle (13 at home; carried, they lie together).
+  const twoBars = (at, R, gap, scale = 1) => sides.map(q => ({ at: add(at, app(R, [q * gap, 0, 0]), scale), R, scale }));
   const railLook = (on = 0, solid = 1) => ({ metal: solid >= 1 ? steelM : mat('#a9e4ff', { alpha: 0.3, emit: 0.55, spec: 1.2, gloss: 60, rim: 1.4 }), bolt: midM, strip: mat(tint('#fff4da', lime, on), { emit: 0.15 + 0.85 * on, spec: 0.3 }) });
   // One layer of a set: slice i of n, as light.
   const sliceBoxes = (i, n) => BARS.map(x => [x - 3, x + 3, -29 + 58 * i / n, -29 + 58 * (i + 0.94) / n, -4, 4]);
@@ -478,7 +481,229 @@
     }, () => { for (const p of pieces) p.style.visibility = ''; });
     return job.stop;
   }
-async function land(){}
+
+  // ---- Act 3's city: the same streets, real, on a clear morning, all curtain wall. The virus takes a facade pane by pane and
+  // the clean signal gives it back the same way. ----
+  const SUN = norm([-0.36, 0.84, -0.42]), hex = q => '#' + q.map(v => clamp(round(v * 255), 0, 255).toString(16).padStart(2, '0')).join('');
+  const lerp3 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+  // The sky's colour at a height e (-1 to 1), for the sky itself and for what a pane reflects; clear 0 is the virus's dull air.
+  function skyAt(e, clear) {
+    const h = lerp3([0.80, 0.77, 0.79], [0.93, 0.97, 0.99], clear), z = lerp3([0.44, 0.46, 0.54], [0.20, 0.49, 0.83], clear), g = lerp3([0.36, 0.35, 0.39], [0.44, 0.51, 0.57], clear);
+    return e > 0 ? lerp3(h, z, pow(min(1, e * 1.15), 0.62)) : lerp3(g, h, exp(e * 7));
+  }
+  const GLASS = [[0.80, 0.93, 1.0], [0.84, 0.98, 0.96], [0.95, 0.97, 1.0], [0.70, 0.84, 0.95], [0.9, 0.92, 0.94]];
+  // W: { clear 0-1, state(x, y, z, seed) -> [taken 0-1, just being given back 0-1] }.
+  function glassTower(c, P, b, W, d) {
+    const E = P.pos, H = b.h, cl = W.clear, tn = GLASS[floor(noise(b.seed) * 5)], haze = clamp((d - 900) / 5200, 0, 0.72), hz = skyAt(0.02, cl), px = P.f / d;
+    const walls = [[b.x0, b.z0, b.x1, b.z0, [0, 0, -1]], [b.x1, b.z1, b.x0, b.z1, [0, 0, 1]], [b.x0, b.z1, b.x0, b.z0, [-1, 0, 0]], [b.x1, b.z0, b.x1, b.z1, [1, 0, 0]]];
+    for (const [xa, za, xb, zb, n] of walls) {
+      if ((E[0] - xa) * n[0] + (E[2] - za) * n[2] <= 0) continue;
+      const va = P.view([xa, 0, za]), vb = P.view([xb, 0, zb]), vt = P.view([xa, H, za]), vu = sub(vb, va), vw = sub(vt, va), near = P.near + 1;
+      let u0 = 0, u1 = 1; for (const v of [0, 1]) { const z0 = va[2] + vw[2] * v, dz = vu[2]; if (abs(dz) < 1e-6) { if (z0 <= near) u1 = -1; } else { const q = (near - z0) / dz; if (dz > 0) u0 = max(u0, q); else u1 = min(u1, q); } }
+      if (u1 - u0 < 1e-3) continue;
+      const at = (u, v) => { const z = va[2] + vu[2] * u + vw[2] * v; return [P.f * (va[0] + vu[0] * u + vw[0] * v) / z, -P.f * (va[1] + vu[1] * u + vw[1] * v) / z]; }, quad = (a, b1, v, v2) => [at(a, v), at(b1, v), at(b1, v2), at(a, v2)];
+      const q0 = quad(u0, u1, 0, 1), A = -space.area(q0);
+      if (A < 4) continue;
+      const lit = max(0, dot(n, SUN)), k = 0.72 + 0.42 * lit, wide = abs(xb - xa) + abs(zb - za), tall = abs(q0[3][1] - q0[0][1]), big = tall > 70;
+      // what the glass mirrors: the sky over our shoulder, pale low down and blue high up, then the roofs across the street
+      const mir = (u, v) => { const p = [lerp(xa, xb, u), H * v, lerp(za, zb, u)], w = norm(sub(p, E)), dn = dot(w, n), e = w[1] - 2 * dn * n[1], f = pow(1 - abs(dn), 3), s = skyAt(e + 0.02, cl); return lerp3(s.map((x, i) => x * tn[i] * k * (0.7 + 0.3 * f)), hz, haze); };
+      const rows = tall > 260 ? 4 : tall > 60 ? 2 : 1; for (let j = 0; j < rows; j++) fillLit(c, quad(u0, u1, j / rows, (j + 1) / rows), [mir(u0, j / rows), mir(u1, j / rows), mir(u1, (j + 1) / rows), mir(u0, (j + 1) / rows)]);
+      const ink = (col, a) => rgba(tint(col, hex(hz), haze), a * (1 - haze * 0.6));
+      if (big) { // roofs in the glass, sliding as we pass
+        const slide = (n[0] ? E[2] : E[0]) * 0.0016, pts = [at(u0, 0.02)], m = 9; for (let i = 0; i <= m; i++) { const u = lerp(u0, u1, i / m), hh = 0.16 + 0.3 * noise(floor((i / m + slide) * 7 + b.seed * 3)); pts.push(at(u, hh)); if (i < m) pts.push(at(lerp(u0, u1, (i + 1) / m), hh)); } pts.push(at(u1, 0.02)); poly(c, pts, ink('#1f3a4c', 0.24));
+        poly(c, [at(max(u0, 0.04), 0.98), at(max(u0, min(u1, 0.3)), 0.98), at(max(u0, min(u1, 0.16)), 0.1), at(max(u0, 0.02), 0.1)], rgba(white, 0.12 * (1 - haze)));
+      }
+      const fl = max(2, round(H / 23)), bay = max(3, round(wide / 19));
+      if (tall > 34) { const bands = [], bars = []; const st = tall / fl < 3.4 ? 3 : tall / fl < 6 ? 2 : 1; for (let j = 1; j < fl; j += st) bands.push([at(u0, j / fl), at(u1, j / fl)]); const across = abs(q0[1][0] - q0[0][0]), sb = across / bay < 3 ? 3 : across / bay < 6 ? 2 : 1; for (let i = 0; i <= bay; i += sb) { const u = i / bay; if (u >= u0 && u <= u1) bars.push([at(u, 0.03), at(u, 1)]); }
+        const run = (list, col, w) => { c.beginPath(); for (const [p, q] of list) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+        run(bands, ink('#23404f', 0.42), clamp(2.6 * px, 0.7, 7)); if (tall > 150) run(bands.map(([p, q]) => [[p[0], p[1] - 1.7 * px], [q[0], q[1] - 1.7 * px]]), rgba(white, 0.3 * (1 - haze)), clamp(1.1 * px, 0.5, 3)); run(bars, ink('#eef4f7', 0.5), clamp(1.5 * px, 0.6, 5)); }
+      // taken and given back, pane by pane
+      const mid0 = W.state((xa + xb) / 2, H * 0.4, (za + zb) / 2, b.seed), nr = tall > 200 ? round(fl / 2) : tall > 50 ? 5 : 1, nc = tall > 200 ? round(bay / 2) : tall > 50 ? 3 : 1, bins = [[], [], []];
+      if (nr === 1) { if (mid0[0] > 0.05) poly(c, q0, rgba(tint('#a3102c', hex(hz), haze), 0.86 * mid0[0])); if (mid0[1] > 0.05) poly(c, q0, rgba(lime, 0.8 * mid0[1])); }
+      else { for (let j = 0; j < nr; j++) for (let i = 0; i < nc; i++) { const a = max(u0, i / nc), e = min(u1, (i + 1) / nc); if (e <= a) continue; const h = noise(b.seed + i * 7 + j * 13 + n[0] * 3), s = W.state(lerp(xa, xb, (i + 0.5) / nc), H * (j + 0.5) / nr, lerp(za, zb, (i + 0.5) / nc), h); if (s[1] > 0.4) bins[2].push(quad(a, e, j / nr, (j + 1) / nr)); else if (s[0] > 0.5) bins[h > 0.6 ? 1 : 0].push(quad(a, e, j / nr, (j + 1) / nr)); }
+        [ink('#8d0c26', 0.88), ink('#c21a38', 0.88), ink('#b6f27c', 0.9)].forEach((col, i) => { if (!bins[i].length) return; c.beginPath(); for (const q of bins[i]) { c.moveTo(...q[0]); c.lineTo(...q[1]); c.lineTo(...q[2]); c.lineTo(...q[3]); } c.fillStyle = col; c.fill(); });
+        if (tall > 200 && d < 1500 && bins[0].length + bins[1].length > nr * nc * 0.35) for (const [u, v, r] of [[0.5, 0.55, 26], [0.24, 0.26, 16], [0.76, 0.8, 16]]) { const s = W.state(lerp(xa, xb, u), H * v, lerp(za, zb, u), 0.4); if (s[0] < 0.6 || u < u0 + 0.12 || u > u1 - 0.12) continue; const o = at(u, v), e = at(u + 1 / wide, v), g = at(u, v + 1 / H); c.save(); c.transform(e[0] - o[0], e[1] - o[1], o[0] - g[0], o[1] - g[1], o[0], o[1]); warnSign(c, 0, 0, r, '#ffd9de'); c.restore(); } }
+      if (tall > 60) { const foot = 24 / H; poly(c, quad(u0, u1, 0, foot), ink('#22323d', 0.72)); poly(c, quad(u0, u1, foot, foot + 5 / H), ink('#f3f7f9', 0.95)); poly(c, quad(u0, u1, 1 - 7 / H, 1), ink('#f3f7f9', 0.95)); }
+    }
+    if (E[1] > H) { const q = space.face(c, P, [[b.x0, H, b.z0], [b.x1, H, b.z0], [b.x1, H, b.z1], [b.x0, H, b.z1]], hex(lerp3([0.80, 0.84, 0.87], hz, haze)), ''); void q; if (d < 2600) { space.face(c, P, [[b.x0 + 10, H, b.z0 + 10], [b.x1 - 10, H, b.z0 + 10], [b.x1 - 10, H, b.z1 - 10], [b.x0 + 10, H, b.z1 - 10]], hex(lerp3([0.60, 0.66, 0.70], hz, haze))); if (d < 2000) space.solid(c, P, { x0: b.cx - 34, x1: b.cx + 20, z0: b.cz - 30, z1: b.cz + 26, y0: H, y1: H + 22, seed: b.seed, plain: true }, { pal: ['#8d99a3', '#c3ccd3', '#eef3f6'] }, d); } }
+  }
+  const cloudPics = lazy(() => [0, 1, 2].map(i => puff(i * 7 + 3, { hi: '#ffffff', mid: '#eef3f8', lo: '#b9c8d6', from: [-0.5, -1] }))), leafPics = lazy(() => [0, 1, 2].map(i => puff(i * 5 + 40, { hi: '#cfe88a', mid: '#6fa84a', lo: '#2c5a34', from: [-0.5, -1], lobes: 34, size: 128 }))), dustPics = lazy(() => [0, 1].map(i => puff(i * 9 + 70, { hi: '#f4f1ea', mid: '#cfcac2', lo: '#9a958e', from: [-0.4, -1] })));
+  const cars = lazy(() => ['#f4f6f8', '#2b3440', '#c9d2da', '#3c78c8'].map(col => join(move(loft([{ y: 3, rx: 8.6, rz: 21, e: 5 }, { y: 7, rx: 9.4, rz: 22, e: 5 }, { y: 11, rx: 9, rz: 21, e: 4 }]).mesh(18, 4, mats.paint(col)), {}), loft([{ y: 11, rx: 8.4, rz: 13, z: 1, e: 4 }, { y: 16.5, rx: 6.6, rz: 9, z: 2, e: 4 }, { y: 17.4, rx: 5.6, rz: 7.6, z: 2, e: 4 }]).mesh(18, 3, mats.paint('#18222c', { spec: 1 })), ...sides.flatMap(x => [-13, 13].map(z => move(lathe([[0, -1.5], [4, -1.5], [4, 1.5], [0, 1.5]], 12, darkM), { at: [x * 8.6, 4, z], turn: [0, 0, PI / 2] }))))));
+  function sky3(c, P, X, Y, t, W) {
+    const hz = clamp(P.horizon, -Y - 400, Y + 400), k = e => hex(skyAt(e, W.clear));
+    full(c, X, Y, fade(c, 0, hz - 1500, 0, hz + 40, k(0.95), k(0.5), k(0.2), k(0.03))); if (W.clear < 1) box(c, -X * 1.8, hz - 420, X * 3.6, 460, fade(c, 0, hz - 420, 0, hz + 40, rgba(vir, 0), rgba('#e0506a', 0.4 * (1 - W.clear) * W.alarm)));
+    const s = space.farPoint(P, atan2(SUN[0], SUN[2]), 1.0); if (s) glow(c, s[0], s[1], 420, '#fff6dc', 0.8);
+    for (let i = 0; i < 9; i++) { const o = space.farPoint(P, -2.6 + i * 0.72 + t * 0.002, 0.16 + 0.2 * noise(i + 3)); if (!o || abs(o[0]) > X + 400) continue; for (let j = 0; j < 6; j++) { const u = (j - 2.5) / 2.5, r = (70 + 60 * noise(i * 7 + j)) * (1 - 0.5 * u * u) * P.f / 900; c.save(); c.translate(o[0] + u * 190 * P.f / 900, o[1] + (noise(i * 3 + j) - 0.5) * 24); c.scale(1.4, 0.55); billow(c, cloudPics()[(i + j) % 3], 0, 0, r, 0.6 * (0.4 + 0.6 * W.clear), 0); c.restore(); } }
+  }
+  function streets(c, P, X, Y, W) {
+    const cl = W.clear, hz = skyAt(0.02, cl), pave = lerp3([0.62, 0.60, 0.62], [0.82, 0.85, 0.87], cl), road = lerp3([0.34, 0.32, 0.36], [0.40, 0.45, 0.50], cl), grd = (a, f) => q => fade(c, 0, max(...q.map(p => p[1])), 0, min(P.horizon + 30, min(...q.map(p => p[1]))), hex(a), hex(lerp3(a, hz, f * 0.5)), hex(lerp3(a, hz, f)));
+    space.face(c, P, [[-9000, 0, -9000], [9000, 0, -9000], [9000, 0, 9000], [-9000, 0, 9000]], grd(pave, 0.9));
+    const strip = (x0, x1, z0, z1, col, y = 0.1) => space.face(c, P, [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], col);
+    for (let g = -15; g <= 17; g++) { const z = (g + 0.5) * CELL; if (abs(z) > 430) strip(-2850, 2850, z - 34, z + 34, grd(road, 0.75)); }
+    for (let g = -9; g <= 9; g++) { const x = (g + 0.5) * CELL; if (g !== 0 && g !== -1) strip(x - 34, x + 34, -4500, 5200, grd(road, 0.75)); }
+    for (const [z0, z1] of [[-6000, -440], [440, 5400]]) { strip(-92, 92, z0, z1, grd(road, 0.75), 0.2); for (const x of [-94, 94]) strip(x - 3, x + 3, z0, z1, rgba('#eef2f5', 0.9), 0.3); }
+    // lane dashes and crossings near us
+    c.beginPath(); for (let z = -4500; z < 5200; z += 60) { if (abs(z) < 470 || abs(z - P.pos[2]) > 1900) continue; for (const x of [-31, 31]) { const q = [[x - 1.6, z], [x + 1.6, z], [x + 1.6, z + 28], [x - 1.6, z + 28]].map(([a, b1]) => P.proj([a, 0.4, b1])); if (q.some(p => !p)) continue; q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); } } c.fillStyle = rgba(white, 0.75); c.fill();
+    // shade: every tower lays one on the ground, all in one fill so they don't stack
+    c.beginPath(); for (const b of CITY) { if (abs(b.cz - P.pos[2]) > 2600) continue; const dx = -SUN[0] / SUN[1] * b.h, dz = -SUN[2] / SUN[1] * b.h, v = space.clipNear([[b.x0, b.z0], [b.x1, b.z0], [b.x1 + dx, b.z0 + dz], [b.x1 + dx, b.z1 + dz], [b.x0 + dx, b.z1 + dz], [b.x0, b.z1]].map(([x, z]) => P.view([x, 0.5, z])), P.near); if (v.length < 3) continue; v.map(P.screen).forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); } c.fillStyle = rgba('#1c2c3e', 0.3); c.fill();
+    for (const [r, w, col] of [[430, 6, '#f4f7f9'], [300, 3, '#9aa6af'], [250, 5, '#f4f7f9'], [140, 3, '#9aa6af']]) space.ringOn(c, P, 0, 0, r, rgba(col, 0.8), max(0.8, w * P.f / hypot(...P.pos)), 0.4, 72);
+    // Enetron runs under the streets: dark red while the virus holds them, lime as far as the clean signal has got
+    const R = W.R, wd = (x, z) => clamp(5 * P.f / max(80, hypot(P.pos[0] - x, P.pos[1], P.pos[2] - z)), 0.8, 14);
+    const LINES = W.lines ||= [...[-104, 104].map(x => ['z', x]), ...[-8, -7, -6, -5, -4, -3, -2, 1, 2, 3, 4, 5, 6, 7].map(g => ['z', (g + 0.5) * CELL]), ...Array.from({ length: 30 }, (_, i) => ['x', (i - 13 + 0.5) * CELL])];
+    for (const [ax, v] of LINES) { const n = 8, pt = s => ax === 'z' ? [v, 0.6, s] : [s, 0.6, v], far = ax === 'z' ? 4600 : 2700;
+      if (W.held > 0) for (let i = 0; i < n; i++) { const s0 = lerp(-far, far, i / n), s1 = lerp(-far, far, (i + 1) / n), m = pt((s0 + s1) / 2); if (hypot(m[0] - P.pos[0], m[2] - P.pos[2]) < 2600) space.seg(c, P, pt(s0), pt(s1), rgba('#d01838', 0.6 * W.held), wd(m[0], m[2]) * 0.6); }
+      if (R > abs(v)) { const e = min(far, sqrt(R * R - v * v)); for (let i = 0; i < 10; i++) { const s0 = lerp(-e, e, i / 10), s1 = lerp(-e, e, (i + 1) / 10), m = pt((s0 + s1) / 2); space.seg(c, P, pt(s0), pt(s1), rgba(lime, W.live), wd(m[0], m[2])); space.seg(c, P, pt(s0), pt(s1), rgba('#f4ffe6', W.live), wd(m[0], m[2]) * 0.35); } } }
+  }
+  // Rings of the clean signal along the ground: { r, a }.
+  function ringWave(c, P, r, w, a) { const n = 72; for (let i = 0; i < n; i++) { const a0 = i * tau / n, a1 = (i + 1.03) * tau / n, q = [[r - w, a0], [r, a0], [r, a1], [r - w, a1]].map(([k, g]) => P.proj([cos(g) * k, 1.4, sin(g) * k])); if (q.some(p => !p)) continue; poly(c, q, fade(c, (q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2, (q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2, rgba(lime, 0), rgba(lime, 0.55 * a), rgba('#f2ffe0', 0.95 * a))); } }
+  function cityItems(items, c, P, X, Y, W, L, B, { far = 6000, props = 1500 } = {}) {
+    for (const b of CITY) { const v = P.view([b.cx, b.h / 2, b.cz]); if (!space.inView(P, v, b.r, X, Y, far)) continue; const d = hypot(b.cx - P.pos[0], b.cz - P.pos[2]); items.push({ d: hypot(...v), draw: () => glassTower(c, P, b, W, max(60, d - 100)) }); }
+    for (let z = -4300; z < 5000; z += 118) for (const x of sides) { const at = [x * 146, 0, z]; if (abs(z) < 520 || !seen(P, at, 60, X, Y)) continue; const d = depthKey(P, at); if (d > props * 1.6) continue; const j = round(z / 118), h = 44 + 16 * noise(j + x * 5); items.push({ d, draw: () => { const p = P.proj([at[0], h, z]); if (!p) return; const s = P.f / p[2]; spill(c, P, [at[0] + 14, 0.7, z + 16], 26, '#1c2c3e', 0.4, 'source-over'); space.seg(c, P, at, [at[0], h, z], '#6d5a48', max(1, 3 * s)); for (let i = 0; i < 4; i++) billow(c, leafPics()[(i + j + 300) % 3], p[0] + (noise(i + j * 3) - 0.5) * 24 * s, p[1] - (i * 6 - 4) * s, (20 - i * 2) * s, 0.96, i + j); } }); }
+    for (let j = 0; j < 40; j++) { const z = -4200 + j * 225 + 90 * noise(j), x = (j % 2 ? 1 : -1) * 76, at = [x, 0, z]; if (abs(z) < 520 || !seen(P, at, 40, X, Y)) continue; const d = depthKey(P, at); if (d > props) continue; items.push({ d, draw: () => { shadow(c, P, cars()[j % 4], { at }, L, { a: 0.35, rays: 1 }); draw(c, P, cars()[j % 4], { at, turn: [0, x > 0 ? 0 : PI, 0] }, L, { beams: B }); } }); }
+  }
+  // The chicken over a lunch counter, on a post, turning.
+  const chicken = lazy(() => { const w = mats.paint('#fffdf6', { wrap: 0.4 }), y = mats.paint('#f2a51e'), r = mats.paint('#e23428');
+    return join(move(loft([{ y: -13, rx: 5, rz: 7 }, { y: -8, rx: 11, rz: 14 }, { y: 0, rx: 13.5, rz: 17 }, { y: 7, rx: 11, rz: 13, z: -2 }, { y: 14, rx: 7, rz: 7.4, z: -8 }, { y: 21, rx: 6.4, rz: 6.8, z: -10 }, { y: 26, rx: 4, rz: 4.4, z: -10 }, { y: 27.4, rx: 0.4, rz: 0.4, z: -10 }]).mesh(18, 13, w), {}),
+      ...[-1, 0, 1].map(i => move(plate([[-4, 0], [4, 0], [6, 15], [0, 20], [-5, 14]], 2.4, w, { bevel: 0.8 }), { at: [0, 0, 13], turn: [0.7 + abs(i) * 0.1, PI / 2, i * 0.45] })), ...sides.map(s => move(loft([{ y: -8, rx: 1, rz: 5 }, { y: 0, rx: 2.6, rz: 10 }, { y: 6, rx: 1.4, rz: 7 }]).mesh(12, 4, mats.paint('#efe9da')), { at: [s * 13, 1, 2] })),
+      ...[0, 1, 2, 3].map(i => move(ball(3.1 - i * 0.2, r, 9, 6), { at: [0, 28.5 - i * 1.4, -14 + i * 3.6], scale: [0.55, 1.25, 1] })), ...sides.map(s => move(ball(2.4, r, 8, 5), { at: [s * 1.6, 14.4, -17.4], scale: [0.7, 1.5, 0.7] })), move(lathe([[2.7, 0], [1.9, 3], [0.1, 6.4]], 9, y), { at: [0, 20.4, -16], turn: [-PI / 2, 0, 0] }), ...sides.map(s => move(ball(1.3, mats.paint('#14161c', { spec: 1.4 }), 8, 5), { at: [s * 5, 23, -14.4] })),
+      ...sides.map(s => move(lathe([[1.1, -9], [1.1, 0]], 7, y), { at: [s * 4.5, -12, 0] })), move(lathe([[0, 0], [17, 0], [17, 3], [0, 3]], 26, r), { at: [0, -24, 0] })); });
+
+  // ---- Act 3, "Reboot" (70 s). ----
+  const eyesAt = (x, y) => model.robotAt(x, y).slice(0, 2);
+  const bars3 = (list, m, z, depth = 2) => join(...list.flatMap(([x0, y0, x1, y1, w]) => [1, -1].map(s => { const a = eyesAt(x0, y0), b = eyesAt(x1, y1), dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy), n = [-dy / l * w / 2, dx / l * w / 2]; return over(move(plate([[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]].map(([x, y]) => [s * x, y]), depth, m), { at: [0, 0, z] }), 9); })));
+  const half = (M, s) => { const keepF = M.F.filter(f => sign(M.V[f.v[0]][0]) === s); return { V: M.V, F: keepF }; };
+  // The robot of the bay with everything up to part 32, and lines of light laid into it for when it starts again.
+  const giant = lazy(() => { const leg = bars3([[168, 312, 167, 388, 3.4]], 'eLeg', -17.5), arm = bars3([[113, 244, 113, 288, 3.4]], 'eArm', -21), chest = bars3([[190, 222, 190, 276, 3], [186, 186, 178, 134, 3.4]], 'eChest', -28), visor = over(move(plate([[188.6, 71.6], [211.4, 71.6], [209.6, 77.4], [190.4, 77.4]].map(q => eyesAt(...q)), 2, 'eyes'), { at: [0, 0, -23.6] }), 9);
+    return robotRig(32, { add: { head: visor, chest, legL: half(leg, 1), legR: half(leg, -1), foreL: half(arm, 1), foreR: half(arm, -1) } }); });
+  const SLUMP = sym({ hips: [-0.08, 0, 0], chest: [-0.5, 0, 0.04], head: [-0.62, 0.1, 0], armL: [0.62, 0, 0.1], foreL: [0.12, 0, 0], handL: [0, 0, 0], legL: [0.62, 0, 0.05], shinL: [-1.0, 0, 0], footL: [0.44, 0, 0] });
+  const PROUD = sym({ chest: [0.04, 0, 0], head: [0, 0, 0], armL: [0.05, 0, 0.2], foreL: [0.42, 0, 0], legL: [0, 0, 0.07], footL: [0, 0, -0.07] });
+  const LIFT = s => ({ ['leg' + s]: [1.22, 0, s === 'L' ? 0.1 : -0.1], ['shin' + s]: [-1.35, 0, 0], ['foot' + s]: [0.16, 0, 0], hips: [0, 0, s === 'L' ? -0.05 : 0.05], chest: [0.08, s === 'L' ? 0.12 : -0.12, 0], ['arm' + (s === 'L' ? 'R' : 'L')]: [0.8, 0, s === 'L' ? -0.2 : 0.2], ['fore' + (s === 'L' ? 'R' : 'L')]: [1.3, 0, 0], ['arm' + s]: [-0.4, 0, s === 'L' ? 0.24 : -0.24] });
+  const STAMPS = [[49.4, 'L', 470, 520], [52.3, 'R', 900, 700], [55.6, 'L', 1900, 900], [57.7, 'R', 3300, 1150], [60.6, 'L', 6200, 1500]]; // when, which foot, how far the signal goes, how fast
+  const PLAZA = 22, HIT = 24.6, DEAD = 30.6, CLAMP = [36.6, 37.9], FLUNG = 42.2, STOP3 = -1650;
+  const redZ = t => t < 15 ? -3900 + 300 * (t - 7.5) : STOP3;
+  const phageZ = t => t < 15 ? redZ(t) - lerp(330, 90, phase(t, 7.5, 14.6)) : STOP3 - 90 + 340 * (t - 15);
+  const signalR = t => max(0, ...STAMPS.map(([at, , far, v]) => t > at ? min(far, 40 + v * (t - at)) : 0));
+
+  async function land({ robot: bayRobot }) {
+    const sc = theatre(), { X, Y, k, place, vector } = sc, view = viewer(X, Y), wide = X > Y;
+    const drawn = vector(root.SentaiRobot.render(33), -200, -223, 400, 560);
+    const bay = () => { const m = bayRobot?.getScreenCTM?.(); return m ? [(m.e + 200 * m.a) / k - X, (m.f + 223 * m.d) / k - Y, m.a / k] : [0, 0, 1]; };
+    const END = 70, D9 = 2600; let to;
+    const pad0 = view([0, 150, -430], [0, FOOTY - 4, 0], wide ? 330 : 270, 230), pad1 = view([-40, 130, -330], [-20, FOOTY + 4, 0], 270, 215);
+    const cut = [
+      [22, t => dolly([[PLAZA, view([-150, 70, -960], [0, 262, 0], wide ? 720 : 500, 620)], [24.2, view([-150, 130, -540], [0, 330, 0], wide ? 560 : 400, 430), 2.4], [29.4, view([-225, 60, -450], [0, 226, 0], wide ? 700 : 440, 540), 2.6]], t)],
+      [33, t => dolly([[33, view([60, 30, -290], [0, 104, -40], wide ? 340 : 200, 236)], [33.4, view([52, 24, -276], [0, 100, -40], wide ? 340 : 200, 236), 2.4]], t)],
+      [35.4, t => dolly([[35.4, view([60, 70, -320], [0, 84, -20], wide ? 270 : 190, 165)], [36.0, view([-50, 88, -300], [0, 80, -20], wide ? 250 : 180, 150), 2.6]], t)],
+      [39.4, t => dolly([[39.4, view([-120, 120, -480], [0, 250, 0], wide ? 640 : 440, 560)], [40, view([-170, 80, -450], [0, 300, 0], wide ? 720 : 470, 660), 3], [44.2, view([-215, 34, -420], [0, 285, 0], wide ? 700 : 450, 610), 3.4]], t)],
+      [48.2, t => dolly([[48.2, view([190, 60, -900], [0, 235, -120], wide ? 900 : 620, 640)], [48.6, view([120, 120, -980], [0, 230, -140], wide ? 980 : 680, 700), 4.5], [53.6, view([0, 1000, -1750], [0, 170, 260], wide ? 1900 : 1250, 1300), 3.6], [57.4, view([0, 1500, -2150], [0, 40, 520], wide ? 2700 : 1500, 1700), 3.6]], t)] ];
+    await play(sc, END * 1000, (b, c, t) => {
+      if (t < 7.5) { place(drawn, 0, 0, 0.001, 0, 0); firstLook(b, c, t); return; }
+      if (t < PLAZA) { place(drawn, 0, 0, 0.001, 0, 0); race(b, c, t); return; }
+      if (t > 61 || !to) { const [mx, my, mk] = bay(); to = { mx, my, f: mk * D9 }; }
+      const rig9 = giant(), landing = rise(t, 61.2, 66.4), out = rise(t, 67.0, 69.8), flat9 = rise(t, 65.8, 67.0);
+      let cam = cut.filter(q => t >= q[0]).pop()[1](t); if (landing > 0) cam = between(cam, { at: [0, 312, -D9], to: [0, 312, 0], f: to.f }, landing);
+      const P = lens(cam, 6), jolt = STAMPS.reduce((s, [T]) => max(s, gate(t, T, T + 0.03, T + 0.08, T + 0.7)), max(gate(t, DEAD - 0.2, DEAD - 0.17, DEAD - 0.1, DEAD + 0.5), gate(t, HIT, HIT + 0.03, HIT + 0.06, HIT + 0.4) * 0.6)) * 9;
+      for (const q of [b, c]) q.translate(to.mx * landing + sin(t * 67) * jolt, to.my * landing + cos(t * 59) * jolt);
+      const R = signalR(t), taken = rise(t, HIT + 0.6, DEAD), clear = clamp(rise(t, 49.6, 60), 0, 1);
+      const W = { clear: lerp(lerp(0.8, 0.12, taken), 1, clear), alarm: taken, R, live: 1 - rise(t, 63, 66.6), held: taken * (1 - rise(t, 56, 61)), state(x, y, z, n) {
+        const d = hypot(x, z) + y * 0.42, back = R - d - 60 * n, i = max(clamp((HIT + 0.2 + 5200 - 5200 + (t - HIT) * 620 - d - 140 * n) / 60, 0, 1), z < -400 ? clamp((-z - 400 - 100 * n) * 0.03, 0, 1) * clamp((520 - abs(x) + (t - PLAZA) * 90) / 60, 0, 1) : 0); // the avenue it came by was taken already
+        return back > 0 ? [0, back < 85 && t < 66 ? 1 : 0] : [i, 0]; } };
+      // --- the robot: on guard, caught, let down on its knees like a puppet; started again; up; and stamping
+      const lift = s => STAMPS.reduce((m, [T, q]) => q === s ? max(m, rise(t, T - 1.5, T - 0.5) * (1 - pow(phase(t, T - 0.24, T), 2))) : m, 0), lL = lift('L'), lR = lift('R');
+      const guard1 = { chest: [-0.06, 0.1, 0], armL: [0.7, 0, 0.35], foreL: [1.35, 0, 0], armR: [0.95, 0, -0.3], foreR: [1.3, 0, 0], legL: [0.24, 0, 0.12], shinL: [-0.3, 0, 0], footL: [0.06, 0, -0.1], legR: [-0.2, 0, -0.12], shinR: [-0.12, 0, 0], footR: [0.3, 0, 0.1] }, grab = { ...guard1, chest: [0.16, 0, 0.05], head: [0.2, 0, 0], armL: [1.15, 0, -0.1], foreL: [1.2, 0, -0.5], armR: [1.2, 0, 0.1], foreR: [1.1, 0, 0.5] }, sway = { ...grab, chest: [0.05, 0.22, -0.1], armL: [0.8, 0, 0.1] };
+      let pose = track([[PLAZA, PROUD], [23.6, guard1, 0.5], [25.2, grab, 0.3], [26.8, sway, 0.2], [28.4, grab, 0.3], [29.4, { ...SLUMP, chest: [-0.2, 0, 0], legL: [0.3, 0, 0.05], shinL: [-0.5, 0, 0], legR: [0.3, 0, -0.05], shinR: [-0.5, 0, 0] }, 0], [DEAD - 0.1, SLUMP, 11.6], [44.2, { ...SLUMP, chest: [-0.3, 0, 0], head: [-0.1, 0, 0] }, 0.2], [46.8, PROUD, 13], [64.4, {}]], t);
+      if (lL + lR > 0) pose = blend(blend(pose, LIFT('L'), lL), LIFT('R'), lR);
+      pose = { ...pose, chest: add(pose.chest || [0, 0, 0], [0.012 * sin(t * 1.3) * (1 - landing) * (t > 44 || t < 29 ? 1 : 0), 0, 0]) };
+      const at9 = { x: 0, y: 0, z: 0 }, J = rig9.solve(at9, pose);
+      const dead = rise(t, 27.4, DEAD - 0.4) * (1 - rise(t, 41.6, 42.6)), sick = rise(t, HIT + 0.4, 27) * (1 - rise(t, 41.4, 42.6)), up = a => rise(t, a, a + 0.9) * (1 - rise(t, 63.4, 66)), climb = phase(t, 39.8, 43), first9 = 1 - rise(t, 26.4, 28.6);
+      const eGlow = (col, a) => a > 0.02 ? mat(col, { emit: 1, alpha: a, spec: 0 }) : null, eyeA = max(first9, up(42)), eyeCol = tint(tint(lime, vir, sick), limeH, up(42) * 0.6);
+      const look = { ...robotLook(), green: mats.glow(tint('#4fe07a', '#33121a', dead)), eyes: eyeA > 0.02 ? eGlow(eyeCol, eyeA * (1 - rise(t, 64, 66))) : sick > 0.3 ? eGlow('#8a1024', 0.9 * gate(t, 27, 28.6, 41, 42)) : null, eLeg: eGlow(limeH, up(40.1)), eChest: eGlow(limeH, up(40.9)), eArm: eGlow(limeH, up(41.4)) };
+      // --- the virus: down the avenue, on to its chest, thrown off, one last leap into the signal
+      let V = null, glass = 0, broken = 0; const chestP = p => rig9.point(J, 'chest', p);
+      if (t < 52.5) {
+        const on = phase(t, HIT - 0.9, HIT), off = phase(t, FLUNG, FLUNG + 1.3), jump = phase(t, 51.2, 52.45), zz = min(-330, -900 + 330 * (t - PLAZA)), s = lerp(lerp(1.0, 1.5, rise(t, HIT, HIT + 3)), 1.8, rise(t, FLUNG, 45)), Rrun = turn(0, PI, 0), hug = mul(J.chest.R, turn(-0.95, 0, 0)), seat = chestP([0, 338, -78]), G = [-60, 62 * 1.8, -560], Ro = turn(0, PI - 0.1, 0);
+        if (off <= 0) { // running, leaping, holding on
+          const e = ease(on), at = add(mid([0, 62 * s, zz], seat, e), [0, 150 * sin(on * PI), 0]), R9 = on < 0.5 ? mul(Rrun, turn(0.5 * e, 0, 0)) : hug, grip = [[58, 372, -20], [14, 432, -24], [-52, 398, -20], [-60, 330, -14], [-36, 262, -20], [46, 258, -20]].map(chestP), run9 = footing(at, R9, s, { ph: t * 2.3, st: on > 0 ? 0 : 74, spread: 78 - 40 * sin(on * PI) }), loose = i => rise(t, 40.4 + i * 0.28, 40.9 + i * 0.28);
+          V = { at, R: R9, s, feet: run9.map((f, i) => { const g = mid(f, grip[i], rise(on, 0.55, 1)); return mid(g, add(g, app(hug, [cos(HIP(i)) * 60, 50 + 12 * sin(t * 5 + i), sin(HIP(i)) * 60])), loose(i)); }) };
+        } else { const e = ease(off), at0 = mid(seat, G, e), at = add(jump > 0 ? mid(G, [0, 300, -230], ease(jump)) : at0, [0, 190 * sin(off * PI) + 60 * sin(jump * PI), 0]), R9 = jump > 0 ? mul(Ro, turn(0.7 * jump, 0, 0)) : off < 1 ? turn(-0.95 + 0.95 * e - 1.2 * sin(off * PI), PI * e, 0) : mul(Ro, turn(0.22 * gate(t, 45.4, 46.6, 48.6, 50.6), 0, 0));
+          V = { at, R: R9, s, feet: footing(at, R9, s, { spread: off < 1 || jump > 0 ? 60 : 88, drop: off < 1 ? 40 : 62 }) }; }
+      }
+      const shat = phase(t, 53.3, 56); if (t >= 52.5 && shat <= 0) { V = { at: [0, 300, -230], R: mul(turn(0, PI - 0.1, 0), turn(0.7, 0, 0)), s: 1.8 }; V.feet = footing(V.at, V.R, V.s, { spread: 60 }); } glass = rise(t, 52.4, 52.95); broken = shat;
+      // --- light
+      const pts = []; if (V && !glass) pts.push({ at: add(V.at, app(V.R, [0, -20, -30]), V.s), col: vir, power: 0.5 * (0.5 + sick), reach: 120 }); if (climb > 0 && climb < 1) pts.push({ at: [0, 40 + 520 * climb, -150], col: '#74e060', power: 1.15 * sin(climb * PI), reach: 120 }); if (up(CLAMP[0]) > 0) pts.push({ at: [0, 70, -120], col: lime, power: 0.55 * up(CLAMP[0]), reach: 90 });
+      const L = lamps({ sky: hex(skyAt(0.6, W.clear)), ground: '#8b949c', amb: lerp(0.6, 0.36, dead), rim: '#ffffff', sun: { dir: SUN, col: '#fff4e2', power: lerp(0.92, 0.6, max(dead, taken * (1 - clear) * 0.5)) }, points: pts, haze: [hex(skyAt(0.02, W.clear)), 1400, 7000, 0.6] }), B = beams(L, P.pos), items = [];
+      sky3(b, P, X, Y, t, W); streets(b, P, X, Y, W);
+      for (const [T, , far, v] of STAMPS) { const r = 40 + v * (t - T); if (t > T && r < far + 260) ringWave(b, P, r, 60 + r * 0.09, 1 - clamp((r - far + 200) / 460, 0, 1)); }
+      const close = t > 33 && t < 39.4, front = []; cityItems(items, b, P, X, Y, W, L, B, { props: t > 53 ? 2600 : 1500 }); const nearR = depthKey(P, [0, 200, 0]);
+      for (const it of items) if (it.d < nearR - 330) front.push(it); paint(items.filter(it => it.d >= nearR - 330));
+      spill(b, P, [0, 0.8, 0], 200, '#101c2a', 0.4, 'source-over'); rig9.shadow(b, P, at9, pose, L, { J, a: 0.44, rays: close ? 1 : 3, size: 0.03, level: 0.6 });
+      const all9 = rig9.faces(b, P, at9, pose, L, { J, look, beams: B });
+      // --- the rails: out of Red's hands, up to the shins, home, and lit
+      ['L', 'R'].forEach((s, i) => { const sg = i ? -1 : 1, b9 = 'shin' + s, home = rig9.point(J, b9, [sg * HOME[0], HOME[1], HOME[2]]), T = CLAMP[i], fly = phase(t, 34.6, T - 0.5), seat = rise(t, T - 0.22, T), n = app(J[b9].R, [0, 0, -1]), from = [14 * sg, 22, -170], e = ease(fly), wait = add(home, n, 46), p = t < 34.6 ? null : add(mid(from, wait, e), [40 * sg * sin(fly * PI), 26 * sin(fly * PI), 0]); if (!p) return; const at = mid(p, home, seat), R9 = mul(J[b9].R, turn((1 - e) * 4.4, (1 - e) * sg * 2.2, (1 - e) * 1.2)); for (const q of twoBars(at, R9, lerp(4.2, 13, rise(fly, 0.45, 0.95)), lerp(0.86, 1, e))) all9.push(...faces(b, P, railBar(), q, L, { look: { ...railLook(max(0.35 * e * (seat < 1 ? 1 : 0), up(T))), strip: mat(tint('#fff4da', lime, max(0.35 * e * (seat < 1 ? 1 : 0), up(T))), { emit: 0.15 + 0.85 * up(T), spec: 0.3 }) }, beams: B }).map(f => ({ ...f, d: f.d - 5 * seat }))); });
+      if (V) all9.push(...phage(b, P, V, L, { glass })); paint(all9);
+      if (V && glass < 1) phageGlow(b, P, V, 1 - glass);
+      // clamps close: a short ring and a few sparks at each shin
+      CLAMP.forEach((T, i) => { const u = phase(t, T, T + 0.9); if (u <= 0 || u >= 1) return; const p = P.proj(rig9.point(J, 'shin' + 'LR'[i], [(i ? -1 : 1) * 34, 80, -20])), r = P.f / p[2]; ring(c, p[0], p[1], r * (24 + 46 * ease(u)), rgba(lime, 0.9 * (1 - u)), r * 3 * (1 - u) + 0.6); for (let j = 0; j < 14; j++) { const a = noise(j + i * 20) * tau, d = r * (14 + 54 * noise(j + 3) * ease(u)); line(c, [polar1(p, a, d), polar1(p, a, d + r * 9 * (1 - u))], rgba('#f2ffd8', 1 - u), max(1, r)); } });
+      // it breaks: clear glass, and it falls like rain
+      if (broken > 0 && broken < 1) for (let i = 0; i < 90; i++) { const a = noise(i) * tau, q = noise(i + 1), tt = (t - 53.3), v = 60 + 190 * noise(i + 2), p = [cos(a) * (20 + 70 * q) + cos(a) * v * tt * 0.5, 300 + 110 * (noise(i + 4) - 0.5) + (60 * noise(i + 6)) * tt - 150 * tt * tt, -230 + sin(a) * (20 + 60 * q) + sin(a) * v * tt * 0.5]; if (p[1] < 2) p[1] = 2; const s = 5 + 13 * noise(i + 8), sp = tt * (2 + 3 * noise(i + 5)) + i, w = [0, 1, 2].map(j => P.proj(add(p, [cos(sp + j * 2.1) * s, sin(sp * 0.8 + j * 2.1) * s * (p[1] <= 2 ? 0.05 : 1), sin(sp + j * 2.1) * s]))); if (w.some(z => !z)) continue; poly(b, w, fade(b, ...w[0].slice(0, 2), ...w[1].slice(0, 2), rgba(white, 0.9 * (1 - broken)), rgba('#c8f0ff', 0.4 * (1 - broken))), rgba(white, 0.9 * (1 - broken)), 1); }
+      // dust under it: when it sags, and at every stamp
+      for (const [T, x, big] of [[DEAD - 0.1, 0, 1], ...STAMPS.map(q => [q[0], q[1] === 'L' ? 36 : -36, 1.2])]) { const u = phase(t, T, T + 1.8); if (u > 0 && u < 1) for (let i = 0; i < 14; i++) { const a = i * tau / 14 + noise(i), d = (40 + 120 * ease(u)) * big, p = P.proj([x + cos(a) * d, 8 + 16 * u, -8 + sin(a) * d]); if (p) billow(b, dustPics()[i % 2], p[0], p[1], P.f / p[2] * (16 + 34 * u) * big, 0.6 * (1 - u), i); } }
+      // Red, at its feet: skids in, winds up, lets the two sets go; then all three are there to see it through
+      if (t > 33 && t < 35.4) { const wind = track([[33, { ...carry(0), chest: [0.2, 0, 0] }], [33.9, { chest: [0.1, 0.5, 0], armL: [-0.9, 0, 0.4], foreL: [0.3, 0, 0], armR: [-0.9, 0, -0.4], foreR: [0.3, 0, 0], legL: [0.4, 0, 0.1], shinL: [-0.5, 0, 0], legR: [-0.3, 0, -0.1] }, 0.2], [34.6, { chest: [-0.3, 0, 0], head: [0.4, 0, 0], armL: [2.7, 0, 0.3], foreL: [0.1, 0, 0], armR: [2.7, 0, -0.3], foreR: [0.1, 0, 0], legL: [0.5, 0, 0.1], shinL: [-0.3, 0, 0], legR: [-0.5, 0, -0.1] }]], t), pl = { x: 8, y: 0, z: lerp(-225, -170, rise(t, 33, 33.7)), yaw: PI, scale: 0.2 }; const it = busters[RED]; it.shadow(b, P, pl, wind, L, { a: 0.4 }); if (t < 34.6) for (const q of heldSets(pl, wind, it)) draw(b, P, railBar(), q, L, { look: railLook(0.2) }); it.draw(b, P, pl, wind, t, { L }); }
+      if (t > 44 && t < 68) team.forEach((_, i) => { const pl = { x: [-178, -146, -116][i], y: 0, z: [-120, -140, -126][i], yaw: lerp(PI + 0.9, 0, rise(t, 63.6 + i * 0.2, 64.6 + i * 0.2)), scale: 0.2 }, bump = STAMPS.reduce((s, [T]) => max(s, sin(phase(t, T + 0.08, T + 0.5) * PI)), 0); if (!seen(P, [pl.x, 18, pl.z], 40, X, Y)) return; busters[i].shadow(b, P, pl, rig.poses.stand, L, { a: 0.35, rays: 1 }); busters[i].draw(b, P, { ...pl, y: 5 * bump }, idle(blend(rig.poses.stand, { ...rig.poses.stand, armL: [0.6, 0, 0.7], armR: [0.6, 0, -0.7], legL: [0.4, 0, 0.1], shinL: [-0.7, 0, 0], legR: [0.4, 0, -0.1], shinR: [-0.7, 0, 0] }, bump), t, i), t, { L }); });
+      paint(front);
+      // a sheet of glass beside it says what it is doing
+      const pa = gate(t, 39.6, 40.4, 44.4, 45.2); if (pa > 0) pane(b, P, wide ? [-290, 330, -60] : [0, 620, 0], 220, 104, { yaw: wide ? 0.2 : 0, col: lime, body: 0.34, a: pa, paint: (q, w, h) => { text(q, 14, 34, climb < 1 ? 'Rebooting' : 'Running', 25, '#0e2a14', { weight: 600 }); text(q, w - 14, 36, round(climb * 100) + '%', 25, '#0e2a14', { align: 'right', weight: 400 }); box(q, 14, 56, w - 28, 16, 'rgba(14,42,20,.25)'); box(q, 14, 56, (w - 28) * climb, 16, '#f6ffe8'); text(q, 14, 92, 'Shin rails connected', 13, '#0e2a14'); } });
+      // --- home: the drawing takes over from the armour and the city lets the page through
+      if (flat9 > 0) { const o = P.proj([0, 312, 0]); place(drawn, o[0] + to.mx * landing, o[1] + to.my * landing, P.f / o[2], 0, flat9 * (1 - out)); } else place(drawn, 0, 0, 0.001, 0, 0);
+      if (out > 0) for (const q of [b, c]) { q.save(); q.globalCompositeOperation = 'destination-out'; full(q, X * 2, Y * 2, rgba(black, out)); q.restore(); }
+      const wipe = max(1 - rise(t, PLAZA, PLAZA + 0.5), 0); if (wipe > 0) full(c, X, Y, rgba('#dfe8ee', wipe * 0.0));
+    }).finished;
+
+    // Back in the transfer room: from the foot up, the light turns into metal, and it weighs something again.
+    function firstLook(b, c, t) {
+      const P = lens(dolly([[0, pad0], [0.6, pad1, 6]], t), 6), o = { red: 0, near: 0, shut: 1, up: 0.6 * (1 - rise(t, 1, 5)), L: null }, L = roomLamps(o); L.amb = 0.42; o.L = L; L.points.push({ at: [-150, 210, -170], col: '#ffffff', power: 0.55, reach: 220 });
+      const front = lerp(-32, 34, ease(phase(t, 1.2, 4.6))) , fall = pow(phase(t, 4.9, 5.12), 2) * 2, items = [];
+      roomBack(b, P, X, Y, L, o); windowOn(b, c, P, X, Y, t, o); draw(b, P, pads(), {}, L);
+      const jolt = gate(t, 5.12, 5.14, 5.2, 5.7) * 5; if (jolt) for (const q of [b, c]) q.translate(sin(t * 70) * jolt, cos(t * 61) * jolt);
+      PADS.forEach((p, i) => { const at = [p[0], FOOTY + 1 - fall, 0], M = railSet(), cutM = { V: M.V, F: [] };
+        // metal below the line, light above it
+        shadow(b, P, M, { at, scale: RS }, L, { level: 34.4, a: 0.4 * phase(t, 1.2, 4.6), size: 0.1 });
+        items.push(...faces(b, P, M, { at, scale: RS }, L, { look: railLook(0.5 * (1 - rise(t, 4.6, 6))) }).filter(() => true).map(f => ({ ...f, draw: () => { const y = P.proj([p[0], at[1] + front * RS, -10])[1]; b.save(); b.beginPath(); b.rect(-X * 2, y, X * 4, Y * 4); b.clip(); f.draw(); b.restore(); } }))); void cutM;
+        for (let j = 0; j < N2; j++) { const y = -29 + 58 * (j + 0.5) / N2; if (y < front - 2) continue; for (const x of BARS) { const q = [p[0] + x * RS, at[1] + y * RS, 0]; items.push({ d: depthKey(P, q), draw: () => { lightBox(b, P, [-3 * RS, 3 * RS, -29 * RS / N2 * 0.93, 29 * RS / N2 * 0.93, -4 * RS, 4 * RS], { at: q, col: tint(lime, '#7fd2f2', rise(t, 0, 1.4)), a: 0.8, low: 0.75, edge: 1.2 }); } }); } }
+        if (front < 30 && t > 1.2) for (const x of BARS) { const q = P.proj([p[0] + x * RS, at[1] + front * RS, -10]); items.push({ d: 0, draw: () => { const w = 3.6 * RS * P.f / q[2]; box(b, q[0] - w, q[1] - 2.4, w * 2, 5, '#f8ffe8'); glow(c, q[0], q[1], w * 4, lime, 0.8); } }); } });
+      paint(items);
+      const gl = gate(t, 5.3, 5.8, 6.2, 7); if (gl > 0) for (const p of PADS) for (const x of BARS) { const q = P.proj([p[0] + x * RS - 5, FOOTY + 60, -10]); bloom(c, q[0], q[1], 30 * gl, '#ffffff', 0.8 * gl); for (const a of [0.5, 2.07]) line(c, [polar1(q, a, -56 * gl), polar1(q, a, 56 * gl)], rgba(white, 0.7 * gl), 2.4); }
+      const inn = 1 - rise(t, 0, 1), out = rise(t, 6.9, 7.45); if (inn > 0) full(c, X, Y, rgba('#0a1218', inn)); if (out > 0) full(c, X, Y, rgba('#dfe8ee', out));
+    }
+    // The avenue: Red with a set under each arm, and what is behind him, in front of him, and then well ahead of him.
+    function race(b, c, t) {
+      const z = redZ(t), zv = phageZ(t), shop = [128, 0, STOP3 + 16];
+      const cam = t < 11.2 ? dolly([[7.5, view([34, 20, z + 120], [-6, 34, z - 60], wide ? 190 : 105, 100)], [8, view([44, 30, z + 130], [-10, 40, z - 90], wide ? 230 : 130, 120), 3]], t) : t < 14.7 ? dolly([[11.2, view([-60, 210, z + 330], [0, 30, z - 40], wide ? 480 : 330, 330)], [11.4, view([70, 150, z + 290], [0, 34, z - 20], wide ? 420 : 300, 290), 3.2]], t)
+        : dolly([[14.7, view([-86, 34, STOP3 + 118], [48, 52, STOP3 - 4], wide ? 230 : 186, 132)], [17, view([-62, 36, STOP3 + 92], [44, 50, STOP3 + 2], wide ? 190 : 160, 112), 3.6], [20.3, view([-40, 38, STOP3 + 96], [22, 40, STOP3], wide ? 130 : 90, 80), 1.6]], t);
+      const P = lens(cam, 3), W = { clear: 0.85 - 0.3 * phase(t, 8, 20), alarm: phase(t, 8, 16), R: 0, live: 0, held: 0, state(x, y, z1, n) { const back = zv - z1; return [clamp((back - 30 - 150 * n) / 60, 0, 1) * clamp((back * 0.6 + 240 - abs(x)) / 80, 0, 1), 0]; } };
+      const s = lerp(0.46, 1, phase(t, 7.5, 15.4)), w1 = sin((t - 8.2) * 1.05), hop = phase(t, 14.9, 16.5), wall = t < 14.6 ? rise(abs(w1), 0.62, 0.92) * (1 - rise(t, 14, 14.6)) : 0, sd = sign(w1), up1 = 62 * s, vx = lerp(sd * 60 * min(1, abs(w1) * 1.4), sd * (186 - up1), wall) * (1 - rise(t, 14, 14.8)), at = [vx + 30 * rise(t, 14.9, 16), lerp(up1, 118, wall) + 96 * sin(hop * PI), zv], R = turn(0, PI, -sd * PI / 2 * wall);
+      const V = { at, R, s }; V.feet = footing(at, R, s, { ph: t * 2.5, st: hop > 0 && hop < 1 ? 0 : 84, spread: hop > 0 && hop < 1 ? 58 : 76, drop: hop > 0 && hop < 1 ? 74 : 62, lift: 30 });
+      const L = lamps({ sky: hex(skyAt(0.6, W.clear)), ground: '#8b949c', amb: 0.62, rim: '#ffffff', sun: { dir: SUN, col: '#fff4e2', power: 0.85 }, points: [{ at: add(at, [0, 0, 14]), col: vir, power: 0.8, reach: 60 }], haze: [hex(skyAt(0.02, W.clear)), 900, 5200, 0.7] }), B = beams(L, P.pos), items = [];
+      sky3(b, P, X, Y, t, W); streets(b, P, X, Y, W); cityItems(items, b, P, X, Y, W, L, B, { far: 4600, props: 900 });
+      // the lunch counter and its bird
+      if (t > 14.7) { const spinA = -1.0 + 0.33 * (t - 15), birdAt = [shop[0] - 8, 74, shop[2]]; items.push({ d: depthKey(P, birdAt), draw: () => { space.seg(b, P, [birdAt[0], 0, birdAt[2]], [birdAt[0], 52, birdAt[2]], '#8f99a2', 3 * P.f / P.view(birdAt)[2]); draw(b, P, chicken(), { at: birdAt, turn: [0, spinA, 0], scale: 0.9 }, L); } });
+        items.push({ d: depthKey(P, [shop[0] + 60, 20, shop[2] + 10]) - 90, draw: () => { crate(b, P, { x0: 158, x1: 192, y0: 0, y1: 40, z0: shop[2] - 50, z1: shop[2] + 70 }, mats.paint('#fff6e6'), B); crate(b, P, { x0: 146, x1: 192, y0: 40, y1: 45, z0: shop[2] - 54, z1: shop[2] + 74 }, mats.paint('#e23428'), B); pane(b, P, [156, 24, shop[2] + 10], 84, 22, { yaw: PI / 2, col: '#ffe2b0', body: 0.7, paint: (q, w, h) => text(q, w / 2, h * 0.72, 'Chicken lunch', 12, '#7a2a18', { align: 'center', weight: 700 }) }); } }); }
+      const still = t >= 15, hold1 = still ? dashR(15 * 2.9) : dashR(t * 2.9), tip = still ? 0.05 * sin((t - 15) * 9) * exp(-(t - 15) * 1.6) : 0, wake = rise(t, 21.1, 21.5), pose = still ? blend(carry(hold1), carry(dashR(t * 2.9)), wake) : carry(hold1), pl = { x: 6 + 10 * tip * 10, y: 0, z: z + 60 * wake * wake, yaw: PI, scale: 0.2 }, it = busters[RED];
+      items.push({ d: depthKey(P, [pl.x, 18, pl.z]), draw: () => { it.shadow(b, P, pl, pose, L, { a: 0.42, size: 0.06 }); const J = it.solve(pl, pose), held = heldSets(pl, pose, it), extra = () => held.map((q, i) => ({ b: 'set' + i, j: J.chest, M: railBar(), place: q })); it.draw(b, P, pl, pose, t, { L, also: extra, look: railLook(0.25) }); } });
+      if (!still) { // speed: his colour hangs in the air behind him, low and long
+        items.push({ d: depthKey(P, [0, 18, z]) + 20, draw: () => { for (let i = 0; i < 16; i++) { const y = 4 + 30 * noise(i + 3), x = pl.x + (noise(i + 5) - 0.5) * 16, l = 40 + 70 * noise(i + floor(t * 6)), a = P.proj([x, y, z - 6]), e = P.proj([x, y, z - 6 - l]); if (a && e) line(b, [a.slice(0, 2), e.slice(0, 2)], fade(b, a[0], a[1], e[0], e[1] + 0.1, rgba(team[RED], 0.6), rgba(team[RED], 0)), max(1, 1.6 * P.f / a[2])); } } }); }
+      const vis = phage(b, P, V, L); items.push(...vis); items.push({ d: 1e5 - 1, draw: () => { if (!wall) { spill(b, P, [at[0] + 8, 0.7, at[2] + 8], 64 * s, '#101c2a', 0.45 * (1 - 0.6 * sin(hop * PI)), 'source-over'); spill(b, P, [at[0], 0.8, at[2]], 90 * s, vir, 0.35); } } });
+      paint(items); phageGlow(b, P, V);
+      // what stopped him
+      const ta = gate(t, 15.8, 16.6, 20.4, 21); if (ta > 0) { const h = P.proj([pl.x - 3, 33, pl.z]); if (h) tag(c, h[0], h[1], wide ? -190 : -40, wide ? -150 : -330, 'Frozen', 'Weak point: chickens', ta, { col: '#ffb23a', size: 38, w: 330 }); }
+      const inn = 1 - rise(t, 7.5, 8), out = rise(t, 21.6, 21.98); if (inn > 0) full(c, X, Y, rgba('#dfe8ee', inn)); void out;
+    }
+  }
+  const dashR = ph => ({ ...cycle('run', ph), chest: [-0.32, 0, 0], head: [0.24, 0, 0] });
+  // Arms down and round a set of rails on each side, whatever the legs are doing.
+  const carry = p => ({ ...(p || {}), armL: [0.2, 0, 0.42], foreL: [0.5, 0, -0.5], armR: [0.2, 0, -0.42], foreR: [0.5, 0, 0.5] });
+  const heldSets = (pl, pose, it) => { const J = it.solve(pl, pose), Y1 = turn(0, pl.yaw, 0); return ['L', 'R'].map((s, i) => { const e = J['fore' + s], at = add(mid(e.a, e.z, 0.7), app(Y1, [(i ? -1 : 1) * 0.6, -1, 0])); return twoBars(at, mul(Y1, [0, 0, 1, 1, 0, 0, 0, 1, 0]), 4.2, 0.86); }).flat(); };
 
   const flight = { duration: 54000, wake: false, trail, land };
   themes['go-busters'] = {
