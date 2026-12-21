@@ -232,10 +232,26 @@ function project(c, assets) {
   function jewel(x,y,s,a=0) {
     at(x,y,s,a,()=>c.drawImage(assets.ornament,-190,-assets.badge.anchor,380,assets.h));
   }
-  function robot(x,y,s,{tilt=0,head=0,bob=0,arms=[0,0],item=0,shine=0}={}) {
+  function robot(x,y,s,{tilt=0,head=0,bob=0,arms=[0,0],item=0,shine=0,fold=0}={}) {
     const draw=name=>c.drawImage(assets.parts[name],-200,-280,400,560);
     at(x,y,s,0,()=>{
-      draw('feet');
+      if(!fold)draw('feet');
+      else {
+        // Shorten the projected thigh as it points towards the lens.
+        // The far boot tucks back while the other foot bears the load.
+        for(const side of [-1,1]){
+          const knee=55-70*fold, toe=255-fold*(side===1?149:89);
+          at(0,0,side,0,()=>{
+            const x=35+24*fold;
+            poly([[9,19],[50,16],[x+24,knee+12],[x-23,knee+12]],fade(8,0,89,0,'#19192c','#eff8ff','#45588a'),'#11101f',4);
+            rect(x-21,knee,42,toe-knee-5,fade(0,knee,0,toe,'#354687','#9dade0','#16234c'));
+            rect(x-6,knee+19,12,toe-knee-55,'#edbe44');
+            poly([[x-23,knee],[x,knee-14],[x+26,knee],[x+21,knee+21],[x-18,knee+21]],'#c92c44','#230c26',4);
+            poly([[x-22,toe-40],[x+21,toe-40],[x+56,toe-16],[x+53,toe],[x-29,toe]],'#b31930','#211624',5);
+            rect(x-26,toe-9,76,6,'#ffd262');
+          });
+        }
+      }
       at(0,bob,1,tilt,()=>{
         draw('body');
         for(const sign of [-1,1]) {
