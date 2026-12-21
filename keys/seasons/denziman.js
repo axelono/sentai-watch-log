@@ -37,9 +37,9 @@
   }
 
   // Lightning from the canvas test (PR 110): a stepped leader that feels its way from a to b in short jagged
-  // steps, with branches that split off, wander and die out. While it grows it is faint and flickers; once it
-  // connects it holds as a white-hot channel. The shape re-forms about nine times a second, so a held arc crackles
-  // instead of sitting still. The flicker stays on the channel itself, never the whole screen.
+  // steps, with branches that split off, wander and die out. While it searches it reforms at a quick, uneven
+  // beat; once connected it fires as separate random strikes (see strikeAt). All flicker stays on the bolt,
+  // never the whole screen.
   function seeded(n){
     let s=(Math.floor(n)%2147483646+2147483646)%2147483646+1;
     return ()=>(s=s*16807%2147483647)/2147483647;
@@ -80,25 +80,55 @@
     c.globalAlpha=alpha;line(c,pts,white,width*0.8);
     c.restore();
   }
+  // Each connected bolt fires as separate strikes, like the test's first bolt into the key: in every slot of
+  // about a third of a second a leader snaps down in a few frames, the return stroke burns white and fades,
+  // sometimes a second stroke follows, then a short dark gap. Every strike gets a new shape and lands a little
+  // off the aim point, so no two look alike. Slots are worked out from the act clock, so pausing and seeking hold.
+  function strikeAt(t,seed){
+    const len=0.26+noise(seed*3+1)*0.2,shift=noise(seed*5+2)*len,slot=floor((t+shift)/len);
+    const n=seed*389+slot*7919,local=t+shift-slot*len;
+    const wait=noise(n+1)*0.1,grow=0.035+noise(n+2)*0.05,burn=0.09+noise(n+3)*0.12;
+    const again=noise(n+4)<0.35,gap=0.03+noise(n+5)*0.04;
+    let phase=-1,heat=0;
+    if(local>=wait&&local<wait+grow){phase=0;heat=(local-wait)/grow;}
+    else if(local>=wait+grow&&local<wait+grow+burn){phase=1;heat=1-(local-wait-grow)/burn;}
+    else if(again&&local>=wait+grow+burn+gap&&local<wait+grow+2*burn+gap){phase=1;heat=0.8*(1-(local-wait-grow-burn-gap)/burn);}
+    return {phase,heat,n};
+  }
   function bolt(c,t,a,b,seed,size,progress=1,colour=blue,depth=2) {
     const length=hypot(b[0]-a[0],b[1]-a[1]);
     if(progress<=0||size<0.035||length<1)return;
-    const beat=floor(t*9),flick=0.6+0.4*noise(seed*13+beat);
-    const tree=leaderTree(a,b,seed*7919+beat*104729,depth?(depth>1?0.24:0.14):0);
-    const grown=progress<1,s=progress*tree.steps;
-    const width=size*(grown?0.55:1);
-    const alpha=grown?flick*0.75:0.82+0.18*flick;
-    const main=grown?upTo(tree.main,s):tree.main;
+    const grown=progress<1;
+    let alpha,main,tree,s;
+    if(grown){
+      // still searching: the leader reforms at an uneven, quick beat
+      const beat=floor(t*15+1.3*sin(t*5.3+seed));
+      const flick=0.55+0.45*noise(seed*13+beat);
+      tree=leaderTree(a,b,seed*7919+beat*104729,depth?(depth>1?0.26:0.15):0,0.62);
+      s=progress*tree.steps;alpha=flick*0.75;main=upTo(tree.main,s);
+    }else{
+      const hit=strikeAt(t,seed);
+      if(hit.phase<0){glow(c,b[0],b[1],size*9,colour,0.35);return;}
+      // the landing wanders: each strike hits a little off the aim point, never the same spot twice
+      const off=min(48,length*0.14)*noise(hit.n+9),ang=noise(hit.n+10)*tau;
+      const end=[b[0]+cos(ang)*off,b[1]+sin(ang)*off*0.7];
+      tree=leaderTree(a,end,hit.n,depth?(depth>1?0.3:0.16):0,0.66);
+      if(hit.phase===0){s=hit.heat*tree.steps;main=upTo(tree.main,s);alpha=0.8;}
+      else{s=Infinity;main=tree.main;alpha=0.35+0.65*hit.heat;}
+      b=end;
+    }
+    const width=size*(main===tree.main?1:0.6);
     channel(c,main,width,alpha,colour);
-    for(const br of tree.branches)channel(c,grown?upTo(br,s):br,width*0.45,alpha*0.7,colour);
+    for(const br of tree.branches)channel(c,s===Infinity?br:upTo(br,s),width*0.45,alpha*0.7,colour);
     const tip=main[main.length-1];
     if(!tip)return;
     // the leading tip glows while the leader searches; once connected, the contact point burns and sheds sparks
-    glow(c,tip[0],tip[1],size*(grown?12:16),colour,grown?0.7*flick:0.9);
+    const searching=main!==tree.main;
+    glow(c,tip[0],tip[1],size*(searching?12:16),colour,(searching?0.8:1)*alpha);
     // Sparks: hot chips peel off the whole channel, a spray trails the searching tip, and the contact point
     // throws a fountain that falls and cools. Thin arcs (depth 0) shed a lighter dusting.
-    const k=depth?1:0.4,scale=(min(1,length/220)+0.35)*1.6,count=main.length-1;
-    veil(c,min(1,size/1.5)*min(1,progress*4),()=>{
+    const k=depth?1:0.4,count=main.length-1,scale=(min(1,length/220)+0.35)*1.6;
+    veil(c,min(1,size/1.5)*min(1,progress*4)*min(1,alpha*1.3),()=>{
       const flyer=(n,from,dirBase,spread,reach,rate,heavy)=>{
         const u=wrap(t*rate*(0.8+noise(n)*0.9)+noise(n+29));
         const dir=dirBase+(noise(n+13)-0.5)*spread,far=reach*(0.35+noise(n+19)*0.65);
@@ -116,7 +146,7 @@
         flyer(n,p0,along+PI/2*(j%2?1:-1),1.6,scale*(26+40*noise(n+41)),1.7,30);
       }
       // the searching tip sprays forward and out
-      if(grown)for(let j=0;j<floor(56*k);j++)flyer(seed*173+j,tip,noise(seed*173+j+3)*tau,0.6,scale*(30+50*noise(j+seed)),2.4,22);
+      if(searching)for(let j=0;j<floor(56*k);j++)flyer(seed*173+j,tip,noise(seed*173+j+3)*tau,0.6,scale*(30+50*noise(j+seed)),2.4,22);
       // the contact fountain
       else for(let j=0;j<floor(150*k);j++)flyer(seed*197+j,tip,-PI/2+(noise(seed*197+j+5)-0.5)*PI*1.7,0.5,scale*(50+110*noise(j*3+seed)),1.25,70);
     });
