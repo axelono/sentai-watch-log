@@ -80,6 +80,7 @@ The watch-through doesn't stop at Kiramager: Axel will rewatch **Zenkaiger** las
 The bonus films live in `extras/` and share a player. They never change the rack, launch, part count or progress. Each film uses the supplied SVG key with a detachable ornament, then mounts it on the HQ robot inside that film. Scrub to any frame, use the act name to skip ahead, or append `&speed=0.25` for a slow pass. The player stops its clock in a background tab and waits for Play when reduced motion is on.
 
 - **EX 01 · King-Ohger · The Crown of Six** (`extras/index.html?key=king-ohger`). The throne room and key turn take 31 seconds. Five mechanical heralds answer in their kingdoms and a sixth weaves the glass back together over 47 seconds. The final 38 seconds crown the robot in the city at sunrise.
+- **EX 02 · Donbrothers · Special Delivery** (`extras/index.html?key=donbrothers`). A peach puts on sunglasses and becomes a key in 29 seconds. A wrong address sends a parcel through a door maze and three comic detours in 40 seconds. The robot signs for the shades with a 36-second festival dance.
 
 ### How we make the key animations (playbook, 2026-12-12)
 
