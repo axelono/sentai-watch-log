@@ -522,11 +522,14 @@
       const v = P.view(w);
       pts.push({ v, s: v[2] > P.near ? P.screen(v) : null, k: L ? shine(m, n, w, B).map(x => x * dim) : null });
     }
+    // Cells wholly outside the canvas are left out (and a sheet with none left doesn't touch the light plane).
+    const T = c.getTransform(), cw = c.canvas.width, ch = c.canvas.height, onStage = q => { let l = Infinity, r = -Infinity, u = Infinity, d = -Infinity; for (const { s } of q) { const x = T.a * s[0] + T.c * s[1] + T.e, y = T.b * s[0] + T.d * s[1] + T.f; l = min(l, x); r = max(r, x); u = min(u, y); d = max(d, y); } return !(r < 0 || l > cw || d < 0 || u > ch); };
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const q = [pts[j * row + i], pts[j * row + i + 1], pts[(j + 1) * row + i + 1], pts[(j + 1) * row + i]];
-      if (q.some(a => !a.s)) continue;
+      if (q.some(a => !a.s) || !onStage(q)) continue;
       cells.push({ i, j, q, d: q.reduce((a, b) => a + b.v[2], 0) });
     }
+    if (!cells.length) return;
     cells.sort((a, b) => b.d - a.d);
     // The light goes on in one go, from a scratch plane, so neighbouring cells don't darken each other's edges.
     const lit = L && !alpha ? scratch(c) : null;
@@ -896,15 +899,16 @@
     const clothes = lk => { const key = lk || opts; if (!wear.has(key)) wear.set(key, dress(kind, { ...opts.look, ...lk })); return wear.get(key); };
     let told = false;
     const parts = (place, pose, fine = 1) => { const J = base.solve(place, pose), S = set(fine); return Object.keys(S).filter(b => J[b]).map(b => ({ b, j: J[b], M: S[b], place: { at: J[b].a, R: J[b].WY, scale: J[b].s } })); };
-    // draw(c, P, place, pose, t, { L, look, alpha }) returns { depth, joints } like the rig's.
+    // draw(c, P, place, pose, t, { L, look, alpha, also }) returns { depth, joints } like the rig's. also(fine) may give more
+    // parts() to paint as one body with these (a second pair of arms, something held).
     function draw(c, P, place, pose, t = 0, more = {}) {
       const v = P.view([place.x || 0, (place.y || 0) + 95 * (place.scale || 1), place.z || 0]);
       if (v[2] <= P.near * 2) return null;
       const L = more.L || opts.L || lamps({ sun: { dir: look.light || [-0.5, 0.8, -0.4], power: 0.85 }, amb: 0.42, haze: look.haze });
-      const tall = P.f * (place.scale || 1) * 185 / v[2], px = tall * scaleNow(), ps = parts(place, pose, px > 170 ? 1 : 0), items = [], joints = {}, wear1 = clothes(more.look), B = beams(L, P.pos);
+      const tall = P.f * (place.scale || 1) * 185 / v[2], px = tall * scaleNow(), ps = [...parts(place, pose, px > 170 ? 1 : 0), ...(more.also ? more.also(px > 170 ? 1 : 0) : [])], items = [], joints = {}, wear1 = clothes(more.look), B = beams(L, P.pos);
       for (const p of ps) {
         const a = P.view(p.j.a), z = P.view(p.j.z);
-        if (a[2] > P.near && z[2] > P.near) { joints[p.b] = P.screen(z); joints[p.b + 'Start'] = P.screen(a); }
+        if (!(p.b in joints) && a[2] > P.near && z[2] > P.near) { joints[p.b] = P.screen(z); joints[p.b + 'Start'] = P.screen(a); }
         try { items.push(...faces(c, P, p.M, p.place, L, { look: wear1, alpha: more.alpha, detail: px > 90, beams: B })); } catch (e) { if (!told) { told = true; root.console?.warn?.('model: skipped a part', p.b, e); } }
       }
       paint(items);
