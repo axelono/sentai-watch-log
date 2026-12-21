@@ -1,4 +1,4 @@
-// Denziman — The Bell Beneath the Sea
+// Denziman — The Lights Come Back
 (function (root) {
   'use strict';
   const { themes, lerp } = root.SentaiKeyTurnKit;
@@ -109,7 +109,7 @@
   const connected=new Map();
   // Strikes light the real models: bolts listed in LIGHTS report their heat here, and each act passes its key, robot or
   // dog to shine(), which brightens them and throws a short shadow away from the bolt, easing off over a quarter second.
-  const flash={v:0,dx:1},LIGHTS=new Set([47,48,49,50,51,14,80,20,22,34,36,78]);
+  const flash={v:0,dx:1},LIGHTS=new Set([47,48,49,50,51,14,90,91,92,93,94,95,34,36,78]);
   let shineV=0,shineT=0;
   function shine(els,t){
     const dt=max(0,min(0.1,t-shineT));shineT=t;
@@ -119,7 +119,7 @@
     flash.v=0;
   }
   // The jolt is kept for one or two chosen strikes per act (the first hit of each bolt listed here).
-  const JOLTS=new Set([14,80,34,21]);
+  const JOLTS=new Set([14,92,21]);
   // In the harbour the rain stops in the air while a strike burns (harbor() reads stillRain on the next frame).
   let frozen=false,stillRain=-1,nextStill=-1;
   // the thunder jolt: one clear shake of the stage, only on the chosen strikes
@@ -303,7 +303,7 @@
     height:(x,z)=>45+noise(x*46+z)**2*377});
   // where the rooftop lights are this frame (screen points), so the storm can strike them
   let masts=[],harborP=null;
-  function harbor(c,X,Y,t,u,power){
+  function harbor(c,X,Y,t,u,power,events=true){
     masts=[];
     const P=harborP=space.aim([126*sin(6*u),63+412*u*u,-1470+3300*u],[0,149,172+3280*u],0,{f:640});
     const h=P.horizon;
@@ -339,7 +339,7 @@
       const y=h+u*u*(Y-h);
       line(c,[[x,y],[x+32*u,y]],rgba(gold,0.45*(1-u)),1+3*u);
     }
-    if(t>20&&t<32){
+    if(events&&t>20&&t<32){
       const swell=gate(t,20.2,23,29,32);
       for(let i=0;i<5;i++){
         const u=wrap(0.21*t-i/5);
@@ -353,6 +353,53 @@
     for(let i=0;i<103;i++){
       const x=X*(2*noise(i)-1),y=2*Y*(wrap(rt*(0.6+noise(i))+noise(13+i))-0.5);
       line(c,[[x,y],[x-11,y+39]],'#c2e4ff57',1.6);
+    }
+  }
+  // The grime: dark oily smog that rolls in off the sea and smothers the city's lights. q 0..1 is how far it has
+  // come. Faceless and shapeless on purpose: a dirt that hates light, drawn our own way.
+  function grime(c,X,Y,t,q){
+    if(q<=0)return;
+    for(let i=0;i<70;i++){
+      const x=X*(2*noise(i)-1)*1.2+60*sin(t*0.3+i),lift=noise(i+5);
+      const y=Y*1.15-q*(Y*2.1)*lift+28*cos(t*0.4+i*1.7),r=150+noise(i+9)*230;
+      glow(c,x,y,r,i%5?'#07060a':'#1b1a10',0.8*min(1,q*1.6)*(0.55+0.45*lift));
+    }
+    for(let i=0;i<40;i++){
+      const x=X*(2*noise(i+70)-1),y=Y*(1-2*q*noise(i+90))+10*sin(t+i);
+      disc(c,x,y,1.4,rgba('#8c8a52',0.35*q*(0.5+0.5*sin(t*2+i))));
+    }
+  }
+  // The hidden base asleep under the city: rings of circuit cut into dark stone that wake from the centre out.
+  function vault(c,X,Y,t,wake){
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,'#0b1220','#070b15','#03050a'));
+    for(let i=0;i<8;i++){
+      const r=70+i*72,on=rise(wake,i/9,i/9+0.22),col=i%3?aqua:gold;
+      ring(c,0,-40,r,'#16243a',10);
+      for(let j=0;j<24+i*6;j++){
+        const a=j*tau/(24+i*6)+i*0.4,len=0.06+0.08*noise(i*40+j);
+        const arc=seq(5,v=>polar(0,-40,a+len*v,r));
+        line(c,arc,rgba(col,0.15+0.75*on*(0.6+0.4*sin(t*3+j))),3);
+      }
+      for(let j=0;j<10;j++){
+        const a=j*tau/10+i*0.7,p=polar(0,-40,a,r),q=polar(0,-40,a,r+36),bend=polar(0,-40,a+0.08,r+36);
+        line(c,[p,q,bend],rgba(col,0.12+0.6*on),2);
+        const pulse=wrap(t*0.6+noise(i*10+j));
+        if(on>0.5)disc(c,...mix(p,q,pulse),3,rgba(white,on*(1-pulse)));
+      }
+      if(on>0)glow(c,0,-40,r*0.5,col,0.12*on);
+    }
+    for(let i=0;i<60;i++){
+      const x=X*(2*noise(i+3)-1),y=Y*(2*wrap(noise(i)-t*0.02)-1);
+      disc(c,x,y,1.3,rgba(gold,0.25+0.35*wake));
+    }
+  }
+  // In the last act the grime gathers into one churning mass over the bay; the lit city burns it apart.
+  function grimeMass(c,t,cx,cy,R,q,torn){
+    if(q<=0)return;
+    for(let i=0;i<46;i++){
+      const a=noise(i)*tau+t*(0.25+noise(i+3)*0.3)*(i%2?1:-1),d=R*(0.15+0.75*noise(i+7))*(1+torn*2.6*noise(i+11));
+      const x=cx+cos(a)*d,y=cy+sin(a)*d*0.6-torn*120*noise(i+13),r=R*(0.35+0.4*noise(i+17))*(1-torn*0.6);
+      glow(c,x,y,r,i%6?'#06050a':'#22201a',0.85*q*(1-torn));
     }
   }
   function deep(c,X,Y,t,depth,panic=0){
@@ -443,8 +490,8 @@
       const fadeIn=rise(t,0,1.6),dive=rise(t,6,10),wake=rise(t,12,14),ping=rise(t,15,18);
       const volts=rise(t,26,33),turn=rise(t,38,42),end=rise(t,44,46);
       b.globalAlpha=fadeIn;
-      if(dive<1)harbor(b,X,Y,t,rise(t,0,9),0);
-      veil(b,dive,()=>deep(b,X,Y,t,rise(t,6,13)));
+      if(dive<1){harbor(b,X,Y,t,rise(t,0,9),1-rise(t,1.5,7.5));grime(b,X,Y,t,rise(t,0.8,7));}
+      veil(b,dive,()=>vault(b,X,Y,t,rise(t,12,20)+0.6*volts));
       const enter=rise(t,9,12);
       veil(b,enter,()=>windowFrame(b,X,Y,t,volts));
       const q=gate(t,14,18,26,32);
@@ -600,77 +647,54 @@
     const made=[],dog=caretaker((...a)=>{const g=vector(...a);made.push(g);return g;});
     return [dog,made[0]];
   }
+  // Act 2: the part carries the charge back. It rides each strike down onto a dark rooftop, the block under it
+  // lights, and the next strike carries it on, until the whole city is lit again and the grime has thinned away.
+  const HOP=[5,10,15,20,25,30],LANE=[-0.55,0.35,-0.15,0.65,-0.45,0.15];
   function trail({pieces,duration}){
-    const {X,Y,k,place,vector,shoot}=theatre(),[dog,dogEl]=withDog(vector);
+    const {X,Y,k,place,vector,shoot}=theatre();
     const spine=vector(root.SentaiRobot.render([1],{cradle:false}),-200,-188,400,560);
     for(const p of pieces)p.style.visibility='hidden';
+    const hops=[];
     const job=shoot(duration,(b,c,t)=>{
-      const sink=rise(t,0,17),breakIn=rise(t,11,17),stop=rise(t,26,28.2);
-      const safe=rise(t,30,35),open=rise(t,36,43),close=rise(t,47,49);
-      deep(b,X,Y,t,sink,breakIn-safe);
-      veil(b,gate(t,0,2,9,15),()=>intake(b,t,sink,breakIn));
-      const approach=rise(t,4,16);
-      bell(b,0,lerp(980,20,approach),0.23+approach*0.5+open*0.27,open,t*0.4);
-      veil(b,1-open,()=>windowFrame(b,X,Y,t,1-safe));
-      // Pressure cracks branch from the same point until the iris seals.
-      veil(b,breakIn*(1-safe),()=>{
-        for(let i=0;i<9;i++){
-          const a=i*2.4,len=breakIn*(101+179*noise(i));
-          const pts=seq(15,j=>polar(164,-155,a+noise(i*22+j)*0.22,len*j/14));
-          line(b,pts,night,6);line(b,pts,mistBlue,2.3);
-          for(let j=4;j<15;j+=4)line(b,[pts[j],polar(...pts[j],a-0.62,38)],white,1.7);
+      let power=0;
+      for(const h of HOP)power+=rise(t,h+0.5,h+2.6)/HOP.length;
+      frozen=true;nextStill=-1;
+      harbor(b,X,Y,t,0.45+0.45*rise(t,0,46),power,false);
+      grime(b,X,Y,t,0.85*(1-power));
+      const pts=[];
+      HOP.forEach((h,i)=>{
+        let p=[LANE[i]*X,Y*0.05];
+        let m=masts.find(q=>q.id===hops[i]);
+        if(!m||t<h){
+          const taken=new Set(hops.filter((_,j)=>j!==i));
+          m=masts.filter(q=>!taken.has(q.id)).sort((u,v)=>abs(u.p[0]-LANE[i]*X)+u.d*0.05-abs(v.p[0]-LANE[i]*X)-v.d*0.05)[0];
+          if(m)hops[i]=m.id;
         }
-        for(let i=0;i<77;i++){
-          const q=wrap(noise(i)+t*0.79),x=164-512*q+174*noise(i+45)*q;
-          const y=-155-182*q+738*q*q+96*noise(i+10)*q;
-          line(c,[[x,y],[x-6,y+20*q]],'#d8ffff97',2);
+        if(m)p=m.p;
+        pts.push(p);
+        if(t<h-0.5||t>h+6)return;
+        const hit=bolt(c,t,[p[0]*0.7+(noise(i)-0.5)*240,-Y],p,90+i,4.2*gate(t,h,h+0.6,h+3,h+4.5),rise(t,h,h+0.6),band[i%5]);
+        if(m&&m.foot&&hit&&hit.phase===1)reflect(c,m.foot,hit.tip,hit.heat,band[i%5],t,Y);
+        ripple(c,...p,(t-h-0.6)/3,band[i%5],320);
+      });
+      stillRain=nextStill;
+      // the part: down the first bolt, then an arc of light from roof to roof, then up and away
+      let at;
+      if(t<HOP[0]+0.6)at=mix([pts[0][0]*0.7,-Y-260],pts[0],rise(t,HOP[0]-1,HOP[0]+0.6));
+      else{
+        const i=min(HOP.length-1,floor((t-HOP[0]-0.6)/5)),from=pts[i];
+        if(i===HOP.length-1)at=mix(from,[from[0]*0.3,-Y-320],rise(t,36,44));
+        else{
+          const e=rise(t,HOP[i]+2.6,HOP[i+1]+0.6);
+          at=mix(from,pts[i+1],e);at[1]-=sin(PI*e)*190;
+          if(e>0&&e<1)glow(c,...at,60,band[(i+1)%5],0.5);
         }
-      });
-      const sweep=rise(t,18,24),fling=rise(t,24,26),angle=-0.68*sweep+1.62*fling+stop*tau-0.94*open;
-      const hub=[lerp(0,184,sweep)*(1-safe),lerp(-119,88,sweep)*(1-safe)];
-      const size=1.26+0.97*rise(t,1,6)-0.49*sweep+0.37*safe;
-      const shaft=polar(...hub,angle+PI/2,92*size);
-      const pos=dog((X-219+114*sweep-102*fling-66*safe)*k,(Y+330-97*sin(PI*phase(t,21,24)))*k,
-        326*k,t,{run:gate(t,17,18,23,24),look:-27*breakIn,bite:gate(t,22,23,24,25),wag:safe,alpha:1-open});
-      const jaw=[pos.jaw[0]/k-X,pos.jaw[1]/k-Y];
-      veil(b,gate(t,15,18,32,35),()=>{
-        wheel(b,...hub,121,angle);
-        ring(b,...hub,128,stop>0?aqua:copper,8);
-      });
-      place(spine,...hub,size,angle,1);
-      veil(c,gate(t,18,22,26,28),()=>{
-        const cable=seq(38,j=>{
-          const u=j/37;
-          const p=mix(jaw,shaft,u);
-          p[1]+=sin(PI*u)*(85-81*fling);
-          return p;
-        });
-        line(c,cable,night,13);line(c,cable,copper,7);
-        for(let j=2;j<36;j+=4)disc(c,...cable[j],4,white);
-      });
-      bolt(c,t,jaw,shaft,80,3*gate(t,19,21,26,27),rise(t,19,21),gold);
-      sparks(c,shaft,t-26,239,77);
-      // Radial watertight shutters meet over the fracture, then reopen.
-      risingWater(c,X,Y,t,gate(t,13,25.9,26,31.3));
-      emergency(c,X,Y,t,gate(t,10,14,28,30));
-      const shutter=gate(t,26,30,33,38);
-      if(shutter>0)for(let j=0;j<12;j++){
-        pose(c,0,0,1,j*tau/12+shutter*0.69);
-        const r=505*(1-shutter);
-        poly(c,[[r,-r*0.29],[467,-139],[467,139],[r,r*0.29]],
-          fade(c,0,-129,0,139,'#617e95','#20304b',night),'#adbecc',3);
-        line(c,[[r,0],[462,0]],aqua,4);c.restore();
       }
-      veil(c,gate(t,29,30,33,34),()=>{
-        scope(c,0,0,190,t,8);
-        label(c,0,277,'SEALED',41,aqua);
-      });
-      for(const d of sides){
-        bolt(c,t,[d*384,178],[0,178],d+21,3*gate(t,40,42,45,47),phase(t,40,43),aqua);
-        ripple(c,d*277,142,(t-43)/4,gold,379);
-      }
-      shine([spine,dogEl],t);
-      dark(c,X,Y,1-rise(t,0,1)+close);
+      // a halo behind the part so it reads against the dark city, brighter while it rides a strike
+      glow(b,...at,150,gold,0.35+0.4*flash.v);
+      place(spine,...at,1.15,0.35*sin(t*1.3),1);
+      shine([spine],t);
+      dark(c,X,Y,1-rise(t,0,1)+rise(t,47,49));
     },()=>{for(const p of pieces)p.style.visibility='';});
     return job.stop;
   }
@@ -688,26 +712,23 @@
       const home=rise(t,29,34),lock=rise(t,34,38),restore=rise(t,49,52);
       const alpha=1-restore;
       b.globalAlpha=c.globalAlpha=alpha;
-      deep(b,X,Y,t,1-ascend);
-      const recoil=gate(t,7.4,7.52,7.52,11.5)*sin((t-7.4)*9);
-      const swing=0.59*wind-1.32*hit+0.73*recover+0.063*recoil;
-      veil(b,1-ascend,()=>bell(b,18*recoil,0,1+0.027*recoil,1-wind+open,t*0.2));
-      const z=lerp(2.11-1.11*ascend+0.31*home,m.a/k,restore);
-      const x=lerp(-sin(swing)*z*100,(m.e+200*m.a)/k-X,restore);
-      const y=lerp((cos(swing)-1)*z*100-112*ascend-7*home,(m.f+188*m.d)/k-Y,restore);
-      const strike=polar(x,y,swing+PI/2,100*z);
-      sparks(c,[279,124],t-7.4,441,36);
-      resonance(b,X,Y,t);
-      plume(c,0,318,t,gate(t,17,20,21.5,24));
-      for(let j=0;j<8;j++)ripple(c,279,124,(t-7.4-j*1.14)/6.2,j%2?blue:gold,1173);
-      frozen=sky>0.5&&t<33;nextStill=-1;
-      veil(b,sky,()=>harbor(b,X,Y,t,1-rise(t,21,32),rise(t,23,31)));
+      const swing=0,torn=rise(t,7.6,13);
+      const z=lerp(1.35-0.35*ascend+0.31*home,m.a/k,restore);
+      const x=lerp(0,(m.e+200*m.a)/k-X,restore);
+      const y=lerp(-260+260*rise(t,11,17)-112*ascend-7*home,(m.f+188*m.d)/k-Y,restore);
+      frozen=t>20&&t<33;nextStill=-1;
+      harbor(b,X,Y,t,t<20?0.92-0.08*rise(t,0,20):1-rise(t,21,32),1);
+      grimeMass(b,t,0,-260,300,rise(t,0,3),torn);
+      // every lit roof answers at once: thin bolts climb from the rooftop lights into the mass and tear it open
+      masts.slice(0,9).forEach((q,i)=>{
+        bolt(c,t,q.p,[(i-4)*40,-250],60+i,1.6*gate(t,5.6+i*0.12,6.4+i*0.12,9.5,11),rise(t,5.6+i*0.12,6.6+i*0.12),band[i%5],1);
+      });
+      if(t<17)for(const d of sides)bolt(c,t,[x,y],[x+d*260,y+300],35+d,4*gate(t,11,11.8,14,16),rise(t,11,12),gold);
+      sparks(c,[0,-260],t-7.6,520,36);
+      for(let j=0;j<5;j++)ripple(c,0,-260,(t-7.6-j*0.9)/4.5,band[j],900);
       const zoom=gate(t,20,23,29,34);
       place(cradle,x,y+514*(1-home),z,0,home*alpha);
-      place(spine,x,y,z,swing,alpha*(1-zoom));
-      if(t<17){
-        for(const d of sides)bolt(c,t,strike,[d*399,170],35+d,5*gate(t,7.4,8,14,17),rise(t,7.4,9),gold);
-      }
+      place(spine,x,y,z,swing,alpha*(1-zoom)*rise(t,8.5,10.5));
       for(let j=0;j<5;j++){
         let p=[(j-2)*183,59*sin(j*4)];
         // strike the rooftop light nearest this bolt's lane, nearer towers first; keep it while it is in view
@@ -784,7 +805,9 @@
   }
   // A reflection of a strike: a shimmering column of its colour down the wet street or water below the hit.
   function reflect(c,foot,tip,heat,col,t,Y){
-    const top=foot[1],depth=min(Y-top,max(120,(top-tip[1])*0.9));
+    const top=foot[1];
+    if(!(top>-Y&&top<Y)||!(abs(foot[0])<4000))return;  // a foot right at the camera projects far off; skip it
+    const depth=min(Y-top,Y*0.8,max(120,(top-tip[1])*0.9));
     if(depth<=0)return;
     c.save();c.globalCompositeOperation='lighter';
     for(let y=0;y<depth;y+=9){
