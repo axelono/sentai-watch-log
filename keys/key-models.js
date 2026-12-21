@@ -1188,6 +1188,56 @@
     return join(...out);
   }
 
+  // ---- The bay's robot with working joints (Go-Busters, 2026-12-21). ----
+  // robotRig(parts, { add }) is robot(parts) cut at its joints, so it can kneel, walk or fall. Bones are the figures' (hips,
+  // chest, head, arm/fore/hand and leg/shin/foot with L at +x and R), and so are poses: { bone: [rx, ry, rz], root:
+  // [dx, dy, dz] } in the robot's own units, rx swinging a limb forward. It stands by itself: whatever the legs do, its lowest
+  // sole rests on place.y (pose.lift raises it off the ground). add: { bone: mesh } hangs a season's own pieces on it, given
+  // in robot() units at rest. faces() gives its faces for a shared paint(); draw() paints it; point(J, bone, p) says where a
+  // resting point p has gone, with J from solve().
+  const HINGES = [['hips', null, 0, 241], ['chest', 'hips', 0, 252], ['head', 'chest', 0, 436], ['arm', 'chest', 72, 397], ['fore', 'arm', 88, 305], ['hand', 'fore', 87, 236], ['leg', 'hips', 36, 241], ['shin', 'leg', 35, 123], ['foot', 'shin', 38, 29]]
+    .flatMap(([b, up, x, y]) => x ? [[b + 'L', up === 'chest' || up === 'hips' ? up : up + 'L', [x, y, 0]], [b + 'R', up === 'chest' || up === 'hips' ? up : up + 'R', [-x, y, 0]]] : [[b, up, [0, y, 0]]]);
+  const HINGE = Object.fromEntries(HINGES.map(h => [h[0], h[2]]));
+  const HOLDS = { head: [9, 17, 26, 27, 28, 36, 40], hips: [2, 12, 21, 32], arm: [6, 11, 29], fore: [16, 25, 31, 38], hand: [8, 35], leg: [13], shin: [14, 20, 33], foot: [4, 15, 24, 34] };
+  function boneOf(n, [x, y]) {
+    const s = x >= 0 ? 'L' : 'R';
+    for (const b in HOLDS) if (HOLDS[b].includes(n)) return b === 'head' || b === 'hips' ? b : b + s;
+    if (n === 3) return (y > 128 ? 'leg' : 'shin') + s;
+    if (n === 7) return (y > 306 ? 'arm' : 'fore') + s;
+    if (n === 41 && abs(x) > 28) return (y > 40 ? 'shin' : 'foot') + s;
+    return n === 41 && y > 440 ? 'head' : 'chest';
+  }
+  // The separate solids in a joined mesh.
+  function solidsOf(M) {
+    const up = M.V.map((_, i) => i), top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (const f of M.F) for (const i of f.v) up[top(i)] = top(f.v[0]);
+    const out = new Map();
+    M.F.forEach(f => { const k = top(f.v[0]); if (!out.has(k)) out.set(k, []); out.get(k).push(f); });
+    return [...out.values()].map(F => { const at = new Map(), V = []; return { F: F.map(f => ({ ...f, v: f.v.map(i => { if (!at.has(i)) { at.set(i, V.length); V.push(M.V[i]); } return at.get(i); }) })), V }; });
+  }
+  function robotRig(parts, { add: extra = {} } = {}) {
+    const list = typeof parts === 'number' ? Array.from({ length: parts }, (_, i) => i + 1) : parts, bones = {}, put = (b, M) => (bones[b] ||= []).push(M);
+    for (const n of list) for (const S of solidsOf(robot([n]))) { const xs = S.V.map(v => v[0]), ys = S.V.map(v => v[1]); put(boneOf(n, [(max(...xs) + min(...xs)) / 2, (max(...ys) + min(...ys)) / 2]), S); }
+    for (const b in extra) put(b, extra[b]);
+    for (const b in bones) bones[b] = move(join(...bones[b]), { at: HINGE[b].map(v => -v) });
+    const soles = ['L', 'R'].flatMap(s => [-26, 27].map(z => ['foot' + s, [s === 'L' ? 38 : -38, 0, z]]));
+    const point = (J, b, p) => add(J[b].at, app(J[b].R, sub(p, HINGE[b])), J[b].scale);
+    function solve(place = {}, pose = {}) {
+      const s = place.scale || 1, root = pose.root || [0, 0, 0], Y = turn(0, place.yaw || 0, 0), J = {};
+      for (const [b, up, h] of HINGES) {
+        const r = pose[b], R0 = up ? J[up].R : ONE, R = r ? mul(R0, turn(...r)) : R0;
+        J[b] = { at: up ? add(J[up].at, app(R0, sub(h, HINGE[up]))) : add(h, root), R, scale: 1 };
+      }
+      const low = min(...soles.map(([b, p]) => point(J, b, p)[1])), dy = (pose.lift || 0) - low;
+      for (const b in J) { const q = J[b], v = app(Y, [q.at[0], q.at[1] + dy, q.at[2]]); q.at = [(place.x || 0) + v[0] * s, (place.y || 0) + v[1] * s, (place.z || 0) + v[2] * s]; q.R = mul(Y, q.R); q.scale = s; }
+      return J;
+    }
+    const placed = J => Object.keys(bones).map(b => ({ b, M: bones[b], place: { at: J[b].at, R: J[b].R, scale: J[b].scale } }));
+    // o as faces(); o.J saves solving twice, o.looks gives a bone its own look.
+    const all = (c, P, place, pose, L, o = {}) => placed(o.J || solve(place, pose)).flatMap(p => faces(c, P, p.M, p.place, L, o.looks?.[p.b] ? { ...o, look: o.looks[p.b] } : o));
+    return { bones, solve, point, parts: (place, pose, J) => placed(J || solve(place, pose)), faces: all, draw: (c, P, place, pose, L, o) => paint(all(c, P, place, pose, L, o)), shadow: (c, P, place, pose, L, o = {}) => shadow(c, P, placed(o.J || solve(place, pose)), null, L, o) };
+  }
+
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
-    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, crown, figure, fillLit, css, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
+    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, crown, figure, fillLit, css, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);
