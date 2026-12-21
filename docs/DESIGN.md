@@ -415,8 +415,8 @@ The shared theatre layers Canvas scenery and projected geometry around the SVG k
 **Denziman — The Bell Beneath the Sea.** Axel reopened Denziman for this Codex redesign, superseding the earlier freeze for this pass and replacing The Last Signal below. The premise is one caretaker listening for five people after a long silence. Keep the octagonal lightning key, the dog and part 01, the spine. Never reveal the completed robot.
 
 - **Five replies (46 s).** Descend from a dark harbor to a listening station. Five returns on the dog's sonar charge the enamel. The turn draws current from the porthole.
-- **Pressure (49 s).** A descending bell comes into view as the glass fractures. The dog uses the loose spine as a lever on the emergency wheel. The shutters seal and reopen on a split bronze bell.
-- **First strike (52 s).** The spine swings as the clapper. The wave restores the harbor lights. The cradle rises to receive the spine among forty empty contacts. One spark finds the dog's antenna.
+- **Pressure (49 s).** Intake turbines rush past the sinking lift. A bronze bell comes into view as the glass fractures. Water rises around the dog as it pulls a cable and uses the loose spine as a lever on the emergency wheel. The shutters seal and reopen on a split bronze bell.
+- **First strike (52 s).** The spine swings as the clapper. Five colored currents spiral up through the pressure wave and burst through the surface, restoring the harbor lights. Twelve contact arms close in on the spine as the cradle rises and forty vacant contacts conduct the charge. One spark finds the dog's antenna.
 
 **Denziman — The Last Signal** supersedes the three older Denziman passes below. Keep the blue octagonal key, lightning enamel and part 01, the spine. The first install wakes a facility that has been listening for 3,000 years. Stay inside it throughout.
 
