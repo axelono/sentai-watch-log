@@ -95,14 +95,30 @@
     if(!tip)return;
     // the leading tip glows while the leader searches; once connected, the contact point burns and sheds sparks
     glow(c,tip[0],tip[1],size*(grown?12:16),colour,grown?0.7*flick:0.9);
-    if(grown||depth<2)return;
-    veil(c,min(1,size/2),()=>{
-      for(let j=0;j<18;j++){
-        const n=seed*71+j,u=wrap(t*(1.4+noise(n)*1.6)+noise(n+29));
-        const dir=noise(n+3)*tau,reach=min(1,length/220)*(28+noise(n+19)*90);
-        const point=v=>[b[0]+cos(dir)*v*reach,b[1]+sin(dir)*v*reach+48*v*v];
-        line(c,[point(max(0,u-0.18)),point(u)],rgba(j%3?colour:gold,1-u*u),2.8*(1-u));
+    // Sparks: hot chips peel off the whole channel, a spray trails the searching tip, and the contact point
+    // throws a fountain that falls and cools. Thin arcs (depth 0) shed a lighter dusting.
+    const k=depth?1:0.4,scale=(min(1,length/220)+0.35)*1.6,count=main.length-1;
+    veil(c,min(1,size/1.5)*min(1,progress*4),()=>{
+      const flyer=(n,from,dirBase,spread,reach,rate,heavy)=>{
+        const u=wrap(t*rate*(0.8+noise(n)*0.9)+noise(n+29));
+        const dir=dirBase+(noise(n+13)-0.5)*spread,far=reach*(0.35+noise(n+19)*0.65);
+        const at=v=>[from[0]+cos(dir)*v*far,from[1]+sin(dir)*v*far+heavy*v*v];
+        const e=at(u),hot=1-u*u;
+        line(c,[at(max(0,u-0.16)),e],rgba(n%3?colour:(n%2?gold:white),hot),(heavy>30?3.4:2.4)*(1-u)+0.3);
+        if(n%2===0)disc(c,...e,2.3*hot+0.4,white);
+        if(n%5===0)glow(c,...e,9*hot,colour,0.5);
+        if(n%11===0)star(c,...e,4.5*sin(PI*u),colour);
+      };
+      // along the channel
+      for(let j=0;j<floor(110*k);j++){
+        const n=seed*131+j,i=floor(noise(n+7)*count),p0=main[i],p1=main[min(count,i+1)];
+        const along=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);
+        flyer(n,p0,along+PI/2*(j%2?1:-1),1.6,scale*(26+40*noise(n+41)),1.7,30);
       }
+      // the searching tip sprays forward and out
+      if(grown)for(let j=0;j<floor(56*k);j++)flyer(seed*173+j,tip,noise(seed*173+j+3)*tau,0.6,scale*(30+50*noise(j+seed)),2.4,22);
+      // the contact fountain
+      else for(let j=0;j<floor(150*k);j++)flyer(seed*197+j,tip,-PI/2+(noise(seed*197+j+5)-0.5)*PI*1.7,0.5,scale*(50+110*noise(j*3+seed)),1.25,70);
     });
   }
 
