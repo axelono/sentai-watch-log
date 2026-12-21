@@ -37,9 +37,9 @@
   }
 
   // Lightning from the canvas test (PR 110): a stepped leader that feels its way from a to b in short jagged
-  // steps, with branches that split off, wander and die out. While it grows it is faint and flickers; once it
-  // connects it holds as a white-hot channel. The shape re-forms about nine times a second, so a held arc crackles
-  // instead of sitting still. The flicker stays on the channel itself, never the whole screen.
+  // steps, with branches that split off, wander and die out. While it searches it reforms at a quick, uneven
+  // beat; once connected it fires as separate random strikes (see strikeAt). All flicker stays on the bolt,
+  // never the whole screen.
   function seeded(n){
     let s=(Math.floor(n)%2147483646+2147483646)%2147483646+1;
     return ()=>(s=s*16807%2147483647)/2147483647;
@@ -80,45 +80,130 @@
     c.globalAlpha=alpha;line(c,pts,white,width*0.8);
     c.restore();
   }
+  // Each connected bolt fires as separate strikes, like the test's first bolt into the key. In every slot of
+  // about two thirds of a second a leader snaps down in a few frames, the return stroke burns white and fades,
+  // sometimes a second stroke follows down the same path, then a dark gap. Every strike gets a new shape and lands
+  // a little off the aim point. Slots come from the act clock, so pausing and seeking hold.
+  const slotLen=seed=>0.55+noise(seed*3+1)*0.45,slotShift=seed=>noise(seed*5+2)*slotLen(seed);
+  function strikeTimes(seed,slot){
+    const n=seed*389+slot*7919,len=slotLen(seed);
+    const wait=0.05+noise(n+1)*0.3,grow=0.035+noise(n+2)*0.05,burn=0.1+noise(n+3)*0.12;
+    const again=noise(n+4)<0.4,gap=0.035+noise(n+5)*0.04;
+    const start=slot*len-slotShift(seed)+wait,end=start+grow+burn+(again?gap+burn:0);
+    return {n,start,grow,burn,again,gap,end};
+  }
+  function strikeAt(t,seed){
+    const slot=floor((t+slotShift(seed))/slotLen(seed)),T=strikeTimes(seed,slot),local=t-T.start;
+    let phase=-1,heat=0;
+    if(local>=0&&local<T.grow){phase=0;heat=local/T.grow;}
+    else if(local>=T.grow&&local<T.grow+T.burn){phase=1;heat=1-(local-T.grow)/T.burn;}
+    else if(T.again&&local>=T.grow+T.burn+T.gap&&local<T.end-T.start){phase=1;heat=0.8*(1-(local-T.grow-T.burn-T.gap)/T.burn);}
+    else if(local>=T.end-T.start&&local<T.end-T.start+0.3){phase=2;heat=1-(local-(T.end-T.start))/0.3;}  // afterimage
+    return {phase,heat,n:T.n,slot,start:T.start};
+  }
+  // where a strike lands: a little off the aim point, never the same spot twice
+  const landing=(a,b,n,length)=>{
+    const off=min(48,length*0.14)*noise(n+9),ang=noise(n+10)*tau;
+    return [b[0]+cos(ang)*off,b[1]+sin(ang)*off*0.7];
+  };
+  // a bolt remembers when it first connected, so scorch marks only show strikes it has really made
+  const connected=new Map();
+  // the thunder jolt: one small shake of the stage per big strike, never on every hit
+  let lastJolt='';
+  function jolt(c,id,power){
+    const page=c.canvas?.parentElement?.parentNode;
+    if(!page||lastJolt===id||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    lastJolt=id;
+    const d=2.2*power,a=noise(id.length+power*7)*tau;
+    page.animate([{transform:`translate(${(cos(a)*d).toFixed(1)}px,${(sin(a)*d).toFixed(1)}px)`},
+      {transform:`translate(${(-cos(a)*d*0.5).toFixed(1)}px,${(-sin(a)*d*0.5).toFixed(1)}px)`},{transform:'translate(0,0)'}],
+      {duration:220,easing:'ease-out'});
+  }
   function bolt(c,t,a,b,seed,size,progress=1,colour=blue,depth=2) {
     const length=hypot(b[0]-a[0],b[1]-a[1]);
     if(progress<=0||size<0.035||length<1)return;
-    const beat=floor(t*9),flick=0.6+0.4*noise(seed*13+beat);
-    const tree=leaderTree(a,b,seed*7919+beat*104729,depth?(depth>1?0.24:0.14):0);
-    const grown=progress<1,s=progress*tree.steps;
-    const width=size*(grown?0.55:1);
-    const alpha=grown?flick*0.75:0.82+0.18*flick;
-    const main=grown?upTo(tree.main,s):tree.main;
+    const grown=progress<1,aim=b;
+    let alpha,main,tree,s,hit=null;
+    if(grown){
+      connected.delete(seed);
+      // still searching: the leader reforms at an uneven beat
+      const beat=floor(t*11+1.3*sin(t*5.3+seed));
+      const flick=0.55+0.45*noise(seed*13+beat);
+      tree=leaderTree(a,b,seed*7919+beat*104729,depth?(depth>1?0.26:0.15):0,0.6);
+      s=progress*tree.steps;alpha=flick*0.75;main=upTo(tree.main,s);
+    }else{
+      if(!connected.has(seed)||connected.get(seed)>t)connected.set(seed,t);
+      const since=connected.get(seed);
+      hit=strikeAt(t,seed);
+      // 4. scorch marks: where the last few strikes landed, a spot glows white, cools to orange and fades
+      if(depth)for(let k=0;k<=6;k++){
+        const T=strikeTimes(seed,hit.slot-k),age=t-T.start-T.grow;
+        if(age<0||age>3.2||T.start<since)continue;
+        const p=landing(a,b,T.n,length),q=age/3.2,r=size*(2.4-q);
+        glow(c,...p,size*7*(1-q),q<0.25?white:copper,0.5*(1-q));
+        disc(c,...p,r,rgba(q<0.2?white:q<0.55?gold:copper,0.85*(1-q)));
+      }
+      // 2. sheet lightning: now and then, in the dark between strikes, a dim patch glows behind the bolt's source
+      if(hit.phase<0){
+        const sheet=floor(t*2.2+seed),n=seed*53+sheet,u=wrap(t*2.2+seed);
+        if(noise(n)<0.3&&u<0.2){
+          const x=a[0]+(noise(n+1)-0.5)*length*0.8,y=a[1]+(noise(n+2)-0.3)*length*0.25;
+          c.save();c.globalCompositeOperation='destination-over';
+          glow(c,x,y,min(160,length*0.45)*(0.7+noise(n+3)*0.5),colour,0.22*sin(PI*u/0.2));
+          c.restore();
+        }
+        glow(c,aim[0],aim[1],size*8,colour,0.25);
+        return;
+      }
+      const end=landing(a,b,hit.n,length);
+      // 5. a second stroke reuses the first stroke's channel, as real restrikes do
+      tree=leaderTree(a,end,hit.n,depth?(depth>1?0.28:0.15):0,0.64);
+      if(hit.phase===2){
+        // 3. afterimage: the spent channel lingers as a faint blue-violet ghost
+        veil(c,0.45*hit.heat,()=>{
+          channel(c,tree.main,size*0.9,1,'#8d7dff');
+          for(const br of tree.branches)channel(c,br,size*0.4,0.6,'#8d7dff');
+        });
+        return;
+      }
+      if(hit.phase===0){s=hit.heat*tree.steps;main=upTo(tree.main,s);alpha=0.8;}
+      else{s=Infinity;main=tree.main;alpha=0.35+0.65*hit.heat;}
+      b=end;
+    }
+    const width=size*(main===tree.main?1:0.6);
     channel(c,main,width,alpha,colour);
-    for(const br of tree.branches)channel(c,grown?upTo(br,s):br,width*0.45,alpha*0.7,colour);
+    for(const br of tree.branches)channel(c,s===Infinity?br:upTo(br,s),width*0.45,alpha*0.7,colour);
     const tip=main[main.length-1];
     if(!tip)return;
-    // the leading tip glows while the leader searches; once connected, the contact point burns and sheds sparks
-    glow(c,tip[0],tip[1],size*(grown?12:16),colour,grown?0.7*flick:0.9);
-    // Sparks: hot chips peel off the whole channel, a spray trails the searching tip, and the contact point
-    // throws a fountain that falls and cools. Thin arcs (depth 0) shed a lighter dusting.
-    const k=depth?1:0.4,scale=(min(1,length/220)+0.35)*1.6,count=main.length-1;
-    veil(c,min(1,size/1.5)*min(1,progress*4),()=>{
+    const searching=main!==tree.main;
+    glow(c,tip[0],tip[1],size*(searching?11:14),colour,(searching?0.75:0.9)*alpha);
+    if(!searching&&hit){
+      // 1. light on the scene: the strike lights what is round its landing, a local glow, never the whole frame
+      const reach=min(190,length*0.55);
+      glow(c,tip[0],tip[1],reach,colour,0.3*hit.heat);
+      glow(c,a[0],a[1],reach*0.5,colour,0.12*hit.heat);
+      // 6. thunder jolt on the biggest strikes only, once per strike
+      if(depth>1&&size>=3.5&&hit.heat>0.85)jolt(c,seed+':'+hit.slot,min(1,size/5));
+    }
+    // Sparks: chips off the channel, a spray at the searching tip, a fountain where it lands.
+    const k=depth?1:0.35,count=main.length-1,scale=(min(1,length/220)+0.35)*1.4;
+    veil(c,min(1,size/1.5)*min(1,progress*4)*min(1,alpha*1.3),()=>{
       const flyer=(n,from,dirBase,spread,reach,rate,heavy)=>{
         const u=wrap(t*rate*(0.8+noise(n)*0.9)+noise(n+29));
         const dir=dirBase+(noise(n+13)-0.5)*spread,far=reach*(0.35+noise(n+19)*0.65);
         const at=v=>[from[0]+cos(dir)*v*far,from[1]+sin(dir)*v*far+heavy*v*v];
         const e=at(u),hot=1-u*u;
-        line(c,[at(max(0,u-0.16)),e],rgba(n%3?colour:(n%2?gold:white),hot),(heavy>30?3.4:2.4)*(1-u)+0.3);
-        if(n%2===0)disc(c,...e,2.3*hot+0.4,white);
-        if(n%5===0)glow(c,...e,9*hot,colour,0.5);
-        if(n%11===0)star(c,...e,4.5*sin(PI*u),colour);
+        line(c,[at(max(0,u-0.16)),e],rgba(n%3?colour:(n%2?gold:white),hot),(heavy>30?3:2.1)*(1-u)+0.3);
+        if(n%2===0)disc(c,...e,2*hot+0.35,white);
+        if(n%7===0)glow(c,...e,8*hot,colour,0.45);
       };
-      // along the channel
-      for(let j=0;j<floor(110*k);j++){
+      for(let j=0;j<floor(48*k);j++){
         const n=seed*131+j,i=floor(noise(n+7)*count),p0=main[i],p1=main[min(count,i+1)];
         const along=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);
-        flyer(n,p0,along+PI/2*(j%2?1:-1),1.6,scale*(26+40*noise(n+41)),1.7,30);
+        flyer(n,p0,along+PI/2*(j%2?1:-1),1.6,scale*(24+36*noise(n+41)),1.6,30);
       }
-      // the searching tip sprays forward and out
-      if(grown)for(let j=0;j<floor(56*k);j++)flyer(seed*173+j,tip,noise(seed*173+j+3)*tau,0.6,scale*(30+50*noise(j+seed)),2.4,22);
-      // the contact fountain
-      else for(let j=0;j<floor(150*k);j++)flyer(seed*197+j,tip,-PI/2+(noise(seed*197+j+5)-0.5)*PI*1.7,0.5,scale*(50+110*noise(j*3+seed)),1.25,70);
+      if(searching)for(let j=0;j<floor(26*k);j++)flyer(seed*173+j,tip,noise(seed*173+j+3)*tau,0.6,scale*(28+44*noise(j+seed)),2.2,22);
+      else for(let j=0;j<floor(70*k);j++)flyer(seed*197+j,tip,-PI/2+(noise(seed*197+j+5)-0.5)*PI*1.7,0.5,scale*(46+96*noise(j*3+seed)),1.2,70);
     });
   }
 
@@ -152,7 +237,10 @@
   }
   const city=space.blocks({x:[-9,9],z:[0,13],skip:x=>abs(x)<2,
     height:(x,z)=>45+noise(x*46+z)**2*377});
+  // where the rooftop lights are this frame (screen points), so the storm can strike them
+  let masts=[];
   function harbor(c,X,Y,t,u,power){
+    masts=[];
     const P=space.aim([126*sin(6*u),63+412*u*u,-1470+3300*u],[0,149,172+3280*u],0,{f:640});
     const h=P.horizon;
     box(c,-X,-Y,2*X,2*Y,fade(c,0,h-774,0,h+12,night,'#202451',root.SentaiKeyTurnKit.mix('#795675','#d57362',power)));
@@ -173,6 +261,10 @@
           if(pt)star(c,pt[0],pt[1],3+lit*14,gold);
         }
       }});
+      if(s.seed%3===0){
+        const pt=P.proj([s.cx,s.h+61,s.cz]);
+        if(pt&&abs(pt[0])<X*0.92&&pt[1]>-Y*0.6&&pt[1]<Y)masts.push({id:s.seed,p:pt,d:depth});
+      }
     }
     for(let j=0;j<345;j++){
       const x=(noise(j)-0.5)*480,z=P.pos[2]+55+noise(40+j)*2730;
@@ -513,6 +605,7 @@
     const {X,Y,k,place,vector,shoot}=theatre(),dog=caretaker(vector);
     const cradle=vector(root.SentaiRobot.render([]),-200,-188,400,560);
     const spine=vector(root.SentaiRobot.render([1],{cradle:false}),-200,-188,400,560);
+    const targets=[];
     await shoot(52000,(b,c,t)=>{
       const wind=rise(t,1,6),hit=rise(t,6,7.4),recover=rise(t,7.4,12);
       const open=rise(t,10,16),ascend=rise(t,15,23),sky=rise(t,20,24);
@@ -539,7 +632,17 @@
         for(const d of sides)bolt(c,t,strike,[d*399,170],35+d,5*gate(t,7.4,8,14,17),rise(t,7.4,9),gold);
       }
       for(let j=0;j<5;j++){
-        const p=[(j-2)*183,59*sin(j*4)];
+        let p=[(j-2)*183,59*sin(j*4)];
+        // strike the rooftop light nearest this bolt's lane, nearer towers first; keep it while it is in view
+        if(sky>0&&masts.length){
+          let m=masts.find(q=>q.id===targets[j]);
+          if(!m||t<22+j){
+            const taken=new Set(targets.filter((_,i)=>i!==j));
+            m=masts.filter(q=>!taken.has(q.id)).sort((a,b)=>abs(a.p[0]-p[0])+a.d*0.08-abs(b.p[0]-p[0])-b.d*0.08)[0];
+            if(m)targets[j]=m.id;
+          }
+          if(m)p=m.p;
+        }
         bolt(c,t,[p[0]*1.4,-Y],p,j+19,4*gate(t,22+j,23+j,25+j,27+j),rise(t,22+j,23+j),band[j]);
         ripple(c,...p,(t-23-j)/3.3,band[j],270);
       }
