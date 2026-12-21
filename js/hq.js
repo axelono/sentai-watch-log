@@ -2,10 +2,11 @@
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
 import { dataFile, installationsSinceLastVisit, previewId, remodelPreview } from './storage.js';
-import { labels, keyLabel, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
+import { labels, keyLabel, showTally, tuneScreen, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
+import { PREMISES } from './premises.js';
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
@@ -19,7 +20,10 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
       choice.add(new Option(season.short ?? season.title, season.id));
     }
     choice.value = SCENES.has(active?.id) ? active.id : '';
-    choice.onchange = () => showScene(byId('scene'), seasons.find(s => s.id === choice.value));
+    choice.onchange = () => {
+      const season = seasons.find(s => s.id === choice.value);
+      showSeason(season ?? active);
+    };
     byId('scene-control').hidden = false;
   }
   const switches = document.querySelectorAll('.rank-switch button');
@@ -31,10 +35,18 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   };
   const era = active?.era ?? 'Reiwa';
   document.documentElement.dataset.era = era;
-  byId('season-meta').textContent = active ? active.year + ' / ' + era : era;
-  byId('active').textContent = active?.short ?? active?.title ?? 'Watch-through complete';
-  byId('active').title = active?.title ?? '';
-  showScene(byId('scene'), active);
+  // the roll-call's name, premise, drawing and colours; the sample page can put any season on it
+  const showSeason = season => {
+    byId('season-meta').textContent = season ? season.year + ' / ' + season.era : era;
+    byId('active').textContent = season?.short ?? season?.title ?? 'Watch-through complete';
+    byId('active').title = season?.title ?? '';
+    byId('premise').textContent = PREMISES[season?.id] ?? '';
+    byId('premise').hidden = !season;
+    tuneScreen(season);
+    showScene(byId('scene'), season);
+  };
+  showSeason(active);
+  showTally(seasons, dataFile === 'data/sample.json');
   if (active) {
     showProgress('episodes', active);
     showProgress('assembly', active);
@@ -95,7 +107,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const playInstallations = createInstaller({rack, pending, completed, installed, state, accent, doneLabel: labels.done,
     number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected: () => selected,
     // the rooms hold still behind a key's animation, and take the key down to the vault once it has ended
-    quiet: on => { quiet = on; base?.quiet(on); }, sendOff: () => base?.sendOff, openWings});
+    quiet: on => { quiet = on; base?.quiet(on); }, sendOff: () => base?.sendOff, openWings, hideDetails: () => hideDetails()});
 
   function select(season) {
     for (const button of rack.children) button.setAttribute('aria-pressed', String(button.value === season.id));
@@ -115,16 +127,51 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     const button = rackSlot(s, {installed: isDone(s), installing: pending.includes(s)});
     button.addEventListener('click', () => {
       select(s);
-      byId('panel').hidden = false;
-      byId('close').focus({preventScroll: true});
-      if (matchMedia('(max-width: 740px)').matches) byId('stage').scrollIntoView({block: 'start'});
+      openDetails();
     });
     rack.append(button);
   });
+  // Season details: beside the robot on wide screens, a sheet from the bottom of the window on phones (in the browser's
+  // top layer, so no floor can cover it). The sheet also closes with a tap outside, Back's Escape or a pull downwards.
+  const panel = byId('panel'), isSheet = () => panel.hasAttribute('popover');
+  function openDetails() {
+    hideDetails();
+    panel.hidden = false;
+    if (matchMedia('(max-width: 740px)').matches && panel.showPopover) {
+      panel.popover = 'auto';
+      panel.showPopover();
+      panel.scrollTop = 0;
+    }
+    byId('close').focus({preventScroll: true});
+  }
+  function hideDetails() {
+    if (isSheet()) {
+      if (panel.matches(':popover-open')) panel.hidePopover();
+      panel.removeAttribute('popover');
+    }
+    panel.style.translate = '';
+    panel.hidden = true;
+  }
   function closeDetails() {
-    byId('panel').hidden = true;
+    hideDetails();
     slotOf(selected).focus({preventScroll: true});
   }
+  panel.addEventListener('toggle', event => { if (event.newState === 'closed' && isSheet() && !panel.matches(':popover-open')) hideDetails(); });
+  let pull = null;
+  panel.addEventListener('touchstart', event => { pull = isSheet() && panel.scrollTop <= 0 ? event.touches[0].clientY : null; }, {passive: true});
+  panel.addEventListener('touchmove', event => {
+    if (pull === null) return;
+    const by = event.touches[0].clientY - pull;
+    if (by <= 0 && !panel.style.translate) { pull = null; return; }
+    if (event.cancelable) event.preventDefault();
+    panel.style.translate = '0 ' + Math.max(0, by) + 'px';
+  }, {passive: false});
+  panel.addEventListener('touchend', event => {
+    if (pull === null) return;
+    const by = event.changedTouches[0].clientY - pull;
+    pull = null;
+    if (by > 90) closeDetails(); else panel.style.translate = '';
+  });
   byId('close').onclick = closeDetails;
   byId('panel').onkeydown = event => { if (event.key === 'Escape') closeDetails(); };
   let resizing;

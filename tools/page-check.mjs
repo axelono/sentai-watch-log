@@ -188,6 +188,41 @@ test('install preview plays through, with one named key image during the turn', 
   await close();
 });
 
+describe('base', () => {
+  test('base: a room opens behind every floor, and a wing opening ends with the wing on the page', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample&remodel=20');
+    await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+    assert.equal(await page.locator('.floor > canvas.room').count(), await page.locator('.floor').count());
+    await page.locator('canvas.remodel').waitFor({ state: 'attached', timeout: 20_000 });
+    const session = await page.context().newCDPSession(page);
+    await session.send('Animation.setPlaybackRate', { playbackRate: 6 });
+    await page.locator('canvas.remodel').waitFor({ state: 'detached', timeout: 60_000 });
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: on a phone the season details are a sheet that closes from outside, with nothing left behind', async () => {
+    const { page, problems, close } = await open('?sample');
+    await page.locator('#keys button').nth(12).evaluate(b => b.click());
+    const panel = page.locator('#panel');
+    assert.equal(await panel.evaluate(p => p.matches(':popover-open')), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'close');
+    assert.ok(await panel.evaluate(p => Math.abs(p.getBoundingClientRect().bottom - innerHeight) < 400));
+    await page.mouse.click(200, 30);
+    await page.waitForFunction(() => document.getElementById('panel').hidden, null, { timeout: 5_000 });
+    assert.equal(await panel.evaluate(p => p.hasAttribute('popover')), false);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: every season has a premise line', async () => {
+    const { PREMISES } = await import('../js/premises.js');
+    const { seasons } = JSON.parse(await readFile(join(ROOT, 'data/sentai.json'), 'utf8'));
+    assert.deepEqual(seasons.filter(s => !PREMISES[s.id]).map(s => s.id), []);
+  });
+});
+
 // The log button logs directly (js/log-button.js, js/log-dispatch.js). GitHub is never reached: the dispatch
 // endpoint is answered here, and the token is a made-up string shaped like one.
 describe('log button', () => {

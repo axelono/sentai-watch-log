@@ -107,7 +107,7 @@ export function createInstaller(hq) {
   return async function playInstallations(list = pending, {preview = false} = {}) {
     if (!list.length || rack.inert) return;
     rack.inert = byId('log-next').inert = true;
-    byId('panel').hidden = true;
+    hq.hideDetails();
     const wasLaunched = state.launched;
     let hold = null;
     hq.quiet?.(true);

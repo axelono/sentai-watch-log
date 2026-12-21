@@ -143,6 +143,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     await clock.finished;
   } catch { /* cancelled: tidy up below */ } finally {
     cancelAnimationFrame(raf);
+    hold.to(y1);
     setDoor(null);
     if (launch) rack.scrollLeft = rackEnd;
     canvas.remove(); clock.cancel(); key.style.visibility = '';

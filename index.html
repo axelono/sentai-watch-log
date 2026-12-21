@@ -39,6 +39,7 @@
   <link rel="modulepreload" href="js/motion.js">
   <link rel="modulepreload" href="js/hq.js">
   <link rel="modulepreload" href="js/view.js">
+  <link rel="modulepreload" href="js/premises.js">
   <link rel="modulepreload" href="js/log-button.js">
   <link rel="modulepreload" href="js/log-dispatch.js">
   <link rel="modulepreload" href="js/animations.js">
@@ -50,7 +51,7 @@
     <div class="header-lines" aria-hidden="true"></div>
     <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="header-side">
-      <span>Watch log</span>
+      <span id="tally">Watch log</span>
       <button id="motion-toggle" class="console-btn" type="button" hidden>Pause motion</button>
     </div>
   </header>
@@ -68,6 +69,7 @@
             <div class="roll-heading"><div><p id="season-meta"></p><h3 id="active"></h3></div>
               <div id="scene" class="scene" aria-hidden="true" hidden></div>
             </div>
+            <p id="premise" hidden></p>
             <div id="episodes"></div>
             <button id="log-next" class="log-button" type="button" hidden></button>
             <p id="specials"></p>
@@ -86,6 +88,7 @@
             </div>
           </div>
           <aside id="panel" hidden aria-labelledby="detail-heading">
+            <i class="sheet-grip" aria-hidden="true"></i>
             <div class="panel-head"><h2 id="detail-heading">Season details</h2><button id="close" class="console-btn" type="button">Close</button></div>
             <div id="details"></div>
           </aside>

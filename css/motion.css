@@ -9,7 +9,7 @@
   .screen { animation:power-on .9s ease-out backwards }
   .rank-board:nth-child(2) { animation-delay:.15s }
   .screen::after { content:""; position:absolute; inset:-30% 0 auto; height:30%; pointer-events:none;
-    background:linear-gradient(transparent,#a8ffc614 45%,#a8ffc624 50%,transparent); animation:scan-sweep 8s linear infinite }
+    background:linear-gradient(transparent,#ffffff10 45%,#ffffff1a 50%,transparent); animation:scan-sweep 8s linear infinite }
   .rack button[data-status="watching"] .rack-key { animation:slot-call 2.6s ease-in-out infinite }
   #lamp.lit { animation:lamp-breathe 3.2s ease-in-out infinite }
   #panel:not([hidden]) { animation:panel-in .25s ease-out }

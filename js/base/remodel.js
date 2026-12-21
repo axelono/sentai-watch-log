@@ -41,13 +41,16 @@ export async function play({ wing, state, before, hold }) {
     c.clearRect(0, 0, W, H);
     const inside = t > BEAT.shut && t < BEAT.shut2 + 0.9;
     if (inside) try { scene(t); } catch (error) { if (!told) { told = true; console.error(error); } }
-    if (t > BEAT.shut2 + 0.95 && !swap.done) { swap.done = true; hold?.to(0); if (!hold) scrollTo({ top: 0, behavior: 'instant' }); before?.(); }
+    if (t > BEAT.shut2 + 0.95) toRoof();
     const shut = t < BEAT.open ? up(t, 0, BEAT.shut) * (1 - up(t, BEAT.open, BEAT.clear)) : t < BEAT.shut2 ? 1 - up(t, BEAT.open, BEAT.clear) : up(t, BEAT.shut2, BEAT.shut2 + 0.8) * (1 - up(t, BEAT.open2, BEAT.end));
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (shut > 0) doors(c, shut);
     if (clock.playState === 'finished' || clock.playState === 'idle' || !canvas.isConnected) return;
     raf = requestAnimationFrame(frame);
   }
+
+  // behind the closed doors: up to the roof, with the new wing in place
+  function toRoof() { if (swap.done) return; swap.done = true; if (hold) hold.to(0); else scrollTo({ top: 0, behavior: 'instant' }); before?.(); }
 
   function scene(t) {
     const work = at(t, BEAT.build, BEAT.built), k = Math.min(n - 1, Math.floor(work * n)), v = work * n - k, fall = 1 - up(v, 0, 0.72), top = base + tall * (work < 1 ? (k + up(v, 0.3, 1)) / n : 1);
@@ -180,7 +183,7 @@ export async function play({ wing, state, before, hold }) {
   canvas.addEventListener('wheel', still, { passive: false }); canvas.addEventListener('touchmove', still, { passive: false });
   try { frame(); await clock.finished; } catch { /* cancelled */ } finally {
     cancelAnimationFrame(raf);
-    if (!swap.done) before?.();
+    toRoof();
     canvas.remove(); clock.cancel(); wake();
   }
 }

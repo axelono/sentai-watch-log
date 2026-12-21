@@ -5,6 +5,36 @@ import { countUp } from './animations.js';
 
 export const labels = { planned: 'Unwatched', next: 'Unwatched', watching: 'In progress', done: 'Complete' };
 
+// The header's running total. Sample data says so, because it looks just like the real thing.
+export function showTally(seasons, sample) {
+  const done = seasons.filter(s => s.status === 'done').length, episodes = seasons.reduce((sum, s) => sum + (s.watched || 0), 0);
+  const tally = byId('tally');
+  tally.replaceChildren(...(sample ? [element('b', 'Sample'), ' '] : []), element('strong', done), ' / ' + seasons.length + ' seasons · ', element('strong', episodes), episodes === 1 ? ' episode' : ' episodes');
+}
+
+// The roll-call's tube takes its colours from the season on it: its key's enamel for the glass, its accent for the glow.
+// The drawing is a plain green one, so it goes through a small colour map (the #tube filter) made of the same colours.
+export function tuneScreen(season) {
+  const screen = document.querySelector('.console .screen'), design = SentaiKeys.designs[season?.id];
+  if (!design) { screen.removeAttribute('style'); byId('tube')?.closest('svg').remove(); return; }
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const linear = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, bright = c => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2]);
+  const css = c => 'rgb(' + c.map(v => Math.round(v * 255)).join(' ') + ')', white = [1, 1, 1], black = [0.015, 0.02, 0.035];
+  const base = rgb(design.base), accent = rgb(design.accent);
+  // bright enough to read, dark enough to be read on, whatever the season's paint is
+  let glow = accent; while (bright(glow) < 0.5) glow = mix(glow, white, 0.08);
+  let glass = base; while (bright(glass) > 0.05) glass = mix(glass, black, 0.08);
+  const deep = mix(glass, black, 0.62), dim = mix(glow, base, 0.16), hot = mix(glow, white, 0.55);
+  let soft = dim; while (bright(soft) < 0.36) soft = mix(soft, white, 0.08);
+  for (const [name, value] of Object.entries({ phosphor: glow, 'phosphor-dim': soft, 'phosphor-bright': hot, 'glass-1': glass, 'glass-2': mix(glass, black, 0.34), 'glass-3': deep, notch: mix(glow, glass, 0.72) })) screen.style.setProperty('--' + name, css(value));
+  screen.style.setProperty('--tube', 'url(#tube)');
+  const steps = [deep, mix(base, black, 0.35), mix(base, glow, 0.45), glow, hot];
+  let holder = byId('tube')?.closest('svg');
+  if (!holder) { document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tube" color-interpolation-filters="sRGB"></filter></svg>'); holder = byId('tube').closest('svg'); }
+  byId('tube').innerHTML = '<feColorMatrix values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/><feComponentTransfer>'
+    + ['R', 'G', 'B'].map((k, i) => `<feFunc${k} type="table" tableValues="${steps.map(c => c[i].toFixed(3)).join(' ')}"/>`).join('') + '</feComponentTransfer>';
+}
+
 export function episodeText(season) {
   return season.episodes == null ? season.watched + ' episodes watched' :
     season.watched + ' / ' + season.episodes + ' episodes watched';
