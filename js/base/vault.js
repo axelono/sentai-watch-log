@@ -1,5 +1,5 @@
 // The key vault: a strongroom behind a wall of glass cases. The cases themselves are the page's rack (css/rack.css);
-// this draws the room, the guards, and the great round door that swings open as the floor scrolls in.
+// this draws the room, the guards, and the great round door that swings open when it is pressed.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, onFrame, floorOf, byId } from './engine.js';
 import { models, crew, stand, walker, panel, hazard, pipe, lampStrip, shaft, once, flatFont, rivet, blot } from './props.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
@@ -66,51 +66,57 @@ function strongroom(g, era, half, top, st) {
 }
 
 // ---------- the vault door ----------
-// An armoured wall stands across the whole floor, in front of the cases, with the round door in the middle of it. As the
-// floor comes into view the handle spins, the six bars draw out of the wall, the door swings towards you on its hinge
-// (rim, bolts and brass works and all), and then the wall goes past on both sides as you walk through. By the time the
-// cases are at reading height nothing covers them. How far it has got follows the scroll, but a door this heavy takes at
-// least a second and a half, so a quick flick still shows it opening. Off entirely for reduced motion.
-const PHASE = { free: 0.26, swing: 0.2, wide: 0.7, in: 0.6 }; // of the way: bars out by, swing from and to, walking in from
+// An armoured wall stands across the whole floor, in front of the cases, with the round door in the middle of it. The wall
+// is one button (Axel, 2026-12-21: "i want to appreciate the animation so have it so when i tap or click on the door it
+// opens"): press it and the handle spins, the six bars draw out of the wall, the door swings towards you on its hinge (rim,
+// bolts and brass works and all), and then the wall goes past on both sides as you walk through. It stays open until
+// "Close door" swings it shut again. With Pause motion it opens at once; with reduced motion there is no door at all.
+const PHASE = { free: 0.26, swing: 0.2, wide: 0.72, in: 0.64 }; // of the way: bars out by, swing from and to, walking in from
+const TIME = { open: 5200, close: 3400 };
 const part = (u, a, b) => ease(clamp((u - a) / (b - a), 0, 1));
 let forced = null, turnDoor = () => {}; // the send-off drives it by itself
 export const setDoor = v => { if (v !== forced) { forced = v; turnDoor(); } };
 export function hangDoor(section, state, reduced) {
-  const box = document.createElement('canvas'), c = box.getContext('2d'), rail = section.querySelector('.rack-rail');
-  box.className = 'vault-door'; box.setAttribute('aria-hidden', 'true'); section.append(box);
-  let art = null, G = null, u = 0, drawn = -1, raf = 0, last = 0;
-  const wanted = () => {
-    if (forced !== null) return forced;
-    const b = rail.getBoundingClientRect(), mid = b.top + b.height / 2, vh = innerHeight, room = document.documentElement.scrollHeight - vh - scrollY;
-    // open once the cases are a little under the middle of the window, or as near to it as the page can scroll
-    const end = Math.min(vh * 0.8, Math.max(vh * 0.56, mid - room + 20));
-    return clamp((vh * 1.02 - mid) / (vh * 1.02 - end), 0, 1);
-  };
+  const make = (cls, ...inside) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.append(...inside); section.append(b); return b; };
+  const box = document.createElement('canvas'), c = box.getContext('2d'), rail = section.querySelector('.rack-rail'), sign = document.createElement('span');
+  box.setAttribute('aria-hidden', 'true'); sign.textContent = 'Open the vault';
+  const door = make('vault-door', box, sign), shut = make('vault-shut console-btn', 'Close door');
+  let art = null, G = null, u = 0, drawn = -1, raf = 0, move = null, moveFocus = false;
+  function go(to) {
+    if (move || forced !== null) return;
+    if (!to && document.activeElement === shut) { door.hidden = false; door.focus({ preventScroll: true }); }
+    if (document.documentElement.dataset.motion === 'paused') { u = to; moveFocus = true; turnDoor(); return; }
+    // all of it on screen first
+    const r = section.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) section.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    move = { from: u, to, clock: door.animate([{}, {}], { duration: to ? TIME.open : TIME.close, fill: 'both' }) };
+    turnDoor();
+  }
+  door.addEventListener('click', () => go(1)); shut.addEventListener('click', () => go(0));
   function fit() {
     const f = floorOf('vault'), e = f.e, left = e.cx - e.open, w = Math.round(2 * e.open), h = Math.round(e.fy), k = Math.min(window.devicePixelRatio || 1, 1.75);
     if (G && G.w === w && G.h === h && G.k === k && G.era === state.era) return;
-    const sign = e.full ? 66 : 58, cx = e.cx - left, R = Math.min((h - sign) / 2 / 1.16, w * 0.36), cy = sign + (h - sign) / 2;
+    const top = e.full ? 66 : 58, cx = e.cx - left, R = Math.min((h - top) / 2 / 1.16, w * 0.325), cy = top + (h - top) / 2;
     G = { w, h, k, cx, cy, R, era: state.era, full: e.full, reach: Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) / R };
-    box.width = Math.round(w * k); box.height = Math.round(h * k); box.style.cssText = `left:${left}px;width:${w}px;height:${h}px`;
+    box.width = Math.round(w * k); box.height = Math.round(h * k); door.style.cssText = `left:${left}px;width:${w}px;height:${h}px`; sign.style.left = cx + 'px';
     art = doorArt(G); drawn = -1;
   }
-  function tick(now) {
+  function tick() {
     raf = 0;
     const f = floorOf('vault'); if (!f || !(f.H > 0)) return;
-    if (reduced()) { box.hidden = true; return; }
-    const y = f.top - scrollY, away = y > innerHeight + 40 || y + f.H < -40, want = wanted(), dt = Math.min(0.05, (now - last) / 1000 || 0.016);
-    last = now;
-    if (away || forced !== null || document.documentElement.dataset.motion === 'paused') u = want;
-    else { const d = want - u, most = dt / 1.5; u += clamp(d * Math.min(1, dt * 9), -most, most); if (Math.abs(want - u) < 0.002) u = want; }
-    if (away) return;
+    if (reduced()) { door.hidden = shut.hidden = true; rail.inert = false; return; }
+    if (forced !== null) { move?.clock.cancel(); move = null; u = forced; }
+    else if (move) { const t = move.clock.effect.getComputedTiming().progress ?? 1; u = lerp(move.from, move.to, t); if (t >= 1) { u = move.to; move.clock.cancel(); move = null; moveFocus = true; } else raf = requestAnimationFrame(tick); }
+    const held = moveFocus && (document.activeElement === door || document.activeElement === shut); moveFocus = false;
+    door.hidden = u >= 1 && !move; rail.inert = u < 1; door.classList.toggle('moving', u > 0 || forced !== null); shut.hidden = u < 1 || forced !== null || !!move;
+    if (held) (u < 1 ? door : rail.querySelector('#keys [data-status="watching"]') || rail.querySelector('#keys button'))?.focus({ preventScroll: true }); // the keyboard goes in with you
+    const y = f.top - scrollY; if (y > innerHeight + 40 || y + f.H < -40) return;
     fit();
-    box.hidden = u >= 1;
-    if (!box.hidden && u !== drawn) { drawn = u; paintDoor(c, art, G, u); }
-    if (u !== want) raf = requestAnimationFrame(tick);
+    if (!door.hidden && u !== drawn) { drawn = u; paintDoor(c, art, G, u); }
   }
-  turnDoor = () => { if (forced !== null) { cancelAnimationFrame(raf); tick(performance.now()); } else if (!raf) raf = requestAnimationFrame(t => { last = last && t - last < 100 ? last : t - 16; tick(t); }); };
+  turnDoor = () => { if (forced !== null) { cancelAnimationFrame(raf); tick(); } else if (!raf) raf = requestAnimationFrame(tick); };
   onFrame(turnDoor);
   addEventListener('scroll', turnDoor, { passive: true });
+  turnDoor();
 }
 
 const picture = (w, h, k, f) => { const p = document.createElement('canvas'); p.width = Math.max(1, Math.ceil(w * k)); p.height = Math.max(1, Math.ceil(h * k)); const g = p.getContext('2d'); g.scale(k, k); g.lineCap = g.lineJoin = 'round'; f(g); return p; };
@@ -190,33 +196,49 @@ function paintDoor(c, art, G, u) {
     const q = art.front.width / S; for (let i = 0; i < 6; i++) { g.setTransform(q, 0, 0, q, art.front.width / 2, art.front.height / 2); g.rotate(i * tau / 6 + tau / 12); g.drawImage(art.bar, -R * 0.12, -R * lerp(1.2, 0.965, free), R * 0.24, R * 0.86); }
     g.setTransform(q, 0, 0, q, art.front.width / 2, art.front.height / 2); g.beginPath(); g.arc(0, 0, R * 0.42, 0, tau); g.fillStyle = fade(g, -R * 0.3, -R * 0.3, R * 0.3, R * 0.3, '#9aa5af', '#4c5660', '#2c343c'); g.fill(); ring(g, R * 0.42, R * 0.03, GOLD[1]); g.rotate(free * 5.6); g.drawImage(art.handle, -S / 2, -S / 2, S, S);
   }
-  // a point of the door (x from its middle, y down, d behind its face) after it has turned by a about the hinge
-  const D = 1500, hx = -R * 1.2, cos = Math.cos(a), sin = Math.sin(a), at = (x, y, d) => { const X = hx + (x - hx) * cos + d * sin, Z = -(x - hx) * sin + d * cos, s = D / (D + Z); return [X * s, y * s, s]; };
-  const plug = [[0, 1], [0.13, 1], [0.13, 0.93], [0.34, 0.9]].map(([d, r]) => [d * R, r * R]), outside = D * cos + sin * hx > 0;
+  // a point of the door (x from its middle, y down, d behind its face) after it has turned by a about the hinge. The pins
+  // stand a little in front of the face, so the door clears them all the way round.
+  const D = 9 * R, off = 0.1 * R, hx = -R * 1.2, cos = Math.cos(a), sin = Math.sin(a);
+  const at = (x, y, d) => { const X = hx + (x - hx) * cos + (d + off) * sin, Z = -(x - hx) * sin + (d + off) * cos - off, s = D / (D + Z); return [X * s, y * s, s, Z]; };
+  const plug = [[0, 1], [0.13, 1], [0.13, 0.93], [0.34, 0.9]].map(([d, r]) => [d * R, r * R]), outside = sin * (hx + off * sin) + cos * (D + off * cos - off) > 0;
+  const deepIn = 0.13 * R; // the wall's own plane: whatever is still behind it shows only through the hole
+  const strips = (pic, d, from, to) => { // a face laid on in upright strips, each at its own distance
+    const n = Math.max(3, Math.ceil((to - from) / R * 14), Math.ceil(Math.abs(at(to, 0, d)[0] - at(from, 0, d)[0]) / 1.4)), q = pic.width / S;
+    for (let i = 0; i < n; i++) { const x0 = lerp(from, to, i / n), x1 = lerp(from, to, (i + 1) / n), A = at(x0, 0, d), B = at(x1, 0, d), s = (A[2] + B[2]) / 2, l = Math.min(A[0], B[0]), wide = Math.abs(B[0] - A[0]) + 0.6; c.drawImage(pic, (x0 + S / 2) * q, 0, (x1 - x0) * q, pic.height, l, -S / 2 * s, wide, S * s); }
+  };
   // light falls out of the room as the door leaves the hole
   if (open > 0 && open < 1) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, R * 1.3, G.era.lamp, 0.42 * Math.sin(open * Math.PI)); c.restore(); }
-  if (!open) { c.drawImage(art.front, -S / 2, -S / 2, S, S); }
+  // from the back to the front: the straps where they reach the hinge, the pins they turn on, then the door itself
+  if (outside) strips(art.front, 0, -R * 1.2, -R * 0.99);
+  const steel = G.era.steel;
+  for (const y of [-0.42, 0.42]) { c.fillStyle = fade(c, hx - R * 0.07, 0, hx + R * 0.07, 0, light(steel, 0.7), steel, deep(steel, 0.6)); c.beginPath(); c.roundRect(hx - R * 0.07, y * R - R * 0.2, R * 0.14, R * 0.4, R * 0.04); c.fill(); c.strokeStyle = '#0d1014'; c.lineWidth = 1.6; c.stroke(); for (const d of [-0.2, 0.15]) { c.fillStyle = fade(c, hx - R * 0.08, 0, hx + R * 0.08, 0, ...GOLD); c.fillRect(hx - R * 0.085, (y + d) * R, R * 0.17, R * 0.05); } }
+  if (!open) strips(art.front, 0, -R, R * 1.02);
   else {
-    const reach2 = at(R, 0, 0); c.save(); c.globalAlpha = out * 0.4; c.fillStyle = '#000'; c.beginPath(); c.ellipse((at(-R, 0, 0)[0] + reach2[0]) / 2, R * 1.12, Math.abs(reach2[0] - at(-R, 0, 0)[0]) / 2 + R * 0.12, R * 0.07, 0, 0, tau); c.fill(); c.restore();
-    const disk = (pic, d, size) => { // laid on in upright strips, each at its own distance
-      const n = Math.max(24, Math.ceil(Math.abs(at(size, 0, d)[0] - at(-size, 0, d)[0]) / 1.4)), W = pic.width, q = W / S;
-      for (let i = 0; i < n; i++) { const x0 = lerp(-size, size, i / n), x1 = lerp(-size, size, (i + 1) / n), A = at(x0, 0, d), B = at(x1, 0, d), s = (A[2] + B[2]) / 2, l = Math.min(A[0], B[0]), wide = Math.abs(B[0] - A[0]) + 0.6; c.drawImage(pic, (x0 + S / 2) * q, 0, (x1 - x0) * q, pic.height, l, -S / 2 * s, wide, S * s); }
-    };
-    const rim = i => { // the round edge between two steps of the plug
-      const [d0, r0] = plug[i], [d1, r1] = plug[i + 1], n = 64;
-      for (let j = 0; j < n; j++) {
-        const t0 = j * tau / n, t1 = (j + 1) * tau / n, P = [[t0, d0, r0], [t1, d0, r0], [t1, d1, r1], [t0, d1, r1]].map(([t, d, r]) => at(Math.cos(t) * r, Math.sin(t) * r, d));
-        const area = P.reduce((sum, p, m) => { const v = P[(m + 1) % 4]; return sum + p[0] * v[1] - v[0] * p[1]; }, 0); if (area >= 0) continue;
-        const m = (t0 + t1) / 2, up = 0.5 - 0.5 * Math.sin(m), shine = Math.pow(Math.max(0, Math.cos(m * 2 + 1.1)), 6), col = window.SentaiKeyTurnKit.mix('#39424b', '#e9eef2', clamp(0.12 + up * 0.62 + shine * 0.3, 0, 1));
-        poly(c, P.map(p => [p[0], p[1]]), i === 0 && j % 4 === 0 ? deep(col, 0.25) : col, col, 0.7);
+    const l = at(-R, 0, 0)[0], r = at(R, 0, 0)[0]; c.save(); c.globalAlpha = out * 0.4 * Math.min(1, open * 6); c.fillStyle = '#000'; c.beginPath(); c.ellipse((l + r) / 2, R * 1.12, Math.abs(r - l) / 2 + R * 0.12, R * 0.07, 0, 0, tau); c.fill(); c.restore();
+    // one patch of the round edge; false if it faces away
+    const patch = (P, col, edge, w = 0.7) => { const v = P.map(p => at(...p)); if (v.reduce((sum, p, m) => { const n = v[(m + 1) % v.length]; return sum + p[0] * n[1] - n[0] * p[1]; }, 0) >= 0) return; poly(c, v.map(p => [p[0], p[1]]), col, edge ?? col, w); };
+    const on = (t, d, r) => [Math.cos(t) * r, Math.sin(t) * r, d], behind = (t, d, r) => at(...on(t, d, r))[3] > deepIn;
+    const rim = (i, hidden) => { // the round edge between two steps of the plug: first what is still in the hole, then the rest
+      const n = 96, m = i === 2 ? 4 : i === 0 ? 2 : 1, [da, ra] = plug[i], [db, rb] = plug[i + 1];
+      for (let q = 0; q < m; q++) for (let j = 0; j < n; j++) {
+        const t0 = j * tau / n, t1 = (j + 1) * tau / n, t = (t0 + t1) / 2, d0 = lerp(da, db, q / m), d1 = lerp(da, db, (q + 1) / m), r0 = lerp(ra, rb, q / m), r1 = lerp(ra, rb, (q + 1) / m);
+        if (behind(t, (d0 + d1) / 2, (r0 + r1) / 2) !== hidden) continue;
+        const up = 0.5 - 0.5 * Math.sin(t), shine = Math.pow(Math.max(0, Math.cos(t * 2 + 1.1)), 6);
+        patch([on(t0, d0, r0), on(t1, d0, r0), on(t1, d1, r1), on(t0, d1, r1)], window.SentaiKeyTurnKit.mix('#39424b', '#e9eef2', clamp(0.1 + up * 0.6 + shine * 0.3 - (i === 1 ? 0.12 : 0), 0, 1)));
       }
-      if (i === 2) for (let j = 0; j < 12; j++) { const t = j * tau / 12 + tau / 24, r = R * 0.915, p = at(Math.cos(t) * r, Math.sin(t) * r, R * 0.23), v = at(Math.cos(t) * r * 1.07, Math.sin(t) * r * 1.07, R * 0.23); if (Math.cos(t) * cos * D + (outside ? 0 : 0.2) * R < 0 && Math.abs(Math.sin(t)) < 0.8) continue; line(c, [[p[0], p[1]], [v[0], v[1]]], '#1a1f25', R * 0.085); line(c, [[p[0], p[1]], [v[0], v[1]]], '#dfe6ec', R * 0.06); disc(c, v[0], v[1], R * 0.032, '#ffffff'); }
+      if (i === 0) for (let j = 0; j < 32; j++) { const t = j * tau / 32, d = plug[1][0]; if (behind(t, d / 2, R) === hidden) patch([on(t - 0.018, d * 0.22, R), on(t + 0.018, d * 0.22, R), on(t + 0.018, d * 0.78, R), on(t - 0.018, d * 0.78, R)], '#232930'); }
+      if (i === 2) for (let j = 0; j < 12; j++) { // the ends of the inner bolts, flush in the plug
+        const t = j * tau / 12 + tau / 24, d = R * 0.235, r = R * 0.917; if (behind(t, d, r) !== hidden) continue;
+        // no more than a sliver of it turned this way: leave it to fade in
+        const e0 = at(...on(t, d - R * 0.05, r)), e1 = at(...on(t, d + R * 0.05, r)), seen = clamp(Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) / (R * 0.1) * 2.6 - 0.9, 0, 1); if (seen <= 0) continue;
+        c.globalAlpha = out * seen;
+        for (const [k, col, edge] of [[0.062, '#14181d'], [0.048, '#dfe6ec', '#5c6670'], [0.022, '#8e99a4']]) patch(Array.from({ length: 14 }, (_, q) => { const b = q * tau / 14; return on(t + Math.cos(b) * k * R / r, d + Math.sin(b) * k * R, r); }), col, edge);
+        c.globalAlpha = out;
+      }
     };
-    if (outside) { rim(2); rim(1); rim(0); disk(art.front, 0, S / 2 * 0.98); }
-    else { rim(0); rim(1); rim(2); disk(art.inner, R * 0.34, R * 0.905); }
-    // the hinge pins, always in front
-    for (const y of [-0.42, 0.42]) { c.fillStyle = fade(c, hx - R * 0.07, 0, hx + R * 0.07, 0, light(G.era.steel, 0.7), era2(G), deep(G.era.steel, 0.6)); c.beginPath(); c.roundRect(hx - R * 0.07, y * R - R * 0.2, R * 0.14, R * 0.4, R * 0.04); c.fill(); c.strokeStyle = '#0d1014'; c.lineWidth = 1.6; c.stroke(); for (const d of [-0.2, 0.15]) { c.fillStyle = fade(c, hx - R * 0.08, 0, hx + R * 0.08, 0, ...GOLD); c.fillRect(hx - R * 0.085, (y + d) * R, R * 0.17, R * 0.05); } }
+    c.save(); c.beginPath(); c.arc(0, 0, R * 0.985, 0, tau); c.clip(); for (const i of outside ? [2, 1, 0] : [0, 1, 2]) rim(i, true); c.restore();
+    for (const i of outside ? [2, 1, 0] : [0, 1, 2]) rim(i, false);
+    if (outside) strips(art.front, 0, -R, R * 1.02); else strips(art.inner, R * 0.34, -R * 0.905, R * 0.905);
   }
   c.globalAlpha = 1;
 }
-const era2 = G => G.era.steel;

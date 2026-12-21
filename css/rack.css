@@ -56,9 +56,22 @@
 .rack button[data-case="open"]::after { inset:0 0 90%; background:linear-gradient(#ffffff55,#ffffff22); border-bottom:3px solid #e6eef4 }
 .rack button[data-case="open"][data-status]::before { background:#fff8e0; box-shadow:0 0 9px 3px #ffe6a0 }
 
-/* the armoured wall and its round door, in front of the cases until the floor is in view (js/base/vault.js) */
-.vault-door { position:absolute; top:0; margin:0; max-width:none !important; pointer-events:none; z-index:4 }
-.vault-door[hidden] { display:none }
+/* the armoured wall and its round door: one button in front of the cases until it is pressed (js/base/vault.js) */
+.vault-door { position:absolute; top:0; margin:0; padding:0; border:0; border-radius:0; background:none; max-width:none !important; min-height:0; z-index:4; cursor:pointer; -webkit-tap-highlight-color:transparent }
+.vault-door[hidden], .vault-shut[hidden] { display:none }
+.vault-door canvas { display:block; width:100%; height:100%; max-width:none }
+.vault-door:focus-visible { outline:3px solid #ffe89c; outline-offset:-6px }
+.vault-door > span { position:absolute; bottom:22px; translate:-50% 0; padding:9px 18px; white-space:nowrap; border:1px solid #0c0f13; outline:2px solid var(--stripe); border-radius:4px; background:linear-gradient(#2c333c,#14181e); color:#ffe89c;
+  font:800 18px/1.1 var(--font-plate); letter-spacing:.05em; text-transform:uppercase; box-shadow:0 4px 12px #000b,0 0 22px #ffce5a55; transition:opacity .35s,scale .15s; animation:vault-sign 3.6s ease-in-out infinite alternate }
+.vault-door:hover > span { background:linear-gradient(#3b444f,#1d232a) }
+.vault-door:active > span { scale:.96 }
+.vault-door.moving { cursor:default }
+.vault-door.moving > span { opacity:0 }
+@keyframes vault-sign { from { box-shadow:0 4px 12px #000b,0 0 6px #ffce5a22 } to { box-shadow:0 4px 12px #000b,0 0 26px #ffce5a88 } }
+[data-motion="paused"] .vault-door > span { animation:none }
+.vault-shut { position:absolute; top:20px; right:max(12px,calc(50% - 500px)); z-index:5; min-height:38px; padding:6px 14px; font-size:14px }
+[data-floor="vault"]:has(#keys[inert]) :is(.vault-door,.vault-shut) { pointer-events:none }
+[data-floor="vault"]:has(#keys[inert]) :is(.vault-door > span,.vault-shut) { visibility:hidden }
 [data-floor="vault"] > .nameplate { z-index:5 }
 @media(max-width:740px){
   [data-floor="vault"] { --head:104px; --foot:70px }

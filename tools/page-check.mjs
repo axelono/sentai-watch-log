@@ -215,13 +215,22 @@ describe('base', () => {
     await close();
   });
 
-  test('base: the vault door is shut over the keys from above, and gone once the vault is on screen', { timeout: 90_000 }, async () => {
+  test('base: the vault door opens when pressed and stays open until Close door', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample');
     await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
-    const door = page.locator('.vault-door');
-    assert.equal(await door.isHidden(), false);
-    await page.evaluate(() => { document.documentElement.dataset.motion = 'paused'; document.querySelector('[data-floor=vault]').scrollIntoView({ block: 'center' }); });
-    await page.waitForFunction(() => document.querySelector('.vault-door').hidden, null, { timeout: 30_000 });
+    const door = page.getByRole('button', { name: 'Open the vault' }), shut = page.getByRole('button', { name: 'Close door' });
+    const inert = () => page.evaluate(() => document.querySelector('.rack-rail').inert);
+    await door.evaluate(b => b.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(1000);
+    assert.equal(await door.isVisible(), true, 'scrolling alone leaves it shut');
+    assert.equal(await inert(), true);
+    await door.evaluate(b => { b.focus(); b.click(); });
+    await shut.waitFor({ state: 'visible', timeout: 30_000 });
+    assert.equal(await door.isVisible(), false);
+    assert.equal(await inert(), false);
+    assert.equal(await page.evaluate(() => !!document.activeElement.closest('#keys')), true, 'the keyboard goes in too');
+    await shut.evaluate(b => { b.focus(); b.click(); });
+    await page.waitForFunction(() => document.activeElement?.matches('.vault-door:not(.moving)'), null, { timeout: 30_000 });
     assert.deepEqual(problems, []);
     await close();
   });
