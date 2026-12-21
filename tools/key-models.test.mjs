@@ -35,3 +35,8 @@ for (const [name, M] of Object.entries(solids)) test(`${name} faces outward`, ()
 for (const kind of ['ranger', 'person', 'mecha', 'brute']) test(`${kind} parts are lit from outside`, () => {
   for (const fine of [0, 1]) for (const { b, M } of model.figure(kind).parts({}, 'stand', fine)) assert.equal(flipped(M), 0, b);
 });
+test('a faceted plate faces outward', () => assert.equal(flipped(model.crown([[-8, -6], [8, -6], [10, 4], [0, 9], [-10, 4]], 4, m)), 0));
+test("the bay's robot is lit from outside at every stage", async () => {
+  vm.runInContext(await readFile(new URL('../robot/vector-robot.js', import.meta.url), 'utf8'), page);
+  for (const parts of [1, 20, 42]) { const M = model.robot(parts); assert.ok(M.F.length > 0); assert.equal(flipped(M), 0, `${parts} parts`); }
+});

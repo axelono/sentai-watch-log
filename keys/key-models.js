@@ -12,7 +12,7 @@
   'use strict';
   const kit = root.SentaiKeyTurnKit, { clamp, lerp } = kit;
   const { tau, noise, line, poly, fade, glow, rgba, light, deep, space, rig } = kit.canvas;
-  const { sin, cos, PI, hypot, abs, max, min, floor, ceil, pow, sqrt, atan2, sign } = Math;
+  const { sin, cos, PI, hypot, abs, max, min, floor, ceil, pow, sqrt, atan2, sign, round } = Math;
 
   // ---- Vectors and turns. A turn is a 3 x 3 matrix, row by row. ----
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -448,7 +448,7 @@
     c.beginPath(); c.moveTo(q[0][0], q[0][1]);
     for (let i = 1; i < n; i++) c.lineTo(q[i][0], q[i][1]);
     c.closePath(); c.fillStyle = style; c.fill();
-    if (alpha >= 1 && seam > 0) { c.lineWidth = seam; c.strokeStyle = style; c.stroke(); } // closes the hairline between neighbours
+    if (alpha >= 1 && seam > 0) { c.lineWidth = max(seam, 0.85 * seam / scaleNow()); c.strokeStyle = style; c.stroke(); } // closes the hairline between neighbours, on a phone's smaller stage too
   }
   // Clip corners [view point, colour] at the camera's near plane.
   function clipLit(vs, cs, near) {
@@ -719,6 +719,221 @@
   }
   const mixHex = (a, b, u) => kit.mix(a, b, u);
 
+  // ---- Buildings lit by the scene: highrise() (GoGoFive on the new models, 2026-12-21). ----
+  // highrise(c, P, s, look, depth): a box like tower()'s, but its walls take their light from lamps(), corner to corner, so
+  // a fire, a searchlight or a beacon falls on the side that faces it. Up close its windows are set back into the wall and
+  // shift with the camera, with sills, balconies, shopfronts, signs, a parapet, a tank and plant on the roof; from far it is
+  // plain lit walls with specks of window light. look: { L (lamps) or B (beams(L, eye), shared by many), col (the wall),
+  // lit 0-1, lamp, t, burn(p) 0-1 (how much a window near p is on fire), map 0-1 (solid()'s blueprint), wash [r, g, b]
+  // (light added over the whole box), style 0-3 (flats, office bands, concrete fins, curtain wall), detail (0 plain to 1) }.
+  const wallMats = new Map();
+  const wallOf = col => { let m = wallMats.get(col); if (!m) wallMats.set(col, m = mat(col, { spec: 0.05, gloss: 8, wrap: 0.22, rim: 0.05 })); return m; };
+  const WALLS = [[0, 1, 4], [3, 2, 7], [2, 0, 6], [1, 3, 5]]; // bottom left, bottom right, top left, seen from outside
+  const quadsFill = (c, list, style) => { if (!list.length) return; c.beginPath(); for (const q of list) { c.moveTo(q[0][0], q[0][1]); c.lineTo(q[1][0], q[1][1]); c.lineTo(q[2][0], q[2][1]); c.lineTo(q[3][0], q[3][1]); } c.fillStyle = style; c.fill(); };
+  const strokesOf = (c, list, col, wd) => { if (!list.length) return; c.beginPath(); for (const [a, b] of list) { c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } c.strokeStyle = col; c.lineWidth = wd; c.stroke(); };
+  let grit;
+  const gritPic = () => grit ||= texture(256, 256, (c, w, h) => {
+    grain.speckle(c, w, h, 3000, 5, ['#000000', '#000000', '#ffffff'], 0.16, 1.7);
+    for (let i = 0; i < 26; i++) { const x = noise(i + 8) * w, y = noise(i + 9) * h * 0.7, l = h * (0.15 + 0.4 * noise(i + 10)); c.fillStyle = fade(c, 0, y, 0, y + l, 'rgba(0,0,0,.2)', 'rgba(0,0,0,0)'); c.fillRect(x, y, 2 + 7 * noise(i + 11), l); }
+    for (let i = 0; i <= 8; i++) line(c, [[0, i * h / 8], [w, i * h / 8]], 'rgba(0,0,0,.16)', 1);
+  });
+  // A lit box standing in the world, for plant, slabs and kerbs: its colour comes from the lamps at the middle of each side.
+  function crate(c, P, s, m, B, add3) {
+    const V = space.corners(s), e = P.pos, o = [0, 1, 2].map(i => (V[0][i] + V[7][i]) / 2);
+    for (const f of [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5], [4, 5, 7, 6], [2, 3, 1, 0]]) {
+      const a = V[f[0]], b = V[f[1]], d = V[f[3]], mid = [0, 1, 2].map(i => (V[f[0]][i] + V[f[2]][i]) / 2), n = norm(sub(mid, o));
+      if (dot(sub(e, a), norm(cross(sub(d, a), sub(b, a)))) <= 0) continue;
+      const q3 = f.map(i => P.view(V[i])), v = space.clipNear(q3, P.near), tint1 = k => add3 ? k.map((x, i) => min(1, x + add3[i])) : k;
+      if (v.length < 3) continue;
+      const q = v.map(P.screen), A = -space.area(q);
+      if (A < 0.4) continue;
+      if (A > 500 && q3.every(p => p[2] > P.near)) fillLit(c, q, f.map(i => tint1(shine(m, n, V[i], B)))); else poly(c, q, css(tint1(shine(m, n, mid, B))));
+      if (A > 90) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 0.7; c.beginPath(); for (const p of q) c.lineTo(p[0], p[1]); c.closePath(); c.stroke(); }
+    }
+  }
+  // slab(c, P, corners, m, B, { nu, nv, n, tex, soak }): a flat rectangle of the world (a floor, a wall) in nu by nv cells, each
+  // corner lit for itself, so lamps pool on it. corners run bottom left, bottom right, top right, top left as seen; tex is
+  // a see-through picture (seams, grime) laid over it.
+  function slab(c, P, wc, m, B, { nu = 6, nv = 4, tex, cut = [4, 4], dim } = {}) {
+    const n = norm(cross(sub(wc[3], wc[0]), sub(wc[1], wc[0]))), W = [], K = [], S = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = mid3(mid3(wc[0], wc[1], i / nu), mid3(wc[3], wc[2], i / nu), j / nv), v = P.view(p); W.push(v); let k = shine(m, n, p, B); if (dim) { const d = dim(i / nu, j / nv); k = k.map(x => x * d); } K.push(k); S.push(v[2] > P.near ? P.screen(v) : null); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = j * (nu + 1) + i, id = [a, a + 1, a + nu + 2, a + nu + 1], live = id.filter(q => S[q]).length;
+      if (!live) continue;
+      if (live === 4) fillLit(c, id.map(q => S[q]), id.map(q => K[q])); else { const [vp, kk] = clipLit(id.map(q => W[q]), id.map(q => K[q]), P.near); if (vp.length > 2) fillLit(c, vp.map(P.screen), kk); }
+    }
+    if (tex) pin(c, P, wc, tex, { nu: cut[0], nv: cut[1], alpha: true });
+  }
+  function highrise(c, P, s, look = {}, depth = 0) {
+    const B = look.B || beams(look.L || lamps(), P.pos), m = wallOf(look.col || '#5b6780'), y0 = s.y0 || 0, H = s.y1 - y0, V = space.corners(s), eye = P.pos, px = scaleNow(), F = P.f, near = P.near + 1.5;
+    const map = look.map || 0, lit = (look.lit || 0) * (1 - map), lampC = look.lamp || '#ffd68c', rough = look.detail ?? 1, style = look.style ?? floor(noise(s.seed + 3) * 4), wash = look.wash;
+    const burn = look.burn, shadeOf = (mm, n, p) => { const k = shine(mm, n, p, B); return wash ? [min(1, k[0] + wash[0] * mm.c[0] ** 0.5), min(1, k[1] + wash[1] * mm.c[1] ** 0.5), min(1, k[2] + wash[2] * mm.c[2] ** 0.5)] : k; };
+    const scr = v => [F * v[0] / v[2], -F * v[1] / v[2]];
+    for (const [ia, ib, id] of WALLS) {
+      const A = V[ia], U = sub(V[ib], A), W = sub(V[id], A), n = norm(cross(W, U)), E = sub(eye, A), D = dot(E, n);
+      if (D <= 0) continue;
+      const lu = hypot(...U), lw = hypot(...W), ue = dot(E, U) / (lu * lu), ve = dot(E, W) / (lw * lw);
+      const va = P.view(A), vb = P.view(V[ib]), vd = P.view(V[id]), vn = sub(P.view(add(A, n)), va), vu = sub(vb, va), vw = sub(vd, va);
+      const view = (u, v, o = 0) => [va[0] + vu[0] * u + vw[0] * v + vn[0] * o, va[1] + vu[1] * u + vw[1] * v + vn[1] * o, va[2] + vu[2] * u + vw[2] * v + vn[2] * o];
+      const at = (u, v, o = 0) => scr(view(u, v, o)), pt = (u, v, o = 0) => [A[0] + U[0] * u + W[0] * v + n[0] * o, A[1] + U[1] * u + W[1] * v + n[1] * o, A[2] + U[2] * u + W[2] * v + n[2] * o];
+      // the part of the wall in front of the camera
+      let u0 = 0, u1 = 1;
+      for (const v of [0, 1]) { const z0 = va[2] + vw[2] * v, dz = vu[2]; if (abs(dz) < 1e-6) { if (z0 <= near) u1 = -1; } else { const q = (near - z0) / dz; if (dz > 0) u0 = max(u0, q); else u1 = min(u1, q); } }
+      if (u1 - u0 < 1e-3) continue;
+      const q4 = [at(u0, 0), at(u1, 0), at(u1, 1), at(u0, 1)];
+      if (-space.area(q4) < 3) continue;
+      const tall = max(abs(q4[3][1] - q4[0][1]), abs(q4[2][1] - q4[1][1])) * px, across = abs(q4[1][0] - q4[0][0]) * px, close = tall > 130 && across > 24 && rough > 0;
+      const ao = v => lerp(0.42, 1, min(1, (v * H + 6) / 90));
+      const light3 = (u, v) => { const k = shadeOf(m, n, pt(u, v)), a = ao(v); return [k[0] * a, k[1] * a, k[2] * a]; };
+      if (map > 0) { c.save(); c.globalAlpha *= 1 - map * 0.9; }
+      const nu = close ? clamp(ceil(across / 90), 1, 4) : 1, nv = tall > 60 ? clamp(ceil(tall / 90), 2, 6) : 1, grid = [];
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) grid.push(light3(lerp(u0, u1, i / nu), j / nv));
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = lerp(u0, u1, i / nu), b = lerp(u0, u1, (i + 1) / nu), k = j * (nu + 1) + i; fillLit(c, [at(a, j / nv), at(b, j / nv), at(b, (j + 1) / nv), at(a, (j + 1) / nv)], [grid[k], grid[k + 1], grid[k + nu + 2], grid[k + nu + 1]]); }
+      if (map > 0) c.restore();
+      if (close && across > 90) pin(c, P, [pt(u0, 0), pt(u1, 0), pt(u1, 1), pt(u0, 1)], gritPic(), { nu: 3, nv: 4, alpha: true });
+      if (map > 0.6 || tall < 13) continue;
+      const mean = grid.reduce((a, k) => [a[0] + k[0] / grid.length, a[1] + k[1] / grid.length, a[2] + k[2] / grid.length], [0, 0, 0]), tone = (k, a = 1) => css(mean.map(x => clamp(x * k, 0, 1)), a), lum = mean[0] * 0.3 + mean[1] * 0.55 + mean[2] * 0.15;
+      const foot = min(0.3, 27 / H), head = min(0.06, 9 / H), rows = max(1, round((H - 27) / 29)), cols = max(2, round(lu / (style === 3 ? 13 : style === 1 ? 24 : 19))), rh = (1 - foot - head) / rows;
+      const ch = tall / H * (rh * H), gu = [0.24, 0.05, 0.16, 0.07][style], g0 = [0.24, 0.3, 0.18, 0.1][style], g1 = [0.2, 0.16, 0.14, 0.06][style];
+      if (ch < 3.4) { // far: only the lit windows, as specks
+        const sp = [], stepR = ch < 1.7 ? 2 : 1;
+        for (let r = 0; r < rows; r += stepR) for (let j = 0; j < cols; j++) if (noise(s.seed + r * 7.3 + j * 13.1 + ia * 5) < lit * 0.2) { const a = (j + 0.25) / cols, b = (j + 0.75) / cols; if (a < u0 || b > u1) continue; const y = foot + rh * (r + 0.3), y2 = foot + rh * (r + 0.3 + 0.5 * stepR); sp.push([at(a, y), at(b, y), at(b, y2), at(a, y2)]); }
+        quadsFill(c, sp, rgba(lampC, 0.46)); continue;
+      }
+      const deep3 = close ? 3.4 : 0, kd = D / (D + deep3), inU = u => ue + (u - ue) * kd, inV = v => ve + (v - ve) * kd;
+      const holes = [], sills = [], bars = [], bins = [[], [], [], [], [], [], []], blinds = [], fires = [];
+      for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) {
+        const a = max(u0, (j + gu) / cols), b = min(u1, (j + 1 - gu) / cols), y = foot + rh * (r + g0), y2 = foot + rh * (r + 1 - g1);
+        if (b - a < 0.2 / cols) continue;
+        const h = noise(s.seed + r * 7.3 + j * 13.1 + ia * 5), on = h < lit * (style === 1 ? 0.42 : 0.36) * clamp(0.5 + ch / 24, 0.6, 1);
+        let gl = [a, b, y, y2];
+        if (deep3) { holes.push([at(a, y), at(b, y), at(b, y2), at(a, y2)]); gl = [max(a, inU(a)), min(b, inU(b)), max(y, inV(y)), min(y2, inV(y2))]; if (gl[1] <= gl[0] || gl[3] <= gl[2]) continue; }
+        const q = [at(gl[0], gl[2]), at(gl[1], gl[2]), at(gl[1], gl[3]), at(gl[0], gl[3])], hot = burn ? burn(pt((a + b) / 2, (y + y2) / 2)) : 0;
+        if (hot > 0.3 && h > 0.2) { bins[hot > 0.62 ? 6 : 5].push(q); fires.push([q, hot]); }
+        else bins[on ? 2 + floor(noise(h * 91) * 3) : (r * 0.7 + j * 0.5 + s.seed) % 5 < 2.2 ? 1 : 0].push(q);
+        if (deep3 && ch > 15) {
+          sills.push([at(a, y, 1.5), at(b, y, 1.5)]);
+          const mu = (gl[0] + gl[1]) / 2, mv = lerp(gl[2], gl[3], 0.64);
+          if (style !== 3) bars.push([at(mu, gl[2]), at(mu, gl[3])]);
+          if (style === 0 || style === 2) bars.push([at(gl[0], mv), at(gl[1], mv)]);
+          if (on && noise(h * 37) > 0.45) { const d = lerp(gl[3], gl[2], 0.2 + 0.5 * noise(h * 53)); blinds.push([at(gl[0], d), at(gl[1], d), at(gl[1], gl[3]), at(gl[0], gl[3])]); }
+        }
+      }
+      quadsFill(c, holes, tone(0.42));
+      const sheen = clamp(0.25 + lum * 0.9, 0, 1), refl = mean.map((x, i) => clamp(x * 0.65 + B.sky[i] ** 0.5 * 0.16, 0, 1));
+      quadsFill(c, bins[0], css([0.02 + mean[0] * 0.16, 0.03 + mean[1] * 0.17, 0.05 + mean[2] * 0.2])); quadsFill(c, bins[1], css(refl.map(x => x * sheen + 0.02)));
+      quadsFill(c, bins[2], mixHex(lampC, '#a8622a', 0.45)); quadsFill(c, bins[3], mixHex(lampC, '#c8823c', 0.2)); quadsFill(c, bins[4], light(lampC, 0.35));
+      quadsFill(c, blinds, rgba('#6a4322', 0.5)); quadsFill(c, bins[5], '#ff7a22'); quadsFill(c, bins[6], '#ffcf5e');
+      if (bars.length) strokesOf(c, bars, tone(0.32), clamp(ch * 0.035 / px, 0.8, 5));
+      if (sills.length) { strokesOf(c, sills, tone(1.35), clamp(ch * 0.06 / px, 0.9, 7)); }
+      if (tall > 46) { // storey bands and corner piers
+        const bands = []; for (let r = 0; r <= rows; r++) bands.push([at(u0, foot + rh * r), at(u1, foot + rh * r)]);
+        if (style !== 3) strokesOf(c, bands, tone(0.6), clamp(ch * 0.05 / px, 0.7, 5)); if (close && style === 1) strokesOf(c, bands.map(([a, b]) => [[a[0], a[1] - ch * 0.05 / px], [b[0], b[1] - ch * 0.05 / px]]), tone(1.25), clamp(ch * 0.05 / px, 0.7, 5));
+      }
+      // things that stand out from the wall: each is a slab, its sides lit by their own direction
+      const uN = norm(U), wN = norm(W), slab = (a, b, y, y2, out, mm, front) => {
+        a = max(a, u0); b = min(b, u1); if (b <= a) return;
+        if ([view(a, y, out), view(b, y, out), view(b, y2, out), view(a, y2, out)].some(v => v[2] <= near)) return;
+        const mid = pt((a + b) / 2, (y + y2) / 2, out), go = (q, nn, k) => poly(c, q, css(shadeOf(mm, nn, mid).map(x => x * (k || 1))));
+        if (ue < a) go([at(a, y), at(a, y, out), at(a, y2, out), at(a, y2)], uN.map(x => -x)); if (ue > b) go([at(b, y), at(b, y, out), at(b, y2, out), at(b, y2)], uN);
+        if (ve < y) go([at(a, y), at(b, y), at(b, y, out), at(a, y, out)], wN.map(x => -x), 0.7); if (ve > y2) go([at(a, y2), at(b, y2), at(b, y2, out), at(a, y2, out)], wN);
+        if (D > out) { const q = [at(a, y, out), at(b, y, out), at(b, y2, out), at(a, y2, out)]; if (typeof front === 'function') front(q); else go(q, n); }
+      };
+      const order = Array.from({ length: cols }, (_, j) => j).sort((a, b) => abs((b + 0.5) / cols - ue) - abs((a + 0.5) / cols - ue));
+      if (close && ch > 11) {
+        if (style === 2) for (const j of [...order, cols].sort((a, b) => abs(b / cols - ue) - abs(a / cols - ue))) slab(j / cols - 0.035, j / cols + 0.035, foot, 1, 3.6, m);
+        if (style === 0) for (let r = rows - 1; r >= 0; r--) for (const j of order) {
+          const h = noise(s.seed + r * 3.1 + j * 17 + ia), y = foot + rh * r;
+          if (j % 3 === floor(noise(s.seed + 9) * 3)) { slab((j + 0.06) / cols, (j + 0.94) / cols, y - 1.6 / H, y, 8, m); slab((j + 0.06) / cols, (j + 0.94) / cols, y + 1 / H, y + 9.5 / H, 8, wallOf(h > 0.5 ? '#8a93a6' : '#6a7488')); }
+          else if (h > 0.82) slab((j + 0.3) / cols, (j + 0.62) / cols, y + 1.4 / H, y + 6.6 / H, 4.6, wallOf('#aab2bf'));
+        }
+        if (style !== 3 && noise(s.seed + ia + 60) > 0.35) { const u = noise(s.seed + 61) > 0.5 ? 0.985 : 0.015; slab(u - 0.012, u + 0.012, 0, 1 - head, 2, wallOf('#3b4353')); }
+      }
+      if (ch > 7) { // the street floor: shop windows with a lit inside, an awning or a sign over them
+        const bays = max(2, round(lu / 34)), glass = [], dark = [];
+        for (let j = 0; j < bays; j++) { const h = noise(s.seed + j * 5 + ia + 60), a = max(u0, (j + 0.1) / bays), b = min(u1, (j + 0.9) / bays); if (b <= a) continue; const q = [at(a, 1.5 / H), at(b, 1.5 / H), at(b, foot * 0.72), at(a, foot * 0.72)]; if (h < 0.5 && lit > 0) glass.push(q); else dark.push(q); }
+        quadsFill(c, dark, tone(0.25)); quadsFill(c, glass, rgba(mixHex(lampC, '#ffffff', 0.12), 0.45 + 0.4 * lit));
+        if (close && ch > 14) {
+          strokesOf(c, glass.concat(dark).flatMap(q => [[mid2(q[0], q[1], 0.5), mid2(q[3], q[2], 0.5)], [q[3], q[2]], [q[0], q[1]]]), tone(0.5), clamp(ch * 0.04 / px, 0.8, 5));
+          for (let j = 0; j < bays; j++) { const h = noise(s.seed + j * 5 + ia + 60); if (h < 0.75) slab((j + 0.06) / bays, (j + 0.94) / bays, foot * 0.74, foot * 0.86, h < 0.3 ? 9 : 3, wallOf(['#7a3a34', '#38557a', '#6d6a4a', '#3f5e58'][floor(h * 99) % 4])); }
+        }
+      }
+      if (close && ch > 11 && noise(s.seed + ia * 3 + 70) > 0.62 && H > 90) { // a tall sign on the corner, lit from inside
+        const hue = ['#ffd9a0', '#bfe9ff', '#ff9a86'][floor(noise(s.seed + 71) * 3)], y = foot + 0.12, y2 = min(0.9, y + 70 / H), u = ue < 0.5 ? 0.07 : 0.93, w = 1.6 / lu;
+        slab(u - w, u + w, y, y2, 15, wallOf('#2a3040'), q => poly(c, q, rgba(hue, 0.8)));
+        const side = ue < u ? u - w : u + w, n5 = 5; if ([0.8, 14].every(o => view(side, y, o)[2] > near)) for (let i = 0; i < n5; i++) { const a = lerp(y, y2, (i + 0.12) / n5), b = lerp(y, y2, (i + 0.88) / n5); poly(c, [at(side, a, 2), at(side, a, 13.6), at(side, b, 13.6), at(side, b, 2)], mixHex('#1a2030', hue, 0.25 + 0.6 * lit)); const bar = (v, o0, o1) => line(c, [at(side, lerp(a, b, v), o0), at(side, lerp(a, b, v), o1)], 'rgba(20,24,36,.62)', max(0.8, ch * 0.06 / px)); bar(0.74, 4, 11.6); bar(0.5, 4, 5 + 6 * noise(s.seed + i)); bar(0.27, 4, 11.6 - 5 * noise(s.seed + i + 4)); }
+      }
+      if (tall > 60) slab(-0.02, 1.02, 1 - head * 0.7, 1.002, 3, m);
+      for (const [q, hot] of fires) { const x = (q[0][0] + q[2][0]) / 2, y = (q[0][1] + q[2][1]) / 2, r = max(abs(q[2][0] - q[0][0]), abs(q[2][1] - q[0][1])); glow(c, x, y, r * 1.5, '#ff7a22', 0.35 * hot); }
+    }
+    // the roof: a parapet round a sunk deck
+    const A = V[4], U = sub(V[5], A), W = sub(V[6], A), n = norm(cross(W, U)), E = sub(eye, A), D = dot(E, n);
+    if (D <= 0) return;
+    const vs = [V[4], V[5], V[7], V[6]], v4 = vs.map(P.view), cl = space.clipNear(v4, P.near);
+    if (cl.length < 3) return;
+    const q = cl.map(P.screen), ar = -space.area(q) * px * px;
+    if (ar < 2) return;
+    const top = shadeOf(m, n, mid3(V[4], V[7], 0.5)), blue = map > 0.02;
+    if (cl.length === 4 && ar > 60 && !blue && v4.every(p => p[2] > P.near)) fillLit(c, v4.map(P.screen), vs.map(p => shadeOf(m, n, p))); else poly(c, q, blue ? css(top.map((x, i) => lerp(x, [0.04, 0.16, 0.28][i], map))) : css(top));
+    if (blue) { poly(c, q, 'rgba(0,0,0,0)', rgba('#95e3ef', 0.35 * map + 0.5 * map), 1 + 0.4 * map); if (map > 0.4) return; }
+    if (ar < 90 || v4.some(p => p[2] <= P.near)) return;
+    const lu = hypot(...U), lw = hypot(...W), t1 = 3.4 / lu, t2 = 3.4 / lw, dp = 7, k = D / (D + dp), ue = dot(E, U) / (lu * lu), ve = dot(E, W) / (lw * lw), va = v4[0], vu = sub(v4[1], va), vw = sub(v4[3], va), at = (u, v) => scr([0, 1, 2].map(i => va[i] + vu[i] * u + vw[i] * v));
+    const inn = [at(t1, t2), at(1 - t1, t2), at(1 - t1, 1 - t2), at(t1, 1 - t2)], a = max(t1, ue + (t1 - ue) * k), b = min(1 - t1, ue + (1 - t1 - ue) * k), y = max(t2, ve + (t2 - ve) * k), y2 = min(1 - t2, ve + (1 - t2 - ve) * k);
+    poly(c, inn, css(top.map(x => x * 0.42)));
+    if (b > a && y2 > y) poly(c, [at(a, y), at(b, y), at(b, y2), at(a, y2)], css(top.map(x => x * 0.74)));
+    if (ar < 420 || rough <= 0) return;
+    const wd = s.x1 - s.x0, dd = s.z1 - s.z0, grey = wallOf('#7d8798'), bits = [];
+    for (let j = 0; j < 4; j++) {
+      if (noise(s.seed + j * 9 + 80) < 0.3) continue;
+      const bw = wd * (0.13 + 0.15 * noise(s.seed + j + 81)), bd = dd * (0.13 + 0.15 * noise(s.seed + j + 82)), bx = s.x0 + wd * (0.22 + 0.56 * noise(s.seed + j + 83)), bz = s.z0 + dd * (0.22 + 0.56 * noise(s.seed + j + 84)), hh = (j ? 6 : 17) + 9 * noise(s.seed + j + 85);
+      bits.push({ d: hypot(bx - eye[0], bz - eye[2]), s: { x0: bx - bw / 2, x1: bx + bw / 2, z0: bz - bd / 2, z1: bz + bd / 2, y0: s.y1 - 5, y1: s.y1 + hh, xf: s.xf }, m: j ? grey : m });
+    }
+    bits.sort((a2, b2) => b2.d - a2.d); for (const o of bits) crate(c, P, o.s, o.m, B, wash);
+    if (noise(s.seed + 90) > 0.5) { const f = s.xf || (p => p), x = lerp(s.x0, s.x1, 0.3 + 0.4 * noise(s.seed + 92)), z = lerp(s.z0, s.z1, 0.3 + 0.4 * noise(s.seed + 93)), h = 26 + 46 * noise(s.seed + 91), wdth = max(0.7, 1300 / max(200, depth)); space.seg(c, P, f([x, s.y1, z]), f([x, s.y1 + h, z]), css(top.map(x2 => x2 * 0.8)), wdth); if (ar > 1500) for (const q2 of [0.6, 0.8]) space.seg(c, P, f([x - 6 * q2, s.y1 + h * q2, z]), f([x + 6 * q2, s.y1 + h * q2, z]), css(top.map(x2 => x2 * 0.8)), wdth * 0.7); }
+  }
+  const mid2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+
+  // ---- Smoke and fire. ----
+  // puff(seed, { hi, mid, lo, from }) paints one billow of smoke, dust, steam or cloud, lit from the side from ([x, y], y
+  // down): hi is its colour there, lo the far side. billow() draws it soft at x, y with radius r. Paint a few seeds once and reuse them.
+  const puff = (seed = 0, { hi = '#c8b8a8', mid = '#6a5a58', lo = '#1c1620', from = [0, 1], size = 192, lobes = 46 } = {}) => texture(size, size, (c, w) => {
+    const l = hypot(...from) || 1, fx = from[0] / l, fy = from[1] / l, R = w / 2, blobs = [];
+    for (let i = 0; i < lobes; i++) { const a = noise(i * 1.7 + seed) * tau, d = sqrt(noise(i * 2.3 + seed + 5)) * 0.56, r = (0.17 + 0.17 * noise(i + seed + 9)) * (1.12 - d * 0.7); blobs.push([R + cos(a) * d * R, R + sin(a) * d * R * 0.92, r * w * 0.62, noise(i + seed + 13)]); }
+    blobs.sort((a, b) => a[3] - b[3]);
+    for (const [x, y, r, z] of blobs) {
+      const face1 = clamp(0.5 + ((x - R) * fx + (y - R) * fy) / R * 0.95, 0, 1), top = mixHex(mixHex(lo, mid, min(1, face1 * 1.7)), hi, max(0, face1 - 0.42) * 1.5), g = c.createRadialGradient(x + fx * r * 0.42, y + fy * r * 0.42, r * 0.05, x, y, r);
+      g.addColorStop(0, rgba(top, 0.72)); g.addColorStop(0.45, rgba(mixHex(top, lo, 0.35), 0.5 * (0.7 + 0.3 * z))); g.addColorStop(0.8, rgba(lo, 0.16)); g.addColorStop(1, rgba(lo, 0));
+      c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  });
+  function billow(c, pic, x, y, r, a = 1, turn1 = 0) {
+    if (a <= 0.004 || r <= 0.3) return;
+    c.save(); c.globalAlpha *= min(1, a); c.translate(x, y); if (turn1) c.rotate(turn1); c.drawImage(pic, -r * 1.18, -r * 1.18, r * 2.36, r * 2.36); c.restore();
+  }
+  // flames(c, x, y, w, h, t, { seed, a, lean, cols }): a fire w wide and about h tall whose foot is at (x, y): three skins
+  // of curling tongues, sparks of flame that break off, and the glow it gives. Calm enough to look at; it never strobes.
+  function flames(c, x, y, w, h, t, { seed = 0, a = 1, lean = 0, cols = ['#d8280a', '#ff7a18', '#ffc33c', '#fff3bd'], glowing = 0.5 } = {}) {
+    if (a <= 0.01 || h < 1.2) return;
+    if (glowing > 0) glow(c, x + lean * 0.3, y - h * 0.32, max(w, h) * 1.15, cols[1], glowing * a);
+    const skins = w * scaleNow() < 9 ? [0, 2] : [0, 1, 2];
+    for (const k of skins) {
+      const n = [9, 7, 5][k] - (skins.length < 3 ? 4 : 0), size = [1, 0.72, 0.42][k], span1 = w * [1, 0.76, 0.42][k], b0 = h * [0.07, 0.05, 0][k];
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const s = seed + i * 3.7 + k * 19, u = n > 1 ? i / (n - 1) - 0.5 : 0, hh = h * size * (0.5 + 0.5 * noise(s)) * (1 - 0.9 * u * u) * (0.84 + 0.16 * sin(t * (4.6 + 2 * noise(s + 1)) + s)), b = span1 / n * (0.95 + 0.4 * noise(s + 2)), bx = x + u * span1, sw = w * 0.13 * sin(t * (2.6 + noise(s + 3)) + s * 2) + lean * hh / h;
+        const tx = bx + sw, ty = y - hh;
+        const yb = y + b0 * (1 - 3 * u * u); c.moveTo(bx - b * 0.5, yb);
+        c.bezierCurveTo(bx - b * 1.5, y - hh * 0.34, bx - b * 0.2 - sw * 0.55, y - hh * 0.6, tx, ty);
+        c.bezierCurveTo(bx + b * 0.75 - sw * 0.25, y - hh * 0.62, bx + b * 1.6, y - hh * 0.26, bx + b * 0.5, yb);
+      }
+      const q = h * size, g = c.createLinearGradient(0, y + b0, 0, y - q), [lo, hi, a0] = [[cols[1], cols[0], 0.85], [cols[2], cols[1], 0.9], [cols[3], cols[2], 0.55]][k], f0 = [0.12, 0.12, 0.3][k];
+      for (const [p, col, o] of [[0, lo, 0], [f0, lo, 0.3 - k * 0.12], [0.32 + k * 0.07, lo, 0.95], [0.62, hi, 0.92], [1, hi, 0.1]]) g.addColorStop(p, rgba(col, o * a0 * a));
+      c.fillStyle = g;
+      c.fill();
+    }
+    if (w * scaleNow() > 14) { c.beginPath(); for (let i = 0; i < 5; i++) { const q = t * (0.5 + 0.3 * noise(seed + i)) + noise(seed + i + 7), u = q - floor(q), r = w * 0.075 * (1 - u), cx = x + (noise(floor(q) + i * 5 + seed) - 0.5) * w * 0.8 + w * 0.1 * sin(u * 6 + i) + lean * u, cy = y - h * (0.6 + 0.62 * u); c.moveTo(cx, cy - r * 2.4); c.bezierCurveTo(cx + r * 1.4, cy - r * 0.6, cx + r, cy + r, cx, cy + r); c.bezierCurveTo(cx - r, cy + r, cx - r * 1.2, cy - r * 0.4, cx, cy - r * 2.4); } c.fillStyle = rgba(cols[1], 0.75 * a); c.fill(); }
+  }
+
   // ---- Figures: the rig's bodies and poses, modelled. ----
   // figure(kind, { look, tall, build, add, L }) works like rig.figure (same poses, places, joints) with kind 'ranger',
   // 'mecha', 'brute' or 'person' (a face, hair or a cap, a jacket and trousers). look takes the rig's colours plus, for a
@@ -919,6 +1134,60 @@
     return { kind, look, draw, parts, shadow: cast, solve: base.solve };
   }
 
+  // ---- The Hangar robot as solid armour, cut from its own drawing. ----
+  // robot(parts) builds the first N parts (or a list of part numbers) of robot/vector-robot.js in its own units: x from its
+  // middle, y up from its soles, front at -z, 400 by 560 like the drawing, so it stands exactly over the SVG when seen from
+  // the front. Its materials are the names frame, steel, dark, red, cobalt, ivory, gold, white, green and lens; robotLook()
+  // gives them. robotAt(x, y) turns a point of the drawing into these units.
+  const robotAt = (x, y, z = 0) => [x - 200, 535 - y, z];
+  const robotLook = (o = {}) => ({ frame: mats.metal('#c2c7c9', { metal: 0.55 }), steel: mats.metal('#7f888e', { metal: 0.5 }), dark: mats.plastic('#2c3135'), red: finish.armour('#c8312e'), cobalt: finish.armour('#2846b8'), ivory: finish.armour('#e6dcc0'),
+    gold: mats.metal('#e8b33a'), white: finish.armour('#e4e7ea'), green: mats.glow('#4fe07a'), lens: mats.glow('#ffa53a'), seam: mats.matte('#15181b'), ...o });
+  // part: [materials by shape (the last repeats), front z, depth, bevel]; mirrored shapes come in pairs.
+  const SHELLS = { 1: [['dark', 'frame'], 6, 14, 1.5], 2: [['frame'], -3, 20, 1.6], 3: [['frame', 'frame', 'steel', 'frame', 'steel', 'steel'], -2, 11, 1.6], 4: [['frame'], -12, 34, 1.4], 5: [['frame'], -4, 9, 1.4], 6: [['steel', 'frame'], -5, 14, 2],
+    7: [['frame', 'frame', 'steel', 'frame', 'steel'], -2, 10, 1.6], 8: [['frame', 'steel', 'frame'], -5, 11, 1.2], 9: [['frame'], 0, 14, 1.4], 10: [['cobalt'], -21, 36, 6], 11: [['red'], -17, 36, 6], 12: [['steel'], -15, 28, 3.6], 13: [['ivory'], -11, 25, 4.6],
+    14: [['cobalt'], -13, 27, 5], 15: [['red'], -27, 56, 7], 16: [['cobalt'], -15, 30, 5], 17: [['steel'], -15, 32, 7], 18: [['steel', 'dark'], -12, 28, 4], 19: [['steel'], -15, 30, 4], 20: [['red'], -20, 14, 5], 21: [['steel', 'red'], -17, 32, 2.6], 22: [['dark', 'frame'], -25, 6, 1.2],
+    23: [['white', 'red'], 16, 16, 3], 24: [['steel', 'dark'], 10, 26, 2.4], 25: [['gold'], -18, 36, 3], 26: [['ivory', 'dark'], -21, 10, 2.4], 27: [['gold', 'gold', 'gold', 'red'], -21, 6, 1.2], 28: [['steel', 'green'], -17, 20, 1.6], 29: [['gold'], -20, 40, 1.8], 30: [['gold', 'gold', 'red'], -27, 7, 1.8],
+    31: [['steel'], -14, 26, 3], 32: [['gold'], -18, 30, 1.4], 33: [['frame'], -18, 8, 1.6], 34: [['gold'], -30, 60, 1.2], 35: [['steel'], -10, 14, 2], 36: [['frame', 'green'], -4, 5, 1], 37: [['gold', 'lens'], -18, 8, 2], 38: [['red'], -17, 34, 1], 39: [['gold'], -25, 5, 1], 40: [['cobalt'], -18, 34, 3], 41: [['green', 'lens'], -31, 3, 0.6] };
+  const PAIRED = new Set([3, 4, 6, 7, 8, 11, 12, 13, 14, 15, 16, 20, 22, 23, 24, 25, 28, 29, 31, 32, 33, 34, 35, 36, 38, 39]);
+  // A plate whose front rises to a point off its middle, so it is cut into facets like a gem.
+  function crown(pts, depth, m, { bevel = 2, rise: up = 4, x = -0.12, y = 0.14 } = {}) {
+    const M = plate(pts, depth, m, { bevel }), i = M.F.findIndex(f => f.tag === 'front'), f = M.F[i], v = f.v, xs = v.map(k => M.V[k][0]), ys = v.map(k => M.V[k][1]), w = max(...xs) - min(...xs), h = max(...ys) - min(...ys);
+    M.F.splice(i, 1); M.V.push([(max(...xs) + min(...xs)) / 2 + x * w, (max(...ys) + min(...ys)) / 2 + y * h, -up]);
+    const t = M.V.length - 1; v.forEach((k, j) => { const q = [k, v[(j + 1) % v.length], t]; M.F.push(face(q, flatN(M.V, q), m)); });
+    return M;
+  }
+  // Small pieces the drawing only paints: [outline, material, front z, depth, bevel, mirrored].
+  const EXTRAS = {
+    10: [[[[173, 129], [176, 129], [172, 147], [169, 147]], 'frame', -25, 5, 0.6, true], [[[176, 195], [184, 188], [194, 188], [194, 191], [186, 191], [178, 198]], 'frame', -25, 4, 0.5, true]],
+    14: [[[[154, 432], [158, 432], [156, 476], [152, 476]], 'seam', -17.5, 5, 0.4, true], [[[174, 432], [178, 432], [180, 476], [176, 476]], 'seam', -17.5, 5, 0.4, true]],
+    15: [[[[120, 529], [197, 529], [196, 535], [122, 535]], 'dark', -30, 60, 1, true], [[[140, 500], [178, 500], [180, 505], [138, 505]], 'seam', -33, 6, 0.5, true]],
+    16: [[[[101, 250], [105, 249], [103, 280], [98, 281]], 'frame', -20, 5, 0.6, true], [[[122, 249], [126, 250], [128, 281], [124, 280]], 'seam', -20, 5, 0.4, true]],
+    17: [[[[175, 76], [185, 67], [192, 72], [188, 88], [196, 96], [179, 95]], 'dark', -22, 9, 1.2, true], [[[179, 79], [184, 75], [185, 78], [181, 83]], 'white', -23.5, 3, 0.5, true]],
+    18: [[[[186, 234], [194, 227], [208, 227], [216, 234], [216, 252], [207, 260], [193, 260], [184, 251]], 'dark', -18, 9, 2, false], [[[189, 236], [195, 230], [207, 230], [211, 236], [211, 250], [206, 256], [194, 256], [189, 250]], 'steel', -20, 6, 2, false]],
+    19: [[[[172, 106], [190, 106], [188, 110], [176, 110]], 'seam', -19, 5, 0.4, true], [[[168, 115], [190, 115], [188, 119], [170, 119]], 'seam', -19, 5, 0.4, true]],
+    11: [[[[116, 154], [122, 153], [122, 159], [117, 160]], 'dark', -23, 7, 1.4, true]], 13: [[[[157, 316], [161, 316], [158, 344], [154, 344]], 'seam', -15, 4, 0.4, true]], 12: [[[[158, 298], [170, 299], [169, 303], [158, 302]], 'dark', -19, 6, 0.6, true]]
+  };
+  const GEMS = { 10: [6, 0, 0.16], 11: [5, -0.1, 0.1], 13: [4, -0.12, 0.2], 14: [4, -0.12, 0.16], 15: [6, 0, 0.2], 16: [4, 0, 0.1], 17: [6, 0, 0.1], 19: [4, 0, 0.1], 12: [3, 0, 0.1], 20: [5, 0, 0.02], 31: [4, 0, 0], 40: [3, 0, 0], 21: [3, 0, 0], 26: [3, 0, 0] };
+  function robot(parts) {
+    const all = root.SentaiRobot?.shapes || [], list = typeof parts === 'number' ? all.filter(p => p.n <= parts) : all.filter(p => parts.includes(p.n)), out = [];
+    for (const p of list) {
+      const [ms, zf, deepth, bev] = SHELLS[p.n] || [['steel'], -10, 12, 1.5];
+      p.d.forEach((d, i) => {
+        const k = PAIRED.has(p.n) ? i >> 1 : i, m = ms[min(k, ms.length - 1)], z = zf - (k && p.n !== 1 && p.n !== 3 && p.n !== 7 ? 1.6 : 0);
+        const hub1 = /^M([-\d.]+) ([-\d.]+) a([-\d.]+)/.exec(d);
+        if (hub1) { const r = +hub1[3], c = robotAt(+hub1[1] + r, +hub1[2], z - 1.5), h = deepth + 3; out.push(move(lathe([[0, 0], [r * 0.9, 0], [r, r * 0.16], [r, h - r * 0.2], [r * 0.78, h], [r * 0.7, h], [r * 0.6, h - 1.4], [0, h - 1.4]], 14, m), { at: [c[0], c[1], z - 1.5 + h], turn: [-PI / 2, 0, 0] })); return; }
+        const rings = d.split('Z').filter(q => q.trim()).map(q => [...q.matchAll(/([-\d.]+) ([-\d.]+)/g)].map(a => robotAt(+a[1], +a[2]).slice(0, 2)));
+        if (rings.length > 1) { const [A, B] = rings; A.forEach((a, j) => { const j2 = (j + 1) % A.length; out.push(move(plate([a, A[j2], B[j2], B[j]], deepth, m, { bevel: bev }), { at: [0, 0, z] })); }); return; }
+        const pts = rings[0], turns = pts.map((a, j) => { const b = pts[(j + 1) % pts.length], e = pts[(j + 2) % pts.length]; return sign((b[0] - a[0]) * (e[1] - b[1]) - (b[1] - a[1]) * (e[0] - b[0])); }).filter(Boolean);
+        const sm = min(bev, min(...pts.map((a, j) => hypot(a[0] - pts[(j + 1) % pts.length][0], a[1] - pts[(j + 1) % pts.length][1]))) * 0.42);
+        const gem = GEMS[p.n], fan = turns.some(t => t !== turns[0]);
+        out.push(move(gem && !k ? crown(pts, deepth, m, { bevel: sm, rise: gem[0], x: gem[1] * (pts[0][0] > 0 ? -1 : 1), y: gem[2] }) : plate(pts, deepth, m, { bevel: sm, fan }), { at: [0, 0, z] }));
+      });
+      for (const [q, m, z, deepth, bevel, two] of EXTRAS[p.n] || []) { const one = move(plate(q.map(([x, y]) => robotAt(x, y).slice(0, 2)), deepth, m, { bevel, fan: q.length > 4 }), { at: [0, 0, z] }); out.push(over(one, 6)); if (two) out.push(over(mirror(one), 6)); }
+    }
+    return join(...out);
+  }
+
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
-    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, figure, fillLit, css, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
+    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, crown, figure, fillLit, css, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);
