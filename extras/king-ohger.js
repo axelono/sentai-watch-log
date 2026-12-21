@@ -1,8 +1,8 @@
 // EX 01 · The Crown of Six. A royal procession on a circular stained-glass stage.
 export const badge={selector:'#crown',anchor:190,gems:-15,target:-224,scale:0.6,glint:-262};
-export const duration=116;
+export const duration=128;
 export const acts=[[0,'The vacant throne'],[31,'Five oaths'],[78,'Coronation']];
-export const description='Beetle horns open a vaulted hall. Five insect crests fly over their kingdoms. A sixth weaves a fractured sky together and the HQ robot receives a crown.';
+export const description='Five mechanical insects battle an armoured burrower across their kingdoms. A spider binds it in a web. The HQ robot receives the crown and draws a six-coloured sword.';
 
 const {sin,cos,abs,min,max,PI,floor}=Math;
 const gold='#f6c758',ivory='#fff4c9',wine='#8f142f',ink='#110d21';
@@ -222,7 +222,9 @@ export function frame(S,t) {
         const a=tau*i/12, q=polar(0,y,a,482);
         line([q,polar(...q,a+0.15,160*r(u,12.3,14))],gold,2);
       }
-      glint(0,y,350*r(u,12.7,15));
+      const emerge=r(u,12.24,14.97);
+      if(emerge)borer(0,y-142+emerge*117,emerge*2.04,-PI/2,0.55+0.4*sin(u*6),0,0.57);
+      glint(0,y-28,74*emerge,venom);
     }
     motes(u,ivory,120);
   }
@@ -255,6 +257,242 @@ export function frame(S,t) {
       }
     });
   }
+
+  // The same tunnelling machine crosses all five borders. The yellow blades
+  // shear its outer shell away and expose the acid-green power line beneath.
+  const venom='#95ff69', shell='#292640', rim='#a59abb';
+  function borer(x,y,s,angle,bite,exposed,curl=0,segments=12,clock=t) {
+    at(x,y,s,angle,()=>{
+      const joint=k=>[k*62-2*k*curl,27*sin(k*0.65-clock*4)+curl*k*k*3];
+      // Far to near, with a separate pivot for each pair of limbs.
+      for(let k=segments;k>0;k--) {
+        const [x,y]=joint(k);
+        const z=1.04-k*0.048;
+        at(x,y,z,0.22*cos(k*0.65-clock*4)+curl*k*0.075,()=>{
+          for(const side of sides)at(0,0,1,0,()=>{
+            const step=sin(clock*9+k*1.32);
+            const tip=83+23*step;
+            poly([[-21,-22],[2,-68],[tip,-103],[tip-44,-63],[16,-52],[13,-17]],
+              ink,rim,3);
+            line([[14,-65],[tip-20,-92]],venom,3);
+          },side);
+          ellipse(0,0,61,57,ink,rim,3);
+          ring(0,0,39,'#574c75',7);
+          line([[-52,0],[55,0]],venom,11);
+          if(exposed<1 || k>6){
+            const lift=k<=6?exposed:0;
+            for(const d of sides)at(0,d*lift*(Y+370),1,d*lift*4,()=>{
+              poly([[-46,0],[-31,-48],[-2,-74],[58,-64],[31,-27],[43,0]],
+                fade(-11,-73,0,0,rim,shell,ink),ink,4);
+              line([[-27,-36],[5,-55],[29,-51]],rim,3);
+              line([[-9,-32],[8,-26]],venom,4);
+            },d);
+          }
+        });
+      }
+      // Hinged mandibles bracket the eye. All weapons converge at (0,0).
+      for(const d of sides)at(0,0,1,0,()=>{
+        at(-20,-46,1,bite*0.59,()=>{
+          poly([[37,-24],[-78,-40],[-143,4],[-175,57],[-96,11],[-85,31],[-47,10],[-52,27],[18,31]],
+            fade(0,-42,0,24,rim,shell,ink),ink,6);
+          line([[-143,7],[-76,-30],[-21,-19]],venom,4);
+          poly([[-143,4],[-175,57],[-114,18]],'#e4ffb7');
+        });
+        poly([[0,0],[-67,-52],[-8,-100],[91,-106],[52,-62],[87,-11]],
+          fade(0,-110,0,0,'#817197',shell,ink),ink,6);
+        line([[-42,-57],[-9,-81],[59,-91]],rim,5);
+        for(let i=0;i<3;i++)line([[15+i*12,-59],[9+i*12,-45]],venom,4);
+      },d);
+      disc(0,0,56,ink);ring(0,0,52,rim,5);
+      for(let i=0;i<8;i++)at(0,0,1,i*PI/4-clock,()=>poly([[-7,-46],[7,-46],[0,-32]],venom));
+      disc(0,0,33,venom);glow(0,0,122,venom,0.66);
+      ellipse(-7,0,7,29,ink);glint(-16,-13,12);
+    });
+  }
+  // A line of progressively shorter strokes sells the direction of a hit
+  // even when a slow display drops the instant of contact.
+  function cut(x,y,a,age,col,length=450) {
+    if(age<0 || age>0.81)return;
+    const f=p(age,0,0.81), end=length*(2*r(age,0,0.19)-1);
+    at(x,y,1,a,()=>{
+      for(let k=-2;k<=2;k++){
+        const width=(k?7:28)*(1-f);
+        const start=-length+length*1.62*f*f;
+        poly([[start,18*k],[(start+end)/2,k*13-width],[end,k*8],[(start+end)/2,k*13+width]],
+          rgba(k?col:ivory,1-f));
+      }
+    });
+    glint(x,y,125*(1-f),col,a);
+  }
+  function fragments(x,y,age,col,count=27) {
+    if(age<0 || age>1.85)return;
+    for(let j=0;j<count;j++) {
+      const a=n(30+j)*tau, v=143+383*n(77+j);
+      const d=age*v, q=p(age,0.78,1.85);
+      at(x+cos(a)*d,y+sin(a)*d+age*age*226,(1-q)*(0.28+n(99+j)),j+age*9,()=>{
+        poly([[-22,2],[10,-16],[37,1],[14,9]],col,ivory,1.4);
+        poly([[-22,2],[37,1],[14,9]],deep(col,0.7));
+      });
+    }
+  }
+
+  // Positions are keyed in seconds, in the same space for both actors,
+  // their trails and the contact effects. Angles are in quarter turns.
+  function pose(q,keys) {
+    const i=keys.findLastIndex(k=>q>=k[0]);
+    if(i<0)return keys[0].slice(1);
+    const a=keys[i],b=keys[i+1];
+    if(!b)return a.slice(1);
+    const f=r(q,a[0],b[0]);
+    return a.slice(1).map((v,j)=>lerp(v,b[j+1],f));
+  }
+  function duel(id,u) {
+    const col=flags[id];
+    const edge=X+243;
+    // Each hero attacks with its own moving anatomy. Turn the wasp
+    // tail-first and point the stag's horns directly into the jaws.
+    const paths=[
+      [[0,-edge,60,1,1],[1.3,-178,42,1,1],[1.89,-89,-231,1.1,0.68],[2.7,-221,-69,1.28,1.09],
+        [3.42,-185,-3,1.56,1],[4.47,-245,-76,1,1],[5.7,-52,106,1.3,0.8],[7,edge,-238,1,1]],
+      [[0,-edge,-70,1,1],[1.38,-204,91,1.3,1.08],[1.91,-244,133,1.57,0.74],[2.46,83,-174,1,0.46],
+        [3.18,201,169,1.28,-0.6],[3.73,-133,-130,1.32,-0.5],[4.37,-192,-164,1.5,0.2],[5.33,-193,-93,1.3,0.8],[7,edge,-168,1,1]],
+      [[0,-edge,69,1,1],[1.5,-176,-107,1.17,0.7],[2.04,-20,-246,1.32,0],[3.55,0,-206,1.76,0],
+        [4.6,0,-244,1.41,0],[5.47,0,72,1.69,2],[6.9,0,Y+292,1.35,2]],
+      [[0,223,-Y-248,1,2],[1.19,192,-133,1.21,2.11],[2.1,-182,74,1,-1.11],[2.81,-242,-66,1.26,-0.85],
+        [3.7,-182,-133,1.33,-0.56],[4.43,76,-144,1.18,0.53],[5.04,225,-44,1.33,0.78],[6.99,edge,-281,1,1]],
+      [[0,-edge,92,1.05,1],[1.29,-224,60,1.43,1],[2.08,-107,10,1.21,1],[2.43,-184,28,1.21,1],
+        [3.58,-143,39,1.31,1],[4.3,3,104,1.51,0.35],[4.74,12,106,1.38,0],[5.36,0,-111,1.26,0],[7,0,-Y-200,0.55,0]]
+    ];
+    const enemies=[
+      [[0,edge,28,1,0],[1.09,179,39,1,0],[1.97,41,40,1.13,0],[2.78,124,-24,0.95,0.06],
+        [3.8,137,7,1,0],[4.45,170,18,1.16,0.11],[5.29,327,-151,1.08,-0.3],[6.8,edge,-50,1,-0.54]],
+      [[0,edge,-270,1,-0.41],[1.53,120,-35,1,-0.11],[2.3,8,-52,1.12,0],[2.8,5,25,1.14,0.16],
+        [3.51,18,4,1.18,0.05],[4.22,149,1,0.93,-0.22],[5.65,265,249,0.89,-0.65],[7,428,Y+300,0.76,-1]],
+      [[0,edge,252,0.8,0.35],[1.66,147,79,0.94,0.34],[2.78,0,51,1.13,0.71],[4.82,0,51,1.13,0.71],
+        [5.6,105,398,1.1,0.32],[6.56,edge,267,0.7,0]],
+      [[0,edge,-273,1,-0.2],[1.7,99,23,1.05,0],[2.87,176,23,1.08,0.16],[3.42,96,125,1.05,-0.15],
+        [4.17,-188,75,1.06,-1.68],[4.92,-129,-24,1.08,-2.24],[5.38,-73,174,1,-1.92],[6.88,-edge,320,0.78,-2]],
+      [[0,edge,99,1,0],[1.33,166,38,1.03,0],[2.08,96,10,1.14,0],[2.43,30,28,1.14,0],
+        [3.58,73,39,1.14,0],[4.3,128,-77,1.09,-0.73],[4.74,12,-100,1,-1],[5.4,0,-Y-400,0.86,-1]]
+    ];
+    const [x,y,s,a]=pose(u,paths[id]);
+    const [hx,hy,z,b]=pose(u,enemies[id]);
+    const hit=[4.41,3.48,5.06,5.36,2.05][id];
+    const recoil=gate(u,hit-0.05,hit+0.02,hit+0.09,hit+0.46);
+    at(11*recoil*cos(u*69),13*recoil*sin(u*45),1+0.08*recoil,0,()=>{
+      for(const side of sides) {
+        const trail=Array.from({length:21},(_,i)=>{
+          const [x,y,s,a]=pose(u+(i-20)*0.033,paths[id]);
+          return [x+cos(a*PI/2)*s*side*44,y+sin(a*PI/2)*s*side*44];
+        });
+        S.ribbon(c,trail,18,col,0.9);
+      }
+      const plates=id===0?0:id===1?r(u,3.5,4.49):1;
+      const frozen=id===2?min(2.14,max(0,u-2.78)):0;
+      const clock=t-frozen;
+      const bite=id===4?1-r(u,1.67,2.08):0.5+0.44*sin(clock*4);
+      borer(hx,hy,z,b*PI/2,bite,plates,0.68*sin(clock*1.25),12,clock);
+
+      if(id===0) {
+        // Dodge a green lance, then arc the signal back through the carapace.
+        const fire=gate(u,1.45,1.77,2.18,2.44);
+        alpha(fire,()=>{
+          const q=[hx-(X+530)*r(u,1.55,1.93),hy];
+          line([[hx,hy],q],venom,40*fire);
+          line([[hx,hy],q],ivory,14*fire);
+          glint(hx,hy,116*fire,venom);
+        });
+        const charge=gate(u,2.6,3.3,4.5,4.94);
+        alpha(charge,()=>{
+          for(const side of sides) {
+            const target=[hx,hy];
+            const point=[x-77*s,y+side*121*s];
+            S.bolt(c,...point,...target,floor(t*20)+side*27,charge,'#55dbff');
+            glint(...point,37,ivory);
+          }
+          for(let i=0;i<6;i++) {
+            const k=r(u,3+i*0.19,3.45+i*0.19);
+            ring(hx+i*54,hy,88*k,'#95efff',6);
+            glint(hx+i*54,hy,40*k,'#92f7ff');
+          }
+        });
+      } else if(id===1) {
+        // Two intersecting scythe strokes, with the armour peeling away on the return pass.
+        cut(-10,-46,-0.79,u-2.12,gold);
+        cut(21,1,-0.81,u-3.31,ivory);
+        cut(21,1,0.84,u-3.43,gold);
+        fragments(25,7,u-3.51,shell);
+        for(let i=0;i<40;i++) {
+          const v=p(u,2.2+n(i)*1.22,6.45);
+          if(v>0)at((n(i+77)-0.5)*1172*v,1020*v*v-650*v*n(i+81),sin(v*PI),v*10+i,()=>{
+            ellipse(0,0,9,23,'#ffbfae',ivory);
+          });
+        }
+      } else if(id===2) {
+        // The ice grows from the feet towards the eye. The butterfly
+        // folds into a dive and smashes the suspended block.
+        const ice=gate(u,2.01,3.79,4.95,5.2);
+        for(let i=0;i<12;i++){
+          const rad=125+54*n(i),angle=i*tau/12;
+          const q=polar(0,51,angle,rad);
+          const k=r(ice,0.075*i,0.075*i+0.16);
+          if(!k)continue;
+          at(...q,k,angle+PI/2,()=>{
+            poly([[-63,23],[0,-78],[63,25],[0,138]],fade(0,-78,0,138,'#e8feff','#8672d192','#99eaff60'),ivory,2);
+            line([[0,-78],[0,132]],'#b9edff',3);
+            glint(0,-68,15);
+          });
+        }
+        if(u<5)glow(0,51,292,ivory,ice*0.35);
+        cut(0,51,PI/2,u-4.96,ivory,793);
+        fragments(0,51,u-5.07,'#99caff',54);
+      } else if(id===3) {
+        // A tether from the sting to the eye. Bank around the anchor and
+        // sling the machine into the field, throwing up a wake of grain.
+        const cable=gate(u,2.2,2.48,5.24,5.44);
+        const tail=polar(x,y,(a+1)*PI/2,117*s);
+        alpha(cable,()=>{
+          const end=[lerp(tail[0],hx,cable),lerp(tail[1],hy,cable)];
+          line([tail,end],ink,18);
+          line([tail,end],gold,10);
+          for(let j=0;j<13;j++) {
+            const f=frac(j/13+t*1.4);
+            disc(lerp(tail[0],end[0],f),lerp(tail[1],end[1],f),5,ivory);
+          }
+          for(let i=0;i<3;i++){
+            const a=i*PI/3+t*2;
+            const pts=Array.from({length:7},(_,k)=>polar(hx,hy,a+k*PI/3,49+i*16));
+            line(pts,gold,4);
+          }
+        });
+        burst(109,2,u-2.47,gold,191);
+        fragments(-78,174,u-5.36,'#aa602b',40);
+      } else {
+        const grind=gate(u,1.89,2.09,3.76,4.37);
+        alpha(grind,()=>{
+          for(let i=0;i<35;i++){
+            const d=frac(u*2.97+n(i)),a=i*2.4;
+            const point=k=>[x+154+k*171*cos(a),y+k*325*sin(a)+k*k*48];
+            line([point(d),point(d*0.68)],rgba(gold,1-d),5);
+          }
+          glint(x+152,y,80+29*sin(t*30),gold);
+        });
+        const lift=gate(u,4.55,4.94,5.54,6.49);
+        alpha(lift,()=>{
+          for(let i=0;i<41;i++){
+            const x=(n(i)-0.5)*967,y=Y*(2*frac(i*0.1+t*1.3)-1);
+            line([[x,y],[x,y-240]],rgba(i%2?gold:'#ff6880',0.46),2+n(i)*5);
+          }
+          cut(0,-50,PI/2,u-4.81,'#ff2244',Y*1.65);
+        });
+        burst(0,-133,u-4.92,gold,506);
+      }
+      bug(x,y,s,id,a*PI/2,u);
+      const contact=pose(hit,enemies[id]);
+      burst(contact[0]-(id===4?73:0),contact[1],u-hit,col,413,78);
+    });
+  }
+
 
   function realm(id,u) {
     const col=flags[id], dusk=['#156392','#ed9361','#7756a8','#da5a34','#84324c'][id];
@@ -330,18 +568,7 @@ export function frame(S,t) {
     });
     // The shadow passes over the realm before each crest bursts into colour.
     sky(rgba(ink,0.51-0.27*wake));
-    const angle=q=>PI/2+0.6*sin(q*2+id)-wake*1.64;
-    const flight=q=>[lerp(-X-154,0,r(q,0,1.6))+sin(q*1.7)*133+(X+420)*r(q,5.6,7),
-      sin(q*2+id)*103-101*events+116*sin(q*3)*events];
-    for(const j of sides) {
-      const pts=Array.from({length:22},(_,i)=>{
-        const q=u-1.54+i*0.072,[x,y]=flight(q);
-        return [x+cos(angle(q))*j*43,y+sin(angle(q))*j*43];
-      });
-      S.ribbon(c,pts,22,col,0.8);
-    }
-    bug(...flight(u),0.78+events*0.98+0.4*wake,id,angle(u),u);
-    burst(...flight(3.3),u-3.3,col,405,61);
+    duel(id,u);
     alpha(gate(u,0,0.6,5,6),()=>{
       const y=min(375,Y*0.72);
       rect(-230,y-42,460,83,fade(-230,0,230,0,'#0b081600',ink,ink,'#0b081600'));
@@ -358,6 +585,13 @@ export function frame(S,t) {
     sky('#0a061a','#2c153e',ink);
     glow(0,0,900,'#a55aff',0.7);
     disc(0,0,303,ink);ring(0,0,304,'#ff516c',5);
+    const knot=gate(u,0,1.55,6.85,8.58);
+    if(knot)borer(54*sin(u*3)*(1-bind),316*(1-knot),1.34*knot,-PI/2+0.69*sin(u*4)*(1-bind),0.48+0.42*sin(t*5),1,-1.56,7);
+    const thread=q=>polar(0,0,q*2.66-PI/2,lerp(498,69,r(q,0.67,6.76)));
+    for(let i=0;i<3;i++){
+      const pts=Array.from({length:45},(_,k)=>thread(max(0,u-(44-k)*0.062-i*0.04)));
+      alpha(knot,()=>line(pts,i===0?ivory:'#b3f6ff',3-i*0.6));
+    }
     for(let j=0;j<6;j++) {
       const a=j*tau/6-PI/2+u*0.24;
       const R=329+(1-bind)*116;
@@ -371,11 +605,152 @@ export function frame(S,t) {
       line([[x,y],[x*(1-bind),y*(1-bind)]],gold,3);
       if(j!==5) bug(x,y,0.73,j,a-PI/2,t);
     }
-    bug(0,lerp(-Y-100,0,r(u,0,3.2)),1.41,5,0,t);
+    if(knot)bug(...thread(u),knot,5,2.66*u+PI/2,t);
+    for(let i=0;i<6;i++){
+      const a=i*PI/3+u*0.24-PI/2;
+      const pull=gate(u,5.77+i*0.22,6.06+i*0.22,7.86,8.43);
+      if(pull) {
+        const tip=polar(0,0,a,302);
+        line([tip,polar(0,0,a,302*(1-pull))],flags[i],15);
+        line([tip,polar(0,0,a,302*(1-pull))],ivory,4);
+      }
+    }
+    glow(0,0,695,ivory,gate(u,6.81,7.68,7.74,8.62));
     for(let i=0;i<6;i++) burst(...polar(0,0,i*tau/6,188),u-6-i*0.25,flags[i],366);
     if(restore)rose(0,0,restore*(295+1245*r(u,9,12)),u*0.19);
     motes(u,ivory);
   }
+
+  // Last strike. The sword and all six afterimages are pivoted at the
+  // wrist of the same HQ arm, even through the overhead swing.
+  function lastStrike(u) {
+    const hit=7.1,split=r(u,7.52,9.17),recover=r(u,9.3,11.7);
+    const surge=gate(u,5.4,6.92,7.43,8.73);
+    const arm=0.49+1.57*r(u,1.9,5.2)+0.13*surge-1.61*recover;
+    const hand=[83+3*cos(arm)+165*sin(arm),-135-3*sin(arm)+165*cos(arm)];
+    const rotation=q=>0.22+0.22*r(q,2,5.4)-1.51*r(q,6.49,hit)
+      -0.30*r(q,7.37,7.82)+1.05*r(q,8.2,10.1);
+    const blade=gate(u,1.25,4.47,9.23,11.55);
+    // On wider frames the blade tips into depth as it passes overhead.
+    // Keep the point and its wake in the shot on the same projection.
+    const reach=q=>1-0.23*(1-r(Y,500,637))*(1-r(abs(rotation(q)),0.38,0.93));
+    const camera=1+surge*0.14+0.5*recover;
+    const kick=gate(u,7.08,7.16,7.23,7.88);
+    const bottom=171-recover*138;
+    const ground=(bottom+255)*camera+10*kick*cos(u*79);
+    sky('#0f0a22',mix('#39214b','#f57e50',split),mix('#581b3b',ivory,split));
+    const y=-205;
+    const fly=r(u,0.1,2.7), strain=r(u,1.14,6.63);
+    const dissolve=r(u,4.7,6.55);
+    // The eclipse forces its way out of the six-sided seal above the city.
+    const radius=249+132*fly;
+    glow(0,y,797,split?gold:'#7738b4',0.74);
+    for(let i=0;i<60;i++){
+      const a=i*tau/60+0.12*u;
+      poly([polar(0,y,a-0.014,2300),polar(0,y,a,154),polar(0,y,a+0.014,2300)],rgba(gold,0.06+split*0.21));
+    }
+    rose(0,y,radius,0.09*t);
+    disc(0,y,radius*0.89,rgba(ink,1-split));
+    for(const j of sides)for(let i=0;i<9;i++) {
+      tower(j*(185+118*i+32*fly),ground+5,1.25+n(i+12)*1.43,wine);
+    }
+    rect(-X,ground,2*X,Y,fade(0,ground,0,ground+129,gold,wine,ink));
+    for(let i=0;i<6;i++){
+      const w=240+i*80, y=ground+23+i*40;
+      rect(-w,y,w*2,40,fade(0,y,0,y+40,gold,'#61243c',ink));
+    }
+    ellipse(0,ground,141*camera,12,'#1e0c22aa');
+    // The two halves follow the actual angle of the blade through the eye.
+    const plane=rotation(hit);
+    const foeY=y-(1-fly)*(Y+107)+31*sin(u*3)*(1-strain);
+    const size=fly*(1+0.37*strain);
+    if(fly>0 && split<1)for(const side of sides){
+      const dx=cos(plane)*side*(X+339)*split,dy=sin(plane)*side*459*split;
+      at(dx,foeY+dy,1,plane+side*split*0.52,()=>{
+        c.beginPath();c.rect(0,-2500,side*2500,5000);c.clip();
+        c.rotate(-plane);
+        borer(0,0,size,-PI/2,0.19+0.39*sin(5*u)+0.41*strain,1,1.61,7);
+        if(u>hit) {
+          c.rotate(plane);
+          rect(-8,-1186,16,1357,ivory);
+        }
+      });
+    }
+    // Each strand of spider silk transfers its colour to the weapon.
+    const h=[hand[0]*camera,(bottom+hand[1])*camera];
+    for(let i=0;i<6;i++) {
+      const a=i*PI/3+t*0.23;
+      const v=polar(0,y,a,217+38*sin(u*1.8));
+      const f=r(u,1.16+i*0.48,2.76+i*0.48);
+      const point=[lerp(v[0],h[0],f),lerp(v[1],h[1],f)-229*sin(f*PI)];
+      alpha(1-dissolve,()=>{
+        if(f<1) {
+          const q=polar(0,y,a+PI/3,217+38*sin(u*1.8));
+          line([v,[0,y],q,v],rgba(flags[i],0.8*(1-f)),4);
+          glint(...point,27,flags[i]);
+        }
+        if(f>0){
+          const pts=Array.from({length:19},(_,k)=>{
+            const v=k/18;
+            return [lerp(point[0],h[0],v)+78*sin(v*PI)*sin(i+t*3),lerp(point[1],h[1],v)];
+          });
+          S.ribbon(c,pts,17,flags[i],1);
+        }
+      });
+      burst(...h,u-2.76-i*0.48,flags[i],111,16);
+    }
+    at(12*kick*sin(u*119),10*kick*cos(u*79),camera,0,()=>{
+      at(0,bottom,1,0,()=>{
+        for(const side of sides)at(0,0,side,0,()=>{
+          for(let i=0;i<12;i++){
+            const hem=j=>[98+j*12+36*sin(u*4+j*0.15),236-16*cos(t*5+j*0.55)];
+            poly([[16,-136],[74,-133],hem(i+1),hem(i)],mix(wine,'#fc284c',0.5+0.46*sin(i*1.5+t*3)));
+            line([hem(i),hem(i+1)],gold,4);
+          }
+        },1);
+        robot(0,0,1,{arms:[0.37+0.69*surge,arm],item:1,shine:surge});
+        if(!blade)return;
+        glow(...hand,187,gold,blade);
+        const trail=gate(u,6.53,6.93,7.44,8.24);
+        if(trail)for(let i=0;i<6;i++) {
+          const pts=Array.from({length:36},(_,k)=>{
+            const q=u-(35-k)*0.024;
+            return polar(...hand,rotation(q)-PI/2,(189+i*39)*reach(q));
+          });
+          S.ribbon(c,pts,26,flags[i],trail);
+        }
+        at(...hand,blade,rotation(u),()=>{
+          // Double bevel, glass centre and the six gems in the guard.
+          poly([[0,-457],[-37,-331],[-25,-99],[0,-57],[25,-99],[37,-331]],G(),ink,7);
+          poly([[0,-444],[-29,-333],[-17,-111],[0,-84]],ivory);
+          poly([[0,-444],[29,-333],[17,-111],[0,-84]],'#d36824');
+          poly([[0,-402],[-14,-313],[0,-101],[14,-313]],wine,gold,3);
+          rect(-8,-72,16,108,ink);disc(0,32,12,gold);
+          for(const d of sides)at(0,-58,d,0,()=>{
+            poly([[0,-21],[62,-40],[102,-93],[85,-21],[0,14]],G(),ink,4);
+            for(let j=0;j<3;j++) {
+              const q=[25+j*22,-14-j*8];
+              disc(...q,10,ink);disc(...q,7,flags[j+(d===1?3:0)]);
+            }
+          },1);
+          glint(0,-417,31+surge*30);
+          glint(0,-74,29);
+        },blade*reach(u));
+      });
+    });
+    // Hold contact briefly. The fractures and sunlight follow the same cut.
+    cut(0,y,plane-PI/2,u-6.99,ivory,Y+X);
+    if(u>=hit) {
+      glow(0,y,672,ivory,0.91*(1-r(u,7.17,7.72)));
+      fragments(0,y,u-7.51,shell,62);
+      for(let i=0;i<6;i++){
+        const q=polar(0,y,i*PI/3,111);
+        burst(...q,u-7.6-i*0.12,flags[i],496,46);
+      }
+    }
+    motes(t,gold,123);
+  }
+
 
   function coronation(u) {
     const ignite=r(u,4,11), dawn=r(u,18,25), seat=r(u,17.3,19.2);
@@ -497,7 +872,9 @@ export function frame(S,t) {
   else if(t<31) seal(t-16);
   else if(t<66) realm(floor((t-31)/7),(t-31)%7);
   else if(t<78) silk(t-66);
-  else coronation(t-78);
-  for(const cut of [16,31,38,45,52,59,66,78])
+  else if(t<104) coronation(t-78);
+  else if(t<116) lastStrike(t-104);
+  else coronation(t-90);
+  for(const cut of [16,31,38,45,52,59,66,78,104,116])
     if(abs(t-cut)<0.38) sky(rgba(ivory,gate(t,cut-0.24,cut,cut,cut+0.38)*0.9));
 }
