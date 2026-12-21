@@ -36,29 +36,72 @@
     c.restore();
   }
 
-  // Midpoint displacement with repeatable forks. Return strokes reuse the
-  // exact path of the leaders instead of changing shape at the join.
-  function bolt(c,a,b,seed,size,progress=1,colour=blue,depth=2) {
-    if(progress<=0||size<=0) return;
-    const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    if(length<1) return;
+  // Keep the electrodes fixed. Large bends drift slowly while finer
+  // filaments curl and split faster. Every position uses the act clock.
+  function bolt(c,t,a,b,seed,size,progress=1,colour=blue,depth=2) {
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=hypot(dx,dy);
+    if(progress<=0||size<0.035||length<1)return;
+    const angle=Math.atan2(dy,dx),scale=min(1,length/220);
     let pts=[a,b];
-    for(let level=0;level<(depth?5:3);level++) {
+    for(let level=0;level<(depth?5:3);level++){
       const next=[];
-      for(let i=0;i<pts.length-1;i++) {
-        const p=pts[i],q=pts[i+1],v=(noise(seed+51*level+i)-0.5)*0.64;
+      for(let i=0;i<pts.length-1;i++){
+        const p=pts[i],q=pts[i+1],n=seed*97+level*53+i;
+        const drift=t*(2.2+level*2.3+noise(n+11)*2);
+        const v=(noise(n)-0.5)*0.43+0.18*sin(n+drift)+0.062*cos(n-drift*1.61);
         next.push(p,[(p[0]+q[0])/2+v*(p[1]-q[1]),(p[1]+q[1])/2+v*(q[0]-p[0])]);
       }
-      next.push(b); pts=next;
+      next.push(b);pts=next;
     }
-    const path=pts.slice(0,1+Math.floor((pts.length-1)*progress));
-    if(path.length<2) return;
-    line(c,path,colour+'30',size*8); line(c,path,colour+'b5',size*2.7); line(c,path,white,size);
-    if(depth) for(let k=4;k<path.length-1;k+=8) {
-      const dir=Math.atan2(b[1]-a[1],b[0]-a[0])+(noise(seed+k)>0.5?1:-1)*(0.46+noise(seed+113*k));
-      bolt(c,pts[k],polar(...pts[k],dir,length*0.26),seed*2+k,size*0.46,
-        Math.min(1,(path.length-k)/8),colour,depth-1);
+    const count=pts.length-1;
+    const at=u=>{
+      const f=min(1,max(0,u))*count,i=min(count-1,floor(f));
+      return mix(pts[i],pts[i+1],f-i);
+    };
+    const tip=at(progress),trace=pts.slice(0,Math.ceil(count*progress));
+    trace.push(tip);
+    line(c,trace,colour+'21',size*11);
+    line(c,trace,colour+'55',size*5);
+    line(c,trace,colour,size*2.35);
+    line(c,trace,white,size);
+    if(!depth)return;
+    const normal=angle+PI/2;
+    for(let k=4;k<count*progress;k+=7){
+      const sign=noise(k+seed)>0.5?1:-1,clock=t*4.6+seed+k;
+      const dir=angle+sign*(0.62+noise(seed+k)*0.66+sin(clock)*0.31);
+      const reach=min(113,length*0.25)*(0.72+0.28*cos(clock));
+      const q=min(1,(progress*count-k)/5);
+      bolt(c,t,pts[k],polar(...pts[k],dir,reach),seed*2+k,size*0.42*q,q,colour,depth-1);
     }
+    if(depth<2)return;
+    // Two loose strands wrap the core. The current moves along the same
+    // changing path as the leader, including while the key is turning.
+    for(const d of sides){
+      const strand=seq(49,i=>{
+        const u=i/48;
+        return polar(...at(u*progress),normal,d*size*3.6*sin(PI*u)*sin(25*u-9*t+seed+d));
+      });
+      line(c,strand,colour+'b0',size*0.55);
+      const head=wrap(t*1.46+seed*0.37+d*0.25);
+      const pulse=seq(10,i=>at(progress*max(0,head-i*0.015)));
+      line(c,pulse,white+'ae',size*1.8);
+      glow(c,...pulse[0],size*10,colour,0.72);
+    }
+    // Hot chips peel off the conductor and scatter at its leading edge.
+    veil(c,min(1,size/2)*min(1,progress*5),()=>{
+      glow(c,...tip,13*size,colour,0.66);
+      for(let j=0;j<48;j++){
+        const n=seed*71+j,u=wrap(t*(1.25+noise(n)*1.9)+noise(n+29));
+        const p=j<28?at(progress*noise(n+7)):tip;
+        const dir=j<28?normal+PI*(j%2)+0.9*(noise(n+13)-0.5):noise(n+3)*tau;
+        const reach=scale*(31+noise(n+19)*(j<28?77:123));
+        const point=v=>[p[0]+cos(dir)*v*reach,p[1]+sin(dir)*v*reach+53*v*v];
+        const end=point(u);
+        line(c,[point(max(0,u-0.21)),end],rgba(j%3?colour:gold,1-u*u),3.5*(1-u));
+        disc(c,...end,2.55*(1-u*u),white);
+        if(j%8===0)star(c,...end,6*sin(PI*u),colour);
+      }
+    });
   }
 
   function sparks(c,p,t,r,seed) {
@@ -243,9 +286,9 @@
         veil(c,gate(t,26+i*0.92,26.6+i*0.92,28+i*0.92,29+i*0.92),()=>star(c,...pt,36,col));
         sparks(c,center,t-28-i*0.92,150,21+i);
         const source=polar(0,0,a,436);
-        bolt(c,source,center,47+i,3*gate(t,32,35,39,42),phase(t,32,36),col);
+        bolt(c,t,source,center,47+i,3*gate(t,32,35,39,42),phase(t,32,36),col);
       });
-      bolt(c,mast,center,14,4*gate(t,36,38,42,44),phase(t,36,38));
+      bolt(c,t,mast,center,14,4*gate(t,36,38,42,44),phase(t,36,38));
       ripple(c,...center,(t-41)/4,gold,971);
       sparks(c,center,t-41.5,472,9);
       dark(c,X,Y,end);
@@ -367,7 +410,7 @@
       if(!q)continue;
       const col=band[i%5];
       line(c,[contact,next],rgba(col,q),6);
-      if(i%4===0)bolt(c,center,contact,31+i,2*q,rise(t,at-0.48,at+0.04),col,1);
+      if(i%4===0)bolt(c,t,center,contact,31+i,2*q,rise(t,at-0.48,at+0.04),col,1);
       star(c,...contact,22*q,col);
     }
   }
@@ -420,7 +463,7 @@
         line(c,cable,night,13);line(c,cable,copper,7);
         for(let j=2;j<36;j+=4)disc(c,...cable[j],4,white);
       });
-      bolt(c,jaw,shaft,80,3*gate(t,19,21,26,27),rise(t,19,21),gold);
+      bolt(c,t,jaw,shaft,80,3*gate(t,19,21,26,27),rise(t,19,21),gold);
       sparks(c,shaft,t-26,239,77);
       // Radial watertight shutters meet over the fracture, then reopen.
       risingWater(c,X,Y,t,gate(t,13,25.9,26,31.3));
@@ -438,7 +481,7 @@
         label(c,0,277,'SEALED',41,aqua);
       });
       for(const d of sides){
-        bolt(c,[d*384,178],[0,178],d+21,3*gate(t,40,42,45,47),phase(t,40,43),aqua);
+        bolt(c,t,[d*384,178],[0,178],d+21,3*gate(t,40,42,45,47),phase(t,40,43),aqua);
         ripple(c,d*277,142,(t-43)/4,gold,379);
       }
       dark(c,X,Y,1-rise(t,0,1)+close);
@@ -475,11 +518,11 @@
       place(cradle,x,y+514*(1-home),z,0,home*alpha);
       place(spine,x,y,z,swing,alpha*(1-zoom));
       if(t<17){
-        for(const d of sides)bolt(c,strike,[d*399,170],35+d,5*gate(t,7.4,8,14,17),rise(t,7.4,9),gold);
+        for(const d of sides)bolt(c,t,strike,[d*399,170],35+d,5*gate(t,7.4,8,14,17),rise(t,7.4,9),gold);
       }
       for(let j=0;j<5;j++){
         const p=[(j-2)*183,59*sin(j*4)];
-        bolt(c,[p[0]*1.4,-Y],p,j+19,4*gate(t,22+j,23+j,25+j,27+j),rise(t,22+j,23+j),band[j]);
+        bolt(c,t,[p[0]*1.4,-Y],p,j+19,4*gate(t,22+j,23+j,25+j,27+j),rise(t,22+j,23+j),band[j]);
         ripple(c,...p,(t-23-j)/3.3,band[j],270);
       }
       veil(b,home,()=>{
@@ -504,7 +547,7 @@
           const xx=x+d*(514-466*q);
           plate(b,xx+(d<0?-240:0),yy,240,16);
           disc(b,xx,yy+8,7,band[j%5]);
-          bolt(b,[xx,yy+8],[x,yy+8],15+j,1.7*q,1,band[j%5],0);
+          bolt(b,t,[xx,yy+8],[x,yy+8],15+j,1.7*q,1,band[j%5],0);
         }
       });
       const friend=dog((X-226)*k,(Y+339)*k,324*k,t,{alpha:home*alpha,sit:rise(t,41,45),
@@ -515,7 +558,7 @@
         sparks(c,tip,t-37.9,218,21+d);
       }
       const mast=[friend.antenna[0]/k-X,friend.antenna[1]/k-Y];
-      bolt(c,[x,y],mast,78,3*gate(t,45,46,47,48),rise(t,45,46));
+      bolt(c,t,[x,y],mast,78,3*gate(t,45,46,47,48),rise(t,45,46));
       star(c,...mast,29*gate(t,46,47,48,50),gold);
       veil(c,lock,()=>label(c,0,419,'01 / 41',48,aqua));
       dark(c,X,Y,1-rise(t,0,1));
