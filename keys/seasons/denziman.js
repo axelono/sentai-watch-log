@@ -1,9 +1,9 @@
-// Denziman (1980) — The Last Signal. One facility, one current, one caretaker.
+// Denziman — The Bell Beneath the Sea
 (function (root) {
   'use strict';
-  const { themes, svgEl, pageLayer, lerp, clamp } = root.SentaiKeyTurnKit;
+  const { themes, lerp } = root.SentaiKeyTurnKit;
   const gold = '#ffce72', white = '#f8ffff', aqua = '#8fe2e0';
-  const { tau, phase, rise, gate, noise, mix, shift, polar, stageLayers, line, poly, disc, fade, glow } = root.SentaiKeyTurnKit.canvas;
+  const { tau, phase, rise, gate, noise, mix, pose, polar, theatre, line, poly, disc, fade, glow } = root.SentaiKeyTurnKit.canvas;
   function star(c, x, y, r, colour) {
     glow(c,x,y,r*1.6,colour,0.82);
     poly(c, [[x-r,y],[x-r*0.1,y-r*0.1],[x,y-r*1.4],[x+r*0.1,y-r*0.1],
@@ -12,8 +12,6 @@
 
   const blue = '#52bcff', copper = '#e78648', night = '#020711';
   const sides = [-1,1];
-  const spin = (a,x=0,y=0) => ' rotate('+a+' '+x+' '+y+')';
-  const set = (node,s) => node.setAttribute('transform',s);
   const wrap = a => a-Math.floor(a);
 
   const { caretaker } = root.SentaiKeyTurnKit.canvas;
@@ -38,29 +36,72 @@
     c.restore();
   }
 
-  // Midpoint displacement with repeatable forks. Return strokes reuse the
-  // exact path of the leaders instead of changing shape at the join.
-  function bolt(c,a,b,seed,size,progress=1,colour=blue,depth=2) {
-    if(progress<=0||size<=0) return;
-    const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    if(length<1) return;
+  // Keep the electrodes fixed. Large bends drift slowly while finer
+  // filaments curl and split faster. Every position uses the act clock.
+  function bolt(c,t,a,b,seed,size,progress=1,colour=blue,depth=2) {
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=hypot(dx,dy);
+    if(progress<=0||size<0.035||length<1)return;
+    const angle=Math.atan2(dy,dx),scale=min(1,length/220);
     let pts=[a,b];
-    for(let level=0;level<(depth?5:3);level++) {
+    for(let level=0;level<(depth?5:3);level++){
       const next=[];
-      for(let i=0;i<pts.length-1;i++) {
-        const p=pts[i],q=pts[i+1],v=(noise(seed+51*level+i)-0.5)*0.64;
+      for(let i=0;i<pts.length-1;i++){
+        const p=pts[i],q=pts[i+1],n=seed*97+level*53+i;
+        const drift=t*(2.2+level*2.3+noise(n+11)*2);
+        const v=(noise(n)-0.5)*0.43+0.18*sin(n+drift)+0.062*cos(n-drift*1.61);
         next.push(p,[(p[0]+q[0])/2+v*(p[1]-q[1]),(p[1]+q[1])/2+v*(q[0]-p[0])]);
       }
-      next.push(b); pts=next;
+      next.push(b);pts=next;
     }
-    const path=pts.slice(0,1+Math.floor((pts.length-1)*progress));
-    if(path.length<2) return;
-    line(c,path,colour+'30',size*8); line(c,path,colour+'b5',size*2.7); line(c,path,white,size);
-    if(depth) for(let k=4;k<path.length-1;k+=8) {
-      const dir=Math.atan2(b[1]-a[1],b[0]-a[0])+(noise(seed+k)>0.5?1:-1)*(0.46+noise(seed+113*k));
-      bolt(c,pts[k],polar(...pts[k],dir,length*0.26),seed*2+k,size*0.46,
-        Math.min(1,(path.length-k)/8),colour,depth-1);
+    const count=pts.length-1;
+    const at=u=>{
+      const f=min(1,max(0,u))*count,i=min(count-1,floor(f));
+      return mix(pts[i],pts[i+1],f-i);
+    };
+    const tip=at(progress),trace=pts.slice(0,Math.ceil(count*progress));
+    trace.push(tip);
+    line(c,trace,colour+'21',size*11);
+    line(c,trace,colour+'55',size*5);
+    line(c,trace,colour,size*2.35);
+    line(c,trace,white,size);
+    if(!depth)return;
+    const normal=angle+PI/2;
+    for(let k=4;k<count*progress;k+=7){
+      const sign=noise(k+seed)>0.5?1:-1,clock=t*4.6+seed+k;
+      const dir=angle+sign*(0.62+noise(seed+k)*0.66+sin(clock)*0.31);
+      const reach=min(113,length*0.25)*(0.72+0.28*cos(clock));
+      const q=min(1,(progress*count-k)/5);
+      bolt(c,t,pts[k],polar(...pts[k],dir,reach),seed*2+k,size*0.42*q,q,colour,depth-1);
     }
+    if(depth<2)return;
+    // Two loose strands wrap the core. The current moves along the same
+    // changing path as the leader, including while the key is turning.
+    for(const d of sides){
+      const strand=seq(49,i=>{
+        const u=i/48;
+        return polar(...at(u*progress),normal,d*size*3.6*sin(PI*u)*sin(25*u-9*t+seed+d));
+      });
+      line(c,strand,colour+'b0',size*0.55);
+      const head=wrap(t*1.46+seed*0.37+d*0.25);
+      const pulse=seq(10,i=>at(progress*max(0,head-i*0.015)));
+      line(c,pulse,white+'ae',size*1.8);
+      glow(c,...pulse[0],size*10,colour,0.72);
+    }
+    // Hot chips peel off the conductor and scatter at its leading edge.
+    veil(c,min(1,size/2)*min(1,progress*5),()=>{
+      glow(c,...tip,13*size,colour,0.66);
+      for(let j=0;j<48;j++){
+        const n=seed*71+j,u=wrap(t*(1.25+noise(n)*1.9)+noise(n+29));
+        const p=j<28?at(progress*noise(n+7)):tip;
+        const dir=j<28?normal+PI*(j%2)+0.9*(noise(n+13)-0.5):noise(n+3)*tau;
+        const reach=scale*(31+noise(n+19)*(j<28?77:123));
+        const point=v=>[p[0]+cos(dir)*v*reach,p[1]+sin(dir)*v*reach+53*v*v];
+        const end=point(u);
+        line(c,[point(max(0,u-0.21)),end],rgba(j%3?colour:gold,1-u*u),3.5*(1-u));
+        disc(c,...end,2.55*(1-u*u),white);
+        if(j%8===0)star(c,...end,6*sin(PI*u),colour);
+      }
+    });
   }
 
   function sparks(c,p,t,r,seed) {
@@ -74,661 +115,464 @@
     }
   }
 
-  function cable(c,a,b,sag,width,colour='#2b4259') {
-    const pts=Array.from({length:35},(_,k)=>{
-      const q=k/34, p=mix(a,b,q);
-      p[1]+=4*q*(1-q)*sag; return p;
+
+  const {space,ring,path,box,rgba,label}=root.SentaiKeyTurnKit.canvas;
+  const {sin,cos,PI,max,min,abs,hypot,floor}=Math;
+  const band=['#fa4742','#439eff','#ffda3a','#3af19c','#ff6bac'];
+  const seq=(n,f)=>Array.from({length:n},(_,j)=>f(j));
+  function veil(c,q,draw){
+    if(q<=0)return;
+    c.save();c.globalAlpha*=min(1,q);draw();c.restore();
+  }
+  function dark(c,X,Y,q){veil(c,q,()=>box(c,-X,-Y,X*2,Y*2,night));}
+  function ripple(c,x,y,t,col,r){
+    if(t<0||t>1)return;
+    veil(c,1-t,()=>{
+      ring(c,x,y,r*t,col,7);ring(c,x,y,r*t*0.86,white,1.7);
+      glow(c,x,y,130,col);
     });
-    line(c,pts,night,width+3); line(c,pts,colour,width);
-    line(c,pts.map(([x,y])=>[x,y-width*0.27]),'#96afc56e',width*0.12);
   }
-
-  // Layered service gallery. Distant bays, conduit racks, cable loops,
-  // suspended chains and machinery share one travelling camera.
-  function gallery(c,w,h,t,travel,power,corrupt=0) {
-    const u=Math.min(w,h), floor=h*0.79;
-    c.fillStyle=fade(c,0,0,0,h,night,'#14283a','#071322',night);
-    c.fillRect(0,0,w,h);
-    const step=u*0.43, pan=travel*0.64;
-    for(let k=-1;k<w/step+2;k++) {
-      const x=(k-wrap(pan))*step,n=k+Math.floor(pan);
-      const live=clamp(power*1.7-0.67*noise(n+58),0,1);
-      const colour=corrupt>0.4?'#ff3859':blue;
-      c.fillStyle=fade(c,x,0,x+step,0,'#050b19','#263f56','#0c1d2a');
-      c.fillRect(x,0,step-1,floor);
-      for(let j=0;j<6;j++) {
-        const y=floor*j/6;
-        line(c,[[x,y],[x+step,y+floor/6]],'#08141f',8);
-        plate(c,x,y,step,6);
-        for(let l=0;l<6;l++) disc(c,x+step*0.5+9*l,y+16,1.6,l<live*7?colour:'#121a26');
-      }
-      wheel(c,x+step*0.49,h*0.395,u*0.144,t*live*0.83+n);
-      for(let j=0;j<4;j++) {
-        const dx=x+j*7;
-        line(c,[[dx,0],[dx,floor]],j%2?'#2f4557':'#102539',6);
-        for(let l=0;l<4;l++) plate(c,dx-4,l*h*0.22+34,9,8);
-      }
-      const light=[x+step*0.55,h*0.155];
-      glow(c,...light,u*0.27,colour,live);
-      if(live>0.1) {
-        poly(c,[light,[light[0]-u*0.24,floor],[light[0]+u*0.24,floor]],fade(c,0,light[1],0,floor,colour+'47',colour+'00'));
-        line(c,[[light[0]-22,light[1]],[light[0]+22,light[1]]],white,3);
-      }
+  const city=space.blocks({x:[-9,9],z:[0,13],skip:x=>abs(x)<2,
+    height:(x,z)=>45+noise(x*46+z)**2*377});
+  function harbor(c,X,Y,t,u,power){
+    const P=space.aim([126*sin(6*u),63+412*u*u,-1470+3300*u],[0,149,172+3280*u],0,{f:640});
+    const h=P.horizon;
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,h-774,0,h+12,night,'#202451',root.SentaiKeyTurnKit.mix('#795675','#d57362',power)));
+    const moon=space.farPoint(P,0.24,0.41);
+    glow(c,moon[0],moon[1],281,gold,0.6);disc(c,moon[0],moon[1],69,'#ffe3b5');
+    box(c,-X,h,2*X,Y-h,fade(c,0,h,0,Y,'#6e7389','#133859',night));
+    const blocks=[];
+    for(const s of city){
+      const v=P.view([s.cx,s.h/2,s.cz]);
+      if(!space.inView(P,v,s.r,X,Y))continue;
+      const depth=hypot(...v),lit=rise(power,s.gz*0.05,s.gz*0.05+0.24);
+      blocks.push({d:depth,draw:()=>{
+        space.solid(c,P,s,{t,lit,lamp:band[abs(s.seed)%5]},depth);
+        const p=P.proj([s.cx,s.h,s.cz]);
+        if(p&&s.seed%3===0){
+          space.seg(c,P,[s.cx,s.h,s.cz],[s.cx,s.h+61,s.cz],night,3);
+          const pt=P.proj([s.cx,s.h+61,s.cz]);
+          if(pt)star(c,pt[0],pt[1],3+lit*14,gold);
+        }
+      }});
     }
-    for(let j=0;j<3;j++) plate(c,0,h*(0.035+j*0.026),w,10,j===1?'#965738':'#46536b');
-    for(let j=-1;j<w/step+2;j++) {
-      const x=(j-wrap(travel))*step;
-      const n=j+Math.floor(travel);
-      cable(c,[x,h*0.08],[x+step,h*0.08],u*(0.045+0.18*noise(n+7)),5);
-      const end=h*(0.14+noise(n+32)*0.19);
-      for(let k=0;k<end;k+=11) {
-        const swing=0.09*Math.sin(t*1.5+n)*k*(1+power*1.5);
-        c.beginPath(); c.ellipse(x+swing,k,k%2?2:4,7,0,0,tau);
-        c.strokeStyle='#627285'; c.lineWidth=2; c.stroke();
+    for(let j=0;j<345;j++){
+      const x=(noise(j)-0.5)*480,z=P.pos[2]+55+noise(40+j)*2730;
+      space.seg(c,P,[x,1,z],[x+15+9*sin(t*3+j),1,z],rgba(j%5?aqua:gold,0.36),2);
+    }
+    for(let i=0;i<98;i++){
+      const u=wrap(t*0.14+noise(i)),x=0.24*640+sin(t+i)*u*132;
+      const y=h+u*u*(Y-h);
+      line(c,[[x,y],[x+32*u,y]],rgba(gold,0.45*(1-u)),1+3*u);
+    }
+    if(t>20&&t<32){
+      const swell=gate(t,20.2,23,29,32);
+      for(let i=0;i<5;i++){
+        const u=wrap(0.21*t-i/5);
+        space.ringOn(c,P,0,731,78+u*1870,rgba(band[i],swell*(1-u)),6,5,96);
       }
+      const centre=P.proj([0,4,1117]);
+      if(centre)plume(c,centre[0],centre[1],t,swell);
     }
-    c.fillStyle=fade(c,0,floor,0,h,'#273e50','#050d18'); c.fillRect(0,floor,w,h-floor);
-    for(let k=-15;k<=15;k++) {
-      const dx=k-wrap(travel);
-      line(c,[[w/2+dx*u*0.115,floor],[w/2+dx*u*0.28,h]],'#071424',2);
+    space.paint(blocks);
+    for(let i=0;i<103;i++){
+      const x=X*(2*noise(i)-1),y=2*Y*(wrap(t*(0.6+noise(i))+noise(13+i))-0.5);
+      line(c,[[x,y],[x-11,y+39]],'#c2e4ff57',1.6);
     }
-    plate(c,0,floor,w,9);
-    for(let k=0;k<110;k++) {
-      const x=wrap(noise(k)-travel*0.42+t*0.01)*w;
-      const y=wrap(noise(k+54)+t*(0.018+noise(k)*0.025))*h;
-      disc(c,x,y,0.4+noise(2*k)*1.3,'#d0eaff6c');
-    }
-    c.fillStyle='rgba(0,4,14,'+(0.57-0.39*power)+')'; c.fillRect(0,0,w,h);
   }
-
-
-  // Orient each filing with the field of two opposing poles. The tiny
-  // transverse drift lets the direction remain legible during reversal.
-  function field(c,x,y,r,t,strength,flip=0) {
-    if(strength<=0) return;
-    c.save(); c.globalAlpha*=strength;
-    c.translate(x,y);
-    for(let j=0;j<1600;j++) {
-      const a=noise(j+99)*tau,d=Math.sqrt(noise(5*j+6));
-      const px=d*Math.cos(a)*1.12, py=d*Math.sin(a)*0.84+0.028*Math.sin(t*2+j);
-      let dx=0,dy=0;
-      for(const sign of sides) {
-        const rx=px-sign*0.6, ry=py-sign*flip*0.23;
-        const s=sign/(0.006+rx*rx+ry*ry)**1.5;
-        dx+=rx*s; dy+=ry*s;
-      }
-      const dir=Math.atan2(dy,dx), pos=[px*r,py*r];
-      const lit=wrap(d-t*0.48)<0.095;
-      line(c,[pos,polar(...pos,dir,r*(0.011+noise(j+7)*0.03))],lit?white:(j%2?blue:'#b1dcff9e'),lit?1.6:0.9);
+  function deep(c,X,Y,t,depth,panic=0){
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,'#118695','#12365b',night,'#02040e'));
+    for(let j=0;j<10;j++){
+      const x=X*(2*noise(j)-1)+122*sin(t*0.3+j);
+      poly(c,[[x,-Y],[x+65,-Y],[x-144,Y],[x-688,Y]],fade(c,0,-Y,0,Y,'#9dfdfd29','#71ccff00'));
     }
-    c.restore();
+    // Swarms bank as a group, with a little lag at the back of each shoal.
+    for(let i=0;i<53;i++){
+      const x=2*(X+129)*(wrap(t*0.058+0.34*noise(i)+floor(i/19)*0.33)-0.5);
+      const y=2*Y*(wrap(0.35*floor(i/19)+noise(i+74)*0.14+depth*0.4)-0.5)+39*sin(t+0.003*x);
+      pose(c,x,y,0.37+noise(i+113)*0.6,0.24*cos(t+x*0.003));
+      path(c,'M-16 0 Q0 -12 19 0 Q0 12 -16 0','#051f36');
+      poly(c,[[-11,0],[-23,-7*sin(8*t+i)],[-23,7*sin(8*t+i)]],'#051f36');
+      disc(c,10,-1,1.5,aqua);c.restore();
+    }
+    for(let j=0;j<113;j++){
+      const r=2+noise(j)**6*19,x=(noise(j+42)*2-1)*X+18*cos(j+t);
+      const y=(wrap(noise(j+3)-depth*2-t*(0.06+r*0.006))-0.5)*2*(Y+36);
+      ring(c,x,y,r,'#9af5ff55',1.3);disc(c,x-r*0.35,y-r*0.48,r*0.19,white);
+    }
+    veil(c,panic*0.32,()=>box(c,-X,-Y,X*2,Y*2,'#9c2038'));
   }
-
-  // Draw the current along the actual enamel traces, in key coordinates.
-  const traces=[
-    [[44,70],[60,70],[72,82],[72,118]], [[46,140],[66,140],[78,152]],
-    [[196,64],[196,96],[184,108]], [[200,128],[200,160],[188,172]],
-    [[58,100],[70,100]], [[170,40],[170,60]]
-  ];
-  const flash=[[140,40],[82,122],[114,122],[92,176],[164,96],[130,96],[158,40],[140,40]];
-  function trace(c,pts,u,colour,width) {
-    const travel=clamp(u,0,1)*(pts.length-1);
-    const j=Math.min(pts.length-2,Math.floor(travel));
-    const p=mix(pts[j],pts[j+1],travel-j);
-    const path=[...pts.slice(0,j+1),p];
-    line(c,path,colour+'49',width*5);
-    line(c,path,colour,width*2);
-    line(c,path,white,width);
-    return p;
-  }
-
-  function consoleEdges(w,h) {
-    return Array.from(document.querySelectorAll?.('#hq .frame, #robot, .bench')||[])
-      .map(n=>n.getBoundingClientRect())
-      .filter(r=>r.width>0&&r.top<h&&r.bottom>0)
-      .map(r=>[Math.max(2,r.left),Math.max(2,r.top),Math.min(w-2,r.right),Math.min(h-2,r.bottom)]);
-  }
-
-  function blackout(c,w,h,start,boxes,t) {
-    const power=rise(t,0,2.4);
-    c.fillStyle='rgba(0,3,9,'+power*0.91+')'; c.fillRect(0,0,w,h);
-    boxes.forEach(([x,y,r,b],i)=>{
-      const dim=rise(t,0.13+i*0.27,0.69+i*0.27);
-      c.fillStyle='rgba(0,4,12,'+dim*0.72+')'; c.fillRect(x,y,r-x,b-y);
-      if(dim>0&&dim<1) line(c,[[x,lerp(y,b,dim)],[r,lerp(y,b,dim)]],aqua,2);
-    });
-    const [l,top,r,bottom]=boxes.at(-1)||[8,8,w-8,h-8];
-    const points=[start,[start[0],bottom],[r,bottom],[r,top],[l,top],[l,bottom],[w/2,bottom],[w/2,h/2]];
-    const p=trace(c,points,rise(t,1.7,6.55),blue,1.3);
-    star(c,...p,14+4*Math.sin(t*14),aqua);
-    if(t>5.6) {
-      const d=rise(t,6,9.2)*w/2;
-      for(const side of sides) {
-        const x=w/2+side*d;
-        plate(c,side<0?x-w/2:x,0,w/2,h,'#091021');
-        plate(c,x-11,0,22,h);
-        for(let j=0;j<h;j+=42) line(c,[[x-7,j],[x+7,j+18]],gold,6);
-        for(let j=0;j<10;j++) {
-          const y=(j+0.5)*h/10;
-          line(c,[[x+side*20,y],[x+side*w*0.44,y]],'#030b17',3);
-          disc(c,x+side*28,y-10,4,copper);
+  function windowFrame(c,X,Y,t,live){
+    const r=439;
+    ring(c,0,0,r+Y+X,night,2*(Y+X)+1);
+    for(const [rad,w,col] of [[465,56,'#36455d'],[444,9,copper],[486,4,gold],[433,6,aqua]])ring(c,0,0,rad,col,w);
+    for(let j=0;j<36;j++){
+      const p=polar(0,0,j*tau/36,465);
+      disc(c,...p,10,night);disc(c,...p,6,j%3?'#718398':gold);
+      if(j%3===0)glow(c,...p,26,blue,live);
+    }
+    for(const d of sides){
+      wheel(c,d*443,327,106,d*t*0.36);
+      plate(c,d*406-37,295,74,Y-290);
+    }
+    if(Y>518){
+      for(const d of sides){
+        for(const offset of [0,189]){
+          const y=d*(574+offset);
+          plate(c,-349,y-74,698,148);
+          box(c,-319,y-58,638,116,night);
+          for(const side of sides)wheel(c,side*245,y,54,side*t*(0.25+live));
+          line(c,seq(122,i=>[3*i-182,y+sin(t*8+i*0.37)*(4+live*35*sin(i*0.18))]),aqua,3);
         }
       }
-      glow(c,w/2,h/2,130,blue,1-rise(t,6,8.6));
     }
+    plate(c,-X,330,2*X,42);
+    for(let j=-13;j<14;j++)box(c,32*j,343,19,7,live>0.5?aqua:copper);
   }
-
-  async function charge({rotor}) {
-    const {w,h,unit:u,vector,play}=stageLayers();
-    const box=rotor.getBoundingClientRect(), boxes=consoleEdges(w,h);
-    const start=[box.left+box.width/2,box.top+box.height*110/545];
-    const dog=caretaker(vector);
-    const key=vector(root.SentaiKeys.renderKey('denziman','after'),-120,-110,240,545);
-    const cx=w/2, ground=h*0.79;
-    await play(42000,(b,c,t)=>{
-      const open=rise(t,5.4,6.2), power=rise(t,23.9,27.4);
-      const pan=rise(t,7,14)*1.2+rise(t,18,24)*0.63+rise(t,26,32)*1.1;
-      if(open) gallery(b,w,h,t,pan,0.12+power*0.76);
-      if(t<9.3) {
-        c.save(); c.globalAlpha=1-rise(t,8.7,9.3);
-        blackout(c,w,h,start,boxes,t); c.restore();
+  // Five answers on the phosphor scope, picked up by the mast on the dog.
+  function scope(c,x,y,r,t,live){
+    pose(c,x,y,r/250);
+    disc(c,0,0,251,night);ring(c,0,0,249,copper,8);
+    for(let i=1;i<=6;i++)ring(c,0,0,40*i,'#58dad479',1.8);
+    for(let i=0;i<32;i++)line(c,[polar(0,0,i*tau/32,i%4?220:0),polar(0,0,i*tau/32,240)],'#65adbe73',2);
+    for(let i=0;i<40;i++)line(c,[[0,0],polar(0,0,t*2-i*0.022,240)],rgba(aqua,0.36-i*0.009),5);
+    band.forEach((col,i)=>{
+      const p=polar(0,0,i*tau/5-PI/2,167),q=rise(live,i,i+1);
+      star(c,...p,24*q,col);disc(c,...p,11*q,col);
+      ripple(c,...p,wrap(t*0.73+i),col,79*q);
+    });
+    c.restore();
+  }
+  function bell(c,x,y,s,open,t){
+    pose(c,x,y,s);
+    for(const d of sides){
+      pose(c,open*d*125,0);c.scale(d,1);
+      path(c,'M0 -296 C290 -300 147 23 320 145 L321 182 H0 Z',
+        fade(c,0,0,288,0,'#9e4828','#ffd578','#b86c36','#562832',gold),night,7);
+      for(let j=0;j<13;j++){
+        const a=j/13;
+        line(c,[[0,-223+350*a],[127+120*a*a,-223+350*a]],j%2?'#53261a66':'#ffe38c88',4);
       }
-      const keyShow=rise(t,28,32), keyOut=rise(t,39.6,42);
-      const centre=mix([cx,h*0.355],[cx,h*0.64],keyOut);
-      const z=Math.min(w/364,h/782)*(0.28+0.72*keyShow)*(1-keyOut*0.92);
-      set(key,shift(...centre)+' scale('+z+')');
-      key.setAttribute('opacity',keyShow*(1-keyOut));
-      const awake=rise(t,12.2,15.1);
-      const follow=rise(t,16.2,19.7), carry=rise(t,21.2,24.3);
-      const jump=Math.sin(Math.PI*phase(t,17.5,18.8));
-      const dogX=cx+u*(-0.31+0.17*follow+0.26*carry-0.44*rise(t,25,31));
-      const dogSize=u*(0.43+0.18*gate(t,10,13,15,18)-0.15*power);
-      const dogY=ground-u*0.14*jump;
-      const run=gate(t,16,16.7,19,19.9)+gate(t,21,21.6,23.6,24.4);
-      const pose=dog(dogX,dogY,dogSize,t,{
-        sleep:1-awake,run,alpha:gate(t,10,13,37,41),
-        bite:gate(t,19,19.9,20.4,21)+gate(t,24.1,24.35,24.7,25),
-        look:23*gate(t,18.8,20,20.9,22)-22*power,
-        shake:gate(t,14.3,14.7,15.5,16.1),wag:power*0.42
+      path(c,'M12 -273 Q159 -268 169 -86 Q183 39 257 131 L206 131 Q133 66 125 -86 Q113 -208 12 -226Z','#51243b',gold,4);
+      for(let j=0;j<8;j++)disc(c,144+78*(j/8)**2,-137+j*35,7,aqua);
+      box(c,0,144,321,19,gold);
+      c.restore();
+    }
+    wheel(c,0,-307,57,t);c.restore();
+  }
+  async function charge({rotor}){
+    const {X,Y,k,place,vector,shoot}=theatre(),r=rotor.getBoundingClientRect();
+    const dog=caretaker(vector),key=vector(root.SentaiKeys.renderKey('denziman','after'),-120,-134,240,545);
+    const from=[(r.left+r.width/2)/k-X,(r.top+134*r.height/545)/k-Y];
+    await shoot(46000,(b,c,t)=>{
+      const fadeIn=rise(t,0,1.6),dive=rise(t,6,10),wake=rise(t,12,14),ping=rise(t,15,18);
+      const volts=rise(t,26,33),turn=rise(t,38,42),end=rise(t,44,46);
+      b.globalAlpha=fadeIn;
+      if(dive<1)harbor(b,X,Y,t,rise(t,0,9),0);
+      veil(b,dive,()=>deep(b,X,Y,t,rise(t,6,13)));
+      const enter=rise(t,9,12);
+      veil(b,enter,()=>windowFrame(b,X,Y,t,volts));
+      const q=gate(t,14,18,26,32);
+      if(q)scope(b,93,-89,253*q,t,(t-18)*0.72);
+      const p=dog((X-219)*k,(Y+330)*k,k*417,t,{sleep:1-wake,sit:1-volts,look:-28*ping,
+        alpha:enter,wag:volts,shake:gate(t,12,12.3,13,13.6)});
+      const mast=[p.antenna[0]/k-X,p.antenna[1]/k-Y];
+      for(let i=0;i<5;i++)ripple(c,...mast,(t-13-i*1.6)/4,band[i],563);
+      const center=mix(from,mix([X-105,-Y+125],[86,-151],rise(t,26,31)),fadeIn);
+      place(key,...center,lerp(r.width/k/240,0.44+volts*0.63,fadeIn),PI/2*turn,1-end);
+      band.forEach((col,i)=>{
+        const a=i*tau/5-PI/2,v=phase(t,26+i*0.92,28+i*0.92);
+        const pt=mix(polar(93,-89,a,167),center,v);
+        veil(c,gate(t,26+i*0.92,26.6+i*0.92,28+i*0.92,29+i*0.92),()=>star(c,...pt,36,col));
+        sparks(c,center,t-28-i*0.92,150,21+i);
+        const source=polar(0,0,a,436);
+        bolt(c,t,source,center,47+i,3*gate(t,32,35,39,42),phase(t,32,36),col);
       });
-      if(t>7&&t<18) {
-        const p=mix([cx,h*0.52],[dogX+dogSize*0.32,dogY-dogSize*0.33],rise(t,7,12.3));
-        glow(c,...p,u*0.2,blue,gate(t,7,8,12.5,15.1));
-        if(t<12.4) star(c,...p,13,aqua);
-        if(t>11) glow(b,dogX,dogY-dogSize/3,u*0.52,blue,0.42*gate(t,11,13,16,18));
-        sparks(c,[dogX,dogY-dogSize/3],t-14.6,u*0.28,34);
-      }
-      // Lock the cable to the jaw between pickup and release. The far socket
-      // tracks the camera until the connector seats.
-      if(t>9&&t<30) {
-        const fadeIn=gate(t,9,12,26,30);
-        b.save(); b.globalAlpha*=fadeIn;
-        const socket=[cx+u*0.32,ground-u*0.145];
-        const loose=[cx+u*0.034,ground-u*0.027];
-        const plug=mix(mix(loose,pose.jaw,rise(t,19.6,20.55)),socket,rise(t,23.65,24.18));
-        plate(b,socket[0]-7,socket[1]-u*0.066,u*0.104,u*0.212);
-        disc(b,...socket,u*0.041,night);
-        cable(b,[cx-u*0.46,ground-6],plug,carry*u*0.057,u*0.027);
-        plate(b,plug[0]-u*0.05,plug[1]-u*0.021,u*0.079,u*0.042,copper);
-        glow(b,...plug,u*0.2,blue,0.4+power*0.59);
-        b.restore();
-        sparks(c,socket,t-24.12,u*0.43,11);
-        if(t>24.2) for(const side of sides) {
-          const end=[cx+side*u*0.4,h*0.36];
-          bolt(c,socket,end,Math.floor(t*9)+side,1.8*gate(t,24.2,24.8,26,27.4),rise(t,24.2,25.15),blue,1);
-        }
-      }
-      const fieldOn=gate(t,24.5,27.4,34.5,39);
-      field(b,cx,h*0.445,u*0.416,t,fieldOn,0.34*Math.cos(t*1.7));
-      for(const side of sides) {
-        const dx=cx+side*u*(0.84-0.475*fieldOn), dy=h*0.44;
-        plate(b,dx-u*0.048,dy-u*0.263,u*0.096,u*0.526);
-        for(let k=-10;k<=10;k++) plate(b,dx-u*0.062,dy+k*u*0.019,u*0.124,u*0.016,copper);
-        glow(b,dx,dy-u*0.246,u*0.11,blue,fieldOn);
-        if(t>28&&t<38) bolt(c,[dx,dy-u*0.246],[centre[0]+side*76*z,centre[1]],
-          Math.floor(t*11)+side,1.4*gate(t,28,30.8,35,38),1,blue,1);
-      }
-      if(keyShow) {
-        c.save(); c.translate(...centre); c.scale(z,z); c.translate(-120,-110);
-        c.globalAlpha=keyShow*(1-keyOut);
-        traces.forEach((pts,i)=>{
-          const q=rise(t,30.9+0.22*i,33.7+0.23*i);
-          const contact=trace(c,pts,q,aqua,1.9);
-          glow(c,...contact,24,blue);
-          if(q>0.7) bolt(c,contact,[120,110],i+Math.floor(t*11),1.1,rise(q,0.7,1),blue,1);
-        });
-        const strike=rise(t,34.2,36.3);
-        const tip=trace(c,flash,strike,gold,3);
-        star(c,...tip,24,white);
-        for(let i=0;i<5;i++) glow(c,76+i*22,196,21,blue,rise(t,34+i*0.39,35+i*0.39));
-        c.restore();
-        const surge=gate(t,35.7,36.56,37,39.8);
-        for(let k=0;k<7;k++) {
-          const a=polar(...centre,k*tau/7,Math.max(w,h)*0.63);
-          bolt(c,a,centre,k+Math.floor(t*7),1.9*surge,1,blue,1);
-        }
-        glow(c,...centre,u*0.62,blue,surge);
-        sparks(c,centre,t-36.6,u*0.71,77);
-      }
-      // Return the current to the actual workbench before the shared key glint.
-      if(t>39.6) {
-        const q=rise(t,39.6,42);
-        c.fillStyle='rgba(0,5,13,'+q+')'; c.fillRect(0,0,w,h);
-        star(c,...mix(centre,start,q),17,white);
-      }
+      bolt(c,t,mast,center,14,4*gate(t,36,38,42,44),phase(t,36,38));
+      ripple(c,...center,(t-41)/4,gold,971);
+      sparks(c,center,t-41.5,472,9);
+      dark(c,X,Y,end);
     }).finished;
-    // Keep the facility dark through the shared workbench-to-flight handoff.
-    if (rotor.isConnected && !reduced()) {
-      const veil = pageLayer();
-      svgEl('rect', {width:'100%', height:'100%', fill:'#00050d'}, veil);
-      const fade = veil.animate([{opacity:1}, {opacity:1,offset:0.55}, {opacity:0}],
-        {duration:950, fill:'both'});
-      fade.finished.then(() => veil.remove(), () => veil.remove());
-    }
   }
 
-  // Different masses lag the pole switch. Use the same seeds through lift,
-  // avalanche and reversal so each washer, spring and screw can be followed.
-  function scrap(c,w,h,t,foreground) {
-    const u=Math.min(w,h), floor=h*0.79;
-    const avalanche=gate(t,19.5,22.5,35,40);
-    const flow=rise(t,31.2,37.5);
-    c.save(); c.globalAlpha*=1-rise(t,39.4,43);
-    for(let k=foreground?0:1;k<530;k+=2) {
-      const m=noise(k+32), size=(0.0028+m*0.008)*u*(foreground?1:0.63);
-      const spread=noise(3*k+7);
-      const lift=rise(t,1+m*3,5+m*3)*(1-rise(t,10,15));
-      const drop=phase(t,20.7+spread*1.2,23.3+m);
-      const fall=drop*drop;
-      const bounce=Math.abs(Math.sin((t-24)*5))*Math.exp(-2*Math.max(0,t-24))*rise(t,24,24.2);
-      const initial=floor-u*(0.026+0.15*noise(k+4)*(1-Math.abs(spread-0.5)));
-      const y0=lerp(initial,0.08*h+h*noise(k+112)*0.49,lift);
-      const y1=lerp(h*noise(k+206)*0.27,initial,fall)-bounce*u*0.062;
-      const riseTime=phase(t,30.8+m*1.9,37.5+m);
-      const y2=initial-h*wrap(riseTime*riseTime*(1.8+2*m)+Math.max(0,t-37.5-m)*0.52);
-      const y=lerp(lerp(y0,y1,avalanche),y2,flow);
-      const offset=0.07*lift*Math.sin(t*1.1+k)+flow*0.14*Math.sin(t*1.5+k*3);
-      const x=w*wrap(spread+offset-rise(t,8,20)*2.6);
-      if(y < -size*3) continue;
-      c.save(); c.translate(x,y);
-      c.rotate(k+t*(lift+flow+avalanche*(1-fall))*(0.43+2*m));
-      c.scale(size,size);
-      const colour=k%5===0?copper:(foreground?'#91a6ba':'#415673');
-      if(k%3===0) {
-        c.strokeStyle=colour; c.lineWidth=0.53;
-        c.beginPath(); c.arc(0,0,0.9,0,tau); c.stroke();
-        line(c,[[-0.63,-0.64],[0,-0.9]],white,0.13);
-      } else if(k%3===1) {
-        line(c,[[-1,0],[1,0]],colour,0.44);
-        line(c,[[-1,-0.51],[-1,0.51]],colour,0.51);
-      } else {
-        line(c,Array.from({length:10},(_,j)=>[-1.2+j*0.28,j%2?0.42:-0.42]),colour,0.23);
+  // Looking through the lift. The three depths drift at different speeds,
+  // with articulated impellers just outside the pressure glass.
+  function intake(c,t,sink,alarm){
+    const travel=sink*2040;
+    for(const d of sides){
+      const x=d*337;
+      plate(c,x-38,-550,76,1100);
+      for(let i=0;i<13;i++){
+        const y=535+172*i-travel;
+        if(abs(y)>520)continue;
+        plate(c,x-69,y,138,25);
+        line(c,[[x,y],[x-d*72,y-147]],'#51758b',12);
+        disc(c,x,y+11,7,alarm>0.4?copper:aqua);
       }
-      c.restore();
+      for(let i=0;i<3;i++){
+        const y=524+813*i-travel;
+        if(abs(y)>696)continue;
+        pose(c,257*d,y,1.14,t*d*2);
+        disc(c,0,0,192,'#0c192a');
+        for(let j=0;j<10;j++){
+          c.rotate(tau/10);
+          path(c,'M0 20 Q92 42 87 148 L11 175 Q42 91 -7 31Z',
+            fade(c,0,14,64,158,'#489da1','#20394e','#577490'),night,4);
+          line(c,[[11,175],[87,148]],aqua,3);
+        }
+        ring(c,0,0,189,'#24425a',18);ring(c,0,0,174,aqua,4);
+        wheel(c,0,0,63,-t*d*4);c.restore();
+      }
     }
-    c.restore();
   }
-
-  function coil(b,c,x,y,r,t,power,warp) {
-    for(const side of sides) {
-      const ctx=side===1?c:b;
-      for(let j=-3;j<=3;j++) {
-        const pts=Array.from({length:42},(_,k)=>{
-          const a=side*Math.PI*k/41, d=r*(1+warp*0.22*Math.sin(7*a+t*4));
-          return [x+j*r*0.077+d*0.28*Math.sin(a)+warp*0.29*r*Math.cos(3*a), y+d*Math.cos(a)];
-        });
-        line(ctx,pts,night,r*0.089);
-        line(ctx,pts,warp>0.52?'#8d3459':'#a95a32',r*0.069);
-        line(ctx,pts,j%2?'#ffb268':'#e68e51',r*0.019);
-        if(warp && j===3) for(let k=3;k<40;k+=5) {
-          const a=pts[k];
-          poly(ctx,[a,[a[0]+warp*r*0.41,a[1]-r*0.22],pts[k+2]],'#441730','#ff6094',1.2);
+  function risingWater(c,X,Y,t,q){
+    if(q<=0)return;
+    const level=lerp(Y+66,235,q);
+    const crest=(x,j)=>level+22*sin(t*4+x*0.009+j)+11*cos(t*5+x*0.027);
+    for(let j=0;j<2;j++){
+      const points=seq(130,i=>{
+        const x=(i/129*2-1)*X;
+        return [x,crest(x,j)];
+      });
+      poly(c,[...points,[X,Y],[-X,Y]],fade(c,0,level-20,0,Y+104,'#7bf2ff47','#166eba94','#041a38'));
+      line(c,points,j?mistBlue:'#71ddf1',3);
+    }
+    for(let i=0;i<96;i++){
+      const x=X*(2*noise(i)-1)+16*sin(t*3+i),v=wrap(noise(i+41)+t*0.7);
+      const y=crest(x,0)+v*v*272;
+      ring(c,x,y,2+v*7,'#d9ffff96',1.5);
+    }
+  }
+  function emergency(c,X,Y,t,q){
+    if(q<=0)return;
+    veil(c,q,()=>{
+      for(const d of sides){
+        const x=d*339;
+        pose(c,x,-298,0.79);
+        disc(c,0,0,95,night);ring(c,0,0,92,copper,7);
+        for(let i=0;i<=20;i++){
+          const a=2.33+4.77*i/20;
+          line(c,[polar(0,0,a,61),polar(0,0,a,78)],i<14?aqua:'#ff543b',5);
+        }
+        const a=2.33+4.77*gate(t,11,22,26,30)+0.072*sin(t*21);
+        line(c,[[0,0],polar(0,0,a,74)],gold,6);disc(c,0,0,12,copper);
+        c.restore();
+        glow(c,d*X,0,448,'#ff4c24',0.45);
+      }
+    });
+  }
+  // The bronze carries the impact into the water. Light ripples run through
+  // the projected circles before the water column vents above the harbor.
+  function resonance(c,X,Y,t){
+    const u=phase(t,7.4,22.7);
+    if(!u||u>=1)return;
+    const climb=rise(t,10,21);
+    const a=climb*PI*1.2;
+    const P=space.aim([788*sin(a),116+climb*1682,-788*cos(a)],[0,316+climb*1007,0],0,{f:651});
+    veil(c,gate(t,7.4,10,19,22.7),()=>{
+      for(let i=0;i<17;i++){
+        const v=wrap(u*1.64-i/17);
+        const r=76+637*v;
+        space.ringOn(c,P,0,0,r,rgba(i%4?mistBlue:gold,0.91*(1-v)),6-4*v,2010*v,64);
+      }
+      for(let j=0;j<5;j++){
+        const pts=[];
+        for(let i=0;i<73;i++){
+          const v=i*u/72,angle=v*11+j*tau/5;
+          const p=P.proj([(55+396*v)*sin(angle),v*1983,(55+396*v)*cos(angle)]);
+          if(p)pts.push(p.slice(0,2));
+        }
+        if(pts.length>1){
+          line(c,pts,rgba(band[j],0.33),15);
+          line(c,pts,band[j],4);
+          star(c,...pts[pts.length-1],26,band[j]);
         }
       }
-      for(let j=0;j<4;j++) {
-        const a=wrap(t*0.84+j*0.25)*Math.PI*side;
-        glow(ctx,x+0.28*r*Math.sin(a),y+r*Math.cos(a),r*0.28,warp>0.5?'#ff3768':aqua,power);
+    });
+  }
+  function plume(c,x,y,t,q){
+    veil(c,q,()=>{
+      for(let i=0;i<181;i++){
+        const v=wrap(noise(i)+t*(0.46+noise(i+18)*0.33)),h=105+421*noise(i+73);
+        const speed=(noise(i+13)-0.5)*728;
+        const at=u=>[x+u*speed,y-4*u*(1-u)*h*q];
+        line(c,[at(v),at(max(0,v-0.035))],rgba(i%7?mistBlue:white,(1-v)*0.81),2+i%6);
       }
+      glow(c,x,y,197,aqua);
+    });
+  }
+  function relay(c,t,center){
+    for(let i=0;i<40;i++){
+      const a=i*tau/40-PI/2,at=38+i*0.19;
+      const contact=polar(0,-50,a,367);
+      const next=polar(0,-50,a+tau/40,367);
+      const q=gate(t,at-0.25,at+0.1,at+0.4,at+1.99);
+      if(!q)continue;
+      const col=band[i%5];
+      line(c,[contact,next],rgba(col,q),6);
+      if(i%4===0)bolt(c,t,center,contact,31+i,2*q,rise(t,at-0.48,at+0.04),col,1);
+      star(c,...contact,22*q,col);
     }
   }
 
-  function door(c,w,h,t,open) {
-    const u=Math.min(w,h), cx=w/2, cy=h*0.46;
-    for(const side of sides) {
-      c.save(); c.translate(cx+side*open*w*0.55,cy); c.scale(side,1);
-      c.beginPath(); c.rect(0,-h,w,h*2); c.clip();
-      c.fillStyle=fade(c,0,0,w*0.55,0,'#243246','#0b1524','#4b4c53','#101626');
-      c.fillRect(0,-h,w,h*2);
-      for(let j=-5;j<=5;j++) {
-        const y=j*u*0.15;
-        plate(c,0,y,w/2,8);
-        for(let k=0;k<8;k++) disc(c,u*(0.08+0.05*k),y+0.043*u,2.5,'#87909a');
-      }
-      for(let j=-3;j<=3;j++) {
-        const x=u*0.326,y=j*u*0.15;
-        wheel(c,x,y,u*0.083,(j%2?1:-1)*t*1.7);
-        wheel(c,x+u*0.13,y,u*0.059,(j%2?-1:1)*t*2.3);
-      }
-      wheel(c,0,0,u*0.267,-t*0.48);
-      disc(c,0,0,u*0.183,night);
-      disc(c,0,0,u*0.163,'#25354d');
-      for(let j=0;j<20;j++) {
-        const a=j*tau/20;
-        line(c,[polar(0,0,a,u*0.188),polar(0,0,a,u*0.228)],j/20<t*0.28?blue:'#334459',3);
-      }
-      // The two leaves each carry half of the same lightning engraving.
-      c.scale(side*u/600,u/600); c.translate(-120,-108);
-      poly(c,flash,t>1?gold:'#866245',white,1);
-      c.restore();
-    }
-  }
-
-  const plans=new WeakMap();
-  function route({stage,start,slot}) {
-    plans.set(stage,{start,slot});
-    return [slot];
-  }
-  function trail({stage,pieces,duration}) {
-    const {start}=plans.get(stage);
-    plans.delete(stage);
-    const {w,h,unit:u,vector,play}=stageLayers();
-    const rect=stage.getBoundingClientRect(), from=[rect.left+start.x,rect.top+start.y];
-    const cx=w/2, floor=h*0.79;
+  function trail({pieces,duration}){
+    const {X,Y,k,place,vector,shoot}=theatre(),dog=caretaker(vector);
     const spine=vector(root.SentaiRobot.render([1],{cradle:false}),-200,-188,400,560);
-    const dog=caretaker(vector);
-    for(const piece of pieces) piece.style.visibility='hidden';
-    const job=play(duration,(b,c,t)=>{
-      const warp=gate(t,15.6,20,30,33.1);
-      const speed=rise(t,8,18)*8+rise(t,35.5,44.9)*14;
-      const travel=2.93+speed+rise(t,23.6,29)*1.4;
-      const doorIn=rise(t,43,47.8);
-      gallery(b,w,h,42+t,travel,0.7-0.54*warp,warp);
-      if(t<2) {
-        c.fillStyle='rgba(0,5,13,'+(1-rise(t,0,1.6))+')'; c.fillRect(0,0,w,h);
-        const light=mix(from,[cx,floor-u*0.06],rise(t,0,2));
-        star(c,...light,19,white);
-      }
-      const lift=rise(t,2.4,7.6), swing=gate(t,4,7,17,22);
-      const fall=phase(t,20.8,23.8)**2;
-      const rescue=rise(t,30.7,36);
-      const zoom=gate(t,21,24,30,33);
-      const x=cx+u*(swing*0.14*Math.sin(t*1.75)-0.24*zoom+0.07*rescue*Math.sin(t*2.2)*(1-doorIn));
-      const y=lerp(lerp(floor-u*0.05,h*0.421,lift*(1-fall+rescue)),h*0.47,doorIn)+
-        u*(0.11*swing*Math.sin(t*2.1)-0.052*Math.sin(Math.PI*rescue));
-      const angle=90-90*gate(t,3,6,8,10)+swing*29*Math.cos(t*2)+360*rise(t,19.5,23.7)-360*rise(t,31,35);
-      const s=u*(0.00153+lift*0.00057-zoom*0.00109-doorIn*0.00116);
-      set(spine,shift(x,y)+spin(angle)+' scale('+s+')');
-      spine.setAttribute('opacity',rise(t,1.4,3)*(1-gate(t,23.8,25,29,31)*0.55));
-      field(b,x,y,u*0.39,t,gate(t,1,4,9,12)+gate(t,30,33,37,40),Math.sin(t*1.55));
-      scrap(b,w,h,t,false);
-      if(t<11) for(const side of sides) {
-        const dx=cx+side*u*(0.39+rise(t,8,11)*1.4);
-        plate(b,dx-u*0.054,h*0.219,u*0.108,h*0.55);
-        for(let k=-6;k<=6;k++) plate(b,dx-u*0.071,h*0.43+k*u*0.029,u*0.142,u*0.026,copper);
-        const end=[x,y+side*74*s];
-        bolt(c,[dx,h*0.45],end,Math.floor(t*7)+side,1.6*gate(t,2,4,7.7,9.3),1,blue,1);
-      }
-      const bridge=gate(t,7.8,10,20.7,22.4)+gate(t,33,36,43,46);
-      if(bridge>0) {
-        b.save(); c.save(); b.globalAlpha=c.globalAlpha=bridge;
-        for(const side of sides) {
-          const rail=Array.from({length:91},(_,j)=>[w*j/90,h*0.42+side*u*0.211+warp*u*0.104*Math.sin(j*0.27-t*4)]);
-          line(b,rail,night,17); line(b,rail,warp>0.5?'#ff396b':blue,6);
-          line(b,rail,white,1.7);
+    for(const p of pieces)p.style.visibility='hidden';
+    const job=shoot(duration,(b,c,t)=>{
+      const sink=rise(t,0,17),breakIn=rise(t,11,17),stop=rise(t,26,28.2);
+      const safe=rise(t,30,35),open=rise(t,36,43),close=rise(t,47,49);
+      deep(b,X,Y,t,sink,breakIn-safe);
+      veil(b,gate(t,0,2,9,15),()=>intake(b,t,sink,breakIn));
+      const approach=rise(t,4,16);
+      bell(b,0,lerp(980,20,approach),0.23+approach*0.5+open*0.27,open,t*0.4);
+      veil(b,1-open,()=>windowFrame(b,X,Y,t,1-safe));
+      // Pressure cracks branch from the same point until the iris seals.
+      veil(b,breakIn*(1-safe),()=>{
+        for(let i=0;i<9;i++){
+          const a=i*2.4,len=breakIn*(101+179*noise(i));
+          const pts=seq(15,j=>polar(164,-155,a+noise(i*22+j)*0.22,len*j/14));
+          line(b,pts,night,6);line(b,pts,mistBlue,2.3);
+          for(let j=4;j<15;j+=4)line(b,[pts[j],polar(...pts[j],a-0.62,38)],white,1.7);
         }
-        const offset=speed*0.88;
-        for(let k=-1;k<=w/(u*0.61)+1;k++) {
-          const dx=(k-wrap(offset))*u*0.61;
-          const dist=Math.abs(dx-x)/u;
-          coil(b,c,dx,h*0.42,u*0.206,t,1-dist,warp);
-          if(dist<0.36) for(const side of sides)
-            bolt(c,[dx,h*0.42+side*u*0.19],[x,y],k+Math.floor(t*9),1.4,1,warp>0.5?'#ff397f':blue,1);
+        for(let i=0;i<77;i++){
+          const q=wrap(noise(i)+t*0.79),x=164-512*q+174*noise(i+45)*q;
+          const y=-155-182*q+738*q*q+96*noise(i+10)*q;
+          line(c,[[x,y],[x-6,y+20*q]],'#d8ffff97',2);
         }
-        b.restore(); c.restore();
+      });
+      const sweep=rise(t,18,24),fling=rise(t,24,26),angle=-0.68*sweep+1.62*fling+stop*tau-0.94*open;
+      const hub=[lerp(0,184,sweep)*(1-safe),lerp(-119,88,sweep)*(1-safe)];
+      const size=1.26+0.97*rise(t,1,6)-0.49*sweep+0.37*safe;
+      const shaft=polar(...hub,angle+PI/2,92*size);
+      const pos=dog((X-219+114*sweep-102*fling-66*safe)*k,(Y+330-97*sin(PI*phase(t,21,24)))*k,
+        326*k,t,{run:gate(t,17,18,23,24),look:-27*breakIn,bite:gate(t,22,23,24,25),wag:safe,alpha:1-open});
+      const jaw=[pos.jaw[0]/k-X,pos.jaw[1]/k-Y];
+      veil(b,gate(t,15,18,32,35),()=>{
+        wheel(b,...hub,121,angle);
+        ring(b,...hub,128,stop>0?aqua:copper,8);
+      });
+      place(spine,...hub,size,angle,1);
+      veil(c,gate(t,18,22,26,28),()=>{
+        const cable=seq(38,j=>{
+          const u=j/37;
+          const p=mix(jaw,shaft,u);
+          p[1]+=sin(PI*u)*(85-81*fling);
+          return p;
+        });
+        line(c,cable,night,13);line(c,cable,copper,7);
+        for(let j=2;j<36;j+=4)disc(c,...cable[j],4,white);
+      });
+      bolt(c,t,jaw,shaft,80,3*gate(t,19,21,26,27),rise(t,19,21),gold);
+      sparks(c,shaft,t-26,239,77);
+      // Radial watertight shutters meet over the fracture, then reopen.
+      risingWater(c,X,Y,t,gate(t,13,25.9,26,31.3));
+      emergency(c,X,Y,t,gate(t,10,14,28,30));
+      const shutter=gate(t,26,30,33,38);
+      if(shutter>0)for(let j=0;j<12;j++){
+        pose(c,0,0,1,j*tau/12+shutter*0.69);
+        const r=505*(1-shutter);
+        poly(c,[[r,-r*0.29],[467,-139],[467,139],[r,r*0.29]],
+          fade(c,0,-129,0,139,'#617e95','#20304b',night),'#adbecc',3);
+        line(c,[[r,0],[462,0]],aqua,4);c.restore();
       }
-      if(warp) {
-        b.save(); b.globalAlpha=warp*0.56;
-        for(let k=0;k<26;k++) {
-          const x=w*k/25, y=u*(0.1+noise(k)*0.25);
-          poly(b,[[x-28,0],[x+32,0],[x+u*0.1*Math.sin(t+k),y]],'#190d24','#ff4282',1.4);
-        }
-        b.restore();
+      veil(c,gate(t,29,30,33,34),()=>{
+        scope(c,0,0,190,t,8);
+        label(c,0,277,'SEALED',41,aqua);
+      });
+      for(const d of sides){
+        bolt(c,t,[d*384,178],[0,178],d+21,3*gate(t,40,42,45,47),phase(t,40,43),aqua);
+        ripple(c,d*277,142,(t-43)/4,gold,379);
       }
-      if(t>20.4&&t<24.5) sparks(c,[x,y],t-20.6,u*0.59,32);
-      scrap(c,w,h,t,true);
-      // The caretaker crosses three falling service platforms and depresses
-      // the polarity switch with its forepaw before the last platform drops.
-      const rescueRun=gate(t,21.7,23,28.8,29.7);
-      const run=rise(t,22,29);
-      const jumps=run*3;
-      const lever=rise(t,29.2,30.46);
-      const dogSize=u*(0.28+zoom*0.118);
-      const dogX=cx+u*(-0.34+0.477*run-0.39*rise(t,31.5,36.4));
-      const dogY=floor-u*(0.128*run+Math.abs(Math.sin(jumps*Math.PI))*0.188)*(1-rise(t,30.7,32.9));
-      if(t>21&&t<34) {
-        b.save(); b.globalAlpha=gate(t,21,22.4,31.1,34);
-        for(let k=0;k<=3;k++) {
-          const dx=cx+u*(-0.34+0.159*k);
-          const dy=floor-u*0.128*k/3+rise(jumps,k+0.28,k+1.1)*u*0.43;
-          plate(b,dx-u*0.078,dy,u*0.155,u*0.035);
-          wheel(b,dx,dy+0.056*u,0.042*u,t*2);
-        }
-        const sx=cx+u*0.253, sy=floor-0.089*u;
-        plate(b,sx-u*0.078,sy,0.156*u,0.1*u);
-        const end=polar(sx,sy,Math.PI*(1.4+0.52*lever),0.102*u);
-        line(b,[[sx,sy],end],white,6);
-        disc(b,...end,0.025*u,lever>0.5?aqua:'#ff5148');
-        glow(b,...end,0.066*u,lever>0.5?aqua:'#ff5148');
-        b.restore();
-        sparks(c,end,t-30.2,0.33*u,18);
-      }
-      dog(dogX,dogY,dogSize,t,{run:rescueRun+gate(t,34,37,45,47),
-        look:-16+37*gate(t,28,29,30,30.7),alpha:1-gate(t,5,9,20,22)});
-      if(t>30) {
-        const power=gate(t,30.6,32,43.6,46.9);
-        glow(b,x,y,u*0.43,blue,power);
-        for(const side of sides) bolt(b,[x-0.62*u,y+side*u*0.12],[x,y],Math.floor(t*9)+side,2*power);
-      }
-      if(doorIn) {
-        b.save(); b.globalAlpha=doorIn;
-        door(b,w,h,0,0);
-        b.restore();
-      }
-    },()=>{for(const piece of pieces) piece.style.visibility='';});
+      dark(c,X,Y,1-rise(t,0,1)+close);
+    },()=>{for(const p of pieces)p.style.visibility='';});
     return job.stop;
   }
-
-
-  function arm(c,x,y,side,r,t) {
-    const hinge=[x-side*0.18*r,y-0.14*r];
-    const end=[hinge[0]-side*r*(0.04+0.21*t),hinge[1]+r*(0.4-0.25*t)];
-    for(const [p,q] of [[[x,y],hinge],[hinge,end]]) {
-      line(c,[p,q],night,0.053*r);
-      line(c,[p,q],'#738699',0.041*r);
-      line(c,[p,q],copper,0.016*r);
-      disc(c,...p,0.038*r,night); disc(c,...p,0.024*r,gold);
-    }
-    for(const dir of sides) line(c,[end,[end[0]-side*r*0.036,end[1]+dir*r*0.03],
-      [end[0]-side*r*0.067,end[1]+dir*r*0.024]],'#92afc4',0.013*r);
-  }
-
-  function storm(c,w,h,top,u,t) {
-    const hit=gate(t,27.44,27.66,27.87,29.4);
-    const flow=gate(t,21,25.4,28.9,31);
-    if(!flow) return;
-    c.save(); c.globalAlpha*=flow;
-    const contact=[top[0]-0.052*u,top[1]*0.56];
-    for(let k=0;k<11;k++) {
-      const p=[w*(k+0.5)/11,-12];
-      const a=rise(t,21+k*0.21,26.4+0.08*k);
-      bolt(c,p,contact,301+k*17,(0.8+1.95*hit)*Math.min(1,a*2),a,blue,2);
-    }
-    const leader=rise(t,24.2,27.5);
-    bolt(c,top,contact,230,1.9+hit*5,leader,aqua,2);
-    glow(c,...mix(top,contact,leader),u*0.084,white);
-    if(hit) {
-      glow(c,...contact,u*0.98,blue,hit);
-      glow(c,...top,u*0.47,white,hit);
-      for(const side of sides) {
-        const a=[w*(0.5+side*0.48),h*0.1];
-        bolt(c,top,a,526+side,hit*3.5,rise(t,27.48,27.81),blue,2);
-      }
-    }
-    c.restore();
-  }
-
-  function monitor(c,w,h,t) {
-    const z=Math.min(w/372,h/698);
-    const on=gate(t,40.6,41.8,46.8,48.3);
-    if(!on) return;
-    c.save(); c.globalAlpha*=on; c.translate(w*0.5,h*0.135); c.scale(z,z);
-    plate(c,-154,-63,308,126);
-    c.fillStyle='#011920'; c.fillRect(-143,-54,286,108);
-    const labels=['DENZI SYSTEM ONLINE','PROJECT INITIALIZED','01 / 41','AWAITING NEXT SIGNAL'];
-    labels.forEach((s,i)=>{
-      const letters=Math.floor(phase(t,41.2+i*0.74,41.85+i*0.74)*s.length);
-      c.font='bold '+(i===2?27:15)+'px monospace';
-      c.textAlign='center'; c.fillStyle=i===2?gold:aqua;
-      c.fillText(s.slice(0,letters),0,[-33,-13,17,41][i]);
-    });
-    for(let j=-52;j<54;j+=4) line(c,[[-142,j],[142,j]],'#00112047');
-    c.restore();
-  }
-
-  async function land({robot,bbox}) {
+  const mistBlue='#aceeff';
+  async function land({robot}){
     const m=robot.getScreenCTM();
-    if(!m) return;
-    const {w,h,unit:u,vector,play}=stageLayers();
-    const destination=[m.e+(bbox.x+bbox.width/2)*m.a,m.f+188*m.d];
-    const cx=w/2, floor=h*0.79;
+    if(!m)return;
+    const {X,Y,k,place,vector,shoot}=theatre(),dog=caretaker(vector);
     const cradle=vector(root.SentaiRobot.render([]),-200,-188,400,560);
     const spine=vector(root.SentaiRobot.render([1],{cradle:false}),-200,-188,400,560);
-    const ribs=Array.from(spine.querySelectorAll('[data-part-number="1"] > path'),node=>{
-      const rect=node.getBBox();
-      return {node,y:rect.y+rect.height/2,small:rect.height<22};
-    });
-    const dog=caretaker(vector), edges=consoleEdges(w,h);
-    await play(50000,(b,c,t)=>{
-      const open=rise(t,3.2,7.6), lift=rise(t,8.3,13.8);
-      const zoom=gate(t,6,12.5,33,40.2), restore=rise(t,46.4,50);
-      const power=rise(t,27.5,34.3), visible=1-restore;
-      const size=Math.min(w/396,h/778)*(0.79+zoom*0.21);
-      const z=lerp(size,m.a,restore);
-      const goal=mix([cx,floor-size*348],destination,restore);
-      const position=mix([cx,h*0.47],goal,rise(t,6,16));
-      const angle=90*(1-rise(t,11.4,16.6));
-      const s=lerp(0.00094*u,z,rise(t,5,11.7));
-      const [x,y]=position, top=[x,y-100*z];
-      b.globalAlpha=c.globalAlpha=visible;
-      gallery(b,w,h,t+90,26.33+rise(t,5.6,10)*0.77,0.065+0.935*power);
-      if(open<1) {
-        door(b,w,h,t,open);
-        glow(b,cx,h*0.46,u*0.32,blue,gate(t,0,2,3.7,7));
-        if(t<4.5) for(const side of sides)
-          bolt(c,[cx+side*s*88,y],[cx+side*u*0.19,h*0.46],Math.floor(t*7)+side,
-            gate(t,0,0.7,3,4.5)*1.7,1,blue,1);
+    await shoot(52000,(b,c,t)=>{
+      const wind=rise(t,1,6),hit=rise(t,6,7.4),recover=rise(t,7.4,12);
+      const open=rise(t,10,16),ascend=rise(t,15,23),sky=rise(t,20,24);
+      const home=rise(t,29,34),lock=rise(t,34,38),restore=rise(t,49,52);
+      const alpha=1-restore;
+      b.globalAlpha=c.globalAlpha=alpha;
+      deep(b,X,Y,t,1-ascend);
+      const recoil=gate(t,7.4,7.52,7.52,11.5)*sin((t-7.4)*9);
+      const swing=0.59*wind-1.32*hit+0.73*recover+0.063*recoil;
+      veil(b,1-ascend,()=>bell(b,18*recoil,0,1+0.027*recoil,1-wind+open,t*0.2));
+      const z=lerp(2.11-1.11*ascend+0.31*home,m.a/k,restore);
+      const x=lerp(-sin(swing)*z*100,(m.e+200*m.a)/k-X,restore);
+      const y=lerp((cos(swing)-1)*z*100-112*ascend-7*home,(m.f+188*m.d)/k-Y,restore);
+      const strike=polar(x,y,swing+PI/2,100*z);
+      sparks(c,[279,124],t-7.4,441,36);
+      resonance(b,X,Y,t);
+      plume(c,0,318,t,gate(t,17,20,21.5,24));
+      for(let j=0;j<8;j++)ripple(c,279,124,(t-7.4-j*1.14)/6.2,j%2?blue:gold,1173);
+      veil(b,sky,()=>harbor(b,X,Y,t,1-rise(t,21,32),rise(t,23,31)));
+      const zoom=gate(t,20,23,29,34);
+      place(cradle,x,y+514*(1-home),z,0,home*alpha);
+      place(spine,x,y,z,swing,alpha*(1-zoom));
+      if(t<17){
+        for(const d of sides)bolt(c,t,strike,[d*399,170],35+d,5*gate(t,7.4,8,14,17),rise(t,7.4,9),gold);
       }
-      if(open>0) {
-        for(let j=0;j<4;j++) {
-          const q=rise(t,6+j*0.4,9.1+j*0.4);
-          b.beginPath(); b.ellipse(cx,floor,u*(0.13+j*0.083)*q,u*(0.042+j*0.018)*q,0,0,tau);
-          b.strokeStyle=j%2?copper:'#6d8ca2'; b.lineWidth=3; b.stroke();
+      for(let j=0;j<5;j++){
+        const p=[(j-2)*183,59*sin(j*4)];
+        bolt(c,t,[p[0]*1.4,-Y],p,j+19,4*gate(t,22+j,23+j,25+j,27+j),rise(t,22+j,23+j),band[j]);
+        ripple(c,...p,(t-23-j)/3.3,band[j],270);
+      }
+      veil(b,home,()=>{
+        plate(b,-X,339,X*2,Y-336);
+        for(let j=0;j<6;j++){
+          plate(b,-317,484+j*87,634,74);
+          for(let i=0;i<21;i++)box(b,-280+27*i,505+87*j,12,29,i===floor(t*4+j)%21?gold:night);
         }
-        glow(b,cx,floor,u*0.37,blue,gate(t,6.8,10,13,18));
-      }
-      set(cradle,shift(goal[0],goal[1]+(1-lift)*z*421)+' scale('+z+')');
-      cradle.setAttribute('opacity',visible*lift);
-      set(spine,shift(x,y)+spin(angle)+' scale('+s+')');
-      spine.setAttribute('opacity',visible);
-      for(const {node,y:cy,small} of ribs) if(small) {
-        const local=gate(t,12+cy/106,14+cy/106,15+cy/106,17+cy/106);
-        set(node,spin(90*local,200,cy));
-      }
-      const magnetic=gate(t,15,18,24,27.9);
-      field(b,x,y,u*0.4,t,magnetic,Math.sin(t*2.2));
-      if(magnetic) for(let k=0;k<60;k++) {
-        const a=k+t*(0.8+noise(k)), r=u*(0.12+noise(k+30)*0.29);
-        const p=[x+Math.cos(a)*r,y+r*Math.sin(a)*0.64+(floor-y)*(1-magnetic)];
-        const ctx=Math.sin(a)>0?c:b;
-        ctx.save(); ctx.globalAlpha*=magnetic; ctx.translate(...p); ctx.rotate(a*3);
-        if(k%4===0) wheel(ctx,0,0,u*0.019,a);
-        else plate(ctx,-7,-2,14,4);
-        ctx.restore();
-      }
-      for(const side of sides) {
-        const clamp=gate(t,13.6,16.7,18.8,21);
-        if(clamp) {
-          const dx=x+side*(w*(1-clamp)*0.57+z*19);
-          plate(c,side<0?dx-w:dx,y-z*9,w,z*18);
-          plate(c,dx-z*8,y-z*29,16*z,58*z,copper);
-          sparks(c,[dx,y],t-16.57,u*0.26,side+7);
+        for(let j=0;j<40;j++){
+          const a=tau*j/40-PI/2,p=polar(0,-50,a,367);
+          line(b,[p,polar(0,-50,a,337)],'#9faeba',5);
+          ring(b,...p,15,night,11);ring(b,...p,15,'#ffcc72',3);
+          glow(b,...p,35,band[j%5],gate(t,38+j*0.19,38.3+j*0.19,39+j*0.19,40+j*0.19));
         }
-        if(open) arm(b,cx+side*u*0.52,h*0.51,side,u,0.23+0.61*power+magnetic*0.14*Math.sin(t*3));
-      }
-      // Five physical grounding leads, then a return stroke up the mast.
-      for(let k=0;k<5;k++) {
-        const q=rise(t,18+k*0.75,20.8+k*0.75)*(1-rise(t,32+k*0.3,36+k*0.3));
-        if(!q) continue;
-        const side=k%2?1:-1;
-        const a=[w/2+side*w*0.56,h*(0.2+0.105*k)];
-        const end=[x+side*9*z,y+z*(k-2)*34];
-        const p=mix(a,end,q);
-        const sag=u*(0.16+0.035*Math.sin(3*t+k));
-        cable(b,a,p,sag,u*0.016,k%2?'#653b31':'#224261');
-        plate(c,p[0]-9,p[1]-6,18,12,copper);
-        glow(c,...p,24,blue);
-        if(q>0.95) for(let j=0;j<3;j++) {
-          const v=wrap(t*0.82+j/3);
-          const spark=mix(a,p,v);
-          spark[1]+=4*v*(1-v)*sag;
-          glow(c,...spark,u*0.03,blue);
-        }
-      }
-      storm(c,w,h,top,u,t);
-      for(let k=0;k<12;k++) {
-        const at=[x,y+z*(84-k*16.5)];
-        const lit=gate(t,27.5+k*0.05,27.65+k*0.05,30+k*0.19,33+k*0.23);
-        glow(c,...at,z*46,blue,lit);
-        if(lit) line(c,[[x-z*9,at[1]],[x+z*9,at[1]]],white,2*lit);
-      }
-      if(power) for(const side of sides) {
-        const q=phase(t,29.6,34);
-        const a=[cx+side*u*0.12,floor];
-        const p=trace(c,[top,[cx,floor],a,[cx+side*w*0.46,floor],[cx+side*w*0.46,0]],q,blue,2.2*(1-q)+0.01);
-        star(c,...p,36*(1-q),white);
-      }
-      // Forty empty contact sockets, with no outline of unearned armour.
-      if(t>33&&t<41) for(let i=0;i<40;i++) {
-        const side=i<20?-1:1, j=i%20;
-        const a=cx+side*u*(0.255+0.048*(j%2)), d=h*0.215+Math.floor(j/2)*u*0.047;
-        const q=gate(t,33.3+j*0.13,33.8+j*0.13,38+j*0.067,39.6+j*0.067);
-        disc(c,a,d,8*q,'#627b92'); disc(c,a,d,6*q,night);
-        glow(c,a,d,u*0.043,blue,q*gate(t,33.3+j*0.13,34+j*0.13,34.2+j*0.13,35+j*0.13));
-      }
-      const approach=rise(t,35,40.7);
-      const dogSize=u*(0.28+0.044*approach);
-      const dogPos=cx-u*0.254-u*0.51*gate(t,4,9,34,40.3);
-      const pose=dog(dogPos,floor,dogSize,138+t,{
-        run:gate(t,3,5,8,10)+gate(t,34,35,39.5,40.8),
-        sit:rise(t,39.8,41.1),wag:gate(t,40.7,42,46.2,48.2),
-        look:-19*approach,alpha:visible*(1-gate(t,6,9,34,37))
       });
-      monitor(c,w,h,t);
-      const wink=gate(t,43.9,44.38,44.49,44.9);
-      if(wink) {
-        bolt(c,[x,y+90*z],pose.antenna,57,1.65*wink,rise(t,43.9,44.38),blue,1);
-        star(c,...pose.antenna,u*0.071*wink,white);
-      }
-      if(t>46.4) edges.forEach(([l,a,r,d],i)=>{
-        const q=phase(t,46.4+i*0.26,48.68+i*0.26);
-        const p=trace(c,[[l,d],[l,a],[r,a],[r,d],[l,d]],q,aqua,1.1);
-        star(c,...p,14,white);
+      relay(c,t,[x,y]);
+      veil(b,gate(t,31,34,37,40),()=>{
+        for(let j=0;j<12;j++){
+          const q=rise(t,32+j*0.28,33.6+j*0.28);
+          const d=j%2?1:-1;
+          const yy=y+(j-5.5)*24;
+          const xx=x+d*(514-466*q);
+          plate(b,xx+(d<0?-240:0),yy,240,16);
+          disc(b,xx,yy+8,7,band[j%5]);
+          bolt(b,t,[xx,yy+8],[x,yy+8],15+j,1.7*q,1,band[j%5],0);
+        }
       });
+      const friend=dog((X-226)*k,(Y+339)*k,324*k,t,{alpha:home*alpha,sit:rise(t,41,45),
+        wag:lock,look:-24*home+17*rise(t,45,48)});
+      for(const d of sides){
+        const tip=[x+d*47*z,y-34*z];
+        plateOn(c,tip,d,lock,gate(t,32,35,38,40));
+        sparks(c,tip,t-37.9,218,21+d);
+      }
+      const mast=[friend.antenna[0]/k-X,friend.antenna[1]/k-Y];
+      bolt(c,t,[x,y],mast,78,3*gate(t,45,46,47,48),rise(t,45,46));
+      star(c,...mast,29*gate(t,46,47,48,50),gold);
+      veil(c,lock,()=>label(c,0,419,'01 / 41',48,aqua));
+      dark(c,X,Y,1-rise(t,0,1));
     }).finished;
   }
-
+  function plateOn(c,p,d,q,opacity){
+    veil(c,opacity,()=>{
+      const x=p[0]+d*433*(1-q);
+      plate(c,x+(d<0?-494:0),p[1]-25,494,50);
+      wheel(c,x,p[1],49,d*q*PI);
+    });
+  }
   const reduced=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const flight={duration:48000,wake:false,easing:'linear',route,trail,land};
+  const flight={duration:49000,wake:false,trail,land};
   themes.denziman={
     get charge(){return reduced()?undefined:charge;},
     get flight(){return reduced()?undefined:flight;}
