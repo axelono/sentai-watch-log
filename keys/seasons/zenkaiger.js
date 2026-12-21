@@ -1764,25 +1764,91 @@
     sparks(c,0,0,t,126,99,48,1.15,copper,gate(u,3.98,4.3,5,6.6));
     streaksAlong(c,X,Y,t,crack*0.54,WHEEL[1]);
   }
-  function unchain(b,c,X,Y,t,u){
-    const cut=rise(u,3.57,4.7);
-    housing(b,X,Y,t,WHEEL[2],139*cos(u*0.6));
-    shadedGear(b,0,0,328,28,cut*5,GOLD,{spokes:8});
+  // The load inside the chain drive is another city. Keep its two moons, needle
+  // tower and blue glass visible from the first shot to the gravity catch.
+  function cityCapsule(c,x,y,R,t,spin,fire){
+    if(R<1)return;
+    push(c,x,y,R/160);
+    shadedGear(c,0,0,160,22,spin,BRASS,{glowA:0.45,glowCol:fire});
+    disc(c,0,0,124,ink);ring(c,0,0,117,fire,6);
+    c.save();
+    c.beginPath();c.arc(0,0,110,0,tau);c.clip();
+    c.rotate(0.16*sin(t*1.8)+spin*0.12);
+    rect(c,-160,-160,320,320,fade(c,0,-107,0,104,'#151045','#3067aa','#ff9e6d','#c24d46'));
+    for(let j=0;j<41;j++)disc(c,noise(j+162)*220-110,noise(j+116)*101-110,0.5+noise(j),white);
+    glow(c,-42,-39,73,aqua,0.5);disc(c,-42,-39,25,'#bcf7ff');disc(c,50,-60,12,goldH);
+    for(let j=-8;j<=8;j++){
+      const x=j*16,h=62*noise(91+j),y=55-h;
+      rect(c,x-7,y,15,87,'#2f244f');
+      for(let k=0;k<6;k++)rect(c,x-5,y+6+7*k,6,2,k%3?goldH:copper);
+    }
     for(const d of sides){
-      // Both chains are made of interleaved edge-on and face-on links.
+      poly(c,[[0,-84],[d*9,-7],[d*37,69],[d*62,99],[0,88]],d>0?'#402445':'#793743',goldH,3);
+      for(let i=0;i<3;i++)rect(c,-18-i*7,-14+i*24,36+i*14,6,enamel(c,-14+i*24,6,aqua));
+      line(c,[[d*20,54],[d*117,23]],goldH,4);
+    }
+    glint(c,0,-77,10+6*cos(t*7),0.97);
+    const cover=c.createRadialGradient(-29,-42,26,0,0,110);
+    cover.addColorStop(0,'#ffffff00');cover.addColorStop(0.75,'#6bdfff18');cover.addColorStop(1,'#010922cb');
+    disc(c,0,0,110,cover);
+    c.restore();
+    c.beginPath();c.arc(0,0,104,3.58,4.46);c.strokeStyle='#ffffffaa';c.lineWidth=6;c.stroke();
+    for(let j=0;j<6;j++){
+      const q=polar(0,0,j*PI/3+spin,129);
+      disc(c,...q,6,ink);disc(c,...q,4,fire);
+    }
+    c.restore();
+  }
+  function link(c,x,y,s,a,edge,heat){
+    push(c,x,y,s,a);
+    c.scale(1,edge);
+    c.beginPath();c.ellipse(0,0,59,33,0,0,tau);
+    c.lineWidth=27;c.strokeStyle=ink;c.stroke();
+    c.lineWidth=19;c.strokeStyle=enamel(c,-36,72,tint('#8d89a9',copper,heat));c.stroke();
+    c.lineWidth=4;c.strokeStyle=rgba(goldH,heat);c.stroke();
+    c.restore();
+  }
+  function unchain(b,c,X,Y,t,u){
+    const cut=rise(u,3.57,4.7),fall=rise(u,5.2,7.8),shake=gate(u,3.43,3.7,4.17,5.1);
+    const release=rise(u,4.1,5.73),shakeX=14*shake*sin(u*84);
+    // Begin the plunge before the camera leaves the chain room. The trap
+    // doors and broken links fly past the lens instead of cutting to a new set.
+    if(u>=5.2) streetFall(b,c,X,Y,t,u-8);
+    const aperture=fall*(Y+513);
+    if(fall<1){
+      b.save();b.beginPath();
+      b.rect(-X,-Y,2*X,2*Y);
+      if(aperture>0){ b.moveTo(aperture,0); b.arc(0,0,aperture,0,tau); }
+      b.clip('evenodd');
+      housing(b,X,Y,t,WHEEL[2],139*cos(u*0.6));
+      shadedGear(b,shakeX,-410*fall,328,28,cut*5,GOLD,{spokes:8});
+      b.restore();
+    }
+    if(u<5.2)cityCapsule(b,shakeX,0,185,t,cut*1.92,aqua);
+    for(let i=0;i<6;i++){
+      const a=PI*i/3+release*0.64;
+      const q=polar(shakeX,0,a,193+release*174+fall*(X+Y));
+      push(b,...q,1+fall,a);
+      fittings(b,-32,-42,122,84,'#4f526f');
+      rect(b,-32,-39,17,78,brass(b,-39,78));
+      for(let k=0;k<3;k++)line(b,[[12+k*21,-22],[1+k*21,22]],cut?copper:GOLD,9);
+      b.restore();
+      if(i%2===0)shock(c,...q,199,phase(u,4.28+0.092*i,5.62+0.09*i),GOLD);
+    }
+    for(const d of sides){
       for(let j=-17;j<=17;j++){
         const a=d*0.65,p=turn([j*79,0],a),q=j<0?-1:1;
         const v=phase(u,3.7+0.045*abs(j)+d*0.16,5.9+0.045*abs(j));
-        push(b,p[0]+q*v*784,p[1]+(v*v*608-v*(438+noise(j)*355))*d,1,a+v*j*1.34);
-        b.scale(1,j%2?0.37:1);
-        b.beginPath();b.ellipse(0,0,59,33,0,0,tau);
-        b.lineWidth=27;b.strokeStyle=ink;b.stroke();
-        b.lineWidth=19;b.strokeStyle=enamel(b,-36,72,'#8d89a9');b.stroke();
-        b.restore();
+        if(v===1)continue;
+        const hot=gate(u,3.2,3.82,4.19,5.3);
+        const x=shakeX+p[0]+q*v*(X+237);
+        const y=p[1]+(v*v*608-v*(438+noise(j)*355))*d;
+        link(b,x,y,1+v*noise(j)*0.87,a+v*j*1.34,j%2?0.37:1,hot);
+        if(abs(j)===1)sparks(c,x,y,t,97,53,j+d*91,1.33,GOLD,hot,{dir:a+(j<0?PI:0)});
       }
     }
     const p=rise(u,1,2.7),sweep=rise(u,3.1,4.45),back=rise(u,4.6,6.9);
-    push(c,-834+p*538+581*sweep+820*back,-766+517*p+439*sweep,1.16,-0.19+0.49*sweep);
+    push(c,-834+p*538+581*sweep+(X+340)*back,-766+517*p+439*sweep,1.16,-0.19+0.49*sweep);
     for(let j=-2;j<=2;j++){
       push(c,j*69,-56*abs(j),1,j*0.145);
       silhouette(c,'M-44 -231L-31 0L-10 91Q54 139 38 -46L23 -200Z',enamel(c,-211,331,'#e8a913'),ink,6);
@@ -1792,43 +1858,111 @@
     }
     c.restore();
     for(let i=-2;i<=2;i++){
-      const h=gate(u,3.19,3.9,4.6,6.2);
+      const h=gate(u,3.19,3.9,4.2,5.17);
       const pts=series(17,j=>[lerp(-443,442,j/16)+48*i,lerp(-426,466,j/16)-43*i+92*sin(PI*j/16)]);
-      ribbon(c,pts,13,h?goldH:GOLD,h);
+      ribbon(c,pts,13,goldH,h);
     }
-    shock(c,0,0,446,phase(u,3.7,5.4),GOLD);
+    shock(c,0,0,534,phase(u,3.7,5.4),GOLD);
     sparks(c,0,0,t,150,95,24,1.62,GOLD,gate(u,3.25,3.9,4.7,5.8));
+    if(u>=5.2)fallingWorld(c,X,Y,t,u-8);
   }
-  function reverse(b,c,X,Y,t,u){
-    const flip=rise(u,1.55,7.2),r=hypot(X,Y);
-    const P=aim([35,267+flip*438,80+u*191],[0,146,1841+u*187],0,{f:657});
+  function streetFall(b,c,X,Y,t,u){
+    const flip=rise(u,3.42,7.26),dive=rise(u,-1.83,3.25);
+    const h=931-815*dive+flip*484;
+    const P=aim([23+21*sin(u),h,1200+u*308],[0,135,2510+u*307],0,{f:668});
+    const r=hypot(X,Y);
     push(b,0,0,1,PI*flip);
-    city(b,c,P,r,r,t,{pal:DUSK,lamps:1,lit:0.84});
+    city(b,c,P,r,r,t,{pal:DUSK,lamps:1,lit:0.84,birds:false});
     b.restore();
-    const col=WHEEL[3];
-    const active=gate(u,0,1.84,7.1,8.9);
-    veil(c,active,()=>{
-      glow(c,0,0,647,col,0.48);
+  }
+  function fallingWorld(c,X,Y,t,u){
+    const col=WHEEL[3],fall=rise(u,-2.8,-0.25),drop=phase(u,0,2.65);
+    const catchAt=2.65,sag=rise(u,catchAt,3.46),release=rise(u,3.46,5.73);
+    const exit=rise(u,6.32,8.79),brake=gate(u,1.25,2.59,4.94,7.52);
+    const R=(185+88*sin(fall*PI)-53*fall+22*drop)*(1-0.91*exit);
+    const y=-224*fall+232*drop**2+164*sag-272*release-126*exit;
+    const x=61*sin(2.8*u)*fall*(1-drop)+12*sin(t*57)*gate(u,2.59,2.7,2.89,3.19);
+    const spin=1.92+3.1*fall+3.42*drop-5*release-8*exit;
+    // Loose links miss the capsule, then get pulled back up past it.
+    for(let i=0;i<27;i++){
+      const d=i%2?1:-1;
+      const f=frac(noise(i+44)+0.23*u-0.092*max(0,u-2.58)**2);
+      const xx=d*(R+68+noise(i+27)*max(72,X-R-59));
+      const yy=Y*(2.4*f-1.2),s=0.24+0.64*noise(i+124);
+      veil(c,gate(u,-2.74,-1.73,6.6,8.68),()=>{
+        if(i%3===0)link(c,xx,yy,s,t*d*3,0.29+0.71*abs(cos(t*3+i)),0.17);
+        else shadedGear(c,xx,yy,54*s,12,i+d*3*u,CHROME);
+      });
+    }
+    const wind=gate(u,-2.41,-1.25,2.36,2.88)+gate(u,3.79,4.57,7.64,8.52);
+    if(wind>0)for(let i=0;i<41;i++){
+      const a=noise(i+248)*2-1,fy=frac(noise(i+102)+(u<3?-1:1)*t*(0.76+noise(i)*0.54));
+      const x=a*X,y=Y*(2.1*fy-1.05);
+      line(c,[[x,y],[x,y+100+140*noise(i+887)]],rgba(u<3?goldH:col,wind*0.43),1+4*noise(i));
+    }
+    // Two powered anchors brace the net. Its low point follows the
+    // underside of the falling gear exactly until the launch.
+    const span=374*rise(u,0.69,2.13),touch=8+154;
+    const stretch=sag*(1-release);
+    const net=gate(u,0.68,1.58,4.42,5.65);
+    veil(c,net,()=>{
+      push(c,0,0,1,0.35*rise(u,3.46,5.3));
+      const low=touch+164*stretch-154*release;
+      const root=134-104*rise(u,2.69,3.5);
+      for(let i=-3;i<=3;i++){
+        const pts=series(41,j=>{
+          const k=j/20-1;
+          return [span*k,root+(low-root)*(1-k*k)+i*11+5*sin(k*12+t*6)*stretch];
+        });
+        line(c,pts,rgba(col,0.48),11);line(c,pts,i?col:white,3);
+      }
+      for(const d of sides) {
+        const q=[d*span,root];
+        current(c,[d*(X+51),Y],q,col,t,20*net);
+        line(c,[q,[d*(span+60),root-128]],ink,34);
+        shadedGear(c,...q,65,15,d*u*3,BRASS);
+        jewel(c,...q,31,col);
+        glint(c,...q,39,0.87,col);
+        sparks(c,...q,t,76,40,d+871,1.2,col,stretch);
+      }
+      c.restore();
+    });
+    // A spinning field takes the load as the net springs back.
+    const focus=gate(u,3,4.87,7.76,8.69);
+    veil(c,focus,()=>{
+      push(c,0,y,1,0);
+      glow(c,0,0,648,col,0.46);
       for(let i=0;i<3;i++){
-        const a=t*(i%2?-0.51:0.41);
-        const R=373-i*54;
-        ring(c,0,0,R,col,7);ring(c,0,0,R-11,white,2);
-        const points=series(7,j=>polar(0,0,j*tau/6+a,R-18));
+        const a=t*(i%2?-0.82:0.63),rad=(367-i*54)*(1-exit*0.93);
+        ring(c,0,0,rad,col,7);ring(c,0,0,rad-11,white,2);
+        const points=series(6,j=>polar(0,0,j*tau/6+a,rad-18));
         for(let j=0;j<6;j++){
           line(c,[points[j],points[(j+2)%6]],rgba(col,0.72),3);
-          if(i===0)shadedGear(c,...points[j],38,11,-2*a,BRASS,{glowA:0.41,glowCol:col});
+          if(!i)shadedGear(c,...points[j],max(5,0.11*rad),11,-2*a,BRASS,{glowA:0.41,glowCol:col});
         }
       }
+      c.restore();
     });
-    // The city inverts under a rain of loose bolts. All of them reverse
-    // at the same instant, retaining their different masses and velocities.
-    for(let i=0;i<39;i++){
-      const y=Y*(0.96-2*frac(noise(i+44)+0.026*(u-4.2)**2));
-      const x=(noise(i)*2-1)*X+55*sin(i+u);
-      shadedGear(c,x,y,10+28*noise(i+100),10,i+u,WHEEL[i%5],{a:0.82});
+    const tail=gate(u,-1.92,-0.35,2.33,2.78)+gate(u,4.1,4.94,7.19,8.23);
+    if(tail>0)for(let j=-3;j<=3;j++){
+      const f=u<3?-1:1;
+      const pts=series(18,i=>{
+        const k=i/17;
+        return [x+R*(0.27*j*(1-0.52*k)+0.12*sin(t*14+j+k*6)),y+f*k*(220+227*tail+74*sin(j+t*6))];
+      });
+      ribbon(c,pts,43,u<3?copper:col,tail);
     }
-    shock(c,0,0,572,phase(u,4,6),col);
+    cityCapsule(c,x,y,R,t,spin,tint(aqua,col,brake));
+    shock(c,0,touch,482,phase(u,catchAt,3.86),col);
+    shock(c,0,255,627,phase(u,3.59,5.24),goldH);
+    shock(c,0,-226,659,phase(u,8.29,8.97),col);
+    sparks(c,0,touch,t,180,117,45,1.67,col,gate(u,2.6,2.72,2.95,3.54),{spread:3.6});
   }
+  function reverse(b,c,X,Y,t,u){
+    streetFall(b,c,X,Y,t,u);
+    fallingWorld(c,X,Y,t,u);
+  }
+
   function forge(b,c,X,Y,t,u){
     const col=WHEEL[4],p=rise(u,0.5,4.55),drive=rise(u,5.25,7.7);
     housing(b,X,Y,t,col,51*sin(t));
@@ -1897,7 +2031,7 @@
         }
       }
       grade(b,X,Y,'#9887ff',0.14,0.43);
-      gearWipe(c,X,Y,t,[6,22,39,59],-1);
+      gearWipe(c,X,Y,t,[6,39,59],-1);
       dips(c,X,Y,t,[14,31,47]);
       full(c,X,Y,rgba(night,1-gate(t,0,0.84,63.9,65)));
     });
