@@ -1,5 +1,5 @@
 // The wings: every tenth finished season adds one to the base (Axel's pick, 2026-12-20). A launch bay with its rocket, a
-// radar tower, a sky dock with the carrier moored at it, and a command crown on the roof. They stand on the same ground
+// radar tower, two docks on the roof with the carrier in their jaws, and a command crown on the roof. They stand on the same ground
 // as the sheds and rise past the roof, so a phone, which only sees the sky over the roof, still sees them grow. Until a
 // wing opens, its scaffolding climbs one storey per finished season. js/base/remodel.js shows the building of one.
 import { clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, floorOf } from './engine.js';
@@ -8,7 +8,7 @@ import { models, once, crew, stand, tower, girder, hazard, pipe, lampStrip, catw
 export const WINGS = [
   { name: 'Launch bay', line: 'The rocket is on the pad' },
   { name: 'Radar tower', line: 'Nothing gets near unseen' },
-  { name: 'Sky dock', line: 'The carrier has a berth' },
+  { name: 'Sky dock', line: 'The carrier is home' },
   { name: 'Command crown', line: 'The base is complete' },
 ];
 export const EVERY = 10;
@@ -25,9 +25,11 @@ export function placeWings(e) {
     const T = hangar.top + hangar.e.fy + hangar.e.rise - roof.top - roof.e.fy, side = e.full ? Math.min(half - 104, e.open + 30 + gap / 2) : 0;
     const put = (sx, a, z, size) => { const s = e.s(z); return { x: sx / s, z, size: size / s, up: (m + a) / s - m, T }; };
     const sky = roof.e.fy - (e.full ? 128 : 108); // the clear sky between the header and the roof
+    const long = e.full ? Math.min(760, e.open * 1.16) : e.W * 0.84, sx = e.full ? e.open * 0.4 : 30, a = sky * (e.full ? 0.5 : 0.48), belly = a - long * 0.062;
+    const ship = [put(sx, a, 900, long / SHIP), put(sx - long * 0.23, belly, 300, e.full ? 0.62 : 0.3), put(sx + long * 0.2, belly, 300, e.full ? 0.62 : 0.3)];
     return e.full
-      ? [put(side, sky + (gap > 120 ? 90 : -6), 450, 0.72), put(-side, sky + (gap > 120 ? 60 : -14), 450, 0.72), put(e.open * 0.5, sky * 0.62, 900, 0.62), put(0, sky - 8, 300, 0.62)]
-      : [put(half - 32, sky - 2, 450, 0.3), put(-52, sky - 8, 450, 0.3), put(104, sky * 0.64, 900, 0.27), put(36, sky - 14, 300, 0.27)];
+      ? [put(side, sky + (gap > 120 ? 90 : -6), 450, 0.72), put(-side, sky + (gap > 120 ? 60 : -14), 450, 0.72), ship[0], put(0, sky - 8, 300, 0.62), ship[1], ship[2]]
+      : [put(half - 32, sky - 2, 450, 0.3), put(-52, sky - 8, 450, 0.3), ship[0], put(36, sky - 14, 300, 0.27), ship[1], ship[2]];
   });
 }
 
@@ -98,9 +100,15 @@ function radarTower(g, era, T, up, k) {
   g.fillStyle = fade(g, 0, -u(150), 0, 0, light(era.wall, 0.3), era.wall, deep(era.wall, 0.4)); g.fillRect(-u(140), -u(150), u(280), u(150)); hazard(g, -u(146), -u(158), u(292), u(9), era.floorLine);
   windows(g, -u(120), u(120), -u(134), u(20), 9, era); for (const q of [-78, 0, 78]) { g.fillStyle = fade(g, 0, -u(88), 0, 0, light(era.steel, 0.3), deep(era.steel, 0.4)); g.fillRect(u(q - 30), -u(88), u(60), u(88)); for (let y = -84; y < 0; y += 10) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(u(q - 30), u(y), u(60), u(2.6)); } }
 }
-// On the roof: the mooring mast (sky dock) and the crown.
-function mooringMast(g, era, h, k) {
-  const u = q => q * k; tower(g, -u(15), -h, u(30), 0, era.trim, u(30)); catwalk(g, -u(44), u(44), -h, era, u(20)); girder(g, 0, -h - u(24), u(150), u(17), era.floorLine, u(18)); poly(g, [[-u(14), -h - u(8)], [0, -h - u(60)], [u(14), -h - u(8)]], era.trim); line(g, [[0, -h - u(56)], [u(146), -h - u(20)]], '#dfe5ea', u(2)); disc(g, 0, -h - u(62), u(5), '#ff5a3c');
+// On the roof: the two dock towers that hold the carrier, and the crown.
+function dockTower(g, era, h, k, grip) {
+  const u = q => q * k, w = u(34), top = -h;
+  g.fillStyle = fade(g, -u(62), 0, u(62), 0, light(era.steel, 0.3), era.steel, deep(era.steel, 0.55)); poly(g, [[-u(62), 0], [-u(48), -u(34)], [u(48), -u(34)], [u(62), 0]], g.fillStyle); hazard(g, -u(52), -u(38), u(104), u(8), era.floorLine);
+  tower(g, -w, top + u(52), 2 * w, -u(34), era.trim, u(44));
+  for (let y = -u(130); y > top + u(120); y -= u(120)) { catwalk(g, -w - u(14), w + u(14), y, era, u(18)); lampStrip(g, 0, y + u(18), u(26), era, u(4)); }
+  // the cradle: a sprung beam and two jaws, folded back until the ship is in
+  g.fillStyle = fade(g, 0, top + u(26), 0, top + u(54), light(era.steel, 0.5), era.steel, deep(era.steel, 0.5)); g.fillRect(-u(86), top + u(26), u(172), u(28)); hazard(g, -u(86), top + u(30), u(172), u(9), era.floorLine);
+  for (const s of [-1, 1]) { g.save(); g.translate(s * u(72), top + u(30)); g.rotate(s * (1 - grip) * 0.95); poly(g, [[-u(15), u(8)], [-u(17), -u(46)], [-s * u(30), -u(76)], [-s * u(44), -u(66)], [-s * u(8), -u(34)], [u(15), u(8)]], fade(g, -u(18), 0, u(18), 0, light(era.trim, 0.35), era.trim, deep(era.trim, 0.45)), 'rgba(0,0,0,.65)', u(2)); disc(g, 0, 0, u(13), GOLD[1]); disc(g, 0, 0, u(6), '#2a1a04'); g.restore(); }
 }
 function crown(g, era, h, k) {
   const u = q => q * k, w = u(300), y = f => -h * f;
@@ -112,20 +120,58 @@ function crown(g, era, h, k) {
   poly(g, [[-w * 0.2, y(0.36)], [-w * 0.15, y(0.8)], [w * 0.15, y(0.8)], [w * 0.2, y(0.36)]], fade(g, -w * 0.2, 0, w * 0.2, 0, light(era.steel, 0.5), light(era.steel, 0.1), deep(era.steel, 0.45)), 'rgba(0,0,0,.55)', u(2)); windows(g, -w * 0.135, w * 0.135, y(0.77), h * 0.07, 5, era);
   chevron(g, 0, y(0.52), w * 0.15, h * 0.2); poly(g, [[-w * 0.17, y(0.8)], [-w * 0.06, y(0.88)], [w * 0.06, y(0.88)], [w * 0.17, y(0.8)]], fade(g, 0, y(0.88), 0, y(0.8), ...GOLD)); poly(g, [[-w * 0.03, y(0.88)], [0, y(1)], [w * 0.03, y(0.88)]], fade(g, 0, y(1), 0, y(0.88), GOLD[0], GOLD[1]));
 }
-// The carrier: a long hull with a flight deck, a bridge, fins and four engine pods. Nose to the left, 640 by 230.
-function carrier(g, era) {
-  const wh = '#e9edf0', hull = [[-320, 6], [-286, -22], [-150, -40], [180, -44], [292, -30], [318, 4], [276, 34], [120, 56], [-140, 52], [-270, 30]];
-  poly(g, [[150, -40], [236, -132], [290, -132], [276, -34]], fade(g, 0, -132, 0, -30, light(era.trim, 0.3), era.trim, deep(era.trim, 0.3)), 'rgba(0,0,0,.6)', 2.4); chevron(g, 246, -92, 20, 22);
-  poly(g, hull, fade(g, 0, -44, 0, 56, '#ffffff', wh, '#a9b5c0', '#5d6a76'), 'rgba(0,0,0,.65)', 2.6);
-  poly(g, [[-300, 14], [306, 10], [276, 34], [120, 56], [-140, 52], [-270, 30]], fade(g, 0, 10, 0, 56, era.trim, deep(era.trim, 0.45))); line(g, [[-302, 11], [308, 7]], '#ffcb42', 5);
-  g.fillStyle = '#2b323a'; g.fillRect(-256, -48, 420, 9); hazard(g, -256, -42, 420, 5, era.floorLine);
-  poly(g, [[-60, -46], [-46, -92], [58, -96], [92, -46]], fade(g, 0, -96, 0, -46, '#ffffff', '#b8c3cc'), 'rgba(0,0,0,.6)', 2); windows(g, -40, 58, -86, 13, 8, era); windows(g, -44, 72, -66, 8, 10, era); line(g, [[20, -96], [20, -140]], '#8f9aa5', 4); line(g, [[4, -122], [36, -122]], '#8f9aa5', 3); disc(g, 20, -140, 5, '#ff5a3c');
-  for (let i = 0; i < 16; i++) { if (i > 2 && i < 12) continue; g.fillStyle = i % 5 ? era.lampHot : '#26303a'; g.beginPath(); g.arc(-236 + i * 32, -10, 5.4, 0, tau); g.fill(); }
-  g.font = plateFont(34); g.fillStyle = '#20262e'; g.fillText('SENTAI CARRIER', -118, 6 - 20 + 6);
-  for (const [x, y, k] of [[-170, 62, 1], [160, 64, 1]]) { poly(g, [[x - 14, y - 22], [x + 14, y - 22], [x + 20, y], [x - 20, y]], '#4b555f'); drum(g, x, y + 34, 32 * k, y - 2, 40 * k, '#8b96a1'); drum(g, x, y + 8, 41 * k, y - 2, 41 * k, era.floorLine); g.fillStyle = '#12161b'; g.fillRect(x - 31, y + 32, 62, 5); }
-  for (let i = 0; i < 9; i++) line(g, [[-270 + i * 66, -30 + (i % 2) * 6], [-262 + i * 66, 44]], 'rgba(0,0,0,.16)', 1.6);
+// ---------- the carrier ----------
+// A flying aircraft carrier, 1400 long, modelled with the kit: bow to the left (-x), its near side at -z. It is as long as
+// the base is wide and then some, which is the point of it.
+export const SHIP = 1400;
+export function carrierMesh(era) {
+  return once('ship' + era.name, () => {
+    const M = models(), { block, move, join, plate, lathe, loft, ball, tube, over, mats, texture, details } = M, B = Math.PI / 2;
+    const wh = mats.paint('#eceff0'), grey = mats.metal('#8a95a0'), dark = mats.metal('#3c454f'), red = mats.paint(era.trim), gold = mats.paint('#f2b83c'), lamp = mats.glow(era.lampHot);
+    const along = m => move(m, { turn: [0, 0, B] }); // lofts run bow-ward
+    const hull = along(loft([{ y: -640, rx: 58, rz: 92, e: 4 }, { y: -560, rx: 74, rz: 122, e: 4 }, { y: 260, rx: 76, rz: 128, e: 4 }, { y: 470, rx: 62, rz: 98, e: 3.4 }, { y: 620, rx: 36, rz: 50, e: 2.8 }, { y: 700, rx: 8, rz: 9, e: 2.2 }]).mesh(20, 14, wh));
+    const keel = move(along(loft([{ y: -590, rx: 26, rz: 60, e: 3 }, { y: -480, rx: 46, rz: 96, e: 3 }, { y: 240, rx: 48, rz: 98, e: 3 }, { y: 470, rx: 34, rz: 62, e: 2.8 }, { y: 600, rx: 8, rz: 14 }]).mesh(16, 10, red)), { at: [0, -56, 0] });
+    // the flanks: plating, three rows of lit ports and the name
+    const flank = texture(1500, 200, (c, w, h) => {
+      c.fillStyle = fade(c, 0, 0, 0, h, '#f7f8f6', '#dde2e4', '#b3bdc5'); c.fillRect(0, 0, w, h);
+      for (let i = 0; i <= 18; i++) line(c, [[i * w / 18, 0], [i * w / 18, h]], 'rgba(20,30,40,.22)', 2); line(c, [[0, h * 0.5], [w, h * 0.5]], 'rgba(20,30,40,.2)', 2);
+      c.fillStyle = era.trim; c.fillRect(0, h * 0.86, w, h * 0.14); c.fillStyle = '#ffcb42'; c.fillRect(0, h * 0.8, w, h * 0.05);
+      for (const [y, n] of [[0.1, 40], [0.62, 40]]) for (let i = 0; i < n; i++) { const x = (i + 0.5) * w / n; c.fillStyle = '#18202a'; c.fillRect(x - 11, h * y, 22, h * 0.11); c.fillStyle = noise(i * 3 + y) > 0.22 ? era.lampHot : '#2c3742'; c.fillRect(x - 8, h * y + 3, 16, h * 0.11 - 6); }
+      c.font = plateFont(h * 0.36); c.fillStyle = '#1b222b'; c.textAlign = 'center'; c.fillText('SENTAI CARRIER', w * 0.42, h * 0.56);
+      c.fillStyle = era.trim; c.font = plateFont(h * 0.36); c.fillText('30', w * 0.86, h * 0.56);
+    });
+    const flankSide = { m: mats.paint('#ffffff'), tex: flank }, flanks = move(block(760, 96, 262, wh, { bevel: 3, sides: { front: flankSide, back: flankSide } }), { at: [130, -44, 0] });
+    // the belly, seen as it comes over: bay doors, a number, runs of lamps
+    const under = texture(1400, 260, (c, w, h) => {
+      c.fillStyle = fade(c, 0, 0, 0, h, deep(era.trim, 0.25), era.trim, deep(era.trim, 0.25)); c.fillRect(0, 0, w, h);
+      for (let i = 0; i <= 14; i++) line(c, [[i * w / 14, 0], [i * w / 14, h]], 'rgba(0,0,0,.4)', 3);
+      for (const x of [0.24, 0.66]) { hazard(c, w * x - 130, h * 0.16, 260, h * 0.68, '#e8b730', '#1b1a18', 60); c.fillStyle = '#3c454f'; c.fillRect(w * x - 112, h * 0.23, 224, h * 0.54); line(c, [[w * x, h * 0.23], [w * x, h * 0.77]], '#11161b', 6); }
+      for (let i = 0; i < 28; i++) for (const y of [0.07, 0.93]) { c.fillStyle = era.lampHot; c.beginPath(); c.arc((i + 0.5) * w / 28, h * y, 6, 0, tau); c.fill(); }
+      c.fillStyle = '#fff3d6'; c.font = plateFont(h * 0.7); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('30', w * 0.45, h * 0.52);
+    });
+    const belly = move(block(840, 16, 150, red, { bevel: 2, sides: { bottom: { m: mats.paint('#ffffff', { spec: 0.2 }), tex: under } } }), { at: [90, -112, 0] });
+    // the flight deck, wider than the hull, and its markings
+    const runway = texture(1500, 380, (c, w, h) => {
+      c.fillStyle = fade(c, 0, 0, w, 0, '#39424c', '#4a545f', '#39424c'); c.fillRect(0, 0, w, h); for (let i = 0; i < 24; i++) line(c, [[i * w / 24, 0], [i * w / 24, h]], 'rgba(0,0,0,.25)', 2);
+      c.strokeStyle = '#f4f1e2'; c.lineWidth = 7; c.setLineDash([60, 36]); c.beginPath(); c.moveTo(30, h * 0.5); c.lineTo(w - 30, h * 0.5); c.stroke(); c.setLineDash([]); hazard(c, 0, 0, w, 18, '#ffcb42'); hazard(c, 0, h - 18, w, 18, '#ffcb42');
+      for (const x of [0.12, 0.3, 0.48]) { c.beginPath(); c.arc(w * x, h * 0.5, h * 0.24, 0, tau); c.lineWidth = 10; c.strokeStyle = '#ffcb42'; c.stroke(); } c.font = plateFont(150); c.fillStyle = '#f4f1e2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('30', w * 0.8, h * 0.5);
+    });
+    const deckTop = { m: mats.paint('#ffffff', { spec: 0.15 }), tex: runway }, deck = move(block(1080, 14, 320, grey, { bevel: 4, sides: { top: deckTop } }), { at: [40, 72, 0] });
+    // the island on the near side: three stepped storeys, window bands, a radar mast
+    const band = n => ({ m: wh, d: (c, at) => { poly(c, [at(0.05, 0.42), at(0.95, 0.42), at(0.95, 0.82), at(0.05, 0.82)], '#17202a'); for (let i = 0; i < n; i++) poly(c, [at(0.07 + i * 0.87 / n, 0.48), at(0.07 + (i + 0.78) * 0.87 / n, 0.48), at(0.07 + (i + 0.78) * 0.87 / n, 0.76), at(0.07 + i * 0.87 / n, 0.76)], i % 5 === 3 ? '#4b5a67' : era.lampHot); } });
+    const storey = (w, h, d, x, y, n) => move(block(w, h, d, wh, { bevel: 4, sides: { front: band(n), back: band(n), left: band(4), right: band(4) } }), { at: [x, y, -96] });
+    const island = join(storey(250, 52, 96, 190, 86, 13), storey(190, 46, 78, 200, 138, 10), storey(130, 40, 62, 196, 184, 7), move(block(154, 8, 74, red, { bevel: 2 }), { at: [194, 224, -96] }), tube([[210, 230, -96], [210, 330, -96]], 5, 6, grey), move(block(70, 10, 6, red, { bevel: 1 }), { at: [210, 292, -96] }), move(block(46, 8, 6, gold, { bevel: 1 }), { at: [210, 312, -96] }), move(ball(9, mats.glow('#ff5a3c'), 8, 6), { at: [210, 334, -96] }), move(lathe([[0, 0], [22, 6], [30, 18]], 14, mats.paint('#f2f4f3', { two: true })), { at: [150, 232, -96], turn: [0.9, 0.6, 0] }));
+    // tail fins, swept wings with an engine at each tip
+    const fin = z => join(move(plate([[0, 0], [150, 0], [196, 214], [118, 214]], 14, red, { bevel: 3 }), { at: [440, 70, z], turn: [z > 0 ? 0.2 : -0.2, 0, 0] }), over(move(plate([[106, 186], [190, 186], [196, 214], [118, 214]], 17, gold, { bevel: 3 }), { at: [440, 70, z], turn: [z > 0 ? 0.2 : -0.2, 0, 0] }), 3));
+    const wing = s => move(plate([[-60, 0], [300, 0], [330, 330], [180, 330]], 22, wh, { bevel: 5 }), { at: [180, s > 0 ? -8 : -30, s * 110], turn: [s * B, 0, 0] });
+    const pod = (x, z) => move(join(lathe([[34, -64], [46, -56], [54, 0], [50, 46], [34, 60], [0, 62]], 18, grey), over(lathe([[55, -4], [56, 8], [54, 18]], 18, gold), 2), over(lathe([[50, -46], [52, -36]], 18, red), 2), lathe([[0, -52], [30, -58], [34, -64]], 18, lamp)), { at: [x, -34, z] });
+    const main = [-44, 44].map(z => move(join(lathe([[30, 0], [44, 10], [40, 60]], 16, dark), lathe([[0, 16], [30, 6]], 16, lamp)), { at: [636, 0, z], turn: [0, 0, B] }));
+    // the bow: a gold ram in the shape of the crest, and the mouth of the launch bay under it
+    const ram = join(move(plate([[0, 0], [120, 46], [96, 0], [120, -46]].map(([a, b]) => [a, b]), 26, gold, { bevel: 5 }), { at: [-716, 6, -13] }), move(block(110, 34, 92, dark, { bevel: 4, sides: { left: lamp } }), { at: [-520, -58, 0] }));
+    const turret = (x, z) => join(move(lathe([[24, 0], [24, 12], [16, 24], [0, 28]], 12, grey), { at: [x, 86, z] }), ...[-6, 6].map(q => tube([[x - 14, 102, z + q], [x - 62, 110, z + q]], 3.4, 6, dark)));
+    return join(keel, hull, belly, flanks, deck, island, fin(-70), fin(70), wing(-1), wing(1), pod(470, -420), pod(470, 420), pod(-250, -176), pod(-250, 176), ...main, ram, turret(-300, -120), turret(-170, 120), turret(-430, 60));
+  });
 }
-
 // ---------- in place ----------
 const PAINT = [launchBay, radarTower];
 // Wing i of the two that stand on the ground, built up to the share u of its height; drop: how far above its place the
@@ -150,15 +196,31 @@ export function standingLive(c, e, era, i, p, gy, L) {
     const q = Math.cos(a), o = at(0, cy + 16 * p.size); c.save(); c.globalCompositeOperation = 'lighter'; const l = 420 * s * q; if (Math.abs(q) > 0.05) poly(c, [[o[0], o[1] - 2], [o[0] + l, o[1] - 46 * s], [o[0] + l, o[1] + 40 * s], [o[0], o[1] + 2]], fade(c, o[0], 0, o[0] + l, 0, rgba(era.lamp, 0.34 * Math.abs(q)), rgba(era.lamp, 0))); c.restore();
   }
 }
-export function carrierAt(c, e, era, x, y, z, size, crisp = 1) {
-  const bob = e.still ? 0 : 7 * Math.sin(e.t * 0.5), sway = e.still ? 0 : 5 * Math.sin(e.t * 0.31), s = e.s(z) * size, X = e.X(x + sway, z), Y = e.Y(y + bob, z);
+// Under each engine: where it is on the ship, for the light it pushes out.
+export const PODS = [[470, -98, -420], [-250, -98, -176], [-250, -98, 176], [470, -98, 420]];
+// The carrier at its berth, from a picture of the model made once: x, y, z its middle.
+export function carrierAt(c, e, era, x, y, z, size) {
+  const bob = e.still ? 0 : 6 * Math.sin(e.t * 0.42), sway = e.still ? 0 : 5 * Math.sin(e.t * 0.27), s = e.s(z) * size, w = SHIP * 1.12, h = 560;
+  const pic = e.keep('carrier' + era.name, () => {
+    const k = Math.min(1.6, s * e.dpr * 1.1), p = document.createElement('canvas'); p.width = Math.ceil(w * k); p.height = Math.ceil(h * k);
+    const g = p.getContext('2d'), far = 5200, up = -520, Q = { pos: [0, up, -far], f: far, near: 60, view: q => [q[0], q[1], q[2] + far], screen: v => [far * v[0] / v[2], -far * v[1] / v[2]] };
+    // seen from a little below and far off, the way it hangs over the roof
+    Q.view = q => { const a = Math.atan2(up, far), Y = q[1] * Math.cos(a) - q[2] * Math.sin(a), Z = q[1] * Math.sin(a) + q[2] * Math.cos(a); return [q[0], Y, Z + far]; }; Q.proj = q => { const v = Q.view(q); return [...Q.screen(v), v[2]]; };
+    g.lineJoin = 'round'; g.setTransform(k, 0, 0, k, w * k / 2, h * 0.6 * k);
+    models().draw(g, Q, carrierMesh(era), { at: [0, 0, 0], turn: [0, 0.16, 0] }, models().lamps({ ...era.lights, amb: 0.56 }), { seam: 0.8 / Math.max(0.3, k) });
+    return p;
+  });
+  const X = e.X(x + sway, z), Y = e.Y(y + bob, z);
   c.save(); c.globalCompositeOperation = 'lighter';
-  for (const q of [-170, 160]) { const a = e.still ? 0.8 : 0.72 + 0.14 * Math.sin(e.t * 2.3 + q); poly(c, [[X + (q - 26) * s, Y + 98 * s], [X + (q + 26) * s, Y + 98 * s], [X + (q + 9) * s, Y + 190 * s], [X + (q - 9) * s, Y + 190 * s]], fade(c, 0, Y + 98 * s, 0, Y + 190 * s, rgba('#ffffff', 0.85 * a), rgba(era.lamp, 0.5 * a), rgba(era.lamp, 0))); glow(c, X + q * s, Y + 104 * s, 62 * s, era.lamp, 0.55 * a); }
+  for (const [px, py, pz] of PODS) jetWash(c, X + (px * 0.987 + pz * 0.16) * s, Y - (py - pz * 0.1) * s, s, era, e.still ? 0.8 : 0.74 + 0.12 * Math.sin(e.t * 2.1 + px));
   c.restore();
-  const w = 330 * size, h = 150 * size; e.layer(c, 'carrier' + era.name + Math.round(size * 100), z, [x - w, -h * 0.72, x + w, h], g => { g.translate(x, 0); g.scale(size, size); carrier(g, era); }, { shared: true, dx: sway, dy: y + bob, crisp });
+  c.drawImage(pic, X - w * s / 2, Y - h * 0.6 * s, w * s, h * s);
 }
-// The mast and the crown on the roof; h: their height there.
-export function mastAt(c, e, era, x, z, h, size, { crisp = 1, y = 0 } = {}) { e.layer(c, 'mast3' + era.name + Math.round(h), z, [x - 60 * size, -4, x + 170 * size, h + 80 * size], g => { g.translate(x, 0); mooringMast(g, era, h, size); }, { shared: true, crisp, dy: y }); }
+export function jetWash(c, X, Y, s, era, a, long = 190) {
+  poly(c, [[X - 32 * s, Y], [X + 32 * s, Y], [X + 11 * s, Y + long * s], [X - 11 * s, Y + long * s]], fade(c, 0, Y, 0, Y + long * s, rgba('#ffffff', 0.9 * a), rgba(era.lamp, 0.5 * a), rgba(era.lamp, 0))); glow(c, X, Y + 6 * s, 74 * s, era.lamp, 0.6 * a);
+}
+// A dock tower and the crown on the roof; h: their height there; grip: how far the jaws have closed, 0 to 1.
+export function dockAt(c, e, era, x, z, h, size, { crisp = 1, y = 0, grip = 1 } = {}) { const g1 = Math.round(grip * 12) / 12; e.layer(c, 'dock' + era.name + Math.round(h) + g1, z, [x - 150 * size, -4, x + 150 * size, h + 70 * size], g => { g.translate(x, 0); dockTower(g, era, h, size, g1); }, { shared: true, crisp, dy: y }); }
 export function crownAt(c, e, era, x, z, h, size, { crisp = 1, y = 0, u = 1, drop = 0 } = {}) {
   const w = 320 * size, name = 'crown' + era.name + Math.round(h), paint = g => { g.translate(x, 0); crown(g, era, h, size); }, box = [x - w, -4, x + w, h + 14], s = e.s(z), n = 4, k = Math.min(n - 1, Math.floor(u * n));
   const cut = (a, b, d) => { if (b <= a) return; const q = e.Y(y + h * b + (b === 1 ? 14 : 0), z), r = e.Y(y + h * a - (a ? 0 : 4), z); c.save(); c.translate(0, -d * s); c.beginPath(); c.rect(e.X(x - w, z), q, 2 * w * s, r - q); c.clip(); e.layer(c, name, z, box, paint, { shared: true, crisp, dy: y }); c.restore(); };
@@ -192,9 +254,9 @@ export function groundWings(c, e, era, gy) {
   for (const i of [0, 1]) if (n > i) { standing(c, e, era, i, P[i], gy, { from }); standingLive(c, e, era, i, P[i], gy, L); } else if (n === i) scaffold(c, e, era, P[i], gy, (done % EVERY) / EVERY, { from });
 }
 // On the roof itself and in the sky over it.
-export function skyWing(c, e, era) { const p = placeWings(e)[2]; if (wingCount(grown(e)) > 2) carrierAt(c, e, era, p.x, p.up, p.z, p.size * 0.72); }
+export function skyWing(c, e, era) { const p = placeWings(e)[2]; if (wingCount(grown(e)) > 2) carrierAt(c, e, era, p.x, p.up, p.z, p.size); }
 export function roofWings(c, e, era) {
-  const done = grown(e), n = wingCount(done), P = placeWings(e), ship = P[2], S = e.s(300), mx = (ship.x * e.s(ship.z) - (e.full ? 190 : 78)) / S, mh = P[3].up * 0.62;
-  if (n > 2) mastAt(c, e, era, mx, 300, mh, P[3].size); else if (n === 2) scaffold(c, e, era, { x: mx, z: 300, size: P[3].size * 0.6, T: 0, up: mh }, 0, 0.1 + (done % EVERY) / EVERY * 0.9, { wide: 130 });
+  const done = grown(e), n = wingCount(done), P = placeWings(e);
+  if (n > 2) for (const q of [P[4], P[5]]) dockAt(c, e, era, q.x, q.z, q.up, q.size); else if (n === 2) for (const q of [P[4], P[5]]) scaffold(c, e, era, { ...q, T: 0 }, 0, 0.1 + (done % EVERY) / EVERY * 0.9, { wide: 130 });
   if (n > 3) crownAt(c, e, era, P[3].x, 300, P[3].up, P[3].size); else if (n === 3) scaffold(c, e, era, { ...P[3], T: 0 }, 0, 0.1 + (done % EVERY) / EVERY * 0.7, { wide: 420 });
 }

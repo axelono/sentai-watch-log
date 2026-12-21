@@ -7,6 +7,7 @@ import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
 import { PREMISES } from './premises.js';
+import { scene as skippable } from './skip.js';
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
@@ -96,7 +97,10 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     while (wings < wingsFor(installed.size)) {
       const open = () => { wings++; base?.update(baseState()); }, before = wings;
-      if (base && motion) await base.remodel({wing: wings, hold, before: open}).catch(error => console.error(error));
+      if (base && motion) {
+        const over = skippable('Skip opening');
+        await base.remodel({wing: wings, hold, before: open}).catch(error => console.error(error)).finally(over);
+      }
       if (wings === before) open();
     }
   }
@@ -195,6 +199,6 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     pretend = remodelPreview - 1;
     base?.update(baseState());
     const show = () => { pretend = remodelPreview; base?.update(baseState()); };
-    if (base && !matchMedia('(prefers-reduced-motion: reduce)').matches) await base.remodel({wing: remodelPreview / 10 - 1, before: show}); else show();
+    if (base && !matchMedia('(prefers-reduced-motion: reduce)').matches) await base.remodel({wing: remodelPreview / 10 - 1, before: show}).finally(skippable('Skip opening')); else show();
   }));
 }

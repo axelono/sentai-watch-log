@@ -17,6 +17,14 @@
   :root[data-motion="paused"] :is(header .lamps i,.rack button[data-status="watching"] .rack-key,#lamp.lit),
   :root[data-motion="paused"] .screen::after { animation:none }
 }
+/* Skip (js/skip.js): over every scene's canvas, and the curtain that hides the jump to its end. */
+#skip { position:fixed; z-index:91; right:max(16px,env(safe-area-inset-right)); bottom:calc(18px + env(safe-area-inset-bottom)); min-height:46px; padding-inline:18px; opacity:.94;
+  border-color:var(--stripe); background:linear-gradient(#2c333c,#14181e); color:#ffe89c; font-size:16px; box-shadow:0 3px 14px #000b,inset 0 1px #ffffff26; animation:skip-in .35s .5s ease-out backwards }
+#skip::after { content:"▶\FE0E▶\FE0E"; font-size:.72em; letter-spacing:-.12em; color:var(--stripe) }
+#skip[hidden] { display:none }
+#skip:hover { opacity:1; border-color:#fff3c4 }
+.skip-curtain { position:fixed; inset:0; z-index:90; background:#0a0d13 }
+@keyframes skip-in { from { opacity:0 } }
 @keyframes lamp-chase { 0%,55%,100% { filter:none } 66% { filter:brightness(1.6) saturate(1.25) } }
 /* One smooth warm-up: the screen brightens from dim, never hidden and never flashing (WCAG 2.3.1), so it does not hold back LCP. */
 @keyframes power-on { from { filter:brightness(.45) saturate(.6) } }

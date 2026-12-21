@@ -202,6 +202,30 @@ describe('base', () => {
     await close();
   });
 
+  test('base: Skip ends the scene that is playing, one press each, and the season still installs', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample&preview=kakuranger');
+    for (const label of ['Skip key scene', 'Skip ride']) {
+      const button = page.locator('#skip', { hasText: label });
+      await button.waitFor({ state: 'visible', timeout: 30_000 });
+      await button.evaluate(b => b.click());
+      await page.waitForFunction(l => { const b = document.getElementById('skip'); return b.hidden || b.textContent !== l; }, label, { timeout: 20_000 });
+    }
+    await page.waitForFunction(() => document.getElementById('skip').hidden && !document.querySelector('.skip-curtain'), null, { timeout: 20_000 });
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: the vault door is shut over the keys from above, and gone once the vault is on screen', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample');
+    await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+    const door = page.locator('.vault-door');
+    assert.equal(await door.isHidden(), false);
+    await page.evaluate(() => { document.documentElement.dataset.motion = 'paused'; document.querySelector('[data-floor=vault]').scrollIntoView({ block: 'center' }); });
+    await page.waitForFunction(() => document.querySelector('.vault-door').hidden, null, { timeout: 30_000 });
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
   test('base: on a phone the season details are a sheet that closes from outside, with nothing left behind', async () => {
     const { page, problems, close } = await open('?sample');
     await page.locator('#keys button').nth(12).evaluate(b => b.click());

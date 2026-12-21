@@ -56,11 +56,10 @@
 .rack button[data-case="open"]::after { inset:0 0 90%; background:linear-gradient(#ffffff55,#ffffff22); border-bottom:3px solid #e6eef4 }
 .rack button[data-case="open"][data-status]::before { background:#fff8e0; box-shadow:0 0 9px 3px #ffe6a0 }
 
-/* the great door rolls across in front (js/base/vault.js) */
-.vault-door { position:absolute; inset-block:0; margin:0; max-width:none !important; overflow:clip; pointer-events:none; z-index:4 }
+/* the armoured wall and its round door, in front of the cases until the floor is in view (js/base/vault.js) */
+.vault-door { position:absolute; top:0; margin:0; max-width:none !important; pointer-events:none; z-index:4 }
 .vault-door[hidden] { display:none }
-.vault-door canvas { position:absolute; left:0; top:0; will-change:transform }
-
+[data-floor="vault"] > .nameplate { z-index:5 }
 @media(max-width:740px){
   [data-floor="vault"] { --head:104px; --foot:70px }
   .rack { scroll-snap-type:x proximity; gap:7px }
