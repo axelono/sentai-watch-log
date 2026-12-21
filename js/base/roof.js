@@ -3,6 +3,7 @@ import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, 
 import { models, crew, stand, walker, blot, panel, girder, tower, hazard, pipe, lampStrip, once, plateFont, flatFont } from './props.js';
 import { slab, walls, slabHeight, liftX } from './shell.js';
 import { outside } from './outside.js';
+import { roofWings } from './wings.js';
 
 const B = Math.PI / 2;
 export const roof = {
@@ -28,6 +29,7 @@ export const roof = {
       g.fillStyle = fade(g, 0, -u(16), 0, 0, light(era.steel, 0.3), deep(era.steel, 0.3)); g.fillRect(-hw, -u(14), 2 * hw, u(14));
     });
     for (let i = 0, hw = open + 40, n = Math.floor(hw / u(60)); i < n; i++) if (i % 4 === 1) { const x = -hw + 2 * hw * (i + 0.5) / (hw / u(60)), a = 0.55 + 0.45 * Math.sin(e.t * 1.1 + i), p = e.at(x + u(8), u(176), 330); glow(c, p[0], p[1], 26 * k, '#ff5a3c', e.still ? 0.6 : 0.35 + 0.5 * a); disc(c, p[0], p[1], 2.4, '#ffd0c0'); }
+    roofWings(c, e, era);
     dish(c, e, era, -open * (full ? 0.6 : 0.52), 210, u(150), L);
     pad(c, e, era, open * (full ? 0.52 : 0.42), 170, u(1), L);
     if (full) dish(c, e, era, open * 0.9, 260, 92, L, 2.4);
@@ -43,7 +45,7 @@ export const roof = {
   },
 };
 // A radar dish on a tripod, turning slowly.
-function dish(c, e, era, x, z, r, L, off = 0) {
+export function dish(c, e, era, x, z, r, L, off = 0) {
   const M = models(), a = Math.sin(e.t * 0.22 + off) * 0.95 + 0.1, big = once('dish' + era.name, () => {
     const wh = M.mats.paint('#eef1ee', { two: true }), st = M.mats.metal(era.steel), red = M.mats.paint(era.trim);
     const bowl = M.surface((u, v) => { const q = u * tau, R = v * 50; return [Math.cos(q) * R, Math.sin(q) * R, -0.0085 * R * R]; }, 20, 6, wh, { seam: true });
@@ -54,7 +56,7 @@ function dish(c, e, era, x, z, r, L, off = 0) {
   M.draw(c, e.P, big, { at: [x, r * 0.78, z], turn: [0.42, a, 0], scale: s }, L, { seam: 0.7 });
 }
 // The pad and the scout parked on it.
-function pad(c, e, era, x, z, k, L) {
+export function pad(c, e, era, x, z, k, L) {
   const M = models(), y = 12 * k, r = 118 * k;
   const base = once('pad' + era.name + k, () => { const st = M.mats.metal(era.steel), dk = M.mats.plastic('#2a2e34'), hz = M.mats.paint(era.floorLine); return M.join(M.lathe([[r, 0], [r * 1.03, y * 0.6], [r, y], [r * 0.9, y]], 36, st), M.lathe([[r * 0.9, y], [r * 0.82, y]], 36, hz), M.lathe([[r * 0.82, y], [0, y]], 36, dk)); });
   const jet = once('jet' + era.name, () => {

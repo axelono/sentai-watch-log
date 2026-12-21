@@ -2,12 +2,13 @@
 // The whole view shares one ground line, so the city sinks behind the base as the page is scrolled down to it. Wide
 // screens see it either side of the building; phones see it over the roof.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, floorOf } from './engine.js';
+import { groundWings, skyWing } from './wings.js';
 import { models, truck, machine, crew, stand, walker, panel, girder, tower, hazard, pipe, lampStrip, flatFont, plateFont, blot, crate, once } from './props.js';
 
 // The ground's height in this room's world.
 export const groundOf = e => { const h = floorOf('hangar'); return h ? e.f.top + e.fy - (h.top + h.e.fy + h.e.rise) : 0; };
 
-function sky(c, e, era) {
+export function sky(c, e, era) {
   const hz = -e.cam.y, top = hz - 900;
   const g = c.createLinearGradient(0, hz, 0, top);
   [[0, 3], [0.16, 3], [0.34, 2], [0.62, 1], [1, 0]].forEach(([k, i]) => g.addColorStop(k, era.sky[i]));
@@ -17,7 +18,7 @@ function sky(c, e, era) {
   const sx = e.W * (e.full ? 0.4 : 0.3), sy = hz - (e.full ? 210 : 290);
   glow(c, sx, sy, 210, era.sun, 0.8); disc(c, sx, sy, 30, era.sun);
 }
-function clouds(c, e, era) {
+export function clouds(c, e, era) {
   for (const [i, z, y, h] of [[0, 5200, 1500, 520], [1, 3600, 1150, 420]]) {
     const w = e.W / e.s(z) * 0.62, drift = frac(e.t * (0.0022 + i * 0.001) + i * 0.4) * 2 - 1;
     e.layer(c, 'cloud' + era.name + i, z, [-w, y, w, y + h], g => {
@@ -26,9 +27,11 @@ function clouds(c, e, era) {
   }
 }
 // Two rows of city, painted flat with lit windows, and one landmark per era.
-function city(c, e, era, gy) {
+export function city(c, e, era, gy) {
   for (const [r, z, n, col, hi] of [[0, 4200, 46, light(era.far, 0.14), 3300], [1, 2300, 30, era.far, 1900]]) {
     const w = e.W / 2 / e.s(z) + 400;
+    // hazy ground between the far row's feet and the near row's
+    if (r) { const a = e.Y(gy, 4200), b = e.Y(gy, 2300); if (b > a) { c.fillStyle = fade(c, 0, a, 0, b, light(era.sky[3], 0.05), light(era.grass, 0.3)); c.fillRect(-e.W / 2, a, e.W, b - a + 2); } }
     e.layer(c, 'city' + era.name + r, z, [-w, -60, w, hi + 900], g => {
       if (r === 0) { g.save(); g.scale(2, 2); landmark(g, era, z); g.restore(); }
       for (let i = 0; i < n * 2; i++) {
@@ -56,6 +59,20 @@ function landmark(g, era, z) {
 
 // The near town: low blocks and trees between the city and the fence.
 function suburb(c, e, era, gy) {
+  // rooftops in the haze first, so the city's feet don't end in a line
+  for (const [r, z, hi, fog] of [[0, 3300, 520, 0.62], [1, 2350, 330, 0.44], [2, 1700, 210, 0.28]]) {
+    const w = e.W / 2 / e.s(z) + 300;
+    e.layer(c, 'haze' + era.name + r, z, [-w, -140, w, hi * 1.3], g => {
+      const mix = col => window.SentaiKeyTurnKit.mix(col, light(era.sky[3], 0.05), fog), n = 120 - r * 18;
+      g.fillStyle = fade(g, 0, -40, 0, 140, mix(light(era.grass, 0.12)), rgba(light(era.grass, 0.2), 0)); g.fillRect(-w, -34, 2 * w, 174);
+      for (let i = 0; i < n; i++) {
+        const x = lerp(-w, w, (i + 0.8 * noise(i * 3 + r)) / n), k = noise(i * 5 + r * 7), bw = hi * (0.3 + 0.5 * noise(i + r)), bh = hi * (0.18 + 0.75 * k * noise(i * 2 + 4));
+        if (k < 0.34) { for (let j = 0; j < 4; j++) disc(g, x + bw * 0.3 * j, -hi * 0.07, hi * (0.1 + 0.07 * noise(i + j)), mix(era.grass)); continue; }
+        const col = mix([era.near, light(era.near, 0.25), deep(era.trim, 0.15), era.far][i % 4]); g.fillStyle = fade(g, 0, -bh, 0, 0, light(col, 0.1), col); g.fillRect(x, -bh, bw, bh + 20); g.fillStyle = light(col, 0.3); g.fillRect(x, -bh, bw, hi * 0.02);
+        g.fillStyle = rgba(era.sun, 0.55); for (let yy = -bh + hi * 0.07; yy < -hi * 0.05; yy += hi * 0.085) for (let xx = x + bw * 0.1; xx < x + bw * 0.85; xx += hi * 0.075) if (noise(xx + yy * 3) > 0.5) g.fillRect(xx, yy, hi * 0.03, hi * 0.04);
+      }
+    }, { shared: true, dy: gy });
+  }
   for (const [r, z, hi] of [[0, 1250, 430], [1, 820, 170]]) {
     const w = e.W / 2 / e.s(z) + 200;
     e.layer(c, 'sub' + era.name + r, z, [-w, -30, w, hi + 40], g => {
@@ -72,11 +89,10 @@ function suburb(c, e, era, gy) {
 }
 
 // The grounds: apron, road, sheds, and the lorries that come and go. gy is the ground's height here.
-function grounds(c, e, era, gy) {
-  if (gy < -e.top - 700) return;
+export function grounds(c, e, era, gy, wings = groundWings) {
   const edge = e.open + 30, hz = -e.cam.y, y0 = e.Y(gy, 0), L = e.keep('outlamps', () => models().lamps({ ...era.lights, amb: 0.5 }));
   // the land runs from the cut to the horizon
-  if (y0 > hz) { c.fillStyle = fade(c, 0, hz, 0, y0, light(era.sky[3], 0.05), light(era.grass, 0.22), era.grass, deep(era.grass, 0.2)); c.fillRect(-e.W / 2, hz, e.W, y0 - hz + 2);
+  if (y0 > hz) { const far = e.Y(gy, 2300); c.fillStyle = fade(c, 0, far, 0, y0, light(era.grass, 0.3), light(era.grass, 0.14), era.grass, deep(era.grass, 0.2)); c.fillRect(-e.W / 2, far, e.W, y0 - far + 2);
     const a = e.Y(gy, 420), b = e.Y(gy, 60); c.fillStyle = fade(c, 0, a, 0, b, '#6a6660', '#4c4a48', '#3a3939'); c.fillRect(-e.W / 2, a, e.W, b - a);
     for (const z of [150, 300]) { const y = e.Y(gy, z), s = e.s(z); c.fillStyle = rgba(era.floorLine, 0.8); for (let i = -30; i < 30; i++) { const x = e.X(i * 90, z); c.fillRect(x, y, 46 * s, 2.4); } } }
   suburb(c, e, era, gy);
@@ -85,6 +101,7 @@ function grounds(c, e, era, gy) {
     e.layer(c, 'shed' + era.name + s, z, [x - 230, gy, x + 230, gy + 190], g => { g.translate(0, -gy); shed(g, x, era, s); });
     for (let i = 0; i < 3; i++) stand(c, e, crew(era, i + (s > 0 ? 3 : 0), ['board', 'stand', 'wave' + (Math.floor(e.t * 1.6) % 2)][i]), s * (edge + 26 + i * 38), gy, 250 - i * 30, 54, { flip: s > 0 });
   }
+  wings(c, e, era, gy);
   // a lorry each side, in turn: up to the wall, gone inside, and out again
   for (const s of [-1, 1]) {
     const loop = 26, q = frac((e.t + (s > 0 ? 12 : 3)) / loop) * loop, out = e.W / 2 / e.s(170) + 120, inn = edge - 90;
@@ -146,7 +163,8 @@ export function outside(c, e, era, band) {
   if (band !== 'sky') { const w = e.W / 2, o = e.open + 20; c.beginPath(); c.rect(-w, -e.fy, w - o, e.H); c.rect(o, -e.fy, w - o, e.H); c.clip(); }
   // a phone only sees the city over the roof, so there it stands higher
   sky(c, e, era); clouds(c, e, era); city(c, e, era, e.full ? gy : Math.max(gy, -330));
-  if (e.full) grounds(c, e, era, gy);
+  if (band === 'sky') skyWing(c, e, era);
+  if (e.full) grounds(c, e, era, gy); else groundWings(c, e, era, gy);
   c.restore();
   if (e.full && band === 'ground' && gy > -10) rockTop(c, e, era);
 }
