@@ -1,8 +1,8 @@
 // EX 01 · The Crown of Six. A royal procession on a circular stained-glass stage.
 export const badge={selector:'#crown',anchor:190,gems:-15,target:-224,scale:0.6,glint:-262};
-export const duration=128;
-export const acts=[[0,'The vacant throne'],[31,'Five oaths'],[78,'Coronation']];
-export const description='Five mechanical insects battle an armoured burrower across their kingdoms. A spider binds it in a web. The HQ robot receives the crown and draws a six-coloured sword.';
+export const duration=228;
+export const acts=[[0,'The vacant throne'],[31,'Five oaths'],[146,'Coronation']];
+export const description='Five battles reveal one monster beneath the planet. The underground kingdom binds it in a web. Six allies crown the robot, which cuts the eclipse apart and returns to the throne.';
 
 const {sin,cos,abs,min,max,PI,floor}=Math;
 const gold='#f6c758',ivory='#fff4c9',wine='#8f142f',ink='#110d21';
@@ -59,7 +59,7 @@ export function frame(S,t) {
   }
 
   // Advance through arches in world space. The same throne stays fixed at the end of the aisle.
-  function hall(u) {
+  function hall(u,occupied=false) {
     sky('#110e2e','#652043','#1c0b1d');
     const drive=r(u,0,9), zoom=r(u,8,13);
     const P=space.aim([140*sin(u*0.55)*(1-drive),110+230*(1-drive),-2400+1800*drive+270*zoom],
@@ -95,6 +95,11 @@ export function frame(S,t) {
           disc(...q,5,gold);
         }
         ring(0,-197,44,gold,5);disc(0,-197,36,ink);rect(-6,-220,12,47,gold);
+        if(occupied){
+          for(const d of sides)poly([[0,-276],[d*64,-205],[d*164,-8],[d*22,-13]],wine,gold,3);
+          robot(0,-151,0.68,{fold:1,item:1,arms:[0.21,0.21],shine:0.29});
+          for(const d of sides)banner(136*d,-296,0.6,wine,t);
+        }
       });
       for(let z=-160;z>floorZ;z-=290) {
         const i=Math.round((-160-z)/290);
@@ -117,7 +122,7 @@ export function frame(S,t) {
     });
     motes(t,gold);
     const descend=r(u,8.7,13.8);
-    if(u>8.7) {
+    if(u>8.7 && !occupied) {
       const y=lerp(-Y-420,-72,descend)+7*sin(u*3);
       glow(0,y,495,gold,descend*0.6);
       const seat=P.proj([0,197,0]);
@@ -580,46 +585,427 @@ export function frame(S,t) {
     });
   }
 
-  function silk(u) {
-    const bind=r(u,2,7.5), restore=r(u,7,11.4);
-    sky('#0a061a','#2c153e',ink);
-    glow(0,0,900,'#a55aff',0.7);
-    disc(0,0,303,ink);ring(0,0,304,'#ff516c',5);
-    const knot=gate(u,0,1.55,6.85,8.58);
-    if(knot)borer(54*sin(u*3)*(1-bind),316*(1-knot),1.34*knot,-PI/2+0.69*sin(u*4)*(1-bind),0.48+0.42*sin(t*5),1,-1.56,7);
-    const thread=q=>polar(0,0,q*2.66-PI/2,lerp(498,69,r(q,0.67,6.76)));
-    for(let i=0;i<3;i++){
-      const pts=Array.from({length:45},(_,k)=>thread(max(0,u-(44-k)*0.062-i*0.04)));
-      alpha(knot,()=>line(pts,i===0?ivory:'#b3f6ff',3-i*0.6));
+  // The rose window, the relief on the map table and the planetary web
+  // share the same six spokes. The missing sixth capital is below ground.
+  function stars(u) {
+    sky('#06051a','#201141','#050822');
+    for(let i=0;i<213;i++){
+      const x=(frac(n(i)+u*0.004)*2-1)*X,y=(n(i+213)*2-1)*Y;
+      if(i%21===0)glint(x,y,3+4*n(i+44)+2*sin(i+u*2));
+      else disc(x,y,0.6+1.6*n(i+501),rgba(ivory,0.61+0.3*sin(t*2+i)));
     }
-    for(let j=0;j<6;j++) {
-      const a=j*tau/6-PI/2+u*0.24;
-      const R=329+(1-bind)*116;
-      const q=polar(0,0,a,R);
-      for(let k=1;k<9;k++){
-        const d=R*k/9, v=polar(0,0,a,d);
-        const points=[v,polar(0,0,a+PI/6,d*0.76),polar(0,0,a+PI/3,d)];
-        alpha(r(bind*10,k-1,k),()=>line(points,'#fffbe6',2));
-      }
-      const [x,y]=q;
-      line([[x,y],[x*(1-bind),y*(1-bind)]],gold,3);
-      if(j!==5) bug(x,y,0.73,j,a-PI/2,t);
-    }
-    if(knot)bug(...thread(u),knot,5,2.66*u+PI/2,t);
-    for(let i=0;i<6;i++){
-      const a=i*PI/3+u*0.24-PI/2;
-      const pull=gate(u,5.77+i*0.22,6.06+i*0.22,7.86,8.43);
-      if(pull) {
-        const tip=polar(0,0,a,302);
-        line([tip,polar(0,0,a,302*(1-pull))],flags[i],15);
-        line([tip,polar(0,0,a,302*(1-pull))],ivory,4);
-      }
-    }
-    glow(0,0,695,ivory,gate(u,6.81,7.68,7.74,8.62));
-    for(let i=0;i<6;i++) burst(...polar(0,0,i*tau/6,188),u-6-i*0.25,flags[i],366);
-    if(restore)rose(0,0,restore*(295+1245*r(u,9,12)),u*0.19);
-    motes(u,ivory);
   }
+  function wheel(x,y,s,a) {
+    at(x,y,s,a,()=>{
+      for(let i=0;i<6;i++)at(0,0,1,i*PI/3,()=>{
+        poly([[-6,0],[4,-104],[45,-94],[18,-18]],i%2?wine:'#bd5b22',gold,3);
+        for(let j=1;j<=4;j++)line([[0,-20*j],[11+j*6,-20*j]],gold,2);
+      });
+      ring(0,0,109,gold,4);disc(0,0,16,G());
+    });
+  }
+  function bloom(x,y,s,angle) {
+    if(s<=0)return;
+    at(x,y,s,angle,()=>{
+      for(let i=0;i<12;i++)at(0,0,1,i*PI/6,()=>{
+        poly([[0,0],[-20,-52],[0,-81],[20,-52]],fade(0,-81,0,0,ivory,'#ff8f89','#c1295b'),gold,2);
+        line([[0,-4],[0,-63]],'#fff2ac',2);
+      });
+      disc(0,0,16,G());
+    });
+  }
+  function glacier(x,y,s,a) {
+    at(x,y,s,a,()=>{
+      poly([[-63,0],[-50,-160],[0,-288],[58,-153],[46,0]],fade(-60,0,60,0,'#42429b','#afe6ff','#864bc8'),ivory,2);
+      poly([[-50,-160],[0,-288],[11,-101]],'#effcff');
+      line([[-50,-160],[11,-101],[58,-153]],ivory,3);
+      line([[0,-288],[11,-101],[-21,0]],ivory,2);
+    });
+  }
+  function bastion(x,y,s,stride) {
+    at(x,y,s,0,()=>{
+      for(const d of sides)for(let i=0;i<2;i++){
+        const a=stride+i*PI+(d>0?PI:0);
+        const knee=[d*(172+i*95),32+22*cos(a)],foot=[d*(210+i*85)+48*sin(a),152-41*max(0,cos(a))];
+        for(const [w,col] of [[43,ink],[31,'#8c5062'],[8,gold]])line([[d*87,0],knee,foot],col,w);
+        disc(...knee,25,G());disc(...knee,13,wine);
+        rect(foot[0]-49,foot[1]-23,98,28,ink);
+        rect(foot[0]-43,foot[1]-21,86,9,gold);
+      }
+      for(let i=-2;i<=2;i++)tower(95*i,-5,1.3-abs(i)*0.29,wine);
+      rect(-213,-92,426,120,fade(0,-92,0,26,gold,wine,ink));
+      for(let i=-4;i<=4;i++)rect(i*45-12,-59,24,54,ink);
+      for(const j of sides)banner(153*j,-145,0.88,wine,t);
+    });
+  }
+  function capital(i,x,y,s,a,war) {
+    at(x,y,s,a,()=>{
+      const col=flags[i];
+      for(let j=0;j<4;j++)ellipse(0,8-j*6,115-7*j,26,deep(col,0.64),gold,2);
+      if(i===4)bastion(0,-58,0.33,war?t*6:0);
+      else for(let k=-2;k<=2;k++){
+        const h=0.47-0.08*abs(k);
+        if(i===2)glacier(k*36,0,h,-0.16*k);
+        else tower(k*37,-7,h,col,i);
+        if(i===1)bloom(k*38,-23,0.26,t*0.46);
+        if(i===3)wheel(k*42,-32,0.22,t*2);
+      }
+      if(war){
+        const f=frac(t*0.63+0.28*i);
+        const end=[67*sin(t*3+i),-118+29*cos(4*t+i)];
+        line([[0,-43],end],col,5);glint(...end,12+8*sin(t*3+i));
+        bug(...end,0.26,i,sin(t*3)*0.6,t);
+        burst(52*sin(i+floor(t*0.63+0.28*i)), -53,1.6*f,col,64,13);
+      }
+    });
+  }
+  function relief(u) {
+    hall(8.7);
+    const open=r(u,0,2.4),dive=r(u,4.2,6);
+    at(0,800*(1-open)+120+362*dive,0.56+open*0.44+dive*3,0,()=>{
+      at(0,0,1,0,()=>rose(0,0,443,u*0.29),0.53);
+      for(let j=0;j<5;j++) {
+        const a=j*tau/5-PI/2-1.41*(1-r(u,0.6,4));
+        const x=327*cos(a),y=180*sin(a);
+        const active=r(u,0.7+j*0.38,1.5+j*0.38);
+        line([[0,0],[x,y]],flags[j],active*8+1);
+        if(active)capital(j,x,y,0.92*active,0,false);
+      }
+      glint(0,-180,dive*138,flags[0]);
+    });
+  }
+
+  // Enter each battlefield at ground level. The camera crosses the
+  // infrastructure the herald will use, then swings round to the impact.
+  function siege(id,u) {
+    const col=flags[id],run=r(u,0,4.8),impact=r(u,3.1,5.48);
+    const dusk=['#193eb0','#ffb56d','#7666c2','#ee742a','#8f1e37'][id];
+    sky(ink,dusk,light(col,0.83),ink);
+    glow(0,-128,509,col,0.68);
+    const sway=turn[id]*sin(u*1.4+id);
+    const arc=[0,-112,478,201,41][id]*sin(u*PI/7);
+    const P=space.aim([113*sway+arc,123+158*run+62*sin(u)+abs(arc),-2110+1640*run],[0,210+93*impact,51],0,{f:645});
+    const draw=(pt,fn)=>{
+      const q=P.proj(pt);
+      if(q && q[2]>55)at(q[0],q[1],P.f/q[2],0,fn);
+    };
+    const shocks=gate(u,4.55,4.72,4.86,5.66);
+    at(11*shocks*sin(68*u),10*shocks*cos(u*52),1,sway*0.21,()=>{
+      const face=(pts,color,border)=>space.face(c,P,pts,color,border,2);
+      face([[-5400,0,-2800],[5400,0,-2800],[5400,0,2100],[-5400,0,2100]],deep(col,0.8));
+      for(let i=-10;i<=10;i++){
+        const x=155*i;
+        rect(x-78,-40,158,Y+340,fade(0,-40,0,260,deep(col,0.6),ink));
+        tower(x,-40,0.7+1.4*n(i),col,id);
+      }
+      for(let z=900;z>=-2340;z-=135){
+        for(const side of sides) {
+          const h=id===3?18*(1+cos(z*0.008)):0;
+          const pts=[[104,h,z],[1830,h,z],[1830,h,z-126],[104,h,z-126]];
+          face(pts.map(([x,y,z])=>[side*x,y,z]),deep(col,0.52+0.17*sin(z)),rgba(col,0.74));
+        }
+      }
+      if(id===4)draw([0,162+12*sin(6*t),80],()=>bastion(0,0,1,t*5));
+      else draw([0,212,0],()=>borer(23*sin(u*4),84*(1-impact),1.25,PI/2,0.5+0.46*cos(t*3),id>1?1:0,1.1,7));
+      const anchors=[];
+      for(let j=0;j<10;j++)for(const d of sides){
+        const z=210-270*j,x=d*(271+48*sin(j));
+        const lift=184+128*n(443+j);
+        const q=P.proj([x,lift,z]);
+        if(q && q[2]>130)anchors.push(q.slice(0,2));
+        draw([x,0,z],()=>{
+          tower(0,0,lift/262,col,id);
+          if(id===1)for(let i=0;i<4;i++)bloom(44*i-63,-67-i*26,1.37*r(u,1.8-j*0.19,3.34-j*0.18),u+i);
+          if(id===2)glacier(0,0,1.62,-d*impact*1.2);
+          if(id===3)wheel(0,-lift,1.24,d*(u*1.5+impact*10));
+          if(id===4)banner(0,-lift,0.69,wine,t);
+        });
+      }
+      const target=P.proj([0,214,0]).slice(0,2);
+      for(const [i,q] of anchors.entries()){
+        const lit=r(u,1.7+i*0.14,2.4+i*0.14);
+        if(id===0 && lit){
+          S.bolt(c,...q,...(anchors[i^1]||target),floor(17*t)+i,lit,'#4ceeff');
+          if(impact)S.bolt(c,...q,...target,6*i+floor(t*19),impact,col);
+        }
+        if(id===3 && lit){
+          const end=[target[0],target[1]-470*r(u,4.13,5.91)];
+          line([q,[q[0]+(end[0]-q[0])*lit,q[1]+(end[1]-q[1])*lit]],gold,6);
+        }
+        if(id===2)cut(...q,1.3,u-2.44-0.24*i,ivory,372);
+      }
+      if(id===4){
+        const f=r(u,0.6,3.05);
+        const end=[0,135+700*cos(f*PI/2),-85-672*sin(f*PI/2)];
+        for(let i=-3;i<4;i++)face([[i*24,132,-85],[i*24+22,132,-85],[i*24+22,end[1],end[2]],[i*24,end[1],end[2]]],i%2?wine:ink,gold);
+      }
+      if(id===3 && u>4.24)borer(0,152-1101*r(u,4.24,6.7),0.89+0.51*impact,PI/2,0.8,1,1.4,8);
+      if(id===1)for(const d of sides)cut(0,-42,d*0.81,u-4.43-(d+1)*0.12,gold,854);
+      burst(...target,u-4.67,col,541,95);
+      if(id===2)fragments(0,0,u-4.48,'#d8eaff',75);
+      const a=u*2.2;
+      const fly=pose(u,[
+        [0,-275,214,0.78,0.64],[1.6,100*sin(id+1),27,1.12,0.12],
+        [3.4,-210*turn[id],-139,0.9,turn[id]],[4.72,0,13,1.23,-0.12],
+        [6.96,turn[id]*175,id===2?239:-158,2.56,1.2*turn[id]]
+      ]);
+      bug(fly[0],fly[1],fly[2],id,fly[3],u);
+    });
+    if(id===1||id===2)for(let j=0;j<132;j++) {
+      const x=X*(2*frac(n(j+31)+0.19*t)-1),y=Y*(2*frac(n(j+37)+0.36*t)-1);
+      at(x,y,0.5+n(j)*impact,t*4+j,()=>ellipse(0,0,5,16,id===1?'#ffd8d8':ivory));
+    }
+    motes(t,ivory,85);
+  }
+
+  function rockGlobe(spin) {
+    // The relief uses orthographic longitude and latitude. Cull the far
+    // side before cutting the shell open, leaving a moving marble rim.
+    const water=c.createRadialGradient(-89,-127,11,0,0,303);
+    ['#94fff0','#2472ba','#241944'].forEach((v,i)=>water.addColorStop(i/2,v));
+    disc(0,0,300,water);
+    c.save();c.beginPath();c.arc(0,0,299,0,tau);c.clip();
+    // Irregular coastlines in longitude and latitude, projected onto
+    // the near hemisphere. Back-facing coastline points hug the limb.
+    for(let i=0;i<21;i++){
+      const lon=Math.atan2(sin(i*2.4+spin),cos(i*2.4+spin)),lat=(n(i+16)-0.5)*2.32;
+      const w=0.17+n(i*65)*0.67,h=0.13+0.43*n(i+9);
+      if(cos(lon)<-sin(w))continue;
+      const project=(a,b)=>{
+        const q=min(1.55,max(-1.55,b));
+        return [300*(cos(a)<0?Math.sign(a):sin(a))*cos(q),300*sin(q)];
+      };
+      for(let k=0;k<3;k++){
+        const coast=Array.from({length:63},(_,j)=>{
+          const a=j*tau/63;
+          const size=(0.83+0.14*sin(3*a+i)+0.12*cos(a*7)+0.1*n(j+i*70))*(1-0.23*k);
+          return project(lon+w*size*cos(a),lat+h*size*sin(a));
+        });
+        poly(coast,['#227b77','#329878','#6cad76'][k],k===0?'#ace3bd':null,1.6);
+      }
+      if(cos(lon)>0.17)for(let k=-2;k<=2;k++){
+        const [x,y]=project(lon+k*0.077,lat+0.01*k*k);
+        const H=7+12*n(i*8+k);
+        poly([[x-13,y],[x,y-H],[x+18,y]],'#548c78');
+        poly([[x-5,y-H*0.55],[x,y-H],[x+7,y-H*0.55]],ivory);
+      }
+    }
+    const depth=c.createRadialGradient(-73,-98,84,0,0,302);
+    depth.addColorStop(0,'#92fffd18');depth.addColorStop(0.76,'#0d26303b');depth.addColorStop(1,'#0c1051ad');
+    disc(0,0,300,depth);
+    for(let i=0;i<43;i++){
+      const a=spin*1.5+i*1.7;
+      if(cos(a)>0)ellipse(295*cos(i)*sin(a),268*sin(i),16+48*n(i),2+8*n(31+i),'#fffaff55');
+    }
+    c.restore();ring(0,0,303,'#92fffa',6);
+  }
+
+  function underworld(u) {
+    sky('#270c29','#db7329','#140821');
+    const dive=r(u,0,7);
+    const P=space.aim([180*sin(u*0.76),298+120*sin(u),-2458+1930*dive],[0,163,40]);
+    const put=(point,draw)=>{
+      const q=P.proj(point);
+      if(q && q[2]>51)at(q[0],q[1],P.f/q[2],0,draw);
+    };
+    for(const d of sides)for(let i=-19;i<20;i++){
+      const x=i*103;
+      const y=Y*(0.33+n(i+115)*0.36);
+      poly([[x-118,d*Y],[x,d*y],[x+153,d*Y]],'#311733','#ed963d',3);
+    }
+    for(let i=-6;i<=6;i++)put([95*i,0,420],()=>tower(0,0,0.8+n(22+i),'#b56123',1));
+    for(let i=0;i<26;i++) {
+      const z=638-i*125,x=317*sin(i*0.31+t*0.77);
+      put([x,148+100*sin(i/3+t*2),z],()=>{
+        disc(0,0,98,ink);ring(0,0,91,rim,9);ring(0,0,68,venom,4);
+        for(const d of sides)line([[40*d,-23],[143*d,-99],[187*d,77]],ink,24);
+      });
+    }
+    for(let i=0;i<14;i++)for(const d of sides) {
+      const z=210-i*260;
+      put([d*(243+70*n(i)),6,z],()=>{
+        tower(0,0,1.04+n(i+37)*0.62,'#c4702b',1);
+        for(const j of sides)at(j*68,-69,0.65,0,()=>glacier(0,0,0.58,j*0.14));
+      });
+      put([d*268,562,z],()=>poly([[-79,0],[0,233],[100,-91]],fade(0,0,0,232,ink,'#dc6020'),gold,3));
+    }
+    const trap=r(u,3.12,8.7);
+    for(let i=0;i<12;i++){
+      const a=i*tau/12+0.18*t;
+      const end=polar(0,0,a,1910*r(trap,i*0.05,i*0.05+0.45));
+      if(trap>0)line([[0,0],end],ivory,3);
+    }
+    for(let k=0;k<6;k++){
+      const R=(52+64*k)*trap;
+      if(R)line(Array.from({length:25},(_,i)=>polar(0,0,i*tau/24+0.18*t,R*(i%2?0.71:1))),ivory,2);
+    }
+    if(u>3)bug(0,lerp(Y+210,-42,r(u,3,6.9)),1.54,5,sin(t)*0.25,t);
+    alpha(gate(u,0.2,1.2,6,7.2),()=>text('BUGNARAK',0,min(366,Y*0.73),63,ivory,'Plate',ink));
+    motes(t,gold,152);
+    glow(0,0,820,gold,r(u,8,11));
+  }
+
+  function planet(u) {
+    stars(t);
+    const pull=r(u,0,6.6),drill=r(u,8.6,11),extract=r(u,31.1,36.9);
+    const open=gate(u,21.99,24.3,32.7,36.11);
+    const R=1+3.2*(1-pull)+4.2*drill*(1-r(u,11,11.8))-0.52*extract;
+    const spin=0.53*pull+t*0.099;
+    const bank=0.58*sin(u*0.25);
+    const center=R*257*(1-pull)+209*extract;
+    const marker=j=>j*tau/5-PI/2+bank;
+    at(0,center,R,0,()=>{
+      glow(0,0,534,'#4dbbff',0.78);
+      rockGlobe(spin);
+      if(open){
+        const rad=260*open;
+        disc(0,0,rad,'#210f2e');ring(0,0,rad,gold,9);
+        for(let k=0;k<48;k++) {
+          const a=tau*k/48;
+          at(...polar(0,0,a,rad),open,a-PI/2,()=>{
+            poly([[-18,0],[0,-33-n(k)*36],[15,0]],k%2?'#663333':'#ad4a2a',gold,1);
+            if(k%3===0)tower(0,-14,0.19,'#c4702b',1);
+          });
+        }
+        at(0,0,open,0,()=>{
+          for(let k=0;k<39;k++){
+            const a=k*0.37+t*0.67;
+            const d=42+3.6*k;
+            const q=polar(0,0,a,d);
+            line([q,polar(0,0,a+0.38,d+2)],ink,45);
+            disc(...q,27,shell);ring(...q,25,rim,3);disc(...q,12,venom);
+          }
+          glow(0,0,236,'#fe9462',0.67);
+          bug(0,0,0.64,5,0,t);
+        });
+      }
+      for(let i=0;i<5;i++){
+        const a=marker(i),q=polar(0,0,a,282);
+        if(!extract) {
+          const protrude=0.34+0.08*sin(i+t);
+          borer(...polar(0,0,a+0.26,298),protrude,a+PI,0.64,1,2.32,6);
+        }
+        capital(i,...q,0.78,a+PI/2,!extract);
+      }
+      if(open)for(let j=0;j<5;j++) {
+        const f=r(u,24.2+j*0.72,25.38+j*0.72);
+        const q=polar(0,0,marker(j),272);
+        const hit=[q[0]*(1-f),q[1]*(1-f)];
+        line([q,hit],flags[j],17);
+        line([q,hit],ivory,4);
+        glint(...hit,29*f,flags[j]);
+        const web=r(u,25.88+j*0.42,29.64);
+        const target=polar(0,0,marker((j+2)%5),258*web);
+        if(web) {
+          const path=Array.from({length:26},(_,i)=>{
+            const h=i/25;
+            return [target[0]*h,target[1]*h+54*sin(h*PI)*(1-web)];
+          });
+          S.ribbon(c,path,21,flags[j],1);line(path,ivory,3);
+          line([q,target],rgba(flags[j],web),6);
+        }
+      }
+    });
+    if(u>29.3) {
+      const lift=r(u,29.35,35.8);
+      for(let i=0;i<6;i++){
+        const a=i*PI/3+t*0.33;
+        const q=polar(0,center,a,R*259);
+        const to=polar(0,-170*lift,a,396*lift);
+        line([q,to],flags[i],6);
+        if(lift)bug(...to,0.54*lift,i,a+PI/2,t);
+      }
+      const yank=r(u,31.2,36.7);
+      if(yank) {
+        const y=center-450*yank;
+        for(let k=0;k<33;k++) {
+          const f=k/32,a=f*PI*2.4+t*0.27;
+          const w=yank*(36+331*f);
+          const q=[cos(a)*w,y+sin(a)*w*0.69];
+          const next=f+1/32,aa=next*PI*2.4+t*0.27;
+          const end=[cos(aa)*yank*(36+331*next),y+sin(aa)*yank*(36+331*next)*0.69];
+          line([q,end],ink,102*yank);
+          disc(...q,57*yank,ink);ring(...q,50*yank,rim,6*yank);
+          disc(...q,20*yank,venom);
+        }
+        borer(0,y,1.98*yank,-PI/2,0.8,1,1.6,8);
+        fragments(0,center,u-32.2,wine,54);
+      }
+      burst(0,center,u-31.6,gold,588,98);
+    }
+    if(u<11)glow(0,0,1551,ivory,0.53*drill);
+  }
+
+  // The camera finds the same carpet a second time, now between the
+  // standards of the six allies. Lead the procession down from orbit.
+  function procession(u) {
+    const zoom=r(u,0,5);
+    if(u<5) {
+      stars(t);
+      at(0,185,0.62+5*zoom,0,()=>rockGlobe(t*0.15));
+      for(let i=0;i<6;i++) {
+        const q=polar(0,78,PI*i/3-u,265-143*zoom);
+        S.ribbon(c,Array.from({length:24},(_,k)=>[q[0]+sin(k/13+i)*2*k,q[1]-k*32]),27,flags[i],1);
+        bug(...q,0.63+0.4*zoom,i,PI,u);
+      }
+      glow(0,0,1650,ivory,zoom*0.9);
+    } else {
+      hall((u-5)*1.21);
+      for(let k=0;k<74;k++) {
+        const v=frac(n(k+74)+u*0.29),side=k%2?1:-1;
+        const x=side*(136+v*v*X*1.08),y=sin(k+u)*110-v*Y*0.55;
+        if(v>0.06 && abs(x)<X+155)bug(x,y,0.09+v*v*0.54,k%6,-side*0.87,t+k);
+      }
+      sky(rgba(ivory,1-r(u,5,5.76)));
+    }
+  }
+  function breach(u) {
+    const launch=r(u,4.1,8.5),ascent=r(u,8,15.3);
+    stars(t);
+    at(0,1000-628*ascent,2.26-1.57*ascent,0,()=>rockGlobe(u*0.34));
+    const shatter=r(u,1.3,5.2);
+    if(shatter<1) {
+      for(let j=0;j<12;j++)at(0,0,1,j*PI/6,()=>{
+        const d=shatter*(Y+X);
+        at(0,-d-37,1,shatter*(j%2?-1:1)*1.8,()=>{
+          poly([[0,0],[-632,-2300],[632,-2300]],'#280e24',gold,8);
+          for(let k=1;k<10;k++){
+            const y=-123*k;
+            poly([[0,y-112],[-19*k,y],[0,y+67],[19*k,y]],deep(flags[j%6],0.34),gold,3);
+          }
+        });
+      });
+    }
+    if(u<6.4)borer(0,-536+279*sin(u*0.73),1.71,-PI/2,0.7,1,1.22);
+    for(let i=0;i<6;i++)fragments(0,0,u-1.47-i*0.32,flags[i],34);
+    for(let i=0;i<132;i++){
+      const x=(2*n(i)-1)*X,y=(2*frac(n(i+241)+u*0.76)-1)*Y;
+      line([[x,y],[x,y+134*launch]],rgba(ivory,launch*0.52),2);
+    }
+    const s=1.11-0.48*launch+0.36*ascent,y=163-340*launch+182*ascent;
+    for(const j of sides) {
+      const x=j*57*s;
+      S.ribbon(c,[[x,y+230*s],[x*1.52,y+330*s],[x*3,Y+490]],51,gold,launch);
+      glow(x,y+239*s,158,gold,launch);
+    }
+    robot(0,y,s,{arms:[0.18+launch*0.62,0.34+launch*2.64],item:1,shine:0.49});
+    burst(0,280,u-4.2,gold,552);
+    for(let j=0;j<6;j++) {
+      const q=polar(0,y,j*PI/3+u*1.49,302+66*sin(u));
+      if(launch)bug(...q,launch*0.53,j,0,t);
+    }
+  }
+  function throne(u){
+    // Return to the original vanishing point and occupy the vacant seat.
+    hall(11.6-2.9*r(u,6,12),true);
+    alpha(r(u,5.1,7.3),()=>{
+      const y=min(Y-99,396);
+      rect(-X,y-101,2*X,Y,fade(0,y-101,0,y+70,'#10071f00',ink));
+      text('KING-OHGER',0,y-8,96,ivory,'Plate',ink);
+      text('E X   0 1    /    T H E   C R O W N   O F   S I X',0,y+58,21,gold,'Dial');
+    });
+  }
+
 
   // Last strike. The sword and all six afterimages are pivoted at the
   // wrist of the same HQ arm, even through the overhead swing.
@@ -651,15 +1037,18 @@ export function frame(S,t) {
     }
     rose(0,y,radius,0.09*t);
     disc(0,y,radius*0.89,rgba(ink,1-split));
-    for(const j of sides)for(let i=0;i<9;i++) {
-      tower(j*(185+118*i+32*fly),ground+5,1.25+n(i+12)*1.43,wine);
-    }
-    rect(-X,ground,2*X,Y,fade(0,ground,0,ground+129,gold,wine,ink));
+    at(0,ground+87,0.59,0,()=>{
+      rockGlobe(t*0.24);
+      for(let i=0;i<5;i++)capital(i,...polar(0,0,i*tau/5-PI/2,291),0.56,i*tau/5,false);
+    });
     for(let i=0;i<6;i++){
-      const w=240+i*80, y=ground+23+i*40;
-      rect(-w,y,w*2,40,fade(0,y,0,y+40,gold,'#61243c',ink));
+      const q=polar(0,y,i*PI/3+u*0.54,332);
+      if(u<6)bug(...q,0.64*(1-dissolve),i,t,t);
     }
-    ellipse(0,ground,141*camera,12,'#1e0c22aa');
+    if(split)for(const j of sides)at(j*split*X*1.1,y+split*52,1,j*split*0.58,()=>{
+      c.beginPath();c.rect(0,-501,j*475,1002);c.clip();
+      disc(0,0,327,rgba(ink,1-split));ring(0,0,326,gold,7);
+    });
     // The two halves follow the actual angle of the blade through the eye.
     const plane=rotation(hit);
     const foeY=y-(1-fly)*(Y+107)+31*sin(u*3)*(1-strain);
@@ -756,7 +1145,8 @@ export function frame(S,t) {
     const ignite=r(u,4,11), dawn=r(u,18,25), seat=r(u,17.3,19.2);
     const zoom=gate(u,8,15,20,26);
     const y=43, z=lerp(1.43,4.7,zoom);
-    const center=y+zoom*970;
+    const kneel=1-r(u,19.46,25.18);
+    const center=y+zoom*970+kneel*(1-zoom)*107;
     const crownY=center-z*224;
     const sunY=lerp(55,-210,dawn);
     sky(mix('#090720','#4e3161',dawn),mix('#491d4a','#ffa34c',dawn),mix('#180c23','#ffe8b3',dawn));
@@ -769,7 +1159,7 @@ export function frame(S,t) {
     for(const j of sides) {
       for(let k=0;k<8;k++) {
         const x=j*(293+k*139-90*zoom);
-        tower(x,Y,2.1+0.46*cos(k*3),flags[(k+2)%5]);
+        tower(x,424,2.1+0.46*cos(k*3),flags[(k+2)%5]);
       }
       for(let i=0;i<3;i++){
         const x=j*(266+i*86),y=260-i*127,index=i+(j===1?3:0);
@@ -804,7 +1194,7 @@ export function frame(S,t) {
         }
       },1);
     });
-    robot(0,center,z,{arms:[0.18+0.82*dawn,0.18+2*dawn]});
+    robot(0,center,z,{fold:kneel,arms:[0.18+0.82*dawn,0.18+2*dawn]});
     if(u<11)bug(0,-132+sin(u*2)*16,(0.87+ignite*0.31)*(1-r(u,8,11)),4,0,t);
     const forge=r(u,8.4,11.9);
     if(forge) {
@@ -831,50 +1221,33 @@ export function frame(S,t) {
       burst(0,crownY,u-19.1,gold,680,153,160);
       glow(0,crownY,700,ivory,gate(u,19,19.3,19.38,20.2)*0.85);
     }
-    if(u>20) {
-      for(let i=0;i<6;i++) {
-        const a=i*PI/3+u*0.22;
-        const q=polar(0,sunY*0.36,a,366);
-        const [hx,hy]=q;
-        const col=flags[i],v=u-22-i*0.49;
-        alpha(gate(v,0,0.39,1.1,1.8),()=>{
-          const dest=[hx*r(v,0,0.5),lerp(crownY-55,hy,r(v,0,0.5))];
-          line([[0,crownY-55],dest],col,16);
-          line([[0,crownY-55],dest],ivory,5);
-          glint(...dest,54,col,a);
-        });
-        const orbit=gate(u,25.4,27.1,30,31.8);
-        if(orbit) {
-          const path=Array.from({length:23},(_,k)=>polar(0,sunY*0.36,a-(23-k)*0.023,367));
-          S.ribbon(c,path,18*orbit,col,orbit);
-          bug(...polar(0,sunY*0.36,a,367),0.53*orbit,i,a+PI,t);
-        }
-      }
-      for(let i=0;i<21;i++){
-        const x=(i%2?1:-1)*(154+0.56*X*n(i)), y=-Y*0.91+n(i+7)*0.55*Y;
-        burst(x,y,u-20-i*0.76,flags[i%6],180+n(i)*95,52);
-      }
-      for(let i=0;i<150;i++){
-        const x=(n(i)*2-1)*X+65*sin(u*1.8+i),y=(frac(n(i+100)+u*(0.09+n(i)*0.06))*2-1)*Y;
-        at(x,y,0.45+n(i),t+i,()=>rect(-5,-7,10*abs(sin(i+t*4)),19,i%3?gold:'#fa3145'));
-      }
+    if(u>19)for(let i=0;i<6;i++){
+      const q=polar(0,crownY,i*PI/3+u*0.36,2031);
+      const light=gate(u,19.55+0.4*i,20.2+0.4*i,24.6,25.94);
+      alpha(light,()=>{
+        line([[0,crownY-56],q],flags[i],32);
+        line([[0,crownY-56],q],ivory,6);
+      });
     }
     motes(t,gold);
-    alpha(r(u,31,33),()=>{
-      const y=min(Y-102,399);
-      rect(-X,y-100,2*X,Y,fade(0,y-100,0,y+68,'#10071f00',ink));
-      text('KING-OHGER',0,y-8,100,ivory,'Plate',ink);
-      text('E X   0 1    /    T H E   C R O W N   O F   S I X',0,y+58,21,gold,'Dial');
-    });
   }
 
   if(t<16) hall(t);
   else if(t<31) seal(t-16);
-  else if(t<66) realm(floor((t-31)/7),(t-31)%7);
-  else if(t<78) silk(t-66);
-  else if(t<104) coronation(t-78);
-  else if(t<116) lastStrike(t-104);
-  else coronation(t-90);
-  for(const cut of [16,31,38,45,52,59,66,78,104,116])
-    if(abs(t-cut)<0.38) sky(rgba(ivory,gate(t,cut-0.24,cut,cut,cut+0.38)*0.9));
+  else if(t<37) relief(t-31);
+  else if(t<107){
+    const i=floor((t-37)/14), u=(t-37)%14;
+    if(u<7)siege(i,u);
+    else realm(i,u-7);
+  }
+  else if(t<118)planet(t-107);
+  else if(t<129)underworld(t-118);
+  else if(t<146)planet(t-107);
+  else if(t<158)procession(t-146);
+  else if(t<184)coronation(t-158);
+  else if(t<200)breach(t-184);
+  else if(t<216)lastStrike((t-200)*0.75);
+  else throne(t-216);
+  for(const cut of [16,31,37,44,51,58,65,72,79,86,93,100,107,118,129,146,158,184,200,216])
+    if(abs(t-cut)<0.38) sky(rgba(ivory,gate(t,cut-0.24,cut,cut,cut+0.38)*0.84));
 }
