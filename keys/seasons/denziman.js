@@ -36,71 +36,89 @@
     c.restore();
   }
 
-  // Keep the electrodes fixed. Large bends drift slowly while finer
-  // filaments curl and split faster. Every position uses the act clock.
+  // Lightning from the canvas test (PR 110): a stepped leader that feels its way from a to b in short jagged
+  // steps, with branches that split off, wander and die out. While it grows it is faint and flickers; once it
+  // connects it holds as a white-hot channel. The shape re-forms about nine times a second, so a held arc crackles
+  // instead of sitting still. The flicker stays on the channel itself, never the whole screen.
+  function seeded(n){
+    let s=(Math.floor(n)%2147483646+2147483646)%2147483646+1;
+    return ()=>(s=s*16807%2147483647)/2147483647;
+  }
+  function leaderTree(a,b,seed,forks,rough=0.55){
+    const r=seeded(seed),R=(x,y)=>x+r()*(y-x);
+    const dist=hypot(b[0]-a[0],b[1]-a[1])||1,step=max(6,dist/22);
+    const main=[[a[0],a[1],0]],branches=[];
+    let x=a[0],y=a[1],n=0;
+    while(hypot(b[0]-x,b[1]-y)>step*1.2&&n<200){
+      n++;
+      const aim=Math.atan2(b[1]-y,b[0]-x)+R(-rough,rough);
+      x+=cos(aim)*step*R(0.6,1.25);y+=sin(aim)*step*R(0.6,1.25);
+      main.push([x,y,n]);
+      if(n>1&&r()<forks){
+        const grow=(sx,sy,heading,born,life,deep)=>{
+          const br=[[sx,sy,born]];let bx=sx,by=sy,h=heading;
+          for(let k=1;k<=life;k++){
+            h+=R(-0.6,0.6);bx+=cos(h)*step*R(0.5,1);by+=sin(h)*step*R(0.5,1);
+            br.push([bx,by,born+k]);
+            if(deep<1&&r()<0.18)grow(bx,by,h+R(-1,1),born+k,floor(life*0.5),deep+1);
+          }
+          branches.push(br);
+        };
+        grow(x,y,Math.atan2(b[1]-y,b[0]-x)+(r()<0.5?-1:1)*R(0.45,1.1),n,floor(R(3,9)),0);
+      }
+    }
+    main.push([b[0],b[1],++n]);
+    return {main,branches,steps:n};
+  }
+  const upTo=(pts,s)=>{const out=[];for(const p of pts){if(p[2]>s)break;out.push(p);}return out;};
+  function channel(c,pts,width,alpha,colour){
+    if(pts.length<2||alpha<=0)return;
+    c.save();c.globalCompositeOperation='lighter';c.lineCap=c.lineJoin='round';
+    c.globalAlpha=alpha*0.16;line(c,pts,colour,width*9);
+    c.globalAlpha=alpha*0.38;line(c,pts,colour,width*4);
+    c.globalAlpha=alpha*0.85;line(c,pts,colour,width*1.9);
+    c.globalAlpha=alpha;line(c,pts,white,width*0.8);
+    c.restore();
+  }
   function bolt(c,t,a,b,seed,size,progress=1,colour=blue,depth=2) {
-    const dx=b[0]-a[0],dy=b[1]-a[1],length=hypot(dx,dy);
+    const length=hypot(b[0]-a[0],b[1]-a[1]);
     if(progress<=0||size<0.035||length<1)return;
-    const angle=Math.atan2(dy,dx),scale=min(1,length/220);
-    let pts=[a,b];
-    for(let level=0;level<(depth?5:3);level++){
-      const next=[];
-      for(let i=0;i<pts.length-1;i++){
-        const p=pts[i],q=pts[i+1],n=seed*97+level*53+i;
-        const drift=t*(2.2+level*2.3+noise(n+11)*2);
-        const v=(noise(n)-0.5)*0.43+0.18*sin(n+drift)+0.062*cos(n-drift*1.61);
-        next.push(p,[(p[0]+q[0])/2+v*(p[1]-q[1]),(p[1]+q[1])/2+v*(q[0]-p[0])]);
+    const beat=floor(t*9),flick=0.6+0.4*noise(seed*13+beat);
+    const tree=leaderTree(a,b,seed*7919+beat*104729,depth?(depth>1?0.24:0.14):0);
+    const grown=progress<1,s=progress*tree.steps;
+    const width=size*(grown?0.55:1);
+    const alpha=grown?flick*0.75:0.82+0.18*flick;
+    const main=grown?upTo(tree.main,s):tree.main;
+    channel(c,main,width,alpha,colour);
+    for(const br of tree.branches)channel(c,grown?upTo(br,s):br,width*0.45,alpha*0.7,colour);
+    const tip=main[main.length-1];
+    if(!tip)return;
+    // the leading tip glows while the leader searches; once connected, the contact point burns and sheds sparks
+    glow(c,tip[0],tip[1],size*(grown?12:16),colour,grown?0.7*flick:0.9);
+    // Sparks: hot chips peel off the whole channel, a spray trails the searching tip, and the contact point
+    // throws a fountain that falls and cools. Thin arcs (depth 0) shed a lighter dusting.
+    const k=depth?1:0.4,scale=(min(1,length/220)+0.35)*1.6,count=main.length-1;
+    veil(c,min(1,size/1.5)*min(1,progress*4),()=>{
+      const flyer=(n,from,dirBase,spread,reach,rate,heavy)=>{
+        const u=wrap(t*rate*(0.8+noise(n)*0.9)+noise(n+29));
+        const dir=dirBase+(noise(n+13)-0.5)*spread,far=reach*(0.35+noise(n+19)*0.65);
+        const at=v=>[from[0]+cos(dir)*v*far,from[1]+sin(dir)*v*far+heavy*v*v];
+        const e=at(u),hot=1-u*u;
+        line(c,[at(max(0,u-0.16)),e],rgba(n%3?colour:(n%2?gold:white),hot),(heavy>30?3.4:2.4)*(1-u)+0.3);
+        if(n%2===0)disc(c,...e,2.3*hot+0.4,white);
+        if(n%5===0)glow(c,...e,9*hot,colour,0.5);
+        if(n%11===0)star(c,...e,4.5*sin(PI*u),colour);
+      };
+      // along the channel
+      for(let j=0;j<floor(110*k);j++){
+        const n=seed*131+j,i=floor(noise(n+7)*count),p0=main[i],p1=main[min(count,i+1)];
+        const along=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);
+        flyer(n,p0,along+PI/2*(j%2?1:-1),1.6,scale*(26+40*noise(n+41)),1.7,30);
       }
-      next.push(b);pts=next;
-    }
-    const count=pts.length-1;
-    const at=u=>{
-      const f=min(1,max(0,u))*count,i=min(count-1,floor(f));
-      return mix(pts[i],pts[i+1],f-i);
-    };
-    const tip=at(progress),trace=pts.slice(0,Math.ceil(count*progress));
-    trace.push(tip);
-    line(c,trace,colour+'21',size*11);
-    line(c,trace,colour+'55',size*5);
-    line(c,trace,colour,size*2.35);
-    line(c,trace,white,size);
-    if(!depth)return;
-    const normal=angle+PI/2;
-    for(let k=4;k<count*progress;k+=7){
-      const sign=noise(k+seed)>0.5?1:-1,clock=t*4.6+seed+k;
-      const dir=angle+sign*(0.62+noise(seed+k)*0.66+sin(clock)*0.31);
-      const reach=min(113,length*0.25)*(0.72+0.28*cos(clock));
-      const q=min(1,(progress*count-k)/5);
-      bolt(c,t,pts[k],polar(...pts[k],dir,reach),seed*2+k,size*0.42*q,q,colour,depth-1);
-    }
-    if(depth<2)return;
-    // Two loose strands wrap the core. The current moves along the same
-    // changing path as the leader, including while the key is turning.
-    for(const d of sides){
-      const strand=seq(49,i=>{
-        const u=i/48;
-        return polar(...at(u*progress),normal,d*size*3.6*sin(PI*u)*sin(25*u-9*t+seed+d));
-      });
-      line(c,strand,colour+'b0',size*0.55);
-      const head=wrap(t*1.46+seed*0.37+d*0.25);
-      const pulse=seq(10,i=>at(progress*max(0,head-i*0.015)));
-      line(c,pulse,white+'ae',size*1.8);
-      glow(c,...pulse[0],size*10,colour,0.72);
-    }
-    // Hot chips peel off the conductor and scatter at its leading edge.
-    veil(c,min(1,size/2)*min(1,progress*5),()=>{
-      glow(c,...tip,13*size,colour,0.66);
-      for(let j=0;j<48;j++){
-        const n=seed*71+j,u=wrap(t*(1.25+noise(n)*1.9)+noise(n+29));
-        const p=j<28?at(progress*noise(n+7)):tip;
-        const dir=j<28?normal+PI*(j%2)+0.9*(noise(n+13)-0.5):noise(n+3)*tau;
-        const reach=scale*(31+noise(n+19)*(j<28?77:123));
-        const point=v=>[p[0]+cos(dir)*v*reach,p[1]+sin(dir)*v*reach+53*v*v];
-        const end=point(u);
-        line(c,[point(max(0,u-0.21)),end],rgba(j%3?colour:gold,1-u*u),3.5*(1-u));
-        disc(c,...end,2.55*(1-u*u),white);
-        if(j%8===0)star(c,...end,6*sin(PI*u),colour);
-      }
+      // the searching tip sprays forward and out
+      if(grown)for(let j=0;j<floor(56*k);j++)flyer(seed*173+j,tip,noise(seed*173+j+3)*tau,0.6,scale*(30+50*noise(j+seed)),2.4,22);
+      // the contact fountain
+      else for(let j=0;j<floor(150*k);j++)flyer(seed*197+j,tip,-PI/2+(noise(seed*197+j+5)-0.5)*PI*1.7,0.5,scale*(50+110*noise(j*3+seed)),1.25,70);
     });
   }
 
