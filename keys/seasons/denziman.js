@@ -237,7 +237,10 @@
   }
   const city=space.blocks({x:[-9,9],z:[0,13],skip:x=>abs(x)<2,
     height:(x,z)=>45+noise(x*46+z)**2*377});
+  // where the rooftop lights are this frame (screen points), so the storm can strike them
+  let masts=[];
   function harbor(c,X,Y,t,u,power){
+    masts=[];
     const P=space.aim([126*sin(6*u),63+412*u*u,-1470+3300*u],[0,149,172+3280*u],0,{f:640});
     const h=P.horizon;
     box(c,-X,-Y,2*X,2*Y,fade(c,0,h-774,0,h+12,night,'#202451',root.SentaiKeyTurnKit.mix('#795675','#d57362',power)));
@@ -258,6 +261,10 @@
           if(pt)star(c,pt[0],pt[1],3+lit*14,gold);
         }
       }});
+      if(s.seed%3===0){
+        const pt=P.proj([s.cx,s.h+61,s.cz]);
+        if(pt&&abs(pt[0])<X*0.92&&pt[1]>-Y*0.6&&pt[1]<Y)masts.push({id:s.seed,p:pt,d:depth});
+      }
     }
     for(let j=0;j<345;j++){
       const x=(noise(j)-0.5)*480,z=P.pos[2]+55+noise(40+j)*2730;
@@ -598,6 +605,7 @@
     const {X,Y,k,place,vector,shoot}=theatre(),dog=caretaker(vector);
     const cradle=vector(root.SentaiRobot.render([]),-200,-188,400,560);
     const spine=vector(root.SentaiRobot.render([1],{cradle:false}),-200,-188,400,560);
+    const targets=[];
     await shoot(52000,(b,c,t)=>{
       const wind=rise(t,1,6),hit=rise(t,6,7.4),recover=rise(t,7.4,12);
       const open=rise(t,10,16),ascend=rise(t,15,23),sky=rise(t,20,24);
@@ -624,7 +632,17 @@
         for(const d of sides)bolt(c,t,strike,[d*399,170],35+d,5*gate(t,7.4,8,14,17),rise(t,7.4,9),gold);
       }
       for(let j=0;j<5;j++){
-        const p=[(j-2)*183,59*sin(j*4)];
+        let p=[(j-2)*183,59*sin(j*4)];
+        // strike the rooftop light nearest this bolt's lane, nearer towers first; keep it while it is in view
+        if(sky>0&&masts.length){
+          let m=masts.find(q=>q.id===targets[j]);
+          if(!m||t<22+j){
+            const taken=new Set(targets.filter((_,i)=>i!==j));
+            m=masts.filter(q=>!taken.has(q.id)).sort((a,b)=>abs(a.p[0]-p[0])+a.d*0.08-abs(b.p[0]-p[0])-b.d*0.08)[0];
+            if(m)targets[j]=m.id;
+          }
+          if(m)p=m.p;
+        }
         bolt(c,t,[p[0]*1.4,-Y],p,j+19,4*gate(t,22+j,23+j,25+j,27+j),rise(t,22+j,23+j),band[j]);
         ripple(c,...p,(t-23-j)/3.3,band[j],270);
       }
