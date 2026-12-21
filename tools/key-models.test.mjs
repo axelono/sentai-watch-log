@@ -1,0 +1,37 @@
+// The shapes in keys/key-models.js: every face must wind counter-clockwise as seen from outside and carry a normal that
+// points out, or it is drawn inside out or lit from behind.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+const page = vm.createContext({ console, innerWidth: 412, innerHeight: 915, setTimeout,
+  document: { createElement: () => ({ style: {}, getContext: () => null }) } });
+page.window = page;
+for (const file of ['key-turn-kit', 'key-models']) vm.runInContext(await readFile(new URL(`../keys/${file}.js`, import.meta.url), 'utf8'), page);
+const { model } = page.SentaiKeyTurnKit.canvas, { vec } = model, m = model.mats.paint('#cc3322');
+
+// The outward normal of a face from its corners alone (Newell's method, turned round for this handedness).
+const wound = (M, f) => f.v.reduce((n, i, k) => vec.add(n, vec.cross(M.V[i], M.V[f.v[(k + 1) % f.v.length]]), -1), [0, 0, 0]);
+const said = f => f.n ?? f.N.reduce((a, b) => vec.add(a, b));
+const flipped = M => M.F.filter(f => { const n = wound(M, f); return Math.hypot(...n) > 1e-6 && vec.dot(n, said(f)) <= 0; }).length;
+const inward = M => {
+  const mid = M.V.reduce((a, v) => vec.add(a, v, 1 / M.V.length), [0, 0, 0]);
+  return M.F.filter(f => vec.dot(wound(M, f), vec.sub(f.v.reduce((a, i) => vec.add(a, M.V[i], 1 / f.v.length), [0, 0, 0]), mid)) < -1e-6).length;
+};
+const cone = [{ y: 0, rx: 6, rz: 5 }, { y: 10, rx: 5, rz: 4 }];
+const solids = {
+  block: model.block(10, 20, 30, m, { bevel: 2 }), ball: model.ball(5, m), tube: model.tube([[0, 0, 0], [0, 10, 0], [5, 20, 0]], 3, 8, m),
+  'turned cup': model.lathe([[3, 0], [5, 5], [2, 10]], 12, m), 'hard drum': model.lathe([[0, 0], [5, 0], [5, 10], [0, 10]], 12, m, { hard: true }),
+  plate: model.plate([[-5, -5], [5, -5], [5, 5], [-5, 5]], 3, m, { bevel: 1 }), 'plate listed clockwise': model.plate([[-5, 5], [5, 5], [5, -5], [-5, -5]], 3, m, { bevel: 1 }),
+  'loft upward': model.loft(cone).mesh(10, 3, m), 'loft downward': model.loft([...cone].reverse()).mesh(10, 3, m)
+};
+for (const [name, M] of Object.entries(solids)) test(`${name} faces outward`, () => {
+  for (const [how, S] of [['as built', M], ['mirrored', model.mirror(M)], ['moved', model.move(M, { at: [3, 4, 5], turn: [0.4, 0.5, 0.6], scale: 2 })]]) {
+    assert.equal(flipped(S), 0, `${how}: normals against their winding`);
+    assert.equal(inward(S), 0, `${how}: faces pointing in`);
+  }
+});
+for (const kind of ['ranger', 'person', 'mecha', 'brute']) test(`${kind} parts are lit from outside`, () => {
+  for (const fine of [0, 1]) for (const { b, M } of model.figure(kind).parts({}, 'stand', fine)) assert.equal(flipped(M), 0, b);
+});

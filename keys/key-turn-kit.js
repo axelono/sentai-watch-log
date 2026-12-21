@@ -64,21 +64,27 @@
   // listed here; any other season plays the generic key animation. A new season's file is added to this list.
   const SEASONS = ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman',
     'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman', 'gogofive', 'timeranger', 'gaoranger', 'hurricaneger', 'abaranger', 'dekaranger', 'magiranger', 'boukenger', 'gekiranger', 'go-onger', 'shinkenger', 'goseiger', 'gokaiger', 'go-busters', 'kyoryuger', 'toqger', 'ninninger', 'zyuohger', 'kyuranger', 'lupat', 'ryusoulger', 'kiramager', 'zenkaiger'];
+  // Seasons that draw with the modelled objects in keys/key-models.js (canvas.model); load() fetches that file first.
+  const MODELLED = [];
   // keys/seasons/ beside this file, wherever the page that loads it sits.
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const loading = {};
+  const fetchScript = file => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL(file, here).href;
+    script.onload = resolve;
+    script.onerror = () => { script.remove(); reject(new Error(file + ' did not load')); };
+    document.head.appendChild(script);
+  });
+  let models;
+  const loadModels = () => canvas.model ? Promise.resolve() : models ||= fetchScript('key-models.js').catch(e => { models = null; throw e; });
   // Resolves with the season's theme once its file has run, or with undefined (the generic animation) when the season
   // has no file, the file fails to load, or it takes longer than 15 s; a failed file is tried again next time.
   function load(id) {
     if (themes[id] || !SEASONS.includes(id) || !here) return Promise.resolve(themes[id]);
     if (!loading[id]) {
-      loading[id] = new Promise(resolve => {
-        const script = document.createElement('script');
-        script.src = new URL('seasons/' + id + '.js', here).href;
-        script.onload = () => resolve(themes[id]);
-        script.onerror = () => { delete loading[id]; script.remove(); resolve(undefined); };
-        document.head.appendChild(script);
-      });
+      loading[id] = (MODELLED.includes(id) ? loadModels() : Promise.resolve()).then(() => fetchScript('seasons/' + id + '.js'))
+        .then(() => themes[id], () => { delete loading[id]; });
     }
     return Promise.race([loading[id], wait(15000).then(() => themes[id])]);
   }
