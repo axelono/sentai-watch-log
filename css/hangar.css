@@ -54,3 +54,9 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
   .station {align-items:flex-end; gap:22px}
   #robot > svg {height:clamp(255px,34vh,350px)}
 }
+
+/* The shutter that seals the socket once a season's key has left it (js/base/sendoff.js). Between seasons it stays shut. */
+.socket-seal { position:absolute; z-index:8; left:-9px; right:-9px; bottom:-3px; height:34px; border-radius:4px; overflow:hidden; pointer-events:none; box-shadow:0 2px 5px #000a }
+.socket-seal i { position:absolute; inset-block:0; width:50.5%; background:repeating-linear-gradient(90deg,#0000 0 6px,#0003 6px 7px),linear-gradient(#dfe5ea,#8d97a2 40%,#4a535d); border:1px solid #1a1f25 }
+.socket-seal i:first-child { left:0; border-right:3px solid #e8b730 } .socket-seal i:nth-child(2) { right:0; border-left:3px solid #1b1a18 }
+.socket-seal b { position:absolute; inset:0; display:grid; place-items:center; font:italic 800 15px/1 var(--font-plate); letter-spacing:.04em; text-transform:uppercase; color:#8f1c25; text-shadow:0 1px #fff9 }

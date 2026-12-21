@@ -69,7 +69,8 @@ function strongroom(g, era, half, top, st) {
 // It stands in front of the cases as the floor comes into view and rolls away to the left with the scroll, so by the
 // time the cases are at reading height nothing covers them. Off entirely for reduced motion.
 let forced = null; // the send-off drives it by itself
-export const setDoor = v => { forced = v; };
+let turnDoor = () => {};
+export const setDoor = v => { if (v !== forced) { forced = v; turnDoor(); } };
 export function hangDoor(section, state, reduced) {
   const box = document.createElement('div'), pic = document.createElement('canvas');
   box.className = 'vault-door'; box.setAttribute('aria-hidden', 'true'); box.append(pic); section.append(box);
@@ -81,7 +82,7 @@ export function hangDoor(section, state, reduced) {
     pic.width = pic.height = S * k; pic.style.width = pic.style.height = S + 'px';
     plates = doorPlates(M, state.era, r, S, k); was = -1;
   };
-  onFrame(() => {
+  onFrame(turnDoor = () => {
     const f = floorOf('vault'), e = f.e;
     if (reduced()) { box.hidden = true; return; }
     const y = f.top - scrollY; if (y > innerHeight + 60 || y + f.H < -60) return;

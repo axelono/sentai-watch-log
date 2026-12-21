@@ -93,12 +93,14 @@ export function renderScene(era, parts, highlight, outside = false) {
 }
 
 // The workbench: the in-progress season's key in the socket and its part filling up on the tray.
-export function renderBench(active, number, partName) {
+export function renderBench(active, number, partName, sealed = false) {
   const working = active?.status === 'watching' ? active : null;
   const well = byId('keywell');
   well.replaceChildren();
   byId('tray').replaceChildren();
   byId('part').textContent = active ? partName(active) : 'Robot online';
+  // between seasons the shutter stays shut over the empty socket
+  if (working) well.parentElement.querySelector('.socket-seal')?.remove(); else if (sealed) socketSeal();
   if (!working) return;
   const after = working.enamel_episode != null && working.watched >= working.enamel_episode;
   well.innerHTML = SentaiKeys.renderKey(working.id, after ? 'after' : 'before', {label: keyLabel(working)});
@@ -145,6 +147,21 @@ export function renderBench(active, number, partName) {
   fill.setAttribute('clip-path', 'url(#workpiece-progress)');
   svg.append(fill);
   fill.append(part);
+}
+
+// The shutter over the workbench socket: two leaves and a stamp, shut as drawn. js/base/sendoff.js closes it in motion.
+export function socketSeal(text = 'Sealed') {
+  const holder = byId('keywell').parentElement;
+  let seal = holder.querySelector('.socket-seal');
+  if (!seal) {
+    seal = element('div', '');
+    seal.className = 'socket-seal';
+    seal.setAttribute('aria-hidden', 'true');
+    seal.append(element('i', ''), element('i', ''), element('b', ''));
+    holder.append(seal);
+  }
+  seal.querySelector('b').textContent = text;
+  return seal;
 }
 
 // The accessible name of a season's key drawing.

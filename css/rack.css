@@ -19,6 +19,8 @@
 /* the pane: two bright slants of reflection over everything behind it */
 .rack button::after { content:""; position:absolute; inset:0 0 29%; pointer-events:none; z-index:2; border-bottom:1px solid #ffffff30;
   background:linear-gradient(112deg,#0000 12%,#ffffff2e 13% 24%,#0000 25% 31%,#ffffff18 32% 36%,#0000 37%),linear-gradient(#ffffff14,#0000 30%) }
+/* a finished case is bolted shut at its corners */
+.rack button[data-status="done"]:not([data-case="open"],[data-case="closing"]) { --bolt:#5a3a08 1.4px,#ffeeb4 2px,#c08a28 3.6px,#5a3a08 4.4px,#0000 5px }
 /* the case lamp */
 .rack button::before { content:""; position:absolute; top:3px; left:18%; right:18%; height:5px; border-radius:2px; background:#39424c; box-shadow:inset 0 1px #0008 }
 .rack button > span { position:relative; z-index:3; max-width:100%; padding:3px 9px; border-radius:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
@@ -28,7 +30,8 @@
 .rack button:is([data-status="planned"],[data-status="next"]) .rack-key { opacity:.6 }
 /* finished: the lamp is on, the key stands in its season's colour, and the plate is engraved brass */
 .rack button[data-status="done"] { --status:#7be79a; border-color:#fff0b8 #c08a28 #7a5312 #e6b550;
-  background:linear-gradient(#0000 71%,#3a2c12 71.5%,#1d1608),radial-gradient(ellipse 75% 62% at 50% 42%,color-mix(in srgb,var(--season) 72%,#fff),color-mix(in srgb,var(--season) 82%,#000) 58%,color-mix(in srgb,var(--season) 34%,#000));
+  background:radial-gradient(circle at 7px 7px,var(--bolt,#0000,#0000)),radial-gradient(circle at calc(100% - 7px) 7px,var(--bolt,#0000,#0000)),radial-gradient(circle at 7px calc(100% - 7px),var(--bolt,#0000,#0000)),radial-gradient(circle at calc(100% - 7px) calc(100% - 7px),var(--bolt,#0000,#0000)),
+    linear-gradient(#0000 71%,#3a2c12 71.5%,#1d1608),radial-gradient(ellipse 75% 62% at 50% 42%,color-mix(in srgb,var(--season) 72%,#fff),color-mix(in srgb,var(--season) 82%,#000) 58%,color-mix(in srgb,var(--season) 34%,#000));
   box-shadow:0 10px 16px #0009,inset 0 0 0 1px #0008,inset 0 24px 26px -10px #fff2cc73,0 0 16px color-mix(in srgb,var(--season) 45%,transparent) }
 .rack button[data-status="done"]::before { background:#fff8e0; box-shadow:0 0 9px 3px #ffe6a0,0 8px 26px 8px #ffeec266 }
 .rack button[data-status="done"] > span { background:linear-gradient(#ffeeb0,#e0ae46 55%,#b98325); border-color:#7a5312; color:#2a1a04; text-shadow:0 1px #fff3c880; box-shadow:inset 0 1px #fffbe6,0 2px 3px #0008 }
@@ -46,6 +49,12 @@
 .rail-arrow::before { content:""; display:block; margin:auto; width:9px; height:14px; background:#ffe27a; clip-path:polygon(100% 0,100% 100%,0 50%) }
 #rack-next::before { transform:rotate(180deg) }
 .rack-rail:has(#keys[inert]) .rail-arrow { visibility:hidden }
+
+/* the send-off: the pane is up while the key comes in, then slides down (js/base/sendoff.js) */
+.rack button::after { transition:inset .95s cubic-bezier(.5,0,.3,1) }
+.rack button[data-case="open"] .rack-key svg { visibility:hidden }
+.rack button[data-case="open"]::after { inset:0 0 90%; background:linear-gradient(#ffffff55,#ffffff22); border-bottom:3px solid #e6eef4 }
+.rack button[data-case="open"][data-status]::before { background:#fff8e0; box-shadow:0 0 9px 3px #ffe6a0 }
 
 /* the great door rolls across in front (js/base/vault.js) */
 .vault-door { position:absolute; inset-block:0; margin:0; max-width:none !important; overflow:clip; pointer-events:none; z-index:4 }

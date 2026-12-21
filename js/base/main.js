@@ -1,6 +1,6 @@
 // Opens the living base: loads the kit's models, then builds a room behind every floor of the page. hq.js calls open()
 // once the log is on screen and update() whenever something the rooms show has changed.
-import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced } from './engine.js';
+import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced, hold, release } from './engine.js';
 import { useModels, onCrew } from './props.js';
 import { ERAS } from './looks.js';
 import { moveLift } from './shell.js';
@@ -9,6 +9,7 @@ import { roof } from './roof.js';
 import { deck } from './deck.js';
 import { vault, hangDoor } from './vault.js';
 import { hall } from './hall.js';
+import { play } from './sendoff.js';
 
 const rooms = { roof, deck, hangar, vault, hall };
 let state = null;
@@ -45,3 +46,8 @@ export function update(now) {
   for (const f of allFloors()) refresh(f.name);
   measure();
 }
+
+// The rooms stand still while a key's own animation plays over them.
+let still = false;
+export function quiet(on) { if (on !== still) { still = on; if (on) hold(); else release(); } }
+export const sendOff = options => play({ ...options, state });
