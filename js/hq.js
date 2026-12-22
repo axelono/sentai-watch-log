@@ -66,7 +66,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const slotOf = season => rack.children[seasons.indexOf(season)];
 
   // The rooms behind the page (js/base/), told about everything they show.
-  let base = null;
+  let base = null, quiet = false;
   const baseState = () => ({era, done: installed.size, parts: parts.length, next: parts.findIndex(s => !installed.has(number(s))) + 1 || parts.length + 1,
     launched: state.launched, active, seasons, specials, rankings, specialRankings: special_rankings, isDone});
   let lastScene = null;
@@ -76,12 +76,14 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     byId('installed').textContent = installed.size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
     base?.update(baseState());
   }
-  const showBench = () => renderBench(active, number, partName);
+  const showBench = () => renderBench(active, number, partName, installed.size > 0);
   function centerSlot(slot) {
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   }
   const playInstallations = createInstaller({rack, pending, completed, installed, state, accent, doneLabel: labels.done,
-    number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected: () => selected});
+    number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected: () => selected,
+    // the rooms hold still behind a key's animation, and take the key down to the vault once it has ended
+    quiet: on => { quiet = on; base?.quiet(on); }, sendOff: () => base?.sendOff});
 
   function select(season) {
     for (const button of rack.children) button.setAttribute('aria-pressed', String(button.value === season.id));
@@ -126,7 +128,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   showBench();
   byId('lamp').classList.toggle('lit', installed.size > 0);
   // ?preview=<season id> plays that season's install on the real HQ once, after any real ones.
-  import('./base/main.js').then(async m => { await m.open(baseState()); base = m; }).catch(error => console.error('The base did not open.', error));
+  import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error));
   const preview = seasons.find(s => s.id === previewId);
   // The keys likely to play on this visit: the ones installing now, a ?preview= one and the season being watched.
   SentaiKeyTurn.preload([...pending, preview, active].filter(Boolean).map(s => s.id));
