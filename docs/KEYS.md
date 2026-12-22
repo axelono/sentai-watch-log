@@ -20,7 +20,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
-| 13 | Zyuranger | ChatGPT | A museum winds backwards into a child’s prehistoric sketchbook | The robot and sea dragon brace the splitting land. A spent crayon leaves gold in every scar. |
+| 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
@@ -174,13 +174,15 @@ Canvas scenery and models surround the SVG ignition key and guards. Reduced moti
 
 ### 13. Zyuranger
 
-**Zyuranger — The Other Side of the Page.** The child drew five guardians in a sketchbook and a sixth on the back cover. Keep the fossil key and the two thigh guards (part 13). The gold crayon draws a way across both gaps.
+**Zyuranger — The Other Side of the Page (built by ChatGPT, polished by Claude 2026-12-22, `keys/seasons/zyuranger.js`).** A child drew five guardians in a sketchbook and a sixth on the back cover. The kingdom is what the drawing turned into, so when it tears, the drawing shows through. Keep the fossil key, the two thigh guards (part 13) and the used-up gold crayon with its torn wrapper in the last shot: Axel chose it as this key's trophy.
 
-- **After hours (48 s).** A sketchbook stirs in the museum. The fossil turns its head. The key winds the hall back through time. The pillars stay in place as the temple appears and the T-Rex comes to life, from its articulated feet to its snapping jaws.
-- **The missing page (72 s).** The crayon redraws the collapsing bridge just ahead of a stampede. Follow the pterosaur to the kingdom. When the shadow witch rips the paper, the ground splits too. Temple stones tumble and rivers spill into the gap. Two stone tablets shed their shells. A green flute calls an antlered sea dragon up through the surf.
-- **The binding (82 s).** The dragon hooks the opposite ledge. The thigh guards lock onto the bracing robot as its feet skid. Two repairs snap. The wrapper unravels, the tip breaks and the robot catches the falling crayon. It draws the last stitch and the five guardians pull the land together. The gold stays in the cliffs and on the illustrated page. The sixth guardian appears on the back cover. The spent stub and wrapper lie beside the flute.
+Axel on the first build: "the idea is good but what gpt built looks rough". They named four spots: the gold splitting, the T-rexes that vanished in the flight, an Act 3 that "looked better when it had the kid drawing as the background", and an ending that clipped.
 
-Canvas models and the original guardian illustrations share the stage with the SVG key and guards. Reduced motion skips the sequence.
+- **After hours (48 s).** The sketchbook opens on its hinges beside the display case and the gold crayon finishes its sun. The key winds the hall back through time while the same crayon colours the T-rex's bones in, tail to snout.
+- **The missing page (72 s).** The crayon redraws the collapsing bridge just ahead of five T-rexes, each with its own hide. They run up the causeway to the temple and part round it. The guardians stand up like a pop-up book. The shadow witch takes the page by its edges and pulls: it tears from the top down, the land splits along the same line, and the first drawing shows behind both. A flute calls the sea dragon. Scenes change as a page being turned.
+- **The binding (86 s).** The robot stands with a foot on each ledge and the dragon holds the torn edges. Two lacings snap, the wrapper unravels, the tip breaks and the robot catches the stub. It laces the page itself while the five climb out of the drawing as paper cut-outs and pull the thread tight. The stitches stay in the sky and in the rock. The painted world settles back into crayon, the camera backs out of the book, and it shuts on its back cover.
+
+**How it is made.** `kidworld()` draws the kingdom in crayon (`layer()` punches the wax with the paper's tooth); `original()` lays that drawing behind the torn world, piece for piece in the same place. `rip()` tears any picture along `tearLine()`, and `ledges()` is the split land. `book()` is a sketchbook in 3D whose halves hinge on the spine; only one half moves at a time, so nothing cuts through anything else. `card()` is a guardian on white card. No white cuts: `turnover()` turns the old scene over the new one. Reduced motion skips the sequence.
 
 ### 14. Dairanger
 

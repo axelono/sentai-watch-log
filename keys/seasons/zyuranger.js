@@ -5,7 +5,7 @@
   const {theatre,pose,box,ring,path,tau,phase,rise,gate,noise,polar,line,poly,disc,fade,glow,
     light,deep,frac,label,space,model:M}=root.SentaiKeyTurnKit.canvas;
   const {sin,cos,PI,abs,floor,max,min}=Math;
-  const ink='#231627',gold='#ffb633',ivory='#fff1cc',lava='#ff5224',sides=[-1,1];
+  const ink='#231627',gold='#ffb633',ivory='#fff1cc',sides=[-1,1];
   const ZY_TEAM = ['#d63a2f', '#2b2b30', '#2f6fd6', '#f2c230', '#ef7fb4'];   // Tyrannosaurus, Mastodon, Triceratops, sabre-tooth, Pteranodon
   const ZY_EDGE = ['#ffb3a0', '#c9c2b4', '#b8d4ff', '#fff0b0', '#ffd0e6'];   // a rim, so the black shows on the dusk and on the rock
   // The five guardian beasts, side on, facing right, feet on 0 0, about 120 long (the Pteranodon is drawn flying,
@@ -71,18 +71,23 @@
   }
   // Reuse the engraved outlines. Bend the legs below the belly in opposing
   // directions, keeping the fur and striping registered to the near side.
-  function beast(c,i,x,y,s,t,run=0,angle=0){
+  function beast(c,i,x,y,s,t,run=0,angle=0,cardstock=false){
     if(!s)return;
     const B=ZY_BEASTS[i],col=ZY_TEAM[i],edge=ZY_EDGE[i],step=sin(t*9+i)*run;
     pose(c,x,y-abs(step)*5*abs(s),abs(s),angle);
     c.scale(Math.sign(s),1);
     const split=B.fly?0:-14;
+    const bent=(leg,far)=>{if(leg&&!B.fly)c.transform(1,0,step*(far?-0.72:0.72),1,-split*step*(far?-0.72:0.72),0);if(B.fly)c.scale(1,1+step*0.44);};
+    // Cut from the page: a rim of white card all round, and the shadow it throws.
+    if(cardstock)for(const [dx,dy,col] of [[4,5,'#2a121840'],[0,0,'#fffaf0']])for(const far of [true,false])for(const leg of [false,true]){
+      c.save();c.translate(dx,dy);c.beginPath();c.rect(-120,leg?split-0.5:-120,240,leg?120:120+split+0.8);c.clip();bent(leg,far);
+      path(c,far?B.far:B.body,col,col,9);if(!far&&B.tusk)path(c,B.tusk,null,col,12);if(!far)path(c,B.ivory,col,col,7);c.restore();
+    }
     for(const far of [true,false]){
       for(const leg of [false,true]){
         c.save();
         c.beginPath();c.rect(-100,leg?split:-100,200,leg?100:100+split+0.3);c.clip();
-        if(leg&&!B.fly)c.transform(1,0,step*(far?-0.72:0.72),1,-split*step*(far?-0.72:0.72),0);
-        if(B.fly)c.scale(1,1+step*0.44);
+        bent(leg,far);
         if(far)path(c,B.far,deep(col),edge,1);
         else{
           path(c,B.body,fade(c,0,-57,0,0,light(col,0.29),col,deep(col)),edge,1.35);
@@ -153,6 +158,306 @@
     if(u<=0)return;
     c.save();c.globalAlpha*=min(u,1);f();c.restore();
   }
+  // ---- The child's crayons ----
+  // Wax skips the hollows of the paper, so a finished crayon layer is punched with the paper's tooth.
+  const grit=once(()=>M.raster(256,256,(u,v,o)=>{
+    const n=M.fbm(u*72,v*72,2,72);o[0]=o[1]=o[2]=0;o[3]=n>0.63?0.86:n>0.56?0.3:0;
+  }));
+  // A picture w by h units with the origin in its middle, painted once.
+  function layer(w,h,res,paint,rough){
+    return M.texture(Math.ceil(w*res),Math.ceil(h*res),c=>{
+      c.save();c.scale(res,res);c.translate(w/2,h/2);paint(c);c.restore();
+      if(rough){
+        c.save();c.globalCompositeOperation='destination-out';c.scale(res*0.62,res*0.62);
+        c.fillStyle=c.createPattern(grit(),'repeat');c.fillRect(0,0,w*2,h*2);c.restore();
+      }
+    });
+  }
+  // A child's line, gone over twice. The hand never finds the same place again.
+  function wob(c,pts,col,w=7,seed=1){
+    for(let k=0;k<2;k++)line(c,pts.map(([x,y],i)=>[x+(noise(i*3.1+seed+k*7)-0.5)*w*0.8,y+(noise(i*5.3+seed+k*11)-0.5)*w*0.8]),col,k?w*0.6:w);
+  }
+  // Filling in: one long zigzag inside a shape, never quite reaching the edge.
+  function scrib(c,shape,x,y,r,col,{gap=8,w=7,a=-0.7,seed=0}={}){
+    c.save();c.clip(shape instanceof Path2D?shape:shapeOf(shape));c.translate(x,y);c.rotate(a);
+    const pts=[];
+    for(let i=0,v=-r;v<=r;v+=gap,i++)pts.push([(i%2?1:-1)*r*(0.93+0.12*noise(i+seed)),v+gap*0.7*(noise(i*2.7+seed)-0.5)]);
+    line(c,pts,col,w);c.restore();
+  }
+  const shapeOf=pts=>new Path2D('M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')+'Z');
+  const between=(a,b,n)=>many(n+1,i=>[lerp(a[0],b[0],i/n),lerp(a[1],b[1],i/n)]);
+  const outline=(pts,n=4)=>pts.flatMap((p,i)=>between(p,pts[(i+1)%pts.length],n).slice(0,n)).concat([pts[0]]);
+  // The gold crayon's own line: a dark waxy edge, a full body and a dry streak along the top.
+  function goldline(c,pts,w=12){
+    if(pts.length<2)return;
+    line(c,pts,'#8a4210',w+5);line(c,pts,'#f6a21c',w);
+    line(c,pts.map(([x,y])=>[x-w*0.16,y-w*0.2]),'#ffd75e',w*0.46);
+    line(c,pts.map(([x,y],i)=>[x+w*0.24*sin(i*2.3),y+w*0.22]),'#d97a0f88',w*0.18);
+  }
+  // Each guardian as the child drew it, 200 by 130, feet at [100, 100].
+  const doodles=many(5,i=>once(()=>layer(200,130,2.4,c=>{
+    c.translate(0,35);
+    const B=ZY_BEASTS[i],body=new Path2D(B.body),col=ZY_TEAM[i],dark=mixInk(col);
+    if(B.fly)c.translate(0,-28);
+    if(!B.fly)path(c,B.far,null,dark,3);
+    scrib(c,body,0,-32,88,col,{gap:5.4,w:5.4,seed:i});
+    scrib(c,body,0,-32,88,col+'b0',{gap:8,w:4.4,a:0.5,seed:i+9});
+    path(c,B.body,null,dark,4.2);
+    c.save();c.rotate(0.014);c.translate(1.5,-1);path(c,B.body,null,dark+'aa',2.6);c.restore();
+    if(B.tusk)path(c,B.tusk,null,'#7a5a3c',6);
+    if(B.tusk)path(c,B.tusk,null,'#fff6da',3);
+    disc(c,B.eye[0],B.eye[1],4.6,'#fffaf0');ring(c,B.eye[0],B.eye[1],4.6,dark,1.6);disc(c,B.eye[0]+1,B.eye[1]+0.4,2,ink);
+  },true)));
+  function mixInk(col){return col==='#2b2b30'?'#0f0f16':deep(col,0.45);}
+  function doodle(c,i,x,y,s,a=0){
+    pose(c,x,y,abs(s),a);if(s<0)c.scale(-1,1);
+    c.drawImage(doodles[i](),-100,-100,200,130);c.restore();
+  }
+  // The robot, the way a seven-year-old builds one. 160 by 250, feet at the bottom middle.
+  const toybot=once(()=>layer(160,250,2.4,c=>{
+    c.translate(0,115);
+    const part=(x,y,w,h,col,seed)=>{
+      const q=[[x,y],[x+w,y+2],[x+w-2,y+h],[x+2,y+h-1]];
+      if(col)scrib(c,q,x+w/2,y+h/2,max(w,h),col,{gap:6,w:6,seed});
+      wob(c,outline(q,5),'#33303e',4.4,seed);
+    };
+    part(-26,-228,52,44,'#c9c6cf',1);part(-36,-180,72,66,'#2f6fd6',2);
+    part(-66,-182,28,30,'#d63a2f',3);part(38,-182,28,30,'#d63a2f',4);
+    part(-60,-150,16,56,'#c9c6cf',5);part(44,-150,16,56,'#c9c6cf',6);
+    part(-32,-110,26,86,'#fff3d2',7);part(7,-110,26,86,'#fff3d2',8);
+    part(-44,-24,38,20,'#c9c6cf',9);part(6,-24,38,20,'#c9c6cf',10);
+    disc(c,-11,-210,4.5,ink);disc(c,12,-210,4.5,ink);
+    wob(c,[[-13,-197],[-5,-192],[6,-192],[14,-198]],'#33303e',3.4,11);
+  },true));
+  function sunny(c,x,y,r,u=1,t=0){
+    const disk=new Path2D();disk.arc(x,y,r*rise(u,0,0.4),0,tau);
+    scrib(c,disk,x,y,r*1.1,'#ffb92e',{gap:7,w:7});scrib(c,disk,x,y,r*1.1,'#ffa414',{gap:10,w:5,a:0.6,seed:4});
+    wob(c,many(floor(30*rise(u,0,0.4))+1,i=>polar(x,y,i*tau/29,r)),'#e0790b',5,3);
+    for(let i=0;i<13;i++){
+      const v=phase(u,0.4+i*0.045,0.46+i*0.045);
+      if(v)wob(c,between(polar(x,y,i*tau/13,r*1.28),polar(x,y,i*tau/13,r*(1.28+v*(0.4+0.16*(i%2)))),4),'#f59a12',7,i);
+    }
+    if(u>0.95){disc(c,x-r*0.3,y-r*0.12,r*0.09,ink);disc(c,x+r*0.32,y-r*0.12,r*0.09,ink);wob(c,[[x-r*0.38,y+r*0.2],[x-r*0.12,y+r*0.42],[x+r*0.18,y+r*0.42],[x+r*0.42,y+r*0.17]],'#7c3c0c',4,8);}
+  }
+  function palm(c,x,y,s){
+    pose(c,x,y,s);
+    scrib(c,[[-8,0],[-3,-84],[7,-84],[11,0]],0,-42,60,'#9a6232',{gap:7,w:6,a:0.1});
+    for(let i=0;i<6;i++){
+      const a=-PI*0.02-i*PI*0.19,q=many(7,k=>[2+k*12*cos(a),-86+k*12*sin(a)*0.8+k*k*1.5]);
+      wob(c,q,'#2c9a4b',7,i);wob(c,q.map(([u,v])=>[u,v+7]),'#1f7a3d',4,i+5);
+    }
+    c.restore();
+  }
+  // The kingdom in crayon. o places its pieces, so the same drawing can lie behind the torn world or across two pages.
+  function kidworld(c,W,o){
+    const {sun,temple:[tx,ty,ts],hills,grass,sea}=o;
+    const peaks=many(o.peaks||9,i=>[-W+i*2*W/((o.peaks||9)-1),hills-(i%2?46+92*noise(i+3):0)]);
+    scrib(c,[...peaks,[W,hills+20],[-W,hills+20]],0,hills-40,W*1.05,'#a58ac9',{gap:15,w:8,a:1.1});
+    wob(c,peaks.flatMap((p,i)=>i?between(peaks[i-1],p,7).slice(1):[p]),'#6b4d9a',7,4);
+    if(sun)sunny(c,...sun);
+    for(const [x,y,s] of o.clouds||[])wob(c,many(27,i=>{const a=i/26*tau;return [x+s*(74*cos(a)+13*cos(a*6)),y+s*(25*sin(a)+11*sin(a*6))];}),'#5aa7e6',6,x);
+    pose(c,tx,ty,ts);
+    for(let i=0;i<4;i++){
+      const w=112-i*22,y=-i*24,q=[[-w,y],[-w+8,y-24],[w-8,y-24],[w,y]];
+      scrib(c,q,0,y-12,w*1.1,i%2?'#e9a13e':'#d97f2e',{gap:7,w:6,a:0.25,seed:i});wob(c,outline(q,6),'#7a3f16',4,i);
+    }
+    const roof=[[-48,-122],[0,-176],[48,-122]];
+    scrib(c,roof,0,-146,60,'#c9502b',{gap:7,w:6});wob(c,outline(roof,5),'#7a3f16',4.4,7);
+    wob(c,outline([[-13,-96],[-13,-122],[13,-122],[13,-96]],3),'#7a3f16',4,9);c.restore();
+    const band=[[-W,grass],[W,grass+4],[W,sea],[-W,sea+3]];
+    scrib(c,band,0,(grass+sea)/2,W*1.05,'#4fb45a',{gap:13,w:10,a:1.35});
+    scrib(c,band,0,(grass+sea)/2,W*1.05,'#2f9447',{gap:24,w:6,a:1.8,seed:3});
+    wob(c,many(60,i=>[-W+i*2*W/59,grass-4-9*(i%2)]),'#267c3b',5,2);
+    for(const p of o.palms||[])palm(c,...p);
+    for(let j=0;j<(o.waves||3);j++)wob(c,many(76,i=>[-W+i*2*W/75,sea+20+j*26+7*sin(i*1.3+j)]),j%2?'#5aa7e6':'#2f7fd0',6,j+20);
+    for(const [x,y,col] of o.flowers||[]){
+      wob(c,[[x,y],[x+2,y-24]],'#267c3b',4,x);
+      for(let i=0;i<5;i++)disc(c,x+2+8*cos(i*tau/5),y-28+8*sin(i*tau/5),5.4,col);
+      disc(c,x+2,y-28,4,'#ffcf3a');
+    }
+  }
+  function paper(c,W,H,gap=27){
+    box(c,-W,-H,2*W,2*H,fade(c,-W,-H,W,H,'#fff6dc','#fbeac4','#f3dcae'));
+    for(let y=-H+gap;y<H;y+=gap)line(c,[[-W,y],[W,y+3]],'#6b9ac94a',1.7);
+    for(let i=0;i<150;i++)disc(c,(noise(i+5)*2-1)*W,(noise(i+91)*2-1)*H,0.8+noise(i)*1.4,'#b98a4a40');
+  }
+  // What lies behind the painted kingdom: its first drawing, piece for piece in the same place.
+  const under=new Map();
+  function original(X,Y){
+    const id=Math.round(X)+'x'+Math.round(Y);
+    if(!under.has(id)){
+      const res=min(1.3,1700/(2*max(X,Y)));
+      const wax=layer(2*X,2*Y,res,c=>kidworld(c,X,{sun:[-min(210,X*0.34),-Y*0.36,56],temple:[0,96,1.75],hills:24,grass:86,sea:196,waves:9,peaks:floor(X/62)*2+1,
+        clouds:[[190,-Y*0.52,1.1],[-150,-Y*0.66,0.8],[236,-Y*0.2,0.8]],palms:[[-236,190,1.1],[246,186,1]],
+        flowers:[[-150,188,'#ef5b8d'],[118,192,'#d63a2f'],[52,194,'#8a5bd0'],[-70,193,'#f28c28']]}),true);
+      under.set(id,layer(2*X,2*Y,res,c=>{paper(c,X,Y,34);c.drawImage(wax,-X,-Y,2*X,2*Y);}));
+    }
+    return under.get(id);
+  }
+
+  // ---- The sketchbook ----
+  // Two halves that hinge on the spine, each a cover board, a block of pages and one curved leaf. Only one half ever
+  // swings, so the still half is painted first and nothing can cut through anything else.
+  const LEAF=[398,438],THICK=26;
+  const hidebound=mats.plastic('#a63d33'),edges=mats.matte('#f1dfb4');
+  const halfBook=once(()=>({board:at(block(LEAF[0]+18,LEAF[1]+34,9,hidebound,{bevel:4}),0,-LEAF[1]/2-17,0),block:at(block(LEAF[0]-4,LEAF[1]-2,THICK,edges,{bevel:2}),0,1-LEAF[1]/2,0)}));
+  const pageArt=once(()=>layer(796,438,2.2,c=>kidworld(c,398,{temple:[186,62,0.92],hills:-26,grass:34,sea:152,waves:2,peaks:13,
+    clouds:[[-150,-168,0.8],[70,-174,0.7],[318,-92,0.7]],palms:[[-372,84,0.72],[366,84,0.78]],
+    flowers:[[-196,176,'#ef5b8d'],[36,182,'#d63a2f'],[-30,178,'#8a5bd0'],[224,120,'#f28c28']]}),true));
+  const SPOTS=[[-282,80,1.3],[-236,190,1.24],[292,190,-1.22],[120,196,1.2],[214,-122,1.06]];
+  // o: sun (how much of it is drawn), awake (the drawings stir), bot, mend (the gold down the gutter).
+  function spread(c,t,o){
+    paper(c,398,219);
+    c.drawImage(pageArt(),-398,-219,796,438);
+    if(o.sun)sunny(c,-288,-138,36,o.sun);
+    for(let i=0;i<5;i++){
+      const [x,y,s]=SPOTS[i],w=o.awake||0;
+      doodle(c,i,x+w*9*sin(t*2.1+i*2),y-w*7*abs(sin(t*3+i)),s,w*0.07*sin(t*3+i*1.7));
+    }
+    if(o.bot)c.drawImage(toybot(),-178,-66,160,250);
+  }
+  // The tear ran down the fold, so the gold binds the book again.
+  function gutter(c,u){
+    for(let i=0;i<13;i++){
+      const v=phase(u,i/13,(i+1)/13);if(!v)break;
+      const y=206-i*34,a=[-25-5*noise(i),y+7],b=[25+6*noise(i+4),y-13];
+      disc(c,...a,4,'#6b3b16');goldline(c,between(a,[lerp(a[0],b[0],v),lerp(a[1],b[1],v)],3),8.5);if(v===1)disc(c,...b,4,'#6b3b16');
+    }
+    const n=max(2,floor(u*40));goldline(c,many(n,i=>[4*sin(i*1.4),216-i*10.8]),5);
+  }
+  const leaves=once(()=>[0,1].map(()=>M.texture(LEAF[0]*2.2,LEAF[1]*2.2,()=>{})));
+  function printLeaves(t,o){
+    leaves().forEach((pic,i)=>{
+      const c=pic.getContext('2d');c.save();c.scale(2.2,2.2);c.translate(i?0:398,219);
+      spread(c,t,o);
+      box(c,i?0:-90,-219,90,438,fade(c,0,0,i?90:-90,0,'#6b3d1e88','#6b3d1e00'));
+      if(o.mend)gutter(c,o.mend);
+      c.restore();
+    });
+    return leaves();
+  }
+  const covers=once(()=>[
+    // The front: a footprint and nothing else, pressed hard.
+    layer(416,472,1.6,c=>{
+      box(c,-208,-236,416,472,fade(c,-208,-236,208,236,'#b9493c','#a03a31','#7d2a28'));
+      path(c,'M-186 -214 H186 V214 H-186Z',null,'#e8b25a',5);
+      const wax=layer(416,472,1.6,k=>{
+        for(const d of [-1,0,1]){
+          const toe=[[d*42-17,16],[d*92-9,-92+abs(d)*36],[d*108,-138+abs(d)*48],[d*92+11,-88+abs(d)*36],[d*42+17,16]];
+          scrib(k,toe,d*66,-58,110,'#ffcf4a',{gap:8,w:8,seed:d});wob(k,outline(toe,5),'#fff1cc',6,d+3);
+        }
+        const heel=many(20,i=>polar(0,58,i*tau/20,52));scrib(k,heel,0,58,60,'#ffcf4a',{gap:8,w:8});wob(k,[...heel,heel[0]],'#fff1cc',6,8);
+      },true);
+      c.drawImage(wax,-208,-236,416,472);
+    }),
+    // The back: the sixth, whom nobody finds unless they turn the book over.
+    layer(416,472,1.6,c=>{
+      box(c,-208,-236,416,472,fade(c,-208,-236,208,236,'#1d5963','#164d55','#0d343d'));
+      path(c,'M-186 -214 H186 V214 H-186Z',null,'#e8b25a',5);
+      const wax=layer(416,472,1.6,k=>{
+        const s=many(60,i=>{const v=i/59;return [-168+v*250+22*sin(v*13),130-v*150+48*sin(v*9.4)];});
+        for(let i=5;i<56;i+=5){const [a,b]=s[i];wob(k,[[a-9,b-14],[a-2,b-44],[a+10,b-15]],'#ffb633',6,i);}
+        wob(k,s,'#2fc98d',33,2);wob(k,s.map(([a,b])=>[a,b+7]),'#1c8f66',10,5);
+        const [hx,hy]=s[59],skull=[[hx-30,hy-14],[hx-6,hy-42],[hx+36,hy-32],[hx+78,hy-12],[hx+74,hy+14],[hx+26,hy+26],[hx-22,hy+20]];
+        scrib(k,skull,hx+20,hy,70,'#2fc98d',{gap:7,w:8});wob(k,outline(skull,4),'#0d5a40',6,3);
+        for(const d of [0,1])wob(k,[[hx-4+d*20,hy-36],[hx-20+d*22,hy-74],[hx-2+d*24,hy-98]],'#ffcf4a',8,d);
+        disc(k,hx+30,hy-14,8,'#fff6da');disc(k,hx+33,hy-13,4,ink);
+        wob(k,[[hx+76,hy+4],[hx+96,hy-14],[hx+104,hy+8]],'#ffcf4a',4,6);
+        for(let j=0;j<3;j++)wob(k,many(30,i=>[-160+i*11,172+j*17+6*sin(i*1.2+j)]),'#8fd6ea',6,j);
+      },true);
+      c.drawImage(wax,-208,-236,416,472);label(c,0,-154,'VI',54,ivory);
+    })]);
+  // at, R and s place it; left and right are how far each half has swung over the other (0 open, 1 shut).
+  function book(c,P,{at,R=turn(),s=1,left=0,right=0,pages:pics},lamp){
+    const [W,H]=LEAF,centre=vec.add(at,vec.app(R,[0,0,-THICK]),s);
+    const spin=d=>vec.mul(R,turn(0,d*PI*(d<0?left:right),0));
+    const spot=(d,u,y,w)=>vec.add(centre,vec.app(spin(d),[d*u,y,THICK-w]),s);
+    const half=d=>{
+      const shut=d<0?left:right,Q=spin(d),{board,block:leafs}=halfBook(),place=(u,w)=>({at:spot(d,u,0,w),R:Q,scale:s});
+      const out=vec.app(Q,[0,0,-1]),eye=vec.sub(P.pos,spot(d,W/2,0,THICK)),inside=vec.dot(out,eye)>0;
+      if(inside)draw(c,P,board,place(W/2+9,-5),lamp);
+      draw(c,P,leafs,place(W/2,THICK/2),lamp);
+      if(!inside){
+        draw(c,P,board,place(W/2+9,-5),lamp);
+        M.sheet(c,P,(u,v)=>spot(d,d<0?(W+14)*u:(W+14)*(1-u),(H+30)*(0.5-v),-10.4),covers()[d<0?0:1],{nu:5,nv:5,L:lamp});
+      }else M.sheet(c,P,(u,v)=>{
+        const w=d<0?1-u:u;
+        return spot(d,W*w,H*(0.5-v),THICK+0.6+(1-shut)*(15*sin(PI*w**0.55)-9*(1-w)**9));
+      },pics[d<0?0:1],{nu:12,nv:7,L:lamp});
+    };
+    const spine=[[-1,H/2+16],[1,H/2+16],[1,-H/2-16],[-1,-H/2-16]].map(([d,y])=>spot(d,0,y,-9));
+    const moving=left>0?-1:1;
+    space.face(c,P,spine,'#7d2a28','#4b1b1c',2);
+    half(-moving);half(moving);
+  }
+
+  // ---- The crayon itself, turned on a lathe. Its tip is at the origin and its butt points up. ----
+  function waxstick(rest,peel,broken){
+    const len=34+168*rest,sleeve=mats.matte('#f0a93a'),dark=mats.matte('#3a1c22'),wax=mats.plastic('#ffb21f',{rim:0.3}),r=16;
+    const nose=broken?[[0,3],[7,0],[13,5],[r,2]]:[[0,0],[4,1],[r,30]],from=broken?14:46;
+    const out=[lathe([...nose,[r,len-4],[r-3,len],[0,len]],14,wax,{hard:false})];
+    if(len-from>14){
+      const a=from,b=len-9;
+      out.push(M.over(lathe([[r+1.6,a],[r+1.6,b]],14,sleeve),2));
+      for(const y of [a+3,b-9])if(b-a>34)out.push(M.over(lathe([[r+2.2,y],[r+2.2,y+6]],14,dark),4));
+    }
+    if(peel>0)out.push(M.surface((u,v)=>{
+      // The wrapper lets go at the nib and coils away, still caught at one corner.
+      const a=u*tau*1.7*peel,rr=(r+3)*(1+u*1.5*peel);
+      return [rr*sin(a)+u*20*peel,from+8+v*(26-8*u)+u*34*peel*sin(u*3),-rr*cos(a)];
+    },22,3,mats.matte('#ffc65a',{two:true})));
+    return join(...out);
+  }
+  const sleeving=['#ef8a2c','#3a1c22'];
+  const torn=once(()=>join(...[[0,0.14,0],[0.14,0.27,1],[0.27,0.78,0],[0.78,0.9,1],[0.9,1,0]].map(([a,b,k])=>M.surface((u,v)=>{
+    // What is left of the sleeve: a loose curl with a ragged end, its two printed bands still on it.
+    const an=0.3+u*tau*0.98,r=13+u*17,w=lerp(a,b,v),end=u>0.93?5*sin(w*31):0;
+    return [(w-0.5)*58,r*(1-cos(an))-u*3+end*0.4,-r*sin(an)-u*10+end];
+  },20,2,mats.matte(sleeving[k],{two:true})))));
+
+  // ---- The page itself ----
+  // A tear with one shared edge. mid(y) is the line it follows and gap(y) how far each side has moved from it, both in
+  // stage units, so a page can open from the top while its foot still holds.
+  const tearLine=y=>38*sin(y*0.0076+0.6)+19*sin(y*0.021+2)+7*sin(y*0.067)+9*(noise(floor(y/13))-0.5);
+  // Anything cut to a ragged shape is painted whole on a spare plane first and cut once, which is far cheaper than
+  // cutting every stroke of it.
+  const spares=[];
+  function cutout(c,X,Y,shape,paint,i=0){
+    const q=spares[i]&&spares[i].X===X&&spares[i].Y===Y?spares[i]:spares[i]={...sheet(X,Y),X,Y};
+    q.c.clearRect(-X,-Y,2*X,2*Y);q.c.save();paint(q.c);q.c.restore();
+    c.save();c.clip(shape);c.drawImage(q.pic,-X,-Y,2*X,2*Y);c.restore();
+  }
+  function rip(c,pic,behind,X,Y,gap){
+    const n=64,H=2*Y/n,ys=many(n+1,i=>i*H-Y);
+    if(gap(-Y)<=0.5){c.drawImage(pic,-X,-Y,2*X,2*Y);return;}
+    c.drawImage(behind,-X,-Y,2*X,2*Y);
+    for(const d of sides){
+      const edge=ys.map(y=>[tearLine(y)+d*gap(y),y]);
+      const lip=ys.map((y,i)=>[edge[i][0]-d*min(1,gap(y)/24)*(17+13*sin(y*0.013+d)+11*noise(i*1.7+d)),y]);
+      // the torn sheet stands off the drawing and shades it
+      for(let k=3;k>0;k--)poly(c,[...lip.map(([x,y])=>[x-d*k*9,y+k*5]),[d*X*1.1,Y+20],[d*X*1.1,-Y]],'#5a2c1c22');
+      poly(c,[...lip,[d*X*1.02,Y],[d*X*1.02,-Y]],fade(c,0,-Y,0,Y,'#fffdf2','#f1dcb6','#fff6dd'));
+      cutout(c,X,Y,shapeOf([...edge,[d*X*1.02,Y+2],[d*X*1.02,-Y-2]]),q=>{
+        for(let i=0;i<n;i++){
+          const off=d*(gap(ys[i])+gap(ys[i+1]))/2;
+          q.drawImage(pic,0,i*pic.height/n,pic.width,pic.height/n,off-X,ys[i],2*X,H+1.4);
+        }
+      });
+      line(c,edge,'#ffffffb8',2.4);line(c,lip,'#b98a5a80',1.6);
+    }
+  }
+  // One scene leaves as a page being turned over the next. Nothing goes white.
+  function turnover(c,snap,X,Y,u){
+    if(u<=0||u>=1)return;
+    const span=2*X+520,x=X+60-span*u*u*(3-2*u),fold=min(430,120+X*0.6)*sin(PI*min(1,u*1.15+0.05))+40,lean=70*sin(PI*u);
+    const at=(w,y)=>[x+w+lean*(y/Y),y];
+    c.save();c.clip(shapeOf([[-X-9,-Y-9],at(0,-Y-9),at(0,Y+9),[-X-9,Y+9]]));c.drawImage(snap,-X,-Y,2*X,2*Y);c.restore();
+    for(let k=1;k<6;k++)poly(c,[at(0,-Y),at(k*17,-Y),at(k*17,Y),at(0,Y)],'#2a12181c');
+    const a=at(-fold,-Y),b=at(0,-Y);
+    poly(c,[a,b,at(0,Y),at(-fold*0.92,Y)],fade(c,x-fold,0,x,0,'#fff8e2','#f6e3ba','#c39a63'));
+    c.save();c.globalAlpha*=0.5;for(let y=-Y;y<Y;y+=34)line(c,[at(-fold*0.96,y),at(-6,y)],'#6b9ac955',1.6);c.restore();
+    line(c,[a,at(-fold*0.92,Y)],'#ffffff',3);
+  }
   // One skeleton, two skins. All the poses share the same hips, neck and
   // jaw pivots so the museum fossil never shifts as its flesh grows back.
   // Cross sections measured along the animal, from the pelvis to the nose.
@@ -161,9 +466,10 @@
     const form=M.loft(rows.map(([y,z,rx,rz,e=2])=>({y,z,rx,rz,e})));
     return at(form.mesh(count,rows.length*2,mat),0,0,0,-PI/2);
   }
-  const rex=[true,false].map(fossil=>once(()=>{
-    const hide=fossil?chalk:mats.matte('#ac392b'),ridge=fossil?chalk:mats.matte('#6f2430');
-    const belly=fossil?chalk:mats.matte('#f39a50'),gum=mats.matte('#661632');
+  const HIDES=[['#ac392b','#6f2430','#f39a50'],['#5f7f3c','#33502f','#d8c27a'],['#c08a35','#7a4a22','#f3d9a0'],['#6a5590','#3b2c5c','#d9b7c9'],['#8f5a3a','#4d2c24','#e0b483']];
+  const rex=[null,...HIDES].map(skin=>once(()=>{
+    const fossil=!skin,hide=fossil?chalk:mats.matte(skin[0]),ridge=fossil?chalk:mats.matte(skin[1]);
+    const belly=fossil?chalk:mats.matte(skin[2]),gum=mats.matte('#661632');
     const spine=tube([[0,141,81],[0,156,19],[0,154,-57],[0,184,-99],[0,187,-116]],9,8,chalk);
     const ribs=many(11,i=>{
       const w=29+15*sin(i*0.3),z=58-i*12;
@@ -201,8 +507,8 @@
       spike([i*14,7,-34+abs(i)*6],[i*17,2,-50+abs(i)*7],5,chalk)]));
     return {body,skull,jaw,foot,hide};
   }));
-  function tyrant(c,P,xyz,yaw,s,t,fossil,walk,look,roar){
-    const {body,skull,jaw,foot,hide}=rex[fossil?0:1](),R=turn(0,yaw,0),parts=[];
+  function tyrant(c,P,xyz,yaw,s,t,fossil,walk,look,roar,herd=0){
+    const {body,skull,jaw,foot,hide}=rex[fossil?0:1+herd](),R=turn(0,yaw,0),parts=[];
     function add(mesh,q,a=0,b=0){
       parts.push(...M.faces(c,P,mesh,{at:vec.add(xyz,vec.app(R,q),s),scale:s,R:vec.mul(R,turn(a,b,0))},fossil?moon:L));
     }
@@ -261,9 +567,9 @@
       for(let i=1;i<62;i++)poly(c,[pts[i-1],pts[i],[pts[i][0]-92,h+98*j]],'#ffd1ad1d');
     }
   }
-  function hall(c,X,Y,t,reverse,walk,roar){
+  function hall(c,X,Y,t,reverse,walk,roar,view){
     const orbit=rise(t,16,35),close=rise(t,37,46);
-    const P=cam([-226*sin(PI*orbit)+82*sin(t*0.34)+131*close,222+89*sin(t*0.29)*orbit+11*close,-967+335*close],
+    const P=view||cam([-226*sin(PI*orbit)+82*sin(t*0.34)+131*close,222+89*sin(t*0.29)*orbit+11*close,-967+335*close],
       [0,227+49*close,-226*close],812);
     sky(c,X,Y,t,P.horizon,reverse);
     space.face(c,P,[[-6000,0,-1800],[6000,0,-1800],[6000,0,7100],[-6000,0,7100]],'#393452');
@@ -289,8 +595,23 @@
     }
     draw(c,P,plinth(),{at:[0,-79*reverse,0]},moon);
     const yaw=-1.22+0.77*rise(t,32,43),q=[0,69*(1-reverse),-65*walk];
-    alpha(c,1-reverse,()=>tyrant(c,P,q,yaw,1.49,t,true,0,0.79*gate(t,14,19,25,30),0.31*gate(t,15,18,20,22)));
-    alpha(c,reverse,()=>tyrant(c,P,q,yaw,1.49,t,false,walk,0,roar));
+    // The gold crayon colours the bones in, tail to snout. One skeleton, so the line is all that moves.
+    const fill=phase(t,25,33.6),look=0.79*gate(t,14,19,22.5,25),gape=0.31*gate(t,15,18,20,22);
+    const bones=(k=c)=>tyrant(k,P,q,yaw,1.49,t,true,0,look,gape),flesh=(k=c)=>tyrant(k,P,q,yaw,1.49,t,false,walk,look,max(gape,roar));
+    if(fill<=0)bones();else if(fill>=1)flesh();
+    else{
+      const x0=lerp(-430,440,fill),rim=many(45,i=>{const y=-480+i*24;return [x0-y*0.16+23*sin(i*1.9+floor(t*3))*(i%2?1:-1),y];});
+      cutout(c,X,Y,shapeOf([[X+99,-480],...rim,[X+99,Y+20]]),bones);
+      cutout(c,X,Y,shapeOf([[-X-99,-480],...rim,[-X-99,Y+20]]),flesh);
+      const show=gate(fill,0,0.05,0.95,1),band=rim.slice(8,31);
+      alpha(c,show,()=>{
+        goldline(c,band,9);
+        const g=0.5+0.5*sin(t*5.2),n=lerp(2,band.length-3,g),a=band[floor(n)],e=band[floor(n)+1],f=n-floor(n),tip=[lerp(a[0],e[0],f),lerp(a[1],e[1],f)];
+        const F=cam([0,0,-1000],[0,0,0],1000);
+        draw(c,F,waxstick(0.95),{at:[tip[0],-tip[1],0],R:turn(0.4,0.3,-0.7+0.12*cos(t*5.2)),scale:0.95},booklight);
+        for(let i=0;i<22;i++){const u=frac(t*0.9+noise(i)),p=band[floor(noise(i+3)*22)];alpha(c,1-u,()=>disc(c,p[0]-30*u,p[1]+110*u*u,2+3*noise(i+7),i%2?gold:'#ffe08a'));}
+      });
+    }
     if(t<20){
       const p=P.proj([0,16,-254]);if(p)label(c,p[0],p[1],'TYRANNOSAURUS',15,ink);
     }
@@ -300,72 +621,6 @@
   function wax(c,pts,col,w){
     line(c,pts,col,w*0.61);
     for(let i=0;i<6;i++)line(c,pts.map(([x,y],j)=>[x+w*(noise(i+j)-0.5),y+w*(noise(i*26+j)-0.5)]),col+'92',max(1,w/6));
-  }
-  function crayon(c,x,y,a,col){
-    pose(c,x,y,1,a);
-    path(c,'M0 0 L-19 -52 V-218 H19 V-52Z',col,ink,3);
-    box(c,-19,-198,38,131,fade(c,-19,0,19,0,deep(col),col,light(col,0.6),col));
-    for(const v of [-198,-80])box(c,-19,v,38,10,ink);
-    line(c,[[0,-14],[9,-48]],ivory,4);c.restore();
-  }
-  function doodle(c,x,y,s,t){
-    pose(c,x,y,s);
-    const p=many(73,i=>[i*4-144,60*sin(i/13+t)+12*sin(i/4)]);
-    wax(c,p,'#168660',31);
-    for(let i=4;i<69;i+=6){
-      const [a,b]=p[i];
-      wax(c,[[a-8,b-13],[a,b-44],[a+10,b-13]],'#f39d26',6);
-    }
-    path(c,'M120 0 L94 -41 L137 -24 L158 -53 L162 -14 L193 -2 L185 21 L128 22Z','#2bb381',ink,4);
-    disc(c,155,-6,7,gold);disc(c,156,-7,4,ink);c.restore();
-  }
-  function pages(c,t,awake,closing,picture){
-    pose(c,0,0,1,-0.06);
-    if(closing>0){
-      c.save();c.beginPath();c.rect(-459,-353,459+447*max(0,cos(PI*closing)),728);c.clip();
-    }
-    box(c,-447,-284,885,587,'#441e2b');box(c,-437,-281,875,566,'#ac4a39');
-    for(const d of sides){
-      pose(c,0,0);c.scale(d,1);
-      path(c,'M0 -231 Q126 -291 413 -257 V260 Q150 233 0 266Z',fade(c,0,0,420,0,'#a77555',ivory,'#fffdf1','#f6c675'),ink,4);
-      for(let i=0;i<18;i++)line(c,[[31,-191+23*i],[392,-206+i*23]],'#85413c1c',1.7);
-      c.restore();
-    }
-    if(picture){
-      c.save();c.beginPath();c.rect(-398,-220,796,438);c.clip();
-      c.drawImage(picture,-398,-220,796,438);c.restore();
-    }else{
-      for(let i=0;i<5;i++){
-        const x=[-237,-286,-97,147,247][i],y=[9,175,176,139,-61][i];
-        pose(c,x+awake*18*sin(5*t+i),y,1.51);
-        beast(c,i,0,0,1,t,awake);
-        path(c,ZY_BEASTS[i].body,null,ink,1.7);c.restore();
-      }
-      for(let i=0;i<15;i++){
-        const a=i*2.4;
-        wax(c,[polar(138,-84,a,45),polar(138,-84,a,72)],'#ed9413',6);
-      }
-      disc(c,138,-84,41,gold);
-      wax(c,many(69,i=>[-367+i*11,198+12*sin(i*1.21)]),'#279468',8);
-    }
-    for(let j=0;j<11;j++)line(c,[[-14,-218+j*43],[13,-215+j*43]],'#754323',7);
-    if(closing){
-      c.restore();
-      // A projected hard cover, hinged exactly on the spine.
-      const w=cos(PI*closing);
-      if(abs(w)>0.002){
-        pose(c,0,0);c.transform(w,-0.24*sin(PI*closing),0,1,0,0);
-        box(c,0,-269,431,546,w<0?'#194257':ivory);
-        if(w<0){
-          c.translate(219,0);c.scale(-1,1);
-          box(c,-191,-245,382,494,'#e0b777');box(c,-185,-239,370,482,'#164d55');
-          doodle(c,0,0,0.93,0.77);
-          label(c,0,-159,'VI',58,ivory);
-        }
-        c.restore();
-      }
-    }
-    c.restore();
   }
   function casework(c,x,y,s){
     pose(c,x,y,s);
@@ -384,13 +639,32 @@
     poly(c,[[-185,231],[185,-151],[185,-113],[-185,272]],'#fffaff19');
     c.restore();
   }
+  const booklight=M.lamps({amb:0.62,sky:'#a9c2ff',ground:'#7a4a52',rim:'#ffdca0',sun:{dir:[-0.36,0.6,-0.8],col:'#fff0cf',power:1.3}});
+  // The book floats up beside the case, opens itself, and the gold crayon finishes its sun.
+  function opened(c,X,Y,t,quake){
+    const come=rise(t,4.6,7.6),go=rise(t,15.4,18.2),open=rise(t,7.4,10.2),sun=phase(t,10.6,13.8);
+    if(come<=0||go>=1)return;
+    const P=cam([0,0,-1000],[0,0,0],1000);
+    const x=lerp(X+560,-205+205*open,come)+(X+620)*go,y=-14+13*sin(t*1.1)-7*quake*abs(sin(t*3));
+    const s=min(1,X/520)*1.02,R=turn(0.05*sin(t*0.9),-0.32*(1-open)+0.09*sin(t*0.7)-0.5*go,0.05-0.02*quake*sin(t*3));
+    const at3=[x,y,0],pics=printLeaves(t,{sun:sun,awake:rise(t,12.6,14)});
+    book(c,P,{at:at3,R,s,left:1-open,pages:pics},booklight);
+    const u=gate(t,9.4,10.6,14.2,15.4);
+    if(u>0){
+      const a=sun*tau*2.4,r=sun<0.42?22+16*sin(sun*60)*0.5:56,spot=[-288+r*cos(a)*(sun<1?1:0.4),138+r*sin(a),-THICK-8];
+      const p=vec.add(at3,vec.app(R,spot),s),far=[X+160,-Y*0.6,-200];
+      draw(c,P,waxstick(0.95),{at:vec.mix(far,p,u),R:turn(0.5,0.3,-0.62+0.09*sin(t*9)*(sun>0&&sun<1?1:0)),scale:0.82},booklight);
+    }
+  }
   async function charge({rotor}){
     const {X,Y,k,place,vector,shoot}=theatre(),r=rotor.getBoundingClientRect();
     const key=vector(root.SentaiKeys.renderKey('zyuranger','after'),-120,-126,240,545);
+    covers();pageArt();doodles.forEach(d=>d());
     await shoot(48000,(b,c,t)=>{
-      const enter=rise(t,0,1.8),open=rise(t,4,9),read=gate(t,5,10,14,18);
-      const awake=rise(t,9,12),quake=gate(t,12,13,17,19);
-      const turnKey=rise(t,19,22),gone=rise(t,22,25);
+      fresh(c,X,Y);
+      const enter=rise(t,0,1.8),open=rise(t,4,9),read=gate(t,5,9,15.4,18);
+      const quake=gate(t,12,13,17,19);
+      const turnKey=rise(t,19,22),gone=rise(t,22.4,25);
       const x=lerp((r.left+r.width/2)/k-X,-286*open*(1-read*0.28),enter);
       const y=lerp((r.top+r.height*126/545)/k-Y,-113+277*open,enter);
       const z=lerp(r.width/240/k,1.12-0.48*open+0.31*gate(t,17,19,22,25),enter);
@@ -399,23 +673,20 @@
         hall(b,X,Y,t,back,gate(t,32,35,40,43),roar);
         const light=gate(t,1,2,6,10);
         veil(b,X,Y,0.44*light,'#061329');
-        alpha(b,1-gone,()=>{
-          casework(b,x,y,z);
-          pose(b,lerp(X+486,0,read),116+quake*9*sin(t*41),1);
-          pages(b,t,awake,0);crayon(b,271,126,1.16,gold);b.restore();
-        });
+        alpha(b,(1-gone)*(1-read),()=>casework(b,x,y,z));
+        opened(b,X,Y,t,quake);
       });
       place(key,x,y,z,PI/2*turnKey,(1-gone)*(1-read));
       alpha(c,enter*(1-gone)*(1-read),()=>glass(c,x,y,z));
       glow(c,x,y,350,gold,gate(t,19,21.5,22,25));
       burst(c,x,y,(t-22)/2.2,483,gold);
       // Reverse the hour marks as the stonework and bones line up.
-      alpha(c,gate(t,22,24,30,34),()=>{
+      alpha(c,gate(t,22,24,32,34.5),()=>{
         for(let i=0;i<60;i++){
-          const a=i*tau/60-t*1.3;
+          const a=i*tau/60-t*0.5;
           line(c,[polar(0,0,a,i%5?393:341),polar(0,0,a,413)],ivory,i%5?3:9);
         }
-        label(c,0,284,'− '+Math.round(170*rise(t,23,32))+' MYR',40,ivory);
+        label(c,0,284,'− '+Math.round(170*rise(t,23,33))+' MYR',40,ivory);
       });
       if(roar)for(let i=0;i<5;i++){
         const u=phase(t,42+i*0.67,44+i*0.67);
@@ -432,8 +703,10 @@
     mats.matte(['#4b9560','#815a54','#674050','#b45a45','#6d4953','#423952'][i]),17))));
   const wing=once(()=>plate([[0,0],[122,74],[271,99],[162,20],[83,-62],[0,-46]],7,mats.paint('#da3066')));
   function soar(c,P,x,y,z,t){
-    const a=0.68*sin(t*4);
-    const pieces=[ell(0,0,0,33,23,85,mats.paint('#bb214c')),spike([0,0,66],[0,0,184],19,bronze)];
+    const a=0.68*sin(t*4),hide=mats.paint('#bb214c');
+    const pieces=[ell(0,0,0,33,23,85,hide),tube([[0,4,60],[0,20,96],[0,24,122]],u=>17-4*u,8,hide),ell(0,26,132,15,16,30,hide),
+      spike([0,24,150],[0,12,246],12,bronze),spike([0,34,128],[0,78,58],11,mats.paint('#ffb633')),
+      ...sides.map(d=>ell(d*13,31,142,4,5,6,pupil)),...sides.map(d=>tube([[d*14,-10,-60],[d*18,-20,-112],[d*20,-15,-150]],u=>6-3*u,6,hide))];
     for(const d of sides){
       pieces.push(at(wing(),0,0,0,PI/2,d===1?0:PI,d*a));
       pieces.push(tube([[0,0,-11],[d*108,a*111,54],[d*221,a*229,86]],5,6,chalk));
@@ -441,7 +714,7 @@
     draw(c,P,join(...pieces),{at:[x,y,z],turn:[0,0,0.28*sin(t)]},L);
   }
   function valley(c,X,Y,t){
-    const lift=rise(t,4,12),pan=gate(t,0,3,4,7),fly=rise(t,18,28);
+    const lift=rise(t,3,10),pan=gate(t,0,3,4,7),fly=rise(t,18,28);
     const z=-1340+1640*rise(t,1.9,10)+3260*rise(t,11,29);
     const P=cam([-266*pan+291*sin(t*0.41)*fly,126+1011*lift-768*fly,z],
       [57*pan,84+181*fly,z+923],651);
@@ -457,17 +730,34 @@
       const hill=lathe([[468,0],[340,448],[183,766],[0,898]],7,i%2?sand:mats.matte('#266455'));
       draw(c,P,hill,{at:[x,-688,v],scale:1.13+noise(i)*0.66},L);
     }
-    draw(c,P,temple(),{at:[0,-154,4912],scale:1.54},L);
-    for(let j=23;j>=-5;j--){
+    // The plain the temple stands on, wide enough to run right round it.
+    space.face(c,P,[[-3300,-4,3930],[3300,-4,3930],[3300,-4,8200],[-3300,-4,8200]],q=>space.vfade(c,q,'#5f9c58','#6fae5c','#8cc06a'));
+    space.face(c,P,[[-3300,-4,3930],[3300,-4,3930],[3300,-688,3930],[-3300,-688,3930]],q=>space.vfade(c,q,'#4a2f45','#7c4540','#a5623d'));
+    for(const d of sides)for(let i=5;i>=0;i--)draw(c,P,frond(),{at:[d*(1720+noise(i+3)*900),0,4300+i*420],scale:1.5+noise(i)},L);
+    const herd=many(5,i=>{
+      // Each keeps its own line down the road, then the five part round the steps and thunder on.
+      const v=96*min(t,10)+243*max(t-10,0)+i*168-1015,d=i%2?1:-1,part=rise(v,3900,4800);
+      const x=d*lerp(107+24*sin(t+i),1270+i*60,part),ahead=d*(rise(v+60,3900,4800)-part)*1160;
+      return {i,v,x,yaw:Math.atan2(-ahead,-60)};
+    });
+    const runner=h=>{
+      const p=P.view([h.x,90,h.v]);if(p[2]<150)return;
+      tyrant(c,P,[h.x,0,h.v],h.yaw,0.94+0.4*noise(h.i),t+h.i,false,1,0.2*sin(t+h.i),0.12,h.i);
+      const dust=P.proj([h.x,4,h.v-60]);
+      if(dust)for(let j=0;j<11;j++){const u=frac(t*1.4+noise(j+h.i*20)),k=P.f/dust[2];alpha(c,0.42*(1-u),()=>disc(c,dust[0]+(noise(j+3)-0.5)*170*k,dust[1]-70*u*k,(12+44*u)*k,'#e2b98a'));}
+    };
+    for(const h of herd.filter(h=>h.v>5480).sort((a,b)=>b.v-a.v))runner(h);
+    draw(c,P,temple(),{at:[0,-154,5480],scale:1.54},L);
+    for(let j=16;j>=-5;j--){
       const h=j*245;
       if(h<z-973)continue;
-      const gap=j>=3&&j<=7;
+      const gap=j>=3&&j<=7,road=j>=10;
       for(const d of sides){
-        const x=d*(gap?967:534+106*sin(j));
+        const x=d*(gap||road?967:534+106*sin(j));
         const y=83+130*sin(j*0.52+d);
         draw(c,P,cliff(),{at:[x,y,h],scale:1.45},L);
         if(j%2===0)draw(c,P,frond(),{at:[x,y,h]},L);
-        if(j>=10&&j<16){
+        if(j>=10&&j<17){
           const a=x-d*213;
           space.face(c,P,[[a,y,h-124],[a,y,h+124],[a-201*d,-688,h+124],[a-201*d,-688,h-124]],'#41d5e4');
           for(let i=0;i<14;i++){
@@ -475,6 +765,12 @@
             space.seg(c,P,q(v),q(min(1,v+0.13)),i%2?ivory:blue,4);
           }
         }
+      }
+      if(road){
+        // A stone causeway carries the road over the falls to the temple steps.
+        if(j%2===0)draw(c,P,brick(0,-380,0,330,640,96,mats.matte('#8a5a40')),{at:[0,0,h]},L);
+        draw(c,P,brick(0,-32,0,610,62,247,j%2?sand:mats.matte('#c99555')),{at:[0,0,h]},L);
+        for(const d of sides)draw(c,P,brick(d*282,16,0,42,36,120,chalk,3),{at:[0,0,h]},L);
       }
       if(!gap&&j<10){
         space.face(c,P,[[-469,0,h-123],[469,0,h-123],[469,0,h+123],[-469,0,h+123]],j%2?'#a8754b':'#b98251');
@@ -488,209 +784,164 @@
       if(u<1)draw(c,P,brick(0,0,0,520,27,49,sand),{at:[0,-896*u*u,h],turn:[u*7,u*3,u]},L);
       if(i<24*fix){
         const points=many(21,k=>P.proj([k*25-250,3+5*sin(k+i),h+9*sin(k*1.8)])).filter(Boolean);
-        if(points.length>1)wax(c,points,i%2?gold:'#fc8833',min(119,38400/points[0][2]));
+        if(points.length>1){const w=min(130,41000/points[0][2]);wax(c,points,i%2?gold:'#fc8833',w);line(c,points.map(([x,y])=>[x,y-w*0.16]),'#ffe39a99',w*0.12);}
       }
     }
     if(fix>0&&fix<1){
       const p=P.proj([213*sin(t*19),0,1810-1224*fix]);
-      if(p)stick(c,p[0],p[1],0.69,1-fix*0.13,0);
+      if(p)draw(c,P,waxstick(1-fix*0.05),{at:[213*sin(t*19),6,1810-1224*fix],R:turn(-0.5,0,-0.5+0.2*sin(t*19)),scale:2.1},L);
     }
-    if(t<19)alpha(c,1-rise(t,15.2,18.2),()=>{
-      for(let i=4;i>=0;i--){
-        const x=(i%2?1:-1)*(107+24*sin(t+i));
-        const v=96*min(t,10)+243*max(t-10,0)+i*168-1015;
-        tyrant(c,P,[x,0,v],PI,0.94+0.4*noise(i),t+i,false,1,0.2*sin(t+i),0.12);
-      }
-    });
+    for(const h of herd.filter(h=>h.v<=5480).sort((a,b)=>b.v-a.v))runner(h);
     if(t>13){
       const u=rise(t,13,18),v=rise(t,23,28);
       soar(c,P,(1-u)*-1654+127*sin(t)+v*1763,166+534*lift-391*fly+81*sin(t),z+670+v*1200,t);
     }
-    if(t>20)alpha(c,gate(t,20,21,24,26),()=>{
-      for(const d of sides)for(let j=0;j<11;j++){
-        const x=d*(X*0.66+j*17);
-        wax(c,many(24,k=>[x+19*sin(k/7+t),-106+44*k]),j%3?blue:ivory,4);
-      }
-    });
   }
+  // The kingdom as a pop-up page. The guardians are cut from the same book and stand on the same ground that will split.
+  const YARD=[[2,-630,34,2.5,1],[1,-318,60,2.7,0],[3,520,42,2.35,3],[0,20,-40,3,2]];
   function kingdom(c,X,Y,t,eclipse){
-    const h=132+39*sin(t*0.41);
-    sky(c,X,Y,t,h,1,eclipse);
-    const P=cam([532*cos(t*0.54),468,-1842],[0,268,0],741);
-    draw(c,P,temple(),{at:[0,0,0]},L);
+    sky(c,X,Y,t,120,1,eclipse);
+    const P=cam([210*sin(t*0.3),468,-1842],[0,300,0],741);
+    box(c,-X,150,2*X,Y,fade(c,0,150,0,Y*0.7,'#2f7a63','#1b4a4c','#111734'));
+    draw(c,P,temple(),{at:[0,-20,0]},L);
     for(const s of sides){
       draw(c,P,column(),{at:[s*730,0,40],scale:0.74},L);
-      for(let i=0;i<5;i++)fern(c,s*(312+92*i),Y+42,2.44,-s*0.61,t,'#166548');
+      for(let i=0;i<7;i++)fern(c,s*(150+112*i),238+30*noise(i),1.5+0.6*noise(i+4),-s*0.24+0.5*(noise(i+9)-0.5),t,i%2?'#1c6e50':'#2a8a5f');
     }
-    box(c,-X,243,2*X,Y,fade(c,0,243,0,Y,'#276d63','#111734'));
-    const u=rise(t,26,34);
-    beast(c,1,-370+49*sin(t),193+540*(1-u),4.4,t,0.64);
-    beast(c,2,321,278+480*(1-u),-3.6,t,0.84);
-    beast(c,3,-633+879*rise(t,28,35),354-247*sin(PI*rise(t,28,35)),2.3,t,1);
-    beast(c,4,298*cos(t*1.2),-217+75*sin(t),2.51,t,1);
-    beast(c,0,-91,378+581*(1-u),4.91,t,0.86,0.07*sin(t*3));
-    for(const s of sides)for(let j=0;j<4;j++)fern(c,s*(197+j*131),Y+15,1.67,-s*0.82,t,'#134234');
   }
-  // The witch exists outside the paper. Her fingers grip the edges, so
-  // she stays solid even after the kingdom itself has been rubbed away.
-  function witch(c,X,Y,t,u,gap){
-    alpha(c,u,()=>{
-      const y=-Y+247-321*(1-u);
-      pose(c,0,y,1.17);
-      const velvet=fade(c,0,-246,0,327,'#070520','#2b1144','#641749');
-      path(c,'M-324 216 Q-151 40 -155 -107 L-73 -75 L0 -306 L71 -85 L155 -127 Q143 31 338 221 L116 155 L26 240 L-98 166Z',velvet,rose,4);
-      path(c,'M-148 -8 Q0 -96 156 -8 L23 139 L-13 145Z','#120924');
-      for(const d of sides){
-        pose(c,0,0);c.scale(d,1);
-        path(c,'M19 29 L104 -9 Q78 62 19 29',rose);
-        glow(c,64,19,87,rose);disc(c,63,18,6,ivory);c.restore();
-      }
-      path(c,'M-49 71 Q-5 94 58 68 Q0 136 -49 71',ivory);
-      c.restore();
-      for(const d of sides){
-        pose(c,d*gap,y+329+46*sin(t*3+d),1,d*0.47);c.scale(d,1);
-        path(c,'M-91 -82 L-184 -441 H-26 L97 -16 L58 64 L-54 49Z',velvet,'#b5348e',5);
-        for(let j=0;j<4;j++){
-          pose(c,j*39-65,-23,1,0.28*(j-2)+0.18*sin(t*3+j));
-          path(c,'M-19 0 L-24 76 L29 144 L53 174 L5 78 L17 0',ink,rose,4);
-          path(c,'M29 144 L53 174 L21 105Z',ivory);c.restore();
-        }
-        c.restore();
-      }
+  function tearing(b,c,X,Y,t,page,guard){
+    const eclipse=rise(t,30,36),torn=phase(t,37.2,42.6),gap=112*rise(t,38,43.4),tall=Y>X;
+    kingdom(page.c,X,Y,t,eclipse);
+    const P=cam([60*sin(t*0.3),262,-1010],[0,240+(tall?70:0),0],850),ground=P.proj([0,0,-60])[1];
+    const pageGap=y=>{const v=(y+Y)/(2*Y),q=min(1,max(0,torn*1.8-v)),e=q*q*(3-2*q);return e*(gap*(tall?1.62-0.4*v:2.35-0.62*v)+26*rise(t,37.2,38.4));};
+    rip(b,page.pic,original(X,Y),X,Y,pageGap);
+    if(gap>1){
+      poly(b,[[-X,ground-30],[X,ground-30],[X,Y],[-X,Y]],fade(b,0,ground-30,0,min(Y,ground+430),'#3d1c2c00','#4a1f2ccc','#1c0c1cf2'));
+      // What the tear uncovers: every guardian, still only wax.
+      b.save();const e=many(23,j=>-Y+j*2*Y/22);
+      b.clip(shapeOf([...e.map(v=>[tearLine(v)-pageGap(v),v]),...e.reverse().map(v=>[tearLine(v)+pageGap(v),v])]));
+      [[-0.52,-60],[0.5,-176],[-0.5,96],[0.5,84],[0.12,-Y*0.47]].forEach(([q,y],i)=>doodle(b,i,tearLine(y)+q*pageGap(y)*1.24,y+40,(i%2?-1:1)*(i===4?0.9:0.8)));
+      b.restore();
+    }
+    ledges(b,P,gap,0,L,Y);spillage(b,P,gap,0,t,min(1,gap/40),min(1,gap/50));
+    const shy=rise(t,37,40),slide=gap*1.1+70*shy;
+    const stand=([i,x,z,s,n])=>{
+      // Up on its hinge like a pop-up, with one small overshoot.
+      const u=phase(t,28.5+n*0.9,30+n*0.9);if(!u)return;
+      const up=1-(1-u)**3*cos(u*5),k=tall?0.62:1,x1=x*k+Math.sign(x||-1)*slide,p=P.proj([x1,0,z]);if(!p)return;
+      pose(b,p[0],p[1]);b.scale(1,max(0.02,up));b.translate(-p[0],-p[1]);
+      oval(b,p[0],p[1]+3,s*52*k*P.f/p[2],9,'#1c2f2a66');
+      card(b,P,i,[x1,0,z],(x>0?-1:1)*s*(tall?0.74:1)*(i===0&&x>=0?-1:1),t,0.16+0.3*shy,-0.05*shy*Math.sign(x||-1));b.restore();
+    };
+    for(const y of [...YARD].sort((a,z)=>z[2]-a[2]))stand(y);
+    const fly=rise(t,28.4,30.4);
+    card(b,P,4,back(P,[tall?-90+150*sin(t*0.8):-X*0.42+190*sin(t*0.6),lerp(-Y-120,-Y*(tall?0.42:0.56)+22*sin(t*1.7),fly)],1000),2.1,t,1);
+    // Down she comes, takes the page by its edges, and pulls.
+    const come=rise(t,32,35.4),leave=rise(t,42.4,45),wy=-Y*0.24,strain=gate(t,36,37.4,42,43);
+    if(come>0)alpha(c,min(1,come*1.8),()=>{
+      witchFace(c,0,-Y+(tall?300:150)-480*(1-come)-40*leave,tall?1.15:0.9,t,sin(t*0.7));
+      for(const d of sides)witchHand(c,tearLine(wy)+d*(pageGap(wy)+12),wy-460*(1-rise(t,33.6,36.4)),d,tall?1.05:0.95,t,strain);
     });
-  }
-  // Sample a live landscape in narrow strips. The rip is shared on both
-  // edges. Strip displacement and a turned-over paper lip expose the sketch.
-  function rip(c,pic,X,Y,t,amount){
-    box(c,-X,-Y,2*X,2*Y,'#f8e5b9');
-    for(let i=0;i<39;i++)line(c,[[-X,i*63-Y],[X,i*63-Y-13]],'#c4957580',2);
-    for(let i=0;i<5;i++){
-      pose(c,(i%3-1)*298,134+217*floor(i/3),2.21);
-      path(c,ZY_BEASTS[i].body,null,'#683e56',1.8);c.restore();
-    }
-    const gap=amount*(X+173),n=122,H=2*Y/n;
-    for(const d of sides){
-      const edge=[];
-      for(let i=0;i<n;i++){
-        const v=i/n,y=H*i-Y,w=43*sin(13*v)+35*noise(i);
-        const curl=gap*(0.95+0.14*cos(7*v+t*0.56));
-        const sx=d<0?0:X+w,sw=X-w*d;
-        c.drawImage(pic,sx*pic.width/(2*X),i*pic.height/n,sw*pic.width/(2*X),pic.height/n,
-          sx-X+d*curl,y,sw,H+1.5);
-        edge.push([w+d*curl,y]);
-      }
-      poly(c,[...edge,...edge.map(([x,y],j)=>[x+d*amount*(44+79*sin(PI*j/n)),y]).reverse()],
-        fade(c,0,-Y,0,Y,ivory,'#c99872','#fffbe7'),bone,3);
+    for(let j=0;j<40;j++){
+      const u=frac(t*0.3+noise(j)),x=tearLine(0)+(noise(j+73)-0.5)*(300+3*gap);
+      const q=gate(t,37.4,38.6,43,45)*sin(PI*u);if(q<=0)continue;
+      pose(c,x,(u*2-1)*Y,q*(0.5+0.6*noise(j+2)),j+t*2);poly(c,[[0,0],[28,-31],[51,-18],[6,27]],j%3?'#fff3d4':'#e9c48c');c.restore();
     }
   }
 
-  // The same fault is mapped onto rock, the restored valley and the last page.
-  function seam(c,points,w,t){
-    line(c,points,'#552317',w+5);
-    line(c,points,'#e78c1f',w+2);
-    line(c,points,'#fff3a1',w*0.53);
-    const p=points[floor(frac(t*0.31)*points.length)];
-    glow(c,...p,w*4,gold,0.74);
-  }
-  function scar(c,t,u){
-    if(!u)return;
-    const pts=[[4,-322],[-13,-246],[11,-177],[-6,-124],[26,-61],[-9,6],[13,51],[-18,97],[3,153],[-9,235],[16,333]];
-    seam(c,pts.slice(0,2+floor(u*9)),11,t);
-    for(let i=2;i<10;i++){
-      const v=rise(u,(i-2)/11,i/11);
-      if(!v)continue;
-      const [x,y]=pts[i],d=i%2?1:-1;
-      const branch=many(11,k=>[x+d*k*42*v,y+v*(66*sin(k*0.5+i)+59*(noise(i*48+k)-0.5))]);
-      branch[0]=pts[i];
-      seam(c,branch,6,t+i);
-      for(let j=2;j<9;j+=3){
-        const [a,b]=branch[j];
-        seam(c,[[a,b],[a+27*d*v,b-43*v],[a+58*d*v,b-47*v],[a+87*d*v,b-84*v]],3,t+j);
+  // A plane that is only wiped can keep showing its last picture in some browsers. One faint speck makes it new.
+  function fresh(c,X,Y){box(c,-X,-Y,1,1,'#00000003');}
+  function trail({pieces,duration}){
+    const sc=theatre(),{X,Y,shoot}=sc,guard=guards(sc),page=sheet(X,Y),left=sheet(X,Y);
+    for(const p of pieces)p.style.visibility='hidden';
+    original(X,Y);
+    let held=0;
+    // Scenes change the way a book does: the last picture is turned over the next.
+    const keep=(id,paint)=>{if(held!==id){held=id;left.c.clearRect(-X,-Y,2*X,2*Y);paint(left.c);}return left.pic;};
+    const none=()=>{};
+    return shoot(duration,(b,c,t)=>{
+      fresh(c,X,Y);
+      if(t<27.4)valley(b,X,Y,t);
+      else if(t<45){
+        tearing(b,c,X,Y,t,page,guard);
+        if(t<29.2)turnover(c,keep(1,k=>valley(k,X,Y,27.4)),X,Y,phase(t,27.4,29.2));
+      }else{
+        summon(b,X,Y,t);
+        if(t<47)turnover(c,keep(2,k=>tearing(k,k,X,Y,45,page,none)),X,Y,phase(t,45,47));
       }
+      // The stone tablets lose their outer shells as the page tears.
+      const tear=rise(t,37,44);
+      for(const d of sides){
+        const scale=1.29+tear*0.48;
+        const x=d*(161+177*tear),y=272+51*sin(t*0.89+d);
+        guard(d,x,y,scale,d*(0.15+sin(t)*0.16),rise(t,31,34));
+        if(t>31&&t<42)alpha(c,gate(t,31,34,37,42),()=>{
+          pose(c,x,y,scale,d*(0.15+sin(t)*0.16));
+          path(c,'M-18 -45 H18 V44 H-18 L-23 -7Z','#ac7448',gold,3);
+          path(c,'M-13 21 L0 -31 L13 21 L0 11 Z',null,gold,4);c.restore();
+        });
+        crumbs(c,x,y,t,(t-39.5)/1.6,40,170);
+      }
+      veil(c,X,Y,1-rise(t,0,1.6));
+    },()=>{for(const p of pieces)p.style.visibility='';}).stop;
+  }
+  // ---- The land, split along the same line as the page ----
+  // Six beds of rock a side with a grass cap. The two broken faces are one shape, so they close without a seam.
+  const BEDS=[[92,'#4f9a5c'],[104,'#a5623d'],[128,'#7c3f42'],[146,'#5c3550'],[178,'#8a4b3a'],[260,'#3d2744']];
+  const shelf=[-1,1].map(d=>once(()=>{
+    let y=0;
+    return BEDS.map(([h,col],j)=>{
+      const out=[],top=y;
+      const bite=30*sin(j*2.1+0.5),mat=mats.matte(col);
+      for(let i=0;i<7;i++){
+        const a=i?90+i*150+24*noise(i+j*9):0,b=i===6?2100:90+(i+1)*150+24*noise(i+1+j*9);
+        const z0=-150-34*noise(i*3+j*7+d)-(j?0:26),x0=i?a:d>0?bite:-bite,w=b-x0;
+        out.push(at(block(w,h+3,430,mat,{bevel:j?6:7}),d*(x0+w/2),y-h,z0+215));
+      }
+      y-=h;
+      if(!j)for(let i=0;i<26;i++){
+      const x=d*(38+i*41),z=-168-22*noise(i*3+d)+(i%4?0:120+90*noise(i));
+      for(const k of [-1,0,1])out.push(spike([x+k*7,-6,z],[x+k*22,24+17*noise(i+k),z-5],5.4,mats.matte(i%2?'#69b35c':'#3e8750')));
+      }
+      return {top,rock:join(...out)};
+    });
+  }));
+  function ledges(c,P,gap,y,lamp,Y){
+    // Deepest bed first, and none that lies below the picture.
+    for(const d of sides)for(const {top,rock} of [...shelf[d<0?0:1]()].reverse()){
+      const p=P.proj([0,y+top,-190]);
+      if(p&&p[1]<Y+12)draw(c,P,rock,{at:[d*gap,y,0]},lamp);
     }
   }
-  // A torn edge recedes to the horizon. Shale, exposed sheets and the
-  // forest canopy separate at different speeds around this moving edge.
-  function rift(c,X,Y,t,gap,lip,stress){
-    const span=X+520;
-    box(c,-X,lip,2*X,Y-lip,fade(c,0,lip,0,Y,'#572439','#270e29','#0b0929'));
-    glow(c,0,lip+189,248+gap,lava,stress);
-    for(const d of sides){
-      pose(c,0,lip);c.scale(d,1);
-      const cut=many(20,i=>[gap*(0.66+0.34*i/19)+d*(noise(i)*39-19),-186+10*i]);
-      const edge=gap+d*12;
-      poly(c,[[span,-330],...cut,[edge,14],[span,7]],fade(c,0,-250,0,14,'#124c50','#41703f','#a0a854'));
-      for(let j=0;j<5;j++){
-        const z=-199+j*42,x=gap*(0.68+0.08*j);
-        line(c,[[x,z],[x+96,z-14],[x+233,z-8],[span,z-72]],'#14494578',6);
-      }
-      // Paper fibres under the soil curl out as the blocks shear.
-      for(let i=0;i<19;i++){
-        const x=edge+24*sin(i*2.6),y=8+i*56;
-        poly(c,[[x,y-9],[span,y-88],[span,y+69],[x+33,y+65],[x-22,y+31]],
-          ['#aa6741','#823e42','#4b2e41','#67364a'][i%4],'#311d31',4);
-        for(let k=0;k<3;k++)line(c,[[x+4,y+6+k*10],[x+79,y+7+k*9],[span,y-57+k*11]],'#efb3777a',3);
-        if(i%4===1)path(c,'M'+x+' '+y+'q-62 9 -70 92q27 -41 126 -54Z',bone,'#9c593e',3);
-      }
-      const x0=edge+179;
-      // A river shears off the ledge, the foot of the fall disappearing in the chasm.
-      poly(c,[[x0-62,-234],[x0+27,-154],[x0-80,-90],[x0+38,-54],[edge,3],[edge,-35],
-        [x0-76,-53],[x0-133,-84],[x0-35,-151],[x0-143,-231]],'#3fbcc7');
-      if(gap>0)alpha(c,min(1,gap/70),()=>{
-        for(let k=0;k<19;k++){
-          const q=frac(t*1.37+noise(k)),a=edge+k*2-30;
-          line(c,many(8,i=>[a-56*(q+0.04*i)+7*sin(i+k+t*4),-14+(q+0.04*i)*493]),k%3?blue:ivory,4);
-        }
-      });
-      for(let i=0;i<6;i++){
-        const x=edge+38+i*139,y=-118-59*noise(i);
-        fern(c,x,y,0.58+0.48*noise(i),0.72,t,'#2c754b');
-      }
-      const rock=fade(c,0,0,33,101,'#9f5937','#552334','#21122d');
-      if(stress)for(let j=0;j<23;j++){
-        const u=frac(t*0.49+noise(j+6)),s=(0.25+noise(j+9))*stress;
-        pose(c,edge-105*u+42*sin(j),-25+u*u*(Y+175),s,j+t*2.3);
-        poly(c,[[-23,0],[-6,-23],[31,-16],[39,12],[2,26]],rock,ink,3);
-        poly(c,[[-23,0],[-6,-23],[31,-16],[0,4]],'#e89b60');
-        c.restore();
-      }
-      c.restore();
+  // Water off the broken edge, and what the break shakes loose.
+  function spillage(c,P,gap,y,t,flow,stones){
+    if(flow>0)for(const d of sides)for(let i=0;i<26;i++){
+      const u=frac(t*0.8+noise(i+d*30)),z=-60+150*noise(i+7),x=d*(gap-6-54*min(1,u*3)+10*noise(i));
+      const q=v=>[x-d*20*v,y+4-560*v*v,z];
+      alpha(c,flow*(1-u*0.6),()=>space.seg(c,P,q(u),q(min(1,u+0.13)),i%3?'#63d6ea':ivory,5));
+    }
+    if(stones>0)for(let j=0;j<34;j++){
+      const v=frac(t*0.42+noise(j+6)),d=j%2?1:-1,s=(7+17*noise(j+9))*stones;
+      const p=P.proj([d*(gap-8-46*v*noise(j)),y-20-60*noise(j+2)-620*v*v,-150+40*noise(j)]);
+      if(!p)continue;
+      pose(c,p[0],p[1],s*P.f/p[2]/24,j+t*2.1*d);
+      poly(c,[[-23,0],[-6,-23],[31,-16],[39,12],[2,26]],'#6d3a33','#2c1520',2.5);poly(c,[[-23,0],[-6,-23],[31,-16],[4,2]],'#c57a4d');c.restore();
     }
   }
-  function fracture(c,X,Y,t,u){
-    const gap=326*u,lip=225+u*112;
-    rift(c,X,Y,t,gap,lip,u);
-    for(const d of sides){
-      // The broken colonnade topples into the same opening as the trees.
-      const slip=rise(t,38.1,42.5);
-      for(let j=0;j<4;j++){
-        const fall=rise(t,37.4+j*0.51,42+j*0.48);
-        pose(c,d*(gap+26+j*48-216*fall),lip-128+fall*fall*971,0.88,d*fall*(1.9+j*0.52));
-        box(c,-16,-169,32,169,fade(c,-16,0,16,0,'#8e4d34',bone,'#914724'));
-        for(let k=0;k<5;k++)box(c,-17,-37*k,34,4,'#81412c');
-        box(c,-27,-176,54,22,gold);c.restore();
-      }
-      for(let j=0;j<3;j++)fern(c,d*(gap+84-j*52-104*slip),lip+26+slip*slip*531,1.22,d*slip*3.5,t,'#136b56');
-    }
+  // Turn a point of the stage back into the world, a given distance in.
+  function back(P,[sx,sy],d){
+    const v=[sx*d/P.f,-sy*d/P.f],cp=cos(P.pitch),sp=sin(P.pitch),cy=cos(P.yaw),sy1=sin(P.yaw);
+    const dy=v[1]*cp+d*sp,z=d*cp-v[1]*sp;
+    return [P.pos[0]+v[0]*cy+z*sy1,P.pos[1]+dy,P.pos[2]+z*cy-v[0]*sy1];
   }
-  // Wax is consumed at the nib. The paper sleeve uncoils before the core breaks.
-  function stick(c,x,y,a,remaining,peel,broken=false){
-    pose(c,x,y,1,a);
-    const length=27+184*remaining,cut=broken?0:25;
-    const col=fade(c,-17,0,17,0,'#ba5515','#ffab1b','#fff5a2','#e08310');
-    poly(c,[[0,0],[-17,-cut],[-17,-length],[17,-length],[17,-cut]],col,'#782c1c',2);
-    const n=length-12;
-    if(n>34){
-      box(c,-18,-n,36,n-29,fade(c,-18,0,18,0,'#a85016','#ffdb52','#fff4ac','#ce701c'));
-      for(const v of [-n,-35])box(c,-19,v,38,6,ink);
-    }
-    if(peel){
-      const curl=many(31,i=>[14+peel*(4*i+19*sin(i*0.33)),-0.74*length+peel*(i*2.6+21*cos(i*0.42))]);
-      line(c,curl,'#672c1c',17);line(c,curl,'#ffc44d',13);line(c,curl,ivory,3);
-    }
-    c.restore();
+  // A guardian cut out of the page: thick white card, a shadow, and the painted figure on it.
+  function card(c,P,i,p3,s,t,run=0,angle=0,dim=1){
+    const p=P.proj(p3);if(!p)return null;
+    const k=P.f/p[2];
+    alpha(c,dim,()=>beast(c,i,p[0],p[1],s*k,t,run,angle,true));
+    const B=ZY_BEASTS[i],z=abs(s)*k,h=[B.head[0]*Math.sign(s)*z,B.head[1]*z];
+    return [p[0]+h[0]*cos(angle)-h[1]*sin(angle),p[1]+h[0]*sin(angle)+h[1]*cos(angle)];
   }
-
   function flute(c,x,y,s,a){
     pose(c,x,y,s,a);
     box(c,-169,-17,322,35,fade(c,0,-18,0,18,'#0b372e',jade,'#0b9954','#082d24'));
@@ -726,24 +977,29 @@
   const collar=once(()=>join(ell(0,0,0,110,76,103,forest),ell(0,8,-71,81,54,55,bronze),
     ...sides.map(d=>at(plate([[-45,0],[0,49],[46,0],[0,-69]],12,emerald,{bevel:4}),d*71,6,-87,0,-d*0.38)),
     spike([0,7,69],[0,84,198],39,bronze)));
-  function serpent(c,P,t,height,roar,grip=0){
-    const spin=0.33*sin(t*1.18),x=94*sin(t*0.74);
+  function serpent(c,P,t,height,roar,{hands,grip=0,calm=1,x0=0}={}){
+    const spin=0.33*sin(t*1.18)*calm,x=x0+94*sin(t*0.74)*calm;
     const R=turn(0.17*roar,spin,0.1*sin(t*2));
     const q=[x,height,0],parts=[];
     function add(m,at,R,scale=1){parts.push(...M.faces(c,P,m,{at,R,scale},L));}
     for(let i=0;i<13;i++){
       const v=i/12;
-      add(collar(),[x*(1-v)+108*sin(v*tau+t)*v,height-94-i*54,50+v*114],turn(0,spin*(1-v),0.2*sin(v*tau+t)),0.8+v*0.66);
+      add(collar(),[x0*0.35*v+x*(1-v)+108*sin(v*tau+t)*v*(0.4+0.6*calm),height-94-i*54,50+v*114],turn(0,spin*(1-v),0.2*sin(v*tau+t)),0.8+v*0.66);
     }
     for(const d of sides){
       const whisker=many(19,i=>[d*(41+19*i),-46-8*i+61*sin(i*0.54+t*3)*i/18,-174+5*i]);
       add(tube(whisker,u=>7-6*u,6,bronze),q,R);
-      if(grip>0){
-        const reach=d*(235+151*grip);
-        const arm=[[d*89,height-301,20],[d*272,height-331,-55],[reach,height-329,-137]];
-        add(tube(arm,47*grip,9,emerald),[0,0,0],turn());
-        for(let j=-1;j<2;j++)add(tube([[reach+j*39,height-329,-133],[reach+j*46,height-321,-211],
-          [reach+j*35,height-398,-249]],u=>(25-21*u)*grip,7,bronze),[0,0,0],turn());
+      if(hands&&grip>0){
+        // Shoulder, elbow, wrist, then three gold claws hooked over the torn edge towards us.
+        const palm=hands[d<0?0:1],from=[d*84+x*0.6,height-196,60],hand=vec.mix([from[0]+d*60,from[1]-120,from[2]],palm,grip);
+        const elbow=vec.add(vec.mix(from,hand,0.52),[d*6,-74,70]);
+        add(tube(many(9,i=>{const u=i/8;return many(3,k=>(1-u)**2*from[k]+2*u*(1-u)*elbow[k]+u*u*hand[k]);}),u=>44-17*u,9,emerald),[0,0,0],turn());
+        add(ell(0,0,0,38,34,24,emerald),hand,turn());
+        for(let j=0;j<5;j++)add(spike([0,8,0],[d*-8,46,20],11,bronze),vec.mix(from,hand,0.2+j*0.15),turn());
+        for(let j=-1;j<2;j++){
+          const a=[hand[0]+d*6,hand[1]+j*27,hand[2]-10],b=[hand[0]-d*34,hand[1]+j*33+9,hand[2]-44],e=[hand[0]-d*20,hand[1]+j*36-20,hand[2]-86];
+          add(tube([a,b],u=>14-3*u,8,emerald),[0,0,0],turn());add(tube([b,vec.add(vec.mix(b,e,0.5),[-d*12,2,0]),e],u=>11*(1-u)+0.6,8,mats.metal('#ffc24a')),[0,0,0],turn());
+        }
       }
     }
     add(head(),q,R);
@@ -795,7 +1051,6 @@
         const y=h-(1-v)*wake*528;
         line(c,[[x,y],[x+5,y+81]],'#a5fffda1',3+noise(j)*8);
       }
-      for(const d of sides)line(c,many(21,i=>[d*(281+111*noise(i+floor(t*6))),-Y+i*59]),'#abfff6',5);
     });
     if(roar)for(let j=0;j<4;j++){
       const u=phase(t,65+j,67+j);
@@ -809,268 +1064,355 @@
     const c=pic.getContext('2d');c.translate(pic.width/2,pic.height/2);c.scale(s,s);
     return {pic,c};
   }
-  function trail({pieces,duration}){
-    const sc=theatre(),{X,Y,shoot}=sc,guard=guards(sc),page=sheet(X,Y);
-    for(const p of pieces)p.style.visibility='hidden';
-    return shoot(duration,(b,c,t)=>{
-      const eclipse=rise(t,30,36),tear=rise(t,37,44);
-      if(t<28)valley(b,X,Y,t);
-      else if(t<45){
-        kingdom(page.c,X,Y,t,eclipse);
-        rip(b,page.pic,X,Y,t,tear*0.48);
-        if(tear)alpha(b,rise(t,37,38),()=>fracture(b,X,Y,t,tear));
-        witch(c,X,Y,t,gate(t,32,36,41,44),113+tear*X);
-        for(let j=0;j<54;j++){
-          const u=frac(t*0.56+noise(j)),x=(noise(j+73)-0.5)*2*X;
-          pose(c,x,(u*2-1)*Y,u*eclipse,j+t*6);
-          poly(c,[[0,0],[28,-31],[51,-18],[6,27]],j%3?bone:ink);c.restore();
-        }
-      }else summon(b,X,Y,t);
-      // The stone tablets lose their outer shells as the page tears.
-      for(const d of sides){
-        const scale=1.29+rise(t,37,44)*0.48;
-        const x=d*(161+177*tear),y=272+51*sin(t*0.89+d);
-        guard(d,x,y,scale,d*(0.15+sin(t)*0.16),rise(t,30,34));
-        if(t>31&&t<42)alpha(c,gate(t,31,34,37,42),()=>{
-          pose(c,x,y,scale,d*(0.15+sin(t)*0.16));
-          path(c,'M-18 -45 H18 V44 H-18 L-23 -7Z','#ac7448',gold,3);
-          path(c,'M-13 21 L0 -31 L13 21 L0 11 Z',null,gold,4);c.restore();
-        });
-        burst(c,x,y,(t-39.5)/1.6,201,gold);
-      }
-      veil(c,X,Y,1-rise(t,0,1.1)+gate(t,27,28,28.1,29)+gate(t,44,45,45.1,46));
-    },()=>{for(const p of pieces)p.style.visibility='';}).stop;
-  }
-  function rope(c,points,w=8){
-    line(c,points,'#783112',w+6);line(c,points,gold,w+2);line(c,points,'#fffacf',w*0.41);
-  }
-  function struggle(b,c,X,Y,t,rig,guard){
-    const arrive=rise(t,0,6),dock=rise(t,9,14);
-    const drag=gate(t,3,11,45,52),snap=rise(t,19,21),strain=rise(t,22,29);
-    const lunge=gate(t,26,31,32,39),pull=rise(t,44,51),restore=rise(t,51,56);
-    const shake=gate(t,18.9,19.2,19.3,20.2)+gate(t,49.9,50.6,51,52.2);
-    const gap=(78+41*drag+53*snap+48*strain-22*lunge)*(1-pull)+shake*7*sin(t*36);
-    const lip=312,stand=1-rise(t,51,55);
-    sky(b,X,Y,t,42,restore,gate(t,0,8,46,54));
-    sea(b,X,Y,t,308,0.48*drag);
-    if(arrive)alpha(b,arrive,()=>rift(b,X,Y,t,gap,lip,stand));
-    const tilt=0.29*drag+0.13*sin(t*3)*strain*drag;
-    const eye=[0,203+144*arrive,-766-512*arrive];
-    const DP=cam(eye,[0,308+102*arrive,0],789);
-    const dx=arrive*(gap+62),dy=-81*arrive+25*sin(t*2.4)*drag;
-    alpha(b,stand,()=>{
-      pose(b,dx,dy);
-      b.beginPath();b.rect(-X-dx,-Y-dy,2*X,Y+lip-dy);b.clip();
-      serpent(b,DP,72+t,424+202*arrive+67*lunge,gate(t,25,30,33,35));
-      b.restore();
-    });
-    // Work in the robot's joint space. Its left palm is the actual endpoint
-    // for the falling crayon and the needle that carries the binding.
-    const draw=rise(t,33,40),elbow=sin(draw*PI);
-    const poseBot={
-      legL:[-drag*0.44,0,drag*0.31],legR:[-drag*0.56,0,-drag*0.38],
-      shinL:[drag*0.77,0,0],shinR:[drag*0.83,0,0],
-      armL:[0,0,0.21+drag*(0.91-0.55*lunge+0.83*elbow)],
-      foreL:[0.06,0,0.31*drag+0.55*elbow],armR:[0,0,-0.48*drag],
-      head:[0.24*drag,-0.38*drag,tilt*0.32]
-    };
-    const J=rig.solve({},poseBot);
-    const P=cam([0,222,-940],[0,222,0],824);
-    const x=-(gap+122)+drag*15*sin(3*t)+31*lunge,y=lip-207+394*(1-arrive);
-    // Pivot over the forward boot. The projected fingers, skid marks and
-    // SVG guards must follow the same transform as the painted skeleton.
-    const lean=0.83*gate(t,27.7,30.4,31.4,34.7);
-    const [fx,fy]=P.proj(J.footL.at);
-    const world=p=>{
-      const [a,h]=P.proj(p),u=a-fx,v=h-fy;
-      return [x+fx+u*cos(lean)-v*sin(lean),y+fy+u*sin(lean)+v*cos(lean)];
-    };
-    const hand=world(J.handL.at);
-    const grip=gate(t,3,8,49,52);
-    // From the far shelf the sea dragon hooks its claws into the near one.
-    if(grip)alpha(b,grip,()=>{
-      const anchor=[-gap-43,lip-29],shoulder=[dx-67,-51+dy];
-      const path=many(38,i=>{
-        const v=i/37*grip;
-        return [lerp(shoulder[0],anchor[0],v)-42*sin(PI*v),lerp(shoulder[1],anchor[1],v)-62*sin(PI*v)];
-      });
-      line(b,path,ink,58);line(b,path,'#0a655e',52);line(b,path,'#30aa82',31);
-      for(let i=1;i<38;i+=3)oval(b,...path[i],24,11,i%2?'#0e7769':gold,0.62);
-      const end=path[37];
-      for(let j=0;j<3;j++){
-        pose(b,end[0]+j*16,end[1]-j*4,0.85,0.18*j);
-        pathClaw(b);b.restore();
-      }
-    });
-    // The boot soles skid in dirt while the guards slide into place.
-    if(arrive)alpha(b,arrive*stand,()=>{
-      for(const d of sides){
-        const [a,h]=world(J[d<0?'footR':'footL'].at);
-        const length=drag*(54+121*strain);
-        line(b,[[a-length,h+9],[a,h+8]],'#371422',21);
-        line(b,[[a-length,h+13],[a,h+13]],'#f6a54b',4);
-        for(let j=0;j<15;j++){
-          const v=frac(t*1.7+noise(j));
-          disc(b,a-v*length,h+11-141*v*(1-v)*drag,5*drag,bronzeColour);
-        }
-      }
-      pose(b,x+fx,y+fy,1,lean);b.translate(-fx,-fy);rig.draw(b,P,{},poseBot,L,{look:M.robotLook(),J});b.restore();
-    });
+  // ---- Act 3: the binding ----
+  // One stage for the whole fight. The page tears behind it, the land splits under it, and the drawing shows through
+  // both. Everything that stands in it is placed in the same world, so feet, hands and stitches agree.
+  function witchFace(c,x,y,s,t,look){
+    pose(c,x,y,s,0.05*sin(t*0.9));
+    const velvet=fade(c,0,-246,0,327,'#0b0726','#2b1144','#641749');
+    path(c,'M-324 216 Q-151 40 -155 -107 L-73 -75 L0 -306 L71 -85 L155 -127 Q143 31 338 221 L116 155 L26 240 L-98 166Z',velvet,rose,4);
+    for(const d of sides)path(c,'M'+d*150+' -92 Q'+d*132+' 40 '+d*262+' 172',null,'#b5348e66',5);
+    path(c,'M-148 -8 Q0 -96 156 -8 L23 139 L-13 145Z',fade(c,0,-60,0,140,'#241040','#0e0719'));
     for(const d of sides){
-      const v=world(rig.point(J,d<0?'legR':'legL',M.robotAt(200+d*34,351,-12)));
-      const px=lerp(d*338,v[0],dock),py=lerp(272+51*sin(72*0.89+d),v[1],dock)-148*sin(dock*PI);
-      guard(d,px,py,lerp(1.77,0.88,dock),lerp(d*(0.15+sin(72)*0.16),lean-poseBot[d<0?'legR':'legL'][2],dock),stand);
-      burst(c,px,py,(t-14)/1.42,115);
+      pose(c,0,0);c.scale(d,1);
+      glow(c,64,19,87,rose);path(c,'M19 29 L104 -9 Q78 62 19 29',fade(c,0,-9,0,46,'#ff9cc6',rose,'#b01e63'));
+      disc(c,62+d*look*9,19,7,ivory);disc(c,62+d*look*9,19,3,ink);path(c,'M12 14 L112 -26',null,'#0e0719',9);c.restore();
     }
-    // Two temporary crossings. Each breaks where the halves separate.
-    if(t>13&&t<34)for(let i=0;i<2;i++){
-      const u=rise(t,13+i*6.6,18+i*6.6),fail=rise(t,19+i*7,21+i*7);
-      if(!u||fail===1)continue;
-      const dir=i?-1:1;
-      for(const d of sides){
-        const pts=many(40,j=>{
-          const v=j/39;
-          return [d*(gap+22)*(1-v*(1-fail)),lip-91-i*99+39*sin(v*PI/2)+241*fail*v*v];
-        }).filter((_,j)=>(d===dir?1-j/78:j/78)<=u);
-        if(pts.length>1)alpha(c,1-fail,()=>rope(c,pts,13));
-      }
-      burst(c,0,lip-52-i*99,(t-19-i*7)/1.5,186);
+    path(c,'M-49 71 Q-5 94 58 68 Q0 136 -49 71',ivory);
+    for(let i=0;i<5;i++)line(c,[[-29+i*15,80+(i%2)],[-26+i*13,104-abs(i-2)*5]],'#3a1b46',2.4);
+    c.restore();
+  }
+  // Her fingers come round the edge of the paper from the front, sleeve and all.
+  function witchHand(c,x,y,d,s,t,strain){
+    pose(c,x,y,s,d*(0.1+0.05*sin(t*1.3)));c.scale(d,1);
+    const velvet=fade(c,0,-300,0,60,'#0b0726','#2b1144','#641749');
+    path(c,'M26 -48 Q120 -190 330 -330 L1100 -900 L1180 -640 L470 -190 Q250 -90 92 64 Q30 60 26 -48Z',velvet,'#b5348e',4);for(const [q,z] of [[210,330],[330,470]])path(c,'M'+q+' '+(-q*0.92)+' Q'+(q+50)+' '+(-q*0.6)+' '+z+' '+(-z*0.42),null,'#b5348e55',4);
+    path(c,'M20 -44 Q70 -70 104 -20 Q112 40 70 66 Q22 60 20 -44Z',fade(c,10,0,110,0,'#6a3a8a','#2b1144'),'#b5348e',3);
+    for(let j=0;j<4;j++){
+      const y0=-40+j*30,bend=9*strain*sin(t*7+j)+j*3;
+      path(c,'M44 '+(y0-9)+' Q-4 '+(y0-24)+' -34 '+(y0+4+bend)+' L-62 '+(y0+30+bend)+' L-26 '+(y0+21+bend)+' Q2 '+(y0+4)+' 46 '+(y0+13)+'Z',
+        fade(c,-60,0,40,0,ivory,'#7c4a9c','#3a1b5a'),'#170a26',2.6);
     }
-    const catchAt=rise(t,28.4,30.6);
-    // The blunted end sits just beyond the fingers. Pay out one continuous
-    // stitch, one leg at a time, then cinch it down as the shelves meet.
-    const angle=1.29+0.29*sin(draw*tau);
-    const tip=[hand[0]-17*sin(angle),hand[1]+17*cos(angle)];
-    if(draw&&stand)alpha(c,stand,()=>{
-      const thread=[tip,[gap+31,lip-199],[12,lip+4],[-gap-19,lip-20],[gap+24,lip-36]];
-      const pts=[tip];
-      for(let j=1;j<thread.length;j++){
-        const u=phase(draw,(j-1)/4,j/4);
-        if(!u)break;
-        pts.push(thread[j].map((v,i)=>lerp(thread[j-1][i],v,u)));
-      }
-      rope(c,pts,12);
-      glow(c,...pts[pts.length-1],143,gold,1-pull);
+    c.restore();
+  }
+  const FIGHT={snap:20,peel:22,snip:27,grab:30,lace:34,step:36,pull:44,shut:51.5,still:59};
+  // How far apart the ledges are. Every loss opens it a little more, and only the last pull closes it.
+  function split(t){
+    const F=FIGHT;
+    return (132*rise(t,5.4,10)+30*rise(t,F.snap,F.snap+1.4)+30*rise(t,F.snip+0.6,F.snip+2.2)
+      -30*rise(t,F.lace+3,F.lace+7))*(1-0.42*rise(t,F.pull,F.pull+3))*(1-rise(t,F.pull+3.4,F.shut));
+  }
+  function stance(gap,t){
+    // The hips drop until both soles reach their ledge.
+    const F=FIGHT,a=Math.asin(min(0.92,max(0,gap-16)/214)),k=min(1,gap/90);
+    const hold=k*0.05*sin(t*2.6),reach=gate(t,F.snip+0.8,F.grab-0.3,F.lace,F.lace+1),arc=phase(t,F.lace,F.lace+7);
+    const sweep=t>F.lace?rise(t,F.lace,F.lace+0.6)*(1-rise(t,F.shut+1.5,F.shut+3.4)):0;
+    const up=rise(t,F.shut+2.6,F.shut+4.6);
+    return {
+      hips:[0,0,0.06*reach],chest:[0,0.12*sin(t*0.8)*k,-0.16*reach+0.1*sweep*sin(arc*PI)],head:[0,-0.35*reach-0.2*sweep*(1-arc),0.05*sin(t*1.1)],
+      legL:[-0.1*k,0,a+hold],legR:[-0.1*k,0,-a+hold],shinL:[0.1*k,0,0],shinR:[0.1*k,0,0],footL:[0,0,-a-hold],footR:[0,0,a-hold],
+      armR:[0,0,-0.18-k*(1.05+0.06*sin(t*3))*(1-0.5*up)],foreR:[0,0,-0.2-0.35*k],
+      armL:[0,0,0.18+k*(1.05+0.06*sin(t*3.2))*(1-reach)*(1-sweep)+reach*(1.12-sweep*1.12)+sweep*(1.12+1.42*rise(arc,0,1)-0.75*sin(min(1,arc*2.4)*PI)*(arc<0.42?1:0))+up*2.5],
+      foreL:[0,0,0.2+0.3*k*(1-sweep)+0.24*sweep-0.2*up]
+    };
+  }
+  // The lacing holes, up both torn edges from the ground to the top of the page.
+  function holes(X,Y,gapAt,foot){
+    const top=-Y+66,HOLES=Y>X?7:5;
+    return many(HOLES*2,i=>{
+      const d=i%2?1:-1,y=lerp(foot,top,(i+0.35)/(HOLES*2));
+      return [tearLine(y)+d*(gapAt(y)+25+9*noise(i)),y];
     });
-    if(t>6&&t<42){
-      const first=rise(t,13,18),second=rise(t,19.6,24.6),breakOff=rise(t,26,28.1);
-      const fall=rise(t,27,29.8),hop=gate(t,6,12,13,13.1);
-      const xx=(gap+22)*(-1+2*first-2*second);
-      const yy=lip-91-99*rise(t,18,19.6)+39*sin(PI*(first+second));
-      const reach=rise(t,6,12);
-      const px=lerp(lerp(X+217,xx,reach)+breakOff*197,tip[0],catchAt);
-      const py=lerp(lerp(-Y-120,yy,reach)+fall*min(294,Y-186),tip[1],catchAt);
-      const left=0.87-0.21*first-0.31*second-0.29*draw;
-      const a=lerp(0.58+0.34*sin(t*2)+fall*tau,tau+angle,catchAt);
-      if(t>26&&t<30){
-        const v=phase(t,26,30);
-        pose(c,-gap-22+165*v,lip-190+v*v*(Y+213),1,v*14);
-        poly(c,[[0,0],[14,-29],[-14,-32]],gold,ink,2);c.restore();
+  }
+  function lacing(c,pts,u,w,sag,seed=0){
+    // Follows the holes in order. sag lets the slack crossings hang until the guardians pull.
+    const n=pts.length-1,run=u*n,out=[];
+    for(let i=0;i<=min(n-1,floor(run));i++){
+      const [a,b]=[pts[i],pts[i+1]],v=min(1,run-i);
+      for(let j=i?1:0;j<=8;j++){
+        const q=j/8*v;out.push([lerp(a[0],b[0],q)+2.4*sin(i*3+j*2.1+seed),lerp(a[1],b[1],q)+sag*sin(PI*q)*(1+0.3*sin(i*2.2))]);
       }
-      alpha(c,1-rise(t,40,42),()=>{
-        pose(c,px,py,1+0.27*hop,a);
-        stick(c,0,0,0,left,gate(t,20,26,28,31),t>26);
-        c.restore();
-        if(catchAt)alpha(c,catchAt,()=>{
-          for(let i=0;i<3;i++){
-            oval(c,hand[0]-11+i*11,hand[1]+6,8,14,ink);
-            oval(c,hand[0]-11+i*11,hand[1]+4,6,11,ivory);
-          }
-        });
+    }
+    goldline(c,out,w);
+    for(let i=0;i<=run;i++){disc(c,...pts[i],w*0.62,'#5d2f14');disc(c,pts[i][0]-1,pts[i][1]-1.5,w*0.36,'#ffd75e');}
+    return out[out.length-1]||pts[0];
+  }
+  function snapped(c,pts,from,to,q,Y){
+    // A crossing that gives: both ends whip back and drop out of the picture.
+    if(q<=0||q>=1)return;
+    for(let i=from;i<to;i++){
+      const v=phase(q,(i-from)*0.05,0.62+(i-from)*0.05);
+      if(v>=1)continue;
+      const [a,b]=[pts[i],pts[i+1]];
+      for(const [p,s] of [[a,1],[b,-1]]){
+        const swing=s*(0.2+1.5*v),l=Math.hypot(b[0]-a[0],b[1]-a[1])/2,fall=v*v*Y*0.9;
+        const dir=[(b[0]-a[0])*s/l/2,(b[1]-a[1])*s/l/2];
+        goldline(c,many(7,j=>{const m=j/6*l,co=cos(swing*j/6*s*2),si=sin(swing*j/6*s*2);
+          return [p[0]+m*(dir[0]*co-dir[1]*si*s),p[1]+fall+m*(dir[1]*co+abs(si)*0.8)];}),12*(1-v*0.4));
+      }
+    }
+  }
+  function crumbs(c,x,y,t,q,n=46,r=190){
+    if(q<=0||q>=1)return;
+    for(let i=0;i<n;i++){
+      const a=noise(i)*tau,l=r*(0.25+noise(i+9))*(1-(1-q)**2);
+      pose(c,x+l*cos(a),y+l*sin(a)*0.8+q*q*r*1.3,(1-q)*(0.5+noise(i+3)),i+q*6);
+      poly(c,[[-11,-3],[2,-8],[12,1],[1,7]],i%4?'#f6a21c':'#ffe59a','#8a4210',1.6);c.restore();
+    }
+  }
+  const STAND=[[-262,-46,-1],[262,-46,1],[-556,24,-1],[540,24,1]];   // where each guardian plants its feet, off the torn edge
+  function struggle(b,c,X,Y,t,rig,guard,page){
+    const F=FIGHT,tall=Y>X,gap=split(t),land=rise(t,0.6,5),still=rise(t,F.shut,F.shut+3);
+    const torn=phase(t,3.6,9.4),yank=gate(t,F.snap-0.5,F.snap+0.3,F.snap+1,F.snap+2.4)+gate(t,F.snip,F.snip+0.8,F.snip+1.6,F.snip+3)+0.6*gate(t,F.pull+0.6,F.pull+2,F.pull+3,F.pull+5);
+    const close=rise(t,F.snip+1.6,F.grab+0.4)*(1-rise(t,F.lace+0.5,F.lace+4)),wide=rise(t,F.step-1,F.pull);
+    const jolt=gate(t,F.snap,F.snap+0.12,F.snap+0.2,F.snap+0.9)+gate(t,F.shut-0.1,F.shut,F.shut+0.1,F.shut+0.8);
+    const zoom=1+0.34*close-0.08*wide,sx=(150*close+7*jolt*sin(t*41)),sy=(tall?70:0)-20*close+6*jolt*cos(t*37);
+    const P=cam([sx+46*sin(t*0.23)*(1-close),252+34*sin(t*0.19)+60*close-sy*0.2,-1010/zoom],[sx*0.9,238+86*close+sy,0],850);
+    const ground=P.proj([0,0,-60])?.[1]||240;
+    // Behind it all, the painted kingdom, torn from the top.
+    const bg=page.c,calm=rise(t,F.shut-3,F.shut+3);
+    sky(bg,X,Y,t,46,calm,gate(t,0,6,F.shut-5,F.shut+1.5));
+    sea(bg,X,Y,t,200-90*land,0.4*(1-land));
+    alpha(bg,rise(t,1,6),()=>{
+      const T=cam([0,300,-2150],[0,430,0],741);
+      draw(bg,T,temple(),{at:[0,-10,600]},L);
+      for(const d of sides)draw(bg,T,column(),{at:[d*900,0,500],scale:0.8},L);
+      for(const d of sides)for(let j=0;j<7;j++)fern(bg,d*(170+j*121),196+22*noise(j),1.05+0.4*noise(j+3),-d*0.3+0.5*(noise(j+8)-0.5),t,j%2?'#1f7a55':'#2f9160');
+    });
+    box(bg,-X,ground+10,2*X,Y,'#2a1424');
+    // The page gives from the top down. Its foot follows the ledges.
+    const pageGap=y=>{
+      const v=(y+Y)/(2*Y),lead=ease(min(1,max(0,torn*1.7-v)));
+      return lead*(gap*(tall?1.62-0.4*v:2.35-0.62*v)+13*yank*(1-v))*P.f/1010*zoom;
+    };
+    const ease=u=>u*u*(3-2*u);
+    rip(b,page.pic,original(X,Y),X,Y,pageGap);
+    // Down in the split the paper is in the land's own shadow.
+    if(gap>1)poly(b,[[-X,ground-30],[X,ground-30],[X,Y],[-X,Y]],fade(b,0,ground-30,0,min(Y,ground+430),'#3d1c2c00','#4a1f2ccc','#1c0c1cf2'));
+    const pts=holes(X,Y,pageGap,ground-8);
+    // The guardians wait in the drawing until the gold reaches them, then climb out of it.
+    const out=i=>rise(t,F.step+i*0.7,F.step+2.6+i*0.7),WAIT=[[-0.52,-60,0.8],[0.5,-176,0.8],[-0.5,96,0.8],[0.5,84,0.8],[0.12,-Y*0.47,0.9]];
+    if(gap>8&&t<F.step+8)for(let i=0;i<5;i++){
+      const [q,y,s]=WAIT[i],w=pageGap(y),x=tearLine(y)+q*w*1.24,near=rise(t,F.lace+0.6,F.step+i*0.7);
+      alpha(b,min(1,w/60)*(1-out(i)),()=>{
+        b.save();b.beginPath();const e=many(23,j=>-Y+j*2*Y/22);
+        b.clip(shapeOf([...e.map(v=>[tearLine(v)-pageGap(v),v]),...e.reverse().map(v=>[tearLine(v)+pageGap(v),v])]));
+        doodle(b,i,x,y+40-9*near*abs(sin(t*5+i)),(i%2?-1:1)*s*(1+0.12*near),0.05*near*sin(t*4+i));b.restore();
       });
-      burst(c,...hand,(t-30.6)/1.22,132);
     }
-    if(t>35){
-      // Each beast takes a taut thread. The same five lines survive as veins.
-      const u=rise(t,35,43),force=gate(t,42,44,50,51),fadeOut=1-rise(t,51,55);
-      const positions=[[-291,-141],[267,-112],[-307,223],[307,197],[0,-318]];
-      for(let i=0;i<5;i++){
-        const [a,h]=positions[i],d=i%2?1:-1;
-        const tx=lerp(d*(X+242),a,u)+d*52*force,ty=h-28*force;
-        const bsize=(i%2?-1:1)*1.94;
-        alpha(c,u*fadeOut,()=>{
-          const mouth=[tx+ZY_BEASTS[i].head[0]*bsize,ty+ZY_BEASTS[i].head[1]*abs(bsize)];
-          rope(c,[[d*gap,123],[tx*0.48,lerp(ty,123,0.4)+72*(1-force)],mouth],7);
-          beast(c,i,tx,ty,bsize,t,1-force*0.76,-d*0.1*force);
-        });
+    // She leans in over the top of the page.
+    const come=rise(t,3.2,5.6),lost=rise(t,F.shut-2.4,F.shut+0.2);
+    if(come&&lost<1)witchFace(b,tearLine(-Y+90),-Y+(tall?150:52)-460*(1-come)-560*lost+10*yank,tall?1.02:0.86,t,sin(t*0.6));
+    // The dragon stands in the split, behind the robot, a claw over each torn edge.
+    const hide=rise(t,F.shut-2.6,F.shut+0.6),DZ=430,lean=9*sin(t*0.8);
+    if(hide<1){
+      const DP=cam([P.pos[0],P.pos[1],P.pos[2]-DZ],[sx*0.9,238+86*close+sy,-DZ],850),grip=rise(t,7,10.4)*(1-rise(t,F.shut-3.4,F.shut-2));
+      const height=lerp(424,tall?640:520,rise(t,0,6))-1200*hide,yh=tall?-190:-64;
+      const hands=sides.map(d=>{const y=yh+16*sin(t*0.9+d);return back(DP,[tearLine(y)+d*(pageGap(y)+6),y],1010/zoom+150);});
+      serpent(b,DP,72+t,height+lean,gate(t,F.snap+0.5,F.snap+1.4,F.snap+2.4,F.snap+3.4)+gate(t,F.pull,F.pull+1.4,F.pull+4,F.pull+5.4),{hands,grip,calm:1-0.75*rise(t,2,7),x0:-(tall?70:150)*rise(t,2,8)});
+    }
+    // Two repairs that fail, and the one that holds.
+    const one=rise(t,13.4,19.4),two=rise(t,F.peel+0.4,F.snip-0.2),lace=phase(t,F.lace,F.lace+7.4);
+    const taut=rise(t,F.pull,F.pull+2.6),tremble=3*sin(t*31)*gate(t,F.snap-1.4,F.snap-0.3,F.snap,F.snap+0.2);
+    let nib=null;
+    if(t<F.snap&&one>0)nib=lacing(b,pts.slice(0,7),one,15,26-14*one+tremble);
+    snapped(b,pts,0,6,phase(t,F.snap,F.snap+2.2),Y);
+    if(t>=F.peel&&t<F.snip+0.5&&two>0)nib=lacing(b,pts.slice(0,9),two,15,24-9*two);
+    snapped(b,pts,0,8,phase(t,F.snip+0.5,F.snip+2.8),Y);
+    const settle=rise(t,F.shut+0.2,F.shut+1.8);
+    if(t>=F.lace&&settle<1)alpha(b,1-settle,()=>{nib=lacing(b,pts,lace,16,30*(1-taut)*(1-still));});
+    if(gap<5&&t>F.pull)seamline(b,ground,Y,rise(t,F.shut-0.2,F.shut+2.6));
+    // The land, then the robot across it.
+    const y0=-820*(1-land);
+    ledges(b,P,gap,y0,L,Y);
+    if(t>F.pull)seamfront(b,P,rise(t,F.shut-0.2,F.shut+2),y0);
+    spillage(b,P,gap,y0,t,min(1,gap/50)*land,min(1,gap/70)*(1-still));
+    const pb=stance(gap,t),place={x:0,y:y0,z:-24},J=rig.solve(place,pb);
+    const cards=i=>{
+      const u=out(i);if(!u||u===0)return null;
+      const [q,wy]=WAIT[i],w=pageGap(wy),pull=gate(t,F.pull,F.pull+1.6,F.shut,F.shut+1);
+      if(i===4){
+        const from=[tearLine(wy)+q*w*1.24,wy+40],to=[-X*(tall?0.6:0.52),-Y*(tall?0.16:0.2)],hop=[lerp(from[0],to[0],u),lerp(from[1],to[1],u)-60*sin(PI*u)-26*pull+9*sin(t*2.2)];
+        return {i,s:lerp(0.9,tall?1.7:2,u),at:back(P,hop,1000/zoom),run:1,a:-0.1*pull,u};
       }
+      const [ox,z,face]=STAND[i],d=face,x=d*(gap+(tall?abs(ox)*0.56:abs(ox))+44*pull),land0=back(P,[tearLine(wy)+q*w*1.24,wy+40],1150/zoom);
+      return {i,s:-face*lerp(0.86,tall?1.55:2.15,u),at:[lerp(land0[0],x,u),lerp(land0[1],y0+(z>0?4:0),u)+190*sin(PI*u),lerp(land0[2],z,u)],run:(u<1?0.5:0.16+0.4*pull),a:face*0.13*pull,u};
+    };
+    const crew=t>F.step?many(5,cards).filter(Boolean):[],hooks=[pts[3],pts[2],pts[1],pts[0],pts[pts.length-3]];
+    const team=set=>{for(const k of set){
+      const m=card(b,P,k.i,k.at,k.s,t+k.i,k.run,k.a,0);
+      const hold=rise(t,F.step+3+k.i*0.7,F.step+5+k.i*0.7)*(1-rise(t,F.shut+1.4,F.shut+2.6));
+      if(m&&hold>0){
+        const h=hooks[k.i],slack=80*(1-taut);
+        alpha(b,min(1,hold*3),()=>goldline(b,many(15,j=>{const v=j/14*hold;return [lerp(h[0],m[0],v),lerp(h[1],m[1],v)+slack*sin(PI*v)+2*sin(j*2)];}),6.5));
+      }
+      card(b,P,k.i,k.at,k.s,t+k.i,k.run,k.a);
+      crumbs(b,...(P.proj(k.at)||[0,0]),t,phase(t,F.step+k.i*0.7,F.step+1.5+k.i*0.7),26,150);
+    }};
+    team(crew.filter(k=>k.at[2]>-24));
+    if(land>0.02){
+      M.shadow(b,P,rig.parts(place,pb,J),{},L,{level:y0+1,a:0.34,reach:260});
+      // Soles that skid: scored earth behind each boot, and the dust it throws.
+      const skid=yank*min(1,gap/60);
+      for(const d of sides){
+        const f=J[d<0?'footR':'footL'].at,p=P.proj([f[0],y0+3,f[2]-20]);if(!p)continue;
+        if(skid>0)for(let j=0;j<22;j++){
+          const v=frac(t*1.5+noise(j)),k=skid*(1-v);
+          alpha(b,0.75*k,()=>disc(b,p[0]-d*v*120*(0.4+noise(j+5)),p[1]-60*v*noise(j+2),6+18*v,j%3?'#c98f5e':'#8a5a40'));
+        }
+      }
+      rig.draw(b,P,place,pb,L,{look:M.robotLook(),J});
     }
-    veil(c,X,Y,shake*0.52,gold);
-    burst(c,0,104,(t-50.5)/2.1,633);
-  }
-  function pathClaw(c){
-    path(c,'M-27 -29 Q-54 -11 -58 48 Q-37 14 -1 15 L31 -18Z',fade(c,0,-33,0,41,ivory,gold,'#8e431e'),ink,4);
-  }
-
-  function ending(c,X,Y,t,page){
-    // Keep the final picture alive while it shrinks into the pages.
-    const pull=rise(t,40,49),shut=rise(t,50,55);
-    const R=max(X/398,Y/219);
-    hall(c,X,Y,4,0,0,0);
-    const z=lerp(R*1.22,1.01,pull);
-    pose(c,64*shut,0,z,0.06*(1-pull));
-    pages(c,t,0,shut,page);c.restore();
-    if(shut)alpha(c,shut,()=>{
-      flute(c,207,62+13*sin(t*1.7),0.74,-1.21);
-      glow(c,206,88,173,jade,0.63);
-      pose(c,193,198,1.42,1.25);stick(c,0,0,0,0.06,0,true);c.restore();
-      path(c,'M104 190 l39 -16 l-9 27 l27 24 l-39 -7 l-16 13 l-21 -25Z',gold,ink,3);
-      line(c,[[96,197],[130,201],[126,215],[153,219]],ink,4);
-      for(let i=0;i<13;i++)disc(c,95+noise(i)*138,198+noise(41+i)*57,1+noise(i)*4,gold);
-    });
-  }
-  function panorama(c,X,Y,t){
-    const u=rise(t,51,59);
-    sky(c,X,Y,t,62,1);
-    const P=cam([612*cos(t*0.38),584,-1170-553*u],[0,241,0],777);
-    draw(c,P,temple(),{at:[0,-8,0]},L);
+    team(crew.filter(k=>k.at[2]<=-24));
+    // The two thigh guards, out of the water and onto the legs.
+    const dock=rise(t,10,13.2);
     for(const d of sides){
-      draw(c,P,column(),{at:[d*664,0,0],scale:0.68},L);
-      for(let j=0;j<7;j++)fern(c,d*(X-j*81),Y+36,2.44,-d*0.58,t,'#1c745e');
+      const v=P.proj(rig.point(J,d<0?'legR':'legL',M.robotAt(200+d*34,351,-12)))||[0,0,1000],tilt=pb[d<0?'legR':'legL'][2],home=P.f/v[2];
+      const x=lerp(d*338,v[0],dock),y=lerp(272+51*sin((72+t)*0.89+d),v[1],dock)-150*sin(PI*dock);
+      guard(d,x,y,lerp(1.77,home,dock),lerp(d*(0.15+0.16*sin(72+t)),-tilt,dock),1-rise(t,F.still-0.5,F.still+0.5));
+      crumbs(c,v[0],v[1],t,phase(t,13.1,14.6),24,96);
     }
-    rift(c,X,Y,t,0,302,0);
-    pose(c,0,302,1.48-0.24*u);c.scale(1,0.48+0.24*u);
-    scar(c,t,rise(t,50.6,57));c.restore();
-    for(let j=0;j<97;j++){
-      const a=frac(noise(j)+0.18*t);
-      const x=(2*noise(j+344)-1)*X,y=Y*(1-2*a);
-      glow(c,x,y,17,gold,sin(PI*a));disc(c,x,y,2,ivory);
+    // The crayon. It works alone until it breaks, then the robot finishes the job by hand.
+    const left=0.95-0.3*one-0.26*two-0.3*lace,tip=t>F.snip+0.3;
+    if(t>10.6&&t<F.still+3){
+      const depth=900/zoom,palm=J.handL.at,hold=rise(t,F.grab-0.5,F.grab);
+      const free=(()=>{
+        const start=[X*0.7,-Y-240],lead=pts[0];
+        if(t<13.4){const u=rise(t,10.6,13.4);return [lerp(start[0],lead[0],u),lerp(start[1],lead[1],u)-60*sin(PI*u)];}
+        if(t<F.snap)return nib||lead;
+        const reset=rise(t,F.snap,F.peel+0.4),a=pts[6];
+        if(t<F.peel+0.4)return [lerp(a[0],pts[0][0],reset)+90*sin(PI*reset),lerp(a[1],pts[0][1],reset)-150*sin(PI*reset)];
+        if(t<F.snip)return nib||pts[0];
+        const v=phase(t,F.snip,F.grab-0.1),g=P.proj(vec.add(palm,[6,34,-20]))||[0,0];
+        return [lerp(pts[8][0],g[0],v),lerp(pts[8][1],g[1],v*v)-190*sin(PI*min(1,v*1.25))*(v<0.8?1:0)];
+      })();
+      const spin=t<F.snip?0.5+0.2*sin(t*6)*(one>0&&one<1||two>0&&two<1?1:0.2):0.5+8.2*phase(t,F.snip,F.grab-0.1);
+      const loose=back(P,free,depth),fist=vec.add(palm,vec.app(J.handL.R,[-2,-30,-16])),at3=hold?vec.mix(loose,fist,hold):loose;
+      const Rf=turn(0,0.25*sin(t*1.7),-spin),Rh=vec.mul(J.handL.R,turn(0.35,0,PI*0.5-0.35));
+      draw(b,P,waxstick(max(0.05,left),gate(t,F.peel+1,F.snip,F.grab+3,F.grab+4)+0.45*rise(t,F.grab+3,F.grab+4),tip),{at:at3,R:hold>0.5?Rh:Rf,scale:hold?1:1.1},L);
+      if(hold>0.5)draw(b,P,knuckles(),{at:palm,R:J.handL.R},L);
+      // The broken nib, end over end into the split.
+      const v=phase(t,F.snip,F.snip+3);
+      if(v>0&&v<1){const q=[pts[8][0]-120*v,pts[8][1]-120*sin(PI*v)+v*v*(Y+500)];pose(b,...q,1.25,v*13);poly(b,[[0,14],[-15,-12],[-9,-17],[2,-12],[15,-15]],'#ffb21f','#8a4210',2.4);b.restore();}
+      if(nib&&lace<1&&t>F.lace&&hold){
+        // one long line from the stub to the needlepoint of the lacing
+        const tipAt=P.proj(vec.add(at3,vec.app(Rh,[0,2,0])));
+        if(tipAt&&lace<0.72)goldline(b,many(12,j=>{const u=j/11;return [lerp(tipAt[0],nib[0],u),lerp(tipAt[1],nib[1],u)+34*sin(PI*u)];}),8);
+        glow(b,...nib,90,gold,0.55);
+      }
+      if(t<F.snip)for(let i=0;i<14;i++){const u=frac(t*1.2+noise(i)),k=nib?1:0;if(k)alpha(b,k*(1-u),()=>disc(b,free[0]+(noise(i+4)-0.5)*70*u,free[1]+90*u*u,2.4+2*noise(i),i%2?'#ffd75e':'#e08a14'));}
+    }
+    crumbs(c,...pts[4],t,phase(t,F.snap,F.snap+1.7),60,260);crumbs(c,...pts[7],t,phase(t,F.snip,F.snip+1.6),50,210);
+    // She works from outside the page. Her hands are what tears it.
+    const wy=-Y*0.52;
+    if(come&&lost<1)alpha(c,min(1,come*1.6),()=>{
+      for(const d of sides)witchHand(c,tearLine(wy)+d*(pageGap(wy)+8*yank),wy-420*(1-come)-(900+140*d)*lost*lost,d,tall?0.95:0.8,t,yank+0.3);
+    });
+    // Morning again, and the gold stays warm.
+    if(still>0)for(let j=0;j<60;j++){
+      const a=frac(noise(j)+0.07*t),x=(2*noise(j+344)-1)*X,y=Y*(1-2*a);
+      alpha(c,still*sin(PI*a),()=>{glow(c,x,y,15,gold);disc(c,x,y,1.8,ivory);});
     }
   }
+  const knuckles=once(()=>join(...many(3,i=>at(block(9,11,10,mats.metal('#b9bcc6'),{bevel:2}),-9+i*9,-31,-34))));
+  // The seam once it is shut: stitched down the page and down the rock face.
+  function seamline(c,foot,Y,u){
+    if(!u)return;
+    const n=60,m=floor(u*n),q=many(m+1,i=>{const y=lerp(-Y-10,foot,i/n);return [tearLine(y),y];});
+    if(q.length>1)goldline(c,q,8);
+    for(let i=3;i<m;i+=4){const [x,y]=q[i],v=1+0.4*noise(i);goldline(c,between([x-31*v,y+10],[x+32*v,y-9],3),11);}
+  }
+  function seamfront(c,P,u,y0){
+    if(!u)return;
+    const q=many(27,i=>P.proj([15*sin(i*0.9)+9*sin(i*2.3),y0+2-max(0,i-4)*36,i<5?90-i*68:-186])).filter(Boolean),n=max(2,floor(u*27));
+    goldline(c,q.slice(0,n),10);
+    for(let i=1;i<9;i++)if(u>0.2+i*0.08){const p=q[3+i*2];if(p)goldline(c,between([p[0]-30-7*noise(i),p[1]+9],[p[0]+31+6*noise(i+5),p[1]-10],3),8);}
+  }
+  // ---- The last page ----
+  // Everything on the desk is really on it: the book on its stand, and in front of it the flute, the spent crayon and
+  // the torn wrapper. T runs from the moment the kingdom has gone back to being a drawing.
+  const DESK=96,BOOKAT=[0,DESK+37+131,-560],BS=0.5,TILT=turn(0.13,0,0);
+  const desk=once(()=>join(at(block(1500,16,620,mats.matte('#7a4a2e',{spec:0.12,gloss:24}),{bevel:5}),0,-8,-170),...many(6,i=>at(block(1500,1,3,mats.matte('#4e2c1c')),0,8,-420+i*104))));
+  const stand=once(()=>join(brick(0,0,20,250,30,70,mats.metal('#a8743a'),6),brick(0,8,-16,266,16,10,mats.metal('#d6a253'),3)));
+  const reed=once(()=>join(
+    at(lathe([[0,0],[7,0],[7,150],[0,150]],16,mats.paint('#12a070')),0,0,0,0,0,0),
+    ...[8,132].map(y=>at(lathe([[8.6,0],[8.6,12],[7,12]],16,mats.metal('#ffc24a')),0,y,0)),
+    lathe([[0,-10],[9,-8],[7,2]],16,mats.metal('#ffc24a')),at(lathe([[7,0],[11,12],[4,13]],16,mats.metal('#ffc24a')),0,150,0),
+    ...many(6,i=>M.over(at(ball(3.1,mats.matte('#0a2b22'),8,5),0,34+i*16,-6.2),9))));
+  const plinthlight=M.lamps({amb:0.5,sky:'#8fb0ff',ground:'#7a4a52',rim:'#ffdca0',sun:{dir:[-0.42,0.72,-0.62],col:'#ffe2b0',power:1.36}});
+  const keypic=once(()=>M.drawing(root.SentaiKeys.renderKey('zyuranger','after'),480,1090));
+  function ending(c,X,Y,T){
+    const tall=Y>X,pull=rise(T,1.2,8.4),shut=rise(T,9.6,14.6),near=rise(T,15.4,20.5);
+    const bookAt=[BOOKAT[0]+(tall?74:58)*shut,BOOKAT[1],BOOKAT[2]];
+    const middle=vec.add(bookAt,vec.app(TILT,[0,0,-THICK*BS]));
+    const fill=850*BS*min(219/Y,398/X)*0.7;
+    const e0=vec.add(middle,vec.app(TILT,[0,0,-fill])),e1=tall?[24,284,-1010]:[46,270,-1080],e2=tall?[26,236,-930]:[64,206,-930];
+    const a1=[tall?6:20,tall?212:232,-560],a2=tall?[28,176,-560]:[42,190,-560];
+    const eye=vec.mix(vec.mix(e0,e1,pull),e2,near),look=vec.mix(vec.mix(middle,a1,pull),a2,near);
+    const P=space.aim(eye,look,0,{f:850,near:4});
+    const pics=printLeaves(T,{sun:1,bot:true,mend:1,awake:0.32*(1-rise(T,6,9))});
+    if(pull>0.02)hall(c,X,Y,4,0,0,0,P);else box(c,-X,-Y,2*X,2*Y,'#f6e3ba');
+    const lamp=plinthlight;
+    draw(c,P,desk(),{at:[0,DESK-8,-560]},lamp);
+    // the key keeps its place at the back, upright in its own small stand
+    const kx=tall?162:236,kz=-500;
+    M.shadow(c,P,halfBook().board,{at:vec.add(bookAt,[-LEAF[0]*BS/2,0,0]),scale:BS,R:TILT},lamp,{level:DESK+1,a:0.4});
+    draw(c,P,at(brick(0,0,0,46,14,30,mats.metal('#d6a253'),4),0,0,0),{at:[kx,DESK+14,kz]},lamp);
+    M.sheet(c,P,(u,v)=>[kx+(u-0.5)*62,DESK+152-v*141,kz+(u-0.5)*16],keypic(),{nu:2,nv:3,alpha:true});
+    draw(c,P,stand(),{at:[bookAt[0],DESK+30,bookAt[2]+2]},lamp);
+    const props=()=>{
+      const fx=tall?-6:76,cx=tall?-50:-34,cz=-700;
+      M.shadow(c,P,reed(),{at:[fx+(tall?98:112),DESK+8,-652],turn:[0,0.16,PI/2]},lamp,{level:DESK+1,a:0.45});
+      draw(c,P,reed(),{at:[fx+(tall?98:112),DESK+8,-652],turn:[0,0.16,PI/2]},lamp);
+      const stub={at:[cx+60,DESK+15,cz-12],R:vec.mul(turn(0,-0.42,0),turn(0,0,PI/2)),scale:0.92};
+      const mesh=spent();
+      M.shadow(c,P,mesh,stub,lamp,{level:DESK+1,a:0.5});draw(c,P,mesh,stub,lamp);
+      const curl={at:[cx-40,DESK+2,cz+14],R:turn(0,0.62,0),scale:0.82};
+      M.shadow(c,P,torn(),curl,lamp,{level:DESK+1,a:0.4});draw(c,P,torn(),curl,lamp);
+      for(let i=0;i<17;i++){
+        const p=P.proj([cx+48+noise(i)*76,DESK+1.5,cz-34+noise(i+41)*40]);
+        if(p)oval(c,p[0],p[1],(1.4+2.4*noise(i))*P.f/p[2]*0.8,(0.8+noise(i))*P.f/p[2]*0.8,i%3?'#f6a21c':'#ffe08a',noise(i)*3);
+      }
+    };
+    const early=shut<0.82;
+    if(early&&pull>0.3)props();
+    book(c,P,{at:bookAt,R:TILT,s:BS,right:shut,pages:pics},lamp);
+    if(!early)props();
+  }
+  // What the job cost: the butt of the crayon, blunt, in the last rag of its sleeve.
+  const spent=once(()=>join(lathe([[0,1],[7,0],[13,3],[16,9],[16,66],[13,71],[0,71]],18,mats.plastic('#ffbe2e',{rim:0.35})),
+    M.over(M.surface((u,v)=>{const a=u*tau,h=33+6*sin(u*tau*3)+5*sin(u*tau*7+1);return [17.3*sin(a),lerp(66-h,66,v),-17.3*cos(a)];},28,3,mats.matte(sleeving[0])),2),
+    M.over(lathe([[18,56],[18,62]],18,mats.matte(sleeving[1])),4),
+    M.surface((u,v)=>{const a=0.9+u*1.3,r=17.6+u*u*15;return [r*sin(a),lerp(35-u*16,52-u*7,v),-r*cos(a)];},9,3,mats.matte(sleeving[0],{two:true}))));
   async function land({robot}){
     const sc=theatre(),{X,Y,k,vector,place,shoot}=sc,m=robot.getScreenCTM();
     if(!m)return;
-    const guard=guards(sc),picture=sheet(398,219);
-    const rig=M.robotRig(12),body=vector(root.SentaiRobot.render(12,{cradle:false}),-200,-351,400,560);
-    const key=vector(root.SentaiKeys.renderKey('zyuranger','after'),-120,-126,240,545);
-    await shoot(82000,(b,c,t)=>{
-      const out=rise(t,78,82);
+    const guard=guards(sc),page=sheet(X,Y),last=sheet(X,Y),rig=M.robotRig(12),body=vector(root.SentaiRobot.render(12,{cradle:false}),-200,-351,400,560);
+    keypic();original(X,Y);
+    const none=()=>{},OPEN=FIGHT.still,END=OPEN+27;let kept=false;
+    await shoot(END*1000,(b,c,t)=>{
+      fresh(c,X,Y);
+      const out=rise(t,END-3.4,END);
       for(const d of sides)guard(d,0,0,1,0,0);
-      if(t<55)struggle(b,c,X,Y,t,rig,guard);
-      if(t>50&&t<60)alpha(b,rise(t,50,55),()=>panorama(b,X,Y,t));
-      if(t>=60){
-        const pc=picture.c;
-        box(pc,-398,-219,796,438,fade(pc,0,-219,0,219,'#ffce86','#ffe4ac','#f9be7a'));
-        for(let j=0;j<38;j++)wax(pc,[[-400,-211+j*12],[403,-212+j*12]],'#f7d894',6);
-        wax(pc,[[-398,102],[-217,-131],[-126,-35],[-31,-156],[171,56],[294,-83],[398,68]],'#3e9f68',11);
-        for(let j=0;j<5;j++){
-          const x=[-248,215,271,-252,197][j],y=[52,42,165,173,-94][j];
-          beast(pc,j,x,y,j===2||j===1?-1.77:1.77,t,0.42);
+      place(body,0,0,1,0,0);
+      if(t<OPEN)struggle(b,c,X,Y,t,rig,guard,page);
+      else{
+        // The painted morning settles back into wax, line for line, and then we find it is a page.
+        const u=rise(t,OPEN,OPEN+2.4);
+        ending(b,X,Y,t-OPEN);
+        if(u<1){
+          if(!kept){kept=true;last.c.clearRect(-X,-Y,2*X,2*Y);struggle(last.c,last.c,X,Y,OPEN,rig,none,page);}
+          alpha(b,1-u,()=>b.drawImage(last.pic,-X,-Y,2*X,2*Y));
         }
-        wax(pc,[[-393,185],[10,171],[397,193]],'#308462',14);
-        scar(pc,t,1);
-        draw(pc,cam([0,196,-1447],[0,217,0],786),complete(),{},L,{look:M.robotLook()});
-        ending(b,X,Y,t-20,picture.pic);
       }
-      const scale=m.a/k,x=(m.e+200*m.a)/k-X,y=(m.f+351*m.d)/k-Y;
-      place(body,x,y,scale,0,out);
-      if(out)for(const d of sides)guard(d,x+d*34*scale,y,scale,0,out);
-      place(key,349,-76,0.57,-0.19,gate(t,74,76,78,81));
-      veil(c,X,Y,gate(t,59,60,60.1,61.2));
+      if(out){
+        const scale=m.a/k,x=(m.e+200*m.a)/k-X,y=(m.f+351*m.d)/k-Y;
+        place(body,x,y,scale,0,out);
+        for(const d of sides)guard(d,x+d*34*scale,y,scale,0,out);
+      }
       b.canvas.style.opacity=String(1-out);
     }).finished;
   }
-  const complete=once(()=>M.robot(13));
   const reduced=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const flight={duration:72000,wake:false,trail,land};
   themes.zyuranger={get charge(){return reduced()?undefined:charge;},get flight(){return reduced()?undefined:flight;}};
