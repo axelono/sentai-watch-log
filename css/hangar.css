@@ -1,15 +1,12 @@
 /* Hangar: the installed-parts plate, the robot bay and the workbench with its key socket, tray and lamp. */
 figure { position:relative }
 figcaption { display:flex; align-items:center; justify-content:space-between; gap:6px }
-#installed { background:#252d2c; border:2px solid #ac9c7c; border-radius:4px; color:#fff4cf; padding:5px 9px; font:14px var(--font-screen);
-  box-shadow:inset 0 0 6px #000a; text-shadow:0 0 6px #fff4cf55 }
 .stage { position:relative; display:grid; gap:6px; flex:1 }
 #robot { display:grid; place-items:center; min-width:0; background:radial-gradient(ellipse at top,var(--light) -60%,var(--bay) 75%);
   border:4px ridge #a5987c; border-radius:6px }
 #robot > svg { display:block; width:100%; height:clamp(300px,44vh,480px) }
 .bench { position:relative; display:grid; grid-template-columns:minmax(100px,1fr) 1fr; align-content:center; column-gap:12px;
   padding:10px; border:3px inset #817961; border-radius:6px; background:linear-gradient(120deg,#385249,#172a25); color:#f4f2de }
-.bench strong { font:12px var(--font-screen); text-transform:uppercase; letter-spacing:.1em }
 .station { grid-column:1; grid-row:1 / 5; display:flex; align-items:end; justify-content:center; gap:12px }
 .well { position:relative; width:40px; flex:none }
 #keywell { position:relative; z-index:6; width:100%; aspect-ratio:240/545; perspective:600px }
@@ -41,12 +38,10 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
   #hq:has(#keys[inert]) .bench { display:grid; grid-template-columns:minmax(52px,1fr) 1fr }
   #hq:has(#keys[inert]) .station { flex-direction:row }
   #hq:has(#keys[inert]) #robot > svg { height:clamp(120px,42vh,220px) }
-  #hq:has(#keys[inert]) .lower:has(#keys) > h2 { display:none }
+  #hq:has(#keys[inert]) [data-floor="vault"] > h2 { display:none }
 }
 
 .bench { border-color:#a1a0ad; background:linear-gradient(140deg,#243638,#112629 80%); color:#e7f0e9 }
-.bench strong { align-self:start; font:italic 800 17px var(--font-plate); letter-spacing:.055em }
-#installed { background:#17202c; border-color:#9d97a4; color:#ffe5a2 }
 @media(min-width:741px){
   /* a wide gap between the bay and the bench gives the flights room to travel (Axel, 2026-12-13) */
   .stage {grid-template-columns:minmax(0,1.8fr) minmax(185px,1fr); column-gap:clamp(28px,5vw,84px)}
@@ -54,3 +49,9 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
   .station {align-items:flex-end; gap:22px}
   #robot > svg {height:clamp(255px,34vh,350px)}
 }
+
+/* The shutter that seals the socket once a season's key has left it (js/base/sendoff.js). Between seasons it stays shut. */
+.socket-seal { position:absolute; z-index:8; left:-9px; right:-9px; bottom:-3px; height:34px; border-radius:4px; overflow:hidden; pointer-events:none; box-shadow:0 2px 5px #000a }
+.socket-seal i { position:absolute; inset-block:0; width:50.5%; background:repeating-linear-gradient(90deg,#0000 0 6px,#0003 6px 7px),linear-gradient(#dfe5ea,#8d97a2 40%,#4a535d); border:1px solid #1a1f25 }
+.socket-seal i:first-child { left:0; border-right:3px solid #e8b730 } .socket-seal i:nth-child(2) { right:0; border-left:3px solid #1b1a18 }
+.socket-seal b { position:absolute; inset:0; display:grid; place-items:center; font:italic 800 15px/1 var(--font-plate); letter-spacing:.04em; text-transform:uppercase; color:#8f1c25; text-shadow:0 1px #fff9 }

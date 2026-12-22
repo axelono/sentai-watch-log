@@ -332,7 +332,8 @@
         let stop = null;
         try { stop = flight.trail({ overlay: null, pieces: [], stage: o.stage, accent: o.accent, robot: o.robot, bbox: null, duration: ms }); }
         catch (e) { root.console && console.warn('Launch: the second act failed to start.', e); }
-        if (stop) await new Promise(r => setTimeout(r, ms));
+        // an animation clock, not a timer, so the page can speed the act up or skip it like the others
+        if (stop) await (o.stage || o.robot).animate([{}, {}], { duration: ms }).finished.catch(() => {});
         if (typeof stop === 'function') stop();
       }
       if (flight.land) {

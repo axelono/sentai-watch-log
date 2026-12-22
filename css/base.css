@@ -1,4 +1,4 @@
-/* Base: design tokens, era palettes and the page shell. Every other stylesheet reads these variables. */
+/* Base: design tokens, the palettes of the base's stages and the page shell. Every other stylesheet reads these variables. */
 /* Fonts, self-hosted Latin subsets (SIL Open Font License, see fonts/OFL-*.txt). index.html preloads the 800 weight,
    which the roll-call season name (the LCP element on phones) uses. */
 @font-face { font-family:"Saira Condensed"; font-style:normal; font-weight:700; font-display:swap; src:url(../fonts/saira-condensed-700.woff2) format("woff2") }
@@ -26,8 +26,8 @@
   background:#1d201c;
   color:#292b28;
 }
-:root[data-era="Heisei"] { --accent:#8ad9f5; --bay:#1c303c; --light:#4c91a8; --housing:#e4dbcb }
-:root[data-era="Reiwa"] { --accent:#95f8de; --bay:#193832; --light:#70bdb1; --housing:#ece6d8; --housing-light:#fffaf0 }
+:root[data-stage="2"],:root[data-stage="3"] { --accent:#8ad9f5; --bay:#1c303c; --light:#4c91a8; --housing:#e4dbcb }
+:root[data-stage="4"] { --accent:#ffd87a; --bay:#2b3238; --light:#c2ae78; --housing:#ece6d8; --housing-light:#fffaf0 }
 body {
   max-width:1300px; margin:0 auto; min-height:100dvh;
   background:linear-gradient(115deg,var(--housing-light),var(--housing) 60%,var(--housing-edge));

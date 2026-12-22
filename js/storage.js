@@ -3,6 +3,9 @@
 const params = new URLSearchParams(location.search);
 export const dataFile = params.has('sample') ? 'data/sample.json' : 'data/sentai.json';
 export const previewId = params.get('preview');
+// ?remodel=5, 10, 15 and so on to 40 plays the opening of that milestone once; ?hangar=0 to 42 shows the base at that size
+export const remodelPreview = [5, 10, 15, 20, 25, 30, 35, 40].includes(+params.get('remodel')) ? +params.get('remodel') : 0;
+export const hangarPreview = /^\d+$/.test(params.get('hangar') ?? '') ? Math.min(42, +params.get('hangar')) : null;
 
 // index.html starts the request before the modules load (window.sentaiLogRequest); fetch again if it failed
 // or came back with an error status (a 503 resolves, so the server may have recovered by now).

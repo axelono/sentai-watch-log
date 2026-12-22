@@ -4,6 +4,7 @@
 // (SentaiInstall).
 import { byId } from './dom.js';
 import { rememberInstalled } from './storage.js';
+import { scene as skippable } from './skip.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -23,8 +24,9 @@ export function countUp(number, bar, to) {
   requestAnimationFrame(tick);
 }
 
-// The key seats in the workbench socket and turns, its part flies to the robot, then the key travels to its slot.
-async function installKey(turn, job, slot) {
+// The key seats in the workbench socket and turns, and its part flies to the robot. Returns the key's way out of the
+// socket, for whoever takes it to the vault.
+async function installKey(turn, job) {
   const well = byId('keywell');
   const bounds = well.getBoundingClientRect();
   const lip = well.nextElementSibling.getBoundingClientRect();
@@ -38,11 +40,17 @@ async function installKey(turn, job, slot) {
   await job.fly(turn.sealPoint(byId('stage')));
   byId('lamp').classList.add('lit');
   byId('lamp').animate([{background: '#ffe589'}, {background: '#8fe7b0'}], 420);
-  restoreInsertionMask();
-  await turn.key.animate([{translate: `0 ${depth}px`}, {translate: '0 0'}], 200).finished;
-  press.cancel();
-  well.style.clipPath = '';
-  turn.key.getAnimations().forEach(a => a.cancel());
+  return async () => {
+    restoreInsertionMask();
+    await turn.key.animate([{translate: `0 ${depth}px`}, {translate: '0 0'}], 200).finished;
+    press.cancel();
+    well.style.clipPath = '';
+    turn.key.getAnimations().forEach(a => a.cancel());
+  };
+}
+
+// The short way home, without the base's rooms: the key flies from the socket straight to its slot.
+async function flyHome(turn, slot) {
   const home = slot.firstElementChild.getBoundingClientRect();
   const key = turn.key.getBoundingClientRect();
   const dx = home.left + home.width / 2 - key.left - key.width / 2;
@@ -66,13 +74,14 @@ function holdScroll(stage, rackKey) {
     const spare = Math.max(0, innerHeight - (bottom - box.top));
     scrollBy({top: box.top - spare / 2, behavior: 'instant'});
   }
-  const x = scrollX, y = scrollY;
+  const x = scrollX;
+  let y = scrollY;
   const stop = event => { if (event.cancelable) event.preventDefault(); };
   const keys = event => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key) &&
       !event.target.closest?.('input, textarea, select, [contenteditable]')) event.preventDefault();
   };
-  const pin = () => { if (scrollX !== x || scrollY !== y) scrollTo(x, y); }; // a scrollbar drag still gets through
+  const pin = () => { if (scrollX !== x || Math.abs(scrollY - y) > 1) scrollTo({left: x, top: y, behavior: 'instant'}); }; // a scrollbar drag still gets through
   addEventListener('wheel', stop, {passive: false});
   addEventListener('touchmove', stop, {passive: false});
   addEventListener('keydown', keys);
@@ -84,9 +93,10 @@ function holdScroll(stage, rackKey) {
     removeEventListener('keydown', keys);
     removeEventListener('scroll', pin);
   };
-  // never trap the page: if an animation hangs, give scrolling back after two minutes anyway
-  const safety = setTimeout(release, 120000);
-  return release;
+  // never trap the page: if an animation hangs, give scrolling back after five minutes anyway (the longest key runs over two)
+  const safety = setTimeout(release, 300000);
+  // to(top): the send-off moves the page itself, on the way down to the vault
+  return {release, to(top) { y = top; pin(); }};
 }
 
 // Returns playInstallations(list, {preview}), which plays the key turn and part install for each season in
@@ -98,18 +108,23 @@ export function createInstaller(hq) {
   return async function playInstallations(list = pending, {preview = false} = {}) {
     if (!list.length || rack.inert) return;
     rack.inert = byId('log-next').inert = true;
-    byId('panel').hidden = true;
-    const release = holdScroll(byId('stage'), slotOf(list[0]).firstElementChild);
+    hq.hideDetails();
     const wasLaunched = state.launched;
+    let hold = null;
+    hq.quiet?.(true);
     try {
       for (const season of list) {
+        hold?.release();
+        hold = holdScroll(byId('stage'), slotOf(season).firstElementChild);
         const slot = slotOf(season);
         const realKey = slot.firstElementChild.innerHTML;
         const realLabel = slot.querySelector('small').textContent;
+        const realStatus = slot.dataset.status;
         if (preview) {
           slot.firstElementChild.innerHTML = SentaiKeys.renderKey(season.id, 'empty');
           slot.querySelector('small').textContent = 'Installing…';
         }
+        slot.dataset.status = 'watching'; // its case stands open until the key is home
         centerSlot(slot);
         const n = number(season);
         // the launch season has no part: the robot starts in the bay and its key launches it (DESIGN.md, "The ending")
@@ -125,8 +140,28 @@ export function createInstaller(hq) {
         const job = season.launch
           ? SentaiInstall.launch({...options, onLaunched: () => { state.launched = true; scene(installed); }})
           : SentaiInstall.create({...options, part: n});
+        const installedNow = () => {
+          if (season.launch) state.launched = true;
+          if (preview) return;
+          if (!season.launch) installed.add(n);
+          rememberInstalled(completed.filter(s => s.launch ? state.launched : installed.has(number(s))));
+        };
         try {
-          await installKey(turn, job, slot);
+          let done = skippable(season.launch ? 'Skip launch' : 'Skip key scene');
+          let leaveSocket;
+          try {
+            leaveSocket = await installKey(turn, job);
+            installedNow();
+            // With the base open the key waits for its own scene to end, then rides down to the vault (js/base/sendoff.js).
+            if (hq.sendOff?.()) await job.landingFinished;
+            await leaveSocket();
+          } finally { done(); }
+          const sendOff = hq.sendOff?.();
+          if (sendOff) {
+            hq.quiet?.(false);
+            done = skippable('Skip ride');
+            try { await sendOff({key: turn.key, slot, season, launch: !!season.launch, hold}); } finally { done(); }
+          } else await flyHome(turn, slot);
         } catch (error) {
           console.warn('Showing completed installation without animation.', error);
           job.done();
@@ -135,23 +170,24 @@ export function createInstaller(hq) {
           job.destroy();
           well.style.clipPath = '';
         }
-        if (season.launch) state.launched = true;
-        if (!preview) {
-          if (!season.launch) installed.add(n);
-          rememberInstalled(completed.filter(s => s.launch ? state.launched : installed.has(number(s))));
-        }
+        installedNow();
         slot.firstElementChild.innerHTML = SentaiKeys.renderKey(season.id, 'after');
         slot.querySelector('small').textContent = doneLabel;
+        slot.dataset.status = 'done';
         well.replaceChildren();
         await job.landingFinished;
         if (preview) {
           slot.firstElementChild.innerHTML = realKey;
           slot.querySelector('small').textContent = realLabel;
+          slot.dataset.status = realStatus;
         }
+        hq.quiet?.(true);
       }
+      if (!preview) await hq.openWings?.(hold);
     } finally {
       if (preview) state.launched = wasLaunched;
-      release();
+      hold?.release();
+      hq.quiet?.(false);
       rack.inert = byId('log-next').inert = false;
       byId('assembly').hidden = false;
       scene(installed);

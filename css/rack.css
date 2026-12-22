@@ -1,50 +1,69 @@
-/* Season key rack: one recessed bay per season. */
-.rack-key { height:108px; aspect-ratio:240/545 }
-.rack-key svg { width:100%; height:100% }
-.rack { position:relative; display:flex; gap:10px; overflow-x:auto; padding:14px 12px 12px; margin-top:12px; border-radius:7px;
-  border:3px solid #3b3f37; background:linear-gradient(#171b18,#242a27 40%,#1d221f);
-  box-shadow:inset 0 3px 8px #000b,inset 0 -1px #4a5048; scrollbar-color:#978e78 #2a2e29; scrollbar-width:thin;
-  overscroll-behavior-x:contain }
-/* Each slot is a recessed bay: the key on top, its name on a small plate, its status as a lit chip. */
-.rack button { flex:0 0 clamp(128px,14vw,170px); padding:12px 6px 10px; display:grid; justify-items:center; align-content:start; gap:7px; color:#fff4de;
-  border:2px solid #4b4c43; border-radius:8px; cursor:pointer; font:inherit;
-  background:radial-gradient(ellipse at 50% 32%,#323b35,#171c19 72%); box-shadow:inset 0 2px 7px #000c,0 1px #5a5c52;
-  transition:border-color .2s,box-shadow .2s }
-.rack button > span { max-width:100%; padding:2px 10px; border-radius:3px; transform:skewX(-8deg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  font:700 15px/1.2 var(--font-plate); letter-spacing:.04em; text-transform:uppercase;
-  background:#3a3d36; border:1px solid #5b5d53; color:#e9e4d0 }
-.rack small { display:inline-flex; align-items:center; gap:.45em; color:#cdd1c5; font:12px/1.35 var(--font-screen); text-align:center }
-.rack small::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background:var(--status,#6d7068); box-shadow:0 0 5px var(--status,transparent) }
-.rack button[data-status="planned"] .rack-key,.rack button[data-status="next"] .rack-key { opacity:.72 }
-.rack button[data-status="done"] { --status:#7be79a; border-color:#3f6b4c; box-shadow:inset 0 2px 7px #000c,inset 0 0 14px #7be79a22,0 1px #5a5c52 }
-.rack button[data-status="done"] > span { background:linear-gradient(#c43a35,var(--enamel) 45%,var(--enamel-dark)); border-color:#eed6ab; color:#fff6dc }
-.rack button[data-status="watching"] { --status:#c9a6ff; border-color:#b897ca; box-shadow:inset 0 2px 7px #000c,inset 0 0 12px #9178ab60 }
-.rack button[aria-pressed="true"] { border-color:var(--accent); box-shadow:inset 0 0 12px var(--light),0 0 10px var(--accent) }
-.rack button:hover:not([aria-pressed="true"]) { border-color:#9a937d }
-.rack button:hover,.rack button:focus-visible { outline:2px solid #fff6ce; outline-offset:1px }
-@media(max-width:740px){
-  .rack { scroll-snap-type:x proximity }
-  .rack button { flex-basis:96px; scroll-snap-align:center }
-  .rack button > span { font-size:13px; padding-inline:6px; letter-spacing:.02em }
-  .rack-key { height:74px }
-}
+/* Key vault: one lit glass case per season, on a steel shelf in front of the strongroom (js/base/vault.js).
+   .rack-key stays the case's first child with no padding, because the key flies home to its exact box. */
+[data-floor="vault"] { --head:150px; --foot:92px; overflow-x:clip }
+.rack-rail { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px; align-items:center; margin:0 auto; padding:6px 4px 16px;
+  border-radius:8px 3px; background:linear-gradient(#0b0f1590,#0b0f1540 60%,#0000) }
+/* the shelf the cases stand on, with a strip of light under its lip */
+.rack-rail::after { content:""; position:absolute; inset:auto -4px 0; height:16px; border-radius:2px;
+  background:linear-gradient(#e9eef2,#8d97a2 22%,#4a535d 60%,#ffe6a8 62%,#e3ae3c 78%,#6b4a10); box-shadow:0 8px 18px #000c,0 3px 14px #ffd98a55 }
+.rack { position:relative; display:flex; gap:9px; overflow-x:auto; padding:8px 6px 10px; scrollbar-color:#b9a066 #1a1f27; scrollbar-width:thin; overscroll-behavior-x:contain;
+  mask-image:linear-gradient(90deg,#0000,#000 14px calc(100% - 14px),#0000) }
+.rack-key { height:112px; aspect-ratio:240/545; position:relative; z-index:1 }
+.rack-key svg { width:100%; height:100%; filter:drop-shadow(0 5px 3px #000a) }
 
-.rack-rail { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:5px; align-items:center;
-  margin-top:9px; padding:4px; border:3px ridge #807f8f; border-radius:8px 3px; background:#161b29 }
-.rack { margin:0; border:0; padding:6px; background:linear-gradient(#121923,#272c39 30%,#131924); box-shadow:none }
-.rack button { border-radius:8px 3px; background:linear-gradient(130deg,#242d3a,#111821);
-  border-color:#434759; box-shadow:inset 0 2px 6px #080b12 }
-.rack button[aria-pressed="true"] { border-color:#7cddff; box-shadow:inset 0 0 10px #349cd266,0 0 4px #60cdff }
-.rail-arrow { min-height:44px; padding:0 5px; color:#ffd553; background:linear-gradient(#404757,#222936);
-  border:2px outset #9d91a0; border-radius:4px; cursor:pointer }
-.rail-arrow:focus-visible { outline:2px solid white }
+.rack button { --season:#3a4450; --season-accent:#c9d2da; position:relative; flex:0 0 clamp(124px,13.4vw,158px); padding:20px 6px 8px; display:grid; justify-items:center; align-content:start; gap:9px;
+  color:#fff4de; cursor:pointer; font:inherit; border:3px solid; border-color:#cfd6dc #6f7a85 #3f474f #aab4bd; border-radius:7px 7px 3px 3px;
+  background:linear-gradient(#0000 71%,#2b323a 71.5%,#171b20),radial-gradient(ellipse at 50% 100%,#3a424c,#0000 60%),linear-gradient(#10151b,#1a2028);
+  box-shadow:0 10px 16px #0009,inset 0 0 0 1px #0008,inset 0 14px 22px #000c; transition:border-color .25s,box-shadow .25s }
+/* the pane: two bright slants of reflection over everything behind it */
+.rack button::after { content:""; position:absolute; inset:0 0 29%; pointer-events:none; z-index:2; border-bottom:1px solid #ffffff30;
+  background:linear-gradient(112deg,#0000 12%,#ffffff2e 13% 24%,#0000 25% 31%,#ffffff18 32% 36%,#0000 37%),linear-gradient(#ffffff14,#0000 30%) }
+/* a finished case is bolted shut at its corners */
+.rack button[data-status="done"]:not([data-case="open"],[data-case="closing"]) { --bolt:#5a3a08 1.4px,#ffeeb4 2px,#c08a28 3.6px,#5a3a08 4.4px,#0000 5px }
+/* the case lamp */
+.rack button::before { content:""; position:absolute; top:3px; left:18%; right:18%; height:5px; border-radius:2px; background:#39424c; box-shadow:inset 0 1px #0008 }
+.rack button > span { position:relative; z-index:3; max-width:100%; padding:3px 9px; border-radius:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font:700 15px/1.2 var(--font-plate); letter-spacing:.035em; text-transform:uppercase; background:#2b3138; border:1px solid #59626c; color:#dfe4e6 }
+.rack small { position:relative; z-index:3; display:inline-flex; align-items:center; gap:.45em; color:#d3d8da; font:12px/1.3 var(--font-screen); text-align:center }
+.rack small::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background:var(--status,#79828b); box-shadow:0 0 5px var(--status,transparent) }
+.rack button:is([data-status="planned"],[data-status="next"]) .rack-key { opacity:.6 }
+/* finished: the lamp is on, the key stands in its season's colour, and the plate is engraved brass */
+.rack button[data-status="done"] { --status:#7be79a; border-color:#fff0b8 #c08a28 #7a5312 #e6b550;
+  background:radial-gradient(circle at 7px 7px,var(--bolt,#0000,#0000)),radial-gradient(circle at calc(100% - 7px) 7px,var(--bolt,#0000,#0000)),radial-gradient(circle at 7px calc(100% - 7px),var(--bolt,#0000,#0000)),radial-gradient(circle at calc(100% - 7px) calc(100% - 7px),var(--bolt,#0000,#0000)),
+    linear-gradient(#0000 71%,#3a2c12 71.5%,#1d1608),radial-gradient(ellipse 75% 62% at 50% 42%,color-mix(in srgb,var(--season) 72%,#fff),color-mix(in srgb,var(--season) 82%,#000) 58%,color-mix(in srgb,var(--season) 34%,#000));
+  box-shadow:0 10px 16px #0009,inset 0 0 0 1px #0008,inset 0 24px 26px -10px #fff2cc73,0 0 16px color-mix(in srgb,var(--season) 45%,transparent) }
+.rack button[data-status="done"]::before { background:#fff8e0; box-shadow:0 0 9px 3px #ffe6a0,0 8px 26px 8px #ffeec266 }
+.rack button[data-status="done"] > span { background:linear-gradient(#ffeeb0,#e0ae46 55%,#b98325); border-color:#7a5312; color:#2a1a04; text-shadow:0 1px #fff3c880; box-shadow:inset 0 1px #fffbe6,0 2px 3px #0008 }
+/* in progress: the case stands open, its key is down on the bench */
+.rack button[data-status="watching"] { --status:#c9a6ff; border-color:#e3d2ff #8e6fb4 #5b4378 #c4a8e6; box-shadow:0 10px 16px #0009,inset 0 0 18px #9178ab80 }
+.rack button[data-status="watching"]::after { inset:0 0 88%; background:linear-gradient(#ffffff40,#ffffff18); border-bottom:2px solid #d8c4f4 }
+.rack button[data-status="watching"]::before { background:#d9c2ff; box-shadow:0 0 9px 2px #c9a6ff99 }
+.rack button[aria-pressed="true"] { outline:3px solid #7cddff; outline-offset:2px }
+.rack button:hover:not([aria-pressed="true"]) { outline:2px solid #fff6ce; outline-offset:2px }
+.rack button:focus-visible { outline:3px solid #fff6ce; outline-offset:2px }
+
 .rack-rail:has(#keys[inert]) .rail-arrow { visibility:hidden }
-.rail-arrow { font-size:0; min-width:24px }
-.rail-arrow::before { content:""; display:block; margin:auto; width:9px; height:14px; background:#ffda54;
-  clip-path:polygon(100% 0,100% 100%,0 50%) }
-#rack-next::before { transform:rotate(180deg) }
+
+/* the send-off: the pane is up while the key comes in, then slides down (js/base/sendoff.js) */
+.rack button::after { transition:inset .95s cubic-bezier(.5,0,.3,1) }
+.rack button[data-case="open"] .rack-key svg { visibility:hidden }
+.rack button[data-case="open"]::after { inset:0 0 90%; background:linear-gradient(#ffffff55,#ffffff22); border-bottom:3px solid #e6eef4 }
+.rack button[data-case="open"][data-status]::before { background:#fff8e0; box-shadow:0 0 9px 3px #ffe6a0 }
+
+/* the armoured wall and its round door: one button in front of the cases until it is pressed (js/base/vault.js) */
+.vault-door { position:absolute; top:0; margin:0; padding:0; border:0; border-radius:0; background:none; max-width:none !important; min-height:0; z-index:4; cursor:pointer; -webkit-tap-highlight-color:transparent }
+.vault-door[hidden], .vault-shut[hidden] { display:none }
+.vault-door canvas { display:block; width:100%; height:100%; max-width:none }
+.vault-door:focus-visible { outline:3px solid #ffe89c; outline-offset:-6px }
+.vault-door.moving { cursor:default }
+.vault-door.moving > span { opacity:0 }
+[data-floor="vault"]:has(#keys[inert]) :is(.vault-door,.vault-shut) { pointer-events:none }
+[data-floor="vault"]:has(#keys[inert]) :is(.vault-door > span,.vault-shut) { visibility:hidden }
+[data-floor="vault"] > .nameplate { z-index:5 }
 @media(max-width:740px){
-  .rack button { flex-basis:clamp(100px,24vw,135px); padding-inline:3px; gap:4px }
-  .rack button > span { padding-inline:3px }
-  .rack small { gap:3px; font-size:11px }
+  [data-floor="vault"] { --head:104px; --foot:70px }
+  .rack { scroll-snap-type:x proximity; gap:7px }
+  .rack button { flex-basis:clamp(106px,28vw,132px); scroll-snap-align:center; padding-inline:4px; gap:7px }
+  .rack button > span { font-size:14px; padding-inline:5px; letter-spacing:.01em }
+  .rack-key { height:92px }
 }

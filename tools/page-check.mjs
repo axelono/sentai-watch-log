@@ -188,6 +188,94 @@ test('install preview plays through, with one named key image during the turn', 
   await close();
 });
 
+describe('base', () => {
+  test('base: a room opens behind every floor, and a wing opening ends with the wing on the page', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample&remodel=20');
+    await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+    assert.equal(await page.locator('.floor > canvas.room').count(), await page.locator('.floor').count());
+    await page.locator('canvas.remodel').waitFor({ state: 'attached', timeout: 20_000 });
+    const session = await page.context().newCDPSession(page);
+    await session.send('Animation.setPlaybackRate', { playbackRate: 6 });
+    await page.locator('canvas.remodel').waitFor({ state: 'detached', timeout: 60_000 });
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: the hangar is rebuilt at its milestones, and the page keeps the stage it had until the doors shut', { timeout: 90_000 }, async () => {
+    const stage = page => page.evaluate(() => document.documentElement.dataset.stage);
+    for (const [seasons, wanted] of [[0, '0'], [7, '1'], [17, '2'], [27, '3'], [37, '4']]) {
+      const { page, problems, close } = await open('?sample&hangar=' + seasons);
+      await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+      assert.equal(await stage(page), wanted, seasons + ' seasons');
+      assert.deepEqual(problems, []);
+      await close();
+    }
+    const { page, problems, close } = await open('?sample&remodel=25');
+    await page.locator('canvas.remodel').waitFor({ state: 'attached', timeout: 30_000 });
+    assert.equal(await stage(page), '2');
+    const session = await page.context().newCDPSession(page);
+    await session.send('Animation.setPlaybackRate', { playbackRate: 6 });
+    await page.locator('canvas.remodel').waitFor({ state: 'detached', timeout: 60_000 });
+    assert.equal(await stage(page), '3');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: Skip ends the scene that is playing, one press each, and the season still installs', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample&preview=kakuranger');
+    for (const label of ['Skip key scene', 'Skip ride']) {
+      const button = page.locator('#skip', { hasText: label });
+      await button.waitFor({ state: 'visible', timeout: 30_000 });
+      await button.evaluate(b => b.click());
+      await page.waitForFunction(l => { const b = document.getElementById('skip'); return b.hidden || b.textContent !== l; }, label, { timeout: 20_000 });
+    }
+    await page.waitForFunction(() => document.getElementById('skip').hidden && !document.querySelector('.skip-curtain'), null, { timeout: 20_000 });
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: the vault door opens when pressed and stays open until Close door', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample');
+    await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+    const door = page.getByRole('button', { name: 'Open the vault' }), shut = page.getByRole('button', { name: 'Close door' });
+    const inert = () => page.evaluate(() => document.querySelector('.rack-rail').inert);
+    await door.evaluate(b => b.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(1000);
+    assert.equal(await door.isVisible(), true, 'scrolling alone leaves it shut');
+    assert.equal(await inert(), true);
+    await door.evaluate(b => { b.focus(); b.click(); });
+    await shut.waitFor({ state: 'visible', timeout: 30_000 });
+    assert.equal(await door.isVisible(), false);
+    assert.equal(await inert(), false);
+    assert.equal(await page.evaluate(() => !!document.activeElement.closest('#keys')), true, 'the keyboard goes in too');
+    await shut.evaluate(b => { b.focus(); b.click(); });
+    await page.waitForFunction(() => document.activeElement?.matches('.vault-door:not(.moving)'), null, { timeout: 30_000 });
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: on a phone the season details are a sheet that closes from outside, with nothing left behind', async () => {
+    const { page, problems, close } = await open('?sample');
+    await page.locator('#keys button').nth(12).evaluate(b => b.click());
+    const panel = page.locator('#panel');
+    assert.equal(await panel.evaluate(p => p.matches(':popover-open')), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'close');
+    assert.ok(await panel.evaluate(p => Math.abs(p.getBoundingClientRect().bottom - innerHeight) < 400));
+    await page.mouse.click(200, 30);
+    await page.waitForFunction(() => document.getElementById('panel').hidden, null, { timeout: 5_000 });
+    assert.equal(await panel.evaluate(p => p.hasAttribute('popover')), false);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('base: every season has a premise line', async () => {
+    const { PREMISES } = await import('../js/premises.js');
+    const { seasons } = JSON.parse(await readFile(join(ROOT, 'data/sentai.json'), 'utf8'));
+    assert.deepEqual(seasons.filter(s => !PREMISES[s.id]).map(s => s.id), []);
+  });
+});
+
 // The log button logs directly (js/log-button.js, js/log-dispatch.js). GitHub is never reached: the dispatch
 // endpoint is answered here, and the token is a made-up string shaped like one.
 describe('log button', () => {
