@@ -20,7 +20,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
-| 13 | Zyuranger | ChatGPT | Two eggs carried up through geological time | The eggs hatch and the young take their first steps |
+| 13 | Zyuranger | ChatGPT | A museum winds backwards into a child’s prehistoric sketchbook | The robot and sea dragon brace the splitting land. A spent crayon leaves gold in every scar. |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
@@ -174,11 +174,13 @@ Canvas scenery and models surround the SVG ignition key and guards. Reduced moti
 
 ### 13. Zyuranger
 
-**Zyuranger — The Last Two Eggs.** Keep the fossil key, five guardian engravings and mirrored thigh guards (part 13). Protecting a pair of eggs gives the two pieces a job before they become armour. This is an original vignette inspired by the premise. The SVG key, guards and robot sit between two Canvas layers. Reduced motion skips the sequence.
+**Zyuranger — The Other Side of the Page.** The child drew five guardians in a sketchbook and a sixth on the back cover. Keep the fossil key and the two thigh guards (part 13). The gold crayon draws a way across both gaps.
 
-- **Awakening (45 s).** Five guardian marks wake in the fossil beds and break the key out of amber. The rock gives way to a volcanic valley. The beasts cross at close range, revealing the eggs as three claws rake the view.
-- **Shelter (46 s).** The guards run alongside the eggs, then tip together to shield them from the falling meteor. The view turns up through the ribs of an enormous fossil as the two eggs climb through geological time.
-- **First steps (44 s).** At the dig site the eggs settle into nests. Two lifts raise the fossil casts, which crumble off the thigh guards. Each plate strikes home on a separate beat. The eggs hatch a few seconds apart, and the young take their first steps while the guardians watch.
+- **After hours (48 s).** A sketchbook stirs in the museum. The fossil turns its head. The key winds the hall back through time. The pillars stay in place as the temple appears and the T-Rex comes to life, from its articulated feet to its snapping jaws.
+- **The missing page (72 s).** The crayon redraws the collapsing bridge just ahead of a stampede. Follow the pterosaur to the kingdom. When the shadow witch rips the paper, the ground splits too. Temple stones tumble and rivers spill into the gap. Two stone tablets shed their shells. A green flute calls an antlered sea dragon up through the surf.
+- **The binding (82 s).** The dragon hooks the opposite ledge. The thigh guards lock onto the bracing robot as its feet skid. Two repairs snap. The wrapper unravels, the tip breaks and the robot catches the falling crayon. It draws the last stitch and the five guardians pull the land together. The gold stays in the cliffs and on the illustrated page. The sixth guardian appears on the back cover. The spent stub and wrapper lie beside the flute.
+
+Canvas models and the original guardian illustrations share the stage with the SVG key and guards. Reduced motion skips the sequence.
 
 ### 14. Dairanger
 
