@@ -13,13 +13,13 @@ One look, place and closing shot per season, so the next key can pick something 
 | 3 | Goggle-V | ChatGPT | Five CRTs, five lost civilisations, acrobats on a stained-glass floor | The floor stands up as a rose window and the CRTs judge the landing |
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
 | 5 | Bioman | ChatGPT | One lake shore across five centuries | The five-colour flower opens in morning rain |
-| 6 | Changeman | ChatGPT | A battlefield and five mythical beasts | The dragon rides the beam back into the cannon; ash drifts down |
+| 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
 | 7 | Flashman | ChatGPT | A coastal lighthouse, a train and an alien collector's ship | The train crosses the bridge and a child rides safely past the lighthouse |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | ChatGPT | An empty classroom, two white flowers, a living sea | A butterfly settles on one of the flowers |
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
-| 12 | Jetman | ChatGPT | Five flight paths learning to draw one V | One pilot sneaks a roll into the flyby and rejoins the V |
+| 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
 | 13 | Zyuranger | ChatGPT | Two eggs carried up through geological time | The eggs hatch and the young take their first steps |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
@@ -98,13 +98,13 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 6. Changeman
 
-**Changeman — The Earth Strikes Back.** Keep the fractured Earth crest and the paired shoulder joint (part 06). The military launch mechanism calls on the five mythical beasts of Earth Force.
+**Changeman — Fault Command.** The five fractures in the Earth crest map the fault under a military airfield. A pair of shoulder bearings (part 06) lets Earth Force turn the base into a trap.
 
-- **Operation Earth Force (44s)** — incoming shells jam the drive. The ground splits, the guardians break through and the dragon grips the key to force the last quarter turn.
-- **The Battlefield (48s)** — the griffin carries the two hubs, the pegasus intercepts artillery, the mermaid raises a tidal wall and the phoenix burns through the net.
-- **Earth’s Counterattack (46s)** — the joints dock just in time to catch the weapon’s beam. The dragon rides it back into the cannon. Ash drifts over the six-part frame as the view returns to the real hangar.
+- **Scramble (46 s).** The emergency lock jams. Two interceptors take off under a sunset sky as an invasion drill descends through their fire. The seismograph jumps. The key turns, the crest cracks and the two sides of the runway slide apart.
+- **Counterspin (58 s).** Follow the drill underground to a wheel bearing the dragon, griffin, pegasus, mermaid and phoenix. Both shoulder hubs engage. A cutaway shows the drill losing its grip as the wheel reverses. All five spirits break loose together and the bearings climb out.
+- **Fault Command (50 s).** The hubs seat on the six-part frame above the chasm. Its shafts pivot two banks of teeth around the drill. Five shock waves run over the base. The runway closes beneath a five-colour flypast in daylight.
 
-The SVG key and separate shoulder hubs sit between Canvas layers. Reduced motion skips all three acts.
+The key and both separate hubs use the log’s SVG artwork. The aircraft, drill, hinged banks and unfinished robot use the shared model kit. Reduced motion skips the film.
 
 ### 7. Flashman
 
@@ -157,11 +157,13 @@ The shared Canvas theatre draws the paper world around the original SVG assets. 
 
 ### 12. Jetman
 
-**Jetman — The Sky Is Falling.** Keep the wing key and both hip guards (part 12). The story is five separate flight paths learning to draw a V. Use original wing suits and a faceted dimensional intruder. The shared theatre puts the SVG key, guards and robot between Canvas layers. Reduced motion skips the three acts.
+**Jetman — Catch Me.** Keep the swept wing key and both hip guards (part 12). Stay in the red pilot's first-person view except for one distant shot in freefall. The empty hand frame already belongs to the robot at this point.
 
-- **The Accident (49 s).** In the orbital test rig only the red chamber activates on cue. The breach sends four signals into a city street, a field, a mansion and a building site. The wings on the key set the beat for five uneven flyers.
-- **Five People Who Cannot Fly (54 s).** A near miss, recovery rolls and a dive into a folding street canyon. Day and night pull the two guards apart, with three pilots on one side and two on the other. Stack the cities on phones and put them side by side on wider screens. The squadron closes the gap.
-- **The Perfect Formation (53 s).** The skyline bends into the breach. Five sonic passes spiral into one bird, turn edge on and cut the intruder apart. The guards lock together. One pilot sneaks a roll into the victory flyby and rejoins the V.
+- **Ignition (43 s).** The key seats in the console. The gauges come alive, the canopy seals and the other four aircraft take off beside us. Bank above the airfield.
+- **Break (65 s).** A dimensional attacker splits the formation over the city. Roll between towers and climb through a thunderhead. A hit fractures the canopy. The radar, needles and warning lamps die separately before ejection.
+- **Catch Me (63 s).** Reach for the tumbling aircraft. For eight seconds only, pull away to a tiny pilot against the sun. Return to the pilot's eyes for four diving escorts and an opening mechanical hand. Ride the wrist of the actual eleven-part robot. Two jets deliver the hip guards. Look up along the frame as the hand rises above the clouds. A red feather settles in the pilot's glove.
+
+Canvas scenery and models surround the SVG ignition key and guards. Reduced motion skips all three acts.
 
 ### 13. Zyuranger
 
