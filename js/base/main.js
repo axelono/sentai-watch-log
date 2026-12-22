@@ -2,7 +2,7 @@
 // once the log is on screen and update() whenever something the rooms show has changed.
 import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced, hold, release } from './engine.js';
 import { useModels, onCrew } from './props.js';
-import { ERAS } from './looks.js';
+import { STAGES, stageOf } from './looks.js';
 import { moveLift } from './shell.js';
 import { hangar } from './hangar.js';
 import { roof } from './roof.js';
@@ -11,6 +11,7 @@ import { vault, hangDoor } from './vault.js';
 import { hall } from './hall.js';
 import { play } from './sendoff.js';
 import { play as playRemodel } from './remodel.js';
+import { play as playUpgrade } from './upgrade.js';
 
 const rooms = { roof, deck, hangar, vault, hall };
 let state = null;
@@ -40,7 +41,8 @@ export async function open(now) {
   start();
   document.documentElement.dataset.base = 'open';
 }
-function assign(now) { Object.assign(state, now, { era: ERAS[now.era] || ERAS.Showa }); }
+// The number of finished seasons the base knows of decides its stage, and the stage its look.
+function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: STAGES[stage] }); }
 export function update(now) {
   if (!state) return;
   assign(now);
@@ -54,3 +56,5 @@ export function quiet(on) { if (on !== still) { still = on; if (on) hold(); else
 export const sendOff = options => play({ ...options, state });
 // A new wing opens; before() puts it on the page while the shutters are closed.
 export const remodel = options => playRemodel({ ...options, state });
+// The hangar is rebuilt around the robot at 5, 15, 25 and 35 finished seasons.
+export const upgrade = options => playUpgrade({ ...options, state });

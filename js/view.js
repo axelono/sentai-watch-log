@@ -111,15 +111,21 @@ function bayWidth() {
   return height ? Math.max(400, 560 * box.clientWidth / height) : 400;
 }
 
+// The lights in the robot's visor, in its own 400 x 560 units.
+export const EYES = '<g class="robot-eyes"><radialGradient id="robot-eye-glow"><stop offset="0" stop-color="#7ff0ff" stop-opacity=".85"/><stop offset="1" stop-color="#7ff0ff" stop-opacity="0"/></radialGradient><ellipse cx="200" cy="74.5" rx="32" ry="14" fill="url(#robot-eye-glow)"/><path d="M187.5 70.5H212.5L210.4 78.4H189.6Z" fill="#5fe4ff" stroke="#0b2a3a"/><path d="M190.5 72.6H209.5L208.6 75.4H191.4Z" fill="#f4ffff"/></g>';
+
 // The bay itself is the room behind the page (js/base/hangar.js), so this draws the robot alone in the bay's box.
 // outside: after the launch the robot stands outside under the sky instead of in the bay.
-export function renderScene(era, parts, highlight, outside = false) {
+export function renderScene(look, parts, highlight, outside = false) {
   const box = byId('robot');
   const width = bayWidth();
-  box.innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width, outside, bare: true });
+  // from the control room on its eyes are lit, until its own ignition lights go in
+  const eyes = look.awake && !outside && ![...parts].includes(41) ? EYES : '';
+  const draw = width => { box.innerHTML = SentaiHangar.scene('Reiwa', [...parts], { highlight, accent: look.accent, label: outside ? 'The robot outside the hangar' : 'The robot in the hangar' }, { width, outside, bare: true }).replace(/<\/svg>$/, eyes + '</svg>'); };
+  draw(width);
   // the first render sizes the box; draw once more if the panel turned out wider than that
   const fitted = bayWidth();
-  if (Math.abs(fitted - width) > 8) box.innerHTML = SentaiHangar.scene(era, [...parts], { highlight }, { width: fitted, outside, bare: true });
+  if (Math.abs(fitted - width) > 8) draw(fitted);
 }
 
 // The workbench: the in-progress season's key in the socket and its part filling up on the tray.
