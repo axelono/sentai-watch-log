@@ -1,0 +1,158 @@
+/* Signs and controls (Axel, 2026-12-21: "the buttons and headers need a visual update"). Everything the page names or
+   lets you press is hardware of the base (docs/DESIGN.md, "Signs and controls"):
+   - a sign is a light box in a steel frame: black glass, lit letters, and an enamel cap with the floor's number;
+   - a button is a push key in a steel housing, with a lamp; it sinks and the lamp flares when it is pressed;
+   - logging has the launch panel: hazard stripes, an episode readout and the one big red dome in the building.
+   Each floor belongs to a ranger, in the order of the lamps in the header, and its signs and lamps wear that colour. */
+:root { --ranger:#e5323f; --ranger-deep:#8e1322; --ranger-lit:#ffb3ac; --cap-ink:#fff;
+  --steel:linear-gradient(170deg,#fbfcfd,#b4bdc7 24%,#6d7883 52%,#cdd5dc 72%,#4a535e); --well:#090b10;
+  --key-top:#4a5669; --key-low:#1d2430; --key-ink:#fff6dc }
+[data-floor="deck"] { --ranger:#2f7be8; --ranger-deep:#123c86; --ranger-lit:#a9d0ff }
+[data-floor="hangar"] { --ranger:#ffc21f; --ranger-deep:#c47d06; --ranger-lit:#ffe9a3; --cap-ink:#231700 }
+[data-floor="vault"] { --ranger:#1fa463; --ranger-deep:#0b5433; --ranger-lit:#a5f5c9 }
+[data-floor="hall"] { --ranger:#ee5a9b; --ranger-deep:#96204f; --ranger-lit:#ffc6de }
+
+/* ---------- signs ---------- */
+.nameplate { --size:29px; position:relative; display:inline-flex; align-items:stretch; width:fit-content; margin:0; border:4px solid #0000; border-radius:5px; transform:skewX(-9deg); white-space:nowrap;
+  background:linear-gradient(#ffffff2e,#ffffff08 46%,#0000 47%) padding-box,radial-gradient(ellipse 80% 130% at 62% 115%,color-mix(in srgb,var(--ranger) 62%,#0000),#0000) padding-box,linear-gradient(#171c28,#05070c) padding-box,var(--steel) border-box;
+  box-shadow:0 0 0 2px #07090d,0 6px 0 1px #07090d,0 12px 16px #000a,0 0 26px color-mix(in srgb,var(--ranger) 55%,#0000);
+  font:italic 800 var(--size)/1 var(--font-plate); letter-spacing:.035em; text-transform:uppercase; color:#fff }
+/* the enamel cap */
+.nameplate > i { display:grid; place-items:center; min-width:1.62em; padding:0 .3em; border-right:3px solid #07090d; color:var(--cap-ink); letter-spacing:0;
+  background:linear-gradient(#ffffff80,#ffffff1a 40%,#0000 41%),linear-gradient(var(--ranger),var(--ranger-deep)); box-shadow:inset 0 0 0 1px #ffffff50 }
+.nameplate > span { padding:.2em .3em .24em .42em; text-shadow:0 0 1px #fff,0 0 .34em var(--ranger-lit),0 0 .85em var(--ranger),0 .06em 0 var(--ranger-deep) }
+/* speed stripes, lit like the letters */
+.nameplate::after { content:""; align-self:center; flex:none; width:1.35em; height:.66em; margin:0 .42em 0 .1em; transform:skewX(-14deg);
+  background:repeating-linear-gradient(90deg,var(--ranger) 0 .21em,#0000 .21em .38em); filter:brightness(1.25) drop-shadow(0 0 5px var(--ranger)) }
+@media(min-width:741px){ .nameplate { --size:42px; border-width:5px } }
+/* hung from the ceiling of the vault and the hall on two rods */
+:is([data-floor="vault"],[data-floor="hall"]) > .nameplate { position:absolute; top:18px; left:50%; max-width:none; margin:0; translate:-50% 0; z-index:5 }
+:is([data-floor="vault"],[data-floor="hall"]) > .nameplate::before { content:""; position:absolute; z-index:-1; left:16%; right:16%; bottom:calc(100% + 4px); height:18px; transform:skewX(9deg);
+  background:linear-gradient(90deg,#3a434d,#e8edf1 40%,#5c6670) left/7px 100% no-repeat,linear-gradient(90deg,#3a434d,#e8edf1 40%,#5c6670) right/7px 100% no-repeat }
+
+/* the one on the roof: the same light box, red all the way across, with the chevron in its cap */
+header .brand { --size:clamp(27px,8.1vw,62px); margin:5px 0 9px -4px; transform:skewX(-7deg);
+  background:linear-gradient(#ffffff66,#ffffff14 44%,#0000 45%) padding-box,linear-gradient(#f0404c,#b3152a 55%,#74101f) padding-box,var(--steel) border-box }
+header .brand > i { min-width:1.3em; background:linear-gradient(#ffffff30,#0000 45%),linear-gradient(#1b2130,#06080d) }
+header .brand > i::before { content:""; width:.86em; height:.86em; background:linear-gradient(#fff6a8,#ffc02d 53%,#df711d); clip-path:polygon(0 6%,50% 48%,100% 6%,83% 55%,50% 93%,17% 55%) }
+header .brand > span { display:grid; max-width:none; font:inherit; color:#fff; text-align:left; padding:.08em .34em .14em .3em; line-height:.9; letter-spacing:-.005em; text-shadow:0 .025em 0 #ffd9c4,0 .05em 0 #7c0f1e,0 .075em 0 #640b17,0 .1em 0 #4b0811,0 .16em .12em #000a }
+.brand small { font:700 clamp(11px,.24em,15px)/1.25 var(--font-plate); letter-spacing:.36em; color:#ffe08a; text-shadow:0 1px #4b0811 }
+header .brand::after { content:none }
+
+/* small signs: the same glass and cap colour, for the headings inside a panel */
+:is(.bench strong,.panel-head h2,#details h4) { width:fit-content; margin:0; padding:3px 14px 4px 18px; transform:skewX(-9deg); font:italic 800 18px/1.15 var(--font-plate); letter-spacing:.05em; text-transform:uppercase; color:#fff;
+  border:2px solid #97a1ac; border-radius:3px; background:linear-gradient(90deg,var(--ranger) 0 8px,#07090d 8px 10px,#0000 10px),linear-gradient(#ffffff26,#0000 48%),linear-gradient(#1b2130,#07090d); box-shadow:0 0 0 1px #07090d,0 3px 0 1px #07090d }
+.bench strong { align-self:start }
+.panel-head h2 { font-size:22px }
+#details h4 { margin:18px 0 9px; font-size:16px }
+
+/* readouts beside a sign */
+#installed { padding:7px clamp(8px,1vw,13px); border:3px solid #0000; border-radius:5px; color:#ffd24d; font:clamp(13px,1.6vw,18px)/1.3 var(--font-screen); text-align:right; text-shadow:0 0 8px #ffb52e99;
+  background:repeating-linear-gradient(0deg,#0004 0 1px,#0000 1px 3px) padding-box,linear-gradient(#1a1408,#080602) padding-box,var(--steel) border-box; box-shadow:0 0 0 2px #07090d,0 4px 0 1px #07090d }
+.bay figcaption { padding-block:2px 6px }
+.roll-controls { padding:3px 2px 9px }
+
+/* ---------- push keys ---------- */
+/* The steel border is the housing. The key stands proud of it on its own dark side (the inset shadow) and sinks when pressed. */
+.console-btn,.rank-switch button,.rail-arrow,.console-select,.log-setup,.vault-door > span { position:relative; min-height:46px; border:4px solid #0000; border-radius:9px; cursor:pointer; color:var(--key-ink);
+  font:800 17px/1 var(--font-plate); letter-spacing:.05em; text-transform:uppercase; -webkit-tap-highlight-color:transparent;
+  background:linear-gradient(#ffffff3d,#ffffff0d 42%,#0000 43%) padding-box,linear-gradient(var(--key-top),var(--key-low)) padding-box,var(--steel) border-box;
+  box-shadow:inset 0 0 0 2px var(--well),inset 0 -7px 0 1px #0009,inset 0 4px 0 -1px #ffffff40,0 0 0 2px var(--well),0 4px 7px 1px #000a; transition:filter .15s }
+.console-btn { display:inline-flex; align-items:center; gap:.5em; padding:1px 16px 7px }
+.console-btn[hidden] { display:none }
+/* its lamp */
+.console-btn::before,.rank-switch button::before { content:""; flex:none; width:8px; height:18px; border-radius:3px; background:linear-gradient(var(--ranger-lit),var(--ranger)); box-shadow:0 0 0 2px var(--well),0 0 9px 1px var(--ranger) }
+:is(.console-btn,.rank-switch button,.rail-arrow,.console-select,.log-setup):hover { filter:brightness(1.18) }
+:is(.console-btn,.rank-switch button,.rail-arrow,.console-select,.log-setup):focus-visible { outline:3px solid #fff3c4; outline-offset:4px }
+:is(.console-btn,.rail-arrow,.log-setup):active,.vault-door:active > span { padding-block:6px 2px; box-shadow:inset 0 0 0 2px var(--well),inset 0 -2px 0 1px #0009,inset 0 7px 9px #000b,0 0 0 2px var(--well),0 0 16px 2px var(--ranger) }
+/* gold: the keys that set something going */
+.replay,#skip,.vault-door > span { --key-top:#ffd95e; --key-low:#d58c0e; --key-ink:#231500; font-style:italic }
+.replay,#skip,.vault-door > span { min-height:52px; font-size:20px; text-shadow:0 1px #fff3b3a0 }
+.replay { margin-block:14px 6px }
+.replay::before,#skip::before { content:none }
+.replay::after { content:"▶\FE0E"; font-size:.72em }
+.vault-door > span { position:absolute; bottom:18px; translate:-50% 0; display:flex; align-items:center; padding:1px 26px 7px; font-size:23px; white-space:nowrap; transition:opacity .35s; animation:vault-sign 3.6s ease-in-out infinite alternate }
+.vault-door:hover > span { filter:brightness(1.1) }
+.vault-door.moving > span { opacity:0 }
+@keyframes vault-sign { to { filter:drop-shadow(0 0 13px #ffd04ccc) } }
+:root[data-motion="paused"] .vault-door > span { animation:none }
+.vault-shut { position:absolute; bottom:calc(var(--slab) + 10px); left:50%; translate:-50% 0; z-index:5 }
+#motion-toggle { min-height:42px; padding-inline:11px; font-size:15px; white-space:nowrap }
+#close { --ranger:#e5323f; --ranger-lit:#ffb3ac }
+
+/* two keys in one housing; the one that is down is lit from inside */
+.rank-switch { display:flex; gap:10px; width:min(100%,520px); margin:0 auto; padding:9px; border:4px solid #0000; border-radius:13px; background:linear-gradient(#232936,#0d1017) padding-box,var(--steel) border-box; box-shadow:0 0 0 2px #07090d,0 8px 16px #000a }
+.rank-switch button { flex:1; display:flex; align-items:center; justify-content:center; gap:9px; min-height:52px; padding:1px 8px 7px; font-size:clamp(15px,4.3vw,20px); font-style:italic; line-height:1.02 }
+.rank-switch button::before { background:#4b2234; box-shadow:0 0 0 2px var(--well) }
+.rank-switch button[aria-pressed="true"] { --key-top:#ff6fae; --key-low:#ffb4d4; --key-ink:#33041a; padding-block:6px 2px; box-shadow:inset 0 0 0 2px var(--well),inset 0 6px 8px #5c0f33b0,0 0 0 2px var(--well),0 0 18px 2px var(--ranger) }
+.rank-switch button[aria-pressed="true"]::before { background:#fff; box-shadow:0 0 0 2px #96204f,0 0 9px 2px #fff }
+
+.rail-arrow { z-index:2; min-height:78px; min-width:38px; padding:0 0 6px; font-size:0 }
+.rail-arrow::before { content:""; display:block; margin:auto; width:15px; height:24px; background:linear-gradient(var(--ranger-lit),var(--ranger)); clip-path:polygon(100% 0,100% 34%,58% 50%,100% 66%,100% 100%,0 50%); filter:drop-shadow(0 0 5px var(--ranger)) }
+#rack-next::before { transform:rotate(180deg) }
+
+#scene-control[hidden] { display:none }
+#scene-control:not([hidden]) { display:flex; align-items:center; gap:9px; font:800 15px var(--font-plate); letter-spacing:.03em; color:#17202c }
+.console-select { appearance:none; padding:1px 36px 7px 13px; text-transform:none;
+  background:linear-gradient(45deg,#0000 50%,var(--ranger-lit) 0) right 18px top 14px/8px 8px no-repeat padding-box,linear-gradient(315deg,#0000 50%,var(--ranger-lit) 0) right 10px top 14px/8px 8px no-repeat padding-box,linear-gradient(#ffffff3d,#ffffff0d 42%,#0000 43%) padding-box,linear-gradient(var(--key-top),var(--key-low)) padding-box,var(--steel) border-box }
+.console-select option { background:#1d2430; color:#fff6dc }
+
+/* ---------- the launch panel ---------- */
+/* js/log-button.js fills it: the season's key in its lock, the episode on the readout, the dome to press. The dome breathes
+   slowly (stilled by Pause motion and reduced motion). */
+.log-button { --season:#376EA7; --season-accent:#FFCB57; position:relative; display:flex; align-items:center; gap:clamp(8px,2.4vw,22px); width:100%; margin:16px 0 18px; padding:10px clamp(6px,2.4vw,24px) 11px clamp(8px,1.4vw,14px); color:#fff6e6; cursor:pointer;
+  font:inherit; text-align:left; appearance:none; border:9px solid #0000; border-radius:15px;
+  background:linear-gradient(#ffffff2b,#0000 30%) padding-box,linear-gradient(#4d5665,#232a35) padding-box,repeating-linear-gradient(-45deg,#ffc81f 0 13px,#14161b 13px 26px) border-box;
+  box-shadow:inset 0 0 0 2px #07090d,inset 0 0 0 4px #aab4bd66,0 0 0 2px #07090d,0 0 0 5px #b4bdc7,0 0 0 7px #07090d,0 12px 18px 4px #000a; -webkit-tap-highlight-color:transparent }
+.log-button[hidden] { display:none }
+.log-button:hover .log-go { filter:brightness(1.12) }
+.log-button:focus-visible { outline:3px solid #fff3c4; outline-offset:9px }
+/* the lock with the season's key in it */
+.log-key { flex:none; display:grid; place-items:center; width:50px; aspect-ratio:1; border:3px solid #0000; border-radius:50%;
+  background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--season) 62%,#fff),var(--season) 52%,color-mix(in srgb,var(--season) 42%,#000)) padding-box,var(--steel) border-box;
+  box-shadow:inset 0 4px 9px #000b,0 0 0 2px #07090d,0 0 14px var(--season-accent) }
+.log-key svg { width:auto; height:37px; filter:drop-shadow(0 2px 1px #000a) }
+/* the readout */
+.log-text { flex:1; align-self:stretch; display:grid; align-content:center; min-width:0; padding:6px 9px 7px; line-height:1.05; border:2px solid #07090d; border-radius:6px;
+  background:repeating-linear-gradient(0deg,#0005 0 1px,#0000 1px 3px),linear-gradient(#211804,#0a0701); box-shadow:inset 0 3px 9px #000,0 1px 0 #ffffff40 }
+.log-button .log-kicker,.log-button .log-season { overflow:hidden; font:13px/1.25 var(--font-screen); letter-spacing:0; color:#ffd98a }
+.log-button .log-kicker { text-transform:uppercase; white-space:nowrap; text-overflow:ellipsis; color:#ffb52e }
+.log-button .log-season { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere }
+.log-ep { white-space:nowrap; font:italic 800 clamp(38px,6.4vw,58px)/.98 var(--font-plate); letter-spacing:.01em; color:#ffc93c; text-shadow:0 0 2px #fff6,0 0 16px #ff9d1ecc }
+/* the dome: LOG is three letters and gets them big */
+.log-button:not([aria-disabled]) .log-go { font-size:calc(var(--dome,72px) * .36) }
+.log-go { position:relative; flex:none; display:grid; place-items:center; width:var(--dome,72px); aspect-ratio:1; margin:3px 8px 9px; border-radius:50%; color:#fff; font:italic 800 calc(var(--dome,72px) * .25)/1 var(--font-plate); letter-spacing:.02em; text-transform:uppercase; text-shadow:0 2px 0 #7a0f1c,0 0 8px #7a0f1c;
+  background:radial-gradient(ellipse 58% 34% at 50% 17%,#fffc,#fff0),radial-gradient(circle at 50% 34%,#ff6a66,#e2202f 48%,#9c0f1f 82%);
+  box-shadow:inset 0 -5px 9px #5a0710,0 7px 0 #6b0a16,0 4px 0 6px #07090d,0 4px 0 11px #cdd5dc,0 5px 0 12px #6d7883,0 5px 0 14px #07090d; transition:translate .07s,box-shadow .07s }
+.log-go::before { content:""; position:absolute; inset:-14px; border-radius:50%; box-shadow:0 0 26px 7px #ff3b3b; opacity:.35; animation:log-breathe 4.5s ease-in-out infinite }
+@keyframes log-breathe { 50% { opacity:1 } }
+:root[data-motion="paused"] .log-go::before { animation:none }
+.log-button:active .log-go { translate:0 6px; box-shadow:inset 0 -3px 8px #5a0710,0 1px 0 #6b0a16,0 -2px 0 6px #07090d,0 -2px 0 11px #cdd5dc,0 -1px 0 12px #6d7883,0 -1px 0 14px #07090d }
+.log-button[data-state="logged"] :is(.log-kicker,.log-ep,.log-season) { color:#9dffb8; text-shadow:0 0 12px #35d06b99 }
+.log-button[data-state="logged"] .log-go { background:radial-gradient(ellipse 58% 34% at 50% 17%,#fffc,#fff0),radial-gradient(circle at 50% 34%,#6cf09a,#17a04f 48%,#0a5a2b 82%); text-shadow:0 2px 0 #0a4a24 }
+.log-button[data-state="logged"] .log-go::before { box-shadow:0 0 26px 7px #35d06b }
+.log-button[data-state="sending"] { pointer-events:none; cursor:progress }
+.log-button[data-state="failed"] .log-kicker { color:#ff9d8f }
+.log-button[data-state="failed"] .log-season { -webkit-line-clamp:3 }
+.log-button[aria-disabled="true"] { cursor:not-allowed }
+.log-setup { display:block; width:fit-content; min-height:42px; margin:0 0 14px auto; padding:1px 14px 7px; font-size:15px }
+.log-setup[hidden] { display:none }
+@media(min-width:741px){ .log-button { --dome:112px; border-width:12px } .log-key { width:88px } .log-key svg { height:68px } .log-text { padding:9px 18px 10px } .log-button .log-kicker,.log-button .log-season { font-size:19px }
+  /* room for the number to stand beside its words */
+  #log-next .log-text { grid-template-columns:auto 1fr; column-gap:26px } #log-next .log-ep { grid-row:1 / 3; font-size:84px } #log-next .log-kicker { grid-column:2; align-self:end } #log-next .log-season { grid-column:2; align-self:start } }
+@media(max-width:380px){ .log-button { --dome:62px } .log-key { width:44px } .log-key svg { height:32px } .log-ep { font-size:32px } }
+
+/* Phones: a pinned copy slides up once the roll-call's has scrolled away. */
+.log-dock { display:none }
+@media (max-width:740px) {
+  .log-dock:not([hidden]) { --dome:56px; display:flex; position:fixed; z-index:40; left:13px; right:13px; width:auto; bottom:calc(13px + env(safe-area-inset-bottom)); margin:0; padding:5px 9px 6px 7px; border-width:7px;
+    transform:translateY(calc(100% + 30px)); visibility:hidden; transition:transform .3s ease,visibility 0s .3s }
+  .log-dock.show { transform:none; visibility:visible; transition:transform .3s ease }
+  .log-dock .log-key { width:46px } .log-dock .log-key svg { height:34px }
+  .log-dock .log-text { grid-template-columns:auto minmax(0,1fr); column-gap:11px; align-items:center; padding-block:3px }
+  .log-dock .log-ep { grid-row:1 / 3; font-size:33px } .log-dock .log-kicker { grid-column:2; align-self:end } .log-dock .log-season { grid-column:2; align-self:start; display:block; white-space:nowrap; text-overflow:ellipsis }
+  .log-dock .log-go { margin:0 6px 5px 7px; box-shadow:inset 0 -4px 7px #5a0710,0 5px 0 #6b0a16,0 3px 0 4px #07090d,0 3px 0 7px #cdd5dc,0 3px 0 9px #07090d }
+  #hq:has(#keys[inert]) .log-dock { visibility:hidden }
+  main:has(.log-dock.show) { padding-bottom:104px }
+}
+@media (prefers-reduced-motion:reduce) { .log-go::before,.vault-door > span { animation:none } .log-go,.log-dock:not([hidden]),.log-dock.show { transition:none } }

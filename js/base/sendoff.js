@@ -1,6 +1,6 @@
 // The season's send-off (Axel, 2026-12-20: "Both, chained"). It plays after the key animation has ended, never over it:
 // the key lifts out of the bench into a glass capsule, a shutter seals the empty socket, the capsule drops through the
-// floors to the vault with the page riding along, the great door rolls open, and the key's case closes and locks behind
+// floors to the vault with the page riding along, the great door swings open, and the key's case closes and locks behind
 // its brass nameplate. The launch key's send-off ends with the whole collection lighting up, first case to last.
 // One Web Animation is its clock, like the keys' own scenes, so pausing or speeding up the page's timeline works on it.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, floorOf, wake } from './engine.js';
@@ -45,7 +45,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     hold.to(lerp(y0, y1, sink));
     const sy = lerp(y0, y1, sink); // drawn against where the page was put, so the two never drift apart
     seal(up(t, BEAT.seal, BEAT.seal + 0.75), up(t, BEAT.seal + 0.7, BEAT.seal + 1.15));
-    const doorU = up(t, BEAT.door + 0.55, BEAT.open + 0.2); setDoor(t < BEAT.door ? 0 : doorU);
+    const doorU = at(t, BEAT.door, BEAT.open + 0.35); setDoor(t < BEAT.door ? 0 : doorU);
 
     const rise = up(t, 0, BEAT.lift + 0.7), h = home(), fly = up(t, BEAT.fly, BEAT.home);
     let x = lerp(from.x, tubeX, up(t, BEAT.lift, BEAT.glass + 0.3)), y = lerp(from.y, ride0, rise), size = lerp(from.h, big, rise), tilt = 0.05 * Math.sin(t * 2.1) * rise;
@@ -143,7 +143,8 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     await clock.finished;
   } catch { /* cancelled: tidy up below */ } finally {
     cancelAnimationFrame(raf);
-    setDoor(null);
+    hold.to(y1);
+    setDoor(1); setDoor(null); // left open, also when the ride was skipped before the door had moved
     if (launch) rack.scrollLeft = rackEnd;
     canvas.remove(); clock.cancel(); key.style.visibility = '';
     delete slot.dataset.case;

@@ -59,15 +59,20 @@ export function dish(c, e, era, x, z, r, L, off = 0) {
 export function pad(c, e, era, x, z, k, L) {
   const M = models(), y = 12 * k, r = 118 * k;
   const base = once('pad' + era.name + k, () => { const st = M.mats.metal(era.steel), dk = M.mats.plastic('#2a2e34'), hz = M.mats.paint(era.floorLine); return M.join(M.lathe([[r, 0], [r * 1.03, y * 0.6], [r, y], [r * 0.9, y]], 36, st), M.lathe([[r * 0.9, y], [r * 0.82, y]], 36, hz), M.lathe([[r * 0.82, y], [0, y]], 36, dk)); });
-  const jet = once('jet' + era.name, () => {
+  const jet = scout(era);
+  M.draw(c, e.P, base, { at: [x, 0, z] }, L, { seam: 0.7 });
+  blot(c, e, x, y, z, 74 * k, 0.5);
+  M.draw(c, e.P, jet, { at: [x, y, z], turn: [0, Math.PI - 0.42, 0], scale: 1.08 * k }, L, { seam: 0.7 });
+  for (let i = 0; i < 6; i++) { const a = i * tau / 6 + 0.3, p = e.at(x + Math.cos(a) * r * 0.95, y + 3, z + Math.sin(a) * r * 0.95); glow(c, p[0], p[1], 13 * k, era.lamp, e.still ? 0.7 : 0.45 + 0.4 * Math.sin(e.t * 1.3 - i)); }
+}
+// The scout itself, nose to +x.
+export function scout(era) {
+  const M = models();
+  return once('jet' + era.name, () => {
     const { block, move, join, plate, lathe, mats, loft, details, mirror } = M, wh = mats.paint('#eef1f0'), red = mats.paint(era.trim), dk = mats.metal('#4a525c'), gl = mats.glass('#123048', { alpha: 1 }), ye = mats.paint('#ffcb42');
     const hull = move(loft([{ y: -78, rx: 9, rz: 8, e: 2.4 }, { y: -60, rx: 15, rz: 13, e: 2.6 }, { y: -10, rx: 18, rz: 16, e: 2.6 }, { y: 30, rx: 14, rz: 13, e: 2.3 }, { y: 62, rx: 7, rz: 7 }, { y: 84, rx: 1, rz: 1 }]).mesh(16, 14, wh), { turn: [0, 0, -B], at: [0, 30, 0] });
     const wing = move(plate([[-46, 0], [6, 0], [-34, 58], [-58, 58]], 4, red, { bevel: 1 }), { turn: [-B, 0, 0], at: [-8, 30, -12] });
     const fin = move(plate([[-78, 0], [-44, 0], [-66, 40], [-82, 40]], 4, red, { bevel: 1 }), { at: [0, 42, -2] });
     return join(hull, wing, move(mirror(move(wing, { turn: [0, Math.PI, 0] })), {}), fin, move(M.ball(1, gl, 14, 8), { at: [34, 41, 0], scale: [20, 9, 9] }), move(lathe([[8, 0], [10, 8], [7, 16], [0, 14]], 14, dk), { turn: [0, 0, B], at: [-72, 30, 0] }), ...[[-30, -14], [-30, 14], [36, 0]].map(([a, b]) => move(block(5, 18, 5, dk, { bevel: 1 }), { at: [a, 0, b] })), move(block(30, 3, 33, ye, { bevel: 1 }), { at: [6, 44, 0] }));
   });
-  M.draw(c, e.P, base, { at: [x, 0, z] }, L, { seam: 0.7 });
-  blot(c, e, x, y, z, 74 * k, 0.5);
-  M.draw(c, e.P, jet, { at: [x, y, z], turn: [0, Math.PI - 0.42, 0], scale: 1.08 * k }, L, { seam: 0.7 });
-  for (let i = 0; i < 6; i++) { const a = i * tau / 6 + 0.3, p = e.at(x + Math.cos(a) * r * 0.95, y + 3, z + Math.sin(a) * r * 0.95); glow(c, p[0], p[1], 13 * k, era.lamp, e.still ? 0.7 : 0.45 + 0.4 * Math.sin(e.t * 1.3 - i)); }
 }

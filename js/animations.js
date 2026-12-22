@@ -4,6 +4,7 @@
 // (SentaiInstall).
 import { byId } from './dom.js';
 import { rememberInstalled } from './storage.js';
+import { scene as skippable } from './skip.js';
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -107,7 +108,7 @@ export function createInstaller(hq) {
   return async function playInstallations(list = pending, {preview = false} = {}) {
     if (!list.length || rack.inert) return;
     rack.inert = byId('log-next').inert = true;
-    byId('panel').hidden = true;
+    hq.hideDetails();
     const wasLaunched = state.launched;
     let hold = null;
     hq.quiet?.(true);
@@ -146,15 +147,20 @@ export function createInstaller(hq) {
           rememberInstalled(completed.filter(s => s.launch ? state.launched : installed.has(number(s))));
         };
         try {
-          const leaveSocket = await installKey(turn, job);
-          installedNow();
-          // With the base open the key waits for its own scene to end, then rides down to the vault (js/base/sendoff.js).
+          let done = skippable(season.launch ? 'Skip launch' : 'Skip key scene');
+          let leaveSocket;
+          try {
+            leaveSocket = await installKey(turn, job);
+            installedNow();
+            // With the base open the key waits for its own scene to end, then rides down to the vault (js/base/sendoff.js).
+            if (hq.sendOff?.()) await job.landingFinished;
+            await leaveSocket();
+          } finally { done(); }
           const sendOff = hq.sendOff?.();
-          if (sendOff) await job.landingFinished;
-          await leaveSocket();
           if (sendOff) {
             hq.quiet?.(false);
-            await sendOff({key: turn.key, slot, season, launch: !!season.launch, hold});
+            done = skippable('Skip ride');
+            try { await sendOff({key: turn.key, slot, season, launch: !!season.launch, hold}); } finally { done(); }
           } else await flyHome(turn, slot);
         } catch (error) {
           console.warn('Showing completed installation without animation.', error);
