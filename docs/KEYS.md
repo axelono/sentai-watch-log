@@ -13,7 +13,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 3 | Goggle-V | ChatGPT | Five CRTs, five lost civilisations, acrobats on a stained-glass floor | The floor stands up as a rose window and the CRTs judge the landing |
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
 | 5 | Bioman | ChatGPT | One lake shore across five centuries | The five-colour flower opens in morning rain |
-| 6 | Changeman | ChatGPT | A battlefield and five mythical beasts | The dragon rides the beam back into the cannon; ash drifts down |
+| 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
 | 7 | Flashman | ChatGPT | A coastal lighthouse, a train and an alien collector's ship | The train crosses the bridge and a child rides safely past the lighthouse |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | ChatGPT | An empty classroom, two white flowers, a living sea | A butterfly settles on one of the flowers |
@@ -98,13 +98,13 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 6. Changeman
 
-**Changeman — The Earth Strikes Back.** Keep the fractured Earth crest and the paired shoulder joint (part 06). The military launch mechanism calls on the five mythical beasts of Earth Force.
+**Changeman — Fault Command.** The five fractures in the Earth crest map the fault under a military airfield. A pair of shoulder bearings (part 06) lets Earth Force turn the base into a trap.
 
-- **Operation Earth Force (44s)** — incoming shells jam the drive. The ground splits, the guardians break through and the dragon grips the key to force the last quarter turn.
-- **The Battlefield (48s)** — the griffin carries the two hubs, the pegasus intercepts artillery, the mermaid raises a tidal wall and the phoenix burns through the net.
-- **Earth’s Counterattack (46s)** — the joints dock just in time to catch the weapon’s beam. The dragon rides it back into the cannon. Ash drifts over the six-part frame as the view returns to the real hangar.
+- **Scramble (46 s).** The emergency lock jams. Two interceptors take off under a sunset sky as an invasion drill descends through their fire. The seismograph jumps. The key turns, the crest cracks and the two sides of the runway slide apart.
+- **Counterspin (58 s).** Follow the drill underground to a wheel bearing the dragon, griffin, pegasus, mermaid and phoenix. Both shoulder hubs engage. A cutaway shows the drill losing its grip as the wheel reverses. All five spirits break loose together and the bearings climb out.
+- **Fault Command (50 s).** The hubs seat on the six-part frame above the chasm. Its shafts pivot two banks of teeth around the drill. Five shock waves run over the base. The runway closes beneath a five-colour flypast in daylight.
 
-The SVG key and separate shoulder hubs sit between Canvas layers. Reduced motion skips all three acts.
+The key and both separate hubs use the log’s SVG artwork. The aircraft, drill, hinged banks and unfinished robot use the shared model kit. Reduced motion skips the film.
 
 ### 7. Flashman
 
