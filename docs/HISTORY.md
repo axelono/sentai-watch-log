@@ -47,6 +47,7 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-21: The Sentai themselves appear in a key animation only if justified in the brainstorm (Axel).
 - 2026-12-21: Two old rules dropped (Axel): the whole-robot outline reserved for Denziman (2026-12-12), and the other AI's review of schema changes and big redesigns before a merge (2026-12-08).
 - 2026-12-21: DESIGN.md split into DESIGN.md (what holds now), KEYS.md (every key as it is) and this file, because it had “a lot of outdated stuff” (Axel).
+- 2026-12-22: Axel on Denziman's "The Lights Come Back": "that last animation i'll admit dissapointed me". Rebuilt around the electricity itself in an old inventor's lab ("i say 1", over the hidden base).
 - 2026-12-22: The Kyuranger key is rebuilt as a pinball machine (Axel, planned 2026-12-20). Its black hole is drawn in canvas: no WebGL for one effect (Axel, 2026-12-21).
 
 ## The console page, before the living base (until 2026-12-21)
@@ -209,6 +210,15 @@ This is the working method Axel and Claude settled on while building Changeman t
 ## Replaced key animations
 
 ### Denziman
+
+#### The Lights Come Back (2026-12-21 to 2026-12-22)
+
+**Rebuilt by Claude 2026-12-21 (`keys/seasons/denziman.js`); replaces the undersea story of “The Bell Beneath the Sea”.** Keep the octagonal lightning key, the caretaker dog and part 1, the spine. An enemy that hates light smothers the city, and an ancient electric power wakes and carries the light back. The grime is faceless on purpose.
+
+- **Act 1 (46 s):** grime rolls in off the sea and puts the lit harbour city out block by block. The camera drops into the hidden base, where rings of circuit in dark stone wake from the centre out. Five replies on the dog's scope charge the enamel and the key turns.
+- **Act 2 (49 s):** the spine rides six strikes from dark roof to dark roof. Each strike lights the block under it, until the whole city is lit and the grime has thinned away.
+- **Act 3 (52 s):** the grime gathers into one mass over the bay, every lit roof sends a bolt into it and tears it open, and the spine drops out. The cradle rises, twelve contact arms close in and forty empty contacts light in turn round the lone spine. **Closing shot:** one ball of lightning wanders down to the dog's mast, the robot's bolt answers, 01 / 41.
+- **Lightning:** a stepped leader that feels its way down, then separate random strikes, never the same shape or spot twice. The six bigger moments sit at chosen beats: corona and upward streamers at the key turn; reflections, strikes on open water and frozen rain over the harbour; the ball lightning once at the landing. Strikes light the key, the robot and the dog for real. All of it stays local, with no full-screen flash. Axel closed the lightning work on 2026-12-21.
 
 **Denziman — The Bell Beneath the Sea.** Axel reopened Denziman for this Codex redesign, superseding the earlier freeze for this pass and replacing The Last Signal below. The premise is one caretaker listening for five people after a long silence. Keep the octagonal lightning key, the dog and part 01, the spine. Never reveal the completed robot.
 
