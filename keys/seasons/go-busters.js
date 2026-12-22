@@ -7,14 +7,14 @@
 (function (root) {
   'use strict';
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
-  const { tau, phase, rise, gate, noise, line, poly, disc, fade, glow, theatre, box, ring, ease, frac, rgba, light, deep, curve, ramp, space, soft, rig, model } = root.SentaiKeyTurnKit.canvas;
+  const { tau, phase, rise, gate, noise, line, poly, disc, fade, glow, theatre, box, ring, ease, frac, rgba, light, deep, space, soft, rig, model } = root.SentaiKeyTurnKit.canvas;
   const { aim, depthKey } = space, { bloom } = soft, { track, idle, cycle, sym, blend } = rig;
-  const { mat, mats, lamps, block, lathe, ball, tube, plate, loft, join, move, over, texture, details, faces, paint, draw, shadow, spill, slab, crate, puff, billow, figure, robotRig, robotLook, turn, beams, fillLit, vec } = model;
+  const { mat, mats, lamps, block, lathe, ball, tube, plate, loft, join, move, over, faces, paint, draw, shadow, spill, slab, crate, puff, billow, figure, robotRig, robotLook, turn, beams, fillLit, vec } = model;
   const { sin, cos, PI, min, max, floor, hypot, abs, pow, round, atan2, sqrt, sign, exp } = Math;
   const { add, sub, dot, cross, norm, mix: mid } = vec, app = vec.app;
   const white = '#ffffff', black = '#000000', sides = [-1, 1];
 
-  const lime = '#9be15d', limeH = '#e2ffc6', ice = '#bfeaff', ink = '#0a1420', vir = '#ff2d4f', virD = '#7a0a1e';
+  const lime = '#9be15d', limeH = '#e2ffc6', ice = '#bfeaff', vir = '#ff2d4f', virD = '#7a0a1e';
   const BLUE = 0, RED = 1, YEL = 2, team = ['#2f7bea', '#e5322d', '#f6c62e'];   // the key's three marks, left to right
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const lazy = f => { let v; return () => v ||= f(); };
@@ -111,12 +111,10 @@
   // The two bars of a set as places for railBar(), gap apart from the middle (13 at home; carried, they lie together).
   const twoBars = (at, R, gap, scale = 1) => sides.map(q => ({ at: add(at, app(R, [q * gap, 0, 0]), scale), R, scale }));
   const railLook = (on = 0, solid = 1) => ({ metal: solid >= 1 ? steelM : mat('#a9e4ff', { alpha: 0.3, emit: 0.55, spec: 1.2, gloss: 60, rim: 1.4 }), bolt: midM, strip: mat(tint('#fff4da', lime, on), { emit: 0.15 + 0.85 * on, spec: 0.3 }) });
-  // One layer of a set: slice i of n, as light.
-  const sliceBoxes = (i, n) => BARS.map(x => [x - 3, x + 3, -29 + 58 * i / n, -29 + 58 * (i + 0.94) / n, -4, 4]);
 
   // ---- The Vaglass virus: a phage. A shell of black glass plates round something red, one eye, a ribbed tail with a needle,
   // six long legs that find their own footing. Units: the shell is about 50 tall; its middle is the origin; it looks to -z. ----
-  const shellM = mat('#241019', { spec: 1.6, gloss: 60, metal: 0.55, rim: 1.1 }), jointM = mat('#3a0d18', { spec: 1, gloss: 40, metal: 0.3, rim: 1 }), coreM = mats.glow('#ff2a4a'), hotM = mats.glow('#ff8a7a');
+  const shellM = mat('#241019', { spec: 1.6, gloss: 60, metal: 0.55, rim: 1.1 }), jointM = mat('#3a0d18', { spec: 1, gloss: 40, metal: 0.3, rim: 1 }), coreM = mats.glow('#ff2a4a');
   const outward = (V, v, o) => { let n = [0, 0, 0]; v.forEach((i, k) => { const a = V[i], b = V[v[(k + 1) % v.length]]; n = add(n, cross(a, b), -1); }); n = norm(n); return dot(n, o) < 0 ? { v: [...v].reverse(), n: n.map(x => -x) } : { v, n }; };
   const phageBody = lazy(() => {
     const g = (1 + sqrt(5)) / 2, I = []; for (const a of sides) for (const b of sides) I.push([0, a, b * g], [a, b * g, 0], [b * g, 0, a]);
@@ -292,6 +290,7 @@
     const dock = keyDock(X, Y), cen = [0, wide ? -10 : -120], IRIS = 7.2, FOUND = 24.4, SEEN = 29.4, GO = 38.2;
     const f0 = view([0, 760, -3300], [0, 700, 0], 1400, 1400), f1 = view([-260, 800, -1650], [0, 680, 0], 1200, 1150), f2 = view([330, 610, -1150], [0, 640, 0], 760, 720), f3 = view([60, 500, -1050], [0, 690, 500], 1000, 1120), f4 = view([0, 610, -820], [0, 620, 0], 680, 700);
     let last;
+    bodyPic(); // it takes the browser a moment to draw
     await play(sc, 46000, (b, c, t) => {
       last = [b, c];
       const show = rise(t, 0, 1.4), go = rise(t, 1.0, 3.6), hub = [lerp(start[0], cen[0], go), lerp(start[1], cen[1], go)], down = rise(t, 9.2, 12.2), press = rise(t, GO - 0.6, GO), spin = rise(t, 4.0, 5.2), spin2 = rise(t, GO, GO + 1.1);
@@ -335,13 +334,13 @@
     if (last) keep(...last);
   }
   // Where they belong: a card of glass with the robot on it and its shins picked out.
-  let bodyPic;
+  const bodyPic = lazy(() => model.drawing(root.SentaiRobot.render(33, { highlight: 33, accent: lime, cradle: false }), 400, 560));
   function partCard(c, from, [x, y], u) {
-    const w = 300, h = 420, a = clamp(u * 2 - 1, 0, 1), end = [x, y + h * 0.4]; bodyPic ||= model.drawing(root.SentaiRobot.render(33, { highlight: 33, accent: lime, cradle: false }), 400, 560);
+    const w = 300, h = 420, a = clamp(u * 2 - 1, 0, 1), end = [x, y + h * 0.4]; 
     disc(c, from[0], from[1], 6, lime); line(c, [from.slice(0, 2), [lerp(from[0], end[0], min(1, u * 2)), lerp(from[1], end[1], min(1, u * 2))]], lime, 2.4);
     if (a <= 0) return;
     c.save(); c.globalAlpha *= a; box(c, x, y, w, h, fade(c, x, y, x + w, y + h, 'rgba(210,240,255,.34)', 'rgba(16,44,62,.78)', 'rgba(60,110,140,.55)')); line(c, [[x, y + h], [x, y], [x + w, y], [x + w, y + h], [x, y + h]], rgba(white, 0.7), 2);
-    c.drawImage(bodyPic, x + 45, y + 12, 210, 294); text(c, x + 24, y + 350, 'Shin rails', 36, white, { weight: 600 }); text(c, x + 24, y + 390, 'Part 33, one for each leg', 21, limeH); c.restore();
+    c.drawImage(bodyPic(), x + 45, y + 12, 210, 294); text(c, x + 24, y + 350, 'Shin rails', 36, white, { weight: 600 }); text(c, x + 24, y + 390, 'Part 33, one for each leg', 21, limeH); c.restore();
   }
   // A layer on its way: a sheet of glass lying flat, with the sections of one set (or both) lit in it.
   function layerSheet(c, P, at, s, half, { a = 1, bad = 0, both = true, tip = 0, R: R0 } = {}) {
@@ -393,7 +392,6 @@
       if (near > 0.85) V.feet = V.feet.map((f, i) => { const a = HIP(i); return mid(f, [cos(a) * 262, 742 + sin(a) * 250 + 8 * sin(t * 1.3 + i * 2), -560], rise(near, 0.85, 1)); });
       if (near > 0) items.push(...phage(b, Q, V, lamps({ sky: '#7fc4e0', ground: '#401020', amb: 0.7, rim: '#ff8a9a', sun: { dir: [-0.3, 0.4, -1], col: '#ffd0d8', power: 0.6 } })));
       paint(items); if (near > 0) phageGlow(b, Q, V);
-      b.setTransform(b.getTransform()); 
     }
     b.restore();
     b.save(); b.beginPath(); ringPts.forEach((p, i) => i ? b.lineTo(p[0], p[1]) : b.moveTo(p[0], p[1])); b.closePath(); b.clip();
@@ -472,7 +470,7 @@
       motes(c, P, t, 60, [-330, 330, 20, 420, -260, 220], tint('#e8f8ff', '#ffb0b8', red), 1.3, 0.6, [0, 6, 0]);
 
       // how far along it is
-      const got = clamp((nL + nR) / (2 * N2), 0, 1), pct = t < 1 ? 0 : t > LAND(STARTS[13]) + 0.45 ? 100 : min(98, round(100 * STARTS.reduce((s, q) => s + phase(t, LAND(q) - 0.4, LAND(q) + 0.5) / N2, 0))), ha = gate(t, 1.4, 2.4, 49.6, 50.4), hy = -Y + (wide ? 46 : 120); void got;
+      const pct = t < 1 ? 0 : t > LAND(STARTS[13]) + 0.45 ? 100 : min(98, round(100 * STARTS.reduce((s, q) => s + phase(t, LAND(q) - 0.4, LAND(q) + 0.5) / N2, 0))), ha = gate(t, 1.4, 2.4, 49.6, 50.4), hy = -Y + (wide ? 46 : 120);
       if (ha > 0) { c.save(); c.globalAlpha *= ha; const w = wide ? 420 : 560, h = wide ? 118 : 150, k = h / 118, col = tint(won > 0.5 ? lime : ice, vir, red * (t > 16 ? 1 : 0)); box(c, -w / 2, hy, w, h, fade(c, -w / 2, hy, w / 2, hy + h, 'rgba(255,255,255,.62)', 'rgba(214,232,242,.42)')); line(c, [[-w / 2, hy + h], [-w / 2, hy], [w / 2, hy], [w / 2, hy + h], [-w / 2, hy + h]], rgba(white, 0.95), 2); text(c, -w / 2 + 24 * k, hy + 44 * k, won > 0.5 ? 'Transfer complete' : 'Transfer', 28 * k, '#22303c', { weight: 500 }); text(c, w / 2 - 24 * k, hy + 50 * k, pct + '%', 46 * k, '#16222c', { align: 'right', weight: 300 }); for (let i = 0; i < N2; i++) { const x = -w / 2 + 24 * k + i * (w - 48 * k) / N2, on = i < nL; box(c, x, hy + 72 * k, (w - 48 * k) / N2 - 5, 22 * k, on ? tint(lime, vir, badOf(i)) : 'rgba(40,60,74,.18)'); } c.restore(); }
 
       // what fell off when the iris shut: a claw's length of it, then six small legs, then it is gone under the door
@@ -569,11 +567,11 @@
       ...sides.map(s => move(lathe([[1.1, -9], [1.1, 0]], 7, y), { at: [s * 4.5, -12, 0] })), move(lathe([[0, 0], [17, 0], [17, 3], [0, 3]], 26, r), { at: [0, -24, 0] })); });
 
   // ---- Act 3, "Reboot" (70 s). ----
-  const eyesAt = (x, y) => model.robotAt(x, y).slice(0, 2);
-  const bars3 = (list, m, z, depth = 2) => join(...list.flatMap(([x0, y0, x1, y1, w]) => [1, -1].map(s => { const a = eyesAt(x0, y0), b = eyesAt(x1, y1), dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy), n = [-dy / l * w / 2, dx / l * w / 2]; return over(move(plate([[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]].map(([x, y]) => [s * x, y]), depth, m), { at: [0, 0, z] }), 9); })));
+  const spot = (x, y) => model.robotAt(x, y).slice(0, 2);
+  const bars3 = (list, m, z, depth = 2) => join(...list.flatMap(([x0, y0, x1, y1, w]) => [1, -1].map(s => { const a = spot(x0, y0), b = spot(x1, y1), dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy), n = [-dy / l * w / 2, dx / l * w / 2]; return over(move(plate([[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]].map(([x, y]) => [s * x, y]), depth, m), { at: [0, 0, z] }), 9); })));
   const half = (M, s) => { const keepF = M.F.filter(f => sign(M.V[f.v[0]][0]) === s); return { V: M.V, F: keepF }; };
   // The robot of the bay with everything up to part 32, and lines of light laid into it for when it starts again.
-  const giant = lazy(() => { const leg = bars3([[168, 312, 167, 388, 3.4]], 'eLeg', -17.5), arm = bars3([[113, 244, 113, 288, 3.4]], 'eArm', -21), chest = bars3([[190, 222, 190, 276, 3], [186, 186, 178, 134, 3.4]], 'eChest', -28), visor = over(move(plate([[188.6, 71.6], [211.4, 71.6], [209.6, 77.4], [190.4, 77.4]].map(q => eyesAt(...q)), 2, 'eyes'), { at: [0, 0, -23.6] }), 9);
+  const giant = lazy(() => { const leg = bars3([[168, 312, 167, 388, 3.4]], 'eLeg', -17.5), arm = bars3([[113, 244, 113, 288, 3.4]], 'eArm', -21), chest = bars3([[190, 222, 190, 276, 3], [186, 186, 178, 134, 3.4]], 'eChest', -28), visor = over(move(plate([[188.6, 71.6], [211.4, 71.6], [209.6, 77.4], [190.4, 77.4]].map(q => spot(...q)), 2, 'eyes'), { at: [0, 0, -23.6] }), 9);
     return robotRig(32, { add: { head: visor, chest, legL: half(leg, 1), legR: half(leg, -1), foreL: half(arm, 1), foreR: half(arm, -1) } }); });
   const SLUMP = sym({ hips: [-0.08, 0, 0], chest: [-0.6, 0, 0.05], head: [-0.7, 0.12, 0], armL: [0.72, 0, 0.1], foreL: [0.12, 0, 0], handL: [0, 0, 0], legL: [0.84, 0, 0.06], shinL: [-1.38, 0, 0], footL: [0.56, 0, 0] });
   const PROUD = sym({ chest: [0.04, 0, 0], head: [0, 0, 0], armL: [0.05, 0, 0.2], foreL: [0.42, 0, 0], legL: [0, 0, 0.07], footL: [0, 0, -0.07] });
@@ -607,7 +605,7 @@
       for (const q of [b, c]) q.translate(to.mx * landing + sin(t * 67) * jolt, to.my * landing + cos(t * 59) * jolt);
       const R = signalR(t), taken = rise(t, HIT + 0.6, DEAD), clear = clamp(rise(t, 50.5, 63), 0, 1);
       const W = { clear: lerp(lerp(0.8, 0.12, taken), 1, clear), alarm: taken, R, live: 1 - rise(t, 67, 70), held: taken * (1 - rise(t, 57, 63)), state(x, y, z, n) {
-        const d = hypot(x, z) + y * 0.42, back = R - d - 60 * n, i = max(clamp((HIT + 0.2 + 5200 - 5200 + (t - HIT) * 620 - d - 140 * n) / 60, 0, 1), z < -400 ? clamp((-z - 400 - 100 * n) * 0.03, 0, 1) * clamp((520 - abs(x) + (t - PLAZA) * 90) / 60, 0, 1) : 0); // the avenue it came by was taken already
+        const d = hypot(x, z) + y * 0.42, back = R - d - 60 * n, i = max(clamp(((t - HIT) * 620 - d - 140 * n) / 60, 0, 1), z < -400 ? clamp((-z - 400 - 100 * n) * 0.03, 0, 1) * clamp((520 - abs(x) + (t - PLAZA) * 90) / 60, 0, 1) : 0); // the avenue it came by was taken already
         return back > 0 ? [0, back < 90 + R * 0.05 && t < 68 ? 1 : 0] : [i, 0]; } };
       // --- the robot: on guard, caught, let down on its knees like a puppet; started again; up; and stamping
       const lift = s => STAMPS.reduce((m, [T, q]) => q === s ? max(m, rise(t, T - 1.5, T - 0.5) * (1 - pow(phase(t, T - 0.24, T), 2))) : m, 0), lL = lift('L'), lR = lift('R');
@@ -669,10 +667,10 @@
       const front = lerp(-32, 34, ease(phase(t, 1.2, 4.6))) , fall = pow(phase(t, 4.9, 5.12), 2) * 2, items = [];
       roomBack(b, P, X, Y, L, o); windowOn(b, c, P, X, Y, t, o); draw(b, P, pads(), {}, L);
       const jolt = gate(t, 5.12, 5.14, 5.2, 5.7) * 5; if (jolt) for (const q of [b, c]) q.translate(sin(t * 70) * jolt, cos(t * 61) * jolt);
-      PADS.forEach((p, i) => { const at = [p[0], FOOTY + 1 - fall, 0], M = railSet(), cutM = { V: M.V, F: [] };
+      PADS.forEach((p, i) => { const at = [p[0], FOOTY + 1 - fall, 0], M = railSet();
         // metal below the line, light above it
         shadow(b, P, M, { at, scale: RS }, L, { level: 34.4, a: 0.4 * phase(t, 1.2, 4.6), size: 0.1 });
-        items.push(...faces(b, P, M, { at, scale: RS }, L, { look: railLook(0.5 * (1 - rise(t, 4.6, 6))) }).filter(() => true).map(f => ({ ...f, draw: () => { const y = P.proj([p[0], at[1] + front * RS, -10])[1]; b.save(); b.beginPath(); b.rect(-X * 2, y, X * 4, Y * 4); b.clip(); f.draw(); b.restore(); } }))); void cutM;
+        items.push(...faces(b, P, M, { at, scale: RS }, L, { look: railLook(0.5 * (1 - rise(t, 4.6, 6))) }).map(f => ({ ...f, draw: () => { const y = P.proj([p[0], at[1] + front * RS, -10])[1]; b.save(); b.beginPath(); b.rect(-X * 2, y, X * 4, Y * 4); b.clip(); f.draw(); b.restore(); } })));
         for (let j = 0; j < N2; j++) { const y = -29 + 58 * (j + 0.5) / N2; if (y < front - 2) continue; for (const x of BARS) { const q = [p[0] + x * RS, at[1] + y * RS, 0]; items.push({ d: depthKey(P, q), draw: () => { lightBox(b, P, [-3 * RS, 3 * RS, -29 * RS / N2 * 0.93, 29 * RS / N2 * 0.93, -4 * RS, 4 * RS], { at: q, col: tint(lime, '#7fd2f2', rise(t, 0, 1.4)), a: 0.8, low: 0.75, edge: 1.2 }); } }); } }
         if (front < 30 && t > 1.2) for (const x of BARS) { const q = P.proj([p[0] + x * RS, at[1] + front * RS, -10]); items.push({ d: 0, draw: () => { const w = 3.6 * RS * P.f / q[2]; box(b, q[0] - w, q[1] - 2.4, w * 2, 5, '#f8ffe8'); glow(c, q[0], q[1], w * 4, lime, 0.8); } }); } });
       paint(items);
