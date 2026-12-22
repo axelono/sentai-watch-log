@@ -268,23 +268,47 @@
 
   // The trap. Its black vanes fold over the stolen light like a camera
   // shutter. Each opposing field station releases one bank of four.
-  function citadel(c,x,base,s,t,load,release=0,ruin=0){
-    pose(c,x,base,s,0);
-    for(const d of both){
-      pose(c,0,0);c.scale(d,1);
-      path(c,'M0 12H288L242 -12L198 -33L147 -71L108 -158L77 -161L60 -296L0 -333Z',
-        enamel(c,-305,316,'#303043'),ink,6);
-      for(let j=0;j<4;j++){
-        const a=33+j*41;
-        poly(c,[[a,-41],[a+46,-20],[a+16,-93+j*14],[a,-140+j*27]],'#1a1527','#7194a1',3);
-        line(c,[[a,-32],[a+30,-20]],hot,6);
-      }
-      for(let j=0;j<6;j++)line(c,[[38,-81-j*18],[89,-88-j*18]],j%2?hot:ink,7);
-      for(let j=0;j<10;j++)lamp(c,22+j*19,-7,4,hot,load);
-      c.restore();
+  const model=root.SentaiKeyTurnKit.canvas.model;
+  const {mats,lathe,plate,move,join}=model;
+  const hull=mats.metal('#49506a',{metal:0.48}), trim=mats.metal('#d99259'), vent=mats.glow(hot);
+  const steel=()=>lathe([[300,0],[282,18],[184,49],[105,137],[79,193],[60,290],[8,324]],18,hull,{hard:true});
+  let keep,blade;
+  function fortress(){
+    if(keep)return keep;
+    const fin=join(
+      move(plate([[-8,2],[161,2],[101,48],[64,140],[30,154],[0,71]],44,hull,{bevel:7}),{at:[0,0,-22]}),
+      move(plate([[25,22],[126,20],[76,52],[47,119]],7,trim,{bevel:2}),{at:[0,0,-24]}),
+      move(plate([[44,27],[111,27],[61,44],[48,88]],4,vent),{at:[0,0,-27]}));
+    keep=join(steel(),
+      ...[19,57,89,159,204,245].map((y,i)=>{
+        const r=[282,182,156,101,81,74][i];
+        return lathe([[r,y],[r,y+5],[r+3,y+6],[r+2,y+15],[r-14,y+18]],18,k=>k===0?vent:hull,{hard:true});
+      }),
+      ...seq(12,i=>{
+        const a=tau*i/12;
+        return move(fin,{at:[76*cos(a),0,76*sin(a)],turn:[0,-a,0]});
+      }));
+    return keep;
+  }
+  function polarLight(t,heat){
+    return model.lamps({sun:{dir:[-0.75,0.6,-0.56],col:'#ffdbac',power:1.3},sky:ice,ground:'#6b4262',amb:0.45,
+      points:[{at:[124*sin(t),293,-138*cos(t)],col:hot,power:heat*2.8,reach:167}]});
+  }
+  function citadel(c,x,base,s,t,load,release=0,ruin=0,P){
+    const heat=load*(1-ruin);
+    if(s<0.004)return;
+    // In the flyover the keep shares the ice field's camera. In the two
+    // shore views it is a distant, nearly orthographic silhouette.
+    if(P) {
+      model.draw(c,P,fortress(),{at:[0,-219*ruin,0],scale:1-ruin},polarLight(t,heat));
+      const hub=P.proj([0,293*(1-ruin)-219*ruin,0]);
+      if(!hub||hub[2]<130)return;
+      pose(c,hub[0],hub[1],(1-ruin)*P.f/hub[2]);c.translate(0,293);
+    } else {
+      pose(c,x,base,s);
+      model.draw(c,aim([0,0,-3400],[0,0,0],0,{f:3400}),fortress(),{},polarLight(t,heat));
     }
     pose(c,0,-293,1+0.19*load,t*0.14+release*1.8);
-    const heat=load*(1-ruin);
     if(heat>0)sun(c,0,0,86*heat,t,0.44*heat);
     for(let i=0;i<12;i++){
       const q=rise(release*3,i%3,i%3+1);
@@ -647,7 +671,7 @@
     if(q && q[2]>196)sort.push({d:q[2],draw:()=>{
       const s=P.f/q[2];
       glow(c,q[0],q[1],620*s,hot,0.48);
-      citadel(c,q[0],q[1]+ruin*s*219,s*(1-ruin),t,1,lit.reduce((a,b)=>a+b)/3,ruin);
+      citadel(c,q[0],q[1]+ruin*s*219,s*(1-ruin),t,1,lit.reduce((a,b)=>a+b)/3,ruin,P);
     }});
     space.paint(sort);
     for(let i=0;i<3;i++){
@@ -1020,14 +1044,16 @@
       const col=mixCol(hot,colours[suit],hit);
       stack.push({d:q[2],draw:()=>{
         alpha(c,1-fly,()=>{
-          const hull=[[0,-51],[221,-41],[333,-11],[336,9],[224,45],[0,51]];
-          const plate=side=>hull.map(([v,w])=>point(v,w,side));
-          for(let k=0;k<6;k++){
-            const p=hull[k],n=hull[(k+1)%6];
-            face(c,P,[point(...p,-19),point(...p,19),point(...n,19),point(...n,-19)],'#171326','#ce7d54',2);
-          }
+          // Put the bevels in the rotating tooth's own basis. The
+          // coloured strips stay flush against either exposed surface.
+          blade ||= plate([[-51,0],[-41,221],[-11,333],[9,336],[45,224],[51,0]],38,hull,{bevel:7,side:trim});
+          const R=[-sin(a),sin(bend)*cos(a),-cos(bend)*cos(a),
+            0,cos(bend),sin(bend),cos(a),sin(bend)*sin(a),-cos(bend)*sin(a)];
+          const L=polarLight(t,0);
+          L.points=[{at:[0,altitude,0],col:gold,power:2.2,reach:306},
+            {at:point(176,0,80),col,power:0.73,reach:145}];
+          model.draw(c,P,blade,{at:point(0,0,19),R},L);
           const side=stack===front?19:-19;
-          face(c,P,plate(side),p=>space.vfade(c,p,'#a1a7bd','#36374e','#150f21'),ice,2);
           face(c,P,[[38,-32],[245,-22],[308,0],[218,14],[38,27]].map(p=>point(...p,side)),
             p=>space.vfade(c,p,deep(col),col,ink),ink,4);
           for(let i=0;i<6;i++)seg(c,P,point(61+i*23,-17,side),point(73+i*23,17,side),ice,3);
