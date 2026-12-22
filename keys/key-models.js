@@ -1378,7 +1378,7 @@
   // lens(c, x, y, ring, reach): bends whatever is already drawn on c round the point (x, y), the way a heavy thing bends the
   // light behind it. ring is where a star straight behind it would open into a circle; nothing past reach moves.
   let glassPic;
-  function lens(c, x, y, ringR, reach, { steps = 60 } = {}) {
+  function lens(c, x, y, ringR, reach, { steps = 80 } = {}) {
     if (ringR <= 0.5 || reach <= ringR) return;
     const T = c.getTransform(), k = T.a, W = c.canvas.width, H = c.canvas.height, cx = T.a * x + T.e, cy = T.d * y + T.f, R = reach * k;
     const x0 = max(0, floor(cx - R)), y0 = max(0, floor(cy - R)), x1 = min(W, ceil(cx + R)), y1 = min(H, ceil(cy + R)), w = x1 - x0, h = y1 - y0;
