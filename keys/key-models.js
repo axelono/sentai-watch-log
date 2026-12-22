@@ -1237,7 +1237,190 @@
     const all = (c, P, place, pose, L, o = {}) => placed(o.J || solve(place, pose)).flatMap(p => faces(c, P, p.M, p.place, L, o.looks?.[p.b] ? { ...o, look: o.looks[p.b] } : o));
     return { bones, solve, point, parts: (place, pose, J) => placed(J || solve(place, pose)), faces: all, draw: (c, P, place, pose, L, o) => paint(all(c, P, place, pose, L, o)), shadow: (c, P, place, pose, L, o = {}) => shadow(c, P, placed(o.J || solve(place, pose)), null, L, o) };
   }
+  // ---- Pictures worked out pixel by pixel (Kyuranger, 2026-12-22): planets, a black hole, a dot-matrix screen. ----
+  // Still plain canvas: a small picture is computed each frame and laid on the scene. fbm(x, y, octaves, per, seed) is
+  // cloudy noise from 0 to 1; per wraps x, so a map closes round a globe. raster(w, h, (u, v, o) => …) paints a picture by
+  // setting o to [r, g, b, a], each 0 to 1.
+  const hash2 = (x, y, s) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function fbm(x, y, oct = 4, per = 0, s = 0) {
+    let sum = 0, amp = 0.5, all = 0;
+    for (let o = 0; o < oct; o++) {
+      const xi = floor(x), yi = floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = per ? ((xi % per) + per) % per : xi, b = per ? (a + 1) % per : xi + 1, k = s + o * 7;
+      const p = hash2(a, yi, k), q = hash2(b, yi, k), r = hash2(a, yi + 1, k), t = hash2(b, yi + 1, k);
+      sum += amp * (p + (q - p) * u + (r - p + (p - q - r + t) * u) * v); all += amp; amp *= 0.5; x *= 2; y *= 2; per *= 2;
+    }
+    return sum / all;
+  }
+  function raster(w, h, f) {
+    return texture(w, h, c => {
+      const im = c.createImageData(w, h), D = im.data, o = [0, 0, 0, 1];
+      for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) { o[3] = 1; f((i + 0.5) / w, (j + 0.5) / h, o); D[k] = o[0] * 255; D[k + 1] = o[1] * 255; D[k + 2] = o[2] * 255; D[k + 3] = o[3] * 255; }
+      c.putImageData(im, 0, 0);
+    });
+  }
+  // A square scratch picture n pixels wide, reused by whoever asks next: { pic, c, im }.
+  const plates = new Map();
+  function plateOf(n) {
+    let q = plates.get(n);
+    if (!q) { const pic = document.createElement('canvas'); pic.width = pic.height = n; const c = pic.getContext('2d', { willReadFrequently: true }); plates.set(n, q = { pic, c, im: c.createImageData(n, n) }); }
+    return q;
+  }
+  const texels = new WeakMap();
+  const texelsOf = pic => { let t = texels.get(pic); if (!t) texels.set(pic, t = { w: pic.width, h: pic.height, D: pic.getContext('2d').getImageData(0, 0, pic.width, pic.height).data }); return t; };
+  // The camera's own right, up and forward at a point of the world.
+  function facing(P, at) { const F = norm(sub(at, P.pos)), Rt = norm(cross([0, 1, 0], F)); return { F, Rt, Up: cross(F, Rt), d: hypot(...sub(at, P.pos)) }; }
+  // Is a ball at this place worth drawing? Its middle and size on screen, or null.
+  function discOf(P, at, r) { const v = P.view(at), d = hypot(...v); if (v[2] < P.near + r * 0.2 || d <= r * 1.02) return null; const s = P.screen(v); return { x: s[0], y: s[1], r: P.f * r / sqrt(d * d - r * r), d }; }
+
+  // globe(c, P, at, r, tex, o): a planet, moon or marble with a painted surface. tex is a map twice as wide as high (left
+  // to right once round, north at the top). o: { R (a matrix) or turn, L (lamps; the sun and the point lamps light it), air
+  // (the colour of its atmosphere), airy (how thick), emit (0-1, lit from inside), gloss, alpha }.
+  function globe(c, P, at, r, tex, o = {}) {
+    const q = discOf(P, at, r); if (!q || q.r < 0.6 || !tex) return null;
+    const { F, Rt, Up } = facing(P, at), M = o.R || (o.turn ? turn(...o.turn) : ONE), n = clamp(ceil(q.r * 2 * scaleNow() * 1.5 / 16) * 16, 32, o.res || 256), { pic, c: s, im } = plateOf(n), D = im.data, T = texelsOf(tex), tw = T.w, th = T.h, TD = T.D;
+    const L = o.L || lamps(), lights = [], amb = L.amb * 0.9 + 0.05, sky = lin(L.sky), emit = o.emit || 0, air = o.air ? lin(o.air) : null, airy = o.airy ?? 1, gloss = o.gloss || 0;
+    if (L.sun) lights.push({ d: L.sun.dir, c: lin(L.sun.col).map(v => v * L.sun.power) });
+    for (const p of L.points) { const v = sub(p.at, at), l = hypot(...v), k = p.power * 2 / (1 + (l * l) / ((p.reach || 400) ** 2)); if (k > 0.03) lights.push({ d: norm(v), c: lin(p.col || '#ffffff').map(x => x * k) }); }
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
+      const x = (i + 0.5) / n * 2 - 1, y = 1 - (j + 0.5) / n * 2, rr = x * x + y * y;
+      if (rr >= 1) { D[k + 3] = 0; continue; }
+      const z = sqrt(1 - rr), nx = x * Rt[0] + y * Up[0] - z * F[0], ny = x * Rt[1] + y * Up[1] - z * F[1], nz = x * Rt[2] + y * Up[2] - z * F[2];
+      const qx = M[0] * nx + M[3] * ny + M[6] * nz, qy = M[1] * nx + M[4] * ny + M[7] * nz, qz = M[2] * nx + M[5] * ny + M[8] * nz;
+      const u = (atan2(qz, qx) / tau + 1) % 1 * tw, v = clamp(0.5 - Math.asin(clamp(qy, -1, 1)) / PI, 0, 0.9999) * th, ui = u | 0, vi = v | 0, fu = u - ui, a = (vi * tw + ui) * 4, b = (vi * tw + (ui + 1) % tw) * 4;
+      let lr = sky[0] * amb + emit, lg = sky[1] * amb + emit, lb = sky[2] * amb + emit, day = 0, sp = 0;
+      for (const l of lights) { const w = nx * l.d[0] + ny * l.d[1] + nz * l.d[2], g = w > -0.12 ? (w + 0.12) / 1.12 : 0; lr += l.c[0] * g; lg += l.c[1] * g; lb += l.c[2] * g; day += g; if (gloss) { const h = -(F[0] * (2 * w * nx - l.d[0]) + F[1] * (2 * w * ny - l.d[1]) + F[2] * (2 * w * nz - l.d[2])); if (h > 0) sp += pow(h, 40) * gloss; } }
+      const e = 1 - z, rim = air ? e * e * e * airy * (0.25 + min(1.4, day)) : 0, edge = min(1, (1 - sqrt(rr)) * n * 0.5);
+      for (let m = 0; m < 3; m++) { const w = (TD[a + m] + (TD[b + m] - TD[a + m]) * fu) / 255; D[k + m] = 255 * soft(w * w * (m === 0 ? lr : m === 1 ? lg : lb) + (air ? air[m] * rim : 0) + sp); }
+      D[k + 3] = 255 * edge;
+    }
+    s.putImageData(im, 0, 0);
+    c.save(); c.globalAlpha *= o.alpha ?? 1; c.drawImage(pic, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); c.restore();
+    return q;
+  }
+
+  // How a black hole bends light: u = 1 / r along the path of a ray, in units of the hole's mass, for a ray that passes at
+  // distance b and has swung round by psi. One table for every hole, worked out once.
+  const BC = sqrt(27), BMAX = 24, BN = 176, BK = 60, PN = 224, PMAX = tau * 1.06;
+  let bent;
+  const bRow = b => b < BC ? BK * (1 - sqrt(1 - b / BC)) : BK + (BN - 1 - BK) * sqrt(min(1, (b - BC) / (BMAX - BC)));
+  const bOf = i => i < BK ? BC * (1 - (1 - i / BK) ** 2) : BC + (BMAX - BC) * ((i - BK) / (BN - 1 - BK)) ** 2;
+  function bending() {
+    if (bent) return bent;
+    bent = new Float32Array(BN * PN);
+    for (let i = 0; i < BN; i++) {
+      let u = 0, w = 1 / max(0.04, bOf(i)), gone = 0; const h = PMAX / (PN - 1) / 8;
+      for (let j = 0; j < PN; j++) {
+        bent[i * PN + j] = gone || u;
+        for (let q = 0; q < 8 && !gone; q++) { // Runge-Kutta on u'' = 3 u² - u
+          const f = x => 3 * x * x - x, a1 = w, b1 = f(u), a2 = w + h / 2 * b1, b2 = f(u + h / 2 * a1), a3 = w + h / 2 * b2, b3 = f(u + h / 2 * a2), a4 = w + h * b3, b4 = f(u + h * a3);
+          u += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4); w += h / 6 * (b1 + 2 * b2 + 2 * b3 + b4);
+          if (u > 0.5) gone = 2; else if (u < -0.4) gone = -0.4;
+        }
+      }
+    }
+    return bent;
+  }
+  const lightPath = (b, psi) => { const T = bending(), x = min(BN - 1.001, bRow(b)), y = clamp(psi / PMAX * (PN - 1), 0, PN - 1.001), i = x | 0, j = y | 0, p = x - i, q = y - j, k = i * PN + j; return (T[k] * (1 - q) + T[k + 1] * q) * (1 - p) + (T[k + PN] * (1 - q) + T[k + PN + 1] * q) * p; };
+  // The gas: long streaks along the rings, brighter bundles and dark lanes. Rows are rings, from the inside out.
+  const GW = 512, GH = 88;
+  let gasMap, heatRamp;
+  function gas() {
+    if (gasMap) return gasMap;
+    gasMap = new Float32Array(GW * GH);
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+      const u = i / GW, v = j / GH, bed = fbm(u * 5, v * 13, 3, 5, 3), fine = fbm(u * 7, v * 58, 3, 7, 11), ridge = 1 - abs(2 * fbm(u * 6, v * 36, 3, 6, 23) - 1), lane = fbm(u * 3, v * 22, 2, 3, 41);
+      gasMap[j * GW + i] = max(0.03, 0.22 + 0.9 * (bed - 0.35) + 1.1 * (fine - 0.42) + 1.5 * pow(ridge, 7)) * (lane > 0.56 ? 1 - 2.2 * (lane - 0.56) : 1);
+    }
+    return gasMap;
+  }
+  const HEAT = ['#2a0402', '#7a1604', '#d8480c', '#ff8a2a', '#ffc26a', '#fff0d2', '#f4f6ff', '#c4d8ff', '#9cc0ff'];
+  // blackHole(c, P, at, M, o): a spinning black hole at a point of a space camera's world. M is its size: the dark disc looks
+  // 5.2 M wide each way, the disk of gas runs from o.inner to o.outer (4.2 to 16 M). Every pixel follows its ray round the
+  // hole, so the far side of the disk stands up over it and shows again underneath. o: { R or turn (the disk lies flat in
+  // the hole's own x and z), t (seconds), spin (how fast it turns), power (0-1, how bright the gas is), warm (moves the
+  // whole ramp from cool gas to hot), res, alpha }. Draw what lies behind it first, call lens() there, then this.
+  function blackHole(c, P, at, M, o = {}) {
+    const { inner = 4.2, outer = 16, t = 0, spin = 1, power = 1, warm = 1, alpha = 1 } = o, v0 = P.view(at);
+    if (M <= 0 || alpha <= 0 || v0[2] < P.near * 2) return null;
+    if (!heatRamp) heatRamp = Float32Array.from({ length: 256 * 3 }, (_, i) => { const k = (i / 3 | 0) / 255 * (HEAT.length - 1), a = min(HEAT.length - 2, k | 0); return lerp(lin(HEAT[a])[i % 3], lin(HEAT[a + 1])[i % 3], k - a); });
+    const T = bending(), G = gas(), s0 = P.screen(v0), unit = P.f * M / v0[2], ext = outer * 1.12 + 1.2, half = ext * unit, n = clamp(ceil(half * 2 * scaleNow() * 1.15 / 16) * 16, 64, o.res || 352), { pic, c: s, im } = plateOf(n), D = im.data;
+    const { F, Rt, Up } = facing(P, at), R0 = o.R || (o.turn ? turn(...o.turn) : ONE), ax = [R0[0], R0[3], R0[6]], dn = [R0[1], R0[4], R0[7]], az = [R0[2], R0[5], R0[8]], N = [-F[0], -F[1], -F[2]], nd = dot(N, dn);
+    const lr = Math.log(outer / inner), turned = Float32Array.from({ length: GH }, (_, j) => { const r = inner * Math.exp(lr * (j + 0.5) / GH); return (((spin * t * 2.1 * pow(inner / r, 1.5) + noise(j + 5) * 0.12 * tau) / tau) % 1 + 1) % 1 * GW; });
+    const hit = [0, 0, 0, 0];
+    const shineAt = (u, psi, ex, ey, ez, b) => { // the gas met at 1 / u, seen under its own speed; false when there is none
+      if (u <= 1 / outer * 0.96 || u >= 1 / inner) return false;
+      const r = 1 / u, cp = cos(psi), sp = sin(psi), px = cp * N[0] + sp * ex, py = cp * N[1] + sp * ey, pz = cp * N[2] + sp * ez, phi = atan2(px * az[0] + py * az[1] + pz * az[2], px * ax[0] + py * ax[1] + pz * ax[2]) / tau;
+      const y = clamp(Math.log(r / inner) / lr, 0, 0.9999) * (GH - 1), j = y | 0, fy = y - j, g0 = ((phi + 1) * GW + turned[j]) % GW, g1 = ((phi + 1) * GW + turned[j + 1]) % GW, a0 = g0 | 0, a1 = g1 | 0, f0 = g0 - a0, f1 = g1 - a1;
+      const den = (G[j * GW + a0] * (1 - f0) + G[j * GW + (a0 + 1) % GW] * f0) * (1 - fy) + (G[(j + 1) * GW + a1] * (1 - f1) + G[(j + 1) * GW + (a1 + 1) % GW] * f1) * fy;
+      const side = dn[0] * (N[1] * ez - N[2] * ey) + dn[1] * (N[2] * ex - N[0] * ez) + dn[2] * (N[0] * ey - N[1] * ex), g = sqrt(max(0.05, 1 - 3 / r)) / max(0.35, 1 + 0.86 * b * side / (r * sqrt(r))) * 1.25;
+      const edge = min(1, (r - inner) / 0.7) * (1 - clamp((r / outer - 0.45 - 0.2 * den) / 0.45, 0, 1)) ** 1.4, temp = pow(inner / r, 0.95) * (0.66 + 0.42 * den) * g * warm, i = (clamp(temp * 0.86 + 0.06, 0, 1) * 255 | 0) * 3, w = 2.5 * power * pow(inner / r, 1.0) * g * g * g * (0.16 + 1.5 * den) * edge;
+      hit[0] = heatRamp[i] * w; hit[1] = heatRamp[i + 1] * w; hit[2] = heatRamp[i + 2] * w; hit[3] = (1 - Math.exp(-3.6 * edge * (0.25 + den))) * min(1, w * 5);
+      return true;
+    };
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
+      const x = ((i + 0.5) / n * 2 - 1) * ext, y = (1 - (j + 0.5) / n * 2) * ext, b = sqrt(x * x + y * y) || 1e-4;
+      if (b > ext) { D[k + 3] = 0; continue; }
+      const cx = x / b, cy = y / b, ex = cx * Rt[0] + cy * Up[0], ey = cx * Rt[1] + cy * Up[1], ez = cx * Rt[2] + cy * Up[2], ed = ex * dn[0] + ey * dn[1] + ez * dn[2];
+      const psi = nd >= 0 ? atan2(nd, -ed) : atan2(-nd, ed), row = min(BN - 1.001, bRow(b)), ri = row | 0, rf = row - ri;
+      const at1 = p => { const q = p / PMAX * (PN - 1), qi = min(PN - 2, q | 0), qf = q - qi, m = ri * PN + qi; return (T[m] * (1 - qf) + T[m + 1] * qf) * (1 - rf) + (T[m + PN] * (1 - qf) + T[m + PN + 1] * qf) * rf; };
+      let r = 0, g = 0, bl = 0, a = 0;
+      if (shineAt(at1(psi), psi, ex, ey, ez, b)) { a = hit[3]; r = hit[0] * a; g = hit[1] * a; bl = hit[2] * a; }
+      if (shineAt(at1(psi + PI), psi + PI, ex, ey, ez, b)) { const w = hit[3] * (1 - a); r += hit[0] * w; g += hit[1] * w; bl += hit[2] * w; a += w; }
+      const dr = (b - BC * 1.012) / 0.1, halo = dr > -3 && dr < 5 ? Math.exp(-dr * dr * (dr < 0 ? 1.4 : 0.35)) * 0.75 * power * (1 - a * 0.7) : 0; // light that has gone round the hole
+      if (halo > 0.004) { r += halo; g += halo * 0.8; bl += halo * 0.56; a = max(a, min(1, halo * 1.4)); }
+      if (b < BC) a = max(a, min(1, (BC - b) * unit * scaleNow() + 0.4)); // nothing comes back from in here
+      const am = max(a, 0.004); D[k] = 255 * soft(r / am * 0.8); D[k + 1] = 255 * soft(g / am * 0.8); D[k + 2] = 255 * soft(bl / am * 0.8); D[k + 3] = 255 * a;
+    }
+    s.putImageData(im, 0, 0);
+    c.save(); c.globalAlpha *= alpha; c.drawImage(pic, s0[0] - half, s0[1] - half, half * 2, half * 2); c.restore();
+    return { x: s0[0], y: s0[1], r: BC * unit, half, unit };
+  }
+  // lens(c, x, y, ring, reach): bends whatever is already drawn on c round the point (x, y), the way a heavy thing bends the
+  // light behind it. ring is where a star straight behind it would open into a circle; nothing past reach moves.
+  let glassPic;
+  function lens(c, x, y, ringR, reach, { steps = 80 } = {}) {
+    if (ringR <= 0.5 || reach <= ringR) return;
+    const T = c.getTransform(), k = T.a, W = c.canvas.width, H = c.canvas.height, cx = T.a * x + T.e, cy = T.d * y + T.f, R = reach * k;
+    const x0 = max(0, floor(cx - R)), y0 = max(0, floor(cy - R)), x1 = min(W, ceil(cx + R)), y1 = min(H, ceil(cy + R)), w = x1 - x0, h = y1 - y0;
+    if (w < 4 || h < 4) return;
+    if (!glassPic) glassPic = document.createElement('canvas');
+    if (glassPic.width < w || glassPic.height < h) { glassPic.width = max(glassPic.width, w); glassPic.height = max(glassPic.height, h); }
+    const g = glassPic.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(c.canvas, x0, y0, w, h, 0, 0, w, h);
+    for (let i = 0; i < steps; i++) {
+      const u0 = 1 - i / steps, u1 = 1 - (i + 1) / steps, r0 = reach * (0.1 + 0.9 * u0 * u0), th = reach * (0.1 + 0.9 * ((u0 + u1) / 2) ** 2), f = 1 - (th / reach) ** 3, be = th - ringR * ringR / th * f, s = th / (abs(be) < th * 0.09 ? th * 0.09 * (be < 0 ? -1 : 1) : be);
+      if (abs(s - 1) < 0.004) continue;
+      c.save(); c.beginPath(); c.arc(x, y, r0, 0, tau); c.clip(); c.translate(x, y); c.scale(s, s); c.translate(-x, -y);
+      c.drawImage(glassPic, 0, 0, w, h, (x0 - T.e) / T.a, (y0 - T.f) / T.d, w / T.a, h / T.d); c.restore();
+    }
+  }
+
+  // dotMatrix(cols, rows, { cell, ramp, second }): a pinball or station display. show(frame, paint) paints a picture cols by
+  // rows units big (paint(c)) and turns it into dots with a few steps of brightness; it is only worked out again when frame
+  // changes. Red in the painting is how bright a dot is, blue how bright it is in the second colour. pic is the screen dot
+  // by dot, plain the same without the gaps, for when it is small or far away.
+  function dotMatrix(cols, rows, { cell = 8, fine = 4, ramp = ['#170a04', '#4a2006', '#8c430a', '#d07414', '#ffa62c', '#ffe09a'], second = ['#170a04', '#4a0a08', '#8e1410', '#d6261c', '#ff4c38', '#ffb8a4'] } = {}) {
+    const make = (w, h) => { const p = document.createElement('canvas'); p.width = w; p.height = h; return p; }, rgbs = list => list.map(q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)));
+    const big = make(cols * fine, rows * fine), small = make(cols, rows), pic = make(cols * cell, rows * cell), plain = make(cols * 3, rows * 3), mask = make(cols * cell, rows * cell), A = rgbs(ramp), B = rgbs(second), n = A.length - 1;
+    const sc = small.getContext('2d', { willReadFrequently: true }), m = mask.getContext('2d');
+    if (m) { m.fillStyle = '#060302'; m.fillRect(0, 0, mask.width, mask.height); m.globalCompositeOperation = 'destination-out'; m.beginPath(); for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = (i + 0.5) * cell, y = (j + 0.5) * cell; m.moveTo(x + cell * 0.41, y); m.arc(x, y, cell * 0.41, 0, tau); } m.fill(); }
+    let last;
+    function show(frame, paintIt) {
+      if (frame === last) return pic;
+      last = frame;
+      const g = big.getContext('2d'); g.save(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000000'; g.fillRect(0, 0, big.width, big.height); g.scale(fine, fine); g.lineJoin = g.lineCap = 'round'; try { paintIt(g); } finally { g.restore(); }
+      sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high'; sc.clearRect(0, 0, cols, rows); sc.drawImage(big, 0, 0, cols, rows);
+      const im = sc.getImageData(0, 0, cols, rows), D = im.data;
+      for (let k = 0; k < D.length; k += 4) { const a = A[min(n, D[k] / 255 * n + 0.5 | 0)], b = B[min(n, D[k + 2] / 255 * n + 0.5 | 0)], two = D[k + 2] > 26; for (let i = 0; i < 3; i++) D[k + i] = two ? max(b[i], a[i] * 0.4) : a[i]; D[k + 3] = 255; }
+      sc.putImageData(im, 0, 0);
+      const p = pic.getContext('2d'); p.globalCompositeOperation = 'source-over'; p.imageSmoothingEnabled = false; p.drawImage(small, 0, 0, pic.width, pic.height); p.drawImage(mask, 0, 0);
+      p.globalCompositeOperation = 'lighter'; p.globalAlpha = 0.3; p.imageSmoothingEnabled = true; p.drawImage(small, 0, 0, pic.width, pic.height); p.globalAlpha = 1;
+      const q = plain.getContext('2d'); q.imageSmoothingEnabled = true; q.drawImage(small, 0, 0, plain.width, plain.height);
+      return pic;
+    }
+    return { cols, rows, pic, plain, small, show };
+  }
 
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
-    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, crown, figure, fillLit, css, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
+    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, crown, figure, fillLit, css,
+    fbm, raster, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);
