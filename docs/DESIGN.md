@@ -138,7 +138,7 @@ Axel, 2026-12-20: "some of the rules can get a 'only if justified in the brainst
 - **Things enter from off screen,** not by popping out of the key and going back into it again and again (Bioman).
 - **Every prop does its job and reads as what it is.** A stamp leaves its mark (Fiveman's stamp prints the full marks), teeth are attached to the jaw, claw marks look like claw marks, a constellation is shaped like the part it stands for.
 - **Even proportions.** Mirrored pairs and paired props match (Jetman's wings, Dairanger's gate doors meet in the middle of the page).
-- **Denziman's forty empty contacts** hint at the parts to come. The finished robot stays hidden until its own parts are in.
+- The finished robot stays hidden until its own parts are in.
 - **Filters are allowed** (blur, drop-shadow); keep them off very large or fast-moving shapes. Flicker has always turned out to be a code issue, not a weight issue.
 - Draw from the motif and the title (Flashman means supernova), premise only.
 
@@ -188,7 +188,7 @@ Techniques from Hurricaneger's rebuild (2026-12-18), which Axel judged "a lot be
 - **Boxes:** `blocks()` lays out a grid of boxes (skip streets and squares, give each a height), `inView()` culls one, and `solid(c, P, box, look, depth)` draws it shaded on three sides and the top, with windows batched into four fills per face. `look.pal` is three colours (dark, wall, rim); `nightPal(heat)` is GoGoFive's night city warmed by fire. `look.map` turns the tops into blueprint blocks (GoGoFive's dispatch map tilting up into the city). A box's `xf` maps its corners, to tilt or bend it (the leaning tower).
 - **Order:** push `{ d, draw }` items (use `depthKey(P, point)` for d) and call `paint(items)` to draw far to near. Sky first, then ground, then the sorted items, then additive particles on the front plane.
 - **Budget:** faces under 6 square units are skipped and windows only show on faces 40 units tall within 1500 units, which keeps about 900 boxes at roughly 3,000 draw calls a frame. Batch any repeated small shapes (windows, far lights, dust) into one path per colour.
-- **Keep it distinct:** two keys already own a city at night, GoGoFive (fire and map pins) and Denziman (a harbour put out and relit by lightning). A later key using `space` needs its own place, time of day and light.
+- **Keep it distinct:** GoGoFive already owns a city at night (fire and map pins). A later key using `space` needs its own place, time of day and light.
 
 #### Figure and mecha rig
 

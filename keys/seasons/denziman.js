@@ -51,7 +51,7 @@
   }
   // Branches that split off an arc, feel around, and die while the next ones start.
   function twigs(pts, S, seed, n, reach) {
-    const out = [];
+    const out = []; if (pts.length < 10) return out;
     for (let j = 0; j < n; j++) {
       const len = 0.5 + 0.5 * dice(seed * 7 + j), at = S / len + dice(seed * 7 + j + 1), k = floor(at), age = at - k, r = seed * 97 + j * 13 + k * 29;
       const i = 2 + floor(dice(r) * (pts.length - 6)), p = pts[i], q = pts[i + 2], dir = norm(add(add(norm(sub(q, p)), [dice(r + 1) - 0.5, dice(r + 2) - 0.62, dice(r + 3) - 0.5], 2.4), [0, -0.25, 0]));
@@ -64,24 +64,24 @@
     return out;
   }
   const glowing = (c, f) => { c.save(); c.globalCompositeOperation = 'lighter'; f(); c.restore(); };
-  function channel(c, q, w, a, col, soft = violet) {
+  function channel(c, q, w, a, col, soft = violet, thin) {
     if (q.length < 2 || a <= 0.01) return;
     const base = c.globalAlpha;
-    c.globalAlpha = base * a * 0.1; line(c, q, soft, w * 13);
+    if (!thin) { c.globalAlpha = base * a * 0.1; line(c, q, soft, w * 13); }
     c.globalAlpha = base * a * 0.3; line(c, q, col, w * 5);
-    c.globalAlpha = base * a * 0.8; line(c, q, col, w * 2.1);
+    if (!thin) { c.globalAlpha = base * a * 0.8; line(c, q, col, w * 2.1); }
     c.globalAlpha = base * a; line(c, q, white, w * 0.9);
     c.globalAlpha = base;
   }
   // Put a 3D line into a scene's paint list, cut in pieces so that things can stand in front of part of it.
-  function wire(out, c, P, pts, w, a, col, soft, cut = 9) {
+  function wire(out, c, P, pts, w, a, col, soft, cut = 9, thin) {
     if (a <= 0.01) return;
     for (let i = 0; i < pts.length - 1; i += cut) {
       const q = []; let z = 0, n = 0;
       for (let j = i; j <= min(pts.length - 1, i + cut); j++) { const p = P.proj(pts[j]); if (!p || p[2] < 30) { if (q.length > 1) break; q.length = 0; n = z = 0; continue; } q.push([p[0], p[1]]); z += p[2]; n++; }
       if (n < 2) continue;
       z /= n;
-      out.push({ d: z, draw: () => glowing(c, () => channel(c, q, clamp(w * P.f / z, 0.7, 13), a, col, soft)) });
+      out.push({ d: z, draw: () => glowing(c, () => channel(c, q, clamp(w * P.f / z, 0.7, 13), a, col, soft, thin)) });
     }
   }
   // The same line seen in the polished floor.
@@ -96,10 +96,13 @@
   // ---- Sparks: real little bodies. Every path is worked out once, against the floor, the tables, the plinths and the
   // walls, so a frame only looks them up. That is also what lets the whole storm stop: its clock does. ----
   const COUNT = 4200, FRAMES = 92, RATE = 30;
-  let paths;
-  function simulate() {
-    const at = new Float32Array(COUNT * FRAMES * 3), life = new Uint8Array(COUNT), from = new Uint8Array(COUNT), G = 620;
-    for (let i = 0; i < COUNT; i++) {
+  let paths, begun = null;
+  // Works out the next n paths; paths is set once all of them are ready. The first act does it bit by bit, so nothing stalls.
+  function simulate(n = COUNT) {
+    if (paths) return;
+    begun ||= { at: new Float32Array(COUNT * FRAMES * 3), life: new Uint8Array(COUNT), from: new Uint8Array(COUNT), done: 0 };
+    const { at, life, from } = begun, G = 620, stop = min(COUNT, begun.done + n);
+    for (let i = begun.done; i < stop; i++) {
       const r = k => noise(i * 7.13 + k * 3.7 + 11), kind = r(0), home = floor(r(1) * 8), [hx, hz] = BOW[home], an = r(2) * tau;
       let x, y, z, vx, vy, vz;
       if (kind < 0.6) { x = hx + cos(an) * CAP; z = hz + sin(an) * CAP; y = TOP + 20 * (r(3) - 0.5); const v = 50 + 380 * r(4) * r(5); vx = cos(an) * v; vz = sin(an) * v; vy = -30 + 330 * r(6); }
@@ -122,10 +125,11 @@
         }
       }
     }
+    begun.done = stop; if (stop < COUNT) return;
     const rank = Float32Array.from({ length: COUNT }, (_, i) => noise(i * 3.3 + 900)), shift = Float32Array.from({ length: COUNT }, (_, i) => noise(i * 5.1 + 400) * 9), wait = Float32Array.from({ length: COUNT }, (_, i) => 0.05 + 0.5 * noise(i * 2.7 + 77));
-    return { at, life, from, rank, shift, wait };
+    paths = { at, life, from, rank, shift, wait };
   }
-  const thick = keysOf([[ACT2 + 1.5, 0], [ACT2 + 6, 0.05], [ACT2 + 13, 0.2], [ACT2 + 21, 0.46], [ACT2 + 34, 0.86], [ACT2 + 42, 1]]);
+  const thick = keysOf([[ACT2 - 1, 0], [ACT2 + 3, 0.07], [ACT2 + 9, 0.24], [ACT2 + 18, 0.52], [ACT2 + 29, 0.88], [ACT2 + 37, 1]]);
   // A value that eases from key to key: keysOf([[t, v], ...])(t).
   function keysOf(k) { return t => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return lerp(k[i - 1][1], k[i][1], ease(phase(t, k[i - 1][0], k[i][0]))); return k[k.length - 1][1]; }; }
   const woke = i => LEAP + 1.3 + 1.45 * min(abs(i - 5), 8 - abs(i - 5)); // when each pillar wakes: the fifth first, then round both ways
@@ -197,7 +201,7 @@
     slate = mats.paint('#4a5260', { spec: 0.35 }), pot = mats.paint('#e4dccb', { spec: 0.7, gloss: 50 }), glassy = mats.glass('#bfe0e6', { alpha: 0.3 }), leather = mats.plastic('#7c2f2a'), cloth2 = mats.matte('#2e5a57'), tea = mats.paint('#8a4a1c'), sheetMat = mats.matte('#ece2c8', { two: true });
   const made = {}, once = (k, f) => made[k] ||= f();
   const gearOut = (r, n) => Array.from({ length: n * 4 }, (_, i) => { const a = i * tau / (n * 4), q = i % 4 < 2 ? r : r * 0.8; return [cos(a) * q, sin(a) * q]; });
-  const cogwheel = (r, n, d, m) => { const M = plate(gearOut(r, n), d, m, { fan: true, bevel: 0 }); return [M, move(M, { at: [0, 0, d], turn: [0, PI, 0] })]; };
+  const cogwheel = (r, n, d, m) => [plate(gearOut(r, n), d, m, { bevel: 0 })];
   const centre = (M, z) => move(M, { at: [0, 0, -z / 2] });
   const TOOLKIT = {
     wrench: () => centre(join(plate([[-5, -34], [5, -34], [6, 30], [-6, 30]], 6, iron, { bevel: 1.2 }), move(plate([[-14, 0], [-6, -10], [6, -10], [14, 0], [12, 20], [5, 20], [5, 7], [-5, 7], [-5, 20], [-12, 20]], 8, iron, { bevel: 1.4, fan: true }), { at: [0, 34, -1] }), move(lathe([[0, 0], [10, 0], [10, 8], [0, 8]], 10, iron, { hard: true }), { at: [0, -38, 7], turn: [-PI / 2, 0, 0] })), 6),
@@ -222,7 +226,7 @@
     const r = k => noise(i * 5.7 + k * 2.9 + 60), big = kind === 'stool' || kind === 'crate', q = TABLES[i % 4], ca = cos(q.a), sa = sin(q.a);
     const lx = (r(0) - 0.5) * (q.w - 50), lz = (r(1) - 0.5) * (q.d - 40), p = big ? [q.x + (r(0) < 0.5 ? -1 : 1) * 210 * ca, FLAT[kind] + (kind === 'stool' ? 6 : 0), q.z + 150 * (r(1) < 0.5 ? -1 : 1)] : [q.x + lx * ca + lz * sa, q.h + FLAT[kind], q.z - lx * sa + lz * ca];
     const up = ['cup', 'flask', 'spool', 'stool', 'crate', 'bulb'].includes(kind);
-    return { kind, i, p, r0: hypot(p[0], p[2]), a0: atan2(p[2], p[0]), t0: [up ? 0 : PI / 2, r(2) * tau, 0], lift: ACT2 + 27 + 11 * r(3), R: 215 + 255 * r(4), Y: 150 + 560 * r(5), w: 0.36 + 0.2 * r(6), spin: [(r(7) - 0.5) * 2.2, (r(8) - 0.5) * 1.8, (r(9) - 0.5) * 2.2], drop: PULL + 5.4 + 4.6 * r(10), scale: (kind === 'paper' ? 1.25 : 1.3) * (0.9 + 0.3 * r(11)), up };
+    return { kind, i, p, r0: hypot(p[0], p[2]), a0: atan2(p[2], p[0]), t0: [up ? 0 : PI / 2, r(2) * tau, 0], lift: ACT2 + 23 + 11 * r(3), R: 215 + 255 * r(4), Y: 150 + 560 * r(5), w: 0.36 + 0.2 * r(6), spin: [(r(7) - 0.5) * 2.2, (r(8) - 0.5) * 1.8, (r(9) - 0.5) * 2.2], drop: PULL + 5.4 + 4.6 * r(10), scale: (kind === 'paper' ? 1.25 : 1.3) * (0.9 + 0.3 * r(11)), up };
   });
   // Falling with a few hops: height at time s from height h above where it will lie.
   function fall(h, s, g = 620, e = 0.34) {
@@ -247,7 +251,7 @@
 
   // The cradle and the spine, in the bay robot's own measures, so the last frame can lie exactly over the drawing.
   const fromBay = pts => pts.map(([x, y]) => [(x - 200) * RS, RY(y)]);
-  const cradleMesh = () => { const st = mats.metal('#7f888e', { metal: 0.5 }), post = [[150, 152], [162, 152], [162, 520], [150, 520]]; return join(...[post, post.map(([x, y]) => [400 - x, y])].map(p => move(plate(fromBay(p), 18, st, { bevel: 2 }), { at: [0, 0, -9] })), ...[[162, 192], [208, 238]].map(([a, b]) => move(plate(fromBay([[a, 146], [b, 146], [b, 156], [a, 156]]), 14, st, { bevel: 1.5 }), { at: [0, 0, -7] })),
+  const cradleMesh = () => { const st = mats.metal('#6a7278', { metal: 0.35, spec: 0.7 }), post = [[150, 152], [162, 152], [162, 520], [150, 520]]; return join(...[post, post.map(([x, y]) => [400 - x, y])].map(p => move(plate(fromBay(p), 18, st, { bevel: 2 }), { at: [0, 0, -9] })), ...[[162, 192], [208, 238]].map(([a, b]) => move(plate(fromBay([[a, 146], [b, 146], [b, 156], [a, 156]]), 14, st, { bevel: 1.5 }), { at: [0, 0, -7] })),
     move(plate(fromBay([[140, 518], [260, 518], [266, 536], [134, 536]]), 60, st, { bevel: 3 }), { at: [0, 0, -30] }), ...[150, 178, 206, 234].map(x => move(plate(fromBay([[x, 522], [x + 14, 522], [x + 6, 532], [x - 8, 532]]), 3, mats.metal('#e8b33a'), { bevel: 0.6 }), { at: [0, 0, -32.4] }))); };
   const BONE = () => join(move(block(18 * RS, 12 * RS, 17, 'bone', { bevel: 2.6, sides: { front: { m: 'bone', d: model.details.panel({ inset: 0, v: [0.5], a: 0.5 }) } } }), { at: [0, -6 * RS, 0] }), move(plate([[-3, -4], [3, -4], [2, 5], [-2, 5]], 9, 'bone', { bevel: 0.8 }), { at: [0, 0, 8] }));
   const pedestal = () => join(lathe([[0, 0], [160, 0], [160, 16], [138, 20]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), lathe([[138, 18], [138, STEP - 3], [134, STEP], [0, STEP]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), over(lathe([[139.5, 24], [139.5, 31]], 8, brass, { hard: true, from: PI / 8, to: PI / 8 + tau })));
@@ -256,15 +260,15 @@
   function backbone(c, P, B, L, T, cool = 0) {
     const M = once('bone', BONE), rod = once('rod', () => move(lathe([[0, 0], [2.4, 0], [2.4, 212 * RS], [0, 212 * RS]], 8, mats.plastic('#2c3135')), { at: [0, RY(292), 0] })), items = [];
     items.push(...faces(c, P, rod, {}, L, { beams: B }));
-    VERT.forEach((y, j) => { const h = heatOf(T, j) * (1 - cool); items.push(...faces(c, P, M, { at: [0, y, 0] }, L, { beams: B, look: { bone: mat(h > 0 ? kit.mix('#c2c7c9', '#ffd98a', h * 0.8) : '#c2c7c9', { spec: 1.2, gloss: 40, metal: 0.5 * (1 - h), rim: 0.3, emit: 0.9 * h }) } })); });
+    VERT.forEach((y, j) => { const h = heatOf(T, j) * (1 - cool); items.push(...faces(c, P, M, { at: [0, y, 0] }, L, { beams: B, look: { bone: mat(h > 0 ? kit.mix('#c2c7c9', '#f0a93a', h * 0.9) : '#c2c7c9', { spec: 1.2, gloss: 40, metal: 0.5 * (1 - 0.6 * h), rim: 0.3, emit: 0.34 * h }) } })); });
     paintAll(items);
     const any = heatOf(T, 0) * (1 - cool);
     if (any > 0) glowing(c, () => {
       VERT.forEach((y, j) => {
         const h = heatOf(T, j) * (1 - cool), p = P.proj([0, y, -9]), g = P.proj([0, y + 8.25 * RS, -4]); if (h <= 0 || !p || !g) return;
         const k = P.f / p[2], beat = 0.86 + 0.14 * sin(T * 2.2 - j * 0.5);
-        glow(c, p[0], p[1], 62 * k, gold, 0.5 * h * beat); glow(c, p[0], p[1], 20 * k, '#fff3cf', 0.6 * h * beat);
-        c.fillStyle = rgba('#fff6dc', 0.9 * h); c.fillRect(g[0] - 7.5 * k, g[1] - 1.9 * k, 15 * k, 3.8 * k); // light between the bones
+        glow(c, p[0], p[1], 58 * k, gold, 0.3 * h * beat); glow(c, p[0], p[1], 15 * k, '#ffe2a0', 0.4 * h * beat);
+        c.fillStyle = rgba('#fff6dc', 0.95 * h); c.fillRect(g[0] - 6 * k, g[1] - 1.6 * k, 12 * k, 3.2 * k); // light between the bones
       });
     });
   }
@@ -272,8 +276,8 @@
 
   // ---- The coil pillars. A coil is round, so it is drawn as bands and turns facing the camera, lit across its width. ----
   const ARC7 = [-1.5, -1.05, -0.55, 0, 0.55, 1.05, 1.5];
-  const plinth = () => join(lathe([[0, 0], [80, 0], [80, 40], [72, 46]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), lathe([[70, 44], [74, 52], [74, 62], [66, 70], [0, 70]], 16, brass));
-  const crownRing = () => join(lathe([[52, -48], [56, -44], [56, -34], [30, -26], [26, -14]], 14, brass), lathe(Array.from({ length: 11 }, (_, i) => { const a = -PI / 2 + i * PI / 10 * 2 * 0.999; return [74 + cos(a) * 24, sin(a) * 24]; }), 22, mats.metal('#b9c0ca', { metal: 0.65 })), lathe([[24, 10], [10, 22], [8, 38], [0, 38]], 10, brass), move(ball(13, brass, 12, 7), { at: [0, 46, 0] }));
+  const plinth = (n = 16) => join(lathe([[0, 0], [80, 0], [80, 40], [72, 46]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), lathe([[70, 44], [74, 52], [74, 62], [66, 70], [0, 70]], n, brass));
+  const crownRing = (n = 22, m = 10) => join(lathe([[52, -48], [56, -44], [56, -34], [30, -26], [26, -14]], n > 16 ? 14 : 9, brass), lathe(Array.from({ length: m + 1 }, (_, i) => { const a = -PI / 2 + i * tau / m * 0.999; return [74 + cos(a) * 24, sin(a) * 24]; }), n, mats.metal('#b9c0ca', { metal: 0.65 })), lathe([[24, 10], [10, 22], [8, 38], [0, 38]], n > 16 ? 10 : 7, brass), move(ball(13, brass, n > 16 ? 12 : 8, n > 16 ? 7 : 5), { at: [0, 46, 0] }));
   function band(c, P, B, x, z, r, y0, y1, m, lean, glowIn = 0) {
     const ca = atan2(P.pos[2] - z, P.pos[0] - x), pt = (a, y) => [x + r * cos(ca + a) + lean * y, y, z + r * sin(ca + a)], bot = ARC7.map(a => P.proj(pt(a, y0))), top = ARC7.map(a => P.proj(pt(a, y1)));
     if (bot.some(p => !p) || top.some(p => !p)) return;
@@ -288,8 +292,9 @@
   }
   const FINE = Array.from({ length: 58 }, (_, i) => 156 + i * 7.5), THICK = Array.from({ length: 6 }, (_, i) => 84 + i * 12);
   function pillar(c, P, B, L, i, T, power, lean) {
-    const [x, z] = BOW[i], d = P.dist ?? hypot(P.pos[0] - x, P.pos[2] - z), k = P.f / max(60, d), S = storm(T);
-    draw(c, P, once('plinth', plinth), { at: [x, 0, z] }, L, { beams: B });
+    const [x, z] = BOW[i], d = hypot(P.pos[0] - x, (P.pos[1] - 400) * (P.pos[1] > 800 ? 1 : 0), P.pos[2] - z), k = P.f / max(60, d), S = storm(T);
+    const seam = d > 520 ? 0 : 1.1; // the hairlines between far faces don't show
+    draw(c, P, d < 520 ? once('plinth', () => plinth()) : once('plinthFar', () => plinth(9)), { at: [x, 0, z] }, L, { beams: B, seam });
     for (let j = 0; j < 5; j++) band(c, P, B, x, z, 48, 70 + j * 104, 71 + (j + 1) * 104, j ? copper : iron, lean, power * (0.35 + 0.13 * j));
     if (k > 0.35) { turns(c, P, x, z, 48.6, FINE, 'rgba(20,6,0,.55)', max(0.7, 2.4 * k), lean); turns(c, P, x, z, 48.8, FINE.map(y => y + 3), 'rgba(255,220,180,.2)', max(0.5, 1.4 * k), lean); }
     for (const y of THICK) band(c, P, B, x, z, 63, y - 4.4, y + 4.4, copper, lean, power * 0.5);
@@ -297,7 +302,7 @@
       const lit = [[], [], []]; for (const y of FINE) { const u = kit.canvas.frac(y / 250 - S * 0.45 + i * 0.37), v = u < 0.5 ? sin(u * tau) : 0; if (v > 0.25) lit[min(2, floor((v - 0.25) * 4))].push(y); }
       lit.forEach((ys, j) => { if (ys.length) { turns(c, P, x, z, 49, ys, rgba(blue, (0.14 + 0.13 * j) * power), 7 * k, lean); turns(c, P, x, z, 49, ys, rgba(ice, (0.2 + 0.25 * j) * power), max(0.7, 1.9 * k), lean); } });
     });
-    draw(c, P, once('crown', crownRing), { at: [x + lean * TOP, TOP, z], turn: [0, 0, -lean] }, L, { beams: B });
+    draw(c, P, d < 460 ? once('crown', () => crownRing()) : once('crownFar', () => crownRing(14, 7)), { at: [x + lean * TOP, TOP, z], turn: [0, 0, -lean] }, L, { beams: B, seam });
     if (power > 0) corona(c, P, x + lean * TOP, z, i, S, power);
   }
   // Violet brushes that stand off a charged crown and feel for something to reach.
@@ -365,6 +370,7 @@
   const paleWall = mats.matte('#ffffff', { rim: 0 }), plainWall = mats.matte('#5e3f30', { rim: 0 }), slabFloor = mats.paint('#5b5a66', { spec: 0.5, gloss: 26, rim: 0.05 }), ceil = mats.matte('#34343f');
   function walls(c, P, B, X, Y) {
     for (let k = 0; k < 8; k++) {
+      if (P.pos[0] * sin(k * PI / 4) + P.pos[2] * cos(k * PI / 4) > WALL - 20) continue; // the last shot can back out through a wall
       const a = corner(k - 1), b = corner(k), wc = [[...a], [...b]].map(([x, z]) => [x, 0, z]), q = [wc[0], wc[1], [b[0], HIGH, b[1]], [a[0], HIGH, a[1]]]; let seen = false;
       for (let i = 0; i <= 4 && !seen; i++) for (let j = 0; j <= 4; j++) { const v = P.view(between(between(q[0], q[1], i / 4), between(q[3], q[2], i / 4), j / 4)); if (v[2] > 8 && abs(v[0]) * P.f / v[2] < X * 1.5 && abs(v[1]) * P.f / v[2] < Y * 1.5) { seen = true; break; } }
       if (!seen) continue;
@@ -380,6 +386,7 @@
       space.face(c, P, t, q => fade(c, ...q[0], ...q[2 % q.length], css(shine(ceil, norm([-mid[0], -900, -mid[2]]), t[0], B)), css(shine(ceil, norm([-mid[0], -900, -mid[2]]), mid, B)), '#05060b'));
       const w = 26 * P.f / 1100; space.seg(c, P, t[0], t[3], css(shine(iron, [0, -1, 0], between(t[0], t[3], 0.4), B)), w); space.seg(c, P, [t[0][0], t[0][1] - 6, t[0][2]], [t[3][0], t[3][1] - 6, t[3][2]], 'rgba(0,0,0,.4)', w * 0.3);
     }
+    for (const [r, y, w] of [[250, 1420, 15], [760, 1268, 9]]) { const k = w * P.f / 1200; space.ringOn(c, P, 0, 0, r, css(shine(iron, [0, -1, 0], [r * 0.7, y, r * 0.7], B)), k, y, 40); space.ringOn(c, P, 0, 0, r - 8, 'rgba(0,0,0,.5)', k * 0.35, y - 6, 40); }
   }
   // The floor: stone flags, the key's octagon in blue enamel with a steel rim, its bolt and tracks in brass. on is how
   // far the current has run along the tracks.
@@ -395,7 +402,9 @@
     for (const q of [0.24, 0.38, 0.52, 0.66]) for (let i = 0; i < 8; i++) { const a = BOW[i], b = BOW[(i + 1) % 8], w = 1.5 * P.f / max(220, hypot(P.pos[0] - a[0] * q, P.pos[1], P.pos[2] - a[1] * q)); space.seg(c, P, at([a[0] * q, a[1] * q]), at([b[0] * q, b[1] * q]), 'rgba(4,10,24,.55)', w * 1.6); space.seg(c, P, at([a[0] * q, a[1] * q]), at([a[0] * (q + 0.14), a[1] * (q + 0.14)]), 'rgba(4,10,24,.5)', w * 1.4); const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; space.seg(c, P, at([m[0] * q, m[1] * q]), at([m[0] * (q + 0.14), m[1] * (q + 0.14)]), 'rgba(4,10,24,.5)', w * 1.4); }
     for (let i = 0; i < 90; i++) { const x = (dice(i * 5 + 900) - 0.5) * 1300, z = (dice(i * 5 + 901) - 0.5) * 1300, a = dice(i * 5 + 902) * tau, l = 8 + 40 * dice(i * 5 + 903), d = hypot(P.pos[0] - x, P.pos[1], P.pos[2] - z); if (d < 900) space.seg(c, P, [x, 0.3, z], [x + cos(a) * l, 0.3, z + sin(a) * l], i % 3 ? 'rgba(210,230,255,.13)' : 'rgba(0,0,10,.3)', 1.1 * P.f / max(150, d)); }
     if (P.pos[1] < 700) for (const [x, z] of BOW) { const p = [-46, 46].map(d => { const an = atan2(P.pos[2] - z, P.pos[0] - x) + PI / 2; return [x + cos(an) * d, z + sin(an) * d]; }), q = [[p[0], -8], [p[1], -8], [p[1], -520], [p[0], -520]].map(([v, y]) => P.proj([v[0], y, v[1]])); if (q.every(Boolean)) poly(c, q.map(v => [v[0], v[1]]), fade(c, q[0][0], q[0][1], q[3][0], q[3][1], css(shine(copper, [-x / 660, 0, -z / 660], [x, 300, z], B), 0.34), css(shine(copper, [-x / 660, 0, -z / 660], [x, 300, z], B), 0.12), 'rgba(0,0,0,0)')); }
-    for (let i = 0; i < 8; i++) { const a = BOW[i], b = BOW[(i + 1) % 8]; space.face(c, P, [a, b, b.map(v => v * 0.86), a.map(v => v * 0.86)].map(p => at(p)), lit(steel, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 'rgba(0,0,0,.5)', 1.4); }
+    for (let i = 0; i < 8; i++) { const a = BOW[i], b = BOW[(i + 1) % 8]; space.face(c, P, [a, b, b.map(v => v * 0.86), a.map(v => v * 0.86)].map(p => at(p)), lit(steel, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 'rgba(0,0,0,.5)', 1.4);
+      for (const q of [0.985, 0.875]) { const z = P.f / max(160, hypot(P.pos[0] - (a[0] + b[0]) / 2, P.pos[1], P.pos[2] - (a[1] + b[1]) / 2)); space.seg(c, P, at([a[0] * q, a[1] * q], 0.4), at([b[0] * q, b[1] * q], 0.4), 'rgba(6,8,16,.5)', 2.4 * z); }
+      for (let j = 1; j < 7; j++) for (const q of [0.965, 0.895]) { const x = lerp(a[0], b[0], j / 7) * q, z = lerp(a[1], b[1], j / 7) * q, v = P.view([x, 0, z]); if (v[2] < 30 || v[2] > 1100) continue; for (const [d, rr, col] of [[1.4, 6.4, 'rgba(0,0,8,.55)'], [0, 5, lit(steel, x, z)], [-1.4, 2, 'rgba(255,255,255,.35)']]) { const o = P.proj([x + d, 0.5, z - d]); c.beginPath(); c.ellipse(o[0], o[1], rr * P.f / o[2], rr * P.f / o[2] * clamp(P.pos[1] / hypot(P.pos[1], v[2]), 0.05, 1), 0, 0, tau); c.fillStyle = col; c.fill(); } } }
     space.face(c, P, BOLT.map(p => at(p, 0.4)), q => fade(c, ...q[0], ...q[floor(q.length / 2)], lit(gilt, ...BOLT[0]), lit(gilt, 0, 0), lit(gilt, ...BOLT[3])), 'rgba(20,10,0,.7)', 2.4);
     for (const l of TRACKS) {
       for (let i = 0; i < l.length - 1; i++) { const [a, b] = [l[i], l[i + 1]], d = hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / d * 9, (b[0] - a[0]) / d * 9]; space.face(c, P, [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]].map(p => at(p, 0.4)), lit(gilt, a[0], a[1]), 'rgba(20,10,0,.5)', 1); }
@@ -411,18 +420,32 @@
     });
     if (bolt > 0) glowing(c, () => { space.face(c, P, BOLT.map(p => at(p, 1)), rgba(gold, 0.42 * bolt)); const ring = [...BOLT, BOLT[0]]; for (let i = 0; i < ring.length - 1; i++) { const k = P.f / max(140, P.view(at(ring[i]))[2]); space.seg(c, P, at(ring[i], 1), at(ring[i + 1], 1), rgba(gold, 0.4 * bolt), 26 * k); space.seg(c, P, at(ring[i], 1), at(ring[i + 1], 1), rgba('#fff7dc', 0.8 * bolt), 5 * k); } });
   }
+  // The body on the blackboard, as lines round the place where the spine will show: [points, strength, width, ribs?].
+  const BODY = (() => {
+    const top = VERT[11], low = VERT[0], sh = top - 34, hip = low - 2, out = [[Array.from({ length: 27 }, (_, i) => [cos(-PI / 2 + i * tau / 26) * 33, top + 58 + sin(-PI / 2 + i * tau / 26) * 42]), 0.85, 7]];
+    for (const d of [-1, 1]) {
+      out.push([[[d * 13, top + 18], [d * 16, top + 2], [d * 44, sh + 14], [d * 84, sh], [d * 100, sh - 22], [d * 104, sh - 70], [d * 116, sh - 128], [d * 118, sh - 200]], 0.85, 7], [[[d * 76, sh - 44], [d * 82, sh - 80], [d * 92, sh - 132], [d * 94, sh - 200]], 0.8, 7],
+        [[[d * 74, sh - 40], [d * 62, sh - 100], [d * 50, hip + 40], [d * 58, hip + 6], [d * 66, hip - 46], [d * 62, hip - 170]], 0.85, 7], [[[d * 7, hip - 58], [d * 14, hip - 170]], 0.8, 7]);
+      for (const [x, y, q] of [[88, sh - 20, 13], [100, sh - 116, 10], [32, hip - 34, 13]]) out.push([Array.from({ length: 15 }, (_, i) => [d * x + cos(i * tau / 14) * q, y + sin(i * tau / 14) * q]), 0.6, 5]); // joints: this body is a machine
+      for (let i = 0; i < 5; i++) out.push([Array.from({ length: 7 }, (_, j) => [d * (12 + j * 8.4 - max(0, j - 4) * 5), sh - 6 - i * 20 - sin(j / 6 * PI) * 9 - j]), 0.3, 4, true]);
+    }
+    return out;
+  })();
+  const ONBOARD = (BOARD.z - ALIGN[2]) / -ALIGN[2], onBoard = ([x, y]) => [x * ONBOARD, MID + (y - MID) * ONBOARD, BOARD.z - 2];
+  // Once the spine is full its light finds the chalk: it runs out along the ribs, then round the whole body, and dies down.
+  function chalkLight(c, P, T) {
+    const a = gate(T, FULL + 2.6, FULL + 4, FULL + 7.8, FULL + 11); if (a <= 0) return;
+    glowing(c, () => { for (const [pts, , wd, rib] of BODY) {
+      const u = rib ? rise(T, FULL + 2.6, FULL + 4) : rise(T, FULL + 3.4, FULL + 6), n = max(2, Math.ceil((pts.length - 1) * u) + 1), q = pts.slice(0, n).map(p => P.proj(onBoard(p))).filter(Boolean).map(p => [p[0], p[1]]); if (q.length < 2 || u <= 0) continue;
+      const k = wd * 1.3 * P.f / 1500; c.globalAlpha = a * (rib ? 0.75 : 1); line(c, q, rgba(gold, 0.16), k * 6); line(c, q, rgba(gold, 0.45), k * 2.2); line(c, q, rgba('#fff3cf', 0.85), k * 0.8); c.globalAlpha = 1;
+    } });
+  }
   // The blackboard behind the cradle: a body in chalk with nothing drawn in its back yet. From ALIGN the real spine fits.
   const boardArt = () => texture(700, 1163, (c, w, h) => {
-    const s = w / BOARD.w, k = (BOARD.z - ALIGN[2]) / -ALIGN[2], X0 = w / 2, Y = y => (BOARD.y + BOARD.h - (MID + (y - MID) * k)) * s, U = v => X0 + v * k * s, chalk = (pts, a = 0.75, wd = 7, close) => { const q = close ? [...pts, pts[0]] : pts, p = q.map(([x, y]) => [U(x), Y(y)]); line(c, p, rgba('#eef2ea', a * 0.35), wd * 2.2); for (let i = 0; i < 3; i++) line(c, p.map(([x, y], j) => [x + 2 * (noise(j + i * 9) - 0.5), y + 2 * (noise(j + i * 9 + 4) - 0.5)]), rgba('#eef2ea', a * 0.5), wd * (0.5 + 0.2 * i)); };
+    const s = w / BOARD.w, k = ONBOARD, X0 = w / 2, Y = y => (BOARD.y + BOARD.h - (MID + (y - MID) * k)) * s, U = v => X0 + v * k * s, chalk = (pts, a = 0.75, wd = 7, close) => { const q = close ? [...pts, pts[0]] : pts, p = q.map(([x, y]) => [U(x), Y(y)]); line(c, p, rgba('#eef2ea', a * 0.35), wd * 2.2); for (let i = 0; i < 3; i++) line(c, p.map(([x, y], j) => [x + 2 * (noise(j + i * 9) - 0.5), y + 2 * (noise(j + i * 9 + 4) - 0.5)]), rgba('#eef2ea', a * 0.5), wd * (0.5 + 0.2 * i)); };
     c.fillStyle = fade(c, 0, 0, w, h, '#33473f', '#2a3b35', '#22302c'); c.fillRect(0, 0, w, h);
     for (let i = 0; i < 26; i++) { const x = noise(i) * w, y = noise(i + 40) * h, a = noise(i + 80) * 0.6 - 0.3; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = 'rgba(230,240,230,.035)'; c.fillRect(-130, -22, 260, 44); c.restore(); }
-    const top = VERT[11], low = VERT[0], sh = top - 34, hip = low - 2;
-    chalk(Array.from({ length: 26 }, (_, i) => [cos(i * tau / 26) * 33, top + 58 + sin(i * tau / 26) * 42]), 0.85, 7, 1); // head
-    for (const d of [-1, 1]) {
-      chalk([[d * 13, top + 18], [d * 16, top + 2], [d * 44, sh + 14], [d * 84, sh], [d * 100, sh - 22], [d * 104, sh - 70], [d * 116, sh - 128], [d * 118, sh - 200]], 0.85); chalk([[d * 76, sh - 44], [d * 82, sh - 80], [d * 92, sh - 132], [d * 94, sh - 200]], 0.8);
-      chalk([[d * 74, sh - 40], [d * 62, sh - 100], [d * 50, hip + 40], [d * 58, hip + 6], [d * 66, hip - 46], [d * 62, hip - 170]], 0.85); chalk([[d * 7, hip - 58], [d * 14, hip - 170]], 0.8);
-      for (let i = 0; i < 5; i++) chalk(Array.from({ length: 7 }, (_, j) => [d * (18 + j * 7.4 - max(0, j - 4) * 5), sh - 6 - i * 20 - sin(j / 6 * PI) * 9 - j]), 0.26, 4);
-    }
+    for (const [pts, a, wd] of BODY) chalk(pts, a, wd);
     VERT.forEach(y => { const p = [[-10, y - 7], [10, y - 7], [10, y + 7], [-10, y + 7]]; chalk(p, 0.34, 2.4, 1); });
     c.fillStyle = 'rgba(238,242,234,.62)'; c.font = 'italic 27px Georgia, serif'; c.fillText('V = I · R', 34, 60); c.fillText('F = q E', 560, 70); c.font = 'italic 24px Georgia, serif'; c.fillText('1 / 41', 590, 1130);
     line(c, [[30, 78], [140, 80]], 'rgba(238,242,234,.4)', 2); c.lineWidth = 2.4; c.strokeStyle = 'rgba(238,242,234,.5)'; c.beginPath(); for (let i = 0; i < 9; i++) { c.moveTo(48 + i * 13, 150); c.arc(41 + i * 13, 150, 9, 0, tau); } c.stroke(); c.beginPath(); c.moveTo(560, 130); for (let i = 0; i < 9; i++) c.lineTo(566 + i * 10, 130 + (i % 2 ? 13 : -13)); c.lineTo(660, 130); c.stroke();
@@ -438,13 +461,13 @@
   // ---- The bench: the breaker, the plasma ball, the dials, the bulbs and the two rods. ----
   // A flat drawing standing in the room: fn draws in room units round o, x along ux and y down.
   function upright(c, P, o, fn, ux = [-1, 0, 0]) {
-    const p = P.proj(o), q = P.proj(add(o, ux, 8)), r = P.proj([o[0], o[1] - 8, o[2]]); if (!p || !q || !r) return;
-    c.save(); c.transform((q[0] - p[0]) / 8, (q[1] - p[1]) / 8, (r[0] - p[0]) / 8, (r[1] - p[1]) / 8, p[0], p[1]); fn(c); c.restore();
+    const p = P.proj(o), q = P.proj(add(o, ux, 8)), r = P.proj([o[0], o[1] - 8, o[2]]); if (!p || !q || !r || p[2] < 80) return; // so near, or so far to the side, that its glow would fill the window
+    c.save(); c.globalAlpha *= rise(p[2], 80, 130); c.transform((q[0] - p[0]) / 8, (q[1] - p[1]) / 8, (r[0] - p[0]) / 8, (r[1] - p[1]) / 8, p[0], p[1]); fn(c); c.restore();
   }
   const HALF = [0, PI, 0], cable = (pts, r = 3.4, m = darkOak) => tube(Array.from({ length: 13 }, (_, i) => { const t = i / 12 * (pts.length - 1), k = min(pts.length - 2, floor(t)), u = t - k, g = j => pts[clamp(j, 0, pts.length - 1)]; return [0, 1, 2].map(n => { const [a, b, d, e] = [g(k - 1)[n], g(k)[n], g(k + 1)[n], g(k + 2)[n]]; return b + 0.5 * u * (d - a + u * (2 * a - 5 * b + 4 * d - e + u * (3 * (b - d) + e - a))); }); }), r, 7, m);
   const HINGE = bench(U0, BH + 20, 66), KS = 0.31, JAW = BH + 20 + 76; // the key is the switch's arm: hinged at its tip, KS units to one of its own
   const benchMesh = () => { const knob = lathe([[0, 0], [3, 0], [5, 4], [3, 8], [0, 8]], 8, brass), d = model.details; return join(
-    move(block(960, 10, 150, oak, { bevel: 3, sides: { top: { m: oak, d: d.panel({ inset: 0, v: [0.33, 0.66], a: 0.4 }) } } }), { at: [0, BH - 10, 0] }), ...Array.from({ length: 6 }, (_, i) => join(move(block(150, 30, 120, darkOak, { bevel: 2, sides: { front: { m: darkOak, d: d.panel({ inset: 0.12 }) } } }), { at: [-395 + i * 158, BH - 42, 4] }), move(knob, { at: [-395 + i * 158, BH - 27, -56], turn: [-PI / 2, 0, 0] }))),
+    ...[-60, -20, 20, 60].map((z, i) => move(block(960, 10, 38.6, i % 2 ? oak : once('oak2', () => mats.paint('#6f4526', { spec: 0.24, gloss: 20 })), { bevel: 1.6 }), { at: [0, BH - 10, z * 0.955] })), ...Array.from({ length: 6 }, (_, i) => join(move(block(150, 30, 120, darkOak, { bevel: 2, sides: { front: { m: darkOak, d: d.panel({ inset: 0.12 }) } } }), { at: [-395 + i * 158, BH - 42, 4] }), move(knob, { at: [-395 + i * 158, BH - 27, -56], turn: [-PI / 2, 0, 0] }))),
     ...[-460, -150, 150, 460].flatMap(x => [-55, 55].map(z => move(block(18, BH - 10, 18, darkOak, { bevel: 3 }), { at: [x, 0, z] }))), move(block(920, 8, 110, darkOak, { bevel: 2 }), { at: [0, 16, 6] })); };
   const breakerMesh = () => join(
     move(block(150, 220, 16, slate, { bevel: 3, sides: { front: { m: slate, d: model.details.all(model.details.panel({ inset: 0.05 }), model.details.rivets([[0.09, 0.06], [0.91, 0.06], [0.09, 0.94], [0.91, 0.94]], 0.03)) } } }), { at: [0, 0, 0] }), move(block(170, 14, 40, darkOak, { bevel: 3 }), { at: [0, 0, 0] }),
@@ -471,7 +494,7 @@
     c.beginPath(); c.moveTo(-14, -4); c.bezierCurveTo(-15, -16, -9, -24, -4, -27); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.stroke(); c.restore();
   }
   function plasma(c, P, T, on) {
-    const p = P.proj(BALLC); if (!p) return; const r = 47 * P.f / p[2], [x, y] = p;
+    const p = P.proj(BALLC); if (!p || p[2] < 70) return; const r = 47 * P.f / p[2], [x, y] = p;
     c.save(); const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.05, x, y, r); g.addColorStop(0, rgba(kit.mix('#26303c', '#7a3a78', on), 0.55)); g.addColorStop(0.75, rgba(kit.mix('#141a26', '#3a1450', on), 0.62)); g.addColorStop(1, rgba(kit.mix('#5a7084', '#ff9ad0', on), 0.75)); disc(c, x, y, r, g);
     if (on > 0) glowing(c, () => {
       c.beginPath(); c.arc(x, y, r, 0, tau); c.clip(); glow(c, x, y, r * 1.2, pink, 0.45 * on);
@@ -505,7 +528,7 @@
       const L0 = rung(y, -1), R0 = rung(y, 1), crown0 = [BOW[5][0] - 60, TOP - 10, BOW[5][1] - 70], leap = j === 2 ? rise(T, LEAP, LEAP + 1.3) : 0, end = leap > 0 ? between(R0, crown0, leap) : R0;
       const pts = arcPoints(L0, end, T, 40 + j, { amp: leap ? 0.17 : 0.2, rise: up * (1 - leap * 0.7), n: leap ? 40 : 26 });
       wire(items, c, P, pts, w, a1, blue, violet); for (const [q, k] of twigs(pts, T, 50 + j, 3 + 4 * (leap > 0), leap ? 110 : 34)) wire(items, c, P, q, w * 0.45, a1 * k, blue, violet);
-      const g = [L0, end].map(p => P.proj(p)).filter(Boolean); items.push({ d: 10, draw: () => glowing(c, () => { for (const p of g) if (p[2] > 40) { glow(c, p[0], p[1], 34 * P.f / p[2], blue, 0.8 * a1); glow(c, p[0], p[1], 12 * P.f / p[2], white, 0.9 * a1); } }) });
+      const g = [L0, end].map(p => P.proj(p)).filter(Boolean); items.push({ d: 10, draw: () => glowing(c, () => { for (const p of g) if (p[2] > 90) { glow(c, p[0], p[1], 34 * P.f / p[2], blue, 0.8 * a1); glow(c, p[0], p[1], 12 * P.f / p[2], white, 0.9 * a1); } }) });
     });
   }
   function workbench(c, P, B, L, T, items) {
@@ -547,11 +570,11 @@
   // ---- The storm's arcs. a and b are pillars (or a place), on is when it first reaches across. ----
   const rim = (i, to) => { const [x, z] = BOW[i], d = hypot(to[0] - x, to[1] - z) || 1; return [x + (to[0] - x) / d * CAP, TOP, z + (to[1] - z) / d * CAP]; };
   const ARCS = [
-    ...BOW.map((_, i) => ({ a: (5 + i) % 8, b: (6 + i) % 8, on: ACT2 + 5 + i * 1.05, w: 2.7, amp: 0.13, up: 0.05, n: 40, tw: 4 })),
-    ...BOW.map((_, i) => ({ a: i * 3 % 8, b: (i * 3 + 2) % 8, on: ACT2 + 17 + i * 0.95, w: 2.2, amp: 0.13, up: 0.08, n: 46, tw: 3 })),
-    ...BOW.map((_, i) => ({ a: i * 5 % 8, b: (i * 5 + 3) % 8, on: ACT2 + 28 + i * 0.8, w: 2, amp: 0.12, up: 0.1, n: 50, tw: 3 })),
-    ...TRACKS.map((l, i) => ({ a: [7, 6, 1, 2, 7, 0][i], floor: [l[0][0], 2, l[0][1]], on: ACT2 + 21.5 + i * 1.3, w: 2.1, amp: 0.15, up: 0, n: 40, tw: 5 })),
-    ...[[14, 4], [22, 6], [29, 1], [32, 3]].map(([o, a], i) => ({ a, tool: LOOSE[o], on: ACT2 + 38 + i * 1.6, w: 1.6, amp: 0.2, up: 0, n: 34, tw: 3 }))
+    ...BOW.map((_, i) => ({ a: (5 + i) % 8, b: (6 + i) % 8, on: ACT2 + 1.6 + i * 0.95, w: 2.7, amp: 0.13, up: 0.05, n: 40, tw: 4 })),
+    ...BOW.map((_, i) => ({ a: i * 3 % 8, b: (i * 3 + 2) % 8, on: ACT2 + 11 + i * 0.85, w: 2.2, amp: 0.13, up: 0.08, n: 46, tw: 3 })),
+    ...BOW.map((_, i) => ({ a: i * 5 % 8, b: (i * 5 + 3) % 8, on: ACT2 + 23 + i * 0.75, w: 2, amp: 0.12, up: 0.1, n: 50, tw: 3 })),
+    ...TRACKS.map((l, i) => ({ a: [7, 6, 1, 2, 7, 0][i], floor: [l[0][0], 2, l[0][1]], on: ACT2 + 17 + i * 1.2, w: 2.1, amp: 0.15, up: 0, n: 40, tw: 5 })),
+    ...[[14, 4], [22, 6], [29, 1], [32, 3]].map(([o, a], i) => ({ a, tool: LOOSE[o], on: ACT2 + 34 + i * 1.6, w: 1.6, amp: 0.2, up: 0, n: 34, tw: 3 }))
   ].map((q, i) => ({ ...q, seed: 100 + i * 13, off: PULL + 1.2 + 6.2 * noise(i * 9 + 3) }));
   // Each arc as it stands at T: it feels its way over, holds, and in the end lets go of one pillar, then the other, and is
   // taken up by the spine.
@@ -563,32 +586,34 @@
       const bone = [0, VERT[boneAt(q.off + 0.8)], 0], reach = rise(T, q.on, q.on + 0.55), l1 = ease(phase(T, q.off, q.off + 0.75)), l2 = pow(phase(T, q.off + 0.8, q.off + 1.6), 2);
       if (l1 > 0) b = between(b, bone, l1); if (l2 > 0) a = between(a, bone, l2);
       let pts = arcPoints(a, b, S, q.seed, { amp: q.amp * (1 + 0.5 * sin(PI * l1)), rise: q.up * (1 - l1), n: q.n }); if (reach < 1) pts = pts.slice(0, max(3, floor(pts.length * reach)));
-      out.push({ pts, w: q.w, al: (0.82 + 0.18 * sin(S * 1.1 + i)) * (1 - 0.5 * e) * (1 - phase(T, q.off + 1.5, q.off + 1.7)), seed: q.seed, tw: q.tw, S, col: l1 > 0.5 ? gold : blue, a: i, end: b, ground: !!q.floor });
+      out.push({ pts, w: q.w * (1 - 0.45 * hush(T)), al: (1 - 0.35 * hush(T)) * (0.82 + 0.18 * sin(S * 1.1 + i)) * (1 - 0.5 * e) * (1 - phase(T, q.off + 1.5, q.off + 1.7)), seed: q.seed, tw: q.tw, S, col: l1 > 0.5 ? gold : blue, a: i, end: b, ground: !!q.floor });
     });
     // seen from above, the storm draws the key's own bolt
     if (e > 0) BOLT.forEach((p, i) => { const n = BOLT[(i + 1) % 7], u = clamp(e * 7 - i, 0, 1); if (u > 0) out.push({ pts: arcPoints([p[0], 330, p[1]], between([p[0], 330, p[1]], [n[0], 330, n[1]], u), S, 700 + i * 7, { amp: 0.055, n: 26 }), w: 6, al: min(1, e * 2), seed: 700 + i, tw: 2, S, col: gold, a: i, end: null }); });
     return out;
   }
-  const powerOf = (T, i) => rise(T, woke(i), woke(i) + 2.4) * (1 - rise(T, PULL + 2 + i * 0.75, PULL + 4 + i * 0.75));
+  const powerOf = (T, i) => (1 - 0.55 * hush(T)) * rise(T, woke(i), woke(i) + 2.4) * (1 - rise(T, PULL + 2 + i * 0.75, PULL + 4 + i * 0.75));
   const leanOf = (T, i) => (i === 6 ? -0.085 : i === 1 ? 0.06 : 0) * (T > PULL + 8 ? 1 - Math.exp(-(T - PULL - 8) * 2.2) * cos((T - PULL - 8) * 5) : 0);
 
+  const hush = T => rise(T, FREEZE + 0.1, FREEZE + 1.6) * (1 - rise(T, PULL - 0.4, PULL + 1.5));
   // ---- Light. ----
   const dim = keysOf([[0, 0], [2.4, 0.15], [LEAP, 0.17], [ACT2, 0.2], [ACT2 + 30, 0.3], [FREEZE, 0.36], [PULL, 0.33], [FULL, 0.1], [FULL + 5, 0.13], [LIT, 0.12], [LIT + 2.5, 0.17]]);
-  const rage = keysOf([[LEAP + 1, 0], [ACT2, 0.16], [ACT2 + 12, 0.4], [ACT2 + 30, 0.85], [FREEZE, 1.05], [PULL + 1, 0.95], [FULL - 1, 0.03], [FULL, 0]]);
+  const rage = keysOf([[LEAP + 1, 0], [ACT2, 0.18], [ACT2 + 9, 0.42], [ACT2 + 25, 0.86], [FREEZE, 1.05], [PULL + 1, 0.95], [FULL - 1, 0.03], [FULL, 0]]);
   function lighting(T, first, spark) {
-    const S = storm(T), pts = [], L = { at: null };
-    if (first && spark) pts.push({ at: [spark[0], spark[1] + 10, spark[2] + 26], col: '#a9d0ff', power: 0.95, reach: 90 });
+    const S = storm(T), pts = [];
+    if (first && spark) pts.push({ at: [spark[0], spark[1] + 10, spark[2] + 26], col: '#a9d0ff', power: 0.95 * rise(T, BORN, BORN + 0.7), reach: 90 });
     if (first) {
       const all = [0, 1, 2, 3, 4, 5].reduce((a, i) => a + lampOn(T, i) / 6, 0), c1 = closed(T);
       if (c1 > 0) pts.push({ at: bench(U0, BH + 140, 170), col: '#bcd6ff', power: 0.55 * gate(T, THROW, THROW + 0.4, THROW + 1.6, THROW + 4) + 0.16 * c1, reach: 150 });
       pts.push({ at: bench(U1, BH + 90, 150), col: '#ff8fd0', power: 0.6 * ballOn(T), reach: 120 }, { at: bench(U2, BH + 110, 150), col: '#9dffd0', power: 0.3 * dialOn(T, 1), reach: 110 }, { at: bench(U3 - 10, BH + 84, 140), col: warm, power: 0.95 * all, reach: 230 });
       const j = gate(T, LADDER, LADDER + 0.5, LEAP + 5, LEAP + 6); if (j > 0) { const q = CLIMBS.findLast(([a]) => T >= a) || CLIMBS[0], u = clamp(phase(T, ...q), 0, 1); pts.push({ at: bench(U4, BH + 70 + RODH * u * u, 160), col: '#8fc0ff', power: 0.95 * j, reach: 240 }); }
-      if (T < 9) pts.push({ at: bench(U0 - 60, BH + 260, 420), col: '#7f9cd8', power: 0.4 * rise(T, 0.3, 2.4), reach: 320 });
+      const intro = gate(T, 0.3, 2.4, 8, 13); if (intro > 0) pts.push({ at: bench(U0 - 60, BH + 260, 420), col: '#7f9cd8', power: 0.7 * intro, reach: 320 });
+      const leave = 1 - rise(T, LEAP + 4, LEAP + 8.8); for (const q of pts) q.power *= leave; // the camera has turned its back on the bench
     }
-    const r = rage(T); if (r > 0) for (const [i, [x, z]] of [[-430, -430], [430, -430], [430, 430], [-430, 430]].entries()) pts.push({ at: [x, 560, z], col: '#86b6ff', power: r * (0.92 + 0.5 * drift(S * 0.9, 300 + i)), reach: 430 });
+    const r = rage(T) * (1 - 0.35 * hush(T)); if (r > 0) for (const [i, [x, z]] of [[-430, -430], [430, -430], [430, 430], [-430, 430]].entries()) pts.push({ at: [x, 560, z], col: '#86b6ff', power: r * (0.92 + 0.5 * drift(S * 0.9, 300 + i)), reach: 430 });
     let h = 0; for (let j = 0; j < 12; j++) h += heatOf(T, j) / 12;
-    if (h > 0) { const calm = 1 - 0.55 * rise(T, FULL + 1, FULL + 6); pts.push({ at: [0, MID + 20, -90], col: '#ffd890', power: 1.25 * h * calm, reach: 300 }); }
-    if (T > SPARK - 1 && spark && T < LIT + 0.2) pts.push({ at: [spark[0], spark[1] + 22, spark[2] - 20], col: '#a9d0ff', power: 0.8, reach: 80 });
+    if (h > 0) { const calm = 1 - 0.55 * rise(T, FULL + 1, FULL + 6); pts.push({ at: [0, MID + 20, -90], col: '#ffd890', power: 1.25 * h * calm, reach: 300, own: true }); }
+    if (T > SPARK && spark && T < LIT + 0.6) pts.push({ at: [spark[0], spark[1] + 22, spark[2] - 20], col: '#a9d0ff', power: 0.8 * gate(T, SPARK, SPARK + 1, LIT + 0.1, LIT + 0.6), reach: 80 });
     const w = rise(T, LIT + 0.1, LIT + 2.2); if (w > 0) pts.push({ at: [BULB[0] - 6, BULB[1] + 14, BULB[2] - 44], col: warm, power: 1.05 * w, reach: 150 });
     return lamps({ sky: '#6f8cc8', ground: '#2a2430', amb: dim(T), rim: '#a8c4ff', env: 0.7, points: pts.filter(q => q.power > 0.012) });
   }
@@ -597,8 +622,8 @@
   const from = (u, y, w, u1, y1, w1, f = 700) => [bench(u, y, w), bench(u1, y1, w1), f], at = (p, q, f = 700) => [p, q, f];
   const PATH = [[0, ...from(U0 + 14, 196, 292, U0 + 14, 190, 50)], [THROW + 0.6, ...from(U0 + 14, 196, 276, U0 + 14, 190, 50)], [BORN + 0.4, ...from(U0 + 40, 176, 250, U0 + 40, 160, 60)], [BORN + 3.4, ...from(U1 - 24, 176, 262, U1 - 20, 160, 70)], [BALL + 1, ...from(U1, 178, 196, U1, 172, 70)], [BALL + 3.6, ...from(U1 + 16, 178, 204, U1 + 12, 170, 70)],
     [DIALS[0], ...from(U2 - 30, 172, 236, U2 - 10, 152, 70)], [DIALS[2] + 0.4, ...from(U2 + 30, 176, 246, U2 + 34, 156, 70)], [LAMPS + 1.4, ...from(U3 - 50, 176, 262, U3 - 34, 158, 80)], [LAMPS + 5.2, ...from(U3 + 34, 186, 290, U3 + 30, 172, 80)], [LADDER + 1.6, ...from(U4 - 60, 232, 392, U4 - 14, 258, 70)], [LADDER + 6, ...from(U4 - 78, 262, 404, U4 - 16, 280, 70)], [LEAP + 0.5, ...from(U4 - 110, 282, 420, U4 - 40, 372, 170)],
-    [LEAP + 3.4, ...at([-130, 300, -800], [-250, 560, -420])], [LEAP + 7, ...at([-30, 340, -905], [-60, 470, 100], 640)], [ACT2, ...at([0, 366, -945], [0, 372, 0], 640)], [ACT2 + 4, ...at([0, 372, -930], [0, 382, 0], 640)],
-    [ACT2 + 9, ...at([-120, 330, -700], [-190, 520, 200], 660)], [ACT2 + 13.5, ...at([-330, 330, -330], [180, 540, 260], 660)], [ACT2 + 17.5, ...at([-330, 250, -430], [120, 420, 130], 680)], [ACT2 + 21, ...at([-330, 44, -560], [-240, 88, 60], 660)], [ACT2 + 26, ...at([-296, 38, -520], [-190, 92, 60], 660)],
+    [LEAP + 3.4, ...at([-130, 300, -800], [-250, 560, -420])], [LEAP + 7, ...at([-30, 340, -905], [-60, 470, 100], 640)], [ACT2, ...at([0, 366, -945], [0, 372, 0], 640)], [ACT2 + 2, ...at([0, 370, -930], [0, 380, 0], 640)],
+    [ACT2 + 7, ...at([-120, 330, -700], [-190, 520, 200], 660)], [ACT2 + 12, ...at([-330, 330, -330], [180, 540, 260], 660)], [ACT2 + 16.5, ...at([-330, 250, -430], [120, 420, 130], 680)], [ACT2 + 20, ...at([-330, 44, -560], [-240, 88, 60], 660)], [ACT2 + 26, ...at([-296, 38, -520], [-190, 92, 60], 660)],
     [ACT2 + 31, ...at([-60, 200, -500], [30, 390, 40], 680)], [ACT2 + 36, ...at([270, 380, -410], [-40, 430, 40], 680)], [ACT2 + 40, ...at([120, 900, -330], [10, 260, 0], 620)], [ACT2 + 43.5, ...at([0, 1390, -70], [0, 0, -8], 560)], [ACT2 + 48, ...at([0, 1370, -60], [0, 0, -6], 560)], [ACT2 + 52.5, ...at([10, 860, -330], [0, 380, 0], 640)],
     [ACT3 + 1, ...at([30, 500, -430], [0, 430, 0])], [FREEZE, ...at([0, 450, -470], [0, 424, 0])], [FREEZE + 3.6, ...at([-200, 350, -500], [40, 420, 60])], [FREEZE + 7.4, ...at([-330, 250, -330], [70, 440, 60])], [PULL, ...at([-130, 390, -540], [0, 424, 0])], [PULL + 6, ...at([0, 440, -640], [0, 424, 0])], [FULL, ...at([0, 432, -560], [0, 424, 0])],
     [FULL + 4.4, ...at(ALIGN, [0, MID, 0], 980)], [FULL + 7.8, ...at(ALIGN, [0, MID, 0], 980)], [SPARK + 1.6, ...at([-40, 92, -560], [10, 250, -40])], [SPARK + 5, ...at([72, 84, -500], [50, 238, -40])], [LIT, ...at([96, 86, -446], [62, 236, -40])], [END, ...at([98, 90, -428], [62, 240, -40])]];
@@ -611,36 +636,36 @@
 
   // ---- One frame of the room at T, on the plane behind the key (b) and the one in front (c). ----
   function scene(b, c, T, X, Y, view) {
-    const s = view || lens(T), P = space.aim(s.at, s.to, 0, { f: s.f, near: 8 }), first = T < LEAP + 9, act1 = T < ACT2, items = [];
+    const s = view || lens(T), P = space.aim(s.at, s.to, 0, { f: s.f, near: 8 }), first = T < LEAP + 9, items = [];
     const spark = T < LADDER + 0.3 ? along(stops, max(T, BORN)) : T > SPARK - 1 ? along(lastStops, max(T, SPARK)) : null, L = lighting(T, first, spark && (T >= BORN || T > SPARK) ? (T < BORN ? null : spark) : null), B = beams(L, P.pos);
     box(b, -X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120, '#04050a');
     const S = storm(T), deepIn = T > LEAP - 1;
     ground(b, P, B, phase(T, LEAP + 2.4, ACT2 + 1) * (1 - rise(T, PULL + 5, PULL + 9)), rise(T, ACT2 + 26, ACT2 + 40) * (1 - rise(T, PULL + 5, PULL + 9)));
-    walls(b, P, B, X, Y); blackboard(b, P, B, L);
+    walls(b, P, B, X, Y); blackboard(b, P, B, L); chalkLight(b, P, T);
     if (deepIn) for (const [x, z] of BOW) spill(b, P, [x, 0.6, z], 150, '#02030a', 0.6, 'source-over');
     spill(b, P, [0, 0.6, 0], 260, '#02030a', 0.55, 'source-over');
-    const net = T >= ACT2 + 4 ? web(T) : [];
+    const net = T >= ACT2 + 1 ? web(T) : [];
     const pool = rage(T); if (pool > 0.05) for (const [x, z] of BOW) spill(b, P, [x * 0.86, 1, z * 0.86], 300, blue, 0.16 * pool);
     for (const q of net) { mirrored(b, P, q.pts, q.w, q.al * 0.8, q.col); if (q.ground && q.end) spill(b, P, [q.end[0], 1.2, q.end[2]], 150, blue, 0.6 * q.al * rise(T, 0, 1)); }
-    let rain = null; if (T > LEAP + 3) { paths ||= simulate(); rain = sparks(c === b ? c : b, P, T, X, Y, items); rain.floor(b); }
+    let rain = null; if (T > LEAP + 3) { simulate(); rain = sparks(b, P, T, X, Y, items); rain.floor(b); }
     let heat = heatOf(T, 0); if (heat > 0) spill(b, P, [0, STEP + 1, 0], 330, gold, 0.3 * heat);
 
     const seen = (x, y, z, r) => { const v = P.view([x, y, z]); return v[2] > -r && abs(v[0]) * P.f < (max(0, v[2]) + r) * X * 1.12 + r * P.f && abs(v[1]) * P.f < (max(0, v[2]) + r) * Y * 1.12 + r * P.f; };
     const far = (x, y, z) => hypot(P.pos[0] - x, P.pos[1] - y, P.pos[2] - z);
-    if (deepIn || P.pos[2] < -900 && P.to) for (let i = 0; i < 8; i++) { const [x, z] = BOW[i]; if (seen(x, 350, z, 420)) items.push({ d: far(x, min(P.pos[1], 600), z), draw: () => pillar(b, P, B, L, i, T, powerOf(T, i), leanOf(T, i)) }); }
+    if (deepIn) for (let i = 0; i < 8; i++) { const [x, z] = BOW[i]; if (T > LIT + 3 && z < -500) continue; /* behind us by now, and in the way as we back out */ if (seen(x, 350, z, 420)) items.push({ d: far(x, min(P.pos[1], 600), z), draw: () => pillar(b, P, B, L, i, T, powerOf(T, i), leanOf(T, i)) }); }
     if (deepIn) {
       TABLES.forEach((q, i) => {
-        if (!seen(q.x, 50, q.z, 220)) return; const fly = i === 1 ? rise(S, ACT2 + 32, ACT2 + 40) : 0, u = i === 1 ? max(0, T - PULL - 8.2) : 0, h = 62 * fly, tip = u > 0 ? 1.5 * ease(clamp(u / 0.7, 0, 1)) + 0.05 * Math.exp(-max(0, u - 0.7) * 5) * sin(max(0, u - 0.7) * 16) : 0.2 * fly * (1 + 0.3 * sin(S));
+        if (!seen(q.x, 50, q.z, 220)) return; const fly = i === 1 ? rise(S, ACT2 + 28, ACT2 + 36) : 0, u = i === 1 ? max(0, T - PULL - 8.2) : 0, h = 62 * fly, tip = u > 0 ? 1.5 * ease(clamp(u / 0.7, 0, 1)) + 0.05 * Math.exp(-max(0, u - 0.7) * 5) * sin(max(0, u - 0.7) * 16) : 0.2 * fly * (1 + 0.3 * sin(S));
         const place = { at: [q.x, u > 0 ? fall(h, u) + 62 * ease(clamp(u / 0.7, 0, 1)) : h, q.z], turn: [tip, q.a, 0] };
         items.push({ d: far(q.x, 60, q.z), draw: () => { spill(b, P, [q.x, 0.7, q.z], 190, '#02030a', 0.5, 'source-over'); draw(b, P, once('table' + i, () => tableMesh(q.w, q.d, q.h)), place, L, { beams: B }); } });
       });
-      for (const o of LOOSE) { const p = whereIs(o, T); if (seen(...p.at, 60)) items.push({ d: far(...p.at), draw: () => draw(b, P, once(o.kind, TOOLKIT[o.kind]), p, L, { beams: B }) }); }
+      for (const o of LOOSE) { const p = whereIs(o, T); if (seen(...p.at, 60)) items.push({ d: far(...p.at), draw: () => draw(b, P, once(o.kind, TOOLKIT[o.kind]), p, L, { beams: B, seam: far(...p.at) > 480 ? 0 : 1.1 }) }); }
       items.push({ d: far(0, 20, 0) + 40, draw: () => draw(b, P, once('pedestal', pedestal), {}, L, { beams: B }) });
-      items.push({ d: far(0, 380, 0), draw: () => { draw(b, P, once('cradle', cradleMesh), {}, L, { beams: B }); backbone(b, P, B, L, T); } });
+      items.push({ d: far(0, 380, 0), draw: () => { draw(b, P, once('cradle', cradleMesh), {}, L, { beams: heat > 0 ? beams({ ...L, points: L.points.filter(q => !q.own) }, P.pos) : B }); backbone(b, P, B, L, T); } });
       if (T > PULL + 6) { const on = rise(T, LIT + 0.1, LIT + 2); items.push({ d: far(...BULB) - 4, draw: () => upright(b, P, BULB, g => { g.rotate(0.42); filament(g, on); g.fillStyle = fade(g, -9, 0, 9, 0, '#6a4a1c', '#e0b45c', '#6a4a1c'); g.fillRect(-9, 24, 18, 14); for (let i = 0; i < 3; i++) line(g, [[-9, 27.5 + i * 4], [9, 26 + i * 4]], 'rgba(50,30,8,.7)', 1.1); }, [1, 0, 0]) }); }
-      for (const q of net) { wire(items, b, P, q.pts, q.w, q.al, q.col, q.col === gold ? '#ff9a3c' : violet); for (const [t, k] of twigs(q.pts, q.S, q.seed, q.tw, 150)) wire(items, b, P, t, q.w * 0.42, q.al * k, q.col, q.col === gold ? '#ff9a3c' : violet, 8); }
+      for (const q of net) { wire(items, b, P, q.pts, q.w, q.al, q.col, q.col === gold ? '#ff9a3c' : violet); for (const [t, k] of twigs(q.pts, q.S, q.seed, q.tw, 150)) wire(items, b, P, t, q.w * 0.42, q.al * k, q.col, q.col === gold ? '#ff9a3c' : violet, 8, true); }
     }
-    if (act1 || P.pos[2] > -600 && s.to[2] < P.pos[2]) { if (T < LEAP + 6 || P.pos[2] < -960) items.push({ d: far(0, 100, -1060) + (T > LEAP + 2 ? 0 : 900), draw: () => { const more = []; workbench(b, P, B, L, T, more); paintAll(more); } }); }
+    if (T < LEAP + 8.8) items.push({ d: far(0, 100, -1060) + (T > LEAP + 2 ? 0 : 900), draw: () => { const more = []; workbench(b, P, B, L, T, more); paintAll(more); } });
     paintAll(items);
     for (const q of net) { const p = q.end && P.proj(q.end), o = P.proj(q.pts[0]); for (const e of [p, o]) if (e && e[2] > 50) glowing(c, () => glow(c, e[0], e[1], 46 * P.f / e[2], q.col, 0.55 * q.al)); }
     if (T >= FULL - 3 && T < SPARK + 6) smoke(b, P, T);
@@ -685,11 +710,17 @@
   }
   const release = () => { kept?.(); kept = null; };
 
+  // What the later scenes need, made ahead while the first act is quiet: a small job a frame.
+  function ahead() {
+    if (begun?.done !== COUNT) return simulate(120);
+    for (let k = 0; k < 8; k++) if (!made['wall' + k]) return once('wall' + k, () => wallArt(k));
+    for (const [k, f] of [['board', boardArt], ['frame', boardFrame], ['crown', () => crownRing()], ['crownFar', () => crownRing(14, 7)], ['plinth', () => plinth()], ['plinthFar', () => plinth(9)], ['cradle', cradleMesh], ['pedestal', pedestal], ...Object.entries(TOOLKIT)]) if (!made[k]) return once(k, f);
+  }
   async function charge({ rotor }) {
     const sc = theatre(), { X, Y, k, place, vector } = sc, r = rotor.getBoundingClientRect(), start = [(r.left + r.width / 2) / k - X, (r.top + r.height * 530 / 545) / k - Y], s0 = r.width / 240 / k;
     const key = vector(root.SentaiKeys.renderKey('denziman', 'after'), -124, -532, 240, 545); let last;
     await play(sc, ACT2 * 1000, 0, (b, c, T) => {
-      last = [b, c];
+      last = [b, c]; if (T > 2.4) ahead();
       const show = rise(T, 0.2, 2), { P } = scene(b, c, T, X, Y), h = P.proj(HINGE), jaw = P.proj(bench(U0, JAW, 66));
       if (show < 1) { b.globalAlpha = 1; b.save(); b.globalCompositeOperation = 'destination-in'; b.globalAlpha = show; b.fillStyle = black; b.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120); b.restore(); }
       if (h && jaw && T < LEAP + 1.5 && abs(h[0]) < X * 3) {
@@ -698,7 +729,7 @@
         const p = [lerp(start[0], h[0] + (1 - push) * 34, go), lerp(start[1], h[1] - (1 - push) * 26, go) - 120 * sin(PI * go)], an = 0.98 * rise(T, 1.2, 3.2) * (1 - swing) - rest;
         place(key, ...p, lerp(s0, z, go), an, 1);
         c.save(); draw(T > THROW - 0.08 ? c : b, P, once('jaws', jawMesh), { at: bench(U0, JAW, 66), turn: HALF }, lighting(T, true, null), {}); c.restore();
-        const hot = gate(T, THROW - 0.05, THROW + 0.1, THROW + 2.6, THROW + 4.4), m = P.f / jaw[2];
+        const hot = gate(T, THROW - 0.05, THROW + 0.1, THROW + 1.7, THROW + 2.9), m = P.f / jaw[2];
         if (hot > 0) glowing(c, () => {
           for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { // current crawls from the jaws over the key's edges
             const n = 31 + i * 7 + d, side = [[d * 15, 0], [d * 13, -26 - i * 10], [d * 34, -70 - i * 14], [d * (33 - i * 6), -118 - i * 7]], q = []; for (let j = 0; j < side.length - 1; j++) for (let e = 0; e < 7; e++) { const u = e / 7; q.push([jaw[0] + m * (lerp(side[j][0], side[j + 1][0], u) + 9 * drift2((j * 7 + e) * 0.9, T * 11, n)), jaw[1] + m * (lerp(side[j][1], side[j + 1][1], u) + 7 * drift2((j * 7 + e) * 0.9, T * 11, n + 90))]); }

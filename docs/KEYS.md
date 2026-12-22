@@ -8,7 +8,7 @@ One look, place and closing shot per season, so the next key can pick something 
 
 | # | Season | By | What it owns | Last shot |
 |---|---|---|---|---|
-| 1 | Denziman | Claude, on ChatGPT's base | A harbour city at night, put out by grime and relit roof by roof by lightning; the hidden base; the caretaker dog | Forty contacts light round the lone spine and one last spark reaches the dog's mast |
+| 1 | Denziman | Claude | An old inventor's lab shaped like the key, a storm of real sparks that stops in mid-air, a chalk body on a blackboard | One leftover spark hops into a fallen bulb and lights it, the spine glowing behind |
 | 2 | Sun Vulcan | ChatGPT | Polar ice, a fortress that steals the sun, three bearings drawn as one triangle | Daylight returns along the strip of sea and the patrol ship moves again |
 | 3 | Goggle-V | ChatGPT | Five CRTs, five lost civilisations, acrobats on a stained-glass floor | The floor stands up as a rose window and the CRTs judge the landing |
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
@@ -53,14 +53,16 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ## Key animations
 
-### 1. Denziman · The Lights Come Back
+### 1. Denziman · Loose in the Lab
 
-**Rebuilt by Claude 2026-12-21 (`keys/seasons/denziman.js`); replaces the undersea story of “The Bell Beneath the Sea”.** Keep the octagonal lightning key, the caretaker dog and part 1, the spine. An enemy that hates light smothers the city, and an ancient electric power wakes and carries the light back. The grime is faceless on purpose.
+**Rebuilt by Claude 2026-12-22 (`keys/seasons/denziman.js`); replaces "The Lights Come Back".** Axel: "i want to go back to basics, to the roots of all this the thing that started this wild journey, electricity, it has to be all about electricity, the protagonist is that very same electricity"; "something more over the top, i want my electricity particles flying everywhere", with no villain and no city. An old inventor's lab, his pick over the hidden base. Keep the octagonal lightning key and part 1, the spine.
 
-- **Act 1 (46 s):** grime rolls in off the sea and puts the lit harbour city out block by block. The camera drops into the hidden base, where rings of circuit in dark stone wake from the centre out. Five replies on the dog's scope charge the enamel and the key turns.
-- **Act 2 (49 s):** the spine rides six strikes from dark roof to dark roof. Each strike lights the block under it, until the whole city is lit and the grime has thinned away.
-- **Act 3 (52 s):** the grime gathers into one mass over the bay, every lit roof sends a bolt into it and tears it open, and the spine drops out. The cradle rises, twelve contact arms close in and forty empty contacts light in turn round the lone spine. **Closing shot:** one ball of lightning wanders down to the dog's mast, the robot's bolt answers, 01 / 41.
-- **Lightning:** a stepped leader that feels its way down, then separate random strikes, never the same shape or spot twice. The six bigger moments sit at chosen beats: corona and upward streamers at the key turn; reflections, strikes on open water and frozen rain over the harbour; the ball lightning once at the landing. Strikes light the key, the robot and the dog for real. All of it stays local, with no full-screen flash. Axel closed the lightning work on 2026-12-21.
+- **The room is the key.** Eight coil pillars stand on the corners of the key's octagon bow; its bolt, tracks and contacts are laid in brass in a blue enamel floor (`BOW`, `BOLT`, `TRACKS`, five room units to one of the key's). This is what makes it Denziman and no other electric season.
+- **Act 1, the switch (48 s):** the key is the arm of a knife switch and is thrown home between two copper jaws. One small spark gets out, crosses the bench and wakes a plasma ball, three dials, six bulbs and an arc on two rods. Breaker lamp red, ball pink, dials green, bulbs yellow, rods blue: the team's colours, unannounced. The arc leaps to the first pillar and the camera turns to find the whole room waking.
+- **Act 2, loose (56 s):** arcs web the pillars together; sparks pour down, bounce, and skid under the tables; loose tools lift and circle the spine. **From above, the storm draws the key's own face,** bolt and all.
+- **Act 3, the pull (52 s):** everything stops dead in the air (the signature moment, 10 s, with the camera moving through it). Then every spark and arc rushes into the spine, blue turning gold, one bone at a time. The tools fall, the coils smoke. Seen from one exact spot the spine sits in the back of a chalk body on the far wall, and its light runs out along the chalk. **Closing shot:** the wrecked lab, the spine glowing, one leftover spark hops across the floor into a fallen bulb and lights it.
+- **How it is built:** one clock and one camera path (`PATH`) through all three acts, so the hand-offs are the same frame. 4,200 sparks have their paths worked out once against the floor, tables, plinths and walls (`simulate()`), so a frame only looks them up and the freeze is just the storm's clock stopping (`storm()`). `ALIGN` is the spot the chalk lines up from.
+- **Light:** long steady arcs; flicker stays on the bolts. Measured eight times a second at 420 × 270: outside the cuts between acts, the whole picture's brightness never jumps.
 
 ### 2. Sun Vulcan
 
