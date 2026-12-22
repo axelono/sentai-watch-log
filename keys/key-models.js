@@ -940,7 +940,8 @@
   // person, skin, hair, jacket, shirt, trousers, shoe and cap; any of them may also be a full material from mat().
   // add: { boneName: mesh } gives a season's own pieces (materials may be the look's names), drawn in the bone's frame:
   // its start at the origin, its length along the bone (chest and head go up, limbs down, feet to -z), front at -z.
-  // drop: a list of the built-in extras to leave off ('belt', 'vee', 'crest', 'pack', 'horns', 'spikes', 'cap', 'badge').
+  // drop: a list of the built-in extras to leave off ('belt', 'vee', 'crest', 'pack', 'horns', 'spikes', 'cap', 'badge',
+  // and 'face': a person's eyes, brows, nose and lips, for a season that hangs its own on the head).
   const smooth = (sec, n, rows, m, o) => loft(sec).mesh(n, rows, m, o);
   const sec = (y, rx, rz, z = 0, e = 2, x = 0) => ({ y, rx, rz, z, e, x });
   const has = (drop, k) => !(drop || []).includes(k);
@@ -997,7 +998,7 @@
     const f = loft([sec(-1.4, 3.8, 4.4, -3.4, 2.4), sec(1.5, 6, 7, -2, 2.4), sec(7, 7.9, 9.2, -0.6, 2.3), sec(14, 8.9, 10.4, 0, 2.2), sec(20, 8.4, 10, 0.4, 2.1), sec(24.4, 5, 6.4, 0.8), sec(25.8, 0.4, 0.5, 0.8)]);
     const hair = loft([sec(5, 8, 7, 3), sec(12, 9.8, 9.4, 2), sec(18, 9.9, 11, 0.6), sec(23.5, 7.6, 9, 0.4), sec(27, 3, 4, 0.6), sec(27.6, 0.3, 0.4, 0.6)]);
     const eyes = [-1, 1].flatMap(s => [move(ball(1.55, 'eyewhite', 8, 5), { at: [s * 3.5, 13.3, -9], scale: [1, 0.72, 0.7] }), move(ball(0.95, 'eye', 7, 4), { at: [s * 3.4, 13.3, -9.8] }), move(block(4.2, 1, 1.2, 'hair', { bevel: 0.3 }), { at: [s * 3.7, 15.6, -9.6], turn: [0, s * -0.25, s * -0.08] })]);
-    o.head = join(f.mesh(n + 2, q ? 11 : 6, 'skin'), ...(q ? eyes : []), move(smooth([sec(0, 1.7, 2.1), sec(3, 1.2, 1.5, 0.3), sec(6, 0.7, 0.7, 0.9)], 7, 3, 'skin'), { at: [0, 8, -9.6] }), q ? move(block(4.6, 0.8, 1, 'lip', { bevel: 0.3 }), { at: [0, 5.3, -9.3] }) : null,
+    o.head = join(f.mesh(n + 2, q ? 11 : 6, 'skin'), ...(q && has(drop, 'face') ? eyes : []), !has(drop, 'face') ? null : move(smooth([sec(0, 1.7, 2.1), sec(3, 1.2, 1.5, 0.3), sec(6, 0.7, 0.7, 0.9)], 7, 3, 'skin'), { at: [0, 8, -9.6] }), q && has(drop, 'face') ? move(block(4.6, 0.8, 1, 'lip', { bevel: 0.3 }), { at: [0, 5.3, -9.3] }) : null,
       ...[-1, 1].map(s => move(ball(2.2, 'skin', 8, 5), { at: [s * 9, 11.4, 0.6], scale: [0.45, 1.1, 0.8] })),
       has(drop, 'cap') ? join(hair.mesh(n + 2, 4, (u, v) => v < 0.5 && (u < 0.22 || u > 0.78) ? null : v < 0.55 ? 'hair' : null, { caps: false }), smooth([sec(17, 10, 11.6, 0.2), sec(20.4, 10.2, 11.8, 0.2), sec(22, 13.6, 14.6, 0.6), sec(26, 12, 13.2, 1.4), sec(27.4, 0.4, 0.4, 1)], n + 4, 5, 'cap'), smooth([sec(17.4, 10.3, 11.9, 0.2), sec(20, 10.4, 12, 0.2)], n + 4, 1, 'dark', { caps: false }),
         move(surface((u, v) => { const a = (u - 0.5) * 2.1; return [-sin(a) * (10 + v * 5), -v * 2.2, -cos(a) * (11 + v * 6.6)]; }, 8, 2, 'peak', { more: { bias: 2 } }), { at: [0, 18, 0.2] }), move(plate(star(2.6, 1.2), 0.8, 'buckle', { fan: true }), { at: [0, 22.6, -14.4], turn: [0.2, 0, 0] }))
