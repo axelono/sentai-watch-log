@@ -327,7 +327,7 @@
       place(key, ...kp, kz, 0, 1); key.setAttribute('transform', key.getAttribute('transform') + ' scale(' + max(0.05, abs(cos((spin + spin2) * PI))) + ' 1)');
       [BLUE, RED, YEL].forEach((i, j) => { const on = rise(t, 5.6 + j * 0.55, 6.4 + j * 0.55); if (on > 0) bloom(c, kp[0] + kz * (j - 1) * 22, kp[1] + kz * 80, 34 * kz, team[i], 0.75 * on); });
       const word = t < GO ? ['Searching Hyper Space', 'Found'][+(t > FOUND)] : 'Transfer', wa = max(gate(t, IRIS + 2.6, IRIS + 3.4, FOUND - 0.6, FOUND - 0.1), gate(t, FOUND, FOUND + 0.5, SEEN - 1, SEEN), gate(t, GO + 0.9, GO + 1.6, 45, 45.8));
-      if (wa > 0) { c.save(); c.globalAlpha *= wa; text(c, 0, -Y + (wide ? 54 : 170), word, wide ? 40 : 52, white, { align: 'center', weight: 300 }); box(c, -90, -Y + (wide ? 70 : 196), 180, 3, t > FOUND ? lime : ice); c.restore(); }
+      if (wa > 0) { c.save(); c.globalAlpha *= wa; text(c, wide ? 70 - X : 0, -Y + (wide ? 100 : 170), word, wide ? 44 : 52, white, { align: wide ? 'left' : 'center', weight: 300 }); box(c, wide ? 70 - X : -90, -Y + (wide ? 122 : 196), 180, 3, t > FOUND ? lime : ice); c.restore(); }
       const out = rise(t, 44.2, 45.9); if (out > 0) full(c, X, Y, rgba('#a9bfcb', out)); // the last sheet fills the view: Act 2 opens on it
       if (t > 45.96) b.globalAlpha = c.globalAlpha = 1;
     }).finished;
