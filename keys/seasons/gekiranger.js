@@ -1,8 +1,8 @@
 // Gekiranger — The Blind Tiger
 // Three students do one routine on the roof of the sports company that hides their dojo, and the strokes their moves leave
 // in the air stand up as a tiger taller than the building. It has no eyes. It blunders over the waking city, bursts, takes
-// fright, and calms down by copying the three; the part, the two sensors, is what it sees with, before it goes home to
-// the robot's head. One clock T runs through the three acts (0 to 166 s), one city, one camera path.
+// fright, tears through the town, and calms down by copying the three; the part, the two sensors, is what it sees with,
+// before it goes home to the robot's head. One clock T runs through the three acts (0 to 192 s), one city, one camera path.
 (function (root) {
   'use strict';
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
@@ -222,7 +222,7 @@
     // land across the bay, then the water, coloured by how far away it is
     const E = P.pos, near1 = 1 - smooth(0.55, 0.95, A.haze), span1 = Math.atan(R / P.f) * 1.1, W = 90000;
     if (near1 > 0) for (let k = 0; k < 2; k++) { const pts = []; for (let i = 0; i <= 60; i++) { const az = P.yaw + lerp(-span1, span1, i / 60); if (cos(az) < 0.05) continue; const el = (0.03 + 0.012 * sin(az * 7 + k * 2) + 0.009 * sin(az * 17 + k) + 0.004 * sin(az * 43) + 0.002 * sin(az * 97)) * (k ? 0.62 : 1) * smooth(0.03, 0.42, abs(az + (k ? 0.04 : -0.02))), p = space.farPoint(P, az, el); if (p) pts.push([p[0], p[1]]); } if (pts.length > 2) poly(c, [...pts, [pts[pts.length - 1][0], h + 2], [pts[0][0], h + 2]], css(mid([92, 126, 156], A.hz, k ? 0.4 : 0.62), near1)); }
-    const high = E[1] - SEA, top = space.face(c, P, [[-W, SEA, QUAY], [W, SEA, QUAY], [W, SEA, 80000], [-W, SEA, 80000]], () => { const g1 = c.createLinearGradient(0, h, 0, h + P.f), low1 = u => { const d = high / max(0.004, u); return css(mid(mid(mid([44, 104, 134], [96, 158, 182], smooth(1500, 12000, d)), [178, 146, 134], A.haze), A.hz, max(mist(A, d), smooth(6000, 60000, d) * 0.8))); }; for (const u of [0, 0.012, 0.03, 0.06, 0.11, 0.2, 0.36, 0.6, 1]) g1.addColorStop(u, low1(u)); return g1; });
+    const high = E[1] - SEA, top = space.face(c, P, [[-W, SEA, QUAY], [W, SEA, QUAY], [W, SEA, 80000], [-W, SEA, 80000]], () => { const g1 = c.createLinearGradient(0, h, 0, h + P.f), low1 = u => { const d = high / max(0.004, u); return css(mid(mid(mid([44, 104, 134], [96, 158, 182], smooth(1500, 12000, d)), mid([178, 146, 134], [96, 80, 138], A.fear), A.haze), A.hz, max(mist(A, d), smooth(6000, 60000, d) * 0.8))); }; for (const u of [0, 0.012, 0.03, 0.06, 0.11, 0.2, 0.36, 0.6, 1]) g1.addColorStop(u, low1(u)); return g1; });
     if (top && near1 > 0) {
       c.fillStyle = rgba('#fff3d6', 0.5 * near1 * A.sun); c.beginPath(); for (let i = 0; i < 150; i++) { const u = noise(i * 1.7), z = QUAY + 200 + 9000 * u * u, x = (z - E[2]) * 0.55 * (noise(i + 3) * 1.7 - 0.2) + 300 * sin(i), q = P.proj([x, SEA + 1, z]); if (!q || abs(q[0]) > R || q[2] < 900) continue; const w = P.f / q[2] * (30 + 60 * noise(i + 8)) * (0.4 + 0.6 * abs(sin(t * 0.9 + i * 2.1))), hh = max(0.7, P.f / q[2] * 3.2); c.rect(q[0] - w / 2, q[1] - hh / 2, w, hh); } c.fill();
     }
@@ -232,7 +232,8 @@
   const TOWN = lazy(() => {
     const out = [], CX = 150, CZ = 136;
     for (let gx = -17; gx <= 17; gx++) for (let gz = -24; gz <= 14; gz++) {
-      const n = noise(gx * 31 + gz * 7.3), n2 = noise(gx * 5.1 + gz * 17.9), x = gx * CX + (n - 0.5) * 12, z = gz * CZ + (n2 - 0.5) * 10; if (!gx && z > -200) continue; if (abs(gx) < 3 && abs(gz) < 3) continue; if (((gz % 5) + 5) % 5 === 3 || gx === 6 || gx === -7) continue; if (hypot(x - TOWER[0], z - TOWER[2]) < 195) continue;
+      const n = noise(gx * 31 + gz * 7.3), n2 = noise(gx * 5.1 + gz * 17.9), x = gx * CX + (n - 0.5) * 12, z = gz * CZ + (n2 - 0.5) * 10; if (!gx && z > -200) continue; if ((gx === 4 || gx === 5) && gz > 3 && gz < 8 || gx === 7 && gz === 10 || gx === 1 && gz === 5) continue; // the plots wild.js builds on, and the square before the store
+      if (abs(gx) < 3 && abs(gz) < 3) continue; if (((gz % 5) + 5) % 5 === 3 || gx === 6 || gx === -7) continue; if (hypot(x - TOWER[0], z - TOWER[2]) < 195) continue;
       const slope = z > 300 || z < -900, far = z > 1300, flat = noise(gx * 3.3 + gz * 9.7) > (far ? 0.45 : 0.72), y0 = groundY(x, z) - 26, w = lerp(44, 56, n2), d = lerp(40, 50, n);
       const h = flat ? lerp(150, far ? 400 : 235, noise(gx + gz * 3.1)) + 26 : lerp(66, 104, n) + 26;
       out.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0, y1: y0 + h, cx: x, cz: z, cy: y0 + h / 2, flat, along: n2 > 0.5, wall: WALLS[floor(n * 7.99)], tile: TILES[floor(n2 * 5.99)], deck: DECK[floor(n2 * 3.99)], seed: gx * 97 + gz * 13, r: hypot(w, d, h / 2) + 30, tree: noise(gx * 7 + gz * 3) > 0.6 });
@@ -248,9 +249,9 @@
       const f = space.face(c, P, [[p[0], b.y0, p[1]], [q[0], b.y0, q[1]], [q[0], b.y1, q[1]], [p[0], b.y1, p[1]]], lit(b.wall, k, A, d)); if (!f) continue;
       const va = P.view([p[0], b.y0, p[1]]), vb = P.view([q[0], b.y0, q[1]]), vc = P.view([p[0], b.y1, p[1]]); if (min(va[2], vb[2], vc[2], vb[2] + vc[2] - va[2]) < near + 8) continue;
       const long = hypot(q[0] - p[0], q[1] - p[1]), H = b.y1 - b.y0, at = (u, y) => { const v = (y - b.y0) / H; return P.screen([0, 1, 2].map(i => va[i] + (vb[i] - va[i]) * u + (vc[i] - va[i]) * v)); }, tall = H * px; if (tall < 22) continue;
-      const base = b.y0 + 26, glass = css(mid(mid([58, 72, 88], [196, 205, 206], 0.25 + 0.4 * k), A.hz, mist(A, d))), pale = lit([250, 244, 232], k, A, d), dark = lit([96, 84, 78], k * 0.4, A, d);
+      const base = b.fh ? b.y1 - b.fh * floor((b.y1 - b.g) / b.fh + 0.001) : b.y0 + 26, glass = css(mid(mid([58, 72, 88], [196, 205, 206], 0.25 + 0.4 * k), A.hz, mist(A, d))), pale = lit([250, 244, 232], k, A, d), dark = lit([96, 84, 78], k * 0.4, A, d);
       if (b.flat) { // storeys of balconies, or stair windows on the short side
-        const fl = max(2, round((H - 26) / 30)), fh = (H - 26) / fl; if (n[1]) { c.beginPath(); for (let i = 0; i < fl; i++) quadPath(c, [at(0.05, base + i * fh + 9), at(0.95, base + i * fh + 9), at(0.95, base + i * fh + fh - 3), at(0.05, base + i * fh + fh - 3)]); c.fillStyle = dark; c.fill(); if (tall > 60) { c.beginPath(); for (let i = 0; i < fl; i++) for (let j = 0; j < 4; j++) { const u = 0.08 + j * 0.222; quadPath(c, [at(u, base + i * fh + 10), at(u + 0.14, base + i * fh + 10), at(u + 0.14, base + i * fh + fh - 6), at(u, base + i * fh + fh - 6)]); } c.fillStyle = glass; c.fill(); } c.beginPath(); for (let i = 0; i < fl; i++) quadPath(c, [at(0.03, base + i * fh + 1), at(0.97, base + i * fh + 1), at(0.97, base + i * fh + 12), at(0.03, base + i * fh + 12)]); c.fillStyle = pale; c.fill(); }
+        const fl = b.fh ? floor((b.y1 - b.g) / b.fh + 0.001) : max(2, round((H - 26) / 30)), fh = b.fh || (H - 26) / fl; if (n[1]) { c.beginPath(); for (let i = 0; i < fl; i++) quadPath(c, [at(0.05, base + i * fh + 9), at(0.95, base + i * fh + 9), at(0.95, base + i * fh + fh - 3), at(0.05, base + i * fh + fh - 3)]); c.fillStyle = dark; c.fill(); if (tall > 60) { c.beginPath(); for (let i = 0; i < fl; i++) for (let j = 0; j < 4; j++) { const u = 0.08 + j * 0.222; quadPath(c, [at(u, base + i * fh + 10), at(u + 0.14, base + i * fh + 10), at(u + 0.14, base + i * fh + fh - 6), at(u, base + i * fh + fh - 6)]); } c.fillStyle = glass; c.fill(); } c.beginPath(); for (let i = 0; i < fl; i++) quadPath(c, [at(0.03, base + i * fh + 1), at(0.97, base + i * fh + 1), at(0.97, base + i * fh + 12), at(0.03, base + i * fh + 12)]); c.fillStyle = pale; c.fill(); }
         else { c.beginPath(); for (let i = 0; i < fl; i++) for (const u of [0.2, 0.62]) quadPath(c, [at(u, base + i * fh + 9), at(u + 0.17, base + i * fh + 9), at(u + 0.17, base + i * fh + 24), at(u, base + i * fh + 24)]); c.fillStyle = glass; c.fill(); }
       } else { const fl = H > 100 ? 2 : 1; c.beginPath(); for (let i = 0; i < fl; i++) for (const u of long > 90 ? [0.12, 0.42, 0.7] : [0.18, 0.6]) quadPath(c, [at(u, base + 10 + i * 34), at(u + 0.18, base + 10 + i * 34), at(u + 0.18, base + 28 + i * 34), at(u, base + 28 + i * 34)]); c.fillStyle = glass; c.fill(); if (tall > 90) { c.strokeStyle = pale; c.lineWidth = max(0.8, 1.6 * px); c.stroke(); } if (fl > 1) line(c, [at(0, base + 34), at(1, base + 34)], dark, max(0.7, 2 * px)); }
     }
@@ -275,9 +276,10 @@
   // The ground: the hill in strips, the avenue with its markings, cross streets.
   function land1(c, P, X, Y, A) {
     const E = P.pos, zs = [-3400, -2600, -2000, -1600, -1200, -900, -600, -350, -170, 0, 170, 330, 500, 680, 880, 1080, 1300, 1520, 1740, 1900, QUAY], strips = zs.slice(1).map((z, i) => [zs[i], z]).sort((a, b) => max(b[0] - E[2], E[2] - b[1]) - max(a[0] - E[2], E[2] - a[1]));
-    for (const [a, b] of strips) { const d = max(120, hypot((a + b) / 2 - E[2], E[1] - groundY(0, (a + b) / 2))), xs = [-3000, -2000, -1200, -120, 120, 1200, 2000, 3000];
-      for (let i = 0; i < 7; i++) { const u = xs[i], v = xs[i + 1]; space.face(c, P, [[u, groundY(u, a), a], [v, groundY(v, a), a], [v, groundY(v, b), b], [u, groundY(u, b), b]], lit(i === 3 && a >= -170 ? [148, 142, 140] : [172, 158, 138], 0.45, A, d), lit(i === 3 && a >= -170 ? [148, 142, 140] : [172, 158, 138], 0.45, A, d), 1); }
-      if (a >= 170) { for (const x of [-92, 92]) space.face(c, P, [[x - 12, groundY(0, a) + 2, a], [x + 12, groundY(0, a) + 2, a], [x + 12, groundY(0, b) + 2, b], [x - 12, groundY(0, b) + 2, b]], lit([206, 198, 186], 0.5, A, d)); for (let z = a; z < b; z += 60) { const y = z1 => groundY(0, z1) + 1; space.face(c, P, [[-3, y(z), z], [3, y(z), z], [3, y(z + 30), z + 30], [-3, y(z + 30), z + 30]], lit([250, 246, 236], 0.5, A, d)); } }
+    for (const [a, b] of strips) { const d = max(120, hypot((a + b) / 2 - E[2], E[1] - groundY(0, (a + b) / 2))), xs = [-3000, -2000, -1200, -120, 120, 900, 1200, 2000, 3000];
+      for (let i = 0; i < 8; i++) { const u = xs[i], v = xs[i + 1]; space.face(c, P, [[u, groundY(u, a), a], [v, groundY(v, a), a], [v, groundY(v, b), b], [u, groundY(u, b), b]], lit(i === 3 && a >= -170 ? [148, 142, 140] : [172, 158, 138], 0.45, A, d), lit(i === 3 && a >= -170 ? [148, 142, 140] : [172, 158, 138], 0.45, A, d), 1); }
+      if (a >= 170) { const y9 = z1 => groundY(900, z1) + 1; space.face(c, P, [[812, y9(a), a], [988, y9(a), a], [988, y9(b), b], [812, y9(b), b]], lit([148, 142, 140], 0.45, A, d)); for (let z = a; z < b; z += 80) space.face(c, P, [[897, y9(z) + 1, z], [903, y9(z) + 1, z], [903, y9(z + 40) + 1, z + 40], [897, y9(z + 40) + 1, z + 40]], lit([250, 246, 236], 0.5, A, d));
+        for (const x of [-92, 92]) space.face(c, P, [[x - 12, groundY(0, a) + 2, a], [x + 12, groundY(0, a) + 2, a], [x + 12, groundY(0, b) + 2, b], [x - 12, groundY(0, b) + 2, b]], lit([206, 198, 186], 0.5, A, d)); for (let z = a; z < b; z += 60) { const y = z1 => groundY(0, z1) + 1; space.face(c, P, [[-3, y(z), z], [3, y(z), z], [3, y(z + 30), z + 30], [-3, y(z + 30), z + 30]], lit([250, 246, 236], 0.5, A, d)); } }
     }
     // the quay wall
     const d = max(200, QUAY - E[2]); if (E[2] > QUAY) for (let i = -10; i < 10; i++) { const x = i * 300; space.face(c, P, [[x + 300, SEA - 60, QUAY], [x, SEA - 60, QUAY], [x, groundY(x, QUAY), QUAY], [x + 300, groundY(x + 300, QUAY), QUAY]], lit([170, 162, 150], 0.55, A, hypot(x + 150 - E[0], d))); }
@@ -356,6 +358,117 @@
     look: sym({ armL: [0.04, 0, 0.12], foreL: [0.14, 0, 0], legL: [0, 0, 0.05], head: [0.5, 0, 0], chest: [0.06, 0, 0] }),
     reach: { ...rig.poses.stand, armR: [1.75, 0, 0.05], foreR: [0.2, 0, 0], handR: [0.6, 0, 0], head: [0.25, 0, 0], legL: [0.2, 0, 0.05], shinL: [-0.2, 0, 0] }
   };
+  // ---- The rampage, between its roar and the three on the roof. r is seconds into it. It lands on a department store and
+  // rides it down floor by floor; the store's big wheel breaks loose and it hunts the clatter down the street; it swings
+  // at the wheel and cuts a block of flats in four with its claws; and it comes out through a house, straight at the
+  // school. What it breaks stays broken for the rest of the film. ----
+  const CUT = 93.8, WILD = 26.4, DROPS = [2.1, 2.75, 3.25, 3.65, 3.95, 4.2], SWING = 12.35, FALLS = [14.5, 13.85, 13.2], LANDS = [1.18, 1.43, 1.57], OUT = 20.5;
+  let wild = -1, ruin = -1; // seconds into it (-1 outside it), and seconds since it began (1000 once it is over)
+  const flatOf = (x0, x1, z0, z1, floors, fh, wall, deck, seed) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, g = groundY(cx, cz); return { x0, x1, z0, z1, y0: g - 26, y1: g + floors * fh, cx, cz, cy: g + floors * fh / 2, g, fh, flat: true, wall, deck, tile: deck, seed, r: hypot((x1 - x0) / 2, (z1 - z0) / 2, floors * fh / 2) + 30 }; };
+  const STORE = flatOf(550, 800, 500, 724, 6, 36, [240, 214, 184], [178, 168, 156], 41), TALL = flatOf(998, 1122, 1302, 1418, 13, 34, [232, 206, 178], [170, 164, 158], 42), LAST = flatOf(94, 206, 636, 724, 5, 36, [224, 196, 166], [168, 160, 150], 43);
+  const sunkBy = r => DROPS.reduce((a, t) => a + STORE.fh * min(1, max(0, (r - t) / 0.3)) ** 2, 0), roofAt = r => STORE.y1 - sunkBy(r);
+  const rubble = (w, d, n, seed, col) => lazy(() => join(...Array.from({ length: n }, (_, i) => { const a = noise(seed + i * 3.1) * tau, q = sqrt(noise(seed + i * 5.3)), s = lerp(0.6, 1.5, noise(seed + i)); return move(block(44 * s, 12 + 12 * noise(i + seed * 2), 34 * s, mats.matte(col[i % col.length]), { bevel: 0 }), { at: [cos(a) * q * w / 2, 34 * (1 - q) * noise(i + seed), sin(a) * q * d / 2], turn: [0.9 * (noise(i * 2.2 + seed) - 0.5), a * 3, 0.9 * (noise(i * 1.7 + seed) - 0.5)] }); })));
+  const GREY = ['#d9c3a6', '#b9aa98', '#8f8578', '#c9b092'], heaps = [rubble(250, 230, 34, 3, GREY), rubble(170, 130, 20, 9, GREY), rubble(130, 110, 16, 17, GREY)];
+  // The big wheel: two rims, spokes and ten lamps' worth of cabins. It turns about x.
+  const WR = 88, wheelMesh = lazy(() => { const red = mats.paint('#d8452f'), pale = mats.paint('#f4ead8'), cab = ['#e8b21e', '#2f6fd0', '#d63a2c', '#3f9a5a', '#f0e6d6'].map(h => mats.paint(h)), ring = (x, r, w) => tube(Array.from({ length: 30 }, (_, i) => [x, cos(i * tau / 30) * r, sin(i * tau / 30) * r]), w, 5, red, { closed: true });
+    return join(ring(-9, WR - 3, 2.8), ring(9, WR - 3, 2.8), ...Array.from({ length: 10 }, (_, i) => { const a = i * tau / 10, c = cos(a), s = sin(a), e = [0, c * (WR - 16), s * (WR - 16)]; return join(...sides.map(x => tube([[x * 7, 0, 0], [x * 9, c * (WR - 3), s * (WR - 3)]], 1.5, 4, pale)), move(ball(11, cab[i % 5], 9, 6), { at: e, scale: [0.95, 1, 1] })); }), move(lathe([[0, -14], [9, -14], [9, 14], [0, 14]], 10, pale), { turn: [0, 0, PI / 2] })); });
+  const frameMesh = lazy(() => join(...sides.flatMap(x => [-1, 1].map(z => tube([[x * 15, 114, 0], [x * 20, 0, z * 58]], 4, 6, mats.paint('#f0e4d0'))))));
+  function wheelAt(r) { // on its frame, thrown into the street, rolling, and off the quay
+    const at0 = q => [770, roofAt(q) + 114, 612]; if (r < 3.4) return { at: at0(r), a: r * 0.25 + 0.25 * rise(r, 1.4, 2), lean: 0.1 * sin(r * 9) * rise(r, 1.4, 3.3), up: true };
+    const land2 = 4.6, zOf = t => 640 + 62 * t + 15 * t * t; if (r < land2) { const u = (r - 3.4) / (land2 - 3.4), p = at0(3.4), q = [900, groundY(900, 640) + WR, 640]; return { at: [lerp(p[0], q[0], u), lerp(p[1], q[1], u * u) + 46 * sin(u * PI), lerp(p[2], q[2], u)], a: 1.1 + u, lean: 0.5 * sin(u * PI) }; }
+    const t = r - land2, z = r < 14 ? zOf(t) : 1850 + 210 * (r - 17), off = max(0, z - QUAY - 10) / 210, y = off > 0 ? max(SEA + 30 - 40 * rise(off, 1.1, 2.4), groundY(900, QUAY) + WR - 330 * off * off) : groundY(900, z) + WR + 58 * abs(sin(t * 2.7)) * exp(-0.62 * t) + 12 * abs(sin(t * 3.4));
+    return { at: [900, y, min(z, QUAY + 190 + 20 * off)], a: 2.1 + (min(z, QUAY + 60) - 640) / WR, lean: 0.12 * sin(t * 2.1) + 0.5 * rise(off, 0.7, 1.8), off };
+  }
+  const CARS = [[834, 806, 0], [966, 872, 1], [834, 950, 2], [966, 1010, 3], [834, 1096, 1], [966, 1190, 0], [834, 1262, 3]], carMesh = lazy(() => ['#e8e4da', '#c8492f', '#3f7fb0', '#e0a93a'].map(h => { const m = mats.paint(h), g = mats.plastic('#33404c'), k = mats.matte('#26221f'); return join(move(block(40, 18, 92, m, { bevel: 4 }), { at: [0, 8, 0] }), move(block(34, 15, 50, g, { bevel: 4 }), { at: [0, 25, 4] }), move(block(35, 3, 44, m, { bevel: 1 }), { at: [0, 39, 4] }), ...sides.flatMap(x => [-28, 28].map(z => move(lathe([[0, -4], [9, -4], [9, 4], [0, 4]], 10, k), { at: [x * 19, 9, z], turn: [0, 0, PI / 2] })))); }));
+  const HITS = lazy(() => CARS.map(([, z]) => { let r = 4.6; while (wheelAt(r).at[2] < z && r < 12) r += 0.02; return r; }));
+
+  // Loose panels thrown from a break, on their own paths, coming to rest on the ground.
+  function shards(items, c, P, at, t, A, { n = 30, v = 150, up = 120, dir = [0, 0, 0], size = 16, wall = [224, 196, 166], seed = 0, box = [40, 60, 40] }) {
+    if (t <= 0 || t > 3.4) return; for (let i = 0; i < n; i++) { const q = k => noise(seed + i * 3.7 + k * 11.3), w = [(q(1) - 0.5) * 2, q(2), (q(3) - 0.5) * 2], p = [0, 1, 2].map(k => at[k] + (q(4 + k) - 0.5) * 2 * box[k] + (w[k] * (k === 1 ? up : v) + dir[k] * (0.4 + q(7))) * t - (k === 1 ? 150 * t * t : 0)), g = groundY(p[0], p[2]) + 4, rest = p[1] < g; if (rest) p[1] = g;
+      items.push({ d: depthKey(P, p), draw() { const s = P.proj(p); if (!s) return; const k = P.f / s[2] * size * (0.5 + q(8)), a = q(9) * tau + (rest ? 0 : t * (q(10) - 0.5) * 9), f = rest ? 0.4 : 0.35 + 0.65 * abs(cos(t * 4 + i)), e = [[-1, -0.7], [0.9, -0.8], [1.1, 0.6], [-0.7, 0.8]].map(([x, y]) => [s[0] + k * (cos(a) * x - sin(a) * y * f), s[1] + k * (sin(a) * x + cos(a) * y * f)]); c.globalAlpha = 1 - rise(t, 2.6, 3.4); poly(c, e, lit(i % 4 ? wall : [120, 136, 150], 0.3 + 0.6 * q(11), A, s[2])); c.globalAlpha = 1; } }); }
+  }
+  // The block of flats, cut along three slanting planes. Each piece is a six-sided box with its own windows.
+  const cutY = (i, x, z) => i < 0 ? TALL.y0 : i > 2 ? TALL.y1 : TALL.g + 150 + i * 82 + 0.52 * (x - TALL.cx) - 0.12 * (z - TALL.cz);
+  function piece(i, r) { // how far piece i (0 the stump) has slid, tipped and dropped; null once it has gone to pieces
+    if (i === 0) return p => p; const t = r - FALLS[i - 1]; if (t <= 0) return p => p; if (t > LANDS[i - 1]) return null;
+    const s = min(112, 105 * t * t + 14 * t), k = max(0, t - 0.62), c = [TALL.cx - 40, cutY(i - 1, TALL.cx, TALL.cz) + 30, TALL.cz], R = turn(0.12 * k, 0, 1.25 * k ** 1.3); return p => add(add(app(R, sub(p, c)), c), [-0.887 * s - 60 * k, -0.461 * s - 330 * k * k, 24 * k]);
+  }
+  function flats(c, P, A, r) {
+    const { x0, x1, z0, z1, cx, cz } = TALL, d = depthKey(P, [cx, TALL.cy, cz]), out = [], cut = r >= SWING, under1 = (i, x, z) => cutY(cut ? i - 1 : -1, x, z), over1 = (i, x, z) => cutY(cut ? i : 3, x, z);
+    for (let i = 0; i < (cut ? 4 : 1); i++) { const M = piece(i, r); if (!M) continue; const co = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo = co.map(([x, z]) => M([x, under1(i, x, z), z])), hi = co.map(([x, z]) => M([x, over1(i, x, z), z])), mid1 = times([...lo, ...hi].reduce((a, p) => add(a, p), [0, 0, 0]), 1 / 8);
+      const faceUp = q => { const n = norm(cross(sub(q[1], q[0]), sub(q[3], q[0]))), m = times(q.reduce((a, p) => add(a, p), [0, 0, 0]), 0.25), o = dot(n, sub(m, mid1)) < 0 ? neg(n) : n; return dot(o, sub(P.pos, m)) > 0 ? clamp(0.35 + 0.65 * dot(o, SUN) + 0.2 * o[1], 0, 1) : -1; };
+      out.push({ d: depthKey(P, mid1), draw() {
+        for (const [q, col] of [[lo, [150, 138, 126]], [hi, i > 2 || !cut ? TALL.deck : [198, 180, 160]]]) { const k = faceUp(q); if (k >= 0) space.face(c, P, q, lit(col, k, A, d)); }
+        for (let s = 0; s < 4; s++) { const t = (s + 1) % 4, q = [lo[s], lo[t], hi[t], hi[s]], k = faceUp(q); if (k < 0) continue; space.face(c, P, q, lit(TALL.wall, k, A, d));
+          const glass = lit([92, 108, 126], 0.3 + 0.4 * k, A, d), rail = lit([250, 240, 226], k, A, d), at = (u, y) => M([lerp(co[s][0], co[t][0], u), y, lerp(co[s][1], co[t][1], u)]), cl = (u, y) => clamp(y, under1(i, lerp(co[s][0], co[t][0], u), lerp(co[s][1], co[t][1], u)) + 2, over1(i, lerp(co[s][0], co[t][0], u), lerp(co[s][1], co[t][1], u)) - 2);
+          for (let f = 0; f < 13; f++) { const y = TALL.g + f * TALL.fh; for (let j = 0; j < 4; j++) { const u = 0.07 + j * 0.225, v = u + 0.17, a = [cl(u, y + 10), cl(v, y + 10), cl(v, y + 29), cl(u, y + 29)]; if (a[3] - a[0] < 2 && a[2] - a[1] < 2) continue; space.face(c, P, [at(u, a[0]), at(v, a[1]), at(v, a[2]), at(u, a[3])], glass); const b = [cl(u, y + 4), cl(v, y + 4), cl(v, y + 12), cl(u, y + 12)]; if (b[3] - b[0] > 1) space.face(c, P, [at(u, b[0]), at(v, b[1]), at(v, b[2]), at(u, b[3])], rail); } }
+        }
+        if (i < 3 && r > SWING && r < SWING + 2.4) for (let s = 0; s < 4; s++) { const t = (s + 1) % 4, k = faceUp([lo[s], lo[t], hi[t], hi[s]]); if (k < 0) continue; const on = rise(r, SWING, SWING + 0.3) * (1 - rise(r, SWING + 1, SWING + 2.2)), w = P.f / d; space.seg(c, P, hi[s], hi[t], rgba('#8a4fe0', 0.8 * on), 9 * w); space.seg(c, P, hi[s], hi[t], rgba('#f2e6ff', on), 3.4 * w); }
+      } }); }
+    return out;
+  }
+  // Everything on the ground that it touches, whole or broken.
+  function wrecks(items, c, P, A, L, B, X, Y) {
+    const r = ruin, sees = (q, m = 0) => seen(P, [q.cx, q.cy, q.cz], q.r + m, X, Y) && mist(A, depthKey(P, [q.cx, q.cy, q.cz])) < 0.955, heap = (i, at, u) => { if (u > 0) items.push(model.item(c, P, u >= 1 ? heaps[i]() : move(heaps[i](), { scale: [1, u, 1] }), { at }, L, { beams: B })); };
+    if (sees(STORE, 120)) { const d = depthKey(P, [STORE.cx, STORE.cy, STORE.cz]); if (r < 4.45) items.push({ d: d + (r > 0 ? 240 : 0) + under([STORE.cx, 0, STORE.cz]), draw: () => { const q = { ...STORE, y1: roofAt(r) }; house(c, P, q, A, d, 0); if (q.y1 - STORE.g > 30) for (const [a, b, k, n] of [[[800, 500], [800, 724], 1, P.pos[0] > 800], [[800, 724], [550, 724], 0.55, P.pos[2] > 724]]) if (n) space.face(c, P, [[a[0] + 1, q.y1 - 26, a[1] + 1], [b[0] + 1, q.y1 - 26, b[1] + 1], [b[0] + 1, q.y1 - 8, b[1] + 1], [a[0] + 1, q.y1 - 8, a[1] + 1]], lit([206, 70, 48], k, A, d)); } });
+      if (r < 4.1) items.push(model.item(c, P, frameMesh(), { at: [770, roofAt(r), 612] }, L, { beams: B })); heap(0, [STORE.cx, STORE.g - 8, STORE.cz], rise(r, 3.4, 4.6)); }
+    if (r < 12.6 || r > 16.9 && r < 20) { const w = wheelAt(max(0, r)); if (seen(P, w.at, WR * 1.4, X, Y)) { const it = model.item(c, P, wheelMesh(), { at: w.at, R: vec.mul(turn(0, 0, w.lean), turn(w.a, 0, 0)) }, L, { beams: B }); items.push(w.off ? { d: it.d, draw: () => overQuay(c, P, X, Y, it.draw) } : it); } }
+    if (sees(TALL, 100)) { items.push(...flats(c, P, A, r)); heap(1, [900, groundY(900, 1360) - 6, 1362], rise(r, 14.5, 16)); }
+    if (sees(LAST, 60)) { const d = depthKey(P, [LAST.cx, LAST.cy, LAST.cz]), sh = r > 19.2 && r < OUT ? 3.4 * sin(r * 44) * (gate(r, 19.4, 19.45, 19.5, 19.8) + gate(r, 19.95, 20, 20.05, 20.5)) : 0; if (r < OUT) items.push({ d: d + under([LAST.cx, 0, LAST.cz]), draw: () => house(c, P, { ...LAST, x0: LAST.x0 + sh, x1: LAST.x1 + sh }, A, d, 0) }); heap(2, [LAST.cx, LAST.g - 8, LAST.cz], rise(r, OUT, OUT + 0.5)); }
+    CARS.forEach(([x, z, k], i) => { const g = groundY(x, z), t = r - HITS()[i], fl = clamp(t / 1.15, 0, 1), p = [x + (x > 900 ? 12 : -10) * ease(fl), g + max(0, 150 * t - 130 * t * t) * (t > 0 ? 1 : 0) + (fl >= 1 && i % 2 ? 41 : 0) * 1 + (i % 2 ? 20 * sin(fl * PI) : 0), z + 20 * fl]; if (!seen(P, p, 70, X, Y) || mist(A, depthKey(P, p)) > 0.9) return; items.push(model.item(c, P, carMesh()[k], { at: p, turn: [Math.atan((groundY(x, z - 20) - groundY(x, z + 20)) / 40) * (1 - (i % 2 ? sin(fl * PI) : 0)) + (i % 2 ? 0 : -0.5 * sin(fl * PI)), (i % 3 - 1) * 0.3 * fl, i % 2 ? PI * ease(fl) * (x > 900 ? 1 : -1) : 0] }, L, { beams: B })); });
+    if (r < 0 || r > 30) return;
+    // dust and pieces, each at its own blow
+    burstOfDust(items, c, P, [655, STORE.y1 + 6, 612], (r - 1.35) / 1.4, 120, 10);
+    DROPS.forEach((t0, i) => { const y = STORE.g + 14 + 6 * i; for (const [x, z] of [[800, 560], [800, 670], [740, 724], [610, 724]]) burstOfDust(items, c, P, [x, y, z], (r - t0 - 0.12) / 2.3, 88 + 12 * i, 7); shards(items, c, P, [780, STORE.g + 50, 690], r - t0 - 0.1, A, { n: 9, v: 110, up: 110, dir: [60, 0, 60], size: 12, seed: i * 50, wall: STORE.wall, box: [30, 30, 40] }); });
+    burstOfDust(items, c, P, [900, groundY(900, 640) + 6, 650], (r - 4.6) / 1.5, 90, 10);
+    if (r > 6.4 && r < 11.6) for (let i = 0; i < 5; i++) { const q = hunt(r - i * 0.2); burstOfDust(items, c, P, [900, groundY(900, q) + 6, q - 50], 0.1 + i * 0.2, 66, 6); }
+    FALLS.forEach((t0, i) => { const t = r - t0 - LANDS[i] + 0.06; burstOfDust(items, c, P, [905, groundY(905, 1360) + 14, 1362 + i * 14], t / 2.2, 190, 14); shards(items, c, P, [920, groundY(905, 1360) + 40, 1370], t, A, { n: 22, v: 210, up: 170, size: 19, seed: 400 + i * 60, wall: TALL.wall, box: [50, 30, 50] }); });
+    shards(items, c, P, [TALL.x0 - 6, TALL.g + 230, TALL.cz + 20], r - SWING - 0.05, A, { n: 20, v: 90, up: 40, dir: [-70, 0, 40], size: 9, seed: 700, wall: TALL.wall, box: [10, 90, 60] });
+    shards(items, c, P, [LAST.x0 + 10, LAST.g + 90, LAST.cz], r - OUT, A, { n: 64, v: 170, up: 150, dir: [-240, 30, -60], size: 21, seed: 900, wall: LAST.wall, box: [40, 80, 44] });
+    burstOfDust(items, c, P, [80, LAST.g + 30, LAST.cz], (r - OUT) / 2.4, 170, 14); if (r > 23.9) for (let i = 0; i < 5; i++) { const q = lastRun(r - i * 0.2); if (r - i * 0.2 > 23.9) burstOfDust(items, c, P, [0, groundY(0, q) + 6, q + 60], 0.1 + i * 0.2, 66, 6); }
+    // the wheel in the bay
+    const s = wheelAt(r).off || 0; if (r > 16 && s > 0.42) { const at = [900, SEA + 4, QUAY + 80]; items.push({ d: depthKey(P, at) - 60, draw: () => overQuay(c, P, X, Y, () => { for (let i = 0; i < 110; i++) { const t = s - 0.42 - 0.12 * noise(i + 4), a = noise(i) * tau, v = 30 + 90 * noise(i + 2), p = [at[0] + cos(a) * v * t, at[1] + (170 + 170 * noise(i + 7)) * t - 170 * t * t, at[2] + sin(a) * v * t]; if (t < 0 || p[1] < SEA) continue; const q = P.proj(p), q2 = P.proj([p[0], p[1] + 10, p[2]]); if (q && q2) line(c, [q.slice(0, 2), q2.slice(0, 2)], 'rgba(232,226,250,.8)', clamp(1.6 * P.f / q[2], 1, 3.4)); } }) }); }
+  }
+  // What has gone over the edge of the quay shows only above it.
+  const overQuay = (c, P, X, Y, draw1) => { const e = P.proj([900, groundY(900, QUAY), QUAY]); c.save(); c.beginPath(); c.rect(-X * 1.2 - 60, -Y * 1.2 - 60, 2.4 * X + 120, (e ? e[1] : Y) + Y * 1.2 + 60); c.clip(); draw1(); c.restore(); };
+  // The claw's three strokes through the flats: they follow the cuts round the two walls that face the street.
+  function swipe(items, c, P, r) {
+    const show = phase(r, SWING - 0.12, SWING + 0.22), a = 1 - rise(r, SWING + 0.35, SWING + 1.1); if (show <= 0 || a <= 0) return; const { x0, x1, z0, z1 } = TALL, way = [[x0 - 34, z0 - 60], [x0 - 22, z0 + 30], [x0 - 24, z1 - 10], [x0 + 10, z1 + 26], [x1 - 20, z1 + 22], [x1 + 50, z1 - 10]];
+    for (let i = 0; i < 3; i++) { const at = u => { const t = clamp(u, 0, 1) * (way.length - 1), j = min(way.length - 2, floor(t)), x = lerp(way[j][0], way[j + 1][0], t - j), z = lerp(way[j][1], way[j + 1][1], t - j); return [x, cutY(i, x, z), z]; }, Ks = Array.from({ length: QN }, (_, j) => { const u = j / (QN - 1) * show, p = at(u), t = norm(sub(at(u + 0.04), at(u - 0.04))), s = norm(cross(t, sub(P.pos, p))); return { p, n: norm(sub(P.pos, p)), s: times(s, 13 * pow(sin(PI * (0.05 + 0.9 * j / (QN - 1))), 0.6)) }; }); stroke(items, c, P, Ks, { v: 1, hot: 0.9, a, bias: 160, thick: 2, air: 1 }); }
+  }
+
+  // ---- What it does in all this. ----
+  const hunt = r => lerp(560, 1235, smooth(6, 11.4, r) * 0.5 + 0.5 * phase(r, 6, 11.3)), lastRun = r => lerp(672, 474, phase(r, 23.9, 26.6) ** 1.5), EAST = -PI / 2;
+  const reared = (T, pose, at) => put(flip(mimic(pupils[1].solve({ yaw: 0, scale: 1 }, idle(pose, T, 3, 1)), T, 0.8)), { ...at, scale: K * 1.06 });
+  function wildBody(r) {
+    const o = { chill: 1, mane: 1 }, end = S => ({ ...o, S });
+    if (r < 6.4) { // through the air onto the roof, and down with it
+      const u = clamp(r / 1.35, 0, 1), on = r >= 1.35, y0 = roofAt(r) + 26 * rise(r, 3.6, 4.5), jerk = DROPS.reduce((a, t) => a + gate(r, t + 0.16, t + 0.3, t + 0.32, t + 0.62), 0), hit = gate(r, 1.33, 1.45, 1.5, 2.1), look = rise(r, 4.7, 5.5), paws = REST.map(([x, y, z], i) => on ? [x * (1.15 + 0.35 * min(1, jerk)), 0, z * 0.86] : add([x, y, z], times(i < 2 ? [0, 24, -36] : [0, 8, 44], sin(PI * min(1, u * 0.8 + 0.2)))));
+      const S = quad({ paws, low: [44 * hit + 24 * min(1, jerk), 34 * hit + 18 * min(1, jerk)], sway: 7 * sin(r * 5) * (on ? 1 - look : 0), arch: 8 * min(1, jerk), head: [0.6 * sin(r * 4.2) * (on ? 1 - look : 0) - 0.5 * look, 0.1 - 0.35 * min(1, jerk) + 0.2 * look, 0.35 * sin(r * 5.1) * (1 - look)], neck: -4 + 10 * look, jaw: on ? 0.35 + 0.6 * min(1, jerk) : 0.8, tail: [0.8, sin(r * 5)], t: r });
+      return end(put(S, { x: lerp(220, 662, u), y: on ? y0 : lerp(-260, STORE.y1, u * u) + 210 * sin(u * PI), z: 612, yaw: lerp(EAST, EAST * 1.75, look), pitch: on ? 0 : 0.5 * cos(u * PI), scale: K, pivot: [0, 50, 0] }));
+    }
+    if (r < 11.2) { // after the clatter
+      const z = hunt(r), ph = frac((z - 560) / K / 150), snap = gate(r, 8.4, 8.7, 8.8, 9.2) + gate(r, 9.7, 10, 10.1, 10.5);
+      return end(put(quad({ paws: gait((z - 560) / K, 150, 1, 1), low: [10 + 9 * sin(ph * tau), 9 - 9 * sin(ph * tau)], arch: 9 * cos(ph * tau), head: [0.12 * sin(r * 5), 0.15 - 0.3 * snap, 0], neck: -10, jaw: 0.3 + 0.6 * snap, tail: [0.75, 0.5 * sin(r * 4)], t: r }), { x: 900 - 10 * sin(r * 2), y: groundY(900, z) + 24 * abs(sin(ph * PI)), z, yaw: PI, pitch: -0.1, scale: K, pivot: [0, 60, 0] }));
+    }
+    if (r < 17) { // up on its hind legs, the swing, and the fright when it all comes down
+      const fr = gate(r, 14.6, 14.9, 19, 20), at = { x: 890, y: groundY(900, 1235), z: 1235 - 140 * rise(r, 13.9, 15.4), yaw: PI + 0.72 }, q0 = put(quad({ low: [40 * fr + 6, 30 * fr], arch: 9 * fr, head: [0.4 * sin(r * 3), 0.1 - 0.4 * fr, 0], neck: 4 - 12 * fr, jaw: 0.4 + 0.5 * fr, tail: [1, sin(r * 5)], t: r }), { ...at, scale: K });
+      const w = { ...POSE.high, armL: [2.9, 0, 0.9], foreL: [0.5, 0, 0], armR: [0.7, 0, -0.5], foreR: [1.2, 0, 0], chest: [0.1, 0.55, 0] }, h = { ...POSE.high, armL: [0.9, 0, -1.0], foreL: [0.2, 0, 0], armR: [0.5, 0, -0.9], foreR: [0.9, 0, 0], chest: [-0.25, -0.75, 0], root: [0, -8, 0] }, S1a = reared(r, blend(w, h, ease(phase(r, SWING - 0.16, SWING + 0.2))), at), up = rise(r, 11.2, 11.95) * (1 - rise(r, 13.5, 14.4)), S = between(q0, S1a, up); return end({ ...S, k: K });
+    }
+    if (r < 19.2) return { S: null, none: true };
+    const x = lerp(470, 4, 1 - (1 - phase(r, 20.2, 21.7)) ** 2), z = r > 23.9 ? lastRun(r) : 680 - 8 * rise(r, 21.8, 23), turnIt = rise(r, 21.5, 22.6), run = r > 23.9, dist = run ? (672 - z) / K : (470 - x) / K, skid = gate(r, 20.9, 21.2, 21.5, 22), roar = gate(r, 22.6, 22.9, 23.5, 23.9), ph = frac(dist / 120);
+    const open = (i, k = ORDER()[i]) => rise(r, OUT - 0.05 + 0.25 * k.r, OUT + 0.4 + 0.25 * k.r) * (1 - rise(r, 21.7 + 0.7 * k.r2, 22.3 + 0.7 * k.r2)), body = end(put(quad({ paws: run ? gait(dist, 120, 1, 1) : r < 21.2 ? gait(dist, 150, 1, 1) : REST.map(p => [p[0] * (1 + 0.5 * skid), 0, p[2] - 14 * skid]), low: [22 * skid - 12 * roar + (run ? 8 + 8 * sin(ph * tau) : 0), 12 * skid + (run ? 8 - 8 * sin(ph * tau) : 0)], arch: run ? 9 * cos(ph * tau) : 0, head: [-0.4 * skid, 0.1 * skid + 0.25 * roar, 0.1 * sin(r * 22) * roar], neck: 10 * roar - 4 * (run ? 1 : 0), jaw: 0.35 + 0.65 * max(roar, run ? 0.6 : 0), tail: [0.8, sin(r * 4)], t: r }), { x, y: groundY(0, z) + (run ? 22 * abs(sin(ph * PI)) : 0), z, yaw: PI / 2 * (1 - turnIt), roll: 0.12 * skid, scale: K, pivot: [0, 50, 0] }));
+    return r < OUT - 0.1 || r > 23.1 ? body : { ...body, u: i => 1 - open(i), skull: 1 - gate(r, OUT, OUT + 0.25, 21.9, 22.5), paw: () => 1 - gate(r, OUT, OUT + 0.25, 21.9, 22.5), free: flung(body.S, r) };
+  }
+  // Coming through the wall knocks its strokes off it, and they fly on ahead and find their places again.
+  function flung(S, r) {
+    const G = flesh(S), t = max(0, r - OUT); return (i, q) => { const { r: a, r2 } = ORDER()[i], d = STROKES[i], c = onBody(d, 0.5, G, 1).p, b = onBody(d, q, G, 1), w = (a > 0.5 ? 1 : -1) * (2 + 4 * r2) * (1 - exp(-1.2 * t)), M = turn(w * a, w * 0.7, w * (1 - a)), go = 1 - exp(-2.2 * t); return { p: add(add(c, [-(120 + 210 * a), 30 + 150 * r2, (frac(a * 9.1) - 0.6) * 300], go), app(M, sub(b.p, c))), n: app(M, b.n), s: app(M, times(b.s, 1.1)) }; };
+  }
+  const wildCam = (r, W) => r < 6.4 ? dolly([[0, view([872, -372, 1096], [560, -30, 612], W(800, 560), 560)], [1.5, view([876, -376, 1090], [690, -70, 612], W(660, 470), 480)], [4.4, view([884, -372, 1080], [730, -130, 620], W(660, 460), 500)], [6.4, view([890, -372, 1086], [772, -110, 630], W(720, 480), 580)]], r)
+    : r < 11.2 ? dolly([[6.4, view([944, -610, 1560], [900, -300, 860], W(700, 470), 560)], [11.2, view([956, -616, 1620], [896, -370, 1150], W(700, 480), 560)]], r)
+    : r < 17 ? dolly([[11.2, view([856, -636, 1720], [968, -380, 1310], W(660, 470), 560)], [13.2, view([856, -630, 1716], [972, -384, 1320], W(630, 450), 540)], [17, view([860, -600, 1740], [950, -450, 1330], W(660, 480), 560)]], r)
+    : r < 19.2 ? dolly([[17, view([974, -590, 1770], [900, -670, 2060], W(430, 330), 320)], [19.2, view([972, -574, 1800], [900, -690, 2130], W(430, 330), 320)]], r)
+    : dolly([[19.2, view([-76, -96, 226], [66, -190, 690], W(560, 420), 420)], [22.4, view([-70, -110, 220], [6, -150, 670], W(520, 380), 400)], [26.4, view([-26, -120, 212], [0, -110, 520], W(400, 290), 310)]], r);
   // ---- The score. One clock for the whole film: seconds from the turn of the key. ----
   const ACT2 = 56, ACT3 = 113, HOME = 161, END = 166, K = 2.4, KEYON = 4.4;
   const M0 = 11, DT = 1.75, KATA = [['horse', 'handR'], ['clawR', 'handR'], ['clawL', 'handL'], ['sweepUp', 'handR'], ['wide', 'handL'], ['low', 'handR'], ['kick', 'footR'], ['side', 'handL'], ['clawL', 'handL'], ['high', 'handL'], ['clawR', 'handR'], ['coil', 'handR']], MV = k => M0 + k * DT;
@@ -424,6 +537,7 @@
   }
   const runZ = T => { const u = phase(T, ...RUN); return lerp(400, 1880, u * u * (1.6 - 0.6 * u)); };
   function bodyAt(T) {
+    if (wild >= 0 && T === CUT) return wildBody(wild);
     if (T < PLANT) return { S: null };
     if (T < FALL[1]) { // it stands up round them, and walks off the edge
       const up = rise(T, RISE, RISE + 3.2), shake = gate(T, 47.4, 47.8, 48.6, 49.2) * sin(T * 13) * 0.35, yawn = gate(T, 49.2, 50, 50.7, 51.5), feel = gate(T, 51.4, 52.2, 53, OFF), low = 45 * (1 - up) + 14 * gate(T, 52.6, 53.6, 53.9, 54.4);
@@ -488,7 +602,7 @@
   const view = (at, to, w, h) => ({ at, to, f: hypot(...sub(to, at)) * min(2 * vX / w, 2 * vY / h) }), half = (a, b, u) => ({ at: mid(a.at, b.at, u), to: mid(a.to, b.to, u), f: exp(lerp(Math.log(a.f), Math.log(b.f), u)) });
   function dolly(keys, t) { let i = 0; while (i < keys.length - 1 && t > keys[i + 1][0]) i++; if (i >= keys.length - 1) return keys[keys.length - 1][1]; const [a, p] = keys[i], [b, q] = keys[i + 1]; return half(p, q, ease(phase(t, a, b))); }
   function cameraAt(T, S, fit) {
-    const wide = vX > vY, W = (w, w2) => wide ? w : w2;
+    const wide = vX > vY, W = (w, w2) => wide ? w : w2; if (wild >= 0) return wildCam(wild, W);
     if (T < 34.4) return dolly([[0, view([240, 260, 900], [0, 330, -900], W(900, 520), 700)], [3.4, view([150, 120, 560], [20, 60, -300], W(620, 330), 420)], [7.6, view([70, 42, 250], [10, 26, 0], W(250, 175), 150)], [10.6, view([-20, 26, 210], [0, 21, -20], W(200, 150), 92)], [13.6, view([-96, 30, 170], [0, 24, -34], W(190, 150), 100)], [18, view([-190, 44, 120], [0, 46, -34], W(260, 190), 170)], [23.5, view([-110, 60, 330], [0, 78, -34], W(420, 280), 270)], [29, view([90, 40, 390], [0, 96, -34], W(520, 340), 330)], [34.4, view([170, 30, 370], [0, 100, -34], W(540, 350), 340)]], T);
     if (T < 45.4) return dolly([[34.4, view([26, 14, 44], [-6, 46, -70], W(170, 110), 120)], [36.6, view([-110, 10, 120], [0, 44, -34], W(260, 170), 170)], [42.6, view([-190, 13, 96], [0, 50, -34], W(330, 210), 200)], [45.4, view([-230, 14, 110], [0, 96, -30], W(420, 280), 290)]], T);
     if (T < 53.2) return dolly([[45.4, view([330, 40, 440], [0, 158, -10], W(640, 430), 480)], [49.6, view([480, 20, 600], [0, 140, 0], W(800, 540), 560)], [53.2, view([420, -20, 660], [0, 96, 60], W(780, 520), 600)]], T);
@@ -513,6 +627,8 @@
   }
 
   // ---- One frame of the whole film. ----
+  // Seen from down the hill, its brow hides the feet of what stands beyond: the height at z that a look over the brow clears.
+  const browOver = (E, z) => { let y = -1e9; if (E[1] < STREET - 40) for (const s of [330, 430, 540, 660, 800, 960, 1130]) if (s > z + 40 && s < E[2] - 60) y = max(y, E[1] + (groundY(0, s) - E[1]) * (E[2] - z) / (E[2] - s)); return y; };
   // A shape's shadow on the flat ground at height level: every stroke's outline sent along the sunlight in one path.
   function strokeShade(c, P, S, level, o, a = 0.34) {
     if (!S) return; const G = flesh(S); c.save(); c.beginPath();
@@ -534,26 +650,30 @@
 
   // Is p on the near side of the school from E? What isn't is painted before the roof, so the building can hide it.
   const ahead = (E, p) => (E[2] > HALF[1] && p[2] > HALF[1]) || (E[2] < -HALF[1] && p[2] < -HALF[1]) || (E[0] > HALF[0] && p[0] > HALF[0]) || (E[0] < -HALF[0] && p[0] < -HALF[0]);
-  function frameAt(b, c, T, X, Y, fit) {
+  // The rampage is WILD seconds put in at CUT: on both sides of it every time in the score stays as written.
+  const score = t => t < CUT ? t : max(CUT, t - WILD);
+  function frameAt(b, c, t, X, Y, fit) {
+    wild = t >= CUT && t < CUT + WILD ? t - CUT : -1; const T = score(t); ruin = wild >= 0 ? wild : T >= CUT ? 1000 : -1;
     vX = X; vY = Y; const A = airAt(T), body = bodyAt(T), S = body.S, cam = cameraAt(T, S, fit);
-    under = p => (p[1] < -4 || abs(p[0]) > HALF[0] || abs(p[2]) > HALF[1]) && !ahead(cam.at, p) ? 9.5e4 : 0; const jolt = 7 * (gate(T, PLANT + 1.4, PLANT + 1.44, PLANT + 1.46, PLANT + 1.8) + gate(T, FALL[1], FALL[1] + 0.05, FALL[1] + 0.08, FALL[1] + 0.6) + gate(T, BONK, BONK + 0.05, BONK + 0.08, BONK + 0.5) + gate(T, SEAT, SEAT + 0.04, SEAT + 0.07, SEAT + 0.5));
-    if (jolt > 0.02) for (const g of [b, c]) g.translate(sin(T * 57) * jolt, cos(T * 49) * jolt);
+    under = p => (p[1] < -4 || abs(p[0]) > HALF[0] || abs(p[2]) > HALF[1]) && !ahead(cam.at, p) ? 9.5e4 : 0; const jolt = 7 * (gate(T, PLANT + 1.4, PLANT + 1.44, PLANT + 1.46, PLANT + 1.8) + gate(T, FALL[1], FALL[1] + 0.05, FALL[1] + 0.08, FALL[1] + 0.6) + gate(T, BONK, BONK + 0.05, BONK + 0.08, BONK + 0.5) + gate(T, SEAT, SEAT + 0.04, SEAT + 0.07, SEAT + 0.5) + (wild < 0 ? 0 : [1.35, 2.35, 3.0, 3.5, 3.9, 4.6, 14.77, 15.28, 15.68, OUT].reduce((a, k) => a + gate(wild, k, k + 0.05, k + 0.08, k + 0.45), 0)));
+    if (jolt > 0.02) for (const g of [b, c]) g.translate(sin(t * 57) * jolt, cos(t * 49) * jolt);
     const P = aim(cam.at, cam.to, 0, { f: cam.f, near: 4 }), L = dayLamps(A), B = beams(L, P.pos), items = [], sea = T > LEAP + 1.2;
-    skyAndSea(b, P, X, Y, A, T);
+    skyAndSea(b, P, X, Y, A, t);
     // the robot, standing in the harbour; the water over its legs
     const robotSeen = A.haze < 0.85 && P.pos[2] < RAT[2] - 300; let rob = []; if (robotSeen) { const J = robotJ(T), RL = { ...L, points: T > SEAT ? [{ at: add(headMid(J), [0, -40, -420]), col: '#ffd9a0', power: 0.35, reach: 700 }] : [] }; rob = rig27().faces(b, P, robotPlace, null, RL, { J, look: robotLook() }); if (T > SEAT) sensorsAt(T, null).forEach((q, i) => { rob.push(...faces(b, P, sensorOne()[i], q, RL, { look: lampLook(q.on) }).map(f => ({ ...f, d: f.d - 20 }))); }); }
     if (robotSeen && !sea) paint(rob);
     const water = () => { if (!robotSeen) return; const w = [[-14000, SEA, QUAY], [14000, SEA, QUAY], [14000, SEA, RAT[2] - 40], [-14000, SEA, RAT[2] - 40]]; space.face(b, P, [w[0].map((v, i) => i ? v : -760), [760, SEA, QUAY], [760, SEA, RAT[2] - 30], [-760, SEA, RAT[2] - 30]], q => space.vfade(b, q, css(mid(mid([36, 92, 122], [150, 124, 120], A.haze), A.hz, mist(A, 2600))), css(mid(mid([46, 104, 134], [150, 124, 120], A.haze), A.hz, mist(A, 3000))), css(mid(mid([70, 134, 162], [150, 124, 120], A.haze), A.hz, mist(A, 3600))))); for (let i = 0; i < 4; i++) space.ringOn(b, P, RAT[0], RAT[2] - 60, 420 + i * 120 + 40 * frac(T * 0.3), rgba(white, 0.3 * (1 - i / 4) * (1 - A.haze)), 2, SEA + 2, 60); };
     if (sea) { items.push(...rob); }
-    const tiger = list => { if (S || body.free || T > M0) { const vOf = body.warm ? i => body.warm(ORDER()[i].r2 * 0.75 + 0.25 * ORDER()[i].r) : null; beast(list, b, P, S || (T < PLANT ? null : S), { L, B, u: S ? body.u || (() => 1) : () => 0, free: (i, q) => (body.free || hung)(i, q, T), vOf, chill: body.chill || 0, base: S ? min(...S.legs.map(l => l[3][1])) : 0, sharp: body.sharp, mane: body.mane || 0, paw: body.paw, solid: body.skull ?? 1, hot: body.hot || 0, lit: body.eyes || 0, lids: body.lids ?? 1, T }); } };
+    const tiger = list => { if (body.none) return; if (S || body.free || T > M0) { const vOf = body.warm ? i => body.warm(ORDER()[i].r2 * 0.75 + 0.25 * ORDER()[i].r) : null; beast(list, b, P, S || (T < PLANT ? null : S), { L, B, u: S ? body.u || (() => 1) : () => 0, free: (i, q) => (body.free || hung)(i, q, T), vOf, chill: body.chill || 0, base: S ? min(...S.legs.map(l => l[3][1])) : 0, sharp: body.sharp, mane: body.mane || 0, paw: body.paw, solid: body.skull ?? 1, hot: body.hot || 0, lit: body.eyes || 0, lids: body.lids ?? 1, T }); } };
     if (sea) { tiger(items); sensorsAt(T, S).forEach((q, i) => { if (q && T <= SEAT) items.push({ d: depthKey(P, q.at) - 40, draw() { draw(b, P, sensorOne()[i], q, L, { beams: B, look: lampLook(q.on) }); lampGlow(b, P, q, q.on, 22); } }); }); paint(items.splice(0)); }
     // going home, the town is a layer of its own: it thins away and leaves the robot standing in the bay
     water(); const away = T > HOME ? rise(T, HOME, HOME + 1.5) : 0, brink = away > 0 && P.proj([RAT[0], SEA, RAT[2] - 40]);
     if (brink) { const g = b.createLinearGradient(0, brink[1], 0, brink[1] + 700), sea = d => css(mid(mid([44, 104, 134], [96, 158, 182], smooth(1500, 12000, d)), A.hz, max(mist(A, d), smooth(6000, 60000, d) * 0.8)), min(1, away * 4)); g.addColorStop(0, sea(brink[2])); g.addColorStop(1, sea(brink[2] * 0.35)); b.fillStyle = g; b.fillRect(-X * 1.2 - 60, brink[1], 2.4 * X + 120, 2.4 * Y + 120); } if (T > HOME) b = c;
     if (away < 1) land1(b, P, X, Y, A);
-    if (S && !sea && T > FALL[0]) { const z = S.pel[2], y = T > 97.2 && T < RUN[0] ? STREET + 2 : groundY(0, z) + 3; if (T < 97.2 || T > RUN[0]) strokeShade(b, P, S, y, body, 0.3); }
+    if (S && !sea && T > FALL[0] && !(wild >= 0 && wild < 6.4)) { const z = S.pel[2], y = T > 97.2 && T < RUN[0] ? STREET + 2 : groundY(0, z) + 3; if (T < 97.2 || T > RUN[0]) strokeShade(b, P, S, y, body, 0.3); }
     // the town
-    if (away < 1) for (const q of TOWN()) { const p = [q.cx, q.cy, q.cz]; if (!seen(P, p, q.r, X, Y)) continue; const d = depthKey(P, p); if (mist(A, d) > 0.955 || q.r * P.f / d < 1.6) continue; const low = d + under(p); items.push({ d: low, draw: () => house(b, P, q, A, d, T) }); if (q.tree && d < 1800) items.push({ d: low - q.r * 0.6, draw() { const g = P.proj([q.x1 + 10, q.y0 + 46, q.z0 - 6]); if (g) { const s = P.f / g[2]; b.save(); b.globalAlpha *= 1 - 0.8 * mist(A, d); billow(b, leafPics()[abs(q.seed) % 3], g[0], g[1], 30 * s, 1, 0); billow(b, leafPics()[(abs(q.seed) + 1) % 3], g[0] + 16 * s, g[1] + 12 * s, 22 * s, 1, 1); b.restore(); } } }); }
+    if (away < 1) for (const q of TOWN()) { const p = [q.cx, q.cy, q.cz]; if (!seen(P, p, q.r, X, Y)) continue; const d = depthKey(P, p); if (mist(A, d) > 0.955 || q.r * P.f / d < 1.6) continue; const low = d + under(p); const brow = browOver(P.pos, q.z1); if (brow > q.y1 + 30) continue; items.push({ d: low, draw: () => { const e = brow > q.y0 && P.proj([q.cx, brow, q.z1]); if (!e) return house(b, P, q, A, d, T); b.save(); b.beginPath(); b.rect(-X * 1.2 - 60, -Y * 1.2 - 60, 2.4 * X + 120, e[1] + Y * 1.2 + 60); b.clip(); house(b, P, q, A, d, T); b.restore(); } }); if (q.tree && d < 1800) items.push({ d: low - q.r * 0.6, draw() { const g = P.proj([q.x1 + 10, q.y0 + 46, q.z0 - 6]); if (g) { const s = P.f / g[2]; b.save(); b.globalAlpha *= 1 - 0.8 * mist(A, d); billow(b, leafPics()[abs(q.seed) % 3], g[0], g[1], 30 * s, 1, 0); billow(b, leafPics()[(abs(q.seed) + 1) % 3], g[0] + 16 * s, g[1] + 12 * s, 22 * s, 1, 1); b.restore(); } } }); }
+    if (away < 1) { wrecks(items, b, P, A, L, B, X, Y); if (wild >= 0) swipe(items, b, P, wild); }
     if (away < 1 && seen(P, [TOWER[0], groundY(TOWER[0], TOWER[2]) + 160, TOWER[2]], 200, X, Y)) { const y = groundY(TOWER[0], TOWER[2]), t = T - BONK, rock = t > 0 ? 0.13 * exp(-t * 0.42) * sin(t * 3.1) : 0; items.push({ d: depthKey(P, [TOWER[0], y + 200, TOWER[2]]) + under(TOWER), draw() { spill(b, P, [TOWER[0], y + 3, TOWER[2]], 90, '#3a2020', 0.4, 'source-over'); draw(b, P, tankMesh(), { at: [TOWER[0], y, TOWER[2]], scale: 1.25, turn: [rock, 0, rock * 0.4] }, L, { beams: B }); } }); }
     // the roof and the three on it
     if (away < 1 && seen(P, [0, -100, 0], 420, X, Y)) {
@@ -626,17 +746,17 @@
   // Act 2, the blind tiger. The part waits on the stand all this time.
   function trail({ pieces, duration }) {
     const sc = theatre(), { X, Y } = sc; for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
-    const job = play(sc, duration, ACT2, (ACT3 - ACT2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
+    const job = play(sc, duration, ACT2, (ACT3 + WILD - ACT2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
     return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
   }
   // Act 3, the eyes. It ends on the page's own robot: the camera draws back until ours stands exactly where it does.
   async function land({ robot: bay }) {
     const sc = theatre(), { X, Y, k } = sc; let first = true;
     const fit = f => { const m = bay?.getScreenCTM?.(), s = m ? m.a / k : 1, x = m ? (m.e + 200 * m.a) / k - X : 0, y = m ? (m.f + 267 * m.d) / k - Y : 0, d = f * RS / s, at = [RAT[0] - x * d / f, RAT[1] + 268 * RS + y * d / f, RAT[2] - d]; return { at, to: [at[0], at[1], RAT[2]], f }; };
-    await play(sc, (END - ACT3) * 1000, ACT3, 1, (b, c, T) => { if (first) { first = false; release(); } frameAt(b, c, T, X, Y, fit); veil(b, c, T, X, Y); }).finished;
+    await play(sc, (END - ACT3) * 1000, ACT3 + WILD, 1, (b, c, T) => { if (first) { first = false; release(); } frameAt(b, c, T, X, Y, fit); veil(b, c, score(T), X, Y); }).finished;
   }
 
-  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
+  const flight = { duration: (ACT3 + WILD - ACT2) * 1000, wake: false, trail, land };
   themes.gekiranger = {
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
