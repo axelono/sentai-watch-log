@@ -5,7 +5,7 @@
   const { theatre, space, model: M, tau, phase, rise, gate, glow, rgba, noise,
     box, disc, poly, line, polar, label, pose, fade, light, deep } = root.SentaiKeyTurnKit.canvas;
   const { turn, vec, mats, lathe, ball, block, plate, tube, move, join, lamps, draw, spill } = M;
-  const { sin, cos, PI, atan2, abs, min, max, floor } = Math;
+  const { sin, cos, PI, atan2, hypot, abs, min, max, floor } = Math;
   const ink='#04091c', night='#172041', white='#fffaed', gold='#ffbc5e', coral='#fc4955', mint='#60ffe0';
   const colours=['#ff3b2f','#39405c','#39b6ff','#ffd23a','#ff65b5'];
   const metal=mats.metal('#8a9bb4',{metal:0.47}), brass=mats.metal('#ffa74a',{metal:0.52});
@@ -72,7 +72,7 @@
     if(s<=0)return;
     for(const d of both)draw(c,P,wing(),{at:q,turn:[0,d*(0.75+0.62*cos(15*t))+(d<0?PI:0),0],scale:s},L);
     pin(c,P,q,126*s,mint,0.84);
-    const p=P.proj(q);if(p)star(c,p[0],p[1],15*s*P.f/p[2],gold);
+    const p=P.proj(q);if(p&&p[2]>70)star(c,p[0],p[1],15*s*P.f/p[2],gold);
   }
   function room(c,X,Y,P,t,L,dusk=0){
     box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,tint('#432451','#13112f',dusk),'#ed815d','#632f50'));
@@ -214,29 +214,29 @@
       if(t<33.3){
         let P=cam([603*(1-travel),lerp(442,1181,travel)-856*u,-1476+1226*travel-630*u],
           [0,540*(1-travel)+167*u,315*(1-travel)]);
-        const bug=[365*cos(t*1.7),148+74*sin(4*t),-385-72*sin(t)];
+        const bug=[315*cos(t*1.7),153+54*sin(4*t),-387-35*sin(t)];
         if(t>=18.9){
           const pan=rise(t,19,26);
-          P=cam([-771+639*pan+184*zoom,224-174*zoom,-982+391*zoom],
+          P=cam([-771+639*pan+184*zoom,224-148*zoom,-982+324*zoom],
             [-387+355*pan+77*zoom,64-38*zoom,-412-60*zoom]);
         }
         room(c,X,Y,P,t,L,rise(t,8,14));
-        if(t<12){
+        if(t<13){
           const point=sketch(c,P,rise(t,2.8,9.4)*0.88,1.46);
           const q=vec.add(point,[121*rise(t,9,12),796*rise(t,9.2,11.5),0]);
-          draw(c,P,pencil(),{at:q,turn:[0.36,0.11,-0.41+t*0.012]},L);
+          layer(c,1-rise(t,10.65,12.5),()=>draw(c,P,pencil(),{at:q,turn:[0.36,0.11,-0.41+t*0.012]},L));
           if(t<4)layer(f,gate(t,0.48,1,2.99,3.97),()=>title(f,Y,'15 : 00',gold));
         }
         if(t>9){
           blot(c,P,t,344*rise(t,9,14));
           monster(c,P,L,t,u*(267+46*sin(t*2.8)),u*1.3,0.4*sin(t),-1.57*(1-u));
         }
-        if(t>14){
+        if(t>=13.8){
           for(let i=0;i<5;i++){
             const j=[1,3,0,2,4][i],go=rise(t,19+i*0.61,21.26+i*0.61);
-            const q=[(i-2)*168,5,-399];
-            car(c,P,L,j,q,0.18*(2-i)-1.21*zoom,t*go,0.77+0.26*go);
-            pin(c,P,[q[0],102,-418],139,colours[j],gate(t,19+i*0.61,20+i*0.61,21+i*0.61,23+i*0.61));
+            const q=[(i-2)*185,5,-399-1073*(1-rise(t,13.8+i*0.26,17.4+i*0.26))];
+            car(c,P,L,j,q,0.12*(2-i)-0.45*zoom,t*go,0.76+0.17*go);
+            pin(c,P,[q[0],102,q[2]-19],139,colours[j],gate(t,19+i*0.61,20+i*0.61,21+i*0.61,23+i*0.61));
           }
           const path=[lerp(bug[0],lerp(-410,396,rise(t,19.5,23.7)),rush),bug[1]+71*rise(t,24,26),bug[2]];
           fairy(c,P,L,path,t,gate(t,14,16,25,26.6));
@@ -263,49 +263,51 @@
   // One continuous lap in board coordinates. A ruler pivots across the
   // gutter. The cars use the moving end as a springboard, then the ink
   // forces them into a sideways slide. Only the overhead view shows why.
-  const ruler=later(()=>join(brick(0,0,0,294,14,673,brass,3),
+  const ruler=later(()=>join(brick(0,0,0,326,14,673,brass,3),
     ...list(33,i=>brick(-119,14,20*i-320,i%5?24:55,2,4,dark))));
   const eraser=later(()=>join(brick(0,0,0,149,89,199,ivory,9),brick(0,1,0,155,91,111,blueGlass,5),
     ...list(3,i=>brick(0,92,-34+i*27,133,2,12,paper))));
+  // A common bend centre keeps the lanes concentric. The ruler is
+  // hinged at its low end, so wheels and ramp use the same rotation.
+  const slope=t=>0.21*gate(t,16,23.5,27.8,32);
+  const bearing=i=>tau*i/5+0.35;
   function stunt(t,i){
-    const v=t-1.13*i;
-    const u=phase(v,0,11),arc=rise(v,11,16),bridge=phase(v,16,24);
-    const jump=phase(v,24,27),drift=rise(v,27,34),delay=rise(v,34,39);
-    const shift=(i-2)*166;
-    let x=shift-100+208*sin(PI*u*2),z=613-1172*u,y=4,yaw=-atan2(1307*cos(PI*u*2),1172),pitch=0,roll=0;
-    if(v>=11){
-      x=lerp(shift-100,-475+(i-2)*87,arc);z=-559-91*sin(arc*PI);
-      yaw=lerp(-0.84,-PI,arc);
+    const lane=(i-2)*134, radius=355+lane;
+    if(t<11){
+      const u=t/11,w=156*sin(tau*u)**2;
+      return {x:235+lane-w,z:608-1020*u,y:4,yaw:atan2(156*tau*sin(2*tau*u),1020),pitch:0,roll:0};
     }
-    if(v>=16){
-      x=-475+(i-2)*87;z=-559+bridge*686;y=14+bridge*146*gate(t,16,24,28,32);
-      yaw=-PI;pitch=atan2(292*bridge,686);
+    if(t<16){
+      const a=PI*rise(t,11,16);
+      return {x:-120+radius*cos(a),z:-412-radius*sin(a),y:4+16*rise(t,15,16),yaw:a,pitch:0,roll:0};
     }
-    if(v>=24){
-      z=127+jump*489;x=-475+(i-2)*87*(1-jump)+236*jump;
-      y=4+156*(1-jump)+918*jump*(1-jump);
-      pitch=0.4*(1-jump);yaw=-PI+0.71*jump;roll=tau*jump;
+    const start=24+0.29*i,land=start+3,angle=slope(t);
+    if(t<start){
+      const l=673*phase(t,16,start);
+      return {x:-475-lane,z:-412+l*cos(angle),y:20+l*sin(angle),yaw:PI,pitch:angle,roll:0};
     }
-    if(v>=27){
-      x=-239+962*drift;z=616-388*drift+73*sin(drift*PI);
-      yaw=-2.43+1.02*drift+0.94*sin(PI*drift);
-      roll=0;pitch=0;y=4;
+    if(t<land){
+      const u=(t-start)/3;
+      return {x:-475-lane+174*u*u,z:-412+673*cos(0.21)+333*u,
+        y:lerp(20+673*sin(0.21),4,u)+898*u*(1-u),
+        yaw:PI+0.61*u*u,pitch:lerp(0.21,-0.35,u)*(1-rise(u,0.89,1)),roll:tau*rise(u,0.06,0.91)};
     }
-    if(v>=34){
-      const a=tau*i/5+0.35;
-      x=lerp(723,556*cos(a),delay);z=lerp(228,556*sin(a),delay);
-      yaw=lerp(-1.41,-a-0.68,delay);
+    if(t<34){
+      const u=rise(t,land,34);
+      return {x:-301-lerp(lane,164*(i-2),rise(t,27,30))+687*u,z:lerp(-79+673*cos(0.21),344,u)+76*sin(PI*u),
+        y:4,yaw:lerp(PI+0.61,1.5*PI,u)+0.48*sin(PI*u),pitch:0,roll:0};
     }
-    return {x,y,z,yaw,pitch,roll};
+    // Fan out along concentric arcs before spreading around the page.
+    const u=rise(t,34,43.6),a=lerp(0.72+lane/750,bearing(i),u),x=386-164*(i-2);
+    const r=lerp(hypot(x,344),556,u);
+    const b=lerp(atan2(344,x),a,u);
+    return {x:r*cos(b),z:r*sin(b),y:4,yaw:lerp(-PI/2,-b-0.68,u),pitch:0,roll:0};
   }
   function track(i,t) {
-    const a=tau*i/5+0.35;
-    const u=phase(t,43.6,52.3),v=phase(t,52.3,57.6);
-    // A five-petal wheel, each line made by a pair of real tyre tracks.
-    const theta=a+2.513274*u;
+    const u=phase(t,43.6,52.3),v=rise(t,52.3,57.6);
+    const theta=bearing(i)+tau*2*u/5;
     const r=556-355*sin(PI*u)**2;
-    const x=lerp(r*cos(theta),954*cos(theta+0.21),v),z=lerp(r*sin(theta),922*sin(theta+0.21),v);
-    return [x,6,z];
+    return [lerp(r*cos(theta),954*cos(theta+0.21),v),4,lerp(r*sin(theta),922*sin(theta+0.21),v)];
   }
   function rubber(c,P,i,t){
     const n=60*phase(t,43.6,52.3);
@@ -321,23 +323,23 @@
     const L=lit(),focus=stunt(t,0),a=t*0.48;
     const {x,y,z}=focus;
     let P;
-    if(t<11)P=cam([x+306*cos(a),162+93*sin(a),z-441],[x,y+68,z],868);
-    else if(t<16)P=cam([-123,1042,-1056],[-281,3,-281]);
+    if(t<11)P=cam([x+178+164*cos(a),235+68*sin(a),z-666],[x+205,y+68,z],868);
+    else if(t<16)P=cam([-115,1399,-1370],[-120,3,-610]);
     else if(t<27){
       const u=rise(t,20,25);
-      P=cam([-1128+106*u,148+178*u,z+216-494*u],[x,y+29,z],810);
-    }else if(t<35)P=cam([x+348*cos(a),167,z-409],[x,69,z],869);
+      P=cam([178+77*u,265+205*u,z+260-534*u],[x-165,y+39,z],810);
+    }else if(t<35)P=cam([x+192*cos(a),296,z-805],[x-255,76,z],817);
     else if(t<43.6){
       const u=rise(t,35,43.6);
       P=cam([1327*cos(a)*(1-u),566+852*u,-1160],[0,108,0]);
     }else{
       const u=rise(t,43.6,49.5),v=rise(t,53,60);
-      P=cam([624*sin(t)*(1-u),1418+215*u-1103*v,-1160+1152*u-1079*v],[0,172*v,0]);
+      P=cam([0,1418+215*u-1103*v,-1160+1152*u-1079*v],[0,172*v,0]);
     }
     room(c,X,Y,P,t,L,0.58);
     blot(c,P,t,128+170*gate(t,0,8,35,42)+89*sin(t*0.81));
-    const tilt=gate(t,16,24,28,32);
-    if(t>12&&t<38)for(const d of both)draw(c,P,ruler(),{at:[-475+144*d,4+67*tilt,-221],turn:[-0.21*tilt,0,0]},L);
+    const tilt=slope(t);
+    for(const d of both)draw(c,P,ruler(),{at:[-475+163*d,3+336.5*sin(tilt),-412+336.5*cos(tilt)],turn:[-tilt,0,0]},L);
     // Inky skids and the short lines of a speed drawing stay on the page.
     if(t<43)for(let i=0;i<5;i++)for(let j=0;j<18;j++){
       const p=stunt(t-j*0.08,i),q=stunt(t-(j+1)*0.08,i);
@@ -353,15 +355,16 @@
       const h=t>=43.6?track(i,t):[q.x,q.y,q.z];
       if(t>=43.6){
         rubber(c,P,i,t);
-        const b=track(i,t+0.03);
-        q.yaw=lerp(q.yaw,atan2(h[0]-b[0],h[2]-b[2])-0.68,w);
+        const time=min(t,57.6),a=track(i,time-0.03),b=track(i,time+0.03);
+        const delta=atan2(a[0]-b[0],a[2]-b[2])-0.68-q.yaw;
+        q.yaw+=atan2(sin(delta),cos(delta))*w;
       }
       const d=P.view(h)[2];
-      if(d>155)queue.push({d,draw(){
-        car(c,P,L,i,h,q.yaw,t,0.77,q.pitch,q.roll);
+      if(d>0)queue.push({d,draw(){
+        car(c,P,L,i,h,q.yaw,t,0.67,q.pitch,q.roll);
         const p=P.proj(h);
         if(p&&t>25) {
-          sparks(c,p,t-27-1.13*i,gold,164,34);
+          sparks(c,p,t-27-0.29*i,gold,164,34);
           if(t>=43.6&&t<52.3)glow(c,p[0],p[1],76,colours[i],0.51);
         }
       }});
@@ -370,9 +373,9 @@
       const v=phase(t,3+j*1.1,4.8+j*1.1),u=rise(t,8+j,10+j);
       if(!v||u===1)continue;
       const h=[(j%2?1:-1)*(393+u*476),422*(1-v)+132*sin(u*PI),424-137*j];
-      if(P.view(h)[2]<252)continue;
+      if(P.view(h)[2]<100)continue;
       queue.push({d:P.view(h)[2],draw(){
-        draw(c,P,eraser(),{at:h,turn:[v*tau,u*4,j*0.2+u*3]},L);
+        layer(c,gate(P.view(h)[2],100,300,5000,6000)*gate(v,0,0.23,1.1,1.2)*(1-rise(u,0.53,1)),()=>draw(c,P,eraser(),{at:h,turn:[v*tau,u*4,j*0.2+u*3]},L));
         sparks(c,P.proj(h),t-4.8-j*1.1,white,127,20);
       }});
     }
@@ -386,11 +389,11 @@
     // Keep the pursuing mask behind the racers during the low tracking
     // shots. It lunges across the paper once the camera clears the desk.
     const follow=1-rise(t,34,38),side=gate(t,11,15,25,27);
-    const offset=[(x+side*358)*follow,0,(z+472-415*side)*follow];
+    const offset=[(x-209-side*613)*follow,0,(z+507-434*side)*follow];
     const height=251+72*cos(t*2.7);
     const size=0.81+0.52*rise(t,32,37)-0.69*gate(t,39,47,53,58);
     const depth=P.view(vec.add(offset,[0,height,0]))[2];
-    if(depth>285)queue.push({d:depth,draw(){
+    if(depth>0)queue.push({d:depth,draw(){
       monster(c,P,L,t,height,size,0.45*sin(t*0.63)-side,-1.43*gate(t,43,49,53,59),offset);
     }});
     space.paint(queue);
@@ -400,9 +403,9 @@
     if(t<40)for(let j=0;j<13;j++){
       const h=stunt(t-4-j*0.17,4);
       const q=P.proj([h.x+84*sin(j*4),max(16,h.y),h.z]);
-      if(q&&q[2]>225)disc(c,q[0],q[1],min(68,39*P.f/q[2]),rgba(ink,0.42));
+      if(q&&q[2]>225)disc(c,q[0],q[1],min(68,39*P.f/q[2]),rgba(ink,0.42*rise(q[2],225,411)*(1-rise(t,36,40))));
     }
-    fairy(c,P,L,[x,145+y+46*sin(t*3),z-136],t,0.54*(1-rise(t,32,36)));
+    fairy(c,P,L,[x,145+y+46*sin(t*3),z-136],t,0.54*gate(t,0,0.8,32,36));
   }
 
 
@@ -417,7 +420,7 @@
       const x=lerp(0,(m.e+m.a*200)/k-X,end),y=lerp(-Y-261+(Y+261)*v,(m.f+m.d*164)/k-Y,end);
       const s=lerp(5.81,m.a/k,end);
       place(stamp,x,y,s,0,v);
-      if(v>0&&v<1)glow(f,x,y,330,gold,0.41*v);
+      if(v>0&&v<1)glow(f,x,y,330,gold,0.41*sin(PI*v));
     },()=>{for(const p of pieces)p.style.visibility='';});
     return job.stop;
   }
@@ -449,7 +452,7 @@
       const pt=j=>[f*r*cos(j*tau/80),6,f*r*sin(j*tau/80)];
       space.seg(c,P,pt(k),pt(k+1),col,6);
     }
-    if(t>0)sketch(c,P,1,0.96,[0,8,0]);
+    if(t>0)sketch(c,P,rise(t,0,0.68),0.96,[0,8,0]);
   }
   function verdict(c,X,Y,t){
     const L=lit(),{body,die,look}=robotParts();
@@ -458,25 +461,43 @@
     const lift=rise(t,6,13),high=gate(t,8,15,18,21.7),read=rise(t,27,33);
     const a=0.67*sin(t*0.63)*u*(1-read);
     const quake=gate(t,21.55,21.8,21.95,22.68);
-    const dist=825+753*u+14*high+408*read;
-    const P=cam([dist*sin(a),469+899*high+1508*read+quake*41*sin(40*t),-dist*cos(a)*(1-0.99*read)],
+    const dist=915+733*u+63*high+408*read;
+    const P=cam([dist*sin(a),469+957*high+1508*read+quake*41*sin(40*t),-dist*cos(a)*(1-0.99*read)],
       [0,403*(1-u)+308*u+574*jump+307*gate(t,12.8,15,16.65,18.2)-303*read,551*(1-u)+513*(1-tilt)*u],1003);
     room(c,X,Y,P,t,L,0.64*(1-hit));
     seal(c,P,t-22,hit>0.5);
+    // Enter along the last five tyre paths. Keep clear of the feet,
+    // then turn away before the downstroke. Split the pass at the robot
+    // so the rear cars can't paint over the front of the chest.
+    const racers=list(5,j=>{
+      const v=rise(t,0,6),out=rise(t,16,20.8);
+      const a=bearing(j)+tau*2/5+0.21+t*0.64;
+      const radius=lerp(945,774,v)+1450*out;
+      const h=[radius*cos(a),7,radius*sin(a)];
+      return {j,h,a,depth:P.view(h)[2]};
+    });
+    const cars=front=>{
+      for(const {j,h,a,depth} of racers){
+        if((depth<P.view([0,0,548*(1-tilt)])[2])!==front||depth<130)continue;
+        layer(c,rise(depth,130,355)*(1-rise(t,18,20.7)),()=>car(c,P,L,j,h,-a, t,0.67));
+      }
+    };
+    cars(false);
     const size=(1-rise(t,20.3,21.72))*(0.94+0.56*sin(PI*lift));
-    if(size>0){
+    const drawInk=()=>{if(size>0){
       blot(c,P,t,247*size);
       monster(c,P,L,t,149*size,size*0.82,sin(t)*0.37,-1.17*high);
-    }
+    }};
+    if(t>=13)drawInk();
     // Pivot about the centre of the installed chest. On the downstroke
     // the front of the blue die is parallel to the paper.
     const tuck=gate(t,7.7,9.93,10.15,12.07),spin=rise(t,12.2,18.9);
     const rot=turn(-PI/2*tilt-0.17*tuck,0.58*sin(tau*spin),tau*spin+sin(t*0.72)*0.08*jump);
-    const scale=1+0.71*rise(t,1,10);
-    const mid=[102*sin(spin*tau),371*scale+481*jump+97*sin(spin*PI)-21*tuck-(371*scale-71)*hit+1850*away,548*(1-tilt)];
+    const scale=1+0.57*rise(t,1,10);
+    const mid=[102*sin(spin*tau)+2816*away,371*scale+481*jump+97*sin(spin*PI)-(371*scale-48)*hit+764*away,548*(1-tilt)];
     const pos=vec.sub(mid,vec.app(rot,[0,371*scale,0]));
     const stampAt=vec.add(pos,vec.app(rot,[0,0,-267*(1-rise(t,0.7,3.7))]));
-    if(away<1) {
+    if(away<1)layer(c,1-rise(away,0.51,0.92),()=>{
       spill(c,P,[0,9,mid[2]],344,ink,0.39,'source-over');
       const parts=[...M.faces(c,P,body,{at:pos,R:rot,scale},L,{look}),...M.faces(c,P,die,{at:stampAt,R:rot,scale},L,{look})];
       for(let i=0;i<2;i++){
@@ -484,19 +505,16 @@
         const R=vec.mul(rot,turn(-0.44*tuck,0,d*(2.27*stretch+0.56*tilt)));
         const joint=vec.add(pos,vec.app(rot,[72*d,397,0]),scale);
         parts.push(...M.faces(c,P,robotParts().arms[i],{at:joint,R,scale},L,{look}));
-        if(jump>0.1&&spin<1){
+        if(jump>0&&spin<1){
           const tip=P.proj(vec.add(joint,vec.app(R,[15*d,-183,0]),scale));
-          if(tip)glow(c,tip[0],tip[1],83,gold,jump*0.74);
+          if(tip)glow(c,tip[0],tip[1],83,gold,jump*0.74*(1-rise(spin,0.8,1)));
         }
       }
       M.paint(parts);
       sparks(c,P.proj(mid),t-3.6,gold,216);
-    }
-    if(t>4&&t<20)for(let j=0;j<5;j++){
-      const angle=t*0.64+j*tau/5;
-      const h=[536*cos(angle),7,536*sin(angle)];
-      car(c,P,L,j,h,angle+0.37,t,0.69);
-    }
+    });
+    if(t<13)drawInk();
+    cars(true);
     const slam=gate(t,18.1,21.5,21.93,23.1);
     if(slam)hatching(c,X,Y,t,slam,gold);
     if(t>21.7){
@@ -543,14 +561,14 @@
     const L=lit();
     room(c,X,Y,P,t,L);
     seal(c,P,1,true);
-    const x=-727+157*t;
+    const x=-727+139*t;
     car(c,P,L,0,[x,4,-528],-PI/2,t,0.72);
     for(let i=0;i<22;i++){
       const a=x-90-i*41;
       space.seg(c,P,[a,5,-535],[a-19,5,-535],ink,5);
     }
     fairy(c,P,L,[x+26,131+49*sin(t*2.7),-556+44*sin(t)],t,0.52);
-    draw(c,P,pencil(),{at:[698,19,-141],turn:[0.16,0,1.25]},L);
+    draw(c,P,pencil(),{at:[698,25,-141],turn:[0,0,PI/2]},L);
   }
   async function land(){
     const {X,Y,shoot}=theatre();
