@@ -40,3 +40,12 @@ test("the bay's robot is lit from outside at every stage", async () => {
   vm.runInContext(await readFile(new URL('../robot/vector-robot.js', import.meta.url), 'utf8'), page);
   for (const parts of [1, 20, 42]) { const M = model.robot(parts); assert.ok(M.F.length > 0); assert.equal(flipped(M), 0, `${parts} parts`); }
 });
+test("the bay's robot keeps its shape and its footing when its joints work", () => {
+  const rig = model.robotRig(33), size = M => M.F.length, whole = model.robot(33);
+  assert.equal(rig.parts({}, {}).reduce((n, p) => n + size(p.M), 0), size(whole), 'a piece was lost at a joint');
+  for (const p of rig.parts({}, {})) assert.equal(flipped(p.M), 0, p.b);
+  const rest = rig.solve({}, {}), at = rig.point(rest, 'shinL', [34, 80, -14]);
+  [34, 80, -14].forEach((v, i) => assert.ok(Math.abs(at[i] - v) < 1e-9, 'standing at rest it is robot() itself'));
+  const low = pose => { const J = rig.solve({ y: 5 }, pose); return Math.min(...['L', 'R'].flatMap(s => [-26, 27].map(z => rig.point(J, 'foot' + s, [s === 'L' ? 38 : -38, 0, z])[1]))); };
+  for (const pose of [{}, { legL: [0.8, 0, 0], shinL: [-1.4, 0, 0], legR: [0.8, 0, 0], shinR: [-1.4, 0, 0] }, { legL: [1.2, 0, 0], shinL: [-1.3, 0, 0] }]) assert.ok(Math.abs(low(pose) - 5) < 1e-9, 'its lowest sole is on the ground');
+});

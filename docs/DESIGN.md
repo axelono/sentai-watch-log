@@ -212,6 +212,7 @@ Techniques from Hurricaneger's rebuild (2026-12-18), which Axel judged "a lot be
 - **Rooms:** `slab(c, P, corners, m, B, { nu, nv, tex, cut })` is a wall or floor that takes the light patch by patch; draw its seams with `face()` or lines, because a texture's straight lines bend on a steep wall. `crate(c, P, box, m, B)` is a cheap lit box.
 - **Lamps in bulk:** `beams(L, eye)` readies a set of lamps and `shine(m, normal, point, B)` lights one point. Pass `{ beams }` to `draw()` with only the lamps near an object.
 - **The bay's robot:** `robot(parts)` with `robotLook()` and `robotAt(x, y, z)` gives the hangar robot as armour with that many parts installed, for a landing in depth. `crown(outline, depth, m)` is a faceted plate.
+- **The bay's robot with joints (added with Go-Busters, 2026-12-21):** `robotRig(parts, { add })` is the same armour cut at its joints. It takes the figures' bones and poses (in the robot's own units), stands on its lowest sole whatever the legs do (`pose.lift` takes it off the ground), hangs a season's own pieces on a bone with `add`, and `point(J, bone, p)` says where a point of it has gone. In a rest pose `{}` it is `robot(parts)` exactly, so it hands over to the drawing. A negative `rx` on the chest or head leans it forward.
 - **Budget:** a figure is about 900 drawn faces close up and 350 at a distance (it drops by itself under 170 px tall). Aim for under about 5,000 draw calls a frame; quality comes before phone speed, but a frame that takes a quarter of a second stops reading as motion. `node --test` checks that every shape faces outward.
 
 #### Soft light
@@ -301,7 +302,6 @@ The dated log is in HISTORY.md. Add a line there for a new decision, and correct
 ## Known issues
 
 - **GoGoFive lags on a PC.** Left for the optimization week on Axel's word (2026-12-21). First fix: don't draw the buildings hidden behind the front row in the street shots.
-- **Go-Busters flies the wrong part** (36, the aerials; the log installs 33, the shin rails). Its rework, pull request 199, fixes it.
 - **Gekiranger's frame guard** resets the canvas transform (see “Code habits”), so a skipped frame can shift the picture.
 - **Logging** still goes through GitHub with a token saved on the device. Axel wants a cleaner way later.
 - At 320 px wide the old page had empty space around the bay. Nobody has checked it on the new one.
