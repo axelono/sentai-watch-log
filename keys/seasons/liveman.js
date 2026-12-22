@@ -463,7 +463,6 @@
       if (t > click) { const u = rise(t, click + 0.1, click + 1.5), dev = rise(t, click + 0.5, click + 2.6); veilOf(c, X, Y, '#20140f', 0.82 * u); if (u > 0) { const w = min(620, X * 0.94), s = lerp(1.5, 1, u), pic = PHOTO1(); c.save(); c.translate(0, lerp(Y + 500, 0, u)); c.rotate(-0.045 * u); c.scale(s, s); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 40; c.drawImage(pic, -w * 0.86, -w * 0.7, w * 1.72, w * 1.4); c.shadowBlur = 0; c.globalAlpha = 1 - dev; c.fillStyle = '#5a4a42'; c.fillRect(-w * 0.86 + 34 * w * 1.72 / 760, -w * 0.7 + 34 * w * 1.4 / 620, 692 * w * 1.72 / 760, 490 * w * 1.4 / 620); c.restore(); } }
     } else nightCourt(b, c, T, X, Y);
     if (T > 9 && rec && !(T > C1.line + 7.4 && T < C1.sky)) finder(c, X, Y, T, { a: rise(T, 9, 9.8) * (1 - rise(T, 67.5, 69)) * (T > C1.line + 7 && T < C1.sky ? 1 - rise(T, C1.line + 7, C1.line + 7.4) : 1), date: ["'84  5 12", "'84  9 03", "'84 11 27", "'85  7 19", "'85 10 04", "'86  1 30"][T < C1.pop ? 0 : T < C1.coat ? 1 : T < C1.fish ? 2 : T < C1.line ? 3 : T < C1.sky ? 4 : 5] });
-    for (const t0 of [C1.pop, C1.coat, C1.fish, C1.line, C1.sky]) veilOf(c, X, Y, '#07080e', max(0, 1 - abs(T - t0) / 0.32));
   }
   const slerpR = (A, B, u) => { const x = norm(mid([A[0], A[3], A[6]], [B[0], B[3], B[6]], u)), y0 = mid([A[1], A[4], A[7]], [B[1], B[4], B[7]], u), y = norm(sub(y0, x.map(v => v * dot(x, y0)))), z = cross(x, y); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
   const SOOT = lazy(() => COL.map((col, i) => ({ ...GLAD()[i], skin: tint(SKIN[i], '#2a2a34', 0.62), hair: '#17171f', jacket: tint(i === 1 ? COL[1] : col, '#2a2a34', 0.4), shirt: '#b8b4b0' })));
@@ -542,7 +541,6 @@
     else war(b, c, T, X, Y);
     const seen = T < C2.fall ? rise(T, 76.6, 77.6) * (1 - (T > 85.4 && T < 88.4 ? 1 : 0)) : T < C2.dark ? 1 : T < C2.eyes ? 1 : T < C2.room ? 1 : 0;
     if (seen) finder(c, X, Y, T, { a: seen * (T > C2.dark - 1 && T < C2.eyes ? 0.8 : 1), stopped: T > 105 && T < C2.eyes + 0.6, date: T < 107.6 ? "'86  2 18" : T > 110 ? "'88  2 27" : dateRoll(T) });
-    for (const t0 of [C2.turn, 85.4, C2.shot, C2.room, C2.sky]) veilOf(c, X, Y, '#07080e', max(0, 1 - abs(T - t0) / 0.25));
     if (T < 77.2) veilOf(c, X, Y, '#07080e', 1 - rise(T, 76, 77.2));
   }
   const dateRoll = T => { const u = rise(T, 107.6, 110), d = floor(u * 739) , y = d < 317 ? 86 : d < 682 ? 87 : 88, m0 = (49 + d) % 365, m = floor(m0 / 30.5) + 1, day = floor(m0 % 30.5) + 1; return "'" + y + ' ' + String(min(12, m)).padStart(2, ' ') + ' ' + String(day).padStart(2, '0'); };
@@ -633,8 +631,7 @@
         splash(items, b, P, [600, SEA, -2430], T - 148.5, 3.4); splash(items, b, P, [540, SEA, -2400], T - 149, 2.6); strike(items, b, P, D(HITS.dol), T, HITS.dol); burst(items, b, P, D(HITS.dol), T - HITS.dol, 230, 12); splash(items, b, P, [-1040, SEA, -1440], T - 154.5, 3); }
       if (cut === 4) { crowd(items, b, P, T, L); burst(items, b, P, [REST[0], 20, REST[2]], T - 154.4, 90, 4, { steam: true }); drone(items, b, P, { at: add([-770, 330, -400], [60 * (1 - rise(T, 154.6, 156)), 170 * (1 - rise(T, 154.6, 156)), 10 * sin(T * 2)]), turn: [0.5, -2.2, 0] }, T, B); }
     } });
-    motes(c, P, T, '#ffd0b0', 70, 0.5, 900); if (cut === 4) veilOf(c, X, Y, '#07080e', rise(T, 157.3, 158));
-    for (const t0 of [129, 138.4, 146.8, 153.2]) veilOf(c, X, Y, '#07080e', max(0, 0.8 - abs(T - t0) / 0.2));
+    motes(c, P, T, '#ffd0b0', 70, 0.5, 900); if (cut === 4) veilOf(c, X, Y, '#07080e', rise(T, 157, 158));
   }
   // The people in the shelter: academy staff and children, and the three.
   const FOLK = lazy(() => [['#6f8f5a', '#2a1c14', 1], ['#b06a5a', '#7a7a80', 1], ['#5a7ab0', '#1d1b22', 0.62], ['#d8b060', '#5a3a20', 0.66], ['#8a6aa0', '#3a2a20', 0.98], ['#5f9a9a', '#c9c4bc', 0.96]].map(([jacket, hair, s], i) => ({ F: figure('person', { look: { jacket, hair, skin: SKIN[(i * 3) % 8], trousers: '#3c4256', tie: jacket }, drop: ['cap', 'badge'] }), s })));
@@ -721,8 +718,7 @@
       const left = clamp((C3.click - T) / 6.2, 0, 1), a = rise(t, 1.4, 2) * (1 - rise(T, C3.click, C3.click + 0.3)); if (a > 0) { c.save(); c.globalAlpha *= a; for (let i = 0; i < 8; i++) { const q = i * tau / 8 - PI / 2, on = left * 8 > i ? 1 : 0.16; glow(c, cos(q) * 62, -Y + 150 + sin(q) * 62, 34, COL[i], 0.5 * on); disc(c, cos(q) * 62, -Y + 150 + sin(q) * 62, 12, rgba(COL[i], on)); } c.restore(); finder(c, X, Y, T, { a, date: "'88  2 28" }); }
       if (u > 0) lastPrint(b, c, T, X, Y, u);
     }
-    for (const t0 of [164.2, C3.eye, C3.stand, C3.glass, C3.head, C3.giant, 216.2, 222, C3.pose]) veilOf(c, X, Y, '#07080e', max(0, (t0 === C3.pose ? 1 : 0.85) - abs(T - t0) / (t0 === C3.pose ? 0.6 : 0.22)));
-    if (T < 159) veilOf(c, X, Y, '#07080e', 1 - rise(T, 158, 158.8));
+    if (T < 159) veilOf(c, X, Y, '#07080e', 1 - rise(T, 158, 159));
   }
   const headFly = lazy(() => route([[202.6, REST], [203.6, [-640, 520, -420]], [205, [100, 1500, -900]], [206.6, [1100, 2800, -700]], [220, [1250, 2850, -420]]]));
   function lockAt(items, c, P, from, at, T, a, r) { if (a <= 0) return; items.push({ d: depthKey(P, at) - r, draw: () => { const q = P.proj(at); if (!q) return; ray(c, P, from, at, 8, 0.4 * a); const R = min(420, r * P.f / q[2]); c.save(); c.translate(q[0], q[1]); c.rotate(T * 0.7); c.globalAlpha *= a; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(0, 0, R, k * PI / 2 + 0.25, k * PI / 2 + 1.1); c.lineWidth = 6; c.strokeStyle = rgba(violet, 0.6); c.stroke(); c.lineWidth = 2; c.strokeStyle = cold; c.stroke(); } c.restore(); } }); }
@@ -762,7 +758,15 @@
     put1(PHOTO1(), wide() ? -w * 0.8 : -w * 0.06, (wide() ? -w * 0.1 : -w * 0.8) - (1 - u) * 1100, -0.1, wide() ? 0.86 : 0.88, 1); put1(PHOTO2(), fx, fy + (1 - u) * (Y + 800), 0.035, 1, dev); c.restore();
   }
   // ---- The three acts on the page. ----
-  function frameAt(b, c, T, X, Y, o = {}) { vX = X; vY = Y; if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y, o); else act3(b, c, T, X, Y); }
+  // Shots melt into each other: the last picture before a change is kept and fades off over the next one, so nothing blinks.
+  const CUTS = [[C1.pop, 0.7], [C1.coat, 0.7], [C1.fish, 0.7], [C1.line, 0.7], [C1.sky, 0.8], [61.6, 0.4], [68.6, 0.5], [C2.turn, 0.4], [85.4, 0.4], [C2.shot, 0.4], [C2.fall, 0.3], [C2.room, 0.7], [C2.sky, 0.6], [129, 0.4], [138.4, 0.4], [146.8, 0.4], [153.2, 0.4], [164.2, 0.4], [C3.eye, 0.5], [C3.stand, 0.5], [C3.glass, 0.5], [C3.head, 0.6], [C3.giant, 0.5], [216.2, 0.4], [222, 0.5], [C3.pose, 0.9]], last1 = { T: -9, pic: null };
+  function melt(b, c, T) {
+    for (const [t0, w] of CUTS) {
+      if (T < t0 && T > t0 - 0.24) { const p = last1.pic ||= document.createElement('canvas'), cv = b.canvas; if (p.width !== cv.width || p.height !== cv.height) { p.width = cv.width; p.height = cv.height; } const g = p.getContext('2d'); if (!g) return; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.width, p.height); g.drawImage(b.canvas, 0, 0); g.drawImage(c.canvas, 0, 0); last1.T = T; return; }
+      if (T >= t0 && T < t0 + w && last1.pic && t0 - last1.T < 0.4 && T > last1.T) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - rise(T, t0, t0 + w); c.drawImage(last1.pic, 0, 0); c.restore(); }
+    }
+  }
+  function frameAt(b, c, T, X, Y, o = {}) { vX = X; vY = Y; if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y, o); else act3(b, c, T, X, Y); melt(b, c, T); }
   // A frame that throws is skipped, not the act; the canvases keep their scale.
   function play(sc1, ms, t0, rate, frame, end) {
     let told = false; return sc1.shoot(ms, (b, c, t) => { b.save(); c.save(); try { frame(b, c, t0 + t * rate); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Liveman: skipped a frame', e); } return; } b.restore(); c.restore(); }, end);
