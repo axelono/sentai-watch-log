@@ -2,6 +2,7 @@
 // stripes, a mirrored pair. Axel's plan (2026-12-20): luck drives it, "make it a pinball machine like it's getting played in
 // the galaxy", and for the end "we look up at the pinball screen, the robot appears and like a regular pinball machine an
 // animation plays where the part goes on to the robot".
+// The long game (Axel, 2026-12-22): pops, a maze on the screen, ball locks, a mini table, a mission and multiball earn the nine lights.
 // One machine and one clock run through all three acts: T counts on from the click to the last dot, and every act draws the
 // same table at its own stretch of T, so there is nothing to hand over. docs/DESIGN.md has the rules, KEYS.md the story.
 (function (root) {
@@ -361,6 +362,7 @@
     const solid = (M, place = {}, look) => paint(faces(b, P, M, place, L, { look, beams: B })), neon = mats.glow(tint('#20264e', '#ffcf6a', on));
     // --- the box it stands in: whatever is behind the playfield goes first, a wall between it and us goes last
     const near = sides.map(s => s * eye[0] > 306), noFront = T > 112 && T < SAVE + 0.9, lowFront = eye[2] < -60 && !noFront;
+    const gala = T - SCREEN - 18.6; if (gala > 0 && gala < 13) skyShow(b, P, gala);
     if (eye[2] < 1190) { solid(topper(), {}, { neon }); solid(cabinet(), {}, { neon }); solid(cabTrim(), {}, { neon }); namePlate(b, P, on); solid(backWall(), {}, { neon }); corners(b, P, on); drawScreen(b, c, P, X, Y, T); }
     if (!near[0]) mini();
     sides.forEach((s, i) => { if (!near[i]) solid(rails[i](), {}, { neon: front > 1300 ? neon : mats.glow('#2a3060') }); });
@@ -476,11 +478,25 @@
     if (eye[2] < 330) { if (lowFront) solidFront(); if (T < 34) keyStand(b, c, P, T, o.key); }
     sides.forEach((s, i) => { if (near[i]) solid(rails[i](), {}, { neon }); });
     if (near[0]) mini();
+    if (gala > 0 && gala < 13) starRain(b, P, gala);
     // --- light in the air: the ball's tail, shots, knocks
     if (ballOn && T > FIRE) tail(c, P, T, t => ballAt(max(FIRE, t)));
     for (const i of [0, 1]) if (steelAt(i, T) && steelAt(i, T - 0.4)) tail(c, P, T, t => steelAt(i, t), '#b8d4ff');
     for (const [t0, from, to, d] of BOLTS) { const u = phase(T, t0, t0 + d); if (u <= 0 || u >= 1) continue; const p = P.proj(mid(from, to, u)), q = P.proj(mid(from, to, max(0, u - 0.13))); if (p && q) { const z = P.f / p[2]; line(c, [q.slice(0, 2), p.slice(0, 2)], rgba(jark, 0.55), 13 * z); line(c, [q.slice(0, 2), p.slice(0, 2)], '#ffd8d0', 4 * z); glow(c, p[0], p[1], 34 * z, jark, 0.8); } }
     for (const [t0, at, col, big] of KNOCKS()) { const u = phase(T, t0, t0 + 0.75); if (u <= 0 || u >= 1) continue; const p = P.proj(at); if (!p) continue; const z = P.f / p[2] * big, e = 1 - (1 - u) ** 3; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 70 * z, col, 0.7 * (1 - u)); ring(c, p[0], p[1], (14 + 44 * e) * z, rgba(col, (big > 1 ? 0.5 : 0.8) * (1 - u)), (big > 1.5 ? 1.5 : big > 1 ? 2 : 3.4) * z * (1 - u) + 0.5); for (let i = 0; i < 16; i++) { const a = noise(i + t0) * tau, r = (18 + 74 * noise(i + 3 + t0) * e) * z; line(c, [[p[0] + cos(a) * r, p[1] + sin(a) * r * 0.8], [p[0] + cos(a) * (r + 13 * z * (1 - u)), p[1] + sin(a) * (r + 13 * z * (1 - u)) * 0.8]], rgba(i % 3 ? goldH : col, 1 - u), max(1, 2 * z)); } c.restore(); }
+  }
+  // The jackpot party round the machine: two slow searchlights and bursts of stars in the sky behind it, and gold stars thrown out
+  // over the table. All of it swells and fades, nothing flashes.
+  function skyShow(b, P, t) {
+    const a = rise(t, 0, 1.4) * (1 - rise(t, 9.4, 11.6)); b.save(); b.globalCompositeOperation = 'lighter';
+    for (const k of sides) for (const [off, wide, al] of [[0, 0.1, 0.2], [0.42, 0.075, 0.13]]) { const g = k * (0.42 + off + 0.2 * sin(t * 0.5 + off * 5)), o = P.proj([k * 250, 900, 1300]), at = q => P.proj([k * 250 + sin(q) * 1500, 900 + cos(q) * 1500, 1300]), p = at(g - wide), q = at(g + wide), m = at(g); if (o && p && q && m) poly(b, [o.slice(0, 2), p.slice(0, 2), q.slice(0, 2)], fade(b, o[0], o[1], m[0], m[1], rgba('#ffe6a0', al * 1.9 * a), rgba('#ffb84a', al * 0.7 * a), rgba('#ffb84a', 0))); }
+    for (let i = 0; i < 11; i++) { const t0 = 0.5 + i * 0.82, u = (t - t0) / 2.4; if (u <= 0 || u >= 1) continue; const c0 = [(i % 2 ? 1 : -1) * (380 + 420 * noise(i + 400)), 620 + 620 * noise(i + 401), 1750], col = SIGNS[i % 9].col, e = 1 - (1 - u) ** 3, n = 30; const mid0 = P.proj(c0); if (mid0) glow(b, mid0[0], mid0[1], 330 * P.f / mid0[2] * e, col, 0.2 * (1 - u) * min(1, u * 8));
+      for (let j = 0; j < n; j++) { const y = 1 - 2 * (j + 0.5) / n, q = sqrt(1 - y * y), g = j * 2.39996, R = (230 + 60 * noise(i * 31 + j)) * e, p = P.proj([c0[0] + cos(g) * q * R, c0[1] + y * R - 120 * u * u, c0[2] + sin(g) * q * R]), p2 = P.proj([c0[0] + cos(g) * q * R * 0.86, c0[1] + y * R * 0.86 - 120 * u * u, c0[2] + sin(g) * q * R * 0.86]); if (!p || !p2) continue; const z = P.f / p[2], k = (1 - u) ** 0.8 * min(1, u * 10); line(b, [p2.slice(0, 2), p.slice(0, 2)], rgba(col, 0.5 * k), 5 * z); b.fillStyle = rgba(light(col, 0.6), k); b.beginPath(); model.star(13 * z, 5.6 * z).forEach(([x, h]) => b.lineTo(p[0] + x, p[1] - h)); b.fill(); } }
+    b.restore();
+  }
+  function starRain(b, P, t) {
+    const list = []; for (let i = 0; i < 130; i++) { const per = 3.3, t0 = 0.5 + noise(i + 500) * per, k = i % 2 ? 1 : -1, n = floor((t - t0) / per), u = (t - t0) - n * per; if (t < t0 || t0 + n * per > 8.6) continue; const vx = k * (330 * noise(i + n * 7 + 501) - 50), vy = 560 + 260 * noise(i + 502), vz = -(170 + 260 * noise(i + 503)), p = [k * 340 + vx * u, 300 + vy * u - 340 * u * u, 1190 + vz * u]; if (p[1] < 4) continue; const q = P.proj(p); if (q) list.push([q, u, i]); }
+    list.sort((a, c) => c[0][2] - a[0][2]); for (const [q, u, i] of list) { const z = P.f / q[2], w = cos(u * (5 + 4 * noise(i + 504)) + i), r0 = 13 + 7 * noise(i + 505), a = u * 2 + i, pts = model.star(r0 * z, r0 * 0.45 * z).map(([x, h]) => [x * cos(a) - h * sin(a), x * sin(a) + h * cos(a)]).map(([x, h]) => [q[0] + x * (0.25 + 0.75 * abs(w)), q[1] + h]); poly(b, pts, w > 0 ? tint(gold, goldH, 0.5 * w) : tint(gold, '#a86a1c', -0.8 * w), rgba('#7a4a10', 0.55), max(0.6, 1.1 * z)); }
   }
   // The lettering under the screen, and the two painted plates that fill the corners behind the arch.
   const plateArt = lazy(() => { const make = lit => model.texture(700, 220, (g, w, h) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 900 78px ' + FONT; g.lineJoin = 'round'; const text = 'KYURANGER'; g.strokeStyle = lit ? '#7a3a08' : '#0b0f30'; g.lineWidth = 16; g.strokeText(text, w / 2, h / 2, 640); g.strokeStyle = lit ? goldH : '#4a568e'; g.lineWidth = 5; g.strokeText(text, w / 2, h / 2, 640); g.fillStyle = lit ? fade(g, 0, 70, 0, 150, '#fff6d8', gold, '#ff8a3a') : '#2a3368'; g.fillText(text, w / 2, h / 2, 640); for (let i = 0; i < 9; i++) { g.fillStyle = lit ? gold : '#39427c'; g.beginPath(); model.star(11, 4.6).forEach(([x, y]) => g.lineTo(w / 2 + (i - 4) * 62 + x, 190 - y)); g.fill(); } }); return [make(false), make(true)]; });
@@ -560,7 +576,43 @@
   const drift = (g, t, a = 1) => { for (let i = 0; i < 46; i++) { const z = 0.3 + noise(i + 8), x = (noise(i) * 110 - t * 5 * z) % 110, y = noise(i + 4) * 120; g.fillStyle = R1(a * (0.24 + 0.5 * noise(i + 6))); g.fillRect((x + 110) % 110 - 4, y, 1.1, 1.1); } };
   const pips = (g, x, y, r, n, size) => { for (let i = 0; i < 9; i++) { const a = -PI / 2 - i * tau / 9; dotStar(g, x + r * cos(a), y + r * sin(a), size, R1(n[i] ? 1 : 0.24)); } };
   const litNow = T => SIGNS.map(s => T > s.hit + 0.9);
+  // The maze: the capsule is a ball on the screen, three big stars to eat, three ships after it. Corridors are lines on a grid.
+  const MZ = [[0, 0, 8, 0], [0, 9, 8, 9], [0, 0, 0, 4], [8, 0, 8, 4], [0, 7, 0, 9], [8, 7, 8, 9], [0, 2, 8, 2], [0, 4, 2, 4], [6, 4, 8, 4], [2, 0, 2, 7], [6, 0, 6, 7], [4, 0, 4, 2], [2, 6, 6, 6], [0, 7, 8, 7], [4, 7, 4, 9], [4, 4, 4, 6], [3, 4, 5, 4]], mzx = i => 6 + 11 * i, mzy = j => 17.5 + 10.6 * j;
+  const MWAY = [[4, 9], [4, 7], [2, 7], [2, 4], [0, 4], [0, 2], [2, 2], [2, 0], [4, 0], [4, 2], [6, 2], [6, 0], [8, 0], [8, 4], [6, 4], [6, 7], [8, 7], [8, 9], [4, 9]], MSTAR = [[0, 4], [8, 0], [8, 9]], legs = pts => pts.slice(1).map((p, i) => abs(p[0] - pts[i][0]) + abs(p[1] - pts[i][1])), MLEN = legs(MWAY).reduce((a, b) => a + b, 0);
+  const onWay = (pts, d) => { const l = legs(pts); let q = clamp(d, 0, 1e6); for (let i = 0; i < l.length; i++) { if (q <= l[i] || i === l.length - 1) { const u = min(1, q / l[i]); return [lerp(pts[i][0], pts[i + 1][0], u), lerp(pts[i][1], pts[i + 1][1], u)]; } q -= l[i]; } };
+  const reach = q => { let d = 0; const l = legs(MWAY); for (let i = 0; i < MWAY.length; i++) { if (MWAY[i][0] === q[0] && MWAY[i][1] === q[1] && i) return d + l[i - 1]; if (i) d += l[i - 1]; } return d; };
+  const MRUN = 11.6, MGO = 1.6, mdist = m => MLEN * clamp((m - MGO) / MRUN, 0, 1), MEAT = MSTAR.map(q => MGO + MRUN * reach(q) / MLEN);
+  const dotShip = (g, x, y, k, col, eye) => { g.fillStyle = col; g.beginPath(); for (const [a, b] of [[0, -4.4], [2.6, -2], [4.6, -4], [4, 2.4], [1.6, 4.4], [-1.6, 4.4], [-4, 2.4], [-4.6, -4], [-2.6, -2]]) g.lineTo(x + a * k, y + b * k); g.closePath(); g.fill(); g.fillStyle = eye; g.fillRect(x - 2.2 * k, y - 0.7 * k, 4.4 * k, 1.5 * k); };
+  const dotBall = (g, x, y, q, a = 1) => { g.fillStyle = R1(a); g.beginPath(); g.arc(x, y, q, 0, tau); g.fill(); g.fillStyle = B1(a); g.fillRect(x - q * 0.8, y - q * 0.28, q * 1.6, q * 0.56); };
+  function maze(g, m) {
+    const inU = ease(phase(m, 0, 0.9)), outU = ease(phase(m, 14, 14.7)); if (m < 1.5) { say(g, 'STAR', 50, lerp(-20, 44, inU), 30, R1(1 - phase(m, 1.2, 1.5)), 92); say(g, 'MAZE', 50, lerp(140, 76, inU), 30, R1(1 - phase(m, 1.2, 1.5)), 92); }
+    const show1 = rise(m, 1.1, 1.7) * (1 - rise(m, 13.5, 14)); if (show1 > 0) {
+      const lay = (w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'square'; g.beginPath(); for (const [a, b, c, d] of MZ) { g.moveTo(mzx(a), mzy(b)); g.lineTo(mzx(c), mzy(d)); } g.stroke(); g.lineCap = 'round'; };
+      lay(9.8, R1(0.42 * show1)); lay(7.4, '#000000');
+      const d = mdist(m), way = new Map(); { let q = 0; for (let i = 1; i < MWAY.length; i++) { const [a, b] = MWAY[i - 1], [c, e] = MWAY[i], n = abs(c - a) + abs(e - b); for (let j = 0; j <= n; j++) { const id = lerp(a, c, j / n) + ',' + lerp(b, e, j / n); if (!way.has(id)) way.set(id, q + j); } q += n; } }
+      const seenP = new Set(); g.fillStyle = R1(0.72 * show1); for (const [a, b, c, e] of MZ) { const n = max(abs(c - a), abs(e - b)); for (let j = 0; j <= n; j++) { const x = lerp(a, c, j / n), y = lerp(b, e, j / n), id = x + ',' + y; if (seenP.has(id)) continue; seenP.add(id); if (MSTAR.some(q => q[0] === x && q[1] === y) || (way.get(id) ?? 1e9) <= d + 0.2 && m > MGO) continue; g.fillRect(mzx(x) - 0.9, mzy(y) - 0.9, 1.8, 1.8); } }
+      MSTAR.forEach((q, i) => { const u = phase(m, MEAT[i], MEAT[i] + 0.8), home = [32 + i * 18, 6.4]; if (u <= 0) dotStar(g, mzx(q[0]), mzy(q[1]), 5 + 0.7 * sin(m * 3), R1(show1), m * 0.8); else dotStar(g, lerp(mzx(q[0]), home[0], ease(u)), lerp(mzy(q[1]), home[1], ease(u)) , lerp(9, 6, u), R1(show1), u * 6); if (u < 1) { g.strokeStyle = R1(0.4 * show1); g.lineWidth = 0.8; g.beginPath(); g.arc(home[0], home[1], 5, 0, tau); g.stroke(); } if (u > 0 && u < 0.6) for (let j = 0; j < 8; j++) { const a = j * tau / 8; g.fillStyle = R1(1 - u / 0.6); g.fillRect(mzx(q[0]) + cos(a) * (5 + 26 * u) - 1, mzy(q[1]) + sin(a) * (5 + 26 * u) - 1, 2, 2); } });
+      // the hunters: one on its tail, held off a little by every star; two on rounds of their own
+      const stun = MEAT.reduce((a, t) => a + 1.3 * phase(m, t, t + 0.7) * (1 - phase(m, t + 2.2, t + 4.4)), 0), hot = MEAT.some(t => m > t && m < t + 1.3), lag = lerp(6.4, 2.3, phase(m, 2, 9)) + stun * 2, h1 = onWay(MWAY, max(0, d - lag)), h2 = [4 + 2 * clamp(1.4 * sin(m * 0.92 + 2.3), -1, 1), 6], h3 = [1.2 + 1.2 * clamp(1.4 * sin(m * 0.8), -1, 1), 9];
+      [m > 3.4 ? h1 : null, h2, h3].forEach((q, i) => { if (q) dotShip(g, mzx(q[0]), mzy(q[1]), 0.86, hot ? R1(0.4 * show1) : B1(0.86 * show1), hot ? R1(0.9) : '#000000'); });
+      if (m > MGO - 0.5) { const p = onWay(MWAY, d), drop = 1 - ease(phase(m, MGO - 0.5, MGO)), leave = phase(m, MGO + MRUN, MGO + MRUN + 0.4) ** 2; dotBall(g, mzx(p[0]), mzy(p[1]) - 90 * drop + 30 * leave, 3.7, show1); }
+    }
+    if (m > 13.6) { drift(g, m); const u = ease(phase(m, 13.6, 14.1)); [0, 1, 2].forEach(i => dotStar(g, 22 + i * 28, lerp(-20, 44, u), 13, R1(1), (1 - u) * 5)); say(g, '3 LIT!', 50, lerp(140, 82, u), 30, R1(1), 90); }
+  }
+  // Which mission: three planets run past like the reels of a fruit machine, and it is the fortress.
+  function mission(g, m) {
+    drift(g, m); const up = ease(phase(m, 0, 0.5)); say(g, 'MISSION', 50, lerp(-14, 13, up), 17, R1(0.9), 90);
+    const pos = 9 * (1 - (1 - phase(m, 0.3, 2.2)) ** 2.6), stop = rise(m, 2.2, 2.5); g.save(); g.beginPath(); g.rect(4, 28, 92, 58); g.clip();
+    for (let i = floor(pos) - 1; i <= floor(pos) + 2; i++) { const x = 50 + (i - pos) * 58, k = ((i % 3) + 3) % 3, y = 57; if (k === 0) { dotShip(g, x, y + 1, 4.2 + 0.7 * stop, B1(0.95), '#000000'); g.fillStyle = B1(0.9); for (const q of sides) g.fillRect(x + q * 24 - 2.5, y - 8, 5, 27); } else { g.fillStyle = R1(k === 1 ? 0.62 : 0.8); g.beginPath(); g.arc(x, y, k === 1 ? 15 : 19, 0, tau); g.fill(); g.fillStyle = R1(0.34); if (k === 1) { g.strokeStyle = R1(1); g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 27, 7, -0.25, 0, tau); g.stroke(); } else { g.beginPath(); g.ellipse(x - 6, y - 5, 8, 5, 0.4, 0, tau); g.ellipse(x + 7, y + 7, 6, 4, -0.3, 0, tau); g.fill(); } } }
+    g.restore(); g.strokeStyle = R1(0.5 + 0.5 * stop); g.lineWidth = 2; g.strokeRect(4, 28, 92, 58); for (const q of sides) { g.fillStyle = R1(1); g.beginPath(); g.moveTo(50 + q * 47, 57); g.lineTo(50 + q * 41, 53); g.lineTo(50 + q * 41, 61); g.fill(); }
+    if (stop > 0) say(g, 'FORTRESS', 50, lerp(134, 103, ease(phase(m, 2.2, 2.7))), 20, R1(1), 94);
+  }
+  // Words that come up for a few seconds while the table plays: [from, to, line, line].
+  const WORDS = [[72.9, 78, 'LOCK', 'IS LIT'], [81.7, 83.3, 'BALL 1', 'LOCKED'], [83.4, 86, 'BALL 2', 'LOCKED'], [87.2, 95.6, 'MINI', 'TABLE'], [105.5, 109, 'MULTI', 'BALL'], [117.9, 120.4, 'SMASH', 'HIT!']];
   function board(g, T) {
+    if (T > MAZE - 0.6 && T < MAZE + 14.9) { maze(g, T - MAZE); return; }
+    if (T > PICK && T < PICK + 4.2) { mission(g, T - PICK); return; }
+    const word = WORDS.find(q => T >= q[0] && T < q[1]); if (word) { const u = ease(phase(T, word[0], word[0] + 0.45)) * (1 - ease(phase(T, word[1] - 0.4, word[1]))); drift(g, T); say(g, word[2], 50, lerp(-22, 42, u), 30, R1(1), 94); say(g, word[3], 50, lerp(142, 78, u), 30, R1(1), 94); return; }
     if (T < CLICK + 0.3) { const a = rise(T, 0.6, 2); say(g, 'INSERT', 50, 17, 23, R1(a), 92); say(g, 'KEY', 50, 98, 34, R1(a), 84); return; }
     if (T < 11.4) { drift(g, T, rise(T, 9, 11)); return; }
     const n = litNow(T), count = n.filter(Boolean).length;
@@ -576,25 +628,40 @@
   const redM = (v, o) => mat('#' + (v * 255 | 0).toString(16).padStart(2, '0') + '0000', { spec: 0.5, gloss: 24, rim: 0.1, wrap: 0.25, ...o }), blueM = (e = 0.42) => mat('#ff00ff', { emit: e, spec: 0, rim: 0, wrap: 1 });
   const dotLook = lazy(() => ({ frame: redM(0.92), steel: redM(0.6), dark: redM(0.26), red: redM(0.66), cobalt: redM(0.44), ivory: redM(0.98), gold: redM(0.86), white: redM(1), green: mats.glow('#ff0000'), lens: mats.glow('#ff0000'), seam: redM(0.08), stripe: blueM() }));
   const dotLamps = lazy(() => lamps({ sky: '#ff0000', ground: '#500000', amb: 0.34, rim: '#ff0000', sun: { dir: [-0.5, 0.62, -0.75], col: '#ff0000', power: 0.92 }, points: [{ at: [-500, 700, -1200], col: '#0000ff', power: 0.5, reach: 4000 }] }));
-  const RS = 104 / 560, CLAMP1 = 14.2, CLAMP2 = 18.4;
+  const RS = 104 / 560, CLAMP1 = 14.2, CLAMP2 = 18.4, BIG = 20.6;
   const POSE = { guard: { chest: [0, 0.1, 0], armL: [0.35, 0, 0.3], foreL: [1.1, 0, 0], armR: [0.35, 0, -0.3], foreR: [1.1, 0, 0], legL: [0, 0, 0.1], footL: [0, 0, -0.1], legR: [0, 0, -0.1], footR: [0, 0, 0.1] },
     hold: { armR: [1.05, 0, -0.12], foreR: [0.62, 0, 0], armL: [0.1, 0, 0.2], foreL: [0.4, 0, 0], chest: [0, -0.14, 0], head: [0.05, 0.25, 0], legL: [0, 0, 0.1], footL: [0, 0, -0.1], legR: [0, 0, -0.1], footR: [0, 0, 0.1] },
     punch: { armL: [0, 0, 2.62], foreL: [0, 0, 0.18], armR: [0.3, 0, -0.32], foreR: [1.5, 0, 0.3], chest: [0, 0, 0.09], head: [-0.24, -0.2, 0], legL: [0, 0, 0.16], footL: [0, 0, -0.16], legR: [0, 0, -0.16], footR: [0, 0, 0.16] },
     flex: sym({ armL: [0, 0, 1.42], foreL: [0, 0, 1.5], chest: [-0.04, 0, 0], head: [-0.05, 0, 0], legL: [0, 0, 0.12], footL: [0, 0, -0.12] }),
     proud: sym({ armL: [0, 0, 0.95], foreL: [0, 0, 0.5], chest: [-0.05, 0, 0], head: [-0.06, 0, 0], legL: [0, 0, 0.14], footL: [0, 0, -0.14] }) };
-  const poseAt = s => track([[0, {}], [7.4, {}, 0.2], [8.2, POSE.guard, 3.4], [12.6, POSE.hold, 3], [16.4, POSE.guard, 0.6], [17.7, POSE.punch, 1.7], [20.4, POSE.flex, 0.9], [21.8, POSE.proud, 2.2], [25.4, {}]], s);
+  const poseAt = s => track([[0, {}], [7.4, {}, 0.2], [8.2, POSE.guard, 3.4], [12.6, POSE.hold, 3], [16.4, POSE.guard, 0.6], [17.7, POSE.punch, 1.7], [20.3, POSE.flex, 0.9], [23.4, POSE.proud, 2.2], [26.4, POSE.flex, 1], [28.6, POSE.proud, 1.4], [31, {}]], s);
+  const commas = n => String(floor(n)).replace(/\B(?=(\d{3})+$)/g, ','), outlined = (g, str, x, y, size, col, w) => { g.font = '900 ' + size + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#000000'; g.lineWidth = size * 0.22; g.strokeText(str, x, y, w); say(g, str, x, y, size, col, w); };
+  // A multiplier lands: it comes in huge, hits, shakes and stays until its time is up.
+  function times(g, s, t0, t1, n, x, y, size) { if (s < t0 || s >= t1) return; const u = phase(s, t0, t0 + 0.28), k = lerp(3.2, 1, u * u), hop = u < 1 ? 0 : 1 + 0.16 * sin((s - t0 - 0.28) * 26) * exp(-(s - t0 - 0.28) * 6), q = size * (u < 1 ? k : hop) * (1 - phase(s, t1 - 0.25, t1)); if (q < 2) return; outlined(g, 'x' + n, x, y, q, u < 0.5 ? R1(0.6) : R1(1), 96); const h = phase(s, t0 + 0.28, t0 + 0.8); if (h > 0 && h < 1) for (let i = 0; i < 12; i++) { const a = i * tau / 12; g.fillStyle = R1(1 - h); g.fillRect(x + cos(a) * size * (0.7 + 0.8 * h) - 1.2, y + sin(a) * size * (0.5 + 0.7 * h) - 1.2, 2.4, 2.4); } }
+  // Stars thrown up from the bottom of the screen on both sides.
+  function coins(g, s) { const a = 1 - rise(s, 28.6, 30); if (a <= 0) return; for (let i = 0; i < 34; i++) { const per = 2.1 + noise(i + 80), t = s - 19.4 - noise(i + 81) * 2; if (t < 0) continue; const u = t % per, k = i % 2 ? 1 : -1, x = 50 + k * (46 - u * (8 + 16 * noise(i + 82))), y = 122 - (92 + 40 * noise(i + 83)) * u + 54 * u * u; dotStar(g, x, y, 2.6 + 2.4 * noise(i + 84), R1(a * (0.6 + 0.4 * noise(i + 85))), u * 5 * k); } }
+  // The big jackpot: both multipliers over the robot, the word along the bottom letter by letter, the score running up to all nines.
+  function party(g, s) {
+    if (s > 15.9 && s < 19.2) times(g, 1e3 + s, 1e3, 1e3 + 19.2, 10, 16.5, 13, 16);
+    times(g, s, CLAMP2 + 0.25, 19.5, 100, 34, 92, 40);
+    const off = ease(phase(s, 29, 30)); if (s < 19.2 || off >= 1) return;
+    const a = ease(phase(s, 19.4, 20)); outlined(g, 'x10', lerp(-24, 16.5, a) - 44 * off, 13, 16, R1(0.9), 27); outlined(g, 'x100', lerp(130, 81, a) + 48 * off, 13, 16, R1(0.9), 33);
+    'JACKPOT'.split('').forEach((q, i) => { const t0 = BIG + i * 0.13, u = phase(s, t0, t0 + 0.24); if (u <= 0) return; const wave = s > 22.4 ? 1.6 * sin(s * 4 - i * 0.7) : 0; outlined(g, q, 8.2 + i * 13.95, lerp(60, 95, u * u) + wave * (1 - off) + 50 * off, lerp(46, 25, u * u), R1(1), lerp(30, 15.4, u)); });
+    const pay = phase(s, BIG + 1.1, 25.6), n = 888888888 + (9999999999 - 888888888) * pay ** 1.6; if (s > BIG + 0.9) outlined(g, commas(n), 50, 113 + 40 * off, 11.5, R1(1), 96);
+  }
   const CAPWAY = [[7.9, 112, 6], [8.6, 92, 44], [9.3, 34, 9], [10.0, 8, 66], [10.7, 50, 40]];
   function show(g, s) {
     const rg = rig37(), look = { ...dotLook(), sL: s >= CLAMP2 ? blueM() : null, sR: s >= CLAMP1 ? blueM() : null }, L = dotLamps(), pose = { ...poseAt(s) }, close = s > 12 && s < 15.9;
     const robotIn = (P, scale, place = {}) => { g.save(); g.scale(scale, scale); paint(rg.faces(g, P, place, pose, L, { look, detail: false })); g.restore(); };
     if (!close) {
-      const rays = gate(s, 20.8, 22.4, 24, 25.6); if (rays > 0) for (let i = 0; i < 12; i++) { const a = i * tau / 12 + s * 0.16; g.fillStyle = R1(0.3 * rays); g.beginPath(); g.moveTo(50, 52); g.lineTo(50 + cos(a) * 120, 52 + sin(a) * 120); g.lineTo(50 + cos(a + 0.24) * 120, 52 + sin(a + 0.24) * 120); g.fill(); }
-      drift(g, s, 1 - rise(s, 25, 26.6));
-      const ground = rise(s, 4.2, 5) * (1 - rise(s, 25, 26.6)); if (ground > 0) { g.fillStyle = R1(0.3); g.beginPath(); g.ellipse(50, 160 - 8 * ground, 96, 46, 0, 0, tau); g.fill(); g.strokeStyle = R1(0.75); g.lineWidth = 1.3; g.stroke(); }
+      const rays = gate(s, 19.2, 20.4, 29, 30.6), w1 = rise(s, 19.3, 20.4) * (1 - rise(s, 29.2, 30.8)); if (rays > 0) for (let i = 0; i < 12; i++) { const a = i * tau / 12 + s * 0.16; g.fillStyle = R1(0.21 * rays); g.beginPath(); g.moveTo(50 + cos(a + 0.12) * 30, 50 + sin(a + 0.12) * 34); g.lineTo(50 + cos(a) * 120, 52 + sin(a) * 120); g.lineTo(50 + cos(a + 0.24) * 120, 52 + sin(a + 0.24) * 120); g.fill(); }
+      drift(g, s, 1 - rise(s, 30, 31.6));
+      if (s > 19) coins(g, s); g.save(); g.translate(50, lerp(12, 5, w1)); g.scale(1 - 0.29 * w1, 1 - 0.29 * w1); g.translate(-50, -12);
+      const ground = rise(s, 4.2, 5) * (1 - rise(s, 30, 31.6)); if (ground > 0) { g.fillStyle = R1(0.3); g.beginPath(); g.ellipse(50, 160 - 8 * ground, 96, 46, 0, 0, tau); g.fill(); g.strokeStyle = R1(0.75); g.lineWidth = 1.3; g.stroke(); }
       if (s < 4.8) { // the shot drops in and the word comes up to meet it
         const x = 50 + 9 * sin(s * 1.6), y = s < 0.8 ? lerp(-8, 104, (s / 0.8) ** 2) : 104 - 62 * abs(sin((s - 0.8) * 2.7)) * exp(-(s - 0.8) * 0.75), away = phase(s, 3.9, 4.6); g.fillStyle = R1(1); g.beginPath(); g.arc(x, y - 130 * away * away, 6.5, 0, tau); g.fill(); g.fillStyle = B1(1); g.fillRect(x - 4, y - 1.5 - 130 * away * away, 8, 3);
         'JACKPOT'.split('').forEach((q, i) => { const u = ease(phase(s, 0.9 + i * 0.13, 1.6 + i * 0.13)) - ease(phase(s, 3.7 + i * 0.05, 4.3 + i * 0.05)); say(g, q, 8.5 + i * 13.8, lerp(146, 58, u), 21, R1(1), 13); });
-        const pay = min(1, max(0, (s - 1.8) / 1.5)); if (pay > 0 && s < 3.9) say(g, String(floor(888888888 * pay)).replace(/\B(?=(\d{3})+$)/g, ','), 50, 80, 10, R1(0.85), 92); return;
+        const pay = min(1, max(0, (s - 1.8) / 1.5)); if (pay > 0 && s < 3.9) say(g, commas(888888888 * pay), 50, 80, 10, R1(0.85), 92); g.restore(); return;
       }
       // the robot, drawn up from its feet by one bright line
       const up = lerp(118, 2, ease(phase(s, 4.9, 7.2))), P = aim([0, 280, -3000], [0, 280, 0], 0, { f: 3000 * RS * 10, near: 10 }), punch1 = s > CLAMP2 ? sin((s - CLAMP2) * 40) * exp(-(s - CLAMP2) * 9) * 2 : 0;
@@ -609,16 +676,16 @@
       if (s > 16.2 && s < CLAMP2) { const J = rg.solve({}, pose), at = rg.point(J, 'foreL', ARM), u = phase(s, 16.2, CLAMP2), a = -2.4 + 8.6 * ease(u), r = 190 * (1 - ease(phase(u, 0.55, 1))), p = [at[0] + r * cos(a), at[1] + r * 0.5 * sin(a) + 40 * (1 - u), at[2] - 60 * (1 - u)]; g.save(); g.translate(50, 12 + 255 * RS); g.scale(0.1, 0.1); paint(faces(g, P, stripes(), { at: p, R: mul(J.foreL.R, turn(0, (1 - ease(u)) * 6, 0)), scale: 1.3 }, L, { look, detail: false })); g.restore(); }
       const hit = phase(s, CLAMP2, CLAMP2 + 0.7); if (hit > 0 && hit < 1) { const J = rg.solve({}, pose), at = rg.point(J, 'foreL', ARM), x = 50 + at[0] * RS, y = 12 + (535 - at[1]) * RS; for (let i = 0; i < 14; i++) { const a = i * tau / 14; g.strokeStyle = R1(1 - hit); g.lineWidth = 1.6; g.beginPath(); g.moveTo(x + cos(a) * (12 + 22 * hit), y + sin(a) * (12 + 22 * hit)); g.lineTo(x + cos(a) * (17 + 34 * hit), y + sin(a) * (17 + 34 * hit)); g.stroke(); } }
       // nine stars take their places round it
-      const nine = rise(s, 21, 23) * (1 - rise(s, 24.6, 26)); if (nine > 0) for (let i = 0; i < 9; i++) { const a = -PI / 2 + i * tau / 9 + s * 0.12, r = lerp(110, 54, nine); dotStar(g, 50 + r * cos(a) * 0.84, 58 + r * sin(a), 5, R1(1), s * 0.4); }
-      return;
+      const nine = rise(s, 22.6, 24.4) * (1 - rise(s, 28.6, 30)); if (nine > 0) for (let i = 0; i < 9; i++) { const a = -PI / 2 + i * tau / 9 + s * 0.12, r = lerp(110, 54, nine); dotStar(g, 50 + r * cos(a) * 1.02, 60 + r * sin(a), 7, R1(1), s * 0.4); }
+      g.restore(); party(g, s); return;
     }
     // close: the near forearm fills the screen and the first pair clamps on
     const J = rg.solve({}, pose), at = rg.point(J, 'foreR', [-87, 262, 0]), P = aim(add(at, [lerp(-150, -60, rise(s, 12, 15.6)), 70, -520]), add(at, [6, 0, 0]), 0, { f: 3300, near: 10 }), iris = ease(phase(s, 12, 12.6)) - ease(phase(s, 15.4, 15.9)), clunk = s > CLAMP1 ? sin((s - CLAMP1) * 44) * exp(-(s - CLAMP1) * 8) * 2.4 : 0, hit = phase(s, CLAMP1, CLAMP1 + 0.9);
     g.save(); g.beginPath(); g.arc(50, 60, 82 * iris, 0, tau); g.clip(); g.fillStyle = R1(0.16); g.fillRect(0, 0, 100, 120); for (let i = 0; i < 26; i++) { const y = noise(i + 2) * 120, x = 150 - ((s * (70 + 60 * noise(i)) + noise(i + 5) * 200) % 200); g.fillStyle = R1(0.36); g.fillRect(x, y, 12 + 18 * noise(i + 9), 1.2); }
     if (hit > 0 && hit < 1) for (let i = 0; i < 18; i++) { const a = i * tau / 18; g.strokeStyle = R1(1 - hit); g.lineWidth = 2.4; g.beginPath(); g.moveTo(50 + cos(a) * (26 + 26 * hit), 60 + sin(a) * (26 + 26 * hit)); g.lineTo(50 + cos(a) * (34 + 50 * hit), 60 + sin(a) * (34 + 50 * hit)); g.stroke(); }
-    g.translate(50 + clunk, 60); robotIn(P, 0.1);
+    g.save(); g.translate(50 + clunk, 60); robotIn(P, 0.1);
     if (s < CLAMP1) { const Rf = J.foreR.R, home = rg.point(J, 'foreR', [-ARM[0], ARM[1], ARM[2]]), near1 = ease(phase(s, 12.5, 13.5)), snap = phase(s, CLAMP1 - 0.22, CLAMP1) ** 2; g.save(); g.scale(0.1, 0.1); [-1, 1].forEach((f, i) => { const gap = 46 * (1 - snap), d = app(Rf, [0, 0, f]); paint(faces(g, P, halves()[i], { at: add(add(home, d, gap), [-190 * (1 - near1), 120 * (1 - near1), -60 * (1 - near1)]), R: mul(Rf, turn(0, (1 - near1) * 4, (1 - near1) * 1.2)) }, L, { look, detail: false })); }); g.restore(); }
-    g.restore();
+    g.restore(); times(g, s, CLAMP1 + 0.25, 15.7, 10, 72, 96, 34); g.restore();
   }
   function drawScreen(b, c, P, X, Y, T) {
     const y0 = SCR.y0, y1 = y0 + SH, q = [[SCR.x0, y0], [-SCR.x0, y0], [-SCR.x0, y1], [SCR.x0, y1]].map(([x, y]) => [x, y, SCR.z]); if (!seen(P, [0, (y0 + y1) / 2, SCR.z], 480, X, Y)) return;
@@ -644,8 +711,8 @@
     const capt = v([CX + 130, 96, 330], [CX, 56, 620], w(330, 230), w(240, 300)), capt2 = v([CX - 150, 60, 420], [CX, 58, 610], w(330, 220), w(230, 290)), nine = v([CX, 820, 90], [CX, 0, w(440, 455)], w(840, 520), w(520, 660));
     const hero = T => { const a = -1.2 - (T - 94 - Z) * 0.03; return v([HOLE[0] + 400 * cos(a), 172, HOLE[1] + 400 * sin(a)], [HOLE[0] - w(0, 12), w(58, 112), HOLE[1]], w(520, 330), w(300, 420)); }, last = T => v([HOLE[0] - 90, 360 - 90 * rise(T, 105 + Z, 108 + Z), HOLE[1] - 470], [HOLE[0], 34, HOLE[1]], w(600, 420), w(400, 500));
     const quiet = v([HOLE[0] - 40, 250, HOLE[1] - 420], [HOLE[0], 30, HOLE[1]], w(560, 380), w(380, 460)), midY = SCR.y0 + SH / 2, screen = v([0, midY - 190, 250], [0, midY + 4, SCR.z], w(700, 640), w(760, 800)), screen2 = v([0, midY - 60, 160], [0, midY, SCR.z], w(620, 600), w(700, 730));
-    const scoop = v([CX - 40, 150, 380], [130, 8, 700], w(420, 270), w(300, 380)), scoopHi = v([CX + 20, 620, 90], [CX + 60, 0, w(500, 520)], w(780, 480), w(500, 640)), locks = v([CX + 60, 470, 430], [-60, 30, w(880, 900)], w(720, 430), w(460, 560)), fort = v([CX + 30, 230, 190], [CX, 40, 600], w(420, 300), w(300, 400)), all = v([CX, 880, 10], [CX - 4, 0, w(520, 545)], w(1000, 760), w(620, 1010));
-    const miniC = T => v([-440 + 14 * sin(T * 0.3), 430, 470], [-474, MY, w(792, 800)], w(520, 370), w(330, 440)), homeC = v([-200, 420, -60], [-240, 40, 420], w(620, 420), w(420, 560)), party = v([0, w(520, 480), -520], [0, w(470, 430), 1000], w(1700, 1060), w(1040, 1560));
+    const scoop = v([CX - 40, 150, 380], [130, 8, 700], w(420, 270), w(300, 380)), scoopHi = v([CX + 20, 620, 90], [CX + 60, 0, w(500, 520)], w(780, 480), w(500, 640)), locks = v([CX + 60, 470, 430], [-60, 30, w(880, 900)], w(720, 430), w(460, 560)), fort = v([CX + 30, 230, 190], [CX, 40, 600], w(420, 300), w(300, 400)), all = v([CX, 960, -190], [CX - 4, 0, w(455, 500)], w(1000, 860), w(640, 1110));
+    const miniC = T => v([-440 + 14 * sin(T * 0.3), 430, 470], [-474, MY, w(792, 800)], w(520, 370), w(330, 440)), homeC = v([-200, 420, -60], [-240, 40, 420], w(620, 420), w(420, 560)), party = v([0, w(560, 500), -420], [0, w(500, 470), 1080], w(1500, 900), w(880, 1380));
     const LIST = [[0, keyC], [2.8, keyD, 3.2], [7.0, keyE, 1.8], [8.8, over1, 5.6],
       [17, v([90, 150, 40], [-40, 6, 420], w(620, 380), w(400, 500)), 3], [19.4, v([-70, 210, 350], [40, 26, 800], w(640, 400), w(420, 520)), 3.4],
       [23, v([70, 330, -400], [112, 92, -20], w(520, 372), w(330, 420)), 0], [24.6, v([PERCH[0] + 150, 268, -190], add(PERCH, [-4, 12, 0]), w(230, 118), w(128, 160)), 2.6], [29.7, v([PERCH[0] + 60, 270, -240], [LANE - 14, 60, 20], w(280, 180), w(190, 240)), 1.3],
@@ -677,7 +744,7 @@
     keyStand(b, c, P, t, start);
   }
 
-  // ================================= Act 2, "Nine to light" (45.8 s) =================================
+  // ================================= Act 2, "Nine to light" (84.4 s) =================================
   function trail({ pieces, duration }) {
     const sc = theatre(), { X, Y } = sc, len = ACT3 - ACT2; let first = true, last;
     for (const p of pieces) p.style.visibility = 'hidden';
@@ -685,7 +752,7 @@
     let ended = false; return () => { if (ended) return; ended = true; if (last) keep(...last); job.stop(); };
   }
 
-  // ================================= Act 3, "Jackpot" (67.6 s) =================================
+  // ================================= Act 3, "Jackpot" (74.6 s) =================================
   async function land({ robot: bayRobot }) {
     const sc = theatre(), { X, Y, k, place, vector } = sc, drawn = vector(root.SentaiRobot.render(38), -200, -223, 400, 560), done = model.drawing(root.SentaiRobot.render(38, { cradle: false }), 800, 1120), view = viewer(X, Y);
     const bay = () => { const m = bayRobot?.getScreenCTM?.(); return m ? [(m.e + 200 * m.a) / k - X, (m.f + 223 * m.d) / k - Y, m.a / k] : [0, 0, 1]; };
