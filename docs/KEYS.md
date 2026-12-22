@@ -16,7 +16,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
 | 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
-| 9 | Liveman | ChatGPT | A homemade camera remembers what three classmates chose to forget | Two photographs, two empty spaces, the drone over the ocean |
+| 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
@@ -134,13 +134,15 @@ The existing SVG key, hands and robot sit between two Canvas layers. Reduced mot
 
 ### 9. Liveman
 
-**Liveman — What Is a Life Worth?** Eight academy friends build a camera drone. Three surrender their shared memories for intellect. Two give their lives for their friends. The drone becomes the keeper of what the three discarded. Keep the academy badge, all three animal machines and part 09, the head frame.
+**Liveman — What Is a Life Worth? (ChatGPT’s story, rebuilt by Claude 2026-12-22, `keys/seasons/liveman.js`).** Eight friends build a camera drone and it keeps what three of them throw away. The enemy is a machine that works out what everybody will do; its answers hang in the air as glass copies a second ahead, and it never misses until somebody does the one thing it has no number for. Season 9, part 9 the head frame. Keep the academy key in the drone’s back, the three animal machines and the two empty places.
 
-- **Eight (82 s).** Record the experiment, the borrowed jacket, the dolphin in the fountain, lunch and the timed group portrait. In three chambers those same moments leave the students as their IQ rises. One reaches for the photograph and deliberately closes their hand. The key turns when the transformation is complete.
-- **Three and two (84 s).** The eight line up again at the launch pad. The drone recognises a builder who shoots through its lens. Two classmates intercept the shot. The feed rolls upside down, drains of colour and dies. Two years later, the repaired camera sees three busy workstations and two preserved ones. The invasion reaches air, land and sea.
-- **The human variable (101 s).** The artificial brain predicts the falcon, lion and dolphin. The unfinished robot abandons its attack to shield the shelter in the same composition as the students. The prediction fails. The drone uploads the memories into the bare neck, the frame seats and the robot and three machines break the brain’s shell. The survivors repeat the timed photo with two spaces left empty. Both prints lie together before the drone flies over the sea.
+Axel picked all eight changes ("i say all 8") and the ending: "oh yea just the feet is funnier".
 
-Canvas and modelled scenery with the SVG academy key and head frame. Reduced motion skips the film.
+- **Eight (76 s).** The key leaves the page, goes into the drone’s back and wakes it. Eight faces look down into the lens. Then what it films, dated like a camcorder: an experiment that goes off, a jacket laid over a friend asleep at the bench, a dolphin in the fountain, a portrait with a timer of eight lamps. One night the machine stops over the island and shows three of them what they could be, in glass. They walk into it, and one lets the photograph fall.
+- **Three and two (82 s).** The launch pad at dusk, from low behind three friends as two others step in front of the shot, one of them wearing the shooter’s own jacket. The drone falls on its side and keeps recording until its shutter closes. The date runs on two years, the key turns again and three faces look down, with the other places empty. The invasion: falcon, lion and dolphin hand the head frame from claw to jaw to beak across the island, each chasing its own glass copy into the beam.
+- **What it can’t count (92 s).** The headless robot is beaten to every punch. The machine aims at the shelter and leaves its flank open; the glass robot takes the opening and the real one doesn’t. It stands in front of the people instead, in the same frame as the two friends. All the glass cracks and comes down like snow. The falcon brings the head, the machine comes apart ring by ring, and at dawn the portrait is taken again, with the jacket and the toy dolphin in the two gaps.
+
+Built from the kit’s shapes with `space` and `model`: `island()` draws the academy at any of `HOURS`, `inGlass(mesh)` turns any model into one of the machine’s copies, `falconAt()`, `lionAt()` and `dolphinAt()` answer with jointed parts, and the toys on the bench are the same three at a tenth of the size. No labels but the camcorder’s date. The friends are in it as themselves, never in suits, because the season is about classmates who chose differently. Reduced motion skips the film.
 
 ### 10. Turboranger
 

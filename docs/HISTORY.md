@@ -324,6 +324,8 @@ The SVG key and separate shoulder hubs sit between Canvas layers. Reduced motion
 
 ### Liveman
 
+**Liveman — What Is a Life Worth?, first version (ChatGPT, PR 208, never merged).** The same story as the version that replaced it (three acts, 82, 84 and 101 s) drawn with flat figures in front of one sea backdrop. The robot took its head after the drone sent the photographs into its bare neck, and the last shot was the drone flying off over the ocean.
+
 **Liveman — The Value of Life.** Keep the academy badge, three medallions and head frame (09). The opening premise pits Volt’s pursuit of intellect against the students’ belief in the value of life. Two flowers on empty desks tie the story together.
 
 - **The Empty Classroom (50s)** — three classmates disappear from a photograph of eight. Two white flowers survive the conversion of the island classroom into a grid. A heartbeat, roots and water break through as the three animal spirits wake.
