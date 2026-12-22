@@ -16,7 +16,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
 | 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
-| 9 | Liveman | ChatGPT | An empty classroom, two white flowers, a living sea | A butterfly settles on one of the flowers |
+| 9 | Liveman | ChatGPT | Three friends trade their fingerprints for intellect. Two hold the floodgates open | A dolphin answers two handprints on the glass |
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
@@ -134,13 +134,13 @@ The existing SVG key, hands and robot sit between two Canvas layers. Reduced mot
 
 ### 9. Liveman
 
-**Liveman — The Value of Life.** Keep the academy badge, three medallions and head frame (09). The opening premise pits Volt’s pursuit of intellect against the students’ belief in the value of life. Two flowers on empty desks tie the story together.
+**Liveman — Two Taps.** The academy badge and the head frame (09). Eight friends once shared a classroom. Three give up their fingerprints for intellect. Two others put their hands to a different use.
 
-- **The Empty Classroom (50s)** — three classmates disappear from a photograph of eight. Two white flowers survive the conversion of the island classroom into a grid. A heartbeat, roots and water break through as the three animal spirits wake.
-- **The Living World (52s)** — the falcon and lion draw a mechanical predator's targeting system away from the head frame. The dolphin leads the pursuit underwater. A school of fish turns in waves, surrounding the hunter and sending its predictions into empty water.
-- **What Makes Us Human (54s)** — a synthetic brain tries to calculate the value of life. The two petals intercept the attack. The head seats, turns towards the ocean and two anonymous lights appear beyond the original three. Back in the classroom, a butterfly settles on one of the flowers.
+- **On the glass (50 s).** An orange cuff and a green watch distinguish two students who teach a dolphin to answer a double tap. Three classmates disappear from the photo. Their prints become circuitry in a mechanical brain above the island.
+- **Hold open (58 s).** The falcon brings the frame to the harbour. While the lion guards the lock, two students stay at the manual overrides to let the launches out. When one hand slips the doors start to close. The sea takes the controls. The dolphin carries the head frame down past a ribbon and a watch.
+- **The answer (62 s).** The frame seats on the eight-part robot underwater. The familiar taps crack the shell, a shoal spirals up through a breaking arch of water and the pod breaches. Back at the aquarium the dolphin taps twice at the two prints on the glass. The photograph still has all eight faces.
 
-Built with the shared Canvas theatre around the original SVG key, head and eight-part frame. Reduced motion skips the custom acts.
+Canvas and modelled scenery with the original SVG key and head frame. Reduced motion skips the film.
 
 ### 10. Turboranger
 
