@@ -364,8 +364,9 @@
   // Specks torn off the table and drawn round and in.
   function dustIn(items, b, P, T) {
     const a = gate(T, OPEN + 1.4, OPEN + 4, SPIN0 + 2, GONE), back = [], fr = [], d0 = P.view([HOLE[0], 46, HOLE[1]])[2]; if (a <= 0) return;
-    for (let i = 0; i < 230; i++) { const n = noise(i + 700), per = 3.4 + 3 * noise(i + 701), u = (T / per + n) % 1, r = 320 * pow(1 - u, 0.8) + 40, an = noise(i + 702) * tau + 1.2 * u + 3.2 * u * u * u, at = q => { const rr = 320 * pow(1 - q, 0.8) + 40, aa = noise(i + 702) * tau + 1.2 * q + 3.2 * q * q * q; return P.proj([HOLE[0] + rr * cos(aa), lerp(6 + 60 * noise(i + 703), 46, q), HOLE[1] + rr * sin(aa)]); }, p = at(u), q = at(max(0, u - 0.03)); if (!p || !q) continue; (p[2] > d0 ? back : fr).push([p, q, min(1, u * 5) * (1 - phase(u, 0.9, 1)), i, r, an]); }
-    const go = list => () => { b.save(); b.globalCompositeOperation = 'lighter'; for (const [p, q, k, i] of list) line(b, [q.slice(0, 2), p.slice(0, 2)], rgba(['#ffd9a0', '#ffffff', '#ffab5c'][i % 3], 0.75 * k * a), max(0.8, 1.3 * P.f / p[2])); b.restore(); };
+    const spot = (i, q) => { const rr = 330 * pow(1 - q, 0.8) + 36, aa = noise(i + 702) * tau + 1.4 * q + 3.4 * q * q * q; return P.proj([HOLE[0] + rr * cos(aa), lerp(6 + 16 * noise(i + 703), 40, q * q), HOLE[1] + rr * sin(aa)]); };
+    for (let i = 0; i < 150; i++) { const per = 4 + 3.4 * noise(i + 701), u = (T / per + noise(i + 700)) % 1, len = 0.03 + 0.09 * u, L = [0, 1, 2, 3, 4, 5, 6].map(j => spot(i, max(0, u - len * (1 - j / 6)))); if (L.some(q => !q)) continue; (L[6][2] > d0 ? back : fr).push([L, min(1, u * 4) * (1 - phase(u, 0.88, 1)), i]); }
+    const go = list => () => { b.save(); b.globalCompositeOperation = 'lighter'; b.lineCap = 'round'; for (const [L, k, i] of list) for (let j = 1; j < 7; j++) line(b, [L[j - 1].slice(0, 2), L[j].slice(0, 2)], rgba(['#ffcf90', '#cfd8ff', '#ff9a4c'][i % 3], 0.6 * k * a * (j / 6) ** 2), max(0.7, 1.5 * j / 6 * P.f / L[j][2])); b.restore(); };
     items.push({ d: 1e4, draw: go(back) }, { d: depthKey(P, [HOLE[0], 46, HOLE[1]]) - 30, draw: go(fr) });
   }
   // The capsule rolling: a marble when it is small, the real thing when we are close.
@@ -429,7 +430,7 @@
   }
 
   // ---- The show after the jackpot: the robot, the capsule bouncing round it, and the part going on. s runs from 0 to 27. ----
-  const rig37 = lazy(() => { const on = (sg, m) => over(move(join(bandHalf(-1, m), bandHalf(1, m)), { at: [sg * ARM[0], ARM[1], ARM[2]] }), 16); return robotRig(37, { add: { foreL: on(1, 'sL'), foreR: on(-1, 'sR') } }); });
+  const rig37 = lazy(() => { const on = (sg, m) => over(move(join(bandHalf(-1, m, 6, 57, 46, 10), bandHalf(1, m, 6, 57, 46, 10)), { at: [sg * ARM[0], ARM[1], ARM[2]] }), 40); return robotRig(37, { add: { foreL: on(1, 'sL'), foreR: on(-1, 'sR') } }); });
   const redM = (v, o) => mat('#' + (v * 255 | 0).toString(16).padStart(2, '0') + '0000', { spec: 0.5, gloss: 24, rim: 0.1, wrap: 0.25, ...o }), blueM = (e = 0.42) => mat('#ff00ff', { emit: e, spec: 0, rim: 0, wrap: 1 });
   const dotLook = lazy(() => ({ frame: redM(0.92), steel: redM(0.6), dark: redM(0.26), red: redM(0.66), cobalt: redM(0.44), ivory: redM(0.98), gold: redM(0.86), white: redM(1), green: mats.glow('#ff0000'), lens: mats.glow('#ff0000'), seam: redM(0.08), stripe: blueM() }));
   const dotLamps = lazy(() => lamps({ sky: '#ff0000', ground: '#500000', amb: 0.34, rim: '#ff0000', sun: { dir: [-0.5, 0.62, -0.75], col: '#ff0000', power: 0.92 }, points: [{ at: [-500, 700, -1200], col: '#0000ff', power: 0.5, reach: 4000 }] }));
@@ -499,7 +500,7 @@
     const ringC = T => { const a = -1.15 - (T - 61) * 0.2; return v([-130 + 330 * cos(a), 235, 860 + 330 * sin(a)], [-130, 78, 860], w(420, 280), w(300, 340)); };
     const drain = T => v([CX + 40, 128, -210], [CX, w(36, 60), 190], w(430, 270), w(300, 400)), drain2 = v([CX - 96, 84, -150], [CX + 4, 24, 58], w(270, 175), w(190, 240));
     const capt = v([CX + 130, 96, 330], [CX, 56, 620], w(330, 230), w(240, 300)), capt2 = v([CX - 150, 60, 420], [CX, 58, 610], w(330, 220), w(230, 290)), nine = v([CX, 820, 90], [CX, 0, w(440, 455)], w(840, 520), w(520, 660));
-    const hero = T => { const a = -1.2 - (T - 94) * 0.03; return v([HOLE[0] + 400 * cos(a), 112, HOLE[1] + 400 * sin(a)], [HOLE[0] - w(0, 12), w(58, 112), HOLE[1]], w(520, 330), w(300, 420)); }, last = T => v([HOLE[0] - 90, 360 - 90 * rise(T, 105, 108), HOLE[1] - 470], [HOLE[0], 34, HOLE[1]], w(600, 420), w(400, 500));
+    const hero = T => { const a = -1.2 - (T - 94) * 0.03; return v([HOLE[0] + 400 * cos(a), 172, HOLE[1] + 400 * sin(a)], [HOLE[0] - w(0, 12), w(58, 112), HOLE[1]], w(520, 330), w(300, 420)); }, last = T => v([HOLE[0] - 90, 360 - 90 * rise(T, 105, 108), HOLE[1] - 470], [HOLE[0], 34, HOLE[1]], w(600, 420), w(400, 500));
     const quiet = v([HOLE[0] - 40, 250, HOLE[1] - 420], [HOLE[0], 30, HOLE[1]], w(560, 380), w(380, 460)), midY = SCR.y0 + SH / 2, screen = v([0, midY - 190, 250], [0, midY + 4, SCR.z], w(700, 640), w(760, 800)), screen2 = v([0, midY - 60, 160], [0, midY, SCR.z], w(620, 600), w(700, 730));
     const LIST = [[0, keyC], [2.8, keyD, 3.2], [7.0, keyE, 1.8], [8.8, over1, 5.6],
       [17, v([90, 150, 40], [-40, 6, 420], w(620, 380), w(400, 500)), 3], [19.4, v([-70, 210, 350], [40, 26, 800], w(640, 400), w(420, 520)), 3.4],
@@ -553,7 +554,7 @@
       const go = rise(T, F, F + 5), sharp = ease(phase(T, F + 4.4, F + 8.6)), out = rise(T, F + 10.6, F + 14.2), swap = rise(T, F + 8.8, F + 9.8);
       for (const q of [b, c]) q.translate(to.mx * go, to.my * go);
       const P = eyeOf(between(camera(X, Y)(T), { at: [spot[0], spot[1], SCR.z - D9], to: spot, f: to.f }, go)); scene(b, c, P, X * 1.2, Y * 1.2, T);
-      const at = (x, y) => P.proj([(x - 200) * UNIT, SCR.y0 + SH - (12 + y * RS) * DOT, SCR.z]), A = at(0, 0), B2 = at(400, 560), h = B2[1] - A[1], yl = B2[1] - h * lerp(0.04, 1.02, sharp);
+      const at = (x, y) => P.proj([(x - 200) * UNIT, SCR.y0 + SH - (12 + y * RS) * DOT, SCR.z]), A = at(0, 0), B2 = at(400, 560), h = B2[1] - A[1], yl = B2[1] - h * lerp(0.04, 1.14, sharp);
       if (sharp > 0) {
         const m = [(A[0] + B2[0]) / 2, (A[1] + B2[1]) / 2], w = B2[0] - A[0], s2 = P.f / A[2]; b.save(); b.beginPath(); b.rect(-X * 3, yl, X * 6, Y * 6); b.clip();
         poly(b, [at(-68.6, -64.6), at(468.6, -64.6), at(468.6, 581.5), at(-68.6, 581.5)].map(p => p.slice(0, 2)), fade(b, 0, A[1], 0, B2[1], '#0b0d2e', '#12143c', '#080922')); glow(b, m[0], m[1], w * 0.8, '#4050c0', 0.35); b.drawImage(done, A[0], A[1], w, h); b.restore();
@@ -569,5 +570,4 @@
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
-  if (root.__kyuTest) root.__kyuTest({ shot, ballAt, PATH, show, board, prep, PREP, END, ACT2, ACT3 });
 })(typeof window !== 'undefined' ? window : globalThis);
