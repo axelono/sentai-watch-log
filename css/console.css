@@ -1,16 +1,5 @@
-/* Console shell: the riveted frames, enamel title plates, green screens, progress bars and buttons
-   shared by every part of the HQ, and the layout that joins them. */
-/* Enamel title plate: slanted like a Sentai logo plate, with the yellow "//" stripes after the text. */
-.nameplate {
-  display:inline-flex; align-items:center; gap:.45em; margin:0; padding:4px 16px 4px 14px; width:fit-content;
-  border-radius:3px 9px 3px 9px; transform:skewX(-8deg);
-  border:2px solid #eed6ab; outline:1px solid #625246;
-  box-shadow:0 3px 0 #5b1a1c,0 4px 6px #2a1d1466,inset 0 1px #ed8474,inset 0 -2px #6c1a1f;
-  background:linear-gradient(#c43a35,var(--enamel) 45%,var(--enamel-dark)); color:#fff6dc;
-  font:800 20px/1.05 var(--font-plate); letter-spacing:.05em; text-transform:uppercase; text-shadow:0 1px #5b1a1c;
-}
-.nameplate::after { content:""; flex:none; width:.95em; height:.72em;
-  background:repeating-linear-gradient(90deg,var(--stripe) 0 .2em,transparent .2em .36em); transform:skewX(-24deg) }
+/* Console shell: the riveted frames, green screens and progress bars shared by every part of the HQ, and the layout that
+   joins them. Signs and buttons are in controls.css. */
 .frame {
   min-width:0; margin:0; padding:14px;
   border:1px solid #938974; border-radius:9px;
@@ -34,14 +23,7 @@ progress { display:block; appearance:none; width:100%; height:10px; margin:8px 0
 progress::-webkit-progress-bar { background:#20322d }
 progress::-webkit-progress-value { background:var(--accent) }
 progress::-moz-progress-bar { background:var(--accent) }
-.console-btn { min-height:40px; padding:0 16px; display:inline-flex; align-items:center; gap:.5em; cursor:pointer;
-  border:2px solid #6b6d62; border-radius:6px; background:linear-gradient(#3d423c,#262b27); color:#f4efdc;
-  font:700 15px/1 var(--font-plate); letter-spacing:.06em; text-transform:uppercase; box-shadow:0 2px #000a,inset 0 1px #ffffff1f }
-.console-btn:hover { border-color:var(--accent) }
-.console-btn:focus-visible { outline:2px solid #fff6ce; outline-offset:2px }
-.console-btn:active { translate:0 1px; box-shadow:0 1px #000a,inset 0 1px #ffffff1f }
 @media(max-width:740px){
-  .nameplate { padding-inline:12px }
   .screen { padding:20px }
 }
 
@@ -61,10 +43,6 @@ main { padding:0 }
     linear-gradient(115deg,#a5a6b4,var(--housing-light) 18%,#aeabb7 46%,var(--housing) 72%,#8b8b9b);
 }
 .console,figure { gap:8px }
-.nameplate { font-style:italic; letter-spacing:.045em; border:1px solid #702334; border-top-color:#ffe3cc;
-  background:linear-gradient(175deg,#e33c46,#a01a2e 58%,#771a2a); border-radius:3px;
-  box-shadow:0 2px 0 #4e3945,1px 3px 0 #eee9e0; padding:3px 16px }
-.nameplate::after { width:1.28em; transform:skewX(-22deg) }
 /* The roll-call's tube is tuned to the season on it: js/view.js, tuneScreen(). These are the untuned greens. */
 .screen { --glass-1:#124739; --glass-2:#092e29; --glass-3:#071c1e; --notch:#30563c; color:var(--phosphor-bright);
   text-shadow:0 0 6px color-mix(in srgb,var(--phosphor) 25%,transparent); background:repeating-linear-gradient(0deg,#00000030 0 1px,transparent 1px 3px),
