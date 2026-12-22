@@ -57,7 +57,7 @@ export function addFloor(name, section, room, state) {
   return f;
 }
 
-function makeEnv(f) {
+export function makeEnv(f) {
   const e = {
     f, state: f.state, W: 0, H: 0, cx: 0, open: 0, fy: 0, top: 0, D: 900, dpr: 1, full: true, t: 0, dt: 0, still: false, cam: { x: 0, y: 0 }, view: [0, 0],
     // size of a pixel at depth z, and where a world point (x from the middle, y up from the floor) lands on the stage

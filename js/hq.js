@@ -1,7 +1,7 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { dataFile, installationsSinceLastVisit, previewId } from './storage.js';
+import { dataFile, installationsSinceLastVisit, previewId, remodelPreview } from './storage.js';
 import { labels, keyLabel, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
@@ -67,7 +67,10 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
 
   // The rooms behind the page (js/base/), told about everything they show.
   let base = null, quiet = false;
-  const baseState = () => ({era, done: installed.size, parts: parts.length, next: parts.findIndex(s => !installed.has(number(s))) + 1 || parts.length + 1,
+  // Every tenth key adds a wing (js/base/wings.js). wings: how many have had their opening; a new one waits for it.
+  const wingsFor = n => Math.min(4, Math.floor(n / 10));
+  let wings = wingsFor(installed.size), pretend = 0;
+  const baseState = () => ({era, done: installed.size, grown: pretend || (wingsFor(installed.size) > wings ? wings * 10 + 9 : installed.size), parts: parts.length, next: parts.findIndex(s => !installed.has(number(s))) + 1 || parts.length + 1,
     launched: state.launched, active, seasons, specials, rankings, specialRankings: special_rankings, isDone});
   let lastScene = null;
   function scene(list, highlight) {
@@ -76,6 +79,15 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     byId('installed').textContent = installed.size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
     base?.update(baseState());
   }
+  // The openings owed since the last one (js/base/remodel.js). Without the base, or with reduced motion, wings just appear.
+  async function openWings(hold) {
+    const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    while (wings < wingsFor(installed.size)) {
+      const open = () => { wings++; base?.update(baseState()); }, before = wings;
+      if (base && motion) await base.remodel({wing: wings, hold, before: open}).catch(error => console.error(error));
+      if (wings === before) open();
+    }
+  }
   const showBench = () => renderBench(active, number, partName, installed.size > 0);
   function centerSlot(slot) {
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
@@ -83,7 +95,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const playInstallations = createInstaller({rack, pending, completed, installed, state, accent, doneLabel: labels.done,
     number, partName, keyLabel, slotOf, scene, showBench, centerSlot, selected: () => selected,
     // the rooms hold still behind a key's animation, and take the key down to the vault once it has ended
-    quiet: on => { quiet = on; base?.quiet(on); }, sendOff: () => base?.sendOff});
+    quiet: on => { quiet = on; base?.quiet(on); }, sendOff: () => base?.sendOff, openWings});
 
   function select(season) {
     for (const button of rack.children) button.setAttribute('aria-pressed', String(button.value === season.id));
@@ -127,10 +139,15 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   centerSlot(slotOf(selected));
   showBench();
   byId('lamp').classList.toggle('lit', installed.size > 0);
-  // ?preview=<season id> plays that season's install on the real HQ once, after any real ones.
-  import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error));
+  const opened = import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error));
+  // ?preview=<season id> plays that season's install on the real HQ once, after any real ones; ?remodel= opens a wing.
   const preview = seasons.find(s => s.id === previewId);
   // The keys likely to play on this visit: the ones installing now, a ?preview= one and the season being watched.
   SentaiKeyTurn.preload([...pending, preview, active].filter(Boolean).map(s => s.id));
-  return playInstallations().then(() => preview && playInstallations([preview], {preview: true}));
+  return playInstallations().then(() => preview && playInstallations([preview], {preview: true})).then(() => remodelPreview && opened.then(async () => {
+    pretend = remodelPreview - 1;
+    base?.update(baseState());
+    const show = () => { pretend = remodelPreview; base?.update(baseState()); };
+    if (base && !matchMedia('(prefers-reduced-motion: reduce)').matches) await base.remodel({wing: remodelPreview / 10 - 1, before: show}); else show();
+  }));
 }

@@ -3,6 +3,8 @@
 const params = new URLSearchParams(location.search);
 export const dataFile = params.has('sample') ? 'data/sample.json' : 'data/sentai.json';
 export const previewId = params.get('preview');
+// ?remodel=10, 20, 30 or 40 plays the opening of that milestone's wing once
+export const remodelPreview = [10, 20, 30, 40].includes(+params.get('remodel')) ? +params.get('remodel') : 0;
 
 // index.html starts the request before the modules load (window.sentaiLogRequest); fetch again if it failed
 // or came back with an error status (a 503 resolves, so the server may have recovered by now).

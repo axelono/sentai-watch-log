@@ -177,6 +177,7 @@ export function createInstaller(hq) {
         }
         hq.quiet?.(true);
       }
+      if (!preview) await hq.openWings?.(hold);
     } finally {
       if (preview) state.launched = wasLaunched;
       hold?.release();

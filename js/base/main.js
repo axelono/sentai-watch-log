@@ -10,6 +10,7 @@ import { deck } from './deck.js';
 import { vault, hangDoor } from './vault.js';
 import { hall } from './hall.js';
 import { play } from './sendoff.js';
+import { play as playRemodel } from './remodel.js';
 
 const rooms = { roof, deck, hangar, vault, hall };
 let state = null;
@@ -51,3 +52,5 @@ export function update(now) {
 let still = false;
 export function quiet(on) { if (on !== still) { still = on; if (on) hold(); else release(); } }
 export const sendOff = options => play({ ...options, state });
+// A new wing opens; before() puts it on the page while the shutters are closed.
+export const remodel = options => playRemodel({ ...options, state });
