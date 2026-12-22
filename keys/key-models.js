@@ -1420,7 +1420,27 @@
     return { cols, rows, pic, plain, small, show };
   }
 
+  // ---- A kaleidoscope (Flashman, 2026-12-22). ----
+  // kaleido(c, pic, R, o) lays one wedge of a picture round the middle in 2n mirrored copies, out to radius R. pic is a
+  // canvas holding the wedge from angle 0 to PI / n, its tip at the picture's own (o.margin, o.margin) and o.res of its
+  // pixels to a stage unit; paint a little past the edges, so that the joins don't show. o: { n (8 mirrors), margin, res,
+  // spin (the whole pattern), dim (0-1, how much darker each further reflection is, as in a real one), tint, slip(i) (how
+  // far wedge i has slid out of true: [x, y, angle]) }.
+  function kaleido(c, pic, R, { n = 8, margin = 8, res = 1, spin = 0, dim = 0.14, tint = '#04020c', slip } = {}) {
+    const W = PI / n, ex = R * cos(W), ey = R * sin(W), far = pic.width / res, tall = pic.height / res;
+    for (let i = 0; i < 2 * n; i++) {
+      const back = min(i, 2 * n - i) / n, s = slip?.(i);
+      c.save();
+      if (s) { c.translate(s[0], s[1]); c.rotate(s[2]); }
+      c.rotate(spin + ceil(i / 2) * 2 * W); if (i & 1) c.scale(1, -1);
+      c.beginPath(); c.moveTo(-1.2, -0.5); c.lineTo(R, -0.7); c.lineTo(R * 1.02, ey * 0.5); c.lineTo(ex - 0.3, ey + 0.7); c.lineTo(-0.7, 0.9); c.closePath(); c.clip();
+      c.drawImage(pic, -margin, -margin, far, tall);
+      if (dim > 0 && back > 0) { c.globalAlpha *= dim * back; c.fillStyle = tint; c.fillRect(-margin, -margin, far, tall); }
+      c.restore();
+    }
+  }
+
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
-    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, crown, figure, fillLit, css,
+    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, solidsOf, kaleido, crown, figure, fillLit, css,
     fbm, raster, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);
