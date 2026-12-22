@@ -1,33 +1,36 @@
-/* Rankings: two green screens below the rack, seasons and movies & specials, best first. */
-.rank-boards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px }
-.rank-board { justify-content:flex-start; padding:18px 20px }
-.rank-board h3 { display:flex; align-items:center; gap:.6em; margin:0 0 12px; padding-bottom:8px; border-bottom:1px dashed #507460;
-  font:15px var(--font-screen); letter-spacing:.12em; text-transform:uppercase; color:var(--phosphor-dim) }
-.rank-board h3::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--phosphor); box-shadow:0 0 6px var(--phosphor) }
-/* Each entry: a numbered counter tile, the name, and Axel's note under it. Number one is lit gold. */
-.rank-board ol { list-style:none; counter-reset:rank; margin:0; padding:0; display:grid; gap:6px }
-.rank-board li { counter-increment:rank; display:grid; grid-template-columns:2.8em minmax(0,1fr); column-gap:12px; align-items:baseline;
-  padding:6px 8px; border-radius:4px; background:#0a2a1d80 }
-.rank-board li::before { content:counter(rank,decimal-leading-zero); grid-row:span 2; align-self:center; padding:5px 0; text-align:center;
-  border:1px solid #4d7a5e; border-radius:3px; font:21px/1 var(--font-screen); color:var(--phosphor) }
-.rank-board li > span { font:700 19px/1.2 var(--font-plate); letter-spacing:.02em; color:var(--phosphor-bright) }
-.rank-board small { grid-column:2; display:block; font:14px/1.35 var(--font-screen); color:var(--phosphor-dim); overflow-wrap:anywhere }
-.rank-board ol:not(.empty) li:first-child { background:linear-gradient(90deg,#ffd66b26,#0a2a1d80 70%) }
-.rank-board ol:not(.empty) li:first-child::before { color:#ffd66b; border-color:#ffd66b; text-shadow:0 0 8px #ffd66b88; box-shadow:0 0 6px #ffd66b44 }
-.rank-board ol.empty li { display:block; padding:18px 10px; text-align:center; background:none; border:1px dashed #507460;
-  font:14px/1.4 var(--font-screen); color:var(--phosphor-dim) }
-.rank-board ol.empty li::before { content:"— no data —"; display:block; margin-bottom:6px; padding:0; border:0;
-  font-size:16px; letter-spacing:.2em; text-transform:uppercase; color:#5f9a74 }
-@media(max-width:740px){
-  .rank-boards { grid-template-columns:1fr }
-  .rank-board { padding:20px }
-}
-
-.rank-switch { display:flex; gap:3px; margin:9px 0 0; background:#202432; padding:4px; border-radius:5px }
-.rank-switch button { flex:1; padding:8px; border:1px solid #838594; border-radius:3px; background:#282e3a; color:#e1e6e8;
-  font:700 15px var(--font-plate); text-transform:uppercase; letter-spacing:.035em; cursor:pointer }
-.rank-switch button[aria-pressed="true"] { background:linear-gradient(#ffe28b,#e5ab31); color:#191c25 }
-.rank-switch button:focus-visible { outline:2px solid white; outline-offset:1px }
-.rank-boards { display:block; margin-top:4px }
-.rank-board[hidden] {display:none}
+/* Trophy hall: the first three on a podium, everyone else on brass plaques. js/base/hall.js draws the blocks where each
+   .podium-block sits and the hall around them. */
+[data-floor="hall"] { --head:128px; --foot:64px }
+.rank-board[hidden] { display:none }
 .rank-board h3 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.rank-board ol { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px clamp(8px,2.4vw,26px); align-items:end; max-width:860px; margin-inline:auto; padding-top:22px }
+.rank-board ol { counter-reset:place 3; row-gap:0 }
+.rank-board li:not([data-place]) { margin-top:9px }
+.rank-board li[data-place] { --h:138px; position:relative; display:grid; justify-items:center; text-align:center; min-width:0 }
+.rank-board li[data-place="1"] { --h:226px; order:2 } .rank-board li[data-place="2"] { --h:188px; order:1 } .rank-board li[data-place="3"] { --h:160px; order:3 }
+.trophy { height:150px; margin-bottom:-4px; position:relative; z-index:1 }
+.trophy svg { height:100%; width:auto; filter:drop-shadow(0 6px 4px #0009) drop-shadow(0 0 14px #ffe2a088) }
+li[data-place="1"] .trophy { height:178px }
+.podium-block { width:100%; height:var(--h); grid-column:1; grid-row:2 }
+li[data-place] > .trophy { grid-row:1 }
+/* names sit on a dark plate let into the front of the block */
+.podium-plate { grid-column:1; grid-row:2; align-self:start; z-index:1; max-width:calc(100% - 20px); margin-top:26px; padding:6px 13px 7px; border:1px solid #e3ae3c; border-radius:3px; background:#2a1a10; color:#ffe9b4; box-shadow:0 2px 0 #fff3d680,inset 0 0 10px #0009 }
+.podium-plate > span { display:block; font:italic 800 clamp(16px,2.3vw,25px)/1.05 var(--font-plate); overflow-wrap:anywhere }
+.podium-plate > small { display:block; margin-top:3px; color:#e9d3ae; font:13px/1.3 var(--font-screen); overflow-wrap:anywhere }
+.rank-board li:not([data-place]) { counter-increment:place; order:4; grid-column:1 / -1; display:grid; grid-template-columns:3em minmax(0,1fr); column-gap:12px; align-items:center; padding:7px 14px 7px 8px;
+  border:1px solid #7a5312; border-radius:3px; background:linear-gradient(100deg,#f7dc93,#d7a542 40%,#eecb78 62%,#b98325); color:#251703; box-shadow:0 4px 9px #0008,inset 0 1px #fff6d8 }
+.rank-board li:not([data-place])::before { content:counter(place); grid-row:span 2; justify-self:center; font:italic 800 24px/1 var(--font-plate) }
+.rank-board li:not([data-place]) > span { font:700 19px/1.2 var(--font-plate); letter-spacing:.02em }
+.rank-board li:not([data-place]) > small { font:13px/1.35 var(--font-screen); overflow-wrap:anywhere }
+/* nothing ranked yet: the blocks wait, and one plate says what for */
+.rank-board ol.empty li { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px clamp(8px,2.4vw,26px); align-items:end; padding:0; border:0; background:none; box-shadow:none }
+.rank-board ol.empty li::before { content:none }
+.rank-board ol.empty .podium-block { grid-row:1; grid-column:auto } .rank-board ol.empty .podium-block[data-place="1"] { --h:150px; order:2 } .rank-board ol.empty .podium-block[data-place="2"] { --h:112px; order:1 } .rank-board ol.empty .podium-block[data-place="3"] { --h:84px; order:3 }
+.rank-board ol.empty span { order:4; grid-column:1 / -1; justify-self:center; padding:9px 16px; border:1px solid #e3ae3c; border-radius:3px; background:#2a1a10; color:#ffe9b4; font:15px/1.4 var(--font-screen); text-align:center }
+.rank-board ol.empty { display:block }
+@media(max-width:740px){
+  [data-floor="hall"] { --head:84px; --foot:58px }
+  .rank-board li[data-place] { --h:112px } .rank-board li[data-place="1"] { --h:176px } .rank-board li[data-place="2"] { --h:148px } .rank-board li[data-place="3"] { --h:122px }
+  .trophy { height:104px } li[data-place="1"] .trophy { height:132px }
+  .podium-plate { margin-top:18px; padding:4px 6px 5px; max-width:calc(100% - 10px) } .podium-plate > small { font-size:11.5px; line-height:1.2 }
+}
