@@ -152,7 +152,7 @@
     const w = fbm(x * 3 + 9, y * 3 + 4, 4, 0, 5) - 0.5, n = fbm(x * 9 + 3 + w * 2, y * 9 + 7, 4, 0, 9), a = atan2(y, x) * 2 + 5.4 * Math.log(r + 0.07) + w * 2.6, arm = pow(0.5 + 0.5 * cos(a), 2.4), fil = fbm(a * 1.1 + 20, Math.log(r + 0.05) * 9 + w * 5, 4, 0, 61), lane = pow(max(0, cos(a + 0.8)), 6) * (0.5 + n), dot1 = pow(max(0, noise(floor(u * 720) * 3.1 + floor(v * 720) * 7.7) - 0.965) * 28, 2), core = exp(-r * r / 0.0045), halo = exp(-r * r / 0.05);
     const d = (exp(-r * 1.9) * (0.035 + 2.3 * arm * pow(0.2 + 1.2 * fil, 2.4)) * (0.3 + 1.4 * n) + halo * 0.16 + core * 1.3 + dot1 * (0.25 + arm) * exp(-r * 1.2)) * (1 - min(0.86, lane * 1.15 * (1 - core))), warm = clamp(core * 1.3 + halo * 0.75, 0, 1), pinkk = pow(max(0, n - 0.5) * 2, 2) * arm * exp(-r * 1.6) * 2.6, edge = 1 - clamp((r - 0.62) / 0.38, 0, 1) ** 1.3;
     const s = q => 1 - exp(-q * 2.3);
-    o[0] = s(d * lerp(0.42, 1, warm) + pinkk * 0.55); o[1] = s(d * lerp(0.56, 0.8, warm) + pinkk * 0.12); o[2] = s(d * lerp(1.12, 0.52, warm) + pinkk * 0.42); o[3] = edge * clamp(d * 3 + 0.25, 0, 1);
+    o[0] = s(d * lerp(0.42, 1, warm) + pinkk * 0.55); o[1] = s(d * lerp(0.56, 0.8, warm) + pinkk * 0.12); o[2] = s(d * lerp(1.12, 0.52, warm) + pinkk * 0.42); o[3] = edge;
   }));
   const skyBand = lazy(() => raster(480, 270, (u, v, o) => { // the galaxy seen from inside: a band with dust lanes
     const x = u * 6, y = (v - 0.5) * 2, w = fbm(x * 1.3, v * 4, 4, 0, 21) - 0.5, n = fbm(x * 3 + w, v * 11, 5, 0, 27), z = y + w * 0.5, band = exp(-z * z / 0.1), dust = clamp(1 - abs(fbm(x * 2, v * 7, 4, 0, 33) - 0.5) * 7, 0, 1) * exp(-((z + 0.05) ** 2) / 0.03), hot = exp(-((u - 0.5) ** 2) / 0.05);
@@ -260,7 +260,7 @@
     for (const [az, el, k, rot, al] of [[0.1, 0.24, 2.6, -0.16, 0.8], [-1.15, -0.35, 2.3, 0.5, 0.75], [1.05, -0.5, 2.4, -0.62, 0.85], [2.9, -0.4, 2.4, 0.2, 0.7]]) { const bandAt = space.farPoint(P, az, el); if (!bandAt || abs(bandAt[0]) > P.f * k * 0.6 + X || abs(bandAt[1]) > P.f * k * 0.5 + Y) continue; const w = P.f * k; b.save(); b.globalAlpha *= al; b.translate(bandAt[0], bandAt[1]); b.rotate(rot); b.drawImage(skyBand(), -w / 2, -w * 0.28, w, w * 0.56); b.restore(); }
     starsIn(b, X, Y, STARS, s => P.proj([eye[0] + s[0] * 1e5, eye[1] + s[1] * 1e5, eye[2] + s[2] * 1e5]), 1);
     const spinG = -0.024 * T, GR = 700, deepY = -120 - 40 * open; b.save(); b.globalAlpha *= (0.16 + 0.84 * on) * (1 - 0.35 * open);
-    model.sheet(b, P, (u, v) => { const x = (u - 0.5) * 2 * GR, z = (0.5 - v) * 2 * GR; return [HOLE[0] + x * cos(spinG) - z * sin(spinG), deepY, HOLE[1] + x * sin(spinG) + z * cos(spinG)]; }, galaxy(), { nu: 12, nv: 12, alpha: true }); b.restore();
+    model.sheet(b, P, (u, v) => { const x = (u - 0.5) * 2 * GR, z = (0.5 - v) * 2 * GR; return [HOLE[0] + x * cos(spinG) - z * sin(spinG), deepY, HOLE[1] + x * sin(spinG) + z * cos(spinG)]; }, galaxy(), { nu: 12, nv: 12 }); b.restore();
     starsIn(b, X, Y, DEEP, s => P.proj(s), 1, 0.4 + 0.6 * on);
     const field = floorOf(P, OUTLINE);
     if (field.length > 2) { b.save(); b.beginPath(); b.rect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); pathOf(b, field); b.closePath(); b.fillStyle = rgba('#03040f', 0.55); b.fill('evenodd'); b.restore(); }
