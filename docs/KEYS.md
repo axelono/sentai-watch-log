@@ -26,7 +26,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
 | 18 | Megaranger | ChatGPT | Inside a late-90s home computer, from desktop to motherboard | The game saves to floppy and the camera returns to the bedroom |
-| 19 | Gingaman | ChatGPT | One village above and below the water | The tree grows and a golden leaf lands in five ripples |
+| 19 | Gingaman | ChatGPT | The antlers pass from tree to key to collar | A firefly settles on the newest sword |
 | 20 | GoGoFive | Claude | A blueprint map that tilts up into a burning city at night | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
 | 21 | Timeranger | Claude | A giant hourglass with 3000 above and 2000 below | One last grain falls into the key's sixth socket |
 | 22 | Gaoranger | Claude | A sky island hanging over a smog-choked town | A far figure howls and the carved lion's eyes light |
@@ -230,13 +230,11 @@ The shared theatre layers Canvas scenery and the existing fighter sheet around t
 
 ### 19. Gingaman
 
-**Gingaman — The Drowned Forest.** Keep the antler key and part 19, the collar. The same village appears above and below the water.
+**Gingaman — The Forest Remembers.** Part 19 is the collar. The forked antlers and central leaf come from the key art. Follow them across all three acts in `keys/seasons/gingaman.js` (4m 52s).
 
-- **The five calls (54s)** begins at a moonlit lake. An anchor descends and the water rises over the houses. The key sprouts living branches. Five carved spirit masks answer with fire, wind, water, lightning and blossoms.
-- **The submerged road (56s)** follows the collar as the beasts pass it between them. The camera travels through the flooded village gates and spirals up the chained tree. The five converge on the anchor above the water.
-- **The voice of the forest (59s)** binds the robot with three chains. The collar seats at its neck and five waves of colour snap the chains in turn. The tree grows, the houses rise and one golden leaf touches down in five ripples.
-
-The shared theatre layers Canvas scenery and projected geometry around the SVG key, collar and robot. Reduced motion skips the custom sequence.
+- **The 133rd Generation (76s)** follows a firefly through the ancestral swords. Five bright blades reveal the Star Beasts in the water. The sacred tree gives its antlers and leaf to the turning key.
+- **The Last Sanctuary (102s)** opens with a pirate anchor punching through the forest. The falcon dives through the fleet, the gorilla pulls the chain taut, the wolf electrifies it, the wildcat snares the ships and the lion opens an escape route through the fire. The forest petrifies and sinks. The key breaks, leaving a golden leaf to follow down.
+- **The Crown of the Forest (114s)** begins with the robot sheltering a shoot. As the collar seats, its antlers gather 264 blades into a canopy above the lake. The blades regroup into five swords. The lion sword cleaves the flagship and parts the water. Four more strikes plant the new forest. The antlers return to the sanctuary, the collar stays on the robot and the firefly lands on the newest sword.
 
 ### 20. GoGoFive
 
