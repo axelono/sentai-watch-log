@@ -56,8 +56,8 @@
       const x = u * 2 - 1, y = v * 2 - 1, r = hypot(x, y), a = atan2(y, x), wx = fbm(x * 2.6 + 9, y * 2.6 + 9, 3, 0, seed), wy = fbm(x * 2.6 + 19, y * 2.6 + 3, 3, 0, seed);
       const n = fbm(x * 5 + 3 * wx + 20, y * 5 + 3 * wy + 20, 5, 0, seed + 7), thread = pow(1 - smooth(0, 0.11, abs(n - 0.5)), 2), rr = r + 0.3 * (wx - 0.5);
       const shell = smooth(0.42, 0.74, rr) * (1 - smooth(0.78, 0.98, rr)), body = (1 - smooth(0.1, 0.92, rr)) * 0.34, k = ((a / tau + 1 + 0.35 * wy + r * 0.3) % 1) * 5, i = floor(k), f = smooth(0.2, 0.8, k - i), p = hues[i % 5], q = hues[(i + 1) % 5];
-      const l = thread * (0.55 + shell) + shell * 0.42 * n * 2 + body * (0.6 + n);
-      for (let m = 0; m < 3; m++) o[m] = min(1, lerp(p[m], q[m], f) * (0.55 + 0.6 * l) + 0.42 * thread * shell + body * [0.9, 0.62, 0.4][m]);
+      const l = thread * (0.4 + 0.7 * shell) + shell * 0.5 * smooth(0.4, 0.75, n) + body * 0.8 * smooth(0.3, 0.8, n);
+      for (let m = 0; m < 3; m++) o[m] = min(1, lerp(p[m], q[m], f) * (0.5 + 0.6 * l) + 0.34 * thread * thread * shell + body * [0.5, 0.25, 0.12][m]);
       o[3] = clamp(l, 0, 1) * (1 - smooth(0.86, 1, r));
     };
   }
@@ -97,7 +97,7 @@
   // How a pane with normal n takes the light: [how lit it is, how much it glints].
   const taken = n => { const s = n[2] > 0 ? -1 : 1, q = [n[0] * s, n[1] * s, n[2] * s], d = max(0, dot(q, LAMP)), h = norm([LAMP[0], LAMP[1], LAMP[2] - 1]), g = norm([LAMP2[0], LAMP2[1], LAMP2[2] - 1]); return [0.22 + 0.78 * d + 0.2 * max(0, dot(q, LAMP2)), pow(max(0, dot(q, h)), 38) + 0.5 * pow(max(0, dot(q, g)), 26)]; };
   // Piece i. o: { at, R (its turn), s, wear 0-1, P (a camera; without one, stage units with y down and z away), a, hot }.
-  function gem(c, i, { at, R = [1, 0, 0, 0, 1, 0, 0, 0, 1], s = 1, wear = 1, P, a = 1, hot = 0, lamp = 0.4 }) {
+  function gem(c, i, { at, R = [1, 0, 0, 0, 1, 0, 0, 0, 1], s = 1, wear = 1, P, a = 1, hot = 0, lamp = 0.4, solid = 0 }) {
     if (a <= 0.01) return;
     const g = GEMS[i], h = (i === 4 ? lerp(9, 17, wear) : 9), n = g.pts.length, w = v => { const q = app(R, v); return [at[0] + q[0] * s, at[1] + q[1] * s, (at[2] || 0) + q[2] * s]; }, flat = v => { const q = w(v); return P ? P.proj([q[0], -q[1], q[2]]) : q; };
     const edge = g.pts.map(([p, q]) => [lerp(p[0], q[0], wear), lerp(p[1], q[1], wear)]), rim = edge.map(p => flat([p[0], p[1], 0])), mid = flat([0, 0, 0]);
@@ -113,7 +113,7 @@
         const k = (j + 1) % n, e = [edge[k][0] - edge[j][0], edge[k][1] - edge[j][1]], l = hypot(...e); if (l < 0.6) continue;
         const [q, z] = taken(app(R, norm([e[1] / l * h, -e[0] / l * h, side * l * 0.12 + side * 7]))), tone = q < 0.55 ? blend(deep(col, 0.62), col, q / 0.55) : blend(col, light(col, 0.75), (q - 0.55) / 0.6);
         poly(c, [rim[j], rim[k], inner[k], inner[j]], rgba(z > 0.25 ? blend(tone, white, min(1, z)) : tone, 0.9), rgba(tone, 0.5), 0.7);
-      } else poly(c, rim, rgba(deep(col, 0.55), 0.62));
+      } else poly(c, rim, rgba(deep(col, 0.55), solid ? 1 : 0.62));
       if (near) {
         const r = size * 0.62, f = c.createRadialGradient(cx - r * 0.25, cy + r * 0.35, r * 0.05, cx, cy, r); f.addColorStop(0, rgba(light(col, 0.5), 0.94)); f.addColorStop(0.5, rgba(col, 0.9)); f.addColorStop(1, rgba(deep(col, 0.3), 0.95));
         poly(c, inner, f, rgba(light(col, 0.6), 0.55), max(0.8, size * 0.008));
@@ -396,7 +396,7 @@
   // The tube itself goes round a little with each turn, and stays there.
   const spinOf = T => FACES.reduce((s, [t, , d]) => d && t > LOOK ? s + d * PI / 8 * ease(phase(T, t, t + TURN)) : s, 0);
   // Dark at the edge of the eyepiece, a little closer while the tube turns.
-  function shade(c, X, Y, a = 0.6) { const r = hypot(X, Y), g = c.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.05); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,' + a.toFixed(3) + ')'); c.fillStyle = g; c.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120); }
+  function shade(c, X, Y, a = 0.6, M = 60) { const r = hypot(X, Y), g = c.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.05); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,' + a.toFixed(3) + ')'); c.fillStyle = g; c.fillRect(-X - M, -Y - M, 2 * (X + M), 2 * (Y + M)); }
 
   // ---- The toy: brass and violet enamel, a glass drum at the far end with the key's own hole in it. It lies along +y here,
   // eyepiece at 0, and is turned to lie along x. ----
@@ -404,7 +404,7 @@
   const bead = (y, r = 45, h = 6) => lathe([[r - 3, y], [r, y + h * 0.25], [r, y + h * 0.75], [r - 3, y + h]], 40, brass);
   const tubeMesh = () => join(lathe([[41, 3], [44, 0], [49, 3], [50, 12], [47, 20], [43, 24]], 40, brass), lathe([[0, 6], [41, 6], [41, 3]], 40, pitch), lathe([[42, 22], [42, 214]], 40, enamel), bead(22), bead(66, 43.6, 3), bead(166, 43.6, 3), bead(208),
     ...Array.from({ length: 12 }, (_, i) => { const a = (i + (i % 2) * 0.5) * tau / 6, y = i % 2 ? 142 : 94, star8 = Array.from({ length: 16 }, (_, j) => { const q = -j * tau / 16, r = j % 2 ? 6 : 15; return [r * cos(q), r * sin(q)]; }); return model.over(move(model.plate(star8, 1.4, mats.metal('#ffe08a', { metal: 0.3, emit: 0.12 }), { fan: true }), { at: [sin(a) * 42.6, y, -cos(a) * 42.6], turn: [0, -a, 0] }), 8); }));
-  const drumMesh = () => { const glass = FIVE.map(col => mat(col, { spec: 1.2, gloss: 70, rim: 0.5, emit: 0.3, alpha: 0.92 })); return join(lathe([[43, 214], [50, 216], [51, 224], [51, 230], [47, 233]], 28, brass, { hard: true }),
+  const drumMesh = () => { const glass = FIVE.map(col => mat(col, { spec: 1.2, gloss: 70, rim: 0.5, emit: 0.34, alpha: 0.92, two: true })); return join(lathe([[43, 214], [50, 216], [51, 224], [51, 230], [47, 233]], 28, brass, { hard: true }),
     model.surface((u, v) => { const a = u * tau; return [47 * sin(a), 233 + 42 * v, 47 * cos(a)]; }, 40, 1, u => glass[floor(u * 10) % 5], { seam: true }), ...Array.from({ length: 10 }, (_, i) => { const a = i * tau / 10; return move(block(3, 42, 3, brass, { bevel: 0.6 }), { at: [47.6 * sin(a), 233, 47.6 * cos(a)] }); }),
     lathe([[47, 275], [51, 277], [51, 290], [46, 294], [17, 296], [17, 303], [9, 304], [7, 300], [0, 300]], 40, brass)); };
   const along = (turnBy = 0) => mul(spun(0, 0, -PI / 2), spun(0, turnBy, 0)); // lies along x, wound by turnBy
@@ -415,7 +415,7 @@
 
   // ---- Act 1, before the eyepiece: a sill at night, the toy on its two rests, and the key that fits its end. ----
   const lens = (() => { // where the camera stands and looks, up to the glass
-    const K = [[0, [230, 250, -640], [200, 70, 0]], [4.6, [250, 170, -520], [212, 76, 0]], [7.4, [150, 150, -470], [150, 74, 0]], [9.6, [-250, 150, -330], [60, 72, 0]], [11.2, [-330, 104, -90], [6, AXIS, 0]]];
+    const K = [[0, [250, 210, -560], [226, 86, 0]], [4.6, [262, 150, -430], [232, 82, 0]], [7.4, [170, 140, -390], [160, 76, 0]], [9.6, [-230, 140, -290], [60, 72, 0]], [11.2, [-330, 104, -90], [6, AXIS, 0]]];
     return (T, last) => { const all = [...K, [LOOK, [6 - last, AXIS, 0], [120, AXIS, 0]]]; let i = 1; while (i < all.length - 1 && T > all[i][0]) i++; const u = ease(phase(T, all[i - 1][0], all[i][0])); return { at: vec.mix(all[i - 1][1], all[i][1], i === all.length - 1 ? 1 - pow(1 - phase(T, all[i - 1][0], all[i][0]), 2.2) : u), to: vec.mix(all[i - 1][2], all[i][2], u) }; };
   })();
   const WIND = [5, 7.4], wound = T => PI * ease(phase(T, ...WIND));
@@ -428,7 +428,7 @@
     const far = P.proj([1050, 1130, 3200]); if (far) add2(b, () => { glow(b, far[0], far[1], 52, '#ffe08a', 0.75); for (let i = 0; i < 8; i++) { const a = i * PI / 4, l = i % 2 ? 13 : 30; line(b, [[far[0], far[1]], [far[0] + l * cos(a), far[1] + l * sin(a)]], rgba('#fff2cc', 0.75), 1.5); } });
     const wood = mats.paint('#4a2f22', { spec: 0.25, gloss: 20 }), bar = (x0, y0, x1, y1, z = 300) => slab(b, P, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], wood, B, { nu: 2, nv: 5 });
     for (const x of [-640, 186, 1010]) bar(x, 0, x + 30, 1500); for (const y of [420, 960]) bar(-1200, y, 1600, y + 22, 298); slab(b, P, [[-1500, 0, 300], [1700, 0, 300], [1700, 34, 296], [-1500, 34, 296]], wood, B, { nu: 8, nv: 1 });
-    slab(b, P, [[-1500, 0, -900], [1700, 0, -900], [1700, 0, 300], [-1500, 0, 300]], mats.paint('#6a432c', { spec: 0.4, gloss: 28 }), B, { nu: 18, nv: 9, tex: once('grain', () => texture(700, 280, (g, w, h) => { for (let i = 0; i < 150; i++) { const y = noise(i) * h, q = []; for (let x = 0; x <= w; x += 28) q.push([x, y + 4 * sin(x * 0.012 + i) + 3 * noise(i + x)]); line(g, q, i % 3 ? 'rgba(28,12,4,.28)' : 'rgba(255,206,150,.10)', 0.6 + 2 * noise(i + 2)); } for (const y of [92, 188]) line(g, [[0, y], [w, y]], 'rgba(10,4,2,.75)', 2.4); })), cut: [16, 8] });
+    slab(b, P, [[-1500, 0, -900], [1700, 0, -900], [1700, 0, 300], [-1500, 0, 300]], mats.paint('#6a432c', { spec: 0.4, gloss: 28 }), B, { nu: 18, nv: 9, tex: once('grain', () => texture(700, 280, (g, w, h) => { for (let i = 0; i < 150; i++) { const y = noise(i) * h, q = []; for (let x = 0; x <= w; x += 28) q.push([x, y + 4 * sin(x * 0.012 + i) + 3 * noise(i + x)]); line(g, q, i % 3 ? 'rgba(28,12,4,.17)' : 'rgba(255,206,150,.07)', 0.5 + 1.3 * noise(i + 2)); } for (const y of [92, 188]) line(g, [[0, y], [w, y]], 'rgba(10,4,2,.75)', 2.4); })), cut: [16, 8] });
     // moonlight through the panes, lying on the wood
     add2(b, () => { for (const x of [-560, 260]) space.face(b, P, [[x, 0.5, 250], [x + 660, 0.5, 250], [x + 420, 0.5, -300], [x - 240, 0.5, -300]], rgba('#7f9cff', 0.085)); });
     spill(b, P, [150, 0.8, 18], 250, '#050208', 0.62, 'source-over'); if (wake > 0) for (let i = 0; i < 5; i++) spill(b, P, [255 + 46 * cos(i * 1.26 + wound(T)), 1, -20 + 90 * sin(i * 1.26 + wound(T))], 80, FIVE[i], 0.34 * wake);
@@ -438,7 +438,7 @@
     toy(c, P, L, { at: [jolt, AXIS, 0] }, wound(T));
     // what shows in the eyepiece from outside, then all there is
     const eye = P.proj([6, AXIS, 0]), u = P.proj([6, AXIS, -10]), d = P.proj([6, AXIS - 10, 0]);
-    if (eye && u && d && P.pos[0] < 0 && wake > 0) { const k = EYE / R / 10; c.save(); c.transform((u[0] - eye[0]) * k, (u[1] - eye[1]) * k, (d[0] - eye[0]) * k, (d[1] - eye[1]) * k, eye[0], eye[1]); c.beginPath(); c.arc(0, 0, R, 0, tau); c.clip(); c.globalAlpha = wake; const near = clamp(EYE * P.f / eye[2] / R, 0.2, 1); rosette(c, T, res * near, X, Y); shade(c, X, Y, 0.6); c.restore(); add2(c, () => glow(c, eye[0], eye[1], EYE * P.f / eye[2] * 2, '#ffd890', 0.3 * wake * (1 - rise(T, LOOK - 1.6, LOOK - 0.3)))); }
+    if (eye && u && d && P.pos[0] < 0 && wake > 0) { const k = EYE / R / 10; c.save(); c.transform((u[0] - eye[0]) * k, (u[1] - eye[1]) * k, (d[0] - eye[0]) * k, (d[1] - eye[1]) * k, eye[0], eye[1]); c.beginPath(); c.arc(0, 0, R, 0, tau); c.clip(); c.globalAlpha = wake; const near = clamp(EYE * P.f / eye[2] / R, 0.2, 1); rosette(c, T, res * near, X, Y); shade(c, X, Y, 0.6, 900); c.restore(); add2(c, () => glow(c, eye[0], eye[1], EYE * P.f / eye[2] * 2, '#ffd890', 0.3 * wake * (1 - rise(T, LOOK - 1.6, LOOK - 0.3)))); }
     dust(c, T, X, Y, 1 - rise(T, 10.5, 12));
     return P;
   }
@@ -451,35 +451,35 @@
   }
 
   // ---- After the mirrors: one star, whole, in a sky with depth. ----
-  const NOVA = [0, 330, 2600], ROLL = { end: [196, 20, -236], yaw: 2.27, scale: 0.4, far: 900 }, AWAY = [-cos(ROLL.yaw + PI / 2 + PI), 0, sin(ROLL.yaw + PI / 2 + PI)];
+  const NOVA = [0, 330, 2600], ROLL = { end: [206, 22, -250], yaw: -2.27, scale: 0.44, far: 900 };
   const toyAt = T => { const u = phase(T, FLOOR + 1.6, REST), left = ROLL.far * pow(1 - u, 2), back2 = 7 * exp(-max(0, T - REST) * 1.6) * sin(max(0, T - REST) * 4.2) * (T > REST ? 1 : 0), d = left - back2; return { at: [ROLL.end[0] + ROLL.out[0] * d, ROLL.end[1], ROLL.end[2] + ROLL.out[2] * d], roll: d / (51 * ROLL.scale) }; };
   ROLL.out = [sin(ROLL.yaw), 0, cos(ROLL.yaw)].map(v => v * (sin(ROLL.yaw) > 0 ? 1 : -1)); // across its own axis, in from the right and the back
-  const reach = T => (60 + 2500 * (1 - exp(-max(0, T - OPEN - 0.6) / 10))) * (1 - rise(T, FLOOR - 1.4, FLOOR + 1.9)); // how far the blast has got
-  const novaAt = T => vec.mix(NOVA, add(toyAt(FLOOR + 1.6).at, [0, 12, 0]), rise(T, FLOOR - 1, FLOOR + 1.9));
+  const reach = T => (520 + 2150 * (1 - exp(-max(0, T - OPEN - 1.6) / 11))) * (1 - rise(T, FLOOR - 1.4, FLOOR + 1.9)); // how far the blast has got
+  const novaAt = T => vec.mix(add(NOVA, [0, aloft(T), 0]), add(toyAt(FLOOR + 1.6).at, [0, 12, 0]), rise(T, FLOOR - 1, FLOOR + 1.9)), aloft = T => 1050 * rise(T, BUILD - 0.5, BUILD + 6);
   const THREADS = Array.from({ length: 250 }, (_, i) => { // threads of gas on the shell, each a wandering line
     const z = 2 * noise(i * 3 + 1) - 1, a = noise(i * 3 + 2) * tau, q = sqrt(1 - z * z); let p = [q * cos(a), z, q * sin(a)], h = noise(i + 900) * tau; const e = norm(cross(p, [0.3, 1, 0.2])), f = cross(p, e), pts = [];
-    for (let j = 0; j < 11; j++) { pts.push(p.map(v => v * (0.9 + 0.16 * noise(i * 7 + j)))); h += (noise(i * 11 + j) - 0.5) * 1.5; p = norm(add(p, add(e.map(v => v * cos(h)), f.map(v => v * sin(h))), 0.075)); }
+    for (let j = 0; j < 14; j++) { pts.push(p.map(v => v * (0.98 + 0.06 * sin(j * 0.7 + i)))); h += (noise(i * 11 + j) - 0.5) * 0.7; p = norm(add(p, add(e.map(v => v * cos(h)), f.map(v => v * sin(h))), 0.06)); }
     return { pts, r: 0.68 + 0.36 * noise(i + 4), col: i % 3 === 2 ? cream : FIVE[floor(noise(i + 5) * 5)], w: 5 + 13 * noise(i + 6) };
   });
   const SPARKS = Array.from({ length: 1900 }, (_, i) => { const z = 2 * noise(i * 2.7 + 50) - 1, a = noise(i * 2.7 + 51) * tau, q = sqrt(1 - z * z), r = 0.25 + 0.95 * pow(noise(i + 52), 0.6); return [q * cos(a) * r, z * r, q * sin(a) * r, i % 6]; });
   function nova(b, c, P, T) {
     const at = novaAt(T), R = reach(T), o = P.proj(at), k = o ? P.f / o[2] : 0, on = rise(T, OPEN - 0.5, OPEN + 2.5), dimmed = 1 - 0.45 * rise(T, BUILD, BUILD + 5), shut = rise(T, FLOOR - 1.4, FLOOR + 1.9); if (!o || on <= 0) return;
     add2(b, () => {
-      const q = R * k * 1.32; b.globalAlpha = on * dimmed * (1 - shut); glow(b, o[0], o[1], q * 1.5, '#8a3aa8', 0.6); glow(b, o[0], o[1], q * 0.9, '#ff7a3a', 0.5);
-      for (const [name, s, sp, al] of [['remnant', 1, 0.012, 0.95], ['remnant2', 0.74, -0.02, 0.6], ['remnant', 0.42, 0.034, 0.5]]) { b.save(); b.translate(o[0], o[1]); b.rotate(T * sp + s * 5); b.globalAlpha = al * on * dimmed * (1 - shut); b.drawImage(pic(name), -q * s, -q * s, 2 * q * s, 2 * q * s); b.restore(); }
+      const q = R * k * 1.32; b.globalAlpha = on * dimmed * (1 - shut); glow(b, o[0], o[1], q * 1.5, '#6a2a98', 0.6); glow(b, o[0], o[1], q * 0.7, '#d8502a', 0.4);
+      for (const [name, s, sp, al] of [['remnant', 1, 0.012, 0.62], ['remnant2', 0.76, -0.02, 0.4], ['remnant', 0.44, 0.034, 0.26]]) { b.save(); b.translate(o[0], o[1]); b.rotate(T * sp + s * 5); b.globalAlpha = al * on * dimmed * (1 - shut); b.drawImage(pic(name), -q * s, -q * s, 2 * q * s, 2 * q * s); b.restore(); }
       b.globalAlpha = 1;
     });
     const spinA = T * 0.02, ca = cos(spinA), sa = sin(spinA), put = p => P.proj([at[0] + (p[0] * ca - p[2] * sa) * R, at[1] + p[1] * R, at[2] + (p[0] * sa + p[2] * ca) * R]);
     for (const front of [false, true]) {
       if (front) heart(b, o, k, T, on * (1 - 0.8 * shut), dimmed);
-      add2(b, () => { for (const t of THREADS) { const mid = t.pts[5], z = mid[0] * sa + mid[2] * ca; if ((z < 0) !== front) continue; const q = []; for (const p of t.pts) { const s = put(p.map(v => v * t.r)); if (!s || s[2] < 120) { q.length = 0; break; } q.push([s[0], s[1]]); if (p === mid) q.z = s[2]; } if (q.length < 3) continue; const wd = clamp(t.w * P.f / q.z, 0.6, 16), al = on * dimmed * (1 - shut) * (0.34 + 0.66 * (1 - abs(z))) * (front ? 0.8 : 0.5); line(b, q, rgba(t.col, 0.13 * al), wd * 4.4); line(b, q, rgba(t.col, 0.42 * al), wd * 1.5); line(b, q, rgba(light(t.col, 0.7), 0.7 * al), wd * 0.45); } });
+      add2(b, () => { for (const t of THREADS) { const mid = t.pts[7], z = mid[0] * sa + mid[2] * ca; if ((z < 0) !== front) continue; const q = []; for (const p of t.pts) { const s = put(p.map(v => v * t.r)); if (!s || s[2] < 120) { q.length = 0; break; } q.push([s[0], s[1]]); if (p === mid) q.z = s[2]; } if (q.length < 3) continue; const wd = clamp(t.w * P.f / q.z, 0.6, 16), al = on * dimmed * (1 - shut) * (0.34 + 0.66 * (1 - abs(z))) * (front ? 0.8 : 0.5); line(b, q, rgba(t.col, 0.07 * al), wd * 4.4); line(b, q, rgba(t.col, 0.3 * al), wd * 1.2); line(b, q, rgba(light(t.col, 0.6), 0.5 * al), wd * 0.35); } });
     }
     const cols = [...FIVE.map(q => light(q, 0.45)), '#fff4d8'];
     for (let m = 0; m < 6; m++) for (const g of [b, c]) { g.fillStyle = cols[m]; g.beginPath(); for (let i = m; i < SPARKS.length; i += 6) { const s = put(SPARKS[i]); if (!s || s[2] < 60 || (s[2] < 1000) !== (g === c)) continue; const q = clamp(4.6 * P.f / s[2], 0.9, 6); g.rect(s[0] - q / 2, s[1] - q / 2, q, q); } g.globalAlpha = on * (1 - shut) * (g === c ? 0.6 : 0.8); g.fill(); g.globalAlpha = 1; }
   }
   // The star itself: white, gold round it, and the key's eight points.
   function heart(b, o, k, T, on, dimmed) {
-    const r = k * lerp(210, 320, rise(T, OPEN, WIDE + 3)) * (1 - 0.9 * rise(T, FLOOR - 1.4, FLOOR + 1.9)), a0 = -PI / 2 + 0.22 * (1 - rise(T, LOCK[0], LOCK[2])) * sin(T * 0.08);
+    const r = k * lerp(700, 250, rise(T, OPEN + 0.8, WIDE + 2.5)) * (1 - 0.45 * gate(T, LOCK[0] - 4, LOCK[0], BUILD + 3, BUILD + 6)) * (1 - 0.9 * rise(T, FLOOR - 1.4, FLOOR + 1.9)), a0 = -PI / 2 + 0.22 * (1 - rise(T, LOCK[0], LOCK[2])) * sin(T * 0.08);
     add2(b, () => { b.globalAlpha = on * lerp(0.62, 1, dimmed); glow(b, o[0], o[1], r * 5, '#ff9a4a', 0.75); glow(b, o[0], o[1], r * 2.6, cream, 0.8);
       for (let i = 0; i < 16; i++) { const a = a0 + i * PI / 8, l = r * (i % 2 ? 1.9 : 5.4), v = r * (i % 2 ? 0.2 : 0.27); poly(b, [[o[0] + cos(a + 1.5) * v, o[1] + sin(a + 1.5) * v], [o[0] + cos(a) * l, o[1] + sin(a) * l], [o[0] + cos(a - 1.5) * v, o[1] + sin(a - 1.5) * v]], fade(b, o[0], o[1], o[0] + cos(a) * l, o[1] + sin(a) * l, rgba('#fffbe8', 0.95), rgba(cream, 0.5), rgba('#ff9a4a', 0))); }
       const g = b.createRadialGradient(o[0], o[1], 0, o[0], o[1], r); g.addColorStop(0, white); g.addColorStop(0.5, '#fff6d8'); g.addColorStop(1, rgba(cream, 0)); disc(b, o[0], o[1], r, g); b.globalAlpha = 1; });
@@ -497,7 +497,7 @@
     const g = flat.getContext('2d'); g.clearRect(0, 0, n, n); g.save(); g.scale(q, q); g.translate(R, R); g.lineCap = g.lineJoin = 'round'; rosette(g, T, res, X, Y); shade(g, X, Y, 0.6); g.restore();
     const Z = R * 1.3, hold = 0.05 * sin(T * 0.11) + 0.02 * sin(T * 0.6) + spinOf(T), N = 15, open = tan(PI / 8), order = [0, 4, 2, 6, 5, 1, 7, 3];
     for (let i = 0; i < 8; i++) {
-      const k = order[i], u = phase(T, OPEN + i * 0.17, OPEN + 4.3 + i * 0.17), phi = 2.5 * pow(u, 1.9); if (u >= 1) continue;
+      const k = order[i], u = phase(T, OPEN + i * 0.13, OPEN + 5.1 + i * 0.13), phi = 2.3 * pow(u, 2.1); if (u >= 1) continue;
       const x = r => R - (R - r) * cos(phi), z = r => Z / max(Z * 0.07, Z - (R - r) * sin(phi)), dark = clamp(sin(phi) * 0.5 + (phi > PI / 2 ? 0.35 : 0), 0, 0.85);
       c.save(); c.rotate(hold + k * PI / 4);
       for (let s = 0; s < N; s++) { const r0 = R * s / N, r1 = R * (s + 1) / N, a = x(r0) * z(r0), b = x(r1) * z(r1), m = z((r0 + r1) / 2), sl = (b - a) / (r1 - r0); if (abs(sl) < 0.002 || (abs(a) > R * 1.6 && abs(b) > R * 1.6)) continue;
@@ -520,15 +520,15 @@
   }
 
   // The five, alone in all that room, and then not. y runs up here; gem() wants it down.
-  const HUNG = [[-560, 690, 420], [520, 120, 60], [-430, 10, -120], [330, 640, 240], [690, 430, 820]], MEET = [0, 330, -210], SIZEUP = 1.12;
+  const HUNG = [[-560, 690, 420], [520, 120, 60], [-430, 10, -120], [330, 640, 240], [690, 430, 820]], MEET = [0, 330, -210], SIZEUP = 1.5;
   const LOCKS = [LOCK[0], LOCK[0], LOCK[1], LOCK[2], LOCK[2]];
   function pieces(c, P, T, items) {
-    const gone = rise(T, BUILD - 0.2, BUILD + 3.4); if (T < OPEN + 0.5 || gone >= 1) return;
+    const gone = rise(T, BUILD + 1.8, BUILD + 5); if (T < OPEN + 0.5 || gone >= 1) return;
     FIVE.forEach((_, i) => {
       const L = LOCKS[i], near = ease(phase(T, L - 7.4, L - 1.3)), snap = pow(phase(T, L - 1.1, L), 2.6), h = GEMS[i].home, gap = lerp(2.5, 1, snap), hang = add(HUNG[i], [26 * sin(T * 0.23 + i * 2), 20 * cos(T * 0.19 + i), 0]);
       const m = [MEET[0] + h[0] * gap * SIZEUP, MEET[1] - h[1] * gap * SIZEUP, MEET[2]], swing = sin(PI * near) * 150, p0 = vec.mix(hang, m, near), p = vec.mix([p0[0] + swing * (i % 2 ? 1 : -1), p0[1] + swing * 0.4, p0[2]], NOVA, pow(gone, 2)), tumble = 1 - ease(phase(T, L - 5, L - 1.2)), R = spun((0.7 * sin(T * 0.5 + i) + 0.3) * tumble, 0.9 * sin(T * 0.37 + i * 2) * tumble, (0.3 * T + i) * tumble - (1 - tumble) * 0);
       const lit = gate(T, L - 0.05, L + 0.1, L + 0.5, L + 2.2), al = rise(T, OPEN + 1, WIDE) * (1 - rise(gone, 0.75, 1));
-      items.push({ d: hypot(...sub(p, P.pos)), draw: () => gem(c, i, { at: [p[0], -p[1], p[2]], R, s: SIZEUP * lerp(1.15, 1, near), wear: 1, P, a: al, hot: 0.9 * lit, lamp: 0.34 }) });
+      items.push({ d: hypot(...sub(p, P.pos)), draw: () => { const o = P.proj(p); if (o && near < 1) spillFlat(c, o, 190 * P.f / o[2], '#0a0428', 0.62 * al * (1 - near)); gem(c, i, { at: [p[0], -p[1], p[2]], R, s: SIZEUP * lerp(1.15, 1, near), wear: 1, P, a: al, hot: 0.9 * lit, lamp: 0.34, solid: 1 }); } });
     });
     // where two worn edges meet, light runs along the join; when all five are home it goes out in a ring
     const o = P.proj(MEET), k = o && P.f / o[2]; if (!o) return;
@@ -566,7 +566,7 @@
     c.translate(w / 2, w / 2); c.scale(w / 160, w / 160); const starAt = (x, y, r, q, n, a0 = -PI / 2) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = a0 + i * PI / n, l = i % 2 ? q : r; c.lineTo(x + l * cos(a), y + l * sin(a)); } c.closePath(); };
     const lay = (col, a, blur) => { c.shadowColor = col; c.shadowBlur = blur; c.fillStyle = rgba(col, a); c.strokeStyle = rgba(col, a); };
     c.beginPath(); c.arc(0, 0, 58, 0, tau); lay(cream, 0.85, 14); c.lineWidth = 2.6; c.stroke();
-    for (let i = 0; i < 5; i++) { const a = -PI / 2 + CUTS[i] - CUTS[0]; c.save(); c.beginPath(); c.moveTo(0, 0); for (let j = 0; j <= 8; j++) { const b = lerp(CUTS[i], i < 4 ? CUTS[i + 1] : CUTS[0] + tau, j / 8); c.lineTo(80 * cos(b), 80 * sin(b)); } c.closePath(); c.clip(); starAt(0, 0, 50, 17, 8); lay(FIVE[i], 0.95, 10); c.fill(); c.restore(); void a; } // the star, in the five pieces' colours
+    GEMS.forEach((g, i) => { c.beginPath(); for (const p of g.pts) c.lineTo((p[1][0] + g.home[0]) * 0.47, (p[1][1] + g.home[1]) * 0.47); c.closePath(); lay(FIVE[i], 0.95, 8); c.fill(); }); // the star, still in its five pieces
     starAt(0, 0, 26, 10, 8); lay('#fff4cc', 0.95, 16); c.fill();
     FIVE.forEach((col, i) => { const a = -PI / 2 + i * tau / 5; starAt(58 * cos(a), 58 * sin(a), 12.5, 5.2, 5); lay(col, 1, 14); c.fill(); c.fill(); });
   }));
@@ -575,12 +575,11 @@
     const V = view || eyes(T), P = space.aim(V.at, V.to, 0, { f: V.f || 700, near: 6 }), dusk = rise(T, FLOOR - 1.5, FLOOR + 3), on = rise(T, REST - 4.2, REST - 0.6), items = [];
     sky(b, P, T, X, Y); nova(b, c, P, T);
     const roll = toyAt(T), nose = add(roll.at, [cos(ROLL.yaw) * LONG * ROLL.scale, 0, -sin(ROLL.yaw) * LONG * ROLL.scale]), turned = -roll.roll * 0.62;
-    const L = lamps({ amb: lerp(0.3, 0.26, dusk), sky: '#8a86d8', ground: '#3a2036', rim: '#ffd9a0', sun: { dir: norm([-0.4, 0.55, -0.72]), col: '#cfd6ff', power: lerp(0.85, 0.7, dusk) }, points: [{ at: [240, 620, 520], col: '#ffb060', power: 1.7 * (1 - dusk), reach: 700 }, { at: [-420, 300, 360], col: '#c070ff', power: 1.2 * (1 - 0.6 * dusk), reach: 600 }, ...(T > ARMS + 3 ? [{ at: [0, 330, -150], col: '#ff8a3a', power: 0.55 * armHeat(T) * rise(T, ARMS + 3, SEAT), reach: 200 }] : []), ...(on > 0 ? [{ at: add(nose, [0, 24, 0]), col: '#ffe0a0', power: 0.7 * on, reach: 190 }] : [])] });
+    const L = lamps({ amb: lerp(0.3, 0.26, dusk), sky: '#8a86d8', ground: '#3a2036', rim: '#ffd9a0', sun: { dir: norm([-0.4, 0.55, -0.72]), col: '#cfd6ff', power: lerp(0.85, 0.7, dusk) }, points: [{ at: [240, 620, 520], col: '#ffb060', power: 1.7 * (1 - dusk), reach: 700 }, { at: [-420, 300, 360], col: '#c070ff', power: 1.2 * (1 - 0.85 * dusk), reach: 600 }, ...(T > ARMS + 3 ? [{ at: [0, 330, -150], col: '#ff8a3a', power: 0.55 * armHeat(T) * rise(T, ARMS + 3, SEAT), reach: 200 }] : []), ...(on > 0 ? [{ at: add(nose, [0, 24, 0]), col: '#ffe0a0', power: 0.7 * on, reach: 190 }] : [])] });
     if (dusk > 0) { // the bay comes up round it: a floor and a far wall, dark enough for the light to show
       const B = beams(L, P.pos), wall = mats.matte('#343a58'), deck = mats.paint('#3a3f58', { spec: 0.5, gloss: 30 }); b.save(); b.globalAlpha = dusk;
-      slab(b, P, [[-1500, 0, 460], [1500, 0, 460], [1500, 1500, 460], [-1500, 1500, 460]], wall, B, { nu: 10, nv: 6 }); slab(b, P, [[-1500, 0, -800], [1500, 0, -800], [1500, 0, 460], [-1500, 0, 460]], deck, B, { nu: 14, nv: 9 });
-      for (let i = -6; i <= 6; i++) { space.seg(b, P, [i * 230, 0, 458], [i * 230, 1500, 458], 'rgba(4,5,16,.6)', 3); space.seg(b, P, [i * 230, 0.5, -800], [i * 230, 0.5, 460], 'rgba(4,5,16,.45)', 2.4); } for (let i = 1; i < 6; i++) space.seg(b, P, [-1500, i * 250, 458], [1500, i * 250, 458], 'rgba(4,5,16,.6)', 3); for (let i = 0; i < 6; i++) space.seg(b, P, [-1500, 0.5, 460 - i * 210], [1500, 0.5, 460 - i * 210], 'rgba(4,5,16,.45)', 2.4);
-      const g = P.proj([0, 330, 455]); if (on > 0 && g) { const s = 330 * P.f / g[2]; add2(b, () => { b.save(); b.translate(g[0] - 46, g[1] - 26); b.rotate(turned); b.globalAlpha = 0.34 * on * dusk; b.drawImage(thrown(), -s, -s, 2 * s, 2 * s); b.restore(); }); }
+      slab(b, P, [[-1500, 0, 460], [1500, 0, 460], [1500, 1500, 460], [-1500, 1500, 460]], wall, B, { nu: 16, nv: 9 }); slab(b, P, [[-1500, 0, -800], [1500, 0, -800], [1500, 0, 460], [-1500, 0, 460]], deck, B, { nu: 28, nv: 16 });
+      for (let i = -3; i <= 3; i++) { const x = i * 430 + 215; for (const [d, col, wd] of [[0, 'rgba(6,7,20,.8)', 26], [-13, 'rgba(150,160,220,.28)', 2.5]]) space.seg(b, P, [x + d, 0, 456], [x + d, 1500, 456], col, wd * P.f / 1100); space.seg(b, P, [x, 0.5, -800], [x, 0.5, 460], 'rgba(4,5,16,.5)', 3); } space.seg(b, P, [-1500, 640, 456], [1500, 640, 456], 'rgba(6,7,20,.75)', 16); for (let i = 0; i < 4; i++) space.seg(b, P, [-1500, 0.5, 460 - i * 330], [1500, 0.5, 460 - i * 330], 'rgba(4,5,16,.5)', 2.6);
       spill(b, P, [0, 0.8, 0], 230, '#02020a', 0.7, 'source-over'); spill(b, P, [roll.at[0] - 40, 0.8, roll.at[2] + 40], 110, '#02020a', 0.6, 'source-over'); b.restore();
     }
     // the shards and the pieces, then the robot on a stage of its own, so that the light can fall on it and nowhere else
@@ -588,8 +587,15 @@
     if (T > BUILD) {
       const wd = b.canvas.width, ht = b.canvas.height; if (!stage || stage.width !== wd || stage.height !== ht) stage = texture(wd, ht, () => {});
       const g = stage.getContext('2d'), list = []; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, wd, ht); g.translate(wd / 2, ht / 2); g.scale(res, res); g.lineCap = g.lineJoin = 'round'; robotOn(g, P, L, T, null, list); paintAll(list);
-      const lay = (c2, a) => { c2.save(); c2.globalAlpha *= a; c2.drawImage(stage, -wd / 2 / res, -ht / 2 / res, wd / res, ht / res); c2.restore(); }; lay(b, 1);
-      const o = P.proj([0, 314, -14]); if (on > 0 && o) { const s = 172 * P.f / o[2]; g.globalCompositeOperation = 'source-in'; g.fillStyle = black; g.save(); g.fillRect(-X - 50, -Y - 50, 2 * X + 100, 2 * Y + 100); g.restore(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 2; i++) { g.save(); g.translate(o[0], o[1]); g.rotate(turned); g.drawImage(thrown(), -s, -s, 2 * s, 2 * s); g.restore(); } b.save(); b.globalCompositeOperation = 'lighter'; lay(b, 0.95 * on); b.restore(); }
+      const lay = (c2, a) => { c2.save(); c2.globalAlpha *= a; c2.drawImage(stage, -wd / 2 / res, -ht / 2 / res, wd / res, ht / res); c2.restore(); };
+      const o = P.proj([0, 314, -14]), size = o && 236 * P.f / o[2];
+      if (on > 0 && o) { // on the far wall first, with the robot's own shadow in it
+        add2(b, () => { b.save(); b.translate(o[0], o[1]); b.rotate(turned); b.globalAlpha = 0.72 * on * dusk; b.drawImage(thrown(), -size * 1.06, -size * 1.06, 2.12 * size, 2.12 * size); b.restore(); });
+        const h = once('hush', () => texture(2, 2, () => {})); if (h.width !== wd >> 1 || h.height !== ht >> 1) { h.width = wd >> 1; h.height = ht >> 1; } const hc = h.getContext('2d'); hc.globalCompositeOperation = 'copy'; hc.drawImage(stage, 0, 0, h.width, h.height); hc.globalCompositeOperation = 'source-in'; hc.fillStyle = '#0a0b1e'; hc.fillRect(0, 0, h.width, h.height);
+        b.save(); b.globalAlpha *= 0.55 * on * dusk; b.translate(-52, -20); b.scale(1.08, 1.08); b.drawImage(h, -wd / 2 / res, -ht / 2 / res, wd / res, ht / res); b.restore();
+      }
+      lay(b, 1);
+      if (on > 0 && o) { const s = size; g.globalCompositeOperation = 'source-in'; g.fillStyle = black; g.save(); g.fillRect(-X - 50, -Y - 50, 2 * X + 100, 2 * Y + 100); g.restore(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 2; i++) { g.save(); g.translate(o[0], o[1]); g.rotate(turned); g.drawImage(thrown(), -s, -s, 2 * s, 2 * s); g.restore(); } b.save(); b.globalCompositeOperation = 'lighter'; lay(b, 0.95 * on); b.restore(); }
       g.restore();
       const click = gate(T, SEAT - 0.04, SEAT + 0.08, SEAT + 0.4, SEAT + 1.6); if (click > 0) for (const q of arms()) { const p = P.proj(q.at); if (p) add2(b, () => { glow(b, p[0], p[1], 150 * P.f / p[2], cream, 0.6 * click); for (let i = 0; i < 26; i++) { const a = noise(i + q.s) * tau, u = T - SEAT, l = (30 + 190 * noise(i + 8)) * u * P.f / p[2]; if (u > 0 && u < 1) line(b, [[p[0] + cos(a) * l, p[1] + sin(a) * l + 60 * u * u], [p[0] + cos(a) * l * 0.8, p[1] + sin(a) * l * 0.8 + 50 * u * u]], rgba('#ffd890', 1 - u), 2.2); } }); }
     }
@@ -600,7 +606,7 @@
     }
   }
   // Where we stand in the last act: straight on while the mirrors open, then slowly round the star, then with the robot.
-  const EYES = [[OPEN, [0, 330, -900], NOVA], [WIDE, [0, 330, -900], NOVA], [148, [-470, 210, -780], [40, 350, 800]], [LOCK[0] - 1, [330, 400, -900], [0, 330, 200]], [LOCK[2], [0, 330, -820], [0, 330, 0]], [BUILD + 3.5, [-150, 250, -1010], [0, 290, 0]], [ARMS + 3, [210, 210, -960], [0, 290, 0]], [SEAT, [0, 268, -900], [0, 268, 0]], [REST, [-60, 220, -880], [10, 240, 0]], [STILL, [0, 262, -860], [0, 262, 0]]];
+  const EYES = [[OPEN, [0, 330, -900], NOVA], [WIDE, [0, 330, -900], NOVA], [148, [-470, 210, -780], [40, 350, 800]], [LOCK[0] - 1, [330, 400, -900], [0, 330, 200]], [LOCK[2], [0, 330, -820], [0, 330, 0]], [BUILD + 3.5, [-190, 200, -800], [0, 300, 0]], [ARMS + 3, [230, 150, -680], [0, 300, 0]], [SEAT, [60, 220, -620], [0, 270, 0]], [REST, [-90, 170, -700], [22, 232, 0]], [STILL, [-30, 190, -660], [14, 236, 0]]];
   const eyes = T => { let i = 1; while (i < EYES.length - 1 && T > EYES[i][0]) i++; const [a, p, q] = EYES[i - 1], [b, p2, q2] = EYES[i], u = ease(phase(T, a, b)); return { at: vec.mix(p, p2, u), to: vec.mix(q, q2, u) }; };
 
   // ---- One frame of the whole film. ----
@@ -610,3 +616,73 @@
     finale(b, c, T, X, Y, res, view); if (T < WIDE) panes(c, T, res, X, Y);
     shade(c, X, Y, 0.5); return null;
   }
+
+  // Two knocks in the whole film: the star straining against the glass, and the arm frames going home.
+  const knock = T => 9 * gate(T, FALSE - 0.1, FALSE + 0.1, FALSE + 0.15, FALSE + 0.8) + 9 * gate(T, SEAT - 0.02, SEAT, SEAT + 0.05, SEAT + 0.55);
+
+  // ---- The three acts. ----
+  // A stage whose frame is skipped, not the scene, when something throws (the pixel scale under the first save stays).
+  const finer = (c, X) => c.canvas.width / (2 * X);
+  function play(sc, ms, t0, rate, frame, end) {
+    let told = false;
+    return sc.shoot(ms, (b, c, t) => {
+      const T = t0 + t * rate, j = knock(T);
+      try { if (j > 0) for (const x of [b, c]) x.translate(sin(T * 61) * j, cos(T * 53) * j); frame(b, c, T, finer(b, sc.X)); } catch (e) {
+        for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); }
+        if (!told) { told = true; root.console?.warn?.('Flashman: skipped a frame', e); }
+      }
+    }, end);
+  }
+  // Keeps the last picture of an act on the page until the next act's stage is up.
+  let kept = null;
+  function keep(...planes) {
+    const page = pageLayer(); if (!page) return;
+    const host = svgEl('foreignObject', { width: innerWidth, height: innerHeight }, page), still = document.createElement('canvas');
+    still.width = planes[0].canvas.width; still.height = planes[0].canvas.height; still.style.cssText = 'width:100%;height:100%;display:block';
+    for (const p of planes) still.getContext('2d')?.drawImage(p.canvas, 0, 0);
+    host.appendChild(still); const drop = () => page.remove(); kept = drop; setTimeout(drop, 4000);
+  }
+  const release = () => { kept?.(); kept = null; };
+  // The pictures the later scenes need, made ahead a few rows at a time.
+  const ahead = rows => { for (const k of ['molten', 'gasViolet', 'gasBlue', 'gasGold', 'ball0', 'ball1', 'ball2', 'ball3', 'ball4', 'remnant', 'remnant2']) if (!bake(k, 0)) return bake(k, rows); if (!made.body) body(); };
+
+  async function charge({ rotor }) {
+    const sc = theatre(), { X, Y, k, vector } = sc, r = rotor.getBoundingClientRect(), start = [r.left + r.width / 2, r.top + r.height * 530 / 545], s0 = r.width / 240;
+    const key = vector(root.SentaiKeys.renderKey('flashman', 'after'), -120, -530, 240, 545); let last;
+    await play(sc, ACT2 * 1000, 0, 1, (b, c, T, res) => {
+      last = [b, c]; if (T > 1.2) ahead(T < LOOK ? 9 : 5);
+      const P = frameAt(b, c, T, X, Y, res), show = rise(T, 0.1, 1.8);
+      if (show < 1) for (const g of [b, c]) { g.save(); g.globalCompositeOperation = 'destination-in'; g.globalAlpha = show; g.fillStyle = black; g.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120); g.restore(); }
+      const go = rise(T, 0.7, 3.5), tip = lerp(SLOT + 150, SLOT, pow(phase(T, 3.7, 4.6), 1.6)), m = P && keyMatrix(P, tip, PI + wound(T), X, Y, k);
+      if (!m || T > 10.6) { key.setAttribute('opacity', 0); return; }
+      let q = m; if (go < 1) { const a = lerp(0, atan2(-m[2], m[3]), go), s = lerp(s0, hypot(m[2], m[3]), go), flatKey = [s * cos(a), s * sin(a), -s * sin(a), s * cos(a), lerp(start[0], m[4], go), lerp(start[1], m[5], go) - 90 * k * sin(PI * go)]; q = flatKey.map((v, i) => lerp(v, m[i], pow(go, 6))); }
+      key.setAttribute('opacity', 1 - rise(T, 9.6, 10.5)); key.setAttribute('transform', 'matrix(' + q.map(v => v.toFixed(4)).join(' ') + ')');
+      // edge-on, the key is a thin bar of brass
+      const edge = P && gate(abs(sin(wound(T))), 0.82, 0.97, 2, 3); if (edge > 0) for (const [wd, col] of [[7, '#7a5a1c'], [4, '#ffe08a']]) { c.save(); c.globalAlpha = edge; space.seg(c, P, [LONG + 1, AXIS, 0], [SLOT + 520 * KS, AXIS, 0], col, wd * P.f / 480); c.restore(); }
+    }).finished;
+    if (last) keep(...last);
+  }
+  function trail({ pieces: parts, duration }) {
+    const sc = theatre(), { X, Y } = sc; for (const p of parts) p.style.visibility = 'hidden';
+    let first = true, last;
+    const job = play(sc, duration, ACT2, (ACT3 - ACT2) * 1000 / duration, (b, c, T, res) => { last = [b, c]; if (first) { first = false; release(); } ahead(6); frameAt(b, c, T, X, Y, res); }, () => { for (const p of parts) p.style.visibility = ''; });
+    return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
+  }
+  async function land({ robot: bay }) {
+    const sc = theatre(), { X, Y, k } = sc; let first = true;
+    // the camera that shows our robot exactly where the page's own one stands
+    const fit = () => { const m = bay?.getScreenCTM?.(); if (!m) return { at: [0, 268, -700], to: [0, 268, 0], f: 700 }; const s = m.a / k, x = (m.e + 200 * m.a) / k - X, y = (m.f + 267 * m.d) / k - Y, at = [-x / s, 268 + y / s, -700 / s]; return { at, to: [at[0], at[1], 0], f: 700 }; };
+    await play(sc, (END - ACT3) * 1000, ACT3, 1, (b, c, T, res) => {
+      if (first) { first = false; release(); } if (T < OPEN) ahead(8);
+      let view = null; const home = rise(T, HOME, HOME + 3); if (home > 0) { const p = eyes(T), q = fit(); view = { at: vec.mix(p.at, q.at, home), to: vec.mix(p.to, q.to, home), f: 700 }; }
+      b.globalAlpha = c.globalAlpha = 1 - rise(T, HOME + 2.6, END - 0.1);
+      frameAt(b, c, T, X, Y, res, view);
+    }).finished;
+  }
+
+  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
+  themes.flashman = {
+    get charge() { return reduced() ? undefined : charge; },
+    get flight() { return reduced() ? undefined : flight; }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
