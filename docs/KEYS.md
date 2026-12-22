@@ -220,8 +220,8 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 **Megaranger — End Task.** Windows 98 stays visible through the fight. Keep the five-player sprite sheet, stepped cursor key and core casing (part 18).
 
-- **Insert Coin (60 s).** Boot the CRT. The five-player arcade trial ends, but the defeated opponent steps out dragging the window border. INET recruits all five players. Accept turns the key.
-- **Desktop Warfare (78 s).** Application windows fold into platforms. Paint paths disappear under the eraser, Solitaire cards bury the desktop and the enemy pastes itself through Explorer. Copies overwhelm the taskbar and tear the wallpaper open. The crash text assembles into the new boss.
+- **Insert Coin (60 s).** Boot the CRT. The glitch pulls the border off the arcade window. The camera banks as the window tips into a platform. The five players dodge the thrown title bar. Accept turns the key over the same 3D desktop that opens the next act.
+- **Desktop Warfare (78 s).** One travelling camera follows the fight across a connected desktop. Five raised paint paths collapse behind the players as they leap onto Solitaire cards. They ride through an avalanche into folding Explorer directories, where the glitch cuts and pastes itself between ambushes. Copies fill the air and tear the wallpaper open. The crash text assembles into the new boss.
 - **End Task (108 s).** Stacked windows and progress bars form a city. The hardware wizard installs CORE.SYS. The robot shields itself with a title bar, the cursor recovers a deleted arm and the robot resizes the enemy by its corner. They wrestle the cursor onto Close. The windows collapse into a pixel shower. In the empty computer room, the pipes screensaver draws the key.
 
 Canvas, projected windows, the posed robot model and SVG key and part. Reduced motion skips the custom acts.

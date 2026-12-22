@@ -249,38 +249,19 @@
     c.restore();
   }
   function game(c,X,Y,t){
-    const exit=rise(t,34,39),drag=rise(t,39,44),escape=rise(t,44,47);
-    const x=drag*(-X+143),y=drag*182;
     if(t<12)pointer(c,lerp(0,-X+94,rise(t,8,10)),lerp(0,-Y+576,rise(t,8,10)),1,gate(t,10,10.2,10.4,10.6)+gate(t,10.7,10.9,11,11.2));
     if(t<11)return;
-    pose(c,x,y,0.08+0.92*rise(t,11,12));
+    pose(c,0,0,0.08+0.92*rise(t,11,12));
     windowBox(c,-446,-391,892,763,'INET Arcade  /  MEGA.EXE');
     c.save();c.beginPath();c.rect(-437,-337,874,697);c.clip();
     pose(c,0,15,0.72);
-    if(t<34){
-      fight(c,641,512,26+t-11);
-      for(const i of five){
-        const active=[1,2,3,4,0][max(0,floor((t-14)/4))]===i;
-        frame(c,142*i-343,301,123,57,active?team[i]:navy);
-        text(c,142*i-282,340,'P'+(i+1),32);
-      }
-    }
-    else{
-      grid(c,641,512,t);bars(c,48,true);
-      actor(c,0,6,-164,241,321);
-      text(c,0,-152,'K.O.',106,amber);
+    fight(c,641,512,26+t-11);
+    for(const i of five){
+      const active=[1,2,3,4,0][max(0,floor((t-14)/4))]===i;
+      frame(c,142*i-343,301,123,57,active?team[i]:navy);
+      text(c,142*i-282,340,'P'+(i+1),32);
     }
     c.restore();c.restore();c.restore();
-    if(t>=34){
-      const a=lerp(184,283,exit)-213*escape,h=188+179*exit-135*escape;
-      actor(c,5,exit<0.22?6:floor(t*7)%2,a,h,247+168*exit);
-      if(t<45){
-        line(c,[[a-49,h-144],[x+442,y+19],[x+441,y+362]],grey,16);
-        pixels(c,x+440,y+20,phase(t,35,36),cyan);
-        pointer(c,x+5,y-354,1,drag*(1-drag)*4);
-      }
-      if(t>42)for(const i of five)actor(c,i,2,lerp(-X-121,151*(i-2),rise(t,42+i*0.3,47)),414,133);
-    }
   }
   async function charge({rotor}){
     loadArt();
@@ -290,9 +271,10 @@
       b.globalAlpha=rise(t,0,0.86);
       if(t<8)crt(b,X,Y,t);
       if(t>7)alpha(b,rise(t,7,8),()=>{
-        desktop(b,X,Y,t);game(b,X,Y,t);
+        if(t<34){desktop(b,X,Y,t);game(b,X,Y,t);}
+        else runway(b,X,Y,t-60);
       });
-      const intro=rise(t,0,2),auth=rise(t,47,49),turn=1.54*rise(t,54.7,56.3);
+      const intro=rise(t,0,2),auth=gate(t,47,49,57,59),turn=1.54*rise(t,54.7,56.3);
       alpha(b,auth,()=>{
         windowBox(b,-398,-298,796,584,'INET  /  Player authentication',grey);
         box(b,-378,-224,193,484,navy);
@@ -306,7 +288,7 @@
       place(key,lerp((r.left+r.width/2)/k-X,-281,intro)+334*sin(turn),
         lerp((r.top+r.height*0.23)/k-Y,182-334*cos(turn),intro),lerp(r.width/(240*k),0.89,intro),
         turn,1-rise(t,0.21,1.5)+auth*(1-rise(t,56,59)));
-      scan(c,X,Y);wash(c,X,Y,rise(t,58,60),teal);
+      scan(c,X,Y);
     }).finished;
   }
   // Draw the actual window chrome on a hinged plane. Depth and lighting
@@ -319,78 +301,352 @@
     rect(14,71,w-36,h-91,fill);
     for(let j=0;j<6;j++)rect(25,26+j%2*10,53+j*19,7,white);
   }
-  function fold(c,X,Y,t){
-    desktop(c,X,Y,t);
-    const v=rise(t,0,7),u=rise(t,2,8);
-    const P=space.aim([496*u,31+484*u,-978],[0,0,-157*u],0,{f:834});
-    const point=(x,y)=>[x-430,316-y*cos(1.49*v),-y*sin(1.49*v)];
-    const pos=(x,y)=>P.proj(point(x,y));
-    for(const d of sides)pane(c,P,(x,y)=>[d*(542+x*cos(v*1.45)),471-y,x*sin(v*1.45)],884,850,teal);
-    pane(c,P,point,860,584,white);
+
+  // One world clock. Zero is both the end of authentication and the first
+  // frame of flight. Distances are in desktop pixels, +Z down the runway.
+  const cache=new Map();
+  function asset(name,build){
+    if(!cache.has(name))cache.set(name,build());
+    return cache.get(name);
+  }
+  const facePaint=['#fffffb','#087a46','#e0e6ec'];
+  const apps=['Untitled - Paint','Solitaire','Explorer'];
+  function application(id){
+    return asset('app'+id,()=>M.texture(1080,1000,c=>{
+      windowBox(c,0,0,1080,1000,apps[id],grey);
+      text(c,27,89,['File    Edit    View    Image    Colors','Game    Options    Help','File    Edit    View    Go    Help'][id],31,ink,'left');
+      frame(c,18,114,1042,858,facePaint[id],ink,white,6);
+      if(id===0){
+        for(let i=0;i<10;i++)button(c,76,180+i*71,74,['+','A','/','O','?','[]','S','*','~','X'][i]);
+        for(let i=0;i<15;i++)frame(c,35+i*67,874,62,64,[ink,teal,navy,grey,white,...team,acid,cyan,pink,amber,redLED][i],ink,white);
+        for(let j=0;j<18;j++)box(c,144+j*49,124,2,720,'#c5dae0');
+        for(let j=0;j<15;j++)box(c,143,124+j*49,899,2,'#c5dae0');
+      }else if(id===1){
+        for(let i=0;i<7;i++){
+          frame(c,52+i*143,156,115,161,i===0?navy:'#076032');
+          text(c,111+i*143,267,'♠♥♦♣'[i%4],73,'#66b09a');
+        }
+        text(c,538,875,'S O L I T A I R E',54,'#54ae88');
+      }else{
+        frame(c,41,147,992,79,white,ink,white);
+        text(c,71,201,'C:\\INET\\SYSTEM32',41,ink,'left');
+        for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+          const x=83+i*163,y=299+162*j;
+          box(c,x,y-12,55,24,'#bf8300');
+          frame(c,x,y,104,74,amber);
+          text(c,x+51,y+111,'DIR '+(i+6*j),23,ink);
+        }
+      }
+    }));
+  }
+  function cardFace(i){
+    const k=i%4;
+    return asset('ace'+k,()=>M.texture(144,208,c=>{
+      frame(c,0,0,144,208,white,grey,ink);
+      const suit='♣♥♠♦'[k],col=k%2?'#ce1426':ink;
+      text(c,26,42,'A',36,col);text(c,72,137,suit,96,col);
+      text(c,118,188,'A',36,col);
+    }));
+  }
+  function backdrop(c,X,Y,P,t){
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,navy,teal,'#0cbdb6','#022e68'));
+    glow(c,0,P.horizon,1284,cyan,0.23);
+    const floorY=-513;
+    for(let i=-21;i<=21;i++){
+      const x=i*291,z=(i+10)*291;
+      space.seg(c,P,[x,floorY,-2600],[x,floorY,12400],'#47eaeb66',3);
+      space.seg(c,P,[-9901,floorY,z],[9901,floorY,z],'#58e6ea6b',3);
+    }
+    // Fixed banks of utility windows and raised taskbar rails give the
+    // moving camera landmarks even while the floor is missing.
+    for(let j=15;j>=0;j--)for(const d of sides){
+      const z=j*576-755,x=d*(1266+noise(j+d)*559);
+      const y=268+784*noise(j*4+d+2);
+      if(P.view([x,y,z])[2]<412)continue;
+      const wall=(u,v)=>[x,y-v,z+u];
+      pane(c,P,wall,550,1420,j%2?teal:navy);
+      for(let k=0;k<8;k++){
+        const h=112+157*k;
+        space.face(c,P,[wall(40,h),wall(499,h),wall(499,h+79),wall(40,h+79)],grey);
+        for(let i=0;i<6;i++)if(i<3+3*sin(t+j+k))
+          space.face(c,P,[wall(53+i*74,h+9),wall(117+i*74,h+9),wall(117+i*74,h+68),wall(53+i*74,h+68)],navy);
+      }
+      const r=d*612;
+      for(const [y,col] of [[-54,white],[-126,grey],[-149,ink]]){
+        space.face(c,P,[[r,y,z],[r+188*d,y,z],[r+188*d,y,z+576],[r,y,z+576]],col);
+        space.face(c,P,[[r,y,z],[r,y-24,z],[r,y-24,z+576],[r,y,z+576]],col);
+      }
+      for(let n=0;n<5;n++){
+        const a=z+n*115;
+        space.face(c,P,[[r+17*d,-51,a],[r+168*d,-51,a],[r+168*d,-51,a+91],[r+17*d,-51,a+91]],navy);
+      }
+    }
+  }
+  function deck(c,P,id,z){
+    if(P.pos[2]>z+591||z-P.pos[2]>4680)return;
+    const top=(u,v)=>[(u-0.5)*1200,0,z+(0.5-v)*1100];
+    for(const d of sides){
+      const x=d*600,h=z+550*d;
+      space.face(c,P,[[x,0,z+550],[x,-59,z+550],[x,-59,z-550],[x,0,z-550]],'#656186',ink,3);
+      space.face(c,P,[[-600,0,h],[600,0,h],[600,-59,h],[-600,-59,h]],'#2b3058',white,2);
+    }
+    M.sheet(c,P,top,application(id),{nu:6,nv:12});
+  }
+  function ribbonPoint(i,v){
+    return [(i-2)*123+67*sin(6*v),21+154*sin(PI*v)+24*sin(3*PI*v+i),489+1177*v];
+  }
+  function board(t){
+    const u=rise(t,16,34);
+    return 1410+1450*u;
+  }
+  function surf(i,t){
+    const wave=gate(t,16,21,29,34);
+    return [(i-2)*141+wave*169*sin(t*0.86+i*0.23),
+      30+wave*(174+141*sin(t*1.29+i)),board(t)+149*cos(i*2+t)*wave];
+  }
+  function route(i,t){
+    if(t<0){
+      const leap=phase(t,-16.1+(4-i)*0.21,-14.2+(4-i)*0.21);
+      return [(i-2)*126,184*sin(PI*leap),-234];
+    }
+    if(t<19){
+      const u=rise(t,1+i*0.28,6+i*0.22),v=rise(t,7,13);
+      const p=ribbonPoint(i,0.78*v);
+      const jump=rise(t,15.9-i*0.84,19-i*0.84);
+      const card=surf(i,t);
+      return [lerp(lerp((i-2)*126,p[0],u),card[0],jump),
+        lerp(u*p[1]+213*sin(PI*u),card[1],jump)+247*sin(PI*jump),
+        lerp(lerp(-234,p[2],u),card[2],jump)];
+    }
+    if(t<34)return surf(i,t);
+    const v=rise(t,34,45),land=rise(t,34,35);
+    return [(i-2)*(141-9*land)+93*sin(PI*v*4),30*(1-land)+149*abs(sin(v*PI*3)),2860+1529*v];
+  }
+  function bad(t){
+    const dash=rise(t,0,6),cross=rise(t,12,17),fly=rise(t,17,26),land=rise(t,27,34);
+    if(t<34)return [244-493*cross+fly*(252+209*sin(t)),312*sin(PI*dash)+111*fly+65*land+135*gate(t,10,12,16,18),
+      264+805*dash+440*cross+821*fly+738*land];
+    const q=t>=46?min(0.5,(t-46)/3):frac((t-34)/3);
+    const j=min(4,floor((t-34)/3)),side=j%2?1:-1;
+    return [side*(339-169*sin(PI*q)),166-138*sin(PI*q),3070+354*j];
+  }
+  function sprite(c,P,i,p,h,t,cell,flip=false){
+    const q=P.proj(p);
+    if(!q||q[2]<114)return;
+    const s=h*P.f/q[2];
+    const shadow=P.proj([p[0],5,p[2]]);
+    if(shadow&&!(p[2]>534&&p[2]<1070)){
+      c.beginPath();c.ellipse(shadow[0],shadow[1],s*0.33,s*0.082,0,0,tau);
+      c.fillStyle='#08163355';c.fill();
+    }
+    glow(c,q[0],q[1]-s*0.42,s*0.56,i===5?pink:team[i],0.26);
+    actor(c,i,cell,q[0],q[1],s,0,flip);
+  }
+  function drawCard(c,P,i,p,a,tilt,size=1){
+    const point=(u,v)=>{
+      const x=(u-0.5)*171*size,y=(0.5-v)*244*size;
+      return [p[0]+x*cos(a)+y*sin(a)*cos(tilt),p[1]+y*sin(tilt),p[2]-x*sin(a)+y*cos(a)*cos(tilt)];
+    };
+    M.sheet(c,P,point,cardFace(i),{nu:2,nv:3});
+  }
+  function paintBattle(c,P,t,queue){
     for(const i of five){
-      const p=pos(102+i*139,473);
-      actor(c,i,2,p[0],p[1],119*834/p[2]);
+      const tip=rise(t,5+i*0.45,11+i*0.34);
+      const hit=16-i*0.85;
+      const cut=rise(t,hit,hit+1.33);
+      const start=rise(t,hit+0.6,hit+2.5);
+      for(let j=0;j<26;j++){
+        const u=j/26;
+        if(u>=tip||u<start)continue;
+        const a=ribbonPoint(i,u),b=ribbonPoint(i,min(tip,u+1/26));
+        const drop=cut*max(0,1-abs(0.76-u)*3);
+        a[1]-=drop*344;b[1]-=drop*344;
+        const edge=(p,d,y)=>[p[0]+d*38,p[1]+y,p[2]];
+        for(const d of sides)space.face(c,P,[edge(a,d,-22),edge(b,d,-22),edge(b,d,0),edge(a,d,0)],ink);
+        space.face(c,P,[edge(a,-1,0),edge(b,-1,0),edge(b,1,0),edge(a,1,0)],team[i],team[i],2);
+        space.seg(c,P,edge(a,-1,2),edge(b,-1,2),white,3);
+      }
+      if(tip>0&&tip<1){
+        const p=ribbonPoint(i,tip);
+        queue.push(M.item(c,P,asset('pencil'+i,()=>M.lathe([[0,0],[16,49],[16,191],[0,191]],8,M.mats.paint(team[i]))),{at:p,turn:[0.44,0,-0.29]},lamps));
+      }
     }
-    const p=pos(635,324);
-    actor(c,5,7,p[0],p[1],229*834/p[2]);
-  }
-  function paint(c,X,Y,t){
-    desktop(c,X,Y,t);windowBox(c,-469,-429,938,831,'Untitled - Paint',grey);
-    text(c,-430,-341,'File  Edit  View  Image  Colors',25,ink,'left');
-    box(c,-346,-319,793,608,white);
-    for(let j=0;j<10;j++)button(c,-402,j*59-289,77,['✎','A','/','O','+','[]','S','*','~','?'][j]);
-    for(let j=0;j<14;j++)frame(c,-412+j*60,319,54,53,[ink,teal,navy,grey,white,...team,acid,cyan,pink,amber][j],ink,white,3);
-    const erase=rise(t,7,12);
-    for(const i of five){
-      const ramp=phase(t,i*0.58,i*0.58+4.1);
-      const p=u=>[-316+u*721,218-i*74-82*sin(PI*u)+16*sin(u*13+i)];
-      const pts=many(65,j=>p(ramp*j/64)).filter(([x])=>x<389-697*erase);
-      if(pts.length>1)line(c,pts,team[i],14);
-      const a=p(max(0,ramp-0.13-0.075*i));
-      actor(c,i,i%2?8:2,a[0]+24,a[1]+(Y+258)*rise(t,7.6+i*0.53,10+i*0.53)+31*sin(t*5+i),122);
-      if(ramp<1&&ramp>0)pointer(c,...p(ramp),0.71);
+    const v=gate(t,9,11,16.4,18);
+    if(v){
+      const x=lerp(338,-348,phase(t,12.2,16.8)),at=[x,116,1391];
+      const eraser=asset('eraser',()=>M.join(M.block(166,74,254,M.mats.paint('#f55499')),M.move(M.block(166,48,254,M.mats.paint(white)),{at:[0,74,0]})));
+      queue.push(M.item(c,P,eraser,{at,scale:v,turn:[0,0.36,0]},lamps));
+      const p=P.proj(at);
+      if(p)pixels(c,p[0],p[1],frac(t*1.51),pink,113);
     }
-    const x=389-697*erase;
-    actor(c,5,erase?7:1,x-32,51,242);
-    frame(c,x-66,-37,92,79,'#ff87b1');box(c,x-61,-29,82,26,white);
-    pixels(c,x,0,frac(t*1.61),pink,116);
-  }
-  function cards(c,X,Y,t){
-    desktop(c,X,Y,t);windowBox(c,-446,-391,892,768,'Solitaire','#00772d');
-    for(let i=0;i<7;i++)frame(c,-412+i*120,-306,99,139,i<3?navy:grey);
-    for(let j=0;j<138;j++){
-      const u=phase(t,j*0.056,j*0.056+5.4);
-      if(!u||u===1)continue;
-      const x=lerp(-327+(j%7)*117,(noise(j+235)*2-1)*(X+246),u);
-      const y=lerp(-223,Y+249,u)-254*abs(sin(u*PI*3))*(1-u);
-      pose(c,x,y,0.77+u*0.91,sin(j+t)*u*0.63);
-      frame(c,-54,-76,108,152,white,grey,ink,3);
-      const col=j%2?'#be1529':ink;
-      text(c,-31,-35,'A23456789TJQK'[j%13],27,col);
-      text(c,0,30,'♣♥♠♦'[j%4],54,col);c.restore();
-      if(j%22===0)actor(c,j/22%6,8,x,y-57,141,-u);
-    }
-  }
-  function folders(c,X,Y,t){
-    desktop(c,X,Y,t);
-    const P=space.aim([355*sin(t*0.77),162,-811],[0,0,0],0,{f:811});
-    for(let j=11;j>=0;j--){
-      const z=451*((j+12-0.84*t)%12)-535,d=j%2?1:-1;
-      const a=1.29*rise(t,j*0.71,j*0.71+1.5);
-      const p=(x,y)=>[d*(291+x*cos(a)),361-y,z+x*sin(a)];
-      pane(c,P,p,577,677,'#ffe893');
-      space.face(c,P,[p(0,86),p(126,86),p(209,188),p(561,188),p(561,644),p(0,644)],amber,ink,3);
-    }
-    windowBox(c,-388,-420,776,121,'Explorer   /   C:\\INET\\ARCADE',white);
-    text(c,0,-324,'Edit   Cut    Copy    Paste    Delete',27,ink);
-    const jump=frac(t*0.38),side=floor(t*0.38)%2?1:-1;
-    actor(c,5,7,side*237,105,273*(1-rise(jump,0.79,1)));
-    pixels(c,-side*237,0,phase(jump,0,0.36),pink);
-    button(c,side*206,-183,178,jump<0.52?'Paste':'Cut',jump>0.78);
-    pointer(c,side*195,-165,1);
-    for(const i of five)actor(c,i,2,138*(i-2),329+32*sin(8*t+i),179);
   }
 
+
+  function avalanche(c,P,t,queue){
+    for(let i=0;i<46;i++){
+      const u=phase(t,19+i*0.206,24+i*0.206);
+      if(!u||u===1)continue;
+      const a=i*2.4+t*1.6;
+      const p=[(i%2?1:-1)*(261+441*u)+113*sin(a),52+565*sin(u*PI)-423*u,2714-1472*u];
+      queue.push({d:space.depthKey(P,p),draw:()=>alpha(c,gate(u,0,0.08,0.71,0.96),()=>drawCard(c,P,i,p,a,2.6*u+0.27*i,0.68))});
+    }
+    for(const i of five){
+      const p=surf(i,t);
+      const u=gate(t,12,15,34,36);
+      if(u)queue.push({d:space.depthKey(P,p)+1,draw:()=>drawCard(c,P,i,p,0.28*sin(t+i),0.12*sin(t*2+i),u)});
+    }
+  }
+  function directories(c,P,t,queue){
+    const yellow=asset('folder',()=>M.mats.paint('#ffd358'));
+    const flap=asset('flap',()=>M.block(267,226,16,yellow));
+    const back=asset('back',()=>M.join(flap,M.move(M.block(123,68,15,yellow),{at:[-71,196,0]}),
+      M.move(M.block(233,196,8,M.mats.paint(white)),{at:[0,33,-19]})));
+    for(let j=4;j>=0;j--)for(const d of sides){
+      const z=3070+354*j,x=d*458;
+      if(z<P.pos[2]+108)continue;
+      const a=gate(t,32+j*3,34+j*3,36+j*3,37+j*3);
+      const turn=-d*0.34;
+      queue.push(M.item(c,P,back,{at:[x,4,z+44],turn:[0,turn,0]},lamps));
+      queue.push(M.item(c,P,flap,{at:[x,4,z],turn:[-0.25-1.01*a,turn,0]},lamps));
+      if(a){
+        const p=P.proj([x,322,z]);
+        if(p)queue.push({d:p[2],draw:()=>button(c,p[0],p[1],137,d===(j%2?1:-1)?'Paste':'Cut',a>0.79)});
+      }
+    }
+  }
+  function copyStorm(c,P,t,queue){
+    const u=rise(t,45,56);
+    for(let i=0;i<floor(115*u);i++){
+      const a=i*2.4+0.69*t,r=411+noise(i)*889;
+      const p=[r*sin(a),168+noise(i+103)*812-277*u,4588+r*cos(a)];
+      if(P.view(p)[2]<236)continue;
+      queue.push({d:space.depthKey(P,p),draw:()=>{
+        const pic=asset('copy'+i%4,()=>M.texture(313,246,g=>{
+          windowBox(g,0,0,313,246,'Copy '+i%4,navy);
+          actor(g,5,i%4,153,229,172);
+        }));
+        M.sheet(c,P,(x,y)=>[p[0]+(x-0.5)*313*abs(cos(a)),p[1]-y*246,p[2]-(x-0.5)*313*sin(a)*Math.sign(cos(a))],pic,{nu:2,nv:2});
+      }});
+    }
+  }
+  // Raised menu strips are part of the world, anchored at the far
+  // edge of each application. Fold them flat before the team passes.
+  function header(c,P,id,z,visibility){
+    if(!visibility)return;
+    const pic=asset('menu'+id,()=>M.texture(708,98,g=>{
+      frame(g,0,0,708,98,grey);
+      box(g,7,7,694,84,navy);
+      text(g,81,66,apps[id],45,white,'left');
+      frame(g,23,29,36,37,team[id+2]);
+      button(g,641,49,71,'×');
+    }));
+    const a=visibility*PI/2;
+    const height=visibility*346;
+    for(const d of sides)space.seg(c,P,[d*321,0,z],[d*321,height,z],grey,10);
+    M.sheet(c,P,(u,v)=>[(u-0.5)*708,height+98*(1-v)*sin(a),z+98*(1-v)*cos(a)],pic,{nu:6,nv:2});
+  }
+  function runway(c,X,Y,t){
+    const tilt=rise(t,-26,-17);
+    const track=607*rise(t,0,7)+802*rise(t,7,16)+1451*rise(t,16,34)+1529*rise(t,34,45);
+    const bank=0.95*sin((t+19)*0.27)*tilt;
+    const distance=846+96*sin(0.41*t)+113*gate(t,18,21,30,34);
+    const eye=[distance*sin(bank),lerp(0,477+202*cos(t*0.47),tilt),track-lerp(1000,distance*cos(bank),tilt)];
+    const P=space.aim(eye,[0,tilt*(112+161*gate(t,17,21,29,33)),track],0,{f:lerp(1000,767,tilt)});
+    const queue=[];
+    if(tilt<1)desktop(c,X,Y,t+60);
+    alpha(c,tilt,()=>backdrop(c,X,Y,P,t));
+    for(const [id,z] of [[2,4920],[2,3820],[1,2720],[0,1620]])deck(c,P,id,z);
+    if(t<10){
+      const pic=asset('arena',()=>M.texture(892,763,g=>{
+        windowBox(g,0,0,892,763,'INET Arcade  /  MEGA.EXE');
+        g.beginPath();g.rect(9,54,874,697);g.clip();
+        pose(g,446,406,0.72);grid(g,641,512,34);bars(g,48,true);
+        text(g,0,-152,'K.O.',106,amber);g.restore();
+      }));
+      const surface=(u,v)=>[lerp(892,1184,tilt)*(u-0.5),(391-763*v)*cos(tilt*PI/2),(0.5-v)*1070*sin(tilt*PI/2)];
+      M.sheet(c,P,surface,pic,{nu:8,nv:10});
+    }
+    header(c,P,0,2098,gate(t,-4,2,13,17));
+    header(c,P,1,3218,gate(t,15,18,27,32));
+    header(c,P,2,5054,gate(t,30,35,45,50));
+    if(t>=4&&t<20)paintBattle(c,P,t,queue);
+    if(t>=12&&t<36)avalanche(c,P,t,queue);
+    if(t>=20)directories(c,P,t,queue);
+    if(t>=45)copyStorm(c,P,t,queue);
+    const enemy=bad(t);
+    const escape=rise(t,-26,-17);
+    if(t<0){
+      enemy[0]=lerp(184,244,escape);
+      enemy[1]=lerp(-188,0,escape)+224*sin(PI*escape);
+      enemy[2]=lerp(0,264,escape)-253*sin(PI*escape);
+      if(t<-17){
+        const p=P.proj(enemy);
+        const q=P.proj([446,32,0]);
+        const edge=[p[0]-41,p[1]-129];
+        line(c,[q,edge,[edge[0]-62,edge[1]+59]],ink,24*(1-tilt));
+        line(c,[q,edge,[edge[0]-62,edge[1]+59]],grey,17*(1-tilt));
+        pixels(c,...q.slice(0,2),phase(t,-26,-24),cyan);
+      }
+    }
+    // The glitch throws the torn title bar down the rows of players.
+    // The impact travels right to left, the same timing used by route().
+    if(t>-17&&t<-12){
+      const u=phase(t,-17,-12),p=[lerp(266,-477,u),94+48*sin(u*PI),lerp(261,-672,u)];
+      const bar=asset('titleBar',()=>M.texture(801,71,g=>{
+        frame(g,0,0,801,71,grey);
+        box(g,7,7,787,57,navy);
+        text(g,25,48,'MEGA.EXE  -  Not responding',35,white,'left');
+        button(g,754,35,62,'×');
+      }));
+      queue.push({d:space.depthKey(P,p),draw:()=>alpha(c,gate(u,0,0.1,0.84,1),()=>{
+        const a=u*4.16;
+        M.sheet(c,P,(x,y)=>[p[0]+(x-0.5)*817*cos(a),p[1]-71*y,p[2]+(x-0.5)*817*sin(a)],bar,{nu:9,nv:1});
+      })});
+    }
+    // Cut and Paste carry the attacker between the physical folder flaps.
+    const blink=frac((t-34)/3);
+    const scale=t>=34&&t<47?gate(blink,0,0.14,0.78,1):1;
+    queue.push({d:space.depthKey(P,enemy),draw:()=>{
+      sprite(c,P,5,enemy,(248+61*escape)*scale,t,t>33?7:floor(abs(t)*5)%2);
+      const v=P.proj(enemy);
+      if(t>=34&&t<46&&v)pixels(c,v[0],v[1]-128,phase(blink,0,0.23),pink,192);
+    }});
+    for(const i of five){
+      const p=route(i,t);
+      const enter=rise(t,-24+0.53*i,-18+0.53*i);
+      const beat=t-21-i*1.89;
+      const counter=t-34-i*3;
+      const attack=gate(beat,0,0.51,0.92,1.5)+gate(counter,1,1.23,1.34,1.82);
+      if(counter>0&&counter<2.6){
+        const reach=gate(counter,0.11,1.14,1.34,2.54);
+        p[0]=lerp(p[0],enemy[0]+(i%2?-116:116),reach);
+        p[2]=lerp(p[2],enemy[2]-45,reach);
+        p[1]+=97*sin(PI*reach);
+      }
+      if(t<0){
+        p[0]=lerp(-118,p[0],enter);p[1]=lerp(-188,p[1],enter)+173*sin(PI*enter);p[2]*=enter;
+      }
+      queue.push({d:space.depthKey(P,p),draw:()=>{
+        if(attack){
+          const a=P.proj(p),b=P.proj(enemy);
+          if(a&&b){
+            bolt(c,a[0],a[1]-61,b[0],b[1]-106,floor(t*17),attack,team[i]);
+            pixels(c,b[0],b[1]-106,frac(t*2),team[i],99);
+          }
+        }
+        sprite(c,P,i,p,(i===0?217:189*enter),t,attack?9:floor(abs(t)*6)%3,enemy[0]<p[0]);
+      }});
+    }
+    space.paint(queue);
+    const tear=rise(t,53,60);
+    if(tear)for(const d of sides){
+      const pts=many(49,i=>[d*tear*(X+202+111*sin(i*1.63)),-Y+2*Y*i/48]);
+      poly(c,[...pts,[0,Y],[0,-Y]],blue);
+      line(c,pts,grey,11);
+    }
+    const p=P.proj([377*cos(t*0.39),514+42*sin(t*2),track+137]);
+    return p;
+  }
 
   const mask=[
     '##           ##',' ##         ## ','  ###     ###  ','  ###########  ',
@@ -423,48 +679,28 @@
     }
     if(t>14)for(const d of sides)glow(c,d*154,-103,137,pink,rise(t,14,17));
   }
-  function overflow(c,X,Y,t){
-    desktop(c,X,Y,t);
-    const count=min(156,1+floor(0.99*t*t));
-    for(let i=0;i<count;i++){
-      const x=i?lerp(-X-57,X-204,noise(i+41)):-201;
-      const y=i?lerp(-Y-81,Y-183,noise(i+82)):-149;
-      windowBox(c,x,y,318,237,'Copy '+i,navy);
-      actor(c,5,floor(t*4+i)%2,x+152,y+207,146);
-    }
-    for(let j=0;j<min(count,14);j++)button(c,-X+239+j*142,Y-31,139,'Copy '+j,true);
-    const tear=rise(t,8,14);
-    if(!tear)return;
-    for(const d of sides){
-      const pts=many(56,i=>[d*tear*(X+388+124*sin(i*1.3))-d*136*tear,-Y+2*Y*i/55]);
-      poly(c,[...pts,[0,Y],[0,-Y]],blue);
-      line(c,pts,grey,11);
-    }
-  }
   function trail({pieces,duration}){
     loadArt();
     const sc=theatre(),{X,Y,shoot}=sc,part=casing(sc);
     for(const p of pieces)p.style.visibility='hidden';
     return shoot(duration,(b,c,t)=>{
-      if(t<9)fold(b,X,Y,t);
-      else if(t<22)paint(b,X,Y,t-9);
-      else if(t<34)cards(b,X,Y,t-22);
-      else if(t<46)folders(b,X,Y,t-34);
-      else if(t<60)overflow(b,X,Y,t-46);
-      else fault(b,X,Y,t-60);
-      const drop=gate(t,4,8,44,52);
-      // A selected file follows the cursor, then gets swallowed by the
-      // copied processes. The wizard picks it back up after the crash.
-      const x=307*cos(t*0.49),y=-201+51*sin(t*1.8);
-      part(x,y,0.87,0,drop);
-      alpha(b,drop,()=>{
-        box(b,x-49,y-49,98,98,'#000080bb');
-        box(b,x-68,y+51,136,32,navy);
-        text(b,x,y+74,'CORE.SYS',23);
-      });
-      alpha(c,drop,()=>pointer(c,x+27,y+21,0.86));
+      if(t<60){
+        const p=runway(b,X,Y,t);
+        const drop=gate(t,4,8,44,52);
+        if(p&&drop){
+          const [x,y,z]=p,size=767/z;
+          part(x,y,0.87*size,0,drop);
+          alpha(b,drop,()=>{
+            pose(b,x,y,size);
+            box(b,-49,-49,98,98,'#000080bb');
+            box(b,-68,51,136,32,navy);
+            text(b,0,74,'CORE.SYS',23);
+            b.restore();
+          });
+          alpha(c,drop,()=>pointer(c,x+27*size,y+21*size,0.86*size));
+        }else part(0,0,1,0,0);
+      }else fault(b,X,Y,t-60);
       scan(c,X,Y);
-      wash(c,X,Y,1-rise(t,0,1),teal);
     },()=>{for(const p of pieces)p.style.visibility='';}).stop;
   }
 
