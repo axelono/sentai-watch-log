@@ -301,6 +301,5 @@ The dated log is in HISTORY.md. Add a line there for a new decision, and correct
 ## Known issues
 
 - **GoGoFive lags on a PC.** Left for the optimization week on Axel's word (2026-12-21). First fix: don't draw the buildings hidden behind the front row in the street shots.
-- **Gekiranger's frame guard** resets the canvas transform (see “Code habits”), so a skipped frame can shift the picture.
 - **Logging** still goes through GitHub with a token saved on the device. Axel wants a cleaner way later.
 - At 320 px wide the old page had empty space around the bay. Nobody has checked it on the new one.
