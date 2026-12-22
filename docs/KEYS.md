@@ -25,7 +25,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
-| 18 | Megaranger | ChatGPT | Inside a late-90s home computer, from desktop to motherboard | The game saves to floppy and the camera returns to the bedroom |
+| 18 | Megaranger | ChatGPT | The desktop folds into a city of application windows | Pipes draw the key on the CRT in the empty computer room |
 | 19 | Gingaman | ChatGPT | One village above and below the water | The tree grows and a golden leaf lands in five ripples |
 | 20 | GoGoFive | Claude | A blueprint map that tilts up into a burning city at night | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
 | 21 | Timeranger | Claude | A giant hourglass with 3000 above and 2000 below | One last grain falls into the key's sixth socket |
@@ -218,13 +218,13 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 18. Megaranger
 
-**Megaranger — Beyond the Screen.** The pixel cursor escorts part 18, the core casing, through a late-90s home computer.
+**Megaranger — End Task.** Windows 98 stays visible through the fight. Keep the five-player sprite sheet, stepped cursor key and core casing (part 18).
 
-- **Player One (60s)** starts in a bedroom. The key boots the CRT and the camera pushes through the glass into a five-player tag fight. The glitch pulls its health bar off the screen and swings it hard enough to crack the glass.
-- **Breaking the Fourth Wall (61s)** sends the cursor and casing across falling windows. The camera dives into the motherboard, looks back at the pursuing glitch and rolls through a cooling fan.
-- **The Final Boss (65s)** takes control of the robot’s arms. Five fighters anchor the robot while the casing locks in. One punch sends the boss back through the polygon world, desktop and sprite arena. The game saves to floppy and the camera returns to the bedroom.
+- **Insert Coin (60 s).** Boot the CRT. The five-player arcade trial ends, but the defeated opponent steps out dragging the window border. INET recruits all five players. Accept turns the key.
+- **Desktop Warfare (78 s).** Application windows fold into platforms. Paint paths disappear under the eraser, Solitaire cards bury the desktop and the enemy pastes itself through Explorer. Copies overwhelm the taskbar and tear the wallpaper open. The crash text assembles into the new boss.
+- **End Task (108 s).** Stacked windows and progress bars form a city. The hardware wizard installs CORE.SYS. The robot shields itself with a title bar, the cursor recovers a deleted arm and the robot resizes the enemy by its corner. They wrestle the cursor onto Close. The windows collapse into a pixel shower. In the empty computer room, the pipes screensaver draws the key.
 
-The shared theatre layers Canvas scenery and the existing fighter sheet around the SVG key, casing and articulated robot. Reduced motion skips the sequence.
+Canvas, projected windows, the posed robot model and SVG key and part. Reduced motion skips the custom acts.
 
 ### 19. Gingaman
 
