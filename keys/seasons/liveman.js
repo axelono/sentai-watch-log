@@ -67,7 +67,7 @@
     for (const [y0, y1, zz] of [[0, 253, zb], [253, KEYH, z]]) { const p = (u, v) => placeP(pl, [(ahead ? u - 0.5 : 0.5 - u) * 240, lerp(y1, y0, v), zz]); sheetPart(c, P, p, keyArt(), y0, y1, a); }
   }
   function sheetPart(c, P, p, pic, y0, y1, a) {
-    const whole = part(pic, y0, y1), cut = whole.done ? fit(whole, across(P, p)) : whole; c.save(); c.globalAlpha *= a; sheet(c, P, p, cut, { nu: 4, nv: 5, alpha: true, back: null }); c.restore();
+    const whole = part(pic, y0, y1), cut = whole.done ? fit(whole, seen(P, p, whole)) : whole; c.save(); c.globalAlpha *= a; sheet(c, P, p, cut, { nu: 4, nv: 5, alpha: true, back: null }); c.restore();
   }
   const smaller = new Map();
   function fit(pic, px) { // a picture seen small is drawn from a smaller copy, halved step by step, so it does not break into specks
@@ -75,7 +75,11 @@
     let i = 0; while (px * 1.5 < list[i].width && list[i].width > 24) { if (!list[i + 1]) { const q = list[i]; list.push(texture(Math.ceil(q.width / 2), Math.ceil(q.height / 2), (c, w, h) => { c.imageSmoothingQuality = 'high'; c.drawImage(q, 0, 0, w, h); })); } i++; }
     return list[i];
   }
-  const across = (P, p) => { const a = P.view(p(0, 0.5)), b = P.view(p(1, 0.5)); if (a[2] <= P.near || b[2] <= P.near) return 1e9; const q = P.screen(a), r = P.screen(b); return Math.hypot(q[0] - r[0], q[1] - r[1]) * min(2, globalThis.devicePixelRatio || 1); };
+  const seen = (P, p, pic) => { // how wide the picture is on screen in pixels, less when it is seen edge on
+    const at = (u, v) => { const q = P.view(p(u, v)); return q[2] > P.near ? P.screen(q) : null; }, a = at(0, 0.5), b = at(1, 0.5), d = at(0.5, 0), e = at(0.5, 1); if (!a || !b || !d || !e) return 1e9;
+    const x = [(b[0] - a[0]) / pic.width, (b[1] - a[1]) / pic.width], y = [(e[0] - d[0]) / pic.height, (e[1] - d[1]) / pic.height], big = max(hypot(...x), hypot(...y), 1e-6), thin1 = abs(x[0] * y[1] - x[1] * y[0]) / big;
+    return pic.width * min(big, 2 * thin1) * min(2, root.devicePixelRatio || 1);
+  };
   const cuts = new Map();
   function part(pic, y0, y1) { // a strip of the key's drawing as its own picture, taken once it has decoded
     const id = y0 + ':' + y1; let t = cuts.get(id); if (t && t.done) return t;
@@ -328,7 +332,7 @@
       if (H.lit > 0.05) items.push({ d: depthKey(P, [d.at[0], 200, d.at[2] - d.r]) - 20, draw: () => lay(c, () => spot(c, P, [d.at[0], d.h + 40, d.at[2] - d.r * 0.7], d.r * 1.3, '#ffcf88', 0.42 * H.lit)) });
     }
     if (see([460, 700, 2000], 700)) put(items, c, P, towerMesh(), { at: [470, 0, 1960] }, B);
-    if (see([0, 100, 980], 300)) { put(items, c, P, porch(), { at: [0, 0, 1010] }, B); items.push({ d: depthKey(P, [0, 330, 900]), draw: () => { const p = (u, v) => [(u - 0.5) * 190, 440 - v * 190, 962]; sheet(c, P, p, crestAt(across(P, p)), { nu: 4, nv: 4, alpha: true }); } }); }
+    if (see([0, 100, 980], 300)) { put(items, c, P, porch(), { at: [0, 0, 1010] }, B); items.push({ d: depthKey(P, [0, 330, 900]), draw: () => { const p = (u, v) => [(u - 0.5) * 190, 440 - v * 190, 962]; sheet(c, P, p, crestAt(seen(P, p, crest())), { nu: 4, nv: 4, alpha: true }); } }); }
     for (const [x, z, s, k] of TREES()) if (!o.clearing?.(x, z) && see([x, 100, z], 120, 6000)) put(items, c, P, (P.view([x, 100, z])[2] > 1500 * P.f / 700 ? treeFar() : treeMesh())[k], { at: [x, 0, z], scale: s, turn: [0, x, 0.02 * sin(T * 0.8 + x)] }, B);
     for (const [x, z] of POSTS) if (!o.clearing?.(x, z) && see([x, 100, z], 60, 4200)) { put(items, c, P, postMesh(), { at: [x, 0, z] }, B); if (H.lit > 0.3) items.push({ d: depthKey(P, [x, 224, z]) - 24, draw: () => lay(c, () => spot(c, P, [x, 224, z], 130, '#ffd890', 0.6 * H.lit)) }); }
     if (see(FOUNT, 280)) { items.push({ d: depthKey(P, FOUNT) + 230, draw: () => { paint(faces(c, P, poolMesh(), { at: FOUNT }, null, { beams: B })); water(c, P, H, T); } }); }
