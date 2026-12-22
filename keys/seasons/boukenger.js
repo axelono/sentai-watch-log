@@ -62,7 +62,7 @@
   function drawKey(c, P, k, B) { // in the order its layers lie, so nothing on its face sinks into it
     const M = keyMesh(), pl = { at: k.at, R: k.R, scale: k.s }, o = { beams: B }, ahead = dot(app(k.R, [0, 0, -1]), sub(P.pos, add(k.at, app(k.R, [0, 417 * k.s, 0])))) > 0;
     sorted(c, P, M.body, pl, null, o); sorted(c, P, M.bow, pl, null, o); for (const m of ahead ? M.front : M.back) sorted(c, P, m, pl, null, o);
-    if (k.needle && ahead) sorted(c, P, needleMesh(), { at: add(k.at, app(k.R, [0, 421 * k.s, -21 * k.s])), R: mul(k.R, NEEDLED), scale: k.s * 1.02 }, null, o);
+    if (k.needle) sorted(c, P, needleMesh(), { at: add(k.at, app(k.R, [0, 421 * k.s, (ahead ? -21 : 21) * k.s])), R: mul(k.R, NEEDLED), scale: k.s * 1.02 }, null, o);
   }
   // Its needle, which leaves it and leads the way: a long lozenge along +z (its point), as long as it is asked to be.
   const needleMesh = lazy(() => {
