@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kit demo · modelled objects, before and after</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10131a;color:#eee6d2;font:15px system-ui,sans-serif;min-height:100vh;overflow:hidden;touch-action:none}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;background:#10131ae6}
+button{background:#2c3a55;color:#fff;border:2px outset #7f95c0;padding:10px 12px;font-weight:bold;cursor:pointer;min-height:44px}
+button[aria-pressed=true]{background:#82302a;border-color:#d0a783}
+#note{font:13px monospace;color:#cbbf9f}
+#wipe{position:fixed;top:0;bottom:0;width:44px;margin-left:-22px;z-index:65;cursor:ew-resize;touch-action:none;background:none;border:0;padding:0}
+#wipe::before{content:"";position:absolute;left:20px;top:0;bottom:0;width:4px;background:#fff;box-shadow:0 0 6px #000}
+#wipe::after{content:"◀ ▶";position:absolute;left:0;top:48%;width:44px;height:44px;border-radius:50%;background:#fff;color:#10131a;display:grid;place-items:center;font:bold 12px sans-serif;box-shadow:0 0 8px #000}
+.tag{position:fixed;top:12px;z-index:64;padding:4px 10px;background:#000a;font:bold 14px system-ui;pointer-events:none}
+#tb{left:12px}#ta{right:12px}
+</style>
+<div class="tag" id="tb">Before</div><div class="tag" id="ta">After</div>
+<button id="wipe" role="slider" aria-label="Drag to compare before and after" aria-valuemin="0" aria-valuemax="100"></button>
+<div class="bar" role="toolbar" aria-label="Scenes">
+ <button data-scene="city">Robot in the city</button>
+ <button data-scene="team">The team</button>
+ <button data-scene="bench">Objects under a lamp</button>
+ <span id="note">Drag the white line to compare.</span>
+</div>
+<script src="../../keys/key-turn-kit.js"></script>
+<script src="../../keys/key-models.js"></script>
+<script src="kit-models.js"></script>
+<script>
+// Plays a demo scene twice in one frame: left of the line as the kit drew it before, right of it with canvas.model.
+// ?scene=city|team|bench, ?wipe=0 to 1 (where the line starts), ?speed=0.25, ?t=12 holds a frame.
+(function () {
+  const q = new URLSearchParams(location.search), speed = +q.get('speed') || 1, hold = q.has('t') ? +q.get('t') : null, bar = document.getElementById('wipe');
+  let job, current, wipe = q.has('wipe') ? +q.get('wipe') : 0.5;
+  function setWipe(v) { wipe = Math.max(0, Math.min(1, v)); bar.style.left = wipe * 100 + '%'; bar.setAttribute('aria-valuenow', Math.round(wipe * 100)); document.getElementById('tb').hidden = wipe < 0.08; document.getElementById('ta').hidden = wipe > 0.92; }
+  setWipe(wipe);
+  bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.onpointermove = m => setWipe(m.clientX / innerWidth); });
+  bar.addEventListener('pointerup', () => { bar.onpointermove = null; });
+  bar.addEventListener('keydown', e => { const d = { ArrowLeft: -0.05, ArrowRight: 0.05 }[e.key]; if (d) setWipe(wipe + d); });
+  function run(name) {
+    const sc = KitModelScenes[name] || KitModelScenes.city;
+    document.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scene === name)));
+    job?.stop();
+    const th = SentaiKeyTurnKit.canvas.theatre(), { X, Y } = th;
+    let told = false;
+    job = th.shoot(sc.ms, (b, c, t) => {
+      const cut = -X + 2 * X * wipe;
+      for (const after of [false, true]) {
+        const x0 = after ? cut : -X, w = after ? X - cut : cut + X;
+        if (w < 1) continue;
+        b.save(); b.beginPath(); b.rect(x0, -Y, w, 2 * Y); b.clip();
+        try { sc.draw(b, t, X, Y, after); } catch (e) { if (!told) { told = true; console.warn('kit demo: skipped a frame', e); } }
+        b.restore();
+      }
+    }, () => {});
+    for (const a of document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().duration === sc.ms)) { a.playbackRate = speed; if (hold !== null) { a.currentTime = hold * 1000; a.pause(); } }
+    job.finished.then(() => { if (hold === null && current === name) run(name); });
+    current = name;
+  }
+  document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => run(b.dataset.scene)));
+  run(q.get('scene') || 'city');
+  // Dragging the line redraws a held frame too.
+  if (hold !== null) setInterval(() => { for (const a of document.getAnimations()) if (a.playState === 'paused') a.currentTime = hold * 1000 + (Date.now() % 2) * 0.01; }, 120);
+})();
+</script>

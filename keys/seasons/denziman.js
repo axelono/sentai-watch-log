@@ -1,4 +1,4 @@
-// Denziman — The Bell Beneath the Sea
+// Denziman — The Lights Come Back
 (function (root) {
   'use strict';
   const { themes, lerp } = root.SentaiKeyTurnKit;
@@ -98,7 +98,6 @@
     if(local>=0&&local<T.grow){phase=0;heat=local/T.grow;}
     else if(local>=T.grow&&local<T.grow+T.burn){phase=1;heat=1-(local-T.grow)/T.burn;}
     else if(T.again&&local>=T.grow+T.burn+T.gap&&local<T.end-T.start){phase=1;heat=0.8*(1-(local-T.grow-T.burn-T.gap)/T.burn);}
-    else if(local>=T.end-T.start&&local<T.end-T.start+0.3){phase=2;heat=1-(local-(T.end-T.start))/0.3;}  // afterimage
     return {phase,heat,n:T.n,slot,start:T.start};
   }
   // where a strike lands: a little off the aim point, never the same spot twice
@@ -108,16 +107,31 @@
   };
   // a bolt remembers when it first connected, so scorch marks only show strikes it has really made
   const connected=new Map();
-  // the thunder jolt: one small shake of the stage per big strike, never on every hit
+  // Strikes light the real models: bolts listed in LIGHTS report their heat here, and each act passes its key, robot or
+  // dog to shine(), which brightens them and throws a short shadow away from the bolt, easing off over a quarter second.
+  const flash={v:0,dx:1},LIGHTS=new Set([47,48,49,50,51,14,90,91,92,93,94,95,34,36,78]);
+  let shineV=0,shineT=0;
+  function shine(els,t){
+    const dt=max(0,min(0.1,t-shineT));shineT=t;
+    shineV=max(flash.v,shineV-dt*3.5);
+    const v=shineV,d=flash.dx;
+    for(const el of els)if(el)el.style.filter=v>0.02?`brightness(${(1+0.75*v).toFixed(2)}) drop-shadow(${(-d*16*v).toFixed(1)}px ${(11*v).toFixed(1)}px 3px rgba(2,4,22,${(0.8*v).toFixed(2)}))`:'';
+    flash.v=0;
+  }
+  // The jolt is kept for one or two chosen strikes per act (the first hit of each bolt listed here).
+  const JOLTS=new Set([14,92,21]);
+  // In the harbour the rain stops in the air while a strike burns (harbor() reads stillRain on the next frame).
+  let frozen=false,stillRain=-1,nextStill=-1;
+  // the thunder jolt: one clear shake of the stage, only on the chosen strikes
   let lastJolt='';
   function jolt(c,id,power){
     const page=c.canvas?.parentElement?.parentNode;
     if(!page||lastJolt===id||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
     lastJolt=id;
-    const d=2.2*power,a=noise(id.length+power*7)*tau;
+    const d=7*power,a=noise(id.length+power*7)*tau;
     page.animate([{transform:`translate(${(cos(a)*d).toFixed(1)}px,${(sin(a)*d).toFixed(1)}px)`},
       {transform:`translate(${(-cos(a)*d*0.5).toFixed(1)}px,${(-sin(a)*d*0.5).toFixed(1)}px)`},{transform:'translate(0,0)'}],
-      {duration:220,easing:'ease-out'});
+      {duration:320,easing:'ease-out'});
   }
   function bolt(c,t,a,b,seed,size,progress=1,colour=blue,depth=2) {
     const length=hypot(b[0]-a[0],b[1]-a[1]);
@@ -135,37 +149,48 @@
       if(!connected.has(seed)||connected.get(seed)>t)connected.set(seed,t);
       const since=connected.get(seed);
       hit=strikeAt(t,seed);
-      // 4. scorch marks: where the last few strikes landed, a spot glows white, cools to orange and fades
-      if(depth)for(let k=0;k<=6;k++){
-        const T=strikeTimes(seed,hit.slot-k),age=t-T.start-T.grow;
-        if(age<0||age>3.2||T.start<since)continue;
-        const p=landing(a,b,T.n,length),q=age/3.2,r=size*(2.4-q);
-        glow(c,...p,size*7*(1-q),q<0.25?white:copper,0.5*(1-q));
-        disc(c,...p,r,rgba(q<0.2?white:q<0.55?gold:copper,0.85*(1-q)));
+      if(depth){
+        // scorch marks: where the last strikes landed a spot burns white, cools through gold to copper over 4.5 s,
+        // and a thin curl of smoke rises off it
+        for(let k=0;k<=8;k++){
+          const T=strikeTimes(seed,hit.slot-k),age=t-T.start-T.grow;
+          if(age<0||age>4.5||T.start<since)continue;
+          const p=landing(a,b,T.n,length),q=age/4.5,r=size*(3.6-1.8*q);
+          glow(c,...p,size*10*(1-q),q<0.2?white:copper,0.55*(1-q));
+          disc(c,...p,r,rgba(q<0.15?white:q<0.45?gold:copper,0.9*(1-q)));
+          for(let m=0;m<3;m++){
+            const up=age*(26+m*9),sway=sin(age*2.3+m*2+T.n)*(6+age*7);
+            disc(c,p[0]+sway+(m-1)*size*2,p[1]-up-size*2,size*(1.2+age*1.3),rgba('#9aa3bd',0.32*(1-q)*min(1,age*3)));
+          }
+        }
+        // afterimage: each spent channel hangs on for 0.8 s, thick and violet, drifting upward as it fades
+        for(let k=0;k<=1;k++){
+          const T=strikeTimes(seed,hit.slot-k),age=t-T.end;
+          if(age<0||age>0.8||T.start<since)continue;
+          const g=leaderTree(a,landing(a,b,T.n,length),T.n,depth>1?0.28:0.15,0.64),q=1-age/0.8;
+          c.save();c.translate(0,-age*18);
+          veil(c,0.6*q*q,()=>{
+            channel(c,g.main,size*1.5,1,'#a08cff');
+            for(const br of g.branches)channel(c,br,size*0.6,0.7,'#a08cff');
+          });
+          c.restore();
+        }
       }
-      // 2. sheet lightning: now and then, in the dark between strikes, a dim patch glows behind the bolt's source
+      // sheet lightning: rarely, in the dark between strikes, a patch glows behind the bolt's source
       if(hit.phase<0){
         const sheet=floor(t*2.2+seed),n=seed*53+sheet,u=wrap(t*2.2+seed);
-        if(noise(n)<0.3&&u<0.2){
+        if(noise(n)<0.18&&u<0.2){
           const x=a[0]+(noise(n+1)-0.5)*length*0.8,y=a[1]+(noise(n+2)-0.3)*length*0.25;
           c.save();c.globalCompositeOperation='destination-over';
-          glow(c,x,y,min(160,length*0.45)*(0.7+noise(n+3)*0.5),colour,0.22*sin(PI*u/0.2));
+          glow(c,x,y,min(180,length*0.5)*(0.7+noise(n+3)*0.5),colour,0.32*sin(PI*u/0.2));
           c.restore();
         }
         glow(c,aim[0],aim[1],size*8,colour,0.25);
-        return;
+        return {phase:-1,heat:0};
       }
       const end=landing(a,b,hit.n,length);
-      // 5. a second stroke reuses the first stroke's channel, as real restrikes do
+      // a second stroke reuses the first stroke's channel, as real restrikes do
       tree=leaderTree(a,end,hit.n,depth?(depth>1?0.28:0.15):0,0.64);
-      if(hit.phase===2){
-        // 3. afterimage: the spent channel lingers as a faint blue-violet ghost
-        veil(c,0.45*hit.heat,()=>{
-          channel(c,tree.main,size*0.9,1,'#8d7dff');
-          for(const br of tree.branches)channel(c,br,size*0.4,0.6,'#8d7dff');
-        });
-        return;
-      }
       if(hit.phase===0){s=hit.heat*tree.steps;main=upTo(tree.main,s);alpha=0.8;}
       else{s=Infinity;main=tree.main;alpha=0.35+0.65*hit.heat;}
       b=end;
@@ -182,8 +207,9 @@
       const reach=min(190,length*0.55);
       glow(c,tip[0],tip[1],reach,colour,0.3*hit.heat);
       glow(c,a[0],a[1],reach*0.5,colour,0.12*hit.heat);
-      // 6. thunder jolt on the biggest strikes only, once per strike
-      if(depth>1&&size>=3.5&&hit.heat>0.85)jolt(c,seed+':'+hit.slot,min(1,size/5));
+      if(LIGHTS.has(seed)&&hit.phase===1){flash.v=max(flash.v,hit.heat*min(1,size/3));flash.dx=Math.sign(a[0]-tip[0])||1;}
+      if(JOLTS.has(seed)&&hit.heat>0.85)jolt(c,seed+':'+connected.get(seed).toFixed(2),1);
+      if(frozen&&hit.phase===1&&hit.heat>0.4){nextStill=hit.start;frozenRain(c,tip,hit.n,hit.heat,colour);}
     }
     // Sparks: chips off the channel, a spray at the searching tip, a fountain where it lands.
     const k=depth?1:0.35,count=main.length-1,scale=(min(1,length/220)+0.35)*1.4;
@@ -205,7 +231,45 @@
       if(searching)for(let j=0;j<floor(26*k);j++)flyer(seed*173+j,tip,noise(seed*173+j+3)*tau,0.6,scale*(28+44*noise(j+seed)),2.2,22);
       else for(let j=0;j<floor(70*k);j++)flyer(seed*197+j,tip,-PI/2+(noise(seed*197+j+5)-0.5)*PI*1.7,0.5,scale*(46+96*noise(j*3+seed)),1.2,70);
     });
+    return hit?{phase:hit.phase,heat:hit.heat,tip}:{phase:0,heat:alpha,tip};
   }
+  // Rain frozen in the strike: drops near the hit hang lit in the air while it burns.
+  function frozenRain(c,tip,n,heat,colour){
+    for(let j=0;j<150;j++){
+      const ang=noise(n+j*7)*tau,dist=30+noise(n*2+j*3)*330;
+      const x=tip[0]+cos(ang)*dist,y=tip[1]+sin(ang)*dist*0.9+50,fall=1-dist/360;
+      line(c,[[x,y],[x-3,y+11]],rgba(j%4?white:colour,0.9*heat*fall),1.7);
+      if(j%5===0)disc(c,x,y,1.6,rgba(white,heat*fall));
+    }
+  }
+  // Upward streamers: just before a leader connects, short sparks of channel climb off the target to meet it.
+  function streamer(c,t,from,to,seed,q,col){
+    if(q<=0)return;
+    const beat=floor(t*14+seed),dist=hypot(to[0]-from[0],to[1]-from[1]),head=Math.atan2(to[1]-from[1],to[0]-from[0]);
+    for(let s=0;s<3;s++){
+      const reach=(0.1+0.17*noise(seed*7+beat+s*3))*q*dist,ang=head+(noise(beat*3+s+seed)-0.5)*0.9;
+      const tr=leaderTree(from,[from[0]+cos(ang)*reach,from[1]+sin(ang)*reach],seed*977+beat*31+s,0.14,0.7);
+      channel(c,tr.main,1.5,0.9*q,col);
+      for(const br of tr.branches)channel(c,br,0.7,0.55*q,col);
+    }
+    glow(c,...from,46,col,0.4*q);
+  }
+  // Corona: violet arcs crawl over the key's metal while it charges, on the bow ring and down both edges of the blade.
+  function corona(c,center,scale,ang,t,q){
+    if(q<=0)return;
+    const cs=cos(ang),sn=sin(ang),at=([x,y])=>[center[0]+(x*cs-y*sn)*scale,center[1]+(x*sn+y*cs)*scale];
+    for(let j=0;j<18;j++){
+      const beat=floor(t*7+noise(j)*7),n=j*97+beat*13,u=wrap(noise(n)+t*0.35*(j%2?1:-1));
+      const pts=[];
+      for(let i=0;i<6;i++){
+        const v=u+i*0.012,jit=(noise(n+i*5)-0.5)*10;
+        if(j<11){const a=v*tau;pts.push(at([cos(a)*(CORONA.r+jit),CORONA.y+sin(a)*(CORONA.r+jit)]));}
+        else{const side=j%2?1:-1;pts.push(at([side*(CORONA.w+jit),CORONA.top+wrap(v)*CORONA.len]));}
+      }
+      channel(c,pts,1.2,q*(0.55+0.45*noise(n+1)),'#b9a6ff');
+    }
+  }
+  const CORONA={r:112,y:0,w:30,top:150,len:250};
 
   function sparks(c,p,t,r,seed) {
     if(t<0||t>1.4) return;
@@ -238,10 +302,10 @@
   const city=space.blocks({x:[-9,9],z:[0,13],skip:x=>abs(x)<2,
     height:(x,z)=>45+noise(x*46+z)**2*377});
   // where the rooftop lights are this frame (screen points), so the storm can strike them
-  let masts=[];
-  function harbor(c,X,Y,t,u,power){
+  let masts=[],harborP=null;
+  function harbor(c,X,Y,t,u,power,events=true){
     masts=[];
-    const P=space.aim([126*sin(6*u),63+412*u*u,-1470+3300*u],[0,149,172+3280*u],0,{f:640});
+    const P=harborP=space.aim([126*sin(6*u),63+412*u*u,-1470+3300*u],[0,149,172+3280*u],0,{f:640});
     const h=P.horizon;
     box(c,-X,-Y,2*X,2*Y,fade(c,0,h-774,0,h+12,night,'#202451',root.SentaiKeyTurnKit.mix('#795675','#d57362',power)));
     const moon=space.farPoint(P,0.24,0.41);
@@ -263,7 +327,7 @@
       }});
       if(s.seed%3===0){
         const pt=P.proj([s.cx,s.h+61,s.cz]);
-        if(pt&&abs(pt[0])<X*0.92&&pt[1]>-Y*0.6&&pt[1]<Y)masts.push({id:s.seed,p:pt,d:depth});
+        if(pt&&abs(pt[0])<X*0.92&&pt[1]>-Y*0.6&&pt[1]<Y)masts.push({id:s.seed,p:pt,d:depth,foot:P.proj([s.cx,0,s.cz])});
       }
     }
     for(let j=0;j<345;j++){
@@ -275,7 +339,7 @@
       const y=h+u*u*(Y-h);
       line(c,[[x,y],[x+32*u,y]],rgba(gold,0.45*(1-u)),1+3*u);
     }
-    if(t>20&&t<32){
+    if(events&&t>20&&t<32){
       const swell=gate(t,20.2,23,29,32);
       for(let i=0;i<5;i++){
         const u=wrap(0.21*t-i/5);
@@ -285,9 +349,57 @@
       if(centre)plume(c,centre[0],centre[1],t,swell);
     }
     space.paint(blocks);
+    const rt=stillRain>=0?stillRain:t;
     for(let i=0;i<103;i++){
-      const x=X*(2*noise(i)-1),y=2*Y*(wrap(t*(0.6+noise(i))+noise(13+i))-0.5);
+      const x=X*(2*noise(i)-1),y=2*Y*(wrap(rt*(0.6+noise(i))+noise(13+i))-0.5);
       line(c,[[x,y],[x-11,y+39]],'#c2e4ff57',1.6);
+    }
+  }
+  // The grime: dark oily smog that rolls in off the sea and smothers the city's lights. q 0..1 is how far it has
+  // come. Faceless and shapeless on purpose: a dirt that hates light, drawn our own way.
+  function grime(c,X,Y,t,q){
+    if(q<=0)return;
+    for(let i=0;i<70;i++){
+      const x=X*(2*noise(i)-1)*1.2+60*sin(t*0.3+i),lift=noise(i+5);
+      const y=Y*1.15-q*(Y*2.1)*lift+28*cos(t*0.4+i*1.7),r=150+noise(i+9)*230;
+      glow(c,x,y,r,i%5?'#07060a':'#1b1a10',0.8*min(1,q*1.6)*(0.55+0.45*lift));
+    }
+    for(let i=0;i<40;i++){
+      const x=X*(2*noise(i+70)-1),y=Y*(1-2*q*noise(i+90))+10*sin(t+i);
+      disc(c,x,y,1.4,rgba('#8c8a52',0.35*q*(0.5+0.5*sin(t*2+i))));
+    }
+  }
+  // The hidden base asleep under the city: rings of circuit cut into dark stone that wake from the centre out.
+  function vault(c,X,Y,t,wake){
+    box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,'#0b1220','#070b15','#03050a'));
+    for(let i=0;i<8;i++){
+      const r=70+i*72,on=rise(wake,i/9,i/9+0.22),col=i%3?aqua:gold;
+      ring(c,0,-40,r,'#16243a',10);
+      for(let j=0;j<24+i*6;j++){
+        const a=j*tau/(24+i*6)+i*0.4,len=0.06+0.08*noise(i*40+j);
+        const arc=seq(5,v=>polar(0,-40,a+len*v,r));
+        line(c,arc,rgba(col,0.15+0.75*on*(0.6+0.4*sin(t*3+j))),3);
+      }
+      for(let j=0;j<10;j++){
+        const a=j*tau/10+i*0.7,p=polar(0,-40,a,r),q=polar(0,-40,a,r+36),bend=polar(0,-40,a+0.08,r+36);
+        line(c,[p,q,bend],rgba(col,0.12+0.6*on),2);
+        const pulse=wrap(t*0.6+noise(i*10+j));
+        if(on>0.5)disc(c,...mix(p,q,pulse),3,rgba(white,on*(1-pulse)));
+      }
+      if(on>0)glow(c,0,-40,r*0.5,col,0.12*on);
+    }
+    for(let i=0;i<60;i++){
+      const x=X*(2*noise(i+3)-1),y=Y*(2*wrap(noise(i)-t*0.02)-1);
+      disc(c,x,y,1.3,rgba(gold,0.25+0.35*wake));
+    }
+  }
+  // In the last act the grime gathers into one churning mass over the bay; the lit city burns it apart.
+  function grimeMass(c,t,cx,cy,R,q,torn){
+    if(q<=0)return;
+    for(let i=0;i<46;i++){
+      const a=noise(i)*tau+t*(0.25+noise(i+3)*0.3)*(i%2?1:-1),d=R*(0.15+0.75*noise(i+7))*(1+torn*2.6*noise(i+11));
+      const x=cx+cos(a)*d,y=cy+sin(a)*d*0.6-torn*120*noise(i+13),r=R*(0.35+0.4*noise(i+17))*(1-torn*0.6);
+      glow(c,x,y,r,i%6?'#06050a':'#22201a',0.85*q*(1-torn));
     }
   }
   function deep(c,X,Y,t,depth,panic=0){
@@ -378,8 +490,8 @@
       const fadeIn=rise(t,0,1.6),dive=rise(t,6,10),wake=rise(t,12,14),ping=rise(t,15,18);
       const volts=rise(t,26,33),turn=rise(t,38,42),end=rise(t,44,46);
       b.globalAlpha=fadeIn;
-      if(dive<1)harbor(b,X,Y,t,rise(t,0,9),0);
-      veil(b,dive,()=>deep(b,X,Y,t,rise(t,6,13)));
+      if(dive<1){harbor(b,X,Y,t,rise(t,0,9),1-rise(t,1.5,7.5));grime(b,X,Y,t,rise(t,0.8,7));}
+      veil(b,dive,()=>vault(b,X,Y,t,rise(t,12,20)+0.6*volts));
       const enter=rise(t,9,12);
       veil(b,enter,()=>windowFrame(b,X,Y,t,volts));
       const q=gate(t,14,18,26,32);
@@ -389,18 +501,23 @@
       const mast=[p.antenna[0]/k-X,p.antenna[1]/k-Y];
       for(let i=0;i<5;i++)ripple(c,...mast,(t-13-i*1.6)/4,band[i],563);
       const center=mix(from,mix([X-105,-Y+125],[86,-151],rise(t,26,31)),fadeIn);
-      place(key,...center,lerp(r.width/k/240,0.44+volts*0.63,fadeIn),PI/2*turn,1-end);
+      const keyScale=lerp(r.width/k/240,0.44+volts*0.63,fadeIn);
+      place(key,...center,keyScale,PI/2*turn,1-end);
+      corona(c,center,keyScale,PI/2*turn,t,gate(t,29,31.5,42,44.5));
       band.forEach((col,i)=>{
         const a=i*tau/5-PI/2,v=phase(t,26+i*0.92,28+i*0.92);
         const pt=mix(polar(93,-89,a,167),center,v);
         veil(c,gate(t,26+i*0.92,26.6+i*0.92,28+i*0.92,29+i*0.92),()=>star(c,...pt,36,col));
         sparks(c,center,t-28-i*0.92,150,21+i);
         const source=polar(0,0,a,436);
+        streamer(c,t,center,source,47+i,gate(t,33,34.2,35.7,36),col);
         bolt(c,t,source,center,47+i,3*gate(t,32,35,39,42),phase(t,32,36),col);
       });
+      streamer(c,t,center,mast,14,gate(t,36.3,36.8,37.7,38),white);
       bolt(c,t,mast,center,14,4*gate(t,36,38,42,44),phase(t,36,38));
       ripple(c,...center,(t-41)/4,gold,971);
       sparks(c,center,t-41.5,472,9);
+      shine([key],t);
       dark(c,X,Y,end);
     }).finished;
   }
@@ -525,76 +642,59 @@
     }
   }
 
+  // caretaker() builds the dog in the first group it asks for, so keep that group to light it
+  function withDog(vector){
+    const made=[],dog=caretaker((...a)=>{const g=vector(...a);made.push(g);return g;});
+    return [dog,made[0]];
+  }
+  // Act 2: the part carries the charge back. It rides each strike down onto a dark rooftop, the block under it
+  // lights, and the next strike carries it on, until the whole city is lit again and the grime has thinned away.
+  const HOP=[5,10,15,20,25,30],LANE=[-0.55,0.35,-0.15,0.65,-0.45,0.15];
   function trail({pieces,duration}){
-    const {X,Y,k,place,vector,shoot}=theatre(),dog=caretaker(vector);
+    const {X,Y,k,place,vector,shoot}=theatre();
     const spine=vector(root.SentaiRobot.render([1],{cradle:false}),-200,-188,400,560);
     for(const p of pieces)p.style.visibility='hidden';
+    const hops=[];
     const job=shoot(duration,(b,c,t)=>{
-      const sink=rise(t,0,17),breakIn=rise(t,11,17),stop=rise(t,26,28.2);
-      const safe=rise(t,30,35),open=rise(t,36,43),close=rise(t,47,49);
-      deep(b,X,Y,t,sink,breakIn-safe);
-      veil(b,gate(t,0,2,9,15),()=>intake(b,t,sink,breakIn));
-      const approach=rise(t,4,16);
-      bell(b,0,lerp(980,20,approach),0.23+approach*0.5+open*0.27,open,t*0.4);
-      veil(b,1-open,()=>windowFrame(b,X,Y,t,1-safe));
-      // Pressure cracks branch from the same point until the iris seals.
-      veil(b,breakIn*(1-safe),()=>{
-        for(let i=0;i<9;i++){
-          const a=i*2.4,len=breakIn*(101+179*noise(i));
-          const pts=seq(15,j=>polar(164,-155,a+noise(i*22+j)*0.22,len*j/14));
-          line(b,pts,night,6);line(b,pts,mistBlue,2.3);
-          for(let j=4;j<15;j+=4)line(b,[pts[j],polar(...pts[j],a-0.62,38)],white,1.7);
+      let power=0;
+      for(const h of HOP)power+=rise(t,h+0.5,h+2.6)/HOP.length;
+      frozen=true;nextStill=-1;
+      harbor(b,X,Y,t,0.45+0.45*rise(t,0,46),power,false);
+      grime(b,X,Y,t,0.85*(1-power));
+      const pts=[];
+      HOP.forEach((h,i)=>{
+        let p=[LANE[i]*X,Y*0.05];
+        let m=masts.find(q=>q.id===hops[i]);
+        if(!m||t<h){
+          const taken=new Set(hops.filter((_,j)=>j!==i));
+          m=masts.filter(q=>!taken.has(q.id)).sort((u,v)=>abs(u.p[0]-LANE[i]*X)+u.d*0.05-abs(v.p[0]-LANE[i]*X)-v.d*0.05)[0];
+          if(m)hops[i]=m.id;
         }
-        for(let i=0;i<77;i++){
-          const q=wrap(noise(i)+t*0.79),x=164-512*q+174*noise(i+45)*q;
-          const y=-155-182*q+738*q*q+96*noise(i+10)*q;
-          line(c,[[x,y],[x-6,y+20*q]],'#d8ffff97',2);
+        if(m)p=m.p;
+        pts.push(p);
+        if(t<h-0.5||t>h+6)return;
+        const hit=bolt(c,t,[p[0]*0.7+(noise(i)-0.5)*240,-Y],p,90+i,4.2*gate(t,h,h+0.6,h+3,h+4.5),rise(t,h,h+0.6),band[i%5]);
+        if(m&&m.foot&&hit&&hit.phase===1)reflect(c,m.foot,hit.tip,hit.heat,band[i%5],t,Y);
+        ripple(c,...p,(t-h-0.6)/3,band[i%5],320);
+      });
+      stillRain=nextStill;
+      // the part: down the first bolt, then an arc of light from roof to roof, then up and away
+      let at;
+      if(t<HOP[0]+0.6)at=mix([pts[0][0]*0.7,-Y-260],pts[0],rise(t,HOP[0]-1,HOP[0]+0.6));
+      else{
+        const i=min(HOP.length-1,floor((t-HOP[0]-0.6)/5)),from=pts[i];
+        if(i===HOP.length-1)at=mix(from,[from[0]*0.3,-Y-320],rise(t,36,44));
+        else{
+          const e=rise(t,HOP[i]+2.6,HOP[i+1]+0.6);
+          at=mix(from,pts[i+1],e);at[1]-=sin(PI*e)*190;
+          if(e>0&&e<1)glow(c,...at,60,band[(i+1)%5],0.5);
         }
-      });
-      const sweep=rise(t,18,24),fling=rise(t,24,26),angle=-0.68*sweep+1.62*fling+stop*tau-0.94*open;
-      const hub=[lerp(0,184,sweep)*(1-safe),lerp(-119,88,sweep)*(1-safe)];
-      const size=1.26+0.97*rise(t,1,6)-0.49*sweep+0.37*safe;
-      const shaft=polar(...hub,angle+PI/2,92*size);
-      const pos=dog((X-219+114*sweep-102*fling-66*safe)*k,(Y+330-97*sin(PI*phase(t,21,24)))*k,
-        326*k,t,{run:gate(t,17,18,23,24),look:-27*breakIn,bite:gate(t,22,23,24,25),wag:safe,alpha:1-open});
-      const jaw=[pos.jaw[0]/k-X,pos.jaw[1]/k-Y];
-      veil(b,gate(t,15,18,32,35),()=>{
-        wheel(b,...hub,121,angle);
-        ring(b,...hub,128,stop>0?aqua:copper,8);
-      });
-      place(spine,...hub,size,angle,1);
-      veil(c,gate(t,18,22,26,28),()=>{
-        const cable=seq(38,j=>{
-          const u=j/37;
-          const p=mix(jaw,shaft,u);
-          p[1]+=sin(PI*u)*(85-81*fling);
-          return p;
-        });
-        line(c,cable,night,13);line(c,cable,copper,7);
-        for(let j=2;j<36;j+=4)disc(c,...cable[j],4,white);
-      });
-      bolt(c,t,jaw,shaft,80,3*gate(t,19,21,26,27),rise(t,19,21),gold);
-      sparks(c,shaft,t-26,239,77);
-      // Radial watertight shutters meet over the fracture, then reopen.
-      risingWater(c,X,Y,t,gate(t,13,25.9,26,31.3));
-      emergency(c,X,Y,t,gate(t,10,14,28,30));
-      const shutter=gate(t,26,30,33,38);
-      if(shutter>0)for(let j=0;j<12;j++){
-        pose(c,0,0,1,j*tau/12+shutter*0.69);
-        const r=505*(1-shutter);
-        poly(c,[[r,-r*0.29],[467,-139],[467,139],[r,r*0.29]],
-          fade(c,0,-129,0,139,'#617e95','#20304b',night),'#adbecc',3);
-        line(c,[[r,0],[462,0]],aqua,4);c.restore();
       }
-      veil(c,gate(t,29,30,33,34),()=>{
-        scope(c,0,0,190,t,8);
-        label(c,0,277,'SEALED',41,aqua);
-      });
-      for(const d of sides){
-        bolt(c,t,[d*384,178],[0,178],d+21,3*gate(t,40,42,45,47),phase(t,40,43),aqua);
-        ripple(c,d*277,142,(t-43)/4,gold,379);
-      }
-      dark(c,X,Y,1-rise(t,0,1)+close);
+      // a halo behind the part so it reads against the dark city, brighter while it rides a strike
+      glow(b,...at,150,gold,0.35+0.4*flash.v);
+      place(spine,...at,1.15,0.35*sin(t*1.3),1);
+      shine([spine],t);
+      dark(c,X,Y,1-rise(t,0,1)+rise(t,47,49));
     },()=>{for(const p of pieces)p.style.visibility='';});
     return job.stop;
   }
@@ -602,7 +702,7 @@
   async function land({robot}){
     const m=robot.getScreenCTM();
     if(!m)return;
-    const {X,Y,k,place,vector,shoot}=theatre(),dog=caretaker(vector);
+    const {X,Y,k,place,vector,shoot}=theatre(),[dog,dogEl]=withDog(vector);
     const cradle=vector(root.SentaiRobot.render([]),-200,-188,400,560);
     const spine=vector(root.SentaiRobot.render([1],{cradle:false}),-200,-188,400,560);
     const targets=[];
@@ -612,25 +712,23 @@
       const home=rise(t,29,34),lock=rise(t,34,38),restore=rise(t,49,52);
       const alpha=1-restore;
       b.globalAlpha=c.globalAlpha=alpha;
-      deep(b,X,Y,t,1-ascend);
-      const recoil=gate(t,7.4,7.52,7.52,11.5)*sin((t-7.4)*9);
-      const swing=0.59*wind-1.32*hit+0.73*recover+0.063*recoil;
-      veil(b,1-ascend,()=>bell(b,18*recoil,0,1+0.027*recoil,1-wind+open,t*0.2));
-      const z=lerp(2.11-1.11*ascend+0.31*home,m.a/k,restore);
-      const x=lerp(-sin(swing)*z*100,(m.e+200*m.a)/k-X,restore);
-      const y=lerp((cos(swing)-1)*z*100-112*ascend-7*home,(m.f+188*m.d)/k-Y,restore);
-      const strike=polar(x,y,swing+PI/2,100*z);
-      sparks(c,[279,124],t-7.4,441,36);
-      resonance(b,X,Y,t);
-      plume(c,0,318,t,gate(t,17,20,21.5,24));
-      for(let j=0;j<8;j++)ripple(c,279,124,(t-7.4-j*1.14)/6.2,j%2?blue:gold,1173);
-      veil(b,sky,()=>harbor(b,X,Y,t,1-rise(t,21,32),rise(t,23,31)));
+      const swing=0,torn=rise(t,7.6,13);
+      const z=lerp(1.35-0.35*ascend+0.31*home,m.a/k,restore);
+      const x=lerp(0,(m.e+200*m.a)/k-X,restore);
+      const y=lerp(-260+260*rise(t,11,17)-112*ascend-7*home,(m.f+188*m.d)/k-Y,restore);
+      frozen=t>20&&t<33;nextStill=-1;
+      harbor(b,X,Y,t,t<20?0.92-0.08*rise(t,0,20):1-rise(t,21,32),1);
+      grimeMass(b,t,0,-260,300,rise(t,0,3),torn);
+      // every lit roof answers at once: thin bolts climb from the rooftop lights into the mass and tear it open
+      masts.slice(0,9).forEach((q,i)=>{
+        bolt(c,t,q.p,[(i-4)*40,-250],60+i,1.6*gate(t,5.6+i*0.12,6.4+i*0.12,9.5,11),rise(t,5.6+i*0.12,6.6+i*0.12),band[i%5],1);
+      });
+      if(t<17)for(const d of sides)bolt(c,t,[x,y],[x+d*260,y+300],35+d,4*gate(t,11,11.8,14,16),rise(t,11,12),gold);
+      sparks(c,[0,-260],t-7.6,520,36);
+      for(let j=0;j<5;j++)ripple(c,0,-260,(t-7.6-j*0.9)/4.5,band[j],900);
       const zoom=gate(t,20,23,29,34);
       place(cradle,x,y+514*(1-home),z,0,home*alpha);
-      place(spine,x,y,z,swing,alpha*(1-zoom));
-      if(t<17){
-        for(const d of sides)bolt(c,t,strike,[d*399,170],35+d,5*gate(t,7.4,8,14,17),rise(t,7.4,9),gold);
-      }
+      place(spine,x,y,z,swing,alpha*(1-zoom)*rise(t,8.5,10.5));
       for(let j=0;j<5;j++){
         let p=[(j-2)*183,59*sin(j*4)];
         // strike the rooftop light nearest this bolt's lane, nearer towers first; keep it while it is in view
@@ -643,9 +741,27 @@
           }
           if(m)p=m.p;
         }
-        bolt(c,t,[p[0]*1.4,-Y],p,j+19,4*gate(t,22+j,23+j,25+j,27+j),rise(t,22+j,23+j),band[j]);
+        const m=sky>0?masts.find(q=>q.id===targets[j]):null;
+        const hit=bolt(c,t,[p[0]*1.4,-Y],p,j+19,4*gate(t,22+j,23+j,25+j,27+j),rise(t,22+j,23+j),band[j]);
+        if(m&&m.foot&&hit&&hit.phase===1)reflect(c,m.foot,hit.tip,hit.heat,band[j],t,Y);
         ripple(c,...p,(t-23-j)/3.3,band[j],270);
       }
+      // two strikes come down in the open water in front of the camera; the glow spreads across the surface in rings
+      if(sky>0&&harborP)for(const [t0,x0,col,seed] of [[28.6,-120,aqua,61],[30.8,130,gold,62]]){
+        if(t<t0||t>t0+4.5)continue;
+        const z=harborP.pos[2]+420,tip=harborP.proj([x0,1,z]);  // the camera races back, so the strike rides along with it
+        if(!tip)continue;
+        const hit=bolt(c,t,[tip[0]*1.3+40,-Y],tip.slice(0,2),seed,4.5*gate(t,t0,t0+0.6,t0+2.3,t0+3),rise(t,t0,t0+0.6),col);
+        if(hit&&hit.phase===1)reflect(c,tip,hit.tip,hit.heat,col,t,Y);
+        const age=t-t0-0.6;
+        if(age>0)for(let i=0;i<3;i++){
+          const a=age-i*0.35;
+          if(a<0||a>3.6)continue;
+          space.ringOn(c,harborP,x0,z,30+a*230,rgba(i?col:white,0.85*(1-a/3.6)),6-a,2,72);
+        }
+        if(age>0&&age<3.9){c.save();c.translate(tip[0],tip[1]);c.scale(1,0.3);glow(c,0,0,110+age*170,col,0.6*(1-age/3.9));c.restore();}
+      }
+      stillRain=frozen?nextStill:-1;
       veil(b,home,()=>{
         plate(b,-X,339,X*2,Y-336);
         for(let j=0;j<6;j++){
@@ -679,11 +795,44 @@
         sparks(c,tip,t-37.9,218,21+d);
       }
       const mast=[friend.antenna[0]/k-X,friend.antenna[1]/k-Y];
+      ball(c,t,polar(0,-50,2.3,367),mast);
       bolt(c,t,[x,y],mast,78,3*gate(t,45,46,47,48),rise(t,45,46));
       star(c,...mast,29*gate(t,46,47,48,50),gold);
       veil(c,lock,()=>label(c,0,419,'01 / 41',48,aqua));
+      shine([spine,cradle,dogEl],t);
       dark(c,X,Y,1-rise(t,0,1));
     }).finished;
+  }
+  // A reflection of a strike: a shimmering column of its colour down the wet street or water below the hit.
+  function reflect(c,foot,tip,heat,col,t,Y){
+    const top=foot[1];
+    if(!(top>-Y&&top<Y)||!(abs(foot[0])<4000))return;  // a foot right at the camera projects far off; skip it
+    const depth=min(Y-top,Y*0.8,max(120,(top-tip[1])*0.9));
+    if(depth<=0)return;
+    c.save();c.globalCompositeOperation='lighter';
+    for(let y=0;y<depth;y+=9){
+      const v=y/depth,x=foot[0]+sin(y*0.07+t*9)*(3+y*0.05),w=(5+v*16)*(0.6+0.4*noise(floor(y/9)+floor(t*20)));
+      line(c,[[x-w,top+y],[x+w,top+y]],rgba(y%18?col:white,0.75*heat*(1-v)),3);
+    }
+    glow(c,foot[0],top,70,col,0.5*heat);
+    c.restore();
+  }
+  // Ball lightning, once: it drops off the relay ring, wanders down to the dog's mast and bursts there,
+  // and the robot's answering bolt follows.
+  function ball(c,t,from,to){
+    const show=gate(t,40.6,41.2,44.9,45.05);
+    if(show<=0)return;
+    const e=rise(t,41.2,45),p=mix(from,to,e);
+    p[0]+=sin(t*3.1)*28*(1-e);p[1]+=cos(t*2.3)*20*(1-e);
+    for(let i=1;i<6;i++){const q=rise(t-i*0.06,41.2,45);disc(c,lerp(from[0],to[0],q),lerp(from[1],to[1],q),5-i*0.7,rgba('#c9b8ff',0.5*show*(1-i/6)));}
+    glow(c,...p,78,'#a08cff',0.7*show);glow(c,...p,30,white,0.9*show);disc(c,...p,10,rgba(white,show));
+    for(let j=0;j<6;j++){
+      const n=j*31+floor(t*12),a0=noise(n)*tau,pts=[];
+      for(let i=0;i<5;i++)pts.push(polar(...p,a0+i*0.28+(noise(n+i)-0.5)*0.3,11+i*4+noise(n+i*3)*5));
+      channel(c,pts,1.1,show,'#c9b8ff');
+    }
+    flash.v=max(flash.v,0.45*show);flash.dx=Math.sign(p[0]-to[0])||1;
+    sparks(c,to,t-45,190,88);
   }
   function plateOn(c,p,d,q,opacity){
     veil(c,opacity,()=>{
