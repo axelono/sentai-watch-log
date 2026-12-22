@@ -16,7 +16,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
 | 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
-| 9 | Liveman | ChatGPT | Three friends trade their fingerprints for intellect. Two hold the floodgates open | A dolphin answers two handprints on the glass |
+| 9 | Liveman | ChatGPT | A homemade camera remembers what three classmates chose to forget | Two photographs, two empty spaces, the drone over the ocean |
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
@@ -134,13 +134,13 @@ The existing SVG key, hands and robot sit between two Canvas layers. Reduced mot
 
 ### 9. Liveman
 
-**Liveman — Two Taps.** The academy badge and the head frame (09). Eight friends once shared a classroom. Three give up their fingerprints for intellect. Two others put their hands to a different use.
+**Liveman — What Is a Life Worth?** Eight academy friends build a camera drone. Three surrender their shared memories for intellect. Two give their lives for their friends. The drone becomes the keeper of what the three discarded. Keep the academy badge, all three animal machines and part 09, the head frame.
 
-- **On the glass (50 s).** An orange cuff and a green watch distinguish two students who teach a dolphin to answer a double tap. Three classmates disappear from the photo. Their prints become circuitry in a mechanical brain above the island.
-- **Hold open (58 s).** The falcon brings the frame to the harbour. While the lion guards the lock, two students stay at the manual overrides to let the launches out. When one hand slips the doors start to close. The sea takes the controls. The dolphin carries the head frame down past a ribbon and a watch.
-- **The answer (62 s).** The frame seats on the eight-part robot underwater. The familiar taps crack the shell, a shoal spirals up through a breaking arch of water and the pod breaches. Back at the aquarium the dolphin taps twice at the two prints on the glass. The photograph still has all eight faces.
+- **Eight (82 s).** Record the experiment, the borrowed jacket, the dolphin in the fountain, lunch and the timed group portrait. In three chambers those same moments leave the students as their IQ rises. One reaches for the photograph and deliberately closes their hand. The key turns when the transformation is complete.
+- **Three and two (84 s).** The eight line up again at the launch pad. The drone recognises a builder who shoots through its lens. Two classmates intercept the shot. The feed rolls upside down, drains of colour and dies. Two years later, the repaired camera sees three busy workstations and two preserved ones. The invasion reaches air, land and sea.
+- **The human variable (101 s).** The artificial brain predicts the falcon, lion and dolphin. The unfinished robot abandons its attack to shield the shelter in the same composition as the students. The prediction fails. The drone uploads the memories into the bare neck, the frame seats and the robot and three machines break the brain’s shell. The survivors repeat the timed photo with two spaces left empty. Both prints lie together before the drone flies over the sea.
 
-Canvas and modelled scenery with the original SVG key and head frame. Reduced motion skips the film.
+Canvas and modelled scenery with the SVG academy key and head frame. Reduced motion skips the film.
 
 ### 10. Turboranger
 
