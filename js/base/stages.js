@@ -296,7 +296,7 @@ export const silo = {
     const bz = Z * 0.9, board = (id, x, y, w, hh, big, small) => e.layer(c, 'tall' + id + st.done, bz, [x - w / 2 - 12, y - 12, x + w / 2 + 12, y + hh + 12], g => {
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - w / 2 - 4, -y - hh - 2, w + 16, hh + 14); g.fillStyle = fade(g, 0, -y - hh, 0, -y, '#ffffff', era.steel, deep(era.steel, 0.3)); g.fillRect(x - w / 2 - 8, -y - hh - 8, w + 16, hh + 16); g.fillStyle = '#0d1216'; g.fillRect(x - w / 2, -y - hh, w, hh);
       g.textAlign = 'center'; g.shadowColor = era.floorLine; g.shadowBlur = 16; g.fillStyle = '#ffd26a'; g.font = plateFont(Math.min(hh * 0.62, w * 1.4 / big.length)); g.fillText(big, x, -y - hh * 0.32); g.font = flatFont(Math.min(hh * 0.13, w * 0.15)); g.fillText(small, x, -y - hh * 0.12); g.shadowBlur = 0; });
-    if (full) board('one', half * 0.66, top * 0.56, 250, top * 0.27, count(st) + '/' + st.parts, 'PARTS ON');
+    if (full) board('one', half * 0.72, top * 0.56, 250, top * 0.27, count(st) + '/' + st.parts, 'PARTS ON');
     else { board('on', -half * 0.64, top * 0.5, 104, top * 0.27, count(st), 'PARTS ON'); board('all', half * 0.64, top * 0.5, 104, top * 0.27, String(st.parts), 'TO LAUNCH'); }
   },
   side(g, w, h, era, s) { for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) panel(g, era, i * w / 7, j * h / 4, w / 7, h / 4, i * 5 + j * 11 + s, -0.2); for (const y of [0.12, 0.36, 0.62]) { g.fillStyle = light(era.steel, 0.3); g.fillRect(0, h * y, w, 12); g.fillStyle = era.trim; g.fillRect(0, h * y + 12, w, 5); } g.fillStyle = fade(g, 0, 0, w, 0, 'rgba(0,0,0,.42)', 'rgba(10,14,18,.2)'); g.fillRect(0, 0, w, h); },

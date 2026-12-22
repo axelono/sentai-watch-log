@@ -64,18 +64,18 @@ export function garage(c, e, h, front = false) {
 // ---------- the people ----------
 // The engineer's bench: a drum, then arms, then a head, one piece a season.
 function bench(c, e, h) {
-  const { n, full, R, era } = h, x = full ? R.x + R.h * 0.74 : R.x + R.h * 0.42, z = full ? 60 : 26, k = full ? 1 : 0.86, y = 30 * k, part = clamp(n - JOINS.engineer + 1, 1, 4), w = 92 * k;
-  blot(c, e, x, 0, z, 52 * k, 0.5);
-  e.layer(c, 'bench', z, [x - w / 2 - 6, 0, x + w / 2 + 6, y + 30], g => { for (const s of [-1, 1]) { g.fillStyle = fade(g, x + s * w * 0.42 - 4, 0, x + s * w * 0.42 + 4, 0, light(era.steel, 0.3), deep(era.steel, 0.4)); g.fillRect(x + s * w * 0.42 - 4, -y, 8, y); } g.fillStyle = '#2a2f36'; g.fillRect(x - w * 0.4, -y * 0.42, w * 0.8, 4); planks(g, x - w / 2, -y - 7, w, 8, 1, '#a9763f', 5, true); g.fillStyle = '#c9322a'; g.fillRect(x + w * 0.2, -y - 17, 20 * k, 10); g.fillStyle = '#e9edf0'; g.fillRect(x + w * 0.2 + 6, -y - 20, 8, 3); });
-  stand(c, e, team('m1part' + part), x - 8 * k, y + 7, z - 2, 66 * k, { shade: 0 });
+  const { n, full, R, era } = h, x = full ? R.x + R.h * 0.74 : R.x + R.h * 0.265, z = full ? 60 : -6, k = full ? 1 : 0.86, y0 = full ? 0 : R.y, y = 30 * k, part = clamp(n - JOINS.engineer + 1, 1, 4), w = (full ? 92 : 78) * k;
+  blot(c, e, x, y0, z, 52 * k, 0.5);
+  e.layer(c, 'bench', z, [x - w / 2 - 6, y0, x + w / 2 + 6, y0 + y + 30], g => { g.translate(0, -y0); for (const s of [-1, 1]) { g.fillStyle = fade(g, x + s * w * 0.42 - 4, 0, x + s * w * 0.42 + 4, 0, light(era.steel, 0.3), deep(era.steel, 0.4)); g.fillRect(x + s * w * 0.42 - 4, -y, 8, y); } g.fillStyle = '#2a2f36'; g.fillRect(x - w * 0.4, -y * 0.42, w * 0.8, 4); planks(g, x - w / 2, -y - 7, w, 8, 1, '#a9763f', 5, true); g.fillStyle = '#c9322a'; g.fillRect(x + w * 0.2, -y - 17, 20 * k, 10); g.fillStyle = '#e9edf0'; g.fillRect(x + w * 0.2 + 6, -y - 20, 8, 3); });
+  stand(c, e, team('m1part' + part), x - 8 * k, y0 + y + 7, z - 2, 70 * k, { shade: 0 });
   // sparks from the join, soft and short
-  const hot = e.still ? 0 : heat(e.t * 1.3, 0.2); if (hot) { const p = e.at(x + 14 * k, y + 28 * k, z - 4); weld(c, p[0], p[1], hot * 0.8, e.t, -1, 0.42); }
-  stand(c, e, team(e.still ? 'ework0' : 'ework' + Math.floor(e.t * 1.6) % 2), x + 46 * k, 0, z - 6, 70 * k, {});
+  const hot = e.still ? 0 : heat(e.t * 1.3, 0.2); if (hot) { const p = e.at(x + 14 * k, y0 + y + 28 * k, z - 4); weld(c, p[0], p[1], hot * 0.8, e.t, -1, 0.42); }
+  stand(c, e, team(e.still ? 'ework0' : 'ework' + Math.floor(e.t * 1.6) % 2), x + (full ? 46 : 42) * k, y0, z - 6, 72 * k, {});
 }
 // The mascot: on its feet from the first, always about, and rebuilt with the hangar.
 export const model = stage => stage >= 4 ? 3 : stage === 3 ? 2 : 1;
 function mascot(c, e, h) {
-  const { full, R, st, n } = h, v = 'm' + model(st.stage), line = n >= JOINS.lineup, tall = full ? 92 : 76, t = e.t;
+  const { full, R, st, n } = h, v = 'm' + model(st.stage), line = n >= JOINS.lineup, tall = full ? 96 : 84, t = e.t;
   if (full) {
     const x0 = R.x + R.h * 0.5, x1 = x0 + R.h * (has(h, 'commander') ? 0.18 : 0.32), w = pace(t, { x0, x1, v: 26, wait: 5.5 }), up = Math.floor(t * 1.9) % 2;
     if (line || e.still) { stand(c, e, team(v + (e.still ? 'wave0' : 'salute')), R.x + R.h * 0.47, 0, 26, tall); return; }
