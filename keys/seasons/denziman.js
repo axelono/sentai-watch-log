@@ -7,7 +7,7 @@
   'use strict';
   const kit = root.SentaiKeyTurnKit, { themes, lerp, clamp, pageLayer, svgEl } = kit;
   const { tau, phase, ease, rise, gate, noise, line, poly, disc, fade, glow, rgba, light, deep, box, theatre, space, model } = kit.canvas;
-  const { mats, mat, block, lathe, tube, plate, ball, join, move, texture, lamps, beams, shine, faces, draw, shadow, spill, pin, slab, fillLit, css, puff, billow, vec } = model;
+  const { mats, mat, block, lathe, tube, plate, ball, join, move, texture, lamps, beams, shine, faces, draw, spill, slab, fillLit, css, puff, billow, vec } = model;
   const { sin, cos, PI, hypot, abs, max, min, floor, atan2, pow, sqrt } = Math, { add, sub, cross, norm, mix: between } = vec;
   const white = '#ffffff', black = '#000000', blue = '#5aa9ff', violet = '#8d7bff', gold = '#ffcb57', ice = '#dff1ff', warm = '#ffb45a', pink = '#ff6bac', green = '#3af19c', red = '#fa4742';
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -147,6 +147,7 @@
   // Sparks and drifting ions, sorted into depth shelves so that furniture can hide them. Each shelf is a few big strokes.
   const SHELVES = [30, 90, 170, 270, 390, 530, 700, 900, 1150, 1500, 2100, 4000], IONS = 900;
   const TONES = [[ice, blue], ['#fff0c0', '#ffa838'], ['#ffc070', '#ff6a20'], ['#bcd4ff', violet]];
+  const softDisc = ([hot, cool]) => texture(96, 96, c => { const g = c.createRadialGradient(48, 48, 0, 48, 48, 48); [[0, hot, 0.42], [0.7, cool, 0.46], [0.88, hot, 0.6], [1, cool, 0]].forEach(([k, q, a]) => g.addColorStop(k, rgba(q, a))); c.fillStyle = g; c.fillRect(0, 0, 96, 96); });
   const A = [0, 0, 0], B0 = [0, 0, 0];
   function sparks(c, P, T, X, Y, items) {
     const S = storm(T), shelf = SHELVES.map(() => [[], [], [], []]), low = [], near = [], hot = [], held = rise(T, FREEZE, FREEZE + 0.8) * (1 - rise(T, PULL + 7, PULL + 9)), LX = X * 1.1, LY = Y * 1.1;
@@ -191,7 +192,7 @@
         for (const [a, b, z, tone] of hot) glow(x, a, b, (13 + 9 * held) * P.f / z, TONES[tone][1], 0.5 + 0.25 * held);
         if (held > 0.02) { x.beginPath(); for (const [a, b, z] of hot) { const r = 7 * P.f / z * held; x.moveTo(a - r, b); x.lineTo(a + r, b); x.moveTo(a, b - r * 1.5); x.lineTo(a, b + r * 1.5); } x.strokeStyle = rgba(white, 0.55 * held); x.lineWidth = 1.2; x.stroke(); }
         // so close that they are out of focus
-        for (const [a, b, z, tone, al] of near) { const r = clamp(9 * P.f / z, 8, 90); x.globalAlpha = 0.34 * al * rise(z, 24, 60); disc(x, a, b, r, TONES[tone][1]); x.globalAlpha *= 0.8; disc(x, a, b, r * 0.8, TONES[tone][0]); x.globalAlpha = 1; }
+        for (const [a, b, z, tone, al] of near) { const r = clamp(9 * P.f / z, 8, 90); x.globalAlpha = 0.5 * al * rise(z, 24, 60); x.drawImage(once('soft' + tone, () => softDisc(TONES[tone])), a - r, b - r, 2 * r, 2 * r); x.globalAlpha = 1; }
       })
     };
   }
@@ -367,7 +368,9 @@
       c.fillStyle = fade(c, 0, 0, 0, 180, 'rgba(4,4,10,.8)', 'rgba(4,4,10,0)'); c.fillRect(0, 0, w, 180);
     });
   }
-  const paleWall = mats.matte('#ffffff', { rim: 0 }), plainWall = mats.matte('#5e3f30', { rim: 0 }), slabFloor = mats.paint('#5b5a66', { spec: 0.5, gloss: 26, rim: 0.05 }), ceil = mats.matte('#34343f');
+  const paleWall = mats.matte('#ffffff', { rim: 0, two: true }), plainWall = mats.matte('#5e3f30', { rim: 0 }), slabFloor = mats.paint('#5b5a66', { spec: 0.5, gloss: 26, rim: 0.05 }), ceil = mats.matte('#34343f');
+  // A picture on a flat wall, lit by the lamps. q: its corners bottom left, bottom right, top right, top left.
+  const hung = (c, P, q, pic, L, nu, nv) => model.sheet(c, P, (u, v) => between(between(q[3], q[2], u), between(q[0], q[1], u), v), pic, { nu, nv, L, m: paleWall });
   function walls(c, P, B, X, Y) {
     for (let k = 0; k < 8; k++) {
       if (P.pos[0] * sin(k * PI / 4) + P.pos[2] * cos(k * PI / 4) > WALL - 20) continue; // the last shot can back out through a wall
@@ -375,8 +378,7 @@
       for (let i = 0; i <= 4 && !seen; i++) for (let j = 0; j <= 4; j++) { const v = P.view(between(between(q[0], q[1], i / 4), between(q[3], q[2], i / 4), j / 4)); if (v[2] > 8 && abs(v[0]) * P.f / v[2] < X * 1.5 && abs(v[1]) * P.f / v[2] < Y * 1.5) { seen = true; break; } }
       if (!seen) continue;
       slab(c, P, q, plainWall, B, { nu: 4, nv: 4 });
-      pin(c, P, q, once('wall' + k, () => wallArt(k)), { nu: 6, nv: 6 });
-      c.save(); c.globalCompositeOperation = 'multiply'; slab(c, P, q, paleWall, B, { nu: 6, nv: 7 }); c.restore();
+      hung(c, P, q, once('wall' + k, () => wallArt(k)), B.L, 9, 9);
       const m = norm([(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]), e = [a[0] - m[0] * 3, a[1] - m[2] * 3]; // a brass-shod pier on each corner
       for (const [w, col] of [[30, '#3c2414'], [18, '#6e4628']]) space.seg(c, P, [e[0], 0, e[1]], [e[0], HIGH, e[1]], css(shine(mats.matte(col), [-m[0], 0, -m[2]], [e[0], 500, e[1]], B)), w * P.f / max(200, hypot(P.pos[0] - a[0], P.pos[2] - a[1])));
     }
@@ -454,7 +456,7 @@
   function blackboard(c, P, B, L) {
     const { w, h, y, z } = BOARD, q = [[-w / 2, y, z], [w / 2, y, z], [w / 2, y + h, z], [-w / 2, y + h, z]], v = P.view([0, y + h / 2, z]);
     if (v[2] < 20) return;
-    slab(c, P, q, mats.matte('#2a3b35'), B, { nu: 2, nv: 2 }); pin(c, P, q, once('board', boardArt), { nu: 5, nv: 6 }); c.save(); c.globalCompositeOperation = 'multiply'; slab(c, P, q, paleWall, B, { nu: 5, nv: 6 }); c.restore();
+    slab(c, P, q, mats.matte('#2a3b35'), B, { nu: 2, nv: 2 }); hung(c, P, q, once('board', boardArt), L, 5, 6);
     draw(c, P, once('frame', boardFrame), {}, L, { beams: B });
   }
 
