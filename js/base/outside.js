@@ -26,7 +26,7 @@ export function clouds(c, e, era) {
     }, { shared: true, alpha: 0.75, dx: drift * w * 0.3 });
   }
 }
-// Two rows of city, painted flat with lit windows, and one landmark per era.
+// Two rows of city, painted flat with lit windows, and one landmark that changes as the base grows.
 export function city(c, e, era, gy) {
   for (const [r, z, n, col, hi] of [[0, 4200, 46, light(era.far, 0.14), 3300], [1, 2300, 30, era.far, 1900]]) {
     const w = e.W / 2 / e.s(z) + 400;
@@ -48,9 +48,9 @@ export function city(c, e, era, gy) {
 }
 function landmark(g, era, z) {
   const col = deep(era.far, 0.06), x = 1300;
-  if (era.name === 'Showa') { // a lattice tower and a row of factory stacks
+  if (era.skyline === 0) { // a lattice tower and a row of factory stacks
     for (const X of [-900, 900]) { poly(g, [[X - 170, 60], [X - 26, -1500], [X + 26, -1500], [X + 170, 60]], rgba('#b8432f', 0.75)); for (let i = 0; i < 9; i++) { const y = -i * 165, w = 150 * (1 - i / 10); line(g, [[X - w, y], [X + w * 0.86, y - 160]], '#ffd9b0', 9); line(g, [[X + w, y], [X - w * 0.86, y - 160]], '#ffd9b0', 9); } g.fillStyle = '#fff1dc'; g.fillRect(X - 60, -880, 120, 60); line(g, [[X, -1500], [X, -1880]], '#c9523a', 16); }
-  } else if (era.name === 'Heisei') { // a big wheel and twin towers
+  } else if (era.skyline === 1) { // a big wheel and twin towers
     for (const X of [-1000, 1000]) { g.lineWidth = 16; g.strokeStyle = light(col, 0.4); g.beginPath(); g.arc(X, -700, 480, 0, tau); g.stroke(); for (let i = 0; i < 12; i++) { const a = i * tau / 12; line(g, [[X, -700], [X + 480 * Math.cos(a), -700 + 480 * Math.sin(a)]], rgba('#ffffff', 0.4), 6); disc(g, X + 480 * Math.cos(a), -700 + 480 * Math.sin(a), 34, ['#e8574a', '#f3c64a', '#58ba87', '#6a9be0'][i % 4]); } poly(g, [[X - 190, 60], [X, -700], [X + 190, 60], [X + 130, 60], [X, -560], [X - 130, 60]], light(col, 0.25)); }
   } else for (const X of [-880, 980]) { // a needle with rings of light
     poly(g, [[X - 90, 60], [X - 22, -1500], [X, -1950], [X + 22, -1500], [X + 90, 60]], fade(g, 0, -1900, 0, 0, light(col, 0.6), light(col, 0.2), col)); for (const y of [-1050, -1200, -1330]) { g.fillStyle = era.lamp; g.fillRect(X - 74, y, 148, 12); glow(g, X, y, 170, era.lamp, 0.4); }

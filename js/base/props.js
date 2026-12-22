@@ -10,7 +10,8 @@ export const models = () => M;
 // ---------- crew ----------
 // Everyone was modelled once per pose with the kit (assets/references/crew-bake.html) and stands in the room as a
 // cut-out: at 50 to 70 pixels tall and always the same distance away, a cut-out and the model itself can't be told
-// apart, and a whole shift costs almost nothing to draw. One sheet per era, assets/base/crew-<era>.webp.
+// apart, and a whole shift costs almost nothing to draw. Three sheets, assets/base/crew-<name>.webp (sheet in looks.js),
+// and one of the experts, the heroes and the mascot, assets/base/team.webp.
 const CELL = { w: 150, h: 184, x: 95, lo: -12, hi: 222 }; // a cell's size, and its frame in figure units (a person is about 185 tall)
 export const FRAME = { ratio: CELL.w / CELL.h, tall: (CELL.hi - CELL.lo) / 185, foot: -CELL.lo / (CELL.hi - CELL.lo) };
 export const STEPS = 8, COLS = 12;
@@ -20,26 +21,39 @@ export const SHEET = [
   ...[0, 1, 2].flatMap(i => [...WALK, 'stand', 'board', 'look', 'type0', 'type1', 'wave0', 'wave1', 'reach', 'cheer', 'sit', 'standb', 'type0b', 'type1b'].map(q => 'w' + i + q)),
   'xweld', 'xstand', ...[...WALK, 'stand', 'board', 'salute', 'cheer', 'standb', 'type0b', 'type1b'].map(q => 'o' + q),
 ];
-const at = new Map(SHEET.map((k, i) => [k, i]));
+// The people who join along the way: e engineer, s scientist, d driver, c commander, x welder, r0 to r4 the five heroes; and
+// m1 to m3 the mascot as it is rebuilt. part1 to part4 is the mascot on the engineer's bench.
+export const TEAM = [
+  ...['stand', 'type0', 'type1', 'work0', 'work1', 'wave0', 'wave1', 'cheer', 'salute'].map(q => 'e' + q),
+  ...['stand', 'board', 'look', 'type0', 'type1', 'direct', 'cheer', 'salute'].map(q => 's' + q),
+  ...['stand', 'arms', 'wave0', 'wave1', 'cheer', 'salute'].map(q => 'd' + q), ...['stand', 'proud', 'direct', 'cheer', 'salute'].map(q => 'c' + q), ...['stand', 'arms', 'cheer', 'salute'].map(q => 'x' + q),
+  ...[0, 1, 2, 3, 4].flatMap(i => ['stand', 'arms', 'cheer', 'salute'].map(q => 'r' + i + q)),
+  ...[1, 2, 3].flatMap(v => ['stand', 'look', 'wave0', 'wave1', 'cheer', 'salute', 'walk0', 'walk1', 'walk2', 'walk3'].map(q => 'm' + v + q)), ...[1, 2, 3, 4].map(k => 'm1part' + k),
+];
+const at = new Map(SHEET.map((k, i) => [k, i])), seat = new Map(TEAM.map((k, i) => [k, i]));
 const sheets = new Map();
 let arrived = null;
 export const onCrew = f => { arrived = f; };
-function sheet(era) {
-  if (!sheets.has(era.name)) {
-    const entry = { ok: false, pic: new Image() };
+function sheet(name) {
+  if (!sheets.has(name)) {
+    const entry = { ok: false, pic: new Image() }; entry.ready = new Promise(done => { entry.done = done; });
     entry.pic.decoding = 'async';
-    entry.pic.onload = () => { entry.ok = true; arrived?.(); };
-    entry.pic.src = new URL('../../assets/base/crew-' + era.name.toLowerCase() + '.webp', import.meta.url).href;
-    sheets.set(era.name, entry);
+    entry.pic.onload = () => { entry.ok = true; entry.done(); arrived?.(); };
+    entry.pic.src = new URL('../../assets/base/' + name + '.webp', import.meta.url).href;
+    sheets.set(name, entry);
   }
-  return sheets.get(era.name);
+  return sheets.get(name);
 }
-// Crew member i of an era in a pose: { pic, x, y } to hand to stand(), or null until the sheet is in.
+// Resolves once a stage's crew and the team are here, for a scene that can't wait for them later.
+export const crewReady = era => Promise.all([sheet('crew-' + era.sheet).ready, sheet('team').ready]);
+const cell = (s, k) => ({ pic: s.pic, x: k % COLS * CELL.w, y: Math.floor(k / COLS) * CELL.h });
+export function team(id) { const s = sheet('team'); return s.ok ? cell(s, seat.get(id) ?? 0) : null; }
+// Crew member i in the stage's overalls, in a pose: { pic, x, y } to hand to stand(), or null until the sheet is in.
 export function crew(era, i, pose, kind = 'worker') {
-  const s = sheet(era);
+  const s = sheet('crew-' + era.sheet);
   if (!s.ok) return null;
   const k = at.get(kind === 'officer' ? 'o' + pose : kind === 'welder' ? 'x' + pose : 'w' + i % 3 + pose) ?? at.get('w0stand');
-  return { pic: s.pic, x: k % COLS * CELL.w, y: Math.floor(k / COLS) * CELL.h };
+  return cell(s, k);
 }
 export const putCrew = (c, who, x, y, w, h) => c.drawImage(who.pic, who.x, who.y, CELL.w, CELL.h, x, y, w, h);
 // Stand someone in a room: tall is their height in world pixels.
@@ -71,7 +85,7 @@ export function walker(c, e, era, i, opts, { y = 0, z = 100, tall = 58, kind = '
 // ---------- machines ----------
 const made = new Map();
 export const once = (key, make) => { if (!made.has(key)) made.set(key, make()); return made.get(key); };
-const wheel = (r, w, m, hub) => M.move(M.join(M.lathe([[0, 0], [r * 0.8, 0], [r, w * 0.2], [r, w * 0.8], [r * 0.8, w], [0, w]], 16, m), M.over(M.move(M.lathe([[0, 0], [r * 0.5, 0], [r * 0.42, 1.4], [0, 1.6]], 12, hub), { at: [0, w, 0] }), 2)), { turn: [-B, 0, 0], at: [0, 0, w / 2] });
+export const wheel = (r, w, m, hub) => M.move(M.join(M.lathe([[0, 0], [r * 0.8, 0], [r, w * 0.2], [r, w * 0.8], [r * 0.8, w], [0, w]], 16, m), M.over(M.move(M.lathe([[0, 0], [r * 0.5, 0], [r * 0.42, 1.4], [0, 1.6]], 12, hub), { at: [0, w, 0] }), 2)), { turn: [-B, 0, 0], at: [0, 0, w / 2] });
 
 // A forklift facing +x, about 78 tall. Its forks and load are drawn separately, because they move.
 export function forklift(era) {
@@ -134,6 +148,8 @@ function shot(mesh, turn, scale, L, w, h, e) {
 
 // ---------- the robot's parts and the keys, as pictures ----------
 const shots = new Map();
+// Resolves once these keys' and parts' pictures are decoded, for a scene that draws them only once.
+export const picturesReady = (keys, parts) => Promise.all([...keys.map(id => (keyPicture(id, 'after', 240), shots.get(id + 'after240'))), ...parts.filter(n => n <= 41).map(n => (partPicture(n), shots.get(n)))].map(s => s.pic.ready));
 // Part n cut out of the robot's own drawing: { pic, w, h } in robot units, or null until it is decoded.
 export function partPicture(n) {
   if (!shots.has(n)) {
@@ -174,11 +190,35 @@ export function hazard(c, x, y, w, h, a = '#e8b730', b = '#1b1a18', step = h * 1
   c.fillStyle = fade(c, 0, y, 0, y + h, 'rgba(255,255,255,.28)', 'rgba(255,255,255,0)', 'rgba(0,0,0,.35)'); c.fillRect(x, y, w, h);
   c.restore();
 }
-// A wall panel in the era's finish: painted and riveted, framed blue, or a clean slab with a line of light.
+// Rough boards from (x, y), n across: each its own piece of timber, with grain, nails and a gap to the next.
+export function planks(c, x, y, w, h, n, col, seed = 0, flat = false) {
+  for (let i = 0; i < n; i++) {
+    const k = noise(seed + i * 3.7) * 0.34 - 0.17, t = k > 0 ? light(col, k) : deep(col, -k), [bx, by, bw, bh] = flat ? [x, y + i * h / n, w, h / n] : [x + i * w / n, y, w / n, h];
+    c.fillStyle = flat ? fade(c, 0, by, 0, by + bh, light(t, 0.16), t, deep(t, 0.3)) : fade(c, bx, 0, bx + bw, 0, light(t, 0.16), t, deep(t, 0.3)); c.fillRect(bx, by, bw, bh);
+    const long = flat ? bw : bh, wide = flat ? bh : bw;
+    for (let q = 0; q < 3; q++) { const o = wide * (0.18 + 0.28 * q + 0.1 * noise(seed + i + q)), pts = []; for (let j = 0; j <= 5; j++) { const v = o + wide * 0.1 * (noise(seed + i * 7 + q * 3 + j) - 0.5); pts.push(flat ? [bx + long * j / 5, by + v] : [bx + v, by + long * j / 5]); } line(c, pts, 'rgba(30,14,4,.26)', Math.max(0.6, wide * 0.035)); }
+    if (noise(seed + i * 5) > 0.55) { const o = 0.2 + 0.6 * noise(seed + i * 2.3), kx = flat ? bx + long * o : bx + wide * 0.5, ky = flat ? by + wide * 0.5 : by + long * o; for (const r of [0.2, 0.1]) disc(c, kx, ky, wide * r, r > 0.15 ? 'rgba(40,18,6,.3)' : 'rgba(30,12,4,.5)'); }
+    for (const o of [0.04, 0.96]) disc(c, flat ? bx + long * o : bx + wide * 0.5, flat ? by + wide * 0.5 : by + long * o, Math.max(0.9, wide * 0.06), 'rgba(20,14,10,.7)');
+    if (flat) line(c, [[bx, by + bh], [bx + bw, by + bh]], 'rgba(0,0,0,.6)', 1.4); else line(c, [[bx + bw, by], [bx + bw, by + bh]], 'rgba(0,0,0,.6)', 1.4);
+  }
+}
+// A wall panel in the stage's finish: boards, riveted steel, framed blue, dark glass, or a clean slab with a line of light.
 export function panel(c, era, x, y, w, h, seed = 0, tone = 0) {
   const k = noise(seed) * 0.16 - 0.08 + tone, col = k > 0 ? light(era.wall, k) : deep(era.wall, -k);
+  if (era.finish === 'plank') {
+    planks(c, x, y, w, h, Math.max(2, Math.round(w / 24)), col, seed);
+    if (noise(seed + 11) > 0.66) { const sx = x + w * 0.12, sy = y + h * (0.2 + 0.3 * noise(seed)), sw = w * 0.72, sh = h * 0.34; c.fillStyle = fade(c, 0, sy, 0, sy + sh, '#8d8a80', '#5f5d56'); c.fillRect(sx, sy, sw, sh); for (let i = 1; i < 9; i++) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.24)' : 'rgba(255,255,255,.2)'; c.fillRect(sx + i * sw / 9, sy, sw / 26, sh); } for (const [a, b] of [[0.04, 0.1], [0.96, 0.1], [0.04, 0.9], [0.96, 0.9]]) rivet(c, sx + sw * a, sy + sh * b, 1.6, '#8d8a80'); }
+    return;
+  }
+  if (era.finish === 'glass') {
+    c.fillStyle = fade(c, x, y, x + w * 0.4, y + h, light(col, 0.12), deep(col, 0.22), deep(col, 0.42)); c.fillRect(x, y, w, h);
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); for (const [o, b, a] of [[0.1, 0.2, 0.13], [0.42, 0.08, 0.1]]) poly(c, [[x + w * o, y], [x + w * (o + b), y], [x + w * (o + b) - h * 0.5, y + h], [x + w * o - h * 0.5, y + h]], `rgba(255,255,255,${a})`); c.restore();
+    c.strokeStyle = 'rgba(4,8,24,.75)'; c.lineWidth = 2.4; c.strokeRect(x, y, w, h); c.strokeStyle = rgba(era.accent, 0.42); c.lineWidth = 1; c.strokeRect(x + 2.6, y + 2.6, w - 5.2, h - 5.2);
+    if (noise(seed + 5) > 0.5) { c.fillStyle = rgba(era.accent, 0.9); c.fillRect(x + w * 0.14, y + 6, w * 0.24, 2); glow(c, x + w * 0.26, y + 7, w * 0.3, era.accent, 0.3); }
+    return;
+  }
   c.fillStyle = fade(c, x, y, x, y + h, light(col, 0.16), col, deep(col, 0.28)); c.fillRect(x, y, w, h);
-  if (era.name === 'Reiwa') {
+  if (era.finish === 'clean') {
     c.fillStyle = fade(c, x, y, x + w, y + h, 'rgba(255,255,255,.2)', 'rgba(255,255,255,0)', 'rgba(255,255,255,.07)'); c.fillRect(x, y, w, h);
     c.strokeStyle = 'rgba(0,20,20,.5)'; c.lineWidth = 1.6; c.strokeRect(x, y, w, h);
     c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.9; c.strokeRect(x + 1.6, y + 1.6, w - 3.2, h - 3.2);
@@ -186,7 +226,7 @@ export function panel(c, era, x, y, w, h, seed = 0, tone = 0) {
     return;
   }
   line(c, [[x, y + h], [x, y], [x + w, y]], 'rgba(255,255,255,.26)', 1.4); line(c, [[x, y + h], [x + w, y + h], [x + w, y]], 'rgba(0,0,0,.55)', 1.8);
-  if (era.name === 'Showa') {
+  if (era.finish === 'rivet') {
     const r = Math.max(1.1, Math.min(w, h) * 0.02);
     for (let i = 0; i <= 4; i++) for (const yy of [0.06, 0.94]) rivet(c, x + w * (0.06 + 0.22 * i), y + h * yy, r, col);
     for (let i = 1; i < 4; i++) for (const xx of [0.06, 0.94]) rivet(c, x + w * xx, y + h * i / 4, r, col);

@@ -202,6 +202,26 @@ describe('base', () => {
     await close();
   });
 
+  test('base: the hangar is rebuilt at its milestones, and the page keeps the stage it had until the doors shut', { timeout: 90_000 }, async () => {
+    const stage = page => page.evaluate(() => document.documentElement.dataset.stage);
+    for (const [seasons, wanted] of [[0, '0'], [7, '1'], [17, '2'], [27, '3'], [37, '4']]) {
+      const { page, problems, close } = await open('?sample&hangar=' + seasons);
+      await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+      assert.equal(await stage(page), wanted, seasons + ' seasons');
+      assert.deepEqual(problems, []);
+      await close();
+    }
+    const { page, problems, close } = await open('?sample&remodel=25');
+    await page.locator('canvas.remodel').waitFor({ state: 'attached', timeout: 30_000 });
+    assert.equal(await stage(page), '2');
+    const session = await page.context().newCDPSession(page);
+    await session.send('Animation.setPlaybackRate', { playbackRate: 6 });
+    await page.locator('canvas.remodel').waitFor({ state: 'detached', timeout: 60_000 });
+    assert.equal(await stage(page), '3');
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
   test('base: Skip ends the scene that is playing, one press each, and the season still installs', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample&preview=kakuranger');
     for (const label of ['Skip key scene', 'Skip ride']) {

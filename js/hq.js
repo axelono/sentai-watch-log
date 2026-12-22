@@ -1,13 +1,14 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { dataFile, installationsSinceLastVisit, previewId, remodelPreview } from './storage.js';
+import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview } from './storage.js';
 import { labels, keyLabel, showTally, tuneScreen, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
 import { PREMISES } from './premises.js';
 import { scene as skippable } from './skip.js';
+import { STAGES, GROWS, stageOf } from './base/looks.js';
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
@@ -34,11 +35,9 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
       byId(button.getAttribute('aria-controls')).hidden = button !== control;
     }
   };
-  const era = active?.era ?? 'Reiwa';
-  document.documentElement.dataset.era = era;
   // the roll-call's name, premise, drawing and colours; the sample page can put any season on it
   const showSeason = season => {
-    byId('season-meta').textContent = season ? season.year + ' / ' + season.era : era;
+    byId('season-meta').textContent = season ? season.year + ' / ' + season.era : 'All seasons watched';
     byId('active').textContent = season?.short ?? season?.title ?? 'Watch-through complete';
     byId('active').title = season?.title ?? '';
     byId('premise').textContent = PREMISES[season?.id] ?? '';
@@ -67,7 +66,6 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const parts = seasons.filter(s => !s.launch);
   const number = season => season.launch ? null : parts.indexOf(season) + 1;
   const partName = season => season.launch ? 'Launch' : SentaiRobot.parts[number(season) - 1].name;
-  const accent = SentaiHangar.ERAS[era].accent;
   const installed = new Set(completed.filter(s => !pending.includes(s) && !s.launch).map(number));
   // launched: the robot stands outside (Axel's pick for after the launch); preview flips it only while one plays
   const state = {launched: completed.some(s => s.launch && !pending.includes(s))};
@@ -80,28 +78,39 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
 
   // The rooms behind the page (js/base/), told about everything they show.
   let base = null, quiet = false;
-  // Every tenth key adds a wing (js/base/wings.js). wings: how many have had their opening; a new one waits for it.
-  const wingsFor = n => Math.min(4, Math.floor(n / 10));
-  let wings = wingsFor(installed.size), pretend = 0;
-  const baseState = () => ({era, done: installed.size, grown: pretend || (wingsFor(installed.size) > wings ? wings * 10 + 9 : installed.size), parts: parts.length, next: parts.findIndex(s => !installed.has(number(s))) + 1 || parts.length + 1,
+  // The base grows with the finished seasons: at 5, 15, 25 and 35 the hangar is rebuilt (js/base/looks.js), at 10, 20, 30
+  // and 40 a wing goes up beside it (js/base/wings.js). opened: how many of those have had their opening; a new one waits
+  // for its own, and until then the base stays as it was one season earlier. pretend: a size asked for by
+  // ?remodel= or ?hangar=, and made() the parts it would have.
+  const GROWTH = [5, 10, 15, 20, 25, 30, 35, 40], openedBy = n => GROWTH.filter(m => n >= m).length;
+  let opened = openedBy(installed.size), pretend = hangarPreview;
+  const grown = () => pretend ?? (openedBy(installed.size) > opened ? GROWTH[opened] - 1 : installed.size);
+  const accent = STAGES[stageOf(grown())].accent;
+  const made = () => pretend === null ? installed : new Set(parts.slice(0, pretend).map(number));
+  const baseState = () => ({done: made().size, grown: grown(), parts: parts.length, next: parts.findIndex(s => !made().has(number(s))) + 1 || parts.length + 1,
     launched: state.launched, active, seasons, specials, rankings, specialRankings: special_rankings, isDone});
   let lastScene = null;
   function scene(list, highlight) {
     lastScene = [list, highlight];
-    renderScene(era, list, highlight, state.launched);
-    byId('installed').textContent = installed.size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
+    const stage = stageOf(grown());
+    document.documentElement.dataset.stage = stage;
+    renderScene(STAGES[stage], pretend === null ? list : made(), highlight, state.launched);
+    byId('installed').textContent = made().size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
     base?.update(baseState());
   }
-  // The openings owed since the last one (js/base/remodel.js). Without the base, or with reduced motion, wings just appear.
+  const again = () => scene(...lastScene);
+  // Plays the opening of the milestone at n finished seasons; before() puts it on the page while the doors are shut.
+  function openingOf(n, hold, before) {
+    const over = skippable('Skip opening'), stage = GROWS.indexOf(n);
+    return (stage > 0 ? base.upgrade({stage, hold, before}) : base.remodel({wing: n / 10 - 1, hold, before})).catch(error => console.error(error)).finally(over);
+  }
+  // The openings owed since the last one. Without the base, or with reduced motion, what is new just appears.
   async function openWings(hold) {
     const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    while (wings < wingsFor(installed.size)) {
-      const open = () => { wings++; base?.update(baseState()); }, before = wings;
-      if (base && motion) {
-        const over = skippable('Skip opening');
-        await base.remodel({wing: wings, hold, before: open}).catch(error => console.error(error)).finally(over);
-      }
-      if (wings === before) open();
+    while (opened < openedBy(installed.size)) {
+      const open = () => { opened++; again(); }, before = opened;
+      if (base && motion) await openingOf(GROWTH[opened], hold, open);
+      if (opened === before) open();
     }
   }
   const showBench = () => renderBench(active, number, partName, installed.size > 0);
@@ -190,15 +199,16 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   centerSlot(slotOf(selected));
   showBench();
   byId('lamp').classList.toggle('lit', installed.size > 0);
-  const opened = import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error));
-  // ?preview=<season id> plays that season's install on the real HQ once, after any real ones; ?remodel= opens a wing.
+  const ready = import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error));
+  // ?preview=<season id> plays that season's install on the real HQ once, after any real ones; ?remodel= plays the opening
+  // of a milestone, and ?hangar= shows the base as it will be after that many seasons.
   const preview = seasons.find(s => s.id === previewId);
   // The keys likely to play on this visit: the ones installing now, a ?preview= one and the season being watched.
   SentaiKeyTurn.preload([...pending, preview, active].filter(Boolean).map(s => s.id));
-  return playInstallations().then(() => preview && playInstallations([preview], {preview: true})).then(() => remodelPreview && opened.then(async () => {
+  return playInstallations().then(() => preview && playInstallations([preview], {preview: true})).then(() => remodelPreview && ready.then(async () => {
     pretend = remodelPreview - 1;
-    base?.update(baseState());
-    const show = () => { pretend = remodelPreview; base?.update(baseState()); };
-    if (base && !matchMedia('(prefers-reduced-motion: reduce)').matches) await base.remodel({wing: remodelPreview / 10 - 1, before: show}).finally(skippable('Skip opening')); else show();
+    again();
+    const show = () => { pretend = remodelPreview; again(); };
+    if (base && !matchMedia('(prefers-reduced-motion: reduce)').matches) await openingOf(remodelPreview, null, show); else show();
   }));
 }

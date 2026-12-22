@@ -1,10 +1,13 @@
 // The hangar: the bay the robot stands in. Its part of the page is open, so the robot, the workbench and every landing
-// play inside this room. Far to near: the main door and its wall, a catwalk, the control booth, the parts store, the
-// forklift's lane, the crane hauling the part that is being built, the scaffolds with welders, and the robot's turntable.
+// play inside this room. The room is rebuilt four times as seasons are finished: a cave, the steel workshop, an assembly
+// line, a glass control room and the launch silo. This file has the parts they share and the workshop itself; stages.js
+// has what each of the others is made of, extras.js the people and things that join in between.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, byId, wake } from './engine.js';
-import { models, crew, stand, walker, blot, forklift, truck, crate, pallet, drum, machine, partPicture, panel, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, flatFont, plateFont, screenFont, once } from './props.js';
+import { models, crew, stand, walker, blot, forklift, crate, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, flatFont, plateFont, screenFont, once } from './props.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
+import { cave, assembly, control, silo, arms, heat, weld } from './stages.js';
+import { trophies, garage, people } from './extras.js';
 
 const B = Math.PI / 2;
 export const hangar = {
@@ -16,42 +19,58 @@ export const hangar = {
     return Math.max(0, e.fy - (bench.top - sec.top) + 12);
   },
   draw(c, e) {
-    const st = e.state, era = st.era, M = models(), t = e.t, full = e.full, open = e.open, top = e.top, Z = full ? 860 : 640, half = open * 1.62, L = e.keep('lamps', () => M.lamps({ ...era.lights, points: [{ at: [0, top, 200], col: era.lamp, power: 0.35, reach: 500 }] }));
-    // where the robot stands, measured from the page
-    const R = e.keep('robot', () => {
-      const svg = byId('robot').querySelector('[data-robot]'), box = (svg || byId('robot')).getBoundingClientRect(), sec = e.f.section.getBoundingClientRect();
-      const s = box.height / 560;
-      return { x: box.left + box.width / 2 - sec.left - e.cx, y: Math.max(8, e.fy - (box.top - sec.top + 534 * s)), h: 480 * s, s };
+    const st = e.state, era = st.era, stage = st.stage ?? 1, M = models(), full = e.full, open = e.open, top = e.top, Z = full ? 860 : 640, half = open * 1.62, L = e.keep('lamps', () => M.lamps({ ...era.lights, points: [{ at: [0, top, 200], col: era.lamp, power: 0.35, reach: 500 }] }));
+    // where the robot stands, measured from the page (an opening brings its own)
+    const R = e.robot || e.keep('robot', () => {
+      // the drawing's own box (400 by 560, centred), not the parts in it: those change with every season
+      const pic = byId('robot').firstElementChild, box = (pic || byId('robot')).getBoundingClientRect(), sec = e.f.section.getBoundingClientRect(), v = pic?.viewBox?.baseVal;
+      const s = v?.width ? Math.min(box.width / v.width, box.height / v.height) : box.height / 560;
+      return { x: box.left + box.width / 2 - sec.left - e.cx, y: Math.max(8, e.fy - (box.top + (box.height - 560 * s) / 2 - sec.top + 534 * s)), h: 480 * s, s };
     });
-    outside(c, e, era, 'ground');
+    const h = { era, st, L, R, Z, half, top, full, grow: e.grow ?? 1, n: st.grown ?? st.done }, set = [cave, null, assembly, control, silo][stage];
+    if (!e.robot) outside(c, e, era, 'ground');
     c.save(); c.beginPath(); c.rect(-open, -top, 2 * open, top + e.rise + e.slab); c.clip();
     c.fillStyle = era.haze; c.fillRect(-open, -top, 2 * open, top + e.rise + e.slab);
-    backWall(c, e, era, Z, half, top, st);
-    for (const s of [-1, 1]) e.side(c, 'side' + s, { x: s * half, z0: 0, z1: Z, y1: top, tw: 900, th: 512 }, (g, w, h) => sideWall(g, w, h, era, s));
-    e.level(c, 'ceiling', { y: top, z0: 0, z1: Z, half, tw: 900, th: 512 }, (g, w, h) => ceiling(g, w, h, era));
-    e.level(c, 'floor', { y: 0, z0: 0, z1: Z, half, tw: 1400, th: 800 }, (g, w, h) => floor(g, w, h, era, R.x / half));
-    rear(c, e, era, Z, half, top, L);
-    store(c, e, era, half, top, L, st);
-    lane(c, e, era, half, L, st, R);
-    crane(c, e, era, half, top, st, R);
+    if (set) set.back(c, e, h); else backWall(c, e, era, Z, half, top, st);
+    for (const s of [-1, 1]) e.side(c, 'side' + s, { x: s * half, z0: 0, z1: Z, y1: top, tw: 900, th: 512 }, (g, w, hh) => (set?.side || sideWall)(g, w, hh, era, s));
+    e.level(c, 'ceiling', { y: top, z0: 0, z1: Z, half, tw: 900, th: 512 }, (g, w, hh) => (set?.ceiling || ceiling)(g, w, hh, era));
+    if (stage === 4) silo.roof(c, e, h);
+    e.level(c, 'floor', { y: 0, z0: 0, z1: Z, half, tw: 1400, th: 800 }, (g, w, hh) => (set?.floor || floor)(g, w, hh, era, R.x / half));
+    if (stage === 1 || stage === 2) rear(c, e, era, Z, half, top, L, stage === 2);
+    if (stage === 0) cave.mid(c, e, h);
+    if (stage === 1) store(c, e, era, half, top, L, st);
+    trophies(c, e, h);
+    if (stage === 1) lane(c, e, era, half, L, st, R);
+    if (stage === 2) assembly.belt(c, e, h);
+    if (stage === 3 && (full || h.n < 27)) control.carts(c, e, h);
+    if (stage) garage(c, e, h);
+    if (stage === 1 || stage === 2) crane(c, e, era, half, top, st, R);
     // light on the robot: two big lamps, their shafts, and a pale haze behind it so it stands clear of the room
     c.save(); c.globalCompositeOperation = 'lighter';
-    glow(c, R.x, -(R.y + R.h * 0.55), R.h * 0.75, era.lamp, 0.34);
-    for (const s of full ? [-1, 1] : [-1, 1]) { const x = R.x + s * R.h * 0.42, z = 120; shaft(c, e.X(x, z), e.Y(top, z), 54, -R.y + 20, R.h * 0.95, era.lamp, era.beam); }
+    glow(c, R.x, -(R.y + R.h * 0.55), R.h * 0.75, era.lamp, [0.42, 0.34, 0.34, 0.34, 0.1][stage]);
+    if (stage && stage < 4) for (const s of [-1, 1]) { const x = R.x + s * R.h * 0.42, z = 120; shaft(c, e.X(x, z), e.Y(top, z), 54, -R.y + 20, R.h * 0.95, era.lamp, era.beam); }
     c.restore();
-    scaffolds(c, e, era, R, top, L);
-    dais(c, e, era, R, L);
-    e.layer(c, 'front', 40, [-open * 1.1, top - 74, open * 1.1, top + 20], g => {
+    if (stage === 0) cave.frame(c, e, h);
+    if (stage < 2) welders(c, e, h, stage);
+    if (stage === 2) arms(c, e, h, '#f4a51c');
+    if (stage === 3) control.scan(c, e, h);
+    if (stage === 4) silo.gantry(c, e, h);
+    if (stage) dais(c, e, era, R, L); else cave.stand(c, e, h);
+    if (stage === 4) silo.steam(c, e, h);
+    shift(c, e, h, stage);
+    people(c, e, h);
+    if (stage) e.layer(c, 'front', 40, [-open * 1.1, top - 74, open * 1.1, top + 20], g => {
       girder(g, -open * 1.1, -top - 2, open * 1.1, full ? 34 : 24, era.steel);
       for (const s of [-1, 1]) lampStrip(g, R.x + s * R.h * 0.42, -top + (full ? 38 : 28), 58, era, 8);
       for (let x = -open; x < open; x += 86) pipe(g, [[x, -top - 10], [x, -top + (full ? 46 : 32)]], 1.6, '#2a2d33');
     });
     if (e.rise) e.layer(c, 'dock', 0, [-open, -e.rise, open, 3], g => {
-      const h = e.rise, w = 2 * open;
-      for (let x = -open, i = 0; x < open; x += w / 5, i++) panel(g, era, x, 0, w / 5, h, i * 3 + 40, -0.16);
-      g.fillStyle = fade(g, 0, 0, 0, h, 'rgba(0,0,0,.1)', 'rgba(0,0,0,.5)', 'rgba(0,0,0,.72)'); g.fillRect(-open, 0, w, h);
+      const hh = e.rise, w = 2 * open;
+      for (let x = -open, i = 0; x < open; x += w / 5, i++) panel(g, era, x, 0, w / 5, hh, i * 3 + 40, -0.16);
+      g.fillStyle = fade(g, 0, 0, 0, hh, 'rgba(0,0,0,.1)', 'rgba(0,0,0,.5)', 'rgba(0,0,0,.72)'); g.fillRect(-open, 0, w, hh);
       g.fillStyle = fade(g, 0, -3, 0, 5, light(era.steel, 0.5), deep(era.steel, 0.4)); g.fillRect(-open, -3, w, 8); hazard(g, -open, 3, w, 9, era.floorLine);
     });
+    if (e.robot) { c.restore(); return; } // inside an opening there is no page around the room
     lip(c, e, era);
     drawLift(c, e, era);
     c.restore();
@@ -60,19 +79,33 @@ export const hangar = {
   },
 };
 
+// Everybody else on the floor: the two mechanics of the cave, and the shift that grows from them.
+function shift(c, e, h, stage) {
+  const { era, R, half, full, n } = h, t = e.t;
+  if (stage === 0) {
+    // one up a ladder at the robot's shoulder, one with the plans
+    const s = full ? 1 : 1, x = R.x + s * R.h * (full ? 0.3 : 0.2), z = 30, tall = full ? 74 : 60, foot = R.y + R.h * (full ? 0.36 : 0.34), w = tall * 0.34;
+    e.layer(c, 'ladder', z + 2, [x - w * 2.4, 0, x + w * 2.4, foot + tall * 1.3], g => { const H = foot + tall * 1.15; for (const k of [-0.5, 0.5]) { line(g, [[x + w * k + w, 0], [x + w * k, -H]], '#4a3018', w * 0.24); line(g, [[x + w * k + w - 1, 0], [x + w * k - 1, -H]], '#a3753f', w * 0.13); } for (let y = 10; y < H; y += tall * 0.17) { const u = 1 - y / H; line(g, [[x - w * 0.5 + w * u, -y], [x + w * 0.5 + w * u, -y]], '#8a6238', w * 0.13); } });
+    stand(c, e, crew(era, 0, e.still ? 'reach' : ['reach', 'look', 'reach', 'type0'][Math.floor(t / 2.6) % 4]), x + w * 0.4, foot, z, tall, { shade: 0 });
+    stand(c, e, crew(era, 1, ['board', 'look', 'board'][Math.floor(t / 3.3) % 3]), full ? R.x - R.h * 0.62 : R.x - R.h * 0.24, 0, full ? 30 : -6, tall * 1.04, { flip: true });
+    return;
+  }
+  if (full && stage < 4 && n < 37) {
+    const bx = lerp(R.x + R.h * 0.5, e.open * 0.3, 0.5);
+    if (n < 17) walker(c, e, era, 1, { x0: bx - 40, x1: bx + 70, v: 30, wait: 5, off: 2 }, { z: 110, tall: 66, rest: 'board' });
+    if (n < 22) stand(c, e, crew(era, 0, Math.floor(t / 2.3) % 3 === 1 ? 'reach' : 'look'), R.x - R.h * 0.62, 0, 50, 68, { flip: true });
+  }
+  if (stage > 1) for (let i = 0; i < (full ? 3 : 1); i++) walker(c, e, era, i + 2, { x0: half * [-0.7, 0.1, -0.2][i], x1: half * [0.2, 0.8, -0.8][i], v: 30 + i * 4, off: i * 11, wait: 3 }, { z: (full ? 300 : 260) - i * 40, tall: 60 });
+}
+
 function backWall(c, e, era, Z, half, top, st) {
   const dw = Math.min(half * 1.05, top * 1.35), dh = top * 0.74, key = 'back' + st.done;
   e.layer(c, key, Z, [-half, 0, half, top], g => {
     const pw = 118, ph = top / 4;
     for (let x = -half, i = 0; x < half; x += pw, i++) for (let j = 0; j < 4; j++) panel(g, era, x, -top + j * ph, pw, ph, i * 7 + j * 13);
-    // the upper gallery: a band of lit office windows with people at work behind them
-    const gy = -top * 0.94, gh = top * 0.13;
-    g.fillStyle = deep(era.steel, 0.4); g.fillRect(-half, gy - 6, 2 * half, gh + 12);
-    for (let x = -half + 12, i = 0; x < half; x += 74, i++) {
-      const on = noise(i * 3.3) > 0.25; g.fillStyle = on ? fade(g, 0, gy, 0, gy + gh, light(era.lamp, 0.35), era.lamp, deep(era.lamp, 0.35)) : fade(g, 0, gy, 0, gy + gh, '#10151b', '#1c252e'); g.fillRect(x, gy, 62, gh);
-      if (on) { g.fillStyle = 'rgba(20,16,20,.72)'; const px = x + 12 + 34 * noise(i); g.beginPath(); g.arc(px, gy + gh * 0.45, gh * 0.12, 0, tau); g.fill(); g.fillRect(px - gh * 0.16, gy + gh * 0.56, gh * 0.32, gh * 0.44); g.fillRect(x + 4, gy + gh * 0.82, 54, gh * 0.18); }
-      g.fillStyle = fade(g, x, gy, x + 62, gy + gh, 'rgba(255,255,255,.3)', 'rgba(255,255,255,0)'); g.fillRect(x, gy, 62, gh); line(g, [[x + 31, gy], [x + 31, gy + gh]], deep(era.steel, 0.5), 2);
-    }
+    // high factory windows with the morning behind them
+    const gy = -top * 0.95, gh = top * 0.15; g.fillStyle = deep(era.steel, 0.45); g.fillRect(-half, gy - 6, 2 * half, gh + 12);
+    for (let x = -half + 12, i = 0; x < half; x += 92, i++) { g.fillStyle = fade(g, 0, gy, 0, gy + gh, light(era.sky[2], 0.1), era.sky[3], light(era.sky[3], 0.4)); g.fillRect(x, gy, 80, gh); poly(g, [[x + 20, gy], [x + 44, gy], [x + 22, gy + gh], [x - 2, gy + gh]], 'rgba(255,255,255,.22)'); for (const q of [0.33, 0.66]) line(g, [[x + 80 * q, gy], [x + 80 * q, gy + gh]], deep(era.steel, 0.5), 3); line(g, [[x, gy + gh * 0.5], [x + 80, gy + gh * 0.5]], deep(era.steel, 0.5), 3); }
     // the main door: ribbed leaves in a hazard frame, with the count of parts painted across them
     const fr = 20;
     g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(-dw / 2 - fr - 8, -dh - fr - 6, dw + 2 * fr + 16, dh + fr + 6);
@@ -119,14 +152,14 @@ function floor(g, w, h, era, rx) {
   g.fillStyle = fade(g, 0, 0, 0, h * 0.35, rgba(era.lamp, 0.24), rgba(era.lamp, 0)); g.fillRect(0, 0, w, h * 0.35);
 }
 
-// The far end: a catwalk with people on it, and the control booth hung on the right.
-function rear(c, e, era, Z, half, top, L) {
+// The far end: a catwalk with people on it, and from the assembly line on a control booth hung on the right.
+function rear(c, e, era, Z, half, top, L, boothed) {
   const z = Z * 0.84, y = top * 0.5;
   e.layer(c, 'catwalk', z, [-half, y - 14, half, y + 44], g => catwalk(g, -half, half, -y, era, 32));
   const n = e.full ? 3 : 2;
   for (let i = 0; i < n; i++) walker(c, e, era, i, { x0: half * [-0.78, 0.1, -0.35][i], x1: half * [-0.12, 0.72, 0.3][i], v: 26 + i * 5, off: i * 17, wait: 4 }, { y, z: z + 6, tall: 58, rest: ['board', 'look', 'stand'][i] });
   e.layer(c, 'catrail', z - 4, [-half, y - 2, half, y + 34], g => { pipe(g, [[-half, -y - 30], [half, -y - 30]], 1.4, era.floorLine); for (let x = -half; x < half; x += 68) pipe(g, [[x, -y], [x, -y - 30]], 1.1, era.steel); });
-  // booth
+  if (!boothed) return;
   const bz = Z * 0.66, bw = Math.min(210, half * 0.44), bh = top * 0.2, bx = e.full ? half * 0.6 : half * 0.56, by = top * 0.64;
   e.layer(c, 'booth', bz, [bx - bw / 2 - 14, by - 40, bx + bw / 2 + 14, by + bh + 20], g => {
     const x = bx - bw / 2, yy = -by - bh;
@@ -190,12 +223,6 @@ function lane(c, e, era, half, L, st, R) {
   // a pair talking by the lane, and someone pushing on to the store
   stand(c, e, crew(era, 3, 'board'), half * 0.2, 0, z + 90, 58);
   stand(c, e, crew(era, 4, Math.floor(e.t / 1.7) % 4 === 1 ? 'look' : 'stand'), half * 0.2 + 34, 0, z + 90, 60, { flip: true });
-  if (e.full) {
-    // two of the shift close by, between the turntable and the bench
-    const bx = lerp(R.x + R.h * 0.5, e.open * 0.3, 0.5);
-    walker(c, e, era, 1, { x0: bx - 40, x1: bx + 70, v: 30, wait: 5, off: 2 }, { z: 70, tall: 66, rest: 'board' });
-    stand(c, e, crew(era, 0, Math.floor(e.t / 2.3) % 3 === 1 ? 'reach' : 'look'), R.x - R.h * 0.62, 0, 50, 68, { flip: true });
-  }
   if (e.full) walker(c, e, era, 7, { x0: -half * 0.5, x1: -half * 0.05, v: 32, off: 9, wait: 3 }, { z: z + 40, tall: 58 });
 }
 
@@ -221,28 +248,25 @@ function crane(c, e, era, half, top, st, R) {
   c.restore();
 }
 
-// Scaffold towers either side of the robot. Welders work from their platforms with a steady, soft spark shower.
-const SPARKS = 26;
-function scaffolds(c, e, era, R, top, L) {
-  const z = 90, w = e.full ? 62 : 40, gap = R.h * 0.36, hh = R.y + R.h * (e.full ? 0.86 : 0.8);
-  for (const s of [-1, 1]) {
-    const x = R.x + s * (gap + w / 2);
+// Scaffold towers either side of the robot, and the welders at work beside it with a steady, soft shower of sparks. In the
+// cave there is one welder, from the second season on, up on a trestle.
+function welders(c, e, h, stage) {
+  const { era, R, full, n } = h, z = 90, w = full ? 62 : 40, gap = R.h * 0.36, low = R.y + R.h * 0.4, tall = full ? 62 : 52;
+  if (stage) for (const s of [-1, 1]) {
+    const x = R.x + s * (gap + w / 2), hh = full ? R.y + R.h * 0.86 : low + 8;
     e.layer(c, 'scaf' + s, z, [x - w / 2 - 34, 0, x + w / 2 + 34, hh + 40], g => {
       tower(g, x - w / 2, -hh, w, 0, era.steel, w * 0.9);
-      for (const k of [0.4, 0.86]) { const y = -(R.y + R.h * k) * (k > 0.8 ? 0.93 : 1), px = s > 0 ? x - w / 2 - 28 : x - w / 2; catwalk(g, px, px + w + 28, y, era, 22); }
-      lampStrip(g, x, -hh - 4, w * 0.7, era, 5);
+      for (const k of full ? [0.4, 0.86] : [0.4]) { const y = -(R.y + R.h * k) * (k > 0.8 ? 0.93 : 1), px = s > 0 ? x - w / 2 - 28 : x - w / 2; catwalk(g, px, px + w + 28, y, era, 22); }
+      if (full) lampStrip(g, x, -hh - 4, w * 0.7, era, 5);
     });
-  }
-  const jobs = e.full ? [[-1, 0.4, 0], [1, 0.4, 1], [1, 0.86, 2]] : [[-1, 0.4, 0]];
+  } else if (n >= 2) {
+    const x = R.x - gap + (full ? -14 : 4); e.layer(c, 'trestle', z, [x - 60, 0, x + 60, low + 16], g => { for (const s of [-1, 1]) { line(g, [[x + s * 42, 0], [x + s * 26, -low]], '#3a2512', 11); line(g, [[x + s * 42 - 1, 0], [x + s * 26 - 1, -low]], '#8a6238', 7); } for (const y of [0.3, 0.64]) line(g, [[x - 38, -low * y], [x + 38, -low * y]], '#6d4a28', 6); planks(g, x - 46, -low, 92, 10, 1, '#94693c', 3, true); });
+  } else return;
+  const jobs = !stage ? [[-1, 0.4, 0]] : full ? [[-1, 0.4, 0], [1, 0.4, 1], [1, 0.86, 2]] : [[-1, 0.4, 0]];
   for (const [s, k, i] of jobs) {
-    const y = (R.y + R.h * k) * (k > 0.8 ? 0.93 : 1), x = R.x + s * (gap - 2), on = frac(e.t / 11 + i * 0.37), hot = ease(clamp(on * 8, 0, 1)) * (1 - ease(clamp((on - 0.7) * 8, 0, 1)));
-    stand(c, e, crew(era, 8 + i, hot > 0.05 ? 'weld' : 'stand', 'welder'), x + s * 6, y + 1, z - 6, e.full ? 58 : 48, { shade: 0, flip: s < 0 });
-    if (hot <= 0.02 || e.still) continue;
-    // the arc: one soft light that swells and dies over a second, with sparks falling from it
-    const ax = e.X(x - s * 22, z - 8), ay = e.Y(y + 20, z - 8);
-    c.save(); c.globalCompositeOperation = 'lighter'; glow(c, ax, ay, 46, '#9fd4ff', 0.75 * hot); glow(c, ax, ay, 14, '#ffffff', 0.9 * hot);
-    for (let j = 0; j < SPARKS; j++) { const u = frac(e.t * (0.8 + 0.5 * noise(j)) + noise(j * 3.3)), vx = (noise(j + 0.7) - 0.5 - s * 0.25) * 70, px = ax + vx * u, py = ay - 26 * u * noise(j + 5) + 150 * u * u; line(c, [[px, py], [px - vx * 0.03, py - 5 - 8 * u]], rgba(j % 3 ? '#ffd27a' : '#ffffff', hot * (1 - u) * 0.95), 1.5); }
-    c.restore();
+    const y = (R.y + R.h * k) * (k > 0.8 ? 0.93 : 1), x = R.x + s * (gap - 2), hot = heat(e.t, i);
+    stand(c, e, crew(era, 8 + i, hot > 0.05 || e.still ? 'weld' : 'stand', 'welder'), x + s * 6, y + 1, z - 6, tall, { shade: 0, flip: s < 0 });
+    if (!e.still) weld(c, e.X(x - s * 22, z - 8), e.Y(y + 20, z - 8), hot, e.t, s);
   }
 }
 
