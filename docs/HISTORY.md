@@ -352,6 +352,14 @@ The shared Canvas theatre projects the road around the original SVG key, chest p
 
 ### Zyuranger
 
+**Zyuranger — The Other Side of the Page, first build (ChatGPT, PR 204).** Replaced on 2026-12-22 by the polished version in KEYS.md. The child drew five guardians in a sketchbook and a sixth on the back cover. Keep the fossil key and the two thigh guards (part 13). The gold crayon draws a way across both gaps.
+
+- **After hours (48 s).** A sketchbook stirs in the museum. The fossil turns its head. The key winds the hall back through time. The pillars stay in place as the temple appears and the T-Rex comes to life, from its articulated feet to its snapping jaws.
+- **The missing page (72 s).** The crayon redraws the collapsing bridge just ahead of a stampede. Follow the pterosaur to the kingdom. When the shadow witch rips the paper, the ground splits too. Temple stones tumble and rivers spill into the gap. Two stone tablets shed their shells. A green flute calls an antlered sea dragon up through the surf.
+- **The binding (82 s).** The dragon hooks the opposite ledge. The thigh guards lock onto the bracing robot as its feet skid. Two repairs snap. The wrapper unravels, the tip breaks and the robot catches the falling crayon. It draws the last stitch and the five guardians pull the land together. The gold stays in the cliffs and on the illustrated page. The sixth guardian appears on the back cover. The spent stub and wrapper lie beside the flute.
+
+Canvas models and the original guardian illustrations share the stage with the SVG key and guards. Reduced motion skips the sequence.
+
 **Zyuranger — The Last Two Eggs.** Keep the fossil key, five guardian engravings and mirrored thigh guards (part 13). Protecting a pair of eggs gives the two pieces a job before they become armour. This is an original vignette inspired by the premise. The SVG key, guards and robot sit between two Canvas layers. Reduced motion skips the sequence.
 
 - **Awakening (45 s).** Five guardian marks wake in the fossil beds and break the key out of amber. The rock gives way to a volcanic valley. The beasts cross at close range, revealing the eggs as three claws rake the view.
