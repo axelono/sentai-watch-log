@@ -20,7 +20,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
-| 13 | Zyuranger | ChatGPT | A museum winds backwards into a child’s prehistoric sketchbook | A sea dragon holds the torn pages together and reappears on the back cover |
+| 13 | Zyuranger | ChatGPT | A museum winds backwards into a child’s prehistoric sketchbook | The robot and sea dragon brace the splitting land. A spent crayon leaves gold in every scar. |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
@@ -176,9 +176,9 @@ Canvas scenery and models surround the SVG ignition key and guards. Reduced moti
 
 **Zyuranger — The Other Side of the Page.** The child drew five guardians in a sketchbook and a sixth on the back cover. Keep the fossil key and the two thigh guards (part 13). The gold crayon draws a way across both gaps.
 
-- **After hours (48 s).** A sketchbook stirs in the museum. The fossil turns its head. The key winds the hall back through time. The pillars stay in place as the temple appears and the dinosaur roars.
-- **The missing page (72 s).** The crayon finishes the bridge under a stampeding herd. Follow the pterosaur to the kingdom. A shadow witch tears the illustration in two, exposing the pencil outlines beneath. Two stone tablets shed their shells. A green flute calls an antlered sea dragon up through the surf.
-- **The binding (62 s).** The dragon holds the page edges. The guards seat on the robot's thighs as it braces. A gold seam closes the tear, restoring the five guardians. Pull back to the drawing, close the book and find the sixth guardian on the back. The flute remains beside the key.
+- **After hours (48 s).** A sketchbook stirs in the museum. The fossil turns its head. The key winds the hall back through time. The pillars stay in place as the temple appears and the T-Rex comes to life, from its articulated feet to its snapping jaws.
+- **The missing page (72 s).** The crayon redraws the collapsing bridge just ahead of a stampede. Follow the pterosaur to the kingdom. When the shadow witch rips the paper, the ground splits too. Temple stones tumble and rivers spill into the gap. Two stone tablets shed their shells. A green flute calls an antlered sea dragon up through the surf.
+- **The binding (82 s).** The dragon hooks the opposite ledge. The thigh guards lock onto the bracing robot as its feet skid. Two repairs snap. The wrapper unravels, the tip breaks and the robot catches the falling crayon. It draws the last stitch and the five guardians pull the land together. The gold stays in the cliffs and on the illustrated page. The sixth guardian appears on the back cover. The spent stub and wrapper lie beside the flute.
 
 Canvas models and the original guardian illustrations share the stage with the SVG key and guards. Reduced motion skips the sequence.
 

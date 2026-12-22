@@ -155,40 +155,73 @@
   }
   // One skeleton, two skins. All the poses share the same hips, neck and
   // jaw pivots so the museum fossil never shifts as its flesh grows back.
+  // Cross sections measured along the animal, from the pelvis to the nose.
+  // Local Y on each loft becomes forward (-Z), local Z becomes height.
+  function anatomy(rows,mat,count=14){
+    const form=M.loft(rows.map(([y,z,rx,rz,e=2])=>({y,z,rx,rz,e})));
+    return at(form.mesh(count,rows.length*2,mat),0,0,0,-PI/2);
+  }
   const rex=[true,false].map(fossil=>once(()=>{
-    const hide=fossil?chalk:mats.paint('#bd342c'),scale=fossil?chalk:mats.paint('#ee7439');
-    const spine=tube([[0,124,70],[0,147,20],[0,158,-45],[0,198,-108]],fossil?9:39,10,hide);
-    const ribs=many(10,i=>tube([[0,154,53-i*12],[37,134,53-i*12],[41,108,51-i*12],[15,87,44-i*12],
-      [-15,87,44-i*12],[-41,108,51-i*12],[-37,134,53-i*12],[0,154,53-i*12]],4,6,chalk));
-    const body=join(spine,...(fossil?ribs:[
-      ell(0,127,0,59,58,101,hide),ell(0,112,-20,52,48,86,scale),
-      ...many(10,i=>spike([0,172,-65+13*i],[0,209-i*3,-47+13*i],11,bronze)),
-      ...sides.flatMap(d=>many(6,i=>spike([d*43,161,-37+13*i],[d*61,129,-26+13*i],7,night)))
-    ]),...sides.map(d=>tube([[23*d,140,-55],[41*d,104,-70],[36*d,119,-105]],fossil?4:8,7,hide)));
-    const skull=join(ell(0,12,-6,44,41,42,hide),ell(0,6,-56,40,31,53,hide),ell(0,-18,-63,34,8,46,night),
-      ...sides.flatMap(d=>[ell(d*37,16,-31,9,18,19,night),
-        ell(d*41,17,-34,7,8,8,fossil?night:pupil),ell(d*21,14,-98,7,6,7,night),
-        tube([[d*35,40,5],[d*44,37,-32],[d*29,24,-68]],7,7,scale),
-        ...many(7,i=>spike([d*27,-14,-91+i*10],[d*26,-38+i,-88+i*10],5,tooth))]));
-    const jaw=join(ell(0,-6,-44,33,14,51,hide),ell(0,4,-46,28,6,42,night),ell(0,9,-49,18,5,30,fossil?night:mats.paint(rose)),
-      ...sides.flatMap(d=>many(6,i=>spike([d*25,2,-85+i*12],[d*27,17,-83+i*12],4,tooth))));
-    const leg=join(tube([[0,0,0],[0,-49,-20],[0,-95,8],[0,-119,2]],u=>fossil?6:29-17*u,9,hide),
-      ell(0,-119,-13,20,10,31,hide),...many(3,j=>spike([(j-1)*12,-120,-22],[(j-1)*16,-128,-52],7,tooth)));
-    return {body,skull,jaw,leg,hide};
+    const hide=fossil?chalk:mats.matte('#ac392b'),ridge=fossil?chalk:mats.matte('#6f2430');
+    const belly=fossil?chalk:mats.matte('#f39a50'),gum=mats.matte('#661632');
+    const spine=tube([[0,141,81],[0,156,19],[0,154,-57],[0,184,-99],[0,187,-116]],9,8,chalk);
+    const ribs=many(11,i=>{
+      const w=29+15*sin(i*0.3),z=58-i*12;
+      return tube([[0,154,z],[w,131,z],[w,106,z],[13,92,z-6],[-13,92,z-6],[-w,106,z],[-w,131,z],[0,154,z]],3,6,chalk);
+    });
+    const body=join(...(fossil?[spine,...ribs]:[
+      anatomy([[-92,134,18,24],[-52,136,46,42],[0,126,51,52],[52,125,45,45],[81,148,34,39],[103,172,31,35],[127,183,30,30]],hide),
+      anatomy([[-62,109,20,13],[-6,98,42,27],[53,100,36,25],[82,128,29,24],[123,169,20,23]],belly),
+      ...many(11,i=>at(plate([[-10,0],[0,12],[13,0]],7,ridge),0,172+max(0,i-7)*9,62-i*16,0,PI/2)),
+      ...sides.flatMap(d=>many(6,i=>tube([[d*15,174,54-19*i],[d*36,159,49-19*i],[d*47,125+11*sin(i),43-19*i]],u=>7*(1-u)+1,6,ridge)))
+    ]),...sides.flatMap(d=>[
+      tube([[d*27,126,-56],[d*43,95,-61],[d*38,103,-88]],fossil?4:7,7,hide),
+      ...sides.map(k=>spike([d*38+k*3,103,-88],[d*35+k*4,97,-101],3,chalk))
+    ]));
+    const skull=join(
+      anatomy([[-32,16,19,24],[-12,23,45,40,2.5],[21,16,47,40,2.6],[59,10,33,29,3],[95,8,35,24,3],[119,6,26,19],[124,1,12,12]],hide,20),
+      anatomy([[6,-14,32,7],[64,-16,35,7],[108,-13,28,5],[120,-10,18,4]],fossil?night:gum),
+      ...sides.flatMap(d=>[
+        ell(44*d,22,-19,8,18,17,night),
+        ell(49*d,21,-23,6,9,9,fossil?night:pupil),
+        ell(54*d,21,-24,2,7,2,night),
+        tube([[d*32,47,12],[d*48,43,-17],[d*37,30,-48],[d*31,29,-85]],u=>10-7*u,7,ridge),
+        ell(d*32,9,-95,5,5,10,night),
+        ell(d*35,4,-58,4,10,18,fossil?night:ridge),
+        tube([[d*37,-1,8],[d*46,-8,-28],[d*31,-12,-84]],5,6,belly),
+        ...many(10,i=>spike([d*(i<2?22+i*5:31),-13,-113+10*i],[d*(i<2?21+i*5:29),-29-9*sin(i*0.44),-109+10*i],5.2,tooth))
+      ]),...many(4,i=>spike([i*10-15,-10,-118],[i*10-15,-31,-116],5,tooth)));
+    const jaw=join(
+      anatomy([[-9,0,26,14],[19,-4,36,15],[69,-9,29,10],[104,-6,23,10],[114,-5,9,7]],belly),
+      ell(0,2,-54,26,7,55,night),
+      ...(fossil?[]:[anatomy([[7,3,16,7],[41,10,19,7],[76,5,16,6],[95,4,9,3]],mats.paint('#ed5062'))]),
+      ...sides.flatMap(d=>many(8,i=>spike([d*(i?25:18),0,-103+i*11],[d*(i?24:19),14+4*sin(i),-100+i*11],4,tooth))));
+    const foot=join(...[-1,0,1].flatMap(i=>[
+      tube([[0,13,0],[i*9,9,-19],[i*14,7,-34+abs(i)*6]],fossil?4:7,7,hide),
+      spike([i*14,7,-34+abs(i)*6],[i*17,2,-50+abs(i)*7],5,chalk)]));
+    return {body,skull,jaw,foot,hide};
   }));
   function tyrant(c,P,xyz,yaw,s,t,fossil,walk,look,roar){
-    const {body,skull,jaw,leg,hide}=rex[fossil?0:1](),R=turn(0,yaw,0),parts=[];
+    const {body,skull,jaw,foot,hide}=rex[fossil?0:1](),R=turn(0,yaw,0),parts=[];
     function add(mesh,q,a=0,b=0){
       parts.push(...M.faces(c,P,mesh,{at:vec.add(xyz,vec.app(R,q),s),scale:s,R:vec.mul(R,turn(a,b,0))},fossil?moon:L));
     }
-    const lift=walk*5*abs(sin(t*6));
+    const beat=t*5.5,lift=walk*6*abs(sin(beat))+1.4*sin(3*t);
     add(body,[0,lift,0]);
-    add(tube(many(13,i=>[i*5*sin(i*0.3+t*2),137-5*i+11*cos(t+i*0.4),48+i*18]),
-      u=>(fossil?9:36)*(1-u)+2,8,hide),[0,lift,0]);
-    for(const d of sides)add(leg,[d*42,128,16],d*walk*0.42*sin(t*6));
-    const q=[0,201+lift+roar*15,-115];
-    add(skull,q,0.29*roar,look);
-    add(jaw,vec.add(q,vec.app(turn(0,look,0),[0,-22,-6])), -0.77*roar,look);
+    add(tube(many(16,i=>[i*3.9*sin(i*0.21+t*2),139-3*i+15*cos(t+i*0.27),49+i*15]),
+      u=>(fossil?9:34)*(1-u)+2,9,hide),[0,lift,0]);
+    for(const d of sides){
+      // Only the forward swing lifts a foot. The knee and hock fold above it.
+      const dz=d*walk*36*sin(beat),up=walk*max(0,d*cos(beat))*22;
+      const hip=[d*36,131+lift,16],knee=[d*41,78+up*0.66,-17+dz*0.56];
+      const hock=[d*38,47+up,26+dz],ankle=[d*39,up,7+dz];
+      add(tube([hip,knee,hock,[ankle[0],up+11,ankle[2]]],u=>fossil?5:26-19*u,9,hide),[0,0,0]);
+      if(!fossil)add(ell(d*36,118+lift,7+dz*0.24,28,45,37,hide),[0,0,0]);
+      add(foot,ankle);
+    }
+    const pivot=[0,183+lift+roar*11,-118],tilt=0.19*roar+0.04*sin(t*4);
+    add(skull,pivot,tilt,look);
+    add(jaw,vec.add(pivot,vec.app(turn(tilt,look,0),[0,-30,-4])),tilt-0.12-0.76*roar,look);
     M.paint(parts);
   }
 
@@ -255,7 +288,7 @@
       draw(c,P,column(),{at:[d*(616+i*72),0,818-i*442]},reverse>0.5?L:moon);
     }
     draw(c,P,plinth(),{at:[0,-79*reverse,0]},moon);
-    const yaw=-1.22+0.89*rise(t,32,43),q=[0,69*(1-reverse),-65*walk];
+    const yaw=-1.22+0.77*rise(t,32,43),q=[0,69*(1-reverse),-65*walk];
     alpha(c,1-reverse,()=>tyrant(c,P,q,yaw,1.49,t,true,0,0.79*gate(t,14,19,25,30),0.31*gate(t,15,18,20,22)));
     alpha(c,reverse,()=>tyrant(c,P,q,yaw,1.49,t,false,walk,0,roar));
     if(t<20){
@@ -409,7 +442,7 @@
   }
   function valley(c,X,Y,t){
     const lift=rise(t,4,12),pan=gate(t,0,3,4,7),fly=rise(t,18,28);
-    const z=-1340+1640*rise(t,0,10)+3260*rise(t,11,29);
+    const z=-1340+1640*rise(t,1.9,10)+3260*rise(t,11,29);
     const P=cam([-266*pan+291*sin(t*0.41)*fly,126+1011*lift-768*fly,z],
       [57*pan,84+181*fly,z+923],651);
     sky(c,X,Y,t,P.horizon,1);
@@ -449,7 +482,7 @@
       }
     }
     // A crayon replaces the falling planks from the far bank back to us.
-    const fix=rise(t,6.6,11.5);
+    const fix=rise(t,6.3,9.65);
     for(let i=0;i<24;i++){
       const u=phase(t,3+i*0.063,5+i*0.063),h=1810-51*i;
       if(u<1)draw(c,P,brick(0,0,0,520,27,49,sand),{at:[0,-896*u*u,h],turn:[u*7,u*3,u]},L);
@@ -460,7 +493,7 @@
     }
     if(fix>0&&fix<1){
       const p=P.proj([213*sin(t*19),0,1810-1224*fix]);
-      if(p)crayon(c,p[0],p[1],0.63,gold);
+      if(p)stick(c,p[0],p[1],0.69,1-fix*0.13,0);
     }
     if(t<19)alpha(c,1-rise(t,15.2,18.2),()=>{
       for(let i=4;i>=0;i--){
@@ -549,6 +582,113 @@
       poly(c,[...edge,...edge.map(([x,y],j)=>[x+d*amount*(44+79*sin(PI*j/n)),y]).reverse()],
         fade(c,0,-Y,0,Y,ivory,'#c99872','#fffbe7'),bone,3);
     }
+  }
+
+  // The same fault is mapped onto rock, the restored valley and the last page.
+  function seam(c,points,w,t){
+    line(c,points,'#552317',w+5);
+    line(c,points,'#e78c1f',w+2);
+    line(c,points,'#fff3a1',w*0.53);
+    const p=points[floor(frac(t*0.31)*points.length)];
+    glow(c,...p,w*4,gold,0.74);
+  }
+  function scar(c,t,u){
+    if(!u)return;
+    const pts=[[4,-322],[-13,-246],[11,-177],[-6,-124],[26,-61],[-9,6],[13,51],[-18,97],[3,153],[-9,235],[16,333]];
+    seam(c,pts.slice(0,2+floor(u*9)),11,t);
+    for(let i=2;i<10;i++){
+      const v=rise(u,(i-2)/11,i/11);
+      if(!v)continue;
+      const [x,y]=pts[i],d=i%2?1:-1;
+      const branch=many(11,k=>[x+d*k*42*v,y+v*(66*sin(k*0.5+i)+59*(noise(i*48+k)-0.5))]);
+      branch[0]=pts[i];
+      seam(c,branch,6,t+i);
+      for(let j=2;j<9;j+=3){
+        const [a,b]=branch[j];
+        seam(c,[[a,b],[a+27*d*v,b-43*v],[a+58*d*v,b-47*v],[a+87*d*v,b-84*v]],3,t+j);
+      }
+    }
+  }
+  // A torn edge recedes to the horizon. Shale, exposed sheets and the
+  // forest canopy separate at different speeds around this moving edge.
+  function rift(c,X,Y,t,gap,lip,stress){
+    const span=X+520;
+    box(c,-X,lip,2*X,Y-lip,fade(c,0,lip,0,Y,'#572439','#270e29','#0b0929'));
+    glow(c,0,lip+189,248+gap,lava,stress);
+    for(const d of sides){
+      pose(c,0,lip);c.scale(d,1);
+      const cut=many(20,i=>[gap*(0.66+0.34*i/19)+d*(noise(i)*39-19),-186+10*i]);
+      const edge=gap+d*12;
+      poly(c,[[span,-330],...cut,[edge,14],[span,7]],fade(c,0,-250,0,14,'#124c50','#41703f','#a0a854'));
+      for(let j=0;j<5;j++){
+        const z=-199+j*42,x=gap*(0.68+0.08*j);
+        line(c,[[x,z],[x+96,z-14],[x+233,z-8],[span,z-72]],'#14494578',6);
+      }
+      // Paper fibres under the soil curl out as the blocks shear.
+      for(let i=0;i<19;i++){
+        const x=edge+24*sin(i*2.6),y=8+i*56;
+        poly(c,[[x,y-9],[span,y-88],[span,y+69],[x+33,y+65],[x-22,y+31]],
+          ['#aa6741','#823e42','#4b2e41','#67364a'][i%4],'#311d31',4);
+        for(let k=0;k<3;k++)line(c,[[x+4,y+6+k*10],[x+79,y+7+k*9],[span,y-57+k*11]],'#efb3777a',3);
+        if(i%4===1)path(c,'M'+x+' '+y+'q-62 9 -70 92q27 -41 126 -54Z',bone,'#9c593e',3);
+      }
+      const x0=edge+179;
+      // A river shears off the ledge, the foot of the fall disappearing in the chasm.
+      poly(c,[[x0-62,-234],[x0+27,-154],[x0-80,-90],[x0+38,-54],[edge,3],[edge,-35],
+        [x0-76,-53],[x0-133,-84],[x0-35,-151],[x0-143,-231]],'#3fbcc7');
+      if(gap>0)alpha(c,min(1,gap/70),()=>{
+        for(let k=0;k<19;k++){
+          const q=frac(t*1.37+noise(k)),a=edge+k*2-30;
+          line(c,many(8,i=>[a-56*(q+0.04*i)+7*sin(i+k+t*4),-14+(q+0.04*i)*493]),k%3?blue:ivory,4);
+        }
+      });
+      for(let i=0;i<6;i++){
+        const x=edge+38+i*139,y=-118-59*noise(i);
+        fern(c,x,y,0.58+0.48*noise(i),0.72,t,'#2c754b');
+      }
+      const rock=fade(c,0,0,33,101,'#9f5937','#552334','#21122d');
+      if(stress)for(let j=0;j<23;j++){
+        const u=frac(t*0.49+noise(j+6)),s=(0.25+noise(j+9))*stress;
+        pose(c,edge-105*u+42*sin(j),-25+u*u*(Y+175),s,j+t*2.3);
+        poly(c,[[-23,0],[-6,-23],[31,-16],[39,12],[2,26]],rock,ink,3);
+        poly(c,[[-23,0],[-6,-23],[31,-16],[0,4]],'#e89b60');
+        c.restore();
+      }
+      c.restore();
+    }
+  }
+  function fracture(c,X,Y,t,u){
+    const gap=326*u,lip=225+u*112;
+    rift(c,X,Y,t,gap,lip,u);
+    for(const d of sides){
+      // The broken colonnade topples into the same opening as the trees.
+      const slip=rise(t,38.1,42.5);
+      for(let j=0;j<4;j++){
+        const fall=rise(t,37.4+j*0.51,42+j*0.48);
+        pose(c,d*(gap+26+j*48-216*fall),lip-128+fall*fall*971,0.88,d*fall*(1.9+j*0.52));
+        box(c,-16,-169,32,169,fade(c,-16,0,16,0,'#8e4d34',bone,'#914724'));
+        for(let k=0;k<5;k++)box(c,-17,-37*k,34,4,'#81412c');
+        box(c,-27,-176,54,22,gold);c.restore();
+      }
+      for(let j=0;j<3;j++)fern(c,d*(gap+84-j*52-104*slip),lip+26+slip*slip*531,1.22,d*slip*3.5,t,'#136b56');
+    }
+  }
+  // Wax is consumed at the nib. The paper sleeve uncoils before the core breaks.
+  function stick(c,x,y,a,remaining,peel,broken=false){
+    pose(c,x,y,1,a);
+    const length=27+184*remaining,cut=broken?0:25;
+    const col=fade(c,-17,0,17,0,'#ba5515','#ffab1b','#fff5a2','#e08310');
+    poly(c,[[0,0],[-17,-cut],[-17,-length],[17,-length],[17,-cut]],col,'#782c1c',2);
+    const n=length-12;
+    if(n>34){
+      box(c,-18,-n,36,n-29,fade(c,-18,0,18,0,'#a85016','#ffdb52','#fff4ac','#ce701c'));
+      for(const v of [-n,-35])box(c,-19,v,38,6,ink);
+    }
+    if(peel){
+      const curl=many(31,i=>[14+peel*(4*i+19*sin(i*0.33)),-0.74*length+peel*(i*2.6+21*cos(i*0.42))]);
+      line(c,curl,'#672c1c',17);line(c,curl,'#ffc44d',13);line(c,curl,ivory,3);
+    }
+    c.restore();
   }
 
   function flute(c,x,y,s,a){
@@ -677,7 +817,8 @@
       if(t<28)valley(b,X,Y,t);
       else if(t<45){
         kingdom(page.c,X,Y,t,eclipse);
-        rip(b,page.pic,X,Y,t,tear);
+        rip(b,page.pic,X,Y,t,tear*0.48);
+        if(tear)alpha(b,rise(t,37,38),()=>fracture(b,X,Y,t,tear));
         witch(c,X,Y,t,gate(t,32,36,41,44),113+tear*X);
         for(let j=0;j<54;j++){
           const u=frac(t*0.56+noise(j)),x=(noise(j+73)-0.5)*2*X;
@@ -700,27 +841,167 @@
       veil(c,X,Y,1-rise(t,0,1.1)+gate(t,27,28,28.1,29)+gate(t,44,45,45.1,46));
     },()=>{for(const p of pieces)p.style.visibility='';}).stop;
   }
-  function stitch(c,front,X,Y,t,u){
-    const pts=many(81,i=>[31*sin(i*1.61),Y-2*Y*i/80]);
-    const n=floor(u*80);
-    if(n>0){
-      glow(c,0,0,391,gold,0.35);
-      wax(c,pts.slice(0,n+1),gold,23);
-      for(let j=4;j<=n;j+=4){
-        const y=pts[j][1];wax(c,[[-83,y+17],[85,y-14]],gold,10);
-      }
-    }
-    const [x,y]=pts[n];
-    alpha(front,gate(t,21,22,30.8,31.3),()=>{
-      glow(front,x,y,152,gold);
-      crayon(front,x,y,-1.15+0.14*sin(t*13),gold);
-      for(let j=0;j<32;j++){
-        const v=frac(t*1.17+noise(j)),a=2.4*j;
-        const start=polar(x,y,a,24+131*v);
-        line(front,[start,polar(...start,a,11*(1-v))],ivory,4*(1-v));
+  function rope(c,points,w=8){
+    line(c,points,'#783112',w+6);line(c,points,gold,w+2);line(c,points,'#fffacf',w*0.41);
+  }
+  function struggle(b,c,X,Y,t,rig,guard){
+    const arrive=rise(t,0,6),dock=rise(t,9,14);
+    const drag=gate(t,3,11,45,52),snap=rise(t,19,21),strain=rise(t,22,29);
+    const lunge=gate(t,26,31,32,39),pull=rise(t,44,51),restore=rise(t,51,56);
+    const shake=gate(t,18.9,19.2,19.3,20.2)+gate(t,49.9,50.6,51,52.2);
+    const gap=(78+41*drag+53*snap+48*strain-22*lunge)*(1-pull)+shake*7*sin(t*36);
+    const lip=312,stand=1-rise(t,51,55);
+    sky(b,X,Y,t,42,restore,gate(t,0,8,46,54));
+    sea(b,X,Y,t,308,0.48*drag);
+    if(arrive)alpha(b,arrive,()=>rift(b,X,Y,t,gap,lip,stand));
+    const tilt=0.29*drag+0.13*sin(t*3)*strain*drag;
+    const eye=[0,203+144*arrive,-766-512*arrive];
+    const DP=cam(eye,[0,308+102*arrive,0],789);
+    const dx=arrive*(gap+62),dy=-81*arrive+25*sin(t*2.4)*drag;
+    alpha(b,stand,()=>{
+      pose(b,dx,dy);
+      b.beginPath();b.rect(-X-dx,-Y-dy,2*X,Y+lip-dy);b.clip();
+      serpent(b,DP,72+t,424+202*arrive+67*lunge,gate(t,25,30,33,35));
+      b.restore();
+    });
+    // Work in the robot's joint space. Its left palm is the actual endpoint
+    // for the falling crayon and the needle that carries the binding.
+    const draw=rise(t,33,40),elbow=sin(draw*PI);
+    const poseBot={
+      legL:[-drag*0.44,0,drag*0.31],legR:[-drag*0.56,0,-drag*0.38],
+      shinL:[drag*0.77,0,0],shinR:[drag*0.83,0,0],
+      armL:[0,0,0.21+drag*(0.91-0.55*lunge+0.83*elbow)],
+      foreL:[0.06,0,0.31*drag+0.55*elbow],armR:[0,0,-0.48*drag],
+      head:[0.24*drag,-0.38*drag,tilt*0.32]
+    };
+    const J=rig.solve({},poseBot);
+    const P=cam([0,222,-940],[0,222,0],824);
+    const x=-(gap+122)+drag*15*sin(3*t)+31*lunge,y=lip-207+394*(1-arrive);
+    // Pivot over the forward boot. The projected fingers, skid marks and
+    // SVG guards must follow the same transform as the painted skeleton.
+    const lean=0.83*gate(t,27.7,30.4,31.4,34.7);
+    const [fx,fy]=P.proj(J.footL.at);
+    const world=p=>{
+      const [a,h]=P.proj(p),u=a-fx,v=h-fy;
+      return [x+fx+u*cos(lean)-v*sin(lean),y+fy+u*sin(lean)+v*cos(lean)];
+    };
+    const hand=world(J.handL.at);
+    const grip=gate(t,3,8,49,52);
+    // From the far shelf the sea dragon hooks its claws into the near one.
+    if(grip)alpha(b,grip,()=>{
+      const anchor=[-gap-43,lip-29],shoulder=[dx-67,-51+dy];
+      const path=many(38,i=>{
+        const v=i/37*grip;
+        return [lerp(shoulder[0],anchor[0],v)-42*sin(PI*v),lerp(shoulder[1],anchor[1],v)-62*sin(PI*v)];
+      });
+      line(b,path,ink,58);line(b,path,'#0a655e',52);line(b,path,'#30aa82',31);
+      for(let i=1;i<38;i+=3)oval(b,...path[i],24,11,i%2?'#0e7769':gold,0.62);
+      const end=path[37];
+      for(let j=0;j<3;j++){
+        pose(b,end[0]+j*16,end[1]-j*4,0.85,0.18*j);
+        pathClaw(b);b.restore();
       }
     });
+    // The boot soles skid in dirt while the guards slide into place.
+    if(arrive)alpha(b,arrive*stand,()=>{
+      for(const d of sides){
+        const [a,h]=world(J[d<0?'footR':'footL'].at);
+        const length=drag*(54+121*strain);
+        line(b,[[a-length,h+9],[a,h+8]],'#371422',21);
+        line(b,[[a-length,h+13],[a,h+13]],'#f6a54b',4);
+        for(let j=0;j<15;j++){
+          const v=frac(t*1.7+noise(j));
+          disc(b,a-v*length,h+11-141*v*(1-v)*drag,5*drag,bronzeColour);
+        }
+      }
+      pose(b,x+fx,y+fy,1,lean);b.translate(-fx,-fy);rig.draw(b,P,{},poseBot,L,{look:M.robotLook(),J});b.restore();
+    });
+    for(const d of sides){
+      const v=world(rig.point(J,d<0?'legR':'legL',M.robotAt(200+d*34,351,-12)));
+      const px=lerp(d*338,v[0],dock),py=lerp(272+51*sin(72*0.89+d),v[1],dock)-148*sin(dock*PI);
+      guard(d,px,py,lerp(1.77,0.88,dock),lerp(d*(0.15+sin(72)*0.16),lean-poseBot[d<0?'legR':'legL'][2],dock),stand);
+      burst(c,px,py,(t-14)/1.42,115);
+    }
+    // Two temporary crossings. Each breaks where the halves separate.
+    if(t>13&&t<34)for(let i=0;i<2;i++){
+      const u=rise(t,13+i*6.6,18+i*6.6),fail=rise(t,19+i*7,21+i*7);
+      if(!u||fail===1)continue;
+      const dir=i?-1:1;
+      for(const d of sides){
+        const pts=many(40,j=>{
+          const v=j/39;
+          return [d*(gap+22)*(1-v*(1-fail)),lip-91-i*99+39*sin(v*PI/2)+241*fail*v*v];
+        }).filter((_,j)=>(d===dir?1-j/78:j/78)<=u);
+        if(pts.length>1)alpha(c,1-fail,()=>rope(c,pts,13));
+      }
+      burst(c,0,lip-52-i*99,(t-19-i*7)/1.5,186);
+    }
+    const catchAt=rise(t,28.4,30.6);
+    // The blunted end sits just beyond the fingers. Pay out one continuous
+    // stitch, one leg at a time, then cinch it down as the shelves meet.
+    const angle=1.29+0.29*sin(draw*tau);
+    const tip=[hand[0]-17*sin(angle),hand[1]+17*cos(angle)];
+    if(draw&&stand)alpha(c,stand,()=>{
+      const thread=[tip,[gap+31,lip-199],[12,lip+4],[-gap-19,lip-20],[gap+24,lip-36]];
+      const pts=[tip];
+      for(let j=1;j<thread.length;j++){
+        const u=phase(draw,(j-1)/4,j/4);
+        if(!u)break;
+        pts.push(thread[j].map((v,i)=>lerp(thread[j-1][i],v,u)));
+      }
+      rope(c,pts,12);
+      glow(c,...pts[pts.length-1],143,gold,1-pull);
+    });
+    if(t>6&&t<42){
+      const first=rise(t,13,18),second=rise(t,19.6,24.6),breakOff=rise(t,26,28.1);
+      const fall=rise(t,27,29.8),hop=gate(t,6,12,13,13.1);
+      const xx=(gap+22)*(-1+2*first-2*second);
+      const yy=lip-91-99*rise(t,18,19.6)+39*sin(PI*(first+second));
+      const reach=rise(t,6,12);
+      const px=lerp(lerp(X+217,xx,reach)+breakOff*197,tip[0],catchAt);
+      const py=lerp(lerp(-Y-120,yy,reach)+fall*min(294,Y-186),tip[1],catchAt);
+      const left=0.87-0.21*first-0.31*second-0.29*draw;
+      const a=lerp(0.58+0.34*sin(t*2)+fall*tau,tau+angle,catchAt);
+      if(t>26&&t<30){
+        const v=phase(t,26,30);
+        pose(c,-gap-22+165*v,lip-190+v*v*(Y+213),1,v*14);
+        poly(c,[[0,0],[14,-29],[-14,-32]],gold,ink,2);c.restore();
+      }
+      alpha(c,1-rise(t,40,42),()=>{
+        pose(c,px,py,1+0.27*hop,a);
+        stick(c,0,0,0,left,gate(t,20,26,28,31),t>26);
+        c.restore();
+        if(catchAt)alpha(c,catchAt,()=>{
+          for(let i=0;i<3;i++){
+            oval(c,hand[0]-11+i*11,hand[1]+6,8,14,ink);
+            oval(c,hand[0]-11+i*11,hand[1]+4,6,11,ivory);
+          }
+        });
+      });
+      burst(c,...hand,(t-30.6)/1.22,132);
+    }
+    if(t>35){
+      // Each beast takes a taut thread. The same five lines survive as veins.
+      const u=rise(t,35,43),force=gate(t,42,44,50,51),fadeOut=1-rise(t,51,55);
+      const positions=[[-291,-141],[267,-112],[-307,223],[307,197],[0,-318]];
+      for(let i=0;i<5;i++){
+        const [a,h]=positions[i],d=i%2?1:-1;
+        const tx=lerp(d*(X+242),a,u)+d*52*force,ty=h-28*force;
+        const bsize=(i%2?-1:1)*1.94;
+        alpha(c,u*fadeOut,()=>{
+          const mouth=[tx+ZY_BEASTS[i].head[0]*bsize,ty+ZY_BEASTS[i].head[1]*abs(bsize)];
+          rope(c,[[d*gap,123],[tx*0.48,lerp(ty,123,0.4)+72*(1-force)],mouth],7);
+          beast(c,i,tx,ty,bsize,t,1-force*0.76,-d*0.1*force);
+        });
+      }
+    }
+    veil(c,X,Y,shake*0.52,gold);
+    burst(c,0,104,(t-50.5)/2.1,633);
   }
+  function pathClaw(c){
+    path(c,'M-27 -29 Q-54 -11 -58 48 Q-37 14 -1 15 L31 -18Z',fade(c,0,-33,0,41,ivory,gold,'#8e431e'),ink,4);
+  }
+
   function ending(c,X,Y,t,page){
     // Keep the final picture alive while it shrinks into the pages.
     const pull=rise(t,40,49),shut=rise(t,50,55);
@@ -732,107 +1013,42 @@
     if(shut)alpha(c,shut,()=>{
       flute(c,207,62+13*sin(t*1.7),0.74,-1.21);
       glow(c,206,88,173,jade,0.63);
+      pose(c,193,198,1.42,1.25);stick(c,0,0,0,0.06,0,true);c.restore();
+      path(c,'M104 190 l39 -16 l-9 27 l27 24 l-39 -7 l-16 13 l-21 -25Z',gold,ink,3);
+      line(c,[[96,197],[130,201],[126,215],[153,219]],ink,4);
+      for(let i=0;i<13;i++)disc(c,95+noise(i)*138,198+noise(41+i)*57,1+noise(i)*4,gold);
     });
+  }
+  function panorama(c,X,Y,t){
+    const u=rise(t,51,59);
+    sky(c,X,Y,t,62,1);
+    const P=cam([612*cos(t*0.38),584,-1170-553*u],[0,241,0],777);
+    draw(c,P,temple(),{at:[0,-8,0]},L);
+    for(const d of sides){
+      draw(c,P,column(),{at:[d*664,0,0],scale:0.68},L);
+      for(let j=0;j<7;j++)fern(c,d*(X-j*81),Y+36,2.44,-d*0.58,t,'#1c745e');
+    }
+    rift(c,X,Y,t,0,302,0);
+    pose(c,0,302,1.48-0.24*u);c.scale(1,0.48+0.24*u);
+    scar(c,t,rise(t,50.6,57));c.restore();
+    for(let j=0;j<97;j++){
+      const a=frac(noise(j)+0.18*t);
+      const x=(2*noise(j+344)-1)*X,y=Y*(1-2*a);
+      glow(c,x,y,17,gold,sin(PI*a));disc(c,x,y,2,ivory);
+    }
   }
   async function land({robot}){
     const sc=theatre(),{X,Y,k,vector,place,shoot}=sc,m=robot.getScreenCTM();
     if(!m)return;
-    const guard=guards(sc),page=sheet(X,Y),picture=sheet(398,219);
-    const rig=M.robotRig(12),look=M.robotLook();
-    const body=vector(root.SentaiRobot.render(12,{cradle:false}),-200,-351,400,560);
+    const guard=guards(sc),picture=sheet(398,219);
+    const rig=M.robotRig(12),body=vector(root.SentaiRobot.render(12,{cradle:false}),-200,-351,400,560);
     const key=vector(root.SentaiKeys.renderKey('zyuranger','after'),-120,-126,240,545);
-    await shoot(62000,(b,c,t)=>{
-      const grip=rise(t,3,13),dock=rise(t,6,12),brace=gate(t,11,14,27,34);
-      const repair=rise(t,22,31),lighten=rise(t,30,37),close=rise(t,35,40),out=rise(t,58,62);
-      const crack=0.33*grip*(1-repair);
-      const theta=0.42*sin(t*0.42)*gate(t,1,6,10,14);
-      const P=cam([theta*740,264-116*brace,-1183+435*grip-313*lighten],[0,379,0],692);
-      const q={x:0,y:0,z:-74},poseRobot={
-        legL:[-brace*0.37,0,brace*0.27],legR:[-brace*0.37,0,-brace*0.27],
-        shinL:[brace*0.69,0,0],shinR:[brace*0.69,0,0],
-        armL:[0,0,1.28*brace],armR:[0,0,-1.28*brace],
-        foreL:[0.35*brace,0,0],foreR:[0.35*brace,0,0]
-      };
-      const J=rig.solve(q,poseRobot);
-      if(t<40){
-        const bg=page.c;
-        sky(bg,X,Y,t,56,lighten,gate(t,0,8,25,32));
-        pose(bg,-X*0.47,-Y*0.48,0.54,-0.23);
-        witch(bg,338,263,t,gate(t,7,11,20,25),195);bg.restore();
-
-        sea(bg,X,Y,t,308,0.51*brace);
-        if(lighten)alpha(bg,lighten,()=>sky(bg,X,Y,t,239,1));
-        if(crack>0)rip(b,page.pic,X,Y,t,crack);
-        else b.drawImage(page.pic,-X,-Y,2*X,2*Y);
-        // The dragon belongs to the cover. It spans the seam even when
-        // the two halves of the ink illustration are pulled far apart.
-        const emerge=1-rise(t,28,34);
-        if(emerge)alpha(b,emerge,()=>{
-          b.save();b.beginPath();b.rect(-X,-Y,2*X,Y+312);b.clip();
-          const wide=rise(t,0,6);
-          serpent(b,cam([0,203+24*wide,-766-465*wide],[0,308+92*wide,0],789-38*wide),
-            72+t,424+445*rise(t,0,12),gate(t,0,3,8,12),grip*(1-repair));
-          b.restore();
-        });
-        // Stone talons grasp the two exposed paper edges.
-        if(crack>0)for(const d of sides){
-          pose(b,d*crack*(X+173),-158+16*sin(2*t),grip*(1-repair));
-          b.scale(d,1);
-          for(let j=0;j<3;j++){
-            pose(b,17*j,51*j,1,0.29*sin(t));
-            path(b,'M189 -49 L47 -51 Q-55 -38 -64 33 Q-26 -7 31 8 L131 0Z',
-              fade(b,0,-49,0,23,'#0d7f67',jade,'#11543b'),ink,5);
-            path(b,'M0 -45 Q-61 -22 -64 33 Q-26 -7 7 5Z',gold,ink,3);b.restore();
-          }
-          b.restore();
-        }
-
-        if(t>21&&t<34)alpha(b,gate(t,21,22,31,34),()=>stitch(b,c,X,Y,t,repair));
-        // The feet bear down on opposite leaves of the book.
-        alpha(b,gate(t,0,3,35,40),()=>{
-          for(const d of sides){
-            const foot=P.proj(J[d<0?'footR':'footL'].at);
-            const y=foot[1]+12;
-            poly(b,[[0,y+19],[foot[0],y],[d*X,y-58],[d*X,Y],[0,Y]],
-              fade(b,0,y-53,0,Y,'#ca9352','#753a36','#351731'));
-            for(let j=0;j<14;j++){
-              const v=(j+1)/15;
-              line(b,[[foot[0],y],[v*d*X,y+185+26*sin(j)]],'#4b282974',4);
-            }
-            oval(b,foot[0],y,99,13,'#201436bf');
-            alpha(b,brace,()=>wax(b,[[foot[0],y],[d*118,y+18],[d*177,y+7],[d*303,y+74],[d*X,y+62]],gold,10));
-          }
-          // The gold stitching unspools as five wax ribbons. They follow
-          // the same paths as the animals rather than pointing at the robot.
-          const bloom=gate(t,29.6,31.4,36,39.7);
-          if(bloom)alpha(b,bloom,()=>{
-            const sweep=rise(t,29.6,35);
-            glow(b,0,90,608,gold,0.73);
-            for(let j=0;j<5;j++){
-              const a=j*tau/5-PI/2;
-              const curve=v=>polar(0,28,a+(1-v)*3.9+0.13*sin(t*2+v*5)*(1-v),337*v);
-              const linework=many(79,i=>curve(i/78*sweep));
-              wax(b,linework,ZY_TEAM[j],27);
-              line(b,linework,ZY_EDGE[j],4);
-              for(let n=0;n<32;n++){
-                const v=frac(noise(n)+t*0.52);
-                const [x,y]=curve(v*sweep);
-                const p=polar(x,y,n*2.4,92*v);
-                disc(b,...p,3+2*sin(n+t),ZY_EDGE[j]);
-              }
-            }
-          });
-          rig.draw(b,P,q,poseRobot,L,{look,J});
-        });
-        for(let i=0;i<5;i++){
-          const a=i*tau/5-PI/2;
-          const u=rise(t,30,35);
-          if(u)alpha(c,u*(1-close),()=>{
-            const [x,y]=polar(0,28,a+(1-u)*1.64,170+166*u+44*sin(PI*u));
-            beast(c,i,x,y,(i===2||i===4?-1:1)*1.64,t,1);
-          });
-        }
-      }else{
+    await shoot(82000,(b,c,t)=>{
+      const out=rise(t,78,82);
+      for(const d of sides)guard(d,0,0,1,0,0);
+      if(t<55)struggle(b,c,X,Y,t,rig,guard);
+      if(t>50&&t<60)alpha(b,rise(t,50,55),()=>panorama(b,X,Y,t));
+      if(t>=60){
         const pc=picture.c;
         box(pc,-398,-219,796,438,fade(pc,0,-219,0,219,'#ffce86','#ffe4ac','#f9be7a'));
         for(let j=0;j<38;j++)wax(pc,[[-400,-211+j*12],[403,-212+j*12]],'#f7d894',6);
@@ -842,33 +1058,16 @@
           beast(pc,j,x,y,j===2||j===1?-1.77:1.77,t,0.42);
         }
         wax(pc,[[-393,185],[10,171],[397,193]],'#308462',14);
-        const small=cam([0,196,-1447],[0,217,0],786);
-        draw(picture.c,small,complete(),{},L,{look});
-        ending(b,X,Y,t,picture.pic);
-      }
-      for(const d of sides){
-        const p=P.proj(rig.point(J,d<0?'legR':'legL',M.robotAt(200+d*34,351,-12)));
-        const x=lerp(d*338,p[0],dock),y=lerp(272+51*sin(72*0.89+d),p[1],dock);
-        const z=lerp(1.77,P.f/p[2],dock);
-        guard(d,x,y,z,d*(0.15+sin(72)*0.16)*(1-dock)+d*0.27*brace,1-close);
-        burst(c,x,y,(t-12)/1.3,129);
-      }
-      if(t>12&&t<24)for(const d of sides)for(let i=0;i<6;i++){
-        burst(c,d*(164+i*61),256+31*sin(i),(t-13-1.54*i)/1.7,154);
+        scar(pc,t,1);
+        draw(pc,cam([0,196,-1447],[0,217,0],786),complete(),{},L,{look:M.robotLook()});
+        ending(b,X,Y,t-20,picture.pic);
       }
       const scale=m.a/k,x=(m.e+200*m.a)/k-X,y=(m.f+351*m.d)/k-Y;
       place(body,x,y,scale,0,out);
       if(out)for(const d of sides)guard(d,x+d*34*scale,y,scale,0,out);
-      place(key,346,-73,0.58,-0.19,gate(t,54,56,58,61));
-      if(t>19&&t<27)for(let j=0;j<76;j++){
-        const u=phase(t,19+noise(j)*3,23+noise(j+36)*4);
-        if(!u||u===1)continue;
-        const x=-0.79*X+u*(1.6*X+77*sin(j)),y=-0.45*Y+123*cos(j)-211*sin(u*PI)+u*u*Y;
-        pose(c,x,y,sin(PI*u),t*5+j);
-        poly(c,[[-21,-13],[12,-27],[19,15],[0,24]],j%3?rose:ink);c.restore();
-      }
-      veil(c,X,Y,gate(t,38.6,40,40.1,41.2));
-      if(out)b.canvas.style.opacity=String(1-out);
+      place(key,349,-76,0.57,-0.19,gate(t,74,76,78,81));
+      veil(c,X,Y,gate(t,59,60,60.1,61.2));
+      b.canvas.style.opacity=String(1-out);
     }).finished;
   }
   const complete=once(()=>M.robot(13));
