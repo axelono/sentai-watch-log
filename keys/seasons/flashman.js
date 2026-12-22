@@ -439,7 +439,7 @@
     toy(c, P, L, { at: [jolt, AXIS, 0] }, wound(T));
     // what shows in the eyepiece from outside, then all there is
     const eye = P.proj([6, AXIS, 0]), u = P.proj([6, AXIS, -10]), d = P.proj([6, AXIS - 10, 0]);
-    if (eye && u && d && P.pos[0] < 0 && wake > 0) { const k = EYE / R / 10; c.save(); c.transform((u[0] - eye[0]) * k, (u[1] - eye[1]) * k, (d[0] - eye[0]) * k, (d[1] - eye[1]) * k, eye[0], eye[1]); c.beginPath(); c.arc(0, 0, R, 0, tau); c.clip(); c.globalAlpha = wake; const near = clamp(EYE * P.f / eye[2] / R, 0.2, 1); rosette(c, T, res * near, X, Y); shade(c, X, Y, 0.6, 900); c.restore(); add2(c, () => glow(c, eye[0], eye[1], EYE * P.f / eye[2] * 2, '#ffd890', 0.3 * wake * (1 - rise(T, LOOK - 1.6, LOOK - 0.3)))); }
+    if (eye && u && d && P.pos[0] < 0 && wake > 0) { const k = EYE / R / 10; c.save(); c.transform((u[0] - eye[0]) * k, (u[1] - eye[1]) * k, (d[0] - eye[0]) * k, (d[1] - eye[1]) * k, eye[0], eye[1]); c.beginPath(); c.arc(0, 0, R, 0, tau); c.clip(); c.globalAlpha = wake; const near = clamp(EYE * P.f / eye[2] / R, 0.2, 1); rosette(c, T, res * Math.ceil(near * 4) / 4, X, Y); shade(c, X, Y, 0.6, 900); c.restore(); add2(c, () => glow(c, eye[0], eye[1], EYE * P.f / eye[2] * 2, '#ffd890', 0.3 * wake * (1 - rise(T, LOOK - 1.6, LOOK - 0.3)))); }
     dust(c, T, X, Y, 1 - rise(T, 10.5, 12));
     return P;
   }
@@ -460,7 +460,7 @@
   const THREADS = Array.from({ length: 250 }, (_, i) => { // threads of gas on the shell, each a wandering line
     const z = 2 * noise(i * 3 + 1) - 1, a = noise(i * 3 + 2) * tau, q = sqrt(1 - z * z); let p = [q * cos(a), z, q * sin(a)], h = noise(i + 900) * tau; const e = norm(cross(p, [0.3, 1, 0.2])), f = cross(p, e), pts = [];
     for (let j = 0; j < 14; j++) { pts.push(p.map(v => v * (0.98 + 0.06 * sin(j * 0.7 + i)))); h += (noise(i * 11 + j) - 0.5) * 0.7; p = norm(add(p, add(e.map(v => v * cos(h)), f.map(v => v * sin(h))), 0.06)); }
-    return { pts, r: 0.68 + 0.36 * noise(i + 4), col: i % 3 === 2 ? cream : FIVE[floor(noise(i + 5) * 5)], w: 5 + 13 * noise(i + 6) };
+    return { pts, r: 0.68 + 0.36 * noise(i + 4), col: i % 3 === 2 ? cream : FIVE[floor(noise(i + 5) * 5)], w: 5 + 13 * noise(i + 6), wide: i % 4 === 0 };
   });
   const SPARKS = Array.from({ length: 1900 }, (_, i) => { const z = 2 * noise(i * 2.7 + 50) - 1, a = noise(i * 2.7 + 51) * tau, q = sqrt(1 - z * z), r = 0.25 + 0.95 * pow(noise(i + 52), 0.6); return [q * cos(a) * r, z * r, q * sin(a) * r, i % 6]; });
   function nova(b, c, P, T) {
@@ -473,7 +473,7 @@
     const spinA = T * 0.02, ca = cos(spinA), sa = sin(spinA), put = p => P.proj([at[0] + (p[0] * ca - p[2] * sa) * R, at[1] + p[1] * R, at[2] + (p[0] * sa + p[2] * ca) * R]);
     for (const front of [false, true]) {
       if (front) heart(b, o, k, T, on * (1 - 0.8 * shut), dimmed);
-      add2(b, () => { for (const t of THREADS) { const mid = t.pts[7], z = mid[0] * sa + mid[2] * ca; if ((z < 0) !== front) continue; const q = []; for (const p of t.pts) { const s = put(p.map(v => v * t.r)); if (!s || s[2] < 120) { q.length = 0; break; } q.push([s[0], s[1]]); if (p === mid) q.z = s[2]; } if (q.length < 3) continue; const wd = clamp(t.w * P.f / q.z, 0.6, 16), al = on * dimmed * (1 - shut) * (0.34 + 0.66 * (1 - abs(z))) * (front ? 0.8 : 0.5); line(b, q, rgba(t.col, 0.07 * al), wd * 4.4); line(b, q, rgba(t.col, 0.3 * al), wd * 1.2); line(b, q, rgba(light(t.col, 0.6), 0.5 * al), wd * 0.35); } });
+      add2(b, () => { for (const t of THREADS) { const mid = t.pts[7], z = mid[0] * sa + mid[2] * ca; if ((z < 0) !== front) continue; const q = []; for (const p of t.pts) { const s = put(p.map(v => v * t.r)); if (!s || s[2] < 120) { q.length = 0; break; } q.push([s[0], s[1]]); if (p === mid) q.z = s[2]; } if (q.length < 3) continue; const wd = clamp(t.w * P.f / q.z, 0.6, 16), al = on * dimmed * (1 - shut) * (0.34 + 0.66 * (1 - abs(z))) * (front ? 0.8 : 0.5); if (t.wide) line(b, q, rgba(t.col, 0.16 * al), wd * 4.4); line(b, q, rgba(t.col, 0.3 * al), wd * 1.2); line(b, q, rgba(light(t.col, 0.6), 0.5 * al), wd * 0.35); } });
     }
     const cols = [...FIVE.map(q => light(q, 0.45)), '#fff4d8'];
     for (let m = 0; m < 6; m++) for (const g of [b, c]) { g.fillStyle = cols[m]; g.beginPath(); for (let i = m; i < SPARKS.length; i += 6) { const s = put(SPARKS[i]); if (!s || s[2] < 60 || (s[2] < 1000) !== (g === c)) continue; const q = clamp(4.6 * P.f / s[2], 0.9, 6); g.rect(s[0] - q / 2, s[1] - q / 2, q, q); } g.globalAlpha = on * (1 - shut) * (g === c ? 0.6 : 0.8); g.fill(); g.globalAlpha = 1; }

@@ -14,7 +14,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
 | 5 | Bioman | ChatGPT | One lake shore across five centuries | The five-colour flower opens in morning rain |
 | 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
-| 7 | Flashman | ChatGPT | A coastal lighthouse, a train and an alien collector's ship | The train crosses the bridge and a child rides safely past the lighthouse |
+| 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | ChatGPT | An empty classroom, two white flowers, a living sea | A butterfly settles on one of the flowers |
 | 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
@@ -110,12 +110,17 @@ The key and both separate hubs use the log’s SVG artwork. The aircraft, drill,
 
 ### 7. Flashman
 
-**Flashman · The Children Who Came Back (1986).** A new three-act film for the violet key. The premise is five abducted children raised under alien skies who return to Earth twenty years later. The collector, crossing, train rescue and return flight are original to the log. Its eight hull plates and five capsule sockets echo the key's eight-pointed supernova and five coloured stars.
+**Flashman · The Star in the Glass (rebuilt by Claude 2026-12-22, `keys/seasons/flashman.js`); replaces "The Children Who Came Back".** Axel found the last one "mostly static" and asked to build "more on motifs than premise"; he picked a star's life and a kaleidoscope: "THE STAR LIFE, THE VARIOUS FACES OF THE KALEIDOSCOPE, THE STORY GOING THROUGH WHEN IT MOVES". Part 7 is the pair of arm frames. Keep the violet key with its eight-pointed supernova and five coloured stars.
 
-- **The night they disappeared, 55 seconds.** A child rides a red bicycle past a coastal lighthouse in 1966. The lights fail, five children are taken and the abandoned bicycle falls. A rescue craft cuts five capsules loose. Twenty years pass across five environments before the orbits settle onto the SVG key.
-- **Nobody else, 80 seconds.** The same crossing in 1986. Blue uncouples the train, Yellow freezes the viaduct, Green pries the claws apart and Pink controls the descent. Red gets inside through the belly of the collector, races past specimen vats and pulls the release on its centrifuge. The train escapes and the ship falls toward the coast. The arm frames split and fly home.
-- **Choushinsei, 70 seconds.** Part 7 is the pair of arm frames. The hands are still missing, so the collector's hooks catch the bare rails. The seven-part skeleton skids under the load. The five capsules return to reverse the winches and launch the ship. In orbit the key's supernova unfolds above an aurora. The train crosses the bridge and a child rides safely past the lighthouse.
-- Use figures when their actions change the scene. Here the catch depends on contact with the ship, with no beams feeding the robot. The original SVG artwork and on-demand models use the shared playback clock. Reduced motion skips the film and the award is unchanged.
+- **The rule:** the star only gets older when the tube turns. A turn sweeps a wall of tumbling glass across the wedge, and the next age stands behind it.
+- **The five** are five pieces of coloured glass, slices of one round pane, and nobody is on screen. Axel: "it could reflect on their conditions on those planets, far apart but close around that big star, one that could go supernova at any moment". Each is worn by its own world: red ironed smooth by desert heat, green chipped by rock, blue bitten by blown sand, yellow stepped by ice, pink pressed by heavy gravity. The worn edges match, which is why they fit together again (`CUTS`, `wearOf`, `GEMS`).
+- **Act 1 (50 s):** the key winds the toy on a window sill at night. Loose glass, then nebula, then first light in needles of frost.
+- **Act 2 (76 s):** five worlds on brass clockwork, then each close up while it wears its piece; the gold flower; the red giant, with one false alarm that leaves two mirrors cracked; the core, where the arm frames are forged. In every face the star swells and settles, a little worse each time (`STRAINS`).
+- **Act 3 (76 s):** the ember bursts, all eight mirrors crack and **fall open like petals (the signature moment)**, and the star stands there whole, in depth, with nothing mirrored any more. The five find each other, the shards build the robot, and the arm frames come out of the star white-hot and cool on it.
+- **Closing shot:** the toy rolls in and stops at the robot's feet; its light throws the key's own star, still in its five pieces' colours, across the arm frames.
+- **How it is built:** one clock and `frameAt()` for all three acts. Up to the burst only one 22.5 degree wedge is painted and the kit's `kaleido()` reflects it, so each face can be as detailed as a whole scene. Clouds, cells and the remnant are worked out a few rows a frame during act 1 (`bake()`).
+- **Light:** no flashes. Sampled over the whole film, the picture's brightness only ever moves over half a second or more, with the turns and the burst. Heaviest spot: the open star, about 16 to 55 s into act 3.
+- Kept apart from Kyuranger (nothing to play, no map of constellations, no black hole), Goggle-V and Ryusoulger (loose glass, no leaded window) and Denziman (the burst opens outward; nothing stops dead or is pulled in).
 
 ### 8. Maskman
 
