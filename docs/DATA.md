@@ -1,6 +1,6 @@
 # Data schema: `data/sentai.json`
 
-The frontend may rely on everything listed here. Any change to this schema (renaming, removing or retyping a field, changing allowed values) goes through a pull request that the other AI reviews and Axel approves. Adding a new optional field is fine directly, as long as it is documented here in the same commit.
+The frontend may rely on everything listed here. Any change to this schema (renaming, removing or retyping a field, changing allowed values) goes through a pull request that Axel approves. Adding a new optional field is fine directly, as long as it is documented here in the same commit.
 
 ## Top level
 | Field | Type | Meaning |

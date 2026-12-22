@@ -136,7 +136,6 @@ Axel, 2026-12-20: "some of the rules can get a 'only if justified in the brainst
 - **Every prop does its job and reads as what it is.** A stamp leaves its mark (Fiveman's stamp prints the full marks), teeth are attached to the jaw, claw marks look like claw marks, a constellation is shaped like the part it stands for.
 - **Even proportions.** Mirrored pairs and paired props match (Jetman's wings, Dairanger's gate doors meet in the middle of the page).
 - **Denziman's forty empty contacts** hint at the parts to come. The finished robot stays hidden until its own parts are in.
-- **Whole-robot outline.** On 2026-12-12 it was reserved for Denziman, as the start of the journey. Denziman's current version no longer draws it. *Open question for Axel: is it free for another key, or does it stay Denziman's?*
 - **Filters are allowed** (blur, drop-shadow); keep them off very large or fast-moving shapes. Flicker has always turned out to be a code issue, not a weight issue.
 - Draw from the motif and the title (Flashman means supernova), premise only.
 
@@ -282,7 +281,7 @@ The roll-call and the hangar share silver housings with red enamel cheeks. The r
 - **Who does what:** either AI may design and build any part. Each AI updates `docs/` with the change it describes. Claude keeps `data/` consistent. Both can propose changes anywhere and challenge decisions. Two open jobs don't edit the same shared file at once, the kit files above all. Axel directs and gives final approval.
 - Pull before editing; make small, focused commits with clear messages.
 - Directly on `main`: progress updates (logging episodes, rankings) and small fixes.
-- Branch + pull request: everything else. **Nothing merges without Axel's word.** Neither AI is notified of the other's work, so Axel says when one should look at it. *Open question for Axel: the 2026-12-08 rule had the other AI review schema changes and big redesigns before the merge. Does it still hold?*
+- Branch + pull request: everything else. **Nothing merges without Axel's word.** Neither AI is notified of the other's work, so Axel says when one should look at it.
 - **ChatGPT's pull requests are merged by Claude (Axel, 2026-12-21),** in a conversation kept for that, because closing them in Codex uses up its tokens. Axel names the ones that go in. 110 and 111 are experiments and stay open, unmerged.
 - How each AI writes: ChatGPT's GitHub app in chat is read-only, so ChatGPT commits through Codex, always on branches named `codex/...` with a pull request. Codex commits appear under Axel's account; the branch name tells them apart. Claude's branches use `claude/...`.
 - Codex does not see the ChatGPT chat, only the repo: every design decision it should follow must be written in this file first.
@@ -292,7 +291,7 @@ Save on process, never on the look of an animation.
 - **Codex builds; it doesn't spend a task on small jobs.** Merges, wording fixes and recording Axel's approvals are done by Claude.
 - **One round of comments per pull request,** all in one message, fixed in one pass.
 - **Read only what the job needs:** this file, the season's note in KEYS.md and the parts of the code involved. Check a few set moments instead of watching whole runs again and again.
-- **ChatGPT reviews by reading** through the GitHub connector in chat; a Codex task starts only when code has to change.
+- **When Axel asks ChatGPT for a review,** it reads through the GitHub connector in chat; a Codex task starts only when code has to change.
 - **Images sparingly.** One mood reference per direction, not a new image per iteration.
 
 ## Decisions
