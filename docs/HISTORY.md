@@ -420,6 +420,8 @@ Canvas models and the original guardian illustrations share the stage with the S
 
 ### Gingaman
 
+**Gingaman — The Forest Remembers, first version (ChatGPT, PR 214, 4m 52s).** The same story in flatter staging: the key turned over a hole painted on the lake, the beasts were drawn figures, 264 blades formed the canopy and regrouped as five swords, and the last shot stayed on the sword.
+
 **Gingaman — The Drowned Forest.** Keep the antler key and part 19, the collar. The same village appears above and below the water.
 
 - **The five calls (54s)** begins at a moonlit lake. An anchor descends and the water rises over the houses. The key sprouts living branches. Five carved spirit masks answer with fire, wind, water, lightning and blossoms.

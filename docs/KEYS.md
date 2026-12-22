@@ -26,7 +26,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
 | 18 | Megaranger | ChatGPT | Inside a late-90s home computer, from desktop to motherboard | The game saves to floppy and the camera returns to the bedroom |
-| 19 | Gingaman | ChatGPT | The antlers pass from tree to key to collar | A firefly settles on the newest sword |
+| 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on the robot's shoulder |
 | 20 | GoGoFive | Claude | A blueprint map that tilts up into a burning city at night | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
 | 21 | Timeranger | Claude | A giant hourglass with 3000 above and 2000 below | One last grain falls into the key's sixth socket |
 | 22 | Gaoranger | Claude | A sky island hanging over a smog-choked town | A far figure howls and the carved lion's eyes light |
@@ -232,11 +232,14 @@ The shared theatre layers Canvas scenery and the existing fighter sheet around t
 
 ### 19. Gingaman
 
-**Gingaman — The Forest Remembers.** Part 19 is the collar. The forked antlers and central leaf come from the key art. Follow them across all three acts in `keys/seasons/gingaman.js` (4m 52s).
+**Gingaman — The Forest Remembers (ChatGPT's story, PR 214; rebuilt by Claude on the modelled kit, 2026-12-22, `keys/seasons/gingaman.js`, 4m 12s).** Part 19 is the collar. Axel on the first version: "in concept also done but it will need a big polish". One clock runs through the acts (72 + 86 + 94 s).
 
-- **The 133rd Generation (76s)** follows a firefly through the ancestral swords. Five bright blades reveal the Star Beasts in the water. The sacred tree gives its antlers and leaf to the turning key.
-- **The Last Sanctuary (102s)** opens with a pirate anchor punching through the forest. The falcon dives through the fleet, the gorilla pulls the chain taut, the wolf electrifies it, the wildcat snares the ships and the lion opens an escape route through the fire. The forest petrifies and sinks. The key breaks, leaving a golden leaf to follow down.
-- **The Crown of the Forest (114s)** begins with the robot sheltering a shoot. As the collar seats, its antlers gather 264 blades into a canopy above the lake. The blades regroup into five swords. The lion sword cleaves the flagship and parts the water. Four more strikes plant the new forest. The antlers return to the sanctuary, the collar stays on the robot and the firefly lands on the newest sword.
+- **The 133rd sword:** a firefly leads down an avenue of 132 swords, the oldest green stone under moss, the last bare steel. The sacred tree's two boughs are the key's antlers. The key goes down into the root's knee through the collar, turns, and the gold runs up into the boughs and down to five blades. Five star beasts stand up behind the trees.
+- **One ship:** the flagship drops its anchor through the forest. Falcon, gorilla, wolf, wildcat and lion each do one thing to it, and the damage stays (torn sails, the chain hauled in, a mast down, vines, fire). A curse falls on the tree. At the waterline, half above and half below, the forest sinks, the beasts let go of their bodies and their light runs into their swords. The boughs snap and catch in the collar.
+- **What is left, worn:** the robot kneels on the lakebed, catches the gold leaf in its palm and takes the collar. The 132 swords climb the antlers as leaves, and the tips break the surface of a moonlit lake first. They pour into its hand as one sword; one cut parts the ship.
+- **Closing shot:** the firefly lands on a small sword in moss, and the camera draws back: the moss is on the robot's shoulder.
+- **How it is drawn:** leaves, bark, ferns and grass are pictures painted once at four distances into the haze (`PAL`, `leafPic`, `barkPic`), hung in the world with `stand()`. `hide()` makes a body along a line; `quadBeast()` makes a cat or a dog from its measurements. `mirrorLake()` turns the picture above the waterline over in strips.
+- **Keep clear of Gaoranger:** no island in the sky, no falling water, and the beasts never combine.
 
 ### 20. GoGoFive
 
