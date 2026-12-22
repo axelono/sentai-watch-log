@@ -17,7 +17,7 @@ function medal(g, x, y, r, pic) {
 }
 export function trophies(c, e, h) {
   if (!has(h, 'trophies')) return;
-  const { st, era, full, half, R, n } = h, z = full ? 470 : 300, done = st.seasons ? st.seasons.filter(s => st.isDone?.(s)) : [], list = (done.length >= n ? done : (st.seasons || [])).slice(0, n);
+  const { st, era, full, half, R, n } = h, z = full ? 470 : 300, done = st.seasons ? st.seasons.filter(s => st.isDone?.(s)) : [], list = st.launched ? done : (done.length >= n ? done : (st.seasons || [])).slice(0, n);
   const pics = list.map(s => keyPicture(s.id, 'after', 240)), ready = pics.filter(Boolean).length;
   const cell = full ? 46 : 30, sets = full ? [[-1, 4, 5], [1, 6, 4]] : [[-1, 3, 7], [1, 3, 7]], low = st.stage > 2, y1 = h.top * (full ? 0.82 : low ? 0.4 : 0.8); let from = 0; // the later rooms keep their upper walls for screens
   for (const [s, cols, rows] of sets) {

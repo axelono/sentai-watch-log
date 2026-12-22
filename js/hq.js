@@ -80,20 +80,22 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   let base = null, quiet = false;
   // The base grows with the finished seasons: at 5, 15, 25 and 35 the hangar is rebuilt (js/base/looks.js), at 10, 20, 30
   // and 40 a wing goes up beside it (js/base/wings.js). opened: how many of those have had their opening; a new one waits
-  // for its own, and until then the base stays as it was one season earlier. pretend: a size asked for by ?remodel= or ?hangar=.
+  // for its own, and until then the base stays as it was one season earlier. pretend: a size asked for by
+  // ?remodel= or ?hangar=, and made() the parts it would have.
   const GROWTH = [5, 10, 15, 20, 25, 30, 35, 40], openedBy = n => GROWTH.filter(m => n >= m).length;
   let opened = openedBy(installed.size), pretend = hangarPreview;
   const grown = () => pretend ?? (openedBy(installed.size) > opened ? GROWTH[opened] - 1 : installed.size);
   const accent = STAGES[stageOf(grown())].accent;
-  const baseState = () => ({done: installed.size, grown: grown(), parts: parts.length, next: parts.findIndex(s => !installed.has(number(s))) + 1 || parts.length + 1,
+  const made = () => pretend === null ? installed : new Set(parts.slice(0, pretend).map(number));
+  const baseState = () => ({done: made().size, grown: grown(), parts: parts.length, next: parts.findIndex(s => !made().has(number(s))) + 1 || parts.length + 1,
     launched: state.launched, active, seasons, specials, rankings, specialRankings: special_rankings, isDone});
   let lastScene = null;
   function scene(list, highlight) {
     lastScene = [list, highlight];
     const stage = stageOf(grown());
     document.documentElement.dataset.stage = stage;
-    renderScene(STAGES[stage], list, highlight, state.launched);
-    byId('installed').textContent = installed.size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
+    renderScene(STAGES[stage], pretend === null ? list : made(), highlight, state.launched);
+    byId('installed').textContent = made().size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
     base?.update(baseState());
   }
   const again = () => scene(...lastScene);
