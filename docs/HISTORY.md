@@ -44,6 +44,7 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-19: The 42nd key, Zenkaiger, is built. The kit becomes a toolbox, not a template: each rework gets its own centrepiece.
 - 2026-12-20: Transformation, tunnel shot, chase shot, extra ranger hint and a map-wide closing beam only if justified in the brainstorm. Shinkenger may use ink and brush. Every rework plan names its closing shot.
 - 2026-12-21: No WebGL; surface detail and face lighting go into the canvas kit (PR 188). Quality over the phone's frame rate. Season identity and the identity test (PR 185). The shared monster is only a base. ChatGPT's pull requests are merged by Claude.
+- 2026-12-21: The Sentai themselves appear in a key animation only if justified in the brainstorm (Axel).
 - 2026-12-21: DESIGN.md split into DESIGN.md (what holds now), KEYS.md (every key as it is) and this file, because it had “a lot of outdated stuff” (Axel).
 
 ## The console page, before the living base (until 2026-12-21)

@@ -67,6 +67,8 @@ Source: `robot/vector-robot.js` (`SentaiRobot.render(installed, { highlight, gho
 
 ### Hangar bay (era lighting)
 
+**About to change (Axel, 2026-12-21).** The hangar will grow in stages tied to the number of finished seasons instead of following the eras. The pull request that builds it replaces this section and the hangar's part of “Era upgrades”.
+
 Source: `robot/hangar-bay.js` (`SentaiHangar.scene(era, installed, robotOpts, { width })` draws the bay with the robot on top; `width` widens the bay symmetrically so it fills a wide panel, and the HQ passes the panel's shape and redraws on resize), preview `assets/references/hangar-eras.html`. The bay is a calm backdrop in the robot's 400 × 560 box: back-wall panels, side trusses with a hazard-striped catwalk, two ceiling light bars with soft beams, and a lit platform under the feet. It follows the active watch era: **Showa** is painted, riveted metal under warm sodium lamps; **Heisei** adds backlit panels and cool blue strip lights; **Reiwa** is clean and seamless with teal light lines. The inspection overlay takes each era's accent.
 
 ### Part install (season complete)
@@ -98,7 +100,7 @@ For Claude's threads and for ChatGPT through Codex alike. All 42 keys are built,
 - **A named closing shot (Axel, 2026-12-20).** "we have to be specific or else we are gonna get into repeating patterns again". Agree the exact last shot before building, and check it against the last shots in KEYS.md.
 - **No spoilers.** Axel is watching in order, starting with Denziman. Use the premise, the first episode and the device the team starts with. Never mention milestone notes, `enamel_episode`, later warriors, later mecha or later plot, in the animation or in chat.
 - **No rapid or repeated full-screen flashes.** They are "not great for my eyes" (Axel). Light builds and settles; a flicker stays on the bolt or the lamp that makes it, never on the whole screen.
-- **The whole team (Axel, 2026-12-11).** When the members each have their own animal, beast or motif and the key's emblem stands for only one of them, usually the red, show the others too, with their colours or one element per member. Seasons with one shared theme don't need this.
+- **The whole team (Axel, 2026-12-11).** When the members each have their own animal, beast or motif and the key's emblem stands for only one of them, usually the red, show the others too, through their animals, motifs or colours, or one element per member. That doesn't call for the rangers in person: see “Only if justified in the brainstorm”. Seasons with one shared theme don't need this.
 - **Its own monster (Axel, 2026-12-21).** It "doesn't have to always use the same monster model but can use it as a base".
 - **Seasons that share a theme must look different (Axel, 2026-12-12 and 13).** Lean on each season's premise (who the team is, their job, who they fight) and on the device they start with, never a later power-up. Set so far: GoGoFive is rescue against demons, not cars; Turboranger has the race, Carranger the garage, and Go-onger avoids both; Kyuranger keeps its constellations and leans on its device, so it never looks like a flat star chart. Shinkenger may use ink and brush: the old ban is lifted (2026-12-20).
 
@@ -106,6 +108,7 @@ For Claude's threads and for ChatGPT through Codex alike. All 42 keys are built,
 
 Axel, 2026-12-20: "some of the rules can get a 'only if justified in the brainstorm'". None of them is a default and none is banned. Say in the plan why this season needs it.
 
+- **The Sentai themselves (Axel, 2026-12-21):** the rangers appear in the animation, in or out of their suits, only when the plan says what this season gains from having them there. The season's theme carries the key by default.
 - **A transformation scene:** "having the rangers transform every animation was unnecesary fluff in many of the animations".
 - **The part going through a tunnel:** only when the place really is a passage.
 - **A chase or follow shot:** "it has to come with a justification why we are following something". Boukenger's temple is the good example.
@@ -242,6 +245,8 @@ Decided by Axel on 2026-12-09.
 Use the season marked `watching` for the roll-call screen and workbench, or the season marked `next` when there is no `watching` season. When `current.id` points to a mid-season special, the season marked `watching` stays active and the special appears in the specials progress. If neither a `watching` nor a `next` season exists, use the first unfinished season in log order, or show the finished HQ state once all seasons are `done`.
 
 ### Era upgrades
+
+The hangar is leaving the eras (see “Hangar bay”).
 
 The base keeps the same floors in all three eras; its outside grows a wing every ten finished seasons (“The living base”). Its materials and lighting follow the active watch era, independent of the key selected for browsing. Use the `era` of the active watch season. Once all seasons are `done`, the HQ stays in Reiwa.
 
