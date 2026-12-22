@@ -46,7 +46,48 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-21: No WebGL; surface detail and face lighting go into the canvas kit (PR 188). Quality over the phone's frame rate. Season identity and the identity test (PR 185). The shared monster is only a base. ChatGPT's pull requests are merged by Claude.
 - 2026-12-21: DESIGN.md split into DESIGN.md (what holds now), KEYS.md (every key as it is) and this file, because it had “a lot of outdated stuff” (Axel).
 
-## The page before the rebuild
+## The console page, before the living base (until 2026-12-21)
+
+What DESIGN.md said about the one-screen console, sentence by sentence as it was replaced.
+
+The HQ is a generic Sentai base with an original robot and these areas:
+
+- **Roll-call screen** shows the active watch season, episode progress, and separate specials progress.
+- **Key rack** lets you select any of the 42 seasons in watch order. Each enamel key slot carries a visible status label. Both `planned` and `next` display **Unwatched**, `watching` displays **In progress**, and `done` displays **Complete**. Key appearances follow the watch data, so visual changes require no schema changes.
+- **Hangar** shows the selected season’s details, including its specials and any recorded ranking, alongside the robot and its workbench. Browsing a season changes the details while the build follows actual watch progress.
+- **Rankings** sit below the key rack on a green screen, like the Ultraman Watch Log, with a switch between seasons and movies and specials. Each list runs best first with Axel's one-line note under the name. There is no numeric rating; the order is the rating.
+
+The HQ should feel like a colorful Sentai command console from the first visit. Use an ivory housing, red enamel title plates, a green roll-call screen and small banks of ranger-colored lamps. This palette carries through Showa, Heisei and Reiwa. The era upgrades change the surface finish, panel backlighting and Hangar lighting. Each finished season adds its own enamel key to the rail, so the watch-through gradually adds color to the room. (The page around these panels is now “The living base”, below.)
+
+The roll-call display sits on the left, the Hangar with its workbench on the right, the key rack below them and the rankings below that. While a season is marked `watching`, its empty rack slot points to its key beside the part on the workbench. Selecting a completed season’s key highlights its installed part on the robot. Keep labels and progress readable as live interface elements.
+
+On phones the same palette stacks as roll-call, then Hangar and workbench, then a horizontally scrollable key strip, then the rankings. The bay's height is set in `css/hangar.css`; on a wide screen the gap between the bay and the workbench stays wide so the parts have room to fly.
+
+The rack is a dark metal rail. Each slot is engraved with the season’s short name (`short ?? title`). Phones show the rack as a compact strip of selectable keys with the same engravings and status labels. Every slot remains selectable, including an empty one.
+
+Its empty rack slot shows **On workbench** alongside **In progress**.
+
+and the key returns to its slot with a fully colored enamel face and the Complete label. Selecting that key
+
+On phones the bench and Hangar stay side by side so the bench and landing point are visible together.
+
+Axel found the page "a bit dry" (2026-12-11) and chose a mix of three directions: closer to the console mockup, ambient motion, and polished details and rankings. Rules for future changes:
+
+- **Plates:** `.nameplate` is slanted with the yellow `//` stripes after the text; the header brand keeps its own leading stripes.
+
+- **Screens:** glass highlight (`::before`) and a scan sweep (`::after`) on every `.screen`; keep both pseudo-elements free for that.
+
+- **Rack slots:** recessed bays; name on a small plate that turns red enamel once complete; status as a chip with a coloured dot (green complete, violet in progress, grey unwatched). `.rack-key` must stay the slot's first child with no padding, because the key flies back to its exact box.
+
+- **Rankings:** numbered counter tiles, number one lit gold, a "no data" empty state.
+
+- **Season details:** dark readout with chips (`.chip[data-kind]`), an episode bar, the robot part, and `.console-btn` buttons (the install button in red enamel).
+
+The roll-call, hangar, rack and ranking readouts share silver fascias, red enamel nameplates and a five-helmet lamp bank. The Roll-Call CRT carries a phosphor illustration for the active season. The sample desk’s “Preview scenery” selector cycles through all 42 drawings from Denziman to Zenkaiger without changing watch progress. The gallery uses the same drawings. Each scene shows its still composition during an install, with Pause motion, or under reduced motion. Browsing the rack leaves the active season on the CRT. The workbench uses the existing key and robot vectors; the stage and its ancestors stay free of transforms and clipping masks.
+
+- Phones at 320 px have empty space around the bay, and on desktop opening the season details stretches the roll-call screen. Check both again once the new page is in.
+
+## The first console layout
 
 The first console layout, the approved layout study and the mood image. The console was built from them in December 2026.
 
