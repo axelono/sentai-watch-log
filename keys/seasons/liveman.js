@@ -67,8 +67,15 @@
     for (const [y0, y1, zz] of [[0, 253, zb], [253, KEYH, z]]) { const p = (u, v) => placeP(pl, [(ahead ? u - 0.5 : 0.5 - u) * 240, lerp(y1, y0, v), zz]); sheetPart(c, P, p, keyArt(), y0, y1, a); }
   }
   function sheetPart(c, P, p, pic, y0, y1, a) {
-    const cut = part(pic, y0, y1); c.save(); c.globalAlpha *= a; sheet(c, P, p, cut, { nu: 4, nv: 5, alpha: true, back: null }); c.restore();
+    const whole = part(pic, y0, y1), cut = whole.done ? fit(whole, across(P, p)) : whole; c.save(); c.globalAlpha *= a; sheet(c, P, p, cut, { nu: 4, nv: 5, alpha: true, back: null }); c.restore();
   }
+  const smaller = new Map();
+  function fit(pic, px) { // a picture seen small is drawn from a smaller copy, halved step by step, so it does not break into specks
+    let list = smaller.get(pic); if (!list) smaller.set(pic, list = [pic]);
+    let i = 0; while (px * 1.5 < list[i].width && list[i].width > 24) { if (!list[i + 1]) { const q = list[i]; list.push(texture(Math.ceil(q.width / 2), Math.ceil(q.height / 2), (c, w, h) => { c.imageSmoothingQuality = 'high'; c.drawImage(q, 0, 0, w, h); })); } i++; }
+    return list[i];
+  }
+  const across = (P, p) => { const a = P.view(p(0, 0.5)), b = P.view(p(1, 0.5)); if (a[2] <= P.near || b[2] <= P.near) return 1e9; const q = P.screen(a), r = P.screen(b); return Math.hypot(q[0] - r[0], q[1] - r[1]) * min(2, globalThis.devicePixelRatio || 1); };
   const cuts = new Map();
   function part(pic, y0, y1) { // a strip of the key's drawing as its own picture, taken once it has decoded
     const id = y0 + ':' + y1; let t = cuts.get(id); if (t && t.done) return t;
@@ -304,6 +311,7 @@
   const towerMesh = lazy(() => { const w = mats.paint('#efe8d8'), t = mats.paint('#2c8f9c'), g = mats.metal('#3f8ea6', { metal: 0.6 }), s = mats.metal('#c3c8cb'); return join(lathe([[110, 0], [84, 60], [62, 500], [58, 980], [150, 1080], [160, 1130]], 18, w), lathe([[160, 1130], [166, 1150], [166, 1230], [156, 1246]], 18, g, { hard: true }), lathe([[156, 1246], [120, 1290], [40, 1330], [12, 1350], [9, 1640], [0, 1660]], 18, w), move(lathe([[0, 0], [40, 8], [86, 34], [92, 44]], 18, s), { at: [0, 1400, 0], turn: [1, 0.4, 0] }), over(lathe([[70, 300], [68, 360]], 18, t, { hard: true }), 6), over(lathe([[63, 700], [62, 760]], 18, t, { hard: true }), 6)); });
   const porch = lazy(() => { const w = mats.paint('#f6f0e2'), t = mats.paint('#2c8f9c'), g = mats.metal('#23566c', { metal: 0.5 }); return join(...sides.map(s => move(block(44, 210, 60, w, { bevel: 6 }), { at: [s * 170, 0, 0] })), move(block(420, 44, 110, w, { bevel: 8 }), { at: [0, 210, 0] }), move(block(384, 14, 116, t, { bevel: 4 }), { at: [0, 232, 0] }), move(block(296, 210, 10, g, { bevel: 1 }), { at: [0, 0, 30] })); });
   const crest = lazy(() => texture(320, 320, (c, w, h) => { const pic = keyArt(), put1 = () => { c.clearRect(0, 0, w, h); c.drawImage(pic, 0, 0, 480, 520, 12, 0, 296, 320); }; put1(); pic.ready?.then(put1); }));
+  const crestAt = px => crest.up || !keyArt().ready ? fit(crest(), px) : (keyArt().ready.then(() => { crest(); crest.up = true; }), crest());
   const treesOf = f => [0, 1, 2].map(k => { const l1 = mats.matte(['#4f8a3c', '#5f9a40', '#437a3a'][k]), l2 = mats.matte(['#6aa648', '#7cb450', '#58923f'][k]), b = mats.matte('#6a4a30'); return join(lathe([[11, 0], [8, 40], [6, 100], [0, 104]], f ? 4 : 7, b), move(ball(62, l1, f ? 6 : 9, f ? 4 : 6), { at: [0, 140, 0], scale: [1, 0.86, 1] }), move(ball(44, l2, f ? 5 : 8, f ? 3 : 5), { at: [30, 178, -14] }), move(ball(40, l2, f ? 5 : 8, f ? 3 : 5), { at: [-30, 170, 18] })); }), treeMesh = lazy(() => treesOf(0)), treeFar = lazy(() => treesOf(1));
   const postMesh = lazy(() => { const s = mats.paint('#e9e2d0'), l = mats.glow('#ffe2a0', { emit: 0.9 }); return join(lathe([[10, 0], [10, 14], [4.5, 22], [3.6, 210], [0, 212]], 8, s), move(ball(17, l, 10, 7), { at: [0, 224, 0] })); });
   const TREES = lazy(() => Array.from({ length: 44 }, (_, i) => { const a = i * 2.4 + 0.3, r = 1090 + 860 * noise(i + 3); return [cos(a) * r, sin(a) * r, 0.9 + 0.8 * noise(i + 40), i % 3]; }).filter(([x, z]) => abs(x) > 260 && onLand(x, z, -330) && !(x > 640 && z > -420 && z < 190) && !(x < -640 && z < -160 && z > -700) && !DOMES.some(d => hypot(x - d[0], z - d[1]) < d[2] + 130)));
@@ -320,7 +328,7 @@
       if (H.lit > 0.05) items.push({ d: depthKey(P, [d.at[0], 200, d.at[2] - d.r]) - 20, draw: () => lay(c, () => spot(c, P, [d.at[0], d.h + 40, d.at[2] - d.r * 0.7], d.r * 1.3, '#ffcf88', 0.42 * H.lit)) });
     }
     if (see([460, 700, 2000], 700)) put(items, c, P, towerMesh(), { at: [470, 0, 1960] }, B);
-    if (see([0, 100, 980], 300)) { put(items, c, P, porch(), { at: [0, 0, 1010] }, B); items.push({ d: depthKey(P, [0, 330, 900]), draw: () => { const p = (u, v) => [(u - 0.5) * 190, 440 - v * 190, 962]; sheet(c, P, p, crest(), { nu: 4, nv: 4, alpha: true }); } }); }
+    if (see([0, 100, 980], 300)) { put(items, c, P, porch(), { at: [0, 0, 1010] }, B); items.push({ d: depthKey(P, [0, 330, 900]), draw: () => { const p = (u, v) => [(u - 0.5) * 190, 440 - v * 190, 962]; sheet(c, P, p, crestAt(across(P, p)), { nu: 4, nv: 4, alpha: true }); } }); }
     for (const [x, z, s, k] of TREES()) if (!o.clearing?.(x, z) && see([x, 100, z], 120, 6000)) put(items, c, P, (P.view([x, 100, z])[2] > 1500 * P.f / 700 ? treeFar() : treeMesh())[k], { at: [x, 0, z], scale: s, turn: [0, x, 0.02 * sin(T * 0.8 + x)] }, B);
     for (const [x, z] of POSTS) if (!o.clearing?.(x, z) && see([x, 100, z], 60, 4200)) { put(items, c, P, postMesh(), { at: [x, 0, z] }, B); if (H.lit > 0.3) items.push({ d: depthKey(P, [x, 224, z]) - 24, draw: () => lay(c, () => spot(c, P, [x, 224, z], 130, '#ffd890', 0.6 * H.lit)) }); }
     if (see(FOUNT, 280)) { items.push({ d: depthKey(P, FOUNT) + 230, draw: () => { paint(faces(c, P, poolMesh(), { at: FOUNT }, null, { beams: B })); water(c, P, H, T); } }); }
