@@ -554,17 +554,29 @@
   }
   // Rings of the clean signal along the ground: { r, a }.
   function ringWave(c, P, r, w, a) { const n = 72; for (let i = 0; i < n; i++) { const a0 = i * tau / n, a1 = (i + 1.03) * tau / n, q = [[r - w, a0], [r, a0], [r, a1], [r - w, a1]].map(([k, g]) => P.proj([cos(g) * k, 1.4, sin(g) * k])); if (q.some(p => !p)) continue; poly(c, q, fade(c, (q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2, (q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2, rgba(lime, 0), rgba(lime, 0.55 * a), rgba('#f2ffe0', 0.95 * a))); } }
-  function cityItems(items, c, P, X, Y, W, L, B, { far = 6000, props = 1500, clearOf = 30 } = {}) {
+  function cityItems(items, c, P, X, Y, W, L, B, { far = 6000, props = 1500, clearOf = 30, keep } = {}) {
     for (const b of CITY) { const v = P.view([b.cx, b.h / 2, b.cz]); if (!space.inView(P, v, b.r, X, Y, far)) continue; const d = hypot(b.cx - P.pos[0], b.cz - P.pos[2]); items.push({ d: hypot(...v), draw: () => glassTower(c, P, b, W, max(60, d - 100)) }); }
-    for (let z = -4300; z < 5000; z += 118) for (const x of sides) { const at = [x * 146, 0, z]; if (abs(z) < 520 || !seen(P, at, 60, X, Y)) continue; const d = depthKey(P, at); if (d > props * 1.6 || d < clearOf) continue; const j = round(z / 118), h = 44 + 16 * noise(j + x * 5); items.push({ d, draw: () => { const p = P.proj([at[0], h, z]); if (!p) return; const s = P.f / p[2]; spill(c, P, [at[0] + 14, 0.7, z + 16], 26, '#1c2c3e', 0.4, 'source-over'); space.seg(c, P, at, [at[0], h, z], '#6d5a48', max(1, 3 * s)); for (let i = 0; i < 4; i++) billow(c, leafPics()[(i + j + 300) % 3], p[0] + (noise(i + j * 3) - 0.5) * 24 * s, p[1] - (i * 6 - 4) * s, (20 - i * 2) * s, 0.96, i + j); } }); }
-    for (let j = 0; j < 40; j++) { const z = -4200 + j * 225 + 90 * noise(j), x = (j % 2 ? 1 : -1) * 76, at = [x, 0, z]; if (abs(z) < 520 || !seen(P, at, 40, X, Y)) continue; const d = depthKey(P, at); if (d > props) continue; items.push({ d, draw: () => { shadow(c, P, cars()[j % 4], { at }, L, { a: 0.35, rays: 1 }); draw(c, P, cars()[j % 4], { at, turn: [0, x > 0 ? 0 : PI, 0] }, L, { beams: B }); } }); }
+    for (let z = -4300; z < 5000; z += 118) for (const x of sides) { const at = [x * 146, 0, z]; if (abs(z) < 520 || (keep && !keep(at[0], z)) || !seen(P, at, 60, X, Y)) continue; const d = depthKey(P, at); if (d > props * 1.6 || d < clearOf) continue; const j = round(z / 118), h = 44 + 16 * noise(j + x * 5); items.push({ d, draw: () => { const p = P.proj([at[0], h, z]); if (!p) return; const s = P.f / p[2]; spill(c, P, [at[0] + 14, 0.7, z + 16], 26, '#1c2c3e', 0.4, 'source-over'); space.seg(c, P, at, [at[0], h, z], '#6d5a48', max(1, 3 * s)); for (let i = 0; i < 4; i++) billow(c, leafPics()[(i + j + 300) % 3], p[0] + (noise(i + j * 3) - 0.5) * 24 * s, p[1] - (i * 6 - 4) * s, (20 - i * 2) * s, 0.96, i + j); } }); }
+    for (let j = 0; j < 40; j++) { const z = -4200 + j * 225 + 90 * noise(j), x = (j % 2 ? 1 : -1) * 76, at = [x, 0, z]; if (abs(z) < 520 || (keep && !keep(x, z)) || !seen(P, at, 40, X, Y)) continue; const d = depthKey(P, at); if (d > props) continue; items.push({ d, draw: () => { shadow(c, P, cars()[j % 4], { at }, L, { a: 0.35, rays: 1 }); draw(c, P, cars()[j % 4], { at, turn: [0, x > 0 ? 0 : PI, 0] }, L, { beams: B }); } }); }
   }
-  // The chicken over a lunch counter, on a post, turning.
-  const chicken = lazy(() => { const w = mats.paint('#fffdf6', { wrap: 0.4 }), y = mats.paint('#f2a51e'), r = mats.paint('#e23428');
-    return join(move(loft([{ y: -13, rx: 5, rz: 7 }, { y: -8, rx: 11, rz: 14 }, { y: 0, rx: 13.5, rz: 17 }, { y: 7, rx: 11, rz: 13, z: -2 }, { y: 14, rx: 7, rz: 7.4, z: -8 }, { y: 21, rx: 6.4, rz: 6.8, z: -10 }, { y: 26, rx: 4, rz: 4.4, z: -10 }, { y: 27.4, rx: 0.4, rz: 0.4, z: -10 }]).mesh(18, 13, w), {}),
-      ...[-1, 0, 1].map(i => move(plate([[-4, 0], [4, 0], [6, 15], [0, 20], [-5, 14]], 2.4, w, { bevel: 0.8 }), { at: [0, 0, 13], turn: [0.7 + abs(i) * 0.1, PI / 2, i * 0.45] })), ...sides.map(s => move(loft([{ y: -8, rx: 1, rz: 5 }, { y: 0, rx: 2.6, rz: 10 }, { y: 6, rx: 1.4, rz: 7 }]).mesh(12, 4, mats.paint('#efe9da')), { at: [s * 13, 1, 2] })),
-      ...[0, 1, 2, 3].map(i => move(ball(3.1 - i * 0.2, r, 9, 6), { at: [0, 28.5 - i * 1.4, -14 + i * 3.6], scale: [0.55, 1.25, 1] })), ...sides.map(s => move(ball(2.4, r, 8, 5), { at: [s * 1.6, 14.4, -17.4], scale: [0.7, 1.5, 0.7] })), move(lathe([[2.7, 0], [1.9, 3], [0.1, 6.4]], 9, y), { at: [0, 20.4, -16], turn: [-PI / 2, 0, 0] }), ...sides.map(s => move(ball(1.3, mats.paint('#14161c', { spec: 1.4 }), 8, 5), { at: [s * 5, 23, -14.4] })),
-      ...sides.map(s => move(lathe([[1.1, -9], [1.1, 0]], 7, y), { at: [s * 4.5, -12, 0] })), move(lathe([[0, 0], [17, 0], [17, 3], [0, 3]], 26, r), { at: [0, -24, 0] })); });
+  // A power shovel parked at a dig by the kerb. Each part takes its colours by name, so the virus can take it part by part.
+  const linkR = (F, e) => { const r = [F[2], 0, -F[0]], n = [-F[0] * sin(e), cos(e), -F[2] * sin(e)], d = [F[0] * cos(e), sin(e), F[2] * cos(e)]; return [r[0], n[0], d[0], r[1], n[1], d[1], r[2], n[2], d[2]]; };
+  const digger = lazy(() => { const arm = (pts, d) => move(plate(pts, d, 'body', { bevel: 1.2 }), { turn: [0, -PI / 2, 0], at: [d / 2, 0, 0] }), rod = (a, z, r, m) => tube([a, z], () => r, 9, m);
+    return {
+      tracks: join(...sides.flatMap(s => [move(block(15, 17, 74, 'dark', { bevel: 7 }), { at: [s * 21, 8.5, 0] }), ...[-24, -8, 8, 24].map(z => move(lathe([[0, -8.4], [5.4, -8.4], [5.4, 8.4], [0, 8.4]], 12, 'steel'), { at: [s * 21, 8, z], turn: [0, 0, PI / 2] }))]), move(block(30, 9, 34, 'dark'), { at: [0, 14, 0] })),
+      house: join(move(block(50, 22, 56, 'body', { bevel: 3 }), { at: [0, 31, -10] }), move(block(52, 18, 14, 'dark', { bevel: 5 }), { at: [0, 30, -40] }), move(block(19, 30, 26, 'body', { bevel: 3 }), { at: [-15, 55, 5] }), move(block(20, 18, 21, 'glass', { bevel: 1 }), { at: [-15, 57, 5] }), move(block(14, 19, 27.4, 'glass', { bevel: 1 }), { at: [-15, 57, 5] }), move(block(22, 6, 26, 'dark', { bevel: 2 }), { at: [11, 45, -18] }), rod([14, 45, -30], [14, 60, -30], 2.2, 'dark'), move(ball(3.4, 'lamp', 10, 7), { at: [-15, 73, 5] })),
+      boom: join(arm([[-4, -6], [-2, 6], [44, 12], [94, 5], [94, -4], [44, -1]], 11), rod([0, -4, 20], [0, 1, 52], 3, 'steel'), move(lathe([[0, -7.4], [4, -7.4], [4, 7.4], [0, 7.4]], 12, 'steel'), { at: [0, 0, 92], turn: [0, 0, PI / 2] })),
+      stick: join(arm([[-14, 1], [-4, 8], [62, 3.4], [62, -3.4], [-4, -5]], 8.4), rod([0, 11, 2], [0, 8, 42], 2.4, 'steel')),
+      bucket: join(...sides.map(s => move(plate([[-5, 6], [8, 9], [24, 2], [26, -5], [12, -19], [-3, -12]], 2, 'body', { bevel: 0.4 }), { turn: [0, -PI / 2, 0], at: [s * 13 + 1, 0, 0] })), move(block(26, 3, 27, 'body', { bevel: 0.8 }), { at: [0, 6, 9], turn: [0.1, 0, 0] }), move(block(26, 17, 3, 'body', { bevel: 0.8 }), { at: [0, -3, -3] }), move(block(26, 3, 24, 'dark', { bevel: 0.8 }), { at: [0, -12, 6], turn: [0.7, 0, 0] }), ...[-10, -3.4, 3.4, 10].map(x => move(block(3.6, 3, 9, 'steel', { bevel: 1 }), { at: [x, 4, 26] })))
+    }; });
+  const digLook = [['#f3b21f', '#23282e', '#aeb6bc', '#20303c', '#ffcf70'], ['#d3173b', '#1d1118', '#6d5560', '#ff5a72', '#ff5a72']].map(([body, dark, steel, glass, lamp], i) => () => ({ body: mats.paint(body), dark: mats.plastic(dark), steel: mats.metal(steel, { metal: 0.5 }), glass: i ? mats.glow(glass) : mats.paint(glass, { spec: 1.3 }), lamp: mats.glow(lamp) })).map(lazy);
+  // o: { at, yaw (0 faces +z), boom, stick, bucket (angles above level), took(part number) -> bool }. Returns the parts, placed.
+  function diggerParts({ at, yaw, boom, stick, bucket, took }) {
+    const D = digger(), F = [sin(yaw), 0, cos(yaw)], go = (p, e, l, up = 0) => add(p, [F[0] * cos(e) * l - F[0] * sin(e) * up, sin(e) * l + cos(e) * up, F[2] * cos(e) * l - F[2] * sin(e) * up]);
+    const hip = add(at, [F[0] * 16 + F[2] * 9, 32, F[2] * 16 - F[0] * 9]), elbow = go(hip, boom, 92), wrist = go(elbow, stick, 60);
+    return [['tracks', at, linkR([0, 0, 1], 0)], ['house', at, linkR(F, 0)], ['boom', hip, linkR(F, boom)], ['stick', elbow, linkR(F, stick)], ['bucket', wrist, linkR(F, bucket)]].map(([n, p, R], i) => ({ M: D[n], place: { at: p, R }, look: digLook[+took(i)]() }));
+  }
+  const barrier = lazy(() => join(...[0, 1, 2, 3, 4].map(i => move(block(9, 9, 2.4, mats.paint(i % 2 ? '#f7f7f2' : '#ee6a1e'), { bevel: 0.5 }), { at: [(i - 2) * 9, 20, 0] })), ...sides.map(s => move(block(2.4, 24, 7, darkM, { bevel: 0.6 }), { at: [s * 17, 12, 0.4] }))));
 
   // ---- Act 3, "Reboot" (70 s). ----
   const spot = (x, y) => model.robotAt(x, y).slice(0, 2);
@@ -577,9 +589,9 @@
   const PROUD = sym({ chest: [0.04, 0, 0], head: [0, 0, 0], armL: [0.05, 0, 0.2], foreL: [0.42, 0, 0], legL: [0, 0, 0.07], footL: [0, 0, -0.07] });
   const LIFT = s => ({ ['leg' + s]: [1.22, 0, s === 'L' ? 0.1 : -0.1], ['shin' + s]: [-1.35, 0, 0], ['foot' + s]: [0.16, 0, 0], hips: [0, 0, s === 'L' ? -0.05 : 0.05], chest: [0.08, s === 'L' ? 0.12 : -0.12, 0], ['arm' + (s === 'L' ? 'R' : 'L')]: [0.8, 0, s === 'L' ? -0.2 : 0.2], ['fore' + (s === 'L' ? 'R' : 'L')]: [1.3, 0, 0], ['arm' + s]: [-0.4, 0, s === 'L' ? 0.24 : -0.24] });
   const STAMPS = [[49.4, 'L', 470, 420], [52.3, 'R', 860, 520], [55.7, 'L', 1750, 560], [58.5, 'R', 3000, 640], [61.6, 'L', 6400, 1150]]; // when, which foot, how far the signal goes, how fast
-  const PLAZA = 22, HIT = 24.6, DEAD = 30.6, CLAMP = [36.6, 37.9], FLUNG = 42.2, STOP3 = -1650;
-  const redZ = t => t < 15 ? -3900 + 300 * (t - 7.5) : STOP3;
-  const phageZ = t => t < 15 ? redZ(t) - lerp(330, 90, phase(t, 7.5, 14.6)) : STOP3 - 90 + 340 * (t - 15);
+  const PLAZA = 22, HIT = 24.6, DEAD = 30.6, CLAMP = [36.6, 37.9], FLUNG = 42.2, STOP3 = -1200, SHOVEL = [122, 0, STOP3 + 62], SLAM = 16.75;
+  const redZ = t => t < 16.3 ? -3900 + 300 * (t - 7.5) : STOP3 - 60 * (1 - phase(t, 16.3, 16.7)) ** 2 + (t < 19.7 ? 0 : t < 21.1 ? 75 * (t - 19.7) ** 2 : 147 + 210 * (t - 21.1));
+  const phageZ = t => t < 14.6 ? redZ(t) - lerp(330, 90, phase(t, 7.5, 14.6)) : t < 15.9 ? lerp(redZ(14.6) - 90, SHOVEL[2] - 6, phase(t, 14.6, 15.9)) : t < 16.15 ? SHOVEL[2] - 6 : SHOVEL[2] - 6 + 480 * (t - 16.15);
   const signalR = t => max(0, ...STAMPS.map(([at, , far, v]) => t > at ? min(far, 40 + v * (t - at)) : 0));
 
   async function land({ robot: bayRobot }) {
@@ -679,25 +691,36 @@
     }
     // The avenue: Red with a set under each arm, and what is behind him, in front of him, and then well ahead of him.
     function race(b, c, t) {
-      const z = redZ(t), zv = phageZ(t), shop = [128, 0, STOP3 + 16];
+      const z = redZ(t), zv = phageZ(t);
       const cam = t < 11.2 ? dolly([[7.5, view([34, 20, z + 120], [-6, 34, z - 60], wide ? 190 : 105, 100)], [8, view([44, 30, z + 130], [-10, 40, z - 90], wide ? 230 : 130, 120), 3]], t) : t < 14.7 ? dolly([[11.2, view([-60, 210, z + 330], [0, 30, z - 40], wide ? 480 : 330, 330)], [11.4, view([70, 150, z + 290], [0, 34, z - 20], wide ? 420 : 300, 290), 3.2]], t)
-        : dolly([[14.7, view([-86, 34, STOP3 + 118], [wide ? 48 : 66, 52, STOP3 - 4], wide ? 230 : 196, 132)], [17, view([-62, 36, STOP3 + 92], [wide ? 44 : 64, 50, STOP3 + 2], wide ? 190 : 172, 112), 3.6], [20.3, view([-40, 38, STOP3 + 96], [wide ? 22 : 52, 42, STOP3], wide ? 130 : 142, 80), 1.6]], t);
+        : dolly([[14.7, view([-92, 54, STOP3 + 268], [wide ? 62 : 72, wide ? 64 : 56, STOP3 + 10], wide ? 330 : 226, 200)], [16.4, view([-78, 36, STOP3 + 232], [wide ? 48 : 46, 44, STOP3 + 40], wide ? 270 : 186, 130), 1.7], [18, view([-60, 24, STOP3 + 206], [wide ? 42 : 40, 32, STOP3 + 34], wide ? 210 : 140, 104), 2.4], [20.3, view([-34, 22, STOP3 + 452], [wide ? 30 : 24, 26, STOP3 + 250], wide ? 150 : 104, 90), 1.7]], t);
       const P = lens(cam, 3), W = { clear: 0.85 - 0.3 * phase(t, 8, 20), alarm: phase(t, 8, 16), R: 0, live: 0, held: 0, state(x, y, z1, n) { const back = zv - z1; return [clamp((back - 30 - 150 * n) / 60, 0, 1) * clamp((back * 0.6 + 240 - abs(x)) / 80, 0, 1), 0]; } };
-      const s = lerp(0.46, 1, phase(t, 7.5, 15.4)), w1 = sin((t - 8.2) * 1.05), hop = phase(t, 14.9, 16.5), wall = t < 14.6 ? rise(abs(w1), 0.62, 0.92) * (1 - rise(t, 14, 14.6)) : 0, sd = sign(w1), up1 = 62 * s, vx = lerp(sd * 60 * min(1, abs(w1) * 1.4), sd * (186 - up1), wall) * (1 - rise(t, 14, 14.8)), at = [vx + 30 * rise(t, 14.9, 16), lerp(up1, 118, wall) + 96 * sin(hop * PI), zv], R = turn(0, PI, -sd * PI / 2 * wall);
+      const s = lerp(0.46, 1, phase(t, 7.5, 15.4)), w1 = sin((t - 8.2) * 1.05), hop = t < 16 ? phase(t, 14.6, 15.9) : phase(t, 16.15, 17.5), over1 = phase(t, 14.6, 15.9), off1 = phase(t, 16.15, 17.5), wall = t < 14.6 ? rise(abs(w1), 0.62, 0.92) * (1 - rise(t, 14, 14.6)) : 0, sd = sign(w1), up1 = 62 * s, vx = lerp(sd * 60 * min(1, abs(w1) * 1.4), sd * (186 - up1), wall) * (1 - rise(t, 14, 14.8)), at = [lerp(lerp(vx, SHOVEL[0] - 6, over1), 10, off1), lerp(lerp(up1, 118, wall), 122, over1 * (1 - off1)) + (t < 16 ? 62 : 40) * sin(hop * PI), zv], R = turn(0, PI, -sd * PI / 2 * wall);
       const V = { at, R, s }; V.feet = footing(at, R, s, { ph: t * 2.5, st: hop > 0 && hop < 1 ? 0 : 84, spread: hop > 0 && hop < 1 ? 58 : 76, drop: hop > 0 && hop < 1 ? 74 : 62, lift: 30 });
       const L = lamps({ sky: hex(skyAt(0.6, W.clear)), ground: '#8b949c', amb: 0.62, rim: '#ffffff', sun: { dir: SUN, col: '#fff4e2', power: 0.85 }, points: [{ at: add(at, [0, 0, 14]), col: vir, power: 0.8, reach: 60 }], haze: [hex(skyAt(0.02, W.clear)), 900, 5200, 0.7] }), B = beams(L, P.pos), items = [];
-      sky3(b, P, X, Y, t, W); streets(b, P, X, Y, W); cityItems(items, b, P, X, Y, W, L, B, { far: 4600, props: 900 });
-      // the lunch counter and its bird
-      if (t > 14.7) { const spinA = -1.0 + 0.33 * (t - 15), birdAt = [shop[0] - 8, 74, shop[2]]; items.push({ d: depthKey(P, birdAt), draw: () => { space.seg(b, P, [birdAt[0], 0, birdAt[2]], [birdAt[0], 52, birdAt[2]], '#8f99a2', 3 * P.f / P.view(birdAt)[2]); draw(b, P, chicken(), { at: birdAt, turn: [0, spinA, 0], scale: 0.9 }, L); } });
-        items.push({ d: depthKey(P, [shop[0] + 60, 20, shop[2] + 10]) - 90, draw: () => { crate(b, P, { x0: 158, x1: 192, y0: 0, y1: 40, z0: shop[2] - 50, z1: shop[2] + 70 }, mats.paint('#fff6e6'), B); crate(b, P, { x0: 146, x1: 192, y0: 40, y1: 45, z0: shop[2] - 54, z1: shop[2] + 74 }, mats.paint('#e23428'), B); pane(b, P, [156, 24, shop[2] + 10], 84, 22, { yaw: PI / 2, col: '#ffe2b0', body: 0.7, paint: (q, w, h) => text(q, w / 2, h * 0.72, 'Chicken lunch', 12, '#7a2a18', { align: 'center', weight: 700 }) }); } }); }
-      const still = t >= 15, hold1 = still ? dashR(15 * 2.9) : dashR(t * 2.9), tip = still ? 0.05 * sin((t - 15) * 9) * exp(-(t - 15) * 1.6) : 0, wake = rise(t, 21.1, 21.5), pose = still ? blend(carry(hold1), carry(dashR(t * 2.9)), wake) : carry(hold1), pl = { x: 6 + 10 * tip * 10, y: 0, z: z + 60 * wake * wake, yaw: PI, scale: 0.2 }, it = busters[RED];
+      sky3(b, P, X, Y, t, W); streets(b, P, X, Y, W); cityItems(items, b, P, X, Y, W, L, B, { far: 4600, props: 900, keep: (x, z) => !(x > 140 && abs(z - SHOVEL[2]) < 74) && (t < 14.7 || x > 0 || z < STOP3 + 60) });
+      // the dig by the kerb: the virus lands on the shovel, takes it part by part, and swings its arm down across the road
+      if (t > 13) {
+        L.points.push({ at: [20, 70, SHOVEL[2] + 120], col: '#fff1ea', power: 0.6, reach: 130 }); const B = beams(L, P.pos);
+        const u = ease(phase(t, 16.1, SLAM - 0.12)), dn = phase(t, SLAM - 0.3, SLAM) ** 2, dip = 0.05 * gate(t, 15.88, 15.94, 15.96, 16.2) + 0.03 * sin((t - SLAM) * 26) * (t > SLAM ? exp(-(t - SLAM) * 5) : 0);
+        const parts = diggerParts({ at: SHOVEL, yaw: -PI / 2 * u, boom: lerp(lerp(0.75, 0.95, u), 0.1, dn) - dip, stick: lerp(lerp(-1.25, -0.5, u), -0.62, dn) - dip, bucket: lerp(lerp(-1.9, -0.7, u), -0.95, dn), took: i => t > 15.92 + i * 0.09 });
+        items.push({ d: 1e5 - 2, draw: () => shadow(b, P, parts, null, L, { a: 0.42, size: 0.05 }) });
+        parts.forEach(q => items.push(...faces(b, P, q.M, q.place, L, { look: q.look, beams: B })));
+        for (const [x, dz, y] of [[104, -74, 0.2], [150, -74, -0.1], [104, 84, 0], [150, 84, 0.15]]) items.push(model.item(b, P, barrier(), { at: [x, 0, SHOVEL[2] + dz], turn: [0, y, 0] }, L));
+        // where the bucket hits: dust rolls out
+        const du = phase(t, SLAM, SLAM + 1.9); if (du > 0 && du < 1) items.push({ d: depthKey(P, [-30, 8, SHOVEL[2]]) - 24, draw: () => { for (let i = 0; i < 12; i++) { const a = i * tau / 12 + noise(i), d = 14 + 44 * ease(du), p = P.proj([-34 + cos(a) * d, 4 + 12 * du, SHOVEL[2] + sin(a) * d * 0.8]); if (p) billow(b, dustPics()[i % 2], p[0], p[1], P.f / p[2] * (7 + 15 * du), 0.6 * (1 - du), i); } } });
+      }
+      // Red: skids short of the arm, looks for a way round, then goes under it on his knees
+      const ph = t < 16.3 ? t * 2.9 : (t - 19.7) * 2.6, skid = { ...rig.poses.stand, chest: [0.3, 0, 0], head: [-0.2, 0, 0], legL: [0.62, 0, 0.12], shinL: [-0.2, 0, 0], footL: [0.3, 0, 0], legR: [-0.1, 0, -0.12], shinR: [-0.7, 0, 0] }, look1 = 0.75 * (gate(t, 17.4, 17.8, 18.3, 18.7) - gate(t, 18.4, 18.8, 19.2, 19.6)), stood = { ...rig.poses.ready, chest: [0.05, look1 * 0.4, 0], head: [0.12, look1, 0] };
+      const low = { root: [0, -43, 0], chest: [0.85, 0, 0], head: [-0.6, 0, 0], legL: [0.12, 0, 0.16], shinL: [-1.7, 0, 0], footL: [1.2, 0, 0], legR: [0.02, 0, -0.16], shinR: [-1.62, 0, 0], footR: [1.2, 0, 0] }, under = gate(t, 20.05, 20.3, 21, 21.35);
+      const legs1 = t < 16.3 ? dashR(ph) : t < 19.7 ? blend(blend(dashR(16.3 * 2.9), skid, rise(t, 16.3, 16.45)), stood, rise(t, 16.95, 17.3)) : blend(blend(stood, dashR(ph), rise(t, 19.7, 19.95)), low, under), pose = carry(legs1), pl = { x: lerp(6, 40, rise(t, 14.8, 16.5)) - 12 * rise(t, 20.8, 21.9), y: 0, z, yaw: PI, scale: 0.2 }, it = busters[RED];
       items.push({ d: depthKey(P, [pl.x, 18, pl.z]), draw: () => { it.shadow(b, P, pl, pose, L, { a: 0.42, size: 0.06 }); const J = it.solve(pl, pose), held = heldSets(pl, pose, it), extra = () => held.map((q, i) => ({ b: 'set' + i, j: J.chest, M: railBar(), place: q })); it.draw(b, P, pl, pose, t, { L, also: extra, look: railLook(0.25) }); } });
-      if (!still) { // speed: his colour hangs in the air behind him, low and long
+      if (t < 16.4 || t > 20) { // speed: his colour hangs in the air behind him, low and long
         items.push({ d: depthKey(P, [0, 18, z]) + 20, draw: () => { for (let i = 0; i < 16; i++) { const y = 4 + 30 * noise(i + 3), x = pl.x + (noise(i + 5) - 0.5) * 16, l = 40 + 70 * noise(i + floor(t * 6)), a = P.proj([x, y, z - 6]), e = P.proj([x, y, z - 6 - l]); if (a && e) line(b, [a.slice(0, 2), e.slice(0, 2)], fade(b, a[0], a[1], e[0], e[1] + 0.1, rgba(team[RED], 0.6), rgba(team[RED], 0)), max(1, 1.6 * P.f / a[2])); } } }); }
       const vis = phage(b, P, V, L); items.push(...vis); items.push({ d: 1e5 - 1, draw: () => { if (!wall) { spill(b, P, [at[0] + 8, 0.7, at[2] + 8], 64 * s, '#101c2a', 0.45 * (1 - 0.6 * sin(hop * PI)), 'source-over'); spill(b, P, [at[0], 0.8, at[2]], 90 * s, vir, 0.35); } } });
       paint(items); phageGlow(b, P, V);
       // what stopped him
-      const ta = gate(t, 15.8, 16.6, 20.4, 21); if (ta > 0) { const h = P.proj([pl.x - 3, 33, pl.z]); if (h) tag(c, h[0], h[1], wide ? -190 : -40, wide ? -150 : -330, 'Frozen', 'Weak point: chickens', ta, { col: '#ffb23a', size: 38, w: 330 }); }
+      const ta = gate(t, 17, 17.7, 19.6, 20.1); if (ta > 0) { const h = P.proj([30, 45, SHOVEL[2]]); if (h) tag(c, h[0], h[1], wide ? 90 : -40, wide ? -230 : -420, 'Road blocked', 'The virus has the shovel', ta, { col: '#ff6a80', size: 36, w: 350 }); }
       
     }
   }
