@@ -17,7 +17,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 7 | Flashman | ChatGPT | A coastal lighthouse, a train and an alien collector's ship | The train crosses the bridge and a child rides safely past the lighthouse |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | ChatGPT | An empty classroom, two white flowers, a living sea | A butterfly settles on one of the flowers |
-| 10 | Turboranger | ChatGPT | A broken expressway and the last fairy | Trees and birds come back and the fairy lands on a leaf |
+| 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
 | 13 | Zyuranger | ChatGPT | Two eggs carried up through geological time | The eggs hatch and the young take their first steps |
@@ -137,15 +137,13 @@ Built with the shared Canvas theatre around the original SVG key, head and eight
 
 ### 10. Turboranger
 
-Pull request 198 (open, waiting for ChatGPT's fixes) rebuilds this key as “Detention”. When it merges, its note replaces the one below.
+**Turboranger · Detention (1989).** A full remake for the tread-wheel key and chest plating, part 10. The premise brings together school, fairy magic, cars and an ancient seal. The classroom incident and its ink demon are original to the log.
 
-**Turboranger — The Last Fairy.** The tread-wheel key ignites a five-cylinder engine, and the five racers carry chest plating (10). The fairy who starts the engine returns to finish the race.
+- **After school, 42 seconds.** A doodle on ruled paper comes to life. A tiny paper-winged fairy wakes five model cars and a spinning tyre reveals the key.
+- **The missing lines, 64 seconds.** Race at desk height through falling erasers, mount a ruler ramp and barrel-roll across the notebook. The overhead camera reveals that the five sets of tyre tracks draw the missing seal. The chest plate drops into the bay.
+- **Detention, 46 seconds.** The installed plate becomes the face of a stamp. The robot leaps, turns chest-down and presses the drawing back onto the paper. The fairy and the red model car get the margin to themselves.
 
-- **An Engine Without a Spark (46s)** — a bell swings over a school roof. Smog weakens the ancient seal. A winged seed fairy reaches the key as the pistons assemble. Two failed starts precede five successive ignitions and a turn to redline.
-- **No Brakes (54s)** — five cars launch under the start lights. The plate changes carriers four times through the broken expressway, vertical climb and rotating interchange. The last car burns out its engine to launch the plate over the gap.
-- **The Road Back to Nature (48s)** — the fairy strains to catch the falling plate. Lights rise from below, roots form a road, and the plate races to the nine-part frame. A five-colour finish brings back trees and birds. The fairy lands on a leaf.
-
-The shared Canvas theatre projects the road around the original SVG key, chest plate and frame. Reduced motion skips the custom sequence.
+The road and the seal use the same paths. The film uses the shared model kit, keeps the original SVG award and skips all three acts for reduced motion.
 
 ### 11. Fiveman
 
