@@ -41,7 +41,7 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
   #hq:has(#keys[inert]) .bench { display:grid; grid-template-columns:minmax(52px,1fr) 1fr }
   #hq:has(#keys[inert]) .station { flex-direction:row }
   #hq:has(#keys[inert]) #robot > svg { height:clamp(120px,42vh,220px) }
-  #hq:has(#keys[inert]) .lower:has(#keys) > h2 { display:none }
+  #hq:has(#keys[inert]) [data-floor="vault"] > h2 { display:none }
 }
 
 .bench { border-color:#a1a0ad; background:linear-gradient(140deg,#243638,#112629 80%); color:#e7f0e9 }

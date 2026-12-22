@@ -22,12 +22,6 @@
     linear-gradient(120deg,var(--housing-light),var(--housing) 74%,var(--housing-edge));
 }
 .console,figure { display:flex; flex-direction:column; gap:12px }
-.hero { display:grid; grid-template-columns:minmax(0, .82fr) minmax(0,1.4fr); gap:0; padding:6px 6px 0; background:#989180; border-radius:12px 12px 0 0 }
-.lower { border-top:5px ridge #ac9e83 }
-/* Below the fold on phones: skip rendering until near the viewport. The sizes are the 412 px heights; once
-   rendered, auto keeps the real one. Slot positions are still measurable (centerSlot, the key's flight home). */
-.lower { content-visibility:auto; contain-intrinsic-size:auto 311px }
-.lower:has(.rank-boards) { contain-intrinsic-size:auto 508px }
 .screen { position:relative; overflow:hidden; flex:1; display:flex; flex-direction:column; justify-content:center; padding:clamp(16px,2.6vw,36px);
   background:repeating-linear-gradient(0deg,transparent 0 3px,#01171030 3px 4px),radial-gradient(ellipse at top left,#1a553e,#0c251c 80%);
   color:#bdfacc; text-shadow:0 0 6px #7be79a40;
@@ -47,16 +41,14 @@ progress::-moz-progress-bar { background:var(--accent) }
 .console-btn:focus-visible { outline:2px solid #fff6ce; outline-offset:2px }
 .console-btn:active { translate:0 1px; box-shadow:0 1px #000a,inset 0 1px #ffffff1f }
 @media(max-width:740px){
-  .hero { grid-template-columns:minmax(0,1fr) }
   .nameplate { padding-inline:12px }
   .screen { padding:20px }
 }
 
 /* Folded silver fascias with an enamel edge and a dark gasket between modules. */
 :root { background:#111521 }
-body { max-width:1080px; border:0; background:#222535; box-shadow:0 0 44px #050710 }
-main { padding:6px clamp(5px,1vw,14px) 18px }
-.hero { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; padding:0; background:none }
+body { max-width:none; border:0; background:none }
+main { padding:0 }
 .frame {
   --screw:#252333 1px,#9a99a7 1.6px,#484957 2.5px,#eff1ef 3.4px,transparent 4px;
   padding:10px clamp(13px,2.7vw,32px) 15px; border:2px solid #a3a3b3; border-radius:15px 5px 15px 5px;
@@ -68,7 +60,6 @@ main { padding:6px clamp(5px,1vw,14px) 18px }
     repeating-linear-gradient(2deg,#ffffff09 0 1px,transparent 1px 3px),
     linear-gradient(115deg,#a5a6b4,var(--housing-light) 18%,#aeabb7 46%,var(--housing) 72%,#8b8b9b);
 }
-.lower { margin-top:5px }
 .console,figure { gap:8px }
 .nameplate { font-style:italic; letter-spacing:.045em; border:1px solid #702334; border-top-color:#ffe3cc;
   background:linear-gradient(175deg,#e33c46,#a01a2e 58%,#771a2a); border-radius:3px;

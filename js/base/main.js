@@ -1,0 +1,47 @@
+// Opens the living base: loads the kit's models, then builds a room behind every floor of the page. hq.js calls open()
+// once the log is on screen and update() whenever something the rooms show has changed.
+import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced } from './engine.js';
+import { useModels, onCrew } from './props.js';
+import { ERAS } from './looks.js';
+import { moveLift } from './shell.js';
+import { hangar } from './hangar.js';
+import { roof } from './roof.js';
+import { deck } from './deck.js';
+import { vault, hangDoor } from './vault.js';
+import { hall } from './hall.js';
+
+const rooms = { roof, deck, hangar, vault, hall };
+let state = null;
+
+function loadModels() {
+  const kit = window.SentaiKeyTurnKit;
+  if (kit.canvas.model) return Promise.resolve(kit.canvas.model);
+  return new Promise((done, fail) => {
+    const script = document.createElement('script');
+    script.src = new URL('../../keys/key-models.js', import.meta.url).href;
+    script.onload = () => kit.canvas.model ? done(kit.canvas.model) : fail(new Error('keys/key-models.js added no models'));
+    script.onerror = () => fail(new Error('keys/key-models.js did not load'));
+    document.head.append(script);
+  });
+}
+
+export async function open(now) {
+  const models = await loadModels();
+  await Promise.race([Promise.all(['italic 800 40px "Saira Condensed"', '14px "Share Tech Mono"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]);
+  useModels(models);
+  state = {};
+  assign(now);
+  for (const section of document.querySelectorAll('.floor')) addFloor(section.dataset.floor, section, rooms[section.dataset.floor], state);
+  onFrame((t, dt) => moveLift(dt));
+  hangDoor(document.querySelector('[data-floor="vault"]'), state, isReduced);
+  onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });
+  start();
+  document.documentElement.dataset.base = 'open';
+}
+function assign(now) { Object.assign(state, now, { era: ERAS[now.era] || ERAS.Showa }); }
+export function update(now) {
+  if (!state) return;
+  assign(now);
+  for (const f of allFloors()) refresh(f.name);
+  measure();
+}

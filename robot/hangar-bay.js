@@ -3,6 +3,7 @@
 // SentaiHangar.render(era, opts) returns an <svg> backdrop in the robot's 400 x 560 box.
 // SentaiHangar.scene(era, installed, robotOpts, { width }) returns the backdrop with SentaiRobot drawn on top.
 // bayOpts.outside draws the robot standing outside at dusk instead (after the launch).
+// bayOpts.bare leaves the bay's picture out and keeps its box, for a page that draws a room of its own behind it.
 // width (default 400) widens the bay symmetrically so it can fill a wide panel; the robot stays centred.
 // SentaiHangar.ERAS[era].accent is the era accent, which the HQ also passes to the inspection overlay.
 (function (root) {
@@ -83,6 +84,7 @@
 <ellipse cx="200" cy="532" rx="104" ry="11" fill="#000" fill-opacity=".28"/>`;
 
     const title = opts.label ? `<title>${opts.label}</title>` : '';
+    if (opts.bare) return `<svg viewBox="${x0} 0 ${width} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" data-era="${era}">${title}</svg>`;
     return `<svg viewBox="${x0} 0 ${width} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" data-era="${era}">${title}<defs>${defs}</defs>
 <rect x="${x0}" width="${width}" height="${H}" fill="url(#${p}wall)"/>${panels}${truss(false)}${truss(true)}${lights}${floor}</svg>`;
   }
