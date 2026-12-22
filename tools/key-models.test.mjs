@@ -49,3 +49,10 @@ test("the bay's robot keeps its shape and its footing when its joints work", () 
   const low = pose => { const J = rig.solve({ y: 5 }, pose); return Math.min(...['L', 'R'].flatMap(s => [-26, 27].map(z => rig.point(J, 'foot' + s, [s === 'L' ? 38 : -38, 0, z])[1]))); };
   for (const pose of [{}, { legL: [0.8, 0, 0], shinL: [-1.4, 0, 0], legR: [0.8, 0, 0], shinR: [-1.4, 0, 0] }, { legL: [1.2, 0, 0], shinL: [-1.3, 0, 0] }]) assert.ok(Math.abs(low(pose) - 5) < 1e-9, 'its lowest sole is on the ground');
 });
+test('light bends round the black hole, more the closer it passes', () => {
+  // lightPath(b, psi) is 1 / distance for a ray that would pass at b, once it has swung round by psi; it goes back below 0 as the ray leaves.
+  const turns = Array.from({ length: 320 }, (_, i) => i * 0.02), leaves = b => turns.find(psi => psi > 1 && model.lightPath(b, psi) <= 0);
+  assert.equal(leaves(4), undefined, 'a ray inside the ring falls in');
+  assert.ok(leaves(7) > leaves(12) && leaves(12) > leaves(22), 'a closer ray is turned further');
+  assert.ok(leaves(22) > Math.PI && leaves(22) < Math.PI + 0.3, 'a far one goes nearly straight');
+});

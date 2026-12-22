@@ -8,18 +8,18 @@ One look, place and closing shot per season, so the next key can pick something 
 
 | # | Season | By | What it owns | Last shot |
 |---|---|---|---|---|
-| 1 | Denziman | Claude, on ChatGPT's base | A harbour city at night, put out by grime and relit roof by roof by lightning; the hidden base; the caretaker dog | Forty contacts light round the lone spine and one last spark reaches the dog's mast |
+| 1 | Denziman | Claude | An old inventor's lab shaped like the key, a storm of real sparks that stops in mid-air, a chalk body on a blackboard | One leftover spark hops into a fallen bulb and lights it, the spine glowing behind |
 | 2 | Sun Vulcan | ChatGPT | Polar ice, a fortress that steals the sun, three bearings drawn as one triangle | Daylight returns along the strip of sea and the patrol ship moves again |
 | 3 | Goggle-V | ChatGPT | Five CRTs, five lost civilisations, acrobats on a stained-glass floor | The floor stands up as a rose window and the CRTs judge the landing |
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
 | 5 | Bioman | ChatGPT | One lake shore across five centuries | The five-colour flower opens in morning rain |
-| 6 | Changeman | ChatGPT | A battlefield and five mythical beasts | The dragon rides the beam back into the cannon; ash drifts down |
-| 7 | Flashman | ChatGPT | A coastal lighthouse, a train and an alien collector's ship | The train crosses the bridge and a child rides safely past the lighthouse |
+| 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
+| 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | ChatGPT | An empty classroom, two white flowers, a living sea | A butterfly settles on one of the flowers |
-| 10 | Turboranger | ChatGPT | A broken expressway and the last fairy | Trees and birds come back and the fairy lands on a leaf |
+| 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
-| 12 | Jetman | ChatGPT | Five flight paths learning to draw one V | One pilot sneaks a roll into the flyby and rejoins the V |
+| 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
 | 13 | Zyuranger | ChatGPT | A museum winds backwards into a child’s prehistoric sketchbook | A sea dragon holds the torn pages together and reappears on the back cover |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
@@ -45,7 +45,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 35 | ToQger | Claude | Rails imagined out of nothing, one punched ticket | The last punch cuts the train's face and the ticket settles on the key |
 | 36 | Ninninger | Claude | A giant shuriken wheel and a lantern festival | A ghost sixth blade turns behind the key |
 | 37 | Zyuohger | Claude | The Link Cube, cuts that turn like a cube | The wings spread over the squares, all lit but one |
-| 38 | Kyuranger | Claude | A grey sky relit constellation by constellation | One star at the horizon blinks once and stays dark |
+| 38 | Kyuranger | Claude | A pinball table with a galaxy under the glass, and a black hole for a jackpot | The robot gets the part in the machine's dot-matrix show, then sharpens from dots into the real thing |
 | 39 | Lupinranger VS Patranger | Claude | A split screen, thieves and police, one dial safe | The key over the city at dawn |
 | 40 | Ryusoulger | Claude | A knights' hall and its stained-glass window | The window's last stone lights the key's visor |
 | 41 | Kiramager | Claude | One line of light that draws the world | The line signs the corner |
@@ -53,14 +53,16 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ## Key animations
 
-### 1. Denziman · The Lights Come Back
+### 1. Denziman · Loose in the Lab
 
-**Rebuilt by Claude 2026-12-21 (`keys/seasons/denziman.js`); replaces the undersea story of “The Bell Beneath the Sea”.** Keep the octagonal lightning key, the caretaker dog and part 1, the spine. An enemy that hates light smothers the city, and an ancient electric power wakes and carries the light back. The grime is faceless on purpose.
+**Rebuilt by Claude 2026-12-22 (`keys/seasons/denziman.js`); replaces "The Lights Come Back".** Axel: "i want to go back to basics, to the roots of all this the thing that started this wild journey, electricity, it has to be all about electricity, the protagonist is that very same electricity"; "something more over the top, i want my electricity particles flying everywhere", with no villain and no city. An old inventor's lab, his pick over the hidden base. Keep the octagonal lightning key and part 1, the spine.
 
-- **Act 1 (46 s):** grime rolls in off the sea and puts the lit harbour city out block by block. The camera drops into the hidden base, where rings of circuit in dark stone wake from the centre out. Five replies on the dog's scope charge the enamel and the key turns.
-- **Act 2 (49 s):** the spine rides six strikes from dark roof to dark roof. Each strike lights the block under it, until the whole city is lit and the grime has thinned away.
-- **Act 3 (52 s):** the grime gathers into one mass over the bay, every lit roof sends a bolt into it and tears it open, and the spine drops out. The cradle rises, twelve contact arms close in and forty empty contacts light in turn round the lone spine. **Closing shot:** one ball of lightning wanders down to the dog's mast, the robot's bolt answers, 01 / 41.
-- **Lightning:** a stepped leader that feels its way down, then separate random strikes, never the same shape or spot twice. The six bigger moments sit at chosen beats: corona and upward streamers at the key turn; reflections, strikes on open water and frozen rain over the harbour; the ball lightning once at the landing. Strikes light the key, the robot and the dog for real. All of it stays local, with no full-screen flash. Axel closed the lightning work on 2026-12-21.
+- **The room is the key.** Eight coil pillars stand on the corners of the key's octagon bow; its bolt, tracks and contacts are laid in brass in a blue enamel floor (`BOW`, `BOLT`, `TRACKS`, five room units to one of the key's). This is what makes it Denziman and no other electric season.
+- **Act 1, the switch (48 s):** the key is the arm of a knife switch and is thrown home between two copper jaws. One small spark gets out, crosses the bench and wakes a plasma ball, three dials, six bulbs and an arc on two rods. Breaker lamp red, ball pink, dials green, bulbs yellow, rods blue: the team's colours, unannounced. The arc leaps to the first pillar and the camera turns to find the whole room waking.
+- **Act 2, loose (56 s):** arcs web the pillars together; sparks pour down, bounce, and skid under the tables; loose tools lift and circle the spine. **From above, the storm draws the key's own face,** bolt and all.
+- **Act 3, the pull (52 s):** everything stops dead in the air (the signature moment, 10 s, with the camera moving through it). Then every spark and arc rushes into the spine, blue turning gold, one bone at a time. The tools fall, the coils smoke. Seen from one exact spot the spine sits in the back of a chalk body on the far wall, and its light runs out along the chalk. **Closing shot:** the wrecked lab, the spine glowing, one leftover spark hops across the floor into a fallen bulb and lights it.
+- **How it is built:** one clock and one camera path (`PATH`) through all three acts, so the hand-offs are the same frame. 4,200 sparks have their paths worked out once against the floor, tables, plinths and walls (`simulate()`), so a frame only looks them up and the freeze is just the storm's clock stopping (`storm()`). `ALIGN` is the spot the chalk lines up from.
+- **Light:** long steady arcs; flicker stays on the bolts. Measured eight times a second at 420 × 270: outside the cuts between acts, the whole picture's brightness never jumps.
 
 ### 2. Sun Vulcan
 
@@ -98,22 +100,27 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 6. Changeman
 
-**Changeman — The Earth Strikes Back.** Keep the fractured Earth crest and the paired shoulder joint (part 06). The military launch mechanism calls on the five mythical beasts of Earth Force.
+**Changeman — Fault Command.** The five fractures in the Earth crest map the fault under a military airfield. A pair of shoulder bearings (part 06) lets Earth Force turn the base into a trap.
 
-- **Operation Earth Force (44s)** — incoming shells jam the drive. The ground splits, the guardians break through and the dragon grips the key to force the last quarter turn.
-- **The Battlefield (48s)** — the griffin carries the two hubs, the pegasus intercepts artillery, the mermaid raises a tidal wall and the phoenix burns through the net.
-- **Earth’s Counterattack (46s)** — the joints dock just in time to catch the weapon’s beam. The dragon rides it back into the cannon. Ash drifts over the six-part frame as the view returns to the real hangar.
+- **Scramble (46 s).** The emergency lock jams. Two interceptors take off under a sunset sky as an invasion drill descends through their fire. The seismograph jumps. The key turns, the crest cracks and the two sides of the runway slide apart.
+- **Counterspin (58 s).** Follow the drill underground to a wheel bearing the dragon, griffin, pegasus, mermaid and phoenix. Both shoulder hubs engage. A cutaway shows the drill losing its grip as the wheel reverses. All five spirits break loose together and the bearings climb out.
+- **Fault Command (50 s).** The hubs seat on the six-part frame above the chasm. Its shafts pivot two banks of teeth around the drill. Five shock waves run over the base. The runway closes beneath a five-colour flypast in daylight.
 
-The SVG key and separate shoulder hubs sit between Canvas layers. Reduced motion skips all three acts.
+The key and both separate hubs use the log’s SVG artwork. The aircraft, drill, hinged banks and unfinished robot use the shared model kit. Reduced motion skips the film.
 
 ### 7. Flashman
 
-**Flashman · The Children Who Came Back (1986).** A new three-act film for the violet key. The premise is five abducted children raised under alien skies who return to Earth twenty years later. The collector, crossing, train rescue and return flight are original to the log. Its eight hull plates and five capsule sockets echo the key's eight-pointed supernova and five coloured stars.
+**Flashman · The Star in the Glass (rebuilt by Claude 2026-12-22, `keys/seasons/flashman.js`); replaces "The Children Who Came Back".** Axel found the last one "mostly static" and asked to build "more on motifs than premise"; he picked a star's life and a kaleidoscope: "THE STAR LIFE, THE VARIOUS FACES OF THE KALEIDOSCOPE, THE STORY GOING THROUGH WHEN IT MOVES". Part 7 is the pair of arm frames. Keep the violet key with its eight-pointed supernova and five coloured stars.
 
-- **The night they disappeared, 55 seconds.** A child rides a red bicycle past a coastal lighthouse in 1966. The lights fail, five children are taken and the abandoned bicycle falls. A rescue craft cuts five capsules loose. Twenty years pass across five environments before the orbits settle onto the SVG key.
-- **Nobody else, 80 seconds.** The same crossing in 1986. Blue uncouples the train, Yellow freezes the viaduct, Green pries the claws apart and Pink controls the descent. Red gets inside through the belly of the collector, races past specimen vats and pulls the release on its centrifuge. The train escapes and the ship falls toward the coast. The arm frames split and fly home.
-- **Choushinsei, 70 seconds.** Part 7 is the pair of arm frames. The hands are still missing, so the collector's hooks catch the bare rails. The seven-part skeleton skids under the load. The five capsules return to reverse the winches and launch the ship. In orbit the key's supernova unfolds above an aurora. The train crosses the bridge and a child rides safely past the lighthouse.
-- Use figures when their actions change the scene. Here the catch depends on contact with the ship, with no beams feeding the robot. The original SVG artwork and on-demand models use the shared playback clock. Reduced motion skips the film and the award is unchanged.
+- **The rule:** the star only gets older when the tube turns. A turn sweeps a wall of tumbling glass across the wedge, and the next age stands behind it.
+- **The five** are five pieces of coloured glass, slices of one round pane, and nobody is on screen. Axel: "it could reflect on their conditions on those planets, far apart but close around that big star, one that could go supernova at any moment". Each is worn by its own world: red ironed smooth by desert heat, green chipped by rock, blue bitten by blown sand, yellow stepped by ice, pink pressed by heavy gravity. The worn edges match, which is why they fit together again (`CUTS`, `wearOf`, `GEMS`).
+- **Act 1 (50 s):** the key winds the toy on a window sill at night. Loose glass, then nebula, then first light in needles of frost.
+- **Act 2 (76 s):** five worlds on brass clockwork, then each close up while it wears its piece; the gold flower; the red giant, with one false alarm that leaves two mirrors cracked; the core, where the arm frames are forged. In every face the star swells and settles, a little worse each time (`STRAINS`).
+- **Act 3 (76 s):** the ember bursts, all eight mirrors crack and **fall open like petals (the signature moment)**, and the star stands there whole, in depth, with nothing mirrored any more. The five find each other, the shards build the robot, and the arm frames come out of the star white-hot and cool on it.
+- **Closing shot:** the toy rolls in and stops at the robot's feet; its light throws the key's own star, still in its five pieces' colours, across the arm frames.
+- **How it is built:** one clock and `frameAt()` for all three acts. Up to the burst only one 22.5 degree wedge is painted and the kit's `kaleido()` reflects it, so each face can be as detailed as a whole scene. Clouds, cells and the remnant are worked out a few rows a frame during act 1 (`bake()`).
+- **Light:** no flashes. Sampled over the whole film, the picture's brightness only ever moves over half a second or more, with the turns and the burst. Heaviest spot: the open star, about 16 to 55 s into act 3.
+- Kept apart from Kyuranger (nothing to play, no map of constellations, no black hole), Goggle-V and Ryusoulger (loose glass, no leaded window) and Denziman (the burst opens outward; nothing stops dead or is pulled in).
 
 ### 8. Maskman
 
@@ -137,15 +144,13 @@ Built with the shared Canvas theatre around the original SVG key, head and eight
 
 ### 10. Turboranger
 
-Pull request 198 (open, waiting for ChatGPT's fixes) rebuilds this key as “Detention”. When it merges, its note replaces the one below.
+**Turboranger · Detention (1989).** A full remake for the tread-wheel key and chest plating, part 10. The premise brings together school, fairy magic, cars and an ancient seal. The classroom incident and its ink demon are original to the log.
 
-**Turboranger — The Last Fairy.** The tread-wheel key ignites a five-cylinder engine, and the five racers carry chest plating (10). The fairy who starts the engine returns to finish the race.
+- **After school, 42 seconds.** A doodle on ruled paper comes to life. A tiny paper-winged fairy wakes five model cars and a spinning tyre reveals the key.
+- **The missing lines, 64 seconds.** Race at desk height through falling erasers, mount a ruler ramp and barrel-roll across the notebook. The overhead camera reveals that the five sets of tyre tracks draw the missing seal. The chest plate drops into the bay.
+- **Detention, 46 seconds.** The installed plate becomes the face of a stamp. The robot leaps, turns chest-down and presses the drawing back onto the paper. The fairy and the red model car get the margin to themselves.
 
-- **An Engine Without a Spark (46s)** — a bell swings over a school roof. Smog weakens the ancient seal. A winged seed fairy reaches the key as the pistons assemble. Two failed starts precede five successive ignitions and a turn to redline.
-- **No Brakes (54s)** — five cars launch under the start lights. The plate changes carriers four times through the broken expressway, vertical climb and rotating interchange. The last car burns out its engine to launch the plate over the gap.
-- **The Road Back to Nature (48s)** — the fairy strains to catch the falling plate. Lights rise from below, roots form a road, and the plate races to the nine-part frame. A five-colour finish brings back trees and birds. The fairy lands on a leaf.
-
-The shared Canvas theatre projects the road around the original SVG key, chest plate and frame. Reduced motion skips the custom sequence.
+The road and the seal use the same paths. The film uses the shared model kit, keeps the original SVG award and skips all three acts for reduced motion.
 
 ### 11. Fiveman
 
@@ -159,11 +164,13 @@ The shared Canvas theatre draws the paper world around the original SVG assets. 
 
 ### 12. Jetman
 
-**Jetman — The Sky Is Falling.** Keep the wing key and both hip guards (part 12). The story is five separate flight paths learning to draw a V. Use original wing suits and a faceted dimensional intruder. The shared theatre puts the SVG key, guards and robot between Canvas layers. Reduced motion skips the three acts.
+**Jetman — Catch Me.** Keep the swept wing key and both hip guards (part 12). Stay in the red pilot's first-person view except for one distant shot in freefall. The empty hand frame already belongs to the robot at this point.
 
-- **The Accident (49 s).** In the orbital test rig only the red chamber activates on cue. The breach sends four signals into a city street, a field, a mansion and a building site. The wings on the key set the beat for five uneven flyers.
-- **Five People Who Cannot Fly (54 s).** A near miss, recovery rolls and a dive into a folding street canyon. Day and night pull the two guards apart, with three pilots on one side and two on the other. Stack the cities on phones and put them side by side on wider screens. The squadron closes the gap.
-- **The Perfect Formation (53 s).** The skyline bends into the breach. Five sonic passes spiral into one bird, turn edge on and cut the intruder apart. The guards lock together. One pilot sneaks a roll into the victory flyby and rejoins the V.
+- **Ignition (43 s).** The key seats in the console. The gauges come alive, the canopy seals and the other four aircraft take off beside us. Bank above the airfield.
+- **Break (65 s).** A dimensional attacker splits the formation over the city. Roll between towers and climb through a thunderhead. A hit fractures the canopy. The radar, needles and warning lamps die separately before ejection.
+- **Catch Me (63 s).** Reach for the tumbling aircraft. For eight seconds only, pull away to a tiny pilot against the sun. Return to the pilot's eyes for four diving escorts and an opening mechanical hand. Ride the wrist of the actual eleven-part robot. Two jets deliver the hip guards. Look up along the frame as the hand rises above the clouds. A red feather settles in the pilot's glove.
+
+Canvas scenery and models surround the SVG ignition key and guards. Reduced motion skips all three acts.
 
 ### 13. Zyuranger
 
@@ -315,7 +322,13 @@ The season owns the harbor geometry, moving hull and sails, spell circles and ar
 
 ### 38. Kyuranger
 
-**Kyuranger · The Nine Lights (built by Claude 2026-12-19, `keys/seasons/kyuranger.js`).** Season 41 in broadcast order but 38th in the log, so it installs part 38, the gauntlet stripes (a mirrored pair: `stripePiece()` crops part 38 into one pair of red stripes per forearm). Key art: the navy ring with four knobs and a six-star constellation, gold accent `#F2C94C`, five marks for the five who have changed by the end of episode 1 (wolf, bull, lion in the middle, chameleon, swordfish); all nine get an orb round the ring. Bigger than a normal key for the nine-member cast (Axel: "Give it extra room"), still under Gokaiger: about 53 + 44 + 48 s. The first key built on the kit's figure rig (every member, the Indavers, the drifter and the wolfman are `rig.figure` bodies) and soft light (cuts are a star iris that opens out of a point of light, never a white flash). Premise only (checked against episode 1): Jark Matter holds all 88 constellations; nine saviours chosen by Kyutama orbs; three hold off Indavers on a rocky planet, a self-styled lucky drifter crash-lands among them, then fights a wolfman over an orb on a second planet until they respect each other; the Seiza Blaster loads and spins the orb; he rides a meteor into battle. Axel picked all five main images and all 30 act options: the dark sky (Jark Matter's web, `web()`, is cast over the sky from the masked ruler's place, stars go grey under it via `covered()`, and holes are torn round each relit constellation until the whole sky is lit in Act 3), the orb worlds (`orb()`: glass sphere, its constellation inside, a gold band; Act 2 dives into one), the lucky streak (a crash landing, a ricochet and a glancing lock, each with a small LUCKY!), the two planets (3D ground in the `space` camera: ochre mesas under a ringed giant, violet spires and amber grass at dusk) and the meteor (`meteor()`, carries the stripes from the end of Act 1 and crash-lands to open Act 3). The nine constellations are 3D star shapes on the sky sphere (`CONST`, `placed()`), never a flat chart. Act 1: deep space, the web closes and the ruler looms, Indavers march, the crash, the orb refuses every hand and flies to the drifter, wolf and lion, the Seiza Blaster close-up with the lion drawn over his body as the suit forms, the nine draw themselves one by one, a dim outline past them flickers once, five lights reach the marks and nine orbs the ring, and a meteor carries off two red glints from the key. Act 2 (set pieces, no chase): the meteor whips round a ringed giant, the stripes hop across a grey lion of stepping-stone stars relighting each one, gunships hold an asteroid field until the nine land on the rocks, a ricochet, the dive into a Kyutama, a shape watching from a far moon while a constellation with one empty place drifts by, and nine lights push the ruler's shadow back off a planet. Act 3: an observatory on a plateau (the meteor lands beside it), the dome's shutters slide open, the nine in a ring with their orbs rising to their constellations, stars trace the forearms, the first stripe spins and clicks on, the second glances off the rim and drops in, the dome folds back as the last of the web burns away, the key's six stars, marks and nine orbs light, and one star at the horizon blinks once and stays dark. Extra rangers are only hinted, with no colour: the dim outline, the watcher and the empty place, the dark star. Kept apart from Flashman (no crystals or star tunnel), Dekaranger (no galaxy map or fall to Earth), Gokaiger (no lead ship, scattering keys or map), Goseiger (no tower or feathers) and Go-Busters (no countdown).
+**Kyuranger · Galaxy Jackpot (rebuilt by Claude 2026-12-22, `keys/seasons/kyuranger.js`; replaces "The Nine Lights").** Season 38 in the log, part 38 the gauntlet stripes (a mirrored pair, two red bands to a forearm). Key art: the navy ring with four knobs and a six-star constellation, gold accent `#F2C94C`, five marks. Axel's frame (2026-12-20): luck drives it, "make it a pinball machine like it's getting played in the galaxy", and for the end "after it gets in the hole we look up at the pinball screen, the robot appears and like a regular pinball machine an animation plays where the part goes on to the robot". Premise only: a universe under Jark Matter, heroes who each belong to a constellation, and one who trusts his luck. No rangers, no transformation, no tunnel. Nine constellations (no-spoiler rule). The camera follows the ball because the ball is the game, and it always shows enough table to read the shot.
+
+**Act 1, "Insert key" (40.6 s):** the key goes in the coin door, the machine wakes from the bottom up, the screen comes on, a tour of the dark table, the stripes are shut in a star capsule, the plunger pulls back and fires. **Act 2, "Nine to light" (84.4 s):** every constellation is earned (Axel, 2026-12-22: "it has to light up 9 constellations yet it does very little to earn that reward"; he picked all five ideas). Seven knocks between the planets fill the first one star by star. The scoop takes the ball into the screen, where it eats three big stars in a maze with ships after it: three more. The ships' targets light the lock, and two steel balls are locked on the ringed planet. The ramp and a wire lead to a mini table outside the left wall, with its own flippers and three moons: another one. The screen picks a mission, the fortress: two pylons hold a shield in front of the big ship. The first pylon starts multiball; three balls finish three constellations, the moon saves one at the drain, and the big ship falls for the last. **Act 3, "Jackpot" (74.6 s):** the galaxy's middle folds down, the black hole rises, bends the table round it and pulls in ships, rocks and a toy rocket that tries to get away; the ball spirals in; the table goes quiet and the camera looks up. On the dot-matrix screen the capsule opens and the bands clamp on one forearm (x10), then the other (x100); then a big JACKPOT lands under the robot letter by letter, the score runs to all nines, and outside the machine lights up again with searchlights, star bursts and gold stars (Axel: "more bombastic"). The camera goes into the screen, lines the dots up with the bay, and from the feet up they become the robot.
+
+The table is full on purpose (Axel, 2026-12-22: "i want a bit more going on the table"): star lanes and two spinners that answer the ball, lamps that come on as constellations light, a belt of rocks round two planets, a space station, a dish, and a comet that laps the table on a wire track.
+
+One machine and one clock `T` run through all three acts, so the hand-offs are the same picture. The balls' paths are worked out, not keyed: they fall down the table under one gravity, and each planet's knock pushes straight out from its middle. Everything on the table glows steadily; nothing blinks. Kept apart from Flashman (a table you look down on, not a flight among stars). Heaviest spots: the black hole close up (Act 3, from about 6 to 21 s), multiball seen from above (Act 2, from 65 s) and the jackpot party (Act 3, from 43 s).
 
 ### 39. Lupinranger VS Patranger
 

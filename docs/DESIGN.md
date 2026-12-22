@@ -105,7 +105,7 @@ For Claude's threads and for ChatGPT through Codex alike. All 42 keys are built,
 - **No rapid or repeated full-screen flashes.** They are "not great for my eyes" (Axel). Light builds and settles; a flicker stays on the bolt or the lamp that makes it, never on the whole screen.
 - **The whole team (Axel, 2026-12-11).** When the members each have their own animal, beast or motif and the key's emblem stands for only one of them, usually the red, show the others too, through their animals, motifs or colours, or one element per member. That doesn't call for the rangers in person: see “Only if justified in the brainstorm”. Seasons with one shared theme don't need this.
 - **Its own monster (Axel, 2026-12-21).** It "doesn't have to always use the same monster model but can use it as a base".
-- **Seasons that share a theme must look different (Axel, 2026-12-12 and 13).** Lean on each season's premise (who the team is, their job, who they fight) and on the device they start with, never a later power-up. Set so far: GoGoFive is rescue against demons, not cars; Turboranger has the race, Carranger the garage, and Go-onger avoids both; Kyuranger keeps its constellations and leans on its device, so it never looks like a flat star chart. Shinkenger may use ink and brush: the old ban is lifted (2026-12-20).
+- **Seasons that share a theme must look different (Axel, 2026-12-12 and 13).** Lean on each season's premise (who the team is, their job, who they fight) and on the device they start with, never a later power-up. Set so far: GoGoFive is rescue against demons, not cars; Turboranger has the race, Carranger the garage, and Go-onger avoids both; Kyuranger is a pinball table, with its constellations as the lights to hit, so it never looks like a flat star chart. Shinkenger may use ink and brush: the old ban is lifted (2026-12-20).
 
 #### Only if justified in the brainstorm
 
@@ -138,7 +138,7 @@ Axel, 2026-12-20: "some of the rules can get a 'only if justified in the brainst
 - **Things enter from off screen,** not by popping out of the key and going back into it again and again (Bioman).
 - **Every prop does its job and reads as what it is.** A stamp leaves its mark (Fiveman's stamp prints the full marks), teeth are attached to the jaw, claw marks look like claw marks, a constellation is shaped like the part it stands for.
 - **Even proportions.** Mirrored pairs and paired props match (Jetman's wings, Dairanger's gate doors meet in the middle of the page).
-- **Denziman's forty empty contacts** hint at the parts to come. The finished robot stays hidden until its own parts are in.
+- The finished robot stays hidden until its own parts are in.
 - **Filters are allowed** (blur, drop-shadow); keep them off very large or fast-moving shapes. Flicker has always turned out to be a code issue, not a weight issue.
 - Draw from the motif and the title (Flashman means supernova), premise only.
 
@@ -188,7 +188,7 @@ Techniques from Hurricaneger's rebuild (2026-12-18), which Axel judged "a lot be
 - **Boxes:** `blocks()` lays out a grid of boxes (skip streets and squares, give each a height), `inView()` culls one, and `solid(c, P, box, look, depth)` draws it shaded on three sides and the top, with windows batched into four fills per face. `look.pal` is three colours (dark, wall, rim); `nightPal(heat)` is GoGoFive's night city warmed by fire. `look.map` turns the tops into blueprint blocks (GoGoFive's dispatch map tilting up into the city). A box's `xf` maps its corners, to tilt or bend it (the leaning tower).
 - **Order:** push `{ d, draw }` items (use `depthKey(P, point)` for d) and call `paint(items)` to draw far to near. Sky first, then ground, then the sorted items, then additive particles on the front plane.
 - **Budget:** faces under 6 square units are skipped and windows only show on faces 40 units tall within 1500 units, which keeps about 900 boxes at roughly 3,000 draw calls a frame. Batch any repeated small shapes (windows, far lights, dust) into one path per colour.
-- **Keep it distinct:** two keys already own a city at night, GoGoFive (fire and map pins) and Denziman (a harbour put out and relit by lightning). A later key using `space` needs its own place, time of day and light.
+- **Keep it distinct:** GoGoFive already owns a city at night (fire and map pins). A later key using `space` needs its own place, time of day and light.
 
 #### Figure and mecha rig
 
@@ -216,6 +216,8 @@ Techniques from Hurricaneger's rebuild (2026-12-18), which Axel judged "a lot be
 - **Lamps in bulk:** `beams(L, eye)` readies a set of lamps and `shine(m, normal, point, B)` lights one point. Pass `{ beams }` to `draw()` with only the lamps near an object.
 - **The bay's robot:** `robot(parts)` with `robotLook()` and `robotAt(x, y, z)` gives the hangar robot as armour with that many parts installed, for a landing in depth. `crown(outline, depth, m)` is a faceted plate.
 - **The bay's robot with joints (added with Go-Busters, 2026-12-21):** `robotRig(parts, { add })` is the same armour cut at its joints. It takes the figures' bones and poses (in the robot's own units), stands on its lowest sole whatever the legs do (`pose.lift` takes it off the ground), hangs a season's own pieces on a bone with `add`, and `point(J, bone, p)` says where a point of it has gone. In a rest pose `{}` it is `robot(parts)` exactly, so it hands over to the drawing. A negative `rx` on the chest or head leans it forward.
+- **Planets, a black hole and a dot screen (added with Kyuranger, 2026-12-22):** `raster(w, h, (u, v, out) => …)` paints a picture pixel by pixel and `fbm(x, y, …)` is smooth noise for it (clouds, gas, dust lanes). `globe(c, P, at, r, picture, { R, L, air, gloss })` wraps a picture round a ball that turns and takes the lamps: planets, moons, a painted ball. `blackHole(c, P, at, size, { R, t, spin, power, warm })` is a black hole from any angle: light really bends round it, so the far side of the disk shows over the top, and the disk turns ring by ring. `lens(c, x, y, ring, reach)` bends what is already on the canvas round that point; call it just before. `dotMatrix(cols, rows)` is an amber dot screen: `show(frame, paint)` turns anything you paint into dots and `pic` is the picture to put on a face.
+- **A kaleidoscope (added with Flashman, 2026-12-22):** `kaleido(c, pic, R, { n, res, spin, dim, clear, slip })` lays one painted wedge round the middle in 2n mirrored copies. Paint the wedge once, a little past its edges; every further reflection is slightly darker, as in a real one, and `slip` lets single mirrors slide out of true. `solidsOf(mesh)` gives the separate solids of a joined mesh, to bring a robot in piece by piece.
 - **Budget:** a figure is about 900 drawn faces close up and 350 at a distance (it drops by itself under 170 px tall). Aim for under about 5,000 draw calls a frame; quality comes before phone speed, but a frame that takes a quarter of a second stops reading as motion. `node --test` checks that every shape faces outward.
 
 #### Soft light
