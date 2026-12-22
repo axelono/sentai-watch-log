@@ -692,7 +692,7 @@
         const u=phase(t,42+i*0.67,44+i*0.67);
         if(u>0&&u<1)alpha(c,1-u,()=>ring(c,0,-26,96+u*1187,ivory,22*(1-u)));
       }
-      veil(c,X,Y,rise(t,46,48));
+      veil(c,X,Y,rise(t,46.2,48),'#1a1020');
     }).finished;
   }
 
@@ -882,7 +882,7 @@
         });
         crumbs(c,x,y,t,(t-39.5)/1.6,40,170);
       }
-      veil(c,X,Y,1-rise(t,0,1.6));
+      veil(c,X,Y,1-rise(t,0,1.6),'#1a1020');
     },()=>{for(const p of pieces)p.style.visibility='';}).stop;
   }
   // ---- The land, split along the same line as the page ----
@@ -1171,15 +1171,16 @@
     const ground=P.proj([0,0,-60])?.[1]||240;
     // Behind it all, the painted kingdom, torn from the top.
     const bg=page.c,calm=rise(t,F.shut-3,F.shut+3);
-    sky(bg,X,Y,t,46,calm,gate(t,0,6,F.shut-5,F.shut+1.5));
-    sea(bg,X,Y,t,200-90*land,0.4*(1-land));
+    sky(bg,X,Y,72+t,lerp(22,46,land),calm,gate(t,0,6,F.shut-5,F.shut+1.5));
+    const tide=lerp(333,110,land);
+    sea(bg,X,Y,72+t,tide,0.4*(1-land)*rise(t,0,1.4));
     alpha(bg,rise(t,1,6),()=>{
       const T=cam([0,300,-2150],[0,430,0],741);
       draw(bg,T,temple(),{at:[0,-10,600]},L);
       for(const d of sides)draw(bg,T,column(),{at:[d*900,0,500],scale:0.8},L);
       for(const d of sides)for(let j=0;j<7;j++)fern(bg,d*(170+j*121),196+22*noise(j),1.05+0.4*noise(j+3),-d*0.3+0.5*(noise(j+8)-0.5),t,j%2?'#1f7a55':'#2f9160');
     });
-    box(bg,-X,ground+10,2*X,Y,'#2a1424');
+    alpha(bg,rise(t,3,5),()=>box(bg,-X,ground+10,2*X,Y,'#2a1424'));
     // The page gives from the top down. Its foot follows the ledges.
     const pageGap=y=>{
       const v=(y+Y)/(2*Y),lead=ease(min(1,max(0,torn*1.7-v)));
@@ -1206,10 +1207,13 @@
     // The dragon stands in the split, behind the robot, a claw over each torn edge.
     const hide=rise(t,F.shut-2.6,F.shut+0.6),DZ=430,lean=9*sin(t*0.8);
     if(hide<1){
-      const DP=cam([P.pos[0],P.pos[1],P.pos[2]-DZ],[sx*0.9,238+86*close+sy,-DZ],850),grip=rise(t,7,10.4)*(1-rise(t,F.shut-3.4,F.shut-2));
+      // It is still where the sea left it, and the camera draws back from there.
+      const off=rise(t,0,5.4);
+      const DP=cam(vec.mix([0,203,-766],[P.pos[0],P.pos[1],P.pos[2]-DZ],off),vec.mix([0,308,0],[sx*0.9,238+86*close+sy,-DZ],off),lerp(789,850,off)),grip=rise(t,7,10.4)*(1-rise(t,F.shut-3.4,F.shut-2));
       const height=lerp(424,tall?640:520,rise(t,0,6))-1200*hide,yh=tall?-190:-64;
       const hands=sides.map(d=>{const y=yh+16*sin(t*0.9+d);return back(DP,[tearLine(y)+d*(pageGap(y)+6),y],1010/zoom+150);});
-      serpent(b,DP,72+t,height+lean,gate(t,F.snap+0.5,F.snap+1.4,F.snap+2.4,F.snap+3.4)+gate(t,F.pull,F.pull+1.4,F.pull+4,F.pull+5.4),{hands,grip,calm:1-0.75*rise(t,2,7),x0:-(tall?70:150)*rise(t,2,8)});
+      b.save();b.beginPath();b.rect(-X,-Y,2*X,Y+(land<1?lerp(333,Y,land):Y));b.clip();
+      serpent(b,DP,72+t,height+lean*off,gate(t,F.snap+0.5,F.snap+1.4,F.snap+2.4,F.snap+3.4)+gate(t,F.pull,F.pull+1.4,F.pull+4,F.pull+5.4),{hands,grip,calm:1-0.75*rise(t,2,7),x0:-(tall?70:150)*rise(t,2,8)});b.restore();
     }
     // Two repairs that fail, and the one that holds.
     const one=rise(t,13.4,19.4),two=rise(t,F.peel+0.4,F.snip-0.2),lace=phase(t,F.lace,F.lace+7.4);
@@ -1388,7 +1392,7 @@
     const sc=theatre(),{X,Y,k,vector,place,shoot}=sc,m=robot.getScreenCTM();
     if(!m)return;
     const guard=guards(sc),page=sheet(X,Y),last=sheet(X,Y),rig=M.robotRig(12),body=vector(root.SentaiRobot.render(12,{cradle:false}),-200,-351,400,560);
-    keypic();original(X,Y);
+    keypic();original(X,Y);covers();pageArt();toybot();
     const none=()=>{},OPEN=FIGHT.still,END=OPEN+27;let kept=false;
     await shoot(END*1000,(b,c,t)=>{
       fresh(c,X,Y);
