@@ -19,7 +19,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 9 | Liveman | ChatGPT | An empty classroom, two white flowers, a living sea | A butterfly settles on one of the flowers |
 | 10 | Turboranger | ChatGPT | A broken expressway and the last fairy | Trees and birds come back and the fairy lands on a leaf |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
-| 12 | Jetman | ChatGPT | Five flight paths learning to draw one V | One pilot sneaks a roll into the flyby and rejoins the V |
+| 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
 | 13 | Zyuranger | ChatGPT | Two eggs carried up through geological time | The eggs hatch and the young take their first steps |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
@@ -159,11 +159,13 @@ The shared Canvas theatre draws the paper world around the original SVG assets. 
 
 ### 12. Jetman
 
-**Jetman — The Sky Is Falling.** Keep the wing key and both hip guards (part 12). The story is five separate flight paths learning to draw a V. Use original wing suits and a faceted dimensional intruder. The shared theatre puts the SVG key, guards and robot between Canvas layers. Reduced motion skips the three acts.
+**Jetman — Catch Me.** Keep the swept wing key and both hip guards (part 12). Stay in the red pilot's first-person view except for one distant shot in freefall. The empty hand frame already belongs to the robot at this point.
 
-- **The Accident (49 s).** In the orbital test rig only the red chamber activates on cue. The breach sends four signals into a city street, a field, a mansion and a building site. The wings on the key set the beat for five uneven flyers.
-- **Five People Who Cannot Fly (54 s).** A near miss, recovery rolls and a dive into a folding street canyon. Day and night pull the two guards apart, with three pilots on one side and two on the other. Stack the cities on phones and put them side by side on wider screens. The squadron closes the gap.
-- **The Perfect Formation (53 s).** The skyline bends into the breach. Five sonic passes spiral into one bird, turn edge on and cut the intruder apart. The guards lock together. One pilot sneaks a roll into the victory flyby and rejoins the V.
+- **Ignition (43 s).** The key seats in the console. The gauges come alive, the canopy seals and the other four aircraft take off beside us. Bank above the airfield.
+- **Break (65 s).** A dimensional attacker splits the formation over the city. Roll between towers and climb through a thunderhead. A hit fractures the canopy. The radar, needles and warning lamps die separately before ejection.
+- **Catch Me (63 s).** Reach for the tumbling aircraft. For eight seconds only, pull away to a tiny pilot against the sun. Return to the pilot's eyes for four diving escorts and an opening mechanical hand. Ride the wrist of the actual eleven-part robot. Two jets deliver the hip guards. Look up along the frame as the hand rises above the clouds. A red feather settles in the pilot's glove.
+
+Canvas scenery and models surround the SVG ignition key and guards. Reduced motion skips all three acts.
 
 ### 13. Zyuranger
 
