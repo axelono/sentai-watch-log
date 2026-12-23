@@ -18,6 +18,8 @@
   let seen1 = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
   const inSight = (f, y0 = -Infinity, y1 = Infinity) => { const old = seen1; seen1 = { ...old, y0: max(old.y0, y0), y1: min(old.y1, y1) }; try { f(); } finally { seen1 = old; } };
   const faces = (c, P, M, pl, L, o) => facesOf(c, P, M, pl, L, { ...o, lean: seen1 });
+  // Layers a test (js/bench.js) can ask to have left out.
+  const without = name => !!root.SentaiKeyOff?.has(name);
   const lazy = f => { let v; return () => v ||= f(); };
   // Lion fire, falcon wind, gorilla water, wolf lightning, wildcat flowers.
   const COL = ['#ff5a2c', '#3fe08a', '#45a8ff', '#ffd84a', '#ff7fc0'];
@@ -108,15 +110,17 @@
     under: { haze: '#0f5a70', leaf: ['#04222e', '#0b4650', '#1b6f6c', '#63b8a0'], bark: ['#04161f', '#123a44', '#2f6a68'], fern: ['#07333c', '#2f8a7a'] }
   };
   const FAR = [0, 0.3, 0.58, 0.8], pics = new Map();
+  // The empty border of a picture costs as much to lay down as its middle, so these say which part has paint in it: [x, y, w, h].
+  const cropped = (p, ...cut) => { p.cut = cut; return p; };
   const pic = (id, f) => { let v = pics.get(id); if (!v) pics.set(id, v = f()); return v; };
   function leafShape(c, x, y, l, w, a, col) { const u = cos(a), v = sin(a); c.beginPath(); c.moveTo(x - u * l, y - v * l); c.quadraticCurveTo(x - v * w, y + u * w, x + u * l, y + v * l); c.quadraticCurveTo(x + v * w, y - u * w, x - u * l, y - v * l); c.fillStyle = col; c.fill(); }
-  const leafPic = (pal, far, seed) => pic('l' + pal + far + seed, () => texture(256, 256, c => {
+  const leafPic = (pal, far, seed) => pic('l' + pal + far + seed, () => cropped(texture(256, 256, c => {
     const q = PAL[pal], col = u => { const k = clamp(u, 0, 0.999) * 3, i = floor(k); return tint(tint(q.leaf[i], q.leaf[i + 1], k - i), q.haze, FAR[far]); }, L = [];
     for (let i = 0; i < 16; i++) { const a = noise(i + seed * 31) * tau, r = sqrt(noise(i + seed * 17 + 60)) * 66, x = 128 + cos(a) * r, y = 134 + sin(a) * r * 0.78; const g = c.createRadialGradient(x, y - 6, 4, x, y, 56); g.addColorStop(0, col(0.12)); g.addColorStop(0.7, col(0.02)); g.addColorStop(1, rgba(col(0), 0)); c.fillStyle = g; c.fillRect(x - 60, y - 60, 120, 120); }
     for (let i = 0; i < 300; i++) { const a = noise(i * 1.3 + seed * 7) * tau, r = sqrt(noise(i * 2.1 + seed * 3 + 9)) * 112; L.push([128 + cos(a) * r, 132 + sin(a) * r * 0.8, i]); }
     L.sort((a, b) => b[1] - a[1] + (noise(a[2]) - noise(b[2])) * 60);
     L.forEach(([x, y, i], j) => { const up = 1 - (y - 30) / 210, k = 0.2 + 0.55 * up * (j / 300) + 0.3 * (noise(i + 77) - 0.4); leafShape(c, x, y, 9 + 8 * noise(i + 5), 5 + 3 * noise(i + 6), (noise(i + 8) - 0.5) * 2.6 + 0.5, col(k)); });
-  }));
+  }), 2, 29, 252, 209));
   const barkPic = (pal, far, seed) => pic('b' + pal + far + seed, () => texture(160, 512, c => {
     const q = PAL[pal], h = v => tint(v, q.haze, FAR[far]), side = y => 46 + 30 * pow(y / 512, 9) + 5 * sin(y * 0.02 + seed) + (y > 440 ? (y - 440) * 0.35 : 0), out = [];
     c.beginPath(); for (let y = 0; y <= 512; y += 16) c.lineTo(80 - side(y), y); for (let y = 512; y >= 0; y -= 16) c.lineTo(80 + side(y) * 0.94, y); c.closePath(); c.fillStyle = fade(c, 30, 0, 130, 0, h(q.bark[0]), h(q.bark[1]), h(q.bark[2]), h(q.bark[1]), h(q.bark[0])); c.fill(); c.save(); c.clip();
@@ -124,15 +128,16 @@
     for (let i = 0; i < 26; i++) { const y = 512 * sqrt(noise(i + seed + 40)), x = 34 + 40 * noise(i + seed + 41); disc(c, x, y, 5 + 13 * noise(i + 42), rgba(h(q.leaf[1 + (i % 2)]), 0.5)); }
     c.restore(); return out;
   }));
-  const fernPic = (pal, far, seed) => pic('f' + pal + far + seed, () => texture(200, 140, c => {
+  const fernPic = (pal, far, seed) => pic('f' + pal + far + seed, () => cropped(texture(200, 140, c => {
     const q = PAL[pal], h = v => tint(v, q.haze, FAR[far]);
     for (let j = 0; j < 11; j++) { const a = -PI / 2 + (j - 5) * 0.27 + 0.1 * (noise(j + seed) - 0.5), len = 78 + 44 * noise(j + seed + 3), pts = Array.from({ length: 12 }, (_, i) => { const u = i / 11; return [100 + cos(a) * len * u + sign(cos(a)) * 6 * u, 134 + sin(a) * len * u + 58 * u * u * (0.4 + abs(cos(a)))]; }), col = h(tint(q.fern[0], q.fern[1], 0.15 + 0.7 * (1 - abs(j - 5) / 6) * noise(j + seed + 8) + 0.1));
       line(c, pts, h(q.fern[0]), 2.2); for (let i = 1; i < 12; i++) for (const d of sides) { const b = atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) + d * 1.1, l = 11 * (1.1 - i / 12); leafShape(c, pts[i][0] + cos(b) * l, pts[i][1] + sin(b) * l, l, 3.6, b, col); } }
-  }));
+  }), 7, 32, 189, 108));
   // A picture standing in the world, its foot (or its middle) at p, w wide.
   function stand(c, P, img, p, w, { foot = true, a = 1, flip = false, lean = 0, tall = 1 } = {}) {
+    if (without('leaves')) return;
     const q = P.proj(p); if (!q) return; const k = P.f / q[2], pw = w * k, ph = pw * img.height / img.width * tall; if (pw < 1 || pw > 9000) return; const reach = lean ? hypot(pw, ph) / 2 : pw / 2, top = foot ? ph : lean ? reach : ph / 2, low = foot ? 0 : top; if (q[0] + reach < seen1.x0 || q[0] - reach > seen1.x1 || q[1] + low < seen1.y0 || q[1] - top > seen1.y1) return;
-    c.save(); c.globalAlpha *= a; c.translate(q[0], q[1]); if (lean) c.rotate(lean); if (flip) c.scale(-1, 1); c.drawImage(img, -pw / 2, foot ? -ph : -ph / 2, pw, ph); c.restore();
+    c.save(); c.globalAlpha *= a; c.translate(q[0], q[1]); if (lean) c.rotate(lean); if (flip) c.scale(-1, 1); const cut = img.cut; if (cut) c.drawImage(img, cut[0], cut[1], cut[2], cut[3], (cut[0] / img.width - 0.5) * pw, (cut[1] / img.height - (foot ? 1 : 0.5)) * ph, cut[2] / img.width * pw, cut[3] / img.height * ph); else c.drawImage(img, -pw / 2, foot ? -ph : -ph / 2, pw, ph); c.restore();
   }
   const farOf = (d, reach) => min(3, floor(d / reach * 4));
   // The trees: an avenue down to the clearing, and a ring round it. [x, z, girth, height, seed]
@@ -185,7 +190,7 @@
   const RANK = lazy(() => Array.from({ length: 132 }, (_, i) => { const s = i % 2 ? 1 : -1, u = i / 131, old = 1 - u; return { at: [s * (105 + 300 * noise(i + 2) * (0.6 + 0.6 * noise(i + 60))), -26 * old - 8, -6180 + i * 37.6], R: turn((noise(i + 4) - 0.5) * 0.75 * old, (noise(i + 5) - 0.5) * 1.5, (noise(i + 6) - 0.5) * 0.9 * old), s: 0.88 + 0.5 * noise(i + 7), age: u < 0.42 ? 2 : u < 0.86 ? 1 : 0, moss: clamp(1.25 - u * 1.5, 0, 1) }; }));
   const FIVE = lazy(() => five.map(i => { const k = [0, -1, 1, -2, 2][i]; return { at: [k * 210, 0, -640 + abs(k) * 74], R: turn(0, k * -0.16, 0), s: 1.25 }; }));
   // Moss that has climbed a hilt: a cushion of tiny leaves.
-  const mossPic = (seed, k = 0) => pic('m' + seed + k, () => texture(160, 120, c => { const cols = k ? ['#06242a', '#0f4a48', '#2a7a62', '#7ac09a'] : ['#0c2616', '#1f5226', '#4f8c34', '#b4d466'], L = []; for (let i = 0; i < 900; i++) { const a = noise(i + seed) * tau, r = pow(noise(i * 1.7 + seed + 4), 0.6), q = r * (0.8 + 0.2 * sin(a * 5 + seed)); L.push([80 + cos(a) * q * 74, 70 + sin(a) * q * 40, i]); } L.sort((a, b) => b[1] - a[1]); for (const [x, y, i] of L) { const u = clamp(1 - (y - 16) / 100 + 0.3 * (noise(i + 9) - 0.5), 0, 0.99) * 3, j = floor(u); leafShape(c, x, y, 3 + 3 * noise(i + 3), 2, noise(i + 5) * 6, tint(cols[j], cols[j + 1], u - j)); } }));
+  const mossPic = (seed, k = 0) => pic('m' + seed + k, () => cropped(texture(160, 120, c => { const cols = k ? ['#06242a', '#0f4a48', '#2a7a62', '#7ac09a'] : ['#0c2616', '#1f5226', '#4f8c34', '#b4d466'], L = []; for (let i = 0; i < 900; i++) { const a = noise(i + seed) * tau, r = pow(noise(i * 1.7 + seed + 4), 0.6), q = r * (0.8 + 0.2 * sin(a * 5 + seed)); L.push([80 + cos(a) * q * 74, 70 + sin(a) * q * 40, i]); } L.sort((a, b) => b[1] - a[1]); for (const [x, y, i] of L) { const u = clamp(1 - (y - 16) / 100 + 0.3 * (noise(i + 9) - 0.5), 0, 0.99) * 3, j = floor(u); leafShape(c, x, y, 3 + 3 * noise(i + 3), 2, noise(i + 5) * 6, tint(cols[j], cols[j + 1], u - j)); } }), 4, 23, 153, 92));
   function rankItems(items, c, P, B, { reach = 3000, clearOf = 0 } = {}) {
     RANK().forEach((w, i) => { const v = P.view(w.at); if (v[2] > reach || hypot(w.at[0] - P.pos[0], w.at[2] - P.pos[2]) < clearOf) return; swordItem(items, c, P, w.at, w.R, w.s, w.age, B); if (w.moss > 0.1 && v[2] > 12 && v[2] < 1500) { items.push({ d: depthKey(P, w.at) - 16, draw: () => { stand(c, P, mossPic(i % 4), [w.at[0], -14, w.at[2] - 10], 62 * w.s * (0.8 + 0.7 * w.moss), { tall: 0.6 }); const h = add(w.at, app(w.R, [4, 118, -4]), w.s); if (w.moss > 0.35) stand(c, P, mossPic((i + 1) % 4), h, 38 * w.s * w.moss, { foot: false, tall: 0.7 }); if (w.moss > 0.7) stand(c, P, mossPic((i + 2) % 4), add(w.at, app(w.R, [-3, 60, -4]), w.s), 30 * w.s, { foot: false, tall: 0.8 }); } }); } });
   }
@@ -234,7 +239,7 @@
     lay(c, () => { for (let i = 0; i < n; i++) { const o = P.pos, x = noise(i + seed) * w, z = noise(i + seed + 1) * d, wx = o[0] + frac((x - o[0]) / w + 0.5 + 0.004 * t * (noise(i) - 0.5)) * w - w / 2, wz = o[2] + frac((z - o[2]) / d + 0.5) * d - d / 2, q = P.proj([wx + 14 * sin(t * 0.7 + i), frac(noise(i + seed + 2) + up * t / h) * h + o[1] - h * 0.4, wz]); if (!q || q[2] < 30) continue; const r = size * P.f / q[2] * (0.5 + noise(i + 4)); if (r > 0.3) glow(c, q[0], q[1], min(60, r * 4), col, a * (0.55 + 0.45 * sin(t * (0.6 + noise(i + 5)) + i)) * min(1, q[2] / 160)); } });
   }
   // Grass and low leaves, always round the camera: [half width, reach] of the patch.
-  const tuftPic = (pal, far, seed) => pic('t' + pal + far + seed, () => texture(128, 72, c => { const q = PAL[pal], h = v => tint(v, q.haze, FAR[far]); for (let i = 0; i < 46; i++) { const x = 64 + (noise(i + seed) - 0.5) * 84, l = 26 + 34 * noise(i + seed + 1), b = (x - 64) / 50 + (noise(i + seed + 2) - 0.5) * 0.7; c.beginPath(); c.moveTo(x - 2.4, 72); c.quadraticCurveTo(x + b * 6, 72 - l * 0.6, x + b * 22, 72 - l); c.quadraticCurveTo(x + b * 9 + 2, 72 - l * 0.5, x + 2.4, 72); c.fillStyle = h(tint(q.fern[0], q.fern[1], noise(i + seed + 3) * 0.75)); c.fill(); } c.globalCompositeOperation = 'destination-out'; c.fillStyle = fade(c, 0, 50, 0, 72, '#00000000', '#000000ff'); c.fillRect(0, 50, 128, 22); }));
+  const tuftPic = (pal, far, seed) => pic('t' + pal + far + seed, () => cropped(texture(128, 72, c => { const q = PAL[pal], h = v => tint(v, q.haze, FAR[far]); for (let i = 0; i < 46; i++) { const x = 64 + (noise(i + seed) - 0.5) * 84, l = 26 + 34 * noise(i + seed + 1), b = (x - 64) / 50 + (noise(i + seed + 2) - 0.5) * 0.7; c.beginPath(); c.moveTo(x - 2.4, 72); c.quadraticCurveTo(x + b * 6, 72 - l * 0.6, x + b * 22, 72 - l); c.quadraticCurveTo(x + b * 9 + 2, 72 - l * 0.5, x + 2.4, 72); c.fillStyle = h(tint(q.fern[0], q.fern[1], noise(i + seed + 3) * 0.75)); c.fill(); } c.globalCompositeOperation = 'destination-out'; c.fillStyle = fade(c, 0, 50, 0, 72, '#00000000', '#000000ff'); c.fillRect(0, 50, 128, 22); }), 0, 9, 128, 63));
   function grass(items, c, P, pal, n, { wide = 1100, reach = 1900, y = 0, skip } = {}) { const fx = sin(P.yaw), fz = cos(P.yaw), cx = P.pos[0] + fx * reach * 0.5, cz = P.pos[2] + fz * reach * 0.5, W = wide * 2; for (let i = 0; i < n; i++) { const x = cx - wide + frac(noise(i + 400) - cx / W) * W, z = cz - reach / 2 + frac(noise(i + 900) - cz / reach) * reach; if (skip?.(x, z)) continue; const v = P.view([x, y, z]); if (v[2] < 30 || abs(v[0]) > v[2] * 1.7 + 80) continue; items.push({ d: depthKey(P, [x, y, z]) + 6, draw: () => stand(c, P, tuftPic(pal, farOf(v[2], reach * 1.4), i % 3), [x, y - 5, z], 70 + 80 * noise(i + 33), { flip: i % 2 > 0, a: min(1, (reach - v[2]) / 500 + 0.15) }) }); } }
   // Ground: a floor that fades into the haze, with patches of moss, light and shade lying on it.
   function floorOf(c, P, X, Y, cols, patches = 0, seed = 0, tones = ['#8fd45a', '#0a2a1c']) {
@@ -365,7 +370,7 @@
     const f = q.flap || 0; for (const s of sides) { let w = within(root1, [s * 13, 7, -18], [0, s * (q.sweep || 0), s * f]); (s > 0 ? A.wing : A.wingL).forEach((b, j) => { if (j) w = within(w, [s * [46, 52][j - 1], 0, 0], [0, -s * (q.sweep || 0) * [0, 1.1, 0.9][j], s * (q.curl || 0) * [0, 1, 1.3][j]]); add1(b.M, w); }); }
     return out;
   }
-  const beastItem = (items, c, P, i, place, q, B, o = {}) => { const mid1 = add(place.at, [0, (i === 1 ? 0 : 80) * place.s, 0]); items.push({ d: depthKey(P, mid1) - (o.bias || 0), draw: () => paint(beastFaces(c, P, i, place, q, B, o)) }); };
+  const beastItem = (items, c, P, i, place, q, B, o = {}) => { if (without('beasts')) return; const mid1 = add(place.at, [0, (i === 1 ? 0 : 80) * place.s, 0]); items.push({ d: depthKey(P, mid1) - (o.bias || 0), draw: () => paint(beastFaces(c, P, i, place, q, B, o)) }); };
   // ---- How they move. A foot is on the ground for its share of the step, carried back under the body, and swings forward the rest. ----
   const HOME = { 0: [[-17, -40], [17, -40], [-15, 52], [15, 52]], 3: [[-11, -40], [11, -40], [-10, 54], [10, 54]], 4: [[-11, -36], [11, -36], [-11, 48], [11, 48]] };
   function step(p, duty, len, lift) { const u = frac(p); if (u < duty) return [0, lerp(-len / 2, len / 2, u / duty), u > duty * 0.72 ? 0.7 * (u / duty - 0.72) / 0.28 : 0]; const w = (u - duty) / (1 - duty), e = w * w * (3 - 2 * w); return [lift * sin(PI * pow(w, 0.8)), lerp(len / 2, -len / 2, e), 0.7 * (1 - w) * (1 - w) + 0.55 * sin(w * PI)]; }
@@ -689,8 +694,8 @@
     // Above the waterline and below it are two worlds, and each is drawn only on its own side. What is under is painted on a
     // plane of its own and laid in through the wave in one go: a wavy edge to cut against makes every single face dearer.
     duskSky(b, P, X, Y, T); inSight(() => world(b, 'dusk', duskLight(P), false), -Infinity, h + 16);
-    const w = tank(b); deepSea(w, X, Y, h, T); inSight(() => world(w, 'under', seaLight(P, 700, 6200), true), h - 16); for (let i = 0; i < 9; i++) line(w, edge.map(([x, y]) => [x, y + 8 + i * i * 2.2 + 3 * sin(x * 0.02 + i + T)]), rgba('#c8fff4', 0.2 - i * 0.02), 2); bubbles(w, P, T, 70, { box: [1800, 900, 1800] });
-    b.save(); b.beginPath(); b.moveTo(-X * 1.3, Y * 1.4); for (const q of edge) b.lineTo(...q); b.lineTo(X * 1.3, Y * 1.4); b.closePath(); b.clip(); b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(w.canvas, 0, 0); b.restore();
+    if (!without('water')) { const w = tank(b); deepSea(w, X, Y, h, T); inSight(() => world(w, 'under', seaLight(P, 700, 6200), true), h - 16); for (let i = 0; i < 9; i++) line(w, edge.map(([x, y]) => [x, y + 8 + i * i * 2.2 + 3 * sin(x * 0.02 + i + T)]), rgba('#c8fff4', 0.2 - i * 0.02), 2); bubbles(w, P, T, 70, { box: [1800, 900, 1800] });
+    b.save(); b.beginPath(); b.moveTo(-X * 1.3, Y * 1.4); for (const q of edge) b.lineTo(...q); b.lineTo(X * 1.3, Y * 1.4); b.closePath(); b.clip(); b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(w.canvas, 0, 0); b.restore(); }
     line(b, edge.map(([x, y]) => [x, y + 5]), rgba('#0a4a58', 0.7), 12); line(b, edge, '#dffcf4', 4.5); lay(b, () => line(b, edge.map(([x, y]) => [x, y - 5]), rgba('#ffb878', 0.35), 7));
     // Each beast lets go of its body and its light runs down into its sword.
     for (const i of five) { const g = GOES[i], v = (T - g) / 2.6; if (v <= 0 || v >= 1.15) continue; const at = POSTS[i][0], a0 = [at[0] * 1.2, i === 1 ? 2300 : 1700 + y0 * 0.5, at[2] + 500], z = add(FIVE()[i].at, [0, y0 + 140, 0]); lay(c, () => { for (let n = 0; n < 70; n++) { const w = clamp(v * 1.7 - noise(n + i * 9) * 0.7, 0, 1); if (w <= 0 || w >= 1) continue; const e = w * w * (3 - 2 * w), spread = (1 - e) * 900, p = add(mid(a0, z, e), [(noise(n) - 0.5) * spread, (noise(n + 3) - 0.5) * spread + 300 * sin(w * PI), 0]), q = P.proj(p); if (q) glow(c, q[0], q[1], (9 + 13 * noise(n + 5)) * (0.7 + sin(w * PI)), COL[i], 0.9); } }); spot(c, P, z, 420, COL[i], 0.8 * hold(T, g + 2, g + 2.6, g + 3.4, g + 5)); }
@@ -814,6 +819,7 @@
   // The strips are cut from a copy: a canvas that is drawn into itself makes the browser copy the whole of it again for every strip.
   let glass = null;
   function mirrorLake(c, P, X, Y, T, h, rough = 1, upTo = Infinity) {
+    if (without('water')) return;
     const M = c.getTransform(), W = c.canvas.width, H = c.canvas.height, hp = Math.round(M.d * h + M.f), st = max(2, Math.round(M.d * 5)), end = min(H, Math.round(M.d * upTo + M.f) + st * 2);
     if (hp < H && hp > 4) { const from = max(0, floor(hp - st - (end - hp) * 0.94)), tall = hp - from; glass ||= document.createElement('canvas'); if (glass.width !== W || glass.height !== H) { glass.width = W; glass.height = H; } const g = glass.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(c.canvas, 0, from, W, tall, 0, 0, W, tall); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); for (let y = 0; y < end - hp; y += st) { const src = hp - st - y * 0.94; if (src < 0) break; const k = (1.5 + y * 0.022) * rough, d = (sin(y * 0.055 / M.d - T * 2.2) + sin(y * 0.021 / M.d + T * 1.3)) * k, wide1 = max(6, 2 * k); c.drawImage(glass, 0, src - from, W, st, d - wide1, hp + y, W + 2 * wide1, st + 0.6); } c.restore(); }
     c.fillStyle = fade(c, 0, h, 0, Y * 1.1, '#3f7a8c55', '#0c3a50a8', '#04182ae6'); c.fillRect(-X * 1.2, h, X * 2.4, Y * 1.2 - h);
@@ -919,6 +925,7 @@
   }
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.gingaman = {
+    bench: { moments: [10, 54, 64, 138, 244], layers: { leaves: [10, 54, 64, 138], beasts: [64, 138], water: [138, 244] }, ready: () => { while (done1 < READY.length) prepare(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
