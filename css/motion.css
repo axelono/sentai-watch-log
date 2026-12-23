@@ -17,6 +17,8 @@
   :root[data-motion="paused"] :is(header .lamps i,.rack button[data-status="watching"] .rack-key,#lamp.lit),
   :root[data-motion="paused"] .screen::after { animation:none }
 }
+/* the page behind a key that fills the screen: not painted (canvas.cover in keys/key-turn-kit.js) */
+.key-covers :is(main, body > .floor, .log-dock) { visibility:hidden !important }
 /* Skip (js/skip.js): over every scene's canvas, and the curtain that hides the jump to its end. */
 #skip { position:fixed; z-index:91; right:max(16px,env(safe-area-inset-right)); bottom:calc(18px + env(safe-area-inset-bottom)); animation:skip-in .35s .5s ease-out backwards }
 #skip::after { content:"▶\FE0E▶\FE0E"; font-size:.72em; letter-spacing:-.12em }

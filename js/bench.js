@@ -46,6 +46,8 @@ function finish() {
     const c = small.getContext('2d', { willReadFrequently: true }); own.drawImage.call(c, cv, 0, 0, 1, 1); c.getImageData(0, 0, 1, 1);
   }
 }
+// A key that fills the screen keeps the page behind it from being painted (canvas.cover in the kit); this lets it be painted.
+const covered = on => document.documentElement.classList.toggle('key-covers', on);
 const STATES = [
   ['as it is', () => {}],
   ['softer 1.0', () => resize(1), () => resize()],
@@ -76,7 +78,7 @@ function table(states, columns, title) {
 async function run() {
   let clock; while (!(clock = clocks().pop())) await wait(200);
   const theme = window.SentaiKeyTurn?.themes?.[id], models = theme?.models, info = theme?.bench || {}, moments = asked.length ? asked : info.moments, columns = [];
-  const states = [...STATES, ...Object.keys(info.layers || {}).map(name => ['no ' + name, () => off.add(name), null, asked.length ? null : info.layers[name]]), ['as it is, again', () => {}]];
+  const states = [...STATES, ...Object.keys(info.layers || {}).map(name => ['no ' + name, () => off.add(name), null, asked.length ? null : info.layers[name]]), ...(info.covers ? [['page painted', () => covered(false), () => covered(true)]] : []), ['as it is, again', () => {}]];
   info.ready?.();
   for (let before = 0; clock;) {
     const long = clock.effect.getTiming().duration / 1000, here = (moments ? moments.map(t => t - before) : [0.35, 0.8].map(u => u * long)).filter(t => t >= 0 && t < long - 3);

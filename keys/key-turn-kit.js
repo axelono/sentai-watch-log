@@ -161,6 +161,7 @@
           done = true;
           cancelAnimationFrame(raf);
           clock.cancel();
+          cover(false);
           page.remove();
           release?.();
           if (current === job) current = null;
@@ -207,6 +208,12 @@
       c.drawImage(lamps.get(colour), x-r, y-r, 2*r, 2*r);
       c.globalAlpha = alpha;
     }
+
+    // While a key's picture hides the whole page, the page behind it need not be painted. It costs a phone a great deal: some of
+    // its lamps and signs move, and every frame would paint them, unseen. A film that fills the screen calls cover(true) once
+    // its picture is solid and cover(false) a moment before the page comes back through it. Any stage that ends uncovers it.
+    let covered = false;
+    function cover(on) { if (on !== covered) { covered = on; document.documentElement?.classList?.toggle('key-covers', on); } }
 
     // Whether to use a key's light set of models: far fewer faces, for phones. Every key asks here, so there is one answer.
     // In order: ?models=light or ?models=full in the address, the page's saved phone mode ('sentai-phone-mode': 'on' or
@@ -1079,7 +1086,7 @@
     }
 
     return { caretaker, tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
-      theatre, lightSet, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
+      theatre, lightSet, cover, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
       vortex, tunnel, space, rig, soft };
   })();
 

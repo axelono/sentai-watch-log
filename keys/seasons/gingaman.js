@@ -148,7 +148,11 @@
   function stand(c, P, img, p, w, { foot = true, a = 1, flip = false, lean = 0, tall = 1 } = {}) {
     if (without('leaves')) return;
     const q = P.proj(p); if (!q) return; const k = P.f / q[2], pw = w * k, ph = pw * img.height / img.width * tall; if (pw < 1 || pw > 9000) return; const reach = lean ? hypot(pw, ph) / 2 : pw / 2, top = foot ? ph : lean ? reach : ph / 2, low = foot ? 0 : top; if (q[0] + reach < seen1.x0 || q[0] - reach > seen1.x1 || q[1] + low < seen1.y0 || q[1] - top > seen1.y1) return;
-    c.save(); c.globalAlpha *= a; c.translate(q[0], q[1]); if (lean) c.rotate(lean); if (flip) c.scale(-1, 1); const cut = img.cut; if (cut) c.drawImage(img, cut[0], cut[1], cut[2], cut[3], (cut[0] / img.width - 0.5) * pw, (cut[1] / img.height - (foot ? 1 : 0.5)) * ph, cut[2] / img.width * pw, cut[3] / img.height * ph); else c.drawImage(img, -pw / 2, foot ? -ph : -ph / 2, pw, ph); c.restore();
+    const cut = img.cut || [0, 0, img.width, img.height], sx = pw / img.width, sy = ph / img.height, turned = lean || a !== 1; let ox = q[0], oy = q[1];
+    if (turned) { c.save(); c.globalAlpha *= a; c.translate(ox, oy); if (lean) c.rotate(lean); ox = oy = 0; }
+    if (flip) c.transform(-1, 0, 0, 1, 2 * ox, 0); // a mirror undoes itself, so nothing has to be saved
+    c.drawImage(img, cut[0], cut[1], cut[2], cut[3], ox + cut[0] * sx - pw / 2, oy + cut[1] * sy - (foot ? ph : ph / 2), cut[2] * sx, cut[3] * sy);
+    if (turned) c.restore(); else if (flip) c.transform(-1, 0, 0, 1, 2 * ox, 0);
   }
   const farOf = (d, reach) => min(3, floor(d / reach * 4));
   // The trees: an avenue down to the clearing, and a ring round it. [x, z, girth, height, seed]
@@ -898,10 +902,10 @@
       if (T >= t0 && T < t0 + w && last1.pic && t0 - last1.T < 0.4 && T > last1.T) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - rise(T, t0, t0 + w); c.drawImage(last1.pic, 0, 0); c.restore(); }
     }
   }
-  function frameAt(b, c, T, X, Y, o = {}) { vX = X; vY = Y; seen1 = { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a }; if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y, o); else act3(b, c, T, X, Y); melt(b, c, T); }
+  function frameAt(b, c, T, X, Y, o = {}) { vX = X; vY = Y; seen1 = { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a, grain: LITE ? 2 : 1 }; if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y, o); else act3(b, c, T, X, Y); melt(b, c, T); }
   // A frame that throws is skipped, not the act; the canvases keep their scale.
   function play(sc1, ms, t0, rate, frame, end) {
-    let told = false; return sc1.shoot(ms, (b, c, t) => { b.save(); c.save(); try { frame(b, c, t0 + t * rate); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Gingaman: skipped a frame', e); } return; } b.restore(); c.restore(); }, end);
+    let told = false; return sc1.shoot(ms, (b, c, t) => { b.save(); c.save(); try { frame(b, c, t0 + t * rate); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Gingaman: skipped a frame', e); } return; } b.restore(); c.restore(); const T = t0 + t * rate; root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 1.6); }, end);
   }
   // Keeps an act's last picture on the page until the next act's stage is up.
   let kept = null; const release = () => { kept?.(); kept = null; };
@@ -941,7 +945,7 @@
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.gingaman = {
     models: LITE ? 'light' : 'full', // which set this device got, for the readouts
-    bench: { moments: [10, 54, 64, 138, 244], layers: { leaves: [10, 54, 64, 138], beasts: [64, 138], water: [138, 244] }, ready: () => { while (done1 < READY.length) prepare(); } },
+    bench: { covers: true, moments: [10, 54, 64, 138, 244], layers: { leaves: [10, 54, 64, 138], beasts: [64, 138], water: [138, 244] }, ready: () => { while (done1 < READY.length) prepare(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
