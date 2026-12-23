@@ -1,6 +1,7 @@
 // ?bench: a test that runs itself on a real phone or PC and says what a key's frames cost there. Open any key's preview as
 // ?sample&preview=<season id>&bench and wait for the table; it is made to fit one screenshot. It holds a few moments of the
-// film and plays each the same two seconds again and again, first as it is and then with one thing changed at a time.
+// film and plays each the same two seconds again and again, first as it is and then with one thing changed at a time,
+// and as it is once more at the end: how far those two are apart is how much the other numbers can be trusted.
 // Moments: the key's own (themes[id].bench.moments, seconds of film), or &bench=1:04,2:19, or two in every act.
 // What works for every key: a softer canvas, no light (whatever is added with 'lighter'), no pictures (sprites), no shapes
 // (models and everything else that is filled or stroked). A key can name layers of its own in bench.layers, { name: [the
@@ -47,7 +48,6 @@ function finish() {
 }
 const STATES = [
   ['as it is', () => {}],
-  ['softer 1.2', () => resize(1.2), () => resize()],
   ['softer 1.0', () => resize(1), () => resize()],
   ['no light', () => skip(['fill', 'stroke', 'fillRect', 'drawImage'], c => c.globalCompositeOperation === 'lighter')],
   ['no pictures', () => skip(['drawImage'], (c, [pic]) => (pic.width || 0) < c.canvas.width * 0.35)],
@@ -68,15 +68,15 @@ async function listen(clock, at, apply, undo) {
 const fps = r => (r ? r.fps < 9.95 ? r.fps.toFixed(1) : String(Math.round(r.fps)) : '-').padStart(6);
 function table(states, columns, title) {
   const kept = states.map(([name], i) => [name, i]).filter(([, i]) => columns.some(q => q.got[i]));
-  const rows = kept.map(([name, i]) => name.padEnd(12) + columns.map(q => fps(q.got[i])).join(''));
-  rows.splice(1, 0, 'its code'.padEnd(12) + columns.map(q => (q.got[0] ? Math.min(100, Math.round(q.got[0].code * 100)) + '%' : '-').padStart(6)).join(''));
-  return [title, ''.padEnd(12) + columns.map(q => clockText(q.t).padStart(6)).join(''), ...rows].join('\n');
+  const rows = kept.map(([name, i]) => name.padEnd(16) + columns.map(q => fps(q.got[i])).join(''));
+  rows.splice(1, 0, 'its code'.padEnd(16) + columns.map(q => (q.got[0] ? Math.min(100, Math.round(q.got[0].code * 100)) + '%' : '-').padStart(6)).join(''));
+  return [title, ''.padEnd(16) + columns.map(q => clockText(q.t).padStart(6)).join(''), ...rows].join('\n');
 }
 
 async function run() {
   let clock; while (!(clock = clocks().pop())) await wait(200);
-  const info = window.SentaiKeyTurn?.themes?.[id]?.bench || {}, moments = asked.length ? asked : info.moments, columns = [];
-  const states = [...STATES, ...Object.keys(info.layers || {}).map(name => ['no ' + name, () => off.add(name), null, asked.length ? null : info.layers[name]])];
+  const theme = window.SentaiKeyTurn?.themes?.[id], models = theme?.models, info = theme?.bench || {}, moments = asked.length ? asked : info.moments, columns = [];
+  const states = [...STATES, ...Object.keys(info.layers || {}).map(name => ['no ' + name, () => off.add(name), null, asked.length ? null : info.layers[name]]), ['as it is, again', () => {}]];
   info.ready?.();
   for (let before = 0; clock;) {
     const long = clock.effect.getTiming().duration / 1000, here = (moments ? moments.map(t => t - before) : [0.35, 0.8].map(u => u * long)).filter(t => t >= 0 && t < long - 3);
@@ -95,8 +95,8 @@ async function run() {
     box.textContent = 'Test: on to the next act';
     clock = null; for (let i = 0; i < 40 && !clock; i++) { await wait(250); clock = clocks().filter(a => a !== was).pop(); }
   }
-  box.style.fontSize = Math.min(15, (innerWidth - 40) / (12 + 6 * columns.length) / 0.605) + 'px';
-  box.textContent = table(states, columns, `TEST OVER: ${id}, frames a second`) + `\nscreen ${innerWidth} x ${innerHeight}, x${(devicePixelRatio || 1).toFixed(1)}`;
+  box.style.fontSize = Math.min(15, (innerWidth - 40) / (16 + 6 * columns.length) / 0.605) + 'px';
+  box.textContent = table(states, columns, `TEST OVER: ${id}, frames a second`) + (models ? `\n${models} models` : '') + `\nscreen ${innerWidth} x ${innerHeight}, x${(devicePixelRatio || 1).toFixed(1)}`;
 }
 run().catch(e => { restore(); box.textContent = 'Test stopped: ' + e.message; });
 // A phone left alone would dim its screen before the end.

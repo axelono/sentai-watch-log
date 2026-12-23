@@ -208,6 +208,17 @@
       c.globalAlpha = alpha;
     }
 
+    // Whether to use a key's light set of models: far fewer faces, for phones. Every key asks here, so there is one answer.
+    // In order: ?models=light or ?models=full in the address, the page's saved phone mode ('sentai-phone-mode': 'on' or
+    // 'off', see docs/DESIGN.md), then a small touch screen. On a real phone the faces and the code behind them are the
+    // limit, not light, pictures or canvas size.
+    function lightSet() {
+      const asked = /[?&]models=(light|full)\b/.exec(root.location?.search || '');
+      if (asked) return asked[1] === 'light';
+      try { const saved = root.localStorage?.getItem('sentai-phone-mode'); if (saved === 'on' || saved === 'off') return saved === 'on'; } catch { /* no storage: go by the screen */ }
+      return !!root.matchMedia?.('(pointer: coarse)').matches && Math.min(root.innerWidth, root.innerHeight) < 600;
+    }
+
     // Blocking for the three-act keys (2026-12-18, GoGoFive): the short side of the window is 1000 units and the origin
     // is its centre, so X and Y are the half extents. place() moves an SVG group there; shoot() plays a scene in units.
     function theatre() {
@@ -1068,7 +1079,7 @@
     }
 
     return { caretaker, tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
-      theatre, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
+      theatre, lightSet, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
       vortex, tunnel, space, rig, soft };
   })();
 

@@ -5,6 +5,7 @@
 // "code" is the share of a frame the key's own program takes; the rest is the device painting it (and waiting). Much code
 // means fewer things to work out, little code means fewer or smaller pictures.
 // &res=1.2 plays the key at that many canvas pixels per CSS pixel (normally up to 1.6), to try a softer, lighter picture.
+const models = () => window.SentaiKeyTurn?.themes?.[new URLSearchParams(location.search).get('preview')]?.models;
 const res = +new URLSearchParams(location.search).get('res');
 if (res >= 0.5 && res < 1.6) window.SentaiKeyRes = res;
 
@@ -64,7 +65,7 @@ function show(now) {
     const low = slowest(1)[0];
     box.textContent = [`now     ${String(Math.round(rate)).padStart(3)} fps`, `average ${String(mean(film)).padStart(3)} fps`, `lowest  ${low ? moment(low) : ''}`, `freeze  ${freeze()}`, `film    ${clock ? time(position()) : ''}`].join('\n');
   } else {
-    box.textContent = ['FILM OVER', `average ${mean(film)} fps, code ${share(film.work / film.ms)}`, ...film.acts.map((a, i) => a.ms ? `  act ${i + 1}: ${mean(a)} fps` : ''), 'slowest moments', ...slowest(5).map(s => moment(s) + ', code ' + share(s.code)), `longest freeze ${freeze()}`, `screen ${innerWidth} x ${innerHeight}`, `canvas ${film.canvas}`].filter(Boolean).join('\n');
+    box.textContent = ['FILM OVER' + (models() ? `, ${models()} models` : ''), `average ${mean(film)} fps, code ${share(film.work / film.ms)}`, ...film.acts.map((a, i) => a.ms ? `  act ${i + 1}: ${mean(a)} fps` : ''), 'slowest moments', ...slowest(5).map(s => moment(s) + ', code ' + share(s.code)), `longest freeze ${freeze()}`, `screen ${innerWidth} x ${innerHeight}`, `canvas ${film.canvas}`].filter(Boolean).join('\n');
   }
 }
 
