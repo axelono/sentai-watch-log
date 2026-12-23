@@ -10,6 +10,8 @@
 //   base/          the living base behind the page: its rooms, its crew, the wings and the big moments
 //   hq.js          state, season selection and events
 //   motion.js      the header's Pause motion / Play motion button
+//   fps.js         a frame rate readout for testing, only with ?fps
+//   bench.js       a test that runs itself and says what a key's frames cost, only with ?bench
 import { dataFile, loadWatchLog } from './js/storage.js';
 import { byId } from './js/dom.js';
 import { showHQ } from './js/hq.js';
@@ -22,3 +24,7 @@ if (dataFile === 'data/sample.json') {
 }
 
 loadWatchLog().then(showHQ).catch(() => { byId('loading').textContent = 'Could not load the watch log. Refresh to try again.'; });
+
+const flags = new URLSearchParams(location.search);
+if (flags.has('bench')) import('./js/bench.js');
+else if (flags.has('fps')) import('./js/fps.js');

@@ -26,7 +26,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
 | 18 | Megaranger | ChatGPT | Inside a late-90s home computer, from desktop to motherboard | The game saves to floppy and the camera returns to the bedroom |
-| 19 | Gingaman | ChatGPT | One village above and below the water | The tree grows and a golden leaf lands in five ripples |
+| 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
 | 20 | GoGoFive | Claude | A blueprint map that tilts up into a burning city at night | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
 | 21 | Timeranger | Claude | A giant hourglass with 3000 above and 2000 below | One last grain falls into the key's sixth socket |
 | 22 | Gaoranger | Claude | A sky island hanging over a smog-choked town | A far figure howls and the carved lion's eyes light |
@@ -232,13 +232,14 @@ The shared theatre layers Canvas scenery and the existing fighter sheet around t
 
 ### 19. Gingaman
 
-**Gingaman — The Drowned Forest.** Keep the antler key and part 19, the collar. The same village appears above and below the water.
+**Gingaman — The Forest Remembers (ChatGPT's story, PR 214; rebuilt by Claude on the modelled kit, 2026-12-22, `keys/seasons/gingaman.js`, 4m 12s).** Part 19 is the collar. Axel on the first version: "in concept also done but it will need a big polish". One clock runs through the acts (72 + 86 + 94 s).
 
-- **The five calls (54s)** begins at a moonlit lake. An anchor descends and the water rises over the houses. The key sprouts living branches. Five carved spirit masks answer with fire, wind, water, lightning and blossoms.
-- **The submerged road (56s)** follows the collar as the beasts pass it between them. The camera travels through the flooded village gates and spirals up the chained tree. The five converge on the anchor above the water.
-- **The voice of the forest (59s)** binds the robot with three chains. The collar seats at its neck and five waves of colour snap the chains in turn. The tree grows, the houses rise and one golden leaf touches down in five ripples.
-
-The shared theatre layers Canvas scenery and projected geometry around the SVG key, collar and robot. Reduced motion skips the custom sequence.
+- **The 133rd sword:** a firefly leads down an avenue of 132 swords, the oldest green stone under moss, the last bare steel. The sacred tree's two boughs are the key's antlers. The key goes down into the root's knee through the collar, turns, and the gold runs up into the boughs and down to five blades. Five star beasts stand up behind the trees.
+- **One ship:** the flagship drops its anchor through the forest. Falcon, gorilla, wolf, wildcat and lion each do one thing to it, and the damage stays (torn sails, the chain hauled in, a mast down, vines, fire). A curse falls on the tree. At the waterline, half above and half below, the forest sinks, the beasts let go of their bodies and their light runs into their swords. The boughs snap and catch in the collar.
+- **What is left, worn:** the robot kneels on the lakebed, catches the gold leaf in its palm and takes the collar. The 132 swords climb the antlers as leaves, and the tips break the surface of a moonlit lake first. They pour into its hand as one sword; one cut parts the ship.
+- **Closing shot:** the firefly lands on a small sword in moss, and the camera draws back: the moss is on the robot's shoulder, and the whole robot is under moss, vines and rust. Only the new collar is clean. (Axel, 2026-12-22: "maybe even the whole robot full of moss and decay".) `OVER()` builds that coat once from the robot's own faces, and `overgrown(…, g)` says how far it has come: 0.55 on the lakebed, 1 in the last shot.
+- **How it is drawn:** leaves, bark, ferns and grass are pictures painted once at four distances into the haze (`PAL`, `leafPic`, `barkPic`), hung in the world with `stand()`. The lion, wolf and wildcat (`quadMesh()`) and the gorilla (`apeMesh()`) are built again for every frame: the spine bends, `bones()` works out each leg from where the foot stands, and one skin runs over the joints. Poses are plain numbers (`stand4`, `gallop`, `leapPose`, `apeStand`), so `between()` can blend any two; never switch from one pose to another without it, because that reads as a jerk. The ship's weight is `rock()`: every blow in `flagship()` starts a swing that dies down. `mirrorLake()` turns the picture above the waterline over in strips.
+- **Keep clear of Gaoranger:** no island in the sky, no falling water, and the beasts never combine.
 
 ### 20. GoGoFive
 

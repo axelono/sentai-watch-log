@@ -65,7 +65,7 @@
   const SEASONS = ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman',
     'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman', 'gogofive', 'timeranger', 'gaoranger', 'hurricaneger', 'abaranger', 'dekaranger', 'magiranger', 'boukenger', 'gekiranger', 'go-onger', 'shinkenger', 'goseiger', 'gokaiger', 'go-busters', 'kyoryuger', 'toqger', 'ninninger', 'zyuohger', 'kyuranger', 'lupat', 'ryusoulger', 'kiramager', 'zenkaiger'];
   // Seasons that draw with the modelled objects in keys/key-models.js (canvas.model); load() fetches that file first.
-  const MODELLED = ['liveman', 'denziman', 'dekaranger', 'gogofive', 'goggle-v', 'sunvulcan', 'flashman', 'go-busters', 'changeman', 'jetman', 'turboranger', 'kyuranger', 'zyuranger', 'gekiranger', 'toqger', 'boukenger'];
+  const MODELLED = ['liveman', 'denziman', 'dekaranger', 'gogofive', 'goggle-v', 'sunvulcan', 'flashman', 'go-busters', 'changeman', 'jetman', 'turboranger', 'kyuranger', 'zyuranger', 'gekiranger', 'toqger', 'boukenger', 'gingaman'];
   // keys/seasons/ beside this file, wherever the page that loads it sits.
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const loading = {};
@@ -121,7 +121,7 @@
       function plane() {
         const host = svgEl('foreignObject', { width: w, height: h }, page);
         const canvas = document.createElement('canvas');
-        const dpr = Math.min(root.devicePixelRatio || 1, 1.6, 1850 / Math.max(w, h));
+        const dpr = Math.min(root.devicePixelRatio || 1, root.SentaiKeyRes || 1.6, 1850 / Math.max(w, h)) /* SentaiKeyRes: tests only, js/fps.js */;
         canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
         canvas.style.cssText = 'width:100%;height:100%;display:block';
         host.appendChild(canvas);
@@ -161,6 +161,7 @@
           done = true;
           cancelAnimationFrame(raf);
           clock.cancel();
+          cover(false);
           page.remove();
           release?.();
           if (current === job) current = null;
@@ -206,6 +207,23 @@
       c.globalAlpha *= strength;
       c.drawImage(lamps.get(colour), x-r, y-r, 2*r, 2*r);
       c.globalAlpha = alpha;
+    }
+
+    // While a key's picture hides the whole page, the page behind it need not be painted. It costs a phone a great deal: some of
+    // its lamps and signs move, and every frame would paint them, unseen. A film that fills the screen calls cover(true) once
+    // its picture is solid and cover(false) a moment before the page comes back through it. Any stage that ends uncovers it.
+    let covered = false;
+    function cover(on) { if (on !== covered) { covered = on; document.documentElement?.classList?.toggle('key-covers', on); } }
+
+    // Whether to use a key's light set of models: far fewer faces, for phones. Every key asks here, so there is one answer.
+    // In order: ?models=light or ?models=full in the address, the page's saved phone mode ('sentai-phone-mode': 'on' or
+    // 'off', see docs/DESIGN.md), then a small touch screen. On a real phone the faces and the code behind them are the
+    // limit, not light, pictures or canvas size.
+    function lightSet() {
+      const asked = /[?&]models=(light|full)\b/.exec(root.location?.search || '');
+      if (asked) return asked[1] === 'light';
+      try { const saved = root.localStorage?.getItem('sentai-phone-mode'); if (saved === 'on' || saved === 'off') return saved === 'on'; } catch { /* no storage: go by the screen */ }
+      return !!root.matchMedia?.('(pointer: coarse)').matches && Math.min(root.innerWidth, root.innerHeight) < 600;
     }
 
     // Blocking for the three-act keys (2026-12-18, GoGoFive): the short side of the window is 1000 units and the origin
@@ -1068,7 +1086,7 @@
     }
 
     return { caretaker, tau, phase, ease, rise, gate, noise, mix: mix2, shift, polar, stageLayers, line, poly, disc, fade, glow,
-      theatre, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
+      theatre, lightSet, cover, pose, box, ring, label, path, frac, rgba, light, deep, curve, ramp, cloud, bolt, streaks, puffs, ribbon,
       vortex, tunnel, space, rig, soft };
   })();
 
