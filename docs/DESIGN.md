@@ -44,7 +44,7 @@ The page is the base, cut open. Every part of the log is a floor (`.floor[data-f
 - **Skip** (`js/skip.js`): every long scene (key animation, ride, wing opening) shows a Skip button, bottom right; Escape does the same. One press ends one scene and the next one plays, so a test can jump to its own part. It finishes the scene's Web Animation clocks behind a curtain, so **anything a new scene waits on must be an animation clock, not `setTimeout`**.
 - **Flashes:** none. Light only rises and falls slowly in all of this; keep it that way. **Pause motion** and reduced motion stop every room; reduced motion also skips the send-off and the openings.
 - **Roll-call** (Axel, 2026-12-21): one line of premise per season (`js/premises.js`: the first episode's set-up only, no extra rangers, no twists, not shown in the season details), and the tube takes its colours from the season's key (`tuneScreen` in `js/view.js` keeps them readable whatever the paint is). The **header** counts finished seasons and all episodes watched. On phones the **season details** are a sheet from the bottom.
-- **Testing:** `?sample`, `?preview=<id>` for a whole season's end, `?remodel=<n>`. A software-rendered browser shows these rooms at about a frame a second; judge smoothness on a real device.
+- **Testing:** `?sample`, `?preview=<id>` for a whole season's end, `?remodel=<n>`. Add `&fps` for a small readout: frames a second now, the lowest of the last ten seconds, and the time in the key. A software-rendered browser shows these rooms at about a frame a second; judge smoothness on a real device.
 
 ### The panels
 

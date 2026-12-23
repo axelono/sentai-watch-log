@@ -547,8 +547,9 @@
   const scaleNow = () => min(root.innerWidth || 1000, root.innerHeight || 1000) / 1000;
   // faces(c, P, mesh, place, L, o) -> [{ d, draw }]: the faces of a placed mesh that the camera sees, for paint(). place is
   // { at: [x, y, z], turn: [rx, ry, rz] or R (a matrix), scale }. o: { look (materials by name), alpha, seam, detail
-  // (false skips detail painters), tint }.
+  // (false skips detail painters), tint, lean (see leanFaces: for scenes with thousands of faces) }.
   function faces(c, P, M, place = {}, L, o = {}) {
+    if (o.lean) return leanFaces(c, P, M, place, L, o);
     const at = place.at || [0, 0, 0], R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, out = [], look = o.look || {}, alpha = o.alpha ?? 1;
     if (alpha <= 0) return out;
     const nV = M.V.length, W = new Array(nV), Q = new Array(nV), S = new Array(nV), B = o.beams || beams(L, P.pos), tiny = 2.4 / (scaleNow() * scaleNow() + 0.1);
@@ -590,6 +591,90 @@
           }
         }
       });
+    }
+    return out;
+  }
+  // ---- The lean way to draw a mesh, for scenes with thousands of faces (2026-12-23, first used by Gingaman). A season asks
+  // for it: faces(…, { lean: { x0, y0, x1, y1, px } }). The box is the part of the stage that will be seen, in stage units;
+  // whatever lies wholly outside it is dropped, a whole mesh at a time where it can be. px is canvas pixels per stage unit.
+  // Each face is painted once, grown by half a seam, instead of filled and then outlined, and a face only a few pixels
+  // wide gets one flat colour, not a gradient. The picture stays as it was but for a shade here and there.
+  let room = 0, QX, QY, QZ, KX, KY, KN, KM, KC; const nowN = [0, 0, 0], nowW = [0, 0, 0], ex = [], ey = [], ox = [], oy = [], inkOf = new Map();
+  const ink8 = (r, g, b) => { const k = (r * 255 | 0) << 16 | (g * 255 | 0) << 8 | (b * 255 | 0); let s = inkOf.get(k); if (!s) { if (inkOf.size > 30000) inkOf.clear(); inkOf.set(k, s = 'rgb(' + (k >> 16) + ',' + (k >> 8 & 255) + ',' + (k & 255) + ')'); } return s; };
+  // One face, ready to paint: its corners, and one colour or two with the line they run along.
+  class Chip {
+    constructor(d, c, q, ink, far1, g) { this.d = d; this.c = c; this.q = q; this.ink = ink; this.far = far1; this.g = g; }
+    draw() {
+      const { c, q, g } = this; let s = this.ink;
+      if (g) { s = c.createLinearGradient(g[0], g[1], g[2], g[3]); s.addColorStop(0, this.ink); s.addColorStop(1, this.far); }
+      c.beginPath(); c.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) c.lineTo(q[i], q[i + 1]); c.fillStyle = s; c.fill();
+    }
+  }
+  const ballOf = M => M.ball ||= (() => { let a = [Infinity, Infinity, Infinity], b = [-Infinity, -Infinity, -Infinity], r = 0; for (const v of M.V) for (let i = 0; i < 3; i++) { if (v[i] < a[i]) a[i] = v[i]; if (v[i] > b[i]) b[i] = v[i]; } const m = mid3(a, b, 0.5); for (const v of M.V) r = max(r, (v[0] - m[0]) ** 2 + (v[1] - m[1]) ** 2 + (v[2] - m[2]) ** 2); return [...m, sqrt(r)]; })();
+  function leanFaces(c, P, M, place, L, o) {
+    const at = place.at || [0, 0, 0], R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, out = [], look = o.look || {}, alpha = o.alpha ?? 1, box = o.lean, nV = M.V.length;
+    if (alpha <= 0 || !nV) return out;
+    const { x0, y0, x1, y1, px } = box, f = P.f, near = P.near, e = P.pos, cy = cos(P.yaw), sy = sin(P.yaw), cp = cos(P.pitch), sp = sin(P.pitch), [r0, r1, r2, r3, r4, r5, r6, r7, r8] = R;
+    // Is any of it in the box? Its ball is enough to tell for most of what is out of sight.
+    const b = ballOf(M), rad = b[3] * s * hypot(r0, r3, r6) * 1.001; let inside = false;
+    { const dx = at[0] + (r0 * b[0] + r1 * b[1] + r2 * b[2]) * s - e[0], dy = at[1] + (r3 * b[0] + r4 * b[1] + r5 * b[2]) * s - e[1], dz = at[2] + (r6 * b[0] + r7 * b[1] + r8 * b[2]) * s - e[2], vx = dx * cy - dz * sy, z1 = dx * sy + dz * cy, vy = dy * cp - z1 * sp, vz = dy * sp + z1 * cp;
+      if (vz + rad <= near) return out;
+      if (vz - rad > near) { const n1 = f / (vz - rad), n2 = f / (vz + rad), hi = v => max(v * n1, v * n2), lo = v => min(v * n1, v * n2), l = lo(vx - rad), r = hi(vx + rad), t = -hi(vy + rad), d = -lo(vy - rad); if (l > x1 || r < x0 || t > y1 || d < y0) return out; inside = l > x0 && r < x1 && t > y0 && d < y1; } }
+    if (nV > room) { room = nV * 2; [QX, QY, QZ, KX, KY] = [0, 0, 0, 0, 0].map(() => new Float64Array(room)); KN = new Array(room).fill(null); KM = new Array(room).fill(null); KC = new Array(room).fill(null); }
+    for (let i = 0; i < nV; i++) {
+      const v = M.V[i], x = v[0], y = v[1], z = v[2], dx = at[0] + (r0 * x + r1 * y + r2 * z) * s - e[0], dy = at[1] + (r3 * x + r4 * y + r5 * z) * s - e[1], dz = at[2] + (r6 * x + r7 * y + r8 * z) * s - e[2], z1 = dx * sy + dz * cy, vz = dy * sp + z1 * cp;
+      QX[i] = dx * cy - dz * sy; QY[i] = dy * cp - z1 * sp; QZ[i] = vz; KN[i] = null; if (vz > near) { KX[i] = f * QX[i] / vz; KY[i] = -f * QY[i] / vz; }
+    }
+    const B = o.beams || beams(L, e), scale1 = scaleNow(), tiny = 2.4 / (scale1 * scale1 + 0.1), seam = o.seam ?? 1.1, grow = seam > 0 ? max(seam, 0.85 * seam / scale1) / 2 : 0;
+    const lightAt = (i, n, m) => {
+      if (KN[i] === n && KM[i] === m) return KC[i];
+      const x = n[0], y = n[1], z = n[2], v = M.V[i], a = v[0], b2 = v[1], d = v[2];
+      nowN[0] = r0 * x + r1 * y + r2 * z; nowN[1] = r3 * x + r4 * y + r5 * z; nowN[2] = r6 * x + r7 * y + r8 * z;
+      nowW[0] = at[0] + (r0 * a + r1 * b2 + r2 * d) * s; nowW[1] = at[1] + (r3 * a + r4 * b2 + r5 * d) * s; nowW[2] = at[2] + (r6 * a + r7 * b2 + r8 * d) * s;
+      KN[i] = n; KM[i] = m; return KC[i] = shine(m, nowN, nowW, B);
+    };
+    for (const fc of M.F) {
+      const m = typeof fc.m === 'string' ? look[fc.m] : fc.m; if (!m) continue;
+      const idx = fc.v; let n = idx.length, hit = 0, vx = 0, vy = 0, vz = 0, A = 0;
+      for (let i = 0; i < n; i++) { const j = idx[i]; if (QZ[j] > near) hit++; vx += QX[j]; vy += QY[j]; vz += QZ[j]; }
+      if (!hit) continue;
+      const whole = hit === n, d = hypot(vx, vy, vz) / n - (fc.bias || 0) * s; let ks;
+      if (whole) {
+        for (let i = 0; i < n; i++) { ex[i] = KX[idx[i]]; ey[i] = KY[idx[i]]; }
+        for (let i = 0, j = n - 1; i < n; j = i++) A += ex[j] * ey[i] - ex[i] * ey[j]; A /= 2;
+        if ((A >= 0 && !m.two) || abs(A) < tiny) continue;
+      } else {
+        const [vp, kp] = clipLit(idx.map(i => [QX[i], QY[i], QZ[i]]), idx.map((i, k) => lightAt(i, fc.n || fc.N[k], m)), near); n = vp.length; if (n < 3) continue;
+        for (let i = 0; i < n; i++) { ex[i] = f * vp[i][0] / vp[i][2]; ey[i] = -f * vp[i][1] / vp[i][2]; }
+        for (let i = 0, j = n - 1; i < n; j = i++) A += ex[j] * ey[i] - ex[i] * ey[j]; A /= 2; if (A >= 0 && !m.two) continue; ks = kp;
+      }
+      let l = Infinity, r = -Infinity, t = Infinity, u = -Infinity; for (let i = 0; i < n; i++) { const x = ex[i], y = ey[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > u) u = y; }
+      if (!inside && (l > x1 || r < x0 || t > y1 || u < y0)) continue;
+      const a = m.alpha * alpha, rich = whole && n === 4 && (fc.tex || (fc.d && o.detail !== false));
+      if (rich) { // a face with a picture or fine detail on it is drawn the usual way
+        const one = faces(c, P, { V: idx.map(i => M.V[i]), F: [{ ...fc, v: [0, 1, 2, 3] }] }, place, L, { ...o, beams: B, lean: null }); for (const q of one) out.push(q); continue;
+      }
+      // The light: one colour when the corners agree or the face is only a few pixels wide.
+      let lo = 0, hi = 0, kl = Infinity, kh = -Infinity, cr = 0, cg = 0, cb = 0; const col = ks || (ks = new Array(n)), K = whole;
+      for (let i = 0; i < n; i++) { const k = K ? (col[i] = lightAt(idx[i], fc.n || fc.N[i], m)) : col[i], w = k[0] * 0.3 + k[1] * 0.55 + k[2] * 0.15; if (w < kl) { kl = w; lo = i; } if (w > kh) { kh = w; hi = i; } cr += k[0]; cg += k[1]; cb += k[2]; }
+      let g = null; const size = max(r - l, u - t) * px;
+      if (kh - kl >= 0.014 && size > 9 && (size > 24 || kh - kl > 0.05)) {
+        let mx = 0, my = 0, ml = 0, xx = 0, xy = 0, yy = 0, xl = 0, yl = 0;
+        for (let i = 0; i < n; i++) { const k = col[i]; mx += ex[i] / n; my += ey[i] / n; ml += (k[0] * 0.3 + k[1] * 0.55 + k[2] * 0.15) / n; }
+        for (let i = 0; i < n; i++) { const k = col[i], x = ex[i] - mx, y = ey[i] - my, w = k[0] * 0.3 + k[1] * 0.55 + k[2] * 0.15 - ml; xx += x * x; xy += x * y; yy += y * y; xl += x * w; yl += y * w; }
+        const det = xx * yy - xy * xy; let gx, gy; if (det > 1e-3 * (xx + yy) * (xx + yy)) { gx = (xl * yy - yl * xy) / det; gy = (yl * xx - xl * xy) / det; } else { const w = xx + yy || 1; gx = xl / w; gy = yl / w; }
+        const len = hypot(gx, gy); if (len > 1e-9) { gx /= len; gy /= len; let p0 = Infinity, p1 = -Infinity; for (let i = 0; i < n; i++) { const w = (ex[i] - mx) * gx + (ey[i] - my) * gy; if (w < p0) p0 = w; if (w > p1) p1 = w; } if (p1 - p0 >= 0.3) g = [mx + gx * p0, my + gy * p0, mx + gx * p1, my + gy * p1]; }
+      }
+      // Grown outward by half a seam, which closes the hairline between neighbours in the same stroke.
+      const q = new Array(n * 2);
+      if (a >= 1 && grow > 0) {
+        const k = A > 0 ? 1 : -1; let bx = 0, by = 0;
+        for (let i = 0; i < n; i++) { const j = i + 1 < n ? i + 1 : 0, dx = ex[j] - ex[i], dy = ey[j] - ey[i], w = sqrt(dx * dx + dy * dy); if (w > 1e-6) { bx = dy / w * k; by = -dx / w * k; ox[i] = bx; oy[i] = by; } else { ox[i] = NaN; } }
+        for (let i = 0; i < n; i++) if (ox[i] !== ox[i]) { ox[i] = i ? ox[i - 1] : bx; oy[i] = i ? oy[i - 1] : by; }
+        for (let i = 0, j = n - 1; i < n; j = i++) { const w = grow / max(0.5, 1 + ox[i] * ox[j] + oy[i] * oy[j]); q[i * 2] = ex[i] + (ox[i] + ox[j]) * w; q[i * 2 + 1] = ey[i] + (oy[i] + oy[j]) * w; }
+      } else for (let i = 0; i < n; i++) { q[i * 2] = ex[i]; q[i * 2 + 1] = ey[i]; }
+      const paintOf = k => a >= 1 ? ink8(k[0], k[1], k[2]) : css(k, a);
+      out.push(g ? new Chip(d, c, q, paintOf(col[lo]), paintOf(col[hi]), g) : new Chip(d, c, q, paintOf([cr / n, cg / n, cb / n]), null, null));
     }
     return out;
   }

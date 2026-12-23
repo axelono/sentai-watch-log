@@ -9,10 +9,15 @@
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, rise, noise, line, poly, disc, fade, glow, theatre, frac, rgba, light, deep, space, model, soft, ribbon } = root.SentaiKeyTurnKit.canvas;
   const { aim, depthKey, farPoint } = space;
-  const { mats, lamps, lathe, ball, tube, plate, block, surface, join, move, mirror, over, faces, paint, spill, puff, billow, flames, robotRig, robotLook, robot, turn, beams, vec, texture, drawing, mat, sheet } = model;
+  const { mats, lamps, lathe, ball, tube, plate, block, surface, join, move, mirror, over, faces: facesOf, paint, spill, puff, billow, flames, robotRig, robotLook, robot, turn, beams, vec, texture, drawing, mat, sheet } = model;
   const { sin, cos, PI, min, max, floor, hypot, abs, sqrt, atan2, sign, pow } = Math;
   const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
   const white = '#ffffff', black = '#000000', sides = [-1, 1], five = [0, 1, 2, 3, 4];
+  // The part of the stage that will be seen, in stage units (and canvas pixels per unit). Everything drawn is measured against
+  // it first, so nothing out of sight costs anything; the flood narrows it to each side of the waterline.
+  let seen1 = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
+  const inSight = (f, y0 = -Infinity, y1 = Infinity) => { const old = seen1; seen1 = { ...old, y0: max(old.y0, y0), y1: min(old.y1, y1) }; try { f(); } finally { seen1 = old; } };
+  const faces = (c, P, M, pl, L, o) => facesOf(c, P, M, pl, L, { ...o, lean: seen1 });
   const lazy = f => { let v; return () => v ||= f(); };
   // Lion fire, falcon wind, gorilla water, wolf lightning, wildcat flowers.
   const COL = ['#ff5a2c', '#3fe08a', '#45a8ff', '#ffd84a', '#ff7fc0'];
@@ -22,6 +27,13 @@
   const lay = (c, f, mode = 'lighter') => { c.save(); c.globalCompositeOperation = mode; f(); c.restore(); };
   const veilOf = (c, X, Y, col, a) => { if (a > 0.003) { c.save(); c.globalAlpha *= min(1, a); c.fillStyle = col; c.fillRect(-X * 1.5, -Y * 1.5, X * 3, Y * 3); c.restore(); } };
   const spot = (c, P, p, r, col, a) => { if (a <= 0.004) return; const q = P.proj(p); if (q && q[2] > r * 0.12) glow(c, q[0], q[1], min(2600, r * P.f / q[2]), col, min(1, a)); };
+  // Light shafts are wide and soft, so they are painted small on a plane of their own and laid over the picture in one go.
+  let beam1 = null;
+  function shafts(c, x, y, o) {
+    const cv = c.canvas, M = c.getTransform(), k = 0.4, w = Math.ceil(cv.width * k), h = Math.ceil(cv.height * k); beam1 ||= document.createElement('canvas'); if (beam1.width !== w || beam1.height !== h) { beam1.width = w; beam1.height = h; }
+    const g = beam1.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(M.a * k, M.b * k, M.c * k, M.d * k, M.e * k, M.f * k); soft.shafts(g, x, y, o);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(beam1, 0, 0, w / k, h / k); c.restore();
+  }
   // A path through places: keys [[t, place], ...], smooth all the way (Catmull-Rom), still before the first and after the last.
   function route(keys) {
     return t => {
@@ -119,7 +131,7 @@
   }));
   // A picture standing in the world, its foot (or its middle) at p, w wide.
   function stand(c, P, img, p, w, { foot = true, a = 1, flip = false, lean = 0, tall = 1 } = {}) {
-    const q = P.proj(p); if (!q) return; const k = P.f / q[2], pw = w * k, ph = pw * img.height / img.width * tall; if (pw < 1 || pw > 9000) return;
+    const q = P.proj(p); if (!q) return; const k = P.f / q[2], pw = w * k, ph = pw * img.height / img.width * tall; if (pw < 1 || pw > 9000) return; const reach = lean ? hypot(pw, ph) / 2 : pw / 2, top = foot ? ph : lean ? reach : ph / 2, low = foot ? 0 : top; if (q[0] + reach < seen1.x0 || q[0] - reach > seen1.x1 || q[1] + low < seen1.y0 || q[1] - top > seen1.y1) return;
     c.save(); c.globalAlpha *= a; c.translate(q[0], q[1]); if (lean) c.rotate(lean); if (flip) c.scale(-1, 1); c.drawImage(img, -pw / 2, foot ? -ph : -ph / 2, pw, ph); c.restore();
   }
   const farOf = (d, reach) => min(3, floor(d / reach * 4));
@@ -135,7 +147,7 @@
       const [x, z, r, h0, s] = t, h = h0 * tall; if (only && !only(t)) continue; const v = P.view([x, h * 0.6, z]); if (clearOf && hypot(x - P.pos[0], z - P.pos[2]) < clearOf) continue; if (v[2] < -300 || abs(v[0]) > max(0, v[2]) * wideX + 700) continue;
       const d = hypot(v[0], v[2]), f = farOf(d, reach), y0 = drop ? drop(t) : 0; if (y0 < -h * 1.5) continue;
       items.push({ d: depthKey(P, [x, 0, z]), draw: () => {
-        const b = P.proj([x, y0, z]), e = P.proj([x, y0 + h * 0.9, z]); if (b && e) { const w = r * 3.4 * P.f / b[2], im = barkPic(pal, f, s % 3); c.save(); c.globalAlpha *= a; c.translate(b[0], b[1]); c.rotate(atan2(e[0] - b[0], b[1] - e[1])); const l = hypot(e[0] - b[0], e[1] - b[1]); if (l < 9000) c.drawImage(im, -w / 2, -l, w, l * 1.02); c.restore(); }
+        const b = P.proj([x, y0, z]), e = P.proj([x, y0 + h * 0.9, z]); if (b && e) { const w = r * 3.4 * P.f / b[2]; if (max(b[0], e[0]) + w < seen1.x0 || min(b[0], e[0]) - w > seen1.x1 || max(b[1], e[1]) + w < seen1.y0 || min(b[1], e[1]) - w > seen1.y1) return; const im = barkPic(pal, f, s % 3); c.save(); c.globalAlpha *= a; c.translate(b[0], b[1]); c.rotate(atan2(e[0] - b[0], b[1] - e[1])); const l = hypot(e[0] - b[0], e[1] - b[1]); if (l < 9000) c.drawImage(im, -w / 2, -l, w, l * 1.02); c.restore(); }
       } });
       const n = f > 2 ? 3 : 6; for (let i = 0; i < n; i++) { const an = i * 2.4 + s, rr = (i ? 150 + 130 * noise(i + s) : 0) * (0.4 + 0.6 * tall), p = [x + cos(an) * rr + sway * sin(s + i), y0 + h * (0.78 + 0.3 * noise(i + s + 4)) + (i ? 0 : h * 0.2), z + sin(an) * rr]; items.push({ d: depthKey(P, p) - 40, draw: () => stand(c, P, leafPic(pal, f, (i + s) % 3), p, (620 + 260 * noise(i + s + 6)) * (0.35 + 0.65 * tall), { foot: false, flip: (i + s) % 2 > 0, a }) }); }
     }
@@ -156,10 +168,15 @@
     return join(bladeBody([[-34, 0.6, 0.4], [-14, 8, 2.6], [40, 11, 3.4], [118, 13, 4]], st, shade1), move(block(25, 12, 13, br, { bevel: age ? 1 : 2.4 }), { at: [0, 115, 0] }), horn(-1), horn(1), over(move(ball(6.5, gem, N, age ? 3 : 5), { at: [0, 121, -6] }), 4),
       lathe(age ? [[5, 126], [5.4, 166]] : [[4.6, 126], [5.8, 132], [4.8, 138], [5.8, 144], [4.8, 150], [5.8, 156], [4.8, 162], [5.4, 166]], N, WRAP[age]), move(ball(8, br, N, age ? 4 : 6), { at: [0, 172, 0] }));
   });
+  // The same sword for when it is small: every part in place, each with as few faces as it can have.
+  const swordFar = age => pic('sf' + age, () => {
+    const st = STEEL[age], br = BRASS[age], shade1 = { ...st, c: st.c.map(v => v * 0.62) }, horn = s => tube([[s * 6, 121, 0], [s * 25, 121, 0], [s * 39, 133, -1], [s * 44, 147, -2]], u => 5.4 - 3.6 * u, 3, br);
+    return join(bladeBody([[-34, 0.6, 0.4], [-14, 8, 2.6], [118, 13, 4]], st, shade1), move(block(25, 12, 13, br, { bevel: 0 }), { at: [0, 115, 0] }), horn(-1), horn(1), lathe([[5, 126], [5.4, 166]], 4, WRAP[age]), move(ball(8, br, 5, 3), { at: [0, 172, 0] }));
+  });
   function swordItem(items, c, P, p, R, s, age, B, { lit = -1, bias = 0, a = 1, flat = '#c8d4dc' } = {}) {
     const v = P.view(p); if (v[2] < -150 * s) return; const px = 200 * s * P.f / max(1, v[2]); if (px < 3 || (v[2] > 60 && abs(v[0]) > v[2] * 1.9 + 200)) return;
     items.push({ d: depthKey(P, p) - bias, draw: () => {
-      if (px > 34) return paint(faces(c, P, swordMesh(age, lit), { at: p, R, scale: s }, null, { beams: B, alpha: a }));
+      if (px > 34) return paint(faces(c, P, lit < 0 && px * seen1.px < 80 ? swordFar(age) : swordMesh(age, lit), { at: p, R, scale: s }, null, { beams: B, alpha: a }));
       const at = q => P.proj(add(p, app(R, q), s)), A = at([0, -34, 0]), H = at([0, 118, 0]), T = at([0, 172, 0]), L = at([-42, 146, 0]), Q = at([42, 146, 0]); if (!A || !H || !T || !L || !Q) return; const w = max(1, px * 0.1), g = lit >= 0 ? COL[lit] : ['#f0b64a', '#8a6238', '#567046', '#ffc65a'][age];
       c.save(); c.globalAlpha *= a; line(c, [A, H], age ? ['', '#a88a62', '#6b8a5c', '#fff0cc'][age] : flat, w); line(c, [L, H, Q], g, w * 0.55); line(c, [H, T], g, w * 0.6); c.restore();
     } });
@@ -240,8 +257,8 @@
   const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i * tau / n, i));
   const eyes = (i, x, y, z, r, tilt = 0.35, side = 0.5) => sides.flatMap(s => [over(move(ball(r, EYE[i], 9, 6), { at: [s * x, y, z], turn: [0, s * side, s * tilt], scale: [1.35, 0.78, 0.6] }), 3), over(move(ball(r * 0.44, night, 7, 5), { at: [s * (x + r * 0.1), y - r * 0.04, z - r * 0.52], scale: [0.8, 1.4, 0.6] }), 5)]);
   // ---- One skin over a moving skeleton. A body is built again for every frame: its spine bends, its legs are solved from where
-  // the feet stand, and one surface runs over the joints. mk() collects the pieces into a single mesh. ----
-  const mk = () => { const V = [], F = []; return { V, F, put(M, at, R, s = 1) { const k = V.length; for (const v of M.V) V.push(R ? add(at, app(R, v), s) : at ? add(at, v, s) : v); const nn = new Map(), rot = n => { if (!R) return n; let q = nn.get(n); if (!q) nn.set(n, q = app(R, n)); return q; }; for (const f of M.F) F.push({ v: f.v.map(i => i + k), n: f.n && rot(f.n), N: f.N && f.N.map(rot), m: f.m, bias: f.bias }); } }; };
+  // the feet stand, and one surface runs over the joints. put() hangs a piece that never changes shape (a head, a paw) on it. ----
+  const mk = () => { const parts = []; return { V: [], F: [], parts, put(M, at, R) { parts.push([M, at, R]); } }; };
   // secs: [x, y, z, half width, half height]; returns its frames too, to grow fur from.
   function skin(o, secs, n, rows, m, { up = [0, 1, 0], side } = {}) { // side: what stays across the limb, so a bend can never twist it
     const N = secs.length - 1, k0 = o.V.length, fr = [], W = n + 1, V = o.V, cs = pic('circ' + n, () => Array.from({ length: n + 1 }, (_, i) => [cos(-i / n * tau), sin(-i / n * tau)]));
@@ -339,9 +356,11 @@
   // place: { at, yaw, pitch, roll, s }. q is a pose of its own kind (see above); the bird's is { flap, curl, sweep, fan, head }.
   const rootOf = place => ({ at: place.at, R: turn(place.pitch || 0, place.yaw || 0, place.roll || 0), scale: place.s });
   const toLocal = (place, p) => { const r = rootOf(place), v = sub(p, r.at), m = r.R, k = 1 / place.s; return [(m[0] * v[0] + m[3] * v[1] + m[6] * v[2]) * k, (m[1] * v[0] + m[4] * v[1] + m[7] * v[2]) * k, (m[2] * v[0] + m[5] * v[1] + m[8] * v[2]) * k]; };
+  const ONE1 = turn(), bodies = new WeakMap(), bodyOf = (i, q) => { let M = bodies.get(q); if (!M) bodies.set(q, M = i === 2 ? apeMesh(q) : quadMesh(QUADS[i](), q)); return M; };
   function beastFaces(c, P, i, place, q, B, o = {}) {
-    const root1 = rootOf(place); if (i !== 1) return faces(c, P, i === 2 ? apeMesh(q) : quadMesh(QUADS[i](), q), root1, null, { beams: B, ...o });
-    const A = BEASTS[1](), out = [], add1 = (M, pl) => { for (const f of faces(c, P, M, pl, null, { beams: B, ...o })) out.push(f); }; add1(A.torso, root1); add1(A.foot, q.tuck ? within(root1, [0, q.tuck * 8, q.tuck * 16], [q.tuck * 0.9, 0, 0]) : root1); add1(A.tail, within(root1, [0, 1, 46], [q.fan || 0.06, 0, 0]));
+    const root1 = rootOf(place), out = [];
+    if (i !== 1) { const M = bodyOf(i, q), all = { beams: B, ...o }; for (const f of faces(c, P, M, root1, null, all)) out.push(f); for (const [Q, at, R] of M.parts) for (const f of faces(c, P, Q, within(root1, at, R || ONE1), null, all)) out.push(f); return out; }
+    const A = BEASTS[1](), add1 = (M, pl) => { for (const f of faces(c, P, M, pl, null, { beams: B, ...o })) out.push(f); }; add1(A.torso, root1); add1(A.foot, q.tuck ? within(root1, [0, q.tuck * 8, q.tuck * 16], [q.tuck * 0.9, 0, 0]) : root1); add1(A.tail, within(root1, [0, 1, 46], [q.fan || 0.06, 0, 0]));
     const f = q.flap || 0; for (const s of sides) { let w = within(root1, [s * 13, 7, -18], [0, s * (q.sweep || 0), s * f]); (s > 0 ? A.wing : A.wingL).forEach((b, j) => { if (j) w = within(w, [s * [46, 52][j - 1], 0, 0], [0, -s * (q.sweep || 0) * [0, 1.1, 0.9][j], s * (q.curl || 0) * [0, 1, 1.3][j]]); add1(b.M, w); }); }
     return out;
   }
@@ -481,7 +500,7 @@
     paint(items);
     if (cut < 2 && T > C1.up) veinPaths().forEach((L, i) => vein(b, P, L, cut ? rise(five1(i), -1.1, 0.1) : 0, cut ? COL[i] : gold, 7, cut ? 1 - 0.7 * rise(five1(i), 0.4, 2) : 1));
     if (cut === 0 && T > C1.turn + 1) vein(b, P, TRUNK(), rise(T, C1.turn + 1, C1.up + 0.6), gold, 12, 1 - rise(T, 46, 49));
-    const sx = X * 0.42 - P.yaw * 500, sy = -Y - 120; soft.shafts(c, sx, sy, { angle: PI * 0.58, spread: 1.1, length: 2300, n: 9, width: 240, col: '#fff3b6', a: 0.34 * (1 - dark), t: T, seed: 4, motes: 0 });
+    const sx = X * 0.42 - P.yaw * 500, sy = -Y - 120; shafts(c, sx, sy, { angle: PI * 0.58, spread: 1.1, length: 2300, n: 9, width: 240, col: '#fff3b6', a: 0.34 * (1 - dark), t: T, seed: 4, motes: 0 });
     motes(c, P, T, 60, '#ffeaa0', { size: 2.2, a: 0.7 }); drift(b, P, T, 60, { size: 12, a: 0.95 }); veilOf(b, X, Y, '#1a1024', 0.6 * dark);
     if (T < 8) offPage(b, c, P, T, B, o);
   }
@@ -650,19 +669,27 @@
   // ---- The water. The surface stays where it is and the forest goes down past it: one camera, half above and half below. ----
   const sinkAt = T => 2300 * pow(clamp((T - 136.8) / 15.2, 0, 1), 1.35), GOES = [143.4, 138.6, 141, 139.8, 142.2];
   const seaLight = (P, near1 = 300, far1 = 5200, extra = [], most = 0.9) => beams(lamps({ sun: { dir: [-0.15, 1, -0.3], col: '#9fe6e0', power: 0.8 }, amb: 0.5, sky: '#4fb0b8', ground: '#0a2a3a', rim: '#aef0ea', haze: ['#0b4a60', near1, far1, most], points: extra }), P.pos);
-  function deepSea(c, X, Y, top, t, dark = 0) { c.fillStyle = fade(c, 0, top, 0, max(top + 200, Y), tint('#3fa7ac', '#0d3a50', dark), tint('#12586e', '#062235', dark), tint('#052a3e', '#020f1c', dark)); c.fillRect(-X * 1.3, top - 40, X * 2.6, Y * 1.4 - top); soft.shafts(c, X * 0.2, top - 160, { angle: PI * 0.54, spread: 1.2, length: Y * 2.4, n: 11, width: 210, col: '#a8f4ea', a: 0.3 * (1 - dark * 0.7), t, seed: 9, motes: 0 }); }
+  function deepSea(c, X, Y, top, t, dark = 0) { c.fillStyle = fade(c, 0, top, 0, max(top + 200, Y), tint('#3fa7ac', '#0d3a50', dark), tint('#12586e', '#062235', dark), tint('#052a3e', '#020f1c', dark)); c.fillRect(-X * 1.3, top - 40, X * 2.6, Y * 1.4 - top); shafts(c, X * 0.2, top - 160, { angle: PI * 0.54, spread: 1.2, length: Y * 2.4, n: 11, width: 210, col: '#a8f4ea', a: 0.3 * (1 - dark * 0.7), t, seed: 9, motes: 0 }); }
   function bubbles(c, P, t, n, o = {}) { motes(c, P, t, n, '#c8fff6', { size: 2.4, a: 0.65, rise: 60, ...o }); }
+  let tank1 = null;
+  function tank(b) { // an empty plane the size of the stage, in the stage's own units
+    tank1 ||= document.createElement('canvas'); const cv = b.canvas; if (tank1.width !== cv.width || tank1.height !== cv.height) { tank1.width = cv.width; tank1.height = cv.height; }
+    const g = tank1.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(b.getTransform()); g.lineCap = g.lineJoin = 'round'; return g;
+  }
   function drown(b, c, T, X, Y) {
     if (T > C2.sink) return falling(b, c, T, X, Y);
     const u = rise(T, 136.4, 150.2), y0 = -sinkAt(T), P = aim(mid([-260, 26, -3900], [-120, 20, -3000], u), mid([0, 640, 0], [0, 120, 0], u), 0, { f: wide() ? 640 : 460, near: 6 }), h = P.horizon, wave = x => h + 9 * sin(x * 0.011 + T * 1.7) + 6 * sin(x * 0.027 - T * 2.3), edge = Array.from({ length: 41 }, (_, i) => { const x = lerp(-X * 1.2, X * 1.2, i / 40); return [x, wave(x)]; });
-    const S = flagship(134), world = (cx, pal, B, under) => { const items = [];
+    const S = flagship(134), poses = five.map(i => rest(i, T, { nod: -0.45 * rise(T, GOES[i] - 2.2, GOES[i] - 0.4), low: 0.5 * rise(T, GOES[i] - 1.8, GOES[i] + 0.6) })), world = (cx, pal, B, under) => { const items = [];
       treeItems(items, cx, P, pal, X, { reach: 8000, tall: 0.62, clearOf: 1500, only: ([x, z]) => z > -500 || abs(x) > 1900 - z * 0.2, drop: () => y0, sway: 6 * sin(T) }); sacred(items, cx, P, B, T, { y: y0, pal, gild: 0, knee: under, bare: 0, leafA: 1, antlers: T < C2.crack ? 1 : 0 });
-      for (const i of five) { const [at, yaw, s] = POSTS[i], a = 1 - rise(T, GOES[i], GOES[i] + 1.7); if (a > 0.01) { const ps = rest(i, T, { nod: -0.45 * rise(T, GOES[i] - 2.2, GOES[i] - 0.4), low: 0.5 * rise(T, GOES[i] - 1.8, GOES[i] + 0.6) }); beastItem(items, cx, P, i, { at: add([at[0] * 1.2, 0, at[2] + 500], [0, i === 1 ? 2300 + 80 * sin(T) : y0 * 0.5, 0]), yaw, s: s * 1.15 }, ps, B, { alpha: a }); } }
+      for (const i of five) { const [at, yaw, s] = POSTS[i], a = 1 - rise(T, GOES[i], GOES[i] + 1.7); if (a > 0.01) beastItem(items, cx, P, i, { at: add([at[0] * 1.2, 0, at[2] + 500], [0, i === 1 ? 2300 + 80 * sin(T) : y0 * 0.5, 0]), yaw, s: s * 1.15 }, poses[i], B, { alpha: a }); }
       if (under) FIVE().forEach((w, i) => swordItem(items, cx, P, add(w.at, [0, y0, 0]), w.R, w.s, 0, B, { lit: T > GOES[i] + 2 ? i : -1 }));
       if (T >= C2.crack) for (const j of [0, 1]) { const s = j ? 1 : -1, v = T - C2.crack, at = [s * (26 + 120 * v), 860 - sinkAt(C2.crack) + 60 * v - 190 * v * v, -30 - 60 * v]; put(items, cx, P, deadHalf()[j], { at, turn: [0.1 * v, 0, -s * 0.34 * v], scale: 8.8 }, B); }
       if (!under) ship(items, cx, P, { at: add(S.at, [0, 450, 3000]), turn: S.turn, scale: 5 }, S.st, B); paint(items); };
-    duskSky(b, P, X, Y, T); world(b, 'dusk', duskLight(P), false);
-    b.save(); b.beginPath(); b.moveTo(-X * 1.3, Y * 1.4); for (const q of edge) b.lineTo(...q); b.lineTo(X * 1.3, Y * 1.4); b.closePath(); b.clip(); deepSea(b, X, Y, h, T); world(b, 'under', seaLight(P, 700, 6200), true); for (let i = 0; i < 9; i++) line(b, edge.map(([x, y]) => [x, y + 8 + i * i * 2.2 + 3 * sin(x * 0.02 + i + T)]), rgba('#c8fff4', 0.2 - i * 0.02), 2); bubbles(b, P, T, 70, { box: [1800, 900, 1800] }); b.restore();
+    // Above the waterline and below it are two worlds, and each is drawn only on its own side. What is under is painted on a
+    // plane of its own and laid in through the wave in one go: a wavy edge to cut against makes every single face dearer.
+    duskSky(b, P, X, Y, T); inSight(() => world(b, 'dusk', duskLight(P), false), -Infinity, h + 16);
+    const w = tank(b); deepSea(w, X, Y, h, T); inSight(() => world(w, 'under', seaLight(P, 700, 6200), true), h - 16); for (let i = 0; i < 9; i++) line(w, edge.map(([x, y]) => [x, y + 8 + i * i * 2.2 + 3 * sin(x * 0.02 + i + T)]), rgba('#c8fff4', 0.2 - i * 0.02), 2); bubbles(w, P, T, 70, { box: [1800, 900, 1800] });
+    b.save(); b.beginPath(); b.moveTo(-X * 1.3, Y * 1.4); for (const q of edge) b.lineTo(...q); b.lineTo(X * 1.3, Y * 1.4); b.closePath(); b.clip(); b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(w.canvas, 0, 0); b.restore();
     line(b, edge.map(([x, y]) => [x, y + 5]), rgba('#0a4a58', 0.7), 12); line(b, edge, '#dffcf4', 4.5); lay(b, () => line(b, edge.map(([x, y]) => [x, y - 5]), rgba('#ffb878', 0.35), 7));
     // Each beast lets go of its body and its light runs down into its sword.
     for (const i of five) { const g = GOES[i], v = (T - g) / 2.6; if (v <= 0 || v >= 1.15) continue; const at = POSTS[i][0], a0 = [at[0] * 1.2, i === 1 ? 2300 : 1700 + y0 * 0.5, at[2] + 500], z = add(FIVE()[i].at, [0, y0 + 140, 0]); lay(c, () => { for (let n = 0; n < 70; n++) { const w = clamp(v * 1.7 - noise(n + i * 9) * 0.7, 0, 1); if (w <= 0 || w >= 1) continue; const e = w * w * (3 - 2 * w), spread = (1 - e) * 900, p = add(mid(a0, z, e), [(noise(n) - 0.5) * spread, (noise(n + 3) - 0.5) * spread + 300 * sin(w * PI), 0]), q = P.proj(p); if (q) glow(c, q[0], q[1], (9 + 13 * noise(n + 5)) * (0.7 + sin(w * PI)), COL[i], 0.9); } }); spot(c, P, z, 420, COL[i], 0.8 * hold(T, g + 2, g + 2.6, g + 3.4, g + 5)); }
@@ -692,7 +719,8 @@
   // p, its turn to grow; so g is how far it has come. The collar that is set in is new, and stays clean. ----
   const inside = (q, L) => { let k = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) if ((L[i][1] > q[1]) !== (L[j][1] > q[1]) && q[0] < (L[j][0] - L[i][0]) * (q[1] - L[i][1]) / (L[j][1] - L[i][1]) + L[i][0]) k = !k; return k; };
   const wild = (p, s) => 0.5 + 0.2 * sin(p[0] * 0.071 + s) + 0.2 * sin(p[1] * 0.053 + p[0] * 0.03 + s * 2) + 0.16 * sin(p[2] * 0.09 - p[1] * 0.04 + s * 3) + 0.14 * sin((p[0] + p[1] - p[2]) * 0.16 + s);
-  const OVER = lazy(() => {
+  // It is grown one bone at a time while the first act plays (overStep), so no frame has to wait for all of it.
+  function* overgrow() {
     const G = ['#35591f', '#53822d', '#74a638', '#9bc948', '#c6e66c'].map(h => mats.matte(h, { spec: 0, wrap: 0.35 })), RUST = ['#8d4a22', '#6b2f17', '#a9683a'].map(h => mats.matte(h, { spec: 0.05 })), vineM = mats.matte('#4a3a22'), leafM = ['#5f9438', '#86b548', '#3f7030'].map(h => mats.matte(h, { two: true })), petal = mats.matte('#f4f0dc', { two: true }), eye = mats.matte('#f0c040'), out = {}; let seed = 1;
     for (const b in bot().bones) {
       const M = bot().bones[b], o = mk(), ids = new Map(), k = seed++ * 1.7, spots = [], id = (p, n, lift) => { const h = p.map(v => Math.round(v * 2)).join() + ':' + n.map(v => Math.round(v * 3)).join(); let i = ids.get(h); if (i === undefined) { ids.set(h, i = o.V.length); o.V.push(add(p, n, lift(p))); } return i; };
@@ -714,14 +742,15 @@
       if (limbish || b === 'chest') for (let j = 0; j < (limbish ? 2 : 1); j++) { const turns = limbish ? 1.7 : 1.2, N = 26, L = Array.from({ length: N }, (_, i) => { const u = i / (N - 1), a = u * turns * tau + j * 2.6 + k, ca = cos(a), sa = sin(a), y = lerp(y0 + 6, y1 - (limbish ? 6 : 46), u); let rx = 4, rz = 4; for (const v of M.V) if (abs(v[1] - y) < 14) { const dx = v[0] - (x0 + x1) / 2, dz = v[2] - (z0 + z1) / 2; rx = max(rx, abs(dx)); rz = max(rz, abs(dz)); } const s = 1 / pow(pow(abs(ca), 4) + pow(abs(sa), 4), 0.25); return [(x0 + x1) / 2 + ca * s * (rx + 2.4), y, (z0 + z1) / 2 + sa * s * (rz + 2.4)]; }), t = tube(L, u => 2.6 - 1.4 * u, 5, vineM), base = o.V.length; for (const v of t.V) o.V.push(v); t.F.forEach((f, i) => o.F.push({ ...f, v: f.v.map(q => q + base), p: 0.75 - 0.2 * i / t.F.length, bias: 1 }));
         L.forEach((p, i) => { if (i % 2) return; const n = norm([p[0] - (x0 + x1) / 2, 0.3, p[2] - (z0 + z1) / 2]); for (const s of sides) leaf1(p, norm(add(add(n, [0, 1, 0], 0.5), cross(n, [0, 1, 0]), s * 0.9)), n, 11 + 5 * noise(i + j), leafM[(i + j) % 3], 0.72 - 0.2 * i / 26); if (i % 8 === 4) { for (let h = 0; h < 5; h++) leaf1(add(p, n, 4), norm(add(cross(n, [0, 1, 0]).map(v => v * cos(h * tau / 5)), [0, 1, 0], sin(h * tau / 5))), n, 6.4, petal, 0.55); o.F.at(-1) && leaf1(add(add(p, n, 5.4), [0, -1.4, 0]), [0, 1, 0], n, 3.2, eye, 0.55); } }); }
       for (const f of o.F) if (f.n) { const [p, q, t] = f.v.map(i => o.V[i]); if (dot(cross(sub(q, p), sub(t, p)), f.n) > 0) f.v = [...f.v].reverse(); }
-      out[b] = o;
+      out[b] = o; yield;
     }
     return out;
-  });
+  }
+  let grower = null, grown = null; const overStep = () => { if (grown) return; const q = (grower ||= overgrow()).next(); if (q.done) grown = q.value; }, OVER = () => { while (!grown) overStep(); return grown; };
   // g: 0.6 is a robot that has lain in a lake, 1 one that has stood in the woods.
   function overgrown(c, P, J, B, g) {
     const need = lerp(0.86, 0.34, g), out = []; for (const b in OVER()) {
-      const M = OVER()[b], pl = { at: J[b].at, R: J[b].R, scale: J[b].scale, s: J[b].scale }, L = pic('ov' + b + g, () => ({ V: M.V, F: M.F.filter(q => q.p > need).map(q => ({ ...q })) })), r = pl.R, v = sub(P.pos, pl.at), k = 1 / pl.s, e = [(r[0] * v[0] + r[3] * v[1] + r[6] * v[2]) * k, (r[1] * v[0] + r[4] * v[1] + r[7] * v[2]) * k, (r[2] * v[0] + r[5] * v[1] + r[8] * v[2]) * k];
+      const M = OVER()[b], pl = { at: J[b].at, R: J[b].R, scale: J[b].scale, s: J[b].scale }, L = pic('ov' + b + g, () => { const V = [], at1 = new Map(), F = M.F.filter(q => q.p > need).map(q => ({ ...q, v: q.v.map(i => { let j = at1.get(i); if (j === undefined) { at1.set(i, j = V.length); V.push(M.V[i]); } return j; }) })); return { V, F }; }), r = pl.R, v = sub(P.pos, pl.at), k = 1 / pl.s, e = [(r[0] * v[0] + r[3] * v[1] + r[6] * v[2]) * k, (r[1] * v[0] + r[4] * v[1] + r[7] * v[2]) * k, (r[2] * v[0] + r[5] * v[1] + r[8] * v[2]) * k];
       // What grows on a plate is painted just after that plate, however wide the plate is.
       for (const f of L.F) f.bias = f.pc ? 1.2 + (f.more || 0) + max(0, hypot(f.cc[0] - e[0], f.cc[1] - e[1], f.cc[2] - e[2]) - hypot(f.pc[0] - e[0], f.pc[1] - e[1], f.pc[2] - e[2])) : 9;
       for (const f of faces(c, P, L, pl, null, { beams: B })) out.push(f);
@@ -739,7 +768,7 @@
   const antlerRoot = (N, j, size) => within({ at: N.at, R: N.R, scale: COLS }, [(j ? 1 : -1) * 24, 20, 0], [0, 0, -(j ? 1 : -1) * 0.1], size);
   // The twigs that hold the blades, gold like the boughs.
   function twigs(c, P, N, size, on) { c.beginPath(); let w = 1; for (let i = 0; i < 132; i++) { if (!on(i)) continue; const q = SLOTS()[i], r = antlerRoot(N, q.j, size), a = P.proj(placeP(r, q.twig)), b = P.proj(placeP(r, q.at)); if (a && b) { c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); w = 15 * P.f / a[2]; } } c.strokeStyle = '#d99a3c'; c.lineWidth = w; c.stroke(); }
-  function robotItems(items, c, P, B, place, J, g = 0.55) { items.push({ d: depthKey(P, J.chest.at), draw: () => paint([...bot().faces(c, P, place, null, null, { beams: B, look: botLook(), J }), ...overgrown(c, P, J, B, g)]) }); }
+  function robotItems(items, c, P, B, place, J, g = 0.55) { items.push({ d: depthKey(P, J.chest.at), draw: () => paint([...bot().faces(c, P, place, null, null, { beams: B, look: botLook(), J, lean: seen1 }), ...overgrown(c, P, J, B, g)]) }); }
   function act3(b, c, T, X, Y) { if (T < C3.top) return bed(b, c, T, X, Y); if (T < C3.last) return lake(b, c, T, X, Y); return last(b, c, T, X, Y); }
   const camBed = shots([[158, [-900, 420, -1900], [0, 560, 0], 640], [161.5, [-520, 520, -1500], [-60, 520, -100], 660], [164.6, [-250, 760, -900], [-190, 500, -260], 700], [167.4, [-200, 740, -860], [-170, 540, -230], 700], [170.6, [140, 760, -1250], [0, 830, 0], 660], [174, [60, 700, -1330], [0, 960, 0], 660], [181, [-560, 360, -1900], [0, 1180, 0], 600], [186, [-300, 220, -2250], [0, 1450, 0], 580], [190.4, [-160, 260, -2400], [0, 1900, 0], 580]]);
   // One of the 132 at T: on the bed, in the air, or on its twig (N is the neck).
@@ -781,13 +810,16 @@
     for (let i = 0; i < 60; i++) { const a = (i / 60 - 0.5) * 3.2 + 0.03 * noise(i), r = 11000 + 1500 * noise(i + 3); stand(c, P, leafPic('night', 2 + (i % 2), i % 3), [P.pos[0] + sin(a) * r, 130, P.pos[2] + cos(a) * r], 1500 + 700 * noise(i), { foot: false, tall: 0.55 }); }
   }
   // Still water: the picture above the waterline, turned over and pulled about in strips, then tinted, with the moon's road on it.
-  function mirrorLake(c, P, X, Y, T, h, rough = 1) {
-    const M = c.getTransform(), W = c.canvas.width, H = c.canvas.height, hp = Math.round(M.d * h + M.f), st = max(2, Math.round(M.d * 5)); if (hp < H && hp > 4) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); for (let y = 0; y < H - hp; y += st) { const src = hp - st - y * 0.94; if (src < 0) break; const d = (sin(y * 0.055 / M.d - T * 2.2) + sin(y * 0.021 / M.d + T * 1.3)) * (1.5 + y * 0.022) * rough; c.drawImage(c.canvas, 0, src, W, st, d - 6, hp + y, W + 12, st + 0.6); } c.restore(); }
+  // The strips are cut from a copy: a canvas that is drawn into itself makes the browser copy the whole of it again for every strip.
+  let glass = null;
+  function mirrorLake(c, P, X, Y, T, h, rough = 1, upTo = Infinity) {
+    const M = c.getTransform(), W = c.canvas.width, H = c.canvas.height, hp = Math.round(M.d * h + M.f), st = max(2, Math.round(M.d * 5)), end = min(H, Math.round(M.d * upTo + M.f) + st * 2);
+    if (hp < H && hp > 4) { const from = max(0, floor(hp - st - (end - hp) * 0.94)), tall = hp - from; glass ||= document.createElement('canvas'); if (glass.width !== W || glass.height !== H) { glass.width = W; glass.height = H; } const g = glass.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(c.canvas, 0, from, W, tall, 0, 0, W, tall); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); for (let y = 0; y < end - hp; y += st) { const src = hp - st - y * 0.94; if (src < 0) break; const k = (1.5 + y * 0.022) * rough, d = (sin(y * 0.055 / M.d - T * 2.2) + sin(y * 0.021 / M.d + T * 1.3)) * k, wide1 = max(6, 2 * k); c.drawImage(glass, 0, src - from, W, st, d - wide1, hp + y, W + 2 * wide1, st + 0.6); } c.restore(); }
     c.fillStyle = fade(c, 0, h, 0, Y * 1.1, '#3f7a8c55', '#0c3a50a8', '#04182ae6'); c.fillRect(-X * 1.2, h, X * 2.4, Y * 1.2 - h);
     lay(c, () => { for (let i = 0; i < 90; i++) { const u = noise(i + 2), y = h + 4 + (Y - h) * u * u, w = (10 + 130 * u) * (0.5 + noise(i + 6)), x = (noise(i + 4) - 0.5) * 2 * X + 14 * sin(T + i), a = 0.12 + 0.12 * sin(T * 1.6 + i * 2); line(c, [[x - w, y], [x + w, y]], rgba('#bfe8f0', max(0, a)), 1 + 2 * u); } });
   }
   // A scene standing in the lake: the sky's reflection, the things above their waterline, then their own reflection.
-  function overWater(b, P, X, Y, T, items, rough) { const h = P.horizon, q = P.proj([0, 0, -200]), yw = q ? max(h, q[1]) : Y * 2; if (h < Y) mirrorLake(b, P, X, Y, T, h, 0.7 * rough); b.save(); if (yw < Y) { b.beginPath(); b.rect(-X * 1.3, -Y * 1.5, X * 2.6, yw + Y * 1.5); b.clip(); } paint(items); b.restore(); if (yw < Y) mirrorLake(b, P, X, Y, T, yw, rough); }
+  function overWater(b, P, X, Y, T, items, rough) { const h = P.horizon, q = P.proj([0, 0, -200]), yw = q ? max(h, q[1]) : Y * 2; if (h < Y) mirrorLake(b, P, X, Y, T, h, 0.7 * rough, yw < Y && yw > 0.1 * Y ? yw : Infinity); b.save(); if (yw < Y) { b.beginPath(); b.rect(-X * 1.3, -Y * 1.5, X * 2.6, yw + Y * 1.5); b.clip(); } paint(items); b.restore(); if (yw < Y) mirrorLake(b, P, X, Y, T, yw, rough); }
   const rings = (c, P, x, z, T, n, r, col, a) => { for (let i = 0; i < n; i++) { const u = frac(T * 0.16 + i / n); space.ringOn(c, P, x, z, r * (0.25 + u), rgba(col, a * (1 - u)), 2.4 * (1 - u) + 0.6, 1, 36); } };
   const camLake = shots([[190.4, [-200, 50, -3000], [0, 420, 0], 700], [196, [-300, 60, -2600], [0, 560, 0], 700], [201, [-700, 80, -2300], [0, 960, 0], 600], [207, [700, 110, -2300], [0, 1010, 0], 600], [212, [1500, 140, -2700], [100, 1250, 600], 580], [216, [700, 110, -3100], [60, 1650, 700], 560], [220, [340, 100, -3200], [30, 1700, 900], 560], [226, [160, 110, -3300], [0, 1250, 900], 560], [230, [240, 120, -3000], [0, 1000, 400], 600], [236.6, [420, 140, -2700], [0, 860, 0], 640]]);
   const wreck = T => { const st = { torn: [1, 1, 1], fall: [0, 1.25, 0], split: rise(T, C3.cut + 0.15, C3.cut + 5) }, dn = 1.5 * pow(clamp((T - C3.cut - 1) / 6.4, 0, 1), 1.8); return { at: [lerp(2600, 0, rise(T, 207, 216)), lerp(3300, 1750, rise(T, 207, 217)) + 30 * sin(T * 0.8) - 2600 * dn, 2500], turn: [0.04 * sin(T * 0.7), 0.06, 0.05 * sin(T * 0.6)], scale: 5, st }; };
@@ -815,8 +847,8 @@
     const k = hold(T, C3.cut - 0.3, C3.cut + 0.1, C3.cut + 0.4, C3.cut + 1.7); if (k > 0) { const n = 34, L = Array.from({ length: n }, (_, i) => { const a = lerp(2.86, 1.1, i / (n - 1) * rise(T, C3.cut - 0.75, C3.cut + 0.2)); return P.proj([-120, N.at[1] + 100 - cos(a) * 1950, sin(a) * 1950]); }).filter(Boolean).map(v => v.slice(0, 2)); lay(c, () => { if (L.length > 3) { ribbon(c, L, 74, '#ffc861', k); ribbon(c, L, 26, '#fff0c0', k); } const a = P.proj(add(S.at, [0, 900, -200])), z = P.proj(add(S.at, [0, 0, -200])); if (a && z) { line(c, [a, z], rgba('#ffc861', 0.5 * k), 40 * k); line(c, [a, z], rgba('#fff6d8', 0.95 * k), 9 * k); } }); }
     burst(c, P, add(S.at, [0, 600, -300]), (T - C3.cut - 0.1) / 2.6, 1700, ['#6a3a30', '#a8794c', '#ffce6a', '#a5253a'], 90, 7, 0.9, 60);
     for (const s of sides) for (const j of [0, 1]) { const t0 = 225.4 + j * 0.7 + (s > 0 ? 0.3 : 0), at = [s * (1300 + j * 700), 0, 2500]; burst(c, P, at, (T - t0) / 3, 2300, ['#f0fffc', '#a8dce6', '#dff6f8'], 110, s * 7 + j, 1.3, 60); const q = P.proj(at), a = hold(T, t0, t0 + 0.7, t0 + 1.4, t0 + 4); if (q && a > 0) for (let n = 0; n < 5; n++) billow(c, spray1()[n % 2], q[0] + (n - 2) * 90, q[1] - 30 - 40 * a, 90, 0.26 * a, n); }
-    lay(b, () => { for (let i = 0; i < 7; i++) { c.globalAlpha = 1; } }); for (let i = 0; i < 9; i++) { const x = ((noise(i) * 2 + T * 0.012 * (1 + noise(i + 2))) % 2 - 1) * (X + 400); c.save(); c.translate(x, h + 8); c.scale(1, 0.16); billow(c, pale1()[i % 3], 0, 0, 420, 0.32); c.restore(); }
-    lay(c, () => { c.fillStyle = fade(c, 0, -Y, 0, Y, '#bffcf0', '#4fb8c0'); c.globalAlpha = 0.28 * (1 - rise(T, C3.top, C3.top + 1.4)); c.fillRect(-X * 1.2, -Y * 1.2, X * 2.4, Y * 2.4); });
+    for (let i = 0; i < 9; i++) { const x = ((noise(i) * 2 + T * 0.012 * (1 + noise(i + 2))) % 2 - 1) * (X + 400); c.save(); c.translate(x, h + 8); c.scale(1, 0.16); billow(c, pale1()[i % 3], 0, 0, 420, 0.32); c.restore(); }
+    if (T < C3.top + 1.4) lay(c, () => { c.fillStyle = fade(c, 0, -Y, 0, Y, '#bffcf0', '#4fb8c0'); c.globalAlpha = 0.28 * (1 - rise(T, C3.top, C3.top + 1.4)); c.fillRect(-X * 1.2, -Y * 1.2, X * 2.4, Y * 2.4); });
   }
   // Where the great sword stood when it came apart.
   const grand0 = lazy(() => { const J = bot().solve({ x: 0, y: -520, z: 0, yaw: PI, scale: RS }, { ...STAND, armR: [1.11, 0, -0.1], foreR: [0.12, 0, 0] }), dirY = norm(app(J.handR.R, [0, -0.5, -0.9])); return { at: bot().point(J, 'handR', [-87, 205, -14]), R: basisY(dirY.map(v => -v)), scale: 1 }; });
@@ -844,7 +876,7 @@
       if (T >= t0 && T < t0 + w && last1.pic && t0 - last1.T < 0.4 && T > last1.T) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - rise(T, t0, t0 + w); c.drawImage(last1.pic, 0, 0); c.restore(); }
     }
   }
-  function frameAt(b, c, T, X, Y, o = {}) { vX = X; vY = Y; if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y, o); else act3(b, c, T, X, Y); melt(b, c, T); }
+  function frameAt(b, c, T, X, Y, o = {}) { vX = X; vY = Y; seen1 = { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a }; if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y, o); else act3(b, c, T, X, Y); melt(b, c, T); }
   // A frame that throws is skipped, not the act; the canvases keep their scale.
   function play(sc1, ms, t0, rate, frame, end) {
     let told = false; return sc1.shoot(ms, (b, c, t) => { b.save(); c.save(); try { frame(b, c, t0 + t * rate); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Gingaman: skipped a frame', e); } return; } b.restore(); c.restore(); }, end);
@@ -860,13 +892,15 @@
   // The picture comes up out of the page, and at the end the bay comes back through it.
   const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
   function veil(b, c, T, X, Y) { const a = rise(T, 0, 1) * (1 - rise(T, END - 1.4, END - 0.1)); if (a < 1) for (const g of [b, c]) thin(g, a, X, Y); }
-  // Models and pictures are made before the shot that needs them, one a frame, so no cut waits.
-  const READY = [() => keyArt(), () => keyMesh(), () => TREES(), () => FERNS(), () => RANK(), () => skyDawn(), () => flyMesh(), ...[0, 1, 2].map(i => () => swordMesh(i)), ...[0, 1, 2, 3].map(f => () => [0, 1, 2].forEach(s => leafPic('morning', f, s))), ...[0, 1, 2, 3].map(f => () => [0, 1, 2].forEach(s => { barkPic('morning', f, s); fernPic('morning', f, s); tuftPic('morning', f, s); })), () => [0, 1, 2, 3].forEach(i => mossPic(i)), () => treeMesh(), () => rootsMesh(), () => kneeMesh(), () => collarMesh(), () => goldLeaf(), () => [barkAntler(), giltAntler()], () => five.forEach(i => swordMesh(0, i)), ...[QUADS[0], QUADS[3], QUADS[4], APE, BEASTS[1]].map(m => () => m()), () => skyDusk(), () => dusk(), ...[0, 1, 2, 3].map(f => () => [0, 1, 2].forEach(s => { leafPic('dusk', f, s); barkPic('dusk', f, s); })), () => HULL[0](), () => HULL[1](), ...[0, 1, 2].map(j => () => { mastMesh(j); for (const k of [0, 1]) for (const q of [0, 1]) sailMesh(j, k, q); }), () => [linkMesh(), anchorMesh()], () => smoke(), () => fire1(), () => bane(), () => spray1(), ...[0, 1, 2, 3].map(f => () => [0, 1, 2].forEach(s => { leafPic('under', f, s); barkPic('under', f, s); fernPic('under', f, s); tuftPic('under', f, s); })), () => [deadHalf(), giltHalf()], () => bot(), () => OVER(), () => [0, 1, 2].forEach(i => mossPic(i, 1)), () => [BED(), SLOTS(), GRAND(), silt(), swordMesh(3)], () => skyNight(), () => pale1(), () => [2, 3].forEach(f => [0, 1, 2].forEach(s => leafPic('night', f, s))), () => grand0()];
+  // Models and pictures are made before the shot that needs them, a small one each frame, so no cut and no frame waits.
+  const two = (n, m, f) => Array.from({ length: n * m }, (_, k) => () => f(floor(k / m), k % m)), woodsOf = (pal, far, all) => far.flatMap(f => [0, 1, 2].flatMap(s => [() => leafPic(pal, f, s), () => barkPic(pal, f, s), ...(all ? [() => { fernPic(pal, f, s); tuftPic(pal, f, s); }] : [])]));
+  const FIRST = [() => keyArt(), () => keyMesh(), () => TREES(), () => FERNS(), () => RANK(), () => skyDawn(), () => flyMesh(), ...two(2, 3, (far, i) => far ? swordFar(i) : swordMesh(i)), ...woodsOf('morning', [0, 1, 2, 3], true), ...[0, 1, 2, 3].map(i => () => mossPic(i))];
+  const READY = [...FIRST, () => treeMesh(), () => rootsMesh(), () => kneeMesh(), () => collarMesh(), () => goldLeaf(), () => barkAntler(), () => giltAntler(), ...five.map(i => () => swordMesh(0, i)), ...[QUADS[0], QUADS[3], QUADS[4], APE, BEASTS[1]].map(m => () => m()), () => skyDusk(), () => dusk(), ...woodsOf('dusk', [0, 1, 2, 3]), () => HULL[0](), () => HULL[1](), ...[0, 1, 2].flatMap(j => [() => mastMesh(j), ...two(2, 2, (k, q) => sailMesh(j, k, q))]), () => linkMesh(), () => anchorMesh(), () => smoke(), () => fire1(), () => bane(), () => spray1(), ...woodsOf('under', [0, 1, 2, 3], true), () => deadHalf(), () => giltHalf(), () => bot(), ...Array.from({ length: 17 }, () => overStep), ...[0, 1, 2].map(i => () => mossPic(i, 1)), () => BED(), () => SLOTS(), () => GRAND(), () => silt(), () => swordMesh(3), () => swordFar(3), () => skyNight(), () => pale1(), ...woodsOf('night', [2, 3]).filter((_, i) => i % 2 === 0), () => grand0()];
   let done1 = 0; const prepare = () => { if (done1 < READY.length) { const f = READY[done1++]; try { f(); } catch { /* it is made again where it is used */ } } };
 
   // Act 1: the key leaves the page and goes up into the leaves and comes down into the root.
   async function charge({ rotor }) {
-    while (done1 < 18) prepare();
+    while (done1 < FIRST.length) prepare();
     const sc1 = theatre(), { X, Y, k } = sc1, r = rotor.getBoundingClientRect(), from = { x: (r.left + r.width / 2) / k - X, y: (r.top + r.height / 2) / k - Y, w: r.width / k }; let last;
     await play(sc1, ACT2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; if (T > 1.2) prepare(); frameAt(b, c, T, X, Y, { from }); veil(b, c, T, X, Y); }).finished;
     if (last) keep(...last);
