@@ -3,7 +3,7 @@
 // from and to are both included, as month-day; a stretch may run over New Year's Eve.
 export const HOLIDAYS = [
   // Argentina puts the tree up on December 8 and takes it down after Three Kings, January 6
-  { name: 'Christmas', from: '12-08', to: '01-06', pieces: ['lights', 'tree'] },
+  { name: 'Christmas', from: '12-08', to: '01-06', pieces: ['lights', 'tree', 'mistletoe'] },
   { name: 'Christmas presents', from: '12-20', to: '12-26', pieces: ['presents'] },
   { name: 'New Year', from: '12-31', to: '01-02', pieces: ['year'] },
   { name: 'Three Kings', from: '01-05', to: '01-06', pieces: ['boots'] },

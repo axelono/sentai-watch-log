@@ -2,7 +2,7 @@
 // Every piece is painted once and laid down as a picture. The only thing that moves is two sets of bulbs that breathe in
 // turn, slowly and never dark, by laying the same two pictures over at a changing strength; Pause motion holds them still.
 import { K, noise, rgba, light, deep, fade, line, poly, disc } from './engine.js';
-import { hazard, blot, plateFont } from './props.js';
+import { hazard, blot, plateFont, couple, FRAME } from './props.js';
 import { piecesOn, newYear, asked } from '../holidays.js';
 
 const BULBS = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0']; // the five, in the header's order of lamps
@@ -50,6 +50,7 @@ export function hangarFestive(c, e, { half, top, full, stage }) {
     const { bulbs, wire } = swags(-w, w, 0, { wide: full ? 260 : 138, drop: full ? 44 : 26, gap: full ? 34 : 22, r });
     strand(c, e, 'strand', 36, [-w, y - 90, w, y + 30], bulbs.map(([x, q, ...b]) => [x, q - y, ...b]), g => { g.save(); g.translate(0, -y); wire(g); g.restore(); });
   }
+  if (p.has('mistletoe')) mistletoe(c, e, e.open * (full ? -0.66 : -0.45), full ? 60 : 24, full ? 110 : 92);
   if (!p.has('tree')) return;
   const x = full ? half * 0.07 : e.open * 0.68, z = full ? 70 : 30, tall = full ? 210 : 158;
   tree(c, e, x, z, tall, stage);
@@ -83,6 +84,36 @@ function tree(c, e, x, z, h, stage) {
     const sy = -h * 1.02, s = h * 0.075; K.glow(g, x, sy, s * 2.2, '#ffd76a', 0.85);
     poly(g, [[-1, -0.7], [0, 0.05], [1, -0.7], [0.72, 0.2], [0, 1], [-0.72, 0.2]].map(([a, b]) => [x + a * s, sy + b * s]), fade(g, 0, sy - s, 0, sy + s, '#fff6cc', '#ffc93a', '#b9780e'), '#5a3806', 1.6);
   });
+}
+// Two of the crew kiss under a sprig of mistletoe hung from a post wound with the same lights, on the other side of the
+// robot from the tree. h is how tall they are. Only a small heart moves: it drifts up and fades, one at a time.
+function heart(c, x, y, s, a) {
+  c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s, s); c.beginPath(); c.moveTo(0, 0.95); c.bezierCurveTo(-1.5, -0.1, -0.95, -1.15, 0, -0.42); c.bezierCurveTo(0.95, -1.15, 1.5, -0.1, 0, 0.95);
+  c.fillStyle = '#ff4f6d'; c.fill(); c.lineWidth = 0.16; c.strokeStyle = '#ffe3e8'; c.stroke(); c.restore();
+}
+function mistletoe(c, e, x, z, h) {
+  const post = x - h * 0.6, top = h * 1.72, bar = h * 0.09, bulbs = [];
+  for (let i = 0; i < 6; i++) bulbs.push([post + bar * (i % 2 ? 1.1 : -0.1), -h * (0.28 + i * 0.22), h * 0.032, BULBS[i % 5]]);
+  for (let i = 0; i < 4; i++) bulbs.push([post + h * (0.24 + i * 0.2), -top + bar * (i % 2 ? 1.15 : 0.5), h * 0.032, BULBS[(i + 1) % 5]]);
+  strand(c, e, 'post', z + 6, [post - h * 0.2, -4, x + h * 0.5, top + h * 0.14], bulbs, g => {
+    const wood = (px, py, w, q) => { g.fillStyle = fade(g, px, py, q ? px + w : px, q ? py : py + bar, '#b98a55', '#8a5f34', '#4e3218'); g.fillRect(px, py, w, q || bar); };
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(post - h * 0.12, -3, h * 0.34, 6);
+    wood(post, -top, bar, top); wood(post - bar * 0.6, -top, h * 1.0); line(g, [[post + bar * 0.6, -top + h * 0.3], [post + h * 0.3, -top + bar]], '#7a5229', bar * 0.6);
+    const wire = Array.from({ length: 40 }, (_, i) => [post + bar * (0.5 + 0.75 * Math.sin(i * 0.9)), -h * 0.1 - i * (top - h * 0.12) / 40]); line(g, wire, '#14301d', 1.8);
+    // the sprig: a red bow, paired leaves, white berries
+    const X = x + h * 0.02, Y = -top + bar, s = h * 0.13;
+    line(g, [[X, Y], [X, Y + s * 0.7]], '#c9252f', 2);
+    K.glow(g, X, Y + s * 1.4, s * 2.4, '#d8ffb0', 0.35);
+    for (const [a, k] of [[-1.15, 1.25], [1.15, 1.25], [-0.62, 1.5], [0.62, 1.5], [-0.12, 1.45], [0.2, 1.2]]) { g.save(); g.translate(X, Y + s * 0.75); g.rotate(-a); g.beginPath(); g.ellipse(0, s * k * 0.55, s * 0.27, s * k * 0.58, 0, 0, Math.PI * 2); g.fillStyle = fade(g, -s * 0.3, 0, s * 0.3, 0, '#8fd35c', '#3f9440', '#1f5c2a'); g.fill(); g.strokeStyle = '#123a1a'; g.lineWidth = 0.9; g.stroke(); g.restore(); }
+    for (const [a, b] of [[-0.3, 1.1], [0.32, 1.15], [0, 1.5], [0.05, 0.98]]) { disc(g, X + a * s, Y + b * s, s * 0.21, '#b9c4b0'); disc(g, X + a * s - s * 0.04, Y + b * s - s * 0.05, s * 0.16, '#ffffff'); }
+    for (const q of [-1, 1]) poly(g, [[X, Y + s * 0.6], [X + q * s * 0.85, Y + s * 0.15], [X + q * s * 0.8, Y + s * 0.95]], '#e2303a', '#7c1118', 1);
+  });
+  const two = couple();
+  if (!two) return;
+  blot(c, e, x, 0, z, h * 0.36, 0.5);
+  e.cut(c, two, x, 0, z, h * FRAME.tall, { foot: FRAME.foot, w: h * FRAME.tall * two.width / two.height });
+  const u = e.still ? 0.45 : e.t / 5.5 % 1, q = e.at(x + h * (0.3 + 0.05 * Math.sin(u * 5)), h * (1.02 + 0.34 * u), z - 2);
+  heart(c, q[0], q[1], h * 0.085 * e.s(z) * (0.75 + 0.35 * u), Math.min(1, u * 5, (1 - u) * 3));
 }
 function presents(g, x, h) {
   [[-0.27, 0.15, 0.13, 0, 1], [0.24, 0.17, 0.15, 2, 1], [-0.09, 0.13, 0.1, 3, 4], [0.1, 0.12, 0.085, 4, 1]].forEach(([dx, w, t, col, bow]) => {
