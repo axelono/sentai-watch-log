@@ -80,3 +80,5 @@ function frame(now) {
 // Time spent in another tab or app is not the key's.
 document.addEventListener('visibilitychange', () => { last = 0; count = 0; from = performance.now(); if (film) film.part = { n: 0, ms: 0, work: 0, t: clock ? position() : 0 }; });
 nextFrame(frame);
+// A phone left alone would dim its screen before the end.
+navigator.wakeLock?.request('screen').catch(() => {});

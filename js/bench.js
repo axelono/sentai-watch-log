@@ -99,3 +99,5 @@ async function run() {
   box.textContent = table(states, columns, `TEST OVER: ${id}, frames a second`) + `\nscreen ${innerWidth} x ${innerHeight}, x${(devicePixelRatio || 1).toFixed(1)}`;
 }
 run().catch(e => { restore(); box.textContent = 'Test stopped: ' + e.message; });
+// A phone left alone would dim its screen before the end.
+navigator.wakeLock?.request('screen').catch(() => {});
