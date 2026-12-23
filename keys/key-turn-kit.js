@@ -121,7 +121,7 @@
       function plane() {
         const host = svgEl('foreignObject', { width: w, height: h }, page);
         const canvas = document.createElement('canvas');
-        const dpr = Math.min(root.devicePixelRatio || 1, 1.6, 1850 / Math.max(w, h));
+        const dpr = Math.min(root.devicePixelRatio || 1, root.SentaiKeyRes || 1.6, 1850 / Math.max(w, h)) /* SentaiKeyRes: tests only, js/fps.js */;
         canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
         canvas.style.cssText = 'width:100%;height:100%;display:block';
         host.appendChild(canvas);
