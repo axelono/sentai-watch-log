@@ -1,6 +1,7 @@
 // The cut-away itself: the slabs between floors, the outer walls, the lift that follows the page as it is scrolled.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, isWide, allFloors, isReduced } from './engine.js';
 import { flatFont, hazard, pipe, crew, putCrew, FRAME, rivet } from './props.js';
+import { slabLights } from './festive.js';
 
 export const slabHeight = full => full ? 40 : 28;
 
@@ -10,6 +11,7 @@ function concrete(c, era, x, y, w, h, seed) {
   for (let i = 0; i < w / 160; i++) { let p = [x + w * noise(i * 7 + seed), y], pts = [p]; for (let q = 0; q < 5; q++) { p = [p[0] + (noise(i * 5 + q + seed) - 0.5) * 22, p[1] + h / 5]; pts.push(p); } line(c, pts, 'rgba(0,0,0,.3)', 0.9); }
 }
 
+const plates = new Map(); // where each slab's own sign stands
 // The floor's slab along the bottom, cut through: hazard lip, concrete, steel and the pipes that run inside it.
 export function slab(c, e, era, label) {
   const h = e.slab, half = e.open + (e.full ? 30 : 0), name = 'slab' + era.name + label;
@@ -25,7 +27,9 @@ export function slab(c, e, era, label) {
     g.save(); g.transform(1, 0, -0.14, 1, 0, 0);
     g.fillStyle = '#14161b'; g.fillRect(x, h * 0.27, w, size * 1.32); g.strokeStyle = era.floorLine; g.lineWidth = 1.4; g.strokeRect(x + 1.5, h * 0.27 + 1.5, w - 3, size * 1.32 - 3);
     g.fillStyle = '#fff3d6'; g.textBaseline = 'middle'; g.fillText(label, x + size * 0.8, h * 0.27 + size * 0.7); g.restore();
+    plates.set(name, [x, x + w]);
   });
+  slabLights(c, e, ...(plates.get(name) || [0, 0]));
 }
 
 // The room's shadowy lip under the slab above, so the opening reads as an opening.

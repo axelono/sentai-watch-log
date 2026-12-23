@@ -48,6 +48,8 @@ function sheet(name) {
 export const crewReady = era => Promise.all([sheet('crew-' + era.sheet).ready, sheet('team').ready]);
 const cell = (s, k) => ({ pic: s.pic, x: k % COLS * CELL.w, y: Math.floor(k / COLS) * CELL.h });
 export function team(id) { const s = sheet('team'); return s.ok ? cell(s, seat.get(id) ?? 0) : null; }
+// The couple under the mistletoe: their own picture, asked for only while it hangs.
+export function couple() { const s = sheet('couple'); return s.ok ? s.pic : null; }
 // Crew member i in the stage's overalls, in a pose: { pic, x, y } to hand to stand(), or null until the sheet is in.
 export function crew(era, i, pose, kind = 'worker') {
   const s = sheet('crew-' + era.sheet);

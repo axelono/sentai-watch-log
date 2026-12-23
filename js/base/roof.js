@@ -4,6 +4,7 @@ import { models, crew, stand, walker, blot, panel, girder, tower, hazard, pipe, 
 import { slab, walls, slabHeight, liftX } from './shell.js';
 import { outside } from './outside.js';
 import { roofWings } from './wings.js';
+import { roofFestive } from './festive.js';
 
 const B = Math.PI / 2;
 export const roof = {
@@ -33,6 +34,7 @@ export const roof = {
     dish(c, e, era, -open * (full ? 0.6 : 0.52), 210, u(150), L);
     pad(c, e, era, open * (full ? 0.52 : 0.42), 170, u(1), L);
     if (full) dish(c, e, era, open * 0.9, 260, 92, L, 2.4);
+    roofFestive(c, e);
     // people up top
     walker(c, e, era, 1, { x0: -open * 0.24, x1: open * 0.16, v: 28, wait: 4, off: 3 }, { z: 110, tall: full ? 54 : 40, rest: 'look' });
     stand(c, e, crew(era, 2, 'wave' + Math.floor(e.t * 1.8) % 2), open * 0.2, 0, 90, full ? 54 : 40);
