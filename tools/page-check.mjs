@@ -188,6 +188,22 @@ test('install preview plays through, with one named key image during the turn', 
   await close();
 });
 
+test('Kyuranger physics preview loads the local Matter.js prototype', { timeout: 90_000 }, async () => {
+  const { page, problems, close } = await open('?sample&preview=kyuranger&physics');
+  await page.locator('#keywell .kt-key').waitFor({ timeout: 20_000 });
+  await page.waitForResponse(r => r.url().endsWith('/keys/vendor/matter-js.min.js') && r.ok(), { timeout: 20_000 });
+  await page.waitForResponse(r => r.url().endsWith('/keys/kyuranger-physics.js') && r.ok(), { timeout: 20_000 });
+  for (const label of ['Skip key scene', 'Skip ride']) {
+    const button = page.locator('#skip', { hasText: label });
+    await button.waitFor({ state: 'visible', timeout: 30_000 });
+    await button.evaluate(b => b.click());
+    await page.waitForFunction(l => { const b = document.getElementById('skip'); return b.hidden || b.textContent !== l; }, label, { timeout: 20_000 });
+  }
+  await page.waitForFunction(() => document.getElementById('skip').hidden && !document.querySelector('.skip-curtain'), null, { timeout: 20_000 });
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 describe('base', () => {
   test('base: a room opens behind every floor, and a wing opening ends with the wing on the page', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample&remodel=20');
