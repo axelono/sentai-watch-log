@@ -1491,22 +1491,23 @@
     }
   }
 
-  // dotMatrix(cols, rows, { cell, ramp, second }): a pinball or station display. show(frame, paint) paints a picture cols by
-  // rows units big (paint(c)) and turns it into dots with a few steps of brightness; it is only worked out again when frame
-  // changes. Red in the painting is how bright a dot is, blue how bright it is in the second colour. pic is the screen dot
-  // by dot, plain the same without the gaps, for when it is small or far away.
-  function dotMatrix(cols, rows, { cell = 8, fine = 4, ramp = ['#170a04', '#4a2006', '#8c430a', '#d07414', '#ffa62c', '#ffe09a'], second = ['#170a04', '#4a0a08', '#8e1410', '#d6261c', '#ff4c38', '#ffb8a4'] } = {}) {
+  // dotMatrix(cols, rows, { cell, fine, sample, ramp, second }): a pinball or station display. show(frame, paint) paints a
+  // picture cols by rows units big (paint(c)) and turns it into dots with a few steps of brightness; it is only worked out
+  // again when frame changes. sample lowers the output-dot grid without changing the picture's logical drawing size.
+  // Red in the painting is how bright a dot is, blue how bright it is in the second colour. pic is the screen dot by dot,
+  // plain the same without the gaps, for when it is small or far away.
+  function dotMatrix(cols, rows, { cell = 8, fine = 4, sample = 1, ramp = ['#170a04', '#4a2006', '#8c430a', '#d07414', '#ffa62c', '#ffe09a'], second = ['#170a04', '#4a0a08', '#8e1410', '#d6261c', '#ff4c38', '#ffb8a4'] } = {}) {
     const make = (w, h) => { const p = document.createElement('canvas'); p.width = w; p.height = h; return p; }, rgbs = list => list.map(q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)));
-    const big = make(cols * fine, rows * fine), small = make(cols, rows), pic = make(cols * cell, rows * cell), plain = make(cols * 3, rows * 3), mask = make(cols * cell, rows * cell), A = rgbs(ramp), B = rgbs(second), n = A.length - 1;
+    const sampleCols = max(1, round(cols * clamp(sample, 0, 1))), sampleRows = max(1, round(rows * clamp(sample, 0, 1))), big = make(cols * fine, rows * fine), small = make(sampleCols, sampleRows), pic = make(sampleCols * cell, sampleRows * cell), plain = make(sampleCols * 3, sampleRows * 3), mask = make(sampleCols * cell, sampleRows * cell), A = rgbs(ramp), B = rgbs(second), n = A.length - 1;
     const sc = small.getContext('2d', { willReadFrequently: true }), m = mask.getContext('2d');
-    if (m) { m.fillStyle = '#060302'; m.fillRect(0, 0, mask.width, mask.height); m.globalCompositeOperation = 'destination-out'; m.beginPath(); for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = (i + 0.5) * cell, y = (j + 0.5) * cell; m.moveTo(x + cell * 0.41, y); m.arc(x, y, cell * 0.41, 0, tau); } m.fill(); }
+    if (m) { m.fillStyle = '#060302'; m.fillRect(0, 0, mask.width, mask.height); m.globalCompositeOperation = 'destination-out'; m.beginPath(); for (let j = 0; j < sampleRows; j++) for (let i = 0; i < sampleCols; i++) { const x = (i + 0.5) * cell, y = (j + 0.5) * cell; m.moveTo(x + cell * 0.41, y); m.arc(x, y, cell * 0.41, 0, tau); } m.fill(); }
     let last;
     function show(frame, paintIt) {
       if (frame === last) return pic;
       last = frame;
       const g = big.getContext('2d'); g.save(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000000'; g.fillRect(0, 0, big.width, big.height); g.scale(fine, fine); g.lineJoin = g.lineCap = 'round'; try { paintIt(g); } finally { g.restore(); }
-      sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high'; sc.clearRect(0, 0, cols, rows); sc.drawImage(big, 0, 0, cols, rows);
-      const im = sc.getImageData(0, 0, cols, rows), D = im.data;
+      sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high'; sc.clearRect(0, 0, sampleCols, sampleRows); sc.drawImage(big, 0, 0, sampleCols, sampleRows);
+      const im = sc.getImageData(0, 0, sampleCols, sampleRows), D = im.data;
       for (let k = 0; k < D.length; k += 4) { const a = A[min(n, D[k] / 255 * n + 0.5 | 0)], b = B[min(n, D[k + 2] / 255 * n + 0.5 | 0)], two = D[k + 2] > 26; for (let i = 0; i < 3; i++) D[k + i] = two ? max(b[i], a[i] * 0.4) : a[i]; D[k + 3] = 255; }
       sc.putImageData(im, 0, 0);
       const p = pic.getContext('2d'); p.globalCompositeOperation = 'source-over'; p.imageSmoothingEnabled = false; p.drawImage(small, 0, 0, pic.width, pic.height); p.drawImage(mask, 0, 0);

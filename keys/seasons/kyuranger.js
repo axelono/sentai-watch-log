@@ -303,7 +303,7 @@
 
   // The backbox and its screen: 100 dots by 120.
   const COLS = 100, ROWS = 120, DOT = 5.6, SCR = { x0: -280, y0: 206, z: 1232 }, SH = ROWS * DOT;
-  const dots = lazy(() => dotMatrix(COLS, ROWS));
+  const dots = lazy(() => dotMatrix(COLS, ROWS, { sample: LITE ? 0.6 : 1 }));
   const cabinet = lazy(() => { const Z = SCR.z, top = SCR.y0 + SH, bar = (x, y, w, h, d, m, z = 0, b = 4) => move(block(w, h, d, m, { bevel: b }), { at: [x, y, Z + z + d / 2] });
     return join(bar(0, 24, 690, top + 60 - 24, 110, navyM, 10, 5), ...sides.map(s => bar(s * 313, SCR.y0 - 6, 62, SH + 12, 30, navyM, -20)), bar(0, top, 690, 62, 30, navyM, -20), bar(0, 24, 690, SCR.y0 - 24, 34, navyM, -24)
       ); });
@@ -712,10 +712,10 @@
     if (benchOff('screen')) return;
     const y0 = SCR.y0, y1 = y0 + SH, q = [[SCR.x0, y0], [-SCR.x0, y0], [-SCR.x0, y1], [SCR.x0, y1]].map(([x, y]) => [x, y, SCR.z]); if (!seen(P, [0, (y0 + y1) / 2, SCR.z], 480, X, Y)) return;
     const D = dots(), v = P.view([0, (y0 + y1) / 2, SCR.z]); if (v[2] < 60) return;
-    D.show(floor(T * 15), g => T < SCREEN ? board(g, T) : show(g, min(34, T - SCREEN)));
+    if (!benchOff('screen render')) D.show(floor(T * 15), g => T < SCREEN ? board(g, T) : show(g, min(34, T - SCREEN)));
     const px = DOT * P.f / v[2] * (min(innerWidth, innerHeight) / 1000) * min(root.devicePixelRatio || 1, 1.6), big = px > 2.6;
-    pin(b, P, q, big ? D.pic : D.plain, { alpha: true, nu: 5, nv: 5 });
-    const m = P.proj([0, (y0 + y1) / 2, SCR.z]); if (m) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 470 * P.f / m[2], '#ff9a34', T < CLICK ? 0.16 : 0.1 + 0.08 * rise(T, SCREEN, SCREEN + 2)); b.restore(); }
+    if (!benchOff('screen image')) pin(b, P, q, big ? D.pic : D.plain, { alpha: true, nu: 5, nv: 5 });
+    const m = P.proj([0, (y0 + y1) / 2, SCR.z]); if (m && !benchOff('screen glow')) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 470 * P.f / m[2], '#ff9a34', T < CLICK ? 0.16 : 0.1 + 0.08 * rise(T, SCREEN, SCREEN + 2)); b.restore(); }
   }
 
   // ================================= The camera, for the whole run =================================
@@ -808,6 +808,9 @@
       layers: {
         galaxy: [10, 20, 30, 50, 70, 90, 110, 120, 140, 150],
         screen: [50, 54, 60, 100, 110, 120, 140, 150],
+        'screen render': [50, 54, 60, 100, 110, 120, 140, 150],
+        'screen image': [50, 54, 60, 100, 110, 120, 140, 150],
+        'screen glow': [50, 54, 60, 100, 110, 120, 140, 150],
         effects: [30, 50, 70, 90, 110, 120, 140, 150]
       },
       ready: () => { PREP.forEach(f => f()); dots(); PATH(); STEEL(); }

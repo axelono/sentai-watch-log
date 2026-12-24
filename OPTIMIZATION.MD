@@ -44,6 +44,7 @@ The phone-mode preference currently informs model detail selection; it is not ye
 
 - Measure the cost of canvas pixel area and DPR independently with `&res=`. Phone-mode DPR and maximum backing-store dimensions should be selected from measurements, not assumed to be the dominant bottleneck.
 - If fill rate or compositing dominates, test a lower backing resolution while retaining CSS display size and all effects/particles. Make the reduction phone-only and verify fine lines, text-like details, glows, and shard edges at actual phone size.
+- **Dot-matrix displays:** keep the logical art canvas and animation intact, but consider sampling fewer output dots on phones. Benchmark art generation, dot conversion/readback, image projection, and glow separately; verify text and silhouettes remain legible at actual size.
 - Audit full-window transparent planes and SVG/Canvas stacking. Keep the two-plane arrangement where effects need to pass behind and in front of SVG; use fewer/lighter layers only where the scene composition permits it.
 - Keep using `cover(true)` only while the key fully hides the page. Verify every scene uncovers before reveal and cleanup always restores the page.
 - Reuse cached glow sprites, gradients, and immutable SVG paths. Check cache cardinality so caching dynamic colors or sizes cannot grow without bound.
