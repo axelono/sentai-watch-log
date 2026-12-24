@@ -33,7 +33,7 @@ The phone-mode preference currently informs model detail selection; it is not ye
 ### P1 — Targeted CPU and geometry work
 
 - **Modelled figures and scenes:** these are CPU-rendered Canvas 2D meshes, not WebGL. Profile face transforms, clipping, lighting, painter ordering, and per-face drawing before changing them. Reuse prepared geometry and pose-independent values; omit only details that are sub-pixel or hidden at the current phone scale. Preserve silhouettes, colors, poses, and timing.
-- **Liveman glass/shard scene:** the current `PANES` set is 48 pieces, not hundreds. Each active frame still computes shard motion/rotation, view and projection, polygon vertices, visibility, depth sorting, and fill/stroke. Profile those steps individually. Candidate improvements: precompute immutable shard shapes and seeded parameters; avoid temporary arrays/objects; reuse projection buffers; skip invisible shards early; batch compatible paths where overlap, alpha, and depth ordering make that visually safe. Do not assume batching transparent overlapping shards is equivalent.
+- **Liveman glass/shard scene (resolved example):** the earlier hundreds-of-shards version was fixed; the current `PANES` set is 48 pieces. Keep it as a regression reference, not an active optimization target. If a future change reintroduces a measured slowdown, profile shard motion/rotation, projection, visibility, sorting, and drawing before changing the effect.
 - **Dense effects generally:** retain particle counts while reducing per-particle cost. Precompute deterministic seeds, sizes, colors, and static paths; reuse arrays; avoid repeated trigonometry and object allocation where values can be shared or incrementally advanced. Batch same-style strokes/fills only when compositing and draw order remain correct.
 - **Scene setup:** cache static meshes, paths, and lookups across frames and across acts when their inputs are unchanged. Keep caches bounded and invalidate them when viewport, quality, or theme changes.
 - Avoid sorting when objects are provably non-overlapping or have a stable order; keep depth sorting for scenes whose transparency or perspective depends on it. Cull before expensive projection when a conservative bound is available.
@@ -80,6 +80,5 @@ For each performance change:
 ## Known high-value starting points
 
 1. Profile the slowest moments in the existing A32 benchmark before choosing a first optimization.
-2. Compare Liveman's glass scene computation and projection costs with its overall frame time; its current 48 panes do not by themselves establish that it is the bottleneck.
-3. Test canvas resolution separately from model detail and page-cover effects, while leaving particle density unchanged.
-4. Only then implement a shared phone-mode quality policy if measurements show the existing model-detail switch is insufficient.
+2. Test canvas resolution separately from model detail and page-cover effects, while leaving particle density unchanged.
+3. Only then implement a shared phone-mode quality policy if measurements show the existing model-detail switch is insufficient.
