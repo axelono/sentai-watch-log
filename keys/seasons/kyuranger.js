@@ -12,7 +12,7 @@
   const { aim, depthKey } = space, { bloom } = soft, { track, sym, blend } = rig;
   const { mat, mats, lamps, join, move, over, faces: meshFaces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, pin, vec } = model;
   let sceneView = null;
-  const faces = (c, P, M, place, L, o = {}) => sceneView?.canvas === c && M.F.length >= 80
+  const faces = (c, P, M, place, L, o = {}) => sceneView?.canvas === c && M.F.length >= 32
     ? meshFaces(c, P, M, place, L, { ...o, lean: o.lean || sceneView.lean })
     : meshFaces(c, P, M, place, L, o);
   const LITE = root.SentaiKeyTurnKit.canvas.lightSet();
