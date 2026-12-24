@@ -2,12 +2,16 @@
   "name": "sentai-watch-log",
   "private": true,
   "type": "module",
-  "description": "Only for the browser check (tools/page-check.mjs); the other tools need nothing installed.",
+  "description": "Browser checks and the optional Kyuranger physics prototype; the app itself needs no build.",
   "scripts": {
-    "test:page": "node --test tools/page-check.mjs"
+    "test:page": "node --test tools/page-check.mjs",
+    "test:physics": "node --test tools/kyuranger-physics.test.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
     "playwright": "1.63.0"
+  },
+  "dependencies": {
+    "matter-js": "0.20.0"
   }
 }

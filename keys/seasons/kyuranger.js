@@ -16,6 +16,8 @@
   const white = '#ffffff', black = '#000000', sides = [-1, 1], ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const navy = '#1d2770', gold = '#f2c94c', goldH = '#fff0b8', red = '#ff4a34', jark = '#ff2f4a';
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const PHYSICS = new URLSearchParams(root.location?.search || '').has('physics');
+  const SEASON_URL = document.currentScript?.src;
   const lazy = f => { let v; return () => v ||= f(); };
   const full = (c, X, Y, col) => box(c, -X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6, col);
 
@@ -101,6 +103,28 @@
   // ---- The ball. Between knocks it flies the way a ball does on a sloping table; the knocks on the planets are solved so
   // that each one pushes straight out from the planet's middle. ----
   const G = 260;
+  let physicsPath = null;
+  async function preparePhysics() {
+    if (!PHYSICS || physicsPath) return;
+    if (!root.Matter) await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = new URL('../vendor/matter-js.min.js', SEASON_URL).href;
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(new Error('Matter.js did not load')); };
+      document.head.appendChild(script);
+    });
+    if (!root.Matter) throw new Error('Matter.js did not expose its browser API');
+    const { createBumperPath } = await import(new URL('../kyuranger-physics.js', SEASON_URL));
+    physicsPath = createBumperPath(root.Matter, {
+      start: archAt(2.05, 22),
+      bumpers: BUMP,
+      flippers: [{ heel: HEEL.L, tip: TIP.L }, { heel: HEEL.R, tip: TIP.R }],
+      duration: 9.1,
+      radius: BR,
+      gravity: 0.00005,
+      velocity: { x: 0.3, y: 0.9 }
+    });
+  }
   const fly = (p, q, a, b, y, g = G) => T => { const t = T - a, D = b - a, v = (q[1] - p[1]) / D + g * D / 2; return [lerp(p[0], q[0], t / D), p[1] + v * t - g * t * t / 2, y]; };
   const flyV = (p, q, D, end, g) => { const v = (q[1] - p[1]) / D + g * D / 2; return [(q[0] - p[0]) / D, end ? v - g * D : v]; };
   // Where the ball meets each bumper in turn, so that every knock pushes straight out from its middle. seq is [[when, which], ...].
@@ -133,9 +157,15 @@
     seg(-1, FIRE + 0.06, () => [LANE, 42]);
     seg(FIRE + 0.06, 37.5, T => { const u = phase(T, FIRE + 0.06, 37.5); return [LANE, 42 + (ARCH - 42) * (1.25 * u - 0.25 * u * u)]; });
     seg(37.5, 40.1, T => archAt(2.05 * (1 - (1 - phase(T, 37.5, 40.1)) ** 2), 22));
-    chain([top, ...K, hL], [40.1, ...HITS.map(q => q[0]), 48.2]);
+    let impactEnd = hL;
+    if (PHYSICS) {
+      // The physics route changes ball motion only; story cues keep their original clock for comparison.
+      seg(40.1, 49.2, T => physicsPath.at(T - 40.1));
+      impactEnd = physicsPath.at(9.1).slice(0, 2);
+    } else chain([top, ...K, hL], [40.1, ...HITS.map(q => q[0]), 48.2]);
     // into the scoop, and out again after the maze
-    seg(48.2, 49.2, settle(hL, 48.2)); seg(49.2, 50, roll(hL, tL, 49.2, 50)); seg(50, SINK, fly(tL, SCOOP, 50, SINK)); seg(SINK, SINK + 0.75, gulp(SINK, SINK + 0.75)); seg(SINK + 0.75, KICK - 0.1, () => [SCOOP[0], SCOOP[1], -60]);
+    if (!PHYSICS) seg(48.2, 49.2, settle(hL, 48.2));
+    seg(49.2, 50, roll(impactEnd, tL, 49.2, 50)); seg(50, SINK, fly(tL, SCOOP, 50, SINK)); seg(SINK, SINK + 0.75, gulp(SINK, SINK + 0.75)); seg(SINK + 0.75, KICK - 0.1, () => [SCOOP[0], SCOOP[1], -60]);
     seg(KICK - 0.1, KICK + 0.15, T => [SCOOP[0], SCOOP[1], lerp(-46, BR, phase(T, KICK - 0.1, KICK + 0.15))]); seg(KICK + 0.15, 69.4, fly(SCOOP, hR, KICK + 0.15, 69.4)); seg(69.4, 70.3, settle(hR, 69.4)); seg(70.3, 71.1, roll(hR, tR, 70.3, 71.1));
     // the ships, a lap under the arch, down the right lane
     seg(71.1, 72.1, fly(tR, [-236, 556], 71.1, 72.1)); seg(72.1, 72.9, slide([-236, 556], [-236, 770], 72.1, 72.9)); seg(72.9, 73.55, T => { const u = phase(T, 72.9, 73.55); return [lerp(-236, -276, sin(u * PI / 2)), lerp(770, ARCH, u)]; });
@@ -727,6 +757,7 @@
   // ================================= Act 1, "Insert key" (40.6 s) =================================
   async function charge({ rotor }) {
     const pic = keyPic(); await Promise.race([pic.ready, new Promise(r => setTimeout(r, 700))]);
+    await preparePhysics();
     const sc = theatre(), { X, Y, k } = sc, rect = rotor.getBoundingClientRect(), start = { at: [(rect.left + rect.width / 2) / k - X, (rect.top + rect.height * 106 / 545) / k - Y], z: rect.width / 240 / k };
     let last, step = 0;
     await play(sc, ACT2 * 1000, (b, c, t) => {
