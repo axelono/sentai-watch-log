@@ -10,12 +10,27 @@
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, phase, rise, gate, noise, line, poly, disc, fade, glow, theatre, box, ring, ease, rgba, light, deep, ribbon, space, soft, rig, model } = root.SentaiKeyTurnKit.canvas;
   const { aim, depthKey } = space, { bloom } = soft, { track, sym, blend } = rig;
-  const { mat, mats, lamps, block, lathe, tube, plate, join, move, over, faces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, pin, vec } = model;
+  const { mat, mats, lamps, join, move, over, faces: meshFaces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, pin, vec } = model;
+  let sceneView = null;
+  const faces = (c, P, M, place, L, o = {}) => sceneView?.canvas === c && M.F.length >= 80
+    ? meshFaces(c, P, M, place, L, { ...o, lean: o.lean || sceneView.lean })
+    : meshFaces(c, P, M, place, L, o);
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet();
+  const DETAIL = LITE ? 0.6 : 0.75;
+  const less = (n, least, k = DETAIL) => min(n, max(least, Math.round(n * k)));
+  const bare = o => LITE ? { ...o, bevel: 0 } : o;
+  const block = (w, h, d, m, o) => model.block(w, h, d, m, bare(o));
+  const lathe = (p, n, m, o) => model.lathe(p, less(n, 5), m, o);
+  const tube = (pts, r, n, m, o) => model.tube(pts, r, o?.whole ? n : less(n, 4, LITE ? 0.65 : DETAIL), m, o);
+  const plate = (p, h, m, o) => model.plate(p, h, m, bare(o));
+  const ball = (r, m, n = 14, rows = 8) => model.ball(r, m, less(n, 5), less(rows, 3));
+  const surface = (fn, nu, nv, m, o) => model.surface(fn, Math.min(nu, less(nu, 5)), Math.min(nv, less(nv, 3)), m, o);
   const { sin, cos, PI, min, max, floor, hypot, abs, pow, atan2, sqrt, sign, exp } = Math;
   const { add, sub, dot, cross, norm, mix: mid, mul, app } = vec;
   const white = '#ffffff', black = '#000000', sides = [-1, 1], ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const navy = '#1d2770', gold = '#f2c94c', goldH = '#fff0b8', red = '#ff4a34', jark = '#ff2f4a';
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const benchOff = name => root.SentaiKeyOff?.has(name);
   const lazy = f => { let v; return () => v ||= f(); };
   const full = (c, X, Y, col) => box(c, -X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6, col);
 
@@ -222,7 +237,7 @@
   const segs = (z0, z1, n, f) => join(...Array.from({ length: n }, (_, i) => f(lerp(z0, z1, i / n), lerp(z0, z1, (i + 1) / n))));
   const rail = s => segs(-70, 1230, 9, (a, b) => { const l = b - a; return join(move(block(16, 176, l, navyM, { bevel: 2, y: -134 }), { at: [s * 312, 0, (a + b) / 2] }), over(move(block(20, 7, l, trimS, { bevel: 2, y: 42 }), { at: [s * 312, 0, (a + b) / 2] }), 4), over(move(block(4, 5, l - 5, 'neon', { bevel: 1.4, y: 22 }), { at: [s * 302.5, 0, (a + b) / 2] }), 4)); });
   const rails = sides.map(s => lazy(() => rail(s)));
-  const backWall = lazy(() => join(move(block(640, 176, 16, navyM, { bevel: 2, y: -134 }), { at: [0, 0, 1206] }), ...[0, 1].map(k => over(model.surface((u, v) => { const [x, z] = archAt(PI * (k ? 1 - u : u), k ? 0 : 3); return [x, lerp(0, 40, v), z]; }, 30, 1, k ? darkM : steelM), 0)), over(tube(Array.from({ length: 31 }, (_, i) => { const [x, z] = archAt(PI * i / 30); return [x, 41, z]; }), 3.2, 6, goldM), 4)));
+  const backWall = lazy(() => join(move(block(640, 176, 16, navyM, { bevel: 2, y: -134 }), { at: [0, 0, 1206] }), ...[0, 1].map(k => over(surface((u, v) => { const [x, z] = archAt(PI * (k ? 1 - u : u), k ? 0 : 3); return [x, lerp(0, 40, v), z]; }, 30, 1, k ? darkM : steelM), 0)), over(tube(Array.from({ length: 31 }, (_, i) => { const [x, z] = archAt(PI * i / 30); return [x, 41, z]; }), 3.2, 6, goldM), 4)));
   const apron = lazy(() => join(move(block(640, 190, 20, navyM, { bevel: 3, y: -142 }), { at: [0, 0, -78] }), move(block(572, 8, 58, navyM, { bevel: 2, y: 30 }), { at: [-26, 0, -38] }), over(move(block(640, 9, 26, trimS, { bevel: 3.4, y: 44 }), { at: [0, 0, -80] }), 5), over(move(block(520, 2, 3, goldM, { bevel: 0.6, y: 38 }), { at: [-30, 0, -14] }), 6), ...[-1, 1].flatMap(s => [0, 1, 2].map(i => over(flat(model.star(7 - i, 3 - i * 0.4).map(([x, y]) => [x + CX + s * (90 + i * 52), y - 38]), 40, 1.6, goldM, { bevel: 0.4, fan: true }), 8)))));
   const socket = lazy(() => move(join(lathe([[34, 0], [34, 5], [29, 9], [26, 16], [21, 18], [21, 11], [0, 11]], 28, goldM), over(lathe([[37, 0], [37, 3], [34, 4]], 28, steelM), 1), over(move(block(8, 1.2, 25, mats.matte('#04050c'), { bevel: 0.3 }), { at: [0, 11, 0] }), 8)), { at: [CX, 38, -38] }));
   const post = (x, z, h = 26, r = 6) => move(lathe([[r, 0], [r, h * 0.3], [r + 2.4, h * 0.36], [r + 2.4, h * 0.62], [r, h * 0.7], [r, h - 3], [r * 0.5, h], [0, h]], 10, i => rubberM), { at: [x, 0, z] });
@@ -257,16 +272,16 @@
   const spinPost = q => join(...sides.map(k => post(q.at[0] + k * (q.w + 5), q.at[1], 48, 3.4))), spinPosts = lazy(() => join(...SPINS.map(spinPost)));
   const spinPlate = SPINS.map(q => lazy(() => join(move(block(q.w * 2 - 2, 34, 2.4, 'spin', { bevel: 1, y: -17 }), {}), tube([[-q.w - 5, 0, 0], [q.w + 5, 0, 0]], 1.6, 6, steelM), ...sides.map(f => over(move(plate(model.star(12, 5), 1.4, goldM, { bevel: 0.3, fan: true }), { at: [0, 0, f * 2], turn: [0, f > 0 ? PI : 0, 0] }), 4)))));
   const spun = (q, T) => q.t.reduce((a, t) => T < t ? a : a - 24 * (1 - exp(-(T - t) * 0.75)), 0);
-  const rocks = [0, 1, 2, 3].map(k => lazy(() => model.surface((u, v) => { const a = u * tau, b = (v - 0.5) * PI, q = 1 + 0.2 * sin(2 * a + k * 2) * cos(b * 2) + 0.16 * sin(3 * a + k + b * 3); return [cos(a) * cos(b) * q, sin(b) * (0.78 + 0.1 * sin(k)), sin(a) * cos(b) * q * 0.9]; }, 8, 5, mat(['#a08a78', '#7f7f94', '#b09a7c', '#8a7488'][k], { spec: 0.25, gloss: 12, rim: 0.7 }), { seam: true })));
+  const rocks = [0, 1, 2, 3].map(k => lazy(() => surface((u, v) => { const a = u * tau, b = (v - 0.5) * PI, q = 1 + 0.2 * sin(2 * a + k * 2) * cos(b * 2) + 0.16 * sin(3 * a + k + b * 3); return [cos(a) * cos(b) * q, sin(b) * (0.78 + 0.1 * sin(k)), sin(a) * cos(b) * q * 0.9]; }, 8, 5, mat(['#a08a78', '#7f7f94', '#b09a7c', '#8a7488'][k], { spec: 0.25, gloss: 12, rim: 0.7 }), { seam: true })));
   const ROCKS = Array.from({ length: 26 }, (_, i) => ({ a: (i + 0.7 * noise(i + 5)) / 26 * tau, k: 0.9 + 0.22 * noise(i + 6), y: 60 + 22 * noise(i + 7), r: 4.4 + 7 * noise(i + 8) ** 2, tip: [noise(i + 9) * 6, noise(i + 10) * 6], m: i % 4 }));
   const mast = lazy(() => join(lathe([[17, 0], [17, 4], [9, 8], [4, 12], [3.4, 60], [0, 60]], 16, navyM), over(lathe([[19, 0], [19, 3], [17, 4.4]], 16, goldM), 1)));
   const wheelM = lazy(() => { const w = mats.plastic('#dfe4f4'); return join(tube(Array.from({ length: 24 }, (_, i) => [27 * cos(i * tau / 24), 0, 27 * sin(i * tau / 24)]), 6.6, 9, w, { closed: true }), ...[0, 1, 2].map(i => tube([[6 * cos(i * tau / 3), 0, 6 * sin(i * tau / 3)], [23 * cos(i * tau / 3), 0, 23 * sin(i * tau / 3)]], 2.2, 6, steelM)), lathe([[0, -14], [7, -13], [10, -6], [10, 6], [7, 14], [3, 17], [2, 20], [1, 34], [0, 34]], 16, w), ...sides.map(k => over(move(block(26, 1.4, 11, 'spin', { bevel: 0.4 }), { at: [k * 15, 24, 0] }), 2)), ...Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) * tau / 12; return over(move(block(5, 2.6, 1.2, 'win', { bevel: 0.3, y: -1.3 }), { at: [33.2 * cos(a), 0, 33.2 * sin(a)], turn: [0, -a + PI / 2, 0] }), 4); })); });
   const yardPts = k => [[277, 34], [277, 186], [246, 186], [182, 122], [182, 34]].map(([x, z]) => [CX + k * x, z]);
   const yardM = lazy(() => join(...sides.flatMap(k => { const q = yardPts(k), m = [CX + k * 236, 92]; return [flat(q, 13, 13, navyM, { bevel: 1.6 }), over(tube([...q, q[0]].map(([x, z]) => [m[0] + (x - m[0]) * 0.93, 13.4, m[1] + (z - m[1]) * 0.93]), 1.5, 5, goldM), 5), ...(k < 0 ? [over(move(lathe([[25, 0], [25, 3], [20, 5], [0, 5]], 22, steelM), { at: [m[0], 13, m[1] - 6] }), 4)] : [over(flat(model.star(21, 9).map(([x, z]) => [CX + 246 + x, 68 + z]), 15, 2, goldM, { bevel: 0.5, fan: true }), 6)]), ...[0, 1, 2].map(i => over(move(lathe([[5, 0], [5, 2], [3, 4], [0, 4.6]], 12, 'win'), { at: [CX + k * (262 - i * 1), 13, 128 + i * 20] }), 5))]; })));
   const rocketM = lazy(() => { const w = mats.plastic('#eef0f8'), fin = [[9, 4], [24, -4], [24, 8], [10, 30]]; return join(lathe([[0, 6], [7, 6], [11, 14], [13, 30], [12, 48], [8.5, 62]], 16, w), lathe([[8.6, 62], [5, 73], [1.6, 80], [0, 82]], 16, mats.plastic('#e0342c')), over(lathe([[13.2, 24], [13.6, 27], [13.2, 30]], 16, mats.plastic('#e0342c')), 2), lathe([[4, 0], [6.4, 0], [5, 7]], 12, ironM), ...[0, 1, 2].map(i => move(plate(fin, 3, mats.plastic('#e0342c'), { bevel: 0.8 }), { turn: [0, i * tau / 3 + 0.5, 0] })), over(move(lathe([[5.6, 0], [5.6, 1.6], [4, 2.2]], 14, goldM), { at: [0, 46, -11.6], turn: [-PI / 2, 0, 0] }), 8), over(move(lathe([[0, 0], [4.2, 0], [3, 1.8], [0, 2.2]], 14, 'win'), { at: [0, 46, -11.8], turn: [-PI / 2, 0, 0] }), 9)); });
-  const dishM = lazy(() => join(lathe([[9, 0], [6, 6], [4, 26], [0, 27]], 14, steelM), move(join(lathe([[3, 0], [14, 4], [22, 11], [26, 19]], 22, mats.plastic('#dfe4f4', { two: true })), over(tube([[0, 2, 0], [0, 24, 0]], 1.2, 6, goldM), 6), over(move(model.ball(3.6, 'win', 10, 6), { at: [0, 26, 0] }), 8)), { at: [0, 32, 0], turn: [-0.95, 0, 0] })));
+  const dishM = lazy(() => join(lathe([[9, 0], [6, 6], [4, 26], [0, 27]], 14, steelM), move(join(lathe([[3, 0], [14, 4], [22, 11], [26, 19]], 22, mats.plastic('#dfe4f4', { two: true })), over(tube([[0, 2, 0], [0, 24, 0]], 1.2, 6, goldM), 6), over(move(ball(3.6, 'win', 10, 6), { at: [0, 26, 0] }), 8)), { at: [0, 32, 0], turn: [-0.95, 0, 0] })));
   const cupM = lazy(() => join(lathe([[17, 0], [17, 4], [14, 6]], 18, goldM), over(lathe([[14, 5], [13.4, 12], [9, 19], [0, 22]], 18, 'cup'), 1)));
-  const scoopM = lazy(() => join(lathe([[23, 0], [31, 0], [31, 4], [25, 6], [22, 1]], 30, goldM), over(move(model.surface((u, v) => { const a = PI * (0.08 + 0.84 * u), q = lerp(30, 16, v * v); return [q * cos(a), lerp(3, 40, sin(v * PI / 2)), q * sin(a) + 2]; }, 16, 5, mats.paint('#2f6ad0', { spec: 0.9, two: true })), {}), 0), over(tube(Array.from({ length: 17 }, (_, i) => { const a = PI * (0.08 + 0.84 * i / 16); return [16 * cos(a), 40, 16 * sin(a) + 2]; }), 2, 6, goldM), 3)));
+  const scoopM = lazy(() => join(lathe([[23, 0], [31, 0], [31, 4], [25, 6], [22, 1]], 30, goldM), over(move(surface((u, v) => { const a = PI * (0.08 + 0.84 * u), q = lerp(30, 16, v * v); return [q * cos(a), lerp(3, 40, sin(v * PI / 2)), q * sin(a) + 2]; }, 16, 5, mats.paint('#2f6ad0', { spec: 0.9, two: true })), {}), 0), over(tube(Array.from({ length: 17 }, (_, i) => { const a = PI * (0.08 + 0.84 * i / 16); return [16 * cos(a), 40, 16 * sin(a) + 2]; }), 2, 6, goldM), 3)));
   const pylonM = lazy(() => join(lathe([[12, 0], [12, 6], [8, 10], [7, 40], [11, 46], [11, 50]], 8, hullM, { hard: true }), lathe([[10, 50], [13, 58], [0, 82]], 6, 'eye', { hard: true }), ...[0, 1, 2, 3].map(i => move(plate([[8, 4], [18, 0], [16, 30], [8, 40]], 3, ironM, { bevel: 0.8 }), { turn: [0, i * PI / 2 + PI / 4, 0] }))));
   // The mini table: a tray of its own, hung on an arm outside the left wall, with three moons and two small flippers.
   const TRAY = [[-128, -152], [-128, 92], [-104, 142], [-52, 166], [52, 166], [104, 142], [128, 92], [128, -152], [44, -188], [-44, -188]].map(([x, z]) => [MINI[0] + x, MINI[1] + z]);
@@ -296,7 +311,7 @@
     return join(...sides.map(s => over(bar(s * 283, SCR.y0 - 4, 5, SH + 8, 8, goldM, -24, 1.6), 6)), ...[SCR.y0 - 6, top].map(y => over(bar(0, y, 572, 5, 8, goldM, -24, 1.6), 6)),
       ...sides.flatMap(s => [over(move(lathe([[74, 0], [74, 5], [66, 8], [60, 3], [0, 3]], 34, m => m === 3 ? darkM : goldM, { hard: true }), { at: [s * 236, 114, Z - 24], turn: [-PI / 2, 0, 0] }), 14)]),
       ...sides.map(s => over(bar(s * 338, 24, 8, top + 36, 40, 'neon', -14, 2), 6))); });
-  const topper = lazy(() => { const y = SCR.y0 + SH + 130, Z = SCR.z; return join(move(lathe([[62, -8], [76, -6], [78, 0], [76, 6], [62, 8], [60, 0]], 40, goldM), { at: [0, y, Z + 30], turn: [PI / 2, 0, 0] }), ...[0, 1, 2, 3].map(i => move(model.ball(11, goldM, 12, 8), { at: [78 * cos(i * PI / 2 + PI / 4), y + 78 * sin(i * PI / 2 + PI / 4), Z + 30] })), over(move(plate(model.star(46, 19), 12, 'neon', { bevel: 3, fan: true }), { at: [0, y, Z + 22] }), 4), move(block(40, 70, 24, navyM), { at: [0, y - 140, Z + 30] })); });
+  const topper = lazy(() => { const y = SCR.y0 + SH + 130, Z = SCR.z; return join(move(lathe([[62, -8], [76, -6], [78, 0], [76, 6], [62, 8], [60, 0]], 40, goldM), { at: [0, y, Z + 30], turn: [PI / 2, 0, 0] }), ...[0, 1, 2, 3].map(i => move(ball(11, goldM, 12, 8), { at: [78 * cos(i * PI / 2 + PI / 4), y + 78 * sin(i * PI / 2 + PI / 4), Z + 30] })), over(move(plate(model.star(46, 19), 12, 'neon', { bevel: 3, fan: true }), { at: [0, y, Z + 22] }), 4), move(block(40, 70, 24, navyM), { at: [0, y - 140, Z + 30] })); });
 
   // ================================= Drawing the machine =================================
   const STARS = Array.from({ length: 620 }, (_, i) => { const u = noise(i * 3 + 11) * 2 - 1, a = noise(i * 3 + 12) * tau, r = sqrt(1 - u * u); return [r * cos(a), u, r * sin(a), noise(i * 3 + 13) ** 2.6]; });
@@ -344,15 +359,18 @@
   }
 
   function scene(b, c, P, X, Y, T, o = {}) {
+    sceneView = { canvas: b, lean: { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a, grain: LITE ? 2 : 1 } };
     const pw = rise(T, CLICK + 0.3, CLICK + 3.4), rest = max(1 - 0.8 * rise(T, GONE + 0.4, SCREEN + 0.4), rise(T, SCREEN + 18.8, SCREEN + 20.6)), on = pw * rest, front = lerp(-140, 1400, phase(T, CLICK + 0.5, CLICK + 4.2)), hub = [HOLE[0], 0, HOLE[1]], items = [];
     const open = rise(T, OPEN, OPEN + 3.4) * (1 - rise(T, GONE + 1, GONE + 2.8)), size = 7.6 * rise(T, OPEN + 1.6, OPEN + 7) * (1 - rise(T, GONE + 0.7, GONE + 2.6)), eye = P.pos, ball = ballAt(T), ballOn = T > 30.6 && T < GONE - 0.1 && (T < SINK + 0.7 || T > KICK - 0.1), away = ball[0] < -308;
     // --- space outside, the galaxy under the table, and the dark round it
     full(b, X, Y, fade(b, 0, -Y, 0, Y, '#04051a', '#090b2c', '#050618'));
-    for (const [az, el, k, rot, al] of [[0.1, 0.24, 2.6, -0.16, 0.8], [-1.15, -0.35, 2.3, 0.5, 0.75], [1.05, -0.5, 2.4, -0.62, 0.85], [2.9, -0.4, 2.4, 0.2, 0.7]]) { const bandAt = space.farPoint(P, az, el); if (!bandAt || abs(bandAt[0]) > P.f * k * 0.6 + X || abs(bandAt[1]) > P.f * k * 0.5 + Y) continue; const w = P.f * k; b.save(); b.globalAlpha *= al; b.translate(bandAt[0], bandAt[1]); b.rotate(rot); b.drawImage(skyBand(), -w / 2, -w * 0.28, w, w * 0.56); b.restore(); }
-    starsIn(b, X, Y, STARS, s => P.proj([eye[0] + s[0] * 1e5, eye[1] + s[1] * 1e5, eye[2] + s[2] * 1e5]), 1);
-    const spinG = -0.024 * T, GR = 700, deepY = -120 - 40 * open; b.save(); b.globalAlpha *= (0.16 + 0.84 * on) * (1 - 0.35 * open);
-    model.sheet(b, P, (u, v) => { const x = (u - 0.5) * 2 * GR, z = (0.5 - v) * 2 * GR; return [HOLE[0] + x * cos(spinG) - z * sin(spinG), deepY, HOLE[1] + x * sin(spinG) + z * cos(spinG)]; }, galaxy(), { nu: 12, nv: 12 }); b.restore();
-    starsIn(b, X, Y, DEEP, s => P.proj(s), 1, 0.4 + 0.6 * on);
+    if (!benchOff('galaxy')) {
+      for (const [az, el, k, rot, al] of [[0.1, 0.24, 2.6, -0.16, 0.8], [-1.15, -0.35, 2.3, 0.5, 0.75], [1.05, -0.5, 2.4, -0.62, 0.85], [2.9, -0.4, 2.4, 0.2, 0.7]]) { const bandAt = space.farPoint(P, az, el); if (!bandAt || abs(bandAt[0]) > P.f * k * 0.6 + X || abs(bandAt[1]) > P.f * k * 0.5 + Y) continue; const w = P.f * k; b.save(); b.globalAlpha *= al; b.translate(bandAt[0], bandAt[1]); b.rotate(rot); b.drawImage(skyBand(), -w / 2, -w * 0.28, w, w * 0.56); b.restore(); }
+      starsIn(b, X, Y, STARS, s => P.proj([eye[0] + s[0] * 1e5, eye[1] + s[1] * 1e5, eye[2] + s[2] * 1e5]), 1);
+      const spinG = -0.024 * T, GR = 700, deepY = -120 - 40 * open; b.save(); b.globalAlpha *= (0.16 + 0.84 * on) * (1 - 0.35 * open);
+      model.sheet(b, P, (u, v) => { const x = (u - 0.5) * 2 * GR, z = (0.5 - v) * 2 * GR; return [HOLE[0] + x * cos(spinG) - z * sin(spinG), deepY, HOLE[1] + x * sin(spinG) + z * cos(spinG)]; }, galaxy(), { nu: 12, nv: 12 }); b.restore();
+      starsIn(b, X, Y, DEEP, s => P.proj(s), 1, 0.4 + 0.6 * on);
+    }
     const field = floorOf(P, OUTLINE);
     if (field.length > 2) { b.save(); b.beginPath(); b.rect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); pathOf(b, field); b.closePath(); b.fillStyle = rgba('#03040f', 0.55); b.fill('evenodd'); b.restore(); }
     // --- lamps
@@ -469,7 +487,7 @@
     }
     // --- the black hole, with everything behind it bent round it
     if (size > 0.05) { const at = [HOLE[0], lerp(-30, 46, rise(T, OPEN + 1.6, OPEN + 6)), HOLE[1]], d = depthKey(P, at); items.push({ d, draw: () => { const v = P.proj(at); if (!v) return; const u = P.f / v[2]; warpRound(b, v[0], v[1], size * 5.2 * 1.42 * u, size * 27 * u); const rot = turn(0.13, 0, 0.1); blackHole(b, P, at, size, { t: T, R: rot, spin: 1, power: rise(T, OPEN + 2.4, OPEN + 7) * (1 - 0.75 * rise(T, GONE + 0.2, GONE + 2)), warm: lerp(0.8, 1.06, rise(T, OPEN + 3, OPEN + 8)) }); b.save(); b.globalCompositeOperation = 'lighter'; glow(b, v[0], v[1], size * 26 * u, '#ff9a48', 0.2 * min(1, size / 7)); b.restore(); } }); }
-    if (T > OPEN + 1 && T < GONE + 1) dustIn(items, b, P, T);
+    if (!benchOff('effects') && T > OPEN + 1 && T < GONE + 1) dustIn(items, b, P, T);
     // --- the balls
     if (ballOn && T >= 31 && !away) { const dive = T > SPIN0 ? rise(T, GONE - 1.3, GONE - 0.1) : 0, d = depthKey(P, ball), q = P.proj(ball); if (q) items.push({ d: d - (riding(T) ? 0 : 6), draw: () => drawBall(b, P, ball, ballR(T), L, B, T, 1 - 0.82 * dive, dive) }); }
     for (const i of [0, 1]) { const at = steelAt(i, T); if (at) items.push({ d: depthKey(P, at) - (at[1] > BR + 4 ? 0 : 6), draw: () => steel(at) }); }
@@ -480,10 +498,13 @@
     if (near[0]) mini();
     if (gala > 0 && gala < 13) starRain(b, P, gala);
     // --- light in the air: the ball's tail, shots, knocks
-    if (ballOn && T > FIRE) tail(c, P, T, t => ballAt(max(FIRE, t)));
-    for (const i of [0, 1]) if (steelAt(i, T) && steelAt(i, T - 0.4)) tail(c, P, T, t => steelAt(i, t), '#b8d4ff');
-    for (const [t0, from, to, d] of BOLTS) { const u = phase(T, t0, t0 + d); if (u <= 0 || u >= 1) continue; const p = P.proj(mid(from, to, u)), q = P.proj(mid(from, to, max(0, u - 0.13))); if (p && q) { const z = P.f / p[2]; line(c, [q.slice(0, 2), p.slice(0, 2)], rgba(jark, 0.55), 13 * z); line(c, [q.slice(0, 2), p.slice(0, 2)], '#ffd8d0', 4 * z); glow(c, p[0], p[1], 34 * z, jark, 0.8); } }
-    for (const [t0, at, col, big] of KNOCKS()) { const u = phase(T, t0, t0 + 0.75); if (u <= 0 || u >= 1) continue; const p = P.proj(at); if (!p) continue; const z = P.f / p[2] * big, e = 1 - (1 - u) ** 3; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 70 * z, col, 0.7 * (1 - u)); ring(c, p[0], p[1], (14 + 44 * e) * z, rgba(col, (big > 1 ? 0.5 : 0.8) * (1 - u)), (big > 1.5 ? 1.5 : big > 1 ? 2 : 3.4) * z * (1 - u) + 0.5); for (let i = 0; i < 16; i++) { const a = noise(i + t0) * tau, r = (18 + 74 * noise(i + 3 + t0) * e) * z; line(c, [[p[0] + cos(a) * r, p[1] + sin(a) * r * 0.8], [p[0] + cos(a) * (r + 13 * z * (1 - u)), p[1] + sin(a) * (r + 13 * z * (1 - u)) * 0.8]], rgba(i % 3 ? goldH : col, 1 - u), max(1, 2 * z)); } c.restore(); }
+    if (!benchOff('effects')) {
+      if (ballOn && T > FIRE) tail(c, P, T, t => ballAt(max(FIRE, t)));
+      for (const i of [0, 1]) if (steelAt(i, T) && steelAt(i, T - 0.4)) tail(c, P, T, t => steelAt(i, t), '#b8d4ff');
+      for (const [t0, from, to, d] of BOLTS) { const u = phase(T, t0, t0 + d); if (u <= 0 || u >= 1) continue; const p = P.proj(mid(from, to, u)), q = P.proj(mid(from, to, max(0, u - 0.13))); if (p && q) { const z = P.f / p[2]; line(c, [q.slice(0, 2), p.slice(0, 2)], rgba(jark, 0.55), 13 * z); line(c, [q.slice(0, 2), p.slice(0, 2)], '#ffd8d0', 4 * z); glow(c, p[0], p[1], 34 * z, jark, 0.8); } }
+      for (const [t0, at, col, big] of KNOCKS()) { const u = phase(T, t0, t0 + 0.75); if (u <= 0 || u >= 1) continue; const p = P.proj(at); if (!p) continue; const z = P.f / p[2] * big, e = 1 - (1 - u) ** 3; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 70 * z, col, 0.7 * (1 - u)); ring(c, p[0], p[1], (14 + 44 * e) * z, rgba(col, (big > 1 ? 0.5 : 0.8) * (1 - u)), (big > 1.5 ? 1.5 : big > 1 ? 2 : 3.4) * z * (1 - u) + 0.5); for (let i = 0; i < 16; i++) { const a = noise(i + t0) * tau, r = (18 + 74 * noise(i + 3 + t0) * e) * z; line(c, [[p[0] + cos(a) * r, p[1] + sin(a) * r * 0.8], [p[0] + cos(a) * (r + 13 * z * (1 - u)), p[1] + sin(a) * (r + 13 * z * (1 - u)) * 0.8]], rgba(i % 3 ? goldH : col, 1 - u), max(1, 2 * z)); } c.restore(); }
+    }
+    sceneView = null;
   }
   // The jackpot party round the machine: two slow searchlights and bursts of stars in the sky behind it, and gold stars thrown out
   // over the table. All of it swells and fades, nothing flashes.
@@ -688,6 +709,7 @@
     g.restore(); times(g, s, CLAMP1 + 0.25, 15.7, 10, 72, 96, 34); g.restore();
   }
   function drawScreen(b, c, P, X, Y, T) {
+    if (benchOff('screen')) return;
     const y0 = SCR.y0, y1 = y0 + SH, q = [[SCR.x0, y0], [-SCR.x0, y0], [-SCR.x0, y1], [SCR.x0, y1]].map(([x, y]) => [x, y, SCR.z]); if (!seen(P, [0, (y0 + y1) / 2, SCR.z], 480, X, Y)) return;
     const D = dots(), v = P.view([0, (y0 + y1) / 2, SCR.z]); if (v[2] < 60) return;
     D.show(floor(T * 15), g => T < SCREEN ? board(g, T) : show(g, min(34, T - SCREEN)));
@@ -779,6 +801,16 @@
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
   themes.kyuranger = {
     get charge() { return reduced() ? undefined : charge; },
-    get flight() { return reduced() ? undefined : flight; }
+    get flight() { return reduced() ? undefined : flight; },
+    bench: {
+      covers: true,
+      moments: [10, 20, 30, 50, 70, 90, 110, 120, 140, 150],
+      layers: {
+        galaxy: [10, 20, 30, 50, 70, 90, 110, 120, 140, 150],
+        screen: [50, 54, 60, 100, 110, 120, 140, 150],
+        effects: [30, 50, 70, 90, 110, 120, 140, 150]
+      },
+      ready: () => { PREP.forEach(f => f()); dots(); PATH(); STEEL(); }
+    }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
