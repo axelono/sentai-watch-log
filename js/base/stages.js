@@ -118,7 +118,7 @@ export const cave = {
     // the hoist, with metal for the next part swinging on its hook
     const hx = full ? R.x + R.h * 0.86 : half * 0.62, hz = full ? 150 : 200, top = h.top * 0.98, hy = h.top * (full ? 0.66 : 0.6), a = e.still ? 0 : 0.05 * Math.sin(e.t * 0.9), [ax, ay] = e.at(hx, top, hz), [bx, by] = e.at(hx, hy, hz), s = e.s(hz);
     c.save(); c.translate(ax, ay); c.rotate(a); chain(c, -5 * s, 0, -5 * s, by - ay, 3 * s); chain(c, 5 * s, 0, 5 * s, by - ay, 3 * s); c.fillStyle = fade(c, -13 * s, 0, 13 * s, 0, '#e07a3a', '#a2492b', '#5a2413'); c.fillRect(-13 * s, by - ay - 4 * s, 26 * s, 18 * s); line(c, [[0, by - ay + 14 * s], [0, by - ay + 26 * s]], '#c9c4b8', 3 * s);
-    if (st.next < st.parts) stock(c, by - ay + 24 * s, 0.9 * s);
+    if (st.next < st.parts) stock(c, by - ay + 24 * s, 0.9 * s, st);
     c.restore();
   },
   // under its feet: a low stand of sleepers it doesn't quite reach

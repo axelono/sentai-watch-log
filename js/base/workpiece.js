@@ -6,6 +6,7 @@ import { mood, planks, blot, hazard } from './props.js';
 import { weld } from './stages.js';
 import { person } from './puppet.js';
 import { napping } from './rest.js';
+import { day } from './day.js';
 import { piece, drawPiece, jobOf, workPoint, onPiece, layOut } from '../partwork.js';
 
 onPiece(() => { for (const f of allFloors()) f.dirty = true; wake(); });
@@ -57,7 +58,7 @@ const LOOK = { armL: -0.1, foreL: 0.35, armR: 0.75, foreR: 2.0, head: 0.08, ches
 
 // The trestle of the cave and the workshop, the piece leaning on it and the mechanic it was given to.
 export function trestle(c, e, h, stage, off) {
-  const { era, R, full, st } = h, p = current(st.work, stage); if (!st.work) return; const x = full ? R.x + R.h * (stage ? 0.64 : 0.6) : R.x - R.h * 0.285, z = full ? 44 : -4, k = full ? 1 : 0.8, y0 = full ? 0 : 6, tall = full ? 74 : 62, W = 104 * k, H = 92 * k, top = 34 * k;
+  const { era, R, full, st } = h, p = current(st.work, stage); if (!st.work || treeUp()) return; const x = full ? R.x + R.h * (stage ? 0.64 : 0.6) : R.x - R.h * 0.285, z = full ? 44 : -4, k = full ? 1 : 0.8, y0 = full ? 0 : 6, tall = full ? 74 : 62, W = 104 * k, H = 92 * k, top = 34 * k;
   blot(c, e, x, y0, z, 66 * k, 0.5);
   e.layer(c, 'trestle', z, [x - W / 2 - 14, y0, x + W / 2 + 14, y0 + top + H + 8], g => { g.translate(0, -y0); const wood = '#94693c', col = stage ? era.trim : wood; for (const s of [-1, 1]) { line(g, [[x + s * W * 0.3, -top - H * 0.8], [x + s * W * 0.46, 0]], deep(col, 0.5), 7 * k); line(g, [[x + s * W * 0.3, -top - H * 0.8], [x + s * W * 0.46, 0]], light(col, 0.12), 4.4 * k); } if (stage) { g.fillStyle = fade(g, 0, -top, 0, -top + 9 * k, light(era.steel, 0.4), deep(era.steel, 0.3)); g.fillRect(x - W * 0.52, -top, W * 1.04, 8 * k); hazard(g, x - W * 0.52, -top + 3 * k, W * 1.04, 5 * k, era.floorLine); } else planks(g, x - W * 0.54, -top, W * 1.08, 9 * k, 1, wood, 5, true); line(g, [[x - W * 0.3, -top - H * 0.8], [x + W * 0.3, -top - H * 0.8]], deep(col, 0.2), 5 * k); });
   const s = e.s(z), X = e.X(x, z), Y = e.Y(y0 + top, z); let box = [X - W * 0.4 * s, Y - H * 0.8 * s, W * 0.8 * s, H * 0.8 * s];
@@ -74,14 +75,18 @@ export function floating(c, e, h, stage) {
   const { R, era, grow, st, full, half } = h, a = clamp((grow - 0.5) * 2, 0, 1), x = full ? R.x + R.h * 0.62 : half * 0.53, z = full ? 150 : 190, s = e.s(z), X = e.X(x, z), Y = e.Y(0, z), H = h.top * (full ? 0.5 : 0.42) * s, hue = stage > 3 ? '#ffe2a0' : era.accent;
   c.save(); c.globalCompositeOperation = 'lighter'; poly(c, [[X - 26 * s, Y], [X + 26 * s, Y], [X + 66 * s, Y - H], [X - 66 * s, Y - H]], fade(c, 0, Y, 0, Y - H, rgba(hue, 0.5 * a), rgba(hue, 0.14 * a), rgba(hue, 0))); c.restore();
   e.layer(c, 'emit', z, [x - 44, 0, x + 44, 24], g => { poly(g, [[x - 42, 0], [x - 34, -16], [x + 34, -16], [x + 42, 0]], fade(g, x - 40, 0, x + 40, 0, '#dfe8ff', era.steel, deep(era.steel, 0.5))); g.fillStyle = era.lampHot; g.fillRect(x - 28, -19, 56, 4); });
-  const p = current(st.work, stage); if (!p) return; const job = jobOf(st.work.watched, st.work.episodes), k = Math.min((full ? 158 : 100) / p.w, (full ? 124 : 92) / p.h, 0.8) * s, bob = e.still ? 0 : 4 * Math.sin(e.t * 0.9), w = p.w * k, hh = p.h * k, cy = Y - H * (full ? 0.66 : 0.6) + bob, ring = q => { c.beginPath(); c.ellipse(X, cy + Math.sin((e.still ? 1 : e.t) * 0.7) * hh * 0.5, Math.max(w, hh) * 0.62, 9 * s, 0, q ? 0 : Math.PI, q ? Math.PI : tau); for (const [l, o] of [[6, 0.25], [2, 0.95]]) { c.strokeStyle = rgba(hue, o * a); c.lineWidth = l * s; c.stroke(); } };
+  const p = current(st.work, stage); if (!p) return; const job = jobOf(st.work.watched, st.work.episodes), k = Math.min((full ? 158 : 100) / p.w, (full ? 124 : 92) / p.h, 0.8) * s, bob = e.still ? 0 : 4 * Math.sin(e.t * 0.9), w = p.w * k, hh = p.h * k, cy = Y - H * (treeUp() ? full ? 0.98 : 0.86 : full ? 0.66 : 0.6) + bob, ring = q => { c.beginPath(); c.ellipse(X, cy + Math.sin((e.still ? 1 : e.t) * 0.7) * hh * 0.5, Math.max(w, hh) * 0.62, 9 * s, 0, q ? 0 : Math.PI, q ? Math.PI : tau); for (const [l, o] of [[6, 0.25], [2, 0.95]]) { c.strokeStyle = rgba(hue, o * a); c.lineWidth = l * s; c.stroke(); } };
   if (stage > 3) ring(0); c.save(); c.globalAlpha *= a; c.shadowColor = hue; c.shadowBlur = 14; c.drawImage(p.pic, X - w / 2, cy - hh / 2, w, hh); c.restore(); if (stage > 3) ring(1);
   const [on] = e.still ? [0.6] : turn(e.t), [px, py] = workPoint(job, e.t); atWork(c, job.step, stage, X - w / 2 + w * px, cy - hh / 2 + hh * py, s * 0.9, e.t, on * a, { col: paintOf(st.work.n) });
 }
 // On the assembly line the arm holds it out, and the work shows on it.
 export function onArm(c, e, st, x, y, k) { const job = jobOf(st.work.watched, st.work.episodes), [on] = e.still ? [0.6] : turn(e.t), [px, py] = workPoint(job, e.t); atWork(c, job.step, 2, x + (px - 0.5) * 70 * k, y + py * 52 * k, k, e.t, on, { bare: true, col: paintOf(st.work.n) }); }
+// While the holiday tree stands where the trestle does, the piece itself hangs from the hoist.
+export const treeUp = () => !!day.up?.has('tree');
 // Plate and beams on a hook: what the hoist and the crane carry.
-export function stock(c, y, k = 1) { for (const q of [-1, 1]) line(c, [[0, y], [q * 34 * k, y + 22 * k]], '#1a1d22', 1.8 * k); for (let i = 0; i < 3; i++) { const Y = y + (22 + i * 9) * k, w = (88 - i * 8) * k; c.fillStyle = fade(c, 0, Y, 0, Y + 8 * k, '#a7aeb4', '#6d747a', '#3d4348'); c.fillRect(-w / 2, Y, w, 7.6 * k); c.fillStyle = 'rgba(160,86,40,.35)'; c.fillRect(-w * (0.4 - 0.2 * i), Y + 2 * k, w * 0.3, 4 * k); } }
+export function stock(c, y, k = 1, st = null) {
+  const p = st?.work && treeUp() ? current(st.work, st.stage) : null; if (p) { const q = Math.min(112 / p.w, 92 / p.h, 0.7) * k, w = p.w * q; for (const s of [-1, 1]) line(c, [[0, y], [s * w * 0.4, y + 24 * k]], '#1a1d22', 1.8 * k); c.drawImage(p.pic, -w / 2, y + 20 * k, w, p.h * q); return; }
+  for (const q of [-1, 1]) line(c, [[0, y], [q * 34 * k, y + 22 * k]], '#1a1d22', 1.8 * k); for (let i = 0; i < 3; i++) { const Y = y + (22 + i * 9) * k, w = (88 - i * 8) * k; c.fillStyle = fade(c, 0, Y, 0, Y + 8 * k, '#a7aeb4', '#6d747a', '#3d4348'); c.fillRect(-w / 2, Y, w, 7.6 * k); c.fillStyle = 'rgba(160,86,40,.35)'; c.fillRect(-w * (0.4 - 0.2 * i), Y + 2 * k, w * 0.3, 4 * k); } }
 
 // ---------- the workbench, close up ----------
 let run = 0;

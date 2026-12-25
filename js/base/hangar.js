@@ -248,7 +248,7 @@ function crane(c, e, era, half, top, st, R) {
   c.save(); c.translate(X, Y + 12 * s); c.rotate(sway); c.scale(s, s);
   for (const k of [-9, 9]) line(c, [[k, 0], [k * 0.5, drop]], '#15181c', 1.8);
   c.fillStyle = fade(c, -11, 0, 11, 0, light(era.floorLine, 0.3), era.floorLine, deep(era.floorLine, 0.5)); c.fillRect(-11, drop, 22, 15);
-  if (st.next < st.parts) stock(c, drop + 14, e.full ? 1.25 : 0.95);
+  if (st.next < st.parts) stock(c, drop + 14, e.full ? 1.25 : 0.95, st);
   c.restore();
 }
 
