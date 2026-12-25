@@ -3,6 +3,7 @@
 // screens see it either side of the building; phones see it over the roof.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, floorOf } from './engine.js';
 import { groundWings, skyWing } from './wings.js';
+import { skyFestive } from './festive.js';
 import { models, truck, machine, crew, stand, walker, panel, girder, tower, hazard, pipe, lampStrip, flatFont, plateFont, blot, crate, once } from './props.js';
 
 // The ground's height in this room's world.
@@ -15,8 +16,11 @@ export function sky(c, e, era) {
   c.fillStyle = g; c.fillRect(-e.W / 2, -e.fy, e.W, e.H);
   // stars high up, the sun low on the right
   for (let i = 0; i < 60; i++) { const x = (noise(i) - 0.5) * e.W, y = hz - 420 - 480 * noise(i + 50); if (y > e.view[0] && y < e.view[1]) disc(c, x, y, 0.5 + noise(i + 9), rgba('#ffffff', 0.25 + 0.5 * noise(i + 20))); }
-  const sx = e.W * (e.full ? 0.4 : 0.3), sy = hz - (e.full ? 210 : 290);
-  glow(c, sx, sy, 210, era.sun, 0.8); disc(c, sx, sy, 30, era.sun);
+  // on the first morning of the year it comes up slowly, and on New Year's Eve it is the moon
+  const up = !era.rise || e.still ? 1 : ease(clamp(e.t / 55, 0, 1)), sx = e.W * (e.full ? 0.4 : 0.3), sy = hz - lerp(e.full ? 20 : 150, e.full ? 210 : 290, up) - (era.moon ? 60 : 0);
+  if (up < 1) { c.fillStyle = `rgba(16,20,58,${0.5 * (1 - up)})`; c.fillRect(-e.W / 2, -e.fy, e.W, e.H); }
+  glow(c, sx, sy, era.moon ? 120 : era.rise ? 300 : 210, era.sun, era.moon ? 0.5 : 0.8); disc(c, sx, sy, era.moon ? 20 : era.rise ? 36 : 30, era.sun); if (era.moon) { disc(c, sx - 6, sy - 4, 4.4, 'rgba(120,132,170,.35)'); disc(c, sx + 5, sy + 6, 3, 'rgba(120,132,170,.35)'); }
+  return [sx, sy];
 }
 export function clouds(c, e, era) {
   for (const [i, z, y, h] of [[0, 5200, 1500, 520], [1, 3600, 1150, 420]]) {
@@ -162,7 +166,7 @@ export function outside(c, e, era, band) {
   c.save();
   if (band !== 'sky') { const w = e.W / 2, o = e.open + 20; c.beginPath(); c.rect(-w, -e.fy, w - o, e.H); c.rect(o, -e.fy, w - o, e.H); c.clip(); }
   // a phone only sees the city over the roof, so there it stands higher
-  sky(c, e, era); clouds(c, e, era); city(c, e, era, e.full ? gy : Math.max(gy, -330));
+  const sun = sky(c, e, era); clouds(c, e, era); if (band === 'sky') skyFestive(c, e, sun); city(c, e, era, e.full ? gy : Math.max(gy, -330));
   if (band === 'sky') skyWing(c, e, era);
   if (e.full) grounds(c, e, era, gy); else groundWings(c, e, era, gy);
   c.restore();

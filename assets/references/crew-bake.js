@@ -36,7 +36,7 @@ function hat(col) {
     M.over(M.move(M.block(3.4, 1.8, 22, rim, { bevel: 0.7 }), { at: [0, 30, 0] }), 4));
 }
 const people = new Map();
-function person(era, i, kind) {
+export function person(era, i, kind) {
   const key = era.suits[0] + era.hat + i + kind;
   if (!people.has(key)) {
     const suit = era.suits[i % 3], skin = SKINS[(i * 5 + 1) % 4], hair = HAIRS[(i * 3) % 4], officer = kind === 'o';
@@ -163,28 +163,17 @@ export function bakeTeam() {
   });
   return out;
 }
-// The couple under the mistletoe (js/base/festive.js): two of the crew off duty, helmets left behind, in one picture.
-const HUG = {
-  left: { ...poses.stand, chest: [-0.12, 0, 0], armL: [0.5, 0, 0.3], foreL: [0.95, -0.7, 0], armR: [0.35, 0, -0.35], foreR: [1.05, 0.8, 0], head: [-0.12, 0, 0.1] },
-  right: { ...poses.stand, chest: [-0.1, 0, 0], armL: [1.5, 0, 0.45], foreL: [0.85, -0.9, 0], armR: [1.6, 0, -0.45], foreR: [0.7, 0.9, 0], head: [0.22, 0, 0.1], shinR: [-1.15, 0, 0], legR: [0.12, 0, -0.04] },
-};
-export function bakeCouple() {
-  const out = document.createElement('canvas'), big = document.createElement('canvas'), W = 220, H = 184, k = W / 280;
-  out.width = W; out.height = H; big.width = W * OVER; big.height = H * OVER;
-  const c = big.getContext('2d'), L = M.lamps(CREWS.showa.lights), hairCol = '#6b2f1c', hair = M.mats.paint(hairCol);
+// The couple under the mistletoe: two of the crew off duty, helmets left behind (puppet-bake.js cuts them up).
+export function pair() {
+  const L = M.lamps(CREWS.showa.lights), hairCol = '#6b2f1c', hair = M.mats.paint(hairCol);
   const long = M.join(M.move(M.loft([{ y: -20, rx: 5, rz: 3, z: 11 }, { y: -8, rx: 10, rz: 5, z: 10.5 }, { y: 8, rx: 11.6, rz: 7, z: 7.5 }, { y: 19, rx: 9, rz: 7, z: 4 }]).mesh(16, 8, hair), {}));
   const look = (suit, skin, h) => ({ jacket: suit, trousers: suit, shirt: light(suit, 0.45), tie: light(suit, 0.45), lapel: deep(suit, 0.2), shoe: '#2a2420', skin, hair: h });
   const one = M.figure('person', { tall: 1.03, drop: ['badge', 'cap'], look: look('#d8642a', '#c68a62', '#1a1416'), L });
   const two = M.figure('person', { tall: 0.96, drop: ['badge', 'cap'], look: look('#d9b878', '#f0c6a2', hairCol), L, add: { head: long } });
-  c.lineJoin = 'round'; c.setTransform(k * OVER, 0, 0, k * OVER, big.width / 2, (CELL.hi - 100) * k * OVER);
-  one.draw(c, P, { x: -GAP, y: 0, z: 0, yaw: -B * 0.9, scale: 1 }, HUG.left, 0);
-  two.draw(c, P, { x: GAP, y: 0, z: -6, yaw: B * 0.9, scale: 1 }, HUG.right, 0);
-  const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; o.drawImage(big, 0, 0, W, H);
-  return out;
+  return [one, two];
 }
-const GAP = 15.5;
-if (document.getElementById('sheets')) for (const name of [...Object.keys(CREWS), 'team', 'couple'].filter(n => !location.search || location.search === '?' + n)) { // ?team or ?couple bakes that one alone
-  const sheet = name === 'team' ? bakeTeam() : name === 'couple' ? bakeCouple() : bake(name), link = document.createElement('a');
-  link.download = name === 'team' || name === 'couple' ? name + '.webp' : 'crew-' + name + '.webp'; link.textContent = 'Save ' + link.download; link.href = sheet.toDataURL('image/webp', 0.9);
+if (document.getElementById('sheets')) for (const name of [...Object.keys(CREWS), 'team'].filter(n => !location.search || location.search === '?' + n)) { // ?team bakes that one alone
+  const sheet = name === 'team' ? bakeTeam() : bake(name), link = document.createElement('a');
+  link.download = name === 'team' ? name + '.webp' : 'crew-' + name + '.webp'; link.textContent = 'Save ' + link.download; link.href = sheet.toDataURL('image/webp', 0.9);
   document.getElementById('sheets').append(link, sheet);
 }
