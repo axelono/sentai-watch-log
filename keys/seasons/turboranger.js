@@ -404,10 +404,10 @@ return out;
   // A mesh of flat facets from points and triangles, lit face by face.
   const facets = (V, T) => ({ V, F: T.map(([a, b, d, m]) => { let n = norm(cross(sub(V[d], V[a]), sub(V[b], V[a]))), v = [a, b, d]; if (n[2] > 0) { n = n.map(x => -x); v = [a, d, b]; } return { v, n, m }; }) });
   const demonFace = lazy(() => {
-    const rim = maskLine.slice(0, 14).map(([x, y]) => [x, y, abs(x) * 0.16 + (y > 150 ? 26 : 0)]), inn = [[0, 40, -86], [0, -20, -104], [0, -96, -70], [-78, 62, -62], [78, 62, -62], [-116, -14, -34], [116, -14, -34], [-62, -74, -52], [62, -74, -52]], V = [...rim, ...inn], o = 14, A = maskM, D1 = maskD;
+    const rim = maskLine.slice(0, 14).map(([x, y]) => [x, y, abs(x) * 0.16 + (y > 150 ? 26 : 0)]), inn = [[0, 40, -86], [0, -20, -104], [0, -96, -70], [-78, 62, -62], [78, 62, -62], [-116, -14, -34], [116, -14, -34], [-62, -74, -52], [62, -74, -52]], V = [...rim, ...inn], o = 14, A = maskM, D1 = maskD, BACK = mats.matte('#e9d9b4');
     const T = [[0, 1, 2, A], [0, 2, o + 5, A], [2, 3, o + 5, D1], [3, 4, o + 7, D1], [3, o + 7, o + 5, A], [4, 5, o + 2, D1], [4, o + 2, o + 7, A], [5, 6, o + 2, D1], [6, o + 8, o + 2, A], [6, 7, o + 8, D1], [7, o + 6, o + 8, A], [7, 8, o + 6, D1], [8, 9, 10, A], [8, 10, o + 6, A], [10, 11, o + 4, D1], [10, o + 4, o + 6, A], [11, 12, o + 4, D1], [12, o, o + 4, A], [12, 13, o + 3, D1], [12, o + 3, o, A], [13, 0, o + 3, D1], [0, o + 5, o + 3, A], [o, o + 3, o + 1, A], [o + 3, o + 5, o + 1, D1], [o + 5, o + 7, o + 1, A], [o + 7, o + 2, o + 1, D1], [o, o + 1, o + 4, D1], [o + 4, o + 1, o + 6, A], [o + 6, o + 1, o + 8, D1], [o + 8, o + 1, o + 2, A]];
     const contour = over(tube(maskLine.slice(0, 14).map(([x, y]) => [x, y, abs(x) * 0.16 + (y > 150 ? 26 : 0) - 4]), 8, 5, mats.matte(ink), { closed: true }), 10);
-    return join(facets(V, T), contour, move(plate0(maskLine.slice(0, 14).map(p => [p[0] * 0.97, p[1] * 0.97]), 30, mats.matte('#e9d9b4'), { fan: true }), { at: [0, 0, 24] }),
+    return join(facets(V, T), contour, { V: V.map(([x, y, z]) => [x * 0.98, y * 0.98, z + 9]), F: facets(V, T).F.map(f => ({ v: [...f.v].reverse(), n: f.n.map(q => -q), m: BACK })) },
       ...sides.flatMap(s => [tube(list(9, i => { const u = i / 8; return [s * (104 + 96 * sin(u * 1.7)), 70 + 210 * u, 20 - 46 * sin(u * 2.4)]; }), u => 34 * (1 - u) ** 0.8 + 1, 8, nibM), over(tube(eyeLine(s).slice(0, 4).map(([x, y]) => [x * 1.06, y + 8, -100 + abs(x) * 0.42]), 7, 5, mats.matte(ink), { closed: true }), 16)]));
   });
   const eyeMesh = lazy(() => sides.map(s => { const p = eyeLine(s).slice(0, 4).map(([x, y]) => [x * 1.06, y + 8, -103 + abs(x) * 0.42]); return facets(p, [[0, 1, 2, mats.glow('#ff6a3c')], [0, 2, 3, mats.glow('#ffb347')]]); }));
@@ -432,14 +432,14 @@ return out;
   // ---- Who is where. t is the time inside the second act. ----
   const A2 = T => T - ACT2, A3 = T => T - ACT3;
   // The race: one line that every car follows, each a little later than the one before.
-  const RUN = route([[-1.2, [0, -540]], [0, [10, -190]], [1.2, [60, 420]], [2.3, [250, 930]], [3.1, [500, 1130]], [3.9, [770, 960]], [5, [650, 380]], [6.2, [330, -130]], [7.5, [-170, -520]], [8.7, [-150, -930]], [10, [420, -1020]], [11.4, [1010, -700]], [12.6, [1500, -480]], [13.8, [1960, -330]], [15, [2160, 60]], [16, [2230, 460]], [16.8, [2270, 640]], [17.5, RAMP.a]]);
-  const RUN2 = route([[22.6, [-32, -20]], [23.8, [-470, -190]], [25.2, [-800, -420]], [26.4, [-740, -830]], [27.6, [-380, -930]], [28.9, [60, -760]], [29.8, [430, -440]], [30.6, [556 * cos(-0.2), 556 * sin(-0.2)]]]);
+  const RUN = route([[-1.2, [0, -540]], [0, [10, -190]], [1.2, [60, 420]], [2.3, [250, 930]], [3.1, [500, 1130]], [3.9, [770, 960]], [5, [650, 380]], [6.2, [330, -130]], [7.5, [-170, -520]], [8.7, [-150, -930]], [10, [420, -1020]], [11.4, [1010, -700]], [12.6, [1500, -480]], [13.8, [1960, -330]], [15.05, [2190, -10]], [16.15, [2262, 310]], [16.95, [2272, 556]], [17.26, [2250, 652]], [17.5, RAMP.a]]);
+  const RUN2 = route([[21.7, [330, 120]], [22.6, [-32, -20]], [23.7, [-470, -190]], [24.95, [-790, -420]], [26.25, [-740, -830]], [27.42, [-380, -930]], [28.78, [60, -760]], [29.8, [430, -440]], [30.6, [556 * cos(-0.2), 556 * sin(-0.2)]]]);
   const UP0 = 17.5, UP1 = 19.7, AIR = 22.6, RING = 556;
   const lagOf = t => 0.62;
   const bearing = j => tau * j / 5 + 0.35, ringTurn = t => { const u = (t - 30.6) / 13; return lerp(-0.2, 0.35 + 2 * tau, u + 0.035 * sin(u * tau)); };
   function runAt(t) { // the leader's line: [x, y, z, pitch, roll]
     if (t < UP0) { const p = RUN(t); return [p[0], 0, p[1], 0, 0]; }
-    if (t < UP1) { const u = (t - UP0) / (UP1 - UP0), v = u * (0.72 + 0.28 * u), y = TOP + 16 + v * (RAMP.h - 14); return [lerp(RAMP.a[0], RAMP.b[0], v), y, lerp(RAMP.a[1], RAMP.b[1], v), RAMP.tip, 0]; }
+    if (t < UP1) { const u = (t - UP0) / (UP1 - UP0), v = u * (0.86 + 0.14 * u), y = TOP + 16 + v * (RAMP.h - 14); return [lerp(RAMP.a[0], RAMP.b[0], v), y, lerp(RAMP.a[1], RAMP.b[1], v), RAMP.tip, 0]; }
     if (t < AIR) { const u = (t - UP1) / (AIR - UP1); return [lerp(RAMP.b[0], -32, u), lerp(RAMP.h - 6, 0, u) + 1050 * u * (1 - u), lerp(RAMP.b[1], -20, u), lerp(RAMP.tip, -0.3, rise(u, 0, 1)) * (1 - rise(u, 0.9, 1)), tau * rise(u, 0.08, 0.9)]; }
     if (t < 30.6) { const p = RUN2(t); return [p[0], 0, p[1], 0, 0]; }
     const a = ringTurn(t); return [RING * cos(a), 0, RING * sin(a), 0, 0];
@@ -453,18 +453,18 @@ return out;
   const LANE = [0, 1, -1, 1, -1], LINEX = [2, 0, 3, 1, 4].map(k => (k - 2) * 196); // where each waits in the line
   // The car whose finished line the demon scratches out: it brakes, comes back for the gap and lays it again. Its way along its
   // loop is its own; the other four go round evenly. All five close the seal together.
-  const REDO = { i: 2, from: 0.33, to: 0.47, cut0: 47, cut1: 47.65, stop: 48.35, back: 49.2, go: 49.4 }, redoJ = (5 - REDO.i) % 5;
+  const REDO = { i: 2, top: 0.72, from: 0.4, to: 0.53, cut0: 47.4, cut1: 47.95, stop: 48.25, back: 49.02, go: 49.2 }, redoJ = (5 - REDO.i) % 5;
   const evenly = t => clamp((t - DRAW0) / (DRAW1 - DRAW0), 0, 1);
   function progress(j, t) {
     if (j !== redoJ || t <= DRAW0 || t >= DRAW1) return evenly(t); const q = REDO;
-    if (t < q.stop) { const x = (t - DRAW0) / (q.stop - DRAW0); return 0.63 * (x < 0.86 ? x * 1.075 : 0.9245 + 0.0755 * sin((x - 0.86) / 0.14 * PI / 2)); }
-    if (t < q.go) return lerp(0.63, q.from - 0.03, rise(t, q.stop + 0.1, q.back));
+    if (t < q.stop) { const x = (t - DRAW0) / (q.stop - DRAW0); return q.top * (x < 0.86 ? x * 1.075 : 0.9245 + 0.0755 * sin((x - 0.86) / 0.14 * PI / 2)); }
+    if (t < q.go) return lerp(q.top, q.from - 0.03, rise(t, q.stop + 0.1, q.back));
     const x = (t - q.go) / (DRAW1 - q.go); return lerp(q.from - 0.03, 1, 0.55 * x + 0.45 * x * x * (3 - 2 * x));
   }
   // What is on the page of loop j: runs of [from, to].
   function laid(j, t) {
     const u = progress(j, t), q = REDO; if (j !== redoJ || t < q.cut0) return [[0, u]]; if (t >= DRAW1) return [[0, 1]];
-    const end = lerp(q.from, q.to, rise(t, q.cut0, q.cut1)), top = t < q.stop ? u : 0.63; if (t < q.go || u < q.from) return [[0, q.from], [end, top]];
+    const end = lerp(q.from, q.to, rise(t, q.cut0, q.cut1)), top = t < q.stop ? u : q.top; if (t < q.go || u < q.from) return [[0, q.from], [end, top]];
     return u < q.to ? [[0, u], [q.to, top]] : [[0, max(u, top)]];
   }
   function carLine(i, t) { // where car i would be if nobody struck at it
@@ -482,12 +482,12 @@ return out;
   function carState(i, t) {
     const h = 0.04 + 0.26 * max(0, 1 - abs(t - i * 0.62 - UP0) / 0.4), p = carPos(i, t), a = carPos(i, t - h), b = carPos(i, t + h); let dx = b[0] - a[0], dz = b[2] - a[2]; const v = hypot(dx, dz) / h / 2; let yaw = v < 2 ? PI : atan2(-dx, -dz); if (t - i * 0.62 < 2 && t < DRAW0) yaw = PI + atan2(sin(yaw - PI), cos(yaw - PI)) * rise(v, 2, 160);
     const far = carPos(i, t + 0.3), old = carPos(i, t - 0.3), y1 = atan2(-(far[0] - p[0]), -(far[2] - p[2])), y0 = atan2(-(p[0] - old[0]), -(p[2] - old[2])); let bendy = y1 - y0; bendy = t - i * 0.62 < 0.3 ? 0 : atan2(sin(bendy), cos(bendy));
-    const drift = p[1] > 2 ? 0 : clamp(bendy, -1, 1) * 0.55; let still = 0;
+    const lag = t - i * 0.62, up = lag < UP0 + 0.3 ? rise(lag, UP0 - 0.12, UP0 + 0.1) : 1, drift = clamp(bendy, -1, 1) * 0.55 * (lag < AIR ? 1 - rise(lag, UP0 - 0.5, UP0) : rise(lag, AIR + 0.05, AIR + 0.6)), deskY = onPage(p[0], p[2]); let still = 0;
     if (t > DRAW1 + 1.6) { const w = rise(t, DRAW1 + 1.6, DRAW1 + 4), face = atan2(p[0], p[2]); let d = face - yaw; d = atan2(sin(d), cos(d)); yaw = v < 4 && w > 0.98 ? face : yaw + d * w; still = w; }
     const wild = spinOut(i, t); if (i === REDO.i && t > DRAW0 + 1 && t < DRAW1 - 0.05) { // round on the handbrake, twice
       const u = progress(redoJ, t), e = loopAt(redoJ, u + 0.004), f = loopAt(redoJ, u - 0.004); yaw = atan2(f[0] - e[0], f[1] - e[1]) + PI * (rise(t, REDO.stop - 0.45, REDO.stop + 0.3) + rise(t, REDO.back - 0.15, REDO.go + 0.2)); still = rise(t, REDO.stop - 0.6, REDO.stop - 0.4) * (1 - rise(t, REDO.go + 0.2, REDO.go + 0.6)); }
-    yaw += wild.yaw; const y = p[1] > 2 ? p[1] : max(p[1], onPage(p[0], p[2]));
-    return { at: [p[0], y, p[2]], R: turn(p[3] + 0.0, yaw + drift * (1 - still), p[4] - clamp(bendy, -1, 1) * 0.08), spin: roll1(i, t), steer: clamp(bendy, -0.6, 0.6), v, slide: max(abs(drift) * v, wild.slide), air: p[1] > 2 && t - i * 0.62 > UP1 ? 1 : 0, floor: p[1] > 2 ? (t - i * 0.62 > UP1 ? 0 : p[1] - 2) : onPage(p[0], p[2]), yaw };
+    yaw += wild.yaw; const y = lag < UP1 ? lerp(deskY, p[1], up) : p[1] > 2 ? p[1] : deskY;
+    return { at: [p[0], y, p[2]], R: turn(p[3] * (lag < UP1 ? rise(lag, UP0 - 0.06, UP0 + 0.2) : 1), yaw + drift * (1 - still), p[4] - clamp(bendy, -1, 1) * 0.08), spin: roll1(i, t), steer: clamp(bendy, -0.6, 0.6), v, slide: max(abs(drift) * v, wild.slide), air: p[1] > 2 && t - i * 0.62 > UP1 ? 1 : 0, floor: lag < UP1 ? lerp(deskY, p[1] - 2, up) : p[1] > 2 ? 0 : deskY, yaw };
   }
   const roll1 = (i, t) => t * 640; // how far the wheels have turned, near enough at toy speed
 
@@ -514,11 +514,11 @@ return out;
   const IN3 = 64, FIGHT = [
     { t: 1.3, who: 2 }, { t: 5.3, who: 1 }, { t: 7.15, who: 2 }, { t: 8.55, who: 3 },
     { t: 10.3, kind: 'swat', at: [330, -1185] },
-    { t: 13.1, who: 3 }, { t: 24.2, who: 1 }, { t: 26.9, who: 2 }, { t: 29.1, who: 2 },
+    { t: 13.1, who: 3 }, { t: 24.2, who: 1 }, { t: 26.9, who: 2, brief: 0.12 }, { t: 29.1, who: 2, brief: 0.24 },
     { t: 33.5, who: 0 }, { t: 35.7, who: 2 }, { t: 36.6, who: 2 },
     { t: 38.75, kind: 'spit', who: 3 },
     { t: 41.3, kind: 'sweep' },
-    { t: REDO.cut0, kind: 'scratch' },
+    { t: REDO.cut0, kind: 'scratch', leg: 5 },
     { t: 54, kind: 'ram', at: [120, -556] }, { t: 55.9, kind: 'bounce', at: [470, -330] },
     { t: IN3 + 10.7, kind: 'ram', at: [-520, -200] }, { t: IN3 + 13.9, kind: 'bounce', at: [-530, -230] },
     { t: IN3 + 15.62, kind: 'break', at: [-700, -330] },
@@ -541,7 +541,7 @@ return out;
       if (b.t > DRAW0 - 0.5 || (b.kind !== 'stab' && b.kind !== 'sweep' && b.kind !== 'spit')) continue;
       for (let i = 0; i < 5; i++) {
         if (b.kind === 'sweep') { // the moment the leg passes under it
-          for (let k = 0; k <= 30; k++) { const t = b.t + SWEEP.dur * k / 30, p = carLine(i, t), a = atan2(p[2], p[0]), s = lerp(SWEEP.a0, SWEEP.a1, k / 30); if (abs(atan2(sin(a - s), cos(a - s))) < 0.05) { out.push({ i, t, hop: 165 }); break; } } continue; }
+          let was = 0; for (let k = 0; k <= 60; k++) { const t = b.t - 0.12 + (SWEEP.dur + 0.12) * k / 60, p = carLine(i, t), a = atan2(p[2], p[0]), s = lerp(SWEEP.a0, SWEEP.a1, max(0, (t - b.t) / SWEEP.dur)), g = atan2(sin(a - s), cos(a - s)); if (k && g * was <= 0 && abs(g) < 1) { out.push({ i, t, hop: 215 }); break; } was = g; } continue; }
         let best = 1e9, when = 0; for (let k = 0; k <= 26; k++) { const t = b.t - 0.1 + k * 0.045, p = carLine(i, t), d = hypot(p[0] - b.at[0], p[2] - b.at[1]); if (d < best) { best = d; when = t; } }
         if (b.kind === 'spit') { if (i === b.who) out.push({ i, t: b.t + spitAhead, spin: 1 }); continue; }
         if (best > 120 || (i !== b.who && when < b.t)) continue; if (i === b.who) when = b.t + 0.03;
@@ -551,7 +551,7 @@ return out;
   });
   function react(i, t, p) {
     if (t < 0 || t > DRAW0) return p; let [x, y, z, a, b] = p;
-    for (const d of DODGES()) { if (d.i !== i) continue; const u = t - d.t; if (d.v && abs(u) < 3 * d.w) { const k = Math.exp(-((u / d.w) ** 2)); x += d.v[0] * k; z += d.v[1] * k; } else if (d.hop && abs(u) < 0.36) { y += d.hop * (1 - (u / 0.36) ** 2); a += 0.35 * u / 0.36; } }
+    for (const d of DODGES()) { if (d.i !== i) continue; const u = t - d.t; if (d.v && abs(u) < 3 * d.w) { const k = Math.exp(-((u / d.w) ** 2)); x += d.v[0] * k; z += d.v[1] * k; } else if (d.hop && abs(u) < 0.4) { y += d.hop * (1 - (u / 0.4) ** 2); a += 0.8 * u / 0.4 * (1 - (u / 0.4) ** 2); } }
     return [x, y, z, a, b];
   }
   function spinOut(i, t) { for (const d of DODGES()) if (d.i === i && d.spin && t > d.t && t < d.t + 1.4) return { yaw: tau * (1 - (1 - (t - d.t) / 1.4) ** 2.2), slide: 420 * (1 - rise(t, d.t + 0.7, d.t + 1.3)) }; return { yaw: 0, slide: 0 }; }
@@ -575,19 +575,19 @@ return out;
   const SOLID = [[930, -170, 165], [760, -330, 95], [1330, 422, 340], [420, 1520, 200], [780, 1520, 260], ...list(4, k => [-960 + 62 * k, -690 + 170 * k, 60]), ...list(8, i => [330 + i * 124, -1195, 105])], STEP = 0.84, phase = i => (i % 2) * 0.5 + 0.08 * i, plants = new Map();
   function plant(i, n) {
     const key = i * 1000 + n; let v = plants.get(key); if (v) return v;
-    const t0 = (n + 0.3 - phase(i)) * STEP, t1 = (n + 1.12 - phase(i)) * STEP, h = homeOf(i, (n + 0.45 - phase(i)) * STEP), seenCars = []; if (t1 > -1.5 && t0 < DRAW1 + 5) for (let k = 0; k <= 8; k++) for (let j = 0; j < 5; j++) { const p = carPos(j, lerp(t0, t1, k / 8)); if (p[1] < 120) seenCars.push([p[0], p[2], 104]); }
+    const t0 = (n + 0.3 - phase(i)) * STEP, t1 = (n + 1.12 - phase(i)) * STEP, h = homeOf(i, (n + 0.45 - phase(i)) * STEP), seenCars = []; if (t1 > -1.5 && t0 < DRAW1 + 5) for (let k = 0; k <= 8; k++) for (let j = 0; j < 5; j++) { const p = carPos(j, lerp(t0, t1, k / 8)); if (p[1] < 120) seenCars.push([p[0], p[2], 114]); }
     const cost = (x, z) => { let c = hypot(x - h[0], z - h[2]) * 0.35; for (const [a, b, r] of seenCars) { const d = hypot(x - a, z - b); if (d < r) c += 400 + (r - d) * 6; } for (const [a, b, r] of SOLID) { const d = hypot(x - a, z - b); if (d < r) c += 400 + (r - d) * 6; } return c; };
     let best = cost(h[0], h[2]); v = h; if (best > 1) for (let q = 1; q <= 5; q++) for (let a = 0; a < 12; a++) { const x = h[0] + 62 * q * cos(a * PI / 6), z = h[2] + 62 * q * sin(a * PI / 6), c = cost(x, z); if (c < best) { best = c; v = [x, 0, z]; } }
     plants.set(key, v); return v;
   }
   // The leg for each blow: the one that stands nearest the place and is not in the middle of another.
-  const LEGS = lazy(() => { const L = []; for (const b of BLOWS()) { if (!LEGGED(b)) { L.push(-1); continue; } const taken = BLOWS().filter((q, k) => k < b.n && L[k] >= 0 && q.end > b.t - WIND).map(q => L[q.n]), to = b.kind === 'sweep' ? [cos(-1.6) * 500, sin(-1.6) * 500] : b.at; let best = 1e9, leg = 0; for (let i = 0; i < 6; i++) { if (taken.includes(i)) continue; const h = homeOf(i, b.t), d = hypot(h[0] - to[0], h[2] - to[1]); if (d < best) { best = d; leg = i; } } L.push(leg); } return L; });
+  const LEGS = lazy(() => { const L = []; for (const b of BLOWS()) { if (!LEGGED(b)) { L.push(-1); continue; } if (b.leg !== undefined) { L.push(b.leg); continue; } const taken = BLOWS().filter((q, k) => k < b.n && L[k] >= 0 && q.end > b.t - WIND).map(q => L[q.n]), to = b.kind === 'sweep' ? [cos(-1.6) * 500, sin(-1.6) * 500] : b.at; let best = 1e9, leg = 0; for (let i = 0; i < 6; i++) { if (taken.includes(i)) continue; const h = homeOf(i, b.t), d = hypot(h[0] - to[0], h[2] - to[1]); if (d < best) { best = d; leg = i; } } L.push(leg); } return L; });
   function strikeFoot(b, t, rest) { // the way of a leg through one blow
     const u = t - b.t, h = HAUNT(t), out = min(b.far, 560) * 0.66, high = b.kind === 'swat' ? 330 : b.kind === 'sweep' ? 210 : b.kind === 'claw' ? 250 : b.kind === 'break' ? 620 : 520, back = b.kind === 'swat' ? [-260, 40] : [-b.dir[1] * 70, b.dir[0] * 70];
     const up = [h[0] + b.dir[0] * out + back[0], high + 7 * sin(t * 55) * rise(u, -0.4, -0.25), h[1] + b.dir[1] * out + back[1]], w = rise(u, -WIND, -0.3); let p = mid(rest, up, w); p[1] += 60 * sin(PI * w);
-    const hitY = b.kind === 'swat' ? 95 : b.kind === 'bounce' ? 150 : b.kind === 'claw' ? 690 : onPage(...b.at), s = clamp((u + 0.13) / 0.13, 0, 1) ** 2, to = [b.at[0], hitY, b.at[1]]; p = mid(p, to, s); let hold1 = 0.4, back1 = 0.85;
+    const hitY = b.kind === 'swat' ? 95 : b.kind === 'bounce' ? 150 : b.kind === 'claw' ? 690 : onPage(...b.at), s = clamp((u + 0.13) / 0.13, 0, 1) ** 2, to = [b.at[0], hitY, b.at[1]]; p = mid(p, to, s); let hold1 = b.brief ?? 0.4, back1 = hold1 + 0.45;
     if (b.kind === 'sweep' && u > 0) { const k = clamp(u / SWEEP.dur, 0, 1), a = lerp(SWEEP.a0, SWEEP.a1, k); p = [SWEEP.r * cos(a), 14, SWEEP.r * sin(a)]; hold1 = SWEEP.dur; back1 = 1.25; }
-    if (b.kind === 'scratch' && u > 0) { const k = clamp(u / (REDO.cut1 - REDO.cut0), 0, 1), q = scratchAt(k), j = 70 * sin(k * 3 * tau); p = [q[0] + j, 14 * abs(sin(k * 6 * tau)), q[1] + j * 0.5]; hold1 = REDO.cut1 - REDO.cut0 + 0.1; back1 = 1.35; }
+    if (b.kind === 'scratch' && u > 0) { const k = clamp(u / (REDO.cut1 - REDO.cut0), 0, 1), q = scratchAt(k), j = 56 * min(1, 2.5 * k) * sin(k * 3 * tau); p = [q[0] + j, 14 * abs(sin(k * 6 * tau)), q[1] + j * 0.5]; hold1 = REDO.cut1 - REDO.cut0 + 0.1; back1 = 1.35; }
     if (b.kind === 'swat' && u > 0) { const k = rise(u, 0, 0.3); p = [b.at[0] + 230 * k, 95 + 120 * k, b.at[1] + 30 * k]; hold1 = 0.32; }
     if (b.kind === 'bounce') { hold1 = 0.04; back1 = 0.6; } if (b.kind === 'claw') { hold1 = 0.1; back1 = 0.7; }
     if (u > hold1) { const k = rise(u, hold1, back1); p = mid(p, rest, k); p[1] += (b.kind === 'bounce' ? 330 : 190) * sin(PI * k ** 0.6); }
@@ -606,7 +606,7 @@ return out;
     for (const b of blowsNear(t, 0.95, 0.5)) {
       const u = t - b.t, ram = b.kind === 'ram', w = rise(u, -0.95, -0.3) * (1 - rise(u, -0.16, 0)), s = clamp((u + 0.16) / 0.16, 0, 1) ** 2 * (1 - rise(u, ram ? 0.03 : 0.3, ram ? 0.4 : 0.95)), rec = ram || b.kind === 'bounce' || b.kind === 'break' ? hold(u, 0.04, 0.3, 0.45, 1.2) : 0, k = ram ? 300 : b.kind === 'claw' ? 40 : min(150, max(0, b.far - 470) * 0.75 + 45);
       const go = -0.35 * k * w + k * s - (ram ? 190 : 90) * rec; x += b.dir[0] * go; z += b.dir[1] * go; const jaw = b.kind === 'spit' ? 1.1 : 0.6;
-      lean += (b.kind === 'claw' ? 0.35 : 0.34) * w + (b.kind === 'claw' ? 0.5 : -0.3) * s + 0.35 * rec; open += jaw * w + 0.35 * s + 0.5 * rec; up += (ram ? 20 : 70) * w - (ram ? 120 : 55) * s + 40 * rec; roll += 0.12 * rec * sin(u * 22);
+      lean += (b.kind === 'claw' ? 0.35 : 0.34) * w + (b.kind === 'claw' ? 0.5 : -0.3) * s + 0.35 * rec; open += jaw * w + 0.35 * s + 0.5 * rec; up += (ram ? 20 : 70) * w - (ram ? 120 : b.kind === 'scratch' ? 5 : 55) * s + 40 * rec; roll += 0.12 * rec * sin(u * 22);
     }
     return { x, z, lean, open, up, roll };
   }
@@ -852,8 +852,8 @@ return out;
     if (t > DRAW0 && t3 < SLAM) { sealRing(b, P, rise(t, 33.5, DRAW0), '#1b1526', 0.85); wounds(b, P, t, g); sealTracks(b, P, t, power, T, g); } else if (T > ACT2 && t3 < SLAM + 0.3) { if (t > 33.5 && t3 < 0) sealRing(b, P, rise(t, 33.5, DRAW0), '#1b1526', 0.85); wounds(b, P, t, g); }
     if (t3 >= SLAM) print(b, P, 1, g, rip, hold(t3, 45.2, 45.5, 46.6, 47));
     if (t3 > 34.4) strokes(b, P, list(28, i => [[-905 + i * 46, -668 - 14 * sin((i * 46) / 1235 * 9)], [-882 + i * 46, -668 - 14 * sin((i * 46 + 23) / 1235 * 9)]]).filter(r => r[1][0] < cars[0].at[0] - 60), 8, '#3b3350', { y: 1 });
-    // Skids behind sliding tyres, for half a second.
-    if (T >= ACT2 && t < DRAW0) for (let i = 0; i < 5; i++) { const run = [[], []]; for (let k = 0; k < (LITE ? 8 : 14); k++) { const q = carPos(i, t - k * 0.06), e = carPos(i, t - k * 0.06 + 0.03); if (q[1] > 2) break; const dx = e[0] - q[0], dz = e[2] - q[2], l = hypot(dx, dz) || 1; sides.forEach((s, j) => run[j].push([q[0] - dz / l * 38 * s, q[2] + dx / l * 38 * s, onPage(q[0], q[2]) + 1.4])); } if (run[0].length > 2) strokes(b, P, run, 10, ink, { a: 0.42 }); }
+    // Skids behind sliding tyres, for half a second: two bands in one piece each, fading toward the old end.
+    if (T >= ACT2 && t < DRAW0) for (let i = 0; i < 5; i++) { const mark = [], n = LITE ? 9 : 13; for (let k = 0; k < n; k++) { const q = carPos(i, t - k * 0.06), e = carPos(i, t - k * 0.06 + 0.03), dx = e[0] - q[0], dz = e[2] - q[2], l = hypot(dx, dz); if (q[1] > 2 || l < 1.5) break; mark.push([q[0], q[2], -dz / l, dx / l, onPage(q[0], q[2]) + 1.4]); } for (let a = 0; a < 3; a++) { const part = mark.slice(a * (n - 1) / 3 | 0, ((a + 1) * (n - 1) / 3 | 0) + 1); if (part.length > 1) for (const s of sides) flat(b, P, [...part.map(m => [m[0] + m[2] * 43 * s, m[4], m[1] + m[3] * 43 * s]), ...part.slice().reverse().map(m => [m[0] + m[2] * 32 * s, m[4], m[1] + m[3] * 32 * s])], rgba('#1c1238', 0.4 - 0.12 * a)); } }
     // Shadows, then everything that stands.
     cars.forEach(q => { if (!(T < 35 && q.at[1] > TOP + 12 && q.floor > TOP + 12)) carShade(b, P, q, lerp(0.42, 0.34, g)); });
     if (T > 32.4) lay(b, () => cars.forEach((q, i) => carBeam(b, P, i, q, (0.17 - 0.09 * hold(T, 32, 32.1, 49.5, 51)) * (q.on ?? 1) * (0.25 + 0.75 * g), 430)));
@@ -873,7 +873,7 @@ return out;
     items.push(...faces(b, P, curlMesh(), {}, B)); if (F.s > 0) fairyFaces(items, b, P, B, F);
     { // the key: off the page, on to the desk, then into the lock with the fairy
       const lid = tin.up, up = rise(T, 25.7, 28.5), sunk = rise(T, 28.5, 29), cy = keyPose(T, P, o.from, X, Y, up, sunk, lid); if (sunk > 0) { const lockY = P.proj(lidP(lid, [0, TIN.h + 57, LOCK[2]])); if (lockY && lid < 0.02) items.push(...clipKey(b, keyFaces(b, P, cy, B), lockY[1] + 1.5)); else if (lid >= 0.02) items.push(...keyFaces(b, P, cy, B)); } else { if (T > 2.6) shadeOf(b, P, cast(boxPts(at3(cy.at, cy.R, KS, [0, 0, 0]), cy.R, 180, 520, 24, KS)), 0.34); const K = keyFaces(T < 3 ? c : b, P, cy, B), z = dot(sub(cy.at, TIN.at), app(TIN.R, [0, 0, 1])); if (z < -TIN.d / 2 && T > 20) for (const f of K) f.d -= 700; items.push(...K); } }
-    const GL = T > ACT2 ? globAt(t) : null; if (GL) { shadeOf(b, P, circle(GL.p[0], GL.p[2], 40, 8), 0.3, 1.8); items.push(...faces(b, P, globMesh(), { at: GL.p, turn: [T * 7, T * 5, 0], scale: 0.8 + 0.5 * GL.u }, B)); for (let k = 1; k < 6; k++) { const q = globAt(t - k * 0.035); if (q) items.push(...faces(b, P, globMesh(), { at: add(q.p, [14 * sin(k * 5), 12 * cos(k * 3), 0]), turn: [k, T * 5, 0], scale: 0.42 - 0.06 * k }, B)); } }
+    const GL = T > ACT2 ? globAt(t) : null; if (GL) { shadeOf(b, P, circle(GL.p[0], GL.p[2], 40, 8), 0.3, 1.8); items.push(...faces(b, P, globMesh(), { at: GL.p, turn: [T * 7, T * 5, 0], scale: (0.8 + 0.5 * GL.u) * rise(GL.u, -0.05, 0.22) }, B)); for (let k = 1; k < 6; k++) { const q = globAt(t - k * 0.035); if (q) items.push(...faces(b, P, globMesh(), { at: add(q.p, [14 * sin(k * 5), 12 * cos(k * 3), 0]), turn: [k, T * 5, 0], scale: (0.42 - 0.06 * k) * rise(q.u, 0, 0.3) }, B)); } }
     const PL = plateAt(T); if (PL) items.push(...faces(b, P, chestM(), { at: at3(PL.p, PL.R, RS, [0, -371, 0]), R: PL.R, scale: RS }, B, { look: look() }));
     if (F.s > 0.02) spot(b, P, add(F.at, [0, 40 * F.s, 0]), 210 * F.s, mint, 0.7); // her halo lights the air behind everything near
     paint(items);
