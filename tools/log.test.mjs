@@ -42,6 +42,18 @@ describe('logging', () => {
     assert.deepEqual(a, b);
   });
 
+  test('from the button a number below the saved one changes nothing; by hand it still can', () => {
+    const d = fresh();
+    apply(d, 'episode denziman 20');
+    const before = structuredClone(d);
+    assert.match(apply(d, 'episode denziman 19', { onlyForward: true }), /already at 20 \/ 51\. Nothing changed/);
+    assert.deepEqual(d, before);
+    apply(d, 'episode denziman 21', { onlyForward: true });
+    assert.equal(season(d, 'denziman').watched, 21);
+    apply(d, 'episode denziman 19');
+    assert.equal(season(d, 'denziman').watched, 19);
+  });
+
   test('finishing a season moves to its end special', () => {
     const d = fresh();
     apply(d, 'episode denziman 51');

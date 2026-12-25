@@ -13,7 +13,8 @@
   <script>
     try { if (localStorage.getItem('sentai-hq-motion') === 'paused') document.documentElement.dataset.motion = 'paused'; } catch {}
     // Start downloading the watch log now rather than after app.js and its modules load; js/storage.js picks it up.
-    window.sentaiLogRequest = (file => ({ file, response: fetch(file).catch(() => null) }))(
+    // no-cache: GitHub Pages lets a browser keep files for ten minutes, and an old log would show an episode already logged.
+    window.sentaiLogRequest = (file => ({ file, response: fetch(file, { cache: 'no-cache' }).catch(() => null) }))(
       new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json');
   </script>
   <link rel="stylesheet" href="css/base.css">

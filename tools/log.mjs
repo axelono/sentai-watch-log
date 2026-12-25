@@ -14,6 +14,8 @@
 // Options:
 //   --file PATH               data file to edit (default data/sentai.json)
 //   --dry-run                 print the result instead of writing it
+//   --only-forward            an episode number below the one saved changes nothing (the page's log button: a page
+//                             opened before the last log would otherwise put the count back)
 //
 // Only `watched` counts and special `done` flags are stored decisions. Every status and the
 // current pointer are derived from them by walking the watch order, so the file always ends up
@@ -72,7 +74,7 @@ export function normalize(data) {
   if (firstOpen[0] !== 'ep' || item.watched === 0) item.status = 'next';
 }
 
-export function apply(data, command) {
+export function apply(data, command, { onlyForward = false } = {}) {
   const words = command.split(/\s+/).filter(Boolean);
   if (!words.length) throw new LogError('empty command');
   const verb = words[0].toLowerCase();
@@ -90,6 +92,7 @@ export function apply(data, command) {
     const s = seasons.get(sid);
     if (!Number.isInteger(s.episodes)) throw new LogError(`season '${sid}' has no episode count`);
     if (n > s.episodes) throw new LogError(`${sid} has ${s.episodes} episodes, cannot log ${n}`);
+    if (onlyForward && n < s.watched) return `${nameOf(s)} is already at ${s.watched} / ${s.episodes}. Nothing changed.`;
     s.watched = n;
     summary = `${nameOf(s)}: ${n} / ${s.episodes} episodes`;
   } else if (verb === 'special' || verb === 'unspecial') {
@@ -150,14 +153,15 @@ export function dump(data) {
     `  ${JSON.stringify(k)}: ` + (k === 'seasons' || k === 'specials' ? block(v) : line(v))).join(',\n') + '\n}\n';
 }
 
-const USAGE = 'usage: log.mjs [--file FILE] [--dry-run] command [command ...]';
+const USAGE = 'usage: log.mjs [--file FILE] [--dry-run] [--only-forward] command [command ...]';
 
 function parseArgs(argv) {
-  const out = { command: [], file: 'data/sentai.json', dryRun: false };
+  const out = { command: [], file: 'data/sentai.json', dryRun: false, onlyForward: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--') { out.command.push(...argv.slice(i + 1)); break; }
     if (a === '--dry-run') out.dryRun = true;
+    else if (a === '--only-forward') out.onlyForward = true;
     else if (a === '--file') {
       if (i + 1 >= argv.length) return { error: 'argument --file: expected one argument' };
       out.file = argv[++i];
@@ -186,7 +190,7 @@ export function main(argv, print = console.log) {
   const data = parseJson(readFileSync(path, 'utf8'));
   let message;
   try {
-    message = apply(data, command);
+    message = apply(data, command, a);
   } catch (e) {
     if (!(e instanceof LogError)) throw e;
     print(`ERROR: ${e.message}`);
