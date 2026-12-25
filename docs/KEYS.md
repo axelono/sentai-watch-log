@@ -10,7 +10,7 @@ One look, place and closing shot per season, so the next key can pick something 
 |---|---|---|---|---|
 | 1 | Denziman | Claude | An old inventor's lab shaped like the key, a storm of real sparks that stops in mid-air, a chalk body on a blackboard | One leftover spark hops into a fallen bulb and lights it, the spine glowing behind |
 | 2 | Sun Vulcan | Claude | A solar forge in a volcanic crater: five terraces, twelve rows of round mirrors round a brick tower with a great burning glass, one day from dawn to dusk | The patrol ship crosses the setting sun, lamp and searchlight lit, past the gantry that holds the spine and its new hip frame |
-| 3 | Goggle-V | ChatGPT | Five CRTs, five lost civilisations, acrobats on a stained-glass floor | The floor stands up as a rose window and the CRTs judge the landing |
+| 3 | Goggle-V | Claude | A school gym at night, five lost worlds made of the gymnasts' kit, a floor routine done entirely seriously by a spine and two legs | It stands inside the line with the ruby at its feet as the last screen goes from 9.9 to 10.0 |
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
 | 5 | Bioman | ChatGPT | One lake shore across five centuries | The five-colour flower opens in morning rain |
 | 6 | Changeman | Claude | A military airfield whose crest is a real plaza cut along five cracks; under it a wheel with the five guardians of Earth Force round it | Five interceptors in the five colours open into the crest's five arms over the healed ground |
@@ -19,7 +19,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
-| 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
+| 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
@@ -78,12 +78,14 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 3. Goggle-V
 
-**Goggle-V · The Glass Arena (1982).** The five computer operators, lost civilizations, jewels and rhythmic gymnastics carry over from The Five Jewels. The mechanical iris, acrobats and prism cathedral are original to the log. The rose key still has an aqua visor and five marks. Both legs are one award, the leg frame (part 3).
+**Goggle-V · The Empty Gym (rebuilt from scratch by Claude on the modelled kit, 2026-12-25, `keys/seasons/goggle-v.js`, 3m 55s).** Part 3 is the leg frame, both legs as one award. Axel on the idea: "a full gymnastic routine by legs and a torso is one of the funniest and greates visuals you could give me, no changes". Premise only: a computer room under a stadium, five kids at the keyboards, jewels from five lost civilisations, rhythmic gymnastics, a machine empire that wants the jewels. No rangers, no transformation. One clock runs through the three acts, and the whole key happens in one modelled hall.
 
-- **The archive, 46 seconds.** Five CRTs recover five sites, each with a different camera path. Atlantis, Angkor, Egypt, Mu and the Maya/Inca archive yield the ruby, emerald, sapphire, opal and diamond. Their light passes through the goggles, traces the V and illuminates the key. A ribbon winds around its blade.
-- **The glass arena, 62 seconds.** A mechanical iris traps both rails. A travelling camera follows a rope, clubs, a hoop, a ball and a ribbon. Each acrobat draws a piece of stained glass on the floor. The pieces join as the five attack together. The iris sheds its teeth and the rails dismount in opposite directions into the bay.
-- **Perfect ten, 54 seconds.** The supports release the skeleton. The jewels catch it as it tips and the whole floor pivots up into a rose window. A split leap over a giant rope pulls five ribbons from the ankle pins. The impact draws the visor across the cathedral. The five CRTs return as judges.
-- The modelled robot uses the shapes of parts 1–3 and bends at the hips and knees. The real SVG takes over in the bay. Reduced motion skips all three acts. The registration for the model kit is shared with the Sun Vulcan depth pass.
+- **The hall, 56 seconds.** The key is thrown in end over end like a club and lands in a brass lock in the middle of the mat. The lamps warm up row by row: rope, clubs, hoop, ball, ribbon, two steel bars, and the robot so far (a spine and a hip) on the bench. Five kids at five old computers wake the lock; the ruby rises in a brass cage and its light runs to the rope.
+- **Five worlds out of the kit, 78 seconds.** The coiled rope is Atlantis and a wave turns over it like a skipping rope; the clubs are Angkor's towers, juggling the emerald; the hoop rolls along four stone arms and becomes Egypt's sun; the ball is the moon over Mu; the ribbon climbs a Maya pyramid. A furnace on legs breaks through the roof, takes the jewels, and the worlds fall back into plain kit.
+- **The routine, 101 seconds.** The spine crawls off the bench, plays a pole when the furnace looks its way, and steps into the two bars like trousers. Then a floor routine with all five pieces of kit, each ending in a throw that frees a jewel; a tug on the rope spins the machine out of the roof and onto the big wheel outside. One tumbling pass goes up through the hole and back. Four screens say 10.0 and one 9.9: a foot is over the line. It looks, slides it back, 10.0.
+- **How it moves.** A pose is seventeen numbers, put on the floor by its lowest point; while it is in the air the hip follows a real parabola. No face, no gestures at the camera: the joke is that it takes the sport seriously. Keep it that way.
+- **Token:** the ruby.
+- **Heaviest spots:** the five worlds on the mat and the theft (1:53 to 2:08), the machine leaving (3:25 to 3:29). Phones get the light model set and closer cameras in Act 3 (`NEARER`).
 
 ### 4. Dynaman
 
@@ -176,13 +178,13 @@ The shared Canvas theatre draws the paper world around the original SVG assets. 
 
 ### 12. Jetman
 
-**Jetman — Catch Me.** Keep the swept wing key and both hip guards (part 12). Stay in the red pilot's first-person view except for one distant shot in freefall. The empty hand frame already belongs to the robot at this point.
+**Jetman — Catch Me (ChatGPT's film, rebuilt by Claude 2026-12-25, `keys/seasons/jetman.js`).** Keep the swept wing key and both hip guards (part 12). We are the red pilot from the first frame to the last; only the fall is seen from outside. Axel's notes on the first version: "better console, better dogfight, better dramatic timing". The feather in the glove is this key's trophy and its last shot stays as it is.
 
-- **Ignition (43 s).** The key seats in the console. The gauges come alive, the canopy seals and the other four aircraft take off beside us. Bank above the airfield.
-- **Break (65 s).** A dimensional attacker splits the formation over the city. Roll between towers and climb through a thunderhead. A hit fractures the canopy. The radar, needles and warning lamps die separately before ejection.
-- **Catch Me (63 s).** Reach for the tumbling aircraft. For eight seconds only, pull away to a tiny pilot against the sun. Return to the pilot's eyes for four diving escorts and an opening mechanical hand. Ride the wrist of the actual eleven-part robot. Two jets deliver the hip guards. Look up along the frame as the hand rises above the clouds. A red feather settles in the pilot's glove.
+- **Ignition (55 s).** A gloved hand takes the key and turns it in a real lock at a believable size. Needles sweep, lamps wake, five LINK lamps light as each jet starts, the canopy closes, a marshaller waves us off. A right-hand climbing turn over the base, then cloud, then the five in formation.
+- **Break (73 s).** The attacker comes out of a tear in the sky and passes just overhead. Dive into the city to get it off the yellow jet, then it is behind us: the canopy mirrors show it. Up through a thunderhead, five quiet seconds above the clouds, the hit. The needles, the lamps and the five links go one at a time; the hands find the eject handle.
+- **Catch Me (101 s).** The jet flies on without us. A tiny pilot against the sun. Four jets dive past, the robot's hand rises out of the cloud floor and closes to a stop under us. Two jets lock on the hip guards, the hand lifts, four jets fly into the sun, and after a silence the feather comes down.
 
-Canvas scenery and models surround the SVG ignition key and guards. Reduced motion skips all three acts.
+**How it is built.** The cockpit is measured in centimetres from the pilot's eye and the world in metres; both turn from one attitude. The cockpit is painted on its own plane and laid back through three pinned points until the head or the light has moved enough to see. The flight is three curves (heading, speed, height) added up once, and the city clears itself along them (`lanes`). Towers outside a wall of nearer towers are not drawn. No full-screen flash: the storm has two slow swells of light, 4 s apart. Phones get the light models (`lightSet()`). Reduced motion skips all three acts.
 
 ### 13. Zyuranger
 
@@ -370,7 +372,7 @@ How it is built: one clock and one scale (a car is 72 long, the robot its own 53
 
 The table is full on purpose (Axel, 2026-12-22: "i want a bit more going on the table"): star lanes and two spinners that answer the ball, lamps that come on as constellations light, a belt of rocks round two planets, a space station, a dish, and a comet that laps the table on a wire track.
 
-One machine and one clock `T` run through all three acts, so the hand-offs are the same picture. The balls' paths are worked out, not keyed: they fall down the table under one gravity, and each planet's knock pushes straight out from its middle. Everything on the table glows steadily; nothing blinks. Kept apart from Flashman (a table you look down on, not a flight among stars). Heaviest spots: the black hole close up (Act 3, from about 6 to 21 s), multiball seen from above (Act 2, from 65 s) and the jackpot party (Act 3, from 43 s).
+One machine and one clock `T` run through all three acts, so the hand-offs are the same picture. The balls' paths are worked out, not keyed: they fall down the table under one gravity, and each planet's knock pushes straight out from its middle. Everything on the table glows steadily; nothing blinks. Kept apart from Flashman (a table you look down on, not a flight among stars). Heaviest spots: the black hole close up (Act 3, from about 6 to 21 s), multiball seen from above (Act 2, from 65 s) and the jackpot party (Act 3, from 43 s). Speed and clipping pass 2026-12-25 (what carries over is in DESIGN.md): the same film; the ball bounces off what it used to pass through, so a few of its paths, the slings, the ramp's posts and the wire track sit a little differently.
 
 ### 39. Lupinranger VS Patranger
 

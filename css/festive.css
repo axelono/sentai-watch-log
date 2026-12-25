@@ -30,4 +30,6 @@
 .festive-preview { position:sticky; top:0; z-index:70; display:flex; flex-wrap:wrap; gap:5px; padding:5px; background:#0c1016f2; box-shadow:0 2px 8px #000a }
 .festive-preview .console-select { flex:1 1 0; min-width:0; min-height:44px; padding-inline:9px 22px; font-size:15px; background-position:right 7px center }
 .festive-preview .console-select[name=year] { flex:0 0 72px }
-@media (max-width:739px) { .festive-preview .console-select[name=event] { flex:1 0 100% } }
+.festive-preview button { flex:1 1 0; min-height:44px; padding:2px 8px; border:0; border-radius:7px; background:#e8b93c; color:#1a1206; font:700 15px/1.05 var(--font-plate); cursor:pointer }
+@media (max-width:739px) { .festive-preview[aria-label="Preview the base"] > * { flex:1 1 22%; font-size:13px; padding-inline:7px 14px } .festive-preview[aria-label="Preview the base"] > button { padding:2px 6px }
+  .festive-preview .console-select[name=event] { flex:1 0 100% } }
