@@ -153,7 +153,7 @@ Built from the kit’s shapes with `space` and `model`: `island()` draws the aca
 - **The missing lines (1:04).** The race crosses the whole desk with the demon after the cars, up the ruler and over the ink in a barrel roll, then round the demon. From above, the tyre tracks are the missing seal. The chest plate rises out of the tin.
 - **Detention (0:48).** The robot, locked in the tin too, sits up and takes the plate, wets it on the stamp pad and stamps the demon flat, with one word under it. The red car and the fairy have the margin to themselves.
 - **Keep.** The road and the seal are the same paths. The last picture is the trophy token: the red model car on the notebook page with the demon stamped flat. The robot is `model.robotRig`; the plate is modelled in the shape of the hangar's part 10, and no hangar drawing is in the film.
-- **Performance.** A light model set through `canvas.lightSet()` and the page hidden behind the film with `canvas.cover()`. Heaviest: the stamp (2:16), the leap (2:09), the start of the race (1:01) and the cars over the ink (1:19).
+- **Performance.** A light model set through `canvas.lightSet()` and the page hidden behind the film with `canvas.cover()`. Heaviest: the stamp (2:16), the demon in full over the cars (0:40), the leap (2:09) and the run round the demon (1:19).
 
 ### 11. Fiveman
 

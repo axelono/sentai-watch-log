@@ -828,7 +828,7 @@ return out;
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.turboranger = {
     models: LITE ? 'light' : 'full', // which set this device got, for the readouts
-    bench: { covers: true, moments: [3, 40, 57, 72, 98, 120, 158], ready: () => { while (done1 < READY.length) prepare(); } },
+    bench: { covers: true, moments: [3, 40, 57, 79, 98, 129, 136, 158], ready: () => { while (done1 < READY.length) prepare(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
