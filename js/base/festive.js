@@ -4,14 +4,14 @@
 // two sets of bulbs that breathe in turn, slowly and never dark, and a few small things of one or two pictures each;
 // Pause motion holds them all still.
 import { K, clamp, lerp, noise, tau, frac, rgba, light, deep, fade, line, poly, disc, glow } from './engine.js';
-import { hazard, blot, plateFont, screenFont, planks, rivet, couple, mood, FRAME } from './props.js';
+import { hazard, blot, plateFont, screenFont, planks, rivet, mood } from './props.js';
 import { day, now } from './day.js';
 import { spot } from './taps.js';
 import { crewHat, santaHat } from './hats.js';
 import { wear, hatSpot } from './wear.js';
 import { standBig } from './zodiac.js';
 import { show } from './fireworks.js';
-import { playing, mistle, moved } from './events.js';
+import { embrace, mistle, moved } from './events.js';
 import { party, asleep } from './party.js';
 import { hangarBack, hangarFront, parcels, roofBack, roofFront, deckBack, deckFront, hallBack, hallFront, rimPine, pine, bigBow } from './decor.js';
 export { deckBack, deckFront, hallBack, hallFront, roofFront };
@@ -197,11 +197,7 @@ function ringTree(c, e, x, z, h) {
   }
 }
 // Two of the crew kiss under a sprig of mistletoe hung from a post wound with the same lights, on the other side of the
-// robot from the tree. h is how tall they are. Only a small heart moves: it drifts up and fades, one at a time.
-function heart(c, x, y, s, a) {
-  c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s, s); c.beginPath(); c.moveTo(0, 0.95); c.bezierCurveTo(-1.5, -0.1, -0.95, -1.15, 0, -0.42); c.bezierCurveTo(0.95, -1.15, 1.5, -0.1, 0, 0.95);
-  c.fillStyle = '#ff4f6d'; c.fill(); c.lineWidth = 0.16; c.strokeStyle = '#ffe3e8'; c.stroke(); c.restore();
-}
+// robot from the tree. h is how tall they are.
 // What the post under the mistletoe is made of, stage by stage: light, middle and dark.
 const POSTS = [['#b98a55', '#8a5f34', '#4e3218'], ['#a9ab9c', '#6d6a5c', '#34332c'], ['#a9c9e4', '#4d6d8c', '#1d2f42'], ['#dff6ff', '#7fb4e6', '#33457a'], ['#ffffff', '#c3ced6', '#6d7a84']];
 function mistletoe(c, e, x, z, h, stage) {
@@ -222,12 +218,7 @@ function mistletoe(c, e, x, z, h, stage) {
     for (const q of [-1, 1]) poly(g, [[X, Y + s * 0.6], [X + q * s * 0.85, Y + s * 0.15], [X + q * s * 0.8, Y + s * 0.95]], '#e2303a', '#7c1118', 1);
   });
   // they meet here now and then (events.js); while nothing moves they stay
-  if (!e.still || playing('mistletoe')) return;
-  const two = couple(); if (!two) return;
-  blot(c, e, x, 0, z, h * 0.36, 0.5);
-  e.cut(c, two.pic, x, 0, z, h * FRAME.tall, { foot: FRAME.foot, w: h * FRAME.tall * 220 / 184, part: two.part });
-  const u = 0.45, q = e.at(x + h * (0.3 + 0.05 * Math.sin(u * 5)), h * (1.02 + 0.34 * u), z - 2);
-  heart(c, q[0], q[1], h * 0.085 * e.s(z) * (0.75 + 0.35 * u), Math.min(1, u * 5, (1 - u) * 3));
+  if (e.still) embrace(c, e);
 }
 // On the eve of Three Kings, shoes go out with grass for the camels: five work boots, one for each colour.
 // full: the morning after, with a present in each instead of the grass.

@@ -132,7 +132,7 @@ export function roofFront(c, e) {
     const u = full ? 0.72 : 0.46, z = 60, x = full ? o * 0.02 : -o * 0.02, step = 118 * u, n = full ? 3 : 2, hop = i => e.still ? 0 : 1.6 * Math.max(0, Math.sin(e.t * 1.7 + i * 2.1)), head = x + step * (n - 0.4);
     const go = moved.sleigh; standProp(c, e, 'wagon0', x - 128 * u + go, 0, z, u * 1.42);
     const P = (a, y) => e.at(a, y, z); c.beginPath(); c.moveTo(...P(x + go - 60 * u, 30 * u)); for (let i = 0; i < n; i++) c.quadraticCurveTo(...P(x + go + (i - 0.1) * step, 60 * u), ...P(x + go + (i + 0.42) * step, 84 * u)); c.strokeStyle = '#7a1712'; c.lineWidth = Math.max(1.4, 3 * u); c.stroke();
-    for (let i = 0; i < n; i++) standProp(c, e, 'deer', x + go + (i + 0.35) * step, hop(i) * (go ? 2.4 : 1), z - i, u, i === n - 1 && moved.bow ? { turn: moved.bow, up: 60 } : undefined);
+    for (let i = 0; i < n; i++) if (i < n - 1 || !moved.hide.has('deer')) standProp(c, e, 'deer', x + go + (i + 0.35) * step, hop(i) * (go ? 2.4 : 1), z - i, u);
     spot(e, 'sleigh', (x - 150 * u + head) / 2, 70 * u, z, head - x + 150 * u, 130 * u);
   }
   if (up('camels') && full) [0, 1, 2].forEach(i => standProp(c, e, 'camel' + i, o * (0.12 + i * 0.13), 0, 70 - i * 6, 0.7));
