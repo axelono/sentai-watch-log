@@ -7,13 +7,20 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
 #robot > svg { display:block; width:100%; height:clamp(300px,44vh,480px) }
 .bench { position:relative; display:grid; grid-template-columns:minmax(100px,1fr) 1fr; align-content:center; column-gap:12px;
   padding:10px; border:3px inset #817961; border-radius:6px; background:linear-gradient(120deg,#385249,#172a25); color:#f4f2de }
-.station { grid-column:1; grid-row:1 / 5; display:flex; align-items:end; justify-content:center; gap:12px }
+.station { grid-column:1; grid-row:1 / 6; display:flex; align-items:end; justify-content:center; gap:12px }
 .well { position:relative; width:40px; flex:none }
 #keywell { position:relative; z-index:6; width:100%; aspect-ratio:240/545; perspective:600px }
-#keywell > svg, #tray svg { display:block; width:100%; height:100% }
+#keywell > svg, #tray svg, #tray canvas { display:block; width:100%; height:100% }
 .lip { position:relative; z-index:7; margin:-7px -6px 0; height:12px; border:3px ridge #b9a57c; border-radius:4px; background:#675e4e }
-#tray { width:52%; max-width:100px; height:65px; padding:4px; border-bottom:3px ridge #827e66; background:#22312b }
+#tray { width:62%; max-width:176px; height:104px; padding:0; border-radius:4px 4px 0 0; overflow:hidden; border-bottom:3px ridge #827e66; background:#22312b }
 #part { margin-top:5px }
+#job { font:12.5px var(--font-screen); color:#ffd98a }
+#job:empty { display:none }
+/* what the piece lies on, one for each stage of the base */
+:root[data-stage="0"] #tray { background:linear-gradient(#0004,#0000 30%),repeating-linear-gradient(90deg,#0000 0 41px,#0006 41px 43px),#4a331e; border-color:#7a5630 }
+:root[data-stage="2"] #tray { background:radial-gradient(#33424d,#1c262e) }
+:root[data-stage="3"] #tray { background:linear-gradient(#58d8ff1f 1px,#0000 1px) 0 0/100% 13px,linear-gradient(90deg,#58d8ff1f 1px,#0000 1px) 0 0/13px 100%,#0e1734; border-color:#58d8ff }
+:root[data-stage="4"] #tray { background:radial-gradient(#33414b,#18222a); border-color:#8fe8ff }
 #assembly { font:13px var(--font-screen) }
 #lamp { position:absolute; top:5px; right:5px; width:9px; height:9px; border-radius:50%; background:#907c51 }
 #lamp.lit { background:#8fe7b0; box-shadow:0 0 6px #8fe7b0 }
@@ -23,8 +30,8 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
   .stage { grid-template-columns:1fr; gap:14px }
   .bench { display:grid; grid-template-columns:auto 1fr; align-items:center; column-gap:16px; row-gap:4px; padding:10px 12px }
   .bench > :not(.station) { grid-column:2 }
-  .station { grid-column:1; grid-row:1 / 5; flex-direction:row; align-items:end; gap:10px }
-  #tray { width:92px; height:56px }
+  .station { grid-column:1; grid-row:1 / 6; flex-direction:row; align-items:end; gap:10px }
+  #tray { width:112px; height:80px }
   #robot > svg { height:clamp(280px,48vh,420px) }
 }
 

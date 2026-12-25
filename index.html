@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="css/console.css">
   <link rel="stylesheet" href="css/header.css">
   <link rel="stylesheet" href="css/roll-call.css">
+  <link rel="stylesheet" href="css/screen-sets.css">
   <link rel="stylesheet" href="css/hangar.css">
   <link rel="stylesheet" href="css/details.css">
   <link rel="stylesheet" href="css/rack.css">
@@ -41,6 +42,7 @@
   <link rel="modulepreload" href="js/motion.js">
   <link rel="modulepreload" href="js/hq.js">
   <link rel="modulepreload" href="js/view.js">
+  <link rel="modulepreload" href="js/partwork.js">
   <link rel="modulepreload" href="js/premises.js">
   <link rel="modulepreload" href="js/log-button.js">
   <link rel="modulepreload" href="js/log-dispatch.js">
@@ -65,7 +67,7 @@
       <div class="floor" data-floor="deck">
         <div class="console frame">
           <div class="roll-controls">
-            <h2 class="nameplate"><i aria-hidden="true">2F</i><span>Roll-call</span></h2>
+            <h2 class="nameplate"><i aria-hidden="true">2F</i><span>Now tracking</span></h2>
             <label id="scene-control" hidden>Preview scenery <select id="scene-choice" class="console-select"></select></label>
           </div>
           <div class="screen">
@@ -87,7 +89,7 @@
             <div class="bench">
               <strong>Workbench</strong><i id="lamp" aria-hidden="true"></i>
               <div class="station"><div class="well"><div id="keywell"></div><div class="lip"></div></div><div id="tray"></div></div>
-              <b id="part" role="status"></b><div id="assembly"></div>
+              <b id="part" role="status"></b><small id="job"></small><div id="assembly"></div>
             </div>
           </div>
           <aside id="panel" hidden aria-labelledby="detail-heading">
@@ -97,16 +99,8 @@
           </aside>
         </figure>
       </div>
-      <section class="floor" data-floor="vault" aria-labelledby="rack-heading">
-        <h2 class="nameplate" id="rack-heading"><i aria-hidden="true">B1</i><span>Key vault</span></h2>
-        <div class="rack-rail">
-          <button type="button" class="rail-arrow" id="rack-prev" aria-label="Scroll to earlier keys" aria-controls="keys">◀</button>
-          <div class="rack" id="keys"></div>
-          <button type="button" class="rail-arrow" id="rack-next" aria-label="Scroll to later keys" aria-controls="keys">▶</button>
-        </div>
-      </section>
       <section class="floor" data-floor="hall" aria-labelledby="rankings-heading">
-        <h2 class="nameplate" id="rankings-heading"><i aria-hidden="true">B2</i><span>Trophy hall</span></h2>
+        <h2 class="nameplate" id="rankings-heading"><i aria-hidden="true">B1</i><span>Trophy hall</span></h2>
         <div class="rank-switch" role="group" aria-label="Show rankings">
           <button type="button" aria-controls="season-board" aria-pressed="true">Seasons</button>
           <button type="button" aria-controls="film-board" aria-pressed="false">Movies &amp; specials</button>
@@ -114,6 +108,14 @@
         <div class="rank-boards">
           <div class="rank-board" id="season-board"><h3>Seasons</h3><ol id="rank-seasons"></ol></div>
           <div class="rank-board" id="film-board" hidden><h3>Movies &amp; specials</h3><ol id="rank-specials"></ol></div>
+        </div>
+      </section>
+      <section class="floor" data-floor="vault" aria-labelledby="rack-heading">
+        <h2 class="nameplate" id="rack-heading"><i aria-hidden="true">B2</i><span>Key vault</span></h2>
+        <div class="rack-rail">
+          <button type="button" class="rail-arrow" id="rack-prev" aria-label="Scroll to earlier keys" aria-controls="keys">◀</button>
+          <div class="rack" id="keys"></div>
+          <button type="button" class="rail-arrow" id="rack-next" aria-label="Scroll to later keys" aria-controls="keys">▶</button>
         </div>
       </section>
 

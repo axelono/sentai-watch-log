@@ -10,12 +10,16 @@ import { deck } from './deck.js';
 import { vault, hangDoor } from './vault.js';
 import { hall } from './hall.js';
 import { play } from './sendoff.js';
+import { dressScreen } from './screen-set.js';
+import { closeUp } from './workpiece.js';
+import { pieceReady } from '../partwork.js';
 import { play as playRemodel } from './remodel.js';
 import { play as playUpgrade } from './upgrade.js';
 import { day, readDay, eraToday } from './day.js';
 import { dress, screenFestive, onReplay } from './festive.js';
 import { clearTaps } from './taps.js';
 import { midnight } from './midnight.js';
+import { clockIn, noteLog } from './rest.js';
 
 const rooms = { roof, deck, hangar, vault, hall };
 let state = null;
@@ -39,17 +43,18 @@ export async function open(now) {
   state = {};
   assign(now); latest = now;
   for (const section of document.querySelectorAll('.floor')) addFloor(section.dataset.floor, section, rooms[section.dataset.floor], state);
-  dress(); screenFestive();
+  noteLog(now.seasons, now.specials); clockIn(); dress(); screenFestive();
   onFrame((t, dt) => { moveLift(dt); tellTime(); });
   hangDoor(document.querySelector('[data-floor="vault"]'), state, isReduced);
   onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });
   start();
   midnight.watch({ begin: newYear }); onReplay(() => newYear());
-  document.documentElement.dataset.base = 'open';
+  document.documentElement.dataset.base = 'open'; watchBench();
   if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');
+  else if (/[?&]base\b/.test(location.search) && /[?&]sample\b/.test(location.search)) import('./base-preview.js');
 }
 // The number of finished seasons the base knows of decides its stage, and the stage its look.
-function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: eraToday(STAGES[stage]) }); }
+function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: eraToday(STAGES[stage]) }); dressScreen(stage); }
 // The calendar is read again every second or so: when a day (or New Year's Eve) turns, the whole base changes with it.
 let told = 0, latest = null;
 function tellTime() {
@@ -57,7 +62,7 @@ function tellTime() {
   if (day.part && day.part !== 'after') floorOf('deck').dirty = true;
   if (readDay()) turnDay();
 }
-function turnDay() { dress(); screenFestive(); clearTaps(); if (latest) update(latest); }
+function turnDay() { clockIn(); dress(); screenFestive(); clearTaps(); if (latest) update(latest); }
 export function update(now) {
   latest = now;
   if (!state) return;
@@ -70,6 +75,13 @@ export function update(now) {
 let still = false;
 export function quiet(on) { if (on !== still) { still = on; if (on) hold(); else release(); } }
 export const sendOff = options => play({ ...options, state });
+// An episode's worth of work on the part, close up on the workbench: from that many episodes to where the log is now.
+export const work = from => closeUp(from, state?.work, state?.stage ?? 0);
+// The first time the workbench comes into view, it shows the last episode's job once more.
+function watchBench() {
+  const bench = document.querySelector('.bench'); if (!bench) return;
+  const eye = new IntersectionObserver(seen => { if (!seen.some(s => s.isIntersecting) || still || !state.work?.watched) return; eye.disconnect(); pieceReady(state.work.n).then(() => work(state.work.watched - 1)); }, { threshold: 0.7 }); eye.observe(bench);
+}
 // A new wing opens; before() puts it on the page while the shutters are closed.
 export const remodel = options => playRemodel({ ...options, state });
 // The hangar is rebuilt around the robot at 5, 15, 25 and 35 finished seasons.

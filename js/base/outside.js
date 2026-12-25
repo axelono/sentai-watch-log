@@ -4,6 +4,9 @@
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, floorOf } from './engine.js';
 import { groundWings, skyWing } from './wings.js';
 import { skyFestive } from './festive.js';
+import { arc } from './day.js';
+import { stageOfEra } from './looks.js';
+import { range, country, road, cabin } from './country.js';
 import { models, truck, machine, crew, stand, walker, panel, girder, tower, hazard, pipe, lampStrip, flatFont, plateFont, blot, crate, once } from './props.js';
 
 // The ground's height in this room's world.
@@ -14,10 +17,11 @@ export function sky(c, e, era) {
   const g = c.createLinearGradient(0, hz, 0, top);
   [[0, 3], [0.16, 3], [0.34, 2], [0.62, 1], [1, 0]].forEach(([k, i]) => g.addColorStop(k, era.sky[i]));
   c.fillStyle = g; c.fillRect(-e.W / 2, -e.fy, e.W, e.H);
-  // stars high up, the sun low on the right
-  for (let i = 0; i < 60; i++) { const x = (noise(i) - 0.5) * e.W, y = hz - 420 - 480 * noise(i + 50); if (y > e.view[0] && y < e.view[1]) disc(c, x, y, 0.5 + noise(i + 9), rgba('#ffffff', 0.25 + 0.5 * noise(i + 20))); }
-  // on the first morning of the year it comes up slowly, and on New Year's Eve it is the moon
-  const up = !era.rise || e.still ? 1 : ease(clamp(e.t / 55, 0, 1)), sx = e.W * (e.full ? 0.4 : 0.3), sy = hz - lerp(e.full ? 20 : 150, e.full ? 210 : 290, up) - (era.moon ? 60 : 0);
+  const stars = era.night ? 1 : era.noon ? 0 : 0.4; // by night down to the mountains
+  if (stars) for (let i = 0; i < (era.night ? 110 : 50); i++) { const x = (noise(i) - 0.5) * e.W, y = hz - (era.night ? 150 : 420) - (era.night ? 720 : 480) * noise(i + 50); if (y > e.view[0] && y < e.view[1]) disc(c, x, y, 0.5 + noise(i + 9), rgba('#ffffff', stars * (0.3 + 0.6 * noise(i + 20)))); }
+  // the sun crosses from left to right through the day and the moon through the night; the first sunrise of the year has its own
+  const up = !era.rise || e.still ? 1 : ease(clamp(e.t / 55, 0, 1)), u = arc(), w = e.W * (e.full ? 0.44 : 0.36), low = e.full ? 10 : 140, high = e.full ? 420 : 330;
+  const sx = era.rise ? e.W * (e.full ? 0.4 : 0.3) : lerp(-w, w, u), sy = hz - (era.rise ? lerp(e.full ? 20 : 150, e.full ? 210 : 290, up) : lerp(low, high, Math.sin(u * Math.PI)));
   if (up < 1) { c.fillStyle = `rgba(16,20,58,${0.5 * (1 - up)})`; c.fillRect(-e.W / 2, -e.fy, e.W, e.H); }
   glow(c, sx, sy, era.moon ? 120 : era.rise ? 300 : 210, era.sun, era.moon ? 0.5 : 0.8); disc(c, sx, sy, era.moon ? 20 : era.rise ? 36 : 30, era.sun); if (era.moon) { disc(c, sx - 6, sy - 4, 4.4, 'rgba(120,132,170,.35)'); disc(c, sx + 5, sy + 6, 3, 'rgba(120,132,170,.35)'); }
   return [sx, sy];
@@ -30,31 +34,39 @@ export function clouds(c, e, era) {
     }, { shared: true, alpha: 0.75, dx: drift * w * 0.3 });
   }
 }
-// Two rows of city, painted flat with lit windows, and one landmark that changes as the base grows.
-export function city(c, e, era, gy) {
-  for (const [r, z, n, col, hi] of [[0, 4200, 46, light(era.far, 0.14), 3300], [1, 2300, 30, era.far, 1900]]) {
+// Two rows of city, painted flat with lit windows, and one landmark; tall is how high they build at this stage.
+const CITY = { 2: { tall: 0.62, land: 0, glass: 0 }, 3: { tall: 1.08, land: 1, glass: 0.3 }, 4: { tall: 1, land: 2, glass: 0.75 } };
+// Everything between the sky and the fence that is far away: mountains always, then the wood, the town or the city.
+export function far(c, e, era, gy) {
+  const stage = stageOfEra(era); range(c, e, era);
+  if (stage < 2) country(c, e, era, gy, stage); else city(c, e, era, gy, stage);
+}
+function city(c, e, era, gy, stage) {
+  const { tall, land, glass } = CITY[stage];
+  for (const [r, z, n, col, hi] of [[0, 4200, 46, light(era.far, 0.14), 3300 * tall], [1, 2300, 30, era.far, 1900 * tall]]) {
     const w = e.W / 2 / e.s(z) + 400;
     // hazy ground between the far row's feet and the near row's
     if (r) { const a = e.Y(gy, 4200), b = e.Y(gy, 2300); if (b > a) { c.fillStyle = fade(c, 0, a, 0, b, light(era.sky[3], 0.05), light(era.grass, 0.3)); c.fillRect(-e.W / 2, a, e.W, b - a + 2); } }
     e.layer(c, 'city' + era.name + r, z, [-w, -60, w, hi + 900], g => {
-      if (r === 0) { g.save(); g.scale(2, 2); landmark(g, era, z); g.restore(); }
+      if (r === 0) { g.save(); g.scale(2, 2); landmark(g, era, land); g.restore(); }
       for (let i = 0; i < n * 2; i++) {
-        const x = lerp(-w, w, (i + noise(i + r)) / (n * 2)), bw = (r ? 90 : 130) * (0.6 + 0.8 * noise(i * 3 + r)), bh = hi * (0.22 + 0.78 * noise(i * 7 + r) * noise(i * 5 + r));
-        g.fillStyle = fade(g, 0, -bh, 0, 0, col, light(col, 0.16), light(era.sky[2], 0.1)); g.fillRect(x, -bh, bw, bh + 60);
-        g.fillStyle = rgba('#ffffff', 0.12); g.fillRect(x, -bh, bw * 0.16, bh + 60);
-        if (noise(i + 70) > 0.6) { g.fillStyle = col; g.fillRect(x + bw * 0.45, -bh - 70, 7, 70); }
-        g.fillStyle = rgba(era.sun, 0.75);
-        const cw = 9, ch = 13; for (let yy = -bh + 24; yy < -20; yy += 34) for (let xx = x + 14; xx < x + bw - 14; xx += 24) if (noise(xx * 1.3 + yy * 2.1) > 0.62) g.fillRect(xx, yy, cw, ch);
+        const x = lerp(-w, w, (i + noise(i + r)) / (n * 2)), bw = (r ? 90 : 130) * (0.6 + 0.8 * noise(i * 3 + r)), bh = hi * (0.22 + 0.78 * noise(i * 7 + r) * noise(i * 5 + r)), spire = noise(i * 9 + r) < glass;
+        g.fillStyle = fade(g, 0, -bh, 0, 0, col, light(col, 0.16), light(era.sky[2], 0.1));
+        if (spire) { g.beginPath(); g.moveTo(x - bw * 0.1, 60); g.quadraticCurveTo(x + bw * 0.2, -bh * 0.7, x + bw * 0.5, -bh * 1.16); g.quadraticCurveTo(x + bw * 0.8, -bh * 0.7, x + bw * 1.1, 60); g.fill(); g.strokeStyle = rgba(era.night ? era.screen : '#ffffff', 0.6); g.lineWidth = 9; for (const q of [0.5, 0.66, 0.8]) { g.beginPath(); g.ellipse(x + bw * 0.5, -bh * q, bw * (0.95 - q * 0.62), bw * 0.12, 0, 0, tau); g.stroke(); } }
+        else { g.fillRect(x, -bh, bw, bh + 60); g.fillStyle = rgba('#ffffff', 0.12); g.fillRect(x, -bh, bw * 0.16, bh + 60); }
+        if (!spire && noise(i + 70) > 0.6) { g.fillStyle = col; g.fillRect(x + bw * 0.45, -bh - 70, 7, 70); }
+        g.fillStyle = era.night ? rgba(i % 4 ? '#ffd98a' : '#a5ecff', 0.85) : rgba(era.sun, 0.62);
+        const cw = 9, ch = 13; for (let yy = -bh * (spire ? 0.7 : 1) + 24; yy < -20; yy += 34) for (let xx = x + 14; xx < x + bw - 14; xx += 24) if (noise(xx * 1.3 + yy * 2.1) > 0.62) g.fillRect(xx, yy, cw, ch);
       }
       g.fillStyle = fade(g, 0, -260, 0, 60, rgba(era.sky[3], 0), rgba(era.sky[3], 0.5)); g.fillRect(-w, -260, 2 * w, 320);
     }, { shared: true, dy: gy });
   }
 }
-function landmark(g, era, z) {
+function landmark(g, era, land) {
   const col = deep(era.far, 0.06), x = 1300;
-  if (era.skyline === 0) { // a lattice tower and a row of factory stacks
+  if (land === 0) { // a lattice tower and a row of factory stacks
     for (const X of [-900, 900]) { poly(g, [[X - 170, 60], [X - 26, -1500], [X + 26, -1500], [X + 170, 60]], rgba('#b8432f', 0.75)); for (let i = 0; i < 9; i++) { const y = -i * 165, w = 150 * (1 - i / 10); line(g, [[X - w, y], [X + w * 0.86, y - 160]], '#ffd9b0', 9); line(g, [[X + w, y], [X - w * 0.86, y - 160]], '#ffd9b0', 9); } g.fillStyle = '#fff1dc'; g.fillRect(X - 60, -880, 120, 60); line(g, [[X, -1500], [X, -1880]], '#c9523a', 16); }
-  } else if (era.skyline === 1) { // a big wheel and twin towers
+  } else if (land === 1) { // a big wheel and twin towers
     for (const X of [-1000, 1000]) { g.lineWidth = 16; g.strokeStyle = light(col, 0.4); g.beginPath(); g.arc(X, -700, 480, 0, tau); g.stroke(); for (let i = 0; i < 12; i++) { const a = i * tau / 12; line(g, [[X, -700], [X + 480 * Math.cos(a), -700 + 480 * Math.sin(a)]], rgba('#ffffff', 0.4), 6); disc(g, X + 480 * Math.cos(a), -700 + 480 * Math.sin(a), 34, ['#e8574a', '#f3c64a', '#58ba87', '#6a9be0'][i % 4]); } poly(g, [[X - 190, 60], [X, -700], [X + 190, 60], [X + 130, 60], [X, -560], [X - 130, 60]], light(col, 0.25)); }
   } else for (const X of [-880, 980]) { // a needle with rings of light
     poly(g, [[X - 90, 60], [X - 22, -1500], [X, -1950], [X + 22, -1500], [X + 90, 60]], fade(g, 0, -1900, 0, 0, light(col, 0.6), light(col, 0.2), col)); for (const y of [-1050, -1200, -1330]) { g.fillStyle = era.lamp; g.fillRect(X - 74, y, 148, 12); glow(g, X, y, 170, era.lamp, 0.4); }
@@ -73,7 +85,7 @@ function suburb(c, e, era, gy) {
         const x = lerp(-w, w, (i + 0.8 * noise(i * 3 + r)) / n), k = noise(i * 5 + r * 7), bw = hi * (0.3 + 0.5 * noise(i + r)), bh = hi * (0.18 + 0.75 * k * noise(i * 2 + 4));
         if (k < 0.34) { for (let j = 0; j < 4; j++) disc(g, x + bw * 0.3 * j, -hi * 0.07, hi * (0.1 + 0.07 * noise(i + j)), mix(era.grass)); continue; }
         const col = mix([era.near, light(era.near, 0.25), deep(era.trim, 0.15), era.far][i % 4]); g.fillStyle = fade(g, 0, -bh, 0, 0, light(col, 0.1), col); g.fillRect(x, -bh, bw, bh + 20); g.fillStyle = light(col, 0.3); g.fillRect(x, -bh, bw, hi * 0.02);
-        g.fillStyle = rgba(era.sun, 0.55); for (let yy = -bh + hi * 0.07; yy < -hi * 0.05; yy += hi * 0.085) for (let xx = x + bw * 0.1; xx < x + bw * 0.85; xx += hi * 0.075) if (noise(xx + yy * 3) > 0.5) g.fillRect(xx, yy, hi * 0.03, hi * 0.04);
+        g.fillStyle = rgba(era.night ? '#ffd98a' : era.sun, 0.55); for (let yy = -bh + hi * 0.07; yy < -hi * 0.05; yy += hi * 0.085) for (let xx = x + bw * 0.1; xx < x + bw * 0.85; xx += hi * 0.075) if (noise(xx + yy * 3) > 0.5) g.fillRect(xx, yy, hi * 0.03, hi * 0.04);
       }
     }, { shared: true, dy: gy });
   }
@@ -85,7 +97,7 @@ function suburb(c, e, era, gy) {
         if (r === 1 || k > 0.7) { const h = (r ? 70 : 150) * (0.7 + 0.7 * k), q = h * 0.42; line(g, [[x, 20], [x, -h * 0.4]], '#3a2c20', h * 0.07); for (let j = 0; j < 5; j++) disc(g, x + (noise(i + j) - 0.5) * q * 1.3, -h * (0.4 + 0.12 * j), q * (0.62 - 0.07 * j), fade(g, x - q, -h, x + q, 0, light(era.grass, 0.35), era.grass, deep(era.grass, 0.4))); continue; }
         const bw = 80 + 90 * noise(i + 5), bh = hi * (0.3 + 0.6 * noise(i * 5)), col = [light(era.near, 0.22), light(era.near, 0.34), deep(era.trim, 0.25)][i % 3];
         g.fillStyle = fade(g, x, 0, x + bw, 0, light(col, 0.18), col, deep(col, 0.25)); g.fillRect(x, -bh, bw, bh + 30); g.fillStyle = light(col, 0.4); g.fillRect(x - 3, -bh - 6, bw + 6, 8);
-        for (let yy = -bh + 14; yy < -10; yy += 26) for (let xx = x + 9; xx < x + bw - 12; xx += 20) { g.fillStyle = noise(xx + yy * 3) > 0.5 ? rgba(era.sun, 0.9) : 'rgba(10,16,28,.6)'; g.fillRect(xx, yy, 11, 14); }
+        for (let yy = -bh + 14; yy < -10; yy += 26) for (let xx = x + 9; xx < x + bw - 12; xx += 20) { g.fillStyle = noise(xx + yy * 3) > 0.5 ? rgba(era.night ? '#ffd98a' : era.sun, 0.9) : 'rgba(10,16,28,.6)'; g.fillRect(xx, yy, 11, 14); }
         if (k > 0.45) { g.fillStyle = deep(col, 0.3); g.fillRect(x + bw * 0.3, -bh - 24, bw * 0.26, 20); }
       }
     }, { shared: true, dy: gy });
@@ -94,15 +106,15 @@ function suburb(c, e, era, gy) {
 
 // The grounds: apron, road, sheds, and the lorries that come and go. gy is the ground's height here.
 export function grounds(c, e, era, gy, wings = groundWings) {
+  const stage = stageOfEra(era);
   const edge = e.open + 30, hz = -e.cam.y, y0 = e.Y(gy, 0), L = e.keep('outlamps', () => models().lamps({ ...era.lights, amb: 0.5 }));
   // the land runs from the cut to the horizon
   if (y0 > hz) { const far = e.Y(gy, 2300); c.fillStyle = fade(c, 0, far, 0, y0, light(era.grass, 0.3), light(era.grass, 0.14), era.grass, deep(era.grass, 0.2)); c.fillRect(-e.W / 2, far, e.W, y0 - far + 2);
-    const a = e.Y(gy, 420), b = e.Y(gy, 60); c.fillStyle = fade(c, 0, a, 0, b, '#6a6660', '#4c4a48', '#3a3939'); c.fillRect(-e.W / 2, a, e.W, b - a);
-    for (const z of [150, 300]) { const y = e.Y(gy, z), s = e.s(z); c.fillStyle = rgba(era.floorLine, 0.8); for (let i = -30; i < 30; i++) { const x = e.X(i * 90, z); c.fillRect(x, y, 46 * s, 2.4); } } }
-  suburb(c, e, era, gy);
+    road(c, e, era, gy, stage); }
+  if (stage > 1) suburb(c, e, era, gy);
   for (const s of [-1, 1]) {
     const x = s * (edge + 170), z = 470;
-    e.layer(c, 'shed' + era.name + s, z, [x - 230, gy, x + 230, gy + 190], g => { g.translate(0, -gy); shed(g, x, era, s); });
+    e.layer(c, 'shed' + era.name + s, z, [x - 230, gy, x + 230, gy + 190], g => { g.translate(0, -gy); if (stage) shed(g, x, era, s); else cabin(g, x, era, s); });
     for (let i = 0; i < 3; i++) stand(c, e, crew(era, i + (s > 0 ? 3 : 0), ['board', 'stand', 'wave' + (Math.floor(e.t * 1.6) % 2)][i]), s * (edge + 26 + i * 38), gy, 250 - i * 30, 54, { flip: s > 0 });
   }
   wings(c, e, era, gy);
@@ -166,7 +178,7 @@ export function outside(c, e, era, band) {
   c.save();
   if (band !== 'sky') { const w = e.W / 2, o = e.open + 20; c.beginPath(); c.rect(-w, -e.fy, w - o, e.H); c.rect(o, -e.fy, w - o, e.H); c.clip(); }
   // a phone only sees the city over the roof, so there it stands higher
-  const sun = sky(c, e, era); clouds(c, e, era); if (band === 'sky') skyFestive(c, e, sun); city(c, e, era, e.full ? gy : Math.max(gy, -330));
+  const sun = sky(c, e, era); clouds(c, e, era); if (band === 'sky') skyFestive(c, e, sun); far(c, e, era, e.full ? gy : Math.max(gy, -330));
   if (band === 'sky') skyWing(c, e, era);
   if (e.full) grounds(c, e, era, gy); else groundWings(c, e, era, gy);
   c.restore();

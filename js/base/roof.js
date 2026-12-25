@@ -2,8 +2,10 @@
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac } from './engine.js';
 import { models, crew, stand, walker, blot, panel, girder, tower, hazard, pipe, lampStrip, once, plateFont, flatFont } from './props.js';
 import { slab, walls, slabHeight, liftX } from './shell.js';
+import { stageOfEra } from './looks.js';
 import { outside } from './outside.js';
 import { roofWings } from './wings.js';
+import { mast, craft, parapet } from './roofs.js';
 import { roofFestive, roofFront } from './festive.js';
 import { events } from './events.js';
 
@@ -11,7 +13,7 @@ const B = Math.PI / 2;
 export const roof = {
   slab: slabHeight,
   draw(c, e) {
-    const era = e.state.era, M = models(), full = e.full, open = e.open, L = e.keep('lamps', () => M.lamps({ ...era.lights, amb: 0.5 }));
+    const era = e.state.era, stage = Math.max(0, stageOfEra(era)), M = models(), full = e.full, open = e.open, L = e.keep('lamps', () => M.lamps({ ...era.lights, amb: 0.5 }));
     outside(c, e, era, 'sky');
     // the deck of the roof, just catching the light
     e.level(c, 'deck', { y: 0, z0: 0, z1: 420, half: open + 30, tw: 900, th: 200 }, (g, w, h) => {
@@ -32,9 +34,9 @@ export const roof = {
     });
     for (let i = 0, hw = open + 40, n = Math.floor(hw / u(60)); i < n; i++) if (i % 4 === 1) { const x = -hw + 2 * hw * (i + 0.5) / (hw / u(60)), a = 0.55 + 0.45 * Math.sin(e.t * 1.1 + i), p = e.at(x + u(8), u(176), 330); glow(c, p[0], p[1], 26 * k, '#ff5a3c', e.still ? 0.6 : 0.35 + 0.5 * a); disc(c, p[0], p[1], 2.4, '#ffd0c0'); }
     roofWings(c, e, era);
-    dish(c, e, era, -open * (full ? 0.6 : 0.52), 210, u(150), L);
-    pad(c, e, era, open * (full ? 0.52 : 0.42), 170, u(1), L);
-    if (full) dish(c, e, era, open * 0.9, 260, 92, L, 2.4);
+    mast(c, e, era, stage, -open * (full ? 0.6 : 0.52), 210, u(150), L, dish);
+    craft(c, e, era, stage, open * (full ? 0.52 : 0.42), 170, u(1), L, pad, scout);
+    if (full && stage) mast(c, e, era, stage, open * 0.9, 260, 92, L, dish, 2.4);
     roofFestive(c, e);
     // people up top
     walker(c, e, era, 1, { x0: -open * 0.24, x1: open * 0.16, v: 28, wait: 4, off: 3 }, { z: 110, tall: full ? 54 : 40, rest: 'look' });
@@ -42,7 +44,7 @@ export const roof = {
     // the parapet, the liftshaft's head and the sign
     const x = liftX(e), w = full ? 74 : 44, h = full ? 66 : 40;
     e.layer(c, 'head', 30, [x - w / 2 - 6, 0, x + w / 2 + 6, h + 16], g => { panel(g, era, x - w / 2, -h, w, h, 3); g.fillStyle = fade(g, 0, -h - 12, 0, -h, light(era.trim, 0.3), deep(era.trim, 0.3)); g.fillRect(x - w / 2 - 5, -h - 9, w + 10, 9); g.fillStyle = '#12161b'; g.fillRect(x - w * 0.28, -h * 0.76, w * 0.56, h * 0.76); g.fillStyle = rgba(era.lamp, 0.55); g.fillRect(x - w * 0.24, -h * 0.7, w * 0.48, h * 0.7); line(g, [[x, -h * 0.7], [x, 0]], '#12161b', 2); hazard(g, x - w / 2, -7, w, 7, era.floorLine); });
-    e.layer(c, 'rail', 6, [-open - 30, 0, open + 30, 30], g => { const y = full ? -26 : -17; for (let q = -open - 30; q <= open + 30; q += full ? 46 : 30) pipe(g, [[q, 0], [q, y]], 1.2, era.steel); for (const f of [1, 0.52]) pipe(g, [[-open - 30, y * f], [open + 30, y * f]], 1.2, light(era.steel, 0.2)); });
+    e.layer(c, 'rail', 6, [-open - 34, -3, open + 34, 34], g => parapet(g, e, era, stage));
     roofFront(c, e); events(c, e, 'roof');
     if (full) for (const s of [-1, 1]) { c.fillStyle = fade(c, 0, 0, 0, e.slab, light(era.concrete, 0.1), era.concreteDeep); c.fillRect(s > 0 ? open : -open - 30, 0, 30, e.slab); }
     slab(c, e, era, '2F · COMMAND DECK');

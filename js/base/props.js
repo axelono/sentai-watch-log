@@ -53,7 +53,10 @@ const TOPS = { crew: 30, officer: 25, e: 38, s: 31, d: 31, c: 24, x: 28, r0: 29,
 export const headOf = who => who.bare || who.pose === 'weld' || who.pose?.startsWith('part') ? null : [who.pose?.startsWith('walk') ? 82 : 74.5, (who.pose === 'sit' ? 53 : who.top ?? TOPS[who.kind] ?? 30) - (who.pose?.startsWith('walk') ? 2 : 0)];
 // What the whole crew is up to on a holiday (js/base/party.js): hats(c, who, x, y, k) draws one on a head at (x, y), k
 // screen pixels to a cell's pixel; asleep: everybody lies down where they were.
-export const mood = { hats: null, asleep: null };
+export const mood = { hats: null, asleep: null, up: 1, dark: 0 };
+// By night only some of them are up: the same ones all night, and never somebody the scene needs (post, or a full-window
+// scene, which has a stage of its own).
+const inBed = (e, seed, post) => mood.up < 1 && !post && e.f?.room && noise(seed) > mood.up;
 export function team(id) { const s = sheet('team'); return s.ok ? cell(s, seat.get(id) ?? 0, id[0] === 'r' ? id.slice(0, 2) : id[0], id.slice(/^[rm]/.test(id) ? 2 : 1)) : null; }
 // Crew member i in the stage's overalls, in a pose: { pic, x, y } to hand to stand(), or null until the sheet is in.
 export function crew(era, i, pose, kind = 'worker') {
@@ -64,8 +67,8 @@ export function crew(era, i, pose, kind = 'worker') {
 }
 export const putCrew = (c, who, x, y, w, h) => c.drawImage(who.pic, who.x, who.y, CELL.w, CELL.h, x, y, w, h);
 // Stand someone in a room: tall is their height in world pixels.
-export function stand(c, e, who, x, y, z, tall, { flip = false, shade = 0.42, alpha = 1 } = {}) {
-  if (!who) return;
+export function stand(c, e, who, x, y, z, tall, { flip = false, shade = 0.42, alpha = 1, post = /^[mr]/.test(who?.kind ?? '') } = {}) {
+  if (!who || inBed(e, x * 0.37 + z * 1.9 + tall, post)) return;
   if (mood.asleep && who.kind !== 'm') { mood.asleep(c, e, who, x, y, z, tall); return; }
   if (shade) blot(c, e, x, y, z, tall * 0.26, shade * alpha);
   e.cut(c, who.pic, x, y, z, tall * FRAME.tall, { flip, foot: FRAME.foot, alpha, w: tall * FRAME.tall * FRAME.ratio, part: [who.x, who.y, CELL.w, CELL.h] });
@@ -86,11 +89,12 @@ export function pace(t, { x0, x1, v = 34, wait = 2.5, off = 0 }) {
   if (q < 2 * run + wait) return { x: lerp(x1, x0, (q - run - wait) / run), dir: Math.sign(x0 - x1), walking: true, step: (q - run - wait) * v / 46 };
   return { x: x0, dir: Math.sign(x0 - x1), walking: false, step: 0, rest: (q - 2 * run - wait) / wait };
 }
-export function walker(c, e, era, i, opts, { y = 0, z = 100, tall = 58, kind = 'worker', rest = 'board' } = {}) {
+export function walker(c, e, era, i, opts, { y = 0, z = 100, tall = 58, kind = 'worker', rest = 'board', post = false } = {}) {
+  if (inBed(e, i * 5.3 + z * 0.71 + opts.x0 * 0.013, post)) return { x: opts.x0, walking: false, dir: 1, off: true };
   const w = mood.asleep ? { x: opts.x0, dir: 1, walking: false } : pace(e.t, opts);
   // side on, the cut-out faces left, so walking right is its mirror
   const who = w.walking ? crew(era, i, 'walk' + Math.floor(frac(w.step) * STEPS), kind) : crew(era, i, rest, kind);
-  stand(c, e, who, w.x, y, z, tall, { flip: w.dir > 0 });
+  stand(c, e, who, w.x, y, z, tall, { flip: w.dir > 0, post: true });
   return w;
 }
 
@@ -162,9 +166,12 @@ function shot(mesh, turn, scale, L, w, h, e) {
 const shots = new Map();
 // Resolves once these keys' and parts' pictures are decoded, for a scene that draws them only once.
 export const picturesReady = (keys, parts) => Promise.all([...keys.map(id => (keyPicture(id, 'after', 240), shots.get(id + 'after240'))), ...parts.filter(n => n <= 41).map(n => (partPicture(n), shots.get(n)))].map(s => s.pic.ready));
-// Part n cut out of the robot's own drawing: { pic, w, h } in robot units, or null until it is decoded.
-export function partPicture(n) {
-  if (!shots.has(n)) {
+// Takes the paint off: the drawing's light and shade in plain steel.
+function strip(pic) { const g = pic.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); for (const [mode, col] of [['color', '#7f858b'], ['source-atop', 'rgba(120,126,132,.42)']]) { g.globalCompositeOperation = mode; g.fillStyle = col; if (mode === 'color') { const keep = document.createElement('canvas'); keep.width = pic.width; keep.height = pic.height; keep.getContext('2d').drawImage(pic, 0, 0); g.fillRect(0, 0, pic.width, pic.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(keep, 0, 0); } else g.fillRect(0, 0, pic.width, pic.height); } g.restore(); }
+// Part n cut out of the robot's own drawing: { pic, w, h } in robot units, or null until it is decoded. bare: not painted yet.
+export function partPicture(n, bare = false) {
+  const id = bare ? 'bare' + n : n;
+  if (!shots.has(id)) {
     const holder = document.createElement('div');
     holder.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:560px;visibility:hidden;pointer-events:none;overflow:hidden';
     holder.setAttribute('aria-hidden', 'true');
@@ -175,10 +182,10 @@ export function partPicture(n) {
     const w = b.width + pad * 2, h = b.height + pad * 2, k = Math.min(4, 420 / Math.max(w, h));
     const pic = M.drawing(SentaiRobot.render([n], { cradle: false }), Math.ceil(w * k), Math.ceil(h * k), [b.x - pad, b.y - pad, w, h].join(' '));
     const entry = { pic, w, h, ok: false };
-    pic.ready.then(ok => { entry.ok = ok; arrived?.(); });
-    shots.set(n, entry);
+    pic.ready.then(ok => { if (ok && bare) strip(pic); entry.ok = ok; arrived?.(); });
+    shots.set(id, entry);
   }
-  const s = shots.get(n);
+  const s = shots.get(id);
   return s.ok ? s : null;
 }
 export function keyPicture(id, face = 'after', h = 240) {

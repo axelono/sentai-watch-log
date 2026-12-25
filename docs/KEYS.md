@@ -369,7 +369,7 @@ How it is built: one clock and one scale (a car is 72 long, the robot its own 53
 
 The table is full on purpose (Axel, 2026-12-22: "i want a bit more going on the table"): star lanes and two spinners that answer the ball, lamps that come on as constellations light, a belt of rocks round two planets, a space station, a dish, and a comet that laps the table on a wire track.
 
-One machine and one clock `T` run through all three acts, so the hand-offs are the same picture. The balls' paths are worked out, not keyed: they fall down the table under one gravity, and each planet's knock pushes straight out from its middle. Everything on the table glows steadily; nothing blinks. Kept apart from Flashman (a table you look down on, not a flight among stars). Heaviest spots: the black hole close up (Act 3, from about 6 to 21 s), multiball seen from above (Act 2, from 65 s) and the jackpot party (Act 3, from 43 s).
+One machine and one clock `T` run through all three acts, so the hand-offs are the same picture. The balls' paths are worked out, not keyed: they fall down the table under one gravity, and each planet's knock pushes straight out from its middle. Everything on the table glows steadily; nothing blinks. Kept apart from Flashman (a table you look down on, not a flight among stars). Heaviest spots: the black hole close up (Act 3, from about 6 to 21 s), multiball seen from above (Act 2, from 65 s) and the jackpot party (Act 3, from 43 s). Speed and clipping pass 2026-12-25 (what carries over is in DESIGN.md): the same film; the ball bounces off what it used to pass through, so a few of its paths, the slings, the ramp's posts and the wire track sit a little differently.
 
 ### 39. Lupinranger VS Patranger
 
