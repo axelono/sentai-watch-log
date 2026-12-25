@@ -408,7 +408,7 @@
       amb:0.14+0.32*mood.dawn,sky:tint('#2a3270','#ffe0bc',mood.dawn),ground:tint('#141428','#5a4636',mood.dawn),rim:tint('#7f9cff','#ffd6a0',mood.dawn),
       sun:mood.dawn>0?{dir:[-0.32,0.42,1],col:'#ffcb92',power:1.15*mood.dawn}:undefined,
       points:[
-        {at:[s[0],s[1],s[2]-240],col:'#7ff2ff',power:1.0*mood.glow,reach:650},
+        {at:[s[0],s[1],s[2]-240],col:'#a8f4ff',power:0.85*mood.glow,reach:650},
         {at:[-3200,2300,-1800],col:'#6b78c8',power:0.55*mood.city,reach:4200},
         {at:[-2400,1700,5000],col:'#6c7cff',power:0.75*mood.city,reach:2600},
         {at:[STATIONS[HERO]+LOCK[0],LOCK[1]+40,LOCK[2]-60],col:'#9cff8a',power:0.25*mood.led,reach:160}
@@ -1275,6 +1275,6 @@
   const flight={duration:78000,wake:false,trail,land};
   /*TEST*/
   themes.megaranger={models:LITE?'light':'full',
-    bench:{covers:true,moments:[6,12,90,150,240]},
+    bench:{covers:true,moments:[10,95,123,215,250]},
     get charge(){return reduced()?undefined:charge;},get flight(){return reduced()?undefined:flight;}};
 })(typeof window!=='undefined'?window:globalThis);
