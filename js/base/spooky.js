@@ -5,8 +5,7 @@
 import { K, clamp, lerp, noise, tau, frac, rgba, light, deep, fade, line, poly, disc, glow, allFloors, refresh } from './engine.js';
 import { sheet, blot, plateFont, flatFont, planks, rivet } from './props.js';
 import { SPOOK, SPOOKS, BONE, BONE_SCALE, BONES, JOINT } from './spooky-cells.js';
-import { FIGURES, part, foot, tag, stuff } from './spooky-cut.js';
-import { strand, swags } from './festive.js';
+import { FIGURES, part, foot, tag, stuff, lantern, lampKind } from './spooky-cut.js';
 import { strung } from './decor.js';
 import { spot, LINES } from './taps.js';
 import { now } from './day.js';
@@ -14,7 +13,8 @@ import { moved } from './events.js';
 import { settle } from './puppet.js';
 import { angler } from './spooky-events.js';
 
-export const HUES = ['#ff8a1e', '#9a5cff', '#ffb52e', '#62d84a', '#ff5a2e'];
+// Orange and violet and nothing else; lamp draws the little lantern that takes a bulb's place on the key's ride.
+export const HUES = Object.assign(['#ff8a1e', '#9a5cff', '#ff6a12', '#b47bff', '#ffa63d'], { lamp(c, x, y, r, i, make) { lantern(c, x, y, r, lampKind(i), make, false); lantern(c, x, y, r, lampKind(i), make, true); } });
 const makeOf = e => e.state.stage ?? 0, order = new Map(SPOOKS.map(([name, size], i) => [name, { i, size }])), bone = new Map(BONES.map((b, i) => [b, i]));
 for (const name of ['spooky-props', 'spooky-bones']) sheet(name);
 Object.assign(LINES, {
@@ -172,9 +172,22 @@ export function fog(c, e, z, h, a = 0.5) {
   const w = e.open * 2.6, pic = e.keep('fog', () => { const p = document.createElement('canvas'); p.width = 512; p.height = 64; const g = p.getContext('2d'); for (let i = 0; i < 40; i++) { const x = noise(i * 3.1) * 512, y = 40 + 20 * noise(i * 1.3), r = 24 + 34 * noise(i * 2.2); for (const d of [-512, 0, 512]) { g.save(); g.translate(x + d, y); g.scale(1, 0.42); K.glow(g, 0, 0, r, '#d9d2ee', 0.42); g.restore(); } } return p; });
   const s = e.s(z), [X, Y] = e.at(0, 0, z), off = e.still ? 0 : (e.t * 9) % w; c.save(); c.globalAlpha *= a; for (const d of [-w, 0]) c.drawImage(pic, X + (d + off - w / 2 + w * 0) * s, Y - h * s, w * s + 1, h * s * 1.16); c.drawImage(pic, X + (off + w / 2) * s, Y - h * s, w * s, h * s * 1.16); c.restore();
 }
-// Lamps in the two colours along a line, and paper flags between them.
-export function lights(c, e, name, z, x0, x1, y, o) { const { bulbs, wire } = swags(x0, x1, 0, { ...o, make: makeOf(e), cols: HUES }); strand(c, e, name, z, [x0, y - o.drop - o.r * 6 - 6, x1, y + 14], bulbs.map(([x, q, ...b]) => [x, q - y, ...b]), g => { g.save(); g.translate(0, -y); if (!o.bare) flags(g, x0, x1, o); wire(g); g.restore(); }); }
-function flags(g, x0, x1, { wide, drop, r, gap, skip = () => false }) { const n = Math.max(1, Math.round((x1 - x0) / wide)), w = (x1 - x0) / n, hang = x => { const u = ((x - x0) / w) % 1; return drop * 4 * u * (1 - u); }, step = gap * 1.7, k = Math.floor((x1 - x0) / step); for (let i = 0; i < k; i++) { const x = x0 + (i + 0.5) * (x1 - x0) / k, y = hang(x), q = step * 0.36; if (skip(x)) continue; const col = ['#2a1c36', '#ff7f1c', '#6b3fa0'][i % 3]; poly(g, [[x - q, y - 1], [x + q, y - 1], [x + q * 0.1, y + q * 2.1]], fade(g, 0, y, 0, y + q * 2, light(col, 0.14), deep(col, 0.2)), deep(col, 0.55), 0.7); if (i % 3 === 1) for (const s of [-1, 1]) disc(g, x + s * q * 0.34, y + q * 0.45, q * 0.13, '#2a1206'); } }
+// Lanterns along a line with a paper flag between each two, on a black cord. They burn like candles, all of them all the time:
+// bulbs that take turns are Christmas. bare: lanterns only; room: how far down there is before
+// something would cut them off.
+const CORDS = [['#17101c', 2.2], ['#141217', 2.8], ['#3a2c4c', 2], ['rgba(180,130,255,.55)', 1.3], null];
+export function lights(c, e, name, z, x0, x1, y, o) {
+  const make = makeOf(e), n = Math.max(1, Math.round((x1 - x0) / o.wide)), w = (x1 - x0) / n, step = o.gap * (o.bare ? 3.4 : 1.55), k = Math.floor((x1 - x0) / step), r = Math.min(o.gap * (o.bare ? 0.6 : 0.71), (o.room ?? 1e3) / 2.2), q = Math.min(step * 0.42, (o.room ?? 1e3) / 2.1), skip = o.skip || (() => false);
+  const hang = x => { const u = ((x - x0) / w) % 1; return o.drop * 4 * u * (1 - u); }, all = Array.from({ length: k }, (_, i) => [x0 + (i + 0.5) * (x1 - x0) / k, i]).filter(([x]) => !skip(x)), lamps = all.filter(([, i]) => o.bare || i % 2).map(([x, i]) => [x, hang(x) - y + r * 1.1, r, lampKind(o.bare ? i : i >> 1)]);
+  const box = [x0, y - o.drop - r * 3.4, x1, y + 14];
+  e.layer(c, name, z, box, g => {
+    g.save(); g.translate(0, -y); if (CORDS[make]) { let run = []; const end = () => { if (run.length > 1) line(g, run, ...CORDS[make]); run = []; }; for (let x = x0; x <= x1; x += 4) if (skip(x)) end(); else run.push([x, hang(x)]); end(); }
+    if (!o.bare) for (const [x, i] of all) if (i % 2 === 0) flag(g, x, hang(x), q, i >> 1); g.restore();
+    for (const [x, q, ...b] of lamps) lantern(g, x, q, ...b, make, false);
+  });
+  for (const i of [0, 1]) e.layer(c, name + 'lit' + i, z, box, g => lamps.forEach(([x, q, ...b], j) => { if (j % 2 === i) lantern(g, x, q, ...b, make, true); }), { mode: 'lighter', alpha: e.still ? 0.85 : 0.84 + 0.1 * Math.sin(e.t * 1.9 + i * 2.4) + 0.06 * Math.sin(e.t * 4.3 + i * 5) });
+}
+function flag(g, x, y, q, i) { const col = ['#2a1c36', '#6b3fa0', '#ff7f1c'][i % 3]; poly(g, [[x - q, y - 1], [x + q, y - 1], [x + q * 0.1, y + q * 2.1]], fade(g, 0, y, 0, y + q * 2, light(col, 0.14), deep(col, 0.2)), deep(col, 0.55), 0.7); }
 
 // ---------- the roof ----------
 // The giant pumpkin: a picture at full size, laid down in slices so it can sag, lean and be pumped up again.
@@ -219,7 +232,7 @@ export function roofFront(c, e) {
   put(c, e, 'kettle', full ? o * 0.14 : o * 0.56, 0, full ? 60 : 26, full ? 0.4 : 0.22);
   if (!moved.hide.has('rod')) angler({ c, e, t: e.still ? 0 : e.t, T: r.T, full, era: e.state.era, stage: makeOf(e) }); spot(e, 'luzmala', r.x + r.d * r.T * r.far, r.T * 1.2, r.z, 34, 34);
   fog(c, e, 20, full ? 52 : 26, 0.55); leaves(c, e, full ? 24 : 12, 10, 260, full ? 300 : 150, full ? 17 : 11);
-  lights(c, e, 'raillamps', 4, -o - 30, o + 30, full ? 28 : 15, { wide: full ? 116 : 62, drop: full ? 8 : 4, gap: full ? 25 : 14, r: full ? 3.8 : 2.2, bare: true });
+  lights(c, e, 'raillamps', 4, -o - 30, o + 30, full ? 28 : 15, { wide: full ? 116 : 62, drop: full ? 8 : 4, gap: full ? 25 : 14, bare: true });
 }
 
 // ---------- the hangar ----------
@@ -229,7 +242,7 @@ function mask(c, e) { const m = maskAt(e); moved.behind?.(c, e); if (!moved.hide
 export function hangar(c, e, { half, top, full, R }) {
   const o = e.open; if (e.robot) return;
   corners(c, e, 'web', full ? 60 : 40, top * (full ? 0.98 : 0.93), full ? 150 : 84);
-  lights(c, e, 'hangarlamps', full ? 60 : 44, -o * 1.02, o * 1.02, top * (full ? 0.86 : 0.87), { wide: full ? 260 : 140, drop: full ? 44 : 27, gap: full ? 34 : 21, r: full ? 6 : 4.6 });
+  lights(c, e, 'hangarlamps', full ? 60 : 44, -o * 1.02, o * 1.02, top * (full ? 0.86 : 0.87), { wide: full ? 260 : 140, drop: full ? 44 : 27, gap: full ? 34 : 21 });
   const list = [], n = full ? 10 : 6; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, z = 80 + 150 * noise(i * 5 + 3), low = top * (full ? 0.58 + 0.16 * noise(i * 7) : 0.68 + 0.1 * noise(i * 7)); if (!full && Math.abs(u) < 0.3) continue; list.push([['bat', 'pump', 'bat', 'boo'][i % 4], u * o, low, z, (full ? 17 : 10.5) * (0.85 + 0.35 * noise(i * 3)), '#ff8a1e', top - low]); } dangle(c, e, 'spooks', list);
   if (full) { // left of the robot, between it and the bench, and what stands further in
     const a = -o * 0.86, b = -o * 0.02; figure(c, e, 'lamp', 'chochin', 0, 210, 100, { y: top * 0.5, hang: top * 0.36 }); eyed(c, e, -o * 0.86, 236, 150, 112);
@@ -245,7 +258,7 @@ export function hangar(c, e, { half, top, full, R }) {
 
 // ---------- the command deck ----------
 export function deckBack(c, e, top) {
-  const full = e.full, o = e.open; corners(c, e, 'deckweb', 180, top * 0.99, full ? 150 : 70, o * 1.1); lights(c, e, 'decklamps', full ? 230 : 20, -o * 1.25, o * 1.25, top * (full ? 0.985 : 0.97), { wide: full ? 250 : 170, drop: full ? 46 : 26, gap: full ? 34 : 22, r: full ? 5.4 : 4 });
+  const full = e.full, o = e.open; corners(c, e, 'deckweb', 180, top * 0.99, full ? 150 : 70, o * 1.1); lights(c, e, 'decklamps', full ? 230 : 20, -o * 1.25, o * 1.25, top * (full ? 0.985 : 0.97), { wide: full ? 250 : 170, drop: full ? 46 : 26, gap: full ? 34 : 22 });
   dangle(c, e, 'deckspooks', Array.from({ length: full ? 9 : 5 }, (_, i) => { const n = full ? 9 : 5, u = (i + 0.5) / n * 2 - 1, cord = full ? 26 : 11; return [['bat', 'pump', 'boo'][i % 3], u * o * 1.05, top - cord - (full ? 0 : 14), full ? 190 : 30, full ? 14 : 8, '#ff8a1e', cord]; }));
 }
 export function deckFront(c, e) {
@@ -259,8 +272,8 @@ export function deckSign() { const d = 31 - now().getDate(); return d ? ['BOO!',
 
 // ---------- the vault ----------
 // The door is the biggest pumpkin in the base: a face stuck on round the emblem, which makes its nose, and two paper charms.
-export function dressDoor(g, R, make, lamp) {
-  for (let i = 0; i < 24; i++) { const a = i * tau / 24, x = Math.cos(a) * R * 0.9, y = Math.sin(a) * R * 0.9, col = HUES[i % 5]; K.glow(g, x, y, R * 0.1, col, 0.55); lamp(g, x, y, R * 0.026, col, false, make); }
+export function dressDoor(g, R, make) {
+  for (let i = 0; i < 16; i++) { const a = (i + 0.5) * tau / 16; for (const on of [false, true]) lantern(g, Math.cos(a) * R * 0.89, Math.sin(a) * R * 0.89, R * 0.058, lampKind(i), make, on); }
   g.save(); g.scale(R / 100, R / 100); const lit = make === 3 ? '#ffb45a' : '#ff9a2a', put = (pts, seed) => { K.glow(g, pts.reduce((n, p) => n + p[0], 0) / pts.length, pts.reduce((n, p) => n + p[1], 0) / pts.length, 40, '#ff8a1e', 0.42); stuff(g, make, pts.flatMap(p => [p, p]), lit, { seed, drips: make === 0 }); };
   put([[-66, -34], [-30, -62], [-20, -30]], 3); put([[66, -36], [32, -64], [20, -30]], 5); put([[-68, 30], [-50, 40], [-42, 30], [-28, 44], [-16, 36], [-4, 46], [8, 36], [22, 45], [34, 32], [48, 41], [68, 28], [52, 62], [36, 72], [28, 62], [14, 78], [-4, 68], [-20, 78], [-32, 66], [-50, 64]], 8);
   for (const [x, y, a] of [[-74, -2, -0.3], [75, 2, 0.24]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-6.4, -16.4, 14.6, 35); g.fillStyle = '#fbf3da'; g.fillRect(-7.4, -17.4, 14.6, 35); poly(g, [[-1, -0.55], [0, 0.02], [1, -0.55], [0.66, 0.2], [0, 0.72], [-0.66, 0.2]].map(([p, q]) => [p * 5, -11 + q * 5]), '#c8302a'); for (let i = 0; i < 4; i++) line(g, [[-3 + noise(i) * 2, -5 + i * 5], [0.6, -6 + i * 5 + noise(i * 3) * 2], [3.4, -4 + i * 5]], '#1b1310', 1.5); line(g, [[0, -6], [0.6, 14]], '#1b1310', 1.3); g.restore(); }
@@ -274,7 +287,7 @@ export function vaultWall(c, G) {
 
 // ---------- the trophy hall ----------
 export function hallBack(c, e, top, z, columns) {
-  const full = e.full, o = e.open; corners(c, e, 'hallweb', z, top * 0.96, full ? 190 : 100, o * 1.12); lights(c, e, 'halllamps', z, -o * 1.25, o * 1.25, top * 0.88, { wide: full ? 210 : 130, drop: full ? 38 : 24, gap: full ? 30 : 19, r: full ? 5.4 : 4 });
+  const full = e.full, o = e.open; corners(c, e, 'hallweb', z, top * 0.96, full ? 190 : 100, o * 1.12); lights(c, e, 'halllamps', z, -o * 1.25, o * 1.25, top * 0.88, { wide: full ? 210 : 130, drop: full ? 38 : 24, gap: full ? 30 : 19 });
   for (const [x, w, cz] of columns) e.layer(c, 'streamer' + Math.round(x), cz, [x - w, 0, x + w, top * 0.96], g => { for (const [q, col] of [[0, '#ff7f1c'], [0.5, '#5b3a8a']]) for (let i = 0; i < 5; i++) { const y = -top * (0.08 + 0.17 * (i + q)); poly(g, [[x - w * 0.56, y], [x + w * 0.56, y - top * 0.075], [x + w * 0.56, y - top * 0.045], [x - w * 0.56, y + top * 0.03]], fade(g, x - w * 0.56, 0, x + w * 0.56, 0, light(col, 0.24), deep(col, 0.36)), deep(col, 0.5), 0.8); } });
   dangle(c, e, 'hallspooks', Array.from({ length: full ? 8 : 4 }, (_, i) => { const n = full ? 8 : 4, u = (i + 0.5) / n * 2 - 1, cord = top * (full ? 0.16 : 0.12) * (0.7 + 0.6 * noise(i)); return [['bat', 'boo'][i % 2], u * o * 1.1, top * 0.9 - cord, z - 20, full ? 15 : 8.5, '', cord]; }));
 }
@@ -287,7 +300,7 @@ export function hallFront(c, e, places) {
 }
 
 // ---------- the slabs and the small screen's scene ----------
-export function slab(c, e, from, to) { const h = e.slab, half = e.open, full = e.full, o = { wide: full ? 150 : 84, drop: h * 0.36, gap: full ? 25 : 17, r: full ? 4.2 : 3.4, skip: x => x > from - 8 && x < to + 8 }; lights(c, e, 'slablamps', 0, -half, half, -e.rise - 3, o); }
+export function slab(c, e, from, to) { const h = e.slab, half = e.open, full = e.full, o = { wide: full ? 150 : 84, drop: h * 0.14, room: h * 0.86 - 5, gap: full ? 25 : 17, skip: x => x > from - 8 && x < to + 8 }; lights(c, e, 'slablamps', 0, -half, half, -e.rise - 3, o); }
 export const SCENE = '<path d="M2 42h114M30 42V24l-5 2 15-14 15 14-5-2v18M36 42v-9h8v9M34 26h5v4h-5zM42 26h5v4h-5zM62 42V20l-4 1 9-12 9 12-4-1v22M64 26h6v5h-6z"/><circle cx="98" cy="12" r="8"/><path d="M8 42q-1-9 5-9t5 9M10 36v2M15 36v2M88 42q-4-1-4-5t5-4q5 0 5 4t-4 5M86 36l1.500 1.500M91 36l-1.500 1.500"/><g class="flit"><path d="M0 8q3-4 6 0q2-3 4 0q3-4 6 0q-3 0-4 3l-2-1-2 1-2-1q-2-2-6-2z"/></g><g class="flit b"><path d="M0 8q3-4 6 0q2-3 4 0q3-4 6 0q-3 0-4 3l-2-1-2 1-2-1q-2-2-6-2z"/></g>';
 
 // ---------- costumes ----------

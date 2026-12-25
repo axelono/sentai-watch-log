@@ -19,7 +19,7 @@ const box = (c, x, y, w, h, r, fill, edge = '#15181c', lw = 1.5) => { c.beginPat
 // Every place down the shaft that is on the screen: f(page y, screen y, number).
 const down = (r, k, from, step, f) => { for (let i = Math.max(0, Math.floor((k.sy - 80 - from) / step)); from + i * step < Math.min(r.y1 + r.big * 0.5, k.sy + r.H + 80); i++) f(from + i * step, from + i * step - k.sy, i); };
 const wheel = (c, x, y, r, a, cols, spokes = 6) => { disc(c, x, y, r + 1.5, '#14171b'); disc(c, x, y, r, fade(c, x - r, y - r, x + r, y + r, ...cols)); disc(c, x, y, r * 0.72, deep(cols[1], 0.45)); for (let i = 0; i < spokes; i++) { const q = a + i * tau / spokes; line(c, [[x, y], [x + Math.cos(q) * r * 0.74, y + Math.sin(q) * r * 0.74]], cols[0], r * 0.13); } disc(c, x, y, r * 0.22, cols[0]); };
-const string = (r, pts, size, near = 0) => { if (r.bulbs) pts.forEach(([x, y], i) => { const col = r.bulbs[i % 5]; glow(r.c, x, y, size * (3.4 + 1.6 * near), col, 0.65 + 0.35 * near); disc(r.c, x, y, size, light(col, 0.3)); }); };
+const string = (r, pts, size, near = 0, from = 0) => { if (r.bulbs) pts.forEach(([x, y], i) => { if (r.bulbs.lamp) { r.bulbs.lamp(r.c, x, y, size * 2.3, i + from, r.make); return; } const col = r.bulbs[i % 5]; glow(r.c, x, y, size * (3.4 + 1.6 * near), col, 0.65 + 0.35 * near); disc(r.c, x, y, size, light(col, 0.3)); }); };
 
 // ---------- the cave: a basket on a rope, somebody at the crank, and a lantern under it ----------
 function basket(r) {
@@ -78,7 +78,7 @@ function cart(r) {
     for (let i = 0; i < N; i++) { const p = rail(i / N), q = rail((i + 1) / N); if ((p[2] > 0) !== near || y(p[1]) < -40 || y(p[1]) > r.H + 40 || (part !== undefined && (Math.abs(i / N - k.u) * n < 0.3) !== part)) continue; const dim = near ? 0 : 0.32, g = 7.5 * wide(p[2]);
       if (i % 2 === 0) { const w = 17 * wide(p[2]); line(c, [[p[0] - w * 0.25, y(p[1]) - g * 1.1], [p[0] + w * 0.25, y(p[1]) + g * 1.5]], deep('#7a5636', dim), 6); }
       for (const s of [-1, 1]) { const o = s * g; line(c, [[p[0], y(p[1]) + o + 1.5], [q[0], y(q[1]) + o + 1.5]], '#14181c', 7 * wide(p[2])); line(c, [[p[0], y(p[1]) + o], [q[0], y(q[1]) + o]], deep(i % 2 ? '#c3ccd4' : '#aab4bd', dim), 4.6 * wide(p[2])); }
-      if (i % 11 === 5 && Math.abs(p[2]) > 0.2) { const near2 = clamp(1 - Math.abs(p[1] - k.y - foot) / 240, 0, 1); if (r.bulbs) string({ ...r, bulbs: [r.bulbs[(i / 11 | 0) % 5]] }, [[p[0], y(p[1]) + g + 9]], 3.8 * wide(p[2]), near2); else { glow(c, p[0], y(p[1]) + g + 8, 16 + 14 * near2, r.design.accent, 0.4 + 0.5 * near2); disc(c, p[0], y(p[1]) + g + 8, 3, light(r.design.accent, 0.4)); } }
+      if (i % 11 === 5 && Math.abs(p[2]) > 0.2) { const near2 = clamp(1 - Math.abs(p[1] - k.y - foot) / 240, 0, 1); if (r.bulbs) string({ ...r, bulbs: Object.assign([r.bulbs[(i / 11 | 0) % 5]], { lamp: r.bulbs.lamp }) }, [[p[0], y(p[1]) + g + 9]], 3.8 * wide(p[2]), near2, i / 11 | 0); else { glow(c, p[0], y(p[1]) + g + 8, 16 + 14 * near2, r.design.accent, 0.4 + 0.5 * near2); disc(c, p[0], y(p[1]) + g + 8, 3, light(r.design.accent, 0.4)); } }
     }
     c.restore();
   };

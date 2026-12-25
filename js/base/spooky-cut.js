@@ -108,3 +108,36 @@ export function foot(g, who, make, hung) {
 export function tag(g, make) {
   if (make === 2 || make === 4) { line(g, [[0, 0], [2, 7]], '#4a4a4a', 0.6); g.save(); g.translate(2, 7); g.rotate(0.14); g.fillStyle = make === 2 ? '#ffe14a' : '#fffdf2'; g.fillRect(-7, 0, 14, 9); g.fillStyle = '#1b1f2a'; if (make === 2) { g.font = '800 6px "Saira Condensed",Arial,sans-serif'; g.textAlign = 'center'; g.fillText('2 x 1', 0, 6.6); } else { g.font = '800 4.6px "Saira Condensed",Arial,sans-serif'; g.textAlign = 'center'; g.fillText('$$$$$', 0, 6); } g.restore(); }
 }
+
+// ---------- the lights ----------
+// Little lanterns in three shapes, never round bulbs, which read as Christmas whatever their colour. Each stage makes them its
+// own way: painted paper, punched tin, neon tube, hologram, and moulded glass that floats. Drawn at radius 1 and scaled; lit
+// is only the light, for the layer on top.
+const GLOW = { pumpkin: '#ff8a1e', ghost: '#a56bff', skull: '#8b4dff' }, LAMPS = ['pumpkin', 'ghost', 'pumpkin', 'skull'];
+export const lampKind = i => LAMPS[(i % 4 + 4) % 4];
+const outline = {
+  pumpkin(g) { g.beginPath(); g.moveTo(0, -0.72); g.bezierCurveTo(0.5, -0.98, 1.12, -0.6, 1.08, 0.06); g.bezierCurveTo(1.06, 0.72, 0.56, 0.98, 0, 0.84); g.bezierCurveTo(-0.56, 0.98, -1.06, 0.72, -1.08, 0.06); g.bezierCurveTo(-1.12, -0.6, -0.5, -0.98, 0, -0.72); g.closePath(); },
+  ghost(g) { g.beginPath(); g.moveTo(-0.8, 0.98); g.bezierCurveTo(-0.74, 0.4, -0.86, -1.02, 0, -1.02); g.bezierCurveTo(0.86, -1.02, 0.74, 0.4, 0.8, 0.98); g.quadraticCurveTo(0.54, 1.12, 0.4, 0.78); g.quadraticCurveTo(0.2, 1.2, 0, 0.8); g.quadraticCurveTo(-0.2, 1.2, -0.4, 0.78); g.quadraticCurveTo(-0.54, 1.12, -0.8, 0.98); g.closePath(); },
+  skull(g) { g.beginPath(); g.moveTo(-0.46, 0.94); g.lineTo(-0.48, 0.5); g.bezierCurveTo(-1.24, 0.34, -1.06, -0.98, 0, -0.98); g.bezierCurveTo(1.06, -0.98, 1.24, 0.34, 0.48, 0.5); g.lineTo(0.46, 0.94); g.closePath(); },
+};
+const holes = {
+  pumpkin(g, col) { poly(g, [[-0.62, -0.02], [-0.32, -0.46], [-0.1, -0.02]], col); poly(g, [[0.62, -0.02], [0.32, -0.46], [0.1, -0.02]], col); poly(g, [[-0.74, 0.18], [-0.4, 0.3], [-0.24, 0.18], [-0.04, 0.32], [0.18, 0.18], [0.4, 0.3], [0.74, 0.18], [0.46, 0.6], [0.2, 0.48], [0, 0.66], [-0.22, 0.48], [-0.46, 0.6]], col); },
+  ghost(g, col) { g.fillStyle = col; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.3, -0.36, 0.17, 0.25, 0, 0, tau); g.fill(); } g.beginPath(); g.ellipse(0, 0.16, 0.2, 0.28, 0, 0, tau); g.fill(); },
+  skull(g, col) { g.fillStyle = col; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.4, -0.16, 0.26, 0.29, s * 0.2, 0, tau); g.fill(); } poly(g, [[0, 0.1], [0.13, 0.36], [-0.13, 0.36]], col); for (const x of [-0.2, 0, 0.2]) line(g, [[x, 0.6], [x, 0.94]], col, 0.09); },
+};
+export function lantern(g, x, y, r, kind, make, lit) {
+  const col = GLOW[kind], own = kind === 'pumpkin';
+  if (lit) { K.glow(g, x, y, r * (make > 1 ? 2.5 : 2.2), col, make > 1 ? 0.8 : 0.66); g.save(); g.translate(x, y); g.scale(r, r); if (make < 2 && (own || make === 1)) { g.globalAlpha *= 0.7; holes[kind](g, own ? '#ffd36a' : '#d9b8ff'); } g.restore(); return; }
+  g.save(); g.translate(x, y); g.scale(r, r); g.lineJoin = 'round'; const shape = outline[kind];
+  if (make !== 4) { g.fillStyle = make === 0 ? '#5b4326' : '#241d2c'; g.fillRect(-0.17, own ? -1.12 : -1.26, 0.34, own ? 0.44 : 0.32); }
+  if (make === 2 || make === 3) { // drawn in light: a tube over a dark card, or thin air
+    shape(g); g.fillStyle = make === 2 ? 'rgba(22,14,34,.88)' : rgba(col, 0.42); g.fill(); g.strokeStyle = light(col, make === 2 ? 0.12 : 0.4); g.lineWidth = make === 2 ? 0.24 : 0.13; g.stroke(); if (make === 2) { g.strokeStyle = 'rgba(255,244,230,.85)'; g.lineWidth = 0.07; g.stroke(); }
+    holes[kind](g, make === 2 ? light(col, 0.35) : light(col, 0.75)); g.restore(); return;
+  }
+  const body = make === 1 ? '#57515e' : own ? '#ff8420' : '#efe6ff';
+  shape(g); g.fillStyle = fade(g, -0.8, -1, 0.8, 1, light(body, make === 4 ? 0.4 : 0.22), body, deep(body, make === 1 ? 0.45 : own ? 0.3 : 0.26)); g.fill(); g.strokeStyle = make === 1 ? light(col, 0.1) : deep(own ? '#8a3208' : '#5b3f94', 0.1); g.lineWidth = make === 1 ? 0.13 : 0.11; g.stroke();
+  if (own) { g.strokeStyle = rgba(make === 1 ? '#1c1822' : '#a3440c', 0.6); g.lineWidth = 0.08; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 0.16, -0.76); g.quadraticCurveTo(s * 0.72, 0, s * 0.16, 0.84); g.stroke(); } }
+  holes[kind](g, make === 1 ? light(col, 0.45) : own ? '#ffe27a' : '#2c1a44');
+  if (make === 4) { g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(-0.46, -0.58, 0.13, 0.24, 0.7, 0, tau); g.fill(); }
+  g.restore();
+}

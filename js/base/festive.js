@@ -63,17 +63,17 @@ function lamp(g, x, y, r, col, lit, make = 0) {
 }
 // A strand is a picture of the wire with its bulbs, and two of the light on every other bulb.
 const makeOf = e => e.state.stage ?? 0;
-export function strand(c, e, name, z, box, bulbs, wire) {
+function strand(c, e, name, z, box, bulbs, wire) {
   const make = makeOf(e);
   e.layer(c, name, z, box, g => { wire(g); for (const b of bulbs) lamp(g, ...b, false, make); });
   for (const i of [0, 1]) e.layer(c, name + 'lit' + i, z, box, g => bulbs.forEach((b, j) => { if (j % 2 === i) lamp(g, ...b, true, make); }), { mode: 'lighter', alpha: breath(e, i) });
 }
 // Swags between hooks from x0 to x1, hung at y (down is positive), drop deep; skip leaves out what would cover a sign.
 const WIRES = [['#14301d', 'rgba(130,190,130,.5)', 2.2], ['#17181a', 'rgba(200,200,190,.45)', 3], ['#59697a', 'rgba(220,235,250,.7)', 2], ['rgba(116,241,255,.55)', 'rgba(255,255,255,.6)', 1.3], null];
-export function swags(x0, x1, y, { wide, drop, gap, r, make = 0, skip = () => false, cols = BULBS }) {
+function swags(x0, x1, y, { wide, drop, gap, r, make = 0, skip = () => false }) {
   const n = Math.max(1, Math.round((x1 - x0) / wide)), w = (x1 - x0) / n, hang = x => { const u = ((x - x0) / w) % 1; return y + drop * 4 * u * (1 - u); }, bulbs = [];
   const count = Math.floor((x1 - x0) / gap);
-  for (let i = 0; i < count; i++) { const x = x0 + (i + 0.5) * (x1 - x0) / count; if (!skip(x)) bulbs.push([x, hang(x) + r * 1.5, r, cols[i % 5]]); }
+  for (let i = 0; i < count; i++) { const x = x0 + (i + 0.5) * (x1 - x0) / count; if (!skip(x)) bulbs.push([x, hang(x) + r * 1.5, r, BULBS[i % 5]]); }
   const wire = g => {
     const cord = WIRES[make]; if (!cord) return; // the last stage's lamps hold themselves up
     const runs = [[]]; for (let x = x0; x <= x1; x += 4) if (!skip(x)) runs.at(-1).push([x, hang(x)]); else if (runs.at(-1).length) runs.push([]);
@@ -342,7 +342,7 @@ export function deckFestive(c, x, y, w, h, era) {
 export const doorPiece = () => haunted() ? 'face' : day.up.has('wreath') ? 'wreath' : day.up.has('pine') ? 'rope' : null;
 export function dressDoor(g, R, make = 0) {
   rimPine(g, R, make, lamp); const kind = doorPiece(); if (!kind) return;
-  if (kind === 'face') { spooky.dressDoor(g, R, make, lamp); return; }
+  if (kind === 'face') { spooky.dressDoor(g, R, make); return; }
   if (kind === 'wreath') {
     const r = R * 0.56; g.save(); g.translate(0, R * 0.02); disc(g, 0, 0, 0.1, '#000'); g.beginPath(); g.arc(R * 0.01, R * 0.02, r, 0, tau); g.lineWidth = R * 0.2; g.strokeStyle = 'rgba(0,0,0,.35)'; g.stroke();
     for (let i = 0; i < 230; i++) { const a = noise(i * 3.3) * tau, q = r + (noise(i * 1.7) - 0.5) * R * 0.17, l = R * (0.07 + 0.05 * noise(i)), b = a + 1.2 + noise(i + 9) * 0.9; line(g, [[Math.cos(a) * q, Math.sin(a) * q], [Math.cos(a) * q + Math.cos(b) * l, Math.sin(a) * q + Math.sin(b) * l]], ['#174f2c', '#2f8a48', '#1f6a38', '#6fbf62'][i % 4], R * 0.017); }
