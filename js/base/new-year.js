@@ -4,10 +4,12 @@
 // bell, slow fireworks open over the mountains, everybody falls asleep where they are and the first sun of the year
 // comes up. t is in seconds, 0 is midnight. One Web Animation is its clock, so Skip and slowing the page both work.
 import { K, clamp, lerp, tau, noise, frac, rgba, light, deep, fade, line, poly, disc, glow, ease } from './engine.js';
-import { crew, crewReady, FRAME, CELLS, headOf, plateFont } from './props.js';
+import { crewReady, FRAME, CELLS, headOf, plateFont } from './props.js';
+import { guest, prop, artReady } from './festive-art.js';
+import { pine, bigBow, trinket } from './decor.js';
 import { day } from './day.js';
 import { animalOf } from '../holidays.js';
-import { big, small, animalsReady } from './zodiac.js';
+import { big, small, animalsReady, running } from './zodiac.js';
 import { firework, colourOf } from './fireworks.js';
 import { mountains, valley, NIGHT, DAWN } from './land.js';
 import { yearSign } from './festive.js';
@@ -20,7 +22,7 @@ const at = (t, a, b) => clamp((t - a) / (b - a), 0, 1), up = (t, a, b) => ease(a
 
 export async function play({ state, from = START, turn }) {
   const { era, stage } = state, year = day.year, now = animalOf(year), old = animalOf(year - 1), little = now === 'monkey' ? 'monkey' : 'sheep';
-  await Promise.race([Promise.all([crewReady(era), animalsReady([now, old, little])]), new Promise(r => setTimeout(r, 6000))]);
+  await Promise.race([Promise.all([crewReady(era), artReady(), animalsReady([now, old, little])]), new Promise(r => setTimeout(r, 6000))]);
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d'); canvas.setAttribute('aria-hidden', 'true'); canvas.className = 'new-year';
   canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:60;background:#050818;opacity:0'; document.body.append(canvas);
   let W, H, U, hz, yb, mh, pics, dpr;
@@ -31,8 +33,12 @@ export async function play({ state, from = START, turn }) {
     W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, W > 740 ? 1.25 : 1.5); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); c.lineCap = c.lineJoin = 'round';
     U = clamp(Math.min(W * 0.235, H * 0.165), 48, 150); hz = H * 0.52; yb = H * 0.7; mh = Math.min(H * 0.2, W * 0.42);
     const sky = cols => paint(4, 256, g => { g.fillStyle = fade(g, 0, 0, 0, 256, ...cols); g.fillRect(0, 0, 4, 256); }, 1), land = (pal, night) => paint(W * 1.2, mh * 1.2 + yb - hz + H * 0.04, (g, w) => { g.translate(0, mh * 1.2); mountains(g, 0, w, mh, pal, night ? 1 : -1); valley(g, 0, w, yb - hz + H * 0.04, stage, pal, night); });
+    // what hangs over the roof and along its edge: two swags of lamps and lanterns, and a garland with bows
+    const over = Array.from({ length: 2 }, (_, j) => Array.from({ length: 41 }, (_, i) => { const u = i / 40, n = j ? 2 : 3, v = (u * n) % 1; return [W * 1.2 * u, H * (j ? 0.035 : 0.075) + H * (j ? 0.09 : 0.06) * 4 * v * (1 - v)]; })), col = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0'], lamps = over.flatMap((p, j) => p.filter((_, i) => i % 1 === 0).map(([x, y], i) => [x, y + U * 0.035, U * 0.034, col[(i + j) % 5], i]));
     pics = {
-      skyN: sky(['#03050f', '#081029', '#121d47', '#26316b']), skyD: sky(['#33508f', '#7c79bd', '#f0a08e', '#ffdfa6']), landN: land(NIGHT, true), landD: land(DAWN, false), deckN: deck(true), deckD: deck(false), fence: fence(), frame: bellFrame(), bell: bell(), signs: new Map(),
+      over: paint(W * 1.2, H * 0.32, g => { for (const p of over) line(g, p, 'rgba(20,24,40,.95)', 2.2); for (const [x, y, r, q] of lamps) disc(g, x, y, r, fade(g, x - r, y - r, x + r, y + r, light(q, 0.4), q, deep(q, 0.4))); const n = W > 740 ? 9 : 5; for (let i = 0; i < n; i++) { const p = over[0][Math.round((i + 0.5) / n * 40)]; g.save(); g.translate(p[0], p[1]); trinket(g, i % 3 === 1 ? 'star' : 'lantern', U * (W > 740 ? 0.19 : 0.2), i % 3 === 1 ? '#ffcf4a' : '#e2352b', 'V'); g.restore(); } }),
+      ...Object.fromEntries([0, 1].map(q => ['overlit' + q, paint(W * 1.2, H * 0.32, g => { for (const [x, y, r, a, i] of lamps) if (i % 2 === q) { K.glow(g, x, y, r * 5, a, 0.8); disc(g, x, y, r * 0.5, 'rgba(255,255,255,.7)'); } })])),
+      edge: paint(W * 1.2, U * 0.6, (g, w) => { const n = W > 740 ? 11 : 6, d = w / n; for (let i = 0; i < n; i++) pine(g, Array.from({ length: 13 }, (_, q) => { const u = q / 12; return [(i + u) * d, U * 0.2 + U * 0.14 * 4 * u * (1 - u)]; }), U * 0.075, stage, { seed: i * 11 }); for (let i = 0; i <= n; i++) bigBow(g, i * d, U * 0.2, U * 0.1, stage > 2 ? col[i % 5] : '#d8261f'); }),      skyN: sky(['#03050f', '#081029', '#121d47', '#26316b']), skyD: sky(['#33508f', '#7c79bd', '#f0a08e', '#ffdfa6']), landN: land(NIGHT, true), landD: land(DAWN, false), deckN: deck(true), deckD: deck(false), fence: fence(), frame: bellFrame(), bell: bell(), signs: new Map(),
       clouds: paint(W * 1.2, H * 0.3, (g, w, h) => { for (let i = 0; i < 11; i++) { const x = w * (0.04 + 0.92 * frac(0.21 + i * 0.618)), y = h * (0.2 + 0.7 * noise(i * 4)), r = (0.34 + 0.4 * noise(i)) * clamp(W / 620, 0.62, 1.6); g.save(); g.translate(x, y); g.scale(1.7, 0.62); K.cloud(g, 0, 0, r, '#ffd9c0', '#a56f9e', '#fff0c8', 0.3); g.restore(); } }),
       stars: paint(W * 1.3, hz * 1.3, (g, w, h) => { for (let i = 0; i < 190; i++) { const r = 0.5 + 1.1 * noise(i + 9) ** 2, x = w * noise(i * 1.3), y = h * noise(i * 2.7); disc(g, x, y, r, rgba(['#ffffff', '#cfe0ff', '#ffe9c4'][i % 3], 0.35 + 0.6 * noise(i + 3))); if (i % 23 === 0) K.glow(g, x, y, 8, '#cfe0ff', 0.6); } }),
     };
@@ -62,7 +68,7 @@ export async function play({ state, from = START, turn }) {
   const flat = { s: () => 1, X: x => x, Y: y => -y, W: 1e6, view: [-1e6, 1e6], still: false, t: 0, cam: { x: 0, y: 260 }, D: 1000 };
   const shade = (x, y, r, a = 0.42) => { c.save(); c.translate(x, y); c.scale(1, 0.2); glow(c, 0, 0, r * 1.5, '#000000', a); c.restore(); };
   function person(i, pose, x, y, h, flip) {
-    const who = crew(era, i, pose), hh = h * FRAME.tall, w = hh * FRAME.ratio, k = hh / CELLS.h; if (!who) return;
+    const who = guest(i, pose), hh = h * FRAME.tall, w = hh * FRAME.ratio, k = hh / CELLS.h; if (!who) return;
     shade(x, y, h * 0.24, 0.4); c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.drawImage(who.pic, who.x, who.y, CELLS.w, CELLS.h, -w / 2, -hh * (1 - FRAME.foot), w, hh);
     const top = headOf(who); if (top) party(c, who, (top[0] - CELLS.w / 2) * k, -(CELLS.h * (1 - FRAME.foot) - top[1]) * k, k); c.restore();
   }
@@ -72,7 +78,7 @@ export async function play({ state, from = START, turn }) {
 
   const sheepX = () => W * 0.48, bellX = () => Math.min(W * 0.865, sheepX() + U * 2.15), fenceX = () => W * 0.3, tallBig = () => U * 1.85;
   // where the horse is once it has left the roof: up from the right, over the sign, down behind the mountains
-  const flight = t => { const u = at(t, 0.6, 8.4), a = lerp(W * 1.16, W * 0.5, Math.min(1, u * 2)), x = u < 0.5 ? a : lerp(W * 0.5, W * 0.1, (u - 0.5) * 2), y = lerp(H * 0.5, hz - mh * 0.72, u) - Math.sin(u * Math.PI) * H * 0.3; return [x, y, lerp(1.25, 0.13, u ** 0.7)]; };
+  const flight = t => { const u = at(t, 0.6, 8.4), a = lerp(W * 1.16, W * 0.5, Math.min(1, u * 2)), x = u < 0.5 ? a : lerp(W * 0.5, W * 0.1, (u - 0.5) * 2), s = lerp(W > 740 ? 1.1 : 0.95, 0.13, u ** 0.72), y = lerp(Math.min(H * 0.47, hz - mh * 0.62), hz - mh * 0.72, u) - Math.sin(u * Math.PI) * H * 0.17; return [x, Math.max(y, H * 0.19 + 175 * tallBig() / 130 * s), s]; };
   const shows = Array.from({ length: 13 }, (_, i) => [3.1 + i * 1.02, 0.08 + 0.84 * frac(0.37 + i * 0.618), 0.12 + 0.24 * noise(i * 3 + 1), 0.8 + 0.55 * noise(i * 5), i]);
 
   function frame(t) {
@@ -89,6 +95,7 @@ export async function play({ state, from = START, turn }) {
     if (dawn > 0) { c.globalAlpha = 0.85 * dawn; c.drawImage(pics.clouds, -W * 0.1 + W * 0.0016 * t, hz - mh * 0.5 - H * 0.3, W * 1.2, H * 0.3); c.globalAlpha = 1; }
     for (const [t0, x, y, r, i] of shows) if (t > t0) firework(c, t - t0, W * x, hz - mh * 0.7 - H * y, U * r, colourOf(i), i, hz);
     if (t > 0.6 && t < 12.5) gone(t);
+    if (t > 1.6 && dawn < 1) lanterns(t, 1 - dawn);
     slide(cam, 0.38); wide(pics.landN, hz - mh * 1.2, mh * 1.2 + yb - hz + H * 0.04); wide(pics.landD, hz - mh * 1.2, mh * 1.2 + yb - hz + H * 0.04, dawn);
     if (dawn > 0.4) { c.globalAlpha = 0.5 * at(dawn, 0.4, 1); const y = hz + (yb - hz) * 0.12; c.fillStyle = fade(c, 0, y - H * 0.03, 0, y + H * 0.05, 'rgba(255,220,190,0)', 'rgba(255,222,196,.85)', 'rgba(255,220,190,0)'); c.fillRect(-W * 0.1, y - H * 0.03, W * 1.2, H * 0.08); c.globalAlpha = 1; }
     slide(cam, 1);
@@ -96,15 +103,19 @@ export async function play({ state, from = START, turn }) {
     // the sign: last year's number, then the count, then this year's
     const left = Math.ceil(-t), text = t >= LAND ? String(year) : t < -10 ? String(year - 1) : ' ' + (left === 10 ? '10' : left) + ' ', p = sign(text), sw = U * 0.95 * 3.2, sh = U * 0.95 * 1.9, beat = t < -10 || t > 0 ? t > LAND && t < LAND + 1 ? 1 + 0.12 * Math.sin(at(t, LAND, LAND + 0.8) * Math.PI) : 1 : 1 + 0.05 * (1 - at(frac(t), 0, 0.3)), X = W * 0.5;
     c.save(); c.translate(X, yb + 6); c.scale(beat, beat); c.drawImage(p, -sw / 2, -sh, sw, sh); c.restore();
+    wide(pics.over, 0, H * 0.32, 1, 0); for (const i of [0, 1]) { c.globalCompositeOperation = 'lighter'; wide(pics['overlit' + i], 0, H * 0.32, (0.62 + 0.38 * Math.sin(t * 0.9 + i * Math.PI)) * (1 - 0.6 * dawn)); c.globalCompositeOperation = 'source-over'; }
     // the crew along the back edge
-    const n = W > 740 ? 11 : 6, h = U * 0.78, z = 0.9;
+    const n = W > 740 ? 11 : 6, h = U * (W > 740 ? 0.92 : 0.98), z = 0.9;
     for (let i = 0; i < n; i++) {
-      const x = W * (0.05 + 0.9 * (i + 0.5) / n), wake = 1 - at(t, 15 + 0.22 * i, 15.8 + 0.22 * i), joy = t > LAND && t < 14, k = t * 0.9 + i * 1.7, jump = joy ? Math.max(0, Math.sin(t * 5.2 + i * 1.9)) * h * 0.09 * (1 - at(t, 10, 14)) : 0, pose = joy ? ['cheer', 'wave0', 'cheer', 'wave1'][Math.floor(k * 1.4) % 4] : t < 0 && frac(k * 0.31) > 0.6 ? 'look' : ['stand', 'wave' + Math.floor(t * 2.4 + 40) % 2, 'stand', 'board'][i % 4];
+      const x = W * (0.05 + 0.9 * (i + 0.5) / n), wake = 1 - at(t, 15 + 0.22 * i, 15.8 + 0.22 * i), joy = t > LAND && t < 14, k = t * 0.9 + i * 1.7, jump = joy ? Math.max(0, Math.sin(t * 5.2 + i * 1.9)) * h * 0.09 * (1 - at(t, 10, 14)) : 0, pose = joy ? ['cheer', 'wave0', 'cheer', 'wave1'][Math.floor(k * 1.4) % 4] : t < 0 && frac(k * 0.31) > 0.6 ? 'look' : ['stand', 'wave' + Math.floor(t * 2.4 + 40) % 2, 'stand', 'look'][i % 4];
       if (wake > 0) { c.globalAlpha = wake; person(i, pose, x, Y(z) - jump, h, i % 2 === 1); }
-      if (wake < 1) { c.globalAlpha = 1 - wake; flat.t = t; asleep(c, flat, crew(era, i, 'stand'), x, -(Y(z) + (i % 3) * U * 0.12), 0, h * 1.05, i % 5); }
+      if (wake < 1) { c.globalAlpha = 1 - wake; flat.t = t; asleep(c, flat, guest(i, 'stand'), x, -(Y(z) + (i % 3) * U * 0.12), 0, h * 1.05, i % 5); }
       c.globalAlpha = 1;
     }
+    wide(pics.edge, yb - U * 0.2, U * 0.6);
     bellAt(t);
+    const L = W > 740 ? [['barrels', 0.075, 0.5, 0.0088], ['mochi', 0.2, 0.62, 0.0062], ['daruma', 0.945, 0.12, 0.0066], ['soldier', 0.02, 0.2, 0.0088]] : [['barrels', 0.08, 0.6, 0.0072], ['daruma', 0.055, 0.32, 0.005]];
+    for (const [name, x, q, k] of L) { shade(W * x, Y(q), U * 0.4, 0.4); prop(c, name, W * x, Y(q), U * k * S(q)); }
     const F = fenceX(), fy = Y(0.36), fw = U * 0.9;
     const herd = []; for (let i = 0; i < 10; i++) herd.push(lamb(t, i, F)); herd.push({ z: 0.36, draw: () => { shade(F, fy, U * 0.5, 0.5); c.drawImage(pics.fence, F - fw / 2, fy - U * 0.74, fw, U * 0.8); } });
     if (old && t < 0) herd.push(horse(t)); if (now && t > -2.4) herd.push(star(t, on, dawn));
@@ -115,6 +126,8 @@ export async function play({ state, from = START, turn }) {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     const say = at(t, 22, 23.6) * (1 - at(t, 30, 31)); if (say > 0) { c.globalAlpha = say; c.textAlign = 'center'; let size = Math.min(W * 0.088, H * 0.066); c.font = plateFont(size); c.lineWidth = size * 0.2; c.strokeStyle = 'rgba(60,24,50,.75)'; const w1 = 'THE FIRST SUNRISE OF ' + year; c.strokeText(w1, W / 2, H * 0.15); c.fillStyle = fade(c, 0, H * 0.15 - size, 0, H * 0.15, '#ffffff', '#ffe3a8'); c.fillText(w1, W / 2, H * 0.15); c.globalAlpha = 1; }
   }
+  // Paper lanterns let go after midnight, drifting up over the hills.
+  function lanterns(t, a) { for (let i = 0; i < (W > 740 ? 22 : 15); i++) { const t0 = 1.6 + 7 * noise(i * 3.3), u = (t - t0) / (15 + 6 * noise(i)); if (u <= 0 || u >= 1) continue; const far = 0.35 + 0.65 * noise(i * 5), s = U * 0.2 * far, x = W * (0.04 + 0.92 * frac(0.13 + i * 0.618)) + W * 0.05 * Math.sin(t * 0.22 + i), y = lerp(hz + mh * 0.05, -s * 3, u ** 0.9), q = Math.min(1, u * 9) * a; glow(c, x, y + s * 0.4, s * 2.6, '#ffa040', 0.5 * q); c.globalAlpha = q; c.beginPath(); c.moveTo(x - s * 0.62, y - s * 0.5); c.quadraticCurveTo(x, y - s * 1.25, x + s * 0.62, y - s * 0.5); c.lineTo(x + s * 0.42, y + s * 0.8); c.lineTo(x - s * 0.42, y + s * 0.8); c.closePath(); c.fillStyle = fade(c, 0, y - s, 0, y + s * 0.8, '#e8772c', '#ffb24a', '#fff0b8'); c.fill(); c.globalAlpha = 1; } }
   // ---- who is on the roof ----
   // One of the ten: runs in, jumps on its second, and finds a place to watch from.
   function lamb(t, i, F) {
@@ -127,8 +140,8 @@ export async function play({ state, from = START, turn }) {
   }
   // The old year on the roof: waits, rears up, and is off.
   function horse(t) {
-    const go = at(t, -1.9, -0.35), x = W * 0.74 + go * go * W * 0.75, z = 0.5, tall = tallBig() * 0.94, k = tall / 130 * S(z), pose = t < -2.7 ? (frac((t + 14) / 5) > 0.72 ? 'look' : 'stand') : t < -1.9 ? 'rear' : 'run' + Math.floor((t + 4) * 13) % 5;
-    return { z, draw() { shade(x, Y(z), tall * 0.34, 0.5); big(c, old, old === 'horse' || pose !== 'rear' ? pose : 'crouch', x, Y(z), k, { lit: 1 }); number(x, Y(z) - 93 * k * (pose === 'rear' ? 1.02 : 1), k, pose === 'rear' ? -0.45 : 0); } };
+    const go = at(t, -1.9, -0.35), x = W * 0.74 + go * go * W * 0.75, z = 0.5, tall = tallBig() * 0.94, k = tall / 130 * S(z), rears = t > -2.9 && t < -1.9, pose = t < -2.9 ? (old !== 'horse' ? frac((t + 14) / 5) > 0.72 ? 'look' : 'stand' : ['stand', 'look', 'paw', 'stand', 'paw', 'look'][Math.floor((t + 14) / 0.95) % 6]) : rears ? (old === 'horse' ? 'rear' + (Math.floor((t + 4) * 4.5) % 2 || '') : 'crouch') : running(old, (t + 4) * 2.1);
+    return { z, draw() { shade(x, Y(z), tall * 0.34, 0.5); big(c, old, pose, x, Y(z), k, { lit: 1 }); number(x - (rears && old === 'horse' ? 8 * k : 0), Y(z) - (old === 'horse' ? 93 : 80) * k * (rears ? 1.04 : 1), k, rears && old === 'horse' ? -0.56 : 0); } };
   }
   // its number, on a plate strapped to its side
   function number(x, y, k, a) { c.save(); c.translate(x - 4 * k, y); c.rotate(a); c.fillStyle = '#1b1210'; c.fillRect(-27 * k, -14 * k, 54 * k, 27 * k); c.strokeStyle = '#ffd76a'; c.lineWidth = 1.8 * k; c.strokeRect(-27 * k, -14 * k, 54 * k, 27 * k); c.fillStyle = '#ffe9b0'; c.textAlign = 'center'; c.font = plateFont(25 * k); c.fillText(year - 1, -1 * k, 8.6 * k); c.restore(); }
@@ -137,7 +150,7 @@ export async function play({ state, from = START, turn }) {
     c.save(); c.globalCompositeOperation = 'lighter';
     for (let j = 0; j < 90; j++) { const a = j * 0.05, q = t - a; if (q < 0.6 || q > 8.4) continue; const [x, y, s] = flight(q), n = noise(j + Math.floor(t * 20 - j) * 0.13), r = U * 0.03 * s + 0.7, life = 1 - a / 4.5; disc(c, x + (noise(j * 3.1) - 0.5) * U * 0.5 * s, y - U * 0.4 * s + (noise(j * 1.7) - 0.3) * U * 0.6 * s + a * a * 2.4, r * (0.6 + n), rgba(['#ff7a1e', '#ffb02e', '#ffe08a'][j % 3], 0.85 * life * life)); }
     c.restore(); if (t >= 8.4 || !old) return;
-    const [x, y, s] = flight(t), k = tallBig() / 130 * s, u = at(t, 0.6, 8.4); glow(c, x, y - 70 * k, 90 * k, '#ff9a3c', 0.4); big(c, old, 'run' + Math.floor(t * 11) % 5, x, y, k, { flip: true, turn: lerp(0.32, -0.42, u), alpha: 1 - at(t, 7.9, 8.4) }); if (s > 0.5) { c.save(); c.translate(x, y); c.rotate(-lerp(-0.32, 0.42, u)); number(8 * k, -93 * k, k, 0); c.restore(); }
+    const [x, y, s] = flight(t), k = tallBig() / 130 * s, u = at(t, 0.6, 8.4); glow(c, x, y - 70 * k, 90 * k, '#ff9a3c', 0.4); big(c, old, running(old, t * 1.7), x, y, k, { flip: true, turn: lerp(0.32, -0.42, u), alpha: 1 - at(t, 7.9, 8.4) }); if (s > 0.5) { c.save(); c.translate(x, y); c.rotate(-lerp(-0.32, 0.42, u)); number(8 * k, (old === 'horse' ? -93 : -80) * k, k, 0); c.restore(); }
   }
   // The new year: over the fence at midnight, lights on, and then the bell.
   function star(t, on, dawn) {
