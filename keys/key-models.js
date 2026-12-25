@@ -1588,7 +1588,7 @@
     }
     const boxOf = P1 => { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (const v of P1) for (let k = 0; k < 3; k++) { if (v[k] < b[k]) b[k] = v[k]; if (v[k] > b[k + 3]) b[k + 3] = v[k]; } return b; }, touch = (a, b) => a[0] < b[3] && a[3] > b[0] && a[1] < b[4] && a[4] > b[1] && a[2] < b[5] && a[5] > b[2];
     const wallsOf = b => [1, 0, 2].flatMap(k => [b[k], b[k + 3]].map(d => [k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0, d]));
-    function tree(parts, { eps = 0.35, tries = 24, w = 20, slack = 3, fine = 260, plan = '', sides = 24 } = {}) {
+    function tree(parts, { eps = 0.35, tries = 24, w = 20, slack = 3, fine = 260, plan = '', sides = 24, first = null } = {}) {
       const nodes = [], of = new Map(), took = []; let told = null; let all = [], lump = 0; const shut = [];
       for (const M of parts) {
         if (M.atom) { const box = boxOf(M.V), c = [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2]; all.push({ atom: true, faces: M.F, p: M.V, c, lump: ++lump, free: wallsOf(box), rims: [], slack }); continue; }
@@ -1643,10 +1643,11 @@
         else {
           let best = null, plane = null, low = Infinity; const n = list.length, step = max(1, floor(n / fine)), F = [], B = [], say = told?.[id]; let code = '';
           const judge = (q, g, k) => { let cuts = 0, a = 0, b = 0; for (let i = 0; i < n; i += step) { const z = list[i], s = side1(z, q); if (s === 2) cuts += z.f.d ? 3 : 1; else if (z.atom && straddles) cuts += 6; else if (s > 0) a++; else if (s < 0) b++; } if (!g && (!a || !b)) return; const score = cuts * w + abs(a - b) + (g ? 0 : 0.5); if (score < low) { low = score; best = g; plane = q; code = k; } };
-          if (say !== undefined) { if (say) { const v = parseInt(say, 36), g = list[min(n - 1, floor(v / 64))], i = v % 64; if (i === 0 && g.q) { best = g; plane = g.q; } else plane = (i > 56 ? g.part.walls[i - 57] : [...g.free, ...g.rims][i - 1]) || (best = g.q ? g : null, g.q) || null; } }
+          if (first && id === 0) plane = first; // a cut the season asks for ahead of all others
+          else if (say !== undefined) { if (say) { const v = parseInt(say, 36), g = list[min(n - 1, floor(v / 64))], i = v % 64; if (i === 0 && g.q) { best = g; plane = g.q; } else plane = (i > 56 ? g.part.walls[i - 57] : [...g.free, ...g.rims][i - 1]) || (best = g.q ? g : null, g.q) || null; } }
           else for (let k = 0; k < min(tries, n); k++) { const at = floor((k + 0.5) * n / min(tries, n)), g = list[at]; if (g.q) judge(g.q, g, at * 64); if (k % 2 === 0 || g.atom) g.free.forEach((q, i) => judge(q, null, at * 64 + 1 + i)); if (k % 3 === 0) g.rims.forEach((q, i) => i + g.free.length < 56 && judge(q, null, at * 64 + 1 + g.free.length + i)); }
-          if (say === undefined) { const seen = new Set(); list.forEach((g, i) => { if (g.part && !seen.has(g.part)) { seen.add(g.part); g.part.walls.forEach((q, j) => judge(q, null, i * 64 + 57 + j)); } }); }
-          if (plane && say === undefined) took[id] = code.toString(36);
+          if (say === undefined && !(first && id === 0)) { const seen = new Set(); list.forEach((g, i) => { if (g.part && !seen.has(g.part)) { seen.add(g.part); g.part.walls.forEach((q, j) => judge(q, null, i * 64 + 57 + j)); } }); }
+          if (plane && say === undefined && !(first && id === 0)) took[id] = code.toString(36);
           if (!plane) { on = list; node.atom = true; } else {
             node.q = plane;
             for (const g of list) { const s = side1(g, plane); if (g === best || (s === 0 && best)) on.push(g); else if (s >= 0 && s < 2) F.push(g); else if (s === -1) B.push(g); else { const [f, b] = split(g.p, eps); if (f.length > 2) F.push({ ...g, p: f, cut: true }); if (b.length > 2) B.push({ ...g, p: b, cut: true }); } }
