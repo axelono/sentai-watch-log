@@ -112,17 +112,19 @@
   const patOf = (c, name, tile) => { let m = pats.get(c); if (!m) pats.set(c, m = {}); return m[name] ||= c.createPattern(tile, 'repeat'); };
   // Lays a tile over the sea between screen heights: S world units to a tile, moved by (mx, mz), in a rect or round x0.
   function seaStrips(c, P, X, y0, y1, pat, S, mx, mz, alpha, road) {
-    const { f, pos } = P, cp = cos(P.pitch), sp = sin(P.pitch), cy = cos(P.yaw), sy = sin(P.yaw), h = P.horizon, grow = LITE ? 0.085 : 0.05;
+    const { f, pos } = P, cp = cos(P.pitch), sp = sin(P.pitch), cy = cos(P.yaw), sy = sin(P.yaw), h = P.horizon, grow = LITE ? 0.06 : 0.045;
     const reach = y => { const v1 = -y / f, dy = v1 * cp + sp; if (dy > -1e-4) return null; const t = -pos[1] / dy; return [t, t * (-v1 * sp + cp)]; };
     for (let y = max(y0, h + 2.5); y < y1;) {
-      const dh = clamp((y - h) * grow, LITE ? 4 : 2.6, LITE ? 22 : 10), a = reach(y), z = reach(y + dh), m = reach(y + dh / 2); y += dh; if (!a || !z || !m) continue;
+      const dh = clamp((y - h) * grow, LITE ? 3.6 : 2.6, LITE ? 11 : 7), a = reach(y), z = reach(y + dh), m = reach(y + dh / 2); y += dh; if (!a || !z || !m) continue;
       const k = m[0] / f, dF = (z[1] - a[1]) / dh, px = TS / S; let far = 1; while (S * far / k < 170) far *= 2; while (S * far / k > (road ? 340 : 620)) far /= 2; // tiles grow with distance, so far water does not shimmer
+      // Where one size of tile gives way to the next the waves thin out, so there is no line across the water.
+      const big = road ? 340 : 620, r0 = S * far / k, seam = 0.25 + 0.75 * clamp(far < 1 ? min((r0 - big / 2) / 60, (big - r0) / 110) : far > 1 ? min((r0 - 170) / 30, (340 - r0) / 45) : min((r0 - 170) / 30, (big - r0) / 110), 0, 1);
       const q = px / far, ym = y - dh / 2;
       // Screen to tile: across the screen runs along the camera's right, down the screen comes nearer.
       const a11 = k * cy * q, a12 = dF * sy * q, a21 = -k * sy * q, a22 = dF * cy * q, e1 = (pos[0] + mx + (m[1] - ym * dF) * sy) * q, e2 = (pos[2] + mz + (m[1] - ym * dF) * cy) * q, D = a11 * a22 - a12 * a21; if (abs(D) < 1e-9) continue;
       pat.setTransform(new DOMMatrix([a22 / D, -a21 / D, -a12 / D, a11 / D, (a12 * e2 - a22 * e1) / D, (a21 * e1 - a11 * e2) / D]));
-      c.fillStyle = pat; const air = clamp((ym - h) / 90, 0.12, 1);
-      if (road) for (const w of road.w) { c.globalAlpha = alpha * (0.4 + 0.6 * air) * (1 - 0.7 * clamp((ym - h) / 1300, 0, 1)); const r = (road.r0 + (ym - h) * road.k) * w; c.fillRect(road.x - r, y - dh, 2 * r, dh + 0.6); }
+      c.fillStyle = pat; const air = clamp((ym - h) / 90, 0.12, 1) * seam;
+      if (road) for (const w of road.w) { c.globalAlpha = alpha * (0.4 * seam + 0.6 * air) * (1 - 0.7 * clamp((ym - h) / 1300, 0, 1)); const r = (road.r0 + (ym - h) * road.k) * w; c.fillRect(road.x - r, y - dh, 2 * r, dh + 0.6); }
       else { c.globalAlpha = alpha * air; c.fillRect(-X, y - dh, 2 * X, dh + 0.6); }
     }
     c.globalAlpha = 1;
@@ -302,7 +304,7 @@
   const plank = (c, at, o) => { if (o.px * DET < 30) return; for (let i = 1; i < 7; i++) line(c, [at(i / 7, 0), at(i / 7, 1)], rgba(black, 0.3), clamp(o.px * 0.006, 0.6, 7)); };
   const shed = (w, d, h, wall, roof, seed) => { const R = [], n = 2, sd = { d: plank }, win = (c, at, o) => { plank(c, at, o); for (let i = 0; i < 3; i++) { const u = 0.12 + i * 0.29; shape(c, [at(u, 0.4), at(u + 0.18, 0.4), at(u + 0.18, 0.74), at(u, 0.74)]); c.fillStyle = '#2a201c'; c.fill(); shape(c, [at(u + 0.015, 0.42), at(u + 0.165, 0.42), at(u + 0.165, 0.72), at(u + 0.015, 0.72)]); c.fillStyle = fade(c, ...at(u, 0.42), ...at(u, 0.72), '#ff9c3c', '#ffe2a0'); c.fill(); line(c, [at(u + 0.09, 0.4), at(u + 0.09, 0.74)], '#2a201c', clamp(o.px * 0.012, 0.8, 7)); } }; R.push(move(block(w, h, d, wall, { bevel: 2, sides: { front: { d: win }, back: { d: win }, left: sd, right: sd } }), { at: [0, h / 2, 0] })); for (let i = 0; i < n; i++) { const x0 = -w / 2 + i * w / n, x1 = x0 + w / n, V = [[x0, h, -d / 2 - 8], [x1, h, -d / 2 - 8], [x1, h, d / 2 + 8], [x0, h, d / 2 + 8], [x0 + 6, h + 62, -d / 2 - 8], [x0 + 6, h + 62, d / 2 + 8]], f = (v, m, d1) => { const N = norm(cross(sub(V[v[2]], V[v[0]]), sub(V[v[3] ?? v[0]], V[v[1]]))), g = v.length === 3 ? norm(cross(sub(V[v[1]], V[v[0]]), sub(V[v[2]], V[v[0]]))) : N; return { v, n: g, m, d: d1 }; }; R.push(over({ V, F: [f([4, 5, 2, 1], roof, roofD), f([0, 3, 5, 4], LAMP), f([0, 4, 1], wall), f([3, 2, 5], wall)].map(q => { const c0 = q.v.reduce((s, i) => add(s, V[i], 1 / q.v.length), [0, 0, 0]), out1 = sub(c0, [(x0 + x1) / 2 - 10, h + 14, 0]); return dot(q.n, out1) < 0 ? { ...q, n: q.n.map(z => -z), v: [...q.v].reverse() } : q; }) }, 10)); } return join(...R); };
   const YARD = lazy(() => {
-    const tin = mats.paint('#7d9aa6', { spec: 0.3 }), rust = mats.matte('#a4573a'), wood = mats.matte('#8a6040'), tank = mats.paint('#d8d2c4', { spec: 0.35 }), iron = ironM(), brass = brassM(), steel = steelM(), ingot = mats.metal('#c2c8ce', { metal: 0.6 }), out = [], put = (M, at, y = 0, h = 60) => out.push({ M, at: [at[0], FL, at[1]], R: turn(0, y, 0), h });
+    const tin = mats.paint('#7d9aa6', { spec: 0.3 }), rust = mats.matte('#a4573a'), wood = mats.matte('#8a6040'), tank = mats.paint('#d8d2c4', { spec: 0.35 }), iron = ironM(), brass = brassM(), steel = steelM(), ingot = mats.metal('#c2c8ce', { metal: 0.6 }), out = [], put = (M, at, y = 0, h = 60) => { if (out.length < 2) M.near = 2.6; return out.push({ M, at: [at[0], FL, at[1]], R: turn(0, y, 0), h }); };
     put(shed(250, 150, 110, tin, rust, 1), [-60, 432], 0.1); put(shed(200, 130, 96, mats.matte('#b99a78'), mats.paint('#4d7386', { spec: 0.25 }), 2), [150, -455], -0.24);
     for (const [x, z, h] of [[-260, 398, 150], [-342, 338, 118], [-330, -330, 168]]) put(join(lathe([[56, 0], [56, h], [44, h + 18], [0, h + 24]], 14, tank), over(skin(move(lathe([[57, 0], [58, 12], [57, 14]], 14, iron), { at: [0, h * 0.66, 0] }), riv(1)), 6), tube([[0, h + 20, 0], [0, h + 44, 0], [40, h + 44, 0], [58, h + 20, 0], [58, 0, 0]], 6, 5, brass)), [x, z], x);
     // Ingots cross-stacked, crates, barrels.
@@ -519,6 +521,7 @@
     const crates = join(...[[-520, -430, 62], [-470, -350, 46], [520, 300, 66], [-540, 330, 58], [505, -560, 54]].map(([x, z, s1], i) => box(s1, s1, s1, i % 2 ? wood : mats.paint(['#3f6f9a', '#b84a34', '#5a7a4a'][i % 3]), [x, PIERY + s1 / 2, z], [0, i * 0.7, 0], { bevel: 2, sides: { front: { d: details.panel({ inset: 0.1, u: [0.5] }) }, left: { d: details.panel({ inset: 0.1, v: [0.5] }) }, right: { d: details.panel({ inset: 0.1, v: [0.5] }) } } })), ...[[-560, -250], [560, -300], [540, -340]].map(([x, z]) => move(lathe([[0, 0], [22, 0], [26, 18], [26, 42], [22, 60], [0, 60]], 10, mats.paint('#c8482e')), { at: [x, PIERY, z] })));
     const trolley = join(box(280, 26, 110, yel, [0, 0, 0], null, { bevel: 3, sides: { front: { d: hazard } } }), box(110, 60, 80, iron, [0, 34, 0]), ...sides.map(s => move(lathe([[0, -8], [22, -8], [22, 8], [0, 8]], 12, brass), { at: [s * 60, -22, 0], turn: [PI / 2, 0, 0] })));
     const spread = join(box(330, 16, 30, yel, [0, 0, 0], null, { bevel: 2, sides: { front: { d: hazard }, back: { d: hazard } } }), ...sides.map(s => box(14, 74, 26, iron, [s * 150, -40, 0])));
+    cabin.near = 5; // its lit windows show from far off, on the light set too
     return { piers, back, legs: legsM, cabin, top, decks, low, crates, trolley, spread };
   });
   const sign1 = x => x < 0 ? -1 : 1, TROLY = PIERY + 1330 - 118;
