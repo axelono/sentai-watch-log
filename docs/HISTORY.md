@@ -338,6 +338,14 @@ Built with the shared Canvas theatre around the original SVG key, head and eight
 
 ### Turboranger
 
+**Turboranger · Detention, first version (ChatGPT, until 2026-12-25).** The same story, 2:32 long, drawn on flat sheets. A full remake for the tread-wheel key and chest plating, part 10. The premise brings together school, fairy magic, cars and an ancient seal. The classroom incident and its ink demon are original to the log.
+
+- **After school, 42 seconds.** A doodle on ruled paper comes to life. A tiny paper-winged fairy wakes five model cars and a spinning tyre reveals the key.
+- **The missing lines, 64 seconds.** Race at desk height through falling erasers, mount a ruler ramp and barrel-roll across the notebook. The overhead camera reveals that the five sets of tyre tracks draw the missing seal. The chest plate drops into the bay.
+- **Detention, 46 seconds.** The installed plate becomes the face of a stamp. The robot leaps, turns chest-down and presses the drawing back onto the paper. The fairy and the red model car get the margin to themselves.
+
+The road and the seal use the same paths. The film uses the shared model kit, keeps the original SVG award and skips all three acts for reduced motion.
+
 **Turboranger — The Last Fairy.** The tread-wheel key ignites a five-cylinder engine, and the five racers carry chest plating (10). The fairy who starts the engine returns to finish the race.
 
 - **An Engine Without a Spark (46s)** — a bell swings over a school roof. Smog weakens the ancient seal. A winged seed fairy reaches the key as the pistons assemble. Two failed starts precede five successive ignitions and a turn to redline.
