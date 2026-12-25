@@ -604,6 +604,72 @@
     }
   }
 
+  // ---- The buildings nobody can see. hideBlocks() marks (s.hid) each one that nearer buildings paint over completely, so
+  // world() can leave it out: in the street shots that is most of the city. It looks only at what the canvas shows, cut into
+  // small cells. Nearest first, a building is looked up in the cells, then fills those that lie wholly inside its own walls.
+  // Every doubt counts as seen (a building's outline is taken with room for its signs, balconies, roof plant and fire
+  // glow, and a cell on an edge stays open), so the picture is the same with or without it and nothing pops. ----
+  const hideBlocks = (() => {
+    const N = 200, WALL4 = [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5]];
+    let full = new Uint8Array(0), nx, ny, x0, y0, cell;
+    const hull = q => { // the outline round some points
+      q.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const half = list => { const o = []; for (const p of list) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) <= (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0])) o.pop(); o.push(p); } o.pop(); return o; };
+      return [...half(q), ...half(q.slice().reverse())];
+    };
+    const cut = (q, y) => { // where the level line y crosses an outline: [left, right], or null
+      let l = Infinity, r = -Infinity;
+      for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; if ((a[1] <= y) === (b[1] <= y)) continue; const x = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); l = min(l, x); r = max(r, x); }
+      return l <= r ? [l, r] : null;
+    };
+    const rows = q => { let t = Infinity, u = -Infinity; for (const p of q) { t = min(t, p[1]); u = max(u, p[1]); } return [max(0, floor((t - y0) / cell)), min(ny - 1, floor((u - y0) / cell))]; };
+    const fill = q => { // the cells wholly inside, a pixel in from the edge
+      const [j0, j1] = rows(q);
+      for (let j = j0; j <= j1; j++) { const a = cut(q, y0 + j * cell - 1), b = cut(q, y0 + (j + 1) * cell + 1); if (a && b) { const l = max(0, Math.ceil((max(a[0], b[0]) + 1 - x0) / cell)), r = min(nx, floor((min(a[1], b[1]) - 1 - x0) / cell)); if (r > l) full.fill(1, j * nx + l, j * nx + r); } }
+    };
+    const covered = q => { // is every cell it touches full?
+      const [j0, j1] = rows(q);
+      for (let j = j0; j <= j1; j++) {
+        const y = y0 + j * cell; let l = Infinity, r = -Infinity;
+        for (const e of [cut(q, y), cut(q, y + cell)]) if (e) { l = min(l, e[0]); r = max(r, e[1]); }
+        for (const p of q) if (p[1] >= y && p[1] <= y + cell) { l = min(l, p[0]); r = max(r, p[0]); }
+        for (let i = max(0, floor((l - x0) / cell)), i1 = min(nx - 1, floor((r - x0) / cell)); i <= i1; i++) if (!full[j * nx + i]) return false;
+      }
+      return true;
+    };
+    const open = p => { const i = floor((p[0] - x0) / cell), j = floor((p[1] - y0) / cell); return i >= 0 && i < nx && j >= 0 && j < ny && !full[j * nx + i]; };
+    return (b, P, list, bA) => { // list: { s, d, i } of every building in frame
+      for (const { s } of list) s.hid = false;
+      const m = b.getTransform?.(), det = m && m.a * m.d - m.b * m.c;
+      if (!det || b.globalAlpha < 1) return;
+      const at = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => { const x = i * b.canvas.width - m.e, y = j * b.canvas.height - m.f; return [(m.d * x - m.c * y) / det, (m.a * y - m.b * x) / det]; });
+      x0 = min(...at.map(p => p[0])); y0 = min(...at.map(p => p[1]));
+      const wd = max(...at.map(p => p[0])) - x0, ht = max(...at.map(p => p[1])) - y0;
+      cell = max(wd, ht) / N; nx = Math.ceil(wd / cell); ny = Math.ceil(ht / cell);
+      if (full.length < nx * ny) full = new Uint8Array(nx * ny); else full.fill(0);
+      const near = P.near + 1.6;
+      // The order world() paints in, from its end: what comes first here is painted last.
+      for (const { s } of list.slice().sort((p, q) => p.d - q.d || q.i - p.i)) {
+        const pad = s.near.some(i => bA[i] > 0) ? 32 : 17, o = [s.x0 - pad, s.x1 + pad, s.z0 - pad, s.z1 + pad], top = s.h + (P.pos[1] > s.h - 20 || s.xf ? 80 : pad), out = [];
+        for (let i = 0; i < 8; i++) { const p = [o[i & 1], i & 4 ? top : 0, o[i & 2 ? 3 : 2]]; out.push(P.view(s.xf ? s.xf(p) : p)); }
+        if (out.every(v => v[2] > near)) {
+          const q = out.map(P.screen);
+          if (!q.some(open) && covered(hull(q))) { s.hid = true; continue; } // most of what shows is told by one corner
+          if (P.f * s.r < 2 * cell * out[0][2]) continue; // too small to hide anything
+        }
+        const V = space.corners(s), v = V.map(P.view);
+        if (v.every(q => q[2] > near)) { fill(hull(v.map(P.screen))); continue; }
+        for (const f of WALL4) { // beside the camera: wall by wall, cut upright where highrise() cuts them
+          const q = f.map(i => v[i]), dz = q[1][2] - q[0][2]; let u0 = 0, u1 = 1;
+          for (const z of [q[0][2], q[3][2]]) if (abs(dz) < 1e-6) { if (z <= near) u1 = -1; } else { const u = (near - z) / dz; if (dz > 0) u0 = max(u0, u); else u1 = min(u1, u); }
+          if (u1 - u0 < 1e-3) continue;
+          const e = [mix3(q[0], q[1], u0), mix3(q[0], q[1], u1), mix3(q[3], q[2], u1), mix3(q[3], q[2], u0)].map(P.screen);
+          if (-space.area(e) > 3) fill(e);
+        }
+      }
+    };
+  })();
+
   // Everything in the city for one frame, back to front on the back plane; embers float on the front plane.
   // w: { t, X, Y, lit, map, storm, dawn, blazeA, crater, faces, faceSize, pillars, items, family, sink, tilt, embers, lights,
   // wash(x, y) }. items may be a function of the frame's light, for modelled things that need it.
@@ -615,10 +681,16 @@
     ground(b, P, t, w, K);
     const items = (typeof w.items === 'function' ? w.items(K) : w.items || []).slice(), cull = max(X, Y) / F + 0.35, bA = w.blazeA || [], pts = K.B.pts;
     if (towerB) towerB.xf = w.tilt ? (th => p => { const dx = p[0] - towerB.x0; return [towerB.x0 + dx * cos(th) - p[1] * sin(th), dx * sin(th) + p[1] * cos(th), p[2]]; })(w.tilt) : null;
+    const seen = [];
     for (const s of city) {
       const v = P.view([s.cx, s.h * 0.5, s.cz]), z0 = max(0, v[2]);
       if (v[2] < -s.r || v[2] > FAR || abs(v[0]) > z0 * (X / F + 0.02) + s.r * 1.2 || abs(v[1]) > z0 * (Y / F + 0.02) + s.r * 1.2 + (s.tower ? 400 : 0)) { if (abs(v[0]) > z0 * cull + s.r || abs(v[1]) > z0 * cull + s.r + (s.tower ? 400 : 0) || !w.roll) continue; }
       if (v[2] < -s.r || v[2] > FAR || (v[2] > 0 && s.r * F / v[2] < 1.2)) continue;
+      s.hid = false; seen.push({ s, v, d: hypot(v[0], v[1], v[2]), i: seen.length });
+    }
+    if (!(w.map > 0)) hideBlocks(b, P, seen, bA); // the map's blocks are see-through
+    for (const { s, v, d } of seen) {
+      if (s.hid) continue;
       const sel = [], fires = [];
       if (s.crater && K.ids.crater >= 0) sel.push(pts[K.ids.crater]);
       for (const i of s.near) if (K.ids.fire[i] >= 0) { sel.push(pts[K.ids.fire[i]]); fires.push([blazes[i].p, bA[i], 62 * blazes[i].s]); }
@@ -626,7 +698,7 @@
       for (const i of K.ids.extra) if (i >= 0) { const q = pts[i]; if ((q.x - s.cx) ** 2 + (q.z - s.cz) ** 2 < 9 / q.reach) sel.push(q); }
       const burn = fires.length ? p => { let m = 0; for (const [q, a, r] of fires) m = max(m, a * (1.15 - hypot(p[0] - q[0], p[1] - q[1] - 12, p[2] - q[2]) / r)); return m; } : null;
       const wash = w.wash && v[2] > 20 ? w.wash(F * v[0] / v[2], -F * v[1] / v[2]) : null;
-      items.push({ d: hypot(v[0], v[1], v[2]), draw: () => highrise(b, P, s, { B: { ...K.B, pts: sel }, col: s.col, style: s.style, lit: w.lit, map: w.map, t, burn, wash }, v[2]) });
+      items.push({ d, draw: () => highrise(b, P, s, { B: { ...K.B, pts: sel }, col: s.col, style: s.style, lit: w.lit, map: w.map, t, burn, wash }, v[2]) });
     }
     if (lit > 0) for (const L of lamps1) {
       const d = dist(P, L);
