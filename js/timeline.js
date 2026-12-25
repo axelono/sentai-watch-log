@@ -25,7 +25,7 @@ const clockText = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).pad
 // ---- The film: which act plays, on which clock. ----
 // act: -1 before the first; lens: the acts' lengths; over: the page is back to normal
 let film = null, paused = false, dragging = false, target = null;
-const begin = id => { film = { id, act: -1, clock: null, over: false, gone: 0, lens: [0, (SentaiKeyTurn.themes[id]?.flight?.duration || 0) / 1000, lasts()[id] ?? LAST[id] ?? 50] }; };
+const begin = id => { film = { id, act: -1, clock: null, over: false, gone: 0, lens: film?.id === id ? film.lens : [0, (SentaiKeyTurn.themes[id]?.flight?.duration || 0) / 1000, lasts()[id] ?? LAST[id] ?? 50] }; };
 const mount = SentaiKeyTurn.mount;
 SentaiKeyTurn.mount = (holder, id, options) => { begin(id); return mount(holder, id, options); };
 
