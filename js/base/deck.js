@@ -5,6 +5,8 @@ import { models, crew, stand, walker, panel, girder, hazard, pipe, lampStrip, sh
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
 import { deckFestive, deckBack, deckFront } from './festive.js';
+import { overhead, console_, deckWall, slot } from './consoles.js';
+import { stageOfEra } from './looks.js';
 
 export const deck = {
   slab: slabHeight,
@@ -39,14 +41,18 @@ export const deck = {
 function wall(g, era, half, top, st) {
   const pw = 92, rows = 5;
   for (let x = -half, i = 0; x < half; x += pw, i++) for (let j = 0; j < rows; j++) panel(g, era, x, -top + j * top / rows, pw, top / rows, i * 7 + j * 3, -0.06);
+  if (stageOfEra(era) !== 2) deckWall(g, era, Math.max(0, stageOfEra(era)), half, top); else {
   // wall screens left and right of the main one, top and bottom, so both gaps show some
   const kinds = [2, 0, 1, 3];
   for (let i = -5; i <= 5; i++) for (const [j, y] of [[0, -top * 0.985], [1, -top * 0.24]]) { const w = half * 0.15, x = i * half * 0.18 - w / 2, h = top * 0.15; if (y + h > -6) continue; monitor(g, x, y, w, h, i % 3 ? era.screen : era.accent, kinds[(i + 5 + j) % 4], i * 3 + j); K.glow(g, x + w / 2, y + h / 2, w * 0.7, era.screen, 0.16); }
+  }
   for (const y of [-top * 0.8, -top * 0.27]) { g.fillStyle = fade(g, 0, y, 0, y + 12, light(era.steel, 0.3), deep(era.steel, 0.4)); g.fillRect(-half, y, 2 * half, 12); hazard(g, -half, y + 3, 2 * half, 6, era.floorLine); }
   g.fillStyle = fade(g, 0, -top, 0, 0, rgba(era.haze, 0.2), rgba(era.haze, 0.45), rgba(era.haze, 0.2)); g.fillRect(-half, -top, 2 * half, top);
 }
 // The lamp gantry and the hanging monitors over the main screen.
 function hang(c, e, era, top, k) {
+  const stage = Math.max(0, stageOfEra(era));
+  if (stage !== 2) { const n = e.full ? 7 : 3, z = 150, dy = overhead(c, e, era, stage, top, n, z) || 0, [x, d, w, h] = slot(e, (n - 1) / 2, n), s = e.s(z), [X, Y] = e.at(x, top - d + dy, z), q = stage === 1 ? 0.14 : 0.06; deckFestive(c, X, Y + h * q * s, w * (1 - 2 * q) * s, h * (1 - 2 * q) * s, era); return; }
   const o = e.open, full = e.full, h = full ? 66 : 36, z = 150, n = full ? 7 : 3, w = 2 * o * 1.02 / n;
   e.layer(c, 'hang', z, [-o * 1.2, top - h - (full ? 58 : 36), o * 1.2, top + 6], g => {
     girder(g, -o * 1.2, -top, o * 1.2, full ? 22 : 13, era.steel, full ? 26 : 16);
@@ -66,7 +72,7 @@ function hang(c, e, era, top, k) {
 // The front row: desks curving round the officer's stand, an operator at each.
 function desks(c, e, era, L, k) {
   const M = models(), full = e.full, o = e.open, n = full ? 8 : 4, tall = full ? 72 : 52, zF = full ? 130 : 96;
-  const desk = once('desk' + era.name, () => {
+  const stage = Math.max(0, stageOfEra(era)), desk = stage !== 2 ? console_(era, stage) : once('desk' + era.name, () => {
     const { block, join, move, mats, details, texture } = M, st = mats.paint(light(era.wall, 0.12)), dk = mats.plastic('#1a1f26'), scr = i => texture(160, 90, (g, w, h) => monitor(g, 4, 4, w - 8, h - 8, i ? era.accent : era.screen, i ? 1 : 0, i * 7)), wh = mats.paint('#ffffff', { spec: 0, emit: 0.7 });
     return join(move(block(84, 26, 26, st, { bevel: 4, sides: { front: { m: st, d: details.all(details.panel({ inset: 0.1, u: [0.5] }), details.vent(0.14, 0.24, 0.42, 0.7, 4, rgba(era.lamp, 0.8))) } } }), { at: [0, 0, 0] }), move(block(90, 4, 32, mats.paint(era.trim), { bevel: 1.4 }), { at: [0, 26, -2] }),
       ...[-22, 22].map((x, i) => move(block(38, 22, 4, dk, { bevel: 1, sides: { front: { m: wh, tex: scr(i) } } }), { at: [x, 32, 8], turn: [-0.14, 0, 0] })));
