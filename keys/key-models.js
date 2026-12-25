@@ -1752,14 +1752,15 @@
     const treeOf = M => M.tree1 ||= tree([M], { eps: 0.1, tries: 16, slack: M.slack ?? 3, sides: 130 });
     function body(P, items, M, place = {}, o = {}) {
       let floor = o.floor;
-      const R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, at = place.at || [0, 0, 0], L = [], list = [], T = treeOf(M), mine = new Map(), cache = [];
+      const R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, at = place.at || [0, 0, 0], L = [], list = [], T = treeOf(M), mine = openAt(T), cache = [];
       const planes = id => cache[id] ||= (q => { const n = app(R, q); return [n[0], n[1], n[2], q[3] * s + dot(n, at)]; })(T.nodes[id].q);
-      for (const it of items) { const H1 = T.of.get(it.f); if (H1) for (const g of H1) put(mine, g.node, { it, g }); }
+      for (const it of items) { const H1 = T.of.get(it.f); if (H1) for (const g of H1) { g.it = it; putAt(mine, g.node, g); } }
       const d1 = sub(P.pos, at), eye = [(R[0] * d1[0] + R[3] * d1[1] + R[6] * d1[2]) / s, (R[1] * d1[0] + R[4] * d1[1] + R[7] * d1[2]) / s, (R[2] * d1[0] + R[5] * d1[1] + R[8] * d1[2]) / s]; // the eye, as the mesh sees it
       if (floor !== undefined) { const b = T.ball ||= boxOf(M.V), h = [0, 1, 2].map(i => (b[i + 3] - b[i]) / 2); if (at[1] + s * (R[3] * (b[0] + h[0]) + R[4] * (b[1] + h[1]) + R[5] * (b[2] + h[2]) - abs(R[3]) * h[0] - abs(R[4]) * h[1] - abs(R[5]) * h[2]) > floor) floor = undefined; }
-      walk(T, null, eye, mine, null, (H1, n) => { if (n.atom) H1.sort((a, b) => b.it.d - a.it.d); for (const h of H1) list.push(h); });
+      readAt(mine, eye, (H1, atom) => { if (atom) H1.sort(byFar); for (const h of H1) list.push(h); });
       const out = v => add(at, app(R, v), s);
-      for (const { it, g } of list) {
+      for (const g of list) {
+        const it = g.it;
         if (it.f.bent && g.q && over(g.q, eye) <= 0) continue; // a bent face goes half by half
         if (o.cut || g.cut || floor !== undefined) {
           let p = (g.cut ? g.p : it.f.v.map(i => M.V[i])).map(out), cut = g.cut;
@@ -1767,7 +1768,7 @@
           L.push({ it, p, cut, keep: !o.cut, at1: g.node });
         } else { let x = 0, y = 0, z = 0; const v = it.f.v, n = v.length; for (const i of v) { const q = M.V[i]; x += q[0]; y += q[1]; z += q[2]; } L.push({ it, c: out([x / n, y / n, z / n]), at1: g.node }); }
       }
-      return L.length ? { L, ...ballOf(L), T, planes } : null;
+      return L.length ? { L, ...ballOf(L), T, planes, eye } : null;
     }
     const spot = (P, at, draw, lift = 0) => { const v = sub(P.pos, at), l = hypot(...v) || 1, p = lift ? add(at, v, min(lift, l * 0.9) / l) : at; return { L: [{ c: p, it: { draw } }], c: p, r: 0 }; };
     // A flat patch that lies in the tree as a face f of a mesh with no material, corners p: painted here in a colour of the moment.
@@ -1775,7 +1776,7 @@
     const shape = (p, draw) => { const L = [{ p, it: { draw, own: true }, cut: false }]; return { L, ...ballOf(L) }; };
     const group = A => { const L = A.flatMap(m => m ? m.L : []); return L.length ? { L, ...ballOf(L) } : null; };
     // Send a mover down the tree, whole while it lies on one side of the planes, then piece by piece.
-    function send(T, m, out, id, planes) {
+    function send(T, m, S, id, planes) {
       const nodes = T.nodes;
       for (;;) {
         const n = nodes[id], q = planes ? planes(id) : n.q, h = over(q, m.c); let side = m.r === 0 || abs(h) >= abs(q[0]) * m.half[0] + abs(q[1]) * m.half[1] + abs(q[2]) * m.half[2] ? h >= 0 : null;
@@ -1783,12 +1784,11 @@
           const A = [], B = []; for (const g of m.L) { if (!g.p || g.keep || n.wall) { // the walls round a lump cut nothing
               { let h1 = 0; if (g.p) for (const v of g.p) h1 += over(q, v); else h1 = over(q, g.c); (h1 >= 0 ? A : B).push(g); } continue; } const s = sideOf(g.p, q, T.eps); if (s === 2) { const [f, b] = split(g.p, T.eps), least = g.p.length > 2 ? 2 : 1; if (f.length > least) A.push({ ...g, p: f, cut: true }); if (b.length > least) B.push({ ...g, p: b, cut: true }); } else (s >= 0 ? A : B).push(g); }
           if (!B.length) side = true; else if (!A.length) side = false;
-          else { for (const [L, k] of [[A, 1], [B, 0]]) { const x = { ...m, L, ...ballOf(L) }, to = k ? n.f : n.b; if (to < 0) put(out, id * 2 + k, x); else send(T, x, out, to, planes); } return; }
+          else { for (const [L, k] of [[A, 1], [B, 0]]) { const x = { ...m, L, ...ballOf(L) }, to = k ? n.f : n.b; if (to < 0) gapAt(S, id * 2 + k, x); else send(T, x, S, to, planes); } return; }
         }
-        const to = side ? n.f : n.b; if (to < 0) { put(out, id * 2 + (side ? 1 : 0), m); return; } id = to;
+        const to = side ? n.f : n.b; if (to < 0) { gapAt(S, id * 2 + (side ? 1 : 0), m); return; } id = to;
       }
     }
-    const put = (F, id, x) => { const L = F.get(id); if (L) L.push(x); else F.set(id, [x]); };
     const on2 = (P, p) => { const v = space.clipNear(p.map(P.view), P.near); return v.length < min(3, p.length) ? null : v.map(w => { const s = P.screen(w); return [s[0], s[1], w[2]]; }); };
     // A piece on the stage: its corners, cut at the near plane, go into PX and PY; the answer is how many there are.
     const VX = new Float64Array(200), VY = new Float64Array(200), VZ = new Float64Array(200), PX = new Float64Array(200), PY = new Float64Array(200), eye1 = { P: null };
@@ -1810,31 +1810,37 @@
     let view = null; // the part of the stage that is seen, as faces() takes it in `lean`
     function show(P, g) {
       const it = g.it; if (it.own) { const q = on2(P, g.p); if (q) it.draw(q); return; } if (!g.cut && !it.mode && !it.p) { it.draw(); return; }
-      const n = onto(P, g.p || it.p); if (n < 3) return; let l = Infinity, r = -Infinity, t = Infinity, u = -Infinity; for (let i = 0; i < n; i++) { const x = PX[i], y = PY[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > u) u = y; }
+      const n = onto(P, g.cut ? g.p : it.p || g.p); if (n < 3) return; let l = Infinity, r = -Infinity, t = Infinity, u = -Infinity; for (let i = 0; i < n; i++) { const x = PX[i], y = PY[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > u) u = y; }
       if (view && (l > view.x1 || r < view.x0 || t > view.y1 || u < view.y0 || (r - l) * (u - t) * view.px * view.px < 0.6)) return;
       const c = it.c; if (it.dye) { c.fillStyle = it.dye(); path1(c, n, 0.55); if (it.mode) { c.globalCompositeOperation = it.mode; c.fill(); c.globalCompositeOperation = 'source-over'; } else c.fill(); if (it.det) { c.save(); c.clip(); it.det.draw(c, [l, t, r, u]); c.restore(); } return; } c.save(); path1(c, n, 0.55); c.clip(); it.draw(null, [l, t, r, u]); c.restore();
     }
     function paintAll(P, T, items, movers = [], box = null) {
       view = box; eye1.P = null; look1(P);
-      const own = new Map(), out = new Map(), e = P.pos, nodes = T.nodes;
-      for (const it of items) { const L = T.of.get(it.f); if (!L) continue; for (const g of L) if (!it.f.bent || !g.q || over(g.q, e) > 0) put(own, g.node, g.cut ? { it, p: g.p, cut: true } : { it }); }
-      if (!nodes.length) return; for (const m of movers) if (m) send(T, m, out, 0);
-      walk(T, null, e, own, out, (L, n) => { if (n.atom) L.sort((a, b) => b.it.d - a.it.d); for (const g of L) show(P, g); }, M => mixed(P, M));
+      if (!T.nodes.length) return; const S = openAt(T), e = P.pos; turn1++;
+      for (const it of items) { const L = T.of.get(it.f); if (L) for (const g of L) if (!it.f.bent || !g.q || over(g.q, e) > 0) { if (g.seen === turn1) putAt(S, g.node, { ...g, it }); else { g.seen = turn1; g.it = it; putAt(S, g.node, g); } } } // two layers may lie on one face
+      for (const m of movers) if (m) send(T, m, S, 0);
+      readAt(S, e, (L, atom) => { if (atom) L.sort(byFar); for (const g of L) show(P, g); }, M => mixed(P, M));
     }
-    // Read a tree from far to near: visit(node), and gap(k) for the space beside a node where no node is.
-    // Only the branches that hold something this time are read: A and B are what lies in the nodes and in the gaps (id * 2 + side).
-    function walk(T, planes, e, A, B, visit, gap) {
-      const nodes = T.nodes, N = nodes.length; if (!N) return;
-      if (!T.up) { T.up = new Int32Array(N).fill(-1); T.spare = []; nodes.forEach((n, i) => { if (n.f >= 0) T.up[n.f] = i; if (n.b >= 0) T.up[n.b] = i; }); }
-      const up = T.up, S = T.spare.pop() || { t: 0, a: new Int32Array(N) }, t = ++S.t, a = S.a, mark = id => { while (id >= 0 && a[id] !== t) { a[id] = t; id = up[id]; } };
-      for (const id of A.keys()) mark(id); if (B) for (const k of B.keys()) mark(k >> 1); const e0 = e[0], e1 = e[1], e2 = e[2];
+    // One reading of a tree. What is to be painted is put at its nodes (putAt) and in the gaps, the spaces beside a node where no
+    // node is (gapAt, id * 2 + side); then readAt goes through it from far to near, down only the branches that hold something.
+    // The lists are kept from frame to frame, a set for each reading that is open at the same time.
+    let turn1 = 0; const byFar = (a, b) => b.it.d - a.it.d;
+    function openAt(T) {
+      if (!T.Q) { const N = T.nodes.length; T.Q = new Float64Array(N * 4); T.kid = new Int32Array(N * 2); T.up = new Int32Array(N).fill(-1); T.spare = []; T.nodes.forEach((n, i) => { for (let k = 0; k < 4; k++) T.Q[i * 4 + k] = n.q[k]; T.kid[i * 2] = n.b; T.kid[i * 2 + 1] = n.f; if (n.f >= 0) T.up[n.f] = i; if (n.b >= 0) T.up[n.b] = i; }); }
+      const N = T.nodes.length, S = T.spare.pop() || { T, t: 0, used: new Int32Array(N), full: new Int32Array(N), held: new Int32Array(N * 2), L: new Array(N), G: new Array(N * 2) }; S.t++; return S;
+    }
+    const markAt = (S, id) => { const a = S.used, t = S.t, up = S.T.up; while (id >= 0 && a[id] !== t) { a[id] = t; id = up[id]; } };
+    function putAt(S, id, g) { if (S.full[id] !== S.t) { S.full[id] = S.t; markAt(S, id); if (S.L[id]) S.L[id].length = 0; else S.L[id] = []; } S.L[id].push(g); }
+    function gapAt(S, k, m) { if (S.held[k] !== S.t) { S.held[k] = S.t; markAt(S, k >> 1); S.G[k] = []; } S.G[k].push(m); }
+    function readAt(S, e, visit, gap) {
+      const { t, used, full, held, L, G } = S, { Q, kid } = S.T, x = e[0], y = e[1], z = e[2];
       const go = id => {
-        const n = nodes[id], q = planes ? planes(id) : n.q, near = q[0] * e0 + q[1] * e1 + q[2] * e2 > q[3], far1 = near ? n.b : n.f, close = near ? n.f : n.b;
-        if (far1 >= 0) { if (a[far1] === t) go(far1); } else if (B) { const M = B.get(id * 2 + (near ? 0 : 1)); if (M) gap(M); }
-        const L = A.get(id); if (L) visit(L, n);
-        if (close >= 0) { if (a[close] === t) go(close); } else if (B) { const M = B.get(id * 2 + (near ? 1 : 0)); if (M) gap(M); }
+        const q = id * 4, near = Q[q] * x + Q[q + 1] * y + Q[q + 2] * z > Q[q + 3] ? 1 : 0, k = id * 2 + 1 - near, a = kid[k], b = kid[k ^ 1];
+        if (a >= 0) { if (used[a] === t) go(a); } else if (held[k] === t) gap(G[k]);
+        if (full[id] === t) visit(L[id], S.T.nodes[id].atom);
+        if (b >= 0) { if (used[b] === t) go(b); } else if (held[k ^ 1] === t) gap(G[k ^ 1]);
       };
-      if (a[0] === t) go(0); T.spare.push(S);
+      if (used[0] === t) go(0); S.T.spare.push(S);
     }
     // Movers that share a space: clear of each other they go by the side of the gap between them the eye is on; if they meet,
     // the largest one's tree sorts the rest.
@@ -1847,13 +1853,13 @@
       // Clear of the host: everything parts at the wall between the two, since a third may reach round it.
       for (const m of M) if (m !== host) {
         const v = sub(m.c, host.c), l = hypot(...v); if (l <= m.r + host.r) continue;
-        const n = [v[0] / l, v[1] / l, v[2] / l], q = [...n, dot(n, host.c) + host.r + (l - m.r - host.r) / 2], two = new Map(); GAP.nodes[0].q = q;
-        for (const x of M) if (x === host) put(two, 0, x); else if (x === m) put(two, 1, x); else send(GAP, x, two, 0);
-        const near = over(q, e) > 0 ? 1 : 0; mixed(P, two.get(1 - near)); mixed(P, two.get(near)); return;
+        const n = [v[0] / l, v[1] / l, v[2] / l], q = [...n, dot(n, host.c) + host.r + (l - m.r - host.r) / 2], two = [[], []]; GAP.nodes[0].q = q;
+        const S = openAt(GAP); for (const x of M) if (x === host) gapAt(S, 0, x); else if (x === m) gapAt(S, 1, x); else send(GAP, x, S, 0); two[0] = S.G[0]; two[1] = S.G[1]; GAP.spare.push(S);
+        const near = over(q, e) > 0 ? 1 : 0; mixed(P, two[1 - near]); mixed(P, two[near]); return;
       }
-      const out = new Map(), own = new Map(); for (const m of M) if (m !== host) send(host.T, m, out, 0, host.planes);
-      for (const g of host.L) put(own, g.at1, g);
-      walk(host.T, host.planes, e, own, out, L => { for (const g of L) show(P, g); }, M1 => mixed(P, M1));
+      const S = openAt(host.T); for (const m of M) if (m !== host) send(host.T, m, S, 0, host.planes);
+      for (const g of host.L) putAt(S, g.at1, g);
+      readAt(S, host.eye, L => { for (const g of L) show(P, g); }, M1 => mixed(P, M1));
     }
     return { bake, tree, body, spot, shape, patch, group, paint: paintAll };
   })();
