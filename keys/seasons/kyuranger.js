@@ -839,6 +839,7 @@
 
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
   themes.kyuranger = {
+    models: LITE ? 'light' : 'full', // which set this device got, for the readouts
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; },
     bench: {
