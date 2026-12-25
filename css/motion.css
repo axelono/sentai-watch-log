@@ -22,6 +22,15 @@
 /* Skip (js/skip.js): over every scene's canvas, and the curtain that hides the jump to its end. */
 #skip { position:fixed; z-index:91; right:max(16px,env(safe-area-inset-right)); bottom:calc(18px + env(safe-area-inset-bottom)); animation:skip-in .35s .5s ease-out backwards }
 #skip::after { content:"▶\FE0E▶\FE0E"; font-size:.72em; letter-spacing:-.12em }
+/* on phones only the arrows, small and in the corner, fading back so the animation stays in view (Axel, 2026-12-22); the
+   words stay for a screen reader, and the whole 44 px still takes a tap */
+@media(max-width:740px),(max-height:500px){
+  #skip { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; justify-content:center; right:max(6px,env(safe-area-inset-right)); bottom:calc(6px + env(safe-area-inset-bottom)); overflow:hidden; border:0; background:none; box-shadow:none; color:#fff; font-size:0; text-shadow:none }
+  #skip::before { display:none }
+  #skip::after { display:grid; place-items:center; width:32px; height:26px; border-radius:7px; background:#0a0d13b8; box-shadow:0 0 0 1.5px #ffffff8c; color:#fff; font-size:13px; padding-right:2px; animation:skip-rest 1.2s 3.2s ease-out forwards }
+  #skip:is(:focus-visible,:active)::after { animation:none; opacity:1 }
+}
+@keyframes skip-rest { to { opacity:.38 } }
 .skip-curtain { position:fixed; inset:0; z-index:90; background:#0a0d13 }
 @keyframes skip-in { from { opacity:0 } }
 @keyframes lamp-chase { 0%,55%,100% { filter:none } 66% { filter:brightness(1.6) saturate(1.25) } }
