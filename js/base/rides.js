@@ -9,7 +9,7 @@
 //   back(k), front(k) the shaft behind and in front of the key; k: { t, u, sy (the page's scroll), a (0-1, there), x, y, go }
 //   holder(x, y, s, tilt, a, front)   what the key travels in, behind it and then in front of it
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease } from './engine.js';
-import { bow } from './festive.js';
+import { bow, rideBow } from './festive.js';
 import { person } from './puppet.js';
 import { sheet } from './props.js';
 
@@ -19,7 +19,7 @@ const box = (c, x, y, w, h, r, fill, edge = '#15181c', lw = 1.5) => { c.beginPat
 // Every place down the shaft that is on the screen: f(page y, screen y, number).
 const down = (r, k, from, step, f) => { for (let i = Math.max(0, Math.floor((k.sy - 80 - from) / step)); from + i * step < Math.min(r.y1 + r.big * 0.5, k.sy + r.H + 80); i++) f(from + i * step, from + i * step - k.sy, i); };
 const wheel = (c, x, y, r, a, cols, spokes = 6) => { disc(c, x, y, r + 1.5, '#14171b'); disc(c, x, y, r, fade(c, x - r, y - r, x + r, y + r, ...cols)); disc(c, x, y, r * 0.72, deep(cols[1], 0.45)); for (let i = 0; i < spokes; i++) { const q = a + i * tau / spokes; line(c, [[x, y], [x + Math.cos(q) * r * 0.74, y + Math.sin(q) * r * 0.74]], cols[0], r * 0.13); } disc(c, x, y, r * 0.22, cols[0]); };
-const string = (r, pts, size, near = 0) => { if (r.bulbs) pts.forEach(([x, y], i) => { const col = r.bulbs[i % 5]; glow(r.c, x, y, size * (3.4 + 1.6 * near), col, 0.65 + 0.35 * near); disc(r.c, x, y, size, light(col, 0.3)); }); };
+const string = (r, pts, size, near = 0, from = 0) => { if (r.bulbs) pts.forEach(([x, y], i) => { if (r.bulbs.lamp) { r.bulbs.lamp(r.c, x, y, size * 2.3, i + from, r.make); return; } const col = r.bulbs[i % 5]; glow(r.c, x, y, size * (3.4 + 1.6 * near), col, 0.65 + 0.35 * near); disc(r.c, x, y, size, light(col, 0.3)); }); };
 
 // ---------- the cave: a basket on a rope, somebody at the crank, and a lantern under it ----------
 function basket(r) {
@@ -62,7 +62,7 @@ function basket(r) {
       lip(0, true); c.strokeStyle = '#3a220c'; c.lineWidth = 11; c.stroke(); lip(0, true); c.strokeStyle = '#d9ad68'; c.lineWidth = 7.5; c.stroke(); c.setLineDash([5, 7]); lip(0, true); c.strokeStyle = '#8a5c2c'; c.lineWidth = 7.5; c.stroke(); c.setLineDash([]);
       // the lantern underneath swings a little later than the basket
       c.translate(0, y1); c.rotate(-tilt * 1.7); glow(c, 0, s * 0.2, s * 0.62, '#ffb84d', 0.75); line(c, [[0, 0], [0, s * 0.08]], '#2a2f35', 2.5); box(c, -s * 0.055, s * 0.1, s * 0.11, s * 0.17, 4, fade(c, 0, s * 0.1, 0, s * 0.27, '#fff6cf', '#ffd46a', '#ff9d2e')); for (const q of [-1, 0, 1]) line(c, [[q * s * 0.052, s * 0.1], [q * s * 0.052, s * 0.27]], '#23282e', 2.4); poly(c, [[-s * 0.075, s * 0.1], [s * 0.075, s * 0.1], [0, s * 0.045]], '#3a424b', '#14171b', 1); box(c, -s * 0.07, s * 0.265, s * 0.14, s * 0.028, 2, '#3a424b');
-      if (r.bulbs) { c.restore(); c.save(); c.translate(x, y + drop); c.rotate(tilt); c.globalAlpha *= a; bow(c, 0, y0 + s * 0.12, s * 0.2, '#e2303a'); string(r, Array.from({ length: 6 }, (_, i) => { const q = i / 5 * 2 - 1; return [q * w * 0.44, y0 + s * 0.09 + (1 - q * q) * s * 0.13]; }).filter((_, i) => i !== 9), s * 0.02); }
+      if (r.bulbs) { c.restore(); c.save(); c.translate(x, y + drop); c.rotate(tilt); c.globalAlpha *= a; bow(c, 0, y0 + s * 0.12, s * 0.2, rideBow()); string(r, Array.from({ length: 6 }, (_, i) => { const q = i / 5 * 2 - 1; return [q * w * 0.44, y0 + s * 0.09 + (1 - q * q) * s * 0.13]; }).filter((_, i) => i !== 9), s * 0.02); }
       c.restore();
     },
     air(k) { for (let i = 0; i < 16; i++) { const u = frac(noise(i) - k.t * 0.22 * (1 + noise(i + 3))), x = k.x + (noise(i + 5) - 0.5) * B * 2, y = k.y - k.sy + (u - 0.5) * B * 2.6; disc(c, x, y, 1 + 1.6 * noise(i + 8), rgba('#ffe2a8', 0.4 * k.go * Math.sin(u * Math.PI))); } },
@@ -78,7 +78,7 @@ function cart(r) {
     for (let i = 0; i < N; i++) { const p = rail(i / N), q = rail((i + 1) / N); if ((p[2] > 0) !== near || y(p[1]) < -40 || y(p[1]) > r.H + 40 || (part !== undefined && (Math.abs(i / N - k.u) * n < 0.3) !== part)) continue; const dim = near ? 0 : 0.32, g = 7.5 * wide(p[2]);
       if (i % 2 === 0) { const w = 17 * wide(p[2]); line(c, [[p[0] - w * 0.25, y(p[1]) - g * 1.1], [p[0] + w * 0.25, y(p[1]) + g * 1.5]], deep('#7a5636', dim), 6); }
       for (const s of [-1, 1]) { const o = s * g; line(c, [[p[0], y(p[1]) + o + 1.5], [q[0], y(q[1]) + o + 1.5]], '#14181c', 7 * wide(p[2])); line(c, [[p[0], y(p[1]) + o], [q[0], y(q[1]) + o]], deep(i % 2 ? '#c3ccd4' : '#aab4bd', dim), 4.6 * wide(p[2])); }
-      if (i % 11 === 5 && Math.abs(p[2]) > 0.2) { const near2 = clamp(1 - Math.abs(p[1] - k.y - foot) / 240, 0, 1); if (r.bulbs) string({ ...r, bulbs: [r.bulbs[(i / 11 | 0) % 5]] }, [[p[0], y(p[1]) + g + 9]], 3.8 * wide(p[2]), near2); else { glow(c, p[0], y(p[1]) + g + 8, 16 + 14 * near2, r.design.accent, 0.4 + 0.5 * near2); disc(c, p[0], y(p[1]) + g + 8, 3, light(r.design.accent, 0.4)); } }
+      if (i % 11 === 5 && Math.abs(p[2]) > 0.2) { const near2 = clamp(1 - Math.abs(p[1] - k.y - foot) / 240, 0, 1); if (r.bulbs) string({ ...r, bulbs: Object.assign([r.bulbs[(i / 11 | 0) % 5]], { lamp: r.bulbs.lamp }) }, [[p[0], y(p[1]) + g + 9]], 3.8 * wide(p[2]), near2, i / 11 | 0); else { glow(c, p[0], y(p[1]) + g + 8, 16 + 14 * near2, r.design.accent, 0.4 + 0.5 * near2); disc(c, p[0], y(p[1]) + g + 8, 3, light(r.design.accent, 0.4)); } }
     }
     c.restore();
   };
@@ -99,7 +99,7 @@ function cart(r) {
       box(c, -w * 0.61, y0 - s * 0.035, w * 1.22, s * 0.075, 3, fade(c, 0, y0 - s * 0.03, 0, y0 + s * 0.04, '#e8eef3', '#8d98a3', '#4a535d')); for (const q of [-1, 1]) { line(c, [[q * w * 0.4, y0 + s * 0.05], [q * w * 0.34, y1 - 3]], 'rgba(20,24,28,.55)', 4); for (const v of [0.18, 0.8]) disc(c, q * w * (0.5 - 0.09 * v), y0 + h * v, s * 0.016, '#dfe6ec'); }
       // its lamp looks where it is going
       const d = k && Math.cos(k.u * n * tau) < 0 ? -1 : 1, lx = d * w * 0.56, ly = y0 + h * 0.2; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(lx, 0, lx + d * s * 1.1, 0); g.addColorStop(0, 'rgba(255,232,170,.5)'); g.addColorStop(1, 'rgba(255,232,170,0)'); c.globalAlpha *= 0.4 + 0.6 * turn; poly(c, [[lx, ly - 6], [lx + d * s * 1.1, ly - s * 0.3], [lx + d * s * 1.1, ly + s * 0.36], [lx, ly + 6]], g); c.restore(); disc(c, lx, ly, s * 0.06, '#2a3036'); disc(c, lx + d * 2, ly, s * 0.044, '#fff3c4');
-      if (r.bulbs) { bow(c, 0, y0 + s * 0.06, s * 0.19, '#e2303a'); string(r, Array.from({ length: 6 }, (_, i) => { const q = i / 5 * 2 - 1; return [q * w * 0.52, y0 + s * 0.05 + (1 - q * q) * s * 0.09]; }), s * 0.02); }
+      if (r.bulbs) { bow(c, 0, y0 + s * 0.06, s * 0.19, rideBow()); string(r, Array.from({ length: 6 }, (_, i) => { const q = i / 5 * 2 - 1; return [q * w * 0.52, y0 + s * 0.05 + (1 - q * q) * s * 0.09]; }), s * 0.02); }
       c.restore();
     },
     air(k) { // sparks where it leans into a bend
@@ -137,7 +137,7 @@ function conveyor(r) {
       const w = s * 0.66, y1 = foot, h = s * 0.2; c.save(); c.translate(x, y + (1 - a) * s * 0.5); c.rotate(tilt); c.globalAlpha *= a;
       if (!front) { for (const q of [-1, 1]) { bar(c, [q * w * 0.4, y1 - h], [q * w * 0.4, -s * 0.28], 6, STEEL); } bar(c, [-w * 0.4, -s * 0.28], [w * 0.4, -s * 0.28], 6, STEEL); c.restore(); return; }
       box(c, -w / 2, y1 - h, w, h - 3, 6, fade(c, 0, y1 - h, 0, y1, light(r.design.base, 0.35), r.design.base, deep(r.design.base, 0.4)), '#14171b', 2); box(c, -w / 2, y1 - h, w, 8, 4, fade(c, 0, y1 - h, 0, y1 - h + 8, '#fff', '#b9c3cc')); for (const q of [-1, 1]) box(c, q * w * 0.36 - 7, y1 - h - 8, 14, 18, 3, fade(c, q * w * 0.36 - 7, 0, q * w * 0.36 + 7, 0, ...STEEL)); for (let i = 0; i < 5; i++) disc(c, (i - 2) * w * 0.12, y1 - h * 0.34, 3.4, SCAN[i]);
-      if (r.bulbs) { bow(c, 0, y1 - h * 0.7, s * 0.17, '#e2303a'); string(r, [-0.42, -0.25, 0.25, 0.42].map((q, i) => [q * w, y1 - h * 0.62 + (i % 3 ? 5 : 0)]), s * 0.021); }
+      if (r.bulbs) { bow(c, 0, y1 - h * 0.7, s * 0.17, rideBow()); string(r, [-0.42, -0.25, 0.25, 0.42].map((q, i) => [q * w, y1 - h * 0.62 + (i % 3 ? 5 : 0)]), s * 0.021); }
       c.restore();
     },
     air() {},
@@ -165,7 +165,7 @@ function capsule(r) {
       if (!front) { c.fillStyle = fade(c, -w / 2, 0, w / 2, 0, rgba(design.base, 0.5), rgba(design.base, 0.16), rgba(design.base, 0.42)); c.fillRect(-w / 2, -h / 2, w, h); c.restore(); return; }
       c.fillStyle = fade(c, -w / 2, 0, w / 2, 0, 'rgba(255,255,255,.62)', 'rgba(255,255,255,.05)', 'rgba(255,255,255,.02)', 'rgba(255,255,255,.4)'); c.fillRect(-w / 2, -h / 2, w, h); poly(c, [[-w * 0.36, -h / 2], [-w * 0.2, -h / 2], [-w * 0.32, h / 2], [-w * 0.46, h / 2]], 'rgba(255,255,255,.26)');
       for (const k of [-1, 1]) { const yy = k * (h / 2 + close), hh = s * 0.13; box(c, -w * 0.58, yy - hh / 2, w * 1.16, hh, 5, fade(c, -w * 0.58, 0, w * 0.58, 0, '#5a636d', '#eef2f5', '#8d97a2', '#3a424b'), '#1a1f25'); c.fillStyle = fade(c, -w * 0.58, 0, w * 0.58, 0, ...GOLD, GOLD[1]); c.fillRect(-w * 0.58, yy - 2, w * 1.16, 5); box(c, -w * 0.3, yy + (k > 0 ? hh / 2 : -hh * 1.3), w * 0.6, hh * 0.8, 4, fade(c, -w * 0.3, 0, w * 0.3, 0, light(era.trim, 0.3), era.trim, deep(era.trim, 0.4)), null); }
-      if (bulbs) { bow(c, 0, -h / 2 - close - s * 0.02, s * 0.2, '#e2303a'); string(r, Array.from({ length: 7 }, (_, i) => { const u = i / 6; return [lerp(-w * 0.46, w * 0.46, u), h * 0.3 + Math.sin(u * Math.PI) * s * 0.1]; }), s * 0.018); }
+      if (bulbs) { bow(c, 0, -h / 2 - close - s * 0.02, s * 0.2, rideBow()); string(r, Array.from({ length: 7 }, (_, i) => { const u = i / 6; return [lerp(-w * 0.46, w * 0.46, u), h * 0.3 + Math.sin(u * Math.PI) * s * 0.1]; }), s * 0.018); }
       c.restore();
     },
     air(k) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 34; i++) { const u = frac(noise(i) - k.t * (1.5 + noise(i + 3))), x = k.x + (noise(i + 5) - 0.5) * big * (i % 3 ? 0.72 : 2.4), y = k.y - k.sy - big * 1.6 + u * big * 3.4, l = 40 + 90 * noise(i + 8); line(c, [[x, y], [x, y - l * k.go]], rgba(i % 4 ? '#ffffff' : light(design.accent, 0.3), 0.34 * k.go * Math.sin(u * Math.PI)), 1 + 2 * noise(i)); } c.restore(); },
@@ -190,7 +190,7 @@ function rings(r) {
       c.restore(); },
     holder(x, y, s, tilt, a, front) { // two thin hoops turn slowly round it
       const t = performance.now() / 1000; c.save(); c.translate(x, y); c.rotate(tilt); c.globalAlpha *= a; for (const [q, sp] of [[0.5, 0.9], [-0.5, -0.7]]) { const w = Math.abs(Math.cos(t * sp + q)), b = s * 0.64 * (1.5 - 0.5 * a); c.save(); c.rotate(q); c.beginPath(); c.ellipse(0, 0, b * (0.2 + 0.8 * w), b, 0, front ? -Math.PI / 2 : Math.PI / 2, front ? Math.PI / 2 : Math.PI * 1.5); c.strokeStyle = '#1b2229'; c.lineWidth = 5.5; c.stroke(); c.strokeStyle = front ? '#eef4f8' : '#8b99a5'; c.lineWidth = 3.4; c.stroke(); c.restore(); }
-      if (front && r.bulbs) { bow(c, 0, -s * 0.6, s * 0.18, '#e2303a'); string(r, [0, 1, 2, 3, 4].map(i => { const g = Math.PI * (0.2 + 0.15 * i); return [Math.cos(g) * s * 0.6, Math.sin(g) * s * 0.6]; }), s * 0.02); } c.restore(); },
+      if (front && r.bulbs) { bow(c, 0, -s * 0.6, s * 0.18, rideBow()); string(r, [0, 1, 2, 3, 4].map(i => { const g = Math.PI * (0.2 + 0.15 * i); return [Math.cos(g) * s * 0.6, Math.sin(g) * s * 0.6]; }), s * 0.02); } c.restore(); },
     air(k) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 20; i++) { const u = frac(noise(i) + k.t * 0.35 * (1 + noise(i + 3))), g = noise(i + 7) * tau + k.t, x = k.x + Math.cos(g) * B * 0.46, y = k.y - k.sy + (0.5 - u) * B * 2.4; glow(c, x, y, 7, light(design.accent, 0.3), 0.8 * k.go * Math.sin(u * Math.PI)); } c.restore(); },
   };
 }

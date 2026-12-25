@@ -17,7 +17,7 @@ import { pieceReady } from '../partwork.js';
 import { play as playRemodel } from './remodel.js';
 import { play as playUpgrade } from './upgrade.js';
 import { day, readDay, eraToday } from './day.js';
-import { dress, screenFestive, onReplay } from './festive.js';
+import { dress, dressed, screenFestive, onReplay } from './festive.js';
 import { clearTaps } from './taps.js';
 import { midnight } from './midnight.js';
 import { clockIn, noteLog } from './rest.js';
@@ -44,7 +44,7 @@ export async function open(now) {
   state = {};
   assign(now); latest = now;
   for (const section of document.querySelectorAll('.floor')) addFloor(section.dataset.floor, section, rooms[section.dataset.floor], state);
-  noteLog(now.seasons, now.specials); clockIn(); dress(); screenFestive();
+  noteLog(now.seasons, now.specials); clockIn(); dress(); screenFestive(); await dressed();
   onFrame((t, dt) => { moveLift(dt); tellTime(); });
   hangDoor(document.querySelector('[data-floor="vault"]'), state, isReduced);
   onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });

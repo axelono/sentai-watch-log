@@ -11,20 +11,22 @@
 .tap-says .console-btn { grid-column:1 / -1; justify-self:end; margin-top:5px }
 .tap-says::after { content:""; position:absolute; left:var(--tip,50%); width:15px; height:15px; margin-left:-8px; background:#f1e4c8; border:solid #12161c; border-width:0 3px 3px 0; rotate:45deg }
 .tap-says[data-side="above"]::after { bottom:-10px } .tap-says[data-side="below"]::after { top:-10px; rotate:225deg; background:#fffaf0 }
-.robot-wear { position:absolute; z-index:1; pointer-events:none; transition:opacity .3s }
+.robot-wear { position:absolute; z-index:1; pointer-events:none; transition:opacity .3s } .robot-wear.off { opacity:0 }
 #hq:has(#keys[inert]) :is(.robot-wear,.taps) { opacity:0; visibility:hidden }
 .bench { z-index:2 }
 .screen-festive { position:absolute; right:clamp(8px,2.4vw,30px); bottom:9px; width:118px; height:44px; pointer-events:none; color:var(--phosphor); opacity:.75; overflow:hidden; -webkit-mask:linear-gradient(90deg,#0000,#000 16%); mask:linear-gradient(90deg,#0000,#000 16%) }
 @media(min-width:741px){ .screen-festive { width:236px; height:88px } }
 .screen-festive * { vector-effect:non-scaling-stroke }
 /* where they stand when nothing moves */
-.screen-festive .hop { transform:translate(26px,0) } .screen-festive .hop.b { transform:translate(94px,0) } .screen-festive .trek { transform:translateX(26px) }
+.screen-festive .hop { transform:translate(26px,0) } .screen-festive .hop.b { transform:translate(94px,0) } .screen-festive .flit { transform:translate(70px,4px) } .screen-festive .flit.b { transform:translate(12px,12px) } .screen-festive .trek { transform:translateX(26px) }
 @media (prefers-reduced-motion:no-preference) {
   .screen-festive .hop { animation:festive-hop 3.4s linear infinite } .screen-festive .hop.b { animation-delay:-1.7s }
   .screen-festive .trek { animation:festive-trek 26s linear infinite } .screen-festive .fall { animation:festive-fall 9s linear infinite }
-  :root[data-motion="paused"] .screen-festive :is(.hop,.trek,.fall) { animation:none }
+  .screen-festive .flit { animation:festive-flit 11s ease-in-out infinite } .screen-festive .flit.b { animation-duration:14s; animation-delay:-6s }
+  :root[data-motion="paused"] .screen-festive :is(.hop,.trek,.fall,.flit) { animation:none }
 }
 @keyframes festive-hop { 0% { transform:translate(-24px,0) } 38% { transform:translate(30px,0) } 50% { transform:translate(50px,-17px) } 62% { transform:translate(70px,0) } 100% { transform:translate(132px,0) } }
+@keyframes festive-flit { 0%,100% { transform:translate(8px,10px) } 25% { transform:translate(40px,2px) } 50% { transform:translate(86px,14px) } 75% { transform:translate(50px,1px) } }
 @keyframes festive-trek { from { transform:translateX(-52px) } to { transform:translateX(122px) } }
 @keyframes festive-fall { from { transform:translateY(-22px) } to { transform:translateY(0) } }
 .festive-preview { position:sticky; top:0; z-index:70; display:flex; flex-wrap:wrap; gap:5px; padding:5px; background:#0c1016f2; box-shadow:0 2px 8px #000a }
