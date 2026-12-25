@@ -4,6 +4,7 @@ import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, 
 import { models, crew, stand, walker, hazard, lampStrip, shaft, once, flatFont, plateFont, blot } from './props.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
+import { hallFestive } from './festive.js';
 
 const GOLD = ['#fff0b0', '#e3ae3c', '#8f5f12'], METAL = [['#fff3c0', '#f0b93e', '#9a6812'], ['#ffffff', '#c3ccd6', '#69747f'], ['#ffd9b4', '#cf8a4e', '#7a4319']];
 export const hall = {
@@ -90,4 +91,5 @@ function podium(c, e, era) {
     if (e.full) M.draw(c, e.P, mesh, { at: [p.x, p.y0, 0] }, L, { seam: 0.8 });
     else e.layer(c, 'podpic' + p.place, 0, [p.x - p.w / 2 - 12, p.y0, p.x + p.w / 2 + 12, p.y1 + 26], g => { const Q = { ...e.P, pos: [0, p.y1 + 150, -e.D] }; Q.view = v => [v[0], v[1] - p.y1 - 150, v[2] + e.D]; Q.screen = v => [e.D * v[0] / v[2], -(p.y1 + 150 + e.D * v[1] / v[2])]; Q.proj = v => { const q = Q.view(v); return [...Q.screen(q), q[2]]; }; M.draw(g, Q, mesh, { at: [p.x, p.y0, 0] }, L, { seam: 0.8 }); });
   }
+  hallFestive(c, e, places);
 }

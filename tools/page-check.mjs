@@ -47,6 +47,8 @@ after(async () => {
 // A fresh browser (empty localStorage) that records every console message, page error and failed request.
 async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preference' } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion });
+  // from January 1 to 6 a first visit plays midnight over the page; only the test about it wants that
+  await context.addInitScript(() => { const d = new Date(); localStorage.setItem('sentai-hq:new-year', d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); });
   const page = await context.newPage();
   const problems = [], logRequests = [];
   page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m) logRequests.push(m[0]); });
@@ -266,6 +268,31 @@ describe('base', () => {
     await page.waitForFunction(() => document.getElementById('panel').hidden, null, { timeout: 5_000 });
     assert.equal(await panel.evaluate(p => p.hasAttribute('popover')), false);
     assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('holidays: midnight plays on the first visit of the year, Skip ends it, and a decoration says what it is', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?date=2027-01-02T10:00');
+    await page.locator('canvas.new-year').waitFor({ state: 'attached', timeout: 30_000 });
+    const skip = page.getByRole('button', { name: 'Skip midnight' });
+    await skip.waitFor();
+    await skip.click();
+    await page.locator('canvas.new-year').waitFor({ state: 'detached', timeout: 20_000 });
+    const sheep = page.getByRole('button', { name: 'The robot sheep: what is it?' });
+    await sheep.click();
+    await page.getByRole('button', { name: 'Play midnight again' }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.tap-says').count(), 0);
+    assert.equal(await sheep.evaluate(n => n === document.activeElement), true);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('holidays: Pause motion and reduced motion keep midnight from playing by itself', { timeout: 60_000 }, async () => {
+    const { page, close } = await open('?date=2027-01-02T10:00', { reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('canvas.new-year').count(), 0);
     await close();
   });
 

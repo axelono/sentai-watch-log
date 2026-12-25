@@ -7,6 +7,7 @@ import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, 
 import { keyPicture, plateFont } from './props.js';
 import { setDoor } from './vault.js';
 import { socketSeal, labels } from '../view.js';
+import { rideColours, bow } from './festive.js';
 
 const at = (t, a, b) => clamp((t - a) / (b - a), 0, 1), up = (t, a, b) => ease(at(t, a, b));
 const GOLD = ['#fff0b0', '#e3ae3c', '#8f5f12'];
@@ -29,7 +30,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
   const from = boxOf(key), y0 = scrollY, home = () => boxOf(slot.firstElementChild), kase = () => boxOf(slot);
   const big = wide ? 176 : 150, tubeX = wide ? from.x : W / 2, vault = floorOf('vault'), rb = boxOf(rail);
   const y1 = clamp(rb.y - H * 0.5, 0, document.documentElement.scrollHeight - H), ride0 = Math.max(from.y - 40, y0 + H * 0.36), ride1 = vault.top + (wide ? 84 : 70) + big * 0.62;
-  const seal = sealFor(launch);
+  const seal = sealFor(launch), bulbs = rideColours(); // on a holiday the tube's collars light in five colours and the capsule has a bow
   const end = BEAT.end + (launch ? 5.2 : 0), clock = canvas.animate([{ opacity: 1 }, { opacity: 1 }], { duration: end * 1000, fill: 'both' });
   key.style.visibility = 'hidden';
   slot.dataset.case = 'open';
@@ -84,6 +85,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
       const cy = ride0 - big + i * step, q = cy - sy; if (q < T - 20 || q > Bm + 20) continue;
       const near = clamp(1 - Math.abs(cy - y) / 190, 0, 1);
       c.fillStyle = fade(c, X - r, 0, X + r, 0, '#dfe6ec', '#77828d', '#c6ced6', '#4a535d'); c.fillRect(X - r - 6, q - 7, 2 * r + 12, 14); c.fillStyle = mixTo(design.accent, near); c.fillRect(X - r - 6, q - 2, 2 * r + 12, 4);
+      if (bulbs) for (const k of [-1, 0, 1]) { const col = bulbs[(i * 3 + k + 5) % 5], px = X + k * (r + 5), py = q + (k ? 0 : 9); glow(c, px, py, 15 + 9 * near, col, 0.6 + 0.4 * near); disc(c, px, py, 3.8, light(col, 0.3)); }
       if (near > 0) glow(c, X, q, r * 1.7, design.accent, near * 0.5);
     }
     c.restore();
@@ -102,6 +104,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
       c.fillStyle = fade(c, -w * 0.58, 0, w * 0.58, 0, ...GOLD, GOLD[1]); c.fillRect(-w * 0.58, yy - 2, w * 1.16, 5);
       c.fillStyle = fade(c, -w * 0.3, 0, w * 0.3, 0, light(era.trim, 0.3), era.trim, deep(era.trim, 0.4)); c.beginPath(); c.roundRect(-w * 0.3, yy + (k > 0 ? hh / 2 : -hh * 1.3), w * 0.6, hh * 0.8, 4); c.fill();
     }
+    if (bulbs) { c.globalAlpha = a; bow(c, 0, -h / 2 - close - s * 0.02, s * 0.2, '#e2303a'); for (let i = 0; i < 7; i++) { const u = i / 6, px = lerp(-w * 0.46, w * 0.46, u), py = h * 0.3 + Math.sin(u * Math.PI) * s * 0.1; glow(c, px, py, s * 0.07, bulbs[i % 5], 0.8); disc(c, px, py, s * 0.018, light(bulbs[i % 5], 0.3)); } }
     c.restore();
   }
   function wind(x, y, s, t, a) {

@@ -5,7 +5,7 @@
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, byId, wake } from './engine.js';
 import { models, crew, stand, walker, blot, forklift, crate, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, flatFont, plateFont, screenFont, once } from './props.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
-import { hangarFestive } from './festive.js';
+import { hangarFestive, dayOff } from './festive.js';
 import { outside } from './outside.js';
 import { cave, assembly, control, silo, arms, heat, weld } from './stages.js';
 import { trophies, garage, people } from './extras.js';
@@ -52,14 +52,14 @@ export const hangar = {
     if (stage && stage < 4) for (const s of [-1, 1]) { const x = R.x + s * R.h * 0.42, z = 120; shaft(c, e.X(x, z), e.Y(top, z), 54, -R.y + 20, R.h * 0.95, era.lamp, era.beam); }
     c.restore();
     if (stage === 0) cave.frame(c, e, h);
-    if (stage < 2) welders(c, e, h, stage);
+    const off = dayOff(); // New Year's Eve and the morning after: nobody works, party.js has them
+    if (stage < 2 && !off) welders(c, e, h, stage);
     if (stage === 2) arms(c, e, h, '#f4a51c');
     if (stage === 3) control.scan(c, e, h);
     if (stage === 4) silo.gantry(c, e, h);
     if (stage) dais(c, e, era, R, L); else cave.stand(c, e, h);
     if (stage === 4) silo.steam(c, e, h);
-    shift(c, e, h, stage);
-    people(c, e, h);
+    if (!off) { shift(c, e, h, stage); people(c, e, h); }
     hangarFestive(c, e, { ...h, stage });
     if (stage) e.layer(c, 'front', 40, [-open * 1.1, top - 74, open * 1.1, top + 20], g => {
       girder(g, -open * 1.1, -top - 2, open * 1.1, full ? 34 : 24, era.steel);
