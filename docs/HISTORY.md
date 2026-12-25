@@ -295,6 +295,16 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Changeman
 
+#### Fault Command, the first build (ChatGPT, until 2026-12-25)
+
+The five fractures in the Earth crest map the fault under a military airfield. A pair of shoulder bearings (part 06) lets Earth Force turn the base into a trap.
+
+- **Scramble (46 s).** The emergency lock jams. Two interceptors take off under a sunset sky as an invasion drill descends through their fire. The seismograph jumps. The key turns, the crest cracks and the two sides of the runway slide apart.
+- **Counterspin (58 s).** Follow the drill underground to a wheel bearing the dragon, griffin, pegasus, mermaid and phoenix. Both shoulder hubs engage. A cutaway shows the drill losing its grip as the wheel reverses. All five spirits break loose together and the bearings climb out.
+- **Fault Command (50 s).** The hubs seat on the six-part frame above the chasm. Its shafts pivot two banks of teeth around the drill. Five shock waves run over the base. The runway closes beneath a five-colour flypast in daylight.
+
+The key and both separate hubs use the log’s SVG artwork. The aircraft, drill, hinged banks and unfinished robot use the shared model kit. Reduced motion skips the film.
+
 **Changeman — The Earth Strikes Back.** Keep the fractured Earth crest and the paired shoulder joint (part 06). The military launch mechanism calls on the five mythical beasts of Earth Force.
 
 - **Operation Earth Force (44s)** — incoming shells jam the drive. The ground splits, the guardians break through and the dragon grips the key to force the last quarter turn.

@@ -13,7 +13,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 3 | Goggle-V | ChatGPT | Five CRTs, five lost civilisations, acrobats on a stained-glass floor | The floor stands up as a rose window and the CRTs judge the landing |
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
 | 5 | Bioman | ChatGPT | One lake shore across five centuries | The five-colour flower opens in morning rain |
-| 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
+| 6 | Changeman | Claude | A military airfield whose crest is a real plaza cut along five cracks; under it a wheel with the five guardians of Earth Force round it | Five interceptors in the five colours open into the crest's five arms over the healed ground |
 | 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
@@ -98,15 +98,20 @@ One look, place and closing shot per season, so the next key can pick something 
 - **Five centuries (48 s).** Hold the frame above the water. Generations pass the lights from hand to hand. Trees grow and the seasons turn. A railway and city rise on the same shore. A machine signal drains the colours until the descendants answer it in 1984.
 - **The water answers (54 s).** Descend to the submerged dock. The frame locks in, then comes the first heartbeat. Its pulse reaches the feet and wakes five luminous rays. A double helix rises through the water. The flower returns in morning rain before the real assembly settles back into HQ.
 
-### 6. Changeman
+### 6. Changeman · Fault Command
 
-**Changeman — Fault Command.** The five fractures in the Earth crest map the fault under a military airfield. A pair of shoulder bearings (part 06) lets Earth Force turn the base into a trap.
+**Changeman · Fault Command (rebuilt by Claude 2026-12-25 on ChatGPT's idea, `keys/seasons/changeman.js`).** Axel called the idea final and asked for it the way Liveman was done: "it keeps the spirit but it's more full". Same story, same three acts, same ending; every scene is built new. The crest's five cracks are the map of a real fault under a military airfield, and the shoulder bearings (part 6) let the base use its own ground as a trap.
 
-- **Scramble (46 s).** The emergency lock jams. Two interceptors take off under a sunset sky as an invasion drill descends through their fire. The seismograph jumps. The key turns, the crest cracks and the two sides of the runway slide apart.
-- **Counterspin (58 s).** Follow the drill underground to a wheel bearing the dragon, griffin, pegasus, mermaid and phoenix. Both shoulder hubs engage. A cutaway shows the drill losing its grip as the wheel reverses. All five spirits break loose together and the bearings climb out.
-- **Fault Command (50 s).** The hubs seat on the six-part frame above the chasm. Its shafts pivot two banks of teeth around the drill. Five shock waves run over the base. The runway closes beneath a five-colour flypast in daylight.
-
-The key and both separate hubs use the log’s SVG artwork. The aircraft, drill, hinged banks and unfinished robot use the shared model kit. Reduced motion skips the film.
+- **The crest is the ground.** A round plaza with the Earth on it lies where the runway meets the field, 100 m across, cut into five slabs along the crest's own cracks (`crackAt`, `slabMesh`). The same slabs open in act 1, close on the drill in act 3 and heal, and the same five cracks are the way in and out of the underground in act 2.
+- **Act 1, scramble (52 s):** sunset on the field. The invasion drill comes down through two interceptors' fire, lands on the crest and starts to bite. The key goes into the alarm post by the runway; the crest on the post cracks first, then the one in the ground.
+- **Act 2, the wheel (64 s):** down the fault after the drill, with the two bearings falling beside it, into a cavern where five guardians of stone stand round a wheel. Each wakes in its own colour with its own element: dragon and fire, griffin and rock, pegasus and ice, mermaid and water, phoenix and pink flame (`wakeUp`, `element`). The bearings drop in beside the drill and grip it, the five turn the wheel the other way, and the drill is thrown back up its own hole.
+- **Act 3, fault command (52 s):** dawn. The bearings seat in the shoulders of the unfinished robot, whose cranks stand the five slabs up like jaws (the signature moment). They bite, the drill's legs push them and the robot's shoulders back, the robot heaves, and they close in three blows (`NIP`), each with torn-off pieces, a kick of the camera and a hop of everything on the field. A held beat while light fills the splits in the hull, then it blows apart (`blast`): modelled fire, its own plates, horns, legs and bit thrown out and landing (`SCRAP`), a wall of dust across the airfield. The ground lies down again, the cracks cool to painted lines.
+- **Closing shot:** five interceptors in the five colours pass low over the healed crest and open into its five arms in the sky, the robot standing beside it.
+- **How it is built:** one clock and `frameAt()` for the three acts, 40 units to a metre, everything modelled; the robot and the bearings are the hangar's own parts 1 to 6 (`robot()`), stood on their side for the wheel. Nothing in the film is the flat drawing. The ground's joints, cracks and grass are laid out in the world and faded by distance (`groundWork`), so nothing on it switches on as the camera moves. `shaftScene` repeats two rings of rock, always farthest first.
+- **Light model set** for phones: same shapes and shots, fewer faces. Tall screens get a wider lens and a lower frame (`TALL`, `LOWER`).
+- **Drawing order:** what stands in or round the drill (bearings, wheel, jaws) is handed to `drillItems` and sorted among its legs; glows are drawn in their own place among the solids, never on top of them; what comes out of the ground is cut at the ground (`groundCut`); shots melt for a third of a second at most, the cuts in the crushing almost none.
+- **Light:** no flashes; the burst is one swell of fire that dims over two seconds. Reduced motion skips the film.
+- Kept apart from Ohranger (no beam over the map), GoGoFive (no city, no rescue) and Zyuranger (the guardians are spirits of the Earth in a cavern, not beasts from a drawing).
 
 ### 7. Flashman
 
