@@ -38,11 +38,12 @@
   const sides = [-1, 1];
 
   // A stage whose frame is skipped, not the scene, when something throws (the pixel scale under the first save stays).
-  // The picture fills the screen until the second `solid`; so long the page behind it is not painted (kit: canvas.cover).
+  // The picture fills the screen from its first frame to the second `solid`; so long the page behind it is not painted
+  // (kit: canvas.cover). An act that ends dark with no `solid` hands the hidden page on to the next one.
   function play(sc, ms, frame, end, solid = Infinity) {
     let told = false;
     return sc.shoot(ms, (b, c, t) => {
-      cover(t > 0.4 && t < solid);
+      cover(t < solid, solid === Infinity && t * 1000 > ms - 700 ? 1500 : 0);
       if (t < solid) box(b, -sc.X, -sc.Y, 2 * sc.X, 2 * sc.Y, night); // nothing shows through where a roll leaves a corner bare
       try { frame(b, c, t); } catch (e) {
         for (const x of [b, c]) { for (let i = 0; i < 40; i++) x.restore(); x.save(); }
@@ -700,7 +701,7 @@
       if (v[2] < -s.r || v[2] > FAR || (v[2] > 0 && s.r * F / v[2] < 1.2)) continue;
       s.hid = false; seen.push({ s, v, d: hypot(v[0], v[1], v[2]), i: seen.length });
     }
-    highrise.bake(w.map > 0 ? -1 : lit);
+    highrise.bake(w.map > 0 ? -1 : w.far ?? lit, w.next);
     if (!(w.map > 0)) hideBlocks(b, P, seen, bA); // the map's blocks are see-through
     for (const { s, v, d } of seen) {
       if (s.hid) continue;
@@ -795,7 +796,8 @@
   function act1State(t, X, Y) {
     const pillars = sites.map((p, i) => ({ p, state: 0, a: rise(t, landAt(i) - 1, landAt(i) - 0.9), fall: phase(t, landAt(i) - 0.9, landAt(i)), since: t - landAt(i), H: 1600 }));
     const blazeA = blazes.map(z => z.site !== undefined ? rise(t, landAt(z.site), landAt(z.site) + 1.2) : rise(t, IMPACT + 1 + noise(z.seed) * 6, IMPACT + 2.4 + noise(z.seed) * 6) * 0.85);
-    return { t, X, Y, lit: rise(t, 2.6, 7.5) * (1 - 0.3 * rise(t, IMPACT, IMPACT + 1)), map: 1 - rise(t, 3.2, 8), storm: rise(t, IMPACT, 16), blazeA, crater: rise(t, IMPACT, IMPACT + 0.4), pillars, lights: [] };
+    // far: the lights the pictures of far walls are made for, one step at the impact; next: made ahead, a few in every frame
+    return { t, X, Y, far: t < 7.5 || t > IMPACT + 1 ? undefined : t < IMPACT + 0.4 ? 1 : 0.7, next: t > 5 && t < 8 ? 1 : t > 9.6 && t < IMPACT + 0.4 ? 0.7 : undefined, lit: rise(t, 2.6, 7.5) * (1 - 0.3 * rise(t, IMPACT, IMPACT + 1)), map: 1 - rise(t, 3.2, 8), storm: rise(t, IMPACT, 16), blazeA, crater: rise(t, IMPACT, IMPACT + 0.4), pillars, lights: [] };
   }
   // The dispatch radar on the city: a wedge sweeping round the centre and rings on the ground.
   function radar(c, P, th, on, t) {
@@ -1042,6 +1044,7 @@
     const key = vector(root.SentaiKeys.renderKey('gogofive', 'after'), -120, -106, 240, 545);
     const home = [0, -Y * 0.6], KZ = 0.46;
     await play(sc, 49000, (b, c, t) => {
+      if (t > 46.6) warm(b, forStreets);
       const enter = rise(t, 0, 2.6), z = lerp(rect.width / 240 / k, KZ, enter);
       const [x, y] = mix(start, [home[0], home[1] + 8 * sin(t * 1.3)], enter);
       const dome = [x, y - 4 * z], marks = [0, 1, 2, 3, 4].map(i => [x + z * (i - 2) * 22, y + z * 74]);
@@ -1115,7 +1118,7 @@
     if (rotor.isConnected && !reduced()) {
       const veil = pageLayer();
       svgEl('rect', { width: '100%', height: '100%', fill: night }, veil);
-      veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900 }).finished.then(() => veil.remove(), () => veil.remove());
+      setTimeout(() => veil.remove(), 1500); // the next act paints over it, dark from its first frame
     }
   }
 
@@ -1159,7 +1162,8 @@
       return { h, p: [x - tz * d, 0, z + tx * d], seed: i * 31 };
     });
     const job = play(sc, duration, (b, c, ts) => {
-      const t = ts * SCORE2 * 1000 / duration, s = travel(t), lift = rise(t, 33.2, 39.5);
+      const t = ts * SCORE2 * 1000 / duration; if (t > 41.5) warm(b, forHangar);
+      const s = travel(t), lift = rise(t, 33.2, 39.5);
       const [x, z, tx, tz] = along(s), wv = weave(s), river1 = gate(s, 2100, 2350, 3500, 3750);
       const alt = lerp(64, 130, river1) + 12 * sin(s * 0.005);
       const ahead = along(s + 320), wv2 = weave(s + 320);
@@ -1378,10 +1382,11 @@
   function hangar(b, c, P, t, st, K, X, Y) {
     const { L, B } = K, pw = st.power, dawn = st.dawn, lv = st.magma, wall = { tex: plating(), cut: [3, 3] };
     box(b, -X, -Y, 2 * X, 2 * Y, '#04070d');
-    slab(b, P, [[-HW, HH, HD], [HW, HH, HD], [HW, HH, -2580], [-HW, HH, -2580]], roofM, B, { nu: 4, nv: 8 });
-    slab(b, P, [[-HW, 0, HD], [HW, 0, HD], [HW, HH, HD], [-HW, HH, HD]], steelM, B, { nu: 8, nv: 8, ...wall });
-    for (const d of sides) slab(b, P, d < 0 ? [[-HW, 0, -2580], [-HW, 0, HD], [-HW, HH, HD], [-HW, HH, -2580]] : [[HW, 0, HD], [HW, 0, -2580], [HW, HH, -2580], [HW, HH, HD]], steelM, B, { nu: 18, nv: 8, tex: plating(), cut: [8, 3] });
-    slab(b, P, [[-HW, 0, -2580], [HW, 0, -2580], [HW, 0, HD], [-HW, 0, HD]], floorM, B, { nu: 12, nv: 18, tex: tiles(), cut: [4, 8] });
+    const post = (c1, P1, s, m, B1) => crate(c1, P1, s, m, B1, null, LITE ? 3 : 1, true); // boxes painted once a side, without the specks
+    slab(b, P, [[-HW, HH, HD], [HW, HH, HD], [HW, HH, -2580], [-HW, HH, -2580]], roofM, B, { nu: 4, nv: 8, lean: true });
+    slab(b, P, [[-HW, 0, HD], [HW, 0, HD], [HW, HH, HD], [-HW, HH, HD]], steelM, B, { nu: LITE ? 6 : 8, nv: LITE ? 6 : 8, lean: true, ...wall });
+    for (const d of sides) slab(b, P, d < 0 ? [[-HW, 0, -2580], [-HW, 0, HD], [-HW, HH, HD], [-HW, HH, -2580]] : [[HW, 0, HD], [HW, 0, -2580], [HW, HH, -2580], [HW, HH, HD]], steelM, B, { nu: LITE ? 12 : 18, nv: LITE ? 6 : 8, lean: true, tex: plating(), cut: [8, 3] });
+    slab(b, P, [[-HW, 0, -2580], [HW, 0, -2580], [HW, 0, HD], [-HW, 0, HD]], floorM, B, { nu: LITE ? 9 : 12, nv: LITE ? 13 : 18, lean: true, tex: tiles(), cut: [4, 8] });
     // Seams of the plates, true to the camera, each with its lit edge, and rivets on the near plates.
     const seams = (at, n, m, gap, dk, lt, rivets) => {
       for (const [col, w, off] of [[dk, 7, 0], [lt, 2.2, 5]]) { b.beginPath(); const put = (p, q) => { const vp = [P.view(p), P.view(q)]; if (vp[0][2] < 20 && vp[1][2] < 20) return; if (vp[0][2] < 20 || vp[1][2] < 20) { const i = vp[0][2] < 20 ? 0 : 1, z = (20 - vp[i][2]) / (vp[1 - i][2] - vp[i][2]); vp[i] = vp[i].map((x, e) => lerp(x, vp[1 - i][e], z)); } const [e, g] = vp.map(P.screen), wd = [vp[0][2], vp[1][2]].map(z => clamp(F / z * w / 2, 0.3, 5)), l = max(1, hypot(g[0] - e[0], g[1] - e[1])), nx = -(g[1] - e[1]) / l, ny = (g[0] - e[0]) / l; b.moveTo(e[0] + nx * wd[0], e[1] + ny * wd[0]); b.lineTo(g[0] + nx * wd[1], g[1] + ny * wd[1]); b.lineTo(g[0] - nx * wd[1], g[1] - ny * wd[1]); b.lineTo(e[0] - nx * wd[0], e[1] - ny * wd[0]); b.closePath(); };
@@ -1416,7 +1421,7 @@
       }
       const s = P.proj([d * (HW - 2), 700, z0 + 280]);
       if (s) glow(b, s[0], s[1], F / s[2] * 700, dawn > 0.3 ? '#ffc890' : magma, 0.3 * max(lv, dawn));
-      const fr = (za, zb, ya, yb, dep = 44) => crate(b, P, { x0: d > 0 ? HW - dep : -HW - 60, x1: d > 0 ? HW + 60 : -HW + dep, z0: za, z1: zb, y0: ya, y1: yb }, ribM, B);
+      const fr = (za, zb, ya, yb, dep = 44) => post(b, P, { x0: d > 0 ? HW - dep : -HW - 60, x1: d > 0 ? HW + 60 : -HW + dep, z0: za, z1: zb, y0: ya, y1: yb }, ribM, B);
       const bars = [[z1, z1 + 26, y0 - 26, y1 + 26], [z0 + 372, z0 + 384, y0, y1, 6], [z0 + 184, z0 + 196, y0, y1, 6], [z0, z1, y0 + 420, y0 + 432, 6], [z0, z1, y1, y1 + 26], [z0, z1, y0 - 26, y0], [z0 - 26, z0, y0 - 26, y1 + 26]];
       for (const o of bars) fr(...o);
     }
@@ -1427,23 +1432,23 @@
       const D = dd(P, [d * HW, 800, z]); if (P.view([d * HW, 800, z])[2] < 40) continue;
       items.push({ d: D, draw: () => {
         const Bn = nearLamps(K, [d * HW, 900, z], 6);
-        for (const [y0, y1] of [[1900, HH], [900, 1900], [300, 900], [0, 300]]) { crate(b, P, { x0: d > 0 ? HW - 46 : -HW, x1: d > 0 ? HW : -HW + 46, z0: z + 24, z1: z + 46, y0, y1 }, darkM, Bn); crate(b, P, { x0: d > 0 ? HW - 60 : -HW + 44, x1: d > 0 ? HW - 44 : -HW + 60, z0: z, z1: z + 70, y0, y1 }, ribM, Bn); }
-        crate(b, P, { x0: d > 0 ? HW - 92 : -HW, x1: d > 0 ? HW : -HW + 92, z0: z - 14, z1: z + 84, y0: 0, y1: 130 }, darkM, Bn);
+        for (const [y0, y1] of [[1900, HH], [900, 1900], [300, 900], [0, 300]]) { post(b, P, { x0: d > 0 ? HW - 46 : -HW, x1: d > 0 ? HW : -HW + 46, z0: z + 24, z1: z + 46, y0, y1 }, darkM, Bn); post(b, P, { x0: d > 0 ? HW - 60 : -HW + 44, x1: d > 0 ? HW - 44 : -HW + 60, z0: z, z1: z + 70, y0, y1 }, ribM, Bn); }
+        post(b, P, { x0: d > 0 ? HW - 92 : -HW, x1: d > 0 ? HW : -HW + 92, z0: z - 14, z1: z + 84, y0: 0, y1: 130 }, darkM, Bn);
         const e = P.proj([d * (HW - 66), 1500, z + 35]), warn = st.warn || 0; if (e) { const r = F / e[2] * 26; disc(b, e[0], e[1], r, tint('#3a1418', siren, warn)); if (warn > 0) glow(b, e[0], e[1], r * 7, siren, 0.8 * warn); }
       } });
     }
-    for (let z = -200; z <= 2400; z += 520) items.push({ d: dd(P, [0, HH, z]), draw: () => { const Bn = nearLamps(K, [0, HH - 300, z], 5); crate(b, P, { x0: -HW, x1: HW, z0: z, z1: z + 60, y0: HH - 110, y1: HH - 90 }, ribM, Bn); crate(b, P, { x0: -HW, x1: HW, z0: z + 22, z1: z + 38, y0: HH - 90, y1: HH }, darkM, Bn); } });
+    for (let z = -200; z <= 2400; z += 520) items.push({ d: dd(P, [0, HH, z]), draw: () => { const Bn = nearLamps(K, [0, HH - 300, z], 5); post(b, P, { x0: -HW, x1: HW, z0: z, z1: z + 60, y0: HH - 110, y1: HH - 90 }, ribM, Bn); post(b, P, { x0: -HW, x1: HW, z0: z + 22, z1: z + 38, y0: HH - 90, y1: HH }, darkM, Bn); } });
     for (const d of sides) for (const [y, r] of [[1420, 24], [1490, 14], [250, 20]]) items.push({ d: dd(P, [d * HW, y, 2300]) + 300, draw: () => { const a = [d * (HW - 74), y, 40], e = [d * (HW - 74), y, HD], v = P.view(a), w0 = F / v[2] * r * 2, p0 = P.proj(a), p1 = P.proj(e); if (!p0 || !p1) return; const w1 = F / p1[2] * r * 2, k = shine(steelM, [-d, 0.3, 0], [d * (HW - 74), y, 900], B); poly(b, [[p0[0], p0[1] - w0 / 2], [p1[0], p1[1] - w1 / 2], [p1[0], p1[1] + w1 / 2], [p0[0], p0[1] + w0 / 2]], fade(b, 0, p0[1] - w0 / 2, 0, p0[1] + w0 / 2, css(k.map(q => q * 0.7)), css(k.map(q => min(1, q * 1.5))), css(k.map(q => q * 0.35)))); } });
     items.push({ d: dd(P, [-980, 100, 820]) + 300, draw: () => {
       const Bn = nearLamps(K, [-980, 300, 700], 7);
       spill(b, P, [-980, 1.5, 820], 420, '#000000', 0.6, 'source-over');
-      for (const [x0, x1, z0, z1, y0, y1, m] of [[-1230, -730, 550, 1090, 0, 26, darkM], [-1190, -770, 590, 1050, 26, 190, steelM], [-1260, -700, 520, 1120, 190, 228, darkM], [-1246, -714, 534, 1106, 228, 234, mat('#22304e', { spec: 0.6, gloss: 30 })]]) crate(b, P, { x0, x1, z0, z1, y0, y1 }, m, Bn);
+      for (const [x0, x1, z0, z1, y0, y1, m] of [[-1230, -730, 550, 1090, 0, 26, darkM], [-1190, -770, 590, 1050, 26, 190, steelM], [-1260, -700, 520, 1120, 190, 228, darkM], [-1246, -714, 534, 1106, 228, 234, mat('#22304e', { spec: 0.6, gloss: 30 })]]) post(b, P, { x0, x1, z0, z1, y0, y1 }, m, Bn);
       const rim = [[-1260, 210, 519], [-700, 210, 519]]; seg(b, P, ...rim, rgba(ice, 0.35 + 0.5 * pw), 3); for (let i = 0; i < 9; i++) { const p = P.proj([-1200 + i * 55, 110, 588]); if (p) disc(b, p[0], p[1], max(0.8, F / p[2] * 7), [ice, '#ffd23c', siren][i % 3]); }
       const g = P.proj([-980, 236, 820]); if (g) glow(b, g[0], g[1], F / g[2] * 420, ice, 0.25 + 0.2 * pw);
     } });
     const tableB = nearLamps(K, [-980, 420, 700], 7); tableB.pts = [...tableB.pts, beams(lamps({ points: [{ at: [-980, 420, 640], col: ice, power: 0.8, reach: 260 }] }), P.pos).pts[0]];
     const toy = [mat('#8fa2c4', { spec: 0.4 }), mat('#7488ae', { spec: 0.4 }), mat('#a9b6cc', { spec: 0.4 })];
-    for (const m of model1) items.push({ d: dd(P, [m.cx, 260, m.cz]), draw: () => { crate(b, P, m, toy[m.seed % 3 < 0 ? 0 : m.seed % 3], tableB); if (m.y1 - m.y0 > 20) { const p = P.proj([m.cx, lerp(m.y0, m.y1, 0.6), m.z0 - 0.5]); if (p) box(b, p[0] - F / p[2] * 3, p[1], max(0.8, F / p[2] * 6), max(0.8, F / p[2] * 2), rgba(lamp, 0.8)); } } });
+    for (const m of model1) items.push({ d: dd(P, [m.cx, 260, m.cz]), draw: () => { post(b, P, m, toy[m.seed % 3 < 0 ? 0 : m.seed % 3], tableB); if (m.y1 - m.y0 > 20) { const p = P.proj([m.cx, lerp(m.y0, m.y1, 0.6), m.z0 - 0.5]); if (p) box(b, p[0] - F / p[2] * 3, p[1], max(0.8, F / p[2] * 6), max(0.8, F / p[2] * 2), rgba(lamp, 0.8)); } } });
     for (const sp of sites) {
       const mp2 = toModel(sp);
       items.push({ d: dd(P, mp2) - 20, draw: () => {
@@ -1461,7 +1466,7 @@
       const on = clamp(pw * 4 - r, 0, 1), x = -1250 + j * 500, z = -1500 + r * 1100, s = P.proj([x, HH - 150, z]);
       if (!s) continue;
       const k = F / s[2];
-      crate(b, P, { x0: x - 70, x1: x + 70, z0: z - 34, z1: z + 34, y0: HH - 146, y1: HH - 104 }, darkM, B); seg(b, P, [x, HH - 104, z], [x, HH, z], '#1a2336', max(0.8, k * 6));
+      post(b, P, { x0: x - 70, x1: x + 70, z0: z - 34, z1: z + 34, y0: HH - 146, y1: HH - 104 }, darkM, B); seg(b, P, [x, HH - 104, z], [x, HH, z], '#1a2336', max(0.8, k * 6));
       face(b, P, [[x - 58, HH - 147, z + 26], [x + 58, HH - 147, z + 26], [x + 58, HH - 147, z - 26], [x - 58, HH - 147, z - 26]], tint('#222833', '#fff4dc', on));
       if (on > 0) { glow(c, s[0], s[1], k * 260, '#e8f0ff', 0.35 * on); glow(c, s[0], s[1], k * 90, '#ffffff', 0.5 * on); }
     }
@@ -1506,6 +1511,11 @@
     return join(tube(Array.from({ length: 30 }, (_, i) => [cos(i * tau / 30), sin(i * tau / 30), 0]), 0.07, 9, rimM, { closed: true }), ...Array.from({ length: 6 }, (_, i) => { const a = i * tau / 6; return join(tube([[cos(a) * 0.14, sin(a) * 0.14, 0], [cos(a) * 0.96, sin(a) * 0.96, 0]], u => 0.05 - 0.014 * u, 7, steel), move(lathe([[0, 0], [0.05, 0], [0.065, 0.06], [0.06, 0.26], [0, 0.28]], 9, mats.plastic('#1c2230')), { at: [cos(a + 0.52), sin(a + 0.52), -0.04], turn: [-PI / 2, 0, 0] })); }), move(lathe([[0, 0.16], [0.12, 0.15], [0.2, 0.06], [0.21, -0.1], [0, -0.1]].reverse(), 14, hub), { turn: [-PI / 2, 0, 0] }), move(lathe([[0.07, 0.15], [0.05, 0.2], [0, 0.21]], 8, mats.glow(ice)), { turn: [-PI / 2, 0, 0] }));
   });
   const nozzle = lazy(() => move(join(lathe([[2.6, -14], [2.8, -4], [3.6, -3], [3.6, 2], [2.4, 4], [2, 16], [2.7, 18], [2.7, 20], [0, 20]], 10, mats.metal('#d8b04a')), move(block(2.4, 7, 2.4, mats.plastic('#1b2130'), { bevel: 0.5 }), { at: [0, -8, 4] })), {}));
+  // What the next act needs first, made one thing a frame in the dark end of the act before, and painted once, a speck
+  // under the picture, so that nothing is new to the browser when the act opens.
+  const robot19 = lazy(() => robot(19)), warmHeld = [];
+  const warm = (c, list) => { const make = list.find(f => !warmHeld.includes(f)); if (!make) return; warmHeld.push(make); const v = make(); if (v?.getContext) c.drawImage(v, 0, 0, 1, 1); };
+  const forStreets = [claw, balcony, balconyM, heave, folk, shards], forHangar = [plating, tiles, robot19, wheelMesh, nozzle, ribPieces, () => crewFigures()];
   async function land({ robot: bayRobot }) {
     const m = bayRobot.getScreenCTM();
     if (!m) return;
@@ -1514,11 +1524,13 @@
     const key = vector(root.SentaiKeys.renderKey('gogofive', 'after'), -120, -106, 240, 545);
     const keyAt = [-min(X - 130, 330), -Y + 150], fx = clamp(X / 760, 0.55, 1);
     const crewAt = [[-900, -260], [-560, -520], [560, -520], [900, -260], [1220, 120]].map(([cx, cz]) => [cx * fx, cz]);
-    const armour = robot(19), look = robotLook(), U = 1200 / 560, FOOT = 722 - 312 * U; // the drawing's units in the bay, and where its soles are
+    const armour = robot19(), look = robotLook(), U = 1200 / 560, FOOT = 722 - 312 * U; // the drawing's units in the bay, and where its soles are
+    let bay;
     await play(sc, 48000, (b, c, t) => {
       const fadeOut = rise(t, 41.5, 48), show = 1 - fadeOut, flat1 = rise(t, 39.8, 41.4);
+      const rest = phase(t, 41, 43), drift = min(t, 41) + 2 * (rest - rest ** 3 + rest ** 4 / 2); // the camera comes to rest as the bay fades
       const push = rise(t, 0, 9), quake = 10 * gate(t, 3, 5, 10.6, 11.4) + 14 * gate(t, 11.2, 11.3, 11.6, 12.4);
-      const camPos = [lerp(-320, 0, push) + 60 * sin(t * 0.12) * push + (noise(floor(t * 40)) - 0.5) * quake, lerp(1080, 808, push) + (noise(floor(t * 40) + 3) - 0.5) * quake, lerp(-2400, -1500, push)];
+      const camPos = [lerp(-320, 0, push) + 60 * sin(drift * 0.12) * push + (noise(floor(t * 40)) - 0.5) * quake, lerp(1080, 808, push) + (noise(floor(t * 40) + 3) - 0.5) * quake, lerp(-2400, -1500, push)];
       const P = aim(camPos, [camPos[0] * 0.5, lerp(880, 808, push), 1200]);
       // The power comes back in eight pulls of the crank, each easing in.
       const pull = phase(t, 14.6, 20.2) * 8, steps = (floor(pull) + (pull < 8 ? rise(frac(pull), 0, 0.35) - 1 : 0)) / 8, cut = rise(t, 11.2, 11.5), dark = cut * (1 - max(0, steps)) * (t < 21 ? 1 : 0);
@@ -1529,7 +1541,11 @@
       if (warn > 0) for (const d of sides) st.lights.push({ at: [d * 1300, 1500, 200], col: siren, power: 0.42 * warn, reach: 700 });
       if (hose > 0) st.lights.push({ at: [0, 1900, -500], col: '#e8f8ff', power: 0.5 * hose, reach: 700 });
       const K = bayLight(P, st);
-      hangar(b, c, P, t, st, K, X, Y);
+      if (!LITE || t < 43.2) hangar(b, c, P, t, st, K, X, Y);
+      else { // on a phone the bay behind them is one still picture for its last seconds, with the page painting again behind it
+        if (!bay) { hangar(b, c, P, t, st, K, X, Y); bay = [b, c].map(q => texture(q.canvas.width, q.canvas.height, e => e.drawImage(q.canvas, 0, 0))); }
+        else [b, c].forEach((q, i) => { q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.drawImage(bay[i], 0, 0); q.restore(); });
+      }
       // The robot frame stands where its feet meet the floor in this camera; then the camera eases to the real bay.
       const A = P.proj([0, 722, 0]), z0 = A ? F * U / A[2] : 1;
       const z = lerp(z0, m.a / k, fadeOut), x = lerp(A ? A[0] : 0, (m.e + 200 * m.a) / k - X, fadeOut), y = lerp(A ? A[1] : 40, (m.f + 223 * m.d) / k - Y, fadeOut);

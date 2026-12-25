@@ -845,7 +845,7 @@
     for (let i = 0; i <= 8; i++) line(c, [[0, i * h / 8], [w, i * h / 8]], 'rgba(0,0,0,.16)', 1);
   });
   // A lit box standing in the world, for plant, slabs and kerbs: its colour comes from the lamps at the middle of each side.
-  function crate(c, P, s, m, B, add3, least = 0.4) {
+  function crate(c, P, s, m, B, add3, least = 0.4, lean = false) {
     const V = space.corners(s), e = P.pos, o = [0, 1, 2].map(i => (V[0][i] + V[7][i]) / 2);
     for (const f of [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5], [4, 5, 7, 6], [2, 3, 1, 0]]) {
       const a = V[f[0]], b = V[f[1]], d = V[f[3]], mid = [0, 1, 2].map(i => (V[f[0]][i] + V[f[2]][i]) / 2), n = norm(sub(mid, o));
@@ -854,20 +854,21 @@
       if (v.length < 3) continue;
       const q = v.map(P.screen), A = -space.area(q);
       if (A < least) continue;
-      if (A > 500 && q3.every(p => p[2] > P.near)) fillLit(c, q, f.map(i => tint1(shine(m, n, V[i], B)))); else poly(c, q, css(tint1(shine(m, n, mid, B))));
+      if (A > 500 && q3.every(p => p[2] > P.near)) { const k = f.map(i => tint1(shine(m, n, V[i], B))); if (lean) fillLit(c, grown(q, 0.55), k, 1, 0); else fillLit(c, q, k); } else poly(c, q, css(tint1(shine(m, n, mid, B))));
       if (A > 90) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 0.7; c.beginPath(); for (const p of q) c.lineTo(p[0], p[1]); c.closePath(); c.stroke(); }
     }
   }
   // slab(c, P, corners, m, B, { nu, nv, n, tex, soak }): a flat rectangle of the world (a floor, a wall) in nu by nv cells, each
   // corner lit for itself, so lamps pool on it. corners run bottom left, bottom right, top right, top left as seen; tex is
   // a see-through picture (seams, grime) laid over it.
-  function slab(c, P, wc, m, B, { nu = 6, nv = 4, tex, cut = [4, 4], dim } = {}) {
+  function slab(c, P, wc, m, B, { nu = 6, nv = 4, tex, cut = [4, 4], dim, lean } = {}) {
+    const one = lean ? (q, k) => fillLit(c, grown(q, 0.55), k, 1, 0) : (q, k) => fillLit(c, q, k);
     const n = norm(cross(sub(wc[3], wc[0]), sub(wc[1], wc[0]))), W = [], K = [], S = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = mid3(mid3(wc[0], wc[1], i / nu), mid3(wc[3], wc[2], i / nu), j / nv), v = P.view(p); W.push(v); let k = shine(m, n, p, B); if (dim) { const d = dim(i / nu, j / nv); k = k.map(x => x * d); } K.push(k); S.push(v[2] > P.near ? P.screen(v) : null); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = j * (nu + 1) + i, id = [a, a + 1, a + nu + 2, a + nu + 1], live = id.filter(q => S[q]).length;
       if (!live) continue;
-      if (live === 4) fillLit(c, id.map(q => S[q]), id.map(q => K[q])); else { const [vp, kk] = clipLit(id.map(q => W[q]), id.map(q => K[q]), P.near); if (vp.length > 2) fillLit(c, vp.map(P.screen), kk); }
+      if (live === 4) one(id.map(q => S[q]), id.map(q => K[q])); else { const [vp, kk] = clipLit(id.map(q => W[q]), id.map(q => K[q]), P.near); if (vp.length > 2) one(vp.map(P.screen), kk); }
     }
     if (tex) pin(c, P, wc, tex, { nu: cut[0], nv: cut[1], alpha: true });
   }
@@ -879,11 +880,11 @@
   // as one picture. Four sizes: rows of 5.5 to 16 pixels. highrise() asks for a picture while it paints and uses plain
   // windows until bake() has made it at the start of a later frame (a sheet that changes while in use would be copied each time).
   const farWalls = (() => {
-    const SIDE = 2048, SHEETS = 3; let sheets = [], have = new Map(), want = [], x = 1, y = 1, tall1 = 0, lit = -1;
-    const clear = () => { have.clear(); want = []; for (const c of sheets) c.clearRect(0, 0, SIDE, SIDE); x = y = 1; tall1 = 0; at = 0; };
+    const SIDE = 2048, SHEETS = 3; let sheets = [], have = new Map(), want = [], x = 1, y = 1, tall1 = 0, lit = -1, soon;
+    const lits = new Set(), clear = () => { have.clear(); lits.clear(); want = []; for (const c of sheets) c.clearRect(0, 0, SIDE, SIDE); x = y = 1; tall1 = 0; at = 0; };
     let at = 0;
     const ROW = [5.5, 8, 10.5, 16], MID = [4.4, 6.2, 8, 11.5];
-    const paint1 = ({ key, seed, style, H, lu, ia, fine, thin, low }) => {
+    const paint1 = ({ key, seed, style, H, lu, ia, fine, thin, low, lit }) => {
       const p = wallPlan(style, H, lu), k = ROW[fine] / (p.rh * H), w = Math.ceil(lu * k * (thin ? 0.42 : 1)), h = Math.ceil(H * k * (low ? 0.42 : 1)), ch = MID[fine];
       if (x + w + 2 > SIDE) { x = 1; y += tall1 + 2; tall1 = 0; }
       if (y + h + 2 > SIDE) { if (at + 1 >= SHEETS) return false; at++; x = y = 1; tall1 = 0; }
@@ -899,12 +900,19 @@
     };
     return {
       // Start of a frame: paint what the last one asked for, a few hundred at most. Lights that are still changing get none.
-      bake(now) { if (now < 0) { this.on = false; return; } if (now !== lit) { lit = now; clear(); this.on = false; return; } this.on = true; if (!want.length) return; const list = want.splice(0, 500); want = []; for (const q of list) if (!have.has(q.key) && !paint1(q)) { clear(); break; } },
+      // next: the lights to come, so that their pictures are made a few at a time before they are needed (now may be -1).
+      bake(now, next) {
+        this.on = now >= 0; soon = next === now ? undefined : next;
+        if (now >= 0 && now !== lit) { if (!lits.has(now)) { this.on = false; if (lits.size > 2) clear(); lits.add(now); } lit = now; }
+        if (soon !== undefined) lits.add(soon);
+        if (!want.length) return; const list = [...want.filter(q => q.lit === lit && this.on).slice(0, 500), ...want.filter(q => q.lit === soon).slice(0, 60)]; want = [];
+        for (const q of list) if (!have.has(q.key) && !paint1(q)) { if (q.lit !== lit) continue; const keep = lit; clear(); lits.add(keep); break; }
+      },
       on: false,
       // The windows of wall ia, laid on it in as few pieces as follow its perspective to a pixel, cut between the windows.
       // q: its corners on the screen (bottom left, bottom right, top right, top left); at(u, v): a point of it there.
       lay(c, s, ia, plan, H, lu, q, ch, px, at) {
-        if (!this.on) return false;
+        if (!this.on && soon === undefined) return false;
         const mid = (a, b, m) => max(abs(a[0] + b[0] - 2 * m[0]), abs(a[1] + b[1] - 2 * m[1])) * px / 2, skew = max(abs(q[0][0] + q[2][0] - q[1][0] - q[3][0]), abs(q[0][1] + q[2][1] - q[1][1] - q[3][1])) * px / 4;
         const nu = max(1, min(plan.cols, Math.ceil(sqrt(mid(q[0], q[1], at(0.5, 0)) / 0.7)))), nv = max(1, min(plan.rows, max(Math.ceil(skew / 0.9 / nu), Math.ceil(sqrt(mid(q[0], q[3], at(0, 0.5)) / 0.7)))));
         if (nu * nv > 9) return false;
@@ -912,8 +920,11 @@
         // narrower (thin) or lower (low) picture, and one that is almost a line keeps plain windows.
         const fine = ch < 5.3 ? 0 : ch <= 7 ? 1 : ch < 9.3 ? 2 : 3, size = abs(space.area(q)) * px * px / (ROW[fine] / (plan.rh * H)), wide = size / (hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) * px * lu), high = size / (hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * px * H);
         if (wide < 0.17 || high < 0.17) return false;
-        const thin = wide < 0.42, low = high < 0.42, key = s.seed * 64 + ia * 16 + fine * 4 + (thin ? 2 : 0) + (low ? 1 : 0), p = have.get(key);
-        if (!p) { want.push({ key, seed: s.seed, style: plan.style, H, lu, ia, fine, thin, low }); return false; }
+        const thin = wide < 0.42, low = high < 0.42, wall = s.seed * 64 + ia * 16 + fine * 4 + (thin ? 2 : 0) + (low ? 1 : 0), ask = l => { const key = wall + ':' + l, p = have.get(key); if (!p) want.push({ key, seed: s.seed, style: plan.style, H, lu, ia, fine, thin, low, lit: l }); return p; };
+        if (soon !== undefined) ask(soon);
+        if (!this.on) return false;
+        const p = ask(lit);
+        if (!p) return false;
         const U = [0], V = [0]; for (let i = 1; i < nu; i++) U.push(round(i / nu * plan.cols) / plan.cols); for (let i = 1; i < nv; i++) V.push(plan.foot + plan.rh * round((i / nv - plan.foot) / plan.rh)); U.push(1); V.push(1);
         const one = nu * nv === 1;
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
@@ -962,7 +973,7 @@
         for (let r = 0; r < rows; r += stepR) for (let j = 0; j < cols; j++) if (noise(s.seed + r * 7.3 + j * 13.1 + ia * 5) < lit * 0.2) { const a = (j + 0.25) / cols, b = (j + 0.75) / cols; if (a < u0 || b > u1) continue; const y = foot + rh * (r + 0.3), y2 = foot + rh * (r + 0.3 + 0.5 * stepR); sp.push([at(a, y), at(b, y), at(b, y2), at(a, y2)]); }
         quadsFill(c, sp, rgba(lampC, 0.46)); continue;
       }
-      const pic = lean && !close && ch < 14 && !burn && !map && u0 === 0 && u1 === 1 && farWalls.lay(c, s, ia, plan, H, lu, q4, ch, px, at);
+      const pic = lean && !close && ch < 14 && !burn && u0 === 0 && u1 === 1 && farWalls.lay(c, s, ia, plan, H, lu, q4, ch, px, at);
       const deep3 = close ? 3.4 : 0, kd = D / (D + deep3), inU = u => ue + (u - ue) * kd, inV = v => ve + (v - ve) * kd;
       const holes = [], sills = [], bars = [], bins = [[], [], [], [], [], [], []], blinds = [], fires = [];
       if (!pic) for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) {
@@ -1057,7 +1068,7 @@
     bits.sort((a2, b2) => b2.d - a2.d); for (const o of bits) crate(c, P, o.s, o.m, B, wash, lean ? 3 / (px * px) : undefined);
     if (noise(s.seed + 90) > 0.5) { const f = s.xf || (p => p), x = lerp(s.x0, s.x1, 0.3 + 0.4 * noise(s.seed + 92)), z = lerp(s.z0, s.z1, 0.3 + 0.4 * noise(s.seed + 93)), h = 26 + 46 * noise(s.seed + 91), wdth = max(0.7, 1300 / max(200, depth)); space.seg(c, P, f([x, s.y1, z]), f([x, s.y1 + h, z]), css(top.map(x2 => x2 * 0.8)), wdth); if (ar > 1500) for (const q2 of [0.6, 0.8]) space.seg(c, P, f([x - 6 * q2, s.y1 + h * q2, z]), f([x + 6 * q2, s.y1 + h * q2, z]), css(top.map(x2 => x2 * 0.8)), wdth * 0.7); }
   }
-  highrise.bake = lit => farWalls.bake(lit);
+  highrise.bake = (lit, next) => farWalls.bake(lit, next);
   const mid2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
 
   // ---- Smoke and fire. ----
