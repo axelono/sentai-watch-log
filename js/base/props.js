@@ -50,7 +50,7 @@ export const crewReady = era => Promise.all([sheet('crew-' + era.sheet).ready, s
 const cell = (s, k, kind, pose) => ({ pic: s.pic, x: k % COLS * CELL.w, y: Math.floor(k / COLS) * CELL.h, kind, pose, n: k });
 // The top of someone's head in their cell: [x, y] in its pixels.
 const TOPS = { crew: 30, officer: 25, e: 38, s: 31, d: 31, c: 24, x: 28, r0: 29, r1: 31, r2: 36, r3: 27, r4: 38, m: 53 };
-export const headOf = who => who.pose === 'weld' || who.pose?.startsWith('part') ? null : [who.pose?.startsWith('walk') ? 82 : 74.5, (who.pose === 'sit' ? 53 : TOPS[who.kind] ?? 30) - (who.pose?.startsWith('walk') ? 2 : 0)];
+export const headOf = who => who.bare || who.pose === 'weld' || who.pose?.startsWith('part') ? null : [who.pose?.startsWith('walk') ? 82 : 74.5, (who.pose === 'sit' ? 53 : who.top ?? TOPS[who.kind] ?? 30) - (who.pose?.startsWith('walk') ? 2 : 0)];
 // What the whole crew is up to on a holiday (js/base/party.js): hats(c, who, x, y, k) draws one on a head at (x, y), k
 // screen pixels to a cell's pixel; asleep: everybody lies down where they were.
 export const mood = { hats: null, asleep: null, up: 1, dark: 0 };

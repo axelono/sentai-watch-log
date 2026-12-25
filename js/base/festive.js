@@ -12,6 +12,8 @@ import { wear, hatSpot } from './wear.js';
 import { standBig } from './zodiac.js';
 import { show } from './fireworks.js';
 import { party, asleep } from './party.js';
+import { hangarBack, hangarFront, parcels, roofBack, roofFront, deckBack, deckFront, hallBack, hallFront, rimPine, pine, bigBow } from './decor.js';
+export { deckBack, deckFront, hallBack, hallFront, roofFront };
 
 const BULBS = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0']; // the five, in the header's order of lamps
 const pieces = () => day.up;
@@ -74,12 +76,17 @@ export function slabLights(c, e, from, to) {
   if (!pieces().has('lights')) return;
   const h = e.slab, half = e.open, full = e.full, r = full ? 4.2 : 3.6;
   const { bulbs, wire } = swags(-half, half, 3, { wide: full ? 150 : 84, drop: h * 0.42, gap: full ? 25 : 17, r, make: makeOf(e), skip: x => x > from - 6 && x < to + 6 });
-  strand(c, e, 'festoon', 0, [-half, -h - e.rise - 12, half, 14 - e.rise], bulbs.map(([x, y, ...b]) => [x, y + e.rise, ...b]), g => { g.save(); g.translate(0, e.rise); wire(g); g.restore(); });
+  strand(c, e, 'festoon', 0, [-half, -h - e.rise - 12, half, 14 - e.rise], bulbs.map(([x, y, ...b]) => [x, y + e.rise, ...b]), g => {
+    g.save(); g.translate(0, e.rise); const n = Math.max(1, Math.round(2 * half / (full ? 150 : 84))), w = 2 * half / n, drop = h * 0.42, r = full ? 7.4 : 5.4, make = makeOf(e), runs = [[]];
+    for (let x = -half; x <= half; x += w / 14) { const u = ((x + half) / w) % 1; if (x > from - 12 && x < to + 12) { if (runs.at(-1).length) runs.push([]); } else runs.at(-1).push([x, 3 + drop * 4 * u * (1 - u)]); }
+    runs.forEach((p, i) => { if (p.length > 1) pine(g, p, r, make, { balls: 0, seed: i * 19 }); }); wire(g); for (let i = 0; i <= n; i++) { const x = -half + i * w; if (x < from - 14 || x > to + 14) bigBow(g, x, 5, r * 1.15, make > 2 ? BULBS[i % 5] : '#d8261f'); } g.restore();
+  });
 }
 
 // The hangar: a strand over the top of the bay, and a tree beside the robot with whatever the day puts under it.
 export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launched } }) {
-  const p = pieces();
+  const p = pieces(), G = { half, top, full, stage, R, n };
+  hangarBack(c, e, G);
   if (p.has('lights')) {
     const y = top * (full ? 0.8 : 0.845), r = full ? 6 : 5, w = e.open;
     const { bulbs, wire } = swags(-w, w, 0, { wide: full ? 260 : 138, drop: full ? 44 : 26, gap: full ? 34 : 22, r, make: stage });
@@ -89,15 +96,16 @@ export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launch
   if (day.part) party(c, e, L);
   if (p.has('mistletoe')) { const X = e.open * (full ? -0.66 : -0.45), H = full ? 110 : 92, Z = full ? 60 : 24; mistletoe(c, e, X, Z, H, stage); spot(e, 'couple', X, H * 0.85, Z, H * 0.8, H * 1.7); }
   wear2(e, R, n, launched);
-  if (!p.has('tree')) return;
+  if (!p.has('tree')) { hangarFront(c, e, G); return; }
   tree(c, e, x, z, tall, stage); spot(e, 'tree', x, tall * 0.62, z, tall * 0.6, tall * 0.8);
-  if (p.has('presents')) { e.layer(c, 'presents', z - 10, [x - tall * 0.42, -8, x + tall * 0.42, tall * 0.24], g => presents(g, x, tall)); spot(e, 'presents', x, tall * 0.08, z - 10, tall * 0.62, tall * 0.2); }
+  if (p.has('presents')) { parcels(c, e, x, z - 10, tall); spot(e, 'presents', x, tall * 0.08, z - 10, tall * 0.62, tall * 0.2); }
   const kings = p.has('boots') ? 'boots' : p.has('gifts') ? 'gifts' : null;
   if (kings) {
     if (kings === 'gifts') tracks(c, e, x - tall * 0.3);
     e.layer(c, kings, z - 14, [x - tall * (full ? 0.86 : 0.62), -8, x + tall * 0.42, tall * 0.34], g => { boots(g, x - tall * 0.08, tall, kings === 'gifts'); if (kings === 'boots') bucket(g, x - tall * (full ? 0.7 : 0.54), tall * 0.13); });
     spot(e, kings, x - tall * 0.1, tall * 0.09, z - 14, tall * 0.9, tall * 0.24);
   }
+  hangarFront(c, e, G);
 }
 function wear2(e, R, n, launched) {
   if (e.robot) return;
@@ -219,15 +227,6 @@ function mistletoe(c, e, x, z, h, stage) {
   const u = e.still ? 0.45 : e.t / 5.5 % 1, q = e.at(x + h * (0.3 + 0.05 * Math.sin(u * 5)), h * (1.02 + 0.34 * u), z - 2);
   heart(c, q[0], q[1], h * 0.085 * e.s(z) * (0.75 + 0.35 * u), Math.min(1, u * 5, (1 - u) * 3));
 }
-function presents(g, x, h) {
-  [[-0.27, 0.15, 0.13, 0, 1], [0.24, 0.17, 0.15, 2, 1], [-0.09, 0.13, 0.1, 3, 4], [0.1, 0.12, 0.085, 4, 1]].forEach(([dx, w, t, col, bow]) => {
-    const X = x + dx * h, W = w * h, T = t * h, a = BULBS[col], b = BULBS[bow];
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X - W / 2 + 3, -2, W, 5);
-    g.fillStyle = fade(g, X - W / 2, 0, X + W / 2, 0, light(a, 0.22), a, deep(a, 0.4)); g.fillRect(X - W / 2, -T, W, T);
-    g.fillStyle = deep(a, 0.12); g.fillRect(X - W / 2 - 1.5, -T - 1, W + 3, T * 0.24); g.fillStyle = b; g.fillRect(X - W * 0.09, -T - 1, W * 0.18, T + 1);
-    for (const s of [-1, 1]) poly(g, [[X, -T], [X + s * W * 0.3, -T - h * 0.045], [X + s * W * 0.34, -T - h * 0.008]], b, deep(b, 0.4), 1);
-  });
-}
 // On the eve of Three Kings, shoes go out with grass for the camels: five work boots, one for each colour.
 // full: the morning after, with a present in each instead of the grass.
 function boots(g, x, h, full = false) {
@@ -277,6 +276,7 @@ export function yearSign(g, text, x, y, size, stage, lit = true, slots = text.le
 export function roofFestive(c, e) {
   const p = pieces(), full = e.full, stage = makeOf(e);
   if (p.has('caravan')) caravan(c, e);
+  roofBack(c, e, lamp, breath);
   if (p.has('pine')) { const x = -e.open + (full ? 34 : 21), w = full ? 58 : 36, h = full ? 66 : 38; for (const s of full ? [-1, 1] : [1]) e.layer(c, 'pine' + s, 24, [x + s * w - h * 0.5, -4, x + s * w + h * 0.5, h * 1.3], g => kadomatsu(g, x + s * w, h)); spot(e, 'pine', x + w, h * 0.5, 24, h * 0.7, h); }
   if (!p.has('year')) return;
   const eve = day.part === 'asado' || day.part === 'party', text = String(eve ? day.year - 1 : day.year), kind = eve ? day.oldAnimal : day.animal, size = full ? 104 : 60, w = size * 2.6, x = full ? 0 : -e.open * 0.02, y = full ? 40 : 30;
@@ -331,8 +331,8 @@ export function deckFestive(c, x, y, w, h, era) {
 // The vault door's middle: a wreath up to the 30th, then the rope of a Japanese New Year. Painted into the door, so it
 // swings with it. R is the door's radius.
 export const doorPiece = () => day.up.has('wreath') ? 'wreath' : day.up.has('pine') ? 'rope' : null;
-export function dressDoor(g, R) {
-  const kind = doorPiece(); if (!kind) return;
+export function dressDoor(g, R, make = 0) {
+  rimPine(g, R, make, lamp); const kind = doorPiece(); if (!kind) return;
   if (kind === 'wreath') {
     const r = R * 0.56; g.save(); g.translate(0, R * 0.02); disc(g, 0, 0, 0.1, '#000'); g.beginPath(); g.arc(R * 0.01, R * 0.02, r, 0, tau); g.lineWidth = R * 0.2; g.strokeStyle = 'rgba(0,0,0,.35)'; g.stroke();
     for (let i = 0; i < 230; i++) { const a = noise(i * 3.3) * tau, q = r + (noise(i * 1.7) - 0.5) * R * 0.17, l = R * (0.07 + 0.05 * noise(i)), b = a + 1.2 + noise(i + 9) * 0.9; line(g, [[Math.cos(a) * q, Math.sin(a) * q], [Math.cos(a) * q + Math.cos(b) * l, Math.sin(a) * q + Math.sin(b) * l]], ['#174f2c', '#2f8a48', '#1f6a38', '#6fbf62'][i % 4], R * 0.017); }
@@ -355,6 +355,7 @@ export function bow(g, x, y, s, col) {
 // The hall: a ribbon and a bow round each block of the podium. places come from hall.js.
 export function hallFestive(c, e, places) {
   if (!pieces().has('lights')) return;
+  hallFront(c, e, places);
   for (const p of places) { const col = ['#ffcf3a', '#3fa7ff', '#e2303a'][p.place - 1] ?? BULBS[p.place % 5], s = Math.min(p.w * 0.17, e.full ? 30 : 20), y = p.y1 - 12; e.layer(c, 'bow' + p.place, 0, [p.x - p.w / 2 - 4, p.y0, p.x + p.w / 2 + 4, p.y1 + s], g => { const h = Math.min(p.y1 - p.y0, s * 4.6); g.fillStyle = fade(g, p.x - s * 0.22, 0, p.x + s * 0.22, 0, light(col, 0.3), col, deep(col, 0.35)); g.fillRect(p.x - s * 0.22, -y, s * 0.44, h * 0.62); g.fillStyle = fade(g, 0, -y + s * 0.1, 0, -y + s * 0.54, light(col, 0.3), deep(col, 0.3)); g.fillRect(p.x - p.w / 2, -y + s * 0.1, p.w, s * 0.4); bow(g, p.x, -y + s * 0.3, s, col); }); }
   const one = places.find(p => p.place === 1); if (one) spot(e, 'bows', one.x, one.y1 - 14, 0, 70, 50);
 }

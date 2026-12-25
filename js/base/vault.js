@@ -3,6 +3,7 @@
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, onFrame, floorOf, byId } from './engine.js';
 import { models, crew, stand, walker, panel, hazard, pipe, lampStrip, shaft, once, flatFont, rivet, blot } from './props.js';
 import { dressDoor, doorPiece, doorSpot } from './festive.js';
+import { vaultWall, wallKey } from './decor.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
 
@@ -97,7 +98,7 @@ export function hangDoor(section, state, reduced) {
     const f = floorOf('vault'), e = f.e, left = e.cx - e.open, w = Math.round(2 * e.open), h = Math.round(e.fy), k = Math.min(window.devicePixelRatio || 1, 1.75);
     if (G && G.w === w && G.h === h && G.k === k && G.era === state.era) return;
     const top = e.full ? 66 : 58, cx = e.cx - left, R = Math.min((h - top) / 2 / 1.16, w * 0.325), cy = top + (h - top) / 2;
-    G = { w, h, k, cx, cy, R, era: state.era, full: e.full, reach: Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) / R };
+    G = { w, h, k, cx, cy, R, era: state.era, stage: state.stage ?? 0, full: e.full, reach: Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) / R };
     box.width = Math.round(w * k); box.height = Math.round(h * k); door.style.cssText = `left:${left}px;width:${w}px;height:${h}px`; sign.style.left = cx + 'px';
     art = doorArt(G); drawn = -1;
   }
@@ -111,7 +112,7 @@ export function hangDoor(section, state, reduced) {
     door.hidden = u >= 1 && !move; rail.inert = u < 1; door.classList.toggle('moving', u > 0 || forced !== null); shut.hidden = u < 1 || forced !== null || !!move;
     if (held) (u < 1 ? door : rail.querySelector('#keys [data-status="watching"]') || rail.querySelector('#keys button'))?.focus({ preventScroll: true }); // the keyboard goes in with you
     const y = f.top - scrollY; if (y > innerHeight + 40 || y + f.H < -40) return;
-    fit(); if (!door.hidden && !u) doorSpot(f.e, G.R, G.cy); if (art.festive !== doorPiece()) drawn = -1;
+    fit(); if (!door.hidden && !u) doorSpot(f.e, G.R, G.cy); if (art.festive !== doorPiece() || art.wallKey !== wallKey()) drawn = -1;
     if (!door.hidden && u !== drawn) { drawn = u; paintDoor(c, art, G, u); }
   }
   turnDoor = () => { if (forced !== null) { cancelAnimationFrame(raf); tick(); } else if (!raf) raf = requestAnimationFrame(tick); };
@@ -190,12 +191,12 @@ function paintDoor(c, art, G, u) {
   const { w, h, k, cx, cy, R, reach } = G, { S } = art, near = part(u, PHASE.in, 1), zoom = 1 + (reach * 1.12 - 1) * near * near, out = 1 - clamp((u - 0.9) / 0.1, 0, 1);
   const free = part(u, 0, PHASE.free), open = part(u, PHASE.swing, PHASE.wide), a = open * 1.98;
   c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); c.globalAlpha = out;
-  c.translate(cx, cy); c.scale(zoom, zoom); c.drawImage(art.wall, -cx, -cy, w, h);
+  c.translate(cx, cy); c.scale(zoom, zoom); c.drawImage(art.wall, -cx, -cy, w, h); art.wallKey = wallKey(); c.save(); c.translate(-cx, -cy); vaultWall(c, G); c.restore();
   // the outside of the door as it is now: bars and handle where they have got to
   if (Math.abs(free - art.turn) > 0.004 || art.festive !== doorPiece()) {
     art.turn = free; art.festive = doorPiece(); const g = art.front.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, art.front.width, art.front.height); g.drawImage(art.outer, 0, 0);
     const q = art.front.width / S; for (let i = 0; i < 6; i++) { g.setTransform(q, 0, 0, q, art.front.width / 2, art.front.height / 2); g.rotate(i * tau / 6 + tau / 12); g.drawImage(art.bar, -R * 0.12, -R * lerp(1.2, 0.965, free), R * 0.24, R * 0.86); }
-    g.setTransform(q, 0, 0, q, art.front.width / 2, art.front.height / 2); g.beginPath(); g.arc(0, 0, R * 0.42, 0, tau); g.fillStyle = fade(g, -R * 0.3, -R * 0.3, R * 0.3, R * 0.3, '#9aa5af', '#4c5660', '#2c343c'); g.fill(); ring(g, R * 0.42, R * 0.03, GOLD[1]); g.save(); g.rotate(free * 5.6); g.drawImage(art.handle, -S / 2, -S / 2, S, S); g.restore(); dressDoor(g, R);
+    g.setTransform(q, 0, 0, q, art.front.width / 2, art.front.height / 2); g.beginPath(); g.arc(0, 0, R * 0.42, 0, tau); g.fillStyle = fade(g, -R * 0.3, -R * 0.3, R * 0.3, R * 0.3, '#9aa5af', '#4c5660', '#2c343c'); g.fill(); ring(g, R * 0.42, R * 0.03, GOLD[1]); g.save(); g.rotate(free * 5.6); g.drawImage(art.handle, -S / 2, -S / 2, S, S); g.restore(); dressDoor(g, R, G.stage);
   }
   // a point of the door (x from its middle, y down, d behind its face) after it has turned by a about the hinge. The pins
   // stand a little in front of the face, so the door clears them all the way round.

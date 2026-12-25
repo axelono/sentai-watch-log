@@ -3,17 +3,17 @@
 // from and to are both included, as month-day; a stretch may run over New Year's Eve.
 export const HOLIDAYS = [
   // Argentina puts the tree up on December 8 and takes it down after Three Kings, January 6
-  { name: 'Christmas', from: '12-08', to: '01-06', pieces: ['lights', 'tree', 'mistletoe'] },
-  { name: 'Christmas outfit', from: '12-08', to: '12-30', pieces: ['santa', 'wreath'] },
+  { name: 'Christmas', from: '12-08', to: '01-06', pieces: ['lights', 'tree', 'mistletoe', 'crib', 'toys'] },
+  { name: 'Christmas outfit', from: '12-08', to: '12-30', pieces: ['santa', 'wreath', 'sleigh'] },
   { name: 'Christmas presents', from: '12-20', to: '12-26', pieces: ['presents', 'santa hats'] },
   // the year's animal and its number on the roof, and the pine, bamboo and rope of a Japanese New Year
-  { name: 'New Year', from: '12-31', to: '01-06', pieces: ['year', 'pine'] },
-  { name: 'New Year party', from: '12-31', to: '01-01', pieces: ['party hats'] },
+  { name: 'New Year', from: '12-31', to: '01-06', pieces: ['year', 'pine', 'lanterns', 'lucky'] },
+  { name: 'New Year party', from: '12-31', to: '01-01', pieces: ['party hats', 'balloons'] },
   { name: 'New Year flock', from: '01-02', to: '01-06', pieces: ['flock'] },
   { name: 'Santa again', from: '01-02', to: '01-04', pieces: ['santa'] },
   // the eve: grass and water for the camels; the day: presents where the grass was
-  { name: 'Three Kings, the eve', from: '01-05', to: '01-05', pieces: ['boots', 'crown', 'caravan'] },
-  { name: 'Three Kings', from: '01-06', to: '01-06', pieces: ['gifts', 'crown'] },
+  { name: 'Three Kings, the eve', from: '01-05', to: '01-05', pieces: ['boots', 'crown', 'caravan', 'star'] },
+  { name: 'Three Kings', from: '01-06', to: '01-06', pieces: ['gifts', 'crown', 'camels', 'star'] },
 ];
 
 const two = n => String(n).padStart(2, '0');

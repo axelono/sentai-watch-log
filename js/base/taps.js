@@ -28,6 +28,12 @@ const LINES = {
   flock: ['The flock', 'They came for the party, and nobody has had the heart to tell them it’s over.'],
   boots: ['The boots', 'The Three Kings come by tonight. Shoes out, with grass and water for the camels.'],
   gifts: ['The full boots', 'The grass is gone and the boots are full. Those marks on the floor are camel tracks.'],
+  toys: ['The toy shop', 'The soldier holds a spanner because nobody here owns a sword. The snowman is three barrels, since it’s 35 degrees outside.'],
+  train: ['The toy train', 'It goes round the whole hangar and never stops. We step over it. Mostly.'],
+  crib: ['The manger', 'In Argentina it’s the pesebre, and it goes up with the tree. Ours is nuts, bolts and a tin roof.'],
+  sleigh: ['The robot reindeer', 'Real reindeer don’t like the heat in December. These only complain about rust.'],
+  lucky: ['The daruma', 'You make a wish and paint one eye. The other eye gets painted when the wish comes true. Ours is finishing the robot.'],
+  camels: ['The three camels', 'They’re parked here until tomorrow. They ate all the grass and drank the whole bucket.'],
   caravan: ['Three riders on the ridge', 'Three riders and a star. They’re coming from very far, and they still arrive on time every year.'],
 };
 const byFloor = new Map();

@@ -6,6 +6,8 @@ import { day } from './day.js';
 import { spot } from './taps.js';
 import { standBig, standSmall } from './zodiac.js';
 import { crewHat } from './hats.js';
+import { guest } from './festive-art.js';
+import { balloons } from './decor.js';
 
 const FLAGS = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0'];
 const small = () => day.animal === 'monkey' ? 'monkey' : 'sheep';
@@ -16,13 +18,14 @@ export function party(c, e, h) {
   if (day.part === 'after') { if (day.up.has('flock')) flock(c, e, h, tall); return; }
   if (day.part === 'morning') confetti(c, e, stage);
   if (eve) under(c, e, full ? o * 0.42 : o * 0.5, full ? 300 : 230, full ? 150 : 128, up);
+  if (!eve) balloons(c, e, mid, up, z + 60, (x1 - x0) * 1.06, full ? 150 : 128, String(day.year));
   platform(c, e, full ? -o * 0.72 : -o * 0.74, full ? o * 0.28 : o * 0.56, z, up, stage);
   if (eve) grill(c, e, full ? -o * 0.5 : o * 0.01, z - 4, full ? 88 : 62, tall, up);
   // who sits this one out: with the later stages the whole team is at the table
-  const count = full ? 8 : 5, guests = [...(n >= 12 ? ['e'] : []), ...(n >= 22 ? ['s'] : []), ...(n >= 27 ? ['d'] : []), ...(n >= 32 ? ['c'] : [])], t = e.t;
+  const count = full ? 8 : 4, guests = [...(n >= 12 ? ['e'] : []), ...(n >= 22 ? ['s'] : []), ...(n >= 27 ? ['d'] : []), ...(n >= 32 ? ['c'] : [])], t = e.t;
   if (day.part === 'party') for (let i = 0; i < count; i++) {
     const x = lerp(x0, x1, (i + 0.5) / count), k = t / 1.3 + i * 1.7, g = guests[(count - 1 - i) >> 1], hop = e.still ? 0 : Math.max(0, Math.sin(t * 3.1 + i * 2.1)) * 2.4;
-    stand(c, e, g && (count - i) % 2 ? team(g + turn(['stand', 'cheer', 'cheer', 'salute'], k)) : crew(h.era ?? e.state.era, i, turn(['cheer', 'wave0', 'wave1', 'cheer', 'look', 'cheer'], k)), x, up + hop, z + 26, tall, { flip: i % 2 === 1, shade: 0.2 });
+    stand(c, e, g && (count - i) % 2 ? team(g + turn(['stand', 'cheer', 'cheer', 'salute'], k)) : guest(i, turn(['cheer', 'wave0', 'wave1', 'cheer', 'look', 'cheer'], k)), x, up + hop, z + 26, tall * (full ? 1.12 : 1.42), { flip: i % 2 === 1, shade: 0.2 });
   } else if (day.part === 'asado') {
     stand(c, e, crew(e.state.era, 1, turn(['reach', 'look', 'board'], t / 2.8)), lerp(x0, x1, 0.2), up, z + 24, tall, { shade: 0.2 });
     walker(c, e, e.state.era, 2, { x0: lerp(x0, x1, 0.4), x1: x1 - 8, v: 26, wait: 3, off: 2 }, { y: up, z: z + 30, tall, rest: 'reach' });
@@ -37,8 +40,8 @@ export function party(c, e, h) {
   } else if (day.part === 'asado') spot(e, 'table', mid, y + 6, z, (x1 - x0) * 0.8, 46);
   else {
     // the first morning
-    const spots = full ? [[-0.47, 58, 0], [-0.13, 96, 1], [0.13, 40, 2], [0.24, 128, 4]] : [[-0.06, 20, 0], [-0.62, 74, 2], [0.4, 66, 1]];
-    for (const [u, zz, i] of [...spots].sort((a, b) => b[1] - a[1])) asleep(c, e, crew(e.state.era, i, 'stand'), u * o, 0, zz, tall, i);
+    const spots = full ? [[-0.47, 58, 0], [-0.13, 96, 1], [0.13, 40, 2], [0.24, 128, 4]] : [[0.34, 8, 0], [-0.24, 40, 2], [0.42, 66, 1]];
+    for (const [u, zz, i] of [...spots].sort((a, b) => b[1] - a[1])) asleep(c, e, guest(i, 'stand'), u * o, 0, zz, tall, i);
     for (const [u, zz, i] of full ? [[-0.33, 70, 0], [0.02, 60, 1], [0.32, 74, 2]] : [[0.26, 30, 0], [-0.3, 84, 1]]) { const up = e.still || i || frac(t / 14) < 0.75; standSmall(c, e, small(), up ? 'sleep' : 'look', u * o, 0, zz, full ? 54 : 42, { flip: i % 2 === 1 }); }
     standSmall(c, e, small(), e.still ? 'graze' : turn(['graze', 'graze', 'graze', 'look'], t / 2.6), lerp(x0, x1, 0.66), y, z - 2, full ? 46 : 36);
     spot(e, 'sleepers', (full ? -0.13 : -0.06) * o, 16, full ? 60 : 20, 120, 50);
@@ -92,7 +95,7 @@ function dish(g, x, y, k, i, part) {
 function grill(c, e, x, z, w, tall, up) {
   const h = w * 0.42;
   stand(c, e, crew(e.state.era, 0, e.still ? 'reach' : turn(['reach', 'type0', 'look', 'reach', 'type1'], e.t / 1.9)), x - w * 0.16, up, z + 20, tall);
-  stand(c, e, crew(e.state.era, 5, turn(['stand', 'look', 'wave0', 'look'], e.t / 3.4)), x + w * 0.72, up, z + 26, tall, { flip: true });
+  stand(c, e, guest(3, turn(['stand', 'look', 'wave0', 'look'], e.t / 3.4)), x + w * 0.72, up, z + 26, tall, { flip: true });
   e.layer(c, 'grill', z, [x - w * 0.6, -4, x + w * 0.66, h * 1.7], g => {
     for (const q of [-0.4, 0.4]) { line(g, [[x + q * w, 0], [x + q * w * 0.86, -h * 0.7]], '#1d1f22', 5); line(g, [[x + q * w - 1, 0], [x + q * w * 0.86 - 1, -h * 0.7]], '#6b7075', 1.6); }
     g.beginPath(); g.moveTo(x - w * 0.5, -h); g.lineTo(x + w * 0.5, -h); g.bezierCurveTo(x + w * 0.48, -h * 0.42, x - w * 0.48, -h * 0.42, x - w * 0.5, -h); g.fillStyle = fade(g, 0, -h, 0, -h * 0.4, '#7a4632', '#4a271b', '#25130d'); g.fill(); g.strokeStyle = '#140a07'; g.lineWidth = 1.6; g.stroke();
