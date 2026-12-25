@@ -359,6 +359,7 @@
     const n = Math.ceil(u * (pts.length - 1)), head = along2(s.way, u), h = P.proj([head[0], 0.6, head[1]]), on = pts.slice(0, n); if (h) on.push(h); const old = 1 - 0.72 * rise(T, hit + 1.4, hit + 3); line(c, on, rgba(haloOf(s), 0.4 * old), 5 * z); line(c, on, rgba(light(s.col, 0.5), 0.8 * old), 1.9 * z); if (h && u < 1) bloom(c, h[0], h[1], 24 * z, s.col, 1);
   }
   // Lamps set in the glass: they come on with what the ball does and stay on.
+  const lidAt = T => rise(T, OPEN - 0.9, OPEN + 0.1); // the glass over the hole clouds before it folds down
   function inserts(c, P, T, on, rest, open) {
     const u = (x, z) => P.f / max(60, P.view([x, 0, z])[2]), lampOn = (pts, col, k, at) => { onFloor(c, P, pts, 0.55, tint(tint('#141a44', col, 0.22 * on), light(col, 0.35), k * rest), rgba(tint('#8c98d8', goldH, k), 0.4 + 0.4 * k), max(0.8, 1.2 * u(...at))); if (k > 0.05) { const q = P.proj([at[0], 0.6, at[1]]); if (q) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, q[0], q[1], 24 * P.f / q[2], col, 0.42 * k * rest); c.restore(); } } };
     const chevron = (x, z, w, h, dir = 1) => [[x - w, z - h * dir], [x, z], [x + w, z - h * dir], [x + w, z + h * 0.5 * dir], [x, z + h * 1.5 * dir], [x - w, z + h * 0.5 * dir]], shotZ = T < FIRE ? 0 : T < 37.5 ? ballAt(T)[2] : 2000, count = SIGNS.filter(s => T > s.hit + 0.5).length;
@@ -367,7 +368,7 @@
     [640, 657].forEach((z, i) => lampOn(chevron(-130, z, 13, 8), '#ffb45a', gate(T, 79 + i * 0.2, 79.4 + i * 0.2, 112.6, 114), [-130, z]));
     LANES.forEach((x, i) => { const t = [40.62, 74.35, 74.62][i], k = rise(T, t, t + 0.35); lampOn(model.star(13, 5.8).map(q => [x + q[0], 1072 + q[1]]), '#ffe14a', k, [x, 1072]); });
     const at = [CX, 176], k = rise(T, 12.6, 14); for (const [r1, r2, turnBy] of [[30, 6, PI / 4], [38, 8, 0]]) onFloor(c, P, Array.from({ length: 8 }, (_, i) => { const a = turnBy + PI / 2 + i * PI / 4, q = i % 2 ? r2 : r1; return [at[0] + q * cos(a), at[1] + q * sin(a)]; }), 0.55, rgba(tint('#39427c', gold, 0.75 * k * rest), 0.85), rgba(goldH, 0.7), max(0.8, u(...at))); space.ringOn(c, P, at[0], at[1], 24, rgba(gold, 0.55), max(1, 1.5 * u(...at)), 0.5, 36);
-    if (open <= 0) { space.ringOn(c, P, HOLE[0], HOLE[1], 104, rgba('#a9b6f4', 0.3), max(1, 1.2 * u(...HOLE)), 0.4, 56); SIGNS.forEach((s, i) => { const a = PI / 2 + i * tau / 9, q = [HOLE[0] + 104 * cos(a), HOLE[1] + 104 * sin(a)]; lampOn(roundPts(q, 9, 14), s.col, rise(T, s.hit + 0.5, s.hit + 1.1), q); }); }
+    const shown = 1 - (T < GONE ? lidAt(T) : open); if (shown > 0) { c.save(); c.globalAlpha *= shown; space.ringOn(c, P, HOLE[0], HOLE[1], 104, rgba('#a9b6f4', 0.3), max(1, 1.2 * u(...HOLE)), 0.4, 56); SIGNS.forEach((s, i) => { const a = PI / 2 + i * tau / 9, q = [HOLE[0] + 104 * cos(a), HOLE[1] + 104 * sin(a)]; lampOn(roundPts(q, 9, 14), s.col, rise(T, s.hit + 0.5, s.hit + 1.1), q); }); c.restore(); }
   }
   // The big planet's rings, one half at a time so the planet and the ball can stand between them.
   function saturn(c, P, q, T, back) {
@@ -421,15 +422,15 @@
       onFloor(b, P, [[CX - 176, MOONZ - 11], [CX + 168, MOONZ - 11], [CX + 168, MOONZ + 11], [CX - 176, MOONZ + 11]], 0.5, '#04050f', rgba('#cfd6f0', 0.8), 2);
       inserts(b, P, T, on, rest, open);
       for (const [k] of LIGHTS) runner(b, P, k, T);
-      if (open <= 0) for (let k = 0; k < 9; k++) star9(b, P, k, T, rest);
+      { const a = T < GONE ? 1 - lidAt(T) : open > 0 ? 0 : 1; if (a > 0) { b.save(); b.globalAlpha *= a; for (let k = 0; k < 9; k++) star9(b, P, k, T, rest); b.restore(); } }
       // all nine: a gold light goes round the ring once and stays
       const go = phase(T, 83.2 + Z, 85.4 + Z); if (go > 0) { const pts = Array.from({ length: Math.ceil(72 * go) + 1 }, (_, i) => { const a = PI / 2 - min(i / 72, go) * tau; return P.proj([HOLE[0] + RR * cos(a), 0.6, HOLE[1] + RR * sin(a)]); }).filter(Boolean); if (pts.length > 1) { const z = P.f / pts[0][2]; line(b, pts, rgba(gold, 0.35 * rest), 8 * z); line(b, pts, rgba(goldH, 0.8 * rest), 2.4 * z); if (go < 1) bloom(b, ...pts[pts.length - 1].slice(0, 2), 34 * z, gold, 1); } }
     }
     // --- the middle of the table opens: nine petals of glass fold down into the dark
-    const lid = rise(T, OPEN - 0.9, OPEN + 0.1); if (open > 0 || lid > 0 && T < OPEN + 1) {
+    const lid = lidAt(T); if (open > 0 || lid > 0 && T < OPEN + 1) {
       const R0 = 124, q = floorOf(P, roundPts(HOLE, R0, 48), 0.5); if (open > 0 && q.length > 2) { const m = P.proj([HOLE[0], -6, HOLE[1]]), rr = R0 * P.f / (m ? m[2] : 400), g = b.createRadialGradient(m ? m[0] : 0, m ? m[1] : 0, 0, m ? m[0] : 0, m ? m[1] : 0, rr); g.addColorStop(0, rgba('#000004', open)); g.addColorStop(0.75, rgba('#03031a', 0.92 * open)); g.addColorStop(1, rgba('#0a0a34', 0.7 * open)); poly(b, q, g, rgba(gold, 0.9 * open), 2.4 * P.f / max(80, P.view(hub)[2])); }
       b.save(); b.globalAlpha *= lid; for (let i = 0; i < 9; i++) { const u = rise(T, OPEN + i * 0.12, OPEN + 1.7 + i * 0.12), a0 = i * tau / 9, a1 = (i + 1) * tau / 9, am = (a0 + a1) / 2, h = u * 1.75, tip = [HOLE[0] + cos(am) * R0 * (1 - cos(h)), -sin(h) * R0, HOLE[1] + sin(am) * R0 * (1 - cos(h))], e = a => [HOLE[0] + cos(a) * R0, 0.6, HOLE[1] + sin(a) * R0]; if (u >= 1) continue; space.face(b, P, [e(a0), e(am), e(a1), tip], q2 => space.vfade(b, q2, rgba('#5a6ad8', 0.5 * (1 - u * 0.7)), rgba('#222a78', 0.62 * (1 - u * 0.6)), rgba('#a8b8ff', 0.5 * (1 - u))), rgba(goldH, 0.8 * (1 - u)), 1.4); } b.restore();
-      if (open > 0) for (let k = 0; k < 9; k++) star9(b, P, k, T, rest);
+      b.save(); if (T < GONE) b.globalAlpha *= lid; for (let k = 0; k < 9; k++) star9(b, P, k, T, rest); b.restore();
     }
     // --- shadows on the glass
     const dark = (x, z, r, a) => { if (seen(P, [x, 0, z], r, X, Y)) spill(b, P, [x, 0.9, z], r, black, a, 'source-over'); };
