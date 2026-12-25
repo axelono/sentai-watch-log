@@ -7,6 +7,9 @@ export const previewId = params.get('preview');
 export const remodelPreview = [5, 10, 15, 20, 25, 30, 35, 40].includes(+params.get('remodel')) ? +params.get('remodel') : 0;
 export const hangarPreview = /^\d+$/.test(params.get('hangar') ?? '') ? Math.min(42, +params.get('hangar')) : null;
 
+// ?ep=12 on the sample page: the season being watched is that far along
+export const sampleEpisode = params.has('sample') && /^\d+$/.test(params.get('ep') ?? '') ? +params.get('ep') : null;
+
 // index.html starts the request before the modules load (window.sentaiLogRequest); fetch again if it failed
 // or came back with an error status (a 503 resolves, so the server may have recovered by now).
 async function request() {

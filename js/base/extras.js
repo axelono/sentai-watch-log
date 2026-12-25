@@ -1,5 +1,6 @@
 // What joins the hangar between its big rebuilds, by the number of finished seasons (docs/DESIGN.md, "The hangar grows"):
 // people who know more each time, the wall of trophies, the mascot, the team's vehicles and the line-up before the launch.
+import { mascotAsleep } from './rest.js';
 import { clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease } from './engine.js';
 import { models, once, wheel, team, crew, stand, pace, blot, keyPicture, partPicture, machine, planks, girder, tower, catwalk, lampStrip, hazard, pipe, monitor, plateFont, STEPS } from './props.js';
 import { heat, weld } from './stages.js';
@@ -75,6 +76,7 @@ function bench(c, e, h) {
 // The mascot: on its feet from the first, always about, and rebuilt with the hangar.
 export const model = stage => stage >= 4 ? 3 : stage === 3 ? 2 : 1;
 function mascot(c, e, h) {
+  if (mascotAsleep(c, e, h, 'm' + model(h.st.stage))) return;
   const { full, R, st, n } = h, v = 'm' + model(st.stage), line = n >= JOINS.lineup, tall = full ? 96 : 84, t = e.t;
   if (full) {
     const x0 = R.x + R.h * 0.5, x1 = x0 + R.h * (has(h, 'commander') ? 0.18 : 0.32), w = pace(t, { x0, x1, v: 26, wait: 5.5 }), up = Math.floor(t * 1.9) % 2;

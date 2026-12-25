@@ -50,6 +50,35 @@
 .rack button[data-case="open"]::after { inset:0 0 90%; background:linear-gradient(#ffffff55,#ffffff22); border-bottom:3px solid #e6eef4 }
 .rack button[data-case="open"][data-status]::before { background:#fff8e0; box-shadow:0 0 9px 3px #ffe6a0 }
 
+/* The case at each stage of the base (js/hq.js sets data-stage; the room is js/base/strongrooms.js): a board with a nail, a
+   steel locker with a mesh, the glass case above, frameless glass, and a white pod. The last two open by themselves. */
+:where(:root[data-stage="0"]) .rack button { border-color:#a87b4a #6b4a2a #4a3018 #8f6539; border-radius:3px; background:linear-gradient(#0000 71%,#3a2716 71.5%,#24170c),repeating-linear-gradient(90deg,#0000 0 30px,#00000059 30px 32px),linear-gradient(#6d4d2f,#4c3420) }
+:where(:root[data-stage="0"]) .rack button::before { top:6px; left:calc(50% - 5px); right:auto; width:10px; height:10px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,#aeb4ba 45%,#4c5258); box-shadow:0 3px 3px #0008 }
+:where(:root[data-stage="0"]) .rack button::after { inset:11px 0 auto; height:26px; border:0; background:linear-gradient(64deg,#0000 calc(50% - 1.4px),#c39a5e calc(50% - 1px) calc(50% + 1px),#0000 calc(50% + 1.4px)) 0 0/50% 100% no-repeat,linear-gradient(-64deg,#0000 calc(50% - 1.4px),#c39a5e calc(50% - 1px) calc(50% + 1px),#0000 calc(50% + 1.4px)) 100% 0/50% 100% no-repeat; width:26px; margin-inline:auto }
+:root[data-stage="0"] .rack button[data-status="watching"]::after { inset:11px 0 auto; background:linear-gradient(#c39a5e,#c39a5e) 50% 0/2px 100% no-repeat; border:0; opacity:.8 }
+:where(:root[data-stage="0"]) .rack button > span { background:#2a1b0e; border-color:#8f6539; color:#ffe8c4 }
+:where(:root[data-stage="0"]) .rack-rail::after { background:linear-gradient(#c08d55,#8a6238 30%,#5c3f22 78%,#2c1b0d) }
+:where(:root[data-stage="0"]) .rack-rail { background:linear-gradient(#1a110a90,#1a110a40 60%,#0000) }
+:where(:root[data-stage="1"]) .rack button { border-color:#a5a48c #6d6a5c #37352c #8b8874; border-radius:3px; background:linear-gradient(#0000 71%,#34332a 71.5%,#1e1d17),linear-gradient(#23241e,#33342b) }
+:where(:root[data-stage="1"]) .rack button::after { border-bottom:3px solid #6d6a5c; background:repeating-linear-gradient(45deg,#0000 0 9px,#b9b69c40 9px 10.5px),repeating-linear-gradient(-45deg,#0000 0 9px,#b9b69c40 9px 10.5px),linear-gradient(#ffffff14,#0000 30%) }
+:where(:root[data-stage="1"]) .rack-rail::after { background:linear-gradient(#a5a48c,#6d6a5c 40%,#e3b23c 62% 78%,#4b453b) }
+:where(:root[data-stage="3"]) .rack button { border:1.5px solid #a6cfff; border-radius:12px; background:linear-gradient(#0000 71%,#14224cd9 71.5%,#0c1636e6),linear-gradient(150deg,#5b83d959,#14224cb3); box-shadow:0 10px 18px #0408187a,0 0 14px #74d8ff40,inset 0 0 22px #74d8ff40 }
+:where(:root[data-stage="3"]) .rack button::before { background:#d8f2ff; box-shadow:0 0 9px 2px #74d8ff }
+:where(:root[data-stage="3"]) .rack button::after { border-radius:11px 11px 0 0; border-bottom:1.5px solid #d8f2ff }
+:where(:root[data-stage="3"]) .rack button > span { background:#0c1636; border-color:#74d8ff; border-radius:6px }
+:where(:root[data-stage="3"]) .rack-rail { background:linear-gradient(#0a123090,#0a123040 60%,#0000) }
+:where(:root[data-stage="3"]) .rack-rail::after { height:12px; border-radius:6px; background:linear-gradient(#f2f7ff,#93abec 30%,#74d8ff 55% 70%,#33457a); box-shadow:0 0 18px #74d8ff99 }
+:where(:root[data-stage="4"]) .rack button { border:3px solid #fff; border-radius:18px 18px 8px 8px; background:linear-gradient(#0000 71%,#e8eff3 71.5%,#b9c6ce),linear-gradient(#1f2b34,#33434f); box-shadow:0 10px 18px #0009,inset 0 0 26px #8ffbe433 }
+:where(:root[data-stage="4"]) .rack button::before { background:#fff6dc; box-shadow:0 0 10px 2px #ffe2a0cc }
+:where(:root[data-stage="4"]) .rack button::after { border-radius:15px 15px 0 0; border-bottom:3px solid #8ffbe4 }
+:where(:root[data-stage="4"]) .rack button:not([data-status="done"]) > span { background:#fff; border-color:#93a1ab; color:#1d272f }
+:where(:root[data-stage="4"]) .rack button small { color:#26333c }
+:where(:root[data-stage="4"]) .rack-rail { background:linear-gradient(#2b343c55,#2b343c22 60%,#0000) }
+:where(:root[data-stage="4"]) .rack-rail::after { height:14px; border-radius:7px; background:linear-gradient(#fff,#cfdae1 45%,#e63c2c 48% 66%,#8f9da7); box-shadow:0 8px 18px #000a,0 0 16px #ffe2a066 }
+/* glass that lifts by itself for whoever comes near */
+:root:is([data-stage="3"],[data-stage="4"]) .rack button:not([data-case]):is(:hover,:focus-visible,[aria-pressed="true"])::after { inset:0 0 88%; background:linear-gradient(#ffffff59,#ffffff1f) }
+:root:is([data-stage="3"],[data-stage="4"]) .rack button::after { transition-duration:.55s }
+
 /* the armoured wall and its round door: one button in front of the cases until it is pressed (js/base/vault.js) */
 .vault-door { position:absolute; top:0; margin:0; padding:0; border:0; border-radius:0; background:none; max-width:none !important; min-height:0; z-index:4; cursor:pointer; -webkit-tap-highlight-color:transparent }
 .vault-door[hidden], .vault-shut[hidden] { display:none }

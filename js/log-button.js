@@ -129,6 +129,7 @@ async function logged(command, {seasons, specials, current, season, special}) {
       if (number) number.textContent = n;
       if (bar) bar.value = n;
       if (byId('assembly')) showProgress('assembly', season);
+      dispatchEvent(new CustomEvent('sentai:logged', { detail: season })); // the crew does the episode's job (hq.js)
       showLogButton(seasons, specials, current);
     }, 700);
     return;
