@@ -381,6 +381,16 @@ The shared Canvas theatre projects the road around the original SVG key, chest p
 
 ### Jetman
 
+Replaced 2026-12-25 by the same film on the modelled kit. The first version (built by ChatGPT, 2:51):
+
+**Jetman — Catch Me.** Keep the swept wing key and both hip guards (part 12). Stay in the red pilot's first-person view except for one distant shot in freefall. The empty hand frame already belongs to the robot at this point.
+
+- **Ignition (43 s).** The key seats in the console. The gauges come alive, the canopy seals and the other four aircraft take off beside us. Bank above the airfield.
+- **Break (65 s).** A dimensional attacker splits the formation over the city. Roll between towers and climb through a thunderhead. A hit fractures the canopy. The radar, needles and warning lamps die separately before ejection.
+- **Catch Me (63 s).** Reach for the tumbling aircraft. For eight seconds only, pull away to a tiny pilot against the sun. Return to the pilot's eyes for four diving escorts and an opening mechanical hand. Ride the wrist of the actual eleven-part robot. Two jets deliver the hip guards. Look up along the frame as the hand rises above the clouds. A red feather settles in the pilot's glove.
+
+Canvas scenery and models surround the SVG ignition key and guards. Reduced motion skips all three acts.
+
 **Jetman — The Sky Is Falling.** Keep the wing key and both hip guards (part 12). The story is five separate flight paths learning to draw a V. Use original wing suits and a faceted dimensional intruder. The shared theatre puts the SVG key, guards and robot between Canvas layers. Reduced motion skips the three acts.
 
 - **The Accident (49 s).** In the orbital test rig only the red chamber activates on cue. The breach sends four signals into a city street, a field, a mansion and a building site. The wings on the key set the beat for five uneven flyers.
