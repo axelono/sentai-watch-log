@@ -614,10 +614,11 @@
   const RING = 1 << 18, ring = new Float64Array(RING + 140); let ringAt = 0;
   // What a face's detail painter needs, kept with its chip (scenes that ask for `fine`), so the face under it is shaded like all others.
   class Detail {
-    constructor(d, idx, f, px, lum, a) { this.d = d; this.f = f; this.px = px; this.lum = lum; this.a = a; this.v = idx.map(j => [QX[j], QY[j], QZ[j]]); }
-    draw(c, see) {
+    constructor(d, idx, f, px, lum, a) { this.d = d; this.f = f; this.px = px; this.lum = lum; this.a = a; this.v = idx.map(j => [QX[j], QY[j], QZ[j]]); this.ink = null; }
+    draw(c, see, piece) { // piece: { n, X, Y, clip }, the outline of the part of the face that shows; a painter with .trims keeps to it itself, or calls clip()
       const { d, f, px, lum, a, v: [p, q, r, s] } = this; if (px <= 14) return; const g = c.globalAlpha;
       const pt = (u, v) => { const w = 1 - u, y = 1 - v, a0 = w * y, a1 = u * y, a2 = u * v, a3 = w * v, z = p[2] * a0 + q[2] * a1 + r[2] * a2 + s[2] * a3; return [f * (p[0] * a0 + q[0] * a1 + r[0] * a2 + s[0] * a3) / z, -f * (p[1] * a0 + q[1] * a1 + r[1] * a2 + s[1] * a3) / z]; };
+      if (piece && d.trims) { d(c, pt, { px, lum, see, piece, a, memo: this, z: min(p[2], q[2], r[2], s[2]), ink: (col, al = 1) => css(lin(col).map(x => min(1, sqrt(x) * lum)), al) }); return; } piece?.clip();
       c.save(); c.globalAlpha = g * a; d(c, pt, { px, lum, see, z: min(p[2], q[2], r[2], s[2]), ink: (col, al = 1) => css(lin(col).map(x => min(1, sqrt(x) * lum)), al) }); c.restore();
     }
   }
@@ -1809,15 +1810,16 @@
     }
     let view = null; // the part of the stage that is seen, as faces() takes it in `lean`
     // Pieces of one face that follow each other go down as one path: open1 is the face whose path is still open.
-    let open1 = null; const box1 = [0, 0, 0, 0];
-    function shut1() { const it = open1, c = it.c; open1 = null; c.fillStyle = it.dye(); c.fill(); if (it.det) { c.save(); c.clip(); it.det.draw(c, [...box1]); c.restore(); } }
+    let open1 = null;
+    function shut1() { const it = open1; open1 = null; it.c.fillStyle = it.dye(); it.c.fill(); }
     function show(P, g) {
       const it = g.it; if (open1 && open1 !== it) shut1();
       if (it.own) { const q = on2(P, g.p); if (q) it.draw(q); return; } if (!g.cut && !it.mode && !it.p) { it.draw(); return; }
       const n = onto(P, g.cut ? g.p : it.p || g.p); if (n < 3) return; let l = Infinity, r = -Infinity, t = Infinity, u = -Infinity; for (let i = 0; i < n; i++) { const x = PX[i], y = PY[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > u) u = y; }
       if (view && (l > view.x1 || r < view.x0 || t > view.y1 || u < view.y0 || (r - l) * (u - t) * view.px * view.px < 2)) return;
       const c = it.c;
-      if (it.dye && !it.mode) { path1(c, n, 0.55, open1 !== null); if (open1) { box1[0] = min(box1[0], l); box1[1] = min(box1[1], t); box1[2] = max(box1[2], r); box1[3] = max(box1[3], u); } else { open1 = it; box1[0] = l; box1[1] = t; box1[2] = r; box1[3] = u; } return; }
+      if (it.det) { c.fillStyle = it.dye(); path1(c, n, 0.55); c.fill(); let shut = false; it.det.draw(c, [l, t, r, u], { n, X: PX, Y: PY, clip() { if (shut) return; shut = true; c.save(); path1(c, n, 0.55); c.clip(); } }); if (shut) c.restore(); return; }
+      if (it.dye && !it.mode) { path1(c, n, 0.55, open1 !== null); open1 = it; return; }
       if (it.dye) { c.fillStyle = it.dye(); path1(c, n, 0.55); c.globalCompositeOperation = it.mode; c.fill(); c.globalCompositeOperation = 'source-over'; return; }
       c.save(); path1(c, n, 0.55); c.clip(); it.draw(null, [l, t, r, u]); c.restore();
     }
