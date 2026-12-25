@@ -120,8 +120,8 @@ export async function play({ state, from = START, turn }) {
     const herd = []; for (let i = 0; i < 10; i++) herd.push(lamb(t, i, F)); herd.push({ z: 0.36, draw: () => { shade(F, fy, U * 0.5, 0.5); c.drawImage(pics.fence, F - fw / 2, fy - U * 0.74, fw, U * 0.8); } });
     if (old && t < 0) herd.push(horse(t)); if (now && t > -2.4) herd.push(star(t, on, dawn));
     herd.sort((a, b) => b.z - a.z); for (const q of herd) q.draw();
-    // night lies over everybody until the lights come on
-    const dark = 0.34 * (1 - on) + 0.12 * on * (1 - dawn); if (dark > 0.01) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = `rgba(6,10,44,${dark * 0.8})`; c.fillRect(0, hz + mh * 0.1, W, H); slide(cam, 1); }
+    // night lies over the roof until the lights come on; it fades in below the sign, which has light of its own
+    const dark = 0.34 * (1 - on) + 0.12 * on * (1 - dawn); if (dark > 0.01) { c.setTransform(dpr, 0, 0, dpr, 0, 0); const y0 = yb - U * 0.5, y1 = yb + U * 0.5; c.fillStyle = fade(c, 0, y0, 0, y1, 'rgba(6,10,44,0)', `rgba(6,10,44,${dark * 0.8})`); c.fillRect(0, y0, W, H - y0); slide(cam, 1); }
     if (t > LAND) paper(t);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     const say = at(t, 22, 23.6) * (1 - at(t, 30, 31)); if (say > 0) { c.globalAlpha = say; c.textAlign = 'center'; let size = Math.min(W * 0.088, H * 0.066); c.font = plateFont(size); c.lineWidth = size * 0.2; c.strokeStyle = 'rgba(60,24,50,.75)'; const w1 = 'THE FIRST SUNRISE OF ' + year; c.strokeText(w1, W / 2, H * 0.15); c.fillStyle = fade(c, 0, H * 0.15 - size, 0, H * 0.15, '#ffffff', '#ffe3a8'); c.fillText(w1, W / 2, H * 0.15); c.globalAlpha = 1; }
