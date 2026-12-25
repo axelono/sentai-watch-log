@@ -1,6 +1,6 @@
 // Opens the living base: loads the kit's models, then builds a room behind every floor of the page. hq.js calls open()
 // once the log is on screen and update() whenever something the rooms show has changed.
-import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced, hold, release } from './engine.js';
+import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced, hold, release, floorOf } from './engine.js';
 import { useModels, onCrew } from './props.js';
 import { STAGES, stageOf } from './looks.js';
 import { moveLift } from './shell.js';
@@ -12,6 +12,10 @@ import { hall } from './hall.js';
 import { play } from './sendoff.js';
 import { play as playRemodel } from './remodel.js';
 import { play as playUpgrade } from './upgrade.js';
+import { day, readDay, eraToday } from './day.js';
+import { dress, screenFestive, onReplay } from './festive.js';
+import { clearTaps } from './taps.js';
+import { midnight } from './midnight.js';
 
 const rooms = { roof, deck, hangar, vault, hall };
 let state = null;
@@ -33,17 +37,29 @@ export async function open(now) {
   await Promise.race([Promise.all(['italic 800 40px "Saira Condensed"', '14px "Share Tech Mono"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]);
   useModels(models);
   state = {};
-  assign(now);
+  assign(now); latest = now;
   for (const section of document.querySelectorAll('.floor')) addFloor(section.dataset.floor, section, rooms[section.dataset.floor], state);
-  onFrame((t, dt) => moveLift(dt));
+  dress(); screenFestive();
+  onFrame((t, dt) => { moveLift(dt); tellTime(); });
   hangDoor(document.querySelector('[data-floor="vault"]'), state, isReduced);
   onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });
   start();
+  midnight.watch({ begin: newYear }); onReplay(() => newYear());
   document.documentElement.dataset.base = 'open';
+  if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');
 }
 // The number of finished seasons the base knows of decides its stage, and the stage its look.
-function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: STAGES[stage] }); }
+function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: eraToday(STAGES[stage]) }); }
+// The calendar is read again every second or so: when a day (or New Year's Eve) turns, the whole base changes with it.
+let told = 0, latest = null;
+function tellTime() {
+  const t = performance.now(); if (t - told < 900) return; told = t;
+  if (day.part && day.part !== 'after') floorOf('deck').dirty = true;
+  if (readDay()) turnDay();
+}
+function turnDay() { dress(); screenFestive(); clearTaps(); if (latest) update(latest); }
 export function update(now) {
+  latest = now;
   if (!state) return;
   assign(now);
   for (const f of allFloors()) refresh(f.name);
@@ -58,3 +74,12 @@ export const sendOff = options => play({ ...options, state });
 export const remodel = options => playRemodel({ ...options, state });
 // The hangar is rebuilt around the robot at 5, 15, 25 and 35 finished seasons.
 export const upgrade = options => playUpgrade({ ...options, state });
+
+// Midnight on New Year's (new-year.js): fetched only when it is about to play. What starts it by itself is in midnight.js.
+let playing = false;
+export async function newYear(from) {
+  if (playing || isReduced()) return;
+  playing = true; hold();
+  try { const film = await import('./new-year.js'); await film.play({ state, from, turn: () => { if (readDay()) turnDay(); } }); } catch (error) { console.error(error); } finally { playing = false; release(); }
+}
+export const welcomeYear = () => midnight.first({ begin: newYear });

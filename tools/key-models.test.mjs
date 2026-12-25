@@ -56,3 +56,7 @@ test('light bends round the black hole, more the closer it passes', () => {
   assert.ok(leaves(7) > leaves(12) && leaves(12) > leaves(22), 'a closer ray is turned further');
   assert.ok(leaves(22) > Math.PI && leaves(22) < Math.PI + 0.3, 'a far one goes nearly straight');
 });
+test('the outline round some points keeps the outer ones only, always wound the same way', () => {
+  const area = q => q.reduce((n, a, i) => { const b = q[(i + 1) % q.length]; return n + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+  for (const pts of [[[0, 0], [4, 0], [4, 4], [0, 4], [2, 2], [1, 3]], [[1, 3], [0, 4], [2, 2], [4, 4], [4, 0], [0, 0]]]) { const q = model.outline(pts); assert.equal(q.length, 4); assert.equal(area(q), 16); }
+});
