@@ -63,7 +63,7 @@
   const thing = (items, b, P, M, pl, B, o = {}) => { const m = depth.body(P, faces(b, P, M, pl, null, { beams: B, ...o }), M, pl, o); if (m) items.push(m); };
   // Where everything goes that has to be painted in true order (kit: model.depth): puffs, glows and lines at a point.
   const dot3 = (items, P, at, draw, lift = 0) => items.push(depth.spot(P, at, draw, lift));
-  const wire = (items, b, P, a, z, col, w, least = 0.8) => items.push(depth.shape([a, z], q => { if (q.length > 1) line(b, q, col, max(least, w * P.f / ((q[0][2] + q[1][2]) / 2))); }));
+  const wire = (items, b, P, a, z, col, w, least = 0.8) => items.push(depth.shape([a, z], q => { if (q.length > 1) line(b, q, col, max(least, w * P.f / max(120, (q[0][2] + q[1][2]) / 2))); }));
   const tube = (pts, r, n, m, o) => tube0(pts, r, less(n, 4), m, o), ball = (r, m, n = 14, rows = 8) => ball0(r, m, less(n, 6), less(rows, 4)), lathe = (p, n, m, o) => lathe0(p, less(n, 8), m, o), plate = (p, h, m, o) => plate0(p, h, m, bare(o)), block = (w, h, d, m, o) => block0(w, h, d, m, bare({ y: -h / 2, ...o })); // a kit block stands on y = 0; here it sits about its middle
   const box = (w, h, d, m, at, turn1, o) => move(block(w, h, d, m, o), { at, turn: turn1 });
   const without = name => !!root.SentaiKeyOff?.has(name);
@@ -533,9 +533,9 @@
     if (!place || without('ship')) return; const R = mul(turn(0, place.yaw, 0), turn(0.022 * sin(T * 1.1), 0, 0.014 * sin(T * 0.83 + 1) + 0.012 * place.speed)), at = add(place.at, [0, 3 * sin(T * 1.3), 0]), W = v => at3(at, R, 1, v), pl = { at, R }, eye = P.pos[1] - at[1];
     thing(items, b, P, shipParts(), pl, B, { cut: true }); thing(items, b, P, radarBar(), { at: W([4, deckY + 214, 0]), R: mul(R, turn(0, T * 2.1, 0)) }, B);
     // Rails, the wires of the mast and the jib, and the surf along the waterline.
-    const L = [], px = P.f / max(60, hypot(...sub(P.pos, at)) - 330), thinA = clamp((2.2 * px - 0.3) / 0.4, 0, 1), rail = (p, q, w, a) => L.push(depth.shape([W(p), W(q)], z => { if (z.length > 1) line(b, z, rgba('#e8eef1', a * thinA), max(0.6, w * P.f / z[0][2])); }));
+    const L = [], px = P.f / max(60, hypot(...sub(P.pos, at)) - 330), thinA = clamp((2.2 * px - 0.3) / 0.4, 0, 1), rail = (p, q, w, a) => L.push(depth.shape([W(p), W(q)], z => { if (z.length > 1) line(b, z, rgba('#e8eef1', a * thinA), max(0.6, w * P.f / max(120, z[0][2]))); }));
     if (thinA > 0) for (const s of sides) { const n = LITE ? 9 : 14; let last = null; for (let i = 0; i <= n; i++) { const p = side1(lerp(0.03, 0.98, i / n), 0, s, -2), t = add(p, [0, 20, 0]), m = add(p, [0, 10, 0]); rail(p, t, 2.2, 0.85); if (last) { rail(last[0], t, 1.6, 0.9); rail(last[1], m, 1.1, 0.6); } last = [t, m]; } }
-    for (const a of [[12, deckY + 240, 0], [234, deckY + 96, 0]]) L.push(depth.shape([W(a), W(HOOK)], z => { if (z.length > 1) line(b, z, rgba('#20242a', 0.8), max(0.6, 1.7 * P.f / z[0][2])); }));
+    for (const a of [[12, deckY + 240, 0], [234, deckY + 96, 0]]) L.push(depth.shape([W(a), W(HOOK)], z => { if (z.length > 1) line(b, z, rgba('#20242a', 0.8), max(0.6, 1.7 * P.f / max(120, z[0][2]))); }));
     for (const s of sides) for (let i = 0; i < 12; i++) { const at1 = k => { const p = side1(k / 12, 1, s, 7), z = W(p); return [z[0], 1 + 2.5 * sin(k * 1.7 + T * 2), z[2]]; }; L.push(depth.shape([at1(i), at1(i + 1)], z => { if (z.length > 1) line(b, z, rgba('#d8f2f4', 0.7), clamp(9 * P.f / z[0][2], 1, 8)); })); }
     items.push(depth.group(L));
     // The wake: two arms that open behind the bow, churned water astern. It lies on the water, so it goes down with the sea.
@@ -587,7 +587,7 @@
     if (o.hook) { const h = o.hook, y = h[1] + 86, R = o.hookR || DR, sp = { at: [h[0], y, h[2]], R }; for (const [x, z] of [[-60, -14], [60, -14], [-60, 14], [60, 14]]) wire(items, b, P, add(tz, app(DR, [x, -20, z])), at3(sp.at, R, 1, [x * 1.6, 8, z]), '#22242a', 3.4); thing(items, b, P, K.spread, sp, B, { cut: true }); }
     const L1 = [];
     // Hoses and cables that hang from the platforms to the spine, and work lamps that burn low in daylight.
-    for (const [i, L] of HOSES().entries()) for (let k = 0; k < L.length - 1; k++) L1.push(depth.shape([L[k], L[k + 1]], q => { if (q.length < 2) return; const w = max(1, 9 * P.f / q[0][2]); line(b, q, '#1c1a20', w); line(b, q.map(p => [p[0] - w * 0.2, p[1] - w * 0.2]), rgba(i % 2 ? '#e8a23c' : '#8a93a0', 0.7), w * 0.35); }));
+    for (const [i, L] of HOSES().entries()) for (let k = 0; k < L.length - 1; k++) L1.push(depth.shape([L[k], L[k + 1]], q => { if (q.length < 2) return; const w = max(1, 9 * P.f / max(120, q[0][2])); line(b, q, '#1c1a20', w); line(b, q.map(p => [p[0] - w * 0.2, p[1] - w * 0.2]), rgba(i % 2 ? '#e8a23c' : '#8a93a0', 0.7), w * 0.35); }));
     items.push(depth.group(L1));
     const dusk = 0.25 + 0.75 * (1 - rise(S.el, 2, 12)); for (const [x, y, z] of [[-400, PIERY + 640, -190], [400, PIERY + 640, -190], [-400, PIERY + 1010, -190], [400, PIERY + 1010, -190], [-560, PIERY + 150, -700], [560, PIERY + 150, -700]]) { const p = dockAt([x, y, z]); if (y < 300) wire(items, b, P, dockAt([x, PIERY, z]), p, '#2c2a30', 7, 1); dot3(items, P, p, () => { const q = P.proj(p); if (!q || q[2] < 30) return; disc(b, q[0], q[1], max(1.2, 11 * P.f / q[2]), '#fff2cc'); spot(b, P, p, 150, '#ffd08a', 0.6 * dusk * clamp((q[2] - 30) / 120, 0, 1)); }, 30); }
   }
@@ -930,7 +930,7 @@
   ]);
   function hipAt3(T) {
     const s = shipAt(T), h = hookOf(s), seat = SEAT(), u = rise(T, C3.lift, C3.in + 1), a = add(h, [0, -118, 0]), hz = lerp(-918, 0, u), y = lerp(a[1], 236, rise(T, C3.lift, C3.in)), w = dockAt([0, 0, hz]); if (T < C3.lift) return { at: a, R: mul(DR, turn(0.05 * sin(T * 1.4), 0.05 * sin(T * 0.7), 0)), hz: -918, ship: true };
-    const up = rise(T, C3.in + 1.2, C3.set), sw = (1 - rise(T, C3.in, C3.set - 1)) * 0.05; return { at: [lerp(a[0], w[0], rise(T, C3.lift, C3.lift + 0.8)), lerp(y, seat.at[1], up), lerp(a[2], w[2], rise(T, C3.lift, C3.lift + 0.8))], R: mul(DR, turn(sw * sin(T * 1.5), sw * sin(T), 0)), hz, done: T >= C3.set };
+    const up = rise(T, C3.in + 1.2, C3.set), sw = (1 - rise(T, C3.in, C3.set - 1)) * 0.05; return { at: [lerp(a[0], w[0], rise(T, C3.lift, C3.lift + 0.8)), lerp(y, seat.at[1], up), lerp(a[2], w[2], rise(T, C3.lift, C3.lift + 0.8))], R: mul(DR, turn(sw * sin(T * 1.4), sw * sin(T * 0.7), 0)), hz, done: T >= C3.set };
   }
   // The part in the beam: dull red, orange, yellow, then near white by the time the seams run, and a slow way back to steel.
   const heat3 = T => 0.98 * (0.35 * clamp((T - C3.weld) / 6.6, 0, 1) + 0.65 * rise(T, C3.weld + 0.2, C3.weld + 6.6)) * (1 - rise(T, C3.cool + 0.2, C3.cool + 11)) ** 1.5;
@@ -965,7 +965,7 @@
     const pts = [{ at: FOCUS, col: '#fff0c0', power: 0.7 * focus, reach: 380 }]; if (k > 0.01) pts.push({ at: at3(w, DR, 1, [0, 30, -190]), col: k < 0.02 ? '#ff5a20' : tint('#ff4a14', '#ffb45c', rise(k, 0.25, 0.95)), power: 1.5 * k, reach: 330 }); if (lamp) pts.push({ at: at3(s.at, turn(0, s.yaw, 0), 1, MASTTOP), col: '#ffe6a0', power: 0.5 * lamp, reach: 300 }, { at: dockAt([0, 760, -260]), col: '#ffc070', power: 0.7 * lamp, reach: 520 });
     CAST.v = CAST.in = 0; const taken = rise(T, C3.hook, C3.lift), B = dayLight(P, S, pts), trolley = (T < C3.set ? hip.hz : lerp(0, -130, rise(T, C3.set + 0.1, C3.set + 1)) + lerp(0, -314, rise(T, C3.set + 1.4, C3.weld))) - HOOKZ, spreadY = 700 * rise(T, C3.set + 0.8, C3.set + 2.4), grip = add(hip.at, app(DR, [0, 0, -HOOKZ])), hk = T < C3.lift ? mid(dockAt([0, 640, -918 - HOOKZ]), grip, taken) : T < C3.set ? grip : add(dockAt([0, 0, trolley]), [0, hip.at[1] + spreadY, 0]);
     const items = world(b, c, P, S, B, T, X, Y, { way: cam3.way(T), key: keyAt(ACT2), fire: 1, rays: i => 0.25 + 0.75 * hold(T, C3.weld - 3, C3.weld, C3.cool + 1, C3.cool + 5), focus: max(focus * 0.9, ember), melt: 0.3, level: 0.1, wheel: wheelAt(T), dock: { hip: hip.done ? null : hip, hz: trolley, hook: hk && [hk[0], hk[1] - 10, hk[2]], hookR: hip.R } });
-    heatHip(k); hipItem(items, b, P, B, hip.done ? SEAT() : hip, { rope: hip.ship ? hookOf(s) : null }); heatWater(b, P, w, k, T); heatSteam(items, b, P, w, k, T);
+    heatHip(k); hipItem(items, b, P, B, hip.done ? SEAT() : hip, { rope: T < C3.lift + 0.7 ? hookOf(s) : null, down: 1 - rise(T, C3.lift, C3.lift + 0.7) }); heatWater(b, P, w, k, T); heatSteam(items, b, P, w, k, T);
     if (T > C3.weld + 1 && T < C3.cool + 7) steam(items, b, P, dockAt([0, 0, -40]), T, C3.weld + 1, 0.3 * hold(T, C3.weld + 1, C3.weld + 4, C3.cool, C3.cool + 6), 0.42, 9);
     shipItems(items, b, c, P, B, T, s, { speed: s.speed, lamp: 0.25 + 0.75 * lamp, search: 0.9 * lamp });
     finish(b, P, B, items, T); if (T < C3.cool + 0.4) shimmer(b, P, w, k, T);
