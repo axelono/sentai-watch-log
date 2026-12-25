@@ -954,7 +954,7 @@
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) grid.push(light3(lerp(u0, u1, i / nu), j / nv));
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = lerp(u0, u1, i / nu), b = lerp(u0, u1, (i + 1) / nu), k = j * (nu + 1) + i; one([at(a, j / nv), at(b, j / nv), at(b, (j + 1) / nv), at(a, (j + 1) / nv)], [grid[k], grid[k + 1], grid[k + nu + 2], grid[k + nu + 1]]); }
       if (map > 0) c.restore();
-      if (close && across > 90) pin(c, P, [pt(u0, 0), pt(u1, 0), pt(u1, 1), pt(u0, 1)], gritPic(), { nu: 3, nv: 4, alpha: true });
+      if (close && across > 90) pin(c, P, [pt(u0, 0), pt(u1, 0), pt(u1, 1), pt(u0, 1)], gritPic(), { nu: lean ? 2 : 3, nv: lean ? 2 : 4, alpha: true });
       if (map > 0.6 || tall < 13) continue;
       const mean = grid.reduce((a, k) => [a[0] + k[0] / grid.length, a[1] + k[1] / grid.length, a[2] + k[2] / grid.length], [0, 0, 0]), tone = (k, a = 1) => css(mean.map(x => clamp(x * k, 0, 1)), a), lum = mean[0] * 0.3 + mean[1] * 0.55 + mean[2] * 0.15;
       if (ch < 3.4) { // far: only the lit windows, as specks
