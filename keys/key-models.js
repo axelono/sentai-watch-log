@@ -467,11 +467,11 @@
   }
   // A picture on a four-cornered patch of the world, split nu by nv so it keeps its perspective. wc: corners bottom left,
   // bottom right, top right, top left; part [x, y, w, h] of the picture in pixels. cols are the corners' light.
-  function pin(c, P, wc, pic, { nu = 4, nv = 4, cols = null, alpha = false, part, soak = 1 } = {}) {
+  function pin(c, P, wc, pic, { nu = 4, nv = 4, cols = null, alpha = false, part, soak = 1, steady = false } = {}) {
     const [sx, sy, sw, sh] = part || [0, 0, pic.width, pic.height];
     if (!(sw > 0 && sh > 0)) return;
     const zs = wc.map(p => P.view(p)[2]), bent = min(...zs) > P.near ? max(...zs) / min(...zs) - 1 : 9; // how much it foreshortens
-    nu = clamp(ceil(bent * 12), 1, nu); nv = clamp(ceil(bent * 12), 1, nv);
+    if (!steady) { nu = clamp(ceil(bent * 12), 1, nu); nv = clamp(ceil(bent * 12), 1, nv); } // steady: as many cells as asked, for a picture that would jump when their number changes
     const vc = wc.map(P.view), at = (u, v) => mid3(mid3(vc[0], vc[1], u), mid3(vc[3], vc[2], u), v), W = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) W.push(at(i / nu, 1 - j / nv));
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {

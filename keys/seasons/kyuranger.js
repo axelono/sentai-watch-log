@@ -257,7 +257,7 @@
   const apron = lazy(() => join(move(block(640, 190, 20, navyM, { bevel: 3, y: -142 }), { at: [0, 0, -78] }), move(block(572, 8, 58, navyM, { bevel: 2, y: 30 }), { at: [-26, 0, -38] }), over(move(block(640, 9, 26, trimS, { bevel: 3.4, y: 44 }), { at: [0, 0, -80] }), 5), over(move(block(520, 2, 3, goldM, { bevel: 0.6, y: 38 }), { at: [-30, 0, -14] }), 6), ...[-1, 1].flatMap(s => [0, 1, 2].map(i => over(flat(model.star(7 - i, 3 - i * 0.4).map(([x, y]) => [x + CX + s * (90 + i * 52), y - 38]), 40, 1.6, goldM, { bevel: 0.4, fan: true }), 8)))));
   const socket = lazy(() => move(join(lathe([[34, 0], [34, 5], [29, 9], [26, 16], [21, 18], [21, 11], [0, 11]], 28, goldM), over(lathe([[37, 0], [37, 3], [34, 4]], 28, steelM), 1), over(move(block(8, 1.2, 25, mats.matte('#04050c'), { bevel: 0.3 }), { at: [0, 11, 0] }), 8)), { at: [CX, 38, -38] }));
   const post = (x, z, h = 26, r = 6) => move(lathe([[r, 0], [r, h * 0.3], [r + 2.4, h * 0.36], [r + 2.4, h * 0.62], [r, h * 0.7], [r, h - 3], [r * 0.5, h], [0, h]], 10, i => rubberM), { at: [x, 0, z] });
-  const sling = s => { const A = [CX + s * 148, 236], B = [CX + s * 193, 264], C = [CX + s * 193, 342], pts = [A, B, C]; return join(flat(pts, 30, 5, 'plastic', { bevel: 1.2 }), ...pts.map(p => post(p[0], p[1], 34, 5)), over(tube([[A[0] - s * 7, 16, A[1]], [C[0] - s * 7, 16, C[1] + 5]], 3.6, 7, rubberM), 0), over(flat(model.star(12, 5).map(([x, y]) => [x + CX + s * 181, y + 282]), 32, 1.4, goldM, { bevel: 0.4, fan: true }), 8)); };
+  const sling = s => { const A = [CX + s * 148, 236], B = [CX + s * 193, 264], C = [CX + s * 193, 326], pts = [A, B, C]; return join(flat(pts, 30, 5, 'plastic', { bevel: 1.2 }), ...pts.map(p => post(p[0], p[1], 34, 5)), over(tube([[A[0] - s * 7, 16, A[1]], [C[0] - s * 7, 16, C[1] + 5]], 3.6, 7, rubberM), 0), over(flat(model.star(12, 5).map(([x, y]) => [x + CX + s * 181, y + 276]), 32, 1.4, goldM, { bevel: 0.4, fan: true }), 8)); };
   const wallB = (x0, z0, x1, z1, h, m, w = 6) => { const l = hypot(x1 - x0, z1 - z0), n = max(1, Math.round(l / 90)); return join(...Array.from({ length: n }, (_, i) => { const u = (i + 0.5) / n; return move(join(block(w, h - 4, l / n, m, { bevel: 1 }), over(block(w + 2, 5, l / n, goldM, { bevel: 1.2, y: h - 5 }), 3)), { at: [lerp(x0, x1, u), 0, lerp(z0, z1, u)], turn: [0, atan2(x1 - x0, z1 - z0), 0] }); })); };
   const fixtures = lazy(() => join(wallB(252, 40, 252, 905, 34, navyM), ...sides.flatMap(s => [sling(s), wallB(CX + s * 250, 218, CX + s * 250, 330, 24, navyM, 5), wallB(CX + s * 250, 218, CX + s * 122, 146, 22, navyM, 5)])));
   const rampM = lazy(() => join(...sides.map(s => tube([[-130 + s * 24, 3, 678], [-130 + s * 24, 16, 700], [-130 + s * 24, 50, 728], [-130 + s * 27, 76, 741]], 2.8, 7, goldM)), ...[[5, 696], [38, 718], [66, 738]].map(([y, z]) => tube([[-154, y, z], [-130, y - 7, z], [-106, y, z]], 1.8, 6, steelM)), ...sides.map(s => tube([[-130 + s * 24, 0, 730], [-130 + s * 24, 52, 730]], 2.4, 6, steelM))));
@@ -285,7 +285,7 @@
   // wire track right round the table with a comet running on it. ----
   const LANES = [-121, -42, 38], SPINS = [{ at: [-262, 850], w: 27, t: [73.22, 111], dir: [-1, -1] }, { at: [194, 905], w: 31, t: [76.435, 109.5, 113.565], dir: [1, -1, 1] }], STATION = [-224, 1010], YARD = 236, BELT = [92, 880, 74, 186], CUPS = [[430, '#ffb45a'], [700, '#5ac8ff'], [960, '#b48aff']];
   const laneM = lazy(() => join(...[[-160, 40], [-82, 6], [-2, 0], [78, 2]].map(([x, low]) => { const pts = [...Array.from({ length: 7 }, (_, i) => [x + 5.5 * cos(PI * i / 6), 1117 - low + 5.5 * sin(PI * i / 6)]), ...Array.from({ length: 7 }, (_, i) => [x + 5.5 * cos(PI + PI * i / 6), 1092 - low + 5.5 * sin(PI + PI * i / 6)])]; return join(flat(pts, 25, 25, navyM, { bevel: 1 }), over(flat(pts.map(([a, z]) => [x + (a - x) * 1.25, 1104.5 - low + (z - 1104.5 + low) * 1.06]), 29, 4, goldM, { bevel: 1 }), 5)); })));
-  const spinPost = q => join(...sides.map(k => post(q.at[0] + k * (q.w + 5), q.at[1], 48, 3.4))), spinPosts = lazy(() => join(...SPINS.map(spinPost)));
+  const spinPost = q => join(...sides.map(k => post(q.at[0] + k * (q.w + 5), q.at[1], 48, 3.4))), spinPosts = SPINS.map(q => lazy(() => spinPost(q)));
   const spinPlate = SPINS.map(q => lazy(() => join(move(block(q.w * 2 - 2, 34, 2.4, 'spin', { bevel: 1, y: -17 }), {}), tube([[-q.w - 5, 0, 0], [q.w + 5, 0, 0]], 1.6, 6, steelM), ...sides.map(f => over(move(plate(model.star(12, 5), 1.4, goldM, { bevel: 0.3, fan: true }), { at: [0, 0, f * 2], turn: [0, f > 0 ? PI : 0, 0] }), 4)))));
   // The ball lifts the plate and goes under it, then the plate whirls, and it comes to rest hanging down.
   const spun = (q, T) => q.t.reduce((a, t, i) => a + q.dir[i] * (1.45 * ease(phase(T, t - 0.12, t - 0.03)) + (T > t + 0.1 ? (4 * tau - 1.45) * (1 - exp(-(T - t - 0.1) * 1.1)) : 0)), 0);
@@ -322,7 +322,7 @@
   const COLS = 100, ROWS = 120, DOT = 5.6, SCR = { x0: -280, y0: 206, z: 1232 }, SH = ROWS * DOT;
   const dots = lazy(() => dotMatrix(COLS, ROWS, { fine: 2 }));
   const cabinet = lazy(() => { const Z = SCR.z, top = SCR.y0 + SH, bar = (x, y, w, h, d, m, z = 0, b = 4) => move(block(w, h, d, m, { bevel: b }), { at: [x, y, Z + z + d / 2] });
-    return join(bar(0, 24, 690, top + 60 - 24, 110, navyM, 10, 5), ...sides.map(s => bar(s * 313, SCR.y0 - 6, 62, SH + 12, 30, navyM, -20)), bar(0, top, 690, 62, 30, navyM, -20), bar(0, 24, 690, SCR.y0 - 24, 34, navyM, -24)
+    return join(bar(0, 24, 690, top + 60 - 24, 110, navyM, 10, 5), over(join(...sides.map(s => bar(s * 313, SCR.y0 - 6, 62, SH + 12, 30, navyM, -20)), bar(0, top, 690, 62, 30, navyM, -20), bar(0, 24, 690, SCR.y0 - 24, 34, navyM, -24)), 400)
       ); });
   const cabTrim = lazy(() => { const Z = SCR.z, top = SCR.y0 + SH, bar = (x, y, w, h, d, m, z = 0, b = 4) => move(block(w, h, d, m, { bevel: b }), { at: [x, y, Z + z + d / 2] });
     return join(...sides.map(s => over(bar(s * 283, SCR.y0 - 4, 5, SH + 8, 8, goldM, -24, 1.6), 6)), ...[SCR.y0 - 6, top].map(y => over(bar(0, y, 572, 5, 8, goldM, -24, 1.6), 6)),
@@ -375,6 +375,12 @@
     for (let i = 0; i < n; i++) { const a0 = i * tau / n, a1 = (i + 1.04) * tau / n, m = pt((a0 + a1) / 2, 92); if ((P.view(m)[2] > d0) !== back) continue; const v = sub(m, o), s0 = dot(v, SUN), off = hypot(...add(v, SUN, -s0)), dim = s0 < 0 ? 0.42 + 0.58 * clamp((off - q.r * 0.86) / 12, 0, 1) : 1; for (const [r0, r1, col, al] of [[68, 78, '#8a6a4c', 0.7], [79, 95, '#e9c793', 0.92], [96, 99, '#5c4736', 0.5], [100, 114, '#d2a878', 0.88], [116, 120, '#f6e2ba', 0.7]]) space.face(c, P, [pt(a0, r0), pt(a1, r0), pt(a1, r1), pt(a0, r1)], rgba(tint(black, tint(col, white, 0.25 * hitA), dim), al)); }
   }
 
+  // Where a ball that rides on the rings goes in the painting order: after their front half too, unless the planet hides it.
+  function onTop(P, p, d) {
+    const q = BUMP[0], o = [q.at[0], q.y, q.at[1]], v = sub(p, o), up = app(RINGR, [0, 1, 0]); if (hypot(v[0], v[2]) > 135 || dot(v, up) < 4 || dot(sub(P.pos, o), up) < 20) return d;
+    const z = depthKey(P, o), a = P.proj(p), m = P.proj(o); return !a || !m || d > z && hypot(a[0] - m[0], a[1] - m[1]) < (q.r + BR) * P.f / m[2] ? d : min(d, z - 60);
+  }
+
   function scene(b, c, P, X, Y, T, o = {}) {
     sceneView = { canvas: b, lean: { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a, grain: LITE ? 2 : 1 } };
     const pw = rise(T, CLICK + 0.3, CLICK + 3.4), rest = max(1 - 0.8 * rise(T, GONE + 0.4, SCREEN + 0.4), rise(T, SCREEN + 18.8, SCREEN + 20.6)), on = pw * rest, front = lerp(-140, 1400, phase(T, CLICK + 0.5, CLICK + 4.2)), hub = [HOLE[0], 0, HOLE[1]], items = [];
@@ -394,14 +400,15 @@
     const L = lamps({ sky: '#8ea2f0', ground: '#2c2250', amb: 0.16 + 0.34 * on, rim: '#cfe0ff', sun: { dir: [-0.45, 0.8, -0.42], col: '#f2f0ff', power: 0.14 + 0.66 * on }, points: [{ at: [HOLE[0], 70, HOLE[1]], col: size > 1 ? '#ffb060' : '#ffd6a0', power: 0.22 * on + 0.75 * min(1, size / 7), reach: 260 }, { at: [0, 470, 1040], col: '#ffa040', power: 0.1 + 0.2 * rise(T, SCREEN, SCREEN + 2), reach: 420 }] });
     if (ballOn && T > 30) L.points.push({ at: add(ball, [0, 26, 0]), col: '#ffe2b0', power: 0.32, reach: 80 });
     const B = beams(L, eye), put = (M, place = {}, look, more) => items.push(...faces(b, P, M, place, L, { look, beams: B, ...more }));
-    const solid = (M, place = {}, look) => paint(faces(b, P, M, place, L, { look, beams: B })), neon = mats.glow(tint('#20264e', '#ffcf6a', on));
+    const solid = (M, place = {}, look) => paint(faces(b, P, M, place, L, { look, beams: B })), neon = mats.glow(tint('#20264e', '#ffcf6a', on)), sideNeon = mats.glow(tint('#2a3060', tint('#20264e', '#ffcf6a', on), rise(front, 500, 1390)));
     // --- the box it stands in: whatever is behind the playfield goes first, a wall between it and us goes last
-    const near = sides.map(s => s * eye[0] > 306), noFront = T > 112 && T < SAVE + 0.9, lowFront = eye[2] < -60 && !noFront;
+    const near = sides.map(s => s * eye[0] > 306), frontOn = 1 - rise(T, 111.7, 112.1) * (1 - rise(T, SAVE + 0.8, SAVE + 1.25)), noFront = frontOn <= 0, lowFront = eye[2] < -60 && !noFront;
+    const late = [[], []], sideList = x => abs(x) > 150 && near[x < 0 ? 0 : 1] ? late[x < 0 ? 0 : 1] : items; // what stands on a wall between it and us is painted after that wall
     const gala = T - SCREEN - 18.6; if (gala > 0 && gala < 13) skyShow(b, P, gala);
     if (eye[2] < 1190) { solid(topper(), {}, { neon }); solid(cabinet(), {}, { neon }); solid(cabTrim(), {}, { neon }); namePlate(b, P, on); solid(backWall(), {}, { neon }); corners(b, P, on); drawScreen(b, c, P, X, Y, T); }
     if (!near[0]) mini();
-    sides.forEach((s, i) => { if (!near[i]) solid(rails[i](), {}, { neon: front > 1300 ? neon : mats.glow('#2a3060') }); });
-    if (front < 1390 && pw > 0) for (const s of sides) { const a = P.proj([s * 302, 24, clamp(front, 0, 1200)]); if (a) bloom(b, a[0], a[1], 60 * P.f / a[2], gold, 0.8); }
+    sides.forEach((s, i) => { if (!near[i]) solid(rails[i](), {}, { neon: sideNeon }); });
+    if (front < 1390 && pw > 0) for (const s of sides) { const a = P.proj([s * 302, 24, clamp(front, 0, 1200)]); if (a) bloom(b, a[0], a[1], 60 * P.f / a[2], gold, 0.8 * (1 - phase(front, 1150, 1390))); }
     // --- the glass, and everything set into it
     if (field.length > 2) {
       b.save(); b.beginPath(); pathOf(b, field); b.closePath(); b.fillStyle = fade(b, -X * 0.4, -Y, X * 0.3, Y, rgba('#4a5ac8', 0.13), rgba('#0a0f3a', 0.26), rgba('#0b0e34', 0.34)); b.fill(); b.clip();
@@ -419,10 +426,10 @@
       const go = phase(T, 83.2 + Z, 85.4 + Z); if (go > 0) { const pts = Array.from({ length: Math.ceil(72 * go) + 1 }, (_, i) => { const a = PI / 2 - min(i / 72, go) * tau; return P.proj([HOLE[0] + RR * cos(a), 0.6, HOLE[1] + RR * sin(a)]); }).filter(Boolean); if (pts.length > 1) { const z = P.f / pts[0][2]; line(b, pts, rgba(gold, 0.35 * rest), 8 * z); line(b, pts, rgba(goldH, 0.8 * rest), 2.4 * z); if (go < 1) bloom(b, ...pts[pts.length - 1].slice(0, 2), 34 * z, gold, 1); } }
     }
     // --- the middle of the table opens: nine petals of glass fold down into the dark
-    if (open > 0) {
-      const R0 = 124, q = floorOf(P, roundPts(HOLE, R0, 48), 0.5); if (q.length > 2) { const m = P.proj([HOLE[0], -6, HOLE[1]]), rr = R0 * P.f / (m ? m[2] : 400), g = b.createRadialGradient(m ? m[0] : 0, m ? m[1] : 0, 0, m ? m[0] : 0, m ? m[1] : 0, rr); g.addColorStop(0, rgba('#000004', open)); g.addColorStop(0.75, rgba('#03031a', 0.92 * open)); g.addColorStop(1, rgba('#0a0a34', 0.7 * open)); poly(b, q, g, rgba(gold, 0.9 * open), 2.4 * P.f / max(80, P.view(hub)[2])); }
-      for (let i = 0; i < 9; i++) { const u = rise(T, OPEN + i * 0.12, OPEN + 1.7 + i * 0.12), a0 = i * tau / 9, a1 = (i + 1) * tau / 9, am = (a0 + a1) / 2, h = u * 1.75, tip = [HOLE[0] + cos(am) * R0 * (1 - cos(h)), -sin(h) * R0, HOLE[1] + sin(am) * R0 * (1 - cos(h))], e = a => [HOLE[0] + cos(a) * R0, 0.6, HOLE[1] + sin(a) * R0]; if (u >= 1) continue; space.face(b, P, [e(a0), e(am), e(a1), tip], q2 => space.vfade(b, q2, rgba('#5a6ad8', 0.5 * (1 - u * 0.7)), rgba('#222a78', 0.62 * (1 - u * 0.6)), rgba('#a8b8ff', 0.5 * (1 - u))), rgba(goldH, 0.8 * (1 - u)), 1.4); }
-      for (let k = 0; k < 9; k++) star9(b, P, k, T, rest);
+    const lid = rise(T, OPEN - 0.9, OPEN + 0.1); if (open > 0 || lid > 0 && T < OPEN + 1) {
+      const R0 = 124, q = floorOf(P, roundPts(HOLE, R0, 48), 0.5); if (open > 0 && q.length > 2) { const m = P.proj([HOLE[0], -6, HOLE[1]]), rr = R0 * P.f / (m ? m[2] : 400), g = b.createRadialGradient(m ? m[0] : 0, m ? m[1] : 0, 0, m ? m[0] : 0, m ? m[1] : 0, rr); g.addColorStop(0, rgba('#000004', open)); g.addColorStop(0.75, rgba('#03031a', 0.92 * open)); g.addColorStop(1, rgba('#0a0a34', 0.7 * open)); poly(b, q, g, rgba(gold, 0.9 * open), 2.4 * P.f / max(80, P.view(hub)[2])); }
+      b.save(); b.globalAlpha *= lid; for (let i = 0; i < 9; i++) { const u = rise(T, OPEN + i * 0.12, OPEN + 1.7 + i * 0.12), a0 = i * tau / 9, a1 = (i + 1) * tau / 9, am = (a0 + a1) / 2, h = u * 1.75, tip = [HOLE[0] + cos(am) * R0 * (1 - cos(h)), -sin(h) * R0, HOLE[1] + sin(am) * R0 * (1 - cos(h))], e = a => [HOLE[0] + cos(a) * R0, 0.6, HOLE[1] + sin(a) * R0]; if (u >= 1) continue; space.face(b, P, [e(a0), e(am), e(a1), tip], q2 => space.vfade(b, q2, rgba('#5a6ad8', 0.5 * (1 - u * 0.7)), rgba('#222a78', 0.62 * (1 - u * 0.6)), rgba('#a8b8ff', 0.5 * (1 - u))), rgba(goldH, 0.8 * (1 - u)), 1.4); } b.restore();
+      if (open > 0) for (let k = 0; k < 9; k++) star9(b, P, k, T, rest);
     }
     // --- shadows on the glass
     const dark = (x, z, r, a) => { if (seen(P, [x, 0, z], r, X, Y)) spill(b, P, [x, 0.9, z], r, black, a, 'source-over'); };
@@ -456,12 +463,13 @@
     // flippers
     const enamel = mats.paint('#d23428', { emit: 0.1 * on, spec: 0.8 }); [0, 1].forEach(i => { const a = flipDir(T, !!i), at = [PIV[i], 4, PZ]; if (!seen(P, at, 110, X, Y)) return; shadow(b, P, flipper(), { at, turn: [0, -a, 0] }, L, { level: 0.6, a: 0.42, rays: 2, size: 0.06 }); put(flipper(), { at, turn: [0, -a, 0] }, { enamel }); });
     // the plunger, the key and the front of the box
-    if (eye[2] < 330) { const pull = pullAt(T), head = 20 - 62 * pull; if (seen(P, [LANE, 20, 0], 160, X, Y)) { put(rod(), { at: [LANE, 20, head - 138] }, { knob: mats.paint('#c9302a', { spec: 0.9 }) }); put(spring(-62, head - 4), { at: [LANE, 20, 0] }); } if (!lowFront && !noFront) solidFront(); }
-    function solidFront() { paint(faces(b, P, apron(), {}, L, { beams: B })); if (lowFront) doorArt().forEach((pic, i) => { b.save(); b.globalAlpha *= i ? on : 1; pin(b, P, [[-250, -136, -88.6], [250, -136, -88.6], [250, 34, -88.6], [-250, 34, -88.6]], pic, { alpha: true, nu: 5, nv: 2 }); b.restore(); }); if (lowFront) { const z = 20 - 62 * pullAt(T) - 138; paint(faces(b, P, move(lathe([[0, 0], [17, 0], [17, 4], [9, 7], [4, 7]], 22, goldM), { at: [LANE, 20, -88], turn: [-PI / 2, 0, 0] }), {}, L, { beams: B })); solid(join(move(block(5.6, 5.6, -92 - z, steelM, { bevel: 1.6, y: -2.8 }), { at: [LANE, 20, (z - 92) / 2] })), {}); solid(knobM(), { at: [LANE, 20, z] }, { knob: mats.paint('#d9352c', { spec: 0.9, emit: 0.08 }) }); } if (T < 34) paint(faces(b, P, socket(), {}, L, { beams: B })); }
+    let plunger;
+    if (eye[2] < 330) { const pull = pullAt(T), head = 20 - 62 * pull; if (seen(P, [LANE, 20, 0], 160, X, Y)) { plunger = () => [...faces(b, P, rod(), { at: [LANE, 20, head - 138] }, L, { beams: B, look: { knob: mats.paint('#c9302a', { spec: 0.9 }) } }), ...faces(b, P, spring(-62, head - 4), { at: [LANE, 20, 0] }, L, { beams: B })]; items.push(...plunger()); } if (!lowFront && !noFront) solidFront(); }
+    function solidFront() { b.save(); b.globalAlpha *= frontOn; paint(faces(b, P, apron(), {}, L, { beams: B })); if (lowFront) doorArt().forEach((pic, i) => { b.save(); b.globalAlpha *= i ? on : 1; pin(b, P, [[-250, -136, -88.6], [250, -136, -88.6], [250, 34, -88.6], [-250, 34, -88.6]], pic, { alpha: true, nu: 9, nv: 4, steady: true }); b.restore(); }); if (lowFront) { const z = 20 - 62 * pullAt(T) - 138; paint(faces(b, P, move(lathe([[0, 0], [17, 0], [17, 4], [9, 7], [4, 7]], 22, goldM), { at: [LANE, 20, -88], turn: [-PI / 2, 0, 0] }), {}, L, { beams: B })); solid(join(move(block(5.6, 5.6, -92 - z, steelM, { bevel: 1.6, y: -2.8 }), { at: [LANE, 20, (z - 92) / 2] })), {}); solid(knobM(), { at: [LANE, 20, z] }, { knob: mats.paint('#d9352c', { spec: 0.9, emit: 0.08 }) }); } if (T < 34) paint(faces(b, P, socket(), {}, L, { beams: B })); b.restore(); }
     function steel(at) { const q = P.proj(at); if (!q) return; const z = P.f / q[2]; globe(b, P, at, BR, chromeTex(), { R: ID, L, gloss: 2.2, emit: 0.2, air: '#dfe8ff', airy: 0.8 }); disc(b, q[0] - 6 * z, q[1] - 8 * z, 3 * z, rgba(white, 0.9)); }
     // The mini table and its wires, outside the wall: before the wall when we look from inside, after it from outside.
     function mini() {
-      if (T < 8 || !seen(P, [MINI[0], MY, MINI[1]], 260, X, Y) && !(T > OUT - 0.3 && T < 99)) return; const live = rise(T, 80, 82), glow1 = 0.25 + 0.75 * on, list = [], add3 = (M, place = {}, look) => list.push(...faces(b, P, M, place, L, { look, beams: B })), won = rise(T, TOPSTAR, TOPSTAR + 0.8);
+      if (!seen(P, [MINI[0], MY, MINI[1]], 260, X, Y) && !(T > OUT - 0.3 && T < 99)) return; const live = rise(T, 80, 82), glow1 = 0.25 + 0.75 * on, list = [], add3 = (M, place = {}, look) => list.push(...faces(b, P, M, place, L, { look, beams: B })), won = rise(T, TOPSTAR, TOPSTAR + 0.8);
       solid(armM()); solid(trayM(), {}, { neon: mats.glow(tint('#20264e', tint('#5ac8ff', gold, won), glow1)) });
       // its glass, painted: orbits, stars, the star it is all about
       const fy = MY + 0.2, z1 = P.f / max(60, P.view([MINI[0], MY, MINI[1]])[2]); onFloor(b, P, TRAY.map(([x, z]) => [MINI[0] + (x - MINI[0]) * 0.95, MINI[1] + (z - MINI[1]) * 0.96]), fy, q => fade(b, 0, min(...q.map(p => p[1])), 0, max(...q.map(p => p[1])), '#141a5a', '#1b1046', '#0a0c30'), rgba(gold, 0.5), 1.4 * z1);
@@ -487,7 +495,7 @@
       const wall = rise(T, 104, 104.6) * (1 - rise(T, PYL[1], PYL[1] + 0.5)); if (wall > 0) items.push({ d: depthKey(P, [CX, 40, 570]) - 60, draw: () => { const ripple = T > PYL[0] ? sin((T - PYL[0]) * 18) * exp(-(T - PYL[0]) * 3) * 6 : 0, half = T > PYL[0] ? 0.55 : 1, at = (u, y) => [lerp(CX - 60, CX + 60, u), y, 584 - (26 + ripple) * sin(u * PI)]; b.save(); b.globalCompositeOperation = 'lighter'; for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) space.face(b, P, [at(i / 8, 4 + j * 22), at((i + 1) / 8, 4 + j * 22), at((i + 1) / 8, 26 + j * 22), at(i / 8, 26 + j * 22)], rgba(jark, (0.12 + 0.1 * noise(i * 5 + j)) * wall * half), rgba('#ff9aa8', 0.5 * wall * half), 1); b.restore(); } });
       const lit = 0.25 + 0.75 * on, win = { win: mats.glow(tint('#2a2f50', '#ffe9a8', on)), spin: mats.paint('#2f6ad0', { emit: 0.12 * on, spec: 0.9 }) };
       if (near2(-40, 20, 1105, 150)) put(laneM());
-      SPINS.forEach((q, i) => { if (!near2(q.at[0], 34, q.at[1], 60)) return; if (!i) put(spinPosts()); put(spinPlate[i](), { at: [q.at[0], 41, q.at[1]], turn: [spun(q, T), 0, 0] }, win); });
+      SPINS.forEach((q, i) => { if (!near2(q.at[0], 34, q.at[1], 60)) return; put(spinPosts[i]()); put(spinPlate[i](), { at: [q.at[0], 41, q.at[1]], turn: [spun(q, T), 0, 0] }, win); });
       put(yardM(), {}, win);
       const st = [STATION[0], 0, STATION[1]]; if (near2(st[0], 50, st[2], 80)) { dark(st[0] + 6, st[2] + 5, 30, 0.45); put(mast(), { at: st }); put(wheelM(), { at: [st[0], 72 + 2 * sin(T * 0.8), st[2]], R: mul(turn(-0.12, 0, 0.14), turn(0, T * 0.4, 0)) }, win); }
       const dish = [CX + 214, 13, 112]; if (near2(...dish, 70)) { put(dishM(), { at: dish, turn: [0, 0.9 * sin(T * 0.35), 0], scale: 0.62 }, win); }
@@ -496,28 +504,30 @@
         if (near2(...p1, 90)) { if (up <= 0) dark(pad[0] + 6, pad[2] + 4, 26, 0.45); else { const f0 = P.proj(p1), f1 = P.proj(add(p1, y1, -(34 + 5 * sin(T * 9)) * k)); if (f0 && f1) items.push({ d: depthKey(P, p1) + 4, draw: () => { const z = P.f / f0[2] * k; b.save(); b.globalCompositeOperation = 'lighter'; ribbon(b, [f1.slice(0, 2), [(f0[0] + f1[0]) / 2, (f0[1] + f1[1]) / 2], f0.slice(0, 2)], 10 * z, '#ffb04a', 0.95); glow(b, f0[0], f0[1], 34 * z, '#ff9a3a', 0.7); b.restore(); } }); }
           put(rocketM(), { at: p1, R: [x1[0], y1[0], z1[0], x1[1], y1[1], z1[1], x1[2], y1[2], z1[2]], scale: k }, win, { alpha: 1 - phase(gone, 0.93, 1) }); } }
       // the belt of rocks, and the hole taking them one after another
-      if (T > 8) ROCKS.forEach((q, i) => { const a = q.a + T * 0.15, u = phase(T, 91.8 + Z + (i * 7 % 26) * 0.24, 94.8 + Z + (i * 7 % 26) * 0.24); if (u >= 1) return; const small = 1 - 0.32 * sin(a) ** 2, p0 = [BELT[0] + BELT[2] * q.k * cos(a), q.y + 3 * sin(T + i) + (cos(a) > 0 ? 16 * exp(-(((sin(a) * BELT[3] * q.k - 25) / 46) ** 2)) : 0), BELT[1] + BELT[3] * q.k * sin(a)], p1 = u > 0 ? fallIn(p0, u) : p0; if (!near2(...p1, 20)) return; if (u <= 0) onFloor(b, P, roundPts([p1[0] + 8, p1[2] + 7], q.r * small * 1.1, 9), 0.9, rgba(black, 0.3)); put(rocks[q.m](), { at: p1, turn: [q.tip[0] + T * 0.5, q.tip[1] + T * 0.34, 0], scale: q.r * small * (1 - 0.7 * u ** 3) }); });
+      ROCKS.forEach((q, i) => { const a = q.a + T * 0.15, u = phase(T, 91.8 + Z + (i * 7 % 26) * 0.24, 94.8 + Z + (i * 7 % 26) * 0.24); if (u >= 1) return; const small = 1 - 0.32 * sin(a) ** 2, p0 = [BELT[0] + BELT[2] * q.k * cos(a), q.y + 3 * sin(T + i) + (cos(a) > 0 ? 16 * exp(-(((sin(a) * BELT[3] * q.k - 25) / 46) ** 2)) : 0), BELT[1] + BELT[3] * q.k * sin(a)], p1 = u > 0 ? fallIn(p0, u) : p0; if (!near2(...p1, 20)) return; if (u <= 0) onFloor(b, P, roundPts([p1[0] + 8, p1[2] + 7], q.r * small * 1.1, 9), 0.9, rgba(black, 0.3)); put(rocks[q.m](), { at: p1, turn: [q.tip[0] + T * 0.5, q.tip[1] + T * 0.34, 0], scale: q.r * small * (1 - 0.7 * u ** 3) }); });
       // lamps along the walls, the wire track and the comet
-      for (const k of sides) CUPS.forEach(([z, col], i) => { if (!near2(k * 312, 58, z, 40)) return; const a = lit * (0.4 + 0.6 * rise(T, HITS[i][0], HITS[i][0] + 0.8)) * rest, pos = [k * 312, 49, z]; put(cupM(), { at: pos }, { cup: mats.glow(tint(tint('#1a1f4a', col, 0.3), light(col, 0.08), a), { alpha: 0.94 }) }); const g = P.proj([pos[0], 60, z]); if (g && on > 0) items.push({ d: depthKey(P, pos) - 20, draw: () => { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, g[0], g[1], 46 * P.f / g[2], col, 0.5 * a * on); b.restore(); } }); });
-      for (const q of trackM()) if (near2(...q.mid, 160)) put(q.M);
-      const cu = cometAt(T); if (cu >= 0 && cu < 1.12 && T < 93 + Z) { const list = Array.from({ length: 12 }, (_, i) => cu - 0.1 * (1 - i / 11)).filter(x => x > 0.004 && x < 0.996).map(x => add(trackAt(x), [0, 9, 0])), pts = list.map(w => P.proj(w)).filter(Boolean); if (pts.length > 2) { const h = pts[pts.length - 1], z = P.f / h[2]; items.push({ d: depthKey(P, list[list.length - 1]) - 12, draw: () => { b.save(); b.globalCompositeOperation = 'lighter'; for (let i = 1; i < pts.length; i++) { const e = (i / (pts.length - 1)) ** 1.6; line(b, [pts[i - 1].slice(0, 2), pts[i].slice(0, 2)], rgba('#4ab4ff', 0.34 * e), 13 * z * e); line(b, [pts[i - 1].slice(0, 2), pts[i].slice(0, 2)], rgba('#c4f0ff', 0.8 * e), 4.6 * z * e); }; b.restore(); if (cu < 1) { bloom(b, h[0], h[1], 24 * z, '#7fd8ff', 0.8); disc(b, h[0], h[1], 6.4 * z, '#f4fdff'); } } }); } }
+      for (const k of sides) CUPS.forEach(([z, col], i) => { if (!near2(k * 312, 58, z, 40)) return; const a = lit * (0.4 + 0.6 * rise(T, HITS[i][0], HITS[i][0] + 0.8)) * rest, pos = [k * 312, 49, z]; sideList(k * 312).push(...faces(b, P, cupM(), { at: pos }, L, { beams: B, look: { cup: mats.glow(tint(tint('#1a1f4a', col, 0.3), light(col, 0.08), a), { alpha: 0.94 }) } })); const g = P.proj([pos[0], 60, z]); if (g && on > 0) sideList(k * 312).push({ d: depthKey(P, pos) - 20, draw: () => { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, g[0], g[1], 46 * P.f / g[2], col, 0.5 * a * on); b.restore(); } }); });
+      for (const q of trackM()) if (near2(...q.mid, 160)) sideList(q.mid[0]).push(...faces(b, P, q.M, {}, L, { beams: B }));
+      const cu = cometAt(T); if (cu >= 0 && cu < 1.12 && T < 93 + Z) { const list = Array.from({ length: 12 }, (_, i) => cu - 0.1 * (1 - i / 11)).filter(x => x > 0.004 && x < 0.996).map(x => add(trackAt(x), [0, 9, 0])), pts = list.map(w => P.proj(w)).filter(Boolean); if (pts.length > 1) { const h = pts[pts.length - 1], z = P.f / h[2], al = phase(cu, 0, 0.09), head = al * (1 - phase(cu, 0.94, 0.995)); sideList(list[list.length - 1][0]).push({ d: depthKey(P, list[list.length - 1]) - 12, draw: () => { b.save(); b.globalCompositeOperation = 'lighter'; b.globalAlpha *= al; for (let i = 1; i < pts.length; i++) { const e = (i / (pts.length - 1)) ** 1.6; line(b, [pts[i - 1].slice(0, 2), pts[i].slice(0, 2)], rgba('#4ab4ff', 0.34 * e), 13 * z * e); line(b, [pts[i - 1].slice(0, 2), pts[i].slice(0, 2)], rgba('#c4f0ff', 0.8 * e), 4.6 * z * e); }; b.restore(); if (head > 0) { bloom(b, h[0], h[1], 24 * z, '#7fd8ff', 0.8 * head); disc(b, h[0], h[1], 6.4 * z, rgba('#f4fdff', head)); } } }); } }
     }
     // --- the black hole, with everything behind it bent round it
     if (size > 0.05) { const at = [HOLE[0], lerp(-30, 46, rise(T, OPEN + 1.6, OPEN + 6)), HOLE[1]], d = depthKey(P, at); items.push({ d, draw: () => { const v = P.proj(at); if (!v) return; const u = P.f / v[2]; warpRound(b, v[0], v[1], size * 5.2 * 1.42 * u, size * 27 * u); const rot = turn(0.13, 0, 0.1); blackHole(b, P, at, size, { t: T, R: rot, spin: 1, power: rise(T, OPEN + 2.4, OPEN + 7) * (1 - 0.75 * rise(T, GONE + 0.2, GONE + 2)), warm: lerp(0.8, 1.06, rise(T, OPEN + 3, OPEN + 8)) }); b.save(); b.globalCompositeOperation = 'lighter'; glow(b, v[0], v[1], size * 26 * u, '#ff9a48', 0.2 * min(1, size / 7)); b.restore(); } }); }
     if (!benchOff('effects') && T > OPEN + 1 && T < GONE + 1) dustIn(items, b, P, T);
     // --- the balls
-    if (ballOn && T >= 31 && !away) { const dive = T > SPIN0 ? rise(T, GONE - 1.3, GONE - 0.1) : 0, d = depthKey(P, ball), q = P.proj(ball); if (q) items.push({ d: d - (riding(T) ? 0 : 6), draw: () => drawBall(b, P, ball, ballR(T), L, B, T, 1 - 0.82 * dive, dive) }); }
-    for (const i of [0, 1]) { const at = steelAt(i, T); if (at) items.push({ d: depthKey(P, at) - (at[1] > BR + 4 ? 0 : 6), draw: () => steel(at) }); }
+    const low = p => p && (p[1] < 0 ? [p[0], 0, p[2]] : p), trail = q => tail(q, P, T, t => low(ballAt(max(FIRE, t)))), round = T > SPIN0; // round the black hole the tail goes behind it with the ball
+    if (ballOn && round && !benchOff('effects')) items.push({ d: depthKey(P, ball) + 1, draw: () => trail(b) });
+    if (ballOn && T >= 31 && !away) { const dive = T > SPIN0 ? rise(T, GONE - 1.3, GONE - 0.1) : 0, d = depthKey(P, ball), q = P.proj(ball); if (q) items.push({ d: onTop(P, ball, d - (riding(T) ? 0 : 6)), draw: () => downHole(b, P, ball, X, Y, () => drawBall(b, P, ball, ballR(T), L, B, T, 1 - 0.82 * dive, dive)) }); }
+    for (const i of [0, 1]) { const at = steelAt(i, T); if (at) items.push({ d: onTop(P, at, depthKey(P, at) - (at[1] > BR + 4 ? 0 : 6)), draw: () => downHole(b, P, at, X, Y, () => steel(at)) }); }
     paint(items);
-    if (T < 31 && T > 21) capsuleShot(b, c, P, X, Y, T, L, B);
+    if (T < 31 && T > 21) { capsuleShot(b, c, P, X, Y, T, L, B); if (plunger && perchAt(T)[2] > 22) paint(plunger()); }
     if (eye[2] < 330) { if (lowFront) solidFront(); if (T < 34) keyStand(b, c, P, T, o.key); }
-    sides.forEach((s, i) => { if (near[i]) solid(rails[i](), {}, { neon }); });
+    sides.forEach((s, i) => { if (near[i]) { solid(rails[i](), {}, { neon: sideNeon }); paint(late[i]); } });
     if (near[0]) mini();
     if (gala > 0 && gala < 13) starRain(b, P, gala);
     // --- light in the air: the ball's tail, shots, knocks
     if (!benchOff('effects')) {
-      if (ballOn && T > FIRE) tail(c, P, T, t => ballAt(max(FIRE, t)));
-      for (const i of [0, 1]) if (steelAt(i, T) && steelAt(i, T - 0.4)) tail(c, P, T, t => steelAt(i, t), '#b8d4ff');
+      if (ballOn && T > FIRE && !round) trail(c);
+      for (const i of [0, 1]) { const S = STEEL()[i], end = S[S.length - 1].b - 0.001; if (T < end + 0.4 && steelAt(i, T - 0.4)) tail(c, P, T, t => low(steelAt(i, min(t, end))), '#b8d4ff'); }
       for (const [t0, from, to, d] of BOLTS) { const u = phase(T, t0, t0 + d); if (u <= 0 || u >= 1) continue; const p = P.proj(mid(from, to, u)), q = P.proj(mid(from, to, max(0, u - 0.13))); if (p && q) { const z = P.f / p[2]; line(c, [q.slice(0, 2), p.slice(0, 2)], rgba(jark, 0.55), 13 * z); line(c, [q.slice(0, 2), p.slice(0, 2)], '#ffd8d0', 4 * z); glow(c, p[0], p[1], 34 * z, jark, 0.8); } }
       for (const [t0, at, col, big] of KNOCKS()) { const u = phase(T, t0, t0 + 0.75); if (u <= 0 || u >= 1) continue; const p = P.proj(at); if (!p) continue; const z = P.f / p[2] * big, e = 1 - (1 - u) ** 3; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 70 * z, col, 0.7 * (1 - u)); ring(c, p[0], p[1], (14 + 44 * e) * z, rgba(col, (big > 1 ? 0.5 : 0.8) * (1 - u)), (big > 1.5 ? 1.5 : big > 1 ? 2 : 3.4) * z * (1 - u) + 0.5); for (let i = 0; i < 16; i++) { const a = noise(i + t0) * tau, r = (18 + 74 * noise(i + 3 + t0) * e) * z; line(c, [[p[0] + cos(a) * r, p[1] + sin(a) * r * 0.8], [p[0] + cos(a) * (r + 13 * z * (1 - u)), p[1] + sin(a) * (r + 13 * z * (1 - u)) * 0.8]], rgba(i % 3 ? goldH : col, 1 - u), max(1, 2 * z)); } c.restore(); }
     }
@@ -544,7 +554,7 @@
     box(g, 330, 26, 340, 290, fade(g, 330, 26, 330, 316, '#59627f', '#2b3150', '#161a30')); g.strokeStyle = edge; g.lineWidth = 7; g.strokeRect(330, 26, 340, 290);
     for (const x of [415, 585]) { box(g, x - 46, 56, 92, 104, '#0b0d1c'); g.strokeStyle = '#8c96b8'; g.lineWidth = 4; g.strokeRect(x - 46, 56, 92, 104); box(g, x - 5, 72, 10, 66, lit ? '#ff7a3a' : '#04050c'); if (lit) glow(g, x, 105, 46, '#ff7a3a', 0.7); box(g, x - 34, 226, 68, 62, '#05060f'); g.strokeRect(x - 34, 226, 68, 62); }
     g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 30px ' + FONT; g.fillText('1 KEY 1 GAME', w / 2, 193, 300); })));
-  function namePlate(b, P, on) { const z = SCR.z - 26, q = [[-150, 58], [150, 58], [150, 164], [-150, 164]].map(([x, y]) => [x, y, z]); plateArt().forEach((pic, i) => { const a = i ? on : 1; if (a <= 0) return; b.save(); b.globalAlpha *= a; pin(b, P, q, pic, { alpha: true, nu: 4, nv: 2 }); b.restore(); }); const m = P.proj([0, 108, z]); if (m && on > 0) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 190 * P.f / m[2], gold, 0.16 * on); b.restore(); } }
+  function namePlate(b, P, on) { const z = SCR.z - 26, q = [[-150, 58], [150, 58], [150, 164], [-150, 164]].map(([x, y]) => [x, y, z]); plateArt().forEach((pic, i) => { const a = i ? on : 1; if (a <= 0) return; b.save(); b.globalAlpha *= a; pin(b, P, q, pic, { alpha: true, nu: 4, nv: 2, steady: true }); b.restore(); }); const m = P.proj([0, 108, z]); if (m && on > 0) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 190 * P.f / m[2], gold, 0.16 * on); b.restore(); } }
   function corners(b, P, on) {
     for (const s of sides) { const arc = Array.from({ length: 13 }, (_, i) => archAt(PI / 2 * (i / 12))).map(([x, z]) => [s * x, z]), pts = [...arc, [0, 1198], [s * 304, 1198], [s * 304, ARCH]];
       for (let i = 0; i < 12; i++) { const [a, z0] = arc[i], [a2, z2] = arc[i + 1], far = q => i < 6 ? [s * 304, q] : [q, 1198]; onFloor(b, P, i < 6 ? [arc[i], arc[i + 1], [s * 304, lerp(ARCH, 1198, (i + 1) / 6)], [s * 304, lerp(ARCH, 1198, i / 6)]] : [arc[i], arc[i + 1], [s * lerp(304, 0, (i - 5) / 6), 1198], [s * lerp(304, 0, (i - 6) / 6), 1198]], 42, tint(tint('#141a4c', '#2c3a9c', 0.4 + 0.5 * noise(i)), '#4c5cd0', 0.25 * on)); }
@@ -554,8 +564,8 @@
   const smoke = lazy(() => [0, 1].map(i => puff(i * 7 + 2, { hi: '#a8a4c8', mid: '#4c4868', lo: '#14122a' })));
   const pullAt = T => ease(phase(T, 31.8, 34.8)) * (T < FIRE ? 1 + 0.012 * sin(T * 40) * rise(T, 34.6, 35.4) : max(0, 1 - (T - FIRE) / 0.06) - 0.1 * sin((T - FIRE) * 50) * exp(-(T - FIRE) * 9));
   const BOLTS = [[76.55, [214, 36, 720], [-230, 20, 640], 0.75], [76.9, [214, 36, 655], [-230, 20, 560], 0.75], [77.2, [214, 36, 590], [-230, 20, 470], 0.75], [77.15 + Z, [CX, 56, 570], [2, 22, 196], 1.34]];
-  const KNOCKS = lazy(() => { const K = PATH().K, h = p => [p[0], 24, p[1]]; const tip = (t, right) => [t, right ? [6, 22, 112] : [-56, 22, 112], goldH, 0.6]; return [...K.map((p, i) => { const q = BUMP[HITS[i][1]]; return [HITS[i][0], h([lerp(q.at[0], p[0], 0.76), lerp(q.at[1], p[1], 0.76)]), q.col, 1]; }), ...PATH().KM.flat().map((p, i) => { const q = MOONS[MHITS[i][1]]; return [MHITS[i][0], [lerp(q.at[0], p[0], 0.6), MY + 24, lerp(q.at[1], p[1], 0.6)], '#9ad0ff', 0.7]; }),
-      ...[590, 655, 720].map((z, i) => [SHIPT[i], [-254, 30, z], jark, 0.85]), tip(50), tip(71.1, 1), tip(84.8, 1), tip(104.6), tip(107.2, 1), tip(108.3), tip(109.3, 1), tip(111.2), tip(116.8, 1), tip(SHOT), [KICK, [SCOOP[0], 26, SCOOP[1]], '#7fd8ff', 1.1], [TOPSTAR, [-480, MY + 30, 936], '#ffe14a', 1],
+  const KNOCKS = lazy(() => { const K = PATH().K, h = p => [p[0], 24, p[1]]; const tip = (t, right) => [t, right ? [2, 22, 118] : [-52, 22, 118], goldH, 0.6]; return [...K.map((p, i) => { const q = BUMP[HITS[i][1]]; return [HITS[i][0], h([lerp(q.at[0], p[0], 0.76), lerp(q.at[1], p[1], 0.76)]), q.col, 1]; }), ...PATH().KM.flat().map((p, i) => { const q = MOONS[MHITS[i][1]]; return [MHITS[i][0], [lerp(q.at[0], p[0], 0.6), MY + 24, lerp(q.at[1], p[1], 0.6)], '#9ad0ff', 0.7]; }),
+      ...[590, 655, 720].map((z, i) => [SHIPT[i], [-254, 30, z], jark, 0.85]), tip(50), tip(71.1, 1), tip(84.8, 1), tip(104.6), tip(107.2, 1), tip(108.3), tip(109.3), tip(111.2), tip(116.8), [108.95, [206, 28, 592], jark, 0.5], [114.2, [206, 28, 604], jark, 0.5], tip(SHOT), [KICK, [SCOOP[0], 26, SCOOP[1]], '#7fd8ff', 1.1], [TOPSTAR, [-480, MY + 30, 936], '#ffe14a', 1],
       ...PYL.map((t, i) => [t, [POSTS[i][0], 34, POSTS[i][1] - 14], jark, 1.2]), [SAVE, [CX, 28, 46], '#dfe8ff', 1.3], [DENT, [CX, 40, 578], '#ffb060', 1.3], [78.5 + Z, [-1, 24, 200], jark, 0.8], [SMASH, [CX, 40, 578], '#ffb060', 2]]; });
   // Specks torn off the table and drawn round and in.
   function dustIn(items, b, P, T) {
@@ -566,6 +576,13 @@
     items.push({ d: 1e4, draw: go(back) }, { d: depthKey(P, [HOLE[0], 46, HOLE[1]]) - 30, draw: go(fr) });
   }
   // The capsule rolling: a marble when it is small, the real thing when we are close.
+  // A ball going down the scoop shows through the hole and above its back half, never over the floor in front of it.
+  function downHole(b, P, at, X, Y, draw) {
+    if (at[1] >= BR - 0.5 || hypot(at[0] - SCOOP[0], at[2] - SCOOP[1]) > 28) return draw();
+    const rim = roundPts(SCOOP, 24, 28).map(p => P.proj([p[0], 0, p[1]])); if (rim.some(p => !p)) return draw();
+    const y = rim.reduce((a, p) => a + p[1], 0) / rim.length, turn = rim.reduce((a, p, i) => { const q = rim[(i + 1) % rim.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+    b.save(); b.beginPath(); pathOf(b, turn > 0 ? rim : rim.reverse()); b.closePath(); if (at[1] > -BR) b.rect(-X * 2, -Y * 3, X * 4, y + Y * 3); b.clip(); draw(); b.restore();
+  }
   function drawBall(b, P, at, R, L, B, T, s = 1, deepRed = 0) {
     const q = P.proj(at); if (!q) return; const r = BR * P.f / q[2] * s;
     b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], r * (T > SHOT ? 3.6 : 2.7), deepRed > 0.3 ? '#ff3a18' : '#ffcf7a', (T > SHOT ? 0.85 : 0.55) * (1 - deepRed * 0.5)); b.restore();
@@ -591,7 +608,7 @@
     const e = [cos(yaw), sin(yaw)], y0 = max(tipY, 49), at = (s, y, z = 0) => [CX + s * w * e[0] - z * e[1], y, KZ + s * w * e[1] + z * e[0]], cut = (y0 - tipY) / 150;
     if (go < 1 && start) { const o = P.proj([CX, bowY, KZ]), z1 = P.f / o[2] * KS, x = lerp(start.at[0], o[0], go), y = lerp(start.at[1], o[1], go), z = lerp(start.z, z1, go); glow(b, x, y, 260 * z, '#8a9aff', 0.4 * go); b.drawImage(pic, x - 120 * z, y - 106 * z, 240 * z, 545 * z); return; }
     const back = P.proj([CX, bowY, KZ]); if (!back) return; const z = P.f / back[2]; b.save(); b.globalCompositeOperation = 'lighter'; glow(b, back[0], back[1], 78 * z, tint('#8a9aff', gold, lit), 0.4 + 0.2 * lit); b.restore();
-    const edge = abs(e[0]); for (const k of edge < 0.96 ? [1.6, 0.8, 0, -0.8, -1.6] : [0]) pin(b, P, [at(-1, y0, k), at(1, y0, k), at(1, topY, k), at(-1, topY, k)], pic, { alpha: true, nu: 2, nv: 2, part: [0, 0, pic.width, pic.height * (1 - cut)] });
+    const edge = abs(e[0]); for (const k of edge < 0.9999 ? [1.6, 0.8, 0, -0.8, -1.6] : [0]) pin(b, P, [at(-1, y0, k), at(1, y0, k), at(1, topY, k), at(-1, topY, k)], pic, { alpha: true, nu: 2, nv: 4, steady: true, part: [0, 0, pic.width, pic.height * (1 - cut)] });
     if (lit > 0 && edge > 0.5) { const pts = [[62, 132], [92, 112], [118, 124], [142, 104], [168, 116], [178, 142]].map(([x, y]) => P.proj(at((x - 120) / 120, topY - y * KS, -0.5))); if (pts.every(Boolean)) { c.save(); c.globalAlpha *= (edge - 0.5) * 2 * rise(T, CLICK + 1, CLICK + 1.8); c.globalCompositeOperation = 'lighter'; line(c, pts, rgba(goldH, 0.7), 1.2 * z); pts.forEach(p => glow(c, p[0], p[1], 9 * z, gold, 0.9)); c.restore(); } }
   }
   // Two red glints leave the key, fall into the open capsule as the stripes, and it shuts.
@@ -602,8 +619,9 @@
     const up = app(tilt, [0, 1, 0]), R = tilt, look = { ...stripeLook(0.42), gem: mats.glow(tint('#5a2018', '#ff6a4a', rise(T, 28.7, 29.4))) }, items = [...faces(b, P, cup(), { at, R }, L, { beams: B }), ...closer(1, faces(b, P, belt(), { at, R: mul(R, turn(0, tw, 0)) }, L, { look, beams: B }))];
     if (fall > 0) { const e = ease(fall), from = [CX, 134, KZ - 6], over1 = add(at, up, 74), hold = add(at, up, 4), p = e < 0.62 ? add(mid(from, over1, e / 0.62), [0, 70 * sin(e / 0.62 * PI), -30 * sin(e / 0.62 * PI)]) : mid(over1, hold, ease((e - 0.62) / 0.38)), spin1 = (1 - ease(phase(fall, 0.3, 0.95))) * 7, s = lerp(0.24, 0.6, rise(fall, 0, 0.4)); const q = P.proj(p); if (q) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], 60 * P.f / q[2] * s * 1.4, red, 0.8 * (1 - 0.6 * shut)); b.restore(); }
       items.push(...closer(4, faces(b, P, stripes(), { at: p, R: mul(R, turn(0, spin1, spin1 * 0.4)), scale: s }, L, { look, beams: B }))); }
+    const meet = phase(T, 30.2, 31); if (meet > 0) { const q = P.proj(at); if (q) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], BR * 2.7 * P.f / q[2], '#ffcf7a', 0.55 * meet); b.restore(); } } // it takes on the light it has as the ball
     paint(items); const top = add(at, up, gap); paint(faces(b, P, dome(), { at: top, R: mul(R, turn(0.5 * (1 - shut), 0, 0)) }, L, { beams: B, seam: 0 }));
-    const done = rise(T, 28.8, 30), q = P.proj(at); if (q) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], 70 * P.f / q[2], '#ffc060', 0.4 * done); b.restore(); const h = P.proj(add(top, norm([-0.5, 0.75, -0.5]), BR * 0.74)); if (h) { b.save(); b.translate(h[0], h[1]); b.rotate(-0.5); b.scale(1, 0.45); disc(b, 0, 0, 4.4 * P.f / h[2], rgba(white, 0.8)); b.restore(); } }
+    const done = rise(T, 28.8, 30), q = P.proj(at); if (q) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], 70 * P.f / q[2], '#ffc060', 0.4 * done * (1 - meet)); b.restore(); const h = P.proj(add(top, norm([-0.5, 0.75, -0.5]), BR * 0.74)); if (h) { b.save(); b.translate(h[0], h[1]); b.rotate(-0.5); b.scale(1, 0.45); disc(b, 0, 0, 4.4 * P.f / h[2], rgba(white, 0.8)); b.restore(); } }
   }
 
   // ================================= The screen: 100 by 120 dots =================================
@@ -732,7 +750,7 @@
     const D = dots(), v = P.view([0, (y0 + y1) / 2, SCR.z]); if (v[2] < 60) return;
     if (!benchOff('screen render')) D.show(floor(T * 15), g => T < SCREEN ? board(g, T) : show(g, min(34, T - SCREEN)));
     const px = DOT * P.f / v[2] * (min(innerWidth, innerHeight) / 1000) * min(root.devicePixelRatio || 1, 1.6), big = px > 2.6;
-    if (!benchOff('screen image')) pin(b, P, q, big ? D.pic : D.plain, { alpha: true, nu: 5, nv: 5 });
+    if (!benchOff('screen image')) pin(b, P, q, big ? D.pic : D.plain, { alpha: true, nu: 5, nv: 5, steady: true });
     const m = P.proj([0, (y0 + y1) / 2, SCR.z]); if (m && !benchOff('screen glow')) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 470 * P.f / m[2], '#ff9a34', T < CLICK ? 0.16 : 0.1 + 0.08 * rise(T, SCREEN, SCREEN + 2)); b.restore(); }
   }
 
