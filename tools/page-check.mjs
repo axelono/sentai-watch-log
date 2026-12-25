@@ -192,6 +192,45 @@ test('install preview plays through, with one named key image during the turn', 
   await close();
 });
 
+// The timeline of the key previews (js/timeline.js): dragged with a thumb inside an act, on to the last act, back to the
+// first, and let go near the end, with nothing of the skipped acts left on the page.
+for (const id of ['dynaman']) test(`timeline: ${id} jumps on and back, and still ends on the page`, { timeout: 120_000 }, async () => {
+  const { page, problems, close } = await open(`?sample&preview=${id}&fps&t=0:20`);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const now = () => page.evaluate(() => { const [m, s] = document.querySelector('#timeline output').textContent.split(':'); return m * 60 + parseInt(s, 10); });
+  const near = async (t, why) => { for (let i = 0; i < 120; i++) { if (!await page.locator('.skip-curtain').count() && Math.abs(await now() - t) < 6) return; await page.waitForTimeout(250); } assert.fail(`${why}: at ${await now()} s, wanted ${t} s`); };
+  const wake = async () => { if (await page.locator('#timeline.idle').count()) await page.touchscreen.tap(200, 400).catch(() => page.locator('#timeline-tap').click({ position: { x: 200, y: 400 } })); };
+  const slide = page.locator('#timeline input'), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const total = () => slide.evaluate(s => +s.max);
+  async function drag(t) {
+    await wake();
+    const box = await slide.boundingBox(), all = await total(), at = v => box.x + 8 + (box.width - 16) * v / all, y = box.y + box.height / 2, from = at(await now());
+    await touch('touchStart', from, y);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', from + (at(t) - from) * i / 8, y);
+    await touch('touchEnd');
+  }
+  await page.waitForFunction(() => document.querySelector('#timeline:not([hidden])'), null, { timeout: 30_000 });
+  await near(20, '&t=');
+  const all = await total();
+  await drag(35); await near(35, 'inside the act');
+  await wake(); await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  const held = await now(); await page.waitForTimeout(1500); assert.equal(await now(), held, 'paused');
+  await page.getByRole('button', { name: 'Forward 10 seconds' }).click(); await near(held + 10, 'forward 10 s');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await drag(all - 25); await near(all - 25, 'on to the last act');
+  assert.equal(await total(), all, 'the length was known from the start');
+  await drag(12); await near(12, 'back to the first act');
+  await drag(all - 1);
+  await page.waitForFunction(() => !document.getElementById('keys').inert, null, { timeout: 60_000 });
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('foreignObject canvas, .skip-curtain').count(), 0, 'left behind');
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('key-covers')), false);
+  assert.match(await page.locator('body > output').textContent(), /average/);
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 describe('base', () => {
   test('base: a room opens behind every floor, and a wing opening ends with the wing on the page', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample&remodel=20');
