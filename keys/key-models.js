@@ -1801,25 +1801,32 @@
       return m;
     }
     // The outline of what onto() left, grown by g on every side.
-    function path1(c, n, g) {
+    function path1(c, n, g, more) {
       let A = 0; for (let i = 0, j = n - 1; i < n; j = i++) A += PX[j] * PY[i] - PX[i] * PY[j]; const s = A >= 0 ? g : -g;
-      let px = PX[n - 1], py = PY[n - 1], x = PX[0], y = PY[0], l = sqrt((x - px) * (x - px) + (y - py) * (y - py)) || 1, x1 = (y - py) / l, y1 = (px - x) / l; c.beginPath();
+      let px = PX[n - 1], py = PY[n - 1], x = PX[0], y = PY[0], l = sqrt((x - px) * (x - px) + (y - py) * (y - py)) || 1, x1 = (y - py) / l, y1 = (px - x) / l; if (!more) c.beginPath();
       for (let i = 0; i < n; i++) { const j = i + 1 < n ? i + 1 : 0, qx = PX[j], qy = PY[j]; l = sqrt((qx - x) * (qx - x) + (qy - y) * (qy - y)) || 1; const x2 = (qy - y) / l, y2 = (x - qx) / l, w = s / max(0.5, 1 + x1 * x2 + y1 * y2); if (i) c.lineTo(x + (x1 + x2) * w, y + (y1 + y2) * w); else c.moveTo(x + (x1 + x2) * w, y + (y1 + y2) * w); x = qx; y = qy; x1 = x2; y1 = y2; }
       c.closePath();
     }
     let view = null; // the part of the stage that is seen, as faces() takes it in `lean`
+    // Pieces of one face that follow each other go down as one path: open1 is the face whose path is still open.
+    let open1 = null; const box1 = [0, 0, 0, 0];
+    function shut1() { const it = open1, c = it.c; open1 = null; c.fillStyle = it.dye(); c.fill(); if (it.det) { c.save(); c.clip(); it.det.draw(c, [...box1]); c.restore(); } }
     function show(P, g) {
-      const it = g.it; if (it.own) { const q = on2(P, g.p); if (q) it.draw(q); return; } if (!g.cut && !it.mode && !it.p) { it.draw(); return; }
+      const it = g.it; if (open1 && open1 !== it) shut1();
+      if (it.own) { const q = on2(P, g.p); if (q) it.draw(q); return; } if (!g.cut && !it.mode && !it.p) { it.draw(); return; }
       const n = onto(P, g.cut ? g.p : it.p || g.p); if (n < 3) return; let l = Infinity, r = -Infinity, t = Infinity, u = -Infinity; for (let i = 0; i < n; i++) { const x = PX[i], y = PY[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > u) u = y; }
-      if (view && (l > view.x1 || r < view.x0 || t > view.y1 || u < view.y0 || (r - l) * (u - t) * view.px * view.px < 0.6)) return;
-      const c = it.c; if (it.dye) { c.fillStyle = it.dye(); path1(c, n, 0.55); if (it.mode) { c.globalCompositeOperation = it.mode; c.fill(); c.globalCompositeOperation = 'source-over'; } else c.fill(); if (it.det) { c.save(); c.clip(); it.det.draw(c, [l, t, r, u]); c.restore(); } return; } c.save(); path1(c, n, 0.55); c.clip(); it.draw(null, [l, t, r, u]); c.restore();
+      if (view && (l > view.x1 || r < view.x0 || t > view.y1 || u < view.y0 || (r - l) * (u - t) * view.px * view.px < 2)) return;
+      const c = it.c;
+      if (it.dye && !it.mode) { path1(c, n, 0.55, open1 !== null); if (open1) { box1[0] = min(box1[0], l); box1[1] = min(box1[1], t); box1[2] = max(box1[2], r); box1[3] = max(box1[3], u); } else { open1 = it; box1[0] = l; box1[1] = t; box1[2] = r; box1[3] = u; } return; }
+      if (it.dye) { c.fillStyle = it.dye(); path1(c, n, 0.55); c.globalCompositeOperation = it.mode; c.fill(); c.globalCompositeOperation = 'source-over'; return; }
+      c.save(); path1(c, n, 0.55); c.clip(); it.draw(null, [l, t, r, u]); c.restore();
     }
     function paintAll(P, T, items, movers = [], box = null) {
       view = box; eye1.P = null; look1(P);
       if (!T.nodes.length) return; const S = openAt(T), e = P.pos; turn1++;
       for (const it of items) { const L = T.of.get(it.f); if (L) for (const g of L) if (!it.f.bent || !g.q || over(g.q, e) > 0) { if (g.seen === turn1) putAt(S, g.node, { ...g, it }); else { g.seen = turn1; g.it = it; putAt(S, g.node, g); } } } // two layers may lie on one face
       for (const m of movers) if (m) send(T, m, S, 0);
-      readAt(S, e, (L, atom) => { if (atom) L.sort(byFar); for (const g of L) show(P, g); }, M => mixed(P, M));
+      readAt(S, e, (L, atom) => { if (atom) L.sort(byFar); for (const g of L) show(P, g); }, M => mixed(P, M)); if (open1) shut1();
     }
     // One reading of a tree. What is to be painted is put at its nodes (putAt) and in the gaps, the spaces beside a node where no
     // node is (gapAt, id * 2 + side); then readAt goes through it from far to near, down only the branches that hold something.
