@@ -10,14 +10,16 @@
   'use strict';
   const { themes, svgEl, pageLayer, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, phase, rise, gate, noise, mix, polar, line, poly, disc, fade, glow, theatre, pose, box, ring, label, path,
-    frac, rgba, light, deep, curve, ramp, bolt: zap, ribbon, space, rig, model } = root.SentaiKeyTurnKit.canvas;
+    frac, rgba, light, deep, curve, ramp, cover, bolt: zap, ribbon, space, rig, model } = root.SentaiKeyTurnKit.canvas;
   const { mat, mats, lamps, beams, shine, css, block, lathe, loft, ball, tube, plate, surface, join, move, over, mirror, texture, grain, details, paint, spill, outline,
     sheet, figure, highrise, crate, slab, puff, billow, flames, robot, robotAt, robotLook, turn, vec } = model;
   const { sin, cos, PI, abs, min, max, floor, hypot, atan2, exp, pow } = Math;
+  // On a phone: suited figures keep their simpler bodies up close, and faces a few pixels wide get one colour (kit: canvas.lightSet).
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), FINE = LITE ? 700 : 300;
   // What a canvas shows, in the units it is drawn in now (true under any roll or zoom), and its pixels to a unit.
   const shown = c => {
     const m = c.getTransform(), det = m.a * m.d - m.b * m.c || 1, at = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => { const x = i * c.canvas.width - m.e, y = j * c.canvas.height - m.f; return [(m.d * x - m.c * y) / det, (m.a * y - m.b * x) / det]; });
-    return { x0: min(...at.map(p => p[0])), y0: min(...at.map(p => p[1])), x1: max(...at.map(p => p[0])), y1: max(...at.map(p => p[1])), px: hypot(m.a, m.b) };
+    return { x0: min(...at.map(p => p[0])), y0: min(...at.map(p => p[1])), x1: max(...at.map(p => p[0])), y1: max(...at.map(p => p[1])), px: hypot(m.a, m.b), grain: LITE ? 2 : 1 };
   };
   // Every model here is drawn the lean way (kit: faces' lean): once a face, and only what the canvas shows.
   const faces = (c, P, M, place, L, o) => model.faces(c, P, M, place, L, { lean: shown(c), ...o }), draw = (c, P, M, place, L, o) => paint(faces(c, P, M, place, L, o));
@@ -36,9 +38,12 @@
   const sides = [-1, 1];
 
   // A stage whose frame is skipped, not the scene, when something throws (the pixel scale under the first save stays).
-  function play(sc, ms, frame, end) {
+  // The picture fills the screen until the second `solid`; so long the page behind it is not painted (kit: canvas.cover).
+  function play(sc, ms, frame, end, solid = Infinity) {
     let told = false;
     return sc.shoot(ms, (b, c, t) => {
+      cover(t > 0.4 && t < solid);
+      if (t < solid) box(b, -sc.X, -sc.Y, 2 * sc.X, 2 * sc.Y, night); // nothing shows through where a roll leaves a corner bare
       try { frame(b, c, t); } catch (e) {
         for (const x of [b, c]) { for (let i = 0; i < 40; i++) x.restore(); x.save(); }
         if (!told) { told = true; root.console?.warn?.('GoGoFive: skipped a frame', e); }
@@ -270,15 +275,15 @@
   const demonMeshes = lazy(() => {
     const hide = mat('#1c0d18', { spec: 0.12, gloss: 10, wrap: 0.1, rim: 1.5 }), plateM = mat('#2a1220', { spec: 0.6, gloss: 26, rim: 1.9, metal: 0.2 }), horn = mat('#3a1c22', { spec: 0.8, gloss: 30, rim: 2.2 });
     const S = (y, rx, rz, z = 0, e = 2) => ({ y, rx, rz, z, e }), fold = (n, a) => (u, v) => a * (1 - v) * sin(u * tau * n) + 0.004 * sin(u * 60 + v * 9);
-    const hornOf = (pts, r) => sides.map(d => tube(pts.map(p => [p[0] * d, p[1], p[2] || 0]), u => r * (1 - u) ** 0.8 + 0.002, 8, horn));
-    const spikes = (list, l, r) => list.flatMap(([x, y, a]) => sides.map(d => tube([[d * x, y, 0], [d * (x + l * 0.5 * cos(a)), y + l * 0.5 * sin(a), 0], [d * (x + l * cos(a * 1.25)), y + l * sin(a * 1.25), 0]], u => r * (1 - u) + 0.001, 6, plateM)));
-    const arms = (sh, hand, r) => sides.flatMap(d => { const el = [(sh[0] + hand[0]) / 2 * d + d * 0.05, (sh[1] + hand[1]) / 2, 0.02], h = [d * hand[0], hand[1], -0.09]; return [tube([[d * sh[0], sh[1], 0], el, h], u => r * (1 - 0.35 * u), 8, hide), ...[-1, 0, 1].map(i => tube([h, [h[0] + d * 0.012 + i * 0.014, h[1] - 0.05, h[2] - 0.02], [h[0] + i * 0.02, h[1] - 0.1, h[2] - 0.03]], u => 0.011 * (1 - u) + 0.001, 5, horn))]; });
-    const head = (y, r, jaw = 0.8) => join(loft([S(y - r * 1.1, r * 0.35, r * 0.4, -r * 0.3), S(y - r * 0.6, r * jaw, r * 0.86, -r * 0.2), S(y, r, r * 1.02), S(y + r * 0.6, r * 0.8, r * 0.85), S(y + r, r * 0.2, r * 0.22)]).mesh(12, 7, hide), ...sides.map(d => move(block(r * 0.85, r * 0.22, r * 0.4, plateM, { bevel: r * 0.06 }), { at: [d * r * 0.45, y + r * 0.2, -r * 0.92], turn: [0.3, d * -0.2, d * 0.35] })));
+    const hornOf = (pts, r) => sides.map(d => tube(pts.map(p => [p[0] * d, p[1], p[2] || 0]), u => r * (1 - u) ** 0.8 + 0.002, 6, horn));
+    const spikes = (list, l, r) => list.flatMap(([x, y, a]) => sides.map(d => tube([[d * x, y, 0], [d * (x + l * 0.5 * cos(a)), y + l * 0.5 * sin(a), 0], [d * (x + l * cos(a * 1.25)), y + l * sin(a * 1.25), 0]], u => r * (1 - u) + 0.001, 4, plateM)));
+    const arms = (sh, hand, r) => sides.flatMap(d => { const el = [(sh[0] + hand[0]) / 2 * d + d * 0.05, (sh[1] + hand[1]) / 2, 0.02], h = [d * hand[0], hand[1], -0.09]; return [tube([[d * sh[0], sh[1], 0], el, h], u => r * (1 - 0.35 * u), 6, hide), ...[-1, 0, 1].map(i => tube([h, [h[0] + d * 0.012 + i * 0.014, h[1] - 0.05, h[2] - 0.02], [h[0] + i * 0.02, h[1] - 0.1, h[2] - 0.03]], u => 0.011 * (1 - u) + 0.001, 3, horn))]; });
+    const head = (y, r, jaw = 0.8) => join(loft([S(y - r * 1.1, r * 0.35, r * 0.4, -r * 0.3), S(y - r * 0.6, r * jaw, r * 0.86, -r * 0.2), S(y, r, r * 1.02), S(y + r * 0.6, r * 0.8, r * 0.85), S(y + r, r * 0.2, r * 0.22)]).mesh(10, 6, hide), ...sides.map(d => move(block(r * 0.85, r * 0.22, r * 0.4, plateM, { bevel: r * 0.06 }), { at: [d * r * 0.45, y + r * 0.2, -r * 0.92], turn: [0.3, d * -0.2, d * 0.35] })));
     return [
-      { at: 0.87, eye: 0.03, M: join(loft([S(0, 0.25, 0.2), S(0.2, 0.2, 0.16), S(0.48, 0.17, 0.13), S(0.66, 0.24, 0.14, 0, 2.3), S(0.74, 0.2, 0.12), S(0.79, 0.07, 0.07)]).mesh(26, 9, hide, { bump: fold(8, 0.022) }), head(0.86, 0.085), ...hornOf([[0.05, 0.91], [0.13, 0.95], [0.2, 1.05], [0.21, 1.2], [0.15, 1.3]], 0.034), ...spikes([[0.2, 0.7, 0.5], [0.22, 0.64, 0.15]], 0.15, 0.035), ...arms([0.22, 0.68], [0.29, 0.38], 0.042)) },
-      { at: 0.86, eye: 0.026, M: join(loft([S(0, 0.31, 0.24), S(0.24, 0.27, 0.2), S(0.5, 0.25, 0.18), S(0.68, 0.33, 0.18, 0, 2.5), S(0.77, 0.27, 0.15, 0, 2.3), S(0.81, 0.09, 0.09)]).mesh(28, 9, hide, { bump: fold(11, 0.016) }), head(0.87, 0.092, 0.95), move(lathe([[0.4, 0], [0.36, 0.06], [0.22, 0.16], [0.13, 0.17]], 18, plateM), { at: [0, 0.64, 0], scale: [0.98, 0.9, 0.56] }), ...[0, 1, 2, 3, 4].map(i => { const a = (i - 2) * 0.42; return tube([[sin(a) * 0.075, 0.93, 0], [sin(a) * 0.11, 1.0, 0], [sin(a) * 0.15, 1.05 + 0.05 * cos(a * 2), 0]], u => 0.022 * (1 - u) + 0.002, 7, horn); }), ...spikes([[0.33, 0.7, 0.25]], 0.13, 0.05), ...arms([0.31, 0.68], [0.36, 0.34], 0.06)) },
-      { at: 0.88, eye: 0.03, M: join(loft([S(0, 0.2, 0.17), S(0.25, 0.13, 0.11), S(0.5, 0.11, 0.09), S(0.68, 0.19, 0.11, 0, 2.2), S(0.76, 0.13, 0.09), S(0.81, 0.045, 0.05)]).mesh(24, 9, hide, { bump: fold(6, 0.026) }), head(0.88, 0.075, 0.62), ...hornOf([[0.04, 0.94], [0.08, 1.04], [0.2, 1.14], [0.34, 1.17], [0.42, 1.3]], 0.028), ...sides.map(d => move(plate([[0, 0], [0.2, 0.2], [0.13, -0.06], [0.24, -0.02], [0.13, -0.2], [0.03, -0.26]].map(([x, y]) => [x * d, y]), 0.02, plateM, { fan: true }), { at: [d * 0.12, 0.66, 0.08] })), ...arms([0.17, 0.7], [0.26, 0.3], 0.03)) },
-      { at: 0.8, eye: 0.03, M: join(loft([S(0, 0.29, 0.24), S(0.2, 0.25, 0.22), S(0.42, 0.25, 0.22, 0.02), S(0.6, 0.29, 0.22, 0.04, 2.2), S(0.72, 0.23, 0.18, 0.02), S(0.78, 0.09, 0.09, -0.05)]).mesh(26, 9, hide, { bump: (u, v) => fold(9, 0.02)(u, v) + (noise(floor(u * 26) * 3 + floor(v * 9)) - 0.5) * 0.02 }), move(head(0, 0.1, 1.05), { at: [0, 0.79, -0.08] }), ...hornOf([[0.07, 0.83, -0.08], [0.17, 0.86, -0.09], [0.24, 0.8, -0.15], [0.2, 0.72, -0.2]], 0.036), ...[0, 1, 2].map(i => tube([[(i - 1) * 0.1, 0.74, 0.14], [(i - 1) * 0.14, 0.84, 0.19], [(i - 1) * 0.16, 0.95 + (i === 1 ? 0.05 : 0), 0.2]], u => 0.034 * (1 - u) + 0.002, 7, plateM)), ...spikes([[0.27, 0.62, 0.7]], 0.14, 0.045), ...arms([0.27, 0.6], [0.34, 0.22], 0.055)) }
+      { at: 0.87, eye: 0.03, M: join(loft([S(0, 0.25, 0.2), S(0.2, 0.2, 0.16), S(0.48, 0.17, 0.13), S(0.66, 0.24, 0.14, 0, 2.3), S(0.74, 0.2, 0.12), S(0.79, 0.07, 0.07)]).mesh(18, 7, hide, { bump: fold(8, 0.022) }), head(0.86, 0.085), ...hornOf([[0.05, 0.91], [0.13, 0.95], [0.2, 1.05], [0.21, 1.2], [0.15, 1.3]], 0.034), ...spikes([[0.2, 0.7, 0.5], [0.22, 0.64, 0.15]], 0.15, 0.035), ...arms([0.22, 0.68], [0.29, 0.38], 0.042)) },
+      { at: 0.86, eye: 0.026, M: join(loft([S(0, 0.31, 0.24), S(0.24, 0.27, 0.2), S(0.5, 0.25, 0.18), S(0.68, 0.33, 0.18, 0, 2.5), S(0.77, 0.27, 0.15, 0, 2.3), S(0.81, 0.09, 0.09)]).mesh(18, 7, hide, { bump: fold(11, 0.016) }), head(0.87, 0.092, 0.95), move(lathe([[0.4, 0], [0.36, 0.06], [0.22, 0.16], [0.13, 0.17]], 18, plateM), { at: [0, 0.64, 0], scale: [0.98, 0.9, 0.56] }), ...[0, 1, 2, 3, 4].map(i => { const a = (i - 2) * 0.42; return tube([[sin(a) * 0.075, 0.93, 0], [sin(a) * 0.11, 1.0, 0], [sin(a) * 0.15, 1.05 + 0.05 * cos(a * 2), 0]], u => 0.022 * (1 - u) + 0.002, 7, horn); }), ...spikes([[0.33, 0.7, 0.25]], 0.13, 0.05), ...arms([0.31, 0.68], [0.36, 0.34], 0.06)) },
+      { at: 0.88, eye: 0.03, M: join(loft([S(0, 0.2, 0.17), S(0.25, 0.13, 0.11), S(0.5, 0.11, 0.09), S(0.68, 0.19, 0.11, 0, 2.2), S(0.76, 0.13, 0.09), S(0.81, 0.045, 0.05)]).mesh(18, 7, hide, { bump: fold(6, 0.026) }), head(0.88, 0.075, 0.62), ...hornOf([[0.04, 0.94], [0.08, 1.04], [0.2, 1.14], [0.34, 1.17], [0.42, 1.3]], 0.028), ...sides.map(d => move(plate([[0, 0], [0.2, 0.2], [0.13, -0.06], [0.24, -0.02], [0.13, -0.2], [0.03, -0.26]].map(([x, y]) => [x * d, y]), 0.02, plateM, { fan: true }), { at: [d * 0.12, 0.66, 0.08] })), ...arms([0.17, 0.7], [0.26, 0.3], 0.03)) },
+      { at: 0.8, eye: 0.03, M: join(loft([S(0, 0.29, 0.24), S(0.2, 0.25, 0.22), S(0.42, 0.25, 0.22, 0.02), S(0.6, 0.29, 0.22, 0.04, 2.2), S(0.72, 0.23, 0.18, 0.02), S(0.78, 0.09, 0.09, -0.05)]).mesh(18, 7, hide, { bump: (u, v) => fold(9, 0.02)(u, v) + (noise(floor(u * 18) * 3 + floor(v * 7)) - 0.5) * 0.02 }), move(head(0, 0.1, 1.05), { at: [0, 0.79, -0.08] }), ...hornOf([[0.07, 0.83, -0.08], [0.17, 0.86, -0.09], [0.24, 0.8, -0.15], [0.2, 0.72, -0.2]], 0.036), ...[0, 1, 2].map(i => tube([[(i - 1) * 0.1, 0.74, 0.14], [(i - 1) * 0.14, 0.84, 0.19], [(i - 1) * 0.16, 0.95 + (i === 1 ? 0.05 : 0), 0.2]], u => 0.034 * (1 - u) + 0.002, 7, plateM)), ...spikes([[0.27, 0.62, 0.7]], 0.14, 0.045), ...arms([0.27, 0.6], [0.34, 0.22], 0.055)) }
     ];
   });
   const familyLight = lazy(() => lamps({ sky: '#5a2a30', ground: '#ff5a24', amb: 0.5, rim: '#ff5030', sun: { dir: [0.05, -0.15, -1], col: '#ff5a2a', power: 0.32 } }));
@@ -998,7 +1003,7 @@
       for (const [who, x0, x1] of [[F2.suit, -X * 2, sweep], [F2.work, sweep, X * 2]]) {
         if (who === F2.suit ? sweep < x - 90 * s : sweep > x + 130 * s) continue;
         c.save(); c.beginPath(); c.rect(x0, -Y * 1.2, x1 - x0, Y * 2.4); c.clip();
-        J = who.draw(c, P, place, pose1, t, { L: RL, alpha: show, lean: shown(c) }) || J; c.restore();
+        J = who.draw(c, P, place, pose1, t, { L: RL, alpha: show, lean: shown(c), fine: who === F2.suit ? FINE : 170 }) || J; c.restore();
       }
       const hand = J?.joints.handL || [x + 28 * s, feet - 160 * s - 40 * s * arm];
       if (arm > 0.5 && suit < 0.5) glow(c, hand[0] - 12 * s, hand[1] + 26 * s, 30 * s, ice, (arm - 0.5) * 2 * show);
@@ -1587,7 +1592,7 @@
         let pose1 = rig.blend(raised(arm * (1 - crank) * (1 - hose)), pull1, crank); pose1 = rig.idle(rig.blend(pose1, spray1, hose), t, i * 2, 1);
         spill(b, P, [cx, 2, cz], 150, '#000000', 0.5, 'source-over'); spill(b, P, [cx, 2, cz], 260, col, 0.16 + 0.12 * st.power);
         const F2 = crewFigures()[i].suit; F2.shadow(b, P, body, pose1, K.L, { from: [0, HH - 500, 300], level: 2, a: 0.34 * st.power, size: 200, rays: 3, hull: true });
-        const J = F2.draw(c, P, body, pose1, t, { L: { ...K.L, points: strongest(K.L.points, [cx, 260, cz], 6), amb: K.L.amb * 1.25 }, lean: shown(c) }), hand = J?.joints.handL || [p[0] + 30 * s, p[1] - 200 * s];
+        const J = F2.draw(c, P, body, pose1, t, { L: { ...K.L, points: strongest(K.L.points, [cx, 260, cz], 6), amb: K.L.amb * 1.25 }, lean: shown(c), fine: FINE }), hand = J?.joints.handL || [p[0] + 30 * s, p[1] - 200 * s];
         void cl;
         if (crank && wheel) { const end = polar(wheel[0], wheel[1], turn1 + i * tau / 5, F / wheel[2] * 230), midp = [(hand[0] + end[0]) / 2, (hand[1] + end[1]) / 2 + 26 * (1 - abs(haul))], rope = []; for (let q = 0; q <= 12; q++) rope.push(curve(hand, midp, end, q / 12)); line(c, rope, rgba('#0a0e18', 0.7 * crank), 6); line(c, rope, rgba(col, 0.95 * crank), 3.6); line(c, rope.map(q => [q[0], q[1] - 1]), rgba(white, 0.5 * crank), 1); }
         if (hose > 0) {
@@ -1647,13 +1652,15 @@
       if (t < 2.5) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#08111f', 1 - rise(t, 0, 2.5)));
       // The bay fades as one picture, so nothing shows through anything else on the way out.
       if (fadeOut > 0) for (const q of [b, c]) { q.save(); q.globalCompositeOperation = 'destination-out'; box(q, -X, -Y, 2 * X, 2 * Y, rgba('#000000', fadeOut)); q.restore(); }
-    }).finished;
+    }, undefined, 40.8).finished;
   }
   const sign1 = v => v < 0 ? -1 : 1;
   const strongest = (points, p, n) => points.filter(q => q.power > 0.02).map(q => [q, q.power / (1 + ((q.at[0] - p[0]) ** 2 + (q.at[1] - p[1]) ** 2 + (q.at[2] - p[2]) ** 2) / (q.reach * q.reach))]).sort((a, b) => b[1] - a[1]).slice(0, n).map(q => q[0]);
 
   const flight = { duration: 41000, wake: false, trail, land };
   themes.gogofive = {
+    models: LITE ? 'light' : 'full',
+    bench: { covers: true, moments: [21, 40, 53, 75, 87, 108] },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };

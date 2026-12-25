@@ -845,7 +845,7 @@
     for (let i = 0; i <= 8; i++) line(c, [[0, i * h / 8], [w, i * h / 8]], 'rgba(0,0,0,.16)', 1);
   });
   // A lit box standing in the world, for plant, slabs and kerbs: its colour comes from the lamps at the middle of each side.
-  function crate(c, P, s, m, B, add3) {
+  function crate(c, P, s, m, B, add3, least = 0.4) {
     const V = space.corners(s), e = P.pos, o = [0, 1, 2].map(i => (V[0][i] + V[7][i]) / 2);
     for (const f of [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5], [4, 5, 7, 6], [2, 3, 1, 0]]) {
       const a = V[f[0]], b = V[f[1]], d = V[f[3]], mid = [0, 1, 2].map(i => (V[f[0]][i] + V[f[2]][i]) / 2), n = norm(sub(mid, o));
@@ -853,7 +853,7 @@
       const q3 = f.map(i => P.view(V[i])), v = space.clipNear(q3, P.near), tint1 = k => add3 ? k.map((x, i) => min(1, x + add3[i])) : k;
       if (v.length < 3) continue;
       const q = v.map(P.screen), A = -space.area(q);
-      if (A < 0.4) continue;
+      if (A < least) continue;
       if (A > 500 && q3.every(p => p[2] > P.near)) fillLit(c, q, f.map(i => tint1(shine(m, n, V[i], B)))); else poly(c, q, css(tint1(shine(m, n, mid, B))));
       if (A > 90) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 0.7; c.beginPath(); for (const p of q) c.lineTo(p[0], p[1]); c.closePath(); c.stroke(); }
     }
@@ -1054,7 +1054,7 @@
       const g = lean ? clamp((big * min(bw, bd) - 3) / 2, 0, 1) / 2 : 0.5; if (g <= 0) continue; // too small to make out from far; it grows in
       bits.push({ d: hypot(bx - eye[0], bz - eye[2]), s: { x0: bx - bw * g, x1: bx + bw * g, z0: bz - bd * g, z1: bz + bd * g, y0: s.y1 - 5, y1: s.y1 - 5 + (hh + 5) * g * 2, xf: s.xf }, m: j ? grey : m });
     }
-    bits.sort((a2, b2) => b2.d - a2.d); for (const o of bits) crate(c, P, o.s, o.m, B, wash);
+    bits.sort((a2, b2) => b2.d - a2.d); for (const o of bits) crate(c, P, o.s, o.m, B, wash, lean ? 3 / (px * px) : undefined);
     if (noise(s.seed + 90) > 0.5) { const f = s.xf || (p => p), x = lerp(s.x0, s.x1, 0.3 + 0.4 * noise(s.seed + 92)), z = lerp(s.z0, s.z1, 0.3 + 0.4 * noise(s.seed + 93)), h = 26 + 46 * noise(s.seed + 91), wdth = max(0.7, 1300 / max(200, depth)); space.seg(c, P, f([x, s.y1, z]), f([x, s.y1 + h, z]), css(top.map(x2 => x2 * 0.8)), wdth); if (ar > 1500) for (const q2 of [0.6, 0.8]) space.seg(c, P, f([x - 6 * q2, s.y1 + h * q2, z]), f([x + 6 * q2, s.y1 + h * q2, z]), css(top.map(x2 => x2 * 0.8)), wdth * 0.7); }
   }
   highrise.bake = lit => farWalls.bake(lit);
@@ -1288,7 +1288,7 @@
       const v = P.view([place.x || 0, (place.y || 0) + 95 * (place.scale || 1), place.z || 0]);
       if (v[2] <= P.near * 2) return null;
       const L = more.L || opts.L || lamps({ sun: { dir: look.light || [-0.5, 0.8, -0.4], power: 0.85 }, amb: 0.42, haze: look.haze });
-      const tall = P.f * (place.scale || 1) * 185 / v[2], px = tall * scaleNow(), ps = [...parts(place, pose, px > 170 ? 1 : 0), ...(more.also ? more.also(px > 170 ? 1 : 0) : [])], items = [], joints = {}, wear1 = clothes(more.look), B = beams(L, P.pos);
+      const tall = P.f * (place.scale || 1) * 185 / v[2], px = tall * scaleNow(), fine = px > (more.fine || 170) ? 1 : 0, ps = [...parts(place, pose, fine), ...(more.also ? more.also(fine) : [])], items = [], joints = {}, wear1 = clothes(more.look), B = beams(L, P.pos);
       for (const p of ps) {
         const a = P.view(p.j.a), z = P.view(p.j.z);
         if (!(p.b in joints) && a[2] > P.near && z[2] > P.near) { joints[p.b] = P.screen(z); joints[p.b + 'Start'] = P.screen(a); }
