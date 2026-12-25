@@ -5,6 +5,7 @@ import { slab, walls, slabHeight, liftX } from './shell.js';
 import { outside } from './outside.js';
 import { roofWings } from './wings.js';
 import { roofFestive, roofFront } from './festive.js';
+import { events } from './events.js';
 
 const B = Math.PI / 2;
 export const roof = {
@@ -42,7 +43,7 @@ export const roof = {
     const x = liftX(e), w = full ? 74 : 44, h = full ? 66 : 40;
     e.layer(c, 'head', 30, [x - w / 2 - 6, 0, x + w / 2 + 6, h + 16], g => { panel(g, era, x - w / 2, -h, w, h, 3); g.fillStyle = fade(g, 0, -h - 12, 0, -h, light(era.trim, 0.3), deep(era.trim, 0.3)); g.fillRect(x - w / 2 - 5, -h - 9, w + 10, 9); g.fillStyle = '#12161b'; g.fillRect(x - w * 0.28, -h * 0.76, w * 0.56, h * 0.76); g.fillStyle = rgba(era.lamp, 0.55); g.fillRect(x - w * 0.24, -h * 0.7, w * 0.48, h * 0.7); line(g, [[x, -h * 0.7], [x, 0]], '#12161b', 2); hazard(g, x - w / 2, -7, w, 7, era.floorLine); });
     e.layer(c, 'rail', 6, [-open - 30, 0, open + 30, 30], g => { const y = full ? -26 : -17; for (let q = -open - 30; q <= open + 30; q += full ? 46 : 30) pipe(g, [[q, 0], [q, y]], 1.2, era.steel); for (const f of [1, 0.52]) pipe(g, [[-open - 30, y * f], [open + 30, y * f]], 1.2, light(era.steel, 0.2)); });
-    roofFront(c, e);
+    roofFront(c, e); events(c, e, 'roof');
     if (full) for (const s of [-1, 1]) { c.fillStyle = fade(c, 0, 0, 0, e.slab, light(era.concrete, 0.1), era.concreteDeep); c.fillRect(s > 0 ? open : -open - 30, 0, 30, e.slab); }
     slab(c, e, era, '2F · COMMAND DECK');
   },

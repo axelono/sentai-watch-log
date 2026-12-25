@@ -27,6 +27,7 @@
 @keyframes festive-hop { 0% { transform:translate(-24px,0) } 38% { transform:translate(30px,0) } 50% { transform:translate(50px,-17px) } 62% { transform:translate(70px,0) } 100% { transform:translate(132px,0) } }
 @keyframes festive-trek { from { transform:translateX(-52px) } to { transform:translateX(122px) } }
 @keyframes festive-fall { from { transform:translateY(-22px) } to { transform:translateY(0) } }
-.festive-preview { position:sticky; top:0; z-index:70; display:flex; gap:5px; padding:5px; background:#0c1016f2; box-shadow:0 2px 8px #000a }
+.festive-preview { position:sticky; top:0; z-index:70; display:flex; flex-wrap:wrap; gap:5px; padding:5px; background:#0c1016f2; box-shadow:0 2px 8px #000a }
 .festive-preview .console-select { flex:1 1 0; min-width:0; min-height:44px; padding-inline:9px 22px; font-size:15px; background-position:right 7px center }
-.festive-preview .console-select:last-child { flex:0 0 72px }
+.festive-preview .console-select[name=year] { flex:0 0 72px }
+@media (max-width:739px) { .festive-preview .console-select[name=event] { flex:1 0 100% } }

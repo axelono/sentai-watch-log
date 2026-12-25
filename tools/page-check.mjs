@@ -74,6 +74,8 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
 const looping = page => page.evaluate(() =>
   document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).length);
 
+async function until(ask, want) { for (let i = 0; i < 60; i++) { if (await ask() === want) return; await new Promise(done => setTimeout(done, 250)); } assert.equal(await ask(), want); }
+
 for (const [name, query, file] of LOGS) {
   describe(`${name} at 412 px`, () => {
     test('loads its own log with no console messages, failed requests or horizontal overflow', async () => {
@@ -267,6 +269,17 @@ describe('base', () => {
     await page.mouse.click(200, 30);
     await page.waitForFunction(() => document.getElementById('panel').hidden, null, { timeout: 5_000 });
     assert.equal(await panel.evaluate(p => p.hasAttribute('popover')), false);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('holidays: a random event plays on its floor, and Pause motion ends it', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?date=2026-12-25T15:00&event=salute:0');
+    const playing = () => page.evaluate(async () => (await import(new URL('js/base/events.js', document.baseURI).href)).playing('salute'));
+    await page.locator('[data-floor="deck"]').scrollIntoViewIfNeeded();
+    await until(playing, true);
+    await page.getByRole('button', { name: 'Pause motion' }).click();
+    await until(playing, false);
     assert.deepEqual(problems, []);
     await close();
   });

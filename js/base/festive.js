@@ -11,6 +11,7 @@ import { crewHat, santaHat } from './hats.js';
 import { wear, hatSpot } from './wear.js';
 import { standBig } from './zodiac.js';
 import { show } from './fireworks.js';
+import { playing, mistle, moved } from './events.js';
 import { party, asleep } from './party.js';
 import { hangarBack, hangarFront, parcels, roofBack, roofFront, deckBack, deckFront, hallBack, hallFront, rimPine, pine, bigBow } from './decor.js';
 export { deckBack, deckFront, hallBack, hallFront, roofFront };
@@ -94,7 +95,7 @@ export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launch
   }
   const x = full ? half * 0.07 : e.open * 0.68, z = full ? 70 : 30, tall = full ? 210 : 158, L = { half, top, full, stage, R, n };
   if (day.part) party(c, e, L);
-  if (p.has('mistletoe')) { const X = e.open * (full ? -0.66 : -0.45), H = full ? 110 : 92, Z = full ? 60 : 24; mistletoe(c, e, X, Z, H, stage); spot(e, 'couple', X, H * 0.85, Z, H * 0.8, H * 1.7); }
+  if (p.has('mistletoe')) { const { x: X, z: Z, tall: H } = mistle(e); mistletoe(c, e, X, Z, H, stage); spot(e, 'couple', X, H * 0.85, Z, H * 0.8, H * 1.7); }
   wear2(e, R, n, launched);
   if (!p.has('tree')) { hangarFront(c, e, G); return; }
   tree(c, e, x, z, tall, stage); spot(e, 'tree', x, tall * 0.62, z, tall * 0.6, tall * 0.8);
@@ -102,7 +103,7 @@ export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launch
   const kings = p.has('boots') ? 'boots' : p.has('gifts') ? 'gifts' : null;
   if (kings) {
     if (kings === 'gifts') tracks(c, e, x - tall * 0.3);
-    e.layer(c, kings, z - 14, [x - tall * (full ? 0.86 : 0.62), -8, x + tall * 0.42, tall * 0.34], g => { boots(g, x - tall * 0.08, tall, kings === 'gifts'); if (kings === 'boots') bucket(g, x - tall * (full ? 0.7 : 0.54), tall * 0.13); });
+    e.layer(c, kings + (moved.hide.has('boot') ? ' less one' : ''), z - 14, [x - tall * (full ? 0.86 : 0.62), -8, x + tall * 0.42, tall * 0.34], g => { boots(g, x - tall * 0.08, tall, kings === 'gifts'); if (kings === 'boots') bucket(g, x - tall * (full ? 0.7 : 0.54), tall * 0.13); });
     spot(e, kings, x - tall * 0.1, tall * 0.09, z - 14, tall * 0.9, tall * 0.24);
   }
   hangarFront(c, e, G);
@@ -220,17 +221,19 @@ function mistletoe(c, e, x, z, h, stage) {
     for (const [a, b] of [[-0.3, 1.1], [0.32, 1.15], [0, 1.5], [0.05, 0.98]]) { disc(g, X + a * s, Y + b * s, s * 0.21, '#b9c4b0'); disc(g, X + a * s - s * 0.04, Y + b * s - s * 0.05, s * 0.16, '#ffffff'); }
     for (const q of [-1, 1]) poly(g, [[X, Y + s * 0.6], [X + q * s * 0.85, Y + s * 0.15], [X + q * s * 0.8, Y + s * 0.95]], '#e2303a', '#7c1118', 1);
   });
-  const two = couple();
-  if (!two) return;
+  // they meet here now and then (events.js); while nothing moves they stay
+  if (!e.still || playing('mistletoe')) return;
+  const two = couple(); if (!two) return;
   blot(c, e, x, 0, z, h * 0.36, 0.5);
-  e.cut(c, two, x, 0, z, h * FRAME.tall, { foot: FRAME.foot, w: h * FRAME.tall * two.width / two.height });
-  const u = e.still ? 0.45 : e.t / 5.5 % 1, q = e.at(x + h * (0.3 + 0.05 * Math.sin(u * 5)), h * (1.02 + 0.34 * u), z - 2);
+  e.cut(c, two.pic, x, 0, z, h * FRAME.tall, { foot: FRAME.foot, w: h * FRAME.tall * 220 / 184, part: two.part });
+  const u = 0.45, q = e.at(x + h * (0.3 + 0.05 * Math.sin(u * 5)), h * (1.02 + 0.34 * u), z - 2);
   heart(c, q[0], q[1], h * 0.085 * e.s(z) * (0.75 + 0.35 * u), Math.min(1, u * 5, (1 - u) * 3));
 }
 // On the eve of Three Kings, shoes go out with grass for the camels: five work boots, one for each colour.
 // full: the morning after, with a present in each instead of the grass.
 function boots(g, x, h, full = false) {
   BULBS.forEach((col, i) => {
+    if (!i && moved.hide.has('boot')) return; // a camel has it (events.js)
     const X = x + (i - 2) * h * 0.165, s = h * 0.085;
     if (full) {
       const a = BULBS[(i + 2) % 5], b = BULBS[(i + 4) % 5], w = s * 1.05, y = -s * (2.5 + 0.35 * (i % 2)); g.save(); g.translate(X - s * 0.05, y); g.rotate((i % 2 ? 1 : -1) * 0.12); g.fillStyle = fade(g, -w / 2, 0, w / 2, 0, light(a, 0.25), a, deep(a, 0.4)); g.fillRect(-w / 2, 0, w, s * 1.1); g.fillStyle = b; g.fillRect(-w * 0.1, 0, w * 0.2, s * 1.1); for (const q of [-1, 1]) poly(g, [[0, 0], [q * w * 0.36, -s * 0.46], [q * w * 0.42, -s * 0.04]], b, deep(b, 0.4), 0.8); g.restore();

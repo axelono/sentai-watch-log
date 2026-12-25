@@ -6,6 +6,7 @@ import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, 
 import { models, crew, stand, walker, blot, forklift, crate, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, flatFont, plateFont, screenFont, once } from './props.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { hangarFestive, dayOff } from './festive.js';
+import { events } from './events.js';
 import { outside } from './outside.js';
 import { cave, assembly, control, silo, arms, heat, weld } from './stages.js';
 import { trophies, garage, people } from './extras.js';
@@ -60,7 +61,7 @@ export const hangar = {
     if (stage) dais(c, e, era, R, L); else cave.stand(c, e, h);
     if (stage === 4) silo.steam(c, e, h);
     if (!off) { shift(c, e, h, stage); people(c, e, h); }
-    hangarFestive(c, e, { ...h, stage });
+    hangarFestive(c, e, { ...h, stage }); events(c, e, 'hangar', h);
     if (stage) e.layer(c, 'front', 40, [-open * 1.1, top - 74, open * 1.1, top + 20], g => {
       girder(g, -open * 1.1, -top - 2, open * 1.1, full ? 34 : 24, era.steel);
       for (const s of [-1, 1]) lampStrip(g, R.x + s * R.h * 0.42, -top + (full ? 38 : 28), 58, era, 8);

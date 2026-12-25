@@ -7,6 +7,7 @@ import { sheet, plateFont } from './props.js';
 import { day } from './day.js';
 import { spot } from './taps.js';
 import { standProp, prop } from './festive-art.js';
+import { moved } from './events.js';
 
 const FIVE = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0'];
 const up = piece => day.up.has(piece), makeOf = e => e.state.stage ?? 0;
@@ -129,9 +130,9 @@ export function roofFront(c, e) {
   if (up('lights')) swagged(c, e, 'railpine', 4, -o - 30, o + 30, full ? 27 : 17.5, { wide: full ? 116 : 62, drop: full ? 11 : 6.5, r: full ? 7 : 3.7, bows: full ? 10 : 5.6 });
   if (up('sleigh')) { // the robot reindeer, harnessed to more presents than they can pull
     const u = full ? 0.72 : 0.46, z = 60, x = full ? o * 0.02 : -o * 0.02, step = 118 * u, n = full ? 3 : 2, hop = i => e.still ? 0 : 1.6 * Math.max(0, Math.sin(e.t * 1.7 + i * 2.1)), head = x + step * (n - 0.4);
-    standProp(c, e, 'wagon0', x - 128 * u, 0, z, u * 1.42);
-    const P = (a, y) => e.at(a, y, z); c.beginPath(); c.moveTo(...P(x - 60 * u, 30 * u)); for (let i = 0; i < n; i++) c.quadraticCurveTo(...P(x + (i - 0.1) * step, 60 * u), ...P(x + (i + 0.42) * step, 84 * u)); c.strokeStyle = '#7a1712'; c.lineWidth = Math.max(1.4, 3 * u); c.stroke();
-    for (let i = 0; i < n; i++) standProp(c, e, 'deer', x + (i + 0.35) * step, hop(i), z - i, u);
+    const go = moved.sleigh; standProp(c, e, 'wagon0', x - 128 * u + go, 0, z, u * 1.42);
+    const P = (a, y) => e.at(a, y, z); c.beginPath(); c.moveTo(...P(x + go - 60 * u, 30 * u)); for (let i = 0; i < n; i++) c.quadraticCurveTo(...P(x + go + (i - 0.1) * step, 60 * u), ...P(x + go + (i + 0.42) * step, 84 * u)); c.strokeStyle = '#7a1712'; c.lineWidth = Math.max(1.4, 3 * u); c.stroke();
+    for (let i = 0; i < n; i++) standProp(c, e, 'deer', x + go + (i + 0.35) * step, hop(i) * (go ? 2.4 : 1), z - i, u, i === n - 1 && moved.bow ? { turn: moved.bow, up: 60 } : undefined);
     spot(e, 'sleigh', (x - 150 * u + head) / 2, 70 * u, z, head - x + 150 * u, 130 * u);
   }
   if (up('camels') && full) [0, 1, 2].forEach(i => standProp(c, e, 'camel' + i, o * (0.12 + i * 0.13), 0, 70 - i * 6, 0.7));
@@ -148,8 +149,8 @@ export function deckBack(c, e, top) {
 export function deckFront(c, e) {
   const full = e.full, o = e.open; if (!up('lights')) return;
   crib(c, e, o * (full ? -0.62 : -0.62), 14, full ? 0.66 : 0.5);
-  if (up('lucky')) { for (const s of [-1, 1]) standProp(c, e, s < 0 ? 'mochi' : 'daruma', s * o * (full ? 0.26 : 0.28), 0, 26, full ? 0.62 : 0.42); return; }
-  for (const s of [-1, 1]) standProp(c, e, 'soldier', s * o * (full ? 0.17 : 0.27), 0, 26, full ? 0.56 : 0.36, { flip: s > 0 });
+  if (up('lucky')) { for (const s of [-1, 1]) if (s < 0 || !moved.hide.has('daruma')) standProp(c, e, s < 0 ? 'mochi' : 'daruma', s * o * (full ? 0.26 : 0.28), 0, 26, full ? 0.62 : 0.42); return; }
+  for (const s of [-1, 1]) if (s > 0 || !moved.hide.has('soldier')) standProp(c, e, 'soldier', s * o * (full ? 0.17 : 0.27), 0, 26, full ? 0.56 : 0.36, { flip: s > 0 });
   if (full) for (const s of [-1, 1]) standProp(c, e, 'cane', s * o * 0.94, 0, 30, 0.7, { flip: s > 0 });
 }
 

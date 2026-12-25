@@ -56,7 +56,9 @@ export const headOf = who => who.bare || who.pose === 'weld' || who.pose?.starts
 export const mood = { hats: null, asleep: null };
 export function team(id) { const s = sheet('team'); return s.ok ? cell(s, seat.get(id) ?? 0, id[0] === 'r' ? id.slice(0, 2) : id[0], id.slice(/^[rm]/.test(id) ? 2 : 1)) : null; }
 // The couple under the mistletoe: their own picture, asked for only while it hangs.
-export function couple() { const s = sheet('couple'); return s.ok ? s.pic : null; }
+// a is the one who waits on the left, b on the right; kiss is the two of them.
+export const COUPLE = ['kiss', ...['a', 'b'].flatMap(q => [...WALK, 'stand', 'lean', 'shy'].map(p => q + p))], COUPLE_COLS = 6;
+export function couple(id = 'kiss') { const s = sheet('couple'), i = COUPLE.indexOf(id); return s.ok ? { pic: s.pic, part: [i % COUPLE_COLS * 220, Math.floor(i / COUPLE_COLS) * 184, 220, 184] } : null; }
 // Crew member i in the stage's overalls, in a pose: { pic, x, y } to hand to stand(), or null until the sheet is in.
 export function crew(era, i, pose, kind = 'worker') {
   const s = sheet('crew-' + era.sheet);
