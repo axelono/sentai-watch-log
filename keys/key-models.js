@@ -1432,8 +1432,9 @@
   }
   const texels = new WeakMap();
   const raster = (w, h, f) => rasterSlow(w, h, f, 1)();
-  // rasterSlow(w, h, f, n) is the same picture in n pieces, for a film that makes it while it already plays: call each of
+  // raster.slow(w, h, f, n) is the same picture in n pieces, for a film that makes it while it already plays: call each of
   // .steps in a frame of its own. Calling it as a function gives the picture, and does whatever is still missing.
+  raster.slow = rasterSlow;
   function rasterSlow(w, h, f, n) {
     let pic, k = 0, im; const o = [0, 0, 0, 1];
     function step() {
@@ -1697,5 +1698,5 @@
 
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
     details, groove, faces, paint, draw, item, shadow, outline, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, solidsOf, kaleido, crown, figure, fillLit, css,
-    fbm, raster, rasterSlow, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
+    fbm, raster, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);

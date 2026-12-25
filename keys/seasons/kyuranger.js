@@ -10,7 +10,7 @@
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, phase, rise, gate, noise, line, poly, disc, fade, glow, theatre, box, ring, ease, rgba, light, deep, ribbon, space, soft, rig, model } = root.SentaiKeyTurnKit.canvas;
   const { aim, depthKey } = space, { bloom } = soft, { track, sym, blend } = rig;
-  const { mat, mats, lamps, join, move, over, faces: meshFaces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, rasterSlow, pin, vec } = model, { cover } = root.SentaiKeyTurnKit.canvas;
+  const { mat, mats, lamps, join, move, over, faces: meshFaces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, pin, vec } = model, { cover } = root.SentaiKeyTurnKit.canvas;
   let sceneView = null;
   const faces = (c, P, M, place, L, o = {}) => sceneView?.canvas === c && M.F.length >= 32
     ? meshFaces(c, P, M, place, L, { ...o, lean: o.lean || sceneView.lean })
@@ -221,14 +221,14 @@
   const shipUp = (i, T) => { const up = 12.2 + i * 0.22, base = rise(T, up, up + 0.45), down = i < 3 ? phase(T, SHIPT[i] + 0.1, SHIPT[i] + 0.5) ** 2 : 0; return base * (1 - down); };
 
   // ---- Paintings: made once, a piece at a time while the key is still on its way in. ----
-  const galaxy = rasterSlow(720, 720, (u, v, o) => {
+  const galaxy = raster.slow(720, 720, (u, v, o) => {
     const x = u * 2 - 1, y = v * 2 - 1, r = hypot(x, y); if (r > 1) { o[0] = o[1] = o[2] = o[3] = 0; return; }
     const w = fbm(x * 3 + 9, y * 3 + 4, 4, 0, 5) - 0.5, n = fbm(x * 9 + 3 + w * 2, y * 9 + 7, 4, 0, 9), a = atan2(y, x) * 2 + 5.4 * Math.log(r + 0.07) + w * 2.6, arm = pow(0.5 + 0.5 * cos(a), 2.4), fil = fbm(a * 1.1 + 20, Math.log(r + 0.05) * 9 + w * 5, 4, 0, 61), lane = pow(max(0, cos(a + 0.8)), 6) * (0.5 + n), dot1 = pow(max(0, noise(floor(u * 720) * 3.1 + floor(v * 720) * 7.7) - 0.965) * 28, 2), core = exp(-r * r / 0.0045), halo = exp(-r * r / 0.05);
     const d = (exp(-r * 1.9) * (0.035 + 2.3 * arm * pow(0.2 + 1.2 * fil, 2.4)) * (0.3 + 1.4 * n) + halo * 0.16 + core * 1.3 + dot1 * (0.25 + arm) * exp(-r * 1.2)) * (1 - min(0.86, lane * 1.15 * (1 - core))), warm = clamp(core * 1.3 + halo * 0.75, 0, 1), pinkk = pow(max(0, n - 0.5) * 2, 2) * arm * exp(-r * 1.6) * 2.6, edge = 1 - clamp((r - 0.62) / 0.38, 0, 1) ** 1.3;
     const s = q => 1 - exp(-q * 2.3);
     o[0] = s(d * lerp(0.42, 1, warm) + pinkk * 0.55); o[1] = s(d * lerp(0.56, 0.8, warm) + pinkk * 0.12); o[2] = s(d * lerp(1.12, 0.52, warm) + pinkk * 0.42); o[3] = edge;
   }, 10);
-  const skyBand = rasterSlow(480, 270, (u, v, o) => { // the galaxy seen from inside: a band with dust lanes
+  const skyBand = raster.slow(480, 270, (u, v, o) => { // the galaxy seen from inside: a band with dust lanes
     const x = u * 6, y = (v - 0.5) * 2, w = fbm(x * 1.3, v * 4, 4, 0, 21) - 0.5, n = fbm(x * 3 + w, v * 11, 5, 0, 27), z = y + w * 0.5, band = exp(-z * z / 0.1), dust = clamp(1 - abs(fbm(x * 2, v * 7, 4, 0, 33) - 0.5) * 7, 0, 1) * exp(-((z + 0.05) ** 2) / 0.03), hot = exp(-((u - 0.5) ** 2) / 0.05);
     const d = band * (0.2 + 0.9 * n) * (0.45 + 0.8 * hot) * (1 - 0.85 * dust), edge = min(1, u * 5, (1 - u) * 5, v * 4, (1 - v) * 4);
     o[0] = d * lerp(0.42, 0.95, hot) + 0.05 * band; o[1] = d * lerp(0.44, 0.68, hot); o[2] = d * lerp(0.95, 0.62, hot) + 0.08 * band; o[3] = edge * clamp(band * 1.2, 0, 1);
@@ -237,7 +237,7 @@
     lazy(() => raster(384, 192, (u, v, o) => { const w = fbm(u * 6, v * 5, 4, 6, 2) - 0.5, y = v * 30 + w * 5, b = 0.5 + 0.5 * sin(y) * cos(y * 0.37 + 1), n = fbm(u * 10, v * 40 + w * 5, 4, 10, 6), storm = exp(-(((u - 0.32) * 13) ** 2 + ((v - 0.62) * 17) ** 2)), k = 0.55 + 0.45 * b * (0.6 + 0.8 * n); o[0] = k * 0.98; o[1] = k * lerp(0.62, 0.8, b * n * 1.6) - storm * 0.28; o[2] = k * lerp(0.3, 0.56, b) - storm * 0.2; })),
     lazy(() => raster(320, 160, (u, v, o) => { const n = fbm(u * 5, v * 4, 5, 5, 12), m = fbm(u * 14, v * 11, 4, 14, 14), crack = pow(1 - abs(fbm(u * 7, v * 6, 4, 7, 18) * 2 - 1), 12), cap = clamp((abs(v - 0.5) - 0.42) * 16 + (m - 0.5) * 2, 0, 1); o[0] = lerp(0.5 + 0.5 * n * (0.6 + 0.7 * m) + crack * 0.4, 0.97, cap); o[1] = lerp(0.14 + 0.3 * n * m + crack * 0.34, 0.93, cap); o[2] = lerp(0.1 + 0.16 * n * m, 0.9, cap); })),
     lazy(() => raster(320, 160, (u, v, o) => { const n = fbm(u * 5, v * 4, 5, 5, 40), land = clamp((n - 0.53) * 12, 0, 1), m = fbm(u * 16, v * 12, 3, 16, 44), cl = clamp((fbm(u * 8, v * 9, 5, 8, 47) - 0.52) * 6, 0, 1); o[0] = lerp(lerp(0.05, 0.42, land * m * 1.5), 0.96, cl); o[1] = lerp(lerp(0.34, 0.7 * (0.5 + m * 0.7), land), 0.98, cl); o[2] = lerp(lerp(0.78, 0.36, land), 1, cl); })) ];
-  const moonTex = (() => { const pits = Array.from({ length: 46 }, (_, i) => [noise(i + 3), 0.08 + 0.84 * noise(i + 60), 0.012 + 0.05 * noise(i + 90) ** 2]); return rasterSlow(256, 128, (u, v, o) => { let k = 0.62 + 0.3 * fbm(u * 8, v * 6, 5, 8, 70); for (const [a, b, r] of pits) { let du = abs(u - a); du = min(du, 1 - du) * 2 * sin(v * PI); const d = hypot(du, v - b) / r; if (d < 1.3) k += d < 0.85 ? -0.2 : 0.2 * (1.3 - d) / 0.45; } o[0] = k; o[1] = k * 0.97; o[2] = k * 0.92; }, 4); })();
+  const moonTex = (() => { const pits = Array.from({ length: 46 }, (_, i) => [noise(i + 3), 0.08 + 0.84 * noise(i + 60), 0.012 + 0.05 * noise(i + 90) ** 2]); return raster.slow(256, 128, (u, v, o) => { let k = 0.62 + 0.3 * fbm(u * 8, v * 6, 5, 8, 70); for (const [a, b, r] of pits) { let du = abs(u - a); du = min(du, 1 - du) * 2 * sin(v * PI); const d = hypot(du, v - b) / r; if (d < 1.3) k += d < 0.85 ? -0.2 : 0.2 * (1.3 - d) / 0.45; } o[0] = k; o[1] = k * 0.97; o[2] = k * 0.92; }, 4); })();
   const ballTex = lazy(() => raster(192, 96, (u, v, o) => { // the capsule: glass above, navy enamel below, a gold band between
     const band = abs(v - 0.5) < 0.085, mark = v < 0.36 && (abs(((u * 4 + v * 1.2) % 1) - 0.5) < 0.17), rib = v > 0.6 && abs(((u * 6) % 1) - 0.5) < 0.05; const q = band ? [1, 0.8, 0.3] : mark ? [1, 0.2, 0.14] : v < 0.5 ? [0.92, 0.96, 1] : rib ? [1, 0.82, 0.36] : [0.16, 0.27, 0.84]; o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; }));
   const keyPic = lazy(() => model.drawing(root.SentaiKeys.renderKey('kyuranger', 'after'), 480, 1090));
