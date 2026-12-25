@@ -302,6 +302,16 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Changeman
 
+#### Fault Command, the first build (ChatGPT, until 2026-12-25)
+
+The five fractures in the Earth crest map the fault under a military airfield. A pair of shoulder bearings (part 06) lets Earth Force turn the base into a trap.
+
+- **Scramble (46 s).** The emergency lock jams. Two interceptors take off under a sunset sky as an invasion drill descends through their fire. The seismograph jumps. The key turns, the crest cracks and the two sides of the runway slide apart.
+- **Counterspin (58 s).** Follow the drill underground to a wheel bearing the dragon, griffin, pegasus, mermaid and phoenix. Both shoulder hubs engage. A cutaway shows the drill losing its grip as the wheel reverses. All five spirits break loose together and the bearings climb out.
+- **Fault Command (50 s).** The hubs seat on the six-part frame above the chasm. Its shafts pivot two banks of teeth around the drill. Five shock waves run over the base. The runway closes beneath a five-colour flypast in daylight.
+
+The key and both separate hubs use the log’s SVG artwork. The aircraft, drill, hinged banks and unfinished robot use the shared model kit. Reduced motion skips the film.
+
 **Changeman — The Earth Strikes Back.** Keep the fractured Earth crest and the paired shoulder joint (part 06). The military launch mechanism calls on the five mythical beasts of Earth Force.
 
 - **Operation Earth Force (44s)** — incoming shells jam the drive. The ground splits, the guardians break through and the dragon grips the key to force the last quarter turn.
@@ -424,6 +434,16 @@ Canvas models and the original guardian illustrations share the stage with the S
 ### Megaranger
 
 **Megaranger (Axel, 2026-12-12; Claude does both sides).** Key art as it was: the pixel cursor. Part 18, the core casing. Premise only: five young people are given suits made with a computer network's technology and fight an invading digital empire; team colours red, black, blue, yellow and pink. The idea carried through every phase is a late-90s home computer: the page becomes its desktop and the key's own pixel cursor is the one character on screen from the click to the landing. Axel picked all 18 options. **Click (Boot screen, Desktop takes over, Robot renders in, Dial-up connect, Glitch blocks to the Trash, Setup wizard, Team pop-ups):** the screen switches on as a CRT line and boots: BIOS text, beeps, a MEGA logo and a loading bar, with only the key showing through. A desktop comes up over the whole page: wallpaper, icons down the edges, a taskbar with a MEGA start button and a clock, and a window called HANGAR round the bay (its hangar art hidden; the robot stands inside a dark grid room). The robot is first a mint wireframe and is drawn in band by band from the top, so it is on screen early. The cursor hops out of the key's emblem. It double-clicks Network: a phone cord curls in from the screen edge with dial-up noises written out (kept on screen on a narrow phone) and a Dial-up Networking window connects. Glitch blocks from the invading empire pop up and the cursor drags each one into the Trash, which bulges. It double-clicks Setup: a wizard installs the team, ticking a box in each member's colour (each lights its mark on the key), then five Installing pop-ups cascade and minimise into five team buttons on the taskbar. **Flight (Download dialog, Network draws the cursor, Side-scroller level):** a Downloading dialog fills across the whole flight. The part travels a cable network between little monitors whose path is the outline of the cursor arrow, and the arrow fills in pixel by pixel behind it (icons under the arrow step back while it is up). Then a MEGA Explorer browser opens on a side-scrolling level: the part hops gaps on a brick ground and collects coins, the score and coin count tick up, STAGE CLEAR, and the part drops out of the window into the bay. **Landing (Render in, Save the game, High scores, Screensaver, Power off):** the casing renders in on the robot: a mint wireframe, flat-shaded polygons in random order, then a scan line down it leaves the real part. The cursor clicks Save on the HANGAR window; a big floppy disk turns over in the open desktop, its shutter slides and the drive light blinks as it writes, GAME SAVED, and it drops into the Save button. A HIGH SCORES table comes up beside the window, each member's row ticking through letters before their initials lock in as their score counts up; red takes a coin bonus from the coins in the flight. The cursor goes idle and the pipes screensaver grows in the team's colours over the whole page behind the robot. Then the screen powers off: black, a bright line, a dot, and the hangar is back (about 20.4 s after contact). Layers as Kakuranger. Not on the freeze list. A replay while the landing still plays stops that landing at once, as Carranger. On a short laptop screen the bay can run below the taskbar, so the robot's feet stand over it.
+
+**Megaranger — Beyond the Screen (ChatGPT, until PR 210 / Claude's rebuild 2026-12-25).** The pixel cursor escorts part 18, the core casing, through a late-90s home computer.
+
+- **Player One (60s)** starts in a bedroom. The key boots the CRT and the camera pushes through the glass into a five-player tag fight. The glitch pulls its health bar off the screen and swings it hard enough to crack the glass.
+- **Breaking the Fourth Wall (61s)** sends the cursor and casing across falling windows. The camera dives into the motherboard, looks back at the pursuing glitch and rolls through a cooling fan.
+- **The Final Boss (65s)** takes control of the robot’s arms. Five fighters anchor the robot while the casing locks in. One punch sends the boss back through the polygon world, desktop and sprite arena. The game saves to floppy and the camera returns to the bedroom.
+
+The shared theatre layers Canvas scenery and the existing fighter sheet around the SVG key, casing and articulated robot. Reduced motion skips the sequence.
+
+**Megaranger — End Task, first version (ChatGPT, PR 210, 4m 06s).** The same story as now, with the room drawn flat, the key turned over the authentication window, and the closing screensaver drawn flat in a flat room.
 
 ### Gingaman
 
