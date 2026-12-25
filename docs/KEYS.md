@@ -25,7 +25,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
-| 18 | Megaranger | ChatGPT | Inside a late-90s home computer, from desktop to motherboard | The game saves to floppy and the camera returns to the bedroom |
+| 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
 | 20 | GoGoFive | Claude | A blueprint map that tilts up into a burning city at night | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
 | 21 | Timeranger | Claude | A giant hourglass with 3000 above and 2000 below | One last grain falls into the key's sixth socket |
@@ -222,13 +222,14 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 18. Megaranger
 
-**Megaranger — Beyond the Screen.** The pixel cursor escorts part 18, the core casing, through a late-90s home computer.
+**Megaranger — End Task (ChatGPT's story, PR 210; rebuilt by Claude on the modelled kit, 2026-12-25, `keys/seasons/megaranger.js`, 4m 14s).** Part 18 is the core casing. Axel's frame for the season: Megaranger leans on late-90s technology (Go-Busters owns clean 2012 glass). One world: the club's computer room, a beige PC, and the Windows 98 desktop inside it.
 
-- **Player One (60s)** starts in a bedroom. The key boots the CRT and the camera pushes through the glass into a five-player tag fight. The glitch pulls its health bar off the screen and swings it hard enough to crack the glass.
-- **Breaking the Fourth Wall (61s)** sends the cursor and casing across falling windows. The camera dives into the motherboard, looks back at the pursuing glitch and rolls through a cooling fan.
-- **The Final Boss (65s)** takes control of the robot’s arms. Five fighters anchor the robot while the casing locks in. One punch sends the boss back through the polygon world, desktop and sprite arena. The game saves to floppy and the camera returns to the bedroom.
+- **The club room, at night (68 s):** a school's computer room after hours, modelled (five beige workstations on one table, deep CRTs, mini towers, keyboards, chairs pushed back, floppies, rain on the window, posters). No blackboard or clock, so it stays clear of Fiveman's classroom. The season key comes off the page into the keylock on the front of the hero tower, at the size of a real tower key, and turns it: the power lamp lights, the drive lamp ticks, the tube warms from a line, and the room turns cyan in the screen's light. The camera dives into the glass. ChatGPT's act follows: MegaOS boots, the arcade bout (the glitch tears the health bar off), the window tips into a 3D desktop, the torn title bar is thrown, and INET's authentication accepts the five players once the Digitizer's code 3 3 5 types itself in. The pixel fighters gain depth as they step out of the game: each sprite becomes a slab with shaded sides.
+- **Desktop Warfare (78 s):** ChatGPT's travelling camera over raised paint paths, Solitaire cards, folding Explorer directories and a copy storm, then the blue screen that assembles into the boss.
+- **End Task (108 s):** ChatGPT's city of windows, the hardware wizard, the shield, the deleted arm, the resize and the cursor dragged onto Close; then the camera comes back out through the same screen into the room at sunrise.
+- **Closing shot:** a medium shot of the hero desk at sunrise, the blinds laying bands of sun across it: the pipes screensaver (round pipes, ball joints, two stray pipes first) finishes drawing the key on the one screen still on, and the season key is still turned in the tower beside it.
 
-The shared theatre layers Canvas scenery and the existing fighter sheet around the SVG key, casing and articulated robot. Reduced motion skips the sequence.
+Phones get a light set (`canvas.lightSet()`: no bevels, fewer turns, half-size desktop pictures, fewer pieces on far decks); `canvas.cover()` while the film fills the screen. No full-screen flash; only the tower's drive lamp flickers. Heaviest spots: Act 1 from 0:42 (the 3D desktop) and Act 2's opening seconds.
 
 ### 19. Gingaman
 
