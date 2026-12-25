@@ -37,7 +37,7 @@
   // ---- Lines lying on the desk or the page, as real strokes: sharp at any distance. lines are [[x, z], ...] runs; the width
   // is in the world, so near ink is thick and far ink thin. All of one width go down in one stroke. ----
   const FINE = 22; // steps of width, too small to see one go to the next
-  function strokes(c, P, lines, w, col, { y = 0.6, a = 1, least = 0.5, most = 60, cap = 'round' } = {}) {
+  function strokes(c, P, lines, w, col, { y = 0.6, a = 1, least = 0.5, most = 60, cap = a < 0.8 ? 'butt' : 'round' } = {}) { // see-through lines end flat, or every joint would show as a bead
     if (a <= 0.004) return; const bins = new Map(), { x0, y0, x1, y1 } = seen;
     const near = P.near + 6; // a line that runs past the camera is cut there, not dropped
     for (const run of lines) {
