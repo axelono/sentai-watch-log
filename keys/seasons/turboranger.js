@@ -10,7 +10,7 @@
   const { tau, rise, noise, line, poly, disc, fade, glow, theatre, frac, rgba, light, deep, space, model } = root.SentaiKeyTurnKit.canvas;
   const { aim, depthKey, farPoint, face: flat, seg } = space;
   const { mats, lamps, lathe: lathe0, ball: ball0, tube: tube0, plate: plate0, block: block0, loft, surface, join, move, over, warp, texture, faces: facesOf, paint, shadow: shadow0, spill, robotRig, robotLook, robotAt, robot, turn, beams, vec, drawing, sheet, slab } = model;
-  const { sin, cos, PI, min, max, floor, hypot, abs, atan2, pow, sqrt, round, sign, acos } = Math;
+  const { sin, cos, PI, min, max, floor, hypot, abs, atan2, pow, sqrt, round, ceil, sign, acos } = Math;
   const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
   const white = '#ffffff', black = '#000000', sides = [-1, 1], ink = '#140f24', gold = '#ffc45e', mint = '#6dffe0', coral = '#ff5a48', printed = '#c4262f';
   // Red, black, blue, yellow and pink: a sports car, a truck, a jeep, a buggy and a wagon.
@@ -415,6 +415,7 @@ return out;
   const chinMesh = lazy(() => join(...list(6, i => { const x = (i - 2.5) * 27; return over(move(plate0([[-11, 0], [0, 30], [11, 0]], 10, mats.matte('#fff3d6')), { at: [x, -96, -92 + abs(x) * 0.5] }), 12); }), tube([[-100, -84, -34], [-52, -104, -66], [0, -112, -82], [52, -104, -66], [100, -84, -34]], 17, 6, inkM)));
   const blobMesh = lazy(() => surface((u, v) => { const a = u * tau, b = (v - 0.5) * PI, k = 1 + 0.09 * sin(a * 3 + b * 4) + 0.06 * sin(a * 5 - b * 3); return [cos(a) * cos(b) * 168 * k, sin(b) * 142 * k, sin(a) * cos(b) * 158 * k + 138]; }, less(16, 10), less(10, 7), inkM, { seam: true }));
   const thigh = lazy(() => tube([[0, 0, 0], [0, 0.5, 0], [0, 1, 0]].map(p => p.map(v => v * 100)), u => 30 - 15 * u, 7, inkM)), nib = lazy(() => join(lathe([[17, 0], [18, 14], [15, 34]], 7, mats.paint('#2a2038')), facets([[-15, 34, -3], [15, 34, -3], [20, 62, -5], [-20, 62, -5], [0, 128, 0], [0, 62, -11]], [[0, 1, 5, nibM], [1, 2, 5, nibM], [0, 5, 3, nibM], [3, 5, 4, nibM], [5, 2, 4, nibM]]), move(facets([[-15, 34, -3], [15, 34, -3], [20, 62, -5], [-20, 62, -5], [0, 128, 0], [0, 62, -11]], [[0, 1, 5, nibM], [1, 2, 5, nibM], [0, 5, 3, nibM], [3, 5, 4, nibM], [5, 2, 4, nibM]]), { turn: [0, PI, 0] })));
+  const globMesh = lazy(() => surface((u, v) => { const a = u * tau, b = (v - 0.5) * PI, k = 58 * (1 + 0.16 * sin(a * 2 + b * 3)); return [cos(a) * cos(b) * k, sin(b) * k, sin(a) * cos(b) * k]; }, 9, 6, mats.glass('#5a35b8', { alpha: 1, spec: 1.8, gloss: 40, metal: 0.15, rim: 1 }), { seam: true }));
   // A frame whose y axis runs from a to b.
   const along = (a, b, side1 = [0, 0, 1]) => { const y = norm(sub(b, a)); let x = cross(y, side1); x = hypot(...x) < 0.05 ? [1, 0, 0] : norm(x); const z = cross(x, y); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
   // q: { at (its middle over the page), h, s, yaw, lean, open (jaw), feet: [[x, y, z] x 6], melt }. Its legs bend at a high knee.
@@ -450,9 +451,25 @@ return out;
   const outAt = j => [900 * cos(bearing(j) + 0.8 * PI + 0.2), 630 * sin(bearing(j) + 0.8 * PI + 0.2)];
   // Car i at time t of the act: { at, R, spin, roll }. Speed and heading come from the line itself.
   const LANE = [0, 1, -1, 1, -1], LINEX = [2, 0, 3, 1, 4].map(k => (k - 2) * 196); // where each waits in the line
-  function carPos(i, t) {
+  // The car whose finished line the demon scratches out: it brakes, comes back for the gap and lays it again. Its way along its
+  // loop is its own; the other four go round evenly. All five close the seal together.
+  const REDO = { i: 2, from: 0.33, to: 0.47, cut0: 47, cut1: 47.65, stop: 48.35, back: 49.2, go: 49.4 }, redoJ = (5 - REDO.i) % 5;
+  const evenly = t => clamp((t - DRAW0) / (DRAW1 - DRAW0), 0, 1);
+  function progress(j, t) {
+    if (j !== redoJ || t <= DRAW0 || t >= DRAW1) return evenly(t); const q = REDO;
+    if (t < q.stop) { const x = (t - DRAW0) / (q.stop - DRAW0); return 0.63 * (x < 0.86 ? x * 1.075 : 0.9245 + 0.0755 * sin((x - 0.86) / 0.14 * PI / 2)); }
+    if (t < q.go) return lerp(0.63, q.from - 0.03, rise(t, q.stop + 0.1, q.back));
+    const x = (t - q.go) / (DRAW1 - q.go); return lerp(q.from - 0.03, 1, 0.55 * x + 0.45 * x * x * (3 - 2 * x));
+  }
+  // What is on the page of loop j: runs of [from, to].
+  function laid(j, t) {
+    const u = progress(j, t), q = REDO; if (j !== redoJ || t < q.cut0) return [[0, u]]; if (t >= DRAW1) return [[0, 1]];
+    const end = lerp(q.from, q.to, rise(t, q.cut0, q.cut1)), top = t < q.stop ? u : 0.63; if (t < q.go || u < q.from) return [[0, q.from], [end, top]];
+    return u < q.to ? [[0, u], [q.to, top]] : [[0, max(u, top)]];
+  }
+  function carLine(i, t) { // where car i would be if nobody struck at it
     const lag = t - i * 0.62;
-    if (t >= DRAW0) { const j = slotOf(i), u = clamp((t - DRAW0) / (DRAW1 - DRAW0), 0, 1), p = loopAt(j, u), v = rise(t, DRAW1 - 0.2, DRAW1 + 4.2), o = outAt(j); let cx = 0, cz = 0; if (t > DRAW1) { const e = loopAt(j, 0.995), k = 200 / (DRAW1 - DRAW0) * 0.45 * (1 - Math.exp(-(t - DRAW1) / 0.45)) * (1 - v); cx = (p[0] - e[0]) * k; cz = (p[1] - e[1]) * k; } // rolls on a little as it turns out of the loop
+    if (t >= DRAW0) { const j = slotOf(i), u = progress(j, t), p = loopAt(j, u), v = rise(t, DRAW1 - 0.2, DRAW1 + 4.2), o = outAt(j); let cx = 0, cz = 0; if (t > DRAW1) { const e = loopAt(j, 0.995), k = (j === redoJ ? 1.6 : 1) * 200 / (DRAW1 - DRAW0) * 0.45 * (1 - Math.exp(-(t - DRAW1) / 0.45)) * (1 - v); cx = (p[0] - e[0]) * k; cz = (p[1] - e[1]) * k; } // rolls on a little as it turns out of the loop
       return [lerp(p[0], o[0], v) + cx, 0, lerp(p[1], o[1], v) + cz, 0, 0]; }
     const a0 = ringTurn(t), k = rise(t, 33, 42);
     if (lag >= 30.6) { const back = lerp(ringTurn(t) - ringTurn(lag), i * tau / 5, k), a = a0 - back; return [RING * cos(a), 0, RING * sin(a), 0, 0]; }
@@ -460,34 +477,22 @@ return out;
     const p = runAt(lag), wideness = 62 * LANE[i] * (1 - rise(lag, 14.5, 16)) * rise(lag, -1.2, 1) + 48 * LANE[i] * hold(lag, 23, 24.5, 29, 30.5); if (lag < 1) p[0] += LINEX[i] * (1 - rise(lag, -1.2, 0.8)); if (!wideness) return p;
     const q = runAt(lag + 0.05), dx = q[0] - p[0], dz = q[2] - p[2], l = hypot(dx, dz) || 1; return [p[0] - dz / l * wideness, p[1], p[2] + dx / l * wideness, p[3], p[4]];
   }
+  const carPos = (i, t) => react(i, t, carLine(i, t));
   // At the foot of the ramp the heading is read over a longer stretch, so a car turns on to it and does not snap round.
   function carState(i, t) {
     const h = 0.04 + 0.26 * max(0, 1 - abs(t - i * 0.62 - UP0) / 0.4), p = carPos(i, t), a = carPos(i, t - h), b = carPos(i, t + h); let dx = b[0] - a[0], dz = b[2] - a[2]; const v = hypot(dx, dz) / h / 2; let yaw = v < 2 ? PI : atan2(-dx, -dz); if (t - i * 0.62 < 2 && t < DRAW0) yaw = PI + atan2(sin(yaw - PI), cos(yaw - PI)) * rise(v, 2, 160);
     const far = carPos(i, t + 0.3), old = carPos(i, t - 0.3), y1 = atan2(-(far[0] - p[0]), -(far[2] - p[2])), y0 = atan2(-(p[0] - old[0]), -(p[2] - old[2])); let bendy = y1 - y0; bendy = t - i * 0.62 < 0.3 ? 0 : atan2(sin(bendy), cos(bendy));
     const drift = p[1] > 2 ? 0 : clamp(bendy, -1, 1) * 0.55; let still = 0;
     if (t > DRAW1 + 1.6) { const w = rise(t, DRAW1 + 1.6, DRAW1 + 4), face = atan2(p[0], p[2]); let d = face - yaw; d = atan2(sin(d), cos(d)); yaw = v < 4 && w > 0.98 ? face : yaw + d * w; still = w; }
-    const y = p[1] > 2 ? p[1] : max(p[1], onPage(p[0], p[2]));
-    return { at: [p[0], y, p[2]], R: turn(p[3] + 0.0, yaw + drift * (1 - still), p[4] - clamp(bendy, -1, 1) * 0.08), spin: roll1(i, t), steer: clamp(bendy, -0.6, 0.6), v, slide: abs(drift) * v, air: p[1] > 2 && t - i * 0.62 > UP1 ? 1 : 0, floor: p[1] > 2 ? (t - i * 0.62 > UP1 ? 0 : p[1] - 2) : onPage(p[0], p[2]), yaw };
+    const wild = spinOut(i, t); if (i === REDO.i && t > DRAW0 + 1 && t < DRAW1 - 0.05) { // round on the handbrake, twice
+      const u = progress(redoJ, t), e = loopAt(redoJ, u + 0.004), f = loopAt(redoJ, u - 0.004); yaw = atan2(f[0] - e[0], f[1] - e[1]) + PI * (rise(t, REDO.stop - 0.45, REDO.stop + 0.3) + rise(t, REDO.back - 0.15, REDO.go + 0.2)); still = rise(t, REDO.stop - 0.6, REDO.stop - 0.4) * (1 - rise(t, REDO.go + 0.2, REDO.go + 0.6)); }
+    yaw += wild.yaw; const y = p[1] > 2 ? p[1] : max(p[1], onPage(p[0], p[2]));
+    return { at: [p[0], y, p[2]], R: turn(p[3] + 0.0, yaw + drift * (1 - still), p[4] - clamp(bendy, -1, 1) * 0.08), spin: roll1(i, t), steer: clamp(bendy, -0.6, 0.6), v, slide: max(abs(drift) * v, wild.slide), air: p[1] > 2 && t - i * 0.62 > UP1 ? 1 : 0, floor: p[1] > 2 ? (t - i * 0.62 > UP1 ? 0 : p[1] - 2) : onPage(p[0], p[2]), yaw };
   }
   const roll1 = (i, t) => t * 640; // how far the wheels have turned, near enough at toy speed
 
-  // ---- The demon's walk: a slow line of its own, and six feet that stay where they stand until it is their turn. ----
-  const HAUNT = route([[-40, [0, 150]], [0, [0, 150]], [3, [40, 260]], [5, [80, 330]], [7, [-20, 60]], [9, [20, -300]], [12, [430, -330]], [15, [640, -170]], [17.5, [420, 60]], [20, [-300, 330]], [22.6, [-430, 330]], [25, [-560, 60]], [27.5, [-260, -190]], [30, [0, -40]], [32, [0, 0]]]);
-  const wants = t => { let sx = 0, sz = 0; for (let k = 0; k < 5; k++) { const p = t < -1.5 ? [0, 0, -520] : carPos(0, t - 0.25 - k * 0.22), d = HAUNT(t); const l = hypot(p[0] - d[0], p[2] - d[1]) || 1; sx += (p[0] - d[0]) / l; sz += (p[2] - d[1]) / l; } return atan2(-sx, -sz); };
-  // It looks at the leading car, but its body can only turn so fast: worked out once, so it never flips round in a frame.
-  const spins = lazy(() => { let y = wants(-4); return list(961, i => { const d = wants(-4 + i / 20) - y; return y += clamp(atan2(sin(d), cos(d)) * 0.3, -0.12, 0.12); }); });
-  const spinD = t => { const k = clamp((t + 4) * 20, 0, 959), i = floor(k); return lerp(spins()[i], spins()[i + 1], k - i); };
-  const DEM = { size: t => 1.32 - 0.42 * rise(t, 41, 47) + 0.42 * rise(t, 54, 60), yaw: t => t < DRAW0 ? spinD(t) : spinD(DRAW0) + (tau - ((spinD(DRAW0) % tau) + tau) % tau) * rise(t, DRAW0, DRAW0 + 6) + 0.35 * sin((t - DRAW0) * 1.1) * rise(t, 46, 50) };
-  const homeOf = (i, t) => { const y = DEM.yaw(t), s = DEM.size(t), a = i / 6 * tau + 0.02, p = HAUNT(t), x = cos(a) * 395 * s, z = sin(a) * 320 * s + 70 * s; return [p[0] + x * cos(y) + z * sin(y), 0, p[1] - x * sin(y) + z * cos(y)]; };
-  function feetAt(t, still = 0) {
-    const S = 0.84; return list(6, i => {
-      const x = t / S + (i % 2) * 0.5 + 0.08 * i, n = floor(x), u = x - n, t1 = (n + 0.45 - (i % 2) * 0.5 - 0.08 * i) * S, a = homeOf(i, t1 - S), b = homeOf(i, t1), w = still ? 1 : rise(u, 0, 0.4), far = hypot(b[0] - a[0], b[2] - a[2]);
-      return { a: i / 6 * tau + 0.02 , p: [lerp(a[0], b[0], w), sin(PI * w) * min(190, 60 + far * 0.5) * (still ? 0 : 1), lerp(a[2], b[2], w)], hit: (u - 0.4) * S, b };
-    });
-  }
-
   // ---- The dominoes: rubbers stood on end along the front of the desk. The first goes when a leg hits it. ----
-  const DOMINO = list(8, i => ({ at: [330 + i * 124, TOP, -1195 + 10 * sin(i * 0.9)], yaw: 0.04 * sin(i * 3), t: 9.6 + i * 0.2 }));
+  const DOMINO = list(8, i => ({ at: [330 + i * 124, TOP, -1195 + 10 * sin(i * 0.9)], yaw: 0.04 * sin(i * 3), t: 10.3 + i * 0.2 }));
   const dominoTurn = (d, t) => { const u = clamp((t - d.t) / 0.62, 0, 1), a = 1.02 * u * u; return t > d.t + 0.62 ? 1.02 + 0.05 * Math.exp(-(t - d.t - 0.62) * 6) * sin((t - d.t) * 26) : a; };
 
   // ---- Where the fairy flies: [t of the film, place]. ----
@@ -503,6 +508,111 @@ return out;
     return FLY3(T - ACT3);
   }
   const FLY3 = route([[-7, [-720, 430, -120]], [-5.4, [-1010, 640, 640]], [-3, [-1660, 800, 900]], [2, [-1680, 760, 880]], [5, [-1080, 1330, 860]], [8, [-1060, 900, 420]], [12, [-900, 620, -640]], [17, [-860, 460, -560]], [22, [-900, 520, -640]], [27, [-560, 420, 300]], [31, [420, 480, 540]], [34, [-700, 200, -640]]]);
+  // ---- The fight. The cars are drawing the seal and the demon knows it: it hunts them, stabs at them, blots and scratches
+  // out what they have laid, and tries the seal when it closes. t is when the blow lands, in the second act's time (the
+  // third act starts at 64). who: the car it is meant for; at: a place, when it is meant for no car.
+  const IN3 = 64, FIGHT = [
+    { t: 1.3, who: 2 }, { t: 5.3, who: 1 }, { t: 7.15, who: 2 }, { t: 8.55, who: 3 },
+    { t: 10.3, kind: 'swat', at: [330, -1185] },
+    { t: 13.1, who: 3 }, { t: 24.2, who: 1 }, { t: 26.9, who: 2 }, { t: 29.1, who: 2 },
+    { t: 33.5, who: 0 }, { t: 35.7, who: 2 }, { t: 36.6, who: 2 },
+    { t: 38.75, kind: 'spit', who: 3 },
+    { t: 41.3, kind: 'sweep' },
+    { t: REDO.cut0, kind: 'scratch' },
+    { t: 54, kind: 'ram', at: [120, -556] }, { t: 55.9, kind: 'bounce', at: [470, -330] },
+    { t: IN3 + 10.7, kind: 'ram', at: [-520, -200] }, { t: IN3 + 13.9, kind: 'bounce', at: [-530, -230] },
+    { t: IN3 + 15.62, kind: 'break', at: [-700, -330] },
+    { t: IN3 + 17.5, kind: 'claw', at: [-190, -260] }, { t: IN3 + 18.5, kind: 'claw', at: [210, -260] }
+  ];
+  const WIND = 0.8, LEGGED = a => a.kind !== 'spit' && a.kind !== 'ram';
+  // Its walk: after the cars through the first half, then in the middle of the ring.
+  const HAUNT = route([[-40, [0, 150]], [0, [0, 150]], [2, [40, 230]], [3.5, [130, 360]], [5, [210, 330]], [6.3, [200, 170]], [7.5, [60, -110]], [8.6, [-90, -330]], [9.6, [40, -420]], [10.6, [130, -420]], [12.2, [420, -360]], [13.2, [560, -280]], [15, [600, -150]], [17.5, [420, 60]], [20, [-300, 330]], [22.6, [-430, 330]], [24.2, [-470, 180]], [25.6, [-480, 0]], [27, [-400, -200]], [28.4, [-250, -300]], [29.6, [-120, -200]], [31, [0, -30]], [32, [0, 0]]]);
+  const SWEEP = { a0: -0.2, a1: -2.95, r: 590, dur: 0.8 }; // along the ring's front, low
+  const spitAhead = 0.3, scratchAt = u => { const p = loopAt(redoJ, lerp(REDO.from, REDO.to, u)); return p; };
+  // Every blow, worked out once: where it lands, which way that is.
+  const BLOWS = lazy(() => FIGHT.map((f, n) => {
+    const kind = f.kind || 'stab', c = f.who === undefined ? null : carLine(f.who, f.t + (kind === 'spit' ? spitAhead : 0)), at = kind === 'scratch' ? scratchAt(0) : kind === 'sweep' ? [SWEEP.r * cos(SWEEP.a0), SWEEP.r * sin(SWEEP.a0)] : c ? [c[0], c[2]] : f.at;
+    const h = HAUNT(f.t), d = [at[0] - h[0], at[1] - h[1]], l = hypot(...d) || 1; return { ...f, n, kind, at, dir: [d[0] / l, d[1] / l], far: l, end: f.t + (kind === 'sweep' ? 1.3 : kind === 'scratch' ? 1.4 : 0.9) };
+  }));
+  const blowsNear = (t, before = WIND, after = 0) => BLOWS().filter(b => t > b.t - before && t < b.end + after);
+  // What the cars do about it: swerve round the nib, spin in the blot, jump the leg.
+  const DODGES = lazy(() => {
+    const out = []; for (const b of BLOWS()) {
+      if (b.t > DRAW0 - 0.5 || (b.kind !== 'stab' && b.kind !== 'sweep' && b.kind !== 'spit')) continue;
+      for (let i = 0; i < 5; i++) {
+        if (b.kind === 'sweep') { // the moment the leg passes under it
+          for (let k = 0; k <= 30; k++) { const t = b.t + SWEEP.dur * k / 30, p = carLine(i, t), a = atan2(p[2], p[0]), s = lerp(SWEEP.a0, SWEEP.a1, k / 30); if (abs(atan2(sin(a - s), cos(a - s))) < 0.05) { out.push({ i, t, hop: 165 }); break; } } continue; }
+        let best = 1e9, when = 0; for (let k = 0; k <= 26; k++) { const t = b.t - 0.1 + k * 0.045, p = carLine(i, t), d = hypot(p[0] - b.at[0], p[2] - b.at[1]); if (d < best) { best = d; when = t; } }
+        if (b.kind === 'spit') { if (i === b.who) out.push({ i, t: b.t + spitAhead, spin: 1 }); continue; }
+        if (best > 120 || (i !== b.who && when < b.t)) continue; if (i === b.who) when = b.t + 0.03;
+        const p = carLine(i, when - 0.05), q = carLine(i, when + 0.05), h = HAUNT(when), dx = q[0] - p[0], dz = q[2] - p[2], l = hypot(dx, dz) || 1; let nx = -dz / l, nz = dx / l; if (nx * (p[0] - h[0]) + nz * (p[2] - h[1]) < 0) { nx = -nx; nz = -nz; }
+        out.push({ i, t: when, v: [nx * 138, nz * 138], w: i === b.who ? 0.34 : 0.4 });
+      } } return out;
+  });
+  function react(i, t, p) {
+    if (t < 0 || t > DRAW0) return p; let [x, y, z, a, b] = p;
+    for (const d of DODGES()) { if (d.i !== i) continue; const u = t - d.t; if (d.v && abs(u) < 3 * d.w) { const k = Math.exp(-((u / d.w) ** 2)); x += d.v[0] * k; z += d.v[1] * k; } else if (d.hop && abs(u) < 0.36) { y += d.hop * (1 - (u / 0.36) ** 2); a += 0.35 * u / 0.36; } }
+    return [x, y, z, a, b];
+  }
+  function spinOut(i, t) { for (const d of DODGES()) if (d.i === i && d.spin && t > d.t && t < d.t + 1.4) return { yaw: tau * (1 - (1 - (t - d.t) / 1.4) ** 2.2), slide: 420 * (1 - rise(t, d.t + 0.7, d.t + 1.3)) }; return { yaw: 0, slide: 0 }; }
+
+  // Where it looks. Hunting, at the car in front; before a blow, at the one it is meant for; otherwise it stays as it is.
+  // Its body can only turn so fast: worked out once, so it never flips round in a frame.
+  function wants(t) {
+    const h = HAUNT(t), to = (x, z) => atan2(-(x - h[0]), -(z - h[1]));
+    const b = BLOWS().find(q => t > q.t - 1.35 && t < q.t + (q.kind === 'sweep' || q.kind === 'scratch' ? 0.75 : 0.35)); if (b) { if (b.kind === 'sweep') { const a = lerp(SWEEP.a0, SWEEP.a1, 0.5); return to(cos(a) * 500, sin(a) * 500); } return to(...b.at); }
+    if (t < 31) { let sx = 0, sz = 0; for (let k = 0; k < 5; k++) { const p = t < -1.5 ? [0, 0, -520] : carPos(0, t - 0.25 - k * 0.22), l = hypot(p[0] - h[0], p[2] - h[1]) || 1; sx += (p[0] - h[0]) / l; sz += (p[2] - h[1]) / l; } return atan2(-sx, -sz); }
+    if (t > IN3 + 1.5 && t < IN3 + 15.4) return to(-1100, 500 - 90 * clamp(t - IN3 - 1.5, 0, 11)); if (t > 56.5) return 0; return null;
+  }
+  const YAW1 = 88, spins = lazy(() => { let y = wants(-4); return list((YAW1 + 4) * 20 + 1, i => { const t = -4 + i / 20, w = wants(t); if (w === null) return y; const d = w - y; return y += clamp(atan2(sin(d), cos(d)) * 0.3, -0.15, 0.15); }); });
+  const DEM = {
+    size: t => 1.32 - 0.3 * rise(t, 41, 45) + 0.3 * rise(t, 53, 57),
+    stance: t => 1.32 - 0.3 * rise(t, 29, 31) - 0.12 * rise(t, 41, 44) + 0.4 * rise(t, 53, 57),
+    yaw: t => { const k = clamp((t + 4) * 20, 0, (YAW1 + 4) * 20 - 0.001), i = floor(k); return lerp(spins()[i], spins()[i + 1], k - i); }
+  };
+  const homeOf = (i, t) => { const y = DEM.yaw(t), s = DEM.stance(t), a = i / 6 * tau + 0.02, p = HAUNT(t), x = cos(a) * 395 * s, z = sin(a) * 320 * s + 70 * s; return [p[0] + x * cos(y) + z * sin(y), 0, p[1] - x * sin(y) + z * cos(y)]; };
+  // A foot is put down where nothing stands and no car will pass while it is there.
+  const SOLID = [[930, -170, 165], [760, -330, 95], [1330, 422, 340], [420, 1520, 200], [780, 1520, 260], ...list(4, k => [-960 + 62 * k, -690 + 170 * k, 60]), ...list(8, i => [330 + i * 124, -1195, 105])], STEP = 0.84, phase = i => (i % 2) * 0.5 + 0.08 * i, plants = new Map();
+  function plant(i, n) {
+    const key = i * 1000 + n; let v = plants.get(key); if (v) return v;
+    const t0 = (n + 0.3 - phase(i)) * STEP, t1 = (n + 1.12 - phase(i)) * STEP, h = homeOf(i, (n + 0.45 - phase(i)) * STEP), seenCars = []; if (t1 > -1.5 && t0 < DRAW1 + 5) for (let k = 0; k <= 8; k++) for (let j = 0; j < 5; j++) { const p = carPos(j, lerp(t0, t1, k / 8)); if (p[1] < 120) seenCars.push([p[0], p[2], 104]); }
+    const cost = (x, z) => { let c = hypot(x - h[0], z - h[2]) * 0.35; for (const [a, b, r] of seenCars) { const d = hypot(x - a, z - b); if (d < r) c += 400 + (r - d) * 6; } for (const [a, b, r] of SOLID) { const d = hypot(x - a, z - b); if (d < r) c += 400 + (r - d) * 6; } return c; };
+    let best = cost(h[0], h[2]); v = h; if (best > 1) for (let q = 1; q <= 5; q++) for (let a = 0; a < 12; a++) { const x = h[0] + 62 * q * cos(a * PI / 6), z = h[2] + 62 * q * sin(a * PI / 6), c = cost(x, z); if (c < best) { best = c; v = [x, 0, z]; } }
+    plants.set(key, v); return v;
+  }
+  // The leg for each blow: the one that stands nearest the place and is not in the middle of another.
+  const LEGS = lazy(() => { const L = []; for (const b of BLOWS()) { if (!LEGGED(b)) { L.push(-1); continue; } const taken = BLOWS().filter((q, k) => k < b.n && L[k] >= 0 && q.end > b.t - WIND).map(q => L[q.n]), to = b.kind === 'sweep' ? [cos(-1.6) * 500, sin(-1.6) * 500] : b.at; let best = 1e9, leg = 0; for (let i = 0; i < 6; i++) { if (taken.includes(i)) continue; const h = homeOf(i, b.t), d = hypot(h[0] - to[0], h[2] - to[1]); if (d < best) { best = d; leg = i; } } L.push(leg); } return L; });
+  function strikeFoot(b, t, rest) { // the way of a leg through one blow
+    const u = t - b.t, h = HAUNT(t), out = min(b.far, 560) * 0.66, high = b.kind === 'swat' ? 330 : b.kind === 'sweep' ? 210 : b.kind === 'claw' ? 250 : b.kind === 'break' ? 620 : 520, back = b.kind === 'swat' ? [-260, 40] : [-b.dir[1] * 70, b.dir[0] * 70];
+    const up = [h[0] + b.dir[0] * out + back[0], high + 7 * sin(t * 55) * rise(u, -0.4, -0.25), h[1] + b.dir[1] * out + back[1]], w = rise(u, -WIND, -0.3); let p = mid(rest, up, w); p[1] += 60 * sin(PI * w);
+    const hitY = b.kind === 'swat' ? 95 : b.kind === 'bounce' ? 150 : b.kind === 'claw' ? 690 : onPage(...b.at), s = clamp((u + 0.13) / 0.13, 0, 1) ** 2, to = [b.at[0], hitY, b.at[1]]; p = mid(p, to, s); let hold1 = 0.4, back1 = 0.85;
+    if (b.kind === 'sweep' && u > 0) { const k = clamp(u / SWEEP.dur, 0, 1), a = lerp(SWEEP.a0, SWEEP.a1, k); p = [SWEEP.r * cos(a), 14, SWEEP.r * sin(a)]; hold1 = SWEEP.dur; back1 = 1.25; }
+    if (b.kind === 'scratch' && u > 0) { const k = clamp(u / (REDO.cut1 - REDO.cut0), 0, 1), q = scratchAt(k), j = 70 * sin(k * 3 * tau); p = [q[0] + j, 14 * abs(sin(k * 6 * tau)), q[1] + j * 0.5]; hold1 = REDO.cut1 - REDO.cut0 + 0.1; back1 = 1.35; }
+    if (b.kind === 'swat' && u > 0) { const k = rise(u, 0, 0.3); p = [b.at[0] + 230 * k, 95 + 120 * k, b.at[1] + 30 * k]; hold1 = 0.32; }
+    if (b.kind === 'bounce') { hold1 = 0.04; back1 = 0.6; } if (b.kind === 'claw') { hold1 = 0.1; back1 = 0.7; }
+    if (u > hold1) { const k = rise(u, hold1, back1); p = mid(p, rest, k); p[1] += (b.kind === 'bounce' ? 330 : 190) * sin(PI * k ** 0.6); }
+    return p;
+  }
+  function feetAt(t) {
+    const on = blowsNear(t); return list(6, i => {
+      const x = t / STEP + phase(i), n = floor(x), u = x - n, a = plant(i, n - 1), b = plant(i, n), w = rise(u, 0, 0.4), far = hypot(b[0] - a[0], b[2] - a[2]); let p = [lerp(a[0], b[0], w), sin(PI * w) * min(190, far < 6 ? 22 : 50 + far * 0.5), lerp(a[2], b[2], w)], hit = far < 40 ? 9 : (u - 0.4) * STEP;
+      for (const q of on) if (LEGS()[q.n] === i) { p = strikeFoot(q, t, p); hit = 9; }
+      return { a: i / 6 * tau + 0.02, p: [p[0], max(p[1], p[1] < 20 ? onPage(p[0], p[2]) : p[1]), p[2]], hit, b };
+    });
+  }
+  // How its body goes with a blow: back and up first, then into it. Thrown back when the seal holds.
+  function bodyAt(t) {
+    let x = 0, z = 0, lean = 0, open = 0, up = 0, roll = 0;
+    for (const b of blowsNear(t, 0.95, 0.5)) {
+      const u = t - b.t, ram = b.kind === 'ram', w = rise(u, -0.95, -0.3) * (1 - rise(u, -0.16, 0)), s = clamp((u + 0.16) / 0.16, 0, 1) ** 2 * (1 - rise(u, ram ? 0.03 : 0.3, ram ? 0.4 : 0.95)), rec = ram || b.kind === 'bounce' || b.kind === 'break' ? hold(u, 0.04, 0.3, 0.45, 1.2) : 0, k = ram ? 300 : b.kind === 'claw' ? 40 : min(150, max(0, b.far - 470) * 0.75 + 45);
+      const go = -0.35 * k * w + k * s - (ram ? 190 : 90) * rec; x += b.dir[0] * go; z += b.dir[1] * go; const jaw = b.kind === 'spit' ? 1.1 : 0.6;
+      lean += (b.kind === 'claw' ? 0.35 : 0.34) * w + (b.kind === 'claw' ? 0.5 : -0.3) * s + 0.35 * rec; open += jaw * w + 0.35 * s + 0.5 * rec; up += (ram ? 20 : 70) * w - (ram ? 120 : 55) * s + 40 * rec; roll += 0.12 * rec * sin(u * 22);
+    }
+    return { x, z, lean, open, up, roll };
+  }
+  // Ink thrown at the ring: where the ball of it is, from the jaw to the page.
+  const SPIT = 0.62;
+  function globAt(t) { for (const b of BLOWS()) if (b.kind === 'spit' && t > b.t - SPIT && t < b.t) { const u = (t - b.t + SPIT) / SPIT, h = HAUNT(t), a = [h[0] + b.dir[0] * 150, 300, h[1] + b.dir[1] * 150]; return { p: [lerp(a[0], b.at[0], u), lerp(a[1], 0, u) + 620 * u * (1 - u), lerp(a[2], b.at[1], u)], u }; } return null; }
   // ---- Ink on the page. ----
   const pool = (cx, cz, r, seed, T, n = 26) => list(n, i => { const a = i / n * tau, k = 0.8 + 0.2 * sin(a * 3 + seed) + 0.13 * sin(a * 7 + seed * 2) + 0.05 * sin(T * 1.8 + a * 5); return [cx + cos(a) * r * k, cz + sin(a) * r * k]; });
   function puddle(c, P, pts, a = 1, y = 1.2, g = 0.5) {
@@ -536,9 +646,30 @@ return out;
   const loopLine = lazy(() => list(5, j => list(61, i => loopAt(j, i / 60)))), ringLine = [circle(0, 0, RING + 4, 80), circle(0, 0, RING + 22, 80)];
   // Tyre marks: a dark band with tread bars across it and the car's colour down the middle.
   const treads = lazy(() => list(5, j => list(86, i => { const u = (i + 0.5) / 86, p = loopAt(j, u), q = loopAt(j, u + 0.004), dx = q[0] - p[0], dz = q[1] - p[1], l = hypot(dx, dz) || 1, nx = -dz / l * 19, nz = dx / l * 19, k = i % 2 ? 5 : -5; return [[p[0] - nx + dx / l * k, p[1] - nz + dz / l * k], [p[0] + dx / l * -k, p[1] + dz / l * -k], [p[0] + nx + dx / l * k, p[1] + nz + dz / l * k]]; })));
-  function sealTracks(c, P, u, power, T, g, yOf) {
-    if (u <= 0) return; const w = yOf ? r => r.map(([x, z]) => [x, z, yOf(x, z) + 1.6]) : r => r;
-    for (let j = 0; j < 5; j++) { const n = max(2, round(60 * u) + 1), run = w(loopLine()[j].slice(0, n)), i = j === 0 ? 0 : 5 - j; strokes(c, P, [run], 46, '#1b1526', { a: 1, cap: 'butt' }); strokes(c, P, treads()[j].slice(0, floor(86 * u)).map(w), 7, tint('#6a5a78', '#8f80b8', g), { y: 0.9, a: 0.85 }); strokes(c, P, [run], 13, COL[i] === COL[1] ? '#aab4d0' : COL[i], { y: 1.1 }); if (power > 0.02) lay(c, () => { strokes(c, P, [run], 60, COL[i] === COL[1] ? '#8fa0ff' : COL[i], { y: 1.2, a: 0.26 * power, most: 90, cap: 'butt' }); strokes(c, P, [run], 7, '#fff2d0', { y: 1.3, a: 0.85 * power }); }); }
+  function sealTracks(c, P, t, power, T, g, yOf) { // t: the second act's time; loops may have a gap scratched in them
+    const w = yOf ? r => r.map(([x, z]) => [x, z, yOf(x, z) + 1.6]) : r => r;
+    for (let j = 0; j < 5; j++) { const i = j === 0 ? 0 : 5 - j; for (const [u0, u1] of laid(j, t)) { if (u1 - u0 < 0.004) continue; const n0 = ceil(60 * u0 + 0.01), n1 = floor(60 * u1), run = w([loopAt(j, u0), ...loopLine()[j].slice(n0, n1 + 1), loopAt(j, u1)]); strokes(c, P, [run], 46, '#1b1526', { a: 1, cap: 'butt' }); strokes(c, P, treads()[j].slice(ceil(86 * u0), floor(86 * u1)).map(w), 7, tint('#6a5a78', '#8f80b8', g), { y: 0.9, a: 0.85 }); strokes(c, P, [run], 13, COL[i] === COL[1] ? '#aab4d0' : COL[i], { y: 1.1 }); if (power > 0.02) lay(c, () => { strokes(c, P, [run], 60, COL[i] === COL[1] ? '#8fa0ff' : COL[i], { y: 1.2, a: 0.26 * power, most: 90, cap: 'butt' }); strokes(c, P, [run], 7, '#fff2d0', { y: 1.3, a: 0.85 * power }); }); } }
+  }
+  // What the blows leave: holes punched in the page with the paper turned up round them, a blot, a stretch scratched out.
+  const HOLE = lazy(() => list(3, k => ({ rim: list(LITE ? 14 : 20, i => { const a = i / (LITE ? 14 : 20) * tau, r = i % 2 ? 62 + 22 * noise(i + k * 9) : 42; return [cos(a) * r, sin(a) * r * 0.92]; }), in: list(11, i => { const a = i / 11 * tau, r = 34 + 9 * noise(i * 3 + k); return [cos(a) * r, sin(a) * r * 0.9]; }), dots: list(LITE ? 5 : 8, i => { const a = i * 2.4 + k, r = 90 + 70 * noise(i + k * 5); return [cos(a) * r, sin(a) * r, 6 + 9 * noise(i * 7 + k)]; }) })));
+  function wounds(c, P, t, g) {
+    const heal = 1 - rise(t, IN3 + SLAM, IN3 + SLAM + 0.25); if (heal <= 0) return;
+    for (const b of BLOWS()) {
+      const u = t - b.t; if (u <= 0) continue; const [x, z] = b.at, y = onPage(x, z), k = min(1, u / 0.07);
+      if (b.kind === 'stab' || b.kind === 'break') { if (b.t > 51 && b.t < 52 || Math.abs(y) > 0 && b.kind === 'stab' && false) continue; const H = HOLE()[b.n % 3], s = 1.05 * k, put = (pts, dy, m = 1) => pts.map(([a, d]) => [x + a * s * m, y + dy, z + d * s * m]);
+        for (const [a, d, r] of H.dots) flat(c, P, circle(x + a * s, z + d * s, r * k, 7).map(p => [p[0], y + 1, p[1]]), rgba(ink, 0.85 * heal)); if (y > -4) flat(c, P, put(H.rim, 1.1), rgba(tint('#fffaf0', '#dccdf4', g), heal)); flat(c, P, put(H.in, 1.3), rgba('#120a22', heal)); }
+      if (b.kind === 'spit' && u < 5) { const r = 135 * (1 - (1 - min(1, u / 0.18)) ** 2) * (1 - 0.75 * rise(u, 1.6, 4.6)), fade1 = 1 - rise(u, 3.8, 5); puddle(c, P, pool(x, z, r, 7, 0, LITE ? 16 : 24), fade1, 1.15, g); }
+      if (b.kind === 'scratch') { const n = rise(u, 0, REDO.cut1 - REDO.cut0), L = list(13, i => { const v = i / 12 * n, p = scratchAt(v), q = scratchAt(min(1, v + 0.02)), dx = q[0] - p[0], dz = q[1] - p[1], l = hypot(dx, dz) || 1, o = (i % 2 ? 1 : -1) * (66 + 22 * noise(i)); return [p[0] - dz / l * o, p[1] + dx / l * o]; });
+        strokes(c, P, [L], 38, tint('#fffaf0', '#d8c8f0', g), { y: 0.8, a: 0.95 * heal, most: 90 }); strokes(c, P, [L.map(p => [p[0] + 9, p[1] - 7])], 8, ink, { y: 0.9, a: 0.85 * heal }); }
+      if (b.kind === 'sweep' && u < 3) { const n = clamp(u / SWEEP.dur, 0, 1); strokes(c, P, [list(LITE ? 14 : 22, i => { const a = lerp(SWEEP.a0, SWEEP.a1, n * i / (LITE ? 13 : 21)); return [cos(a) * SWEEP.r, sin(a) * SWEEP.r]; })], 15, ink, { y: 0.9, a: 0.75 * (1 - rise(u, 1.2, 3)) }); }
+    }
+  }
+  // The seal holding: a piece of its wall shows where it was struck, and goes out again.
+  function wallFlash(c, P, t) {
+    for (const b of BLOWS()) { const u = t - b.t; if (!(b.kind === 'ram' || b.kind === 'bounce' || b.kind === 'break') || u < -0.03 || u > 1.1) continue;
+      const a0 = atan2(b.at[1], b.at[0]), k = rise(u, -0.03, 0.05) * (1 - rise(u, 0.15, 1.1)), wide1 = lerp(0.35, 0.95, rise(u, 0, 0.5)), n = LITE ? 8 : 14, H = 330;
+      lay(c, () => { for (let i = 0; i < n; i++) { const v = (i + 0.5) / n * 2 - 1, a = a0 + v * wide1, d = wide1 / n, f = k * (1 - v * v), q = [a - d, a + d].map(q => [cos(q) * (RING + 13), sin(q) * (RING + 13)]); flat(c, P, [[q[0][0], 2, q[0][1]], [q[1][0], 2, q[1][1]], [q[1][0], H * 0.5, q[1][1]], [q[0][0], H * 0.5, q[0][1]]], rgba(COL[(i + b.n) % 5], 0.34 * f)); flat(c, P, [[q[0][0], 2, q[0][1]], [q[1][0], 2, q[1][1]], [q[1][0], H, q[1][1]], [q[0][0], H, q[0][1]]], rgba('#ffd98a', 0.26 * f)); }
+        strokes(c, P, [list(17, i => { const a = a0 + (i / 8 - 1) * wide1; return [cos(a) * (RING + 13), sin(a) * (RING + 13)]; })], 22, '#fff2d0', { y: 3, a: 0.8 * k, most: 60 }); spot(c, P, [b.at[0], 150, b.at[1]], 190, gold, 0.55 * k); }); }
   }
   function sealRing(c, P, u, col, a) { if (u > 0) strokes(c, P, ringLine.map(r => r.slice(0, max(2, floor(81 * u)))), 9, col, { a, y: 1.2 }); }
   // The print the chest leaves: the whole seal in red, one word in a box, and the demon flat in the middle of it.
@@ -619,12 +750,12 @@ return out;
   function demonAt(T) {
     const t = A2(T), t3 = A3(T);
     if (T < 15.6) return null;
-    if (T < ACT2) { const up = rise(T, 18, 21.6), w = rise(T, 18.4, 21.4), at = [0, 0, 150 * w], roar = hold(T, 21.6, 22.3, 23.4, 24.4) + hold(T, 39.4, 40.2, 42, 43) + hold(T, 47, 47.6, 49, 50); const base = feetAt(-3, 1);
+    if (T < ACT2) { const up = rise(T, 18, 21.6), w = rise(T, 18.4, 21.4), at = [0, 0, 150 * w], roar = hold(T, 21.6, 22.3, 23.4, 24.4) + hold(T, 39.4, 40.2, 42, 43) + hold(T, 47, 47.6, 49, 50); const base = list(6, i => ({ a: i / 6 * tau + 0.02, p: homeOf(i, -3) }));
       return { at, h: lerp(5, 388, up) + 10 * sin(T * 1.6) * up, s: lerp(DS, 1.32, up), yaw: DEM.yaw(-3) * w + 0.16 * sin(T * 0.8) * w, k: 0.03 + 0.97 * rise(T, 17.9, 20.4), ghost: rise(T, 17, 17.8), lean: PI / 2 * (1 - up) - 0.18 * rise(T, 35, 38) - 0.1 * roar, open: 0.25 * up + roar, feet: base.map((f, i) => { const o = rise(T, 15.9 + i * 0.34, 17 + i * 0.34), c1 = [cos(f.a) * 60, 0, sin(f.a) * 60]; return { a: f.a, p: [lerp(c1[0], f.p[0], o), 210 * sin(PI * o) - 70 * (1 - o), lerp(c1[2], f.p[2], o)], b: f.p, hit: T - 17 - i * 0.34, up: rise(T, 15.7 + i * 0.3, 16.8 + i * 0.3) }; }), face: rise(T, 17.6, 18.1), bulk: rise(T, 18.2, 21) }; }
-    if (T < ACT3) { const p = HAUNT(t), s = DEM.size(t), held = hold(t, 44, 50, 54, 60), bite = hold(t, 5.4, 6, 6.6, 7.4) + hold(t, 20.4, 21.2, 22, 23) + hold(t, 27, 27.5, 28, 29) + hold(t, 55, 57, 62, 64); return { at: [p[0], 0, p[1]], h: (292 - 95 * held) * s + 14 * sin(T * 5.2), s, yaw: DEM.yaw(t), lean: -0.2 - 0.25 * bite + 0.5 * held, open: 0.35 + 0.7 * bite, feet: feetAt(t), face: 1, roll: 0.12 * sin(t * 9) * held }; }
     if (t3 > SLAM + 0.05) return null;
-    const base = feetAt(66, 1), fear = rise(t3, 15.4, 18), sq = rise(t3, SLAM - 0.16, SLAM + 0.04), s = 1.32 * (1 - 0.1 * fear), look = robotAtT(t3), a = look.at, yaw0 = DEM.yaw(66), yawTo = atan2(-a[0], -a[2]), aim1 = rise(t3, 1.5, 4) * (1 - rise(t3, 15.6, 17)); let d = yawTo - yaw0; d = atan2(sin(d), cos(d));
-    return { at: [0, 0, 0], h: lerp(385 - 110 * fear + 12 * sin(T * 2 + 6 * fear * T * 0.3), 40, sq), s: s * (1 - 0.5 * sq), yaw: yaw0 + d * aim1, lean: 0.95 * rise(t3, 16, 18.4) - 0.2 * (1 - fear), open: 0.4 + 0.8 * fear, feet: base.map(f => ({ ...f, hit: 9, p: [f.p[0] * (1 - 0.12 * fear), 0, f.p[2] * (1 - 0.12 * fear)] })), face: 1, roll: 0.07 * sin(T * 22) * fear };
+    // Second and third act: one body, one set of feet; it hunts, strikes, is shut in, and at the end looks up.
+    const m = bodyAt(t), p = HAUNT(t), fear = rise(t3, 18.9, 20.2), sq = rise(t3, SLAM - 0.16, SLAM + 0.04), held = hold(t, 44, 46, 52, 54), sees = hold(t, 30.9, 31.5, 32.3, 32.9), bite = hold(t, 5.4, 6, 6.6, 7.4) + hold(t, 20.4, 21.2, 22, 23) + hold(t, 27.2, 27.7, 28, 28.6) + hold(t, 57, 58, 62, 64) + 0.6 * hold(t3, 12, 13, 14.6, 15), leap = hold(t, 20.5, 21.3, 21.5, 22.5), s = DEM.size(t) * (1 - 0.1 * fear) * (1 - 0.5 * sq), rear = hold(t3, 12.4, 13.2, 15, 15.5);
+    return { at: [p[0] + m.x, 0, p[1] + m.z], h: lerp((292 - 60 * held) * DEM.size(t) + m.up + 150 * leap + 60 * rear - 110 * fear + 12 * sin(T * 4.4), 40, sq), s, yaw: DEM.yaw(t), lean: -0.2 - 0.25 * bite + 0.2 * held - 0.35 * sees + 0.3 * leap + m.lean + 1.15 * rise(t3, 16.2, 17.2), open: 0.35 + 0.7 * bite + m.open + 0.9 * sees + 0.8 * fear, feet: feetAt(t), face: 1, roll: 0.07 * sin(T * 22) * fear + m.roll };
   }
   const gloomAt = T => T < ACT3 ? lerp(0.92 * rise(T, 15.4, 21.5), 0.72, rise(T, 34, 50)) : 0.72 * (1 - rise(T, ACT3 + SLAM + 0.1, ACT3 + SLAM + 3));
   const tinState = T => ({ open: rise(T, 32.1, 32.75) * (1 - rise(T, 43, 43.9)) + 0.05 * hold(T, 32.75, 32.8, 32.85, 33.1), up: rise(T, ACT2 + 57.2, ACT2 + 58.3) * (1 - rise(T, ACT3 + 28.6, ACT3 + 30.4)) });
@@ -653,15 +784,21 @@ return out;
     [44.8, cam([[44.8, [-250, 95, -300], [-20, 44, -520], 760, 640], [47.4, [-150, 62, -372], [-28, 36, -494], 760, 680], [48.9, [-128, 62, -350], [-30, 42, -486], 720, 660]])],
     [48.9, cam([[48.9, [-120, 190, -1110], [0, 230, 0], 660, 440], [50, [-90, 200, -1010], [10, 220, 60], 660, 440]])],
     // second act
-    [ACT2, cam([[ACT2, [-660, 120, -820], [30, 150, -180], 640, 420], [ACT2 + 1.3, [-790, 130, -330], [40, 130, 330], 640, 420], [ACT2 + 2.6, [-800, 170, 210], [180, 90, 850], 640, 440]])],
-    [ACT2 + 2.6, cam([[ACT2 + 2.6, [690, 330, 150], [400, 60, 1060], 700, 520], [ACT2 + 4.3, [650, 280, -190], [660, 60, 760], 720, 540], [ACT2 + 5.6, [430, 210, -470], [500, 60, 140], 720, 540]])],
+    [ACT2, cam([[ACT2 + 0, [-360, 95, -700], [60, 170, -150], 600, 430], [ACT2 + 1.3, [-390, 100, -650], [80, 140, -60], 620, 440], [ACT2 + 2.6, [-430, 110, -560], [180, 130, 420], 640, 440]])],
+    [ACT2 + 2.6, cam([[ACT2 + 2.6, [960, 560, -380], [500, 120, 760], 760, 540], [ACT2 + 4.4, [930, 520, -390], [520, 190, 480], 780, 540], [ACT2 + 5.6, [820, 400, -470], [450, 170, 330], 780, 540]])],
     [ACT2 + 5.6, ride(2, t => 1120, t => -190 + 330 * rise(t, 5, 9), t => 250 + 50 * sin(t), -160, 960, 780)],
-    [ACT2 + 9.4, cam([[ACT2 + 9.4, [420, 1250, -2050], [420, 0, -760], 720, 560], [ACT2 + 13.2, [1250, 980, -1750], [1500, 0, -340], 720, 560], [ACT2 + 14.6, [1350, 760, -1250], [2010, 20, 60], 720, 580]])],
+    [ACT2 + 9.4, cam([[ACT2 + 9.4, [640, 560, -2020], [330, 130, -760], 720, 560], [ACT2 + 11.4, [960, 560, -1940], [760, 90, -700], 720, 560], [ACT2 + 13.2, [1230, 560, -1650], [960, 90, -460], 720, 560], [ACT2 + 14.6, [1370, 640, -1250], [2010, 20, 60], 720, 580]])],
     [ACT2 + 14.6, cam([[ACT2 + 14.6, [1560, 150, -340], [2130, 60, 180], 700, 680], [ACT2 + 17, [1420, 210, 60], [2230, 60, 620], 700, 680], [ACT2 + 18.6, [1040, 560, -430], [1540, 220, 500], 760, 580], [ACT2 + 20, [330, 540, -420], [1040, 430, 330], 760, 580]])],
     [ACT2 + 20, cam([[ACT2 + 20, [330, 110, -600], [760, 470, 250], 820, 680], [ACT2 + 21.6, [150, 100, -660], [440, 470, 130], 820, 680], [ACT2 + 23.6, [-60, 130, -820], [80, 330, 40], 760, 640], [ACT2 + 25.4, [-330, 200, -960], [-330, 190, -80], 700, 480]])],
     [ACT2 + 25.4, cam([[ACT2 + 25.4, [-640, 230, -1440], [-790, 80, -640], 780, 600], [ACT2 + 27.6, [-330, 170, -1400], [-470, 110, -780], 780, 600], [ACT2 + 30.6, [250, 330, -1330], [250, 110, -400], 760, 560]])],
-    [ACT2 + 30.6, cam([[ACT2 + 30.6, [1050, 200, -900], [80, 170, 0], 700, 480], [ACT2 + 34, [-60, 260, -1330], [0, 170, 0], 700, 470], [ACT2 + 38, [-820, 700, -1000], [0, 120, 0], 720, 500], [ACT2 + 43.6, [-160, 1330, -760], [0, 0, 0], 720, 500]])],
-    [ACT2 + 43.6, cam([[ACT2 + 43.6, [-160, 1330, -760], [0, 0, 0], 720, 500], [ACT2 + 48, [-30, 1560, -430], [0, 0, 10], 740, 580], [ACT2 + 52.6, [40, 1440, -470], [0, 0, 20], 750, 600], [ACT2 + 57, [260, 420, -1380], [0, 200, 0], 700, 470]])],
+    [ACT2 + 30.6, cam([[ACT2 + 30.6, [620, 250, -1190], [60, 190, -60], 760, 560], [ACT2 + 32.2, [-120, 240, -1230], [0, 230, -20], 860, 605], [ACT2 + 33.5, [-860, 190, -760], [-330, 200, -40], 900, 650], [ACT2 + 34.6, [-960, 190, -820], [-270, 170, -70], 860, 627]])],
+    [ACT2 + 34.6, cam([[ACT2 + 34.6, [-560, 200, -1120], [-260, 220, -200], 940, 672], [ACT2 + 35.7, [-400, 190, -1180], [-230, 190, -280], 960, 694], [ACT2 + 36.6, [-120, 180, -1230], [-50, 190, -330], 960, 694], [ACT2 + 37.4, [60, 190, -1240], [30, 190, -300], 940, 672]])],
+    [ACT2 + 37.4, cam([[ACT2 + 37.4, [380, 190, -1180], [40, 250, -150], 920, 672], [ACT2 + 38.6, [330, 170, -1240], [50, 210, -330], 920, 672], [ACT2 + 40, [200, 210, -1290], [170, 130, -420], 920, 672]])],
+    [ACT2 + 40, cam([[ACT2 + 40, [-60, 350, -1420], [0, 200, -200], 920, 672], [ACT2 + 42.1, [-60, 400, -1440], [0, 170, -260], 920, 672], [ACT2 + 43.8, [-140, 1060, -1080], [0, 20, -60], 760, 582]])],
+    [ACT2 + 43.8, cam([[ACT2 + 43.8, [-160, 1330, -760], [0, 0, 0], 720, 500], [ACT2 + 46.4, [-90, 1500, -520], [0, 0, 10], 730, 540]])],
+    [ACT2 + 46.4, cam([[ACT2 + 46.4, [430, 430, -900], [60, 130, -190], 860, 650], [ACT2 + 47.6, [330, 390, -900], [50, 90, -230], 860, 650], [ACT2 + 48.6, [260, 400, -960], [60, 60, -270], 860, 650], [ACT2 + 50.3, [60, 520, -1150], [20, 50, -250], 860, 650]])],
+    [ACT2 + 50.3, cam([[ACT2 + 50.3, [-30, 1560, -430], [0, 0, 10], 740, 580], [ACT2 + 52.9, [40, 1440, -470], [0, 0, 20], 750, 600]])],
+    [ACT2 + 52.9, cam([[ACT2 + 52.9, [-250, 300, -1480], [0, 230, -60], 860, 627], [ACT2 + 55, [60, 260, -1450], [60, 210, -90], 880, 627], [ACT2 + 57, [260, 420, -1380], [0, 200, 0], 700, 470]])],
     [ACT2 + 57, cam([[ACT2 + 57, [260, 420, -1380], [0, 200, 0], 700, 470], [ACT2 + 58.6, [20, 270, -1290], [-160, 290, 60], 700, 480], [ACT2 + 60.6, [-80, 210, -1200], [-190, 320, 100], 700, 480]])],
     [ACT2 + 60.6, cam([[ACT2 + 60.6, [-690, 560, 60], add(TIN.at, [-20, 560, 0]), 700, 520], [ACT3, [-640, 520, 130], add(TIN.at, [-60, 900, 0]), 700, 520]])],
     // third act
@@ -712,7 +849,7 @@ return out;
     const u1 = clamp((T - 4.6) / 8, 0, 1); const doodle = () => { if (!(T > 4.6 && T < 18.4)) return; const s = sketchTo(u1), wet = rise(T, 13.6, 15.4); strokes(b, P, s.lines, 9 + 9 * wet, wet > 0 ? tint('#3b3350', '#7a5ad0', wet) : '#3b3350', { y: 1.6, a: 1 - rise(T, 17.8, 18.4) }); if (wet) strokes(b, P, s.lines, 5, '#e6d8ff', { y: 1.9, a: 0.7 * wet * (1 - rise(T, 17.4, 18)) }); };
     if (T > 14.6 && t3 < SLAM) { const gone = t3 > 0 ? 1 : 1, r = 330 * rise(T, 14.8, 20.5) * (1 - 0.42 * rise(T, 34, 41)) * (1 - rise(t, 0, 7)) * gone; if (r > 3) puddle(b, P, pool(0, 10, r, 1, T, LITE ? 20 : 30), 1, 1, g); if (T > ACT2 && D) puddle(b, P, pool(D.at[0], D.at[2] + 40, 150 * D.s, 4, T, 20), 1, 1.1, g); }
     doodle(); lake(b, P, T, g);
-    if (t > DRAW0 && t3 < SLAM) { const u = clamp((t - DRAW0) / (DRAW1 - DRAW0), 0, 1); sealRing(b, P, rise(t, 33.5, DRAW0), '#1b1526', 0.85); sealTracks(b, P, u, power, T, g); } else if (t > 33.5 && t3 < 0) sealRing(b, P, rise(t, 33.5, DRAW0), '#1b1526', 0.85);
+    if (t > DRAW0 && t3 < SLAM) { sealRing(b, P, rise(t, 33.5, DRAW0), '#1b1526', 0.85); wounds(b, P, t, g); sealTracks(b, P, t, power, T, g); } else if (T > ACT2 && t3 < SLAM + 0.3) { if (t > 33.5 && t3 < 0) sealRing(b, P, rise(t, 33.5, DRAW0), '#1b1526', 0.85); wounds(b, P, t, g); }
     if (t3 >= SLAM) print(b, P, 1, g, rip, hold(t3, 45.2, 45.5, 46.6, 47));
     if (t3 > 34.4) strokes(b, P, list(28, i => [[-905 + i * 46, -668 - 14 * sin((i * 46) / 1235 * 9)], [-882 + i * 46, -668 - 14 * sin((i * 46 + 23) / 1235 * 9)]]).filter(r => r[1][0] < cars[0].at[0] - 60), 8, '#3b3350', { y: 1 });
     // Skids behind sliding tyres, for half a second.
@@ -736,6 +873,7 @@ return out;
     items.push(...faces(b, P, curlMesh(), {}, B)); if (F.s > 0) fairyFaces(items, b, P, B, F);
     { // the key: off the page, on to the desk, then into the lock with the fairy
       const lid = tin.up, up = rise(T, 25.7, 28.5), sunk = rise(T, 28.5, 29), cy = keyPose(T, P, o.from, X, Y, up, sunk, lid); if (sunk > 0) { const lockY = P.proj(lidP(lid, [0, TIN.h + 57, LOCK[2]])); if (lockY && lid < 0.02) items.push(...clipKey(b, keyFaces(b, P, cy, B), lockY[1] + 1.5)); else if (lid >= 0.02) items.push(...keyFaces(b, P, cy, B)); } else { if (T > 2.6) shadeOf(b, P, cast(boxPts(at3(cy.at, cy.R, KS, [0, 0, 0]), cy.R, 180, 520, 24, KS)), 0.34); const K = keyFaces(T < 3 ? c : b, P, cy, B), z = dot(sub(cy.at, TIN.at), app(TIN.R, [0, 0, 1])); if (z < -TIN.d / 2 && T > 20) for (const f of K) f.d -= 700; items.push(...K); } }
+    const GL = T > ACT2 ? globAt(t) : null; if (GL) { shadeOf(b, P, circle(GL.p[0], GL.p[2], 40, 8), 0.3, 1.8); items.push(...faces(b, P, globMesh(), { at: GL.p, turn: [T * 7, T * 5, 0], scale: 0.8 + 0.5 * GL.u }, B)); for (let k = 1; k < 6; k++) { const q = globAt(t - k * 0.035); if (q) items.push(...faces(b, P, globMesh(), { at: add(q.p, [14 * sin(k * 5), 12 * cos(k * 3), 0]), turn: [k, T * 5, 0], scale: 0.42 - 0.06 * k }, B)); } }
     const PL = plateAt(T); if (PL) items.push(...faces(b, P, chestM(), { at: at3(PL.p, PL.R, RS, [0, -371, 0]), R: PL.R, scale: RS }, B, { look: look() }));
     if (F.s > 0.02) spot(b, P, add(F.at, [0, 40 * F.s, 0]), 210 * F.s, mint, 0.7); // her halo lights the air behind everything near
     paint(items);
@@ -768,6 +906,8 @@ return out;
     if (t > 1.6 && t < DRAW1) cars.forEach((q, i) => { if (!q.air && q.slide > 130) smoke(b, P, q.at, [0, 0, 0], T + i * 0.4, min(0.5, q.slide / 700), LITE ? 2 : 4, 46); });
     // Ink where a foot comes down, and drops off the climbing legs.
     if (D && T < ACT3) for (const [i, f] of D.feet.entries()) { if (f.hit > 0 && f.hit < 0.7) splash(b, P, f.b, f.hit, 120, 46, LITE ? 7 : 12, [ink, '#2a1a50'], i * 3, 0.7); }
+    // A blow that lands: a crown of ink. A blow on the seal: its wall shows there.
+    if (T > ACT2 && t3 < SLAM) { for (const q of blowsNear(t, 0, 0.3)) { const u = t - q.t; if (q.kind === 'stab' || q.kind === 'break') splash(b, P, [q.at[0], onPage(...q.at) + 4, q.at[1]], u, 230, 95, LITE ? 14 : 26, [ink, '#2a1a50', '#6a4fc0'], q.n, 0.8); if (q.kind === 'spit') splash(b, P, [q.at[0], 4, q.at[1]], u, 330, 110, LITE ? 18 : 34, [ink, '#2a1a50'], q.n, 0.9); if (q.kind === 'swat') splash(b, P, [q.at[0], 90, q.at[1]], u, 170, 60, 12, ['#fbf6ea', '#d9cfe0'], q.n, 0.7); if (q.kind === 'ram' || q.kind === 'bounce' || q.kind === 'break') splash(b, P, [q.at[0] * (RING / hypot(...q.at)), 140, q.at[1] * (RING / hypot(...q.at))], u, 260, 80, LITE ? 14 : 26, ['#fff2d0', gold, ...COL], q.n, 0.8); } wallFlash(b, P, t); }
     if (T > 15 && T < 22) for (let i = 0; i < 30; i++) { const u = frac(T * 0.5 + noise(i)), a = i * 2.4, r = 300 * rise(T, 15, 19) * noise(i + 5), q = P.proj([cos(a) * r, 190 * sin(PI * u) * noise(i + 9) * rise(T, 15, 16.5), sin(a) * r]); if (q) disc(b, q[0], q[1], min(16, 8 * (1 - u * 0.5) * (1 - rise(T, 21, 22)) * P.f / q[2]), i % 4 ? ink : '#3a2470'); }
     if (T > spillT + 0.4 && T < spillT + 2) splash(b, P, [BOTTLE[0] - 100, 10, BOTTLE[1] + 40], T - spillT - 0.5, 260, 90, 22, [ink, '#2a1a50'], 5, 1.2);
     // The lake throws up arms at the cars that fly over it.
