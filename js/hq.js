@@ -11,6 +11,14 @@ import { scene as skippable } from './skip.js';
 import { STAGES, GROWS, stageOf } from './base/looks.js';
 import { dressScreen } from './base/screen-set.js';
 import { clearLook } from './base/first-look.js';
+import { piecesOn, asked } from './holidays.js';
+
+// Halloween's own files are asked for early, and in October only, so the base opens dressed.
+if (piecesOn(asked(location.search) ?? new Date()).has('spooky')) {
+  const early = (rel, href, more) => document.head.append(Object.assign(document.createElement('link'), { rel, ...more, href }));
+  for (const name of ['spooky', 'spooky-cells', 'spooky-cut', 'spooky-events']) early('modulepreload', `js/base/${name}.js`);
+  for (const name of ['props', 'bones']) early('preload', `assets/base/spooky-${name}.webp`, { as: 'image' });
+}
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');

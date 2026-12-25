@@ -21,17 +21,14 @@ const BULBS = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0']; // the fi
 const pieces = () => day.up;
 // Halloween has a file of its own, fetched in October only; until it is in, the base looks as on any other day.
 export let spooky = null;
-let asked = false;
+let asked = false, hung = null;
+// Settles when what the day puts up is in, or a second and a half later at most, so that the rooms open dressed.
+export const dressed = async () => { if (hung) await Promise.race([hung, new Promise(r => setTimeout(r, 1500))]); };
 let replay = null;
 export const onReplay = f => { replay = f; }; // plays midnight again (main.js)
-// Its files and pictures all at once, not one after the other, so the base stands undressed as short as can be.
-function fetchSpooky() {
-  for (const name of ['cells', 'cut', 'events']) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: new URL('spooky-' + name + '.js', import.meta.url).href }));
-  sheet('spooky-props'); sheet('spooky-bones');
-}
 // Called when the day turns: what the whole crew does and wears.
 export function dress() {
-  if (day.up.has('spooky') && !asked) { asked = true; fetchSpooky(); import('./spooky.js').then(m => { spooky = m; dress(); screenFestive(); m.ready(); }).catch(error => { asked = false; console.error(error); }); }
+  if (day.up.has('spooky') && !asked) { asked = true; hung = import('./spooky.js').then(m => { spooky = m; dress(); screenFestive(); m.ready(); }).catch(error => { asked = false; console.error(error); }); }
   mood.asleep = day.part === 'morning' ? asleep : null;
   mood.hats = haunted() ? spooky.costumes : day.up.has('party hats') ? crewHat('party') : day.up.has('santa hats') ? crewHat('santa') : null;
 }
