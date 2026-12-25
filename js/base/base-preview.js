@@ -8,7 +8,7 @@ const WORK = [['Chalk sketch', 6], ['Raw metal', 16], ['Cut out', 26], ['Welded'
 const q = new URLSearchParams(location.search), [date, hour] = (q.get('date') ?? '').split('T'), bar = document.createElement('form');
 bar.className = 'festive-preview'; bar.setAttribute('aria-label', 'Preview the base');
 const list = (label, rows, value) => { const s = document.createElement('select'); s.className = 'console-select'; s.setAttribute('aria-label', label); for (const [text, v] of rows) s.add(new Option(text, v)); s.value = value; if (s.selectedIndex < 0) s.selectedIndex = 0; bar.append(s); return s; };
-const button = (text, press) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'console-select'; b.style.backgroundImage = 'none'; b.textContent = text; b.onclick = press; bar.append(b); return b; };
+const button = (text, press) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = press; bar.append(b); return b; };
 const stage = list('Stage of the base', STAGES, q.get('hangar') ?? 0), time = list('Hour', HOURS, hour ?? '15:00'), day = list('Day', DAYS, date), work = list('The part', WORK, q.get('ep') ?? 6);
 const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.value}&date=${day.value}T${time.value}&ep=${work.value}${q.has('fps') ? '&fps' : ''}${more}`; };
 const happens = day.selectedIndex ? list('Random event', [['Random events', ''], ...EVENTS.map(e => [e.label, e.name])], '') : null;
