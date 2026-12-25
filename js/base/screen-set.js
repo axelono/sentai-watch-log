@@ -18,7 +18,7 @@ const SETS = [
     box(g, ax - 17, -7, 34, 14, 5, fade(g, 0, -7, 0, 7, '#4a4038', '#221c17'), '#0d0b09');
     // the cabinet
     box(g, 1, 1, W - 2, H - 2, 16, fade(g, 0, 0, 0, H, '#9a6a3c', '#7c5029', '#5c3818'), '#1c1008', 3); g.save(); g.beginPath(); g.roundRect(3, 3, W - 6, H - 6, 14); g.clip();
-    for (let i = 0; i < H / 7; i++) { const y = i * 7 + 4 * noise(i); g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= W; x += 40) g.lineTo(x, y + 2.6 * Math.sin(x / (60 + 50 * noise(i + 4)) + i)); g.strokeStyle = noise(i + 9) > 0.5 ? 'rgba(46,24,8,.34)' : 'rgba(255,212,150,.13)'; g.lineWidth = 0.8 + 1.4 * noise(i + 2); g.stroke(); }
+    for (let i = 0; i < H / 7; i++) { const y = i * 7 + 4 * noise(i); g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= W + 40; x += 40) g.lineTo(x, y + 2.6 * Math.sin(x / (60 + 50 * noise(i + 4)) + i)); g.strokeStyle = noise(i + 9) > 0.5 ? 'rgba(46,24,8,.34)' : 'rgba(255,212,150,.13)'; g.lineWidth = 0.8 + 1.4 * noise(i + 2); g.stroke(); }
     for (const [x, y] of [[W * 0.12, H - foot * 0.5], [W * 0.93, H * 0.3]]) for (const r of [11, 7, 3]) { g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.6, 0.1, 0, tau); g.strokeStyle = 'rgba(40,20,6,.5)'; g.lineWidth = 1.2; g.stroke(); }
     g.fillStyle = fade(g, 0, 0, 0, 10, 'rgba(255,232,190,.4)', 'rgba(255,232,190,0)'); g.fillRect(0, 0, W, 10); g.fillStyle = fade(g, 0, H - 14, 0, H, 'rgba(0,0,0,0)', 'rgba(0,0,0,.45)'); g.fillRect(0, H - 14, W, 14); g.restore();
     for (const [x, y] of [[W - 5, H - 20], [4, 30]]) poly(g, [[x, y - 9], [x + (x < 20 ? 6 : -6), y], [x, y + 11]], '#c99a62'); // chips
