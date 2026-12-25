@@ -17,7 +17,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
-| 10 | Turboranger | ChatGPT | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
+| 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
@@ -151,13 +151,15 @@ Built from the kit’s shapes with `space` and `model`: `island()` draws the aca
 
 ### 10. Turboranger
 
-**Turboranger · Detention (1989).** A full remake for the tread-wheel key and chest plating, part 10. The premise brings together school, fairy magic, cars and an ancient seal. The classroom incident and its ink demon are original to the log.
+**Turboranger · Detention (story by ChatGPT; every scene rebuilt by Claude 2026-12-25, `keys/seasons/turboranger.js`).** Season 13, part 10, the chest plating. The premise brings together school, fairy magic, cars and an ancient seal. The classroom incident and its ink demon are original to the log. 2:42 long; the film is one continuous clock cut into three acts.
 
-- **After school, 42 seconds.** A doodle on ruled paper comes to life. A tiny paper-winged fairy wakes five model cars and a spinning tyre reveals the key.
-- **The missing lines, 64 seconds.** Race at desk height through falling erasers, mount a ruler ramp and barrel-roll across the notebook. The overhead camera reveals that the five sets of tyre tracks draw the missing seal. The chest plate drops into the bay.
-- **Detention, 46 seconds.** The installed plate becomes the face of a stamp. The robot leaps, turns chest-down and presses the drawing back onto the paper. The fairy and the red model car get the margin to themselves.
-
-The road and the seal use the same paths. The film uses the shared model kit, keeps the original SVG award and skips all three acts for reduced motion.
+- **The place.** A classroom at sunset and one desk in it, both modelled: windows with ink running down the panes, a blackboard with five names under DETENTION, desks with their chairs up, and on the desk a wire-bound notebook, books, a ruler, an ink bottle, a stamp pad, rubbers and the tin marked CONFISCATED. The light goes from gold to violet with the demon and comes back at the stamp. Paper, ink and desk are the world: no road, no city.
+- **After school (0:50).** A pencil draws a face by itself. It soaks into ink and climbs off the page on six pen-nib legs. The fairy carries the season key to the lock of the tin, and five different model cars roll out of their bays. The key goes into that lock.
+- **The missing lines (1:04).** The race crosses the whole desk with the demon after the cars, up the ruler and over the ink in a barrel roll, then round the demon. The demon knows that they are drawing its seal and fights it: it stalks the cars and stabs its nibs through the page, knocks the first rubber over, spits a ball of ink that spins the yellow buggy, sweeps a leg round the ring so that the cars jump it, and scratches out part of the blue track, which the blue jeep doubles back to lay again. From above, the tyre tracks are the missing seal. When it closes, the demon rams it and is thrown back. The chest plate rises out of the tin.
+- **Detention (0:48).** The robot, locked in the tin too, sits up and takes the plate, wets it on the stamp pad and stamps the demon flat, with one word under it. Until then the demon tries the wall of the seal again, breaks out as the robot leaps and claws up at it. The red car and the fairy have the margin to themselves.
+- **Keep.** The road and the seal are the same paths. The last picture is the trophy token: the red model car on the notebook page with the demon stamped flat. The robot is `model.robotRig`; the plate is modelled in the shape of the hangar's part 10, and no hangar drawing is in the film.
+- **The fight.** Every blow is one line in `FIGHT` (when it lands, what kind, for which car). The leg, the lunge, the cars' swerve, the hole in the page and the camera's target follow from it. No two cars, and no leg and car, may share a place: check that when a time changes.
+- **Performance.** A light model set through `canvas.lightSet()` and the page hidden behind the film with `canvas.cover()`. Heaviest: the stamp (2:16), the demon in full over the cars (0:40), the leap (2:09) and the run round the demon (1:19).
 
 ### 11. Fiveman
 
