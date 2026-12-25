@@ -51,6 +51,7 @@ export async function open(now) {
   midnight.watch({ begin: newYear }); onReplay(() => newYear());
   document.documentElement.dataset.base = 'open'; watchBench();
   if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');
+  else if (/[?&]base\b/.test(location.search) && /[?&]sample\b/.test(location.search)) import('./base-preview.js');
 }
 // The number of finished seasons the base knows of decides its stage, and the stage its look.
 function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: eraToday(STAGES[stage]) }); dressScreen(stage); }

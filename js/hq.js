@@ -118,6 +118,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   }
   const showBench = () => renderBench(active, number, partName, installed.size > 0);
   // An episode was logged: the crew does its share of the part, close up on the workbench and in the hangar behind it.
+  if (dataFile === 'data/sample.json') addEventListener('sentai:sample-log', () => { if (!working() || active.watched >= active.episodes - 1) return; active.watched++; showProgress('assembly', active); dispatchEvent(new CustomEvent('sentai:logged', {detail: active})); });
   addEventListener('sentai:logged', ({detail}) => { if (detail !== active) return; base?.update(baseState()); base?.work(detail.watched - 1); });
   function centerSlot(slot) {
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
