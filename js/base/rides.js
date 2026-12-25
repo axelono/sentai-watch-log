@@ -73,13 +73,13 @@ function basket(r) {
 function cart(r) {
   const { c, big: B, X } = r, R = r.wide ? B * 0.95 : Math.min(B * 0.76, r.W / 2 - B * 0.44), drop = r.y1 - r.y0, n = Math.max(2, Math.round(drop / 560)), foot = B * 0.6, rail = u => { const a = u * n * tau; return [X + Math.sin(a) * R, r.y0 + foot + drop * u, Math.cos(a)]; };
   const wide = z => 1 + 0.12 * z; // nearer is bigger
-  const strip = (k, near) => { // the rails and their sleepers, only the turns on this side of the pillar
+  const strip = (k, near, part) => { // the rails and their sleepers, only the turns on this side of the pillar
     const N = n * 44, y = q => q - k.sy; c.save(); c.globalAlpha *= k.a;
-    for (let i = 0; i < N; i++) { const p = rail(i / N), q = rail((i + 1) / N); if ((p[2] > 0) !== near || y(p[1]) < -40 || y(p[1]) > r.H + 40) continue; const z = (p[2] + 1) / 2, dim = near ? 0 : 0.32, g = 5.5 * wide(p[2]);
-      if (i % 2 === 0) { const w = 15 * wide(p[2]); line(c, [[p[0] - w * 0.25, y(p[1]) - g * 1.1], [p[0] + w * 0.25, y(p[1]) + g * 1.5]], deep('#7a5636', dim), 5); }
-      for (const s of [-1, 1]) { const o = s * g; line(c, [[p[0], y(p[1]) + o + 1.5], [q[0], y(q[1]) + o + 1.5]], '#14181c', 5.5 * wide(p[2])); line(c, [[p[0], y(p[1]) + o], [q[0], y(q[1]) + o]], deep(i % 2 ? '#c3ccd4' : '#aab4bd', dim), 3.4 * wide(p[2])); }
+    for (let i = 0; i < N; i++) { const p = rail(i / N), q = rail((i + 1) / N); if ((p[2] > 0) !== near || y(p[1]) < -40 || y(p[1]) > r.H + 40 || (part !== undefined && (Math.abs(i / N - k.u) * n < 0.3) !== part)) continue; const dim = near ? 0 : 0.32, g = 7.5 * wide(p[2]);
+      if (i % 2 === 0) { const w = 17 * wide(p[2]); line(c, [[p[0] - w * 0.25, y(p[1]) - g * 1.1], [p[0] + w * 0.25, y(p[1]) + g * 1.5]], deep('#7a5636', dim), 6); }
+      for (const s of [-1, 1]) { const o = s * g; line(c, [[p[0], y(p[1]) + o + 1.5], [q[0], y(q[1]) + o + 1.5]], '#14181c', 7 * wide(p[2])); line(c, [[p[0], y(p[1]) + o], [q[0], y(q[1]) + o]], deep(i % 2 ? '#c3ccd4' : '#aab4bd', dim), 4.6 * wide(p[2])); }
       if (i % 11 === 5 && Math.abs(p[2]) > 0.2) { const near2 = clamp(1 - Math.abs(p[1] - k.y - foot) / 240, 0, 1); if (r.bulbs) string({ ...r, bulbs: [r.bulbs[(i / 11 | 0) % 5]] }, [[p[0], y(p[1]) + g + 9]], 3.8 * wide(p[2]), near2); else { glow(c, p[0], y(p[1]) + g + 8, 16 + 14 * near2, r.design.accent, 0.4 + 0.5 * near2); disc(c, p[0], y(p[1]) + g + 8, 3, light(r.design.accent, 0.4)); } }
-      void z; }
+    }
     c.restore();
   };
   return {
@@ -88,9 +88,9 @@ function cart(r) {
     back(k) {
       const top = Math.max(-40, r.y0 + foot * 0.2 - k.sy), end = Math.min(r.H + 40, r.y1 + B * 0.5 - k.sy); strip(k, false);
       c.save(); c.globalAlpha *= k.a; const w = B * 0.13; c.fillStyle = fade(c, X - w, 0, X + w, 0, '#8d98a3', '#cfd7de', '#6b7580', '#363d45'); c.fillRect(X - w, top, w * 2, end - top); down(r, k, r.y0 + foot, 92, (y, q, i) => { box(c, X - w - 5, q - 6, w * 2 + 10, 12, 2, fade(c, X - w, 0, X + w, 0, ...STEEL)); for (const s of [-0.7, 0.7]) disc(c, X + s * w, q, 2.4, '#2a3036'); if (i % 2) for (let j = 0; j < 4; j++) poly(c, [[X - w + j * w * 0.5, q + 58], [X - w + (j + 0.5) * w * 0.5, q + 58], [X - w + (j + 0.9) * w * 0.5, q + 38], [X - w + (j + 0.4) * w * 0.5, q + 38]], '#e8b92c'); }); c.restore();
-      if (k.z >= 0) strip(k, true); this.last = k;
+      strip(k, true, k.z >= 0 ? undefined : true); this.last = k;
     },
-    front(k) { if (k.z < 0) strip(k, true); },
+    front(k) { if (k.z < 0) strip(k, true, false); },
     holder(x, y, s, tilt, a, front) {
       const k = this.last, turn = k ? Math.abs(k.z) : 1, w = s * (0.6 + 0.24 * turn), h = s * 0.46, y1 = s * 0.5, y0 = y1 - h; c.save(); c.translate(x + (1 - a) * -s * 1.4, y); c.rotate(tilt); c.globalAlpha *= Math.min(1, a * 1.6);
       if (!front) { poly(c, [[-w * 0.56, y0], [w * 0.56, y0], [w * 0.5, y0 - s * 0.06], [-w * 0.5, y0 - s * 0.06]], '#23282e', '#0e1114', 1.5); c.restore(); return; }
@@ -123,7 +123,7 @@ function conveyor(r) {
     const lx = X2(s > 0 ? b : a) , col = near > 0.02 ? r.design.accent : '#5b6670'; if (r.bulbs) string(r, Array.from({ length: 7 }, (_, j) => [lerp(X2(a) + 16, X2(b) - 16, j / 6), q + h + 13 + (j % 2) * 4]), 3.4, near); else { glow(c, lx, q + h / 2, 26, col, 0.6 * near); disc(c, lx, q + h / 2, 4.5, light(col, 0.3 * near)); } };
   // the arm at the side between belt i and the next: it waits half folded, comes for the key, sets it down, goes back
   const arm = (k, i) => { const s = i % 2 ? -1 : 1, by = r.y0 + (i + 0.5) * step + foot, q = by - k.sy; if (q < -step || q > H + step) return; const p = clamp(k.u, 0, 1) * n, f = p - i, bx = X2(s * (A + B * (r.wide ? 0.95 : 0.5))), hold = f >= BELT && f <= 1, come = clamp((f - BELT + 0.3) / 0.3, 0, 1), leave = clamp((f - 1) / 0.3, 0, 1), here = at((i + BELT) / n), there = at((i + 0.999) / n), rest = [bx - s * B * 0.5, q - B * 0.5], grab = v => [X2(v.x), v.y - B * 0.5 - k.sy], g = hold ? grab(at(k.u)) : f < BELT ? [lerp(rest[0], grab(here)[0], ease(come)), lerp(rest[1], grab(here)[1] - 14 * Math.sin(come * Math.PI), ease(come))] : [lerp(grab(there)[0], rest[0], ease(leave)), lerp(grab(there)[1], rest[1], ease(leave))];
-    const L1 = step * 0.44, L2 = step * 0.44, base = [bx, q], d = clamp(Math.hypot(g[0] - base[0], g[1] - base[1]), 20, L1 + L2 - 2), to = Math.atan2(g[1] - base[1], g[0] - base[0]), bend = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), el = [base[0] + Math.cos(to + s * bend * (g[1] < base[1] ? 1 : -1)) * L1, base[1] + Math.sin(to + s * bend * (g[1] < base[1] ? 1 : -1)) * L1], end = [base[0] + Math.cos(to) * d, base[1] + Math.sin(to) * d], Y = ['#ffd75a', '#f2ab1d', '#a86a08'];
+    const L1 = step * (r.wide ? 0.44 : 0.36), L2 = L1, base = [bx, q], d = clamp(Math.hypot(g[0] - base[0], g[1] - base[1]), 20, L1 + L2 - 2), to = Math.atan2(g[1] - base[1], g[0] - base[0]), bend = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), fold = s * bend * lerp(1, -1, ease(clamp((g[1] - base[1]) / (B * 0.5) + 0.5, 0, 1))) * (r.wide ? 1 : -1), el = [base[0] + Math.cos(to + fold) * L1, base[1] + Math.sin(to + fold) * L1], end = [base[0] + Math.cos(to) * d, base[1] + Math.sin(to) * d], Y = ['#ffd75a', '#f2ab1d', '#a86a08'];
     box(c, bx - 26, q - 8, 52, 30, 6, fade(c, bx - 26, 0, bx + 26, 0, ...STEEL)); disc(c, bx, q, 21, '#14171b'); disc(c, bx, q, 18, fade(c, bx - 18, q - 18, bx + 18, q + 18, ...Y));
     const limb = (a, b, w0, w1) => { const v = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...v) || 1, m = [-v[1] / l, v[0] / l]; poly(c, [[a[0] + m[0] * w0, a[1] + m[1] * w0], [b[0] + m[0] * w1, b[1] + m[1] * w1], [b[0] - m[0] * w1, b[1] - m[1] * w1], [a[0] - m[0] * w0, a[1] - m[1] * w0]], fade(c, a[0] - m[0] * w0, a[1] - m[1] * w0, a[0] + m[0] * w0, a[1] + m[1] * w0, ...Y), '#231a08', 2); };
     limb(base, el, 14, 11); limb(el, end, 11, 7); disc(c, ...el, 15, '#14171b'); disc(c, ...el, 12.5, fade(c, el[0] - 12, el[1] - 12, el[0] + 12, el[1] + 12, ...STEEL)); disc(c, ...el, 4.5, r.design.accent); disc(c, bx, q, 6, '#3a2a08');

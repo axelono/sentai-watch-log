@@ -94,7 +94,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     lastScene = [list, highlight];
     const stage = stageOf(grown());
     document.documentElement.dataset.stage = stage;
-    renderScene(STAGES[stage], pretend === null ? list : made(), highlight, state.launched);
+    renderScene(STAGES[stage], pretend === null ? list : new Set([...made(), ...parts.filter(s => s.id === previewId).map(number)]), highlight, state.launched);
     byId('installed').textContent = made().size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
     base?.update(baseState());
   }
