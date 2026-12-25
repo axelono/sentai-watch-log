@@ -19,7 +19,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
-| 12 | Jetman | ChatGPT | First-person dogfight with one wide shot of the falling pilot | The robot catches us, four jets return and a red feather lands in our glove |
+| 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
@@ -175,13 +175,13 @@ The shared Canvas theatre draws the paper world around the original SVG assets. 
 
 ### 12. Jetman
 
-**Jetman — Catch Me.** Keep the swept wing key and both hip guards (part 12). Stay in the red pilot's first-person view except for one distant shot in freefall. The empty hand frame already belongs to the robot at this point.
+**Jetman — Catch Me (ChatGPT's film, rebuilt by Claude 2026-12-25, `keys/seasons/jetman.js`).** Keep the swept wing key and both hip guards (part 12). We are the red pilot from the first frame to the last; only the fall is seen from outside. Axel's notes on the first version: "better console, better dogfight, better dramatic timing". The feather in the glove is this key's trophy and its last shot stays as it is.
 
-- **Ignition (43 s).** The key seats in the console. The gauges come alive, the canopy seals and the other four aircraft take off beside us. Bank above the airfield.
-- **Break (65 s).** A dimensional attacker splits the formation over the city. Roll between towers and climb through a thunderhead. A hit fractures the canopy. The radar, needles and warning lamps die separately before ejection.
-- **Catch Me (63 s).** Reach for the tumbling aircraft. For eight seconds only, pull away to a tiny pilot against the sun. Return to the pilot's eyes for four diving escorts and an opening mechanical hand. Ride the wrist of the actual eleven-part robot. Two jets deliver the hip guards. Look up along the frame as the hand rises above the clouds. A red feather settles in the pilot's glove.
+- **Ignition (55 s).** A gloved hand takes the key and turns it in a real lock at a believable size. Needles sweep, lamps wake, five LINK lamps light as each jet starts, the canopy closes, a marshaller waves us off. A right-hand climbing turn over the base, then cloud, then the five in formation.
+- **Break (73 s).** The attacker comes out of a tear in the sky and passes just overhead. Dive into the city to get it off the yellow jet, then it is behind us: the canopy mirrors show it. Up through a thunderhead, five quiet seconds above the clouds, the hit. The needles, the lamps and the five links go one at a time; the hands find the eject handle.
+- **Catch Me (101 s).** The jet flies on without us. A tiny pilot against the sun. Four jets dive past, the robot's hand rises out of the cloud floor and closes to a stop under us. Two jets lock on the hip guards, the hand lifts, four jets fly into the sun, and after a silence the feather comes down.
 
-Canvas scenery and models surround the SVG ignition key and guards. Reduced motion skips all three acts.
+**How it is built.** The cockpit is measured in centimetres from the pilot's eye and the world in metres; both turn from one attitude. The cockpit is painted on its own plane and laid back through three pinned points until the head or the light has moved enough to see. The flight is three curves (heading, speed, height) added up once, and the city clears itself along them (`lanes`). Towers outside a wall of nearer towers are not drawn. No full-screen flash: the storm has two slow swells of light, 4 s apart. Phones get the light models (`lightSet()`). Reduced motion skips all three acts.
 
 ### 13. Zyuranger
 
