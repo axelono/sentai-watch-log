@@ -1,6 +1,9 @@
 // Logging: the button logs directly. It starts .github/workflows/log-from-issue.yml through workflow_dispatch with the
 // same command an issue title would carry ("episode <id> <n>", "special <id>"); the workflow applies it with
-// tools/log.mjs. Commands are idempotent, so a double tap is harmless. js/log-dispatch.js holds the token and the request.
+// tools/log.mjs. js/log-dispatch.js holds the token and the request.
+// Nothing here can put the log back or push it one too far (2026-12-25): the button stays shut for a moment after a tap,
+// so a second tap never logs the next episode; the workflow ignores a number below the saved one; and a page that comes
+// back to the screen after a while reads the log again. On a preview address the button is off, like on the sample page.
 // The button sits under the roll-call counter: the season's key, "EP <n>" as the headline, the season name small.
 // On phones a pinned copy (#log-dock) slides up from the bottom once the roll-call button scrolls out of view.
 // Both are real <button>s (no link, nothing opens), so they work the same in the installed app's standalone window.
@@ -12,14 +15,14 @@
 // A turned-down token is forgotten, and the next tap asks for a new one. Opening a "log: ..." issue by hand still works
 // (undo, rank, or logging from a device without a token); the workflow keeps its issue trigger.
 import { byId, element } from './dom.js';
-import { dataFile } from './storage.js';
+import { dataFile, fetchLog } from './storage.js';
 import { showProgress } from './view.js';
-import { TOKEN_PROMPT, dispatchLog, tokenForLogging, tokenStore } from './log-dispatch.js';
+import { TOKEN_PROMPT, canLogFrom, dispatchLog, tokenForLogging, tokenStore } from './log-dispatch.js';
 
 let watching = null;
 const tokens = tokenStore(globalThis.localStorage);
 
-function fill(button, {id, headline, kicker, name, sample}) {
+function fill(button, {id, headline, kicker, name, off}) {
   // Same season as before (the next episode after a tap): keep the drawn key, so only the text changes
   const old = button.querySelector('.log-key');
   const reuse = old && old.dataset.season === String(id);
@@ -40,7 +43,7 @@ function fill(button, {id, headline, kicker, name, sample}) {
   ep.className = 'log-ep';
   bottom.className = 'log-season';
   text.append(top, ep, bottom);
-  const go = element('span', sample ? 'Sample' : 'Log');
+  const go = element('span', off || 'Log');
   go.className = 'log-go';
   go.setAttribute('aria-hidden', 'true');
   button.replaceChildren(key, text, go);
@@ -48,7 +51,25 @@ function fill(button, {id, headline, kicker, name, sample}) {
   button.removeAttribute('aria-busy');
 }
 
+// A page left open knows only its own log. Back on the screen after a while it looks at the log again, and opens afresh if
+// another device or tab has gone further. Behind is fine: what was just logged here takes a minute or two to be live.
+const AWAY = 60000;
+const far = ({seasons, specials}) => seasons.reduce((sum, s) => sum + (s.watched || 0), 0) + specials.filter(s => s.status === 'done').length;
+let shown = null, left = 0;
+async function lookAgain() {
+  if (document.hidden) { left = Date.now(); return; }
+  if (!shown || !left || Date.now() - left < AWAY) return;
+  left = 0;
+  try {
+    const response = await fetchLog();
+    if (!response.ok || far(await response.json()) <= far(shown)) return;
+    if (!sending && !document.hidden && !byId('keys').inert && !document.querySelector('#skip:not([hidden])')) location.reload();
+  } catch { /* offline: the page stays as it is */ }
+}
+document.addEventListener('visibilitychange', lookAgain);
+
 export function showLogButton(seasons, specials, current) {
+  if (dataFile === 'data/sentai.json') shown = {seasons, specials};
   const button = byId('log-next'), dock = byId('log-dock');
   const season = seasons.find(s => s.id === current?.id);
   const special = specials.find(s => s.id === current?.id);
@@ -62,16 +83,17 @@ export function showLogButton(seasons, specials, current) {
     look = {id: special.after, headline: 'Special', kicker: 'Mark watched', name: special.title};
   }
   if (!command) { button.hidden = true; if (dock) dock.hidden = true; return; }
-  const sample = dataFile !== 'data/sentai.json';
+  // Why the button is off, if it is
+  const off = dataFile !== 'data/sentai.json' ? 'Sample' : canLogFrom(location.hostname) ? '' : 'Preview';
   for (const node of [button, dock]) {
     if (!node) continue;
-    fill(node, {...look, sample, name: look.name + (sample ? ' · sample' : '')});
-    // Sample data: the same button, inactive, so the layout matches the real page
-    if (sample) { node.setAttribute('aria-disabled', 'true'); node.title = 'Logging is off on the sample page'; }
-    node.onclick = sample ? null : () => tap(command, {seasons, specials, current, season, special});
+    fill(node, {...look, off, name: look.name + (off && ' · ' + off.toLowerCase())});
+    // Sample data or a preview: the same button, inactive, so the layout matches the real page
+    if (off) { node.setAttribute('aria-disabled', 'true'); node.title = 'Logging is off on the ' + off.toLowerCase() + ' page'; }
+    node.onclick = off ? null : () => tap(command, {seasons, specials, current, season, special});
   }
   button.hidden = false;
-  showSetup(sample, button);
+  showSetup(off, button);
   // under the counter, above the progress bar
   const bar = byId('episodes').querySelector('progress');
   if (bar) bar.before(button); else byId('episodes').after(button);
@@ -89,6 +111,7 @@ function say(state, kicker, line) {
 }
 
 let sending = false;
+const PAUSE = 2500; // after a log the button stays shut this long, showing what it logged: a second tap must not log the next one
 // A tap: the saved token, or ask for one first. Without a usable, saved token nothing is sent and nothing opens.
 async function tap(command, context) {
   if (sending) return;
@@ -117,6 +140,7 @@ async function tap(command, context) {
 // The workflow was started: show it, and move the page on.
 async function logged(command, {seasons, specials, current, season, special}) {
   const n = season ? Number(command.split(' ')[2]) : null;
+  sending = true; // further taps wait: for the next episode's button, or for the reload
   if (season && n < season.episodes) {
     // Mid-season: the page catches up on its own, and the next episode is ready to log
     say('logged', 'Logged ✔', 'EP ' + n + ' · saving to the log');
@@ -130,12 +154,11 @@ async function logged(command, {seasons, specials, current, season, special}) {
       if (bar) bar.value = n;
       if (byId('assembly')) showProgress('assembly', season);
       dispatchEvent(new CustomEvent('sentai:logged', { detail: season })); // the crew does the episode's job (hq.js)
-      showLogButton(seasons, specials, current);
     }, 700);
+    setTimeout(() => { sending = false; showLogButton(seasons, specials, current); }, PAUSE);
     return;
   }
   // A finished season or special: reload once the new log is live, so the hangar installs it
-  sending = true;  // already logged: further taps wait for the reload
   say('logged', 'Logged ✔', 'Installing once it’s live…');
   const done = data => season
     ? data.seasons.find(s => s.id === season.id)?.watched >= n
@@ -152,9 +175,9 @@ async function logged(command, {seasons, specials, current, season, special}) {
 }
 
 // The quiet line under the button: set up logging on this device ahead of the first tap, or turn it off.
-function showSetup(sample, button) {
+function showSetup(off, button) {
   let setup = byId('log-setup');
-  if (sample) { if (setup) setup.hidden = true; return; }
+  if (off) { if (setup) setup.hidden = true; return; }
   if (!setup) {
     setup = element('button', '');
     setup.id = 'log-setup';

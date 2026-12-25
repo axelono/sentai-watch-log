@@ -98,6 +98,17 @@ describe('button titles', () => {
     assert.deepEqual(readFileSync(file), before);
   });
 
+  test('the button only moves the count forward, as the workflow runs it', () => {
+    run('log: episode denziman 20', '--file', file);
+    const before = readFileSync(file);
+    const [code, out] = run('--only-forward', 'log: episode denziman 19', '--file', file);
+    assert.equal(code, 0, out);
+    assert.deepEqual(readFileSync(file), before);
+    const wf = readFileSync(join(ROOT, '.github', 'workflows', 'log-from-issue.yml'), 'utf8');
+    assert.ok(wf.includes("ONLY_FORWARD: \"${{ github.event_name == 'workflow_dispatch' && '--only-forward' || '' }}\""));
+    assert.ok(wf.includes('node tools/log.mjs $ONLY_FORWARD "$TITLE"'));
+  });
+
   test('the workflow only logs for the owner, from an issue or from the button', () => {
     const wf = readFileSync(join(ROOT, '.github', 'workflows', 'log-from-issue.yml'), 'utf8');
     // hand-opened "log: ..." issues (undo, rank, a device without a token) keep working

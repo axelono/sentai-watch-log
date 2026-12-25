@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { DISPATCH_URL, TOKEN_KEY, dispatchLog, tokenForLogging, tokenStore } from '../js/log-dispatch.js';
+import { canLogFrom, DISPATCH_URL, TOKEN_KEY, dispatchLog, tokenForLogging, tokenStore } from '../js/log-dispatch.js';
 import { ROOT } from './validate.mjs';
 
 const FAKE = 'github_pat_' + 'x'.repeat(30);  // shaped like a token, not one
@@ -131,4 +131,9 @@ describe('the page', () => {
       assert.ok(!/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(readFileSync(join(ROOT, file), 'utf8')), file);
     }
   });
+});
+
+test('logging works on the live page and on one\'s own computer, not on a preview address', () => {
+  for (const host of ['axelono.github.io', 'localhost', '127.0.0.1']) assert.equal(canLogFrom(host), true, host);
+  for (const host of ['raw.githack.com', 'rawcdn.githack.com', 'evil-axelono.github.io', 'axelono.github.io.example.com', '']) assert.equal(canLogFrom(host), false, host);
 });

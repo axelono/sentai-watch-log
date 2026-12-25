@@ -10,12 +10,15 @@ export const hangarPreview = /^\d+$/.test(params.get('hangar') ?? '') ? Math.min
 // ?ep=12 on the sample page: the season being watched is that far along
 export const sampleEpisode = params.has('sample') && /^\d+$/.test(params.get('ep') ?? '') ? +params.get('ep') : null;
 
+// The log as it is on the server now. no-cache: the browser asks whether its copy is still good, never just uses it.
+export const fetchLog = () => fetch(dataFile, { cache: 'no-cache' });
+
 // index.html starts the request before the modules load (window.sentaiLogRequest); fetch again if it failed
 // or came back with an error status (a 503 resolves, so the server may have recovered by now).
 async function request() {
   const early = window.sentaiLogRequest;
   const response = early?.file === dataFile ? await early.response : null;
-  return response?.ok ? response : fetch(dataFile);
+  return response?.ok ? response : fetchLog();
 }
 
 export async function loadWatchLog() {

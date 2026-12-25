@@ -2,6 +2,7 @@
 // Needs Playwright and axe-core (npm install, then npx playwright install chromium). Run: npm run test:page
 // Not picked up by a plain `node --test`, so the data tools still need nothing installed.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -9,6 +10,7 @@ import { extname, join, normalize } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { apply, dump } from './log.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const AXE = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
@@ -20,6 +22,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 // A plain static server for the repo, mounted under the project path like GitHub Pages
 // (https://axelono.github.io/sentai-watch-log/), so a root-relative URL such as /data/... 404s here too.
 const PREFIX = '/sentai-watch-log/';
+// Like GitHub Pages it lets the browser keep every file for ten minutes and answers "not changed" to a known tag.
+// served: files a test puts in place of the repo's own, by path.
+const served = new Map();
 const server = createServer(async (req, res) => {
   const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   try {
@@ -27,8 +32,9 @@ const server = createServer(async (req, res) => {
     let path = normalize(url.slice(PREFIX.length));
     if (path.startsWith('..')) throw new Error('outside the repo');
     if (path === '.' || path.endsWith('/')) path = join(path, 'index.html');
-    const body = await readFile(join(ROOT, path));
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
+    const body = served.get(path) ?? await readFile(join(ROOT, path));
+    const head = { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'max-age=600', etag: `"${createHash('sha1').update(body).digest('hex')}"` };
+    if (req.headers['if-none-match'] === head.etag) res.writeHead(304, head).end(); else res.writeHead(200, head).end(body);
   } catch {
     res.writeHead(404).end();
   }
@@ -480,6 +486,86 @@ describe('log button', () => {
     assert.equal(await tokenIn(page), null);
     assert.equal(await setup.textContent(), 'Set up logging on this device');
     await close();
+  });
+
+  // The page on a log of the test's own, with GitHub answered inside the page: page.route would switch the browser's cache
+  // off, and what the cache keeps is the point here. now(...commands) moves the log on, as the workflow does.
+  async function logOf(...commands) {
+    const data = JSON.parse(await readFile(join(ROOT, 'data/sentai.json'), 'utf8'));
+    const now = (...more) => { for (const c of more) apply(data, c); served.set('data/sentai.json', Buffer.from(dump(data))); };
+    now(...commands);
+    const context = await browser.newContext({ viewport: PHONE });
+    await context.addInitScript(token => {
+      localStorage.setItem('sentai-log-token', token); localStorage.setItem('sentai-hq:new-year', new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0));
+      localStorage['sentai-hq:installed:data/sentai.json'] ??= '[]';
+      const real = window.fetch; window.sent = [];
+      window.fetch = (url, options) => String(url).startsWith('https://api.github.com') ? (window.sent.push(JSON.parse(options.body).inputs.command), Promise.resolve(new Response(null, { status: 204 }))) : real(url, options);
+    }, FAKE);
+    const page = await context.newPage();
+    await page.goto(base); await page.locator('#log-next:not([hidden])').waitFor();
+    return { page, now, headline: () => page.locator('#log-next .log-ep').textContent(), sent: () => page.evaluate(() => window.sent),
+      tap: () => page.evaluate(() => document.getElementById('log-next').click()), close: async () => { served.clear(); await context.close(); } };
+  }
+
+  test('the last episode of a season: the page opens again on the new log, and the key plays', { timeout: 60_000 }, async () => {
+    const { page, now, tap, close } = await logOf('episode denziman 50');
+    await page.evaluate(() => { window.before = true; });
+    await tap();
+    now('episode denziman 51');
+    await page.waitForFunction(() => !window.before && document.getElementById('keys')?.inert, null, { timeout: 40_000 });
+    assert.match(await page.locator('#tally').textContent(), /^1 \/ 42/);
+    await close();
+  });
+
+  test('a page opened again right after a log shows the next episode, not the old one', async () => {
+    const { page, now, headline, close } = await logOf('episode denziman 11');
+    assert.equal(await headline(), 'EP 12');
+    now('episode denziman 13');
+    await page.goto('about:blank'); await page.goto(base); await page.locator('#log-next:not([hidden])').waitFor();
+    assert.equal(await headline(), 'EP 14');
+    await close();
+  });
+
+  test('a second tap about a second later does not log the next episode', async () => {
+    const { page, headline, sent, tap, close } = await logOf('episode denziman 11');
+    for (const pause of [350, 550, 800, 0]) { await tap(); await page.waitForTimeout(pause); }
+    await page.waitForFunction(() => document.querySelector('#log-next .log-ep').textContent === 'EP 13', null, { timeout: 5000 });
+    assert.deepEqual(await sent(), ['episode denziman 12']);
+    assert.equal(await headline(), 'EP 13');
+    await tap();
+    assert.deepEqual(await sent(), ['episode denziman 12', 'episode denziman 13']);
+    await close();
+  });
+
+  test('a page that was left open reads the log again when it comes back, and only opens afresh if it is behind', async () => {
+    const { page, now, headline, close } = await logOf('episode denziman 11');
+    const away = minutes => page.evaluate(m => {
+      const real = Date.now, turn = hidden => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')); };
+      turn(true); Date.now = () => real() + m * 60000; turn(false); Date.now = real;
+    }, minutes);
+    await page.evaluate(() => { window.before = true; });
+    await away(5); await page.waitForTimeout(600);
+    assert.equal(await page.evaluate(() => window.before), true, 'the same log: nothing happens');
+    now('episode denziman 14');
+    await away(5);
+    await page.waitForFunction(() => !window.before && document.querySelector('#log-next .log-ep')?.textContent === 'EP 15', null, { timeout: 10_000 });
+    assert.equal(await headline(), 'EP 15');
+    await close();
+  });
+
+  test('is off on a preview address, where a saved token could be read by others', async () => {
+    const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage();
+    let asked = 0;
+    page.on('dialog', d => { asked++; d.dismiss(); });
+    await page.goto(base.replace('127.0.0.1', 'preview.localhost')); // any name that isn't the live page's
+    const button = page.locator('#log-next');
+    await button.waitFor();
+    assert.equal(await button.getAttribute('aria-disabled'), 'true');
+    assert.equal(await button.locator('.log-go').textContent(), 'Preview');
+    await button.dispatchEvent('click'); await page.waitForTimeout(300);
+    assert.equal(asked, 0);
+    assert.equal(await page.locator('#log-setup').count(), 0);
+    await context.close();
   });
 
   test('stays inactive on the sample page', async () => {
