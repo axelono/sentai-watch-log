@@ -128,7 +128,7 @@ let sleep;
 function wake() {
   clearTimeout(sleep);
   bar.classList.remove('idle');
-  if (!hold() && target === null && !film?.over) sleep = setTimeout(() => bar.classList.add('idle'), 3000);
+  if (!hold() && target === null && !film?.over) sleep = setTimeout(() => bar.querySelector(':focus-visible') ? wake() : bar.classList.add('idle'), 3000); // a control the keyboard is on stays in view
 }
 tap.addEventListener('click', wake);
 addEventListener('pointermove', event => { if (event.pointerType === 'mouse' && !bar.hidden) wake(); });
