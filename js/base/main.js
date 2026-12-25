@@ -10,6 +10,7 @@ import { deck } from './deck.js';
 import { vault, hangDoor } from './vault.js';
 import { hall } from './hall.js';
 import { play } from './sendoff.js';
+import { dressScreen } from './screen-set.js';
 import { play as playRemodel } from './remodel.js';
 import { play as playUpgrade } from './upgrade.js';
 import { day, readDay, eraToday } from './day.js';
@@ -50,7 +51,7 @@ export async function open(now) {
   if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');
 }
 // The number of finished seasons the base knows of decides its stage, and the stage its look.
-function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: eraToday(STAGES[stage]) }); }
+function assign(now) { const stage = stageOf(now.grown ?? now.done ?? 0); Object.assign(state, now, { stage, era: eraToday(STAGES[stage]) }); dressScreen(stage); }
 // The calendar is read again every second or so: when a day (or New Year's Eve) turns, the whole base changes with it.
 let told = 0, latest = null;
 function tellTime() {
