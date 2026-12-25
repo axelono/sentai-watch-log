@@ -368,6 +368,7 @@ export function hallFestive(c, e, places) {
 export const statueHat = (g, x, y, w) => { if (haunted()) { g.save(); g.translate(x, y); spooky.witchHat(g, w); g.restore(); } if (pieces().has('santa') || pieces().has('santa hats')) { g.save(); g.translate(x, y); santaHat(g, w); g.restore(); } };
 // The key's ride to the vault: a bow on the capsule, and the tube's collars in the five colours. null on an ordinary day.
 export const rideColours = () => haunted() ? spooky.HUES : pieces().has('lights') ? BULBS : null;
+export const rideBow = () => haunted() ? '#8a45d6' : '#e2303a';
 
 // ---------- the roll-call screen ----------
 // A small scene in the screen's own lines, in its bottom corner where nothing is written.
