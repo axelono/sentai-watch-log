@@ -508,7 +508,7 @@
   const MASTTOP = [4, deckY + 288, 0];
   function shipItems(items, b, c, P, B, T, place, o = {}) {
     if (!place || without('ship')) return; const R = mul(turn(0, place.yaw, 0), turn(0.022 * sin(T * 1.1), 0, 0.014 * sin(T * 0.83 + 1) + 0.012 * place.speed)), at = add(place.at, [0, 3 * sin(T * 1.3), 0]), W = v => at3(at, R, 1, v), pl = { at, R }, eye = P.pos[1] - at[1];
-    thing(items, b, P, shipParts(), pl, B); thing(items, b, P, radarBar(), { at: W([4, deckY + 214, 0]), R: mul(R, turn(0, T * 2.1, 0)) }, B);
+    thing(items, b, P, shipParts(), pl, B, { cut: true }); thing(items, b, P, radarBar(), { at: W([4, deckY + 214, 0]), R: mul(R, turn(0, T * 2.1, 0)) }, B);
     // Rails, the wires of the mast and the jib, and the surf along the waterline.
     const L = [], px = P.f / max(60, hypot(...sub(P.pos, at)) - 330), thinA = clamp((2.2 * px - 0.3) / 0.4, 0, 1), rail = (p, q, w, a) => L.push(depth.shape([W(p), W(q)], z => { if (z.length > 1) line(b, z, rgba('#e8eef1', a * thinA), max(0.6, w * P.f / z[0][2])); }));
     if (thinA > 0) for (const s of sides) { const n = LITE ? 9 : 14; let last = null; for (let i = 0; i <= n; i++) { const p = side1(lerp(0.03, 0.98, i / n), 0, s, -2), t = add(p, [0, 20, 0]), m = add(p, [0, 10, 0]); rail(p, t, 2.2, 0.85); if (last) { rail(last[0], t, 1.6, 0.9); rail(last[1], m, 1.1, 0.6); } last = [t, m]; } }
@@ -560,8 +560,8 @@
   function dockItems(items, b, c, P, B, T, S, o = {}) {
     if (without('dock')) return; const K = dockParts();
     // The hoist: trolley, four falls, and the spreader that holds the part.
-    const hz = o.hz ?? -560, tz = dockAt([0, TROLY, hz]), tp = { at: tz, R: DR }; thing(items, b, P, K.trolley, tp, B);
-    if (o.hook) { const h = o.hook, y = h[1] + 86, R = o.hookR || DR, sp = { at: [h[0], y, h[2]], R }; for (const [x, z] of [[-60, -14], [60, -14], [-60, 14], [60, 14]]) wire(items, b, P, add(tz, app(DR, [x, -20, z])), at3(sp.at, R, 1, [x * 1.6, 8, z]), '#22242a', 3.4); thing(items, b, P, K.spread, sp, B); }
+    const hz = o.hz ?? -560, tz = dockAt([0, TROLY, hz]), tp = { at: tz, R: DR }; thing(items, b, P, K.trolley, tp, B, { cut: true });
+    if (o.hook) { const h = o.hook, y = h[1] + 86, R = o.hookR || DR, sp = { at: [h[0], y, h[2]], R }; for (const [x, z] of [[-60, -14], [60, -14], [-60, 14], [60, 14]]) wire(items, b, P, add(tz, app(DR, [x, -20, z])), at3(sp.at, R, 1, [x * 1.6, 8, z]), '#22242a', 3.4); thing(items, b, P, K.spread, sp, B, { cut: true }); }
     const L1 = [];
     // Hoses and cables that hang from the platforms to the spine, and work lamps that burn low in daylight.
     for (const [i, L] of HOSES().entries()) for (let k = 0; k < L.length - 1; k++) L1.push(depth.shape([L[k], L[k + 1]], q => { if (q.length < 2) return; const w = max(1, 9 * P.f / q[0][2]); line(b, q, '#1c1a20', w); line(b, q.map(p => [p[0] - w * 0.2, p[1] - w * 0.2]), rgba(i % 2 ? '#e8a23c' : '#8a93a0', 0.7), w * 0.35); }));
