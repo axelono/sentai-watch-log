@@ -517,7 +517,9 @@
     const low = p => p && (p[1] < 0 ? [p[0], 0, p[2]] : p), trail = q => tail(q, P, T, t => low(ballAt(max(FIRE, t)))), round = T > SPIN0; // round the black hole the tail goes behind it with the ball
     if (ballOn && round && !benchOff('effects')) items.push({ d: depthKey(P, ball) + 1, draw: () => trail(b) });
     if (ballOn && T >= 31 && !away) { const dive = T > SPIN0 ? rise(T, GONE - 1.3, GONE - 0.1) : 0, d = depthKey(P, ball), q = P.proj(ball); if (q) items.push({ d: onTop(P, ball, d - (riding(T) ? 0 : 6)), draw: () => downHole(b, P, ball, X, Y, () => drawBall(b, P, ball, ballR(T), L, B, T, 1 - 0.82 * dive, dive)) }); }
-    for (const i of [0, 1]) { const at = steelAt(i, T); if (at) items.push({ d: onTop(P, at, depthKey(P, at) - (at[1] > BR + 4 ? 0 : 6)), draw: () => downHole(b, P, at, X, Y, () => steel(at)) }); }
+    for (const i of [0, 1]) { const at = steelAt(i, T); if (at) items.push({ d: onTop(P, at, depthKey(P, at) - (at[1] > BR + 4 ? 0 : 6)), draw: () => downHole(b, P, at, X, Y, () => steel(at)) });
+      const S = STEEL()[i], from = S[0].a, end = S[S.length - 1].b - 0.001; if (T > from && T < end + 0.4 && !benchOff('effects')) { const p = steelAt(i, min(T, end)); items.push({ d: onTop(P, p, depthKey(P, p)) + 1, draw: () => tail(b, P, T, t => low(steelAt(i, max(from, min(t, end)))), '#b8d4ff') }); }
+    }
     paint(items);
     if (T < 31 && T > 21) { capsuleShot(b, c, P, X, Y, T, L, B); if (plunger && perchAt(T)[2] > 22) paint(plunger()); }
     if (eye[2] < 330) { if (lowFront) solidFront(); if (T < 34) keyStand(b, c, P, T, o.key); }
@@ -527,7 +529,6 @@
     // --- light in the air: the ball's tail, shots, knocks
     if (!benchOff('effects')) {
       if (ballOn && T > FIRE && !round) trail(c);
-      for (const i of [0, 1]) { const S = STEEL()[i], end = S[S.length - 1].b - 0.001; if (T < end + 0.4 && steelAt(i, T - 0.4)) tail(c, P, T, t => low(steelAt(i, min(t, end))), '#b8d4ff'); }
       for (const [t0, from, to, d] of BOLTS) { const u = phase(T, t0, t0 + d); if (u <= 0 || u >= 1) continue; const p = P.proj(mid(from, to, u)), q = P.proj(mid(from, to, max(0, u - 0.13))); if (p && q) { const z = P.f / p[2]; line(c, [q.slice(0, 2), p.slice(0, 2)], rgba(jark, 0.55), 13 * z); line(c, [q.slice(0, 2), p.slice(0, 2)], '#ffd8d0', 4 * z); glow(c, p[0], p[1], 34 * z, jark, 0.8); } }
       for (const [t0, at, col, big] of KNOCKS()) { const u = phase(T, t0, t0 + 0.75); if (u <= 0 || u >= 1) continue; const p = P.proj(at); if (!p) continue; const z = P.f / p[2] * big, e = 1 - (1 - u) ** 3; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 70 * z, col, 0.7 * (1 - u)); ring(c, p[0], p[1], (14 + 44 * e) * z, rgba(col, (big > 1 ? 0.5 : 0.8) * (1 - u)), (big > 1.5 ? 1.5 : big > 1 ? 2 : 3.4) * z * (1 - u) + 0.5); for (let i = 0; i < 16; i++) { const a = noise(i + t0) * tau, r = (18 + 74 * noise(i + 3 + t0) * e) * z; line(c, [[p[0] + cos(a) * r, p[1] + sin(a) * r * 0.8], [p[0] + cos(a) * (r + 13 * z * (1 - u)), p[1] + sin(a) * (r + 13 * z * (1 - u)) * 0.8]], rgba(i % 3 ? goldH : col, 1 - u), max(1, 2 * z)); } c.restore(); }
     }
