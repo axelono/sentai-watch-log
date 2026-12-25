@@ -695,12 +695,19 @@
   // The mesh as one item for a scene's own paint() list, at its middle's distance (bias pulls it nearer).
   function item(c, P, M, place, L, o = {}) { const p = place.at || [0, 0, 0]; return { d: space.depthKey(P, o.from || p) - (o.bias || 0), draw: () => draw(c, P, M, place, L, o) }; }
 
+  // The outline round some points (their convex hull), always wound the same way.
+  const outline = pts => {
+    const q = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = list => { const o = []; for (const p of list) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) <= (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0])) o.pop(); o.push(p); } o.pop(); return o; };
+    return [...half(q), ...half(q.reverse())];
+  };
   // The shadow a placed mesh throws on the floor y = level. It comes from the sun, or from the lamp given as from (a
   // point); size is how wide that light is, which softens the shadow the further it falls. Draw it before the object.
-  // M may also be a list of { M, place } (a figure's parts()), which then throw one shadow together.
-  function shadow(c, P, M, place = {}, L, { level = 0, a = 0.5, col = '#000000', size = 0.05, from, rays = 4, reach = 2000 } = {}) {
+  // M may also be a list of { M, place } (a figure's parts()), which then throw one shadow together. For a cheap one, hull
+  // casts each of those as its outline only (right for limbs and heads), and least drops faces under that many pixels.
+  function shadow(c, P, M, place = {}, L, { level = 0, a = 0.5, col = '#000000', size = 0.05, from, rays = 4, reach = 2000, hull = false, least = 0.6 } = {}) {
     if (a <= 0) return;
-    const tiny = 0.6 / (scaleNow() * scaleNow() + 0.1);
+    const tiny = least / (scaleNow() * scaleNow() + 0.1);
     const parts = (Array.isArray(M) ? M : [{ M, place }]).map(q => {
       const at = q.place.at || [0, 0, 0], R = q.place.R || (q.place.turn ? turn(...q.place.turn) : ONE), s = q.place.scale || 1;
       return { F: q.M.F, W: q.M.V.map(v => { const w = app(R, v); return [at[0] + w[0] * s, at[1] + w[1] * s, at[2] + w[2] * s]; }) };
@@ -717,6 +724,7 @@
           const u = (w[1] - level) / d[1], x = [w[0] - d[0] * u, level, w[2] - d[2] * u];
           return abs(x[0] - w[0]) + abs(x[2] - w[2]) > reach ? null : P.proj(x);
         });
+        if (hull && !S.includes(null)) { const q = outline(S); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); continue; }
         for (const f of F) {
           const q = f.v.map(i => S[i]);
           if (q.some(p => !p)) continue;
@@ -821,8 +829,11 @@
   // shift with the camera, with sills, balconies, shopfronts, signs, a parapet, a tank and plant on the roof; from far it is
   // plain lit walls with specks of window light. look: { L (lamps) or B (beams(L, eye), shared by many), col (the wall),
   // lit 0-1, lamp, t, burn(p) 0-1 (how much a window near p is on fire), map 0-1 (solid()'s blueprint), wash [r, g, b]
-  // (light added over the whole box), style 0-3 (flats, office bands, concrete fins, curtain wall), detail (0 plain to 1) }.
-  const wallMats = new Map();
+  // (light added over the whole box), style 0-3 (flats, office bands, concrete fins, curtain wall), detail (0 plain to 1),
+  // lean (true for a city of hundreds: walls are painted once instead of filled and outlined, and the windows of a far wall
+  // come from a small picture of them, see farWalls; call highrise.bake(lit) before each frame's buildings, or bake(-1) for
+  // none) }.
+  const wallMats = new Map(), LAMP = '#ffd68c';
   const wallOf = col => { let m = wallMats.get(col); if (!m) wallMats.set(col, m = mat(col, { spec: 0.05, gloss: 8, wrap: 0.22, rim: 0.05 })); return m; };
   const WALLS = [[0, 1, 4], [3, 2, 7], [2, 0, 6], [1, 3, 5]]; // bottom left, bottom right, top left, seen from outside
   const quadsFill = (c, list, style) => { if (!list.length) return; c.beginPath(); for (const q of list) { c.moveTo(q[0][0], q[0][1]); c.lineTo(q[1][0], q[1][1]); c.lineTo(q[2][0], q[2][1]); c.lineTo(q[3][0], q[3][1]); } c.fillStyle = style; c.fill(); };
@@ -834,7 +845,7 @@
     for (let i = 0; i <= 8; i++) line(c, [[0, i * h / 8], [w, i * h / 8]], 'rgba(0,0,0,.16)', 1);
   });
   // A lit box standing in the world, for plant, slabs and kerbs: its colour comes from the lamps at the middle of each side.
-  function crate(c, P, s, m, B, add3) {
+  function crate(c, P, s, m, B, add3, least = 0.4, lean = false) {
     const V = space.corners(s), e = P.pos, o = [0, 1, 2].map(i => (V[0][i] + V[7][i]) / 2);
     for (const f of [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5], [4, 5, 7, 6], [2, 3, 1, 0]]) {
       const a = V[f[0]], b = V[f[1]], d = V[f[3]], mid = [0, 1, 2].map(i => (V[f[0]][i] + V[f[2]][i]) / 2), n = norm(sub(mid, o));
@@ -842,27 +853,95 @@
       const q3 = f.map(i => P.view(V[i])), v = space.clipNear(q3, P.near), tint1 = k => add3 ? k.map((x, i) => min(1, x + add3[i])) : k;
       if (v.length < 3) continue;
       const q = v.map(P.screen), A = -space.area(q);
-      if (A < 0.4) continue;
-      if (A > 500 && q3.every(p => p[2] > P.near)) fillLit(c, q, f.map(i => tint1(shine(m, n, V[i], B)))); else poly(c, q, css(tint1(shine(m, n, mid, B))));
+      if (A < least) continue;
+      if (A > 500 && q3.every(p => p[2] > P.near)) { const k = f.map(i => tint1(shine(m, n, V[i], B))); if (lean) fillLit(c, grown(q, 0.55), k, 1, 0); else fillLit(c, q, k); } else poly(c, q, css(tint1(shine(m, n, mid, B))));
       if (A > 90) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 0.7; c.beginPath(); for (const p of q) c.lineTo(p[0], p[1]); c.closePath(); c.stroke(); }
     }
   }
   // slab(c, P, corners, m, B, { nu, nv, n, tex, soak }): a flat rectangle of the world (a floor, a wall) in nu by nv cells, each
   // corner lit for itself, so lamps pool on it. corners run bottom left, bottom right, top right, top left as seen; tex is
   // a see-through picture (seams, grime) laid over it.
-  function slab(c, P, wc, m, B, { nu = 6, nv = 4, tex, cut = [4, 4], dim } = {}) {
+  function slab(c, P, wc, m, B, { nu = 6, nv = 4, tex, cut = [4, 4], dim, lean } = {}) {
+    const one = lean ? (q, k) => fillLit(c, grown(q, 0.55), k, 1, 0) : (q, k) => fillLit(c, q, k);
     const n = norm(cross(sub(wc[3], wc[0]), sub(wc[1], wc[0]))), W = [], K = [], S = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = mid3(mid3(wc[0], wc[1], i / nu), mid3(wc[3], wc[2], i / nu), j / nv), v = P.view(p); W.push(v); let k = shine(m, n, p, B); if (dim) { const d = dim(i / nu, j / nv); k = k.map(x => x * d); } K.push(k); S.push(v[2] > P.near ? P.screen(v) : null); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = j * (nu + 1) + i, id = [a, a + 1, a + nu + 2, a + nu + 1], live = id.filter(q => S[q]).length;
       if (!live) continue;
-      if (live === 4) fillLit(c, id.map(q => S[q]), id.map(q => K[q])); else { const [vp, kk] = clipLit(id.map(q => W[q]), id.map(q => K[q]), P.near); if (vp.length > 2) fillLit(c, vp.map(P.screen), kk); }
+      if (live === 4) one(id.map(q => S[q]), id.map(q => K[q])); else { const [vp, kk] = clipLit(id.map(q => W[q]), id.map(q => K[q]), P.near); if (vp.length > 2) one(vp.map(P.screen), kk); }
     }
     if (tex) pin(c, P, wc, tex, { nu: cut[0], nv: cut[1], alpha: true });
   }
+  // Where a wall's windows go, as shares of its width and height.
+  const wallPlan = (style, H, lu) => { const foot = min(0.3, 27 / H), head = min(0.06, 9 / H), rows = max(1, round((H - 27) / 29)); return { style, foot, head, rows, cols: max(2, round(lu / (style === 3 ? 13 : style === 1 ? 24 : 19))), rh: (1 - foot - head) / rows, gu: [0.24, 0.05, 0.16, 0.07][style], g0: [0.24, 0.3, 0.18, 0.1][style], g1: [0.2, 0.16, 0.14, 0.06][style] }; };
+  // farWalls: small pictures of the windows on far walls (2026-12-25). From far a wall is a few hundred corners for windows a
+  // few pixels big, and a city shows a thousand walls. Each wall's windows, bands and shopfronts are painted once into a
+  // corner of a shared sheet, see-through where the wall is bare, so the wall's own light still shows, and then laid on it
+  // as one picture. Four sizes: rows of 5.5 to 16 pixels. highrise() asks for a picture while it paints and uses plain
+  // windows until bake() has made it at the start of a later frame (a sheet that changes while in use would be copied each time).
+  const farWalls = (() => {
+    const SIDE = 2048, SHEETS = 3; let sheets = [], have = new Map(), want = [], x = 1, y = 1, tall1 = 0, lit = -1, soon;
+    const lits = new Set(), clear = () => { have.clear(); lits.clear(); want = []; for (const c of sheets) c.clearRect(0, 0, SIDE, SIDE); x = y = 1; tall1 = 0; at = 0; };
+    let at = 0;
+    const ROW = [5.5, 8, 10.5, 16], MID = [4.4, 6.2, 8, 11.5];
+    const paint1 = ({ key, seed, style, H, lu, ia, fine, thin, low, lit }) => {
+      const p = wallPlan(style, H, lu), k = ROW[fine] / (p.rh * H), w = Math.ceil(lu * k * (thin ? 0.42 : 1)), h = Math.ceil(H * k * (low ? 0.42 : 1)), ch = MID[fine];
+      if (x + w + 2 > SIDE) { x = 1; y += tall1 + 2; tall1 = 0; }
+      if (y + h + 2 > SIDE) { if (at + 1 >= SHEETS) return false; at++; x = y = 1; tall1 = 0; }
+      if (!sheets[at]) { const cv = document.createElement('canvas'); cv.width = cv.height = SIDE; sheets[at] = cv.getContext('2d'); }
+      const c = sheets[at], bins = [[], [], [], [], []], X = u => x + u * w, Y = v => y + (1 - v) * h;
+      const put = (list, a, b, v, v2) => list.push([[X(a), Y(v)], [X(b), Y(v)], [X(b), Y(v2)], [X(a), Y(v2)]]);
+      for (let r = 0; r < p.rows; r++) for (let j = 0; j < p.cols; j++) { const q = noise(seed + r * 7.3 + j * 13.1 + ia * 5), on = q < lit * (style === 1 ? 0.42 : 0.36) * clamp(0.5 + ch / 24, 0.6, 1); put(bins[on ? 2 + floor(noise(q * 91) * 3) : (r * 0.7 + j * 0.5 + seed) % 5 < 2.2 ? 1 : 0], (j + p.gu) / p.cols, (j + 1 - p.gu) / p.cols, p.foot + p.rh * (r + p.g0), p.foot + p.rh * (r + 1 - p.g1)); }
+      quadsFill(c, bins[0], 'rgba(6,9,15,.83)'); quadsFill(c, bins[1], 'rgba(16,19,27,.7)');
+      quadsFill(c, bins[2], mixHex(LAMP, '#a8622a', 0.45)); quadsFill(c, bins[3], mixHex(LAMP, '#c8823c', 0.2)); quadsFill(c, bins[4], light(LAMP, 0.35));
+      if (style !== 3) strokesOf(c, Array.from({ length: p.rows + 1 }, (_, r) => [[X(0), Y(p.foot + p.rh * r)], [X(1), Y(p.foot + p.rh * r)]]), fine ? 'rgba(0,0,0,.4)' : 'rgba(0,0,0,.26)', max(0.75, ROW[fine] * 0.055) * (low ? 0.5 : 1));
+      if (fine > 1) { const bays = max(2, round(lu / 34)), g = [], d = []; for (let j = 0; j < bays; j++) put(noise(seed + j * 5 + ia + 60) < 0.5 && lit > 0 ? g : d, (j + 0.1) / bays, (j + 0.9) / bays, 1.5 / H, p.foot * 0.72); quadsFill(c, d, 'rgba(0,0,0,.75)'); quadsFill(c, g, rgba(mixHex(LAMP, '#ffffff', 0.12), 0.45 + 0.4 * lit)); }
+      have.set(key, { cv: c.canvas, x, y, w, h }); x += w + 2; tall1 = max(tall1, h); return true;
+    };
+    return {
+      // Start of a frame: paint what the last one asked for, a few hundred at most. Lights that are still changing get none.
+      // next: the lights to come, so that their pictures are made a few at a time before they are needed (now may be -1).
+      bake(now, next) {
+        this.on = now >= 0; soon = next === now ? undefined : next;
+        if (now >= 0 && now !== lit) { if (!lits.has(now)) { this.on = false; if (lits.size > 2) clear(); lits.add(now); } lit = now; }
+        if (soon !== undefined) lits.add(soon);
+        if (!want.length) return; const list = [...want.filter(q => q.lit === lit && this.on).slice(0, 500), ...want.filter(q => q.lit === soon).slice(0, 60)]; want = [];
+        for (const q of list) if (!have.has(q.key) && !paint1(q)) { if (q.lit !== lit) continue; const keep = lit; clear(); lits.add(keep); break; }
+      },
+      on: false,
+      // The windows of wall ia, laid on it in as few pieces as follow its perspective to a pixel, cut between the windows.
+      // q: its corners on the screen (bottom left, bottom right, top right, top left); at(u, v): a point of it there.
+      lay(c, s, ia, plan, H, lu, q, ch, px, at) {
+        if (!this.on && soon === undefined) return false;
+        const mid = (a, b, m) => max(abs(a[0] + b[0] - 2 * m[0]), abs(a[1] + b[1] - 2 * m[1])) * px / 2, skew = max(abs(q[0][0] + q[2][0] - q[1][0] - q[3][0]), abs(q[0][1] + q[2][1] - q[1][1] - q[3][1])) * px / 4;
+        const nu = max(1, min(plan.cols, Math.ceil(sqrt(mid(q[0], q[1], at(0.5, 0)) / 0.7)))), nv = max(1, min(plan.rows, max(Math.ceil(skew / 0.9 / nu), Math.ceil(sqrt(mid(q[0], q[3], at(0, 0.5)) / 0.7)))));
+        if (nu * nv > 9) return false;
+        // A wall seen edge on squeezes its picture, and too much of that would make its windows sparkle: such a wall gets a
+        // narrower (thin) or lower (low) picture, and one that is almost a line keeps plain windows.
+        const fine = ch < 5.3 ? 0 : ch <= 7 ? 1 : ch < 9.3 ? 2 : 3, size = abs(space.area(q)) * px * px / (ROW[fine] / (plan.rh * H)), wide = size / (hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) * px * lu), high = size / (hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * px * H);
+        if (wide < 0.17 || high < 0.17) return false;
+        const thin = wide < 0.42, low = high < 0.42, wall = s.seed * 64 + ia * 16 + fine * 4 + (thin ? 2 : 0) + (low ? 1 : 0), ask = l => { const key = wall + ':' + l, p = have.get(key); if (!p) want.push({ key, seed: s.seed, style: plan.style, H, lu, ia, fine, thin, low, lit: l }); return p; };
+        if (soon !== undefined) ask(soon);
+        if (!this.on) return false;
+        const p = ask(lit);
+        if (!p) return false;
+        const U = [0], V = [0]; for (let i = 1; i < nu; i++) U.push(round(i / nu * plan.cols) / plan.cols); for (let i = 1; i < nv; i++) V.push(plan.foot + plan.rh * round((i / nv - plan.foot) / plan.rh)); U.push(1); V.push(1);
+        const one = nu * nv === 1;
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+          const u = U[i], u2 = U[i + 1], v = V[j], v2 = V[j + 1]; if (u2 <= u || v2 <= v) continue;
+          const [a, b, d, e] = one ? q : [at(u, v), at(u2, v), at(u2, v2), at(u, v2)], w = p.w * (u2 - u), h = p.h * (v2 - v), ax = (b[0] - a[0] + d[0] - e[0]) / 2, ay = (b[1] - a[1] + d[1] - e[1]) / 2, bx = (a[0] - e[0] + b[0] - d[0]) / 2, by = (a[1] - e[1] + b[1] - d[1]) / 2;
+          c.save(); c.transform(ax / w, ay / w, bx / h, by / h, (a[0] + b[0] + d[0] + e[0]) / 4 - (ax + bx) / 2, (a[1] + b[1] + d[1] + e[1]) / 4 - (ay + by) / 2);
+          c.drawImage(p.cv, p.x + p.w * u, p.y + p.h * (1 - v2), w, h, 0, 0, w, h); c.restore();
+        }
+        return true;
+      }
+    };
+  })();
+  // An outline moved outward by g, to paint a face once where fillLit() would fill it and then outline it.
+  const grown = (q, g) => { const n = q.length, k = space.area(q) > 0 ? 1 : -1, o = q.map((a, i) => { const b = q[(i + 1) % n], w = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / w * k, (a[0] - b[0]) / w * k]; }); return q.map((p, i) => { const a = o[i], b = o[(i + n - 1) % n], w = g / max(0.5, 1 + a[0] * b[0] + a[1] * b[1]); return [p[0] + (a[0] + b[0]) * w, p[1] + (a[1] + b[1]) * w]; }); };
   function highrise(c, P, s, look = {}, depth = 0) {
     const B = look.B || beams(look.L || lamps(), P.pos), m = wallOf(look.col || '#5b6780'), y0 = s.y0 || 0, H = s.y1 - y0, V = space.corners(s), eye = P.pos, px = scaleNow(), F = P.f, near = P.near + 1.5;
-    const map = look.map || 0, lit = (look.lit || 0) * (1 - map), lampC = look.lamp || '#ffd68c', rough = look.detail ?? 1, style = look.style ?? floor(noise(s.seed + 3) * 4), wash = look.wash;
+    const map = look.map || 0, lit = (look.lit || 0) * (1 - map), lampC = look.lamp || LAMP, lean = !!look.lean, seam = max(0.55, 0.47 / px), one = lean ? (q, k) => fillLit(c, grown(q, seam), k, 1, 0) : (q, k) => fillLit(c, q, k), rough = look.detail ?? 1, style = look.style ?? floor(noise(s.seed + 3) * 4), wash = look.wash;
     const burn = look.burn, shadeOf = (mm, n, p) => { const k = shine(mm, n, p, B); return wash ? [min(1, k[0] + wash[0] * mm.c[0] ** 0.5), min(1, k[1] + wash[1] * mm.c[1] ** 0.5), min(1, k[2] + wash[2] * mm.c[2] ** 0.5)] : k; };
     const scr = v => [F * v[0] / v[2], -F * v[1] / v[2]];
     for (const [ia, ib, id] of WALLS) {
@@ -878,27 +957,26 @@
       if (u1 - u0 < 1e-3) continue;
       const q4 = [at(u0, 0), at(u1, 0), at(u1, 1), at(u0, 1)];
       if (-space.area(q4) < 3) continue;
-      const tall = max(abs(q4[3][1] - q4[0][1]), abs(q4[2][1] - q4[1][1])) * px, across = abs(q4[1][0] - q4[0][0]) * px, close = tall > 130 && across > 24 && rough > 0;
+      const tall = max(abs(q4[3][1] - q4[0][1]), abs(q4[2][1] - q4[1][1])) * px, across = abs(q4[1][0] - q4[0][0]) * px, plan = wallPlan(style, H, lu), { foot, head, rows, cols, rh, gu, g0, g1 } = plan, ch = tall / H * (rh * H), far = lean && ch < 9, close = tall > 130 && across > 24 && rough > 0 && !far;
       const ao = v => lerp(0.42, 1, min(1, (v * H + 6) / 90));
       const light3 = (u, v) => { const k = shadeOf(m, n, pt(u, v)), a = ao(v); return [k[0] * a, k[1] * a, k[2] * a]; };
       if (map > 0) { c.save(); c.globalAlpha *= 1 - map * 0.9; }
       const nu = close ? clamp(ceil(across / 90), 1, 4) : 1, nv = tall > 60 ? clamp(ceil(tall / 90), 2, 6) : 1, grid = [];
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) grid.push(light3(lerp(u0, u1, i / nu), j / nv));
-      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = lerp(u0, u1, i / nu), b = lerp(u0, u1, (i + 1) / nu), k = j * (nu + 1) + i; fillLit(c, [at(a, j / nv), at(b, j / nv), at(b, (j + 1) / nv), at(a, (j + 1) / nv)], [grid[k], grid[k + 1], grid[k + nu + 2], grid[k + nu + 1]]); }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = lerp(u0, u1, i / nu), b = lerp(u0, u1, (i + 1) / nu), k = j * (nu + 1) + i; one([at(a, j / nv), at(b, j / nv), at(b, (j + 1) / nv), at(a, (j + 1) / nv)], [grid[k], grid[k + 1], grid[k + nu + 2], grid[k + nu + 1]]); }
       if (map > 0) c.restore();
-      if (close && across > 90) pin(c, P, [pt(u0, 0), pt(u1, 0), pt(u1, 1), pt(u0, 1)], gritPic(), { nu: 3, nv: 4, alpha: true });
+      if (close && across > 90) pin(c, P, [pt(u0, 0), pt(u1, 0), pt(u1, 1), pt(u0, 1)], gritPic(), { nu: lean ? 2 : 3, nv: lean ? 2 : 4, alpha: true });
       if (map > 0.6 || tall < 13) continue;
       const mean = grid.reduce((a, k) => [a[0] + k[0] / grid.length, a[1] + k[1] / grid.length, a[2] + k[2] / grid.length], [0, 0, 0]), tone = (k, a = 1) => css(mean.map(x => clamp(x * k, 0, 1)), a), lum = mean[0] * 0.3 + mean[1] * 0.55 + mean[2] * 0.15;
-      const foot = min(0.3, 27 / H), head = min(0.06, 9 / H), rows = max(1, round((H - 27) / 29)), cols = max(2, round(lu / (style === 3 ? 13 : style === 1 ? 24 : 19))), rh = (1 - foot - head) / rows;
-      const ch = tall / H * (rh * H), gu = [0.24, 0.05, 0.16, 0.07][style], g0 = [0.24, 0.3, 0.18, 0.1][style], g1 = [0.2, 0.16, 0.14, 0.06][style];
       if (ch < 3.4) { // far: only the lit windows, as specks
         const sp = [], stepR = ch < 1.7 ? 2 : 1;
         for (let r = 0; r < rows; r += stepR) for (let j = 0; j < cols; j++) if (noise(s.seed + r * 7.3 + j * 13.1 + ia * 5) < lit * 0.2) { const a = (j + 0.25) / cols, b = (j + 0.75) / cols; if (a < u0 || b > u1) continue; const y = foot + rh * (r + 0.3), y2 = foot + rh * (r + 0.3 + 0.5 * stepR); sp.push([at(a, y), at(b, y), at(b, y2), at(a, y2)]); }
         quadsFill(c, sp, rgba(lampC, 0.46)); continue;
       }
+      const pic = lean && !close && ch < 14 && !burn && u0 === 0 && u1 === 1 && farWalls.lay(c, s, ia, plan, H, lu, q4, ch, px, at);
       const deep3 = close ? 3.4 : 0, kd = D / (D + deep3), inU = u => ue + (u - ue) * kd, inV = v => ve + (v - ve) * kd;
       const holes = [], sills = [], bars = [], bins = [[], [], [], [], [], [], []], blinds = [], fires = [];
-      for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) {
+      if (!pic) for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) {
         const a = max(u0, (j + gu) / cols), b = min(u1, (j + 1 - gu) / cols), y = foot + rh * (r + g0), y2 = foot + rh * (r + 1 - g1);
         if (b - a < 0.2 / cols) continue;
         const h = noise(s.seed + r * 7.3 + j * 13.1 + ia * 5), on = h < lit * (style === 1 ? 0.42 : 0.36) * clamp(0.5 + ch / 24, 0.6, 1);
@@ -922,17 +1000,19 @@
       quadsFill(c, blinds, rgba('#6a4322', 0.5)); quadsFill(c, bins[5], '#ff7a22'); quadsFill(c, bins[6], '#ffcf5e');
       if (bars.length) strokesOf(c, bars, tone(0.32), clamp(ch * 0.035 / px, 0.8, 5));
       if (sills.length) { strokesOf(c, sills, tone(1.35), clamp(ch * 0.06 / px, 0.9, 7)); }
-      if (tall > 46) { // storey bands and corner piers
+      if (tall > 46 && !pic) { // storey bands and corner piers
         const bands = []; for (let r = 0; r <= rows; r++) bands.push([at(u0, foot + rh * r), at(u1, foot + rh * r)]);
         if (style !== 3) strokesOf(c, bands, tone(0.6), clamp(ch * 0.05 / px, 0.7, 5)); if (close && style === 1) strokesOf(c, bands.map(([a, b]) => [[a[0], a[1] - ch * 0.05 / px], [b[0], b[1] - ch * 0.05 / px]]), tone(1.25), clamp(ch * 0.05 / px, 0.7, 5));
       }
       // things that stand out from the wall: each is a slab, its sides lit by their own direction
-      const uN = norm(U), wN = norm(W), slab = (a, b, y, y2, out, mm, front) => {
+      const uN = norm(U), wN = norm(W), flat1 = lean ? 1.6 * H / tall : 0, slab = (a, b, y, y2, out, mm, front) => { // one that stands out less than a pixel or two shows its front only
         a = max(a, u0); b = min(b, u1); if (b <= a) return;
         if ([view(a, y, out), view(b, y, out), view(b, y2, out), view(a, y2, out)].some(v => v[2] <= near)) return;
         const mid = pt((a + b) / 2, (y + y2) / 2, out), go = (q, nn, k) => poly(c, q, css(shadeOf(mm, nn, mid).map(x => x * (k || 1))));
+        if (out > flat1) {
         if (ue < a) go([at(a, y), at(a, y, out), at(a, y2, out), at(a, y2)], uN.map(x => -x)); if (ue > b) go([at(b, y), at(b, y, out), at(b, y2, out), at(b, y2)], uN);
         if (ve < y) go([at(a, y), at(b, y), at(b, y, out), at(a, y, out)], wN.map(x => -x), 0.7); if (ve > y2) go([at(a, y2), at(b, y2), at(b, y2, out), at(a, y2, out)], wN);
+        }
         if (D > out) { const q = [at(a, y, out), at(b, y, out), at(b, y2, out), at(a, y2, out)]; if (typeof front === 'function') front(q); else go(q, n); }
       };
       const order = Array.from({ length: cols }, (_, j) => j).sort((a, b) => abs((b + 0.5) / cols - ue) - abs((a + 0.5) / cols - ue));
@@ -945,7 +1025,7 @@
         }
         if (style !== 3 && noise(s.seed + ia + 60) > 0.35) { const u = noise(s.seed + 61) > 0.5 ? 0.985 : 0.015; slab(u - 0.012, u + 0.012, 0, 1 - head, 2, wallOf('#3b4353')); }
       }
-      if (ch > 7) { // the street floor: shop windows with a lit inside, an awning or a sign over them
+      if (ch > 7 && !pic) { // the street floor: shop windows with a lit inside, an awning or a sign over them
         const bays = max(2, round(lu / 34)), glass = [], dark = [];
         for (let j = 0; j < bays; j++) { const h = noise(s.seed + j * 5 + ia + 60), a = max(u0, (j + 0.1) / bays), b = min(u1, (j + 0.9) / bays); if (b <= a) continue; const q = [at(a, 1.5 / H), at(b, 1.5 / H), at(b, foot * 0.72), at(a, foot * 0.72)]; if (h < 0.5 && lit > 0) glass.push(q); else dark.push(q); }
         quadsFill(c, dark, tone(0.25)); quadsFill(c, glass, rgba(mixHex(lampC, '#ffffff', 0.12), 0.45 + 0.4 * lit));
@@ -970,7 +1050,7 @@
     const q = cl.map(P.screen), ar = -space.area(q) * px * px;
     if (ar < 2) return;
     const top = shadeOf(m, n, mid3(V[4], V[7], 0.5)), blue = map > 0.02;
-    if (cl.length === 4 && ar > 60 && !blue && v4.every(p => p[2] > P.near)) fillLit(c, v4.map(P.screen), vs.map(p => shadeOf(m, n, p))); else poly(c, q, blue ? css(top.map((x, i) => lerp(x, [0.04, 0.16, 0.28][i], map))) : css(top));
+    if (cl.length === 4 && ar > 60 && !blue && v4.every(p => p[2] > P.near)) one(v4.map(P.screen), vs.map(p => shadeOf(m, n, p))); else poly(c, q, blue ? css(top.map((x, i) => lerp(x, [0.04, 0.16, 0.28][i], map))) : css(top));
     if (blue) { poly(c, q, 'rgba(0,0,0,0)', rgba('#95e3ef', 0.35 * map + 0.5 * map), 1 + 0.4 * map); if (map > 0.4) return; }
     if (ar < 90 || v4.some(p => p[2] <= P.near)) return;
     const lu = hypot(...U), lw = hypot(...W), t1 = 3.4 / lu, t2 = 3.4 / lw, dp = 7, k = D / (D + dp), ue = dot(E, U) / (lu * lu), ve = dot(E, W) / (lw * lw), va = v4[0], vu = sub(v4[1], va), vw = sub(v4[3], va), at = (u, v) => scr([0, 1, 2].map(i => va[i] + vu[i] * u + vw[i] * v));
@@ -978,15 +1058,17 @@
     poly(c, inn, css(top.map(x => x * 0.42)));
     if (b > a && y2 > y) poly(c, [at(a, y), at(b, y), at(b, y2), at(a, y2)], css(top.map(x => x * 0.74)));
     if (ar < 420 || rough <= 0) return;
-    const wd = s.x1 - s.x0, dd = s.z1 - s.z0, grey = wallOf('#7d8798'), bits = [];
+    const wd = s.x1 - s.x0, dd = s.z1 - s.z0, grey = wallOf('#7d8798'), bits = [], big = P.f / v4[0][2] * px;
     for (let j = 0; j < 4; j++) {
       if (noise(s.seed + j * 9 + 80) < 0.3) continue;
       const bw = wd * (0.13 + 0.15 * noise(s.seed + j + 81)), bd = dd * (0.13 + 0.15 * noise(s.seed + j + 82)), bx = s.x0 + wd * (0.22 + 0.56 * noise(s.seed + j + 83)), bz = s.z0 + dd * (0.22 + 0.56 * noise(s.seed + j + 84)), hh = (j ? 6 : 17) + 9 * noise(s.seed + j + 85);
-      bits.push({ d: hypot(bx - eye[0], bz - eye[2]), s: { x0: bx - bw / 2, x1: bx + bw / 2, z0: bz - bd / 2, z1: bz + bd / 2, y0: s.y1 - 5, y1: s.y1 + hh, xf: s.xf }, m: j ? grey : m });
+      const g = lean ? clamp((big * min(bw, bd) - 3) / 2, 0, 1) / 2 : 0.5; if (g <= 0) continue; // too small to make out from far; it grows in
+      bits.push({ d: hypot(bx - eye[0], bz - eye[2]), s: { x0: bx - bw * g, x1: bx + bw * g, z0: bz - bd * g, z1: bz + bd * g, y0: s.y1 - 5, y1: s.y1 - 5 + (hh + 5) * g * 2, xf: s.xf }, m: j ? grey : m });
     }
-    bits.sort((a2, b2) => b2.d - a2.d); for (const o of bits) crate(c, P, o.s, o.m, B, wash);
+    bits.sort((a2, b2) => b2.d - a2.d); for (const o of bits) crate(c, P, o.s, o.m, B, wash, lean ? 3 / (px * px) : undefined);
     if (noise(s.seed + 90) > 0.5) { const f = s.xf || (p => p), x = lerp(s.x0, s.x1, 0.3 + 0.4 * noise(s.seed + 92)), z = lerp(s.z0, s.z1, 0.3 + 0.4 * noise(s.seed + 93)), h = 26 + 46 * noise(s.seed + 91), wdth = max(0.7, 1300 / max(200, depth)); space.seg(c, P, f([x, s.y1, z]), f([x, s.y1 + h, z]), css(top.map(x2 => x2 * 0.8)), wdth); if (ar > 1500) for (const q2 of [0.6, 0.8]) space.seg(c, P, f([x - 6 * q2, s.y1 + h * q2, z]), f([x + 6 * q2, s.y1 + h * q2, z]), css(top.map(x2 => x2 * 0.8)), wdth * 0.7); }
   }
+  highrise.bake = (lit, next) => farWalls.bake(lit, next);
   const mid2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
 
   // ---- Smoke and fire. ----
@@ -1217,11 +1299,11 @@
       const v = P.view([place.x || 0, (place.y || 0) + 95 * (place.scale || 1), place.z || 0]);
       if (v[2] <= P.near * 2) return null;
       const L = more.L || opts.L || lamps({ sun: { dir: look.light || [-0.5, 0.8, -0.4], power: 0.85 }, amb: 0.42, haze: look.haze });
-      const tall = P.f * (place.scale || 1) * 185 / v[2], px = tall * scaleNow(), ps = [...parts(place, pose, px > 170 ? 1 : 0), ...(more.also ? more.also(px > 170 ? 1 : 0) : [])], items = [], joints = {}, wear1 = clothes(more.look), B = beams(L, P.pos);
+      const tall = P.f * (place.scale || 1) * 185 / v[2], px = tall * scaleNow(), fine = px > (more.fine || 170) ? 1 : 0, ps = [...parts(place, pose, fine), ...(more.also ? more.also(fine) : [])], items = [], joints = {}, wear1 = clothes(more.look), B = beams(L, P.pos);
       for (const p of ps) {
         const a = P.view(p.j.a), z = P.view(p.j.z);
         if (!(p.b in joints) && a[2] > P.near && z[2] > P.near) { joints[p.b] = P.screen(z); joints[p.b + 'Start'] = P.screen(a); }
-        try { items.push(...faces(c, P, p.M, p.place, L, { look: wear1, alpha: more.alpha, detail: px > 90, beams: B })); } catch (e) { if (!told) { told = true; root.console?.warn?.('model: skipped a part', p.b, e); } }
+        try { items.push(...faces(c, P, p.M, p.place, L, { look: wear1, alpha: more.alpha, detail: px > 90, beams: B, lean: more.lean })); } catch (e) { if (!told) { told = true; root.console?.warn?.('model: skipped a part', p.b, e); } }
       }
       paint(items);
       return { depth: v[2], joints };
@@ -1539,6 +1621,6 @@
   }
 
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
-    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, solidsOf, kaleido, crown, figure, fillLit, css,
+    details, groove, faces, paint, draw, item, shadow, outline, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, solidsOf, kaleido, crown, figure, fillLit, css,
     fbm, raster, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);
