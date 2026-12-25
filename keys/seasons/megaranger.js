@@ -1216,18 +1216,18 @@
       }
     }
   }
-  function copyStorm(c,P,t,queue){
-    const u=rise(t,45,56);
-    for(let i=0;i<floor((LITE?76:115)*u);i++){
+  function copyStorm(c,X,P,t,queue){
+    const u=rise(t,45,56),gap=rise(t,53,60)*(X+90); // copies wholly behind the tear are never seen
+    for(let i=0;i<floor((LITE?62:115)*u);i++){
       const a=i*2.4+0.69*t,r=411+noise(i)*889;
       const p=[r*sin(a),168+noise(i+103)*812-277*u,4588+r*cos(a)];
-      const away=P.view(p),q0=away[2]>0?abs(away[0])*P.f/away[2]:0;if(away[2]<236||q0>1100)continue;const cells=away[2]>1500?1:2;
+      const away=P.view(p),q0=away[2]>0?abs(away[0])*P.f/away[2]:0;if(away[2]<236||q0>1100||q0+210*P.f/away[2]<gap)continue;const cells=away[2]>1500?1:LITE?2:3;
       queue.push({d:space.depthKey(P,p),draw:()=>{
         const pic=asset('copy'+i%4,()=>M.texture(313,246,g=>{
           windowBox(g,0,0,313,246,'Copy '+i%4,navy);
           actor(g,5,i%4,153,229,172);
         }));
-        M.sheet(c,P,(x,y)=>[p[0]+(x-0.5)*313*abs(cos(a)),p[1]-y*246,p[2]-(x-0.5)*313*sin(a)*Math.sign(cos(a))],pic,{nu:cells,nv:cells});
+        M.sheet(c,P,(x,y)=>[p[0]+(x-0.5)*313*abs(cos(a)),p[1]-y*246,p[2]-(x-0.5)*313*sin(a)*Math.sign(cos(a))],pic,{nu:cells,nv:1});
       }});
     }
   }
@@ -1247,6 +1247,13 @@
     for(const d of sides)space.seg(c,P,[d*321,0,z],[d*321,height,z],grey,10);
     M.sheet(c,P,(u,v)=>[(u-0.5)*708,height+98*(1-v)*sin(a),z+98*(1-v)*cos(a)],pic,{nu:6,nv:2});
   }
+  // The blue screen as it stands at first, painted once for this window: drawn letter by letter under the torn edge it
+  // was the dearest thing in the film.
+  let blue1=null,blueKey='';
+  function blueStill(cv,m,X,Y){
+    const k=[cv.width,cv.height,m.a].join();if(k!==blueKey){blueKey=k;blue1=texture(cv.width,cv.height,g=>{g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);fault(g,X,Y,0);});}
+    return blue1;
+  }
   function runway(c,X,Y,t){
     const tilt=rise(t,-26,-17);
     const track=607*rise(t,0,7)+802*rise(t,7,16)+1451*rise(t,16,34)+1529*rise(t,34,45);
@@ -1254,6 +1261,7 @@
     const distance=846+96*sin(0.41*t)+113*gate(t,18,21,30,34);
     const eye=[distance*sin(bank),lerp(0,477+202*cos(t*0.47),tilt),track-lerp(1000,distance*cos(bank),tilt)];
     const P=space.aim(eye,[0,tilt*(112+161*gate(t,17,21,29,33)),track],0,{f:lerp(1000,767,tilt)});
+    if(rise(t,53,60)*(X+91)>X+20){c.save();const m=c.getTransform();c.setTransform(1,0,0,1,0,0);c.drawImage(blueStill(c.canvas,m,X,Y),0,0);c.restore();return null;} // nothing of the desktop is left to see
     const queue=[];look2(c,X,Y);
     backdrop(c,X,Y,P,t);
     if(tilt<1)deskWindows(c,X,Y,P,t+60,rise(t,-27.5,-21));
@@ -1275,7 +1283,7 @@
     if(t>=4&&t<20)paintBattle(c,P,t,queue);
     if(t>=12&&t<36)avalanche(c,P,t,queue);
     if(t>=20)directories(c,P,t,queue);
-    if(t>=45)copyStorm(c,P,t,queue);
+    if(t>=45)copyStorm(c,X,P,t,queue);
     const enemy=bad(t);
     const escape=rise(t,-26,-17);
     if(t<0){
@@ -1342,9 +1350,10 @@
     }
     space.paint(queue);
     const tear=rise(t,53,60);
+    if(t>50&&t<51)blueStill(c.canvas,c.getTransform(),X,Y);
     if(tear){ // the blue screen is already behind the desktop, message and all, when the desktop tears
       const edges=sides.map(d=>many(49,i=>[d*tear*(X+202+111*sin(i*1.63)),-Y+2*Y*i/48]));
-      c.save();c.beginPath();for(const pts of edges){[...pts,[0,Y],[0,-Y]].forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();}c.clip();fault(c,X,Y,0);c.restore();
+      c.save();c.beginPath();for(const pts of edges){[...pts,[0,Y],[0,-Y]].forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();}c.clip();const px=c.getTransform();c.setTransform(1,0,0,1,0,0);c.drawImage(blueStill(c.canvas,px,X,Y),0,0);c.restore();
       for(const pts of edges){line(c,pts,ink,20);line(c,pts,grey,11);}
     }
     const at1=[377*cos(t*0.39),514+42*sin(t*2),track+137],p=P.proj(at1);if(p)p.world={P,at:at1};
