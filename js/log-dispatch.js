@@ -10,6 +10,10 @@ export const TOKEN_KEY = 'sentai-log-token';
 export const TOKEN_PROMPT = 'To log from this device, paste a fine-grained GitHub token for sentai-watch-log '
   + 'with only "Actions: Read and write". It is saved in this browser only.';
 
+// Where logging works: the live page, and a copy on one's own computer. Not on a preview (raw.githack.com): that address is
+// shared by everybody's projects, so a token saved there could be read by any of them.
+export const canLogFrom = host => ['axelono.github.io', 'localhost', '127.0.0.1'].includes(host);
+
 // GitHub tokens are letters, digits and underscores; anything else is a bad paste (and would break the header).
 const looksLikeToken = token => /^[A-Za-z0-9_]{20,}$/.test(token);
 

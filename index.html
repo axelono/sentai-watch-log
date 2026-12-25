@@ -12,8 +12,24 @@
   <link rel="preload" href="fonts/saira-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     try { if (localStorage.getItem('sentai-hq-motion') === 'paused') document.documentElement.dataset.motion = 'paused'; } catch {}
+    // Open on the base as this device saw it last, until the real rooms are up (js/base/first-look.js).
+    try {
+      const look = JSON.parse(localStorage.getItem('sentai-hq:look')), now = new Date();
+      if (look && !location.search) {
+        document.documentElement.dataset.stage = look.stage;
+        const seen = JSON.parse(localStorage.getItem('sentai-hq:look:' + look.phases[now.getHours() * 2 + (now.getMinutes() >= 30)]));
+        if (seen?.stage === look.stage && now < seen.until && /^data:image\/[a-z]+;base64,[\w+/=]+$/.test(seen.pic)) {
+          document.documentElement.dataset.look = '';
+          const style = document.createElement('style');
+          style.id = 'first-look';
+          style.textContent = `@media (width:${+seen.window}px){:root{background:#0b0e14 url("${seen.pic}") 0 0/${+seen.w}px ${+seen.h}px no-repeat!important}}`;
+          document.head.append(style);
+        }
+      }
+    } catch { /* no storage or nothing kept: the page opens without it */ }
     // Start downloading the watch log now rather than after app.js and its modules load; js/storage.js picks it up.
-    window.sentaiLogRequest = (file => ({ file, response: fetch(file).catch(() => null) }))(
+    // no-cache: GitHub Pages lets a browser keep files for ten minutes, and an old log would show an episode already logged.
+    window.sentaiLogRequest = (file => ({ file, response: fetch(file, { cache: 'no-cache' }).catch(() => null) }))(
       new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json');
   </script>
   <link rel="stylesheet" href="css/base.css">
@@ -36,18 +52,72 @@
   <script src="keys/key-turn.js" defer></script>
   <script src="robot/part-install.js" defer></script>
   <script type="module" src="app.js"></script>
-  <!-- app.js's modules, fetched in parallel instead of one import level at a time -->
+  <!-- Everything the page imports, then everything the base does (js/base/main.js), fetched together instead of one import
+       level at a time; tools/preloads.test.mjs keeps the lists right -->
   <link rel="modulepreload" href="js/storage.js">
   <link rel="modulepreload" href="js/dom.js">
-  <link rel="modulepreload" href="js/motion.js">
   <link rel="modulepreload" href="js/hq.js">
   <link rel="modulepreload" href="js/view.js">
-  <link rel="modulepreload" href="js/partwork.js">
-  <link rel="modulepreload" href="js/premises.js">
-  <link rel="modulepreload" href="js/log-button.js">
-  <link rel="modulepreload" href="js/log-dispatch.js">
   <link rel="modulepreload" href="js/animations.js">
   <link rel="modulepreload" href="js/skip.js">
+  <link rel="modulepreload" href="js/partwork.js">
+  <link rel="modulepreload" href="js/log-button.js">
+  <link rel="modulepreload" href="js/log-dispatch.js">
+  <link rel="modulepreload" href="js/scenes.js">
+  <link rel="modulepreload" href="js/scene-fx.js">
+  <link rel="modulepreload" href="js/scene-atmosphere.js">
+  <link rel="modulepreload" href="js/scene-events.js">
+  <link rel="modulepreload" href="js/premises.js">
+  <link rel="modulepreload" href="js/base/looks.js">
+  <link rel="modulepreload" href="js/base/screen-set.js">
+  <link rel="modulepreload" href="js/base/engine.js">
+  <link rel="modulepreload" href="js/base/props.js">
+  <link rel="modulepreload" href="js/base/puppet.js">
+  <link rel="modulepreload" href="js/base/puppet-cells.js">
+  <link rel="modulepreload" href="js/base/first-look.js">
+  <link rel="modulepreload" href="js/base/sky.js">
+  <link rel="modulepreload" href="js/holidays.js">
+  <link rel="modulepreload" href="js/motion.js">
+  <link rel="modulepreload" href="js/base/main.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/shell.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/festive.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/day.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/taps.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/hats.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/wear.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/zodiac.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/zodiac-cells.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/fireworks.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/events.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/festive-art.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/festive-cells.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/party.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/decor.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/rest.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/hangar.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/outside.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/wings.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/country.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/land.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/stages.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/workpiece.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/extras.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/roof.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/roofs.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/deck.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/consoles.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/vault.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/strongrooms.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/doors.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/hall.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/halls.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/sendoff.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/rides.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/remodel.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/opening.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/upgrade.js" fetchpriority="low">
+  <link rel="modulepreload" href="js/base/midnight.js" fetchpriority="low">
+  <link rel="preload" href="keys/key-models.js" as="script" fetchpriority="low">
 </head>
 <body>
   <div class="floor" data-floor="roof">
