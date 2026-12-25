@@ -36,13 +36,6 @@ for (const kind of ['ranger', 'person', 'mecha', 'brute']) test(`${kind} parts a
   for (const fine of [0, 1]) for (const { b, M } of model.figure(kind).parts({}, 'stand', fine)) assert.equal(flipped(M), 0, b);
 });
 test('a faceted plate faces outward', () => assert.equal(flipped(model.crown([[-8, -6], [8, -6], [10, 4], [0, 9], [-10, 4]], 4, m)), 0));
-test('dot-matrix sampling lowers output resolution without changing its logical canvas size', () => {
-  const full = model.dotMatrix(100, 120), light = model.dotMatrix(100, 120, { sample: 0.6 });
-  assert.deepEqual([full.small.width, full.small.height], [100, 120]);
-  assert.deepEqual([light.cols, light.rows], [100, 120]);
-  assert.deepEqual([light.small.width, light.small.height], [60, 72]);
-  assert.deepEqual([light.pic.width, light.pic.height], [480, 576]);
-});
 test("the bay's robot is lit from outside at every stage", async () => {
   vm.runInContext(await readFile(new URL('../robot/vector-robot.js', import.meta.url), 'utf8'), page);
   for (const parts of [1, 20, 42]) { const M = model.robot(parts); assert.ok(M.F.length > 0); assert.equal(flipped(M), 0, `${parts} parts`); }

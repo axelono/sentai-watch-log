@@ -10,13 +10,14 @@
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, phase, rise, gate, noise, line, poly, disc, fade, glow, theatre, box, ring, ease, rgba, light, deep, ribbon, space, soft, rig, model } = root.SentaiKeyTurnKit.canvas;
   const { aim, depthKey } = space, { bloom } = soft, { track, sym, blend } = rig;
-  const { mat, mats, lamps, join, move, over, faces: meshFaces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, pin, vec } = model;
+  const { mat, mats, lamps, join, move, over, faces: meshFaces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, rasterSlow, pin, vec } = model, { cover } = root.SentaiKeyTurnKit.canvas;
   let sceneView = null;
   const faces = (c, P, M, place, L, o = {}) => sceneView?.canvas === c && M.F.length >= 32
     ? meshFaces(c, P, M, place, L, { ...o, lean: o.lean || sceneView.lean })
     : meshFaces(c, P, M, place, L, o);
+  const closer = (k, list) => { for (const f of list) f.d -= k; return list; }; // painted a little later than their distance says
   const LITE = root.SentaiKeyTurnKit.canvas.lightSet();
-  const DETAIL = LITE ? 0.6 : 0.75;
+  const DETAIL = LITE ? 0.6 : 1;
   const less = (n, least, k = DETAIL) => min(n, max(least, Math.round(n * k)));
   const bare = o => LITE ? { ...o, bevel: 0 } : o;
   const block = (w, h, d, m, o) => model.block(w, h, d, m, bare(o));
@@ -31,7 +32,11 @@
   const navy = '#1d2770', gold = '#f2c94c', goldH = '#fff0b8', red = '#ff4a34', jark = '#ff2f4a';
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const benchOff = name => root.SentaiKeyOff?.has(name);
-  const lazy = f => { let v; return () => v ||= f(); };
+  // Made on first use, or before it: warm() makes what is still missing, a few milliseconds' worth at a time, so that no model
+  // or picture has to be made in the middle of a shot. It says whether there is more to do.
+  const made = [], lazy = f => { let v; const get = () => v ||= f(); made.push(get); return get; };
+  let warmed = 0;
+  const warm = (ms = 8) => { const end = Date.now() + ms; while (warmed < made.length && Date.now() < end) made[warmed++](); return warmed < made.length; };
   const full = (c, X, Y, col) => box(c, -X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6, col);
 
   // ---- Cameras. A framing is { at, to, f }; view(at, to, w, h) shows at least w by h world units round its target. ----
@@ -45,9 +50,12 @@
     return s;
   }
   // A stage that skips a frame, not the scene, when something throws (the pixel scale under the first save stays).
-  function play(sc, ms, frame, end) {
-    let told = false;
+  // From its second `from` (never its first three frames) to its second `solid` the picture hides the page, which then isn't
+  // painted (kit: canvas.cover); an act with no `solid` hands the hidden page on to the next one.
+  function play(sc, ms, frame, end, from = 0, solid = Infinity) {
+    let told = false, frames = 0;
     return sc.shoot(ms, (b, c, t) => {
+      if (++frames > 3 && t > from) cover(t < solid, solid === Infinity && t * 1000 > ms - 700 ? 1500 : 0);
       try { frame(b, c, t); } catch (e) {
         for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); }
         if (!told) { told = true; root.console?.warn?.('Kyuranger: skipped a frame', e); }
@@ -205,27 +213,27 @@
   const shipUp = (i, T) => { const up = 12.2 + i * 0.22, base = rise(T, up, up + 0.45), down = i < 3 ? phase(T, SHIPT[i] + 0.1, SHIPT[i] + 0.5) ** 2 : 0; return base * (1 - down); };
 
   // ---- Paintings: made once, a piece at a time while the key is still on its way in. ----
-  const galaxy = lazy(() => raster(720, 720, (u, v, o) => {
+  const galaxy = rasterSlow(720, 720, (u, v, o) => {
     const x = u * 2 - 1, y = v * 2 - 1, r = hypot(x, y); if (r > 1) { o[0] = o[1] = o[2] = o[3] = 0; return; }
     const w = fbm(x * 3 + 9, y * 3 + 4, 4, 0, 5) - 0.5, n = fbm(x * 9 + 3 + w * 2, y * 9 + 7, 4, 0, 9), a = atan2(y, x) * 2 + 5.4 * Math.log(r + 0.07) + w * 2.6, arm = pow(0.5 + 0.5 * cos(a), 2.4), fil = fbm(a * 1.1 + 20, Math.log(r + 0.05) * 9 + w * 5, 4, 0, 61), lane = pow(max(0, cos(a + 0.8)), 6) * (0.5 + n), dot1 = pow(max(0, noise(floor(u * 720) * 3.1 + floor(v * 720) * 7.7) - 0.965) * 28, 2), core = exp(-r * r / 0.0045), halo = exp(-r * r / 0.05);
     const d = (exp(-r * 1.9) * (0.035 + 2.3 * arm * pow(0.2 + 1.2 * fil, 2.4)) * (0.3 + 1.4 * n) + halo * 0.16 + core * 1.3 + dot1 * (0.25 + arm) * exp(-r * 1.2)) * (1 - min(0.86, lane * 1.15 * (1 - core))), warm = clamp(core * 1.3 + halo * 0.75, 0, 1), pinkk = pow(max(0, n - 0.5) * 2, 2) * arm * exp(-r * 1.6) * 2.6, edge = 1 - clamp((r - 0.62) / 0.38, 0, 1) ** 1.3;
     const s = q => 1 - exp(-q * 2.3);
     o[0] = s(d * lerp(0.42, 1, warm) + pinkk * 0.55); o[1] = s(d * lerp(0.56, 0.8, warm) + pinkk * 0.12); o[2] = s(d * lerp(1.12, 0.52, warm) + pinkk * 0.42); o[3] = edge;
-  }));
-  const skyBand = lazy(() => raster(480, 270, (u, v, o) => { // the galaxy seen from inside: a band with dust lanes
+  }, 10);
+  const skyBand = rasterSlow(480, 270, (u, v, o) => { // the galaxy seen from inside: a band with dust lanes
     const x = u * 6, y = (v - 0.5) * 2, w = fbm(x * 1.3, v * 4, 4, 0, 21) - 0.5, n = fbm(x * 3 + w, v * 11, 5, 0, 27), z = y + w * 0.5, band = exp(-z * z / 0.1), dust = clamp(1 - abs(fbm(x * 2, v * 7, 4, 0, 33) - 0.5) * 7, 0, 1) * exp(-((z + 0.05) ** 2) / 0.03), hot = exp(-((u - 0.5) ** 2) / 0.05);
     const d = band * (0.2 + 0.9 * n) * (0.45 + 0.8 * hot) * (1 - 0.85 * dust), edge = min(1, u * 5, (1 - u) * 5, v * 4, (1 - v) * 4);
     o[0] = d * lerp(0.42, 0.95, hot) + 0.05 * band; o[1] = d * lerp(0.44, 0.68, hot); o[2] = d * lerp(0.95, 0.62, hot) + 0.08 * band; o[3] = edge * clamp(band * 1.2, 0, 1);
-  }));
+  }, 3);
   const landTex = [
     lazy(() => raster(384, 192, (u, v, o) => { const w = fbm(u * 6, v * 5, 4, 6, 2) - 0.5, y = v * 30 + w * 5, b = 0.5 + 0.5 * sin(y) * cos(y * 0.37 + 1), n = fbm(u * 10, v * 40 + w * 5, 4, 10, 6), storm = exp(-(((u - 0.32) * 13) ** 2 + ((v - 0.62) * 17) ** 2)), k = 0.55 + 0.45 * b * (0.6 + 0.8 * n); o[0] = k * 0.98; o[1] = k * lerp(0.62, 0.8, b * n * 1.6) - storm * 0.28; o[2] = k * lerp(0.3, 0.56, b) - storm * 0.2; })),
     lazy(() => raster(320, 160, (u, v, o) => { const n = fbm(u * 5, v * 4, 5, 5, 12), m = fbm(u * 14, v * 11, 4, 14, 14), crack = pow(1 - abs(fbm(u * 7, v * 6, 4, 7, 18) * 2 - 1), 12), cap = clamp((abs(v - 0.5) - 0.42) * 16 + (m - 0.5) * 2, 0, 1); o[0] = lerp(0.5 + 0.5 * n * (0.6 + 0.7 * m) + crack * 0.4, 0.97, cap); o[1] = lerp(0.14 + 0.3 * n * m + crack * 0.34, 0.93, cap); o[2] = lerp(0.1 + 0.16 * n * m, 0.9, cap); })),
     lazy(() => raster(320, 160, (u, v, o) => { const n = fbm(u * 5, v * 4, 5, 5, 40), land = clamp((n - 0.53) * 12, 0, 1), m = fbm(u * 16, v * 12, 3, 16, 44), cl = clamp((fbm(u * 8, v * 9, 5, 8, 47) - 0.52) * 6, 0, 1); o[0] = lerp(lerp(0.05, 0.42, land * m * 1.5), 0.96, cl); o[1] = lerp(lerp(0.34, 0.7 * (0.5 + m * 0.7), land), 0.98, cl); o[2] = lerp(lerp(0.78, 0.36, land), 1, cl); })) ];
-  const moonTex = lazy(() => { const pits = Array.from({ length: 46 }, (_, i) => [noise(i + 3), 0.08 + 0.84 * noise(i + 60), 0.012 + 0.05 * noise(i + 90) ** 2]); return raster(256, 128, (u, v, o) => { let k = 0.62 + 0.3 * fbm(u * 8, v * 6, 5, 8, 70); for (const [a, b, r] of pits) { let du = abs(u - a); du = min(du, 1 - du) * 2 * sin(v * PI); const d = hypot(du, v - b) / r; if (d < 1.3) k += d < 0.85 ? -0.2 : 0.2 * (1.3 - d) / 0.45; } o[0] = k; o[1] = k * 0.97; o[2] = k * 0.92; }); });
+  const moonTex = (() => { const pits = Array.from({ length: 46 }, (_, i) => [noise(i + 3), 0.08 + 0.84 * noise(i + 60), 0.012 + 0.05 * noise(i + 90) ** 2]); return rasterSlow(256, 128, (u, v, o) => { let k = 0.62 + 0.3 * fbm(u * 8, v * 6, 5, 8, 70); for (const [a, b, r] of pits) { let du = abs(u - a); du = min(du, 1 - du) * 2 * sin(v * PI); const d = hypot(du, v - b) / r; if (d < 1.3) k += d < 0.85 ? -0.2 : 0.2 * (1.3 - d) / 0.45; } o[0] = k; o[1] = k * 0.97; o[2] = k * 0.92; }, 4); })();
   const ballTex = lazy(() => raster(192, 96, (u, v, o) => { // the capsule: glass above, navy enamel below, a gold band between
     const band = abs(v - 0.5) < 0.085, mark = v < 0.36 && (abs(((u * 4 + v * 1.2) % 1) - 0.5) < 0.17), rib = v > 0.6 && abs(((u * 6) % 1) - 0.5) < 0.05; const q = band ? [1, 0.8, 0.3] : mark ? [1, 0.2, 0.14] : v < 0.5 ? [0.92, 0.96, 1] : rib ? [1, 0.82, 0.36] : [0.16, 0.27, 0.84]; o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; }));
   const keyPic = lazy(() => model.drawing(root.SentaiKeys.renderKey('kyuranger', 'after'), 480, 1090));
-  const PREP = [galaxy, () => chromeTex(), landTex[0], landTex[1], landTex[2], moonTex, skyBand, ballTex, () => PATH(), () => blackHoleWarm()];
+  const PREP = [...galaxy.steps, () => chromeTex(), landTex[0], landTex[1], landTex[2], ...moonTex.steps, ...skyBand.steps, ballTex, () => PATH(), () => blackHoleWarm()];
   const blackHoleWarm = lazy(() => model.lightPath(6, 1) || 1);
   const prep = n => PREP[n]?.();
 
@@ -303,7 +311,7 @@
 
   // The backbox and its screen: 100 dots by 120.
   const COLS = 100, ROWS = 120, DOT = 5.6, SCR = { x0: -280, y0: 206, z: 1232 }, SH = ROWS * DOT;
-  const dots = lazy(() => dotMatrix(COLS, ROWS, { sample: LITE ? 0.6 : 1 }));
+  const dots = lazy(() => dotMatrix(COLS, ROWS, { fine: 2 }));
   const cabinet = lazy(() => { const Z = SCR.z, top = SCR.y0 + SH, bar = (x, y, w, h, d, m, z = 0, b = 4) => move(block(w, h, d, m, { bevel: b }), { at: [x, y, Z + z + d / 2] });
     return join(bar(0, 24, 690, top + 60 - 24, 110, navyM, 10, 5), ...sides.map(s => bar(s * 313, SCR.y0 - 6, 62, SH + 12, 30, navyM, -20)), bar(0, top, 690, 62, 30, navyM, -20), bar(0, 24, 690, SCR.y0 - 24, 34, navyM, -24)
       ); });
@@ -557,7 +565,7 @@
   }
   function capsuleBody(b, P, at, R, L, B, gap = 0, s = 1, twist = 0) {
     const up = app(R, [0, 1, 0]), look = { ...stripeLook(0.42), gem: mats.glow('#ff6a4a') }, back = faces(b, P, cup(), { at: add(at, up, -gap * 0.2), R, scale: s }, L, { beams: B });
-    back.push(...faces(b, P, stripes(), { at: add(at, up, (4 + gap * 0.1) * s), R, scale: 0.6 * s }, L, { look, beams: B }).map(f => ({ ...f, d: f.d - 3 })), ...faces(b, P, belt(), { at, R: mul(R, turn(0, twist, 0)), scale: s }, L, { look, beams: B }).map(f => ({ ...f, d: f.d - 1 })));
+    back.push(...closer(3, faces(b, P, stripes(), { at: add(at, up, (4 + gap * 0.1) * s), R, scale: 0.6 * s }, L, { look, beams: B })), ...closer(1, faces(b, P, belt(), { at, R: mul(R, turn(0, twist, 0)), scale: s }, L, { look, beams: B })));
     paint(back); const top = add(at, up, gap); paint(faces(b, P, dome(), { at: top, R, scale: s }, L, { beams: B, seam: 0 }));
     const h = P.proj(add(top, norm([-0.5, 0.75, -0.5]), BR * 0.72 * s)); if (h) { const z = P.f / h[2] * s; b.save(); b.translate(h[0], h[1]); b.rotate(-0.5); b.scale(1, 0.45); disc(b, 0, 0, 4.6 * z, rgba(white, 0.85)); b.restore(); }
   }
@@ -582,9 +590,9 @@
   function capsuleShot(b, c, P, X, Y, T, L, B) {
         const shut = rise(T, 27.0, 28.1), gap = 30 * rise(T, 21, 22) * (1 - shut), tw = 1.05 * rise(T, 28.2, 28.9), u9 = ease(phase(T, 29.9, 30.9)), tilt = turn(-0.22 * (1 - u9), (0.35 + 0.25 * sin(T * 0.7)) * (1 - u9), 0.12 * (1 - u9)), at = perchAt(T), fall = phase(T, 23.2, 26.6);
     if (T > 31) return;
-    const up = app(tilt, [0, 1, 0]), R = tilt, look = { ...stripeLook(0.42), gem: mats.glow(tint('#5a2018', '#ff6a4a', rise(T, 28.7, 29.4))) }, items = [...faces(b, P, cup(), { at, R }, L, { beams: B }), ...faces(b, P, belt(), { at, R: mul(R, turn(0, tw, 0)) }, L, { look, beams: B }).map(f => ({ ...f, d: f.d - 1 }))];
+    const up = app(tilt, [0, 1, 0]), R = tilt, look = { ...stripeLook(0.42), gem: mats.glow(tint('#5a2018', '#ff6a4a', rise(T, 28.7, 29.4))) }, items = [...faces(b, P, cup(), { at, R }, L, { beams: B }), ...closer(1, faces(b, P, belt(), { at, R: mul(R, turn(0, tw, 0)) }, L, { look, beams: B }))];
     if (fall > 0) { const e = ease(fall), from = [CX, 134, KZ - 6], over1 = add(at, up, 74), hold = add(at, up, 4), p = e < 0.62 ? add(mid(from, over1, e / 0.62), [0, 70 * sin(e / 0.62 * PI), -30 * sin(e / 0.62 * PI)]) : mid(over1, hold, ease((e - 0.62) / 0.38)), spin1 = (1 - ease(phase(fall, 0.3, 0.95))) * 7, s = lerp(0.24, 0.6, rise(fall, 0, 0.4)); const q = P.proj(p); if (q) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], 60 * P.f / q[2] * s * 1.4, red, 0.8 * (1 - 0.6 * shut)); b.restore(); }
-      items.push(...faces(b, P, stripes(), { at: p, R: mul(R, turn(0, spin1, spin1 * 0.4)), scale: s }, L, { look, beams: B }).map(f => ({ ...f, d: f.d - 4 }))); }
+      items.push(...closer(4, faces(b, P, stripes(), { at: p, R: mul(R, turn(0, spin1, spin1 * 0.4)), scale: s }, L, { look, beams: B }))); }
     paint(items); const top = add(at, up, gap); paint(faces(b, P, dome(), { at: top, R: mul(R, turn(0.5 * (1 - shut), 0, 0)) }, L, { beams: B, seam: 0 }));
     const done = rise(T, 28.8, 30), q = P.proj(at); if (q) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], 70 * P.f / q[2], '#ffc060', 0.4 * done); b.restore(); const h = P.proj(add(top, norm([-0.5, 0.75, -0.5]), BR * 0.74)); if (h) { b.save(); b.translate(h[0], h[1]); b.rotate(-0.5); b.scale(1, 0.45); disc(b, 0, 0, 4.4 * P.f / h[2], rgba(white, 0.8)); b.restore(); } }
   }
@@ -671,9 +679,10 @@
     const pay = phase(s, BIG + 1.1, 25.6), n = 888888888 + (9999999999 - 888888888) * pay ** 1.6; if (s > BIG + 0.9) outlined(g, commas(n), 50, 113 + 40 * off, 11.5, R1(1), 96);
   }
   const CAPWAY = [[7.9, 112, 6], [8.6, 92, 44], [9.3, 34, 9], [10.0, 8, 66], [10.7, 50, 40]];
+  const dotLean = k => ({ x0: -60 / k, x1: 60 / k, y0: -130 / k, y1: 130 / k, px: 2 * k, grain: 2 }); // the robot on the screen, k dots to its unit
   function show(g, s) {
     const rg = rig37(), look = { ...dotLook(), sL: s >= CLAMP2 ? blueM() : null, sR: s >= CLAMP1 ? blueM() : null }, L = dotLamps(), pose = { ...poseAt(s) }, close = s > 12 && s < 15.9;
-    const robotIn = (P, scale, place = {}) => { g.save(); g.scale(scale, scale); paint(rg.faces(g, P, place, pose, L, { look, detail: false })); g.restore(); };
+    const robotIn = (P, scale, place = {}) => { g.save(); g.scale(scale, scale); paint(rg.faces(g, P, place, pose, L, { look, detail: false, lean: dotLean(scale) })); g.restore(); };
     if (!close) {
       const rays = gate(s, 19.2, 20.4, 29, 30.6), w1 = rise(s, 19.3, 20.4) * (1 - rise(s, 29.2, 30.8)); if (rays > 0) for (let i = 0; i < 12; i++) { const a = i * tau / 12 + s * 0.16; g.fillStyle = R1(0.21 * rays); g.beginPath(); g.moveTo(50 + cos(a + 0.12) * 30, 50 + sin(a + 0.12) * 34); g.lineTo(50 + cos(a) * 120, 52 + sin(a) * 120); g.lineTo(50 + cos(a + 0.24) * 120, 52 + sin(a + 0.24) * 120); g.fill(); }
       drift(g, s, 1 - rise(s, 30, 31.6));
@@ -750,14 +759,17 @@
   async function charge({ rotor }) {
     const pic = keyPic(); await Promise.race([pic.ready, new Promise(r => setTimeout(r, 700))]);
     const sc = theatre(), { X, Y, k } = sc, rect = rotor.getBoundingClientRect(), start = { at: [(rect.left + rect.width / 2) / k - X, (rect.top + rect.height * 106 / 545) / k - Y], z: rect.width / 240 / k };
-    let last, step = 0;
+    let last, step = 0, more = true;
     await play(sc, ACT2 * 1000, (b, c, t) => {
-      last = [b, c]; if (t > 0.05 && step < PREP.length) prep(step++); if (t > 5) while (step < PREP.length) prep(step++);
+      last = [b, c]; if (t > 0.05 && (step < PREP.length || more)) { // one thing a frame, and in a hurry after 5 s
+        const end = Date.now() + (t > 5 ? 40 : 0); do { if (step < PREP.length) prep(step++); else more = warm(); } while ((step < PREP.length || more) && Date.now() < end);
+        if (t > 6) while (step < PREP.length) prep(step++);
+      }
       const a = rise(t, 0, 1.3);
       if (t < 1.4) { b.save(); b.globalAlpha = a; full(b, X, Y, '#05061a'); b.restore(); }
-      if (step < PREP.length && t < 5) { waiting(b, c, X, Y, t, start); return; }
+      if ((step < PREP.length || more) && t < 6) { waiting(b, c, X, Y, t, start); return; }
       b.globalAlpha = c.globalAlpha = 1; shot(b, c, X, Y, t, { key: start });
-    }).finished;
+    }, undefined, 1.6).finished;
     if (last) keep(...last);
   }
   // While the paintings are being made the key is already on its way, over plain dark.
@@ -795,7 +807,7 @@
       }
       if (swap > 0) { const o = at(200, 223); place(drawn, o[0] + to.mx * go, o[1] + to.my * go, P.f / o[2] * UNIT, 0, swap * (1 - rise(T, F + 13, F + 14.2))); } else place(drawn, 0, 0, 0.001, 0, 0);
       if (out > 0) for (const q of [b, c]) { q.save(); q.globalCompositeOperation = 'destination-out'; full(q, X * 2, Y * 2, rgba(black, out)); q.restore(); }
-    }).finished;
+    }, undefined, 0, F + 10 - ACT3).finished;
   }
 
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
@@ -813,7 +825,7 @@
         'screen glow': [50, 54, 60, 100, 110, 120, 140, 150],
         effects: [30, 50, 70, 90, 110, 120, 140, 150]
       },
-      ready: () => { PREP.forEach(f => f()); dots(); PATH(); STEEL(); }
+      ready: () => { PREP.forEach(f => f()); warm(1e4); }
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1430,12 +1430,26 @@
     }
     return sum / all;
   }
-  function raster(w, h, f) {
-    return texture(w, h, c => {
-      const im = c.createImageData(w, h), D = im.data, o = [0, 0, 0, 1];
-      for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) { o[3] = 1; f((i + 0.5) / w, (j + 0.5) / h, o); D[k] = o[0] * 255; D[k + 1] = o[1] * 255; D[k + 2] = o[2] * 255; D[k + 3] = o[3] * 255; }
-      c.putImageData(im, 0, 0);
-    });
+  const texels = new WeakMap();
+  const raster = (w, h, f) => rasterSlow(w, h, f, 1)();
+  // rasterSlow(w, h, f, n) is the same picture in n pieces, for a film that makes it while it already plays: call each of
+  // .steps in a frame of its own. Calling it as a function gives the picture, and does whatever is still missing.
+  function rasterSlow(w, h, f, n) {
+    let pic, k = 0, im; const o = [0, 0, 0, 1];
+    function step() {
+      if (k >= n) return;
+      if (!pic) pic = texture(w, h, c => { im = c.createImageData(w, h); });
+      if (im) {
+        const D = im.data, j0 = round(k * h / n), j1 = round((k + 1) * h / n);
+        for (let j = j0, q = j0 * w * 4; j < j1; j++) for (let i = 0; i < w; i++, q += 4) { o[3] = 1; f((i + 0.5) / w, (j + 0.5) / h, o); D[q] = o[0] * 255; D[q + 1] = o[1] * 255; D[q + 2] = o[2] * 255; D[q + 3] = o[3] * 255; }
+        // The numbers are kept for globe(): reading a picture back makes the page wait for the graphics card.
+        if (j1 === h) { pic.getContext('2d').putImageData(im, 0, 0); texels.set(pic, { w, h, D }); im = null; }
+      }
+      k++;
+    }
+    const whole = () => { while (k < n) step(); return pic; };
+    whole.steps = Array.from({ length: n }, () => step);
+    return whole;
   }
   // A square scratch picture n pixels wide, reused by whoever asks next: { pic, c, im }.
   const plates = new Map();
@@ -1444,7 +1458,6 @@
     if (!q) { const pic = document.createElement('canvas'); pic.width = pic.height = n; const c = pic.getContext('2d', { willReadFrequently: true }); plates.set(n, q = { pic, c, im: c.createImageData(n, n) }); }
     return q;
   }
-  const texels = new WeakMap();
   const texelsOf = pic => { let t = texels.get(pic); if (!t) texels.set(pic, t = { w: pic.width, h: pic.height, D: pic.getContext('2d').getImageData(0, 0, pic.width, pic.height).data }); return t; };
   // The camera's own right, up and forward at a point of the world.
   function facing(P, at) { const F = norm(sub(at, P.pos)), Rt = norm(cross([0, 1, 0], F)); return { F, Rt, Up: cross(F, Rt), d: hypot(...sub(at, P.pos)) }; }
@@ -1454,26 +1467,60 @@
   // globe(c, P, at, r, tex, o): a planet, moon or marble with a painted surface. tex is a map twice as wide as high (left
   // to right once round, north at the top). o: { R (a matrix) or turn, L (lamps; the sun and the point lamps light it), air
   // (the colour of its atmosphere), airy (how thick), emit (0-1, lit from inside), gloss, alpha }.
+  // Every planet in sight is worked out again in every frame, so this is written for speed: what depends only on the size of
+  // the picture is kept (orbs), the angles come from short sums instead of atan2 and asin (right to a hundredth of a texel),
+  // the lamps are plain numbers, and only the part inside the canvas is worked out and handed over.
+  const orbs = new Map();
+  function orbOf(n) { // for a ball n pixels wide: how far each pixel's surface stands out, its share of the rim light, its edge
+    let q = orbs.get(n);
+    if (!q) {
+      q = { z: new Float32Array(n * n), rim: new Float32Array(n * n), a: new Uint8Array(n * n) }; orbs.set(n, q);
+      for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = (i + 0.5) / n * 2 - 1, y = 1 - (j + 0.5) / n * 2, rr = x * x + y * y; if (rr >= 1) { q.z[k] = -1; continue; } const z = sqrt(1 - rr), e = 1 - z; q.z[k] = z; q.rim[k] = e * e * e; q.a[k] = 255 * min(1, (1 - sqrt(rr)) * n * 0.5) + 0.5; }
+    }
+    return q;
+  }
+  // atan2 as a share of a full turn (-0.5 to 0.5), within 0.000002 of one.
+  const around = (y, x) => { const a = y < 0 ? -y : y, b = x < 0 ? -x : x, hi = a > b ? a : b; if (hi === 0) return 0; const t = (a > b ? b : a) / hi, s = t * t; let r = ((((0.0208351 * s - 0.085133) * s + 0.180141) * s - 0.3302995) * s + 0.999866) * t / tau; if (a > b) r = 0.25 - r; if (x < 0) r = 0.5 - r; return y < 0 ? -r : r; };
+  // The part of a square picture laid at x, y (stage units, size wide) that falls on the canvas: [i0, j0, i1, j1] in its pixels.
+  function onCanvas(c, x, y, size, n) {
+    const T = c.getTransform(); if (T.b || T.c) return [0, 0, n, n];
+    const k = size / n * T.a, l = size / n * T.d, u = T.a * x + T.e, v = T.d * y + T.f;
+    return [clamp(floor(-u / k) - 2, 0, n), clamp(floor(-v / l) - 2, 0, n), clamp(ceil((c.canvas.width - u) / k) + 2, 0, n), clamp(ceil((c.canvas.height - v) / l) + 2, 0, n)];
+  }
+  const lampRow = new Float64Array(6 * 32);
   function globe(c, P, at, r, tex, o = {}) {
     const q = discOf(P, at, r); if (!q || q.r < 0.6 || !tex) return null;
-    const { F, Rt, Up } = facing(P, at), M = o.R || (o.turn ? turn(...o.turn) : ONE), n = clamp(ceil(q.r * 2 * scaleNow() * 1.5 / 16) * 16, 32, o.res || 256), { pic, c: s, im } = plateOf(n), D = im.data, T = texelsOf(tex), tw = T.w, th = T.h, TD = T.D;
-    const L = o.L || lamps(), lights = [], amb = L.amb * 0.9 + 0.05, sky = lin(L.sky), emit = o.emit || 0, air = o.air ? lin(o.air) : null, airy = o.airy ?? 1, gloss = o.gloss || 0;
-    if (L.sun) lights.push({ d: L.sun.dir, c: lin(L.sun.col).map(v => v * L.sun.power) });
-    for (const p of L.points) { const v = sub(p.at, at), l = hypot(...v), k = p.power * 2 / (1 + (l * l) / ((p.reach || 400) ** 2)); if (k > 0.03) lights.push({ d: norm(v), c: lin(p.col || '#ffffff').map(x => x * k) }); }
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
-      const x = (i + 0.5) / n * 2 - 1, y = 1 - (j + 0.5) / n * 2, rr = x * x + y * y;
-      if (rr >= 1) { D[k + 3] = 0; continue; }
-      const z = sqrt(1 - rr), nx = x * Rt[0] + y * Up[0] - z * F[0], ny = x * Rt[1] + y * Up[1] - z * F[1], nz = x * Rt[2] + y * Up[2] - z * F[2];
-      const qx = M[0] * nx + M[3] * ny + M[6] * nz, qy = M[1] * nx + M[4] * ny + M[7] * nz, qz = M[2] * nx + M[5] * ny + M[8] * nz;
-      const u = (atan2(qz, qx) / tau + 1) % 1 * tw, v = clamp(0.5 - Math.asin(clamp(qy, -1, 1)) / PI, 0, 0.9999) * th, ui = u | 0, vi = v | 0, fu = u - ui, a = (vi * tw + ui) * 4, b = (vi * tw + (ui + 1) % tw) * 4;
-      let lr = sky[0] * amb + emit, lg = sky[1] * amb + emit, lb = sky[2] * amb + emit, day = 0, sp = 0;
-      for (const l of lights) { const w = nx * l.d[0] + ny * l.d[1] + nz * l.d[2], g = w > -0.12 ? (w + 0.12) / 1.12 : 0; lr += l.c[0] * g; lg += l.c[1] * g; lb += l.c[2] * g; day += g; if (gloss) { const h = -(F[0] * (2 * w * nx - l.d[0]) + F[1] * (2 * w * ny - l.d[1]) + F[2] * (2 * w * nz - l.d[2])); if (h > 0) sp += pow(h, 40) * gloss; } }
-      const e = 1 - z, rim = air ? e * e * e * airy * (0.25 + min(1.4, day)) : 0, edge = min(1, (1 - sqrt(rr)) * n * 0.5);
-      for (let m = 0; m < 3; m++) { const w = (TD[a + m] + (TD[b + m] - TD[a + m]) * fu) / 255; D[k + m] = 255 * soft(w * w * (m === 0 ? lr : m === 1 ? lg : lb) + (air ? air[m] * rim : 0) + sp); }
-      D[k + 3] = 255 * edge;
+    const { F, Rt, Up } = facing(P, at), M = o.R || (o.turn ? turn(...o.turn) : ONE), n = clamp(ceil(q.r * 2 * scaleNow() * 1.5 / 16) * 16, 32, o.res || 256);
+    const [i0, j0, i1, j1] = onCanvas(c, q.x - q.r, q.y - q.r, q.r * 2, n); if (i1 <= i0 || j1 <= j0) return q;
+    const { pic, c: s, im } = plateOf(n), D = im.data, { w: tw, h: th, D: TD } = texelsOf(tex), { z: Z, rim: E, a: A } = orbOf(n);
+    const L = o.L || lamps(), amb = L.amb * 0.9 + 0.05, sky = lin(L.sky), emit = o.emit || 0, air = o.air ? lin(o.air) : null, airy = o.airy ?? 1, gloss = o.gloss || 0, K = lampRow; let count = 0;
+    const lamp = (d, cl, k) => { if (count === 32) return; const m = count++ * 6; K[m] = d[0]; K[m + 1] = d[1]; K[m + 2] = d[2]; K[m + 3] = cl[0] * k; K[m + 4] = cl[1] * k; K[m + 5] = cl[2] * k; };
+    if (L.sun) lamp(L.sun.dir, lin(L.sun.col), L.sun.power);
+    for (const p of L.points) { const v = sub(p.at, at), l = hypot(...v), k = p.power * 2 / (1 + (l * l) / ((p.reach || 400) ** 2)); if (k > 0.03) lamp(norm(v), lin(p.col || '#ffffff'), k); }
+    const last = count * 6, [f0, f1, f2] = F, [a0, a1, a2] = Rt, [u0, u1, u2] = Up, [m0, m1, m2, m3, m4, m5, m6, m7, m8] = M, ar = air ? air[0] * airy : 0, ag = air ? air[1] * airy : 0, ab = air ? air[2] * airy : 0, s0 = sky[0] * amb + emit, s1 = sky[1] * amb + emit, s2 = sky[2] * amb + emit;
+    for (let j = j0; j < j1; j++) {
+      const y = 1 - (j + 0.5) / n * 2, yx = y * u0, yy = y * u1, yz = y * u2;
+      for (let i = i0, e = j * n + i0, k = e * 4; i < i1; i++, e++, k += 4) {
+        const z = Z[e]; if (z < 0) { D[k + 3] = 0; continue; }
+        const x = (i + 0.5) / n * 2 - 1, nx = x * a0 + yx - z * f0, ny = x * a1 + yy - z * f1, nz = x * a2 + yz - z * f2;
+        const qx = m0 * nx + m3 * ny + m6 * nz, qy = m1 * nx + m4 * ny + m7 * nz, qz = m2 * nx + m5 * ny + m8 * nz;
+        // where on the map: once round for u, pole to pole for v
+        let u = around(qz, qx); if (u < 0) u += 1; u *= tw; let ui = u | 0; if (ui >= tw) ui = 0; const fu = u - ui;
+        const hy = qy < 0 ? -qy : qy, up = hy < 1 ? sqrt(1 - hy) * (((-0.0187293 * hy + 0.074261) * hy - 0.2121144) * hy + 1.5707288) / PI : 0; let vi = (qy < 0 ? 1 - up : up) * th | 0; if (vi >= th) vi = th - 1;
+        const a = (vi * tw + ui) * 4, b = (vi * tw + (ui + 1 === tw ? 0 : ui + 1)) * 4;
+        let lr = s0, lg = s1, lb = s2, day = 0, sp = 0;
+        for (let m = 0; m < last; m += 6) {
+          const w = nx * K[m] + ny * K[m + 1] + nz * K[m + 2];
+          if (w > -0.12) { const g = (w + 0.12) / 1.12; lr += K[m + 3] * g; lg += K[m + 4] * g; lb += K[m + 5] * g; day += g; }
+          if (gloss) { const h = -(f0 * (2 * w * nx - K[m]) + f1 * (2 * w * ny - K[m + 1]) + f2 * (2 * w * nz - K[m + 2])); if (h > 0.7) { const h2 = h * h, h4 = h2 * h2, h8 = h4 * h4, h16 = h8 * h8; sp += h16 * h16 * h8 * gloss; } }
+        }
+        const rim = air ? E[e] * (0.25 + (day < 1.4 ? day : 1.4)) : 0, tr = (TD[a] + (TD[b] - TD[a]) * fu) / 255, tg = (TD[a + 1] + (TD[b + 1] - TD[a + 1]) * fu) / 255, tb = (TD[a + 2] + (TD[b + 2] - TD[a + 2]) * fu) / 255;
+        const r1 = tr * tr * lr + ar * rim + sp, g1 = tg * tg * lg + ag * rim + sp, b1 = tb * tb * lb + ab * rim + sp;
+        D[k] = 255 * (r1 < 0.72 ? sqrt(r1) : soft(r1)); D[k + 1] = 255 * (g1 < 0.72 ? sqrt(g1) : soft(g1)); D[k + 2] = 255 * (b1 < 0.72 ? sqrt(b1) : soft(b1)); D[k + 3] = A[e];
+      }
     }
-    s.putImageData(im, 0, 0);
-    c.save(); c.globalAlpha *= o.alpha ?? 1; c.drawImage(pic, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); c.restore();
+    s.putImageData(im, 0, 0, i0, j0, i1 - i0, j1 - j0);
+    const g = q.r * 2 / n, w = i1 - i0, h = j1 - j0; c.save(); c.globalAlpha *= o.alpha ?? 1; c.drawImage(pic, i0, j0, w, h, q.x - q.r + i0 * g, q.y - q.r + j0 * g, w * g, h * g); c.restore();
     return q;
   }
 
@@ -1512,6 +1559,22 @@
     }
     return gasMap;
   }
+  // For the disk of gas: what depends on the distance alone, in RN steps of u = 1 / r: which ring, the slowing of time, the
+  // speed, the heat, the inner edge, the outer edge and the brightness.
+  const RN = 4096; let ringTable, ringKey, skyTable;
+  function ringsOf(inner, outer, lr) {
+    if (ringKey === inner + ':' + outer) return ringTable;
+    const q = new Float32Array((RN + 1) * 7), a = 1 / outer * 0.96, b = 1 / inner;
+    for (let i = 0; i <= RN; i++) { const r = 1 / (a + (b - a) * (i + 0.5) / RN); q.set([clamp(Math.log(r / inner) / lr, 0, 0.9999) * (GH - 1), sqrt(max(0.05, 1 - 3 / r)) * 1.25, 0.86 / (r * sqrt(r)), pow(inner / r, 0.95), clamp((r - inner) / 0.7, 0, 1), (r / outer - 0.45) / 0.45, inner / r], i * 7); }
+    ringKey = inner + ':' + outer; return ringTable = q;
+  }
+  // For the picture: each pixel's distance from the middle, its row in the table of bent light and its share of the halo.
+  function skyOf(n, ext) {
+    if (skyTable?.n === n && skyTable.ext === ext) return skyTable;
+    const room1 = skyTable?.b.length >= n * n ? skyTable : { b: new Float64Array(n * n), row: new Float32Array(n * n), halo: new Float32Array(n * n) }, q = { ...room1, n, ext };
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = ((i + 0.5) / n * 2 - 1) * ext, y = (1 - (j + 0.5) / n * 2) * ext, b = sqrt(x * x + y * y) || 1e-4, dr = (b - BC * 1.012) / 0.1; q.b[k] = b > ext ? -1 : b; q.row[k] = min(BN - 1.001, bRow(b)); q.halo[k] = dr > -3 && dr < 5 ? Math.exp(-dr * dr * (dr < 0 ? 1.4 : 0.35)) * 0.75 : 0; }
+    return skyTable = q;
+  }
   const HEAT = ['#2a0402', '#7a1604', '#d8480c', '#ff8a2a', '#ffc26a', '#fff0d2', '#f4f6ff', '#c4d8ff', '#9cc0ff'];
   // blackHole(c, P, at, M, o): a spinning black hole at a point of a space camera's world. M is its size: the dark disc looks
   // 5.2 M wide each way, the disk of gas runs from o.inner to o.outer (4.2 to 16 M). Every pixel follows its ray round the
@@ -1525,33 +1588,40 @@
     const T = bending(), G = gas(), s0 = P.screen(v0), unit = P.f * M / v0[2], ext = outer * 1.12 + 1.2, half = ext * unit, n = clamp(ceil(half * 2 * scaleNow() * 1.15 / 16) * 16, 64, o.res || 352), { pic, c: s, im } = plateOf(n), D = im.data;
     const { F, Rt, Up } = facing(P, at), R0 = o.R || (o.turn ? turn(...o.turn) : ONE), ax = [R0[0], R0[3], R0[6]], dn = [R0[1], R0[4], R0[7]], az = [R0[2], R0[5], R0[8]], N = [-F[0], -F[1], -F[2]], nd = dot(N, dn);
     const lr = Math.log(outer / inner), turned = Float32Array.from({ length: GH }, (_, j) => { const r = inner * Math.exp(lr * (j + 0.5) / GH); return (((spin * t * 2.1 * pow(inner / r, 1.5) + noise(j + 5) * 0.12 * tau) / tau) % 1 + 1) % 1 * GW; });
-    const hit = [0, 0, 0, 0];
-    const shineAt = (u, psi, ex, ey, ez, b) => { // the gas met at 1 / u, seen under its own speed; false when there is none
-      if (u <= 1 / outer * 0.96 || u >= 1 / inner) return false;
-      const r = 1 / u, cp = cos(psi), sp = sin(psi), px = cp * N[0] + sp * ex, py = cp * N[1] + sp * ey, pz = cp * N[2] + sp * ez, phi = atan2(px * az[0] + py * az[1] + pz * az[2], px * ax[0] + py * ax[1] + pz * ax[2]) / tau;
-      const y = clamp(Math.log(r / inner) / lr, 0, 0.9999) * (GH - 1), j = y | 0, fy = y - j, g0 = ((phi + 1) * GW + turned[j]) % GW, g1 = ((phi + 1) * GW + turned[j + 1]) % GW, a0 = g0 | 0, a1 = g1 | 0, f0 = g0 - a0, f1 = g1 - a1;
-      const den = (G[j * GW + a0] * (1 - f0) + G[j * GW + (a0 + 1) % GW] * f0) * (1 - fy) + (G[(j + 1) * GW + a1] * (1 - f1) + G[(j + 1) * GW + (a1 + 1) % GW] * f1) * fy;
-      const side = dn[0] * (N[1] * ez - N[2] * ey) + dn[1] * (N[2] * ex - N[0] * ez) + dn[2] * (N[0] * ey - N[1] * ex), g = sqrt(max(0.05, 1 - 3 / r)) / max(0.35, 1 + 0.86 * b * side / (r * sqrt(r))) * 1.25;
-      const edge = min(1, (r - inner) / 0.7) * (1 - clamp((r / outer - 0.45 - 0.2 * den) / 0.45, 0, 1)) ** 1.4, temp = pow(inner / r, 0.95) * (0.66 + 0.42 * den) * g * warm, i = (clamp(temp * 0.86 + 0.06, 0, 1) * 255 | 0) * 3, w = 2.5 * power * pow(inner / r, 1.0) * g * g * g * (0.16 + 1.5 * den) * edge;
-      hit[0] = heatRamp[i] * w; hit[1] = heatRamp[i + 1] * w; hit[2] = heatRamp[i + 2] * w; hit[3] = (1 - Math.exp(-3.6 * edge * (0.25 + den))) * min(1, w * 5);
+    // Everything that depends on the distance alone comes from a table, and so does what depends on the pixel alone.
+    const U = ringsOf(inner, outer, lr), S = skyOf(n, ext), [i0, j0, i1, j1] = onCanvas(c, s0[0] - half, s0[1] - half, half * 2, n); if (i1 <= i0 || j1 <= j0) return { x: s0[0], y: s0[1], r: BC * unit, half, unit };
+    const [n0, n1, n2] = N, [d0, d1, d2] = dn, [x0, x1, x2] = ax, [z0, z1, z2] = az, umin = 1 / outer * 0.96, umax = 1 / inner, back = nd < 0;
+    let h0 = 0, h1 = 0, h2 = 0, h3 = 0;
+    const shineAt = (u, cp, sp, ex, ey, ez, bside) => { // the gas met at 1 / u, seen under its own speed; false when there is none
+      if (u <= umin || u >= umax) return false;
+      const px = cp * n0 + sp * ex, py = cp * n1 + sp * ey, pz = cp * n2 + sp * ez, phi = around(px * z0 + py * z1 + pz * z2, px * x0 + py * x1 + pz * x2);
+      const m = ((u - umin) / (umax - umin) * RN | 0) * 7, y = U[m], j = y | 0, fy = y - j; let g0 = (phi + 1) * GW + turned[j], g1 = (phi + 1) * GW + turned[j + 1]; while (g0 >= GW) g0 -= GW; while (g1 >= GW) g1 -= GW;
+      const a0 = g0 | 0, a1 = g1 | 0, f0 = g0 - a0, f1 = g1 - a1, r0 = j * GW, r1 = r0 + GW, b0 = a0 + 1 === GW ? 0 : a0 + 1, b1 = a1 + 1 === GW ? 0 : a1 + 1;
+      const den = (G[r0 + a0] * (1 - f0) + G[r0 + b0] * f0) * (1 - fy) + (G[r1 + a1] * (1 - f1) + G[r1 + b1] * f1) * fy;
+      const q = 1 + bside * U[m + 2], g = U[m + 1] / (q > 0.35 ? q : 0.35), out = U[m + 5] - 0.2 / 0.45 * den, fall = out <= 0 ? 1 : out >= 1 ? 0 : pow(1 - out, 1.4), edge = U[m + 4] * fall;
+      if (edge <= 0) { h0 = h1 = h2 = h3 = 0; return true; }
+      const temp = U[m + 3] * (0.66 + 0.42 * den) * g * warm * 0.86 + 0.06, i = ((temp < 0 ? 0 : temp > 1 ? 1 : temp) * 255 | 0) * 3, w = 2.5 * power * U[m + 6] * g * g * g * (0.16 + 1.5 * den) * edge;
+      h0 = heatRamp[i] * w; h1 = heatRamp[i + 1] * w; h2 = heatRamp[i + 2] * w; h3 = (1 - Math.exp(-3.6 * edge * (0.25 + den))) * (w < 0.2 ? w * 5 : 1);
       return true;
     };
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
-      const x = ((i + 0.5) / n * 2 - 1) * ext, y = (1 - (j + 0.5) / n * 2) * ext, b = sqrt(x * x + y * y) || 1e-4;
-      if (b > ext) { D[k + 3] = 0; continue; }
-      const cx = x / b, cy = y / b, ex = cx * Rt[0] + cy * Up[0], ey = cx * Rt[1] + cy * Up[1], ez = cx * Rt[2] + cy * Up[2], ed = ex * dn[0] + ey * dn[1] + ez * dn[2];
-      const psi = nd >= 0 ? atan2(nd, -ed) : atan2(-nd, ed), row = min(BN - 1.001, bRow(b)), ri = row | 0, rf = row - ri;
-      const at1 = p => { const q = p / PMAX * (PN - 1), qi = min(PN - 2, q | 0), qf = q - qi, m = ri * PN + qi; return (T[m] * (1 - qf) + T[m + 1] * qf) * (1 - rf) + (T[m + PN] * (1 - qf) + T[m + PN + 1] * qf) * rf; };
+    const PK = (PN - 1) / PMAX;
+    for (let j = j0; j < j1; j++) for (let i = i0, e = j * n + i0, k = e * 4; i < i1; i++, e++, k += 4) {
+      const b = S.b[e]; if (b < 0) { D[k + 3] = 0; continue; }
+      const cx = ((i + 0.5) / n * 2 - 1) * ext / b, cy = (1 - (j + 0.5) / n * 2) * ext / b, ex = cx * Rt[0] + cy * Up[0], ey = cx * Rt[1] + cy * Up[1], ez = cx * Rt[2] + cy * Up[2], ed = ex * d0 + ey * d1 + ez * d2;
+      const psi = (back ? around(-nd, ed) : around(nd, -ed)) * tau, l = sqrt(nd * nd + ed * ed) || 1, sp = (back ? -nd : nd) / l, cp = (back ? ed : -ed) / l, row = S.row[e], ri = row | 0, rf = row - ri;
+      let q = psi * PK, qi = q | 0, qf = q - qi, m = ri * PN + qi; const near = (T[m] * (1 - qf) + T[m + 1] * qf) * (1 - rf) + (T[m + PN] * (1 - qf) + T[m + PN + 1] * qf) * rf;
+      q = (psi + PI) * PK; qi = q | 0; if (qi > PN - 2) qi = PN - 2; qf = q - qi; m = ri * PN + qi; const far = (T[m] * (1 - qf) + T[m + 1] * qf) * (1 - rf) + (T[m + PN] * (1 - qf) + T[m + PN + 1] * qf) * rf;
+      const bside = b * (d0 * (n1 * ez - n2 * ey) + d1 * (n2 * ex - n0 * ez) + d2 * (n0 * ey - n1 * ex));
       let r = 0, g = 0, bl = 0, a = 0;
-      if (shineAt(at1(psi), psi, ex, ey, ez, b)) { a = hit[3]; r = hit[0] * a; g = hit[1] * a; bl = hit[2] * a; }
-      if (shineAt(at1(psi + PI), psi + PI, ex, ey, ez, b)) { const w = hit[3] * (1 - a); r += hit[0] * w; g += hit[1] * w; bl += hit[2] * w; a += w; }
-      const dr = (b - BC * 1.012) / 0.1, halo = dr > -3 && dr < 5 ? Math.exp(-dr * dr * (dr < 0 ? 1.4 : 0.35)) * 0.75 * power * (1 - a * 0.7) : 0; // light that has gone round the hole
+      if (shineAt(near, cp, sp, ex, ey, ez, bside)) { a = h3; r = h0 * a; g = h1 * a; bl = h2 * a; }
+      if (shineAt(far, -cp, -sp, ex, ey, ez, bside)) { const w = h3 * (1 - a); r += h0 * w; g += h1 * w; bl += h2 * w; a += w; }
+      const halo = S.halo[e] * power * (1 - a * 0.7); // light that has gone round the hole
       if (halo > 0.004) { r += halo; g += halo * 0.8; bl += halo * 0.56; a = max(a, min(1, halo * 1.4)); }
       if (b < BC) a = max(a, min(1, (BC - b) * unit * scaleNow() + 0.4)); // nothing comes back from in here
-      const am = max(a, 0.004); D[k] = 255 * soft(r / am * 0.8); D[k + 1] = 255 * soft(g / am * 0.8); D[k + 2] = 255 * soft(bl / am * 0.8); D[k + 3] = 255 * a;
+      const am = 0.8 / max(a, 0.004); D[k] = 255 * soft(r * am); D[k + 1] = 255 * soft(g * am); D[k + 2] = 255 * soft(bl * am); D[k + 3] = 255 * a;
     }
-    s.putImageData(im, 0, 0);
-    c.save(); c.globalAlpha *= alpha; c.drawImage(pic, s0[0] - half, s0[1] - half, half * 2, half * 2); c.restore();
+    s.putImageData(im, 0, 0, i0, j0, i1 - i0, j1 - j0);
+    const px = half * 2 / n; c.save(); c.globalAlpha *= alpha; c.drawImage(pic, i0, j0, i1 - i0, j1 - j0, s0[0] - half + i0 * px, s0[1] - half + j0 * px, (i1 - i0) * px, (j1 - j0) * px); c.restore();
     return { x: s0[0], y: s0[1], r: BC * unit, half, unit };
   }
   // lens(c, x, y, ring, reach): bends whatever is already drawn on c round the point (x, y), the way a heavy thing bends the
@@ -1573,24 +1643,28 @@
     }
   }
 
-  // dotMatrix(cols, rows, { cell, fine, sample, ramp, second }): a pinball or station display. show(frame, paint) paints a
-  // picture cols by rows units big (paint(c)) and turns it into dots with a few steps of brightness; it is only worked out
-  // again when frame changes. sample lowers the output-dot grid without changing the picture's logical drawing size.
-  // Red in the painting is how bright a dot is, blue how bright it is in the second colour. pic is the screen dot by dot,
-  // plain the same without the gaps, for when it is small or far away.
-  function dotMatrix(cols, rows, { cell = 8, fine = 4, sample = 1, ramp = ['#170a04', '#4a2006', '#8c430a', '#d07414', '#ffa62c', '#ffe09a'], second = ['#170a04', '#4a0a08', '#8e1410', '#d6261c', '#ff4c38', '#ffb8a4'] } = {}) {
+  // dotMatrix(cols, rows, { cell, fine, ramp, second }): a pinball or station display. show(frame, paint) paints a picture cols by
+  // rows units big (paint(c)) and turns it into dots with a few steps of brightness; it is only worked out again when frame
+  // changes. Red in the painting is how bright a dot is, blue how bright it is in the second colour. pic is the screen dot
+  // by dot, plain the same without the gaps, for when it is small or far away. fine is how many points across a dot are
+  // looked at (4, or 2 for half the work and nearly the same dots).
+  function dotMatrix(cols, rows, { cell = 8, fine = 4, ramp = ['#170a04', '#4a2006', '#8c430a', '#d07414', '#ffa62c', '#ffe09a'], second = ['#170a04', '#4a0a08', '#8e1410', '#d6261c', '#ff4c38', '#ffb8a4'] } = {}) {
     const make = (w, h) => { const p = document.createElement('canvas'); p.width = w; p.height = h; return p; }, rgbs = list => list.map(q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)));
-    const sampleCols = max(1, round(cols * clamp(sample, 0, 1))), sampleRows = max(1, round(rows * clamp(sample, 0, 1))), big = make(cols * fine, rows * fine), small = make(sampleCols, sampleRows), pic = make(sampleCols * cell, sampleRows * cell), plain = make(sampleCols * 3, sampleRows * 3), mask = make(sampleCols * cell, sampleRows * cell), A = rgbs(ramp), B = rgbs(second), n = A.length - 1;
-    const sc = small.getContext('2d', { willReadFrequently: true }), m = mask.getContext('2d');
-    if (m) { m.fillStyle = '#060302'; m.fillRect(0, 0, mask.width, mask.height); m.globalCompositeOperation = 'destination-out'; m.beginPath(); for (let j = 0; j < sampleRows; j++) for (let i = 0; i < sampleCols; i++) { const x = (i + 0.5) * cell, y = (j + 0.5) * cell; m.moveTo(x + cell * 0.41, y); m.arc(x, y, cell * 0.41, 0, tau); } m.fill(); }
+    const big = make(cols * fine, rows * fine), small = make(cols, rows), pic = make(cols * cell, rows * cell), plain = make(cols * 3, rows * 3), mask = make(cols * cell, rows * cell), A = rgbs(ramp), B = rgbs(second), n = A.length - 1;
+    // The painting is read back dot by dot, so it is kept where the code can reach it: fetching it from the graphics card would
+    // hold up the frame until everything queued there is done.
+    const paper = big.getContext('2d', { willReadFrequently: true }), sc = small.getContext('2d', { willReadFrequently: true }), m = mask.getContext('2d'); let im;
+    if (m) { m.fillStyle = '#060302'; m.fillRect(0, 0, mask.width, mask.height); m.globalCompositeOperation = 'destination-out'; m.beginPath(); for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = (i + 0.5) * cell, y = (j + 0.5) * cell; m.moveTo(x + cell * 0.41, y); m.arc(x, y, cell * 0.41, 0, tau); } m.fill(); }
     let last;
     function show(frame, paintIt) {
       if (frame === last) return pic;
       last = frame;
-      const g = big.getContext('2d'); g.save(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000000'; g.fillRect(0, 0, big.width, big.height); g.scale(fine, fine); g.lineJoin = g.lineCap = 'round'; try { paintIt(g); } finally { g.restore(); }
-      sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high'; sc.clearRect(0, 0, sampleCols, sampleRows); sc.drawImage(big, 0, 0, sampleCols, sampleRows);
-      const im = sc.getImageData(0, 0, sampleCols, sampleRows), D = im.data;
-      for (let k = 0; k < D.length; k += 4) { const a = A[min(n, D[k] / 255 * n + 0.5 | 0)], b = B[min(n, D[k + 2] / 255 * n + 0.5 | 0)], two = D[k + 2] > 26; for (let i = 0; i < 3; i++) D[k + i] = two ? max(b[i], a[i] * 0.4) : a[i]; D[k + 3] = 255; }
+      const g = paper; g.save(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000000'; g.fillRect(0, 0, big.width, big.height); g.scale(fine, fine); g.lineJoin = g.lineCap = 'round'; try { paintIt(g); } finally { g.restore(); }
+      const S = g.getImageData(0, 0, big.width, big.height).data, W = big.width * 4, each = 1 / (fine * fine * 255), D = (im ||= sc.createImageData(cols, rows)).data;
+      for (let y = 0, k = 0; y < rows; y++) for (let x = 0; x < cols; x++, k += 4) {
+        let r = 0, b2 = 0; for (let j = 0, l = y * fine * W + x * fine * 4; j < fine; j++, l += W) for (let i = 0, q = l; i < fine; i++, q += 4) { r += S[q]; b2 += S[q + 2]; }
+        r *= each; b2 *= each; const a = A[min(n, r * n + 0.5 | 0)], b = B[min(n, b2 * n + 0.5 | 0)], two = b2 > 0.102; for (let i = 0; i < 3; i++) D[k + i] = two ? max(b[i], a[i] * 0.4) : a[i]; D[k + 3] = 255;
+      }
       sc.putImageData(im, 0, 0);
       const p = pic.getContext('2d'); p.globalCompositeOperation = 'source-over'; p.imageSmoothingEnabled = false; p.drawImage(small, 0, 0, pic.width, pic.height); p.drawImage(mask, 0, 0);
       p.globalCompositeOperation = 'lighter'; p.globalAlpha = 0.3; p.imageSmoothingEnabled = true; p.drawImage(small, 0, 0, pic.width, pic.height); p.globalAlpha = 1;
@@ -1623,5 +1697,5 @@
 
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
     details, groove, faces, paint, draw, item, shadow, outline, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, solidsOf, kaleido, crown, figure, fillLit, css,
-    fbm, raster, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
+    fbm, raster, rasterSlow, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);
