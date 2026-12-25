@@ -6,8 +6,8 @@ import { dressDoor, doorPiece, doorSpot } from './festive.js';
 import { vaultWall, wallKey } from './decor.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
+import { DOORS, GOLD, part, picture, turned, ring, chevron } from './doors.js';
 
-const GOLD = ['#fff0b0', '#e3ae3c', '#8f5f12'];
 export const vault = {
   slab: slabHeight,
   draw(c, e) {
@@ -75,7 +75,6 @@ function strongroom(g, era, half, top, st) {
 // "Close door" swings it shut again. With Pause motion it opens at once; with reduced motion there is no door at all.
 const PHASE = { free: 0.26, swing: 0.2, wide: 0.72, in: 0.64 }; // of the way: bars out by, swing from and to, walking in from
 const TIME = { open: 5200, close: 3400 };
-const part = (u, a, b) => ease(clamp((u - a) / (b - a), 0, 1));
 let forced = null, turnDoor = () => {}; // the send-off drives it by itself
 export const setDoor = v => { if (v !== forced) { forced = v; turnDoor(); } };
 export function hangDoor(section, state, reduced) {
@@ -100,7 +99,7 @@ export function hangDoor(section, state, reduced) {
     const top = e.full ? 66 : 58, cx = e.cx - left, R = Math.min((h - top) / 2 / 1.16, w * 0.325), cy = top + (h - top) / 2;
     G = { w, h, k, cx, cy, R, era: state.era, stage: state.stage ?? 0, full: e.full, reach: Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) / R };
     box.width = Math.round(w * k); box.height = Math.round(h * k); door.style.cssText = `left:${left}px;width:${w}px;height:${h}px`; sign.style.left = cx + 'px';
-    art = doorArt(G); drawn = -1;
+    G.door = DOORS[G.stage]; art = (G.door?.art ?? doorArt)(G); drawn = -1;
   }
   function tick() {
     raf = 0;
@@ -113,23 +112,13 @@ export function hangDoor(section, state, reduced) {
     if (held) (u < 1 ? door : rail.querySelector('#keys [data-status="watching"]') || rail.querySelector('#keys button'))?.focus({ preventScroll: true }); // the keyboard goes in with you
     const y = f.top - scrollY; if (y > innerHeight + 40 || y + f.H < -40) return;
     fit(); if (!door.hidden && !u) doorSpot(f.e, G.R, G.cy); if (art.festive !== doorPiece() || art.wallKey !== wallKey()) drawn = -1;
-    if (!door.hidden && u !== drawn) { drawn = u; paintDoor(c, art, G, u); }
+    if (!door.hidden && u !== drawn) { drawn = u; (G.door ? paintOther : paintDoor)(c, art, G, u); }
   }
   turnDoor = () => { if (forced !== null) { cancelAnimationFrame(raf); tick(); } else if (!raf) raf = requestAnimationFrame(tick); };
   onFrame(turnDoor);
   addEventListener('scroll', turnDoor, { passive: true });
   turnDoor();
 }
-
-const picture = (w, h, k, f) => { const p = document.createElement('canvas'); p.width = Math.max(1, Math.ceil(w * k)); p.height = Math.max(1, Math.ceil(h * k)); const g = p.getContext('2d'); g.scale(k, k); g.lineCap = g.lineJoin = 'round'; f(g); return p; };
-// Brushed steel that catches the light in two places, the way a turned disc does.
-function turned(g, r, a, b, hole = 0) {
-  const f = g.createConicGradient ? g.createConicGradient(-0.9, 0, 0) : g.createLinearGradient(-r, -r, r, r);
-  for (let i = 0; i <= 8; i++) f.addColorStop(i / 8, i % 4 === 0 ? light(a, 0.3) : i % 4 === 2 ? deep(b, 0.22) : i % 2 ? b : a);
-  g.beginPath(); g.arc(0, 0, r, 0, tau); if (hole) g.arc(0, 0, hole, 0, tau, true); g.fillStyle = f; g.fill();
-}
-const ring = (g, r, w, col) => { g.beginPath(); g.arc(0, 0, r, 0, tau); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
-const chevron = (g, r, col) => poly(g, [[-1, -0.55], [0, 0.02], [1, -0.55], [0.66, 0.2], [0, 0.72], [-0.66, 0.2]].map(([x, y]) => [x * r, y * r * 1.1]), col, 'rgba(0,0,0,.6)', Math.max(1, r * 0.05));
 
 function doorArt(G) {
   const { w, h, cx, cy, R, era, full } = G, k = G.k * (full ? 1.15 : 1.3), S = 2.5 * R;
@@ -186,6 +175,13 @@ function doorArt(G) {
     poly(g, [[-R * 0.62, -R * 0.5], [-R * 0.1, -R * 0.79], [R * 0.12, -R * 0.79], [-R * 0.72, -R * 0.3]], 'rgba(255,255,255,.12)');
   });
   return { wall, outer, bar, handle, inner, front: picture(S, S, k, () => {}), S, turn: -9 };
+}
+// The doors of the other stages (doors.js): the same wall, the same walk in.
+function paintOther(c, art, G, u) {
+  const { w, h, k, cx, cy } = G, near = part(u, 0.7, 1), zoom = 1 + (G.reach * 1.2 - 1) * near * near;
+  c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); c.globalAlpha = 1 - clamp((u - 0.9) / 0.1, 0, 1); c.lineCap = c.lineJoin = 'round';
+  c.translate(cx, cy); c.scale(zoom, zoom); c.drawImage(art.wall, -cx, -cy, w, h); art.wallKey = wallKey(); c.save(); c.translate(-cx, -cy); vaultWall(c, G); c.restore();
+  G.door.draw(c, art, G, u); c.globalAlpha = 1;
 }
 function paintDoor(c, art, G, u) {
   const { w, h, k, cx, cy, R, reach } = G, { S } = art, near = part(u, PHASE.in, 1), zoom = 1 + (reach * 1.12 - 1) * near * near, out = 1 - clamp((u - 0.9) / 0.1, 0, 1);
