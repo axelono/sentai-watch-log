@@ -1,1178 +1,1067 @@
-// Sun Vulcan (1981) · Operation Daybreak. All times below are in seconds except play() durations.
+// Sun Vulcan (1981) · The Sun Forge. Rebuilt by Claude on the modelled kit (2026-12-25); replaces ChatGPT's Operation Daybreak.
+// Vulcan is the god of the forge, and this team runs on the sun. One volcanic island, one day. Its crater is cut into terraces
+// and twelve rows of mirrors stand on them round a forge tower, so from above the island is the sun on the season's key. The
+// sky heats the steel, the land shapes it and the sea cools it: the key's three marks, red, yellow and blue. Black Magma's
+// machine climbs out of the sea for the new part and the whole crater turns its light on it. At dusk the patrol ship brings
+// the hip frame (part 2) to the robot's spine in the dock, the tower welds it on with the last of the sun, and the ship goes
+// out on night patrol.
+// One clock T runs through the three acts. World units: x east, y up, z north; the sea is y = 0. The crater opens to the east,
+// so the sun rises in the gap and the steel runs down through it to the shore.
 (function (root) {
   'use strict';
-  const { themes, svgEl, lerp, clamp } = root.SentaiKeyTurnKit;
-  const gold = '#ffce72', white = '#f8ffff', aqua = '#8fe2e0', ink = '#04091c';
-  const { tau, phase, rise, gate, noise, mix, shift, polar, line, poly, disc, fade, glow } = root.SentaiKeyTurnKit.canvas;
-  function star(c, x, y, r, colour) {
-    glow(c,x,y,r*1.6,colour,0.82);
-    poly(c, [[x-r,y],[x-r*0.1,y-r*0.1],[x,y-r*1.4],[x+r*0.1,y-r*0.1],
-      [x+r,y],[x+r*0.1,y+r*0.1],[x,y+r*1.4],[x-r*0.1,y+r*0.1]],white);
+  const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
+  const { tau, rise, noise, line, disc, fade, glow, theatre, frac, rgba, light, deep, space, model } = root.SentaiKeyTurnKit.canvas;
+  const { aim, depthKey, farPoint, face: flat, seg } = space;
+  const { mats, lamps, lathe: lathe0, ball: ball0, tube: tube0, plate: plate0, block: block0, surface, join, move, over, details, texture, fbm, raster, faces: facesOf, paint, puff, billow, robotRig, robotLook, robot, turn, beams, vec, drawing, sheet, depth } = model;
+  const { sin, cos, PI, min, max, floor, hypot, abs, atan2, pow, asin, round, sqrt } = Math;
+  const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
+  const white = '#ffffff', black = '#000000', sides = [-1, 1], deg = PI / 180;
+  // The key's three marks: red for the sky, yellow for the land, blue for the sea.
+  const RED = '#ff4a3c', YEL = '#ffcf3a', BLU = '#3fc0ff', gold = '#ffc861';
+  const ACT2 = 52, ACT3 = 116, END = 174;
+  // ---- The part of the stage that will be seen, so nothing out of sight costs anything (kit: faces(…, { lean })). ----
+  let seen1 = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
+  // On a phone the models come in a light set: the same shapes and movements with fewer faces (kit: canvas.lightSet).
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), less = (n, least, k = 0.6) => LITE ? min(n, max(least, round(n * k))) : n, bare = o => LITE ? { ...o, bevel: 0 } : o, some = (n, k = 0.5) => LITE ? round(n * k) : n;
+  // Surface detail comes up with size and goes again right in front of the lens: fine(least, painter) draws nothing on a face
+  // narrower than `least` and all of it from 1.7 times that, so no line ever switches on or off. The light set waits longer.
+  const DET = LITE ? 0.5 : 1, faces = (c, P, M, pl, L, o) => facesOf(c, P, M, pl, L, { ...o, lean: seen1 });
+  // Inside a painter, what lies outside the piece that shows is left out, lines of one colour and width go down as one stroke and flat patches of one colour as one fill.
+  let ink1 = null, box1 = null; const out1 = (p, w) => { const [x0, y0, x1, y1] = box1; let a = 1, b = 1, d = 1, e = 1; for (const q of p) { if (q[0] >= x0 - w) a = 0; if (q[0] <= x1 + w) b = 0; if (q[1] >= y0 - w) d = 0; if (q[1] <= y1 + w) e = 0; } return a || b || d || e; }; const pen = (col, w, p) => { for (const e of ink1) if (e.col === col && abs(e.w - w) < 0.06) { e.P.push(p); return; } ink1.push({ col, w, P: [p] }); };
+  const ln = (c, pts, col, w) => { if (ink1 && out1(pts, w)) return; if (ink1) pen(col, w, pts); else line(c, pts, col, w); }, fl = (c, pts, col) => { if (ink1 && out1(pts, 1)) return; if (ink1) pen(col, 0, pts); else { shape(c, pts); c.fillStyle = col; c.fill(); } };
+  function inkOut(c) { for (const pass of [0, 1]) for (const e of ink1) if ((e.w > 0) === !!pass) { c.beginPath(); for (const p of e.P) { c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]); if (!e.w) c.closePath(); } if (e.w) { c.strokeStyle = e.col; c.lineWidth = e.w; c.stroke(); } else { c.fillStyle = e.col; c.fill(); } } }
+  // Rivet heads, the same way: a dark foot, a head, a glint.
+  const EIGHT = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4 + 0.39), Math.sin(i * Math.PI / 4 + 0.39)]);
+  const FOUR = EIGHT.filter((_, i) => i % 2);
+  const studs = (list, r) => (c, at, o) => { const q = o.px * r, e0 = at(0.5, 0), e1 = at(0.5, 1), k = clamp((q - 0.7) / 0.7, 0, 1) * clamp((Math.hypot(e0[0] - e1[0], e0[1] - e1[1]) / q - 1.2) / 1.6, 0, 1); if (k <= 0) return; const C = q * seen1.px < 2 ? FOUR : EIGHT, ring = (x, y, w) => C.map(d => [x + d[0] * w, y + d[1] * w]), head = o.ink('#c8ccd4', k); for (const [u, v] of list) { const p = at(u, v); if (box1 && (p[0] < box1[0] - q * 2 || p[0] > box1[2] + q * 2 || p[1] < box1[1] - q * 2 || p[1] > box1[3] + q * 2)) continue; studAt(c, p, q, ring, head, k); } layer1(c); };
+  // Between two layers of one painter: what is under goes down first.
+  const layer1 = c => { if (!ink1) return; if (keep1) keep1.push(ink1.splice(0)); else { inkOut(c); ink1.length = 0; } };
+  const studAt = (c, p, q, ring, head, k) => { fl(c, ring(p[0] + q * 0.3, p[1] + q * 0.4, q * 1.2), rgba(black, 0.55 * k)); fl(c, ring(p[0], p[1], q), head); fl(c, ring(p[0] - q * 0.3, p[1] - q * 0.35, q * 0.4), rgba(white, 0.65 * k)); };
+  // A face that is cut goes through its painter once: the strokes are kept (o.memo, the same for all its pieces) and each piece
+  // paints its share of them. A painter that draws on the canvas itself, past ln and fl, is found out the first time and left as it is.
+  let keep1 = null, own1 = false, paper1 = null; const paper = c => keep1 ? paper1 : c; // the canvas to make a gradient with
+  const wary = new Proxy(() => {}, { get: (_, q) => { own1 = true; return q === Symbol.toPrimitive ? () => 0 : wary; }, set: () => own1 = true, apply: () => wary });
+  // The share is cut to the piece's outline (convex) here, so the canvas needs no clip for it.
+  function trim1(p, w, Z) {
+    const { n, X, Y, s } = Z; let q = p;
+    for (let i = 0, j = n - 1; i < n; j = i++) { const x = X[j], y = Y[j], dx = (X[i] - x) * s, dy = (Y[i] - y) * s, e = 0.55 * hypot(dx, dy), H = v => dx * (v[1] - y) - dy * (v[0] - x) + e; let bad = 0; for (const v of q) if (H(v) < 0) bad++; if (!bad) continue; if (bad === q.length) return null;
+      const o = [], m = q.length; for (let k = w ? 1 : 0; k < m; k++) { const a = q[k ? k - 1 : m - 1], b = q[k], h0 = H(a), h1 = H(b); if (w && k === 1 && h0 >= 0) o.push(a); if ((h0 < 0) !== (h1 < 0)) { const u = h0 / (h0 - h1); o.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); } if (h1 >= 0) o.push(b); } q = o; if (q.length < 2) return null; }
+    return q;
   }
-
-
-  const colours = ['#ff4742', '#37cfff', '#ffd13c'];
-  const wrap = n => n - Math.floor(n);
-  const both = [-1, 1];
-  const spin = (a,x=0,y=0) => ' rotate('+a+' '+x+' '+y+')';
-  const set = (g,s) => g.setAttribute('transform',s);
-
-  // Original jointed emblems. Each one faces right, in a roughly 300-unit box.
-  // Build the geometry once. Only joints and the shark's flexible skin move.
-  function guardian(vector, i) {
-    const g = vector();
-    const colour = colours[i], rim = ['#ffd5a9','#befaff','#ffef9c'][i];
-    const shadow = ['#620f29','#08275e','#59220e'][i];
-    const group = parent => svgEl('g',{},parent);
-    const id=root.SentaiKeyTurnKit.randomId('sun-wing-');
-    const metal=svgEl('linearGradient',{id,x1:0,y1:0,x2:0.24,y2:1},svgEl('defs',{},g));
-    for(const [offset,value] of [[0,rim],[0.32,colour],[0.74,shadow],[1,colour]])
-      svgEl('stop',{offset,'stop-color':value},metal);
-    const path = (parent,d,fill=colour,stroke=rim,width=1.6) =>
-      svgEl('path',{d,fill:fill===colour?'url(#'+id+')':fill,stroke,'stroke-width':width,'stroke-linejoin':'round'},parent);
-    const eye = (parent,x,y) => {
-      svgEl('circle',{cx:x,cy:y,r:4.7,fill:ink},parent);
-      svgEl('circle',{cx:x+1,cy:y,r:2.5,fill:white},parent);
-    };
-    const rootArt = group(g);
-    rootArt.style.filter='drop-shadow(0 0 5px '+colour+'aa)';
-    const motions = [];
-    if (i===0) {
-      function wing(far) {
-        const arm = group(rootArt), fan = group(arm);
-        const fill = far ? shadow : colour;
-        path(arm,'M15 8 Q-2 -47 -55 -62 L-85 -28 -41 2 Z',fill);
-        for (let j=0;j<11;j++) {
-          const x = -30-j*3, y = -24-j*2;
-          const feather = path(fan,'M'+x+' '+y+' q-45 17 -83 -25 Q-77 -57 '+x+' '+(y-15)+'Z',
-            j%2 ? fill : (far?'#a42241':'#ff7952'));
-          const angle = -21+j*6.3;
-          motions.push(t=>set(feather,spin(angle+5*Math.sin(t*5-j*0.22),x,y)));
-        }
-        path(arm,'M12 2 Q-2 -55 -73 -52 L-56 -32 -68 -33 -35 -10 -44 -9Z',fill);
-        path(arm,'M-60 -45 Q-21 -31 -3 0 L-39 -21Z',shadow,'none');
-        motions.push(t=>{
-          const phase = t*5+(far?0.45:0);
-          set(arm,spin((far?22:0)+11*Math.cos(phase))+' scale('+(far?0.9:1)+' '+(0.32+0.94*Math.sin(phase))+')');
-          set(fan,spin(14*Math.sin(phase-0.7),-48,-37));
-        });
-      }
-      wing(true);
-      for (let k=-2;k<=2;k++)
-        set(path(rootArt,'M-32 3 L-120 5 -103 22 -37 15Z',k%2?colour:shadow),spin(k*6,-32,4));
-      for(const x of [-17,11]) {
-        path(rootArt,'M'+x+' 12 l-5 22 16 2 -4 9 11 -9 -5 -6 -9 -1 7 -17Z',gold);
-      }
-      path(rootArt,'M-73 5 Q-37 -22 25 -17 L60 -26 74 -8 Q34 30 -7 23Z');
-      path(rootArt,'M-42 12 Q8 15 47 -3 L21 18 -6 23Z',shadow,'none');
-      path(rootArt,'M29 -17 Q49 -47 83 -32 L97 -23 80 -8 56 2 58 -8 41 -2 46 -12Z','#fff1cb');
-      path(rootArt,'M81 -24 Q109 -26 103 -6 L97 -14 78 -13Z',gold,shadow);
-      eye(rootArt,73,-24);
-      path(rootArt,'M50 -32 L80 -28 67 -24Z',shadow,'none');
-      wing(false);
-    } else if (i===1) {
-      const tail = path(rootArt,'M-82 1 Q-109 -28 -140 -60 L-128 -8 -116 2 -140 45 Q-107 32 -82 1Z',shadow);
-      const skin = path(rootArt,'');
-      const belly = path(rootArt,'','#a6edff','none');
-      path(rootArt,'M-26 -25 Q-25 -50 -46 -74 Q-5 -65 16 -20Z',shadow);
-      path(rootArt,'M75 13 Q103 6 109 9 L88 18Z',ink,'none');
-      for(let j=0;j<4;j++) path(rootArt,'M'+(82+j*6)+' 10 l3 4 2 -5Z',white,'none');
-      for(let j=0;j<5;j++) path(rootArt,'M'+(21+j*6)+' -11 q-6 10 0 21','none',shadow,2.5);
-      const fin = path(rootArt,'M35 12 Q10 51 -48 64 L-5 9Z','#1264ac');
-      eye(rootArt,77,-9);
-      motions.push(t=>{
-        const s=Math.sin(t*6), a=18*s, b=12*Math.sin(t*6-1);
-        set(tail,shift(0,a)+spin(21*Math.cos(t*6),-82,0));
-        skin.setAttribute('d','M-94 '+a+' Q-29 '+(-41+b)+' 33 -27 Q92 -25 132 3 Q69 42 -16 '+(21+b)+' L-94 '+(a+5)+'Z');
-        belly.setAttribute('d','M-88 '+(a+3)+' Q6 '+(13+b)+' 125 4 Q67 39 -16 '+(20+b)+'Z');
-        set(fin,spin(14*s,30,10));
-      });
-    } else {
-      const tail=path(rootArt,'','none',gold,8);
-      const leg=(fore,far)=>{
-        const x=fore?51:-55;
-        const thigh=group(rootArt), shin=group(thigh);
-        const paint=far?shadow:'#dd8c16';
-        path(thigh,'M-14 -9 Q-26 14 -5 37 L7 40 Q19 4 12 -10Z',paint);
-        path(shin,'M-6 31 L-9 69 -5 78 21 78 14 71 2 68 7 32Z',paint);
-        motions.push(t=>{
-          const a=t*8.5+(far?0.9:0)+(fore?0:Math.PI);
-          set(thigh,shift(x,0)+spin(57*Math.sin(a)+(fore?-9:13)));
-          set(shin,spin((fore?1:-1)*(24+40*Math.cos(a)),0,35));
-        });
-      };
-      leg(false,true); leg(true,true);
-      path(rootArt,'M-86 -9 Q-68 -42 -27 -24 Q-6 -12 39 -24 L81 -24 78 5 Q38 37 -1 11 Q-36 0 -67 19Z','#994b13');
-      path(rootArt,'M-80 -12 Q-64 -31 -29 -19 Q20 -4 55 -21 L23 -4 -40 -8Z',gold,'none');
-      path(rootArt,'M-53 10 Q-28 -1 20 16 L-11 -10Z',shadow,'none');
-      leg(false,false); leg(true,false);
-      const head=group(rootArt);
-      path(head,'M58 -15 L63 -44 76 -34 Q105 -46 111 -21 L128 -17 120 -2 98 3 78 -2 57 8Z',shadow);
-      path(head,'M82 -17 L110 -26 104 -12Z',gold,'none');
-      path(head,'M98 -6 L126 -16 118 -3 103 4Z',gold,'none');
-      eye(head,102,-18);
-      motions.push(t=>{
-        set(head,spin(7*Math.sin(t*8.5),69,-16));
-        tail.setAttribute('d','M-78 -8 C-110 '+(50*Math.sin(t*5))+' -133 '+(-44+21*Math.cos(t*4))+' -151 -31');
-      });
-    }
-    return (x,y,size,angle,t,opacity=1)=>{
-      g.setAttribute('opacity',clamp(opacity,0,1));
-      if(opacity<=0) return;
-      set(g,shift(x,y)+spin(angle)+' scale('+size/300+')');
-      for(const update of motions) update(t);
-    };
+  function play1(c, K, see, Z, al) {
+    let A = 0; for (let i = 0, j = Z.n - 1; i < Z.n; j = i++) A += Z.X[j] * Z.Y[i] - Z.X[i] * Z.Y[j]; Z.s = A >= 0 ? 1 : -1; box1 = see; let on = false;
+    for (const E of K) { ink1 = []; for (const e of E) { const P = [], g = e.w || 1, X = e.box; for (let i = 0, k = 0; i < e.P.length; i++, k += 4) if (X[k] <= see[2] + g && X[k + 2] >= see[0] - g && X[k + 1] <= see[3] + g && X[k + 3] >= see[1] - g) { const p = e.P[i]; const q = trim1(p, e.w, Z); if (q) P.push(q); } if (P.length) ink1.push({ col: e.col, w: e.w, P }); } if (ink1.length) { if (!on) { on = true; c.globalAlpha *= al; } inkOut(c); } }
   }
-
-  // Small, repeatable patches of convection rotate at different rates
-  // beneath the prominences. No per-frame pixel readback.
-  let plasma;
-  function sun(c,x,y,r,t,power=0) {
-    if(r<1) return;
-    if(!plasma) {
-      plasma=document.createElement('canvas');
-      plasma.width=plasma.height=420;
-      const p=plasma.getContext('2d');
-      for(let j=0;j<9000;j++) {
-        const a=noise(j)*420,b=noise(2*j+91)*420;
-        p.fillStyle=j%3?'#ffdf566c':'#ff46079a';
-        p.fillRect(a,b+Math.sin(a/16)*6,1+noise(j+7)*6,3);
-      }
+  const fine = (least, d, keep) => { const lo = max(14, keep ? least : least / DET), f = (c, at, o) => {
+    const k = clamp((o.px - lo) / (lo * 0.7), 0, 1) * clamp(((o.z ?? 1e3) - 14) / 70, 0, 1); if (k <= 0.01) return; if (keep1) { if (k < 1) own1 = true; layer1(c); d(c, at, o); layer1(c); return; }
+    const g = c.globalAlpha, outer = ink1, was = box1, all = [seen1.x0, seen1.y0, seen1.x1, seen1.y1], m = o.piece && !f.own ? o.memo : null;
+    if (m && !m.ink) { const K = keep1 = []; own1 = false; ink1 = []; box1 = all; paper1 = c; d(wary, at, { ...o, see: all }); K.push(ink1); keep1 = null; if (own1) f.own = true; else { for (const E of K) for (const e of E) { const X = e.box = new Float64Array(e.P.length * 4); e.P.forEach((p, i) => { let l = 1e9, t = 1e9, r = -1e9, u = -1e9; for (const q of p) { if (q[0] < l) l = q[0]; if (q[0] > r) r = q[0]; if (q[1] < t) t = q[1]; if (q[1] > u) u = q[1]; } X[i * 4] = l; X[i * 4 + 1] = t; X[i * 4 + 2] = r; X[i * 4 + 3] = u; }); } m.ink = K; } }
+    if (m?.ink) play1(c, m.ink, o.see, o.piece, k * o.a); else { if (o.piece) { o.piece.clip(); c.globalAlpha = g * k * o.a; } else if (k < 1) c.globalAlpha = g * k; ink1 = []; box1 = o.see || all; d(c, at, o); inkOut(c); }
+    ink1 = outer; box1 = was; c.globalAlpha = g; }; f.least = lo; f.trims = true; return f; };
+  const loose = (n, M) => { M.slack = n; return M; }; // how far a face may stick through another's plane before it is cut there
+  // A mesh that moves as one piece. o: { cut } where it is sunk into something, { floor } where the sea hides the rest of it.
+  // o.no: its own number in the film (see SHOW).
+  const treed = M => { M.plan ??= TREES[M.F.length + ':' + M.V.length] || ''; return M; }; // bodies whose cuts were chosen ahead, so a phone need not search for them
+  const thing = (items, b, P, M, pl, B, o = {}) => { treed(M); const only = SHOW.of(2 + o.no, M); if (only === 0) return; const q = { ...o, only }, m = depth.body(P, faces(b, P, M, pl, null, { beams: B, ...q }), M, pl, q); if (m) { m.no = o.no; items.push(m); } };
+  // What shows, half second by half second: of all the pieces the depth trees hold, those that are not hidden behind others. It
+  // is worked out ahead (hidden.sh, for the light set only) and kept in HIDDEN as what changes from one half second to the next.
+  // A room of ROOM numbers for each: 0 the island, 1 the island with the dock, 2 + no the bodies. of(room): null when all is to
+  // be painted, 0 when nothing of it shows.
+  const ROOM = 9000, SHOW = {
+    now: -1, on: false, p: null, rooms: [],
+    of(k, T) { if (!this.on || !(k >= 0)) return null; const r = this.rooms[k] ||= { now: -1, only: null, was: null }; if (r.now !== this.now) { r.now = this.now; if ((r.n ??= depth.ready(T).pieces) !== PIECES[k]) return null; r.only = depth.only(T, this.p, k * ROOM, r.was); r.was = r.only || r.was; } return r.only || 0; },
+    set(T) {
+      this.on = !root.__all && LITE && HIDDEN.length > 0 && !root.__all; if (!this.on) return; const w = min(floor(T * 2), HIDDEN.length - 1); if (w === this.now) return;
+      if (w < this.now || !this.p) { this.p = new Uint8Array(ROOM * 30); this.now = -1; }
+      // One number is how far it is to the next piece that changes: a digit under 60 ends it, the others go before.
+      while (this.now < w) { const s = HIDDEN[++this.now]; let at = -1, v = 0; for (let i = 0; i < s.length; i++) { let d = s.charCodeAt(i) - 35; if (d > 56) d--; if (d >= 60) { v = v * 31 + d - 60; continue; } at += v * 60 + d + 1; v = 0; this.p[at] ^= 1; } }
     }
-    c.save(); c.translate(x,y);
-    glow(c,0,0,r*2.4,'#ff6008');
-    for(let j=0;j<108;j++) {
-      const a=t*0.047+j*tau/108, d=r*(1.08+noise(j)*0.41+power*(j%9===0?2.1:0.67));
-      poly(c,[polar(0,0,a-0.043,r*0.92),polar(0,0,a,d*(1+0.1*Math.sin(t*3+j))),polar(0,0,a+0.043,r*0.92)],j%9?'#ff7c1835':'#ffcb54ac');
-    }
-    for(let j=0;j<20;j++) {
-      const a=j*2.4+0.063*t;
-      const height=1.12+(0.14+power*0.42)*(1+Math.sin(t*1.7+j));
-      c.beginPath(); c.moveTo(...polar(0,0,a,r*0.97));
-      c.bezierCurveTo(...polar(0,0,a-0.12,r*height),...polar(0,0,a+0.32,r*height),...polar(0,0,a+0.16,r));
-      c.strokeStyle='#ff8d21b5'; c.lineWidth=r*0.014; c.stroke();
-      c.strokeStyle='#fff2a7'; c.lineWidth=r*0.004; c.stroke();
-    }
-    const g=c.createRadialGradient(-r*0.24,-r*0.3,0,0,0,r);
-    ['#fff8a9','#ffc343','#ff8b09','#ff5311','#fff892'].forEach((s,j)=>g.addColorStop([0,0.4,0.8,0.973,1][j],s));
-    disc(c,0,0,r,g); c.clip();
-    for(const side of both) {
-      c.rotate(side*t*(side>0?0.19:0.08));
-      c.drawImage(plasma,-r,-r,r*2,r*2);
-    }
-    glow(c,0,0,r*1.3,'#fff9b8',power*0.87);
-    c.restore();
-  }
-
-  // The key sinks behind the lips of the socket. The key remains one SVG
-  // throughout the shot, so the ray burst stays registered to the enamel.
-  function socket(c,seat) {
-    const top=378-258*seat;
-    c.save(); c.translate(0,top);
-    const metal=fade(c,-100,0,100,0,'#14101d','#ab6943','#ffdd93','#623e36','#1b1828','#b18459','#fff2c5','#392727');
-    poly(c,[[-106,19],[-80,-9],[80,-9],[106,19],[90,77],[-90,77]],metal,gold,1.5);
-    poly(c,[[-94,22],[-76,4],[76,4],[94,22],[79,63],[-79,63]],'#141b28','#5c4950',2);
-    line(c,[[-50,0],[50,0]],ink,10);
-    for(const side of both) {
-      for(let k=0;k<4;k++) {
-        const x=side*(41+k*11);
-        line(c,[[x,39],[x+side*7,22]],gold,5);
-      }
-    }
-    for(let j=0;j<3;j++) {
-      const x=(j-1)*22;
-      disc(c,x,31,9,'#04050c');
-      disc(c,x,31,6,colours[j]);
-      glow(c,x,31,20,colours[j],seat);
-    }
-    c.restore();
-  }
-
-
-  const {theatre,pose,box,ring,rgba,deep,light,path,cloud,curve,ramp,ribbon,space}=root.SentaiKeyTurnKit.canvas;
-  const {sin,cos,PI,abs,min,max,hypot,floor,atan2}=Math;
-  const {aim,face,seg}=space;
-  const seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
-  const hot='#ff5725',ice='#b5f4ff',navy='#112447',brass='#cf8435';
-  const targets=[-PI/2,5*PI/6,PI/6];
-  const tri=(r,a=0)=>targets.map(v=>polar(0,0,v+a,r));
-  const skyWash=(c,X,Y,...cols)=>box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,...cols));
-  const mixCol=root.SentaiKeyTurnKit.mix;
-  const enamel=(c,y,h,col)=>fade(c,0,y,0,y+h,light(col,0.69),col,deep(col,0.69),light(col,0.17));
-  function alpha(c,a,draw){
-    if(a<=0)return;
-    c.save();c.globalAlpha*=min(1,a);draw();c.restore();
-  }
-  function oval(c,x,y,w,h,col,outline,weight=2){
-    c.beginPath();c.ellipse(x,y,w,h,0,0,tau);
-    if(col){c.fillStyle=col;c.fill();}
-    if(outline){c.strokeStyle=outline;c.lineWidth=weight;c.stroke();}
-  }
-  function lamp(c,x,y,r,col,a=1){
-    disc(c,x,y,r*1.27,ink);
-    disc(c,x,y,r,enamel(c,y-r,2*r,col));
-    glow(c,x,y,r*4,col,a*0.71);disc(c,x-r*0.25,y-r*0.33,r*0.28,white);
-  }
-  function beam(c,p,q,w,col,t,a=1){
-    if(w<=0.1||a<=0)return;
-    alpha(c,a,()=>{
-      const dx=q[0]-p[0],dy=q[1]-p[1],d=hypot(dx,dy);
-      pose(c,p[0],p[1],1,atan2(dy,dx));
-      box(c,0,-w*3,d,w*6,fade(c,0,-w*3,0,w*3,rgba(col,0),rgba(col,0.92),rgba(col,0)));
-      line(c,[[0,0],[d,0]],white,w*0.39);
-      for(let j=0;j<9;j++){
-        const x=d*wrap(j/9+t*0.81);
-        line(c,[[x-w,-w],[x+w,w]],white,max(1,w*0.13));
-      }
-      c.restore();
-    });
-  }
-  function shatter(c,x,y,t,r,col,gravity=193){
-    if(t<=0||t>=2.6)return;
-    const u=phase(t,0,2.6);
-    alpha(c,(1-u)**1.45,()=>{
-      const d=r*(1-(1-u)**4);
-      ring(c,x,y,d,col,9*(1-u));
-      ring(c,x,y,d*0.88,white,2);
-      glow(c,x,y,r,col,max(0,1-t*1.94));
-      for(let i=0;i<109;i++){
-        const a=i*2.4,z=d*(0.36+noise(i)*1.26);
-        const at=f=>polar(x,y+gravity*t*t*noise(i+16)*f,a,z*f);
-        line(c,[at(0.81+0.17*noise(i+22)),at(1)],i%3?col:white,1+5*noise(i+4));
-        if(i%9===0)star(c,...at(1),18*(1-u),col);
-      }
-    });
-  }
-  function squall(c,X,Y,t,strength,col=white){
-    alpha(c,strength,()=>{
-      for(let i=0;i<161;i++){
-        const d=0.24+noise(i+21);
-        const x=2*X*(wrap(noise(i)-t*d*0.42)-0.5),y=2*Y*(wrap(noise(i+288)+0.13*t*d)-0.5);
-        line(c,[[x,y],[x+d*27,y-7*d]],rgba(col,0.2+0.56*noise(i)),1.6*d);
-      }
-    });
-  }
-  function radiance(c,x,y,r,t,strength){
-    alpha(c,strength,()=>{
-      for(let i=0;i<12;i++){
-        const a=i*PI/6+0.15*t;
-        const end=r*(i%2?0.82:1.18)*(1+0.06*cos(i+t*6));
-        const q=polar(x,y,a,end);
-        poly(c,[[x,y],polar(x,y,a-0.081,end*0.42),q,polar(x,y,a+0.081,end*0.42)],'#ffd45888');
-        beam(c,[x,y],q,9+15*strength,gold,t);
-        star(c,...q,25,gold);
-      }
-      glow(c,x,y,r*0.51,gold,0.89);
-    });
-  }
-
-  // The trap. Its black vanes fold over the stolen light like a camera
-  // shutter. Each opposing field station releases one bank of four.
-  const model=root.SentaiKeyTurnKit.canvas.model;
-  const {mats,lathe,plate,move,join}=model;
-  const hull=mats.metal('#49506a',{metal:0.48}), trim=mats.metal('#d99259'), vent=mats.glow(hot);
-  const steel=()=>lathe([[300,0],[282,18],[184,49],[105,137],[79,193],[60,290],[8,324]],18,hull,{hard:true});
-  let keep,blade;
-  function fortress(){
-    if(keep)return keep;
-    const fin=join(
-      move(plate([[-8,2],[161,2],[101,48],[64,140],[30,154],[0,71]],44,hull,{bevel:7}),{at:[0,0,-22]}),
-      move(plate([[25,22],[126,20],[76,52],[47,119]],7,trim,{bevel:2}),{at:[0,0,-24]}),
-      move(plate([[44,27],[111,27],[61,44],[48,88]],4,vent),{at:[0,0,-27]}));
-    keep=join(steel(),
-      ...[19,57,89,159,204,245].map((y,i)=>{
-        const r=[282,182,156,101,81,74][i];
-        return lathe([[r,y],[r,y+5],[r+3,y+6],[r+2,y+15],[r-14,y+18]],18,k=>k===0?vent:hull,{hard:true});
-      }),
-      ...seq(12,i=>{
-        const a=tau*i/12;
-        return move(fin,{at:[76*cos(a),0,76*sin(a)],turn:[0,-a,0]});
-      }));
-    return keep;
-  }
-  function polarLight(t,heat){
-    return model.lamps({sun:{dir:[-0.75,0.6,-0.56],col:'#ffdbac',power:1.3},sky:ice,ground:'#6b4262',amb:0.45,
-      points:[{at:[124*sin(t),293,-138*cos(t)],col:hot,power:heat*2.8,reach:167}]});
-  }
-  function citadel(c,x,base,s,t,load,release=0,ruin=0,P){
-    const heat=load*(1-ruin);
-    if(s<0.004)return;
-    // In the flyover the keep shares the ice field's camera. In the two
-    // shore views it is a distant, nearly orthographic silhouette.
-    if(P) {
-      model.draw(c,P,fortress(),{at:[0,-219*ruin,0],scale:1-ruin},polarLight(t,heat));
-      const hub=P.proj([0,293*(1-ruin)-219*ruin,0]);
-      if(!hub||hub[2]<130)return;
-      pose(c,hub[0],hub[1],(1-ruin)*P.f/hub[2]);c.translate(0,293);
-    } else {
-      pose(c,x,base,s);
-      model.draw(c,aim([0,0,-3400],[0,0,0],0,{f:3400}),fortress(),{},polarLight(t,heat));
-    }
-    pose(c,0,-293,1+0.19*load,t*0.14+release*1.8);
-    if(heat>0)sun(c,0,0,86*heat,t,0.44*heat);
-    for(let i=0;i<12;i++){
-      const q=rise(release*3,i%3,i%3+1);
-      pose(c,0,0,1,i*PI/6);
-      c.translate(73+30*q+1064*ruin*noise(i+22),536*ruin*sin(3*i));
-      c.rotate(-0.52+1.28*q+9*ruin);
-      path(c,'M-15 -12L40 -34L153 -26L117 0L60 24L-10 17Z',enamel(c,-32,60,'#30384b'),ink,4);
-      path(c,'M20 -12L119 -20L60 6L33 9Z',q?colours[i%3]:'#841931',gold,1);
-      line(c,[[29,-7],[80,-13]],q?white:'#ff4e2b',4);
-      lamp(c,1,0,9,q?colours[i%3]:hot);
-      c.restore();
-    }
-    c.restore();
-    c.restore();
-  }
-  // One patrol boat, a revolving radar and a moving band of reflected
-  // sunlight bookend the operation. Its wake stops when the bay freezes.
-  function cutter(c,x,y,s,t,thrust){
-    pose(c,x,y,s,sin(t*1.74)*0.048*thrust);
-    for(let j=0;j<29;j++){
-      const v=wrap(j/29+t*0.79);
-      line(c,[[-132-327*v,4+35*v*sin(j)],[-97-311*v,6+35*v*sin(j)]],rgba(white,(1-v)*thrust),5);
-    }
-    path(c,'M-155 -57L52 -54L82 -69L171 -78L109 0H-118Z',enamel(c,-77,80,'#416789'),ink,4);
-    path(c,'M-132 -23L128 -29L107 -1H-116Z',hot);
-    path(c,'M-106 -57V-98H-51V-140H50L40 -98H70L77 -56Z',enamel(c,-137,89,'#9fbccc'),ink,4);
-    for(let i=0;i<4;i++)box(c,-44+i*22,-129,17,22,i%2?'#102947':'#244164');
-    for(let j=-4;j<5;j++)disc(c,j*26,-40,4,j%2?gold:ink);
-    for(const d of both)line(c,[[0,-211],[d*94,-55]],ink,2);
-    line(c,[[0,-136],[0,-220]],ink,6);
-    line(c,[[-38*cos(t*3),-179],[38*cos(t*3),-179]],white,8);
-    lamp(c,0,-220,5,hot,0.5+0.49*cos(t*5));
-    glow(c,122,-71,82,gold,0.69);
-    c.restore();
-  }
-  function coast(c,X,Y,t,dark,thrust,tower){
-    const y=-63;
-    skyWash(c,X,Y,mixCol('#2e5998','#050824',dark),mixCol('#ff995b','#352853',dark),'#675286');
-    const h=lerp(-234,-172,dark);
-    const light=1-dark;
-    if(light>0)sun(c,0,h,153*light,t,0.04);
-    for(let j=0;j<22;j++){
-      const k=j%2;
-      cloud(c,2*(X+264)*(wrap(noise(j)+t*(0.004+k*0.009))-0.5),y-226-395*noise(j+35),
-        0.53+1.32*noise(j+17),dark>0.7?'#524065':'#ffdaac','#533e66',gold,0.34);
-    }
-    for(const d of both)for(let j=0;j<12;j++){
-      const x=d*(269+j*126),z=75+221*noise(j+121*d);
-      poly(c,[[x-d*164,y],[x,y-z],[x+d*228,y]],enamel(c,y-z,z,'#434368'),ink,2);
-      poly(c,[[x-d*59,y-z*0.62],[x,y-z],[x+d*71,y-z*0.69],[x+d*13,y-z*0.75]],
-        mixCol('#ffddaf','#8ea6e0',dark));
-    }
-    for(let j=0;j<98;j++){
-      const d=j%2?1:-1,x=d*(117+noise(j)*X),h=21+79*noise(j+31)+0.08*abs(x);
-      const pts=seq(12,i=>[x+(i-6)*21,y-(1-abs(i-6)/6)*h*(0.62+0.38*noise(i+j))]);
-      poly(c,[...pts,[x+138,y]],enamel(c,y-h,h,'#353455'));
-      line(c,pts,rgba(ice,0.21),1.5);
-    }
-    if(tower>0)citadel(c,0,y,0.46*tower,t,dark);
-    box(c,-X,y,2*X,Y-y,fade(c,0,y,0,Y,'#4786a5','#143f62','#030f28'));
-    for(let i=0;i<283;i++){
-      const q=wrap(i*0.618+t*0.041),v=q*q;
-      const height=y+(Y-y)*v,x=(noise(i+61)*2-1)*X;
-      const spark=sin(3*t+i);
-      line(c,[[x,height],[x+21+79*v,height]],rgba(ice,0.12+noise(i)*0.27),1+v*3);
-      if(i%2) {
-        const w=(44+143*q)*(0.19+0.84*noise(i));
-        const x=68*q*spark;
-        line(c,[[x-w,height],[x+w,height]],rgba(gold,light*0.86),3+q*9);
-      }
-    }
-    for(let i=0;i<69;i++){
-      const f=noise(i+461),a=(noise(i+44)-0.5)*X*2.8,d=63+181*f;
-      const z=y+18+f*f*(Y-y);
-      const crack=rise(dark,f*0.42,0.56+f*0.44);
-      if(crack>0) {
-        pose(c,a+(a<0?-1:1)*(1-crack)*X,z,crack,0.08*sin(i));
-        floe(c,d,32*f+12);c.restore();
-      }
-    }
-    const bx=-176+thrust*175*sin(t*0.36);
-    cutter(c,bx,222+10*thrust*sin(t*2),1.04,t,thrust);
-    if(dark>0.35)for(let j=-4;j<=5;j++) {
-      const v=rise(dark,0.42+j*0.016,1);
-      pose(c,bx+83*j,232+37*sin(j),v);
-      floe(c,99,22);c.restore();
-    }
-    if(dark>0)squall(c,X,Y,t,dark*0.86);
-  }
-  function floe(c,w,h) {
-    poly(c,[[-w,0],[-w*0.73,-h],[w*0.45,-h*0.83],[w,0],[0.67*w,h*0.77],[-0.48*w,h]],
-      enamel(c,0,h,'#65afcf'),ice,2);
-    poly(c,[[-w,0],[-w*0.73,-h],[0.45*w,-h*0.83],[w,0],[0.42*w,h*0.15]],'#effaff');
-  }
-
-
-  function panel(c,x,y,w,h,col){
-    const q=[[x+10,y],[x+w-10,y],[x+w,y+10],[x+w,y+h-10],[x+w-10,y+h],[x+10,y+h],[x,y+h-10],[x,y+10]];
-    poly(c,q,enamel(c,y,h,col),ink,5);
-    line(c,q.slice(0,3),rgba(white,0.61),3);
-    for(const dx of [13,w-13])for(const dy of [13,h-13])disc(c,x+dx,y+dy,3,ink);
-  }
-  function caption(c,s,x,y,h,col){
-    c.font='bold '+h+'px monospace';c.textAlign='center';c.textBaseline='middle';
-    c.fillStyle=col;c.fillText(s,x,y);
-  }
-  function scope(c,t,lock=0){
-    disc(c,0,0,431,ink);ring(c,0,0,423,brass,12);
-    disc(c,0,0,399,fade(c,0,-399,0,399,'#093849','#062125','#071523'));
-    c.save();c.beginPath();c.arc(0,0,398,0,tau);c.clip();
-    for(let i=-9;i<=9;i++){
-      line(c,[[i*45,-410],[i*45,410]],'#91ffe329',2);
-      line(c,[[-410,i*45],[410,i*45]],'#91ffe329',2);
-    }
-    for(let j=0;j<14;j++){
-      const a=j*2.4,d=148+174*noise(j);
-      const p=polar(0,0,a,d);
-      for(let k=0;k<4;k++) {
-        const pts=seq(31,i=>polar(...p,i*tau/31,11+noise(i+18*j)*31+10*k));
-        poly(c,pts,'#5affbc09','#7ce8b549',2);
-      }
-    }
-    for(let j=0;j<5;j++)ring(c,0,0,79*(j+1),'#6bbcb9',2);
-    for(let j=0;j<27;j++){
-      const a=t*1.71-j*0.021;
-      poly(c,[[0,0],polar(0,0,a,399),polar(0,0,a-0.023,399)],rgba('#42edb4',0.39-j*0.014));
-    }
-    for(let j=-399;j<399;j+=7)box(c,-405,j,810,2,'#06131b66');
-    c.restore();
-    for(let j=0;j<120;j++){
-      const a=tau*j/120;
-      line(c,[polar(0,0,a,j%5?386:371),polar(0,0,a,396)],ice,2.3);
-    }
-    const q=tri(315);
-    q.forEach((p,i)=>{
-      const lit=rise(lock,i,i+1);
-      if(lit) {
-        beam(c,p,mix(p,q[(i+1)%3],lit),6,colours[i],t);
-        lamp(c,...p,13,colours[i]);
-        ring(c,...p,26+7*sin(6*t),colours[i],4);
-      }
-    });
-    caption(c,'POLAR   /   03',0,298,21,aqua);
-  }
-  function consoleRoom(c,X,Y,t){
-    skyWash(c,X,Y,'#141a30','#314763','#0a101a');
-    for(const d of both){
-      pose(c,0,0);c.scale(d,1);
-      for(let j=0;j<4;j++){
-        const x=398+272*j;
-        panel(c,x,-448,268,894,'#444d5c');
-        for(let k=0;k<4;k++){
-          const top=-408+210*k;
-          panel(c,x+14,top,239,134,'#132e38');
-          line(c,seq(65,i=>[x+25+i*3.36,top+61+27*sin(i*0.27+t*3+k)*cos(i*0.44+k)]),aqua,3);
-          for(let i=0;i<7;i++)lamp(c,x+35+i*30,top+163,9,i%3?gold:hot,0.62+0.38*cos(t*6+i));
-        }
-      }
-      for(const sign of both){
-        panel(c,-8,sign*531-62,X+79,124,'#5a6877');
-        for(let i=0;i<9;i++)line(c,[[151+i*21,sign*531-25],[182+i*21,sign*531+26]],ink,13);
-        lamp(c,56,sign*531,27,hot,0.5+0.5*sin(t*5));
-      }
-      c.restore();
-    }
-    scope(c,t,rise(t,30,39)*3);
-  }
-  // Iris shutters fill the screen before the chart replaces the window.
-  function blinds(c,X,Y,t){
-    const q=gate(t,15.1,16.64,17.63,19.18);
-    if(!q)return;
-    for(const d of both){
-      const x=d*X*(1-q);
-      pose(c,x,0);c.scale(d,1);
-      box(c,-4,-Y,X+10,2*Y,ink);
-      for(let j=-11;j<=11;j++){
-        panel(c,5,j*134-65,X+19,130,'#35475f');
-        for(let k=0;k<3;k++)line(c,[[33+37*k,j*134-39],[64+37*k,j*134+37]],k%2?ink:gold,19);
-      }
-      c.restore();
-    }
-    if(t>16.55 && t<17.73){
-      panel(c,-206,-59,412,118,'#8e1224');
-      caption(c,'SOLAR ALERT',0,0,49,white);
-    }
-  }
-
-  async function charge({rotor}){
-    const sc=theatre(),{X,Y,k,vector,place,shoot}=sc;
-    const boxRect=rotor.getBoundingClientRect();
-    const start=[(boxRect.left+boxRect.width/2)/k-X,(boxRect.top+146*boxRect.height/545)/k-Y];
-    const key=vector(root.SentaiKeys.renderKey('sunvulcan','after'),-120,-146,240,545);
-    // Mask only the blade. The socket lip stays fixed as the key sinks
-    // into it, then the emblem turns around the axis of the blade.
-    const svg=key.firstElementChild,blade=svg.querySelector('[id$="blade"]');
-    const maskId='sun-seat-'+root.SentaiKeyTurnKit.randomId();
-    const clip=svgEl('clipPath',{id:maskId,clipPathUnits:'userSpaceOnUse'},svg);
-    const slit=svgEl('rect',{x:0,y:0,width:240,height:545},clip);
-    if(blade)blade.setAttribute('clip-path','url(#'+maskId+')');
-    await shoot(48000,(b,c,t)=>{
-      const enter=rise(t,0,1.35),dive=rise(t,42,47.95);
-      b.globalAlpha=c.globalAlpha=enter;
-      const aimKey=rise(t,19.23,23.98),seat=rise(t,24.12,27.96);
-      const z=lerp(boxRect.width/240/k,0.49,enter)+aimKey*0.65+0.53*seat;
-      const a=rise(t,28,30.12)*PI;
-      const squeeze=1-0.9*sin(a)**2;
-      const p=mix(mix(start,[-X+103,-Y+130],enter),[0,207-(378-258*seat)*z],aimKey);
-      const visible=1-rise(t,39.41,41.19);
-      slit.setAttribute('height',min(545,146+390-258*seat));
-      set(key,shift((X+p[0])*k,(Y+p[1])*k)+' scale('+z*k*squeeze+' '+z*k+')');
-      key.setAttribute('opacity',visible);
-      if(t<17){
-        const dark=rise(t,6.9,13.88);
-        const push=gate(t,4,10.23,11.27,16.3);
-        pose(b,0,107*push,1+0.76*push,0.05*sin(t)*push);
-        coast(b,X,Y,t,dark,1-dark,rise(t,4,8.12));
-        const height=lerp(-229,-146,dark);
-        const steal=gate(t,6.8,8.6,12.9,14.47);
-        for(let i=0;i<12;i++){
-          const from=[(i-5.5)*48+22*sin(t*2+i),309+87*sin(t*3+i)];
-          const to=[0,-177],q=wrap(t*0.47+i/12);
-          const pt=f=>curve(from,[(i-5.5)*163,height],to,f);
-          if(steal)ribbon(b,seq(17,j=>pt(max(0,q-j*0.013))),11,gold,steal);
-        }
-        shatter(b,0,-174,t-13.1,319,hot);
-        b.restore();
-        if(t>10) {
-          const close=rise(t,10.14,13.61);
-          for(const d of both) {
-            const x=d*338;
-            line(c,[[x,0],[x,198],[x-d*58,198]],rgba(hot,close),6);
-            caption(c,d>0?'NE':'NW',x,-21,21,rgba(ice,close));
-          }
-          alpha(c,close,()=>{
-            panel(c,-166,321,332,66,'#332746');
-            caption(c,'SIGNAL LOST',0,356,37,'#ffab76');
-          });
-        }
-      }else{
-        pose(b,0,0,1+4*dive,0.23*dive);
-        consoleRoom(b,X,Y,t);b.restore();
-        if(t>21 && visible){
-          pose(c,...p,z,0);
-          alpha(c,visible*rise(t,21,23),()=>socket(c,seat));
-          if(squeeze<1) {
-            const w=21*(1-squeeze);
-            poly(c,[[-11*squeeze,-133],[w-11*squeeze,-131],[w+111*squeeze,96],[108*squeeze,105]],
-              enamel(c,-120,226,'#78818f'),ink,1.5);
-          }
-          c.scale(squeeze,1);
-          for(let i=0;i<3;i++){
-            const power=rise(t,27+i*1.1,28.11+i*1.1);
-            lamp(c,(i-1)*22,62,7.1,colours[i],power);
-          }
-          if(seat)sun(c,0,0,27*seat,t,0.37);
-          c.restore();
-        }
-        for(let i=0;i<3;i++){
-          const q=tri(315)[i],on=rise(t,30+i*2.6,31.7+i*2.6);
-          const fire=gate(t,30+i*2.6,31.7+i*2.6,38,40);
-          const pt=[p[0]+(i-1)*22*z,p[1]+62*z];
-          beam(c,pt,mix(pt,q,on),9,colours[i],t,fire);
-          shatter(c,...q,t-31.64-i*2.6,153,colours[i]);
-        }
-        const fire=gate(t,37.8,39.27,40.21,42.38);
-        radiance(c,...p,777,0,fire);
-        if(fire)sun(c,...p,96*fire,t,fire);
-        shatter(c,...p,t-39.1,672,gold);
-        streak(c,X,Y,t,dive,gold);
-      }
-      blinds(c,X,Y,t);
-      if(t>45)wash(c,X,Y,ice,rise(t,45.2,48));
-    }).finished;
-  }
-  function wash(c,X,Y,col,a){
-    if(a>0)box(c,-X,-Y,X*2,Y*2,rgba(col,a));
-  }
-  function streak(c,X,Y,t,a,col){
-    if(!a)return;
-    for(let i=0;i<109;i++){
-      const v=wrap(noise(i+391)+t*0.81),r=244+v*(X+Y);
-      const angle=tau*noise(i+104);
-      line(c,[polar(0,0,angle,r),polar(0,0,angle,r+212*v)],rgba(col,0.58*a*v),2+2*v);
-    }
-  }
-
-
-  // The bearing triangle and the fortress use a shared metre grid. Screen
-  // positions of the beacons are always projected from the three ice reefs.
-  const reefs=tri(810).map(([x,y])=>[x,25,-y]);
-  function turret(c,x,y,s,t,on,i) {
-    if(s<0.01)return;
-    pose(c,x,y,s,0);
-    const col=colours[i];
-    path(c,'M-103 5L-72 -32L-40 -44L-18 -123H18L43 -43L74 -32L103 5Z',enamel(c,-123,134,'#524163'),ink,5);
-    for(let k=0;k<3;k++)box(c,-29-k*8,-65+17*k,58+k*16,8,on?col:hot);
-    pose(c,0,-127,1,sin(t*2+i)*0.61*(1-on));
-    for(const d of both){
-      pose(c,0,0);c.scale(d,1);
-      path(c,'M0 21L80 -56L77 -13L32 29Z',enamel(c,-31,67,'#94a1ae'),ink,4);
-      line(c,[[0,12],[67,-31]],on?col:hot,6);
-      c.restore();
-    }
-    lamp(c,0,0,22,on?col:hot,1);
-    if(on) {
-      ring(c,0,0,40+on*12,col,5);
-      beam(c,[0,0],[0,-266*on],13,col,t,on);
-    }
-    c.restore();c.restore();
-  }
-  function field(c,X,Y,t,P,lit,ruin=0) {
-    const hz=P.horizon;
-    skyWash(c,X,Y,'#0c092a','#942a43','#ffb356');
-    for(let i=0;i<27;i++){
-      const x=2*(X+260)*(wrap(noise(i)+t*(0.004+i%2*0.008))-0.5);
-      const y=hz-52-407*noise(i+23);
-      if(y>-Y-92 && y<Y+155)cloud(c,x,y,1+noise(i+97),'#633f6c','#191d43','#ffa150',0.51);
-    }
-    // Aurora curtains and two ridges break up the far horizon.
-    for(let i=-60;i<=60;i++){
-      const x=i*32, y=hz-232+61*sin(i*0.15+t);
-      box(c,x,y-231,32,235,fade(c,0,y-231,0,y,'#66e2e000','#43f1ee33','#abefff60'));
-    }
-    for(let j=0;j<2;j++)for(let i=-12;i<=12;i++){
-      const x=182*i+88*j,h=(171+noise(i+j*65)*170)*(1-0.4*j);
-      poly(c,[[x-193,hz],[x,hz-h],[x+216,hz]],j?'#383451':'#61435a');
-      poly(c,[[x-118,hz-h*0.39],[x,hz-h],[x+44,hz-h*0.45],[x-4,hz-h*0.56]],'#f4beac');
-    }
-    const cap=max(-Y,hz);
-    if(cap<Y)box(c,-X,cap,X*2,Y-cap,fade(c,0,cap,0,Y,'#517a97','#134868','#051730'));
-    for(let i=0;i<105;i++){
-      const q=wrap(i*0.586+t*0.03),y=cap+q*q*(Y-cap);
-      const x=(noise(i+16)*2-1)*X;
-      if(cap<Y)line(c,[[x,y],[x+109*q,y-2]],rgba(ice,0.21),2);
-    }
-    // Low, faceted sea ice. Projected top, shadowed keel and fissures.
-    const sort=[];
-    for(let j=0;j<164;j++){
-      const x=(noise(j+126)*2-1)*3310, z=noise(j+101)*7010-4441;
-      const q=P.proj([x,0,z]);
-      if(!q || q[2]<71 || abs(q[0])>X+620 || q[1]>Y+418)continue;
-      const r=64+noise(j+41)*212,h=12+noise(j+197)*45+abs(x)*0.044;
-      const pts=seq(7,i=>[x+cos(i*tau/7)*r,3+h*noise(j*7+i),z+sin(i*tau/7)*r]);
-      sort.push({d:q[2],draw:()=>{
-        const keel=pt=>[pt[0],-17,pt[2]];
-        for(let i=0;i<7;i++){
-          const a=pts[i],b=pts[(i+1)%7];
-          if((a[0]-P.pos[0])*(b[2]-a[2])-(a[2]-P.pos[2])*(b[0]-a[0])>0)
-            face(c,P,[a,b,keel(b),keel(a)],i%2?'#21426d':'#437da2');
-        }
-        for(let i=0;i<7;i++)face(c,P,[pts[i],pts[(i+1)%7],[x,h,z]],['#b6d7e9','#8aa2c2','#7a9bba','#d7ecf4'][i%4]);
-      }});
-    }
-    reefs.forEach((pt,i)=>{
-      const q=P.proj(pt);
-      if(!q||q[2]<187)return;
-      sort.push({d:q[2],draw:()=>turret(c,q[0],q[1],P.f/q[2],t,lit[i],i)});
-    });
-    const q=P.proj([0,0,0]);
-    if(q && q[2]>196)sort.push({d:q[2],draw:()=>{
-      const s=P.f/q[2];
-      glow(c,q[0],q[1],620*s,hot,0.48);
-      citadel(c,q[0],q[1]+ruin*s*219,s*(1-ruin),t,1,lit.reduce((a,b)=>a+b)/3,ruin,P);
-    }});
-    space.paint(sort);
-    for(let i=0;i<3;i++){
-      const a=P.proj(reefs[i]),b=P.proj(reefs[(i+1)%3]);
-      if(!a || !b || a[2]<120||b[2]<120||!lit[i])continue;
-      beam(c,a,mix(a,b,lit[i]),8,colours[i],t,lit[i]*0.91);
-    }
-  }
-
-  // The original SVG animals have local joints. Their owners place them in
-  // the same coordinates as the canvas so that contrails and impacts follow.
-  function squad(sc) {
-    return colours.map((_,i)=>{
-      const draw=guardian(sc.vector,i);
-      return (x,y,w,a,t,on)=>draw((sc.X+x)*sc.k,(sc.Y+y)*sc.k,w*sc.k,a*180/PI,t,on);
-    });
-  }
-  function wake(c,at,t,col,a){
-    if(!a)return;
-    for(const d of both){
-      const pts=seq(37,j=>{
-        const q=j/36,[x,y]=at(t-q*0.75);
-        return [x-99-548*q,y+d*(17+q*41)+sin(q*9+t*4)*17*q];
-      });
-      ribbon(c,pts,27,col,0.81*a);
-      line(c,pts,rgba(white,a*0.6),2);
-    }
-  }
-  function air(b,c,X,Y,t,bird){
-    const descent=rise(t,0,6.2), attack=rise(t,6,16.9);
-    const plunge=rise(t,17,22);
-    const z=-3144+1794*attack+477*plunge;
-    const high=1878-1598*descent+128*sin(attack*PI)-193*plunge;
-    const tilt=0.48*sin(t*0.94)*gate(t,3,7,15.5,19)-0.63*plunge;
-    const x=283*sin(t*0.61)*(1-plunge);
-    const P=aim([x,high,z],[0,67-143*plunge,156-698*plunge],0,{f:644});
-    const R=hypot(X,Y);
-    pose(b,0,0,1,tilt);
-    field(b,R,R,t,P,[rise(t,14.27,17),0,0]);
-    // Sweeping flak converges on the decoy. The last salvo follows
-    // the banking eagle into the ice, opening the channel below.
-    for(let j=0;j<19;j++){
-      const u=phase(t,4.5+j*0.52,6.43+j*0.52);
-      if(u<=0||u>=1)continue;
-      const a=P.proj(reefs[1+j%2]);
-      if(!a)continue;
-      const hit=[(noise(j)*2-1)*390,-265+sin(j*42)*172];
-      beam(b,mix(a,hit,min(1,u*1.38)),mix(a,hit,min(1,u*1.58)),12,hot,t);
-      shatter(b,...hit,max(0,(u-0.64)*4.9),218,hot);
-    }
-    b.restore();
-    const fly=u=>{
-      const dive=rise(u,11.5,16.81),pull=rise(u,16.76,20.15);
-      return [-132+206*sin(u*1.64)+109*dive+pull*(X+551),-90+102*sin(u*2.08)+303*dive-699*pull];
-    };
-    const [ex,ey]=fly(t);
-    const on=gate(t,2.14,5.1,19,20);
-    const angle=0.27*cos(t*2.08)+0.53*gate(t,13,15,15.5,16.8)-0.82*rise(t,16.55,18);
-    wake(b,fly,t,colours[0],on);
-    bird(ex,ey,397+73*sin(t*1.1),angle,t,on);
-    const target=[0,194];
-    for(let j=0;j<5;j++){
-      const q=phase(t,13.3+j*0.37,16.83+j*0.29);
-      if(q>0 && q<1) {
-        const end=curve([both[j%2]*X,-Y],[ex,ey-170],target,q);
-        beam(c,[end[0]+(j-2)*46,end[1]-209],end,13,hot,t);
-      }
-      shatter(c,...target,t-16.83-j*0.29,368+52*j,ice);
-    }
-    if(t>16.7){
-      const open=rise(t,16.7,21.94);
-      const radius=33*open+2.14*R*open**4;
-      oval(c,0,194*(1-open),radius,radius*(0.41+open*0.58),ink,ice,9);
-      for(let j=0;j<18;j++){
-        const v=rise(t,16.7+noise(j)*0.42,18.91+j*0.15);
-        const p=polar(0,194-143*v,j*2.4,127+531*v);
-        pose(c,...p,(1-v)*1.47,v*j);
-        floe(c,61+61*noise(j),36);
-        c.restore();
-        const start=polar(0,194*(1-open),j*2.4,radius);
-        line(c,[start,polar(...start,2.4*j+0.41,128*open),polar(...start,2.4*j,369*open)],ice,4);
-      }
-    }
-    squall(c,X,Y,t,gate(t,1,6,16,20));
-    streak(c,X,Y,t,gate(t,0,1,4,7),ice);
-  }
-  function mine(c,x,y,s,t,id){
-    pose(c,x,y,s,t*0.35+id);
-    for(let j=0;j<9;j++){
-      c.rotate(tau/9);
-      poly(c,[[34,-8],[74,-3],[74,3],[34,8]],enamel(c,-8,16,'#786284'),ink,2);
-      disc(c,74,0,5,hot);
-    }
-    lamp(c,0,0,42,'#233754',0.51);
-    ring(c,0,0,27,'#b28762',5);
-    lamp(c,0,0,15,hot,0.5+0.49*cos(t*8));c.restore();
-  }
-  function waterway(b,c,X,Y,t,fish){
-    const run=rise(t,0,11.5),cut=rise(t,10.2,12.51),surge=rise(t,12.38,18.84);
-    skyWash(b,X,Y,'#2ad1da','#0a4e74','#071432','#02091b');
-    for(let i=0;i<38;i++) {
-      const x=X*2*(wrap(noise(i)-0.076*t)-0.5);
-      const h=88+167*noise(18+i);
-      poly(b,[[x-152,-Y],[x+95,-Y],[x,-Y+h]],enamel(b,-Y,h,'#296a9b'));
-      if(i%3===0)poly(b,[[x,-Y+h],[x+94,-Y],[x+386,Y],[x+213,Y]],'#7afaff12');
-      const y=-86+146*sin(i*2.08)+23*sin(t*2+i);
-      const dx=X*2*(wrap(noise(i)-t*0.17)-0.5);
-      poly(b,[[dx,y],[dx+32,y-7],[dx+26,y+7],[dx+41,y-3]],'#041b32');
-    }
-    const shift=(1-run)*(X+973);
-    const x=shift+106;
-    for(const d of both){
-      const xx=x+209*d;
-      for(let j=-9;j<10;j++){
-        const y=j*160+surge*163;
-        box(b,xx-74,y,148,162,fade(b,xx-74,0,xx+74,0,ink,'#577796','#14283c',ink));
-        panel(b,xx-91,y,182,34,'#43617f');
-        for(let i=-1;i<2;i++)box(b,xx-62,y+81+23*i,122,8,'#10182d');
-        for(let i=0;i<5;i++)box(b,xx-53+i*22,y+77,11,8,j%2?aqua:hot);
-      }
-    }
-    for(let i=0;i<6;i++){
-      const y=i*24-59;
-      const dy=sin(i)*cut*131;
-      line(b,[[x-139,y],[x-87,y+dy],[x-26-91*cut,y+dy]],ink,24);
-      line(b,[[x-139,y],[x-87,y+dy],[x-26-91*cut,y+dy]],'#ea6234',11);
-      line(b,[[x+149,y],[x+58,y+dy],[x-27+155*cut,y+dy]],i%2?hot:gold,14);
-    }
-    const ride=u=>{
-      const strike=rise(u,9.86,12.42);
-      return [-151+67*sin(u*2.2)+strike*261-66*surge,
-        141*cos(u*1.36)*(1-gate(u,9.4,10.9,12.1,13.4))-738*rise(u,13,17)];
-    };
-    const [fx,fy]=ride(t);
-    const on=gate(t,0.56,2.6,15,17);
-    wake(b,ride,t,colours[1],on);
-    fish(fx,fy,462+69*cos(t),-0.22*sin(t*1.36)-1.24*rise(t,11.95,15),t,on);
-    for(let j=0;j<17;j++){
-      const v=t-j*0.35;
-      const xx=X+167-v*309,yy=322*sin(j*11+0.47*t);
-      if(abs(xx)>X+188)continue;
-      const layer=j%2?b:c;
-      const hit=rise(v,(X+224)/309,(X+334)/309);
-      if(j%4 && hit)shatter(layer,-91,yy,(v-(X+224)/309)*1.5,153,hot);
-      else mine(layer,xx,yy,0.74+j%3*0.22,t,j);
-    }
-    for(let i=0;i<6;i++)shatter(c,x,0,t-10.59-i*0.38,278,i%2?ice:hot);
-    for(let i=0;i<196;i++){
-      const v=wrap(noise(i)+t*(0.14+0.16*noise(i+5)));
-      const dx=(noise(i+4)*2-1)*(surge?273:X);
-      oval(c,dx+16*sin(t*2+i),Y-2*Y*v,(4+surge*13)*noise(14+i),5+surge*26,'#60def434','#b4f5ff88',2);
-    }
-    if(surge) {
-      const q=gate(t,12.5,14.51,18,19.8);
-      beam(c,[109,Y],[109,Y-2*Y*surge],112*q,aqua,t,0.78*q);
-      for(let d=-4;d<=4;d++) {
-        const a=0.5*t+d*1.2;
-        const pts=seq(41,i=>[111+(d*27+83*cos(a+i*0.17))*q,Y-2*Y*i/40]);
-        ribbon(c,pts,26,ice,0.65*q);
-      }
-    }
-    wash(c,X,Y,ink,1-rise(t,0,1.1));
-    wash(c,X,Y,ice,rise(t,18,20));
-  }
-
-
-  function causeway(b,c,X,Y,t,cat){
-    const pan=ramp(t,0.7,3.4)-ramp(t,11.32,13.84);
-    const heat=rise(t,3,8),launch=rise(t,12,15.7);
-    skyWash(b,X,Y,'#0d0c2c','#943350','#ff5517','#5e0c19');
-    for(let i=0;i<34;i++){
-      const x=2*(X+224)*(wrap(noise(i)-pan*0.035)-0.5);
-      const y=-74+135*noise(i+177);
-      if(i%2===0)cloud(b,x,-135-347*noise(i+42),1.17,'#613452','#29152c',hot,0.57);
-      poly(b,[[x-193,201],[x,y-287],[x+164,201]],enamel(b,y-287,323,'#393054'));
-      poly(b,[[x-65,y-97],[x,y-287],[x+91,y-14],[x+11,y-133]],'#717ea0');
-    }
-    citadel(b,182+1224*(1-rise(t,3.18,13.51)),102,0.84,t,1,0.66);
-    box(b,-X,127,2*X,Y,fade(b,0,127,0,Y,'#ffe35b','#e44d18','#821525',ink));
-    for(let j=0;j<117;j++){
-      const u=wrap(noise(j+328)+t*(0.17+0.27*noise(j)));
-      const x=2*X*(wrap(noise(j)-pan*0.076)-0.5);
-      const y=169-u*(133+402*noise(j+107));
-      line(b,[[x,y],[x+22*heat,y-34]],rgba(gold,heat*(1-u)),2+9*noise(j+31));
-    }
-    const step=288,speed=pan*385;
-    // Each plateau rises on a vent before the paw lands, then tilts
-    // and falls away into the lava behind it.
-    for(let i=-7;i<=25;i++){
-      const x=i*step-speed;
-      if(abs(x)>X+335)continue;
-      const h=rise(t,0,1.71)*gate(x,-716,-336,283,668);
-      const y=405-231*h-101*launch;
-      if(h>0.01) {
-        for(let r=0;r<16;r++){
-          const pts=seq(12,q=>[x+(r-8)*(7+q*0.56)+8*sin(t*6+q+r),y+q*(Y-y+43)/10]);
-          ribbon(b,pts,13,r%2?ice:'#62c6ff',0.37*h);
-        }
-        beam(b,[x,Y+142],[x,y],23,aqua,t,0.38*h);
-        for(let k=0;k<21;k++){
-          const v=wrap(noise(k)+t*1.2);
-          line(b,[[x+99*sin(k),y+v*314],[x+63*sin(k),y+v*314+57]],'#c8ffffba',4);
-        }
-      }
-      pose(b,x,y,1,0.42*(1-h)*sin(i*2.1));
-      floe(b,141,43);b.restore();
-    }
-    const leap=abs(sin(PI*(speed-91)/step));
-    const fly=u=>[-79+43*sin(u*1.19)+193*launch,90-89*leap-271*launch-80*sin(PI*launch)];
-    const [x,y]=fly(t),on=gate(t,0.21,1.7,15.48,16.84);
-    wake(b,fly,t,colours[2],on);
-    cat(x,y,365+88*launch,-0.51*launch+0.13*sin(t*7),pan*0.99+t*0.22,on);
-    for(let j=0;j<15;j++){
-      const hit=2.02+j*0.76;
-      const v=t-hit;
-      if(v<0||v>2.51)continue;
-      shatter(c,-176-v*219,153,v,155,ice,126);
-      if(j%3===0) {
-        const dx=447-364*v;
-        beam(c,[dx+52,-Y],[dx,lerp(-Y,153,rise(v,0,0.62))],11,hot,t,1-rise(v,0.64,0.87));
-        shatter(c,219,151,v-0.59,218,hot);
-      }
-    }
-    squall(c,X,Y,t,0.47,heat>0.55?gold:ice);
-    shatter(c,183,-149,t-15.47,651,gold);
-    wash(c,X,Y,ice,1-rise(t,0,1.38));
-    wash(c,X,Y,gold,rise(t,15.62,17));
-  }
-
-  // Seen from above, the points on the radar chart are now firing back.
-  function overhead(b,c,X,Y,t,turn,power,loss=0){
-    const a=turn;
-    const P=aim([sin(a)*749,1288+263*cos(a),-cos(a)*749],[0,48,0],0,{f:714});
-    field(b,X,Y,t,P,[1,1,1],loss);
-    const core=P.proj([0,273*(1-loss),0]).slice(0,2);
-    const points=reefs.map(q=>P.proj(q).slice(0,2));
-    points.forEach((p,i)=>{
-      const k=rise(power,i*0.18,0.51+i*0.18);
-      beam(c,p,mix(p,core,k),21*k,colours[i],t,k);
-      glow(c,p[0],p[1],131,colours[i],0.54);
-      ring(c,p[0],p[1],49+9*sin(t*4+i),colours[i],4);
-    });
-    if(power>0) {
-      glow(c,core[0],core[1],313,gold,power);
-      radiance(c,core[0],core[1],450,t,power*0.53);
-    }
-    return core;
-  }
-  const flightMs=66000;
-  function trail({pieces,duration,robot}){
-    const sc=theatre(),{X,Y,k,shoot,place,vector}=sc;
-    const [bird,fish,cat]=squad(sc);
-    const part=vector(root.SentaiRobot.render([2],{cradle:false}),-200,-295,400,560);
-    const m=robot.getScreenCTM();
-    const home=[(m.e+200*m.a)/k-X,(m.f+295*m.d)/k-Y];
-    for(const p of pieces)p.style.visibility='hidden';
-    const job=shoot(duration,(b,c,clock)=>{
-      const t=clock*flightMs/duration;
-      for(const a of [bird,fish,cat])a(0,0,1,0,0,0);
-      place(part,0,0,1,0,0);
-      if(t<22) {
-        air(b,c,X,Y,t,bird);
-        wash(c,X,Y,ice,1-rise(t,0,1.69));
-      }else if(t<42)waterway(b,c,X,Y,t-22,fish);
-      else if(t<59)causeway(b,c,X,Y,t-42,cat);
-      else{
-        const u=t-59,exit=rise(u,4.3,7);
-        b.globalAlpha=c.globalAlpha=1-exit;
-        const focus=overhead(b,c,X,Y,t,1.62-0.51*u,rise(u,0,4.41));
-        const lift=rise(u,2.22,4.2);
-        const pos=mix([focus[0],focus[1]-139*lift],home,exit);
-        const z=lerp(0.34+4.15*lift,m.a/k,exit);
-        place(part,...pos,z,tau*lift,rise(u,2.11,3.28));
-        for(const d of both)star(c,pos[0]+d*36*z,pos[1],24*lift,gold);
-        wash(c,X,Y,gold,1-rise(u,0,1.13));
-      }
-    },()=>{for(const p of pieces)p.style.visibility='';});
-    return job.stop;
-  }
-
-  // The real hip rail closes the triangle between its two rivets and
-  // the top of the installed spine. All three stations energise the sight.
-  function gantry(b,c,X,Y,t,p,z,heat){
-    skyWash(b,X,Y,'#051021','#163e54','#071421');
-    const pan=57*sin(t*0.48);
-    for(let d of both){
-      pose(b,pan*0.28,0);b.scale(d,1);
-      for(let j=0;j<5;j++){
-        const edge=248+j*174;
-        panel(b,edge,-Y-11,142,2*Y+42,'#345269');
-        for(let i=-7;i<=7;i++){
-          const y=179*i+123*sin(t*0.41+j);
-          line(b,[[edge+8,y],[edge+136,y+169]],ink,23);
-          line(b,[[edge+8,y],[edge+136,y+169]],'#617582',9);
-          lamp(b,edge+46,y+17,9,j%2?aqua:gold);
-        }
-      }
-      b.restore();
-      const q=155+165*(1-rise(t,1.5,4))+391*rise(t,12,15.8);
-      pose(c,...p,1,0);c.scale(d,1);
-      panel(c,q,-58,X+211,105,'#223e5e');
-      panel(c,q-23,-23,189,51,'#da922d');
-      for(let i=0;i<5;i++)line(c,[[q+i*28,-16],[q+16+i*28,17]],ink,12);
-      lamp(c,q-13,0,13,hot);
-      c.restore();
-    }
-    // Circular aiming marks pass behind the real frame and its supports.
-    const q=gate(t,0.2,2.51,15,16);
-    if(q){
-      for(let i=0;i<3;i++){
-        const radius=171+i*49;
-        ring(b,0,0,radius,rgba(colours[i],0.39*q),3);
-        for(let j=0;j<39;j++){
-          const a=tau*j/39+t*(i%2?1:-1)*0.34;
-          line(b,[polar(0,0,a,radius-8),polar(0,0,a,radius+6)],rgba(colours[i],q*0.41),3);
-        }
-      }
-      for(let j=0;j<116;j++){
-        const y=Y*(1-2*wrap(noise(j)+t*0.12));
-        const x=(noise(j+2)-0.5)*611;
-        glow(b,x,y,noise(j+3)*18,gold,q*0.53);
-      }
-    }
-    const pts=[[p[0],p[1]-z*201],[p[0]-36*z,p[1]],[p[0]+36*z,p[1]]];
-    pts.forEach((point,i)=>{
-      const q=rise(t,3.22+i*1.52,4.72+i*1.52),col=colours[i];
-      beam(b,point,mix(point,pts[(i+1)%3],q),14,col,t,q);
-      lamp(c,...point,10*q+0.1,col,q);
-      if(q) {
-        ring(b,...point,21+7*sin(t*2),col,5);
-        shatter(c,...point,t-4.65-i*1.52,166,col);
-      }
-    });
-    if(heat>0){
-      const center=[p[0],p[1]-33*z];
-      for(let i=0;i<12;i++){
-        const q=rise(t,8+i*0.23,9+i*0.23);
-        const pt=polar(...center,i*PI/6,142+73*(1-q));
-        star(c,...pt,36*q,gold);
-        beam(c,pt,center,9*q,gold,t,q);
-      }
-      sun(c,...center,95*heat,t,heat);
-      radiance(c,...center,721,t,gate(t,10.86,13,15,17));
-    }
-    shatter(c,...p,t-0.17,442,gold);
-  }
-
-  // The flat black iris seen from the patrol ship is a cage. Rise with
-  // it, pass between the ice and the vanes, then look down on the three
-  // bearings again. Split the cage by depth so its own sun stays inside.
-  function furnace(c,P,t,altitude,open,broken){
-    const center=P.proj([0,altitude,0]);
-    const radius=161+55*open,front=[],rear=[];
-    for(let j=0;j<12;j++){
-      const a=j*PI/6+t*0.4-0.76*ramp(t,5,10);
-      const suit=j%3;
-      const hit=rise(t,5.69+j*0.29,6.26+j*0.29);
-      const peel=rise(t,8+j*0.21,10.8+j*0.21);
-      const fly=rise(t,10.04+j*0.15,13.1+j*0.16);
-      const bend=1.7*peel+fly*(2+noise(j)*4);
-      const r=radius+148*peel+fly*1041;
-      const y=altitude-134-110*peel+fly*(621*noise(241+j)-490);
-      const point=(v,w,thick=0)=>{
-        const d=r+v*sin(bend)+thick*cos(bend);
-        return [d*cos(a)-w*sin(a),y+v*cos(bend)-thick*sin(bend),d*sin(a)+w*cos(a)];
-      };
-      const q=P.proj(point(118,0));
-      if(!q||q[2]<135 || fly===1)continue;
-      const stack=q[2]<center[2]?front:rear;
-      const col=mixCol(hot,colours[suit],hit);
-      stack.push({d:q[2],draw:()=>{
-        alpha(c,1-fly,()=>{
-          // Put the bevels in the rotating tooth's own basis. The
-          // coloured strips stay flush against either exposed surface.
-          blade ||= plate([[-51,0],[-41,221],[-11,333],[9,336],[45,224],[51,0]],38,hull,{bevel:7,side:trim});
-          const R=[-sin(a),sin(bend)*cos(a),-cos(bend)*cos(a),
-            0,cos(bend),sin(bend),cos(a),sin(bend)*sin(a),-cos(bend)*sin(a)];
-          const L=polarLight(t,0);
-          L.points=[{at:[0,altitude,0],col:gold,power:2.2,reach:306},
-            {at:point(176,0,80),col,power:0.73,reach:145}];
-          model.draw(c,P,blade,{at:point(0,0,19),R},L);
-          const side=stack===front?19:-19;
-          face(c,P,[[38,-32],[245,-22],[308,0],[218,14],[38,27]].map(p=>point(...p,side)),
-            p=>space.vfade(c,p,deep(col),col,ink),ink,4);
-          for(let i=0;i<6;i++)seg(c,P,point(61+i*23,-17,side),point(73+i*23,17,side),ice,3);
-          seg(c,P,point(6,0,side),point(322,0,side),col,6);
-          const lens=P.proj(point(230,0,side));
-          if(lens) {
-            lamp(c,lens[0],lens[1],min(54,17530/lens[2]),col);
-            if(t>5.5){
-              const src=P.proj(reefs[suit]);
-              const lit=gate(t,5.25+j*0.29,5.75+j*0.29,6.2+j*0.29,6.9+j*0.29);
-              if(src&&src[2]>120)beam(c,src,lens,13,colours[suit],t,lit);
-              shatter(c,lens[0],lens[1],t-5.76-j*0.29,195,colours[suit]);
-            }
-            if(t<6) {
-              const s=gate(t,2.1,3.57,4.7,5.81);
-              const end=polar(lens[0],lens[1],atan2(lens[1]-center[1],lens[0]-center[0]),794*s);
-              beam(c,lens,end,9,hot,t,s);
-            }
-          }
-        });
-      }});
-    }
-    const [x,y,d]=center;
-    space.paint(rear);
-    const r=105*P.f/d+41*open+380*broken;
-    sun(c,x,y,r,t,open);
-    if(open)ring(c,x,y,r*1.42,rgba(gold,open),3);
-    space.paint(front);
-    return [x,y];
-  }
-  function detonation(b,c,X,Y,t){
-    const erupt=rise(t,0.95,4.65),close=gate(t,2.27,6.2,8.4,12.55);
-    const open=rise(t,7.7,12.51),broken=rise(t,13.7,17.92);
-    const a=t*0.54-0.48*ramp(t,7.5,13.8);
-    const altitude=259+424*erupt;
-    const distance=923-291*close+589*open;
-    const P=aim([sin(a)*distance,1216-829*erupt+161*close+1372*open,-cos(a)*distance],
-      [0,84+541*erupt,0],0,{f:712});
-    const roll=0.32*sin(t*1.2)*gate(t,0,3.5,10,14);
-    const R=hypot(X,Y);
-    for(const ctx of [b,c])pose(ctx,0,0,1,roll);
-    field(b,R,R,t,P,[1,1,1],erupt);
-    // Pillars of spray mark the feet of the rising furnace.
-    if(t<7.83)for(let j=0;j<18;j++){
-      const q=polar(0,0,j*tau/18,262+noise(j)*153);
-      const v=wrap(t*0.47+noise(j+63));
-      const h=(1-v)*erupt*(1-rise(t,4.3,7.83));
-      const pt=P.proj([q[0],63+sin(v*PI)*519*h,q[1]]);
-      if(!pt||pt[2]<108)continue;
-      const r=77*P.f/pt[2];
-      cloud(b,pt[0],pt[1],r/126,'#efffff','#5573a4',ice,0.65*h);
-    }
-    const center=furnace(b,P,t,altitude,open,broken);
-    const wave=phase(t,10.42,15.67);
-    if(wave>0 && wave<1) {
-      for(let i=0;i<3;i++){
-        space.ringOn(c,P,0,0,max(1,wave*2121-i*98),rgba(colours[i],1-wave),9,53,84);
-      }
-    }
-    const pulse=gate(t,11.2,12.66,13.5,16.5);
-    radiance(c,...center,1437,t,pulse);
-    for(let i=0;i<3;i++)shatter(c,...center,t-10.92-i*0.46,592+i*131,colours[i],83);
-    streak(c,X,Y,t,gate(t,10.5,12.6,15.6,18),gold);
-    b.restore();c.restore();
-    wash(c,X,Y,gold,1-rise(t,0,1.28));
-    wash(c,X,Y,white,rise(t,16.13,18));
-  }
-
-
-  async function land({robot}){
-    const m=robot.getScreenCTM();
-    if(!m)return;
-    const sc=theatre(),{X,Y,k,vector,shoot,place}=sc;
-    const body=vector(root.SentaiRobot.render(2),-200,-295,400,560);
-    const home=[(m.e+200*m.a)/k-X,(m.f+295*m.d)/k-Y];
-    const animals=squad(sc);
-    await shoot(58000,(b,c,t)=>{
-      const enter=rise(t,0,2.61),leave=rise(t,53.32,58);
-      const alpha=enter*(1-leave);
-      b.globalAlpha=c.globalAlpha=alpha;
-      const z=lerp(m.a/k,min(3.14,Y/144),alpha);
-      const pos=mix(home,[0,247+25*sin(t*0.48)],alpha);
-      for(const a of animals)a(0,0,1,0,0,0);
-      const inBay=1-gate(t,14.14,15,47,50);
-      place(body,...pos,z,0,inBay);
-      if(t<15) {
-        gantry(b,c,X,Y,t,pos,z,rise(t,7.7,11.4));
-        wash(c,X,Y,gold,rise(t,13.52,15));
-      }else if(t<33)detonation(b,c,X,Y,t-15);
-      else{
-        const u=t-33,back=rise(u,14,17);
-        if(back<1)coast(b,X,Y,t,1-rise(u,0.7,8.12),rise(u,6.63,10.1),0);
-        wash(c,X,Y,white,1-rise(u,0,1.21));
-        const flare=gate(u,4,7.41,7.89,11.4);
-        radiance(c,0,-211,1021,0,flare);
-        animals.forEach((a,i)=>{
-          const q=phase(u,7.12+i*0.51,13.22+i*0.51);
-          const x=lerp(-X-206,X+206,q),y=-76+172*i+39*sin(t*3+i);
-          const on=gate(q,0,0.12,0.86,1);
-          a(x,y,261+32*i,-0.11,t,on);
-          if(on)beam(c,[x-76,y],[x-371,y+22],11,colours[i],t,on);
-        });
-        if(back){
-          b.globalAlpha=c.globalAlpha=alpha*back;
-          gantry(b,c,X,Y,23+u,pos,z,0);
-          const core=rise(u,14,18);
-          sun(c,...pos,core*z*9,t,0.28);
-          for(let i=0;i<12;i++){
-            const q=rise(u,15+0.27*i,15.69+0.27*i);
-            glow(c,pos[0],pos[1]-z*(14+i*15),55,gold,0.6*q);
-          }
-        }
-      }
-    }).finished;
-  }
-  const reduced=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const flight={duration:flightMs,wake:false,trail,land};
-  themes.sunvulcan={
-    get charge(){return reduced()?undefined:charge;},
-    get flight(){return reduced()?undefined:flight;}
   };
-})(typeof window!=='undefined'?window:globalThis);
+  // Where everything goes that has to be painted in true order (kit: model.depth): puffs, glows and lines at a point.
+  const dot3 = (items, P, at, draw, lift = 0) => items.push(depth.spot(P, at, draw, lift));
+  const wire = (items, b, P, a, z, col, w, least = 0.8) => items.push(depth.shape([a, z], q => { if (q.length > 1) line(b, q, col, max(least, w * P.f / max(120, (q[0][2] + q[1][2]) / 2))); }));
+  const tube = (pts, r, n, m, o) => tube0(pts, r, less(n, 4), m, o), ball = (r, m, n = 14, rows = 8) => ball0(r, m, less(n, 6), less(rows, 4)), lathe = (p, n, m, o) => lathe0(p, less(n, 8), m, o), plate = (p, h, m, o) => plate0(p, h, m, bare(o)), block = (w, h, d, m, o) => block0(w, h, d, m, bare({ y: -h / 2, ...o })); // a kit block stands on y = 0; here it sits about its middle
+  const box = (w, h, d, m, at, turn1, o) => move(block(w, h, d, m, o), { at, turn: turn1 });
+  const without = name => !!root.SentaiKeyOff?.has(name);
+  const lazy = f => { let v; return () => v ||= f(); };
+  const hold = (t, a, b, c, d) => rise(t, a, b) * (1 - rise(t, c, d));
+  const step = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  const lay = (c, f, mode = 'lighter') => { c.save(); c.globalCompositeOperation = mode; f(); c.restore(); };
+  const spot = (c, P, p, r, col, a) => { if (a <= 0.004) return; const q = P.proj(p); if (q && q[2] > 20) glow(c, q[0], q[1], min(1300, r * P.f / q[2]), col, min(1, a)); };
+  const at3 = (p, R, s, v) => add(p, app(R, v), s);
+  const shape = (c, q) => { c.beginPath(); for (let i = 0; i < q.length; i++) i ? c.lineTo(q[i][0], q[i][1]) : c.moveTo(q[i][0], q[i][1]); c.closePath(); };
+
+  // ---- Cameras: a shot is [t, where, looking at, lens]; a smooth path runs through them (Catmull-Rom). ----
+  function route(keys) {
+    return t => {
+      const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1];
+      let i = 0; while (t > keys[i + 1][0]) i++;
+      const [t1, b] = keys[i], [t2, d] = keys[i + 1], [t0, a] = keys[i - 1] || [2 * t1 - t2, b], [t3, e] = keys[i + 2] || [2 * t2 - t1, d], h = t2 - t1, u = (t - t1) / h, u2 = u * u, u3 = u2 * u;
+      return b.map((v, k) => { const m1 = i ? (d[k] - a[k]) / (t2 - t0) * h : 0, m2 = i < n - 2 ? (e[k] - v) / (t3 - t1) * h : 0; return (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * d[k] + (u3 - u2) * m2; });
+    };
+  }
+  let vX = 800, vY = 500; const wide = () => vX > vY * 1.05;
+  // A film is cut into takes, each with its own camera path. On a tall screen a shot may name its own lens (fifth value).
+  const takes = list => {
+    const A = list.map(([t0, keys]) => [t0, route(keys.map(k => [k[0], [...k[1], ...k[2], k[3] || 720, k[4] || (k[3] || 720) * 0.92]]))]);
+    const take = t => { let i = 0; while (i < A.length - 1 && t >= A[i + 1][0]) i++; return i; }, cam = t => { const v = A[take(t)][1](t); return aim(v.slice(0, 3), v.slice(3, 6), 0, { f: wide() ? v[6] : v[7], near: 8 }); };
+    // The eye's way through the take that t is in: what is too small, or too close to pass the lens, is left out of all of it.
+    const ways = []; cam.way = t => { const i = take(t); return ways[i] ||= { id: list[i][0], eyes: Array.from({ length: 17 }, (_, k) => { const keys = list[i][1], v = A[i][1](lerp(keys[0][0], keys[keys.length - 1][0], k / 16)); return [v[0], v[1], v[2], wide() ? v[6] : v[7]]; }) }; };
+    return cam;
+  };
+  // The largest a thing of radius r at p gets in this take, and how near the eye comes to it.
+  const biggest = (W, p, r) => { let k = 0; for (const e of W.eyes) k = max(k, r * e[3] / max(1, hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2]) - r)); return k; }, nearest = (W, p) => min(...W.eyes.map(e => hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2])));
+  // A point in front of the camera (view space) back in the world.
+  function unview(P, v) {
+    const cy = cos(P.yaw), sy = sin(P.yaw), cp = cos(P.pitch), sp = sin(P.pitch), dy = v[1] * cp + v[2] * sp, z1 = -v[1] * sp + v[2] * cp;
+    return [P.pos[0] + v[0] * cy + z1 * sy, P.pos[1] + dy, P.pos[2] - v[0] * sy + z1 * cy];
+  }
+
+  // ---- The sun's day. Elevation and bearing in degrees (bearing from north toward east, so 90 is due east). ----
+  function sunAt(T) {
+    let el, az;
+    if (T < 25) { el = lerp(-7, -1.7, T / 25); az = 90; }
+    else if (T < 36) { el = lerp(-1.7, 2.9, (T - 25) / 11); az = 90; }
+    else if (T < ACT2) { el = lerp(2.9, 10, (T - 36) / 16); az = 90; }
+    else if (T < ACT3) { el = lerp(10, 52, rise(T, ACT2, ACT3 - 4)); az = lerp(90, 140, rise(T, ACT2, ACT3)); }
+    else if (T < 150) { el = lerp(46, 11, rise(T, ACT3, 150)); az = lerp(140, 186, rise(T, ACT3, 150)); }
+    else { el = lerp(11, -1.1, rise(T, 150, 172)); az = lerp(186, 208, rise(T, 152, 172)); }
+    const e = el * deg, a = az * deg, dir = [cos(e) * sin(a), sin(e), cos(e) * cos(a)];
+    // How warm: low sun is red-gold, high sun is white; evening is redder than morning.
+    const low = 1 - rise(el, 2, 26), eve = T > 140 ? 1 : 0;
+    const col = tint(tint('#fff6e6', '#ffb05c', low), '#ff7a48', low * eve * 0.55);
+    return { el, az: a, e, dir, col, power: rise(el, -2, 6) * (0.85 + 0.35 * rise(el, 6, 40)), day: rise(el, -4, 20), eve, low };
+  }
+  // Sky colours from the top down to the horizon, mixed by the sun's height.
+  function skyCols(S) {
+    const night = ['#060b22', '#17234f', '#41386c', '#9a5a5c'], dawn = ['#1f3470', '#5a62a4', '#d88a86', '#ffc27e'], day = ['#1d62c0', '#3f8edb', '#8fcaf0', '#e2f3ff'], dusk = ['#26265e', '#6f4a88', '#e67468', '#ffb05c'];
+    const a = S.eve ? dusk : dawn, k1 = rise(S.el, -6, 1), k2 = rise(S.el, 3, 20);
+    return night.map((c, i) => tint(tint(c, a[i], k1), day[i], k2));
+  }
+
+  // ---- Clouds: heaps with a flat foot, painted once for each light of the day and laid far off in the sky. ----
+  const cloudPic = (seed, hi, m, lo) => texture(LITE ? 300 : 460, LITE ? 130 : 200, (c, w, h) => {
+    const lumps = [], n = 90;
+    for (let i = 0; i < n; i++) { const u = noise(i * 1.3 + seed), env = pow(sin(PI * clamp(u, 0.02, 0.98)), 0.8) * (0.55 + 0.45 * sin(u * 8 + seed) * sin(u * 3 + seed * 2)), y = sqrt(noise(i * 2.1 + seed)) * abs(env); lumps.push([w * (0.13 + 0.74 * u), h * (0.8 - 0.58 * y), h * (0.07 + 0.15 * noise(i + seed) * (1.1 - 0.6 * y)), y]); }
+    lumps.sort((p, q) => q[3] - p[3]);
+    for (const [x, y, r, k] of lumps) {
+      const g = c.createRadialGradient(x - r * 0.2, y - r * 0.35, 0, x, y, r), top = tint(m, hi, clamp(0.2 + 1.1 * k, 0, 1));
+      g.addColorStop(0, rgba(light(top, 0.25), 0.9)); g.addColorStop(0.5, rgba(top, 0.72)); g.addColorStop(1, rgba(tint(top, m, 0.5), 0));
+      c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    c.globalCompositeOperation = 'source-atop'; c.fillStyle = fade(c, 0, h * 0.5, 0, h * 0.95, rgba(lo, 0), rgba(lo, 0.75)); c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = fade(c, 0, h * 0.8, 0, h * 0.98, rgba(black, 0), rgba(black, 1)); c.fillRect(0, h * 0.8, w, h * 0.2);
+  });
+  const CLOUDS = lazy(() => [['#ffe6bc', '#e8a094', '#74608e'], ['#ffffff', '#e4edf6', '#a3bcd6'], ['#ffd9a0', '#e08674', '#62406e']].map(p => [0, 1, 2].map(i => cloudPic(i * 17 + 3, ...p))));
+  const steams = lazy(() => [0, 1, 2].map(i => puff(i * 7 + 11, { hi: '#ffffff', mid: '#eef1f5', lo: '#aab6c6', from: [0.3, -1], size: 160 })));
+  const smokes = lazy(() => [0, 1].map(i => puff(i * 7 + 31, { hi: '#6a5f66', mid: '#38323c', lo: '#141018', from: [0.4, -1], size: 144 })));
+
+  // ---- Water: one tile of waves laid on the sea in strips, each strip in true perspective, so the swell holds still in the
+  // world while the camera moves. A second, sparser tile is the sun's glitter. ----
+  const wrapY = (f, u, v) => lerp(f(u, v), f(u, v - 1), v);
+  const TS = LITE ? 160 : 256, waveTile = lazy(() => raster(TS, TS, (u, v, o) => {
+    const n = wrapY((a, b) => fbm(a * 5, b * 9 + 20, 4, 5, 3), u, v), m = wrapY((a, b) => fbm(a * 11, b * 17 + 40, 3, 11, 8), u, v), k = pow(1 - abs(2 * n - 1), 5), d = pow(m, 1.4);
+    const up = max(0, k * 0.9 * d * 1.9 - 0.32), dn = max(0, 0.52 - n) * 1.6;
+    if (up > dn) { o[0] = 0.86; o[1] = 0.95; o[2] = 1; o[3] = min(0.7, up); } else { o[0] = 0; o[1] = 0.05; o[2] = 0.14; o[3] = min(0.55, dn); }
+  }));
+  const glitterTile = lazy(() => raster(TS, TS, (u, v, o) => {
+    const n = wrapY((a, b) => fbm(a * 9, b * 9 + 20, 3, 9, 13), u, v), m = wrapY((a, b) => fbm(a * 13, b * 13 + 60, 2, 13, 31), u, v), k = pow(1 - abs(2 * n - 1), 5) * step(0.5, 0.72, m);
+    o[0] = 1; o[1] = 0.93; o[2] = 0.8; o[3] = clamp(k * 1.7 - 0.25, 0, 1);
+  }));
+  const pats = new WeakMap();
+  const patOf = (c, name, tile) => { let m = pats.get(c); if (!m) pats.set(c, m = {}); return m[name] ||= c.createPattern(tile, 'repeat'); };
+  // Lays a tile over the sea between screen heights: S world units to a tile, moved by (mx, mz), in a rect or round x0.
+  function seaStrips(c, P, X, y0, y1, pat, S, mx, mz, alpha, road) {
+    const { f, pos } = P, cp = cos(P.pitch), sp = sin(P.pitch), cy = cos(P.yaw), sy = sin(P.yaw), h = P.horizon, grow = LITE ? 0.06 : 0.045;
+    const reach = y => { const v1 = -y / f, dy = v1 * cp + sp; if (dy > -1e-4) return null; const t = -pos[1] / dy; return [t, t * (-v1 * sp + cp)]; };
+    for (let y = max(y0, h + 2.5); y < y1;) {
+      const dh = clamp((y - h) * grow, LITE ? 3.6 : 2.6, LITE ? 11 : 7), a = reach(y), z = reach(y + dh), m = reach(y + dh / 2); y += dh; if (!a || !z || !m) continue;
+      const k = m[0] / f, dF = (z[1] - a[1]) / dh, px = TS / S; let far = 1; while (S * far / k < 170) far *= 2; while (S * far / k > (road ? 340 : 620)) far /= 2; // tiles grow with distance, so far water does not shimmer
+      // Where one size of tile gives way to the next the waves thin out, so there is no line across the water.
+      const big = road ? 340 : 620, r0 = S * far / k, seam = 0.25 + 0.75 * clamp(far < 1 ? min((r0 - big / 2) / 60, (big - r0) / 110) : far > 1 ? min((r0 - 170) / 30, (340 - r0) / 45) : min((r0 - 170) / 30, (big - r0) / 110), 0, 1);
+      const q = px / far, ym = y - dh / 2;
+      // Screen to tile: across the screen runs along the camera's right, down the screen comes nearer.
+      const a11 = k * cy * q, a12 = dF * sy * q, a21 = -k * sy * q, a22 = dF * cy * q, e1 = (pos[0] + mx + (m[1] - ym * dF) * sy) * q, e2 = (pos[2] + mz + (m[1] - ym * dF) * cy) * q, D = a11 * a22 - a12 * a21; if (abs(D) < 1e-9) continue;
+      pat.setTransform(new DOMMatrix([a22 / D, -a21 / D, -a12 / D, a11 / D, (a12 * e2 - a22 * e1) / D, (a21 * e1 - a11 * e2) / D]));
+      c.fillStyle = pat; const air = clamp((ym - h) / 90, 0.12, 1) * seam;
+      if (road) for (const w of road.w) { c.globalAlpha = alpha * (0.4 * seam + 0.6 * air) * (1 - 0.7 * clamp((ym - h) / 1300, 0, 1)); const r = (road.r0 + (ym - h) * road.k) * w; c.fillRect(road.x - r, y - dh, 2 * r, dh + 0.6); }
+      else { c.globalAlpha = alpha * air; c.fillRect(-X, y - dh, 2 * X, dh + 0.6); }
+    }
+    c.globalAlpha = 1;
+  }
+  const seaCols = (S, cols) => [tint(tint('#0a1836', '#2f7fae', S.day), cols[3], 0.42 - 0.2 * S.day * (1 - S.low)), tint('#071430', '#1a6a9c', S.day), tint('#030a1c', '#0b4474', S.day)];
+  function skyAndSea(b, c, P, X, Y, S, T) {
+    const cols = skyCols(S), h = P.horizon, W = X * 1.06, top = -Y * 1.06, hi = min(top, h - 1500);
+    if (h > top) { b.fillStyle = fade(b, 0, hi, 0, h, cols[0], cols[1], cols[2]); b.fillRect(-W, top, 2 * W, min(h, Y * 1.06) - top + 2); }
+    const night = 1 - rise(S.el, -5, 0.5);
+    if (night > 0.02) for (let i = 0; i < 150; i++) { const q = farPoint(P, noise(i) * tau, 0.07 + 1.2 * noise(i + 9)); if (q && abs(q[0]) < W && q[1] < h - 20) disc(b, q[0], q[1], 0.8 + 1.7 * noise(i + 4), rgba(white, night * (0.35 + 0.6 * noise(i + 5)) * (0.8 + 0.2 * sin(T * 0.9 + i)))); }
+    if (h > top) {
+      // The air near the horizon.
+      const air = b.createLinearGradient(0, h - 230 * P.f / 720, 0, h); air.addColorStop(0, rgba(cols[3], 0)); air.addColorStop(0.6, rgba(cols[3], 0.5)); air.addColorStop(1, rgba(cols[3], 0.96)); b.fillStyle = air; b.fillRect(-W, h - 230 * P.f / 720, 2 * W, 231 * P.f / 720);
+    }
+    const s = farPoint(P, S.az, S.e), glowA = clamp((S.el + 7) / 9, 0, 1);
+    if (s) lay(b, () => { b.save(); b.beginPath(); b.rect(-W, top - 10, 2 * W, max(0, h - top + 12)); b.clip(); glow(b, s[0], s[1], 1000, tint(S.col, '#ff8a4a', 0.35 * S.low), 0.34 * glowA); glow(b, s[0], s[1], 340, tint(S.col, white, 0.3), 0.5 * glowA); b.restore(); });
+    if (s && s[1] - 60 < h) { b.save(); b.beginPath(); b.rect(-W, top - 10, 2 * W, h - top + 10); b.clip(); const r = 54 * P.f / 720; glow(b, s[0], s[1], r * 2.4, tint(S.col, white, 0.5), 0.8); disc(b, s[0], s[1], r, tint(S.col, white, 0.72 + 0.28 * S.day * (1 - S.eve * S.low))); b.restore(); }
+    // Clouds, painted for the light of the hour and melted from one to the next.
+    if (h > top) {
+      const n = 13, k2 = rise(S.el, 3, 20), pic = CLOUDS(), dim = 0.35 + 0.65 * rise(S.el, -7, 0);
+      b.save(); b.beginPath(); b.rect(-W, top - 5, 2 * W, h - top + 5); b.clip();
+      for (let i = 0; i < n; i++) {
+        const near = i % 3 === 0, el = near ? 11 + 9 * noise(i + 3) : 3.2 + 4 * noise(i + 3), q = farPoint(P, (i * 360 / n + 14 * noise(i) + T * 0.12) * deg, el * deg); if (!q) continue;
+        const w = (near ? 520 : 330) * (0.75 + 0.6 * noise(i + 8)) * P.f / 720, hh = w * 0.42; if (abs(q[0]) > W + w) continue;
+        for (const [set, a] of [[S.eve ? 2 : 0, 1 - k2], [1, k2]]) if (a > 0.02) { b.globalAlpha = a * dim * (near ? 0.95 : 0.8); b.drawImage(pic[set][i % 3], q[0] - w / 2, q[1] - hh * 0.8, w, hh); }
+      }
+      b.restore(); b.globalAlpha = 1;
+    }
+    if (h > Y * 1.05) return;
+    const sea = seaCols(S, cols), y0 = max(top, h);
+    const g = b.createLinearGradient(0, h, 0, h + 1100); g.addColorStop(0, tint(sea[0], cols[3], 0.55)); g.addColorStop(0.05, sea[0]); g.addColorStop(0.35, sea[1]); g.addColorStop(1, sea[2]); b.fillStyle = g; b.fillRect(-W, y0, 2 * W, Y * 1.06 - y0);
+    if (without('water')) return;
+    const w1 = patOf(b, 'wave', waveTile()); seaStrips(b, P, W, y0, Y * 1.06, w1, 760, T * 26, T * 14, 0.3 + 0.42 * S.day);
+    if (!LITE) seaStrips(b, P, W, y0, Y * 1.06, w1, 1330, -T * 17, T * 22, 0.2 + 0.3 * S.day);
+    const shine1 = rise(S.el, -1.6, 2.5); if (s && shine1 > 0.01) lay(b, () => { b.fillStyle = tint(S.col, white, 0.1); const reach = { x: s[0], r0: 46, k: 0.42 + 0.5 * (1 - S.low), w: LITE ? [1, 0.5] : [1, 0.7, 0.4] }; seaStrips(b, P, W, y0, Y * 1.06, patOf(b, 'glit', glitterTile()), 420, T * 34, -T * 12, 0.8 * shine1 * (0.55 + 0.45 * S.low), reach); });
+  }
+  // The cuts that put the still scenery in true order, chosen once by a long search (kit: depth.tree and its plan), so a phone does
+  // not have to look for them. [full, light][acts 1 and 2, act 3]. Made again whenever that scenery changes; an old one is ignored.
+  const PLAN = [['4186        lxj 2b24 91 hu 8p2 5k 22o 0 0       0   5k 3m          0                1p 5 0  0    5j7 4n9 0 1hc 3o       4        29s                      w5 2 2                              e8       0 18g                 e8 0 0 aq   3k 5c 1s   3k        1xc lh 0      0 1s 1s         3k 1s 1s 0     0    74 0   0   8w 1s 0    0   1s 0   0   e8 lc                              5c 5c 8w 1s         cg        ao             1 n4 8w 8w 5c 0 1s  5c 1s  1s  5c      0      hs          g0                 ke8 qo                         1a8 ea 1vk                      hy    2                1s 0                ld 1ds  n4  3p 4e9 0 56o g8 0 2                   1s           18g 0 4             6       1kw 16o sg 5c cj 0         7a 3k 1s   3m 1s  0       3 0  1   8w 0    0 74 0  0   8w 1s 0    3k   1s   0 1s 0   0   0 e8   hs 0 1s   0 0  3k    0   3k             cg 4g0 ao          hs        11c 134 3k     lc   lc   41x qo hs 8w 76   0           0 1s   76  1s 0  0   4 1s      n4 280 24g p2   cg e8 0     11c 3k      26c 0 3k 5g    0        sm 74 0     3k 0   0  0  1vm    ow   74 sm 76 0 5c  1s  0   77 1s 0  0    1a8 1s   6     jk  1s 1s 3k 0  1s    0    0 6     3k 0   3 5   0     w0 3k n4 0      0 0    qo 3k 0   0   74 0   1s 0   lc 1s 3k 0    5c  0  e8 0  3k 0  3k   268 1l jk   0 3k    1s    cg               5c ao 3k   ce    0   74           495 6f5 6ma si d e       3k e 1s      5c     0     83q 1s0 2gy 9 2 ao ao 0 0 2     0 0 2   74 74 3m 0   0  3l     76 3k   3k  3l 3m     0   0  75       2rk 11c 1kw 1j4  lc 0  1a8 n4 qo jk 1s  g0 5l 1s       0  ck hs 5j 8 0   0   3k 1s   8 3k  0   5c  2 1s 1s       7            8w   1s    lc 74  0   1s  av 9 e8 3m 1s 0  0  2 1s 0  0 5c 0 2 b 0   0   3 3q 0         0   0  0   ay 3l 0 0  0   4 3m 0       1s  0   0   14w n4 ld hw 2 e8  e8 0 ao  8w 0  0 3k   1s 1s   ao ao 0  9 1s 3e   0   8w 1s   0 0    0 0  0  0       8w 0 0    0  ao 1s 0  74 8 0   0    0 ow lc  ow 74 1s  1s  5c  1s 1s 3k 2  0       3k  0  jk  74 0 3k 0  1s 0   3k 0 1s  5 3l 0   1s  0  0   3             k5e a 5   5     8 9       vb9       8ee 1s 0   d6q 1z4 3k gb 5c hs     0 1s   0 3k 3n 1s   5c     3q 0    aw 8w 1s   ax 75 5c   5   0   1s 5 74     3n 1s    0 1s    0     0     0 1s      7eo 5c 5j 1s  8z 1 0   0       92 5c 1s 0   3n 0       0  3k 1s  6h8 7nk agw 9fk 6ti 3k  0  7gg 0   6h2 5j  0 0 1s  4 0   0   8xs 5e 0  1s 0   77k b        7ep 70m 5c 0 7 1s   6rk n21 7uo 685 5j  0 0   3o 0 0       m84 74 5 0 1s     1s 3k  1s    85c 7gg 6yp ou9 37q 5j 2 1s     3k 0  7gg 2dk 1za 3k  2 0    5q8 4xx 9 3k  5c 8w 1s  5c 0     5on 0  51c 4zk 2bi ao 9  0 1s 0  0  5c 3n 3q 1s   1v 0  2   1s 1s    4sg hms 1s 1s 1s      5   1vq 9 0 3e   3k 3    hkz 5 0 1s    0 g0 hx 0 1s  1y        1s        3gh 286 9 1s 2   1s 3e   ao 3k 0    3k  0   340 340 30g idi 9 1s  0  1s 1s    ft0 5c 3k 1s    1s   5    41s 22p 2yt 3eo etg 1s 5 74 0 1s 0 0  0  0 1s 1s      5   2o0 2io 2o1 e0x eiu g0 3k 0    9 0  3k  1v 2 1s        1s   51h dfo 0 cg 3k 1s 0 0 1s 1s     5    268 874 3np a2q u8 g0 g0 g0 1s   0   0  cg       1s 1s      1hh sg cg 0 3   0  3k      3k 0  0 ap xs 668 1mo 1hc jk ow hv g6 3k 0  0 0  as 1s  0  5c 1s  1s  0   5c       5c 0 0 0  0   3k 3k 0   5c 0   1s   8w 0  1s  0   4sg 5 3o    7   0 atc 35s lk le ao ao ao 1s 2     3m 0   0  3l     5c 5c          2    g0 g0 g0 1s 0 2     0 0 2     0 0 2   1fk cb hs 1   u8 1   hs 3l 0 0   1hg lc 0  5c  4 1s   1fk 74 3l 1s 1s   0  5c  5c  3k 0  8w  ao   77 0 1s  0    3k   0  2   cg  n4 74      3k 4 0  1s  1s 5c   5c 0 1s 1s   1s 0   1j4 1ob hs 1   g0 0 qo 1   e8 3l 1s 1s   lc e8 0 3k 0 0 g0 1s 1s 0 0  jk 3o 6     ao 1s   8w 0 0 3k   3k 5c   0   0    1s 5 0 0   6  0  0   oy w0 5c     u8 0     qo g0 5c ao  77 0 1s  1s  1s  1s   79 0     0  7a 0 0  0 0 0 0     1s  0   ap 77 74 0 1s  0    ao  1s 3k   3o  1s 0     8 134 16o 1ds 1ds 134 ow 3k          7 3k   5c   1s  1s 5c 3k           0 0 hy       78  3k           1xc 1s 1s  3     1mo  0 1s       ow 4 3k 4   0 1s   74 0   1     0 cg 5c 0 1s  0 0 1s 1s   0      e8 0 0 1s   0 ow 8w 1s 5c    0  0 e8  8w       5c 0    qo 0 0 0 0 1s  0 0 1s 0  3k   5 5c  0   3k    0 1s 1s    5    3k 0  0  ao 0 3k 0  0     ao 3   0 0   8w 0 0 0 0 1s   0 0  5 0     0     74 0  0  0   3k   0  1s 0 1s 1w          5   0   3k 9   1s 8w 74 0 0        1p    cg 1s   0  9   43k 280 av qo 74 lc cg 3k 8w  0 3k   1s 0   0 3k   1s 0   ao 0   74 0 3k   1s 0   0   5c 1s 0  1s 0  0  20w 5k 5j 1s  0  0 2 2    2 0 5c 2    0 0 2 2    ow 5c 5c 0    0    1s     1s 0     hs ao 0 0 0 1s 0 1w        0    5     5 1s    0    1s   1s 0 0  9 74 1s 3p 0 1s  0          1s 1s  1s  cg e8  cg  2 0 3k   1s 1s   0 3k   1s 1s   0 0 5 0    0    9 0  1s  8 3k 3k 0   0  3k 3k 0     6y 9 1s   1s  0  3q 5   0   1s 1   1s  8 9 1s  1s   3k 1s  6bt beo 1vm 2 6 0                          ao    ao    au 8w ao cg 0    0     n4  g0  n4  ea 3k 2     1s 2   3k        74 74 3m 0   0  3l     22o zq ax 7 8 0   0   3     ao 8 0   0   5c  0   ee 0       1s 3k      xs lc 0  0 0 7 1tq 8 5c 0 1s   3k 1s  cm 92 5 0  3p 0       0  1s 0        0        1fk g0 n4 8w e8 1s 0   0 5c 0    1s 1s   74 1s 0  74 8 0   0    jk jk 74 1s 0  74 8 0   0    1s 0  74 8 0   0    0   ax 134 74 ap 1s 0        3   3 1s  2   1s  2   77 3k 0  0 2 0       3m a 0        0   79 3k 3l 0       0  5c 0  0   16r lc sg hs 3k ao 8w  0 3k   1s 0   74 1s 0  74 8 0   0    ao 1s 0  74 8 0   0    0 8 w0 8w e8 1s 1x 1v 0       3k 1s        5c 2 0  0   0  5c 1s 1s    5c 1s 0         8w 8w 3k 0 0  ao  8w 0  0 3k   1s 0    a 0  1s  0       407 3y9 0 16o 3 4     76   3o     4 76   3n         5 e8 e8 n4 n4 ow qo sg u8 g0     0   74   8w   ao   0     0  3 1s 0                 2   sg 14w  1a8 1a8 sg  14w  1a8 1a8 ow 5c                   7a 5c             ao  ao  75 3m 3l 3m     0   0    0  0      ea       8        5c       1s       1s 3k       0    1s  0           7ev 2x5 6te si d   e     3k e 5c     0   1s        2gw 7k0 hs w1 e8  cg  ao  74 5c 0  1ad w5 2dh 5l 0        lc 5j sg 3q 0 5 0   ch 0 0              1s   5c  0   ar 3k        3o 6  2   1s 0  ow 3k   3k 74 1s  5c 3k            3 3k   2    1s   5c 1s  0  2     ea 2 hs 5j 0       0 3k  8w  8w      8w         2 ao  76 3l 3m     0   0  75       ao 0 0 2     0 0 2   74 0    74 3m 0   0  3l     1s 74 0 e8 0     0       0 1s   74             ax lc u9 5c 0  3k 3k 0       3k 0  1s 3k 0  e8 3k 3k 75 79 0  1s 1v        0  0 0  8w 0   2 1s  1s   4 0  1s  1s  av zk 2 1s   1s 0   11c  zk 1ds hs n4 ao g0 5c 0   1s   1s 5c 0    8 3k 3k  0    3q  1s 0  74 8 0   0    hs jk 74 1s 0  74 8 0   0    1s 0  74 8 0   0    0 lc 74 1s 0  0  3k 0  2 0 0   n4 1s  0  5c 5c 0  1s 0  d   3q 3k d    1s   l34 qw 6 8w 1vk 3n 2 0 2 2     e8 e8 e8 e8 e8 e8 e8 qo   qo   qo   e8 0   1s 0 0   0 0 0  0  1s                               8w 1s   0 8w 1vk 3n 2 0 2 2     e8 e8 e8 e8 e8 e8 e8 xs   w0   u8   e8 0   1s 0 0   0 0 0  0  1s                               8w 1s  0 2 2 az hu 6     1s 5c     0    hu 6     1s 1s     0    sg 14w  1a8 1a8 sg  14w  1a8 1a8 ow 5c                   77 ao  ao  75 3m 3l 3m     0   0    0  0      5c             3 ao    ao    ar n4  g0  n4  ea 3k 2     1s 2   3k        8w ao cg 0    0     0                          6 c5c 6f6 5c 3k                      qo 0 1s 1s 1s 1s g0 a 1     3m  1s 1s 1s       6ps 5s0 1og 1s 3k 7 74 0   2     0  0  0   0   2      lo az 3k 3m      1s   2   1s   0 ao        1s   b1 0 74      1s   0 ao        1s   jk 0 0 0 0 0  lk g0 2      5j 0 74        0 ao          ax 8w   0 74        8w   0 74        g0 ao 0 0 0 7 1hi       zk 1kw sg e8 2 e8 cg  1s 3k  0  5c 0    5d 3o 0 0  0  5c 1y 0  0        5c 0    74 1s 0  74 8 0   0    lc 8w 0  n4 74 74 8 ao 8w  0 3k   1s 0   74 5c 1s 0   1y 1s   1w 2   0          0   3k  0 e8 as 8 0 1s 0        1s  8 3l 0       0  1s   8w 1s 1s   1s   74 75 3 0        2   75 0       3k  0  bsw 75s 740 5ts 1fk 5c 0 6 0   2     1s 0   2     0  1s 0    lk ax 3k 3m      1s   2   1s   0 ao        1s   av 0 74      1s   0 ao        1s   lc 0 hs hs 8 3l           lo hs 2       3q 0 ao          0 74        az 8w   0 74        8w   0 74        g0 ao 0 0 0 w1 0            0                9 cg 3k 2     3m 2     1s  8w 0 1s 1u          134 134 2kg 2io  w0 sj 14w qo 0  n4 1fk 1a8 1s 0   g0 0  134 e8 e8 sg 8w 74 74 g0       cg  1s 0  74 8 0   0      5c 8 1x 0       1s   1s       8 1s 1s   0   0   8 74 1 3l 0       1s  1s   75 1 0   0  1s   fev 2rt bk0 5a8 hs 5j at 2       0 4 1 6         9 1s 0  0    1og ao 1s 0  0    5c g0 0 0     1s   5c 0 0    cg 3k 0    0    3k 0    0    1s 74 1s e8 0     0       xs hs 0 0 0 av 9 lc sh ao 3k 3k 3n 0       0  3n 0       0  3k 0  2 0  0 e8 8w 1s 5c 1s 1s  0 3n a 0        a 0        3k 1s   3   5c  0  zk 1s0 ao cg 2 cg ao  0 3k   3k 0 0   0 1s 0  0  5c 3n 0        74 0 0  0  zk g0 8w 0  n4 74 74 8 74 5c 1s 0   1x 1w 2   0       1s   ao 8w  0 3k   1s 0      cg 1s 0  74 8 0   0    0   2 1s  ap 5e 1s 0        0       1s a         5c 0  0  lc 74 1s 0  0  2 3k 74 0   0       0 hs 3k  3   le 3k 0  3 0   3  1s  0       3k 3k 0        0 3l 0       0   3 4sg 0 1c6 79 1   aw hs  ow  qo ow 74 e8 e9 7       0     1s     3k         cg 3k 6 1        8 0   0    1s   9 8w 3m 0 0       1s   b 1s  0  3m 3l 0       1s  1s   20w xs 8w ao g0 3k 8 0   0   1s 0  74 8 0   0    cg 1s 0  74 8 0   0    0   u8 8 74 1s   74 74 5c 0  6   3k 59 1s   0    ow n4  1s 1s 3k    3k 0   6 0  75 0       1s  1s  a4g 6yo 79 3k 0  0  0 u8 1xc 1a8 8   cg 3k 3k 74 74 0  0   0   0   ow 3k   1s  1s  0  cg 0  3k 1s   0    0 ak   1s 0  0  2dc qo    cg 0 3k 0    5c 0   0 1s  0   au    0  0  3k sg ao at 0  8w 74 0  0   0  0  8 0   0   3k 3k     1s        0 1s   74             2h0 1kw 1z4 7 ow ao 2 8w 0 0  5c 0    0 1s 0  0  5c e 3k  1s  1v 0       5c 3k  1s   74 1s 0  74 8 0   0    3k   3k   7 jk jk 74 1s 0  74 8 0   0    1s 0  74 8 0   0    0   3k   2   8 6 8w 5i 0 0  7 0        0   b 1 7 0   1s 0       7 0   5d 5g 1s   0       1s 0        3k 1s        si 287 74 7 sl 6          0   e8   e8 e8 hs n4 ow ow ow e8      ao cg cg 1s  0  5c    0   lg 3         77         8 5c        5c     9            ea       8        1s        6    1s   1s    3k       1s  0     0            2 9 1fk 8               400 2 5 lc lc    lc    lh 14w  sg cg 2    0 0 2     0 0 2     0 0 2   5c         8w ao cg 0    0     0                          e8 e8 e8 e8 0 2     0 2     3m 0   0  3l          3pc  2gw 1s   24g      3k0   18g 76 5c    3k  3l 3m     0   0  75       u8  at e8  e8  u8 0 74   1    0 3k    1s  8w  0      5c 1s     5c                                1s 1     5c       3k     ','7336  sjl 88w 8w 1hc 0 le 3k 1     eb     0     1s                 3k 1     eb     0     1s                 280 1s 0 0 0                 3k                                                 ow zk 3k 0       ow               1s 1     eb   0     1s                1vk                ox cg 0  5c                              5mp 1xl xs    cg g0 g0 g0 n4 ow qo qo qo sg u8 0 qz 0 1s  0   b 0 0  0  1s 3k          cg      0 1s  1s 0   1s 5c 5c 5c 0 8 3k    5c  0    3k 74 1s   3k 3k 0   1s0 sk 0              3k                    0          1s 5c cg e8 u8 w0 zk 1s     1s e8 0 0      74    0  74    0  adc 280 2m8 74 8w                1 5c       2         134 5c               2 e8            8w           8 hy 2       74          2                 0                   4zk 0 e8                  5c                 3k 5c            74 2             u8                     1xc                hs              11c              5c 5c ao ao 0  1s 3k 0    62o 22o 1c0                 0 3k          3b4 3                                                 22o                        1s                  2m8 16o                         0                                               0       1ds                 0                  505c 3jgg 1j9 wjk 35s 8w lc                              1s 5c 5c         cg        ao             1 g0 5c 5c 74 1s  1s  1s  1s           hs          g0                 3k 1c0 0 g0 0         0         0              8w 1s             3k                             3k             1l 1s 1s 0              e80 da8 668 0 w6      1j4 4             8 2                         24g 4 1u 1s 0    0   0 u8 3k 3k  0   5c       0  3k 74     0 3k     1s 0   0  1s  5k 3m          0                hs          680 0 hs        3gg      11c 134 3k     lc   lc   4n9 w0 g0 e8   3k 3k    0   1s  1s   g6 0   6y  3k     8w 76   0           4 1s      n4 2o0 2kg p2   cg 2bk     g0 0     11c 3k     24k 0 3k 5g    0        sm 74 0     3k 0   0  0  1tu    ow   74 sm 76 0 5c  1s  0   77 1s 0  0    18g 1s   6     jk  1s 1s    1s    0    0 6     5c 0   3k 3 5   0  0     hs 3k lc 0     0 0   cg 74 0  0  3k 0  0  g0 3k 0   0 0  ao 0    1s 0   3q 5k 5j ow 0  0   0                  lc             4cl 0 1hc 3o       4        29s                      w5 2 2                              74          5c  u8                      2 81s 62o g0      0                2ww 3k 3k 5c   0 0 0  0                                11c 1 hs 4                        oz as 0     1s       3k      78 78 0     1s       77           2                     1     78 lf   78 0     1s       77           29s 3k 1q8 0                  5c                           e8 134 1     78 lf   78 0     1s       77             0 1     78 0     1s                             0                 1s 1     78 0     1s                              ce8 xs 78       e8 3l 74 0 1s 0                         0     1l jk         cg hs  as 1a8                           cg 0   0 3k 3     1s  3k 0   1s            5vk 2m8 qo lc ao 0               1hc 74 0  1s       1s 1s   ao 0  8w 0 0 0     3m            0                           2bk 0 1 w0     qo 3k            6 3k 3k 3k 3k 3k 1s         0         3k 5c            74 2       at 0       2dc 134 3k 8w   0                    74 1     lf   78 0     1s       77         1s            1og 5c         1s 0                 lc     zn 1s                     26pu adc 3b4 22o g0 0 sg 1og 1ds sg 0     1s     0   1s  0   g0     e8 0  0   cg   0 1s    1s 1s    0 0  1s 0    jk jk jk zk g0     cg   0 1s    1s 1s    0 0  1s 0    e8 0  0   cg 0  0   0 1s    1s 1s    0 0  1s 0    1q8 e8                         le 3m 1   0 3k 0 e5 3l         3uq w0 8w                  16o                 1s        1og e8                         ht 0 3k 0 e4      3l    9s0 1m 0   5c 0 9 b 3k   d    1s  74   0 3k 0  8w      1s 3k 0      3l 0   xs 2dc w0 8w                            0 0 ao 0     1s     0   1s  0   ak     0  w0 8w                  sg           al 0      xs 1a8       zk 5     1s g0 lc  18g jk 0     ao    8w   1s 1s    0 0  1s 0    cg 0  0   0 1s    1s 1s    0 0  1s 0    w0 8w                  1s2 zl g0       1s  0   hs       0    ox at 0               g74 3n 0                 0                 4g0 5c 3k ao 3k 1s   0 0   1s 4                           3k 3k 4         1s                                                      4ao 24g 1 hs 0                       zn     79   lg 16u 4 77 78         0     1s       5 77 78         0     1s               1 1s                     3k     2      zn     79   lg 16u 4 77 78         0     1s       5 77 78         0     1s               cg 134 1     77     lg 77 78         0     1s                               cg 1     77     lg 77 78         0     1s         0                                       oe8 lc 4xs 3             26d 134              3k 74 1s                        hs e8 ao 1s            1s             1 474 u8 1s     1kw                                      340 1ds 1s 0     u8 0                        0 1a8                            1s         9s0 4e8 3k jk                 8w                 74 5c            ao 2             6 2                   5 8w                w2          0              cjk 4u8 cg 134 zq ao                 74  0   5c    3k 0               2 11c 5c        lc lc n4 n4 ow ow ow ow 3 5c        ao   74     ec       3 0       139 5k 0 1s  1hc 74 134 1s 0   0   2                1s   5c w0 8w 1s  1s  ao cg 1s  8w 1s  3k 74 74 74 74 74 0        0 3k                                 1z4 1xc 1s 5c                  8 2             2 hs                 cg            1vk 5c 3k 8w   0                                   2ps cg hv 2       sk 2 77 78         0     1s        2     lc    qo   0 0 0 cg cg cg cg 0   1s   0  0   3k 1s                  16t ao     hw    0                                      7t5 79j f5z sj 4sg 1s  4n4  4jk  a4l 347 4sg 0 1c6 79 1   aw hs  ow  qo ow 74 e8 e9 7       0     1s     3k         cg 3k 6 1        8 0   0    1s   9 8w 3m 0 0       1s   b 1s  0  3m 3l 0       1s  1s   20w xs 8w ao g0 3k 8 0   0   1s 0  74 8 0   0    cg 1s 0  74 8 0   0    0   u8 8 74 1s   74 74 5c 0  6   3k 59 1s   0    ow n4  1s 1s 3k    3k 0   6 0  75 0       1s  1s  66e 4jk 1s0 2rk 11c 1kw 1j4  lc 0  1a8 n4 qo jk 1s  g0 5l 1s       0  ck hs 5j 8 0   0   3k 1s   8 3k  0   5c  2 1s 1s       7            8w   1s    lc 74  0   1s  ax e8 3m 1s 0  0  2 1s 0  0 5c 0 2 b 0   0   3 3q 0         0   0  0   29t av w1 ay 3l 0 0  0   79 0       0 0  0  14w n4 ld hw 2 e8  e8 0 ao  8w 0  0 3k   1s 1s   ao ao 0  9 1s 3e   0   8w 1s   0 0    0 0  0  0       8w 0 0    0  ao 1s 0  74 8 0   0    0 1s        1 hs g0 3k 3k  1s 1s 0       1s 0   ao  0 74 3k 0   5c  0 1s 4 0  0                      a4g 6yo 79 3k 0  0  0 u8 1xc 1a8 8   cg 3k 3k 74 74 0  0   0   0   ow 3k   1s  1s  0  cg 0  3k 1s   0    0 ak   1s 0  0  2dc qo    cg 0 3k 0    5c 0   0 1s  0   au    0  0  3k sg ao at 0  8w 74 0  0   0  0  8 0   0   3k 3k     1s        0 1s   74             2h0 1kw 1z4 7 ow ao 2 8w 0 0  5c 0    0 1s 0  0  5c e 3k  1s  1v 0       5c 3k  1s   74 1s 0  74 8 0   0    3k   3k   7 jk jk 74 1s 0  74 8 0   0    1s 0  74 8 0   0    0   3k   2   8 6 8w 5i 0 0  7 0        0   b 1 7 0   1s 0       7 0   5d 5g 1s   0       1s 0        3k 1s        si 287 74 f sl 6          0   e8   e8 e8 hs n4 ow ow ow e8      ao cg cg 1s  0  5c    0   lf 78         3         e 5c        cg     d            ea       8        1s        6    1s   1s    3k       1s  0     0            2 9 1vk 1hc       2 5 ow lc    lc    lh 11c  sg 74 2    0 0 2     0 0 2     0 0 2   5c         8w ao cg 0    0     0                          e8 e8 e8 e8 0 2     0 2     3m 0   0  3l     8              18g  280  1z4      24g       18g   1j4 ao        ed lc  ow   lc   lc  14w 0 74   1    aq 0 1     3l 3m     0   0  ap          0  0 1s       cg ao 1          ow 5c 1s   5c       3k                            0      k8y a 5   5     8 9       ybp       beo daa 1z4 3k gb 5c hs     0 1s   0 3k 3n 1s   5c     3q 0    aw 8w 1s   ax 75 5c   5   0   1s 5 74     3n 1s    0 1s    0     0     0 1s      agw 9   8g6 1s 0   7eo 5c 5j 1s  8z 1 0   0       92 5c 1s 0   3n 0       0  3k 1s  6j0 sg0 3q 0    7nk 9hc 7i8 0   7k4 1z4 8w 0     1s 1s     hs 5k 0  1p 5 0  0    3k 1s 1s 0    0   5c 0  0  74 1s 0   0  1s 0  0  7cw b 1s 0         6rq 3k  0  8xs 8 0   6fa 5j  0 0 1s  4 0   0   7ep 70m 5c 0 7 1s   6rk n21 7uo 685 5j  0 0   3o 0 0       m84 74 5 0 1s     1s 3k  1s    85c 7gg 6yp ou9 37q 5j 2 1s     3k 0  7gg 2dk 1za 3k  2 0    5q8 4xx 9 3k  5c 8w 1s  5c 0     5on 0  51c 4zk 2bi ao 9  0 1s 0  0  5c 3n 3q 1s   1v 0  2   1s 1s    4sg hms 1s 1s 1s      5   1vq 9 0 3e   3k 3    hkz 5 0 1s    0 g0 hx 0 1s  1y        1s        3gh 286 9 1s 2   1s 3e   ao 3k 0    3k  0   340 340 30g idi 9 1s  0  1s 1s    ft0 5c 3k 1s    1s   5    41s 22p 2yt 3eo etg 1s 5 74 0 1s 0 0  0  0 1s 1s      5   2o0 2io 2o1 e0x eiu g0 3k 0    9 0  3k  1v 2 1s        1s   51h dfo 0 cg 3k 1s 0 0 1s 1s     5    268 874 3np a2q u8 g0 g0 g0 1s   0   0  cg       1s 1s      1hh sg cg 0 3   0  3k      3k 0  0 ap xs 668 1mo 1hc jk ow hv g6 3k 0  0 0  as 1s  0  5c 1s  1s  0   5c       5c 0 0 0  0   3k 3k 0   5c 0   1s   8w 0  1s  0   4sg 5 3o    7   0 atc 35s lk le ao ao ao 1s 2     3m 0   0  3l     5c 5c          2    g0 g0 g0 1s 0 2     0 0 2     0 0 2   1fk cb hs 1   u8 1   hs 3l 0 0   1hg lc 0  5c  4 1s   1fk 74 3l 1s 1s   0  5c  5c  3k 0  8w  ao   77 0 1s  0    3k   0  2   cg  n4 74      3k 4 0  1s  1s 5c   5c 0 1s 1s   1s 0   1j4 1ob hs 1   g0 0 qo 1   e8 3l 1s 1s   lc e8 0 3k 0 0 g0 1s 1s 0 0  jk 3o 6     ao 1s   8w 0 0 3k   3k 5c   0   0    1s 5 0 0   6  0  0   oy w0 5c     u8 0     qo g0 5c ao  77 0 1s  1s  1s  1s   79 0     0  7a 0 0  0 0 0 0     1s  0   ap 77 74 0 1s  0    ao  1s 3k   3o  1s 0     8 134 16o 1ds 1ds 134 ow 3k          7 3k   5c   1s  1s 5c 3k           0 0 hy       78  3k           1xc 1s 1s  3     1mo  0 1s       ow 4 3k 4   0 1s   74 0   1     0 cg 5c 0 1s  0 0 1s 1s   0      e8 0 0 1s   0 ow 8w 1s 5c    0  0 e8  8w       5c 0    qo 0 0 0 0 1s  0 0 1s 0  3k   5 5c  0   3k    0 1s 1s    5    3k 0  0  ao 0 3k 0  0     ao 3   0 0   8w 0 0 0 0 1s   0 0  5 0     0     74 0  0  0   3k   0  1s 0 1s 1w          5   0   3k 9   1s 8w 74 0 0        1p    cg 1s   0  9   43k 280 av qo 74 lc cg 3k 8w  0 3k   1s 0   0 3k   1s 0   ao 0   74 0 3k   1s 0   0   5c 1s 0  1s 0  0  20w 5k 5j 1s  0  0 2 2    2 0 5c 2    0 0 2 2    ow 5c 5c 0    0    1s     1s 0     hs ao 0 0 0 1s 0 1w        0    5     5 1s    0    1s   1s 0 0  9 74 1s 3p 0 1s  0          1s 1s  1s  cg e8  cg  2 0 3k   1s 1s   0 3k   1s 1s   0 0 5 0    0    9 0  1s  8 3k 3k 0   0  3k 3k 0     6y 9 1s   1s  0  1s  5   8 9 1s  1s   3k 1s  1s 1    7m1 cqx 493 beo 1vm 2 6 0                          ao    ao    au 8w ao cg 0    0     n4  g0  n4  ea 3k 2     1s 2   3k        74 74 3m 0   0  3l     22o zq ax 7 8 0   0   3     ao 8 0   0   5c  0   ee 0       1s 3k      xs lc 0  0 0 7 1tq 8 5c 0 1s   3k 1s  cm 92 5 0  3p 0       0  1s 0        0        1fk g0 n4 8w e8 1s 0   0 5c 0    1s 1s   74 1s 0  74 8 0   0    jk jk 74 1s 0  74 8 0   0    1s 0  74 8 0   0    0   ax 134 74 ap 1s 0        3   3 1s  2   1s  2   77 3k 0  0 2 0       3m a 0        0   79 3k 3l 0       0  5c 0  0   16r lc sg hs 3k ao 8w  0 3k   1s 0   74 1s 0  74 8 0   0    ao 1s 0  74 8 0   0    0 8 w0 8w e8 1s 1x 1v 0       3k 1s        5c 2 0  0   0  5c 1s 1s    5c 1s 0         8w 8w 3k 0 0  ao  8w 0  0 3k   1s 0    a 0  1s  0       2gw 6yo 2kg ea 2 ao ao 0 0 2     0 0 2   74 74 3m 0   0  3l     3k 74 0 e8 0     0      3   2   lj w1 e8  cg  ao  74 5c 0  1ad w5 2dh 5l 0        lc 5j sg 3q 0 5 0   ch 0 0              1s   5c  0   ar 3k        3o 6  2   1s 0  ow 3k   3k 74 1s  5c 3k            3 3k   2    1s   5c 1s  0  2           0 1s   74             ax lc u9 5c 0  3k 3k 0       3k 0  1s 3k 0  e8 3k 3k 75 79 0  1s 1v        0  0 0  8w 0   2 1s  1s   4 0  1s  1s  av zk 2 1s   1s 0   11c  zk 1ds hs n4 ao g0 5c 0   1s   1s 5c 0    8 3k 3k  0    3q  1s 0  74 8 0   0    hs jk 74 1s 0  74 8 0   0    1s 0  74 8 0   0    0 lc 74 1s 0  0  3k 0  2 0 0   n4 1s  0  5c 5c 0  1s 0  d   3q 3k d    1s   3uo 1s7 f e cg     d        5c        zk lg 4         77         5 e8 e8 n4 n4 ow qo sg u8 g0     0   74   8w   ao   0     0  3 1s 0                 ea       8        5c       1s       1s 3k       0    1s  0           2     1mo    1z4  24g 24g 134 ee 5c    5c                              hs  hs   hs  w0 lc 0   0   0  0 1    1s 1    0  1s  e8    0      0 hs 3k 2        cg 1s       3bb l34 qw 6 8w 1vk 3n 2 0 2 2     e8 e8 e8 e8 e8 e8 e8 qo   qo   qo   e8 0   1s 0 0   0 0 0  0  1s                               8w 1s   0 8w 1vk 3n 2 0 2 2     e8 e8 e8 e8 e8 e8 e8 xs   w0   u8   e8 0   1s 0 0   0 0 0  0  1s                               8w 1s  0 2 2 az hu 6     1s 5c     0    hu 6     1s 1s     0    sg 14w  1a8 1a8 sg  14w  1a8 1a8 ow 5c                   77 ao  ao  75 3m 3l 3m     0   0    0  0      5c             3 ao    ao    ar n4  g0  n4  ea 3k 2     1s 2   3k        8w ao cg 0    0     0                          6 c5c 6f6 5c 3k                      qo 0 1s 1s 1s 1s g0 a 1     3m  1s 1s 1s       6ps 5s0 1og 1s 3k 7 74 0   2     0  0  0   0   2      lo az 3k 3m      1s   2   1s   0 ao        1s   b1 0 74      1s   0 ao        1s   jk 0 0 0 0 0  lk g0 2      5j 0 74        0 ao          ax 8w   0 74        8w   0 74        g0 ao 0 0 0 7 1hi       zk 1kw sg e8 2 e8 cg  1s 3k  0  5c 0    5d 3o 0 0  0  5c 1y 0  0        5c 0    74 1s 0  74 8 0   0    lc 8w 0  n4 74 74 8 ao 8w  0 3k   1s 0   74 5c 1s 0   1y 1s   1w 2   0          0   3k  0 e8 as 8 0 1s 0        1s  8 3l 0       0  1s   8w 1s 1s   1s   74 75 3 0        2   75 0       3k  0  bsw 75s 740 5ts 1fk 5c 0 6 0   2     1s 0   2     0  1s 0    lk ax 3k 3m      1s   2   1s   0 ao        1s   av 0 74      1s   0 ao        1s   lc 0 hs hs 8 3l           lo hs 2       3q 0 ao          0 74        az 8w   0 74        8w   0 74        g0 ao 0 0 0 w1 0            0                9 cg 3k 2     3m 2     1s  8w 0 1s 1u          134 134 2kg 2io  w0 sj 14w qo 0  n4 1fk 1a8 1s 0   g0 0  134 e8 e8 sg 8w 74 74 g0       cg  1s 0  74 8 0   0      5c 8 1x 0       1s   1s       8 1s 1s   0   0   8 74 1 3l 0       1s  1s   75 1 0   0  1s   e80 1vm aq si 8   9     3k 8 1s      1s     1s     9 2 ao ao 0 0 2     0 0 2   74 74 3m 0   0  3l     76 3k   3k  3l 3m     0   0  75       5a8 hs 5j at 2       0 4 1 6         9 1s 0  0    1og ao 1s 0  0    5c g0 0 0     1s   5c 0 0    cg 3k 0    0    3k 0    0    1s 74 1s e8 0     0       xs hs 0 0 0 av 9 lc sh ao 3k 3k 3n 0       0  3n 0       0  3k 0  2 0  0 e8 8w 1s 5c 1s 1s  0 3n a 0        a 0        3k 1s   3   5c  0  zk 1s0 ao cg 2 cg ao  0 3k   3k 0 0   0 1s 0  0  5c 3n 0        74 0 0  0  zk g0 8w 0  n4 74 74 8 74 5c 1s 0   1x 1w 2   0       1s   ao 8w  0 3k   1s 0      cg 1s 0  74 8 0   0    0   2 1s  ap 5e 1s 0        0       1s a         5c 0  0  lc 74 1s 0  0  2 3k 74 0   0       0 hs 3k  3   le 3k 0  3 0   3  1s  0       3k 3k 0        0 3l 0       0  '],['2731        1hi 2yv pbv sg e8                      ow qo 56o 3sw 3k0 0 0 0  4hs 3q 1s   jk a 0  0   8w 2   9 74 4 0 0   3n   0  5c  0 74 35x 4cg 2gw 2gw 22o 3k 0     1j4 w0 0 1 3    77 3m       0        3k 3q 1s        5g       1w  0       0  u8  2                         1mo 0     8w 1p 0   1s n4 8w  1s 0    0   1s 0  3k 74 0  3k   1s 0      0    ed g0 0 0        1s 7a  0 0   0    74  hw 3k 0 0 0  1s 0 0  0  cg 3k 0 0  1s  0   3k 1s  0   0   5k 3m         0                                 d1e 8 9 5       4     hj9 2        c1t 9 5   3q     g0 4 0     0    cau 8zm 1s   1s hs 74 5c    1s 3n     0 0    0  g7a 8 1s 0   9  0  7pc 9 1s 0  0  7cx 8g8 94w 612 8 3k 3n 0       1s  3k 0        4w0 7   5ds cg 9 1s  1s   0  4u8 0 0  dbt 4qo 5ja 2 0  0 1s 1s   5ds 7   4lc 74 0 9   1s   4hs fk0 4g0 56o 1s 4   7uw 5vk 5fl bsp byc 5c 0    4w0 4u8 4sg b2c 1s 0 1s    0  3r5 4xs b5y 8 0 5c ao 0  1s 5c  0 0  0    4ao 48w 4n4 9vo 6  0 1s    c1s 1mo 1ol 8 3k 0 0  1s   3pc 8sk 0 3k  1s   3cw 8ft aio 1fk 1hh 8 3k 0 0  1s   1q8 804 cg 6   0 0 1s    7sx 2io 9z4 1q8 1q8 744 0 5c 0 1s 1s   1s   9mo 9mo 8w0 18g 6 5k 1s  0 1s   3cy hw 74  jk 5c 1s 5c 1s 0     77 0 1s 1s  1s    lf as   0 3m 0    1s 0   5c 1s 1s  1s  4       39c 2v4 1c7 2ww 26a 1s 1s    1hd 5c 6z 1s    lk n4 hy n9 3l       0  w0 hx g3 hw 0 0 0    5 0 0 0  90 5d       0 0 1s 1s        74 1s 5c    5c 0    5c    5c 5c  3k 0  3k 0 0 0   4 3n 8w  0 74 1   0  1s  3p 5c  0   0 74     1s  1s 1s  1s  8w 1s  1s  0    3k      1m e8 5c    0  5c 1   1     ao 5c 3k 0   1s   3k 0  0 2rk 0 1vk e8 1q 0  1mo 1og 0 n4 hs 0  3k 1s   8w g0     7 1s 2   1   cg 3k    0   e8 3k 1s 1s   0  5c  72 0 0   0   ao       1s 3k    3k 0 0   1   0 ao 3k   74   0    3k    18g 5c 1s 3    8w   1s    hs ao 0 0 0 ee  8w 8w 8w 8w 1s   1s   1s 0   5j 0 0  0  8 0 3k  1s  6   1s 0  g0 3k  1s 1s  1s 1s     0  8 0 0  3k  1s  74 0 1s 0  3k  1s  0 0  0   1s 0 1s    8 0 5c 0 1s 0 0 3k   0  0   2 0  0 1s 0   8 0 0   3k  1s  0 3k   0 0 0  3k   5k 1s 2   56 0  74 6 3k 3k 3q 0  0         5j ao 3k 0    3k  1s  3k 0  1s 0   8 2 1s   0 3k  1s  5e 1s  7a 0 0  0 0        5j 5c ao 0  1s 5c  0 0  0    3k 0  5d 2 0  9   3o 0 0       0 0   0 3k  0  8w 1s 0 0   1s 1s   9 3k 8w 3k 0 0  0  7 3k 3k 3k 1s  5c 0  1s    0  0 0  0 74 2 3k 0  0  3k 3k 1s 0   78 5c 1s 1s     ao       0   5j 4 0   3k 1s  0  1s 0 0   6   ao 3k 4 3k 0   3q 0   0  1s  1s 0    8w     ee  8w 3k 2     1s 2    0  lg 74  5c   3l 1s 1s  3p 1s 1s  0   1s 1s  xs ao 3k   5c       ao   ao  0 74   1    ao 0   0  1s 1    0   5d 0   0  74   1s  cg7 51r 34d 8 2 e8 1   cg 3k  0 2   0 0 5c  0 0  5c  0  3k 0   0 2   2 hu 6     au 3l 6     0    0 ao 74 1s   2   1s  1s  0 0 0 0  5c  0  3m hu e     1s 1s     1s    74 1 3k 1s 5c       3k   0        74 2   0  1vk lk 2             6    3 3k   3k     3k   3k 3k 8w 8w 8w 1s  1s  1s 1s      lj     5 3 76   3o     76   3n     74 74 ao 0 0  3k 0  3k   0 0  1s  0   8 xs 0 2 2   1   ao 0 2 2    5c  0 0 74  0 0  2  0 ao 5c 2    5c  e8  0 0 5c  0 0  jd0 2q0 70g 2gw 1fp 1c0 sg 3k ow 74 hs av au 5k 3     5c 3k 0   1s         5 0   0              0  0 0  3k 3k       sg e8 0 0 0 3 8w 3k   2   5c 0  1s 3k 0 0       5j hs w0 74 ao 0 0   74 3p 8  1v 0       3k 1s        74 5c  0 0  0    8 1s   ao 3k 0    1s  8 5c 5c 1s    1s   5c 3k 1s 1s  1s 1s   5c 5c 1s   5c 0   1fp       e8 ld 5c 0  3k 3k 0       2 0  0 cg e8 3k 3k 1s 1u         3k  0  74 1s  c 0   2 a   1s    erk 9og hs 0 6io 6m8 0 74 45c 1s0 0 0 1kw e8 ld 0 1s 1s 1s 1s 3k 2   8w 78 0 0 0   2      74 0 0  3k 6 0 0        1s   8w 1s 1    0  0    0 hs ao 0 1s  3 0   0 0 0 0  ow 0 1s 5c 2 0   qy 2 lc    u8  w0 11c 16o 1c0 5o 0 2 3         0 3k    1s     3p 1s 0       0 0        0 2       0  0   2 cg   n4  w0 11c 16o 5k 3q 0 0       0 0        0 2       1s 2 3         0 1s    0         5c  7 1s   74 0  0 0 0  1s   1s 1mo 8w 0 g0 g0  u8    u8 0  5c 5c 0      1s   0    1s 0 0 0 0  0 0 0  1s   0 5c    8 av zk ao 3k 3k 0    3k 3k 0    ao 1s   ao 0  74 1s 74 5c  0 0  0  74 3k 1s   3k 3k 0   0    lc 74 1s 0  0  3k 0  2 0  0 ow 3k  0  1s  0 0 0 1s  0  b   74 0   0  7 1ds cg 5c 3k 0   1s  3k 3k 0    ao cg g0 74 0  5c 0 1w 0  0  1y 0 0   0       0   0  1s 0 0  0    0 8w aq 3k 3k 0 0       0 0 0       cg 5c 1s   1s   5c 0 0  5c 5d 0 0       0 0   1        53c aiq 22v av 1s 6 74 74 cg 1s 0  1s 0  3k   0 0  1s  0   3 76   3o     76   3n      ax hu 8     1s 5c     0    hu 6     at   3l 6     0  76             8     5 3 5c   3k     3k   3k 3k 8w 8w 8w 1s 1s  1s 1s         sp2 b40 2tj fwg 9ts hv ea 8w  1s 0 0 74  0 0 0  5c  0  3k 1z4 1s g0 g0 cg lc lc jk  11c    zk 0  5c 5c 0      1s   0   8w  0   0  1s 0 0 0 0  0 0 0    4xs cg 4xy 48w 134 1s 0   2    0  74 ao  w0 11c 16o 1c0 5k 1s 2 4         0 1s    0     3p 0 2       0 0       0 0        g0 5c 1s   2 lc    u8  w0 11c 16o 1c0 5o 3q 0 2       1s 0       0 0        0 2 4         0 3k    1s        av  jk 0 4 1 6         1s 0   5c  8  1s  1s   jk 3k 0 0  1s 1s 1s  0 0 0 0  sg e8 0  0 0 56o lk cg 5c 1s   1s   1s  6 0 5c 0 0 0        134 1fk 1ts 0  sg 24g  u8 0  1z4 sg sg g7 lc 3k 5c 5c 0  3k 1s        0  0  3k 1x 0       1s   sg cg e8 8 1s 0  3k 0   6 0 2 5 4        0  0 8 1s 0  74 0   1s  0   1s 1s 5c  0 0  0   0 8 g7 8w 5f 0       1s   8w 0  9 1s 0  1s 1s  1s 0   3k 0    1s 2 0  0 e8  e8  5c 74 0  1s 3k 3q 3n 1s        3m 1s  0       1  0       5c 1s   3 0    ao 1s   74 74 0  3k 3k 1s  3k 3k 0  0    e2o 9a8 w5 3m n4 1s   74  0 0 74  5c  0  8w  74 74 74 0   0  w7 hs 3 59 3k 0  1s  6 0    0 0 n4 0  680 g0 0  0 1vk 74 5c 0      0     3k       n4  3cw 20w 328 1c0     2dc 74  0 1   1kw 5c 1s  1s   8w 1s4 0   cg 3k 0 1s 0  0  0    0 0  3k  3k  5c  0 0   0   hs 0    e8 5c 8w 1s  1s  1s  0   3k 3o 3 1s 0   0   1s 1s  0   3k 1s 1s 0     3k 0   5c 3k 5c 5c 1s  1s  0   cg 1s 0   74 0  0   0  0  0 5c 0  3k 0 3   0   1s 3k   1s   8         0 3k   aw lc 74 1s 0  0  2 3k 74 0   0       0 1s 3k 0   hs  0 jp g2 1s 0 1s  0 3k 1t         77 0        0 0 0   1s 0   av 134 cg 5c 3k 0   1s  3k 3k 0    5c 5c ao 0  1s 5c  0 0  0    74 1s 1s 1s  1s 1s   0   9 3k 0 0        5c 0   p1 2 e8 2 74 0   0        3     3 1s  0 0   1s  3k  0   0 3 0  5d 0       3k 1s 0       2 lc  1a8 79 e8  ow 1s   cg   u8 ao  g0 0 74   1    ao 0   0  1s 1    0   cg 1s 0 5c  3k   0  n4  0 3k  3k  0 5c  0 0  3k   3k     ed 8w 8w 0 2    1s 2    0  3k           5fk 11c                 11c 6x0 7b4 g0 0 0    8w  1s 0 1s    1s 1s   0 1s eir 612 2ps 35y 1z4 0 1s       2io 0 0  2gw 0 1s   0  1c0 3k 0 0  92 0  3k 0       0  1vm               2 ee   2                 0         0 35s 1c0         5c 5c  0                 3m n4         cg    0 5c 0  0  0 3         3k 0    3k   8cg 1hc 3ur 1s 8w       3k 0    1s 0  0   134 5c 74 2gw 3k 77 0      0   1s   sg 2pu 0 29s e8 3l       3f   1j4 8w 0   0   0 hs 1c0 lc cg ao 74 ao cg 0   1s 0   5c 3k 5c     0  1s  0   0   0     0      0 0 0       b   lg e8 0 3k 0 0  2x2 8w  5c 1s 1s  0  1s   g0 3k 5c 0  1s 1s 0 0        1j4 jk 1s    1s 1s   0  ow  jk 74     5c 3k ao 0   0    0     74 0  0  3k 5c 0 0   0    1s    5c   0  1s 1s  0   1s     0 1s    bgi d e 3       5     g5i aip d e8 f   1s   0    5 3p       ah1 74   1s  2o0 22h 1 am8 1s0 a80 1hc 1hc 1hc 9ts 6rk 6o6 74 hx 3o lc 3o 1s 1s 1s 3k   3o  5c    8w lc 1s 0  e8 0   4 1s  1     74 1s 1s 1s 3k   3o  1s 0    3k 5c 7a 1s 0      78   0 1s  0    74 w0 au 3k 0  1l   1s     1l  1s  1s 0   lg 1s 3m 0    0    0 8w 3n 5c 0    3n   0  0        le 1ds   1c0 20w 2 18g    2 74 1s 3n     0 0    0  lg 0   zf 0  ao 1       ao   ao  0 74   1    cg 0   0  0 1    0  ao     ao ao 0 2     3m 0   0  3l     134 18g e8 5 ao ao ao ao ao 0   0   0  8     7        0    1s     1        1s3 1s   ao 5c 0 5c 74 5   3k   0 1s 1s 1s   0 0 0   1c0 1s 0 0  ht 0 3 7      0 0  5c  8  1s  0  74  5c 0 0   16v 8 av zk ao 3k 3k 0    3k 3k 0    xs 8w 5c ao 0  1s 5c  0 0  0    hs  3k 0  5c 2 0   0  74 0  3h   lc 74 1s 0  0  3k 0  2 0  0 lf 1y        a 1s 3m 1s    75 ap au 0 0  1s 3q 0   0   0  0       0   134 ao 3k 3k 0    3k 3k 0    cg ao e8 5c 0  3k 1s 1s 1s  1s 1s   0   0  1s 0 0  0    5c 1s  1s    2gw 0 2io 0 29s 0  29s  1kw 22p 1xc 1og 16o 16o 14w hs hs lc 0 0 qo qo ao 74 3k 5c  0 1s    0 0 3k   0 5c  3k  0  3k 3k   0   1s  1s  3k  0  1s 0 5c 0       0  0 5c  0  3k  3k  0  5c 1s 0        0 3l 5c 74 5k 0 3q   0   0  0  0    1x        3k 1 1s     1s   1s 3d 1s  0 3o 0 1s  3q  b   3            ','4177  et5 4g0 3k 0 0  3sw  4n4 5ts 32d 3k 0 0 0  0 w2 8w 3l   2 0    5c 1   ar  0   1s     3k   cg 1   eb   0     1s       5c 0 0  0 0 0  1s 5c jk 0  5c 0 0  0 0 0 0  u8 3k 1s  0 0   1s 0  0 3l   0   lc 0 0   0   e8  1s  74  76 0 0   0   0 0   0   1s qv 3k 5c ao 0 0  0 0  3k 0  1s  1s 0  75 5c 0 0  0  0  0 0 0  0 0  3k 0  ap ao  3k 3k 0  3k  0  1s 0   0 0  0  0 0 0  0 0  5ts 3nk 1s0 74            hs 0 0 0  2                    sg       2                                1kw 1kw       0  0  1j4 2                1 g0  g0  2                3pc 3k 1ts                         1s                      74 0 0  0 3                 280 0                         3k         5c 0 0  16o                 3                 33gg 1znk ny8 1c0 g0 e8                      g0 4w0 3i8 39c 0 0 0  ow 3 0   3cw 9 74 74 4 0 0   3n   0   0 74 xs 77 3m     0     5c 3q 1s        5g       1w  0       0  0   3k             p1 5k 3m     1s                  lc  8w 0 3k 0    hw 1s 1s 1s 0 0  0  1s 1s  0   cg 3k 0 0  1s  0   3k 1s  0   0  5k 3m         0                                 hs                 48w cg 3k 0 1s    3k 5c 0  0 0   0 728 2v4 2o0 0 0 0  6is 1z4 0       2gw 0 1s   0  1c0 3k 0 0  92 0  3k 0       0  1vm               2 ee   2                 0         0 3uu 8w  5c 1s 1s  0  1s   1s5 1s0     hs 0     g0 3k 5c 0  1s 1s 0 0        1j4 jk 1s    1s 1s   0  ow  jk 74     5c 3k ao 0   0    0     74 0  0  3k 5c 0 0   0    1s    5c   0  74           1s 1s  0   1mo 1s 0    0   ow 0    0 hs 11c 0     8w qo ao cg 0   1s 0   74 0   5c 0  1s 0   3k 0    0    d6o 1mi 7cw 74 0 0 0 0  ao 0 0  1s 1s  1kw 0 w3 w6  e8 1s 3k   e8  1s  g0  g0  8w  76 0 0   0   0 0 0  0 0  lc 0 0   0   0 3k    0 0  0     54w 0 hs   8w 8w 8w 0  0  0  0   75 4         3k 4     1s oz as 0   1s     4     78 78 0     1s       77           0  2m8 3p   0 ao ao ao 5c  0  0  0   75 3k     2 0 0     3k 3o 0   1      1s oz 78 0   1    4     78 78 0     1s       77           0  5c 3k 1s 1s 1s 1s 1s 1s  1s  0   0 0  62o 0 2m8 9a8 8u8 8w 78 lf     78 0     1s       77             74 0  0 0  3cw 74                         8w hs 5c 1s   e8 0 0 0 0  3k 0  0 0 0  0 0                  74 1j4 1fk g0 n4 74 3k 1s        0       3k 0  b   3k 0     74 0  0      74 1s 0    5c    3k     0 1s 0   0  2ps  1vk ao 0  1s 0   8w cg ao 8w 0 0 0     3m 0           cg 3k 5c  0 1s 0   0 0  0  3q    8w 1s       e8 3p    0   2           5k 5j 1s         0                                 xs2 bnk 81s ao 0 0 0 0  5c 1s 1s 0  0 0  1ds 0 0 sj sk  5c 3o 3k  0 1s  0 1s ao hs  1s  74  74  ao  76 0 0   0   0 0   0   0 0   ao 1s   0     5q8 0 hs   8w 8w 8w 0  0  0  0   3k 1   3n   as 3n 3o     0   1     75 0      1s 77 79 4     3n 3o     0   1    li 77 78         0     1s       0   0  2yo 0 hs   ao ao 5c  0  0  0   75 ao     2 0 0     3k 5c 1s   1s   1s 79   lg sj   zq 78 7a     77 78       0   1s     77     0     1s          0  534 1s 1s 0 sg 1ts sg 0     1s     0   1s  0   g0     e8 0  0   cg   0 1s    1s 1s    0 0  1s 0    18g n4 0     1s     0   1s  0   e8 0  0   cg 0  0   0 1s    1s 1s    0 0  1s 0    76 0 3m 0  0 76 0 3m 0  0 1q8 0 1s 8w e8 ar 0 7 3k   1s  0 0 0   0     0 0       3k 3k 0 qo 1xc   ao 1c0 jk     hs     cg   cg   0 1s    1s 1s    0 0  1s 0    hs 0  0   g0 0   1s   0  0   cg 0  0   0 1s    1s 1s    0 0  1s 0    75 0 3o   0 75 0 3p 0   a9l 41s qo 74 0 0 0 0  0 0 0        4lc b  5c ao 1s 0 0  1s 1s 1s0 3k 74  0 0  3m u8                         0         1s0 xs 3k 5c 5c 1s  0  1kw 2                1 sg e8  2                 2ww ao 0     ow   0 8w 0 cg cg cg 0   1s   0  0   134 1s   0 hv hw  ow  ow  0 1s  1s  8w  ao  76 0 0   0   0 0 0  0 0  1s  0    75 74     1s 4 0 1s 1s 1s 1s  1s  0   lg 77 78         0     1s         0 0  jk 3                 1s 0                         w0 3k 0                  1 3k 74 ao  74 5c 8w 0  ao                ow 3k 0   w0 3k 1s 0  ow                0  18l k02 lj ax hu 5     au 3l 5     ao ao  3k   0 0   0 3n       hu 8     1s 5c     0    22v 76             8 6    3 3k   3k     3k   3k 3k 8w 8w 8w 1s  1s  1s 1s          b3 b1 hu 6     au 3l 6     0    hu e     1s 1s     1s    1s 5 3 76   3o     76   3n     74 74 ao 0 0  3k 0  3k   0 0  1s  0    2pz 6o4 0  jb9 2        lz4 c00 1fk 9s4 0 1s    1fk 1q8 1q8 9a9 2f4 1q8 8sk 0 5c 0 1s 1s   1s   b9c b9c 2yw 400   3ls 3pk 8w0 18g 6 5k 1s  0 1s   3cy hw 74  jk 5c 1s 5c 1s 0     77 0 1s 1s  1s    lf as   0 3m 0    1s 0   5c 1s 1s  1s  4       39c 2v4 1c7 2ww 26a 1s 1s    1hd 5c 6z 1s    lk n4 hy n9 3l       0  w0 hx g3 hw 0 0 0    5 0 0 0  90 5d       0 0 1s 1s        74 1s 5c    5c 0    5c    5c 5c  3k 0  3k 0 0 0   4 3n 8w  0 74 1   0  1s  3p 5c  0   0 74     1s  1s 1s  1s  8w 1s  1s  0    3k      1m e8 5c    0  5c 1   1     ao 5c 3k 0   1s   3k 0  0 2rk 0 1vk e8 1q 0  1mo 1og 0 n4 hs 0  3k 1s   8w g0     7 1s 2   1   cg 3k    0   e8 3k 1s 1s   0  5c  72 0 0   0   ao       1s 3k    3k 0 0   1   0 ao 3k   74   0    3k    18g 5c 1s 3    8w   1s    hs ao 0 0 0 ee  8w 8w 8w 8w 1s   1s   1s 0   5j 0 0  0  8 0 3k  1s  78 5c 1s 1s     ao       8w     ee  8w 1s 2     0  0  lg 74  5c   3l 1s 1s  3p 1s 1s  0   1s 1s  xs ao 3k   5c       ao   ao  0 74   1    ao 0   0  1s 1    0   6   1s 0  g0 3k  1s 1s  1s 1s     74 0 1s 0  3k  1s  0 0  0   0 3k  0  0  0   0 0  5c  8  1s  aw 45d g0 2rk 1c0 xs 5c 5c g0 ao ao 3k 0 0 0 3k   0 0  0  0  1s 2   5c 3k 3k 3q 0  0        0 0  0  0   1s  1j4 1kw  1ds n4 e8 8w 8w 74 0 0        0   1s   3k  1za 1ol 0 1s 1s  3p 3k 0  g0 2 3k 3k 3k 0   8w 1s  g0 0      3k 5c 0  0  0 0    0  g0 0 0        1s 7a  0 0   0   1s  8w 0 1s   3k 5c 0   0   0  74    0    4   ec 3o 5c  0 1o 1s  1s  1s   1s 0 0  0  8 5j sg 5c 3k 0   1s  5c 1s  0  ao e8 5c 0  3k 3k 1s  3k 3k 0  0    0  1s 0 0  0    e8 3m 8w 0   3o 0 0        2 1s 0  0 74 g2 1 1s 0  7a 0   4 1s  0   1s  0   1s 3k 1 0     0        g0 hs 3k 3k 0    ao e8 5c 0  3k 1s 74 5c  1s 1s   0   0  1s 0 0  0    74 7a 9   3k 0        cef 8 xs 8         2 1kw ow  ao eb ao g0 0 2   0   3m 0   0  3l     1   5c 8w  0 0 3k   0  74  0 0 74  5c  0  li au  74 74 74 0   0  3k 0   0 2   1a8  1q8   1fk   lc qo 0  7a 3k   cg  0 5c  0 0  ao w0 ao   ao  g0 0 74   1    cg 0   0  0 1    0   cg 1s 0 5c  3k   0  3k   3k     jd0 2q0 70g 2gw 1fp 1c0 sg 3k ow 74 hs av au 5k 3     5c 3k 0   1s         5 0   0              0  0 0  3k 3k       sg e8 0 0 0 3 8w 3k   2   5c 0  1s 3k 0 0       5j hs w0 74 ao 0 0   74 3p 8  1v 0       3k 1s        74 5c  0 0  0    8 1s   ao 3k 0    1s  8 5c 5c 1s    1s   5c 3k 1s 1s  1s 1s   5c 5c 1s   5c 0   1fp       e8 ld 5c 0  3k 3k 0       2 0  0 cg e8 3k 3k 1s 1u         3k  0  74 1s  c 0   2 a   1s    erk 9og hs 0 6io 6m8 0 74 45c 1s0 0 0 1kw e8 ld 0 1s 1s 1s 1s 3k 2   8w 78 0 0 0   2      74 0 0  3k 6 0 0        1s   8w 1s 1    0  0    0 hs ao 0 1s  3 0   0 0 0 0  ow 0 1s 5c 2 0   qy 2 lc    u8  w0 11c 16o 1c0 5o 0 2 3         0 3k    1s     3p 1s 0       0 0        0 2       0  0   2 cg   n4  w0 11c 16o 5k 3q 0 0       0 0        0 2       1s 2 3         0 1s    0         5c  7 1s   74 0  0 0 0  1s   1s 1mo 8w 0 g0 g0  u8    u8 0  5c 5c 0      1s   0    1s 0 0 0 0  0 0 0  1s   0 5c    8 av zk ao 3k 3k 0    3k 3k 0    ao 1s   ao 0  74 1s 74 5c  0 0  0  74 3k 1s   3k 3k 0   0    lc 74 1s 0  0  3k 0  2 0  0 ow 3k  0  1s  0 0 0 1s  0  b   74 0   0  7 1ds cg 5c 3k 0   1s  3k 3k 0    ao cg g0 74 0  5c 0 1w 0  0  1y 0 0   0       0   0  1s 0 0  0    0 8w aq 3k 3k 0 0       0 0 0       cg 5c 1s   1s   5c 0 0  5c 5d 0 0       0 0   1        qiq lr 22v av 1s 6 74 74 cg 1s 0  1s 0  3k   0 0  1s  0   3 76   3o     76   3n      ax hu 8     1s 5c     0    hu 6     at   3l 6     0  76             8     5 3 5c   3k     3k   3k 3k 8w 8w 8w 1s 1s  1s 1s         b1 hu e     1s 1s     1s    hu 5     at   3l 5     ao ao  3k   0 0   0 3n     17d2 10hw 0 1s    etd 6a0 1fk e9s lc av 4xs 4e8 2kg 2io  w0 8 1s 4 2    0  2   e8 1s 0   2   0  1s  w0 2    5c w0 11c 16o 1c0 5k 1s 2 4         0 1s    0     3p 0 2       0 0       0 0        e8 8w 2 1s     2 14w  jk   u8  11c 16o 1c0 5o 3q 0 2       1s 0       0 0        0 2 4         0 3k    1s       5c 0 0 0  0 0 0 0  ed 2       3q 1fk cg 5c 0      0     78 0     4 1 6         1s 0  5c 1s 0     79 1s   1s   e8 0     1s 0 1s 1s  0   1s 0  ea 2 hs 3m 3k   3k  3l 3m     0   0  3l     74  1s 0 0 0 0 0 0  5c  0  jk  8w ar 74 ao 3m 0   0  3l     1   5c 8w  0 0 3k   0  1s 1z4 1s g0 g0 cg lc lc jk  11c    zk 0  5c 5c 0      1s   0   8w  0   0  1s 0 0 0 0  0 0 0   134 hs 0  0 0 av lk cg 5c 1s   1s   1s  6 0 5c 0 0 0        3k0 1s 0 0   134 1fk 1ts 0  sg 24g  u8 0  1z4 sg sg g7 lc 3k 5c 5c 0  3k 1s        0  0  3k 1x 0       1s   sg cg e8 8 1s 0  3k 0   6 0 2 5 4        0  0 8 1s 0  74 0   1s  0   1s 1s 5c  0 0  0   0 8 g7 8w 5f 0       1s   8w 0  9 1s 0  1s 1s  1s 0   3k 0    1s 2 0  0 e8  e8  5c 74 0  1s 3k 3q 3n 1s        3m 1s  0       1  0       5c 1s   3 0    ao 1s   74 74 0  3k 3k 1s  3k 3k 0  0    lc 74 1s 0  0  2 3k 74 0   0       0 1s 3k 0   hs  0 jp g2 1s 0 1s  0 3k 1t         77 0        0 0 0   1s 0   800 7a 3k 0   5         800 3k 0  5   osg 939 6m8 955 8w 1s 1s 1s    7 0 0         9kw 1s   8jp 85m aki 1l0 74  5c   3l 1s 1s  3q 1s 1s  3k 1s  0   20r 0  e8 0  0 3k   3k     79 e8  e8   e8  1s cg    1      0 cg 0   0  0 1    0  ld   1s     5c  e8  0 74  5c  0  348 dds 0 6io 280 le 14w ao ao ao 0 2     1s 2     0 0   1s     5c  0 74  5c  0  11c 16o g0 5 ao ao ao ao ao 1s    1s   7 8             qo 1s     3k      3k 0   1s  7 1z4 24g w0    g0 74  8w 3k 0 0 0  1s 1   0 1   1fk 0  0  w0 0   8w cg 8w 1s   3k  1s  1s  0   0 1s  0    3k 0 0  3p     0 0  3k  3k  0 0   0   8        ar hs 8w 74 0 0 1         0   1s   24g 268 2m8 2kg  3q 5c 5c ao 0  1p 0  0 3k 0 1s 0     3k 0   hs sg 1s 5c 5c 0  0     0 g0 3k 1s  1s  0   3k  0   7 8w 1s 0   1s    3k   aw av u8 ao 3k 3k 0    3k 3k 0    cg g0 74 0  5c 1s 1s 74 5c  1s 1s   0   0  1s 0 0  0    jk 3 0 0  0 0   3m 74 74 0   0       3 1s   1s   av w0 cg 5c 3k 0   1s  3k 3k 0    sg qo  74 5c ao 0  1s 5c  0 0  0    1s 0  74 1s   0   hs 3m 1s   0  2 1s 0  0 1s 2 0  0 a 1s 1s  ap au 0 0  1s 3q 0   0   0  0       0  280 6io 1a1 134 1 2bk sg 4w0 3k1 4qo n4 3sw 4 w0 1s 1        1s 3n ec 78 3o      75 3k 0   1s   0  3n   3n    1s 1s 1s 3k   3o  5c    3n as 3o    74  0 0   0    3n    ea 74 74 3m 0   0  3l     ao 74 74 74 74 0   0  3k     14w  ow e8 0 0 0  7   0  1s 1s 1s   0 0 0  8w 134 1s 0 57  0   0 0    hu 0      1s 0 1s  1s 0   0  0   3k  1s  16v xs ao 3k 3k 0    3k 3k 0    cg ao e8 5c 0  3k 1s 1s 1s  1s 1s   0   0  1s 0 0  0    1s  2m8 0 2rk 24g 3k 0   1z4 0 29s 0  29s  1kw 22p 1xc 1og 16o 16o 14w hs hs lc 0 0 qo qo ao 74 3k 5c  0 1s    0 0 3k   0 5c  3k  0  3k 3k   0   1s  1s  3k  0  1s 0 5c 0       0  0 5c  0  3k  3k  0  5c 1s 0        0 3l 5c 74 5k 0 3q   0   0  0  0    1x        3k 1 1s     1s   3i   1s 1s  1s   5j 0   3m  0  0   3n 5j 8 0  1s   3m  0  7 1s  5d 0       3k 1s 0       74 0  1 5   0   3       3            ']];
+  // What shows in each half second (see SHOW in the part above), worked out ahead for the light set. Made by a tool: any change to
+  // the scenery, the bodies, the cameras or the moves needs a new one.
+  const HIDDEN = ["#1$%#2%%##$#####$#####$##################$#$##(###&#############$##%########################################################################'(%#/#:4#####'&####$##&###$#'#$$$########################################################%&%#######6####).####%#,###############)####################################(###?#######'##'##%*#####$H7&%$%#)###.B#######$'####%#&####($#;###$##########%#&####7#######($###c[#&##%*#(#A#####,########*$$##)##)########-#######1#######0####0#####.####+####+######*###.#2#########*###=#&#)$##$'###(######'#a)&)#)##$###$%###$$#$%$(##*#######$$#$#$####%&#######+###########$#####)$&$#%$#%$#%#$&#/#&#''$%#$%$#$#%#.#&#,$%#$%'#%%#$###$###%#######.###a%$&#%##%#%#%#%#%%#%#%#A#%#%#%#&###%#(##%#*####$#$###$######'#0&#(##%#'&###$#$##$&#####&#0##$#%#)#####-'%###)####*#########(########=#$&#(###',###'%#$&#$G&#%#(#&#%#&#&##$#%#%1####%##%####))#'##$#'##'####R##(###(#(###'###1#(##(#)##'###jA####&#'#'#+%$###%$##$$##'#'#82##%$#$'#&((&#%#####%#$%#($F$,%#$)##$$'#$(#++&$$#'#.#$%#$####a0##&#(#(#'#$%#$%#$&(#(#,#($#0(;#%$#&#%#%##'#&#%$$$#%#%$#%$$$$$$#%$$#%$#%$$#%#%$$$$#&$%##&$$$%$%##&$$##&$##&$##&$#&##&#%#%#%%$###'$####)$###(##&##&#$#%$#%####*###'#######.##'$##'###*##'###'##&#%$#&$%$%##&%#$#%#%$#&$%$%##&#%#&$#%$%$=%$#C&$E($B%$#&$8%$#%$%%gk4&#%##%##%#&#&#%##%##%#&#&#&#&##%##%##&#&##%##%##%#'$%$%$%$%$#$%$%$%$'dx&#%&##&'6######/###################.#####a1##########$*####a##5#agpV############################################################################a'####6####&(#######################################################$#############$####$##$##$##$######&##$##$##,#############################################.##############################################,#####################################################5############################################################(Y)QbP#;##########^&$$$#)#####'$#%########$$####################A$$#0#$$%#)#/#$$$#)#1#$$%#)#/##$$%#)#/#$$$#)#.#####","e(#g3e>eKcBz:bT","c9aMhCo+yTRb0atq2iSa8#","mId1eId<2aFgDbR#aO**)#m$b2at{(","c<c;6cNaFe9i-XmW*m8(%#(b8lwEahaG########","d9Kb(cBaSnDj)cTU*)**#m1R%#-bHgx:alwZ#####k[##","gCc8a9(e>$j'c9a7a&e&#a7Ta0lZa%$#1)#%**#Ya3()#)atq?cTd5","j>2q12c+g;b1(l/c:'%a$aG(#4:lu[aguURhSaDcV#","a7c%Ne9a1,f4fXa[a,lZ1l/7f:lvN#ag{*NgL#","f$a>CbDaA9e4eNb/*n6]#(#))#kRAcX-aZFgvOd})agt^####6c+l3##","a)c7]%#e;##a((a@iXd<2kZa3*#p,-a9Bk-lgA[aha9","c/dQ,#$#P$bQa$P#d3#5i7cDc5f_p;aD)(atp,jU#","Ha2aEb#bLS$#bOa%lWP#a&92d+fLnRe<))(+%/)#gvVamaF###","$Od78B'a=bMgUi,e;f]a7##8l5f$.()#$jQlkQags]d&T%a=bMd5bS?","BbY$Qd-aS/a8f2d@a8bH#:#3&$#+$#&h7#aBb4a1###(#)#(###oS=a8>%+GgwKBd|J9agq3bM##a3&7=#Y#0#$a@&##$#$,]###a#)&M#XaU##C#_3#%+'a,#8%#+2%#+#4%#%(7#%(5#%'#","a$Za2aAbPbYaXa8(d-a3e[K#;#O&322Ag$#bNS^a:lVB-b)+&<aW&$%gx*d|BagrCa+aB+'a$@7a(aU'#%(g235/a=?","a9c,Ea%a;dOfQbJaOb7:'4###0-%1Oa)c8bO8uP#'#1aT_jX%as}7aV'###bN##Z_6gG<","e<bWq[*$##>#$*#%#4$,3CcWgOnVb<#>gy&b=alnGo84&)#(*##)&","lAj'[bK#;b*+j?aF#$'#*)#)l<e>lt7agu;aBlE^&","4e'bZd.iJ;cH#;T.T2+j?aF#$'#*)#)l<e>gy_dy&aguBaLaPa4Yh]<#aB","2a)25bE.bUdN#fQ:b2:a7<b3J#+CCa)f?d3'q,*#'#'#1#bE0jXas|;d=6]aY#-g:3b&@aA$","H+1b.a$aP+a6bO,':##U%aU(d-*#)a#PbEZ>a.a'5#%3#%#$$?9AC#bFO2bO(#A#V#->JaHn<B+b+/$:%a8>%#$%kUgl@X#$alnYbR&a[#Z*Ra/g7aX4,6-$4,7,$4+","$$>-a-a5a,#&;F@&%#a/0<%b0-#*'$a$,)'#+(a.d/;a(b?cZ#+F#$#>'#1$#'=aXaOb+3#+a*a:2#,@P#7#26/@W(##))*4#(##(#(###'###bI4[g<a54%#$%#($F$&$&%#$)##$$'#$#'#O#(&##a0?%#$%%&2*#)gF'bTglR%P9>d{Yagt5$($&#a8&&*##/&#U&#3E%#Z4g2##3A#4%'&##(%'/<,5+#8,^","7#1%)D32%a0#'a0*%(D*>%2%6#Sc+*#)###.A*.aJ(d#,($(a'$-#E#7##3##2##a6-c2<#76*S2*S(C%%b=a:85.b(Ja'34a[(##(#)*c>#$2,##'#*$$#$gO7a/<*$+b%aX&D,g0##&#&1$Cb(L##&##gk1Pa,'dy-b^agrX3#####a1&'a+*;-ZaS###$#3G#g&.,$#7%#$$#'$&39&;13A(9(+&#","FA/3:&A##AA#:;(5+$##G%+%4#MA(%c$bU0###d'%%$Z##1L$a5#>,#R#MaEa1#%#aP1D#+(F/#a#<a)9$cH#H4JJeZ$gP##J#aBa2a0b-S,a=&eI$]c(#%gk&&(L>,&dxXaguC####[#####$#0b?','+)#,&?)#M))#P)#HJ%g'>a?#6+$6+#7,6+%#","#%77<)0='#:I$a-JG%$%&&#0%###:#?%;%bCaR?a%(c>(Q#*H&#,)0#/8eU($##;a](a7%#a2$7a+a4a7+)a?@(#Ub?0cH##$66&#$$$#$eM#0#+#*#('####&#%####&#(&Y(bI=0B#a>@#$%%&Xa3eG$AE$b,$gm=dz/6#a0:_#agq1a%b2*aO$$G$2%T$$a&>*fJ#46W8#>#A#@#1/#1*#",":1%&1,/(7%(#&a]<%B@$$%$%%#$##a)*%;%bY)4.#1L##*#>)3cXa$;((#bL'#a_b6%*#;,6#1$#3A2aAaZa$#0###$#$###$######'#aW.,)#S%6:&-$#;'251#_$R#)###(#(###'###cP####?#(#&#aAaE$T=###?3##*##0'&($$'#%a+-a=Xa&4&aZ#(#(#'#:#(#aXe8#$#,A#%b'$R#gk_5<#%##D#0%%,+dx;F/#?a8)%agrARe2$$aWNfO+a4","-+C1$@,1#C&+#N##)aE#%%)$%H##R%'%a*a)N0#)+#V'&(#('I)&##%#&$#cX)aER.b:a7<##a)';-1Hb225E#a####%#'AA#4#0a=_K#J('A#3FA1a&3(+#a.9'cJUA-'#a$#4#+$#$#9*$+&4/./16###'#)/,0N/#%#)$&D2U5$I(G&-$#%$#'#%%#a:bV+e$$%##&2c@(gkMW#/##%#'#B$#dy$Eb-a)###%###agq'$Rd<G/$&$aI,i6?BA?","(4('@%$#4.#),5-'6##&#*##-B#'#'$'#####%D8%%#&)0^%a5####O#####a.#+$#$($*#8B'&*#+N#%#.c^##J#####cCN##a:,a['JaZSRa.$(c1U-#a.)b,#a/3d_a%#&*$#>##,#C,$*$)5##S*#3#####7&/(#)#($#B*-06+((/%#)=$;(aUa8)'###+&$$#&#&&&$#%#%#'#%%#$%#%bU%eEFc#%$gkJ##&&)=##;+#&#.%$%dx^:b.+dv=(4#%+#######($J#######%####ab|/9aW$Z$Zh6#%A[8?B+8+?","('+'(7$-)).;8@M#$##($#.##a4%&,$#%,$####3####,5%#;%aW,)'%Q#,#)$#,####)')(E#T%#%#.c0R%0a(a9##67436(01'#>'a%a[&*(a_S=#M#U#%#'####%%0T#4#,-Z/)dIaQa&cU:.;J#%a+)+O#$&*4G#/3(-Cc0X*a6;$Ma;aT#e'$<A#'B%$#K%P$glI38##%#&#''&##%##&#&#3%$$#/$6dzX/dv?%%1#&2##a,#abyWFa7a*?aQW$Q#i-<?a9","&:(Y:#$I))@##.4##%(###&####(#a#&/#$##))#$##:>'1%a)W.#M##'##%$%(3#/2$8&4I%&+#&c4S#'a0b.aI+##G'BcU$$#-%5#a;+#aIL###/$51##$#$###&####'##?((9a$#a])a-h$;#E'),%)6P&6a1,'a.)b+,#a8*''%V#'#BaU#/fS##&7$=#($G%Egn9'1D%$#$0dx6'##&&#%#9@##a?/%a+%'#du-%.#(D#####$$%###M#+#dy6##$$##$########)#####%$##$$#####*#$$##%#&###+$#$#####*(#$######bU#)%%aC$Vc+1+-$$####%$#'%#%#%#*$##$#2#5####&4%####+######'$]Q#Q#)#1#%#%#%##%#%'c#$1#U%15$?a#a-d`/xe^cS#8()a1?#*.#(#D.)#2hZ)$$$&6-7*7%*9*4%*",",#0&9#<B^#*5,+&'$$/&(aA#####E#'$###-(#$$#b6/Ra)2#a(%)##,#8bS%&(L###%Q$R42$c/;)(-aEB*cD%$a4#%#%)#+8+&#Ha2%'#&&$+K&<b-#bSa:cV:O+a$(NS#aTb]aJ%%$#1*''%V#AaZ#50%#-#############f.#$#5$;$#A#$%##)$8##$)%$;####2##&0#glN.;dy#####6)&#&&#7bJ#dv7OUdyB&$&8#$&%1$&&$.$%#(#&#$##$%$%b)bF*J'b'##/##Ha8C]iL$$#?F###$#@##$#$#%%#####$#$.#&$$##$@$#c}7(xj5:%1$###*-########(%K%####'%3$&2$#####4gX6a8<a%","'#<#^#2#%E%#D##)+$%-%%%Ta5'######83*a=E#&-#6V0$%(a3Q(#,8$#b''D%.(J%a-##9a(:>'##20((#6<##/C+7S#&#Qb[%##,9a3###2#/#*#?+*Ea*a(*$$#<%/#jI5).#&###+#+E%$>a?a@aTb-0#E#F(#b&a7Q#$%##%#%#&###%##%#$$$%#%#$%#$$$$$$%#$$%#$%#$$%#%#$$$$%##$$#&##$$$$#$$#&##$$&##$K#c<#;$####C#$#A%%#D$#$B%##<#$%#gk[a9dx=6a0$#Y@G#%##%-+#5duEQ$(dzC#####2)######,&(######)*##)(%%#######bR.%%%T'('-###*$%#)##>aBa22#8a*$$$#####$0#)A9a(a?*<&c/a,##*:##&:##$?##?B+#$#<<%(###&&$%$1*Bc}:xe^/#c-U+;#'###$$###$'$*(#2#'#$###%###%&$*(#0#'#####$$###$$#,(#?#470g3*0(aPa#","<W##)#/0$a-#1.$YXa$8a?#L####$#'&#/$b(#&#%(#(#'##*#,a'%#%##=%#H######K#&M()b=<$a/a-=V/aKJS#aU258J$###########a4-:W@$%,).Ob-;#I95AH'###a-#(##bA^aP+<E$$#>e],P-<##',F&$-#)%%%$#%$#%(%#%a9#(#(#@#(#cK##$&##@'###$M%#RL#$D#4(>H$###$#%=%F#$$#-#5$#$>$#gl/'''/dzE$#6###a/'5#-Rdu<aG##,dz#c4a:*5+-#=$JaJ1aA#$6S%#&A9%5(a$%7#$aKd9$*<a;$(D$#(.##,A&%#'##&c~<xf(#bB0a##:$$*##<$3'&A#3'&>$1'&7)*(h7V@a$","##(#a'<#a/$&#,>ZW_6&a>a*&a5>##(8I$a-#&#$###8a@#(G&##)aW##:+,/#a4,###J&01$#3#N$&7$#'b(8PbK#34$>'#H%a2###(?-1$$G.&7aT$#/#,K6$#,(?aC###'###1#%&###>/)a@'#$c.X#$&a:aW1,+,#/4aT*)<65a,%0aR#(9%$#%$#%*5cH%##I#####$'####A######J###'######@##$@%##$2%#&a%%#$###a.##$##'#8#&##%#6#$#&##gk/''''4%$;'+/Ndw]a#/#J#'#########.$##$#%A.#6,#%##%.%$du]3>=?d~F&;A4&'EaH58W$0a6#%b3'b)c0a,+[a$aJ)c~D#'##xeY##Pd<$)##Q$)##M$)##3&')(-A&&(##g()$1+T?BA?","a0a8%&+#@&%3^a.A#20b.#a0-:##4a)a5'#5&##$$H####(F$+'>)##b/C*[a(*##D*'$a3'^'0HAcSDU'a0##6B.(-&#5###)a^%9#&*1??%)a6#aU(^#K(%%cZ#,%-#+#a%&#a*(+aK#:aSD,/]:a$(&F5.$a#+$$c2##%#%#O##&##@###+##########A###?#$$#A#$I$#%Q###7$#######$O#%##B$@##%#$gk<'$#O%$))'&#'''''+'dy)###.##5##32%##.#+,#?*.'CduANea/4@bG##]B%#8W$a2&$]aMcM1%#U'%#?>Jb+@|e0###%##c)G(8R]X?#(9'%##.5####fD(6a5#&","aZK*>#$#a@+$#T,J($b2#((###%##&#####a>)#K&;5a9#&&,$'$&C####$#####(=$##'#$%%bO#a[BH2#.###$a7a#,#,$##d..$##;C(('%#<(':###1a,&#.#7$#$##;#'3.a;&&@a:#<I(aYa+'%K&a>a.,a/#'0$*$*#(#a##%#(*#G'+#&$aKC5;(a>a:**:(a$Ja3)&c<#V%#S###B###&##;##$#%:#&##%#=%#$$R#?$gm#6'')##%G%'#$'*,'''''#'dwTa;#)##L#,4$9#%##$>K1dv'd}7a)a8W$%(bFa/Aa/%%$8]$]@$a%Id:F$<#J/M<PAc~&*xhC._)>cN$#&##########0g@1,);,?BA?",")aTa+##&/4a0WA##0#b6bX#$-#1a+##;##%##$##$/##&##$###%########%##;####$################1##&%$#$#####$####I#>a+]$a_a/#N5,B,J##$%a.bT##$###%a'(2#$2(-$a8$&#4@$C$a=FdIa95*###6$b^?D=&a(L$Ob$#-(L(&$6a;bDaC;#'/#&#+)fC#D##$=$#########a-#########glZ''B'6'dyIO#####a5##6#a6$dv=d~0aJ##4%$###'(b7$12$*b&A$BZ]@a-d2###K%$aTU%d`G'#'xh[$$$#$'?$+$**&$*#)b[1*&?$%#fL@%1&'#'&#/#aBa#",":b+%#$$*##&&:)/b*7:aWd%#*$#C*&#],#,#a;(A-8$aVb%#[<###W+/B7%b.c3$1$&;$&&(5=N.$B(#-$7#.J+a,&*/b50b^-Tc%:4#E&#'#JNN-##1b&:(Y:*)_b9*a]/.(&%gvM/'')dy#%4###67SM2)X&;%(dv2d}6b;3%$0#$bM'c2#&a9>E$9$%aIdAaFa(Y+c~J%xf,EaX/########$$$%2#)#####.,1$c0$&7Ag56####6%[$#&:$#=%>","b#'@%$#%%:-$'bJ#e%###Z%#6'%d*$(#$K$a+bI$Na78);4'd5b%&&;%/#a;/a1##&#a_<(aFaUa@.38$c)cZ#$+#&b>b4aBa:a.(F)gv^26:dxNY#aRX#07dv'#######7#<#######dzCdL-$#$&6Sb8$a2ZN/*W]*$;'dSaO'a6X1H'*<#aICc{R&&xf0&##<#9-a;#@,%#####E$+/'bZ:#h+$3%#b.",",#aSC$$F#$#h[#5B##0&$=##bQ$U#$cLbR@,$(g<_#K$a2aD3c6b2Kc-)a.&##&G):S)#T*#aFK#)(aVaB(+((b$5gw[''DdxHa$aU###$KF(duOd{Ta%c@(8#(*#(c6a)ZC'5a##$a'>dUaKEXaR%&&=#a,c|W(#$%xeQ$=#.#.);b#M#?bZ$$*gH?6b>$?#","(6(b$K13iJc4$)$#*c$a>c-*g4*#a8bZ7F1b0?b)cY<#&#()$#%####,$#6#'&$E((####'$&#$#^#####8'3aL7a=bAgz5a5+&dxKaV#'a%](dv#>=d{CcF./,03b4.c1.'_a$#$9$%$fD'7#&&bF#&#*<%aZKc{7.&xeM##IbL$,d.#$#$'","$%&9#a=(BE####@e)a$c5#)#d3aQa0YCaX(#;&,$^bXCa**:#bZ#bP)=+&#hI5+$&$##%;(1$&%2(##$'a6a/c^(dGgwD6dz7#,%dyX:#e`>%#$<a)cY92H4'&Za'9$%$dSaH#DbO('aVa#c{D&*'xf7bZ3#Ac9*g:#","+3)a[$]iRd:#b:dU#c@*Da3))#1b@b%b6aDZ.Z7a$cGD##-P#+a#aKa]?L0d(X(H*9+gv?,a^dyOHaU3dv]d}V$a'%Ea#aP'.Y#ZaJ_4QeR#'#a+'=%bF#*'#'6Vb(7czT###xf</bC*d;","#%4aBD#$K$#%##e?&$a$&c6e+###d^<^%bZL/aQ#6bC-c&6Ya.N'aQ=d+#B#&#a#'JS$FBb$?LaN$bDgxVb&dx?b1a@isNb8a-c=.c&#*9a^@f,6(bDJ#&)'5b]c{%'xfB%T$b#lG","&#'0a@)a1'eEd9d/&(]aU4#c*c]M(aLc2;bIa0a.a6Jf%$4$=W##/:'c(H-(b1a/gzBdz#'%$$%aG=a@3is=b<T%%-@cE;aJ06*U<](-#2%]eA.b'(4H$#)$##:#%Ic}5&&xf=$$#$S","-,a@a9&j$d7a1B&a.aEd)b<<a-C#a$a7#mA#*#>##9)a'cE&?J8bXg{[dxA'#;a6#'a3dw5d~1-&##J.%c=3aE3a.'Y;a($fH5#'(b-1N)%#c9c{.#xf:###$%*o7","4$/bM%e=#^.$a#eN$b/c$2a/bYa@F*/1&a###bVd#c;eFV$2#LaXT#bDJ8a;+a0(lu;Ia6a5*'iv6U%bO_aV3IC+0+A#2'###Z+@bD#cC;$<aMa*(a+b2a#cz##%'xfA%o?","Da6a6(e,4^a0eW$#*dV0(cO%=d@#II/%+OGa_/aP,a@#eXaYe1bT(&a5(g|$dxD<a4&#a;<duUe`Z#cU'b&92C#&&0J#9aA'bGb.N$V#);#Pa%1%J#&d>#cz)'xf<#&#$","2$1#bH#*eEa%gCa2aF5$$LdD$9#a=bCb55dT#5a-f0a2'bE&.b]?WaDa?lv#VBa5Rdv?dzY9Kb8a4LIa^b&bB*a%b/'cPY$,7bU#(>K5c}+#xf;#%%o?","%%(###$##&#%a:%a4###m?##%##I####'N('&(####*####0###-####8######2####&'+$#####0##/##,###*(##+###&)###0########,#####M#'#6##)%#(###4####&#%$%#$$)#,*##$%'/*##+)-#%0###:#%((((7($#'#0(###.#&$#($%3#$#$###$###%3##>#%&&&.&%%#''&&&&&#%&&%#(2'&&&#-,##*$##$#$'#####2%##&)&##(#%##$#$#(##)2##(*##)07###-%;&$'$#&A<))#'#,&#'0B#(0##(#*##*A#a9a'a^;3&##2#&#;4.#$(&O#=$2#O8-##++0#/,$3#')###''#&&''#'#)#&(##&)9,-(J59L#&';S(c6gv>'&#&#%##%#&#&#&#'''''#&#&#''''%$'''$%$%$%&#%$%$dwN#####-########################$2####$#/#############$#/###'-8J###########+##.$###+92#$#&##+#1###$dtK0)$2=###:#>##dyWcB&a0LbHb=2D@#'aW#$+7dSM%W#'AXaR##,a*c}4'xeZ#7.))-$1-##(#########$################%#######$###*##$#$###$####+f0###'%$####&#'###&######$##########%(#%#&$%#%$$$$#&$)%#'EZ#Y#;##$####&%&4###'4#)&$0(&#$N(#&#$$%$$###$%#$%##%'-$$<$$&%6$$*4$#$&8$$&","2/$'#############%$#((0###%####%%##$%$##)#a6)##########)%##$######%*(##,######%#####################$#%##*8K#-)(###(###&##(##(##&##&##*##'##&##'#+?#2###&##3#)$##8#+#####.(#########%%$###$#######%########$###$#####%#############1#&####$#%#$$$#$$########$###(######%#%####.+##)##################-#*##################3#'###################:##########################)#*#########################&##/+#$&#####$##&##.,##$%$$#N#(/##,######-#####,$#####%##4##6$$S##.#'#42a39#P#40&##0/#0$###:##$###;###,((((58aO##$################(&&&&#%#%&&*&#&&&&&&&&8.'21#$##;&####$#*&.###;#(###%###,&##5###+##$#$&#1###0;)&#+'(#6'()&#'/&'#'&&#1%#&##&#,A.'##$#&')$)'1###(#1#&#######-###(#1#&#######.##)$#*/#'#.##(##0##%#######a2#####.$$#+,$$,#$($)#$4$%$##%'#%$2$##9*$$$#*###*$*######%####.#####8$$####*$,#####&##/#$#2&-###(####&#####'#%$###)%$#&%$%#%$#&'#%'%$##*#$-$&$/##'#+(&$&$&$#$$8##**&##),##1(*0$%#%##4+:$&$$)#(##&#'#'#%$&$##%%'&$%&$%')'$#%#%#'#%%#$%#%$#&#(#)'%$##$$##&##(#(#)#%##%$'$###%##&#%#########i&$glW'''&#&#&#&''''#&#&#'#&#&#&''&#&#$$'$%$%$%%$''dyK&$###$#$###############'#############*###############A)+##%).###*#$$&%du,>#$$$.(<;#$dyN##################################$#####$####################$#######################################$#################a[#(#$$&##>###$#$#$#$#$#$#$#$#$#$######*###################$#########################*#$################)###9%$#%$-_#$$,#$%#.+##+###-#####4%#.###$&,#####+,#$$####%$#'%#%#%+####$#####$########$#,##($###&4$#####+#######&$#4,=$)+/####0#P##(##1#%#%#$####$#$#&#Q#$b-$0####,#######*:###*).#$%$#:####%?##(###/##$###='$###&#$#,##&$########<$$$$%##$############-##%$$####@###++,0150/03#7G#$cz&#'#xeZ##0*#%$$##&%#$##)$$#.%Y4.#fB(##%C.=/Hb<#%#$&##:N(S&##'$''1,>?B;%%<%","s9fXg8bZYe6c%5i25_6lv;EbGdw$ab{VfF##.a4-c&a&a*$(#8(G","wCZcQcP$e<e5c&5gRb#Clv]0b]dw$ab{N%fYDG2c(##b/,#%6aD#","qRk$cEaPf9b2c$6%5i>O6lu<aNb=agq3$i+$R$E2c'b2@&","f@jNa+(f:c*d%Za-hH%c9gOlxCd{/ab{#5g(WTc*(K#aYH","k_mXb)ScEm:9$iRn+li7dy&abz=aNg;$a;c=%7(#aS#5G","o[l57d)2gC#e576g<b#4b9#ltSdy&ab|[h(c7)b0","oV##UiBb6n.%b_i=_1Cm#lm6du*ab|[g^&%c:%a#a0/.","kVn;aN1d%n1i_d%i<$'KqbOabz=i-4dD#b+,#*",">nLA0#MaUe%>hMZNf+#b1%b[&5atvUi-a;2c)&b>,$","oSSi2b)a&b1i/#}@$vmV|ySV2cEa[*","c2kV)d*b9aQa6c*1cRjO%b_6wTllLiqUfCgR|p'aPMfLdX:aP'9","c2kY'b+a(f8c9Sc2h.p0ly[duTdz]$fA$|wXaPg=a;c9#=aU;","c2n9b'dEc[7/c.$h?b2%mYlzKiq';dXa0%$|wVb=gBE$c9#%%74#","sNdEaTb)7/cEj:c%hf_d~Fiq+%e*a:}bTEc;&%7aP","kYdIc,dOaJaVlBb2%b[&5$6vw$%#Qd;a4}b%#a;c=:aP4,$","Zj^c*k(n;.e>mbQbMLiq(&#e/$dAaQ%,$#68'7####,%###&^R#P#)#dh:(xgJIfM1DWc%)&#a=R7&","cL2^pNc-a3aVa,c0j:c<hXa1g{/dzYEbGNiq&&##$#################$###########################$###################################################################/#a.#######'###$#()$(###'##>############################a&a'#%$a'=23###.#$)#-4):,#$$####$%#$%%#%'*$&$G$#&#2$(#####'#+###$##)##%#(&##%%#('-#$###)##$######%9$'#%##&##&##'1#)#(#)&&/#&#bT###)#####.###.#####)###J4###%&###'#&)&*(#&4##/###$###6##'0####4#######=##$#########$$#######$#-##$###$####@###++$($##+%%%)####.%$&$&#$##,$'$'$#0$#,)&#4%$$&###&###%########cyU#(*xeN8aA.,5fJ+&GK+c2G3#a)##'##%'&&'$&%,7a#","%############$##########%$###1#$&###$####$############'#(#$#&$#$&#####%#####################################################################################.#####$'*#$$####$####&########*#9%'######$####################$#######################################%#########$###########'####'##&####&####&##&##&######&###&##&###%#######$###########################?##############%#####$)########H####-#$#$'+#,.#1/%##+#%##$%$,(8##########$#######&####7#########%######6###############%###7########$###$%##=%####,=##&##$##%##)##4##%##########%#######0###########################5,#######'#######-######*#######$*+###########-###########-$#####0##/######(########*####*#####+#######,########,#####=#&#)$##$%#####(######'##(%#(###4####&####%$#$$)#%$'#)##$###$%###$$#$%$$$####,#####$$#$#$######+########&###########'#####%%#$%#$%#$%#$(###/#&$#($%+(###.#&$#($6#$#$###$###%3#####;#$#%#%#%#-#%#&###&#&##%#%#%#%#%#%#%#%%#($5&#%#%#&###%#(##$##*$##$#$'#####'##')###%#(##$##(#%##$#$##'####'##'#*##$#%#)#####&-######+##)#########*########2#%#$)#&A#(C#'#&#&#%##&#&&'#%#&#%5####&&####(##(#'#$##'#$&#&,'(##)b%-)###'###aI#########1##*###'#*$$#$$#()$$.$.@#$%)J'#$M#O8-##+9#/,$3##%#$'#####$#$%##$#$$#%#$%##$###%#%##$#$&######%&#$####&#'#'#+'###%%#$%#'#'##G$%$#$,'##,%#$##%#$%#(##)$7$#%$#%(%#$)##$$'#$#'#O#*$#$###H#?$a#####&'$$#$)#&$%#-#########################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################-######################################$#######################################################################gj]&#&#%##%#%##%#&#&#%##%##&#&#&#&###%##%##&#&#&#&%$'$%$%$%$%$#$%$%$%$dwN#####-##########################2#######0###############0####$a0###########+#####+#######J#'####&##+#1#$$dtG######-$###'%.###$9####9#$#;##d{O4*V%####1a+$$W:#$aO#+6b'Z$2O$####-9++=#$h0#b+Hc~'$&$#xeQ8###U-#################$##$#$#########%########$##*##$#$$########*#f/###)#######$####%####&##################%%%#%#$$$%#%$$$###$$$#(%#%###D#Y#Y#;##$####$$%&4####&###.####)&%.#(&#$&J##&######$##%#%##(%%##%'-$$'%%1$$&%%3$$'%%1$#$&#%%1$$&%%","xiR#,cT9aZa#U9+bHh@Ba=#a7a7aODcz6&%%(#","xmS64b8K%=$2&A#'b*$%*569f-###W@:V&,aBa/b>0cz4","xj;fNV#b.^*559?g:a;bDb>cz6%$&$","xj;cS.aJ$a3726aD###$$%;$####$%#&#)0.43<E@Ic2#3YbJ&,,c1'c|%&#''#","xp=)a;$#6aL#,;#%4$###%##$O##Q)9N1'cB#c;e8$.cz4","xn/bZ:,52&A#'>Ea465a=B7'bSa7#>#$0#)+#aG&5##e$.cz)'$&#","xj3cS&&$+a'$KZH35+a@a4#53a$=dT%#/$#M%&,1'$a&F##e2cz+((#","xj;E(##bA&#8)&#EG2-,]1L[_&#c#+.dYbNa?-1c~#)'","xiZcF$Ba<0$O/#G#4%#/b#c@3e=b&aLaW#;a#(czE%$&%","xlR$$&*/&$M%'#%aJ1B%-@E5$#(c'aA%:&&)=K.$[##+##4%aC%##.###bM,+##&Tc0?G$cz7","xj;a$)a1a6#0<aG(#EW$0$$+?Z$a80BNb,$fLTa3a#>8a*cz.&#'$&","xiZa?,bE%H(U@#+30,GD+:D@*a,%O+T3c4#aCa_**###%a*%V.$**R<$[#a74cz$)'","##%#'&'#+#&################$##################$#$##&#####(###$##%#####&%#$###############################$####'##$#######(##%#######$-+#$##$#%$##-#%##%$#'###################%#########%#######'################################################&#####%####$###&#######&###&####'####'##&####&####%###$################################################################&#####?########%###%####%)#####%J##'#$##############$$#$###'#####(#%###''###$/#####,%####'#+(8##########$#######&####7##################6#$##$I##N##G#$#%F##################'5###########################5##&*#####)#$#######*$#####)###%##########,#########/##########-####$$.###.######(########*####*#####+#########,######,####<#&#)$##$'###(######'#a)#%$'#)##$###$&##$$%###$$$#&$$##########$$#$#$#####$##$#####-#################*$#%$#%$#%$#%'###/#&-%#(%'###-##&$+%#(2###$###%#$##1####6$&#1#%#%#&$#'##%#%#%#%#%#%#%#%%%#'8##%#%#%#%#&###%#(##$##'#&$$#$##'####'##'(#$%#(##$##')$#$##(#####&##'*$$&#*####-#&%###)#####+#########&########=#(#%#$#)#%#'###'#'#%#$&#%#$#;&&#&##'#%#&#&##%#$#%#&##*####%##$#####))#'##$#'##'#&,#&((%##a&##(##0##(##bA########2#######&##'##&.#(#&#+#7),##$%#4'$+#&#@,$*##(#%#1#$#*#$5#$&#)##*'#/'*###$)#&/$.#&####(#%#####'##%###%#%##$##%###%#'####&#%####&##$###&$#####%#$%#$&+%###'$#'#%%#$%#'$;($%$#$'#&&###'&#%####&#'#($+2##%$#%$#%%%%#$)$$$'#$#*%#)#2$#%$&%#$%#$&##%&$%&$$#%##.$#%#%#%$#%%#$%#$###a&&#(%$)#&$%.###############################################################################################################################################################################################################################################################################################################################################################################################################################################################$#$###$-##################$#4#################$8###################$#$####.#######################################################################gj]&#&#&#&#&#'#'#&##%##%##%##%##%##%##%##$#&'&#&-#&#&##%$%$%$dw]####4#######################/#######0################$-######+DA#########$+####,########%#D'#$#'#<dtF'###%/#####$($#####&##$J#######&###d|Ba0a]$',#+#$###4>(bU57$;D##$#$###$###$#6a06:#8#*0a4####$#H3a#?F#a=77115>D#9/a'%Ma@'aBcz.$((xeM###$1#$##############$#############%#####$###-/######a**#%###(####$###########$#####%#####################&($#$$%$#$$$$$'$#(#%#%#C#[#W#B##$$##%##%'#####&###($#######)#%###(##f9'&$)6####+$#######&%#%''#(%:$#&%'1$#&$'3$#&%'1$##&%'1$#&$'","cGe?a5a8&/(##*#FeL]d:d#*cG+a1Ga8e%#aFBc6%71i/*L4N%.2E&gxX_2#D$ir_2dzWa7a<(E#####*###########%*&####G##$#%%%%%%%%#I#2#a&(a7#=$K###^6(+*W%a+$&'#)('*$/###$####$%&4#(#%##&##&##'*#&%'%(#3-4=,C:#-#1#'@##.##0#,#%###)##_3$%;$%3%#I##2(###X$;/#K($#*$(%#(%%%%)####+(##&$&#$#'($'$'$)*$#*$)#%).%&'$&#$%########cyU#$%#$%#$#xf'29b*R0cH$@$#$fVa$##$#%%#&#'$&","&R6;b+dE#c<+#)<f(#Kb>#dY#c>$###########a8a:cH4a0aPa5*iMaDb[a/,.'k'#'aX#'glRV*0#Ndy=;$a&dvQd{8#$&4#>#$:#3#####b22A#%:&&;*A*b65_Ia)(>%O%aA$'aGaBF#b/+#6'a8aU$-0c~-+%xfS2c.cU$43fJ","a1H#aM+0DaEa*g$I#P#NdB##bO&aWa;cVNCa5a^aAa<$aET###'###0##(###6dVdO1,+,#/bH#=M]bH)#(#h0+##%aP+##$glL8@4d{7isI##$&4#>#$:#9###b=$]&&;Q1b'a5E$$a)(>%R%4a,bAcE@FT#b&@aEc|:(xf>bT_V]Xi8","a5-6#aP$7/8a9a-b-/a/a%b:&MNI%bFa^a*aMg.a1I##,H4#$BN'+fQf,)aH[,a9aIbBa3[&#(#(#-%$#%$&*h5###a[###glP5/6)dz5#K&bBduAd|?5#########b.1##_I#5dCaRS8HBb9bADO#ZTb06[c|^'&$#&xh>aO*#V]a7a&g8","%a3#)#-+a[7aL1&X/%a$bE#f7a3##9Gb*b3h4L#$N1##WD+#a2A#%a7$a6a3RaKb]aFM<*$+a00a6Aa+T(aVa[(*(&$$BgwG''CdzQ%$$.$$a6#*3Vdu(C###ea90'd56#V.EQD@@$a=&-Qb;cOa:bJc{R*&xfRb[//%&'W$aU4%#-#Rg@/)","7a.+b/b*%#S6%a_a;$-bZ5%#b*%Sa7c[a4$a_HcJTbII%#,#,RaH0<R,a>a[_S%bD(1aLDG>###gXa8gw7''b)dy[(%7a-(##*2dvR##e`E/)5-bT+&*aA'G,#))(AO&8&BBb?U/5#a%CP7c?-c~7('xf&bD&a/69ZG$3E$5)a%gF$4",",aAaID(Pa/B$##6&+b&#6%Q##+#)%D##(a###a.(c:%&#d;#SgWa1$bE%8#*$b3$#-:6(:$#)#bQa>*J+#cI#a6[R/(aMa2c*a%3a#&F22%h1###$#@$###$lj;-$a)7:'%$irNe.c7+a+&###,)E2'(<&###$%VZDaL98$S/4a'c(#b3-bKc{:'#)xf&d7c%-(g2IU","*#.a5d'%$A-2+#%F%aJ2b0aP%c=%aTc@a6$eY$##J7#2#G$c.@$aR#UDa-(a?R)PcGaP#(#G#9eXa5a>(&aKls6.##8#+)4####/#5#H2'(irMc>a:&#$a]#aEa<(%&'74*1;#&,P]B$a*a5Q&b'#a,c?aYc|B#*%#xfRc&5a)]3G8,W&f<Ya%'*9a$#","a[a9<0Q-#a9:#b4%.dChIa?aWUbSZL#c,8##17b6)#d]=#Jc)5aJT>cJ$/#&a4,cR&h,#$$###&#$#$#$#bW#$$###&#$%#lh/##a&4X)$dv^d|Ea_#%a*&/#&9a1a=#$<aB^1(3)#U(6,<.a8aEI&/PcAV'a:;#c}^'#(#xg.aR$%MR<.4>>#;OZfFa2bJ","aCaF$+#7;SR%&a+H%a4)$;aSB#jE#$dIc2)#d&U$a:J,&6#dZ,#LbO5eQf$J%,h($'##%%%b[$'##%$#glRd{77-9#%##itM7#$ObW&aTa,aM0$Ga(U&8+*5,:a?aRa#Fa5#aGTa8(+3c0czP&$xeY##W3a^R@Wa#b,gV#&#'B%)^#",")a;7*aH4#^a%8&#5#$#9aV1#.%c^%%(c6%%'%e:a0##eJa,&cG*NcXdSbV#&bC#$a@aKa@d1a3(6h(#E#####C###$K#gm1dyIa<##aK#a>#du;d|V6Sa4#a%(cWb0I:#YA=-9KeWcL5a]c{[#*%#xiT$5,.aJX%8,#,h0>","aWaH#&*#8aX+?CaQ)';b20#kNaG'd$##$#$%a)%#M$IcUAb^FbYNc#eYK#)fF4gvYd{-#iuAJbR$a&Ra80c,(C]%$#aW$*8a=dM'#4$a=a+^)c~5&$'#xfNcBcIh*b/A@","7a,b%<aL10,%#.#,%59aE/b]kDg%&c6a,g6a,bQaAdCZdEi_##a]##lgVa=##b,dv?d{Tc@a%%N#bN%:aDJI5%%Y8F$.4$EbM/a&aC'5<.4Ca+^6(b<=c{('#xfUb1##P#(6#6ZZ[1Hg:4#4aS+","c6#b45#%,:B#$5a?(#a;a8l#d2bR3b%#Q/%*#$0b)&bMf#bMbOb(nCc1u~+#IaB5[a+)F#aGa-a_a39#Z8+,>%6a-b$'/bL;#Ac5(a9]c{D#*%#xhBA-a&B#$Y###V$M%^3g#:#:bD","b#>8*bL$%Aa3'%aVX+c.iWgEa%a[b84&(b50hQ*/k)gYa*$b'lkMiuU'a+c<=bQ(9[$?0&_)b-Ha85a0';#8*8?#bC#Z$b%6czH()xh^aP%L.X##$^iT'#(;","bR$OBaALa-bO#.aW,a0&$cAPTcTa)##aZb0b(d7E/gPbCa1C+#b&*YcHf3g&##c/##gl=d~/itL5Y'a+&71aGaGaC)CCa<$I@7f*(:#cEa3=%>Ra1########cyY&$'xi8CT<C;XGa$fC?8$9_(:'L","b?6a3$*aY#&$#3##$##XbXUb/%*(c3%4a-@cF$eGcYb7UaI4)e2gXb[Ce#(*@*hO###$D$###goKirQ$[##,##ed=aFaJ$aWDc3#aFa57cD(1b(<$CczX#-#xeUU#9cA3#,?10X=##()%#h=a7A%)'4P","a7)#BKa.).##a;E?UcPa.a,#c@*$aEc6>c)c'bFbS,T#aT#+'aScBf/Sb^Bo>I#gnPisU$.#%&e`/a(%;aVaGbH#)?WO3$aEc0a/N6FbW'c-5cz[('#xfP%aQ:XSQ+#&#&XY#a%f_).###5#b0","a6a+a<'aGC%#;&Sf*q.Od&#$Yg2##%#######aEc9LD&Hk,$e>a,KqcH/#$##$(#######&##$K#####'###e`&$#1%(&,)aAa+aQa=a]+3-9%8_aT%^GEa'bFW-6#^7b#czD&(xeXcCD6a@&Q)","EN*%a?dYc@fHl/cGR(J/8HC(#a7%##f[dJ#=b$-i('$e?qfR)d{Z##Qa2%a%%#%1+&,)aAbZ.&(L7$&$$1##&$$Sa$$($#$5'a</bE#F4#a6b*?a&&0b#X?czE'(#xfTd]j'bK$&#)3#&)","bObS3&#a&%#cY=jWa9b.fLa9aI)1%a9a/,#i[b8dCb2#a0aCa:#(vi8#b#aG1a:1b[&'#%FC$&&4$*#%a3#<)=4:O&&)98$$N%S'LaH)#<&a?#'a4/$,X.^>c{C'#(#xfPd]aTjX-6+","j^t8a/aSaI]*eBdRcKaMbTo2qb=#&a%'##)d~_&a^#7#a'%#;a7$##)''$6#')a%##aX#;$%a1a'V261bBb4#a51$bNIczE&#%$xfVc<$D_j#","Ea<]gHQ$i1a19fHaY?b?&cXRg(aPa54a2##$;/h,qmW9a'###)##e`)?H9C2a#2#aSQ$9HaR+##$7a3a[#%A#c5#bW0,&S%a<c{K'&$##xj2F_aP&h-","bD#dWc$i>##6Zd6gL#F#:.)#'0aJW4Od'a1##%#######cB#a:cR3LSgBhRgm4isU%1#%#(#######&##$d~,H%a%XKaT%$/_#aS-$CW$@>&%$#'#VMO45[##a0Na$cG0Vb/T#$cz3#xj.$6Q]a5#","%a+1a3a,#'#'##'###a#&d/K#.#$:##)f)Ua*c*iFFa3#D-094A'H1a[#cZd*L&e(,1Kh7e[$####go3d~,du6%.L##,##d}L#9#4a:#Tb@5NY$O&#$/9]a*#$&7_a?,EaJMa502a?1Wa3c},&'#xeXcC#aI6$(#S$(QhF","1,a.a%#'#5?8$a0.-0&a-$5aG/#&Z3#)##*##*#a_,cY(d0Kf2cAFa0:)$$+#=jNa945$M$*)5K$***#+<#)#*#(aK0$$#%+&%*.^?c_(H*a]f)$b&#gm0itSd}W*IaU-#%$2#$'$aWKa.#&&V#'a$#8+Z0N04%$b<a)##+##2'AZD6CPJ37a)$a9<#C<G#?cz2%$%#$#xeUbQaC)H#'^#V$6$;","60G9NI#'&#/)%#$:aX#a/44a2((*#-S#$$#6#b%%&(d6$a2b+R:cWhO)K&=)K*Od^03cRCb)#$c-I####+.L$#&#+-d<P#:a<b2#%#V%#S###I##0$3%#d;#$glUdzIb,iu8b(%2%;6*aSKa,X][&7#FGa'.a).$a;H.$LVH@&.###/5$;a70a(B>#aLcz:#xeQ'#dAE5#&=#;#=#</",";%a_%##?2##(#()'%%'a650a.b.1#$##%O$4fL(Ja^:U0aO$aH_d?a3b5$O##1E?%J_&0#.?#1gMa'0,$*$#'&U&0Za]#*%#)(8##&**$0*3'#&'.+d[#Ga-b2#Y##L##########I###3##$$##''#'bN##aF##gl0a%dxN:aW[dv.@dzH%a4a:a:a+$$B$G####$1P#_&3+aGJD@[3$0?%;'a)&<c+(Mb*0b3,#'a*+aXczO&#%$xfAc<b@@5'a(","$&<#G)#M0##]+#&)'#*6#a#*.#a?Ga6(##&+#/##G#Gb6#gHa.1$#a*a65#e9P01=/a_Oa%$#@aM#h>@$C&'%#a%26($Ob$A##8#&#'##'$$:7#+$(fV%b%##&##O####&##F###T###D###$##&#$,$c_#&##gmBdx4aWaGHduEd{+#$#######1#############%/#############0######.############aG####6#(#(#$#'##>###=**/&$+$)'#$7$######(<%%%$,6Z#'0#),####-#####&####,%#.###$aD<S*3%+=),/)a+&d:bX/FL>aIBa?(#cz,.xf@cQa1bA",",#0#T+B/-&I#Q#5a.&aY$?a))&$#cN##f:a(#3D/O[3a*(=$P$##d7$N4J1a7F0C_G&U3a.)#<#g4[-$a;a/a]aH#KfWb#Ub?d1#gk@DdyD4##D#b_GiqV#####$7#$###$7####$0###$5###bY#$#$#$#$#a%&##%$a'c/,$$,,'$##%$#%$%#%#%#*####$#########$####$#,##)#####%4$#####+#####$&$1&(&'&(&*$)*$/##1#$#(#,#'#5##(##(###(#%#%#$####$#$#&#bU-$##0#.&#)###;*5#$%###1$%&b*a%a=?b*cz-$#((xf(#bD8-c.6D'4g5","?%A'#U'#a+?)'a.)&.bLN%$)cI%&+h[2#a$a:?)##&#%1#+$dTa)%/$#Ta&?5a..aB?#K#Y$f_&#a-a6a3d*#$+#hR##P#####L######R######cE####a8#gk>,9%QBdyK#####2aJis($###:$###8$##1$##6####c'#$#$#a2##8##cZ6$%h=*#$0##.#$##D##2P###%0$%,###'###.###$###5###''$$#&#####+##(#######=#############$$#########.#######$####@#$++$($#,%%%)###4&$&#$##')'$'$+*#*$)&:$&%&#$'####|`ZH&bBa-$bEEgH","$#%'####$$#####*#@'####&#####&%##*8#&#&'###%&%#################################################(b(#J##&$##$#%#$#$#############################$##$############/%#GN#$####%$#$####$#+#####a4b0aT#&%*(:#################$%5#####################Ma*)/#####.0######4#5###6###2#6-###,#1-##$D*###a-#$)###'##+##$#%(#%$$,#.(##.'#-#$Ia&JSM#%##.#####/###&#%%#%$##%#%&&)#(&#%#<%##(##&%###'#&&)##'#%####&.##+#*##'(#(6'/#$#('(####$$*#####3#$')#$##'/#$##(#####$B8$#(#%%&%&#)##P&##&#&#%#%#)'$+3###%#+&fC#8$##('#%##2##2####,K####%####.##3#$E%&##/##D#)#aN%#$%#$%#$%##$&######&###%##&#$%#$&.)#(#%'##(##&#$'#(%##$$#e#+&3%a-###############e5%&@$F#####$&#&$7############%$#%#'#&#%#&#############%$%##&%##%#,$####%$%##&#%$gkI#''''7&##%##%#&#&#&$%&#&#&#&#('%$%$''''$%$$#dwU###0##4&########&#*##2#)##*')#9###(,##($-$.####)&'##&5&#7$,%&&$$iqS#>#;#4#9#d?sIc6#(#|`XL7#####$#'a<b>[Uh4",")##a9#$#%##########%%#$a8#%#('#$###$##$$$###$######%###############1###############################$##%&&#%$'Na%##'Ca-(%#*&###G#####################################$########$##$#%###'##########/###############################(####$&#####/#%%#%#-#aR#b1*##a0,###,##1#####,#####9####2######1###B###+#=##-#<#$E#$%#$(##$#&###(######$##Y4*.#%&@#######$$#$#$#######*####*###########$######($#%$#%$#'#%'###.##1/'###-##1[##,@#%#%#%&'#.#%#%##%#%#%#&#%5##)##%#&&#%&###%#(##2$,###(#'##1'($*$$-#)(.#-#$##1##%##F*aH$#8#L#'6=)%######+#&((%##1###'###/###%#######-###'###/###%#######--#3#&#######F##%#######S########2#######&##'##$$#-#(#$$#+#$a$'###,#$#a4####-####1#$#$-$:######,#$*$##L##$#####'###$###%##$##$###$###%###%####&##$####&##$####%&#b7##%#$%#$&##$(3##%$#%$#'#%%#$)##$$'#$#$%#$%#%&*%$#%$#%$#%%#$%#$######%&$%&##%&#.$#%#%#'#%%#$%#$#####%#$&#%&*$##$$##&##$&#%%#-4&)dI&*###'#######.##2+##'###'##'$######?%a8%gmZ#%#2'''''#&#&#&#&''&#&#&#%##%#''%$#&''$#$$%'dwU##5##$##########8####&5##########/##4##3$####**#9####-##.####0D$%&du$'###$#-#########(#######&##$#-##,##0#######&###aby46##+##$##$0%###0#.#####a3####*###########$#########&######################&##&#&##$#$#&+#$'########$##$####(##########&########'####&#####&######(#$#########%%######'####&#####&####(##########&########'####&#####&#######%#####$#####*#####&##################'#########'########f6&(#E&$","Cd=######6%##68*%&%jM1e,c;$#cI$##K+'P#6'#b9a^a;3_%_jPp+$###$#Da2$#gn>dyWNaO<aRagu/k%/E$$","*#a;aJ#+#'#+#(##%/'#Z##9L#,aEa)&+#*OeH#a?&e*##a[>d5#Z<c*$%;c8b3jPbZ8.4f#d[aDb''#gmU<''a&d{+b*agpZ$#$9#)##&##2#%#aH#a'$&#$&#4$$$%&#bE#<$#;#+g+&%E",")<#a:a82#$%####&#'$(B##8#X#%%a65,a>X)#dSQa,%%2a(c0##Ab%##'$5Q#dTS#@)_######V(b*,#a*)#<F;a#k>$$##*i(dM*#gq<aKdy>aAags-,#1*&#&########,##$######$#%aE#*####$&$##########'#####%###########$$',#&#&:$$$%>#[#a7&#####%%#%,##.#######+###%#)g6","+#*aDb#&%%+0#.#####4R&&%aC&/?a/%Mg$%a0c>(bKa-a$Db)V$G#?2&#&a?$')5#A0a7X$#(#%)=J##&#'lIa:9&aM)jA#(####B+##'#aA####goXN4.dwWd6agq8##8##.&#######/#######$#a?9$##N2,$$$%&#&c.h6",")+3#[%0aCJ)(##@#9#%.)$#/%#a*(%4%1a<#e[b*##d)&)+#;-+c2#)+#a?b&##%=#############%###a2&%(#%a/>.#$%$'WP$5a2,#%8K#'#'%$B-#gR###-$V$b_aFa'#m4$A)###li[$N#M###$#$Ia$.#agrR.b4N9AG]X?#%&5","+a17&b'#&)a<#a@,%-4#E#aX#('#dRa4G%##.L$9#a0#7##7B###$5*/bCaA#L;#a#%P0TGIB3;#b3H2B(a,>#a11g+#_#)%@$+#F###0E#a>-#)a1#$&$,.6(9#Re5e7(#.##a?$a='#gmZ%V.a&dw[B%)*I#'B8#O#$2$Q>&agpSG3b%-$McS$$%##$):",")a34$%,a5P'$&'###5';#7?=%R$.&%&#*#?a^%+#(#d/%#a;%%(#'#9%+####$$a2#?#Ja#.#6((E#++#aW/a1&##C#####aN(?/#((GDI/#%#1a$####2##&%###)###&#)##4$b%a3aT15,&g4#J##,)'#+#:#/##+8$#>*###a5#$##&a3*(#+##&##F#(#@#eJgJ###li]A#(%#0)$74#5a0((##a)0agpW####5###$#(2###2##a<)+###,$#$#>###%#$&#&J$#?aU#)5##%$:#42*f?-$C$$$","5C#H##)#aDa$A##%##a%#%]'&%%-&'*%)#@T#5#J%((#$,#+#d+*N#&bD#&#7aXa-#LX#$-#=$a@IaD-##a$%.##'7#7$@%##'#%#%#$#]#%#-##'#-###'#a&a($.55(a.a3#(F5'%)&#gS5$a:'#,a',O&#$##$W&#$%#$&1$4#$%#S##&#$3e3'f.#'##b/$gn-E%#&#&#%##%##%#&#4#$%$%##%$%dx.H##)6&4)/)##$,$(0####J%:###%:)8#$$'dtS'###$#-$$#&(#######&##$#.#,abyQ$##6###'%####$#########,#########$##a>#+)'####(%%##'#####%###########6%##&#%$$$%&#&$$$C*T#)a2%$5###)#(#####-###&fJ&","5E))-#$#-##$#,a:b0'#$#2#>%#&%%<#2$+(+aB##$*]#'&#$(###%#%###%###cV&X?%%#%#$&###=NL##:#aR0a-#4#####,##5$B%##$&,+#@1aD@/&$&$&$&?Q$Q#$##$#%#/#M%#%a'*###b_0#####0###?#'###'#$a5#%#&#(_#,$5*#g%###$UNQ#)$^#25[#%###%a1%2#*I##@,e):fT$a7gm]#&##%##7%##%##%##%#H#&#%%;')$#$%dx='5$###:#####$#.##)$##,####$]%*###2#$#####0##duW$%##a$#######&####","/#R#&%##%+###$#####$&##$#)@#####%B######&'a)#%H###'0###4##%##0#$####'#%#%%#&3####'.#($1##7##'####/C####;###a($+#+#(&#$,#3'cY%#####E#N$'E##$#a'&>($@#%0$$$#-$#$D*#%##)######)#####/####5a$%.*1##&,-'=#####cN#,#%#%@$#?$&#%##%#%#%a'###(##aK#%####&.##&$######(###&#8%+##,#####*(##7$%'%a$&#$)#&#'###'#/#%&a)3#fU###4'&%'#&#$1+#%&##$L*#$##&@&#$#a_1,4($#&B#$&$b*eE#a%#######e@#####C#######G$####Y&#%#gm-#&##%##%#aL%dxT#2#%>#/##0$aQ#+","###+,':)##+)'))%#*#$#$%1###$$-1#$####:a9#:##a)(##2&#&##$#$#10-###3######a(###a^'()#$0#&#%''##',c:#)#)'ICP#K2#$##HBc@#%##$&#)+#8,#'+#$#-#5#'(%$#'##b($-#$f<###/%5)##*##&##.######)###$(###'#$a9#&#&##$&?'#&#%##&#&#/%^((&#c+##$##$###S:F#(#&#a+%-#%O4%'%((*%YB$F#a&$)%####&#(##$%#$U#$(a3$$bK%&$%&##$#&#.$#%#%#%$#%%#$%#%a('%8a(###+#######S#$$$&%cL#########aN#####$J####%$#%#'qc[-#,",",,#*%&##$#$#######'##)##)#%#M0$<%9$)##$a#*#$#('#aT$%##&%%)#+%$'$$$#d?#<c]$&$##&$#b%,###$#*####$#-###%#$)%########$/####%1$$$6#,########*####-#aD$T%N&aK#?/&$&$&$&g6#'%N5&c*6#d4X####$4#,#Ca>#%,?#$$(#$#<#$)#$#$/(/##$#(%#($##'#,######)1'aQ##b?$'#bEa/a_#D#####7#######<$############%$$$##$#$############$bP############*##($bM#######D#############%$%##&%##%#qb;#B%_#","&#####$&####&#####$#$##&%a.$####(8%#($##>-*&#&%K)#%%#(##&#'b;(&##'##'#$####+c*#,$(1#'2#&###dA9##&##%+M#A113#%6dU#$%.o,%#,#&(a0###'###(#(##&####aB##a&$5#####%)##$$#C#$aFa%a.(#9:####'##(######%#&#a4%b9(%#$&##$(5%$#%$#'#%%#$)##$$'#$#'#'#I#'#&##8/J_#$0,8#########%################################E########################$L$#################J####V#####%#a,$(##c[############%$%##&#%$$##########qa>#%#$#H#T%","b$###$###+##.####$/#########8#####$##%##$#$#####################%#$,9((b]+#&##)%#(#$K#b,=&)Ce3##)###%#####&$#uV%%b&*##aC#######g='###'##%###%Ec22#XZ-+%)Fa1(#5&c&##########&$#&##*'*##############)-(+#+#%*###'#######.##e:%%%##&##&#%qbM#0##*","d&#%$########$#Bc2)#J##.,.###G#####CA52)#'##|Ek.%##$#&#7c+'+##_(W?,Ba5&8c;#&%B###)#'qh+&#%#(########)##","j5##.>/###?,/8ahG'#%c;9#a#G$)#01&#(Ke_&#qgK%###(#,##%#a%########(###,##*","j8###%###,a7#|&'+l$#$b]>+#(Z-##7%%+#3?(#)","j<#'$######$a5|(X#dAfO)$&0bOE#V;#0%->2+*('F$","k)a:|B)2)#Cn9H@%#XD&<$","jF####7_}%)**'%b<#a=fS+&c-,a(*2aV","j<#&#$#)+a@|UbM'%####h4cM^#B&:b&$","iD#S#L~Bb3h=8c%+#a(-##4#$&*4a$@$","i71b<*+#{ZS*'$*#)##?$c:fUc:a9%#-$#%$&C+$#&#&*(#),-#&##'###&##'$%#$%#$%#(###'vgR##########################################################################################b>###1(#$#($##%##a+#$#$#$#$#$#$#$#$#a:#'#1##:#+#*##&(#b-#$###(####(#5#03#(###$$##,%#$&$%#%#%#$*#%#$&$$'#(8#$##$)#-######2$########$#%*)#%*'%)#$##*##?)(-#'#5###'###(#%%#%#%$$##$$%$%*#.#####$,###)##########;0%$6###,$#$$-#%)$#c%###'###3#########0#&*##$#(#+(,###########$##$##&#B######1##$#######$#'####$##*$&$$2$#'#&#*%&%#)##$%#))$'#&$/%)#,,*$'########($#%&$#$#$cz$$#(%","an?j/b<UvmEa8aC$a##)0b(Y>&$$O.%$($###%$##$##;(Q+N8*aC&$FW##3?dM?aV4M(Xc{?((aqp?#dxX#","i7/##R###&#$######$######$#######&##-###$###'D#|575bX#&#######a7fT'##$&#5#bB(3$)(>F2$.,(1+4#,*+('vm'c/6Le&#b/%#);#%#&c+Q/dBb)@6c|U(aqnS#$aK#dxU##","aiLwb0aE-R$#b3$aE$a1aN=-8%aLa,8QdEa&a&I6a/c{D.#aqm3$######$######H#$######$###;######$aA%%###$'$#$##dx$&'","jSan.a/vr2c@ZAa(Wa;&)&:##a76aKf7&cXczS%$&(#aql;####&%##a$4*8)%%.$#$#$a.#C%dx-&","ay_vr1a1$#9aE5$PaZ&(LQ>(&GaOb5dO]_+a5c|9#'alrV#&#$(##;##dwN#%(#(##)a'$#,C#&&#3%'#*#&P#%###%,)##9a#&dsS##,#9M'##/#$#(#$I7'#","ao7k]vr/aMEaIa^Oa3#c9eR=%)a'T9b%cz8-#}b*c[%##*iq2###dxH$(###&#####U$%#'##/##%$2##$##$###dwY+a04.*8#a7$&(#duI#,9####/$#$$##$########%##%$4%##'%'%-####?&7&#bV#","l#}Swb<<T##aKbOCO,OL)<$#d#eG%%b>aJ?cz+'('#}aJ%5#,b*2#7$###5%$#:###$##,%ioX'###&###;&##&#+##(#'#dxD#.#?#$)###-#$##3dxR#*aEF&$4*+#&[00/dtX#&,####*###$,###########'$&V#1(####a'-#)#'#1#$#1##&$#(##&#$#/##&$$:###$#$/##dsU8##'##W$<#","k*#w~1-$bIa2$a[5$aGa'%K,O0>C$aMaKe9;aLT9b%%+cz/(}aS/######,b%######$#.#2######$1$##%$H#%io]##8*##(#dy%)3?:a3dw_%$######%###I###$######.$$1#)#)J%##'a.,1a2#%##dt_#/#$$2###$+##a%G'.##%;Z#$.dt-:dyE##xe^#2#","aj%p6a%viE####4#311###bO4#*#(#$&bEa/#&b3$M%1%CAD%)D*b$a;6aB6=dEa&&a+b^Acz).#}aA#+##$0aM##$1##0a[du(##+####*###,##0#&###$###%C$'%$$$$$)'dw6#(#8,F'dxG$+>3#a?&&dx$#aE)##%####&##1$3%a&;9du5.(#G&#$$###c7_io:#xeN(#$.#","aj&nOvlF314#bN##74#bRa<cCaS*a##/(&Jb6a%-=dO;Cb>a_-cz*%$&(}a3+b$+1#$]##EOdu.('#''%&#*%&.&#%#'$&$%$%<dw?5*AdyN#aK&%#dy64A'/(aMdu3'a*#1$]5a$#QA&dv$dxM#####')#xeP$#(J%####$###+$#%dxD#","l%}$Dr5vh*###3##1#0#4###dA#$#aD$+-Q##/#'#aT7#$###(####(##5#aH&$%FaGBb:X+Hg8b5czU$#'(}a-$#%7a(#9#1&#-$a6##;:###3du')*#$*#$,##G$%#8)(.dwU)dyY'E'#1=7&0dxN$##@##*,6.$$%$####$a,%:,'$du1bAb@:)io8,27#######%##+$#$#dxD#FsjR/##7dy.###7#","k&a1}QnVb1vhR$)###,(##,&##+&##5##dD#$#$#aG'#K#cI5&6(+&&$+#$$##$$$$#$%#$'#5%%#'%1#3$+$%&1;&8a(###'###(#:']&85Ke<a/T9b8cz$.}a+#$#)%*a'.:aR#dvI-0dxTB2+(3-#dx:%I#CQH#dy>,<($$a9#6aB##du%d#@#ioS#####:(dxO0###.##*6#a+2si/3###%*###1dxF=##aG#/##","xf0####0#####-####-####3#####dG#$#$#$#aP#=3#cE$#(###$$##/#($&&&$.2'###8&7###%5#######$.)#-'%#(#$##*##?)(-#'#J%&&$###%#&'*#.#######,###)######$##8$#))$%6###,$#$$-#%)$#c%##(##=:&#S,dA+cz(((}a)(P/aJ#;J####>duRaO*(-dwXN<$dz6dzS%a88duD($######&L%2b'1##(8K*##$###/$'+#dt'&#####$#$###$#$-#####-#$*)#$##'#)#$##'##+###('#$#)#$##'##'#$#$#(#itL#nmKiu2noH(","k5#$a(&,###{O(##)$aT##+###)##(###%#######b-3$$#4$$#-###kD#J*6vi)#41%.fZOi,&+f'*3########1#&*&#(#+%$#9$#####%D##%7#####$#*#####*$&$$2###'#&#*%&%#)##$-aa|]##$+##(#0-#$3%>###-##%.$#$#$#1#/L3a5###du:####;#-##U.((dw;)'%'B%($#%(+'&dz'#>Jdw7''#,#######'###b41%&##(######*$##$$#B(#-#9)(###%#dtM&$9$####I-(0J##$,%%#$'#(;'a*)1(;#?%#dsQ#)3#-)+%#6/@45#dwZdyH2-a@nmW'dz9dyX@##","ak6);a/##nUaHvhB7g#q<$######U3##%0##a=#0$'#(*'%)#6B)$aa~2iqZdz#a?a+dx-b$dw*cW+*0-7$##/*$dtG######*#$&&$$##%-4&/#####5+00%%%dxQ","j]##(#%###,###E$'$*$#%'&{D%######+#F*###'##(###%######/##'###'###'###&#####MQ&&Z##$5####()$$#5$$#+#f2####&#%###&b>%#$%#$&##$(#2##%$#%$#'#%%#$)##$$($#'#$%#%&-$#%$#%$#%%#$&#$###'&$%&##$#%##&&&$&#%&$&%#$%#&#'##'###&##&###%#$%#$&(###&##K#vg'$64gQ#q<$*#O'6bQ4$'########($&$'$#$aa{,9###,/##3$##+4/:6#,.)#65RH#du-*##=######1#%I,((dx;%M$dx0#*%0#<,%/#.##)#)-#&#$#)dyH#$###$#)#####'###4#######$###$##OK#######$*#aE###dsR###*#&[3:#1##Z#&#a0)*a9#dsN*(##(##('$3G$(#4+*<dwX)###@dy1#)##5#a+#/##nmH$%dz9,dyJ&'##;a.#/##nmD(","k:#Y,{NbG#I)#*#)$&##l&:##*##$*$#C#3##'KD#vi]7abzV*b)a*dw26*(it$##.d{CdvM1(cY$#$YdtT&##/'%#*%0&**#####dy)}`Z;","k.-&X%4###{Tb&U$*0a)j@)##L&E##&###&####'#$(%#$&N,$$9##(vi,#3#0#0#6#abzQ<###aS#F###^du<F5a+dxIdxMIG#a'dzQFdvDc9*(-M9#2-#&$#/dsX%###$%'####&'#*/5G'0&%3$abx[<#$#a+2","k)#4V#%.~.#4aYXfV%bF##'#bF+$)%NaydXa.a5#'8#)a_du8CN>)(.dw0V-dyK2#aAdwWbL$$)aO$$8dtO.#%0&bDX*$1+-$##*/=dt/])#&%+#*%1&%$2%%$-##irE##xfKa-","k(aa=*i.#ayk/8###/P@:$10dw[I&##%&&(0dx@;dy$b.#dx:b<0C$dvA#$###')#$]########>###a+$'3#$*-$.Q###%,$$)#dt,&#$###############-$#####(#$#$#'##)#$)#($*##''###+$#$*#$)#+#dx-###1###6#$#dxE-#skG##dyHaX","##%#$###0%###%#######################################$###########$@#############################()#%###,#$#####&##*###$##$%##########$###$#######################$################################%#######'################################################&######$#########&#######&##0#a&&$#&###%%###################$##?$###%#$#$%#]#$############################################,#$>########$'#########%####D###################&####7###################dN###*####*%#######*$#####)#%$##########/#######/#########$,###$%=######(########6###,######0######,#####?#)$##$a+#&#4#%$'#)##$###$#%##$$#$###$$$#&##$##########$$#-###$#######+#################0$#%$#%$#%'###.##1%#(%'###-##1%#(2###$###%#$##1####%&#########&$3%#%#%#$&#'##%#%#%#%#%#%#%##&#%#$%8$%#%##%#%&###%#(##'#####($#$##'####'##&##$(#%###&#($*$#######&#####&##'#-##%)$###-##$1####d4%###$,#F#)#1#'###1###'###)(###%#######-b:$5####()&#5&#%(#$5%$##%)####%##,)########*###$#2&#*#+###($##(#%#',####*####$#1####$##)###)##%#$,######*###$)##$#,$#$%#)##&#####&###$#####'###$###%##$##$###$###%###%####&##$####&##$#$(#%#%#$%#$&(%%###'$#'#%%#$%#'$:##'$'#$'#&&###'$###%##%((*(3#&$#%$#'#%(/-()3((#%()###'(%'%#'0&#%&$&(+$%#(#(#6%%&#(#$###()$$.(;##########################################################3###################################################$#1###################&$#&##&#%#%#%###################)$###(##&##&#$#%##########*###'#######.##'############*##'###'##&#############%$%##&%#$#%#############%$%##&#%#&$###########%$8#############b@##gk=##%##%##%##%##%##%#0#%##%##%##%##%##%##%##%##%##%##$$#$$#$%%$%$%##,$%$%dwP####4########$##%##$####/#######3#############/######)#####$#$$$.$##J######$+####,####'#$###%/&3$#(du$'###$#-#########(#######&##$-###,#1#######&###dx0####################$##############&##########'#######*###########bY#'#+####%##S6#$#$#$#$N#$%#7#/##+##$#####+%###:######$###)####%#$%#T$;/#50)#$#####'####+#,#&###-#1####&####$$##,%#$&$%#%#%###*#$####%########$##$######5#####,-######2$########$*&)*&'%#(#$$+/##$/)(-#'#6##(##,%#%#%$########%$%:##$,###)#######$##7###0$#$7##,$#$##-#%)$#c&##(##4#######'','$#$$#)*##&#,###########$##$##%##B######1##$##########'#$#$###)*$2$#'(-&%#)*0$')/%)-)-$'#$#####7#$cz#%$(#}`[4#$#####+#/##$5##&&>###6####>###$0###9#1($*'#####9#$###$?###)du$##*5#)#######1&&&&(#%,(,((dwF.&&#####$7%#((#-+##(###dx=0##*####%##4%$#)'#1&#)-###$####'##,#%#$####(dwZ########%#$D$######$######-#%###5###############)%########$##$####&$######$#&&,34$$#####$########$##$%#########$'$#%%(]##$##$dsS####*##%##3$###G###$###%,#######%###$5#####T$#%##-$'$2,(5(+(3(##$/-###$#1*#dsN%#&%$##)##a?dxE#A###6%#dxE*#$####7##sj6)#+(4>###1dxC@","i)=#aC-%'V%)%##|#$#<#)#)*#)###]+####*##'###&#######-###'###(#(##)#a<.'$$#$2&#-###aQd@)bD(S&)@(#&$##(((()(A&'%(*()(#-*.$#%$#'.=gv=%E%##a%&-;dy*dyA-dy$d3bQ<a]%9$BbNaT'5*+-1b7a%+9c_;$&8,/?&_7^R@GczE'#(}`S/##&##1$+#D@3$F0#9########/K$##%$?##%#%-du)##.$-$##,##''#J,$'#'#-dw6#($':##+.(+#*4#dy)##F##%+dx35$####%'a7N$#J'/#&###$##>Z##%#$dtA1##$2###$Y#%##<&##0###'##%##$'$#%#'$#(@*)#3;)*9;,&2%#dsQ#9##+dz;dy?###aT%shG-((./##$###>dxGE#2#####","#b3_)c2aH#(K/i>Oa4eK.Lg_&1dAg]$*d>eNa#&aH$b'eE#%bBgkDJ$'8'5;&$'dxAcIiu*bQ3bEFa$a'Da'Na'#%b#Q$Ka_b1FRDa0N?%8=a:cz)&$}a76#b/[B%%#'###$6du;dyHN0it82a^QM+&FduCPW#4a[iq:$#6%#dxE0#aV#0#$#nmN&itN0#$","$a:Va-MaZBa;a2c*a)%+e.%10&a/bC$&bV#81#####)0%'bMB4Ic=He@eRY-%j6dU1dRC#bAglJ1'?+dxIaXaDdvRdy/3=d^a>b6a#a$aHNZD1<&1^b*,aK2bV%9a[-+a$*a*c{)#-#}a5-M#bB#+#B>+'$#duM#)#isZa;dxV#5bG*+E$&#'aIdt@+#######d8dt[iu+&a.'nn3#&%&iu#","'a5&CN+$?bD)#$3a5('(/a7a1bUeH4:aE;3a&bY:0#-#7%'#d%a[a2e8gY'#h]a6a[O$a/#$Q7d1?c*gk]?GEdxKa?is=.5d*Ea.1+b,_a@a-##M#U%,:&1@2_a@#AUb)##;(aA$b40(H:2#$b$cz)$&'#}bJYa'O?'dv84%+(,$dxKdy8d|7Y?%)$aWdtB#######b[La0&nj8#","($#a2d:0##aN7(jVWa2/TO/bX####;.##+###?a]cPaDC#4##h1c0U%'+bF+aK'eJa^aJ#5S5$###gsM&(%#dz2dz4dxNd0#6a?K$'+AbHJ,a[D,BX%a$/&&3b?Kc3#)a;SaRa=,#Pc{)&%$#$}aT=bJBdv$GZdy(+dz4dxP&bWN##aW'#dsMbJ##5bXdtLdz:###dx^sj]%&#(%%%%.",",#8K+EE*-#%5.b7?%&#aB$)bPc#gFaU%aD%a+##8(#c@b2$b.(#g-gNe9b-d(#b^&#cJ'P$gn?#d{V$%$$.$$a?3dvEdy]4c0b67#$a)b9a>a/$+aNQ/a;cT#&aMa;$*a-b?--Pc{**&}a2.aEaERFduH-G=HdwDBAd{.dw]b:a=a'du^a2b(##a#dt:dz<###dzInnF##dzW#$","BT_4%#.)6b8C#aC(aGa3gObPcN#a<#$#g%F$####)#####&$g<aZb%fO;b#a^a6a'aN%a+#M#=@&cD#'#&PgnB6%#a4$dxGa'##9dy$dxL#a-c6'Wa2*M&#2?cT-A06,a?1H9%8NaL%aFc^+a+#aUP#$Cc{E$&(#}b[Wb3'du8-0#*()%.$#$2$*$dwQC@#-dy%dz#:c;$*%aOdsX&$a+V##4b,##^$dtNdyW'S#$#dx^$[#%/#%/######%dwU*dy_#dy^dyW)#+(154dxO","a4%H%3c[b.j7134:>Q/TbKe/cJ#>##iA)aHiFd9Tb+a,3'##&cF]#$##$gn<<%#dyP6#$#4#bP#ipW5#311#$eI-@Za5>aHDbNH:/#%Nb&%bJUc8_a3#+%a*c{*&#'}`[,##&##[%#$$b</<%$&DduC-a4)(dx-4dy+%0=###)/@dxK#aM##DG3#K###$$%Ndu1###$c&dvM#dz'#dy<%%%#)#,)B##&#####-$'##,###$0#2##dwE#####&$#dyQ#####'##%itS-((dyR###","a1'J(39#-c#%b5#'a($a2,###&#'###''a,#a+eIeA%4bB.##g*%eU*2:#))+aH)a;#/bDdEa3aG$*#/((+)##,#<(O4#*#,*(%(B#a0#>$#P?gtI%dzIdy7YdxL#$4##1##.###-#######-######b>######$#$####$%'+'W8%%%%%#########@#'&%#####7,(#O$a'#/5###$$(##<J#######5C#S###/,Oa82$#'/#)3#+),##;%#%HD0Db0;%3a?I$##%#b84&/2(1-#$'E3-*A#%)(cy_'$$$##}`X6+,a()'4#7%)&14#########5##C&#%$%##@du9#<##<dx[dyA##W#a(Cdy-0#)&##A@,+)##)7$$&#*&Ba&%#%##dsJ#a;*#=#$##$#1#####F@'13C)9=(/##)dsS:dyK26###?#$dxSBC-#&)(('(#/##,##dwL(dyU&&dyWdzVdy2",";%##############################################$#$N##$###########$#%###2+##$#%##$#&##&%###########$##########$###$#########################################################%#######'############################################$#$%######$#.##aV##$###%#'#C$###%#$#'#]#$#######(#%a*########$'#########&###*#;###################&####7#$#$#$###%###dP##,##/##$#.####0########2####/###########,###$$##>###,####7###$*######%##+######,#####0/%#$(##$a+#&#/+$()##$###$#%##$$#$###$$$#&##$##aD'##@%#(%'###-##1%#(3##$###%#$##1#####$&#########&$2#%#%#%#$%##'##%#%#%#%#%#%#%$#%#%#$%8$%##%#%#%&###%#(##'#####($#$###&####'##'%(#%#(#($O#%##%)#$#e.&((%##1*+#(:3#(aOa$Ba)%$##%)####%###+#(########*###$#2#%#$%##$###*#($##(#%#',####*####$#1########)###)##%#$,######*###$)##$#.#$%*##&#####&###$#####'###$###%##$##$###$###%###%###).%%#'%#%#$%#$%#(%%###'$#'#%%#$%#'$$8##'$'#$'#&&####&$###'%%#$%#$&##$(8(-#&$*%,#$%#$%#%&-$#%$#%$#%%#$%#+#)*#$#&#.(#),(&#5%46###(9(F###########################################$;$$#####################################A##########&%8###################)$###(##&##&#$#%##########*###'#######.##'############*##'###'##&#############%$%##&%#$#%#############%8###########gnH##&#&##%#I#&#%##%#&#&#&#&#&#%%$%$#$%$%$3%$$#dwP####4##$#######################+#######$#/#################,######*###a(######$+####,####'#&#)+#6$#(du$'###$#-$#######(#######&##$-####+#1#######&###d|8(bD(#aR(#'#F#4$b<Pc<bE/b30,*Mc1+#a[6&aEM%cz4#}`S.####$3#,###3,(?3$#$<#(#/###$J6##[###$*#$#$$du'#E(##'#&##%#&&&'#&#%Ndw>#'%#&&#$##1)#)(+###(#'##(#####dx0*0,&####%##8#>R##&#%#'dw='#/###(################H#####$######45&###########5)'#########%####(#####5:1'%%$####$)#%#$(#1dtI#-(+###$#####2#-########%#####$###9###$*?1&45+$#*'#-*3%&**1*2.$$1dsX#&%$##-#+RdxH%(##(()#(7#####$%0dy&I#*#*&#)(*#+'##dwV##dz#*#dyYdzR#$","ai<p-vk:#d&a;a2$?1b2b5M(b@F#,#0%&d+a:a-#a#cDb]$cz'&%$#$}a,$.GD#A>Na2##Kdv>9)(dx=BdxICaQ#%#d{Idv5##G%a0#a-b*ip23&dxJb2##irK","j>TTan0#Ovk'eE*:a;RbQB(,b5F%&5c^AW2@#-?aNa2aD%c%cz%%$%#%}aCa4/b$##dv0Cdz4#dy5a7dy;aD##a,Odv1Va>aKnk-a('dx:iu#$","l@wxD5Tf5b#a2(a:Oa.#$$*.#a;#*26b0#/#LZaGSbXa/<Fa%PA'cz4#}a5,bPdwOFnoIaDdv[9$##$*C$#%aSH/#a,+%#+#dv85#2%dwNdyT8a(dxH","i-ap2%#)#vo6bZA,VaJ1<b7a/&#-#%#IB.7#9#&Wb08,%<CaWa@bD&a)b+&cz%&#'$}bUMa=#a#%sgNbMduD-%UMaTCG&*1%*dt0&#####$#$#####%-##$##A#+*##($4)##-$&##*%(#is^dx:+itV$","j:###&#ajYd0$a;vj23c<bK'Ca$aJ1<a6####)$b#aB-&4#a7c++F#aMaCa4a1$bS6%(cz)'$&#'}`Wa&$c6H$%ioX<Qix6du>R4#%1$b.FLdtU4255&#/'_dw:np(","i6a2##$}PcChBd2$%a2viW#$5#B2#bXbL&$#aCeXaJ)aR&&a6b8=e85K(XR9cz?}a^#b3#a##Kip0dyKiu9##%a#=%#aLdv/&)*23#dy?^dyInnX##","jD#&$#a`=aTkP$a(vl4%c5#(dR#bVa&#aTa.#%;a%a(#3#aDaDa$c]a/^^#+cz)&%%$}`Xe*dv)040dxIiuN$aDdx@#$a?Ta/dtX#$<4aJ%dwXNd{-##nmE##","l>#a`@a@g(#d0voPa-aSb>6;dDJ;#)a6*bXO..d.a,5$5>+a^%cz0%$&%%ab|LdyEiyM#'dtJ4#%b8(##ELJdu,dz.dxYX$#$?'is<","l4a`HhF)c<##$%aZviW#7#d-$&#b-$aDaDR?cZX8<d#bEaF(/#G.a0a&+^M##'#;cz3}`MaO#%##//,##bRdu:S)&&&dxJ+)+*dy(a.Pdz]#aM,a3dt4c'(9:a6dt7)-'#dz.##9dy3CD<dx$+np7","iCa2acIj=#3$%#$%#vkIH14bO################%&a*a3#'$#bWDdV-F$'4#%&8c?BZc26##dB<###9#$cz$&#'$}e%##3dw%4dx<AC)dyR%#H##.>#dxQ#c5a>dtV######(OUL+dv3'*,'WnnE+nq$","i7al2#e@vi[6e8a-$#####a9$]#&###2$+7<aIb]5:4#)cUBd/&a%G7^a?44czJ'$&#'}cJ##dx;&'9&''+*dwXiv+$aDa0$duKaC#X#a.*##a[dt?/+dyG&Tdy1itIdyX##-","jM#aJ{MlFvp04hS&###IQ-#JbQ@P&h8CD#aT6c}#}a'd{DHdw[dyLea*ds_aU#aB+0aNdtL5E#HdwZ&ME","jO###$aj[vvSY##b2aJ$a%aSB32#c]dA%1<45a5$2'*'$7a14czU&%%$}dJMdw7itNd{<a1=aAdvK#&#6$Adw-#++dxI^","lHa`<###Y$KmSvmWc&aW;$?a#*$a)aS>C#EPa2#a6Aa+bX,#&2#+27aT'9_2#c{*%$&%}b%dyXisWd|&b2dwNa6$####<dv(%=F+a.%dwEH$1(dyA##","iFc#a`9%a9(v}X.YaUc0aES*8b$aWaJa=aF5#SaL/$@c|A#}`SFdEdv)&'=''it.#it9#a(dxPA5xdO","iD#a2acJg/'e+DvnYdZ<aJbQ->1$2#>c@aRe05$5>c|;&#%$$}f$$dv6#%&&)dy*iu<dyDa%;a--&+aNdt=$.$'8<dxI&:)=dy_a5nmQdz7","d,#'dS######+#.###G######################################=>,#&####%####(######&##$##%#%####{8/#'X#Q#bW$8$%#/f<###%(####&&###'&$bF'#)=##$%#$%#$%#$#$#%%##$##&$#$#'$#%$#(#*#'#$%#$%#$#$#%$#':#U#JB+3d7#&#$#vbH####4##2#01###b8####6#####'##&%&-###%##b'###%#%%#$##7a$##$a%#42/a0-#JM/#*&O7?%I)''2?W*&&a6b3#&=9T(/#)'a-#6#;$'#-$GL$2Qa$)##+$'4########:##cy^'$&#'}b1b6MJduYdy-+9-dy/#a&#@7dy2aFa0#$;du]#3SH?'#7$####,1dvF*,+=dxD(a,","am$n0vmW'5]aAbB25$/Za#a[YX%8Ba@VH9b-a6a%@-E$]9[_F#)czZ}a_it(9dyAd{Ud.dt#c($b9dvK%dxA","ajYb(^m*4+^vlB$'$a.<%^#Lb0aIQ-$X#.bB4&R@*&&aM1aI#&:a2@a%+5#.aA-0-==$B>a/cz%&%%$}a@TdySdxV23**dy#+&##d{.$bTa]dtW######(#'I##b5duD%,3aAdx/a(dyMa5","ax@*b@vm^$a4?a$cU#a>%,a)a(a4<#c6a,bRb6a(-'&2#;@b.cz'%$%#%%}a<a##cAdu[L/is'aK7dy5#aBaQduJ?4#%%'##$#b)$78dv%?dy8dz5##no@","d,#'avVvo9b'b/a#@b]bOb9aBa0aFcTGa$Zc{'}`MaBdyX&##%#&&&-%dx.dySd}#aNdu1@>8aA0@'+1;IJdt,5&;.<#dxCdz=)a>","i6bG*w|A####?bPcXb9/#.aOI%)2#a?&&a4a%AO#9aR'a,##&/####b&%F7(a$?Rcy_&#%$$ab|.dy5dzZ9##d|1aYdt6##$#a>b<<1+#0#/##1dt/?M;#,,)%+dw<#-'dz)G@dx>+sj_####","i+alFe9vm[aRZ()4(,$b-a(a0$$)$)Ka?#####?,J'$4#%&3,5D&&a2'I8/6(%G%=4'Q%(#a:3b/&###0N+Xa)#%)cz('$$$#}`X###GP3%,9/#$.^MipZixT;aFdsJa=)#$$]5P%0-*3)*X6dtF&.+,+#5##0,5irGX###dx_+np<dy7##","j2]###aq9vo1#+=#%a]#0#-UHH$$)+#8#'#($$a*#$$(##aD&)$2&a-aDL;*a$0Q-?##+#a>$a2$aIO%a^czB#}`W3'$#a*#####$#,4)$5>#Fiq/#a<#dxWaUdyD>Na6aW#&dt3R#$$###E$##aL/a:#$,5#*dt)%#*+-C%dyXxdV=#5#######$###+$#$#","j1%a#a^ah=bOvp?($$,bF$%#$50a*#'#'#I2$1$,$Ja<O&##bM#$%&$/#cEaC0,U#c0,$a/)01(7Ca18+#(cy_&%$#$}a+#####$###$%(#a1##6$##%$+#$&#)%dwOaVdy0$dx0#%aCdyWd}1)/$$(CdtT[=/(/dwA2''##(####:$%#('dxCa.2#5###)#si$##'#####'##&##","i)a(#%ak>e9>vmC*a0a=(1#:1aT5##.Aa;a%9ON0I8#%&3aV##Fb:2@7a>F7bQ$4$'$%@*aIcz)')}aA#-####7a9-5:##1a=du6#(######'#####'$####'%##$%#($#%#%#'$%#$%$%+*+dw?#)#)#+/##)#*O$dx2#$&###-####)##,)#####(##/#J##%####'##dyPI$#'a@$#####aP##$###dwO#)0$#$(dv1(/(.1+dx'#)##)#(J###%$-#%dxC#&#$##%/#(I###)##$*$'#&dx4","au-#dM#cAvkF(a2b+#0+b%+a5U$$a6B###6F%+)a$NbMa$H#&aA##)$#M>-%a9a.aF>c{@((#}a^####,b'##1##J$%##$$@######du.#,####*###+#$5%$##G$*$&$+dwR#D&##&#3#dz($#$#'##dyK:#$##&)#####(##5%###$###$##$a>###$*#du=###*##################+############%$##$$.1$)%/#(##)##########+1&6#%##6$#(##%###+##&#$#1##&$#(##&#$#/##&######-####)###$###/##(#dsM&-##%%##(##'#)%%(##)%#(##(####(##+$'##'####)#$##'##'%%(##ir@%#,&###)#a5#$###&####,#####dwA&$)#dyP","m0ag_Af>vlX5#]b)#a)b:5<EFC-F*a+;&8#%AA**aBb9$0$S##AWF#$%+AaF-%%)0699$0-,a1$cz*&#'avf^,#;##0%&$$########$$-#,$#$##/%T'##&;#&#sg>$dyS##'$#&dyS##%%#%#","m=agP&l[vfM#-]aRTO2a8##H@#+%3b5#'1,-##+>=%&<$(2#0%%%8**5''>a%<$#+()'%.$c5L4.C<-a6a8:&#(E$&*cz0'#","a{*Gf@'vd.###9?#<a/$Y##%2+($&#((%%%%%%a&:/B3$#a;W0*a@S######0#(####+ND&$#E#$$/+;634'A(.#V#$18#$cYD.-$)######-,'5#####%7$#'+a0a);/2cz8'&$'","$####+$##'####$#$##&%a.&#%##$###,#-########/##1##,$######$#########$##$##################$################)#((#$%#&##b7''######'##'#$#####*##&###(####(#$?,$-7###(#####0#########Q+###/####)#'#%(*d5(((#9##&#####+8##)#############$$#<f'$/o)1*$##$#'$##/#(#)+)3)*28##*####(#)##########/###'###(#(####################'##+#######'###6#7'$8$3.#cQ##7<#$#'####&#####&##%#####'##%###%#%##$##%###%#0)3$#b9$&3$7Y(#*#('(()(]66#'#5#&)&###'#%%##-&A##############################E########################$K#$############################&$#&##&#%#%#%###################)$###(##&##'(##########*###'#######.##dI############%$%##&#%$$###########%%%##&##&#%q`^%###(#,########(#########)#H#########(##,###(##)dzX###P#%#+4a9U#$@&,2%#$#%RaM3&a1a<0]#%#,+#%,%).'.B$a#./A<((*a8?c&#)#9#####2E1######$#$##$#$%8&-##3%&$*########D$#5$'#$#--)$6'I7/cz/(","#-gDa;aZ'#'##$$##$K/#+##%#%####?&+dDv(+#%#L#)##)#(#9'%+#%%#aEa'###%##=#:#..dQd8)H%#$%%/&'$%##$(:((&(.%$##'$$&#$)$$(#)#'#$#$#%$#*&$&#%&*$#%$#%$&'%&9aO#a,qiUdyH##############################################################################################9?#<4###L###&&$####$#(%#)###%##8###$2(%($&#&#$#$#$#$#$#$#$#$#G#7#&#%'##%(##%###$#$#$##$####:######$####/#$%#a115#4%#$###'#####%########1###.1####$$####$$##,%#$%#$%#%#%###*#$####$############7###%##9$####)-$####%#$#%&#-%&3$#$###)##.####/)'#,##&##'0##'####&####$&&%$####$#%#&#*/#####*#%##($######$###7###))5###%###%(#%#)%&#%(#%c'#)#2####5##&)###$#%#$#*##&#$######$#K##$###$$%###/$#$#%$##$%#7$&##$:#&#<##'#7#&$9#'#&;########%#&##$&$%#$cz$$##&##sjT$##%$####)$####)#'#","aW2e2UKb08#f>X1dVKq2a%b&#.#########'$$##$$#/$%#$$+##,#b?#<(#H#b=*$#&bD%;2#D'-(#b,H##","E#a22a_;&)c$Aa%@#4=$.+#($(##)&%##[dP#a=a(%dUp8#*-&#)#a9*'###dA+a&a+(I'aI*$bC$#01#,####,$(#(%'4#(La:)(<#&####?3b%%#D#","aO%)%#%##$#/-####dQ%####4##a2%N4##-#)'###(###$(##$+#)gHZu0#%'2)#04#J#7'H(#dW$S%54######O#a?$&bF*)#H/')%<#FaB=bX%#g7&$qcP#+xdP###%&#$##($####)####%###################&$)####%###################&$",".aF)a0$8,J+c.#7###(%#(#$H#$#D+##5'#$#$+,&&%)$fY*#(#KAe,)$$p>)aA*#)##)H&%#c/>B&>E(FbB(b_a7b0KVi5$##$$#####%qcPxdX##/-E&E","######+$##'#$#$#'%&a$)##a2-3cLb#.###'##D4(##*$#)$$fO5#aJa&4c#p9?3LF0a%)#cS<G'bA#1,*#,0bV)Q7E-aS'C##%b8#h,%##&%##%#qc2_xc_.9>->","<c/)cFIbQg3)AbLu<a'c;b'(b9TbJb8a<%&H$9&qnJ,xcP.a(*#","bVOd1,b5$'*g8($ah),bFajs$#'#####$*$###)####&###################&&&####'######%#########&&dxV","C#+aF60#a?+bR-bT)*:a>h[t'V#3dKj<a;7)bI#h/+'#qbEa59$xd2'","bF##a;@eTS2g^9a&4c#:p]DF4*dEB&E'a>b%d5bD#)a+i?$##$$%$%$&#&&#qbIK##*#4###'*-#####&##(#","cL$W)f&h)e*q=(b6c8F<aQ6##$##a+6#@-#cC5XaR#6a%b'%#$g5&$$#$qbS#,(a)%,6*","cE#<K$&(eNaK#g@#d-p-b,f<[%5P'J#)(&cQ[f*%E#qiNa;#+d{R####d2##$###3#######cN##-$$#9$&$e<#*##0#####$)###$(###'##4%##Q#%#%#####2#%#c)#W#%%0#('/]########>##*$a+(&$2''$4(-@#9##########","cDE*$h.fJHuOf9^$%cBc/a%[#aPqoG*dyD#####:#####6$####/$####4$####c%########a/'d'#+##$$$&#-$$##1#%&(###)######$%####$#(&###$&#,#####$%###$$####*###?$(-$(+####,$#$&#######8###-#&##&##&#'+(###'###($#%#%#%#########&#G#+$V##%###B@#*##/####,#######*#'###4##%##-#%*%5#)#####3#%#-##(##'#####$$###$#'#####$#####$###&##*$'#()$##&#######=############################$0#######9######$$#()%#$$('$#%'#%##))###*)#)'1#&$)7)#$#)czF$&$%#$","gVb=#$$#(%#$'$#$-.#$fO)#(?e8q$***a-.a&6&c>aOG@<3#@&&#cL##4#X#'#(#&'$@)$a,.#)6%#$9&<X#C#a,qiL,aP*dy4###############*##$#$$#####$#####+################$*#########$(################$a@###,#########''%&#$#'##>###################,#####&##$#$###%#'########$$#&####%&##%##(#*#########(#)#:$&$6*#(+##)$#(###')#$((#.+##*##-####(########)%#0%<0((()&+##-$#(%$##$##)##a<#45N#$90#**RI#B/R#2'%-23GW#$@1?#####/WV(##D#########a@#$0Ac{&&$&(","LiCN#a`VZ.d^cDc0b2cF&###aNqiW'$a4.#*dy9###9&%$)/#;#aS>#-#(-a.$/a)F(D=@a[$&a$#41##&;-######%##Y%>9)'71*<&%'&:#)#']##%###;#%#$8'=##a@%1%+##$0%8F+aBa8H#-*#;''1*+czX.&","c?:$-#('$##)#((((b8'+$'#bG%0#'$+#V'#%'#&####'##)-cX(((#9#''+91fI4o.R*2*R:a5dZ;(J#&###R###'##*###&'##*'#7+###.(#%*$#b;#'*K$%#'*1F#'##&$,'a7E7#$(X####################$##K########################$L$#########$%M##X#####$##e3############%$%##&#%&####qb##(#########)#5:#9###$d|7#$#.Pa@#;%$$%#->.#^5E$5T#;#$&0#+.P####%############$##$##7#####$%###2#15C#>;'#0Q0##$##$'G.#)#>$Y###a&##/#C.%@*##654,0.#CY#$##a>2)#2*&'4$a.%&1cz&$#%%","cWn5xH$,hV5&*5)&c@(+0a&a^)#)cA$#$OqhY%.#,,?####%#*#=d|$((#JaE-'*'%#'$#)/aC;.+I#,)?)H<a;%a+Ha0%4*<'/K##25aKE#G<(AG*(7##$%XM##$#%2%S')#'3@#7)B6:*$&#&cy_%((","cX'Xb[$b=;<UeQy8+hI&1(#$b^75#E$#2Ya6&)#A$dD]&3qg@+(####%#+,d|A####a%b&$2,%8#aACbO]####%##$#######<a*2%aA>*9#$$#a+c1R@a/2###&a)4##$#$#R??J<I#'3cz$&#'$&sk8","c:####%#*2#%()c<.b?$%+#)%<@'e=wV#)##(#)#)#a93hO#$'##6.bI0PG'#(#&&#$3,a85#'#A(,&#7bZ#aX###)e@vc?09a]&/bNaIa.6bAN#aX3'c^#5#8Ya2(+%a+c{?'$&#","c<>'#eC###'##B+9&$'###&*14e=U##vX)#*)#)#)a@*hS(F(#b@'S$d$*qlWaG####$&d|Bb(&./.aU)a5bN$('>a=eCeCa(c*cz5noQ#$##%&%#$*K#K$","j12&$$$##'(+^#eYv0b>,a@h/bV7b,bQe/qg=#(D#+5##%###)##-####$d|.(bBM#aAc3^##$#$##%###$#8a.6bA$bGe&U&a$0(a7c{?&%%$&np#.a6","c9%C#,eN5($$$##)$*4NHahL(d)$%#aB#fG#%#fU####qaV####)##%###*#+###)#7#&*d}9aO,&&b3E[FcZ%#aX*&8##$$#%G#b-b6aM4#a-b:Xa$cz$')np]#IdxQ","cX3cSaN+=#)F*eZ'N%%x8-+a%;#)#h8#&##bC#((##(-A9a+bB8d^%$eIqaZ+#U#'#*$d|?(QaKcXPiId0#a2a5=6aS7cz(((","cQ#####(($(#$f0#8%a(##'e(w#b?.*a&&%*gT&(#$c&2#)#Za.bV#ql'%###(-##aD#####$$##(#d|;b&:)5--a8a8VYaLa*2a]d<#a%(cGa&]c|/&#'$&sjX:","cW*+#%$eF9#(D7aaI/##h0$&&##('e0$eR%b%#.##qg#2D###)#4#'##)##d|?+#1b,%*%))4#*a92###'++%S4Fc^6aM&a,dAaM2###.b,bT4cz$'$&#sjU#(/#","iY1##ab6*i)e0b^bU$#$#J#%####fV%v`IbB43-+.$#$#/aRUa9,aIa:)6a4aHW#a4dQYZ3%(4c|SnqD","j[a7|*-a2***bT#1#,$&$2##&##-*&#n;c%vjZ#$+&#F##/-^N)#$2$N#0J=aGa/5#@XbN#a##a,a%(bAY)b(aS7cz$&%%$&nqE","j/~:a3*#)**a$tBP#fZ%##'va4b5*6$###,a]G@#7ObZ5>eV.#b5b&b/1aG4cz%%$&%nqH","d-f.}O$#aG)#*)#)#)a+2n*e^$Qvj#'#AHa)#N*)-aKc4Q$a]#%bXa(#b5d3a+a$cz3sjO&%&##)&##)&$#","jP@a`Zb-oCc+Ng%$&#va.aJ1%##%2a_(?#4:*8#7Ia+##'##%'8a;aOW#%#%bRe@a+(]a+c{&&#'$&np'a41","an:W*rAbwG#*#a,G$#*#*#/######$#$##&$$%##########$##%##########&######$'#######&######b+$0##'##&#(##*##&)#$'#?##.+'##%####&######$%####$$%#####$$#$#%##$&###%&$%'#'#&##%###$#&#######$$###%####$##&####'##'####&?######$%############$##$%#'########9#$#'#####$#####b4#'##$##$$#####9##&#####+8##)###$########$$#<020##7####/######$5######6###$#-#######*####+#$#1####+###$1%1##$,##aT4$.#%###b]S#,#%#A#$##%###$#(##1'#%#%&#%#%#%#%#%&%%#&5&#$&#%&&&.##'#-##(#;&#)#(#%$#'##(&+#$##(###&#3#%#####d>3&6#%#########($#+$$#*%#/(##(##(##(##(#+'###'###(##'###(#+)##)##(##'###(#+'###'###(##'###'##########'###+#######'###6#.#######($$#$0#%###.*$#'###1#####$%'#$####,######46##$(###)&(#######%#####'#####B%)%'####&###,######+/'(###(##'####&'#####'#'###%#&##$&##$&#A$c%+##A%%9,#(/)#'##'#%#'#%#####%a-#$##%%$&$#%$(#$%#$%#$#$&$#%###(?$#####%'&%$&-#%&##<#######'###3'###'##(###'###'##;#######'###8###(#)##(#)#aL#'##$?#######'###8##(##(##(###'##;#######'###a7#######'###a##%#.$#&#%#########&%#%#(#(#&%#(#$#.$)%2#'#%##########&$#&###*###*###'#$$*#$#*#$#,$#$%##'$%/'#&%%*&###%#))%+)%(&#$$%##'##&%#($&%##'##%#&#)%%$)#$&#$$%/%#*&%##'##%#%#'#)$*#$&##%#&&###%%#.(###'###%%#'##'#(#$%###$$'##%#%#&(%#&('%###'###%%##(#')#$&###$$&#####.###%%#####(#$#(###&##'#.(#4$#$&##*$#(#%#&#$%#$%$#%$#%$$$*%$0%'###'##8##)#(###'##/###'###'###$###$$##################################$###$######$######?##########$%#####$###(%##########$%#######(%###$##.##########$%#######(%##$####$###+%##$$####$%#######(%##$######+%##&$###$5##################################################################################################################################################&$%##&%##&$###############%$%##&%#$$##########*###'########.##'#############*##'###'##&#############%$%##&%#$#%##########%$%##&#%#&$###############%$%##&%##&#&############%$#&##&#&#$$#################%$#%#'#&#%#&#############%$%##&%##%#&############%$%##&#%$$###########%%%##&##&#%aoO#&#&#&#'##%##&#&#&#&#&#&#&'*#&#%##%##&#%%$#$%$1)%$%$%dwT###$#A###$#########,$##$#$#%/#$####%###,##a($$-########)##7$$&###)##+9&+$%#dtI%###4$'-#,dy.################&##############%############$#############'################b[#%-#a)##########################J*%(##$#%*%$%&+*E$###)####&$&>#$0+%(=#.(#$#,'#$#$###)###(##4###-#.$'$##$##$$##,&$&$%#%#%###*#'#$'$##%#$######/&$#:#######2$##########*&$'(##&$%#$##'#$##*##.####'*%&##&'##&##&##&##/###'###&#####%#%#%)%%$%*#.#######%#(###)#########$7###))'6###,$#$##&#(#%(#$##CX/##;##&$#%N###'###3########$##$%'###%#*$#)$/+############$########$?$$######1###$#########'#$######)$$&$*%%$$#&###&*%&#$#)##$&#()$'#(#.%)##+$'-$'########*#%)&cz'$##&dyU##############(&%%##########',##########'dxS#$%#$%#'#$%#dyD##&)#&%#+##(######################)$##(#####################%'","aiC###b_2|,bp>'&#a.%#EaEfH(&$a#9d[dEiB*aTfP.a[Cb-1cReN:N'#,$,/(#<aF'Md,d*d$c16(@##aFa$E@aNd-a5'###F'$F/c@9#fxKdw)$#d}T(&b;3;KX#aEF3a]<U&8K'%2a**b(aG4#&a2<a<$-3##0a#'#H%E(46+#'Aa**%cz1#np%3#CP&","d,e9###'###*###1###(####$+#(###$'######&####-#}($((#'$##aS'####(#####'###'###'##+'##(##(##(##(##;#######'###6#<$&$2##&##9#lL#aJ$#&c)#&##&#%#%#A###(##&##&#$#bvL#+$##&###''#a1#%dTmS:$bNAf%a7aEi-d</*c.0e-a&b&.m/a[aX2(Q=#^bU/jLazNa3dy<a(b%,dv+dyE#530#3#2###########################################################################################################################W&-#2###*$###########%'%&####'##>############################$$##%#*##$##'####$##%(#&$&),'###########(#####)2'#'=###'++$#(###')#$#$%#$#$#+%%#$%#+##&#$#'##$##&#####*%#(###%###$$#$####(#*0#$$###$&$&$#%#%##&######04###$##$###&#4$#####+#######&$#2$('#)#'')###+#%&#####$'##$&+#$#&$#%##&##&##&#/##(##)#)#%#%#.#&#.#+##(###,69'*$N###1#$%###)##$0##.######.###4###%.$#+%%#$0#$%&####%/%%+###'##(####$$###$##5##*#)'#)+'########8#%###############$##$#$$#%3####6,####(%*$($$%$#($&)##).($$#$#'($)'$)*%,)#%).&%),########cyV%##$$%","dz&aR##$h^dVdR:4F5hN75*a>hRc1c0a5Ua?d2>t1c*#a;&)Cf)bP=a|;a'dx&a02%a^6,Udu-5/dy/#43C#dC##aF##%##_b3,#.###*##)NP.###3b*3&$5##(e;B5HaPa%aG,$;$%?aQcz)'$$$#'","dz9w8d[b42*aH/=iJb_M*a2ENe*a/k)dH?cN)b:a.b$B#f)a~SNdyZ$Wa;,K=92du=a%dxJA6#f8d<M(bS3##*Nc):b*Oa#IbYbP.cz9","d{Z6dWcDa0cSg^,&dMbD*aU)l_@/*a>($1fP$t1EaZ)a9eGe_a|2dz>6(c,.#dv6dxTA6#f8h>&#0)cVbWaYa#$c~L&%%$","dzEa7dTc#b,kR,&g#a3O/'8eLaRd%cSeL,p]d6bAa:#aAbGbdLdy5a,3b>;Cdu-a2dx?#43e)##aF##%#%]b3-0#+a9KbC'&#0%&e;)b0a[c~M%$&%%","dz9.v_%3&5%0fKa^'$g4dEaWgR2a.s3+fDd&#######ba=X8#Zdx&L;%6%b5#(7ip=#5315#e[#6]b2/*#$###)###$#######BS70aY54+5;b;bQa7a>NEa[c}&","ea;#4bBAe_f*SU%g8aR&#QcR'a6AgK*a>($1eUbEa8n4a(a]e=&Ic<bbAdy]cY)#)Mdu##,(-Z/dx16314#bN######$########%&')##&#b27#$,#]##aR##)#4R#,#&###-^/##bO#$6)bPc@HaA1<EaS*0'MXNcz*&#%$$","ea;#/'e/cMf1SaGg$aI64$cP'aUa:n)c[o:a]d%bh&aD/)dy-6%(bD,9du7a3dx7#$5#311###bO*<#(b)(##'%#0K?$6#'#A#)/'(#%%####/bT@aM5M)3X^#ELb&#:%3#b&4%_a.G4+%?a%B.cz)'$$$#'","dz9aEa2c.b]cJbTf#Sa#FfY#aZ$=g8a@b=Ea?*d8c6*)O[*:fVj&d@bY)cWbcI?1dx-Lb7S#,39,du<##(dy3d0-a%a3$/C$U^89$$(#aXb-b)b+a+a-]bW6cVc|+","dz9f%0&e/a1bB&&fVaLhF/)6g<gZbCe-b&n5a+aU5Ma;b_))f*ba9QdyF%(a=T$)4Iit#a(aE8FTR4=#@a@a-M$#^a-cDCa)#&aA##)%M>-##$#Lb0a($Ca3cz+&%%$nq@#","eaN#8&#5aENl'i7)aTd2'~1f=aYa*a5#(c#(c3Fbc(&dzAbO)7CduV#+#7/-###(+d|*#bAFa0b&A[a[]5.T>dK2$S##AWL2a_-%%aMa=cz5')","d|$#$#d60&?e)b^g;$S%RfDb$/)4$cQ-k#($1gTeTe)jNc%%#bPGfHa|Pdz3b>&79dv&a&e`;*b+dF-a)TP6b9=dAEb$>?T%a2cz5((#npP#","d{^#&8#$Yc1c[Fa]b>bD0c?bVe^%-JaJd6aNgMa[eU*>##a4sFVa5+a^bhKdy^6b;#+#396du#K?##(e`H/(a*a2&7c)Pa3Ua(&-g>c@a)-H,cz+&#'$","d{_;%c]bPfD&bUd%$S%a0fA#&-&aG6eNeGEc'($e[gYkEf@P$&j'$a|MdyCR(a<a4H'du#Me`PC;$RZaCb;Q'b$*DFa'5a<$=$c5Ub[aON,cz*.np-","d{Ya?c##.$f7b[fP$S%),&S(f(FaI)a[j3PM*a>($^b5bI,aZdP###)#o@b[a.iV9a}&%dxEa&3aOMRduOd},#'c4cB1b=b[K%Aa&6e]c'Ca-L)cz5$&'#","d{X/,#Zc-#4#=#c;a7#a,$bNb20b(O[@$a+&5%A$d>#%a6%#H*%#%#8%?)###&#(%66aGb1aJ,eGEP@a5cZdN=bC/1a9Ld+#P*2(a(#)*#)#)#f5A#'#1aT%aLc5T-%_./aZc6a|#@%##&&#&#%#&#&#&#4%%$%$%$%$dx$)'#>a%aDR%#dv$eaD6))$#9$P'(IaL#^$$(T###0aRS68&(%%((2*$a4#aVN##%/)#:%2=##&%%YE#)?Ka7aY@czZ&%%$npU","dz1%'#(&a;'#6####dLbIV$,dOe64FaL%h(a?$'fRJR:<bS#aVa7.($aF+'a>bKC5D?d#a(gGdWa/d*j_a|W;$]dxY#(50dxS:>e`GNc50c)9G)&a$cF_aR#e0?b%,cz1$&%%npR","dz&##-$(#'$$##$#$#a+#%$&#Q#;%7#')##&$####$)$#+###b;#(@(#$'#?##.+'##%####&######&##$#$$#$#######$#$#%##$&###%&$%'#2##,#&&%.aG#H&#b%7'#%($$9(%##+E#((#<021#9##/##(U-$##%*##.#Vb$&2#3c5_&#C-#9'#%#%a$#(#a*#9#(#%#$'$(&+#####(###&#3#'%dO:#%##%,$#+$$#*$##/'###(##(##'####&##+'###(##(##'###(#+(###)##'###'###'##+'###'###'###'###'##########'###+#######'###6#.#######($$#$0#%###.*$#@%'#$####;+6##$($5###$#%#####'##$#B%)%'####&###,#####,/'(##)$$%4P=bF$#(<#-##&5$#$*%+%)#'#'#&46###&a-#/((6U$#&*a#/IcF#H#######;a&#######'#a9#######'###c.%####$.###*###*###'#$$*#$#*#$#V(C&4(0#'#'%##'##%Z%a?&###%%#%##'#a$+=%?'<8%70#.($<##*$#(&'#$%#$5':JI#d4#cV##&%##&6$%##&%#$av@(#&#&##&##%#a$'84%$%$%dwYC.#,$##$#$#$0#$####%###+###a,+'###$*##8##&#+##+B&'#dtL#*#+L+P###(#*dwM########0#####/###.####-###########bE#####$#############(%#(####%##M(6#####$#R#$%##%(-#&#*##)#%*$F######(*$(C6#$*##$$#####$$$,%#4#%,'%#$###(###############,#&###-#M(+*(/-C####'$#P%2%+3###(:2'#+(7*(#M/##a2#>(?a##eAaY9#K)%+cz%2dyO##############(&%%##########',##########'it-","d|Ua$e.#c1Xp1bG#$2$)f_fV;dTcS$$*#Re'/Q)w#<bcR7dx'c(%0a>#&#dtVCYe`[eI#$9aB-a$)4e+Cf#b%2cz(&#'$iu$.","d{]DQg9aTf]#:aJg+c@*oO#b2e*&&U)bVSaAV%#cSaFa_e8a*jRhPaxN7dx_a]%,&'a;dt_*aQ###*dxDe.aM#c.-b0###9aB-5<3;e0#=cJa0a)]a&&/cz''$&#'itP","d|B4<%'SfA,f9#.#a[#aE5c;cZP[a?6#(g6fQ'a$Wf0aW)d]Y#(#aBbIb+7NoBaPhSaw+&aQ%dz^.$a@&dt[6M['#*dwV#-)Be#aD%c2c7#$$$&##a3>#77#T#c2]b1aW'a,/#a%%--aE)cz=itP((((dz),#","d}5cM?c:f?aL$a.c;,&cJa'aD')#%#aJa&*m+'^?3b':cV(a*a;aNc6.'cK:b6EeRI8(8%bk$6aA1d{'#+iqL,*2GdG#aA###-#.Gd2(.DY###$IN##)/)2$aIb.b*#a^##$%2:Aa1#.?;$%'%-,YG),cz'&%%$np6,","d}_cGc3eRb;7a,a@bIe>&).aSC##4$f2g$$X$*$JE%aBe$a<dB###%'S%$%d-cW*)#b&#<b&s_#aw<aV1d}$dvQdx=218dI##aP[((d&&c$%2?b,Kc%aT0$c*$=V%:*K/cz(%$&%%dyZiu6#+##","d}0cJ)Ia8#'$#c9Gc-('l5&D-H).L#a(l=&aJ#aR&L%'bQc[M(e=5%d1KAaFa'*a6(cPf1'aP*%k.(awE%#aD>d|Tdu(dyT#42$/$7dJ##aA&##%#R#()$&$d<#4D;aWbCX##Aa;b/dXQUcz2&($&dyX%iu&7;","d}0V+bJG/#dJFe;a#bJaH)e&O8#(%+&%#%#R#%?4###'#&J#gB#)#)#)#(##cP-#&b[#&.Wa4a%:d'a1#bUb$+,##$###<######'##c<)3cUn<#bbI#'#b,dx<b8###+%$'#a8&du2dyV#3#117dN##b>(c:####(-('61a_-a##a(##(##%#####a=###$#8H##-(6B#/#2#%%5&#-?##&(aRc1%;Ea:cy_(dy[$,)-###&##iu(#0","d|VVE(bALA($TaFa2;%(#Le.#e(6/Ie8#a4b9)eK3I)#)#)*##(cMb5#8A#'$%K$I%a^6d*d$(aRD###=######'##4'###(#)##(###'#b,d*aLf(fD&jL##&;##&axZ%dxA0#*##$##&$$#+#&aD,$$###+##7$##;8%ip.#3#117dO##aPd6##'&$$&#.$#%$@#%#########%#$######5#####$$&##2#2$##########*#%$'*&##%#$##'##'###$&-%##.%&##&'##&##&##&##2*#)$$$$$$L#/M#*.91/R%).(#7#V(#6'cO-BRI4?&cz2$#'#$#%dyU#'%2'##*itF","eb*A+>^#(a4aOWc'aFc3b656CnVa5f($($;Ia&(/$#$#8'(#aMcN5a5dT2a-'###(#cH]b3*$##&#O%[;#&#($cDa2fDa/bb:6a'+$'$%dy(##$2#$###########+###a5#J(####)##KduXdy/4117dQ##aK#Pc<##'(##$##$$$#<#%#%&$####)#%/d;#%#&'<##-################(#4%##.$##A'#%#.#$&%$#B#bA#Y6#E+_/5(&--482aD$&hu+a%","dz@'b*_-c+('a'Xb%[/'Qc-a^bRVa<LfKa+####2##)##D%G)e[gLM;##G(##a'&&eCbDa=b$2a9(##(###'#b,a'A;a-;B#$**Y#c3E#JDS$a9$aHaGa_##2bc2&#'##%##%##&#&#&#&#&#%##%#&#&N$%$3%'d{$a)Cip*#3#0#0#6#fA#L$#c8#+$$eB#%#%#&#%#%'c2#/#%.'###4##%#-N#6'3#&####7$##+,(##$$#(#$*$$#aN5#&23aR-Ghu*R######$#$itK","dzLa2DA)'&J#..cXZ)$$bB2/'?#$/jIf2b=)###&#(fKg;*aD#G]#(#)##,##a2d(+3c%#b#>a-c'e;c+(a4a5#%#a8d6a'a#20b4*c*a{6#&a''#&#&#&#&#%%$#$%$6.d{N#iq,4117fB#N#oX###$'#####%########$&2)#3.########$#C##%4%#########%#%######'$*###*$'###&##'#'##$#&#$#)##$,#a17#%(##%hu&&&5E","dzLbD)Yb[+P#+#*+J$&''#+;(a#K$a####/c*'a]eSd>c8#$#2$)###)###&#H+#$##(###&#eE(/.%$?*&&*:###'###'###'###'###0#+#)#)#(##T#######'###N#0#,$'1&##.*$d[##'#WeEb3Ca@aEbF##/4#OO&&#######F%'*#);&#######N#3^9&@1#*#'##########%(#%#(#%#(#%#'#+$##$#*+(+(+(+$'#&#'##H#)$a+#&#(###R(#.*#*###)3$%%W*--#)%%9#)#7,-1##7a(&>$&$6%%%%$X#%&#):&&*R#6#####$####$#$#%##$/#%512(/12;'&882cL#$avA#&#&##&##%##%##%##%##%##%##&/##%#&#&#&#&#&#%%$#$%$/$)%$%$%d{Mdv,etB$##########R3##%1#a>#/$'#(#'$'%)##+$'%#)&B#hu&Ldy3$#%$&$&$&$dyG)#&+#$*###,4)##","dz@'aA#+##.#$*##)$-######%#&$$%#%##########&###&#####'#9bA#(1+#&#(%E###R()S(&('#&#$####$$##%2a4#(Qc&(##%+8##)#############$A@E####2#######3#######5###$#2##-#.##/######*#####1####/######+##a+##+#)(+)F###bOa$#,#%#;#%$#$##%###$#(##0#&#&#%#%#%#%#%#%#%&%#$#%:#$#%#%#%#%#%#-##'#-###'#+>##,#(#$'W#$#e2'#,-$<*2*#aNb$&#-'Q###1#####$%'#$####,######+*##5$#)###)&(#######%#####'#####0#$0##$)%'####&###,######8'(###(#(###<###%#&##$E+$c:##$##%%#'2%&##&'*#'#$*(:,a7$#%$&$)7$#%*(#.7##&?*$<#########'#3#'###'##(###'#########[***b6#(K%####'###/###########+b)D**###IL'b;5C###&##5&#'#)#$(''%+%I#(0)+($%3&#2#'2a<(###:=#)#?)###*$##/#b,$#)$>'##(#)#'###2*#*9*#)#?##########$##%#X-&##3##,##0##+-.8<*59a{0+W,$dx$*######=##$$############*##$########$#+#$############-###a(####*###########)##:#(#+*#8#$$+#&#dtN#7&(#####$##5#<###'#)-###)#(esD'cB########:##ht^$98dy0(($&($dyH$##*$#$+##)>$##(##(###)####%&","d|T$dOc1u2<K8'hF,n%.Er#(P%b3f+%,&(&bcWdz<#%bUdv(4xeA.)K(&''","ebJeHd(y.c7jE-#oFbpDa(,dy4%KdxB#+xfH","d}VfUaKt,gP$b8mQ#gPs4bXa.ba3'a&dy$#4&9#b;+duZ',###+a9shV(((dyG9.=#","d}UcSE$bE%a@Wd(o%RiT#b7k'.c6cJv>)#)##(bc>$dy6+:dx@F%(Q%#%%si-(","d}ScLi^#lN%b+)I$g(b9'%b#aLiZ)fPdNq8$b$f|GdwY#^M2$si$(dyS:-=#","d|Uj*%q-#'a*#aB5f^&Oa>#))#0#+*)#(###a027ZdV$e2fH##*hY,cK%cLcKc?f|Q$aO#dw:*#Q#1xd4","d|T$P(#'cK#'B+cF<-qUaKa,$g'##Ca9+#(*;#($($'%O#aH#n4b^&*gHa2cA##gCc9/f|8@a:Bdx1.xcY&:H,#","d|O##N#,#cY#(#$8#'#$cEa'##$pH>(&%aJB</(6f>/a[+,)#)#/#)*aB#.&#UDi?d0$bU#(*dGdKb+#^##c7%d1g`RaYdx^nmN;iu,U","d|L#dRSa'cM#q(&%#%a'#Y)<1&*fJ$aP7-#)))#a7#)#C#2#;6#9&(q8g,aOd3gf5N5#####$#8%#a4###3#LYdu@aAxd_4","d|N(##dJ'B##a/bI9r#%c+fLaZ#**aA##,#f_lTk;_fG3c=a(bKaC#fw-#####$#8%#,aI?%*duX4_9","d}?d+La%(bDa#s@G#$#2(%#####(##f2aDCaV##*a2?4#%dVd<#dGc>kUa#fWcVCa3b]#7###azT'##%#aG%dx(a:$b<-dv+$W%nnX","ec3dW$tL&#hE*)#cCe6$-cIdJc?(#gK-oP*HFcM#azN##%##&#/aA)%dxZ@dxRxfX#","e{=N#$3*##$##(###&#h3,c7n>cG(#)d%(##kKc/0a1%,&(&bHb`D##%##%##%##&&aA$%$%d{-dw]#xeQ","dz############################$###############&#$#)%##################################################################################################)#&#####$#############$#############$%####$##')######################################$##&#$##$#######%&##%%$#$###############################################################%#&#############)#$#############*###############%%O-###*#?('(##########%####(##########.####$########$###$###$###$##&##%&#=###################&####0?(#$###############1-########################:#######################:%#&%##bJ###'######*##########&$#######+#########%##'%############,################-$$#$$%#@#####)#######<#####)######$#a$$&#&##$##(##&###$######'$'#*###)##$##)#$#&####$$######%$#$*#2#*$##$####$#$%+#######$$#$#$######*#########&###########&######%%#$%#$%#$%#$#)###+$#&$#(0(###,$#&$#(a&###(########%#%##%#&&&#5#%#$#%#%#%#%%#%#%#%$#&&-#%#%#-&%>###)#&###&####&#'#$'###$#'.##)##%###@#####.#########$#$#####%###&######/#####4#%#$&#$&#%#$#)%#%%X&#%#%#&##&#%#%##&#&#8##+####(##'#'#$#(%#$)2'#$,##+#-#)#1#(##a%###)####.##&#####/#)#1#'###W#########:###.$$##$#.'#-')$%$$###)'###%(#$#########(######$###1####%+##'####)####+#)###)$#######/#$##*#$#(###(##'########*####$#(####,####(###%####&%######$'#########$%######&$##&$##&$##&#######%##&##$#$##&##&##&##'###(#####*###)###'##&##(##$9(##$$#$##&##*##+#%#$#'###'#*8'&$#$&&##&##(+##$)#$#$&$&$&,$&$(&&##&)#)$)$)#)#%$##$'#####&##'#'#%)##&##&##&###&$&('##'######'($#$3&.:*G#9#)#1#aC)aU#*0##8##a-#8##9#)#1#R@##3#)1#########.-.))&1&*%&&.#&#%#$.#$&b+*#%##'#$#%#&###&#'$$&$%$$$#&###&#%#&###&&#&###&#%#&###&#'$*$#$$$$#&###&#%#&###&#%'#(#%&#$%#($)$$(#%#%##'#$#%#&#$)#'###'#$#%###&###*$$$###%$#(#%#%##'#$#%#&###)#)#*#&###&###*$$%##&$%###%#$##$&#%#$$$#%####(###$&##&##$)#$&$$'%'#1##*$$####,&&$/',%#T##(#)#I#E$#######$$#####$K##+%%+%###&+%%(%###&(%###$#$$+%%(%###&.%###$#&+%%(%###&+%##%#&,%%az/#%##%##'#&#&#&#&##%#&#&#&&#&'&#&#&#&#&#&#$%''#&#&#&#&$%$%$dwP##,&$$#############;####,E####*#############-############)$########&-7###,##$####/.(#$A#%dtZ####7#'#+##$&##$#1##(####3#,dxF%###+#$##+######3##eR#,###$$&#$##$$###$##$########I#$#c9####(#$####$%#$%$##-$#%$%#%#&%$####)#2)M-$a'%/%aM#&&&####$##'#?%#+#/(##4#*)&##&D$$S%-#0#($4####*4B%C(#+#$%%##,$%$#&-#%)#+#'#'1$)#&L$D#$###%4@b+;cz$$&$dyU+%#$#$####($#######,#######dy'$$$&$$$$&$$$dyF$##%'$#$)#O4is=#'##2##U###+################$#####$#########*#########(##$#$############)f1##$#################'########################%$&###&&%#%$$$$$%&#%&#%$#FZZ>######$$#&%##$#$%#'####$#$#########'%##-##*#$#()#G$:%$%%&%aW#$&#9$&","d~HbW#'#Aa+$0#(%a+*(#&#####&?############$#########$##$######$####$###90$##$#jS2e2>&#&&#%#%[&A&#5#$$#%##*##'#))#%#)*&'%##$##(##'#c?a.X#+%($,/8##(##(##(##7###'###(##(###8#,)#)#9#)#'###)#+#######'###+#######(##5##0##-%$0#&#%%)#)%'#3#####$%'#+dB$($($(c8Z$&<((#)#)#'#'#%(%$%a3$5$(%%%%%+;O.%'b^)###&#aG##b*####&#F###'##(##(##&%#1###########+E####)##'###2#.$(%#########&#$#&))&%#(#$#6&-#'%#'##########%&$#%#(#%#(#%#'#+$##$#*+*$%##'##%'#'##%$#&%%%##,%#&###%%/%##'$&'$04$%##'##%#%##'##%#$$$###$#$'$09)##%#$##%$'%$%###%$$%#%#0%+,###'###%%#'##'#%#%$$($%%#%#%#'$%%7#)#%%##'##'%#&$%&$$%(-%#)$*-##&##0$B%,,##$##$$&$6%%%_#)*#9**.##%#############%+-#############$#####$####$#$#%##(#######'#$###$$+#$#######'#$####+#$####/$#######$#$#$####$#(#$########$$#+#$#######$#'####$#(#$#######$#&'#$*$#$#bW##&%##&e&%$#%#'#&#%#6$%##&%##%#5$%##&#%$2%%##&##&#%aoO#&.#&#&#&#&#&#&#&/'#&#&#&#&#&&'(''#&0'dwZN%#,$##$####$#2##########,##a(##2$##+###<####)##OdtO%#*#,'###(%#####++###)5########*#,###(#*dx%/#1&Df$:T%cL(c50%2aB&,&E#<=##(#*'%#C$$S.%5$:'+##,#>%^-#&%:$-+4&#####%##'##GL#c}<'#dyU$#######$#%:###0###########dxV$$$$$$$&$$$$dyD####$&%###'$####+###$####################%$)####&###$##'3&jb1*a.a-","esReKb#H8a$c'aZe(bWX##&>aIk(h6#bW####$I--n-dB###############b>##I#A######T######F#C#I#I#LLICap*$%&#*''''''$%##'.'''')'$%'''''''dw_#$c:MdvSBed(a11c:,6bVTaNa,A%UAa#))###a5%c8cz'(dzNsj)j2FIbN@#<&a5'$","dzP49c,aH6-d7#iSd9a#cJ=b$J8#aFIcObWb/b(RaFeBo;c#K--j-3cIg5$H$#G###V###B$#A$#G$#G%##arK-''''''0Q76dyAdx[dyHo802#%bRE2aMa,#&a?a'D|eO%$b?fMT-b-aA+.,%$+N","ef2fH>c6bM]b&bBO#;a6_c[a.Xa%i4w.k#B$Gk'##$#%H##########J###A##$#%<##%#%##?##$#&##A##%##%a$#aq5)O/;'3dy4a-b/#ipP/Sj[b0a5#.&5d3b)aD7a*,*$a2(c}=(dz(@*sj'&b;fP$N(c4B%##$##$#$(##$1,&Ia)#$#$","d~F:aB&Bc^+cV##cNd?a#c,Sd)cWbR#+fSEhLdZjAmRkUT###J##F#EK##H3$ar;K6H0-dyVaCKdv8ef8*U,bM'/c6'1#GV0V+,a7&$#'697#;a?c}?(dz*$#+3sj1##b;'fK0a+c5*#'4$G-","dz_cBHa$$aYb]g0f0QL2dRd+Ga?#+j$)bEe,d6fK##i$)$hJ5p]##arP4dzJb/ipYkQ*a$2Ta5#$,%5c66aNV9?aM7<*$c~Wiu&$$noO#aTF%g?c]$&-$/PWA","eaCm+f46l1*##5##h?(Ra;e,d1aTn<y6##fo>#9dx*#dyLg:Nb10a]&a2a6$/#4%cHGa5a$?a6NFa5c}?(dzNskVRfFUJc8,'b?","e`/[#<<'2)#'###'#$A:##&##=$0#+X1*''####$&?#######&#%########$##$$#########$####$-)%+#####$$###aOa3##&##%+85#(#aD/)##0$#'#####/#(###%3<#1###(&##3#$#0#####+##a,,#)##/M$a<a6G;%*#%#;#%$#$##%###$)##0#&#&&&#%#%#%#%#%&&#$D&&#%#%.##'&*###'#G)&#)*&+#$##(##'#7%b1bZ#+###($J'###'##(###'##3'###'##(###'###aP#######'###O0####)$%$$),0**###1#####$%'#$####0##3##5$#)###$'&(#######%#####+#4/-%'####&###,$#$#8-###(#)%+$0=$($b2a>&$&%(/$&%#+$-(%%#&%#$'(#'#%%%%$###a3$#$&$&$&$(%%%%%#$&$F,##&4.%b*########'##3'###(##(##(###'#aG##b)##########G##(##))#)###/###########P####'##(###1#.$#'%#########&#$#&)))%&#$#.*&-#'%#'#$#$####%&$#%#(#%#(#%#(#%*#%*#,($%#($%#.''(1%#&$&%'#'##%)('$$.%3%##'##%#%##)($*$'$(($%6##'##%#%#()$+$'#%#F###'###%%#'##'##%%$*$(#%#@*#'###%%##'##'#%&$+$*#0#)####(####)##&##]$#,##$##&$&$%$#%$$@'###'###'##########a7##%#############0+#############@#######'%####%+%#######'%####$#(%###%#+%#######$#$%####$#(%########$$#+%######%#$%####$#(%#######$#+%*$#$bW#################d^################################-#############################1###################0########################aoL#&#&#&#&#&#T''&#&#&%$'@'%dwM+####>&$#$$######+$$##$#$#$#+&############,###a(##$*%#######*##>##$)##+9$$+'dtMXdz-gDb6a2$.Qa1aB#%2#&c2#'1#a?00F--%;&R&($2&$7P#($#dOcz'(dyUdz('#.dyD####$&%#$$%$*#)######################%(#(#######################%)is.b=%$fG+a7c4$$$%'%13","d{%hHp81b,bVa-S2k%a'a#?=#Xa0d1^Ef)d>c,KAbAa)GH7aB2&(a#aZ&c1##$cCbYfwND#*94$aOTRduK+%dyCUeT1-.#Sb50a%$(%%#LEMa5#DaK#K#$A5$**###'C&S/88##$))-#@#%T$##(+$##'E,4$##$%###%$###a0&$c}AdzPiu^is(aP>9fF(&&XCc%#('(%#8$%#4#-.a8","dz############################$################%#$#.#####################$#############################$################################$################&#####$######%$#&##############################&#$######$##########$####$###%###############$##$#######%'#%%%%#######################################################&%%#&#######%,###########$###,###&######%%L%-###*#V%#&$#(##########.$##$$######%##$$#&&#'#%)#,0###################&####T$#######$#####=########################:#######################:%#bS####&######*########($#######+##########$##'%###########1########3$#$$E####*#####>###,#######+0#H$&#&##$##(##&###$##$##'$'#*###)#%##)#$#&####&######'#$+2#*$##%%$#$%+#######$$#$#$#$#,#####%'###########&######%%#$%#$%#$%#$#)###%(###&$#(0(###&(###&$#(.W##(#######%##%##%#&&&#%#5&%&#%#%#%%#%#%$#&&.%#%#-(#2##+####(##&###&####&)$&####$#%##*&##)##%###?######.#########$#$####&###$$######/#####'()#%#$&#$&#&$#)%&%I#%#'&#&#%#%#&##&#%#%##&#&#0&#0####5#$)%#@#$%###&##&##%#,###(##0##(#K8###)##0##&#######-###'###/###%#######S#########:###.$$$$#,$#&.#&)$#$$$###)'###%(#$#####,####'##1#######+##'$##&%####+#)###+#$####*'#$###)####(###(##'########*$##$#(####,$##(###%#$#%&#$###)###$####'######$$####$$####&$##&$#####&#&##$%##&##&##&##'###(#####*###)###'##&##(##$9)#$%$##&##*##+#%####'###'#($C%&'#&##(/''#$&$&$&,$&$(&&$&)#)$)$)#)#%$##$'#####&##'#'#%$(#&##&##'##&(((#'#,($#$3%#.aC#)#1#cA#P##a-#8##9#)#1#(J$A#2##8#########.-.))5&-&&#####$#&#&#%#$((#$&%&)&)&,>a,#%##'#$#%#&###&#+('$$#&###&#%#&###&&#&###&&*''$*$#&$$#&###&#%#&###&&'###&#%#'#&($+$(#%#%##'#$#%#&###)#'###'#$#%##(##,$*$#(#%#%##'#$#%#&###)#)#'#$#&###&###,$+$&'#$##$*#$$(####(###$&##&##$0$$'%'#1##.####,&$$$/%$,%#T###'###'###'#######-#)#'$#'#######B%&$K##.%.###&.%+###&+##%#&.%+###&1###$#&+%%+###&.###$#&/%az2#%##%##%##%#'#%##%##%##%##&#&#&##%##%#&#&#&#&#&#%$%##%##$%$%$$#$%$%''dwN##-$#$$#############-0####&+B####*#######%0###########*$########&8,###(######$####/.(#=(&'dtT#####-$###'#1$$#&%2##)###3##dxC#,##$####*######*#######1#$#eQ-####%&#$#%$###$##%########H%###c7####''###%%'$##-$#%$%#%#&+a;$a'%/%&0#a:#%#%#&#%#####&#?%,#/#'#5$%&)*$$C#%S$-#7##4&2ME(#+(%,$(#$%-#%%&#+#'##&/#$&*M##D#$#%$4@b+;cz$#(dz/#;####%dy'$$(*&&$dyH##%,)#FIis2$$###2##U###+################$################*##$#####(##$#$###$#######)f1###$$####%#$##$#&########################%##&###&&%&$$$$$%#%#%&#%$#F#Y#Y#=####&#$&%##$(#'##$$########$$#&#$##/#(##+)#ILaW#$&#9$&","d|@#a?c;bRBfHf1eVa8b,-p[:e2s#bnWdy3d7dtL$sk%","d}.eXa3fT%%'aKa1@bRe.JcBqU#)e[#)l;pHgaWxa(dzA","d|(a%)#*:cLd=e6*&#cRbJi%l/b9a:Ja<&dHa0#)bVi<cYV/d?#c.#bf4#a.d}C","d{^a:#,0&cO%a:a&2(PMa,)c(6E*c.#b_dV0b/pI%Sa2aS#6c'Ua6aFqRb7#c.#c(&$bc.aYd{5a16","d|),#1+*##.##,2#+'cI&$a@%&a'0)-#-+#e[#+)#'d&5i(a,%2+###lGd@b-c'(%aK#5aGa&9pGh79$bd(","d|M#G*#'##(#&###cQ)#9#Wa,,'#()$(3WCcYZ(#b4aAb>6d8b=a-G##g(aDg0a)a7&&#3$cX$&X#'#$%#&(7#$%#$a>w$bfDd}5a1dt^'#4##$Gsj6#","d|*L#66)(%%>c/(%*a8$aA-##aGc_C*bGd4dBSc4;f>e;$PcWUS$&#c;$(%8%#&5(%''bA$&$DThD-f_$9aUf2%+&bd3#a&dyVa/dvN+2a%########)##-##","d|2#:Q:#c%F)(#a4$-+M(027f0#d.g[c8#6f=(a:Gc<aXJ$VbH$&,$&##$+$cQ#$%#-#)%$(#$#a%a60$)=0a+*o:)fXfL#a(fxOa;a@du$+-%$G=######7+##)","d|4;^F(c0G####P$##$##$#]6#FeYbNaO3#aL%g0aFhY*c=3Aa6+#c:h(7*#3#i:d2a<a'##Pf9aZ&a7&bb1#d|YdvL-#&a,#)##-##","d|N*UcQI-#H%.'%#6a;f)d6kQf5&aTb)##a1f<eC$&#2#aZ%#$%.#EhLn#$Da*fJa}Zd|79dt^.-aF+##)shZ#","d|3a>cX+8W'$#,%#aBf<#d-b-$dJ2(dBg3U**'%aQ_b0dP#e3)&##%#+%a675$hI##'###F#+f/(+gT#-a&Rbc-d~:du%$","d{_aN(#$d8##.H-$a9#fA1#a[nWgGaQc:*c&a&#3dR#'#'#)07bYgM*###S+eGa;%g5bdZCd}C9du$$xg(","d}ScL+]'##77#$#aE,f)j2cKa)E4$f6'+Ma2aWa+b]a4%2aY$2e)/fYe7m-%H$beVG","eb*8Ka;a5#rDb[E/'a#f5*#)*(##TaN#fEe-a72#l4e,+hGbf5abyY","dz$####(################$#################$#####)'$#%#######$####%###%#####$#####(##*###&######&##%#####(#####%######&#$##%##.#$#%&#.##$%$&###################$####$###$##############################%##&%%%#$######################################################################$################&######&####%##&###&######&##&####E##&#####$####)##>*;#10###$########$###$###$##&##.>###################&####R#$##$####$######<###############%#$###:######################;##########%##$$%5#####################9%###%##D#####.<%######%##*##&#$'#########+#######$$##(##############-&#########2$###5##0#####*######(%####1###*$######/######$#%)####=$&#&##$##'###&###&+##'#*###)##$##(##$#&####&VP,#######;><$#(F&$#(8#$##$##%##$$#-/##(#######$###%#&P(%#%#%#%#%$#&&&*%#%#-)2$$*###)#'#'$##&&$#$%)#%##$,##)#'#C###.&#####$#$#)#############-#######%##(*#'#(#&#'#(#S#%#'#&##%#%#%##&&#%#%:(#0####&$######&%#$%&%#+$^$))%##%&#%c2#####$##:###.&$/$>####$$##$#)'###%(#$#####&($####$###1####.(#$+####+#)###%(#$####/#####*##'######(##'##$########(##$#(#$#,$##(###%#$#&%'#)###'#'#&#&%#&#$#&%#&%$##&#&##$%##&#'#.$)2*##'#0#$@#9##+#&###'####&##'###6#*#$#$%(((##*##$#(#$#$&$&$&&&$$&$&$#%&$&$#&a8##&#'#*%#$%#$%#'#'#(+$$%)#(%2:*>#########A#1#cB#H###########7##(##0##H###########S*>##########@##2##8########:5)5&+$&&####%##%#&#%#0#$&%#%#(#%#(#%-$#+$#+$#a,#%##'#$#$##&###,&('$$#&###&#%#&###&#%#&##'#%#)''$*$#&$$#&###&#%#&#$&#%'#(#%#(&($+$(#%#%##'#$#%#&###)#'###*#%###&###,$*$#(#%#%##'#$#%#&###)#)#*#&###&###,$+$'$+&$'$##0##%,##>',#%$##*$$####,&$$$/',%#T###'###'###'#######-#)#'$#'##$###B%&M##151+$',&#&.%+###&1#$$#&+%%+###&.##%#&/%az1##%#&#&#&#&#&#'#%##&##%##%##%#&#&#&#&#&#&#%##%$%$%$'$%$%$%$%'%$dwM####,###################<####&.%#######$3####,##a(#####&,###)#######E#duA###%1#9$*#dy5#3#bZ###c170<%#####I$####c7###*$##$(6$&(&&(#$)#%%%$(O%-###a'%.#%&/#a#:#%#%#&##$$$#&#c1###,###0)#4B>$$#I#)######$$###*#####$####%-#%%&#*##'#'/##%#$#$&####$G##D#######$####0*--603PB;cz$#(dyV####&/#$&,#($#######+#($#######dxJ$$$&$$$$&$$$dyH##%,)#FIitB#####$$###################$###$###########'##$#$#####$######$#$$%#######)f5#$$##$##$#################################%(#$&&)&$$''%&&c%A#$$$#$%##$F'&%#IL8$>$&;$&:%&:$","d{]##(##*#H+#######$)#)####%$#(#$%c/('##*##&*)#$a###*%$#$####9#%%$#X1&&'#'###$&?############%########$##$$#########$####9+$###$#####c&'#D##)%###$&#$b:#7###P4/6#.$####,##a6*##Z$aLb+($#?#%$#$##%###+##0#&,$##$##$##$##%#%&&(#&<&&&#%.##'&##$&###'#.##*##'#))&#%&%',$####*##'#7%dT6##&'-J)-'#)'%/##(##)#(##'###aV###^#1*%,)9###.%#####$%'#$####0##2<(+#,#######%#####+#?7####&##'Q#(#,+$##.$#*$(*$($a7b?.(J((*#$'#'#(%(*a3$a27##&4.%'b%########'##3'###(#)##(###'#aG##c9##3###########.D####'##(###'###)#.$#'%#########&#$#%#)))%&#$#.*&-#*#'##########%&$#%#(#%#(#%#'###$#)#$#8$#$%#($%#&($%$##$#%$#%##,%#&###%%&##'##%###&$&'$0%3%##'##%#%##%&($*$'$'#($%+-)##%#%#%%)$+$'#%#F###'###%%#'##'##%%$*$(#%#H#)#%%##'##'*$)$$E+0##U,,##$##1$&$$$>(##(###&##########a(,'##%#############9#############@#######'%####%+%#######&#%####)$%###%#+%#######$#$%####$#(%########$$#%(%######%#$%####$#(%#######$#+%*$#$c$########fI$####ap6#&#&#&#&#&#&#&#@''''&#&#&%$%$%8$%'%dwU##A##$############,$$##4%############+#####a4#$######+##>#%)##+9$$+'is5c/aZc@a3J3$##cD$$c[#7$#2#J$a8#767*#+a6aUaAcz2noN####$&%#$$%$*#)######################%()#######################%)&it[1#?fGYcS#0##5%%,a5a0#b#","d{<l2kNGcZfIb:aLeCd8b&iUj0a9hGGfW1$[Wkq:dyUfT#,?$AdT&Va:%Ca$cU#M?3-#&a:'.,a$**c~O*)dyX##$#slA>)/%fH&#%HWc$#%$###$%#)-'&%$$'b#","ekA##eA#d?aUdTbRb^g(bVcE-Ji*j@pL###QZkqUdyS=c#cD$-#'&#$$&-.d+*a)a###+#aMf+aC<.a<$K&%b;c{F&$dyZ###%%sl)$'2MfR%a4c4#%$##+#1')'##a6","ec90hQHd%c/*g&cCEd(d4a(bVm3gv_b5duEdz$*#*21eXS%#.+I#c8#.A'H$F/$$&,#aK#a;&&-#dR'a&)/3W7*%$M#%#$V@Dc{_%(dz'sl,'gQdM$#$+d+","e`,l,$g%b+eZO9b;Ep3aAg/f,e1qBlH$$#aoUdzGit;$321bF#cC3#7#6Fc@%cYa_c9a1+'a4(a=%7H#$$c}Ydz1sl*$7h1Gc:)(&aSb1","d{-f>b$f3#a1+@bA#f+IaI#aE&2&aHn1b1lHh?bK2iNaJl%$T###J##C%#A##$F##%##F$J#%##D#%##a%%$$ap42Qd|]duEdz&#2##0##/$eR##3%#1+##&#(3d*9c=#b$##&a>aXa1aA#('58$%4#2$,$).#%=$c}[%$(dz$sl,i-c<&&+#-","ecFd,cHUEfEi/gCgQ#cLiEjB2aOiSe]e(###$F##$#K##########J###A##$#?##%#D##$#G##%##D###%##D##$#D##%?##&#aqO.d|=du@dz)#2#&##+#&#+%$#bAcF/:%$&Kc^I/%##bEa]-#>##.#/(#5$6a_#^a-+'(+##$#$&#0,--8$%$'$$#(C$#A|eT7Ug:39/c$&+d*(","d{*d)c)h(g[e^BaDsT17Df(b&i?kIgRe$#I#G###V###D#C#I#J##K#J#H#C#apD/M/d|VduB1=dy;#'#,##&#+##%+###'5##b*#cR'&#(&VcB#*&##)%4'?3d,&&&#<#0%##A4##$',##%####B##%aX;a%)#*###%$###2#'1<5'1$)$#%6$$##$A#$###<-AAPhv(%sl.KAg;2Fc$#'(%&$$,cT","egVm7g$Qa_Fd(f#eD<+Ca*d;cCjAd=b]#i3SZc_##$G#$?######T######F#$A#$G#$G#$J#$I#$F#$@#$#apLZdy-cSip^###/##/#8aK#dI]c9)$$$&/5&&&(%)e)2#.#/(#>/Lb&#,#a*^6#(##3^$C##*###bW:#hu+slZ<k;)'$&#1aG","ebARa7nOe<###########b>d*d(dYg%aXg#*k5aOn]aOa{ALa:dxHitD#3A6#f5$$$*I#c;&(*#(%%a(b7$$#aNJ3##A81##%####B##$#S#-#$O'--#=#####I#X(1-d`6$(dz$$sl*9Ph4c,$$&+$.d2)","d}6aQs4bZf3d$i'f8'0h1f+b[a?aYiT#eQeU#'ax]nq<#>d0$$)F##%##cI(6$&$@3b6e1#0%.6###4####aD1#$#%0%#%#$%-&3)a4($J/hx2$dyRnq6$76gYGc5%*#)$&)aI","d}6rEdXDaBb'aR##(59b_h_gEi5hKaUa(In[%aMd_avH.''G'''d}.dv/d|Td5##=cN#.#a1$)##$##,#b''gZ'0&#$+%#(1((#($)&a/(E$&#c}2&#(xg0hFcZ))($,$","d{6g)a.nPb+#eY4$'6c*a2nXt1k;eD##aMa|4IdzP#b6dv//eaZ#;##e%3(&#)K#a)h;*#$##$$#4#'1:a<C$4c}%,dz%slC7###hNc(+$)#bE","d}6u'b,eYO9bPdPeEn^m'oQeW#fv(dv;dzZ?<5cO*/&$-dSa-)9b9&a;f1#<C/#(#*b&c}4+(dy[sl.hW$#Cc,/.$aG","ebA%V$r(cPb,Oc9_c:mGf[(k(2gjMiu_+6+4*,#*:c0##)####$$/##.#$#)#7###6#a2cF/)#&(#&*#aQHiT(#=#$$#LbN,:#cz%#-it^nq*hH3%cF%+(%-","e`4c)e3{-eVn]k7k5bc^,dz1cSdv0dzX$$+1%$)$.&$($&####%($'##########)aXa$4&##$-%##-9:$#K$&$a3#$((#8+#184W$(H'$$##%##S#a76aH&/g<#A$####C*#C#aG?c{0,iu2npZ$a&k>)/$3","ehLb-hBaH#c.a&b,d)#hWgD1bAkUe8aObNm^kqY8$$dzT$&(*#&###)/$##$$$0Bb#]>*.,#0+##6%#b04+:#*5a%1&&,#(bI%&aR&%,g<T#$#0#(#b#>EXcz%xg8hFJc1#4#$#.'$a@","d},%$'c:#+#)cF1&&'##'####&7##(##$#############$####$##'a6b2#?'+;a$##?###H###:#####7###$$,#####,###-#1$###,###3###-&####,##a@64##.#%###+#a@#a&()#$C$&)#$N#####%###+##10%#%#%#%#%&%E#$&&&&#1##'&##(###'/##*##((#)&##$&%'-$#$*##'#(#$*#%#####e+#&'###($#I#'###'###'##(#)#+#'###'###'##(###&##aI#######(##^$####,U###1#####$%'#$####%-##I#++,#######%#####+#04%)*####&###0##+/#&(####'#(#%(%$###)&$#*$a1b>*$)##&7'#'#,#-#,%(5#(.+##a3$%(((#*%%%%%(;7##8.%'#<########'##3#'###'##(###'###'#;#######'###3(##(##(##(##(#aVL##9#)##(#)##'##G###aC###A#*#)#)#'%#.$#'%######$'%#%#)))%)#..),+##########)(#,#,#*$*#$#-#(&#$$%##'###%#%##-##%%%(#####&%#&###%&&#)#+-$D%##'##&&#)($*$'$D%##'##&&()$+$%###%#%#&$.*#'###(#####&0#'$*$&$#&G##(##%&#/#($+$&#@(####/#(##.'##3%;#&'$&$%$#%&$.)+#'###'###'#8##)#(##3'###'##(##+##%##########$#a(#####$*####%.#####$$#/*###**#####$$#'####$#+#####')9####$#+#####$$#.*$#az58#&#&#&#&#&#4'&#&#&#&'&'-'5'dwX#E############.$##8########$#-###a7######+##:#%#%*#'%#8#&'&$%#ioT##########*##########(#########)########0#######'###$#0&#:&#$*'(%,(%##/(b?%#$#$#$#2M#-####(#$##&#&######%1#/.########7a[->9$##)%###$&$#$$##-%%$#$#%#%#%#####$4%&$##########$###$-$,$$####*###?$(#)-#'#$#$.##$&$<%#&#$,&##&##'+(##(##)##%#%)(#+#(####/######*##$*###'##4&/$%%#$:#%#%#####2#%#%*##0###,###$,##'###5#3##+##6#%#%#####3#%#-#'###'######$$###*##$#%#$#$##'&#%)#*##'##&#2$#'######$#-####$&%#.##)##;#########&#/%'##)##$#*'##$#)#$$$,'#+4$*;%1########$9cy_$$#%$##&dyW/,#######%1#######%dxY$&$&($&dyD###%)###$%,#)######################$5#####'#######-itE'2EfXa9%c3$%-##1)%$%$$c$","d{6b&p_I0gHaUa:6a)'b.?#/bZeP%Pa>b=$Ka6o.Bc1gHBbO*aV_);dP$/##%B8Wa{$d{?a^DduH'2d{*5##>#;#4#(3#c:-*^######'*####aR=a9#,$[$#*$#9-$%(#a,+*$6$####F'a#(#Y$F##$$/)a+&3/%)?'$1-aM6+(#31###$(*:#a''&'+0(?#7''6(,czZ.dz$iv1:itA]fR$R?cG%#*1%%VaN","dz$####(################$###$######%###$#####)'%$########$#####$###%#####$#####(##*###&######&##%#########$#######################%##1&&)($$%)%##,###+##*########################%##&%#$#$#%#$##################################################$$####$######$######$##$$##&######&###&##&###&######&##%#$#C#########$#*+;%($K1##&#*##2->#################*##R#$##$#$#$#$###<###############%#$###:######################;%#####'##$$9$##(##B####K####L##$#&#*##&#$'$$#####+#######$$##(%###########,$############2$###6#$/####+#####,$#/$###*########.#'#.$###=$&#&##$##'###&###&+##(,#)##$##)#$#&####&aQ########;%:#)$3$#(J$#(?##%##&#-/##4&0%#%#%#9#%#$%#%#%#%#%%&&&)#%#%#-)4$*###*/##&(#$,#'$%)##)#'D###.&#####$#$#)#############-#######%##6#(#&#'#(#S#%#'#+#%#%##&&#%#%:(#0####&$######%#%#$%&%#a@*c6#####$##1#+##')&$M#$#$$##$#)'###%(#$######+$####$###1####.'$$(%####+#)###+#$#$#/###,##'#$###(##'########,##%(&,$##(###&$#)'#)###'#'#&#&%#$$#$#$$#$#$$#$$##&#&##$+#4#+#$#*###)$0*B#9#0####%%###%$#)#6#+%$6$#.#(%#$%#$%#$%#&&$$&$&$#%&$%#)a9#'#'*((&(#'(&#&$$%)#&$%#fB##Aa$###aC##@##+)##(##'+########:5@-*####$###*#4#()#,#:+$#.C50##$#%##'#%&(#.$&$'$$#&###&#%#&###&#%#&$#'&'##''$*$#&$$#&###&#%#&#$&#%#&###'&''($+$(#%#%##'#$#%#'##)#'#)#%'#&###,$%$%$#(##$#%##'#$#%#&###)#'###'#%(#&###,$'&$2-4##()##N%#1#$#0&$/,+U##(##(##9#)#(##I'&#$M##15.%(''((%&.%+##'(+##%#&+%%+###&.##%#&/%3#######%b################&$6###############%$%##&4*###'########.##e#$%##&*###########%%%##&#aoZ4''''#&#'3'&#&#&#&#&3'''-'dwN#####)'##################;####7#####5####a5####0###)##$###E#@du&dz%########,########*#######+######2#####*##$#####&#####'#$#&####%&####(######$#####&###'#######&###'###$########%###aY#E%#$#$#$#,)$#$#$#$#$###########$###$#%$%##$$$%$#*#>#########3###0#&$&$+EC#$((#.,+##-###)1%#03%8$$##((@#%####K%%T#-a3#6(%3'%'%'&&&($##4a.#1&a+LJ%$,0aR%.H###=-#(%##%#:#X,%D$a2<@########cyT'$&#'dyV0#$&5#######4#######dxN((((dyF$##%,)#a#itP#######$###$##############$################+########$$####$#$############)f6$$#########################################%$&###&&%&&&$%&#%&#%#c4,'#$$#$#$#%$#$$A'&&E&I=&#9$a$>$&","ep(a$f>XqMaDg<,oAeV#d/i=#bKft6c$iqT#3#0#0#6#aYaFa:#%2$#$'####%$#0$%&##'$$##&#)-###)##-##+########]#($$#(##(2(#.,aA)#$$##8&&&##0$<%aM$&W2+P&&Q0(#(B$7aP#'E##/b+2%#4&@$*$a5+(($)%/$#$#%&#%5(9?#%%0#####$##huJiv1","d}4cNl;bJaHdUb%i0aA**e=(c<*1d)<HuCd0*GhEaXazJnpS###4$%$##$9#%/######3#######aE#<'%'$#'##>#$$#,%%%&%$%0I%##$0+#4#1$&$a3%)=$*#0#+/%#0:$a)'6$$$a7$'3aQ*a:$'Ta62*1D;a+*5#a(##$##&#######&######&)L####S&&K#2-3)&:)czO&%%$&","d}42c7n=O#f>XkW***e<aDaV)a6c,q8gWaGb?hF&pl5######4#$'$6#####$%#E#aZ##&$4K-8*+P#/##+,###$aMR-#%(#$&#O(#BG/#$#)&b3#Y1*.C#):+$$aB#%$A#aBaH1#####2,CH*##########$P###$#I12a=$#czL%$&%%nq0","d}.()-oUaJ_g9k_;#eJi?e6a`Ob@fqSiv@@)44###aZ'##$$##a&R-8:#(,^#(-'bE#2Q$#&#$+%#*#aV>a0*&8<@.>a$7$%a;T$>$1*(8aX%'##D##'9aHc{9&($&nq0*","d}JoQ#a8gPlW*#***bWb7h8p_rLa^pl/###9&%$)/#b%.6+aK$&+U2)?(Ab)?3a,$&##$%)BaX####$^a&;#/0>2##&##@%%V_Xa6%$MY/bP9?czJ(nq4*","d},*'&m1d*3tH*)#e(d.$cR)cI((:(kBa?g*aGGjT#i=$ap_d{2iv3aF%.[K%B%#9%($#8:(#^*-_aC#,a$'%//##&/##,-######%$@:&S$&%]3&#$'E7MD#%%#(#0$@#/##/D.3%8'##$bW%,a.a.XczX'$&(","d}/&%m*'dC#l1kSj0b&a4$<@#k2t2#a[i#$aq;nsO$#-#>'#9a*(%'/%#'E##0a@;-Ea'&aB%%%$####$7#####*2#/3G:####$?.a3S*AZ##a6B2@$*6$^$-aJaO3**%1'>c{%&%%$&","eeNh8b@BeGl,e$$##c>bJ&cC$)#(##[a-b-k83aFgOaOgBcHSbD#frXcKit_#a?$2%%)&b)#1+%(WJ9#@0S(&a410,+b8_F##aFa/aN6^Z&#aU(#6$+c{U%$&%%nq2'","evI[k6e$b4a/aHe%$+KcK#gSc-++aFgW$c/f3#d&b@ftWiuRa8a2.A#8#b#^Fb%<P(]=K%%%8*=#.M29#bTa$CI%##(&C#X$$%#%%aF$%aRcz^","d}5m%ePaIg(p0aJb(#))&dN#bTa'a[i.gTc5g@lDfo3iuXPaH$5#4$(b5<a#a).4Ha91&+-+>(a-*?$##VGaKa,aM*>#'aF+#$#.a'&75,a5czM&#'$nq+","dzDbK#nWbZa%h#mC##cBbUR8#dC)-1PuO#c'iMb5bC#(e>$%flOiy='a8$+BIaQa&#+#7H*$#a,%<Q7&>@###'bL2:#b.D?(3@aNa9X>aWczL'$#%#nq1","eb#hNc7i@b3lRc<aJb/a'c0#@4&##(#$a'u;b)a'k^#(#%b:e?$$%flPi~CXUa0'&;aKeGaOb>]b8aJcz;'+#","eaOd,h-a]bA/g'lV#$*fZdW)I%bMkLi<3a6)a<h)aH###M)#$##Za6eEpg*(.aY*bMMa$.a1'a91B?#$#ZaH#d*'a8a)%c*b/cy^$$&$$nq7%","eaN,c0',''+i.d#Hc[(k%d*)#c.+cT#_cG$XF$+a5aJHeWm<6a@k-$W#Ya6fr<iy2(b0%#9cMA#a/#$##$)<aF#@bQb#'Sa%'#bA/J$d#:cz#%$&%%","eaDcDdTa#b@GRa?b.6w,-bKN&a9dVoHf7a:h,a<d8Upm)(U#%b+##c3)DaA?##+###$=Q$2&*##F2%aL#[Lc2a=b%aS<a#=czS((nq3#","ea,@cCe=2c,d?e#r?$aB($a*@)fDoBf8a9_hD#d:UaxFdzQiwMX##%#$###e:MQ#)$#^aAa*%SR9#####%dVaXG/Lb/a>czO')nq/","eeTdZ(gPA(d7QqNaJa:I#f6cW(e'lNQGaKk[a'###ft=iwSb:dK^Ab3&H-a*_G-La5i@cz:'$&#'nq(","ej[#gGe#P&qKc:}VgHc1#bO7Q#fv6iuRb%%d9aF$$bS&a'c8c7b,a3cKOcz%((","ej(x>gLb+]#(*##j'5qYc'f<d5F$#Zfu.aYiuXa%'*fG#'a&##$%##%###$#aA0bG#######K,d%b,8/b?<c|.)'nq.#","ee*'kYaUyAa)aBe2a8h([dRv=fs8a+cLit#a+'*aZc-)0H29$a%Fa+/6c^c2bGc*c|/%$&%%noS","d~4'fCh,dWe:j1$aBeWa1a&)gI#1b<lPh%fRe;b+#po:7J$C/b3D]a;)a96+Q$#Jk]V=czS%+","eeO.k-aUe:k/:fHaXg='#)cVkDuQg&fl]a+bHiu'b.a+#bJa$'a04A$a>1B@%$T7*b(a:/aIWaNb?Ia#a-cz##&'$dz$","d~((mO@v*+*f/a0a,/$#%8'fMaf>ft$a*bHiw6%3#cBG0#79</S09a*Ma*LdTA3b0a6%bPc{-'$&#dz%9","ee4kSrF**f0b,6&D#jLjTh?i2c/fuE#ixUa8^U+:a)a2bCA$.aA'=c6FaKc)daF+#dz7","d}^#r)aHh9hD;#hHv*glLaYit8aBb4%%'#DaLc):4H%%a-(1'H5###$aVa+6'aFa0AaUb[C*#+aScz9$$&$$dy[W"];
+  const PIECES = {"0":4323,"1":6199,"2":150,"3":329,"4":148,"5":1871,"6":18,"7":82,"8":30,"9":117,"10":44,"11":1198,"12":332,"13":168,"14":111,"15":167,"16":384,"17":378,"18":163,"19":90,"20":156,"21":19,"22":19,"23":19,"24":90,"25":156,"26":19,"27":19,"28":19}; // how many pieces each tree had then; another number, and nothing of it is left out
+  // The cuts for the larger bodies, by their number of faces and corners (kit: depth.tree and its plan). Made by a tool; one that no
+  // longer fits is ignored.
+  const TREES = {'1083:1561':'1092 f5y zl 3ly 8si 74 74 48w 0  474 45c 0  45c 0  43k 0  43k 0  41s 0  400 0  400 0  62o 74 8w 0 0 0 0 0      5c 3i8 0  3i8 0  3gg  3eo  3cw 4eb 3b4 5f g0 1s 0 1s    g0 1s 0 1s   35s g0 0    2rk 2ps e8 0    2m8 2kg 3l cg  1ts 0    2rk 1s 1u 3o 0     3k     8w 77 74       0 0 0 0 0 ow ow ow ow ow ow cg   ao   8w   74   5c   3k   1s  1s 1s 8w 5c       1s   0 0 0 0 xs w0 xs w0 xs w0 w0 sg   ow   lc   hs   e8   ao   74   3k   1s  3k 0 0 5c    0   1s 0 5c    1s    0      7uo 77k 14w ao 1s 1s 1s e8 1s 0 0 0 0  1s  1s  1s  0     16t 18g 16o 16o 1a8 1a8 18g 16o 16o 1a8 18g 16o 16o 18g 18g 16o 18g 18g 16o 18g 16o 18g 16o 18g 16o lc    jk   hs   g0   e8   cg   ao   8w   74   5c   3k   1s  0            75 1dy 0 0 5c 0   29s 280 268 2ps 2o0 g0  g0  e8  e8  e8  1vk  1vk 2bk  29s cg  1s 0  1s 0  1s  1s 0  1s 0  1s  18g   1hc 1ts 1ds   1ds 1kw 1ds 1kw 1j4 1ds  1c0  1c0 0 xs    w0   u8   zk qo   n4 0   lc   jk   8w 0   e8   e8  e8 1s  cg 0   8w   8w 1s  3k 0   1s   u8 134 134 11c 11c 11c cg 1s 0    3k 3k 0  hs 3k  ao ao ao ao 8w 0  8w 8w  8w  8w 8w 1tx 1s  1s  1s  11c zk xs 1hc 1s 0  0  1fk 1s  0 0  1vk 0  0  sg qo 1og 0  1mo 0 0  0  134  n4 11c 3k   1fk 1s  0  0 jk jk 8w sg 0  qo 134 0 0 0  zk hs 0 0 0  0  0 0 0  1s 1s 5c  cg cg 0 3k 0 1s  5c 5c 1s  3k 3k 0        1s  0      0    1s  3k 1s   0    3k 3k 3k u8 5c 5c 74 0 0 0 0  1s  1s  1s  0     151 18g 16o 16o 1a8 1a8 18g 16o 16o 1a8 18g 16o 16o 18g 18g 16o 18g 18g 16o 18g 16o 18g 16o 18g 16o lc    jk   hs   g0   e8   cg   ao   8w   74   5c   3k   1s  0           18g 1s 1s 0 0 0 0 0 0 0 3k 3k 3k 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 74    1s  0   6tc   8w 4xs 5c 3sw 41s 5g 0       2yo 3l 0 0 0 ar 0 74   0      3p 3q 1s  11d hs   74 cg 1ds 1mo xs 3k ao 1s              0  5c 3k cg cg e8 hs hs hs 3k  5c  0      0         0 xs n4 jk 8w  g0  74 e8  n4  lc  1s                 0   0 g0 0 5h 3k 3k 3k 3k 3k 29s 1s 5c 0 hs jk 74  74  e8  e8  qo  sg  u8   74 cg jk 1s               0  134 134 1ds 1ds 24g 1s0 74 0 8w hs hs lc 5c  jk 5c  5c  8w  8w  cg  g0  0      0       0 3k e8 g0 hs n4 hs lc 3k  3k  5c  0       0         0 8ua 74 74 4n4 0  4lc 4lc 0  4jk 4hs 0  6m8 74 8w 0 0 0 0      5c 3ls 3ls 3k0 3i8 3i8 3gg 3gg 3eo 3cw 0  4sg 2bk 1xc e8    1t cg ao 1hc 1hc 1v 5c 2     0 0 0 0 0 xs w0 xs w0 xs w0 w0 hs    cg cg   ao   8w   74   5c   3k   1s  2         5c    3k    hs 1s 1s     1        1q8 1og 1og cg 1kw 1vk 1s 1       16o 16o 1u 74    1s    8w 1s     0 0 0 0 0 xs w0 xs w0 w0 qo   n4   jk   g0   cg   8w   5c   3k   1s   g1 g0 agw 3k 1c0 8w 0 0 cg 0 0 0 0  0 0 1s  0   152            18g 16o 16o 1a8 1a8 18g 16o 16o 1a8 18g 16o 16o 18g 18g 16o 18g 18g 16o 18g 16o 18g 16o 18g 16o lc    jk   hs   g0   e8   cg   ao   8w   74   5c   3k   1s  1oh 78 1dx 1s 1s 1s 1s 1s 1og 1mo 1mo 1kw 22o 20w 1s  1s  1s 1vk 1s  1s0 1s  1s 1a8  18g  u8    sg   n4    lc  g0     e8 0   ao  g0 0   e8   ow hs   jk jk jk jk jk jk jk jk hs  e8   e8  e8 1s  cg 0   8w   8w 1s  3k 0   1s   0 0 5c 0   g0 0 0  152            18g 16o 16o 1a8 1a8 18g 16o 16o 1a8 18g 16o 16o 18g 18g 16o 18g 18g 16o 18g 16o 18g 16o 18g 16o lc    jk   hs   g0   e8   cg   ao   8w   74   5c   3k   1s  3k 3k 3k ow 18g 18g 3k 3k 0 0 0 0    lc jl jk 3k 0  ao ao  3k 0  3k 0  ao ao ao 3k  8w 8w 8w 8w 8w 0  8w 0  1ty 0 1s 0    1s 1s 11c zk xs 1c0 0 0  0  qo ow 11c 1s 1s   0  hs 1ds 1s  0  1c0 n4 8w 74 jk  jk xs 74 e8 0  e8 qo qo 0  qo 0 0  0  cg  hs 5c 0 0  0  0  e8 lc 3k 3k 8w 0 1s  5c 8w 1s  3k 3k 0           3k 0   0     1s 0 3k   3k   1s 1s  1s 1s  0        ','1465:2391':'1476 1kxu c3n 2tg 8w 8w 8w   1fn 4qs 5g                   3m       2fb 1ts 0 3k   1xc 0 3k   1s   zk 1s 3n 1s  0   1c0 1s 1s   0   0   u8 0 0   3k zk 1s 3n 1s  0   cg 3k    ef 3k e8   3k 0 0   1s 0   6   0 0   3k 0  0  8w 3k 8w  0 74 1s  0   0    74 1s 0  3k 3k 0  0  74 3k   4   1s 20w e9 au   3k 1s  0   1s 3k  0     1s5 zk 0   16o 0 3k 1s 1s 1s    5c ao ao 3k   p0 8w 1s 1s 1s  0   ao 1s 1s  e8 3k 0 74 1s  0   0     74 5c 1s 0   ow 74 1s 1s  3q 3k 8w 1s  0   1s 1s  0  0  cg 79 1s 0  1s  0   3k 5c 0 1s  0    3k   1vo 1s 8w g0 2it e8    lc 1l3 0 cg   jk u8 1s 1s  0   3q 3k hs 6   e8 74 0 3k 1s  1s   74 1s 0 0  0 0  3k e8  74  3k 0 5c  1s  1s   0 0   qs 0 cg   jk g0 5c 74 ao  ao  ao 0 3k   0   3k   7a  3k ao 1s  e8 1s  79 3k 0  0 0  74 0 3k  1s  1s 0   0 91 5c 74  8w 0 3k   0    0 5c  3k   3k cg 0   g0 0  at 8w  0 3k 3k 0    74  3k 3k  0   0 0   3k    hs    li ao   ao ck 5c  ao n4 6   0  jk 0  3p 74  8w 0 3k   0    0 1s  0  3k 3k 0   0  3k  cg 8w 1s  0   3k 5c 0   5c 0   3k 0   0 0 0  8w    ao   ao   sg lc   hv 0 5c  0 3k   0    ao 1s  1s  5c 0 0     0 3k  1s            2fa 211 24n 5c w0 u8 u8 cg sg qo qo 11c 0 3k 3k 3k zk 0   0 u8 zk 74 74 e8 cg  e8      78     1s 0   8w     1s  0    nc g6 ao 0 1s 1s       0  3o 3n       ao 78 5c      4         aw 0 0 0 0 3q 1s  1s  1s  1s  1s  0   1s  1s  1s  1s  1s  0   3m     0      24n 1j9 0 w0 qo 0   zk 3k 0 0 74 74 e8         5c   0   3k   1s 0   1s  0 74 74 74 74 74 74 74 74     nc jq 3k 3n 1s     jk 0 1s 3        0  78 cg     5c     74      2pz 2gy                                         5c4 qp 2f9 p0    2di   3m hv ck 1s 5c     ap 5c  8w  ao  ao  0 0   0    0   0    1s  0   0 74     xy 8w 0             ud 11g 8w 0      jk 1s     jk     xv g0   zk 1s 1s  1s  1s   ow u8 cg   n4 74   jk n4 3k     5c 3k 0  0   qo 4     jk ow 1s 1s  0   hs e8 0 1s  0   cg 1s   e8 0 1s 0   5c 1s 0    ao 1s   8w 0   74 0  0 0   0  0   0 0  0  1s  0   79 8w  4 0 0  0  0    1s   ao 1s      8w 4 0 0   0  0   79  8w 1s   0 1s  0   1s  0   cg 3q   1s     ao    3k 0       ao 5c 0                      cg                                     2td 0         0 0 3k 3k 3k 3k 3k   1xc 3k 1s    xu 0 0 0 0 0 0 0  ow 14w qo 1kw hs lc jk jk xs 74 u8 g0 11c 0 1s           74 6             1s    hqc 4ht ud qu 2       1s    1t 74 ow ow n4 hs qo qo ow ow w0 u8 u8 74 qo u8 w0 u8 u8 hs g0 jk e8       74     3k   g0 5c 5c 8w 8w 3k   3k 0  0               1z8 1a8 3k   5c   3k 6 1s   1s   1 79 3q      1 0 0 0 0  0 0 0 0  lc cg 1s   e8 1s                     1 3k 6   6 0  0  o78 9tt 7b9 afa          1z4 8au ow 2   3k 0  78 lh ao   2kh hs   e8 4 0   1s  0   1s 8w 0 74   0   1s  0    22o 5c                                 ow 6   1s 0   jk  0 e8  e8 as 5c   0 0 0 0 0  3k 3k   0   1s     0 3l 0   w0 ow ow g0 e8 134  e8 5c 0       1hd qo 1s    0                     0  jk  ow  sg  n4 0  8w 0 1s   1s 0    5 3k              1s  0   24m 4    0  0  qo 2   3k 0  n4 16o   39g 75 3k     lc 3o 2gx e8 4 0   1s  0   1s 0 8w   3k 0   1s  0    285 4  1ac 5c    xs   11c 0 qo sg               1s  0   5c   1s  0   0   5c                    jk e8 eb 3k 0     0  0 1s   0  0    1s  0             5i ow g0 3k 1s   1s 0   1s  n4 1s 1s   0 0  1s  cg 5c 0 0   1s 0  1s  1s 0  4 0 1s  ow g0 3k 1s   1s 0   1s  n4 0 1s  0  1s   5c 74 3k 0   0 0  1s 0 0   4 0 1s  li 6km 45c  35x 35u 2tc g0 e8 cg 3k 1s   1s  0 0   1s  1s  74 n4 cg cg cg e8 cg g0 cg    hs jk 8w   e8 e8 ao    74 74   0   u8 0   8w 74  5c  0   0 0 5c   3o    0 0 1s        1vk 1 ao   0         0    n4   xs   3k 8w 0       74 0 5            0 0  3ls  3k0  37k 0  0   3uo 3uo 2v4 lc 1s 1s   g0 18g 0  1j4 0  zn 5e               3k 0  1s  1s  1s  1s  0       cg 74  3k  3m 0  0  1s  0    1z4 1xc 1q8 1vk 1z4   1xc zm w0 1fo         1s 0 74   qo 1s  0   5c  xt 0     3k 8w 5c   ow 0  lc 0       e8 ao 0 0   ao  0 1s  0   0   0  4           8w 8w 8w 8w cg 0 0         5a8 7nm 4w0 3k  0  5c 5c 0 0 0  0  4n4 4lc 1s  1ds 5f 4e8 0  5i 2gw 2v4   2tc 2rk 2io 2gw 2o0 2m8 2ro      1ds   1c0  1a8  ea 1s 3k 1s  0               ub 74 hs 0 0 cg 5c 1s  1s ld at 5c  5c 0 1s 0   1s  0  0 3k   0   0 0 0  4            3k e8 3k 0  1s  1s  0        18g 1hc  xu qq 1s    qt 1s   e8 1s 1s   1s  0 0  0  0    8w    3k       0 0  3m 0    2kk xs 0 0 0  0  0 2   1s 1s  eb ao e8 0 1s 0   0 0  3k 3k 8w 1s 0            1s   2io 1ae ee 5c 1   5c 1s      268 2gw w0 280 268 1og  zl 1s2 u8  134    0 hs hs hs    lc  jk hs    8w cg ao   0   0 1s  1s 0  3k   jk   g0   1s 1s 1s 0        1s     74 0   ','276:379':'276 e8 e8 e8 e8 e8 e8 e8 e8 e8 e8 e8 e8 e8 e8 58g 58g 56o 56o 54w 54w 54w cg 534     48w 474 adc 4xs 45c cg     cg cg cg cg cg cg cg cg 400    cg     cg cg cg cg 3wg 3uo 3uo 3uo 3sw 3sw 3sw ao 328       7r4    3nk 91c 7nk    7ls     7k0 0     7i8     7eo 0      5fk 58g 58g 56o 56o 54w 54w 534 534 51c 51c 4zk 2mc           35s     340 6io 0       6gw   6f4 74            6dc 75 3k 3k 3k 0     6bk 8w            5qe 1       6          8y 1s 1s 1s 1s 1s 1s 1s zk 1s 1s 1s 1s 1s 1s 1s w0 1s 1s 1s cg 1a8 0 0 0 0 0 0 0 0 0 0  0 74 5c u8 lc 0  lc ow 8w  e8 ao  g0 5c  e8  8w  74 0  74 1s 0    0        4sg 4sg 4qo 2o0 3i8 48w 3gg 2bk 3sw 340 3r4 328 30g 1ds 1c0 134 11c jk 2     24g 1fk 1ts 1s0 cg 2     16o 1hc ao 2     zk 8w 2     u8 0 2     u8 hs e8 3k 3k 0    0 0  0 0  ao aq ap 0   3k   1s         0   3k   1s   0  0   0    0 0  74 ch 3k   3k   1s   g0  e8   0 1s     3k  1s    0 0 1s    74 sh 8w 1s   0   3k   1s   e8 74 3k   0   e8  e8   1s 1s     3k  1s    0 0 0   cg 3k   e9 5c    1s   76     3k   1s       g0 74 1s 0 0     aq ap 0   3k   1s         0   3k   1s         ao aq ap 1s    3k   1s          1s    3k   1s                                                        ','190:295':'199 3yf 3lz qo 0                  14w 3o 0  0   ow cg                  n4 e8 0 0 3k 1s    0 3k 3k 5c 0 0   11c 74 0    1xc 74 0  1s 1s  1vq ao 1xc 0     hs 8w hs 1s 1s 1s  1s 1a8  18j 1s   5c  5c 5c 0 0   1s 1s 1s  0 5c as 3q    e8 74 0 0 1s  0   3q 0 1s 1s  0 1s 0  3k 1s 0  5c 3k  5c 3k  1s 3k 0  5 1s   0  1s 1s 0  1s   5c   g0    5f qs e9 8w 0  0 1s  5c 1s  1s  ch 3k 1s  0   74 cg  lc ao  au ao jk 0       cg 5c  g0  1 3k 0    8w 1s    1s 0    1s    1s  0              e8 lc 5c ao 0         e8 g0 3k 3p    1s  74 1 0             1x xs   e8 14w jm 1s e8   ao  74  0 0 0   0  5c 0   0  74 cg 0       jk 1 cg 0    3k 1s    5c 0    1s   1s  0              11c 3k 0   cg 5c   e9 8w  0  5c 0   0  0  3k 3k 0     ao 5c 1s  8w 1 0             0  3k 3k   b 0 1s ao ao 0 0              a 0 e8  0 1s 5c 0            ','282:485':'282 e8 e8 e8 e8 e8 e8 e8 e8 800 800 7y8 7wg 7wg 7uo 7uo 7sw 7r4 7r4 7pc 7pc 7nk 7ls ce8 7k0 cao 7i8 c8w cg c5c c3k c1s c00 474          45c      43k      41s      400    3y8    3wg    3wg    3uo    3sw    1q8 3m    1s    ao 1og 3m   1s   3ls    1mo 3m   1s   3i8    1kw 3m   1s   3eo   1j4 3m   1s   3b4   1hc 3m   1s   1hc 3m   1s   8w 1fk 3m   1s   328   1ds 3m   1s   2yo  1c0 3m   1s   1a8 3m   1s   6f4    6bk   69s   668   74 62o   5z4   5xc   14w 3m    1s    14w 1s   134 3m   1s   11c 3m   1s   4sg 0 2      4n4    4jk  5c 4g0   4e8   xs 2     474 1s 1s xs xs xs w0 w0 w0 u8 u8 1s 2 2        1s 2     1s 2     1s 2     1s 2     18g   16o   16o   1s 2     134   1s 2     0 xs   0 2     u8   0 2     qo   0 2     n4   0 2     jk   0 2     g0   0 2     cg   ao   ao   ao   ap 3m     0   0   0  1mo 1kw n4 3m 0     2    lc 3k   2    jk 3k   2    jk 1s   2   hs 3k   2    hs 2     20w 0   1xc 1s 3k   2     1s 3k   2    11c   1j4 0 0 3k   2    u8  0 3k     0 3k     lc 0 3k   2    g0  1s 2       0  3k 0 1s        ','230:362':'230 3wg xs xs xs xs xs xs xs xs xs xs w0 w0 w0 w0 w0 w0 w0 w0 w0 w0 w0 1fk 1fk 1fk 1fk 1fk 1fk 1ds 1ds 1ds 1ds 1ds 1ds 1c0 1c0 1c0 1c0 1c0 1c0 1c0 1a8 1a8 1a8 1a8 1a8 1a8 18g 29v 18g 3ls 0  5j4 0 0  24i 1s 0   5vo 134 1j4  22o 0  268 0  1z4 3k   0   g0 1a8  1ds  1og 0  1mo 3k   0   16o  11c 0  1j4 0  zk 0  18g       134 0    sg       11c 1s    74 5c 11c 0    sg 0  8w 5c 3k ao 8w  cg  0 1s  1s  3k 0           1s  0    1s  0 0     0 0    2yo 0  3nl 35s 534  g0 3d0 11i 0  jk                      qo 2ww 1hc  24g 0  22o 0 3k 0  0 0      1hc  1s0 3k   0   zk 0  zk 0  8w 134 1fk 134 zk  xs 0   74 3k 3k 1s lc g0 0        3k 5c 8w 8w 8w 1s  3k 0     1s  0          0    0     xs qo   0 li 0                     1s 0    0 0    3k 0 0  0 0 0         8w 8w 8w 3k 0 0 0     74 1s 0 0    ','190:288':'190 7b6 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 134       cg cg cg 3k            3k      w0           1s 8w qo e8    74 1z8   74    74 1l1 134 3k     11c    g0    zk 1c0  e8     w0  1s     1s qo   ow  5c    5c   5c g0    0 e8 1ds cg  ao  g0 1s  cg  8w  8w 5c 4   7a 1s   74 74 0      0   5c 0            3r6               3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 3k 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 1hc 1hc 1fk 1j4 1hc 1fk 1j4 1hc 1fk 1hc 1fk 1fk 0 1fk 1ds 0    0   0   0   0   0   0   0   0   0   0   0   0   0 ','234:415':'234 11c 134 134 6gw 0   134 0    5fm  680 1hc 0    2yo 24g 134  11c 11c     zk   134 0   1mo   1u p7  0 0 8w 1s 1s 1s 1s 1s 5c 0 1s 0 2   2      0      3k sg 0   0 1s   0 0   75 74         3pc 3eo 134 3k0 3i8 11c 1j4 0   hx 3k    1s 0 0  g4   24g   xs 0 0   1x 8w 0 ao 5c   0  b 4   1   ow 0 1   1v 1s   lc 0  1s   n4 1s 3k 0   0 0   0 1 1s  a   e8 ao ao n6  5d 0 74 5c 74 74 78 0 0        3k 3k 1s 1   0  3l 3k 0  0 3k   3k   9     0 3l 0     3lu   2yp 41s 4ao 2kq 0   1fk 0   11c 11c 11c jp 3k    3k   2v4 0   w0 8w 3   0     u8  1x 8w 0 3k 1     1 0  1   ow      1w  1s   lc 0  1s 1   9   n4 5c 3k 0  2   0   3k  5g  8w 8w 74 g0 n6  3l 0 0 5c 0 0 0 74 74 0 0  0   0    3n 3k 3k 0 0  76 0 3   3   0         0 0 0    ','152:248':'152 14y 1ds 1c0 1c0 1c0 1c0 zk zk             16o 285 w0 hs 3k 3k 3k 0    0   74 cg cg 11c 5c 14w sg 0       e8 0    0           0       11c zk hs  n4    74 lc   74 ow  1s   ao 5c   1s    1s   5c   5c   zk 0 3k 1s   0   0   0   1s  3k 3k 0   ow 1s  1s 1s  0   74                   ow ow ow n4 n4 n4 lc lc lc lc ow ow n4 n4 n4 lc lc lc n4 18g     hs 134   lc w0     cg cg cg n4 lc   qo    e8 lc hs    74 74 ao 1 0 3k      ','320:330':'320 hz 9b 42 2c 0    0   8w   g0   e8 5     cg 5 5c   74  0 0  0   74   74  0 0  0   j         ow       3k  ao 3k  5c  74  0   1s  0   29         0    0   8w   g0   e8 g     cg g 5c   74  0 1s  0   74   74  0 1s  0   3u 24 d e                         0    0   8w   g0   e8 b     cg b 5c   74  0 1s  0   74   74  0 1s  0   20 9         ow       3k  ao 3k  5c  74  0   1s  0           9b 3u 20         9 ow       3k  ao 3k  5c  74  0   1s  0           24 0    0   8w   g0   e8 b     cg b 74   74  0 0  0   5c   74  0 0  0   d         e                 42 29 0    0   8w   g0   e8 g     cg g 74   74  0 0  0   5c   74  0 0  0           2c j ow       3k  ao 3k  5c  74  0   1s  0           0    0   8w   g0   e8 5     cg 5 74   74  0 0  0   5c   74  0 1s  0  ','829:1209':'838 6fa sh hs hs hs hs hs hx 4ap g0 2bk 0 0  2bk 0 0  29s 0  29s 0 0  280 0  qs 1s 1s     74        e8 43k 0 0 0  1ts 1s0 1s0 cg 8w 3k     4       1q8 1og 3m     2dg 74   74 74 1a8 1ds 1c0 1a8 1j4 w0    u8   sg   qo    1hc 3k 74    3       3k 1s 5c     0 hs hs hs hs 8w   74   5c   3k   1s  76 ap     3o      74           1mr 2th 7r5 56s 0 0 0 0 0  5mo 5ds 0  5ds  4w0 1s   5a8 1kw e8 e8 ow 74  cg  hs hs 74 1s   cg  ao ao  5c  1ad 1s 1s qo ow n4 0 hs sg g0 n4 11c n4 74 jk u8 5c 74 ow 3k 74 0           0  0  0  0  0  0  0  0 0  1s 3k 0   2o3 152   8w 1kw 20w 1z4 1mo 1kw 1vk 1ts cg  cg 0       ao  8w  1s 0   1c0  1a8  n9 qo    ow   n4   qo  jk   8w 1s   cg 0   8w 0  0   5c 3k   1s 1s 0   0 3k 3k 3k 3k 3k 0  0    0 0  5c 0  0   1mo 1kw 1j4 1s0 1q8 1ts 1s0 1q8 8w 1q8 1og w5 w0  w0 xs w0 xs w0 w0 g0    e8   cg   ao   8w   74   5c   3k   1s  0 0         151 w0 u8 u8 sg u8 u8 sg sg u8 sg u8 sg u8 sg sg sg sg sg hs   e8   ao   8w   74   5c   3k   1s  0 8w          1s 1s  1s  0   1s 1s  0   74 0 0 0 74 0 0 0   qo 0 0 0 0 0 1s 1s 1s 1s 1s 1s 1s 1s 1s 1s 5c   1s  0   6tc   8w 4xs 5c 3sw 41s 5g 0       2yo 3l 0 0 0 ar 0 74   0      3p 3q 1s  11d hs   74 cg 1ds 1mo xs 3k ao 1s              0  5c 3k cg cg e8 hs hs hs 3k  5c  0      0         0 xs n4 jk 8w  g0  74 e8  n4  lc  1s                 0   0 g0 0 5h 3k 3k 3k 3k 3k 29s 1s 5c 0 hs jk 74  74  e8  e8  qo  sg  u8   74 cg jk 1s               0  134 134 1ds 1ds 24g 1s0 74 0 8w hs hs lc 5c  jk 5c  5c  8w  8w  cg  g0  0      0       0 3k e8 g0 hs n4 hs lc 3k  3k  5c  0       0         0 4e9 5c g0 3k0 0  29s 3k 3k 0    24g 24g 22o 0  22o 20w 0  2kg 1z4 0  284     3k 78 1         77     5c    1ts 1ds  3o 74       w0      16o 1j4 14w 0 5c        1c0 1t 1a8 ao 1dw 0     3k   0 0 ow ow ow ow ow cg   ao   8w   74   5c   3k   1s  74 jk 0 ap     3o           5c    3k         ap ao 5j8 74 0 0 8w 0 0    xs 1kw 4sh 74 74 2f4 5c 1c0 2tc  3k 0  2f4 0  2f4 39c 74 n4 cg  cg cg g0 ao  5c sg 5c 0  8w  xy 0 1s 0   1s 1s g0 0 ow ao 8w hs g0 sg 74 ow cg 5c 8w hs 3k 8w 0           0  0  0  0  0  0  0  xx 16o 1kw 1j4 1hc 5c   5c 1s  1s xs  xs  0 14w  g0    sg  e8   e8    ao  8w   cg 0   5c 0  0  3k 3k   1s 3k 0   3k 3k 3k 3k 3k 3k 0  0    0 5c 0   18m 8w          16o   w0 w0 xs xs w0 xs xs w0 xs w0 xs w0 xs w0 xs w0 w0 g0    e8   cg   ao   8w   74   5c   3k   1s  1s 1s  1s  0   22o 5c 0 5c 0 0    ue         w0 w0 xs xs w0 xs xs w0 xs w0 xs w0 xs w0 xs w0 w0 g0    e8   cg   ao   8w   74   5c   3k   1s       ','907:2061':'909 z2b c1s e8 5 0 0    0 0 qo 6 0 0 0 0    3l 1 79 3q      0 0 0 0 0 0  0 0 0 0 0 0  4sk 24n 1dw 3k   5c   3k 74 74 2 0 0      qo eb 5c 0 5c 5c g0 g0 lc             1   7a 1     0   1       1z7 zo             xu    jk 0 0 0 0  5h w1 37r n4 5c  0   5   1mv 1og   n4 1s   5c 1kw  p3 e8  ao 3k cg  3k 3o 5c ao 5c   0  0 3k 0   5c  ao  5c 0   5c 0  0   1s 1s    3k 3k    u8  ao n4  3k ao 0 3k 74 74 1s 1s 1s  1s 0    1s  5c 0 1s 1s  3n 3k 0   3k 0  4   14w 3k  0  sg 3k   jk 1s  0    cg 0   3k ao 3k 1s   3k 0    0 0    1s  3k  3k 0 0  0  3k   1s 0   0  g0     lc sg 2gw   137 1s0   1ts 74 3q 1s 0   3k 1s  3k  0   1mt 11c  1c0 0  0   1hc 0 zk 6     1c0   sn 3k 3k 3q 0   1s 0  0  1s  0  0  u8  w0  jk 3k 5c 5c   0   p2 0 1s 1s 1s  0   3k 3k 0  cg 0   g0 8w 74  74 0 0     0 0    5c 1s   ar 5c 1s 1s   3k  0   3k    w5 zq  p2 3k   3k 5c 5c   5c   74  74 0  0   3k  4   0  3k  g0 3k 74  5c   74   5c 0  0  3k  4   1s  0 1s 0   74 ao  5c 0   5c 0 0  0 0  1s  0   5c    1s 0 0 0  0 1s  74 74 74 74 ao ao 74     0  0   16p 2 0 0 0 0 3q 1s  1s  1s  0   1s  1s  1s  0       74  1vp 11h 3k xx 1s 0 0 0  zk 0 0  24g 29z eg ar     3k     8w 0 5c 0 0      0   1a8 18g xs 0 0  16o n4 3q      1a8    sg 0 0  zk     134     11c 18m 0 0 0 0 3k 3k 74 0  1s  0   0 hs 0  n4     zk 0 0 0  0  zk 0 0 0 0  jk 1s 1s 1s  0    jk 0  0 0     e8 0    sj 1s 0 0  0   0   g0 3k    0 8w 1s 1s 0    0 0 0 0 0 0 1s   3k 0  0 0   0   1s   8w 0  3k 0  0 0   0 0   0  1s     0  328 0  1j4 0 0  3k 5c   0  1s 24g  g6 0 0  287 1j4 1hc u8 3p      zk 0 0  zk 0 0  16o 18g    zk     zk     11c xs 0  0 151 n4     11c 0 0 0  0  zk 0 0 0 0  jk 1s 1s 1s  1s   lc 1s    hs 0  0 0     8w 0    qr 1s 0 0  0   0   0 8w 1s 1s 0    0 0 0 0 0 0 1s   3k 0  0 0   0   0   8w 0  3k 0  0 0   0 0   0  0 0 0 0 0 74 1s  1s  0   eg cg 0 1s 0       0 1s  3o 5c         jsx 4jo 43k 41s 400 3y8 24i               26d 24m    hw   3m eb ck 3k   1s  75 3m   3k  74  8w  8w  3q 0   0    3k  0  0    3k   1s  280 0    74 0 0  w4 8w 1s  1s  1s  0   ao 3k  0 0  jq 74 5c 1s  0   0  e8 1s   jo cg 1s   lc 1s 1s  1s   qo 1s 0   n4 g0 1s    g0 qo 0     jk 1s     g0 n4 hs e8 1s  0   0  5c 1s  0   ao 8w 0 1s 0   3k 1s  0   0  0   8w 1s  5c  0 0 0  0  0  74  0 0   0  79 1s  74 4   0 3k  0   1s  0     0 0   1s  79 1s  0 3k  0   1s  0   ar     3k 0    1s 0     5c                            j2f         io0 jp 2rq 1s 0  0  agw 2m8 e8 3k 0 0  0  1s 0 0   3k   1j4 5c 3k   1s   2gw 1s   8e8 88w 874 85c 740 0  g0 0 3k 0  0  0   29t g0 ao 3k 5c 0  0  0 0 0  g0 0  g0 1s0 74 5c 0    18g         zk 0  u8 hs n4 ow   e8  e8 e8 0  0 3k 0  0   0 0  e8 5c  1s   16o  e8 0 0  2  0  ck 0 0  cg 1s 8w  0 0  0  5c 0 0  cg  4u8 96s 14w 134 xs 0  0 cg 0 0 0  n4 ao 8w 0 1s   1s 1s    5c      0 0 0 0 0  3k 1s 1s   2   6 0 1s  0   aq 5   at 5q9 3ls 1c0 li 3k 0  3er 0 0 0 0 1s 1s 1s 3k 3k 3k 1s  5c  3k 0   0   3k 5c 1s 1s  0  2kg 74 1s  74 0  5c 1s 0   0  0   2rk 1tu 0  3   xs 2f4  2kg 268  22o w2 74 1s             8w 3k  3k 0  1s  1s  1s  1s  0       ao 5c 3k 1s  0 0  0 0    0 0 3n 1s   0  0    268 1kw 1s 0  3k 0   1xf qo 0 1s 0   0 2   1s  cg 0 1s 0   0 0  8w 0 0          0 3k qo 2   0 qo  e8 0  e8 0  e8  0 3k 0  0   0 0  1s 1s  0 0  0 0 0          3l 37k 0  2o2 2rk 1z4          2f4 1du 3n  0  1dx 1hc  1q8 1s 1s 0                 16o 1c0 5g 0 0 1s   0  0 0  1s 1s  1s  1s  1s  1s  0       0  3k 0 0    0 0    0 ao        4 0 0          hs 0  0 0 0  1s 0      8w 0     3q 79 3k 1s   3k  0  5c 0  0  74 0    0     1s  ao 0 0   0 1s    1 0   1s   16o 3k 1s 5c  0  0  0  0     0        ','159:248':'159 74 74 74 74 74 74 74 74 74 2io 2io 2gw 2ww 2ww 2v4 2v4 2v4 2tc 2tc 2rk 4hv lc 64g 2ps 0  2o0 1tw 0 0 0  280 0  280 74    74 74 74 5c 5c 5c 22o 22o 0  5c    5c 340 30g 30g 2yo 2yo 3y8 1           3wg  35s 3sw 74        328 3pc    1q8 3nk 8w         3k0   2ww 2v4 1mo     3eo 3k       3eo   2rk 2ps 39c 3k    39c 1s   3m 0 0 0 0 0 0 0 0 0 0 0 1s 1s 1s 1s 1s 1s 1s 1s 1s 74  74  0 1s  0   0  jk 2       jk 2     hs 2     w0  w0 g0 3l   5c 1 1s  1s 0       1s 18g cg 2     134 1s 2     zk ao 2     8w sg 1s 2     0 3k 2     lc hs 3k  74  si 0   cg 3k 3k 0    0   1s 5c 1 0  2    0       0  0 5c 0 0  0   3k    0  0  0 0  0  0  0 74 3k                                      0   ','166:263':'175 3if c 1s 1s 1s 1s  0 1s 1s 0  3bb 9      0 0 74  3k   ow cg                  1j4 n4 cg 0 0 3k 1s    3k 3k 3k 0  134 3o 0  0   74 76 3k 0 1s     1xc 11c    1vq lc 8w 8w cg 0 1fk 0  0  0 1s  0 ck 1s 0 1s  1s 3k 5c 1s 5c  0 1s  0   3k 3q 0 1s 0  5c 0 0  0  cg cg  5c 1s 3k 1s  1s   1s 0   0 5c 1s 0   0 1s  5c   5f g0    sg 2o4 e9 3k 5c ao 0  1s 0  0 3k   5c  0  ch 3k 1s  0   74 lc  ao  au ao jk 0       cg 5c  g0  1 3k 0    8w 1s    1s 0    1s    1s  0              11c ow 74 e8 0            e8 3k 3p    1s  74 1 0             e8    ox 5c 0   1s 0   8w  e8 1s  0   3k  8w  0 0 0   0  5c 0   0  5c 16o 3k jk 74 1s  cg 1s  74 1 0             5 ow 0       ow hs  u8 74  5c 3k  8w 0       0      cg 8w 0  cg 0          1s   0  3k 3k  ','174:311':'174 8w 8w 8w 8w 8w 4xs 4w0 4w0 4u8 4sg 4sg 4qo 4qo 4ow 4ow 74 7k0 7i8 7gg 7eo 2kg        76         2io      2gw   2gw   2f4   2dc   134 3m    1s    11c 3m   1s   280    zk 3m   1s   zk 3m   1s   5c 2f9 w0 3m   1s   4hs   u8 3m   1s   48w   14w 2      43k   sg 3m   1s   qo 3m   1s   qo 2     3k ow 2     ow 2     n4 3m   1s   n4 2     lc 1s   lc 2    sg 2      qo 3k      280 1s jk jk jk 0 0 2       0 2     0 2     ow   qo   ow 0 2     lc   0 2     hs   0 2     e8   0 2     ao   ao   ap 3m     0   0   0  e8   5c 2     1j4 cg   3k 1s     ao zk  xs 0  3k 3k   2    sg 0  jk 74 1s  0     xs 0  3k 2    n4 0  3k 3k   2    3k 2     g0 0 2    0  5c 5c 0     1s   ','101:264':'101 2bk ow n4 n4 n4 n4 n4 n4 lc lc lc lc lc lc lc jk jk jk jk jk jk qo qo ow ow ow ow ow n4 n4 n4 n4 lc 20w hs 18g   cg 14w   zk 8w u8   5c 5c hs 1s       0  0 0 0 0  0 0  1s    0    8w 1s    0 0  0 0 0  1s    3k 0    cg 16o  e8 zk  n4 5c 3k 1s      0  0    0    74 0  1s 0 74 0 0 0  0 0  0 0  1s 0    1s 0   ','100:171':'100 5c 5c 5c 5c 5c 3k 3k 3k 3k 3k 3k 3k 3k 3k n4 n4 1og 1mo 1mo 1kw 1kw 1kw lc             16o      hs             1ds zk   zk   1s    1s 2    1s 2     1s 2     xs 74             ao    hs    8w    xt lc 8w    u8 hs 74    74   n4 1s     0    74 e8 3k    cg 1s  e8 0    0       74 1s 2     1s 2     1s 2    0 ','204:355':'204 6kh xs w0 4n4 8ao 88w 3cw 0     90 5ds 64g 64g xs 5d 2gw 1mo   u8 u8 xs 74 1     0    u8 u8 sg  3k    ow  2 0 3k gb  0 0 0 0 1s 0 3k 0    0    1s 0   0   0   75 5c       w0 u8 2rk zk 0   u8 0 0  sg 1s    1s   1s   1ts 74 0   0 0 0  hs 74 0  0  hs 0 0    1s 3 ao 0    1s   hs 0 0   cg cg ua 0  5d 3k 8w e8 5c 5c 0    0  0 1s   cg cg  0 0  3k  1s 3k   0 3k 0   3k 1    0    0    1ze 0   134 0   sg      1s 2     1s   1c3 1s 1  9   hs 0 1s       ow 1z4   1ts   1s ao   8w 8w 5l   0 0  0 0  lc w6 2 1s      16o 0  1fk 1s 0   ao          ao   3k ao 0    0   3k 1s     0 0 3   1s   0  0 0 0 0 74  1s 1s       5c 9   0    0 0  ','96:170':'96 1c0 1a8 3ls 3k0 18g 3i8 3gg 3eo 16o n6 qo       3k    3k   hs       30l ao  ao  3k   1s   11c 8w 0 2     n4 1s  0   0 1s   5c 74 1s  0   3k          5c 5c 1c0  u8 1s             jk g0 0           3k          0 3k 0   0   0   0  e8 1 0 0 0 0 0 0 0 ao                  ','150:190':'150 7b 3w 26 f n4 5           0    3k 0         3k 0     d          21 a 4           3k 0         3k 0     8          3w 21 3k 0     8          a 3k 0         3           26 3k 0     d          f 3k 0         n4 5           0   '};
+
+  // ================= The island: a crater cut into five terraces, open to the east. =================
+  const FL = 300, SEC = LITE ? 36 : 48, EAST = PI / 2, ring5 = [635, 935, 1235, 1535, 1835], TREAD = 82;
+  const away = a => { const d = abs(((a - EAST) % tau + tau * 1.5) % tau - PI); return d; }; // how far a bearing is from due east
+  const shoreR = a => (2700 + 130 * sin(a * 3 + 1) + 70 * sin(a * 8 + 2)) * (1 - 0.045 * (1 - step(0.1, 0.5, away(a))));
+  const wallOf = a => step(15 * deg, 33 * deg, away(a));
+  const rampY = r => r < 560 ? FL : lerp(FL, 128, clamp((r - 560) / 1600, 0, 1));
+  const crestY = a => 760 + 95 * sin(a * 5 + 2) + 80 * sin(a * 11) + 60 * sin(a * 23);
+  // Ground height at distance r and bearing a (from north toward east). Between rings it is what the mesh shows, near enough.
+  function ground(r, a) {
+    const w = wallOf(a); let y = FL; for (const q of ring5) y += TREAD * step(q - 15, q + 15, r);
+    if (r > 1960) { const c = crestY(a), sh = shoreR(a); y = r < 2080 ? lerp(FL + 5 * TREAD, c, (r - 1960) / 120) : lerp(c, 0, pow(clamp((r - 2080) / (sh - 2080), 0, 1), 0.8)); }
+    return lerp(rampY(r), y, w);
+  }
+  // The height of the mesh itself there, so nothing set down on it floats or sinks.
+  function meshY(r, a) {
+    const V = landMesh().V, n = RINGS().length, u = ((a / tau) % 1 + 1) % 1 * SEC, i = floor(u) % SEC, on = k => { let j = 0; const R = q => { const v = V[q * SEC + k]; return hypot(v[0], v[2]); }; while (j < n - 1 && R(j + 1) < r) j++; const r0 = R(j), r1 = R(j + 1); return lerp(V[j * SEC + k][1], V[(j + 1) * SEC + k][1], clamp((r - r0) / (r1 - r0), 0, 1)); };
+    return lerp(on(i), on((i + 1) % SEC), u - floor(u));
+  }
+  const land = (r, a, lift = 0) => [sin(a) * r, meshY(r, a) + lift, cos(a) * r];
+  const TONE = lazy(() => { const m = (c, o) => mats.matte(c, { wrap: 0.34, ...o }); return { yard: [m('#94877a'), m('#8d8074'), m('#9b8e80')], tread: [m('#977858'), m('#907253'), m('#9d7e5d'), m('#8f7a52'), m('#867b4c'), m('#7a7b47')], wall: [m('#8a7d84'), m('#82757e'), m('#92858a')], rock: [m('#857072'), m('#78686c'), m('#937d74'), m('#6f6168')], wet: [m('#4d4650'), m('#574c54')] }; });
+  // Drawn on the near ground only: courses of stone on the terrace walls, seams and cracks in the rock, grit on the flats.
+  const courses = seed => fine(60, (c, at, o) => { const w = clamp(o.px * 0.007, 0.8, 3); for (let j = 1; j < 4; j++) { ln(c, [at(0, j / 4), at(1, j / 4)], rgba(black, 0.42), w); ln(c, [at(0, j / 4 - 0.02), at(1, j / 4 - 0.02)], rgba(white, 0.12), w * 0.8); } for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const u = (i + (j % 2) * 0.5 + 0.3 * noise(seed + i + j * 5)) / 4; if (u > 0.02 && u < 0.98) ln(c, [at(u, j / 4), at(u, (j + 1) / 4)], rgba(black, 0.36), w); } ln(c, [at(0, 0.985), at(1, 0.985)], rgba('#ffe6c4', 0.4), w * 2); });
+  const seams = seed => fine(60, (c, at, o) => { const w = clamp(o.px * 0.006, 0.8, 2.6); for (let j = 0; j < 4; j++) { const v = (j + 0.3 + 0.6 * noise(seed + j)) / 4, pts = []; for (let i = 0; i <= 5; i++) pts.push(at(i / 5, clamp(v + 0.09 * (noise(seed + i * 3 + j * 7) - 0.5), 0.01, 0.99))); ln(c, pts, rgba(black, 0.3), w * (1 + noise(seed + j + 3))); ln(c, pts.map(p => [p[0], p[1] + w * 1.6]), rgba('#ffdcb8', 0.13), w); } const x = 0.2 + 0.6 * noise(seed + 9); ln(c, [at(x, 0.98), at(x + 0.05, 0.6), at(x - 0.03, 0.3), at(x + 0.02, 0.04)], rgba(black, 0.34), w * 1.3); });
+  const grit = seed => fine(60, (c, at, o) => { for (let i = 0; i < 9; i++) { const u = noise(seed + i), v = noise(seed + i + 40), p = at(u, v), e = at(min(1, u + 0.02 + 0.05 * noise(seed + i + 80)), v), n = at(u, min(1, v + 0.03)), rx = abs(e[0] - p[0]) + 0.6, ry = max(0.6, abs(n[1] - p[1]) * 0.7); const r2 = min(ry, rx); fl(c, EIGHT.map(d => [p[0] + d[0] * rx, p[1] + d[1] * r2]), rgba(i % 3 ? black : '#ffe2c0', 0.2)); } });
+  const slabs = seed => fine(50, (c, at, o) => { const w = clamp(o.px * 0.006, 0.7, 2.6); for (const v of [0.33, 0.66, 0.995]) ln(c, [at(0, v), at(1, v)], rgba(black, 0.3), w); for (let j = 0; j < 3; j++) for (const u of [0.02, 0.5]) { const x = (u + (j % 2) * 0.25) % 1; ln(c, [at(x, j / 3), at(x, (j + 1) / 3)], rgba(black, 0.3), w); } if (noise(seed) > 0.6) ln(c, [at(0.3, 0.4), at(0.42, 0.52), at(0.4, 0.62)], rgba(black, 0.35), w); });
+  const RINGS = lazy(() => [150, 350, 560, ...ring5.flatMap(q => [q - 14, q + 14]), 1975, 2085, 2230, 2420]);
+  const landMesh = lazy(() => {
+    const V = [], F = [], R = RINGS(), K = TONE(), n = R.length;
+    for (let j = 0; j <= n; j++) for (let i = 0; i < SEC; i++) {
+      const a = i / SEC * tau, w = wallOf(a), sh = shoreR(a), r0 = j < n ? R[j] : sh, k = j > 12 && j < n ? w : 0, r = j === n ? sh : r0 + k * 46 * (noise(i * 3 + j * 11) - 0.5);
+      let y = j === n ? 0 : ground(r, a) + k * 60 * (noise(i * 7 + j * 5) - 0.5); if (j === n - 1 && w < 1) y = lerp(128, y, w);
+      V.push([sin(a) * r, y, cos(a) * r]);
+    }
+    const nrm = q => { const u = sub(V[q[2]], V[q[0]]), v = sub(V[q[3]], V[q[1]]), m = norm(cross(u, v)); return m[1] < -1e-6 ? m.map(x => -x) : m; };
+    for (let j = 0; j < n; j++) for (let i = 0; i < SEC; i++) {
+      const i2 = (i + 1) % SEC, a = (i + 0.5) / SEC * tau, w = wallOf(a), q = [j * SEC + i, j * SEC + i2, (j + 1) * SEC + i2, (j + 1) * SEC + i], N = nrm(q), s = i * 31 + j * 17, k = noise(s), pick = l => l[floor(k * l.length)], lush = clamp(fbm(i * 8 / SEC + 0.3, j * 0.21, 2, 8, 4) * 2.4 - 0.7 + 0.12 * k, 0, 0.99), field = l => l[floor(lush * l.length)];
+      const wall = j > 2 && j < 13 && j % 2 === 1; let m, d;
+      if (j < 2) { m = pick(K.yard); d = slabs(s); } else if (j === 2) { m = pick(K.yard); d = grit(s); }
+      else if (wall && w > 0.35) { m = pick(K.wall); d = courses(s); } else if (j < 13) { m = w < 0.35 ? pick(K.yard) : field(K.tread); d = grit(s); }
+      else if (j === n - 1) { m = w < 0.35 ? pick(K.wall) : pick(k > 0.5 ? K.rock : K.wet); d = w < 0.35 ? courses(s) : seams(s); } else { m = N[1] > 0.86 && lush > 0.5 ? K.tread[4 + (k > 0.5)] : pick(K.rock); d = seams(s); }
+      F.push({ v: q, n: N, m, d, bias: -130 });
+    }
+    // The middle of the yard, under the tower.
+    F.push({ v: Array.from({ length: SEC }, (_, i) => SEC - 1 - i), n: [0, 1, 0], m: K.yard[0], bias: -400 });
+    return { V, F };
+  });
+  // The same ground in pieces, so a piece that is out of the picture is dropped whole.
+  const landBits = lazy(() => { const { V, F } = landMesh(), bins = new Map(); F.forEach((f, k) => { const j = floor(k / SEC), i = k % SEC, key = k === F.length - 1 ? 'yard' : (j < 3 ? 0 : j < 9 ? 1 : 2) + '/' + floor(i / SEC * 12); if (!bins.has(key)) bins.set(key, []); bins.get(key).push(f); });
+    return [...bins.values()].map(L => { const at = new Map(), W = [], G = L.map(f => ({ ...f, v: f.v.map(i => { if (!at.has(i)) { at.set(i, W.length); W.push(V[i]); } return at.get(i); }) })), c = W.reduce((s, v) => add(s, v, 1 / W.length), [0, 0, 0]); return { M: { V: W, F: G }, c, r: max(...W.map(v => hypot(...sub(v, c)))) }; }); });
+  // Rocks lie about on the ramp, the slopes and in the surf; small pines and tufts of grass hold on where they can.
+  const rockMesh = lazy(() => [0, 1, 2].map(k => { const M = surface((u, v) => { const a = u * tau, b = (v - 0.5) * PI, r = 1 + 0.5 * (noise(floor(u * 6.99) % 7 + k * 9 + floor(v * 4.99) * 7) - 0.5); return [cos(a) * cos(b) * r, max(-0.35, sin(b) * r * 0.8), sin(a) * cos(b) * r]; }, 7, 5, (u, v) => TONE().rock[floor(noise(u * 40 + v * 90 + k) * 4)], { seam: true }); return { V: M.V, F: M.F.map(f => { const n = norm(f.N.reduce((s, q) => add(s, q), [0, 0, 0])); return { v: f.v, n, m: f.m, d: seams(k * 7 + f.v[0]) }; }) }; }));
+  const ROCKS = lazy(() => {
+    const out = []; for (let i = 0; i < some(70, 0.55); i++) { const a = noise(i + 3) * tau, w = wallOf(a), r = w < 0.5 ? 760 + 1300 * noise(i + 5) : noise(i + 7) > 0.45 ? 2130 + 380 * noise(i + 5) : ring5[floor(noise(i + 5) * 5)] + 60, s = (w < 0.5 ? 14 : 22) + 34 * noise(i + 8) ** 2; if (w < 0.5 && (abs(cos(a) * r) < 150 || sin(a) > 0 && abs(cos(a) * r - RAILZ) < 60 + 1.5 * s)) continue; out.push({ at: land(r, a, s * 0.2), s, k: i % 3, y: noise(i + 9) * tau }); }
+    // Stacks in the sea round the shore, each with its collar of surf.
+    for (const [ad, r, s, h] of [[62, 3050, 70, 2.1], [57, 3230, 44, 1.6], [151, 3120, 88, 2.4], [157, 3300, 50, 1.5], [146, 2960, 60, 1.6], [28, 3060, 80, 1.9], [-20, 3050, 90, 2.2], [-70, 3060, 74, 1.6], [200, 3100, 84, 2.2]]) out.push({ at: [sin(ad * deg) * r, 0, cos(ad * deg) * r], s, k: floor(s) % 3, y: ad, tall: h, sea: true });
+    return out;
+  });
+  const PINES = lazy(() => { const out = []; for (let i = 0; i < some(26, 0.6); i++) { const a = noise(i * 3 + 2) * tau; if (wallOf(a) < 0.9) continue; const r = i % 3 ? 2150 + 260 * noise(i + 60) : ring5[4] + 110; out.push({ at: land(r, a, -6), h: 90 + 60 * noise(i + 61), s: i, lean: 0.3 * (noise(i + 62) - 0.5) }); } return out; });
+  const leaf = lazy(() => ['#9db35a', '#6f8a44'].map((hi, i) => puff(i * 9 + 5, { hi, mid: '#4c6a34', lo: '#1f3222', from: [0.5, -1], size: 128 })));
+  const TUFTS = lazy(() => { const out = []; for (let i = 0; i < some(420, 0.4); i++) { const a = noise(i + 11) * tau, w = wallOf(a), k = noise(i + 12), r = w < 0.5 ? 700 + 1500 * k : k > 0.4 ? ring5[floor(noise(i + 13) * 5)] + 40 + 190 * noise(i + 14) : 2100 + 300 * noise(i + 14); if (w < 0.5 && abs(cos(a) * r) < 170) continue; out.push([...land(r, a, 0), 12 + 16 * noise(i + 15), i]); } return out; });
+  function landItems(items, b, P, S, B, T) {
+    const gk = 0.3 + 0.7 * S.day, trunk = tint('#241a18', '#7a5238', gk);
+    for (const p of PINES()) { const z = P.proj(p.at); if (!z || p.h * P.f / z[2] < 7) continue; const top = add(p.at, [p.lean * p.h, p.h, 0]), t = P.proj(top); if (!t) continue; const u = P.f / z[2], a = clamp((p.h * u - 7) / 7, 0, 1) * clamp((z[2] - 30) / 90, 0, 1); dot3(items, P, p.at, () => { b.save(); b.globalAlpha = a; line(b, [[z[0], z[1]], [(z[0] + t[0]) / 2 + 3 * u, (z[1] + t[1]) / 2], [t[0], t[1]]], trunk, max(1, 9 * u)); for (let i = 0; i < 4; i++) { const x = t[0] + (noise(p.s + i) - 0.5) * p.h * 0.9 * u + 1.5 * sin(T * 0.7 + p.s + i), y = t[1] + (noise(p.s + i + 5) - 0.6) * p.h * 0.28 * u, r = p.h * (0.3 + 0.12 * noise(p.s + i + 7)) * u; b.save(); b.translate(x, y); b.scale(1, 0.55); billow(b, leaf()[S.day > 0.4 ? 0 : 1], 0, 0, r, 1); b.restore(); } b.restore(); }, 40); }
+    // Grass: each tuft a few blades, in two shades.
+    const g1 = tint('#1a2418', '#8a9a48', gk), g2 = tint('#141c16', '#5f7638', gk);
+    for (const t of TUFTS()) { const q = P.proj(t); if (!q || q[2] < 40) continue; const h = t[3] * P.f / q[2]; const lo = LITE ? 8 : 4, a = clamp((h - lo) / lo, 0, 1) * clamp((q[2] - 40) / 80, 0, 1); if (a <= 0 || abs(q[0]) > vX + h || abs(q[1]) > vY + h) continue; dot3(items, P, t, () => { b.globalAlpha = a; b.strokeStyle = t[4] % 2 ? g1 : g2; b.lineWidth = max(0.8, h * 0.09); b.beginPath(); for (let i = 0; i < 6; i++) { const x = (i - 2.5) * h * 0.13, l = (i - 2.5) * h * 0.2 + h * 0.07 * sin(T * 1.2 + t[4]); b.moveTo(q[0] + x, q[1] + 1); b.quadraticCurveTo(q[0] + x + l * 0.3, q[1] - h * 0.6, q[0] + x + l, q[1] - h * (0.7 + 0.4 * noise(t[4] + i))); } b.stroke(); b.globalAlpha = 1; }, 20); }
+  }
+  // Where the sea meets the rock: the island's shade on the water, then surf that breathes in and out.
+  function shore(b, P, S, T) {
+    const n = LITE ? 60 : 120, ringAt = f => { const runs = []; let run = []; for (let i = 0; i <= n; i++) { const a = i / n * tau, q = P.proj([sin(a) * f(a), 0, cos(a) * f(a)]); if (q) run.push(q); else { if (run.length > 1) runs.push(run); run = []; } } if (run.length > 1) runs.push(run); return runs; };
+    const shade = rgba(tint('#04101c', '#0a3a4a', S.day), 0.16), pale = tint('#6a7a94', '#c9f0ea', S.day);
+    for (let i = 0; i < SEC; i++) { const a = i / SEC * tau, e = (i + 1) / SEC * tau; for (const w of [120, 260]) flat(b, P, [[sin(a) * (shoreR(a) - 20), 0, cos(a) * (shoreR(a) - 20)], [sin(e) * (shoreR(e) - 20), 0, cos(e) * (shoreR(e) - 20)], [sin(e) * (shoreR(e) + w), 0, cos(e) * (shoreR(e) + w)], [sin(a) * (shoreR(a) + w), 0, cos(a) * (shoreR(a) + w)]], shade); }
+    for (let k = 0; k < 3; k++) { const u = frac(T * 0.07 + k / 3), a1 = sin(u * PI); for (const run of ringAt(a => shoreR(a) + 8 + 120 * (1 - u) + 16 * sin(a * 31 + k * 2 + T * 0.5) + 10 * sin(a * 57 - T * 0.4))) { const near = min(...run.map(q => q[2])); line(b, run, rgba(pale, 0.55 * a1), clamp(16 * P.f / near, 1, 9)); } }
+    for (const run of ringAt(a => shoreR(a) + 6 + 5 * sin(a * 41 + T * 0.6))) { const near = min(...run.map(q => q[2])); line(b, run, rgba(tint(pale, white, 0.6), 0.75), clamp(20 * P.f / near, 1.4, 10)); }
+    for (const k of ROCKS()) if (k.sea) { const q = P.proj(k.at); if (!q || abs(q[0]) > vX * 1.5) continue; for (const j of [0, 1]) space.ringOn(b, P, k.at[0], k.at[2], k.s * (1.15 + 0.3 * j + 0.08 * sin(T * 0.8 + k.y + j)), rgba(tint(pale, white, 0.4), 0.7 - 0.35 * j), clamp(12 * P.f / q[2], 1, 7), 1, 28); }
+  }
+
+  // ================= The forge: a brick tower in the crater, and twelve rows of mirrors fanned round it. =================
+  const PED = [-450, FL, 0], WHEEL = [0, FL + 1330, 0], POT = [0, FL + 985, 0], MOULD = [2330, 128, 0], FOCUS = WHEEL;
+  const ROWS = 12, JR = LITE ? [785, 1085, 1385, 1685] : [785, 1085, 1385, 1685, 1912], rowAz = i => (15 + 30 * i) * deg;
+  // Brickwork, and a band of rivets, drawn on the near faces.
+  const bricks = (seed, rows = 5) => fine(26, (c, at, o) => { const w = clamp(o.px * 0.012, 0.7, 7); for (let j = 0; j < rows; j++) for (let i = 0; i < 2; i++) if (noise(seed + i + j * 3) > 0.55) { const u = (i + (j % 2) * 0.5) / 2, k = noise(seed + i * 5 + j); fl(c, [at(u, j / rows), at(min(1, u + 0.5), j / rows), at(min(1, u + 0.5), (j + 1) / rows), at(u, (j + 1) / rows)], k > 0.5 ? 'rgba(255,214,170,.13)' : 'rgba(40,10,20,.16)'); } for (let j = 1; j <= rows; j++) ln(c, [at(0, j / rows), at(1, j / rows)], 'rgba(30,14,14,.42)', w); for (let j = 0; j < rows; j++) for (const i of [0, 1]) { const u = (i + (j % 2) * 0.5) / 2 + 0.01; ln(c, [at(u, j / rows), at(u, (j + 1) / rows)], 'rgba(30,14,14,.4)', w); } });
+  const riv = (n, r = 0.05) => fine(16, studs(Array.from({ length: n }, (_, i) => [(i + 0.5) / n, 0.5]), r)), panel = o => fine(18, details.panel(o));
+  const skin = (M, d) => { M.F.forEach((f, i) => { if (f.v.length === 4) f.d = typeof d === 'function' && d.length === 1 ? d(i) : d; }); return M; };
+  const FIRE = mats.metal('#2a1a14', { metal: 0.1, spec: 0.2 }), LAMP = mats.glow('#ffd690', { emit: 0.9 });
+  const steelM = lazy(() => mats.metal('#9aa1a8', { metal: 0.5 })), brassM = lazy(() => mats.metal('#e2aa44', { metal: 0.55 })), ironM = lazy(() => mats.metal('#4a4850', { metal: 0.4, spec: 0.9 }));
+  const towerMesh = lazy(() => {
+    const brick = mats.matte('#c98a66', { wrap: 0.25 }), stone = mats.matte('#a99c90', { wrap: 0.25 }), steel = steelM(), brass = brassM(), iron = ironM(), N = 16, parts = [];
+    const rAt = y => lerp(188, 122, pow(y / 860, 0.8));
+    parts.push(skin(lathe([[262, 0], [262, 46], [236, 46], [236, 92], [205, 92]], N, stone, { hard: true }), i => courses(i)));
+    const ys = LITE ? [92, 330, 600, 860] : [92, 220, 350, 480, 610, 740, 860]; parts.push(skin(lathe(ys.map(y => [rAt(y), y]), N, brick), i => bricks(i * 7, LITE ? 8 : 5)));
+    for (const y of [300, 560, 800]) parts.push(over(skin(move(lathe([[rAt(y) + 1, 0], [rAt(y) + 9, 3], [rAt(y + 26) + 9, 25], [rAt(y + 28), 28]], N, iron, { hard: true }), { at: [0, y, 0] }), riv(3)), 24));
+    // Three braces, one in each mark's colour.
+    [[RED, 40], [YEL, 160], [BLU, 280]].forEach(([col, a]) => { const s = sin((a - 90) * deg), k = cos((a - 90) * deg), M = tube([[s * 400, 0, k * 400], [s * 300, 260, k * 300], [s * 210, 560, k * 210], [s * 150, 850, k * 150]], t => 26 - 9 * t, 7, steel), cuff = tube([[s * 356, 114, k * 356], [s * 320, 208, k * 320]], 30, 8, mats.paint(col)), foot = box(120, 40, 120, stone, [s * 400, 18, k * 400], [0, atan2(s, k), 0]); parts.push(M, over(cuff, 14), foot); });
+    // The furnace door, facing west, with its arch and bars; two windows above it, warm inside.
+    const arch = r => { const p = [[-r, 0]]; p.push([-r, 90]); for (let i = 1; i < 8; i++) p.push([-cos(i / 8 * PI) * r, 90 + sin(i / 8 * PI) * r]); p.push([r, 90], [r, 0]); return p; };
+    parts.push(over(move(join(plate(arch(96).reverse(), 40, stone, { bevel: 5, fan: true }), move(plate(arch(70).reverse(), 6, FIRE, { fan: true }), { at: [0, 6, -4] }), ...[-44, -15, 15, 44].map(x => box(8, 130 - abs(x) * 0.6, 8, iron, [x, 72 - abs(x) * 0.3, -12]))), { at: [-226, 46, 0], turn: [0, PI / 2, 0] }), 60));
+    for (const y of [430, 650]) for (const a of [-PI / 2, 0, PI]) { const r = rAt(y) + 2; parts.push(over(move(join(box(44, 70, 14, stone, [0, 0, 0]), box(26, 50, 16, LAMP, [0, 0, -2], null, { bevel: 1 })), { at: [sin(a) * r, y, cos(a) * r], turn: [0, a + PI, 0] }), 26)); }
+    // The gallery at the top, on brackets, with its rail.
+    parts.push(skin(move(lathe([[124, -44], [214, 0], [214, 22], [40, 22]], N, iron, { hard: true }), { at: [0, 862, 0] }), riv(2)));
+    parts.push(over(tube(Array.from({ length: 20 }, (_, i) => [sin(i / 20 * tau) * 206, 934, cos(i / 20 * tau) * 206]), 4, 4, brass, { closed: true }), 4), ...Array.from({ length: less(14, 8) }, (_, i) => { const a = i / less(14, 8) * tau; return tube0([[sin(a) * 206, 884, cos(a) * 206], [sin(a) * 206, 934, cos(a) * 206]], 3, 4, brass); }));
+    // Two uprights that carry the crucible and, above it, the sun wheel.
+    for (const s of sides) parts.push(tube([[0, 884, s * 160], [0, 1010, s * 172], [0, 1200, s * 262], [0, 1330, s * 268]], t => 17 - 4 * t, 7, steel), box(54, 40, 40, brass, [0, 985, s * 158], null, { bevel: 6 }), move(ball(26, brass, 10, 6), { at: [0, 1330, s * 268] }));
+    // A pipe that climbs the back, and a ladder.
+    parts.push(tube([[60, 0, -300], [60, 120, -270], [50, 200, -196], [40, 820, -146]], 14, 6, brass));
+    return loose(4, join(...parts));
+  });
+  // The sun wheel: a great burning glass in a brass ring with the key's twelve rays, long and short. It faces +y at rest.
+  const WR = 200, wheelMesh = lazy(() => { const brass = brassM(), gm = mats.metal('#f0c668', { metal: 0.5 }), n = LITE ? 20 : 30, parts = [tube0(Array.from({ length: n }, (_, i) => [cos(i / n * tau) * WR, 0, sin(i / n * tau) * WR]), 17, LITE ? 5 : 8, brass, { closed: true })]; for (let i = 0; i < 12; i++) { const a = i / 12 * tau, l = i % 2 ? 40 : 62; if (i % 6 === 3) continue; parts.push(move(plate([[WR + 12, -17], [WR + 12 + l, 0], [WR + 12, 17]], 12, gm, { bevel: 2 }), { at: [0, 6, 0], turn: [PI / 2, 0, 0] })); const M = parts.pop(); parts.push(move(M, { turn: [0, a, 0] })); } return join(...parts); });
+  const potMesh = lazy(() => { const iron = ironM(), brass = brassM(); return loose(1, join(lathe([[0, -112], [70, -106], [104, -70], [118, 0], [126, 62], [138, 66], [138, 84], [122, 86], [112, 60], [94, -58], [0, -92]], 18, iron), over(skin(move(lathe([[120, -8], [130, -5], [131, 17], [121, 20]], 18, brass, { hard: true }), { at: [0, 0, 0] }), riv(2)), 12), box(70, 14, 62, iron, [146, 76, 0], [0, 0, -0.1]), ...sides.map(s => tube([[0, 0, s * 116], [0, 0, s * 160]], 15, 8, brass)))); });
+  // Draws the glass, and the steel in the pot. nW is the way the wheel faces, k how much light it has gathered.
+  function wheelItems(items, b, c, P, B, S, nW, k) {
+    const X1 = norm(cross(nW, [0, 0, 1])), Z1 = cross(X1, nW), R = [X1[0], nW[0], Z1[0], X1[1], nW[1], Z1[1], X1[2], nW[2], Z1[2]];
+    thing(items, b, P, wheelMesh(), { at: WHEEL, R }, B, { no: 0 }); items.push(depth.shape(Array.from({ length: 30 }, (_, i) => at3(WHEEL, R, 1, [cos(i / 30 * tau) * (WR - 4), 0, sin(i / 30 * tau) * (WR - 4)])), q => {
+      const m = P.proj(WHEEL); if (m) {
+        const r = WR * P.f / m[2], cols = skyCols(S), g = b.createLinearGradient(m[0] - r * 0.5, m[1] - r, m[0] + r * 0.5, m[1] + r); g.addColorStop(0, rgba(light(cols[1], 0.5), 0.5)); g.addColorStop(0.45, rgba(cols[2], 0.25)); g.addColorStop(0.55, rgba(white, 0.5)); g.addColorStop(0.62, rgba(cols[2], 0.2)); g.addColorStop(1, rgba(light(cols[0], 0.4), 0.45)); shape(b, q); b.fillStyle = g; b.fill();
+        if (k > 0) { const h = b.createRadialGradient(m[0], m[1], 0, m[0], m[1], r); h.addColorStop(0, rgba('#fffdf2', 0.96 * k)); h.addColorStop(0.45, rgba('#ffeaa8', 0.86 * k)); h.addColorStop(1, rgba('#ffa838', 0.6 * k)); b.fillStyle = h; b.fill(); }
+      }
+    }));
+  }
+  // The crucible, tipped by `tip` radians toward the launder on its east side, with its steel at heat k and level v.
+  function potItems(items, b, c, P, B, T, tip, k, v) {
+    const R = turn(0, 0, -tip), pl = { at: POT, R }; thing(items, b, P, potMesh(), pl, B, { no: 1 });
+    if (k < 0.01 || v < 0.02) return; const y = lerp(-40, 72, v), r = lerp(98, 114, v), top = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * tau, x = cos(a) * r; return at3(POT, R, 1, [x, y + x * tan1(tip) * 0.6, sin(a) * r]); }), over1 = clamp((P.pos[1] - POT[1] - 20) / 60, 0, 1);
+    if (over1 > 0) items.push(depth.shape(top, q => {
+      b.save(); b.globalAlpha = over1; const m = P.proj(at3(POT, R, 1, [0, y, 0])), s = r * P.f / m[2]; shape(b, q); b.clip(); const g = b.createRadialGradient(m[0], m[1], 0, m[0], m[1], s); g.addColorStop(0, tint('#6a4a40', '#fffbe0', k)); g.addColorStop(0.5, tint('#54403c', '#ffc648', k)); g.addColorStop(1, tint('#3c3234', '#e2500e', k)); b.fillStyle = g; b.fillRect(m[0] - s * 1.2, m[1] - s * 1.2, s * 2.4, s * 2.4);
+      // Slag turning on the melt.
+      for (let i = 0; i < 9; i++) { const a = noise(i) * tau + T * 0.18 * (1 + noise(i + 4)), e = r * (0.25 + 0.65 * noise(i + 2)), z = P.proj(at3(POT, R, 1, [cos(a) * e, y + 1, sin(a) * e])); if (z) { b.fillStyle = rgba(i % 2 ? '#b8380c' : '#fff6cc', 0.5 * k); b.beginPath(); b.ellipse(z[0], z[1], s * (0.08 + 0.12 * noise(i + 6)), s * 0.05, a, 0, tau); b.fill(); } }
+      b.restore(); }, true));
+    dot3(items, P, at3(POT, R, 1, [0, y + 30, 0]), () => spot(b, P, at3(POT, R, 1, [0, y + 30, 0]), 330, '#ff9a3c', 0.5 * k * v), 60);
+  }
+  const tan1 = a => sin(a) / max(0.2, cos(a));
+
+  // The yard: a smithy with a sawtooth roof, tanks, pipes, ingots, crates, lamp posts, and rails that run down to the shore.
+  const roofD = fine(40, (c, at, o) => { for (let i = 1; i < 12; i++) ln(c, [at(i / 12, 0), at(i / 12, 1)], i % 2 ? rgba(black, 0.28) : rgba(white, 0.16), clamp(o.px * 0.006, 0.7, 7)); });
+  const plank = fine(30, (c, at, o) => { for (let i = 1; i < 7; i++) ln(c, [at(i / 7, 0), at(i / 7, 1)], rgba(black, 0.3), clamp(o.px * 0.006, 0.6, 7)); });
+  const shed = (w, d, h, wall, roof, seed) => { const R = [], n = 2, sd = { d: plank }, win = (c, at, o) => { plank(c, at, o); for (let i = 0; i < 3; i++) { const u = 0.12 + i * 0.29; shape(c, [at(u, 0.4), at(u + 0.18, 0.4), at(u + 0.18, 0.74), at(u, 0.74)]); c.fillStyle = '#2a201c'; c.fill(); shape(c, [at(u + 0.015, 0.42), at(u + 0.165, 0.42), at(u + 0.165, 0.72), at(u + 0.015, 0.72)]); c.fillStyle = fade(c, ...at(u, 0.42), ...at(u, 0.72), '#ff9c3c', '#ffe2a0'); c.fill(); line(c, [at(u + 0.09, 0.4), at(u + 0.09, 0.74)], '#2a201c', clamp(o.px * 0.012, 0.8, 7)); } }; R.push(move(block(w, h, d, wall, { bevel: 2, sides: { front: { d: win }, back: { d: win }, left: sd, right: sd } }), { at: [0, h / 2, 0] })); for (let i = 0; i < n; i++) { const x0 = -w / 2 + i * w / n, x1 = x0 + w / n, V = [[x0, h, -d / 2 - 8], [x1, h, -d / 2 - 8], [x1, h, d / 2 + 8], [x0, h, d / 2 + 8], [x0 + 6, h + 62, -d / 2 - 8], [x0 + 6, h + 62, d / 2 + 8]], f = (v, m, d1) => { const N = norm(cross(sub(V[v[2]], V[v[0]]), sub(V[v[3] ?? v[0]], V[v[1]]))), g = v.length === 3 ? norm(cross(sub(V[v[1]], V[v[0]]), sub(V[v[2]], V[v[0]]))) : N; return { v, n: g, m, d: d1 }; }; R.push(over({ V, F: [f([4, 5, 2, 1], roof, roofD), f([0, 3, 5, 4], LAMP), f([0, 4, 1], wall), f([3, 2, 5], wall)].map(q => { const c0 = q.v.reduce((s, i) => add(s, V[i], 1 / q.v.length), [0, 0, 0]), out1 = sub(c0, [(x0 + x1) / 2 - 10, h + 14, 0]); return dot(q.n, out1) < 0 ? { ...q, n: q.n.map(z => -z), v: [...q.v].reverse() } : q; }) }, 10)); } return join(...R); };
+  const YARD = lazy(() => {
+    const tin = mats.paint('#7d9aa6', { spec: 0.3 }), rust = mats.matte('#a4573a'), wood = mats.matte('#8a6040'), tank = mats.paint('#d8d2c4', { spec: 0.35 }), iron = ironM(), brass = brassM(), steel = steelM(), ingot = mats.metal('#c2c8ce', { metal: 0.6 }), out = [], put = (M, at, y = 0, h = 60) => { if (out.length < 2) M.near = 2.6; return out.push({ M, at: [at[0], FL + 5, at[1]], R: turn(0, y, 0), h }); };
+    put(shed(250, 150, 110, tin, rust, 1), [-60, 432], 0.1); put(shed(200, 130, 96, mats.matte('#b99a78'), mats.paint('#4d7386', { spec: 0.25 }), 2), [150, -455], -0.24);
+    for (const [x, z, h] of [[-260, 398, 150], [-342, 338, 118], [-330, -330, 168]]) put(join(lathe([[56, 0], [56, h], [44, h + 18], [0, h + 24]], 14, tank), over(skin(move(lathe([[57, 0], [58, 12], [57, 14]], 14, iron), { at: [0, h * 0.66, 0] }), riv(1)), 6), tube([[0, h + 20, 0], [0, h + 44, 0], [40, h + 44, 0], [58, h + 20, 0], [58, 0, 0]], 6, 5, brass)), [x, z], x);
+    // Ingots cross-stacked, crates, barrels.
+    const pile = join(...[0, 1, 2].flatMap(l => Array.from({ length: 4 - l }, (_, i) => move(plate0([[-13, 0], [13, 0], [9, 13], [-9, 13]], 84, ingot, { bevel: 0 }), { at: l % 2 ? [0, l * 13, (i - (3 - l) / 2) * 28] : [(i - (3 - l) / 2) * 28, l * 13, 0], turn: [0, l % 2 ? PI / 2 : 0, 0] })))); pile.open = true; put(pile, [-220, -420], 0.3); put(pile, [-140, -452], 1.1); if (!LITE) put(pile, [330, 330], 0.6);
+    const crate1 = s => box(s, s, s, wood, [0, s / 2, 0], null, { bevel: 2, sides: Object.fromEntries(['front', 'back', 'left', 'right', 'top'].map(k => [k, { d: panel({ inset: 0.1, v: [0.36, 0.64], a: 0.45 }) }])) }); put(join(crate1(58), move(crate1(44), { at: [6, 58, 4], turn: [0, 0.5, 0] })), [-392, -250], 0.4); put(crate1(50), [-330, -236], -0.3); put(crate1(56), [330, -330], 0.2);
+    const barrel = lathe([[0, 0], [22, 0], [27, 18], [27, 40], [22, 58], [0, 58]], 12, rust); put(barrel, [-420, 250], 0); put(barrel, [-468, 226], 0); if (!LITE) put(barrel, [-440, 206], 1);
+    return out;
+  });
+  const LAMPS = lazy(() => [[-560, 190], [-560, -190], [-300, 470], [-120, -540], [330, 420], [380, -420]].map(([x, z]) => [x, FL, z]).concat([[2360, 132, -250], [2360, 132, 250], [2540, 132, -560], [2540, 132, 560]]));
+  // A cart on the rails, and the rails themselves, from the yard down to the quay.
+  const cartMesh = lazy(() => { const iron = ironM(), rust = mats.paint('#b4552f', { spec: 0.25 }); return join(plate([[-54, 26], [54, 26], [66, 74], [-66, 74]], 66, rust, { bevel: 3, d: fine(18, studs([[0.1, 0.2], [0.9, 0.2], [0.1, 0.85], [0.9, 0.85]])) }), box(116, 8, 58, iron, [0, 22, 0]), ...[-34, 34].flatMap(x => sides.map(s => move(lathe([[0, -4], [15, -4], [15, 4], [0, 4]], 10, iron), { at: [x, 14, s * 30], turn: [PI / 2, 0, 0] })))); });
+  const RAILZ = 236, railAt = x => [x, rampY(x) + 3, RAILZ];
+  function yardItems(items, b, c, P, S, B, T) {
+    const dusk = 1 - rise(S.el, 0, 8); for (const p of LAMPS()) { const q = P.proj(p), t = P.proj(add(p, [0, 132, 0])); if (!q || !t) continue; const u = P.f / q[2], near1 = clamp((min(q[2], t[2]) - 20) / 80, 0, 1); if (near1 <= 0) continue; dot3(items, P, add(p, [0, 70, 0]), () => { b.globalAlpha = near1; line(b, [q, t], '#2c2a30', max(1, 6 * u)); line(b, [[q[0] - u * 1.4, q[1]], [t[0] - u * 1.4, t[1]]], rgba('#d8c8b0', 0.4), max(0.6, 1.4 * u)); disc(b, t[0], t[1], max(1.2, 10 * u), tint('#cfc6b4', '#fff0c0', dusk)); line(b, [[t[0] - 13 * u, t[1] - 9 * u], [t[0] + 13 * u, t[1] - 9 * u]], '#2c2a30', max(1, 5 * u)); b.globalAlpha = 1; if (dusk > 0) glow(b, t[0], t[1], min(260, 120 * u), '#ffcf80', 0.62 * dusk * near1); }, 40); }
+    // Rails and sleepers.
+    for (let x = 330; x < 2300; x += 164) { const p = railAt(x), q = railAt(x + 164), v = P.view(p); if (v[2] < -200 || v[2] > 4200) continue; const u = P.f / max(60, v[2]), far1 = 1 - rise(v[2], 3300, 4200), ties = clamp((u - 0.2) / 0.16, 0, 1); if (far1 <= 0) continue; const N = ties > 0 ? 4 : 1; for (let k = 0; k < N; k++) { const p0 = mid(p, q, k / N), p1 = mid(p, q, (k + 1) / N), m = mid(p, q, k / N + 0.1); // short lengths, each in its own place
+      dot3(items, P, add(mid(p0, p1, 0.5), [0, 14, 0]), () => { b.globalAlpha = far1 * ties; if (ties > 0) seg(b, P, add(m, [0, -1, -34]), add(m, [0, -1, 34]), tint('#1e1816', '#5e4836', S.day), max(1, 13 * u)); b.globalAlpha = far1; for (const [h, col, w] of [[5, '#3a363c', max(1, 6 * u)], [8, rgba(tint('#8a93a0', S.col, 0.4), 0.85), max(0.6, 2 * u)]]) { b.beginPath(); for (const z of [-24, 24]) { const v = P.proj(add(p0, [-2, h, z])), t = P.proj(add(p1, [2, h, z])); if (v && t) { b.moveTo(v[0], v[1]); b.lineTo(t[0], t[1]); } } b.strokeStyle = col; b.lineWidth = w; b.stroke(); } b.globalAlpha = 1; }); } }
+    const pl = cartPlace(1500 + 90 * sin(T * 0.12)); thing(items, b, P, cartMesh(), pl, B, { cut: true, no: 2 });
+  }
+  const cartPlace = (x, up = 0) => ({ at: add(railAt(x), [0, up, 0]), R: turn(0, 0, -(FL - 128) / 1600) });
+  const cartLoad = lazy(() => { const coal = mats.matte('#2c2a32', { spec: 0.2 }); return join(...Array.from({ length: LITE ? 5 : 9 }, (_, i) => move(ball0(15 + 8 * noise(i), coal, 6, 4), { at: [(noise(i + 2) - 0.5) * 84, 8 + 6 * noise(i + 5), (noise(i + 4) - 0.5) * 36], turn: [i, i * 2, 0] }))); });
+
+  // The gold inlay: rings in the yard and twelve lines out over the terraces, the key's sun drawn on the island. Each line
+  // is lit from the middle outward (k from 0 to 1).
+  const RAYS = lazy(() => Array.from({ length: ROWS }, (_, i) => { const a = rowAz(i), east = away(a) < 0.3, R = [570, ...RINGS().slice(3, east ? 9 : 14)], n = [cos(a), 0, -sin(a)], w = 17; return R.map(r => { const p = land(r, a, 3); return { r, l: add(p, n, -w), h: add(p, n, w), p }; }); }));
+  // They lie in the depth tree with the ground: one strip and, just over it, a wider one for its glow; k says how far each is lit.
+  const INLAY = lazy(() => {
+    const V = [], F = [], L = [], n = LITE ? 24 : 36, face = p => { const f = { v: p.map(q => V.push(q) - 1), m: null, n: [0, 1, 0] }; F.push(f); return { f, p }; };
+    const put = (q, k, out = 40) => { const wide = (l, h) => { const m = mid(l, h, 0.5), v = norm(sub(h, l)); return [add(m, v, -40), add(m, v, out)].map(x => add(x, [0, 1.2, 0])); }, [l0, h0] = wide(q[0], q[1]), [l1, h1] = wide(q[3], q[2]); L.push({ k, base: face(q), glow: face([l0, h0, h1, l1]) }); };
+    const yard = face(Array.from({ length: 36 }, (_, i) => [sin(i / 36 * tau) * 540, FL + 1.4, cos(i / 36 * tau) * 540]));
+    for (const [r, w] of [[552, 9], [300, 6]]) for (let i = 0; i < n; i++) { const a = i / n * tau, e = (i + 1) / n * tau, f = (x, y) => [sin(x) * y, FL + 2.2, cos(x) * y]; put([f(a, r - w), f(a, r + w), f(e, r + w), f(e, r - w)], k => rise(k(0), 0, 0.15), r > 500 ? 9 : 40); }
+    RAYS().forEach((R, i) => { for (let j = 0; j < R.length - 1; j++) put([R[j].l, R[j].h, R[j + 1].h, R[j + 1].l], k => clamp(k(i) * 1.25 * (R.length - 1) - j, 0, 1)); });
+    return { M: { V, F, slack: 0.4 }, L, yard };
+  });
+  function inlayItems(out, b, S, k) {
+    const I = INLAY(), bare1 = tint('#4a3a22', '#a8894a', S.day), add1 = (q, col, mode) => out.push(depth.patch(b, q.f, q.p, col, mode));
+    for (const q of I.L) { const u = q.k(k), g = LITE ? u * rise(u, 0.2, 0.5) : u; add1(q.base, tint(bare1, '#ffe08a', u)); if (g > 0.02) add1(q.glow, rgba(gold, 0.34 * g), 'lighter'); }
+    // The yard itself fills with gold: the disc of that sun.
+    const u0 = rise(max(k(6), k(0) * 0.9), 0.02, 0.5) * (1 - S.day); if (u0 > 0.005) add1(I.yard, rgba('#ffa62e', 0.34 * u0), 'lighter');
+  }
+
+  // ---- The mirrors: great round glasses in brass rims, each on a fork. What one shows is worked out from the way it faces:
+  // the sky, the horizon and the ground at their true heights, and the sun when it lines up. ----
+  const MIRRORS = lazy(() => { const out = []; for (let i = 0; i < ROWS; i++) for (let j = 0; j < JR.length; j++) { const a = rowAz(i) + (i === 2 ? [0.055, -0.03][j] || 0 : 0), east = away(a) < 0.3; if (east && j > 2) continue; const r = JR[j], s = 66 + j * 9, foot = land(r, a, 4), p = add(foot, [0, s + 40, 0]); out.push({ i, j, r, s, p, foot, seed: i * 13 + j, sees: null }); } return out; });
+  // Can this mirror see that point, or is the rim in the way?
+  const clearTo = (m, at) => { for (let k = 1; k < 24; k++) { const q = mid(m.p, at, k / 24), r = hypot(q[0], q[2]); if (r > 2700) break; if (ground(r, atan2(q[0], q[2])) > q[1] + 60) return false; } return true; };
+  function mirrorState(m, T, S) {
+    const w0 = 16.6 + ((m.i + 6) % 12) * 0.34 + m.j * 0.3, wake = rise(T, w0, w0 + 3.4), w1 = 153 + ((m.i + 2) % 12) * 0.5 + (JR.length - m.j) * 0.22, sleep = rise(T, w1, w1 + 3.2);
+    if (m.sees === null) m.sees = clearTo(m, HITREST);
+    // Its target: the wheel; in the fight, the machine, for every mirror that can see it.
+    const go = 78.5 + (m.seed % 9) * 0.16, back = 96 + m.i * 0.12, u = m.sees ? rise(T, go, go + 1.6) * (1 - rise(T, back, back + 2)) : 0, at = u > 0.5 ? monsterHit(T) : FOCUS;
+    const wantFor = q => { const sunD = S.el > -3 ? S.dir : norm([S.dir[0], 0.05, S.dir[2]]); return norm(add(sunD, norm(sub(q, m.p)))); };
+    let want = wantFor(FOCUS); if (u > 0) want = norm(mid(want, wantFor(monsterHit(T)), u));
+    const up = wake * (1 - sleep), az = atan2(want[0], want[2]), el = lerp(-PI / 2 + 0.02, asin(clamp(want[1], -1, 1)), up);
+    return { n: [cos(el) * sin(az), sin(el), cos(el) * cos(az)], az, up, at, lit: up * clamp((S.el + 0.4) / 2.6, 0, 1) * (up > 0.9 ? 1 : 0) * abs(2 * u - 1) ** 0.7 };
+  }
+  const CIRC = lazy(() => Array.from({ length: LITE ? 14 : 24 }, (_, i, n = LITE ? 14 : 24) => [cos(i / n * tau), sin(i / n * tau)]));
+  function mirrorItems(items, b, P, S, T, list, cols, way) {
+    if (without('mirrors')) return;
+    const gkey = tint(tint('#1c1a26', '#6e5a4a', S.day), S.col, 0.12 * S.power), iron = tint('#1a181e', '#5a5660', 0.3 + 0.7 * S.day), ironL = tint('#3a3844', '#b8b4bc', 0.3 + 0.7 * S.day), brassD = tint('#4a3414', '#a87428', 0.3 + 0.7 * S.day), brassL = tint('#9a7434', '#ffd982', 0.25 + 0.75 * S.day);
+    for (const m of list) {
+      const v = P.view(m.p); if (m.way !== way) { m.way = way; m.out = nearest(way, m.p) < m.s * 1.35 + 60; } if (m.out || v[2] < -1.5 * m.s || abs(v[0]) * P.f > vX * max(v[2] + 1.5 * m.s, 1) + 1.5 * m.s * P.f || abs(v[1]) * P.f > vY * max(v[2] + 1.5 * m.s, 1) + 2.4 * m.s * P.f) continue;
+      { // The foot and the post go by their own place: ground that hides them need not hide the glass, nor the other way round.
+        const s = m.s, k = P.f / max(60, v[2]), g = LITE ? clamp((k * s - 26) / 14, 0, 1) : 1;
+        dot3(items, P, add(m.foot, [0, 10, 0]), () => { const F = P.proj(m.foot); if (!F) return; b.fillStyle = iron; b.beginPath(); b.ellipse(F[0], F[1], 30 * k, 11 * k, 0, 0, tau); b.fill(); }, 24);
+        items.push(depth.shape([add(m.foot, [0, 3, 0]), add(m.p, [0, -s - 14, 0])], q => { if (q.length < 2) return; line(b, q, iron, max(1, 19.5 * k)); if (g > 0) { b.globalAlpha = g; line(b, q.map(z => [z[0] - 3 * k, z[1]]), ironL, max(1, 5.2 * k)); b.globalAlpha = 1; } }));
+      }
+      dot3(items, P, m.p, () => {
+        if (v[2] < P.near) return; const n = m.st.n, u = [cos(m.st.az), 0, -sin(m.st.az)], w = cross(n, u), big = (lo, hi) => clamp((v[2] ? P.f / v[2] * m.s - lo : 0) / (hi - lo), 0, 1), k = P.f / v[2], s = m.s, eye = norm(sub(P.pos, m.p)), front = dot(n, eye) > 0;
+        const ringOf = (r, off) => { const q = []; for (const [x, y] of CIRC()) { const z = P.view(add(add(add(m.p, u, x * r), w, y * r), n, off)); z[2] = max(z[2], P.near); q.push(P.screen(z)); } return q; };
+        const F = P.proj(m.foot), H = P.proj(add(m.p, [0, -s - 14, 0])), L = P.proj(add(m.p, u, s + 9)), Rr = P.proj(add(m.p, u, -s - 9)), L1 = P.proj(add(add(m.p, u, s * 0.62), [0, -s * 0.9, 0])), R1 = P.proj(add(add(m.p, u, -s * 0.62), [0, -s * 0.9, 0]));
+        const post = () => { if (!F || !H || !L || !Rr || !L1 || !R1) return; for (const [col, wd, o] of [[iron, 15, 0], [ironL, 4, -3]]) { const g = o ? LITE ? big(26, 40) : 1 : 1; if (g <= 0) continue; b.globalAlpha = g; line(b, [[L[0] + o * k * 0.5, L[1]], [L1[0] + o * k * 0.5, L1[1]], [H[0] + o * k * 0.5, H[1]], [R1[0] + o * k * 0.5, R1[1]], [Rr[0] + o * k * 0.5, Rr[1]]], col, max(0.9, wd * 0.62 * k)); } b.globalAlpha = 1; };
+        const cap = () => { const g = LITE ? big(16, 26) : 1; if (g <= 0) return; b.globalAlpha = g; for (const q of [L, Rr]) if (q) { disc(b, q[0], q[1], max(1, 9 * k), brassD); disc(b, q[0] - 2 * k, q[1] - 2 * k, max(0.6, 5 * k), brassL); } b.globalAlpha = 1; };
+        const A = ringOf(s, 9), Z = ringOf(s, -9);
+        if (front) {
+          post(); shape(b, Z); b.fillStyle = brassD; b.fill(); const g1 = big(12, 24); if (g1 > 0) { b.lineWidth = max(1, 3 * k); b.strokeStyle = rgba(deep(brassD, 0.5), g1); b.stroke(); }
+          shape(b, A); const M0 = P.proj(m.p); b.fillStyle = fade(b, M0[0] - s * k * 0.6, M0[1] - s * k, M0[0] + s * k * 0.6, M0[1] + s * k, light(brassL, 0.4), brassL, brassD); b.fill();
+          // The picture in the glass: heights above the horizon run along one line on the screen.
+          const G = ringOf(s * 0.88, 9); if (!G) return; const N1 = [-2 * n[1] * n[0], 1 - 2 * n[1] * n[1], -2 * n[1] * n[2]], a0 = P.view(add(P.pos, N1)), dl = hypot(M0[0] / P.f, M0[1] / P.f, 1), gx = a0[0] / P.f, gy = -a0[1] / P.f, gl = hypot(gx, gy), e0 = (gx * M0[0] + gy * M0[1] + a0[2]) / dl;
+          const col = e => e < 0.03 ? tint(gkey, black, clamp(-e * 1.2, 0, 0.35)) : e < 0.2 ? tint(cols[3], cols[2], (e - 0.03) / 0.17) : e < 0.55 ? tint(cols[2], cols[1], (e - 0.2) / 0.35) : tint(cols[1], cols[0], min(1, (e - 0.55) / 0.45)); let fill = col(e0);
+          if (gl * s * k / dl > 0.012) { const e1 = max(-0.6, e0 - gl * s * k * 1.05 / dl), e2 = min(1, e0 + gl * s * k * 1.05 / dl), pos = e => { const d1 = (e - e0) * dl / gl; return [M0[0] + gx / gl * d1, M0[1] + gy / gl * d1]; }, p1 = pos(e1), p2 = pos(e2), g = b.createLinearGradient(p1[0], p1[1], p2[0], p2[1]), stops = [e1, 0.029, 0.031, 0.1, 0.2, 0.38, 0.55, 0.8, e2].filter(e => e >= e1 && e <= e2).sort((p, q) => p - q); if (e2 - e1 > 1e-4) { for (const e of stops) g.addColorStop(clamp((e - e1) / (e2 - e1), 0, 1), col(e)); fill = g; } }
+          shape(b, G); b.fillStyle = fill; b.fill();
+          const g2 = LITE ? big(18, 32) : big(7, 14); if (g2 > 0) { b.save(); b.globalAlpha = g2; shape(b, G); b.clip();
+            const sr = sub(S.dir, n.map(x => x * 2 * dot(S.dir, n))), sv = P.view(add(P.pos, sr)); if (sv[2] > 0.05 && S.el > -1.5) { const q = [P.f * sv[0] / sv[2], -P.f * sv[1] / sv[2]], r = s * k * 1.5; if (hypot(q[0] - M0[0], q[1] - M0[1]) < s * k * 2.4) { glow(b, q[0], q[1], r, tint(S.col, white, 0.6), 1); disc(b, q[0], q[1], s * k * 0.3, white); } }
+            // Two bands of sheen across the glass, and a lit bevel.
+            const d1 = s * k; for (const [o, wd, a] of [[-0.35, 0.2, 0.26], [0.02, 0.07, 0.2]]) { b.beginPath(); b.moveTo(M0[0] + (o - 0.5) * d1, M0[1] + d1); b.lineTo(M0[0] + (o - 0.5 + wd) * d1, M0[1] + d1); b.lineTo(M0[0] + (o + 0.5 + wd) * d1, M0[1] - d1); b.lineTo(M0[0] + (o + 0.5) * d1, M0[1] - d1); b.closePath(); b.fillStyle = rgba(white, a); b.fill(); }
+            if (m.st.lit > 0) { b.globalAlpha = 0.32 * m.st.lit * g2; b.fillStyle = S.col; b.fillRect(M0[0] - d1, M0[1] - d1, 2 * d1, 2 * d1); }
+            b.restore(); shape(b, G); b.lineWidth = max(0.8, 2.6 * k); b.strokeStyle = rgba('#3a2408', 0.75 * g2); b.stroke(); }
+          cap();
+        } else {
+          shape(b, A); b.fillStyle = brassD; b.fill(); shape(b, Z); const M0 = P.proj(m.p); b.fillStyle = fade(b, M0[0] - s * k * 0.6, M0[1] - s * k, M0[0] + s * k * 0.6, M0[1] + s * k, ironL, tint(iron, ironL, 0.4), iron); b.fill(); b.lineWidth = max(1, 7 * k); b.strokeStyle = brassL; b.stroke();
+          const g3 = LITE ? big(14, 26) : big(7, 14); if (g3 > 0) { b.globalAlpha = g3; const I = ringOf(s * 0.5, -10); if (I) { shape(b, I); b.lineWidth = max(0.8, 4 * k); b.strokeStyle = iron; b.stroke(); } const nC = Z.length; for (let i = 0; i < 6; i++) line(b, [M0, Z[floor(i * nC / 6)]], iron, max(0.8, 5 * k)); disc(b, M0[0], M0[1], 13 * k, brassL); b.globalAlpha = 1; }
+          post(); cap();
+        }
+      }, 30);
+    }
+  }
+  // Light from each mirror to its target: a beam that narrows as it goes, with dust drifting along it.
+  function mirrorBeams(c, P, S, T, list, power = 1) {
+    if (without('mirrors') || power <= 0.01) return;
+    const col = tint(S.col, white, 0.2);
+    lay(c, () => {
+      for (const m of list) {
+        const st = m.st; if (st.lit < 0.02) continue; let a = P.view(m.p), z = P.view(st.at); if (a[2] < 12 && z[2] < 12) continue; const cutTo = (p, q) => { const u = (12 - p[2]) / (q[2] - p[2]); return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, 12]; }; if (a[2] < 12) a = cutTo(a, z); else if (z[2] < 12) z = cutTo(z, a);
+        const A = P.screen(a), Z = P.screen(z), dx = Z[0] - A[0], dy = Z[1] - A[1], l = hypot(dx, dy); if (l < 2) continue; const nx = -dy / l, ny = dx / l, wa = clamp(m.s * 0.42 * P.f / a[2], 1, 30), wz = clamp(16 * P.f / z[2], 0.8, 22), k = st.lit * power * clamp((a[2] - 200) / 900, 0.12, 1);
+        const g = c.createLinearGradient(A[0], A[1], Z[0], Z[1]); g.addColorStop(0, rgba(col, 0.05 * k)); g.addColorStop(0.6, rgba(col, 0.08 * k)); g.addColorStop(1, rgba(col, 0.1 * k));
+        for (const w of [1, 0.4]) { shape(c, [[A[0] + nx * wa * w, A[1] + ny * wa * w], [Z[0] + nx * wz * w, Z[1] + ny * wz * w], [Z[0] - nx * wz * w, Z[1] - ny * wz * w], [A[0] - nx * wa * w, A[1] - ny * wa * w]]); c.fillStyle = g; c.fill(); }
+      }
+      const L = list.length; for (let i = 0; i < some(200); i++) { const m = list[(i * 37) % L], st = m.st; if (st.lit < 0.05) continue; const u = frac(T * (0.05 + 0.05 * noise(i)) + noise(i + 3)), p = add(mid(m.p, st.at, u), [30 * sin(i * 1.7 + T), 30 * sin(i * 2.3), 30 * cos(i * 1.1)]), q = P.proj(p); if (q && q[2] > 120) disc(c, q[0], q[1], clamp(4.5 * P.f / q[2], 0.6, 3), rgba(tint(S.col, white, 0.5), 0.55 * st.lit * power * (1 - u * 0.4) * (0.5 + 0.5 * sin(T * 1.3 + i)))); }
+    });
+  }
+  // The second sun: the crater's light gathered in the wheel. It only ever builds and settles.
+  function focusGlow(c, P, k, col) {
+    if (k <= 0.01) return; const q = P.proj(FOCUS); if (!q) return; const r = P.f / q[2];
+    lay(c, () => { glow(c, q[0], q[1], min(900, 1500 * r), col, 0.2 * k); glow(c, q[0], q[1], min(420, 560 * r), tint(col, white, 0.3), 0.34 * k); });
+  }
+  // A beam (out: a searchlight that thins away) drawn as light coming to a point: a broad pale cone, a narrower one in it, and dust that rides it.
+  function cone(c, P, a, z, ra, rz, col, k, T, n = 40, out = false) {
+    if (k <= 0.01) return; const va = P.view(a), vz = P.view(z); if (va[2] < 20 || vz[2] < 20) return; const A = P.screen(va), Z = P.screen(vz), dx = Z[0] - A[0], dy = Z[1] - A[1], l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, wa = ra * P.f / va[2], wz = rz * P.f / vz[2];
+    lay(c, () => {
+      for (const [w, al] of [[1, 0.12], [0.72, 0.13], [0.46, 0.15], [0.2, 0.22]]) { const g = c.createLinearGradient(A[0], A[1], Z[0], Z[1]); if (out) { g.addColorStop(0, rgba(col, al * 1.6 * k)); g.addColorStop(0.4, rgba(col, al * 0.6 * k)); g.addColorStop(1, rgba(col, 0)); } else { g.addColorStop(0, rgba(col, al * 0.55 * k)); g.addColorStop(1, rgba(tint(col, white, 0.4), al * 1.5 * k)); } shape(c, [[A[0] + nx * wa * w, A[1] + ny * wa * w], [Z[0] + nx * wz * w, Z[1] + ny * wz * w], [Z[0] - nx * wz * w, Z[1] - ny * wz * w], [A[0] - nx * wa * w, A[1] - ny * wa * w]]); c.fillStyle = g; c.fill(); }
+      for (let i = 0; i < some(n); i++) { const u = frac(T * (0.1 + 0.12 * noise(i)) + noise(i + 3)), w = lerp(wa, wz, u) * 1.6 * (noise(i + 5) - 0.5), x = lerp(A[0], Z[0], u) + nx * w, y = lerp(A[1], Z[1], u) + ny * w; disc(c, x, y, 0.8 + 1.8 * noise(i + 7), rgba('#fff4d0', 0.6 * k * sin(u * PI))); }
+    });
+  }
+  function forgeItems(items, b, c, P, S, B, T, o = {}) {
+    const f = o.fire ?? 1; FIRE.c = lin3(tint('#2a1a14', '#ff8a30', f)); FIRE.emit = f; LAMP.emit = 0.9;
+    if (f > 0.02) dot3(items, P, [-262, FL + 120, 0], () => spot(b, P, [-262, FL + 120, 0], 300, '#ff8a34', 0.6 * f * max(0, dot(norm(sub(P.pos, [-262, FL + 120, 0])), [-1, 0, 0])) ** 0.4), 30);
+    potItems(items, b, c, P, B, T, o.tip || 0, o.melt || 0, o.level ?? 1); wheelItems(items, b, c, P, B, S, o.wheel || [0, 1, 0], o.focus || 0);
+    yardItems(items, b, c, P, S, B, T);
+  }
+  const lin3 = col => [1, 3, 5].map(i => pow(parseInt(col.slice(i, i + 2), 16) / 255, 2));
+
+  // ---- Solids made corner by corner: each face is turned to look away from the middle (or along out(face middle)). ----
+  function solid(V, F, out) {
+    const c0 = V.reduce((s, v) => add(s, v, 1 / V.length), [0, 0, 0]);
+    return { V, F: F.map(f => { const m = f.v.reduce((s, i) => add(s, V[i], 1 / f.v.length), [0, 0, 0]), o = out ? out(m) : sub(m, c0), n = norm(cross(sub(V[f.v[2]], V[f.v[0]]), sub(V[f.v[1]], V[f.v[0]]))), flip = dot(n, o) < 0; return { ...f, v: flip ? [...f.v].reverse() : f.v, n: flip ? n.map(x => -x) : n }; }) };
+  }
+  // A skin over rings of points (each ring the same number of corners), with its two ends closed.
+  function hull1(rings, m, { d, ends = true, closed = true, out } = {}) {
+    const n = rings[0].length, V = rings.flat(), F = []; for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < (closed ? n : n - 1); i++) { const k = (i + 1) % n, f = { v: [j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i], m: typeof m === 'function' ? m(j, i) : m }; const dd = typeof d === 'function' && d.length === 2 ? d(j, i) : d; if (dd) f.d = dd; F.push(f); }
+    if (ends) for (const j of [0, rings.length - 1]) F.push({ v: Array.from({ length: n }, (_, i) => j * n + i), m: typeof m === 'function' ? m(j ? j - 1 : 0, 0) : m });
+    return solid(V, F, out);
+  }
+
+  // ================= The patrol ship: steel-blue hull, orange stripe, turning radar bar. =================
+  // One mesh, the same in both model sets, sorted by its own depth tree from every side.
+  const SHIPL = 720, deckY = 50, HOOK = [404, 214, 0];
+  const half1 = u => 76 * pow(clamp(u / 0.34, 0, 1), 0.62) * (u > 0.86 ? 1 - 0.12 * (u - 0.86) / 0.14 : 1) + 1.5, sheer = u => 64 + 52 * pow(max(0, 0.42 - u) / 0.42, 1.7) + 4 * max(0, u - 0.8), stern = SHIPL / 2;
+  // A point of the hull's side: u from bow to stern, v from the rail (0) to the water (1).
+  const side1 = (u, v, s, lift = 0) => { const top = half1(u), low = top * (0.62 + 0.34 * step(0.1, 0.6, u)) * (u < 0.02 ? 0.5 : 1), k = pow(v, 0.8), rake = (1 - u) ** 3 * 62; return [-stern + u * SHIPL + rake * v, lerp(sheer(u), -3, v), s * (lerp(top, low, k) + lift)]; };
+  const shipParts = lazy(() => {
+    const blue = mats.paint('#3f6f9a', { spec: 0.45 }), orange = mats.paint('#ff7a2e'), pale = mats.paint('#dfe8ec', { spec: 0.35 }), boot = mats.paint('#7a2a26', { spec: 0.2 }), deckM = mats.matte('#7d8a86'), dark = mats.matte('#26303a'), brass = mats.metal('#e0b04a'), steel = steelM(), glass = mats.paint('#1d3344', { spec: 1.2, gloss: 80 }), nu = 14;
+    const strip = (v0, v1, m, s, lift, u0 = 0, u1 = 1, d) => { const R = [0, 1].map(k => Array.from({ length: nu + 1 }, (_, i) => side1(lerp(u0, u1, i / nu), k ? v1 : v0, s, lift))); return hull1(R, m, { ends: false, closed: false, d, out: () => [0, 0, s] }); };
+    const plates = (j, i) => fine(16, (c, at, o) => { const w = clamp(o.px * 0.014, 0.6, 7); ln(c, [at(0, 0), at(0, 1)], rgba(black, 0.24), w); ln(c, [at(0, 0.5), at(1, 0.5)], rgba(black, 0.14), w); });
+    // Portholes: a rim and a dark glass, set in the side at fixed places.
+    const coin = (r, m, n = 10) => ({ V: Array.from({ length: n }, (_, i) => [cos(i / n * tau) * r, sin(i / n * tau) * r, 0]), F: [{ v: Array.from({ length: n }, (_, i) => n - 1 - i), n: [0, 0, -1], m }] }), rim = mats.metal('#d3dade'), pane = mats.paint('#12222e', { spec: 1.2, gloss: 60 }), shine1 = mats.glow('#cfe6f2', { emit: 0.55 });
+    const ports = sides.flatMap(s => Array.from({ length: 9 }, (_, i) => { const u = 0.25 + i * 0.066, p = side1(u, 0.54, s, 1.2), a = sub(side1(u + 0.02, 0.54, s), side1(u - 0.02, 0.54, s)), d = sub(side1(u, 0.62, s), side1(u, 0.46, s)); let n = norm(cross(a, d)); if (n[2] * s < 0) n = n.map(x => -x); const X1 = norm(a), Y1 = cross(X1, n), R = [X1[0], Y1[0], -n[0], X1[1], Y1[1], -n[1], X1[2], Y1[2], -n[2]], put = (M, k, dx = 0, dy = 0) => ({ V: M.V.map(v => add(add(p, n, k), app(R, [v[0] + dx, v[1] + dy, 0]))), F: M.F.map(f => ({ ...f, n })) }), fit = M => { const q = M.F[0], w = norm(cross(sub(M.V[q.v[2]], M.V[q.v[0]]), sub(M.V[q.v[1]], M.V[q.v[0]]))); return dot(w, n) < 0 ? { V: M.V, F: [{ ...q, v: [...q.v].reverse() }] } : M; }; return [fit(put(coin(7.2, rim), 0)), fit(put(coin(5, pane), 0.7)), fit(put(coin(1.7, shine1, 6), 1.1, -1.8, 1.8))]; }));
+    const hull = join(...sides.flatMap(s => [strip(0, 0.1, pale, s, 0.6), strip(0.1, 0.24, blue, s, 0, 0, 1, plates), over(strip(0.24, 0.4, orange, s, 0.8), 6), strip(0.4, 0.8, blue, s, 0, 0, 1, plates), strip(0.8, 1, boot, s, 0)]),
+      hull1([0, 0.1, 0.24, 0.4, 0.8, 1].map(v => [side1(1, v, 1), side1(1, v, -1)]), j => [pale, blue, orange, blue, boot][j], { ends: false, closed: false, out: () => [1, 0, 0] }), ...sides.map(s => move(join(lathe([[0, 0], [7, 0], [7, 4], [0, 4]], 8, dark), box(4, 26, 4, dark, [0, -10, 0]), box(22, 4, 4, dark, [0, -22, 0])), { at: add(side1(0.13, 0.3, s, 3), [0, 0, 0]), turn: [s * 0.3, 0, 0] })), ...ports.flat());
+    // The deck and the insides of the bulwark.
+    const D = [0, 1].map(k => Array.from({ length: nu + 1 }, (_, i) => { const u = i / nu, p = side1(u, 0, k ? 1 : -1); return [p[0], sheer(u) - 15, p[2] * 0.985]; }));
+    const deckA = hull1(D, deckM, { ends: false, closed: false, out: () => [0, 1, 0], d: fine(20, (c, at, o) => { for (let k = 1; k < 8; k++) ln(c, [at(0, k / 8), at(1, k / 8)], rgba(black, 0.17), clamp(o.px * 0.01, 0.5, 7)); ln(c, [at(0, 0), at(0, 1)], rgba(black, 0.14), clamp(o.px * 0.01, 0.5, 7)); }) });
+    const inner = join(...sides.map(s => hull1([0, 1].map(k => Array.from({ length: nu + 1 }, (_, i) => { const u = i / nu, p = side1(u, 0, s, -2); return [p[0], sheer(u) - 16 * k, p[2]]; })), pale, { ends: false, closed: false, out: () => [0, 0, -s] })));
+    const hatch = join(box(70, 8, 62, dark, [-130, deckY + 12, 0]), box(56, 6, 48, pale, [-130, deckY + 18, 0]), ...sides.map(s => lathe([[0, 0], [6, 0], [6, 12], [8, 14], [0, 16]], 8, dark)).map((M, i) => move(M, { at: [-270, deckY + 22, sides[i] * 22] })), box(26, 14, 30, steel, [-240, deckY + 26, 0]));
+    // Windows round a deckhouse: dark glass with the sky in it, in pale frames.
+    const wins = (n, v0, v1) => fine(14, (c, at, o) => { for (let i = 0; i < n; i++) { const a = (i + 0.12) / n, e = (i + 0.88) / n, q = [at(a, v0), at(e, v0), at(e, v1), at(a, v1)]; shape(c, q); c.fillStyle = fade(c, ...q[0], ...q[3], '#12202c', o.ink('#7fb0cc')); c.fill(); { const g = clamp((o.px - 30) / 30, 0, 1); if (g > 0) ln(c, [at(lerp(a, e, 0.2), v0), at(lerp(a, e, 0.55), v1)], rgba(white, 0.35 * g), clamp(o.px * 0.012, 0.6, 7)); c.strokeStyle = rgba(black, 0.5 * g); c.lineWidth = clamp(o.px * 0.006, 0.5, 7); c.stroke(); } } }, true);
+    const doors = fine(24, (c, at, o) => { for (const u of [0.18, 0.8]) { shape(c, [at(u - 0.05, 0.04), at(u + 0.05, 0.04), at(u + 0.05, 0.8), at(u - 0.05, 0.8)]); c.fillStyle = o.ink('#8fa4b0'); c.fill(); c.strokeStyle = rgba(black, 0.45); c.lineWidth = clamp(o.px * 0.006, 0.5, 7); c.stroke(); } wins(5, 0.5, 0.78)(c, (u, v) => at(0.28 + u * 0.44, v), o); }, true);
+    const y1 = deckY - 1, house = join(block(200, 62, 112, pale, { bevel: 5, sides: { front: { d: doors }, back: { d: doors }, left: { d: wins(4, 0.45, 0.78) } } })), H = move(house, { at: [40, y1 + 31, 0] });
+    const wing = join(box(74, 7, 156, pale, [-8, y1 + 66, 0]), box(76, 3, 158, orange, [-8, y1 + 63, 0]));
+    const bx = (y, x0, x1, z) => [[x0, y, -z], [x1, y, -z], [x1, y, z], [x0, y, z]], bridge = move(hull1([bx(0, -52, 58, 50), bx(18, -56, 58, 52), bx(46, -46, 56, 49), bx(52, -50, 60, 53), bx(58, -46, 56, 49)], (j, i) => pale, { d: (j, i) => j === 1 ? wins(i % 2 ? 4 : 5, 0.1, 0.9) : undefined }), { at: [0, y1 + 69, 0] });
+    const roof = y1 + 127, legs = [[-16, -13], [-16, 13], [22, 0]], mast = join(...legs.map(([x, z]) => tube([[x, roof - 1, z], [4, roof + 104, 0]], 3.6, 5, pale)), ...[0.3, 0.6].map(k => tube(legs.map(([x, z]) => [lerp(x, 4, k), roof + 104 * k, z * (1 - k)]), 2.2, 4, pale, { closed: true })), tube([[4, roof + 100, 0], [4, roof + 156, 0]], 3, 5, pale), tube([[4, roof + 122, -34], [4, roof + 122, 34]], 2.4, 4, pale), box(30, 5, 26, pale, [4, roof + 84, 0]), ...sides.map(s => tube([[4, roof + 122, s * 32], [4, roof + 142, s * 32]], 1.4, 4, dark)), move(ball(8, brass, 8, 6), { at: [4, roof + 162, 0] }), move(lathe([[0, 0], [13, 0], [15, 10], [12, 20], [0, 22]], 10, brass), { at: [-34, roof, 0] }));
+    const fz = (y, k) => [[78 - 4 * k, y, -25 + 3 * k], [134 - 2 * k, y, -25 + 3 * k], [134 - 2 * k, y, 25 - 3 * k], [78 - 4 * k, y, 25 - 3 * k]].map(p => [p[0] + 14 * k, p[1], p[2]]), dots = fine(16, (c, at, o) => { [RED, YEL, BLU].forEach((col, i) => { const p = at(0.24 + i * 0.26, 0.5), q = at(0.24 + i * 0.26, 0.74); disc(c, p[0], p[1], max(1, hypot(p[0] - q[0], p[1] - q[1])), o.ink(col)); }); }, true);
+    const funnel = join(hull1([fz(y1 + 62, 0), fz(y1 + 84, 0.4), fz(y1 + 112, 0.8), fz(y1 + 124, 1)], j => [pale, orange, dark][j], { d: (j, i) => j === 0 ? undefined : j === 1 && i % 2 === 0 ? dots : undefined }), ...sides.map(s => tube([[112, y1 + 118, s * 8], [116, y1 + 140, s * 8]], 6, 6, dark)));
+    const boat = s => join(move(ball(1, orange, 12, 7), { at: [0, 0, 0], scale: [40, 15, 15] }), over(box(66, 4, 31, pale, [0, 0, 0], null, { bevel: 1 }), 2), ...[-24, 24].map(x => tube([[x, -46, -s * 4], [x, 14, -s * 12], [x, 24, 0], [x, 12, 0]], 2.6, 5, steel)));
+    const gun = join(lathe([[0, 0], [30, 0], [30, 8], [24, 12], [22, 30], [12, 40], [0, 41]], 12, pale), tube([[-14, 24, 0], [-78, 34, 0]], 4.5, 7, dark), tube([[-14, 24, 0], [-44, 29, 0]], 7.5, 7, steel));
+    const post = join(lathe([[0, 0], [22, 0], [20, 14], [13, 20], [11, 92], [0, 94]], 10, brass), box(46, 30, 40, orange, [16, 34, 0]), box(18, 8, 44, dark, [16, 52, 0]));
+    const J0 = [234, deckY + 76, 0], J1 = [398, 222, 0], jib = (() => { const o = 11, at = (u, dy, z) => add(mid(J0, J1, u), [0, dy * (1 - 0.6 * u), z * (1 - 0.6 * u)]), L = [[0, o], [-o, -o], [o, -o]].map(([z, y]) => tube([at(0, y, z), at(1, y, z)], 3, 4, brass)), n = LITE ? 5 : 8, Z = []; for (let i = 0; i < n; i++) for (const [p, q] of [[[o, 0], [-o, -o]], [[o, 0], [-o, o]]]) Z.push(tube([at(i / n, ...p), at((i + 0.5) / n, ...q), at((i + 1) / n, ...p)], 1.7, 4, brass)); return join(...L, ...Z, move(lathe([[0, -5], [10, -5], [10, 5], [0, 5]], 10, dark), { at: J1, turn: [PI / 2, 0, 0] })); })();
+    return loose(1.5, join(hull, deckA, inner, hatch, move(gun, { at: [-196, deckY + 4, 0] }), H, wing, bridge, mast, funnel, ...sides.map(s => move(boat(s), { at: [108, y1 + 56, s * 66] })), move(post, { at: [234, deckY - 2, 0] }), jib));
+  });
+  const radarBar = lazy(() => join(block(74, 8, 9, mats.paint('#f2f5f6'), { bevel: 1 }), box(70, 3, 10, mats.paint('#ff7a2e'), [0, 0, 0]), box(8, 10, 8, mats.matte('#26303a'), [0, -7, 0])));
+  const MASTTOP = [4, deckY + 288, 0];
+  function shipItems(items, b, c, P, B, T, place, o = {}) {
+    if (!place || without('ship')) return; const R = mul(turn(0, place.yaw, 0), turn(0.022 * sin(T * 1.1), 0, 0.014 * sin(T * 0.83 + 1) + 0.012 * place.speed)), at = add(place.at, [0, 3 * sin(T * 1.3), 0]), W = v => at3(at, R, 1, v), pl = { at, R }, eye = P.pos[1] - at[1];
+    thing(items, b, P, shipParts(), pl, B, { cut: true, no: 3 }); thing(items, b, P, radarBar(), { at: W([4, deckY + 214, 0]), R: mul(R, turn(0, T * 2.1, 0)) }, B, { no: 4 });
+    // Rails, the wires of the mast and the jib, and the surf along the waterline.
+    const L = [], px = P.f / max(60, hypot(...sub(P.pos, at)) - 330), thinA = clamp((2.2 * px - 0.3) / 0.4, 0, 1), rail = (p, q, w, a) => L.push(depth.shape([W(p), W(q)], z => { if (z.length > 1) line(b, z, rgba('#e8eef1', a * thinA), max(0.6, w * P.f / max(120, z[0][2]))); }));
+    if (thinA > 0) for (const s of sides) { const n = LITE ? 9 : 14; let last = null; for (let i = 0; i <= n; i++) { const p = side1(lerp(0.03, 0.98, i / n), 0, s, -2), t = add(p, [0, 20, 0]), m = add(p, [0, 10, 0]); rail(p, t, 2.2, 0.85); if (last) { rail(last[0], t, 1.6, 0.9); rail(last[1], m, 1.1, 0.6); } last = [t, m]; } }
+    for (const a of [[12, deckY + 240, 0], [234, deckY + 96, 0]]) L.push(depth.shape([W(a), W(HOOK)], z => { if (z.length > 1) line(b, z, rgba('#20242a', 0.8), max(0.6, 1.7 * P.f / max(120, z[0][2]))); }));
+    for (const s of sides) for (let i = 0; i < 12; i++) { const at1 = k => { const p = side1(k / 12, 1, s, 7), z = W(p); return [z[0], 1 + 2.5 * sin(k * 1.7 + T * 2), z[2]]; }; L.push(depth.shape([at1(i), at1(i + 1)], z => { if (z.length > 1) line(b, z, rgba('#d8f2f4', 0.7), clamp(9 * P.f / z[0][2], 1, 8)); })); }
+    items.push(depth.group(L));
+    // The wake: two arms that open behind the bow, churned water astern. It lies on the water, so it goes down with the sea.
+    if (o.speed > 0.01) { const sp = min(1, o.speed); for (const s of sides) for (const [w0, a] of [[0, 0.5], [46, 0.28], [96, 0.16]]) { const q = []; for (let i = 0; i <= 16; i++) { const u = i / 16, z = P.proj(add(place.at, app(turn(0, place.yaw, 0), [-SHIPL * 0.46 + u * 1500 * sp - w0, 1, s * (8 + u * 420 + 7 * sin(i * 1.3 + T * 3))]))); if (z) q.push(z); } for (let i = 1; i < q.length; i++) line(b, [q[i - 1], q[i]], rgba('#e6f6f8', a * sp * (1 - i / 17)), clamp(26 * P.f / q[i][2], 1, 12) * (0.4 + 0.6 * i / 16)); } for (let i = 0; i < some(50); i++) { const u = frac(noise(i) + T * 0.16), q = P.proj(add(place.at, app(turn(0, place.yaw, 0), [SHIPL * 0.5 + u * 900 * sp, 1, (noise(i + 4) - 0.5) * (110 + 130 * u)]))); if (!q) continue; b.fillStyle = rgba('#e6f6f8', 0.42 * sp * (1 - u)); b.beginPath(); b.ellipse(q[0], q[1], 40 * P.f / q[2] * (0.5 + u), 7 * P.f / q[2] * (0.5 + u), 0, 0, tau); b.fill(); } }
+    if (o.lamp > 0) dot3(items, P, W(MASTTOP), () => spot(b, P, W(MASTTOP), 90, '#ffe6a0', o.lamp), 40);
+    if (o.search > 0) { const sp = W([-34, deckY + 140, 0]), dir = o.aim ? norm(sub(o.aim, sp)) : app(turn(0, place.yaw, 0), norm([-1, -0.05, 0.5 * sin(T * 0.45)])), end = add(sp, dir, o.reach || 1900); cone(c, P, sp, end, 9, 190, '#fff2c8', 0.8 * o.search, T, 12, true); dot3(items, P, sp, () => spot(b, P, sp, 90, '#fff6d8', 0.8 * o.search), 160); }
+  }
+
+  // ================= The dock: a dry basin in the shore, and the gantry that holds the robot's spine. =================
+  // Its own frame: the robot in the middle, the sea in front of it (-z), the rock behind (+z).
+  const DAZ = 122 * deg, DOUT = [sin(DAZ), 0, cos(DAZ)], BOTYAW = (() => { let best = 0, k = -9; for (let i = 0; i < 720; i++) { const y = i * deg / 2, d = dot(app(turn(0, y, 0), [0, 0, -1]), DOUT); if (d > k) { k = d; best = y; } } return best; })();
+  const DR = turn(0, BOTYAW, 0), RS = 4, DAT = add([0, 0, 0], DOUT, 2960), dockAt = v => at3(DAT, DR, 1, v), BOTPL = { x: DAT[0], y: -585, z: DAT[2], yaw: BOTYAW, scale: RS };
+  const bot1 = lazy(() => robotRig(1)), bot2 = lazy(() => robotRig(2)), botLook = lazy(() => robotLook());
+  const SEAT = lazy(() => bot2().solve(BOTPL, {}).hips), HIPWELD = () => SEAT().at, PIERY = 104;
+  // Lattice painted on a girder: two chords, diagonals and the dark between them.
+  const lattice = (n, col = '#5a2410') => fine(5, (c, at, o) => { const w = clamp(o.px * 0.05, 0.7, 7); for (let i = 0; i < n; i++) { const a = i / n, e = (i + 1) / n; if (o.see) { const Q = [at(0, a), at(1, a), at(1, e), at(0, e)], [x0, y0, x1, y1] = o.see; if (Q.every(p => p[0] < x0) || Q.every(p => p[0] > x1) || Q.every(p => p[1] < y0) || Q.every(p => p[1] > y1)) continue; } fl(c, [at(0.2, a + 0.12 / n), at(0.8, a + 0.12 / n), at(0.2, e - 0.12 / n)], rgba(col, 0.75)); fl(c, [at(0.8, a + 0.24 / n), at(0.8, e - 0.05 / n), at(0.28, e - 0.05 / n)], rgba(deep(col, 0.35), 0.75)); if (o.px > 30) ln(c, [at(0.2, e), at(0.8, a + 0.1 / n)], rgba('#ffd0a0', 0.35), w * 0.4); } });
+  const hazard = fine(30, (c, at, o) => { const n = 12; for (let i = 0; i < n; i++) { fl(c, [at((i + 0.1) / n, 0.1), at((i + 0.5) / n, 0.1), at((i + 0.9) / n, 0.9), at((i + 0.5) / n, 0.9)], 'rgba(30,26,24,.8)'); } });
+  const girder = (w, h, d, m, at, n, axis = 'y') => { const L = { d: axis === 'y' ? lattice(n) : (c, p, o) => lattice(n)(c, (u, v) => p(v, u), { ...o, px: o.px * h / max(w, d) }) }; return box(w, h, d, m, at, null, { bevel: 2, sides: axis === 'x' ? { front: L, back: L } : axis === 'z' ? { left: L, right: L } : { front: L, back: L, left: L, right: L } }); };
+  const dockParts = lazy(() => {
+    const steel = mats.paint('#e0762e', { spec: 0.35 }), con = mats.matte('#a8a298', { wrap: 0.3 }), conD = mats.matte('#7f7a76', { wrap: 0.3 }), dark = mats.matte('#2c2c32'), grate = mats.matte('#6a7076'), pale = mats.paint('#e6e2d6'), yel = mats.paint('#f2b632'), iron = ironM(), brass = brassM(), wood = mats.matte('#8a6040');
+    // Concrete with its joints, a tide line and weed below it.
+    const conc = seed => fine(30, (c, at, o) => { const w = clamp(o.px * 0.003, 0.7, 7); for (let i = 1; i < 8; i++) ln(c, [at(i / 8, 0), at(i / 8, 1)], rgba(black, 0.28), w); ln(c, [at(0, 0.62), at(1, 0.62)], rgba(black, 0.22), w); fl(c, [at(0, 0), at(1, 0), at(1, 0.24), at(0, 0.3)], 'rgba(40,58,44,.6)'); for (let i = 0; i < 7; i++) { const u = noise(seed + i); fl(c, [at(u, 0.98), at(u + 0.012, 0.98), at(u + 0.007, 0.35)], 'rgba(90,52,30,.35)'); } });
+    const topD = fine(30, (c, at, o) => { const w = clamp(o.px * 0.003, 0.7, 7); for (let i = 1; i < 9; i++) ln(c, [at(0, i / 9), at(1, i / 9)], rgba(black, 0.22), w); ln(c, [at(0.5, 0), at(0.5, 1)], rgba(black, 0.18), w); for (const u of [0.05, 0.95]) ln(c, [at(u, 0), at(u, 1)], rgba('#f2b632', 0.75), clamp(o.px * 0.02, 1, 7)); });
+    const pier = (x, z0, z1, seed) => { const cd = { d: conc(seed) }, W = 230, L = z1 - z0; return join(box(W, PIERY + 4, L, con, [x, PIERY / 2 - 1, (z0 + z1) / 2], null, { bevel: 5, sides: { front: cd, back: cd, left: cd, right: cd, top: { d: topD } } }), ...Array.from({ length: LITE ? 3 : 5 }, (_, i) => { const z = lerp(z0 + 70, z1 - 90, i / (LITE ? 2 : 4)); return join(...sides.map(s => move(lathe([[9, -7], [26, -7], [26, 7], [9, 7]], 12, dark), { at: [x + s * (W / 2 + 8), 62, z], turn: [0, 0, PI / 2] })), move(lathe([[0, 0], [13, 0], [9, 8], [9, 20], [16, 24], [16, 30], [0, 32]], 9, iron), { at: [x - sign1(x) * 92, PIERY, z + 60] })); })); };
+    const piers = sides.map(s => pier(s * 470, -760, 420, s + 5)), back = box(1200, PIERY + 14, 260, conD, [0, PIERY / 2 + 3, 500], null, { bevel: 5, sides: { front: { d: conc(9) }, top: { d: topD } } });
+    // The gantry: four lattice legs on trolley feet, tied in pairs, two long top girders that reach out over the ship.
+    const GY = 1330, legSet = s => join(...[-150, 190].map(z => join(girder(62, GY - 66, 62, steel, [s * 440, PIERY + 44 + (GY - 66) / 2, z], 12), box(120, 40, 96, yel, [s * 440, PIERY + 24, z], null, { bevel: 4, sides: { front: { d: hazard }, back: { d: hazard } } }))), ...[330, 700, 1040].map(y => girder(38, 34, 280, steel, [s * 440, PIERY + y, 20], 6, 'z')), tube([[s * 440, PIERY + 60, -150], [s * 440, PIERY + 330, 190], [s * 440, PIERY + 700, -150], [s * 440, PIERY + 1040, 190]], 9, 5, steel));
+    const legsM = sides.map(legSet), cabin = move(join(box(120, 92, 130, pale, [0, 46, 0], null, { bevel: 4, sides: Object.fromEntries(['front', 'back', 'left', 'right'].map(k => [k, { d: fine(12, (c, at, o) => { shape(c, [at(0.08, 0.36), at(0.92, 0.36), at(0.92, 0.84), at(0.08, 0.84)]); c.fillStyle = fade(c, ...at(0.5, 0.36), ...at(0.5, 0.84), '#ffb458', '#ffe6b0'); c.fill(); for (const u of [0.08, 0.36, 0.64, 0.92]) ln(c, [at(u, 0.34), at(u, 0.86)], '#3a3630', clamp(o.px * 0.03, 0.8, 7)); }) }])) }), box(136, 10, 146, steel, [0, 97, 0])), { at: [530, PIERY + 716, -20] });
+    const top = join(...sides.map(s => girder(54, 74, 1240, steel, [s * 120, PIERY + GY - 60, -330], 22, 'z')), ...[-150, 190].map(z => girder(980, 66, 54, steel, [0, PIERY + GY + 11, z], 18, 'x')), box(300, 40, 40, steel, [0, PIERY + GY - 60, -940], null, { bevel: 3, sides: { front: { d: hazard } } }), ...[-940, -560].map(z => tube([[-120, PIERY + GY - 24, z], [0, PIERY + GY + (z < -900 ? 0 : 170), z < -900 ? -560 : 20], [120, PIERY + GY - 24, z]], 7, 5, steel)), tube([[0, PIERY + GY + 170, 20], [0, PIERY + GY + 0, 280]], 8, 5, steel));
+    // Working platforms at three heights: a grating, a rail, and jaws that hold the spine.
+    const rail = (x0, x1, z) => join(tube([[x0, 46, z], [x1, 46, z]], 3, 4, yel), tube([[x0, 24, z], [x1, 24, z]], 2, 4, yel), ...[0, 0.33, 0.66, 1].map(u => tube([[lerp(x0, x1, u), 0, z], [lerp(x0, x1, u), 46, z]], 2.6, 4, yel)));
+    const deck1 = (s, y, reach) => move(join(box(408 - reach, 12, 190, grate, [s * (408 + reach) / 2, 0, 20], null, { bevel: 1, sides: { top: { d: fine(30, (c, at, o) => { for (let i = 1; i < 14; i++) ln(c, [at(i / 14, 0), at(i / 14, 1)], rgba(black, 0.4), clamp(o.px * 0.006, 0.6, 7)); }) }, front: { d: hazard } } }), move(rail(s * reach, s * 408, 110), { at: [0, 6, 0] }), move(rail(s * (reach + 30), s * 408, -74), { at: [0, 6, 0] }), box(reach - 34, 26, 40, iron, [s * (reach + 34) / 2, 4, 20]), box(24, 54, 74, iron, [s * 44, 4, 20], null, { bevel: 4 })), { at: [0, y, 0] });
+    const decks = sides.map(s => [[PIERY + 520, 110], [PIERY + 800, 92], ...(LITE ? [] : [[PIERY + 1040, 92]])].map(([y, r]) => ({ y, M: deck1(s, y, r) })));
+    const low = sides.map(s => move(join(box(150, 14, 220, grate, [s * 325, 0, 10], null, { bevel: 1, sides: { front: { d: hazard } } }), move(rail(s * 250, s * 400, 118), { at: [0, 7, 0] }), box(46, 46, 60, yel, [s * 285, 30, 40]), box(20, 26, 40, dark, [s * 262, 40, 40])), { at: [0, PIERY + 150, 0] }));
+    const crates = join(...[[-520, -430, 62], [-470, -350, 46], [520, 300, 66], [-540, 330, 58], [505, -560, 54]].map(([x, z, s1], i) => box(s1, s1, s1, i % 2 ? wood : mats.paint(['#3f6f9a', '#b84a34', '#5a7a4a'][i % 3]), [x, PIERY + s1 / 2, z], [0, i * 0.7, 0], { bevel: 2, sides: { front: { d: panel({ inset: 0.1, u: [0.5] }) }, left: { d: panel({ inset: 0.1, v: [0.5] }) }, right: { d: panel({ inset: 0.1, v: [0.5] }) } } })), ...[[-560, -250], [560, -300], [540, -340]].map(([x, z]) => move(lathe([[0, 0], [22, 0], [26, 18], [26, 42], [22, 60], [0, 60]], 10, mats.paint('#c8482e')), { at: [x, PIERY, z] })));
+    const trolley = join(box(280, 26, 110, yel, [0, 0, 0], null, { bevel: 3, sides: { front: { d: hazard } } }), box(110, 60, 80, iron, [0, 34, 0]), ...sides.map(s => move(lathe([[0, -8], [22, -8], [22, 8], [0, 8]], 12, brass), { at: [s * 60, -22, 0], turn: [PI / 2, 0, 0] })));
+    const spread = join(box(300, 16, 30, yel, [0, 0, 0], null, { bevel: 2, sides: { front: { d: hazard }, back: { d: hazard } } }), ...sides.map(s => join(box(16, 90, 24, iron, [s * 100, -53, 0]), box(16, 20, HOOKZ + 16, iron, [s * 100, -88, HOOKZ / 2 + 20]))));
+    cabin.near = 5; // its lit windows show from far off, on the light set too
+    return { piers, back, legs: legsM, cabin, top, decks, low, crates, trolley, spread };
+  });
+  // The lifting frame is a pair of hooks that reach in under the spine from the front, so frame and cables hang clear of it.
+  const HOOKZ = 116, sign1 = x => x < 0 ? -1 : 1, TROLY = PIERY + 1330 - 118;
+  const HOSES = lazy(() => [[-1, 520, 480], [1, 520, 560], [-1, 800, 740], [1, 800, 860], [1, 1040, 1000]].map(([s, y0, y1]) => Array.from({ length: 11 }, (_, k) => { const u = k / 10; return dockAt([s * lerp(200, 30, u), lerp(PIERY + y0, PIERY + y1, u) - 90 * sin(u * PI), lerp(-70, 0, u)]); })));
+  // hip: null once it is seated, or { at, R } while it hangs; hz is the trolley's place along its girders (local z).
+  function dockItems(items, b, c, P, B, T, S, o = {}) {
+    if (without('dock')) return; const K = dockParts();
+    // The hoist: trolley, four falls, and the spreader that holds the part.
+    const hz = o.hz ?? -560, tz = dockAt([0, TROLY, hz]), tp = { at: tz, R: DR }; thing(items, b, P, K.trolley, tp, B, { cut: true, no: 5 });
+    if (o.hook) { const h = o.hook, y = h[1] + 86, R = o.hookR || DR, sp = { at: [h[0], y, h[2]], R }; for (const [x, z] of [[-60, -14], [60, -14], [-60, 14], [60, 14]]) wire(items, b, P, add(tz, app(DR, [x, -20, z])), at3(sp.at, R, 1, [x * 1.6, 8, z]), '#22242a', 3.4); thing(items, b, P, K.spread, sp, B, { cut: true, no: 6 }); }
+    const L1 = [];
+    // Hoses and cables that hang from the platforms to the spine, and work lamps that burn low in daylight.
+    for (const [i, L] of HOSES().entries()) for (let k = 0; k < L.length - 1; k++) L1.push(depth.shape([L[k], L[k + 1]], q => { if (q.length < 2) return; const w = max(1, 9 * P.f / max(120, q[0][2])); line(b, q, '#1c1a20', w); line(b, q.map(p => [p[0] - w * 0.2, p[1] - w * 0.2]), rgba(i % 2 ? '#e8a23c' : '#8a93a0', 0.7), w * 0.35); }));
+    items.push(depth.group(L1));
+    const dusk = 0.25 + 0.75 * (1 - rise(S.el, 2, 12)); for (const [x, y, z] of [[-400, PIERY + 640, -190], [400, PIERY + 640, -190], [-400, PIERY + 1010, -190], [400, PIERY + 1010, -190], [-560, PIERY + 150, -700], [560, PIERY + 150, -700]]) { const p = dockAt([x, y, z]); if (y < 300) wire(items, b, P, dockAt([x, PIERY, z]), p, '#2c2a30', 7, 1); dot3(items, P, p, () => { const q = P.proj(p); if (!q || q[2] < 30) return; disc(b, q[0], q[1], max(1.2, 11 * P.f / q[2]), '#fff2cc'); spot(b, P, p, 150, '#ffd08a', 0.6 * dusk * clamp((q[2] - 30) / 120, 0, 1)); }, 30); }
+  }
+  // The quay below the gap in the crater, where the steel ends up: a stone deck with the mould on its hinge at the edge.
+  const quayMesh = lazy(() => { const con = mats.matte('#a39a90', { wrap: 0.3 }), dark = mats.matte('#2c2c32'), iron = ironM(), d = (c, at, o) => { courses(3)(c, at, o); if (o.px * DET < 30) return; shape(c, [at(0, 0), at(1, 0), at(1, 0.22), at(0, 0.26)]); c.fillStyle = 'rgba(40,58,44,.6)'; c.fill(); }, n = LITE ? 4 : 6, W = 1320 / n, sd = { d }, t = (c, at, o) => slabs(5)(c, at, o); return join(...Array.from({ length: n }, (_, i) => box(300, 136, W, con, [2470, 64, -660 + W * (i + 0.5)], null, { bevel: 4, sides: { right: sd, front: sd, back: sd, top: { d: t } } })), ...[-560, -330, 330, 560].map(z => move(lathe([[0, 0], [15, 0], [11, 10], [11, 24], [19, 28], [19, 35], [0, 38]], 9, iron), { at: [2590, 132, z] })), ...[-440, 440].map(z => move(lathe([[10, -8], [30, -8], [30, 8], [10, 8]], 12, dark), { at: [2628, 80, z], turn: [0, 0, PI / 2] }))); });
+
+  // ================= Black Magma's machine: an iron hulk with a furnace in its chest, a horned mask and a jaw of spikes. =================
+  const yawTo = v => { let best = 0, k = -9; for (let i = 0; i < 720; i++) { const y = i * deg / 2, d = dot(app(turn(0, y, 0), [0, 0, -1]), v); if (d > k) { k = d; best = y; } } return best; };
+  const MON = [3330, 0, 60], MS = 1.78, MONYAW = yawTo([-1, 0, 0]), HITREST = [2905, 590, 60];
+  // Two irons that take the heat: the body, where the light lands, and the limbs, which warm more slowly.
+  const HOTA = mats.metal('#5a5a66', { metal: 0.45, spec: 1 }), HOTB = mats.metal('#4c4c58', { metal: 0.45, spec: 1 }), RUST = mats.metal('#96603e', { metal: 0.3, spec: 0.6 }), EYE = mats.glow('#ff3a22'), MAW = mats.glow('#ff7a24');
+  const hotCol = k => k > 0.75 ? tint('#ffc24a', '#fff8dc', (k - 0.75) * 4) : k > 0.4 ? tint('#ee4c14', '#ffc24a', (k - 0.4) / 0.35) : tint('#54504e', '#ee4c14', k / 0.4);
+  function heat(m, k, cold, metal = 0.5) { m.c = lin3(k < 0.4 ? tint(cold, '#e2441a', k / 0.4) : hotCol(k)); m.emit = clamp(k * 1.35, 0, 1); m.metal = lerp(metal, 0.08, min(1, k * 1.6)); m.spec = lerp(1, 0.2, min(1, k)); }
+  // Plates with worn seams; as the iron heats the seams and the middles of some plates glow first.
+  let HK = 0;
+  const plating = seed => fine(16, (c, at, o) => { const w = clamp(o.px * 0.014, 0.7, 7), h = clamp(HK * 1.5 - 0.5 * noise(seed + 9), 0, 1); ln(c, [at(0.02, 0), at(0.02, 1)], rgba(black, 0.5), w * 1.4); ln(c, [at(0, 0.03), at(1, 0.03)], rgba(black, 0.5), w * 1.4); ln(c, [at(0.05, 0.03), at(0.05, 0.97)], rgba(white, 0.14), w); if (noise(seed) > 0.45) ln(c, [at(0.02, 0.55), at(1, 0.55)], rgba(black, 0.36), w); studs([[0.12, 0.14], [0.88, 0.14], [0.12, 0.88], [0.88, 0.88]], 0.03)(c, at, o); if (h > 0.03) { const m = at(0.5, 0.5), e = at(0.5, 0.95), r = max(4, hypot(m[0] - e[0], m[1] - e[1]) * 1.5), g = paper(c).createRadialGradient(m[0], m[1], 0, m[0], m[1], r), k = h * (0.25 + 0.75 * noise(seed + 5)); g.addColorStop(0, rgba('#ffd860', 0.85 * k)); g.addColorStop(0.5, rgba('#ff7a1e', 0.55 * k)); g.addColorStop(1, rgba('#ff5010', 0)); fl(c, [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], g); ln(c, [at(0.02, 1), at(0.02, 0.03), at(1, 0.03)], rgba('#fff0a8', h), w * 2.6); } if (noise(seed + 1) > 0.4) { const u = 0.2 + 0.6 * noise(seed + 2); fl(c, [at(u - 0.05, 0.95), at(u + 0.08, 0.95), at(u + 0.02, 0.2 + 0.4 * noise(seed + 3))], 'rgba(140,72,36,.4)'); } });
+  const spike = (r, h, m, at, turn1) => move(lathe0([[r, 0], [r * 0.55, h * 0.55], [0, h]], 6, m), { at, turn: turn1 });
+  const monBody = lazy(() => {
+    const N = 16, prof = [[180, -60], [236, 40], [272, 170], [286, 290], [268, 400], [206, 486], [120, 520]], P1 = [];
+    P1.push(skin(move(lathe(prof, N, HOTA), { scale: [1, 1, 0.84] }), i => plating(i)));
+    for (const [y, r] of [[96, 254], [232, 282], [430, 256]]) P1.push(over(skin(move(lathe([[r - 4, 0], [r + 12, 4], [r + 12, 24], [r - 4, 28]], N, RUST, { hard: true }), { at: [0, y, 0], scale: [1, 1, 0.84] }), riv(3)), 10));
+    // The furnace: a heavy ring with bars across the fire.
+    const FURN = over(move(join(skin(lathe([[84, -8], [118, -56], [128, -50], [128, 26], [92, 34], [84, 34], [84, 4]], 18, RUST, { hard: true }), riv(1)), move(lathe([[0, 0], [90, 0]].reverse(), 18, MAW, {}), { at: [0, 8, 0] }), ...[-54, -18, 18, 54].map(x => box(12, 16, 172 - abs(x) * 0.9, HOTB, [x, 22, 0]))), { at: [0, 292, -264], turn: [-PI / 2, 0, 0] }), 40);
+    // The collar and the pads, with spikes.
+    P1.push(move(lathe([[190, 0], [214, 14], [196, 62], [150, 70]], 14, HOTB), { at: [0, 466, 0], scale: [1, 1, 0.9] }));
+    // Torso, pads and back are sorted as pieces of their own, so the planes of one don't cut the plates of another.
+    const PAD = { '-1': [], 1: [] }, BACK = [];
+    for (const s of sides) { PAD[s].push(move(skin(ball(148, HOTB, 14, 8), i => plating(i + 7)), { at: [s * 322, 432, 10], scale: [1, 0.78, 1] }), over(skin(move(lathe([[144, 0], [154, 4], [154, 24], [144, 28]], 14, RUST, { hard: true }), { at: [s * 322, 408, 10] }), riv(2)), 8)); for (const [dx, dz, t] of [[0, -70, 0.35], [60, 0, 0], [0, 70, -0.35]]) PAD[s].push(spike(30, 92, RUST, [s * (322 + dx * 0.9), 530 - abs(dz) * 0.32 - dx * 0.35, 10 + dz], [-t, 0, -s * (0.25 + dx * 0.007)])); }
+    // Stacks on its back, and a wheel of teeth behind the head.
+    for (const [x, h, z] of [[-120, 300, 150], [0, 380, 180], [120, 300, 150]]) BACK.push(move(skin(lathe([[46, 0], [40, h - 40], [54, h - 34], [54, h], [38, h], [34, h - 30]], 10, HOTB, { hard: true }), i => plating(i + 3)), { at: [x, 420, z], turn: [-0.16, 0, -x * 0.0014] }));
+    const gear = []; for (let i = 0; i < 28; i++) { const a = i / 28 * tau, r = i % 4 < 2 ? 214 : 178; gear.push([cos(a) * r, sin(a) * r]); } BACK.push(move(plate0(gear, 34, RUST, { bevel: 4, fan: true }), { at: [0, 600, 76] }));
+    return [loose(6, join(...P1)), loose(1, FURN), ...[PAD[-1], PAD[1], BACK].map(q => loose(5, join(...q)))];
+  });
+  // The mask: made corner by corner, brow heavy over two slanted eyes, cheeks that narrow to a snout.
+  const monHead = lazy(() => {
+    const ringAt = (z, w, h, y, k = 0.6) => [[-w * k, y + h], [w * k, y + h], [w, y + h * 0.45], [w * 0.92, y - h * 0.35], [w * k * 0.9, y - h * 0.7], [-w * k * 0.9, y - h * 0.7], [-w * 0.92, y - h * 0.35], [-w, y + h * 0.45]].map(p => [p[0], p[1], z]);
+    const skull = hull1([ringAt(120, 96, 100, 6), ringAt(40, 138, 122, 6), ringAt(-60, 132, 112, 0), ringAt(-140, 92, 74, -14), ringAt(-172, 60, 46, -20)], HOTA, { d: (j, i) => plating(j * 8 + i) });
+    const brow = sides.map(s => solid([[s * 6, 44, -176], [s * 142, 92, -78], [s * 148, 62, -80], [s * 6, 12, -186], [s * 8, 58, -120], [s * 120, 104, -40], [s * 128, 74, -30], [s * 8, 20, -110]], [{ v: [0, 1, 2, 3], m: RUST }, { v: [0, 1, 5, 4], m: RUST }, { v: [3, 2, 6, 7], m: RUST }, { v: [1, 5, 6, 2], m: RUST }]));
+    const eyes = sides.map(s => over(solid([[s * 30, -2, -200], [s * 126, 40, -130], [s * 132, 10, -128], [s * 42, -26, -194], [s * 60, 6, -60]], [{ v: [0, 1, 2, 3], m: EYE }, { v: [3, 2, 4], m: RUST }, { v: [1, 4, 2], m: RUST }, { v: [0, 3, 4], m: RUST }]), 40));
+    const horns = sides.map(s => tube([[s * 112, 66, 20], [s * 196, 96, 10], [s * 250, 176, -14], [s * 236, 282, -60]], t => 40 * (1 - t * 0.9) + 2, 9, RUST));
+    const teeth = []; for (let i = 0; i < 7; i++) { const u = i / 6 - 0.5; teeth.push(spike(13, 46 + 14 * (i % 2), mats.metal('#d8cfc0', { metal: 0.3 }), [u * 150, -56, -150 + 90 * u * u * 2], [PI, 0, 0])); }
+    const vents = sides.map(s => over(solid([[s * 134, 30, -40], [s * 137, 30, 20], [s * 134, -20, 20], [s * 130, -20, -40], [0, 0, 0]], [{ v: [0, 1, 2, 3], m: HOTB, d: fine(14, details.vent(0.05, 0.1, 0.95, 0.9, 5, '#ff7a24')) }]), 8));
+    return loose(1.5, join(skull, ...brow, ...eyes, ...horns, ...teeth, ...vents));
+  });
+  const monJaw = lazy(() => { const z = [[40, 104, 30], [-60, 100, 34], [-150, 62, 28]], M = hull1(z.map(([q, w, h]) => [[-w, 8, q], [w, 8, q], [w * 0.8, -h, q], [-w * 0.8, -h, q]]), HOTB, { d: (j, i) => plating(j + i * 3) }), inside = over(solid([[-90, 10, 20], [90, 10, 20], [56, 10, -140], [-56, 10, -140], [0, -30, 0]], [{ v: [0, 1, 2, 3], m: MAW }]), 4), T1 = []; for (let i = 0; i < 6; i++) { const u = (i + 0.5) / 6 - 0.5; T1.push(spike(12, 40 + 12 * (i % 2), mats.metal('#d8cfc0', { metal: 0.3 }), [u * 128, 6, -146 + 110 * u * u * 2], null)); } return join(M, inside, ...T1); });
+  const monArm = lazy(() => join(skin(tube([[0, 10, 0], [0, -150, 4], [0, -300, 0]], t => 74 - 14 * t, 10, HOTB), i => plating(i)), ...[0.35, 0.65].map(u => over(tube([[0, -300 * u, 2], [0, -300 * u - 22, 2]], 80 - 14 * u, 10, RUST), 8)), move(ball(82, RUST, 12, 7), { at: [0, -300, 0] })));
+  const monFore = lazy(() => join(skin(tube([[0, 0, 0], [0, -120, 0], [0, -300, 0]], t => 62 + 34 * t, 10, HOTA), i => plating(i + 5)), over(skin(move(lathe([[92, 0], [112, 6], [112, 44], [92, 50]], 12, RUST, { hard: true }), { at: [0, -310, 0] }), riv(2)), 10), ...[-1, 0, 1].map(k => spike(20, 74, RUST, [k * 50, -200 - abs(k) * 20, 84], [1.9, 0, 0])), move(ball(86, HOTB, 10, 6), { at: [0, -330, 0], scale: [1, 0.6, 1] })));
+  // One finger: two hinged blades.
+  const monClaw = lazy(() => join(plate([[-26, 0], [30, 0], [44, -96], [10, -118], [-22, -80]], 44, HOTB, { bevel: 6 }), move(plate([[-20, 6], [22, 6], [26, -60], [-14, -170], [-22, -70]], 34, RUST, { bevel: 7 }), { at: [22, -104, 0], turn: [0, 0, -0.5] })));
+  // Where it is at T: up out of the sea, one arm over the mould, then burning, then back under.
+  const M2 = { rise: 69.5, up: 76.5, roar: 77, reach: 79, stop: 82.5, fall: 94, gone: 100 };
+  function monsterAt(T) {
+    const up = rise(T, M2.rise, M2.up), fall = rise(T, M2.fall, M2.gone), lean = rise(T, M2.roar, M2.reach + 1) * (1 - rise(T, M2.stop, M2.stop + 3)), back = rise(T, M2.stop + 1, 92), y = lerp(-1420, -30, up) + 12 * sin(T * 1.7) * up - 1900 * pow(fall, 1.7);
+    const R = mul(turn(0, MONYAW + 0.12 * sin(T * 0.5), 0), turn(-0.3 * lean + 0.2 * back + 0.75 * fall, 0, 0.05 * sin(T * 0.9)));
+    return { place: { at: [MON[0] - 190 * lean + 120 * back + 220 * fall, y, MON[2]], R, scale: MS }, reach: rise(T, M2.roar, M2.reach + 1.6) * (1 - rise(T, M2.stop, M2.stop + 2)), shield: rise(T, M2.stop, M2.stop + 2.4) * (1 - 0.6 * rise(T, 90, M2.fall + 1)), roar: hold(T, M2.up - 1, M2.up, M2.roar + 1, M2.reach) + rise(T, 86, 88), burn: rise(T, 81.5, 92), fall, on: T > M2.rise && T < M2.gone + 1, up };
+  }
+  const monsterHit = T => { const m = monsterAt(clamp(T, M2.up, M2.gone)); return at3(m.place.at, m.place.R, MS, [0, 300, -226]); };
+  function monsterItems(items, b, c, P, B, T, way) {
+    const close = nearest(way, [MON[0], 500, MON[2]]) < 2200;
+    const m = monsterAt(T); if (!m.on || without('monster')) return m; const { at, R } = m.place;
+    HK = m.burn; heat(HOTA, 0.4 * m.burn, '#5e5e6a'); heat(HOTB, 0.27 * m.burn, '#4e4e5a'); heat(RUST, 0.34 * m.burn, '#96603e', 0.3);
+    const parts = monBody().map(M => ({ M, pl: m.place })), hp = at3(at, R, MS, [0, 574, -120]), HR = mul(R, turn(0.16 - 0.3 * m.roar + 0.05 * sin(T * 1.3), 0.14 * sin(T * 0.7), 0.05 * sin(T * 0.9)));
+    parts.push({ M: monHead(), pl: { at: hp, R: HR, scale: MS } }, { M: monJaw(), pl: { at: at3(hp, HR, MS, [0, -58, 0]), R: mul(HR, turn(-(0.1 + 0.52 * m.roar), 0, 0)), scale: MS } });
+    const nearS = app(R, [1, 0, 0])[2] < 0 ? 1 : -1;
+    for (const s of sides) {
+      const guard = m.shield * (s === nearS ? 0.32 : 1), lead = s < 0 ? 1 : 0.35, near1 = s === nearS && T > M2.stop, calm = near1 ? rise(T, M2.stop, M2.stop + 2) : 0, sh = at3(at, R, MS, [s * 330, 420, 0]), R1 = mul(R, turn((1 - calm) * (0.35 + 0.95 * m.reach * lead + 0.5 * guard + 0.05 * sin(T * 1.5 + s)) - 0.15 * calm, 0, s * (0.34 - -0.25 * guard + 0.5 * m.fall * (1 - calm)))), el = at3(sh, R1, MS, [0, -300, 0]), R2 = mul(R1, turn((0.75 - 0.6 * calm) - 0.35 * m.reach * lead + 0.95 * guard, 0, -s * 0.2 * guard)), wr = at3(el, R2, MS, [0, -340, 0]), open = 0.2 + 0.5 * m.reach + 0.35 * sin(T * 2 + s) * guard;
+      parts.push({ M: monArm(), pl: { at: sh, R: R1, scale: MS } }, { M: monFore(), pl: { at: el, R: R2, scale: MS } });
+      for (let k = 0; k < 3; k++) { const a = k * tau / 3 + 0.5; parts.push({ M: monClaw(), pl: { at: at3(wr, R2, MS, [cos(a) * 46, -22, sin(a) * 46]), R: mul(R2, mul(turn(0, -a, 0), turn(0, 0, open))), scale: MS } }); }
+    }
+    const toEye = norm([P.pos[0] - at[0], 0, P.pos[2] - at[2]]), wl = P.proj(add([at[0], 0, at[2]], toEye, 400));
+    parts.forEach((p, i) => thing(items, b, P, p.M.slack ? p.M : loose(1.5, p.M), p.pl, B, { floor: 0, cut: close || i > 0, no: 10 + i }));
+      // Water pours off it while it climbs.
+      const wet = m.up * (1 - rise(T, M2.up + 1, M2.up + 6)); if (wet > 0.02 && T < M2.up + 6) { const runs = []; for (let i = 0; i < some(70); i++) { const a = noise(i) * tau, side = app(R, [cos(a) * 1.35, 0, sin(a)]), near0 = clamp((side[0] * toEye[0] + side[2] * toEye[2]) * 3 + 0.5, 0, 1); if (near0 <= 0) continue; const r = 200 + 170 * noise(i + 3), t = frac(T * (0.8 + 0.5 * noise(i + 1)) + noise(i + 2)), p = at3(at, R, MS, [cos(a) * r * 1.35, 480 * (1 - noise(i + 6) * 0.6) - 420 * t * t, sin(a) * r - 60]), near1 = near0 * clamp(p[1] / 70, 0, 1), q = P.proj(p), z = P.proj(add(p, [0, 150 + 260 * t, 0])); if (q && z && p[1] > 0) runs.push(() => { const w = clamp(15 * P.f / q[2], 1, 9); line(b, [q, z], rgba('#cfeaf4', 0.42 * near1 * wet * min(1, t * 8) * (1 - t) ** 0.5), w); line(b, [q, z], rgba(white, 0.5 * near1 * wet * min(1, t * 8) * (1 - t)), w * 0.35); }); }
+        // All of it lies in one place before the machine, so no run of water jumps behind it and back.
+        if (runs.length) items.push({ last: true, ...depth.spot(P, atSea(P, at3(at, R, MS, [0, 330, 0]), 900), () => { for (const f of runs) f(); }) }); }
+      // Surf round its waist.
+      if (wl) { const foam = 1 - m.fall; for (let i = 0; i < 26; i++) { const a = i / 26 * tau, q = P.proj([at[0] + cos(a) * 500, 4, at[2] + sin(a) * 440]); if (!q) continue; dot3(items, P, [at[0] + cos(a) * 500, 4, at[2] + sin(a) * 440], () => { const r = (60 + 26 * sin(T * 2.3 + i * 1.9)) * P.f / q[2]; b.fillStyle = rgba('#eefafb', 0.7 * foam); b.beginPath(); b.ellipse(q[0], q[1], r, r * 0.3, 0, 0, tau); b.fill(); }, 40); } } if (wl) for (let j = 0; j < 4; j++) { const u = frac(T * 0.32 + j / 4); space.ringOn(b, P, at[0], at[2], 520 + 420 * u, rgba('#e6f8fa', 0.75 * (1 - u) * min(1, u * 7) * (1 - m.fall)), clamp(30 * P.f / wl[2] * (1 - u * 0.6), 1, 16), 2, 36); }
+    // Smoke from the stacks.
+    for (let k = 0; k < 3; k++) for (let i = 0; i < (LITE ? 3 : 5); i++) { const t = frac(T * 0.16 + i / 5 + k * 0.13), p = add(at3(at, R, MS, [(k - 1) * 135, 740 + 70 * (k === 1), 215]), [120 * t, 620 * t, 60 * t * sin(k)]), q = P.proj(p); if (q && p[1] > 0) dot3(items, P, p, () => billow(b, smokes()[i % 2], q[0], q[1], (70 + 240 * t) * P.f / q[2], 0.75 * m.up * (1 - m.fall) * min(1, t * 6) * (1 - t), i + t), 10); }
+    return m;
+  }
+
+  // ================= Things made of steel, light and steam. =================
+  function dayLight(P, S, pts = []) {
+    const cols = skyCols(S);
+    return beams(lamps({ sun: S.el > -4 ? { dir: S.dir[1] < 0.05 ? norm([S.dir[0], 0.05, S.dir[2]]) : S.dir, col: S.col, power: 0.1 + 1.15 * S.power } : null, amb: 0.42 + 0.15 * S.day, sky: cols[1], ground: tint('#2a2420', '#8a6a4c', S.day), rim: cols[3], haze: [cols[3], 2500, 16000, 0.5], points: pts }), P.pos);
+  }
+  // Sparks: each a short streak along its own way, white hot, then orange, then out.
+  function sparks(c, P, from, T, n, o = {}) {
+    if ((o.a ?? 1) < 0.02) return;
+    lay(c, () => { for (let i = 0; i < n; i++) { const life = (o.life || 1.1) * (0.6 + 0.8 * noise(i + 3)), t = frac(T / life + noise(i)) * life, a = noise(i + 7) * tau, sp = (o.speed || 260) * (0.3 + noise(i + 9)), v = [cos(a) * sp + (o.drift?.[0] || 0), (o.up || 160) * (0.3 + noise(i + 1)), sin(a) * sp + (o.drift?.[2] || 0)], at = u => add(from, [v[0] * u, v[1] * u - 480 * u * u, v[2] * u]), p = at(t); if (p[1] < (o.floor ?? -1e9)) continue; const q = P.proj(p), z = P.proj(at(max(0, t - 0.05))); if (!q || !z) continue; const k = 1 - t / life, r = clamp((o.size || 6) * P.f / q[2] * (0.5 + 0.8 * noise(i + 11)), 0.7, 5); line(c, [z, q], rgba(k > 0.6 ? '#fff6d0' : k > 0.3 ? '#ffbe50' : '#ff6a20', min(1, k * 1.5) * (o.a ?? 1)), r); } });
+  }
+  // Spray and steam off the sea stand well in front of what they rise from, so none of it swaps places with a moving plate, yet
+  // never nearer than the quay's edge.
+  const atSea = (P, p, lift) => { const v = sub(P.pos, p), l = hypot(...v) || 1; let u = min(lift, l * 0.9) / l; if (v[0] < 0) u = min(u, max(0, (2760 - p[0]) / v[0])); return add(p, v, u); };
+  function steam(items, b, P, at, T, t0, k, size = 1, n = 14, lift = 50) {
+    if (k <= 0.01) return; const all = []; // one cloud, its puffs always in the same order
+    for (let i = 0; i < some(n, 0.6); i++) { const life = 4 + 2 * noise(i), t = frac((T - t0) / life + noise(i + 2)) * life, u = t / life; if (T - t0 < t) continue; const p = add(at, [(noise(i + 4) - 0.5) * 340 * size + 130 * u * sin(i), 40 + 900 * size * u, (noise(i + 6) - 0.5) * 340 * size]), q = P.proj(p); if (!q) continue; all.push(() => billow(b, steams()[i % 3], q[0], q[1], min(900, (150 + 420 * u) * size * P.f / q[2]), k * 0.72 * min(1, u * 9) * sin(min(1, u * 1.1 + 0.04) * PI) ** 0.7 * clamp((q[2] - 60) / 520, 0, 1), i + u * 0.6)); }
+    if (all.length) items.push({ ...depth.spot(P, atSea(P, add(at, [0, 40 + 300 * size, 0]), lift + 170 * size), () => { for (const f of all) f(); }), last: true });
+  }
+  function motes(c, P, T, n, col, a) {
+    lay(c, () => { for (let i = 0; i < n; i++) { const p = add(P.pos, [(noise(i) - 0.5) * 1600 + 40 * sin(T * 0.3 + i), (noise(i + 2) - 0.5) * 900 + 30 * sin(T * 0.4 + i * 2), 260 + noise(i + 4) * 1500]), v = P.view(p); if (v[2] < 160) continue; const q = P.screen(v); disc(c, q[0], q[1], clamp(4 * P.f / v[2], 0.6, 2.4), rgba(col, a * (0.25 + 0.4 * noise(i + 6)))); } });
+  }
+  // ---- The anvil that takes the key, and the key itself: x from its middle, y up from the tip of the blade, front at -z. ----
+  const KEYH = 545, KS = 0.55, SLOT = FL + 184, outline = pts => pts.map(([x, y]) => [x - 120, KEYH - y]);
+  const anvilMesh = lazy(() => { const iron = mats.metal('#5c5a64', { metal: 0.55, spec: 1.2 }), wood = mats.matte('#7a5236'), brass = brassM(), dark = mats.matte('#141216'), stone = mats.matte('#a99c90');
+    return join(lathe([[190, 0], [190, 14], [150, 18]], 20, stone, { hard: true }), skin(lathe([[118, 14], [110, 58], [0, 58]], 16, wood, { hard: true }), i => fine(14, (c, at, o) => { for (const u of [0.3, 0.7]) ln(c, [at(u, 0), at(u + 0.04, 1)], rgba(black, 0.35), clamp(o.px * 0.03, 0.7, 7)); })), ...[24, 44].map(y => over(tube(Array.from({ length: 16 }, (_, i) => [cos(i / 16 * tau) * 118, y, sin(i / 16 * tau) * 118]), 5, 5, iron, { closed: true }), 8)),
+      move(plate([[-74, 0], [74, 0], [64, 20], [36, 32], [34, 60], [84, 82], [92, 122], [-70, 122], [-130, 114], [-176, 104], [-130, 88], [-70, 78], [-36, 58], [-38, 32], [-64, 20]], 104, iron, { bevel: 6 }), { at: [0, 58, 0], turn: [0, PI / 2, 0] }), over(box(66, 8, 116, brass, [0, 183, 0], null, { bevel: 2 }), 30), over(box(18, 3, 78, dark, [0, 188, 0], null, { bevel: 0.5 }), 44)); });
+  // The key is a solid, front and back, built on the points of its own drawing (keys/vector-keys.js, a box 240 x 545).
+  const bend = (a, k, z, n) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, v = 1 - u; return [v * v * a[0] + 2 * v * u * k[0] + u * u * z[0], v * v * a[1] + 2 * v * u * k[1] + u * u * z[1]]; });
+  const KLOOK = { sun: { ...mats.metal('#ffd250', { metal: 0.45 }) }, ray: { ...mats.metal('#ffd04f', { metal: 0.3 }) }, m0: { ...mats.paint('#efe6ca') }, m1: { ...mats.paint('#efe6ca') }, m2: { ...mats.paint('#efe6ca') }, core: { ...mats.metal('#ffd04f', { metal: 0.4 }) } };
+  const lightKey = (marks, rays) => { [RED, YEL, BLU].forEach((col, i) => { const m = KLOOK['m' + i], k = marks[i]; m.c = lin3(tint('#efe6ca', col, k)); m.emit = 0.9 * k; }); KLOOK.ray.emit = 0.85 * rays; KLOOK.ray.c = lin3(tint('#ffd04f', '#ffe890', rays)); KLOOK.sun.emit = 0.6 * rays; };
+  const keyMesh = lazy(() => {
+    const silver = mats.metal('#d4d8d9', { metal: 0.5 }), edge = mats.metal('#5b6165', { metal: 0.4 }), enamel = mats.paint('#b8573a', { spec: 0.5 }), well = mats.paint('#5d2b1c'), neck = mats.metal('#8d9395'), goldM = mats.metal('#e9bd4c', { metal: 0.5 }), groove = mats.matte('#7d5510'), hi = mats.paint('#ffeeb0'), dark = mats.matte('#2b2412'), n = LITE ? 2 : 4, K = ([x, y], z) => [x - 120, KEYH - y, z];
+    const path = [...bend([112, 14], [120, 6], [128, 14], n), ...bend([232, 236], [236, 252], [220, 252], n), ...bend([20, 252], [4, 252], [8, 236], n)], about = k => path.map(([x, y]) => [120 + (x - 120) * k, 132 + (y - 132) * k]), N = path.length, parts = [];
+    // Both faces: a bevelled silver frame round a sunk field of enamel.
+    for (const s of sides) { // -1 is the front
+      const rings = [[path, 7], [about(0.965), 13], [about(0.875), 13], [about(0.855), 8]], V = rings.flatMap(([p, z]) => p.map(q => K(q, s * z))), F = []; for (let j = 0; j < 3; j++) for (let i = 0; i < N; i++) { const k = (i + 1) % N; F.push({ v: [j * N + i, j * N + k, (j + 1) * N + k, (j + 1) * N + i], m: [edge, silver, well][j] }); } F.push({ v: Array.from({ length: N }, (_, i) => 3 * N + i), m: enamel });
+      parts.push(solid(V, F, () => [0, 0, s]));
+    }
+    parts.push(solid([...path.map(q => K(q, -7)), ...path.map(q => K(q, 7))], Array.from({ length: N }, (_, i) => ({ v: [i, (i + 1) % N, N + (i + 1) % N, N + i], m: edge }))));
+    const stud = (prof, x, y, m, s, k = 12) => move(lathe0(prof, LITE ? min(k, 9) : k, m), { at: K([x, y], s * 8), turn: [s * PI / 2, 0, 0] });
+    for (const s of sides) {
+      parts.push(stud([[31, 0], [31, 2.4], [28, 2.6]], 120, 146, dark, s, 16), stud([[28, 2], [25, 5.5], [15, 9], [0, 10.5]], 120, 146, 'sun', s, 16));
+      for (let i = 0; i < 12; i++) { const a = i * PI / 6, r1 = i % 2 ? 48 : 56, c1 = cos(a), s1 = sin(a), p = (r, w, z) => K([120 + c1 * r - s1 * w, 146 + s1 * r + c1 * w], s * z), V = [p(35, -2.6, 8), p(r1, -2.6, 8), p(r1, 2.6, 8), p(35, 2.6, 8), p(35, -1.7, 11.5), p(r1, -1.7, 11.5), p(r1, 1.7, 11.5), p(35, 1.7, 11.5)]; parts.push(solid(V, [[4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [1, 2, 6, 5]].map(v => ({ v, m: 'ray' })))); }
+      [98, 120, 142].forEach((x, i) => parts.push(stud([[9.4, 0], [9.4, 1.6], [8, 2]], x, 207, dark, s), stud([[8, 1.5], [6.6, 4.6], [3.4, 6.4], [0, 7]], x, 207, 'm' + i, s)));
+      parts.push(stud([[17.5, 0], [17.5, 7], [15, 9.5], [11.5, 9], [10.5, 5]], 120, 230, silver, s, 14), stud([[10.5, 5], [8, 8], [0, 9.5]], 120, 230, 'core', s, 12));
+    }
+    const slabM = (x0, y0, x1, y1, d, m) => move(block0(x1 - x0, y1 - y0, d, m, { y: 0, bevel: min(2, d * 0.12) }), { at: [(x0 + x1) / 2 - 120, KEYH - y1, 0] });
+    parts.push(slabM(92, 250, 148, 292, 20, neck), move(plate0([[114, 289], [158, 289], [158, 512], [140, 536], [114, 536]].map(([x, y]) => [x - 120, KEYH - y]), 14, goldM, { bevel: 1.8 }), { at: [0, 0, -7] }), ...[[96, 289, 326], [98, 348, 364], [90, 386, 402], [98, 424, 440], [90, 462, 478], [98, 500, 516]].map(([x, a, z]) => slabM(x, a, 115, z, 12.6, goldM)));
+    for (const s of sides) for (const [x, y1, w, m] of [[130, 518, 3.2, groove], [142, 510, 3.2, groove], [126.4, 518, 1.8, hi]]) { const z = s * 7.4; parts.push(solid([K([x - w / 2, 300], z), K([x + w / 2, 300], z), K([x + w / 2, y1], z), K([x - w / 2, y1], z)], [{ v: [0, 1, 2, 3], m }], () => [0, 0, s])); }
+    return loose(0.12, join(...parts));
+  });
+  const keyPoint = (k, x, y) => at3(k.at, k.R, k.scale, [x - 120, KEYH - y, -16]); // a point of the key's face, in its drawing's own 240 x 545 box
+
+  // ---- The run of the steel: a launder down from the gallery on trestles, then a stone channel through the gap to the quay. ----
+  const RUN = lazy(() => { const p = [[204, 1222, 0]]; for (let i = 1; i <= 4; i++) p.push([lerp(204, 700, i / 4), lerp(1222, FL + 14, pow(i / 4, 0.92)), 0]); for (let x = 900; x <= 2300; x += 200) p.push([x, rampY(x) + 12, 0]); return p; });
+  const runLen = lazy(() => { const R = RUN(), l = [0]; for (let i = 1; i < R.length; i++) l.push(l[i - 1] + hypot(...sub(R[i], R[i - 1]))); return l; });
+  const runAt = u => { const R = RUN(), l = runLen(), d = clamp(u, 0, 1) * l[l.length - 1]; let i = 0; while (i < l.length - 2 && d > l[i + 1]) i++; return mid(R[i], R[i + 1], (d - l[i]) / (l[i + 1] - l[i])); };
+  const troughs = lazy(() => { const iron = ironM(), stone = mats.matte('#6e6266'), stoneL = mats.matte('#8d7f7c'), steel = steelM(), R = RUN(), out = [];
+    for (let i = 0; i < R.length - 1; i++) { const a = R[i], z = R[i + 1], hi = i < 4, w = hi ? 30 : 34, h = hi ? 26 : 20, dir = norm(sub(z, a)), n = norm([-dir[1], dir[0], 0]), m = hi ? iron : stone, up = n[1] < 0 ? n.map(x => -x) : n, pr = (p, y, s) => add(add(p, up, y), [0, 0, 1], s), wall = s => solid([pr(a, -14, s * w), pr(z, -14, s * w), pr(z, h, s * w), pr(a, h, s * w), pr(a, -14, s * (w + 16)), pr(z, -14, s * (w + 16)), pr(z, h, s * (w + 16)), pr(a, h, s * (w + 16))], [{ v: [0, 1, 2, 3], m }, { v: [4, 5, 6, 7], m, d: hi ? riv(6, 0.014) : courses(i) }, { v: [3, 2, 6, 7], m: hi ? steel : stoneL, d: slabs(i) }, ...(i ? [] : [{ v: [0, 3, 7, 4], m }])]), bed = solid([pr(a, -6, -w), pr(z, -6, -w), pr(z, -6, w), pr(a, -6, w), pr(a, -24, -w - 16), pr(z, -24, -w - 16), pr(z, -24, w + 16), pr(a, -24, w + 16)], [{ v: [0, 1, 2, 3], m: mats.matte('#2a2228') }, ...(hi ? [{ v: [4, 5, 6, 7], m }] : [])]);
+      const legs = []; if (hi && i > 0) { const y0 = a[1] - 30; for (const s of sides) legs.push(tube([[a[0], y0, s * 40], [a[0] + 10, FL, s * 90]], 9, 6, steel)); for (let y = FL + 90; y < y0 - 40; y += 170) { const k = (y0 - y) / (y0 - FL); legs.push(tube([[a[0] + 10 * k, y, -40 - 50 * k], [a[0] + 10 * k, min(y0, y + 130), 40 + 50 * k * 0.6]], 5, 5, steel)); } }
+      const l = runLen(), all = l[l.length - 1]; out.push({ mid: mid(a, z, 0.5), base: join(bed, ...legs), wall: [wall(-1), wall(1)], u0: l[i] / all, u1: l[i + 1] / all }); }
+    return out; });
+  // u0 to u1 of the run is full of steel. Bright in the middle, a dark crust at the edges, slag riding along on it.
+  function steelRun(items, b, c, P, B, T, u0, u1, k = 1) {
+    if (without('steel')) return; const L = runLen().at(-1);
+    for (const g of troughs()) {
+      const n = max(2, round((g.u1 - g.u0) * (LITE ? 40 : 70)));
+      for (let e = 0; e < n; e++) {
+        const i = e + round(g.u0 * 900), a = lerp(g.u0, g.u1, e / n), z = lerp(g.u0, g.u1, (e + 1) / n); if (z <= u0 || a >= u1) continue; const ua = max(a, u0), uz = min(z, u1), p = runAt(ua + 1e-6), q = runAt(uz - 1e-6), v = P.view(mid(p, q, 0.5)); if (v[2] < -150) continue; const px = P.f / max(80, v[2]);
+        const up = [0, 5, 0], Q = w => [add(add(p, up), [0, 0, 1], -w), add(add(q, up), [0, 0, 1], -w), add(add(q, up), [0, 0, 1], w), add(add(p, up), [0, 0, 1], w)], f1 = 0.5 + 0.5 * sin(ua * L * 0.021 - T * 5.2), f2 = 0.5 + 0.5 * sin(ua * L * 0.013 - T * 3.7 + 2);
+        dot3(items, P, add(mid(p, q, 0.5), [0, 12, 0]), () => {
+        flat(b, P, Q(33), tint('#b8300a', '#e8560f', f1), tint('#b8300a', '#e8560f', f1), 0.8); flat(b, P, Q(24 + 3 * f2), tint('#ff8a1e', '#ffab34', f2)); flat(b, P, Q(13 + 4 * f1), tint('#ffd35c', '#fff0b0', f1)); flat(b, P, Q(4 + 3 * f2), '#fffbe6');
+        // Slag, long and thin with the flow.
+        for (let s = 0; s < 2; s++) { const r = frac(noise(i * 3 + s) + T * 0.9), z0 = (noise(i * 5 + s + floor(T * 0.9 + noise(i * 3 + s))) - 0.5) * 44, w0 = mid(p, q, r * 0.7), w1 = mid(p, q, r * 0.7 + 0.3); seg(b, P, add(w0, [0, 7, z0]), add(w1, [0, 7, z0 * 0.9]), rgba(s ? '#8a2408' : '#fff6d0', 0.6 * min(1, 5 * r, 5 * (1 - r))), max(0.8, (s ? 5 : 3) * px)); }
+        lay(c, () => { c.lineCap = 'butt'; seg(c, P, add(p, [0, 12, 0]), add(q, [0, 12, 0]), rgba('#ff7a24', 0.13 * k), min(240, 300 * px)); seg(c, P, add(p, [0, 12, 0]), add(q, [0, 12, 0]), rgba('#ffa040', 0.16 * k), min(120, 130 * px)); });
+        });
+      }
+    }
+  }
+  // ---- The mould on its hinge at the edge of the quay, and the hip frame (part 2, as the bay's robot has it) cast in it. ----
+  const MX = 2425, HINGE = [2596, 134, 0], RFLAT = [0, -1, 0, 0, 0, -1, 1, 0, 0], HIPV = [0, 0, 0];
+  const CAST = { k: 0, v: 0, out: 0, in: 0 }; // heat, how full, whether the part has left
+  const cavity = [[-0.38, -0.055], [-0.12, -0.055], [-0.12, -0.118], [0.12, -0.118], [0.12, -0.055], [0.38, -0.055], [0.38, 0.055], [0.12, 0.055], [0.12, 0.118], [-0.12, 0.118], [-0.12, 0.055], [-0.38, 0.055]];
+  const mouldMesh = lazy(() => { const sand = mats.matte('#7d6a5c'), iron = ironM(), brass = brassM(), W = 320, D = 560, H = 104;
+    const top = (c, at, o) => { const P2 = cavity.map(([u, v]) => at(0.5 + v * 1.45, 0.5 + u)), w4 = 1.1 * clamp(o.px * 0.004, 0.6, 7); for (let i = 0; i < 40; i++) { const p = at(noise(i), noise(i + 9)); fl(c, FOUR.map(d => [p[0] + d[0] * w4, p[1] + d[1] * w4]), rgba(i % 2 ? black : '#ffe0b8', 0.25)); } layer1(c);
+      const gate = [at(0, 0.485), at(0.24, 0.47), at(0.24, 0.53), at(0, 0.515)]; for (const q of [P2, gate]) { shape(c, q); c.fillStyle = '#1c1416'; c.fill(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = clamp(o.px * 0.012, 1, 7); c.stroke(); }
+      if (CAST.in > 0) { shape(c, P2); c.fillStyle = rgba(hotSteel(0.77), CAST.in); c.fill(); }
+      if (CAST.v > 0.01 && !CAST.out) { const m = at(0.5, 0.5), e = at(0.5, 0.9), r = max(8, hypot(m[0] - e[0], m[1] - e[1])), g = c.createRadialGradient(m[0], m[1], 0, m[0], m[1], r * 1.1), k = CAST.k; g.addColorStop(0, tint('#c02a10', '#fffbe4', k)); g.addColorStop(0.5, tint('#a02410', '#ffd060', k)); g.addColorStop(1, tint('#80200e', '#ff8a24', k)); c.save(); shape(c, P2); c.clip(); c.globalAlpha *= min(1, CAST.v * 2); c.fillStyle = g; const s = clamp(CAST.v * 1.2, 0, 1); c.beginPath(); const e1 = at(1, 0.5), rx = hypot(e1[0] - m[0], e1[1] - m[1]); c.ellipse(m[0], m[1], max(1, r * 1.5 * s + rx * 0.4 * s), max(1, r * 1.5 * s), 0, 0, tau); c.fill(); c.restore(); if (CAST.v > 0.2) { shape(c, P2); c.strokeStyle = rgba('#ffd890', 0.7 * CAST.v * k); c.lineWidth = clamp(o.px * 0.008, 1, 7); c.stroke(); } { const ga = rise(CAST.v, 0.01, 0.15) * (1 - rise(CAST.v, 0.8, 1)); if (ga > 0) { shape(c, gate); c.fillStyle = rgba('#ffc650', ga); c.fill(); } } } };
+    const sideD = fine(20, (c, at, o) => { for (const v of [0.2, 0.8]) ln(c, [at(0, v), at(1, v)], rgba(black, 0.4), clamp(o.px * 0.02, 1, 7)); studs(Array.from({ length: 9 }, (_, i) => [(i + 0.5) / 9, 0.5]), 0.014)(c, at, o); }), sd = { m: iron, d: sideD };
+    return join(box(W, H, D, sand, [0, H / 2, 0], null, { bevel: 5, sides: { top: { d: fine(8, top) }, front: sd, back: sd, left: sd, right: sd } }), ...[-240, 240].map(z => over(box(W + 16, H + 10, 26, iron, [0, H / 2, z], null, { bevel: 3, sides: { top: { d: riv(6, 0.012) } } }), 6)), ...sides.map(s => tube([[W / 2 + 6, 6, s * 292], [W / 2 + 6, 6, s * 312]], 20, 9, iron))); });
+  const tiltAt = T => 1.02 * rise(T, C2.slab, C2.slab + 2.6) * (1 - rise(T, 108, 114)), mouldPlace = T => { const R = turn(0, 0, -tiltAt(T)); return { at: at3(HINGE, R, 1, [MX - HINGE[0], 0, 0]), R }; };
+  // Part 2 as the bay draws it: a bar, a block across its middle, and a round slotted bolt at each end. One look from cold to white hot.
+  const HOT = { ...botLook().frame }, COLD = { ...HOT }, BOLT = { ...mats.metal('#46535b', { metal: 0.4 }) }, RIM = { ...mats.metal('#c5ceca', { metal: 0.5 }) }, BC = [{ ...BOLT }, { ...RIM }], HLOOK = { frame: HOT, bolt: BOLT, rim: RIM, slot: mats.matte('#17232a') };
+  const HIP = lazy(() => { const M = bot2().bones.hips, lo = [0, 1, 2].map(i => min(...M.V.map(v => v[i]))), hi = [0, 1, 2].map(i => max(...M.V.map(v => v[i]))), y = hi[1] - 12, mx = (lo[0] + hi[0]) / 2, front = lo[2] + 1.6, back = hi[2], bits = []; for (const [z, t] of [[front, -PI / 2], [back - 1.6, PI / 2]]) for (const s of sides) bits.push(move(lathe0([[4.6, 0], [4.6, 1], [3.4, 1.2]], 10, 'rim'), { at: [mx + s * 36, y, z], turn: [t, 0, 0] }), move(lathe0([[3.4, 0.9], [0, 1.1]], 10, 'bolt'), { at: [mx + s * 36, y, z], turn: [t, 0, 0] }), move(block0(5, 0.5, 1.1, 'slot', { y: 0, bevel: 0 }), { at: [mx + s * 36, y, z], turn: [t, 0, 0.59] })); return loose(0.3, join(M, ...bits)); });
+  const hotSteel = u => { const L = [[0.12, '#7a2410'], [0.3, '#c8320e'], [0.5, '#f0601a'], [0.7, '#ffa83a'], [0.86, '#ffd878'], [1, '#fff6dc']]; let i = 0; while (i < L.length - 2 && u > L[i + 1][0]) i++; return tint(L[i][1], L[i + 1][1], clamp((u - L[i][0]) / (L[i + 1][0] - L[i][0]), 0, 1)); };
+  function heatHip(k) { const h = (m, c0, u) => { m.c = u < 0.002 ? c0.c : u < 0.12 ? c0.c.map((v, i) => lerp(v, lin3('#7a2410')[i], u / 0.12)) : lin3(hotSteel(u)); m.emit = clamp(u * 1.5, 0, 1); m.metal = lerp(c0.metal, 0.05, min(1, u * 3)); m.spec = lerp(c0.spec, 0.15, min(1, u * 2)); }; h(HOT, COLD, k); h(BOLT, BC[0], k * 0.92); h(RIM, BC[1], k); }
+  const DIP = [2850, -70, 0];
+  function hipAt2(T) {
+    const m = mouldPlace(T), t1 = C2.slab + 2.1, t2 = C2.sink, s = rise(T, C2.slab + 1.2, t1), inM = u => at3(m.at, m.R, 1, [lerp(0, 210, u), lerp(70, 146, rise(u, 0, 0.45)), 0]); // it comes up out of the mould before it slides
+    if (T < t1) return { at: inM(s * s), R: mul(m.R, RFLAT) };
+    if (T < t2) { const u = (T - t1) / (t2 - t1), a = inM(1); return { at: [lerp(a[0], DIP[0], u), lerp(a[1], -40, u * u), 0], R: mul(turn(0, 0, -1.02 - 0.7 * u), RFLAT) }; }
+    const h = rise(T, C2.haul, C2.aboard), hk = hookOf(shipAt(T)), hang = add(hk, [0, -lerp(300, 118, h), 0]); if (T < C2.haul) return { at: [DIP[0], lerp(-40, -150, rise(T, t2, t2 + 1.4)), 0], R: mul(turn(0, 0, -1.72), RFLAT) };
+    return { at: mid([DIP[0], -150, 0], hang, min(1, h * 1.02)), R: turn(0.06 * sin(T * 1.5), PI / 2 + 0.1 * sin(T * 0.8) * (1 - h * 0.5), 0.04 * sin(T * 1.1)) };
+  }
+  // ---- Where the ship is: [east, north, heading of the bow in degrees from north]. ----
+  const YOUT = DAZ / deg, atDock = (x, z) => { const p = dockAt([x, 0, z]); return [p[0], p[2]]; };
+  // Its way out at dusk: past the pier heads, then round to the south-west, into the last light.
+  const off = (e, n) => [DAT[0] + 1299 + e, DAT[2] + 750 + n];
+  const WAY = lazy(() => route([[0, [5600, 3600, 180]], [34, [5380, 1050, 180]], [42, [5330, -620, 180]], [ACT2, [5000, -2400, 200]], [66, [4700, -1500, 330]], [78, [4300, -1050, 340]], [98, [4280, -1000, 340]], [105, [3900, -260, 60]], [109, [3254, 0, 90]], [111.6, [3258, 0, 90]], [ACT3 - 0.02, [3560, -60, 96]], [ACT3, [...atDock(90, -2300), YOUT]], [125, [...atDock(0, -1318), YOUT]], [152, [...atDock(0, -1318), YOUT]], [158.6, [...off(227, -1704), 150]], [163, [...off(330, -2080), 205]], [167, [...off(20, -2240), 258]], [172, [...off(-720, -2260), 270]], [END + 4, [...off(-1700, -2260), 270]]].map(([t, v]) => [t, v])));
+  function shipAt(T) {
+    const W = WAY(), z = ACT3 - 0.021, on = t => T < ACT3 ? min(t, z) : max(t, ACT3), v = W(on(T)), a = v[2] * deg, d = [sin(a), 0, cos(a)], t0 = on(T - 0.3), t1 = on(T + 0.3), w = W(t1), u = W(t0), cut = hypot(w[0] - u[0], w[1] - u[1]) / max(0.2, t1 - t0);
+    return { at: [v[0], 0, v[1]], yaw: atan2(d[2], -d[0]), speed: clamp(cut / 200, 0, 1) };
+  }
+  const hookOf = s => at3(s.at, turn(0, s.yaw, 0), 1, HOOK);
+  // The hanging part, with slings to its two ends.
+  function hipItem(items, b, P, B, hip, o = {}) {
+    thing(items, b, P, HIP(), { at: hip.at, R: hip.R, scale: RS }, B, { look: HLOOK, cut: true, no: 7, floor: o.water ? 0 : undefined });
+    if (o.rope) for (const s of sides) wire(items, b, P, o.rope, mid(o.rope, at3(hip.at, hip.R, RS, [s * 40, 7, 0]), o.down ?? 1), '#1e2026', 3.4);
+  }
+
+  const open1 = M => { M.open = true; return M; }; // a heap with air in it: its pieces are sorted one by one
+  // What lies about on the quay: ingots, crates, barrels, chain, a rack of tongs and ladles, lamps.
+  const QUAY = lazy(() => {
+    const wood = mats.matte('#8a6040'), rust = mats.paint('#b4552f', { spec: 0.25 }), iron = ironM(), steel = steelM(), brass = brassM(), ingot = mats.metal('#c2c8ce', { metal: 0.6 }), blue = mats.paint('#3f6f9a'), out = [], put = (M, x, z, y = 0) => out.push({ M, at: [x, x > 2325 ? 132 : meshY(hypot(x, z), atan2(x, z)) + 1, z], R: turn(0, y, 0) });
+    const crate1 = (s, m = wood) => block(s, s, s, m, { y: 0, bevel: 2, sides: Object.fromEntries(['front', 'back', 'left', 'right', 'top'].map(k => [k, { d: panel({ inset: 0.1, v: [0.36, 0.64], a: 0.45 }) }])) }), barrel = lathe([[0, 0], [20, 0], [25, 17], [25, 38], [20, 56], [0, 56]], 12, rust);
+    const pile = n => open1(join(...[0, 1, 2].flatMap(l => Array.from({ length: n - l }, (_, i) => move(plate0([[-12, 0], [12, 0], [8, 12], [-8, 12]], 78, ingot, { bevel: 0 }), { at: l % 2 ? [0, l * 12, (i - (n - 1 - l) / 2) * 26] : [(i - (n - 1 - l) / 2) * 26, l * 12, 0], turn: [0, l % 2 ? PI / 2 : 0, 0] })))));
+    const coil = join(...[0, 1, 2].map(k => move(tube0(Array.from({ length: 14 }, (_, i) => [cos(i / 14 * tau) * (30 - k * 3), 0, sin(i / 14 * tau) * (30 - k * 3)]), 6, 5, iron, { closed: true }), { at: [0, 6 + k * 10, 0] }))), rack = join(...[-60, 60].map(x => tube([[x, 0, 0], [x, 96, 0]], 5, 6, steel)), tube([[-64, 92, 0], [64, 92, 0]], 4, 6, steel), ...[-40, -14, 14, 40].map((x, i) => join(tube([[x, 92, -4], [x + 3, 14, -12]], 3, 5, iron), move(i % 2 ? ball(11, brass, 8, 5) : box(18, 14, 8, iron, [0, 0, 0]), { at: [x + 3, 14, -12] }))));
+    put(pile(5), 2235, -330, 0.4); put(pile(4), 2150, -392, 1.2); put(join(crate1(62), move(crate1(46, blue), { at: [4, 62, 0], turn: [0, 0.5, 0] })), 2395, -430, 0.3); put(crate1(54), 2478, -470, -0.4); put(barrel, 2330, -352); put(barrel, 2374, -340); put(coil, 2512, -300); put(rack, 2262, -196, 0.9);
+    put(join(crate1(58, blue), move(crate1(50), { at: [66, 0, 8], turn: [0, 0.2, 0] })), 2300, 400, 0.6); put(barrel, 2400, 372); put(barrel, 2442, 398); put(pile(4), 2170, 372, 0.2); put(coil, 2520, 330); put(crate1(60), 2486, 520, 0.5); put(barrel, 2060, -300); put(crate1(52), 2010, -350, 0.8); put(coil, 2300, -560); put(pile(4), 2440, -590, 0.1); return out;
+  });
+
+  // ================= The whole island, for any shot. =================
+  function world(b, c, P, S, B, T, X, Y, o = {}) {
+    const items = [], cols = skyCols(S), list = MIRRORS(); skyAndSea(b, c, P, X, Y, S, T); shore(b, P, S, T); landItems(items, b, P, S, B, T); if (P.pos[1] > 118) items.inlay = [S, o.rays || (() => 0.25)];
+    forgeItems(items, b, c, P, S, B, T, o); steelRun(items, b, c, P, B, T, o.u0 || 0, o.u1 || 0);
+    if (tiltAt(T) > 0) thing(items, b, P, mouldMesh(), mouldPlace(T), B, { cut: true, no: 8 }); if (o.key) thing(items, b, P, keyMesh(), o.key, o.keyLight || B, { look: KLOOK, cut: true, no: 9 });
+    mirrorItems(items, b, P, S, T, list, cols, o.way); if (o.dock) dockItems(items, b, c, P, B, T, S, o.dock); items.still = o.dock ? STILL3() : STILL(); items.way = o.way; items.dock = !!o.dock;
+    return items;
+  }
+  // All that never moves, in one depth tree: the ground, the forge, the yard, the quay and, in the third act, the dock.
+  const LOOSE = { land: 4, anvil: 4, trough: 6, quay: 3, mould: 3 };
+  function still(dock) {
+    const L = [], put = (M, pl = {}, o = {}) => { const q = depth.bake(M, pl), lo = [0, 1, 2].map(i => min(...q.V.map(v => v[i]))), hi = [0, 1, 2].map(i => max(...q.V.map(v => v[i]))); q.c = mid(lo, hi, 0.5); q.r = hypot(...sub(hi, lo)) / 2; Object.assign(q, o); q.slack ??= LOOSE[o.name] ?? 5; L.push(q); }, small = { least: LITE ? 9 : 4, atom: true };
+    for (const q of landBits()) put(q.M, {}, { name: 'land' }); put(towerMesh(), { at: [0, FL, 0] }, { name: 'tower' }); put(anvilMesh(), { at: PED }, { name: 'anvil' }); put(quayMesh(), {}, { name: 'quay' }); put(mouldMesh(), mouldPlace(0), { name: 'mould' }); for (const g of troughs()) put(join(g.base, ...g.wall), {}, { name: 'trough' });
+    for (const o of YARD()) put(o.M, o, { ...small, atom: !o.M.open, name: 'yard' }); for (const o of QUAY()) put(o.M, o, { ...small, atom: !o.M.open, name: 'prop' }); for (const x of [620, 760]) { put(cartMesh(), cartPlace(x), small); put(cartLoad(), cartPlace(x, 66), small); }
+    for (const k of ROCKS()) put(k.tall ? move(rockMesh()[k.k], { scale: [1, k.tall, 1] }) : rockMesh()[k.k], { at: k.at, R: turn(0, k.y, 0), scale: k.s }, small);
+    if (dock && !without('dock')) { const K = dockParts(), pl = { at: DAT, R: DR }; for (const M of [K.back, ...K.piers, ...K.legs, ...K.low, ...K.decks.flat().map(q => q.M), K.top, K.cabin, K.crates]) put(M, pl); for (const q of bot1().parts(BOTPL, {})) put(q.M, q.place, { look: botLook() }); }
+    L.push(INLAY().M); return depth.tree(L, { plan: PLAN[LITE ? 1 : 0][dock ? 1 : 0], first: [1, 0, 0, 2700] }); // first cut: the quay's edge, so all that stands in the sea stays behind the land, or before it
+  }
+  const STILL = lazy(() => still(false)), STILL3 = lazy(() => still(true));
+  // What is too small to matter in a take is left out of all of it, so nothing comes or goes while the camera runs.
+  function finish(b, P, B, items, T) {
+    const W = items.way, faces1 = [], only = SHOW.of(items.dock ? 1 : 0, items.still); let part = -1; for (const M of items.still.parts) { part++; if (M.least && W) { if (M.way !== W) { M.way = W; M.out = biggest(W, M.c, M.r) < M.least; } if (M.out) continue; } if (M.name === 'mould' && tiltAt(T) > 0) continue; for (const f of faces(b, P, M, {}, null, { beams: B, look: M.look, only, part })) faces1.push(f); }
+    if (items.inlay) inlayItems(faces1, b, ...items.inlay);
+    depth.paint(P, items.still, faces1, items, seen1, only);
+  }
+  const aimAll = (T, S) => { const list = MIRRORS(); for (const m of list) m.st = mirrorState(m, T, S); return { list, focus: clamp(list.reduce((s, m) => s + (m.st.at === FOCUS ? m.st.lit : 0), 0) / list.length, 0, 1), fight: clamp(list.reduce((s, m) => s + (m.st.at !== FOCUS ? m.st.lit : 0), 0) / list.length * 1.6, 0, 1) }; };
+  // Which way the sun wheel faces: up at rest, tipped to the camera's side to gather, at the machine, at the dock.
+  function wheelAt(T) {
+    const rest = [0, 1, 0], sum = norm([-0.42, 1, -0.34]), mon = norm(sub(monsterHit(T), WHEEL)), weld = norm(sub(HIPWELD(), WHEEL)); let n = rest;
+    const go = (to, a, z) => { const u = rise(T, a, z); if (u > 0) n = norm(mid(n, to, u)); }; go(sum, 38, 44); go(rest, 57, 62); go(mon, 78, 81.5); go(rest, 96, 102); go(weld, 138.4, 141.2); go(rest, 152, 158); return n;
+  }
+
+  // ================= Act 1: first light. The key wakes the forge and the crater turns to meet the sun. =================
+  const C1 = { seat: 8.5, turn: 10.4, marks: 13.4, rays: 15, ship: 34.4, up: 41.4 };
+  const cam1 = takes([
+    [0, [[0, [-1075, 640, -96], [-450, 625, 0], 760, 900], [6, [-1010, 622, -66], [-450, 622, 0], 760, 900], [C1.turn, [-985, 606, -40], [-450, 612, 0], 760, 900], [C1.marks + 0.9, [-830, 640, -440], [-440, 605, 0], 740, 860], [17, [-1180, 1250, -1080], [-160, 560, 0], 700, 700], [21, [-880, 3500, -1020], [70, 300, 0], 640, 640], [25.4, [-480, 3800, -720], [90, 300, 0], 640, 640]]],
+    [25.4, [[25.4, [-2330, 1090, 800], [200, 800, 300], 760, 960], [C1.ship, [-2150, 1040, 750], [330, 820, 270], 760, 960]]],
+    [C1.ship, [[C1.ship, [4420, 96, -330], [5330, 150, 120], 720, 760], [C1.up, [4480, 110, -520], [5330, 150, -330], 720, 760]]],
+    [C1.up, [[C1.up, [-1650, 1160, -950], [0, 1230, 0], 700, 620], [47, [-1090, 1720, -630], [0, 1490, 0], 720, 640], [ACT2, [-680, 1690, -390], [0, 1470, 0], 720, 640]]]
+  ]);
+  function keyAt(T, from) {
+    const slot = [PED[0], SLOT + 2, PED[2]], s = KS, sink = rise(T, 6.2, C1.seat), turnU = rise(T, C1.turn, C1.marks), yaw = PI / 2 + turnU * PI / 2;
+    const seated = { at: add(slot, [0, -253 * s * sink + 6 * (1 - sink), 0]), R: turn(0, PI - yaw, 0), scale: s };
+    const u = rise(T, 1.2, 6.2); if (u >= 1 || !from) return seated;
+    const P0 = cam1(0.0001), z0 = 700, s0 = from.w / 240 * z0 / P0.f, c0 = unview(P0, [from.x * z0 / P0.f, -from.y * z0 / P0.f, z0]), start = add(c0, [0, -KEYH * 0.5 * s0, 0]);
+    const e = u * u * (3 - 2 * u);
+    return { at: add(mid(start, seated.at, e), [0, 60 * sin(e * PI), 0]), R: turn(0, lerp(P0.yaw, PI - yaw, e), 0), scale: lerp(s0, s, e) };
+  }
+  function act1(b, c, T, X, Y, o = {}) {
+    const S = sunAt(T), P = cam1(T), { list, focus } = aimAll(T, S);
+    const marks = [0, 1, 2].map(i => rise(T, C1.marks + i * 0.45, C1.marks + 0.5 + i * 0.45)), rays = rise(T, C1.rays, C1.rays + 1.6), fire = 0.12 + 0.88 * rise(T, C1.marks + 0.3, C1.rays + 0.8);
+    const pts = [{ at: [-330, FL + 150, 0], col: '#ff9a50', power: (0.35 + 1.1 * fire) * (1 - 0.7 * S.day), reach: 330 }, { at: [-760, FL + 320, -260], col: '#c8d4ff', power: 0.5 * (1 - S.day), reach: 420 }]; if (focus > 0) pts.push({ at: FOCUS, col: '#fff0c0', power: 0.9 * focus, reach: 380 });
+    lightKey(marks, rays); const K = keyAt(T, o.from), KB = T < C1.ship ? beams(lamps({ sun: { dir: [-0.6, 0.7, -0.4], col: '#ffe6c0', power: 0.75 + 0.4 * S.power }, amb: 0.55, sky: '#c8d4f0', ground: '#7a4a30' }), P.pos) : null;
+    const B = dayLight(P, S, pts), melt = rise(T, 42, 51), items = world(b, c, P, S, B, T, X, Y, { way: cam1.way(T), key: K, keyLight: KB, fire, rays: i => clamp((T - C1.rays - 0.5 - ((i + 6) % 12) * 0.13) / 2.6, 0, 1), focus, melt, level: 0.86, wheel: wheelAt(T) });
+    shipItems(items, b, c, P, B, T, shipAt(T), { speed: 0.8, lamp: 1, search: 0.9 * (1 - rise(T, 37, 40)) });
+    finish(b, P, B, items, T);
+    if (T < C1.ship) {
+      const k = (1 - rise(T, 24, 29)) * clamp(dot(app(K.R, [0, 0, -1]), norm(sub(P.pos, keyPoint(K, 120, 200)))) * 4, 0, 1); if (T > C1.marks - 1 && k > 0) { [RED, YEL, BLU].forEach((col, i) => spot(c, P, keyPoint(K, 98 + i * 22, 207), 30, col, 0.75 * marks[i] * k)); spot(c, P, keyPoint(K, 120, 146), 84, gold, 0.6 * rays * k); }
+      if (T > C1.seat - 0.3 && T < C1.seat + 1.6) sparks(c, P, [PED[0], SLOT + 8, 0], T, some(46), { speed: 210, up: 230, size: 4, life: 0.8, a: hold(T, C1.seat - 0.3, C1.seat, C1.seat + 0.5, C1.seat + 1.6) });
+      if (T > C1.marks && T < 22) sparks(c, P, [-250, FL + 90, 0], T, some(40), { speed: 90, up: 300, size: 4, life: 1.5, drift: [-120, 0, 0], a: 0.8 * hold(T, C1.marks, C1.rays, 20, 22) });
+    }
+    if (T > 25) mirrorBeams(c, P, S, T, list); focusGlow(c, P, focus, S.col);
+    if (T > C1.up) { cone(c, P, add(WHEEL, [0, -20, 0]), add(POT, [0, 60, 0]), 170, 60, '#ffdf90', 0.9 * focus, T, 40); sparks(c, P, add(POT, [0, 80, 0]), T, some(60), { speed: 110, up: 230, size: 4.5, a: melt }); }
+    motes(c, P, T, some(60), tint(S.col, white, 0.4), 0.3 + 0.3 * S.day);
+  }
+
+  // ================= Act 2: the forge. Heat from the sky, a shape cut in the land, the sea to cool it. =================
+  const C2 = { tip: 56.6, pour: 58, fill: 65.2, full: 69, slab: 100.6, sink: 103.6, haul: 108.2, aboard: 111.8 };
+  const cam2 = takes([
+    [ACT2, [[ACT2, [-680, 1690, -390], [0, 1470, 0], 720, 640], [57.4, [-430, 1560, -500], [60, 1400, 0], 720, 640]]],
+    [57.4, [[57.4, [640, 1390, -560], [160, 1210, 0], 700, 640], [60, [900, 1130, -640], [340, 960, 0], 700, 640], [62.6, [1290, 500, -400], [1050, 320, 0], 700, 780], [65.4, [2010, 380, -360], [2290, 205, 0], 700, 800], [M2.rise, [2090, 420, -430], [2450, 200, 20], 700, 800]]],
+    [M2.rise, [[M2.rise, [1880, 330, -420], [2900, 420, 40], 680, 760], [76.6, [1800, 300, -330], [3050, 600, 50], 680, 720]]],
+    [76.6, [[76.6, [2080, 330, 520], [2960, 720, 40], 700, 660], [79.8, [2010, 350, 600], [2900, 640, 40], 700, 660]]],
+    [79.8, [[79.8, [-1080, 1420, -980], [2300, 700, 60], 1120, 900], [84.4, [-800, 1330, -860], [2500, 700, 60], 1180, 940]]],
+    [84.4, [[84.4, [2140, 600, -1080], [3180, 660, 40], 700, 700], [93.6, [2230, 520, -900], [3230, 660, 40], 700, 700]]],
+    [93.6, [[93.6, [2020, 560, -1330], [3250, 470, 40], 680, 800], [C2.slab - 0.4, [1960, 480, -1260], [3250, 380, 40], 680, 800]]],
+    [C2.slab - 0.4, [[C2.slab - 0.4, [2700, 450, -640], [2520, 200, 0], 700, 700], [C2.sink, [2980, 270, -640], [2745, 130, 0], 720, 740], [107.6, [3060, 210, -700], [2850, 120, 0], 720, 760]]],
+    [107.6, [[107.6, [2990, 170, -820], [2920, 120, 0], 700, 760], [112, [3010, 150, -600], [2960, 130, 0], 700, 700], [ACT3, [3190, 160, -700], [3240, 150, -20], 700, 700]]]
+  ]);
+  function act2(b, c, T, X, Y) {
+    const S = sunAt(T), P = cam2(T), { list, focus, fight } = aimAll(T, S), m0 = monsterAt(T);
+    const tip = 0.62 * rise(T, C2.tip, C2.pour) * (1 - rise(T, 66, 69)), flow = rise(T, C2.pour + 0.3, C2.fill), drain = rise(T, C2.fill + 1.4, C2.full + 1), left = 1 - rise(T, C2.pour, C2.fill + 1.6);
+    CAST.v = rise(T, C2.fill - 0.2, C2.full); CAST.k = T < C2.slab ? 1 - 0.16 * rise(T, C2.full, C2.slab) : 0.62; CAST.out = T >= C2.slab - 0.4; CAST.in = CAST.out ? 1 - rise(T, C2.slab + 1.7, C2.slab + 2.4) : 0;
+    const k = T < C2.sink ? 0.66 - 0.06 * rise(T, C2.slab, C2.sink) : 0.6 * (1 - rise(T, C2.sink, C2.sink + 4.6)); heatHip(k); const hip = hipAt2(T), on = T >= C2.slab - 0.4;
+    const pts = [{ at: FOCUS, col: '#fff0c0', power: lerp(0.9, 0.8, rise(T, ACT2, ACT2 + 5)) * focus, reach: 380 }], first = 1 - rise(T, ACT2, ACT2 + 5); if (first > 0) pts.unshift({ at: [-330, FL + 150, 0], col: '#ff9a50', power: 1.45 * (1 - 0.7 * S.day) * first, reach: 330 }, { at: [-760, FL + 320, -260], col: '#c8d4ff', power: 0.5 * (1 - S.day) * first, reach: 420 }); // the first act's lamps go out slowly
+    if (flow > 0 && drain < 1) for (const [u, on1] of [[min(flow, 1), rise(flow, 0, 0.1) * (1 - rise(drain, 0.8, 1))], [0.5, rise(flow, 0.5, 0.7) * (1 - rise(drain, 0.3, 0.5))]]) if (on1 > 0) pts.push({ at: add(runAt(u), [0, 70, -30]), col: '#ff8a34', power: 1.1 * on1, reach: 260 });
+    if (CAST.v > 0) pts.push({ at: on ? add(hip.at, [0, 90, 0]) : [MX, 330, 0], col: '#ff9a40', power: (on ? 1.5 * k : 0.9 * CAST.v * CAST.k), reach: 330 }); if (m0.on && m0.burn > 0) pts.push({ at: add(monsterHit(T), [-150, 60, -40]), col: '#ffb060', power: 1.3 * m0.burn * (1 - m0.fall), reach: 420 });
+    const B = dayLight(P, S, pts), items = world(b, c, P, S, B, T, X, Y, { way: cam2.way(T), key: keyAt(ACT2), fire: 1, rays: () => lerp(1, 0.25, rise(T, ACT2, ACT2 + 5)), focus: max(focus * lerp(1, 0.8, rise(T, 68.5, 71.5)), fight), melt: 1, level: 0.86 * left, tip, wheel: wheelAt(T), u0: drain, u1: flow });
+    // The stream from the lip of the crucible into the launder.
+    if (T > C2.pour - 0.1 && left > 0.02) dot3(items, P, [212, 1230, 0], () => { const R = turn(0, 0, -tip), a = at3(POT, R, 1, [176, 86, 0]), z = [226, 1196, 0], f = rise(T, C2.pour - 0.1, C2.pour + 0.4), q = []; for (let i = 0; i <= 8; i++) { const u = i / 8 * f, p = P.proj([lerp(a[0], z[0], u), lerp(a[1], z[1], u * u), 0]); if (p) q.push(p); } if (q.length > 1) { const w = 40 * P.f / q[0][2] * min(1, left * 3); for (const [col, s] of [['#e8560f', 1], ['#ffab34', 0.72], ['#fff0b0', 0.36]]) line(b, q, col, max(1, w * s)); spot(b, P, z, 190, '#ff8a34', 0.5 * f * min(1, left * 3)); } }, 200);
+    if (on) hipItem(items, b, P, B, hip, { water: true, rope: T >= C2.haul ? hookOf(shipAt(T)) : null, down: rise(T, C2.haul, C2.haul + 0.7) });
+    const m = monsterItems(items, b, c, P, B, T, cam2.way(T));
+    if (m.on && m.burn > 0) for (let i = 0; i < 2; i++) steam(items, b, P, add(m.place.at, [-60, 640, (i - 0.5) * 420]), T, 83 + i, m.burn * 0.5 * (1 - m.fall), 0.45, 8, 900);
+    // Where the machine and the part go into the sea, the water boils.
+    const boom = rise(T, M2.fall + 3.6, M2.fall + 5) * (1 - rise(T, 104, 110)), hiss = rise(T, C2.sink - 0.1, C2.sink + 0.9) * (1 - rise(T, C2.sink + 4.6, C2.sink + 9));
+    steam(items, b, P, [MON[0] + 160, 0, MON[2]], T, M2.fall + 3.4, boom, 1.5, 18, 900); steam(items, b, P, [DIP[0], 0, 0], T, C2.sink, hiss, 0.62, 14);
+    if (boom > 0) ringsOn(b, P, MON[0] + 160, MON[2], T - M2.fall - 3.4, 1100, boom); if (hiss > 0) ringsOn(b, P, DIP[0], 0, T - C2.sink, 420, hiss); if (T > C2.haul && T < ACT3) ringsOn(b, P, DIP[0], 0, T, 260, 0.6 * rise(T, C2.haul, C2.haul + 1) * (1 - rise(T, 112, 115)));
+    splash(items, b, P, [MON[0] + 100, 0, MON[2]], T - M2.fall - 3.2, 900, 620, 900); splash(items, b, P, [DIP[0], 0, 0], T - C2.sink, 330, 200); splash(items, b, P, [MON[0], 0, MON[2]], T - M2.rise - 0.6, 520, 620, 900);
+    const s = shipAt(T); shipItems(items, b, c, P, B, T, s, { speed: s.speed, lamp: 0.3, search: hold(T, 71, 73, 82, 84) * 0.7, aim: m.on ? add(m.place.at, [0, 900, 0]) : null });
+    finish(b, P, B, items, T);
+    if (flow > 0 && flow < 1) sparks(c, P, add(runAt(flow), [0, 16, 0]), T, some(80), { speed: 170, up: 260, size: 5, floor: 100, a: rise(flow, 0, 0.06) * (1 - rise(flow, 0.96, 1)) }); if (T > C2.pour && left > 0.05) sparks(c, P, [226, 1206, 0], T, some(60), { speed: 150, up: 160, size: 4.5, a: 0.9 * rise(T, C2.pour, C2.pour + 0.6) * rise(left, 0.05, 0.25) });
+    if (T > C2.fill && T < C2.full + 3) sparks(c, P, [MX - 40, 245, 0], T, some(80), { speed: 150, up: 330, size: 5, floor: 134, a: hold(T, C2.fill, C2.fill + 0.6, C2.full, C2.full + 3) });
+    if (T > C2.fill && !CAST.out) spot(c, P, [MX, 260, 0], 420, '#ff9a3a', 0.36 * CAST.v * CAST.k); if (on && k > 0.02) spot(c, P, add(hip.at, [0, max(0, -hip.at[1]), 0]), T > C2.sink ? 300 : 380, '#ff8a34', 0.6 * k);
+    mirrorBeams(c, P, S, T, list, T < 62 ? 1 : 0.9); focusGlow(c, P, focus * left * 0.9, S.col);
+    if (T < C2.pour + 3) { cone(c, P, add(WHEEL, [0, -20, 0]), add(POT, [0, 60, 0]), 170, 60, '#ffdf90', 0.9 * focus * (1 - rise(T, C2.tip + 1, C2.pour + 3)), T, 40); sparks(c, P, add(POT, [0, 80, 0]), T, some(60), { speed: 110, up: 230, size: 4.5, a: 1 - rise(T, C2.pour + 2, C2.pour + 3) }); }
+    // The light on the machine: the wheel's own beam, a white-hot place on its chest, metal that runs.
+    if (m.on && fight > 0.02) { const hit = add(monsterHit(T), [-30, 0, 0]), f = fight * (1 - m.fall); cone(c, P, WHEEL, hit, 185, 64, S.col, 1.1 * f, T, 60); spot(c, P, hit, 330, '#ffb04a', 0.55 * f); spot(c, P, hit, 120, '#fffbe8', 0.95 * f); sparks(c, P, hit, T, some(150), { speed: 420, up: 330, size: 9, floor: 0, life: 1.4, drift: [-260, 0, 0], a: m.burn * (1 - m.fall) }); if (m.burn > 0.4) lay(c, () => { for (let i = 0; i < some(16); i++) { const t = frac(T * (0.35 + 0.2 * noise(i)) + noise(i + 2)), p = add(hit, [-20 + 50 * noise(i + 3), -60 - 520 * t * t, (noise(i + 4) - 0.5) * 420]), q = P.proj(p), z = P.proj(add(p, [0, 34 + 90 * t, 0])); if (q && z && p[1] > 0) line(c, [z, q], rgba(t < 0.4 ? '#ffe08a' : '#ff7a24', 0.85 * (1 - t) * (m.burn - 0.3)), clamp(13 * P.f / q[2], 1.4, 8)); } }); }
+    motes(c, P, T, some(40), tint(S.col, white, 0.5), 0.25);
+  }
+  const ringsOn = (b, P, x, z, t, r, a) => { const v = P.proj([x, 0, z]); if (!v) return; for (let i = 0; i < 4; i++) { const u = frac(t * 0.22 + i / 4); space.ringOn(b, P, x, z, r * (0.15 + u), rgba('#eafafc', 0.55 * a * (1 - u) * min(1, u * 7)), clamp((1 - u) * 11 * P.f / v[2], 0.8, 7), 1, 40); } };
+  // Water thrown up in a crown, once, t seconds ago.
+  function splash(items, b, P, at, t, h, r, lift = 120) {
+    if (t < 0 || t > 3.4) return; const u = t / 3.4, all = [];
+    for (let i = 0; i < some(26, 0.65); i++) { const a = noise(i) * tau, v = 0.45 + 0.55 * noise(i + 3), y = h * v * (1 - (2 * min(1, t / (1.5 + v)) - 1) ** 2), rr = r * (0.25 + 0.55 * noise(i + 5) + 0.5 * u), p = [at[0] + cos(a) * rr, y, at[2] + sin(a) * rr], q = P.proj(p), z = P.proj([at[0] + cos(a) * rr * 0.86, 0, at[2] + sin(a) * rr * 0.86]); if (!q || !z) continue; const k = P.f / q[2]; all.push(() => { const w = r * (0.09 + 0.1 * noise(i + 7)) * k, up1 = min(1, t * 3), pal = 0.75 * (1 - u) * up1; b.beginPath(); b.moveTo(z[0] - w * 1.4, z[1]); b.quadraticCurveTo(q[0] - w * 0.7, (q[1] + z[1]) / 2, q[0], q[1] - w * 0.6); b.quadraticCurveTo(q[0] + w * 0.7, (q[1] + z[1]) / 2, z[0] + w * 1.4, z[1]); b.closePath(); b.fillStyle = fade(b, 0, q[1], 0, z[1] + 1, rgba(white, pal), rgba('#a9d6e6', pal * 0.75), rgba('#5fa8c8', pal * 0.25)); b.fill(); billow(b, steams()[i % 3], q[0], q[1], w * 2.1 * (0.7 + u), 0.9 * (1 - u) * up1, i); }); }
+    if (all.length) items.push({ ...depth.spot(P, atSea(P, add(at, [0, h * 0.3, 0]), lift + r * 0.5), () => { for (const f of all) f(); }), last: true });
+  }
+
+  // ================= Act 3: the dock. The ship brings the part home and the last of the sun welds it on. =================
+  const C3 = { hook: 125.4, lift: 126.4, in: 131.4, set: 138, weld: 142.4, cool: 151, lamp: 159, out: 160.6 };
+  const DK = (v, w) => [dockAt(v), dockAt(w)], az = (a, r, y) => [DAT[0] + sin(a * deg) * r, y, DAT[2] + cos(a * deg) * r];
+  const cam3 = takes([
+    [ACT3, [[ACT3, ...DK([1250, 330, -2500], [-40, 470, -500]), 680, 800], [124.6, ...DK([1020, 400, -2080], [0, 520, -420]), 680, 780]]],
+    [124.6, [[124.6, ...DK([520, 270, -1330], [0, 200, -860]), 740, 660], [128.6, ...DK([480, 330, -1140], [0, 250, -640]), 740, 640], [C3.in, ...DK([420, 330, -760], [0, 290, -160]), 740, 640]]],
+    [C3.in, [[C3.in, ...DK([-230, 200, -660], [0, 330, 0]), 700, 760], [C3.set + 0.8, ...DK([-160, 300, -560], [0, 410, 0]), 700, 780]]],
+    [C3.set + 0.8, [[C3.set + 0.8, [-560, 1990, 1080], [560, 1330, -330], 700, 560], [C3.weld + 0.6, [-420, 1960, 1130], [900, 1150, -560], 700, 560]]],
+    [C3.weld + 0.6, [[C3.weld + 0.6, ...DK([330, 330, -700], [0, 420, 0]), 700, 620], [C3.cool + 0.4, ...DK([210, 350, -560], [0, 400, 0]), 700, 640]]],
+    [C3.cool + 0.4, [[C3.cool + 0.4, [-330, 1230, 1960], [40, 760, 0], 700, 600], [C3.out, [-250, 1130, 1800], [20, 780, 0], 700, 600]]],
+    [C3.out, [[C3.out, az(62, 1760, 230), az(148, 420, 560), 700, 620], [END, az(60, 1500, 215), az(148, 420, 560), 700, 620]]]
+  ]);
+  function hipAt3(T) {
+    const s = shipAt(T), h = hookOf(s), seat = SEAT(), u = rise(T, C3.lift, C3.in + 1), a = add(h, [0, -118, 0]), hz = lerp(-918, 0, u), y = lerp(a[1], 236, rise(T, C3.lift, C3.in)), w = dockAt([0, 0, hz]); if (T < C3.lift) return { at: a, R: mul(DR, turn(0.05 * sin(T * 1.4), 0.05 * sin(T * 0.7), 0)), hz: -918, ship: true };
+    const up = rise(T, C3.in + 1.2, C3.set), sw = (1 - rise(T, C3.in, C3.set - 1)) * 0.05; return { at: [lerp(a[0], w[0], rise(T, C3.lift, C3.lift + 0.8)), lerp(y, seat.at[1], up), lerp(a[2], w[2], rise(T, C3.lift, C3.lift + 0.8))], R: mul(DR, turn(sw * sin(T * 1.4), sw * sin(T * 0.7), 0)), hz, done: T >= C3.set };
+  }
+  // The part in the beam: dull red, orange, yellow, then near white by the time the seams run, and a slow way back to steel.
+  const heat3 = T => 0.98 * (0.35 * clamp((T - C3.weld) / 6.6, 0, 1) + 0.65 * rise(T, C3.weld + 0.2, C3.weld + 6.6)) * (1 - rise(T, C3.cool + 0.2, C3.cool + 11)) ** 1.5;
+  // What that heat does around it. In the scene: fire on the water below, steam where the drops go in. Over it: glow, drops, sparks.
+  const DRIPS = [[-128, 0.1], [-74, 0.55], [-22, 0.32], [30, 0.82], [82, 0.02], [131, 0.62]];
+  function heatWater(b, P, w, k, T) {
+    if (k < 0.02) return; const col = hotSteel(min(0.68, k * 0.8 + 0.06));
+    const m = P.proj([w[0], 1, w[2]]); if (m) lay(b, () => { b.save(); b.translate(m[0], m[1]); b.scale(1, 0.34); glow(b, 0, 0, min(1300, 520 * P.f / m[2]), hotSteel(min(0.56, k * 0.6 + 0.08)), 0.85 * k); b.restore(); });
+    lay(b, () => { for (let i = 0; i < some(74, 0.6); i++) { const u = noise(i + 3), v = noise(i + 40), sway = sin(T * (1.4 + u) + i * 2.1), at = at3(w, DR, 1, [(v - 0.5) * (240 + 420 * u) + 16 * sway, 0, -260 + 460 * u]); at[1] = 1; const q = P.proj(at); if (!q || q[2] < 60) continue; const wd = P.f / q[2]; b.fillStyle = rgba(col, k * (0.2 + 0.4 * (1 - abs(v - 0.5) * 1.7)) * (0.72 + 0.28 * sway)); b.beginPath(); b.ellipse(q[0], q[1], (24 + 40 * noise(i + 9)) * wd, max(0.7, 4.6 * wd), 0, 0, tau); b.fill(); } }, 'source-over');
+  }
+  const dripAt = (i, T, k) => { const [x, u] = DRIPS[i], life = 1.6, n = floor(T / life + u), t = (T / life + u - n) * life, x1 = x + 22 * (noise(n * 3 + i) - 0.5); return { x: x1, t, n, life }; };
+  function heatSteam(items, b, P, w, k, T) {
+    if (k < 0.35) return; for (let i = 0; i < DRIPS.length; i++) for (const past of [0, 1]) { const d = dripAt(i, T - past * 1.6, k), y0 = w[1] - 40, fall = sqrt(max(0, y0) / 420) + 0.35, u = (d.t + past * 1.6 - fall) / 1.1; if (u <= 0 || u >= 1) continue; const p = at3(w, DR, 1, [d.x, 0, -30]); p[1] = 16 + 60 * u; const q = P.proj(p); if (!q) continue; dot3(items, P, p, () => billow(b, steams()[i % 3], q[0], q[1], (60 + 130 * u) * P.f / q[2], 0.5 * sin(u * PI) * rise(k, 0.35, 0.6), i + d.n), 40); }
+  }
+  function heatOver(c, P, w, k, T, dark) {
+    if (k < 0.01) return; const m = at3(w, DR, 1, [0, 10, -10]), col = hotSteel(min(0.62, k * 0.7 + 0.08));
+    spot(c, P, m, 680, col, 0.55 * k); spot(c, P, m, 300, tint(col, '#ffd890', 0.35), 0.5 * k * k); spot(c, P, m, 150, '#fff2c8', 0.5 * rise(k, 0.55, 1));
+    // Drops gather under the steel, stretch, let go and fall into the basin.
+    if (k > 0.35) lay(c, () => { const on = rise(k, 0.35, 0.55); for (let i = 0; i < DRIPS.length; i++) { const d = dripAt(i, T, k), y0 = -46, hang = 0.35, f = max(0, d.t - hang), y = y0 - 14 * min(1, d.t / hang) - 420 * f * f, p = at3(w, DR, 1, [d.x, y, -30]), z1 = at3(w, DR, 1, [d.x, min(y0, y + 12 + 90 * f), -30]); if (z1[1] < 3) continue; const under = p[1] < 2; p[1] = max(2, p[1]); const q = P.proj(p), z = P.proj(z1); if (!q || !z) continue; const r = (7 + 5 * noise(d.n + i)) * P.f / q[2] * min(1, d.t / hang + 0.2); line(c, [z, q], rgba('#ff8a2a', 0.85 * on), r * 1.5); line(c, [z, q], rgba('#fff0b8', on), r * 0.7); if (!under) disc(c, q[0], q[1], r, rgba('#fff3c4', on)); } });
+    for (const [i, x] of [-132, -60, 0, 60, 132].entries()) sparks(c, P, at3(w, DR, 1, [x, i % 2 ? 40 : -20, -40]), T + i * 3.7, some(70, 0.4), { speed: 240 + 160 * k, up: 170 + 150 * k, size: 7, floor: 0, life: 1.4, a: rise(k, 0.28, 0.75) });
+  }
+  // Hot air: the picture above the steel wavers, a strip at a time, less the higher it gets.
+  function shimmer(b, P, w, k, T) {
+    if (k < 0.12) return; const m = b.getTransform(), q = P.proj(at3(w, DR, 1, [0, 60, 0])); if (!q || abs(m.b) > 0.2 * abs(m.a)) return;
+    const s = P.f / q[2], X0 = m.a * q[0] + m.c * q[1] + m.e, Y0 = m.b * q[0] + m.d * q[1] + m.f, wd = 420 * s * m.a, ht = 520 * s * m.a, n = LITE ? 26 : 44, h = ht / n, cv = b.canvas; b.save(); b.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < n; i++) { const u = i / n, y = Y0 - ht * u - h, wide = wd * (1 - 0.35 * u), dx = 5.2 * s * m.a * k * (1 - u) * min(1, u * 6 + 0.25) * sin(u * 34 + T * 9.5) * (0.7 + 0.3 * sin(u * 13 - T * 5)), x0 = max(6, X0 - wide / 2), x1 = min(cv.width - 6, X0 + wide / 2); if (y < 0 || y + h > cv.height || x1 - x0 < 8 || abs(dx) < 0.25) continue; const yy = floor(y), hh = floor(y + h) - yy; if (hh > 0) b.drawImage(cv, x0, yy, x1 - x0, hh, x0 + dx, yy, x1 - x0, hh); }
+    b.restore();
+  }
+  function act3(b, c, T, X, Y) {
+    const S = sunAt(T), P = cam3(T), { list, focus } = aimAll(T, S), hip = hipAt3(T), s = shipAt(T), lamp = rise(T, C3.lamp, C3.lamp + 1.8);
+    const beam = focus * hold(T, C3.weld - 1.6, C3.weld - 0.3, C3.cool - 0.6, C3.cool + 1), k = heat3(T), w = HIPWELD(), ember = 0.6 * (1 - rise(T, 158, 168)) * rise(T, C3.cool, C3.cool + 1);
+    const pts = [{ at: FOCUS, col: '#fff0c0', power: 0.7 * focus, reach: 380 }]; if (k > 0.01) pts.push({ at: at3(w, DR, 1, [0, 30, -190]), col: k < 0.02 ? '#ff5a20' : tint('#ff4a14', '#ffb45c', rise(k, 0.25, 0.95)), power: 1.5 * k, reach: 330 }); if (lamp) pts.push({ at: at3(s.at, turn(0, s.yaw, 0), 1, MASTTOP), col: '#ffe6a0', power: 0.5 * lamp, reach: 300 }, { at: dockAt([0, 760, -260]), col: '#ffc070', power: 0.7 * lamp, reach: 520 });
+    CAST.v = CAST.in = 0; const taken = rise(T, C3.hook, C3.lift), B = dayLight(P, S, pts), trolley = (T < C3.set ? hip.hz : lerp(0, -130, rise(T, C3.set + 0.1, C3.set + 1)) + lerp(0, -314, rise(T, C3.set + 1.4, C3.weld))) - HOOKZ, spreadY = 700 * rise(T, C3.set + 0.8, C3.set + 2.4), grip = add(hip.at, app(DR, [0, 0, -HOOKZ])), hk = T < C3.lift ? mid(dockAt([0, 640, -918 - HOOKZ]), grip, taken) : T < C3.set ? grip : add(dockAt([0, 0, trolley]), [0, hip.at[1] + spreadY, 0]);
+    const items = world(b, c, P, S, B, T, X, Y, { way: cam3.way(T), key: keyAt(ACT2), fire: 1, rays: i => 0.25 + 0.75 * hold(T, C3.weld - 3, C3.weld, C3.cool + 1, C3.cool + 5), focus: max(focus * 0.9, ember), melt: 0.3, level: 0.1, wheel: wheelAt(T), dock: { hip: hip.done ? null : hip, hz: trolley, hook: hk && [hk[0], hk[1] - 10, hk[2]], hookR: hip.R } });
+    heatHip(k); hipItem(items, b, P, B, hip.done ? SEAT() : hip, { rope: T < C3.lift + 0.7 ? hookOf(s) : null, down: 1 - rise(T, C3.lift, C3.lift + 0.7) }); heatWater(b, P, w, k, T); heatSteam(items, b, P, w, k, T);
+    if (T > C3.weld + 1 && T < C3.cool + 7) steam(items, b, P, dockAt([0, 0, -40]), T, C3.weld + 1, 0.3 * hold(T, C3.weld + 1, C3.weld + 4, C3.cool, C3.cool + 6), 0.42, 9);
+    shipItems(items, b, c, P, B, T, s, { speed: s.speed, lamp: 0.25 + 0.75 * lamp, search: 0.9 * lamp });
+    finish(b, P, B, items, T); if (T < C3.cool + 0.4) shimmer(b, P, w, k, T);
+    mirrorBeams(c, P, S, T, list, 0.9); focusGlow(c, P, focus, S.col);
+    if (beam > 0.01) { const aim1 = at3(w, DR, 1, [0, 44, 40]); cone(c, P, WHEEL, aim1, 190, 30, tint(S.col, white, 0.15), 1.05 * beam, T, 70); spot(c, P, aim1, 260, '#ffb45a', 0.2 * beam); spot(c, P, aim1, 80, '#fffbea', 0.9 * beam); }
+    heatOver(c, P, w, k, T);
+    // The seams run bright where the frame meets the spine, and shed their sparks into the basin.
+    if (k > 0.03) { lay(c, () => { for (const [a1, z1] of [[[-15, 15, -15], [15, 15, -15]], [[-15, 15, -15], [-15, -10, -15]], [[15, 15, -15], [15, -10, -15]]]) { const p = P.proj(at3(w, DR, RS, a1)), q = P.proj(at3(w, DR, RS, z1)); if (p && q) { const wd = P.f / q[2]; line(c, [p, q], rgba('#ff9a3c', 0.8 * k), max(2, 14 * wd)); line(c, [p, q], rgba('#fff6d8', min(1, 1.3 * k)), max(1, 5 * wd)); } } }); }
+    motes(c, P, T, some(40), tint(S.col, white, 0.4), 0.25);
+  }
+
+  // ================= The three acts on the page. =================
+  // Shots melt into each other: the last picture before a change is kept and fades off over the next one, so nothing blinks.
+  const CUTS = [25.4, C1.ship, C1.up, ACT2 + 5.4, M2.rise, 76.6, 79.8, 84.4, 93.6, C2.slab - 0.4, 107.6, ACT3, 124.6, C3.in, C3.set + 0.8, C3.weld + 0.6, C3.cool + 0.4, C3.out], last1 = { T: -9, pic: null };
+  function melt(b, c, T) {
+    for (const t0 of CUTS) {
+      if (T < t0 && T > t0 - 0.24) { const p = last1.pic ||= document.createElement('canvas'), cv = b.canvas; if (p.width !== cv.width || p.height !== cv.height) { p.width = cv.width; p.height = cv.height; } const g = p.getContext('2d'); if (!g) return; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.width, p.height); g.drawImage(b.canvas, 0, 0); g.drawImage(c.canvas, 0, 0); last1.T = T; return; }
+      const w = t0 === 25.4 ? 1.1 : t0 === ACT3 ? 0.9 : 0.6; if (T >= t0 && T < t0 + w && last1.pic && t0 - last1.T < 0.4 && T > last1.T) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - rise(T, t0, t0 + w); c.drawImage(last1.pic, 0, 0); c.restore(); }
+    }
+  }
+  function frameAt(b, c, T, X, Y, o = {}) {
+    vX = X; vY = Y; seen1 = { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a, grain: LITE ? 2 : 1, fine: 14 }; SHOW.set(T);
+    if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y); else act3(b, c, T, X, Y);
+    melt(b, c, T);
+  }
+
+  // A frame that throws is skipped, not the act; the canvases keep their scale.
+  function play(sc1, ms, t0, rate, frame, end) {
+    let told = false; return sc1.shoot(ms, (b, c, t) => { b.save(); c.save(); try { frame(b, c, t0 + t * rate); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Sun Vulcan: skipped a frame', e); } return; } b.restore(); c.restore(); const T = t0 + t * rate; root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 1.6); }, end);
+  }
+  // Keeps an act's last picture on the page until the next act's stage is up.
+  let kept = null; const release = () => { kept?.(); kept = null; };
+  function keep(...planes) {
+    const page = pageLayer(); if (!page) return; const host = svgEl('foreignObject', { width: innerWidth, height: innerHeight }, page), still = document.createElement('canvas');
+    still.width = planes[0].canvas.width; still.height = planes[0].canvas.height; still.style.cssText = 'width:100%;height:100%;display:block'; for (const p of planes) still.getContext('2d')?.drawImage(p.canvas, 0, 0);
+    host.appendChild(still); const drop = () => page.remove(); kept = drop; setTimeout(drop, 4000);
+  }
+  const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // The picture comes up out of the page, and at the end the bay comes back through it.
+  const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
+  function veil(b, c, T, X, Y) { const a = rise(T, 0, 1) * (1 - rise(T, END - 1.4, END - 0.1)); if (a < 1) for (const g of [b, c]) thin(g, a, X, Y); }
+  // Models and pictures are made before the shot that needs them, one each frame, so no cut and no frame waits.
+  const FIRST = [() => keyMesh(), () => waveTile(), () => CLOUDS(), () => landMesh(), () => landBits(), () => rockMesh(), () => ROCKS(), () => PINES(), () => leaf(), () => TUFTS(), () => towerMesh(), () => wheelMesh(), () => potMesh(), () => YARD(), () => cartMesh(), () => cartLoad(), () => MIRRORS(), () => RAYS(), () => INLAY(), () => anvilMesh(), () => troughs(), () => quayMesh(), () => QUAY(), () => mouldMesh(), () => SEAT(), () => shipParts(), () => radarBar(), () => STILL(), () => depth.ready(STILL()), ...[() => keyMesh(), () => wheelMesh(), () => potMesh()].map(f => () => depth.ready(treed(f())))];
+  const READY = [...FIRST, () => glitterTile(), () => HIP(), () => steams(), () => smokes(), () => monBody(), () => monHead(), () => monJaw(), () => monArm(), () => monFore(), () => monClaw(), () => dockParts(), () => bot1(), () => bot2(),
+    // The bodies' own trees, one body a frame.
+    ...[() => cartMesh(), () => mouldMesh(), () => shipParts(), () => radarBar(), ...[0, 1, 2, 3, 4].map(i => () => monBody()[i]), () => monHead(), ...[monJaw, monArm, monFore, monClaw].map(f => () => loose(1.5, f())), () => HIP(), () => dockParts().trolley, () => dockParts().spread].map(f => () => depth.ready(treed(f()))), () => STILL3(), () => depth.ready(STILL3())];
+  let done1 = 0; const prepare = () => { if (done1 < READY.length) { const f = READY[done1++]; try { f(); } catch { /* it is made again where it is used */ } } };
+  /*TEST*/
+  // Act 1: the key leaves the page and goes into the forge's pedestal.
+  async function charge({ rotor }) {
+    while (done1 < FIRST.length) prepare();
+    const sc1 = theatre(), { X, Y, k } = sc1, r = rotor.getBoundingClientRect(), from = { x: (r.left + r.width / 2) / k - X, y: (r.top + r.height / 2) / k - Y, w: r.width / k }; let last;
+    await play(sc1, ACT2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; if (T > 1.2) prepare(); frameAt(b, c, T, X, Y, { from }); veil(b, c, T, X, Y); }).finished;
+    if (last) keep(...last);
+  }
+  // Act 2: the forge. The part on the page waits; the part in the picture is that part.
+  function trail({ pieces, duration }) {
+    const sc1 = theatre(), { X, Y } = sc1; for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
+    const job = play(sc1, duration, ACT2, (ACT3 - ACT2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
+    return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
+  }
+  // Act 3: the dock, the weld, the night.
+  async function arrive() {
+    const sc1 = theatre(), { X, Y } = sc1; let first = true;
+    await play(sc1, (END - ACT3) * 1000, ACT3, 1, (b, c, T) => { if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
+  }
+  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
+  themes.sunvulcan = {
+    models: LITE ? 'light' : 'full', // which set this device got, for the readouts
+    bench: { covers: true, moments: [19, 30, 62, 88, 128, 156], layers: { mirrors: [19, 30, 156], water: [30, 88, 128], monster: [88], dock: [128, 156] }, ready: () => { while (done1 < READY.length) prepare(); } },
+    get charge() { return reduced() ? undefined : charge; },
+    get flight() { return reduced() ? undefined : flight; }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
