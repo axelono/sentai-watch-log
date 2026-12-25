@@ -1,7 +1,7 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview } from './storage.js';
+import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview, sampleEpisode } from './storage.js';
 import { labels, keyLabel, showTally, tuneScreen, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
@@ -13,6 +13,7 @@ import { STAGES, GROWS, stageOf } from './base/looks.js';
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
   showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
+  if (sampleEpisode !== null) { const s = seasons.find(s => s.status === 'watching'); if (s) s.watched = Math.min(sampleEpisode, s.episodes - 1); }
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
   if (dataFile === 'data/sample.json') {
@@ -87,8 +88,10 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const grown = () => pretend ?? (openedBy(installed.size) > opened ? GROWTH[opened] - 1 : installed.size);
   const accent = STAGES[stageOf(grown())].accent;
   const made = () => pretend === null ? installed : new Set(parts.slice(0, pretend).map(number));
+  // the part being made: its number and how many episodes of work are in it
+  const working = () => active?.status === 'watching' && !active.launch ? {n: number(active), watched: active.watched, episodes: active.episodes} : null;
   const baseState = () => ({done: made().size, grown: grown(), parts: parts.length, next: parts.findIndex(s => !made().has(number(s))) + 1 || parts.length + 1,
-    launched: state.launched, active, seasons, specials, rankings, specialRankings: special_rankings, isDone});
+    launched: state.launched, active, work: working(), seasons, specials, rankings, specialRankings: special_rankings, isDone});
   let lastScene = null;
   function scene(list, highlight) {
     lastScene = [list, highlight];
@@ -114,6 +117,8 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     }
   }
   const showBench = () => renderBench(active, number, partName, installed.size > 0);
+  // An episode was logged: the crew does its share of the part, close up on the workbench and in the hangar behind it.
+  addEventListener('sentai:logged', ({detail}) => { if (detail !== active) return; base?.update(baseState()); base?.work(detail.watched - 1); });
   function centerSlot(slot) {
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   }

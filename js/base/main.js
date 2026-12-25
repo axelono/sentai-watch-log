@@ -11,6 +11,8 @@ import { vault, hangDoor } from './vault.js';
 import { hall } from './hall.js';
 import { play } from './sendoff.js';
 import { dressScreen } from './screen-set.js';
+import { closeUp } from './workpiece.js';
+import { pieceReady } from '../partwork.js';
 import { play as playRemodel } from './remodel.js';
 import { play as playUpgrade } from './upgrade.js';
 import { day, readDay, eraToday } from './day.js';
@@ -47,7 +49,7 @@ export async function open(now) {
   onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });
   start();
   midnight.watch({ begin: newYear }); onReplay(() => newYear());
-  document.documentElement.dataset.base = 'open';
+  document.documentElement.dataset.base = 'open'; watchBench();
   if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');
 }
 // The number of finished seasons the base knows of decides its stage, and the stage its look.
@@ -72,6 +74,13 @@ export function update(now) {
 let still = false;
 export function quiet(on) { if (on !== still) { still = on; if (on) hold(); else release(); } }
 export const sendOff = options => play({ ...options, state });
+// An episode's worth of work on the part, close up on the workbench: from that many episodes to where the log is now.
+export const work = from => closeUp(from, state?.work, state?.stage ?? 0);
+// The first time the workbench comes into view, it shows the last episode's job once more.
+function watchBench() {
+  const bench = document.querySelector('.bench'); if (!bench) return;
+  const eye = new IntersectionObserver(seen => { if (!seen.some(s => s.isIntersecting) || still || !state.work?.watched) return; eye.disconnect(); pieceReady(state.work.n).then(() => work(state.work.watched - 1)); }, { threshold: 0.7 }); eye.observe(bench);
+}
 // A new wing opens; before() puts it on the page while the shutters are closed.
 export const remodel = options => playRemodel({ ...options, state });
 // The hangar is rebuilt around the robot at 5, 15, 25 and 35 finished seasons.

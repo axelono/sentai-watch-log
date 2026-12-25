@@ -166,9 +166,12 @@ function shot(mesh, turn, scale, L, w, h, e) {
 const shots = new Map();
 // Resolves once these keys' and parts' pictures are decoded, for a scene that draws them only once.
 export const picturesReady = (keys, parts) => Promise.all([...keys.map(id => (keyPicture(id, 'after', 240), shots.get(id + 'after240'))), ...parts.filter(n => n <= 41).map(n => (partPicture(n), shots.get(n)))].map(s => s.pic.ready));
-// Part n cut out of the robot's own drawing: { pic, w, h } in robot units, or null until it is decoded.
-export function partPicture(n) {
-  if (!shots.has(n)) {
+// Takes the paint off: the drawing's light and shade in plain steel.
+function strip(pic) { const g = pic.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); for (const [mode, col] of [['color', '#7f858b'], ['source-atop', 'rgba(120,126,132,.42)']]) { g.globalCompositeOperation = mode; g.fillStyle = col; if (mode === 'color') { const keep = document.createElement('canvas'); keep.width = pic.width; keep.height = pic.height; keep.getContext('2d').drawImage(pic, 0, 0); g.fillRect(0, 0, pic.width, pic.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(keep, 0, 0); } else g.fillRect(0, 0, pic.width, pic.height); } g.restore(); }
+// Part n cut out of the robot's own drawing: { pic, w, h } in robot units, or null until it is decoded. bare: not painted yet.
+export function partPicture(n, bare = false) {
+  const id = bare ? 'bare' + n : n;
+  if (!shots.has(id)) {
     const holder = document.createElement('div');
     holder.style.cssText = 'position:absolute;left:0;top:0;width:400px;height:560px;visibility:hidden;pointer-events:none;overflow:hidden';
     holder.setAttribute('aria-hidden', 'true');
@@ -179,10 +182,10 @@ export function partPicture(n) {
     const w = b.width + pad * 2, h = b.height + pad * 2, k = Math.min(4, 420 / Math.max(w, h));
     const pic = M.drawing(SentaiRobot.render([n], { cradle: false }), Math.ceil(w * k), Math.ceil(h * k), [b.x - pad, b.y - pad, w, h].join(' '));
     const entry = { pic, w, h, ok: false };
-    pic.ready.then(ok => { entry.ok = ok; arrived?.(); });
-    shots.set(n, entry);
+    pic.ready.then(ok => { if (ok && bare) strip(pic); entry.ok = ok; arrived?.(); });
+    shots.set(id, entry);
   }
-  const s = shots.get(n);
+  const s = shots.get(id);
   return s.ok ? s : null;
 }
 export function keyPicture(id, face = 'after', h = 240) {

@@ -9,6 +9,7 @@ import { hangarFestive, dayOff } from './festive.js';
 import { events } from './events.js';
 import { outside } from './outside.js';
 import { cave, assembly, control, silo, arms, heat, weld } from './stages.js';
+import { trestle, floating, stock } from './workpiece.js';
 import { trophies, garage, people } from './extras.js';
 import { dark, sleeper, napping } from './rest.js';
 
@@ -61,7 +62,9 @@ export const hangar = {
     if (stage === 4) silo.gantry(c, e, h);
     if (stage) dais(c, e, era, R, L); else cave.stand(c, e, h);
     if (stage === 4) silo.steam(c, e, h);
+    if (stage > 2) floating(c, e, h, stage);
     if (!off) { shift(c, e, h, stage); people(c, e, h); }
+    if (stage < 2 && (full || h.n < 17)) trestle(c, e, h, stage, off);
     dark(c, e); if (mood.dark) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, R.x, -(R.y + R.h * 0.5), R.h * 0.62, era.lamp, 0.3); c.restore(); }
     if (!off) sleeper(c, e, h);
     hangarFestive(c, e, { ...h, stage }); events(c, e, 'hangar', h);
@@ -93,7 +96,7 @@ function shift(c, e, h, stage) {
     const s = full ? 1 : 1, x = R.x + s * R.h * (full ? 0.3 : 0.2), z = 30, tall = full ? 74 : 60, foot = R.y + R.h * (full ? 0.36 : 0.34), w = tall * 0.34;
     e.layer(c, 'ladder', z + 2, [x - w * 2.4, 0, x + w * 2.4, foot + tall * 1.3], g => { const H = foot + tall * 1.15; for (const k of [-0.5, 0.5]) { line(g, [[x + w * k + w, 0], [x + w * k, -H]], '#4a3018', w * 0.24); line(g, [[x + w * k + w - 1, 0], [x + w * k - 1, -H]], '#a3753f', w * 0.13); } for (let y = 10; y < H; y += tall * 0.17) { const u = 1 - y / H; line(g, [[x - w * 0.5 + w * u, -y], [x + w * 0.5 + w * u, -y]], '#8a6238', w * 0.13); } });
     stand(c, e, crew(era, 0, e.still ? 'reach' : ['reach', 'look', 'reach', 'type0'][Math.floor(t / 2.6) % 4]), x + w * 0.4, foot, z, tall, { shade: 0 });
-    if (!napping()) stand(c, e, crew(era, 1, ['board', 'look', 'board'][Math.floor(t / 3.3) % 3]), full ? R.x - R.h * 0.62 : R.x - R.h * 0.24, 0, full ? 30 : -6, tall * 1.04, { flip: true });
+    if (full && !napping()) stand(c, e, crew(era, 1, ['board', 'look', 'board'][Math.floor(t / 3.3) % 3]), full ? R.x - R.h * 0.62 : R.x - R.h * 0.24, 0, full ? 30 : -6, tall * 1.04, { flip: true });
     return;
   }
   if (full && stage < 4 && n < 37) {
@@ -198,9 +201,9 @@ function store(c, e, era, half, top, L, st) {
       for (let j = 0; j <= 3; j++) { const y = -j * rh / 3; g.fillStyle = fade(g, 0, y - 6, 0, y + 1, light('#e07a2a', 0.2), '#c2571a', '#6a2c0c'); g.fillRect(x - rw / 2, y - 6, rw, 6); }
       for (let i = 0; i <= 2; i++) { const px = x - rw / 2 + i * rw / 2; g.fillStyle = fade(g, px - 3, 0, px + 3, 0, '#7f9fc0', '#3a5c80', '#1e3248'); g.fillRect(px - 3, -rh - 4, 6, rh + 4); }
     });
-    // real pieces of the robot, in the order they will be needed
+    // castings for the robot, still bare, in the order they will be needed
     for (let i = 0; i < 6; i++) {
-      const n = st.next + 1 + i + (s > 0 ? 6 : 0), p = n <= st.parts ? partPicture(n) : null, cx = x + (i % 2 ? 1 : -1) * rw / 4, cy = Math.floor(i / 2) * rh / 3 + 6;
+      const n = st.next + 1 + i + (s > 0 ? 6 : 0), p = n <= st.parts ? partPicture(n, true) : null, cx = x + (i % 2 ? 1 : -1) * rw / 4, cy = Math.floor(i / 2) * rh / 3 + 6;
       if (!p) continue;
       const k = Math.min(rw * 0.42 / p.w, rh * 0.25 / p.h);
       e.cut(c, p.pic, cx, cy, z - 2, p.h * k, { w: p.w * k });
@@ -232,7 +235,7 @@ function lane(c, e, era, half, L, st, R) {
   if (e.full) walker(c, e, era, 7, { x0: -half * 0.5, x1: -half * 0.05, v: 32, off: 9, wait: 3 }, { z: z + 40, tall: 58 });
 }
 
-// The overhead crane: it brings the part on the bench across the bay, waits, and takes it back.
+// The overhead crane: it brings plate and beams for the next part across the bay, waits, and takes them back.
 function crane(c, e, era, half, top, st, R) {
   const z = e.full ? 260 : 220, y = top * 0.9, hh = 26;
   const loop = 46, q = frac((e.t + 12) / loop) * loop, u = q < 16 ? ease(q / 16) : q < 23 ? 1 : q < 39 ? 1 - ease((q - 23) / 16) : 0;
@@ -245,12 +248,7 @@ function crane(c, e, era, half, top, st, R) {
   c.save(); c.translate(X, Y + 12 * s); c.rotate(sway); c.scale(s, s);
   for (const k of [-9, 9]) line(c, [[k, 0], [k * 0.5, drop]], '#15181c', 1.8);
   c.fillStyle = fade(c, -11, 0, 11, 0, light(era.floorLine, 0.3), era.floorLine, deep(era.floorLine, 0.5)); c.fillRect(-11, drop, 22, 15);
-  const p = st.next <= st.parts ? partPicture(st.next) : null;
-  if (p) {
-    const k = Math.min((e.full ? 130 : 96) / p.w, (e.full ? 105 : 78) / p.h, 2.2), w = p.w * k, h = p.h * k;
-    line(c, [[0, drop + 14], [-w * 0.4, drop + 38]], '#1a1d22', 1.6); line(c, [[0, drop + 14], [w * 0.4, drop + 38]], '#1a1d22', 1.6);
-    c.drawImage(p.pic, -w / 2, drop + 36, w, h);
-  }
+  if (st.next < st.parts) stock(c, drop + 14, e.full ? 1.25 : 0.95);
   c.restore();
 }
 

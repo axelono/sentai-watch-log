@@ -6,6 +6,7 @@ import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, 
 import { models, crew, team, stand, blot, crate, pallet, drum, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, rivet, flatFont, plateFont, screenFont } from './props.js';
 
 import { mountains } from './land.js';
+import { current, onArm, stock } from './workpiece.js';
 import { peaksOf } from './country.js';
 
 const B = Math.PI / 2;
@@ -95,7 +96,7 @@ export const cave = {
     // found parts leaning on the rock, waiting their turn
     const z = full ? 480 : 330, x0 = -half * (full ? 0.6 : 0.6);
     blot(c, e, x0, 0, z, 90, 0.5);
-    [[0, 0, 88], [-62, 8, 62], [50, 6, 58], [-20, 34, 48]].forEach(([dx, dz, size], i) => { const p = st.next + 1 + i <= st.parts ? partPicture(st.next + 1 + i) : null; if (!p) return; const k = Math.min(size / p.w, size / p.h) * 1.15; e.cut(c, p.pic, x0 + dx, 2, z - dz, p.h * k, { w: p.w * k }); });
+    [[0, 0, 88], [-62, 8, 62], [50, 6, 58], [-20, 34, 48]].forEach(([dx, dz, size], i) => { const p = st.next + 1 + i <= st.parts ? partPicture(st.next + 1 + i, true) : null; if (!p) return; const k = Math.min(size / p.w, size / p.h) * 1.15; e.cut(c, p.pic, x0 + dx, 2, z - dz, p.h * k, { w: p.w * k }); });
     for (const [x, zz, m, turn, w, hh] of full ? [[-0.36, 520, 'd', 0, 40, 46], [-0.3, 480, 'e', 0.4, 40, 46], [0.16, 560, 0, 0.3, 74, 52], [0.23, 540, 1, -0.2, 74, 52], [0.52, 430, 'd', 0, 40, 46]] : [[0.52, 420, 1, 0.3, 70, 50], [0.72, 360, 'e', 0, 40, 46], [0.86, 380, 'd', 0, 40, 46]]) machine(c, e, 'cave' + x, m === 'd' ? drum('#8a4a32') : m === 'e' ? drum('#5f7052') : crate(era, 44, 36, 36, 1), x * half, 0, zz, { turn, L, w, h: hh });
     // a lantern on the crate
     const lx = (full ? 0.16 : 0.52) * half, lz = full ? 555 : 415, q = e.at(lx, full ? 44 : 44, lz); bulb(c, q[0], q[1], full ? 4 : 3.4, era, 0.95 + 0.05 * Math.sin(e.t * 2.1));
@@ -114,10 +115,10 @@ export const cave = {
     // the sign that counts the parts, hung from the frame
     { const w = full ? 128 : 88, sh = w * 0.6, x = R.x - X * 0.6, y = Y - w * 0.3;
       e.layer(c, 'sign' + st.done, z - 12, [x - w / 2 - 6, y - sh - 8, x + w / 2 + 6, Y + 30], g => { for (const q of [-0.38, 0.38]) chain(g, x + w * q, -Y, x + w * q, -y, 3); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x - w / 2 + 4, -y + 5, w, sh); planks(g, x - w / 2, -y, w, sh, 3, '#a87b46', 12, true); g.textAlign = 'center'; g.fillStyle = '#fff1d2'; g.font = plateFont(sh * 0.68); g.fillText(count(st), x, -y + sh * 0.61); g.font = flatFont(sh * 0.23); g.fillText('OF ' + st.parts + ' PARTS', x, -y + sh * 0.89); }, { crisp: 1.4 }); }
-    // the hoist: the part on the bench, turning slowly on its hook
-    const p = st.next <= st.parts ? partPicture(st.next) : null, hx = full ? R.x + R.h * 0.86 : half * 0.62, hz = full ? 150 : 200, top = h.top * 0.98, hy = h.top * (full ? 0.66 : 0.6), a = e.still ? 0 : 0.05 * Math.sin(e.t * 0.9), [ax, ay] = e.at(hx, top, hz), [bx, by] = e.at(hx, hy, hz), s = e.s(hz);
+    // the hoist, with metal for the next part swinging on its hook
+    const hx = full ? R.x + R.h * 0.86 : half * 0.62, hz = full ? 150 : 200, top = h.top * 0.98, hy = h.top * (full ? 0.66 : 0.6), a = e.still ? 0 : 0.05 * Math.sin(e.t * 0.9), [ax, ay] = e.at(hx, top, hz), [bx, by] = e.at(hx, hy, hz), s = e.s(hz);
     c.save(); c.translate(ax, ay); c.rotate(a); chain(c, -5 * s, 0, -5 * s, by - ay, 3 * s); chain(c, 5 * s, 0, 5 * s, by - ay, 3 * s); c.fillStyle = fade(c, -13 * s, 0, 13 * s, 0, '#e07a3a', '#a2492b', '#5a2413'); c.fillRect(-13 * s, by - ay - 4 * s, 26 * s, 18 * s); line(c, [[0, by - ay + 14 * s], [0, by - ay + 26 * s]], '#c9c4b8', 3 * s);
-    if (p) { const k = Math.min(88 / p.w, 74 / p.h, 2.2) * s; for (const q of [-1, 1]) line(c, [[0, by - ay + 24 * s], [q * p.w * k * 0.4, by - ay + 44 * s]], '#1a1d22', 1.8 * s); c.drawImage(p.pic, -p.w * k / 2, by - ay + 40 * s, p.w * k, p.h * k); }
+    if (st.next < st.parts) stock(c, by - ay + 24 * s, 0.9 * s);
     c.restore();
   },
   // under its feet: a low stand of sleepers it doesn't quite reach
@@ -154,7 +155,7 @@ export function robotArm(c, x, y, k, s, [a0, a1, a2], col, { tool = 'torch', hol
   if (tool === 'torch') { poly(c, [[-5, -l2], [-2, -l2 - 20], [2, -l2 - 20], [5, -l2]], '#c8a45a', '#14171b', 1); }
   else if (tool === 'scan') { c.fillStyle = '#e8eef4'; c.fillRect(-17, -l2 - 12, 34, 14); c.fillStyle = '#7ff0ff'; c.fillRect(-13, -l2 - 14, 26, 4); }
   else for (const q of [-1, 1]) { c.save(); c.translate(q * 8, -l2); c.rotate(q * 0.22); c.fillStyle = fade(c, -4, 0, 4, 0, '#dfe5ea', '#7b858f'); c.fillRect(-3.4, -22, 6.8, 24); c.restore(); }
-  if (hold) { const q = Math.min(74 / hold.w, 62 / hold.h); c.save(); c.translate(0, -l2 - 18); c.rotate(-(a0 + a1 + a2)); c.scale(s, 1); c.drawImage(hold.pic, -hold.w * q / 2, -6, hold.w * q, hold.h * q); c.restore(); }
+  if (hold) { const q = Math.min(100 / hold.w, 84 / hold.h); c.save(); c.translate(0, -l2 - 18); c.rotate(-(a0 + a1 + a2)); c.scale(s, 1); c.drawImage(hold.pic, -hold.w * q / 2, -6, hold.w * q, hold.h * q); c.restore(); }
   c.restore();
   const p = [[l0, a0], [l1, a0 + a1], [l2 + (tool === 'torch' ? 20 : 12), a0 + a1 + a2]].reduce(([px, py], [l, a]) => [px + Math.sin(a) * l, py - Math.cos(a) * l], [0, -50]);
   return [x + p[0] * k * s, y + p[1] * k];
@@ -168,7 +169,7 @@ export function arms(c, e, h, col) {
     const work = [-0.34 + 0.08 * wob(1), 1.18 + 0.16 * wob(0.8), 0.52 + 0.2 * wob(1.3)], lift = [-0.52 + 0.1 * wob(0.9), 1.3 + 0.14 * wob(0.7), 1.2 + 0.12 * wob(1.1)], fold = [-0.9, 2.5, 0.8], a = (tool === 'claw' ? lift : work).map((q, n) => lerp(fold[n], q, u)), scale = k * (i === 2 ? 0.8 : 1) * e.s(z);
     const Y = e.Y(-190 * k * (1 - u), z), X = e.X(R.x + s * R.h * dx, z), floorY = e.Y(0, z);
     c.save(); if (u < 1) { c.beginPath(); c.rect(X - 400, floorY - 1200, 800, 1204); c.clip(); }
-    const p = robotArm(c, X, Y, scale, -s, a, col, { tool, hold: tool === 'claw' && st.next <= st.parts ? partPicture(st.next) : null }); c.restore();
+    const p = robotArm(c, X, Y, scale, -s, a, col, { tool, hold: tool === 'claw' ? current(st.work, 2) : null }); c.restore(); if (tool === 'claw' && st.work) onArm(c, e, st, p[0], p[1], scale);
     if (hot) weld(c, p[0], p[1], hot * u, e.t, s, full ? 1 : 0.8);
   }
 }
@@ -205,7 +206,7 @@ export const assembly = {
     e.layer(c, 'belt', z, [-half, y - 24, half, y + 4], g => { g.fillStyle = '#15191f'; g.fillRect(-half, -y, 2 * half, 20); g.fillStyle = fade(g, 0, -y - 2, 0, -y + 4, '#5a6673', '#20262e'); g.fillRect(-half, -y - 2, 2 * half, 6); hazard(g, -half, -y + 14, 2 * half, 8, era.floorLine); });
     for (let i = 0, m = 34; i < 2 * half / m; i++) { const q = e.at(-half + frac((i * m + run) / (2 * half)) * 2 * half, y - 8, z), s = e.s(z); disc(c, q[0], q[1], 5 * s, '#7d8996'); disc(c, q[0], q[1], 2 * s, '#1b2027'); }
     for (let i = 0; i < n; i++) {
-      const u = i * gap + run, x = -half - 60 + frac(u / (n * gap)) * n * gap, k = (i * 5 + 2) % 7, p = st.next + 1 + k <= st.parts ? partPicture(st.next + 1 + k) : null;
+      const u = i * gap + run, x = -half - 60 + frac(u / (n * gap)) * n * gap, k = (i * 5 + 2) % 7, p = st.next + 1 + k <= st.parts ? partPicture(st.next + 1 + k, true) : null;
       if (p && i % 3 !== 2) { const q = Math.min(84 / p.w, 66 / p.h); e.cut(c, p.pic, x, y + 3, z - 4, p.h * q, { w: p.w * q }); } else machine(c, e, 'beltbox' + i % 2, crate(era, 40, 32, 34, i % 2 ? 0 : 2), x, y + 2, z - 4, { L, w: 70, h: 50, shadow: 0 });
     }
     // the gate the parts are read through
@@ -267,22 +268,18 @@ export const control = {
     for (const [r, a, l] of [[0.19, 0.95, 7], [0.24, 0.5, 3], [0.3, 0.3, 2]]) { g.strokeStyle = rgba(era.floorLine, a); g.lineWidth = l; g.beginPath(); g.ellipse(X, h * 0.93, w * r, h * r * 1.55, 0, 0, tau); g.stroke(); }
     g.save(); g.globalCompositeOperation = 'lighter'; g.translate(X, h * 0.9); g.scale(1, 0.7); K.glow(g, 0, 0, w * 0.26, era.accent, 0.5); g.restore();
   },
-  // rings of light climbing the robot, and the next part floating in its beam
+  // rings of light climbing the robot
   scan(c, e, h) {
     const { R, era, grow, st, full, half } = h, a = clamp((grow - 0.5) * 2, 0, 1), tilt = clamp(Math.abs(e.cam.y - R.y - R.h * 0.5) / e.D, 0.1, 0.22);
     c.save(); c.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 3; i++) { const u = frac((e.still ? 0.2 : e.t * 0.07) + i / 3), y = -(R.y + R.h * u), r = R.h * (0.4 - 0.05 * Math.sin(u * Math.PI)), k = Math.sin(u * Math.PI) * a; for (const [w, q] of [[7, 0.16], [2, 0.8]]) { c.strokeStyle = rgba(era.accent, q * k); c.lineWidth = w; c.beginPath(); c.ellipse(R.x, y, r, r * tilt, 0, 0, tau); c.stroke(); } }
-    const x = full ? R.x + R.h * 0.86 : half * 0.6, z = full ? 170 : 190, s = e.s(z), X = e.X(x, z), Y = e.Y(0, z), H = h.top * (full ? 0.5 : 0.42) * s;
-    poly(c, [[X - 26 * s, Y], [X + 26 * s, Y], [X + 62 * s, Y - H], [X - 62 * s, Y - H]], fade(c, 0, Y, 0, Y - H, rgba(era.accent, 0.5 * a), rgba(era.accent, 0.12 * a), rgba(era.accent, 0)));
     c.restore();
-    e.layer(c, 'emit', z, [x - 44, 0, x + 44, 24], g => { poly(g, [[x - 42, 0], [x - 34, -16], [x + 34, -16], [x + 42, 0]], fade(g, x - 40, 0, x + 40, 0, '#dfe8ff', era.steel, deep(era.steel, 0.5))); g.fillStyle = era.lampHot; g.fillRect(x - 28, -19, 56, 4); });
-    const p = st.next <= st.parts ? partPicture(st.next) : null; if (p) { const k = Math.min(92 / p.w, 80 / p.h, 2.2) * s, bob = e.still ? 0 : 5 * Math.sin(e.t * 0.9); c.save(); c.globalAlpha *= a; c.translate(X, Y - H * 0.6 + bob); c.scale(e.still ? 1 : 0.92 + 0.08 * Math.cos(e.t * 0.5), 1); c.shadowColor = era.accent; c.shadowBlur = 16; c.drawImage(p.pic, -p.w * k / 2, -p.h * k / 2, p.w * k, p.h * k); c.restore(); }
   },
   // low carts that find their own way across
   carts(c, e, h) {
     const { half, era, full, st, L } = h, z = full ? 400 : 330; for (const i of full ? [0, 1] : [0]) { const u = frac((e.t * 0.022 + i * 0.5)), x = lerp(half * 1.05, -half * 1.05, u);
       blot(c, e, x, 0, z, 50, 0.4); e.layer(c, 'cart', z, [-44, 0, 44, 26], g => { g.fillStyle = fade(g, 0, -22, 0, -4, '#f2f6ff', '#b8c4e2', '#5f6c96'); g.fillRect(-40, -22, 80, 18); g.fillStyle = era.accent; g.fillRect(-40, -11, 80, 3); for (const w of [-26, 26]) { disc(g, w, -6, 6.5, '#12162a'); disc(g, w, -6, 2.6, '#9fb0dd'); } }, { dx: x });
-      const p = st.next + 1 + i <= st.parts ? partPicture(st.next + 1 + i) : null; if (p) { const k = Math.min(70 / p.w, 58 / p.h); e.cut(c, p.pic, x, 23, z - 2, p.h * k, { w: p.w * k }); } }
+      const p = st.next + 1 + i <= st.parts ? partPicture(st.next + 1 + i, true) : null; if (p) { const k = Math.min(70 / p.w, 58 / p.h); e.cut(c, p.pic, x, 23, z - 2, p.h * k, { w: p.w * k }); } }
   },
 };
 
