@@ -3,7 +3,7 @@
 // crew-bake.html in a window at least 1000 px on its short side (the kit models more finely on a big window) and save each
 // sheet; SHEET and TEAM in js/base/props.js are the order of the cells.
 import { CREWS } from '../../js/base/looks.js';
-import { SHEET, TEAM, COLS } from '../../js/base/props.js';
+import { SHEET, TEAM, COLS, COUPLE, COUPLE_COLS } from '../../js/base/props.js';
 
 const { canvas: K } = window.SentaiKeyTurnKit, { noise, light, deep, rig } = K, M = K.model;
 const CELL = { w: 150, h: 184, x: 95, lo: -12, hi: 222 }, B = Math.PI / 2, OVER = 3;
@@ -168,18 +168,23 @@ const HUG = {
   left: { ...poses.stand, chest: [-0.12, 0, 0], armL: [0.5, 0, 0.3], foreL: [0.95, -0.7, 0], armR: [0.35, 0, -0.35], foreR: [1.05, 0.8, 0], head: [-0.12, 0, 0.1] },
   right: { ...poses.stand, chest: [-0.1, 0, 0], armL: [1.5, 0, 0.45], foreL: [0.85, -0.9, 0], armR: [1.6, 0, -0.45], foreR: [0.7, 0.9, 0], head: [0.22, 0, 0.1], shinR: [-1.15, 0, 0], legR: [0.12, 0, -0.04] },
 };
+// The same two on their own as well, for walking there and away (js/base/events.js): COUPLE in props.js is the order.
+const SOLO = { ...Object.fromEntries(Object.keys(POSES).filter(k => /^walk\d$/.test(k)).map(k => [k, POSES[k]])), stand: poses.stand, lean: { ...poses.stand, chest: [-0.2, 0, 0], head: [-0.1, 0, 0], armL: [-0.35, 0, 0.12], armR: [-0.35, 0, -0.12] }, shy: { ...poses.stand, armR: [2.5, 0, -0.5], foreR: [1.7, 0, 0], head: [0.16, 0, 0.12] } };
 export function bakeCouple() {
   const out = document.createElement('canvas'), big = document.createElement('canvas'), W = 220, H = 184, k = W / 280;
-  out.width = W; out.height = H; big.width = W * OVER; big.height = H * OVER;
+  out.width = W * COUPLE_COLS; out.height = H * Math.ceil(COUPLE.length / COUPLE_COLS); big.width = W * OVER; big.height = H * OVER;
   const c = big.getContext('2d'), L = M.lamps(CREWS.showa.lights), hairCol = '#6b2f1c', hair = M.mats.paint(hairCol);
   const long = M.join(M.move(M.loft([{ y: -20, rx: 5, rz: 3, z: 11 }, { y: -8, rx: 10, rz: 5, z: 10.5 }, { y: 8, rx: 11.6, rz: 7, z: 7.5 }, { y: 19, rx: 9, rz: 7, z: 4 }]).mesh(16, 8, hair), {}));
   const look = (suit, skin, h) => ({ jacket: suit, trousers: suit, shirt: light(suit, 0.45), tie: light(suit, 0.45), lapel: deep(suit, 0.2), shoe: '#2a2420', skin, hair: h });
   const one = M.figure('person', { tall: 1.03, drop: ['badge', 'cap'], look: look('#d8642a', '#c68a62', '#1a1416'), L });
   const two = M.figure('person', { tall: 0.96, drop: ['badge', 'cap'], look: look('#d9b878', '#f0c6a2', hairCol), L, add: { head: long } });
-  c.lineJoin = 'round'; c.setTransform(k * OVER, 0, 0, k * OVER, big.width / 2, (CELL.hi - 100) * k * OVER);
-  one.draw(c, P, { x: -GAP, y: 0, z: 0, yaw: -B * 0.9, scale: 1 }, HUG.left, 0);
-  two.draw(c, P, { x: GAP, y: 0, z: -6, yaw: B * 0.9, scale: 1 }, HUG.right, 0);
-  const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; o.drawImage(big, 0, 0, W, H);
+  const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; c.lineJoin = 'round';
+  COUPLE.forEach((id, n) => {
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, big.width, big.height); c.setTransform(k * OVER, 0, 0, k * OVER, big.width / 2, (CELL.hi - 100) * k * OVER);
+    if (id === 'kiss') { one.draw(c, P, { x: -GAP, y: 0, z: 0, yaw: -B * 0.9, scale: 1 }, HUG.left, 0); two.draw(c, P, { x: GAP, y: 0, z: -6, yaw: B * 0.9, scale: 1 }, HUG.right, 0); }
+    else { const first = id[0] === 'a', pose = id.slice(1), turn = pose === 'shy' ? 0.25 : 0.9; (first ? one : two).draw(c, P, { x: 0, y: 0, z: 0, yaw: (first ? -B : B) * turn, scale: 1 }, SOLO[pose], 0); }
+    o.drawImage(big, n % COUPLE_COLS * W, Math.floor(n / COUPLE_COLS) * H, W, H);
+  });
   return out;
 }
 const GAP = 15.5;

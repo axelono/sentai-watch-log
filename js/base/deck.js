@@ -7,6 +7,7 @@ import { outside } from './outside.js';
 import { deckFestive, deckBack, deckFront } from './festive.js';
 import { overhead, console_, deckWall, slot } from './consoles.js';
 import { stageOfEra } from './looks.js';
+import { events } from './events.js';
 
 export const deck = {
   slab: slabHeight,
@@ -33,7 +34,7 @@ export const deck = {
     for (let i = 0; i < (full ? 3 : 2); i++) walker(c, e, era, i + 1, { x0: -half * (0.8 - i * 0.2), x1: half * (0.75 - i * 0.3), v: 30 + i * 6, off: i * 13, wait: 5 }, { z: Z * (0.86 - i * 0.12), tall: 66 * k + 8, kind: i === 1 ? 'officer' : 'worker' });
     deckBack(c, e, top); hang(c, e, era, top, k);
     desks(c, e, era, L, k);
-    deckFront(c, e); lip(c, e, era); drawLift(c, e, era);
+    deckFront(c, e); events(c, e, 'deck'); lip(c, e, era); drawLift(c, e, era);
     c.restore();
     walls(c, e, era); slab(c, e, era, '1F · HANGAR');
   },
