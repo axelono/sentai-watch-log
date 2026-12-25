@@ -38,11 +38,17 @@
     if(scanKey!==X+' '+Y){scanKey=X+' '+Y;scanPath=new Path2D();for(let i=-Y;i<Y;i+=6)scanPath.rect(-X,i,X*2,2);}
     c.fillStyle='#06081b30';c.fill(scanPath);
   }
+  // One pose cut from the sheet, kept: far cheaper to stamp than a piece of the whole sheet each time.
+  const cutOut=new Map();
+  function cellOf(img,id,cell){
+    let m=cutOut.get(img);if(!m)cutOut.set(img,m=[]);const k=id*12+cell;
+    return m[k]||(m[k]=texture(128,128,g=>g.drawImage(img,cell*128,id*128,128,128,0,0,128,128)));
+  }
   function actor(c,id,cell,x,y,s,a=0,flip=false,img=atlas){
     if(s<=0||!atlas?.naturalWidth||!img)return;
     pose(c,x,y,s/128,a);c.imageSmoothingEnabled=false;
     if(flip)c.scale(-1,1);
-    c.drawImage(img,cell*128,id*128,128,128,id===5?-72:-56,-121,128,128);c.restore();
+    c.drawImage(cellOf(img,id,cell),id===5?-72:-56,-121);c.restore();
   }
   // The same sheet in shadow, for the sides of a fighter that has stepped out of the screen.
   let shade=null;
@@ -172,6 +178,7 @@
     if(t<29)text(c,0,-166,t<27.8?'ROUND 1':'FIGHT!',82,amber);
   }
 
+  // The hangar's own drawing of the part: only for the last fade, when the film gives way to the bay's flat robot.
   function casing(sc){
     const g=sc.vector(root.SentaiRobot.render([18],{cradle:false}),-47,-46,94,92);
     g.firstElementChild.setAttribute('viewBox','153 198 94 92');
@@ -360,9 +367,9 @@
       at(blk(560,150,330,plastic,{bevel:14}),[-60,720,20]),at(blk(520,26,150,charcoal,{bevel:4}),[-60,868,10]),at(blk(100,40,6,charcoal,{bevel:0}),[140,790,-150]),at(blk(26,8,8,M.mats.glow('#7dff6a'),{bevel:0}),[120,806,-154]),
       at(M.block(300,210,250,M.mats.matte('#b98d5a'),{bevel:0}),[300,720,60]));});
   function paperRun(c,P,L){
-    const x0=2990-270,z=4990,y=1600,cut={nu:LITE?2:4,L,m:M.mats.matte('#ffffff',{two:true}),back:paperTex()};
+    const x0=2990-270,z=4990,y=1600,cut={nu:LITE?1:4,L,m:M.mats.matte('#ffffff',{two:true}),back:paperTex()};
     sheet(c,P,(u,v)=>[x0+u*440,y+190*sin(PI*min(1,v*1.2))*(1-v*0.2)-40*v,z+90-250*v],paperTex(),{...cut,nv:LITE?4:9});
-    for(let i=0;i<(LITE?3:6);i++)sheet(c,P,(u,v)=>[x0+u*440,1590-i*58-24*v-14*sin(PI*v),z-262-(i%2?1-v:v)*70-i*7],paperTex(),{...cut,nv:2});
+    for(let i=0;i<(LITE?2:6);i++)sheet(c,P,(u,v)=>[x0+u*440,1590-i*58-24*v-14*sin(PI*v),z-262-(i%2?1-v:v)*70-i*7],paperTex(),{...cut,nv:LITE?1:2});
   }
   // The shelf against the north wall: manuals, ring binders, big software boxes, a box of floppies, a cup from some contest.
   const shelfMesh=lazy(()=>{
@@ -465,7 +472,7 @@
   // One picture hung flat on the north wall (z just inside it) or the east wall, lit by the room.
   function hang(c,P,L,p,wall,a,y,w,h,tilt=0){
     const s=sin(tilt),k=cos(tilt),q=(u,v)=>{const dx=(u-0.5)*w,dy=(0.5-v)*h,e=dx*k-dy*s,f=dx*s+dy*k;return wall==='n'?[a+e,y+f,ROOM.z1-8]:[ROOM.x1-8,y+f,a-e];};
-    sheet(c,P,q,p,{nu:LITE?2:3,nv:LITE?2:3,L,back:null});
+    sheet(c,P,q,p,{nu:LITE?wall==='n'?1:2:3,nv:LITE?1:3,L,back:null});
   }
   // A band of light through one gap in the blinds, where it lands on a level surface.
   function bandsOn(c,P,mood,level,clip){
@@ -594,7 +601,7 @@
     paint(facesOf(c,P,keyMesh(),pl,L,{alpha:a}));
     const n=app(k.R,[0,0,-1]),ahead=dot(n,sub(P.pos,pt([0,400,0])))>0,z=ahead?-13.6:13.6;
     const p=(u,v)=>pt([(ahead?u-0.5:0.5-u)*240,lerp(KEYH,0,v),z]);
-    c.globalAlpha*=a;sheet(c,P,p,keyArt(),{nu:3,nv:6,alpha:true,back:null});
+    c.globalAlpha*=a;const wide=240*k.s*P.f/max(60,P.view(k.at)[2]);sheet(c,P,p,keyArt(),{nu:wide<90?1:3,nv:wide<90?2:6,alpha:true,back:null});
     c.restore();
   }
   // A rotation from three axes (where the key's x, y and z go), kept square.
@@ -727,6 +734,13 @@
     mdraw(c,P,B1[mood],{at:q([0,20+y+br,0]),turn:[tilt,yaw,0.05*sin(t*2.6)*(1+2*hop)],scale:s*sq},lamps);
     for(const h of hands)mdraw(c,P,B1.hand,{at:h,scale:s},lamps);
   }
+  // The core casing (part 18), from the kit's modelled robot, closed with a second shell so that it is a whole barrel
+  // from every side. core() gives its faces with its middle at p, for one paint() with whatever stands round it.
+  const coreM=lazy(()=>{
+    const rg=M.robotRig([18]),bone=Object.keys(rg.bones)[0],one=rg.bones[bone],Mesh=M.join(one,M.move(one,{turn:[0,PI,0]}));
+    const mid=[0,1,2].map(i=>{const q=Mesh.V.map(v=>v[i]);return (min(...q)+max(...q))/2;});return {bone,Mesh,mid,look:M.robotLook({steel:M.mats.metal('#9aa7b8',{metal:0.28,spec:1.1,gloss:30}),dark:M.mats.plastic('#43526a',{spec:0.5}),seam:M.mats.matte('#1a2030')})};});
+  const mul3=(a,b)=>[0,1,2].flatMap(i=>[0,1,2].map(j=>a[i*3]*b[j]+a[i*3+1]*b[3+j]+a[i*3+2]*b[6+j]));
+  function core(c,P,p,R,s,a=1,box=seen2){const m1=coreM();return a>0?facesOf(c,P,m1.Mesh,{at:sub(p,app(R,m1.mid).map(v=>v*s)),R,scale:s},lamps,{look:m1.look,alpha:a,lean:box}):[];}
   // ================= Act 1: the club room at night, the key in the tower's lock, then into the screen =================
   // The story ChatGPT wrote for this act (boot, the arcade bout, INET's authentication) now starts 8 s later, after the room.
   const A1=68,LATE=8;
@@ -1016,7 +1030,7 @@
         space.face(c,P,[e(0,0,z),e(70*d,0,z),e(70*d,1420,z),e(0,1420,z)],'#d8dbe6','#1a1c3a',2);
         for(let k=0;k<(far?0:9);k++)space.face(c,P,[e(14*d,90+k*140,z-1),e(56*d,90+k*140,z-1),e(56*d,170+k*140,z-1),e(14*d,170+k*140,z-1)],(floor(t*0.7+k*3+j)%4)?navy:cyan);
         space.face(c,P,[e(0,0,z),e(0,0,z+550),e(70*d,0,z+550),e(70*d,0,z)],white);
-        sheet(c,P,(u,v)=>[x,y-1420*v,z+550*(d>0?1-u:u)],towerPic((j+(d>0?2:0))%4),{nu:far?1:2,nv:far?2:LITE?3:4,back:null});
+        sheet(c,P,(u,v)=>[x,y-1420*v,z+550*(d>0?1-u:u)],towerPic((j+(d>0?2:0))%4),{nu:far?LITE?1:2:LITE?3:5,nv:1,back:null});
       }
       const r=d*612;
       for(const [y,col] of [[-54,white],[-126,grey],[-149,ink]]){
@@ -1252,7 +1266,7 @@
         text(g,0,-152,'K.O.',106,amber);g.restore();
       }));
       const surface=(u,v)=>[lerp(892,1184,tilt)*(u-0.5),(391-763*v)*cos(tilt*PI/2),(0.5-v)*1070*sin(tilt*PI/2)];
-      M.sheet(c,P,surface,pic,{nu:8,nv:10});
+      M.sheet(c,P,surface,pic,LITE?{nu:5,nv:8}:{nu:8,nv:10});
     }
     if(tilt>0.02)deckProps(c,X,P,t,queue);
     header(c,P,0,2098,gate(t,-4,2,13,17));
@@ -1328,12 +1342,12 @@
     }
     space.paint(queue);
     const tear=rise(t,53,60);
-    if(tear)for(const d of sides){
-      const pts=many(49,i=>[d*tear*(X+202+111*sin(i*1.63)),-Y+2*Y*i/48]);
-      poly(c,[...pts,[0,Y],[0,-Y]],blue);
-      line(c,pts,grey,11);
+    if(tear){ // the blue screen is already behind the desktop, message and all, when the desktop tears
+      const edges=sides.map(d=>many(49,i=>[d*tear*(X+202+111*sin(i*1.63)),-Y+2*Y*i/48]));
+      c.save();c.beginPath();for(const pts of edges){[...pts,[0,Y],[0,-Y]].forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();}c.clip();fault(c,X,Y,0);c.restore();
+      for(const pts of edges){line(c,pts,ink,20);line(c,pts,grey,11);}
     }
-    const p=P.proj([377*cos(t*0.39),514+42*sin(t*2),track+137]);
+    const at1=[377*cos(t*0.39),514+42*sin(t*2),track+137],p=P.proj(at1);if(p)p.world={P,at:at1};
     return p;
   }
 
@@ -1351,15 +1365,21 @@
   function stamp(c,ch,col,x,y,size){const h=size*1.22,w=h*44/56;c.drawImage(glyph(ch,col),x-w/2,y-h*0.6,w,h);}
   // The glitch's face, built of blocks: each cell of the mask is a cube standing out of the plane z = 0 toward the camera,
   // brow and cheeks furthest. at is its middle, r a cell's size; up lifts the cells out (0 to 1); burst throws them.
-  const maskM=lazy(()=>[M.mats.plastic('#2a2f6e',{spec:0.6}),M.mats.plastic('#4a52c8',{spec:0.6}),M.mats.plastic('#a02a86',{spec:0.6})]);
+  // Each colour of block: front, left, right, top, bottom.
+  const maskTone=lazy(()=>[['#262b66','#454ea6','#171a48','#7f8af0','#10123a'],['#3d46b4','#626de0','#272d80','#a4adff','#1a1f5c'],['#8a2476','#c03aa4','#5a144c','#ff8ade','#3a0c32']]);
   function face3(c,P,p,r,t,{up=1,burst=0,anger=0}={}){
-    const B=beams(lamps,P.pos),cells=mask.map(([a,b],i)=>{
+    const cells=mask.map(([a,b],i)=>{
       const deep=r*(0.8+4.2*max(0,1-hypot(a/7.5,(b+1)/8.5))**0.8)*up*(1+0.22*sin(t*2.4+a*0.7+b*0.5)),fly=burst*(300+700*noise(i));
       const j=(b<-3?-anger*r*0.8*(1-abs(a)/8):0);
       return {i,x:p[0]+a*r*(1+0.02*sin(t*2+b))+fly*sin(i*2.4),y:p[1]-b*r+j+fly*cos(i*2.4)*0.8-burst*burst*900,z:p[2]-deep/2-fly*0.6*noise(i+3),deep};});
-    cells.sort((a,b)=>(b.z-a.z)||0);
-    for(const q of cells){const h=r*0.48*(1-burst*0.4);M.crate(c,P,{x0:q.x-h,x1:q.x+h,y0:q.y-h,y1:q.y+h,z0:q.z-q.deep/2,z1:q.z+q.deep/2},maskM()[q.i%9===4?2:q.i%4===1?1:0],B);
-      const s=P.proj([q.x,q.y,q.z-q.deep/2-1]);if(s&&r*P.f/s[2]>9)stamp(c,'ERR0R01'[q.i%7],q.i%3?white:pink,s[0],s[1],r*0.86*P.f/s[2]);}
+    // Blocks stand up from one plane toward a level camera, so an inner one covers an outer one: outermost first.
+    const [ex,ey]=P.pos;for(const q of cells)q.k=burst>0?q.z:hypot(q.x-ex,q.y-ey);cells.sort((a,b)=>b.k-a.k);
+    const tone=maskTone();
+    for(const q of cells){const h=r*0.48*(1-burst*0.4),k=q.i%9===4?2:q.i%4===1?1:0,near=P.proj([q.x-h,q.y+h,q.z-q.deep/2]),far1=P.proj([q.x-h,q.y+h,q.z+q.deep/2]);if(!near||!far1)continue;
+      const w=2*h*P.f/near[2],v=2*h*P.f/far1[2],[nx,ny]=near,[fx,fy]=far1;
+      if(fx<nx)poly(c,[[fx,fy],[nx,ny],[nx,ny+w],[fx,fy+v]],tone[k][1]);if(fx+v>nx+w)poly(c,[[nx+w,ny],[fx+v,fy],[fx+v,fy+v],[nx+w,ny+w]],tone[k][2]);
+      if(fy<ny)poly(c,[[fx,fy],[fx+v,fy],[nx+w,ny],[nx,ny]],tone[k][3]);if(fy+v>ny+w)poly(c,[[nx,ny+w],[nx+w,ny+w],[fx+v,fy+v],[fx,fy+v]],tone[k][4]);
+      box(c,nx,ny,w,w,tone[k][0]);if(w>9){box(c,nx,ny,w,max(1,w*0.07),tone[k][3]);stamp(c,'ERR0R01'[q.i%7],q.i%3?white:pink,nx+w/2,ny+w/2,w*0.86);}}
     if(burst<0.5)for(const d of sides){const s=P.proj([p[0]+d*3*r,p[1]+1.6*r,p[2]-r*3]);if(s){const q=P.f/s[2];poly(c,[[s[0]-1.7*r*q,s[1]-(0.5-d*0.35)*r*q-anger*d*4],[s[0]+1.7*r*q,s[1]-(0.5+d*0.35)*r*q],[s[0]+1.2*r*q,s[1]+0.75*r*q],[s[0]-1.2*r*q,s[1]+0.75*r*q]],'#ff4aa8');box(c,s[0]-0.55*r*q,s[1]-0.3*r*q,1.1*r*q,0.7*r*q,'#ffe0f2');glow(c,s[0],s[1],3.4*r*q,pink,0.8);}}
   }
   // The blue screen has a depth: the message hangs in front of a dark blue well, loses its letters, and they come together
@@ -1367,7 +1387,7 @@
   function fault(c,X,Y,t){
     const q=rise(t,4,13),P=space.camera([70*sin(t*0.45)*rise(t,1,5)*(1-rise(t,15,18)),40*sin(t*0.37)*rise(t,1,5)*(1-rise(t,15,18)),-1000],0,0,0,{f:1000});
     box(c,-X,-Y,2*X,2*Y,fade(c,0,-Y,0,Y,'#0000c4',blue,'#00006a'));
-    const well=c.createRadialGradient(0,0,60,0,0,max(X,Y)*1.15);well.addColorStop(0,'rgba(0,0,60,.72)');well.addColorStop(0.55,'rgba(0,0,90,.25)');well.addColorStop(1,'rgba(60,70,255,.28)');c.fillStyle=well;c.globalAlpha*=rise(t,0.4,4);c.fillRect(-X,-Y,2*X,2*Y);c.globalAlpha=c.globalAlpha/max(0.001,rise(t,0.4,4));
+    const well=c.createRadialGradient(0,0,60,0,0,max(X,Y)*1.15);well.addColorStop(0,'rgba(0,0,60,.72)');well.addColorStop(0.55,'rgba(0,0,90,.25)');well.addColorStop(1,'rgba(60,70,255,.28)');c.fillStyle=well;c.save();c.globalAlpha*=rise(t,0.4,4);c.fillRect(-X,-Y,2*X,2*Y);c.restore();
     for(let i=0;i<(LITE?46:90);i++){ // codes sinking far behind
       const z=1200+2600*noise(i),x=(noise(i+200)-0.5)*7000,y=2600-frac(noise(i+300)+t*(0.02+0.03*noise(i+400)))*5200,s=P.proj([x,y,z]);if(!s)continue;
       c.save();c.globalAlpha*=0.16+0.3*(1-z/3800);for(let j=0;j<5;j++)stamp(c,'0E1F4C9A'[(i*3+j+floor(t*0.8+i))%8],white,s[0],s[1]+j*70*P.f/s[2],64*P.f/s[2]);c.restore();}
@@ -1390,31 +1410,26 @@
     if(t>16.6)alpha(c,1,()=>{});
   }
   // ================= Act 2 (ChatGPT's desktop battle; the fighters now have depth) =================
-  function act2(b,c,t,X,Y,part=()=>{}){
+  function act2(b,c,t,X,Y){
     if(t<60){
       const p=runway(b,X,Y,t);
       const drop=gate(t,4,8,44,52);
       if(p&&drop){
-        const [x,y,z]=p,size=767/z;
-        part(x,y,0.87*size,0,drop);
-        alpha(b,drop,()=>{
-          pose(b,x,y,size);
-          box(b,-49,-49,98,98,'#000080bb');
-          box(b,-68,51,136,32,navy);
-          text(b,0,74,'CORE.SYS',23);
-          b.restore();
-        });
-        alpha(c,drop,()=>pointer(c,x+27*size,y+21*size,0.86*size));
-      }else part(0,0,1,0,0);
+        const [x,y,z]=p,size=767/z,{P,at:at1}=p.world;
+        glow(b,x,y,150*size,'#ffffff',0.75*drop);glow(b,x,y,210*size,cyan,0.5*drop);
+        paint(core(b,P,at1,rot(0.22+0.12*sin(t*0.7),1.05*sin(t*0.62),0.06*sin(t)),1.5,drop));
+        alpha(b,drop,()=>{pose(b,x,y,size);frame(b,-70,74,140,36,navy,'#8f9cf0',ink,3);text(b,0,100,'CORE.SYS',24);b.restore();});
+        alpha(c,drop,()=>pointer(c,x+44*size,y+30*size,0.86*size));
+      }
     }else fault(b,X,Y,t-60);
     scan(c,X,Y);
   }
   function trail({pieces,duration}){
     loadArt();
-    const sc=theatre(),{X,Y,shoot}=sc,part=casing(sc),rate=78000/duration;
+    const sc=theatre(),{X,Y,shoot}=sc,rate=78000/duration;
     for(const p of pieces)p.style.visibility='hidden';
     let first=true,last;
-    const job=safe(shoot,duration,(b,c,t)=>{last=[b,c];if(first){first=false;release();}act2(b,c,t*rate,X,Y,part);cover(true);},()=>{for(const p of pieces)p.style.visibility='';});
+    const job=safe(shoot,duration,(b,c,t)=>{last=[b,c];if(first){first=false;release();}act2(b,c,t*rate,X,Y);cover(true);},()=>{for(const p of pieces)p.style.visibility='';});
     return ()=>{if(last)try{keep(...last);}catch{/* the stage has already gone */}job.stop();};
   }
 
@@ -1437,7 +1452,7 @@
   function city(c,X,Y,t){
     look2(c,X,Y);
     const dive=rise(t,0,10),restore=rise(t,75,84),P=space.aim([363*sin(t*0.24),lerp(1044,289,dive)+122*sin(t*0.29),-2033+1132*dive],[0,233,0],0,{f:745}),B=beams(lamps,P.pos),hz=clampY(P.horizon,Y),bad1=1-restore;
-    skyOf(c,X,Y,P,t);
+    if(bad1<1)skyOf(c,X,Y,P,t);
     if(bad1>0)alpha(c,bad1,()=>{box(c,-X,-Y,2*X,2*Y,fade(c,0,min(-Y,hz-900),0,hz+4,'#0c0838','#3a1468','#a0287c','#ff7a9a'));
       c.save();c.imageSmoothingEnabled=false;for(let i=0;i<10;i++){const s=space.farPoint(P,(i-4.5)*0.3-0.01*t,0.1+0.42*noise(i+3));if(!s)continue;const w=(330+320*noise(i+6))*P.f/767;c.globalAlpha=bad1*0.55;c.drawImage(stormPic(i%3),s[0]-w/2,s[1]-w*0.2,w,w*0.4);}c.restore();});
     boardGround(c,X,Y,P,t);if(bad1>0){c.save();c.globalAlpha*=bad1*0.5;box(c,-X,hz,2*X,2*Y,'#1c0a52');c.restore();}
@@ -1527,7 +1542,7 @@
     f([[-W,0,-150],[W,0,-150],[W,-64,-150],[-W,-64,-150]],v=>fade(c,0,v[0][1],0,v[2][1],'#eef1f8','#8f98bc'),ink);
     for(let i=-9;i<9;i++)f([[i*48+6,-14,-151],[i*48+30,-14,-151],[i*48+16,-50,-151],[i*48-8,-50,-151]],i%2?'#23233a':'#ffca40');
   }
-  function duel(b,c,X,Y,t,rig,look,part){
+  function duel(b,c,X,Y,t,rig,look){
     const emerge=rise(t,4,11),lock=rise(t,13,19);
     const block=gate(t,21,25,30,33),cut=gate(t,34,37,38,42);
     const reach=gate(t,44,49,57,60),shrink=rise(t,49,57);
@@ -1572,8 +1587,12 @@
     }
     glow(b,x,y,320,cyan,0.29);
     pose(b,x,y);
-    rig.draw(b,P,{},stance,lamps,{look,J,lean:{x0:-X-x-60,x1:X-x+60,y0:-Y-y-200,y1:Y-y+20,px:b.getTransform().a,grain:LITE?3:1}});b.restore();
-    part(lerp(0,p[0],lock),lerp(132,p[1],lock),lerp(2.04,813/p[2],lock),0,gate(t,8,12,86.4,87.6));
+    { // the casing: a solid piece turning in the air beside the robot, then slid round its waist and turned home
+      const box1={x0:-X-x-60,x1:X-x+60,y0:-Y-y-200,y1:Y-y+20,px:b.getTransform().a,grain:LITE?3:1},m1=coreM(),B1=J[m1.bone],home=add(B1.at,app(B1.R,m1.mid),B1.scale),float=add(home,[225,-70+16*sin(t*1.3),-190]),away=1-lock,arc=sin(PI*lock);
+      const where=home.map((v,i)=>lerp(float[i],v,lock)+(i===2?-150*arc:i===1?60*arc:0)),turn1=mul3(B1.R,rot(0.24*away*sin(t*0.9),(0.9*sin(t*0.8)+0.5)*away+tau*lock*away,0.1*away));
+      paint([...rig.faces(b,P,{},stance,lamps,{look,J,lean:box1}),...core(b,P,where,turn1,lerp(1.55,B1.scale,lock),rise(t,8,10),box1)]);
+    }
+    b.restore();
     alpha(c,gate(t,10,12,19.5,21),()=>{
       const S=staging(X,Y);pose(c,-S.x/S.k,-103,min(1,(X-10)/400));install(c,t);c.restore();
     });
@@ -1709,7 +1728,7 @@
     if(t<89){
       const S=staging(X,Y);
       city(b,X,Y,t);wash(b,X,Y,0.16*rise(t,3,9)*(1-rise(t,73,77)),ink);
-      if(t<88.5){pose(b,S.x,S.y,S.k);pose(c,S.x,S.y,S.k);try{duel(b,c,X/S.k,Y/S.k,t,o.rig,o.look,(x,y,z,...m)=>o.part(S.x+S.k*x,S.y+S.k*y,S.k*z,...m));}finally{b.restore();c.restore();}}
+      if(t<88.5){pose(b,S.x,S.y,S.k);pose(c,S.x,S.y,S.k);try{duel(b,c,X/S.k,Y/S.k,t,o.rig,o.look);}finally{b.restore();c.restore();}}
       frontBar(b,X,Y);
       alpha(c,1-rise(t,0,5),()=>fault(c,X,Y,18));
       if(t>72)party(b,c,X,Y,t);
@@ -1729,7 +1748,7 @@
       const out=rise(t,105,108);
       const x=(m.e+200*m.a)/k-X,y=(m.f+244*m.d)/k-Y;
       place(body,x,y,m.a/k,0,out);part(x,y,m.a/k,0,out);
-      act3(b,c,t,X,Y,{rig,look,part});
+      act3(b,c,t,X,Y,{rig,look});
       b.canvas.style.opacity=String(1-out);
       cover(t<104.8);
     }).finished;
