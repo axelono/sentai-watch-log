@@ -161,7 +161,7 @@
           done = true;
           cancelAnimationFrame(raf);
           clock.cancel();
-          cover(false);
+          uncover();
           page.remove();
           release?.();
           if (current === job) current = null;
@@ -211,9 +211,12 @@
 
     // While a key's picture hides the whole page, the page behind it need not be painted. It costs a phone a great deal: some of
     // its lamps and signs move, and every frame would paint them, unseen. A film that fills the screen calls cover(true) once
-    // its picture is solid and cover(false) a moment before the page comes back through it. Any stage that ends uncovers it.
-    let covered = false;
-    function cover(on) { if (on !== covered) { covered = on; document.documentElement?.classList?.toggle('key-covers', on); } }
+    // its picture is solid and cover(false) a moment before the page comes back through it. Any stage that ends uncovers it,
+    // unless cover(true, ms) said near its end that another act follows within ms: painting the whole page between two dark
+    // frames is a freeze on a phone. If none comes, the page comes back by itself.
+    let covered = false, hand = 0, back1 = 0;
+    function cover(on, next = 0) { hand = on ? next : 0; clearTimeout(back1); if (on !== covered) { covered = on; document.documentElement?.classList?.toggle('key-covers', on); } }
+    function uncover() { if (!hand) return cover(false); clearTimeout(back1); back1 = setTimeout(() => cover(false), hand); hand = 0; }
 
     // Whether to use a key's light set of models: far fewer faces, for phones. Every key asks here, so there is one answer.
     // In order: ?models=light or ?models=full in the address, the page's saved phone mode ('sentai-phone-mode': 'on' or
