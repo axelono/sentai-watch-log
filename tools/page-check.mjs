@@ -385,6 +385,35 @@ describe('base', () => {
     await close();
   });
 
+  test('base: the second visit opens on last time\'s picture, in the stage\'s look, and nothing moves when the rooms take over', { timeout: 90_000 }, async () => {
+    const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), problems = [];
+    await context.addInitScript(() => {
+      if (location.protocol === 'about:') return;
+      localStorage.setItem('sentai-hq:new-year', new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0));
+      window.moved = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });
+      addEventListener('DOMContentLoaded', () => { const d = document.documentElement; window.first = { look: 'look' in d.dataset, stage: d.dataset.stage, picture: getComputedStyle(d).backgroundImage.startsWith('url("data:image/') }; });
+      window.bare = false; new MutationObserver(() => { const el = document.querySelector('#hq:not([hidden]) .console.frame'); if (el && !el.dataset.set) window.bare = true; }).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-set'] });
+    });
+    page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()); }); page.on('pageerror', e => problems.push(e.message));
+    const open = () => page.locator(':root[data-base="open"]').waitFor({ timeout: 40_000 }), visit = async () => { await page.goto('about:blank'); await page.goto(base); await open(); return page.evaluate(() => window.first); };
+    assert.deepEqual(await visit(), { look: false, stage: undefined, picture: false });
+    const kept = () => Object.keys(localStorage).find(k => k.startsWith('sentai-hq:look:'));
+    await page.waitForFunction(kept, null, { timeout: 40_000 });
+    const text = await page.evaluate(() => JSON.stringify({ ...JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('sentai-hq:look:')))), pic: 0 }) + localStorage.getItem('sentai-hq:look'));
+    assert.ok(!/watched|episode/.test(text), 'a look says nothing about the log');
+    const { look, stage, picture } = await visit();
+    assert.deepEqual([look, picture], [true, true]);
+    assert.equal(stage, await page.evaluate(() => document.documentElement.dataset.stage));
+    assert.equal(await page.evaluate(() => window.bare), false, 'the screen never shows without its set');
+    assert.equal(await page.locator(':root[data-look], #first-look').count(), 0, 'the picture makes way for the rooms');
+    assert.ok(await page.evaluate(() => window.moved) < 0.01, 'moved ' + await page.evaluate(() => window.moved));
+    // dressed otherwise by now: not that picture
+    await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('sentai-hq:look:')); localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), until: 1 })); });
+    assert.equal((await visit()).look, false);
+    assert.deepEqual(problems, []);
+    await context.close();
+  });
+
   test('base: every season has a premise line', async () => {
     const { PREMISES } = await import('../js/premises.js');
     const { seasons } = JSON.parse(await readFile(join(ROOT, 'data/sentai.json'), 'utf8'));

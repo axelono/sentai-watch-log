@@ -44,6 +44,8 @@ export function sheet(name) {
   }
   return sheets.get(name);
 }
+// Resolves once every sheet asked for so far is here.
+export const sheetsReady = () => Promise.all([...sheets.values()].map(s => s.ready));
 // Resolves once a stage's crew and the team are here, for a scene that can't wait for them later.
 export const crewReady = era => Promise.all([sheet('crew-' + era.sheet).ready, sheet('team').ready]);
 // kind: 'crew', or the first letters of a team id; pose without it. They say where the head is, for a hat.

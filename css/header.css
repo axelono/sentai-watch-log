@@ -40,4 +40,5 @@ header .lamps i { position:relative; width:clamp(18px,3.4vw,37px); height:auto; 
 .header-side { flex-basis:100%; justify-content:space-between; min-width:0; margin-top:4px; padding:3px 12px;
   background:linear-gradient(#232938,#131824); border:2px inset #797887; border-radius:5px }
 .header-side span { max-width:none; text-align:left }
+@media(prefers-reduced-motion:no-preference){.header-side { min-height:52px }} /* room for the motion button before its script shows it */
 @media(max-width:440px){header .lamps { padding:4px 8px; gap:5px } .header-side {padding-inline:7px}}
