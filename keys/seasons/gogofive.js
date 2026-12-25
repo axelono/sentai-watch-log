@@ -39,11 +39,12 @@
 
   // A stage whose frame is skipped, not the scene, when something throws (the pixel scale under the first save stays).
   // The picture fills the screen from its first frame to the second `solid`; so long the page behind it is not painted
+  // (`settle`: only from its fourth frame and 0.4 s on. Hiding the page costs a phone much, and so does the first frame.)
   // (kit: canvas.cover). An act that ends dark with no `solid` hands the hidden page on to the next one.
-  function play(sc, ms, frame, end, solid = Infinity) {
-    let told = false;
+  function play(sc, ms, frame, end, solid = Infinity, settle = false) {
+    let told = false, frames = 0;
     return sc.shoot(ms, (b, c, t) => {
-      cover(t < solid, solid === Infinity && t * 1000 > ms - 700 ? 1500 : 0);
+      if (!settle || (++frames > 3 && t > 0.4)) cover(t < solid, solid === Infinity && t * 1000 > ms - 700 ? 1500 : 0);
       if (t < solid) box(b, -sc.X, -sc.Y, 2 * sc.X, 2 * sc.Y, night); // nothing shows through where a roll leaves a corner bare
       try { frame(b, c, t); } catch (e) {
         for (const x of [b, c]) { for (let i = 0; i < 40; i++) x.restore(); x.save(); }
@@ -1114,7 +1115,7 @@
         if (t > 42.2 && t < 42.7) box(c, -X, -Y, 2 * X, 2 * Y, rgba(night, 1 - rise(t, 42.2, 42.7)));
       }
       if (t > 46.6) box(c, -X, -Y, 2 * X, 2 * Y, rgba(night, rise(t, 46.6, 48.9)));
-    }).finished;
+    }, undefined, Infinity, true).finished;
     if (rotor.isConnected && !reduced()) {
       const veil = pageLayer();
       svgEl('rect', { width: '100%', height: '100%', fill: night }, veil);
@@ -1528,7 +1529,7 @@
     let bay;
     await play(sc, 48000, (b, c, t) => {
       const fadeOut = rise(t, 41.5, 48), show = 1 - fadeOut, flat1 = rise(t, 39.8, 41.4);
-      const rest = phase(t, 41, 43), drift = min(t, 41) + 2 * (rest - rest ** 3 + rest ** 4 / 2); // the camera comes to rest as the bay fades
+      const rest = phase(t, 39, 41), drift = min(t, 39) + 2 * (rest - rest ** 3 + rest ** 4 / 2); // the camera comes to rest as the bay fades
       const push = rise(t, 0, 9), quake = 10 * gate(t, 3, 5, 10.6, 11.4) + 14 * gate(t, 11.2, 11.3, 11.6, 12.4);
       const camPos = [lerp(-320, 0, push) + 60 * sin(drift * 0.12) * push + (noise(floor(t * 40)) - 0.5) * quake, lerp(1080, 808, push) + (noise(floor(t * 40) + 3) - 0.5) * quake, lerp(-2400, -1500, push)];
       const P = aim(camPos, [camPos[0] * 0.5, lerp(880, 808, push), 1200]);
@@ -1541,8 +1542,8 @@
       if (warn > 0) for (const d of sides) st.lights.push({ at: [d * 1300, 1500, 200], col: siren, power: 0.42 * warn, reach: 700 });
       if (hose > 0) st.lights.push({ at: [0, 1900, -500], col: '#e8f8ff', power: 0.5 * hose, reach: 700 });
       const K = bayLight(P, st);
-      if (!LITE || t < 43.2) hangar(b, c, P, t, st, K, X, Y);
-      else { // on a phone the bay behind them is one still picture for its last seconds, with the page painting again behind it
+      if (!LITE || t < 41) hangar(b, c, P, t, st, K, X, Y);
+      else { // on a phone the bay behind them is one still picture for its last seconds, made before the page paints again behind it
         if (!bay) { hangar(b, c, P, t, st, K, X, Y); bay = [b, c].map(q => texture(q.canvas.width, q.canvas.height, e => e.drawImage(q.canvas, 0, 0))); }
         else [b, c].forEach((q, i) => { q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.drawImage(bay[i], 0, 0); q.restore(); });
       }
@@ -1668,7 +1669,7 @@
       if (t < 2.5) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#08111f', 1 - rise(t, 0, 2.5)));
       // The bay fades as one picture, so nothing shows through anything else on the way out.
       if (fadeOut > 0) for (const q of [b, c]) { q.save(); q.globalCompositeOperation = 'destination-out'; box(q, -X, -Y, 2 * X, 2 * Y, rgba('#000000', fadeOut)); q.restore(); }
-    }, undefined, 40.8).finished;
+    }, undefined, 41.3).finished;
   }
   const sign1 = v => v < 0 ? -1 : 1;
   const strongest = (points, p, n) => points.filter(q => q.power > 0.02).map(q => [q, q.power / (1 + ((q.at[0] - p[0]) ** 2 + (q.at[1] - p[1]) ** 2 + (q.at[2] - p[2]) ** 2) / (q.reach * q.reach))]).sort((a, b) => b[1] - a[1]).slice(0, n).map(q => q[0]);
