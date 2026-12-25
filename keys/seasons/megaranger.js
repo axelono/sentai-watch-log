@@ -279,6 +279,7 @@
   // Boxes for clutter: no bevel, and no faces on the sides nobody sees.
   const hide={m:null},crateOf=(w,h,d,m,p=[0,0,0],r,front)=>at(M.block(w,h,d,m,{bevel:0,sides:{bottom:hide,back:hide,...(front?{front}:{})}}),p,r);
   // The hero keyboard has real caps; the others, and the light set, wear the painted picture.
+  const keyBase=lazy(()=>M.block(450,26,160,plastic,{bevel:0}));
   const keyboardMesh=lazy(()=>M.join(M.block(450,26,160,plastic,{bevel:LITE?0:6,sides:{top:{m:plastic,tex:keyboardTop()}}}),
     at(blk(440,14,40,plasticDk,{bevel:3}),[0,-8,72])));
   const heroKeys=lazy(()=>{
@@ -408,8 +409,12 @@
     const tw={at:[x+TOWER.dx,DESK.y+10,TOWER.z]};
     items.push({d:depthKey(P,[x+TOWER.dx,DESK.y+220,TOWER.z-TOWER.d/2]),draw:()=>paint(lean(c,P,towerMesh(),tw,L))});
     items.push({d:depthKey(P,[x+TOWER.dx-38,DESK.y+282,TOWER.z-TOWER.d/2-4]),draw:()=>paint(lean(c,P,lockMesh(),{at:[x+LOCK[0],LOCK[1],LOCK[2]]},L))});
-    items.push({d:depthKey(P,[x,DESK.y+13,2450]),draw:()=>paint(lean(c,P,hero&&!LITE?heroKeys():keyboardMesh(),{at:[x,DESK.y,2450],turn:[0,0.04*(i-2),0]},L))});
-    items.push({d:depthKey(P,[x+320,DESK.y+2,2470])+30,draw:()=>paint(lean(c,P,mousePad(),{at:[x+320,DESK.y,2470],turn:[0,-0.08+0.05*i,0]},L))});
+    items.push({d:depthKey(P,[x,DESK.y+13,2450]),draw:()=>{
+      const at=[x,DESK.y,2450],yaw=0.04*(i-2),R=[cos(yaw),sin(yaw)],top=(u,v)=>{const a=(u-0.5)*450,b=(0.5-v)*160;return [x+a*R[0]+b*R[1],DESK.y+26.5,2450-a*R[1]+b*R[0]];};
+      // With a corner of it behind the lens the kit drops a painted face whole, so close up the light keyboard is cut finer.
+      if(LITE&&[[0,0],[1,0],[0,1],[1,1]].some(q=>P.view(top(...q))[2]<700)){paint(M.faces(c,P,keyBase(),{at,turn:[0,yaw,0]},L));sheet(c,P,top,keyboardTop(),{nu:15,nv:4,L,back:null});return;}
+      paint(lean(c,P,hero&&!LITE?heroKeys():keyboardMesh(),{at,turn:[0,yaw,0]},L));}});
+    items.push({d:depthKey(P,[x+320,DESK.y+2,2470])+900,draw:()=>paint(lean(c,P,mousePad(),{at:[x+320,DESK.y,2470],turn:[0,-0.08+0.05*i,0]},L))});
     items.push({d:depthKey(P,[x+312,DESK.y+20,2470])-20,draw:()=>{
       paint(lean(c,P,mouseWire(),{at:[x+312,DESK.y+4,2470]},L));paint(lean(c,P,mouseMesh(),{at:[x+312,DESK.y+4,2470],turn:[0,-0.16+0.1*(i%3),0]},L));}});
   }
@@ -486,6 +491,7 @@
     c.restore();
   }
   function shell(c,P,X,Y,L,B,mood){
+    P={...P,near:140}; // the walls and the ceiling are cut well in front of the lens: a corner almost at it lands too far off the canvas to be drawn
     const {x0,x1,z0,z1,y1,win:[wx0,wx1,wy0,wy1]}=ROOM,sky=mood.dawn;
     // the outside: a town at night or the sky at sunrise, through the window
     const wq=[[wx0,wy0,z1],[wx1,wy0,z1],[wx1,wy1,z1],[wx0,wy1,z1]].map(v=>P.proj(v));
@@ -504,7 +510,7 @@
           if(noise(i+r*7)>0.8){box(c,(a[0]+b[0])/2,b[1]-22,2,22,col);if(sky<0.5)disc(c,(a[0]+b[0])/2,b[1]-22,2.6,'#ff4a5c');}
           const cw=(b[0]-a[0])/6,ch=cw*1.5;for(let u=0;u<5;u++)for(let v=0;v<8;v++)if(noise(i*41+u*7+v*3+r)>(sky>0.5?0.9:0.55)&&b[1]+(v+0.7)*ch*1.4<a[1]){win1.rect(a[0]+(u+0.6)*cw,b[1]+(v+0.6)*ch*1.4,cw*0.6,ch*0.7);any=true;}
         }
-        if(any){c.fillStyle=tint('#ffc86a','#fff2c8',sky);c.globalAlpha=r?0.9:0.6;c.fill(win1);c.globalAlpha=1;}
+        if(any){c.fillStyle=tint('#ffc86a','#fff2c8',sky);const was=c.globalAlpha;c.globalAlpha=was*(r?0.9:0.6);c.fill(win1);c.globalAlpha=was;}
       }
       // rain runs down the glass at night, drops hang on it at sunrise
       if(mood.rain>0)for(let j=0;j<(LITE?60:120);j++){const x=wx0+noise(j)*(wx1-wx0),y=wy1-(wy1-wy0)*frac(mood.t*(0.18+0.2*noise(j+3))+noise(j+9)),a=P.proj([x,y,z1-2]),b=P.proj([x-6,y-120,z1-2]);if(a&&b)line(c,[a,b],rgba('#cfe0ff',0.42*mood.rain),1.6);}
@@ -619,7 +625,7 @@
   const plainMon=lazy(()=>M.block(MON.w,MON.h,MON.d+260,plastic,{bevel:0})),plainTow=lazy(()=>M.block(TOWER.w,TOWER.h,TOWER.d,plastic,{bevel:0}));
   const HXX=STATIONS[HERO],D0=DESK.y;
   const props=lazy(()=>[ // what lies about on the long table and the floor
-    {M:floppyMesh(),at:[HXX-330,D0+2,2520],turn:[0,0.3,0]},{M:floppyMesh(),at:[HXX-322,D0+5,2516],turn:[0,0.12,0]},{M:floppyMesh(),at:[HXX-250,D0+2,2420],turn:[0,-0.5,0]},
+    {M:floppyMesh(),at:[HXX-330,D0+2,2520],turn:[0,0.3,0]},{M:floppyMesh(),at:[HXX-322,D0+5,2516],turn:[0,0.12,0]},{M:floppyMesh(),at:[HXX-296,D0+2,2400],turn:[0,-0.5,0]},
     {M:floppyMesh(),at:[STATIONS[1]+240,D0+2,2560],turn:[0,-0.5,0]},{M:canMesh(),at:[HXX-470,D0,2640]},{M:mugMesh(),at:[HXX+250,D0,2650],turn:[0,-2.2,0]},{M:penPot(),at:[HXX+300,D0,2790]},
     {M:speakerMesh(),at:[HXX-292,D0,2760],turn:[0,0.18,0]},{M:speakerMesh(),at:[HXX+262,D0,2890],turn:[0,-0.1,0]},{M:pileA(),at:[HXX-560,D0,2620],turn:[0,0.24,0]},{M:casesMesh(),at:[HXX-560,D0+128,2620],turn:[0,-0.1,0]},
     {M:phonesMesh(),at:[HXX+470,D0+TOWER.h+116,2690],turn:[0.1,0.6,0]},{M:stickMesh(),at:[HXX-700,D0,2440],turn:[0,0.35,0]},{M:modemMesh(),at:[HXX-790,D0,2800],turn:[0,0.1,0]},
@@ -634,12 +640,14 @@
     const L=lampsOf(mood),B=beams(L,P.pos);
     shell(b,P,X,Y,L,B,mood);
     // dark under the table and the chairs
-    const under=(x,z,r,a)=>M.spill(b,P,[x,2,z],r,'#05060f',a,'source-over');
+    // (each fades as its near rim comes up to the lens, where the kit can no longer place it and it used to jump)
+    const clear=([x,y,z],r)=>rise(min(P.view([x+r,y,z])[2],P.view([x-r,y,z])[2],P.view([x,y,z+r])[2],P.view([x,y,z-r])[2]),10,60+r*0.5);
+    const under=(x,z,r,a)=>M.spill(b,P,[x,2,z],r,'#05060f',a*clear([x,2,z],r),'source-over');
     for(const x of STATIONS)under(x+200,2700,1100,0.42);for(const ch of CHAIRS)under(ch.x,ch.z,460,0.5);
     for(const part of ['under','top'])paint(lean(b,P,deskMesh()[part],{at:[0,0,(DESK.z0+DESK.z1)/2]},L));
     bandsOn(b,P,mood,DESK.y,[DESK.x0,DESK.x1,DESK.z0,DESK.z1]);
     // what stands on the table keeps the light off it
-    for(const x of STATIONS){for(const [dx,z,r,a] of [[0,2890,330,0.5],[TOWER.dx,TOWER.z,260,0.6],[0,2450,300,0.3],[312,2470,75,0.45]])M.spill(b,P,[x+dx,DESK.y+1.5,z],r,mood.dawn>0.5?'#3a1c08':'#04050e',a,'source-over');}
+    for(const x of STATIONS){for(const [dx,z,r,a] of [[0,2890,330,0.5],[TOWER.dx,TOWER.z,260,0.6],[0,2450,300,0.3],[312,2470,75,0.45]]){const at=[x+dx,DESK.y+1.5,z];M.spill(b,P,at,r,mood.dawn>0.5?'#3a1c08':'#04050e',a*clear(at,r),'source-over');}}
     if(mood.dawn>0.3){const hx=STATIONS[HERO];for(const [Mesh,at] of [[plainMon(),[hx,DESK.y+40,MON.z]],[plainTow(),[hx+TOWER.dx,DESK.y,TOWER.z]]])M.shadow(b,P,Mesh,{at},L,{level:DESK.y+1,a:0.42*mood.dawn,col:'#3a1c08',rays:1,reach:900});}
     const items=[];
     STATIONS.forEach((x,i)=>station(items,b,P,L,x,i));
@@ -821,14 +829,14 @@
     plane(c,P,()=>{const y1=-y0;frame(c,-X+8,y1+9,151,48,'#cfd0d3');text(c,-X+83,y1+43,'▶ START',25,ink);frame(c,-X+172,y1+9,min(360,X*0.7),48,'#b4b8c6',ink,white,3);text(c,-X+186,y1+42,'INET Arcade',24,ink,'left');frame(c,X-150,y1+9,142,48,'#cfd0d3',ink,white,3);text(c,X-79,y1+43,'19:57',25,ink);});
     const step=tall(X,Y)?128:150,x0=-X+92,pick=gate(tt,10,10.2,11.4,12);
     iconMesh().forEach((Mesh,i)=>{const hop=(i===3?pick*46:0)+max(0,J*(i%2?20:26)),x=x0+i*step;M.spill(c,P,[x,y0+1,92],60,'#0a1030',0.5,'source-over');mdraw(c,P,Mesh,{at:[x,y0+hop,92],turn:[0,0.35*sin(tt*0.8+i)-0.15,J*0.1],scale:tall(X,Y)?1.02:1.1},lamps);if(i===3&&pick){const q=P.proj([x,y0+60,92]);if(q)ring(c,q[0],q[1],78+18*pick,rgba('#ffffff',pick),5);}});
-    const st=strikeOf(tt),mood=tt<14?'happy':st>0.2?'yay':tt>14&&((tt-14)%4)>1.7&&((tt-14)%4)<2.6?'oops':'happy',bx=tall(X,Y)?X-160:X-300;
+    const st=strikeOf(tt),mood=tt<14?'happy':tt>33.9?'oops':st>0.2?'yay':tt>14&&((tt-14)%4)>1.7&&((tt-14)%4)<2.6?'oops':'happy',bx=tall(X,Y)?X-160:X-300;
     if(tt<12||mood!=='oops'||true)bit(c,P,[bx,y0,96],tt,{s:tall(X,Y)?1.25:1.05,yaw:-0.35+0.2*sin(tt*0.6),mood,hop:st>0.2?1:0,wave:max(st,gate(tt,8.8,9.6,12,13)*(bx>0?1:0)),tilt:mood==='oops'?0.16:0});
   }
   // Draws on the plane z = 0 in stage units, wherever the (level) camera has moved to.
   function plane(c,P,draw){const o=P.proj([0,0,0]);if(!o)return;c.save();c.translate(o[0],o[1]);c.scale(P.f/o[2],P.f/o[2]);draw();c.restore();}
   function deskWorld(b,c,X,Y,tt){
     look2(b,X,Y);
-    const env=gate(tt,9.5,13,30.5,33.8),st=strikeOf(tt),J=jolt(tt),dz=lerp(-30,0,0)+env*(20*sin(tt*0.31)-50)+60*st*env;
+    const env=gate(tt,9.5,13,30.5,33.8),st=strikeOf(tt),J=jolt(tt),dz=lerp(-30,0,rise(tt,31,33.8))+env*(20*sin(tt*0.31)-50)+60*st*env;
     const P=space.camera([env*70*sin((tt-9)*0.36)+J*9,env*34*sin((tt-9)*0.27)+J*7,-1000+dz],0,0,0,{f:1000});
     backdrop(b,X,Y,P,tt-60);deskWindows(b,X,Y,P,tt);
     const w=0.08+0.92*rise(tt,11,12);
@@ -1046,17 +1054,66 @@
     }
   }
   const fileM=j=>asset('fileM'+j%5,()=>M.mats.paint(['#ffd358','#f4f6fb','#ff7fc8','#63e5ab','#ffb04a'][j%5]));
-  function deck(c,P,id,z){
-    if(P.pos[2]>z+591||z-P.pos[2]>4680)return;
-    const top=(u,v)=>[(u-0.5)*1200,0,z+(0.5-v)*1100];
+  // Nothing under the team goes away by itself. Once the last of them has left a program, the glitch hits the × of its
+  // window: the window breaks up from that corner, swings down on its far edge and drops off the desktop with everything
+  // that stood on it. SHUT: the middle of the window, the hinge, the moment, where its × stands (Claude, 2026-12-25).
+  const SHUT={0:[535,8.5,150],1620:[2170,27.2,230],2720:[3270,38.3,170]};
+  function shutOf(z,t){
+    const s=SHUT[z];if(!s)return null;
+    const [hinge,at]=s,u=t-at;
+    if(u<=0)return {at,hinge,rot:0,gone:false,mess:0,put:p=>p};
+    const rot=1.45*rise(u,0.55,1.5)+0.1*sin(u*9)*gate(u,1.3,1.5,1.7,2.1),drop=u>1.15?1150*(u-1.15)**2+1300*(u-1.15)**3:0,cs=cos(rot),sn=sin(rot),J=9*sin(u*34)*gate(u,0,0.1,0.35,0.7);
+    return {at,hinge,rot,gone:drop>26000,mess:rise(u,0,1.1),put:p=>{const d=p[2]-hinge;return [p[0]+J,p[1]*cs+d*sn-drop,hinge+d*cs-p[1]*sn];}};
+  }
+  // Broken picture: blocks of the wrong colour that spread over a window from the point (u0, v0) of it. They stay where they
+  // are and only grow, so nothing flickers.
+  function mess(c,P,on,amt,u0,v0,n=46,reach=1.2){
+    if(amt<=0)return;
+    for(let i=0;i<n;i++){
+      const u=noise(i*3.7+1),v=noise(i*5.1+2),k=rise(amt*reach*1.25-Math.hypot(u-u0,v-v0),0,0.2);if(k<=0)continue;
+      const w=(0.05+0.13*noise(i+40))*k,h=(0.012+0.026*noise(i+80))*k,a=max(0.01,u-w/2),b=min(0.99,u+w/2),d=max(0.07,v-h),e=min(0.99,v+h);
+      space.face(c,P,[on(a,d),on(b,d),on(b,e),on(a,e)],[pink,'#1a0630',cyan,'#7a1b6c',pink,'#2b0b4a'][i%6]);
+    }
+  }
+  // A window lying under the camera. The kit leaves out every square of a sheet with a corner behind the camera, which took
+  // bites out of the near edge, so those squares are drawn again four times as fine.
+  function floorSheet(c,P,top,pic,nu,nv){
+    M.sheet(c,P,top,pic,{nu,nv});
+    const ahead=many((nu+1)*(nv+1),i=>P.view(top((i%(nu+1))/nu,floor(i/(nu+1))/nv))[2]>P.near),at=(i,j)=>ahead[j*(nu+1)+i];
+    if(ahead.every(Boolean)||!ahead.some(Boolean))return;
+    const k=4,bad=(i,j)=>i>=0&&j>=0&&i<nu&&j<nv&&!(at(i,j)&&at(i+1,j)&&at(i,j+1)&&at(i+1,j+1)),behind=[P.pos[0],P.pos[1],P.pos[2]-1e4];
+    M.sheet(c,P,(u,v)=>{
+      const a=Math.round(u*nu*k)/k,b=Math.round(v*nv*k)/k,i=floor(a),j=floor(b);
+      return bad(i,j)||a===i&&bad(i-1,j)||b===j&&bad(i,j-1)||a===i&&b===j&&bad(i-1,j-1)?top(u,v):behind;
+    },pic,{nu:nu*k,nv:nv*k});
+  }
+  function deck(c,P,id,z,t){
+    const shut=shutOf(z,t),put=shut?shut.put:p=>p;
+    if(shut?.gone||P.pos[2]>z+591+(shut?.rot?900:0))return;
+    const top=(u,v)=>put([(u-0.5)*1200,0,z+(0.5-v)*1100]);
     for(const d of sides){
       const x=d*600,h=z+550*d;
-      space.face(c,P,[[x,0,z+550],[x,-59,z+550],[x,-59,z-550],[x,0,z-550]],'#656186',ink,3);
-      space.face(c,P,[[-600,0,h],[600,0,h],[600,-59,h],[-600,-59,h]],'#2b3058',white,2);
+      space.face(c,P,[[x,0,z+550],[x,-59,z+550],[x,-59,z-550],[x,0,z-550]].map(put),'#656186',ink,3);
+      space.face(c,P,[[-600,0,h],[600,0,h],[600,-59,h],[-600,-59,h]].map(put),'#2b3058',white,2);
     }
     // A far deck needs fewer pieces: it is a few hundred pixels across.
-    const far=z-P.pos[2]>2400;
-    M.sheet(c,P,top,application(id),far?{nu:3,nv:6}:{nu:LITE?4:8,nv:LITE?10:20});
+    const far=shut?.rot?Math.hypot(...top(0.5,0.5).map((v,i)=>v-P.pos[i])):z-P.pos[2];
+    if(far>2400)M.sheet(c,P,top,application(id),far>4200?{nu:2,nv:4}:{nu:3,nv:6});else floorSheet(c,P,top,application(id),LITE?4:8,LITE?10:20);
+    if(shut&&far<6000)mess(c,P,top,shut.mess,0.97,0.03);
+  }
+  // The shot that shuts a window: its × stands up in the corner, the glitch's bolt pushes it in.
+  function shots(c,P,t,enemy,queue){
+    for(const z of [0,1620,2720]){
+      const [hinge,at,x]=SHUT[z],u=t-at,k=gate(u,-1.6,-1.1,0.7,1);if(k<=0)continue;
+      const p=shutOf(z,t).put([x,70,hinge-40]),q=P.proj(p);if(!q||q[2]<120)continue;
+      const s=k*min(2.4,2.6*P.f/q[2]),down=u>0;
+      queue.push({d:space.depthKey(P,p),draw:()=>{
+        pose(c,q[0],q[1],s);frame(c,-34,-30,68,60,down?'#ff4f9a':grey,down?ink:white,down?white:ink,5);text(c,down?3:0,17,'×',58,down?white:ink);c.restore();
+        pixels(c,q[0],q[1],phase(u,0,0.9),pink,150*s);
+      }});
+      const reach=gate(u,-0.65,0,0.3,0.75);
+      if(reach)queue.push({d:space.depthKey(P,p)-1,draw:()=>cableTo(c,P,[enemy[0],enemy[1]+150,enemy[2]],p,reach,-120,1.5)});
+    }
   }
   // Things of the trade on each application: a joystick and buttons on the arcade's deck, paint pots and brushes on Paint,
   // decks of cards on Solitaire, a bin and stacked trays on Explorer.
@@ -1073,13 +1130,19 @@
     return {pots:['#ff3949','#368fff','#ffca40','#ff69b9'].map(pot),brush:['#ff3949','#63e5ab'].map(brush),stick,btns:['#ffca40','#368fff','#63e5ab'].map(btn),cards:[cards(60),cards(130)],bin,tray};
   });
   function deckProps(c,X,P,t,queue){
-    const m1=propMesh(),B=beams(lamps,P.pos),put=(Mesh,at,turn,scale=1)=>{const v=P.view(at);if(v[2]<240||v[2]>3400||scale<0.02||abs(v[0])*P.f/v[2]>X+260*P.f/v[2])return;queue.push(mitem(c,P,Mesh,{at,turn,scale},lamps,{beams:B,alpha:min(1,(v[2]-240)/180)}));};
-    const k=rise(t,-24,-18);
-    if(t<14&&k>0){for(const d of sides){put(m1.stick,[d*500,0,-400],[0.16*sin(t*1.7+d),0,0.2*sin(t*2.3)],k*0.8);[0,1,2].forEach(i=>put(m1.btns[i],[d*(470+(i%2?40:-40)),0,-240+i*130],null,k));}}
+    const m1=propMesh(),B=beams(lamps,P.pos),put=(Mesh,at,turn,scale=1)=>{
+      // Each thing rides on the window it stands on, also when that window drops; it grows into sight far off.
+      const w=at[2]<535?0:at[2]<2170?1620:at[2]<3270?2720:null,shut=w===null?null:shutOf(w,t);if(shut?.gone)return;
+      if(shut?.rot){at=shut.put(at);turn=[(turn?.[0]||0)-shut.rot,turn?.[1]||0,turn?.[2]||0];}
+      const v=P.view(at);scale*=min(1,(3700-v[2])/400);if(v[2]<130||scale<0.02||abs(v[0])*P.f/v[2]>X+260*P.f/v[2])return;
+      queue.push(mitem(c,P,Mesh,{at,turn,scale},lamps,{beams:B,alpha:min(1,(v[2]-130)/90)}));
+    };
+    const k=rise(t,-18.6,-16.6);
+    if(k>0){for(const d of sides){put(m1.stick,[d*500,0,-400],[0.16*sin(t*1.7+d),0,0.2*sin(t*2.3)],k*0.8);[0,1,2].forEach(i=>put(m1.btns[i],[d*(470+(i%2?40:-40)),0,-240+i*130],null,k));}}
     const up=rise(t,-17,-14);
-    if(t<24&&up>0){put(m1.pots[0],[-508,0,1330],null,up);put(m1.pots[1],[512,0,1440],null,up);put(m1.pots[2],[-512,0,1760],null,up);put(m1.pots[3],[506,0,1900],null,up);put(m1.brush[0],[-470,24,1540],[PI/2-0.05,0.5,0]);put(m1.brush[1],[470,24,1620],[PI/2-0.05,2.6,0]);}
-    if(t>4&&t<38){put(m1.cards[1],[-490,0,2440],[0,0.2,0]);put(m1.cards[0],[500,0,2380],[0,-0.3,0]);put(m1.cards[0],[-500,0,2800],[0,-0.1,0]);put(m1.cards[1],[492,0,2860],[0,0.15,0]);put(m1.cards[0],[470,0,3140],[0,0.5,0]);}
-    if(t>16){put(m1.bin,[-500,0,4600]);put(m1.tray,[510,0,4640],[0,-0.2,0]);put(m1.tray,[-505,0,5060],[0,0.3,0]);put(m1.bin,[505,0,5100]);}
+    if(up>0){put(m1.pots[0],[-508,0,1330],null,up);put(m1.pots[1],[512,0,1440],null,up);put(m1.pots[2],[-512,0,1760],null,up);put(m1.pots[3],[506,0,1900],null,up);put(m1.brush[0],[-470,24,1540],[PI/2-0.05,0.5,0]);put(m1.brush[1],[470,24,1620],[PI/2-0.05,2.6,0]);}
+    if(t>-14){put(m1.cards[1],[-490,0,2440],[0,0.2,0]);put(m1.cards[0],[500,0,2380],[0,-0.3,0]);put(m1.cards[0],[-500,0,2800],[0,-0.1,0]);put(m1.cards[1],[492,0,2860],[0,0.15,0]);put(m1.cards[0],[470,0,3140],[0,0.5,0]);}
+    if(t>-14){put(m1.bin,[-500,0,4600]);put(m1.tray,[510,0,4640],[0,-0.2,0]);put(m1.tray,[-505,0,5060],[0,0.3,0]);put(m1.bin,[505,0,5100]);}
     // Bit follows from the edge of the fight
     if(t>-12&&t<60){const spot=t<5?[-300,0,330]:t<17?[400,0,1300]:t<34?[-330,0,2960]:[320,0,4760],near=P.view(spot),mood=t<5?'happy':gate(t,45,46,60,61)?'oops':(sin(t*0.9)>0.1?'yay':'happy');
       const a=t<5?rise(t,-12,-11)*(1-rise(t,4,4.8)):t<17?rise(t,5.4,6.2)*(1-rise(t,16,16.8)):t<34?rise(t,20,20.8)*(1-rise(t,33,33.8)):rise(t,34.4,35.2);
@@ -1123,7 +1186,7 @@
     const j=min(4,floor((t-34)/3)),side=j%2?1:-1;
     return [side*(339-169*sin(PI*q)),166-138*sin(PI*q),3070+354*j];
   }
-  function sprite(c,P,i,p,h,t,cell,flip=false,thick=1){
+  function sprite(c,P,i,p,h,t,cell,flip=false,thick=1,spin=0){
     const q=P.proj(p);
     if(!q||q[2]<114)return;
     const s=h*P.f/q[2];
@@ -1135,12 +1198,12 @@
     glow(c,q[0],q[1]-s*0.42,s*0.56,i===5?pink:team[i],0.26);
     // Out of the game the pixels have depth: the sprite is a slab, layers of it stacked back along the floor, the back
     // ones in shadow, so its sides show as the camera swings round it (Claude, 2026-12-25).
-    const n=thick>0.02?(LITE?4:8):0,D=h*0.16*thick;
+    const n=thick>0.02?(LITE?4:8):0,D=h*0.16*thick,body=(o,s,img)=>spin?(pose(c,o[0],o[1]-s*0.45,1,spin),actor(c,i,cell,0,s*0.45,s,0,flip,img),c.restore()):actor(c,i,cell,o[0],o[1],s,0,flip,img);
     for(let j=n;j>0;j--){
       const o=P.proj([p[0],p[1],p[2]+D*j/n]);
-      if(o)actor(c,i,cell,o[0],o[1],h*P.f/o[2],0,flip,darkSheet());
+      if(o)body(o,h*P.f/o[2],darkSheet());
     }
-    actor(c,i,cell,q[0],q[1],s,0,flip);
+    body(q,s);
     if(thick>0.02&&thick<0.98)pixels(c,q[0],q[1]-s*0.5,thick,i===5?pink:team[i],s*0.7);
   }
   function drawCard(c,P,i,p,a,tilt,size=1){
@@ -1183,12 +1246,17 @@
   }
 
 
+  // What flies past the camera swerves to its own side (d) of it, so nothing is cut open by the lens or blinks out in front of it.
+  function swerve(P,p,d){
+    const v=P.view(p),k=1-rise(v[2],330,1050);if(k<=0)return p;
+    const m=d*max(0,760*k-d*v[0]);return [p[0]+m*cos(P.yaw),p[1],p[2]-m*sin(P.yaw)];
+  }
   function avalanche(c,P,t,queue){
     for(let i=0;i<46;i++){
       const u=phase(t,19+i*0.206,24+i*0.206);
       if(!u||u===1)continue;
       const a=i*2.4+t*1.6;
-      const p=[(i%2?1:-1)*(261+441*u)+113*sin(a),52+565*sin(u*PI)-423*u,2714-1472*u];
+      const p=swerve(P,[(i%2?1:-1)*(261+441*u)+113*sin(a),52+565*sin(u*PI)-423*u,2714-1472*u],i%2?1:-1);if(P.view(p)[2]<90)continue;
       queue.push({d:space.depthKey(P,p),draw:()=>alpha(c,gate(u,0,0.08,0.71,0.96),()=>drawCard(c,P,i,p,a,2.6*u+0.27*i,0.68))});
     }
     for(const i of five){
@@ -1204,13 +1272,16 @@
       M.move(M.block(233,196,8,M.mats.paint(white)),{at:[0,33,-19]})));
     for(let j=4;j>=0;j--)for(const d of sides){
       const z=3070+354*j,x=d*458;
-      if(z<P.pos[2]+108)continue;
+      const shut=j?null:shutOf(2720,t);if(shut?.gone)continue;
       const a=gate(t,32+j*3,34+j*3,36+j*3,37+j*3);
       const turn=-d*0.34;
-      const al=max(0,min(1,(P.view([x,100,z])[2]-300)/220));if(!al)continue;
-      queue.push(mitem(c,P,back,{at:[x,4,z+44],turn:[0,turn,0]},lamps,{alpha:al}));
-      queue.push(mitem(c,P,flap,{at:[x,4,z],turn:[-0.25-1.01*a,turn,0]},lamps,{alpha:al}));
-      if(a){
+      const near=P.view([x,100,z])[2],al=max(0,min(1,(near-130)/90)),grow=min(1,(3700-near)/400);if(!al||grow<0.02)continue;
+      // As the attacker leaves a pair of folders it knocks them off the sides of the window, out of the camera's way.
+      const off=j&&j<4?phase(t,35.9+j*3,37.1+j*3):0;if(off>=1)continue;
+      const lean=1.1*off-(shut?.rot||0),at=p=>{p=[p[0]+d*760*off**1.6,p[1]+90*sin(PI*min(1,off*2))-1900*max(0,off-0.35)**2,p[2]];return shut?shut.put(p):p;};
+      queue.push(mitem(c,P,back,{at:at([x,4,z+44]),turn:[lean,turn,-d*2.2*off],scale:grow},lamps,{alpha:al}));
+      queue.push(mitem(c,P,flap,{at:at([x,4,z]),turn:[-0.25-1.01*a+lean,turn,-d*2.2*off],scale:grow},lamps,{alpha:al}));
+      if(a&&!off){
         const p=P.proj([x,322,z]);
         if(p)queue.push({d:p[2],draw:()=>button(c,p[0],p[1],137,d===(j%2?1:-1)?'Paste':'Cut',a>0.79)});
       }
@@ -1218,16 +1289,17 @@
   }
   function copyStorm(c,X,P,t,queue){
     const u=rise(t,45,56),gap=rise(t,53,60)*(X+90); // copies wholly behind the tear are never seen
-    for(let i=0;i<floor((LITE?62:115)*u);i++){
-      const a=i*2.4+0.69*t,r=411+noise(i)*889;
-      const p=[r*sin(a),168+noise(i+103)*812-277*u,4588+r*cos(a)];
-      const away=P.view(p),q0=away[2]>0?abs(away[0])*P.f/away[2]:0;if(away[2]<236||q0>1100||q0+210*P.f/away[2]<gap)continue;const cells=away[2]>1500?1:LITE?2:3;
+    const all=(LITE?62:115)*u;
+    for(let i=0;i<floor(all);i++){
+      const k=min(1,(all-i)/4),a=i*2.4+0.69*t,r=411+noise(i)*889;
+      const p=swerve(P,[r*sin(a),168+noise(i+103)*812-277*u,4588+r*cos(a)],i%2?1:-1);
+      const away=P.view(p),q0=away[2]>0?abs(away[0])*P.f/away[2]:0;if(away[2]<120||q0>1500+210*P.f/away[2]||q0+210*P.f/away[2]<gap)continue;const cells=away[2]>1500?1:LITE?2:3;
       queue.push({d:space.depthKey(P,p),draw:()=>{
         const pic=asset('copy'+i%4,()=>M.texture(313,246,g=>{
           windowBox(g,0,0,313,246,'Copy '+i%4,navy);
           actor(g,5,i%4,153,229,172);
         }));
-        M.sheet(c,P,(x,y)=>[p[0]+(x-0.5)*313*abs(cos(a)),p[1]-y*246,p[2]-(x-0.5)*313*sin(a)*Math.sign(cos(a))],pic,{nu:cells,nv:1});
+        M.sheet(c,P,(x,y)=>[p[0]+(x-0.5)*313*k*abs(cos(a)),p[1]-123+(0.5-y)*246*k,p[2]-(x-0.5)*313*k*sin(a)*Math.sign(cos(a))],pic,{nu:cells,nv:1});
       }});
     }
   }
@@ -1254,8 +1326,76 @@
     const k=[cv.width,cv.height,m.a].join();if(k!==blueKey){blueKey=k;blue1=texture(cv.width,cv.height,g=>{g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);fault(g,X,Y,0);});}
     return blue1;
   }
+  // The end of the fighting game is the glitch's doing (Axel, 2026-12-25). Beaten, it swings the health bar it stole at the
+  // window, pushes the picture out from inside until it tears, climbs out through the hole and goes over the top, and its
+  // cables haul the window down flat and drag the five out of their player buttons after it.
+  const HOLE=[0.75,0.54],yank=i=>[-21.4+0.6*i,-19.3+0.62*i];
+  function arenaOn(t,tilt){
+    const swell=170*rise(t,-25.05,-24.35)*(1-0.75*rise(t,-24.1,-22.6)),hit=t>-25.3?Math.exp(-3.4*(t+25.3))*sin((t+25.3)*24):0,cs=cos(tilt*PI/2),sn=sin(tilt*PI/2),w=lerp(892,1184,tilt),shut=shutOf(0,t);
+    return (u,v,deep=0)=>{
+      const b=swell*Math.exp(-((u-HOLE[0])**2)/0.035-((v-HOLE[1])**2)/0.07);
+      return shut.put([w*(u-0.5)+hit*16,(391-763*v)*cs-deep*sn+hit*8*(u-0.3),(0.5-v)*1070*sn+deep*cs-b*cs+b*0.2*sn]);
+    };
+  }
+  const chipAt=i=>i?[(446+0.72*(142*i-282))/892,(406+0.72*329)/763]:[0.368,0.759]; // the P2 to P5 buttons; P1 is on stage
+  function glitchOut(t){
+    const step=rise(t,-26,-25.4),out=rise(t,-24.5,-22.7),over=rise(t,-21.5,-17.6);
+    return [lerp(lerp(184,214,step),lerp(150,244,over),out),lerp(lerp(-188,-285,out),0,over)+90*sin(PI*out)+470*sin(PI*over),lerp(lerp(0,-390,out),264,over)];
+  }
+  const cellOut=t=>t<-25.45?6:t<-24.4?9:t<-22.6?7:t<-16?6:t<-12?9:t>33&&t<47?7:floor(abs(t)*5)%2;
+  function cableTo(c,P,a,b,k,sag,w=1){ // a cable of the glitch's from a, k of the way to b
+    const pts=[];for(let j=0;j<=12;j++){const u=k*j/12,p=P.proj([lerp(a[0],b[0],u),lerp(a[1],b[1],u)-sag*sin(PI*u)*k,lerp(a[2],b[2],u)]);if(p)pts.push(p);}
+    if(pts.length<2)return;
+    const s=w*P.f/pts[0][2];line(c,pts,ink,22*s);line(c,pts,'#d12f86',14*s);line(c,pts,'#ffb0d8',4*s);
+    const e=pts[pts.length-1];disc(c,e[0],e[1],15*s,'#ffb0d8');
+  }
+  function breakout(c,P,t,tilt,queue){
+    const shut=shutOf(0,t);if(shut.gone||P.pos[2]>600+(shut.rot?900:0))return;
+    const S=arenaOn(t,tilt),quad=(a,b,d,e)=>[S(...a),S(...b),S(...d),S(...e)];
+    const pic=asset('arena',()=>M.texture(892,763,g=>{
+      windowBox(g,0,0,892,763,'INET Arcade  /  MEGA.EXE');
+      g.beginPath();g.rect(9,54,874,697);g.clip();
+      pose(g,446,406,0.72);grid(g,641,512,34,0);bars(g,48,true);
+      text(g,0,-152,'K.O.',106,amber);
+      for(const i of five){frame(g,142*i-343,301,123,57,i?navy:team[0]);text(g,142*i-282,340,'P'+(i+1),32);}g.restore();
+    }));
+    for(const [a,b,k] of [[[0,0],[0,1],0],[[1,0],[1,1],0],[[0,1],[1,1],1],[[0,0],[1,0],1]])space.face(c,P,quad([...a],[...b],[...b,70],[...a,70]),k?'#eef0f6':'#6c7490','#1a1c3a',2);
+    if(tilt<1)M.sheet(c,P,S,pic,LITE?{nu:6,nv:8}:{nu:12,nv:12});else floorSheet(c,P,S,pic,LITE?5:8,LITE?8:10);
+    // each player's button goes dark as its player is pulled out of it
+    for(const i of five)if(i&&t>yank(i)[0]){const [u,v]=chipAt(i),a=0.05,b=0.027;space.face(c,P,quad([u-a,v-b],[u+a,v-b],[u+a,v+b],[u-a,v+b]),'#0b0616',pink,2);}
+    mess(c,P,S,max(rise(t,-25.4,-20.5)*0.6,shut.mess),shut.mess?0.95:HOLE[0],shut.mess?0.04:HOLE[1],60);
+    const open=rise(t,-24.6,-23.5);
+    if(open>0){
+      const shrink=rise(t,-21,-17),hu=lerp(HOLE[0],0.79,shrink),hv=lerp(HOLE[1],0.42,shrink),ru=lerp(0.2,0.08,shrink)*open,rv=lerp(0.33,0.09,shrink)*open,n=16;
+      const rim=many(n,i=>{const a=i*tau/n,k=0.78+0.34*noise(i*7.3+3);return [hu+min(0.99-hu,ru*k*cos(a)),hv+rv*k*sin(a)];});
+      space.face(c,P,rim.map(q=>S(...q)),'#12041f',pink,7);
+      space.face(c,P,rim.map(q=>S(lerp(hu,q[0],0.66),lerp(hv,q[1],0.66),30)),'#4b0d63');
+      // the torn pieces of the picture stand out toward us, bent from inside
+      rim.forEach((q,i)=>{const r=rim[(i+1)%n],m=[(q[0]+r[0])/2,(q[1]+r[1])/2],k=(0.32+0.3*noise(i+20))*(1-0.4*shrink);
+        space.face(c,P,[S(...q),S(...r),S(m[0]+(m[0]-hu)*k,m[1]+(m[1]-hv)*k,(-95-60*noise(i+60))*(1-0.6*shrink))],['#7c2a3f','#ff8a3c','#3a1238','#a82848'][i%4],ink,3);});
+      // its claws on the torn rim until it is out
+      const grip=gate(t,-24.6,-24.2,-21.8,-21.3);
+      if(grip)for(const d of sides){const claw=asset('claw',()=>{const dk=M.mats.paint('#7a4596'),tip=M.mats.glow('#ff5fa8');return M.join(...many(4,i=>M.join(M.move(M.block(24,74,30,dk,{bevel:3}),{at:[(i-1.5)*31,-60+8*abs(i-1.5),0]}),M.move(M.block(18,34,22,tip,{bevel:2}),{at:[(i-1.5)*31,-92+8*abs(i-1.5),0]}))),M.move(M.block(132,46,44,dk,{bevel:4}),{at:[0,8,6]}));});
+        const p=S(hu+d*max(0.13,ru*0.96),hv-0.03,-60);queue.push(mitem(c,P,claw,{at:p,turn:[0.25,0,d*1.35],scale:1.05*grip},lamps));}
+    }
+    if(t>-15.5)return;
+    const e=glitchOut(t),big=309,hand=d=>[e[0]+d*big*0.24,e[1]+big*0.62,e[2]-20];
+    if(t<-24.6){ // the stolen health bar, swung like a bat
+      const a=lerp(-2.3,-0.12,rise(t,-25.85,-25.3)),q=P.proj([e[0]+22,e[1]+138,-20]),k=1-rise(t,-24.95,-24.6);
+      if(q)queue.push({d:1,draw:()=>alpha(c,k,()=>{pose(c,q[0],q[1],P.f/q[2],a);frame(c,-26,-19,300,38,ink,'#ffd3e8',ink,4);box(c,-20,-13,288,26,'#4a4f63');box(c,-20,-13,60,26,pink);c.restore();})});
+      const h=P.proj(S(0.985,0.5));if(h&&t>-25.3){for(let i=0;i<7;i++){const an=PI*(0.62+0.76*i/6),l=150*rise(t,-25.3,-25)*(0.6+0.6*noise(i));const m=[h[0]+l*0.5*cos(an+0.2),h[1]+l*0.5*sin(an+0.2)];line(c,[h,m,[h[0]+l*cos(an),h[1]+l*sin(an)]],ink,9);line(c,[h,m,[h[0]+l*cos(an),h[1]+l*sin(an)]],'#ffd3e8',3);}pixels(c,h[0],h[1],phase(t,-25.3,-24.2),pink,260);}
+    }
+    // cables: two on the window's top edge to pull it over, one for each of the five
+    const haul=gate(t,-22.5,-21.7,-17.6,-17);
+    if(haul>0&&t>-22.5)for(const d of sides)queue.push({d:space.depthKey(P,e)+3,draw:()=>cableTo(c,P,hand(d),S(0.5+d*0.36,0.03),haul,60,0.8)});
+    for(const i of five){
+      const [from,to]=yank(i),k=gate(t,from-0.75,from-0.12,to-0.15,to+0.35);if(!k)continue;
+      const u=rise(t,from,to),s=S(...chipAt(i)),r=route(i,t),p=[lerp(s[0],r[0],u),lerp(s[1],r[1],u)+230*sin(PI*u)+90,lerp(s[2],r[2],u)-240*sin(PI*u)];
+      queue.push({d:space.depthKey(P,p)+2,draw:()=>cableTo(c,P,hand(i%2?-1:1),p,k,110*(1-u))});
+    }
+  }
   function runway(c,X,Y,t){
-    const tilt=rise(t,-26,-17);
+    const tilt=rise(t,-21.6,-16.8);
     const track=607*rise(t,0,7)+802*rise(t,7,16)+1451*rise(t,16,34)+1529*rise(t,34,45);
     const bank=0.95*sin((t+19)*0.27)*tilt;
     const distance=846+96*sin(0.41*t)+113*gate(t,18,21,30,34);
@@ -1264,18 +1404,9 @@
     if(rise(t,53,60)*(X+91)>X+20){c.save();const m=c.getTransform();c.setTransform(1,0,0,1,0,0);c.drawImage(blueStill(c.canvas,m,X,Y),0,0);c.restore();return null;} // nothing of the desktop is left to see
     const queue=[];look2(c,X,Y);
     backdrop(c,X,Y,P,t);
-    if(tilt<1)deskWindows(c,X,Y,P,t+60,rise(t,-27.5,-21));
-    for(const [id,z] of [[2,4920],[2,3820],[1,2720],[0,1620]])deck(c,P,id,z);
-    if(t<10){
-      const pic=asset('arena',()=>M.texture(892,763,g=>{
-        windowBox(g,0,0,892,763,'INET Arcade  /  MEGA.EXE');
-        g.beginPath();g.rect(9,54,874,697);g.clip();
-        pose(g,446,406,0.72);grid(g,641,512,34,0);bars(g,48,true);
-        text(g,0,-152,'K.O.',106,amber);g.restore();
-      }));
-      const surface=(u,v)=>[lerp(892,1184,tilt)*(u-0.5),(391-763*v)*cos(tilt*PI/2),(0.5-v)*1070*sin(tilt*PI/2)];
-      M.sheet(c,P,surface,pic,LITE?{nu:5,nv:8}:{nu:8,nv:10});
-    }
+    if(tilt<1)deskWindows(c,X,Y,P,t+60,rise(t,-25.3,-20.2));
+    for(const [id,z] of [[2,4920],[2,3820],[1,2720],[0,1620]])deck(c,P,id,z,t);
+    breakout(c,P,t,tilt,queue);
     if(tilt>0.02)deckProps(c,X,P,t,queue);
     header(c,P,0,2098,gate(t,-4,2,13,17));
     header(c,P,1,3218,gate(t,15,18,27,32));
@@ -1285,20 +1416,9 @@
     if(t>=20)directories(c,P,t,queue);
     if(t>=45)copyStorm(c,X,P,t,queue);
     const enemy=bad(t);
-    const escape=rise(t,-26,-17);
-    if(t<0){
-      enemy[0]=lerp(184,244,escape);
-      enemy[1]=lerp(-188,0,escape)+224*sin(PI*escape);
-      enemy[2]=lerp(0,264,escape)-253*sin(PI*escape);
-      if(t<-17){
-        const p=P.proj(enemy);
-        const q=P.proj([446,32,0]);
-        const edge=[p[0]-41,p[1]-129];
-        line(c,[q,edge,[edge[0]-62,edge[1]+59]],ink,24*(1-tilt));
-        line(c,[q,edge,[edge[0]-62,edge[1]+59]],grey,17*(1-tilt));
-        pixels(c,...q.slice(0,2),phase(t,-26,-24),cyan);
-      }
-    }
+    const escape=rise(t,-25,-21.6);
+    if(t<0)glitchOut(t).forEach((v,i)=>{enemy[i]=v;});
+    if(t>5&&t<41)shots(c,P,t,enemy,queue);
     // The glitch throws the torn title bar down the rows of players.
     // The impact travels right to left, the same timing used by route().
     if(t>-17&&t<-12){
@@ -1318,13 +1438,13 @@
     const blink=frac((t-34)/3);
     const scale=t>=34&&t<47?gate(blink,0,0.14,0.78,1):1;
     queue.push({d:space.depthKey(P,enemy),draw:()=>{
-      sprite(c,P,5,enemy,(248+61*escape)*scale,t,t>33?7:floor(abs(t)*5)%2,false,escape);
+      sprite(c,P,5,enemy,(248+61*escape)*scale,t,cellOut(t),false,escape,t<-16?0.5*sin(PI*rise(t,-21.2,-18)):0);
       const v=P.proj(enemy);
       if(t>=34&&t<46&&v)pixels(c,v[0],v[1]-128,phase(blink,0,0.23),pink,192);
     }});
     for(const i of five){
       const p=route(i,t);
-      const enter=rise(t,-24+0.53*i,-18+0.53*i);
+      const [from,to]=yank(i),enter=rise(t,from,to);
       const beat=t-21-i*1.89;
       const counter=t-34-i*3;
       const attack=gate(beat,0,0.51,0.92,1.5)+gate(counter,1,1.23,1.34,1.82);
@@ -1335,7 +1455,8 @@
         p[1]+=97*sin(PI*reach);
       }
       if(t<0){
-        p[0]=lerp(-118,p[0],enter);p[1]=lerp(-188,p[1],enter)+173*sin(PI*enter);p[2]*=enter;
+        const s=arenaOn(t,tilt)(...chipAt(i));if(t<from-0.05&&i)continue;
+        p[0]=lerp(s[0],p[0],enter);p[1]=lerp(s[1],p[1],enter)+230*sin(PI*enter);p[2]=lerp(s[2],p[2],enter)-240*sin(PI*enter);
       }
       queue.push({d:space.depthKey(P,p),draw:()=>{
         if(attack){
@@ -1345,7 +1466,7 @@
             pixels(c,b[0],b[1]-106,frac(t*2),team[i],99);
           }
         }
-        sprite(c,P,i,p,(i===0?217:189*enter),t,attack?9:floor(abs(t)*6)%3,enemy[0]<p[0],enter);
+        const air=t<0&&enter>0.02&&enter<0.97;sprite(c,P,i,p,i===0?lerp(217,189,enter):189*min(1,enter*4),t,attack?9:air?7:floor(abs(t)*6)%3,enemy[0]<p[0],t<0?enter:1,air?(i%2?-1:1)*tau*rise(enter,0.05,0.95):0);
       }});
     }
     space.paint(queue);
@@ -1585,7 +1706,7 @@
     const close=[wx+w-28,wy+27];
     lift(b,P,X,Y,lerp(0,-20,emerge),lerp(Y+498,65,emerge));
     if(t<72.95){
-      const ghosts=[];for(let i=5;i>0;i--){const go=gate(t,40,43,57,59);if(go>0.02)ghosts.push([wx-i*15*go*(shrink>0.5?1.2:0.4),wy-i*17*go,w,h]);}
+      const ghosts=[];for(let i=5;i>0;i--){const go=gate(t,40,43,57,59);if(go>0.02)ghosts.push([wx-i*15*go*lerp(0.4,1.2,shrink),wy-i*17*go,w,h]);}
       processWindow(b,wx,wy,w,h,t,ghosts,{anger:max(block,gate(t,44,47,55,58),tug)});
       alpha(b,gate(t,43,47,55,58),()=>{
         for(let i=0;i<25;i++){
@@ -1639,11 +1760,11 @@
       if(grab){
         for(const d of sides){
           const path=many(26,i=>{
-            const z=i/25;
+            const z=i/25*grab;
             return [lerp(wx+w/2,pt[0]+d*19,z)+d*sin(z*PI)*92,lerp(wy+h/2,pt[1],z)+sin(z*7+t*6)*18];
           });
           line(c,path,ink,29);line(c,path,pink,16);
-          for(let i=0;i<26;i+=3)box(c,path[i][0]-8,path[i][1]-8,16,16,white);
+          for(let i=0;i<26;i+=max(3,Math.ceil(3/grab)))box(c,path[i][0]-8,path[i][1]-8,16,16,white);
         }
       }
       if(t<73){
@@ -1664,7 +1785,7 @@
     }
     if(t>72.9&&t<78){ // the window breaks into a few big pieces, its face comes apart block by block
       const u=(t-72.9)/5.1,Q=flatP(0,0),mid=[wx+w/2,-(wy+h/2)];
-      for(let i=0;i<8;i++){const a=i*2.4+0.4,r1=u*(420+260*noise(i));win3(c,Q,{at:[mid[0]+r1*cos(a),mid[1]+r1*sin(a)-900*u*u,-260*u*noise(i+4)],w:w*0.45,h:h*0.5,yaw:u*7*(noise(i)-0.5),tilt:u*8*(noise(i+2)-0.5),roll:a+u*4,pic:floorPic(5),nu:1,nv:1,a:1-rise(u,0.7,1)});}
+      for(let i=0;i<8;i++){const a=i*2.4+0.4,r1=u*(420+260*noise(i));win3(c,Q,{at:[mid[0]+w*((i%4)-1.5)/4+r1*cos(a),mid[1]+h*(i<4?0.25:-0.25)+r1*sin(a)-900*u*u,-260*u*noise(i+4)],w:w*lerp(0.25,0.45,rise(u,0,0.12)),h:h*0.5,yaw:u*7*(noise(i)-0.5),tilt:u*8*(noise(i+2)-0.5),roll:u*(4+a%3),pic:floorPic(5),nu:1,nv:1,a:1-rise(u,0.7,1)});}
       if(u<0.95)alpha(c,1-rise(u,0.6,0.95),()=>face3(c,Q,[mid[0],mid[1],0],min(w-31,h-69)/16.5,t,{burst:0.02+u}));
     }
   }
