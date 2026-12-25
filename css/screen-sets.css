@@ -8,7 +8,7 @@
 .console.frame { padding-bottom:calc(var(--foot,0px) + 10px); isolation:isolate }
 .console.frame[data-set] { border-color:transparent; background:none; box-shadow:none }
 .console.frame[data-set]::before,.console.frame[data-set]::after { display:none }
-.console.frame[data-set]:not([data-set="4"]) { filter:drop-shadow(0 8px 10px #0008) }
+.console.frame[data-set]:not([data-set="4"]) { border-radius:18px; box-shadow:0 8px 14px #0008 }
 .screen-set { position:absolute; z-index:-1; left:0; pointer-events:none; margin:-2px }
 .console[data-set] .screen { border-width:0; box-shadow:inset 0 0 26px var(--glass-3) }
 

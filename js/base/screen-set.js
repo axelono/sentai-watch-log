@@ -86,7 +86,11 @@ function paint(glass) {
   SETS[stage](g, { W, H, foot: FOOT[stage], x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height, big: W > 620 });
 }
 // The snow at the picture's edges: one small tile, moved about by css.
-function grain() { if (snow.style.backgroundImage) return; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(255,255,255,${(0.25 + 0.75 * noise(i + 7)).toFixed(2)})`; g.fillRect(Math.floor(noise(i) * 128), Math.floor(noise(i + 2000) * 64) * 2, 1 + Math.floor(noise(i + 4000) * 4), 1); } snow.style.backgroundImage = `url(${c.toDataURL()})`; }
+function grain() {
+  if (snow.dataset.made) return; snow.dataset.made = 1; const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), d = g.createImageData(128, 128); c.width = c.height = 128;
+  for (let i = 0; i < 1500; i++) { const a = 255 * (0.25 + 0.75 * noise(i + 7)), x = Math.floor(noise(i) * 128), y = Math.floor(noise(i + 2000) * 64) * 2; for (let q = 0; q < 1 + Math.floor(noise(i + 4000) * 4); q++) d.data.set([255, 255, 255, a], (y * 128 + (x + q) % 128) * 4); }
+  g.putImageData(d, 0, 0); c.toBlob(b => { if (b) snow.style.backgroundImage = `url(${URL.createObjectURL(b)})`; }); // a blob, since reading the picture back at once held the page up
+}
 function picture(clear) { if (clear) housing.dataset.picture = 'clear'; else delete housing.dataset.picture; }
 
 // Somebody walks in along the bottom of the set, looks, winds up and hits it. The whole set jumps; the picture behaves.

@@ -17,7 +17,7 @@ export function current(work, stage) {
   if (!shown.has(key)) {
     if (shown.size > 6) shown.clear(); const m = 14, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = p.w + m * 2; c.height = p.h + m * 2;
     if (job.step < 2 && stage < 3) { const col = stage === 2 ? ['#2a5fa6', '#1a3f78'] : ['#3a4a44', '#1f2a26']; g.fillStyle = fade(g, 0, 0, c.width, c.height, ...col); g.fillRect(3, 3, c.width - 6, c.height - 6); g.strokeStyle = stage === 0 ? '#8a6238' : '#c3ccd4'; g.lineWidth = 7; g.strokeRect(4, 4, c.width - 8, c.height - 8); if (stage === 2) for (let i = 1; i < 12; i++) { line(g, [[i * c.width / 12, 8], [i * c.width / 12, c.height - 8]], 'rgba(255,255,255,.12)', 1.5); line(g, [[8, i * c.height / 12], [c.width - 8, i * c.height / 12]], 'rgba(255,255,255,.12)', 1.5); } }
-    if (stage > 2 && job.step < 2) { g.shadowColor = '#6fe6ff'; g.shadowBlur = 9; } drawPiece(g, p, job, m, m, p.w, p.h, true); shown.set(key, { pic: c, w: c.width, h: c.height, m });
+    if (stage > 2) { const [solo, s] = [document.createElement('canvas')].map(q => [q, q.getContext('2d')])[0]; solo.width = c.width; solo.height = c.height; drawPiece(s, p, job, m, m, p.w, p.h, true); g.shadowColor = stage > 3 ? '#ffe2a0' : '#6fe6ff'; g.shadowBlur = 11; g.drawImage(solo, 0, 0); } else drawPiece(g, p, job, m, m, p.w, p.h, true); shown.set(key, { pic: c, w: c.width, h: c.height, m });
   }
   return shown.get(key);
 }
@@ -76,7 +76,7 @@ export function floating(c, e, h, stage) {
   c.save(); c.globalCompositeOperation = 'lighter'; poly(c, [[X - 26 * s, Y], [X + 26 * s, Y], [X + 66 * s, Y - H], [X - 66 * s, Y - H]], fade(c, 0, Y, 0, Y - H, rgba(hue, 0.5 * a), rgba(hue, 0.14 * a), rgba(hue, 0))); c.restore();
   e.layer(c, 'emit', z, [x - 44, 0, x + 44, 24], g => { poly(g, [[x - 42, 0], [x - 34, -16], [x + 34, -16], [x + 42, 0]], fade(g, x - 40, 0, x + 40, 0, '#dfe8ff', era.steel, deep(era.steel, 0.5))); g.fillStyle = era.lampHot; g.fillRect(x - 28, -19, 56, 4); });
   const p = current(st.work, stage); if (!p) return; const job = jobOf(st.work.watched, st.work.episodes), k = Math.min((full ? 158 : 100) / p.w, (full ? 124 : 92) / p.h, 0.8) * s, bob = e.still ? 0 : 4 * Math.sin(e.t * 0.9), w = p.w * k, hh = p.h * k, cy = Y - H * (treeUp() ? full ? 0.98 : 0.86 : full ? 0.66 : 0.6) + bob, ring = q => { c.beginPath(); c.ellipse(X, cy + Math.sin((e.still ? 1 : e.t) * 0.7) * hh * 0.5, Math.max(w, hh) * 0.62, 9 * s, 0, q ? 0 : Math.PI, q ? Math.PI : tau); for (const [l, o] of [[6, 0.25], [2, 0.95]]) { c.strokeStyle = rgba(hue, o * a); c.lineWidth = l * s; c.stroke(); } };
-  if (stage > 3) ring(0); c.save(); c.globalAlpha *= a; c.shadowColor = hue; c.shadowBlur = 14; c.drawImage(p.pic, X - w / 2, cy - hh / 2, w, hh); c.restore(); if (stage > 3) ring(1);
+  if (stage > 3) ring(0); c.save(); c.globalAlpha *= a; c.drawImage(p.pic, X - w / 2, cy - hh / 2, w, hh); c.restore(); if (stage > 3) ring(1);
   const [on] = e.still ? [0.6] : turn(e.t), [px, py] = workPoint(job, e.t); atWork(c, job.step, stage, X - w / 2 + w * px, cy - hh / 2 + hh * py, s * 0.9, e.t, on * a, { col: paintOf(st.work.n) });
 }
 // On the assembly line the arm holds it out, and the work shows on it.

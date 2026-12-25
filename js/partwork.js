@@ -2,7 +2,7 @@
 // metal, cut to shape, welded, and painted on the last episode. The workbench shows it close up and the hangar's crew work
 // on the same piece behind (js/base/workpiece.js), always at the same step. Every look is made from the part's own drawing.
 export const JOBS = ['Chalk sketch', 'Raw metal', 'Cutting it out', 'Welding', 'Painting'];
-const SIZE = 240, PAD = 7, TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const SIZE = 208, PAD = 7, TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const noise = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 // How far along the piece is: which of the five jobs, and how much of that job (0 to 1).
 export function jobOf(watched, episodes) { const p = episodes ? clamp(watched / episodes, 0, 1) : 0, step = Math.min(4, Math.floor(p * 5 + 1e-9)); return { step, u: clamp(p * 5 - step, 0, 1) }; }
@@ -28,12 +28,13 @@ async function cut(n) {
   // where the drawing has a line or a change of plate, and where its outline runs
   const edge = new Float32Array(N), rim = new Uint8Array(N), R = 2;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let lo = 9, hi = -9, out = 0, on = 0; for (let v = -R; v <= R; v++) for (let q = -R; q <= R; q++) { if (v * v + q * q > R * R + 1) continue; const X = x + q, Y = y + v, j = Y * w + X; if (X < 0 || Y < 0 || X >= w || Y >= h || !solid[j]) { out = 1; continue; } on = 1; lo = Math.min(lo, lum[j]); hi = Math.max(hi, lum[j]); } if (on && out) rim[i] = 1; if (on) edge[i] = clamp((hi - lo - 0.13) * 5, 0, 1); }
-  const layer = f => { const [c, g] = sheet(w, h), d = g.createImageData(w, h); for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const v = f(i, x, y); if (v) { d.data[i * 4] = v[0]; d.data[i * 4 + 1] = v[1]; d.data[i * 4 + 2] = v[2]; d.data[i * 4 + 3] = v[3]; } } g.putImageData(d, 0, 0); return c; };
-  const rough = i => noise(i % 7919), chalk = layer((i, x, y) => { const v = rim[i] ? 1 : edge[i] * 0.62; return v > 0.08 ? [255, 250, 232, 255 * v * (0.5 + 0.5 * rough(i + (y >> 1) * 31))] : null; });
+  const breath = () => new Promise(r => setTimeout(r)), out4 = [0, 0, 0, 0], put4 = (r, g, b, a) => { out4[0] = r; out4[1] = g; out4[2] = b; out4[3] = a; return out4; }; // a pause between the looks, so the page stays quick to the touch
+  await breath(); const layer = async f => { await breath(); const [c, g] = sheet(w, h), d = g.createImageData(w, h); for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const v = f(i, x, y); if (v) { d.data[i * 4] = v[0]; d.data[i * 4 + 1] = v[1]; d.data[i * 4 + 2] = v[2]; d.data[i * 4 + 3] = v[3]; } } g.putImageData(d, 0, 0); return c; };
+  const rough = i => noise(i % 7919), chalk = await layer((i, x, y) => { const v = rim[i] ? 1 : edge[i] * 0.62; return v > 0.08 ? put4(255, 250, 232, 255 * v * (0.5 + 0.5 * rough(i + (y >> 1) * 31))) : null; });
   // bare metal: the drawing's own light and shade without its colours
-  const steel = (l, i, y) => { const v = clamp(158 + (l - mean) * 150 + (rough(i) - 0.5) * 12 + 5 * Math.sin(y * 1.9), 26, 236); return [v * 0.95, v, v * 1.05]; };
-  const flat = layer((i, x, y) => solid[i] ? [...(rim[i] ? [44, 50, 56] : steel(mean + 0.12 - 0.34 * (y / h) - edge[i] * 0.05, i, y)), 255] : null);
-  const joined = layer((i, x, y) => { if (!solid[i]) return null; const [r, g, b2] = steel(lum[i], i, y); if (rim[i]) return [36, 41, 46, 255]; const e = edge[i]; if (e < 0.45) return [r, g, b2, 255]; const bead = 0.5 + 0.5 * Math.sin((x + y) * 1.25); return [120 + 95 * bead, 96 + 62 * bead, 62 + 34 * bead, 255]; }); // seams, with the straw colour a weld leaves
+  const steel = (l, i, y) => { const v = clamp(158 + (l - mean) * 150 + (rough(i) - 0.5) * 12 + 5 * Math.sin(y * 1.9), 26, 236); return put4(v * 0.95, v, v * 1.05, 255); };
+  const flat = await layer((i, x, y) => solid[i] ? rim[i] ? put4(44, 50, 56, 255) : steel(mean + 0.12 - 0.34 * (y / h) - edge[i] * 0.05, i, y) : null);
+  const joined = await layer((i, x, y) => { if (!solid[i]) return null; if (rim[i]) return put4(36, 41, 46, 255); if (edge[i] < 0.45) return steel(lum[i], i, y); const bead = 0.5 + 0.5 * Math.sin((x + y) * 1.25); return put4(120 + 95 * bead, 96 + 62 * bead, 62 + 34 * bead, 255); }); // seams, with the straw colour a weld leaves
   // raw stock: blocks a little bigger than the shape, cut square, with rust and scale on them
   const [slab, sc] = sheet(w, h), bins = Math.max(2, Math.round(w / 46)), bw = w / bins; let run = null; const blocks = [];
   for (let q = 0; q < bins; q++) { let y0 = h, y1 = -1; for (let x = Math.floor(q * bw); x < Math.min(w, (q + 1) * bw); x++) for (let y = 0; y < h; y++) if (solid[y * w + x]) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); } if (y1 < 0) { run = null; continue; } y0 = Math.max(1, y0 - 4); y1 = Math.min(h - 1, y1 + 5); if (run && Math.abs(run.y0 - y0) < 16 && Math.abs(run.y1 - y1) < 16) { run.x1 = (q + 1) * bw; run.y0 = Math.min(run.y0, y0); run.y1 = Math.max(run.y1, y1); } else blocks.push(run = { x0: q * bw, x1: (q + 1) * bw, y0, y1 }); }

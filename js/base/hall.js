@@ -56,7 +56,7 @@ function lamps(c, e, era, open, Z, top) {
   for (const s of [-1, 1]) {
     const x = s * open * (e.full ? 0.8 : 0.84), z = Z * (e.full ? 0.3 : 0.4), h = top * (e.full ? 0.24 : 0.2); blot(c, e, x, 0, z, h * 0.5, 0.5);
     e.layer(c, 'keg' + s, z, [x - h * 0.5, 0, x + h * 0.5, h * 1.8], g => { for (let i = 0; i < 6; i++) { const u = i / 6, a = x - h * 0.4 + h * 0.8 * u; g.fillStyle = fade(g, a, 0, a + h * 0.14, 0, light('#8a6238', 0.2 - 0.3 * u), deep('#8a6238', 0.2 + 0.3 * u)); g.fillRect(a, -h, h * 0.8 / 6 + 0.6, h); } for (const y of [-0.92, -0.5, -0.12]) { g.fillStyle = fade(g, x - h * 0.42, 0, x + h * 0.42, 0, '#8d8a80', '#3f3c36'); g.fillRect(x - h * 0.42, h * y, h * 0.84, h * 0.07); } g.fillStyle = '#2a1a0c'; g.fillRect(x - h * 0.15, -h * 1.5, h * 0.3, h * 0.5); g.fillStyle = '#ffe2a0'; g.fillRect(x - h * 0.1, -h * 1.42, h * 0.2, h * 0.34); g.beginPath(); g.arc(x, -h * 1.5, h * 0.13, Math.PI, 0); g.lineWidth = 3; g.strokeStyle = '#2a1a0c'; g.stroke(); });
-    const p = e.at(x, h * 1.25, z); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], top * 0.62 * e.s(z), era.lamp, 0.55 + (e.still ? 0 : 0.05 * Math.sin(e.t * 5 + s))); c.restore();
+    const p = e.at(x, h * 1.25, z); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], top * 0.52 * e.s(z), era.lamp, 0.6 + (e.still ? 0 : 0.05 * Math.sin(e.t * 5 + s))); c.restore();
   }
 }
 function column(g, x, y, h, w) {
