@@ -664,7 +664,7 @@
       if (whole) {
         for (let i = 0; i < n; i++) { ex[i] = KX[idx[i]]; ey[i] = KY[idx[i]]; }
         for (let i = 0, j = n - 1; i < n; j = i++) A += ex[j] * ey[i] - ex[i] * ey[j]; A /= 2;
-        if ((A >= 0 && !m.two && !(fc.bent && turned(n))) || abs(A) < tiny) continue;
+        if ((A >= 0 && !m.two || abs(A) < tiny) && !(fc.bent && turned(n))) continue; // the halves of a bent face can cancel out
       } else {
         const [vp, kp] = clipLit(idx.map(i => [QX[i], QY[i], QZ[i]]), idx.map((i, k) => { lightAt(i, fc.n || fc.N[k], m); return [KR[i], KG[i], KB[i]]; }), near); n = vp.length; if (n < 3) continue;
         for (let i = 0; i < n; i++) { ex[i] = f * vp[i][0] / vp[i][2]; ey[i] = -f * vp[i][1] / vp[i][2]; }
@@ -1831,6 +1831,7 @@
     const GAP = { nodes: [{ q: null, f: -1, b: -1 }], eps: 0.1 };
     function mixed(P, M) {
       if (M.length === 1) { for (const g of M[0].L) show(P, g); return; }
+      { const top = M.filter(m => m.last); if (top.length && top.length < M.length) { mixed(P, M.filter(m => !m.last)); mixed(P, top); return; } } // last: a cloud that lies over all else in its space
       let host = null; for (const m of M) if (m.T && (!host || m.L.length > host.L.length)) host = m; const e = P.pos;
       if (!host) { M.sort((a, b) => hypot(...sub(b.c, e)) - hypot(...sub(a.c, e))); for (const m of M) for (const g of m.L) show(P, g); return; }
       // Clear of the host: everything parts at the wall between the two, since a third may reach round it.
