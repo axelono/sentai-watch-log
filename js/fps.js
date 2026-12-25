@@ -20,7 +20,7 @@ box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:2147483647;pointer-
 document.body.append(box);
 
 const time = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-const fresh = () => ({ frames: 0, ms: 0, work: 0, before: 0, seconds: [], acts: [], freeze: { ms: 0, t: 0 }, canvas: '', part: { n: 0, ms: 0, work: 0, t: 0 } });
+const fresh = () => ({ frames: 0, ms: 0, work: 0, before: 0, act: 0, seconds: [], acts: [], freeze: { ms: 0, t: 0 }, canvas: '', part: { n: 0, ms: 0, work: 0, t: 0 } });
 let film = null, clock = null, over = 0, last = 0, count = 0, from = performance.now(), rate = 0;
 
 // The acts of a key each run on a long clock of their own; the film's time is the acts that are over plus this one.
@@ -29,20 +29,36 @@ const position = () => (film.before + (clock.currentTime || 0)) / 1000;
 
 function follow(now) {
   if (clock?.playState === 'running') return true;
-  if (clock) { film.before += clock.effect.getTiming().duration; clock = null; over = now; }
+  if (clock?.playState === 'paused') return false;
+  if (clock) { film.before += clock.effect.getTiming().duration; film.act++; clock = null; over = now; }
   const next = running();
   if (!next) return false;
   if (!film || now - over > 5000) film = fresh();
   clock = next;
-  film.acts.push({ frames: 0, ms: 0 });
-  const canvas = next.effect.target.querySelector('canvas');
-  if (canvas) film.canvas = canvas.width + ' x ' + canvas.height;
-  film.part = { n: 0, ms: 0, work: 0, t: position() };
+  enter();
   return true;
 }
+function enter() {
+  film.acts[film.act] ||= { frames: 0, ms: 0 };
+  const canvas = clock.effect.target.querySelector('canvas');
+  if (canvas) film.canvas = canvas.width + ' x ' + canvas.height;
+  film.part = { n: 0, ms: 0, work: 0, t: position() };
+}
+
+// The timeline (js/timeline.js) says when it starts to look for another moment (no detail) and when the film goes on from
+// one. Nothing in between is counted, nor the first half second after it: a key builds things there it would have had.
+let seeking = false, settled = 0;
+addEventListener('key-seek', ({ detail }) => {
+  seeking = !detail;
+  if (seeking) { if (!clock && performance.now() - over > 5000) film = null; return; }
+  if (!detail.clock) return;
+  film ||= fresh();
+  clock = detail.clock; film.act = detail.act; film.before = detail.before; settled = performance.now() + 500;
+  enter();
+});
 
 function measure(ms) {
-  const act = film.acts.at(-1), part = film.part, t = position();
+  const act = film.acts[film.act], part = film.part, t = position();
   film.frames++; film.ms += ms; act.frames++; act.ms += ms; part.n++; part.ms += ms; film.work += work; part.work += work;
   if (ms > film.freeze.ms) film.freeze = { ms, t: Math.max(0, t - ms / 1000) };
   if (part.ms >= 1000) { film.seconds.push({ fps: part.n * 1000 / part.ms, t: part.t, code: part.work / part.ms }); film.part = { n: 0, ms: 0, work: 0, t }; }
@@ -61,7 +77,7 @@ const freeze = () => `${(film.freeze.ms / 1000).toFixed(2)} s at ${time(film.fre
 
 function show(now) {
   if (!film?.ms) box.textContent = `now ${Math.round(rate)} fps`;
-  else if (clock || now - over < 5000) {
+  else if (clock || seeking || now - over < 5000) {
     const low = slowest(1)[0];
     box.textContent = [`now     ${String(Math.round(rate)).padStart(3)} fps`, `average ${String(mean(film)).padStart(3)} fps`, `lowest  ${low ? moment(low) : ''}`, `freeze  ${freeze()}`, `film    ${clock ? time(position()) : ''}`].join('\n');
   } else {
@@ -73,7 +89,7 @@ function frame(now) {
   const ms = now - last, tick = now - from >= 500;
   count++;
   // Looking for the next act costs a little, so between films it is done only twice a second.
-  if ((clock || tick || now - over < 5000) && follow(now) && last && ms > 0) measure(ms);
+  if (!seeking && (clock || tick || now - over < 5000) && follow(now) && last && ms > 0) { if (now > settled) measure(ms); else film.part.t = position(); }
   last = now; work = 0;
   if (tick) { rate = count * 1000 / (now - from); count = 0; from = now; show(now); }
   nextFrame(frame);

@@ -11,6 +11,7 @@
 //   hq.js          state, season selection and events
 //   motion.js      the header's Pause motion / Play motion button
 //   fps.js         a frame rate readout for testing, only with ?fps
+//   timeline.js    a bar to jump to any moment of a key, only with ?preview= and ?fps or ?t=
 //   bench.js       a test that runs itself and says what a key's frames cost, only with ?bench
 import { dataFile, loadWatchLog } from './js/storage.js';
 import { byId } from './js/dom.js';
@@ -28,3 +29,4 @@ loadWatchLog().then(showHQ).catch(() => { byId('loading').textContent = 'Could n
 const flags = new URLSearchParams(location.search);
 if (flags.has('bench')) import('./js/bench.js');
 else if (flags.has('fps')) import('./js/fps.js');
+if (flags.has('preview') && !flags.has('bench') && (flags.has('fps') || flags.has('t'))) import('./js/timeline.js');
