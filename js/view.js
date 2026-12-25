@@ -2,6 +2,7 @@
 // and the season details panel. Nothing here moves; animations.js does the moving.
 import { byId, element } from './dom.js';
 import { countUp } from './animations.js';
+import { JOBS, jobOf, piece, pieceReady, layOut } from './partwork.js';
 
 export const labels = { planned: 'Unwatched', next: 'Unwatched', watching: 'In progress', done: 'Complete' };
 
@@ -52,6 +53,7 @@ function progressBar(season, label) {
 export function showProgress(id, season) {
   const area = byId(id);
   area.textContent = episodeText(season);
+  if (id === 'assembly' && byId('job')) { const { step } = jobOf(season.watched, season.episodes); byId('job').textContent = season.launch ? '' : (step + 1) + '/5 ' + JOBS[step]; }
   if (season.episodes > 0) {
     if (id === 'episodes') area.replaceChildren(element('strong', season.watched), element('small', ' / ' + season.episodes + ' episodes'));
     const progress = progressBar(season, id === 'assembly' ? 'Workbench assembly' : 'Season episodes');
@@ -128,7 +130,7 @@ export function renderScene(look, parts, highlight, outside = false) {
   if (Math.abs(fitted - width) > 8) draw(fitted);
 }
 
-// The workbench: the in-progress season's key in the socket and its part filling up on the tray.
+// The workbench: the in-progress season's key in the socket and its part being made on the tray.
 export function renderBench(active, number, partName, sealed = false) {
   const working = active?.status === 'watching' ? active : null;
   const well = byId('keywell');
@@ -161,28 +163,13 @@ export function renderBench(active, number, partName, sealed = false) {
     lit.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
     return;
   }
-  tray.innerHTML = SentaiRobot.render([number(working)], { cradle: false });
-  const svg = tray.firstElementChild;
-  svg.setAttribute('aria-hidden', 'true'); // the part's name and progress are written out beside it
-  const part = svg.querySelector('[data-part-number]');
-  const box = part.getBBox();
-  svg.setAttribute('viewBox', [box.x - 4, box.y - 4, box.width + 8, box.height + 8].join(' '));
-  const ghost = document.createElementNS(svg.namespaceURI, 'use');
-  ghost.setAttribute('href', '#' + part.id);
-  ghost.setAttribute('opacity', '.25');
-  // Keep the silhouette behind the finished portion as the workpiece fills upward.
-  svg.insertBefore(ghost, part);
-  const clip = document.createElementNS(svg.namespaceURI, 'clipPath');
-  clip.id = 'workpiece-progress';
-  const rect = document.createElementNS(svg.namespaceURI, 'rect');
-  const height = working.episodes ? box.height * working.watched / working.episodes : 0;
-  for (const [name, value] of Object.entries({x: box.x - 2, y: box.y + box.height - height, width: box.width + 4, height})) rect.setAttribute(name, value);
-  clip.append(rect);
-  svg.querySelector('defs').append(clip);
-  const fill = document.createElementNS(svg.namespaceURI, 'g');
-  fill.setAttribute('clip-path', 'url(#workpiece-progress)');
-  svg.append(fill);
-  fill.append(part);
+  // the piece as the crew has it now (js/partwork.js): a sketch, raw metal, cut out, welded, painted
+  const pic = document.createElement('canvas'), n = number(working);
+  pic.setAttribute('aria-hidden', 'true'); // the part's name, its job and the progress are written out beside it
+  tray.append(pic);
+  const show = () => { const p = piece(n); if (!pic.isConnected || !p || !pic.clientWidth) return; const dpr = Math.min(devicePixelRatio || 1, 2); pic.width = pic.clientWidth * dpr; pic.height = pic.clientHeight * dpr; layOut(pic.getContext('2d'), p, pic, jobOf(working.watched, working.episodes)); };
+  pieceReady(n).then(show);
+  new ResizeObserver(show).observe(pic);
 }
 
 // The shutter over the workbench socket: two leaves and a stamp, shut as drawn. js/base/sendoff.js closes it in motion.

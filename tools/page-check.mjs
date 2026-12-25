@@ -278,6 +278,37 @@ describe('base', () => {
     await close();
   });
 
+  test('base: every stage has its own main screen, a smack clears the cave\'s picture, and the part is at the step the log says', { timeout: 90_000 }, async () => {
+    for (const [seasons, set, ep, job] of [[0, '0', 6, '1/5 Chalk sketch'], [6, '1', 16, '2/5 Raw metal'], [17, '2', 26, '3/5 Cutting it out'], [28, '3', 36, '4/5 Welding'], [38, '4', 47, '5/5 Painting']]) {
+      const { page, problems, close } = await open('?sample&hangar=' + seasons + '&ep=' + ep);
+      await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+      assert.equal(await page.evaluate(() => document.querySelector('.console').dataset.set), set);
+      assert.equal(await page.locator('#job').textContent(), job);
+      await page.waitForFunction(() => { const c = document.querySelector('#tray canvas'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v); }, null, { timeout: 15_000 });
+      assert.equal(await page.locator('.screen-smack').isVisible(), set === '0');
+      if (set === '0') {
+        await page.locator('.screen-smack').evaluate(b => b.click());
+        await page.waitForFunction(() => document.querySelector('.console').dataset.picture === 'clear', null, { timeout: 25_000 });
+        // an episode logged from here moves the part on without a reload
+        const before = await page.locator('#assembly').textContent();
+        await page.evaluate(() => dispatchEvent(new Event('sentai:sample-log')));
+        assert.notEqual(await page.locator('#assembly').textContent(), before);
+      }
+      assert.deepEqual(problems, []);
+      await close();
+    }
+  });
+
+  for (const [seasons, name] of [[0, 'basket'], [6, 'mine cart'], [17, 'conveyor'], [38, 'rings']]) test('base: the key rides down by ' + name + ', and Skip ride ends it', { timeout: 60_000 }, async () => {
+    const { page, problems, close } = await open('?sample&preview=kakuranger&hangar=' + seasons);
+    const skip = async label => { const b = page.locator('#skip', { hasText: label }); await b.waitFor({ state: 'visible', timeout: 30_000 }); return b; };
+    await (await skip('Skip key scene')).evaluate(b => b.click());
+    const ride = await skip('Skip ride'); await page.waitForTimeout(1500); await ride.evaluate(b => b.click());
+    await page.waitForFunction(() => document.getElementById('skip').hidden && !document.querySelector('.skip-curtain'), null, { timeout: 20_000 });
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
   test('base: the vault door opens when pressed and stays open until Close door', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample');
     await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });

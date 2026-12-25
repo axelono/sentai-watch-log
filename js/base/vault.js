@@ -6,67 +6,33 @@ import { dressDoor, doorPiece, doorSpot } from './festive.js';
 import { vaultWall, wallKey } from './decor.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
+import { ROOMS } from './strongrooms.js';
+import { stageOfEra } from './looks.js';
+import { DOORS, GOLD, part, picture, turned, ring, chevron } from './doors.js';
 
-const GOLD = ['#fff0b0', '#e3ae3c', '#8f5f12'];
 export const vault = {
   slab: slabHeight,
   draw(c, e) {
     const era = e.state.era, full = e.full, open = e.open, top = e.top, Z = full ? 640 : 480, half = open * 1.4, tall = full ? 82 : 58;
-    outside(c, e, era, 1);
+    outside(c, e, era, 2);
     c.save(); c.beginPath(); c.rect(-open, -top, 2 * open, top + e.slab); c.clip();
     c.fillStyle = '#0d1014'; c.fillRect(-open, -top, 2 * open, top + e.slab);
-    e.layer(c, 'back' + e.state.done, Z, [-half, 0, half, top], g => strongroom(g, era, half, top, e.state));
-    for (const s of [-1, 1]) e.side(c, 'side' + s, { x: s * half, z1: Z, y1: top, tw: 700, th: 512 }, (g, w, h) => { drawers(g, era, 0, 0, w, h, 7, 6, s + 3); g.fillStyle = fade(g, 0, 0, w, 0, 'rgba(0,0,0,.55)', 'rgba(0,0,0,.1)'); g.fillRect(0, 0, w, h); });
-    e.level(c, 'ceiling', { y: top, z1: Z, half, tw: 900, th: 360 }, (g, w, h) => {
-      g.fillStyle = '#15191f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { const x = i * w / 9, y = j * h / 4; g.fillStyle = fade(g, x, y, x, y + h / 4, '#39424d', '#1c222a'); g.fillRect(x + 4, y + 4, w / 9 - 8, h / 4 - 8); g.strokeStyle = rgba(GOLD[1], 0.55); g.lineWidth = 2; g.strokeRect(x + 10, y + 10, w / 9 - 20, h / 4 - 20); K.glow(g, x + w / 18, y + h / 8, 46, era.lamp, 0.7); disc(g, x + w / 18, y + h / 8, 9, era.lampHot); }
-    });
-    e.level(c, 'floor', { y: 0, z1: Z, half, tw: 1200, th: 500 }, (g, w, h) => {
-      for (let i = 0; i < 16; i++) for (let j = 0; j < 7; j++) { const x = i * w / 16, y = j * h / 7, col = (i + j) % 2 ? '#20252d' : '#55606c'; g.fillStyle = fade(g, x, y, x + w / 16, y + h / 7, light(col, 0.14), col, deep(col, 0.2)); g.fillRect(x, y, w / 16, h / 7); for (let q = 0; q < 3; q++) { const a = x + w / 16 * noise(i * 9 + j + q), b = y + h / 7 * noise(i + j * 9 + q); line(g, [[a, b], [a + 26, b + 14], [a + 34, b + 34]], 'rgba(255,255,255,.12)', 1); } }
-      g.fillStyle = fade(g, 0, 0, 0, h, '#6a1220', '#a81f33'); g.fillRect(w * 0.42, 0, w * 0.16, h); for (const x of [0.42, 0.58]) { g.fillStyle = GOLD[1]; g.fillRect(w * x - 4, 0, 8, h); }
-      g.fillStyle = fade(g, 0, 0, 0, h, 'rgba(0,0,0,.5)', 'rgba(0,0,0,0)'); g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 6; i++) { g.save(); g.translate((i + 0.5) * w / 6, h * 0.55); g.scale(1, 0.5); K.glow(g, 0, 0, w * 0.1, era.lamp, 0.4); g.restore(); }
-    });
-    // pillars, each with a light at its foot
-    for (const x of full ? [-0.98, -0.5, 0.5, 0.98] : [-0.96, 0.96]) e.layer(c, 'pillar' + x, Z * 0.6, [x * half - 32, 0, x * half + 32, top + 6], g => {
-      const X = x * half, h = top; g.fillStyle = fade(g, X - 20, 0, X + 20, 0, '#6d7783', '#aeb8c2', '#4a525c', '#22272e'); g.fillRect(X - 20, -h, 40, h);
-      for (let y = -h + 30; y < -20; y += 54) { g.fillStyle = fade(g, X - 24, 0, X + 24, 0, ...GOLD); g.fillRect(X - 24, y, 48, 8); }
-      g.fillStyle = fade(g, X - 30, 0, X + 30, 0, '#8d97a2', '#3a414a'); g.fillRect(X - 30, -18, 60, 18); K.glow(g, X, -24, 60, era.lamp, 0.6);
-    });
-    // the beams that guard the room, breathing slowly
-    c.save(); c.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < (full ? 6 : 4); i++) { const a = e.still ? 0.4 : 0.26 + 0.22 * Math.sin(e.t * 0.7 + i * 1.3), z = Z * (0.35 + 0.1 * i), y0 = top * (0.2 + 0.11 * i), p = e.at(-half * 0.98, y0, z), q = e.at(half * 0.98, top * (0.75 - 0.1 * i), z); line(c, [p, q], rgba('#ff3b4a', a * 0.35), 7); line(c, [p, q], rgba('#ff8a8a', a), 1.6); }
-    c.restore();
+    const room = ROOMS[stageOfEra(era)] ?? ROOMS[1];
+    e.layer(c, 'back', Z, [-half, 0, half, top], g => room.back(g, era, half, top));
+    for (const s of [-1, 1]) e.side(c, 'side' + s, { x: s * half, z1: Z, y1: top, tw: 700, th: 512 }, (g, w, h) => { room.side(g, era, w, h, s); g.fillStyle = fade(g, 0, 0, w, 0, 'rgba(0,0,0,.5)', 'rgba(0,0,0,.08)'); g.fillRect(0, 0, w, h); });
+    e.level(c, 'ceiling', { y: top, z1: Z, half, tw: 900, th: 360 }, (g, w, h) => room.ceiling(g, era, w, h));
+    e.level(c, 'floor', { y: 0, z1: Z, half, tw: 1200, th: 500 }, (g, w, h) => { room.floor(g, era, w, h); g.fillStyle = fade(g, 0, 0, 0, h, 'rgba(0,0,0,.42)', 'rgba(0,0,0,0)'); g.fillRect(0, 0, w, h); });
+    for (const x of full ? [-0.98, -0.5, 0.5, 0.98] : [-0.96, 0.96]) e.layer(c, 'pillar' + x, Z * 0.6, [x * half - 64, 0, x * half + 64, top + 6], g => room.post(g, era, x * half, top));
+    room.live(c, e, { half, top, Z, era });
     // guards by the door, a curator with a list
     for (const s of [-1, 1]) stand(c, e, crew(era, 0, Math.floor(e.t / 6 + (s > 0 ? 2 : 0)) % 5 === 2 ? 'salute' : 'stand', 'officer'), s * open * (full ? 0.3 : 0.44), 0, 30, tall, { flip: s > 0 });
     walker(c, e, era, 2, { x0: -open * (full ? 0.92 : 0.6), x1: open * (full ? 0.88 : 0.5), v: full ? 34 : 24, wait: 6 }, { z: full ? 120 : 90, tall: tall * 0.95 });
     walker(c, e, era, 1, { x0: open * 0.7, x1: -open * 0.4, v: 26, wait: 8, off: 11 }, { z: Z * 0.5, tall: tall * 0.95 });
-    lip(c, e, era); drawLift(c, e, era);
+    lip(c, e, era); drawLift(c, e, era, { last: true });
     c.restore();
-    walls(c, e, era); slab(c, e, era, 'B2 · TROPHY HALL');
+    walls(c, e, era); slab(c, e, era, 'BEDROCK');
   },
 };
-// A wall of little steel drawers with brass pulls.
-function drawers(g, era, x, y, w, h, cols, rows, seed) {
-  g.fillStyle = '#191e25'; g.fillRect(x, y, w, h);
-  const cw = w / cols, rh = h / rows;
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const n = noise(i * 5 + j * 7 + seed), X = x + i * cw, Y = y + j * rh, col = deep(light(era.wall, 0.16), 0.2 + 0.26 * n);
-    g.fillStyle = fade(g, X, Y, X, Y + rh, light(col, 0.3), col, deep(col, 0.4)); g.fillRect(X + 2, Y + 2, cw - 4, rh - 4);
-    line(g, [[X + 3, Y + rh - 3], [X + 3, Y + 3], [X + cw - 3, Y + 3]], 'rgba(255,255,255,.3)', 1.2);
-    g.fillStyle = fade(g, 0, Y + rh * 0.56, 0, Y + rh * 0.7, ...GOLD); g.fillRect(X + cw * 0.34, Y + rh * 0.56, cw * 0.32, Math.max(2, rh * 0.12)); g.fillStyle = rgba('#fff6dc', 0.75); g.fillRect(X + cw * 0.3, Y + rh * 0.2, cw * 0.4, Math.max(2, rh * 0.18));
-  }
-}
-function strongroom(g, era, half, top, st) {
-  drawers(g, era, -half, -top, 2 * half, top, Math.round(2 * half / 62), Math.max(6, Math.round(top / 40)), 1);
-  // the emblem over the far door
-  const r = Math.min(top * 0.36, half * 0.42), cy = -top * 0.5;
-  disc(g, 0, cy, r * 1.16, 'rgba(0,0,0,.55)'); for (const [k, a, b] of [[1.08, '#8d97a2', '#2c333b'], [1, GOLD[0], GOLD[2]], [0.93, '#59636e', '#1c2229']]) disc(g, 0, cy, r * k, fade(g, 0, cy - r, 0, cy + r, a, b));
-  for (let i = 0; i < 24; i++) { const a = i * tau / 24; rivet(g, Math.cos(a) * r * 1.035, cy + Math.sin(a) * r * 1.035, r * 0.022, '#cfa04a'); }
-  g.save(); g.translate(0, cy); const v = [[-1, -0.55], [0, 0.02], [1, -0.55], [0.66, 0.2], [0, 0.72], [-0.66, 0.2]].map(([x, y]) => [x * r * 0.66, y * r * 0.72]); poly(g, v, fade(g, 0, -r * 0.5, 0, r * 0.5, ...GOLD), '#4c3208', 3); g.restore();
-  g.fillStyle = fade(g, 0, -top, 0, 0, 'rgba(8,10,14,.3)', 'rgba(8,10,14,.12)', 'rgba(8,10,14,.5)'); g.fillRect(-half, -top, 2 * half, top);
-  K.glow(g, 0, cy, r * 1.5, era.lamp, 0.35);
-}
-
 // ---------- the vault door ----------
 // An armoured wall stands across the whole floor, in front of the cases, with the round door in the middle of it. The wall
 // is one button (Axel, 2026-12-21: "i want to appreciate the animation so have it so when i tap or click on the door it
@@ -75,7 +41,6 @@ function strongroom(g, era, half, top, st) {
 // "Close door" swings it shut again. With Pause motion it opens at once; with reduced motion there is no door at all.
 const PHASE = { free: 0.26, swing: 0.2, wide: 0.72, in: 0.64 }; // of the way: bars out by, swing from and to, walking in from
 const TIME = { open: 5200, close: 3400 };
-const part = (u, a, b) => ease(clamp((u - a) / (b - a), 0, 1));
 let forced = null, turnDoor = () => {}; // the send-off drives it by itself
 export const setDoor = v => { if (v !== forced) { forced = v; turnDoor(); } };
 export function hangDoor(section, state, reduced) {
@@ -100,7 +65,7 @@ export function hangDoor(section, state, reduced) {
     const top = e.full ? 66 : 58, cx = e.cx - left, R = Math.min((h - top) / 2 / 1.16, w * 0.325), cy = top + (h - top) / 2;
     G = { w, h, k, cx, cy, R, era: state.era, stage: state.stage ?? 0, full: e.full, reach: Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) / R };
     box.width = Math.round(w * k); box.height = Math.round(h * k); door.style.cssText = `left:${left}px;width:${w}px;height:${h}px`; sign.style.left = cx + 'px';
-    art = doorArt(G); drawn = -1;
+    G.door = DOORS[G.stage]; art = (G.door?.art ?? doorArt)(G); drawn = -1;
   }
   function tick() {
     raf = 0;
@@ -113,23 +78,13 @@ export function hangDoor(section, state, reduced) {
     if (held) (u < 1 ? door : rail.querySelector('#keys [data-status="watching"]') || rail.querySelector('#keys button'))?.focus({ preventScroll: true }); // the keyboard goes in with you
     const y = f.top - scrollY; if (y > innerHeight + 40 || y + f.H < -40) return;
     fit(); if (!door.hidden && !u) doorSpot(f.e, G.R, G.cy); if (art.festive !== doorPiece() || art.wallKey !== wallKey()) drawn = -1;
-    if (!door.hidden && u !== drawn) { drawn = u; paintDoor(c, art, G, u); }
+    if (!door.hidden && u !== drawn) { drawn = u; (G.door ? paintOther : paintDoor)(c, art, G, u); }
   }
   turnDoor = () => { if (forced !== null) { cancelAnimationFrame(raf); tick(); } else if (!raf) raf = requestAnimationFrame(tick); };
   onFrame(turnDoor);
   addEventListener('scroll', turnDoor, { passive: true });
   turnDoor();
 }
-
-const picture = (w, h, k, f) => { const p = document.createElement('canvas'); p.width = Math.max(1, Math.ceil(w * k)); p.height = Math.max(1, Math.ceil(h * k)); const g = p.getContext('2d'); g.scale(k, k); g.lineCap = g.lineJoin = 'round'; f(g); return p; };
-// Brushed steel that catches the light in two places, the way a turned disc does.
-function turned(g, r, a, b, hole = 0) {
-  const f = g.createConicGradient ? g.createConicGradient(-0.9, 0, 0) : g.createLinearGradient(-r, -r, r, r);
-  for (let i = 0; i <= 8; i++) f.addColorStop(i / 8, i % 4 === 0 ? light(a, 0.3) : i % 4 === 2 ? deep(b, 0.22) : i % 2 ? b : a);
-  g.beginPath(); g.arc(0, 0, r, 0, tau); if (hole) g.arc(0, 0, hole, 0, tau, true); g.fillStyle = f; g.fill();
-}
-const ring = (g, r, w, col) => { g.beginPath(); g.arc(0, 0, r, 0, tau); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
-const chevron = (g, r, col) => poly(g, [[-1, -0.55], [0, 0.02], [1, -0.55], [0.66, 0.2], [0, 0.72], [-0.66, 0.2]].map(([x, y]) => [x * r, y * r * 1.1]), col, 'rgba(0,0,0,.6)', Math.max(1, r * 0.05));
 
 function doorArt(G) {
   const { w, h, cx, cy, R, era, full } = G, k = G.k * (full ? 1.15 : 1.3), S = 2.5 * R;
@@ -186,6 +141,13 @@ function doorArt(G) {
     poly(g, [[-R * 0.62, -R * 0.5], [-R * 0.1, -R * 0.79], [R * 0.12, -R * 0.79], [-R * 0.72, -R * 0.3]], 'rgba(255,255,255,.12)');
   });
   return { wall, outer, bar, handle, inner, front: picture(S, S, k, () => {}), S, turn: -9 };
+}
+// The doors of the other stages (doors.js): the same wall, the same walk in.
+function paintOther(c, art, G, u) {
+  const { w, h, k, cx, cy } = G, near = part(u, 0.7, 1), zoom = 1 + (G.reach * 1.2 - 1) * near * near;
+  c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); c.globalAlpha = 1 - clamp((u - 0.9) / 0.1, 0, 1); c.lineCap = c.lineJoin = 'round';
+  c.translate(cx, cy); c.scale(zoom, zoom); c.drawImage(art.wall, -cx, -cy, w, h); art.wallKey = wallKey(); c.save(); c.translate(-cx, -cy); vaultWall(c, G); c.restore();
+  G.door.draw(c, art, G, u); c.globalAlpha = 1;
 }
 function paintDoor(c, art, G, u) {
   const { w, h, k, cx, cy, R, reach } = G, { S } = art, near = part(u, PHASE.in, 1), zoom = 1 + (reach * 1.12 - 1) * near * near, out = 1 - clamp((u - 0.9) / 0.1, 0, 1);

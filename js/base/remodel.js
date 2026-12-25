@@ -3,7 +3,7 @@
 // Like the send-off, one Web Animation is the clock. Lights come on in one slow rise; nothing flashes.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, makeEnv, wake } from './engine.js';
 import { models, crew, stand, walker, panel, hazard, lampStrip, rivet, girder, tower, plateFont, flatFont, catwalk, once } from './props.js';
-import { sky, clouds, city, grounds } from './outside.js';
+import { sky, clouds, far as distance, grounds } from './outside.js';
 import { dish, pad, scout } from './roof.js';
 import { at, up, GOLD, shutters, plate, confetti } from './opening.js';
 import { WINGS, EVERY, standing, standingLive, carrierMesh, jetWash, PODS, dockAt, crownAt, scaffold } from './wings.js';
@@ -76,7 +76,7 @@ export async function play({ wing, state, before, hold }) {
     e.view = [-cy - H / z1 / 2 - 8, -cy + H / z1 / 2 + 8];
     c.save(); c.translate(W / 2, H / 2 + jolt * z1); c.scale(z1, z1); c.translate(-cx, cy);
     const crisp = Math.max(1, Math.round(z1 * 2) / 2);
-    sky(c, e, era); clouds(c, e, era); city(c, e, era, 0);
+    sky(c, e, era); clouds(c, e, era); distance(c, e, era, 0);
     e.level(c, 'apron', { y: 0, z0: -760, z1: 34, half: 1500, tw: 1800, th: 700 }, (g, w, h) => {
       g.fillStyle = fade(g, 0, 0, 0, h, light(era.concrete, 0.1), era.concrete, deep(era.concrete, 0.25)); g.fillRect(0, 0, w, h);
       for (let i = 0; i <= 12; i++) line(g, [[i * w / 12, 0], [i * w / 12, h]], 'rgba(0,0,0,.24)', 3); for (let i = 0; i <= 5; i++) line(g, [[0, i * h / 5], [w, i * h / 5]], 'rgba(0,0,0,.24)', 3);

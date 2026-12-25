@@ -135,7 +135,7 @@ function drizzle(c, e, x0, x1, z) {
 const RUGS = [['#b3402f', '#f0d9a8'], ['#2f5f9a', '#dfe9f2'], ['#3d7d4d', '#efe3b4'], ['#8a4f8f', '#f3dbe8'], ['#b9822a', '#fbf0d0']];
 const party1 = crewHat('party');
 // Somebody lying where they were, under a blanket, hat still on. Stands in for stand() all over the base that morning.
-export function asleep(c, e, who, x, y, z, tall, i = Math.abs(Math.round(x * 0.7 + z)) % 5) {
+export function asleep(c, e, who, x, y, z, tall, i = Math.abs(Math.round(x * 0.7 + z)) % 5, hat = true) {
   if (!who) return;
   const s = e.s(z), k = tall * FRAME.tall / CELLS.h * s, X = e.X(x, z), Y = e.Y(y, z), dir = i % 2 ? -1 : 1, feet = CELLS.h * (1 - FRAME.foot), sx = who.kind === 'crew' ? (who.n - who.n % 21 + 8) % 12 * CELLS.w : who.x, sy = who.kind === 'crew' ? Math.floor((who.n - who.n % 21 + 8) / 12) * CELLS.h : who.y;
   if (X + 120 * k < -e.W / 2 || X - 120 * k > e.W / 2 || Y < e.view[0] - 10 || Y - 60 * k > e.view[1]) return;
@@ -143,7 +143,7 @@ export function asleep(c, e, who, x, y, z, tall, i = Math.abs(Math.round(x * 0.7
   c.save(); c.translate(X, Y); c.scale(dir * k, k);
   // feet to the left, head to the right
   c.save(); c.translate(-76, -19); c.rotate(Math.PI / 2); c.drawImage(who.pic, sx, sy, CELLS.w, CELLS.h, -CELLS.w / 2, -feet, CELLS.w, CELLS.h);
-  const top = headOf({ ...who, pose: 'stand' }); if (top) party1(c, who, 0, top[1] - feet, 1); c.restore();
+  const top = headOf({ ...who, pose: 'stand' }); if (top && hat) party1(c, who, 0, top[1] - feet, 1); c.restore();
   const breath = e.still ? 0 : 1.6 * Math.sin(e.t * 1.1 + i), [a, b] = RUGS[i]; c.beginPath(); c.moveTo(-86, 0); c.lineTo(-84, -20); c.quadraticCurveTo(-40, -44 - breath, 26, -43 - breath); c.quadraticCurveTo(40, -36, 38, 0); c.closePath(); c.fillStyle = a; c.fill(); c.strokeStyle = deep(a, 0.5); c.lineWidth = 1.6; c.stroke();
   c.save(); c.clip(); c.fillStyle = rgba(b, 0.8); for (const q of [-66, -38, -10, 18]) c.fillRect(q, -60, 6, 70); c.fillStyle = rgba(b, 0.45); for (const q of [-34, -16]) c.fillRect(-90, q, 140, 5); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(-90, -8, 140, 10); c.restore(); c.restore();
   if (e.still) return;

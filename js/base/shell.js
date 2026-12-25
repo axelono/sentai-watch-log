@@ -2,6 +2,7 @@
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, isWide, allFloors, isReduced } from './engine.js';
 import { flatFont, hazard, pipe, crew, putCrew, FRAME, rivet } from './props.js';
 import { slabLights } from './festive.js';
+import { dark } from './rest.js';
 
 export const slabHeight = full => full ? 40 : 28;
 
@@ -34,6 +35,7 @@ export function slab(c, e, era, label) {
 
 // The room's shadowy lip under the slab above, so the opening reads as an opening.
 export function lip(c, e, era) {
+  if (e.f.name !== 'hangar') dark(c, e);
   const y = -e.top, half = e.open;
   c.fillStyle = fade(c, 0, y, 0, y + (e.full ? 46 : 26), 'rgba(4,5,9,.72)', 'rgba(4,5,9,0)'); c.fillRect(-half, y, 2 * half, e.full ? 46 : 26);
   if (e.full) for (const s of [-1, 1]) { c.fillStyle = fade(c, s * half, 0, s * (half - 60), 0, 'rgba(4,5,9,.6)', 'rgba(4,5,9,0)'); c.fillRect(s > 0 ? half - 60 : -half, y, 60, e.top); }
