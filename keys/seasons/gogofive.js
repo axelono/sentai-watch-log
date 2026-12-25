@@ -11,9 +11,16 @@
   const { themes, svgEl, pageLayer, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, phase, rise, gate, noise, mix, polar, line, poly, disc, fade, glow, theatre, pose, box, ring, label, path,
     frac, rgba, light, deep, curve, ramp, bolt: zap, ribbon, space, rig, model } = root.SentaiKeyTurnKit.canvas;
-  const { mat, mats, lamps, beams, shine, css, block, lathe, loft, ball, tube, plate, surface, join, move, over, mirror, texture, grain, details, faces, paint, draw, spill,
+  const { mat, mats, lamps, beams, shine, css, block, lathe, loft, ball, tube, plate, surface, join, move, over, mirror, texture, grain, details, paint, spill, outline,
     sheet, figure, highrise, crate, slab, puff, billow, flames, robot, robotAt, robotLook, turn, vec } = model;
   const { sin, cos, PI, abs, min, max, floor, hypot, atan2, exp, pow } = Math;
+  // What a canvas shows, in the units it is drawn in now (true under any roll or zoom), and its pixels to a unit.
+  const shown = c => {
+    const m = c.getTransform(), det = m.a * m.d - m.b * m.c || 1, at = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => { const x = i * c.canvas.width - m.e, y = j * c.canvas.height - m.f; return [(m.d * x - m.c * y) / det, (m.a * y - m.b * x) / det]; });
+    return { x0: min(...at.map(p => p[0])), y0: min(...at.map(p => p[1])), x1: max(...at.map(p => p[0])), y1: max(...at.map(p => p[1])), px: hypot(m.a, m.b) };
+  };
+  // Every model here is drawn the lean way (kit: faces' lean): once a face, and only what the canvas shows.
+  const faces = (c, P, M, place, L, o) => model.faces(c, P, M, place, L, { lean: shown(c), ...o }), draw = (c, P, M, place, L, o) => paint(faces(c, P, M, place, L, o));
   const mix3 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
   const rot = (p, a) => [p[0] * cos(a) - p[1] * sin(a), p[0] * sin(a) + p[1] * cos(a)];
   const wrap = a => a - tau * Math.round(a / tau);
@@ -227,6 +234,7 @@
   for (let z = -600; z <= 4200; z += 110) if (z < 1500 || z > 1860) lamps1.push([-94, 32, z, 1], [94, 32, z, -1], [1506, 32, z, 1], [1694, 32, z, -1]);
   for (let x = -1900; x <= 2800; x += 130) lamps1.push([x, 28, 1528, 0], [x, 28, 1834, 0]);
   const ROADS = [[-100, 100, -3000, 5200], [1500, 1700, -3000, 5200], [-3200, 5200, 1500, 1540], [-3200, 5200, 1820, 1866]];
+  const farLights = Array.from({ length: 420 }, (_, i) => { const a = noise(i + 2100) * tau, r = 3300 + noise(i + 2101) * 7000; return [800 + r * cos(a), 10 + 40 * noise(i + 2102), 1950 + r * sin(a)]; });
   // The low roofs beyond the blocks, out toward the horizon.
   const suburbs = [];
   for (let gx = -34; gx <= 44; gx++) for (let gz = -18; gz <= 50; gz++) {
@@ -328,8 +336,12 @@
     for (const q of list) {
       const x = o[0] + ex[0] * q[0] + ez[0] * q[1], yy = o[1] + ex[1] * q[0] + ez[1] * q[1], z = o[2] + ex[2] * q[0] + ez[2] * q[1], r = q[2] + q[3];
       if (z < -r || z > reach || abs(x) - r > max(z + r, 0) * bx / k || abs(yy) - r > max(z + r, 0) * by / k) continue;
-      let vs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const u = a * q[2], v = b * q[3]; return [x + ex[0] * u + ez[0] * v, yy + ex[1] * u + ez[1] * v, z + ex[2] * u + ez[2] * v]; });
-      if (vs.some(v => v[2] <= P.near)) { vs = space.clipNear(vs, P.near); if (vs.length < 3) continue; }
+      const ux = ex[0] * q[2], uy = ex[1] * q[2], uz = ex[2] * q[2], wx = ez[0] * q[3], wy = ez[1] * q[3], wz = ez[2] * q[3];
+      if (z - abs(uz) - abs(wz) > P.near) { // all of it in front of the camera, as nearly always
+        const a = k / (z - uz - wz), b = k / (z + uz - wz), d = k / (z + uz + wz), e = k / (z - uz + wz);
+        c.moveTo((x - ux - wx) * a, (uy + wy - yy) * a); c.lineTo((x + ux - wx) * b, (wy - uy - yy) * b); c.lineTo((x + ux + wx) * d, (-uy - wy - yy) * d); c.lineTo((x - ux + wx) * e, (uy - wy - yy) * e); continue;
+      }
+      const vs = space.clipNear([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + ux * a + wx * b, yy + uy * a + wy * b, z + uz * a + wz * b]), P.near); if (vs.length < 3) continue;
       vs.forEach((v, i) => { const sx = k * v[0] / v[2], sy = -k * v[1] / v[2]; if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy); });
     }
     c.fillStyle = style; c.fill();
@@ -344,17 +356,20 @@
     face(c, P, [[-6 * R, -R], [6 * R, -R], [6 * R, R], [-6 * R, R]].map(([u, v]) => [px + u * cos(P.yaw) + v * sin(P.yaw), 0, pz - u * sin(P.yaw) + v * cos(P.yaw)]), fade(c, 0, hz, 0, hz + max(260, Y * 1.1), hazeCol, tint(hazeCol, near, 0.62), near, near));
     if (on > 0 && P.pos[1] > 230) { // the low town beyond the blocks
       c.save(); c.globalAlpha *= on;
-      const band = (a, b) => fade(c, 0, hz, 0, hz + Y, tint(hazeCol, a, 0.25), a, b), near2 = suburbs.filter(q => hypot(q[0] - px, q[1] - pz) < 6200);
-      const o = P.view([0, 0, 0]), ex = P.view([1, 0, 0]).map((v, i) => v - o[i]), ey = P.view([0, 1, 0]).map((v, i) => v - o[i]), ez = P.view([0, 0, 1]).map((v, i) => v - o[i]), walls = [], litWin = [];
+      const band = (a, b) => fade(c, 0, hz, 0, hz + Y, tint(hazeCol, a, 0.25), a, b), near2 = suburbs.filter(q => (q[0] - px) ** 2 + (q[1] - pz) ** 2 < 6200 * 6200);
+      const o = P.view([0, 0, 0]), ex = P.view([1, 0, 0]).map((v, i) => v - o[i]), ey = P.view([0, 1, 0]).map((v, i) => v - o[i]), ez = P.view([0, 0, 1]).map((v, i) => v - o[i]), k = P.f, litWin = [];
+      c.beginPath();
       for (const [x, z, hw, hd, h, n] of near2) {
-        const vz = o[2] + ex[2] * x + ez[2] * z; if (vz < 120) continue;
-        const v = (dx, y, dz) => { const a = x + dx, b = z + dz, q = [0, 1, 2].map(i => o[i] + ex[i] * a + ey[i] * y + ez[i] * b); return [P.f * q[0] / q[2], -P.f * q[1] / q[2]]; }, c0 = v(0, 0, 0);
-        if (abs(c0[0]) > X + 120 || abs(c0[1]) > Y + 120) continue;
+        const vx = o[0] + ex[0] * x + ez[0] * z, vy = o[1] + ex[1] * x + ez[1] * z, vz = o[2] + ex[2] * x + ez[2] * z; if (vz < 120 || abs(vx) * k > (X + 120) * vz || abs(vy) * k > (Y + 120) * vz) continue;
         const sz = pz < z ? -hd : hd, sx = px < x ? -hw : hw;
-        walls.push([v(-hw, 0, sz), v(hw, 0, sz), v(hw, h, sz), v(-hw, h, sz)], [v(sx, 0, -hd), v(sx, 0, hd), v(sx, h, hd), v(sx, h, -hd)]);
-        if (n > 0.35 && w.lit) { const q = v((n - 0.6) * 90, h * 0.5, sz), r = clamp(P.f / vz * 4, 0.5, 2.4); litWin.push([q[0], q[1], r]); }
+        // the two walls that face the camera: from (x1, z1) to (x2, z2), up by h
+        for (let i = 0; i < 2; i++) {
+          const x1 = i ? sx : -hw, z1 = i ? -hd : sz, x2 = i ? sx : hw, z2 = i ? hd : sz, ax = vx + ex[0] * x1 + ez[0] * z1, ay = vy + ex[1] * x1 + ez[1] * z1, az = vz + ex[2] * x1 + ez[2] * z1, bx = vx + ex[0] * x2 + ez[0] * z2, by = vy + ex[1] * x2 + ez[1] * z2, bz = vz + ex[2] * x2 + ez[2] * z2, hx = ey[0] * h, hy = ey[1] * h, hz1 = ey[2] * h;
+          c.moveTo(k * ax / az, -k * ay / az); c.lineTo(k * bx / bz, -k * by / bz); c.lineTo(k * (bx + hx) / (bz + hz1), -k * (by + hy) / (bz + hz1)); c.lineTo(k * (ax + hx) / (az + hz1), -k * (ay + hy) / (az + hz1));
+        }
+        if (n > 0.35 && w.lit) { const dx = (n - 0.6) * 90, y = h * 0.5, q2 = vz + ex[2] * dx + ey[2] * y + ez[2] * sz; litWin.push([k * (vx + ex[0] * dx + ey[0] * y + ez[0] * sz) / q2, -k * (vy + ex[1] * dx + ey[1] * y + ez[1] * sz) / q2, clamp(k / vz * 4, 0.5, 2.4)]); }
       }
-      c.beginPath(); for (const q of walls) { c.moveTo(...q[0]); c.lineTo(...q[1]); c.lineTo(...q[2]); c.lineTo(...q[3]); } c.fillStyle = band(tint('#0f1730', '#2a1518', storm), tint('#0f1730', '#1c1118', storm)); c.fill();
+      c.fillStyle = band(tint('#0f1730', '#2a1518', storm), tint('#0f1730', '#1c1118', storm)); c.fill();
       for (const h of [16, 26, 40]) flats(c, P, near2.filter(q => abs(q[4] - h) < (h === 40 ? 9 : 5.01)), h, band(tint('#25335c', '#4a2826', storm), tint('#2a3a66', '#3a2a36', storm)), X, Y);
       if (w.lit > 0) { c.beginPath(); for (const [x, y, r] of litWin) c.rect(x - r, y - r * 0.7, r * 2, r * 1.4); c.fillStyle = rgba(lamp, 0.62 * w.lit); c.fill(); }
       c.restore();
@@ -364,7 +379,7 @@
     if (lit > 0) for (const [lo, hi, al] of [[0, 260, 0.4], [260, 420, 0.7]]) {
       c.beginPath();
       for (let i = lo; i < hi; i++) {
-        const a = noise(i + 2100) * tau, r = 3300 + noise(i + 2101) * 7000, p = [800 + r * cos(a), 10 + 40 * noise(i + 2102), 1950 + r * sin(a)], s = P.proj(p);
+        const s = P.proj(farLights[i]);
         if (!s || abs(s[0]) > X + 50 || abs(s[1]) > Y + 50) continue;
         const rr = clamp(F / s[2] * 8, 0.5, 2.6);
         c.moveTo(s[0] + rr, s[1]); c.arc(s[0], s[1], rr, 0, tau);
@@ -612,11 +627,6 @@
   const hideBlocks = (() => {
     const N = 200, WALL4 = [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5]];
     let full = new Uint8Array(0), nx, ny, x0, y0, cell;
-    const hull = q => { // the outline round some points
-      q.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      const half = list => { const o = []; for (const p of list) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) <= (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0])) o.pop(); o.push(p); } o.pop(); return o; };
-      return [...half(q), ...half(q.slice().reverse())];
-    };
     const cut = (q, y) => { // where the level line y crosses an outline: [left, right], or null
       let l = Infinity, r = -Infinity;
       for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; if ((a[1] <= y) === (b[1] <= y)) continue; const x = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); l = min(l, x); r = max(r, x); }
@@ -640,11 +650,8 @@
     const open = p => { const i = floor((p[0] - x0) / cell), j = floor((p[1] - y0) / cell); return i >= 0 && i < nx && j >= 0 && j < ny && !full[j * nx + i]; };
     return (b, P, list, bA) => { // list: { s, d, i } of every building in frame
       for (const { s } of list) s.hid = false;
-      const m = b.getTransform?.(), det = m && m.a * m.d - m.b * m.c;
-      if (!det || b.globalAlpha < 1) return;
-      const at = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => { const x = i * b.canvas.width - m.e, y = j * b.canvas.height - m.f; return [(m.d * x - m.c * y) / det, (m.a * y - m.b * x) / det]; });
-      x0 = min(...at.map(p => p[0])); y0 = min(...at.map(p => p[1]));
-      const wd = max(...at.map(p => p[0])) - x0, ht = max(...at.map(p => p[1])) - y0;
+      if (b.globalAlpha < 1) return;
+      const v0 = shown(b), wd = v0.x1 - v0.x0, ht = v0.y1 - v0.y0; x0 = v0.x0; y0 = v0.y0;
       cell = max(wd, ht) / N; nx = Math.ceil(wd / cell); ny = Math.ceil(ht / cell);
       if (full.length < nx * ny) full = new Uint8Array(nx * ny); else full.fill(0);
       const near = P.near + 1.6;
@@ -654,11 +661,11 @@
         for (let i = 0; i < 8; i++) { const p = [o[i & 1], i & 4 ? top : 0, o[i & 2 ? 3 : 2]]; out.push(P.view(s.xf ? s.xf(p) : p)); }
         if (out.every(v => v[2] > near)) {
           const q = out.map(P.screen);
-          if (!q.some(open) && covered(hull(q))) { s.hid = true; continue; } // most of what shows is told by one corner
+          if (!q.some(open) && covered(outline(q))) { s.hid = true; continue; } // most of what shows is told by one corner
           if (P.f * s.r < 2 * cell * out[0][2]) continue; // too small to hide anything
         }
         const V = space.corners(s), v = V.map(P.view);
-        if (v.every(q => q[2] > near)) { fill(hull(v.map(P.screen))); continue; }
+        if (v.every(q => q[2] > near)) { fill(outline(v.map(P.screen))); continue; }
         for (const f of WALL4) { // beside the camera: wall by wall, cut upright where highrise() cuts them
           const q = f.map(i => v[i]), dz = q[1][2] - q[0][2]; let u0 = 0, u1 = 1;
           for (const z of [q[0][2], q[3][2]]) if (abs(dz) < 1e-6) { if (z <= near) u1 = -1; } else { const u = (near - z) / dz; if (dz > 0) u0 = max(u0, u); else u1 = min(u1, u); }
@@ -688,17 +695,18 @@
       if (v[2] < -s.r || v[2] > FAR || (v[2] > 0 && s.r * F / v[2] < 1.2)) continue;
       s.hid = false; seen.push({ s, v, d: hypot(v[0], v[1], v[2]), i: seen.length });
     }
+    highrise.bake(w.map > 0 ? -1 : lit);
     if (!(w.map > 0)) hideBlocks(b, P, seen, bA); // the map's blocks are see-through
     for (const { s, v, d } of seen) {
       if (s.hid) continue;
       const sel = [], fires = [];
       if (s.crater && K.ids.crater >= 0) sel.push(pts[K.ids.crater]);
-      for (const i of s.near) if (K.ids.fire[i] >= 0) { sel.push(pts[K.ids.fire[i]]); fires.push([blazes[i].p, bA[i], 62 * blazes[i].s]); }
+      for (const i of s.near) if (K.ids.fire[i] >= 0) { const q = blazes[i].p, r = 62 * blazes[i].s; sel.push(pts[K.ids.fire[i]]); if (s.xf || hypot(max(s.x0 - q[0], 0, q[0] - s.x1), max(0, q[1] + 12 - s.h), max(s.z0 - q[2], 0, q[2] - s.z1)) < r * 0.86) fires.push([q, bA[i], r]); }
       for (const i of s.sites) if (K.ids.site[i] >= 0) sel.push(pts[K.ids.site[i]]);
       for (const i of K.ids.extra) if (i >= 0) { const q = pts[i]; if ((q.x - s.cx) ** 2 + (q.z - s.cz) ** 2 < 9 / q.reach) sel.push(q); }
       const burn = fires.length ? p => { let m = 0; for (const [q, a, r] of fires) m = max(m, a * (1.15 - hypot(p[0] - q[0], p[1] - q[1] - 12, p[2] - q[2]) / r)); return m; } : null;
       const wash = w.wash && v[2] > 20 ? w.wash(F * v[0] / v[2], -F * v[1] / v[2]) : null;
-      items.push({ d, draw: () => highrise(b, P, s, { B: { ...K.B, pts: sel }, col: s.col, style: s.style, lit: w.lit, map: w.map, t, burn, wash }, v[2]) });
+      items.push({ d, draw: () => highrise(b, P, s, { B: { ...K.B, pts: sel }, col: s.col, style: s.style, lit: w.lit, map: w.map, t, burn, wash, lean: true }, v[2]) });
     }
     if (lit > 0) for (const L of lamps1) {
       const d = dist(P, L);
@@ -911,9 +919,10 @@
       x += bw;
     }
     const L = lamps({ sky: '#6a4a68', ground: '#7a3424', amb: 0.8, rim: '#ff9a6a', sun: { dir: [0.3, 0.6, -0.7], col: '#c8b4e0', power: 0.22 }, points }), Bm = beams(L, P.pos);
+    highrise.bake(-1);
     for (const s of row) {
       const pts = Bm.pts.filter(q => abs(q.x - (s.x0 + s.x1) / 2) < 330), hot = points.find(q => q.at[0] > s.x0 && q.at[0] < s.x1);
-      highrise(b, P, s, { B: { ...Bm, pts }, col: s.col, style: s.style, lit: 0.85, t, burn: hot && s.z0 < 100 ? p => 1.1 - hypot(p[0] - hot.at[0], p[1] - hot.at[1]) / 60 : null }, 1700);
+      highrise(b, P, s, { B: { ...Bm, pts }, col: s.col, style: s.style, lit: 0.85, t, burn: hot && s.z0 < 100 ? p => 1.1 - hypot(p[0] - hot.at[0], p[1] - hot.at[1]) / 60 : null, lean: true }, 1700);
       if (s.fireOn) { const m = [(s.x0 + s.x1) / 2, s.z0 < 100 ? s.y0 + (s.y1 - s.y0) * 0.66 : s.y1, s.z0 - 2], q = P.proj(m); for (let j = 0; j < 6; j++) { const v = frac(t * 0.1 + j / 6 + s.seed); billow(b, (v < 0.4 ? smokeLit() : smokeDark())[j % 4], q[0] + 20 * sin(j + t * 0.4) + 40 * v, q[1] - 50 - v * 220, 24 + 66 * v, 0.8 * (1 - v) * min(1, v * 6), j + v); } flames(b, q[0], q[1], 46, 78, t, { seed: s.seed }); }
     }
     // the street in section, then the earth under it
@@ -984,12 +993,12 @@
     if (show > 0) for (let i = 0; i < 5; i++) {
       const x = (i - 2) * gap, arm = rise(t, 38.6 + i * 0.08, 39 + i * 0.08), F2 = crewFigures()[i], place = { x, y: -feet, z: 0, yaw: 0, scale: s * 1.08 }, pose1 = rig.idle(raised(arm), t, i, 1), suit = rise(sweep - x, -30, 70);
       glow(b, x, feet - 120 * s, 110 * s, members[i], 0.25 * suit * show);
-      F2.suit.shadow(b, P, place, pose1, RL, { level: -feet, a: 0.5 * show, size: 0.12 });
+      F2.suit.shadow(b, P, place, pose1, RL, { level: -feet, a: 0.5 * show, size: 0.12, hull: true });
       let J = null;
       for (const [who, x0, x1] of [[F2.suit, -X * 2, sweep], [F2.work, sweep, X * 2]]) {
         if (who === F2.suit ? sweep < x - 90 * s : sweep > x + 130 * s) continue;
         c.save(); c.beginPath(); c.rect(x0, -Y * 1.2, x1 - x0, Y * 2.4); c.clip();
-        J = who.draw(c, P, place, pose1, t, { L: RL, alpha: show }) || J; c.restore();
+        J = who.draw(c, P, place, pose1, t, { L: RL, alpha: show, lean: shown(c) }) || J; c.restore();
       }
       const hand = J?.joints.handL || [x + 28 * s, feet - 160 * s - 40 * s * arm];
       if (arm > 0.5 && suit < 0.5) glow(c, hand[0] - 12 * s, hand[1] + 26 * s, 30 * s, ice, (arm - 0.5) * 2 * show);
@@ -1275,7 +1284,7 @@
     if (kk > 0.12) {
       const glowC = tint('#ff8a3c', '#a8ecf6', saved), L0 = litBy(K, at, 4), B = { ...L0, pts: [...L0.pts, beams(lamps({ points: [{ at: [at[0] + sv.out * 8, at[1] + 14, at[2] - 30], col: glowC, power: 1.3, reach: 26 }] }), P.pos).pts[0]] };
       draw(c, P, sv.out > 0 ? balcony() : balconyM(), { at, turn: [0, 0, 0] }, K.L, { beams: B, look: { room: mats.glow(glowC, { emit: 0.85 }) } });
-      if (saved < 1 && kk > 0.35) folk()[sv.i].draw(c, P, { x: at[0] - sv.out * 1, y: at[1] - 19, z: at[2] - 3, yaw: sv.out * -0.15, scale: 0.198 }, { armL: [0.2, 0, 2.5 + 0.35 * sin(t * 6)], foreL: [0.3, 0, 0.35 * sin(t * 6 + 0.6)], armR: [0.7, 0, -0.3], foreR: [0.9, 0, 0], legL: [0, 0, 0.05], legR: [0, 0, -0.05], chest: [0, 0.06 * sin(t * 3), 0.05 * sin(t * 3)] }, t, { L: { ...K.L, points: [...K.L.points.filter(q => hypot(q.at[0] - at[0], q.at[2] - at[2]) < 260).slice(0, 3), { at: [at[0] + sv.out * 10, at[1] + 20, at[2] - 40], col: glowC, power: 1.6, reach: 34 }] }, alpha: 1 - saved });
+      if (saved < 1 && kk > 0.35) folk()[sv.i].draw(c, P, { x: at[0] - sv.out * 1, y: at[1] - 19, z: at[2] - 3, yaw: sv.out * -0.15, scale: 0.198 }, { armL: [0.2, 0, 2.5 + 0.35 * sin(t * 6)], foreL: [0.3, 0, 0.35 * sin(t * 6 + 0.6)], armR: [0.7, 0, -0.3], foreR: [0.9, 0, 0], legL: [0, 0, 0.05], legR: [0, 0, -0.05], chest: [0, 0.06 * sin(t * 3), 0.05 * sin(t * 3)] }, t, { lean: shown(c), L: { ...K.L, points: [...K.L.points.filter(q => hypot(q.at[0] - at[0], q.at[2] - at[2]) < 260).slice(0, 3), { at: [at[0] + sv.out * 10, at[1] + 20, at[2] - 40], col: glowC, power: 1.6, reach: 34 }] }, alpha: 1 - saved });
       else if (saved < 1) { disc(c, p[0], p[1] - 10 * kk, 4.4 * kk, ink); box(c, p[0] - 5 * kk, p[1] - 6 * kk, 10 * kk, 24 * kk, ink); }
     } else box(c, p[0] - 16 * kk, p[1] - 22 * kk, 32 * kk, 40 * kk, rgba(tint(fire, ice, saved), 0.85));
     glow(c, p[0], p[1], kk * 46, saved > 0.5 ? ice : fire, 0.35);
@@ -1532,14 +1541,14 @@
       if (flat1 < 1 || fadeOut <= 0) {
         const rB = nearLamps(K, [0, 700, -200], 9), standAt = [0, FOOT, 0], fromTop = [0, HH - 400, -400];
         spill(b, P, [0, 1.5, 20], 430, '#000000', 0.55, 'source-over');
-        model.shadow(b, P, armour, { at: standAt, scale: U }, K.L, { from: fromTop, level: 1, a: 0.4 * st.power, size: 260, rays: 3, reach: 900 });
+        model.shadow(b, P, armour, { at: standAt, scale: U }, K.L, { from: fromTop, level: 1, a: 0.4 * st.power, size: 260, rays: 3, reach: 900, least: 5 });
         const parts = faces(b, P, armour, { at: standAt, scale: U }, K.L, { look, beams: { ...rB, amb: rB.amb * 1.15 } }), D0 = dist(P, [0, 700, -60]);
         capAt.forEach(({ p, zc }, j) => {
           const s = sides[j], dz = lerp(-150, 0, fit), v = (A[2] + dz) / F, yaw = (1 - fit) * (0.5 * sin(t * 1.1 + j * 2) - s * 0.35), sc1 = zc * v, zz = dz - 11 * U * fit; // back from the stage to the bay
           const at = [P.pos[0] + (p[0] * v * cos(P.yaw) + (A[2] + dz) * sin(P.yaw)), 0, zz], pv = P.view([0, 0, zz]); at[0] = p[0] * ((pv[2]) / F) + P.pos[0] * 1 + (zz - P.pos[2]) * Math.tan(P.yaw); at[1] = P.pos[1] - p[1] * pv[2] / F + (zz - P.pos[2]) * Math.tan(P.pitch);
-          parts.push(...faces(b, P, capMesh()[j], { at, turn: [(1 - fit) * 0.2 * sin(t * 1.4 + j), yaw, -(1 - fit) * 0.15 * s * sin(t * 1.6)], scale: sc1 }, K.L, { beams: rB }).map(f => ({ ...f, d: f.d - 30 * fit })));
+          parts.push(...faces(b, P, capMesh()[j], { at, turn: [(1 - fit) * 0.2 * sin(t * 1.4 + j), yaw, -(1 - fit) * 0.15 * s * sin(t * 1.6)], scale: sc1 }, K.L, { beams: rB }).map(f => { f.d -= 30 * fit; return f; }));
           const go = 23.6 + j * 0.5, prog = rise(t, go, go + 1.8);
-          if (prog > 0) parts.push(...faces(b, P, strapMesh(prog, s), { at: [at[0], at[1], at[2] - 4 * U], scale: U }, K.L, { beams: rB }).map(f => ({ ...f, d: f.d - 60 })));
+          if (prog > 0) parts.push(...faces(b, P, strapMesh(prog, s), { at: [at[0], at[1], at[2] - 4 * U], scale: U }, K.L, { beams: rB }).map(f => { f.d -= 60; return f; }));
         });
         paint(parts);
         if (D0 < 0) return;
@@ -1577,8 +1586,8 @@
         const spray1 = { ...down, chest: [-0.1, 0.12, 0], armL: [1.2, 0, 1.25], foreL: [0.2, 0, 0.2], armR: [1.5, 0, 0.55], foreR: [0.9, 0, 0], legL: [0.2, 0, 0.24], shinL: [-0.24, 0, 0], legR: [-0.2, 0, -0.2], shinR: [-0.1, 0, 0], head: [-0.2, -0.1, 0] };
         let pose1 = rig.blend(raised(arm * (1 - crank) * (1 - hose)), pull1, crank); pose1 = rig.idle(rig.blend(pose1, spray1, hose), t, i * 2, 1);
         spill(b, P, [cx, 2, cz], 150, '#000000', 0.5, 'source-over'); spill(b, P, [cx, 2, cz], 260, col, 0.16 + 0.12 * st.power);
-        const F2 = crewFigures()[i].suit; F2.shadow(b, P, body, pose1, K.L, { from: [0, HH - 500, 300], level: 2, a: 0.34 * st.power, size: 200, rays: 3 });
-        const J = F2.draw(c, P, body, pose1, t, { L: { ...K.L, points: strongest(K.L.points, [cx, 260, cz], 6), amb: K.L.amb * 1.25 } }), hand = J?.joints.handL || [p[0] + 30 * s, p[1] - 200 * s];
+        const F2 = crewFigures()[i].suit; F2.shadow(b, P, body, pose1, K.L, { from: [0, HH - 500, 300], level: 2, a: 0.34 * st.power, size: 200, rays: 3, hull: true });
+        const J = F2.draw(c, P, body, pose1, t, { L: { ...K.L, points: strongest(K.L.points, [cx, 260, cz], 6), amb: K.L.amb * 1.25 }, lean: shown(c) }), hand = J?.joints.handL || [p[0] + 30 * s, p[1] - 200 * s];
         void cl;
         if (crank && wheel) { const end = polar(wheel[0], wheel[1], turn1 + i * tau / 5, F / wheel[2] * 230), midp = [(hand[0] + end[0]) / 2, (hand[1] + end[1]) / 2 + 26 * (1 - abs(haul))], rope = []; for (let q = 0; q <= 12; q++) rope.push(curve(hand, midp, end, q / 12)); line(c, rope, rgba('#0a0e18', 0.7 * crank), 6); line(c, rope, rgba(col, 0.95 * crank), 3.6); line(c, rope.map(q => [q[0], q[1] - 1]), rgba(white, 0.5 * crank), 1); }
         if (hose > 0) {
