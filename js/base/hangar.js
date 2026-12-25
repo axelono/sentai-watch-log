@@ -3,12 +3,13 @@
 // line, a glass control room and the launch silo. This file has the parts they share and the workshop itself; stages.js
 // has what each of the others is made of, extras.js the people and things that join in between.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, byId, wake } from './engine.js';
-import { models, crew, stand, walker, blot, forklift, crate, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, flatFont, plateFont, screenFont, once } from './props.js';
+import { mood, models, crew, stand, walker, blot, forklift, crate, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, flatFont, plateFont, screenFont, once } from './props.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { hangarFestive, dayOff } from './festive.js';
 import { outside } from './outside.js';
 import { cave, assembly, control, silo, arms, heat, weld } from './stages.js';
 import { trophies, garage, people } from './extras.js';
+import { dark, sleeper, napping } from './rest.js';
 
 const B = Math.PI / 2;
 export const hangar = {
@@ -60,6 +61,8 @@ export const hangar = {
     if (stage) dais(c, e, era, R, L); else cave.stand(c, e, h);
     if (stage === 4) silo.steam(c, e, h);
     if (!off) { shift(c, e, h, stage); people(c, e, h); }
+    dark(c, e); if (mood.dark) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, R.x, -(R.y + R.h * 0.5), R.h * 0.62, era.lamp, 0.3); c.restore(); }
+    if (!off) sleeper(c, e, h);
     hangarFestive(c, e, { ...h, stage });
     if (stage) e.layer(c, 'front', 40, [-open * 1.1, top - 74, open * 1.1, top + 20], g => {
       girder(g, -open * 1.1, -top - 2, open * 1.1, full ? 34 : 24, era.steel);
@@ -77,7 +80,7 @@ export const hangar = {
     drawLift(c, e, era);
     c.restore();
     walls(c, e, era);
-    slab(c, e, era, 'B1 · KEY VAULT');
+    slab(c, e, era, 'B1 · TROPHY HALL');
   },
 };
 
@@ -89,7 +92,7 @@ function shift(c, e, h, stage) {
     const s = full ? 1 : 1, x = R.x + s * R.h * (full ? 0.3 : 0.2), z = 30, tall = full ? 74 : 60, foot = R.y + R.h * (full ? 0.36 : 0.34), w = tall * 0.34;
     e.layer(c, 'ladder', z + 2, [x - w * 2.4, 0, x + w * 2.4, foot + tall * 1.3], g => { const H = foot + tall * 1.15; for (const k of [-0.5, 0.5]) { line(g, [[x + w * k + w, 0], [x + w * k, -H]], '#4a3018', w * 0.24); line(g, [[x + w * k + w - 1, 0], [x + w * k - 1, -H]], '#a3753f', w * 0.13); } for (let y = 10; y < H; y += tall * 0.17) { const u = 1 - y / H; line(g, [[x - w * 0.5 + w * u, -y], [x + w * 0.5 + w * u, -y]], '#8a6238', w * 0.13); } });
     stand(c, e, crew(era, 0, e.still ? 'reach' : ['reach', 'look', 'reach', 'type0'][Math.floor(t / 2.6) % 4]), x + w * 0.4, foot, z, tall, { shade: 0 });
-    stand(c, e, crew(era, 1, ['board', 'look', 'board'][Math.floor(t / 3.3) % 3]), full ? R.x - R.h * 0.62 : R.x - R.h * 0.24, 0, full ? 30 : -6, tall * 1.04, { flip: true });
+    if (!napping()) stand(c, e, crew(era, 1, ['board', 'look', 'board'][Math.floor(t / 3.3) % 3]), full ? R.x - R.h * 0.62 : R.x - R.h * 0.24, 0, full ? 30 : -6, tall * 1.04, { flip: true });
     return;
   }
   if (full && stage < 4 && n < 37) {
@@ -220,7 +223,7 @@ function lane(c, e, era, half, L, st, R) {
     machine(c, e, 'fork', once('forkjoin' + era.name, () => models().join(body, models().move(forks, { at: [0, 6, 0] }))), x, 0, z, { turn, L, w: 190, h: 100 });
     if (full) machine(c, e, 'load', crate(era, 36, 32, 34, 0), x + dir * 60, lift + 3, z, { L, w: 60, h: 46, shadow: 0 });
   }
-  stand(c, e, crew(era, 2, 'sit'), x - dir * 6, y + 13, z - 19, 50, { flip: !right, shade: 0 }); // the driver, seen through the near posts
+  stand(c, e, crew(era, 2, 'sit'), x - dir * 6, y + 13, z - 19, 50, { flip: !right, shade: 0, post: true }); // the driver, seen through the near posts
   if (!full && q > run) machine(c, e, 'dropped', crate(era, 36, 32, 34, st.next % 3), b + 60, 0, z, { L, w: 60, h: 46 });
   // a pair talking by the lane, and someone pushing on to the store
   stand(c, e, crew(era, 3, 'board'), half * 0.2, 0, z + 90, 58);

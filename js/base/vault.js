@@ -11,7 +11,7 @@ export const vault = {
   slab: slabHeight,
   draw(c, e) {
     const era = e.state.era, full = e.full, open = e.open, top = e.top, Z = full ? 640 : 480, half = open * 1.4, tall = full ? 82 : 58;
-    outside(c, e, era, 1);
+    outside(c, e, era, 2);
     c.save(); c.beginPath(); c.rect(-open, -top, 2 * open, top + e.slab); c.clip();
     c.fillStyle = '#0d1014'; c.fillRect(-open, -top, 2 * open, top + e.slab);
     e.layer(c, 'back' + e.state.done, Z, [-half, 0, half, top], g => strongroom(g, era, half, top, e.state));
@@ -39,9 +39,9 @@ export const vault = {
     for (const s of [-1, 1]) stand(c, e, crew(era, 0, Math.floor(e.t / 6 + (s > 0 ? 2 : 0)) % 5 === 2 ? 'salute' : 'stand', 'officer'), s * open * (full ? 0.3 : 0.44), 0, 30, tall, { flip: s > 0 });
     walker(c, e, era, 2, { x0: -open * (full ? 0.92 : 0.6), x1: open * (full ? 0.88 : 0.5), v: full ? 34 : 24, wait: 6 }, { z: full ? 120 : 90, tall: tall * 0.95 });
     walker(c, e, era, 1, { x0: open * 0.7, x1: -open * 0.4, v: 26, wait: 8, off: 11 }, { z: Z * 0.5, tall: tall * 0.95 });
-    lip(c, e, era); drawLift(c, e, era);
+    lip(c, e, era); drawLift(c, e, era, { last: true });
     c.restore();
-    walls(c, e, era); slab(c, e, era, 'B2 · TROPHY HALL');
+    walls(c, e, era); slab(c, e, era, 'BEDROCK');
   },
 };
 // A wall of little steel drawers with brass pulls.

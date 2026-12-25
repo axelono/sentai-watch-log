@@ -53,7 +53,10 @@ const TOPS = { crew: 30, officer: 25, e: 38, s: 31, d: 31, c: 24, x: 28, r0: 29,
 export const headOf = who => who.pose === 'weld' || who.pose?.startsWith('part') ? null : [who.pose?.startsWith('walk') ? 82 : 74.5, (who.pose === 'sit' ? 53 : TOPS[who.kind] ?? 30) - (who.pose?.startsWith('walk') ? 2 : 0)];
 // What the whole crew is up to on a holiday (js/base/party.js): hats(c, who, x, y, k) draws one on a head at (x, y), k
 // screen pixels to a cell's pixel; asleep: everybody lies down where they were.
-export const mood = { hats: null, asleep: null };
+export const mood = { hats: null, asleep: null, up: 1, dark: 0 };
+// By night only some of them are up: the same ones all night, and never somebody the scene needs (post, or a full-window
+// scene, which has a stage of its own).
+const inBed = (e, seed, post) => mood.up < 1 && !post && e.f?.room && noise(seed) > mood.up;
 export function team(id) { const s = sheet('team'); return s.ok ? cell(s, seat.get(id) ?? 0, id[0] === 'r' ? id.slice(0, 2) : id[0], id.slice(/^[rm]/.test(id) ? 2 : 1)) : null; }
 // The couple under the mistletoe: their own picture, asked for only while it hangs.
 export function couple() { const s = sheet('couple'); return s.ok ? s.pic : null; }
@@ -66,8 +69,8 @@ export function crew(era, i, pose, kind = 'worker') {
 }
 export const putCrew = (c, who, x, y, w, h) => c.drawImage(who.pic, who.x, who.y, CELL.w, CELL.h, x, y, w, h);
 // Stand someone in a room: tall is their height in world pixels.
-export function stand(c, e, who, x, y, z, tall, { flip = false, shade = 0.42, alpha = 1 } = {}) {
-  if (!who) return;
+export function stand(c, e, who, x, y, z, tall, { flip = false, shade = 0.42, alpha = 1, post = /^[mr]/.test(who?.kind ?? '') } = {}) {
+  if (!who || inBed(e, x * 0.37 + z * 1.9 + tall, post)) return;
   if (mood.asleep && who.kind !== 'm') { mood.asleep(c, e, who, x, y, z, tall); return; }
   if (shade) blot(c, e, x, y, z, tall * 0.26, shade * alpha);
   e.cut(c, who.pic, x, y, z, tall * FRAME.tall, { flip, foot: FRAME.foot, alpha, w: tall * FRAME.tall * FRAME.ratio, part: [who.x, who.y, CELL.w, CELL.h] });
@@ -88,11 +91,12 @@ export function pace(t, { x0, x1, v = 34, wait = 2.5, off = 0 }) {
   if (q < 2 * run + wait) return { x: lerp(x1, x0, (q - run - wait) / run), dir: Math.sign(x0 - x1), walking: true, step: (q - run - wait) * v / 46 };
   return { x: x0, dir: Math.sign(x0 - x1), walking: false, step: 0, rest: (q - 2 * run - wait) / wait };
 }
-export function walker(c, e, era, i, opts, { y = 0, z = 100, tall = 58, kind = 'worker', rest = 'board' } = {}) {
+export function walker(c, e, era, i, opts, { y = 0, z = 100, tall = 58, kind = 'worker', rest = 'board', post = false } = {}) {
+  if (inBed(e, i * 5.3 + z * 0.71 + opts.x0 * 0.013, post)) return { x: opts.x0, walking: false, dir: 1, off: true };
   const w = mood.asleep ? { x: opts.x0, dir: 1, walking: false } : pace(e.t, opts);
   // side on, the cut-out faces left, so walking right is its mirror
   const who = w.walking ? crew(era, i, 'walk' + Math.floor(frac(w.step) * STEPS), kind) : crew(era, i, rest, kind);
-  stand(c, e, who, w.x, y, z, tall, { flip: w.dir > 0 });
+  stand(c, e, who, w.x, y, z, tall, { flip: w.dir > 0, post: true });
   return w;
 }
 

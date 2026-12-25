@@ -16,6 +16,7 @@ import { day, readDay, eraToday } from './day.js';
 import { dress, screenFestive, onReplay } from './festive.js';
 import { clearTaps } from './taps.js';
 import { midnight } from './midnight.js';
+import { clockIn, noteLog } from './rest.js';
 
 const rooms = { roof, deck, hangar, vault, hall };
 let state = null;
@@ -39,7 +40,7 @@ export async function open(now) {
   state = {};
   assign(now); latest = now;
   for (const section of document.querySelectorAll('.floor')) addFloor(section.dataset.floor, section, rooms[section.dataset.floor], state);
-  dress(); screenFestive();
+  noteLog(now.seasons, now.specials); clockIn(); dress(); screenFestive();
   onFrame((t, dt) => { moveLift(dt); tellTime(); });
   hangDoor(document.querySelector('[data-floor="vault"]'), state, isReduced);
   onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });
@@ -57,7 +58,7 @@ function tellTime() {
   if (day.part && day.part !== 'after') floorOf('deck').dirty = true;
   if (readDay()) turnDay();
 }
-function turnDay() { dress(); screenFestive(); clearTaps(); if (latest) update(latest); }
+function turnDay() { clockIn(); dress(); screenFestive(); clearTaps(); if (latest) update(latest); }
 export function update(now) {
   latest = now;
   if (!state) return;

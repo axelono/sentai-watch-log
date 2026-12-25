@@ -11,7 +11,7 @@ export const hall = {
   slab: slabHeight,
   draw(c, e) {
     const era = e.state.era, M = models(), full = e.full, open = e.open, top = e.top, Z = full ? 760 : 560, half = open * 1.5, tall = full ? 80 : 56;
-    outside(c, e, era, 2);
+    outside(c, e, era, 1);
     c.save(); c.beginPath(); c.rect(-open, -top, 2 * open, top + e.slab); c.clip();
     c.fillStyle = '#1a1210'; c.fillRect(-open, -top, 2 * open, top + e.slab);
     e.layer(c, 'back', Z, [-half, 0, half, top], g => rotunda(g, era, half, top));
@@ -28,13 +28,13 @@ export const hall = {
     for (const x of full ? [-1.02, -0.62, 0.62, 1.02] : [-0.92, 0.92]) e.layer(c, 'col' + x, Z * 0.55, [x * half - 44, 0, x * half + 44, top + 4], g => { column(g, x * half - 20, -top, top, 40); });
     // two statues of the five, in gold
     if (full) for (const s of [-1, 1]) statue(c, e, era, s * open * 0.8, Z * 0.36, top * 0.42);
-    drawLift(c, e, era, { last: true });
+    drawLift(c, e, era);
     podium(c, e, era);
     // the shift's day out, clapping politely either side of the steps
     for (let i = 0; i < (full ? 6 : 2); i++) { const s = i % 2 ? 1 : -1, x = s * open * (full ? 0.64 + 0.1 * Math.floor(i / 2) : 0.9), up = Math.floor(e.t * 1.4 + i * 0.7) % 6; stand(c, e, crew(era, i + 1, up === 1 ? 'cheer' : up === 3 ? 'wave0' : up === 4 ? 'wave1' : 'stand', i === 4 ? 'officer' : 'worker'), x, 0, full ? 44 - 14 * Math.floor(i / 2) : 6, tall * (full ? 1 : 0.84), { flip: s > 0 }); }
     lip(c, e, era);
     c.restore();
-    walls(c, e, era); slab(c, e, era, 'BEDROCK');
+    walls(c, e, era); slab(c, e, era, 'B2 · KEY VAULT');
   },
 };
 function column(g, x, y, h, w) {

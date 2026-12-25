@@ -5,6 +5,9 @@
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease } from './engine.js';
 import { models, crew, team, stand, blot, crate, pallet, drum, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, rivet, flatFont, plateFont, screenFont } from './props.js';
 
+import { mountains } from './land.js';
+import { peaksOf } from './country.js';
+
 const B = Math.PI / 2;
 export const count = st => String(st.done).padStart(2, '0');
 
@@ -52,9 +55,12 @@ export const cave = {
       poly(g, rim(1.26), rgba(era.rockDeep, 0.65)); poly(g, rim(1.12), deep(era.rock, 0.42), light(era.rock, 0.24), 3);
       g.save(); g.beginPath(); rim(1).forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.clip();
       g.fillStyle = fade(g, 0, -my - mh / 2, 0, -my + mh * 0.42, era.sky[0], era.sky[1], era.sky[2], era.sky[3], light(era.sky[3], 0.4)); g.fillRect(mx - mw, -my - mh, 2 * mw, 2 * mh);
-      for (let i = 0; i < 16; i++) disc(g, mx + (noise(i) - 0.5) * mw, -my - mh * 0.5 * noise(i + 9), 1 + noise(i + 3), 'rgba(255,255,255,.75)');
-      K.glow(g, mx + mw * 0.12, -my + mh * 0.3, mw * 0.5, era.sun, 0.9); disc(g, mx + mw * 0.12, -my + mh * 0.3, mw * 0.065, light(era.sun, 0.5));
-      for (let i = 0; i < 9; i++) { const x = mx - mw * 0.6 + i * mw * 0.15, k = mh * (0.12 + 0.1 * noise(i)); poly(g, [[x - k, -my + mh * 0.5], [x, -my + mh * 0.5 - k * 2.2], [x + k, -my + mh * 0.5]], '#2c2440'); }
+      if (!era.noon) for (let i = 0; i < 16; i++) disc(g, mx + (noise(i) - 0.5) * mw, -my - mh * 0.5 * noise(i + 9), 1 + noise(i + 3), 'rgba(255,255,255,.75)');
+      K.glow(g, mx + mw * 0.12, -my + mh * 0.02, mw * 0.5, era.sun, era.night ? 0.4 : 0.9); disc(g, mx + mw * 0.12, -my + mh * (era.noon ? -0.3 : era.night ? -0.24 : 0.04), mw * (era.night ? 0.05 : 0.065), light(era.sun, 0.5));
+      // the same mountains as outside, and the wood in front of them
+      g.save(); g.translate(0, -my + mh * 0.3); mountains(g, mx - mw * 0.62, mx + mw * 0.62, mh * 0.42, peaksOf(era), 1, 2);
+      for (const [n, k, q] of [[26, 0.13, 0.35], [18, 0.2, 0]]) for (let i = 0; i < n; i++) { const x = mx - mw * 0.6 + (i + noise(i + n)) * mw * 1.2 / n, t = mh * k * (0.7 + 0.6 * noise(i * 3 + n)), y = mh * (0.26 - q * 0.36); poly(g, [[x - t * 0.32, y], [x, y - t], [x + t * 0.32, y]], window.SentaiKeyTurnKit.mix(deep(era.grass, 0.42), era.sky[2], q)); g.fillStyle = window.SentaiKeyTurnKit.mix(deep(era.grass, 0.42), era.sky[2], q); g.fillRect(x - t * 0.4, y - 2, mw * 0.1, mh * 0.3); }
+      g.restore();
       g.restore();
       for (let i = 0; i < 9; i++) { const x = mx + (noise(i * 2) - 0.5) * mw * 0.95, l = mh * (0.2 + 0.4 * noise(i + 6)), pts = Array.from({ length: 6 }, (_, k) => [x + 4 * Math.sin(k + i), -my - mh * 0.56 + l * k / 5]); line(g, pts, '#4d6a35', 2.4); for (const [a, b] of pts) disc(g, a + 3, b, 2.8, '#6f9147'); }
       // mine timbers against the rock
