@@ -10,7 +10,7 @@ One look, place and closing shot per season, so the next key can pick something 
 |---|---|---|---|---|
 | 1 | Denziman | Claude | An old inventor's lab shaped like the key, a storm of real sparks that stops in mid-air, a chalk body on a blackboard | One leftover spark hops into a fallen bulb and lights it, the spine glowing behind |
 | 2 | Sun Vulcan | ChatGPT | Polar ice, a fortress that steals the sun, three bearings drawn as one triangle | Daylight returns along the strip of sea and the patrol ship moves again |
-| 3 | Goggle-V | ChatGPT | Five CRTs, five lost civilisations, acrobats on a stained-glass floor | The floor stands up as a rose window and the CRTs judge the landing |
+| 3 | Goggle-V | Claude | A school gym at night, five lost worlds made of the gymnasts' kit, a floor routine done entirely seriously by a spine and two legs | It stands inside the line with the ruby at its feet as the last screen goes from 9.9 to 10.0 |
 | 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
 | 5 | Bioman | ChatGPT | One lake shore across five centuries | The five-colour flower opens in morning rain |
 | 6 | Changeman | ChatGPT | A military runway splits over the five guardians of Earth Force | The shoulder joints fold the runway around the drill, then a five-colour flypast |
@@ -75,12 +75,14 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 3. Goggle-V
 
-**Goggle-V · The Glass Arena (1982).** The five computer operators, lost civilizations, jewels and rhythmic gymnastics carry over from The Five Jewels. The mechanical iris, acrobats and prism cathedral are original to the log. The rose key still has an aqua visor and five marks. Both legs are one award, the leg frame (part 3).
+**Goggle-V · The Empty Gym (rebuilt from scratch by Claude on the modelled kit, 2026-12-25, `keys/seasons/goggle-v.js`, 3m 55s).** Part 3 is the leg frame, both legs as one award. Axel on the idea: "a full gymnastic routine by legs and a torso is one of the funniest and greates visuals you could give me, no changes". Premise only: a computer room under a stadium, five kids at the keyboards, jewels from five lost civilisations, rhythmic gymnastics, a machine empire that wants the jewels. No rangers, no transformation. One clock runs through the three acts, and the whole key happens in one modelled hall.
 
-- **The archive, 46 seconds.** Five CRTs recover five sites, each with a different camera path. Atlantis, Angkor, Egypt, Mu and the Maya/Inca archive yield the ruby, emerald, sapphire, opal and diamond. Their light passes through the goggles, traces the V and illuminates the key. A ribbon winds around its blade.
-- **The glass arena, 62 seconds.** A mechanical iris traps both rails. A travelling camera follows a rope, clubs, a hoop, a ball and a ribbon. Each acrobat draws a piece of stained glass on the floor. The pieces join as the five attack together. The iris sheds its teeth and the rails dismount in opposite directions into the bay.
-- **Perfect ten, 54 seconds.** The supports release the skeleton. The jewels catch it as it tips and the whole floor pivots up into a rose window. A split leap over a giant rope pulls five ribbons from the ankle pins. The impact draws the visor across the cathedral. The five CRTs return as judges.
-- The modelled robot uses the shapes of parts 1–3 and bends at the hips and knees. The real SVG takes over in the bay. Reduced motion skips all three acts. The registration for the model kit is shared with the Sun Vulcan depth pass.
+- **The hall, 56 seconds.** The key is thrown in end over end like a club and lands in a brass lock in the middle of the mat. The lamps warm up row by row: rope, clubs, hoop, ball, ribbon, two steel bars, and the robot so far (a spine and a hip) on the bench. Five kids at five old computers wake the lock; the ruby rises in a brass cage and its light runs to the rope.
+- **Five worlds out of the kit, 78 seconds.** The coiled rope is Atlantis and a wave turns over it like a skipping rope; the clubs are Angkor's towers, juggling the emerald; the hoop rolls along four stone arms and becomes Egypt's sun; the ball is the moon over Mu; the ribbon climbs a Maya pyramid. A furnace on legs breaks through the roof, takes the jewels, and the worlds fall back into plain kit.
+- **The routine, 101 seconds.** The spine crawls off the bench, plays a pole when the furnace looks its way, and steps into the two bars like trousers. Then a floor routine with all five pieces of kit, each ending in a throw that frees a jewel; a tug on the rope spins the machine out of the roof and onto the big wheel outside. One tumbling pass goes up through the hole and back. Four screens say 10.0 and one 9.9: a foot is over the line. It looks, slides it back, 10.0.
+- **How it moves.** A pose is seventeen numbers, put on the floor by its lowest point; while it is in the air the hip follows a real parabola. No face, no gestures at the camera: the joke is that it takes the sport seriously. Keep it that way.
+- **Token:** the ruby.
+- **Heaviest spots:** the five worlds on the mat and the theft (1:53 to 2:08), the machine leaving (3:25 to 3:29). Phones get the light model set and closer cameras in Act 3 (`NEARER`).
 
 ### 4. Dynaman
 
