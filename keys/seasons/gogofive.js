@@ -1376,12 +1376,12 @@
   const nearLamps = (K, p, n) => litBy(K, p, n);
   const ribPieces = lazy(() => { const out = []; for (const d of sides) for (let z = -2200; z <= 2400; z += 520) out.push([d, z]); return out; });
   function hangar(b, c, P, t, st, K, X, Y) {
-    const { L, B } = K, pw = st.power, dawn = st.dawn, lv = st.magma, wall = { tex: plating(), cut: [6, 6] };
+    const { L, B } = K, pw = st.power, dawn = st.dawn, lv = st.magma, wall = { tex: plating(), cut: [3, 3] };
     box(b, -X, -Y, 2 * X, 2 * Y, '#04070d');
     slab(b, P, [[-HW, HH, HD], [HW, HH, HD], [HW, HH, -2580], [-HW, HH, -2580]], roofM, B, { nu: 4, nv: 8 });
     slab(b, P, [[-HW, 0, HD], [HW, 0, HD], [HW, HH, HD], [-HW, HH, HD]], steelM, B, { nu: 8, nv: 8, ...wall });
-    for (const d of sides) slab(b, P, d < 0 ? [[-HW, 0, -2580], [-HW, 0, HD], [-HW, HH, HD], [-HW, HH, -2580]] : [[HW, 0, HD], [HW, 0, -2580], [HW, HH, -2580], [HW, HH, HD]], steelM, B, { nu: 18, nv: 8, tex: plating(), cut: [15, 6] });
-    slab(b, P, [[-HW, 0, -2580], [HW, 0, -2580], [HW, 0, HD], [-HW, 0, HD]], floorM, B, { nu: 12, nv: 18, tex: tiles(), cut: [7, 12] });
+    for (const d of sides) slab(b, P, d < 0 ? [[-HW, 0, -2580], [-HW, 0, HD], [-HW, HH, HD], [-HW, HH, -2580]] : [[HW, 0, HD], [HW, 0, -2580], [HW, HH, -2580], [HW, HH, HD]], steelM, B, { nu: 18, nv: 8, tex: plating(), cut: [8, 3] });
+    slab(b, P, [[-HW, 0, -2580], [HW, 0, -2580], [HW, 0, HD], [-HW, 0, HD]], floorM, B, { nu: 12, nv: 18, tex: tiles(), cut: [4, 8] });
     // Seams of the plates, true to the camera, each with its lit edge, and rivets on the near plates.
     const seams = (at, n, m, gap, dk, lt, rivets) => {
       for (const [col, w, off] of [[dk, 7, 0], [lt, 2.2, 5]]) { b.beginPath(); const put = (p, q) => { const vp = [P.view(p), P.view(q)]; if (vp[0][2] < 20 && vp[1][2] < 20) return; if (vp[0][2] < 20 || vp[1][2] < 20) { const i = vp[0][2] < 20 ? 0 : 1, z = (20 - vp[i][2]) / (vp[1 - i][2] - vp[i][2]); vp[i] = vp[i].map((x, e) => lerp(x, vp[1 - i][e], z)); } const [e, g] = vp.map(P.screen), wd = [vp[0][2], vp[1][2]].map(z => clamp(F / z * w / 2, 0.3, 5)), l = max(1, hypot(g[0] - e[0], g[1] - e[1])), nx = -(g[1] - e[1]) / l, ny = (g[0] - e[0]) / l; b.moveTo(e[0] + nx * wd[0], e[1] + ny * wd[0]); b.lineTo(g[0] + nx * wd[1], g[1] + ny * wd[1]); b.lineTo(g[0] - nx * wd[1], g[1] - ny * wd[1]); b.lineTo(e[0] - nx * wd[0], e[1] - ny * wd[0]); b.closePath(); };
