@@ -577,13 +577,13 @@
       for (const i of idx) { const v = Q[i]; if (S[i]) hit++; cx += v[0] / n; cy += v[1] / n; cz += v[2] / n; }
       if (!hit) continue;
       let q = null;
-      if (hit === n) { q = idx.map(i => S[i]); const A = space.area(q); if ((A >= 0 && !m.two) || abs(A) < tiny) continue; }
+      if (hit === n) { q = idx.map(i => S[i]); const A = space.area(q); if ((A >= 0 && !m.two && !f.bent) || abs(A) < tiny) continue; }
       const cols = idx.map((i, k) => lightAt(i, f.n || f.N[k], m));
       let kk = cols;
-      if (!q) { const [vp, kp] = clipLit(idx.map(i => Q[i]), cols, P.near); if (vp.length < 3) continue; q = vp.map(P.screen); if (space.area(q) >= 0 && !m.two) continue; kk = kp; }
+      if (!q) { const [vp, kp] = clipLit(idx.map(i => Q[i]), cols, P.near); if (vp.length < 3) continue; q = vp.map(P.screen); if (space.area(q) >= 0 && !m.two && !f.bent) continue; kk = kp; }
       out.push({
-        d: hypot(cx, cy, cz) - (f.bias || 0) * s,
-        draw: () => {
+        d: hypot(cx, cy, cz) - (f.bias || 0) * s, f, c, box: null,
+        draw: (_, see) => { // see: the box of the piece that will show, when there is only a piece
           const a = m.alpha * alpha;
           if (f.tex && n === 4) pin(c, P, idx.map(i => W[i]), f.tex, { nu: f.cut?.[0] || 3, nv: f.cut?.[1] || 3, cols: kk === cols ? cols.map(k => k.map((x, i) => m.c[i] > 0.0001 ? min(1, x / sqrt(m.c[i])) : x)) : null, alpha: f.texAlpha, part: f.uv && f.whole ? [f.uv[0] * f.tex.width, (1 - f.uv[3]) * f.tex.height, (f.uv[2] - f.uv[0]) * f.tex.width, (f.uv[3] - f.uv[1]) * f.tex.height] : null });
           else fillLit(c, q, kk, a, o.seam);
@@ -593,7 +593,7 @@
               const vc = idx.map(i => Q[i]), mean = [0, 1, 2].map(i => (cols[0][i] + cols[1][i] + cols[2][i] + cols[3][i]) / 4), base = m.c.map(sqrt);
               const lum = clamp((mean[0] + mean[1] + mean[2]) / (base[0] + base[1] + base[2] + 0.05), 0.12, 1.25);
               const pt = (u, v) => P.screen(mid3(mid3(vc[0], vc[1], u), mid3(vc[3], vc[2], u), v)); // a view is a straight map, so corners are enough
-              c.save(); c.globalAlpha *= a; f.d(c, pt, { px, lum, ink: (col, al = 1) => css(lin(col).map(x => min(1, sqrt(x) * lum)), al) }); c.restore();
+              c.save(); c.globalAlpha *= a; f.d(c, pt, { px, lum, see, z: min(vc[0][2], vc[1][2], vc[2][2], vc[3][2]), ink: (col, al = 1) => css(lin(col).map(x => min(1, sqrt(x) * lum)), al) }); c.restore();
             }
           }
         }
@@ -602,7 +602,8 @@
     return out;
   }
   // ---- The lean way to draw a mesh, for scenes with thousands of faces (2026-12-23, first used by Gingaman). A season asks
-  // for it: faces(…, { lean: { x0, y0, x1, y1, px } }). The box is the part of the stage that will be seen, in stage units;
+  // for it: faces(…, { lean: { x0, y0, x1, y1, px, fine } }). The box is the part of the stage that will be seen, in stage units
+  // (fine: a face narrower than that many units goes without its detail painter; a painter's own `least` comes first);
   // whatever lies wholly outside it is dropped, a whole mesh at a time where it can be. px is canvas pixels per stage unit.
   // Each face is painted once, grown by half a seam, instead of filled and then outlined, and a face only a few pixels
   // wide gets one flat colour, not a gradient. The picture stays as it was but for a shade here and there.
@@ -611,12 +612,22 @@
   // One face, ready to paint: its corners, and one colour or two with the line they run along. The numbers live in one long
   // ring (a frame uses a small part of it), so a face costs one small object; paint it in the frame that made it.
   const RING = 1 << 18, ring = new Float64Array(RING + 140); let ringAt = 0;
+  // What a face's detail painter needs, kept with its chip (scenes that ask for `fine`), so the face under it is shaded like all others.
+  class Detail {
+    constructor(d, idx, f, px, lum, a) { this.d = d; this.f = f; this.px = px; this.lum = lum; this.a = a; this.v = idx.map(j => [QX[j], QY[j], QZ[j]]); }
+    draw(c, see) {
+      const { d, f, px, lum, a, v: [p, q, r, s] } = this; if (px <= 14) return; const g = c.globalAlpha;
+      const pt = (u, v) => { const w = 1 - u, y = 1 - v, a0 = w * y, a1 = u * y, a2 = u * v, a3 = w * v, z = p[2] * a0 + q[2] * a1 + r[2] * a2 + s[2] * a3; return [f * (p[0] * a0 + q[0] * a1 + r[0] * a2 + s[0] * a3) / z, -f * (p[1] * a0 + q[1] * a1 + r[1] * a2 + s[1] * a3) / z]; };
+      c.save(); c.globalAlpha = g * a; d(c, pt, { px, lum, see, z: min(p[2], q[2], r[2], s[2]), ink: (col, al = 1) => css(lin(col).map(x => min(1, sqrt(x) * lum)), al) }); c.restore();
+    }
+  }
   class Chip {
-    constructor(d, c, o, n, ink, far1) { this.d = d; this.c = c; this.o = o; this.n = n; this.ink = ink; this.far = far1; }
+    line() { const q = []; for (let i = 0; i < this.n; i++) q.push([ring[this.o + i * 2], ring[this.o + i * 2 + 1]]); return q; }
+    constructor(d, c, o, n, ink, far1) { this.d = d; this.c = c; this.o = o; this.n = n; this.ink = ink; this.far = far1; this.s = null; this.det = null; }
+    dye() { if (this.s) return this.s; if (this.far === null) return this.ink; const e = this.o + this.n * 2, s = this.c.createLinearGradient(ring[e], ring[e + 1], ring[e + 2], ring[e + 3]); s.addColorStop(0, this.ink); s.addColorStop(1, this.far); return this.s = s; }
     draw() {
-      const c = this.c, o = this.o, e = o + this.n * 2; let s = this.ink;
-      if (this.far !== null) { s = c.createLinearGradient(ring[e], ring[e + 1], ring[e + 2], ring[e + 3]); s.addColorStop(0, this.ink); s.addColorStop(1, this.far); }
-      c.beginPath(); c.moveTo(ring[o], ring[o + 1]); for (let i = o + 2; i < e; i += 2) c.lineTo(ring[i], ring[i + 1]); c.fillStyle = s; c.fill();
+      const c = this.c, o = this.o, e = o + this.n * 2, s = this.dye();
+      c.beginPath(); c.moveTo(ring[o], ring[o + 1]); for (let i = o + 2; i < e; i += 2) c.lineTo(ring[i], ring[i + 1]); c.fillStyle = s; c.fill(); if (this.det) this.det.draw(c);
     }
   }
   const ballOf = M => M.ball ||= (() => { let a = [Infinity, Infinity, Infinity], b = [-Infinity, -Infinity, -Infinity], r = 0; for (const v of M.V) for (let i = 0; i < 3; i++) { if (v[i] < a[i]) a[i] = v[i]; if (v[i] > b[i]) b[i] = v[i]; } const m = mid3(a, b, 0.5); for (const v of M.V) r = max(r, (v[0] - m[0]) ** 2 + (v[1] - m[1]) ** 2 + (v[2] - m[2]) ** 2); return [...m, sqrt(r)]; })();
@@ -641,9 +652,11 @@
       shineIn(m, r0 * x + r1 * y + r2 * z, r3 * x + r4 * y + r5 * z, r6 * x + r7 * y + r8 * z, ax + (r0 * a + r1 * b2 + r2 * d) * s, ay + (r3 * a + r4 * b2 + r5 * d) * s, az + (r6 * a + r7 * b2 + r8 * d) * s, B);
       KN[i] = n; KM[i] = m; KR[i] = LIT[0]; KG[i] = LIT[1]; KB[i] = LIT[2];
     };
+    // A bent face (depth.tree marks them) still shows while either half of it is turned to the eye.
+    const turned = n => { for (let i = 1; i < n - 1; i++) if ((ex[i] - ex[0]) * (ey[i + 1] - ey[0]) - (ex[i + 1] - ex[0]) * (ey[i] - ey[0]) < 0) return true; return false; };
     for (const fc of M.F) {
       const m = typeof fc.m === 'string' ? look[fc.m] : fc.m; if (!m) continue;
-      const idx = fc.v; let n = idx.length; if (n > 60) { for (const q of faces(c, P, { V: M.V, F: [fc] }, place, L, { ...o, lean: null })) out.push(q); continue; }
+      const idx = fc.v; let n = idx.length; if (n > 60) { for (const q of faces(c, P, { V: M.V, F: [fc] }, place, L, { ...o, lean: null })) { q.f = fc; out.push(q); } continue; }
       let hit = 0, vx = 0, vy = 0, vz = 0, A = 0;
       for (let i = 0; i < n; i++) { const j = idx[i]; if (QZ[j] > near) hit++; vx += QX[j]; vy += QY[j]; vz += QZ[j]; }
       if (!hit) continue;
@@ -651,17 +664,17 @@
       if (whole) {
         for (let i = 0; i < n; i++) { ex[i] = KX[idx[i]]; ey[i] = KY[idx[i]]; }
         for (let i = 0, j = n - 1; i < n; j = i++) A += ex[j] * ey[i] - ex[i] * ey[j]; A /= 2;
-        if ((A >= 0 && !m.two) || abs(A) < tiny) continue;
+        if ((A >= 0 && !m.two && !(fc.bent && turned(n))) || abs(A) < tiny) continue;
       } else {
         const [vp, kp] = clipLit(idx.map(i => [QX[i], QY[i], QZ[i]]), idx.map((i, k) => { lightAt(i, fc.n || fc.N[k], m); return [KR[i], KG[i], KB[i]]; }), near); n = vp.length; if (n < 3) continue;
         for (let i = 0; i < n; i++) { ex[i] = f * vp[i][0] / vp[i][2]; ey[i] = -f * vp[i][1] / vp[i][2]; }
-        for (let i = 0, j = n - 1; i < n; j = i++) A += ex[j] * ey[i] - ex[i] * ey[j]; A /= 2; if (A >= 0 && !m.two) continue; for (let i = 0; i < n; i++) { er[i] = kp[i][0]; eg[i] = kp[i][1]; eb[i] = kp[i][2]; }
+        for (let i = 0, j = n - 1; i < n; j = i++) A += ex[j] * ey[i] - ex[i] * ey[j]; A /= 2; if (A >= 0 && !m.two && !(fc.bent && turned(n))) continue; for (let i = 0; i < n; i++) { er[i] = kp[i][0]; eg[i] = kp[i][1]; eb[i] = kp[i][2]; }
       }
       let l = Infinity, r = -Infinity, t = Infinity, u = -Infinity; for (let i = 0; i < n; i++) { const x = ex[i], y = ey[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > u) u = y; }
       if (!inside && (l > x1 || r < x0 || t > y1 || u < y0)) continue;
-      const a = m.alpha * alpha, rich = whole && n === 4 && (fc.tex || (fc.d && o.detail !== false));
-      if (rich) { // a face with a picture or fine detail on it is drawn the usual way
-        const one = faces(c, P, { V: idx.map(i => M.V[i]), F: [{ ...fc, v: [0, 1, 2, 3] }] }, place, L, { ...o, beams: B, lean: null }); for (const q of one) out.push(q); continue;
+      const a = m.alpha * alpha, rich = whole && n === 4 && (fc.tex || (fc.d && o.detail !== false && (!box.fine || max(hypot(ex[1] - ex[0], ey[1] - ey[0]), hypot(ex[2] - ex[3], ey[2] - ey[3])) > (fc.d.least || box.fine))));
+      if (rich && (!box.fine || fc.tex)) { // a face with a picture or fine detail on it is drawn the usual way
+        const one = faces(c, P, { V: idx.map(i => M.V[i]), F: [{ ...fc, v: [0, 1, 2, 3] }] }, place, L, { ...o, beams: B, lean: null }); for (const q of one) { q.f = fc; q.box = [l, t, r, u]; out.push(q); } continue;
       }
       // The light: one colour when the corners agree or the face is only a few pixels wide.
       let lo = 0, hi = 0, kl = Infinity, kh = -Infinity, cr = 0, cg = 0, cb = 0;
@@ -671,7 +684,7 @@
         let mx = 0, my = 0, ml = 0, xx = 0, xy = 0, yy = 0, xl = 0, yl = 0;
         for (let i = 0; i < n; i++) { mx += ex[i] / n; my += ey[i] / n; ml += (er[i] * 0.3 + eg[i] * 0.55 + eb[i] * 0.15) / n; }
         for (let i = 0; i < n; i++) { const x = ex[i] - mx, y = ey[i] - my, w = er[i] * 0.3 + eg[i] * 0.55 + eb[i] * 0.15 - ml; xx += x * x; xy += x * y; yy += y * y; xl += x * w; yl += y * w; }
-        const det = xx * yy - xy * xy; let gx, gy; if (det > 1e-3 * (xx + yy) * (xx + yy)) { gx = (xl * yy - yl * xy) / det; gy = (yl * xx - xl * xy) / det; } else { const w = xx + yy || 1; gx = xl / w; gy = yl / w; }
+        const soft = box.fine ? 0.004 * (xx + yy) : 0; xx += soft; yy += soft; const det = xx * yy - xy * xy; let gx, gy; if (det > 1e-3 * (xx + yy) * (xx + yy)) { gx = (xl * yy - yl * xy) / det; gy = (yl * xx - xl * xy) / det; } else { const w = xx + yy || 1; gx = xl / w; gy = yl / w; }
         const len = sqrt(gx * gx + gy * gy); if (len > 1e-9) { gx /= len; gy /= len; let p0 = Infinity, p1 = -Infinity; for (let i = 0; i < n; i++) { const w = (ex[i] - mx) * gx + (ey[i] - my) * gy; if (w < p0) p0 = w; if (w > p1) p1 = w; } if (p1 - p0 >= 0.3) { run = true; g0 = mx + gx * p0; g1 = my + gy * p0; g2 = mx + gx * p1; g3 = my + gy * p1; } }
       }
       // Grown outward by half a seam, which closes the hairline between neighbours in the same stroke.
@@ -684,8 +697,12 @@
         for (let i = 0, j = n - 1; i < n; j = i++) { const w = grow / max(0.5, 1 + ox[i] * ox[j] + oy[i] * oy[j]); ring[o1 + i * 2] = ex[i] + (ox[i] + ox[j]) * w; ring[o1 + i * 2 + 1] = ey[i] + (oy[i] + oy[j]) * w; }
       } else for (let i = 0; i < n; i++) { ring[o1 + i * 2] = ex[i]; ring[o1 + i * 2 + 1] = ey[i]; }
       let ink, far1 = null;
-      if (run) { const e = o1 + n * 2; ring[e] = g0; ring[e + 1] = g1; ring[e + 2] = g2; ring[e + 3] = g3; ink = a >= 1 ? ink8(er[lo], eg[lo], eb[lo]) : css([er[lo], eg[lo], eb[lo]], a); far1 = a >= 1 ? ink8(er[hi], eg[hi], eb[hi]) : css([er[hi], eg[hi], eb[hi]], a); } else ink = a >= 1 ? ink8(cr / n, cg / n, cb / n) : css([cr / n, cg / n, cb / n], a);
-      out.push(new Chip(d, c, o1, n, ink, far1));
+      if (run && box.fine) { // each end takes the colour of the corners near it, so neither jumps when two of them change places
+        const dx = g2 - g0, dy = g3 - g1, l2 = dx * dx + dy * dy, C = [0, 0, 0, 0, 0, 0]; let w0 = 0, w1 = 0;
+        for (let i = 0; i < n; i++) { const p = ((ex[i] - g0) * dx + (ey[i] - g1) * dy) / l2, a0 = max(0, 1 - 2.5 * p), a1 = max(0, 2.5 * p - 1.5); w0 += a0; w1 += a1; C[0] += er[i] * a0; C[1] += eg[i] * a0; C[2] += eb[i] * a0; C[3] += er[i] * a1; C[4] += eg[i] * a1; C[5] += eb[i] * a1; }
+        w0 ||= 1; w1 ||= 1; const e = o1 + n * 2; ring[e] = g0; ring[e + 1] = g1; ring[e + 2] = g2; ring[e + 3] = g3; ink = a >= 1 ? ink8(C[0] / w0, C[1] / w0, C[2] / w0) : css([C[0] / w0, C[1] / w0, C[2] / w0], a); far1 = a >= 1 ? ink8(C[3] / w1, C[4] / w1, C[5] / w1) : css([C[3] / w1, C[4] / w1, C[5] / w1], a);
+      } else if (run) { const e = o1 + n * 2; ring[e] = g0; ring[e + 1] = g1; ring[e + 2] = g2; ring[e + 3] = g3; ink = a >= 1 ? ink8(er[lo], eg[lo], eb[lo]) : css([er[lo], eg[lo], eb[lo]], a); far1 = a >= 1 ? ink8(er[hi], eg[hi], eb[hi]) : css([er[hi], eg[hi], eb[hi]], a); } else ink = a >= 1 ? ink8(cr / n, cg / n, cb / n) : css([cr / n, cg / n, cb / n], a);
+      const chip = new Chip(d, c, o1, n, ink, far1); chip.f = fc; chip.box = [l, t, r, u]; if (rich) chip.det = new Detail(fc.d, idx, f, max(hypot(ex[1] - ex[0], ey[1] - ey[0]), hypot(ex[2] - ex[3], ey[2] - ey[3])), clamp((cr + cg + cb) / n / (sqrt(m.c[0]) + sqrt(m.c[1]) + sqrt(m.c[2]) + 0.05), 0.12, 1.25), a); out.push(chip);
     }
     return out;
   }
@@ -1538,7 +1555,216 @@
     }
   }
 
+  // ---- True order (Sun Vulcan, 2026-12-25). Sorting faces by how far off their middles are goes wrong wherever a big face
+  // meets a small one: a deck paints over the crane that stands on it, and pops back as the camera moves. A depth tree does
+  // not. It parts a scene plane by plane, once; from any place it is then read from far to near, and nothing is worked out
+  // twice. The large pieces go into it face by face, and one that runs through a plane is cut there. A small prop (atom:
+  // true on its mesh) goes in whole and is sorted inside the old way. A face that sticks through a plane by less than its
+  // mesh's slack (3 units) is not cut for it. What moves is sent down the tree each frame to the
+  // space it is in. A season asks for it; paint() stays as it was.
+  //   const still = depth.tree([depth.bake(mesh, place), ...])       once, for all that never moves
+  //   depth.paint(P, still, still.parts.flatMap(M => faces(c, P, M, {}, L, { lean })), movers, lean)      each frame, where a mover is
+  //     depth.body(P, faces(c, P, mesh, place, L, { lean }), mesh, place, { cut, floor })
+  //         a moving mesh. cut: its faces are cut where it is sunk into something. floor: what is under that height is left out
+  //     depth.spot(P, at, draw, lift)      a puff, a glow: drawn at a point, lift units nearer the eye
+  //     depth.shape(points, draw)          a flat shape or a line of the season's own; draw(q) gets the piece to draw on the stage
+  //     depth.patch(c, face, corners, colour, blend)      goes with the faces: a flat patch laid in the tree, in the colour of the moment
+  //     depth.group([movers])              many small ones that belong together, sent down as one
+  const depthKit = (() => {
+    const flatOf = p => { let x = 0, y = 0, z = 0, a = 0, b = 0, c = 0; const n = p.length; for (let i = 0, j = n - 1; i < n; j = i++) { const u = p[j], v = p[i]; x += (u[1] - v[1]) * (u[2] + v[2]); y += (u[2] - v[2]) * (u[0] + v[0]); z += (u[0] - v[0]) * (u[1] + v[1]); a += v[0]; b += v[1]; c += v[2]; } const l = hypot(x, y, z) || 1; x /= l; y /= l; z /= l; return [x, y, z, (x * a + y * b + z * c) / n, l]; };
+    // A mesh set down in the world, with faces of its own.
+    function bake(M, place = {}) {
+      const R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, at = place.at || [0, 0, 0];
+      return { V: M.V.map(v => add(at, app(R, v), s)), F: M.F.map(f => ({ ...f, ...(f.n ? { n: app(R, f.n) } : { N: f.N.map(n => app(R, n)) }) })), name: M.name, atom: M.atom, slack: M.slack };
+    }
+    const H = new Float64Array(4096), over = (q, v) => q[0] * v[0] + q[1] * v[1] + q[2] * v[2] - q[3];
+    // 1: p is all in front of the plane q, -1: all behind it, 2: on both sides, 0: in it.
+    const sideOf = (p, q, eps) => { let hi = -Infinity, lo = Infinity; for (let i = 0; i < p.length; i++) { const h = over(q, p[i]); H[i] = h; if (h > hi) hi = h; if (h < lo) lo = h; } return hi > eps ? (lo < -eps ? 2 : 1) : lo < -eps ? -1 : 0; };
+    // The two parts of p, straight after sideOf() said 2.
+    function split(p, eps) {
+      const f = [], b = [], n = p.length;
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n, u = p[i], v = p[j], x = H[i], y = H[j]; if (x >= -eps) f.push(u); if (x <= eps) b.push(u); if ((n > 2 || i === 0) && ((x > eps && y < -eps) || (x < -eps && y > eps))) { const k = x / (x - y), m = [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k, u[2] + (v[2] - u[2]) * k]; f.push(m); b.push(m); } }
+      return [f, b];
+    }
+    const boxOf = P1 => { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (const v of P1) for (let k = 0; k < 3; k++) { if (v[k] < b[k]) b[k] = v[k]; if (v[k] > b[k + 3]) b[k + 3] = v[k]; } return b; }, touch = (a, b) => a[0] < b[3] && a[3] > b[0] && a[1] < b[4] && a[4] > b[1] && a[2] < b[5] && a[5] > b[2];
+    const wallsOf = b => [1, 0, 2].flatMap(k => [b[k], b[k + 3]].map(d => [k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0, d]));
+    function tree(parts, { eps = 0.35, tries = 24, w = 20, slack = 3, fine = 260, plan = '', sides = 24 } = {}) {
+      const nodes = [], of = new Map(), took = []; let told = null; let all = [], lump = 0; const shut = [];
+      for (const M of parts) {
+        if (M.atom) { const box = boxOf(M.V), c = [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2]; all.push({ atom: true, faces: M.F, p: M.V, c, lump: ++lump, free: wallsOf(box), rims: [], slack }); continue; }
+        const part = { walls: wallsOf(boxOf(M.V)) }, up = M.V.map((_, i) => i), top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (const f of M.F) for (const i of f.v) { const a = top(i), b = top(f.v[0]); if (a !== b) up[a] = b; }
+        const whole = new Map(); for (const f of M.F) {
+          const p = f.v.map(i => M.V[i]), q = flatOf(p); if (q[4] < 1e-6) continue; const n = f.n || f.N[0]; if (dot(q, n) < 0) for (let i = 0; i < 4; i++) q[i] = -q[i];
+          const k = top(f.v[0]); if (!whole.has(k)) whole.set(k, []); whole.get(k).push({ f, p, q, cut: false, slack: M.slack ?? slack, part });
+        }
+        for (const L of whole.values()) {
+          // Faces that hang together and bulge nowhere inward (a box, a drum, a length of pipe) never cover each other, so they stay
+          // one lump. What does bulge inward falls apart into runs that do not: the lengths of a bent pipe, the rings of a post.
+          const runs = [], hide = (g, v) => over(g.q, v) > eps * 1.5;
+          for (const g of L) { let r = null; for (let k = runs.length - 1; k >= max(0, runs.length - 6); k--) if (runs[k].every(h => !h.p.some(v => hide(g, v)) && !g.p.some(v => hide(h, v)))) { r = runs[k]; break; } if (r) r.push(g); else runs.push([g]); }
+          const rims = [], pts = runs.map(r => new Set(r.flatMap(g => g.p))); // the flat loops where two runs meet part them best
+          for (let a = 1; a < runs.length; a++) for (let b = max(0, a - 3); b < a; b++) { const both = [...pts[b]].filter(v => pts[a].has(v)); if (both.length < 3) continue; let q = null; for (let i = 1; i < both.length - 1; i++) { const z = flatOf([both[0], both[i], both[i + 1]]); if (!q || z[4] > q[4]) q = z; } if (both.every(v => abs(over(q, v)) < eps)) rims.push(q); }
+          runs.forEach((r, a) => {
+            const box = boxOf(pts[a]), free = r.length > 1 ? wallsOf(box) : [], seen = new Map(); lump++;
+            for (const g of r) {
+              let off = 0; if (r.length === 1) for (const v of g.p) off = max(off, abs(over(g.q, v)));
+              if (off > eps && g.p.length > 3) { if (off > eps * 3) g.f.bent = true; for (let i = 1; i < g.p.length - 1; i++) { const p = [g.p[0], g.p[i], g.p[i + 1]], q = flatOf(p); if (dot(q, g.q) < 0) for (let k = 0; k < 4; k++) q[k] = -q[k]; if (q[4] > 1e-6) all.push({ ...g, p, q, cut: true, lump: ++lump, free, rims }); } } // a bent face goes as triangles
+              else all.push({ ...g, lump, free, rims });
+              for (let i = 0; i < g.f.v.length; i++) { const u = g.f.v[i], v = g.f.v[(i + 1) % g.f.v.length], k = min(u, v) * 1e6 + max(u, v); seen.set(k, (seen.get(k) || 0) + 1); }
+            }
+            if (r.length > 3 && [...seen.values()].every(n => n === 2)) shut.push({ lump, box, planes: r.map(g => g.q) });
+          });
+        }
+      }
+      // What is sunk into something closed can never show, so it is trimmed off here, once.
+      all = all.flatMap(g => {
+        if (g.atom) return [g]; let L = [g.p]; const box = boxOf(g.p);
+        for (const z of shut) {
+          if (z.lump === g.lump || !touch(box, z.box)) continue; const next = [];
+          for (const p of L) { let rest = p; const out = []; for (const q of z.planes) { const k = sideOf(rest, q, 0.02); if (k === 1 || k === 0) { rest = null; break; } if (k === 2) { const [f, b] = split(rest, 0.02); if (f.length > 2) out.push(f); rest = b; if (b.length < 3) { rest = null; break; } } } if (rest === null || out.length > 2) next.push(p); else next.push(...out); }
+          L = next; if (!L.length) break;
+        }
+        return L.length === 1 && L[0] === g.p ? [g] : L.map(p => ({ ...g, p, cut: true }));
+      });
+      let straddles = false; const side1 = (g, q) => { const s = sideOf(g.p, q, eps); straddles = false; if (s !== 2) return s; let hi = 0, lo = 0; for (let i = 0; i < g.p.length; i++) { hi = max(hi, H[i]); lo = max(lo, -H[i]); } if (g.atom) { straddles = min(hi, lo) > g.slack; return over(q, g.c) >= 0 ? 1 : -1; } return min(hi, lo) < g.slack ? (hi > lo ? 1 : -1) : 2; };
+      function build(list) {
+        if (!list.length) return -1;
+        const id = nodes.length, node = { q: list[0].q || list[0].free[0], f: -1, b: -1, atom: false }; nodes.push(node); let on = [];
+        if (list.every(g => g.lump === list[0].lump)) {
+          // One lump, so nothing to sort inside it; but something that moves may stand on any side of it. So it gets a plane for
+          // every side: its own faces while they are few, else the walls of its box with all of it in the middle.
+          const own = !list[0].atom && list.length <= sides, walls = own ? list.map(g => g.q) : list[0].free; on = own ? [] : list; let at = node;
+          for (let i = 0; i < walls.length; i++) {
+            if (i) { const k = nodes.length, next = { q: walls[i], f: -1, b: -1, atom: false, wall: !own }; nodes.push(next); if (own || (i - 1) % 2) at.b = k; else at.f = k; at = next; } else { at.q = walls[0]; at.wall = !own; }
+            if (own) { const g = list[i]; g.node = nodes.length - 1; const L = of.get(g.f); if (L) L.push(g); else of.set(g.f, [g]); }
+          }
+          at.atom = !!list[0].atom; if (!own) { const last = nodes.length - 1; for (const g of list) { g.node = last; for (const f of g.atom ? g.faces : [g.f]) { const L = of.get(f); if (L) L.push(g); else of.set(f, [g]); } } } return id;
+        }
+        else {
+          let best = null, plane = null, low = Infinity; const n = list.length, step = max(1, floor(n / fine)), F = [], B = [], say = told?.[id]; let code = '';
+          const judge = (q, g, k) => { let cuts = 0, a = 0, b = 0; for (let i = 0; i < n; i += step) { const z = list[i], s = side1(z, q); if (s === 2) cuts += z.f.d ? 3 : 1; else if (z.atom && straddles) cuts += 6; else if (s > 0) a++; else if (s < 0) b++; } if (!g && (!a || !b)) return; const score = cuts * w + abs(a - b) + (g ? 0 : 0.5); if (score < low) { low = score; best = g; plane = q; code = k; } };
+          if (say !== undefined) { if (say) { const v = parseInt(say, 36), g = list[min(n - 1, floor(v / 64))], i = v % 64; if (i === 0 && g.q) { best = g; plane = g.q; } else plane = (i > 56 ? g.part.walls[i - 57] : [...g.free, ...g.rims][i - 1]) || (best = g.q ? g : null, g.q) || null; } }
+          else for (let k = 0; k < min(tries, n); k++) { const at = floor((k + 0.5) * n / min(tries, n)), g = list[at]; if (g.q) judge(g.q, g, at * 64); if (k % 2 === 0 || g.atom) g.free.forEach((q, i) => judge(q, null, at * 64 + 1 + i)); if (k % 3 === 0) g.rims.forEach((q, i) => i + g.free.length < 56 && judge(q, null, at * 64 + 1 + g.free.length + i)); }
+          if (say === undefined) { const seen = new Set(); list.forEach((g, i) => { if (g.part && !seen.has(g.part)) { seen.add(g.part); g.part.walls.forEach((q, j) => judge(q, null, i * 64 + 57 + j)); } }); }
+          if (plane && say === undefined) took[id] = code.toString(36);
+          if (!plane) { on = list; node.atom = true; } else {
+            node.q = plane;
+            for (const g of list) { const s = side1(g, plane); if (g === best || (s === 0 && best)) on.push(g); else if (s >= 0 && s < 2) F.push(g); else if (s === -1) B.push(g); else { const [f, b] = split(g.p, eps); if (f.length > 2) F.push({ ...g, p: f, cut: true }); if (b.length > 2) B.push({ ...g, p: b, cut: true }); } }
+            if (!on.length && (!F.length || !B.length || F.length + B.length > 1.9 * n)) { on = list; node.atom = true; } else { node.f = build(F); node.b = build(B); }
+          }
+        }
+        for (const g of on) { g.node = id; for (const f of g.atom ? g.faces : [g.f]) { const L = of.get(f); if (L) L.push(g); else of.set(f, [g]); } }
+        return id;
+      }
+      // plan: the planes a long search chose (this function's own .plan from an earlier run on the same parts), so a phone can
+      // skip the search. One that was made for other parts is left aside.
+      const [size, ...rest] = plan.split(' '); if (+size === all.length) told = rest;
+      build(all);
+      return { nodes, of, parts, eps, get plan() { return [all.length, ...nodes.map((_, i) => took[i] ?? told?.[i] ?? '')].join(' '); } };
+    }
+    // ---- Movers: { L: pieces from far to near, c, r }. A piece is { it, c } or, where it may be cut, { it, p, cut }. ----
+    const BB = new Float64Array(6), grow1 = v => { for (let k = 0; k < 3; k++) { const x = v[k]; if (x < BB[k]) BB[k] = x; if (x > BB[k + 3]) BB[k + 3] = x; } };
+    const ballOf = L => { BB.fill(Infinity, 0, 3); BB.fill(-Infinity, 3); for (const g of L) if (g.p) for (const v of g.p) grow1(v); else grow1(g.c); const x = (BB[3] - BB[0]) / 2, y = (BB[4] - BB[1]) / 2, z = (BB[5] - BB[2]) / 2; return { c: [BB[0] + x, BB[1] + y, BB[2] + z], r: sqrt(x * x + y * y + z * z), half: [x, y, z] }; };
+    // A moving mesh is put in its own true order by a tree of its own, made once; other movers beside it are sorted by the same tree.
+    const treeOf = M => M.tree1 ||= tree([M], { eps: 0.1, tries: 16, slack: M.slack ?? 3, sides: 130 });
+    function body(P, items, M, place = {}, o = {}) {
+      let floor = o.floor;
+      const R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, at = place.at || [0, 0, 0], L = [], list = [], T = treeOf(M), mine = new Map(), cache = [];
+      const planes = id => cache[id] ||= (q => { const n = app(R, q); return [n[0], n[1], n[2], q[3] * s + dot(n, at)]; })(T.nodes[id].q);
+      for (const it of items) { const H1 = T.of.get(it.f); if (H1) for (const g of H1) put(mine, g.node, { it, g }); }
+      const d1 = sub(P.pos, at), eye = [(R[0] * d1[0] + R[3] * d1[1] + R[6] * d1[2]) / s, (R[1] * d1[0] + R[4] * d1[1] + R[7] * d1[2]) / s, (R[2] * d1[0] + R[5] * d1[1] + R[8] * d1[2]) / s]; // the eye, as the mesh sees it
+      if (floor !== undefined) { const b = T.ball ||= boxOf(M.V), h = [0, 1, 2].map(i => (b[i + 3] - b[i]) / 2); if (at[1] + s * (R[3] * (b[0] + h[0]) + R[4] * (b[1] + h[1]) + R[5] * (b[2] + h[2]) - abs(R[3]) * h[0] - abs(R[4]) * h[1] - abs(R[5]) * h[2]) > floor) floor = undefined; }
+      walk(T, null, eye, id => { const H1 = mine.get(id); if (H1) { if (T.nodes[id].atom) H1.sort((a, b) => b.it.d - a.it.d); for (const h of H1) list.push(h); } }, () => {});
+      const out = v => add(at, app(R, v), s);
+      for (const { it, g } of list) {
+        if (it.f.bent && g.q && over(g.q, eye) <= 0) continue; // a bent face goes half by half
+        if (o.cut || g.cut || floor !== undefined) {
+          let p = (g.cut ? g.p : it.f.v.map(i => M.V[i])).map(out), cut = g.cut;
+          if (floor !== undefined) { const k = sideOf(p, [0, 1, 0, floor], 0.01); if (k < 0) continue; if (k === 2) { p = split(p, 0.01)[0]; cut = true; if (p.length < 3) continue; } }
+          L.push({ it, p, cut, keep: !o.cut, at1: g.node });
+        } else { let x = 0, y = 0, z = 0; const v = it.f.v, n = v.length; for (const i of v) { const q = M.V[i]; x += q[0]; y += q[1]; z += q[2]; } L.push({ it, c: out([x / n, y / n, z / n]), at1: g.node }); }
+      }
+      return L.length ? { L, ...ballOf(L), T, planes } : null;
+    }
+    const spot = (P, at, draw, lift = 0) => { const v = sub(P.pos, at), l = hypot(...v) || 1, p = lift ? add(at, v, min(lift, l * 0.9) / l) : at; return { L: [{ c: p, it: { draw } }], c: p, r: 0 }; };
+    // A flat patch that lies in the tree as a face f of a mesh with no material, corners p: painted here in a colour of the moment.
+    const patch = (c, f, p, col, mode) => ({ f, p, c, mode, dye: () => col });
+    const shape = (p, draw) => { const L = [{ p, it: { draw, own: true }, cut: false }]; return { L, ...ballOf(L) }; };
+    const group = A => { const L = A.flatMap(m => m ? m.L : []); return L.length ? { L, ...ballOf(L) } : null; };
+    // Send a mover down the tree, whole while it lies on one side of the planes, then piece by piece.
+    function send(T, m, out, id, planes) {
+      const nodes = T.nodes;
+      for (;;) {
+        const n = nodes[id], q = planes ? planes(id) : n.q, h = over(q, m.c); let side = m.r === 0 || abs(h) >= abs(q[0]) * m.half[0] + abs(q[1]) * m.half[1] + abs(q[2]) * m.half[2] ? h >= 0 : null;
+        if (side === null) {
+          const A = [], B = []; for (const g of m.L) { if (!g.p || g.keep || n.wall) { // the walls round a lump cut nothing
+              { let h1 = 0; if (g.p) for (const v of g.p) h1 += over(q, v); else h1 = over(q, g.c); (h1 >= 0 ? A : B).push(g); } continue; } const s = sideOf(g.p, q, T.eps); if (s === 2) { const [f, b] = split(g.p, T.eps), least = g.p.length > 2 ? 2 : 1; if (f.length > least) A.push({ ...g, p: f, cut: true }); if (b.length > least) B.push({ ...g, p: b, cut: true }); } else (s >= 0 ? A : B).push(g); }
+          if (!B.length) side = true; else if (!A.length) side = false;
+          else { for (const [L, k] of [[A, 1], [B, 0]]) { const x = { ...m, L, ...ballOf(L) }, to = k ? n.f : n.b; if (to < 0) put(out, id * 2 + k, x); else send(T, x, out, to, planes); } return; }
+        }
+        const to = side ? n.f : n.b; if (to < 0) { put(out, id * 2 + (side ? 1 : 0), m); return; } id = to;
+      }
+    }
+    const put = (F, id, x) => { const L = F.get(id); if (L) L.push(x); else F.set(id, [x]); };
+    const on2 = (P, p) => { const v = space.clipNear(p.map(P.view), P.near); return v.length < min(3, p.length) ? null : v.map(w => { const s = P.screen(w); return [s[0], s[1], w[2]]; }); };
+    // A piece on the stage: its corners, cut at the near plane, go into PX and PY; the answer is how many there are.
+    const VX = new Float64Array(200), VY = new Float64Array(200), VZ = new Float64Array(200), PX = new Float64Array(200), PY = new Float64Array(200), eye1 = { P: null };
+    function look1(P) { if (eye1.P === P) return; eye1.P = P; eye1.c = Math.cos(P.yaw); eye1.s = Math.sin(P.yaw); eye1.cp = Math.cos(P.pitch); eye1.sp = Math.sin(P.pitch); eye1.x = P.pos[0]; eye1.y = P.pos[1]; eye1.z = P.pos[2]; }
+    function onto(P, p) {
+      const { c, s, cp, sp, x, y, z } = eye1, near = P.near, f = P.f, n = p.length; let m = 0, all = true;
+      for (let i = 0; i < n; i++) { const v = p[i], dx = v[0] - x, dy = v[1] - y, dz = v[2] - z, h = dx * s + dz * c; VX[i] = dx * c - dz * s; VY[i] = dy * cp - h * sp; const w = VZ[i] = dy * sp + h * cp; if (w <= near) all = false; }
+      if (all) { for (let i = 0; i < n; i++) { const k = f / VZ[i]; PX[i] = VX[i] * k; PY[i] = -VY[i] * k; } return n; }
+      for (let i = 0; i < n; i++) { const j = i + 1 < n ? i + 1 : 0, a = VZ[i] > near, b = VZ[j] > near; if (a) { const k = f / VZ[i]; PX[m] = VX[i] * k; PY[m++] = -VY[i] * k; } if (a !== b) { const w = near + 0.01, u = (w - VZ[i]) / (VZ[j] - VZ[i]), k = f / w; PX[m] = (VX[i] + (VX[j] - VX[i]) * u) * k; PY[m++] = -(VY[i] + (VY[j] - VY[i]) * u) * k; } }
+      return m;
+    }
+    // The outline of what onto() left, grown by g on every side.
+    function path1(c, n, g) {
+      let A = 0; for (let i = 0, j = n - 1; i < n; j = i++) A += PX[j] * PY[i] - PX[i] * PY[j]; const s = A >= 0 ? g : -g;
+      let px = PX[n - 1], py = PY[n - 1], x = PX[0], y = PY[0], l = sqrt((x - px) * (x - px) + (y - py) * (y - py)) || 1, x1 = (y - py) / l, y1 = (px - x) / l; c.beginPath();
+      for (let i = 0; i < n; i++) { const j = i + 1 < n ? i + 1 : 0, qx = PX[j], qy = PY[j]; l = sqrt((qx - x) * (qx - x) + (qy - y) * (qy - y)) || 1; const x2 = (qy - y) / l, y2 = (x - qx) / l, w = s / max(0.5, 1 + x1 * x2 + y1 * y2); if (i) c.lineTo(x + (x1 + x2) * w, y + (y1 + y2) * w); else c.moveTo(x + (x1 + x2) * w, y + (y1 + y2) * w); x = qx; y = qy; x1 = x2; y1 = y2; }
+      c.closePath();
+    }
+    let view = null; // the part of the stage that is seen, as faces() takes it in `lean`
+    function show(P, g) {
+      const it = g.it; if (it.own) { const q = on2(P, g.p); if (q) it.draw(q); return; } if (!g.cut && !it.mode && !it.p) { it.draw(); return; }
+      const n = onto(P, g.p || it.p); if (n < 3) return; let l = Infinity, r = -Infinity, t = Infinity, u = -Infinity; for (let i = 0; i < n; i++) { const x = PX[i], y = PY[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > u) u = y; }
+      if (view && (l > view.x1 || r < view.x0 || t > view.y1 || u < view.y0 || (r - l) * (u - t) * view.px * view.px < 0.6)) return;
+      const c = it.c; if (it.dye) { c.fillStyle = it.dye(); path1(c, n, 0.55); if (it.mode) { c.globalCompositeOperation = it.mode; c.fill(); c.globalCompositeOperation = 'source-over'; } else c.fill(); if (it.det) { c.save(); c.clip(); it.det.draw(c, [l, t, r, u]); c.restore(); } return; } c.save(); path1(c, n, 0.55); c.clip(); it.draw(null, [l, t, r, u]); c.restore();
+    }
+    function paintAll(P, T, items, movers = [], box = null) {
+      view = box; eye1.P = null; look1(P);
+      const own = new Map(), out = new Map(), e = P.pos, nodes = T.nodes;
+      for (const it of items) { const L = T.of.get(it.f); if (L) for (const g of L) if (!it.f.bent || !g.q || over(g.q, e) > 0) put(own, g.node, g.cut ? { it, p: g.p, cut: true } : { it }); }
+      if (!nodes.length) return; for (const m of movers) if (m) send(T, m, out, 0);
+      walk(T, null, e, id => { const L = own.get(id); if (L) { if (nodes[id].atom) L.sort((a, b) => b.it.d - a.it.d); for (const g of L) show(P, g); } }, k => { const M = out.get(k); if (M) mixed(P, M); });
+    }
+    // Read a tree from far to near: visit(node), and gap(k) for the space beside a node where no node is.
+    function walk(T, planes, e, visit, gap) {
+      const nodes = T.nodes, go = id => { const n = nodes[id], near = over(planes ? planes(id) : n.q, e) > 0, far1 = near ? n.b : n.f, close = near ? n.f : n.b; if (far1 >= 0) go(far1); else gap(id * 2 + (near ? 0 : 1)); visit(id); if (close >= 0) go(close); else gap(id * 2 + (near ? 1 : 0)); };
+      if (nodes.length) go(0);
+    }
+    // Movers that share a space: clear of each other they go by the side of the gap between them the eye is on; if they meet,
+    // the largest one's tree sorts the rest.
+    const GAP = { nodes: [{ q: null, f: -1, b: -1 }], eps: 0.1 };
+    function mixed(P, M) {
+      if (M.length === 1) { for (const g of M[0].L) show(P, g); return; }
+      let host = null; for (const m of M) if (m.T && (!host || m.L.length > host.L.length)) host = m; const e = P.pos;
+      if (!host) { M.sort((a, b) => hypot(...sub(b.c, e)) - hypot(...sub(a.c, e))); for (const m of M) for (const g of m.L) show(P, g); return; }
+      // Clear of the host: everything parts at the wall between the two, since a third may reach round it.
+      for (const m of M) if (m !== host) {
+        const v = sub(m.c, host.c), l = hypot(...v); if (l <= m.r + host.r) continue;
+        const n = [v[0] / l, v[1] / l, v[2] / l], q = [...n, dot(n, host.c) + host.r + (l - m.r - host.r) / 2], two = new Map(); GAP.nodes[0].q = q;
+        for (const x of M) if (x === host) put(two, 0, x); else if (x === m) put(two, 1, x); else send(GAP, x, two, 0);
+        const near = over(q, e) > 0 ? 1 : 0; mixed(P, two.get(1 - near)); mixed(P, two.get(near)); return;
+      }
+      const out = new Map(), own = new Map(); for (const m of M) if (m !== host) send(host.T, m, out, 0, host.planes);
+      for (const g of host.L) put(own, g.at1, g);
+      walk(host.T, host.planes, e, id => { const L = own.get(id); if (L) for (const g of L) show(P, g); }, k => { const M1 = out.get(k); if (M1) mixed(P, M1); });
+    }
+    return { bake, tree, body, spot, shape, patch, group, paint: paintAll };
+  })();
+
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
-    details, groove, faces, paint, draw, item, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, solidsOf, kaleido, crown, figure, fillLit, css,
+    details, groove, faces, paint, draw, item, depth: depthKit, shadow, spill, pin, sheet, tower, highrise, crate, slab, beams, shine, puff, billow, flames, robot, robotAt, robotLook, robotRig, solidsOf, kaleido, crown, figure, fillLit, css,
     fbm, raster, globe, blackHole, lightPath, lens, dotMatrix, vec: { add, sub, dot, cross, norm, mix: mid3, mul, app } };
 })(typeof window !== 'undefined' ? window : globalThis);
