@@ -554,7 +554,8 @@
   const scaleNow = () => scale0 || (scale0 = min(root.innerWidth || 1000, root.innerHeight || 1000) / 1000);
   // faces(c, P, mesh, place, L, o) -> [{ d, draw }]: the faces of a placed mesh that the camera sees, for paint(). place is
   // { at: [x, y, z], turn: [rx, ry, rz] or R (a matrix), scale }. o: { look (materials by name), alpha, seam, detail
-  // (false skips detail painters), tint, lean (see leanFaces: for scenes with thousands of faces) }.
+  // (false skips detail painters), tint, lean (see leanFaces: for scenes with thousands of faces), only (with lean:
+  // what depth.only gave, for the part number `part` of it) }.
   function faces(c, P, M, place = {}, L, o = {}) {
     if (o.lean) return leanFaces(c, P, M, place, L, o);
     const at = place.at || [0, 0, 0], R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, out = [], look = o.look || {}, alpha = o.alpha ?? 1;
@@ -607,7 +608,7 @@
   // whatever lies wholly outside it is dropped, a whole mesh at a time where it can be. px is canvas pixels per stage unit.
   // Each face is painted once, grown by half a seam, instead of filled and then outlined, and a face only a few pixels
   // wide gets one flat colour, not a gradient. The picture stays as it was but for a shade here and there.
-  let room = 0, QX, QY, QZ, KX, KY, KN, KM, KR, KG, KB; const ex = new Float64Array(64), ey = new Float64Array(64), ox = new Float64Array(64), oy = new Float64Array(64), er = new Float64Array(64), eg = new Float64Array(64), eb = new Float64Array(64), inkOf = new Map();
+  let room = 0, QT, QX, QY, QZ, KX, KY, KN, KM, KR, KG, KB; const ex = new Float64Array(64), ey = new Float64Array(64), ox = new Float64Array(64), oy = new Float64Array(64), er = new Float64Array(64), eg = new Float64Array(64), eb = new Float64Array(64), inkOf = new Map();
   const ink8 = (r, g, b) => { const k = (r * 255 | 0) << 16 | (g * 255 | 0) << 8 | (b * 255 | 0); let s = inkOf.get(k); if (!s) { if (inkOf.size > 30000) inkOf.clear(); inkOf.set(k, s = 'rgb(' + (k >> 16) + ',' + (k >> 8 & 255) + ',' + (k & 255) + ')'); } return s; };
   // One face, ready to paint: its corners, and one colour or two with the line they run along. The numbers live in one long
   // ring (a frame uses a small part of it), so a face costs one small object; paint it in the frame that made it.
@@ -633,7 +634,7 @@
   }
   const ballOf = M => M.ball ||= (() => { let a = [Infinity, Infinity, Infinity], b = [-Infinity, -Infinity, -Infinity], r = 0; for (const v of M.V) for (let i = 0; i < 3; i++) { if (v[i] < a[i]) a[i] = v[i]; if (v[i] > b[i]) b[i] = v[i]; } const m = mid3(a, b, 0.5); for (const v of M.V) r = max(r, (v[0] - m[0]) ** 2 + (v[1] - m[1]) ** 2 + (v[2] - m[2]) ** 2); return [...m, sqrt(r)]; })();
   function leanFaces(c, P, M, place, L, o) {
-    const at = place.at || [0, 0, 0], R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, out = [], look = o.look || {}, alpha = o.alpha ?? 1, box = o.lean, nV = M.V.length;
+    const at = place.at || [0, 0, 0], R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, out = [], look = o.look || {}, alpha = o.alpha ?? 1, box = o.lean, nV = M.V.length, only = o.only; let fi = only ? (only.at[o.part || 0]) - 1 : 0;
     if (alpha <= 0 || !nV) return out;
     const { x0, y0, x1, y1, px, grain = 1 } = box, f = P.f, near = P.near, e = P.pos, cy = cos(P.yaw), sy = sin(P.yaw), cp = cos(P.pitch), sp = sin(P.pitch), [r0, r1, r2, r3, r4, r5, r6, r7, r8] = R;
     // Is any of it in the box? Its ball is enough to tell for most of what is out of sight.
@@ -641,11 +642,12 @@
     { const dx = at[0] + (r0 * b[0] + r1 * b[1] + r2 * b[2]) * s - e[0], dy = at[1] + (r3 * b[0] + r4 * b[1] + r5 * b[2]) * s - e[1], dz = at[2] + (r6 * b[0] + r7 * b[1] + r8 * b[2]) * s - e[2], vx = dx * cy - dz * sy, z1 = dx * sy + dz * cy, vy = dy * cp - z1 * sp, vz = dy * sp + z1 * cp;
       if (vz + rad <= near) return out;
       if (vz - rad > near) { const n1 = f / (vz - rad), n2 = f / (vz + rad), hi = v => max(v * n1, v * n2), lo = v => min(v * n1, v * n2), l = lo(vx - rad), r = hi(vx + rad), t = -hi(vy + rad), d = -lo(vy - rad); if (l > x1 || r < x0 || t > y1 || d < y0) return out; inside = l > x0 && r < x1 && t > y0 && d < y1; } }
-    if (nV > room) { room = nV * 2; [QX, QY, QZ, KX, KY, KR, KG, KB] = [0, 0, 0, 0, 0, 0, 0, 0].map(() => new Float64Array(room)); KN = new Array(room).fill(null); KM = new Array(room).fill(null); }
-    for (let i = 0; i < nV; i++) {
+    if (nV > room) { room = nV * 2; [QX, QY, QZ, KX, KY, KR, KG, KB] = [0, 0, 0, 0, 0, 0, 0, 0].map(() => new Float64Array(room)); KN = new Array(room).fill(null); KM = new Array(room).fill(null); QT = new Uint8Array(room); }
+    const corner = i => {
       const v = M.V[i], x = v[0], y = v[1], z = v[2], dx = at[0] + (r0 * x + r1 * y + r2 * z) * s - e[0], dy = at[1] + (r3 * x + r4 * y + r5 * z) * s - e[1], dz = at[2] + (r6 * x + r7 * y + r8 * z) * s - e[2], z1 = dx * sy + dz * cy, vz = dy * sp + z1 * cp;
       QX[i] = dx * cy - dz * sy; QY[i] = dy * cp - z1 * sp; QZ[i] = vz; KN[i] = null; if (vz > near) { KX[i] = f * QX[i] / vz; KY[i] = -f * QY[i] / vz; }
-    }
+    };
+    if (only) QT.fill(0, 0, nV); else for (let i = 0; i < nV; i++) corner(i); // with faces left out, only the corners that are used
     const B = o.beams || beams(L, e), scale1 = scaleNow(), tiny = 2.4 / (scale1 * scale1 + 0.1), seam = o.seam ?? 1.1, grow = seam > 0 ? max(seam, 0.85 * seam / scale1) / 2 : 0;
     const ax = at[0], ay = at[1], az = at[2], lightAt = (i, n, m) => { // into KR, KG and KB
       if (KN[i] === n && KM[i] === m) return;
@@ -656,8 +658,10 @@
     // A bent face (depth.tree marks them) still shows while either half of it is turned to the eye.
     const turned = n => { for (let i = 1; i < n - 1; i++) if ((ex[i] - ex[0]) * (ey[i + 1] - ey[0]) - (ex[i + 1] - ex[0]) * (ey[i] - ey[0]) < 0) return true; return false; };
     for (const fc of M.F) {
+      if (only && !only.f[++fi]) continue;
       const m = typeof fc.m === 'string' ? look[fc.m] : fc.m; if (!m) continue;
       const idx = fc.v; let n = idx.length; if (n > 60) { for (const q of faces(c, P, { V: M.V, F: [fc] }, place, L, { ...o, lean: null })) { q.f = fc; out.push(q); } continue; }
+      if (only) for (let i = 0; i < n; i++) if (!QT[idx[i]]) { QT[idx[i]] = 1; corner(idx[i]); }
       let hit = 0, vx = 0, vy = 0, vz = 0, A = 0;
       for (let i = 0; i < n; i++) { const j = idx[i]; if (QZ[j] > near) hit++; vx += QX[j]; vy += QY[j]; vz += QZ[j]; }
       if (!hit) continue;
@@ -1744,18 +1748,28 @@
       // skip the search. One that was made for other parts is left aside.
       const [size, ...rest] = plan.split(' '); if (+size === all.length) told = rest;
       build(all);
-      return { nodes, of, parts, eps, get plan() { return [all.length, ...nodes.map((_, i) => took[i] ?? told?.[i] ?? '')].join(' '); } };
+      let pieces = 0; for (const M of parts) for (const f of M.F) for (const g of of.get(f) || []) g.no ??= pieces++; // numbered, for `only`
+      return { nodes, of, parts, eps, pieces, get plan() { return [all.length, ...nodes.map((_, i) => took[i] ?? told?.[i] ?? '')].join(' '); } };
+    }
+    // What a season knows to be hidden, for a film whose camera path is known: p holds 1 at pat + n where piece n of this tree (or of
+    // the mesh of a body) may show. -> what faces(), body() and paint() take as `only`, with at[i] the first face of part i, or null
+    // when nothing shows.
+    function only(T, p, pat, was) {
+      T = ready(T); let k = 0, any = 0; const n = T.parts.reduce((s, M) => s + M.F.length, 0), f = was?.f || new Uint8Array(n), at = [];
+      for (const M of T.parts) { at.push(k); for (const fc of M.F) { let v = 0; for (const g of T.of.get(fc) || []) if (p[pat + g.no]) { v = 1; break; } any |= f[k++] = v; } }
+      return any ? { f, p, pat, at, box: boxes(T, p, pat, was?.box) } : null;
     }
     // ---- Movers: { L: pieces from far to near, c, r }. A piece is { it, c } or, where it may be cut, { it, p, cut }. ----
     const BB = new Float64Array(6), grow1 = v => { for (let k = 0; k < 3; k++) { const x = v[k]; if (x < BB[k]) BB[k] = x; if (x > BB[k + 3]) BB[k + 3] = x; } };
     const ballOf = L => { BB.fill(Infinity, 0, 3); BB.fill(-Infinity, 3); for (const g of L) if (g.p) for (const v of g.p) grow1(v); else grow1(g.c); const x = (BB[3] - BB[0]) / 2, y = (BB[4] - BB[1]) / 2, z = (BB[5] - BB[2]) / 2; return { c: [BB[0] + x, BB[1] + y, BB[2] + z], r: sqrt(x * x + y * y + z * z), half: [x, y, z] }; };
     // A moving mesh is put in its own true order by a tree of its own, made once; other movers beside it are sorted by the same tree.
-    const treeOf = M => M.tree1 ||= tree([M], { eps: 0.1, tries: 16, slack: M.slack ?? 3, sides: 130 });
+    const treeOf = M => M.tree1 ||= tree([M], { eps: 0.1, tries: 16, slack: M.slack ?? 3, sides: 130, plan: M.plan || '' });
+    const ready = T => { if (!T.nodes) T = treeOf(T); if (!T.Q) { const S = openAt(T); T.spare.push(S); } return T; }; // made ahead of the shot that needs it
     function body(P, items, M, place = {}, o = {}) {
       let floor = o.floor;
       const R = place.R || (place.turn ? turn(...place.turn) : ONE), s = place.scale || 1, at = place.at || [0, 0, 0], L = [], list = [], T = treeOf(M), mine = openAt(T), cache = [];
-      const planes = id => cache[id] ||= (q => { const n = app(R, q); return [n[0], n[1], n[2], q[3] * s + dot(n, at)]; })(T.nodes[id].q);
-      for (const it of items) { const H1 = T.of.get(it.f); if (H1) for (const g of H1) { g.it = it; putAt(mine, g.node, g); } }
+      const planes = id => cache[id] ||= (q => { const n = app(R, q); return [n[0], n[1], n[2], q[3] * s + dot(n, at)]; })(T.nodes[id].q), wall = q => { const n = app(R, q); return [n[0], n[1], n[2], q[3] * s + dot(n, at)]; };
+      for (const it of items) { const H1 = T.of.get(it.f); if (H1) for (const g of H1) if (!o.only || o.only.p[o.only.pat + g.no]) { g.it = it; putAt(mine, g.node, g); } }
       const d1 = sub(P.pos, at), eye = [(R[0] * d1[0] + R[3] * d1[1] + R[6] * d1[2]) / s, (R[1] * d1[0] + R[4] * d1[1] + R[7] * d1[2]) / s, (R[2] * d1[0] + R[5] * d1[1] + R[8] * d1[2]) / s]; // the eye, as the mesh sees it
       if (floor !== undefined) { const b = T.ball ||= boxOf(M.V), h = [0, 1, 2].map(i => (b[i + 3] - b[i]) / 2); if (at[1] + s * (R[3] * (b[0] + h[0]) + R[4] * (b[1] + h[1]) + R[5] * (b[2] + h[2]) - abs(R[3]) * h[0] - abs(R[4]) * h[1] - abs(R[5]) * h[2]) > floor) floor = undefined; }
       readAt(mine, eye, (H1, atom) => { if (atom) H1.sort(byFar); for (const h of H1) list.push(h); });
@@ -1766,28 +1780,47 @@
         if (o.cut || g.cut || floor !== undefined) {
           let p = (g.cut ? g.p : it.f.v.map(i => M.V[i])).map(out), cut = g.cut;
           if (floor !== undefined) { const k = sideOf(p, [0, 1, 0, floor], 0.01); if (k < 0) continue; if (k === 2) { p = split(p, 0.01)[0]; cut = true; if (p.length < 3) continue; } }
-          L.push({ it, p, cut, keep: !o.cut, at1: g.node });
-        } else { let x = 0, y = 0, z = 0; const v = it.f.v, n = v.length; for (const i of v) { const q = M.V[i]; x += q[0]; y += q[1]; z += q[2]; } L.push({ it, c: out([x / n, y / n, z / n]), at1: g.node }); }
+          L.push({ it, p, cut, keep: !o.cut, at1: g.node, no: g.no });
+        } else { let x = 0, y = 0, z = 0; const v = it.f.v, n = v.length; for (const i of v) { const q = M.V[i]; x += q[0]; y += q[1]; z += q[2]; } L.push({ it, c: out([x / n, y / n, z / n]), at1: g.node, no: g.no }); }
       }
-      return L.length ? { L, ...ballOf(L), T, planes, eye } : null;
+      return L.length ? { L, ...ballOf(L), T, planes, wall, eye, box: o.only?.box } : null;
     }
     const spot = (P, at, draw, lift = 0) => { const v = sub(P.pos, at), l = hypot(...v) || 1, p = lift ? add(at, v, min(lift, l * 0.9) / l) : at; return { L: [{ c: p, it: { draw } }], c: p, r: 0 }; };
     // A flat patch that lies in the tree as a face f of a mesh with no material, corners p: painted here in a colour of the moment.
     const patch = (c, f, p, col, mode) => ({ f, p, c, mode, dye: () => col });
-    const shape = (p, draw) => { const L = [{ p, it: { draw, own: true }, cut: false }]; return { L, ...ballOf(L) }; };
+    const shape = (p, draw, keep = false) => { const L = [{ p, it: { draw, own: true }, cut: false, keep }]; // keep: never cut, it goes by its middle
+       return { L, ...ballOf(L) }; };
     const group = A => { const L = A.flatMap(m => m ? m.L : []); return L.length ? { L, ...ballOf(L) } : null; };
-    // Send a mover down the tree, whole while it lies on one side of the planes, then piece by piece.
-    function send(T, m, S, id, planes) {
-      const nodes = T.nodes;
-      for (;;) {
-        const n = nodes[id], q = planes ? planes(id) : n.q, h = over(q, m.c); let side = m.r === 0 || abs(h) >= abs(q[0]) * m.half[0] + abs(q[1]) * m.half[1] + abs(q[2]) * m.half[2] ? h >= 0 : null;
-        if (side === null) {
-          const A = [], B = []; for (const g of m.L) { if (!g.p || g.keep || n.wall) { // the walls round a lump cut nothing
-              { let h1 = 0; if (g.p) for (const v of g.p) h1 += over(q, v); else h1 = over(q, g.c); (h1 >= 0 ? A : B).push(g); } continue; } const s = sideOf(g.p, q, T.eps); if (s === 2) { const [f, b] = split(g.p, T.eps), least = g.p.length > 2 ? 2 : 1; if (f.length > least) A.push({ ...g, p: f, cut: true }); if (b.length > least) B.push({ ...g, p: b, cut: true }); } else (s >= 0 ? A : B).push(g); }
-          if (!B.length) side = true; else if (!A.length) side = false;
-          else { for (const [L, k] of [[A, 1], [B, 0]]) { const x = { ...m, L, ...ballOf(L) }, to = k ? n.f : n.b; if (to < 0) gapAt(S, id * 2 + k, x); else send(T, x, S, to, planes); } return; }
+    // Which side of the wall q a mover is on: 1, 0, or 2 for both. out(q, m): how much of its box lies beyond the wall, 0 to 1.
+    const reach = (q, m) => abs(q[0]) * m.half[0] + abs(q[1]) * m.half[1] + abs(q[2]) * m.half[2];
+    const out = (q, m) => { const h = over(q, m.c); if (m.r === 0) return h >= 0 ? 1 : 0; const e = reach(q, m); return h >= e ? 1 : h <= -e ? 0 : (h + e) / (2 * e); };
+    // The mover parted at the wall q, into one for each side; a side with nothing on it is null.
+    function part(q, m, eps, wall, two) {
+      const h = over(q, m.c); two[0] = two[1] = null; if (m.r === 0 || abs(h) >= reach(q, m)) { two[h >= 0 ? 1 : 0] = m; return two; }
+      const A = [], B = [];
+      for (const g of m.L) {
+        if (!g.p || g.keep || wall) { let h1 = 0; if (g.p) for (const v of g.p) h1 += over(q, v); else h1 = over(q, g.c); (h1 >= 0 ? A : B).push(g); continue; } // the walls round a lump cut nothing
+        const s = sideOf(g.p, q, eps); if (s === 2) { const [f, b] = split(g.p, eps), least = g.p.length > 2 ? 2 : 1; if (f.length > least) A.push({ ...g, p: f, cut: true }); if (b.length > least) B.push({ ...g, p: b, cut: true }); } else (s >= 0 ? A : B).push(g);
+      }
+      if (!B.length) two[1] = m; else if (!A.length) two[0] = m; else { two[1] = { ...m, L: A, ...ballOf(A) }; two[0] = { ...m, L: B, ...ballOf(B) }; } return two;
+    }
+    // Send movers down the tree together. Before a branch takes them, whatever lies clear of the branch's own box is set aside at the
+    // box's wall (S.aside), so the planes inside, which have no end, never cut it; a branch that shows nothing takes them as they are.
+    const SIX = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]], TWO = [null, null];
+    function send(T, Ms, S, id, host, box = T.box) {
+      const n = T.nodes[id];
+      while (Ms.length) {
+        if (S.solid[id] !== S.t) { S.whole[id] = Ms; S.sent[id] = S.t; markAt(S, id); return; }
+        // The wall of the box that keeps the most away from the branch.
+        let all = 0, best = null, most = 0; for (const m of Ms) if (m.r) all += m.L.length;
+        if (all > 3) for (let k = 0; k < 6; k++) { const v = box[id * 6 + (k + 3) % 6], l = SIX[k], q0 = [l[0], l[1], l[2], (k < 3 ? v : -v) + 0.05], q = host ? host.wall(q0) : q0; let w = 0; for (const m of Ms) if (m.r) w += m.L.length * out(q, m); if (w > most) { most = w; best = q; } }
+        if (best && most > all * 0.12 && most > 2) {
+          const away = [], left = []; for (const m of Ms) { part(best, m, T.eps, false, TWO); if (TWO[1]) away.push(TWO[1]); if (TWO[0]) left.push(TWO[0]); }
+          if (away.length) { if (S.has[id] !== S.t) { S.has[id] = S.t; S.aside[id] = []; markAt(S, id); } S.aside[id].push(best, away); Ms = left; continue; }
         }
-        const to = side ? n.f : n.b; if (to < 0) { gapAt(S, id * 2 + (side ? 1 : 0), m); return; } id = to;
+        const q = host ? host.planes(id) : n.q, F = [], B = []; for (const m of Ms) { part(q, m, T.eps, n.wall, TWO); if (TWO[1]) F.push(TWO[1]); if (TWO[0]) B.push(TWO[0]); }
+        for (const [L, to, k] of [[F, n.f, 1], [B, n.b, 0]]) if (L.length) { if (to < 0) for (const m of L) gapAt(S, id * 2 + k, m); else send(T, L, S, to, host, box); }
+        return;
       }
     }
     const on2 = (P, p) => { const v = space.clipNear(p.map(P.view), P.near); return v.length < min(3, p.length) ? null : v.map(w => { const s = P.screen(w); return [s[0], s[1], w[2]]; }); };
@@ -1823,27 +1856,37 @@
       if (it.dye) { c.fillStyle = it.dye(); path1(c, n, 0.55); c.globalCompositeOperation = it.mode; c.fill(); c.globalCompositeOperation = 'source-over'; return; }
       c.save(); path1(c, n, 0.55); c.clip(); it.draw(null, [l, t, r, u]); c.restore();
     }
-    function paintAll(P, T, items, movers = [], box = null) {
+    function paintAll(P, T, items, movers = [], box = null, only = null) {
       view = box; eye1.P = null; look1(P);
       if (!T.nodes.length) return; const S = openAt(T), e = P.pos; turn1++;
-      for (const it of items) { const L = T.of.get(it.f); if (L) for (const g of L) if (!it.f.bent || !g.q || over(g.q, e) > 0) { if (g.seen === turn1) putAt(S, g.node, { ...g, it }); else { g.seen = turn1; g.it = it; putAt(S, g.node, g); } } } // two layers may lie on one face
-      for (const m of movers) if (m) send(T, m, S, 0);
-      readAt(S, e, (L, atom) => { if (atom) L.sort(byFar); for (const g of L) show(P, g); }, M => mixed(P, M)); if (open1) shut1();
+      for (const it of items) { const L = T.of.get(it.f); if (L) for (const g of L) if ((!only || only.p[only.pat + g.no]) && (!it.f.bent || !g.q || over(g.q, e) > 0)) { if (g.seen === turn1) putAt(S, g.node, { ...g, it }); else { g.seen = turn1; g.it = it; putAt(S, g.node, g); } } } // two layers may lie on one face
+      send(T, movers.filter(m => m), S, 0, null, only?.box);
+      readAt(S, e, (L, atom) => { if (atom) L.sort(byFar); for (const g of L) show(P, g); }, M => mixed(P, M), e); if (open1) shut1();
+    }
+    // The box round all that hangs below each node, of the pieces that may show (p, pat: see only).
+    function boxes(T, p, pat, B = new Float64Array(T.nodes.length * 6)) {
+      for (let i = 0; i < B.length; i += 6) for (let k = 0; k < 3; k++) { B[i + k] = Infinity; B[i + k + 3] = -Infinity; }
+      if (!T.all) { T.all = [...new Set([...T.of.values()].flat())]; for (const g of T.all) g.box = boxOf(g.p); }
+      for (const g of T.all) if (!p || p[pat + g.no]) { const b = g.box, o = g.node * 6; for (let k = 0; k < 3; k++) { if (b[k] < B[o + k]) B[o + k] = b[k]; if (b[k + 3] > B[o + k + 3]) B[o + k + 3] = b[k + 3]; } }
+      for (let i = T.nodes.length - 1; i > 0; i--) { const u = T.up[i] * 6; if (u >= 0) for (let k = 0; k < 3; k++) { if (B[i * 6 + k] < B[u + k]) B[u + k] = B[i * 6 + k]; if (B[i * 6 + k + 3] > B[u + k + 3]) B[u + k + 3] = B[i * 6 + k + 3]; } }
+      return B;
     }
     // One reading of a tree. What is to be painted is put at its nodes (putAt) and in the gaps, the spaces beside a node where no
     // node is (gapAt, id * 2 + side); then readAt goes through it from far to near, down only the branches that hold something.
     // The lists are kept from frame to frame, a set for each reading that is open at the same time.
     let turn1 = 0; const byFar = (a, b) => b.it.d - a.it.d;
     function openAt(T) {
-      if (!T.Q) { const N = T.nodes.length; T.Q = new Float64Array(N * 4); T.kid = new Int32Array(N * 2); T.up = new Int32Array(N).fill(-1); T.spare = []; T.nodes.forEach((n, i) => { for (let k = 0; k < 4; k++) T.Q[i * 4 + k] = n.q[k]; T.kid[i * 2] = n.b; T.kid[i * 2 + 1] = n.f; if (n.f >= 0) T.up[n.f] = i; if (n.b >= 0) T.up[n.b] = i; }); }
-      const N = T.nodes.length, S = T.spare.pop() || { T, t: 0, used: new Int32Array(N), full: new Int32Array(N), held: new Int32Array(N * 2), L: new Array(N), G: new Array(N * 2) }; S.t++; return S;
+      if (!T.Q) { const N = T.nodes.length; T.Q = new Float64Array(N * 4); T.kid = new Int32Array(N * 2); T.up = new Int32Array(N).fill(-1); T.spare = []; T.nodes.forEach((n, i) => { for (let k = 0; k < 4; k++) T.Q[i * 4 + k] = n.q[k]; T.kid[i * 2] = n.b; T.kid[i * 2 + 1] = n.f; if (n.f >= 0) T.up[n.f] = i; if (n.b >= 0) T.up[n.b] = i; }); T.box = boxes(T); }
+      const N = T.nodes.length, S = T.spare.pop() || { T, t: 0, used: new Int32Array(N), full: new Int32Array(N), held: new Int32Array(N * 2), solid: new Int32Array(N), sent: new Int32Array(N), has: new Int32Array(N), L: new Array(N), G: new Array(N * 2), whole: new Array(N), aside: new Array(N) }; S.t++; return S;
     }
     const markAt = (S, id) => { const a = S.used, t = S.t, up = S.T.up; while (id >= 0 && a[id] !== t) { a[id] = t; id = up[id]; } };
-    function putAt(S, id, g) { if (S.full[id] !== S.t) { S.full[id] = S.t; markAt(S, id); if (S.L[id]) S.L[id].length = 0; else S.L[id] = []; } S.L[id].push(g); }
+    function putAt(S, id, g) { if (S.full[id] !== S.t) { S.full[id] = S.t; markAt(S, id); { const a = S.solid, t = S.t, up = S.T.up; let i = id; while (i >= 0 && a[i] !== t) { a[i] = t; i = up[i]; } } if (S.L[id]) S.L[id].length = 0; else S.L[id] = []; } S.L[id].push(g); }
     function gapAt(S, k, m) { if (S.held[k] !== S.t) { S.held[k] = S.t; markAt(S, k >> 1); S.G[k] = []; } S.G[k].push(m); }
-    function readAt(S, e, visit, gap) {
-      const { t, used, full, held, L, G } = S, { Q, kid } = S.T, x = e[0], y = e[1], z = e[2];
-      const go = id => {
+    function readAt(S, e, visit, gap, eye = e) {
+      const { t, used, full, held, sent, has, L, G } = S, { Q, kid } = S.T, x = e[0], y = e[1], z = e[2];
+      const go = (id, at = 0) => {
+        if (has[id] === t && at < S.aside[id].length) { const A = S.aside[id], near = over(A[at], eye) > 0; if (!near) gap(A[at + 1]); go(id, at + 2); if (near) gap(A[at + 1]); return; } // set aside at a wall of its box
+        if (sent[id] === t) { gap(S.whole[id]); return; }
         const q = id * 4, near = Q[q] * x + Q[q + 1] * y + Q[q + 2] * z > Q[q + 3] ? 1 : 0, k = id * 2 + 1 - near, a = kid[k], b = kid[k ^ 1];
         if (a >= 0) { if (used[a] === t) go(a); } else if (held[k] === t) gap(G[k]);
         if (full[id] === t) visit(L[id], S.T.nodes[id].atom);
@@ -1851,26 +1894,17 @@
       };
       if (used[0] === t) go(0); S.T.spare.push(S);
     }
-    // Movers that share a space: clear of each other they go by the side of the gap between them the eye is on; if they meet,
-    // the largest one's tree sorts the rest.
-    const GAP = { nodes: [{ q: null, f: -1, b: -1 }], eps: 0.1 };
+    // Movers that share a space: the largest one's tree sorts the rest.
     function mixed(P, M) {
       if (M.length === 1) { for (const g of M[0].L) show(P, g); return; }
       { const top = M.filter(m => m.last); if (top.length && top.length < M.length) { mixed(P, M.filter(m => !m.last)); mixed(P, top); return; } } // last: a cloud that lies over all else in its space
       let host = null; for (const m of M) if (m.T && (!host || m.L.length > host.L.length)) host = m; const e = P.pos;
       if (!host) { M.sort((a, b) => hypot(...sub(b.c, e)) - hypot(...sub(a.c, e))); for (const m of M) for (const g of m.L) show(P, g); return; }
-      // Clear of the host: everything parts at the wall between the two, since a third may reach round it.
-      for (const m of M) if (m !== host) {
-        const v = sub(m.c, host.c), l = hypot(...v); if (l <= m.r + host.r) continue;
-        const n = [v[0] / l, v[1] / l, v[2] / l], q = [...n, dot(n, host.c) + host.r + (l - m.r - host.r) / 2], two = [[], []]; GAP.nodes[0].q = q;
-        const S = openAt(GAP); for (const x of M) if (x === host) gapAt(S, 0, x); else if (x === m) gapAt(S, 1, x); else send(GAP, x, S, 0); two[0] = S.G[0]; two[1] = S.G[1]; GAP.spare.push(S);
-        const near = over(q, e) > 0 ? 1 : 0; mixed(P, two[1 - near]); mixed(P, two[near]); return;
-      }
-      const S = openAt(host.T); for (const m of M) if (m !== host) send(host.T, m, S, 0, host.planes);
-      for (const g of host.L) putAt(S, g.at1, g);
-      readAt(S, host.eye, L => { for (const g of L) show(P, g); }, M1 => mixed(P, M1));
+      const S = openAt(host.T); for (const g of host.L) putAt(S, g.at1, g);
+      send(host.T, M.filter(m => m !== host), S, 0, host, host.box);
+      readAt(S, host.eye, L => { for (const g of L) show(P, g); }, M1 => mixed(P, M1), e);
     }
-    return { bake, tree, body, spot, shape, patch, group, paint: paintAll };
+    return { bake, tree, body, spot, shape, patch, group, only, ready, paint: paintAll };
   })();
 
   kit.canvas.model = { turn, mat, mats, lamps, shadeAt, block, surface, loft, lathe, ball, tube, plate, star, join, move, mirror, over, warp, texture, drawing, grain,
