@@ -34,7 +34,7 @@ const at = new Map(SHEET.map((k, i) => [k, i])), seat = new Map(TEAM.map((k, i) 
 const sheets = new Map();
 let arrived = null;
 export const onCrew = f => { arrived = f; };
-function sheet(name) {
+export function sheet(name) {
   if (!sheets.has(name)) {
     const entry = { ok: false, pic: new Image() }; entry.ready = new Promise(done => { entry.done = done; });
     entry.pic.decoding = 'async';
@@ -46,24 +46,34 @@ function sheet(name) {
 }
 // Resolves once a stage's crew and the team are here, for a scene that can't wait for them later.
 export const crewReady = era => Promise.all([sheet('crew-' + era.sheet).ready, sheet('team').ready]);
-const cell = (s, k) => ({ pic: s.pic, x: k % COLS * CELL.w, y: Math.floor(k / COLS) * CELL.h });
-export function team(id) { const s = sheet('team'); return s.ok ? cell(s, seat.get(id) ?? 0) : null; }
-// The couple under the mistletoe: their own picture, asked for only while it hangs.
-export function couple() { const s = sheet('couple'); return s.ok ? s.pic : null; }
+// kind: 'crew', or the first letters of a team id; pose without it. They say where the head is, for a hat.
+const cell = (s, k, kind, pose) => ({ pic: s.pic, x: k % COLS * CELL.w, y: Math.floor(k / COLS) * CELL.h, kind, pose, n: k });
+// The top of someone's head in their cell: [x, y] in its pixels.
+const TOPS = { crew: 30, officer: 25, e: 38, s: 31, d: 31, c: 24, x: 28, r0: 29, r1: 31, r2: 36, r3: 27, r4: 38, m: 53 };
+export const headOf = who => who.bare || who.pose === 'weld' || who.pose?.startsWith('part') ? null : [who.pose?.startsWith('walk') ? 82 : 74.5, (who.pose === 'sit' ? 53 : who.top ?? TOPS[who.kind] ?? 30) - (who.pose?.startsWith('walk') ? 2 : 0)];
+// What the whole crew is up to on a holiday (js/base/party.js): hats(c, who, x, y, k) draws one on a head at (x, y), k
+// screen pixels to a cell's pixel; asleep: everybody lies down where they were.
+export const mood = { hats: null, asleep: null };
+export function team(id) { const s = sheet('team'); return s.ok ? cell(s, seat.get(id) ?? 0, id[0] === 'r' ? id.slice(0, 2) : id[0], id.slice(/^[rm]/.test(id) ? 2 : 1)) : null; }
 // Crew member i in the stage's overalls, in a pose: { pic, x, y } to hand to stand(), or null until the sheet is in.
 export function crew(era, i, pose, kind = 'worker') {
   const s = sheet('crew-' + era.sheet);
   if (!s.ok) return null;
   const k = at.get(kind === 'officer' ? 'o' + pose : kind === 'welder' ? 'x' + pose : 'w' + i % 3 + pose) ?? at.get('w0stand');
-  return cell(s, k);
+  return cell(s, k, kind === 'officer' ? 'officer' : kind === 'welder' ? 'x' : 'crew', pose);
 }
 export const putCrew = (c, who, x, y, w, h) => c.drawImage(who.pic, who.x, who.y, CELL.w, CELL.h, x, y, w, h);
 // Stand someone in a room: tall is their height in world pixels.
 export function stand(c, e, who, x, y, z, tall, { flip = false, shade = 0.42, alpha = 1 } = {}) {
   if (!who) return;
+  if (mood.asleep && who.kind !== 'm') { mood.asleep(c, e, who, x, y, z, tall); return; }
   if (shade) blot(c, e, x, y, z, tall * 0.26, shade * alpha);
   e.cut(c, who.pic, x, y, z, tall * FRAME.tall, { flip, foot: FRAME.foot, alpha, w: tall * FRAME.tall * FRAME.ratio, part: [who.x, who.y, CELL.w, CELL.h] });
+  if (!mood.hats) return;
+  const top = headOf(who), k = tall * FRAME.tall / CELL.h * e.s(z); if (!top) return;
+  mood.hats(c, who, e.X(x, z) + (top[0] - CELL.w / 2) * k * (flip ? -1 : 1), e.Y(y, z) - (CELL.h * (1 - FRAME.foot) - top[1]) * k, k * (flip ? -1 : 1));
 }
+export const CELLS = CELL;
 export function blot(c, e, x, y, z, r, a = 0.4, flat = 0.24) {
   const s = e.s(z), X = e.X(x, z), Y = e.Y(y, z), tilt = clamp(Math.abs(e.cam.y - y) / e.D, 0.04, 0.5);
   c.save(); c.translate(X, Y); c.scale(1, Math.max(0.06, Math.min(flat, tilt))); glow(c, 0, 0, r * s * 1.7, '#000000', a); glow(c, 0, 0, r * s, '#000000', a); c.restore();
@@ -77,7 +87,7 @@ export function pace(t, { x0, x1, v = 34, wait = 2.5, off = 0 }) {
   return { x: x0, dir: Math.sign(x0 - x1), walking: false, step: 0, rest: (q - 2 * run - wait) / wait };
 }
 export function walker(c, e, era, i, opts, { y = 0, z = 100, tall = 58, kind = 'worker', rest = 'board' } = {}) {
-  const w = pace(e.t, opts);
+  const w = mood.asleep ? { x: opts.x0, dir: 1, walking: false } : pace(e.t, opts);
   // side on, the cut-out faces left, so walking right is its mirror
   const who = w.walking ? crew(era, i, 'walk' + Math.floor(frac(w.step) * STEPS), kind) : crew(era, i, rest, kind);
   stand(c, e, who, w.x, y, z, tall, { flip: w.dir > 0 });

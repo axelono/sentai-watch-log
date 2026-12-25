@@ -210,5 +210,5 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     again();
     const show = () => { pretend = remodelPreview; again(); };
     if (base && !matchMedia('(prefers-reduced-motion: reduce)').matches) await openingOf(remodelPreview, null, show); else show();
-  }));
+  })).then(async () => { await ready; if (!previewId && !remodelPreview) await base?.welcomeYear(); }); // the first visit of a new year sees midnight (js/base/midnight.js)
 }

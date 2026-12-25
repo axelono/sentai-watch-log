@@ -4,6 +4,8 @@ import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, 
 import { models, crew, stand, walker, panel, girder, hazard, pipe, lampStrip, shaft, monitor, once, machine, flatFont, screenFont, blot } from './props.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
+import { deckFestive, deckBack, deckFront } from './festive.js';
+import { events } from './events.js';
 
 export const deck = {
   slab: slabHeight,
@@ -28,9 +30,9 @@ export const deck = {
     });
     // a gallery at the back with people crossing
     for (let i = 0; i < (full ? 3 : 2); i++) walker(c, e, era, i + 1, { x0: -half * (0.8 - i * 0.2), x1: half * (0.75 - i * 0.3), v: 30 + i * 6, off: i * 13, wait: 5 }, { z: Z * (0.86 - i * 0.12), tall: 66 * k + 8, kind: i === 1 ? 'officer' : 'worker' });
-    hang(c, e, era, top, k);
+    deckBack(c, e, top); hang(c, e, era, top, k);
     desks(c, e, era, L, k);
-    lip(c, e, era); drawLift(c, e, era);
+    deckFront(c, e); events(c, e, 'deck'); lip(c, e, era); drawLift(c, e, era);
     c.restore();
     walls(c, e, era); slab(c, e, era, '1F · HANGAR');
   },
@@ -57,6 +59,7 @@ function hang(c, e, era, top, k) {
       if (i === (n - 1) / 2) { g.fillStyle = '#0c1512'; g.fillRect(x - ww / 2, y, ww, h); g.fillStyle = era.lampHot; g.textAlign = 'center'; g.font = flatFont(h * 0.5); g.fillText('ON AIR', x, y + h * (full ? 0.46 : 0.68)); if (full) { g.font = screenFont(h * 0.24); g.fillStyle = era.screen; g.fillText(String(e.state.done).padStart(2, '0') + '/' + e.state.parts + ' ONLINE', x, y + h * 0.82); } }
     }
   });
+  { const x = 0, [X, Y] = e.at(x, top - (full ? 38 : 21), z), s = e.s(z); deckFestive(c, X, Y, w * 0.74 * s, h * s, era); }
   // a slow sweep across the outer monitors
   const u = frac(e.t * 0.07);
   for (let i = 0; i < n; i++) { const x = -o * 1.02 + (i + 0.5) * w, p = e.at(x - w * 0.37 + w * 0.74 * u, top - (full ? 38 : 21), z), s = e.s(z); c.fillStyle = rgba(era.screen, 0.3); c.fillRect(p[0], p[1], 2, h * s); }

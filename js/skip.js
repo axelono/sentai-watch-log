@@ -7,6 +7,7 @@
 import { element } from './dom.js';
 
 let button = null, playing = null;
+// Also used by the timeline of the key previews (js/timeline.js): finish everything that has an end, behind the curtain.
 const finite = a => a.playState !== 'finished' && a.effect?.getComputedTiming().endTime !== Infinity && !a.effect?.target?.closest?.('.skip-curtain,#skip');
 
 function make() {
@@ -36,25 +37,31 @@ export function scene(label) {
   };
 }
 
+export const finishAll = () => { for (const a of document.getAnimations()) if (finite(a)) try { a.finish(); } catch { /* nothing to finish */ } };
+export function dropCurtain() {
+  const curtain = element('div', '');
+  curtain.className = 'skip-curtain';
+  curtain.setAttribute('aria-hidden', 'true');
+  document.body.append(curtain);
+  return { curtain, down: curtain.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, fill: 'forwards' }).finished.catch(() => {}) };
+}
+
 async function skip() {
   const mine = playing;
   if (!mine || mine.skipping) return;
   mine.skipping = true;
   button.hidden = true;
-  const curtain = element('div', '');
-  curtain.className = 'skip-curtain';
-  curtain.setAttribute('aria-hidden', 'true');
+  const { curtain, down } = dropCurtain();
   mine.curtain = curtain;
-  document.body.append(curtain);
-  await curtain.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, fill: 'forwards' }).finished.catch(() => {});
+  await down;
   const run = () => {
     if (mine.over) return;
-    for (const a of document.getAnimations()) if (finite(a)) try { a.finish(); } catch { /* nothing to finish */ }
+    finishAll();
     requestAnimationFrame(run);
   };
   run();
 }
-function lift({ curtain }) {
+export function lift({ curtain }) {
   if (!curtain) return;
   // two frames for the page to draw what comes next, then the curtain goes
   requestAnimationFrame(() => requestAnimationFrame(() => {

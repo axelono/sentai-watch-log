@@ -47,6 +47,8 @@ after(async () => {
 // A fresh browser (empty localStorage) that records every console message, page error and failed request.
 async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preference' } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion });
+  // from January 1 to 6 a first visit plays midnight over the page; only the test about it wants that
+  await context.addInitScript(() => { const d = new Date(); localStorage.setItem('sentai-hq:new-year', d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); });
   const page = await context.newPage();
   const problems = [], logRequests = [];
   page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m) logRequests.push(m[0]); });
@@ -71,6 +73,8 @@ const LOGS = [['real log', '', 'data/sentai.json'], ['sample', '?sample', 'data/
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const looping = page => page.evaluate(() =>
   document.getAnimations().filter(a => a.effect.getComputedTiming().iterations === Infinity).length);
+
+async function until(ask, want) { for (let i = 0; i < 60; i++) { if (await ask() === want) return; await new Promise(done => setTimeout(done, 250)); } assert.equal(await ask(), want); }
 
 for (const [name, query, file] of LOGS) {
   describe(`${name} at 412 px`, () => {
@@ -188,6 +192,45 @@ test('install preview plays through, with one named key image during the turn', 
   await close();
 });
 
+// The timeline of the key previews (js/timeline.js): dragged with a thumb inside an act, on to the last act, back to the
+// first, and let go near the end, with nothing of the skipped acts left on the page.
+for (const id of ['dynaman']) test(`timeline: ${id} jumps on and back, and still ends on the page`, { timeout: 120_000 }, async () => {
+  const { page, problems, close } = await open(`?sample&preview=${id}&fps&t=0:20`);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const now = () => page.evaluate(() => { const [m, s] = document.querySelector('#timeline output').textContent.split(':'); return m * 60 + parseInt(s, 10); });
+  const near = async (t, why) => { for (let i = 0; i < 120; i++) { if (!await page.locator('.skip-curtain').count() && Math.abs(await now() - t) < 6) return; await page.waitForTimeout(250); } assert.fail(`${why}: at ${await now()} s, wanted ${t} s`); };
+  const wake = async () => { if (await page.locator('#timeline.idle').count()) await page.touchscreen.tap(200, 400).catch(() => page.locator('#timeline-tap').click({ position: { x: 200, y: 400 } })); };
+  const slide = page.locator('#timeline input'), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const total = () => slide.evaluate(s => +s.max);
+  async function drag(t) {
+    await wake();
+    const box = await slide.boundingBox(), all = await total(), at = v => box.x + 8 + (box.width - 16) * v / all, y = box.y + box.height / 2, from = at(await now());
+    await touch('touchStart', from, y);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', from + (at(t) - from) * i / 8, y);
+    await touch('touchEnd');
+  }
+  await page.waitForFunction(() => document.querySelector('#timeline:not([hidden])'), null, { timeout: 30_000 });
+  await near(20, '&t=');
+  const all = await total();
+  await drag(35); await near(35, 'inside the act');
+  await wake(); await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  const held = await now(); await page.waitForTimeout(1500); assert.equal(await now(), held, 'paused');
+  await page.getByRole('button', { name: 'Forward 10 seconds' }).click(); await near(held + 10, 'forward 10 s');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await drag(all - 25); await near(all - 25, 'on to the last act');
+  assert.equal(await total(), all, 'the length was known from the start');
+  await drag(12); await near(12, 'back to the first act');
+  await drag(all - 1);
+  await page.waitForFunction(() => !document.getElementById('keys').inert, null, { timeout: 60_000 });
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('foreignObject canvas, .skip-curtain').count(), 0, 'left behind');
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('key-covers')), false);
+  assert.match(await page.locator('body > output').textContent(), /average/);
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 describe('base', () => {
   test('base: a room opens behind every floor, and a wing opening ends with the wing on the page', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample&remodel=20');
@@ -266,6 +309,42 @@ describe('base', () => {
     await page.waitForFunction(() => document.getElementById('panel').hidden, null, { timeout: 5_000 });
     assert.equal(await panel.evaluate(p => p.hasAttribute('popover')), false);
     assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('holidays: a random event plays on its floor, and Pause motion ends it', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?date=2026-12-25T15:00&event=salute:0');
+    const playing = () => page.evaluate(async () => (await import(new URL('js/base/events.js', document.baseURI).href)).playing('salute'));
+    await page.locator('[data-floor="deck"]').scrollIntoViewIfNeeded();
+    await until(playing, true);
+    await page.getByRole('button', { name: 'Pause motion' }).click();
+    await until(playing, false);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('holidays: midnight plays on the first visit of the year, Skip ends it, and a decoration says what it is', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?date=2027-01-02T10:00');
+    await page.locator('canvas.new-year').waitFor({ state: 'attached', timeout: 30_000 });
+    const skip = page.getByRole('button', { name: 'Skip midnight' });
+    await skip.waitFor();
+    await skip.click();
+    await page.locator('canvas.new-year').waitFor({ state: 'detached', timeout: 20_000 });
+    const sheep = page.getByRole('button', { name: 'The robot sheep: what is it?' });
+    await sheep.click();
+    await page.getByRole('button', { name: 'Play midnight again' }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.tap-says').count(), 0);
+    assert.equal(await sheep.evaluate(n => n === document.activeElement), true);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test('holidays: Pause motion and reduced motion keep midnight from playing by itself', { timeout: 60_000 }, async () => {
+    const { page, close } = await open('?date=2027-01-02T10:00', { reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.documentElement.dataset.base === 'open', null, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('canvas.new-year').count(), 0);
     await close();
   });
 
