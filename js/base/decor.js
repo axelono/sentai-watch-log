@@ -50,7 +50,7 @@ export function trinket(g, kind, r, col, text) {
 export function strung(c, e, name, list) {
   list.forEach(([kind, x, y, z, r, col, cord, text], i) => {
     const s = e.s(z), X = e.X(x, z), Y = e.Y(y, z); if (X + r * 2 * s < -e.W / 2 || X - r * 2 * s > e.W / 2 || Y - cord * s > e.view[1] || Y + r * 4 * s < e.view[0]) return;
-    const k = s * e.dpr, w = r * 4.4, h = r * 4.2, pic = e.keep(name + i, () => { const p = document.createElement('canvas'); p.width = Math.ceil(w * k); p.height = Math.ceil(h * k); const g = p.getContext('2d'); g.lineCap = g.lineJoin = 'round'; g.scale(k, k); g.translate(w / 2, r * 0.5); trinket(g, kind, r, col, text); return p; });
+    const k = s * e.dpr, w = r * 4.4, h = r * 4.2, pic = e.keep(name + i, () => { const p = document.createElement('canvas'); p.width = Math.ceil(w * k); p.height = Math.ceil(h * k); const g = p.getContext('2d'); g.lineCap = g.lineJoin = 'round'; g.scale(k, k); g.translate(w / 2, r * 0.5); if (typeof kind === 'function') kind(g, r, col); else trinket(g, kind, r, col, text); return p; });
     c.save(); c.translate(X, Y - cord * s); if (!e.still) c.rotate(0.05 * Math.sin(e.t * (0.6 + 0.3 * noise(i * 3)) + i * 1.9)); line(c, [[0, 0], [0, cord * s + r * 0.2 * s]], 'rgba(230,220,200,.75)', 1.1); c.drawImage(pic, -w / 2 * s, (cord - r * 0.5) * s, w * s, h * s); c.restore();
   });
 }

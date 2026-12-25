@@ -11,29 +11,29 @@ import { small } from './zodiac.js';
 import { crewHat } from './hats.js';
 import { day } from './day.js';
 
-const at = (t, a, b) => clamp((t - a) / (b - a), 0, 1), up = (t, a, b) => ease(at(t, a, b)), between = (t, a, b) => t >= a && t < b;
+export const at = (t, a, b) => clamp((t - a) / (b - a), 0, 1), up = (t, a, b) => ease(at(t, a, b)), between = (t, a, b) => t >= a && t < b;
 const pieces = q => day.up.has(q), little = () => day.animal === 'monkey' ? 'monkey' : 'sheep', partyHat = crewHat('party'), santa = crewHat('santa');
 // What a room leaves out or moves while an event has it: names of its own pieces.
-export const moved = { hide: new Set(), sleigh: 0 };
-const calm = () => { moved.hide.clear(); moved.sleigh = 0; };
+export const moved = { hide: new Set(), sleigh: 0, behind: null, was: new Set() }; // behind: draws somebody hidden behind a piece, when the room gets to it; was: hide, a frame ago
+const calm = () => { moved.was = moved.hide; moved.hide = new Set(); moved.sleigh = 0; moved.behind = null; };
 
 // ---------- actors ----------
 // Poses for puppet.js, in radians: arms and legs swing forward with +, the chest and head lean back with +.
-const POSE = {
+export const POSE = {
   hold: { chest: 0.05, armL: 0.55, foreL: 1.1, armR: 0.42, foreR: 1.15 }, crouch: { chest: -0.62, head: 0.3, armL: 1.15, foreL: 0.2, armR: 1.0, foreR: 0.25, legL: 1.2, shinL: -1.5, footL: 0.3, legR: 0.3, shinR: -1.6, footR: 0.85 },
   reach: { chest: -0.12, head: 0.06, armL: 1.45, foreL: 0.15, armR: 0.2, foreR: 0.5, legL: 0.16, legR: -0.2, footR: 0.2 }, salute: { chest: 0.09, head: 0.02, armL: 1.3, foreL: 2.25, armR: -0.06, foreR: 0.02, legL: 0, legR: 0, shinL: 0, shinR: 0 },
   shrug: { chest: 0.06, head: 0.14, armL: 0.6, foreL: 1.3, armR: 0.35, foreR: 1.35 }, slump: { chest: -0.2, head: -0.34, armL: 0.16, foreL: 0.06, armR: 0.1, foreR: 0.06 }, up: { head: 0.42, chest: 0.07 }, down: { head: -0.36, chest: -0.05 },
   push: { chest: -0.36, head: 0.2, armL: 1.5, foreL: 0.25, armR: 1.35, foreR: 0.35, legL: 0.5, shinL: -0.45, legR: -0.55, shinR: -0.05, footR: 0.4 }, sit: { chest: -0.04, armL: 0.9, foreL: 0.5, armR: 0.8, foreR: 0.55, legL: 1.42, shinL: -1.3, footL: 0, legR: 1.3, shinR: -1.25, footR: 0 }, hip: { armL: -0.35, foreL: 1.25, armR: -0.3, foreR: 1.2, chest: 0.06 },
 };
-const hop = (u, a = 0, d = 0.32) => Math.sin(at(u, a, a + d) * Math.PI);
-const startle = u => ({ chest: 0.26, head: 0.1, armL: 1.7, foreL: 1.3, armR: 1.35, foreR: 1.35, legL: 0.4, shinL: -0.3, footL: 0.1, legR: -0.12, y: 16 * hop(u, 0.02, 0.34) });
-const cheer = u => { const b = Math.abs(Math.sin(u * 6.4)); return { chest: 0.1, head: 0.2, armL: 2.75 + 0.2 * b, foreL: 0.35 - 0.3 * b, armR: 2.5 + 0.25 * b, foreR: 0.4 - 0.3 * b, legL: 0.2 * (1 - b), shinL: -0.35 * (1 - b), legR: 0.05, shinR: -0.3 * (1 - b), y: 11 * b }; };
-const laugh = u => ({ chest: 0.12 + 0.06 * Math.sin(u * 17), head: 0.24 + 0.07 * Math.sin(u * 17 - 0.9), armL: 0.5, foreL: 1.6 + 0.06 * Math.sin(u * 17), armR: 0.1, foreR: 0.5 });
-const wave = u => ({ chest: 0.04, head: 0.08, armL: 2.35, foreL: 0.4 + 0.5 * Math.sin(u * 9.5) });
+export const hop = (u, a = 0, d = 0.32) => Math.sin(at(u, a, a + d) * Math.PI);
+export const startle = u => ({ chest: 0.26, head: 0.1, armL: 1.7, foreL: 1.3, armR: 1.35, foreR: 1.35, legL: 0.4, shinL: -0.3, footL: 0.1, legR: -0.12, y: 16 * hop(u, 0.02, 0.34) });
+export const cheer = u => { const b = Math.abs(Math.sin(u * 6.4)); return { chest: 0.1, head: 0.2, armL: 2.75 + 0.2 * b, foreL: 0.35 - 0.3 * b, armR: 2.5 + 0.25 * b, foreR: 0.4 - 0.3 * b, legL: 0.2 * (1 - b), shinL: -0.35 * (1 - b), legR: 0.05, shinR: -0.3 * (1 - b), y: 11 * b }; };
+export const laugh = u => ({ chest: 0.12 + 0.06 * Math.sin(u * 17), head: 0.24 + 0.07 * Math.sin(u * 17 - 0.9), armL: 0.5, foreL: 1.6 + 0.06 * Math.sin(u * 17), armR: 0.1, foreR: 0.5 });
+export const wave = u => ({ chest: 0.04, head: 0.08, armL: 2.35, foreL: 0.4 + 0.5 * Math.sin(u * 9.5) });
 const rattle = u => ({ chest: 0.06 + 0.05 * Math.sin(u * 17 - 0.9), head: -0.14 + 0.09 * Math.sin(u * 8.5), armL: 0.95 + 0.2 * Math.sin(u * 17), foreL: 1.35 + 0.22 * Math.sin(u * 17 - 0.6), armR: 0.8 + 0.2 * Math.sin(u * 17), foreR: 1.4 + 0.22 * Math.sin(u * 17 - 0.6), legL: 0.1, shinL: -0.14, legR: -0.08, shinR: -0.1 });
-const steady = (u, a, w = 9, d = 2.4) => u < 0 ? 0 : a * Math.exp(-u * d) * Math.sin(u * w); // rocks and comes to rest
+export const steady = (u, a, w = 9, d = 2.4) => u < 0 ? 0 : a * Math.exp(-u * d) * Math.sin(u * w); // rocks and comes to rest
 // Somebody of the crew. i: which overalls, or 'o' for the officer; o goes on to puppet.js.
-const one = (k, i, o) => actor(k, k.era.sheet + (i === 'o' ? i : i % 3), { hat: mood.hats, seed: typeof i === 'number' ? i * 3 : 5, ...o });
+export const one = (k, i, o) => actor(k, k.era.sheet + (i === 'o' ? i : i % 3), { hat: mood.hats, seed: typeof i === 'number' ? i * 3 : 5, ...o });
 // A picture squeezed (+) or stretched (-) about its feet, as if it had some give.
 const give = (c, x, y, q, draw) => { c.save(); c.translate(x, y); c.scale(1 + q * 0.6, 1 - q); c.translate(-x, -y); draw(); c.restore(); };
 // A small sheep on a path: a springy trot, a stretch when it leaps, a squash when it lands. jump: [when, how long, how high].
@@ -48,7 +48,7 @@ function thing(k, name, x, y, z, u, o = {}) { const { c, e } = k; if (o.shade !=
 const between2 = h => [(h.near[0] + h.far[0]) / 2 + h.d * 3, (h.near[1] + h.far[1]) / 2];
 const wool = (c, x, y, r, col = '#f6f2ea') => { if (r > 0) for (const [a, b, q] of [[-0.8, 0.1, 0.62], [0.8, 0.1, 0.62], [-0.45, -0.45, 0.66], [0.45, -0.45, 0.66], [0, -0.7, 0.66], [0, 0, 0.8]]) { disc(c, x + a * r, y + b * r + r * 0.1, r * q, 'rgba(120,120,140,.45)'); disc(c, x + a * r, y + b * r, r * q, col); } };
 // What somebody thinks, in a small balloon over their head.
-function say(k, x, y, z, text, a, b, col = '#1b1f2a') {
+export function say(k, x, y, z, text, a, b, col = '#1b1f2a') {
   const { c, e, t } = k, u = at(t, a, a + 0.22) * (1 - at(t, b - 0.2, b)); if (u <= 0) return; const r = (k.full ? 15 : 13) * (0.6 + 0.4 * u), X = clamp(e.X(x, z), -e.W / 2 + r + 6, e.W / 2 - r - 6), Y = e.Y(y, z) - r * 1.5;
   c.save(); c.globalAlpha *= u; c.beginPath(); c.arc(X, Y, r, 0, tau); c.moveTo(X - r * 0.35, Y + r * 0.8); c.lineTo(X, Y + r * 1.55); c.lineTo(X + r * 0.35, Y + r * 0.8); c.fillStyle = 'rgba(0,0,0,.35)'; c.translate(1.5, 2.5); c.fill(); c.translate(-1.5, -2.5); c.fillStyle = '#fffaf0'; c.fill(); c.strokeStyle = '#1b1f2a'; c.lineWidth = 1.4; c.beginPath(); c.arc(X, Y, r, 0, tau); c.stroke();
   if (text === 'heart') { c.translate(X, Y + r * 0.06); c.scale(r * 0.52, r * 0.52); c.beginPath(); c.moveTo(0, 0.95); c.bezierCurveTo(-1.5, -0.1, -0.95, -1.15, 0, -0.42); c.bezierCurveTo(0.95, -1.15, 1.5, -0.1, 0, 0.95); c.fillStyle = '#ff4f6d'; c.fill(); }
@@ -56,7 +56,7 @@ function say(k, x, y, z, text, a, b, col = '#1b1f2a') {
   c.restore();
 }
 function hearts(k, x, y, z, a, b, n = 3) { const { c, e, t } = k; for (let i = 0; i < n; i++) { const u = at(t, a + i * 0.7, a + i * 0.7 + 2.4); if (u <= 0 || u >= 1 || t > b + 2) continue; const s = e.s(z) * k.T * (0.07 + 0.04 * u); c.save(); c.globalAlpha *= Math.min(1, u * 5, (1 - u) * 3); c.translate(e.X(x + (i - 1) * k.T * 0.16 + 5 * Math.sin(u * 6 + i), z), e.Y(y + u * k.T * 0.5, z)); c.scale(s, s); c.beginPath(); c.moveTo(0, 0.95); c.bezierCurveTo(-1.5, -0.1, -0.95, -1.15, 0, -0.42); c.bezierCurveTo(0.95, -1.15, 1.5, -0.1, 0, 0.95); c.fillStyle = '#ff4f6d'; c.fill(); c.lineWidth = 0.18; c.strokeStyle = '#ffe3e8'; c.stroke(); c.restore(); } }
-const puff = (k, x, y, z, a, r) => { const u = at(k.t, a, a + 0.8); if (u <= 0 || u >= 1) return; const { c, e } = k; for (let i = 0; i < 6; i++) { const q = i * tau / 6; glow(c, e.X(x + Math.cos(q) * r * u, z), e.Y(y + Math.abs(Math.sin(q)) * r * 0.5 * u, z), r * (0.3 + 0.4 * u) * e.s(z), '#d8cbb8', 0.6 * (1 - u)); } };
+export const puff = (k, x, y, z, a, r) => { const u = at(k.t, a, a + 0.8); if (u <= 0 || u >= 1) return; const { c, e } = k; for (let i = 0; i < 6; i++) { const q = i * tau / 6; glow(c, e.X(x + Math.cos(q) * r * u, z), e.Y(y + Math.abs(Math.sin(q)) * r * 0.5 * u, z), r * (0.3 + 0.4 * u) * e.s(z), '#d8cbb8', 0.6 * (1 - u)); } };
 
 // ---------- the events ----------
 // Where the mistletoe hangs in the hangar, and how tall the two under it are.
@@ -266,7 +266,8 @@ export function events(c, e, floor, h) {
     const ground = e.f.top + e.fy - scrollY; if (ground > innerHeight * 0.3 && ground < innerHeight - (e.full ? 20 : 104)) { const list = EVENTS.filter(q => q.floor === floor && q.when()), fresh = list.filter(q => q.name !== lately); if (list.length) begin((fresh.length ? fresh : list)[Math.floor(Math.random() * (fresh.length || list.length))]); }
   }
   if (!on || on.event.floor !== floor) return;
-  on.t = asked?.[3] && asked.used ? +asked[3] : on.t + Math.min(0.1, (now - on.at) / 1000); on.at = on.seen = now; const len = on.event.ends[on.end]; if (on.t >= len) { finish(); return; }
+  on.t = asked?.[3] && asked.used ? +asked[3] : on.t + Math.min(0.1, (now - on.at) / 1000); on.at = on.seen = now; const len = on.event.ends[on.end]; const over = on.t >= len; if (over) on.t = len - 0.001; // the last moment once more, so what it borrowed is never missing for a frame
   if (!sheet('puppets').ok) { on.t = 0; return; }
   try { calm(); c.save(); on.event.play({ c, e, h, t: on.t, end: on.end, len, o: e.open, full: e.full, era: e.state.era, stage: e.state.stage ?? 0, T: floor === 'roof' ? (e.full ? 66 : 46) : floor === 'deck' ? (e.full ? 78 : 58) : e.full ? 88 : 74 }); } catch (error) { console.error(error); finish(); } finally { c.restore(); }
+  if (over && on) finish();
 }

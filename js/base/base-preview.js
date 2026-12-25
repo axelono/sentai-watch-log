@@ -3,7 +3,7 @@
 import { EVENTS, trigger } from './events.js';
 const STAGES = [['Cave', 0], ['Workshop', 6], ['Assembly line', 17], ['Control room', 28], ['Launch silo', 38]];
 const HOURS = [['Morning', '09:00'], ['Afternoon', '15:00'], ['Sunset', '20:30'], ['Night', '22:30'], ['4 AM', '04:00']];
-const DAYS = [['Ordinary day', '2026-11-20'], ['Christmas', '2026-12-25'], ['New Year sheep', '2027-01-03'], ['Three Kings eve', '2027-01-05'], ['Three Kings', '2027-01-06']];
+const DAYS = [['Ordinary day', '2026-11-20'], ['Christmas', '2026-12-25'], ['Halloween', '2027-10-31'], ['Early October', '2027-10-05'], ['New Year sheep', '2027-01-03'], ['Three Kings eve', '2027-01-05'], ['Three Kings', '2027-01-06']];
 const WORK = [['Chalk sketch', 6], ['Raw metal', 16], ['Cut out', 26], ['Welded', 36], ['Painted', 47]];
 const q = new URLSearchParams(location.search), [date, hour] = (q.get('date') ?? '').split('T'), bar = document.createElement('form');
 bar.className = 'festive-preview'; bar.setAttribute('aria-label', 'Preview the base');
@@ -11,6 +11,7 @@ const list = (label, rows, value) => { const s = document.createElement('select'
 const button = (text, press) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = press; bar.append(b); return b; };
 const stage = list('Stage of the base', STAGES, q.get('hangar') ?? 0), time = list('Hour', HOURS, hour ?? '15:00'), day = list('Day', DAYS, date), work = list('The part', WORK, q.get('ep') ?? 6);
 const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.value}&date=${day.value}T${time.value}&ep=${work.value}${q.has('fps') ? '&fps' : ''}${more}`; };
+if (day.value.includes('-10-')) await import('./spooky.js'); // October's own events
 const happens = day.selectedIndex ? list('Random event', [['Random events', ''], ...EVENTS.map(e => [e.label, e.name])], '') : null;
 button('Log an episode', () => { document.querySelector('.bench').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => dispatchEvent(new Event('sentai:sample-log')), 700); });
 button('Send a key down', () => go('&preview=kakuranger'));

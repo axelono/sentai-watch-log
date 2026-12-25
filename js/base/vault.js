@@ -3,7 +3,7 @@
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease, onFrame, floorOf, byId } from './engine.js';
 import { models, crew, stand, walker, panel, hazard, pipe, lampStrip, shaft, once, flatFont, rivet, blot } from './props.js';
 import { dressDoor, doorPiece, doorSpot } from './festive.js';
-import { vaultWall, wallKey } from './decor.js';
+import { vaultWall, wallKey } from './festive.js';
 import { slab, lip, walls, drawLift, slabHeight } from './shell.js';
 import { outside } from './outside.js';
 import { ROOMS } from './strongrooms.js';

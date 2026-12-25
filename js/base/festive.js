@@ -4,28 +4,34 @@
 // two sets of bulbs that breathe in turn, slowly and never dark, and a few small things of one or two pictures each;
 // Pause motion holds them all still.
 import { K, clamp, lerp, noise, tau, frac, rgba, light, deep, fade, line, poly, disc, glow } from './engine.js';
-import { hazard, blot, plateFont, screenFont, planks, rivet, mood } from './props.js';
+import { hazard, blot, plateFont, screenFont, planks, rivet, mood, sheet } from './props.js';
 import { day, now } from './day.js';
 import { spot } from './taps.js';
 import { crewHat, santaHat } from './hats.js';
-import { wear, hatSpot } from './wear.js';
+import { wear, hatSpot, sheetOff } from './wear.js';
 import { standBig } from './zodiac.js';
 import { show } from './fireworks.js';
 import { embrace, mistle, moved } from './events.js';
 import { party, asleep } from './party.js';
-import { hangarBack, hangarFront, parcels, roofBack, roofFront, deckBack, deckFront, hallBack, hallFront, rimPine, pine, bigBow } from './decor.js';
-export { deckBack, deckFront, hallBack, hallFront, roofFront };
+import { hangarBack, hangarFront, parcels, roofBack, roofFront as frontOfRoof, deckBack as backOfDeck, deckFront as frontOfDeck, hallBack as backOfHall, hallFront, rimPine, pine, bigBow, vaultWall as wallOfVault, wallKey as keyOfWall } from './decor.js';
+export const roofFront = (...o) => { if (haunted()) spooky.roofFront(...o); frontOfRoof(...o); }, deckBack = (...o) => { if (haunted()) spooky.deckBack(...o); backOfDeck(...o); }, deckFront = (...o) => { if (haunted()) spooky.deckFront(...o); frontOfDeck(...o); }, hallBack = (...o) => { if (haunted()) spooky.hallBack(...o); backOfHall(...o); };
+export const wallKey = () => haunted() ? 'spooky' + sheet('spooky-props').ok : keyOfWall(), vaultWall = (c, G) => { if (haunted()) spooky.vaultWall(c, G); wallOfVault(c, G); };
 
 const BULBS = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0']; // the five, in the header's order of lamps
 const pieces = () => day.up;
+// Halloween has a file of its own, fetched in October only; until it is in, the base looks as on any other day.
+export let spooky = null;
+let asked = false;
 let replay = null;
 export const onReplay = f => { replay = f; }; // plays midnight again (main.js)
 // Called when the day turns: what the whole crew does and wears.
 export function dress() {
+  if (day.up.has('spooky') && !asked) { asked = true; import('./spooky.js').then(m => { spooky = m; dress(); screenFestive(); m.ready(); }).catch(error => { asked = false; console.error(error); }); }
   mood.asleep = day.part === 'morning' ? asleep : null;
-  mood.hats = day.up.has('party hats') ? crewHat('party') : day.up.has('santa hats') ? crewHat('santa') : null;
+  mood.hats = haunted() ? spooky.costumes : day.up.has('party hats') ? crewHat('party') : day.up.has('santa hats') ? crewHat('santa') : null;
 }
 
+const haunted = () => day.up.has('spooky') && spooky;
 const breath = (e, i) => e.still ? 0.8 : 0.62 + 0.38 * Math.sin(e.t * 0.9 + i * Math.PI);
 // One lamp, as each stage makes them: a painted bulb, one in a wire cage, a tube of light, a glass globe, a floating gem.
 function lamp(g, x, y, r, col, lit, make = 0) {
@@ -52,17 +58,17 @@ function lamp(g, x, y, r, col, lit, make = 0) {
 }
 // A strand is a picture of the wire with its bulbs, and two of the light on every other bulb.
 const makeOf = e => e.state.stage ?? 0;
-function strand(c, e, name, z, box, bulbs, wire) {
+export function strand(c, e, name, z, box, bulbs, wire) {
   const make = makeOf(e);
   e.layer(c, name, z, box, g => { wire(g); for (const b of bulbs) lamp(g, ...b, false, make); });
   for (const i of [0, 1]) e.layer(c, name + 'lit' + i, z, box, g => bulbs.forEach((b, j) => { if (j % 2 === i) lamp(g, ...b, true, make); }), { mode: 'lighter', alpha: breath(e, i) });
 }
 // Swags between hooks from x0 to x1, hung at y (down is positive), drop deep; skip leaves out what would cover a sign.
 const WIRES = [['#14301d', 'rgba(130,190,130,.5)', 2.2], ['#17181a', 'rgba(200,200,190,.45)', 3], ['#59697a', 'rgba(220,235,250,.7)', 2], ['rgba(116,241,255,.55)', 'rgba(255,255,255,.6)', 1.3], null];
-function swags(x0, x1, y, { wide, drop, gap, r, make = 0, skip = () => false }) {
+export function swags(x0, x1, y, { wide, drop, gap, r, make = 0, skip = () => false, cols = BULBS }) {
   const n = Math.max(1, Math.round((x1 - x0) / wide)), w = (x1 - x0) / n, hang = x => { const u = ((x - x0) / w) % 1; return y + drop * 4 * u * (1 - u); }, bulbs = [];
   const count = Math.floor((x1 - x0) / gap);
-  for (let i = 0; i < count; i++) { const x = x0 + (i + 0.5) * (x1 - x0) / count; if (!skip(x)) bulbs.push([x, hang(x) + r * 1.5, r, BULBS[i % 5]]); }
+  for (let i = 0; i < count; i++) { const x = x0 + (i + 0.5) * (x1 - x0) / count; if (!skip(x)) bulbs.push([x, hang(x) + r * 1.5, r, cols[i % 5]]); }
   const wire = g => {
     const cord = WIRES[make]; if (!cord) return; // the last stage's lamps hold themselves up
     const runs = [[]]; for (let x = x0; x <= x1; x += 4) if (!skip(x)) runs.at(-1).push([x, hang(x)]); else if (runs.at(-1).length) runs.push([]);
@@ -74,6 +80,7 @@ function swags(x0, x1, y, { wide, drop, gap, r, make = 0, skip = () => false }) 
 
 // Along the front of the slab under every room, the one place no panel ever covers. from and to mark the slab's own sign.
 export function slabLights(c, e, from, to) {
+  if (haunted()) spooky.slab(c, e, from, to);
   if (!pieces().has('lights')) return;
   const h = e.slab, half = e.open, full = e.full, r = full ? 4.2 : 3.6;
   const { bulbs, wire } = swags(-half, half, 3, { wide: full ? 150 : 84, drop: h * 0.42, gap: full ? 25 : 17, r, make: makeOf(e), skip: x => x > from - 6 && x < to + 6 });
@@ -87,6 +94,7 @@ export function slabLights(c, e, from, to) {
 // The hangar: a strand over the top of the bay, and a tree beside the robot with whatever the day puts under it.
 export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launched } }) {
   const p = pieces(), G = { half, top, full, stage, R, n };
+  if (haunted()) spooky.hangar(c, e, G);
   hangarBack(c, e, G);
   if (p.has('lights')) {
     const y = top * (full ? 0.8 : 0.845), r = full ? 6 : 5, w = e.open;
@@ -111,7 +119,7 @@ export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launch
 function wear2(e, R, n, launched) {
   if (e.robot) return;
   e.keep('wear', () => { wear(e, n, launched); return 1; });
-  const q = hatSpot(n); if (q.name && !launched) spot(e, q.name, R.x, R.y + (534 - q.y) * R.s, 0, 84 * R.s, 74 * R.s);
+  const q = hatSpot(n); if (q.name && !launched) spot(e, q.name, R.x, R.y + (534 - q.y) * R.s, 0, 84 * R.s, 74 * R.s, q.name.startsWith('sheet') ? sheetOff() : undefined);
 }
 
 const TREES = [null, steelTree, ledTree, glassTree, ringTree];
@@ -269,6 +277,7 @@ export function yearSign(g, text, x, y, size, stage, lit = true, slots = text.le
 }
 export function roofFestive(c, e) {
   const p = pieces(), full = e.full, stage = makeOf(e);
+  if (haunted()) spooky.roofBack(c, e);
   if (p.has('caravan')) caravan(c, e);
   roofBack(c, e, lamp, breath);
   if (p.has('pine')) { const x = -e.open + (full ? 34 : 21), w = full ? 58 : 36, h = full ? 66 : 38; for (const s of full ? [-1, 1] : [1]) e.layer(c, 'pine' + s, 24, [x + s * w - h * 0.5, -4, x + s * w + h * 0.5, h * 1.3], g => kadomatsu(g, x + s * w, h)); spot(e, 'pine', x + w, h * 0.5, 24, h * 0.7, h); }
@@ -312,6 +321,7 @@ export function skyFestive(c, e, sun) {
 // ---------- the other floors ----------
 // The deck's middle screen counts down to the visitor's own midnight on the 31st, and says something nice on the rest.
 export function deckSign() {
+  if (haunted()) return spooky.deckSign();
   if (day.part === 'asado' || day.part === 'party') { const d = now(), left = Math.max(0, Math.ceil((new Date(d.getFullYear(), 11, 31, 24) - d) / 1000)), q = n => String(n).padStart(2, '0'); return [q(Math.floor(left / 3600)) + ':' + q(Math.floor(left / 60) % 60) + ':' + q(left % 60), 'TO MIDNIGHT']; }
   if (day.part) return pieces().has('crown') ? ['THREE KINGS', pieces().has('boots') ? 'BOOTS OUT TONIGHT' : 'CHECK YOUR BOOTS'] : ['HAPPY ' + day.year, 'FROM ALL THE CREW'];
   return pieces().has('presents') ? ['MERRY XMAS', 'FROM ALL THE CREW'] : null;
@@ -324,9 +334,10 @@ export function deckFestive(c, x, y, w, h, era) {
 }
 // The vault door's middle: a wreath up to the 30th, then the rope of a Japanese New Year. Painted into the door, so it
 // swings with it. R is the door's radius.
-export const doorPiece = () => day.up.has('wreath') ? 'wreath' : day.up.has('pine') ? 'rope' : null;
+export const doorPiece = () => haunted() ? 'face' : day.up.has('wreath') ? 'wreath' : day.up.has('pine') ? 'rope' : null;
 export function dressDoor(g, R, make = 0) {
   rimPine(g, R, make, lamp); const kind = doorPiece(); if (!kind) return;
+  if (kind === 'face') { spooky.dressDoor(g, R, make, lamp); return; }
   if (kind === 'wreath') {
     const r = R * 0.56; g.save(); g.translate(0, R * 0.02); disc(g, 0, 0, 0.1, '#000'); g.beginPath(); g.arc(R * 0.01, R * 0.02, r, 0, tau); g.lineWidth = R * 0.2; g.strokeStyle = 'rgba(0,0,0,.35)'; g.stroke();
     for (let i = 0; i < 230; i++) { const a = noise(i * 3.3) * tau, q = r + (noise(i * 1.7) - 0.5) * R * 0.17, l = R * (0.07 + 0.05 * noise(i)), b = a + 1.2 + noise(i + 9) * 0.9; line(g, [[Math.cos(a) * q, Math.sin(a) * q], [Math.cos(a) * q + Math.cos(b) * l, Math.sin(a) * q + Math.sin(b) * l]], ['#174f2c', '#2f8a48', '#1f6a38', '#6fbf62'][i % 4], R * 0.017); }
@@ -348,14 +359,15 @@ export function bow(g, x, y, s, col) {
 }
 // The hall: a ribbon and a bow round each block of the podium. places come from hall.js.
 export function hallFestive(c, e, places) {
+  if (haunted()) spooky.hallFront(c, e, places);
   if (!pieces().has('lights')) return;
   hallFront(c, e, places);
   for (const p of places) { const col = ['#ffcf3a', '#3fa7ff', '#e2303a'][p.place - 1] ?? BULBS[p.place % 5], s = Math.min(p.w * 0.17, e.full ? 30 : 20), y = p.y1 - 12; e.layer(c, 'bow' + p.place, 0, [p.x - p.w / 2 - 4, p.y0, p.x + p.w / 2 + 4, p.y1 + s], g => { const h = Math.min(p.y1 - p.y0, s * 4.6); g.fillStyle = fade(g, p.x - s * 0.22, 0, p.x + s * 0.22, 0, light(col, 0.3), col, deep(col, 0.35)); g.fillRect(p.x - s * 0.22, -y, s * 0.44, h * 0.62); g.fillStyle = fade(g, 0, -y + s * 0.1, 0, -y + s * 0.54, light(col, 0.3), deep(col, 0.3)); g.fillRect(p.x - p.w / 2, -y + s * 0.1, p.w, s * 0.4); bow(g, p.x, -y + s * 0.3, s, col); }); }
   const one = places.find(p => p.place === 1); if (one) spot(e, 'bows', one.x, one.y1 - 14, 0, 70, 50);
 }
-export const statueHat = (g, x, y, w) => { if (pieces().has('santa') || pieces().has('santa hats')) { g.save(); g.translate(x, y); santaHat(g, w); g.restore(); } };
+export const statueHat = (g, x, y, w) => { if (haunted()) { g.save(); g.translate(x, y); spooky.witchHat(g, w); g.restore(); } if (pieces().has('santa') || pieces().has('santa hats')) { g.save(); g.translate(x, y); santaHat(g, w); g.restore(); } };
 // The key's ride to the vault: a bow on the capsule, and the tube's collars in the five colours. null on an ordinary day.
-export const rideColours = () => pieces().has('lights') ? BULBS : null;
+export const rideColours = () => haunted() ? spooky.HUES : pieces().has('lights') ? BULBS : null;
 
 // ---------- the roll-call screen ----------
 // A small scene in the screen's own lines, in its bottom corner where nothing is written.
@@ -366,8 +378,8 @@ const SCENES = {
   kings: '<path d="M0 41q30-9 60-3t58-4M101 5l1.6 5.4L108 12l-5.4 1.6L101 19l-1.6-5.4L94 12l5.400-1.600z"/><g class="trek">' + [0, 22, 44].map(x => `<g transform="translate(${x} 38) scale(.8)">${CAMEL}</g>`).join('') + '</g>',
 };
 export function screenFestive() {
-  const old = document.querySelector('.screen-festive'), p = pieces(), kind = p.has('crown') ? 'kings' : p.has('year') ? 'year' : p.has('santa') ? 'xmas' : null;
+  const old = document.querySelector('.screen-festive'), p = pieces(), kind = haunted() ? 'spooky' : p.has('crown') ? 'kings' : p.has('year') ? 'year' : p.has('santa') ? 'xmas' : null;
   if (old?.dataset.kind === kind) return; old?.remove(); if (!kind) return;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'screen-festive'); svg.setAttribute('viewBox', '0 0 118 44'); svg.setAttribute('aria-hidden', 'true'); svg.dataset.kind = kind;
-  svg.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">' + SCENES[kind] + '</g>'; document.querySelector('.screen')?.append(svg);
+  svg.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">' + (kind === 'spooky' ? spooky.SCENE : SCENES[kind]) + '</g>'; document.querySelector('.screen')?.append(svg);
 }

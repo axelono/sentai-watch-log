@@ -354,6 +354,20 @@ describe('base', () => {
     await close();
   });
 
+  test('holidays: Halloween dresses every floor, the skeleton dances on a tap and the robot takes its sheet off', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?date=2027-10-31T15:00&event=scare:0');
+    await page.locator('[data-floor="hangar"]').scrollIntoViewIfNeeded();
+    await until(() => page.evaluate(async () => (await import(new URL('js/base/events.js', document.baseURI).href)).playing('scare')), true);
+    for (const name of ['The giant pumpkin', 'The wooden ghost', 'The hand in the toolbox']) await page.getByRole('button', { name: name + ': what is it?' }).first().waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: 'The mechanical skeleton: what is it?' }).click();
+    assert.ok(await page.evaluate(async () => { const at = p => import(new URL('js/base/' + p, document.baseURI).href), [{ dancing }, { now }] = await Promise.all([at('spooky.js'), at('engine.js')]); return dancing(now()) >= 0; }));
+    await page.getByRole('button', { name: 'The robot’s costume: what is it?' }).click();
+    await page.getByRole('button', { name: 'Take it off' }).click();
+    assert.equal(await page.locator('.robot-wear.off').count(), 1);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
   test('holidays: midnight plays on the first visit of the year, Skip ends it, and a decoration says what it is', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?date=2027-01-02T10:00');
     await page.locator('canvas.new-year').waitFor({ state: 'attached', timeout: 30_000 });

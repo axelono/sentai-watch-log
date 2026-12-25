@@ -13,6 +13,11 @@ test('the lights and the tree go up on December 8 and come down after January 6'
   assert.equal(on(2027, 1, 7, 0), '');
   assert.equal(on(2026, 7, 9), '');
 });
+test('Halloween is up all of October, and only then', () => {
+  assert.equal(on(2027, 9, 30, 23), '');
+  for (const d of [1, 15, 31]) assert.equal(on(2027, 10, d), 'spooky');
+  assert.equal(on(2027, 11, 1, 0), '');
+});
 test('each day has its own extras', () => {
   assert.ok(has(2026, 12, 25, 'presents', 'santa') && !has(2026, 12, 25, 'year'));
   assert.ok(has(2026, 12, 31, 'year', 'party hats') && !has(2026, 12, 31, 'santa'));

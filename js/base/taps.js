@@ -4,7 +4,7 @@
 import { isReduced } from './engine.js';
 import { crew, CELLS } from './props.js';
 
-const LINES = {
+export const LINES = {
   tree: ['The tree', 'In Argentina the tree goes up on December 8 and stays until Three Kings. The gold V on top is ours.'],
   couple: ['The couple under the mistletoe', 'Mistletoe has one rule, and these two keep finding reasons to walk under it.'],
   presents: ['The presents', 'One for each colour on the team. In Argentina they get opened at midnight, so no shaking them before that.'],
@@ -44,13 +44,14 @@ addEventListener('keydown', event => { if (event.key === 'Escape' && bubble) { c
 addEventListener('pointerdown', event => { if (bubble && !event.target.closest?.('.tap,.tap-says')) close(); }, { passive: true });
 
 function say(button, box, era, text, act) {
+  act?.now?.();
   if (owner === button) { close(); return; }
   close(); owner = button; button.setAttribute('aria-expanded', 'true');
   bubble = document.createElement('div'); bubble.className = 'tap-says'; bubble.setAttribute('role', 'status');
   const face = document.createElement('canvas'), who = crew(era, text.length, 'look'), p = document.createElement('p'); face.width = face.height = 96; face.setAttribute('aria-hidden', 'true');
   if (who) face.getContext('2d').drawImage(who.pic, who.x + CELLS.w * 0.26, who.y + 20, CELLS.w * 0.46, CELLS.w * 0.46, 4, 6, 88, 88);
   p.textContent = text; bubble.append(face, p);
-  if (act && !isReduced()) { const b = document.createElement('button'); b.type = 'button'; b.className = 'console-btn'; b.textContent = act.label; b.onclick = () => { close(); act.run(); }; bubble.append(b); }
+  if (act?.run && !isReduced()) { const b = document.createElement('button'); b.type = 'button'; b.className = 'console-btn'; b.textContent = act.label; b.onclick = () => { close(); act.run(); }; bubble.append(b); }
   box.append(bubble);
   // beside the decoration, inside the window
   const r = button.getBoundingClientRect(), f = box.getBoundingClientRect(), w = bubble.offsetWidth, h = bubble.offsetHeight, up = r.top - h - 10 > 8;

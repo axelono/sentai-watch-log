@@ -1,7 +1,7 @@
 // The part of the season being watched, being built in the hangar: the same piece at the same step as on the workbench
 // (js/partwork.js). In the cave and the workshop a mechanic works on it at a trestle, on the assembly line a robot arm holds
 // it, and later it hangs in a beam of light. Every logged episode moves it on, and the workbench shows the job close up.
-import { clamp, lerp, tau, noise, frac, rgba, light, deep, fade, line, poly, disc, glow, ease, moving, wake, allFloors } from './engine.js';
+import { clamp, lerp, tau, noise, frac, rgba, light, deep, fade, line, poly, disc, glow, ease, moving, wake, allFloors, isWide } from './engine.js';
 import { mood, planks, blot, hazard } from './props.js';
 import { weld } from './stages.js';
 import { person } from './puppet.js';
@@ -81,8 +81,8 @@ export function floating(c, e, h, stage) {
 }
 // On the assembly line the arm holds it out, and the work shows on it.
 export function onArm(c, e, st, x, y, k) { const job = jobOf(st.work.watched, st.work.episodes), [on] = e.still ? [0.6] : turn(e.t), [px, py] = workPoint(job, e.t); atWork(c, job.step, 2, x + (px - 0.5) * 70 * k, y + py * 52 * k, k, e.t, on, { bare: true, col: paintOf(st.work.n) }); }
-// While the holiday tree stands where the trestle does, the piece itself hangs from the hoist.
-export const treeUp = () => !!day.up?.has('tree');
+// While the holiday tree (or on a phone Halloween's skeleton) stands where the trestle does, the piece itself hangs from the hoist.
+export const treeUp = () => !!day.up?.has('tree') || !!day.up?.has('spooky') && !isWide();
 // Plate and beams on a hook: what the hoist and the crane carry.
 export function stock(c, y, k = 1, st = null) {
   const p = st?.work && treeUp() ? current(st.work, st.stage) : null; if (p) { const q = Math.min(112 / p.w, 92 / p.h, 0.7) * k, w = p.w * q; for (const s of [-1, 1]) line(c, [[0, y], [s * w * 0.4, y + 24 * k]], '#1a1d22', 1.8 * k); c.drawImage(p.pic, -w / 2, y + 20 * k, w, p.h * q); return; }
