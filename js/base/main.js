@@ -1,7 +1,8 @@
 // Opens the living base: loads the kit's models, then builds a room behind every floor of the page. hq.js calls open()
 // once the log is on screen and update() whenever something the rooms show has changed.
 import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced, hold, release, floorOf } from './engine.js';
-import { useModels, onCrew } from './props.js';
+import { useModels, onCrew, sheetsReady } from './props.js';
+import { shown, keepLook } from './first-look.js';
 import { STAGES, stageOf } from './looks.js';
 import { moveLift } from './shell.js';
 import { hangar } from './hangar.js';
@@ -48,6 +49,9 @@ export async function open(now) {
   hangDoor(document.querySelector('[data-floor="vault"]'), state, isReduced);
   onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });
   start();
+  // over the picture of last time the real rooms wait for everybody in them, so nobody pops in
+  if (shown()) { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); await Promise.race([sheetsReady(), new Promise(r => setTimeout(r, 1500))]); await new Promise(requestAnimationFrame); }
+  keepLook(() => state.stage);
   midnight.watch({ begin: newYear }); onReplay(() => newYear());
   document.documentElement.dataset.base = 'open'; watchBench();
   if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');

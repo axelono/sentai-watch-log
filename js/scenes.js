@@ -14,20 +14,21 @@ export async function showScene(box, season) {
   const id = season && SCENES.has(season.id) ? season.id : null;
   box.dataset.season = id ?? '';
   stopFx(box);
-  box.hidden = true;
   box.replaceChildren();
+  box.hidden = !id;
   if (!id) return;
+  const none = () => { if (box.dataset.season === id && !box.firstChild) box.hidden = true; };
   try {
     const response = await fetch('scenes/' + id + '.svg');
-    if (!response.ok) return;
+    if (!response.ok) return none();
     const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
     const svg = doc.documentElement;
-    if (svg.nodeName !== 'svg' || box.dataset.season !== id) return;
+    if (box.dataset.season !== id) return;
+    if (svg.nodeName !== 'svg') return none();
     // In the desk the scene has its own space beside the name. Crop the blank title margin.
     svg.setAttribute('viewBox', '144 0 216 128');
     svg.setAttribute('aria-hidden', 'true');
     box.replaceChildren(document.importNode(svg, true));
-    box.hidden = false;
     try { startFx(box, id); } catch (error) { console.error(error); }  // a broken effect must not hide the scene, nor fail silently
-  } catch { /* no scene is fine */ }
+  } catch { none(); /* no scene is fine */ }
 }
