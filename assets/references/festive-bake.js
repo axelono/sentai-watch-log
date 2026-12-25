@@ -52,7 +52,7 @@ const MAKE = {
   },
   gift0: () => gift(52, 60, 46, '#d8302a', '#ffd458'), gift1: () => gift(66, 42, 48, '#2a6fd0', '#f7f3ea', true), gift2: () => gift(46, 50, 44, '#2f9e52', '#ff8ac0'),
   // A reindeer from the workshop: brass joints, a lamp for a nose and antlers of spanners.
-  deer() {
+  deer(raw) {
     const coat = paint('#8a5a34'), pale = paint('#ead2a8'), harness = paint('#c92f2a');
     const s = { front: 27, back: -29, wide: 11, hip: 56, collar: [32, 76, 0], skull: [18, 32, 0], rump: [-45, 78, 0], leg: { up: 29, low: 27, r: 4.6, m: coat, joint: gold, foot: hoof(4.8, black) },
       body: () => join(move(along([[-47, 6, 7, 2], [-38, 15, 17, 1], [-14, 15.6, 16.6], [10, 16, 18, -1], [28, 15, 19, 1], [42, 8, 12, 5]], 20, 14, coat), { at: [0, 72, 0] }), over(move(along([[-30, 11, 4, -13], [0, 12, 4, -15], [26, 10, 4, -15]], 14, 5, pale), { at: [0, 72, 0] }), 2), ...[-20, 14].map(x => over(move(lathe([[17.4, -1.8], [18, 0], [17.4, 1.8]], 24, harness), { at: [x, 72, 0], turn: [0, 0, B], scale: [1.06, 1, 0.94] }), 5)),
@@ -61,7 +61,7 @@ const MAKE = {
       head: () => { const horn = q => { const pts = u => [-7 - 9 * u, 10 + 34 * u, q * (6 + 17 * Math.sin(u * 2.2))]; return join(tube([0, 0.25, 0.5, 0.75, 1].map(pts), u => 2.8 - 1.3 * u, 8, steel), ...[[0.3, 11, 7], [0.58, 9, 10], [0.8, 5, 9]].map(([u, x, y]) => { const p = pts(u); return tube([p, [p[0] + x, p[1] + y, p[2] + q * 2]], v => 1.9 - 0.9 * v, 7, steel); }), over(move(ball(3.6, steel, 12, 8), { at: pts(1) }), 2), bulb([pts(1)[0], pts(1)[1] + 3, pts(1)[2]], [0, 1, 0], q + 1, 2.6)); };
         return join(along([[-11, 7.4, 8.6, 1], [-2, 9.4, 10.4], [9, 7.4, 8, -3], [21, 5.4, 5.6, -5.4], [27, 5.4, 5, -6], [30, 3, 3, -6]], 18, 12, coat), over(move(along([[14, 5.2, 4, -7], [27, 5.6, 4.2, -8], [30.6, 3, 2.6, -8]], 14, 5, pale), {}), 3), ...[-1, 1].map(horn), ...[-1, 1].map(q => over(join(move(ball(4.2, black, 14, 9), { scale: [1, 1.1, 0.5], at: [4, 3, q * 7.8] }), over(move(ball(1.3, white, 8, 6), { at: [5.2, 4.8, q * 9.8] }), 4)), q < 0 ? 9 : 1)), ...[-1, 1].map(q => move(lathe([[0, 0], [3, 3], [3.4, 8], [0, 15]], 10, coat), { at: [-7, 6, q * 8], turn: [q * 1.15, 0, 0.3], scale: [1, 1, 0.6] })), over(move(ball(4.4, glow('#ff5a4a'), 14, 9), { at: [31, -4, 0] }), 12)); },
       tail: () => ball(6, pale, 12, 8) };
-    return quad(s, { neck: 0.02, nf: [0.12, 0], fb: [-0.14, 0] });
+    return raw ? s : quad(s, { neck: 0.02, nf: [0.12, 0], fb: [-0.14, 0] });
   },
   // A snowman for a country where it is summer: three painted barrels, a cone for a nose, a hard hat.
   snowman() {
@@ -134,7 +134,7 @@ const MAKE = {
     for (let i = 0; i < 5; i++) out.push(surface((u, v) => [(i - 2) * 8 + (u - 0.5) * 7 + 5 * Math.sin(v * 6 + i) + (i - 2) * 7 * v, 74 - 72 * v, -3 - 2 * Math.cos(v * 5 + i)], 2, 12, cloth(FIVE[i])));
     return join(...out);
   },
-  camel0: () => camel('#c8302a', '#ffcb3a', 0), camel1: () => camel('#2a62c4', '#f7f3ea', 1), camel2: () => camel('#2f8f52', '#ffb0d0', 2),
+  camel0: raw => camel('#c8302a', '#ffcb3a', 0, raw), camel1: raw => camel('#2a62c4', '#f7f3ea', 1, raw), camel2: () => camel('#2f8f52', '#ffb0d0', 2),
 };
 function wagon(col, load, balls) {
   const m = paint(col), out = [move(block(84, 6, 36, red, { bevel: 1.6 }), { at: [0, 15, 0] }), move(block(80, 21, 34, m, { bevel: 1.6 }), { at: [0, 21, 0] }), over(move(block(84, 3.4, 38, gold, { bevel: 1 }), { at: [0, 41, 0] }), 3)];
@@ -142,7 +142,7 @@ function wagon(col, load, balls) {
   load.forEach((g, i) => out.push(move(g, { at: [-26 + i * 26, balls ? 49 : 40, 0], turn: [0, 0.2 - i * 0.2, 0] }))); if (balls) [0, 1].forEach(i => out.push(move(ball(11, paint(FIVE[(i * 3 + 1) % 5]), 16, 10), { at: [-13 + i * 26, 64, 0] })));
   return join(...out);
 }
-function camel(robe, trim, n) {
+function camel(robe, trim, n, raw) {
   const coat = mats.cloth('#c99a5e', { wrap: 0.4 }), tuft = mats.cloth('#a87a42', { wrap: 0.4 }), R = cloth(robe), T = cloth(trim), knee = mats.cloth('#b98a50', { wrap: 0.4 });
   const s = { front: 29, back: -31, wide: 11, hip: 66, collar: [38, 84, 0], skull: [31, 43, 0], rump: [-49, 88, 0], leg: { up: 35, low: 31, r: 5, m: coat, joint: knee, foot: move(ball(7.4, tuft, 14, 8), { scale: [1.2, 0.6, 1], at: [1.4, -4.6, 0] }) },
     body: () => { const out = [move(along([[-52, 6, 8, 2], [-42, 17, 20], [-14, 19, 22, -1], [12, 18.6, 22, -2], [32, 16, 20, -1], [44, 9, 12, 2]], 22, 16, coat), { at: [0, 84, 0] }), move(loft([sec(0, 22, 14), sec(12, 17, 11), sec(24, 9, 7), sec(30, 1, 1)]).mesh(18, 9, tuft), { at: [-6, 99, 0] })];
@@ -156,10 +156,11 @@ function camel(robe, trim, n) {
     head: () => join(along([[-10, 7, 8, 1], [-1, 8.6, 9.4, 1], [10, 6.6, 7, -2], [20, 5.8, 6, -4], [27, 6.4, 6, -5], [31, 4, 4, -5.6]], 18, 12, coat), move(ball(6.4, tuft, 12, 8), { at: [-5, 8, 0], scale: [1.2, 0.8, 0.9] }), over(tube([[24, -9.4, -5], [29.6, -8, 0], [24, -9.4, 5]], () => 0.8, 6, dark), 8), ...[-1, 1].map(q => over(join(move(ball(3.4, black, 14, 9), { scale: [1.1, 1, 0.5], at: [4, 3.4, q * 7.2] }), over(tube([[-0.4, 6.2, q * 7.6], [4, 7.4, q * 8.6], [8.4, 5.4, q * 7.6]], () => 1.4, 6, tuft), 3), over(move(ball(0.9, white, 7, 5), { at: [5, 4.8, q * 8.8] }), 4)), q < 0 ? 9 : 1)), ...[-1, 1].map(q => move(ball(3.6, coat, 10, 7), { at: [-7, 8, q * 6.6], scale: [0.7, 1.4, 0.8] })), over(move(ball(1.2, dark, 8, 5), { at: [28.6, -2.4, -4.6] }), 9),
       ...[[13, 7.6, -3], [-2, 10.4, 0]].map(([x, r, y]) => over(tube(Array.from({ length: 15 }, (_, i) => { const a = i / 14 * tau; return [x, y + Math.sin(a) * r, Math.cos(a) * r * 0.9]; }), () => 1.1, 6, R), 7)), over(move(ball(3, gold, 10, 7), { at: [4, 9, 0] }), 8), ...[0, 1, 2].map(i => over(tube([[3, 10, 0], [-3 - i * 3, 19 + i * 2, (i - 1) * 3]], u => 1.6 * (1 - u) + 0.5, 6, paint(FIVE[(n * 2 + i) % 5])), 9))),
     tail: () => join(tube([[0, 0, 0], [-7, -8, 0], [-9, -22, 0]], () => 1.8, 7, coat), move(ball(3.8, tuft, 10, 7), { at: [-9, -25, 0], scale: [0.8, 1.7, 0.8] })) };
-  return quad(s, { nf: [0.05, 0], fb: [-0.08, 0], neck: 0.04 });
+  return raw ? s : quad(s, { nf: [0.05, 0], fb: [-0.08, 0], neck: 0.04 });
 }
 // how each one is turned to the viewer
 const YAW = { engine: 0.16, wagon0: 0.16, wagon1: 0.16, deer: 0.62, camel0: 0.62, camel1: 0.62, camel2: 0.62, soldier: 0.3, snowman: 0.28, gift0: 0.5, gift1: 0.36, gift2: 0.6, mochi: 0.36, barrels: 0.22, crib: 0.2, daruma: 0.2 };
+export const beast = name => MAKE[name](true); // its parts and measures, for puppet-bake.js
 const L = M.lamps({ sun: { dir: [-0.4, 0.85, -0.5], col: '#fff0d8', power: 0.95 }, sky: '#c9cce0', ground: '#4a3a3a', amb: 0.48, rim: '#ffe0b0' }), S = 8, OVER = 3;
 const P = { pos: [0, 90, -1500], f: 1500 * S, near: 60, view: p => [p[0], p[1] - 90, p[2] + 1500], screen: v => [1500 * S * v[0] / v[2], -1500 * S * v[1] / v[2]] }; P.proj = p => { const v = P.view(p); return [...P.screen(v), v[2]]; };
 export function bakeProps(only) {
@@ -203,14 +204,17 @@ const PEOPLE = [
 ];
 // plain dark eyes and a small smile, nothing more
 const FACE = join(...[-1, 1].map(s => over(move(ball(1.5, dark, 10, 7), { at: [s * 4.2, 13, -10.4], scale: [0.9, 1.25, 0.5] }), 7)), over(tube([-1, -0.5, 0, 0.5, 1].map(q => [q * 3.4, 6.6 + 1.5 * q * q, -10.6 + 0.5 * q * q]), () => 0.62, 5, paint('#7a3b30')), 7));
+export function guestFigure(i) {
+  const q = PEOPLE[i], add = {}, head = q.head?.(); if (q.chest) add.chest = q.chest(); if (q.hips) add.hips = q.hips(); if (head) add.head = q.at ? move(head, { at: [0, q.at, 0] }) : head;
+  add.head = join(...[add.head, FACE].filter(Boolean));
+  return M.figure('person', { tall: 0.95 + 0.08 * noise(i * 7 + 2), drop: ['badge', 'cap'], look: { jacket: q.jacket, trousers: q.trousers, shirt: q.shirt, tie: q.tie ?? q.shirt, lapel: q.lapel ?? deep(q.jacket, 0.2), shoe: '#2a2420', skin: SK[q.skin], hair: q.hair }, L: M.lamps({ sun: { dir: [-0.5, 0.8, -0.55], col: '#fff2dc', power: 0.98 }, sky: '#cfd6e2', ground: '#4a3c30', amb: 0.46, rim: '#fff0cc' }), add });
+}
 export function bakeGuests(only) {
   const cols = 10, out = document.createElement('canvas'), big = document.createElement('canvas'), o = out.getContext('2d'), c = big.getContext('2d'), k = CELL.w / (2 * CELL.x) * OVER;
   const Q = { pos: [0, 100, -2600], f: 2600 * S, near: 60, view: p => [p[0], p[1] - 100, p[2] + 2600], screen: v => [2600 * S * v[0] / v[2], -2600 * S * v[1] / v[2]] }; Q.proj = p => { const v = Q.view(p); return [...Q.screen(v), v[2]]; };
   out.width = CELL.w * cols; out.height = CELL.h * Math.ceil(GUESTS * GUEST_POSES.length / cols); big.width = CELL.w * OVER; big.height = CELL.h * OVER; c.lineJoin = 'round'; o.imageSmoothingQuality = 'high';
   PEOPLE.forEach((q, i) => {
-    if (only && !only.includes(String(i))) return; const add = {}, head = q.head?.(); if (q.chest) add.chest = q.chest(); if (q.hips) add.hips = q.hips(); if (head) add.head = q.at ? move(head, { at: [0, q.at, 0] }) : head;
-    add.head = join(...[add.head, FACE].filter(Boolean));
-    const f = M.figure('person', { tall: 0.95 + 0.08 * noise(i * 7 + 2), drop: ['badge', 'cap'], look: { jacket: q.jacket, trousers: q.trousers, shirt: q.shirt, tie: q.tie ?? q.shirt, lapel: q.lapel ?? deep(q.jacket, 0.2), shoe: '#2a2420', skin: SK[q.skin], hair: q.hair }, L: M.lamps({ sun: { dir: [-0.5, 0.8, -0.55], col: '#fff2dc', power: 0.98 }, sky: '#cfd6e2', ground: '#4a3c30', amb: 0.46, rim: '#fff0cc' }), add });
+    if (only && !only.includes(String(i))) return; const f = guestFigure(i);
     GUEST_POSES.forEach((pose, p) => { const n = i * GUEST_POSES.length + p; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, big.width, big.height); c.setTransform(k / S, 0, 0, k / S, CELL.x * k, (CELL.hi - 100) * k); f.draw(c, Q, { x: 0, y: 0, z: 0, yaw: 0.35, scale: 1 }, POSE[pose], 0); o.drawImage(big, n % cols * CELL.w, Math.floor(n / cols) * CELL.h, CELL.w, CELL.h); });
   });
   return out;
