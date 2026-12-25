@@ -642,6 +642,7 @@
       KN[i] = n; KM[i] = m; KR[i] = LIT[0]; KG[i] = LIT[1]; KB[i] = LIT[2];
     };
     for (const fc of M.F) {
+      if (fc.draw) { out.push(fc); continue; } // another thing standing among the faces keeps its place in the list
       const m = typeof fc.m === 'string' ? look[fc.m] : fc.m; if (!m) continue;
       const idx = fc.v; let n = idx.length; if (n > 60) { for (const q of faces(c, P, { V: M.V, F: [fc] }, place, L, { ...o, lean: null })) out.push(q); continue; }
       let hit = 0, vx = 0, vy = 0, vz = 0, A = 0;
@@ -662,6 +663,11 @@
       const a = m.alpha * alpha, rich = whole && n === 4 && (fc.tex || (fc.d && o.detail !== false));
       if (rich) { // a face with a picture or fine detail on it is drawn the usual way
         const one = faces(c, P, { V: idx.map(i => M.V[i]), F: [{ ...fc, v: [0, 1, 2, 3] }] }, place, L, { ...o, beams: B, lean: null }); for (const q of one) out.push(q); continue;
+      }
+      if (o.fill && abs(A) > 1600) { // a key can shade its big faces itself: fill(c, corners, their light, alpha, seam)
+        if (whole) for (let i = 0; i < n; i++) lightAt(idx[i], fc.n || fc.N[i], m);
+        const q = [], k = []; for (let i = 0; i < n; i++) { const j = idx[i]; q.push([ex[i], ey[i]]); k.push(whole ? [KR[j], KG[j], KB[j]] : [er[i], eg[i], eb[i]]); }
+        out.push({ d, draw: () => o.fill(c, q, k, a, seam) }); continue;
       }
       // The light: one colour when the corners agree or the face is only a few pixels wide.
       let lo = 0, hi = 0, kl = Infinity, kh = -Infinity, cr = 0, cg = 0, cb = 0;
