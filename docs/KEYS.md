@@ -23,7 +23,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
-| 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
+| 16 | Ohranger | ChatGPT | A solar city across sixty million years | The robot’s shadow sweeps the five sundial marks and settles on the star |
 | 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
@@ -218,11 +218,11 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 16. Ohranger
 
-**Ohranger — The Sun Vault.** A single desert city connects all three acts. Reuse the pyramid key, the two actual SVG guards from part 16 and the local articulated robot. All other art is procedural.
+**Ohranger — The Sixty-Million-Year War.** The solar city is a working optical instrument. A small demonstration teaches the route the full shot will take. The paired forearm guards are part 16. The new modelled version in `keys/seasons/ohranger.js` keeps the pyramid key and the beam across the map.
 
-- **The theft (47 s).** Skim the canal between the gatekeepers and climb to the pyramid. A flying foundry drains the capstone and darkens the city. Descend into the vault, seat five coloured seals in a winged dial and turn the key.
-- **The escape (50 s).** The guards unfold gold wings, intercept the foundry’s drones over the water and spiral up the tiers. They bank through the turbine shutters and shed their wings on the dive home.
-- **The return shot (56 s).** Catch the beam on both forearms. Follow the reflected charge between the obelisks, then orbit the capstone as it breaks the foundry open. Daylight returns. The wings briefly frame the robot before the handoff to HQ.
+- **The ceremony (74 s).** Travel up the canal to the sundial. Five bearers place the stones. The temples light in sequence. The camera holds as the city weathers away, excavators arrive and the key turns the brass lock.
+- **The foundry (84 s).** An orbital factory sends down its production lines. Stone goes in, machines come out. The winged guards awaken the mountain, canal and factory colossi. The last lifts the furnace overhead and flings it away. The press descends and the guards slip into the vault.
+- **The second sunrise (116 s).** The guards seat and the robot cranks the buried machine. The press lifts, the city turns and the guards redirect its shot through the triangle, square, circle, bars and star. The pyramid releases its sun. From orbit, the flagship splits around the light. Back at the original viewpoint the robot’s shadow crosses the sundial.
 
 ### 17. Carranger
 

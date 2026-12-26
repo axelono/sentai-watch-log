@@ -440,6 +440,12 @@ Canvas models and the original guardian illustrations share the stage with the S
 
 ### Ohranger
 
+**Ohranger — The Sun Vault.** A single desert city connects all three acts. Reuse the pyramid key, the two actual SVG guards from part 16 and the local articulated robot. All other art is procedural.
+
+- **The theft (47 s).** Skim the canal between the gatekeepers and climb to the pyramid. A flying foundry drains the capstone and darkens the city. Descend into the vault, seat five coloured seals in a winged dial and turn the key.
+- **The escape (50 s).** The guards unfold gold wings, intercept the foundry’s drones over the water and spiral up the tiers. They bank through the turbine shutters and shed their wings on the dive home.
+- **The return shot (56 s).** Catch the beam on both forearms. Follow the reflected charge between the obelisks, then orbit the capstone as it breaks the foundry open. Daylight returns. The wings briefly frame the robot before the handoff to HQ.
+
 **Ohranger — The Sleeping Sun.** This sequence supersedes the earlier pass below. The machine empire tries to crush the pyramid key. The five ancient shapes turn the machines into gold and teach the paired forearm guards (part 16) to redirect the weapon. The robot itself performs the final block. Only this sequence separates the SVG arm frames at the elbows. The shared robot stays unchanged. Canvas layers surround the SVG key, armour and robot. Reduced motion skips the three acts.
 
 - **Occupation (47 s).** A steel press closes on the key. Each pulse converts another ring of riveted plates into gold. A stepped pyramid breaks through the factory and the five symbols return to the socket.
