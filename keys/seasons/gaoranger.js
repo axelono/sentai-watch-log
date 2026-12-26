@@ -121,7 +121,7 @@
   const upward = (M, d) => { const m = facet(M); return { V: m.V, F: m.F.map(f => dot(f.n, d) < 0 ? { ...f, v: [...f.v].reverse(), n: mul3(f.n, -1) } : f) }; };
   const rootM = lazy(() => {
     const na = LITE ? 32 : 48, nr = LITE ? 5 : 8, V = [], F = [], jut = (i, j) => 0.86 + 0.3 * noise(i * 5 + j * 11);
-    for (let j = 0; j <= nr; j++) for (let i = 0; i < na; i++) { const a = i / na * tau, u = j / nr, r = rim(a) * (j ? (1 - u ** 1.5 * 0.94) * jut(i, j) * (u < 0.2 ? 1.02 : 1) : 1.004); V.push([sin(a) * r, j ? -34 - 2100 * u ** 1.55 * (0.8 + 0.4 * noise(i * 3 + j)) : top(sin(a) * r, -cos(a) * r) + 4, -cos(a) * r]); }
+    for (let j = 0; j <= nr; j++) for (let i = 0; i < na; i++) { const a = i / na * tau, u = j / nr, r = rim(a) * (j ? (1 - u ** 1.5 * 0.94) * jut(i, j) * (u < 0.2 ? 1.02 : 1) : 0.985); V.push([sin(a) * r, j ? -34 - 2100 * u ** 1.55 * (0.8 + 0.4 * noise(i * 3 + j)) : top(sin(a) * r, -cos(a) * r) - 5, -cos(a) * r]); }
     for (let j = 0; j < nr; j++) for (let i = 0; i < na; i++) { const k = (i + 1) % na; for (const v of [[j * na + i, j * na + k, (j + 1) * na + i], [j * na + k, (j + 1) * na + k, (j + 1) * na + i]]) F.push({ v, m: j === 0 ? GREEN[i % 5] : EARTH[(j + (noise(i * 9 + j) > 0.7 ? 1 : 0)) % 4] }); }
     F.push({ v: list(na, i => nr * na + i), m: EARTH[3] }); const M = facet({ V, F });
     return { V: M.V, F: M.F.map(f => { const q = f.v.reduce((s, i) => add(s, M.V[i], 1 / f.v.length), [0, 0, 0]); return dot(f.n, [q[0], (q[1] + 500) * 0.5, q[2]]) < 0 ? { ...f, v: [...f.v].reverse(), n: mul3(f.n, -1) } : f; }) };
@@ -193,7 +193,7 @@
     const under = P.pos[1] < DECK, q = []; for (const s of CLOUDS()) { const hole = part * Math.exp(-((hypot(s.x, s.z) / 2300) ** 4)), p = [s.x * (1 + 0.5 * hole) + 60 * sin(T * 0.05 + s.n), s.y - (under ? 0 : 200 * hole), s.z * (1 + 0.5 * hole)], v = P.proj(p); if (!v || v[2] < 260 || (v[2] < dI) !== near1) continue; const r = s.r * P.f / v[2]; if (abs(v[0]) > X + r * 1.2 || abs(v[1]) > Y + r) continue; q.push([v[2], v[0], v[1], r, s.k, s.n]); }
     q.sort((a, c) => c[0] - a[0]); for (const [d, x, y, r, k, n] of q) { b.save(); b.translate(x, y); b.scale(1, 0.62); billow(b, puffM()[k], 0, 0, min(r, 1500), unit((d - 260) / 700) * (under ? 0.75 : 0.95), 0); b.restore(); }
   }
-  function cloudFloor(b, P, X, Y) { const h = P.horizon; if (P.pos[1] < DECK) return; const g = b.createLinearGradient(0, h - 6, 0, h + 900); g.addColorStop(0, '#ffe8d0'); g.addColorStop(0.25, '#f0cfc4'); g.addColorStop(1, '#b4a6cc'); b.fillStyle = g; b.fillRect(-X * 1.3, h - 2, X * 2.6, Y * 3); }
+  function cloudFloor(b, P, X, Y) { const h = P.horizon; if (P.pos[1] < DECK) return; const g = b.createLinearGradient(0, h - 6, 0, h + 900); g.addColorStop(0, '#ffe8d0'); g.addColorStop(0.25, '#f0cfc4'); g.addColorStop(1, '#b4a6cc'); b.fillStyle = g; b.fillRect(-X * 1.3, h - 2, X * 2.6, max(Y * 3, Y * 1.4 - h)); }
   const mist = (c, X, Y, a, col = '#f8e8e0') => { if (a > 0.004) { c.fillStyle = rgba(col, min(1, a)); c.fillRect(-X * 1.3, -Y * 1.3, 2.6 * X, 2.6 * Y); } };
 
   // ---- The part calls. CALLS: when a ring crosses the island, and whom it reaches. It runs in from the brow. ----
@@ -398,7 +398,7 @@
   const lightL = (T, o = {}) => { const d = dayAt(T), s = o.shade || 0; return lamps({ sun: { dir: norm([SUN[0], lerp(0.14, SUN[1], d), SUN[2]]), col: tint('#8aa0d0', '#ffe2ba', d), power: lerp(0.34, 0.95, d) * (1 - 0.35 * s) }, amb: lerp(0.36, 0.46, d), sky: tint('#7c98cc', '#bcd4f8', d), ground: tint('#4a5468', '#8a8a70', d), rim: '#ffe8c8', env: 0.9, haze: [tint('#7890b0', '#f0dcd0', d), 1700, 7500, 0.7], points: o.points || [] }); };
   // rings: the call's circles running over the fields [[radius, strength]]; bare: how far round the middle nothing grows.
   function fields(b, P, T, B, X, Y, items, o = {}) {
-    const h = P.horizon, q = skyCols(T, 0), d = dayAt(T), g0 = b.createLinearGradient(0, h, 0, h + 700); g0.addColorStop(0, tint('#5a7088', '#d8d0a8', d)); g0.addColorStop(o.high ? 0.9 : 0.16, tint('#3a5a50', '#8aa85c', d)); g0.addColorStop(1, tint(o.high ? '#3a5a50' : '#2e4a40', '#6e9446', d)); b.fillStyle = g0; b.fillRect(-X * 1.3, h, X * 2.6, Y * 4);
+    const h = P.horizon, q = skyCols(T, 0), d = dayAt(T), g0 = b.createLinearGradient(0, h, 0, h + 700); g0.addColorStop(0, tint('#5a7088', '#d8d0a8', d)); g0.addColorStop(o.high ? 0.9 : 0.16, tint('#3a5a50', '#8aa85c', d)); g0.addColorStop(1, tint(o.high ? '#3a5a50' : '#2e4a40', '#6e9446', d)); b.fillStyle = g0; b.fillRect(-X * 1.3, h, X * 2.6, max(Y * 4, Y * 1.4 - h));
     if (!o.high) for (const [k, col, hi] of [[0, tint('#5c7698', '#c0b4c4', d), 0.088], [1, tint('#48648a', '#94a4ac', d), 0.052], [2, tint('#34506a', '#6e9478', d), 0.026]]) { const r = []; for (let i = -15; i <= 15; i++) { const az = P.yaw + i * 0.07, s = farPoint(P, az, hi * (0.55 + 0.45 * sin(az * (5 + k * 3) + k * 2) * sin(az * 11 + k)) + 0.006); if (s) r.push([s[0], s[1]]); } if (r.length > 3) poly(b, [...r, [r[r.length - 1][0], h + 8], [r[0][0], h + 8]], col); }
     if (poolPath(b, P)) { const g = b.createLinearGradient(0, h - 10, 0, h + 1150); q.slice().reverse().forEach((c, i) => g.addColorStop([0, 0.2, 0.55, 1][i], deep(c, 0.07 + 0.06 * i))); b.fillStyle = g; b.fill(); }
     if (o.mirror) reflect(b, P, X, Y, o.mirror);
@@ -419,7 +419,7 @@
     [0, 'I', [[0, [300, 330, HZ - 560, 10, 290, HZ]], [2.6, [230, 390, HZ - 420, 0, 330, HZ]], [5.6, [150, 380, HZ - 300, 0, 290, HZ + 10]], [7.4, [110, 330, HZ - 340, 0, 250, HZ]], [8.8, [50, 170, HZ - 470, 0, 130, HZ]], [11, [-70, 110, HZ - 420, 0, 90, HZ - 60]], [13.4, [-150, 20, HZ - 330, 0, 46, HZ - 100]], [14, [-160, 0, HZ - 330, 0, 20, HZ - 110]]]],
     [14, 'I', [[14, [-760, 240, HZ - 1250, 0, -60, HZ - 100]], [15.6, [-900, -200, HZ - 1500, 0, -360, HZ - 150]], [17.6, [-1100, -700, HZ - 1900, 0, -800, HZ - 200]]]],
     [17.6, 'P', [[17.6, [40, 420, -230, 0, 0, 40]], [20.4, [-40, 460, -170, 0, 0, 30]], [23.4, [-20, 380, -190, 0, 0, 30]]]],
-    [23.4, 'W', [[23.4, [-150, 44, -330, -20, 40, 0]], [25, [-150, 46, -330, -20, 34, 0]], [30.6, [-120, 40, -290, -20, 30, 20]]]],
+    [23.4, 'W', [[23.4, [-120, 46, -226, -28, 38, 0]], [25, [-118, 46, -224, -28, 32, 0]], [30.6, [-96, 40, -206, -40, 30, 20]]]],
     [30.6, 'W', [[30.6, [120, 34, -230, 0, 24, 0]], [37.4, [60, 30, -170, 0, 20, 0]]]],
     [37.4, 'W', [[37.4, [-60, 170, -520, 0, 10, 60]], [41, [-80, 230, -640, 0, 20, 130]], [44.4, [-40, 160, -690, 0, 60, 160]], [47, [-20, 90, -660, 0, 900, 200]], [50, [0, 90, -640, 0, 2300, 420]]]],
     [50, 'I', [[50, [-2700, 1000, -4500, 0, -420, -700]], [53.6, [-2100, 850, -3700, 100, -160, -700]], [57, [-1700, 1050, -3000, 260, -60, -300]]]],
@@ -633,10 +633,10 @@
   // An egret that was fishing here first.
   function egret(items, c, P, B, T) {
     const C = egretC(), s = T > 100 ? 1 : go(T, PLOP + 0.05, 27.6), a = [-104, 0, -40], d = T > 100 ? [-190, 0, 60] : [-215, 0, 95], k = unit(min(s, 1 - s) * 9), f = sin(T * 15), tilt = hold(T, 32.4, 32.7, 34, 34.4);
-    const at = [lerp(a[0], d[0], s), 74 * sin(PI * s), lerp(a[2], d[2], s)], tu = T > 100 ? -0.9 : lerp(-0.4, -1.0, s), rest = { wuL: [0.35, -1.5, -0.5], wuR: [0.35, 1.5, 0.5], neck: [0.12 - 0.5 * hold(T, 23.4, 23.5, 23.8, 24.1), 0, 0], head: [0, 0, 0.6 * tilt] }, pose = mixP(rest, { wuL: [0, 0, 0.7 * f + 0.2], wuR: [0, 0, -0.7 * f - 0.2], legL: [-1.2, 0, 0], legR: [-1.2, 0, 0] }, k);
+    const at = [lerp(a[0], d[0], s), 74 * sin(PI * s), lerp(a[2], d[2], s)], tu = T > 100 ? -0.9 : lerp(-0.4, -1.0, s), rest = { wuL: [0, -0.12, -1.35, 0.8], wuR: [0, 0.12, 1.35, 0.8], neck: [0.12 - 0.5 * hold(T, 23.4, 23.5, 23.8, 24.1), 0, 0], head: [0, 0, 0.6 * tilt] }, pose = mixP(rest, { wuL: [0, 0, 0.7 * f + 0.2], wuR: [0, 0, -0.7 * f - 0.2], legL: [-1.2, 0, 0], legR: [-1.2, 0, 0] }, k);
     const J = C.solve({ at, turn: [0, tu, 0], scale: 1.15, stand: true }, pose); beastFaces(items, c, P, B, C, J, { open: 1 });
   }
-  function egretEnd(items, c, P, B, T, J) { const s = rise(T, 178.8, 182.2), C = egretC(), to = add(J.armL.at, [10, 34, 0]), at = add(mid([900, 1300, -500], to, s), [0, 60 * sin(PI * s), 0]), f = sin(T * 13); const K = C.solve({ at, turn: [0, lerp(1.0, 0.3, s), 0], scale: 1.9, stand: true }, mixP({ wuL: [0.35, -1.5, -0.5], wuR: [0.35, 1.5, 0.5] }, { wuL: [0, 0, 0.7 * f + 0.2], wuR: [0, 0, -0.7 * f - 0.2], legL: [-0.9, 0, 0], legR: [-0.9, 0, 0] }, unit((1 - s) * 9))); beastFaces(items, c, P, B, C, K, { open: 1 }); }
+  function egretEnd(items, c, P, B, T, J) { const s = rise(T, 178.8, 182.2), C = egretC(), to = add(J.armL.at, [10, 34, 0]), at = add(mid([900, 1300, -500], to, s), [0, 60 * sin(PI * s), 0]), f = sin(T * 13); const K = C.solve({ at, turn: [0, lerp(1.0, 0.3, s), 0], scale: 1.9, stand: true }, mixP({ wuL: [0, -0.12, -1.35, 0.8], wuR: [0, 0.12, 1.35, 0.8] }, { wuL: [0, 0, 0.7 * f + 0.2], wuR: [0, 0, -0.7 * f - 0.2], legL: [-0.9, 0, 0], legR: [-0.9, 0, 0] }, unit((1 - s) * 9))); beastFaces(items, c, P, B, C, K, { open: 1 }); }
 
   // The signature: five animals leap out through a wall of falling water, toward us, one after the other.
   const BURST = [['lion', 139.9, 60, 0], ['shark', 141.5, -190, 60], ['eagle', 142.9, 170, 150], ['bison', 144.2, -110, -70], ['tiger', 145.6, 40, -30]];
@@ -655,7 +655,7 @@
   }
   // The hole an animal leaves in the water, with a torn white rim.
   function burst(c, P, p, u, T) { if (u < -0.12 || u > 1.1) return; const v = unit((u + 0.12) / 1.22), r = 60 + 230 * v ** 0.6, a = 0.7 * (1 - v) ** 0.9, n = 36, q = k => { const o = []; for (let i = 0; i < n; i++) { const an = i / n * tau, s = P.proj(add(p, [cos(an) * r * k * (0.8 + 0.42 * noise(i * 3 + p[0]) * (k > 1 ? 1 : 0.5)), sin(an) * r * k * (0.8 + 0.42 * noise(i * 3 + p[0]) * (k > 1 ? 1 : 0.5)), -30 - 60 * (k - 1)])); if (s) o.push([s[0], s[1]]); } return o; }; const A = q(1.22), D = q(0.9); if (A.length < n || D.length < n) return; c.save(); c.beginPath(); A.forEach((s, i) => i ? c.lineTo(...s) : c.moveTo(...s)); c.closePath(); D.forEach((s, i) => i ? c.lineTo(...s) : c.moveTo(...s)); c.closePath(); c.fillStyle = rgba('#f4fbff', 0.8 * a); c.fill('evenodd'); c.restore(); }
-  const cloudLow = (b, P, T, X, Y) => { const h = P.horizon, g = b.createLinearGradient(0, h, 0, h + 800); g.addColorStop(0, '#f0dcd0'); g.addColorStop(0.2, '#a8bca0'); g.addColorStop(1, '#6e9a58'); b.fillStyle = g; b.fillRect(-X * 1.3, h, 2.6 * X, 3 * Y); if (poolPath(b, P)) { const w = b.createLinearGradient(0, h, 0, h + 1100); ['#ffe6cc', '#c8dcec', '#7eb0dc', '#5a94cc'].forEach((q, i) => w.addColorStop([0, 0.25, 0.6, 1][i], q)); b.fillStyle = w; b.fill(); } };
+  const cloudLow = (b, P, T, X, Y) => { const h = P.horizon, g = b.createLinearGradient(0, h, 0, h + 800); g.addColorStop(0, '#f0dcd0'); g.addColorStop(0.2, '#a8bca0'); g.addColorStop(1, '#6e9a58'); b.fillStyle = g; b.fillRect(-X * 1.3, h, 2.6 * X, max(3 * Y, Y * 1.4 - h)); if (poolPath(b, P)) { const w = b.createLinearGradient(0, h, 0, h + 1100); ['#ffe6cc', '#c8dcec', '#7eb0dc', '#5a94cc'].forEach((q, i) => w.addColorStop([0, 0.25, 0.6, 1][i], q)); b.fillStyle = w; b.fill(); } };
 
   // Free fall: the five fold into one body, limb by limb, then the part comes up to meet it.
   function freeScene(b, c, T, P, X, Y) {
