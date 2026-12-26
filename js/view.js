@@ -3,6 +3,7 @@
 import { byId, element } from './dom.js';
 import { shelveBook } from './logbook.js';
 import { countUp } from './animations.js';
+import { opened } from './films-out.js';
 import { JOBS, jobOf, piece, pieceReady, layOut } from './partwork.js';
 
 export const labels = { planned: 'Unwatched', next: 'Unwatched', watching: 'In progress', done: 'Complete' };
@@ -194,13 +195,13 @@ export function renderDetails(season, {installed, launch = false, rank, partName
   replay.onclick = onReplay;
   if (logbook) details.append(logbook);
   details.append(replay);
-  details.append(element('h4', 'Specials'));
-  if (!related.length) details.append(element('p', 'No specials logged for this season.'));
+  details.append(element('h4', 'Films & specials'));
+  if (!related.length) details.append(element('p', 'No films for this season.'));
   else {
     const list = document.createElement('ul');
     list.className = 'detail-specials';
     for (const s of related) {
-      const placement = s.after_episode == null ? 'After season' : 'After episode ' + s.after_episode;
+      const placement = opened(s.released);
       const row = element('li', '');
       row.dataset.status = s.status;
       row.append(element('span', s.title), element('small', placement + ' · ' + labels[s.status]));

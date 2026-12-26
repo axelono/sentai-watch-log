@@ -62,7 +62,16 @@ describe('field types: documented types are enforced; missing differs from allow
   });
   test('short blank', () => fails(broken((d) => { season(d, 'denziman').short = ' '; })));
   test('special year as a string', () => fails(broken((d) => { d.specials[0].year = '1991'; })));
-  test('special after_episode null', () => fails(broken((d) => { d.specials[0].after_episode = null; })));
+  test('special released is not a day', () => {
+    for (const day of [null, '1980', '1980-02-31']) fails(broken((d) => { d.specials[0].released = day; }));
+    fails(broken((d) => { d.specials[0].released = '1981-07-12'; })); // not in its year
+  });
+  test('special shows_after must name a season and one of its episodes', () => {
+    for (const at of [null, 23, { season: 'nope', episode: 1 }, { season: 'denziman', episode: 52 }, { season: 'denziman' }])
+      fails(broken((d) => { d.specials[0].shows_after = at; }));
+  });
+  test('specials out of the order they came out', () => fails(broken((d) => { d.specials.reverse(); })));
+  test("a special is never 'next'", () => fails(broken((d) => { d.specials[0].status = 'next'; })));
   test('a list where text belongs is reported, not a crash', () =>
     mentions(broken((d) => { season(d, 'denziman').status = ['x']; }), "'status' must be one of"));
 });
