@@ -53,22 +53,23 @@ const TURNS = [[[0, -1]], [[0, -1]], [[0, 1], [T.bucket + 2, 1], [T.sip + 0.8, -
 const side = (i, t) => { let d = TURNS[i][0][1]; for (const [t0, q] of TURNS[i]) if (t >= t0) d = lerp(d, q, at(t, t0, t0 + (i === 4 ? 0.09 : 0.18))); return d; };
 // The overalls each stage has, the closest to their colour.
 const SUITS = { showa: '012', heisei: '102', reiwa: '012' }, LOOKS = ['showa', 'showa', 'heisei', 'reiwa', 'reiwa'];
+export const bodyOf = (i, stage) => i === 3 ? 'b' : LOOKS[stage] + (i === 4 ? 'o' : SUITS[LOOKS[stage]][i]);
 
 // ---------- things ----------
 // The way the forearm of a hand points, on the page.
 const aim = (pose, q, sx) => { const b = (pose.hips || 0) + (pose.chest || 0) + (pose['arm' + q] || 0) + (pose['fore' + q] || 0); return Math.atan2(Math.cos(b), -Math.sin(b) * Math.sign(sx)); };
-function pail(c, x, y, k, a, over) {
+export function pail(c, x, y, k, a, over) {
   c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k); if (!over) { c.beginPath(); c.arc(0, 11, 13, PI * 1.02, PI * 1.98); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.translate(0, 9); } else c.rotate(PI);
   poly(c, [[-14, 0], [14, 0], [10.5, 27], [-10.5, 27]], fade(c, -14, 0, 14, 0, '#dfe6ea', '#a4afb6', '#5f6a71'), INK, 2.2); poly(c, [[-13, 8], [13, 8], [12, 15], [-12, 15]], TEAM[0], null); c.beginPath(); c.ellipse(0, 0, 14.5, 4, 0, 0, tau); c.fillStyle = over ? '#aeb9c0' : '#39434a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.restore();
 }
-function gourd(c, x, y, k, t) {
+export function gourd(c, x, y, k, t) {
   c.save(); c.translate(x, y); c.scale(k, k); line(c, [[2, -6], [-9, -21]], INK, 4); line(c, [[2, -6], [-9, -21]], '#dfe5e8', 2.2);
   c.beginPath(); c.moveTo(-7, -9); c.bezierCurveTo(-15, 2, -9, 11, 0, 11); c.bezierCurveTo(9, 11, 15, 2, 7, -9); c.closePath(); c.fillStyle = fade(c, -11, -8, 11, 10, '#c07a3c', '#7d4519', '#4a260b'); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.beginPath(); c.ellipse(0, -9, 8, 2.8, 0, 0, tau); c.fillStyle = '#dbe2e6'; c.fill(); c.stroke(); c.beginPath(); c.ellipse(0, -9.4, 5.4, 1.6, 0, 0, tau); c.fillStyle = '#5b7a2c'; c.fill();
   for (let i = 0; i < 3; i++) { const v = (t * 0.6 + i / 3) % 1; c.globalAlpha = 0.4 * Math.sin(v * PI); disc(c, 5 + 4 * Math.sin(v * 5 + i * 2), -14 - v * 24, 2.5 + 3 * v, '#fff'); } c.restore();
 }
-function stick(c, x, y, l, a) { line(c, [[x - Math.cos(a) * l / 2, y - Math.sin(a) * l / 2], [x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2]], INK, l * 0.13); line(c, [[x - Math.cos(a) * l / 2, y - Math.sin(a) * l / 2], [x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2]], '#f3efe4', l * 0.075); for (const q of [-0.44, 0.44]) line(c, [[x + Math.cos(a) * l * (q - 0.06), y + Math.sin(a) * l * (q - 0.06)], [x + Math.cos(a) * l * (q + 0.05), y + Math.sin(a) * l * (q + 0.05)]], TEAM[1], l * 0.085); }
+export function stick(c, x, y, l, a) { line(c, [[x - Math.cos(a) * l / 2, y - Math.sin(a) * l / 2], [x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2]], INK, l * 0.13); line(c, [[x - Math.cos(a) * l / 2, y - Math.sin(a) * l / 2], [x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2]], '#f3efe4', l * 0.075); for (const q of [-0.44, 0.44]) line(c, [[x + Math.cos(a) * l * (q - 0.06), y + Math.sin(a) * l * (q - 0.06)], [x + Math.cos(a) * l * (q + 0.05), y + Math.sin(a) * l * (q + 0.05)]], TEAM[1], l * 0.085); }
 // What makes them a team: a rag round the neck and swimming goggles, both in the colour of the door. swing trails the body.
-const disguise = (col, swing) => (c, _, X, Y, k) => {
+export const disguise = (col, swing) => (c, _, X, Y, k) => {
   c.save(); c.scale(k * 1.22, k * 1.22); for (const [j, l] of [[0, 27], [1, 21]]) { const a = 0.55 + swing + j * 0.34 + 0.1 * Math.sin(swing * 9 + j * 2), q = [4 + Math.cos(a) * l * 0.55, 1 + Math.sin(a) * l * 0.55 - 3], e = [4 + Math.cos(a - 0.35) * l, 1 + Math.sin(a - 0.35) * l]; c.beginPath(); c.moveTo(3, -3); c.quadraticCurveTo(...q, ...e); c.lineTo(e[0] - 2, e[1] + 7); c.quadraticCurveTo(q[0] - 2, q[1] + 6, 2, 4); c.closePath(); c.fillStyle = j ? deep(col, 0.28) : col; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); }
   c.beginPath(); c.roundRect(-9.5, -4.5, 17, 8.5, 4); c.fillStyle = fade(c, 0, -5, 0, 4, light(col, 0.25), deep(col, 0.2)); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
   c.beginPath(); c.roundRect(-13, -17.5, 9, 6.6, 3); c.fillStyle = light(col, 0.3); c.fill(); c.stroke(); line(c, [[-4, -14.6], [8, -15]], INK, 3); line(c, [[-4, -14.6], [8, -15]], col, 1.5); line(c, [[-11, -16], [-8.4, -16]], '#fff', 1.4); c.restore();
