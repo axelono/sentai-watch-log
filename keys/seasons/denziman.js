@@ -840,7 +840,7 @@
       const { P } = scene(b, c, T, X, Y, view);
       if (T > SPARK && T < LIT + 0.6) littleOne(c, P, lastStops, T, rise(T, SPARK, SPARK + 1) * (1 - rise(T, LIT + 0.1, LIT + 0.6)), 0.8);
       finish(c, X, Y, T);
-    }, undefined, 0, LIT + 6.3 - ACT3).finished;
+    }, undefined, -1, LIT + 6.3 - ACT3).finished;
   }
 
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
