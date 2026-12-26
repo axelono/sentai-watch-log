@@ -11,7 +11,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 1 | Denziman | Claude | An old inventor's lab shaped like the key, a storm of real sparks that stops in mid-air, a chalk body on a blackboard | One leftover spark hops into a fallen bulb and lights it, the spine glowing behind |
 | 2 | Sun Vulcan | Claude | A solar forge in a volcanic crater: five terraces, twelve rows of round mirrors round a brick tower with a great burning glass, one day from dawn to dusk | The patrol ship crosses the setting sun, lamp and searchlight lit, past the gantry that holds the spine and its new hip frame |
 | 3 | Goggle-V | Claude | A school gym at night, five lost worlds made of the gymnasts' kit, a floor routine done entirely seriously by a spine and two legs | It stands inside the line with the ruby at its feet as the last screen goes from 9.9 to 10.0 |
-| 4 | Dynaman | ChatGPT | A rooftop inventors' lab and one moving atom | A stomp sets off five coloured charges; the orbits return over the frame |
+| 4 | Dynaman | Claude | A gravel quarry and one stomp: down past pebbles and sand to an atom, and a chain that climbs back up; a drill beast below; a brass tape of sizes | One atom still turns in the print of the robot’s foot |
 | 5 | Bioman | Claude | A clockwork tower that looks at everything, climbed from floor to floor by a living double helix with stolen gears for rungs | The dial that only ever read gears draws a heartbeat, and the little brass eye beside it blinks at us |
 | 6 | Changeman | Claude | A military airfield whose crest is a real plaza cut along five cracks; under it a wheel with the five guardians of Earth Force round it | Five interceptors in the five colours open into the crest's five arms over the healed ground |
 | 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
@@ -87,13 +87,17 @@ One look, place and closing shot per season, so the next key can pick something 
 - **Token:** the ruby.
 - **Heaviest spots:** the five worlds on the mat and the theft (1:53 to 2:08), the machine leaving (3:25 to 3:29). Phones get the light model set and closer cameras in Act 3 (`NEARER`).
 
-### 4. Dynaman
+### 4. Dynaman · One Stomp
 
-**Dynaman · The Impossible Atom (1983, Axel reopened the key for an atom-led remake).** Five inventors use science to protect the surface from the underground Jashinka Empire. Their shared invention is the moving atom on the red twelve-point key. The rooftop laboratory and the armored drill are original to this installation. The key art and part 4, the paired foot frame, stay the same.
+**Rebuilt by Claude 2026-12-26 on a new script (`keys/seasons/dynaman.js`); replaces "The Impossible Atom".** Axel: "we can work a different script than gpt, but have it still focused on the atom". Dynaman is the season of giant explosions in a quarry, so the smallest thing there is becomes the start of the biggest blast in the log. The whole key happens inside one stomp: 2:50, most of it in the last inch above the ground.
 
-- **The experiment, 46 seconds.** A hydrogen engine, deep-space radio, artificial gills, harvest robot and animal translator each energize one electron. Five paths link the laboratory’s antenna towers. When the ground shakes, the paths fold into the three ellipses on the orange enamel as the key turns.
-- **The split, 49 seconds.** A seismograph registers the attack. The floor opens and the two foot frames ride opposite sides of an orbit. The drill hits the nucleus, splitting the field in two. Each frame becomes a coil. They pull the drill apart as the atom reunites and lifts them through the roof.
-- **Atomic reconstruction, 55 seconds.** The waiting skeleton rises above the roof. The press separates the metal into particles sampled from the actual SVG contours. The five experiments guide them back into the two hollow frames. The legs seat, the atom contracts into the lifted foot and a stomp ignites five colored charges across the roof. The three engraved orbits return over the installed frame as the view settles back into the bay.
+- **The inch, 54 seconds.** The key arms a brass blasting box in a gravel quarry: five lamps, five wires, five charges behind the robot. The robot lifts its leg like a sumo wrestler and stomps; an inch up, time slows. The camera slips under the sole: pebbles and an ant with a crumb, then sand as cut stones, then the plain of atoms inside one honey-coloured grain, and the one atom with the key's three orbits.
+- **The chain, 58 seconds.** The Jashinka drill beast breaks into the rock below, looks round and starts on the roof. Its shaking sends a stray neutron hopping to the atom, which stretches and splits: one, two, four, first among the atoms, then as grains that pop like popcorn, then pebbles that open like geodes, then boulders round the beast, which flinches, hides behind its claws and charges.
+- **The landing, 58 seconds.** An eye on a stalk looks up from under the sole. Time snaps back, the foot hammers the drill down, and the two foot frames clamp shut. Five columns of coloured smoke go up behind the robot; their heads draw together and three rings of dust close round them, so the blast is an atom the size of the sky (the signature moment). **Closing shot:** the foot lifts, and one atom still turns in its print.
+- **The brass tape** at the top shows how big we are, from 1 m to 0.1 nm, a step for every ten times.
+- **The atom has no face.** It acts with its rings: they open when it notices us and close tight when it is afraid (`atom()`, options `tuck`, `squash`, `pull`).
+- **Code.** Five worlds with their own units (`SHOTS`): Q quarry, P pebbles, S sand, C crystal, R rock. Where two overlap, the later one comes up through the earlier on the front canvas. Balls and atoms are pictures painted once (`bead()`); everything else is modelled. No part of the kit was changed.
+- **Heaviest spots:** the seven popped grains (1:28 to 1:31) and the five columns (2:10 to 2:18). Phones get the light model set.
 
 ### 5. Bioman
 
