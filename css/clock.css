@@ -1,11 +1,13 @@
 /* The roll call clock (js/clock.js): hanging beside the main screen, and taken down to look at. It is drawn on canvases, one
    unit of the drawing being --clock pixels on the wall. */
 .console.frame { --clock:.218 }
-.wall-clock { position:absolute; z-index:4; right:-3px; top:calc(var(--clock) * -505px); width:calc(var(--clock) * 400px); height:calc(var(--clock) * 590px); padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent }
+.wall-clock { position:absolute; z-index:4; right:-3px; top:calc(var(--clock) * -395px); width:calc(var(--clock) * 400px); height:calc(var(--clock) * 480px); padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent }
+/* the pictures reach above the tip of the roof, the button doesn't: up there are the things on the roof to press */
 .wall-clock canvas { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none }
-.wc-body { position:absolute; inset:0; transition:translate .18s ease-out } .wall-clock:hover .wc-body { translate:0 -2px } .wall-clock:active .wc-body { translate:0 1px }
+.wall-clock > :is(canvas,.wc-body) { position:absolute; inset:calc(var(--clock) * -110px) 0 0; height:calc(var(--clock) * 590px); pointer-events:none }
+.wc-body { overflow:clip; transition:translate .18s ease-out } .wall-clock:hover .wc-body { translate:0 -2px } .wall-clock:active .wc-body { translate:0 1px }
 .wall-clock:focus-visible { outline:3px solid #ffcf53; outline-offset:-2px; border-radius:12px }
-.wall-clock .wc-show { left:auto; right:0; top:auto; bottom:0; width:calc(var(--clock) * 1070px); height:calc(var(--clock) * 1000px) }
+.wall-clock > .wc-show { inset:auto; left:auto; right:0; top:auto; bottom:0; width:calc(var(--clock) * 1070px); height:calc(var(--clock) * 1000px) }
 .wc-swing { transform-origin:50% 82.7% }
 @media(min-width:741px){ .console.frame { --clock:.305 } .wall-clock { right:34px } }
 @media(prefers-reduced-motion:no-preference){
@@ -27,7 +29,8 @@
 .wide .rc-page { display:grid; grid-template-columns:auto minmax(0,560px); gap:30px; justify-content:center; align-items:center; overflow:hidden } .wide .rc-right { margin:0; max-height:100%; overflow:auto; padding-top:14px }
 
 /* the cork board: his episodes, pinned up */
-.rc-board { position:relative; height:236px; border:7px solid #6d4522; border-radius:5px; overflow:auto hidden; background:radial-gradient(#7d4f2499 1.2px,#0000 1.6px) 0 0/11px 9px,radial-gradient(#e2b67a80 1px,#0000 1.5px) 5px 4px/13px 11px,#b98650; box-shadow:0 0 0 2px #1d1109,inset 0 4px 14px #0009 }
+.rc-board { position:relative; height:166px; border:7px solid #6d4522; border-radius:5px; overflow:auto hidden; background:radial-gradient(#7d4f2499 1.2px,#0000 1.6px) 0 0/11px 9px,radial-gradient(#e2b67a80 1px,#0000 1.5px) 5px 4px/13px 11px,#b98650; box-shadow:0 0 0 2px #1d1109,inset 0 4px 14px #0009 }
+.rc-board.tall { height:250px }
 .rc-board:focus-visible { outline:3px solid #ffcf53; outline-offset:3px }
 .rc-pins { position:relative; min-width:max(100%,var(--wide)); height:100%; margin:0; padding:0; list-style:none } .rc-pins svg { position:absolute; inset:0 }
 .rc-tag { position:absolute; width:0 } .rc-tag::before { content:""; position:absolute; z-index:1; left:-7px; top:-7px; width:14px; height:14px; border-radius:50%; background:radial-gradient(circle at 34% 30%,#fff 0 12%,#ff7a6e 24%,#d8322c 58%,#84150f); box-shadow:1px 3px 3px #0008 }
@@ -37,7 +40,7 @@
 .rc-tag.broke::before { background:radial-gradient(circle at 34% 30%,#fff 0 12%,#e8e2d2 30%,#a59b84 64%,#5f5745) }
 .rc-tag.broke > div { left:-82px; top:62px; width:164px; padding:10px 9px 8px; rotate:5deg; transform-origin:50% -62px; background:linear-gradient(170deg,#fff7c9,#f0dc8a) }
 .rc-tag.broke > div::before { content:""; position:absolute; left:50%; top:-62px; height:64px; border-left:2.5px solid #e23a30 }
-.rc-tag.broke b { display:inline } .rc-tag.broke q { display:block; margin-top:4px; font:400 16px/1.2 Kalam,cursive; quotes:none }
+.rc-tag.broke b { display:inline; margin-right:6px } .rc-tag.broke q { display:block; margin-top:4px; font:400 16px/1.2 Kalam,cursive; quotes:none }
 @media(prefers-reduced-motion:no-preference){ .rc-tag.broke > div { animation:clock-dangle 3.4s ease-in-out infinite alternate } :root[data-motion="paused"] .rc-tag.broke > div { animation:none } }
 @keyframes clock-dangle { from { rotate:5deg } to { rotate:-3deg } }
 

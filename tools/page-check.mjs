@@ -167,6 +167,24 @@ test('crew logbook: a finished book opens from its season in the vault, passes a
   assert.deepEqual(problems, []); await close();
 });
 
+test('roll call clock: it hangs clear of every other button, comes down, does its roll call and goes back', async () => {
+  const { page, problems, close } = await open('?sample&book=sunvulcan'), clock = page.locator('.wall-clock'); await clock.waitFor(); assert.equal(await overflow(page), 0);
+  assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.wall-clock').getBoundingClientRect(); return [...document.querySelectorAll('.set-book, .screen-smack, .screen button, .tap')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className); }), []);
+  const box = await clock.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
+  await clock.evaluate(b => b.click()); await until(() => page.locator('.clock-desk > .lb-say').textContent(), 'Vul Wrench!'); assert.equal(await overflow(page), 0);
+  assert.equal(await page.locator('.rc-tag').count(), 8); assert.equal(await page.locator('.rc-tag.broke q').count(), 1);
+  await page.locator('.rc-row').first().evaluate(b => b.click()); await until(() => page.locator('.rc-about strong').textContent(), '17:30');
+  await page.keyboard.press('Escape'); await until(() => page.locator('.clock-desk').evaluate(d => d.open), false); assert.equal(await page.evaluate(() => document.activeElement.className), 'wall-clock');
+  assert.deepEqual(problems, []); await close();
+});
+
+test('roll call clock: held still when asked to, and passes axe', async () => {
+  const { page, problems, close } = await open('?sample&book=sunvulcan&date=2026-11-20T16:40', { reducedMotion: 'reduce' }); await page.locator('.wall-clock').evaluate(b => b.click()); await page.locator('.rc-go').click();
+  await until(async () => (await page.locator('.clock-desk > .lb-say').textContent()).startsWith('All five'), true); assert.equal(await page.locator('.wc-show').count(), 0);
+  await page.addScriptTag({ content: AXE }); const { violations } = await page.evaluate(() => axe.run('.clock-desk', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] }));
+  assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), []); assert.deepEqual(problems, []); await close();
+});
+
 describe('motion', () => {
   test('Pause motion stops the looping effects and is remembered', async () => {
     const { page, problems, close } = await open('?sample');

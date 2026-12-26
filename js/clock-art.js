@@ -87,9 +87,9 @@ export function pin(g, x, y, r, col) { disc(g, x + 1, y + 1.6, r, 'rgba(0,0,0,.4
 // ---------- under it: the two weights on their chains, and the pendulum ----------
 export function paintWeights(g, pull = 0) {
   const chain = (x, l) => { for (let i = 0; i < l / 7; i++) { g.beginPath(); g.ellipse(x, 384 + i * 7, i % 2 ? 1.5 : 3, 4.4, 0, 0, tau); g.strokeStyle = INK; g.lineWidth = 3.2; g.stroke(); g.strokeStyle = '#c9a352'; g.lineWidth = 1.5; g.stroke(); } };
-  chain(-74, 34 + pull); chain(74, 58 - pull); spanner(g, -74, 384 + 34 + pull + 26, 58, Math.PI / 2, '#8f9aa1');
+  chain(52, 30 + pull); chain(100, 50 - pull); spanner(g, 52, 384 + 30 + pull + 26, 58, Math.PI / 2, '#8f9aa1');
   // the other weight: a tin, still half full
-  g.save(); g.translate(74, 384 + 58 - pull); box(g, -15, 2, 30, 37, 3, fade(g, -15, 0, 15, 0, '#f3f0e4', '#c9c4b2', '#807a68'), INK, 2.2); g.fillStyle = '#c23a2c'; g.fillRect(-14, 11, 28, 18); g.fillStyle = '#fff3d0'; g.font = plateFont(13); g.textAlign = 'center'; g.fillText('BEANS', 0, 25); line(g, [[-15, 3], [0, -4], [15, 3]], INK, 2); g.restore();
+  g.save(); g.translate(100, 384 + 50 - pull); box(g, -15, 2, 30, 37, 3, fade(g, -15, 0, 15, 0, '#f3f0e4', '#c9c4b2', '#807a68'), INK, 2.2); g.fillStyle = '#c23a2c'; g.fillRect(-14, 11, 28, 18); g.fillStyle = '#fff3d0'; g.font = plateFont(13); g.textAlign = 'center'; g.fillText('BEANS', 0, 25); line(g, [[-15, 3], [0, -4], [15, 3]], INK, 2); g.restore();
 }
 export function paintPendulum(g, swing = 0) {
   g.save(); g.translate(0, 378); g.rotate(swing); line(g, [[0, 0], [0, 78]], INK, 6); line(g, [[0, 0], [0, 78]], '#b98a4e', 3); disc(g, 0, 88, 20, INK); disc(g, 0, 88, 17.6, fade(g, -14, 74, 14, 102, '#ffe7a0', '#d39b32', '#7d5412')); for (let i = 0; i < 8; i++) { const a = i * tau / 8; line(g, [[17 * Math.cos(a), 88 + 17 * Math.sin(a)], [23 * Math.cos(a), 88 + 23 * Math.sin(a)]], INK, 7.5); line(g, [[15 * Math.cos(a), 88 + 15 * Math.sin(a)], [22 * Math.cos(a), 88 + 22 * Math.sin(a)]], '#c18b2a', 4.4); } disc(g, 0, 88, 6, INK); g.restore();
