@@ -279,6 +279,14 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Dynaman
 
+#### The Impossible Atom (ChatGPT, 2026-12-21 to 2026-12-26)
+
+**Dynaman · The Impossible Atom (1983, Axel reopened the key for an atom-led remake).** Five inventors use science to protect the surface from the underground Jashinka Empire. Their shared invention is the moving atom on the red twelve-point key. The rooftop laboratory and the armored drill are original to this installation. The key art and part 4, the paired foot frame, stay the same.
+
+- **The experiment, 46 seconds.** A hydrogen engine, deep-space radio, artificial gills, harvest robot and animal translator each energize one electron. Five paths link the laboratory’s antenna towers. When the ground shakes, the paths fold into the three ellipses on the orange enamel as the key turns.
+- **The split, 49 seconds.** A seismograph registers the attack. The floor opens and the two foot frames ride opposite sides of an orbit. The drill hits the nucleus, splitting the field in two. Each frame becomes a coil. They pull the drill apart as the atom reunites and lifts them through the roof.
+- **Atomic reconstruction, 55 seconds.** The waiting skeleton rises above the roof. The press separates the metal into particles sampled from the actual SVG contours. The five experiments guide them back into the two hollow frames. The legs seat, the atom contracts into the lifted foot and a stomp ignites five colored charges across the roof. The three engraved orbits return over the installed frame as the view settles back into the bay.
+
 **Dynaman · The Dream Engine (1983, approved premise-led revision).** Five inventors unite their scientific dreams to defend the surface from the underground Jashinka Empire. The atom on the red twelve-point star is a visual metaphor for their shared invention. Five color-coded electrons run on separate tracks, then align with the orange enamel's three ellipses. The paired foot frame is part 4. The underground chase and reactor are original interpretations of the premise.
 
 - **Five Dreams, 33 seconds.** The analogue lab tests a hydrogen engine, deep-space radio, artificial gills, harvest robot and animal translator. A mechanical compass draws the atomic blueprint. It lifts off the drafting table and shrinks into the key.
@@ -294,6 +302,14 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 **Dynaman key click:** Three lights circle the atom emblem and spiral into its core. The star contracts and holds for a beat. Two orange fireballs bloom behind the seated key as it recoils. A twelve-point gold outline punches forward, breaks into glowing fragments and fades, cueing the foot-frame install.
 
 ### Bioman
+
+**Replaced on 2026-12-26 by One Cell (ChatGPT's version, 2026-12-19):**
+
+**Bioman — A Lake Remembers.** The opening premise is the gift of Bio Particles to five people in Japan and the return of that power in their descendants five centuries later. The lake, submerged dock and five rays are original visual metaphors. Keep the teal nine-rung key, part 5 (one chest frame), and the actual five-part assembly.
+
+- **The last drop (46 s).** The broken sky over Bio gathers into a drop carrying five lights. Its reflection opens on a lakeside village in 1484. The first recipients stand in the shallows. A five-colour flower opens behind the key and a luminous helix contracts into the enamel.
+- **Five centuries (48 s).** Hold the frame above the water. Generations pass the lights from hand to hand. Trees grow and the seasons turn. A railway and city rise on the same shore. A machine signal drains the colours until the descendants answer it in 1984.
+- **The water answers (54 s).** Descend to the submerged dock. The frame locks in, then comes the first heartbeat. Its pulse reaches the feet and wakes five luminous rays. A double helix rises through the water. The flower returns in morning rain before the real assembly settles back into HQ.
 
 **Bioman exception — The Inheritance (Axel reopened Bioman and approved this revision).** Five people in Japan receive Bio Particles 500 years before their descendants become the team. The teal key's nine-rung helix represents five family lines. The single chest frame (part 5) gives that inheritance a home. The mechanical rejection, regeneration and future giant are visual interpretations of the premise. They do not describe events from later episodes.
 

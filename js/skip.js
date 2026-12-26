@@ -21,20 +21,21 @@ function make() {
   document.body.append(button);
 }
 
-// label: what the button says, "Skip key scene". Returns done(), to call when the scene is over however it ended.
+// label: what the button says, "Skip key scene". Returns done(), to call when the scene is over however it ended;
+// done.skipped resolves once it was pressed and the curtain is down, for a scene that is waiting for something with no clock to finish.
 export function scene(label) {
   if (!button) make();
-  const mine = { skipping: false, curtain: null };
+  const mine = { skipping: false, curtain: null }, skipped = new Promise(pressed => { mine.pressed = pressed; });
   playing = mine;
   button.textContent = label;
   button.hidden = false;
-  return () => {
+  return Object.assign(() => {
     mine.over = true;
     lift(mine);
     if (playing !== mine) return;
     playing = null;
     button.hidden = true;
-  };
+  }, { skipped });
 }
 
 export const finishAll = () => { for (const a of document.getAnimations()) if (finite(a)) try { a.finish(); } catch { /* nothing to finish */ } };
@@ -54,6 +55,7 @@ async function skip() {
   const { curtain, down } = dropCurtain();
   mine.curtain = curtain;
   await down;
+  mine.pressed();
   const run = () => {
     if (mine.over) return;
     finishAll();

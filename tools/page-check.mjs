@@ -124,6 +124,28 @@ test('sample at 1280 px: no horizontal overflow', async () => {
   await close();
 });
 
+test('trophy hall: the cabinet opens, slides and closes, and the showcase walks through the ranking', async () => {
+  const { page, problems, close } = await open('?sample&ranked=42', { reducedMotion: 'reduce' });
+  const where = page.locator('#season-board .cabinet-where'), keys = page.locator('#season-board .cabinet-foot button'), place = page.locator('.showcase-place');
+  assert.equal(await where.textContent(), '39 more trophies'); assert.equal(await page.locator('#season-board .cabinet-page').count(), 0, 'the shelves were drawn before anybody asked');
+  await page.locator('#season-board .cabinet-doors').click(); assert.equal(await where.textContent(), 'Places 4 to 11'); assert.equal(await overflow(page), 0);
+  await keys.last().click(); await until(() => where.textContent(), 'Places 12 to 19');
+  await page.locator('#season-board .cabinet-page').nth(1).locator('button').first().click(); assert.equal(await place.textContent(), '#12');
+  await page.keyboard.press('ArrowLeft'); assert.equal(await place.textContent(), '#11'); await page.keyboard.press('Escape');
+  await page.locator('#season-board .trophy').first().click(); assert.equal(await place.textContent(), '#1'); await page.keyboard.press('Escape');
+  await keys.nth(1).click(); assert.equal(await where.textContent(), '39 more trophies');
+  assert.deepEqual(problems, []);
+  await close();
+});
+
+test('trophy hall: a moving trophy takes the still one\'s place, on the podium and in the showcase', async () => {
+  const { page, close } = await open('?sample&ranked=42');
+  const shown = where => page.locator(where).locator('.as-trophy').evaluateAll(all => all.filter(img => getComputedStyle(img).visibility !== 'hidden').map(img => img.classList.contains('film') ? 'film' : 'still').join());
+  await page.locator('#season-board .trophy').first().scrollIntoViewIfNeeded(); await until(() => shown('#season-board .trophy >> nth=0'), 'film');
+  await page.locator('#season-board .trophy').first().evaluate(b => b.click()); await until(() => shown('.showcase-light'), 'film');
+  await close();
+});
+
 describe('motion', () => {
   test('Pause motion stops the looping effects and is remembered', async () => {
     const { page, problems, close } = await open('?sample');
@@ -235,6 +257,24 @@ for (const id of ['dynaman']) test(`timeline: ${id} jumps on and back, and still
   assert.match(await page.locator('body > output').textContent(), /average/);
   assert.deepEqual(problems, []);
   await close();
+});
+
+test('a key whose file is slow and fails once says it is loading, then plays its own animation; Skip ends the wait', { timeout: 90_000 }, async () => {
+  const start = async answer => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage(); let asked = 0;
+    await page.route('**/keys/seasons/bioman.js*', route => answer(route, ++asked));
+    await page.goto(base + '?sample&preview=bioman', { waitUntil: 'commit' }); return page;
+  };
+  const page = await start(async (route, n) => { if (n === 1) return route.fulfill({ status: 503, body: '' }); await new Promise(done => setTimeout(done, 3000)); await route.continue(); });
+  await until(() => page.locator('#part').textContent(), 'Loading the Bioman key…');
+  await page.locator('#keywell .kt-key').waitFor({ timeout: 30_000 });
+  assert.ok(await page.evaluate(() => !!SentaiKeyTurn.themes.bioman), 'the default animation played');
+  await page.context().close();
+  const stuck = await start(route => route.fulfill({ status: 503, body: '' }));
+  await until(() => stuck.locator('#part').textContent(), 'Loading the Bioman key…');
+  await stuck.locator('#skip').click();
+  await stuck.waitForFunction(() => !document.getElementById('keys').inert, null, { timeout: 40_000 });
+  await stuck.context().close();
 });
 
 describe('base', () => {

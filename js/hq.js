@@ -1,8 +1,9 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview, sampleEpisode } from './storage.js';
-import { labels, keyLabel, showTally, tuneScreen, showProgress, showRanking, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
+import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview, sampleEpisode, sampleRanking } from './storage.js';
+import { labels, keyLabel, showTally, tuneScreen, showProgress, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
+import { showRanking } from './trophies.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
@@ -21,6 +22,7 @@ if (piecesOn(asked(location.search) ?? new Date()).has('spooky')) {
 }
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
+  if (sampleRanking) rankings = sampleRanking(rankings, seasons);
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
   showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
   if (sampleEpisode !== null) { const s = seasons.find(s => s.status === 'watching'); if (s) s.watched = Math.min(sampleEpisode, s.episodes - 1); }
@@ -220,8 +222,9 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   // ?preview=<season id> plays that season's install on the real HQ once, after any real ones; ?remodel= plays the opening
   // of a milestone, and ?hangar= shows the base as it will be after that many seasons.
   const preview = seasons.find(s => s.id === previewId);
-  // The keys likely to play on this visit: the ones installing now, a ?preview= one and the season being watched.
-  SentaiKeyTurn.preload([...pending, preview, active].filter(Boolean).map(s => s.id));
+  // The keys of this visit: the ones installing now and a ?preview= one at once, then the season being watched.
+  SentaiKeyTurn.preload([...pending, preview].filter(Boolean).map(s => s.id), true);
+  if (active) SentaiKeyTurn.preload([active.id]);
   return playInstallations().then(() => preview && playInstallations([preview], {preview: true})).then(() => remodelPreview && ready.then(async () => {
     pretend = remodelPreview - 1;
     again();
