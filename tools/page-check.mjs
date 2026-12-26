@@ -202,6 +202,8 @@ test('roll call clock: it hangs clear of every other button, comes down, does it
 test('roll call clock: held still when asked to, and passes axe', async () => {
   const { page, problems, close } = await open('?sample&book=sunvulcan&date=2026-11-20T16:40', { reducedMotion: 'reduce' }); await enter(page); await page.locator('.wall-clock').evaluate(b => b.click()); await page.locator('.rc-go').click();
   await until(async () => (await page.locator('.clock-desk > .lb-say').textContent()).startsWith('All five'), true); assert.equal(await page.locator('.wc-show').count(), 0);
+  // it still fades in, and axe would measure the words halfway through that
+  await page.evaluate(() => Promise.all(document.querySelector('.clock-desk').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime < Infinity).map(a => a.finished)));
   await page.addScriptTag({ content: AXE }); const { violations } = await page.evaluate(() => axe.run('.clock-desk', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] }));
   assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), []); assert.deepEqual(problems, []); await close();
 });

@@ -78,7 +78,7 @@ export const hangar = {
       for (let x = -open, i = 0; x < open; x += w / 5, i++) panel(g, era, x, 0, w / 5, hh, i * 3 + 40, -0.16);
       g.fillStyle = fade(g, 0, 0, 0, hh, 'rgba(0,0,0,.1)', 'rgba(0,0,0,.5)', 'rgba(0,0,0,.72)'); g.fillRect(-open, 0, w, hh);
       g.fillStyle = fade(g, 0, -3, 0, 5, light(era.steel, 0.5), deep(era.steel, 0.4)); g.fillRect(-open, -3, w, 8); hazard(g, -open, 3, w, 9, era.floorLine);
-      const hut = document.querySelector('.crew-hut')?.getBoundingClientRect(); if (hut?.height) yard(g, era, stage, open, hut.bottom - e.fy - e.f.section.getBoundingClientRect().top - 17, hh + 1);
+      const hut = !e.robot && document.querySelector('.crew-hut')?.getBoundingClientRect(); if (hut?.height) yard(g, era, stage, open, hut.bottom - e.fy - e.f.section.getBoundingClientRect().top - 17, hh + 1);
     });
     if (e.robot) { c.restore(); return; } // inside an opening there is no page around the room
     lip(c, e, era);
