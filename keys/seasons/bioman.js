@@ -71,11 +71,11 @@
     return join(slabOf(rim(1), BOWZ, st, bev), slabOf(rim(0.86), BOWZ + 0.6, teal), move(block0(56, 60, 26, st, { bevel: 0 }), { at: [0, 238, 0] }), move(block0(42, 44, 20, dark, { bevel: 0 }), { at: [0, 252, 0] }), bit(114, 158, 290, 536, BLADEZ), bit(96, 114, 290, 326, BLADEZ), ...[98, 90, 98, 90, 98].map((x, i) => bit(x, 114, 348 + 38 * i, 364 + 38 * i, BLADEZ)));
   });
   // What is left of a solid above y0 of its own height: the rest is inside the lock.
-  function above(M, y0) {
-    const V = [...M.V], F = []; for (const f of M.F) {
-      const q = f.v, n = q.length; let low = 0; for (const i of q) if (M.V[i][1] < y0) low++; if (low === n) continue; if (!low) { F.push(f); continue; }
-      const v = []; for (let i = 0; i < n; i++) { const a = M.V[q[i]], b = M.V[q[(i + 1) % n]]; if (a[1] >= y0) v.push(q[i]); if ((a[1] < y0) !== (b[1] < y0)) { V.push(mid(a, b, (y0 - a[1]) / (b[1] - a[1]))); v.push(V.length - 1); } }
-      if (v.length > 2) F.push({ ...f, v, ns: undefined });
+  function above(M, y0, up = 1) { // up -1: what there is of it below y0, for a thing that grows from its foot up
+    const V = [...M.V], F = [], out = v => (v[1] - y0) * up < 0; for (const f of M.F) {
+      const q = f.v, n = q.length; let low = 0; for (const i of q) if (out(M.V[i])) low++; if (low === n) continue; if (!low) { F.push(f); continue; }
+      const v = [], N = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = M.V[q[i]], b = M.V[q[j]]; if (!out(a)) { v.push(q[i]); if (f.N) N.push(f.N[i]); } if (out(a) !== out(b)) { const u = (y0 - a[1]) / (b[1] - a[1]); V.push(mid(a, b, u)); v.push(V.length - 1); if (f.N) N.push(norm(mid(f.N[i], f.N[j], u))); } }
+      if (v.length > 2) F.push({ ...f, v, ns: undefined, d: undefined, N: f.N && N });
     } return { V, F };
   }
   // The drawing in two strips, one for the depth of the star and one for that of the blade.
@@ -155,7 +155,7 @@
     const hb = list(7, i => put(i / 7 * tau, lerp(rr * 0.36, rr * 0.86, e), -3)), F = [{ v: ring, n: [0, 0, -1], m: 'tooth' }, { v: hb, n: [0, 0, -1], m: 'hub', bias: 4 }, { v: list(9, i => put(i / 9 * tau, rr * lerp(0.74, 0.9, e), -1)), n: [0, 0, -1], m: 'side', bias: 2 }]; for (const f of [...F]) F.push({ ...f, v: [...f.v].reverse(), n: [0, 0, 1] });
     const M = wind({ V, F }); M.name = 'gearfar'; gearHold.set(id, M); return M;
   }
-  const FAR = LITE ? 44 : 24, gearSeen = (P, at, n, r, b, o) => r * (1 + 0.6 * b) * P.f / max(1, away(P, at)) < FAR ? gearFar(n, r, b) : gear(n, r, b, o);
+  const FAR = LITE ? 44 : 24, gearSeen = (P, at, n, r, b, { far = FAR, ...o } = {}) => r * (1 + 0.6 * b) * P.f / max(1, away(P, at)) < far ? gearFar(n, r, b) : gear(n, r, b, o);
   // The look of a gear: steel, or painted in a colour of life (c) as far as u; b as above.
   const lookHold = new Map(), STEEL = ['#97a4ad', '#87949d', '#76838c', '#a9b5bd'];
   function gearLook(c, u, b = 0, tone = 0) {
@@ -327,14 +327,18 @@
   }
 
   // ---- The helix. Two living strands round the axis and the gears it takes as rungs. ----
-  const HR = 178, PITCH = 900, BASEY = DAIS + 8, RUNG = 120, RUNGS = 51, rungY = i => 120 + RUNG * i;
-  const climb = route([[63, [60]], [65, [230]], [67.6, [900]], [70.2, [1720]], [72.6, [2450]], [79, [2560]], [82.6, [3000]], [84.8, [3760]], [91.5, [3860]], [95.4, [4500]], [97.6, [5080]], [105, [5160]], [109.2, [6150]], [109.9, [6385]], [110.5, [6300]], [112.6, [6340]], [115.4, [6060]], [118, [6040]]]), tipY = T => climb(T)[0];
-  const spinR = route([[62, [0]], [72, [3.4]], [80, [6]], [90, [8.8]], [97.6, [10.86]], [98.4, [10.91]], [99.4, [10.91]], [103.6, [10.91]], [104.6, [10.91]], [110, [12.8]], [120, [14.6]], [133.2, [16.2]]]), spinAt = T => spinR(T)[0], unwindU = T => rise(T, 133.2, 139.2);
+  const HR = 178, PITCH = 900, BASEY = DAIS + 8, RUNG = 120, RUNGS = 43, rungY = i => 120 + RUNG * i;
+  const climb = route([[63, [60]], [65, [240]], [67.6, [950]], [70.2, [1950]], [72.6, [2800]], [79, [2920]], [82.6, [3420]], [84.8, [4250]], [91.5, [4350]], [95.4, [4900]], [97.6, [5440]], [105, [5530]], [109.2, [6150]], [109.9, [6385]], [110.5, [6300]], [112.6, [6340]], [115.4, [6060]], [118, [6040]]]), tipY = T => climb(T)[0];
+  // The helix is a building plan, and what it builds hangs in it under the cage: BODY down from the tip to the soles. The height of
+  // those soles: up with the tip, then, in the silence, all the way down the shaft and onto the dais.
+  const BODY = 631, sink = route([[120.6, [6040 - BODY]], [122.8, [4880]], [126, [3300]], [131, [1450]], [133.2, [640]], [135, [115]], [136.2, [DAIS + 1]]]), soleY = T => T < 119 ? tipY(T) - BODY : sink(T)[0];
+  const roomy = (y, T) => 0.2 * hold(T, 64, 68, 133.2, 137) * bell(y - soleY(T) - 260, 330);
+  const spinR = route([[62, [0]], [72, [3.4]], [80, [6]], [90, [8.8]], [97.6, [10.86]], [98.4, [10.91]], [99.4, [10.91]], [103.6, [10.91]], [104.6, [10.91]], [110, [13.05]], [115.5, [14.4]], [120, [15]], [133.2, [16.7]]]), spinAt = T => spinR(T)[0], unwindU = T => rise(T, 133.2, 139.2);
   const twist = (y, T) => { const u = unwindU(T); return lerp(spinAt(min(T, 133.2)) + tau / PITCH * (y - BASEY), 5.5 * PI, u); };
   const pinch = (y, T) => 0.42 * hold(T, 72.7, 73.6, 76.6, 78.8) * bell(y - (1.5 * H), 190) + 0.2 * hold(T, 86, 86.15, 87.4, 89.4) * bell(y - 2.5 * H, 260) + 0.3 * hold(T, 98.6, 99.4, 101.6, 104) * bell(y - 3.5 * H, 120);
   const push1 = (y, T) => -150 * hold(T, 86, 86.18, 87.5, 89.6) * bell(y - 2.5 * H, 420) - 34 * hold(T, 90.1, 90.3, 90.6, 91.4) * bell(y - 2.5 * H, 420); // how far the press shoves it toward us
-  const swellAt = (y, T) => { let s = 0; const v = 1500, t0 = T < 131 ? floor(T / BEAT) * BEAT : 0; for (let i = 0; i < 3; i++) { const t = T < 119.6 ? t0 - i * BEAT : T > 147.6 ? 147.6 + (floor((T - 147.6) / BEAT) - i) * BEAT : i ? -99 : 131.6; if (T >= t && t > 0) s += bell(y - (T - t) * v + 420, 150); } return s; };
-  const strandR = (y, T) => { const tip = tipY(T), t = T < 133 ? unit((tip - y) / 260) : 1, k = t * t * (3 - 2 * t), u = unwindU(T); return lerp(74, HR * (1 - pinch(y, T)) * (1 + 0.05 * swellAt(y, T)), k) + u * (250 + 70 * bell(y - 900, 700)); };
+  const swellAt = (y, T) => { let s = 0; const v = 1500, t0 = min(118.3, floor(T / BEAT + 1e-6) * BEAT); for (let i = 0; i < 4; i++) { const t = T < 126 ? t0 - i * BEAT : T > 147.6 ? 147.6 + (floor((T - 147.6) / BEAT) - i) * BEAT : i ? -99 : 131.6; if (T >= t && t > 0) s += bell(y - (T - t) * v + 420, 150); } return s; };
+  const strandR = (y, T) => { const tip = tipY(T), t = T < 133 ? unit((tip - y) / 260) : 1, k = t * t * (3 - 2 * t), u = unwindU(T); return lerp(74, HR * (1 - pinch(y, T) + roomy(y, T)) * (1 + 0.05 * swellAt(y, T)), k) + u * (250 + 70 * bell(y - 900, 700)); };
   function strandAt(s, y, T) { const a = twist(y, T) + s * PI, r = strandR(y, T); return [sin(a) * r, y, cos(a) * r + push1(y, T) + unwindU(T) * 90]; }
   const hueAt = (s, y, T) => { const u = frac((y + s * 450 - T * 60) / 1500) * 5, i = floor(u), v = u - i, k = unit((v - 0.3) / 0.4); return tint(FIVE[i % 5], FIVE[(i + 1) % 5], round(k * 30) / 30); };
   const strandL = new Map(), strandMat = col => { let m = strandL.get(col); if (!m) strandL.set(col, m = mats.paint(col, { emit: 0.3, spec: 0.7, gloss: 26, wrap: 0.45, rim: 0.5 })); return m; };
@@ -344,12 +348,16 @@
     for (let i = 0; i < Y.length - 1; i++) { const m = strandMat(hueAt(s, Y[i], T)); for (let k = 0; k < n; k++) { const v = [i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k]; F.push({ v, N: v.map(j => N[j]), m }); } } const M = wind({ V, F }); return M;
   }
   // When the tip passes a rung, its gear is already on the way from the chain on the wall.
-  const DOCK = lazy(() => list(RUNGS, i => { let t = 63; while (t < 118 && tipY(t) < rungY(i) + 230) t += 0.05; return t + 0.15; })), FLY = 1.05;
+  const DOCK = lazy(() => list(RUNGS, i => { let t = 63; while (t < 118 && tipY(t) < rungY(i) + BODY + 75) t += 0.05; return t + 0.15; })), FLY = 1.05;
   const FROM = lazy(() => list(RUNGS, i => [i % 2, clamp(round((rungY(i) - CY0) / (2 * CR)), 0, COUNT - 1)])), TAKEN = lazy(() => new Map(FROM().map(([s, j], i) => [s + ':' + j, i])));
+  // On its way down the body sends each rung aside before it gets there, onto the strand it hangs from.
+  const ASIDE = lazy(() => list(RUNGS, i => { let t = 120; while (t < 135 && soleY(t) > rungY(i) + 430) t += 0.05; return t; }));
+  const SIDE = lazy(() => ASIDE().map((t, i) => strandAt(0, rungY(i), t)[2] > 0 ? 0 : 1)); // the strand that is behind it then, so that no gear swings across the robot
   const rungBloom = (i, T) => rise(T, 135 + 0.12 * (i % 9), 138.4 + 0.12 * (i % 9)) * (rungY(i) < 2400 ? 1 : 0);
   function rungAt(i, T) { // where rung i's gear is, and how far it has docked
     const y = rungY(i), u = go(T, DOCK()[i] - FLY, DOCK()[i]), A = strandAt(0, y, T), D = strandAt(1, y, T), un = unwindU(T), C = mid(A, D, 0.5), X1 = norm(sub(A, D)), R = [X1[0], 0, -X1[2], 0, 1, 0, X1[2], 0, X1[0]], q = colTurn(FROM()[i][1], min(T, DOCK()[i] - FLY));
-    if (un > 0) { const s = i % 2, S = s ? D : A, out = add(S, [0, 0, -22]); return { at: mid(C, out, unit(un * 1.6)), R: mixR(mul(R, RZ(q)), mul(turn(-0.25, 0, 0), RZ(q + T * 0.1)), unit(un * 1.6)), u: 1, A, D, un }; }
+const gone = rise(T, ASIDE()[i], ASIDE()[i] + 0.7), w = unit(un * 1.6);
+    if (un > 0 || gone > 0) { const s = SIDE()[i], S = s ? D : A, out = mid(add(S, X1, (s ? -1 : 1) * (CR + 12)), add(S, [0, 0, -22]), w); return { at: mid(C, out, max(w, gone)), R: mixR(mul(R, RZ(q)), mul(turn(-0.25, 0, 0), RZ(q + T * 0.1)), w), u: 1, A, D, un: max(un, gone * 0.14) }; }
     if (u >= 1) return { at: C, R: mul(R, RZ(q)), u, A, D, un }; const [s, j] = FROM()[i], H0 = colAt(s, j), W = RY(s ? COLA : -COLA), e = u * u * (3 - 2 * u);
     return { at: add(mid(H0, C, e), [0, 60 * sin(PI * u), -90 * sin(PI * u)]), R: mixR(mul(W, RZ(q)), mul(R, RZ(q + (1 - e) * 4)), e), u, A, D, un };
   }
@@ -359,17 +367,18 @@
     for (const s of [0, 1]) { // coarser further up and down the shaft, on the same marks
       const Z = LITE ? 200 : 100, e = P.pos[1], cut1 = v => BASEY + round((v - BASEY) / Z) * Z, m = [y0, cut1(e - 4400), cut1(e - 1900), cut1(e + 1900), cut1(e + 4400), y1].map(v => clamp(v, y0, y1)); [4, 2, 1, 2, 4].forEach((k, i) => { if (m[i + 1] - m[i] > 3) { const M = strandMesh(s, T, m[i], m[i + 1], k); if (M) items.push(...faces(c, P, M, {}, B)); } }); }
     for (let i = 0; i < RUNGS; i++) { const y = rungY(i); if (y < y0 - 80 || y > y1 + 420 || T < DOCK()[i] - FLY) continue; const q = rungAt(i, T), col = FIVE[(i * 2) % 5], b = rungBloom(i, T); 
-      items.push(...faces(c, P, gearSeen(P, q.at, CN, CR * 0.96, b, { two: b < 0.5, deep: 20 }), { at: q.at, R: q.R, scale: lerp(1, 0.95, b) }, B, { look: gearLook(col, unit((q.u - 0.5) * 2), b, i) }));
+      items.push(...faces(c, P, gearSeen(P, q.at, CN, CR * 0.96, b, { far: FAR * 0.62, two: b < 0.5, deep: 20 }), { at: q.at, R: q.R, scale: lerp(1, 0.95, b) }, B, { look: gearLook(col, unit((q.u - 0.5) * 2), b, i) }));
       if (q.u >= 1 && q.un < 0.14) { const w = go(T, DOCK()[i], DOCK()[i] + 0.35) * (1 - rise(q.un, 0, 0.14)), dA = norm(sub(q.A, q.at)); for (const [E1, k] of [[q.A, 0], [q.D, 1]]) { const d = norm(sub(E1, q.at)), L = hypot(...sub(E1, q.at)), a = lerp(L, CR * 0.6, w); if (L > CR * 0.7) items.push(...faces(c, P, tube([add(q.at, d, a), add(q.at, d, L)], 7, 5, strandMat(hueAt(k, y, T))), {}, B)); } } }
   }
   // At the panel the right-hand chain would stand right before the lens: those shots leave it out.
   const closeUp = T => T > 16.2 && T < 24.2 || T > 29.4 && T < 41.6 || T > 126 && T < 131 || T > 158.6;
   function columnItems(items, c, P, L, T, y0, y1) {
     const w = b => warm(b, T), T1 = TAKEN(), BB = L.map(l => beams(l, P.pos)); for (const s of closeUp(T) ? [0] : [0, 1]) for (let j = 0; j < COUNT; j++) { const y = colY(j), at = colAt(s, j), pq = P.view(at), rq = 110 * P.f / max(20, pq[2]); if (pq[2] < -80 || pq[2] > 60 && (abs(P.f * pq[0] / pq[2]) > seen.x1 + rq || abs(P.f * pq[1] / pq[2]) > seen.y1 + rq)) continue; const i = T1.get(s + ':' + j), gone = i !== undefined && T > DOCK()[i] - FLY, W = RY(s ? COLA : -COLA), b = clamp(floor(y / H), 0, 4), B = BB[b], u = i !== undefined && T < 118 ? 0 : unit(w(b) * 1.6 - 0.6 * noise(j * 3 + s));
-      if (gone) { items.push(...faces(c, P, pegM(), { at: onWall(s ? COLA : -COLA, COLR, 0, y, 7), R: W }, B, { look: wallL })); continue; }
-      items.push(...faces(c, P, gearSeen(P, at, CN, CR, u, { deep: 22 }), { at, R: mul(W, RZ(colTurn(j, T))), scale: lerp(1, 0.8, u) }, B, { look: gearLook(FIVE[(j + s) % 5], u, u, j) })); }
+const slip = s && y > 4 * H + 40 ? max(0, T - KNOCK - 0.7 * noise(j * 5)) : 0; // the knock at the shut eye shakes the right-hand chain off its pegs up there
+      if (gone || slip > 0) items.push(...faces(c, P, pegM(), { at: onWall(s ? COLA : -COLA, COLR, 0, y, 7), R: W }, B, { look: wallL })); if (gone || slip > 1.5) continue; if (slip > 0) { const e = 1300 * slip * slip; at[1] -= e; at[0] -= 60 * slip; at[2] -= 90 * slip; }
+      items.push(...faces(c, P, gearSeen(P, at, CN, CR, u, { deep: 22 }), { at, R: mul(W, RZ(colTurn(j, T) + 5 * slip)), scale: lerp(1, 0.8, u) }, B, { look: gearLook(FIVE[(j + s) % 5], u, u, j) })); }
   }
-  const pegM = lazy(() => move(lathe([[9, 0], [9, 16], [6, 19]], 8, 'lip', { hard: true }), { turn: [-PI / 2, 0, 0] }));
+  const KNOCK = 109.95, pegM = lazy(() => move(lathe([[9, 0], [9, 16], [6, 19]], 8, 'lip', { hard: true }), { turn: [-PI / 2, 0, 0] }));
 
   // ---- What the floors do about it. ----
   // One: two grinding wheels on brackets from the walls close on it, tooth by tooth, then stall and open into flowers.
@@ -401,7 +410,7 @@
     }
   }
   function strandAtX(s, y, T) { return HR * (1 - pinch(y, T)); }
-  LATER.push(eyeM, lidM2, cageM, rigOld, rigNew, partL, nucM, DOCK, FROM, TAKEN, pegM, pressM, ramM, armL1, armL2, hubM, f1, f2);
+  LATER.push(ASIDE, SIDE, eyeM, lidM2, cageM, rigOld, rigNew, partL, nucM, DOCK, FROM, TAKEN, pegM, pressM, ramM, armL1, armL2, hubM, f1, f2);
 
   // ---- The drop: in by the crack, down the wall, onto a gear, along with it tooth by tooth, down to the floor, into the trap. ----
   const GA = [34, 330, rOf(16)], DR = 25, wp = (x, y, z = 0) => onWall(PANEL, 690, x, y, z), IN = 30.2, LAND = 33.3, HOPS = [WIND + 34, 42.6, 43.7, 44.7, 45.7], SLAM = 49.2, FLOOR = DAIS + DR;
@@ -432,17 +441,39 @@
   const SEAT = 147.4;
   function grilleAt(T, J) {
     if (T < 47.4) return null; if (T < 62.6) { const tp = 0.05 * sin(T * 7) * hold(T, 56, 57, 61, 62); return { at: [0, grilleY(T), 0], R: mul(turn(PI / 2, 0, 0), turn(tp, tp, 0)) }; }
-    if (T < 139.4) { const y = tipY(T) - 6, u = rise(T, 62.6, 66), S = strandAt(0, max(BASEY, y), T), a = atan2(S[0], S[2]) - PI / 2, k = T > 117 ? 1 : u; return { at: [0, lerp(grilleY(62.6), y, rise(T, 62.6, 64.4)), 0], R: mul(turn(0, a, 0), turn(lerp(PI / 2, 0, k), 0, 0)) }; }
+    if (T < 139.4) { const k = T > 117 ? 1 : rise(T, 62.6, 66); return { at: [0, lerp(grilleY(62.6), tipY(T) + 20 + 185 * rise(T, 113.8, 116), rise(T, 62.6, 64.4)), 0], R: mul(turn(0, bodyYaw(T), 0), turn(lerp(PI / 2, 0, k) + (T < 120 ? -0.8 * rise(T, 113.8, 116) : 0), 0, 0)) }; }
     const H0 = J ? at3(J.chest.at, J.chest.R, RS, [0, CAGEY - 252, 0]) : [0, 511, 0], R1 = J ? J.chest.R : turn(0, 0, 0), u = go(T, 139.4, 145.6), v = go(T, 146.2, SEAT), y = lerp(5200, 150, 1 - (1 - u) ** 2.2) * (1 - v * v) ; return { at: add(H0, [0, y, -46 * (1 - v ** 3)]), R: mixR(turn(0, 2.4 * (1 - u) ** 2, 0), R1, u) };
   }
 
-  // ---- The robot: a spine, hips, legs, feet, and no ribs yet. ----
-  const HEARTP = [0, 372 - 252, 4], botPose = T => { const up = rise(T, 147.9, 150.6), b = T > 147.6 ? 0.018 * sin((T - 147.6) / BEAT * PI) : 0, k = 1 - up; return { chest: [-0.2 * k + b, 0.05 * k, 0.07 * k], hips: [-0.05 * k, 0, 0], legL: [0.16 * k, 0, 0.05], legR: [0.1 * k, 0, -0.05], shinL: [-0.3 * k, 0, 0], shinR: [-0.22 * k, 0, 0], footL: [0.15 * k, 0, -0.05], footR: [0.12 * k, 0, 0.05] }; };
-  const robotLk = lazy(() => robotLook({ frame: mats.metal('#d3d8da', { metal: 0.5, spec: 1.2 }), dark: mats.metal('#4a555c', { metal: 0.4 }) }));
-  const botJ = T => (T >= SEAT ? rigNew() : rigOld()).solve({ x: 0, y: DAIS + 1, z: 0, scale: RS, yaw: 0.1 * hold(T, 152, 154, 157, 159) }, botPose(T));
+  // ---- The robot. The helix knits it on the way up, a piece for every floor that wakes: feet, legs, hips, spine. No ribs: those are the cage. ----
+  const HEARTP = [0, 372 - 252, 4], KNIT = { footL: [79.5, 81.4, 0], footR: [79.9, 81.8, 3], shinL: [91.2, 92.9, 1], shinR: [91.5, 93.2, 2], legL: [92.7, 94.2, 4], legR: [93, 94.5, 0], hips: [105, 107, 1], chest: [113.6, 116.2, 2] }, HEART = [116.2, 118.3];
+  const bodyYaw = T => bodyTurn(T)[0], bodyTurn = route([[62.6, [0]], [77, [0]], [80, [-0.5]], [82, [-0.4]], [85, [0.3]], [90, [0.8]], [93, [0.8]], [97, [0]], [102, [-0.3]], [106, [-0.35]], [110, [0]], [114, [0.6]], [118, [0.7]], [121, [0.3]], [126, [0]]]);
+  const botPose = T => { const up = rise(T, 147.9, 150.6), b = T > 147.6 ? 0.018 * sin((T - 147.6) / BEAT * PI) : 0, k = (1 - up) * lerp(0.3, 1, rise(T, 135.8, 138.2)); return { chest: [-0.2 * k + b, 0.05 * k, 0.07 * k], hips: [-0.05 * k, 0, 0], legL: [0.16 * k, 0, 0.05], legR: [0.1 * k, 0, -0.05], shinL: [-0.3 * k, 0, 0], shinR: [-0.22 * k, 0, 0], footL: [0.15 * k, 0, -0.05], footR: [0.12 * k, 0, 0.05] }; };
+  const LKF = mats.metal('#d3d8da', { metal: 0.5, spec: 1.2 }), LKD = mats.metal('#4a555c', { metal: 0.4 }), robotLk = lazy(() => robotLook({ frame: LKF, dark: LKD })), warmLk = new Map();
+  // The look of a piece fresh from the strands: their colour, and steel as h goes to 0.
+  function knitLook(i, h) { h = round(h * 10) / 10; if (h <= 0) return robotLk(); const id = i + '/' + h; let L = warmLk.get(id); if (!L) warmLk.set(id, L = robotLook({ frame: mats.metal(tint('#d3d8da', FIVE[i], h), { metal: 0.5 * (1 - h), spec: 1.2 - 0.6 * h, emit: 0.26 * h, wrap: 0.15 + 0.3 * h }), dark: mats.metal(tint('#4a555c', deep(FIVE[i], 0.25), h), { metal: 0.4 * (1 - h), emit: 0.25 * h }) })); return L; }
+  const botJ = T => (T >= SEAT ? rigNew() : rigOld()).solve({ x: 0, y: soleY(T), z: T < 110 ? push1(soleY(T) + 200, T) : 0, scale: RS, yaw: T < 126 ? bodyYaw(T) : 0.1 * hold(T, 152, 154, 157, 159) }, botPose(T));
+  const spanY = new Map(), spanOf = M => { let q = spanY.get(M); if (!q) { const y = M.V.map(v => v[1]), x = M.V.map(v => v[0]), z = M.V.map(v => v[2]); spanY.set(M, q = [min(...y), max(...y), (min(...x) + max(...x)) / 2, (max(...x) - min(...x)) / 2, (min(...z) + max(...z)) / 2]); } return q; };
+  // The plan itself, in thin light under the cage: where the pieces go that are not there yet.
+  function plan(c, P, T, J) {
+    const a0 = rise(T, 64, 66.5) * (1 - rise(T, 116, 117)); if (a0 <= 0.01) return; const top = at3(J.chest.at, J.chest.R, RS, [0, 195, 0]), sole = s => at3(J['foot' + s].at, J['foot' + s].R, RS, [0, -28, 0]), toe = (s, d) => at3(J['foot' + s].at, J['foot' + s].R, RS, [d, -27, 0]);
+    const seg1 = (b, pts) => { const a = a0 * (1 - go(T, KNIT[b][0], KNIT[b][1])); if (a <= 0.01 || pts.every(p => p[1] < DAIS + 4)) return; const q = pts.map(([x, y, z]) => P.proj([x, max(DAIS + 4, y), z])); if (q.some(s => !s)) return; const k = P.f / q[0][2], xy = q.map(s => [s[0], s[1]]); line(c, xy, rgba(LIME, 0.2 * a), 15 * k); line(c, xy, rgba('#f2ffcf', 0.85 * a), max(1, 3.2 * k)); for (const s of xy) disc(c, s[0], s[1], 7 * k, rgba(LIME, 0.9 * a)); };
+    lay(c, () => { seg1('chest', [top, J.chest.at]); seg1('hips', [J.legL.at, J.legR.at]); for (const s of ['L', 'R']) { seg1('leg' + s, [J['leg' + s].at, J['shin' + s].at]); seg1('shin' + s, [J['shin' + s].at, J['foot' + s].at]); seg1('foot' + s, [J['foot' + s].at, sole(s)]); seg1('foot' + s, [toe(s, -38), toe(s, 38)]); } });
+  }
   function robotItems(items, c, P, B, T, J) {
-    const rig = T >= SEAT ? rigNew() : rigOld(); for (const b in rig.bones) items.push(...faces(c, P, rig.bones[b], { at: J[b].at, R: J[b].R, scale: J[b].scale }, B, { look: robotLk(), alpha: rise(T, 133.1, 134.7) }));
-    const h = J.chest, at = at3(h.at, h.R, RS, HEARTP), pl = pulse(T), a = rise(T, 133, 136); cellItem(items, c, P, B, { at, r: 19 * (1 + 0.16 * pl) * a + 0.1, col: LIME, d: 0, pul: T < 147.5 ? 0.12 : pl }); const it = items[items.length - 1]; it.d = away(P, at) + 1;
+    const rig = T >= SEAT ? rigNew() : rigOld(), h = J.chest, at = at3(h.at, h.R, RS, HEARTP), cool = 1 - rise(T, 123.5, 130);
+    if (T < 117) items.push({ d: away(P, J.hips.at) + 60, draw: () => plan(c, P, T, J) });
+    for (const b in rig.bones) { const [t0, t1, i] = KNIT[b], p = go(T, t0, t1), M = rig.bones[b], q = J[b]; if (p <= 0) continue; const [ya, yb, xm, xw, zm] = spanOf(M), y = lerp(ya, yb, p), heat = T > 131 ? 0 : lerp(1, 0.68, rise(T, t1, t1 + 2)) * cool;
+      items.push(...faces(c, P, p < 1 ? above(M, y, -1) : M, { at: q.at, R: q.R, scale: q.scale }, B, { look: knitLook(i, heat) }));
+      if (p < 1) { // where it grows: rings of the five colours round it, and a thread from each strand that feeds them
+        const col = k => [q.R[k], q.R[k + 3], q.R[k + 6]], on1 = hold(T, t0, t0 + 0.25, t1 - 0.2, t1), C = at3(q.at, q.R, RS, [xm, y, zm]), r = min(46, xw * 1.25 + 12) * RS; items.push({ d: away(P, C) - 30, draw: () => { lay(c, () => spot(c, P, C, 90, FIVE[i], 0.4 * on1)); for (let k = 0; k < 4; k++) { const an = T * (k % 2 ? -5 : 5) + k * 1.7, e = (k - 1.2) * 11; hoop(c, P, add(C, col(1), e), col(0), col(2), r * (1 + 0.08 * k), an, an + 4.2, LITE ? 12 : 18, FIVE[(i + k) % 5], 5.5, on1, FIVE[(i + k) % 5]); } } });
+        for (const s of [0, 1]) { const S = strandAt(s, C[1] + 30, T), E1 = add(C, norm(sub(S, C)), r), m1 = add(mid(S, E1, 0.5), [0, 34 * sin(T * 4 + s * 2), 0]); items.push(...faces(c, P, tube([S, mid(S, m1, 0.6), m1, mid(m1, E1, 0.5), E1], 5.5 * on1 + 0.2, 5, strandMat(hueAt(s, C[1] + 30, T))), {}, B)); }
+      } }
+    // What holds it: a thread from either strand to its hips and to its neck. They let go once it stands.
+    const free = go(T, 135.9, 137); if (T > 79.4 && free < 1) for (const [p0, k] of [[J.hips.at, rise(T, 79.4, 80.4)], [at3(h.at, h.R, RS, [0, 176, 8]), rise(T, 80, 81)]]) for (const s of [0, 1]) { const S = strandAt(s, p0[1] + 12, T), n = norm(sub(S, p0)), L = hypot(...sub(S, p0)), e = add(S, n, -L * k * (1 - free) + 6); if (k > 0.02) items.push(...faces(c, P, tube([S, add(mid(S, e, 0.5), [0, -10 - 30 * free, 0]), e], 4.2, 5, strandMat(hueAt(s, p0[1], T))), {}, B)); }
+    // Its heart: what was one, two and five runs together again out of the strands.
+    const pl = pulse(T), a = rise(T, HEART[1] - 0.6, HEART[1] + 0.2), dim = rise(T, 119.6, 122); if (T > HEART[0] && a < 1) for (let i = 0; i < 5; i++) { const u = rise(T, HEART[0] + 0.12 * i, HEART[1] - 0.5 + 0.12 * i), S = strandAt(i % 2, at[1] + (i - 2) * 95, T), w = i / 5 * tau + 5 * u, C = add(mid(S, at, u), [sin(w) * 40 * sin(PI * u), 0, -abs(cos(w)) * 60 * sin(PI * u)]); cellItem(items, c, P, B, { at: C, r: 13 * unit(u * 6) * (1 - 0.5 * a) + 0.1, col: tint(FIVE[i], LIME, u * u), d: 0, pul: 0.6 }); }
+    if (a > 0) { cellItem(items, c, P, B, { at, r: 19 * (1 + 0.16 * pl) * a + 0.1, col: LIME, d: 0, pul: T < 147.5 ? lerp(pl, 0.12, dim) : pl }); const it = items[items.length - 1]; it.d = away(P, at) + 1; }
     // The second beat runs out of the heart into every bone, in the five colours, and each one after it more softly.
     if (T > 147.5) items.push({ d: 0, draw: () => lay(c, () => { const u = (frac((T - 147.6) / BEAT)) * BEAT, first = T < 147.6 + BEAT, S = at; [['hips', 'legL', 'shinL', 'footL'], ['hips', 'legR', 'shinR', 'footR']].forEach((path, k) => { const pts = [S, ...path.map(b => add(J[b].at, [0, 0, -16]))], n = pts.length - 1, f = unit(u / 0.8) * n; const q = []; for (let i = 0; i <= n && i < f + 1; i++) { const w = i ? mid(pts[i - 1], pts[i], min(1, f - i + 1)) : pts[0], s = P.proj(w); if (s) q.push([s[0], s[1]]); } const al = (first ? 1 : 0.5) * (1 - rise(u, 0.75, 1.25)); if (q.length > 1 && al > 0.01) { line(c, q, rgba(FIVE[k ? 3 : 0], 0.4 * al), 20); line(c, q, rgba('#f4ffd8', 0.8 * al), 3.5); const e = q[q.length - 1]; glow(c, e[0], e[1], 60, FIVE[k ? 4 : 1], 0.7 * al); } }); }) });
   }
@@ -475,7 +506,7 @@
   function master(T) {
     const D = dropAt(T); let open = 0.42 * rise(T, 10.6, 12.2) + 0.5 * rise(T, 44.4, 45.4) - 0.5 * rise(T, 50.4, 51.6) + 0.45 * rise(T, 64, 65), life = rise(T, 113.4, 116.6);
     if (T > 100) { const shut = rise(T, 107.6, 109), give = rise(T, 113, 116.4); open = lerp(lerp(0.87, 0.0, shut), 1, give) + 0.05 * hold(T, 109.85, 109.95, 110.1, 110.5); }
-    const h = hush(T); if (T > 119) open = 1 - 0.5 * h * rise(T, 122, 125); return { open, life: life * (1 - 0.45 * h), lit: rise(T, 10, 12), look: D ? [D.at[0] * 0.15, D.at[2] * 0.15] : [30 * sin(T * 0.6) * (T > 100 ? 1 : 0.4), 24 * sin(T * 0.43)], wide: 1 + 0.25 * hold(T, 116, 117.4, 119, 121) };
+    const h = hush(T); if (T > 119) open = 1 - 0.5 * h * rise(T, 122, 125); return { open, life: life * (1 - 0.45 * h), lit: rise(T, 10, 12), look: D ? [D.at[0] * 0.15, D.at[2] * 0.15] : [30 * sin(T * 0.6) * lerp(0.4, 1, rise(T, 99, 105)), 24 * sin(T * 0.43)], wide: 1 + 0.25 * hold(T, 116, 117.4, 119, 121) };
   }
 
   // ---- Inside the tower: from the floors furthest from us to the one we are on, then what stands in the middle. ----
@@ -493,7 +524,7 @@
     if (cam === 0) ledge(b, P, T, 0, Ls[0]); floorScene(b, P, T, cam, Ls[cam], extra(cam)); 
     let y0 = 1e9, y1 = -1e9; for (let y = 0; y <= TOP; y += 70) for (const x of [-430, 0, 430]) { const s = P.proj([x * cos(P.yaw), y, -x * sin(P.yaw)]); if (s && abs(s[0]) < X + 120 && abs(s[1]) < Y + 60) { y0 = min(y0, y); y1 = max(y1, y); } } y0 -= 340; y1 += 200;
     const fl = clamp(P.pos[1] / H - 0.5, 0, 4), f0 = floor(fl), fv = fl - f0, both = f => lerp(f(f0, T), f(min(4, f0 + 1), T), fv), L = T < WIND + 2.4 ? Ls[0] : towerL(both(warm), both(awake), dim, pts), B = beams(L, P.pos), items = []; if (!closeUp(T)) paint(list(5, i => i).filter(i => vis[i]).flatMap(i => faces(b, P, railM(), { at: [0, i * H, 0] }, beams(Ls[i], P.pos), { look: wallL })));
-    const J = T > 133.1 ? botJ(T) : null, D = dropAt(T);
+    const J = T > 64 ? botJ(T) : null, JB = T > 64 && soleY(T) < y1 + 60 && soleY(T) + 700 > y0, D = dropAt(T);
     if (vis[0]) {
       items.push({ d: away(P, [0, 0, 0]) + 160, draw: () => { const B = beams(Ls[0], P.pos); paint(faces(b, P, daisM(), {}, B, { look: wallL })); paint(faces(b, P, daisR(), {}, B, { look: wallL })); if (T > 131) for (const s of sides) { const q = list(16, i => P.proj([s * 46 + cos(i / 16 * tau) * 60, DAIS + 1, sin(i / 16 * tau) * 52 - 4])); if (!q.some(v => !v)) poly(b, q.map(v => [v[0], v[1]]), rgba('#141c22', 0.3 * rise(T, 133, 135))); } } }); const B0 = beams(Ls[0], P.pos), KT = keyAt(T, P, o.from), rb = barTurn(T);
       items.push(...faces(b, P, barrelM(), { at: BAR, R: turn(0, rb, 0) }, B0, { look: wallL })); items.push(...faces(b, P, slotM(), { at: add(BAR, [0, 70.6, 0]), R: turn(0, rb, 0) }, B0, { look: wallL })); items.push(...keyFaces(b, P, KT, B0));
@@ -501,15 +532,15 @@
       if (D) cellItem(items, b, P, B0, { at: D.at, r: D.r, sq: D.sq, col: LIME, d: 0, dir: [1, 0, 0], pul: pulse(T) });
       if (T >= SLAM && T < 64.2) { const m = 1 - 0.75 * rise(T, 63, 64.2); for (const q of cells(T)) cellItem(items, b, P, B0, { ...q, r: q.r * m, pul: pulse(T), back: 60 * (1 - rise(T, 62.6, 63.6)) }); }
       if (T > 63 && T < 133) for (const s of [0, 1]) { const p = strandAt(s, BASEY, T); cellItem(items, b, P, B0, { at: p, r: 25 * rise(T, 63, 64) + 0.1, col: hueAt(s, BASEY, T), pul: pulse(T) }); }
-      if (J) robotItems(items, b, P, B0, T, J);
     }
+    if (JB) robotItems(items, b, P, B, T, J);
     const G = T < SEAT ? grilleAt(T, J) : null; if (G && G.at[1] > y0 - 200 && G.at[1] < y1 + 200) { cageItems(items, b, P, beams(Ls[clamp(floor(G.at[1] / H), 0, 4)], P.pos), G); if (T > 47 && T < 64) { const cy = G.at[1] + 6 + 1500 * go(T, 61.4, 63.4) ** 2; items.push({ d: away(P, add(G.at, [0, 200, 0])), draw: () => chain(b, P, [0, cy, 0], 1400) }); } }
     for (const q of WATCH) if (vis[q.b]) { const B1 = beams(Ls[q.b], P.pos); eyeItem(items, b, P, B1, watcher(q, T)); if (T > 9 && T < 63) { const e = watcher(q, T); if (e.open > 0.4) items.push({ d: away(P, mid(e.at, e.to, 0.4)), draw: () => scanCone(b, P, e.at, e.to, T > 42 + q.b * 0.55 ? 46 : 90, ICE, lerp(0.45, 0.13, rise(T, 42 + q.b * 0.55, 43 + q.b * 0.55)) * e.power) }); } }
     columnItems(items, b, P, Ls, T, y0, y1); helixItems(items, b, P, B, T, y0, y1);
     if (vis[1]) grinders(items, b, P, beams(Ls[1], P.pos), T); if (vis[2]) press(items, b, P, beams(Ls[2], P.pos), T); if (vis[3]) clamps(items, b, P, beams(Ls[3], P.pos), T);
     if (vis[0]) floorShade(b, P, T, D); paint(items); motes(c, P, T); sparks(c, P, T);
     // The light that gathers where the helix stands, before it opens: soft, slow, and it hides nothing for long.
-    if (T > 131.4 && T < 138) { const a = rise(T, 131.6, 133.1) * (1 - rise(T, 134.2, 137.6)); lay(c, () => { for (let y = 60; y < 960; y += 90) spot(c, P, [0, y, -30], 300, '#dcff9c', 0.42 * a); }); }
+    if (T > 131.4 && T < 138) { const a = rise(T, 131.6, 133.1) * (1 - rise(T, 134.2, 137.6)); lay(c, () => { for (let y = 60; y < 960; y += 90) spot(c, P, [0, y, -30], 300, '#dcff9c', 0.16 * a); }); }
     if (T > 147.4) lay(c, () => spot(c, P, [0, 511, -40], 420, '#dcff9c', 0.12 + 0.22 * pulse(T)));
   }
   function floorShade(c, P, T, D) { const blob1 = (x, y, z, r, a) => { const q = list(18, i => P.proj([x + cos(i / 18 * tau) * r, y, z + sin(i / 18 * tau) * r])); if (q.some(s => !s)) return; poly(c, q.map(s => [s[0], s[1]]), rgba('#10181e', a)); }; if (D && D.at[1] < 300 && T > HOPS[0]) blob1(D.at[0], (hypot(D.at[0], D.at[2]) < 215 ? DAIS : 0) + 1, D.at[2], DR * 1.1, 0.35); }
@@ -542,8 +573,8 @@
     [WIND + 34, 'T', [[41.6, [-260, 420, -540, 200, 200, 180]], [43.4, [-200, 210, -560, 80, 330, 160]], [44.7, [-140, 140, -520, 40, 1100, 110]]]],
     [44.7, 'T', [[44.7, [140, 5560, -420, 0, 6500, 0]], [46.6, [70, 5700, -330, 0, 6500, 0]], [47.6, [60, 5730, -310, 0, 6480, 0]]]],
     [47.6, 'T', [[47.6, [60, 300, -520, 0, 260, 0]], [49.2, [50, 300, -400, 0, 80, 0]], [51.4, [30, 260, -290, 0, 48, 0]], [54, [10, 240, -250, 0, 44, 0]]]],
-    [54, 'T', [[54, [10, 240, -250, 0, 44, 0]], [56, [-30, 104, -236, 4, 74, 0]], [60, [-70, 112, -262, 6, 76, 0]], [62.4, [-110, 150, -350, 0, 92, 0]], [64.4, [-130, 170, -440, 0, 170, 0]], [66, [-150, 240, -580, 0, 400, 20]], [67.6, [-160, 440, -610, 0, 800, 20]], [70, [-120, 1300, -600, 0, 1620, 20]], [72.4, [-40, 1900, -600, 0, 2000, 10]], [74.6, [40, 1950, -590, 0, 1960, 10]], [78, [60, 1980, -570, 0, 1960, 20]], [80.4, [30, 2250, -590, 0, 2400, 20]], [83, [-60, 2900, -600, 0, 3130, 40]], [85, [-150, 3230, -610, 10, 3290, 60]], [87, [-190, 3230, -620, 20, 3250, 60]], [90, [-150, 3270, -590, 10, 3250, 120]], [92.4, [-60, 3500, -590, 0, 3560, 60]], [95.6, [70, 4300, -600, 0, 4480, 20]], [98, [60, 4560, -620, 0, 4580, 20]], [101.6, [-30, 4520, -600, 0, 4590, 30]], [104.6, [-80, 4600, -600, 0, 4640, 60]], [106.6, [-60, 5150, -580, 0, 5500, 30]], [108.6, [-30, 5480, -560, 0, 6150, 20]], [110.8, [0, 5540, -520, 0, 6330, 10]], [113.2, [-60, 5560, -470, 0, 6400, 10]], [116.2, [-330, 5600, -330, 30, 6420, 40]], [120, [-380, 5640, -270, 40, 6440, 50]]]],
-    [120, 'T', [[120, [210, 6130, -600, 10, 5300, 120]], [123, [150, 5960, -600, 0, 5000, 140]], [126, [90, 5780, -600, 0, 4760, 160]]]],
+    [54, 'T', [[54, [10, 240, -250, 0, 44, 0]], [56, [-30, 104, -236, 4, 74, 0]], [60, [-70, 112, -262, 6, 76, 0]], [62.4, [-110, 150, -350, 0, 92, 0]], [64.4, [-130, 170, -440, 0, 170, 0]], [66, [-150, 240, -580, 0, 400, 20]], [67.6, [-160, 440, -610, 0, 800, 20]], [70, [-120, 1400, -600, 0, 1700, 20]], [72.4, [-30, 2000, -600, 0, 2170, 10]], [74.8, [40, 2020, -600, 0, 2130, 10]], [76.4, [120, 2000, -590, 40, 2090, 60]], [78.4, [330, 1970, -520, 235, 1990, 216]], [79.8, [330, 2060, -490, 190, 2080, 180]], [81.2, [210, 2440, -430, 10, 2460, 0]], [83, [-60, 3040, -560, 0, 3160, 20]], [84.8, [-190, 3270, -600, 0, 3460, 50]], [87, [-240, 3270, -590, 10, 3400, 60]], [88.4, [-450, 3290, -380, 30, 3310, 300]], [89.8, [-565, 3310, -110, 60, 3270, 480]], [91, [-560, 3370, -120, 50, 3360, 440]], [92.6, [-400, 3830, -330, 0, 3880, 0]], [94.4, [-250, 4160, -440, 0, 4240, 0]], [97.2, [30, 4570, -620, 0, 4760, 20]], [99.8, [50, 4550, -620, 0, 4720, 20]], [101.6, [270, 4540, -560, 330, 4590, 60]], [104.2, [290, 4580, -550, 345, 4640, 60]], [106.2, [170, 5150, -420, 0, 5210, 0]], [108.4, [-20, 5490, -560, 0, 6080, 20]], [110.8, [0, 5560, -520, 0, 6330, 10]], [113, [-70, 5560, -480, 0, 6330, 10]], [115.2, [-230, 5400, -380, 0, 5830, 0]], [117.4, [-280, 5320, -320, 0, 5760, 0]], [120, [-300, 5305, -300, 0, 5765, 0]]]],
+    [120, 'T', [[120, [-140, 5720, -540, 0, 5760, 0]], [121.2, [-130, 5690, -520, 0, 5730, 0]], [122.8, [-90, 5260, -490, 0, 5230, 0]], [126, [50, 3650, -480, 0, 3600, 0]]]],
     [126, 'T', [[126, v6(-232, 520, -256, 62, 512, 0)], [129, v6(-220, 516, -248, 66, 510, 0)], [131, v6(-212, 514, -242, 68, 508, 0)]]],
     [131, 'T', [[131, [40, 330, -620, 0, 470, 0]], [133.4, [30, 330, -620, 0, 480, 0]], [137, [-60, 250, -620, 0, 480, 0]], [140, [-110, 160, -610, 0, 470, 0]]]],
     [140, 'T', [[140, [-90, 200, -560, 0, 900, 0]], [142.6, [-60, 230, -520, 0, 1500, 0]], [144.6, [-40, 330, -500, 0, 900, 0]], [146, [-20, 470, -420, 0, 540, 0]], [147.4, [0, 500, -330, 0, 512, 0]], [149, [0, 500, -330, 0, 510, 0]], [150.6, [20, 480, -400, 0, 500, 0]]]],
