@@ -21,7 +21,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
 | 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
-| 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
+| 14 | Dairanger | ChatGPT | A painted dragon, a waterfall scroll and a duel in living ink | The dragon winks and escapes the painting |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
@@ -211,13 +211,13 @@ Axel on the first build: "the idea is good but what gpt built looks rough". They
 
 ### 14. Dairanger
 
-**Dairanger — The River Above Heaven.** An original martial arts fable about opposing currents of ki, using the jade key, five beast emblems and both shin plates (part 14). Premise only.
+**Dairanger — The Dragon Painter.** An original take on the tale of painting a dragon’s eyes. The jade star key keeps its coiled dragon and five silver stars. Both cobalt shin plates are part 14.
 
-- **The river rises (46 s).** Descend through karst peaks to the waterline. The waterfalls reverse and a river hangs across the sky. A red dragon coils after a pearl. The four companion engravings and the dragon surround the key on a turning seal.
-- **The bamboo duel (49 s).** The plates fasten to a fighter's shins. Two opponents trade blows on bamboo poles. Orbit a flying kick amid suspended drops, look down on the incoming ink stroke and split it with a counter. The plates release together.
-- **The first step (47 s).** The plates lock separately onto the robot. One leg swings out and stamps the stone. Follow the dragon up to the seal as it breaks and the river comes down in rain and spray. The five lights return to the chest.
+- **The Dragon Without Eyes (62 s).** A brush finishes a hanging scroll, dips into gold and dots the dragon’s eyes. Mist escapes at the first touch. The second wakes a dragon in the mountains and the key turns as it passes the pavilion.
+- **The Five Qi (132 s).** Crimson calligraphy, a green lion’s roar, a winged horse painting water, a qilin raising amber spires and a phoenix restoring an autumn forest push back the ink. Dive past carp and submerged sentinels. Climb a waterfall that turns into silk. Two dragons fight in brushstrokes that remain on the paper.
+- **The Final Brushstroke (71 s).** The ink recedes around the HQ frame. Gold fills two empty places in the drawing. The illustrated plates turn into enamel, rotate and lock onto the shins. A porcelain roundel bearing all five beasts breaks open at sunrise. Back in the pavilion, the painted dragon winks and slips off the scroll.
 
-The shared theatre projects the gorge, the two articulated fighters and the dragon in perspective. The key, engravings, shin plates and moving robot sections stay SVG. Reduced motion uses the shared fallback.
+Canvas brushes, paper fibres and painted relief share the theatre with the modelled pavilion, underwater architecture and robot. The lighter set reduces radial detail and porcelain fragments. The duel rebuilds its marks from the film clock for seeking. Reduced motion skips all three acts.
 
 ### 15. Kakuranger
 

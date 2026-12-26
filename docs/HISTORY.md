@@ -451,6 +451,14 @@ Canvas models and the original guardian illustrations share the stage with the S
 
 ### Dairanger
 
+**Dairanger — The River Above Heaven.** An original martial arts fable about opposing currents of ki, using the jade key, five beast emblems and both shin plates (part 14). Premise only.
+
+- **The river rises (46 s).** Descend through karst peaks to the waterline. The waterfalls reverse and a river hangs across the sky. A red dragon coils after a pearl. The four companion engravings and the dragon surround the key on a turning seal.
+- **The bamboo duel (49 s).** The plates fasten to a fighter's shins. Two opponents trade blows on bamboo poles. Orbit a flying kick amid suspended drops, look down on the incoming ink stroke and split it with a counter. The plates release together.
+- **The first step (47 s).** The plates lock separately onto the robot. One leg swings out and stamps the stone. Follow the dragon up to the seal as it breaks and the river comes down in rain and spray. The five lights return to the chest.
+
+The shared theatre projects the gorge, the two articulated fighters and the dragon in perspective. The key, engravings, shin plates and moving robot sections stay SVG. Reduced motion uses the shared fallback.
+
 **Dairanger — The Court of Five Echoes.** This replaces the earlier sequence below. Keep the jade dragon key, the four companion engravings and the paired shin plates (part 14). The central image is a five-point star built by redirecting an opponent’s energy. A single courtyard holds the whole performance. The shared perspective camera projects its columns, roof tiles, rising floor and the dragon’s coils. The key, plates, beasts and robot stay SVG between Canvas layers. Reduced motion skips all three acts.
 
 - **The gong (46 s).** Bronze rings across the red doors. They open onto a mountain court where the pearl draws a dragon from the key. The dragon lunges for the pearl, splitting its light into five stars that spiral back into the key as it turns.
