@@ -13,7 +13,7 @@ li[data-place="1"] .trophy { --tall:292px }
 .trophy .as-trophy { position:absolute; left:50%; bottom:calc(var(--tall) * -.075); height:var(--tall); width:auto; aspect-ratio:4 / 5; max-width:none; translate:-50% 0; pointer-events:none }
 .trophy .as-key { position:absolute; inset:auto 0 -4px; height:150px } li[data-place="1"] .as-key { height:178px }
 .as-key svg { height:100%; width:auto; filter:drop-shadow(0 6px 4px #0009) drop-shadow(0 0 14px #ffe2a088) }
-.film { opacity:0; transition:opacity .4s } .film.on { opacity:1 }
+.film { transition:opacity .3s } .film.off { opacity:0 } .moving > .as-trophy:not(.film) { visibility:hidden }
 .podium-block { width:100%; height:var(--h); grid-column:1; grid-row:2 }
 li[data-place] > .trophy { grid-row:1 }
 /* names sit on a dark plate let into the front of the block */

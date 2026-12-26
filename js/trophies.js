@@ -20,14 +20,21 @@ function figure(item, kind = '.webp') {
   if (!TROPHIES.has(item.id)) { const key = make('span', 'as-key'); key.setAttribute('aria-hidden', 'true'); key.innerHTML = window.SentaiKeys?.designs?.[item.id] ? SentaiKeys.renderKey(item.id, 'after') : REEL; return key; }
   const img = make('img', 'as-trophy'); img.src = file(item.id, kind); img.alt = ''; img.decoding = 'async'; return img;
 }
-// Lays the moving picture over the still one inside holder once it is ready, so nothing pops; run(false) fades it out again.
+// Puts the moving picture in the still one's place inside holder; run(false) brings the still back. The film's first frame is
+// the still, and a blob of its own makes every film start there (the browser plays all copies of one address in step), so the
+// two change places unseen. The still has to go: left behind the film, it shows wherever the trophy has moved away from it.
 function mover(holder, item) {
   let film = null;
   return on => {
-    if (!on || !TROPHIES.has(item.id)) { const old = film; film = null; old?.classList.remove('on'); if (old) setTimeout(() => old.remove(), 450); return; }
+    if (!on || !TROPHIES.has(item.id)) { const old = film; film = null; holder.classList.remove('moving'); old?.classList.add('off'); if (old) setTimeout(() => old.remove(), 350); return; }
     if (film) return;
-    const next = film = make('img', 'as-trophy film'); next.alt = ''; next.src = file(item.id, '.avif');
-    next.decode().then(() => { if (film !== next) return; holder.append(next); requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add('on'))); }, () => { if (film === next) film = null; });
+    const next = film = make('img', 'as-trophy film'); next.alt = ''; next.decoding = 'sync';
+    (async () => {
+      const answer = await fetch(file(item.id, '.avif')); if (!answer.ok) throw new Error(answer.status);
+      const own = URL.createObjectURL(await answer.blob()); next.src = own; try { await next.decode(); } finally { URL.revokeObjectURL(own); }
+      if (film !== next) return;
+      holder.append(next); requestAnimationFrame(() => requestAnimationFrame(() => { if (film === next) holder.classList.add('moving'); }));
+    })().catch(() => { if (film === next) film = null; });
   };
 }
 // The podium's trophies move while they are on screen and motion is allowed.
