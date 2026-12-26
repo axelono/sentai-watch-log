@@ -446,15 +446,15 @@
   function fight(sc,b,c,t){
     if(t<128){
       const launch=rise(t,111,113.5),resume=rise(t,121,122.5),kick=launch*.53+resume*.47;
-      const lunge=sin(PI*kick),hit=rise(t,122,126);
+      const lunge=sin(PI*kick),hit=rise(t,121.22,124.25);
       const o=view(sc,b,c,t,[147*(1-launch),105,-528+110*launch],[0,147,0],683);
       district(o);signal(o,t<113.25||t>=121);
       const poseKick={...poses.leap,legL:[1.85,0,.03],shinL:[0,0,0],armL:[-.61,0,.9],head:[.33,0,0]};
       const action=track([[109,'ready'],[110,'punch'],[111,'kneel'],[113.3,poseKick,7.7],[122.7,'ready'],[124,'point']],t);
-      person(o,0,[-166+215*kick,28*lunge,0],action,-1.49);
+      person(o,0,[-166+215*kick-65*resume,28*lunge,0],action,-1.49);
       person(o,5,[93+522*hit,103*sin(PI*hit),0],track([[109,'punch'],[111,'ready'],[113.3,'stand',7.7],[122,'roar'],[124,'leap']],t),1.39+hit*5);
       if(t>114&&t<121)cycleBike(o,[-592+1184*seg(t,114,121),0,-122],-PI/2,9,true);
-      o.boom([86,109,14],t-121.49,116,lemon);
+      o.boom([86,109,14],t-121.28,116,lemon);
       return o.finish();
     }
     const o=view(sc,b,c,t,[674,117,-531],[666,103,0],697);
