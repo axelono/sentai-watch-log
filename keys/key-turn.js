@@ -12,7 +12,7 @@
 // the seasons, then this file.
 (function (root) {
   'use strict';
-  const { themes, load, preload, wait } = root.SentaiKeyTurnKit;
+  const { themes, load, preload, ownFile, wait } = root.SentaiKeyTurnKit;
   const VB = { w: 240, h: 545 };
 
   function mount(holder, id, opts) {
@@ -154,5 +154,5 @@
     return { play, finish, sealPoint, maskSeatedKey, key };
   }
 
-  root.SentaiKeyTurn = { mount, themes, load, preload };
+  root.SentaiKeyTurn = { mount, themes, load, preload, ownFile };
 })(typeof window !== 'undefined' ? window : globalThis);

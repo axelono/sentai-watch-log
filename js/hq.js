@@ -220,8 +220,9 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   // ?preview=<season id> plays that season's install on the real HQ once, after any real ones; ?remodel= plays the opening
   // of a milestone, and ?hangar= shows the base as it will be after that many seasons.
   const preview = seasons.find(s => s.id === previewId);
-  // The keys likely to play on this visit: the ones installing now, a ?preview= one and the season being watched.
-  SentaiKeyTurn.preload([...pending, preview, active].filter(Boolean).map(s => s.id));
+  // The keys of this visit: the ones installing now and a ?preview= one at once, then the season being watched.
+  SentaiKeyTurn.preload([...pending, preview].filter(Boolean).map(s => s.id), true);
+  if (active) SentaiKeyTurn.preload([active.id]);
   return playInstallations().then(() => preview && playInstallations([preview], {preview: true})).then(() => remodelPreview && ready.then(async () => {
     pretend = remodelPreview - 1;
     again();

@@ -72,24 +72,35 @@
   const fetchScript = file => new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = new URL(file, here).href;
+    script.fetchPriority = 'high';
     script.onload = resolve;
     script.onerror = () => { script.remove(); reject(new Error(file + ' did not load')); };
     document.head.appendChild(script);
   });
-  let models;
-  const loadModels = () => canvas.model ? Promise.resolve() : models ||= fetchScript('key-models.js').catch(e => { models = null; throw e; });
-  // Resolves with the season's theme once its file has run, or with undefined (the generic animation) when the season
-  // has no file, the file fails to load, or it takes longer than 15 s; a failed file is tried again next time.
-  function load(id) {
-    if (themes[id] || !SEASONS.includes(id) || !here) return Promise.resolve(themes[id]);
-    if (!loading[id]) {
-      loading[id] = (MODELLED.includes(id) ? loadModels() : Promise.resolve()).then(() => fetchScript('seasons/' + id + '.js'))
-        .then(() => themes[id], () => { delete loading[id]; });
+  // A file that fails, or runs without leaving what it is for, is asked for again: five times in about half a minute, each
+  // at an address of its own so no kept answer is handed back.
+  async function getScript(file, there) {
+    for (let n = 1; ; n++) {
+      try { await fetchScript(n === 1 ? file : file + '?again=' + n); if (there()) return; } catch (e) { if (n === 5) throw e; }
+      if (n === 5) throw new Error(file + ' ran, but left nothing');
+      await wait(1000 * 2 ** (n - 1));
     }
-    return Promise.race([loading[id], wait(15000).then(() => themes[id])]);
   }
-  // Fetches the seasons likely to play next while the page is idle, so their keys start without a pause.
-  function preload(ids) {
+  let models;
+  const loadModels = () => canvas.model ? Promise.resolve() : models ||= getScript('key-models.js', () => canvas.model).catch(e => { models = null; throw e; });
+  // Whether the season has an animation of its own.
+  const ownFile = id => SEASONS.includes(id) && !!here;
+  // Resolves with the season's theme once its file has run, however long that takes, or with undefined when the season has
+  // no file or it could not be fetched. Ask again to try again; whoever plays the key does (js/animations.js).
+  function load(id) {
+    if (themes[id] || !ownFile(id)) return Promise.resolve(themes[id]);
+    return loading[id] ||= (MODELLED.includes(id) ? loadModels() : Promise.resolve()).then(() => getScript('seasons/' + id + '.js', () => themes[id]))
+      .then(() => themes[id], () => { delete loading[id]; });
+  }
+  // Fetches the seasons likely to play next while the page is idle, so their keys start without a pause. now: they are
+  // about to play, so their files go ahead of everything else the page still has to fetch.
+  function preload(ids, now) {
+    if (now) return ids.forEach(id => load(id));
     const later = root.requestIdleCallback ? f => root.requestIdleCallback(f, { timeout: 2000 }) : f => setTimeout(f, 300);
     later(() => ids.forEach(id => load(id)));
   }
@@ -1093,5 +1104,5 @@
       vortex, tunnel, space, rig, soft };
   })();
 
-  root.SentaiKeyTurnKit = { themes, load, preload, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer, canvas };
+  root.SentaiKeyTurnKit = { themes, load, preload, ownFile, svgEl, clamp, lerp, wait, randomId, qPt, mix, bayBox, pageLayer, canvas };
 })(typeof window !== 'undefined' ? window : globalThis);

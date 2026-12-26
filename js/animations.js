@@ -99,6 +99,25 @@ function holdScroll(stage, rackKey) {
   return {release, to(top) { y = top; pin(); }};
 }
 
+// Waits for the season's own animation, however slow the connection is or how often its file fails: the default one never
+// plays in its place. Until then the workbench says so, and Skip ends the wait like any other scene.
+async function ownAnimation(id, name, skipped) {
+  const sign = byId('part'), text = sign.textContent, pause = ms => new Promise(done => setTimeout(done, ms));
+  let over = false;
+  const say = words => { if (!over) sign.textContent = words; };
+  if (!SentaiKeyTurn.themes[id]) say(`Loading the ${name}…`);
+  const late = setTimeout(say, 12000, `Still loading the ${name}…`);
+  skipped.then(() => { over = true; });
+  while (!await Promise.race([SentaiKeyTurn.load(id), skipped]) && !over && SentaiKeyTurn.ownFile(id)) {
+    clearTimeout(late);
+    say(`The ${name} did not load. Trying again…`);
+    await Promise.race([pause(3000), skipped]);
+  }
+  over = true;
+  clearTimeout(late);
+  sign.textContent = text;
+}
+
 // Returns playInstallations(list, {preview}), which plays the key turn and part install for each season in
 // list. preview: a replay or a ?preview= link, which changes nothing: the rack slot and the robot go back
 // to their real state once the landing ends. hq carries the HQ's state and drawing callbacks.
@@ -133,7 +152,8 @@ export function createInstaller(hq) {
         byId('tray').replaceChildren();
         byId('part').textContent = season.launch ? 'Launch' : 'Installing ' + partName(season);
         byId('assembly').hidden = true;
-        await SentaiKeyTurn.load(season.id);
+        let done = skippable(season.launch ? 'Skip launch' : 'Skip key scene');
+        await ownAnimation(season.id, keyLabel(season), done.skipped);
         const turn = SentaiKeyTurn.mount(well, season.id, {accent, label: keyLabel(season)});
         const options = {stage: byId('stage'), robot: byId('robot').querySelector('[data-robot]'), bench: byId('tray'), accent,
           flight: SentaiKeyTurn.themes[season.id]?.flight, rack: slot.firstElementChild};
@@ -147,7 +167,6 @@ export function createInstaller(hq) {
           rememberInstalled(completed.filter(s => s.launch ? state.launched : installed.has(number(s))));
         };
         try {
-          let done = skippable(season.launch ? 'Skip launch' : 'Skip key scene');
           let leaveSocket;
           try {
             leaveSocket = await installKey(turn, job);
