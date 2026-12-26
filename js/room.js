@@ -81,7 +81,7 @@ async function furnishRoom() {
   // the photos, then what the crew hung up while there were none
   const W = 142, border = 7, shots = []; room.prints = []; for (const [what, x, y] of spots) {
     if (typeof what === 'function') { wall.append(place(sheetFor([-80, -60, 80, 62], S, 'cr-junk', what), x - 2, y + 8)); continue; }
-    const i = all.indexOf(what), print = press('cr-photo', says(what), () => openPhoto(all, i, q => { const p = room.prints[q]; show(p); return p; })); print.style.setProperty('--lean', ((noise(what.seed * 9.1) - 0.5) * 9).toFixed(1) + 'deg'); print.style.setProperty('--s', S); place(print, x, y); print.append(make('span', '', what.name)); if (what.season) print.style.setProperty('--ink', window.SentaiKeys?.designs?.[what.season.id]?.base ?? '#fff'); wall.append(print); room.prints[i] = print;
+    const i = all.indexOf(what), print = press('cr-photo', says(what), () => openPhoto(all, i, q => { const p = room.prints[q]; show(p); return p; })); print.style.setProperty('--lean', ((noise(what.seed * 9.1) - 0.5) * 9).toFixed(1) + 'deg'); print.style.setProperty('--s', S); place(print, x, y); print.append(make('span', '', what.tag)); if (what.season) print.style.setProperty('--ink', window.SentaiKeys?.designs?.[what.season.id]?.base ?? '#fff'); wall.append(print); room.prints[i] = print;
     const draw = async () => { const pic = await drawPhoto(what, W * S * dpr()); if (print.isConnected) { print.prepend(pic); print.classList.add('taken'); } }; if (x * S < innerWidth) shots.push(draw()); else later.push(draw);
   }
   wall.style.setProperty('--clock', (0.335 * S).toFixed(4)); wall.style.setProperty('--clock-x', (Math.min(innerWidth, FIRST * S) - 146 * S) + 'px'); wall.style.setProperty('--clock-y', 132 * S + 'px');

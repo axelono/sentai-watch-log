@@ -6,7 +6,7 @@ import { dataFile } from './storage.js';
 import { piecesOn } from './holidays.js';
 import { stageOf } from './base/looks.js';
 import { readBooks } from './logbook.js';
-import { readMinutes, summary } from './clock.js';
+import { readMinutes, summary, tagOf } from './clock.js';
 import { GAGS, W, H, paintPhoto, photoReady } from './photo-art.js';
 
 const nameOf = season => season.short ?? season.title, hidden = node => { node.setAttribute('aria-hidden', 'true'); return node; };
@@ -21,11 +21,11 @@ const names = Object.keys(GAGS);
 // Every photo there is, the newest first: finished is the seasons whose part is in, in the order of the log. The last one is
 // from before any of it: two mechanics and an empty cave.
 export async function album(finished) {
-  const data = await readPhotos(), shots = finished.map((season, i) => { const d = data[season.id] ?? {}, n = Math.min(i + 1, 41); return { ...d, season, name: nameOf(season), number: i + 1, stage: stageOf(i + 1), parts: n, day: dressed(d.finished), seed: i + 1, gag: d.gag ?? names[(i * 7 + 3) % names.length] }; });
-  const first = data.first ?? {}; return [{ ...first, name: 'Day one', stage: 0, parts: 0, day: 'plain', seed: 1, people: [0, 2], first: true }, ...shots].map(p => ({ ...p, stamp: p.stage && p.finished ? `'${p.finished.slice(2).replaceAll('-', ' ')}` : null })).reverse();
+  const data = await readPhotos(), shots = finished.map((season, i) => { const d = data[season.id] ?? {}, n = Math.min(i + 1, 41); return { ...d, season, name: nameOf(season), tag: tagOf(season), number: i + 1, stage: stageOf(i + 1), parts: n, day: dressed(d.finished), seed: i + 1, gag: d.gag ?? names[(i * 7 + 3) % names.length] }; });
+  const first = data.first ?? {}; return [{ ...first, name: 'Day one', tag: 'Day one', stage: 0, parts: 0, day: 'plain', seed: 1, people: [0, 2], first: true }, ...shots].map(p => ({ ...p, stamp: p.stage && p.finished ? `'${p.finished.slice(2).replaceAll('-', ' ')}` : null })).reverse();
 }
 export const drawPhoto = async (p, wide) => { await Promise.race([Promise.all([photoReady(p), document.fonts.load('27px "Share Tech Mono"')]), new Promise(r => setTimeout(r, 4000))]); const pic = hidden(make('canvas')); pic.width = Math.round(wide); pic.height = Math.round(wide * H / W); const g = pic.getContext('2d'); g.scale(pic.width / W, pic.width / W); paintPhoto(g, p); return pic; };
-export const says = p => p.first ? 'Photo: day one, two mechanics in an empty cave. Take it down' : `Photo: the day ${p.name} was finished. Take it down`;
+export const says = p => p.first ? 'Photo: day one, two mechanics in an empty cave. Take it down' : `Photo: ${p.tag === p.name ? '' : p.tag + ', '}the day ${p.name} was finished. Take it down`;
 
 // ---------- on the back ----------
 // What one of them wrote there about what went wrong.

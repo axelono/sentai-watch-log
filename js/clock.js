@@ -11,6 +11,9 @@ import { sheet } from './base/props.js';
 import { FACE, HANGERS, TEAM, doorX, door, paintCase, paintFace, paintPendulum, paintWeights } from './clock-art.js';
 import { LASTS, POSED, SPOTS, drawShow, peek, spoken } from './clock-show.js';
 
+// Where the full name would be cut off or squeezed, Axel's own short word for the season (2026-12-26).
+const ABBREVIATED = { lupat: 'LuPat' };
+export const tagOf = season => ABBREVIATED[season.id] ?? season.short ?? season.title;
 const nameOf = season => season.short ?? season.title, hidden = node => { node.setAttribute('aria-hidden', 'true'); return node; };
 const minutes = at => { const [m, s] = at.split(':').map(Number); return m + s / 60; };
 // The room the clock needs around it, in its own units: x from the middle, y from the tip of the roof.
@@ -42,7 +45,7 @@ export async function hangClock(season, all) {
   button.setAttribute('aria-label', `Roll call clock: ${nameOf(subject)}${s.typical ? ' at ' + s.typical.at : ', not timed yet'}. Take it down and set it off`);
   const hook = sheetOf(BOX, k), body = make('span', 'wc-body'), weights = sheetOf(BOX, k), swing = sheetOf(BOX, k, 'wc-swing'), front = sheetOf(BOX, k); body.append(weights, swing, front); button.append(hook, body);
   const hang = () => (HANGERS[set.dataset.set] ?? HANGERS[0])(pen(hook, BOX, k)); hang(); new MutationObserver(hang).observe(set, { attributes: true, attributeFilter: ['data-set'] });
-  paintWeights(pen(weights, BOX, k)); paintPendulum(pen(swing, BOX, k)); const g = pen(front, BOX, k); paintCase(g, nameOf(subject)); paintFace(g, s, s.typical?.min ?? 0); for (let i = 0; i < 5; i++) door(g, i, 0);
+  paintWeights(pen(weights, BOX, k)); paintPendulum(pen(swing, BOX, k)); const g = pen(front, BOX, k); paintCase(g, tagOf(subject)); paintFace(g, s, s.typical?.min ?? 0); for (let i = 0; i < 5; i++) door(g, i, 0);
   set.append(button); hung = { button, body, s, k, set };
 }
 // Once a second: is it that minute here? It goes off once, if he is looking at it and nothing else is on.
@@ -81,7 +84,7 @@ async function openClock(first) {
   const page = make('div', 'rc-page'), left = make('div', 'rc-left'), right = make('div', 'rc-right'), name = make('h2', 'nameplate', ''), about = make('p', 'rc-about'), minute = make('strong'), words = make('span'), says = make('p', 'lb-say'), keys = make('div', 'rc-keys');
   name.id = 'rc-name'; name.append(make('span', '', 'Roll call')); says.setAttribute('aria-live', 'polite'); about.append(minute, words);
   const wide = innerWidth >= 860 && innerWidth > innerHeight, w = Math.floor(Math.min(innerWidth, 520, (innerHeight - (wide ? 90 : 190)) / BOX.h * BOX.w)), k = w / BOX.w * Math.min(2.5, window.devicePixelRatio || 1), pic = sheetOf(DESK, k, 'rc-clock'); pic.style.width = w / BOX.w * DESK.w + 'px';
-  const bake = () => { plate = sheetOf(DESK, k); paintCase(pen(plate, DESK, k), nameOf(s.season)); }, spots = SPOTS;
+  const bake = () => { plate = sheetOf(DESK, k); paintCase(pen(plate, DESK, k), tagOf(s.season)); }, spots = SPOTS;
   function draw() {
     const g = pen(pic, DESK, k), swing = still() ? 0 : 0.13 * Math.sin(clock * 3.1), u = clamp(turned / 1.1, 0, 1), hand = lerp(hand0, hand1, u >= 1 ? 1 : 1 - Math.exp(-6 * turned) * Math.cos(9 * turned)); paintWeights(g, still() ? 0 : 2 * Math.sin(clock * 0.7)); paintPendulum(g, swing); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(plate, 0, 0); g.restore(); paintFace(g, s, hand + (still() ? 0 : 0.05 * Math.exp(-((clock * 3.1 / Math.PI) % 1) * 9)), grow);
     if (t >= 0) drawShow(g, t, { front: spots, sky: BOX.y, say: { x: 0, y: -54, size: 50, wide: 376 }, denzi: s.crew, stage }); else for (let i = 0; i < 5; i++) if (!still() && Math.floor(idle / 7) % 5 === [3, 1, 4, 0, 2][i] && idle > 7) peek(g, i, idle % 7, stage); else door(g, i, 0);
