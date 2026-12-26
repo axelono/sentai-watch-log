@@ -184,10 +184,16 @@
   function wall(c, P, q, pc, lit, glowA, shade, sa) {
     const a = q(0, 0), b = q(1, 0), d = q(0, 1), pts = [a, b, q(1, 1), d].map(p => P.proj(p)); if (pts.every(p => !p)) return;
     if (pts.every(Boolean)) { let l = 1e9, r = -1e9, t = 1e9, bt = -1e9; for (const p of pts) { l = min(l, p[0]); r = max(r, p[0]); t = min(t, p[1]); bt = max(bt, p[1]); } if (r < seen.x0 || l > seen.x1 || bt < seen.y0 || t > seen.y1 || r - l < 0.8) return; }
-    const o = { nu: spanOf(P, a, b), nv: spanOf(P, a, d), alpha: true }; sheet(c, P, q, pc, pc.holes ? o : { ...o, alpha: false });
-    if (sa > 0.01) flat(c, P, [a, b, q(1, 1), d], rgba(shade, sa));
-    if (glowA > 0.02 && lit) { c.save(); c.globalAlpha *= glowA; sheet(c, P, q, lit, o); c.restore(); }
+    // Lamps that burn steadily are painted into the wall's own picture, so it is laid down once instead of twice.
+    const lvl = lit && glowA > 0.02 ? round(glowA * 14) / 14 : 0, one = lvl && (pc.width < 200 || glowA >= 0.95), pc1 = one ? litPic(pc, lit, lvl) : pc, L4 = pts.every(Boolean) && !pc.holes ? hypot(pts[0][0] + pts[2][0] - pts[1][0] - pts[3][0], pts[0][1] + pts[2][1] - pts[1][1] - pts[3][1]) : 99;
+    const o = { nu: spanOf(P, a, b), nv: spanOf(P, a, d), alpha: true };
+    if (L4 < (LITE ? 4 : 1.3)) { // seen from afar a wall is a plain slanted picture: no need to cut it into triangles
+      const [p, q1, , r] = pts, W = pc1.width, H = pc1.height, ex = 0.5 / max(1, hypot(q1[0] - p[0], q1[1] - p[1])), ey = 0.5 / max(1, hypot(r[0] - p[0], r[1] - p[1])); c.save(); c.transform((q1[0] - p[0]) / W, (q1[1] - p[1]) / W, (r[0] - p[0]) / H, (r[1] - p[1]) / H, p[0], p[1]); c.drawImage(pc1, -ex * W, -ey * H, W * (1 + 2 * ex), H * (1 + 2 * ey)); c.restore();
+    } else sheet(c, P, q, pc1, pc.holes ? o : { ...o, alpha: false });
+    if (sa > 0.01) flat(c, P, [a, b, q(1, 1), d], rgba(shade, sa * (1 - 0.55 * (one ? lvl : lit ? glowA || 0 : 0))));
+    if (lvl && !one) { c.save(); c.globalAlpha *= glowA; sheet(c, P, q, lit, o); c.restore(); }
   }
+  const litSets = new Map(), litPic = (pc, lit, lvl) => { let m = litSets.get(pc); if (!m) litSets.set(pc, m = new Map()); let p = m.get(lvl); if (!p) m.set(lvl, p = texture(pc.width, pc.height, c => { c.drawImage(pc, 0, 0); c.globalAlpha = lvl; c.drawImage(lit, 0, 0); c.drawImage(lit, 0, 0); })); return p; };
   // An upright box with pictures on its sides. o: { pf, ps, lf, ls (lamps), glowA, top, shade, k (how dark each side: front, left, right) }
   function picBox(c, P, b, o) {
     const E = P.pos, { x0, x1, z0, z1, y0, y1 } = b, k = o.k || [0.1, 0, 0.34];
@@ -208,7 +214,7 @@
   const sideDark = T => 0.24 + 0.22 * late(T);
   function lowBlocks(items, c, P, T) {
     const g = 0.95 * rise(T, 50, 80), sh = lerpC(late(T), '#5a3a4a', '#1a2448'), L = 0.05 + 0.2 * dusk(T) + 0.16 * late(T);
-    for (const b of PLOTS) { const m = P.view([b.x, 0, b.z]); if (m[2] < -400) continue; const d = nearBox(P, b) + 1e5;
+    for (const b of PLOTS) { if (max(P.view([b.x, 0, b.z])[2], P.view([b.x, b.h, b.z])[2]) < -300) continue; const d = nearBox(P, b) + 1e5;
       items.push({ d, draw: () => { const o = { pf: front(b.kind, b.seed, false), ps: front(b.kind === 'house' ? 'low' : b.kind, b.seed, false), lf: front(b.kind, b.seed, true), ls: front(b.kind === 'house' ? 'low' : b.kind, b.seed, true), glowA: g, top: lerpC(late(T), '#8a7a6e', '#3a3a52'), shade: sh, k: [L + 0.1, L, L + sideDark(T)] }; picBox(c, P, { ...b, y0: 0, y1: b.h }, o); if (b.name === 'L1') clockShop(c, P, T, L); roofBits(c, P, T, b, L); } });
     }
   }
@@ -640,7 +646,7 @@
   // The look up: from the kid's back, up two legs of armour, to the belt.
   function upAt(T) { const u = rise(T, 166.4, 169.8) * (1 - rise(T, 171.2, 172.6) * 0), p = [lerp(-150, -120, u), lerp(120, 70, u), lerp(-1560, -2060, rise(T, 166, 170) * (1 - 0.7 * rise(T, 171.2, 173.4)))], back1 = rise(T, 171.4, 173.2), k = u * (1 - back1), a = [0, 150, WZ], e = lerp(0.02, 0.98, k); return [...p, p[0] + (a[0] - p[0]) * 0.7 * cos(e), p[1] + 900 * sin(e), p[2] + 900 * cos(e), lerp(640, 560, k)]; }
   function shotAt(T, X, Y) {
-    let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const tall = Y >= X, v = s[1] === 'U' ? upAt(T) : s[1](T), far = unit((hypot(v[0], v[2]) - 3000) / 3000) * (abs(v[2]) > 4000 ? 1 : 0), k = tall ? 1 : lerp(0.76, 0.7, far), th = thud(T, LOCK, 0.9) * 60 + thud(T, HIT, 0.7) * 34 + (T < 8 ? thud(T, STEP, 0.4) * 0.12 : 0);
+    let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const tall = Y >= X, v = s[1] === 'U' ? upAt(T) : s[1](T), far = unit((hypot(v[0], v[2]) - 3000) / 3000) * (abs(v[2]) > 4000 ? 1 : 0), k = tall ? 1 : lerp(0.76, 0.64, far), th = thud(T, LOCK, 0.9) * 60 + thud(T, HIT, 0.7) * 34 + (T < 8 ? thud(T, STEP, 0.4) * 0.12 : 0);
     const P = aim([v[0], v[1] + th, v[2]], [v[3], v[4] + th, v[5]], 0, { f: v[6] * k, near: hypot(v[0] - v[3], v[1] - v[4], v[2] - v[5]) < 60 ? 0.8 : 6 }); P.sy = tall ? s[2] === 'o' ? 150 * rise(T, 7, 10) * (1 - rise(T, 25, 28)) : s[2] === 'u' ? 330 * (1 - rise(T, 166.4, 169.4) * (1 - rise(T, 171.4, 173.2))) : s[2] || 0 : 0; return P;
   }
   // The upper bulb once its neck has gone: it shivers, sinks and leans until the belt takes it.
@@ -660,8 +666,8 @@
       const E = bulbBack(c, P, false, T, null, () => { clouds(c, P, T, false); drifts(c, P, T, false); }); lowGround(c, P, T, X, Y); paintLow(); rises(c, P, T, false); drifts(c, P, T, true); bulbFront(c, P, false, T, null, E);
       const E2 = bulbBack(c, P, true, T, s, () => clouds(c, P, T, true)), top = [], down1 = T > 139.4; ground3(c, P, T, s); topBlocks(top, c, P, T, s); tree(top, c, P, T, s); statue(top, c, P, T, B3, s); traffic(top, c, P, T, s); if (!down1) ringRoad(top, c, P, T, B3, s);
       top.sort((a, z) => z.d - a.d); for (const q of top) q.draw(); bowl(c, P, T, s, E2); rises(c, P, T, true); shards(c, P, T, false); pour(c, P, T, false);
-      if (down1) { const j = []; ringRoad(j, c, P, T, B3, s); if (T > LOCK) { const jl = []; monument(jl, c, P, T, beams(mixL(L, topL(T), 0.75 * rise(T, LOCK, LOCK + 5)), P.pos), true); const hip = jl.find(q => q.legs); if (hip) j.push({ d: P.view([0, N, 0])[2] - 1, draw: hip.draw }); } j.push({ d: P.view([0, N, 0])[2], draw: () => { const st = []; statue(st, c, P, T, B3, s, ['chest']); for (const q of st) q.draw(); } }); j.sort((a, z) => z.d - a.d); for (const q of j) q.draw(); }
-      pour(c, P, T, true); bulbFront(c, P, true, T, s, E2); cracks(c, P, T, s); shards(c, P, T, true); paint(faces(c, P, headM(), { at: [0, 2 * N, 0] }, B3)); dial(c, P, T); post(0); post(1);
+      let front1 = null; if (down1) { const j = []; ringRoad(j, c, P, T, B3, s); if (T > LOCK) { const jl = []; monument(jl, c, P, T, beams(mixL(L, topL(T), 0.75 * rise(T, LOCK, LOCK + 5)), P.pos), true); const hip = jl.find(q => q.legs); if (hip) j.push({ d: P.view([0, N, 0])[2] - 1, draw: hip.draw }); } j.push({ d: P.view([0, N, 0])[2], draw: () => { const st = []; statue(st, c, P, T, B3, s, ['chest']); for (const q of st) q.draw(); } }); const mid1 = P.view([0, ringAt(T)[1], 0])[2] - 3; front1 = j.filter(q => q.d < mid1).sort((a, z) => z.d - a.d); for (const q of j.filter(q => q.d >= mid1).sort((a, z) => z.d - a.d)) q.draw(); }
+      pour(c, P, T, true); if (front1) for (const q of front1) q.draw(); bulbFront(c, P, true, T, s, E2); cracks(c, P, T, s); shards(c, P, T, true); paint(faces(c, P, headM(), { at: [0, 2 * N, 0] }, B3)); dial(c, P, T); post(0); post(1);
     } else {
       const h = P.horizon, a = P.proj([P.pos[0], 0, 2200]) || [0, h], z = P.proj([P.pos[0], N, 2200]) || [0, a[1] - 1500]; c.fillStyle = grad(c, a[1], min(z[1], a[1] - 60), lowSky(T)); c.fillRect(-X - 10, seen.y0 - 10, 2 * X + 20, seen.y1 - seen.y0 + 20); clouds(c, P, T, false); ceiling(c, P, T, B); if (P.pos[1] > 160) paint(faces(c, P, footM(), {}, beams(topL(T), P.pos))); lowGround(c, P, T, X, Y); drifts(c, P, T, false); pour(c, P, T, false); paintLow(); rises(c, P, T, false); pour(c, P, T, true);
       if (T > 172.4 || T > 168 && T < 174) hangGrain(c, P, T);
