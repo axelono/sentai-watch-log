@@ -373,7 +373,7 @@
         paint(faces(c, P, poleM()[i], {}, B));
         if (gone >= 1) return;
         if (gone > 0) { c.save(); c.globalAlpha *= 1 - gone; }
-        sheet(c, P, banF(i, T), bannerPic(), { nu: i === 3 && T > TEAR ? 4 : 1, nv: i === 3 && T > TEAR ? 6 : 3 });
+        sheet(c, P, banF(i, T), bannerPic(), { nu: i === 3 ? 4 : 1, nv: i === 3 ? 6 : 3 });
         inkOf(c, P, w, T); if (gone > 0) c.restore();
       } });
     });
@@ -546,15 +546,15 @@
   function particles(c, P, T, boat) {
     const n = LITE ? 0.6 : 1;
     // spray at the bow and where hands break the surface
-    drops(c, P, round(40 * n), i => { const a = (T * 1.3 + noise(i) * 2) % 1.2, s = noise(i + 4) - 0.5, base = boat.p([s * 50, 0, 80 + 10 * noise(i + 2)]); if (a > 1) return null; return { p: add(base, [s * 30 * a, 28 * a - 50 * a * a + heightAt(base[0], base[2], T) - base[1], 20 * a]), r: 1.6 + 2.2 * noise(i + 9) * (1 - a), col: i % 4 ? '#c4202a' : '#ff9a8a' }; }, '#c4202a');
+    drops(c, P, round(40 * n), i => { const a = (T * 1.3 + noise(i) * 2) % 1.2, s = noise(i + 4) - 0.5, base = boat.p([s * 50, 0, 80 + 10 * noise(i + 2)]); if (a > 1) return null; return { p: add(base, [s * 30 * a, 28 * a - 50 * a * a + heightAt(base[0], base[2], T) - base[1], 20 * a]), r: (1.6 + 2.2 * noise(i + 9)) * (1 - a) * min(1, a * 8), col: i % 4 ? '#c4202a' : '#ff9a8a' }; }, '#c4202a');
     // leaves off the tree as it grows
     const lv = go(T, K.木, K.木 + 6); if (lv > 0 && lv < 1) drops(c, P, round(70 * n), i => { const a = lv * (0.8 + 0.4 * noise(i)), x = 70 + (noise(i + 1) - 0.5) * 420 * a, y = 250 + 200 * noise(i + 2) - 260 * a * a, z = BAN[0].z + (noise(i + 3) - 0.5) * 160; return { p: [x + 20 * sin(T * 3 + i), y, z], r: 2.6 + 2 * noise(i + 5), col: i % 3 ? '#4f7a3a' : '#8ab05a' }; }, '#4f7a3a');
     // embers from the fire
-    const fe = hold(T, K.火 + 0.5, K.火 + 2, 56, 62); if (fe > 0) lay(c, () => drops(c, P, round(90 * n), i => { const f = FIRE[i % 3], a = (T * 0.4 + noise(i)) % 1; return { p: [lerp(f.x0, f.x1, noise(i + 2)) + 30 * sin(T + i), 40 + 260 * a, f.z - 20 + 40 * noise(i + 6)], r: (2.4 + 3 * noise(i + 3)) * (1 - a) * fe, col: i % 3 ? '#ff8a24' : '#ffd860' }; }, '#ff8a24'));
+    const fe = hold(T, K.火 + 0.5, K.火 + 2, 56, 62); if (fe > 0) lay(c, () => drops(c, P, round(90 * n), i => { const f = FIRE[i % 3], a = (T * 0.4 + noise(i)) % 1; return { p: [lerp(f.x0, f.x1, noise(i + 2)) + 30 * sin(T + i), 40 + 260 * a, f.z - 20 + 40 * noise(i + 6)], r: (2.4 + 3 * noise(i + 3)) * (1 - a) * min(1, a * 8) * fe, col: i % 3 ? '#ff8a24' : '#ffd860' }; }, '#ff8a24'));
     // clods thrown up as the bank rises
     const cl = go(T, K.土, K.土 + 2.6); if (cl > 0 && cl < 1) drops(c, P, round(60 * n), i => { const a = cl, x = (noise(i) - 0.5) * 1400, z = BANK + (noise(i + 1) - 0.5) * 60; return { p: [x, 80 + 300 * a * (0.5 + noise(i + 2)) - 460 * a * a, z], r: 3 + 4 * noise(i + 3), col: i % 2 ? '#6e4e2a' : '#a07c46' }; }, '#6e4e2a');
     // the wave's crest throws red spray forward
-    const wa = waveA(T); if (wa > 40) drops(c, P, round(150 * n), i => { const a = (T * 0.7 + noise(i)) % 1, x = (noise(i + 1) - 0.5) * 1400, z0 = waveZ(T); return { p: [x, wa * (0.85 + 0.2 * noise(i + 2)) + 120 * a - 260 * a * a, z0 + 40 + 220 * a], r: (2.2 + 4 * noise(i + 3)) * (1 - 0.5 * a), col: i % 5 ? '#b0101c' : '#ff8070' }; }, '#b0101c');
+    const wa = waveA(T); if (wa > 40) drops(c, P, round(150 * n), i => { const a = (T * 0.7 + noise(i)) % 1, x = (noise(i + 1) - 0.5) * 1400, z0 = waveZ(T); return { p: [x, wa * (0.85 + 0.2 * noise(i + 2)) + 120 * a - 260 * a * a, z0 + 40 + 220 * a], r: (2.2 + 4 * noise(i + 3)) * (1 - a) * min(1, a * 8), col: i % 5 ? '#b0101c' : '#ff8070' }; }, '#b0101c');
     // ink flicked off the brush where each stroke lands
     for (const w of WRITE) for (const sg of w.s) { const a = T - sg[0]; if (a < 0 || a > 0.7 || sg[3] > 0) continue; const S = charSurf(w, T), q = strokePt(pathOf()[w.ch][sg[2]], 0), p0 = S(q[0], q[1]); drops(c, P, 12, i => ({ p: add(p0, [(noise(i + sg[0]) - 0.5) * 40 * a, (noise(i + 2 + sg[0]) - 0.3) * 30 * a - 40 * a * a, -20 * a * noise(i + 5)]), r: (w.gate ? 4 : 1.4) * (1 - a) + 0.4 }), w.gate ? '#9a0f1c' : '#0e0b0c'); }
     // paper flakes as the cut-out giant becomes armour
