@@ -303,9 +303,11 @@
   const clearOf = (x, z) => hypot((x - POND[0]) / 150, (z - POND[1]) / 86) > 1 && hypot(x - CARP[0], z - CARP[1]) > 72 && !(abs(x - BUSP[0]) < 122 && abs(z - BUSP[1]) < 52) && !(abs(x - RVP[0]) < 84 && abs(z - RVP[1]) < 52) && hypot(x - S[0], z - S[2]) > 150;
   const TUFTS = lazy(() => list(LITE ? 230 : 420, i => { const f = i % 5 === 4, x = f ? (noise(i + 1) - 0.5) * 1700 : (noise(i + 1) - 0.44) * 1040, z = f ? -340 + 1500 * noise(i + 301) : -260 + 860 * noise(i + 301); return [x, z, noise(i + 601), i % 2]; }).filter(q => clearOf(q[0], q[1])));
   const PETAL = ['#ffffff', '#ffd23e', '#ff7aa8', '#ff8a3a', '#b98cff'];
-  function grass(out, c, P, T) {
+  // Is the bus or the camper between the eye and a tuft?
+  const hidden = (P, x, z) => [[BUSP, 108, 38], [RVP, 70, 38]].some(([[a, b], w, d]) => { let t0 = 0, t1 = 1; for (const [o, e, lo, hi] of [[P.pos[0], x, a - w, a + w], [P.pos[2], z, b - d, b + d]]) { const v = e - o; if (abs(v) < 1e-6) { if (o < lo || o > hi) return false; continue; } const p = (lo - o) / v, q = (hi - o) / v; t0 = max(t0, min(p, q)); t1 = min(t1, max(p, q)); } return t0 < t1; });
+  function grass(out, c, P, T, line1, behind) { // tufts past line1 move back with the Engine that stands there
     for (const [x, z, n, fl] of TUFTS()) { const p = P.proj([x, 0, z]); if (!p || p[2] < 40 || p[2] > 2300) continue; const k = P.f / p[2]; if (p[0] < seen.x0 - 24 * k || p[0] > seen.x1 + 24 * k || p[1] < seen.y0 || p[1] > seen.y1 + 30 * k) continue; const u = cleanAt(T, x, z, n), h = (7 + 9 * n) * (0.55 + 0.75 * u) * k * unit((p[2] - 40) / 70); if (h < 2) continue;
-      out.push({ d: p[2] + 6, draw: () => { const sw = 0.2 * sin(T * 1.7 + x * 0.02) * h; c.strokeStyle = tint('#4b443c', n > 0.5 ? '#4f9a34' : '#7cc044', u); c.lineWidth = max(1, 2.2 * k); c.beginPath(); for (let i = -2; i <= 2; i++) { c.moveTo(p[0] + i * 2.4 * k, p[1]); c.quadraticCurveTo(p[0] + i * 3 * k, p[1] - h * 0.6, p[0] + i * 5 * k + sw, p[1] - h * (1 - 0.13 * abs(i))); } c.stroke();
+      out.push({ d: p[2] + 6 + (behind && z > line1 ? behind : 0) + (T > ACT2 && T < 77.4 && hidden(P, x, z) ? 400 : 0), draw: () => { const sw = 0.2 * sin(T * 1.7 + x * 0.02) * h; c.strokeStyle = tint('#4b443c', n > 0.5 ? '#4f9a34' : '#7cc044', u); c.lineWidth = max(1, 2.2 * k); c.beginPath(); for (let i = -2; i <= 2; i++) { c.moveTo(p[0] + i * 2.4 * k, p[1]); c.quadraticCurveTo(p[0] + i * 3 * k, p[1] - h * 0.6, p[0] + i * 5 * k + sw, p[1] - h * (1 - 0.13 * abs(i))); } c.stroke();
         if (fl && u > 0.35) { const g = unit((u - 0.35) / 0.65), r = (3.6 + 3.2 * n) * k * unit((p[2] - 40) / 70) * (g < 0.75 ? g * 1.65 : lerp(1.24, 1, (g - 0.75) * 4)), X1 = p[0] + sw, Y1 = p[1] - h * 1.12, col = PETAL[floor(n * 97) % 5]; if (r > 3.4) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i / 5 * tau + n * 6; c.moveTo(X1 + cos(a) * r * 0.62 + r * 0.55, Y1 + sin(a) * r * 0.5); c.ellipse(X1 + cos(a) * r * 0.62, Y1 + sin(a) * r * 0.5, r * 0.55, r * 0.48, 0, 0, tau); } c.fill(); disc(c, X1, Y1, r * 0.4, col === '#ffd23e' ? '#a8601a' : '#ffc428'); } else disc(c, X1, Y1, max(1, r), col); } } }); }
   }
 
@@ -611,7 +613,7 @@
     [46.2, M1([46.2, [-148, 104, 40, -258, 48, 62, 760]], [48.2, [-152, 100, 44, -262, 48, 60, 820]], [ACT2, [-150, 104, 36, -258, 46, 60, 760]]), 170],
     [ACT2, ahead([ACT2, -52, 216, 62, 740], [52.6, -30, 222, 66, 740], [54.4, -22, 226, 70, 740]), 230],
     [54.4, ahead([54.4, -4, 214, 72, 740], [57, 34, 220, 80, 730], [59.4, -6, 226, 84, 720], [62.4, -2, 232, 86, 720]), 240],
-    [62.4, ahead([62.4, 6, 224, 78, 720], [64.2, 12, 214, 84, 720], [66, 0, 220, 78, 720], [67.6, -2, 224, 74, 720], [69.6, -8, 208, 88, 720]), 230],
+    [62.4, ahead([62.4, 6, 224, 78, 720], [64.2, 12, 214, 84, 720], [66, 6, 220, 78, 720], [67.6, 11, 222, 78, 720], [69.6, -4, 210, 88, 720]), 230],
     [69.6, withIt([69.6, [-60, 90, 240, 10, 50, -60, 720]], [72.2, [-70, 100, 230, 10, 46, -70, 720]]), 200],
     [72.2, ahead([72.2, 180, 226, 66, 720], [73.8, 186, 226, 70, 720], [75.8, 212, 230, 74, 720], [77.4, 222, 236, 78, 710]), 230],
     [77.4, M1([77.4, [130, 260, -520, 20, 250, 420, 800]], [80.6, [70, 220, -610, 20, 270, 420, 800]]), 230],
@@ -652,7 +654,8 @@
     if (T < 4.9) lock(c, P, T, X, Y); else if (T < OUT) inside(c, P, T, X, Y); else outside(c, P, T, X, Y); c.restore();
   }
   function outside(c, P, T, X, Y) {
-    const B = beams(worldL(T), P.pos), out = [], h = heroAt(T); sky(c, P, T); ground(c, P, T); things(out, c, P, T, B); grass(out, c, P, T); plume(out, c, P, T); for (const k in KIN) { const n0 = out.length; kinOut(out, c, P, k, T, B, kinAt(k, T)); if (T >= 62.4 && T < 69.6 && k === 'bus' || T >= 72.2 && T < 77.4 && k === 'rv') { let d0 = 1e9; for (let i = n0; i < out.length; i++) d0 = min(d0, out[i].d); const back1 = max(0, away(P, h.at) + 75 - d0); for (let i = n0; i < out.length; i++) out[i].d += back1; } } // the little one passes in front of these two
+    const B = beams(worldL(T), P.pos), out = [], h = heroAt(T); sky(c, P, T); ground(c, P, T); let behind = 0, line1 = 0; things(out, c, P, T, B); plume(out, c, P, T); for (const k in KIN) { const n0 = out.length; kinOut(out, c, P, k, T, B, kinAt(k, T)); if (T >= 62.4 && T < 69.6 && k === 'bus' || T >= 72.2 && T < 77.4 && k === 'rv') { let d0 = 1e9; for (let i = n0; i < out.length; i++) d0 = min(d0, out[i].d); behind = max(0, away(P, h.at) + 75 - d0); line1 = k === 'bus' ? 290 : 460; for (let i = n0; i < out.length; i++) out[i].d += behind; } } // the little one passes in front of these two
+    grass(out, c, P, T, line1, behind);
     const bare = T > 130.6, J = bare ? JNOW(T) : rigM().solve(placeR(), {}), dS = away(P, [S[0], min(P.pos[1], 560), S[2]]); shellOut(out, c, P, T, B); gangOut(out, c, P, T, B, J);
     if (bare) { out.push({ d: dS, draw: () => { paint([...robotFaces(c, P, J, T, B), ...trimsOn(c, P, T, B, J)]); visor(c, P, T, J); } }); trims(out, c, P, T, B, J, h); } else { put(out, c, P, wingM(), { at: S }, B, { look: robotSkin(T, 1), from: [S[0], P.pos[1], S[2] + 20] }); if (T > 108.6) put(out, c, P, peekM(), { at: S }, B, { from: [S[0], P.pos[1], S[2]] }); }
     chimOut(out, c, P, chimAt(T), T, B, T < 141.8 ? 20 : 30); lidOut(out, c, P, T, B, h);
