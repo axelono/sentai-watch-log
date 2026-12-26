@@ -6,10 +6,16 @@
 (function (root) {
   'use strict';
   const kit = root.SentaiKeyTurnKit, { themes, lerp, clamp, pageLayer, svgEl } = kit;
-  const { tau, phase, ease, rise, gate, noise, line, poly, disc, fade, glow, rgba, light, deep, box, theatre, space, model } = kit.canvas;
-  const { mats, mat, block, lathe, tube, plate, ball, join, move, texture, lamps, beams, shine, faces, draw, spill, slab, fillLit, css, puff, billow, vec } = model;
+  const { tau, phase, ease, rise, gate, noise, line, poly, disc, fade, glow, rgba, light, deep, box, theatre, space, model, lightSet, cover } = kit.canvas;
+  const { mats, mat, block, tube, plate, ball, join, move, texture, lamps, beams, shine, spill, slab, fillLit, css, puff, billow, vec } = model;
   const { sin, cos, PI, hypot, abs, max, min, floor, atan2, pow, sqrt } = Math, { add, sub, cross, norm, mix: between } = vec;
   const white = '#ffffff', black = '#000000', blue = '#5aa9ff', violet = '#8d7bff', gold = '#ffcb57', ice = '#dff1ff', warm = '#ffb45a', pink = '#ff6bac', green = '#3af19c', red = '#fa4742';
+  // Phones get a light set: the same film with rounder things in fewer faces, each face painted once and only if it can be seen
+  // (VIEW is the part of the stage that shows), and all the walls lit through one small plane. off: layers &bench leaves out.
+  const LITE = lightSet(), VIEW = { x0: -520, y0: -520, x1: 520, y1: 520, px: 0.66, fine: 16 }, off = n => !!root.SentaiKeyOff?.has(n);
+  const lathe = LITE ? (p, n, m, o) => model.lathe(p, n > 11 ? max(10, Math.round(n * (n > 18 ? 0.8 : 0.62))) : n, m, o) : model.lathe;
+  const faces = LITE ? (c, P, M, place, L, o) => model.faces(c, P, M, place, L, { ...o, lean: VIEW }) : model.faces;
+  const draw = LITE ? (c, P, M, place, L, o) => model.draw(c, P, M, place, L, { ...o, lean: VIEW }) : model.draw;
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // ---- The clock. ----
@@ -151,18 +157,20 @@
   const A = [0, 0, 0], B0 = [0, 0, 0];
   function sparks(c, P, T, X, Y, items) {
     const S = storm(T), shelf = SHELVES.map(() => [[], [], [], []]), low = [], near = [], hot = [], held = rise(T, FREEZE, FREEZE + 0.8) * (1 - rise(T, PULL + 7, PULL + 9)), LX = X * 1.1, LY = Y * 1.1;
+    // The camera's sums, written out: thousands of sparks a frame, and none of them makes a list to throw away.
+    const [ex, ey, ez] = P.pos, cy = cos(P.yaw), sy = sin(P.yaw), cp = cos(P.pitch), sp = sin(P.pitch), F = P.f, near0 = P.near;
     const put = (a, b, tone, al) => {
-      const p = P.view(a), q = P.view(b);
-      if (p[2] < 24 || q[2] < 24) return;
-      const s = P.screen(p), e = P.screen(q);
-      if (abs(s[0]) > LX || abs(s[1]) > LY) return;
-      if (p[2] < 150) { near.push([s[0], s[1], p[2], tone, al]); return; }
-      let k = 0; while (p[2] > SHELVES[k + 1]) k++;
+      const ax = a[0] - ex, ay = a[1] - ey, az = a[2] - ez, bx = b[0] - ex, by = b[1] - ey, bz = b[2] - ez, za = ax * sy + az * cy, zb = bx * sy + bz * cy, da = ay * sp + za * cp, db = by * sp + zb * cp;
+      if (da < 24 || db < 24) return;
+      const xa = ax * cy - az * sy, xb = bx * cy - bz * sy, s0 = F * xa / da, s1 = -F * (ay * cp - za * sp) / da;
+      if (abs(s0) > LX || abs(s1) > LY) return;
+      if (da < 150) { near.push([s0, s1, da, tone, al]); return; }
+      let k = 0; while (da > SHELVES[k + 1]) k++;
       // a spark that hangs still needs a length to be seen by
-      let dx = e[0] - s[0], dy = e[1] - s[1]; const l = hypot(dx, dy), m = 2.2 * P.f / p[2]; if (l < m) { const u = l > 0.01 ? m / l : 0; dx = u ? dx * u : m; dy *= u; }
-      shelf[k][tone].push(s[0], s[1], s[0] + dx, s[1] + dy);
-      if (p[2] < 760 && al > 0.6 && hot.length < 300) hot.push([s[0], s[1], p[2], tone]);
-      if (a[1] < 110) { const f = P.proj([a[0], -a[1], a[2]]), g = P.proj([b[0], -b[1], b[2]]); if (f && g) low.push(f[0], f[1], g[0], g[1]); }
+      let dx = F * xb / db - s0, dy = -F * (by * cp - zb * sp) / db - s1; const l = sqrt(dx * dx + dy * dy), m = 2.2 * F / da; if (l < m) { const u = l > 0.01 ? m / l : 0; dx = u ? dx * u : m; dy *= u; }
+      shelf[k][tone].push(s0, s1, s0 + dx, s1 + dy);
+      if (da < 760 && al > 0.6 && hot.length < 300) hot.push([s0, s1, da, tone]);
+      if (a[1] < 110) { const ra = -a[1] - ey, rb = -b[1] - ey, fa = ra * sp + za * cp, fb = rb * sp + zb * cp; if (fa > near0 && fb > near0) low.push(F * xa / fa, -F * (ra * cp - za * sp) / fa, F * xb / fb, -F * (rb * cp - zb * sp) / fb); }
     };
     for (let i = 0; i < COUNT; i++) {
       const period = paths.life[i] / RATE + paths.wait[i], s = (S + paths.shift[i]) % period, birth = S - s, full = paths.life[i] / RATE;
@@ -277,7 +285,7 @@
 
   // ---- The coil pillars. A coil is round, so it is drawn as bands and turns facing the camera, lit across its width. ----
   const ARC7 = [-1.5, -1.05, -0.55, 0, 0.55, 1.05, 1.5];
-  const plinth = (n = 16) => join(lathe([[0, 0], [80, 0], [80, 40], [72, 46]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), lathe([[70, 44], [74, 52], [74, 62], [66, 70], [0, 70]], n, brass));
+  const plinth = (n = 16) => join(lathe([[0, 0], [80, 0], [80, 40], [72, 46]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), model.lathe([[70, 44], [74, 52], [74, 62], [66, 70], [0, 70]], n, brass)); // the camera passes within a hand of one: fewer sides would let it through
   const crownRing = (n = 22, m = 10) => join(lathe([[52, -48], [56, -44], [56, -34], [30, -26], [26, -14]], n > 16 ? 14 : 9, brass), lathe(Array.from({ length: m + 1 }, (_, i) => { const a = -PI / 2 + i * tau / m * 0.999; return [74 + cos(a) * 24, sin(a) * 24]; }), n, mats.metal('#b9c0ca', { metal: 0.65 })), lathe([[24, 10], [10, 22], [8, 38], [0, 38]], n > 16 ? 10 : 7, brass), move(ball(13, brass, n > 16 ? 12 : 8, n > 16 ? 7 : 5), { at: [0, 46, 0] }));
   function band(c, P, B, x, z, r, y0, y1, m, lean, glowIn = 0) {
     const ca = atan2(P.pos[2] - z, P.pos[0] - x), pt = (a, y) => [x + r * cos(ca + a) + lean * y, y, z + r * sin(ca + a)], bot = ARC7.map(a => P.proj(pt(a, y0))), top = ARC7.map(a => P.proj(pt(a, y1)));
@@ -286,9 +294,12 @@
     ARC7.forEach((a, i) => { const k = shine(m, [cos(ca + a), 0, sin(ca + a)], pt(a, (y0 + y1) / 2), B), q = [(bot[i][0] + top[i][0]) / 2, (bot[i][1] + top[i][1]) / 2]; g.addColorStop(clamp(((q[0] - l[0]) * ex + (q[1] - l[1]) * ey) / ll, 0, 1), css([min(1, k[0] + glowIn * 0.1), min(1, k[1] + glowIn * 0.22), min(1, k[2] + glowIn * 0.5)])); });
     c.beginPath(); bot.forEach(p => c.lineTo(p[0], p[1])); top.slice().reverse().forEach(p => c.lineTo(p[0], p[1])); c.closePath(); c.fillStyle = g; c.fill(); c.strokeStyle = g; c.lineWidth = 1; c.stroke();
   }
+  const VX = new Float64Array(7), VY = new Float64Array(7), VZ = new Float64Array(7);
   function turns(c, P, x, z, r, ys, col, w, lean) {
-    const ca = atan2(P.pos[2] - z, P.pos[0] - x); let any = false; c.beginPath();
-    for (const y of ys) { let on = false; for (const a of ARC7) { const p = P.proj([x + r * cos(ca + a) + lean * y, y, z + r * sin(ca + a)]); if (!p) { on = false; continue; } on ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); on = any = true; } }
+    // up a pillar a point's place before the camera changes in a straight line, so each of the seven is worked out once
+    const ca = atan2(P.pos[2] - z, P.pos[0] - x), f = P.f, o = P.view([0, 0, 0]), [ux, uy, uz] = sub(P.view([lean, 1, 0]), o); let any = false; c.beginPath();
+    for (let i = 0; i < 7; i++) { const v = P.view([x + r * cos(ca + ARC7[i]), 0, z + r * sin(ca + ARC7[i])]); VX[i] = v[0]; VY[i] = v[1]; VZ[i] = v[2]; }
+    for (const y of ys) { let on = false; for (let i = 0; i < 7; i++) { const d = VZ[i] + uz * y; if (d <= P.near) { on = false; continue; } const sx = f * (VX[i] + ux * y) / d, sy = -f * (VY[i] + uy * y) / d; on ? c.lineTo(sx, sy) : c.moveTo(sx, sy); on = any = true; } }
     if (any) { c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
   }
   const FINE = Array.from({ length: 58 }, (_, i) => 156 + i * 7.5), THICK = Array.from({ length: 6 }, (_, i) => 84 + i * 12);
@@ -371,14 +382,61 @@
   const paleWall = mats.matte('#ffffff', { rim: 0, two: true }), plainWall = mats.matte('#5e3f30', { rim: 0 }), slabFloor = mats.paint('#5b5a66', { spec: 0.5, gloss: 26, rim: 0.05 }), ceil = mats.matte('#34343f');
   // A picture on a flat wall, lit by the lamps. q: its corners bottom left, bottom right, top right, top left.
   const hung = (c, P, q, pic, L, nu, nv) => model.sheet(c, P, (u, v) => between(between(q[3], q[2], u), between(q[0], q[1], u), v), pic, { nu, nv, L, m: paleWall });
+  // The light set's way with the walls. Each is a picture without its light, cell by cell; then the light of all of them goes
+  // on in one go, from a plane a quarter of the size. (Lit one by one, each wall was a whole canvas laid over another.)
+  // Where to cut one side of a picture between depths a and b: evenly on the screen, and only as often as the perspective
+  // needs to stay true to a pixel (len: the side's length in pixels).
+  function cuts(a, b, len) {
+    const n = a > 8 && b > 8 ? clamp(Math.ceil(sqrt(len * abs(b - a) / (a + b) / 1.8)), 1, 9) : 9;
+    return Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return a > 8 && b > 8 ? u * a / (b - u * (b - a)) : u; });
+  }
+  function hang(c, P, q, pic) { // q: bottom left, bottom right, top right, top left
+    const Z = q.map(p => P.view(p)[2]), O = q.map(P.proj), len = (i, j) => O[i] && O[j] ? hypot(O[i][0] - O[j][0], O[i][1] - O[j][1]) * VIEW.px : 1e3, off = (i, j) => abs(Z[j] - Z[i]) / abs(Z[i] + Z[j]) * len(i, j);
+    const U = off(0, 1) > off(3, 2) ? cuts(Z[0], Z[1], len(0, 1)) : cuts(Z[3], Z[2], len(3, 2)), V = off(3, 0) > off(2, 1) ? cuts(Z[3], Z[0], len(3, 0)) : cuts(Z[2], Z[1], len(2, 1));
+    const S = [], row = U.length, W = pic.width, H = pic.height;
+    for (const v of V) for (const u of U) S.push(P.proj(between(between(q[3], q[2], u), between(q[0], q[1], u), v)));
+    space.face(c, P, q, '#5e3f30');
+    for (let j = 0; j < V.length - 1; j++) for (let i = 0; i < row - 1; i++) {
+      const o = [S[j * row + i], S[j * row + i + 1], S[(j + 1) * row + i + 1], S[(j + 1) * row + i]]; if (o.some(p => !p)) continue;
+      if (max(o[0][0], o[1][0], o[2][0], o[3][0]) < VIEW.x0 || min(o[0][0], o[1][0], o[2][0], o[3][0]) > VIEW.x1 || max(o[0][1], o[1][1], o[2][1], o[3][1]) < VIEW.y0 || min(o[0][1], o[1][1], o[2][1], o[3][1]) > VIEW.y1) continue;
+      model.sew(c, o, pic, U[i] * W, V[j] * H, (U[i + 1] - U[i]) * W, (V[j + 1] - V[j]) * H);
+    }
+  }
+  let plane = null;
+  function lay(c, P, B, list, n = 6) {
+    const Z = 4, w = Math.ceil(c.canvas.width / Z), h = Math.ceil(c.canvas.height / Z), T = c.getTransform(); plane ||= document.createElement('canvas');
+    if (plane.width !== w || plane.height !== h) { plane.width = w; plane.height = h; }
+    const g = plane.getContext('2d'), seam = 1.6 * Z / T.a; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = 'round'; g.setTransform(T.a / Z, 0, 0, T.d / Z, T.e / Z, T.f / Z);
+    for (const q of list) {
+      const N = norm(cross(sub(q[3], q[0]), sub(q[1], q[0]))), V = [], K = [], row = n + 1;
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const p = between(between(q[0], q[1], i / n), between(q[3], q[2], i / n), j / n); V.push(P.view(p)); K.push(shine(paleWall, N, p, B)); }
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const id = [j * row + i, j * row + i + 1, (j + 1) * row + i + 1, (j + 1) * row + i], v = id.map(k => V[k]); if (v.every(p => p[2] <= P.near)) continue;
+        let s = v, k = id.map(e => K[e]); if (v.some(p => p[2] <= P.near)) [s, k] = model.clipLit(v, k, P.near); if (s.length < 3) continue;
+        s = s.map(P.screen); if (s.every(p => p[0] < VIEW.x0) || s.every(p => p[0] > VIEW.x1) || s.every(p => p[1] < VIEW.y0) || s.every(p => p[1] > VIEW.y1)) continue;
+        fillLit(g, s, k, 1, seam);
+      }
+    }
+    for (const q of list) {
+      const s = space.clipNear(q.map(P.view), P.near).map(P.screen); if (s.length < 3) continue;
+      c.save(); c.beginPath(); for (const p of s) c.lineTo(p[0], p[1]); c.closePath(); c.clip();
+      c.globalCompositeOperation = 'multiply'; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(plane, 0, 0, w * Z, h * Z); c.restore();
+    }
+  }
   function walls(c, P, B, X, Y) {
+    const lit = [], piers = [];
     for (let k = 0; k < 8; k++) {
       if (P.pos[0] * sin(k * PI / 4) + P.pos[2] * cos(k * PI / 4) > WALL - 20) continue; // the last shot can back out through a wall
       const a = corner(k - 1), b = corner(k), wc = [[...a], [...b]].map(([x, z]) => [x, 0, z]), q = [wc[0], wc[1], [b[0], HIGH, b[1]], [a[0], HIGH, a[1]]]; let seen = false;
       for (let i = 0; i <= 4 && !seen; i++) for (let j = 0; j <= 4; j++) { const v = P.view(between(between(q[0], q[1], i / 4), between(q[3], q[2], i / 4), j / 4)); if (v[2] > 8 && abs(v[0]) * P.f / v[2] < X * 1.5 && abs(v[1]) * P.f / v[2] < Y * 1.5) { seen = true; break; } }
       if (!seen) continue;
+      if (LITE) { hang(c, P, q, once('wall' + k, () => wallArt(k))); lit.push(q); piers.push([a, b]); if (!k) boardOn(c, P); continue; }
       slab(c, P, q, plainWall, B, { nu: 4, nv: 4 });
       hung(c, P, q, once('wall' + k, () => wallArt(k)), B.L, 9, 9);
+      pier(a, b);
+    }
+    if (lit.length) { lay(c, P, B, lit); for (const q of piers) pier(...q); }
+    function pier(a, b) {
       const m = norm([(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2]), e = [a[0] - m[0] * 3, a[1] - m[2] * 3]; // a brass-shod pier on each corner
       for (const [w, col] of [[30, '#3c2414'], [18, '#6e4628']]) space.seg(c, P, [e[0], 0, e[1]], [e[0], HIGH, e[1]], css(shine(mats.matte(col), [-m[0], 0, -m[2]], [e[0], 500, e[1]], B)), w * P.f / max(200, hypot(P.pos[0] - a[0], P.pos[2] - a[1])));
     }
@@ -393,7 +451,7 @@
   // The floor: stone flags, the key's octagon in blue enamel with a steel rim, its bolt and tracks in brass. on is how
   // far the current has run along the tracks.
   function ground(c, P, B, on, bolt) {
-    slab(c, P, [[-WALL, 0, -WALL], [WALL, 0, -WALL], [WALL, 0, WALL], [-WALL, 0, WALL]], slabFloor, B, { nu: 15, nv: 15 });
+    slab(c, P, [[-WALL, 0, -WALL], [WALL, 0, -WALL], [WALL, 0, WALL], [-WALL, 0, WALL]], slabFloor, B, { nu: LITE ? 11 : 15, nv: LITE ? 11 : 15 });
     const lit = (m, x, z) => css(shine(m, [0, 1, 0], [x, 0, z], B)), at = ([x, z], y = 0.2) => [x, y, z];
     const joint = P.pos[1] < 500 ? 0.5 : 0.32;
     for (let i = -11; i <= 11; i++) { const q = i * 100 + 50, w = 1.3 * P.f / 700; for (const [a, b] of [[[q, 0, -WALL], [q, 0, WALL]], [[-WALL, 0, q], [WALL, 0, q]]]) { space.seg(c, P, a, b, rgba(black, joint), w * 1.5); space.seg(c, P, [a[0] + 1.6, 0, a[2] + 1.6], [b[0] + 1.6, 0, b[2] + 1.6], 'rgba(255,255,255,.07)', w); } }
@@ -453,10 +511,12 @@
     line(c, [[30, 78], [140, 80]], 'rgba(238,242,234,.4)', 2); c.lineWidth = 2.4; c.strokeStyle = 'rgba(238,242,234,.5)'; c.beginPath(); for (let i = 0; i < 9; i++) { c.moveTo(48 + i * 13, 150); c.arc(41 + i * 13, 150, 9, 0, tau); } c.stroke(); c.beginPath(); c.moveTo(560, 130); for (let i = 0; i < 9; i++) c.lineTo(566 + i * 10, 130 + (i % 2 ? 13 : -13)); c.lineTo(660, 130); c.stroke();
   });
   const boardFrame = () => { const { w, h, y, z } = BOARD; return join(...[-1, 1].map(d => move(block(26, h + 40, 22, oak, { bevel: 4 }), { at: [d * (w / 2 + 12), y - 20, z - 8] })), ...[y - 20, y + h].map(q => move(block(w + 50, 20, q < y ? 44 : 24, oak, { bevel: 4 }), { at: [0, q, z - (q < y ? 18 : 8)] }))); };
+  const BOARDQ = (({ w, h, y, z }) => [[-w / 2, y, z], [w / 2, y, z], [w / 2, y + h, z], [-w / 2, y + h, z]])(BOARD);
+  function boardOn(c, P) { if (P.view([0, BOARD.y + BOARD.h / 2, BOARD.z])[2] >= 20) hang(c, P, BOARDQ, once('board', boardArt)); }
   function blackboard(c, P, B, L) {
-    const { w, h, y, z } = BOARD, q = [[-w / 2, y, z], [w / 2, y, z], [w / 2, y + h, z], [-w / 2, y + h, z]], v = P.view([0, y + h / 2, z]);
+    const { h, y, z } = BOARD, q = BOARDQ, v = P.view([0, y + h / 2, z]);
     if (v[2] < 20) return;
-    slab(c, P, q, mats.matte('#2a3b35'), B, { nu: 2, nv: 2 }); hung(c, P, q, once('board', boardArt), L, 5, 6);
+    if (!LITE) { slab(c, P, q, mats.matte('#2a3b35'), B, { nu: 2, nv: 2 }); hung(c, P, q, once('board', boardArt), L, 5, 6); }
     draw(c, P, once('frame', boardFrame), {}, L, { beams: B });
   }
 
@@ -642,6 +702,7 @@
   function scene(b, c, T, X, Y, view) {
     const s = view || lens(T), P = space.aim(s.at, s.to, 0, { f: s.f, near: 8 }), first = T < LEAP + 9, items = [];
     const spark = T < LADDER + 0.3 ? along(stops, max(T, BORN)) : T > SPARK - 1 ? along(lastStops, max(T, SPARK)) : null, L = lighting(T, first, spark && (T >= BORN || T > SPARK) ? (T < BORN ? null : spark) : null), B = beams(L, P.pos);
+    if (LITE) { VIEW.x0 = -X - 12; VIEW.y0 = -Y - 12; VIEW.x1 = X + 12; VIEW.y1 = Y + 12; VIEW.px = b.getTransform().a; VIEW.fine = 11 / VIEW.px; }
     box(b, -X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120, '#04050a');
     const S = storm(T), deepIn = T > LEAP - 1;
     ground(b, P, B, phase(T, LEAP + 2.4, ACT2 + 1) * (1 - rise(T, PULL + 5, PULL + 9)), rise(T, ACT2 + 26, ACT2 + 40) * (1 - rise(T, PULL + 5, PULL + 9)));
