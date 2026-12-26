@@ -1,86 +1,494 @@
-// Ohranger — The Sun Vault
+// Ohranger · The Sixty-Million-Year War
+// The ceremony is a small working demonstration of the weapon. Both runs
+// use the same five optical centres and the sundial's fixed survey point.
 (function(root){
   'use strict';
-  const {themes,lerp,mix:tint}=root.SentaiKeyTurnKit;
-  const {theatre,pose,box,ring,path,tau,phase,rise,gate,noise,mix,polar,line,poly,disc,fade,glow,
-    deep,frac,puffs,ribbon,space}=root.SentaiKeyTurnKit.canvas;
-  const {sin,cos,PI,abs,max,min,floor,hypot}=Math;
-  const ink='#090e20',brass='#bd6323',gold='#ffc641',sun='#fffad3',ice='#67eaff',alarm='#ff284b';
-  const colors=['#42eb95','#5ca8ff','#ff91cf','#ffdd3d','#ff4039'];
-  const sides=[-1,1],five=[0,1,2,3,4];
-  const metal=(c,x,y,w,h)=>fade(c,x,y,x+w,y+h,'#182944','#7890a6','#ebffff','#4b6180','#11172a');
-  const gilt=(c,x,y,w,h)=>fade(c,x,y,x+w,y+h,'#762915',gold,sun,'#ea8a23','#6e2b18');
-  function wash(c,X,Y,q,col=sun){
-    if(q<=0)return;
-    c.save();c.globalAlpha*=min(1,q);box(c,-X,-Y,2*X,2*Y,col);c.restore();
+  const kit=root.SentaiKeyTurnKit,{themes,lerp,clamp,mix:tint,pageLayer,svgEl}=kit;
+  const {theatre,space,model:M,tau,noise,rise,frac,pose,fade,box,glow,disc,ring,line,poly,rgba}=kit.canvas;
+  const {join,move,lathe,block,tube,plate,ball,mats,lamps,turn,vec,faces,paint}=M;
+  const {add,mix:mid,app}=vec;
+  const {sin,cos,PI,hypot,abs,min,max,floor}=Math;
+  const ACT2=74,ACT3=158,END=274;
+  const five=[0,1,2,3,4],sides=[-1,1],seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  const gold='#ffbc43',ivory='#fff4bc',blue='#53f6ff',red='#ff4935';
+  const colors=['#60acff','#57ffc0','#ff87cb','#ffdf32','#ff5249'];
+  const G=mats.metal('#ffb938'),A=mats.metal('#b46932'),S=mats.matte('#edbc7f'),D=mats.matte('#985136');
+  const E=mats.paint('#08787a'),N=mats.paint('#11274c'),I=mats.metal('#42516a'),K=mats.metal('#19182b');
+  const H=mats.glow('#ffdb80'),R=mats.glow('#ff4426'),C=mats.glow(blue),W=mats.paint('#fff4cf');
+  const origin=[0,0,0],arc=(r,a,y=0)=>[r*sin(a),y,r*cos(a)];
+  const span=(t,a,b)=>clamp((t-a)/(b-a),0,1),windowed=(t,a,b,c,d)=>rise(t,a,b)*(1-rise(t,c,d));
+  const cache=new Map();
+  function memo(k,make){if(!cache.has(k))cache.set(k,make());return cache.get(k);}
+  const at=(m,x,y,z,r)=>move(m,{at:[x,y,z],turn:r});
+  const brick=(w,h,d,m,x=0,y=0,z=0,r)=>at(block(w,h,d,m,{bevel:0}),x,y,z,r);
+  const rod=(a,b,r,m)=>tube([a,b],r,6,m);
+  const drum=(r,h,m,n=16)=>lathe([[0,0],[r,0],[r,h],[0,h]],n,m,{hard:true});
+  function band(r,w,h,m,n=32){
+    return lathe([[r-w,0],[r,0],[r,h],[r-w,h],[r-w,0]],n,m,{hard:true});
   }
-  function crest(c,i,x,y,s,a=0,col=colors[i]){
-    if(s<=0)return;
-    pose(c,x,y,s,a);
-    const paint=fade(c,-28,-43,37,41,sun,col,deep(col,0.5));
-    if(i===2){ring(c,0,0,33,ink,20);ring(c,0,0,33,paint,14);}
-    else if(i===3){
+  function gear(r,n,m=G){
+    return memo('gear'+r+'-'+n,()=>join(band(r,r*.14,r*.08,m,n*2),
+      ...seq(n,i=>brick(r*3/n,r*.12,r*.12,m,...arc(r,i*tau/n,r*.04),[0,i*tau/n,0])),
+      ...seq(n,i=>brick(r*.8/n,r*.031,r*.09,H,...arc(r*.925,i*tau/n,r*.08),[0,i*tau/n,0]))));
+  }
+  function marks(i,r){
+    const n=[3,4,24,4,10][i];
+    return seq(n,j=>{
+      const a=tau*j/n+(i===1?PI/4:0),q=r*(i===4&&j%2?.46:1);
+      return [q*sin(a),q*cos(a)];
+    });
+  }
+  function jewel(i){
+    return memo('j'+i,()=>{
+      const m=mats.paint(colors[i],{emit:.48}),p=marks(i,52);
+      if(i===3)return join(...sides.map(d=>at(block(24,93,32,m),d*20,0,0)));
+      return join(plate(p,23,G,{fan:true}),...p.map(([x,y],j)=>{
+        const [u,v]=p[(j+1)%p.length];
+        return at(plate([[0,0],[x*.87,y*.87],[u*.87,v*.87]],8,j%2?m:mats.glow(colors[i])),0,0,-15);
+      }));
+    });
+  }
+  // All actors submit to one depth-sorted paint list. The projected glints
+  // and the lights on the surrounding masonry share their world positions.
+  function stage(b,c,X,Y,t,eye,target,f=725,night=0,pts=[]){
+    const P=space.aim(eye,target,0,{f,near:4}),items=[];
+    const L=lamps({sun:{dir:[-.52,.76,-.4],power:1.14-.66*night,col:tint('#ffe0ab','#a1b5ff',night)},
+      amb:.44-.18*night,sky:tint('#a6deff','#504487',night),ground:'#ba7750',
+      haze:[tint('#ffcb89','#544674',night),2200,7500,.85],points:pts});
+    const opts={beams:M.beams(L,eye),lean:{x0:-X-6,x1:X+6,y0:-Y-6,y1:Y+6,px:b.getTransform().a}};
+    function put(m,a=origin,r=origin,s=1){
+      if(s<=.001)return;
+      for(const face of faces(b,P,m,{at:a,turn:r,scale:s},null,opts))items.push(face);
+    }
+    function sprite(a,draw,bias=0){
+      const p=P.proj(a);
+      if(p)items.push({d:p[2]-bias,draw:()=>draw(p[0],p[1],f/p[2])});
+    }
+    function flare(a,r,col,k=1){
+      if(k>0)sprite(a,(x,y,z)=>{glow(b,x,y,min(2200,r*z),col,k);disc(b,x,y,r*z*.08,rgba(ivory,k));},r*.21);
+    }
+    function ray(a,q,width,col,amount=1){
+      if(amount<=0)return;
+      const end=mid(a,q,amount);
+      for(let j=0;j<22;j++){
+        const p=P.proj(mid(a,end,j/22)),v=P.proj(mid(a,end,(j+1)/22));
+        if(!p||!v)continue;
+        items.push({d:(p[2]+v[2])/2-width,draw:()=>{
+          const w=min(201,width*f/p[2]);
+          for(const [s,h] of [[4,rgba(col,.13)],[1.8,rgba(col,.44)],[1,col],[.35,ivory]])line(b,[p,v],h,max(.6,w*s));
+        }});
+      }
+    }
+    function sparks(a,u,r,col=gold,n=60){
+      if(u<=0||u>=1)return;
+      for(let j=0;j<n;j++){
+        const v=noise(j+3)*r*u;
+        sprite(add(a,[v*sin(j*4),r*u*(1.52*noise(j+5)-u),v*cos(j*4)]),(x,y,z)=>{
+          const w=min(39,z*r*.022*(1-u));
+          line(b,[[x,y],[x+w*2*sin(j*4),y+w*(1-2*u)]],j%4?col:ivory,w+.2);
+        });
+      }
+    }
+    return {b,c,X,Y,t,P,L,items,opts,put,sprite,flare,ray,sparks,end:()=>paint(items)};
+  }
+  function sky(o,n,dust=0){
+    const {b,X,Y,t,P}=o,h=P.horizon;
+    box(b,-X,-Y,2*X,2*Y,fade(b,0,min(-Y,h-850),0,h,
+      tint('#194f93','#101334',n),tint('#55cbe8','#774b83',n),tint('#ffdda1','#ed7848',n)));
+    const sx=.48*X,sy=h-280-153*sin(t*.08);
+    glow(b,sx,sy,342,ivory,.8);disc(b,sx,sy,62,ivory);
+    for(let j=0;j<3;j++){
+      const v=seq(111,i=>[-X+2*X*i/110,h+33*j-(53+32*noise(i+j*11)+29*sin(i*.48)+47*cos(i*.17+j))* (1-dust*.6)]);
+      poly(b,[[X,h+180],[-X,h+180],...v],tint(['#cc9584','#c67754','#a55647'][j],'#43334d',n));
+    }
+    box(b,-X,h+49,2*X,2*Y+abs(h),fade(b,0,h,0,h+951,tint('#ffcd79','#a15b56',n),tint('#b04c29','#321f3f',n)));
+    for(let j=0;j<144;j++){
+      const x=(noise(j)*2-1)*X,y=h+55+noise(j+22)*940;
+      line(b,[[x,y],[x+121,y+8*sin(j)]],'#ffdfac27',2+noise(j+65)*4);
+    }
+  }
+
+  // The city. The circular causeway turns on five buried bearings.
+  const hub=[0,598,0],stations=five.map(i=>arc(1390,(i-2)*tau/5,540));
+  const seat=(i,t)=>add(stations[i],[0,-276*windowed(t,39+i,48+i,179+i,191+i),0]);
+  const pyramidTier=i=>memo('tier'+i,()=>{
+    const w=858-94*i;
+    return join(brick(w,58,w,i%2?D:S),brick(w+8,8,w+8,A,0,30),brick(w-6,11,w-6,E,0,18),
+      ...seq(4,j=>at(brick(w*.8,4,5,H),...arc(w/2,PI*j/2,18),[0,PI*j/2,0])));
+  });
+  const pylon=()=>memo('pylon',()=>join(
+    ...seq(4,j=>brick(285-31*j,32,285-31*j,j%2?S:A,0,j*30)),
+    ...sides.flatMap(d=>[brick(41,258,54,E,86*d,207),brick(47,19,59,G,86*d,289),
+      brick(12,146,9,H,d*86,201,-28),brick(62,13,64,A,d*86,130)]),
+    at(drum(65,191,I,10),0,86,0),at(drum(71,24,G),0,244,0),brick(231,37,103,G,0,316)));
+  const skyline=i=>memo('palace'+i,()=>join(brick(123,136,106,i%2?S:D,0,68),brick(142,18,128,E,0,134),
+    brick(137,6,122,G,0,145),...seq(4,j=>brick(16,58,9,N,j*28-42,79,-53)),
+    i%2?at(drum(38,57,A,8),0,145,0):at(ball(42,E,8,4),0,144,0)));
+  const palm=()=>memo('palm',()=>join(rod([0,0,0],[7,110,0],6,D),...seq(9,i=>
+    at(plate([[0,0],[42,29],[77,-9],[39,11]],7,i%2?E:mats.matte('#5a9942')),7,110,0,[0,i*2.4,0]))));
+  const prism=i=>memo('window'+i,()=>{
+    const path=marks(i,149),col=mats.paint(colors[i],{emit:.25});
+    if(i===3)return join(...sides.flatMap(d=>[brick(43,278,39,G,d*66),brick(24,237,12,col,d*66,0,-23)]));
+    return join(...path.flatMap(([x,y],j)=>{
+      const [u,v]=path[(j+1)%path.length];
+      return [rod([x,y,0],[u,v,0],15,G),rod([x,y,-13],[u,v,-13],7,col)];
+    }));
+  });
+  const wheel=()=>memo('waterwheel',()=>join(band(76,8,19,A),...seq(12,i=>
+    brick(15,45,71,i%2?E:G,...arc(49,i*PI/6,7),[0,i*PI/6,0]))));
+  const canal=()=>memo('canal',()=>join(brick(285,12,193,mats.paint('#0f9eb0'),0,-6),
+    ...sides.flatMap(d=>[brick(62,45,191,S,d*162),brick(68,9,190,G,d*162,24)])));
+  function district(o){
+    const {put,t,sprite,b}=o,age=windowed(t,35,53,180,202),rev=rise(t,171,185);
+    avenues(o,rev,age);
+    for(let i=0;i<8;i++)put(pyramidTier(i),[0,41+64*i,0],[0,rev*PI/2+.18*rise(t,226,237)*i,0]);
+    const open=rise(t,226,236);
+    for(const d of sides)put(memo('peak'+d,()=>plate([[0,0],[d*109,0],[0,117]],136,G)),[d*open*258,522,0],[0,0,-d*open*.89]);
+    for(let j=0;j<75;j++){
+      const a=j*2.4,r=756+noise(j)*1791,s=1+noise(j+8)*1.28;
+      const p=arc(r,a,0);
+      if(abs(p[0])<362&&p[2]<0||abs(r-1390)<210)continue;
+      shade(o,p,61*s,s*(177-131*age));
+      put(skyline(j%2),p,[0,a+rev*PI*.5,age*.32*sin(j)],s*(1-age*(.55+.44*noise(j+4))));
+      if(j%3===1)put(palm(),add(p,[98,0,-93]),[0,a,0],1.33*(1-age));
+    }
+    for(let j=0;j<13;j++){
+      const z=-602-190*j;
+      put(canal(),[0,-38*age,z]);
+      for(let k=0;k<10;k++){
+        const p=[122*sin(k*4.6+j),3-38*age,z+177*(frac(k*.71+t*.24)-.5)];
+        sprite(p,(x,y,s)=>line(b,[[x,y],[x+23*s,y]],'#98fffb83',max(1,s*2)));
+      }
+      if(j%3===0&&j!==3&&j!==6)for(const d of sides){
+        put(pylon(),[d*275,-113*age,z],origin,.63);
+        const spin=d*(min(36,t)+max(0,t-198));
+        put(wheel(),[d*137,58-age*73,z],[spin,0,PI/2],.83);
+        put(gear(73,16),[d*119,58-age*73,z],[spin,0,PI/2],.83);
+      }
+    }
+    // The instrument frames open in the order of the light path.
+    for(const i of five){
+      const p=seat(i,t),q=rise(t,19+i,25+i)+rise(t,193+i*4.8,197+i*4.8);
+      const a=sin(t*.66+i)*.19*(1-age);
+      put(pylon(),[p[0],0,p[2]]);
+      put(memo('hoist',()=>join(drum(45,257,I),...seq(6,j=>at(drum(51,9,A),0,35*j,0)))),add(p,[0,-310,0]));
+      put(gear(198,24),p,[PI/2,a,q*PI/2]);
+      // The yoke is mounted to the hoist. Enamel pins indicate the
+      // channel even when the crystal itself has turned edge-on.
       for(const d of sides){
-        box(c,d*20-13,-40,26,80,ink);box(c,d*20-10,-37,20,74,paint);
+        put(memo('yoke',()=>join(brick(24,236,35,G),brick(11,193,39,N),
+          at(drum(29,62,A,8),0,102,-31,[PI/2,0,0]))),add(p,[d*211,-99,0]));
+        put(memo('pin'+i,()=>ball(14,mats.glow(colors[i]),8,4)),add(p,[d*211,3,-33]));
       }
-    }else{
-      const n=i===4?10:i===1?3:4;
-      const pts=Array.from({length:n},(_,j)=>polar(0,0,j*tau/n-(i?PI/2:PI/4),i===4&&j%2?22:49));
-      poly(c,pts,paint,ink,4);
-      poly(c,pts.map(([x,y])=>[x*0.53,y*0.53]),ink,sun,1.4);
+      put(memo('bridge',()=>join(brick(456,24,46,A),brick(393,9,51,G))),add(p,[0,-222,0]));
+      const encounter=windowed(t,193+i*4.8,196+i*4.8,202+i*4.8,204+i*4.8);
+      if(encounter){
+        // Counter-rotating irises and individually hinged crystal vanes.
+        const blade=memo('optic'+i,()=>join(plate([[-9,0],[0,56],[11,0]],11,G),
+          at(plate([[-5,3],[0,43],[6,3]],8,mats.glow(colors[i])),0,0,-5)));
+        const count=[12,8,21,16,10][i];
+        for(let j=0;j<count;j++){
+          const v=j*tau/count+(i%2?1:-1)*t*.46;
+          put(blade,add(p,[157*sin(v),157*cos(v),-29]),[0,v,PI-v],encounter);
+        }
+        put(gear(216,43),add(p,[0,0,15]),[PI/2,a,-t*.32],encounter);
+      }
+      put(prism(i),p,[0,a+.8*sin(q*PI),-q*PI*2]);
+      put(jewel(i),p,[0,-a,q*PI*2],.85);
+      o.flare(p,173,colors[i],.33*(1-age)+.6*sin(q*PI)**2);
+      if(t>175)o.sparks([p[0],44,p[2]],span(t,180+i,188+i),382);
     }
-    c.restore();
   }
-  function burst(c,x,y,u,col,r=411){
-    if(u<=0||u>=1)return;
-    const q=1-(1-u)**3;
-    c.save();c.globalAlpha*=1-u;
-    glow(c,x,y,r,col);ring(c,x,y,r*q,col,8);ring(c,x,y,r*q*q,sun,3);
-    for(let j=0;j<98;j++){
-      const a=2.4*j,l=r*(0.16+noise(j));
-      const at=v=>polar(x,y+u*u*97,a,l*v);
-      line(c,[at(q*0.71),at(q)],j%3?col:sun,1+noise(j+5)*5);
-      if(j%4===0){
-        pose(c,...at(q),0.7+noise(j),a+u*7);
-        poly(c,[[-12,-9],[7,-6],[15,2],[-5,7]],j%8?col:ink,sun,1);c.restore();
+  // Both passes cross precisely the same lenses. The return shot earns
+  // a close pass at each one and a wide view of the accumulated route.
+  function circuit(o,start,first,step){
+    const {t,ray,flare,sparks}=o,small=t<74;
+    const points=[start,...five.map(i=>seat(i,t)),hub];
+    for(let i=0;i<6;i++){
+      const q=first+i*step,u=span(t,q,q+step*.81),a=points[i],v=points[i+1],col=colors[min(i,4)];
+      if(!u)continue;
+      ray(a,v,small?12:43,col,u);
+      flare(mid(a,v,u),small?123:263,col,.88);
+      sparks(v,span(t,q+.81*step,q+1.34*step),small?108:273,col);
+      if(u===1)for(const d of sides){
+        const k=frac(t*1.5+d*.23);
+        flare(mid(a,v,k),58,ivory);
       }
     }
-    c.restore();
   }
-  function laser(c,a,b,w,col,t){
-    if(w<=0)return;
-    line(c,[a,b],col+'30',w*3.8);line(c,[a,b],col,w*1.35);line(c,[a,b],sun,w*0.65);
-    for(let j=0;j<13;j++)glow(c,...mix(a,b,frac(t*1.7+j/13)),w*(2+sin(j+t*9)),col);
-    glow(c,...b,w*5,col);
+  const dial=()=>memo('dial',()=>join(...seq(5,j=>at(band(68+j*66,66,17,N,48),0,0,0)),at(band(331,18,11,G,48),0,17,0),
+    at(band(191,7,8,A),0,17,0),...seq(60,i=>brick(i%5?4:11,4,i%5?23:64,i%5?A:H,...arc(277,i*tau/60,19),[0,i*tau/60,0]))));
+  const plaza=[0,30,-1360];
+  function sundial(o,finish){
+    const {put,t,b,P}=o;
+    put(dial(),plaza);
+    if(o.t>=36)for(const i of five)put(jewel(i),add(plaza,arc(233,(i-2)*.67,28)),[PI/2,0,0],.69);
+    put(jewel(4),add(plaza,[0,32,0]),[PI/2,0,0],1.69);
+    if(finish){
+      for(const i of five){
+        const u=rise(t,265.2+i*.86,265.7+i*.86);
+        o.flare(add(plaza,arc(233,(i-2)*.67,56)),91,colors[i],.9*u);
+      }
+      const a=lerp(-1.72,1.72,rise(t,264,270)),p=add(plaza,arc(222*(1-rise(t,269,271)),a,42));
+      const q=P.proj(p);
+      if(q)o.sprite(p,(x,y,s)=>{
+        pose(b,x,y,s,-a*.27);b.scale(1,.54);
+        b.fillStyle='#190b2ce5';
+        b.fill(new Path2D('M-34 0L-46 22L-37 56L-111 67L-133 116L-108 124L-117 212L-97 244L-69 220L-66 154L-47 189L-69 367L-25 367L0 241L25 367L69 367L47 189L66 154L69 220L97 244L117 212L108 124L133 116L111 67L37 56L46 22L34 0Z'));
+        b.restore();
+      },386);
+      o.flare(add(plaza,[0,58,0]),128,gold,rise(t,270,272));
+    }
   }
-  function dust(c,X,Y,t,col,force=1){
-    c.save();c.globalAlpha*=force;
+  function ceremony(o){
+    const {put,t,flare}=o;
+    const robe=memo('robe',()=>join(lathe([[30,0],[14,70],[23,80],[12,89]],10,W),
+      at(drum(20,12,G),0,66,0),at(ball(14,A,10,6),0,99,0),at(drum(16,11,E),0,108,0),
+      ...sides.map(d=>rod([d*18,77,0],[d*12,94,-24],5,G))));
+    for(const i of five){
+      const a=(i-2)*.67,u=rise(t,12+i*.48,18+i*.48),seatAt=add(plaza,arc(233,a,28));
+      const p=add(plaza,arc(520-u*224,a,23));
+      put(robe,p,[0,a,0]);
+      put(memo('sash'+i,()=>join(brick(14,71,6,mats.paint(colors[i]),0,48,-24),
+        brick(41,7,47,G,0,81),brick(26,3,31,G,0,121))),p,[0,a,0]);
+      const g=mid(add(p,arc(-26,a,105)),seatAt,rise(t,19+i*.48,21+i*.48));
+      put(jewel(i),g,[PI/2*rise(t,19+i*.48,21+i*.48),a,0],.7);
+      flare(g,89,colors[i],.7);
+      o.sparks(g,span(t,21+i*.48,23+i*.48),132,colors[i]);
+    }
+    for(let j=0;j<80;j++)put(robe,add(plaza,arc(563+(j%3)*54,j*2.399,0)),[0,j*2.399,0],.29);
+  }
+  function excavator(o,x,z){
+    const {put,t}=o,u=sin(t*1.2);
+    const rig=memo('digger',()=>join(brick(159,40,114,K),brick(134,39,92,G,0,38),
+      brick(61,51,72,N,26,81),brick(70,8,79,G,26,111),...seq(5,i=>at(drum(17,126,I,8),i*31-62,0,-61,[PI/2,0,0]))));
+    put(rig,[x,39,z]);
+    const a=[x,109,z],b=[x+82,184+33*u,z],c=[x+166,51+27*u,z];
+    put(rod(a,b,14,G));put(rod(b,c,12,G));put(rod([x+31,56,z],b,5,I));
+    put(memo('bucket',()=>block(49,39,64,I)),c,[0,0,u*.4]);
+    o.sparks(c,frac(t*.38),78);
+  }
+  // A warm veil for the dust, narrow glints on polished surfaces and
+  // cooler shadows in the corners. No full-screen strobe on impact.
+  function lens(c,X,Y,t){
+    const a=c.createRadialGradient(0,0,241,0,0,hypot(X,Y));
+    a.addColorStop(0,'#05091e00');a.addColorStop(.66,'#10072b14');a.addColorStop(1,'#04041b99');
+    box(c,-X,-Y,2*X,2*Y,a);
+    const cuts=[59,74,87,95,106,119,127,137,150,158,177,188,197,201.8,206.6,211.4,216.2,221,229,242,259];
+    for(const q of cuts){
+      const u=1-rise(abs(t-q),0,.35);
+      if(u)box(c,-X,-Y,2*X,2*Y,rgba('#151533',.52*u));
+    }
+  }
+  function weather(o){
+    const {c,X,Y,t}=o;
+    const storm=windowed(t,36,46,49,55);
     for(let j=0;j<171;j++){
-      const z=0.33+noise(j+35);
-      const x=(frac(noise(j)+0.032*t*z+sin(t+j)*0.014)-0.5)*2*X;
-      const y=(0.5-frac(noise(j+18)+t*0.13*z))*2*Y;
-      line(c,[[x,y],[x+z*4,y-z*z*8]],col,1.7*z);
-      if(j%7===0)glow(c,x,y,z*14,col);
+      const x=X*(2*frac(noise(j)+t*(.04+storm*.52))-1),y=Y*(noise(j+45)*2-1)+21*sin(t+j);
+      line(c,[[x,y],[x+4+storm*148,y-2-storm*18]],rgba(ivory,.24+storm*.31),2+storm*4);
     }
-    c.restore();
+    box(c,-X,-Y,2*X,2*Y,rgba('#ffbf6a',storm*.47));
   }
-  // The foundry’s iris and the gears cast off when its hull breaks.
-  function wheel(c,x,y,r,a,heat=0){
-    if(r<=0)return;
-    pose(c,x,y,r/100,a);
-    const col=tint(alarm,gold,heat);
-    const pts=Array.from({length:96},(_,i)=>polar(0,0,i*tau/96,i%4<2?103:94));
-    poly(c,pts,metal(c,-86,-39,145,111),ink,2);
-    disc(c,0,0,84,ink);ring(c,0,0,79,col,2);
-    for(let i=0;i<12;i++){
-      pose(c,0,0,1,i*PI/6);
-      path(c,'M-16 -73 L14 -73 L29 -43 L2 -23Z',metal(c,-13,-74,31,42),ink,1.5);
-      box(c,-8,-69,15,3,col);disc(c,3,-55,3,ink);
-      c.restore();
+  const survey=[0,517,-2172],focus=[0,164,-1122];
+  // A sun barge and stepped hanging gardens along the canal. The
+  // small figures and waterfalls give the machinery a scale reference.
+  function gardens(o){
+    const {t,put,sprite,b}=o,life=1-windowed(t,34,43,254,262);
+    if(life<=0)return;
+    const barge=memo('barge',()=>join(
+      at(plate([[-76,0],[-31,131],[0,175],[31,131],[76,0],[0,-91]],21,A,{fan:true}),0,0,0,[PI/2,0,0]),
+      brick(101,11,144,E),brick(108,12,158,G,0,79),
+      ...sides.flatMap(d=>sides.map(e=>brick(8,71,7,G,d*41,41,e*63))),
+      at(ball(37,E,12,6),0,82,0),at(drum(13,52,G),0,92,0)));
+    const p=[-2584+178*t,363+24*cos(t),-391];
+    put(barge,p,[0,1.46,.06*sin(t)],1.17);
+    for(let j=0;j<3;j++)o.flare(add(p,[-131-j*46,0,0]),48,gold);
+    const wall=memo('gardens',()=>join(...seq(4,k=>join(
+      brick(211,51,211,S,0,44*k,34*k),brick(221,10,219,G,0,44*k+25,34*k),
+      ...seq(6,i=>at(ball(26,mats.matte(i%2?'#447854':'#829e37'),7,4),i*32-76,44*k+38,34*k-88))))));
+    for(const d of sides)for(let j=0;j<4;j++){
+      const a=[445*d,0,-2894+531*j];
+      put(wall,a,[0,-d*PI/2,0],life);
+      put(palm(),add(a,[39*d,141*life,41]),origin,life);
+      for(let k=0;k<49;k++){
+        const u=frac(noise(k)+t*.9);
+        sprite(add(a,[d*(436-121*u),life*(181-168*u),41*sin(k*7)]),(x,y,z)=>{
+          line(b,[[x,y],[x-4*d*z,y+13*z]],k%3?'#6cddffab':'#fffed1b1',max(.1,4*z*life));
+        });
+      }
     }
-    disc(c,0,0,36,ink);ring(c,0,0,37,metal(c,-36,-36,72,72),6);
-    glow(c,0,0,42,col);ring(c,0,0,22,col,3);
-    c.restore();
+  }
+  function ancient(b,c,X,Y,t){
+    const up=rise(t,0,13),wide=windowed(t,20,27,31,35),dig=rise(t,51,59);
+    const eye=mid(mid(mid([66,91,-3620],survey,up),[913*sin(t*.29),2749,-2367],wide),[-531,238,-1845],dig);
+    const target=mid(mid(mid([0,112,-1778],focus,up),[0,260,0],wide),[-307,96,-1402],dig);
+    const show=windowed(t,11,15,20,24);
+    eye.splice(0,3,...mid(eye,[101*sin(t*.61),411,-1531],show));
+    target.splice(0,3,...mid(target,[0,117,-1054],show));
+    const night=windowed(t,34,41,49,56)*(.46+.38*sin(t*2.6));
+    const o=stage(b,c,X,Y,t,eye,target,704,night,[{at:plaza,power:2,reach:233,col:gold}]);
+    sky(o,night,rise(t,34,51));district(o);gardens(o);sundial(o,false);
+    if(t<36)ceremony(o);
+    if(t>22&&t<33)circuit(o,add(plaza,[0,59,0]),22,1.42);
+    if(t>48){
+      excavator(o,-472-254*(1-rise(t,48,53)),-1429);
+      const v=rise(t,53,59);
+      o.put(gear(115,18),[-225,59+112*v,-1439],[PI/2,0,v*PI]);
+      o.flare([-225,81+112*v,-1446],218,gold,v);
+    }
+    if(t>35&&t<55){
+      for(let i=0;i<42;i++){
+        const p=arc(585+noise(i)*1060,i*2.4);
+        o.sparks(p,span(t,35+i*.35,39+i*.35),270,'#ffbd76',28);
+      }
+    }
+    o.end();weather(o);
+  }
+
+  // Brass escapement: the five inlays run in to meet the pyramid bow.
+  function lock(b,c,X,Y,t,key,sc){
+    const u=rise(t,59,63),twist=rise(t,66,69),depart=rise(t,70,74);
+    const o=stage(b,c,X,Y,t,[315*(1-u),262*(1-u),-931-1150*depart],[0,0,0],721,.7,
+      [{at:[0,0,-253],col:gold,power:3,reach:216}]);
+    box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,'#050d1d','#124961','#140f28'));
+    for(let j=0;j<4;j++){
+      const r=196+j*102,a=(j%2?1:-1)*(.06*t+twist*PI*.5);
+      o.put(gear(r,20+j*8),[0,0,j*42],[PI/2,a,0]);
+      o.put(memo('rim'+r,()=>band(r+43,27,31,j%2?N:E)),[0,0,j*42],[PI/2,0,0]);
+    }
+    for(let j=0;j<21;j++){
+      const a=j*tau/21+twist;
+      o.put(gear(117,17),[678*sin(a),678*cos(a),191],[PI/2,-t*.63,0]);
+    }
+    for(const i of five){
+      const a=i*tau/5+twist*PI/2,u=rise(t,59+i*.81,62+i*.81);
+      const p=[(806-482*u)*sin(a),(806-482*u)*cos(a),-86];
+      o.put(jewel(i),p,[0,(1-u)*PI*2,0],1.31);
+      o.flare(p,174,colors[i]);o.sparks(p,span(t,62+i*.81,63+i*.81),128,colors[i]);
+    }
+    o.end();
+    const s=1.01-.53*depart;
+    sc.place(key,104*sin(twist*PI/2)*s,98*cos(twist*PI/2)*s,s,twist*PI/2,1-depart,.32*sin(twist*PI));
+    glow(c,0,0,561,gold,.31*twist);
+    for(let j=0;j<87;j++){
+      const a=j*2.4,r=frac(noise(j)+t*.43)*675;
+      disc(c,r*sin(a),r*cos(a),3,rgba(ivory,twist*.87));
+    }
+  }
+  // Two detachable foundry yards feed the bore. In the last shot the
+  // same two halves shear apart along the gap between their launch rails.
+  function earthMap(){
+    return memo('ocean',()=>M.raster(768,384,(u,v,q)=>{
+      const h=M.fbm(8*u,5*v,6,8,712),cloud=M.fbm(12*u,12*v+4*h,5,12,247);
+      const land=h>.53?(h>.59?[.31,.55,.32]:[.72,.56,.28]):[.035,.16+h*.51,.71];
+      for(let i=0;i<3;i++)q[i]=lerp(land[i],1,max(rise(cloud,.44,.67),rise(abs(v-.5),.37,.46)));
+    }));
+  }
+  const carrier=()=>memo('carrier',()=>join(
+    brick(362,91,773,K),brick(321,52,742,I,0,61),brick(229,32,679,K,0,-54),
+    ...sides.flatMap(d=>[brick(317,11,14,R,0,11,387*d),brick(28,79,821,I,153*d,41),
+      brick(15,8,794,R,d*164,81),...seq(4,j=>at(drum(44,53,I,8),d*94,54,j*138-212))]),
+    ...seq(12,i=>brick(150,11,15,i%3?A:R,0,93,309-i*56)),
+    ...seq(8,i=>brick(42,31,58,I,181,-34,i*94-340))));
+  const scout=()=>memo('scout',()=>join(
+    at(plate([[-83,-31],[0,98],[83,-31],[0,4]],32,I,{fan:true}),0,0,0,[PI/2,0,0]),
+    at(ball(24,K,8,4),0,11,21),brick(46,7,12,R,0,10,-16),
+    ...sides.map(d=>brick(23,21,82,A,d*41,0,-8))));
+  function fleet(o,breakup=0){
+    const {put,t,flare,sparks}=o;
+    for(const d of sides){
+      const pos=[d*(257+1131*breakup),266+644*breakup*breakup,0];
+      put(carrier(),pos,[.17*breakup,d*.6*breakup,d*breakup]);
+      if(breakup<.1)for(let j=0;j<5;j++){
+        const q=frac(t*.17+j*.2),go=rise(q,.71,1);
+        const p=add(pos,[d*388*go,117+go*169,355-779*q-239*go]);
+        put(scout(),p,[0,PI-d*.61*go,go*d],.55);
+        flare(add(p,[0,0,31]),39,red);
+      }
+      for(let j=0;j<11;j++){
+        const p=add(pos,[d*105,-63,318-j*62]);
+        flare(p,51,red,.72);
+        sparks(p,span(t,250+j*.44,253+j*.44),433,j%2?red:gold);
+      }
+    }
+    for(let j=0;j<3;j++)put(gear(318-53*j,27,I),[0,175-35*j,0],[breakup*2,t*(j%2?.4:-.33),0],1-breakup);
+    for(let j=0;j<28;j++){
+      const p=arc(745+264*noise(j),j*2.4+t*.076,76+noise(j+4)*210+breakup*632*sin(j));
+      put(scout(),p,[breakup*j,j*2.4+t*.076,breakup*7],1.1);
+      flare(p,58,red);
+    }
+  }
+  function orbit(b,c,X,Y,t,last){
+    const far=last?rise(t,242,249):1-rise(t,74,86);
+    const eye=mid([596,603,-812],[364,678,-2460],far);
+    const o=stage(b,c,X,Y,t,eye,[0,180-379*far,0],725,1,[{at:[0,0,-263],col:last?gold:red,power:4}]);
+    box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,'#040417','#1c1846','#142c68'));
+    for(let i=0;i<565;i++)disc(b,X*(2*noise(i)-1),Y*(2*noise(80+i)-1),.6+noise(i+5)*2,ivory);
+    const globeAt=[0,-1230,0],surface=[0,-334,0];
+    M.globe(b,o.P,globeAt,900,earthMap(),{turn:[.41,.001*t,0],L:o.L,air:'#46caff',airy:1.6,emit:.18,res:520});
+    const hit=rise(t,249,256);
+    fleet(o,hit);
+    if(last){
+      const u=rise(t,245,249);
+      for(let i=0;i<5;i++){
+        const a=add(surface,arc(182,tau*i/5,-23)),v=add(surface,arc(182,tau*(i+1)/5,-23));
+        o.ray(a,v,13,colors[i],u);o.flare(a,97,colors[i],u);
+      }
+      o.ray(surface,[0,1833,0],86,gold,rise(t,248,251));
+      o.flare([0,182,0],762,gold,windowed(t,248,251,254,259));
+      o.sparks([0,177,0],span(t,249,258),1530,gold,312);
+      for(let j=0;j<48;j++)if(hit)o.ray(arc(hit*2184,tau*j/48,145),arc(hit*2184,tau*(j+1)/48,145),16,ivory);
+    }else{
+      for(let j=0;j<7;j++)o.put(press(),arc(186,j*2.4,119-544*rise(t,80+j*.81,84+j*.81)),origin,.19);
+    }
+    o.end();
+  }
+  const press=()=>memo('press',()=>join(drum(323,112,K,20),at(drum(281,32,I),0,-31,0),
+    at(band(301,25,18,R),0,-23,0),at(drum(88,705,I),0,96,0),
+    ...seq(18,i=>at(join(brick(61,179,65,I),brick(56,143,8,K,0,4,33),
+      brick(48,15,14,A,0,72,34),brick(57,24,71,A,0,-77),
+      ...seq(6,j=>brick(34,5,8,j%3?I:R,0,46-j*16,38)),
+      ...sides.map(d=>brick(5,132,6,G,d*26,2,37))),...arc(313,i*tau/18,36),[0,i*tau/18,0])),
+    at(band(241,14,11,R),0,-34,0),at(band(121,11,15,R),0,-44,0),
+    ...seq(24,j=>brick(18,11,111,I,...arc(180,tau*j/24,-32),[0,tau*j/24,0])),
+    ...seq(6,j=>at(drum(109,37,K),0,156+j*94,0))));
+  const furnace=()=>memo('mill',()=>join(brick(279,285,234,K,0,141),brick(296,26,261,I,0,269),
+    brick(183,166,17,R,0,103,-118),brick(196,31,31,A,0,197,-126),
+    ...sides.flatMap(d=>[brick(22,168,19,I,d*91,88,-131),at(drum(44,224,I,10),d*81,233,0),
+      at(drum(46,14,R),d*81,421,0),...seq(7,j=>brick(14,91,20,I,125*d,104,99-j*32))])));
+  const belt=()=>memo('belt',()=>join(brick(93,28,62,I),brick(91,5,9,A,0,15,26)));
+  const chunk=()=>memo('stone',()=>block(69,62,51,S));
+  function mill(o,base,start,d){
+    const {t,put,sparks,flare}=o,u=rise(t,start,start+2.5),cut=rise(t,173,182);
+    const p=add(base,[d*cut*854,2581*(1-u)-257*cut*cut,0]);
+    put(furnace(),p,[0,0,-d*cut*1.8]);
+    if(u>.94)shade(o,base,143,255);
+    flare(add(p,[0,97,-158]),227,red,.9);
+    sparks(base,span(t,start+2.3,start+5),518);
+    if(u<.92||cut===1)return;
+    const build=rise(t,start+2,start+6);
+    for(let j=0;j<15;j++)for(const e of sides){
+      const q=frac(t*.26+j/15),dist=(e>0?q:1-q)*951*build;
+      const pt=add(p,[e*58+sin(q*6)*cut*165,51+cut*803*sin(q*PI+j*.7),-133-dist]);
+      put(belt(),pt,[cut*j,0,cut*j],build);
+      if(j%3===1&&build===1){
+        put(e<0?chunk():scout(),add(pt,[0,56,0]),[cut*j,PI,cut*j],e<0?.92:.54);
+        if(e>0)flare(add(pt,[0,61,-17]),51,red);
+      }
+    }
+    const arm=add(p,[0,63,-1052*build]),a=t*2.3;
+    put(gear(132,19,I),arm,[PI/2,0,a],build);
+    for(const d of sides){
+      const pivot=add(arm,[d*128,59,0]);
+      const end=add(pivot,[-d*(71+29*cos(a)),43*sin(a)-16,0]);
+      put(rod(pivot,end,12,G));
+      put(chunk(),end,[0,0,a],.47);
+    }
+    sparks(arm,frac(t*.71),148);
+    for(let j=0;j<14;j++){
+      const q=frac(j/14+t*.53);
+      o.sprite(add(p,[81+64*sin(4*q),450+q*334,q*91]),(x,y,z)=>glow(o.b,x,y,128*z,'#282031',1-q));
+    }
   }
   // Each guard is a separately posed crop of the actual paired SVG part.
   function split(sc,parts,cx,cy,w,h){
@@ -92,651 +500,378 @@
     return (d,...pose)=>sc.place(pair[d<0?0:1],...pose);
   }
   const guards=sc=>split(sc,[16],113,266,56,72);
-  function rig(sc){
-    const body=sc.vector(root.SentaiRobot.render([1,2,3,4,5,6,9,10,11,12,13,14,15]),-200,-266,400,560);
-    const upper=split(sc,[7],118,185,46,90);
-    const fore=split(sc,[7,8],112,279,51,104);
-    const guard=guards(sc);
-    return (x,y,s,q,dock,t,show)=>{
-      sc.place(body,x,y,s,0,show);
-      const contact=[];
-      for(const d of sides){
-        const shoulder=[x+d*72*s,y-128*s];
-        const a=d*q*0.34,b=d*q*2.39;
-        const swing=(p,dx,dy,r)=>[p[0]+s*(dx*cos(r)-dy*sin(r)),p[1]+s*(dx*sin(r)+dy*cos(r))];
-        upper(d,...swing(shoulder,d*10,47,a),s,a,show);
-        const elbow=swing(shoulder,d*16,92,a);
-        fore(d,...swing(elbow,0,49,b),s,b,show);
-        const spot=swing(elbow,-d,36,b);
-        contact.push(spot);
-        const orbit=[x+d*(266+83*cos(t*2)),y+183*sin(t*1.7+d)];
-        guard(d,...mix(orbit,spot,dock),lerp(2.17,s,dock),b+d*tau*rise(t,0,6.7),show);
+
+  // Ground decals are clipped in camera space, so the canal, road and
+  // shadows may pass under the camera without folding behind the horizon.
+  function floorPatch(o,points,color){
+    const v=space.clipNear(points.map(o.P.view),o.P.near);
+    if(v.length>2)poly(o.b,v.map(o.P.screen),color);
+  }
+  function shade(o,p,r,h){
+    const [x,,z]=p;
+    floorPatch(o,[[x-r,0,z-r],[x+r,0,z-r],[x+r+h,0,z+h*.8-r],
+      [x+r+h,0,z+h*.8+r],[x-r+h,0,z+h*.8+r],[x-r,0,z+r]],'#37153163');
+    floorPatch(o,seq(16,i=>add([x,0,z],arc(1.39*r,tau*i/16))),'#40192935');
+  }
+  function avenues(o,rev,age){
+    for(let j=0;j<62;j++){
+      const p=arc(810+noise(71+j)*2562,j*2.4),w=128+noise(j)*292;
+      floorPatch(o,seq(12,k=>add(p,arc(w*(.8+noise(k+j)*.29),k*tau/12))),j%2?'#ffda8438':'#942a281c');
+    }
+    for(const r of [612,893,1318,1491,1860]){
+      for(let i=0;i<52;i++){
+        const a=i*tau/52+rev*PI/2,b=a+.117;
+        floorPatch(o,[arc(r,a),arc(r,b),arc(r+76,b),arc(r+76,a)],rgba(i%4?'#8b4b42':'#412c43',.73-.55*age));
+        floorPatch(o,[arc(r,a),arc(r,b),arc(r+8,b),arc(r+8,a)],rgba(ivory,1-age*.71));
       }
-      return mix(contact[0],contact[1],0.5);
-    };
+    }
+    for(const p of stations)shade(o,p,146,360-180*age);
+    shade(o,origin,430,385);shade(o,plaza,291,31);
+    for(let j=0;j<13;j+=3)if(j!==3&&j!==6)for(const d of sides)shade(o,[d*274,0,-602-190*j],92,158);
   }
 
-  const {aim,face,seg,ringOn,paint,vfade}=space;
-  const {rgba}=root.SentaiKeyTurnKit.canvas;
-  const lapis='#163f72',turquoise='#39f5df',sand='#d47e42';
-  const seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
-  const orbit=(a,r,y,z=0)=>[sin(a)*r,y,z-cos(a)*r];
-  const along=(p,q,u)=>p.map((x,i)=>lerp(x,q[i],u));
-  const opacity=(c,a,draw)=>{
-    if(a<=0)return;
-    c.save();c.globalAlpha*=min(1,a);draw();c.restore();
-  };
-  function spark(c,x,y,r,col){
-    glow(c,x,y,r*2,col,0.56);
-    poly(c,seq(8,j=>polar(x,y,j*PI/4,j%2?r*0.09:j%4?r:r*1.64)),sun);
+  // Giants use a common articulated stone body, with a different head,
+  // crown and job at the mountain, the canal and the assembly line.
+  function effigy(i){
+    return memo('idol'+i,()=>join(
+      at(lathe([[102,0],[151,126],[161,169],[72,183]],8,i===1?E:D,{hard:true}),0,287,0),
+      ...seq(4,k=>at(band(126+k*9,12,16,k%2?G:A,8),0,327+k*34,0)),
+      brick(202,51,153,G,0,288),brick(161,49,124,N,0,249),
+      at(block(141,128,126,i===0?S:G),0,533,0),brick(156,43,143,N,0,545),
+      brick(19,51,27,A,0,521,-73),brick(64,8,5,D,0,492,-65),
+      ...sides.flatMap(d=>[brick(41,9,7,C,d*39,543,-73),
+        at(block(44,204,121,E),d*91,529,0,[0,0,-.14*d]),
+        brick(43,16,128,G,d*99,587,0),brick(106,167,109,S,d*61,138),
+        brick(118,42,126,G,d*61,199),brick(127,63,188,E,d*66,36,-22),
+        brick(64,109,137,G,d*120,419,0,[0,0,-d*.28])]),
+      at(jewel([1,2,4][i]),0,411,-152),at(gear(113,15),0,598,37,[PI/2,0,0])));
   }
-  // A wing is made of individually hinged cloisonné feathers. The guards
-  // carry the same ornament as the great lock under the pyramid.
-  function wing(c,x,y,d,s,fold,t,col){
-    pose(c,x,y,s,d*(-0.13+fold*0.91));c.scale(d,1);
-    for(let k=8;k>=0;k--){
-      const len=230-k*15;
-      pose(c,12*k/3,0,1,-0.36+k*0.116+0.07*sin(t*4-k*0.42));
-      poly(c,[[0,-19],[len-28,-16],[len+16,-29],[len-5,3],[len-33,15],[0,18]],
-        gilt(c,0,-18,8,38),ink,2.4);
-      poly(c,[[28,-12],[len-9,-10],[len-35,5],[28,11]],fade(c,0,0,len,0,ink,lapis,col));
-      line(c,[[len*0.67,-9],[len*0.6,6]],gold,4);
-      c.restore();
-    }
-    c.restore();
-  }
-  function dial(c,x,y,r,t,lit){
-    pose(c,x,y,r/300,t*0.12);
-    disc(c,0,0,307,ink);disc(c,0,0,301,gilt(c,-214,-226,506,420));
-    disc(c,0,0,286,lapis);disc(c,0,0,251,ink);
-    for(let j=0;j<60;j++){
-      const a=j*tau/60;
-      line(c,[polar(0,0,a,257),polar(0,0,a,j%3?272:283)],j%3?gold:sun,j%3?3:6);
-    }
-    for(const j of five){
-      const a=j*tau/5-PI/2, q=rise(lit,j,j+1),p=polar(0,0,a,207);
-      c.beginPath();c.arc(0,0,241,a-0.53,a+0.53);
-      c.lineWidth=6;c.strokeStyle=tint(brass,colors[j],q);c.stroke();
-      glow(c,...p,89,colors[j],q*0.68);
-      crest(c,j,...p,0.63,-t*0.12,tint(brass,colors[j],q));
-    }
-    ring(c,0,0,158,gold,6);ring(c,0,0,143,turquoise,2);
-    c.restore();
-  }
-  // The invader is a floating foundry with a split hull and a camera iris.
-  function foundry(c,x,y,r,t,open,broken=0){
-    if(r<=0||broken>=1)return;
-    pose(c,x,y,r/260);
-    c.globalAlpha*=1-broken;
+  const fist=()=>memo('fist',()=>join(at(block(102,127,95,G),0,-47,0),
+    ...seq(4,j=>brick(19,88,114,A,j*23-34,-58))));
+  const sleeve=()=>memo('arm',()=>join(brick(81,204,96,S,0,-101),brick(102,42,112,E,0,-118),
+    brick(109,22,119,G,0,-148),at(ball(63,A,8,5),0,0,0)));
+  const quarry=[[-1415,0,-1216],[0,0,-1960],[838,0,-731]];
+  const liftAt=[111,119,127];
+  function giant(o,i){
+    const {t,put,flare,sparks}=o;
+    const u=rise(t,liftAt[i],liftAt[i]+6),fall=rise(t,146,151);
+    const p=add(quarry[i],[0,-583*(1-u)-640*fall,0]);
+    if(!u||fall===1)return;
+    const thrust=windowed(t,129,135,138,142);
+    put(effigy(i),p);
     for(const d of sides){
-      pose(c,d*(90*open+380*broken),broken*330,1,d*broken);c.scale(d,1);
-      for(let i=5;i>=0;i--){
-        const w=453-i*36,h=40+i*28;
-        poly(c,[[22,-109],[w,-h],[w-16,26],[w-136,82],[0,97]],fade(c,0,-h,0,83,'#94b3cb','#262e48',ink,'#4c5267'),ink,5);
-        line(c,[[w-18,-h+20],[w-38,10],[w-105,42]],alarm,4);
-        for(let j=0;j<4;j++)box(c,w-63,-87+j*19,17,6,j===1?sun:alarm);
-      }
-      c.restore();
+      const a=add(p,[d*193,427,0]);
+      const reach=i===2?2.87+.31*thrust:1.15*u+.51*sin(t*1.5+d);
+      const rot=[reach,0,.37*d],elbow=add(a,app(turn(...rot),[0,-194,0]));
+      const r=[i===2?PI-.19+.24*thrust:reach+.83,0,-.21*d];
+      put(sleeve(),a,rot);put(sleeve(),elbow,r,.88);
+      put(fist(),add(elbow,app(turn(...r),[0,-166,0])),r);
+      flare(add(p,[39*d,543,-78]),66,blue);
     }
-    wheel(c,0,0,190,t*0.26);
-    wheel(c,0,0,131,-t*0.73);
-    disc(c,0,0,58,ink);ring(c,0,0,51,alarm,5);
-    glow(c,0,0,165,alarm,0.6+0.35*open);
-    disc(c,0,0,10+24*open,sun);
-    c.restore();
-  }
-
-  // A single valley, looking north along the canal. The royal pyramid
-  // sits at the origin. All the long exterior moves revisit this space.
-  function sky(c,P,R,t,night){
-    const h=P.horizon, top=tint('#36549a','#06091a',night);
-    box(c,-R,-R,2*R,2*R,fade(c,0,h-1440,0,h+60,ink,top,tint('#ff9061','#3f2654',night),tint(sun,'#ba3a61',night)));
-    for(let i=0;i<140;i++){
-      const x=(frac(noise(i)-P.yaw/tau)*2-1)*R,y=h-150-noise(i+8)*2*R;
-      disc(c,x,y,1.5,rgba(sun,night*0.75));
+    if(i===2){
+      const q=rise(t,135,141);
+      put(furnace(),add(p,[-2143*q,884+955*sin(PI*q)-378*q,-94-531*q]),[q*6,0,q*8],1.67);
+      sparks([-1305,403,-1438],span(t,140,144),1034);
     }
-    const sunX=-P.yaw*P.f*0.86,sy=h-289;
-    opacity(c,1-night*0.93,()=>{
-      glow(c,sunX,sy,750,gold);disc(c,sunX,sy,125,sun);
-      for(let i=0;i<7;i++)ring(c,sunX,sy,142+14*i,rgba(gold,0.3-i*0.035),2);
-    });
-    for(let j=0;j<3;j++){
-      const ridge=seq(93,i=>{
-        const x=(i/46-1)*R,a=Math.atan(x/P.f)+P.yaw;
-        return [x,h+25*j-30-abs(125*sin(a*6+j)+48*cos(a*17+j)+22*sin(a*57))];
+    sparks(quarry[i],span(t,liftAt[i],liftAt[i]+7),869,i===1?blue:gold,164);
+    if(i===1&&t<126)for(let j=0;j<32;j++){
+      const a=j*2.4,q=span(t,119,126),h=sin(PI*q)*(266+noise(j)*462);
+      const pts=seq(9,k=>add(p,arc(206+k*52*q,a,h*sin(k*PI/8))));
+      for(let k=1;k<9;k++)o.sprite(pts[k],(x,y,z)=>{
+        const v=o.P.proj(pts[k-1]);
+        if(v)line(o.b,[v,[x,y]],k%2?'#ecffffca':'#59eeffae',z*11*sin(q*PI)+.1);
       });
-      poly(c,[...ridge,[R,h+160],[-R,h+160]],tint(['#df865f','#b65b54','#723852'][j],ink,night*0.73));
-      line(c,ridge,rgba(gold,0.3),2);
     }
-    box(c,-R,h,2*R,max(0,R-h),fade(c,0,h,0,h+980,tint('#f7b16c','#542845',night),tint(sand,'#1d1e39',night),ink));
-    for(let i=0;i<48;i++){
-      const y=h+8+i*i*0.54;
-      line(c,seq(41,j=>[(j/20-1)*R,y+sin(j*0.44+i*0.19+P.yaw*9)*i*0.65]),rgba(i%5?'#572333':sun,0.13),1+i*0.055);
+    if(i===0)for(let j=0;j<47;j++){
+      const q=rise(t,111+j*.05,116+j*.05);
+      put(chunk(),add(quarry[i],[sin(j*4)*(151+461*q),511*noise(j)*(1-q*q),-122-q*382]),[j,q*9,0],2*(1-q));
     }
   }
-  // Four bevelled faces per tier. Cull hidden sides before drawing the
-  // masonry joints, fluting and enamel inserts in each face's own plane.
-  function tier(c,P,x,z,y,h,r,s,pal,style=0){
-    const corner=(i,a,b)=>[x+(i===0||i===3?-a:a),b,z+(i<2?-a:a)];
-    const cap=seq(4,i=>corner(i,s,y+h));
-    for(let i=0;i<4;i++){
-      const j=(i+1)%4,A=corner(i,r,y),B=corner(j,r,y),C=cap[j],D=cap[i];
-      const eye=[z-P.pos[2],P.pos[0]-x,P.pos[2]-z,x-P.pos[0]][i];
-      if(eye<r-(P.pos[1]-y)*(r-s)/h)continue;
-      const q=face(c,P,[A,B,C,D],v=>vfade(c,v,pal[0],pal[i%2?0:1],pal[i%2?1:2]),ink,1);
-      if(!q||!style||abs(q[0][0]-q[1][0])<18)continue;
-      const uv=(a,b)=>along(along(A,B,a),along(D,C,a),b);
-      if(style===1){
-        for(let k=1;k<10;k++)seg(c,P,uv(k/10,0),uv(k/10,1),'#28183366',1.6);
-        seg(c,P,uv(0,0.75),uv(1,0.75),gold,2);
-        face(c,P,[uv(0.435,0),uv(0.565,0),uv(0.565,1),uv(0.435,1)],lapis,gold,1);
-      }else{
-        face(c,P,[uv(0.21,0.08),uv(0.79,0.08),uv(0.79,0.94),uv(0.21,0.94)],ink,brass,1);
-        for(let k=1;k<10;k++){
-          const w=k%3?0.16:0.06;
-          seg(c,P,uv(0.5-w,k/11),uv(0.5+w,k/11),k%3?gold:turquoise,2);
-        }
-      }
-    }
-    if(P.pos[1]>y+h&&s)face(c,P,cap,pal[2],pal[0],1);
+  const feathers=d=>memo('plume'+d,()=>join(...seq(7,j=>{
+    const a=d*(.33+j*.15),r=206-j*13;
+    return join(at(plate([[0,0],[16,r*.66],[0,r],[-15,r*.54]],9,G),d*14,0,j*3,[0,0,-a]),
+      at(plate([[0,24],[9,r*.66],[0,r*.86],[-9,r*.54]],4,j%2?E:N),d*14,0,j*3-6,[0,0,-a]));
+  })));
+  function bank(o,show,d,p,angle,size,fold=1,opacity=1){
+    const q=o.P.proj(p);
+    if(!q)return;
+    const s=size*o.P.f/q[2];
+    show(d,q[0],q[1],s,angle,opacity);
+    o.put(feathers(d),p,[0,o.P.yaw,-angle],size*fold);
+    o.flare(p,size*62,gold,.73*fold);
   }
-  const rock=['#421e32','#b85a31','#ffcc78'],blue=[ink,lapis,'#54b8d1'],foil=[brass,gold,sun];
-  function monument(c,P,x,z,size,power){
-    for(let i=0;i<9;i++){
-      const r=(478-i*48)*size;
-      tier(c,P,x,z,i*50*size,50*size,r,r-19*size,i%3===2?blue:rock,1);
-    }
-    tier(c,P,x,z,450*size,80*size,53*size,0,foil);
-    const p=P.proj([x,517*size,z]);
-    if(p)glow(c,p[0],p[1],min(600,260*size*P.f/p[2]),gold,power);
-  }
-  function needle(c,P,x,z,h,lit){
-    const r=h*0.108;
-    tier(c,P,x,z,0,h*0.14,r*1.5,r*1.36,blue);
-    tier(c,P,x,z,h*0.14,h*0.71,r,r*0.66,rock,2);
-    tier(c,P,x,z,h*0.85,h*0.06,r*0.88,r*0.88,foil);
-    tier(c,P,x,z,h*0.91,h*0.09,r*0.75,0,blue);
-    const p=P.proj([x,h,z]);
-    if(p&&lit>0)glow(c,p[0],p[1],min(300,h*P.f*0.38/p[2]),turquoise,lit);
-  }
-  // Ripple strips are anchored to the canal, including their highlights.
-  // Project both banks so the glints stay on water even at grazing angles.
-  function water(c,P,t,night){
-    const height=max(180,P.pos[1]);
-    const color=fade(c,0,P.horizon,0,P.horizon+980,
-      tint('#ffdb93','#816080',night),tint('#30c5c4','#0d7385',night),lapis,ink);
-    face(c,P,[[-218,0,-10400],[218,0,-10400],[218,0,-426],[-218,0,-426]],color);
-    const base=24*floor(P.pos[2]/24);
-    for(let j=-64;j<126;j++){
-      const z=base+24*j;
-      if(z < -10360||z > -464)continue;
-      const p=P.proj([0,0,z]);
-      if(!p||p[2]<0.41*height)continue;
-      const id=floor(z/24),u=noise(id*2+302);
-      const x=104*sin(id*2.17+t*0.51)+46*sin(t*2+id);
-      const size=12+46*u;
-      const w=min(17,6*P.f/p[2]);
-      seg(c,P,[x-size,0,z],[x+size,0,z],rgba(u>0.61?sun:turquoise,0.18+0.5*u),w);
-      for(const d of sides){
-        const x=d*(155+noise(id+82)*39),off=sin(id+t*3)*9;
-        seg(c,P,[x-20,0,z+off],[x+20,0,z+off],rgba(d>0?ink:ice,0.34),w*1.8);
-      }
-    }
-  }
-  function shadow(c,P,x,z,h,w){
-    const p=[x-w,0,z-w],q=[x+w,0,z-w];
-    face(c,P,[p,q,[x+w+h*0.58,0,z-h*0.85],[x-w+h*0.58,0,z-h]],'#2b143863');
-  }
-  // A pair of monumental gatekeepers every fourth station. Carved ears,
-  // striped collars and a gold snout project out from the square plinth.
-  function sentinel(c,P,x,z,lit){
-    const d=Math.sign(x);
-    tier(c,P,x,z,0,98,119,102,rock,1);
-    tier(c,P,x,z,98,142,89,56,blue,2);
-    for(let j=0;j<4;j++)tier(c,P,x,z,240+j*14,14,89-j*7,79-j*7,j%2?blue:foil);
-    tier(c,P,x,z,302,108,69,51,blue);
-    for(const e of sides){
-      tier(c,P,x+e*42,z,396,113,21,2,blue);
-      tier(c,P,x+e*42,z,486,27,7,0,foil);
-      const a=P.proj([x+e*34,362,z-67]);
-      if(a&&P.pos[2]<z-69)glow(c,a[0],a[1],min(113,36*P.f/a[2]),turquoise,lit);
-    }
-    tier(c,P,x,z-83,301,41,39,28,foil);
-    tier(c,P,x,z-106,338,16,19,10,blue);
-    seg(c,P,[x-d*79,237,z-88],[x+d*79,237,z-88],gold,3);
-  }
-  function valley(c,X,Y,P,t,night,power,roll=0){
-    const R=hypot(X,Y)+20,items=[];
-    pose(c,0,0,1,roll);
-    sky(c,P,R,t,night);
-    const queue=(x,y,z,r,draw)=>{
-      const [a,b,d]=P.view([x,y,z]);
-      if(d+r<0||max(abs(a),abs(b))-r>R*(d+r)/P.f)return;
-      items.push({d:hypot(a,b,d),draw});
-    };
-    const quad=(x,w,z,len,col)=>face(c,P,[[x,0,z],[x+w,0,z],[x+w,0,z+len],[x,0,z+len]],col);
-    water(c,P,t,night);
-    for(const d of sides){
-      quad(215*d-12,24,-10400,10000,gold);
-      quad(266*d-34,68,-10400,10000,brass);
-      for(let j=0;j<24;j++){
-        const x=d*370,z=-620-j*392,h=215+99*(j%4===0);
-        // Leave a clear turning circle at the head of the canal.
-        if(j===0)continue;
-        shadow(c,P,x,z,h,45);
-        queue(x,h/2,z,200,()=>needle(c,P,x,z,h,power));
-        if(j%4===2){
-          const sx=d*584;
-          shadow(c,P,sx,z,501,116);
-          queue(sx,254,z,310,()=>sentinel(c,P,sx,z,power));
-        }
-      }
-      for(let j=0;j<48;j++){
-        const x=d*(780+noise(j)*1400),z=1420-j*232,h=64+noise(j+3)*220;
-        if(hypot(x,z)<1330)continue;
-        shadow(c,P,x,z,h,100);
-        queue(x,h/2,z,h,()=>tier(c,P,x,z,0,h,105,80,j%3?rock:blue,2));
-      }
-      for(let j=0;j<4;j++){
-        const x=d*(1670+j*413),z=500-2400*j;
-        queue(x,250,z,580,()=>monument(c,P,x,z,0.88,0.3));
-      }
-    }
-    queue(0,250,0,690,()=>monument(c,P,0,0,1,power));
-    paint(items);
-    wash(c,R,R,0.42*night,'#060932');
-    c.restore();
-  }
-
-
-  // Receding courses of dressed stone. Build them in camera space so the
-  // same shaft can be traversed in either direction without a hard reset.
-  function shaft(c,X,Y,t,travel,bank,lit){
-    box(c,-X,-Y,2*X,2*Y,ink);
-    const R=hypot(X,Y),x=X*0.24*sin(t),y=Y*0.21*cos(0.9*t);
-    glow(c,x,y,410,lit);
-    const edge=(i,z)=>polar(x,y,i*tau/12+bank+0.09*sin(z*0.3+t),R*2.1/(z+0.55));
-    for(let j=19;j>=0;j--){
-      const z=j+1-frac(travel);
-      for(let i=0;i<12;i++){
-        const a=edge(i,z),b=edge(i+1,z),p=edge(i,z+1),q=edge(i+1,z+1);
-        const bright=(j+Math.ceil(travel))%4===0;
-        poly(c,[a,b,q,p],fade(c,...a,...p,ink,bright?lapis:'#542842',ink),ink,2);
-        line(c,[a,p],i%3?brass:gold,2);
-        line(c,[p,q],bright?lit:brass,bright?6:2);
-        if(j<9){
-          const at=(u,v)=>mix(mix(a,b,u),mix(p,q,u),v);
-          poly(c,[at(0.26,0.19),at(0.74,0.19),at(0.64,0.69),at(0.36,0.69)],ink,brass,2);
-          line(c,[at(0.38,0.43),at(0.62,0.43)],bright?sun:gold,4);
-        }
-      }
-    }
-  }
-  function cut(c,X,Y,t,times){
-    for(const at of times){
-      const v=abs(t-at);
-      if(v<0.42)wash(c,X,Y,1-rise(v,0,0.42),ink);
-    }
-  }
-  const lens={f:675,near:23};
-  async function charge({rotor}){
-    const {X,Y,k,vector,place,shoot}=theatre(),r=rotor.getBoundingClientRect();
-    const start=[(r.left+r.width/2)/k-X,(r.top+r.height*228/545)/k-Y];
-    const key=vector(root.SentaiKeys.renderKey('ohranger','after'),-120,-228,240,545);
-    await shoot(47000,(b,c,t)=>{
-      const enter=rise(t,0,1.8),shrink=rise(t,1.9,4.4),returning=rise(t,22,26);
-      const small=shrink*(1-returning),turn=rise(t,39,41.4);
-      const [x,y]=mix(start,mix([0,36-85*turn],[-X+116,-Y+152],small),enter);
-      const z=lerp(r.width/240/k,lerp(1.09,0.4,small),enter);
-      place(key,x,y,z,turn*PI/2,1,0.19*sin(turn*PI));
-      b.globalAlpha=enter;
-      if(t<9){
-        // Skim the water, then crane up past the last two pylons.
-        const u=t/9,h=rise(t,4.2,9);
-        const P=aim([210*sin(t*0.86)*(1-h),64+604*h,-9100+7900*u],
-          [0,104+212*h,-7530+7570*u],0,lens);
-        valley(b,X,Y,P,t,0,1,0.11*cos(t*0.86)*(1-h));
-        dust(c,X,Y,t,gold,0.46*enter);
-      }else if(t<19){
-        // The foundry drops over the city. Its harpoons drain the capstone.
-        const u=t-9,q=rise(u,0,5),drain=rise(u,4,8.4);
-        const P=aim(orbit(-0.82+0.17*u,1440-320*q,530-326*q),[0,489,0],0,lens);
-        valley(b,X,Y,P,t,drain,1-drain);
-        const apex=P.proj([0,530,0]),eye=P.proj([0,1290-390*q,0]);
-        const rad=260*P.f/eye[2];
-        foundry(b,eye[0],eye[1],rad*1.44,t,q);
-        for(const d of sides){
-          const a=[eye[0]+d*rad*1.54,eye[1]],p=mix(a,apex,rise(u,3,4.35));
-          laser(b,a,p,gate(u,3,4.4,8.5,9.9)*13,alarm,t);
-          for(let j=0;j<8;j++){
-            const f=frac(t*0.92+j/8);
-            glow(b,...mix(apex,a,f),22,gold,gate(u,4.3,5.1,7.7,8.8));
-          }
-        }
-        burst(c,apex[0],apex[1],phase(u,4.3,6),alarm,200);
-        dust(c,X,Y,t,alarm,drain*0.67);
-      }else if(t<26){
-        const u=t-19;
-        shaft(b,X,Y,t,u*2.7+u*u*0.34,u*0.61,turquoise);
-        for(const j of five){
-          const q=phase(u,0.73*j,0.73*j+3.1),a=j*tau/5+u;
-          const p=polar(0,0,a,q*q*hypot(X,Y)*1.4);
-          crest(b,j,...p,2.8*q,a);
-        }
-      }else{
-        // Ancient lock. The five different seals slot into the rotating
-        // dial. Its enamel wings unfold in two stages before the turn.
-        const u=t-26,power=rise(u,1,11),spread=rise(u,7,13);
-        box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,ink,'#173765',ink));
-        const scale=1-0.22*spread+0.2*turn;
-        pose(b,0,-38,scale);
-        for(let i=0;i<48;i++){
-          const a=i*tau/48-u*0.04;
-          const l=1500+200*cos(i*4);
-          poly(b,[polar(0,0,a,260),polar(0,0,a,l),polar(0,0,a+0.074,l),polar(0,0,a+0.042,260)],
-            i%3?'#183768':'#295583',ink,3);
-          for(let j=0;j<6;j++){
-            const r=420+j*113;
-            line(b,[polar(0,0,a,r),polar(0,0,a+0.062,r)],j%2?brass:gold,4);
-          }
-        }
-        glow(b,0,0,800,gold,power*0.56);
-        for(const d of sides)wing(b,d*215,0,d,1.64,1-spread,t,turquoise);
-        dial(b,0,0,327,u,(u-1)*0.57);
-        for(const j of five){
-          const v=rise(u,j*1.75,j*1.75+2.8);
-          const a=j*tau/5-PI/2+u*0.12+(1-v)**2*PI;
-          const p=polar(0,0,a,225+630*(1-v)**2);
-          opacity(b,gate(v,0,0.15,0.88,1),()=>crest(b,j,...p,0.7+2.3*(1-v),-u*0.12+(1-v)*PI,colors[j]));
-          glow(b,...p,116,colors[j],gate(v,0.25,0.85,0.93,1));
-          spark(b,...polar(0,0,a,313),40*gate(u,10+j*0.4,11+j*0.4,14,16),colors[j]);
-        }
-        b.restore();
-        const open=rise(u,15,20);
-        for(const d of sides){
-          const target=[d*open*X,-Y];
-          laser(b,[0,0],target,open*30,gold,t);
-        }
-        dust(c,X,Y,t,gold,0.4+0.35*power);
-        burst(c,x,y,phase(u,15.3,18),turquoise,370);
-        glow(c,x,y,880,gold,open*0.67);
-        wash(c,X,Y,rise(u,19.5,21),ink);
-      }
-      cut(c,X,Y,t,[9,19,26]);
-    }).finished;
-  }
-  // Two SVG guards bank independently. Sample positions in the same
-  // clock domain as the shot so seeking never leaves a stale trail.
-  function pair(b,c,guard,u,route,col,scale,bank,wingSize=0){
-    for(const d of sides){
-      const pts=seq(29,j=>route(d,max(0,u-(28-j)*0.022)));
-      const [x,y]=pts[28],a=bank(d);
-      ribbon(b,pts,33,col,0.92);ribbon(b,pts,9,sun,0.95);
-      glow(b,x,y,124,col,0.64);
-      if(wingSize>0)wing(b,x,y,d,wingSize,0,u,col);
-      pose(c,x,y,scale,a);
-      const foil=gilt(c,-18,-32,36,60);
-      path(c,'M-19 -30H19L23 30H-23Z',null,foil,2);
-      for(const side of sides){
-        line(c,[[side*15,-24],[side*17,13],[side*8,23]],turquoise,1);
-        disc(c,side*14,-24,1.6,sun);
-      }
-      path(c,'M0 -20L12 6H-12Z',foil,ink,1);
-      path(c,'M0 -12L6 2H-6Z',lapis);
-      line(c,[[-9,12],[0,18],[9,12]],gold,2.4);
-      spark(c,d*19,-28,4+3*sin(u*4+d),gold);
-      c.restore();
-      guard(d,x,y,scale,a);
-    }
-  }
-  // Axial view through the enemy engine. Counter-rotating blade
-  // assemblies advance past the lens on a fixed helical pitch.
-  function turbine(c,X,Y,u){
-    box(c,-X,-Y,2*X,2*Y,'#080917');
-    glow(c,0,0,490,alarm,0.8);
-    const R=hypot(X,Y);
-    for(let i=0;i<18;i++){
-      const a=i*tau/18;
-      const rail=(offset,r)=>polar(0,0,a+offset,r);
-      poly(c,[rail(0,72),rail(0.1,R),rail(0.27,R),rail(0.14,72)],
-        fade(c,0,0,...rail(0,R),alarm,'#202134','#536884',ink),ink,4);
-      line(c,[rail(0,72),rail(0.1,R)],'#bc2348',5);
-    }
-    for(let i=6;i>=0;i--){
-      const z=i+1-frac(u*1.48),num=i+floor(u*1.48);
-      const r=491/(z+0.12);
-      if(r>R*1.8)continue;
-      pose(c,0,0,r/310,(num%2?1:-1)*u*0.76+num);
-      ring(c,0,0,302,ink,81);
-      ring(c,0,0,277,metal(c,-300,-200,611,435),16);
-      for(let j=0;j<20;j++){
-        c.rotate(tau/20);
-        poly(c,[[-42,-351],[46,-351],[22,-279],[-72,-218],[-24,-297]],
-          fade(c,-39,-329,35,-211,ink,'#526782','#889bb1','#35405e',ink),ink,3);
-        box(c,-25,-341,47,7,j%4?alarm:sun);
-        disc(c,0,-310,8,ink);
-        disc(c,0,-310,4,j%4?brass:alarm);
-      }
-      c.restore();
-    }
-    spark(c,0,0,56+18*sin(3*u),alarm);
-  }
-  function trail({pieces,duration}){
-    const sc=theatre(),{X,Y,shoot}=sc,guard=guards(sc);
-    for(const p of pieces)p.style.visibility='hidden';
-    const job=shoot(duration,(b,c,t)=>{
-      if(t<7){
-        const q=rise(t,0,5.2);
-        shaft(b,X,Y,t,-5*t,-t*0.53,gold);
-        pair(b,c,guard,t,(d,v)=>polar(0,0,(d+1)*PI/2+v*1.44,142+100*sin(v*2)),gold,
-          2.7-q,d=>d*t*2,0.49*q);
-        wash(c,X,Y,1-rise(t,0,1),ink);
-      }else if(t<21){
-        // A weaving pursuit along the causeway, with alternating intercepts.
-        const u=t-7,bank=0.22*sin(u*1.29),z=-9600+u*588;
-        const P=aim([164*cos(u*1.29),142+80*sin(1.9*u),z],[0,173,z+1100],0,lens);
-        valley(b,X,Y,P,t,0.84,rise(u,2,11),bank);
-        const route=(d,v)=>[d*(204+95*sin(v*1.6))+80*sin(v*2.7),108+125*sin(2.2*v+d)];
-        for(let j=0;j<4;j++){
-          const v=u-3*j,d=j%2?1:-1;
-          if(v<0||v>4)continue;
-          const p=[d*210*cos(v*2),-149+93*sin(v*3)];
-          foundry(b,...p,65*gate(v,0,1,3,4),v,1,rise(v,2.34,3.7));
-          const hand=route(d,u),hit=gate(v,0.86,1.42,2.49,2.85);
-          laser(b,p,mix(p,hand,rise(v,0.86,1.42)),9*hit,v<1.85?alarm:turquoise,t);
-          burst(c,...hand,phase(v,1.42,2.1),ice,122);
-          burst(c,...p,phase(v,2.35,3.57),gold,238);
-        }
-        pair(b,c,guard,u,route,turquoise,2.16,d=>d*0.31+bank*2,0.52);
-      }else if(t<32){
-        // Spiral from the foot of the pyramid to a bird's-eye view.
-        const u=t-21,q=rise(u,0,11),a=u*0.63;
-        const P=aim(orbit(a,889-510*q,356+1084*q),[0,233+280*q,0],0,lens);
-        valley(b,X,Y,P,t,0.88-0.6*q,1);
-        for(const j of five){
-          const v=rise(u,j*1.36,j*1.36+1.4),col=colors[j];
-          if(!v)continue;
-          const y=88+j*87;
-          ringOn(b,P,0,0,536-j*84,col,4*v,y);
-          const p=P.proj(orbit(a+0.67*sin(u*1.7+j),457-j*76,y));
-          if(p){glow(b,p[0],p[1],106,col,v);crest(b,j,p[0],p[1],v*0.97);}
-        }
-        const launch=rise(u,7,10);
-        const apex=P.proj([0,530,0]);
-        laser(b,apex,[apex[0],-Y],54*launch,gold,t);
-        pair(b,c,guard,u,(d,v)=>[d*(264+61*cos(v*2)),159+139*sin(v*2+d)-rise(v,8,11)*Y],
-          gold,2,d=>d*0.39,0.47);
-      }else if(t<42){
-        const u=t-32,q=rise(u,0,10);
-        // Racing the moving shutters inside the foundry. Each gap is
-        // aligned with the guards' roll as it passes the lens.
-        turbine(b,X,Y,u);
-        const route=(d,v)=>polar(0,0,(d+1)*PI/2+v*0.95,235);
-        for(let j=4;j>=0;j--){
-          const v=phase(u,1.6*j,1.6*j+3.5);
-          if(!v||v===1)continue;
-          const r=84/(1.04-v);
-          pose(b,0,0,r/300,u*0.95+1.2*(1-rise(v,0.1,0.64)));
-          for(const d of sides){
-            pose(b,0,0,1,d*PI/2);
-            for(let i=-2;i<=2;i++){
-              pose(b,0,0,1,i*0.29);
-              poly(b,[[-39,309],[39,309],[24,95],[-8,68],[-25,128]],fade(b,-39,94,20,294,ink,'#763449','#99a6bd','#34445e',ink),ink,4);
-              line(b,[[-15,177],[0,102],[15,178]],alarm,8);b.restore();
-            }
-            b.restore();
-          }
-          ring(b,0,0,308,colors[j],14);b.restore();
-        }
-        pair(b,c,guard,u,route,ice,2.54,d=>u*0.95+d*PI/2);
-        glow(c,0,0,800,gold,q*0.45);
-      }else{
-        const u=t-42;
-        // Dive out of the machine's shadow. Wings peel away into sparks.
-        const P=aim([0,1650-u*176,1840+u*335],[0,160,0],0,lens);
-        valley(b,X,Y,P,t,0.66,1,0.35*(1-rise(u,0,6)));
-        const route=(d,v)=>[d*(201+122*cos(v*1.53)),lerp(-294,63,rise(v,0,5))+sin(v*2)*59];
-        pair(b,c,guard,u,route,gold,1.4+rise(u,1,5),d=>d*(0.27+tau*rise(u,1,4)),0.74*(1-rise(u,5,7)));
-        for(const d of sides)burst(c,...route(d,5.8),phase(u,5.8,7.7),gold,235);
-        wash(c,X,Y,rise(u,7.2,8),ink);
-      }
-      dust(c,X,Y,t,gold,0.38);
-      cut(c,X,Y,t,[7,21,32,42]);
-    },()=>{for(const p of pieces)p.style.visibility='';});
-    return job.stop;
-  }
-
-
-  function dais(c,X,Y,y,t,charge){
-    box(c,-X,y,2*X,Y,fade(c,0,y,0,y+341,brass,ink));
-    for(let j=-14;j<=14;j++)line(c,[[j*76,y],[j*301,y+Y]],gold,2);
-    pose(c,0,y);c.scale(1,0.22);
-    disc(c,0,0,377,ink);ring(c,0,0,375,gold,6);
-    dial(c,0,0,340,t,charge*5);
-    c.restore();
-  }
-  // Follow the reflected charge down the avenue and past the crown.
-  function relay(b,c,X,Y,t){
-    const u=t-24;
-    if(u<8){
-      const z=-6892+u*735,roll=0.14*sin(u*2.1);
-      const P=aim([190*sin(u*2.1),403+112*cos(u*1.9),z-550],[0,240,z+446],0,lens);
-      valley(b,X,Y,P,t,0.88-u*0.04,1,roll);
-      pose(b,0,0,1,roll);
-      // The beam touches each pylon tip in turn.
-      const point=i=>[i%2?370:-370,215+99*(i%4===0),-620-i*392];
-      for(let i=16;i>=2;i--){
-        const progress=phase(z,point(i)[2],point(i-1)[2]);
-        if(!progress)continue;
-        const a=point(i),p=along(a,point(i-1),progress);
-        seg(b,P,a,p,gold,15);seg(b,P,a,p,sun,5);
-        const head=P.proj(p);
-        if(head&&progress<1){
-          glow(b,head[0],head[1],188,gold);
-          spark(b,head[0],head[1],62,gold);
-        }
-        const tip=P.proj(a);
-        if(tip&&tip[2]>100)burst(b,tip[0],tip[1],progress,ice,130);
-      }
-      b.restore();
+  // Each dolly has an explicit subject. Hard cuts take us from the
+  // conveyor's teeth to the statues, then high enough to see the press.
+  function invasion(b,c,X,Y,t,show){
+    let eye,target;
+    if(t<95){
+      eye=[1131,1942-1352*rise(t,87,95),-2987];target=[0,344,-441];
+    }else if(t<106){
+      const v=rise(t,95,106);
+      eye=[-1193+391*v,387-114*v,-2074+489*v];target=[-832,123,-1462+449*v];
+    }else if(t<137){
+      const i=t<119?0:t<127?1:2,q=span(t,liftAt[i]-2,liftAt[i]+7);
+      const p=quarry[i];
+      eye=add(p,[sin(q*4)*414,177+462*q,-861-263*q]);
+      target=add(p,[0,122+(i===2?506:263)*q,-72]);
     }else{
-      const v=u-8,up=rise(v,0,5),fire=rise(v,3.6,7),breakup=rise(v,7.4,11);
-      const P=aim(orbit(-1.85+up*1.85,912-188*up+332*fire,332+287*up),
-        [0,318+434*up,0],0,lens);
-      valley(b,X,Y,P,t,0.72*(1-breakup),1);
-      const apex=P.proj([0,530,0]),target=P.proj([0,1100,0]);
-      for(let j=0;j<5;j++){
-        const q=rise(v,j*0.34,j*0.34+2.4);
-        const start=P.proj(orbit(j*tau/5,491,95));
-        if(start)laser(b,start,mix(start,apex,q),10*q*(1-fire),colors[j],t);
-      }
-      if(target){
-        foundry(b,target[0],target[1],196,t,1,breakup);
-        const tip=mix(apex,target,fire);
-        laser(c,apex,tip,64*fire*(1-breakup),gold,t);
-        for(const d of sides){
-          const path=seq(42,i=>{
-            const f=i/41,p=mix(apex,tip,f);
-            return [p[0]+d*74*sin(f*13-t*7)*sin(f*PI),p[1]];
-          });
-          ribbon(c,path,12,d<0?ice:gold,fire*(1-breakup));
-        }
-        burst(c,target[0],target[1],phase(v,7,10),gold,641);
-        for(let j=0;j<26;j++){
-          const q=rise(v,7+noise(j),10+noise(j+1)*2);
-          if(q<=0||q>=1)continue;
-          const p=polar(target[0],target[1]+q*q*Y*1.7,tau*j/26,q*(412+noise(j)*X));
-          wheel(b,...p,57*(1-q),j+t*3,q);
-        }
-      }
-      burst(c,apex[0],apex[1],phase(v,3.4,5.6),gold,323);
-      glow(c,apex[0],apex[1],374,gold,up*0.65);
+      const u=rise(t,137,149);
+      eye=[1613-2204*u,1142-792*u,-3637];target=[0,741-438*u,-990];
     }
+    if(t>=133&&t<140){
+      const q=rise(t,135,141);
+      target=[838-2143*q,908+935*sin(PI*q)-378*q,-825-531*q];
+      eye=add(target,[411*sin(q*PI),-321,-1458]);
+    }
+    if(t>=150){
+      const u=rise(t,150,158);
+      eye=[182*(1-u),142-45*u,-3258+396*u];target=[0,113-84*u,-2637];
+    }
+    const slam=windowed(t,146,147,148,151);
+    eye[1]+=slam*41*sin(t*29);
+    const o=stage(b,c,X,Y,t,eye,target,663,.64,[{at:[-850,227,-1312],col:red,power:3}]);
+    sky(o,.64);district(o);
+    for(const i of five){
+      if(i===2&&t>127)continue;
+      mill(o,[-857+i*718,0,-841+i*309],87+i*1.31,i%2?1:-1);
+    }
+    for(const i of [0,1,2])giant(o,i);
+    for(let j=0;j<27;j++){
+      const a=t*.72+j*2.4,h=423+183*sin(a)+j*11;
+      const p=arc(1059+21*j,a,h);
+      o.put(scout(),p,[.12,a-PI/2,.57],rise(t,95+j*.46,100+j*.46)*(1-rise(t,141,147)));
+    }
+    const drop=rise(t,140,148);
+    if(t>137){
+      o.put(press(),[0,2423-2235*drop,-1102],[0,t*.17,0],5.25);
+      for(const p of quarry)o.sparks(p,span(t,146,153),933,gold,149);
+    }
+    if(t>149){
+      o.put(gear(216,20),[0,27,-2652],[0,t,0]);
+      o.flare([0,48,-2652],242,gold,rise(t,150,155));
+    }
+    if(t>102){
+      const i=t<119?0:t<127?1:2;
+      for(const d of sides){
+        const a=t*1.34+d*1.57;
+        let p=add(quarry[i],[328*sin(a),378+197*cos(a),-249+122*cos(a)]);
+        if(t>=137)p=[d*(411-342*rise(t,141,155)),117+37*cos(a)-149*rise(t,153,158),-2652];
+        bank(o,show,d,p,.49*sin(a),1.49*rise(t,102,105),1-rise(t,152,158),1-rise(t,155,158));
+        o.sparks(add(quarry[i],[0,451,-134]),span(t,liftAt[i]+3,liftAt[i]+5),393,blue);
+      }
+    }
+    o.end();weather(o);
   }
-  async function land({robot}){
-    const m=robot.getScreenCTM();
-    if(!m)return;
-    const sc=theatre(),{X,Y,k,shoot}=sc,draw=rig(sc);
-    await shoot(56000,(b,c,t)=>{
-      if(t>=24&&t<44){
-        draw(0,0,1,0,1,t,0);
-        relay(b,c,X,Y,t);
-      }else{
-        const victory=t>=44,arrive=rise(t,0,4.8),dock=rise(t,4.7,7.3);
-        const lift=gate(t,9.3,12.1,21.5,24),hit=gate(t,13.1,14.1,18,20);
-        const back=rise(t,51.5,56),a=1-back;
-        const y=lerp(92+Y*(1-arrive)+42*hit,(m.f+266*m.d)/k-Y,back);
-        const x=lerp(hit*4*sin(t*32),(m.e+200*m.a)/k-X,back);
-        const s=lerp(1.1+0.15*hit+0.15*rise(t,44,48),m.a/k,back);
-        const base=y+s*269;
-        b.globalAlpha=c.globalAlpha=a;
-        const P=aim(orbit(0.33*sin(t*0.32),1390,425+389*(1-arrive)),[0,505,0],0,lens);
-        valley(b,X,Y,P,t,victory?0:0.72,1);
-        dais(b,X,Y,base,t,victory?1:hit);
-        const eye=[0,lerp(-Y-236,-min(353,Y*0.67),rise(t,5,11))];
-        if(!victory)foundry(b,...eye,147,t,lift);
-        const target=draw(x,y,s,lift,dock,t,a);
+
+  // The robot and the levers have one set of contact points. A lever tip
+  // follows its fist both when it takes the weight and when it turns.
+  const rig=n=>memo('robot'+n,()=>M.robotRig(n));
+  const look=()=>memo('look',()=>M.robotLook());
+  function pilot(o,show,place){
+    const {t,b,P,L,opts,items,put,flare}=o;
+    const dock=rise(t,159,165),pull=windowed(t,166,175,181,186);
+    const catchRay=windowed(t,187,194,225,231),aim=rise(t,230,237);
+    const r=rig(t<165?15:16);
+    const pose1={root:[0,-.37*pull,.06*sin(t)*pull],
+      legL:[-.51*pull,0,.23],shinL:[.81*pull,0,0],legR:[-.25*pull,0,-.26],
+      head:[-.27*catchRay,0,0]};
+    for(const d of sides){
+      const s=d<0?'R':'L';
+      pose1['arm'+s]=[.31+pull*.68+.85*catchRay+1.96*aim,0,d*(.58-.36*pull-.32*catchRay)];
+      pose1['fore'+s]=[.27+.51*pull+.24*catchRay,0,d*(-.38-.78*catchRay)];
+    }
+    const J=r.solve(place,pose1);
+    for(const item of r.faces(b,P,place,pose1,L,{...opts,look:look(),J}))items.push(item);
+    const elbows=[];
+    for(const d of sides){
+      const s=d<0?'R':'L';
+      const a=r.point(J,'fore'+s,[87*d,266,-29]),hand=J['hand'+s].at;
+      elbows.push(a);
+      if(t<165){
+        const p=add(a,[d*(1-dock)*(161+63*sin(t)),(1-dock)*319-162*sin(PI*dock),-46*(1-dock)]);
+        bank(o,show,d,p,d*(1-dock)*PI*2,1+1.3*(1-dock),0);
+      }
+      o.sparks(a,span(t,164.8,166.6),141);
+      flare(a,92,blue,windowed(t,164,165,166,168));
+      if(t<181){
+        const joint=[d*284,54,-132];
+        const tip=mid([d*288,372,-135],hand,windowed(t,164,168,176,180));
+        put(rod(joint,tip,13,A));put(rod(mid(joint,tip,.5),tip,8,H));
+        put(gear(61,12),joint,[PI/2,d*pull*PI,0]);put(memo('handle',()=>ball(23,G,8,6)),tip);
+      }
+    }
+    return mid(...elbows,.5);
+  }
+  function vault(o,show){
+    const {b,t,X,Y,put,flare}=o;
+    box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,'#030918','#103850','#110e25'));
+    const pull=rise(t,168,176);
+    put(memo('floor',()=>drum(486,51,N,40)),[0,-51,0]);
+    for(let j=0;j<16;j++){
+      const a=tau*j/16;
+      if(cos(a)<-.18)continue;
+      const p=arc(666,a),d=j%2?1:-1;
+      put(pylon(),p,[0,a,0],2.1);
+      put(gear(153,18),add(p,[0,354,0]),[PI/2,a,d*pull*PI*2]);
+      put(memo('strut',()=>join(brick(54,874,61,I),brick(11,799,71,H))),add(p,[0,1042,0]),[0,a,0]);
+    }
+    for(let j=0;j<5;j++){
+      const a=j*1.26+pull*PI;
+      put(gear(373+j*53,34),[0,-17-j*17,0],[0,a,0]);
+      put(jewel(j),arc(321,a,54),[PI/2,a,0]);
+      flare(arc(321,a,69),142,colors[j],pull);
+    }
+    for(let j=0;j<3;j++){
+      const p=[0,311,441+j*28];
+      put(gear(296+j*81,36),p,[PI/2,0,(j%2?1:-1)*(.16*t+pull*4)]);
+    }
+    pilot(o,show,{});
+  }
+  function worldCamera(t){
+    if(t<177){
+      const closer=windowed(t,161,165,170,176);
+      return [[281*sin(.42*t),319+128*cos(.53*t),-742+257*closer],[0,267,0],654];
+    }
+    if(t<188){
+      const a=rise(t,177,188);
+      return [[2874*cos(a*2),493+990*a,-3956],[0,217+472*sin(PI*a),-536],676];
+    }
+    if(t<197){
+      const a=rise(t,188,196);
+      return [[-642+995*a,432+325*(1-a),-1934],[0,517,-1012],679];
+    }
+    if(t<221){
+      const j=min(4,floor((t-197)/4.8)),q=frac((t-197)/4.8);
+      const p=seat(j,t);
+      const a=[-.76,.59,-.52,.88,-.65][j];
+      // Approach from the lit side, bank round the engraved rim. The
+      // next tower is the next cut rather than a trip through solid gold.
+      return [add(p,[(1-2*q)*a*527,129*sin(t*.9),-834+466*sin(PI*q)]),p,617];
+    }
+    if(t<229){
+      const q=rise(t,221,229);
+      return [[1267*sin(q*PI),3616,-1267*cos(q*PI)],[0,276,0],659];
+    }
+    const q=rise(t,229,242);
+    return [[2234*sin(q*PI*1.3),478+605*q,-4223+2431*sin(PI*q)],[0,795+271*q,0],709];
+  }
+  const core=()=>memo('solar',()=>M.raster(384,192,(u,v,q)=>{
+    const h=M.fbm(9*u,9*v,6,9,675);
+    q[0]=1;q[1]=.15+h*1.33;q[2]=rise(h,.33,.77);
+  }));
+  function weapon(b,c,X,Y,t,show){
+    const [eye,target,f]=worldCamera(t);
+    const slam=windowed(t,191,192,192.2,194);
+    eye[0]+=slam*22*sin(t*33);
+    const a=rise(t,226,236),sun=[0,603+a*516,0];
+    const o=stage(b,c,X,Y,t,eye,target,f,.8-.56*a,[
+      {at:[0,442,-1120],power:.42+slam*.81,reach:391,col:blue},
+      {at:sun,power:6*a,reach:1133,col:gold},
+      {at:seat(clamp(floor((t-197)/4.8),0,4),t),col:ivory,power:2,reach:400}]);
+    if(t<177)vault(o,show);
+    else{
+      sky(o,.74-.56*a);district(o);
+      const crank=rise(t,177,186),pressY=246+3011*crank;
+      if(t<197){
+        for(const i of [0,1,3,4])mill(o,[-857+i*718,0,-841+i*309],87,i%2?1:-1);
+        if(t<188)for(let k=0;k<3;k++)o.put(gear(663+k*486,62),[0,-28+k*8,0],[0,crank*(k%2?-1:1)*PI/2,0],1-rise(t,185,188));
+        o.put(press(),[0,pressY,-1046],[0,t*.17,0],5.25);
+        for(let j=0;j<15;j++)o.sparks(arc(961,j*2.4),span(t,177+j*.36,181+j*.36),682);
+      }
+      const recoil=rise(t,191,195);
+      const place={z:-957+84*recoil,y:29-811*(1-rise(t,178,185)),scale:1.46};
+      o.put(memo('deck',()=>join(drum(231,78,E,24),at(band(236,24,16,G),0,67,0))),
+        [0,place.y-78,place.z]);
+      const source=pilot(o,show,place);
+      const outlet=[0,pressY-144,-1046];
+      if(t>188&&t<227){
+        o.ray(outlet,source,60,red,rise(t,188,191.5));
+        o.flare(source,195,blue,.62*windowed(t,191,192,195,198));
+        o.sparks(source,span(t,191.3,194.6),381);
+        for(const d of sides)o.sparks([d*92,36,-911],span(t,191,196),346,blue);
+      }
+      if(t>=193&&t<231)circuit(o,source,193,4.8);
+      if(t>190&&t<199){
         for(const d of sides){
-          burst(c,x+d*97,y,phase(t,7.1,8.8),turquoise,160);
-          puffs(c,d*113,base,195,phase(t,13.6,16.2),3+d);
-        }
-        if(!victory){
-          const fire=gate(t,11.6,13.3,17.8,19.8),reverse=gate(t,18,19.8,23,24);
-          const end=mix(eye,target,rise(t,11.6,13.3));
-          laser(c,eye,end,fire*39,alarm,t);
-          if(hit){
-            for(const j of five){
-              const p=polar(...target,j*tau/5+t,126);
-              crest(c,j,...p,hit*0.52,-t);
-            }
-            ring(c,...target,181*hit,turquoise,6);
-            glow(c,...target,237,turquoise,0.73*hit);
-          }
-          for(const d of sides){
-            const edge=[d*X*1.14,Y*0.68];
-            laser(c,target,mix(target,edge,rise(t,18.4,21.3)),34*reverse,gold,t);
-          }
-          burst(c,...target,phase(t,13.25,15.3),ice,324);
-          burst(c,...target,phase(t,18.45,21.1),gold,387);
-        }else{
-          // The wings outlast the machine by a few seconds, then resolve
-          // into the five marks above the unmodified HQ robot.
-          const fan=gate(t,44,46.7,49.5,52.7);
-          opacity(b,fan*3,()=>{for(const d of sides)wing(b,d*87,y-123,d,1.42,1-fan,t,turquoise);});
-          glow(b,0,y-112,562,gold,fan*0.69);
-          for(const j of five){
-            const q=gate(t,45+j*0.52,46+j*0.52,51,53);
-            const p=polar(0,y-48,-PI/2+(j-2)*0.58,342);
-            glow(b,...p,97,colors[j],q);
-            crest(c,j,...p,q,0,colors[j]);
-          }
+          const amount=rise(t,191,192),v=add(source,[d*144,-21,18]);
+          o.ray(v,source,23,blue,amount);
+          o.flare(v,99,blue,.59*amount);
         }
       }
-      dust(c,X,Y,t,gold,0.43);
-      cut(c,X,Y,t,[0,24,32,44]);
-    }).finished;
+      if(a){
+        const p=o.P.proj(sun);
+        if(p)o.items.push({d:p[2],draw:()=>{
+          glow(b,p[0],p[1],822*a*f/p[2],gold,.86);
+          M.globe(b,o.P,sun,281*a,core(),{turn:[t*.29,t*.64,0],emit:1.36,air:gold,airy:1.3});
+        }});
+        for(let j=0;j<3;j++){
+          o.put(gear(337+j*57,41),sun,[1.41*sin(t*.91+j)* (1-rise(t,235,240)),t*.91+j,.55*cos(t+j)],a);
+        }
+        o.ray(hub,sun,129,gold,a);
+        o.ray(sun,[0,5167,0],192,gold,rise(t,238,241));
+        o.sparks(sun,span(t,237,242),1361,ivory,346);
+      }
+    }
+    o.end();weather(o);
   }
+  function home(b,c,X,Y,t){
+    const u=rise(t,259,264),near=windowed(t,264,267,270,272);
+    const eye=mid(mid([0,1805,-3724],survey,u),[0,681,-1594],near);
+    const target=mid(mid([0,353,0],focus,u),plaza,near);
+    const o=stage(b,c,X,Y,t,eye,target,704);
+    sky(o,0);district(o);gardens(o);sundial(o,true);
+    excavator(o,-472,-1429);
+    o.end();weather(o);
+  }
+  let held;
+  function bridge(b,c){
+    const page=pageLayer();
+    if(!page)return;
+    const host=svgEl('foreignObject',{width:innerWidth,height:innerHeight},page);
+    const pic=document.createElement('canvas');
+    pic.width=b.canvas.width;pic.height=b.canvas.height;
+    pic.style.cssText='width:100%;height:100%;display:block';
+    for(const plane of [b,c])pic.getContext('2d').drawImage(plane.canvas,0,0);
+    host.appendChild(pic);held=()=>page.remove();setTimeout(held,4000);
+  }
+  function play(start,ms,pieces,rotor){
+    const sc=theatre(),{X,Y}=sc;
+    const key=rotor&&sc.vector(root.SentaiKeys.renderKey('ohranger','after'),-120,-228,240,545);
+    const show=rotor?null:guards(sc);
+    for(const p of pieces)p.style.visibility='hidden';
+    let last;
+    const job=sc.shoot(ms,(b,c,s)=>{
+      if(held){held();held=null;}
+      const t=start+s*(start===ACT2?(ACT3-ACT2)*1000/ms:1);
+      last=[b,c];
+      if(key)sc.place(key,0,0,1,0,0);
+      if(show)for(const d of sides)show(d,0,0,1,0,0);
+      if(t<59){
+        ancient(b,c,X,Y,t);
+        if(t>54){
+          const v=rise(t,54,59);
+          sc.place(key,86*(1-v),126-34*v,.22+.79*v,2*PI*(1-v),rise(t,54,55));
+        }
+      }
+      else if(t<74)lock(b,c,X,Y,t,key,sc);
+      else if(t<87)orbit(b,c,X,Y,t,false);
+      else if(t<158)invasion(b,c,X,Y,t,show);
+      else if(t<242)weapon(b,c,X,Y,t,show);
+      else if(t<259)orbit(b,c,X,Y,t,true);
+      else home(b,c,X,Y,t);
+      lens(c,X,Y,t);
+      const opacity=windowed(t,0,1,271,274);
+      b.canvas.style.opacity=c.canvas.style.opacity=String(opacity);
+      kit.canvas.cover(t>1.1&&t<270.9);
+    },()=>{for(const p of pieces)p.style.visibility='';});
+    const hold=()=>{if(last)bridge(...last);};
+    return {finished:job.finished,stop:()=>{hold();job.stop();},hold};
+  }
+  async function charge({rotor}){
+    const job=play(0,ACT2*1000,[],rotor);await job.finished;job.hold();
+  }
+  const flight={duration:(ACT3-ACT2)*1000,wake:false,trail:({duration,pieces})=>play(ACT2,duration,pieces).stop,
+    land:()=>play(ACT3,(END-ACT3)*1000,[]).finished};
   const reduced=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const flight={duration:50000,wake:false,trail,land};
   themes.ohranger={get charge(){return reduced()?undefined:charge;},get flight(){return reduced()?undefined:flight;}};
 })(typeof window!=='undefined'?window:globalThis);
