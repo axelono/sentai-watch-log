@@ -8,6 +8,7 @@ import { layBook, bookInVault } from './logbook.js';
 import { hangClock } from './clock.js';
 import { setUpRoom, dressRoom } from './room.js';
 import { showLogButton } from './log-button.js';
+import { showFilms } from './films.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
 import { PREMISES } from './premises.js';
@@ -25,7 +26,7 @@ if (piecesOn(asked(location.search) ?? new Date()).has('spooky')) {
 }
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
-  sampleBook?.(seasons);
+  if (sampleBook) { sampleBook(seasons, specials); current = {id: seasons.find(s => s.status === 'watching')?.id}; }
   if (sampleRanking) rankings = sampleRanking(rankings, seasons);
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
   showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
@@ -68,15 +69,12 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     showProgress('episodes', active);
     showProgress('assembly', active);
   }
-  const currentSpecial = specials.find(s => s.id === current?.id);
-  const done = specials.filter(s => s.status === 'done').length;
-  byId('specials').textContent = 'Specials · ' + done + ' / ' + specials.length + ' complete'
-    + (currentSpecial ? ' · Current: ' + currentSpecial.title : '');
+  showFilms(seasons, specials);
   showLogButton(seasons, specials, current);
 
   // The launch season (Zenkaiger, DESIGN.md "The ending") installs no part: its key launches the finished robot, and it
-  // counts as complete only once the specials watched after it are done too, since it fires when the log is finished.
-  const finished = s => s.status === 'done' && (!s.launch || specials.filter(x => x.after === s.id).every(x => x.status === 'done'));
+  // counts as complete only once every film is watched too, since it fires when the log is finished.
+  const finished = s => s.status === 'done' && (!s.launch || specials.every(x => x.status === 'done'));
   const completed = seasons.filter(finished);
   const pending = installationsSinceLastVisit(completed);
   // the book of the season being watched, or of one just finished until its key takes it down to the vault
@@ -144,7 +142,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const showBench = () => renderBench(active, number, partName, installed.size > 0);
   // An episode was logged: the crew does its share of the part, close up on the workbench and in the hangar behind it.
   if (dataFile === 'data/sample.json') addEventListener('sentai:sample-log', () => { if (!working() || active.watched >= active.episodes - 1) return; active.watched++; showProgress('assembly', active); dispatchEvent(new CustomEvent('sentai:logged', {detail: active})); });
-  addEventListener('sentai:logged', ({detail}) => { if (detail !== active) return; base?.update(baseState()); base?.work(detail.watched - 1); });
+  addEventListener('sentai:logged', ({detail}) => { showFilms(seasons, specials); if (detail !== active) return; base?.update(baseState()); base?.work(detail.watched - 1); });
   function centerSlot(slot) {
     rack.scrollLeft = slot.offsetLeft - (rack.clientWidth - slot.offsetWidth) / 2;
   }

@@ -662,6 +662,32 @@ describe('log button', () => {
     await close();
   });
 
+  // Films are a log of their own (js/films.js): a ticket from the episode they came out after, which never holds up the button
+  test('a film comes out as a ticket after its episode, tears off when it is watched, and never blocks the button', { timeout: 60_000 }, async () => {
+    const film = 'denshi-sentai-denziman-the-movie';
+    const { page, headline, sent, tap, close } = await logOf('episode denziman 22');
+    assert.equal(await page.locator('.ticket').count(), 0);
+    assert.match(await page.locator('#specials').textContent(), /Next one after EP 23/);
+    await tap();
+    await page.locator(`.ticket[data-film="${film}"]`).waitFor({ timeout: 20_000 });
+    await page.waitForFunction(() => document.querySelector('#log-next .log-ep')?.textContent === 'EP 24', null, { timeout: 20_000 });
+    await page.waitForFunction(() => !document.querySelector('#log-next').dataset.state, null, { timeout: 20_000 });
+    await page.evaluate(() => document.querySelector('.ticket').click());
+    await page.locator('.ticket').waitFor({ state: 'detached', timeout: 20_000 });
+    assert.deepEqual(await sent(), ['episode denziman 23', 'special ' + film]);
+    assert.match(await page.locator('#specials').textContent(), /1 \/ \d+ watched/);
+    assert.equal(await headline(), 'EP 24');
+    await close();
+  });
+
+  test('a season ends with its film unwatched: the button goes on to the next season and the ticket stays', { timeout: 60_000 }, async () => {
+    const { page, headline, close } = await logOf('episode denziman 51');
+    assert.equal(await headline(), 'EP 1');
+    assert.match(await page.locator('#log-next .log-season').textContent(), /Sun Vulcan/);
+    assert.equal(await page.locator('.ticket').count(), 1);
+    await close();
+  });
+
   test('a page opened again right after a log shows the next episode, not the old one', async () => {
     const { page, now, headline, close } = await logOf('episode denziman 11');
     assert.equal(await headline(), 'EP 12');
