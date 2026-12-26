@@ -246,16 +246,34 @@
   const greyL = lazy(() => lamps({ sun: { dir: norm([-0.55, 0.75, -0.5]), col: '#e2d2ba', power: 0.62 }, sky: '#a89c90', ground: '#4c443c', amb: 0.5, haze: ['#94877a', 420, 3000, 0.86] })), dayL = lazy(() => lamps({ sun: { dir: norm([-0.55, 0.75, -0.5]), col: '#fff1d2', power: 1.12 }, sky: '#c2e4ff', ground: '#86a85c', amb: 0.5, haze: ['#c6e6f2', 1400, 7000, 0.62] }));
   function worldL(T) { const u = skyU(T), a = greyL(), b = dayL(); if (u <= 0) return a; if (u >= 1) return b; return { ...a, sun: { dir: a.sun.dir, col: tint(a.sun.col, b.sun.col, u), power: lerp(a.sun.power, b.sun.power, u) }, sky: tint(a.sky, b.sky, u), ground: tint(a.ground, b.ground, u), haze: [tint(a.haze[0], b.haze[0], u), lerp(420, 1400, u), lerp(3000, 7000, u), lerp(0.86, 0.62, u)] }; }
 
+  // Smoke is soft, so it is laid in a small picture first and that is drawn once, over the whole screen: the same billows, a
+  // fraction of the painting. One small picture for each use, made again when the canvas changes size. draw(g, reach) tells reach
+  // where each billow lies (x, y, half width, half height), and only that much is laid over the film.
+  const mists = {};
+  function misted(id, c, draw, k = 3) {
+    const W = c.canvas.width, H = c.canvas.height, w = ceil(W / k), h = ceil(H / k), m = mists[id] ||= document.createElement('canvas'); if (m.width !== w || m.height !== h) { m.width = w; m.height = h; }
+    const g = m.getContext('2d'), t = c.getTransform(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(t.a / k, 0, 0, t.d / k, t.e / k, t.f / k);
+    draw(g, (x, y, rx, ry) => { x0 = min(x0, x - rx); x1 = max(x1, x + rx); y0 = min(y0, y - ry); y1 = max(y1, y + ry); }); if (x1 <= x0) return;
+    const X0 = clamp(floor((x0 * t.a + t.e) / k) - 1, 0, w), X1 = clamp(ceil((x1 * t.a + t.e) / k) + 1, 0, w), Y0 = clamp(floor((y0 * t.d + t.f) / k) - 1, 0, h), Y1 = clamp(ceil((y1 * t.d + t.f) / k) + 1, 0, h); if (X1 <= X0 || Y1 <= Y0) return;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(m, X0, Y0, X1 - X0, Y1 - Y0, X0 * k, Y0 * k, (X1 - X0) * k, (Y1 - Y0) * k); c.restore();
+  }
+
+  const farC = u => lerpC(u, '#9c8f80', '#c4cac4', '#bfe2c8');
   function sky(c, P, T) {
-    const u = skyU(T), q = seen, h = clamp(P.horizon, q.y0 - 400, q.y1 + 900), g = c.createLinearGradient(0, h - 1500, 0, h + 20); g.addColorStop(0, lerpC(u, '#37322e', '#5f7280', '#2f8ad6')); g.addColorStop(0.55, lerpC(u, '#6a6057', '#93a4ac', '#86c8ef')); g.addColorStop(1, lerpC(u, '#a59786', '#c8d0cc', '#eaf8f2')); c.fillStyle = g; c.fillRect(q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0);
+    const u = skyU(T), q = seen, h = clamp(P.horizon, q.y0 - 400, q.y1 + 900), g = c.createLinearGradient(0, h - 1500, 0, h + 20); g.addColorStop(0, lerpC(u, '#37322e', '#5f7280', '#2f8ad6')); g.addColorStop(0.55, lerpC(u, '#6a6057', '#93a4ac', '#86c8ef')); g.addColorStop(1, lerpC(u, '#a59786', '#c8d0cc', '#eaf8f2')); c.fillStyle = g; c.fillRect(q.x0, q.y0, q.x1 - q.x0, clamp(h + 32, q.y0, q.y1) - q.y0);
     const s = farPoint(P, -0.62, 0.5); if (s) { glow(c, s[0], s[1], 520, lerpC(u, '#d8b890', '#fff2c8', '#fff6d0'), 0.28 + 0.5 * u); disc(c, s[0], s[1], 58, rgba(lerpC(u, '#cdb79a', '#fff8dc'), 0.25 + 0.7 * u)); }
     if (T > 148) bow(c, P, rise(T, 150, 155));
     // Far ridges, and the lid of smoke over everything.
     for (let k = 0; k < 3; k++) { const pts = []; for (let i = -9; i <= 9; i++) { const az = P.yaw + i * 0.13, w = noise(k * 40 + 3), e = 0.05 + (2 - k) * 0.045 + 0.04 * sin(az * (5 + k * 2) + k * 2 + w) + 0.024 * sin(az * (13 + 3 * k) + k), p = farPoint(P, az, e); if (p) pts.push([p[0], p[1]]); } if (pts.length > 2) { c.beginPath(); trace(c, pts); c.lineTo(pts[pts.length - 1][0], h + 30); c.lineTo(pts[0][0], h + 30); c.closePath(); c.fillStyle = lerpC(u, ['#93877a', '#857a6e', '#756b61'][k], ['#aebcb8', '#98aaa4', '#80958a'][k], ['#a9d3d8', '#86c0ac', '#62a877'][k]); c.fill(); } }
-    lidOf(c, P, T, u);
+    // Seen from up on the stack, or along the scrubbed lane, the ground runs out to the skyline: there it ends in smog, with far ridges standing in it.
+    misted('lid', c, (g, reach) => lidOf(g, P, T, u, reach), 5);
+    const up = T > ACT2 && T < 77.4 ? 0.85 : T < 130.6 ? rise(P.pos[1], 230, 400) : 0; if (up > 0) {
+      const far1 = farC(u), hz = (y, a) => { const g1 = c.createLinearGradient(0, h - y, 0, h + 2); [0, 0.3, 0.62, 1].forEach((x, i) => g1.addColorStop(x, rgba(far1, a * [0, 0.2, 0.62, 1][i]))); c.fillStyle = g1; c.fillRect(q.x0, h - y, q.x1 - q.x0, y + 2); }; hz(P.pos[1] > 200 ? 330 : 200, up);
+      for (let k = 0; k < 2; k++) { const pts = []; for (let i = -9; i <= 9; i++) { const az = P.yaw + i * 0.13, p = farPoint(P, az, 0.07 + (1 - k) * 0.055 + 0.036 * sin(az * (5 + k * 3) + k * 2) + 0.02 * sin(az * (14 + 3 * k) + k)); if (p) pts.push([p[0], p[1]]); } if (pts.length < 3) continue; const g1 = c.createLinearGradient(0, h - 150, 0, h), dark = tint(far1, lerpC(u, '#5c534b', '#7d8f8a', '#7d8f8a'), k ? 0.5 : 0.32); g1.addColorStop(0, rgba(dark, up)); g1.addColorStop(0.35, rgba(dark, up)); g1.addColorStop(1, rgba(far1, up)); c.beginPath(); trace(c, pts); c.lineTo(pts[pts.length - 1][0], h + 2); c.lineTo(pts[0][0], h + 2); c.closePath(); c.fillStyle = g1; c.fill(); }
+    }
   }
-  function lidOf(c, P, T, u) { // smoke that spreads under the sky; it whitens, and thins into fair-weather clouds
-    const w = rise(T, CAP + 3, RAIN + 3), thinU = rise(T, 140, 152); for (let i = 0; i < 30; i++) { const n = noise(i + 11), az = -PI + tau * frac(i * 0.618 + 0.13 * n) + T * 0.0022 * (1 + n), el = 0.38 + 0.6 * noise(i + 60), p = farPoint(P, az, el); if (!p) continue; const s = (460 + 520 * n), a = lerp(0.66, i % 3 ? 0.55 * (1 - thinU) : 0.9, max(u * 0.75, w)); if (p[0] < seen.x0 - s || p[0] > seen.x1 + s || p[1] < seen.y0 - s || p[1] > seen.y1 + s) continue; c.save(); c.translate(p[0], p[1]); c.scale(1.5, 0.62); if (w < 1) billow(c, puffs()[i % 3], 0, 0, s, a * (1 - w), i); if (w > 0) billow(c, whites()[i % 3], 0, 0, s * (1 - 0.25 * thinU), a * w, i); c.restore(); }
+  function lidOf(c, P, T, u, reach) { // smoke that spreads under the sky; it whitens, and thins into fair-weather clouds
+    const w = rise(T, CAP + 3, RAIN + 3), thinU = rise(T, 140, 152); for (let i = 0; i < 30; i++) { const n = noise(i + 11), az = -PI + tau * frac(i * 0.618 + 0.13 * n) + T * 0.0022 * (1 + n), el = 0.38 + 0.6 * noise(i + 60), p = farPoint(P, az, el); if (!p) continue; const s = (460 + 520 * n), a = lerp(0.66, i % 3 ? 0.55 * (1 - thinU) : 0.9, max(u * 0.75, w)); if (p[0] < seen.x0 - s || p[0] > seen.x1 + s || p[1] < seen.y0 - s || p[1] > seen.y1 + s) continue; reach(p[0], p[1], s * 2.5, s * 1.05); c.save(); c.translate(p[0], p[1]); c.scale(1.5, 0.62); if (w < 1) billow(c, puffs()[i % 3], 0, 0, s, a * (1 - w), i); if (w > 0) billow(c, whites()[i % 3], 0, 0, s * (1 - 0.25 * thinU), a * w, i); c.restore(); }
   }
   function bow(c, P, a) { const cols = ['#ff6a5a', '#ffb04a', '#ffe85a', '#7ade7a', '#5ab4ff', '#a07aff'], o = farPoint(P, 0.34, -0.12); if (!o) return; c.save(); c.globalAlpha = 0.4 * a; c.lineWidth = 15 * P.f / 900; cols.forEach((k, i) => { c.beginPath(); c.arc(o[0], o[1], (0.62 - i * 0.0165) * P.f, PI, tau); c.strokeStyle = k; c.stroke(); }); c.restore(); }
 
@@ -266,7 +284,7 @@
   function groundPath(c, P, pts) { let v = pts.map(p => P.view(p)); if (v.every(p => p[2] < P.near + 2)) return false; if (v.some(p => p[2] < P.near + 2)) { v = clipNear(v, P.near + 2); if (!v || v.length < 3) return false; } trace(c, v.map(P.screen)); c.closePath(); return true; }
   const SPOTS = list(46, i => [(noise(i + 5) - 0.5) * 1500, -420 + 1500 * noise(i + 77), 40 + 110 * noise(i + 131), noise(i + 9)]);
   function ground(c, P, T) {
-    const q = seen, h = P.horizon, u = skyU(T), wet = rise(T, RAIN + 3, RAIN + 9.5), near = '#5f574e', far1 = lerpC(u, '#9c8f80', '#c4cac4', '#bfe2c8'); if (h > q.y1) return;
+    const q = seen, h = P.horizon, u = skyU(T), wet = rise(T, RAIN + 3, RAIN + 9.5), near = '#5f574e', far1 = farC(u); if (h > q.y1) return;
     const y0 = max(q.y0, h), fillG = (a, b2) => { const g = c.createLinearGradient(0, h, 0, h + 620 * P.f / 900 * (0.3 + min(1.6, P.pos[1] / 160))); g.addColorStop(0, a); g.addColorStop(0.22, tint(a, b2, 0.55)); g.addColorStop(1, b2); return g; };
     c.fillStyle = fillG(tint(far1, '#8cc65c', wet * 0.55), tint(near, '#6cae3c', wet)); c.fillRect(q.x0, y0, q.x1 - q.x0, q.y1 - y0 + 4);
     if (wet < 1) { c.fillStyle = rgba('#38322c', 0.2 * (1 - wet)); c.beginPath(); for (const s of SPOTS) groundPath(c, P, ringW(s[0], s[1], s[2], s[2] * 0.7, 18)); c.fill(); }
@@ -317,8 +335,8 @@
   }
 
   // ---- The plume: born at the mouth, carried off to the right. The last of it leaves when the lid is on. ----
-  function plume(out, c, P, T, mouth = [S[0], 668, S[2]]) {
-    const step = LITE ? 0.34 : 0.24, life = 9; out.push({ d: away(P, [S[0], 760, S[2] + 60]), draw: () => { for (let k = floor(T / step); k > (T - life) / step; k--) { const t0 = k * step, a = T - t0; if (t0 > CAP) continue; const n = noise(k), u = a / life, y = mouth[1] + 260 * a * (1 - 0.32 * u), x = mouth[0] + 260 * u * u * life * 0.62 + (n - 0.5) * 60 * u * 5, z = mouth[2] + 60 * u + (noise(k + 7) - 0.5) * 300 * u, p = P.proj([x, y, z]); if (!p) continue; const s = (74 + 620 * u ** 0.8) * P.f / p[2]; billow(c, puffs()[k % 3], p[0], p[1], s, 0.95 * (1 - rise(u, 0.55, 1)) * min(1, a * 6), n * 6 + a * 0.12); } } });
+  function plume(out, c0, P, T, mouth = [S[0], 668, S[2]]) {
+    const step = LITE ? 0.34 : 0.24, life = 9; out.push({ d: away(P, [S[0], 760, S[2] + 60]), draw: () => misted('plume', c0, (c, reach) => { for (let k = floor(T / step); k > (T - life) / step; k--) { const t0 = k * step, a = T - t0; if (t0 > CAP || !(a > 0)) continue; const n = noise(k), u = a / life, y = mouth[1] + 260 * a * (1 - 0.32 * u), x = mouth[0] + 260 * u * u * life * 0.62 + (n - 0.5) * 60 * u * 5, z = mouth[2] + 60 * u + (noise(k + 7) - 0.5) * 300 * u, p = P.proj([x, y, z]); if (!p) continue; const s = (74 + 620 * u ** 0.8) * P.f / p[2]; reach(p[0], p[1], s * 1.68, s * 1.68); billow(c, puffs()[k % 3], p[0], p[1], s, 0.95 * (1 - rise(u, 0.55, 1)) * min(1, a * 6), n * 6 + a * 0.12); } }) });
   }
   // Rain: clean, bright, slanting a little; it leaves rings.
   const rainU = T => hold(T, RAIN - 0.2, RAIN + 2, 141, 146.5);
@@ -514,7 +532,7 @@
       const boop = bump(T, 47.4, 48.1), bw = hold(T, 47, 47.35, 48.1, 48.5); if (bw > 0) pad(1, mid([27, 14, -36], [18, 20 + 6 * boop, -36 - 13 * boop], bw)); const sad = hold(T, 48.2, 48.7, 49.2, 49.7); h.tilt = 0.75 * sad; h.mouth = lerp(h.mouth, -0.9, sad); h.look = [h.look[0], h.look[1] - 0.8 * sad]; if (T > 49.2) { const r0 = h.pads.map(q => q.p), w = rise(T, 49.2, 49.6); scrubPads(T); h.pads.forEach((q, i) => { q.p = mid(r0[i], q.p, w); }); h.tilt = -0.25 * rise(T, 49.4, 49.9); }
       if (sh > 0) h.bend = sin(T * 30) * sh;
     } else if (T < 98) { // scrubbing, the soot, the lid
-      const e = 0.35, p = SWEEP(T), a = SWEEP(T - e), b = SWEEP(T + e), v = hypot(b[0] - a[0], b[1] - a[1]) / (2 * e), still = 1 - unit(v / 26); let yw = yawTo(b[0] - a[0], b[1] - a[1]); const nose = faceTo([-276, 50], [-239, 83]), near = T < 52 ? 1 - rise(T, 49.8, 51) : T > 79 && T < 86.2 ? rise(T, 80, 81) * (1 - rise(T, 85.8, 86.2)) : T > 90 ? rise(T, 90.2, 91) : 0; const dy = ((nose - yw) % tau + tau + PI) % tau - PI; yw += dy * near; h.at = [p[0], 0, p[1]]; const busy = T < 80.6 ? 1 - near * (T > 78 ? 1 : 0) : T > 86 && T < 90.4 ? 1 : 0;
+      const e = 0.35, p = SWEEP(T), a = SWEEP(T - e), b = SWEEP(T + e), v = hypot(b[0] - a[0], b[1] - a[1]) / (2 * e), still = 1 - unit(v / 26); let yw = yawTo(b[0] - a[0], b[1] - a[1]); const nose = faceTo([-276, 50], [-239, 83]), near = T < 52 ? 1 - rise(T, 49.8, 51) : T > 79 && T < 86.2 ? rise(T, 80, 81) * (1 - rise(T, 85.8, 86.2)) : T > 90 ? rise(T, 90.2, 91) : 0; const dy = ((nose - yw) % tau + tau + PI) % tau - PI; { const e1 = shotAt(T, 1, 2).pos, d1 = ((yawTo(e1[0] - p[0], e1[2] - p[1]) - yw) % tau + tau + PI) % tau - PI; if (T > 50.4 && T < 77.4) yw += 0.55 * sin(clamp(d1, -PI, PI) / 2) * rise(T, 50.4, 51.4); } yw += dy * near; h.at = [p[0], 0, p[1]]; const busy = T < 80.6 ? 1 - near * (T > 78 ? 1 : 0) : T > 86 && T < 90.4 ? 1 : 0;
       h.roll = 60 * T; if (near > 0.98) h.roll = 60 * 80; h.R = turn(0.025 * sin(T * 12) * busy, yw, 0.05 * sin(T * 9) * busy); h.squash += 0.04 * sin(T * 12) * busy; h.mouth = 0.9; h.clean = 0.12 + 0.2 * rise(T, 55, 78) * (1 - rise(T, 86, 92)); if (busy > 0.5 || T < 52) scrubPads(T); h.look = [0.5 * sin(T * 1.3) * busy, -0.3 * busy]; h.umb = 0;
       if (T > 80.4 && T < 84.4) { const u = hold(T, 80.6, 81.2, 82.6, 83); h.rag = mid([-23, 84, 30], [12 * sin(T * 9), 40 + 4 * cos(T * 9), -46], u); h.look = [0.4 * sin(T * 9) * u, -0.6 * u]; const c1 = hold(T, 82.9, 83.5, 84, 84.4); h.low = 0.45 * c1; h.squash += 0.1 * bump(T, 83, 83.8); h.R = mul(h.R, turn(0.09 * c1, 0, 0)); h.puffed = bump(T, 83.3, 84); }
       if (T > 84.2 && T < 86.4) { const u = rise(T, 84.6, 85.2); h.look = [0.2, u]; h.R = mul(h.R, turn(0.17 * u * (1 - rise(T, 85.9, 86.3)), 0, 0)); h.open = T < 84.7 ? [1, 1 - bump(T, 84.25, 84.7)] : 1; h.mouth = lerp(0.9, -0.7, u); h.tilt = 0.6 * u; }
@@ -562,9 +580,10 @@
   function clunks(c, P, T, J) { for (const [k, i] of [['R', 0], ['L', 1]]) barsM()[i].forEach((b, n) => { const t = T - LOCKS[k][n]; if (t < 0 || t > 1.5) return; const p = P.proj(rigM().point(J, 'arm' + k, add(b.m, [sides[i] * 14, 0, -20]))); if (!p) return; const s = P.f / p[2]; lay(c, () => { glow(c, p[0], p[1], 90 * s * rise(t, 0, 0.12), '#ffe09a', 0.7 * (1 - rise(t, 0.15, 1.2))); for (let j = 0; j < 30; j++) { const a = noise(j + n * 40) * tau, r = (24 + 80 * noise(j + 9)) * (1 - (1 - min(1, t)) ** 2) * s; disc(c, p[0] + cos(a) * r, p[1] + sin(a) * r + 36 * t * t * s, (1.4 + 2.4 * noise(j + 3)) * s * (1 - t / 1.5), j % 3 ? '#ffd56a' : '#fffbe8'); } }); }); }
 
   // ---- What flies: suds and bubbles, soot shaken off, steam. ----
-  function suds(c, P, T) {
-    if (T < 49.3 || T > 84) return; const step = LITE ? 0.11 : 0.07; for (let k = floor(T / step); k > (T - 3) / step; k--) { const t0 = k * step, a = T - t0; if (t0 > SCRUB1 || t0 < 49.4) continue; const n = noise(k), p = SWEEP(t0 + 0.35), foam1 = k % 3 === 0, x = p[0] + (n - 0.5) * 66, z = p[1] + (noise(k + 9) - 0.5) * 66; if (foam1) { const q = P.proj([x, 7, z]); if (q) { const r = (9 + 9 * n) * P.f / q[2] * min(1, a * 6) * (1 - rise(a, 0.7, 2)); if (r > 1) { disc(c, q[0], q[1], r, 'rgba(255,255,255,.9)'); disc(c, q[0] + r * 0.8, q[1] + r * 0.2, r * 0.66, 'rgba(238,248,255,.9)'); disc(c, q[0] - r * 0.8, q[1] + r * 0.24, r * 0.55, 'rgba(246,252,255,.9)'); } } continue; }
-      const q = P.proj([x + 14 * sin(a * 2 + n * 9), 16 + 52 * a + 10 * n, z]); if (!q) continue; bubble(c, q[0], q[1], (5 + 11 * noise(k + 4)) * min(1, a * 3) * P.f / q[2], 1 - rise(a, 2.6, 3), n); }
+  function suds(out, c, P, T, h) { // each in the scene's order, so what it has driven through floats behind it; it changes sides softly
+    const dh = away(P, h.at), add2 = (d, draw) => { const w = unit((dh + 26 - d) / 44); if (w < 1) out.push({ d: max(d, dh + 70), draw }); if (w > 0) out.push({ d: min(d, dh - 70), draw: () => { c.save(); c.globalAlpha *= w; draw(); c.restore(); } }); };
+    if (T < 49.3 || T > 84) return; const step = LITE ? 0.11 : 0.07; for (let k = floor(T / step); k > (T - 3) / step; k--) { const t0 = k * step, a = T - t0; if (t0 > SCRUB1 || t0 < 49.4) continue; const n = noise(k), p = SWEEP(t0 + 0.35), foam1 = k % 3 === 0, x = p[0] + (n - 0.5) * 66, z = p[1] + (noise(k + 9) - 0.5) * 66; if (foam1) { const q = P.proj([x, 7, z]); if (q) { const r = (9 + 9 * n) * P.f / q[2] * min(1, a * 6) * (1 - rise(a, 0.7, 2)); if (r > 1) add2(away(P, [x, 7, z]), () => { disc(c, q[0], q[1], r, 'rgba(255,255,255,.9)'); disc(c, q[0] + r * 0.8, q[1] + r * 0.2, r * 0.66, 'rgba(238,248,255,.9)'); disc(c, q[0] - r * 0.8, q[1] + r * 0.24, r * 0.55, 'rgba(246,252,255,.9)'); }); } continue; }
+      const w = [x + 14 * sin(a * 2 + n * 9), 16 + 52 * a + 10 * n, z], q = P.proj(w); if (!q) continue; add2(away(P, w), () => bubble(c, q[0], q[1], (5 + 11 * noise(k + 4)) * min(1, a * 3) * P.f / q[2], 1 - rise(a, 2.6, 3), n)); }
   }
   function bubble(c, x, y, r, a, n) { if (r < 1 || a <= 0) return; c.save(); c.globalAlpha *= a; const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); g.addColorStop(0, 'rgba(255,255,255,.05)'); g.addColorStop(0.75, 'rgba(190,232,255,.16)'); g.addColorStop(1, n > 0.5 ? 'rgba(255,190,236,.6)' : 'rgba(170,240,255,.65)'); c.beginPath(); c.arc(x, y, r, 0, tau); c.fillStyle = g; c.fill(); c.lineWidth = max(1, r * 0.07); c.strokeStyle = 'rgba(255,255,255,.7)'; c.stroke(); c.beginPath(); c.arc(x, y, r * 0.72, -2.6, -1.9); c.lineWidth = max(1.4, r * 0.15); c.strokeStyle = 'rgba(255,255,255,.95)'; c.stroke(); c.restore(); }
   function puffsOf(c, P, T, t0, at, v, n, size, pics, a = 0.8, life = 1.6) { const t = T - t0; if (t < 0 || t > life) return; for (let i = 0; i < n; i++) { const m = noise(i + t0 * 7), q = P.proj([at[0] + v[0] * t * (0.5 + m) + (noise(i + 5) - 0.5) * 34 * t, at[1] + v[1] * t * (0.6 + 0.6 * m), at[2] + v[2] * t * (0.5 + m) + (noise(i + 8) - 0.5) * 34 * t]); if (q) billow(c, pics[i % 3], q[0], q[1], size * (0.5 + 1.5 * t) * (0.6 + 0.7 * m) * P.f / q[2], a * (1 - t / life) * min(1, t * 9), m * 6); } }
@@ -582,16 +601,19 @@
   const M1 = (...k) => { const f = route(k); return T => f(T); }, HX = [-430, -170];
   // Beside the little one as it works: the eye and the aim go with it, smoothly.
   const withIt = (...k) => { const f = route(k); return T => { let x = 0, z = 0; for (let i = -4; i <= 4; i++) { const p = SWEEP(T + i * 0.22); x += p[0] / 9; z += p[1] / 9; } const v = f(T); return [x + v[0], v[1], z + v[2], x + v[3], v[4], z + v[5], v[6]]; }; };
+  // Ahead of it, so its face is what we see and the colour spreads out behind: [t, side (degrees, from +x towards +z), how far, how high, lens].
+  const ahead = (...k) => withIt(...k.map(([t, a, d, y, f]) => { const x = d * cos(a * PI / 180), z = d * sin(a * PI / 180); return [t, [x, y, z, -x * 0.12, 46, -z * 0.12, f]]; }));
   const SHOTS = [
     [0, LOCKCAM], [4.9, INCAM], [23.6, HEARTCAM],
     [OUT, M1([OUT, [-442, 92, -262, -421, 86, -205, 900]], [36.4, [-430, 92, -272, -424, 84, -205, 860]], [38.8, [-366, 88, -420, -424, 90, -180, 820]]), 120],
     [38.8, M1([38.8, [-640, 128, -520, -180, 210, 460, 700]], [42.2, [-600, 150, -470, -120, 210, 500, 720]]), 260],
     [42.2, M1([42.2, [-190, 46, -230, -300, 60, 20, 720]], [44.4, [-196, 46, -200, -262, 60, 70, 760]], [46.2, [-200, 44, -170, -244, 58, 84, 800]]), 250],
     [46.2, M1([46.2, [-148, 104, 40, -258, 48, 62, 760]], [48.2, [-152, 100, 44, -262, 48, 60, 820]], [ACT2, [-150, 104, 36, -258, 46, 60, 760]]), 170],
-    [ACT2, withIt([ACT2, [30, 56, -220, 40, 46, 40, 760]], [52.6, [60, 60, -230, 30, 48, 50, 740]], [54.4, [80, 64, -230, 0, 50, 50, 740]]), 250],
-    [54.4, withIt([54.4, [150, 70, -170, -40, 52, 40, 740]], [57.4, [170, 84, -150, -50, 54, 60, 720]], [60, [130, 96, -210, -30, 50, 60, 720]], [62.4, [70, 96, -250, 0, 52, 60, 720]]), 260],
-    [62.4, withIt([62.4, [-60, 60, -210, 40, 64, 60, 720]], [66, [-70, 66, -220, 30, 64, 60, 720]], [69.6, [-120, 70, -220, 20, 66, 60, 720]]), 240],
-    [69.6, withIt([69.6, [-60, 90, 240, 10, 50, -60, 720]], [72.2, [-70, 100, 230, 10, 46, -70, 720]]), 200], [72.2, withIt([72.2, [180, 90, 190, 0, 50, 0, 720]], [75, [190, 92, 170, -10, 50, 10, 720]], [77.4, [230, 104, 120, -10, 50, 20, 700]]), 230],
+    [ACT2, ahead([ACT2, -52, 216, 62, 740], [52.6, -30, 222, 66, 740], [54.4, -22, 226, 70, 740]), 230],
+    [54.4, ahead([54.4, -4, 214, 72, 740], [57, 34, 220, 80, 730], [59.4, -6, 226, 84, 720], [62.4, -2, 232, 86, 720]), 240],
+    [62.4, ahead([62.4, 6, 224, 78, 720], [64.2, 12, 214, 84, 720], [66, 0, 220, 78, 720], [67.6, -2, 224, 74, 720], [69.6, -8, 208, 88, 720]), 230],
+    [69.6, withIt([69.6, [-60, 90, 240, 10, 50, -60, 720]], [72.2, [-70, 100, 230, 10, 46, -70, 720]]), 200],
+    [72.2, ahead([72.2, 180, 226, 66, 720], [73.8, 186, 226, 70, 720], [75.8, 212, 230, 74, 720], [77.4, 222, 236, 78, 710]), 230],
     [77.4, M1([77.4, [130, 260, -520, 20, 250, 420, 800]], [80.6, [70, 220, -610, 20, 270, 420, 800]]), 230],
     [80.6, M1([80.6, [-150, 98, 30, -262, 44, 62, 800]], [83.2, [-158, 92, 40, -264, 48, 60, 860]], [84.7, [-164, 84, 40, -268, 60, 58, 900]], [85.8, [-170, 74, 40, -270, 74, 56, 860]]), 170],
     [85.8, M1([85.8, [70, 220, -610, 20, 270, 420, 800]], [90.4, [60, 210, -640, 20, 270, 420, 820]]), 230],
@@ -630,13 +652,13 @@
     if (T < 4.9) lock(c, P, T, X, Y); else if (T < OUT) inside(c, P, T, X, Y); else outside(c, P, T, X, Y); c.restore();
   }
   function outside(c, P, T, X, Y) {
-    const B = beams(worldL(T), P.pos), out = [], h = heroAt(T); sky(c, P, T); ground(c, P, T); things(out, c, P, T, B); grass(out, c, P, T); plume(out, c, P, T); for (const k in KIN) kinOut(out, c, P, k, T, B, kinAt(k, T));
+    const B = beams(worldL(T), P.pos), out = [], h = heroAt(T); sky(c, P, T); ground(c, P, T); things(out, c, P, T, B); grass(out, c, P, T); plume(out, c, P, T); for (const k in KIN) { const n0 = out.length; kinOut(out, c, P, k, T, B, kinAt(k, T)); if (T >= 62.4 && T < 69.6 && k === 'bus' || T >= 72.2 && T < 77.4 && k === 'rv') { let d0 = 1e9; for (let i = n0; i < out.length; i++) d0 = min(d0, out[i].d); const back1 = max(0, away(P, h.at) + 75 - d0); for (let i = n0; i < out.length; i++) out[i].d += back1; } } // the little one passes in front of these two
     const bare = T > 130.6, J = bare ? JNOW(T) : rigM().solve(placeR(), {}), dS = away(P, [S[0], min(P.pos[1], 560), S[2]]); shellOut(out, c, P, T, B); gangOut(out, c, P, T, B, J);
     if (bare) { out.push({ d: dS, draw: () => { paint([...robotFaces(c, P, J, T, B), ...trimsOn(c, P, T, B, J)]); visor(c, P, T, J); } }); trims(out, c, P, T, B, J, h); } else { put(out, c, P, wingM(), { at: S }, B, { look: robotSkin(T, 1), from: [S[0], P.pos[1], S[2] + 20] }); if (T > 108.6) put(out, c, P, peekM(), { at: S }, B, { from: [S[0], P.pos[1], S[2]] }); }
     chimOut(out, c, P, chimAt(T), T, B, T < 141.8 ? 20 : 30); lidOut(out, c, P, T, B, h);
     const onIt = T > 137.4 && T < 163 || T > 170.9; const k0 = out.length; heroOut(out, c, P, h, T, B); if (onIt || T > 119.9 && T <= 137.4) for (let i = k0; i < out.length; i++) out[i].d = min(out[i].d, dS - 60);
-    out.sort((a, z) => z.d - a.d); for (const q of out) q.draw();
-    if (bare) clunks(c, P, T, J); suds(c, P, T); airs(c, P, T, h); speck(c, P, T); rings(c, P, T); rain(c, P, T, X, Y); flakes(c, T, X, Y + abs(P.sy), sootU(T), round((LITE ? 34 : 50) + 80 * hold(T, 84.4, 87, 92, 95)));
+    suds(out, c, P, T, h); out.sort((a, z) => z.d - a.d); for (const q of out) q.draw();
+    if (bare) clunks(c, P, T, J); airs(c, P, T, h); speck(c, P, T); rings(c, P, T); rain(c, P, T, X, Y); flakes(c, T, X, Y + abs(P.sy), sootU(T), round((LITE ? 34 : 50) + 80 * hold(T, 84.4, 87, 92, 95)));
   }
   const WORLD = [heapM, crownM, trunkM, pipesM, millM, vaneM, ...Object.keys(JM).map(k => () => named(k)), TUFTS, discsAt, whites, heroM, hWheel, capM, lidM, barsM, kinM, kinW, plankM, railM, wingM, peekM, shellM, chimM, rigM, rigG, RBASE, REACHED, reached];
   // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
