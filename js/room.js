@@ -103,12 +103,12 @@ const tell = open => dispatchEvent(new CustomEvent('sentai:book', { detail: open
 // The room as it is seen through the doorway: small, and cut to the door.
 function through() { const d = doorway(); if (!d) return null; const z = Math.max(d.w / innerWidth, d.h / innerHeight), cx = d.x + d.w / 2, cy = d.foot - d.h / 2, ix = (innerWidth - d.w / z) / 2, iy = (innerHeight - d.h / z) / 2; return { transform: `translate(${(cx - innerWidth / 2).toFixed(1)}px,${(cy - innerHeight / 2).toFixed(1)}px) scale(${z.toFixed(4)})`, clipPath: `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px round 2px)` }; }
 const WHOLE = { transform: 'none', clipPath: 'inset(0px 0px round 0px)' }, leafTo = (open, time) => { const a = hut.leaf.animate([{ transform: `rotateY(${open ? 0 : -108}deg)` }, { transform: `rotateY(${open ? -108 : 0}deg)` }], { duration: still() ? 0 : time, easing: open ? 'cubic-bezier(.4,0,.3,1)' : 'cubic-bezier(.5,0,.8,.6)', fill: 'both' }); return a.finished; };
-let busy = false, lock = '';
+let busy = false, going = false, lock = '';
 async function enter() {
   if (busy || room.dialog.open) return; busy = true; hut.button.classList.add('open'); room.scroll.scrollLeft = 0; const ready = furnishRoom(); await leafTo(true, 520); await ready; lock = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; tell(true); const from = still() ? null : through(); room.dialog.showModal(); follow();
   room.dialog.onclose = gone; if (from) await room.view.animate([from, WHOLE], { duration: 900, easing: 'cubic-bezier(.6,0,.25,1)' }).finished; room.out.focus({ preventScroll: true }); busy = false; room.rest?.();
 }
 async function leave() {
-  if (busy || !room.dialog.open) return; busy = true; const to = still() ? null : through(); room.dialog.classList.add('leaving'); if (to) await room.view.animate([WHOLE, to], { duration: 700, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished; room.dialog.close(); gone(); await leafTo(false, 420); for (const a of hut.leaf.getAnimations()) a.cancel(); hut.button.classList.remove('open'); busy = false;
+  if (going || !room.dialog.open) return; going = true; while (busy) await new Promise(r => setTimeout(r, 30)); busy = true; const to = still() ? null : through(); room.dialog.classList.add('leaving'); if (to) await room.view.animate([WHOLE, to], { duration: 700, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished; room.dialog.close(); gone(); await leafTo(false, 420); for (const a of hut.leaf.getAnimations()) a.cancel(); hut.button.classList.remove('open'); busy = going = false;
 }
 function gone() { room.dialog.onclose = null; room.dialog.classList.remove('leaving'); for (const a of room.view.getAnimations()) a.cancel(); document.documentElement.style.overflow = lock; tell(false); hut.button.focus({ preventScroll: true }); }
