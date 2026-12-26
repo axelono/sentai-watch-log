@@ -105,7 +105,7 @@ async function openClock(first) {
   // the browser's own close event comes a moment later, too late for whoever is on the keyboard
   async function close() { if (leaving) return; leaving = true; desk.classList.add('leaving'); t = -1; draw(); page.scrollTop = 0; await fly([{ transform: 'none' }, { transform: away() }], 480, 'cubic-bezier(.5,0,.5,1)'); desk.close(); over(); }
   desk.oncancel = event => { event.preventDefault(); close(); };
-  const lock = document.documentElement.style.overflow; over = () => { desk.onclose = null; cancelAnimationFrame(raf); from.body.style.visibility = ''; tell(false); document.documentElement.style.overflow = lock; desk.classList.remove('leaving'); desk.replaceChildren(); from.button.focus({ preventScroll: true }); }; desk.onclose = over;
+  const lock = document.documentElement.style.overflow, over = () => { desk.onclose = null; cancelAnimationFrame(raf); from.body.style.visibility = ''; tell(false); document.documentElement.style.overflow = lock; desk.classList.remove('leaving'); desk.replaceChildren(); from.button.focus({ preventScroll: true }); }; desk.onclose = over;
   left.append(pic); page.append(left, right); keys.append(go, shut); desk.replaceChildren(name, page, keys, says); desk.classList.toggle('wide', wide); document.documentElement.style.overflow = 'hidden'; tell(true); desk.showModal(); show(s, false); go.focus({ preventScroll: true });
   from.body.style.visibility = 'hidden'; pic.style.transformOrigin = '0 0'; await fly([{ transform: away() }, { transform: 'none' }], 620, 'cubic-bezier(.3,.05,.2,1)'); for (const a of pic.getAnimations()) a.cancel(); if (!desk.open || leaving) return;
   await sheet('puppets').ready; last = performance.now(); if (!still()) t = 0; step(last);
