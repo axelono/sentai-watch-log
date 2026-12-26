@@ -418,15 +418,17 @@
   const ROCKC = ['#8f6f60', '#856a66', '#9c7a64', '#7c6570', '#94735f', '#886c6c'];
   const STRW = lazy(() => ROCKC.flatMap(c => [mats.matte(c, { spec: 0.08 }), mats.matte(light(c, 0.09), { spec: 0.08 })]));
   const HOLE = [470, -110], wallZ = (x, y) => 660 - 0.00026 * x * x - 0.0002 * (y - 80) ** 2 + 190 * (fbm(x / 300 + 8, y / 260 + 8, 3) - 0.5);
-  // The wall behind, the roof and the floor in one mesh each; the wall has a gap where the beast comes through.
+  // The wall behind, the roof and the floor in one mesh each; the wall has a gap where the beast comes through. By the second
+  // visit that burrow has fallen in, and shut is the same wall without the gap.
   const caveM = lazy(() => {
     const st = LITE ? 150 : 105, mk1 = (nx, ny, p, m, skip) => { const V = [], F = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) V.push(p(i / nx, j / ny, i * 3 + j * 17)); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * (nx + 1) + i; if (skip?.(V[q], V[q + nx + 2])) continue; F.push({ v: [q, q + 1, q + nx + 2, q + nx + 1], m: m(i, j) }); } return { V, F }; };
     const jit = (k, s = 0.45) => (noise(k) - 0.5) * st * s, W1 = STRW(), n = round(3200 / st);
-    const wall = mk1(n, round(1500 / st), (u, v, k) => { const x = lerp(-1600, 1600, u) + jit(k), y = lerp(-560, 940, v) + jit(k + 5); return [x, y, wallZ(x, y)]; }, (i, j) => W1[(floor(j * st / 160 + 0.6 * sin(i * 0.3)) * 2 + (noise(i * 5 + j * 3) > 0.55 ? 1 : 0)) % 12], (a, b) => hypot((a[0] + b[0]) / 2 - HOLE[0], (a[1] + b[1]) / 2 - HOLE[1]) < 120);
+    const wallOf = skip => mk1(n, round(1500 / st), (u, v, k) => { const x = lerp(-1600, 1600, u) + jit(k), y = lerp(-560, 940, v) + jit(k + 5); return [x, y, wallZ(x, y)]; }, (i, j) => W1[(floor(j * st / 160 + 0.6 * sin(i * 0.3)) * 2 + (noise(i * 5 + j * 3) > 0.55 ? 1 : 0)) % 12], skip);
+    const gap = (a, b) => hypot((a[0] + b[0]) / 2 - HOLE[0], (a[1] + b[1]) / 2 - HOLE[1]) < 120;
     const roof = mk1(n, round(2000 / st), (u, v, k) => { const x = lerp(-1600, 1600, u) + jit(k), z = lerp(-1200, 800, v) + jit(k + 5), d = hypot(x, (z - 300) * 1.2); return [x, 640 + 120 * (fbm(x / 260 + 2, z / 260 + 9, 3) - 0.5) + 150 * exp(-((d / 260) ** 2)) - 0.00012 * x * x, z]; }, (i, j) => W1[(4 + (noise(i * 7 + j) > 0.5 ? 1 : 0) + 2 * floor(3 * noise(i + j * 5)))]);
     const floor1 = mk1(n, round(2000 / st), (u, v, k) => { const x = lerp(-1600, 1600, u) + jit(k), z = lerp(-1200, 800, v) + jit(k + 5); return [x, -420 + 110 * (fbm(x / 240 + 5, z / 240 + 1, 3) - 0.5) + 0.00016 * x * x, z]; }, (i, j) => W1[(noise(i * 3 + j) > 0.5 ? 0 : 5) + 2 * floor(2 * noise(i + j * 9))]);
     const turned = (M, want) => ({ V: M.V, F: M.F.map(f => { const a = M.V[f.v[0]], b = M.V[f.v[1]], c1 = M.V[f.v[2]]; let nn = norm(cross(sub(c1, a), sub(b, a))); return dot(nn, want) < 0 ? { ...f, v: [...f.v].reverse(), n: mul3(nn, -1) } : { ...f, n: nn }; }) });
-    return { wall: turned(wall, [0, 0, -1]), roof: turned(roof, [0, -1, 0]), floor: turned(floor1, [0, 1, 0]) };
+    return { wall: turned(wallOf(gap), [0, 0, -1]), shut: turned(wallOf(), [0, 0, -1]), roof: turned(roof, [0, -1, 0]), floor: turned(floor1, [0, 1, 0]) };
   });
   const RUB = lazy(() => list(LITE ? 34 : 60, i => { const x = (noise(i * 3) - 0.5) * 2000, z = -500 + 1050 * noise(i * 7 + 1), s = 3 + 9 * noise(i * 5) ** 2; return { at: [x, -420 + 110 * (fbm(x / 240 + 5, z / 240 + 1, 3) - 0.5) + 0.00016 * x * x + 3 * s, z], s, m: i % 5, R: turn(noise(i), 6 * noise(i + 1), 0) }; }));
   const RSTONE = lazy(() => list(5, i => lumpy(10, null, i * 4 + 3, LITE ? 7 : 9, LITE ? 5 : 6, 0.3, n => STRW()[(i * 2 + (n[1] > 0.3 ? 1 : 0)) % 12])));
@@ -473,7 +475,7 @@
       q.hands = [0, 1].map(i => { const d = i ? 1 : -1, digH = add(F, [d * 165, -100 + 40 * sin(w + i * PI), -90]), scare = add(at, [d * 190, 130, -110]), hide = add(at, app(frameOf(sub(PATH2(s + 6), PATH2(s - 6)), P, at), [d * 40, 10, -150])); return mid(mid(scare, digH, dig), hide, cower * (T > 109.7 && !i ? 1 - 0.8 * rise(T, 109.7, 110) : 1)); }); }
     const at = q.path(q.s), pts = [{ at: add(at, [0, 20, -170]), col: '#ffe39a', power: 0.75, reach: 340 }, { at: [0, 560, 230], col: '#ffc070', power: one ? 0.7 : 0.8 + 0.7 * rise(T, 109, 112), reach: 300 }, { at: [-560, -250, 330], col: '#5fe0d0', power: 0.7, reach: 300 }, { at: [760, 300, 380], col: '#5fe0d0', power: 0.5, reach: 260 }]; if (!one) ROCKB.forEach(e => { const u = T - e.tm; if (u > -1.3) pts.push({ at: add(e.at, [-0.3 * e.at[0], 0, -170]), col: FIVE[e.col][3], power: 0.35 * rise(u, -1.3, 0) + 1.3 * rise(u, 0, 0.4) * (1 - 0.7 * rise(u, 0.9, 3)), reach: 330 }); });
     const B = beams(lamps({ sun: { dir: norm([-0.3, 0.5, -0.8]), col: '#d8c8ec', power: 0.5 }, sky: '#6a5a86', ground: '#5a4038', amb: 0.5, rim: '#d8c8ff', points: pts, haze: ['#3a2c50', 1100, 3000, 0.6] }), P.pos), big = X + Y + 300, items = [], C1 = caveM();
-    g.fillStyle = '#1c142a'; g.fillRect(-big, -big, 2 * big, 2 * big); items.push(...faces(g, P, C1.wall, {}, B), ...faces(g, P, C1.roof, {}, B), ...faces(g, P, C1.floor, {}, B)); paint(items); items.length = 0;
+    g.fillStyle = '#1c142a'; g.fillRect(-big, -big, 2 * big, 2 * big); items.push(...faces(g, P, one ? C1.wall : C1.shut, {}, B), ...faces(g, P, C1.roof, {}, B), ...faces(g, P, C1.floor, {}, B)); paint(items); items.length = 0;
     if (one) holeR(g, P, T); roofCracks(g, P, T, one ? rise(T, 54, 60) * 0.8 : 0.8 + 0.2 * rise(T, 108, 111));
     items.push(...faces(g, P, fossilM(), { at: [-420, 60, wallZ(-420, 60) - 22], R: turn(0, -0.16, 0.1), scale: 1.05 }, B)); paint(items); items.length = 0;
     for (const [p, r, s] of [[[-600, -400, 380], 0.3, 1.5], [[720, -390, 300], -0.4, 1.8], [[-930, 60, 420], 1.3, 1.3]]) items.push(...faces(g, P, gemsM(), { at: p, R: turn(0, r, r > 1 ? -1.2 : 0), scale: s }, B));
