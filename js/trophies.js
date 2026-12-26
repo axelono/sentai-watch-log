@@ -17,7 +17,7 @@ const nameOf = item => item.short ?? item.title;
 
 // What stands for an item: its trophy's picture, its key, or a gold film reel for a movie.
 function figure(item, kind = '.webp') {
-  if (!TROPHIES.has(item.id)) { const key = make('span', 'as-key'); key.innerHTML = window.SentaiKeys?.designs?.[item.id] ? SentaiKeys.renderKey(item.id, 'after') : REEL; return key; }
+  if (!TROPHIES.has(item.id)) { const key = make('span', 'as-key'); key.setAttribute('aria-hidden', 'true'); key.innerHTML = window.SentaiKeys?.designs?.[item.id] ? SentaiKeys.renderKey(item.id, 'after') : REEL; return key; }
   const img = make('img', 'as-trophy'); img.src = file(item.id, kind); img.alt = ''; img.decoding = 'async'; return img;
 }
 // Lays the moving picture over the still one inside holder once it is ready, so nothing pops; run(false) fades it out again.
