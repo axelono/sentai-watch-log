@@ -14,7 +14,9 @@ const jolt = (t, t0, k = 5, w = 17) => t < t0 ? 0 : Math.exp(-k * (t - t0)) * Ma
 
 // When things happen, in seconds. Red goes first, the boss last.
 const T = { red: 0.55, bucket: 3.5, sip: 6.2, stick: 9.2, boss: 11.9, all: 15.6, bonk: 17, cough: 18.1, home: 18.9 };
-export const LASTS = 22.2;
+export const LASTS = 22.2, POSED = T.all + 0.9; // how long it takes, and when all five stand there
+// Where the planks end up in front of the clock when there is room for them.
+export const SPOTS = [262, 254, 266, 254, 262].map((y, i) => ({ x: (i - 2) * 75, y, tall: 122 }));
 const HOME = [T.home + 0.45, T.home + 0.25, T.home, T.home + 0.8, T.home + 1.5], OPEN = [T.bucket, T.stick, T.red, T.sip, T.boss - 0.7], OUT = [T.bucket + 0.1, T.stick + 0.1, T.red + 0.1, T.sip + 0.1, T.boss];
 const SAYS = [[T.red + 1, 1.7, 'Wrench!', 2], [T.bucket + 0.95, 1.7, 'Bucket!', 0], [T.sip + 2.35, 1.6, 'Mate!', 3], [T.stick + 1.3, 1.5, 'Stick!', 1], [T.boss + 1.35, 0.95, '…', 4], [T.boss + 2.45, 1.2, 'Boss!', 4], [T.all + 0.15, 2.2, 'Crew!', -1]];
 // What is said at time t, for whoever listens instead of looking.
@@ -131,6 +133,11 @@ export function drawShow(c, t, { front, sky, say, denzi = '', stage = 0 }) {
     if (t >= T.bonk && t < T.bonk + 0.4) { const v = at(t, T.bonk, T.bonk + 0.4); c.globalAlpha = 1 - v; for (let i = 0; i < 7; i++) { const a = PI + (i + 0.5) * PI / 7, r0 = (20 + 30 * v) * k, r1 = (34 + 46 * v) * k; line(c, [[bx + Math.cos(a) * r0, by + 8 * k + Math.sin(a) * r0], [bx + Math.cos(a) * r1, by + 8 * k + Math.sin(a) * r1]], '#ffe38a', 4 * k); } c.globalAlpha = 1; }
   }
   words(c, t, say, denzi);
+}
+// Between two roll calls somebody opens a door a crack to see who is looking. u: seconds since the last one shut.
+export function peek(c, i, u, stage) {
+  const v = smooth(at(u, 0.2, 0.7)) * (1 - smooth(at(u, 2.6, 2.85))), n = smooth(at(u, 0.6, 1.1)) * (1 - smooth(at(u, 2.3, 2.6))); if (v <= 0) { door(c, i, 0); return; }
+  hole(c, i); const q = i < 3 ? 1 : -1, era = LOOKS[stage]; c.save(); c.beginPath(); c.rect(doorX(i) - DOOR.w / 2, DOOR.y - DOOR.h, DOOR.w, DOOR.h); c.clip(); person(c, i === 3 ? 'b' : era + (i === 4 ? 'o' : SUITS[era][i]), doorX(i) + q * lerp(30, 12, n), DOOR.y + 14, 0.36, { chest: 0.12 * n, head: -0.12 * n + 0.1 * Math.sin(u * 4) * n, armL: 0.2, foreL: 0.3 }, { side: q, hat: disguise(TEAM[i], 0.1 * Math.sin(u * 3)) }); c.restore(); door(c, i, 0.62 * v);
 }
 function words(c, t, say, denzi) {
   for (const [t0, lasts, what, i] of SAYS) { const u = t - t0; if (u < 0 || u > lasts) continue; const text = [denzi, what].filter(Boolean).join(what === '…' ? '' : ' ').toUpperCase(), s = Math.min(spring(u, 9, 15), 1.2) * (1 - at(u, lasts - 0.16, lasts) ** 2), big = what === '…' ? 0.72 : i < 0 ? 1.12 : 1; if (s <= 0.02) continue;

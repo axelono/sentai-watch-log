@@ -57,7 +57,7 @@ async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preferen
   await context.addInitScript(() => { const d = new Date(); localStorage.setItem('sentai-hq:new-year', d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); });
   const page = await context.newPage();
   const problems = [], logRequests = [];
-  page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m && !m[0].startsWith('data/logbook')) logRequests.push(m[0]); });
+  page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m && !/^data\/(logbook|roll-call)/.test(m[0])) logRequests.push(m[0]); });
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console ${m.type()}: ${m.text()}`); });
   page.on('pageerror', e => problems.push('page error: ' + e.message));
   page.on('requestfailed', r => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
