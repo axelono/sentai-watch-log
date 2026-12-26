@@ -71,6 +71,12 @@ export function lendBook(season, number) {
   const vol = book.querySelector('.vol');
   return { book, vol, hide() { vol.style.visibility = 'hidden'; }, end() { vol.style.visibility = ''; if (book !== onSet) book.remove(); else if (season.status !== 'watching') { onSet.remove(); onSet = null; } if (other) other.style.display = ''; } };
 }
+// A finished season's book lies in the key's case, its spine to the glass (css/logbook.css).
+export function shelveBook(slot, season) {
+  const there = slot.querySelector('.rack-book'); if (there) return there;
+  const book = hidden(make('i', 'rack-book')), spine = make('i'); book.style.setProperty('--cloth', window.SentaiKeys?.designs?.[season.id]?.base ?? '#5a4632'); if (COVERS.has(season.id)) spine.style.backgroundImage = `url("${art(season.id + '-small')}")`;
+  book.append(spine); slot.querySelector('.rack-key').after(book); return book;
+}
 // The same book in a finished season's details, down in the vault.
 export function bookInVault(season, number, back) {
   const row = press('vault-book', '', () => openBook(season, { from: row.querySelector('.vol'), number, done: true, back })), text = make('span', 'vault-book-text');
