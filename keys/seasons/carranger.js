@@ -786,9 +786,10 @@
     [243.4, MOVE([243.4, [40, 60, -360], [110, 70, -60], 900], [244.4, [38, 80, -390], [106, 90, -20], 880], [END - 1.2, [10, 330, -760], [40, 230, 500], 820], [END, [10, 334, -768], [40, 230, 500], 820]), 220]
   ];
   let last1 = '';
-  function shotAt(T, X, Y) {
-    let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const tall = Y >= X, view1 = t => { const v = s[1](t); return aim(v.slice(0, 3), v.slice(3, 6), 0, { f: v[6] * (tall ? 1 : s[3] || 0.8) }); }, P = view1(T); if (last1 !== s[0] + ':' + tall) { last1 = s[0] + ':' + tall; const n = SHOTS[SHOTS.indexOf(s) + 1]?.[0] ?? END; ends = [0, 0.25, 0.5, 0.75, 1].map(u => view1(lerp(s[0], n - 0.01, u))); } P.sy = tall ? s[2] || 0 : 0; P.cut = s[0]; return P;
+  function shotIn(SH, T, X, Y, end) {
+    let s = SH[0]; for (const q of SH) if (T >= q[0]) s = q; const tall = Y >= X, view1 = t => { const v = s[1](t); return aim(v.slice(0, 3), v.slice(3, 6), 0, { f: v[6] * (tall ? 1 : s[3] || 0.8) }); }, P = view1(T), id = SH.length + ':' + s[0] + ':' + tall; if (last1 !== id) { last1 = id; const n = SH[SH.indexOf(s) + 1]?.[0] ?? end; ends = [0, 0.25, 0.5, 0.75, 1].map(u => view1(lerp(s[0], n - 0.01, u))); } P.sy = tall ? s[2] || 0 : 0; P.cut = s[0]; return P;
   }
+  const shotAt = (T, X, Y) => shotIn(SHOTS, T, X, Y, END);
   function keyAt(T, P, from) {
     const top = 114, u = rise(T, 0.7, 3.4), v = rise(T, 3.7, 4.6), a = add(POST, [0, lerp(top + 30, top - 246 * KS, v), 0]), t1 = rise(T, TK - 0.5, TK) - rise(T, GREEN - 0.5, GREEN), R1 = turn(0, lerp(0.72, -0.24, t1), 0), k = { at: a, R: R1, s: KS, cut: max(0, (top - a[1] + KERB) / KS) };
     if (u >= 1 || !from) return k; const f = from, d = P.f * 240 * KS / f.w, w = P.pos, cy = cos(P.yaw), sy = sin(P.yaw), x = f.x / P.f * d, y = -(f.y - (P.sy || 0)) / P.f * d, c0 = [w[0] + x * cy + d * sy, w[1] + y, w[2] - x * sy + d * cy], face1 = turn(0, P.yaw, 0);
@@ -840,9 +841,174 @@
     c.restore();
   }
   function airTrail(c, P, T) { const pics = puffsDay(); for (let i = 1; i < 16; i++) { const t = T - i * 0.05; if (t < POP) break; const p = P.proj(PATH(t)); if (p && p[2] > 100) billow(c, pics[i % pics.length], p[0], p[1], (30 + 14 * i) * lerp(4, 1, go(t, POP, LAND)) * P.f / p[2], 0.4 * (1 - i / 16), i); } }
+
+  // ---- Their base: the workshop of the car company where the five of them work. The alert finds them ready, as it does every week. ----
+  // A room 920 wide, its shutter at z = -700 (the street is behind it), its back wall at z = 860, lit by one lamp over the bench.
+  const DOORZ = -700, BENCH = [0, 0, 60], LAMP = [0, 336, 40], BX = i => TX[i] * 0.94, BZ1 = i => 160 + (i > 2 ? 26 : i ? 10 : 0);
+  const workM = lazy(() => { const st = mats.metal('#8a939c', { metal: 0.4 }), w = mats.matte('#a8763e'), r = mats.paint('#b8392e'), dk = mats.metal('#454c56', { metal: 0.4 }); return join(move(block0(430, 9, 92, w, { bevel: LITE ? 0 : 2 }), { at: [0, 78, 0] }), ...sides.map(s => join(move(block0(96, 78, 74, r, { bevel: 0 }), { at: [s * 150, 0, 0] }), ...[0, 1, 2].map(k => over(move(block0(84, 20, 1.4, dk, { bevel: 0 }), { at: [s * 150, 6 + k * 24, -37.8] }), 2)), ...[0, 1, 2].map(k => over(move(block0(30, 3, 3, st, { bevel: 0 }), { at: [s * 150, 18 + k * 24, -40] }), 4)))), move(block0(204, 6, 60, st, { bevel: 0 }), { at: [0, 22, 0] }), move(block0(30, 18, 26, dk, { bevel: LITE ? 0 : 2 }), { at: [176, 87, -20] }), move(block0(12, 14, 34, dk, { bevel: 0 }), { at: [176, 103, -24] })); });
+  const nutM = lazy(() => lathe0([[0, 0], [5, 0], [5, 4.4], [2.4, 4.4], [2.4, 1]], 6, mats.metal('#d4dade', { metal: 0.6 }))), wrenchM = lazy(() => { const m = mats.metal('#d4dade', { metal: 0.6 }); return join(rod([0, 12, 0], [0, -30, 0], 2.2, m, 5), move(block0(12, 9, 4, m, { bevel: 0 }), { at: [0, -40, 0] })); });
+  const tyresM = lazy(() => join(...[0, 1, 2, 3].map(k => move(tube0(list(LITE ? 10 : 18, i => [31 * cos(i / (LITE ? 10 : 18) * tau), 0, 31 * sin(i / (LITE ? 10 : 18) * tau)]), 11, LITE ? 5 : 7, mats.plastic('#30323a'), { closed: true }), { at: [k % 2 * 3, 11 + k * 21, 0] }))));
+  const liftM = lazy(() => { const y = mats.paint('#e0a92e'); return join(...sides.map(s => join(move(block0(20, 330, 26, y, { bevel: 0 }), { at: [s * 150, 0, 0] }), move(block0(96, 8, 14, mats.metal('#8a939c'), { bevel: 0 }), { at: [s * 98, 128, 0] }))), move(block0(320, 14, 22, y, { bevel: 0 }), { at: [0, 330, 0] })); });
+  const beaconM = lazy(() => join(rod([0, 90, 0], [0, 22, 0], 3, mats.metal('#6a737c'), 5), lathe0([[17, 22], [17, 16], [0, 24]].reverse(), LITE ? 9 : 16, mats.metal('#6a737c')), lathe0([[0, -18], [12, -14], [15, 0], [15, 16]], LITE ? 9 : 16, 'lamp')));
+  const standM = lazy(() => { const dk = mats.plastic('#24272f'), st = mats.metal('#6a737c'); return join(move(block0(236, 150, 14, dk, { bevel: LITE ? 0 : 3 }), { at: [0, 76, 10] }), rod([0, 80, 12], [0, 6, 12], 5, st, 6), move(block0(110, 6, 60, st, { bevel: 0 }), { at: [0, 0, 12] })); });
+  // The evidence, looked at closer and closer. It does not get any worse.
+  const proofT = lazy(() => [1, 2.1, 4.4].map((k, n) => texture(440, 270, g => {
+    g.fillStyle = '#0e2430'; g.fillRect(0, 0, 440, 270); g.save(); g.translate(220, 150); g.scale(k, k); g.translate(-196, -196); g.fillStyle = '#3c5460'; g.fillRect(-200, 196, 900, 300); g.fillStyle = '#f4f0dc'; g.fillRect(150, 197, 46, 10); g.fillRect(150, 207, 46, 60);
+    g.lineWidth = 17; g.strokeStyle = '#10151a'; g.beginPath(); g.arc(232, 128, 58, 0, tau); g.stroke(); g.lineWidth = 3; g.strokeStyle = '#9fc4cc'; g.beginPath(); g.arc(232, 128, 48, 0, tau); g.stroke(); for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(232, 128); g.lineTo(232 + 47 * cos(i / 9 * tau), 128 + 47 * sin(i / 9 * tau)); g.stroke(); } g.fillStyle = '#e8622c'; g.beginPath(); g.moveTo(236, 120); g.lineTo(330, 30); g.lineTo(346, 40); g.lineTo(246, 134); g.fill(); g.restore();
+    const x0 = 220 - 0 * k, x1 = 220 + 13 * k + 8; g.strokeStyle = g.fillStyle = '#ff4a38'; g.lineWidth = 4; g.beginPath(); for (const x of [x0, x1]) { g.moveTo(x, 156); g.lineTo(x, 222); } g.moveTo(x0, 206); g.lineTo(x1, 206); g.stroke(); g.font = `900 ${[30, 44, 76][n]}px Arial, sans-serif`; g.textAlign = 'center'; g.fillText('3 cm', n === 2 ? 250 : (x0 + x1) / 2, n === 2 ? 92 : 248); g.strokeStyle = 'rgba(140,230,220,.5)'; g.lineWidth = 2; for (const [a, b, s, t] of [[14, 14, 1, 1], [426, 14, -1, 1], [14, 256, 1, -1], [426, 256, -1, -1]]) { g.beginPath(); g.moveTo(a, b + 26 * t); g.lineTo(a, b); g.lineTo(a + 26 * s, b); g.stroke(); } g.fillStyle = 'rgba(255,255,255,.035)'; for (let y = 0; y < 270; y += 6) g.fillRect(0, y, 440, 2);
+  })));
+  // a: where the red lamp looks; r: how red it is; day: how far the shutter is up; warm: the work lamp.
+  const roomLamps = (r, a, day, warm) => lamps({ sun: { dir: norm([-0.3, 0.5, -0.8]), col: tint('#8ea6d8', '#ffe6bc', day), power: 0.34 + 0.7 * day }, amb: 0.47 + 0.05 * day, sky: '#7480a4', ground: '#40363c', rim: tint('#8aa0d0', '#ff6248', r * 0.8), env: 0.6, haze: ['#1a1c2a', 700, 2600, 0.6], points: [{ at: [0, 300, 60], col: '#ffdca4', power: 0.85 * warm, reach: 330 }, { at: LAMP, col: '#ff3a26', power: 0.34 * r, reach: 520 }, { at: LAMP, col: '#ff4a30', power: 1.5 * r, reach: 760, aim: [cos(a), -0.42, sin(a)], cone: 0.5, edge: 0.5 }] });
+  function room(c, P, r, a, day, warm, shut) {
+    const F = (pts, col) => flat(c, P, pts, col), W = 460, H = 420, zb = 860, k = 0.26 * r, wall = tint(tint('#4a536e', '#8a7a6c', day * 0.5), '#8a2c2c', k), fl = tint(tint('#525869', '#8c8274', day * 0.5), '#7a2826', k); c.fillStyle = '#161822'; c.fillRect(seen.x0, seen.y0, seen.x1 - seen.x0, seen.y1 - seen.y0);
+    F([[-W, 0, DOORZ], [W, 0, DOORZ], [W, 0, zb], [-W, 0, zb]], fl); F([[-W, H, DOORZ], [W, H, DOORZ], [W, H, zb], [-W, H, zb]], deep(wall, 0.45)); for (const s of sides) F([[s * W, 0, DOORZ], [s * W, 0, zb], [s * W, H, zb], [s * W, H, DOORZ]], deep(wall, 0.12)); F([[-W, 0, zb], [W, 0, zb], [W, H, zb], [-W, H, zb]], wall); F([[-W, 0, DOORZ], [W, 0, DOORZ], [W, H, DOORZ], [-W, H, DOORZ]], deep(wall, 0.1));
+    for (const z of [-520, -260, 0, 260, 520]) { F([[-W, H - 34, z], [W, H - 34, z], [W, H - 34, z + 26], [-W, H - 34, z + 26]], deep(wall, 0.3)); F([[-W, H - 34, z], [W, H - 34, z], [W, H, z], [-W, H, z]], deep(wall, 0.18)); F([[-W, H - 34, z + 26], [W, H - 34, z + 26], [W, H, z + 26], [-W, H, z + 26]], deep(wall, 0.18)); }
+    for (const s of sides) for (const z of [-400, -130, 390]) F([[s * 170 - 7, H - 48, z], [s * 170 + 7, H - 48, z], [s * 170 + 7, H - 48, z + 120], [s * 170 - 7, H - 48, z + 120]], tint(wall, '#fff6dc', 0.18 + 0.72 * warm));
+    const chk = (x0, x1, z, n) => { const d = (x1 - x0) / n; for (let i = 0; i < n; i++) for (const j of [0, 1]) if ((i + j) % 2) F([[x0 + i * d, 0.4, z + j * d], [x0 + (i + 1) * d, 0.4, z + j * d], [x0 + (i + 1) * d, 0.4, z + (j + 1) * d], [x0 + i * d, 0.4, z + (j + 1) * d]], tint('#e4e0d2', fl, 0.35)); }; chk(-460, 460, 300, 23); chk(-460, 460, -520, 23);
+    for (const s of sides) for (const z of [-430, -60, 330]) F([[s * 220, 0.4, z], [s * 228, 0.4, z], [s * 228, 0.4, z + 250], [s * 220, 0.4, z + 250]], tint('#e8c23a', fl, 0.35));
+    REDS.forEach((col, i) => { const x = -300 + i * 124, q = [[x, 30, zb - 1], [x + 104, 30, zb - 1], [x + 104, 270, zb - 1], [x, 270, zb - 1]]; F(q, tint(deep(col, 0.35), '#161822', 0.25 * (1 - day))); F([[x + 34, 200, zb - 2], [x + 70, 200, zb - 2], [x + 70, 236, zb - 2], [x + 34, 236, zb - 2]], tint('#f4f0e4', wall, 0.3)); for (const y of [244, 252]) F([[x + 20, y, zb - 2], [x + 84, y, zb - 2], [x + 84, y + 3, zb - 2], [x + 20, y + 3, zb - 2]], rgba(black, 0.4)); });
+    for (const s of sides) { const X = s * (W - 1); F([[X, 150, -500], [X, 150, 260], [X, 330, 260], [X, 330, -500]], tint('#8a6a48', '#2c2a38', 0.42 - 0.3 * day)); for (let i = 0; i < 12; i++) { const z = -470 + i * 60, h = 44 + 60 * noise(i * 3 + s), w = 5 + 7 * noise(i * 7); F([[X - s, 310 - h, z], [X - s, 310 - h, z + w], [X - s, 310, z + w], [X - s, 310, z]], tint('#c4ccd2', '#2c2a38', 0.3 - 0.2 * day)); F([[X - s, 306, z - 8], [X - s, 306, z + w + 8], [X - s, 318, z + w + 8], [X - s, 318, z - 8]], tint(REDS[i % 5], '#2c2a38', 0.35 - 0.2 * day)); } }
+    // the shutter, seen from inside: daylight under it as it goes up
+    if (shut < 1) { const y = 340 * (1 - shut); F([[-330, 0, DOORZ + 1], [330, 0, DOORZ + 1], [330, y, DOORZ + 1], [-330, y, DOORZ + 1]], q => space.vfade(c, q, '#cfe4f0', '#ffeec8', '#f4dcae')); F([[-330, 0.6, DOORZ], [330, 0.6, DOORZ], [250, 0.6, DOORZ + 620], [-250, 0.6, DOORZ + 620]], rgba('#ffe6b8', 0.34 * (1 - shut))); } if (shut > 0) { const y = 340 * (1 - shut); for (let i = 0; i < 12; i++) { const b = max(y, i * 28.4), t = (i + 1) * 28.4; if (t > y) F([[-330, b, DOORZ + 2], [330, b, DOORZ + 2], [330, t, DOORZ + 2], [-330, t, DOORZ + 2]], tint(i % 2 ? '#5a6478' : '#4c566a', '#8a2c2c', k)); } }
+    if (r > 0.02) { const at = add(LAMP, [cos(a) * 340, -330, sin(a) * 340]); spill1(c, P, at, 330, '#ff4a34', 0.34 * r); }
+  }
+  // The lamp and its two beams, over everything: they go round once in five seconds.
+  function beacon(c, P, r, a) { if (r < 0.02) return; lay(c, () => { spot(c, P, LAMP, 130, '#ff4a34', 0.6 * r); for (const d of [0, PI]) { const q = [LAMP, add(LAMP, [cos(a + d) * 620, -190, sin(a + d) * 620]), add(LAMP, [cos(a + d + 0.36) * 620, -270, sin(a + d + 0.36) * 620])].map(P.proj); if (q.some(v => !v || v[2] < 50)) continue; const kb = r * unit((min(...q.map(v => v[2])) - 60) / 260), g = c.createRadialGradient(q[0][0], q[0][1], 0, q[0][0], q[0][1], max(30, 640 * P.f / q[0][2])); g.addColorStop(0, rgba('#ff5a3c', 0.32 * kb)); g.addColorStop(1, rgba('#ff5a3c', 0)); poly(c, q.map(v => [v[0], v[1]]), g); } }); }
+  // Everything that stands in the room. o: { r, a, day, warm, shut, heroes, bench (nuts' hop), proof (0 to 2), only }
+  function workshop(c, P, T, o) {
+    const L = roomLamps(o.r, o.a, o.day || 0, o.warm ?? 1), B = beams(L, P.pos), items = []; room(c, P, o.r, o.a, o.day || 0, o.warm ?? 1, o.shut ?? 1);
+    const put = (M, at, more = {}, near = 0) => { const v = P.view(add(at, [0, more.h || 40, 0])); if (v[2] > -120) items.push({ d: v[2] - near, draw: () => paint(faces(c, P, M(), { at, turn: more.turn, scale: more.scale || 1 }, B, more.o)) }); };
+    const car = (i, x, y, z, yaw) => put(carM[i], [x, y, z], { turn: [0, yaw, 0], scale: 2.4 }); car(1, -340, 0, -300, 0.12); car(2, 340, 0, -300, -0.12); car(3, -340, 0, 420, 0.1); car(4, 340, 0, 420, -0.1); car(0, 0, 134, 620, 0); put(liftM, [0, 0, 620], { h: 200 }, -90);
+    put(tyresM, [-400, 0, -60]); put(tyresM, [404, 0, 60]); put(tyresM, [396, 0, -40]); put(workM, BENCH, {}, 20); put(beaconM, LAMP, { h: 0, o: { look: { lamp: mats.glow(tint('#6a2a28', '#ff5038', o.r)) } } });
+    for (let i = 0; i < 7; i++) { const h = max(0, o.hop ? sin(unit(o.hop / (0.5 + 0.1 * noise(i))) * PI) * (14 + 16 * noise(i * 3)) : 0); put(nutM, [-120 + i * 34 + 10 * noise(i), 87 + h, 34 + 40 * noise(i * 5)], { h: 0, turn: [h * 0.1, i, 0] }, 40); }
+    if (o.proof !== undefined) { const at = [0, 0, -420], Q = turn(0, PI, 0); put(standM, at, { turn: [0, PI, 0], h: 150 }); items.push({ d: P.view(add(at, [0, 150, 0]))[2] - 30, draw: () => { const t = proofT(), n = min(2, floor(o.proof)), f = o.proof - n, p = (u, v) => add(at3(at, Q, 1, [0, 0, 0]), [(0.5 - u) * 220, 158 + (0.5 - v) * 135, 3.4]); sheet(c, P, p, t[n], { nu: 3, nv: 3 }); if (f > 0 && n < 2) { c.save(); c.globalAlpha *= f; sheet(c, P, p, t[n + 1], { nu: 3, nv: 3 }); c.restore(); } spot(c, P, add(at, [0, 150, 20]), 210, '#8ad8d0', 0.16); } }); }
+    for (const h of o.heroes || []) { if (!h) continue; const F = TEAM()[h.i]; flat(c, P, list(12, i => [h.x + 34 * cos(i / 12 * tau), 0.8, h.z + 24 * sin(i / 12 * tau)]), rgba(black, 0.36)); void F; hero(items, c, P, T, { ...h, L }); if (h.tool) items.push({ d: P.view([h.x, 100, h.z])[2] - 14, draw: () => { const J = jT(h), at = handOf(J, 'R'); paint(faces(c, P, h.tool(), { at: h.toolAt || at, turn: h.toolAt ? [0, 0, 0] : [0.9, h.yaw || 0, 0.2], scale: h.toolS || 1 }, B)); } }); }
+    paint(items); beacon(c, P, o.r, o.a);
+  }
+  const lively = (f, u, i, o) => live(t => f(t)[i], u, i + 21, TEAM()[i].solve, { sway: 0.4, ...o }), five = (f, u, o) => [0, 1, 2, 3, 4].map(i => lively(f, u, i, o));
+
+  // ---- The alert. Five people who have been standing ready for a week. ----
+  // u: the scene's own seconds. The lamp's beam crosses their helmets from one end to the other at 2.9 to 4.5.
+  const beamAt = u => 2.62 - 1.25 * (u - 2.8), SNAP = i => 2.94 + (TX[i] + 176) / 352 * 1.44, SLAM = 8.1;
+  function onCall(u) {
+    return [0, 1, 2, 3, 4].map(i => {
+      const s = SNAP(i), up = rise(u, s, s + 0.16), gasp = hold(u, s + 0.02, s + 0.3, s + 0.5, s + 1.2), zoom = [5.7, 6.4, 7.1].reduce((k, t) => k + hold(u, t, t + 0.12, t + 0.2, t + 0.62), 0), after = u > 5.05, out = gest(u, 8.95 + 0.05 * i, 9.2 + 0.05 * i, 12, 13);
+      let yaw = after && u < 7.75 ? 0 : 0, p = { ...READYP }, tool, toolAt;
+      if (i === 0) { p = { ...p, armL: [0.62, 0, 0.1], armR: [0.62, 0, -0.1], foreL: [1.5, 0, -1.15], foreR: [1.42, 0, 1.15], chest: [-0.06, 0, 0], head: [0.34 * (1 - up), 0, 0] }; } // arms folded, chin down
+      if (i === 1) { p = { ...p, body: [0, -6 * (1 - up), 0], chest: [0.34 * (1 - up), 0, 0], armR: [0.86, 0, -0.1], foreR: [0.9 + 0.12 * sin(u * 3) * (1 - up), 0, 0.3], armL: [0.7, 0, 0.1], foreL: [0.7, 0, -0.2], head: [0.4 * (1 - up), 0, 0] }; tool = wrenchM; } // one bolt, tightened since Monday
+      if (i === 2) { p = { ...p, armL: [0.9, 0, 0.1], foreL: [1.3, 0, -0.5], armR: [0.9 + 0.16 * sin(u * 4) * (1 - up), 0, 0.02], foreR: [1.3, 0, 0.5 + 0.2 * cos(u * 4) * (1 - up)], head: [0.36 * (1 - up), -0.1, 0] }; }
+      if (i === 3) { const k = 1 - up; p = { ...p, armR: [lerp(0.2, 1.1, k), 0, -0.1], foreR: [lerp(0.4, 1.7, k), 0, 0.4 * k], head: [0.1 * k, 0, 0] }; const J = 0; void J; tool = cupM; const f = u - s - 0.12; if (f > 0) { toolAt = [BX(3) - 14 - 20 * f, max(1, 128 + 46 * f - 210 * f * f), BZ1(3) - 34 - 10 * f]; if (f > 3) tool = null; } }
+      if (i === 4) { p = { ...p, armL: [0.8, 0, 0.1], foreL: [1.3, 0, -0.4], armR: [0.86, 0, -0.06], foreR: [1.24 + 0.05 * sin(u * 9) * (1 - up), 0, 0.3], head: [0.38 * (1 - up), 0, 0.06 * (1 - up)] }; }
+      if (up > 0) { const q = { ...READYP, armL: [0.1, 0, 0.42], armR: [0.1, 0, -0.42], foreL: [0.7, 0, 0], foreR: [0.7, 0, 0] }; p = mixP(p, q, rise(u, s + 0.3, s + 0.8)); p.body = [0, 3 * gasp, 6 * gasp]; p.chest = [(p.chest?.[0] || 0) - 0.24 * gasp, 0, 0]; p.head = [(p.head?.[0] || 0) - 0.16 * gasp, 0, 0]; }
+      if (after) { const d = zoom; p.body = [0, -5 * d, -7 * d]; p.chest = [0.24 * d - 0.05, 0, 0]; p.head = [0.12 * d, 0, 0]; } // closer. closer
+      if (u > 7.4) {
+        const jolt = hold(u, SLAM, SLAM + 0.08, SLAM + 0.12, SLAM + 0.6);
+        if (!i) { const w = rise(u, 7.45, 7.85) * (1 - rise(u, 7.98, SLAM)), dn = rise(u, 7.98, SLAM) * (1 - rise(u, 8.95, 9.2)); p = mixP(p, { armL: [2.7, 0, 0.3], armR: [2.7, 0, -0.3], foreL: [0.7, 0, 0], foreR: [0.7, 0, 0], chest: [-0.24, 0, 0], head: [-0.2, 0, 0], legL: [0, 0, 0.12], legR: [0, 0, -0.12] }, w); p = mixP(p, { armL: [0.92, 0, 0.26], armR: [0.92, 0, -0.26], foreL: [0.12, 0, 0], foreR: [0.12, 0, 0], chest: [0.42, 0, 0], head: [-0.2, 0, 0], body: [0, -12, -8], legL: [0, 0, 0.12], legR: [0, 0, -0.12] }, dn); p = mixP(p, { ...READYP, armR: [1.5, 0, 0.1], foreR: [0.02, 0, 0], armL: [-0.3, 0, 0.5], foreL: [1.4, 0, 0], chest: [0.1, 0.4, 0], head: [-0.05, -0.3, 0], body: [0, -10, -6] }, out); }
+        else { p.body = [0, 4 * jolt, 5 * jolt]; p.chest = [-0.2 * jolt, 0, 0]; const k = out; p = mixP(p, { ...READYP, body: [0, -16, -4], chest: [0.24, 0, 0], armL: [0.8, 0, 0.3], foreL: [1.6, 0, 0], armR: [-0.4, 0, -0.3], foreR: [1.5, 0, 0], head: [-0.1, 0, 0] }, k); }
+      }
+      return { i, x: BX(i), z: BZ1(i), yaw, pose: p, beam: 0.25 + 0.5 * hold(u, s, s + 0.3, s + 0.8, s + 1.6), tool, toolAt };
+    });
+  }
+  const ALERT = [
+    [0, MOVE([0, [-190, 58, -420], [0, 158, 150], 980], [2.7, [-110, 64, -330], [0, 160, 150], 960]), 90],
+    [2.7, MOVE([2.7, [-206, 176, -72], [-150, 164, 170], 900], [5, [160, 176, -84], [150, 164, 180], 900]), 20],
+    [5, MOVE([5, [38, 206, 372], [0, 158, -420], 1500], [6.3, [30, 200, 330], [0, 156, -420], 1600], [6.5, [20, 184, 100], [0, 154, -420], 1700], [7.0, [18, 182, 80], [0, 154, -420], 1740], [7.2, [8, 172, -90], [0, 154, -420], 1700], [7.4, [8, 172, -96], [0, 154, -420], 1700]), 30],
+    [7.4, MOVE([7.4, [-46, 104, -190], [0, 168, 150], 1150], [8.8, [-30, 108, -176], [0, 146, 150], 1220], [9.5, [-20, 94, -236], [0, 146, 150], 960], [10, [-20, 92, -250], [0, 146, 150], 940]), 60]
+  ];
+  function alertScene(c, u, X, Y) {
+    const P = shotIn(ALERT, u, X, Y, 10), r = 0.22 + 0.78 * rise(u, 0.7, 2.4), warm = 1 - 0.75 * rise(u, 0.8, 2.4); c.save(); c.translate(0, P.sy || 0); shot0 = P.cut;
+    let proof; if (u > 5 && u < 7.4) proof = rise(u, 5.9, 6.15) + rise(u, 6.65, 6.9);
+    workshop(c, P, u, { r, a: beamAt(u), warm, heroes: five(onCall, u, { ground: false }).filter(h => proof === undefined || P.view([h.x, 100, h.z])[2] > 60), hop: u > SLAM ? u - SLAM : 0, proof }); c.restore();
+  }
+
+  // ---- Out. Slow motion, because they have practised it that way. ----
+  const LEAP0 = i => 3.35 + [0, 0.34, 0.7, 1.06, 1.3][i], UPT = 6.2; // when each one leaves the floor; when the shutter starts to rise
+  function outRun(u) {
+    return [0, 1, 2, 3, 4].map(i => {
+      if (u < 3) { const d = u * 112; return { i, x: TX[i] * 0.84, z: 640 - d + [0, 50, 50, 100, 100][i], y: 0, beam: 0.7, pose: { ...runOf(d + i * 31), head: [0, 0, 0] } }; }
+      if (u < 5.8) { // over the bench. One of them goes round it
+        if (i === 4) { const w = go(u, 3, 5.8), z = lerp(330, -330, w), x = 262 - 40 * rise(w, 0.7, 1), p = runOf(w * 700); return { i, x, z, y: 0, yaw: 0.1 * sin(w * 6), beam: 0.7, pose: { ...p, head: [0, 0, 0] } }; }
+        const t0 = LEAP0(i), w = go(u, t0, t0 + 1.25), run1 = u < t0 ? 220 + (t0 - u) * 170 : 0, z = u < t0 ? run1 : u < t0 + 1.25 ? lerp(220, -110, w) : -110 - (u - t0 - 1.25) * 190, y = 4 * w * (1 - w) * (i === 1 ? 128 : 112), e = w * w * (3 - 2 * w), pose = w > 0 && w < 1 ? mixP(AIR[i], AIR[i], 0) : runOf(u * 170 + i * 20);
+        const inAir = rise(u, t0 - 0.1, t0 + 0.2) * (1 - rise(u, t0 + 1.05, t0 + 1.3)); return { i, x: [0, -80, 80, -150][i], z, y, yaw: i === 2 ? tau * e : 0, flip: i === 1 && w > 0 && w < 1 ? -tau * e : 0, floor: 0.6, beam: 0.7, air: w > 0 && w < 1, pose: w > 0 && w < 1 ? AIR[i] : pose, inAir };
+      }
+      if (u < 9) { const go1 = max(0, u - 8.05), st = rise(u, 8, 8.4), p0 = { ...READYP, ...STANDS, soleL: [11, 0, 0], soleR: [-11, 0, 0], armL: [0.1, 0, 0.42], armR: [0.1, 0, -0.42], foreL: [0.5, 0, 0], foreR: [0.5, 0, 0], chest: [-0.1, 0, 0.0] }, k = gest(u, 7 + 0.05 * i, 7.3 + 0.05 * i, 12, 13); p0.head = [0.3 * (1 - k), 0, 0]; return { i, x: TX[i], z: -520 + (i > 2 ? 60 : i ? 30 : 0) - go1 * 90, beam: rise(u, 7.1, 7.6), pose: mixP(p0, walkOf(go1 * 90 + 16, { step: 64, lift: 13, sway: 5, arms: 0.7, width: 4, twist: 0.2 }), st), settle: 1 - st }; }
+      // the last one remembers the light
+      if (i !== 4) { const d = (u - 9) * 120; return { i, x: TX[i] * 0.9, z: -840 - d - (i ? 40 : 0), pose: walkOf(d + 200 + 9 * i, { step: 64, lift: 13, arms: 0.7, twist: 0.2 }) }; }
+      const inw = go(u, 9.2, 10.35), off = go(u, 11.3, 12.2), sw = gest(u, 10.4, 10.62, 10.74, 10.9), nod = hold(u, 10.86, 11, 11.06, 11.24), z = u < 11 ? lerp(-820, -560, inw) : lerp(-560, -860, off), x = u < 11 ? lerp(150, 262, inw) : lerp(262, 130, off), yaw = u < 11 ? lerp(PI + 0.3, PI * 1.5, rise(u, 9.95, 10.35)) : lerp(PI * 1.5, tau + 0.4, rise(u, 11.05, 11.4)), mv = u < 11 ? 1 - rise(u, 10.1, 10.35) : rise(u, 11.3, 11.45), dist = (u < 11 ? inw * 290 : off * 330);
+      const p = mixP({ ...READYP, ...STANDS }, runOf(dist, 46), mv); p.armR = [lerp(p.armR[0], 1.7, sw), 0, -0.1]; if (sw > 0.02) p.foreR = [lerp(0.24, 0.3, sw), 0, 0]; p.chest = [(p.chest?.[0] || 0) + 0.44 * nod, p.chest?.[1] || 0, 0]; p.head = [0.2 * nod, 0, 0]; return { i, x, z, yaw, beam: 0.3, pose: p, settle: 1 - mv };
+    });
+  }
+  const runOf = (d, step = 92) => { const w = rig.stride(d, { step, run: 1, lift: 14, sway: 3, bounce: 2, arms: 1.05, bend: 1.35, twist: 0.3, width: 1 }); return { ...w, chest: [0.24, w.chest[1], w.chest[2]] }; };
+  const SALLY = [
+    [0, MOVE([0, [76, 40, 236], [0, 124, 640], 1050], [3, [36, 30, 132], [0, 122, 330], 720]), 130],
+    [3, MOVE([3, [-170, 58, -330], [0, 134, 90], 860], [5.8, [-130, 48, -360], [6, 134, 60], 860]), 110],
+    [5.8, MOVE([5.8, [0, 24, -1130], [0, 40, -600], 1500], [7.4, [0, 28, -1110], [0, 120, -600], 1360], [9, [0, 32, -1150], [0, 140, -640], 1300]), 170],
+    [9, MOVE([9, [-110, 160, -40], [96, 122, -700], 1000], [12, [-96, 158, -60], [120, 122, -700], 1040]), 90]
+  ];
+  function sallyScene(c, u, X, Y) {
+    const P = shotIn(SALLY, u, X, Y, 12), out = P.pos[2] < DOORZ, up = u < 5.8 ? 0 : rise(u, UPT, UPT + 1.5), sw = 1 - rise(u, 10.66, 10.9), a = 1.2 - 1.25 * u, r = sw; c.save(); c.translate(0, P.sy || 0); shot0 = P.cut;
+    const hs = five(outRun, u, { sway: 0.5, english: u < 9 ? 1 : 0.5 }).filter(h => P.view([h.x, 90, h.z])[2] > 70);
+    if (out) { workshop(c, P, u, { r: r * 0.9, a, day: 0.75 * up, warm: 0.3, shut: 1, heroes: hs }); frontage(c, P, 1 - up, u); }
+    else workshop(c, P, u, { r, a, day: u > 9 ? 0.55 : 0, warm: u > 9 ? 0.2 * sw : 0.3, shut: u > 9 ? 0 : 1, heroes: hs });
+    if (u > 3 && u < 5.8) for (let i = 0; i < 4; i++) dust(c, P, [[0, -80, 80, -150][i], 0, -110], u - LEAP0(i) - 1.25, 8, 30); if (u > 9) { const p = P.proj([330, 130, -520]); if (p) spot(c, P, [448, 132, -560], 60, '#ffd890', 0.4 * sw); } c.restore();
+  }
+  // The workshop from outside: its front, the shutter going up over them, dust and daylight on the sill.
+  function frontage(c, P, shut, u) {
+    const F = (pts, col) => flat(c, P, pts, col), z = DOORZ - 6, w = '#d8b684', y = 340 * (1 - shut), q = (x0, x1, y0, y1, col, dz = 0) => F([[x0, y0, z - dz], [x1, y0, z - dz], [x1, y1, z - dz], [x0, y1, z - dz]], col);
+    F([[-1500, 0, z], [1500, 0, z], [1500, 0, -2400], [-1500, 0, -2400]], '#a49a90'); F([[-330, 0.5, z], [330, 0.5, z], [330, 0.5, z - 130], [-330, 0.5, z - 130]], '#b8ab9c'); for (const s of sides) F([[s * 330, 0.7, z], [s * 338, 0.7, z], [s * 338, 0.7, z - 900], [s * 330, 0.7, z - 900]], '#f0e8d4');
+    q(-1500, -330, 0, 900, w); q(330, 1500, 0, 900, w); q(-331, 331, 340, 900, w); q(-1500, -330, 0, 60, '#a8644a', 1); q(330, 1500, 0, 60, '#a8644a', 1); for (const s of sides) q(min(s * 330, s * 356), max(s * 330, s * 356), 0, 356, '#c8402c', 2); q(-356, 356, 340, 366, '#c8402c', 2);
+    q(-300, 300, 392, 500, '#f4ecd8', 3); for (let i = 0; i < 20; i++) for (const j of [0, 1]) if ((i + j) % 2) q(-300 + i * 30, -270 + i * 30, 500 + j * 15, 515 + j * 15, '#24262e', 3); REDS.forEach((col, i) => q(-250 + i * 104, -166 + i * 104, 412, 480, col, 4)); for (const s of sides) { q(min(s * 420, s * 560), max(s * 420, s * 560), 150, 300, '#7ea6bc', 2); q(min(s * 412, s * 568), max(s * 412, s * 568), 140, 150, '#a8644a', 3); }
+    if (shut > 0) { const n = 12; for (let i = 0; i < n; i++) { const b = y + i * 28.4, t = min(341, b + 28.4); if (b < 340) q(-331, 331, b, t, i % 2 ? '#8e9aa6' : '#a2aeb8', 1); } q(-331, 331, y, y + 9, '#4a525c', 2); }
+    if (u > UPT) for (let i = 0; i < 12; i++) { const v = u - UPT - 0.1 * noise(i), p = P.proj([-310 + i * 56, 14 + 12 * v, z - 20 - 30 * v * noise(i * 3)]); if (v > 0 && p) billow(c, puffsDay()[i % puffsDay().length], p[0], p[1], (40 + 34 * v) * P.f / p[2], 0.42 * unit(v * 2) * (1 - rise(v, 1, 2.6)), i); }
+  }
+
+  // ---- In the robot's head. ----
+  const seatM = lazy(() => join(move(block0(66, 92, 14, mats.cloth('#7a2c34'), { bevel: LITE ? 0 : 4 }), { at: [0, 46, 24], turn: [0.08, 0, 0] }), move(block0(40, 26, 12, mats.cloth('#8c343c'), { bevel: LITE ? 0 : 3 }), { at: [0, 140, 30] }), move(block0(66, 14, 60, mats.cloth('#7a2c34'), { bevel: 0 }), { at: [0, 34, -4] })));
+  const deskM = lazy(() => { const dk = mats.metal('#39404e', { metal: 0.4 }), st = mats.metal('#7c8694', { metal: 0.5 }); return join(move(block0(520, 62, 40, dk, { bevel: LITE ? 0 : 5 }), { at: [0, 0, -74] }), move(block0(500, 6, 34, st, { bevel: 0 }), { at: [0, 62, -70] }), ...list(LITE ? 14 : 22, i => over(move(block0(10, 5, 8, mats.glow(['#ffcf6a', '#ff7a5a', '#8ae0c8', '#ffcf6a'][i % 4]), { bevel: 0 }), { at: [-236 + i * 472 / (LITE ? 13 : 21), 68, -62] }), 3))); });
+  const wheelM = lazy(() => join(tube0(list(LITE ? 12 : 20, i => [21 * cos(i / (LITE ? 12 : 20) * tau), 21 * sin(i / (LITE ? 12 : 20) * tau), 0]), 2.6, LITE ? 5 : 7, mats.plastic('#1c1e26'), { closed: true }), rod([-20, 0, 0], [20, 0, 0], 2, mats.metal('#c8ced2'), 5), rod([0, 0, 0], [0, -20, 0], 2, mats.metal('#c8ced2'), 5)));
+  const CX = [0, -88, 88, -46, 46], CZ1 = [-4, 100, 100, 210, 210], CY = [0, 62, 62, 136, 136], HX = [0, -1, 1, -1, 1];
+  function cabin(c, P, u, hs, o) {
+    const day = o.day, L = lamps({ sun: { dir: norm([o.day ? -0.4 : 0.3, 0.5, -0.8]), col: day ? '#ffe6bc' : '#ff9a80', power: day ? 0.9 : 0.62 }, amb: 0.42, sky: day ? '#bcd0e4' : '#8a6a90', ground: '#5a4038', rim: day ? '#fff0d0' : '#ff7a5a', env: 0.6, points: [{ at: [0, 70, -60], col: '#ffb45a', power: 0.7 + 0.5 * (o.glow || 0), reach: 170 }] }), B = beams(L, P.pos), items = [], F = (pts, col) => flat(c, P, pts, col), w = day ? '#77808f' : '#4a4458', zb = 320;
+    c.fillStyle = '#1a1a26'; c.fillRect(seen.x0, seen.y0, seen.x1 - seen.x0, seen.y1 - seen.y0); F([[-420, -20, zb], [420, -20, zb], [420, 480, zb], [-420, 480, zb]], w); for (const s of sides) F([[s * 300, -20, -200], [s * 300, -20, zb], [s * 300, 480, zb], [s * 300, 480, -200]], deep(w, 0.2)); F([[-420, 440, -200], [420, 440, -200], [420, 440, zb], [-420, 440, zb]], deep(w, 0.35));
+    for (let i = -3; i <= 3; i++) F([[i * 100 - 5, -20, zb - 1], [i * 100 + 5, -20, zb - 1], [i * 100 + 5, 440, zb - 1], [i * 100 - 5, 440, zb - 1]], deep(w, 0.25)); for (const s of sides) F([[s * 104, 150, zb - 2], [s * 280, 150, zb - 2], [s * 280, 372, zb - 2], [s * 104, 372, zb - 2]], day ? '#a8d0e4' : '#5a2438');
+    for (let i = 0; i < 16; i++) for (const j of [0, 1]) if ((i + j) % 2) F([[-300 + i * 37.5, 392 + j * 14, zb - 2], [-262.5 + i * 37.5, 392 + j * 14, zb - 2], [-262.5 + i * 37.5, 406 + j * 14, zb - 2], [-300 + i * 37.5, 406 + j * 14, zb - 2]], tint('#f0ece0', w, 0.3));
+    for (let i = 0; i < 5; i++) items.push({ d: P.view([CX[i], 80, CZ1[i] + 60])[2], draw: () => paint(faces(c, P, seatM(), { at: [CX[i], CY[i], CZ1[i]] }, B)) });
+    for (const [y, z] of [[62, 74], [136, 184]]) items.push({ d: P.view([0, y, z + 40])[2] + 60, draw: () => { F([[-190, y, z], [190, y, z], [190, y, z + 110], [-190, y, z + 110]], tint(w, '#d8d0c0', 0.2)); F([[-190, y - 74, z], [190, y - 74, z], [190, y, z], [-190, y, z]], deep(w, 0.12)); F([[-190, y - 9, z - 1], [190, y - 9, z - 1], [190, y, z - 1], [-190, y, z - 1]], '#e0b03a'); } });
+    for (const h of hs) hero(items, c, P, u, { ...h, L }); items.push({ d: 40, draw: () => { paint(faces(c, P, deskM(), { at: [0, -24, 0] }, B)); dials(c, P, u, o); } }); items.push({ d: 30, draw: () => paint(faces(c, P, wheelM(), { at: [0, 72, -58], turn: [0.5, 0, o.steer || 0] }, B)) });
+    paint(items); if (o.glow > 0.02) lay(c, () => spot(c, P, [0, 50, -70], 240, '#ffb45a', 0.5 * o.glow));
+  }
+  // The front of the desk, down to the floor: two big dials, a grille and a chequered band.
+  function dials(c, P, u, o) {
+    const z = -95, F = (pts, col) => flat(c, P, pts.map(([x, y]) => [x, y - 24, z]), col), ring = (x, y, r) => list(LITE ? 18 : 28, i => [x + r * cos(i / (LITE ? 18 : 28) * tau), y + r * sin(i / (LITE ? 18 : 28) * tau)]), d = o.day; F([[-270, -330], [270, -330], [270, 40], [-270, 40]], d ? '#59626f' : '#3a3644'); F([[-270, 34], [270, 34], [270, 42], [-270, 42]], '#e0b03a');
+    for (const s of sides) { const x = s * 74, y = -40, a = PI * 1.2 - PI * 1.4 * (s < 0 ? 0.2 + 0.7 * (o.glow || 0) : d ? 0.06 + 0.02 * sin(u * 5) : 0.5 + 0.08 * sin(u * 3)); F(ring(x, y, 60), '#c8ced2'); F(ring(x, y, 54), '#16181f'); for (let i = 0; i < 9; i++) { const b = PI * 1.2 - PI * 1.4 * i / 8; F([[x + 40 * cos(b - 0.03), y + 40 * sin(b - 0.03)], [x + 49 * cos(b - 0.03), y + 49 * sin(b - 0.03)], [x + 49 * cos(b + 0.03), y + 49 * sin(b + 0.03)], [x + 40 * cos(b + 0.03), y + 40 * sin(b + 0.03)]], i > 6 ? '#ff5a40' : '#f0ead8'); } F([[x + 4 * sin(a), y - 4 * cos(a)], [x + 44 * cos(a), y + 44 * sin(a)], [x - 4 * sin(a), y + 4 * cos(a)]], '#ff7a4a'); F(ring(x, y, 7), '#c8ced2'); }
+    for (let i = 0; i < 7; i++) F([[-150, -132 - i * 14], [150, -132 - i * 14], [150, -125 - i * 14], [-150, -125 - i * 14]], '#1e2029'); for (let i = 0; i < 16; i++) for (const j of [0, 1]) if ((i + j) % 2) F([[-256 + i * 32, -262 + j * 16], [-224 + i * 32, -262 + j * 16], [-224 + i * 32, -246 + j * 16], [-256 + i * 32, -246 + j * 16]], '#e8e2d2');
+  }
+  const DRIVE = { root: [0, -42, 0], hips: [0, 0, 0], chest: [0.02, 0, 0], legL: [1.5, 0, 0.12], legR: [1.5, 0, -0.12], shinL: [-1.4, 0, 0], shinR: [-1.4, 0, 0], armL: [0.8, 0, 0.1], armR: [0.8, 0, -0.1], foreL: [0.7, 0, -0.1], foreR: [0.7, 0, 0.1], head: [0, 0, 0] };
+  // All five hit their own button at the same moment. Only one of the buttons does anything.
+  const HIT = 2.3;
+  const pressing = u => [0, 1, 2, 3, 4].map(i => { const t = u - 0.05 * i, up = gest(t, 0.5, 1.15, 2.08, HIT, 0.3), dn = rise(t, 2.08, HIT), jolt = hold(u, HIT, HIT + 0.08, HIT + 0.12, HIT + 0.6), look = i ? hold(t, 0.3, 0.6, 1, 1.4) * HX[i] * 0.6 : 0, tr = up * hold(u, 1.2, 1.4, 2, 2.1) * 0.05 * sin(u * 24 + i); return { i, x: CX[i], y: CY[i], z: CZ1[i], sit: true, beam: 0.3 + 0.6 * up, pose: { ...DRIVE, chest: [0.02 - 0.26 * up + 0.42 * dn - 0.1 * jolt, 0.18 * up, 0], armR: [lerp(0.8, 2.86, up) + tr + 0.2 * dn, 0, -0.1 - 0.12 * up], foreR: [lerp(0.7, 0.5, up) - 0.45 * dn, 0, 0.1], head: [-0.2 * up + 0.1 * dn, look, 0] } }; });
+  // And into the parking bay, the way everyone does it: an arm over the next seat, a look over the shoulder.
+  const backing = u => [0, 1, 2, 3, 4].map(i => { const t = rise(u, 0.25 + 0.1 * i, 0.85 + 0.1 * i), r = 0.09 * sin(u * 2.1), p = { ...DRIVE };
+    if (!i) { p.chest = [-0.06, -0.66 * t, 0.06 * t]; p.head = [0, -0.95 * t, 0]; p.armL = [lerp(0.8, 0.3, t), 0, lerp(0.1, 1.5, t)]; p.foreL = [0.3, 0, 0]; p.armR = [1.06 + 0.12 * sin(u * 2.1), 0, 0.2 * t]; }
+    if (i === 1) { p.chest = [0.16 * t, 0.2 * t, -0.34 * t]; p.head = [0, 0.7 * t, -0.1 * t]; } if (i === 2) { p.chest = [-0.04, -0.5 * t, 0]; p.head = [0, -0.8 * t, 0]; } // one has the mirror
+    if (i === 3) { p.armL = [1.3 * t + 0.4, 0, -0.2]; p.foreL = [2 * t, 0, -0.3]; p.armR = [1.3 * t + 0.4, 0, 0.2]; p.foreR = [2 * t, 0, 0.3]; p.chest = [0.22 * t, 0, 0]; p.head = [0.2 * t, 0, 0]; } // one can't look
+    if (i === 4) { const w = 0.5 - 0.5 * cos(u * 4.4), s = rise(u, 2.35, 2.5); p.armR = [lerp(1.1 * t + 0.4, 1.7, s), 0, -0.2]; p.foreR = [lerp(1 + 0.9 * w * t, 0.7, s), 0, 0.1]; p.head = [0, -0.3 * t, 0]; p.chest = [0.05, -0.2 * t, 0]; } // a little more, a little more, stop
+    p.chest[2] += r * 0.4; return { i, x: CX[i], y: CY[i], z: CZ1[i], sit: true, beam: 0.3, pose: p }; });
+  const PRESS = [[0, MOVE([0, [-70, 150, -430], [0, 158, 60], 1080], [2, [-20, 140, -350], [0, 160, 60], 960], [HIT, [-20, 142, -346], [0, 152, 60], 960], [3.4, [0, 142, -330], [0, 146, 60], 960]), -150]], BACKING = [[0, MOVE([0, [110, 160, -410], [2, 152, 60], 1060], [3.2, [64, 154, -350], [2, 150, 60], 960]), -150]];
+  function pressScene(c, u, X, Y) { const P = shotIn(PRESS, u, X, Y, 3.4); P.pos[1] += 4 * thud(u, HIT, 0.6); c.save(); c.translate(0, P.sy || 0); shot0 = 0; cabin(c, P, u, five(pressing, u), { glow: hold(u, HIT, HIT + 0.35, HIT + 0.6, HIT + 1.6) }); c.restore(); }
+  function backScene(c, u, X, Y) { const P = shotIn(BACKING, u, X, Y, 3.2); c.save(); c.translate(0, P.sy || 0); c.rotate(0.012 * sin(u * 2.1)); shot0 = 0; cabin(c, P, u, five(backing, u), { day: true, steer: 0.9 * sin(u * 2.1) }); c.restore(); }
+
+  // ---- The film's own clock F: the street's clock T stands still while one of these is on. [when on T, how long, the scene] ----
+  const CUTS = [[35.4, 10, alertScene], [42, 12, sallyScene], [197, 3.4, pressScene], [PARK, 3.2, backScene]], ADD1 = 22, ADD3 = 6.6;
+  function filmAt(b, c, F, X, Y, o) {
+    let add1 = 0; for (const [at, len, f] of CUTS) { if (F < at + add1) break; if (F < at + add1 + len) { seen = { x0: -X - 4, y0: -Y - 400, x1: X + 4, y1: Y + 400, px: seen.px }; return f(b, F - at - add1, X, Y); } add1 += len; }
+    frameAt(b, c, F - add1, X, Y, o);
+  }
+  // On the film's clock: where the acts change and where it ends.
+  const FA2 = ACT2 + ADD1, FA3 = ACT3 + ADD1, FEND = END + ADD1 + ADD3;
   // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
   function play(stage, ms, t0, rate, frame, end) {
-    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Carranger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 1.6); }, end);
+    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Carranger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < FEND - 1.6); }, end);
   }
   // Keeps an act's last picture on the page until the next act's stage is up.
   let kept = null; const release = () => { kept?.(); kept = null; };
@@ -854,33 +1020,33 @@
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // The picture comes up out of the page, and at the end the bay comes back through it.
   const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
-  function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
+  function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, FEND - 1.4, FEND - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
   // Models are made before the shot that needs them, one each frame, so no cut and no frame waits.
   // The pictures come before the film; the rest is made while the calm street plays.
   const FIRST = [keyArt, keyMesh, HOUSES, puffsDay, poleM, treeM, postM, lampM, benchM, tableM, stoolM, bucketM, wheelF, wheelR, bikeM, FOLK, padM, newsT, sheetT, potM, tuftM, ragM, bagM];
-  const READY = [...FIRST, BOSS, dressed, lidM, TEAM, orangeM, ...SMOKE, FIRE, pumpM, chairOpen, chairShut, puffsStorm, ...carM, faceM, waistM, rig16, shell, look17, dim17, LR, flaskM, cupM];
+  const READY = [...FIRST, TEAM, workM, nutM, wrenchM, tyresM, liftM, beaconM, standM, proofT, ...carM, cupM, BOSS, dressed, lidM, orangeM, ...SMOKE, FIRE, pumpM, chairOpen, chairShut, puffsStorm, seatM, deskM, wheelM, faceM, waistM, rig16, shell, look17, dim17, LR, flaskM];
   let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } };
   const prepare = make;
   const frame1 = () => new Promise(ok => { root.requestAnimationFrame?.(() => ok()); setTimeout(ok, 60); });
   async function charge({ rotor }) {
     while (done1 < FIRST.length) { make(); await frame1(); }
     const st = theatre(), { X, Y, k } = st, r = rotor.getBoundingClientRect(), from = { x: (r.left + r.width / 2) / k - X, y: (r.top + r.height / 2) / k - Y, w: r.width / k }; let last;
-    await play(st, ACT2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; if (T > 1.2) prepare(); frameAt(b, c, T, X, Y, { from }); veil(b, c, T, X, Y); }).finished;
+    await play(st, FA2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; if (T > 1.2) prepare(); filmAt(b, c, T, X, Y, { from }); veil(b, c, T, X, Y); }).finished;
     if (last) keep(...last);
   }
   function trail({ pieces, duration }) {
     const st = theatre(), { X, Y } = st; for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
-    const job = play(st, duration, ACT2, (ACT3 - ACT2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
+    const job = play(st, duration, FA2, (FA3 - FA2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } prepare(); filmAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
     return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
   }
   async function arrive() {
     const st = theatre(), { X, Y } = st; let first = true;
-    await play(st, (END - ACT3) * 1000, ACT3, 1, (b, c, T) => { if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
+    await play(st, (FEND - FA3) * 1000, FA3, 1, (b, c, T) => { if (first) { first = false; release(); } prepare(); filmAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
   }
-  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
+  const flight = { duration: (FA3 - FA2) * 1000, wake: false, trail, land: arrive };
   themes.carranger = {
     models: LITE ? 'light' : 'full',
-    bench: { covers: true, moments: [4, 20, 34, 60, 82, 100, 120, 140, 165, 185, 210], ready: () => { while (done1 < READY.length) make(); } },
+    bench: { covers: true, moments: [4, 20, 38, 44, 56, 60, 84, 104, 122, 142, 162, 187, 207, 235], ready: () => { while (done1 < READY.length) make(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
