@@ -1,1362 +1,577 @@
-// Magiranger (2005) — Courage Is Magic. Five siblings and their mother live in a quiet town; under it the Infershia, an
-// underworld empire, break their seal; above it Magitopia's light sends magic down through the Magiphones, and magic only
-// answers courage. One world stacked on one axis: Magitopia's rings of light above, the town at sunrise in the middle, the
-// Infershia's hanging city below. Every move is cast in a spell circle, and the key's spell flame is the courage flame
-// that runs through all three acts. Act 1: the morning the seal opens, four get their cloaks, the youngest earns his.
-// Act 2: the face guard dives through the seal, spirals the underworld, bursts out and climbs Magitopia's gates.
-// Act 3: a hall of books under a round window, where the five cast the face guard on and the seal closes for good.
+// Magiranger (2005) · The Quarrel. Rebuilt by Claude on the modelled kit (2026-12-25), from the plan agreed with Axel on
+// 2026-12-20: "magic has to be the focus". A spell is something you say. The season key opens a spell book in a family's
+// attic, the runes leave the page and call up a mask that has no voice. Outside, five elements make a circle each round it,
+// like five brothers and sisters round one table: they quarrel, come apart, and hold only when each helps the next. The five
+// swing into one circle, the giant gets its face from the middle of it, and says the last word.
+// One clock T runs through the three acts. Attic: centimetres, the window toward +z. Valley: 4.6 units to one of the robot's.
 (function (root) {
   'use strict';
-  const { themes, svgEl, pageLayer, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
-  const { tau, phase, rise, gate, noise, mix, polar, line, poly, disc, fade, glow, theatre, pose, box, ring, path,
-    frac, rgba, light, deep, curve, cloud, bolt: zap, ribbon } = root.SentaiKeyTurnKit.canvas;
-  const { aim: lensAim, face, seg, vfade, dist, depthKey: dd, solid } = root.SentaiKeyTurnKit.canvas.space;
-  const { sin, cos, PI, abs, min, max, floor, hypot, atan2 } = Math;
-  const F = 700, lens = { f: F, near: 6 };
-  const aim = (pos, at, roll = 0) => lensAim(pos, at, roll, lens);
-  const mix3 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
-  const add3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const rot = (p, a) => [p[0] * cos(a) - p[1] * sin(a), p[0] * sin(a) + p[1] * cos(a)];
-  const bank = (ctxs, roll) => { for (const x of ctxs) { x.save(); x.rotate(roll); } };
-  const unbank = ctxs => { for (const x of ctxs) x.restore(); };
-  const sides = [-1, 1];
-
-  // The five, in the order of their elements: fire, thunder, water, wind, earth. MARK is the key mark each one lights;
-  // the youngest (red) lights the middle mark last.
-  const red = '#ff4a3a', yellow = '#ffd23c', blue = '#3c8dff', pink = '#ff6cc4', green = '#3ad07a';
-  const members = [red, yellow, blue, pink, green], MARK = [2, 0, 1, 3, 4];
-  const magenta = '#d0408a', gold = '#f1bf68', white = '#fffaf4', ice = '#dff4ff', frost = '#9fd8ff';
-  const seal = '#b23cff', violet = '#7a2bd8', ink = '#07040c', ember = '#ffb43a', blush = '#ffd6e6', grey = '#9a98a8';
-  const FLAME = [magenta, gold, '#fff6d8'];
-
-  // ---- Cameras: a list of [time, position, look-at] keys, eased through with Hermite curves so moves never stop dead. ----
-  function track(keys, t, idx) {
-    const n = keys.length;
-    if (t <= keys[0][0]) return keys[0][idx];
-    if (t >= keys[n - 1][0]) return keys[n - 1][idx];
-    let i = 0;
-    while (keys[i + 1][0] < t) i++;
-    const t0 = keys[i][0], t1 = keys[i + 1][0], u = (t - t0) / (t1 - t0), p0 = keys[i][idx], p1 = keys[i + 1][idx];
-    const pv = keys[max(0, i - 1)], nx = keys[min(n - 1, i + 2)], hold = hypot(...sub3(p1, p0)) < 1;
-    const m0 = hold ? [0, 0, 0] : sub3(p1, pv[idx]).map(v => v / max(0.01, t1 - pv[0]) * (t1 - t0));
-    const m1 = hold ? [0, 0, 0] : sub3(nx[idx], p0).map(v => v / max(0.01, nx[0] - t0) * (t1 - t0));
-    const h00 = 2 * u * u * u - 3 * u * u + 1, h10 = u * u * u - 2 * u * u + u, h01 = -2 * u * u * u + 3 * u * u, h11 = u * u * u - u * u;
-    return [0, 1, 2].map(k => h00 * p0[k] + h10 * m0[k] + h01 * p1[k] + h11 * m1[k]);
+  const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
+  const { tau, rise, noise, line, poly, disc, fade, glow, theatre, frac, rgba, light, deep, space, model } = root.SentaiKeyTurnKit.canvas;
+  const { aim, farPoint, face: flat, seg } = space;
+  const { mats, lamps, lathe: lathe0, ball: ball0, tube: tube0, plate: plate0, block: block0, join, move, texture, faces: facesOf, paint, robotRig, robotLook, robot, turn, beams, vec, drawing, sheet, slab } = model;
+  const { sin, cos, PI, min, max, floor, hypot, abs, atan2, pow, sqrt, round } = Math;
+  const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
+  const white = '#ffffff', black = '#000000', sides = [-1, 1], magenta = '#d0408a', gold = '#f1bf68', cream = '#fff3d8', night = '#120a24';
+  // Fire, thunder, water, wind, earth: one for each of the five.
+  const RED = '#ff5a30', YELLOW = '#ffd84a', BLUE = '#4a9cff', PINK = '#ff86cc', GREEN = '#54d684';
+  const ACT2 = 52, ACT3 = 116, END = 168;
+  // On a phone the models come in a light set: the same shapes and movements with fewer faces (kit: canvas.lightSet).
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.5) => LITE ? round(n * k) : n, less = (n, least, k = 0.6) => LITE ? min(n, max(least, round(n * k))) : n;
+  let seen = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
+  const faces = (c, P, M, pl, B, o) => facesOf(c, P, M, pl, null, { beams: B, ...o, lean: seen });
+  const tube = (pts, r, n, m, o) => tube0(pts, r, less(n, 4), m, o), ball = (r, m, n = 12, rows = 7) => ball0(r, m, less(n, 6), less(rows, 4)), lathe = (p, n, m, o) => lathe0(p, less(n, 8), m, o);
+  // A box about its own middle; stand: a box on y.
+  const box = (w, h, d, m, at = [0, 0, 0], turn1) => move(block0(w, h, d, m, { bevel: 0 }), { at: turn1 ? at : [at[0], at[1] - h / 2, at[2]], turn: turn1 });
+  const stand = (w, h, d, m, at) => move(block0(w, h, d, m, { bevel: 0 }), { at });
+  const lazy = f => { let v; return () => v ||= f(); };
+  const list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const hold = (t, a, b, c, d) => rise(t, a, b) * (1 - rise(t, c, d));
+  const unit = x => clamp(x, 0, 1), go = (t, a, b) => unit((t - a) / (b - a));
+  const lay = (c, f, mode = 'lighter') => { c.save(); c.globalCompositeOperation = mode; f(); c.restore(); };
+  const spot = (c, P, p, r, col, a) => { if (a <= 0.004) return; const q = P.proj(p); if (q && q[2] > 20) glow(c, q[0], q[1], min(1100, r * P.f / q[2]), col, min(1, a) * unit((q[2] - 20) / 60)); };
+  const at3 = (p, R, s, v) => add(p, app(R, v), s), away = (P, p) => hypot(p[0] - P.pos[0], p[1] - P.pos[1], p[2] - P.pos[2]);
+  const rod = (a, b, r, m, n = 6) => tube([a, b], r, n, m);
+  // Flat facets for things that should look cut or grown (rocks, tree crowns): every face gets its own light.
+  function facet(M, pick) {
+    return { V: M.V, F: M.F.map(f => {
+      let n = [0, 0, 0]; const v = f.v; for (let i = 0; i < v.length; i++) { const a = M.V[v[i]], b = M.V[v[(i + 1) % v.length]]; n = [n[0] + (a[1] - b[1]) * (a[2] + b[2]), n[1] + (a[2] - b[2]) * (a[0] + b[0]), n[2] + (a[0] - b[0]) * (a[1] + b[1])]; }
+      if (hypot(...n) < 1e-6) return null; n = norm([-n[0], -n[1], -n[2]]); return { v, n, m: pick ? pick(n, M.V[v[0]]) : f.m };
+    }).filter(Boolean) };
   }
-
-  // ---- The courage flame: three layered tongues, magenta to gold to white, base at (x, y), h tall. ----
-  function flame(c, x, y, h, a, t, seed = 0, cols = FLAME) {
-    if (h <= 0.5 || a <= 0) return;
-    c.save(); c.globalAlpha *= a; c.globalCompositeOperation = 'lighter';
-    glow(c, x, y - h * 0.4, h * 1.5, cols[0], 0.55);
-    for (let L = 0; L < 3; L++) {
-      const s = h * (1 - L * 0.27), wv = sin(t * 9 + L * 1.7 + seed) * 0.14, w2 = sin(t * 13.3 + L + seed) * 0.1, w = s * (0.34 - L * 0.04);
-      c.beginPath();
-      c.moveTo(x, y);
-      c.bezierCurveTo(x - w * 1.15, y - s * 0.12, x - w * (0.95 + wv), y - s * 0.58, x + s * w2, y - s);
-      c.bezierCurveTo(x + w * (0.95 - wv), y - s * 0.58, x + w * 1.15, y - s * 0.12, x, y);
-      c.fillStyle = fade(c, x, y, x, y - s, rgba(cols[L], 0.95), rgba(cols[min(2, L + 1)], 0.75), rgba(cols[min(2, L + 1)], 0));
-      c.fill();
-    }
-    c.restore();
+  // A smooth path through [t, [numbers]] keys, for cameras and flights.
+  function route(keys) {
+    return t => {
+      const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1];
+      let i = 0; while (t > keys[i + 1][0]) i++;
+      const [t1, b] = keys[i], [t2, d] = keys[i + 1], [t0, a] = keys[i - 1] || [2 * t1 - t2, b], [t3, e] = keys[i + 2] || [2 * t2 - t1, d], h = t2 - t1, u = (t - t1) / h, u2 = u * u, u3 = u2 * u;
+      return b.map((v, k) => { const m1 = i ? (d[k] - a[k]) / (t2 - t0) * h : 0, m2 = i < n - 2 ? (e[k] - v) / (t3 - t1) * h : 0; return (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * d[k] + (u3 - u2) * m2; });
+    };
   }
-  // Sparks thrown up from (x, y) in a fan, falling back as they fade.
-  function sparks(c, x, y, r, t, n, a, seed, cols = FLAME, up = -PI / 2, fan = 1.6) {
-    if (a <= 0) return;
-    c.save(); c.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < n; i++) {
-      const q = frac(noise(i + seed) + t * (0.45 + 0.8 * noise(i + seed + 1))), an = up + (noise(i + seed + 2) - 0.5) * fan;
-      const [px, py] = polar(x, y, an, r * q);
-      disc(c, px, py + r * 0.5 * q * q, (1 - q) * (1.2 + 2.6 * noise(i + seed + 3)), rgba(cols[i % cols.length], a * (1 - q)));
-    }
-    c.restore();
-  }
+  // A thud: starts at once, dies away.
+  const thud = (T, at, d = 0.7) => T < at || T > at + d ? 0 : (1 - (T - at) / d) ** 2 * sin((T - at) * 42);
 
-  // ---- Spell circles. Each is drawn on its own plane in the world (centre at, axes U and V), so it tilts and recedes
-  // with the camera: an outer double ring, a turning band of runes, an eight-point star and a lock of segmented rings
-  // that slides apart as open rises. lit 0 leaves it a grey outline (the unlit circles). ----
+  // ---- Runes. A sign is a few strokes in a box from -1 to 1; it can lie in any plane of the world. ----
   const GLYPHS = [
-    [[[-0.4, -0.8], [0, 0.8], [0.4, -0.8]]],
-    [[[-0.5, 0.8], [-0.5, -0.8], [0.4, -0.2], [-0.5, 0.2]]],
-    [[[0, -0.9], [0, 0.9]], [[-0.5, -0.3], [0.5, 0.3]]],
-    [[[-0.5, -0.8], [0.5, -0.8], [-0.5, 0.8], [0.5, 0.8]]],
-    [[[-0.5, 0], [0, -0.8], [0.5, 0], [0, 0.8], [-0.5, 0]]],
-    [[[-0.4, 0.8], [-0.4, -0.8], [0.4, 0.8], [0.4, -0.8]]],
-    [[[-0.5, -0.8], [0, -0.2], [0.5, -0.8]], [[0, -0.2], [0, 0.8]]],
-    [[[0.4, -0.8], [-0.4, 0], [0.4, 0.8]], [[-0.1, -0.2], [0.5, -0.2]]],
+    [[[-0.4, -0.8], [0, 0.8], [0.4, -0.8]]], [[[-0.5, 0.8], [-0.5, -0.8], [0.4, -0.2], [-0.5, 0.2]]], [[[0, -0.9], [0, 0.9]], [[-0.5, -0.3], [0.5, 0.3]]], [[[-0.5, -0.8], [0.5, -0.8], [-0.5, 0.8], [0.5, 0.8]]],
+    [[[-0.5, 0], [0, -0.8], [0.5, 0], [0, 0.8], [-0.5, 0]]], [[[-0.4, 0.8], [-0.4, -0.8], [0.4, 0.8], [0.4, -0.8]]], [[[-0.5, -0.8], [0, -0.2], [0.5, -0.8]], [[0, -0.2], [0, 0.8]]], [[[0.4, -0.8], [-0.4, 0], [0.4, 0.8]], [[-0.1, -0.2], [0.5, -0.2]]]
   ];
-  function spellCircle(c, P, o, t) {
-    const a = o.a ?? 1, r = o.r;
-    if (a <= 0 || r <= 1) return;
-    const C = o.at, U = o.U || [1, 0, 0], V = o.V || [0, 0, 1], col = o.col, open = o.open || 0, lit = o.lit ?? 1;
-    const spin = (o.spin ?? 0.3) * t + (o.phase || 0), seed = o.seed || 0;
-    const at3 = (an, rr) => [C[0] + (U[0] * cos(an) + V[0] * sin(an)) * rr, C[1] + (U[1] * cos(an) + V[1] * sin(an)) * rr, C[2] + (U[2] * cos(an) + V[2] * sin(an)) * rr];
-    const d = dist(P, C), k = F / max(80, d);
-    const loop = (rr, from, to, n, colr, w) => {
-      let run = [];
-      const flush = () => { if (run.length > 1) line(c, run, colr, w); run = []; };
-      for (let j = 0; j <= n; j++) { const s = P.proj(at3(from + (to - from) * j / n, rr)); if (s) run.push([s[0], s[1]]); else flush(); }
-      flush();
-    };
-    const dim = tint(deep(col, 0.55), col, lit), hot = tint(dim, white, 0.55 * lit);
-    const wide = clamp(r * k * 0.011, 0.5, 9) * (o.w || 1);
-    c.save(); c.globalAlpha *= a; if (!o.ink) c.globalCompositeOperation = 'lighter';
-    const cp = P.proj(C);
-    if (cp && lit > 0) glow(c, cp[0], cp[1], r * k * 1.25, col, 0.32 * lit * (o.halo ?? 1));
-    if (o.fill && lit > 0) {
-      const pts = [];
-      for (let j = 0; j < 36; j++) { const s = P.proj(at3(j / 36 * tau, r)); if (s) pts.push([s[0], s[1]]); }
-      if (pts.length > 2) poly(c, pts, rgba(col, o.fill * lit));
+  // The last word: a flame in a ring, the key's own mark.
+  const WORD = [[[0, 1], [-0.42, 0.4], [-0.5, -0.1], [-0.28, -0.6], [0, -0.72], [0.28, -0.6], [0.5, -0.1], [0.3, 0.3], [0.12, 0.02], [0, 1]], [[0, 0.1], [-0.16, -0.3], [0, -0.5], [0.16, -0.3], [0, 0.1]]];
+  // One sign at p, its axes U and V already scaled. ink: colour; w: stroke width in the world.
+  function sign(c, P, g, p, U, V, col, w, a = 1, halo = 0) {
+    if (a <= 0.01) return; const v0 = P.view(p); if (v0[2] < P.near + 8) return; const k = P.f / v0[2]; if (hypot(...U) * k < 0.8) return;
+    for (const st of g) {
+      const q = []; for (const [x, y] of st) { const s = P.proj([p[0] + U[0] * x + V[0] * y, p[1] + U[1] * x + V[1] * y, p[2] + U[2] * x + V[2] * y]); if (!s) return; q.push([s[0], s[1]]); }
+      if (halo) line(c, q, rgba(halo, a * 0.34), max(1.5, w * k * 3.4)); line(c, q, rgba(col, a), max(0.6, w * k));
     }
-    const R1 = r * (1 + 0.5 * open);
-    loop(R1, 0, tau, 72, rgba(dim, 0.85), wide * 2.2);
-    loop(R1, 0, tau, 72, rgba(hot, 0.2 + 0.5 * lit), wide * 0.7);
-    loop(r * 0.86 * (1 + 0.42 * open), 0, tau, 60, rgba(dim, 0.7), wide * 1.2);
-    const N = o.runes ?? 20;
-    for (let i = 0; i < N; i++) {
-      const g = GLYPHS[(i * 5 + seed) % GLYPHS.length], a0 = spin + i * tau / N, da = tau / N * 0.32, rm = r * 0.93 * (1 + 0.45 * open), dr = r * 0.045;
-      for (const st of g) {
-        const pts = [];
-        for (const [gx, gy] of st) { const s = P.proj(at3(a0 + gx * da, rm + gy * dr)); if (!s) { pts.length = 0; break; } pts.push([s[0], s[1]]); }
-        if (pts.length > 1) line(c, pts, rgba(hot, 0.2 + 0.7 * lit), wide * 1.1);
-      }
-    }
-    if (open < 1) {
-      const sa = -spin * 0.6;
-      for (let q = 0; q < 2; q++) {
-        const pts = [];
-        for (let j = 0; j <= 4; j++) { const s = P.proj(at3(sa + q * PI / 4 + j * PI / 2, r * 0.82)); if (!s) { pts.length = 0; break; } pts.push([s[0], s[1]]); }
-        if (pts.length) line(c, pts, rgba(dim, 0.8 * (1 - open)), wide * 1.4);
-      }
-    }
-    for (let j = 0; j < 6; j++) {
-      const off = spin * (j % 2 ? -1.4 : 1.1) + j * tau / 6, rr = r * (0.42 + 0.06 * (j % 3)) * (1 + 0.9 * open);
-      loop(rr, off, off + 0.7, 10, rgba(hot, (0.25 + 0.55 * lit) * (1 - open * 0.6)), wide * 2.6);
-    }
-    loop(r * 0.22, 0, tau, 24, rgba(dim, 0.6 * (1 - open)), wide);
-    if (o.points) o.points.forEach((pc, i) => {
-      const s = P.proj(at3(PI / 2 + i * tau / 5 + (o.pointTurn || 0), r));
-      if (s && pc[1] > 0) { glow(c, s[0], s[1], r * k * 0.18, pc[0], pc[1]); disc(c, s[0], s[1], max(1, r * k * 0.03), rgba(white, pc[1])); }
-    });
-    c.restore();
   }
-  // A spell circle facing the screen, in screen units, with words round its rim (the transformation words).
-  function screenCircle(c, x, y, r, col, a, t, words, show = 1) {
-    if (a <= 0 || r <= 1) return;
-    c.save(); c.globalAlpha *= a; c.globalCompositeOperation = 'lighter';
-    glow(c, x, y, r * 1.3, col, 0.35);
-    ring(c, x, y, r, rgba(col, 0.9), 6); ring(c, x, y, r, rgba(white, 0.6), 2);
-    ring(c, x, y, r * 0.84, rgba(col, 0.7), 3);
-    for (let q = 0; q < 2; q++) {
-      c.beginPath();
-      for (let j = 0; j <= 4; j++) c.lineTo(...polar(x, y, -t * 0.25 + q * PI / 4 + j * PI / 2, r * 0.8));
-      c.strokeStyle = rgba(col, 0.7); c.lineWidth = 3; c.stroke();
-    }
-    if (words) {
-      const n = words.length, shown = floor(n * show);
-      c.font = '900 ' + max(10, r * 0.085).toFixed(1) + 'px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      for (let i = 0; i < shown; i++) {
-        const an = t * 0.18 + i / n * tau - PI / 2;
-        c.save(); c.translate(...polar(x, y, an, r * 0.92)); c.rotate(an + PI / 2);
-        c.fillStyle = rgba(white, 0.95); c.fillText(words[i], 0, 0);
-        c.restore();
-      }
-    }
-    c.restore();
+  // A ring on its plane (centre C, axes U and V of length 1) from angle a0 to a1, in one colour with a soft halo.
+  function hoop(c, P, C, U, V, r, a0, a1, n, col, w, a = 1, halo = 0) {
+    if (a <= 0.01) return; let run = [], z = 0; const flush = () => { if (run.length > 1) { const k = P.f / (z / run.length); if (halo) line(c, run, rgba(halo, a * 0.3), max(1.5, w * k * 4)); line(c, run, rgba(col, a), max(0.6, w * k)); } run = []; z = 0; };
+    for (let i = 0; i <= n; i++) { const an = lerp(a0, a1, i / n), x = cos(an) * r, y = sin(an) * r, s = P.proj([C[0] + U[0] * x + V[0] * y, C[1] + U[1] * x + V[1] * y, C[2] + U[2] * x + V[2] * y]); if (s && s[2] > P.near + 6) { run.push([s[0], s[1]]); z += s[2]; } else flush(); }
+    flush();
   }
 
-  // ---- Figures, all shaded, standing on their feet at (x, y). ----
-  // A mage of the five, about 210 tall at s = 1. suit runs 0 (everyday clothes) to 1 (the suit in their colour, with its
-  // cloak and flame visor); arm raises the right arm; o.wand gives it a wand, o.hair its hair colour.
-  function mage(c, x, y, s, col, suit, t, o = {}) {
-    if (s <= 0.02) return;
-    const seed = o.seed || 0, arm = o.arm || 0, cape = o.cape ?? suit, civ = o.civ || tint('#4a4458', col, 0.28);
-    const cloth = tint(civ, col, suit), skin = '#d9a37e', glove = '#17141d';
-    const side = (a, b, cl) => fade(c, a, 0, b, 0, deep(cl, 0.55), cl, light(cl, 0.4));
-    pose(c, x, y, s);
-    c.save(); c.scale(1, 0.22); disc(c, 0, 0, 40, 'rgba(0,0,0,0.42)'); c.restore();
-    if (cape > 0) {
-      c.save(); c.globalAlpha *= cape;
-      const wv = 9 * sin(t * 2.4 + seed), fl = 1 + 0.1 * sin(t * 3.1 + seed), cc = o.capeCol || col;
-      path(c, `M-24 -166 Q${(-52 * fl).toFixed(1)} -90 ${(-58 * fl + wv).toFixed(1)} -10 Q${(wv * 0.4).toFixed(1)} 2 ${(58 * fl + wv).toFixed(1)} -14 Q${(50 * fl).toFixed(1)} -92 24 -166Z`,
-        fade(c, -58, 0, 58, 0, deep(cc, 0.72), deep(cc, 0.22), deep(cc, 0.74)));
-      line(c, [[-58 * fl + wv, -10], [wv * 0.4, 1], [58 * fl + wv, -14]], rgba(gold, 0.85), 2.4);
-      c.restore();
-    }
-    const leg = tint('#2c3448', '#15131b', suit);
-    for (const d of sides) {
-      poly(c, [[d * 4, -96], [d * 20, -96], [d * 17, -10], [d * 5, -10]], side(d * 4, d * 20, suit > 0.5 ? cloth : leg));
-      poly(c, [[d * 3, -24], [d * 19, -24], [d * 22, 0], [d * 2, 0]], suit > 0.5 ? glove : '#3a2e2a');
-    }
-    poly(c, [[-25, -166], [25, -166], [21, -94], [-21, -94]], side(-25, 25, cloth));
-    if (suit > 0) {
-      c.save(); c.globalAlpha *= suit;
-      line(c, [[-20, -162], [0, -130], [20, -162]], gold, 3.5);
-      box(c, -21, -101, 42, 7, fade(c, 0, -101, 0, -94, light(gold, 0.4), gold, deep(gold, 0.4)));
-      disc(c, 0, -97, 5, white);
-      c.restore();
-    }
-    poly(c, [[-25, -164], [-35, -152], [-31, -98], [-22, -100]], side(-35, -22, cloth));
-    disc(c, -30, -94, 6, suit > 0.5 ? glove : skin);
-    pose(c, 25, -162, 1, -arm * 2.3);
-    poly(c, [[-2, -3], [9, 3], [7, 62], [-2, 60]], side(-2, 9, cloth));
-    disc(c, 3, 64, 6, suit > 0.5 ? glove : skin);
-    if (o.wand) {
-      line(c, [[3, 60], [3, 120]], '#2a1a10', 5); line(c, [[2, 60], [2, 118]], rgba(gold, 0.9), 1.6);
-      glow(c, 3, 122, 26, col, 0.9); disc(c, 3, 122, 4, white);
-    }
-    if (o.phone) { box(c, -5, 56, 16, 26, fade(c, -5, 0, 11, 0, deep(col, 0.4), col, light(col, 0.4))); glow(c, 3, 60, 22, col, o.phone); }
-    c.restore();
-    const hy = -188;
-    if (suit < 1) {
-      c.save(); c.globalAlpha *= 1 - suit;
-      disc(c, 0, hy, 15, fade(c, -15, 0, 15, 0, '#8a5a40', '#d39a74', '#f0c09a'));
-      path(c, 'M-16 -190 Q-15 -208 0 -208 Q15 -208 16 -192 Q9 -200 -2 -199 Q-11 -198 -16 -190Z', o.hair || '#1a1418');
-      c.restore();
-    }
-    if (suit > 0) {
-      c.save(); c.globalAlpha *= suit;
-      disc(c, 0, hy, 19, fade(c, -19, 0, 19, 0, deep(col, 0.5), col, light(col, 0.45)));
-      path(c, 'M-13 -186 Q-12 -198 0 -203 Q12 -198 13 -186 Q7 -178 0 -174 Q-7 -178 -13 -186Z', fade(c, 0, -203, 0, -174, '#3a3050', '#07040c', '#14101e'));
-      line(c, [[-8, -192], [2, -197]], rgba(white, 0.6), 1.6);
-      path(c, 'M-6 -206 Q0 -216 6 -206', null, gold, 2.2);
-      c.restore();
-    }
-    line(c, [[25, -164], [21, -94], [17, -10]], rgba(white, 0.25), 2);
-    c.restore();
-  }
-  // The hell beast that claws up through the seal: about 540 tall to its horn tips. up lifts it out of the ground at y;
-  // cold freezes it toward ice.
-  function beast(c, x, y, s, t, up, cold) {
-    if (s <= 0 || up <= 0) return;
-    const skin = tint('#5a1e3e', '#bfe6ff', cold), hi = tint('#b0507a', '#ffffff', cold), dark = tint('#1c0612', '#4a6a8a', cold);
-    c.save(); c.beginPath(); c.rect(x - 1200 * s, y - 1400 * s, 2400 * s, 1400 * s); c.clip();
-    pose(c, x, y + (1 - up) * 560 * s + sin(t * 2.2) * 4 * s, s);
-    for (const d of sides) {
-      const sw = sin(t * 1.7 + d) * 18 * (1 - cold);
-      poly(c, [[d * 110, -330], [d * 170, -270], [d * (290 + sw), -440], [d * (240 + sw), -480]], fade(c, d * 110, 0, d * 290, 0, dark, skin, hi));
-      disc(c, d * (262 + sw), -470, 36, fade(c, d * 230, -500, d * 290, -440, hi, skin, dark));
-      for (let j = 0; j < 4; j++) {
-        const bx = d * (240 + sw) + d * j * 16;
-        poly(c, [[bx - 6, -490], [bx + d * 4 + 4, -540 - j * 6], [bx + 8, -488]], tint('#e8dcc8', '#ffffff', cold));
-      }
-    }
-    path(c, 'M-160 0 Q-200 -170 -150 -320 Q-90 -420 0 -410 Q90 -420 150 -320 Q200 -170 160 0Z', fade(c, 0, 0, 0, -420, dark, skin, hi));
-    c.save(); c.globalAlpha *= 0.35; disc(c, -40, -230, 80, rgba(hi, 0.6)); c.restore();
-    for (let j = 0; j < 5; j++) line(c, [[-110 + j * 55, -60], [-120 + j * 58, -150 - 20 * noise(j)]], rgba(dark, 0.6), 4);
-    for (const d of sides) path(c, `M${d * 36} -410 Q${d * 130} -470 ${d * 110} -555 Q${d * 92} -480 ${d * 20} -430Z`, fade(c, d * 20, -430, d * 110, -555, '#5a4a3a', '#d8c8a8', '#fff4dc'));
-    disc(c, 0, -372, 64, fade(c, -64, -420, 64, -320, hi, skin, dark));
-    path(c, 'M-60 -392 Q0 -420 60 -392 L56 -380 Q0 -400 -56 -380Z', dark);
-    for (const d of sides) {
-      glow(c, d * 26, -380, 34, '#ffde3a', 0.9 * (1 - cold));
-      poly(c, [[d * 10, -384], [d * 42, -390], [d * 36, -374]], tint('#ffe85a', '#e8f6ff', cold));
-    }
-    path(c, 'M-36 -344 L-26 -330 L-16 -344 L-6 -330 L4 -344 L14 -330 L24 -344 L36 -344 Q0 -306 -36 -344Z', '#1a0610', null);
-    if (cold > 0.25) {
-      c.save(); c.globalAlpha *= (cold - 0.25) / 0.75; c.globalCompositeOperation = 'lighter';
-      for (let j = 0; j < 26; j++) {
-        const px = (noise(j + 70) - 0.5) * 320, py = -40 - noise(j + 71) * 420, an = noise(j + 72) * tau, L = 18 + 30 * noise(j + 73);
-        poly(c, [[px, py], polar(px, py, an - 0.2, L), polar(px, py, an + 0.2, L)], rgba(ice, 0.55));
-      }
-      c.restore();
-    }
-    c.restore();
-    c.restore();
-  }
-  // The beast in pieces: ice shards thrown out from where it stood, u 0 to 1.
-  function shards(c, x, y, s, u) {
-    if (u <= 0 || u >= 1) return;
-    c.save(); c.globalAlpha *= 1 - u;
-    for (let j = 0; j < 46; j++) {
-      const px = (noise(j + 80) - 0.5) * 320, py = -30 - noise(j + 81) * 480, an = atan2(py + 250, px), v = 300 + 600 * noise(j + 82);
-      const qx = x + s * (px + cos(an) * v * u), qy = y + s * (py + sin(an) * v * u + 500 * u * u), sz = s * (14 + 26 * noise(j + 83)), r0 = noise(j + 84) * tau + u * 8 * (noise(j + 85) - 0.5);
-      poly(c, [polar(qx, qy, r0, sz), polar(qx, qy, r0 + 2.3, sz * 0.6), polar(qx, qy, r0 + 3.9, sz * 0.8)], fade(c, qx - sz, qy - sz, qx + sz, qy + sz, white, frost, '#4a7aa8'));
-    }
-    c.restore();
-  }
-  // The dark knight on his horse, seen from the front as they gallop at the camera; about 360 tall. merge joins rider and
-  // horse into one beast; sword 0 to 1 raises the blade.
-  function rider(c, x, y, s, t, gallop, merge, sword) {
-    if (s <= 0.02) return;
-    pose(c, x, y, s);
-    c.save(); c.scale(1, 0.24); disc(c, 0, 0, 80, 'rgba(0,0,0,0.45)'); c.restore();
-    const bob = gallop * sin(t * 12) * 8, hide = '#1a1620', coat = '#3a3448', sheen = '#7a7490';
-    for (const [lx, ph, back] of [[-46, PI * 0.5, 1], [46, PI * 1.5, 1], [-26, 0, 0], [26, PI, 0]]) {
-      const lift = gallop * max(0, sin(t * 12 + ph)) * 44, col = back ? deep(coat, 0.4) : coat;
-      poly(c, [[lx - 10, -150 + bob], [lx + 10, -150 + bob], [lx + 7, -12 - lift], [lx - 7, -12 - lift]], fade(c, lx - 10, 0, lx + 10, 0, deep(col, 0.4), col, light(col, 0.2)));
-      box(c, lx - 9, -14 - lift, 18, 14, '#0a080e');
-    }
-    c.save(); c.translate(0, -165 + bob); c.scale(1, 0.85);
-    disc(c, 0, 0, 72, fade(c, -72, -72, 72, 72, sheen, coat, hide));
-    c.restore();
-    const hs = 1 - merge;
-    if (hs > 0) {
-      pose(c, 0, -228 + bob, hs);
-      path(c, 'M-28 0 Q-30 -60 -14 -96 Q0 -110 14 -96 Q30 -60 28 0 Q18 30 0 34 Q-18 30 -28 0Z', fade(c, -30, 0, 30, 0, hide, coat, sheen));
-      for (const d of sides) poly(c, [[d * 10, -94], [d * 22, -128], [d * 22, -92]], coat);
-      path(c, 'M-6 -104 Q-20 -60 -16 -10 L-4 -30 L-10 -70Z', '#0a080e');
-      for (const d of sides) { glow(c, d * 16, -50, 14, '#ff3a5a', 0.9); disc(c, d * 16, -50, 3.5, '#ff6a7a'); }
-      c.restore();
-    }
-    const ty = -250 + bob + merge * 70;
-    pose(c, 0, ty, 1);
-    path(c, 'M-60 40 Q-70 -10 -46 -40 L46 -40 Q70 -10 60 40 Q0 60 -60 40Z', fade(c, -70, 0, 70, 0, '#0e0c14', '#4a4658', '#b0aac0'));
-    for (const d of sides) path(c, `M${d * 40} -42 Q${d * 84} -60 ${d * 96} -20 Q${d * 74} -30 ${d * 50} -16Z`, fade(c, d * 40, -42, d * 96, -20, '#5a5668', '#c8c2d8', '#2a2634'));
-    disc(c, 0, -66, 30, fade(c, -30, -96, 30, -36, '#c8c2d8', '#4a4658', '#0e0c14'));
-    for (const d of sides) path(c, `M${d * 18} -86 Q${d * 46} -118 ${d * 34} -140 Q${d * 30} -110 ${d * 8} -94Z`, '#2a2634');
-    box(c, -18, -70, 36, 6, '#100810'); glow(c, 0, -67, 30, '#ff2a4a', 0.8); box(c, -14, -69, 28, 3, '#ff5a6a');
-    pose(c, 50, -30, 1, -0.4 - sword * 1.7);
-    poly(c, [[-6, 0], [8, 0], [10, 56], [-4, 56]], fade(c, -6, 0, 10, 0, '#1a1622', '#4a4658', '#8a84a0'));
-    line(c, [[2, 56], [2, 210]], rgba('#c8d0e8', 0.9), 9); line(c, [[5, 60], [5, 206]], rgba(white, 0.8), 2);
-    box(c, -14, 52, 32, 8, '#6a5a3a');
-    glow(c, 2, 140, 60, violet, 0.35 * sword);
-    c.restore();
-    c.restore();
-    if (merge > 0 && merge < 1) glow(c, 0, -200, 260, violet, sin(merge * PI));
-    c.restore();
-  }
-  // A foot soldier of the underworld, about 175 tall: hunched, bound in grey bands, a spear.
-  function grunt(c, x, y, s, t, seed, run = 1) {
-    if (s <= 0.02) return;
-    pose(c, x, y, s);
-    c.save(); c.scale(1, 0.22); disc(c, 0, 0, 34, 'rgba(0,0,0,0.4)'); c.restore();
-    const bob = run * sin(t * 10 + seed) * 5, body = '#6a6470';
-    for (const d of sides) {
-      const lift = run * max(0, sin(t * 10 + seed + (d > 0 ? PI : 0))) * 22;
-      poly(c, [[d * 4, -86 + bob], [d * 18, -86 + bob], [d * 15, -6 - lift], [d * 4, -6 - lift]], fade(c, d * 4, 0, d * 18, 0, '#2a2630', body, '#a8a2b0'));
-    }
-    path(c, `M-26 ${-150 + bob} Q-32 ${-110 + bob} -22 ${-80 + bob} L22 ${-80 + bob} Q32 ${-110 + bob} 26 ${-150 + bob} Q0 ${-166 + bob} -26 ${-150 + bob}Z`, fade(c, -30, 0, 30, 0, '#2a2630', body, '#b8b2c0'));
-    for (let j = 0; j < 4; j++) line(c, [[-24, -142 + j * 16 + bob], [24, -134 + j * 16 + bob]], rgba('#2a2630', 0.7), 2.5);
-    disc(c, 0, -164 + bob, 15, fade(c, -15, 0, 15, 0, '#3a3640', '#8a8490', '#c8c2d0'));
-    for (const d of sides) { glow(c, d * 6, -166 + bob, 9, '#ff4a8a', 0.8); disc(c, d * 6, -166 + bob, 2.2, '#ffb0d0'); }
-    line(c, [[30, -40 + bob], [44, -230 + bob]], '#3a2a20', 4);
-    poly(c, [[40, -226 + bob], [50, -262 + bob], [48, -224 + bob]], '#c8c8d8');
-    c.restore();
-  }
-  // The Magiphone, close up: s = 1 is 120 tall when open. open folds the lid up; cast lights its screen.
-  function phone(c, x, y, s, col, open, cast, t) {
-    if (s <= 0) return;
-    pose(c, x, y, s);
-    glow(c, 0, -10, 90, col, 0.3 + 0.6 * cast);
-    path(c, 'M-30 0 H30 Q34 0 34 6 V58 Q34 66 26 66 H-26 Q-34 66 -34 58 V6 Q-34 0 -30 0Z', fade(c, -34, 0, 34, 0, deep(col, 0.5), col, light(col, 0.45)), ink, 1);
-    for (let r = 0; r < 4; r++) for (let k = -1; k <= 1; k++) box(c, k * 16 - 6, 10 + r * 13, 12, 8, rgba(r === 0 ? gold : white, r === 0 ? 0.9 : 0.55));
-    box(c, -26, -4, 52, 8, fade(c, 0, -4, 0, 4, light(gold, 0.4), gold, deep(gold, 0.5)));
-    const ca = cos(PI * (1 - open));
-    c.save(); c.scale(1, ca);
-    path(c, 'M-30 0 H30 Q34 0 34 -6 V-60 Q34 -68 26 -68 H-26 Q-34 -68 -34 -60 V-6 Q-34 0 -30 0Z', fade(c, -34, 0, 34, 0, deep(col, 0.45), col, light(col, 0.5)), ink, 1);
-    if (ca > 0) {
-      box(c, -24, -60, 48, 50, fade(c, 0, -60, 0, -10, '#1a1028', '#07040c', '#1a1028'));
-      if (cast > 0) {
-        c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= cast;
-        ring(c, 0, -35, 17, col, 2.5); ring(c, 0, -35, 11, rgba(white, 0.8), 1.2);
-        for (let q = 0; q < 2; q++) { c.beginPath(); for (let j = 0; j <= 4; j++) c.lineTo(...polar(0, -35, t * 1.4 + q * PI / 4 + j * PI / 2, 14)); c.strokeStyle = rgba(col, 0.8); c.lineWidth = 1.5; c.stroke(); }
-        glow(c, 0, -35, 40, col, 0.8);
-        c.restore();
-      }
-    } else {
-      path(c, 'M-10 -44 L0 -26 L10 -44 L10 -22 M-10 -22 L-10 -44', null, gold, 3);
-    }
-    c.restore();
-    c.restore();
-  }
-  function sodaCan(c, x, y, s, a) {
-    pose(c, x, y, s, a);
-    box(c, -13, -23, 26, 46, fade(c, -13, 0, 13, 0, '#7a0c18', '#ff4a4a', '#c0182a'));
-    path(c, 'M-13 -4 Q0 -12 13 -2 V6 Q0 -4 -13 4Z', white);
-    c.save(); c.scale(1, 0.32); disc(c, 0, -72, 13, fade(c, -13, 0, 13, 0, '#8a8a98', '#e8e8f0', '#9a9aa8')); c.restore();
-    c.restore();
-  }
-
-  // ---- The face guard: part 26, one SVG piece cut from the robot art, its centre at the group's origin. ----
-  function guardPiece({ vector }) {
-    const g = vector(root.SentaiRobot.render([26], { cradle: false }), -16, -17, 32, 34);
-    const svg = g.firstElementChild;
-    svg.setAttribute('viewBox', '184 64 32 34');
-    svg.setAttribute('overflow', 'hidden');
-    return g;
-  }
-
-  // ---- The stacked world. One axis through the town square: Magitopia's gates above, the Infershia below. ----
-  const AX = [0, 0, 1400], LANE = 130;
-  const HOME = { x0: -330, x1: -194, z0: 700, z1: 822, y1: 128, h: 128, cx: -262, cz: 761, seed: 7, ridgeX: true, home: true, r: 150 };
-  const WALLS = [['#3a2438', '#e8c9b0', '#fff0dc'], ['#2e2a40', '#d8c0d8', '#fbefff'], ['#3a2c28', '#e0b48e', '#fff0d0'], ['#283038', '#c8d0d8', '#f4faff']];
-  const ROOFS = ['#b5533c', '#4a5a8a', '#3b7c7a', '#7a3c5c', '#9a6a3a'];
-  const houses = [HOME];
-  for (let gx = -11; gx <= 11; gx++) for (let gz = -3; gz <= 24; gz++) {
-    if (gx % 4 === 0 || gz % 5 === 0) continue;
-    const cx = gx * LANE + (noise(gx * 31 + gz) - 0.5) * 20, cz = gz * LANE + (noise(gx * 17 + gz * 5) - 0.5) * 20;
-    if (hypot(cx - AX[0], cz - AX[2]) < 340 || hypot(cx - HOME.cx, cz - HOME.cz) < 150) continue;
-    const hw = 34 + noise(gx * 3 + gz * 11) * 14, hd = 32 + noise(gx * 13 + gz * 3) * 14;
-    const h = 46 + noise(gx * 7.1 + gz * 13.3) * 54 + (noise(gx * 1.3 + gz * 2.9) > 0.86 ? 70 : 0);
-    houses.push({ x0: cx - hw, x1: cx + hw, z0: cz - hd, z1: cz + hd, y1: h, h, cx, cz, seed: gx * 97 + gz * 13, r: hypot(hw, hd, h),
-      ridgeX: noise(gx + gz * 7) > 0.5, roof: ROOFS[floor(noise(gx * 5 + gz) * 5)], pal: WALLS[floor(noise(gx * 2 + gz * 9) * 4)],
-      near: max(0, 1 - hypot(cx - AX[0], cz - AX[2]) / 720) });
-  }
-  HOME.roof = '#7a3c5c'; HOME.pal = ['#3a2438', '#f0d2b8', '#fff4e4']; HOME.near = 0;
-  const trees = [];
-  for (let i = 0; i < 70; i++) {
-    const onX = i % 2, k = floor(noise(i + 600) * 5) - 2, along = (noise(i + 601) - 0.5) * 3400;
-    const p = onX ? [k * 520 + 44 * (noise(i + 602) > 0.5 ? 1 : -1), 0, along + 1300] : [along, 0, k * 650 + 1300 + 44 * (noise(i + 603) > 0.5 ? 1 : -1)];
-    if (hypot(p[0] - AX[0], p[2] - AX[2]) > 380 && abs(p[0]) > 90 && hypot(p[0] - HOME.cx, p[2] - HOME.cz) > 280) trees.push({ p, s: 0.8 + 0.5 * noise(i + 604), seed: i });
-  }
-  // A shell of flat faces around a centre: each face is drawn only when its outer side faces the camera.
-  function shell(c, P, faces, centre, fill) {
-    for (const [pts, k] of faces) {
-      const n0 = cross(sub3(pts[1], pts[0]), sub3(pts[2], pts[0])), mid = pts.reduce((a, p) => add3(a, p, 1 / pts.length), [0, 0, 0]);
-      const n = dot(n0, sub3(mid, centre)) < 0 ? n0.map(v => -v) : n0;
-      if (dot(n, sub3(P.pos, pts[0])) <= 0) continue;
-      face(c, P, pts, fill(k, pts));
-    }
-  }
-  const shadeTo = (col, k) => k > 1 ? light(col, k - 1) : deep(col, 1 - k);
-  function roof(c, P, s, lean) {
-    const oh = 7, rh = (s.ridgeX ? s.z1 - s.z0 : s.x1 - s.x0) * 0.42, x0 = s.x0 - oh, x1 = s.x1 + oh, z0 = s.z0 - oh, z1 = s.z1 + oh, y = s.y1, yr = y + rh;
-    const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, xf = lean || (p => p);
-    const fs = s.ridgeX
-      ? [[[[x0, y, z0], [x1, y, z0], [x1, yr, zm], [x0, yr, zm]], 1.08], [[[x1, y, z1], [x0, y, z1], [x0, yr, zm], [x1, yr, zm]], 0.62], [[[x0, y, z1], [x0, y, z0], [x0, yr, zm]], 0.8], [[[x1, y, z0], [x1, y, z1], [x1, yr, zm]], 1.0]]
-      : [[[[x1, y, z0], [x1, y, z1], [xm, yr, z1], [xm, yr, z0]], 1.16], [[[x0, y, z1], [x0, y, z0], [xm, yr, z0], [xm, yr, z1]], 0.6], [[[x0, y, z0], [x1, y, z0], [xm, yr, z0]], 0.9], [[[x1, y, z1], [x0, y, z1], [xm, yr, z1]], 0.7]];
-    const wall = s.pal[1];
-    shell(c, P, fs.map(([pts, k]) => [pts.map(xf), k]), xf([s.cx, y + rh * 0.4, s.cz]), (k, pts) => pts.length === 3 ? shadeTo(wall, k * 0.95) : shadeTo(s.roof, k));
-  }
-  // A house leans away from the square while the beast is up.
-  const leanOf = (s, k) => {
-    if (k <= 0 || !s.near) return null;
-    const dx = s.cx - AX[0], dz = s.cz - AX[2], L = hypot(dx, dz) || 1, a = k * s.near * 0.5;
-    return p => [p[0] + dx / L * p[1] * a, p[1] * (1 - 0.15 * a), p[2] + dz / L * p[1] * a];
-  };
-  function house(c, P, s, w, depth) {
-    const lean = leanOf(s, w.lean || 0);
-    s.xf = lean;
-    solid(c, P, s, { pal: s.pal, lit: w.lit ?? 0.3, lamp: '#ffd8a0', t: w.t }, depth);
-    roof(c, P, s, lean);
-    if (s.home) {
-      const p = P.proj([s.cx, 70, s.z0 - 1]);
-      if (p) { const r = F / p[2] * 22; glow(c, p[0], p[1], r * 3, '#ffd89a', 0.8); disc(c, p[0], p[1], r, fade(c, p[0], p[1] - r, p[0], p[1] + r, '#fff4d8', '#ffc880', '#e08a50')); ring(c, p[0], p[1], r, '#5a3a2a', max(1, r * 0.18)); }
-    }
-  }
-  function tree(c, P, tr, t) {
-    const b = P.proj(tr.p), top = P.proj([tr.p[0], 70 * tr.s, tr.p[2]]);
-    if (!b || !top) return;
-    const k = F / b[2] * tr.s;
-    line(c, [b, top], '#3a2620', max(1, 7 * k));
-    for (let j = 0; j < 3; j++) {
-      const x = top[0] + (j - 1) * 16 * k, y = top[1] - (j === 1 ? 22 : 8) * k, r = (j === 1 ? 30 : 24) * k;
-      disc(c, x, y, r, fade(c, x - r, y - r, x + r, y + r, '#ffb8a0', '#5a8a4a', '#1e3a2a'));
-    }
-  }
-  // Far hills in three layers of morning haze, and the sky over the town: night going to sunrise, darkened by gloom.
-  function hills(c, P, Y, w) {
-    const layers = [[9200, 1000, '#3a2048', 0], [6600, 640, '#5a2a5a', 1], [4800, 380, '#7a3a5a', 2]];
-    for (const [R, H, col, L] of layers) {
-      let run = [];
-      const tone = tint(tint(col, '#ff9a8a', 0.35 * (w.dawn ?? 1)), '#1a0a24', w.gloom || 0);
-      const flush = () => {
-        if (run.length > 1) {
-          const top = min(...run.map(p => p[1]));
-          poly(c, run.concat([[run[run.length - 1][0], Y + 600], [run[0][0], Y + 600]]), fade(c, 0, top, 0, Y + 200, light(tone, 0.12), tone, deep(tone, 0.3)));
-        }
-        run = [];
-      };
-      for (let j = 0; j <= 64; j++) {
-        const az = j / 64 * tau, h = H * (0.45 + 0.35 * sin(az * 3 + L) + 0.2 * sin(az * 7.3 + L * 2));
-        const s = P.proj([AX[0] + R * sin(az), h, AX[2] + R * cos(az)]);
-        if (s) run.push([s[0], s[1]]); else flush();
-      }
-      flush();
-    }
-  }
-  function townSky(c, P, X, Y, t, w) {
-    const hz = clamp(P.horizon, -Y - 400, Y + 400), dawn = w.dawn ?? 1, gloom = w.gloom || 0;
-    box(c, -X - 400, -Y - 400, 2 * X + 800, 2 * Y + 800, fade(c, 0, -Y - 400, 0, hz + 60,
-      tint(tint('#140e34', '#2e2470', dawn), '#0e0418', gloom), tint(tint('#4a2058', '#d4607e', dawn), '#3a0a4a', gloom), tint(tint('#8a4060', '#ffc27a', dawn), '#6a2a6a', gloom)));
-    const sun = P.proj([P.pos[0] + 1e5 * sin(0.95) * cos(0.06 + 0.08 * dawn), P.pos[1] + 1e5 * sin(0.06 + 0.08 * dawn), P.pos[2] + 1e5 * cos(0.95) * cos(0.06 + 0.08 * dawn)]);
-    if (sun) { glow(c, sun[0], sun[1], 520, '#ffb070', 0.5 * dawn * (1 - gloom * 0.7)); glow(c, sun[0], sun[1], 120, '#fff0c8', 0.9 * dawn * (1 - gloom * 0.6)); disc(c, sun[0], sun[1], 34, rgba('#fff6e0', dawn * (1 - gloom * 0.5))); }
-    for (let i = 0; i < 90; i++) {
-      const az = noise(i + 11) * tau, el = 0.25 + noise(i + 311) * 1.2, s = P.proj([P.pos[0] + 1e5 * sin(az) * cos(el), P.pos[1] + 1e5 * sin(el), P.pos[2] + 1e5 * cos(az) * cos(el)]);
-      if (s) disc(c, s[0], s[1], 0.7 + noise(i + 7) * 1.2, rgba('#fff4ff', (1 - dawn) * (0.3 + 0.3 * sin(t * 2 + i))));
-    }
-    for (let j = 0; j < 9; j++) {
-      const az = -1.3 + j * 0.42 + t * 0.003 + noise(j) * 0.2, el = 0.08 + noise(j + 3) * 0.14;
-      const s = P.proj([P.pos[0] + 1e5 * sin(az) * cos(el), P.pos[1] + 1e5 * sin(el), P.pos[2] + 1e5 * cos(az) * cos(el)]);
-      if (s) cloud(c, s[0], s[1], 1 + noise(j + 8) * 0.9, tint(tint('#ffd0b0', '#fff0d8', dawn), '#5a2a6a', gloom), tint('#8a4a7a', '#4a1a4a', gloom), '#fff4e0', 0.25 * dawn);
-    }
-    hills(c, P, Y, w);
-    box(c, -X - 400, hz - 150, 2 * X + 800, 300, fade(c, 0, hz - 150, 0, hz + 150, rgba(blush, 0), rgba(tint(blush, '#8a4aaa', gloom), 0.35 * dawn), rgba(blush, 0)));
-  }
-  function townGround(c, P, t, w) {
-    const [px, , pz] = P.pos, R = 14000, g = w.gloom || 0;
-    face(c, P, [[px - R, 0, pz - R], [px + R, 0, pz - R], [px + R, 0, pz + R], [px - R, 0, pz + R]], q => vfade(c, q, tint('#8a6a5a', '#3a2040', g), tint('#5a4050', '#24102a', g), tint('#8a5a6a', '#3a1a4a', g)));
-    const pave = tint('#c8aa98', '#6a4a7a', g * 0.6);
-    for (let k = -3; k <= 3; k++) face(c, P, [[k * 520 - 32, 0.5, -900], [k * 520 + 32, 0.5, -900], [k * 520 + 32, 0.5, 3600], [k * 520 - 32, 0.5, 3600]], rgba(pave, 0.75));
-    for (let k = -1; k <= 5; k++) face(c, P, [[-1700, 0.5, k * 650 - 32], [1700, 0.5, k * 650 - 32], [1700, 0.5, k * 650 + 32], [-1700, 0.5, k * 650 + 32]], rgba(pave, 0.75));
-    const sq = [];
-    for (let j = 0; j < 40; j++) sq.push([AX[0] + 340 * cos(j / 40 * tau), 0.8, AX[2] + 340 * sin(j / 40 * tau)]);
-    face(c, P, sq, q => vfade(c, q, tint('#e0c4b0', '#8a5a9a', g), tint('#c0a090', '#5a3a6a', g), tint('#a08070', '#4a2a5a', g)));
-  }
-  // The Infershia's seal on the ground under the square, and the cracks it sends through the town.
-  function groundSeal(c, P, t, sl) {
-    if (!sl || sl.a <= 0) return;
-    spellCircle(c, P, { at: [AX[0], 2, AX[2]], r: sl.r, col: seal, a: sl.a, lit: sl.lit ?? 1, spin: 0.12, seed: 3, fill: 0.12, w: 1.3 }, t);
-    if (sl.crack > 0) {
-      c.save(); c.globalCompositeOperation = 'lighter';
-      for (let j = 0; j < 14; j++) {
-        const an = j / 14 * tau + noise(j + 50) * 0.3, pts = [];
-        for (let q = 0; q <= 10; q++) {
-          const rr = sl.r * (0.25 + q / 10 * 1.4 * sl.crack), wob = (noise(j * 11 + q) - 0.5) * 0.25;
-          const s = P.proj([AX[0] + cos(an + wob) * rr, 2, AX[2] + sin(an + wob) * rr]);
-          if (s) pts.push([s[0], s[1]]);
-        }
-        if (pts.length > 1) { line(c, pts, rgba(seal, 0.4 * sl.a), 6); line(c, pts, rgba('#f0c8ff', 0.8 * sl.a), 1.6); }
-      }
-      c.restore();
-    }
-  }
-  // The town at sunrise: sky, hills, ground, the seal, then houses, trees and whatever the act adds, far to near.
-  function town(b, c, P, w) {
-    const { t, X, Y } = w;
-    townSky(b, P, X, Y, t, w);
-    townGround(b, P, t, w);
-    groundSeal(b, P, t, w.seal);
-    const items = w.items || [], cull = max(X, Y) / F + 0.35;
-    for (const s of houses) {
-      const v = P.view([s.cx, s.h * 0.5, s.cz]);
-      if (v[2] < -s.r || v[2] > 6000 || abs(v[0]) > max(0, v[2]) * cull + s.r || abs(v[1]) > max(0, v[2]) * cull + s.r) continue;
-      if (v[2] > 0 && s.r * F / v[2] < 1.2) continue;
-      items.push({ d: hypot(...v), draw: () => house(b, P, s, w, v[2]) });
-    }
-    for (const tr of trees) { const d = dist(P, tr.p); if (d > 0 && d < 4200) items.push({ d, draw: () => tree(b, P, tr, t) }); }
-    items.sort((p, q) => q.d - p.d);
-    for (const it of items) it.draw();
-    const g = w.gloom || 0;
-    if (g > 0) box(b, -X - 400, -Y - 400, 2 * X + 800, 2 * Y + 800, rgba('#2a0838', 0.28 * g));
-  }
-
-  // Magitopia: rings of light stacked over the square. The five element gates, then three more that stay unlit.
-  const GATES = [2700, 3300, 3900, 4500, 5100], HINTS = [5800, 6350, 6900], GR = 520;
-  function gateAt(c, P, y, col, open, lit, t, j, a = 1, ink = false) {
-    spellCircle(c, P, { at: [AX[0], y, AX[2]], r: GR, col, open, lit, a, seed: j * 3, spin: (j % 2 ? -0.32 : 0.3), phase: j, fill: 0.06, ink, halo: 0.6 }, t);
-  }
-  function heavenSky(c, P, X, Y, t, w) {
-    const hz = clamp(P.horizon, -Y - 400, Y + 400), up = w.up || 0;
-    box(c, -X - 400, -Y - 400, 2 * X + 800, 2 * Y + 800, fade(c, 0, -Y - 400, 0, hz + 200, tint('#3a2a70', '#fff4e0', up), tint('#e8a0c0', '#fff8ea', up), tint('#ffd8a8', '#ffffff', up)));
-    const top = P.proj([AX[0], 1e5, AX[2] + 1]);
-    if (top) {
-      glow(c, top[0], top[1], 700, '#fff0c8', 0.25 + 0.6 * up);
-      c.save(); c.globalCompositeOperation = 'lighter';
-      for (let j = 0; j < 18; j++) {
-        const an = j / 18 * tau + t * 0.05, w2 = 0.05 + 0.04 * noise(j);
-        poly(c, [top, polar(top[0], top[1], an - w2, 2600), polar(top[0], top[1], an + w2, 2600)], rgba('#fff4d0', 0.05 + 0.05 * up));
-      }
-      c.restore();
-    }
-  }
-  function cloudSea(c, P, t, a) {
-    if (a <= 0) return;
-    const y = 2150, [px, , pz] = P.pos, R = 16000;
-    face(c, P, [[px - R, y, pz - R], [px + R, y, pz - R], [px + R, y, pz + R], [px - R, y, pz + R]], q => vfade(c, q, rgba('#fff0e0', a), rgba('#f8c8c8', a), rgba('#e8b0d0', a)));
-    const items = [];
-    for (let i = 0; i < 60; i++) {
-      const an = noise(i + 700) * tau, rr = 300 + noise(i + 701) * 5000, p = [AX[0] + cos(an) * rr, y + 20 + 60 * noise(i + 702), AX[2] + sin(an) * rr];
-      if (rr < 650) continue;
-      const v = P.view(p);
-      if (v[2] > 20) items.push([v[2], p, i]);
-    }
-    items.sort((p, q) => q[0] - p[0]);
-    c.save(); c.globalAlpha *= a;
-    for (const [z, p, i] of items) { const s = P.proj(p); if (s) cloud(c, s[0], s[1], F / z * (1.2 + noise(i + 703)), '#fffaf0', '#e8b8c8', white, 0.25); }
-    c.restore();
-  }
-
-  // The Infershia's underworld: a stone ceiling under the town with a city hanging from it upside down, a stepped pyramid
-  // engine at the bottom, violet light and motes. The seal is a ring of light in the ceiling over the axis.
-  const CEIL = -260, FLOOR = -2900;
-  const STONE = ['#06030c', '#2a1e3a', '#7a5a9a'];
-  const hanging = [];
-  for (let i = 0; i < 64; i++) {
-    const an = noise(i + 800) * tau, rr = 760 + noise(i + 801) * 1500, cx = AX[0] + cos(an) * rr, cz = AX[2] + sin(an) * rr, h = 160 + noise(i + 802) * 620;
-    const hw = 46 + noise(i + 803) * 46, hd = 46 + noise(i + 804) * 46;
-    hanging.push({ x0: cx - hw, x1: cx + hw, z0: cz - hd, z1: cz + hd, y0: CEIL - h, y1: CEIL, h, cx, cz, seed: i * 31, r: hypot(hw, hd, h), spike: 80 + noise(i + 805) * 200 });
-  }
-  const steps = [0, 1, 2, 3, 4, 5].map(j => { const hw = 640 - j * 100; return { x0: AX[0] - hw, x1: AX[0] + hw, z0: AX[2] - hw, z1: AX[2] + hw, y0: FLOOR + j * 92, y1: FLOOR + (j + 1) * 92, cx: AX[0], cz: AX[2], seed: j, plain: true, r: hw * 1.5 }; });
-  const APEX = [AX[0], FLOOR + 6 * 92 + 20, AX[2]];
-  const fissures = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(j => {
-    const an = j / 12 * tau + noise(j + 900) * 0.4, pts = [];
-    for (let q = 0; q <= 9; q++) { const rr = 700 + q * 260, wb = (noise(j * 13 + q) - 0.5) * 0.3; pts.push([AX[0] + cos(an + wb) * rr, FLOOR + 1, AX[2] + sin(an + wb) * rr]); }
-    return pts;
+  // ---- The season key: the spell flame on an eight-point star. y runs up from the tip of the blade, its front at -z. ----
+  const KEYH = 545, outline = pts => pts.map(([x, y]) => [x - 120, KEYH - y]).reverse();
+  const keyArt = lazy(() => drawing(root.SentaiKeys.renderKey('magiranger', 'after'), 480, 1090));
+  const keyMesh = lazy(() => {
+    const st = mats.metal('#c9ced3', { metal: 0.5 }), brass = mats.metal('#e8b440', { metal: 0.55 }), dark = mats.metal('#6d7478');
+    const bow = list(16, i => { const a = -PI / 2 + i * PI / 8, r = i % 2 ? 82 : 118; return [120 + r * cos(a), 128 + r * sin(a)]; });
+    const blade = [[96, 290], [158, 290], [158, 512], [140, 536], [114, 536], [114, 516], [98, 516], [98, 500], [114, 500], [114, 478], [90, 478], [90, 462], [114, 462], [114, 440], [98, 440], [98, 424], [114, 424], [114, 402], [90, 402], [90, 386], [114, 386], [114, 364], [98, 364], [98, 348], [114, 348], [114, 326], [96, 326]];
+    return join(move(plate0(outline(bow), 30, st, { bevel: LITE ? 0 : 3, fan: true }), { at: [0, 0, -15] }), move(block0(56, 60, 26, st, { bevel: 0 }), { at: [0, 250, 0] }), move(block0(42, 50, 20, dark, { bevel: 0 }), { at: [0, 296, 0] }), move(plate0(outline(blade), 14, brass, { bevel: LITE ? 0 : 1.6, fan: true }), { at: [0, 0, -7] }));
   });
-  function hangDraw(c, P, s, t, depth) {
-    solid(c, P, s, { pal: STONE, lit: 0.9, lamp: '#c88aff', t }, depth);
-    const ap = [s.cx, s.y0 - s.spike, s.cz], y = s.y0;
-    shell(c, P, [[[[s.x0, y, s.z0], [s.x1, y, s.z0], ap], 0.9], [[[s.x1, y, s.z1], [s.x0, y, s.z1], ap], 0.55], [[[s.x0, y, s.z1], [s.x0, y, s.z0], ap], 0.7], [[[s.x1, y, s.z0], [s.x1, y, s.z1], ap], 1.05]],
-      [s.cx, y - s.spike * 0.3, s.cz], k => shadeTo(STONE[1], k));
-    const tip = P.proj(ap);
-    if (tip && depth < 2600) glow(c, tip[0], tip[1], F / tip[2] * 40, '#c88aff', 0.6);
-  }
-  function underworld(b, c, P, w) {
-    const { t, X, Y } = w, hz = clamp(P.horizon, -Y - 400, Y + 400);
-    box(b, -X - 400, -Y - 400, 2 * X + 800, 2 * Y + 800, fade(b, 0, -Y - 400, 0, hz + 300, '#05020a', '#1e0a30', '#4a1260'));
-    const [px, , pz] = P.pos, R = 14000;
-    face(b, P, [[px - R, CEIL, pz + R], [px + R, CEIL, pz + R], [px + R, CEIL, pz - R], [px - R, CEIL, pz - R]], q => vfade(b, q, '#1a0e24', '#0c0614', '#24123a'));
-    face(b, P, [[px - R, FLOOR, pz - R], [px + R, FLOOR, pz - R], [px + R, FLOOR, pz + R], [px - R, FLOOR, pz + R]], q => vfade(b, q, '#2a0e3a', '#0e0418', '#3a124a'));
-    b.save(); b.globalCompositeOperation = 'lighter';
-    for (const f of fissures) {
-      const pts = f.map(p => P.proj(p)).filter(Boolean).map(s => [s[0], s[1]]);
-      if (pts.length > 1) { line(b, pts, rgba(seal, 0.35), 8); line(b, pts, rgba('#f0c8ff', 0.7), 1.6); }
-    }
-    b.restore();
-    spellCircle(b, P, { at: [AX[0], CEIL - 2, AX[2]], r: w.sealR ?? 600, col: seal, a: w.sealA ?? 1, spin: 0.12, seed: 3, fill: 0.35, w: 1.4, halo: 2 }, t);
-    const items = w.items || [], cull = max(X, Y) / F + 0.35;
-    for (const s of hanging) {
-      const v = P.view([s.cx, s.y0 + s.h * 0.4, s.cz]), r = s.r + s.spike;
-      if (v[2] < -r || v[2] > 6000 || abs(v[0]) > max(0, v[2]) * cull + r || abs(v[1]) > max(0, v[2]) * cull + r) continue;
-      items.push({ d: hypot(...v), draw: () => hangDraw(b, P, s, t, v[2]) });
-    }
-    for (const s of steps) {
-      const v = P.view([s.cx, s.y1, s.cz]);
-      items.push({ d: hypot(...v) + 200 - (s.y1 - FLOOR) * 0.5, draw: () => { solid(b, P, s, { pal: ['#1a0e2a', '#5a3a7a', '#c8a0f0'], lit: 0 }, v[2]); b.save(); b.globalCompositeOperation = 'lighter'; for (const [x0, z0, x1, z1] of [[s.x0, s.z0, s.x1, s.z0], [s.x1, s.z0, s.x1, s.z1], [s.x1, s.z1, s.x0, s.z1], [s.x0, s.z1, s.x0, s.z0]]) seg(b, P, [x0, s.y1, z0], [x1, s.y1, z1], rgba(seal, 0.4 + 0.3 * sin(t * 3 + s.seed)), 3); b.restore(); } });
-    }
-    items.push({ d: dd(P, APEX) - 100, draw: () => {
-      const s = P.proj(APEX);
-      if (!s) return;
-      const k = F / s[2], pulse = 0.7 + 0.3 * sin(t * 4);
-      glow(b, s[0], s[1], 340 * k, seal, 0.9 * pulse); glow(b, s[0], s[1], 110 * k, '#ffd8ff', pulse);
-      const top = P.proj([APEX[0], CEIL - 10, APEX[2]]);
-      if (top) { b.save(); b.globalCompositeOperation = 'lighter'; line(b, [s, top], rgba(seal, 0.25), 40 * k); line(b, [s, top], rgba('#f0c8ff', 0.5), 4 * k + 1); b.restore(); }
-    } });
-    items.sort((p, q) => q.d - p.d);
-    for (const it of items) it.draw();
-    c.save(); c.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 220; i++) {
-      const p = [P.pos[0] + (noise(i + 950) - 0.5) * 1600, P.pos[1] + (frac(noise(i + 951) + t * 0.04 * (0.5 + noise(i + 952))) - 0.5) * 1600, P.pos[2] + (noise(i + 953) - 0.5) * 1600];
-      const s = P.proj(p);
-      if (s) disc(c, s[0], s[1], clamp(F / s[2] * 3, 0.5, 4), rgba(i % 3 ? '#d8a8ff' : '#ff8ad8', 0.5 * (0.5 + 0.5 * sin(t * 3 + i))));
-    }
-    c.restore();
+  // One thing in the scene's order: its solid first, its picture over the side we see.
+  function keyFaces(c, P, k, B) {
+    const M = add(k.at, app(k.R, [0, 330 * k.s, 0])), body = faces(c, P, keyMesh(), { at: k.at, R: k.R, scale: k.s }, B); if (!body.length) return [];
+    return [{ d: away(P, M), draw: () => { paint(body); const eye = sub(P.pos, add(k.at, app(k.R, [0, 400 * k.s, 0]))); for (const f of sides) if (dot(app(k.R, [0, 0, f]), eye) > 15.8 * k.s) sheet(c, P, (u, v) => at3(k.at, k.R, k.s, [-f * (u - 0.5) * 240, lerp(KEYH, 0, v), f * 15.8]), keyArt(), { nu: 2, nv: 4, alpha: true }); } }];
   }
 
-  // ======================================================================================================================
-  // ---- Act 1: The Morning of Departure. Sunrise over the town; breakfast; the seal; the beast and the white witch; four
-  // cloaks and four phones; the fifth mark stays dark until the youngest stands up to the dark knight with a soda can,
-  // and the flame catches. The transformation words ring the key and the circle opens like a door. ----
-  const SH1 = [
-    [0, [-1500, 1250, -1500], [0, 80, 1000]],
-    [5.4, [-420, 230, 230], [-262, 72, 780]],
-    [8.4, [-262, 78, 560], [-262, 74, 800]],
-    [9.6, [-262, 78, 562], [-262, 74, 800]],
-    [11.8, [-650, 820, 250], [0, 0, 1350]],
-    [13.6, [-560, 540, 360], [0, 120, 1400]],
-    [17.8, [-380, 300, 560], [0, 260, 1380]],
-    [21.4, [-290, 230, 560], [0, 440, 1250]],
-    [23.2, [-200, 160, 700], [0, 280, 1350]],
-    [25.0, [0, 130, 820], [0, 1700, 1520]],
-    [26.6, [0, 150, 860], [0, 140, 1330]],
-    [31.6, [0, 150, 880], [0, 120, 1400]],
-    [33.0, [-500, 150, 1300], [80, 130, 1500]],
-    [35.8, [-430, 140, 1300], [40, 150, 1470]],
-    [37.4, [-440, 160, 1285], [0, 170, 1430]],
-    [41.4, [-330, 150, 1255], [-20, 150, 1300]],
-    [44.6, [-260, 980, 260], [0, 0, 1400]],
-    [49, [-210, 1120, 300], [0, 0, 1400]],
+  // ---- The mask: the robot's face guard (part 26) by itself, about its own middle. ----
+  const MASKAT = [0, 454, -16], maskMesh = lazy(() => move(robot([26]), { at: MASKAT.map(v => -v) }));
+  const look = lazy(() => robotLook({ ivory: mats.paint('#f0e4c6', { spec: 0.7 }) }));
+  // q: { at, R, s, eyes }. Two lights in the slit when it wakes.
+  function maskFaces(c, P, q, B) {
+    const all = faces(c, P, maskMesh(), { at: q.at, R: q.R, scale: q.s }, B, { look: look() }), out = all.length ? [{ d: away(P, q.at), draw: () => paint(all) }] : [];
+    if (q.eyes > 0.01 && dot(app(q.R, [0, 0, -1]), sub(P.pos, q.at)) > 0) out.push({ d: away(P, q.at) - 14 * q.s, draw: () => eyes(c, P, q.at, q.R, q.s, q.eyes) });
+    return out;
+  }
+  function eyes(c, P, at, R, s, a) {
+    for (const d of sides) { const p = v => at3(at, R, s, [d * v[0], v[1], -7.4]), shut = 0.25 + 0.75 * a; flat(c, P, [[2.6, 6.2 - 1.6 * shut], [8.6, 6.4 - 1.2 * shut], [9.4, 6.4 + 2 * shut], [2.6, 6.2 + 0.6 * shut]].map(p), rgba('#ffe9a8', a)); lay(c, () => spot(c, P, p([6, 6.4]), 6 * s, '#ffb040', 0.45 * a)); }
+  }
+
+  // ---- The attic: ten walls, the round window in the front one, book cases, a round table for five. ----
+  const TOP = 78, BOOKY = 92, PORTAL = 104, WALLH = 236, APEX = [0, 390, 0], WIN = [0, 150, 250], WR = 80;
+  const PLAN = [[-125, 250], [125, 250], [232, 150], [272, 0], [232, -150], [120, -262], [-120, -262], [-232, -150], [-272, 0], [-232, 150]];
+  const FIVE = [RED, YELLOW, BLUE, PINK, GREEN];
+  const M1 = lazy(() => ({
+    wood: mats.matte('#6a3f28', { spec: 0.1 }), dark: mats.matte('#4a2a20'), plaster: mats.matte('#8a6478'), beam: mats.matte('#553024'), cover: mats.cloth('#741c4a'), page: mats.matte('#cdb081'), brass: mats.metal('#e0a840', { metal: 0.5 }), hole: mats.matte('#120810'), iron: mats.metal('#4a4656', { metal: 0.3 }), wax: mats.matte('#f4e6cc'), straw: mats.matte('#c89a50'), sea: mats.paint('#3a6a9a')
+  }));
+  const tableM = lazy(() => { const m = M1(); return join(lathe([[0, TOP - 8], [92, TOP - 8], [96, TOP - 5], [96, TOP - 1], [94, TOP]], 32, m.wood, { hard: true }), lathe([[46, 0], [40, 7], [15, 14], [11, 40], [18, 62], [34, TOP - 8]], 14, m.dark)); });
+  const topFace = lazy(() => list(LITE ? 24 : 40, i => { const a = i / (LITE ? 24 : 40) * tau; return [cos(a) * 94, TOP, sin(a) * 94]; }));
+  const lowBook = lazy(() => { const m = M1(); return join(stand(63, 1.8, 82, m.cover, [31.5, TOP, 0]), stand(1.6, 13, 82, m.cover, [-0.6, TOP, 0])); });
+  const pages = lazy(() => stand(58, 1, 77, M1().page, [30, 0, 0])); // one high: stretched to as many leaves as lie there
+  const upBook = lazy(() => { const m = M1(), corner = (x, z) => stand(9, 0.8, 9, m.brass, [x, 1.8, z]); return join(stand(63, 1.8, 82, m.cover, [31.5, 0, 0]), corner(57, 35), corner(57, -35), corner(8, 35), corner(8, -35), move(lathe([[0, 1.8], [13, 1.8], [13, 3.4], [10.5, 4.2], [0, 4.2]], 18, m.brass, { hard: true }), { at: [31, 0, 0] })); });
+  const slot = [[-4.4, -1.3], [4.4, -1.3], [4.4, 1.3], [-4.4, 1.3]];
+  const claspM = lazy(() => join(stand(1.6, 12, 9, M1().brass, [0, 0, 0]), stand(8, 1.4, 9, M1().brass, [-4, 11, 0])));
+  const mugM = lazy(() => FIVE.map(col => { const m = mats.paint(tint(col, '#ffffff', 0.12)); return join(lathe([[4.6, 0], [5.6, 1.4], [5.8, 10.5], [5, 10.5], [4.8, 8.4], [0, 8.4]], 14, m, { hard: true }), tube([[5.4, 9, 0], [9, 8.4, 0], [9.4, 4.6, 0], [5.4, 2.4, 0]], 0.9, 5, m)); }));
+  const candleM = lazy(() => join(lathe([[7, 0], [7.5, 1.2], [2.4, 2], [2.4, 4], [3.6, 5]], 12, M1().brass), lathe([[2.3, 4.6], [2.3, 20], [0, 20.4]], 9, M1().wax)));
+  const stoolM = lazy(() => FIVE.map(col => join(lathe([[0, 40], [20, 40], [21, 43], [20, 48], [0, 50]], 14, mats.cloth(deep(col, 0.25))), ...list(4, i => { const a = i * PI / 2 + 0.7; return rod([cos(a) * 19, 0, sin(a) * 19], [cos(a) * 12, 41, sin(a) * 12], 2, M1().dark, 4); }))));
+  const STOOLS = [[-128, 58], [-70, 128], [66, 130], [130, 52], [-142, -30]];
+  const cauldronM = lazy(() => join(lathe([[10, 8], [30, 16], [38, 34], [36, 52], [28, 60], [32, 64], [27, 64], [25, 56], [0, 56]], 16, M1().iron), ...list(3, i => { const a = i * tau / 3; return rod([cos(a) * 26, 0, sin(a) * 26], [cos(a) * 22, 16, sin(a) * 22], 3, M1().iron, 5); })));
+  const broomM = lazy(() => join(rod([0, 34, 0], [0, 158, 0], 1.8, M1().wood, 6), lathe([[13, 0], [14, 8], [6, 30], [3, 38]], 9, M1().straw), lathe([[6.2, 27], [6.2, 31]], 9, M1().cover)));
+  const globeM = lazy(() => join(lathe([[16, 0], [14, 5], [4, 9], [3, 34]], 10, M1().dark), move(ball(20, M1().sea, 14, 8), { at: [0, 58, 0] }), move(tube(list(13, i => { const a = -PI / 2 + i / 12 * PI; return [cos(a) * 23, sin(a) * 23, 0]; }), 1.2, 4, M1().brass), { at: [0, 58, 0] })));
+  const pileM = lazy(() => list(3, k => join(...list([4, 2, 5][k], i => { const w = 26 - i * 1.4 - 3 * noise(i + k * 9), M = join(stand(w, 5.4, 34, mats.cloth(SPINES[(i * 3 + k * 2) % 8]), [0, 0, 0]), stand(w + 0.4, 3.6, 31, M1().page, [0.8, 0.9, 0])); return move(M, { at: [2 * noise(i * 3 + k), i * 5.4, 0], turn: [0, 0.9 * (noise(i * 5 + k) - 0.5), 0] }); }))));
+  const trunkM = lazy(() => join(stand(74, 30, 42, M1().dark, [0, 0, 0]), move(lathe([[21, -37], [21, 37]], 14, M1().wood, { from: 0, to: PI }), { at: [0, 30, 0], turn: [0, 0, PI / 2] }), stand(76, 3, 44, M1().brass, [0, 28, 0])));
+  // A book that flies: two halves on a hinge along z.
+  const flyM = lazy(() => ['#a8385a', '#3a5a9a', '#3a7a5a', '#b0702c', '#6a4a9a'].map(col => sides.map(d => join(stand(15, 1, 24, mats.cloth(col), [d * 7.6, 0, 0]), stand(13.6, 2, 22, M1().page, [d * 7, 1, 0])))));
+  // A book case, in three layers that are painted one after another: back and boards, books, frame.
+  const SPINES = ['#8a2f4a', '#35568a', '#3a6a4e', '#a8743a', '#5d4488', '#b04a34', '#2f6a78', '#c0a068'];
+  const caseM = lazy(() => list(4, k => {
+    const m = M1(), W = 138, H = 206, quad = (a, b, c1, d, mt, n) => ({ V: [a, b, c1, d], F: [{ v: [0, 1, 2, 3], n, m: mt }] }), back = [quad([-W / 2, 0, 24], [W / 2, 0, 24], [W / 2, H, 24], [-W / 2, H, 24], m.dark, [0, 0, -1])], books = [], n = LITE ? 7 : 12;
+    const LV = [8, 48, 88, 128, 168];
+    for (const y of LV) back.push(quad([-W / 2, y, 0], [W / 2, y, 0], [W / 2, y, 24], [-W / 2, y, 24], m.wood, [0, 1, 0]));
+    LV.forEach((y, j) => { let x = -W / 2 + 7; for (let i = 0; i < n && x < W / 2 - 16; i++) { const q = noise(k * 97 + j * 13 + i), w = (W - 26) / n * (0.7 + 0.5 * q), h = 24 + 10 * noise(k * 31 + j * 7 + i * 3), gap = noise(k * 11 + j * 29 + i * 5) > 0.88; if (!gap) { const M = stand(w * 0.94, h, 17, mats.cloth(SPINES[floor(noise(k * 7 + j * 3 + i * 17) * 8)]), [x + w / 2, y, 13]); books.push({ V: M.V, F: M.F.filter(f => f.n[2] < 0.5 && f.n[1] > -0.5) }); } x += w; } });
+    const frame = join(stand(6, H, 26, m.wood, [-W / 2 + 3, 0, 12]), stand(6, H, 26, m.wood, [W / 2 - 3, 0, 12]), stand(W, 5, 28, m.wood, [0, H - 5, 11]), ...LV.map(y => ({ V: [[-W / 2, y - 4, -1], [W / 2, y - 4, -1], [W / 2, y, -1], [-W / 2, y, -1]], F: [{ v: [0, 1, 2, 3], n: [0, 0, -1], m: m.wood }] })));
+    return { back: fixed(join(...back)), books: join(...books), frame };
+  }));
+  // Faces listed corner by corner for a front at -z come out the right way round for the painter.
+  function fixed(M) { return { V: M.V, F: M.F.map(f => { let n = [0, 0, 0]; for (let i = 0; i < f.v.length; i++) { const a = M.V[f.v[i]], b = M.V[f.v[(i + 1) % f.v.length]]; n = [n[0] + (a[1] - b[1]) * (a[2] + b[2]), n[1] + (a[2] - b[2]) * (a[0] + b[0]), n[2] + (a[0] - b[0]) * (a[1] + b[1])]; } return dot([-n[0], -n[1], -n[2]], f.n) < 0 ? { ...f, v: [...f.v].reverse() } : f; }) }; }
+  // Which walls have a case, and where: { at, R }.
+  const CASES = lazy(() => [[1, 0], [2, 1], [8, 2], [7, 3]].map(([w, k]) => { const [x0, z0] = PLAN[w], [x1, z1] = PLAN[w + 1], n = norm([-(z1 - z0), 0, x1 - x0]), nin = dot(n, [x0, 0, z0]) > 0 ? mul3(n, -1) : n, m = [(x0 + x1) / 2 + nin[0] * 27, 0, (z0 + z1) / 2 + nin[2] * 27]; return { k, at: m, R: turn(0, atan2(-nin[0], -nin[2]), 0) }; }));
+  const mul3 = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
+
+  // The runes: where each lies on the pages, and what it does later.
+  const LINES = 8, PER = LITE ? 6 : 8, RUNES = lazy(() => { const o = []; for (const s of sides) for (let j = 0; j < LINES; j++) for (let i = 0; i < PER; i++) { if (s > 0 && j === LINES - 1) continue; o.push({ g: GLYPHS[floor(noise(i * 7 + j * 13 + s * 5) * 8)], x: s * 31 + (i - (PER - 1) / 2) * 46 / PER, z: 30 - j * 8.4, n: o.length }); } return o; });
+  const RAISE = 15.4, CIRCLE = 27, OPEN = 30, UP = 31.4, WEIGHT = 37.2, MUTE = 40, GUST = 44;
+
+  // What stands where at T.
+  const keyRoute = route([[3.2, [31, 122, 0]], [5, [31, 112, 0]], [6.6, [31, 80.5, 0]], [9.2, [31, 80.5, 0]], [10.6, [28, 118, 0]], [13, [0, 122, 4]], [15, [0, 110, 0]], [26, [0, 112, 0]], [28.6, [0, 122, 0]], [31, [0, 184, 6]], [37, [0, 176, 10]], [40.6, [46, 150, -14]], [44, [50, 146, -14]], [46.4, [44, 150, 10]], [48.6, [26, 150, 160]], [50.2, [18, 154, 310]], [52, [16, 166, 560]]]);
+  const maskRoute = route([[UP, [0, 66, 0]], [36.6, [0, 143, 0]], [37.3, [0, 138, 0]], [43, [0, 140, 0]], [45.4, [0, 146, 10]], [48.2, [0, 150, 150]], [49.6, [0, 150, 280]], [52, [-6, 172, 620]]]);
+  function maskA(T) { const wob = hold(T, 37, 38, 43, 45), try1 = hold(T, MUTE - 0.9, MUTE - 0.1, MUTE + 0.1, MUTE + 1), sad = hold(T, MUTE + 1, MUTE + 2, 43.4, 44.4), p = maskRoute(T); return { at: add(p, [0, 2 * sin(T * 1.7) * wob + 3 * thud(T, WEIGHT) + 5 * try1 - 5 * sad, -8 * try1]), R: turn(-0.24 * try1 + 0.34 * sad, 0.5 * sin(T * 0.6 + 1.2) * wob + PI * 2 * (1 - rise(T, UP, 36.6)) + 0.4 * hold(T, 45, 46.5, 48, 50), 0.05 * sin(T * 1.1) * wob), s: 1.5, eyes: 0 }; }
+  const quarter = T => -PI / 2 * rise(T, 7.2, 8.4) + PI / 2 * rise(T, 9.4, 10.6);
+  function keyA(T, P, from) {
+    const spin = -PI / 2 * rise(T, 27.4, 28.6) + PI / 2 * rise(T, 29.2, 30.6) + 0.25 * sin(T * 0.7) * hold(T, 13, 15, 26, 27), q = { at: add(keyRoute(T), [0, 1.6 * sin(T * 2.1) * rise(T, 11, 13), 0]), R: turn(0.9 * hold(T, 45.5, 47, 60, 61), quarter(T) + spin, 0.12 * sin(T * 1.3) * hold(T, 13, 15, 26, 27)), s: 0.11 };
+    if (T < 3.6 && from) { // off the page, at the size it has there
+      const u = rise(T, 0.5, 3.6), f = P.f, d0 = f * q.s * 240 / from.w, d1 = P.view(q.at)[2], d = lerp(d0, d1, u), at0 = sight(P, from.x, from.y + from.w * 545 / 480, d0), back = unsight(P); q.at = mid(at0, q.at, u); if (u < 1) q.R = mixR(back, q.R, u);
+    }
+    return q;
+  }
+  // From the stage back into the world, d in front of the camera; and the turn that faces the camera.
+  const sight = (P, x, y, d) => { const X = x * d / P.f, Y = -y * d / P.f, cy = cos(P.yaw), sy = sin(P.yaw), cp = cos(P.pitch), sp = sin(P.pitch), z1 = d * cp - Y * sp, y1 = Y * cp + d * sp; return [P.pos[0] + X * cy + z1 * sy, P.pos[1] + y1, P.pos[2] - X * sy + z1 * cy]; };
+  const unsight = P => turn(-P.pitch, P.yaw, 0);
+  const mixR = (A, B, u) => { const x = [0, 1, 2].map(i => lerp(A[i * 3], B[i * 3], u)), y = norm([0, 1, 2].map(i => lerp(A[i * 3 + 1], B[i * 3 + 1], u))), z = norm(cross(x, y)), x1 = cross(y, z); return [x1[0], y[0], z[0], x1[1], y[1], z[1], x1[2], y[2], z[2]]; };
+
+  const camA = route([[0, [14, 158, -196, 16, 128, 0]], [4, [20, 148, -170, 26, 112, 0]], [8.6, [44, 138, -118, 30, 100, 0]], [11.5, [10, 176, -150, 4, 98, 0]], [15.5, [-30, 178, -132, 0, 96, 2]], [21, [-96, 158, -156, 0, 122, 0]], [26.5, [-20, 172, -196, 0, 124, 0]], [30, [34, 186, -150, 0, 112, 0]], [34, [52, 160, -146, 0, 122, 0]], [37.2, [16, 138, -138, 0, 134, 0]], [40, [-8, 142, -118, 0, 138, 0]], [44, [-18, 152, -156, 0, 138, 20]], [47.4, [0, 154, -96, 0, 150, 200]], [50, [0, 152, 120, 0, 152, 420]], [52, [0, 152, 252, -2, 160, 560]]]);
+  // How far things in the room float, and the bump when the mask's weight arrives.
+  const float1 = (T, k) => { const up = rise(T, 16.5 + k * 1.2, 21 + k * 1.2), fall = go(T, WEIGHT, WEIGHT + 0.45) ** 2; return up * (1 - fall) + (T > WEIGHT + 0.45 ? 0.1 * abs(sin((T - WEIGHT - 0.45) * 8)) * max(0, 1 - (T - WEIGHT - 0.45) / 0.8) : 0); };
+  const gloom = T => 1 - 0.0 * T, lamp1 = { flick: T => 0.92 + 0.08 * sin(T * 5.1) * sin(T * 3.3) };
+  const CANDLES = [[-62, 34], [-44, 60], [66, 40]];
+  function lightA(T, key) {
+    const runes = rise(T, 16, 25), portal = hold(T, OPEN, UP, 40, 46), open = rise(T, GUST, GUST + 1.4), c1 = lamp1.flick(T) * (1 - rise(T, GUST + 0.2, GUST + 1));
+    return lamps({ sun: { dir: [0.15, 0.5, 0.8], col: '#8fa4ff', power: 0.16 + 0.3 * open }, amb: 0.2, sky: '#a898e0', ground: '#7a4030', rim: '#c8b0ff', env: 0.7, points: [
+      { at: [-52, 116, 44], col: '#ffb060', power: 1.05 * c1, reach: 130 }, { at: [66, 114, 36], col: '#ffa050', power: 0.8 * c1, reach: 90 },
+      { at: [key.at[0], key.at[1] + 30, key.at[2] - 26], col: tint('#ffd8a0', '#ff8ad0', runes), power: 0.32 + 0.4 * runes - 0.3 * rise(T, 37, 41), reach: 100 }, { at: [0, PORTAL + 8, 0], col: '#d070ff', power: 0.8 * portal, reach: 90 }] });
+  }
+
+  // The window's two leaves of coloured glass: half stars that meet in the middle.
+  const LEAF = lazy(() => { const cols = ['#d0408a', '#6a3ac0', '#f1bf68', '#3a6ad0', '#a0307a', '#4a2a90'], o = []; const ring1 = (r, a) => [cos(a) * r, sin(a) * r]; for (let i = 0; i < 16; i++) { const a = -PI / 2 + i * PI / 8, b = a + PI / 8, m = (a + b) / 2, s = cos(m) > 0 ? 1 : -1, r0 = i % 2 ? 42 : 60, r1 = i % 2 ? 60 : 42; o.push({ s, col: cols[2], p: [[0, 0], ring1(r0 * 0.5, a), ring1(r1 * 0.5, b)] }, { s, col: cols[i % 2 ? 0 : 4], p: [ring1(r0 * 0.5, a), ring1(r0, a), ring1(r1, b), ring1(r1 * 0.5, b)] }, { s, col: cols[i % 2 ? 1 : 3], p: [ring1(r0, a), ring1(WR, a), ring1(WR, m), ring1(WR, b), ring1(r1, b)] }); } return o; });
+  function windowA(b, P, T, B, outside) {
+    const open = rise(T, GUST, GUST + 0.8) * 1.0, hoopP = list(40, i => P.proj([WIN[0] + cos(i / 40 * tau) * WR, WIN[1] + sin(i / 40 * tau) * WR, WIN[2]]));
+    if (hoopP.every(Boolean)) {
+      b.save(); b.beginPath(); hoopP.forEach((q, i) => i ? b.lineTo(q[0], q[1]) : b.moveTo(q[0], q[1])); b.closePath(); b.clip();
+      if (open > 0) outside(b); else { b.fillStyle = '#0c0818'; b.fillRect(-2400, -2400, 4800, 4800); }
+      const shine1 = 0.55 + 0.1 * sin(T * 0.8), a = open * 1.72 + 0.05 * sin(T * 6) * open;
+      for (const q of LEAF()) { const w = q.p.map(([x, y]) => { const u = WR - x * q.s; return [WIN[0] + q.s * (WR - u * cos(a)), WIN[1] + y, WIN[2] + u * sin(a)]; }); flat(b, P, w, tint(deep(q.col, 0.62), q.col, shine1 - 0.35 * open), '#1a0c18', max(1.4, 2.6 * P.f / P.view(WIN)[2])); }
+      b.restore();
+    } else if (P.pos[2] > 60) outside(b);
+  }
+  const frameM = lazy(() => join(tube(list(LITE ? 24 : 36, i => { const a = i / (LITE ? 24 : 36) * tau; return [WIN[0] + cos(a) * (WR + 6), WIN[1] + sin(a) * (WR + 6), WIN[2] - 2]; }), 9, 6, M1().wood, { closed: true })));
+  function room(b, P, T, B, outside) {
+    const m = M1();
+    // The floor: boards, and a rug with the key's star.
+    const fl = PLAN.map(([x, z]) => [x, 0, z]); flat(b, P, fl, q => { const n = P.view([P.pos[0] * 0.4, 0, P.pos[2] * 0.4]), cA = model.shine(m.wood, [0, 1, 0], [0, 0, -60], B), hex = v => '#' + v.map(x => round(unit(x) * 255).toString(16).padStart(2, '0')).join(''); const s = P.proj([0, 0, 0]) || [0, 0, 300], g = b.createRadialGradient(s[0], s[1], 0, s[0], s[1], max(200, 330 * P.f / max(60, s[2]))); g.addColorStop(0, hex(cA)); g.addColorStop(1, deep(hex(cA), 0.62)); return g; });
+    for (let x = -260; x <= 260; x += LITE ? 40 : 26) seg(b, P, [x, 0.2, -262], [x, 0.2, 250], 'rgba(20,8,12,0.42)', 1.6);
+    const rug = (r0, r1, n, col) => flat(b, P, list(n * 2, i => { const a = i * PI / n, r = i % 2 ? r1 : r0; return [cos(a) * r, 0.6, sin(a) * r]; }), col); const rl = unit(model.shine(m.cover, [0, 1, 0], [90, 0, -90], B)[0] * 1.5); rug(168, 168, 18, tint('#1a0814', '#641a42', rl)); rug(156, 156, 18, tint('#1a0a10', '#8a5e34', rl)); rug(150, 104, 8, tint('#1a0814', '#7a2352', rl));
+    { const o = P.proj([0, 0, 0]), x = P.proj([100, 0, 0]); if (o && x) { const w = hypot(x[0] - o[0], x[1] - o[1]), z = P.proj([0, 0, 100]), h = z ? hypot(z[0] - o[0], z[1] - o[1]) : w; b.save(); b.translate(o[0], o[1]); b.scale(1, clamp(h / w, 0.1, 1)); const g = b.createRadialGradient(0, 0, w * 0.9, 0, 0, w * 3); g.addColorStop(0, rgba('#0c0416', 0)); g.addColorStop(1, rgba('#0c0416', 0.66)); b.fillStyle = g; b.fillRect(-w * 9, -w * 9, w * 18, w * 18); b.restore(); } }
+    // Walls and roof.
+    for (let i = 0; i < 10; i++) {
+      const p = PLAN[i], q = PLAN[(i + 1) % 10], n = norm([-(q[1] - p[1]), 0, q[0] - p[0]]), inn = dot(n, [p[0], 0, p[1]]) > 0 ? -1 : 1; if (dot(mul3(n, inn), sub(P.pos, [p[0], 0, p[1]])) <= 0) continue;
+      const A = [p[0], 0, p[1]], C = [q[0], 0, q[1]];
+      slab(b, P, [A, C, [q[0], WALLH, q[1]], [p[0], WALLH, p[1]]], m.plaster, B, { nu: LITE ? 3 : 6, nv: LITE ? 3 : 5, lean: true });
+      const tri = [[p[0], WALLH, p[1]], [q[0], WALLH, q[1]], APEX], k = model.shine(m.beam, norm([-(p[0] + q[0]) / 2, 260, -(p[1] + q[1]) / 2].map((v, j) => j === 1 ? -v : v)), mid(mid(tri[0], tri[1], 0.5), APEX, 0.35), B); flat(b, P, tri, 'rgb(' + k.map(x => round(unit(x * 0.9) * 255)).join(',') + ')');
+    }
+    // Glass stars on threads, turning.
+    for (let i = 0; i < 9; i++) { const a = i * 2.4 + 0.5, rr = 66 + 90 * noise(i * 3), y = 286 - rr * 0.42 - 34 * noise(i * 7), at = [cos(a) * rr, y, sin(a) * rr + 40], s = P.proj(at), t1 = P.proj([at[0], 384 - rr * 0.56, at[2]]); if (!s || !t1) continue; if (s[2] < 50) continue; const near1 = unit((s[2] - 50) / 60); b.save(); b.globalAlpha *= near1; const k = P.f / s[2], w = cos(T * 0.7 + i * 2), col = [gold, magenta, '#8a6af0'][i % 3]; line(b, [s, t1], 'rgba(230,200,220,0.25)', 0.8); poly(b, list(16, j => { const q = j * PI / 8, r = (j % 2 ? 4.6 : 10) * k; return [s[0] + cos(q) * r * w, s[1] + sin(q) * r]; }), tint(deep(col, 0.55), col, 0.35 + 0.35 * abs(w) + 0.25 * rise(T, 16, 24)), rgba(cream, 0.4), 1); lay(b, () => glow(b, s[0], s[1], 26 * k, col, 0.22 + 0.25 * rise(T, 16, 24))); b.restore(); }
+    if (P.pos[2] < 60 || T > GUST) windowA(b, P, T, B, outside);
+    for (const [x, z] of PLAN) seg(b, P, [x, WALLH, z], APEX, '#2a1512', max(2, 9 * P.f / max(150, P.view([x, WALLH, z])[2]))); PLAN.forEach((p, i) => { const q = PLAN[(i + 1) % 10]; seg(b, P, [p[0], WALLH, p[1]], [q[0], WALLH, q[1]], '#3a1e18', max(2, 10 * P.f / max(150, P.view([p[0], WALLH, p[1]])[2]))); });
+    if (P.pos[2] < WIN[2] - 12) paint(faces(b, P, frameM(), {}, B));
+    for (const w of [...CASES()].sort((u, v) => away(P, v.at) - away(P, u.at))) { const pl = { at: w.at, R: w.R }, M = caseM()[w.k]; for (const L of [M.back, M.books, M.frame]) paint(faces(b, P, L, pl, B)); }
+  }
+  // Which books leave the shelves, when, and how they fly.
+  const FLY = lazy(() => list(LITE ? 6 : 10, i => ({ n: i, t0: 18 + i * 0.55, a0: noise(i * 3) * tau, r: 120 + 28 * noise(i * 5), y: 150 + 62 * noise(i * 9), w: (0.3 + 0.16 * noise(i * 4)) * (i % 2 ? 1 : -1), k: i % 5, home: CASES()[i % 4], sx: -40 + 80 * noise(i * 6), sy: [96, 136, 176][i % 3] })));
+  function flyers(items, b, P, T, B) {
+    for (const f of FLY()) {
+      const u = rise(T, f.t0, f.t0 + 2.6), h = at3(f.home.at, f.home.R, 1, [f.sx, f.sy, -6]), an = f.a0 + f.w * max(0, T - f.t0) * u, sunk = go(T, WEIGHT, WEIGHT + 0.7), gust = rise(T, GUST, GUST + 2.5);
+      const orbit = [cos(an) * (f.r + 26), f.y + 10 * sin(T * 1.3 + f.n) - 26 * sin(PI * sunk), 92 + sin(an) * f.r * 0.44], p = add(mid(h, orbit, u), [0, 92 * rise(T, GUST, GUST + 1.9), 0]), dirv = [-sin(an) * sign1(f.w) * (f.r + 26), 0, cos(an) * sign1(f.w) * f.r * 0.44], yaw = lerp(atan2(dirv[0], dirv[2]), atan2(dirv[0], dirv[2]), u), flap = 0.35 + 0.55 * sin(T * (7 + f.n % 3) + f.n) * u * (1 - 0.6 * sunk * (1 - sunk) * 4), R = turn(-0.12, yaw, 0.3 * sign1(f.w) * u);
+      const half = sides.map((d, j) => { const R2 = mul(R, turn(0, 0, d * lerp(1.45, flap, u))); return { d: away(P, at3(p, R2, 1.15, [d * 7, 1, 0])), F: faces(b, P, flyM()[f.k][j], { at: p, R: R2, scale: 1.15 }, B) }; }).sort((x, y) => y.d - x.d); if (half[0].F.length + half[1].F.length) items.push({ d: away(P, p), draw: () => half.forEach(h1 => paint(h1.F)) });
+    }
+  }
+  const sign1 = v => v < 0 ? -1 : 1;
+  // Where rune r is at T: { p, U, V, on (0 ink, 1 light), a }.
+  function runeAt(r, T) {
+    const N = RUNES().length, size = LITE ? 2.6 : 2.2, t0 = RAISE + r.n / N * 8.4, u = rise(T, t0, t0 + 2.6), rest = { p: [r.x, BOOKY - 2.2 + 0.5, r.z], U: [size, 0, 0], V: [0, 0, size] }; if (u <= 0) return { ...rest, on: rise(T, t0 - 0.5, t0), a: 1 };
+    const q = r.n / N, th = q * tau * 3.4 + (T - RAISE) * 0.75, y = 100 + 82 * q + 4 * sin(T + q * 9), R0 = 33 + 5 * sin(q * 20), S = lerp(size, 4.1, u), tan1 = [-sin(th), 0, cos(th)], hel = { p: [cos(th) * R0, y, sin(th) * R0], U: mul3(tan1, S), V: [0, S, 0] };
+    const v = rise(T, CIRCLE + q * 0.7, CIRCLE + 1.8 + q * 0.7), odd = r.n % 2, ph = r.n / N * tau * 1 + (T - RAISE) * (odd ? 0.5 : -0.4), rr = odd ? 58 : 47, lift = rise(T, 43.6, 46), Rr = rr * (1 + 0.14 * lift);
+    // The circle: flat over the book, later standing up and going out ahead of the mask.
+    const C = circleAt(T), rad = add(mul3(C.U, cos(ph)), C.V, sin(ph)), tg = add(mul3(C.U, -sin(ph)), C.V, cos(ph)), cir = { p: add(C.at, rad, Rr), U: mul3(tg, 3.9), V: mul3(rad, 3.9) };
+    const mix1 = (A, B1, k) => ({ p: mid(A.p, B1.p, k), U: mid(A.U, B1.U, k), V: mid(A.V, B1.V, k) }), h1 = mix1(rest, hel, u); h1.p[1] += 26 * sin(PI * u) * (1 - q); return { ...(v > 0 ? mix1(h1, cir, v) : h1), on: 1, a: 1 };
+  }
+  const circleAt = T => { const st = rise(T, 43.8, 46.2), a = st * PI / 2, p = [0, PORTAL + 60 * rise(T, 43.6, 45.4) - 14 * rise(T, 45.6, 47), lerp(0, 40, st)], out = go(T, 46, 48.4) ** 1.4; return { at: [p[0], p[1], p[2] + 200 * out], U: [1, 0, 0], V: [0, sin(a), cos(a)], a: 1 - rise(T, 47.6, 48.6) }; };
+  function attic(b, c, T, P, from, outside) {
+    const key = keyA(T, P, from), mask = maskA(T), B = beams(lightA(T, key), P.pos), items = [], front = []; room(b, P, T, B, outside);
+    if (P.pos[2] > WIN[2] - 20) return;
+    // Behind the table, then the table, then what is on and over it, then what stands nearer.
+    const under = [], back = [], near = [], put = (M, at, yaw = 0) => (P.view(at)[2] > P.view([0, 0, 0])[2] ? back : near).push(...faces(b, P, M, { at, R: turn(0, yaw, 0) }, B));
+    STOOLS.forEach(([x, z], i) => { const sh = P.proj([x, 1, z]); if (sh) spillDark(b, P, [x, 1, z], 30, 0.4); put(stoolM()[i], [x, 0, z], i); });
+    put(cauldronM(), [176, 0, 96], 0.4); put(broomM(), [118, 0, 214], 0); put(globeM(), [-176, 0, 104], 0.5); put(trunkM(), [-190, 0, -40], PI / 2); put(pileM()[0], [-58, 0, -128], 0.5); put(pileM()[1], [74, 0, -118], -0.7); put(pileM()[2], [128, 0, -40], 0.2); spillDark(b, P, [0, 1, 0], 92, 0.55); paint(back); paint(faces(b, P, tableM(), {}, B));
+    const tk = model.shine(M1().wood, [0, 1, 0], [0, TOP, -20], B), te = model.shine(M1().wood, [0, 1, 0], [0, TOP, 80], B), rgb = k => 'rgb(' + k.map(x => round(unit(x) * 255)).join(',') + ')';
+    flat(b, P, topFace(), () => { const s = P.proj([-20, TOP, 0]); if (!s || s[2] < 40) return rgb(te); const g = b.createRadialGradient(s[0], s[1], 0, s[0], s[1], 100 * P.f / s[2]); g.addColorStop(0, rgb(tk)); g.addColorStop(1, rgb(te)); return g; });
+    if (!LITE) for (const r of [30, 52, 74]) hoop(b, P, [0, TOP + 0.1, 0], [1, 0, 0], [0, 0, 1], r, 0, tau, 30, '#3a1c14', 0.7, 0.4);
+    // The book.
+    const cov = rise(T, 10.2, 12.4), turned = rise(T, 12.2, 15), hR = lerp(10, 6, turned), hL = 4 * turned, tall = (M, h) => ({ V: M.V.map(v => [v[0], v[1] * h, v[2]]), F: M.F });
+    spillDark(b, P, [cov > 0.5 ? 0 : 31, TOP + 0.2, 0], 52, 0.4);
+    paint(faces(b, P, lowBook(), {}, B)); paint(faces(b, P, tall(pages(), hR), { at: [0, TOP + 1.8, 0] }, B));
+    const hy = lerp(TOP + 11.8, TOP + 1.8, cov), cR = turn(0, 0, PI * cov), cAt = [cov * -0.5, hy, 0]; const lid = () => { paint(faces(b, P, upBook(), { at: cAt, R: cR }, B)); if (cov < 0.5) flat(b, P, slot.map(([x, z]) => at3(cAt, cR, 1, [31 + x, 4.4, z])), '#1a0a08'); };
+    lid(); if (hL > 0.1) paint(faces(b, P, tall(move1(pages(), -1), hL), { at: [0, TOP + 1.9, 0] }, B));
+    // Leaves on the way over.
+    if (T > 11.8 && T < 15.4) for (let i = 0; i < 6; i++) { const u = rise(T, 12 + i * 0.42, 13 + i * 0.42); if (u <= 0.01 || u >= 0.99) continue; const y0 = lerp(TOP + 2 + hR, TOP + 2.1 + hL, u), p = (x, y) => { const a = PI * u - 0.7 * sin(PI * u) * x; return [cos(a) * 58 * x + 0.5, y0 + sin(a) * 58 * x, 38 - 76 * y]; }; b.save(); b.globalAlpha *= unit(u * 9) * unit((1 - u) * 9); sheet(b, P, p, pagePic(), { nu: 4, nv: 2, L: lightA(T, key) }); b.restore(); }
+    if (T < 10.6) for (const z of [22, -22]) { const op = -1.9 * rise(T, 8.5 + (z < 0 ? 0.12 : 0), 8.8 + (z < 0 ? 0.12 : 0)); items.push(...faces(b, P, claspM(), { at: [64, TOP + 1.6, z], R: turn(0, 0, op) }, B)); }
+    // Ink and light: runes still lying down are under everything else.
+    const rn = RUNES(), lineOn = rise(T, 14.6, 15.4); if (lineOn > 0) {
+      for (const r of rn) { const q = runeAt(r, T); if (q.on <= 0 || (q.p[1] < BOOKY && T < 40)) sign(b, P, r.g, q.p, q.U, q.V, tint('#4a2038', '#ffc070', q.on), 0.62, q.a * lineOn, q.on > 0 ? '#ff70c0' : 0); else { const C = circleAt(T), al = q.a * C.a; front.push({ d: away(P, q.p), draw: () => sign(b, P, r.g, q.p, q.U, q.V, tint('#ffc070', '#fff0d0', 0.4 + 0.4 * sin(T * 2 + r.n)), 0.8, al, magenta) }); } }
+      const lack = 0.4 + 0.5 * hold(T, 41, 42, 44, 45); for (let i = 0; i < PER; i++) { const x = 31 + (i - (PER - 1) / 2) * 46 / PER; for (const d of [-1.6, 1.6]) seg(b, P, [x - 1.9, BOOKY - 1.7, 30 - 7 * 8.4 + d], [x + 1.9, BOOKY - 1.7, 30 - 7 * 8.4 + d], rgba('#8a3060', lack), 1); }
+    }
+    // The circle over the book, and the dark it opens on.
+    const C = circleAt(T), drawn = go(T, 28, 29.6), hole = rise(T, OPEN, OPEN + 1.2) * (1 - rise(T, 38.4, 39.8));
+    if (hole > 0 && C.a > 0) { const pts = list(28, i => { const a = i / 28 * tau; return add(add(C.at, C.U, cos(a) * 43 * hole), C.V, sin(a) * 43 * hole); }); const s = P.proj(C.at), g = b.createRadialGradient(s[0], s[1], 0, s[0], s[1], 46 * P.f / s[2]); g.addColorStop(0, '#0a0418'); g.addColorStop(0.7, '#3a1068'); g.addColorStop(1, '#c050e0'); under.push({ draw: () => { flat(b, P, pts, g); for (let i = 0; i < 26; i++) { const a = noise(i) * tau + T * 0.5, r = 38 * frac(noise(i + 40) - T * 0.12); hoop(b, P, [0, PORTAL - 14 * (1 - r / 38), 0], [1, 0, 0], [0, 0, 1], r, a, a + 0.5, 4, '#ff9ae0', 0.7, 0.8 * hole * sin(PI * r / 38)); } } }); }
+    const rim = drawn * C.a; if (rim > 0) for (let i = 0; i < 12; i++) { const a0 = i / 12 * tau, p = add(add(C.at, C.U, cos(a0 + 0.26) * 56), C.V, sin(a0 + 0.26) * 56); if (drawn < i / 12) break; front.push({ d: away(P, p), draw: () => { for (const [r, w] of [[63.5, 1.3], [52.6, 0.7], [42.4, 1.1]]) hoop(b, P, C.at, C.U, C.V, r * (1 + 0.14 * rise(T, 43.6, 46)), a0, a0 + tau / 12 * unit(drawn * 12 - i), 5, '#ffe0b0', w, C.a, magenta); } }); }
+    // The mask comes up; what is still below the rim shows only through the hole.
+    if (T > UP && mask.at[2] < WIN[2]) { const mf = maskFaces(b, P, mask, B); if (T < 36.9) front.push({ d: away(P, [0, PORTAL + 10, 0]), draw: () => { const arc = list(17, i => { const a = PI + i / 16 * PI + P.yaw * -1; return P.proj([cos(a) * 43, PORTAL, sin(a) * 43]); }).filter(Boolean); b.save(); b.beginPath(); b.moveTo(-3000, -3000); b.lineTo(arc[0][0], -3000); arc.forEach(q => b.lineTo(q[0], q[1])); b.lineTo(arc[arc.length - 1][0], -3000); b.closePath(); b.clip(); paint(mf); const veil1 = 1 - rise(T, UP, UP + 1.8); if (veil1 > 0) flat(b, P, list(28, i => { const a = i / 28 * tau; return [cos(a) * 42.4, PORTAL, sin(a) * 42.4]; }), rgba('#1c0838', veil1)); b.restore(); } }); else items.push(...mf); }
+    if (key.at[2] < WIN[2]) items.push(...keyFaces(b, P, key, B));
+    // Mugs lift, tea and all; they come down hard when the mask gets its weight.
+    FIVE.forEach((col, i) => { const a = 0.55 + i * 0.52, h = [16, 28, 21, 34, 19][i], u = float1(T, i / 5), at = [cos(a) * 80, TOP + h * u, sin(a) * 80 * 0.98]; spillDark(b, P, [at[0], TOP + 0.3, at[2]], 8 + 5 * u, 0.4 * (1 - 0.6 * u)); items.push(...faces(b, P, mugM()[i], { at, R: turn(0.5 * u * sin(T * 0.9 + i * 2), i + 0.4 * u * sin(T * 0.5 + i), 0.5 * u * sin(T * 0.7 + i)) }, B)); if (u > 0.3) for (let j = 0; j < 3; j++) { const q = add(at, [4 * sin(T * 0.8 + j * 2 + i), 15 + j * 5 + 2 * sin(T + j), 4 * cos(T * 0.9 + j + i)]); front.push({ d: away(P, q), draw: () => { const s = P.proj(q); if (s) { const r = (2.4 - j * 0.5) * (u - 0.3) / 0.7 * P.f / s[2]; disc(b, s[0], s[1], r, '#b06a34'); disc(b, s[0] - r * 0.3, s[1] - r * 0.3, r * 0.35, '#ffd8a0'); } } }); } });
+    CANDLES.forEach(([x, z], i) => { items.push(...faces(b, P, candleM(), { at: [x, TOP, z] }, B)); const wick = [x, TOP + 21, z], out1 = 1 - rise(T, GUST + 0.1 + i * 0.12, GUST + 0.35 + i * 0.12); items.push({ d: away(P, wick) - 3, draw: () => candle(b, P, wick, T + i * 3, out1, i, hold(T, 15.5, 18, 36, 40)) }); if (out1 < 1) front.push({ d: away(P, wick) - 4, draw: () => { const s = []; for (let j = 0; j <= 8; j++) { const q = P.proj(add(wick, [2.4 * sin(T * 2 + j * 0.8) * j / 4, j * 3.4, 2 * j * go(T, GUST, GUST + 2)])); if (q) s.push([q[0], q[1]]); } line(b, s, rgba('#d8c8e8', 0.35 * (1 - rise(T, GUST + 2, GUST + 5))), 3); } }); });
+    flyers(items, b, P, T, B); for (const q of under) q.draw(); paint([...items, ...front]); paint(near);
+    glowA(b, c, P, T, key, mask);
+  }
+  const move1 = (M, s) => (M.flip ||= { ...move(M, { scale: [s, 1, 1] }) });
+  const pagePic = lazy(() => texture(64, 86, (c, w, h) => { c.fillStyle = '#cdb081'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(60,34,40,0.28)'; c.lineWidth = 1; c.strokeRect(5, 5, w - 10, h - 10); }));
+  const spillDark = (c, P, at, r, a) => { const o = P.proj(at), x = P.proj([at[0] + r, at[1], at[2]]), z = P.proj([at[0], at[1], at[2] + r]); if (!o || !x || !z) return; const rx = hypot(x[0] - o[0], x[1] - o[1]), ry = hypot(z[0] - o[0], z[1] - o[1]); c.save(); c.translate(o[0], o[1]); c.scale(1, clamp(ry / rx, 0.05, 1)); const g = c.createRadialGradient(0, 0, rx * 0.3, 0, 0, rx * 1.12); g.addColorStop(0, rgba('#0a0410', a)); g.addColorStop(1, rgba('#0a0410', 0)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx * 1.12, 0, tau); c.fill(); c.restore(); };
+  // A candle flame that leans toward the key and turns rose when the spell is read.
+  function candle(c, P, w, t, a, i, pull) {
+    if (a <= 0.01) return; const s = P.proj(w); if (!s) return; const k = P.f / s[2], h = (9 + 1.2 * sin(t * 5.2) + 5 * pull) * k * a, dx = ((w[0] < 0 ? 1 : -1) * 6 * pull + 0.8 * sin(t * 3.7)) * k;
+    lay(c, () => { glow(c, s[0], s[1] - h * 0.5, 34 * k, tint('#ff9a40', magenta, 0.6 * pull), 0.5 * a); });
+    for (const [f, col] of [[1, tint('#ff8a30', '#ff60b0', pull)], [0.66, '#ffd070'], [0.36, '#fff6dc']]) { const H = h * f, W = 2.5 * k * f; c.beginPath(); c.moveTo(s[0], s[1] + W * 0.4); c.bezierCurveTo(s[0] - W * 1.4, s[1] - H * 0.15, s[0] - W * 0.8 + dx * f * 0.5, s[1] - H * 0.6, s[0] + dx * f, s[1] - H); c.bezierCurveTo(s[0] + W * 0.8 + dx * f * 0.5, s[1] - H * 0.6, s[0] + W * 1.4, s[1] - H * 0.15, s[0], s[1] + W * 0.4); c.fillStyle = col; c.fill(); }
+  }
+  // Light, dust and what the spell throws off, over the room.
+  function glowA(b, c, P, T, key, mask) {
+    const on = rise(T, 15, 24) * (1 - rise(T, 47, 49)), fl = add(key.at, app(key.R, [0, (KEYH - 124) * key.s, 0]));
+    lay(c, () => {
+      spot(c, P, fl, 42, magenta, 0.5 * on + 0.8 * hold(T, 8.3, 8.6, 8.9, 10)); if (T > UP) spot(c, P, [0, PORTAL, 0], 74, '#b040ff', 0.4 * hold(T, OPEN, UP, 38, 40));
+      const n = some(130); for (let i = 0; i < n; i++) { const q = frac(noise(i + 9) + T * 0.035 * (0.5 + noise(i))), an = noise(i + 70) * tau + T * 0.12, r = 30 + 170 * noise(i + 30), s = P.proj([cos(an) * r, 40 + 190 * q, sin(an) * r]); if (s) disc(c, s[0], s[1], clamp((0.4 + 0.7 * noise(i + 5)) * P.f / s[2], 0.6, 4), rgba(i % 3 ? '#ffd8a0' : '#ff9ad8', (0.2 + 0.5 * on) * sin(PI * q))); }
+    });
+    const puff1 = (t0, y, r1, n) => { const u = go(T, t0, t0 + 1.7); if (u > 0 && u < 1) for (let i = 0; i < n; i++) { const a = i / n * tau + noise(i), r = r1 * (0.3 + sqrt(u) * (0.7 + 0.4 * noise(i + 3))), s = P.proj([cos(a) * r + (t0 < 10 ? 31 : 0), y + 14 * u * noise(i + 8), sin(a) * r]); if (s) glow(c, s[0], s[1], 13 * P.f / s[2] * (0.5 + u), '#c8a8b8', 0.3 * (1 - u)); } };
+    puff1(8.5, TOP + 12, 52, 16); puff1(12.3, TOP + 3, 80, 16); puff1(WEIGHT, TOP + 4, 96, 24);
+    // It opens its mouth to say the word, and nothing but a grey sign comes out, which falls to dust.
+    const u = go(T, MUTE, MUTE + 2.6); if (u > 0 && u < 1) {
+      const p = add(at3(mask.at, mask.R, 1.5, [0, -8, -9]), [0, 6 * u - 26 * max(0, u - 0.45) ** 2, -26 * sqrt(u)]), brk = max(0, u - 0.42) / 0.58, S = 3 + 5 * min(1, u * 3);
+      WORD.forEach((st, k) => st.slice(1).forEach((e, i) => { const d = st[i], o = [noise(i + k * 9) - 0.5, -brk * (0.6 + 2 * noise(i + k * 5)), 0], g = [[[d[0] + o[0] * brk * 1.2, d[1] + o[1]], [e[0] + o[0] * brk * 1.5, e[1] + o[1] * 1.1]]]; sign(c, P, g, p, [S, 0, 0], [0, S, 0], '#b8b0c0', 0.9, min(1, u * 8) * (1 - brk)); }));
+      for (let i = 0; i < 30; i++) { const q = P.proj(add(p, [(noise(i) - 0.5) * 16 * (0.4 + brk), 6 - 30 * brk * noise(i + 4), (noise(i + 2) - 0.5) * 8])); if (q) disc(c, q[0], q[1], 0.7 * P.f / q[2], rgba('#c8c0d0', 0.8 * min(1, brk * 5) * (1 - brk))); }
+    }
+    // The gust: streaks, and loose leaves going out with it.
+    const w = hold(T, GUST, GUST + 0.7, 49, 51); if (w > 0) { for (let i = 0; i < some(26); i++) { const q = frac(noise(i + 50) + T * (0.5 + 0.3 * noise(i))), z = lerp(-170, 240, q), x = (noise(i + 60) - 0.5) * 300 * (1 - q * 0.6), y = 60 + 170 * noise(i + 61), s0 = P.proj([x, y, z]), s1 = P.proj([x * 0.96, y, z + 34]); if (s0 && s1) line(c, [s0, s1], rgba('#e8d8ff', 0.3 * w * sin(PI * q)), 1.6); } }
+  }
+
+  // ---- The valley at dusk: a knoll with the house, a river, a sleeping town, and the giant without a face behind it. ----
+  const GR = -240, RS = 4.6, ZR = 2150, HK = 35 / WR, WINV = [0, 205, 63], MID = [0, 1150, 700];
+  const toV = p => [WINV[0] + (p[0] - WIN[0]) * HK, WINV[1] + (p[1] - WIN[1]) * HK, WINV[2] + (p[2] - WIN[2]) * HK];
+  const soft = (a, b, x) => { const u = unit((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+  const riverZ = x => 1010 + 210 * sin(x / 620) + 90 * sin(x / 270 + 1);
+  const ground = (x, z) => { const r = hypot(x, z), far = hypot(x, z - 1100); return GR + 240 * Math.exp(-r * r / 130000) + (26 * sin(x / 260 + 1) * sin(z / 310) + 12 * sin(x / 120 + z / 170)) * soft(260, 700, r) * soft(90, 260, abs(z - riverZ(x))) * soft(300, 600, hypot(x, z - ZR)) + soft(2100, 4600, far) * (620 + 420 * sin(x / 900 + 2) * cos(z / 1100)); };
+  const landM = lazy(() => {
+    const nx = LITE ? 20 : 34, nz = LITE ? 18 : 30, V = [], F = [], at = (u, a) => sign1(u) * pow(abs(u), 1.55) * a, G = ['#2f6350', '#326852', '#2e5f50', '#366c54', '#31654c'].map(c1 => mats.matte(c1, { rim: 0.05 }));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = at(i / nx * 2 - 1, 5200), z = 700 + at(j / nz * 2 - 1, 5000); V.push([x, ground(x, z), z]); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, q = [a, a + 1, a + nx + 2, a + nx + 1], h = V[a][1]; F.push({ v: q, m: G[h > 120 ? 2 : floor(noise(i * 7 + j * 13) * 5)] }); }
+    return facet({ V, F });
+  });
+  const crowns = lazy(() => list(3, k => facet(move({ V: ball0(1, 'leaf', LITE ? 6 : 8, LITE ? 4 : 5).V.map((v, i) => mul3(v, 0.82 + 0.32 * noise(i * 3 + k * 40))), F: ball0(1, 'leaf', LITE ? 6 : 8, LITE ? 4 : 5).F }, { scale: [1, 0.86, 1] }))));
+  const trunk1 = lazy(() => tube0([[0, -0.2, 0], [0, 1.1, 0]], 0.13, 4, mats.matte('#4a3030')));
+  const TREES = lazy(() => { const o = []; for (let i = 0; o.length < (LITE ? 42 : 64) && i < 900; i++) { const x = (noise(i * 3 + 1) - 0.5) * 3800, z = -500 + noise(i * 7 + 2) * 3600; if (abs(z - riverZ(x)) < 150 || hypot(x, z) < 260 || hypot(x, z - ZR) < 460 || (abs(x) < 240 && z < ZR && z > 0) || (abs(x) < 520 && z < -250) || HUTS().some(h => hypot(h.x - x, h.z - z) < 150)) continue; o.push({ x, z, y: ground(x, z), s: 62 + 46 * noise(i * 11), k: i % 3, n: i, far: hypot(x, z - ZR) }); } return o; });
+  const HUTS = lazy(() => { const o = []; for (let i = 0; o.length < (LITE ? 13 : 20) && i < 400; i++) { const s = i % 3 ? -1 : 1, x = s * (620 + noise(i * 5) * 900), z = 250 + noise(i * 9 + 3) * 1500; if (abs(z - riverZ(x)) < 210 || o.some(h => hypot(h.x - x, h.z - z) < 210)) continue; o.push({ x, z, y: ground(x, z) - 8, s: 0.85 + 0.4 * noise(i), yaw: noise(i * 13) * 6, k: i % 3, far: hypot(x, z - ZR) }); } return o; });
+  const outward = M => { const m = facet(M); let c0 = [0, 0, 0]; for (const v of M.V) c0 = add(c0, v, 1 / M.V.length); return { V: m.V, F: m.F.map(f => { const q = f.v.reduce((s, i) => add(s, M.V[i], 1 / f.v.length), [0, 0, 0]); return dot(f.n, sub(q, c0)) < 0 ? { ...f, v: [...f.v].reverse(), n: mul3(f.n, -1) } : f; }) }; };
+  // A house from its walls: gable ends at front and back; lit panes are named, so the word can light them.
+  function hut(w, d, h, top, wall, roof, eave = 12) {
+    const V = [[-w, 0, -d], [w, 0, -d], [w, 0, d], [-w, 0, d], [-w, h, -d], [w, h, -d], [w, h, d], [-w, h, d], [0, top, -d], [0, top, d]], F = [[0, 1, 5, 8, 4], [2, 3, 7, 9, 6], [1, 2, 6, 5], [3, 0, 4, 7]].map(v => ({ v, m: wall }));
+    const k = eave / w, y = (top - h) * k, slope = s => { const z = d + eave, q = [[0, top], [s * (w + eave), h - y]], V1 = [...q.flatMap(([x, yy]) => [[x, yy + 7, -z], [x, yy + 7, z]]), ...q.flatMap(([x, yy]) => [[x, yy, -z], [x, yy, z]])]; return outward({ V: V1, F: [[0, 1, 3, 2], [4, 5, 7, 6], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]].map(v => ({ v, m: roof })) }); };
+    return join(outward({ V, F }), slope(1), slope(-1));
+  }
+  const pane = (x, y, z, w, h, s, m = 'win') => ({ V: [[x - w, y - h, z], [x + w, y - h, z], [x + w, y + h, z], [x - w, y + h, z]], F: [{ v: s < 0 ? [0, 1, 2, 3] : [3, 2, 1, 0], n: [0, 0, s], m, bias: 6 }] });
+  const hutM = lazy(() => [['#a89484', '#6a3a4a'], ['#98909c', '#3f4a78'], ['#a08a78', '#7a4a34']].map(([w, r]) => { const M = hut(44, 54, 50, 92, mats.matte(w), mats.matte(r)); return join(M, pane(-18, 28, -54.5, 9, 10, -1), pane(18, 28, -54.5, 9, 10, -1), pane(0, 28, 54.5, 12, 10, 1)); }));
+  const homeM = lazy(() => {
+    const wall = mats.matte('#c8a894'), roof = mats.matte('#8a2f5a'), wood = mats.matte('#5a3428'), body = hut(94, 62, 132, 292, wall, roof, 20);
+    const beam = (x, y, w, h, z) => move(block0(w, h, 3, wood, { bevel: 0 }), { at: [x, y, z] });
+    return join(body, ...sides.flatMap(s => [beam(0, 128, 186, 9, s * 63.4), beam(-88, 0, 11, 132, s * 63.4), beam(88, 0, 11, 132, s * 63.4)]), move(block0(26, 84, 26, mats.matte('#7a5a58'), { bevel: 0 }), { at: [52, 216, -14] }), beam(0, 0, 38, 66, -63.6), pane(-52, 62, -63.6, 17, 19, -1), pane(52, 62, -63.6, 17, 19, -1), pane(-50, 62, 63.6, 18, 19, 1), pane(50, 62, 63.6, 18, 19, 1));
+  });
+  const sodM = lazy(() => facet({ V: ball0(1, 's', LITE ? 9 : 13, 6).V.map((v, i) => v[1] > -0.02 ? [v[0] * 168, 2 - (hypot(v[0], v[2]) > 0.98 ? 5 : 0), v[2] * 150] : [v[0] * 168 * (0.8 + 0.3 * noise(i)), v[1] * 120 * (0.7 + 0.5 * noise(i * 3)), v[2] * 150]), F: ball0(1, 's', LITE ? 9 : 13, 6).F }, n => n[1] > 0.6 ? mats.matte('#4a8a58') : mats.matte('#5a4038')));
+  const winL = lazy(() => list(9, i => ({ win: mats.glow(tint('#2a2440', '#ffce7a', i / 8)) }))), leafL = lazy(() => ['#2e6a52', '#3a7250', '#2a5c58'].map((g, k) => list(31, i => ({ leaf: mats.matte(tint(g, ['#ff9ccc', '#ffb4d8', '#f790c4'][k], i / 30), { rim: 0.2 }) }))));
+
+  const WORDT = 142.4; // the word goes out over the valley from the giant's mouth
+  const reachW = (T, far) => rise(T, WORDT + 0.5 + far / 1500, WORDT + 1.7 + far / 1500);
+  function sky(b, P, T, X, Y) {
+    const h = P.horizon, day = rise(T, WORDT, WORDT + 6), g = b.createLinearGradient(0, h - 1150, 0, h + 40); g.addColorStop(0, '#120d34'); g.addColorStop(0.45, tint('#33246e', '#3f2c80', day)); g.addColorStop(0.78, tint('#7a3a86', '#a04a92', day)); g.addColorStop(1, tint('#e0788c', '#ff9a94', day)); b.fillStyle = g; b.fillRect(-X * 1.3, -Y * 1.3, X * 2.6, Y * 2.6);
+    const dirAt = (az, el, d = 60000) => P.proj([P.pos[0] + sin(az) * cos(el) * d, P.pos[1] + sin(el) * d, P.pos[2] + cos(az) * cos(el) * d]);
+    for (let i = 0; i < some(170, 0.6); i++) { const s = dirAt(noise(i) * tau, 0.12 + 1.35 * noise(i + 300) ** 1.4); if (s && abs(s[0]) < X && abs(s[1]) < Y) disc(b, s[0], s[1], 0.8 + 1.7 * noise(i + 5) ** 3, rgba('#fff0ff', 0.35 + 0.5 * noise(i + 8))); }
+    const m = dirAt(-0.72, 0.34); if (m) { glow(b, m[0], m[1], 260, '#ffd0c0', 0.35); disc(b, m[0], m[1], 46, '#ffe6cc'); disc(b, m[0] - 13, m[1] - 9, 11, '#f0c8b4'); disc(b, m[0] + 14, m[1] + 12, 7, '#f0c8b4'); }
+    for (let i = 0; i < 11; i++) { const s = dirAt(i * 0.62 + 0.2 + T * 0.002, 0.07 + 0.2 * noise(i * 4)); if (s && abs(s[0]) < X + 300) for (let j = 0; j < 5; j++) { b.save(); b.translate(s[0] + (j - 2) * 74, s[1] + 9 * noise(i + j * 3)); b.scale(1, 0.16); disc(b, 0, 0, 90 + 50 * noise(j + i * 7), rgba(tint('#5a3078', '#ff9aa8', noise(i * 3) * 0.7), 0.26)); b.restore(); } }
+    // Far ridges.
+    for (const [k, col, hi] of [[0, '#5a3474', 0.075], [1, '#432a62', 0.045]]) { const q = []; for (let i = -14; i <= 14; i++) { const az = P.yaw + i * 0.075, s = dirAt(az, hi * (0.5 + 0.5 * sin(az * (5 + k * 3) + k) * sin(az * 11 + k * 2)) + 0.012); if (s) q.push([s[0], s[1]]); } if (q.length > 3) poly(b, [...q, [q[q.length - 1][0], h + 400], [q[0][0], h + 400]], col); }
+  }
+  function lightV(T, F) {
+    const o = []; if (F.glow > 0) o.push({ at: F.at, col: F.col, power: 1.5 * F.glow, reach: 760 }); if (F.fire > 0.02) o.push({ at: add(F.at, [0, -200, -80]), col: '#ff7a30', power: 0.8 * F.fire, reach: 620 });
+    if (F.home) o.push({ at: F.home, col: '#ffb860', power: F.homeP, reach: 210 }); const w = rise(T, WORDT, WORDT + 2);
+    return lamps({ sun: { dir: [-0.62, 0.5, -0.5], col: tint('#b0a4ff', '#ffc4c0', w), power: 0.42 + 0.24 * w }, amb: 0.34 + 0.1 * w, sky: tint('#9a86e0', '#d8a8e0', w), ground: '#4a3a5a', rim: '#ff9ac8', env: 0.8, haze: [tint('#7a4488', '#c4709a', w), 1500, 7000, 0.75], points: o });
+  }
+  function valley(b, P, T, B, X, Y, items, F) {
+    sky(b, P, T, X, Y); paint(faces(b, P, landM(), {}, B));
+    // The river, with the sky in it.
+    const n = 44; for (let i = 0; i < n; i++) { const x0 = -4000 + i / n * 8000, x1 = x0 + 8000 / n + 3, q = [[x0, GR + 5, riverZ(x0) - 78], [x1, GR + 5, riverZ(x1) - 78], [x1, GR + 5, riverZ(x1) + 78], [x0, GR + 5, riverZ(x0) + 78]]; if (abs(x0) > 2300) continue; const col = tint('#4a6ac0', '#d87aa8', 0.3 + 0.24 * sin(x0 / 330)); flat(b, P, q, col, col, 1); }
+    for (let i = 0; i < some(70); i++) { const x = (noise(i * 3) - 0.5) * 4000 + 60 * sin(T * 0.3 + i), z = riverZ(x) + (noise(i * 5) - 0.5) * 120, L = 26 + 40 * noise(i); seg(b, P, [x, GR + 6, z], [x + L, GR + 6, riverZ(x + L) + z - riverZ(x)], rgba('#d8e4ff', 0.3 + 0.3 * sin(T * 1.6 + i)), 1.6); }
+    if (F.drawn) F.drawn(b);
+    const lv = LITE ? 3400 : 5200;
+    for (const t of TREES()) { const d = hypot(t.x - P.pos[0], t.z - P.pos[2]); if (d > lv) continue; const bl = reachW(T, t.far), pop = 1 + 0.2 * sin(PI * bl), sway = 0.05 * sin(T * 0.9 + t.n) + 0.22 * sin(PI * bl) + F.gale * 0.2 * (0.6 + 0.4 * sin(T * 5 + t.n)); items.push(...faces(b, P, trunk1(), { at: [t.x, t.y, t.z], scale: t.s }, B), ...faces(b, P, crowns()[t.k], { at: [t.x + sway * t.s, t.y + t.s * 1.65, t.z], R: turn(0, t.n, sway), scale: t.s * pop }, B, { look: leafL()[t.k][round(bl * 30)] })); }
+    for (const h of HUTS()) items.push(...faces(b, P, hutM()[h.k], { at: [h.x, h.y, h.z], R: turn(0, h.yaw, 0), scale: h.s }, B, { look: winL()[round(8 * reachW(T, h.far + 300))] }));
+  }
+  // The house at a place; its round window glows from inside.
+  function home(items, b, P, B, at, R, s, sod) {
+    items.push(...faces(b, P, homeM(), { at, R, scale: s }, B, { look: winL()[8] })); if (sod) items.push(...faces(b, P, sodM(), { at, R, scale: s }, B));
+    const n = app(R, [0, 0, 1]), c0 = at3(at, R, s, [0, 205, 62.6]); if (dot(n, sub(P.pos, c0)) > 0) items.push({ d: away(P, c0) - 30, draw: () => { const ringp = (r, z) => list(20, i => at3(at, R, s, [cos(i / 20 * tau) * r, 205 + sin(i / 20 * tau) * r, z])); flat(b, P, ringp(41, 63), '#5a3428'); flat(b, P, ringp(35, 63.4), '#ffcf80'); for (const q of LEAF()) flat(b, P, q.p.map(([x, y]) => at3(at, R, s, [x * HK, 205 + y * HK, 63.8])), tint(q.col, '#ffd890', 0.35)); lay(b, () => spot(b, P, at3(at, R, s, [0, 205, 90]), 130 * s, '#ffb860', 0.5)); } });
+  }
+
+  // ---- The giant. bow: 0 upright, 1 head down; face: 0 none, 1 on; hands: 1 cups them before its face. ----
+  const bot = lazy(() => robotRig(25)), botF = lazy(() => robotRig(26));
+  function giant(T) {
+    const bow = 1 - rise(T, 124.5, 128), knock = T > LOCK ? 0.16 * thud(T, LOCK, 1) : 0, inh = hold(T, 138.8, 141, 142.2, 143), say = hold(T, 142.2, 142.8, 145, 147), up = rise(T, 150, 155.6), low = rise(T, 155.5, 159);
+    const pose = { head: [-0.42 * bow + knock + 0.2 * inh - 0.1 * say - 0.34 * low, 0.05 * sin(T * 0.5) * (1 - bow), 0], chest: [-0.1 * bow + 0.05 * inh - 0.03 * say - 0.05 * low, 0, 0] };
+    for (const [k, s] of [['L', 1], ['R', -1]]) { pose['arm' + k] = [0.06 + 0.1 * inh + 0.86 * up, 0, s * (0.12 + 0.1 * say + 0.02 * sin(T * 0.8) - 0.3 * up)]; pose['fore' + k] = [0.16 + 0.12 * inh + 1.12 * up, 0, s * -0.3 * up]; pose['hand' + k] = [0.5 * up, 0, 0]; pose['leg' + k] = [0, 0, s * 0.04]; }
+    return bot().solve({ x: 0, y: GR, z: ZR, scale: RS }, pose);
+  }
+  const headAt = J => ({ at: at3(J.head.at, J.head.R, RS, sub(MASKAT, [0, 436, 0])), R: J.head.R });
+
+  // ---- The five circles. All have one centre and their own radius, so whatever they do they never run into each other. ----
+  const LOCK = 136.4;
+  //           name      colour  radius  segments  begins  swings flat  lean, heading, turn, spin
+  const RING = [
+    { el: 'earth', col: GREEN, r: 610, n: LITE ? 24 : 36, t0: 57.6, flat: 117, tx: 0.3, ty: 0.3, w: 0.05, sp: 0.09 },
+    { el: 'water', col: BLUE, r: 500, n: LITE ? 32 : 48, t0: 65, flat: 118.5, tx: 0.92, ty: 0.9, w: -0.07, sp: -0.16 },
+    { el: 'wind', col: PINK, r: 410, n: LITE ? 22 : 32, t0: 72, flat: 119.4, tx: -0.62, ty: 0.2, w: 0.1, sp: 0.42 },
+    { el: 'fire', col: RED, r: 322, n: LITE ? 24 : 36, t0: 78.6, flat: 120.9, tx: 0.5, ty: -1, w: -0.12, sp: -0.24 },
+    { el: 'thunder', col: YELLOW, r: 236, n: LITE ? 18 : 26, t0: 85.4, flat: 121.6, tx: 1.2, ty: -0.3, w: 0.14, sp: 0.3 }
   ];
-  const SIB = [[-205, 0, 1255], [-75, 0, 1228], [75, 0, 1228], [205, 0, 1255]];
-  const HAIR = ['#1a1418', '#2a1a14', '#3a2010', '#1a1418'];
-  const KNIGHT0 = [0, 0, 1620], KNIGHT1 = [20, 0, 1440];
-  const grunts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(j => ({ off: [(noise(j + 400) - 0.5) * 680, 0, 110 + noise(j + 401) * 360], seed: j * 7, d: 0.4 + noise(j + 402) * 0.8 }));
-  const SPELL = 'MAAGI MAGI MAGIIRO \u2022 ';
-  function breakfast(c, X, Y, t, a) {
-    if (a <= 0) return;
-    const W = min(X, Y) * 0.86, cy = 30;
-    c.save(); c.globalAlpha *= a;
-    box(c, -X, -Y, 2 * X, 2 * Y, fade(c, -X, -Y, X, Y, '#fff0dc', '#f0d2b8', '#b08a78'));
-    for (let j = 0; j < 30; j++) disc(c, (noise(j + 60) - 0.5) * 2 * X, (noise(j + 61) - 0.5) * 2 * Y, 30 + 60 * noise(j + 62), rgba('#c8a08a', 0.08));
-    glow(c, 0, cy, W * 1.5, '#ffd8a0', 0.4);
-    c.save(); c.beginPath(); c.arc(0, cy, W, 0, tau); c.clip();
-    box(c, -W, cy - W, 2 * W, 2 * W, fade(c, 0, cy - W, 0, cy + W, '#fff1d6', '#f0b27a', '#7a3a32'));
-    c.save(); c.globalCompositeOperation = 'lighter';
-    poly(c, [[-W, cy - W], [-W * 0.3, cy - W], [W * 0.6, cy + W], [-W * 0.2, cy + W]], rgba('#fff4d8', 0.22));
-    c.restore();
-    for (let j = 0; j < 4; j++) box(c, -W * 0.9 + j * W * 0.48, cy - W * 0.62, W * 0.3, W * 0.05, rgba('#5a2a22', 0.4));
-    glow(c, W * 0.4, cy - W * 0.7, W * 0.4, '#ffd890', 0.6);
-    c.save(); c.translate(0, cy + W * 0.42); c.scale(1, 0.24); disc(c, 0, 0, W * 0.95, fade(c, -W, 0, W, 0, '#5a2a1a', '#b0703a', '#6a3a20')); c.restore();
+  // The quarrel: how far each has come apart, and when the others put it back.
+  const BREAK = [[97, 101], [95.4, 99], [98.4, 101.4], [94.2, 97.4], [96.4, 100.6]], MEND = [111, 109.2, 105.6, 107.2, 112.8];
+  const torn = (i, T) => rise(T, ...BREAK[i]) * (1 - rise(T, MEND[i], MEND[i] + 1.8)) * 0.78;
+  const wild = T => hold(T, 93.5, 98, 101, 104);
+  // Where the circles are and how big, in the third act: out to the giant's face, small, then breathed in.
+  const J0 = T => T;
+  function stageR(T, J) { const go1 = rise(T, 125.4, 131.4), h = headAt(J), front = add(h.at, app(h.R, [0, 0, -1]), 560), in1 = rise(T, LOCK - 0.9, LOCK), gulp = rise(T, 139, 142); return { at: mid(mid(MID, front, go1), add(h.at, app(h.R, [0, 0, -1]), 130), max(in1 * 0.86, gulp)), k: lerp(lerp(lerp(1, 0.62, go1), 0.42, in1), 0.01, gulp ** 1.3), a: 1 - go(T, 141.4, 142) }; }
+  function ringAt(i, T, S) {
+    const q = RING[i], f = rise(T, q.flat, q.flat + 1.5), hot = wild(T), tx0 = q.tx + 0.1 * sin(T * 0.5 + i * 2) + hot * 0.5 * sin(T * 1.7 + i * 2.1), ty0 = q.ty + q.w * (T - 57) * 1.4 + hot * 0.35 * sin(T * 1.3 + i), bounce = T > q.flat + 1.5 ? 0.05 * thud(T, q.flat + 1.5, 0.8) : 0;
+    const ty1 = round((q.ty + q.w * (q.flat - 57) * 1.4) / PI) * PI, tx1 = PI / 2, R = turn(lerp(tx0, tx1, f) + bounce, lerp(ty0, ty1, f), 0), U = app(R, [1, 0, 0]), V = app(R, [0, 0, 1]), Nn = app(R, [0, 1, 0]);
+    return { U, V, N: Nn, C: S.at, r: q.r * S.k * (1 + 0.03 * bounce * 8), k: S.k, spin: q.sp * (T - q.t0) + hot * 0.9 * sin(T * 0.8 + i), a: S.a, f, fill: unit((T - q.t0 - 2.4) / 4) };
+  }
+  const on = (g, a, r = g.r) => { const x = cos(a) * r, y = sin(a) * r; return [g.C[0] + g.U[0] * x + g.V[0] * y, g.C[1] + g.U[1] * x + g.V[1] * y, g.C[2] + g.U[2] * x + g.V[2] * y]; };
+
+  // How each element behaves along a stretch from p to q. o: axis N, out O, number j, strength a, size k, flare.
+  const wide1 = (P, s) => P.f / s[2];
+  const PAINT = {
+    earth(c, P, p, q, o, T) { const s = P.proj(p), e = P.proj(q); if (!s || !e) return; const w = wide1(P, s) * o.k; for (let m = 0; m < 5; m++) { const u = noise(o.j * 5 + m), v = add(add(mid(p, q, u), o.N, 44 * o.k * (noise(o.j + m * 7) - 0.5)), o.O, 44 * o.k * (noise(o.j * 3 + m) - 0.5)), x = P.proj(v), r = (5 + 9 * noise(o.j * 9 + m)) * w; if (x) { disc(c, x[0], x[1], r, rgba('#4a3e54', o.a)); disc(c, x[0] - r * 0.25, x[1] - r * 0.3, r * 0.6, rgba(m % 2 ? '#a08f9c' : '#6ec47a', o.a)); } } },
+    water(c, P, p, q, o, T) {
+      const s = P.proj(p), e = P.proj(q); if (!s || !e) return; const w = wide1(P, s) * o.k * (40 + 9 * sin(o.j * 0.9 + T * 3) + 6 * sin(o.j * 2.1 - T * 4)) * (0.35 + 0.65 * o.a), dx = e[0] - s[0], dy = e[1] - s[1], l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, up = ny > 0 ? -1 : 1, at = f => [[s[0] + nx * w * f * up, s[1] + ny * w * f * up], [e[0] + nx * w * f * up, e[1] + ny * w * f * up]];
+      c.lineCap = 'butt'; line(c, [s, e], rgba('#123f9c', o.a), w); line(c, at(0.08), rgba('#2a78e8', o.a), w * 0.72); line(c, at(0.17), rgba('#5cb4ff', o.a * 0.9), w * 0.36); if (sin(o.j * 1.3 + T * 2.4) > -0.3) line(c, at(0.3), rgba('#eafaff', o.a * 0.85), w * 0.1);
+      for (let m = 0; m < 2; m++) { const f = frac(noise(o.j * 3 + m) + T * 0.7), v = add(mid(p, q, noise(o.j + m)), [0, -1, 0], (18 + 130 * f * f) * o.k), x = P.proj(v); if (x) disc(c, x[0], x[1], (3.4 - 2.4 * f) * wide1(P, x) * o.k + 0.4, rgba('#9fdcff', 0.8 * o.a * (1 - f))); }
+    },
+    wind(c, P, p, q, o, T) {
+      const s = P.proj(p); if (!s) return; const w = wide1(P, s) * o.k; c.lineCap = 'butt';
+      for (let m = 0; m < 5; m++) { const g = i => add(add(i ? q : p, o.N, (m - 2) * 11 * o.k + 5 * o.k * sin((o.j + i) * 0.8 + m * 2 + T * 2)), o.O, 9 * o.k * sin((o.j + i) * 0.55 + m * 1.7 - T * 2.6)), al = 0.3 + 0.7 * max(0, sin((o.j + 0.5) * 0.42 * (1 + m % 2) - T * 5 + m * 1.9)); line(c, [P.proj(g(0)), P.proj(g(1))].filter(Boolean).length > 1 ? [P.proj(g(0)), P.proj(g(1))] : [], rgba(m % 2 ? '#ffd8ee' : '#ff9ad0', al * o.a), (4 + m % 3 * 3) * w); }
+      for (let m = 0; m < 2; m++) { const i = o.j * 4 + m, v = add(add(mid(p, q, frac(noise(i) + T * 0.8)), o.N, 60 * o.k * (noise(i + 3) - 0.5)), o.O, 50 * o.k * (noise(i + 5) - 0.5)), x = P.proj(v); if (!x) continue; const page = i % 9 === 0, L = (page ? 19 : 11) * w, an = T * (2 + noise(i) * 3) + i, sq = cos(T * 3 + i * 2) * 0.8, cx = cos(an) * L, cy = sin(an) * L; poly(c, page ? [[x[0] - cx - cy * sq, x[1] - cy + cx * sq], [x[0] + cx - cy * sq, x[1] + cy + cx * sq], [x[0] + cx + cy * sq, x[1] + cy - cx * sq], [x[0] - cx + cy * sq, x[1] - cy - cx * sq]] : [[x[0] - cx, x[1] - cy], [x[0] - cy * sq * 0.5, x[1] + cx * sq * 0.5], [x[0] + cx, x[1] + cy], [x[0] + cy * sq * 0.5, x[1] - cx * sq * 0.5]], rgba(page ? '#f4e2bc' : i % 2 ? '#ffb0d8' : '#ff80bc', o.a)); }
+    },
+    fire(c, P, p, q, o, T) {
+      const s = P.proj(p), e = P.proj(q); if (!s || !e) return; const w = wide1(P, s) * o.k, fl = o.flare || 1; c.lineCap = 'round';
+      line(c, [s, e], rgba('#c42a10', 0.75 * o.a), 17 * w); line(c, [s, e], rgba('#ff8a2a', 0.9 * o.a), 9 * w);
+      for (let m = 0; m < (LITE ? 2 : 3); m++) { const i = o.j * 3 + m, u = (m + 0.5) / (LITE ? 2 : 3), v = mid(p, q, u), len = (42 + 28 * noise(i)) * fl * (0.78 + 0.22 * sin(T * 8 + i * 2.3)) * o.k * o.a, d = norm(add(add(mul3(o.O, 0.55), [0, 0.8, 0]), sub(q, p), -0.35 / max(1, hypot(...sub(q, p))))), x = P.proj(v), y = P.proj(add(v, d, len)), z = P.proj(add(add(v, d, len * 0.5), o.N, 7 * o.k * sin(T * 6 + i))); if (!x || !y || !z) continue;
+        for (const [f, col, W] of [[1, '#ff4a1a', 19], [0.68, '#ff9c30', 12], [0.4, '#ffe9a0', 6]]) { const tx = lerp(x[0], y[0], f), ty = lerp(x[1], y[1], f), hx = lerp(x[0], z[0], f), hy = lerp(x[1], z[1], f), dx = ty - x[1], dy = x[0] - tx, l = hypot(dx, dy) || 1, nx = dx / l * W * w * min(1.5, fl), ny = dy / l * W * w * min(1.5, fl); c.beginPath(); c.moveTo(x[0] - nx, x[1] - ny); c.quadraticCurveTo(hx - nx * 1.1, hy - ny * 1.1, tx, ty); c.quadraticCurveTo(hx + nx * 1.1, hy + ny * 1.1, x[0] + nx, x[1] + ny); c.fillStyle = rgba(col, 0.86 * o.a); c.fill(); } }
+      line(c, [s, e], rgba('#ffe6a0', o.a), 3.4 * w); const f = frac(noise(o.j) + T * 0.5), x = P.proj(add(add(mid(p, q, noise(o.j + 2)), [0, 1, 0], 120 * f * o.k), o.O, 30 * f * o.k * sin(o.j))); if (x) disc(c, x[0], x[1], 2.6 * w * (1 - f) + 0.4, rgba('#ffb040', o.a * (1 - f)));
+    },
+    thunder(c, P, p, q, o, T) {
+      const n = 4, z = T * 6 + o.j * 0.37, a0 = floor(z), u = z - a0, off = (i, m, b) => (i % n === 0 ? noise(o.j + i / n + m * 31 + b * 7.7) : noise(o.j * 4 + i + m * 17 + b * 7.7)) - 0.5, pts = m => { const r = []; for (let i = 0; i <= n; i++) { const amp = 34 * o.k * (o.flare || 1), h = lerp(off(i, m, a0), off(i, m, a0 + 1), u), g = lerp(off(i, m + 5, a0), off(i, m + 5, a0 + 1), u), s = P.proj(add(add(mid(p, q, i / n), o.N, h * amp), o.O, g * amp)); if (!s) return null; r.push(s); } return r; };
+      const w0 = P.proj(p); if (!w0) return; const w = wide1(P, w0) * o.k; c.lineCap = 'round'; for (const m of [0, 1]) { const l = pts(m); if (!l) continue; if (!m) line(c, l, rgba('#ffb020', 0.34 * o.a), 22 * w); line(c, l, rgba('#ffd84a', (m ? 0.7 : 0.95) * o.a), (m ? 3.6 : 8) * w); if (!m) line(c, l, rgba('#fffbe0', o.a), 3.4 * w); }
+    }
+  };
+
+  // ---- The stones of the earth circle: some split when the thunder hits them, and trees grow on them when it rains. ----
+  const STONES = LITE ? 9 : 13, HIT = 3;
+  const stoneM = lazy(() => list(4, k => { const M0 = ball0(1, 's', LITE ? 7 : 9, LITE ? 5 : 6), V = M0.V.map(v => { const q = noise(round(v[0] * 9) + round(v[1] * 9) * 7 + round(v[2] * 9) * 13 + k * 50); return mul3(v, 0.74 + 0.36 * q); }), pick = n => n[1] > 0.52 ? mats.matte('#7ccf84', { wrap: 0.4 }) : n[1] > 0.15 ? mats.matte('#a08f9e', { wrap: 0.4, emit: 0.1 }) : mats.matte('#84728a', { wrap: 0.4, rim: 0.3, emit: 0.1 }); return { all: facet({ V, F: M0.F }, pick), half: sides.map(d => facet({ V: V.map(v => [d > 0 ? max(0, v[0]) : min(0, v[0]), v[1], v[2]]), F: M0.F }, n => abs(n[0]) > 0.97 ? mats.matte('#a89098') : pick(n))) }; }));
+  const TILTS = lazy(() => list(STONES, i => ({ k: i % 4, s: 44 + 13 * noise(i * 5), y: noise(i * 3) * tau, w: 0.2 + 0.25 * noise(i * 9), t: RING[0].t0 + 1.9 + i * 2.9 / STONES })));
+  const stoneA = (g, i) => i / STONES * tau + g.spin;
+  function stones(items, b, P, B, T, g) {
+    const tear = torn(0, T), grow = rise(T, 110.6, 113), bloomA = rise(T, 111.6, 114);
+    TILTS().forEach((q, i) => {
+      const u = go(T, q.t, q.t + 3.2); if (u <= 0) return; const home1 = on(g, stoneA(g, i)), a0 = i / STONES * tau, x0 = MID[0] + cos(a0) * 610, z0 = MID[2] + sin(a0) * 610, from = [x0, ground(x0, z0) - 34, z0], e = 1 - (1 - u) ** 2.4; let at = mid(from, home1, e);
+      at = add(at, norm(sub(home1, g.C)), 150 * tear * (0.4 + noise(i * 7)) * g.k); at = add(at, [0, -1, 0], 90 * tear * noise(i * 3));
+      const R = turn(0.3 * sin(T * q.w + i), q.y + T * q.w, 0.3 * cos(T * q.w * 1.3 + i)), s = q.s * g.k * (0.6 + 0.4 * u) * g.a, split = i === HIT ? rise(T, 96.3, 97) * (1 - 0.94 * rise(T, 110.8, 112.4)) : 0;
+      if (split > 0) { sides.forEach((d, j) => items.push(...faces(b, P, stoneM()[q.k].half[j], { at: at3(at, R, 1, [d * 38 * split * g.k, 0, 0]), R: mul(R, turn(0, 0, -d * 0.5 * split)), scale: s }, B))); if (T > 110.8 && s > 6) items.push({ d: away(P, at) - s, draw: () => { for (let m = 0; m < 5; m++) { const v = -0.6 + m * 0.3; line(b, [P.proj(at3(at, R, s, [-0.22, v, -0.86])), P.proj(at3(at, R, s, [0.22, v + 0.1, -0.86]))].filter(Boolean), GREEN, 2.4); } } }); }
+      else items.push(...faces(b, P, stoneM()[q.k].all, { at, R, scale: s }, B));
+      if (grow > 0 && i % (LITE ? 2 : 1) === 0 && s > 6) { const t1 = unit(grow * 1.4 - 0.4 * noise(i)); items.push(...faces(b, P, trunk1(), { at: at3(at, R, s, [0, 0.62, 0]), R, scale: s * 0.62 * t1 }, B), ...faces(b, P, crowns()[i % 3], { at: at3(at, R, s, [0, 0.62 + 1.1 * t1, 0]), R, scale: s * 0.72 * t1 }, B, { look: leafL()[i % 3][round(30 * bloomA)] })); }
+      if (u < 1) for (let m = 0; m < 7; m++) { const f = frac(noise(i * 9 + m) + T * 0.8), v = add(at, [40 * (noise(m + i) - 0.5), -30 - 220 * f * f, 40 * (noise(m * 3 + i) - 0.5)]); items.push({ d: away(P, v), draw: () => { const x = P.proj(v); if (x) disc(b, x[0], x[1], (3 + 5 * noise(m)) * wide1(P, x) * (1 - 0.6 * f), rgba('#5a4038', 1 - f)); } }); }
+    });
+  }
+  // Fish that ride in the water, and jump the gap when it is torn.
+  function fishes(items, b, P, T, g, a) {
+    if (a <= 0.02) return; for (let i = 0; i < 4; i++) { const an = g.spin * 3 + i * 1.7 + T * 0.35, leap = (0.25 + torn(1, T)) * max(0, sin(T * 1.7 + i * 2)) ** 3 * 120 * g.k, p = add(add(on(g, an), [0, 1, 0], leap), g.N, 0), q = add(add(on(g, an + 0.07), [0, 1, 0], (0.25 + torn(1, T)) * max(0, sin(T * 1.7 + 0.2 + i * 2)) ** 3 * 120 * g.k), g.N, 0); items.push({ d: away(P, p) - 30 * g.k, draw: () => {
+      const s = P.proj(p), e = P.proj(q); if (!s || !e) return; const dx = (e[0] - s[0]), dy = (e[1] - s[1]), l = hypot(dx, dy) || 1, k = 19 * wide1(P, s) * g.k, ux = dx / l * k, uy = dy / l * k, wag = 0.35 * sin(T * 9 + i); const at = (x, y) => [s[0] + ux * x - uy * y, s[1] + uy * x + ux * y]; poly(b, [at(1.5, 0), at(0.7, 0.5), at(-0.5, 0.42), at(-1.2, wag * 0.4), at(-0.5, -0.42), at(0.7, -0.5)], rgba(i % 2 ? '#ff9a5a' : '#ffe9d8', a)); poly(b, [at(-1.1, wag * 0.4), at(-2, 0.6 + wag), at(-1.7, wag), at(-2, -0.6 + wag)], rgba('#ff7a4a', a)); disc(b, ...at(0.95, 0.12), k * 0.1, rgba(black, a)); } }); }
+  }
+
+  // Where each element comes from, and the stretch it crosses to join its circle.
+  const SOURCE = [null, [-620, GR + 6, riverZ(-620)], [900, 60, 200], [52, 310, -14], [240, 2500, 1300]];
+  function ringItems(items, b, P, T, S, front) {
     for (let i = 0; i < 5; i++) {
-      const x = (i - 2) * W * 0.32, y = cy + W * 0.36, s = W / 260, col = members[i];
-      pose(c, x, y, s);
-      path(c, 'M-20 -40 L20 -40 L16 0 L-16 0Z', fade(c, -20, 0, 20, 0, deep(col, 0.4), col, light(col, 0.5)));
-      c.save(); c.scale(1, 0.3); disc(c, 0, -133, 20, '#4a2410'); c.restore();
-      ring(c, 24, -22, 9, col, 4);
-      for (let k = 0; k < 3; k++) {
-        const pts = [];
-        for (let q = 0; q <= 10; q++) pts.push([(k - 1) * 8 + 6 * sin(t * 2 + q * 0.7 + k + i), -46 - q * 9]);
-        line(c, pts, rgba(white, 0.35 * (1 - k * 0.2)), 3);
-      }
-      c.restore();
-    }
-    c.restore();
-    ring(c, 0, cy, W, '#4a2a1e', 26); ring(c, 0, cy, W - 12, '#8a5a3a', 6); ring(c, 0, cy, W + 10, rgba('#ffe0b0', 0.5), 2);
-    for (const an of [0, PI / 2]) { line(c, [polar(0, cy, an, -W), polar(0, cy, an, W)], '#4a2a1e', 12); line(c, [polar(0, cy, an, -W), polar(0, cy, an, W)], rgba('#c89060', 0.6), 2); }
-    c.restore();
-  }
-  function act1(t) {
-    return {
-      dawn: 0.35 + 0.65 * rise(t, 0, 9),
-      gloom: 0.75 * gate(t, 10, 12.5, 21.8, 23.6) + 0.6 * gate(t, 31.6, 32.6, 44.6, 46.4),
-      seal: { r: 1100 * rise(t, 9.8, 12.6), a: max(rise(t, 9.8, 10.4) * (1 - 0.7 * rise(t, 21.8, 23.4)), rise(t, 31.6, 32.4) * (1 - 0.4 * rise(t, 44.8, 46))), lit: 1, crack: rise(t, 10, 13) * (1 - rise(t, 22, 23.4)) + 0.6 * gate(t, 31.6, 32.4, 44.8, 46) },
-      lean: rise(t, 14.4, 16.4) * (1 - rise(t, 21.8, 23.6)),
-      lit: 0.32,
-    };
-  }
-  async function charge({ rotor }) {
-    const { X, Y, k, place, vector, shoot } = theatre(), rect = rotor.getBoundingClientRect();
-    const start = [(rect.left + rect.width / 2) / k - X, (rect.top + rect.height * 106 / 545) / k - Y];
-    const key = vector(root.SentaiKeys.renderKey('magiranger', 'after'), -120, -106, 240, 545);
-    const home = [0, -Y * 0.6], KZ = 0.44;
-    await shoot(49000, (b, c, t) => {
-      const enter = rise(t, 0, 2.6), z = lerp(rect.width / 240 / k, KZ, enter);
-      const [x, y] = mix(start, [home[0], home[1] + 8 * sin(t * 1.3)], enter);
-      const flameAt = [x, y + 30 * z], marks = [0, 1, 2, 3, 4].map(i => [x + z * (i - 2) * 22, y + z * 80]);
-      const quake = 12 * gate(t, 10, 10.4, 12.6, 13.6) + 16 * gate(t, 14, 14.4, 16.2, 17.6) + 10 * gate(t, 44.4, 44.5, 44.9, 45.8);
-      let pos = track(SH1, t, 1);
-      const look = track(SH1, t, 2);
-      pos = [pos[0] + (noise(floor(t * 40)) - 0.5) * quake, pos[1] + (noise(floor(t * 40) + 9) - 0.5) * quake, pos[2]];
-      const roll = -0.06 * gate(t, 13.6, 14.6, 17, 18) + 0.08 * gate(t, 32.6, 33.6, 35.4, 36.2);
-      const P = aim(pos, look, roll), w = act1(t);
-      Object.assign(w, { t, X, Y, items: [] });
-      const fig = p => { const q = P.proj(p); return q ? [q[0], q[1], F / q[2]] : null; };
-      // The beast, the witch and her circle.
-      const up = rise(t, 13.8, 16.2), cold = rise(t, 19.8, 21.4), burst = phase(t, 21.6, 23.4);
-      if (up > 0 && t < 21.6) w.items.push({ d: dd(P, AX), draw: () => { const q = fig(AX); if (q) beast(b, q[0], q[1], q[2] * 420 / 540, t, up, cold); } });
-      if (burst > 0 && burst < 1) w.items.push({ d: dd(P, AX) - 5, draw: () => { const q = fig(AX); if (q) shards(b, q[0], q[1], q[2] * 420 / 540, burst); } });
-      const wA = gate(t, 18.6, 19.4, 22.6, 23.6), WIT = [0, 380, 1180];
-      if (wA > 0) w.items.push({ d: dd(P, WIT) - 200, draw: () => {
-        spellCircle(b, P, { at: [WIT[0], WIT[1] + 60, WIT[2] + 40], U: [1, 0, 0], V: [0, 1, 0], r: 300 * rise(t, 18.6, 19.8), col: frost, a: wA, spin: 0.6, seed: 5, fill: 0.15 }, t);
-        const q = fig(WIT);
-        if (q) { glow(b, q[0], q[1] - 100 * q[2], 200 * q[2], ice, 0.6 * wA); b.save(); b.globalAlpha *= wA; mage(b, q[0], q[1], q[2] * 1.15, '#f4faff', 1, t, { seed: 9, arm: rise(t, 19.4, 20), wand: true, capeCol: '#c8dcf0' }); b.restore(); }
-      } });
-      // The four, then the youngest, in the square.
-      const sibA = rise(t, 23.2, 24.2), suitOf = j => rise(t, 26.4 + j * 0.18, 27.4 + j * 0.18), boyRun = rise(t, 37, 38.2), boySuit = rise(t, 40.2, 40.8);
-      const kb = rise(t, 44.4, 45.8);
-      if (sibA > 0) SIB.forEach((p, j) => {
-        const pp = [p[0], 0, p[2]];
-        w.items.push({ d: dd(P, pp), draw: () => { const q = fig(pp); if (!q) return; b.save(); b.globalAlpha *= sibA; mage(b, q[0], q[1], q[2] * 0.85, members[j + 1], suitOf(j), t, { seed: j * 3, hair: HAIR[j], arm: max(gate(t, 28, 28.4, 30.6, 31.2), gate(t, 42.4, 43, 45.6, 46.4)), wand: t > 41 }); b.restore(); } });
-      });
-      const BOY = [lerp(-560, 0, boyRun), 0, lerp(1300, 1185, boyRun)];
-      if (t > 36.8) w.items.push({ d: dd(P, BOY), draw: () => {
-        const q = fig(BOY);
-        if (!q) return;
-        const s = q[2] * 0.85, chest = [q[0], q[1] - 150 * s];
-        const fire = gate(t, 38.6, 39.2, 40.4, 41.2);
-        if (fire > 0) flame(b, q[0], q[1], 330 * s * fire, fire, t, 4, [red, ember, '#fff4d8']);
-        mage(b, q[0], q[1] + 8 * s * sin(t * 18) * (1 - boyRun), s, red, boySuit, t, { seed: 13, hair: '#1a1210', arm: max(gate(t, 42.4, 43, 45.6, 46.4), 0.3 * gate(t, 38.2, 38.6, 40, 40.4)), wand: t > 41 });
-        if (t > 38.4 && t < 40.4) flame(b, chest[0], chest[1] + 10 * s, 60 * s * rise(t, 38.4, 39), 1, t, 8);
-      } });
-      // The dark knight and his soldiers, out of the seal and up the square; thrown back in by the spell.
-      const kOut = rise(t, 32, 33.4), ride = rise(t, 33.4, 35.4), swd = rise(t, 35, 35.8) * (1 - 0.6 * gate(t, 37.3, 37.4, 37.8, 38.6));
-      if (kOut > 0 && kb < 1) {
-        const kp = add3(mix3(KNIGHT0, KNIGHT1, ride), [0, 0, 420 * kb]), sink = (1 - kOut) * 300 + 260 * kb;
-        w.items.push({ d: dd(P, kp), draw: () => {
-          const q = fig(kp);
-          if (!q) return;
-          b.save(); b.globalAlpha *= 1 - kb; b.beginPath(); b.rect(-X - 400, -Y - 400, 2 * X + 800, q[1] + Y + 400); b.clip();
-          rider(b, q[0], q[1] + sink * q[2], q[2] * 380 / 360, t, ride > 0 && ride < 1 ? 1 : 0.2, 0, swd);
-          b.restore();
+      const q = RING[i], g = ringAt(i, T, S); if (T < q.t0 || g.a <= 0) continue; const seg1 = tau / q.n, tear = torn(i, T), born = unit((T - q.t0) / 1.6), flare = 1 + (i === 3 ? 0.55 * hold(T, 92.6, 93.6, 95, 96.4) + 0.3 * hold(T, 108, 109, 110, 112) : i === 4 ? 0.6 * hold(T, 95.6, 96.2, 97.4, 99) : 0), whole = 1 - rise(T, 139, 141.6);
+      // The way there.
+      if (SOURCE[i]) { const u = (T - q.t0) / 2.4, tail = go(T, q.t0 + 2.2, q.t0 + 5.4); if (tail < 1) { const A = SOURCE[i], Z = on(g, g.spin), M = i === 1 ? add(mid(A, Z, 0.5), [-500, -260, -240]) : i === 2 ? add(mid(A, Z, 0.5), [380, 100, -320]) : i === 3 ? add(mid(A, Z, 0.5), [180, -160, -260]) : add(mid(A, Z, 0.4), [-160, 60, -200]), cv = v => { const a = mid(A, M, v), c = mid(M, Z, v); return mid(a, c, v); }, n = LITE ? 22 : 34; for (let j = 0; j < n; j++) { const v = j / n; if (v > u || v < tail) continue; const p = cv(v), e = cv(min(1, v + 1 / n)), t1 = norm(sub(e, p)), O = norm(cross(t1, [0.2, 1, 0.1])), Nn = cross(O, t1), k = lerp(0.55, 1, v), o = { N: Nn, O, j, a: unit((u - v) * n * 0.5) * unit((v - tail) * n * 0.5 + (tail > 0 ? 0 : 1)), k }; items.push({ d: away(P, p), draw: () => PAINT[q.el](b, P, p, e, o, T) }); } } }
+      for (let j = 0; j < q.n; j++) {
+        const head = g.fill * (q.n + 2) - j; if (head <= 0) break; const nz = noise(j * 3 + i * 41), gone = unit((tear - nz * 0.72) * 5), a = min(1, head) * (1 - gone); const a0 = j * seg1 + g.spin, push = tear * (30 + 80 * noise(j + i * 9)) * (i === 0 ? 0 : 1) * (0.5 + 0.5 * sin(T * 2 + j)), rr = g.r + push * 0.24 * g.k, p = on(g, a0, rr), e = on(g, a0 + seg1 * 1.05, rr), O = norm(sub(p, g.C)), o = { N: g.N, O, j, a, k: g.k, flare }, m = on(g, a0 + seg1 / 2);
+        items.push({ d: away(P, m), draw: () => {
+          const runeA = min(1, head) * (1 - 0.75 * gone) * whole, r1 = g.r - 36 * g.k, r2 = g.r + 34 * g.k;
+          if (runeA > 0.02) { b.lineCap = 'butt'; hoop(b, P, g.C, g.U, g.V, r1 - 13 * g.k, a0, a0 + seg1, 3, tint(q.col, white, 0.25), 3.4 * g.k, 0.9 * runeA, q.col); if (i !== 3) hoop(b, P, g.C, g.U, g.V, r2, a0, a0 + seg1, 3, q.col, 2.8 * g.k, 0.8 * runeA); if (j % 2 === 0 || q.n < 20) { const c0 = on(g, a0 + seg1 / 2, r1 + 1), rad = norm(sub(c0, g.C)), tg = cross(g.N, rad); sign(b, P, GLYPHS[(j * 5 + i * 3) % 8], c0, mul3(tg, 12 * g.k), mul3(rad, 11 * g.k), tint(q.col, white, 0.6), 3.4 * g.k, runeA, 0); } }
+          if (a > 0.02) PAINT[q.el](b, P, p, e, o, T);
         } });
-        for (const g of grunts) {
-          const gp = add3(add3(kp, g.off), [0, 0, 120 * (1 - ride)]), gu = rise(t, 32.4 + g.d, 33.6 + g.d);
-          if (gu <= 0) continue;
-          w.items.push({ d: dd(P, gp), draw: () => {
-            const q = fig(gp);
-            if (!q) return;
-            b.save(); b.globalAlpha *= 1 - kb; b.beginPath(); b.rect(-X - 400, -Y - 400, 2 * X + 800, q[1] + Y + 400); b.clip();
-            grunt(b, q[0], q[1] + ((1 - gu) * 200 + 220 * kb) * q[2], q[2] * 0.85, t, g.seed, ride > 0 && ride < 1 ? 1 : 0.3);
-            b.restore();
-          } });
-        }
       }
-      bank([b, c], roll);
-      town(b, c, P, w);
-      // Magitopia's light above: the column that brings the cloaks, and the rings far up.
-      const col = gate(t, 23.4, 24.4, 27, 27.8) + gate(t, 39, 39.6, 40.4, 41);
-      for (let j = 0; j < GATES.length; j++) if (col > 0) gateAt(b, P, GATES[j], gold, 0, 1, t, j, col * 0.7);
-      if (col > 0) {
-        const top = P.proj([AX[0], 2600, AX[2]]), bot = P.proj([AX[0], 0, AX[2] - 100]);
-        if (top && bot) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= col; const wd = F / bot[2] * 240; poly(c, [[top[0] - 30, top[1]], [top[0] + 30, top[1]], [bot[0] + wd, bot[1]], [bot[0] - wd, bot[1]]], fade(c, 0, top[1], 0, bot[1], rgba('#fff4d0', 0.1), rgba(gold, 0.25), rgba('#fff4d0', 0.05))); c.restore(); }
-      }
-      // The four cloaks drifting down, unfolding round the four.
-      const fall = rise(t, 24, 26.4);
-      if (fall > 0 && t < 27.6) SIB.forEach((p, j) => {
-        const wrap = rise(t, 26.2 + j * 0.18, 27.2 + j * 0.18), cp = [p[0] + 60 * sin(t * 1.2 + j) * (1 - fall), lerp(1300, 150, fall), p[2]], q = P.proj(cp);
-        if (!q || wrap >= 1) return;
-        const s = F / q[2], col = members[j + 1], sp = 1 - 0.6 * wrap, fl = sin(t * 3 + j);
-        c.save(); c.globalAlpha *= 1 - wrap; c.translate(q[0], q[1]); c.rotate(0.3 * fl * (1 - fall)); c.scale(s * sp, s);
-        path(c, `M-60 -40 Q0 ${-60 + 14 * fl} 60 -40 Q80 30 ${50 + 10 * fl} 90 Q0 ${70 - 10 * fl} ${-50 + 10 * fl} 90 Q-80 30 -60 -40Z`, fade(c, -60, 0, 60, 0, deep(col, 0.6), col, deep(col, 0.5)), rgba(gold, 0.9), 3);
-        c.restore();
-        glow(c, q[0], q[1], 180 * s, col, 0.3 * (1 - wrap));
-      });
-      // The hint: a far shape watching from high in the light.
-      const watch = gate(t, 39.4, 40.2, 41, 41.8);
-      if (watch > 0) { const q = P.proj([AX[0] + 700, 2500, AX[2] + 1200]); if (q) { c.save(); c.globalAlpha *= watch * 0.55; glow(c, q[0], q[1], F / q[2] * 400, white, 0.6); mage(c, q[0], q[1] + F / q[2] * 120, F / q[2] * 0.9, '#d8d8e0', 1, t, { seed: 21, cape: 1, capeCol: '#b8b8c8' }); c.restore(); } }
-      unbank([b, c]);
-      // Breakfast through the window; the four phones; the can.
-      breakfast(c, X, Y, t, gate(t, 7.6, 8.6, 9.6, 10.4));
-      const ph = gate(t, 27.6, 28, 31.2, 31.6);
-      if (ph > 0) {
-        box(c, -X, -Y, 2 * X, 2 * Y, rgba(ink, 0.55 * ph));
-        for (let j = 0; j < 4; j++) {
-          const px = (j - 1.5) * min(X * 0.42, 180), py = Y * 0.55, open = rise(t, 28 + j * 0.3, 28.5 + j * 0.3), cast = gate(t, 28.6 + j * 0.3, 28.9 + j * 0.3, 30.6, 31.4);
-          c.save(); c.globalAlpha *= ph;
-          phone(c, px, py, min(1.4, X / 300), members[j + 1], open, cast, t);
-          c.restore();
-          const fly = phase(t, 28.9 + j * 0.3, 29.9 + j * 0.3), m = marks[MARK[j + 1]];
-          if (fly > 0 && fly < 1) {
-            const p0 = [px, py - 50], q = curve(p0, [lerp(px, m[0], 0.3) + (j - 1.5) * 80, (p0[1] + m[1]) / 2 - 100], m, rise(fly, 0, 1));
-            const r = lerp(70, 10, fly);
-            screenCircle(c, q[0], q[1], r, members[j + 1], 1, t, null);
-          }
-        }
-      }
-      if (t > 36.2 && t < 38.6) {
-        const u = phase(t, 36.3, 37.3), sw = P.proj([KNIGHT1[0] + 70, 330, KNIGHT1[2]]), from = [-X - 60, Y * 0.5];
-        if (u < 1 && sw) { const q = curve(from, [lerp(from[0], sw[0], 0.5), min(from[1], sw[1]) - 220], [sw[0], sw[1]], u); sodaCan(c, q[0], q[1], F / 900 * 1.4, u * 14); line(c, [from, q], rgba(white, 0.0), 1); }
-        const clang = phase(t, 37.3, 38.2);
-        if (sw && clang > 0 && clang < 1) {
-          c.save(); c.globalCompositeOperation = 'lighter';
-          glow(c, sw[0], sw[1], 160 * (1 - clang) + 40, '#fff4c0', 1 - clang);
-          for (let j = 0; j < 12; j++) line(c, [polar(sw[0], sw[1], j / 12 * tau, 20 + 140 * clang), polar(sw[0], sw[1], j / 12 * tau, 30 + 200 * clang)], rgba(ember, 1 - clang), 3);
-          c.restore();
-          const bq = curve([sw[0], sw[1]], [sw[0] - 160, sw[1] - 260], [sw[0] - 340, Y + 80], clang);
-          sodaCan(c, bq[0], bq[1], F / 900 * 1.4, 14 + clang * 10);
-        }
-      }
-      // The red light flies from the youngest to the middle mark.
-      const fly5 = phase(t, 40.8, 41.8);
-      if (fly5 > 0 && fly5 < 1) { const q0 = P.proj([BOY[0], 150, BOY[2]]); if (q0) { const q = curve([q0[0], q0[1]], [(q0[0] + marks[2][0]) / 2 - 120, (q0[1] + marks[2][1]) / 2], marks[2], rise(fly5, 0, 1)); screenCircle(c, q[0], q[1], lerp(60, 10, fly5), red, 1, t, null); } }
-      // The transformation words ring the key, the blast drives the knight back, and the circle opens like a door.
-      const wr = rise(t, 42.4, 43.6), door = rise(t, 46.6, 48.2), R0 = min(X, Y) * 0.5;
-      if (wr > 0) {
-        const r = R0 * wr * (1 + 4 * door);
-        screenCircle(c, x, y + 20 * z, r, magenta, 1, t, SPELL, rise(t, 42.6, 44.2));
-        members.forEach((m, i) => { const p = polar(x, y + 20 * z, -PI / 2 + i * tau / 5 + t * 0.18, r * 0.8); glow(c, p[0], p[1], 40 + 40 * wr, m, 0.9); disc(c, p[0], p[1], 6, white); });
-        const blast = phase(t, 44.4, 45.6);
-        if (blast > 0 && blast < 1) { ring(c, x, y, blast * 2.2 * max(X, Y), rgba(gold, 1 - blast), 22 * (1 - blast)); ring(c, x, y, blast * 2 * max(X, Y), rgba(white, 1 - blast), 4); }
-        if (door > 0) { c.save(); c.beginPath(); c.arc(x, y + 20 * z, r * 0.84, 0, tau); c.clip(); box(c, -X, -Y, 2 * X, 2 * Y, fade(c, 0, y - r, 0, y + r, rgba('#fff4e0', door), rgba(blush, door), rgba('#ffe0f0', door))); c.restore(); }
-      }
-      if (t > 48) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#fff2f6', rise(t, 48, 49)));
-      // The key: its spell flame is a candle that sputters out, catches with courage and roars during the words.
-      let fl = lerp(10, 22, rise(t, 2, 6)) * (1 - rise(t, 30.6, 31.3)) + 40 * rise(t, 38.8, 39.8) + 70 * rise(t, 42.2, 43.4);
-      fl *= 1 + 0.15 * sin(t * 7) * (t < 31 ? 1 : 0.3);
-      const spark = gate(t, 38.8, 39.4, 47, 48);
-      if (t > 30.6 && t < 33) for (let j = 0; j < 8; j++) { const q = frac(t * 0.8 + j / 8); disc(c, flameAt[0] + 10 * sin(j + t * 2) * q, flameAt[1] - 20 * z - q * 90 * z, 3 + 6 * q, rgba('#8a8098', 0.35 * (1 - q) * (1 - rise(t, 32, 33)))); }
-      flame(c, flameAt[0], flameAt[1], fl * z * 2.2, 1, t);
-      sparks(c, flameAt[0], flameAt[1] - fl * z, 160 * z * (1 + fl / 60), t, 40, spark, 3);
-      marks.forEach((m, i) => {
-        const who = MARK.indexOf(i), on = who === 0 ? rise(t, 41.6, 41.9) : rise(t, 29.8 + (who - 1) * 0.3, 30 + (who - 1) * 0.3);
-        if (on > 0) { glow(c, m[0], m[1], 40 * z + 26, members[who], on); disc(c, m[0], m[1], 7.5 * z, rgba(light(members[who], 0.3), on)); }
-        if (i === 2 && t > 30.6 && t < 41.6) { const p = 0.5 + 0.5 * sin(t * 5); ring(c, m[0], m[1], 10 * z + 6 * p, rgba(grey, 0.5 * gate(t, 30.6, 31, 38.6, 41.6)), 2); }
-      });
-      place(key, x, y, z, 0, 1 - rise(t, 47.2, 48.4));
-    }).finished;
-    if (rotor.isConnected && !reduced()) {
-      const veil = pageLayer();
-      svgEl('rect', { width: '100%', height: '100%', fill: '#fff2f6' }, veil);
-      veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900 }).finished.then(() => veil.remove(), () => veil.remove());
+      if (i === 0) stones(items, b, P, front.B, T, g); if (i === 1) fishes(items, b, P, T, g, g.fill * g.a * whole * (1 - 0));
+      const lit = g.fill * (1 - tear) * g.a; if (lit > 0.05 && i > 2) front.push(c => lay(c, () => { for (let m = 0; m < 6; m++) spot(c, P, on(g, m / 6 * tau + g.spin), 150 * g.k, q.col, 0.2 * lit); }));
     }
+    // Once they lie in one plane: a gold rim and a star with the mask in its middle hold them together.
+    const one = rise(T, 121.8, 123.6) * S.a, w = go(T, 122, 124); if (one > 0) { const g = ringAt(4, T, S), k = S.k, turnS = 0.05 * (T - 122), n = 16, gone = 1 - rise(T, 139, 141.4);
+      for (let j = 0; j < 24; j++) { if (j / 24 > w) break; const a0 = j / 24 * tau, m = on(g, a0 + 0.13, 668 * k); items.push({ d: away(P, m), draw: () => { b.lineCap = 'butt'; hoop(b, P, g.C, g.U, g.V, 668 * k, a0, a0 + tau / 24, 3, '#ffe2a0', 7 * k, gone, gold); hoop(b, P, g.C, g.U, g.V, 690 * k, a0, a0 + tau / 24, 3, gold, 2.6 * k, gone); hoop(b, P, g.C, g.U, g.V, 192 * k, a0, a0 + tau / 24, 3, '#ffe2a0', 4.6 * k, gone, gold); } }); }
+      for (let j = 0; j < n; j++) { const a0 = j / n * tau + turnS, a1 = (j + 6) / n * tau + turnS, p = on(g, a0, 655 * k), e = on(g, a1, 655 * k); items.push({ d: away(P, mid(p, e, 0.5)) + 26 * k, draw: () => { const e1 = mid(p, e, unit(w * 1.6 - 0.3)); seg(b, P, p, e1, rgba(magenta, 0.24 * one * gone), 13 * k * P.f / max(200, away(P, p))); seg(b, P, p, e1, rgba('#ffd890', 0.62 * one * gone), 2.6 * k * P.f / max(200, away(P, p))); } }); } }
   }
 
-  // ======================================================================================================================
-  // ---- Act 2: Up and Down the Axis. The face guard crosses the town, dives through the seal, spirals the underworld with
-  // the knight and his soldiers behind it, skims the pyramid engine and climbs straight back out; the seal snaps shut;
-  // then up through the clouds and Magitopia's five gates, one element each, past three that stay dark. ----
-  const SCORE2 = 42;
-  const PATH = [
-    [0, [-620, 250, 160]], [2.4, [-140, 190, 1080]], [4, [0, 60, 1390]], [5.4, [0, -480, 1400]],
-    [6.9, [450, -980, 1400]], [8.4, [0, -1380, 1850]], [9.9, [-450, -1780, 1400]], [11.4, [0, -2120, 950]],
-    [12.8, [460, -2280, 1400]], [14, [80, -1800, 1500]], [15.4, [0, -700, 1400]], [16.8, [0, 250, 1400]],
-    [18.8, [0, 1300, 1400]], [20.8, [0, 2350, 1400]], [22.5, [0, 2700, 1400]], [24.5, [0, 3300, 1400]],
-    [26.5, [0, 3900, 1400]], [27.6, [0, 4150, 1400]], [29.2, [0, 4230, 1400]], [30.4, [0, 4500, 1400]],
-    [32.2, [0, 5100, 1400]], [34, [0, 5800, 1400]], [35.4, [0, 6350, 1400]], [36.8, [0, 6900, 1400]],
-    [38.6, [0, 7500, 1400]], [42, [0, 8300, 1400]],
-  ].map(([t, p]) => [t, p, p]);
-  const G = t => track(PATH, t, 1);
-  const GATE_T = [22.5, 24.5, 26.5, 30.4, 32.2];
-  const ELEMENTS = [pink, blue, green, yellow, red];
-  const STALL = [27.4, 29.4];
-  // The stone road the riders gallop down: a ribbon under the guard's spiral.
-  const ROAD = (() => { const out = []; for (let t = 5.6; t <= 13.4; t += 0.12) out.push(add3(G(t), [0, -80, 0])); return out; })();
-  function road(c, P, t) {
-    const items = [];
-    for (let i = 0; i < ROAD.length - 1; i++) {
-      const a = ROAD[i], b2 = ROAD[i + 1], dx = b2[0] - a[0], dz = b2[2] - a[2], L = hypot(dx, dz) || 1, sx = -dz / L * 70, sz = dx / L * 70;
-      const q = [[a[0] - sx, a[1], a[2] - sz], [a[0] + sx, a[1], a[2] + sz], [b2[0] + sx, b2[1], b2[2] + sz], [b2[0] - sx, b2[1], b2[2] - sz]];
-      items.push({ d: dd(P, a) + 40, draw: () => { face(c, P, q, i % 2 ? '#3a2e48' : '#2e2440', rgba(seal, 0.5), 1.5); } });
-    }
-    return items;
+  // ---- The film: where the camera is, and what the mask, the key and the house do out in the valley. ----
+  const camV = route([[52, [0, 206, 63, -1, 210, 200]], [54.6, [-170, 330, 200, 0, 640, 900]], [57.4, [-420, 500, -460, 0, 880, 900]], [60, [-800, 20, 20, -80, 130, 660]], [63, [-560, 520, -500, 0, 900, 700]], [65.6, [-1060, 130, 300, -560, 60, 860]], [69, [-560, 880, -228, 0, 1120, 700]], [73, [620, 818, -196, 60, 1050, 700]], [76, [720, 1230, -116, 0, 1150, 700]], [79.4, [430, 480, -700, 50, 720, 420]], [82.4, [128, 946, -500, 0, 1130, 700]], [86.2, [-228, 1440, -332, 60, 1520, 900]], [90, [0, 1134, -580, 0, 1150, 700]], [94, [290, 1186, -228, 90, 1130, 700]], [97, [382, 1016, -124, 150, 1080, 700]], [101, [-128, 856, -468, 0, 1080, 700]], [104.4, [-52, 1097, -74, 0, 1140, 700]], [107.4, [224, 1184, -22, 0, 1150, 700]], [111, [-352, 1014, -124, 0, 1150, 700]], [116, [0, 1076, -500, 0, 1140, 700]], [119, [0, 902, -708, 0, 1070, 700]], [124, [0, 660, -440, 0, 1090, 700]], [127.4, [-620, 960, -420, 0, 1440, 1400]], [131.6, [-900, 1560, 520, 0, 1810, 1780]], [135, [-660, 1880, 880, 0, 1840, 1900]], [137.8, [-300, 1860, 960, 0, 1840, 2000]], [141.6, [0, 1760, 860, 0, 1830, 2000]], [144.4, [0, 860, -760, 0, 1300, 1800]], [148.4, [60, 420, -1350, 0, 760, 1500]], [152, [-430, 300, -560, 0, 330, 60]], [156, [-820, 1240, 640, 0, 1420, 1400]], [160.4, [-620, 1800, 960, 0, 1680, 1740]], [168, [-440, 1840, 1070, 10, 1690, 1710]]]);
+  const HITS = [WEIGHT, 97, 118.5, 120, 120.9, 122.4, 123.1, LOCK];
+  function maskV(T, J, S) {
+    if (T < 52) { const m = maskA(T); return { at: toV(m.at), R: m.R, s: m.s * HK, eyes: 0 }; }
+    const m0 = maskA(52), u = rise(T, 51.2, 57.4), look1 = hold(T, 58.4, 59.4, 62, 64), look2 = hold(T, 65.6, 67, 69, 71), look3 = hold(T, 72.6, 74, 76, 78), look4 = hold(T, 79, 80, 82, 84), look5 = hold(T, 85.6, 86.4, 88, 90), wd = wild(T);
+    const tumble = PI * (rise(T, 97.6, 102.6) - rise(T, 105.4, 109.4)), yaw = 0.5 * look1 + 0.75 * look2 - 0.8 * look3 - 0.35 * look4 + 0.2 * look5 + 0.5 * wd * sin(T * 2.1), nod = -0.42 * look1 - 0.3 * look2 - 0.45 * look4 + 0.5 * look5 + 0.3 * wd * sin(T * 1.6 + 1), R = turn(nod, yaw + m0.R[2] * 0 + (1 - u) * 0.2, tumble + 0.05 * sin(T * 0.9));
+    const at = add(mid(toV(m0.at), MID, u), [18 * wd * sin(T * 2.7), 7 * sin(T * 1.2) * u + 16 * wd * sin(T * 3.1), 14 * wd * sin(T * 2.2)]), s = lerp(m0.s * HK, RS, u ** 1.5); if (T < ACT3 + 4) return { at, R, s, eyes: 0 };
+    const h = headAt(J), slide = go(T, LOCK - 1.8, LOCK) ** 2.2, w = rise(T, 125, 131); return { at: mid(add(S.at, [0, 7 * sin(T * 1.2) * (1 - w), 0]), h.at, slide), R: mixR(R, h.R, w), s: RS, eyes: 0 };
   }
-  const runes = []; for (let i = 0; i < 160; i++) runes.push({ t: i * 0.26, g: i % GLYPHS.length });
-  function trail({ pieces, duration }) {
-    const sc = theatre(), { X, Y, place, shoot } = sc, guard = guardPiece(sc);
-    for (const p of pieces) p.style.visibility = 'hidden';
-    const blockers = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(j => ({ at: 10.0 + j * 0.09, side: (noise(j + 500) - 0.5) * 120, seed: j * 5 }));
-    const job = shoot(duration, (b, c, ts) => {
-      const t = ts * SCORE2 * 1000 / duration, g = G(t), ahead = G(t + 0.6), behind = G(t - 0.5);
-      const vert = clamp(abs(ahead[1] - behind[1]) / (hypot(...sub3(ahead, behind)) || 1), 0, 1);
-      let pos = add3(behind, [0, lerp(70, 0, vert), lerp(-30, -110, vert)]), look = ahead;
-      // Turn round to watch the riders; a high shot as the seal snaps shut.
-      const back = gate(t, 6, 6.6, 8.8, 9.4);
-      if (back > 0) { pos = mix3(pos, add3(G(t + 1), [0, 60, 0]), back); look = mix3(look, add3(G(t - 1.4), [0, -40, 0]), back); }
-      const engine = gate(t, 10.9, 11.4, 12.5, 13);
-      if (engine > 0) { pos = mix3(pos, [-1150, -1950, 450], engine); look = mix3(look, [150, -2420, 1400], engine); }
-      const snapShot = gate(t, 16.9, 17.3, 19.2, 19.8);
-      if (snapShot > 0) { pos = mix3(pos, [-620, 980, 760], snapShot); look = mix3(look, [0, 260, 1400], snapShot); }
-      const stall = gate(t, STALL[0], STALL[0] + 0.4, STALL[1] - 0.2, STALL[1] + 0.3);
-      const roll = 0.32 * sin(t * 0.9) * gate(t, 5.4, 6, 13.6, 14.4) * (1 - back) + (t - 20) * 0.22 * gate(t, 20.4, 21.4, 38, 40) * (1 - 0.7 * stall);
-      const P = aim(pos, look, roll), cy = P.pos[1];
-      const items = [];
-      bank([b, c], roll);
-      if (cy < -150) {
-        const w = { t, X, Y, items, sealR: 600 * (1 - 0.0 * t), sealA: 1 };
-        if (t < 14.5) items.push(...road(b, P, t));
-        // The knight and his soldiers chase down the road; he joins with his horse and comes on faster.
-        if (t > 5.8 && t < 13.6) {
-          const lag = lerp(1.7, 1.1, rise(t, 8, 9.2)), kp = add3(G(t - lag), [0, -80, 0]), merge = rise(t, 8, 8.8);
-          items.push({ d: dd(P, kp), draw: () => { const q = P.proj(kp); if (q) rider(b, q[0], q[1], F / q[2] * 300 / 360, t, 1, merge, 0.6 + 0.4 * sin(t * 2)); } });
-          for (let j = 0; j < 10; j++) {
-            const gp = add3(G(t - lag - 0.25 - j * 0.11), [(noise(j + 520) - 0.5) * 110, -80, (noise(j + 521) - 0.5) * 110]);
-            items.push({ d: dd(P, gp), draw: () => { const q = P.proj(gp); if (q) grunt(b, q[0], q[1], F / q[2] * 0.85, t, j * 3, 1); } });
-          }
-        }
-        // Soldiers block the road ahead until five wands cut them away.
-        for (const k of blockers) {
-          const cut = rise(t, 9.55 + (k.seed % 5) * 0.12, 10.2 + (k.seed % 5) * 0.12);
-          if (t > 11.2) continue;
-          const base = add3(G(k.at), [k.side * 0.6, -80, k.side * 0.4]), gp = add3(base, [k.side * 4 * cut, 500 * cut, 0]);
-          items.push({ d: dd(P, gp), draw: () => { const q = P.proj(gp); if (!q) return; b.save(); b.globalAlpha *= 1 - cut; b.translate(q[0], q[1]); b.rotate(cut * 3 * (k.side > 0 ? 1 : -1)); grunt(b, 0, 0, F / q[2] * 0.85, t, k.seed, 0.2); b.restore(); } });
-        }
-        underworld(b, c, P, w);
-        // Violet lightning from the engine's apex to the ceiling while the guard skims it.
-        const arc = gate(t, 11.6, 12, 13.2, 13.8);
-        if (arc > 0) for (let j = 0; j < 2; j++) {
-          const s0 = P.proj(APEX), s1 = P.proj([APEX[0] + (j ? 500 : -400), CEIL - 20, APEX[2] + (j ? -300 : 400)]);
-          if (s0 && s1 && floor(t * 6 + j) % 2) zap(c, s1[0], s1[1], s0[0], s0[1], floor(t * 6) + j * 40, arc, '#d8a8ff');
-        }
-      } else if (cy < 2000) {
-        const w = { t, X, Y, items, dawn: 1, gloom: 0.3 * (1 - rise(t, 17, 19)), lit: 0.18, seal: { r: 1100 * (t < 10 ? 1 : 1 - rise(t, 17.6, 18.8)), a: 1, lit: 1, crack: t < 10 ? 0.6 : 0 } };
-        town(b, c, P, w);
-        for (let j = 0; j < GATES.length; j++) gateAt(b, P, GATES[j], ELEMENTS[j], 0, 0.5, t, j, 0.8);
-        const snap = phase(t, 18.6, 19.6);
-        if (snap > 0 && snap < 1) { const s = P.proj([AX[0], 4, AX[2]]); if (s) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, s[0], s[1], F / s[2] * 900 * (1 - snap), '#fff0ff', 1 - snap); c.restore(); for (let j = 0; j < 3; j++) spellCircle(c, P, { at: [AX[0], 4, AX[2]], r: 1100 * (1 - snap) + j * 140 * snap, col: gold, a: 1 - snap, spin: 1.5, seed: j }, t); } }
-      } else {
-        const up = rise(t, 37, 41);
-        heavenSky(b, P, X, Y, t, { up });
-        cloudSea(b, P, t, 1 - rise(t, 23, 26));
-        // The five gates spin open as the guard passes; fear dims the last two until the red flame relights them.
-        const dimmed = gate(t, STALL[0] - 0.4, STALL[0] + 0.6, 29.2, 29.8);
-        const gs = GATES.map((y, j) => ({ y, j, d: dd(P, [AX[0], y, AX[2]]) })).concat(HINTS.map((y, j) => ({ y, j: j + 5, d: dd(P, [AX[0], y, AX[2]]) })));
-        gs.sort((p, q) => q.d - p.d);
-        for (const gt of gs) {
-          if (gt.j < 5) {
-            const open = rise(t, GATE_T[gt.j] - 0.5, GATE_T[gt.j] + 0.3), lit = gt.j >= 3 ? 1 - 0.85 * dimmed : 1;
-            gateAt(b, P, gt.y, ELEMENTS[gt.j], open, lit, t, gt.j, 1);
-          } else gateAt(b, P, gt.y, '#4a4658', 0, 0, t, gt.j, 0.8, true);
-        }
-        elements(b, c, P, t, g);
-        c.save(); c.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 260; i++) {
-          const p = [P.pos[0] + (noise(i + 1700) - 0.5) * 1500, P.pos[1] + (frac(noise(i + 1701) - t * 0.35 * (0.5 + noise(i + 1702))) - 0.3) * 1800, P.pos[2] + (noise(i + 1703) - 0.5) * 1500];
-          const q = P.proj(p);
-          if (q) disc(c, q[0], q[1], clamp(F / q[2] * 3.5, 0.5, 5), rgba(i % 4 ? gold : white, 0.55 * (0.5 + 0.5 * sin(t * 4 + i))));
-        }
-        c.restore();
-        if (dimmed > 0) {
-          box(c, -X - 300, -Y - 300, 2 * X + 600, 2 * Y + 600, rgba('#2a0a3a', 0.5 * dimmed));
-          for (let i = 0; i < 40; i++) { const q = frac(noise(i + 990) + t * 0.2); glow(c, (noise(i + 991) - 0.5) * 2.4 * X, Y * (1.2 - 2.4 * q), 160, '#3a0a4a', 0.7 * dimmed * (1 - q)); }
-        }
-        const relight = phase(t, 28.8, 29.8);
-        if (relight > 0 && relight < 1) {
-          const gq = P.proj(g), from = [0, Y + 200];
-          if (gq) { const pts = []; for (let q = 0; q <= 12; q++) pts.push(curve(from, [-X * 0.4, Y * 0.2], [gq[0], gq[1]], min(1, relight * 1.6) * q / 12)); ribbon(c, pts, 50, red, 1 - relight * 0.6); flame(c, pts[pts.length - 1][0], pts[pts.length - 1][1] + 40, 140, 1 - relight, t, 2, [red, ember, '#fff4d8']); }
-        }
-        if (up > 0) box(c, -X - 300, -Y - 300, 2 * X + 600, 2 * Y + 600, rgba('#fff8ea', 0.5 * up));
-      }
-      // The trail of runes the guard writes in the air behind it.
-      c.save(); c.globalCompositeOperation = 'lighter';
-      for (const rn of runes) {
-        const age = t - rn.t;
-        if (age < 0.2 || age > 3) continue;
-        const q = P.proj(add3(G(rn.t), [0, 0, 0]));
-        if (!q) continue;
-        const s = clamp(F / q[2] * 22, 2, 40), col = cy < -150 ? '#f0c8ff' : gold;
-        for (const st of GLYPHS[rn.g]) line(c, st.map(([gx, gy]) => [q[0] + gx * s, q[1] + gy * s]), rgba(col, 0.9 * (1 - age / 3)), max(1, s * 0.12));
-      }
-      c.restore();
-      // Five wands slash across the road.
-      for (let j = 0; j < 5; j++) {
-        const u = phase(t, 9.55 + j * 0.12, 10.05 + j * 0.12);
-        if (u <= 0 || u >= 1) continue;
-        const a0 = -2.4 + j * 0.5, r = max(X, Y) * (0.55 + 0.1 * j), pts = [];
-        for (let q = 0; q <= 16; q++) pts.push(polar(0, Y * 0.3, a0 + q / 16 * 2.4 * u, r));
-        ribbon(c, pts, 26, members[j], 1 - u * 0.5);
-        const tip = pts[pts.length - 1];
-        line(c, [tip, polar(...tip, a0 + 2.4 * u + PI / 2, 90)], '#2a1a10', 6); glow(c, ...tip, 50, members[j], 1);
-      }
-      // Speed lines from the vanishing point.
-      const vp = P.proj(look), speed = 0.6 + 0.6 * gate(t, 3, 5, 36, 39) * (1 - stall * 0.8);
-      if (vp) for (let i = 0; i < 80; i++) {
-        const a = noise(i + 1200) * tau, r0 = frac(noise(i + 1201) + t * speed * (0.6 + 0.6 * noise(i + 1202))) * max(X, Y) * 1.3;
-        line(c, [polar(vp[0], vp[1], a, r0), polar(vp[0], vp[1], a, r0 * 1.18 + 20)], rgba(cy < -150 ? '#d8a8ff' : cy < 2000 ? '#fff0d8' : gold, 0.35 * (r0 / max(X, Y))), 1.5);
-      }
-      unbank([b, c]);
-      const gq = P.proj(g);
-      if (gq) {
-        const sp = rot([gq[0], gq[1]], roll), z = clamp(F / gq[2] * 1.5, 0.8, 4.5);
-        glow(c, sp[0], sp[1], 60 * z, cy < -150 ? seal : gold, 0.45);
-        place(guard, sp[0], sp[1], z, roll + 0.12 * sin(t * 3));
-      } else place(guard, 0, 0, 1, 0, 0);
-      // Flashes where the world changes: into the seal, out of it, through the clouds.
-      const flash = gate(t, 4.6, 4.85, 4.95, 5.4) + gate(t, 16.5, 16.75, 16.9, 17.4) + 0.6 * gate(t, 20.5, 20.9, 21.2, 21.9);
-      if (flash > 0) box(c, -X, -Y, 2 * X, 2 * Y, rgba(t < 10 ? '#e0b0ff' : '#fff4e0', 0.7 * flash));
-      if (t < 1.3) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#fff2f6', 1 - rise(t, 0, 1.3)));
-      if (t > 40.4) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#2a0c22', rise(t, 40.4, 42)));
-    }, () => { for (const p of pieces) p.style.visibility = ''; });
-    return job.stop;
+  function keyV(T, M) {
+    const q0 = keyA(52, null, null); let turns = 0; for (const q of RING) turns -= PI / 2 * rise(T, q.t0 - 0.9, q.t0); turns -= PI / 2 * rise(T, 123.6, 124.6) + PI * 1.5 * 0;
+    const u = rise(T, 51.4, 57.2), off = hold(T, 98, 101, 104, 107), idle = [0, 86, 0], away1 = [70 * off, -205 * off, -50 * off], at = mid(toV(q0.at), add(add(M.at, idle), away1), u), R = mul(turn(0.9 * (1 - u) + 2.6 * off * (T - 98) * 0.4 * (T < 104 ? 1 : 0.8), turns + 0.2 * sin(T * 0.7), 0.6 * off * sin(T * 1.5)), [1, 0, 0, 0, 1, 0, 0, 0, 1]), s = lerp(q0.s * HK, 0.2, u);
+    if (T < 124.6) return { at, R, s }; // then home, in by the round window
+    const v = rise(T, 124.6, 129.4), a = add(MID, idle), b = add(MID, [0, 40, -420]), c = [0, 520, 420], d = [0, 194, 92], p = (x, y) => mid(x, y, v); return v >= 1 ? null : { at: mid(mid(p(a, b), p(b, c), v), mid(p(b, c), p(c, d), v), v), R: turn(0.9 * hold(T, 125, 126.4, 128.6, 129.4), turns, 0), s: lerp(0.2, 0.05, v) };
   }
-  // Each gate opens onto its element, running up the axis to the next gate: wind, water, earth, thunder, then fire.
-  function elements(b, c, P, t, g) {
-    for (let j = 0; j < 5; j++) {
-      const y0 = GATES[j], y1 = y0 + 600, near = gate(g[1], y0 - 700, y0 - 300, y1 + 200, y1 + 700);
-      if (near <= 0) continue;
-      const col = ELEMENTS[j];
-      c.save(); c.globalAlpha *= near; c.globalCompositeOperation = 'lighter';
-      if (j === 0) for (let i = 0; i < 14; i++) {
-        const pts = [], ph = noise(i + 30) * tau, rr = 250 + 200 * noise(i + 31);
-        for (let q = 0; q <= 14; q++) { const s = P.proj([AX[0] + cos(ph + t * 2.2 + q * 0.18) * rr, y0 + frac(noise(i + 32) + t * 0.3) * 600 + q * 14, AX[2] + sin(ph + t * 2.2 + q * 0.18) * rr]); if (s) pts.push([s[0], s[1]]); }
-        if (pts.length > 2) ribbon(c, pts, 14, col, 0.9);
-      }
-      if (j === 1) for (let band = 0; band < 2; band++) {
-        const pts = [];
-        for (let q = 0; q <= 60; q++) { const an = q * 0.32 + t * 1.6 + band * PI, s = P.proj([AX[0] + cos(an) * 330, y0 + q * 10, AX[2] + sin(an) * 330]); if (s) pts.push([s[0], s[1]]); }
-        if (pts.length > 2) { line(c, pts, rgba(col, 0.35), 34); line(c, pts, rgba(ice, 0.7), 4); }
-        for (let i = 0; i < 40; i++) { const an = noise(i + 40) * tau + t, s = P.proj([AX[0] + cos(an) * 340, y0 + noise(i + 41) * 600, AX[2] + sin(an) * 340]); if (s) disc(c, s[0], s[1], clamp(F / s[2] * 6, 1, 5), rgba(white, 0.7)); }
-      }
-      if (j === 3) for (let i = 0; i < 4; i++) {
-        if (floor(t * 7 + i * 3) % 3) continue;
-        const a0 = noise(i + floor(t * 7)) * tau, p0 = P.proj([AX[0] + cos(a0) * GR, y0, AX[2] + sin(a0) * GR]), p1 = P.proj([AX[0] + cos(a0 + 2) * GR, y1, AX[2] + sin(a0 + 2) * GR]);
-        if (p0 && p1) zap(c, p0[0], p0[1], p1[0], p1[1], floor(t * 7) + i * 9, 1, '#fff2a0');
-      }
-      if (j === 4) for (let i = 0; i < 9; i++) {
-        const an = i / 9 * tau + t * 0.8, s = P.proj([AX[0] + cos(an) * 360, y0 + frac(t * 0.4 + i / 9) * 600, AX[2] + sin(an) * 360]);
-        if (s) flame(c, s[0], s[1], clamp(F / s[2] * 120, 10, 220), 1, t, i, [red, ember, '#fff4d8']);
-      }
-      c.restore();
-      if (j === 2) {
-        const ps = [];
-        for (let i = 0; i < 10; i++) {
-          const an = i / 10 * tau + 0.3, rr = 360 + 60 * noise(i + 60), cy0 = y0 - 300 + frac(t * 0.12 + noise(i + 61)) * 900, hw = 40 + 20 * noise(i + 62);
-          const s = { x0: AX[0] + cos(an) * rr - hw, x1: AX[0] + cos(an) * rr + hw, z0: AX[2] + sin(an) * rr - hw, z1: AX[2] + sin(an) * rr + hw, y0: cy0, y1: cy0 + 160 + 120 * noise(i + 63), seed: i, plain: true };
-          ps.push([dist(P, [s.x0 + hw, cy0, s.z0 + hw]), s]);
-        }
-        ps.sort((p, q) => q[0] - p[0]);
-        c.save(); c.globalAlpha *= near;
-        for (const [d, s] of ps) if (d > 0) { solid(c, P, s, { pal: ['#0e2a1a', '#3a7a4a', '#c8ffb0'], lit: 0 }, d); const tp = P.proj([(s.x0 + s.x1) / 2, s.y1, (s.z0 + s.z1) / 2]); if (tp) glow(c, tp[0], tp[1], F / tp[2] * 60, green, 0.5); }
-        c.restore();
-      }
-    }
+  function homeAt(T, J) {
+    const u = rise(T, 150.4, 158.4), hand = mid(J.handL.at, J.handR.at, 0.5), a = [0, 0, 0], d = add(hand, [0, 128, -40]), c = [0, lerp(0, d[1], 0.96), 330], v = rise(u, 0, 0.75), w = rise(u, 0.55, 1), bob = 8 * sin(T * 1.1) * rise(T, 150.4, 153);
+    return { at: add(mid(mid(a, [0, d[1] + 60, 500], v), d, w), [0, bob, 0]), R: turn(0.05 * sin(T * 0.8) * u, 2.5 * u * 1 + 0.10 * (T - 158) * rise(T, 157, 160), 0.05 * sin(T * 0.7) * u), s: lerp(1, 0.86, u), up: rise(T, 150, 151.4) };
   }
-
-  // ======================================================================================================================
-  // ---- Act 3: The Hall of Books. The bay becomes a round hall of shelves under a huge round window, a gold circle on
-  // its floor. The seal tries to open under the robot; the five take the circle's points and cast the face guard on; the
-  // robot's gold gaze holds the seal and the white circle closes it for good; the key's flame burns tall; morning. ----
-  const HR = 1150, HH = 1560, NW = 30, WIN = [0, 780, HR - 8], WR = 560;
-  const BOOKS = ['#7a2a3a', '#2a4a7a', '#3a6a3a', '#8a6a2a', '#5a2a6a', '#2a2a3a'];
-  const candles = [];
-  for (let i = 0; i < 40; i++) { const an = noise(i + 1100) * tau, rr = 300 + noise(i + 1101) * 700; candles.push({ p: [cos(an) * rr, 1080 + noise(i + 1102) * 360, sin(an) * rr * 0.8 + 100], seed: i }); }
-  function hall(b, c, P, X, Y, t, st) {
-    box(b, -X - 400, -Y - 400, 2 * X + 800, 2 * Y + 800, '#0c0610');
-    const ring3 = (y, r, n = NW) => Array.from({ length: n }, (_, j) => [cos(j / n * tau) * r, y, sin(j / n * tau) * r]);
-    face(b, P, ring3(HH, HR).reverse(), q => vfade(b, q, '#2a1a1e', '#1a0e14', '#0c060a'));
-    for (let j = 0; j < 16; j++) { const an = j / 16 * tau; seg(b, P, [0, HH - 2, 0], [cos(an) * HR, HH - 2, sin(an) * HR], '#3a2620', 6); }
-    face(b, P, ring3(0, HR), q => vfade(b, q, '#4a2e28', '#2a1814', '#1a0e0e'));
-    for (let k = 1; k <= 4; k++) { const pts = ring3(1, k * 270, 48).map(p => P.proj(p)).filter(Boolean).map(s => [s[0], s[1]]); if (pts.length > 2) line(b, pts.concat([pts[0]]), rgba('#8a5a40', 0.35), 2); }
-    // The walls: shelves of books on every panel facing the camera, books batched by colour.
-    const bins = BOOKS.map(() => []), bottles = [];
-    for (let j = 0; j < NW; j++) {
-      const a0 = j / NW * tau, a1 = (j + 1) / NW * tau, am = (a0 + a1) / 2;
-      const p0 = [cos(a0) * HR, 0, sin(a0) * HR], p1 = [cos(a1) * HR, 0, sin(a1) * HR];
-      if (dot([-cos(am), 0, -sin(am)], sub3(P.pos, [cos(am) * HR, 600, sin(am) * HR])) <= 0) continue;
-      const q = face(b, P, [p0, p1, [p1[0], HH, p1[2]], [p0[0], HH, p0[2]]], qq => vfade(b, qq, '#2a160e', '#4a2a1a', '#1a0c08'));
-      if (!q || q.length !== 4) continue;
-      const inWin = abs(atan2(sin(am - PI / 2), cos(am - PI / 2))) < 0.55;
-      const at = (u, v) => mix(mix(q[0], q[1], u), mix(q[3], q[2], u), v);
-      for (let r = 0; r < 12; r++) {
-        const v0 = 0.05 + r * 0.075, v1 = v0 + 0.065;
-        if (inWin && v0 > 0.18 && v1 < 0.86) continue;
-        line(b, [at(0, v0), at(1, v0)], '#1a0c06', 3);
-        if (r % 4 === 2 && j % 3 === 1) { for (let kk = 0; kk < 4; kk++) bottles.push([at((kk + 0.5) / 4, v0 + 0.03), BOOKS[(j + kk) % 6], abs(q[1][0] - q[0][0]) / 18]); continue; }
-        let u = 0.02;
-        for (let kk = 0; kk < 16 && u < 0.97; kk++) {
-          const wd = 0.04 + 0.04 * noise(j * 41 + r * 13 + kk), tall = 0.7 + 0.3 * noise(j * 7 + r * 3 + kk);
-          bins[floor(noise(j * 3 + r * 17 + kk * 5) * 6)].push([at(u, v0), at(u + wd, v0), at(u + wd, v0 + (v1 - v0) * tall), at(u, v0 + (v1 - v0) * tall)]);
-          u += wd + 0.005;
-        }
-      }
-    }
-    bins.forEach((bin, j) => {
-      if (!bin.length) return;
-      b.beginPath();
-      for (const w of bin) { b.moveTo(...w[0]); b.lineTo(...w[1]); b.lineTo(...w[2]); b.lineTo(...w[3]); b.closePath(); }
-      b.fillStyle = tint(BOOKS[j], '#1a0a10', 0.3 * st.gloom); b.fill();
+  // T >= GUST: the valley. In the first act it is only seen through the window (outer: false draws no house round us).
+  function outdoors(b, c, T, P, X, Y) {
+    const J = giant(T), S = T < ACT3 + 4 ? { at: MID, k: 1, a: 1 } : stageR(T, J), M = maskV(T, J, S), K = keyV2(T, M), H = homeAt(T, J), items = [], front = []; const five = RING.map((q, i) => unit((T - q.t0 - 1) / 4)), said = rise(T, WORDT, WORDT + 1);
+    let col = '#c890ff'; RING.forEach((q, i) => { col = tint(col, q.col, 0.75 * five[i] * (i < 4 ? 1 - 0.4 * five[i + 1] : 1)); }); col = tint(col, gold, rise(T, 121, 124));
+    const F = { at: mid(add(M.at, [0, -40, -200 * rise(T, 57, 60)]), add(headAt(J).at, [0, 0, -160]), rise(T, 138, 140)), col, glow: (0.25 + 0.6 * five[0]) * (1 - 0.35 * torn(1, T)) * (1 - 0.82 * rise(T, 136.4, 140)) * rise(T, 53, 56), fire: five[3] * (1 - torn(3, T)) * S.a, gale: hold(T, 72, 74, 78, 80) + wild(T), home: add(at3(H.at, H.R, H.s, [0, 205, 130]), [0, 0, 0]), homeP: 0.9 - 0.25 * rise(T, 152, 158) };
+    F.drawn = c1 => { // the first circle is called up from the meadow; the word runs out over the valley as a ring of light
+      const d = go(T, 57, 59.4) * (1 - rise(T, 61, 63.5)), n = 48; if (d > 0) for (let i = 0; i < n * unit(d * 1.4); i++) { const a0 = i / n * tau, a1 = (i + 1) / n * tau, p = (a, r) => { const x = MID[0] + cos(a) * r, z = MID[2] + sin(a) * r; return [x, ground(x, z) + 8, z]; }, al = 1 - rise(T, 61, 63.5); for (const [r, w] of [[640, 5], [575, 3]]) { seg(c1, P, p(a0, r), p(a1, r), rgba(GREEN, 0.35 * al), 5 * w * P.f / max(200, away(P, p(a0, r)))); seg(c1, P, p(a0, r), p(a1, r), rgba('#d8ffe0', 0.95 * al), 1.6 * w * P.f / max(200, away(P, p(a0, r)))); } if (i % 2) sign(c1, P, GLYPHS[i % 8], p(a0, 607), [-sin(a0) * 20, 0, cos(a0) * 20], [cos(a0) * 18, 0, sin(a0) * 18], '#d8ffe0', 5, al, GREEN); }
+      const w = (T - WORDT - 0.5) * 1500; if (w > 0 && w < 5200) for (const [dr, a] of [[0, 0.9], [-90, 0.45], [-200, 0.25]]) { const r = w + dr; if (r > 60) for (let i = 0; i < 60; i++) { const p = a1 => { const x = cos(a1) * r, z = ZR + sin(a1) * r; return [x, ground(x, z) + 6, z]; }, A = p(i / 60 * tau), Q = p((i + 1) / 60 * tau); seg(c1, P, A, Q, rgba('#ffd8a8', a * (1 - w / 5200)), 26 * P.f / max(300, away(P, A))); } }
+    };
+    const B = beams(lightV(T, F), P.pos); front.B = B; valley(b, P, T, B, X, Y, items, F);
+    if (T >= 52.6) home(items, b, P, B, H.at, H.R, H.s, T > 149);
+    if (P.pos[2] < ZR - 200) { const R = T >= LOCK ? botF() : bot(); for (const n in R.bones) items.push(...faces(b, P, R.bones[n], { at: J[n].at, R: J[n].R, scale: RS }, B, { look: look() })); }
+    if (T < LOCK) items.push(...maskFaces(b, P, M, B)); else { const h = headAt(J), e = rise(T, 137.6, 139), wink = 1 - hold(T, 163.4, 163.6, 163.7, 163.95); if (e > 0) items.push({ d: away(P, h.at) - 34 * RS, draw: () => eyes(b, P, h.at, h.R, RS, e * wink) }); }
+    if (K) items.push(...keyFaces(b, P, K, B));
+    ringItems(items, b, P, T, S, front);
+    // The house's own small circle, under its turf.
+    if (H.up > 0) { const C = add(H.at, [0, -104 * H.s, 0]), n = 20; for (let j = 0; j < n; j++) { const a0 = j / n * tau + T * 0.3, m = add(C, [cos(a0) * 190, 0, sin(a0) * 190]); items.push({ d: away(P, m), draw: () => { const col = FIVE[floor(j / 4)]; hoop(b, P, C, [1, 0, 0], [0, 0, 1], 205 * H.s, a0, a0 + tau / n, 3, '#ffe2a0', 5 * H.s, H.up, gold); hoop(b, P, C, [1, 0, 0], [0, 0, 1], 160 * H.s, a0, a0 + tau / n, 3, tint(col, white, 0.2), 3.4 * H.s, H.up, col); const p = [C[0] + cos(a0 + 0.15) * 183 * H.s, C[1], C[2] + sin(a0 + 0.15) * 183 * H.s]; sign(b, P, GLYPHS[(j * 3) % 8], p, [-sin(a0) * 14, 0, cos(a0) * 14], [cos(a0) * 13, 0, sin(a0) * 13], cream, 3, H.up, 0); } }); } }
+    paint(items); lay(c, () => { for (const f of front) if (typeof f === 'function') f(c); }); air(b, c, P, T, M, S, J, H);
+  }
+  const keyV2 = (T, M) => { if (T >= 52) return keyV(T, M); const q = keyA(T, null, null); return { at: toV(q.at), R: q.R, s: q.s * HK }; };
+  // What hangs in the air over the valley: motes, steam, the bolts between circles, petals, the word.
+  function air(b, c, P, T, M, S, J, H) {
+    const g3 = ringAt(3, T, S), g4 = ringAt(4, T, S), g0 = ringAt(0, T, S);
+    lay(c, () => {
+      for (let i = 0; i < some(90); i++) { const an = noise(i) * tau + T * 0.05, r = 200 + 900 * noise(i + 9), y = lerp(-150, 2000, frac(noise(i + 20) + T * 0.012)), s = P.proj([cos(an) * r, y, 700 + sin(an) * r]); if (s && s[2] > 60) disc(c, s[0], s[1], clamp(3.4 * P.f / s[2], 0.6, 4), rgba(FIVE[i % 5], 0.4 + 0.3 * sin(T * 2 + i))); }
+      const bolt1 = (p, q, a, seed) => { if (a <= 0.02) return; const n = 9; for (let j = 0; j < n; j++) PAINT.thunder(c, P, mid(p, q, j / n), mid(p, q, (j + 1) / n), { N: [0, 1, 0], O: [1, 0, 0], j: j + seed, a, k: 1, flare: 1 }, T); };
+      if (T > 95.8 && T < 97.6) bolt1(on(g4, 1 + T), on(g0, stoneA(g0, HIT)), hold(T, 96, 96.25, 96.8, 97.4), 40);
+      if (T > 112.8 && T < 117) for (const m of [1, 5, 8]) bolt1(on(g4, stoneA(g0, m)), on(g0, stoneA(g0, m)), 0.8 * hold(T, 113 + m * 0.12, 113.8 + m * 0.12, 115.4, 116.6), m * 12);
+      if (T >= LOCK - 0.1 && T < LOCK + 1.6) { const u = go(T, LOCK, LOCK + 1.4), h = headAt(J), s = P.proj(h.at); if (s) { for (const r of [1, 0.72]) hoop(c, P, h.at, app(h.R, [1, 0, 0]), app(h.R, [0, 1, 0]), 90 + 620 * u * r, 0, tau, 50, gold, 10 * (1 - u) + 1, 1 - u, gold); spot(c, P, add(h.at, app(h.R, [0, 0, -1]), 60), 320, gold, 0.7 * (1 - u)); } }
     });
-    for (const [p, col, s] of bottles) { const r = max(2, s); disc(b, p[0], p[1] - r, r, fade(b, p[0] - r, p[1] - r * 2, p[0] + r, p[1], light(col, 0.5), col, deep(col, 0.4))); disc(b, p[0] - r * 0.3, p[1] - r * 1.3, r * 0.25, rgba(white, 0.7)); }
-    // The round window: dawn over the town, the sun rising with the morning; its frame is the key's eight-point star.
-    const wpts = [];
-    for (let j = 0; j < 48; j++) { const s = P.proj([WIN[0] + cos(j / 48 * tau) * WR, WIN[1] + sin(j / 48 * tau) * WR, WIN[2]]); if (s) wpts.push([s[0], s[1]]); }
-    const wc = P.proj(WIN);
-    if (wpts.length > 40 && wc) {
-      const k = F / wc[2], sunUp = st.morning, top = wc[1] - WR * k, bot = wc[1] + WR * k;
-      b.save(); b.beginPath(); for (const p of wpts) b.lineTo(...p); b.closePath(); b.clip();
-      box(b, wc[0] - WR * k, top, 2 * WR * k, 2 * WR * k, fade(b, 0, top, 0, bot, tint('#3a2a70', '#ffd8b0', sunUp), tint('#d4607e', '#fff0d0', sunUp), tint('#ffc27a', '#fff8e8', sunUp)));
-      const sx = wc[0] + 220 * k, sy = wc[1] + lerp(260, 40, sunUp) * k;
-      glow(b, sx, sy, 400 * k, '#ffd090', 0.8); disc(b, sx, sy, 60 * k, '#fff6e0');
-      for (let i = 0; i < 26; i++) {
-        const hx = wc[0] + (i - 13) * 44 * k, hh = (40 + 60 * noise(i + 1200)) * k, hy = bot - 70 * k;
-        box(b, hx - 18 * k, hy - hh, 36 * k, hh + 80 * k, tint('#3a1a3a', '#6a3a5a', sunUp));
-        poly(b, [[hx - 24 * k, hy - hh], [hx, hy - hh - 26 * k], [hx + 24 * k, hy - hh]], tint('#2a1028', '#5a2a4a', sunUp));
-      }
-      if (st.gloom > 0) box(b, wc[0] - WR * k, top, 2 * WR * k, 2 * WR * k, rgba('#2a0838', 0.5 * st.gloom));
-      b.restore();
-      b.save(); b.globalCompositeOperation = 'lighter';
-      line(b, wpts.concat([wpts[0]]), '#6a4020', 20 * k + 2); line(b, wpts.concat([wpts[0]]), rgba(gold, 0.7), 3 * k + 1);
-      for (let j = 0; j < 8; j++) { const a = j / 8 * tau; seg(b, P, WIN, [WIN[0] + cos(a) * WR, WIN[1] + sin(a) * WR, WIN[2]], rgba('#a07040', 0.85), 9 * k + 1); }
-      b.restore();
-      // Shafts of sunlight from the window to the floor.
-      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.18 + 0.6 * sunUp;
-      for (let j = 0; j < 5; j++) {
-        const s0 = P.proj([WIN[0] - 300 + j * 150, WIN[1] + 200, WIN[2] - 20]), s1 = P.proj([-500 + j * 170, 0, -500]);
-        if (s0 && s1) { const w0 = F / s0[2] * 60, w1 = F / s1[2] * 180; poly(c, [[s0[0] - w0, s0[1]], [s0[0] + w0, s0[1]], [s1[0] + w1, s1[1]], [s1[0] - w1, s1[1]]], fade(c, 0, s0[1], 0, s1[1], rgba('#fff0c8', 0.35), rgba('#ffd8a0', 0.15), rgba('#ffd8a0', 0))); }
-      }
-      c.restore();
-    }
+    const steam = (t0, n, i0) => { for (let i = 0; i < n; i++) { const u = go(T, t0 + i * 0.11, t0 + i * 0.11 + 2.6); if (u <= 0 || u >= 1) continue; const p = add(on(g3, i * 0.9 + i0, g3.r * 1.2), [30 * sin(i * 3 + u * 3), 230 * u, 0]), s = P.proj(p); if (s && s[2] > 80) glow(c, s[0], s[1], (70 + 110 * u) * P.f / s[2], '#d8dcf4', 0.42 * sin(PI * min(1, u * 1.15 + 0.05))); } };
+    steam(94.6, 22, 0.4); steam(109, 16, 2);
+    // The word.
+    const w = go(T, WORDT - 0.4, WORDT + 5); if (w > 0 && w < 1) { const h = headAt(J), p = add(h.at, app(h.R, [0, -0.1, -1]), 110 + 1500 * w ** 1.4), S1 = 20 + 760 * w ** 0.8, a = min(1, w * 8) * (1 - rise(w, 0.7, 1)); sign(c, P, WORD, p, [S1, 0, 0], [0, S1, 0], '#fff0c8', S1 * 0.1, a, magenta); hoop(c, P, p, [1, 0, 0], [0, 1, 0], S1 * 1.45, 0, tau, 48, gold, S1 * 0.05, a, magenta); for (let i = 0; i < 16; i++) { const an = i / 16 * tau + T * 0.5; sign(c, P, GLYPHS[i % 8], add(p, [cos(an) * S1 * 1.24, sin(an) * S1 * 1.24, 0]), [-sin(an) * S1 * 0.1, cos(an) * S1 * 0.1, 0], [cos(an) * S1 * 0.1, sin(an) * S1 * 0.1, 0], cream, S1 * 0.024, a, 0); } }
+    // Blossom on the air once the valley has heard it.
+    const bl = rise(T, WORDT + 2, WORDT + 6); if (bl > 0) for (let i = 0; i < some(130); i++) { const f = frac(noise(i + 3) - T * 0.03 * (0.6 + noise(i))), p = [P.pos[0] + (noise(i * 3) - 0.5) * 2400 + 60 * sin(T * 0.8 + i), P.pos[1] - 700 + 1500 * f, P.pos[2] + 150 + 1900 * noise(i * 7)], s = P.proj(p); if (!s) continue; const L = clamp(9 * P.f / s[2], 1, 16), an = T * (1 + noise(i)) + i, sq = cos(T * 2 + i); poly(c, [[s[0] - cos(an) * L, s[1] - sin(an) * L], [s[0] - sin(an) * L * 0.5 * sq, s[1] + cos(an) * L * 0.5 * sq], [s[0] + cos(an) * L, s[1] + sin(an) * L], [s[0] + sin(an) * L * 0.5 * sq, s[1] - cos(an) * L * 0.5 * sq]], rgba(i % 2 ? '#ffb8dc' : '#ff94c8', 0.85 * bl * sin(PI * f))); }
+    if (T > 150) lay(c, () => spot(c, P, add(H.at, [0, -110, 0]), 330, gold, 0.3 * H.up));
   }
-  // Act 3's camera: down from the dome through the candles, low for the seal, round the circle for the cast, in close
-  // for the mask, high and wide for the frost, then back for the flame and the morning.
-  const SH3 = [
-    [0, [0, 1480, -260], [0, 600, 420]],
-    [4.5, [-460, 1280, -880], [0, 640, 120]],
-    [9, [-640, 760, -820], [0, 520, 60]],
-    [13.6, [-300, 1080, -1040], [0, 560, 160]],
-    [19, [420, 1000, -980], [0, 700, 80]],
-    [22.4, [120, 1060, -560], [0, 990, 0]],
-    [25.4, [0, 1060, -660], [0, 880, 0]],
-    [28.6, [0, 1500, -1040], [0, 420, 200]],
-    [33, [-240, 1150, -1040], [0, 620, 300]],
-    [40, [-120, 1100, -1060], [0, 620, 300]],
-    [48, [80, 1060, -1060], [100, 540, 200]],
-  ];
-  // Pages that fly off the shelves and wheel round the robot during the cast.
-  const PAGES = Array.from({ length: 260 }, (_, i) => ({ a0: noise(i + 1800) * tau, h0: 120 + noise(i + 1801) * 1250, sp: 0.5 + noise(i + 1802) * 0.9, rr: 360 + noise(i + 1803) * 520, hh: 80 + noise(i + 1804) * 1150, d: noise(i + 1805) * 0.55, seed: i }));
-  function pages(b, c, P, t, u) {
-    if (u <= 0) return;
-    const bins = [[], []];
-    for (const pg of PAGES) {
-      const k = rise(u, pg.d, pg.d + 0.4);
-      if (k <= 0) continue;
-      const an = pg.a0 + t * pg.sp * 0.7 * k, W = [cos(pg.a0) * HR * 0.96, pg.h0, sin(pg.a0) * HR * 0.96], O = [cos(an) * pg.rr, pg.hh + 70 * sin(t * 1.3 + pg.seed), sin(an) * pg.rr];
-      const p = mix3(W, O, k), fl = sin(t * 7 + pg.seed) * 0.9, e1 = [-sin(an) * 14, 0, cos(an) * 14], e2 = [cos(an) * 9 * fl, 18, sin(an) * 9 * fl];
-      const q = [add3(add3(p, e1), e2, -1), add3(add3(p, e1, -1), e2, -1), add3(add3(p, e1, -1), e2), add3(add3(p, e1), e2)].map(v => P.proj(v));
-      if (q.some(v => !v || v[2] < 260)) continue;
-      bins[p[2] < 0 ? 1 : 0].push(q);
-    }
-    [b, c].forEach((ctx, j) => {
-      if (!bins[j].length) return;
-      ctx.beginPath();
-      for (const q of bins[j]) { ctx.moveTo(q[0][0], q[0][1]); ctx.lineTo(q[1][0], q[1][1]); ctx.lineTo(q[2][0], q[2][1]); ctx.lineTo(q[3][0], q[3][1]); ctx.closePath(); }
-      ctx.fillStyle = rgba('#f6ead2', 0.85); ctx.fill(); ctx.strokeStyle = rgba(gold, 0.5); ctx.lineWidth = 1; ctx.stroke();
-    });
+  const LATER = [landM, HUTS, TREES, hutM, homeM, sodM, crowns, trunk1, winL, leafL, bot, botF, stoneM, TILTS];
+  function frameAt(b, c, T, X, Y, o = {}) {
+    seen = { x0: -X - 10, y0: -Y - 10, x1: X + 10, y1: Y + 10, px: b.canvas ? b.canvas.width / (2 * X) : 1 };
+    const lens = { f: 700, near: 6 }; let v = (T < ACT2 ? camA : camV)(T), j = 0; for (const h of HITS) j += thud(T, h, 0.6); if (j) { v = v.slice(); const k = T < ACT2 ? 2.2 : 9; v[1] += j * k; v[4] += j * k * 0.6; }
+    const P = aim(v.slice(0, 3), v.slice(3), 0, lens);
+    if (T < ACT2) attic(b, c, T, P, o.from, g => { const w = v, a = toV(w.slice(0, 3)), d = toV(w.slice(3)); outdoors(g, g, T, aim(a, d, 0, lens), X, Y); });
+    else outdoors(b, c, T, P, X, Y);
   }
-  // Each of the five raises a column of their element from their point of the circle while they cast.
-  function column(c, P, p, i, t, a) {
-    if (a <= 0) return;
-    const col = members[i], top = 1000;
-    c.save(); c.globalAlpha *= a; c.globalCompositeOperation = 'lighter';
-    const b0 = P.proj(p), b1 = P.proj([p[0], top, p[2]]);
-    if (b0 && b1) { const w0 = F / b0[2] * 60; poly(c, [[b0[0] - w0, b0[1]], [b0[0] + w0, b0[1]], [b1[0] + w0 * 0.3, b1[1]], [b1[0] - w0 * 0.3, b1[1]]], fade(c, 0, b0[1], 0, b1[1], rgba(col, 0.35), rgba(col, 0.12), rgba(col, 0))); }
-    if (i === 0) for (let j = 0; j < 7; j++) { const h = frac(t * 0.5 + j / 7) * top, s = P.proj([p[0] + 30 * sin(t * 3 + j), h, p[2]]); if (s) flame(c, s[0], s[1], clamp(F / s[2] * 110 * (1 - h / top * 0.6), 6, 200), 1, t, j, [red, ember, '#fff4d8']); }
-    if (i === 1 && floor(t * 8) % 2) { const s0 = P.proj(p), s1 = P.proj([p[0] * 0.2, top, p[2] * 0.2]); if (s0 && s1) zap(c, s1[0], s1[1], s0[0], s0[1], floor(t * 8) * 7, 1, '#fff2a0'); }
-    if (i === 2 || i === 3) for (let band = 0; band < (i === 2 ? 2 : 4); band++) {
-      const pts = [];
-      for (let q = 0; q <= 40; q++) { const an = q * (i === 2 ? 0.35 : 0.5) + t * (i === 2 ? 2 : 4) + band * tau / (i === 2 ? 2 : 4), s = P.proj([p[0] + cos(an) * 80, q * top / 40, p[2] + sin(an) * 80]); if (s) pts.push([s[0], s[1]]); }
-      if (pts.length > 2) { if (i === 2) { line(c, pts, rgba(col, 0.35), 18); line(c, pts, rgba(ice, 0.7), 3); } else ribbon(c, pts, 10, col, 0.9); }
-    }
-    if (i === 4) for (let j = 0; j < 8; j++) {
-      const an = j / 8 * tau + t * 1.4, h = frac(t * 0.3 + j / 8) * top, s = P.proj([p[0] + cos(an) * 90, h, p[2] + sin(an) * 90]);
-      if (!s) continue;
-      const r = clamp(F / s[2] * 22, 3, 40), ro = t * 2 + j;
-      c.globalCompositeOperation = 'source-over';
-      poly(c, [polar(s[0], s[1], ro, r), polar(s[0], s[1], ro + 2, r * 0.7), polar(s[0], s[1], ro + 3.4, r)], fade(c, s[0] - r, s[1] - r, s[0] + r, s[1] + r, '#c8ffb0', '#3a7a4a', '#0e2a1a'));
-      c.globalCompositeOperation = 'lighter';
-      glow(c, s[0], s[1], r * 2, green, 0.4);
-    }
-    c.restore();
-  }
-  async function land({ robot }) {
-    const m = robot.getScreenCTM();
-    if (!m) return;
-    const sc = theatre(), { X, Y, k, place, vector, shoot } = sc;
-    const frame = vector(root.SentaiRobot.render(25), -200, -223, 400, 560), guard = guardPiece(sc);
-    const key = vector(root.SentaiKeys.renderKey('magiranger', 'after'), -120, -106, 240, 545);
-    const keyAt = [-min(X - 140, 330), -Y + 280], fx = clamp(X / 760, 0.55, 1);
-    const PT = [0, 1, 2, 3, 4].map(i => { const an = PI / 2 + i * tau / 5; return [cos(an) * 520 * fx, 0, sin(an) * 520]; });
-    const TABLE = [520 * fx, 0, -260];
-    await shoot(48000, (b, c, t) => {
-      const fadeOut = rise(t, 41.5, 48), show = 1 - fadeOut;
-      b.globalAlpha = c.globalAlpha = show;
-      const quake = 8 * gate(t, 6, 7, 12, 13) + 10 * gate(t, 22.2, 22.3, 22.6, 23.4);
-      const cp0 = track(SH3, t, 1), camPos = [cp0[0] * fx + (noise(floor(t * 40)) - 0.5) * quake, cp0[1] + (noise(floor(t * 40) + 3) - 0.5) * quake, cp0[2]];
-      const lk = track(SH3, t, 2), P = aim(camPos, [lk[0] * fx, lk[1], lk[2]], 0.05 * sin(t * 0.3) * gate(t, 12, 14, 30, 32));
-      const st = { gloom: gate(t, 6, 9, 24, 30), morning: rise(t, 30, 46) };
-      hall(b, c, P, X, Y, t, st);
-      // The floor circle with its five points, and the seal trying to open under it.
-      const pull = rise(t, 6, 10) * (1 - rise(t, 24, 27) * 0.5) * (1 - rise(t, 29.2, 31.4));
-      if (pull > 0) spellCircle(b, P, { at: [0, 3, 0], r: 400 * pull, col: seal, a: 1, spin: -0.2, seed: 3, fill: 0.3 * pull, w: 1.3 }, t);
-      const ptsLit = PT.map((p, i) => [members[i], rise(t, 14 + i * 0.4, 14.6 + i * 0.4)]);
-      spellCircle(b, P, { at: [0, 5, 0], r: 520, col: gold, a: 0.5 + 0.5 * rise(t, 1, 4), lit: 0.4 + 0.6 * rise(t, 14, 17), spin: 0.12, seed: 1, points: ptsLit, w: 1.3 }, t);
-      // White frost circle descending to close the seal for good.
-      const descend = rise(t, 27, 30), frostA = gate(t, 27, 27.6, 33, 35);
-      if (frostA > 0) spellCircle(b, P, { at: [0, lerp(1400, 8, descend), 0], r: 480, col: frost, a: frostA, spin: 0.7, seed: 6, fill: 0.2 * descend }, t);
-      const fr = phase(t, 29.4, 32);
-      if (fr > 0 && fr < 1) {
-        b.save(); b.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 70; i++) { const an = noise(i + 1300) * tau, rr = 640 * fr * (0.6 + 0.5 * noise(i + 1301)), s = P.proj([cos(an) * rr, 3, sin(an) * rr]); if (s) { const L = F / s[2] * (20 + 30 * noise(i + 1302)); poly(b, [[s[0], s[1] - L], [s[0] + L * 0.2, s[1]], [s[0], s[1] + L * 0.2], [s[0] - L * 0.2, s[1]]], rgba(ice, 0.7 * (1 - fr))); } }
-        b.restore();
-      }
-      // Dark tendrils rise from the seal round the robot's legs, then burn away in the gaze.
-      const tendA = gate(t, 7, 9, 24, 26.4);
-      if (tendA > 0) for (let i = 0; i < 12; i++) {
-        const an = i / 12 * tau, pts = [];
-        for (let q = 0; q <= 14; q++) { const h = q / 14 * 700 * tendA, rr = 380 * (1 - q / 18) + 30 * sin(t * 2 + q * 0.6 + i); const s = P.proj([cos(an + q * 0.12 + 0.2 * sin(t + i)) * rr, h, sin(an + q * 0.12) * rr]); if (s) pts.push([s[0], s[1]]); }
-        if (pts.length > 2) { const front = sin(an) < 0 ? c : b; line(front, pts, rgba('#1a0626', 0.85 * tendA), 14); line(front, pts, rgba(seal, 0.6 * tendA), 3); }
-      }
-      // The dark knight rises out of the seal behind the robot, huge, and burns away in the gold gaze.
-      const kn = gate(t, 7, 9.5, 24.6, 27), kDis = phase(t, 24.6, 27.4), KP = [80, lerp(-500, 0, rise(t, 7, 11)), 560];
-      if (kn > 0) {
-        const q = P.proj(KP);
-        if (q) {
-          const s = F / q[2] * 1250 / 360;
-          b.save(); b.globalAlpha *= kn * 0.9; glow(b, q[0], q[1] - 450 * s, 700 * s, violet, 0.7);
-          b.beginPath(); b.rect(-X - 400, -Y - 400, 2 * X + 800, q[1] + Y + 400); b.clip();
-          rider(b, q[0], q[1], s, t, 0.15, 0, 0.5 + 0.5 * rise(t, 10, 12)); b.restore();
-          if (kDis > 0 && kDis < 1) { b.save(); b.globalCompositeOperation = 'lighter'; for (let i = 0; i < 120; i++) { const an = noise(i + 1900) * tau, rr = 340 * s * (0.3 + noise(i + 1901)) + kDis * 300 * s; disc(b, ...polar(q[0], q[1] - 200 * s, an, rr), 2 + 3 * (1 - kDis), rgba(i % 2 ? seal : gold, 1 - kDis)); } b.restore(); }
-        }
-      }
-      // The robot frame stands in the circle; then it eases into the real bay.
-      const A = P.proj([0, 722, 0]), z0 = A ? F * (1200 / 560) / A[2] : 1;
-      const z = lerp(z0, m.a / k, fadeOut), x = lerp(A ? A[0] : 0, (m.e + 200 * m.a) / k - X, fadeOut), y = lerp(A ? A[1] : 40, (m.f + 223 * m.d) / k - Y, fadeOut);
-      place(frame, x, y, z, 0, show);
-      const faceAt = [x, y - 142 * z];
-      // The five take their points and cast; beams of their colours climb to the face guard.
-      PT.forEach((p, i) => {
-        const q = P.proj(p);
-        if (!q) return;
-        const s = F / q[2] * 1.3, on = rise(t, 10 + i * 0.35, 11 + i * 0.35), cast = gate(t, 14 + i * 0.4, 14.8 + i * 0.4, 23.6, 25);
-        const ctx = p[2] > 60 ? b : c;
-        if (on > 0 && on < 1) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ring(ctx, q[0], q[1], F / q[2] * 120 * on, rgba(members[i], 1 - on), 4); ctx.restore(); }
-        ctx.save(); ctx.globalAlpha *= on;
-        glow(ctx, q[0], q[1] - 100 * s, 160 * s, members[i], 0.35);
-        mage(ctx, q[0], q[1], s, members[i], 1, t, { seed: i * 3, arm: max(0.25, cast), wand: true });
-        ctx.restore();
-        if (cast > 0) {
-          const hand = [q[0] + (25 + 50) * s * 0.3, q[1] - 280 * s], pts = [];
-          for (let j = 0; j <= 16; j++) pts.push(curve(hand, [lerp(hand[0], faceAt[0], 0.5) + (i - 2) * 80, min(hand[1], faceAt[1]) - 120], faceAt, j / 16 * rise(t, 14 + i * 0.4, 15.2 + i * 0.4)));
-          c.save(); c.globalCompositeOperation = 'lighter';
-          line(c, pts, rgba(members[i], 0.35 * cast), 16); line(c, pts, rgba(white, 0.7 * cast), 2.5);
-          c.restore();
-        }
-      });
-      // Element columns at the points, three gold rings rising round the robot, and the pages of the shelves.
-      PT.forEach((p, i) => column(p[2] > 60 ? b : c, P, p, i, t, gate(t, 14 + i * 0.4, 15 + i * 0.4, 23.6, 25.4)));
-      for (let j = 0; j < 3; j++) {
-        const up = rise(t, 15 + j * 0.6, 18 + j * 0.6), lockR = rise(t, 22.2, 22.8), ra = gate(t, 15 + j * 0.6, 16 + j * 0.6, 31, 34);
-        if (ra <= 0) continue;
-        const o = { at: [0, lerp(10, 260 + j * 330, up), 0], r: (380 - j * 60) * (1 - 0.2 * lockR), col: j === 1 ? magenta : gold, spin: (j % 2 ? -0.9 : 0.8) * (1 - 0.7 * lockR), seed: j + 4, fill: 0.08 + 0.2 * gate(t, 22.2, 22.4, 22.8, 24) };
-        spellCircle(b, P, Object.assign({ a: ra }, o), t); spellCircle(c, P, Object.assign({ a: ra * 0.35, halo: 0 }, o), t);
-      }
-      pages(b, c, P, t, phase(t, 13, 19) * (1 - rise(t, 36, 42)));
-      const wave = phase(t, 22.3, 24.2);
-      if (wave > 0 && wave < 1) { spellCircle(b, P, { at: [0, 6, 0], r: 60 + HR * wave, col: gold, a: 1 - wave, runes: 0, spin: 0, w: 3 }, t); c.save(); c.globalCompositeOperation = 'lighter'; box(c, -X, -Y, 2 * X, 2 * Y, rgba('#ffe8b0', 0.25 * (1 - wave))); c.restore(); }
-      // Candles over the hall: lit one by one, dimmed by the seal, out in the morning.
-      c.save(); c.globalCompositeOperation = 'lighter';
-      for (const cd of candles) {
-        const p = add3(cd.p, [0, 14 * sin(t * 0.8 + cd.seed), 0]), s = P.proj(p);
-        if (!s) continue;
-        const on = rise(t, 0.5 + cd.seed * 0.08, 1 + cd.seed * 0.08) * (1 - 0.6 * st.gloom) * (1 - rise(t, 40 + cd.seed * 0.05, 42 + cd.seed * 0.05)), kk = F / s[2];
-        box(c, s[0] - 4 * kk, s[1], 8 * kk, 26 * kk, rgba('#f4e8d0', 0.5));
-        if (on > 0) flame(c, s[0], s[1], 22 * kk, on, t, cd.seed, ['#ff9a4a', ember, '#fff4d8']);
-      }
-      c.restore();
-      // The table with five cups, steaming in the morning light.
-      const tq = [[-150, 300, -90], [150, 300, -90], [150, 300, 90], [-150, 300, 90]].map(o => add3(TABLE, o));
-      face(b, P, tq, q => vfade(b, q, '#4a2a18', '#8a5a30', '#b07a48'));
-      for (const o of [[-130, -70], [130, -70], [130, 70], [-130, 70]]) seg(b, P, add3(TABLE, [o[0], 0, o[1]]), add3(TABLE, [o[0], 300, o[1]]), '#3a2010', 6);
-      members.forEach((col, i) => {
-        const p = add3(TABLE, [(i - 2) * 56, 300, 0]), s = P.proj(p);
-        if (!s) return;
-        const kk = F / s[2];
-        path(c, `M${s[0] - 16 * kk} ${s[1] - 30 * kk} L${s[0] + 16 * kk} ${s[1] - 30 * kk} L${s[0] + 12 * kk} ${s[1]} L${s[0] - 12 * kk} ${s[1]}Z`, fade(c, s[0] - 16 * kk, 0, s[0] + 16 * kk, 0, deep(col, 0.4), col, light(col, 0.5)));
-        const steam = 0.3 + 0.7 * st.morning;
-        for (let j = 0; j < 2; j++) { const pts = []; for (let q = 0; q <= 8; q++) pts.push([s[0] + (j - 0.5) * 10 * kk + 5 * kk * sin(t * 2 + q * 0.7 + i + j), s[1] - 34 * kk - q * 8 * kk]); line(c, pts, rgba(white, 0.3 * steam), 2.5 * kk); }
-      });
-      // The face guard comes down through the hall, waits, then the spell sets it and the robot's eyes open in gold.
-      const arrive = rise(t, 1, 7), fit = rise(t, 20, 22.4), hover = [faceAt[0] + 180 * z, faceAt[1] - 200 * z + 12 * sin(t * 1.6)];
-      let gp = mix([X * 0.4, -Y - 120], hover, arrive);
-      gp = mix(gp, faceAt, fit);
-      glow(c, ...gp, 120 * z, gold, 0.4 * (1 - fit) + 0.8 * gate(t, 22, 22.4, 22.6, 24));
-      place(guard, ...gp, lerp(2.2, 1, fit) * z, (1 - fit) * 0.2 * sin(t * 1.4), show);
-      const lock = phase(t, 22.3, 23.4);
-      if (lock > 0 && lock < 1) { ring(c, ...faceAt, 30 + 260 * lock, rgba(gold, 1 - lock), 8 * (1 - lock)); ring(c, ...faceAt, 20 + 180 * lock, rgba(white, 1 - lock), 3); }
-      const eyesOn = rise(t, 23, 24) * show, gaze = gate(t, 24, 24.6, 27.4, 29);
-      for (const d of sides) {
-        const e = [x + d * 6 * z, y - 149 * z];
-        if (eyesOn > 0) { glow(c, e[0], e[1], 30 * z + 12, gold, eyesOn); disc(c, e[0], e[1], 2.2 * z, rgba(white, eyesOn)); }
-        if (gaze > 0) { const target = P.proj([d * 60, 4, 60]); if (target) { c.save(); c.globalCompositeOperation = 'lighter'; line(c, [e, [target[0], target[1]]], rgba(gold, 0.4 * gaze), 18); line(c, [e, [target[0], target[1]]], rgba(white, 0.8 * gaze), 3); glow(c, target[0], target[1], 120, gold, gaze); c.restore(); } }
-      }
-      // A white shape in the window's light while the frost circle falls.
-      const wf = gate(t, 27, 28, 31, 32.6), wq = P.proj([WIN[0] - 260, WIN[1] - 360, WIN[2] - 60]);
-      if (wf > 0 && wq) { b.save(); b.globalAlpha *= wf * 0.7; glow(b, wq[0], wq[1] - 90, 260, ice, 0.7); mage(b, wq[0], wq[1], F / wq[2] * 0.85, '#f4faff', 1, t, { seed: 9, capeCol: '#c8dcf0', arm: 0.6, wand: true }); b.restore(); }
-      // The key: its flame burns tall, sparks rain, and one colourless spark beyond the five circles it and drifts away.
-      const kOn = rise(t, 32, 33.4) * show, kz = 0.42, fA = [keyAt[0], keyAt[1] + 30 * kz];
-      if (kOn > 0) {
-        const tall = rise(t, 32.6, 34.6);
-        flame(c, fA[0], fA[1], (24 + 150 * tall) * kz * 2, kOn * 0.9, t, 0);
-        sparks(c, fA[0], fA[1] - 200 * kz * tall, 420 * kz, t, 70, kOn * gate(t, 33, 34, 40, 42), 7);
-        c.save(); c.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 90; i++) { const q = frac(noise(i + 1400) + t * (0.15 + 0.1 * noise(i + 1401))), px = (noise(i + 1402) - 0.5) * 2.2 * X, py = -Y + q * 2 * Y; disc(c, px, py, 1.5 + 2 * noise(i + 1403), rgba(i % 2 ? magenta : gold, 0.6 * (1 - q) * gate(t, 33.4, 34.6, 39, 41))); }
-        c.restore();
-        [0, 1, 2, 3, 4].forEach(i => { const mk = [keyAt[0] + kz * (i - 2) * 22, keyAt[1] + kz * 80], who = MARK.indexOf(i); glow(c, mk[0], mk[1], 30, members[who], kOn); disc(c, mk[0], mk[1], 7.5 * kz, rgba(light(members[who], 0.3), kOn)); });
-        const orbit = phase(t, 37.6, 42.2);
-        if (orbit > 0 && orbit < 1) {
-          const an = -PI / 2 + orbit * 3.2 * tau, rr = 150 * kz * 2, drift = rise(orbit, 0.7, 1);
-          let sp = polar(fA[0], fA[1] - 60 * kz, an, rr);
-          if (wc3(P)) sp = mix(sp, wc3(P), drift);
-          c.save(); c.globalCompositeOperation = 'lighter'; glow(c, ...sp, 40, '#e8e8f0', 1 - drift * 0.7); disc(c, ...sp, 3.5, rgba(white, 1 - drift * 0.5)); c.restore();
-        }
-        place(key, ...keyAt, kz, 0, kOn);
-      } else place(key, ...keyAt, kz, 0, 0);
-      // Dust motes in the window light.
-      c.save(); c.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 160; i++) { const p = [(noise(i + 1500) - 0.5) * 1400, frac(noise(i + 1501) + t * 0.02 * (0.5 + noise(i + 1502))) * 1300, -200 + noise(i + 1503) * 900], s = P.proj(p); if (s) disc(c, s[0], s[1], clamp(F / s[2] * 2.4, 0.5, 3), rgba('#ffe8c0', 0.35 * (0.4 + 0.6 * st.morning) * (0.5 + 0.5 * sin(t + i)))); }
-      c.restore();
-      if (st.gloom > 0) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#1a0626', 0.25 * st.gloom));
-      if (t < 2.5) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#2a0c22', 1 - rise(t, 0, 2.5)));
-    }).finished;
-  }
-  const wc3 = P => { const s = P.proj([WIN[0] + 200, WIN[1] + 200, WIN[2]]); return s ? [s[0], s[1]] : null; };
 
+  // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
+  function play(stage, ms, t0, rate, frame, end) {
+    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Magiranger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 1.6); }, end);
+  }
+  // Keeps an act's last picture on the page until the next act's stage is up.
+  let kept = null; const release = () => { kept?.(); kept = null; };
+  function keep(...planes) {
+    const page = pageLayer(); if (!page) return; const host = svgEl('foreignObject', { width: innerWidth, height: innerHeight }, page), still = document.createElement('canvas');
+    still.width = planes[0].canvas.width; still.height = planes[0].canvas.height; still.style.cssText = 'width:100%;height:100%;display:block'; for (const p of planes) still.getContext('2d')?.drawImage(p.canvas, 0, 0);
+    host.appendChild(still); const drop = () => page.remove(); kept = drop; setTimeout(drop, 4000);
+  }
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const flight = { duration: 41000, wake: false, trail, land };
+  // The picture comes up out of the page, and at the end the bay comes back through it.
+  const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
+  function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
+  // Models are made before the shot that needs them, one each frame, so no cut and no frame waits.
+  const FIRST = [keyArt, keyMesh, M1, tableM, topFace, lowBook, pages, upBook, claspM, mugM, candleM, stoolM, cauldronM, broomM, globeM, trunkM, pileM, caseM, CASES, frameM, LEAF, RUNES];
+  const READY = [...FIRST, flyM, FLY, maskMesh, look, pagePic, ...LATER];
+  let done1 = 0; const prepare = () => { if (done1 < READY.length) { const f = READY[done1++]; try { f(); } catch { /* it is made again where it is used */ } } };
+  async function charge({ rotor }) {
+    while (done1 < FIRST.length) prepare();
+    const st = theatre(), { X, Y, k } = st, r = rotor.getBoundingClientRect(), from = { x: (r.left + r.width / 2) / k - X, y: (r.top + r.height / 2) / k - Y, w: r.width / k }; let last;
+    await play(st, ACT2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; if (T > 1.2) prepare(); frameAt(b, c, T, X, Y, { from }); veil(b, c, T, X, Y); }).finished;
+    if (last) keep(...last);
+  }
+  function trail({ pieces, duration }) {
+    const st = theatre(), { X, Y } = st; for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
+    const job = play(st, duration, ACT2, (ACT3 - ACT2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
+    return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
+  }
+  async function arrive() {
+    const st = theatre(), { X, Y } = st; let first = true;
+    await play(st, (END - ACT3) * 1000, ACT3, 1, (b, c, T) => { if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
+  }
+  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.magiranger = {
+    models: LITE ? 'light' : 'full',
+    bench: { covers: true, moments: [5, 24, 36, 62, 78, 98, 122, 146, 162], ready: () => { while (done1 < READY.length) prepare(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
