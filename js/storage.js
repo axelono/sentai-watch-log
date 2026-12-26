@@ -14,6 +14,11 @@ export const sampleEpisode = params.has('sample') && /^\d+$/.test(params.get('ep
 const made = ['boukenger', 'bioman', 'lupat', 'denziman', 'sunvulcan', 'goggle-v', 'dynaman'];
 export const sampleRanking = params.has('sample') && /^\d+$/.test(params.get('ranked') ?? '') ? (rankings, seasons) => [...new Set([...made, ...rankings, ...seasons.map(s => s.id)])].slice(0, +params.get('ranked')) : null;
 
+// ?book=sunvulcan on the sample page: that season is the one being watched, with everything before it finished, so its logbook
+// lies on the screen and the finished ones are in the vault
+const book = params.has('sample') ? params.get('book') : null;
+export const sampleBook = book && (seasons => { const at = seasons.findIndex(s => s.id === book); if (at >= 0) seasons.forEach((s, i) => { s.status = i < at ? 'done' : i === at ? 'watching' : 'planned'; s.watched = i < at ? s.episodes : i === at ? 13 : 0; }); });
+
 // The log as it is on the server now. no-cache: the browser asks whether its copy is still good, never just uses it.
 export const fetchLog = () => fetch(dataFile, { cache: 'no-cache' });
 
@@ -50,7 +55,8 @@ export function installationsSinceLastVisit(completed) {
   } catch {
     // A missing or unreadable snapshot starts a fresh visit.
   }
-  if (!Array.isArray(seen) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // ?book= changes which seasons are finished on the sample page: nothing was finished since the last look at it
+  if (sampleBook || !Array.isArray(seen) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     rememberInstalled(completed);
     return [];
   }

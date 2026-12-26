@@ -1,6 +1,7 @@
 // Everything the HQ draws: roll-call progress, the Hangar scene and workbench, the rack slots
 // and the season details panel. Nothing here moves; animations.js does the moving.
 import { byId, element } from './dom.js';
+import { shelveBook } from './logbook.js';
 import { countUp } from './animations.js';
 import { JOBS, jobOf, piece, pieceReady, layOut } from './partwork.js';
 
@@ -159,12 +160,13 @@ export function rackSlot(season, {installed, installing}) {
   key.setAttribute('aria-hidden', 'true');
   key.innerHTML = SentaiKeys.renderKey(season.id, installed ? 'after' : 'empty');
   button.append(key, element('span', season.short ?? season.title), element('small', installing ? 'Installing…' : legend));
+  if (installed) shelveBook(button, season);
   return button;
 }
 
 // Season details: chips for year, era, status and rank (coloured by data-kind), the episode bar,
 // the robot part, the install button and the specials that follow the season.
-export function renderDetails(season, {installed, launch = false, rank, partName, related, onReplay}) {
+export function renderDetails(season, {installed, launch = false, rank, partName, related, logbook, onReplay}) {
   const details = byId('details');
   const chip = (text, kind) => {
     const node = element('span', text);
@@ -190,6 +192,7 @@ export function renderDetails(season, {installed, launch = false, rank, partName
   replay.type = 'button';
   replay.className = 'console-btn replay';
   replay.onclick = onReplay;
+  if (logbook) details.append(logbook);
   details.append(replay);
   details.append(element('h4', 'Specials'));
   if (!related.length) details.append(element('p', 'No specials logged for this season.'));

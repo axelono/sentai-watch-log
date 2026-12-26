@@ -1,0 +1,30 @@
+// What the mechanics scribbled in the book (Axel, 2026-12-26: "like if someone actually found the book and scribbled on notes, it
+// has to look unintentional"). Small, quick and crooked: a doodle beside a word, a game of noughts and crosses, a pencil being
+// tried out. They draw only what Axel's own line beside them mentions, nothing from an episode he hasn't talked about.
+// bake.mjs turns them into assets/logbook/sketch-<name>.webp; data/logbook.json says where on the page each one landed.
+const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const p = (d, w = 2.6, more = '') => `<path d="${d}" stroke-width="${w}" ${more}/>`, c = (x, y, r, w = 2.6, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r * 0.94).toFixed(1)}" stroke-width="${w}" ${more}/>`;
+const dot = (x, y, r = 2.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#3d3e44" stroke="none"/>`, word = (x, y, t, s = 26, a = 0) => `<text x="${x}" y="${y}" font-family="Caveat" font-weight="700" font-size="${s}" fill="#3d3e44" stroke="none" transform="rotate(${a} ${x} ${y})">${t}</text>`;
+const K = 2.6; // pixels to a unit
+const sketch = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" width="${w * K}" height="${h * K}" xmlns="http://www.w3.org/2000/svg"><defs><filter id="pencil" x="-.05" y="-.05" width="1.1" height="1.1"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="5" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="6" xChannelSelector="R" yChannelSelector="G" result="s"/><feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="2" seed="2" result="g"/><feColorMatrix in="g" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4.200 3.150" result="a"/><feComposite in="s" in2="a" operator="in"/></filter></defs><g filter="url(#pencil)" fill="none" stroke="#3d3e44" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
+
+export const SKETCHES = {
+  run: () => sketch(110, 70, c(74, 13, 8) + p('M70 21 Q62 34 58 44 M66 28 L80 34 L90 26 M64 30 L50 28 L44 38 M58 44 L72 50 L70 64 L78 64 M58 44 L46 54 L32 50 M32 50 l-3 6') + p('M6 22 h32 M12 34 h22 M4 60 h20', 2)),
+  bubbles: () => sketch(64, 170, c(34, 132, 24) + dot(27, 126) + dot(41, 125) + p('M25 138 q9 14 19 0 Z') + c(18, 86, 11) + c(46, 66, 8, 2.2) + c(24, 44, 6, 2.2) + c(40, 24, 4, 2) + c(28, 8, 2.6, 1.8) + p('M20 118 q4 -6 9 -7 M12 81 q2 -4 6 -4', 1.8)),
+  hat: () => sketch(46, 50, p('M6 44 L24 8 L40 42 Q22 48 6 44') + p('M14 29 l17 -3 M10 37 l26 -4', 1.8) + p('M24 8 l-5 -5 M24 8 l1 -7 M24 8 l7 -4', 2)),
+  dummy: () => sketch(96, 84, `<g transform="rotate(28 50 42)">${p('M38 32 q12 -5 24 0 q3 18 0 32 q-12 5 -24 0 q-3 -14 0 -32') + c(50, 18, 11) + p('M44 14 l5 5 M49 14 l-5 5 M52 14 l5 5 M57 14 l-5 5', 1.8) + p('M38 36 L20 24 M62 36 L80 22 M42 65 L34 80 M57 65 L68 78') + p('M50 34 v28', 1.6, 'stroke-dasharray="3 3"')}</g>` + p('M6 58 l10 -4 M8 70 l12 -2 M14 46 l8 0', 2)),
+  boom: () => sketch(92, 76, p('M10 66 q-8 -14 8 -18 q-4 -18 16 -16 q6 -18 22 -8 q18 -4 16 14 q16 2 12 18 q4 8 -4 12') + p('M30 64 q-2 -12 10 -12 q8 -10 16 2 q12 2 6 12', 2) + p('M46 12 v-9 M20 20 l-7 -7 M74 18 l7 -7', 2.2) + word(38, 47, '$', 20, -8)),
+  masks: () => sketch(120, 62, [22, 64, 104].map((x, i) => p(`M${x - 13} 24 q0 -14 13 -14 q13 0 13 14 q0 18 -13 22 q-13 -4 -13 -22 M${x - 10} 14 l-4 -9 l8 5 M${x + 10} 14 l4 -9 l-8 5`) + dot(x - 5, 25) + dot(x + 5, 25) + p(`M${x - 5} 36 h10`, 2) + (i === 1 ? p(`M${x - 11} 40 l19 -26 M${x - 6} 44 l19 -25`, 1.4) : '')).join('') + p('M38 60 l8 -3 M80 58 l8 1', 1.6)),
+  stick: () => sketch(150, 26, p('M6 17 L138 6 q6 0 6 4 q0 4 -6 4 L7 23 q-4 -2 -1 -6') + p('M20 16 l1 6 M26 15 l1 7 M32 15 l1 6', 2)),
+  throw: () => sketch(230, 120, p('M6 112 Q50 26 120 24 Q176 24 214 60', 2, 'stroke-dasharray="7 8"') + `<g transform="rotate(-38 62 52)" opacity=".5">${p('M42 48 h40 v7 h-40 Z', 2.2)}</g><g transform="rotate(24 142 24)" opacity=".75">${p('M120 20 h44 v7 h-44 Z', 2.4)}</g><g transform="rotate(68 212 62)">${p('M188 58 h48 v8 h-48 Z', 2.8)}</g>`),
+  landed: () => sketch(90, 44, `<g transform="rotate(9 40 22)">${p('M-10 18 h72 q5 4 0 8 h-72') + p('M52 18 v8 M46 18 v8', 1.8)}</g>` + p('M74 14 l8 -6 M78 26 l10 0 M72 38 l7 5', 2)),
+  phone: () => sketch(84, 74, p('M12 20 q-2 -12 10 -13 h40 q12 1 10 13 l-12 2 l-2 -6 h-32 l-2 6 Z') + p('M22 26 h40 q14 18 15 42 h-70 q1 -24 15 -42') + dot(33, 36) + dot(51, 36) + p('M26 31 l8 3 M58 31 l-8 3', 2) + p('M18 48 h48 l-4 14 h-40 Z M18 48 l5 7 l5 -7 l5 7 l5 -7 l5 7 l5 -7 l5 7 l5 -7 l5 7 l3 -7', 2)),
+  film: () => sketch(40, 150, p('M8 4 L6 146 M32 5 L31 147', 2.4) + range(8, i => p(`M7 ${8 + i * 18} h4 v6 h-4 M32 ${8 + i * 18} h-4 v6 h4`, 1.6)) + range(4, i => p(`M12 ${24 + i * 36} h15`, 2)) + p('M15 8 l9 9 M24 8 l-9 9 M14 50 q6 -9 11 0 M15 88 l4 5 l7 -10', 2)),
+  clock: () => sketch(120, 66, word(26, 46, '17:30', 38, -5) + p('M16 38 Q12 10 58 9 Q110 6 106 34 Q104 58 56 59 Q10 60 18 28 Q26 8 70 12', 2.2) + p('M100 14 Q116 30 102 48 Q90 58 60 56', 1.8)),
+  route: () => sketch(120, 150, p('M10 8 Q50 4 46 36 T84 62 T40 100 T96 142', 2.2, 'stroke-dasharray="6 7"') + [[10, 8], [46, 38], [84, 64], [42, 100]].map(([x, y]) => p(`M${x - 5} ${y - 5} l10 10 M${x + 5} ${y - 5} l-10 10`)).join('') + c(97, 142, 7) + p('M58 128 l0 -10 M64 130 l8 -7', 1.6)),
+  ace: () => sketch(80, 62, p('M4 24 q22 -8 34 -2 l3 28 q-18 6 -36 2') + p('M40 30 q14 -6 28 0 q8 4 0 7 l-10 1 q12 1 12 5 q-2 5 -14 3 q-8 0 -14 -3') + p('M38 22 L50 3 L64 11 L55 27') + word(49, 19, 'A', 13, 28)),
+  // what gets left on any paper that lies around a hangar
+  game: () => sketch(84, 84, p('M30 6 L28 78 M56 5 L57 80 M6 30 L80 28 M5 56 L79 57') + p('M10 11 l12 12 M22 10 l-12 13 M36 36 l13 13 M49 36 l-13 13 M62 62 l12 12 M75 62 l-13 13') + c(68, 16, 7) + c(16, 43, 7) + c(43, 68, 7) + p('M3 4 Q40 38 82 82', 2)),
+  swirl: () => sketch(90, 46, p('M6 30 q4 -22 14 -8 t-6 12 q14 -34 22 -10 t-8 10 q16 -34 24 -10 t-8 10 q14 -30 22 -10 t-6 10 q14 -20 20 -2', 2.4) + p('M8 42 l60 -3', 1.6)),
+  tally: () => sketch(100, 40, range(4, i => p(`M${8 + i * 9} 6 l${i % 2 ? 2 : -1} 26`)) + p('M2 28 L42 10') + range(3, i => p(`M${58 + i * 10} 7 l${i % 2 ? -2 : 1} 25`))),
+};

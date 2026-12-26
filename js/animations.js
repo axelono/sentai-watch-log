@@ -2,6 +2,7 @@
 // completed (or replayed / previewed from the details panel). The effects themselves live in
 // keys/key-turn.js (SentaiKeyTurn, with each season's theme in keys/seasons/) and robot/part-install.js
 // (SentaiInstall).
+import { shelveBook } from './logbook.js';
 import { byId } from './dom.js';
 import { rememberInstalled } from './storage.js';
 import { scene as skippable } from './skip.js';
@@ -193,6 +194,7 @@ export function createInstaller(hq) {
         slot.firstElementChild.innerHTML = SentaiKeys.renderKey(season.id, 'after');
         slot.querySelector('small').textContent = doneLabel;
         slot.dataset.status = 'done';
+        if (!preview) shelveBook(slot, season);
         well.replaceChildren();
         await job.landingFinished;
         if (preview) {

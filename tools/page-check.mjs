@@ -57,7 +57,7 @@ async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preferen
   await context.addInitScript(() => { const d = new Date(); localStorage.setItem('sentai-hq:new-year', d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); });
   const page = await context.newPage();
   const problems = [], logRequests = [];
-  page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m) logRequests.push(m[0]); });
+  page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m && !m[0].startsWith('data/logbook')) logRequests.push(m[0]); });
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console ${m.type()}: ${m.text()}`); });
   page.on('pageerror', e => problems.push('page error: ' + e.message));
   page.on('requestfailed', r => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
@@ -144,6 +144,27 @@ test('trophy hall: a moving trophy takes the still one\'s place, on the podium a
   await page.locator('#season-board .trophy').first().scrollIntoViewIfNeeded(); await until(() => shown('#season-board .trophy >> nth=0'), 'film');
   await page.locator('#season-board .trophy').first().evaluate(b => b.click()); await until(() => shown('.showcase-light'), 'film');
   await close();
+});
+
+test('crew logbook: the book on the screen opens, its pages turn, and it remembers the first one not read', async () => {
+  const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.lb-keys button');
+  const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
+  await book.evaluate(b => b.click()); await page.locator('.lb-book.spread').waitFor(); await until(() => says.textContent(), 'The first page'); assert.equal(await overflow(page), 0);
+  await page.keyboard.press('ArrowRight'); await until(() => says.textContent(), 'Page 1 of 2'); await keys.nth(1).click(); await until(() => page.locator('.logbook').evaluate(d => d.open), false);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'set-book fresh', 'one page is still unread');
+  await page.keyboard.press('Enter'); await page.locator('.lb-book.spread').waitFor(); await until(() => says.textContent(), 'Page 2 of 2'); await keys.last().click(); await until(() => says.textContent(), 'The last page');
+  await page.keyboard.press('Escape'); await until(() => page.locator('.set-book').getAttribute('class'), 'set-book');
+  assert.deepEqual(problems, []); await close();
+});
+
+test('crew logbook: a finished book opens from its season in the vault, passes axe, and holds still when asked to', async () => {
+  const { page, problems, close } = await open('?sample&book=sunvulcan', { reducedMotion: 'reduce' });
+  assert.equal(await page.locator('.set-book').count(), 1); await page.locator('#keys button').first().evaluate(b => b.click()); await page.locator('.vault-book').click(); await page.locator('.lb-book.spread').waitFor();
+  assert.equal(await page.locator('.lb-stamp').textContent(), 'Watched'); await page.keyboard.press('ArrowRight'); assert.equal(await page.locator('.lb-leaf').count(), 0);
+  await page.addScriptTag({ content: AXE }); const { violations } = await page.evaluate(() => axe.run('.logbook', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] }));
+  assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), []);
+  await page.keyboard.press('Escape'); await until(() => page.evaluate(() => document.activeElement.className), 'vault-book');
+  assert.deepEqual(problems, []); await close();
 });
 
 describe('motion', () => {
