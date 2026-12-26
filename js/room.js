@@ -9,6 +9,8 @@ import { person } from './base/puppet.js';
 import { bodyOf, disguise } from './clock-show.js';
 import { TEAM } from './clock-art.js';
 import { FURNITURE, HUT, JUNK, LOOK, furnish, paintEntrance, paintHut, paintHutFront, paintLamp, paintLeaf, paintLight, paintPencil, paintTable, paintWall, windowOf } from './room-art.js';
+import { now } from './base/day.js';
+import { piecesOn } from './holidays.js';
 import { album, drawPhoto, openPhoto, says } from './photos.js';
 
 const hidden = node => { node.setAttribute('aria-hidden', 'true'); return node; }, dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -32,8 +34,8 @@ export function setUpRoom(done) {
   addEventListener('sentai:page', ({ detail }) => { page = detail; label(); }); addEventListener('sentai:roll-call', () => { hut.calls = performance.now(); }); addEventListener('resize', () => { drawHut(); if (dialog.open) furnishRoom(); }); setInterval(tick, 90); label();
 }
 const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photo wall, the logbook and the roll call clock' + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
-export async function dressRoom(now) {
-  stage = now; if (!hut) return; room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
+export async function dressRoom(look) {
+  stage = look; if (!hut) return; room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
 }
 function drawHut(again) {
   const w = Math.round(hut.button.clientWidth); if (!w || (w === hut.w && !again)) return; hut.w = w; const all = [-4, -HUT.h - 4, w + 4, 6], win = windowOf(w), door = HUT.door, back = sheetFor(all, 1, 'hut-back', g => paintHut(g, stage, w)), front = sheetFor(all, 1, 'hut-front', g => paintHutFront(g, stage, w));
@@ -64,13 +66,13 @@ export function doorway() { const box = hut?.button.getBoundingClientRect(); if 
 // The first stretch has the photo of the latest season, the clock and the table, so all three are there when the door opens.
 const LOW = 140, FIRST = 390, TILE = 560;
 async function furnishRoom() {
-  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), key = [stage, innerWidth, innerHeight, all.length].join(); if (room.painted === key) return; room.painted = key; room.all = all;
+  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), up = piecesOn(now()), lights = up.has('spooky') ? ['#ff8a1c', '#a45cff', '#ff8a1c', '#7be04a'] : up.has('lights') ? ['#ff4b3e', '#ffd23f', '#54d66a', '#3fa7ff', '#ff7ac0'] : null, key = [stage, innerWidth, innerHeight, all.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
   const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
   // three rows of photos where there is only something low to hang them over, two where there isn't; the clock has the top right corner of the first stretch
   const rows = Math.max(1, Math.floor((high - 128 - 70) / 146)); let last = 0;
   for (let c = 0, n = 0; n < hang.length; c++) { const x = 16 + c * 178 + (c > 1 ? 12 : 0), over = pieces.find(p => x + 150 > p.x && x < p.x + p.w), tall = over && !['sofa', 'crates'].includes(over.what) ? 206 : 116, most = Math.min(rows, Math.floor((high - 128 - tall + 34) / 146)); for (let r = c === 1 ? 2 : 0; r < Math.max(1, most) && n < hang.length; r++) spots.push([hang[n++], x + 10 * (noise(n * 3) - 0.5), 126 + r * 146 + (c % 2) * 9 + 9 * (noise(n * 5) - 0.5)]); last = x + 170; }
   const upTo = Math.max(last, innerWidth / S), kept = pieces.filter((p, i) => i < 3 || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
-  const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, paint = g => { g.translate(0, high); paintWall(g, stage, 0, wide, high, LOW); paintEntrance(g, stage, 330); for (const p of kept) { g.save(); g.translate(p.x, 0); FURNITURE[p.what].draw(g, LOOK[stage], stage, p.seed); g.restore(); } paintLight(g, stage, 0, wide, high, LOW, lamps); };
+  const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, paint = g => { g.translate(0, high); paintWall(g, stage, 0, wide, high, LOW, lights); paintEntrance(g, stage, 330); for (const p of kept) { g.save(); g.translate(p.x, 0); FURNITURE[p.what].draw(g, LOOK[stage], stage, p.seed); g.restore(); } paintLight(g, stage, 0, wide, high, LOW, lamps, lights); };
   // the wall in stretches, the first ones before the door opens and the rest while nobody is looking there yet
   const later = []; for (let x = 0; x < wide; x += TILE) { const x1 = Math.min(wide, x + TILE), pic = place(sheetFor([x, 0, x1 + 1, high + LOW], S, 'cr-tile'), x, 0), go = () => { const g = penFor(pic); g.beginPath(); g.rect(x, 0, TILE + 1, high + LOW); g.clip(); paint(g); }; wall.append(pic); if (x * S < innerWidth) go(); else later.push(go); }
   for (const x of lamps) wall.append(place(sheetFor([-80, 0, 80, 200], S, 'cr-lamp', paintLamp), x - 80, 0));
@@ -92,7 +94,7 @@ function follow() { room.table.style.transform = `translateX(${(-room.scroll.scr
 // One of them is always asleep on the sofa. Pressing it helps for a moment.
 function sleeper(t) {
   const pic = room.sleeper; if (!pic?.isConnected || !sheet('puppets').ok) return; const g = penFor(pic), up = room.woken ? (performance.now() - room.woken) / 1000 : 99, v = up < 3.2 ? Math.min(1, up * 5) * Math.min(1, (3.2 - up) * 3) : 0, breath = still() ? 0 : Math.sin(t * 1.5), hat = disguise(TEAM[3], 0.5);
-  g.save(); g.translate(20, -47); person(g, 'b', 0, 0, 1.12, { chest: 0.03 * breath - 0.35 * v, head: 0.1 + 0.03 * breath - 0.3 * v, armL: 0.5 + 0.04 * breath + 1.2 * v, foreL: 1.35, armR: 0.25, foreR: 0.7, legL: 0.12, shinL: -0.2, legR: -0.05, shinR: -0.06 }, { side: 1, turn: Math.PI / 2, hat }); g.restore();
+  g.save(); g.translate(20, -47); person(g, 'b', 0, 0, 1.12, { chest: 0.03 * breath - 0.35 * v, head: 0.1 + 0.03 * breath - 0.3 * v, armL: 0.3 + 0.04 * breath + 1.2 * v, foreL: 0.95, armR: 0.25, foreR: 0.7, legL: 0.12, shinL: -0.2, legR: -0.05, shinR: -0.06 }, { side: 1, turn: Math.PI / 2, hat }); g.restore();
   g.lineJoin = 'round'; if (v > 0.05) { g.globalAlpha = v; g.fillStyle = '#fffbe9'; g.strokeStyle = '#17100b'; g.lineWidth = 2.4; g.beginPath(); g.roundRect(120, -146, 146, 34, 12); g.fill(); g.stroke(); g.fillStyle = '#2a1a10'; g.font = '17px Kalam'; g.textAlign = 'center'; g.fillText('Five more minutes…', 193, -123); } else for (let i = 0; i < 3; i++) { const u = still() ? 0.25 + i * 0.25 : (t * 0.3 + i / 3) % 1; g.globalAlpha = Math.sin(u * Math.PI); g.font = `italic 800 ${12 + 12 * u}px "Saira Condensed"`; g.strokeStyle = '#17100b'; g.lineWidth = 3.4; g.fillStyle = '#fff'; const x = 232 + 18 * u + 5 * Math.sin(u * 7), y = -78 - 58 * u; g.strokeText('Z', x, y); g.fillText('Z', x, y); }
 }
 

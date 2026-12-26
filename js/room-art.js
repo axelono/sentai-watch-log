@@ -16,7 +16,8 @@ export const LOOK = STAGES.map((era, i) => ({ ...era, wood: ['#8a5e34', '#7d6a48
 
 // ---------- the wall itself ----------
 // One stretch of it, x0 to x1, high from the floor up to -high, low the floor in front of it.
-export function paintWall(g, stage, x0, x1, high, low) {
+// lights: the colours of the bulbs on the cable, on a holiday.
+export function paintWall(g, stage, x0, x1, high, low, lights) {
   const era = LOOK[stage], step = 118;
   if (stage === 0) {
     stone(g, x0, -high, x1 - x0, high, 76, '#75676a', '#1d1512', 3);
@@ -30,16 +31,16 @@ export function paintWall(g, stage, x0, x1, high, low) {
     if (stage === 4) { g.fillStyle = fade(g, 0, y, 0, 0, '#b3bdc4', '#737f87'); g.fillRect(x0, y, x1 - x0, 128); g.fillStyle = era.trim; g.fillRect(x0, y - 9, x1 - x0, 5); }
   }
   // a pipe and some cable nobody dares to cut
-  pipe(g, [[x0, -high + 62], [x1, -high + 62]], 7, ['#6b4a2c', '#a8452f', '#d9b53a', '#5f74b8', '#c3ccd2'][stage]); for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) { g.beginPath(); g.moveTo(i * 150, -high + 84); g.quadraticCurveTo(i * 150 + 75, -high + 104 + 12 * noise(i), i * 150 + 150, -high + 84); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); disc(g, i * 150, -high + 82, 4.5, '#8c8478'); }
+  pipe(g, [[x0, -high + 62], [x1, -high + 62]], 7, ['#6b4a2c', '#a8452f', '#d9b53a', '#5f74b8', '#c3ccd2'][stage]); for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) { g.beginPath(); g.moveTo(i * 150, -high + 84); g.quadraticCurveTo(i * 150 + 75, -high + 104 + 12 * noise(i), i * 150 + 150, -high + 84); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); disc(g, i * 150, -high + 82, 4.5, '#8c8478'); const drop = 20 + 12 * noise(i); if (lights) for (let q = 1; q < 6; q++) { const u = q / 6, X = (i + u) * 150, Y = -high + 84 + 2 * u * (1 - u) * drop + 9, c = lights[(i * 5 + q + 50) % lights.length]; g.fillStyle = INK; g.fillRect(X - 2.5, Y - 9, 5, 6); g.beginPath(); g.ellipse(X, Y + 2, 5, 7.5, 0, 0, tau); g.fillStyle = light(c, 0.25); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke(); disc(g, X - 1.6, Y - 0.5, 1.6, '#fff'); } }
   // skirting and the floor: boards or plates lying across, wider the nearer they are
   g.fillStyle = fade(g, 0, -13, 0, 0, deep(era.wood, 0.1), deep(era.wood, 0.55)); g.fillRect(x0, -13, x1 - x0, 13); line(g, [[x0, -13], [x1, -13]], 'rgba(255,240,210,.25)', 1.5);
   for (let y = 0, h = 9, j = 0; y < low; y += h, h *= 1.42, j++) { const long = 90 + h * 7; for (let i = Math.floor(x0 / long) - 1; i * long < x1; i++) { const x = i * long + (j % 2) * long * 0.5, k = noise(i * 5 + j * 11) * 0.22 - 0.11, col = k > 0 ? light(era.floorA, k) : deep(era.floorA, -k); g.fillStyle = fade(g, 0, y, 0, y + h, light(col, 0.08), deep(col, 0.16)); g.fillRect(x, y, long + 1, h + 1); line(g, [[x, y], [x, y + h]], 'rgba(0,0,0,.5)', 1 + h * 0.03); if (!stage) for (let q = 1; q < 3; q++) line(g, [[x + 6, y + h * q / 3], [x + long * noise(i + q + j), y + h * (q / 3 + 0.05)]], 'rgba(20,8,0,.25)', 1.2); } line(g, [[x0, y], [x1, y]], 'rgba(0,0,0,.55)', 1 + h * 0.03); line(g, [[x0, y + 1.5 + h * 0.03], [x1, y + 1.5 + h * 0.03]], 'rgba(255,240,215,.1)', 1); }
   g.fillStyle = fade(g, 0, 0, 0, 46, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)'); g.fillRect(x0, 0, x1 - x0, 46);
 }
 // The dark that is left between the lamps, and the pool of light under each: at are the lamps' places.
-export function paintLight(g, stage, x0, x1, high, low, at) {
+export function paintLight(g, stage, x0, x1, high, low, at, lights) {
   const cold = [0.62, 0.55, 0.5, 0.52, 0.34][stage]; g.fillStyle = fade(g, 0, -high, 0, low, `rgba(10,5,2,${cold + 0.2})`, `rgba(10,5,2,${cold * 0.62})`, `rgba(10,5,2,${cold * 0.45})`, `rgba(10,5,2,${cold * 0.9})`); g.fillRect(x0, -high, x1 - x0, high + low);
-  g.save(); g.globalCompositeOperation = 'lighter'; for (const x of at) { const y = -high + 132, r = high * (stage === 2 || stage === 3 ? 0.58 : 0.72), s = g.createRadialGradient(x, y, 8, x, y + r * 0.3, r); s.addColorStop(0, 'rgba(255,206,130,.5)'); s.addColorStop(0.4, `rgba(255,170,84,${stage === 2 || stage === 3 ? 0.15 : 0.24})`); s.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = s; g.fillRect(x - r, -high, 2 * r, high + low); g.save(); g.translate(x, low * 0.42); g.scale(1, 0.24); glow(g, 0, 0, r * 0.8, '#ff9a48', 0.2); g.restore(); } g.restore();
+  g.save(); g.globalCompositeOperation = 'lighter'; for (const x of at) { const y = -high + 132, r = high * (stage === 2 || stage === 3 ? 0.58 : 0.72), s = g.createRadialGradient(x, y, 8, x, y + r * 0.3, r); s.addColorStop(0, 'rgba(255,206,130,.5)'); s.addColorStop(0.4, `rgba(255,170,84,${stage === 2 || stage === 3 ? 0.15 : 0.24})`); s.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = s; g.fillRect(x - r, -high, 2 * r, high + low); g.save(); g.translate(x, low * 0.42); g.scale(1, 0.24); glow(g, 0, 0, r * 0.8, '#ff9a48', 0.2); g.restore(); } if (lights) for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) for (let q = 1; q < 6; q++) { const u = q / 6; glow(g, (i + u) * 150, -high + 95 + 2 * u * (1 - u) * (20 + 12 * noise(i)), 26, lights[(i * 5 + q + 50) % lights.length], 0.75); } g.restore();
 }
 // The lamp, hanging from (0, 0): an old enamel shade with a dent.
 export function paintLamp(g) {
