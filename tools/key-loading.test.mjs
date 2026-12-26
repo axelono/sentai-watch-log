@@ -1,0 +1,31 @@
+// A season's own key animation is waited for and asked for again, never swapped for the default one (keys/key-turn-kit.js).
+// Run: node --test
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+// The kit in a page where every pause is over at once, and answer(address, nth) decides how each file's request ends.
+async function kit(answer) {
+  const asked = [], page = vm.createContext({ console, URL, setTimeout: f => setTimeout(f, 0),
+    document: { currentScript: { src: 'https://x.test/keys/key-turn-kit.js' }, createElement: () => ({ remove() {} }),
+      head: { appendChild(script) { asked.push(script.src); answer(script, asked.length, page); } } } });
+  page.window = page; vm.runInContext(await readFile(new URL('../keys/key-turn-kit.js', import.meta.url), 'utf8'), page);
+  return { ...page.SentaiKeyTurnKit, asked };
+}
+const arrive = (script, page) => { page.SentaiKeyTurnKit.themes.bioman = { own: true }; script.onload(); };
+
+test('a season file that takes long is waited for', async () => {
+  const { load } = await kit((script, n, page) => setTimeout(arrive, 300, script, page));
+  assert.ok((await load('bioman'))?.own);
+});
+test('a season file that fails is asked for again, at an address of its own', async () => {
+  const { load, asked } = await kit((script, n, page) => n < 3 ? script.onerror() : arrive(script, page));
+  assert.ok((await load('bioman'))?.own); assert.equal(new Set(asked).size, 3);
+});
+test('one that cannot be fetched gives nothing, and the next ask starts over', async () => {
+  let down = true;
+  const { load, asked, ownFile } = await kit((script, n, page) => down ? script.onerror() : arrive(script, page));
+  assert.equal(await load('bioman'), undefined); assert.equal(asked.length, 5); assert.ok(ownFile('bioman'));
+  down = false; assert.ok((await load('bioman'))?.own);
+});

@@ -259,6 +259,24 @@ for (const id of ['dynaman']) test(`timeline: ${id} jumps on and back, and still
   await close();
 });
 
+test('a key whose file is slow and fails once says it is loading, then plays its own animation; Skip ends the wait', { timeout: 90_000 }, async () => {
+  const start = async answer => {
+    const page = await (await browser.newContext({ viewport: PHONE })).newPage(); let asked = 0;
+    await page.route('**/keys/seasons/bioman.js*', route => answer(route, ++asked));
+    await page.goto(base + '?sample&preview=bioman', { waitUntil: 'commit' }); return page;
+  };
+  const page = await start(async (route, n) => { if (n === 1) return route.fulfill({ status: 503, body: '' }); await new Promise(done => setTimeout(done, 3000)); await route.continue(); });
+  await until(() => page.locator('#part').textContent(), 'Loading the Bioman key…');
+  await page.locator('#keywell .kt-key').waitFor({ timeout: 30_000 });
+  assert.ok(await page.evaluate(() => !!SentaiKeyTurn.themes.bioman), 'the default animation played');
+  await page.context().close();
+  const stuck = await start(route => route.fulfill({ status: 503, body: '' }));
+  await until(() => stuck.locator('#part').textContent(), 'Loading the Bioman key…');
+  await stuck.locator('#skip').click();
+  await stuck.waitForFunction(() => !document.getElementById('keys').inert, null, { timeout: 40_000 });
+  await stuck.context().close();
+});
+
 describe('base', () => {
   test('base: a room opens behind every floor, and a wing opening ends with the wing on the page', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample&remodel=20');

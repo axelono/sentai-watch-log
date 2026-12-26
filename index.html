@@ -31,6 +31,9 @@
     // no-cache: GitHub Pages lets a browser keep files for ten minutes, and an old log would show an episode already logged.
     window.sentaiLogRequest = (file => ({ file, response: fetch(file, { cache: 'no-cache' }).catch(() => null) }))(
       new URLSearchParams(location.search).has('sample') ? 'data/sample.json' : 'data/sentai.json');
+    // ?preview= plays one key straight away: its files are asked for before all the others.
+    const key = new URLSearchParams(location.search).get('preview');
+    if (/^[a-z-]+$/.test(key ?? '')) for (const file of ['key-models', 'seasons/' + key]) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'script', href: `keys/${file}.js`, fetchPriority: 'high' }));
   </script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/console.css">
