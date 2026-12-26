@@ -300,7 +300,7 @@
   function wonky(T) {
     const r = rise(T, RIGHT, RIGHT + 3.2), sl = rise(T, SLIP + 2.4, SLIP + 3.4) * (1 - r), g = (a, d = 1.6) => { const u = go(T, a, a + d); return u <= 0 ? 0 : 1 - (1 - u) ** 3 + 0.1 * sin(u * PI); };
     const head = g(63.6, 2.2), chest = g(78.4, 2.4), aR = g(80.4), aL = g(81.6) * (1 - rise(T, SLIP + 2.6, SLIP + 3.6) * (1 - rise(T, RIGHT + 0.6, RIGHT + 2)));
-    return { chest: { s: chest * lerp(0.86, 1, r), r: [0, 0, lerp(-0.07, 0, r)] }, head: { s: head * lerp(1.42, 1, r), r: [0, lerp(0.12, 0, r), lerp(lerp(0.24, -0.62, sl), 0, r)], drop: chest > 0 ? 0 : 1 },
+    return { chest: { s: chest * lerp(0.86, 1, r), r: [0, 0, lerp(-0.07, 0, r)] }, head: { s: head * lerp(1.42, 1, r), r: [0, lerp(0.12, 0, r), lerp(lerp(0.24, -0.62, sl), 0, r)], drop: 1 },
       armL: { s: aL * lerp(0.62, 1, r), r: [0, 0, lerp(1.5, 0.74, r)] }, foreL: { s: aL * lerp(0.55, 1, r), r: [0.1 * r, 0, lerp(0.35, 2.12, r)] }, handL: { s: aL * lerp(0.8, 1, r), r: [0, 0, 0] },
       armR: { s: aR * lerp(1.1, 1, r), r: [0, 0, lerp(-0.6, -0.74, r)] }, foreR: { s: aR * lerp(1.16, 1, r), r: [0.1 * r, 0, lerp(-2.3, -2.12, r)] }, handR: { s: aR * lerp(1.5, 1, r), r: [0, 0, 0] } };
   }
@@ -311,7 +311,7 @@
     const P0 = { chest: [-0.05 * w, 0.1 * w * sin((T - 158) * 0.5), 0], head: [nod, 0, 0], armR: [0, 0, -0.75 * up1], foreR: [0, 0, 0.95 * up1], armL: [0.25 * w, 0, -0.1 * w], foreL: [0.25 * w, 0, 0.1 * w] };
     for (const b of ['chest', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR']) {
       const u = UPOF[b], h = HG[b], k = q[b], r = P0[b] ? add(k.r, P0[b]) : k.r; let at, R;
-      if (!u) { at = [0, BASE + h[1] * S, 0]; R = mul(R0, turn(...r)); } else { const p = J[u], ps = u === 'chest' && q.chest.s < 0.05 ? 0.86 * S : p.scale; at = add(p.at, app(p.R, mulS(sub([h[0], h[1], 0], [HG[u][0], HG[u][1], 0]), ps))); if (k.drop && q.chest.s < 1) at = [lerp(-260, at[0], unit(q.chest.s)), lerp(YT + 190, at[1], unit(q.chest.s)), at[2]]; R = mul(p.R, turn(...r)); }
+      if (!u) { at = [0, BASE + h[1] * S, 0]; R = mul(R0, turn(...r)); } else { const p = J[u], ps = u === 'chest' && q.chest.s < 0.05 ? 0.86 * S : p.scale; at = add(p.at, app(p.R, mulS(sub([h[0], h[1], 0], [HG[u][0], HG[u][1], 0]), ps))); if (k.drop && q.chest.s < 0.86) { const v = unit(q.chest.s / 0.86); at = [lerp(-260, at[0], v), lerp(YT + 190, at[1], v), at[2]]; } R = mul(p.R, turn(...r)); }
       J[b] = { at, R, scale: S * k.s };
     }
     if (s && (s.a || s.dy)) { const Rs = turn(0, 0, s.a); for (const b in J) J[b] = { ...J[b], at: slipP(J[b].at, s), R: mul(Rs, J[b].R) }; }
@@ -332,7 +332,7 @@
   function monument(items, c, P, T, B, hipsToo) {
     const G = rigM().bones, J = legsJ0(), m = M1(), pl = (b, d) => rise(T, LOCK + 2.6 + d, LOCK + 4.4 + d), day = P.view([0, 1500, 0])[2], back1 = 1e5;
     items.push({ d: nearBox(P, { x0: -1240, x1: 1240, z0: -960, z1: 860 }) + 1e5, draw: () => { // the plinth: three steps of concrete
-      for (const [x, z0, z1, y0, y1] of [[1240, -960, 860, 0, 420], [1120, -860, 780, 420, 840], [1000, -760, 700, 840, BASE]]) boxA(c, P, -x, x, y0, y1, z0, z1, y0 === 420 ? m.conc2 : m.concrete, B); } });
+      for (const [x, z0, z1, y0, y1] of [[1240, -960, 860, 0, 420], [1120, -860, 780, 420, 840], [1000, -760, 700, 840, BASE]]) { const n = outside(P) ? 1 : 7, L = list(n, i => i).sort((a, b) => abs((b + 0.5) / n * 2 * x - x - P.pos[0]) - abs((a + 0.5) / n * 2 * x - x - P.pos[0])); for (const i of L) boxA(c, P, lerp(-x, x, i / n), lerp(-x, x, (i + 1) / n), y0, y1, z0, z1, y0 === 420 ? m.conc2 : m.concrete, B); } } });
     items.push({ d: nearBox(P, { x0: -1000, x1: 1000, z0: -760, z1: 700 }) + back1 - 1, legs: true, draw: () => { const f = []; for (const [b, d] of [['footL', 2.2], ['footR', 2.2], ['shinL', 1.2], ['shinR', 1.2], ['legL', 0.2], ['legR', 0.2]]) if (G[b]) f.push(...faces(c, P, G[b], J[b], B, { look: skin(pl(b, d), '#b8b2a4') }));
       if (hipsToo && T > LOCK) f.push(...faces(c, P, G.hips, { ...J.hips, scale: S * (0.2 + 0.8 * rise(T, LOCK, LOCK + 0.8)) }, B, { look: skin(rise(T, LOCK + 1.6, LOCK + 3)) })); paint(f);
       if (T < LOCK + 1) for (const d of sides) for (let i = 0; i < 9; i++) { const x = d * 36 * S + (i % 3 - 1) * 170, z = (floor(i / 3) - 1) * 130; seg(c, P, [x, N - 40, z], [x + 30 * sin(i * 5), N + 90 + 90 * noise(i + d), z + 26 * cos(i * 3)], '#7a4a34', max(1, 22 * P.f / day)); } } });
@@ -520,12 +520,12 @@
     const m = M1(), ev = dusk(T) * 0.55 + late(T) * 0.45, add1 = (p, f, dd = 0) => { const d = P.view(p)[2]; if (d > 20) items.push({ d: d + dd, draw: () => f(P.f / d, d) }); }, nite = (k, a = 0.5) => tint(k, '#262c52', a * ev), near = hypot(P.pos[0], P.pos[2]) < 4600;
     // the building site's wall, with its coping, and what is drawn on it
     add1([0, 0, WZ], (k, d) => { const q = (u, v) => [lerp(-640, 640, u), lerp(262, 0, v), WZ]; for (let i = 0; i < 4; i++) wall(c, P, (u, v) => q((i + u) / 4, v), wallPic()[i], null, 0, '#262c52', 0.5 * ev); boxA(c, P, -650, 650, 258, 278, WZ - 12, WZ + 22, m.concrete, B);
-      const on = lampOn(T); if (on > 0) { const p = P.proj([560, 150, WZ]); if (p) { c.save(); c.beginPath(); const z = [q(0, 0), q(1, 0), q(1, 1), q(0, 1)].map(v => P.proj(v)); if (z.every(Boolean)) { trace(c, z); c.closePath(); c.clip(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 620 * k, '#ffb868', 0.42 * on); } c.restore(); } }
+      const on = lampOn(T); if (on > 0) { const p = P.proj([560, 150, WZ]); if (p) { c.save(); c.beginPath(); const z = [...list(13, i => q(i / 12, 0)), ...list(13, i => q(1 - i / 12, 1))].map(v => P.proj(v)).filter(v => v && v[2] > 25); if (z.length > 3) { trace(c, z); c.closePath(); c.clip(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 620 * k, '#ffb868', 0.42 * on); } c.restore(); } }
       if (T > 48 && k > 0.1) { const n = d < 700 ? 4 : 2; sheet(c, P, (u, v) => [DX + (u - 0.5) * PICW, PICH * (1 - v), WZ - 0.6], chalkPic(T), { nu: n, nv: n, alpha: true }); } }, 130);
     if (!near) { // from afar the lamp is a pole with a light
       add1([LAMP[0], 200, LAMP[1]], k => { seg(c, P, [LAMP[0], 0, LAMP[1]], [LAMP[0], 380, LAMP[1]], nite('#5c6468'), max(1.4, 14 * k)); seg(c, P, [LAMP[0], 380, LAMP[1]], [LAMP[0], 372, LAMP[1] - 70], nite('#5c6468'), max(1.2, 11 * k)); const p = P.proj([LAMP[0], 360, LAMP[1] - 70]); if (p && lampOn(T) > 0) { glow(c, p[0], p[1], 300 * k + 14, '#ffd890', 0.9 * lampOn(T)); disc(c, p[0], p[1], max(2.4, 22 * k), '#fffbe8'); } });
     } else {
-      add1([LAMP[0], 200, LAMP[1]], () => { paint(faces(c, P, poleM(), { at: [LAMP[0], 0, LAMP[1]] }, B)); const p = P.proj([LAMP[0], 344, LAMP[1] - 72]), on = lampOn(T); if (p && on > 0) { const k = P.f / p[2]; glow(c, p[0], p[1], 300 * k, '#ffd890', 0.85 * on); disc(c, p[0], p[1], 15 * k, '#fffbe8'); } });
+      add1([LAMP[0], 200, LAMP[1]], () => { paint(faces(c, P, poleM(), { at: [LAMP[0], 0, LAMP[1]] }, B)); const p = P.proj([LAMP[0], 344, LAMP[1] - 72]), on = lampOn(T); if (p && T < 62) disc(c, p[0], p[1], 15 * P.f / p[2], '#8d9290'); if (p && on > 0) { const k = P.f / p[2]; glow(c, p[0], p[1], 300 * k, '#ffd890', 0.85 * on); disc(c, p[0], p[1], 15 * k, rgba('#fffbe8', on)); } });
       if (T < 72) add1([LAMP[0] + 40, 100, LAMP[1] - 110], () => paint(faces(c, P, ladderM(), { at: [LAMP[0] + 6, 0, LAMP[1] - 150], turn: [0.27, 0, 0] }, B)), 12);
       // flat signs, pots, a bicycle, poles with wires: a street somebody lives in
       add1([-880, 60, -1190], () => { boxA(c, P, -960, -880, 0, 150, -1200, WZ, mats2().vend, B); flat(c, P, [[-952, 140, -1201], [-888, 140, -1201], [-888, 66, -1201], [-952, 66, -1201]], tint('#e8f4f4', '#ffffff', ev)); for (let i = 0; i < 8; i++) flat(c, P, [[-948 + (i % 4) * 15, 134 - (i >> 2) * 34, -1201.5], [-938 + (i % 4) * 15, 134 - (i >> 2) * 34, -1201.5], [-938 + (i % 4) * 15, 110 - (i >> 2) * 34, -1201.5], [-948 + (i % 4) * 15, 110 - (i >> 2) * 34, -1201.5]], ['#d8463a', '#4a8ac8', '#f0b840', '#5aa860'][i % 4]); });
