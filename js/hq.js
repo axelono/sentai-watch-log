@@ -232,10 +232,10 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   showBench();
   byId('lamp').classList.toggle('lit', installed.size > 0);
   const ready = import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error)).finally(clearLook);
-  // ?preview=<season id> plays that season's install on the real HQ once, after any real ones; ?remodel= plays the opening
+  // ?preview=<season id> plays that season's install on the real HQ once, and no other; ?remodel= plays the opening
   // of a milestone, and ?hangar= shows the base as it will be after that many seasons.
   const preview = seasons.find(s => s.id === previewId);
-  // The keys of this visit: the ones installing now and a ?preview= one at once, then the season being watched.
+  // The keys of this visit: the ones installing now, or a ?preview= one, then the season being watched.
   SentaiKeyTurn.preload([...pending, preview].filter(Boolean).map(s => s.id), true);
   if (active) SentaiKeyTurn.preload([active.id]);
   return playInstallations().then(() => preview && playInstallations([preview], {preview: true})).then(() => remodelPreview && ready.then(async () => {
