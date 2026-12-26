@@ -391,8 +391,8 @@
     return Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return a > 8 && b > 8 ? u * a / (b - u * (b - a)) : u; });
   }
   function hang(c, P, q, pic) { // q: bottom left, bottom right, top right, top left
-    const Z = q.map(p => P.view(p)[2]), O = q.map(P.proj), len = (i, j) => O[i] && O[j] ? hypot(O[i][0] - O[j][0], O[i][1] - O[j][1]) * VIEW.px : 1e3, off = (i, j) => abs(Z[j] - Z[i]) / abs(Z[i] + Z[j]) * len(i, j);
-    const U = off(0, 1) > off(3, 2) ? cuts(Z[0], Z[1], len(0, 1)) : cuts(Z[3], Z[2], len(3, 2)), V = off(3, 0) > off(2, 1) ? cuts(Z[3], Z[0], len(3, 0)) : cuts(Z[2], Z[1], len(2, 1));
+    const Z = q.map(p => P.view(p)[2]), O = q.map(P.proj), len = (i, j) => O[i] && O[j] ? hypot(O[i][0] - O[j][0], O[i][1] - O[j][1]) * VIEW.px : 1e3, bent = (i, j) => abs(Z[j] - Z[i]) / abs(Z[i] + Z[j]) * len(i, j);
+    const U = bent(0, 1) > bent(3, 2) ? cuts(Z[0], Z[1], len(0, 1)) : cuts(Z[3], Z[2], len(3, 2)), V = bent(3, 0) > bent(2, 1) ? cuts(Z[3], Z[0], len(3, 0)) : cuts(Z[2], Z[1], len(2, 1));
     const S = [], row = U.length, W = pic.width, H = pic.height;
     for (const v of V) for (const u of U) S.push(P.proj(between(between(q[3], q[2], u), between(q[0], q[1], u), v)));
     space.face(c, P, q, '#5e3f30');
@@ -451,7 +451,7 @@
   // The floor: stone flags, the key's octagon in blue enamel with a steel rim, its bolt and tracks in brass. on is how
   // far the current has run along the tracks.
   function ground(c, P, B, on, bolt) {
-    slab(c, P, [[-WALL, 0, -WALL], [WALL, 0, -WALL], [WALL, 0, WALL], [-WALL, 0, WALL]], slabFloor, B, { nu: LITE ? 11 : 15, nv: LITE ? 11 : 15 });
+    slab(c, P, [[-WALL, 0, -WALL], [WALL, 0, -WALL], [WALL, 0, WALL], [-WALL, 0, WALL]], slabFloor, B, { nu: LITE ? 11 : 15, nv: LITE ? 11 : 15, lean: LITE });
     const lit = (m, x, z) => css(shine(m, [0, 1, 0], [x, 0, z], B)), at = ([x, z], y = 0.2) => [x, y, z];
     const joint = P.pos[1] < 500 ? 0.5 : 0.32;
     for (let i = -11; i <= 11; i++) { const q = i * 100 + 50, w = 1.3 * P.f / 700; for (const [a, b] of [[[q, 0, -WALL], [q, 0, WALL]], [[-WALL, 0, q], [WALL, 0, q]]]) { space.seg(c, P, a, b, rgba(black, joint), w * 1.5); space.seg(c, P, [a[0] + 1.6, 0, a[2] + 1.6], [b[0] + 1.6, 0, b[2] + 1.6], 'rgba(255,255,255,.07)', w); } }
@@ -706,18 +706,18 @@
     box(b, -X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120, '#04050a');
     const S = storm(T), deepIn = T > LEAP - 1;
     ground(b, P, B, phase(T, LEAP + 2.4, ACT2 + 1) * (1 - rise(T, PULL + 5, PULL + 9)), rise(T, ACT2 + 26, ACT2 + 40) * (1 - rise(T, PULL + 5, PULL + 9)));
-    walls(b, P, B, X, Y); blackboard(b, P, B, L); chalkLight(b, P, T);
+    if (!off('walls')) walls(b, P, B, X, Y); blackboard(b, P, B, L); chalkLight(b, P, T);
     if (deepIn) for (const [x, z] of BOW) spill(b, P, [x, 0.6, z], 150, '#02030a', 0.6, 'source-over');
     spill(b, P, [0, 0.6, 0], 260, '#02030a', 0.55, 'source-over');
-    const net = T >= ACT2 + 1 ? web(T) : [];
+    const net = T >= ACT2 + 1 && !off('arcs') ? web(T) : [];
     const pool = rage(T); if (pool > 0.05) for (const [x, z] of BOW) spill(b, P, [x * 0.86, 1, z * 0.86], 300, blue, 0.16 * pool);
     for (const q of net) { mirrored(b, P, q.pts, q.w, q.al * 0.8, q.col); if (q.ground && q.end) spill(b, P, [q.end[0], 1.2, q.end[2]], 150, blue, 0.6 * q.al * rise(T, 0, 1)); }
-    let rain = null; if (T > LEAP + 3) { simulate(); rain = sparks(b, P, T, X, Y, items); rain.floor(b); }
+    let rain = null; if (T > LEAP + 3) { simulate(); if (!off('sparks')) { rain = sparks(b, P, T, X, Y, items); rain.floor(b); } }
     let heat = heatOf(T, 0); if (heat > 0) spill(b, P, [0, STEP + 1, 0], 330, gold, 0.3 * heat);
 
     const seen = (x, y, z, r) => { const v = P.view([x, y, z]); return v[2] > -r && abs(v[0]) * P.f < (max(0, v[2]) + r) * X * 1.12 + r * P.f && abs(v[1]) * P.f < (max(0, v[2]) + r) * Y * 1.12 + r * P.f; };
     const far = (x, y, z) => hypot(P.pos[0] - x, P.pos[1] - y, P.pos[2] - z);
-    if (deepIn) for (let i = 0; i < 8; i++) { const [x, z] = BOW[i]; if (T > LIT + 3 && z < -500) continue; /* behind us by now, and in the way as we back out */ if (seen(x, 350, z, 420)) items.push({ d: far(x, min(P.pos[1], 600), z), draw: () => pillar(b, P, B, L, i, T, powerOf(T, i), leanOf(T, i)) }); }
+    if (deepIn && !off('coils')) for (let i = 0; i < 8; i++) { const [x, z] = BOW[i]; if (T > LIT + 3 && z < -500) continue; /* behind us by now, and in the way as we back out */ if (seen(x, 350, z, 420)) items.push({ d: far(x, min(P.pos[1], 600), z), draw: () => pillar(b, P, B, L, i, T, powerOf(T, i), leanOf(T, i)) }); }
     if (deepIn) {
       TABLES.forEach((q, i) => {
         if (!seen(q.x, 50, q.z, 220)) return; const fly = i === 1 ? rise(S, ACT2 + 28, ACT2 + 36) : 0, u = i === 1 ? max(0, T - PULL - 8.2) : 0, h = 62 * fly, tip = u > 0 ? 1.5 * ease(clamp(u / 0.7, 0, 1)) + 0.05 * Math.exp(-max(0, u - 0.7) * 5) * sin(max(0, u - 0.7) * 16) : 0.2 * fly * (1 + 0.3 * sin(S));
@@ -754,10 +754,12 @@
 
   // ---- The three acts. ----
   // A stage whose frame is skipped, not the scene, when something throws (the pixel scale under the first save stays).
-  function play(sc, ms, t0, frame, end) {
+  // from and to: the seconds of this act in which the room fills the screen, so that the page behind it can rest.
+  function play(sc, ms, t0, frame, end, from = -1, to = 1e9) {
     let told = false;
     return sc.shoot(ms, (b, c, t) => {
       const T = t0 + t, j = knock(T);
+      cover(t > from && t < to, t > ms / 1000 - 0.6 ? 1500 : 0);
       try { if (j > 0) for (const x of [b, c]) x.translate(sin(T * 73) * j, cos(T * 61) * j); frame(b, c, T); } catch (e) {
         for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); }
         if (!told) { told = true; root.console?.warn?.('Denziman: skipped a frame', e); }
@@ -775,19 +777,26 @@
   }
   const release = () => { kept?.(); kept = null; };
 
-  // What the later scenes need, made ahead while the first act is quiet: a small job a frame.
-  function ahead() {
-    if (begun?.done !== COUNT) return simulate(120);
-    for (let k = 0; k < 8; k++) if (!made['wall' + k]) return once('wall' + k, () => wallArt(k));
-    for (const [k, f] of [['board', boardArt], ['frame', boardFrame], ['crown', () => crownRing()], ['crownFar', () => crownRing(14, 7)], ['plinth', () => plinth()], ['plinthFar', () => plinth(9)], ['cradle', cradleMesh], ['pedestal', pedestal], ...Object.entries(TOOLKIT)]) if (!made[k]) return once(k, () => f());
+  // What the scenes need, made before they need it. FIRST is for the first shot and is made in the moment before the room shows;
+  // the rest, and the paths of the sparks, take a few thousandths of a second of each frame while the first act is quiet.
+  const FIRST = [['bench', benchMesh], ['clutter', clutter], ['wall3', () => wallArt(3)], ['wall4', () => wallArt(4)], ['rods', rodMesh], ['rail', railMesh], ['dialBox', dialMesh], ['breaker', breakerMesh], ['ballBase', ballBase], ['jaws', jawMesh]];
+  const LATER = [...[5, 2, 6, 1, 0, 7].map(k => ['wall' + k, () => wallArt(k)]), ['board', boardArt], ['frame', boardFrame], ['crown', () => crownRing()], ['crownFar', () => crownRing(14, 7)], ['plinth', () => plinth()], ['plinthFar', () => plinth(9)], ['cradle', cradleMesh], ['pedestal', pedestal], ['bone', BONE],
+    ...TABLES.map((q, i) => ['table' + i, () => tableMesh(q.w, q.d, q.h)]), ...TONES.map((q, i) => ['soft' + i, () => softDisc(q)]), ...Object.entries(TOOLKIT).map(([k, f]) => [k, () => f()])], TODO = [...FIRST, ...LATER];
+  // One thing more, or false when all is ready. A new picture is laid down once, too small to see, so that it is really painted now.
+  function prepare(c) {
+    const job = TODO.find(([k]) => !made[k]);
+    if (job) { const pic = once(...job); if (c && pic.getContext) c.drawImage(pic, 0, 0, 0.01, 0.01); return true; }
+    if (!paths) simulate(12); return !paths;
   }
+  function ahead(c, T) { const end = performance.now() + (T > 26 ? 12 : 4); while (prepare(c) && performance.now() < end); }
   async function charge({ rotor }) {
     const sc = theatre(), { X, Y, k, place, vector } = sc, r = rotor.getBoundingClientRect(), start = [(r.left + r.width / 2) / k - X, (r.top + r.height * 530 / 545) / k - Y], s0 = r.width / 240 / k;
     const key = vector(root.SentaiKeys.renderKey('denziman', 'after'), -124, -532, 240, 545); let last;
     await play(sc, ACT2 * 1000, 0, (b, c, T) => {
-      last = [b, c]; if (T > 2.4) ahead();
-      const show = rise(T, 0.2, 2), { P } = scene(b, c, T, X, Y), h = P.proj(HINGE), jaw = P.proj(bench(U0, JAW, 66));
-      if (show < 1) { b.globalAlpha = 1; b.save(); b.globalCompositeOperation = 'destination-in'; b.globalAlpha = show; b.fillStyle = black; b.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120); b.restore(); }
+      last = [b, c]; const quiet = T < 0.34; // the room is still too faint to see: time to make what it shows
+      if (quiet) prepare(b); else if (T > 2.4) ahead(b, T);
+      const show = quiet ? 0 : rise(T, 0.2, 2), { P } = quiet ? { P: space.aim(lens(T).at, lens(T).to, 0, { f: lens(T).f, near: 8 }) } : scene(b, c, T, X, Y), h = P.proj(HINGE), jaw = P.proj(bench(U0, JAW, 66));
+      if (show < 1 && !quiet) { b.globalAlpha = 1; b.save(); b.globalCompositeOperation = 'destination-in'; b.globalAlpha = show; b.fillStyle = black; b.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120); b.restore(); }
       if (h && jaw && T < LEAP + 1.5 && abs(h[0]) < X * 3) {
         // the key: down into the hinge leaning over, then thrown upright between the jaws
         const z = KS * P.f / h[2], go = rise(T, 0.5, 3.4), push = rise(T, 3.5, 4.1), swing = pow(phase(T, 4.9, THROW), 2.4), rest = T > THROW ? 0.035 * Math.exp(-(T - THROW) * 9) * cos((T - THROW) * 40) : 0;
@@ -807,8 +816,8 @@
         const u = T - THROW; if (u > 0 && u < 1.5) glowing(c, () => { for (let i = 0; i < 70; i++) { const an2 = -PI * dice(i + 40), v = 60 + 210 * dice(i + 41), life = 0.5 + dice(i + 42); if (u > life) continue; const f = q => [jaw[0] + m * cos(an2) * v * q, jaw[1] + m * (sin(an2) * v * q + 170 * q * q)]; line(c, [f(u), f(max(0, u - 0.05))], rgba(i % 3 ? '#ffd890' : ice, 1 - u / life), (1 + dice(i)) * m * 0.55); } });
       } else place(key, 0, 0, 0.001, 0, 0);
       if (T > BORN && T < LADDER + 0.15) littleOne(c, P, stops, T, rise(T, BORN, BORN + 0.5) * (1 - gate(T, BALL + 0.1, BALL + 0.6, BALL + 3.4, BALL + 3.8)), 0.62);
-      finish(c, X, Y, T);
-    }).finished;
+      if (!quiet) finish(c, X, Y, T);
+    }, undefined, 2.1).finished;
     if (last) keep(...last);
   }
 
@@ -829,11 +838,13 @@
       const { P } = scene(b, c, T, X, Y, view);
       if (T > SPARK && T < LIT + 0.6) littleOne(c, P, lastStops, T, rise(T, SPARK, SPARK + 1) * (1 - rise(T, LIT + 0.1, LIT + 0.6)), 0.8);
       finish(c, X, Y, T);
-    }).finished;
+    }, undefined, 0, LIT + 6.3 - ACT3).finished;
   }
 
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
   themes.denziman = {
+    models: LITE ? 'light' : 'full',
+    bench: { covers: true, moments: [5, 32, 44, 70, 84, 94, 112, 124, 148], layers: { sparks: [70, 84, 94, 112, 124], arcs: [70, 84, 94, 112], walls: [5, 32, 44, 70, 84, 94, 112, 124, 148], coils: [44, 84, 94, 148] }, ready: () => { while (prepare()); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
