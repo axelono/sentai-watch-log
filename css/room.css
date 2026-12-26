@@ -1,0 +1,49 @@
+/* The crew room (js/room.js): the hut under the workbench, the long wall inside it, and a photo taken down (js/photos.js). */
+.crew-hut { position:relative; z-index:3; display:block; width:100%; height:118px; padding:0; border:0; background:none; cursor:pointer; perspective:420px; perspective-origin:30% 40%; -webkit-tap-highlight-color:transparent }
+.crew-hut > canvas { position:absolute; pointer-events:none } .hut-back,.hut-front { left:-4px; bottom:-6px } .crew-hut > .hut-smoke { left:-10px; bottom:-12px }
+.hut-leaf { position:absolute; bottom:0; transform-origin:0 50%; pointer-events:none } .hut-leaf canvas { position:absolute; left:-2px; top:-2px } .hut-pencil { opacity:0; transition:opacity .3s } .hut-leaf.page .hut-pencil { opacity:1 }
+.crew-hut:focus-visible { outline:3px solid #ffcf53; outline-offset:2px; border-radius:4px }
+@media(hover:hover){ .crew-hut:not(.open):hover .hut-leaf { transform:rotateY(-16deg) } } .hut-leaf { transition:transform .3s ease-out }
+@media(min-width:741px){ .stage { grid-template-rows:1fr auto } #robot { grid-row:1 / 3 } .bench { grid-row:1; grid-column:2 } .crew-hut { grid-row:2; grid-column:2; margin-top:14px } }
+@media(orientation:landscape) and (max-height:660px){ #hq:has(#keys[inert]) .crew-hut { display:none } }
+@media(prefers-reduced-motion:no-preference){ .crew-hut.calling .hut-leaf { animation:hut-rattle .5s linear infinite } :root[data-motion="paused"] .crew-hut.calling .hut-leaf { animation:none } }
+@keyframes hut-rattle { 0%,40%,100% { rotate:0deg } 10% { rotate:.8deg } 25% { rotate:-.9deg } }
+
+/* ---------- inside ---------- */
+.crew-room { position:fixed; inset:0; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; padding:0; border:0; overflow:hidden; background:none; color:#fff4cf }
+.crew-room::backdrop { background:#0d0704f2; animation:room-dim .9s ease-in } .crew-room.leaving::backdrop { opacity:0; transition:opacity .6s ease-in } @keyframes room-dim { from { opacity:0 } }
+.cr-view { position:absolute; inset:0; overflow:hidden; background:#1b110b }
+.cr-scroll { position:absolute; inset:0; overflow:auto hidden; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#a3713f #0000 } .cr-scroll:focus-visible { outline:3px solid #ffcf53; outline-offset:-4px }
+.cr-wall { position:relative; height:100% } .cr-wall > :is(canvas,i) { position:absolute; pointer-events:none }
+.cr-out { position:absolute; z-index:5; left:10px; top:calc(8px + env(safe-area-inset-top)) } .leaving .cr-out { opacity:0 }
+.cr-lamp { z-index:3; transform-origin:50% 0 } .cr-sofa { position:absolute; padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent } :is(.cr-sofa,.cr-photo):focus-visible { outline:3px solid #ffcf53; outline-offset:3px; border-radius:6px }
+.cr-table { position:absolute; bottom:0; height:0; z-index:2; pointer-events:none } .cr-top { position:absolute; left:calc(-6px * var(--s)); bottom:0 }
+.cr-table .set-book { pointer-events:auto; left:calc(82px * var(--s)); top:auto; bottom:calc(114px * var(--s)); scale:calc(1.06 * var(--s)); transform-origin:0 100% }
+.cr-wall .wall-clock { z-index:2; right:auto; left:var(--clock-x); top:var(--clock-y) } .cr-wall .wall-clock:has(.wc-show) { z-index:4 }
+/* a print: white border, its name in ink, and what holds it up */
+.cr-photo { position:absolute; box-sizing:border-box; width:calc(156px * var(--s)); height:calc(137px * var(--s)); padding:calc(7px * var(--s)); border:0; cursor:pointer; rotate:var(--lean); background:linear-gradient(140deg,#fffaf0,#ece0c6); box-shadow:0 1px 1px #0008,2px 7px 12px #0009; color:#2b2019; -webkit-tap-highlight-color:transparent; transition:translate .18s ease-out }
+.cr-photo canvas { position:absolute; left:calc(7px * var(--s)); top:calc(7px * var(--s)); width:calc(142px * var(--s)); height:calc(106.500px * var(--s)); animation:photo-in .35s ease-out } @keyframes photo-in { from { opacity:0 } }
+.cr-photo::before { content:""; position:absolute; inset:calc(7px * var(--s)) calc(7px * var(--s)) auto; height:calc(106.500px * var(--s)); background:#4a3a2c } .cr-photo:hover { translate:0 -3px }
+.cr-photo span { position:absolute; inset:auto 4px calc(1px * var(--s)); font:calc(15px * var(--s))/1.35 Kalam,cursive; white-space:nowrap; overflow:hidden }
+.cr-photo::after { content:""; position:absolute; left:50%; top:calc(-3px * var(--s)); width:calc(9px * var(--s)); height:calc(9px * var(--s)); translate:-50% 0; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,#8c959a 45%,#3a4044); box-shadow:1px 2px 2px #0009 } /* a nail in the rock */
+[data-set="1"] .cr-photo::after { top:calc(-8px * var(--s)); width:calc(48px * var(--s)); height:calc(16px * var(--s)); rotate:-4deg; border-radius:1px; background:#e8d48fd9; box-shadow:0 1px 1px #0005 } /* tape */
+[data-set="2"] .cr-photo::after { top:calc(-9px * var(--s)); width:calc(26px * var(--s)); height:calc(18px * var(--s)); border-radius:3px 3px 1px 1px; background:linear-gradient(#3a4046 55%,#15181b); box-shadow:0 2px 2px #0008 } /* a clip */
+:is([data-set="3"],[data-set="4"]) .cr-photo { box-shadow:0 0 0 calc(5px * var(--s)) var(--frame),0 0 0 calc(6.500px * var(--s)) #0b0f1c,2px 9px 14px #000b } [data-set="3"] .cr-photo { --frame:#7fb6e8 } [data-set="4"] .cr-photo { --frame:#d8b45a } :is([data-set="3"],[data-set="4"]) .cr-photo::after { display:none } /* framed at last, and still crooked */
+.cr-steam b { position:absolute; width:14px; height:14px; border-radius:50%; background:#fff; filter:blur(5px); opacity:0 }
+@media(prefers-reduced-motion:no-preference){
+  .cr-lamp { animation:lamp-sway 5.5s ease-in-out infinite alternate } .cr-lamp:nth-of-type(2n) { animation-duration:6.7s } .cr-steam b { animation:room-steam 3.4s ease-out infinite } .cr-steam b:nth-child(2) { animation-delay:-1.1s } .cr-steam b:nth-child(3) { animation-delay:-2.2s }
+  :root[data-motion="paused"] :is(.cr-lamp,.cr-steam b) { animation:none }
+}
+@keyframes lamp-sway { from { rotate:-1.4deg } to { rotate:1.4deg } } @keyframes room-steam { 15% { opacity:.4 } to { opacity:0; translate:12px -62px; scale:2.4 } }
+
+/* ---------- a photo in his hands ---------- */
+.photo-desk { position:fixed; inset:0; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; padding:0; border:0; overflow:hidden; background:none; color:#fff4cf } .photo-desk[open] { display:grid; grid-template:minmax(0,1fr) auto / 100% } .photo-desk .lb-keys { flex-wrap:wrap; gap:8px 12px }
+.photo-desk::backdrop { background:#0d0704d9; animation:room-dim .4s ease-out } .photo-desk.leaving::backdrop { opacity:0; transition:opacity .4s } .photo-desk.leaving .lb-keys { opacity:0 }
+.pd-scene { position:relative; perspective:1300px; touch-action:pan-y }
+.pd-card { position:absolute; left:calc(50% - var(--w) / 2); top:calc(50% - var(--w) * .43); width:var(--w); height:calc(var(--w) * .86); transform-style:preserve-3d; cursor:pointer }
+.pd-front,.pd-back { position:absolute; inset:0; box-sizing:border-box; backface-visibility:hidden; box-shadow:0 16px 34px #000a; background:linear-gradient(140deg,#fffaf0,#ece0c6); color:#2b2019 }
+.pd-front canvas { position:absolute; left:4%; top:4.600%; width:92%; height:auto } .pd-front span { position:absolute; left:5%; right:5%; bottom:1.500%; font:calc(var(--w) * .066)/1.4 Kalam,cursive }
+.pd-back { transform:rotateY(180deg); padding:4% 6%; overflow:auto; background:linear-gradient(200deg,#f4ead2,#dfcfab); font:calc(var(--w) * .043)/1.32 Kalam,cursive }
+.pd-back h2 { margin:0 0 .12em; font:700 calc(var(--w) * .085)/1.1 Caveat,cursive; color:#7a1f16 } .pd-list { margin:0; padding:0; list-style:none } .pd-list b { color:#5a3c22 } .pd-back .pd-ink { margin:.5em 0 0; color:#1c2f73; font-size:1.12em } .pd-back blockquote::before { content:"“" } .pd-back blockquote::after { content:"”" }
+.pd-wait { margin:.5em 0 0; color:#6b5236 } .pd-note { margin:.55em 0 0; font:700 calc(var(--w) * .056)/1.1 Caveat,cursive; color:#4d4a45; rotate:-1.5deg }
+.pd-flip { min-width:128px }

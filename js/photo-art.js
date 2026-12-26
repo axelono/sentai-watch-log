@@ -65,7 +65,9 @@ const TINT = [['#d9a45a', 0.2, 0.2], ['#e8a23c', 0.13, 0.12], ['#8fc0e0', 0.09, 
 // p: { stage, day, parts, seed, gag, people, stamp }. The context is W by H units.
 export function paintPhoto(g, p) {
   const gag = GAGS[p.gag] ?? {}, tip = gag.tip ?? {}, bay = place(p).pic, ok = q => q.naturalWidth > 0, r = i => noise(p.seed * 3.17 + i * 1.37); g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.lineCap = g.lineJoin = 'round';
-  g.translate(W / 2 + (tip.x ?? 0), H / 2 + (tip.y ?? 0) * 0 ); g.rotate((tip.a ?? 0) + (r(1) - 0.5) * 0.07); const k = (tip.k ?? 1) * 1.05; g.scale(k, k); g.translate(-W / 2, -H / 2 + (tip.y ?? 0));
+  g.translate(W / 2 + (tip.x ?? 0), H / 2);
+  // never framed twice the same: nearer or further, a little to one side
+  const far = tip.k || p.first ? 0 : r(3) ** 1.5 * 0.3, k = (tip.k ?? 1) * 1.05 + far; g.rotate((tip.a ?? 0) + (r(1) - 0.5) * 0.09); g.scale(k, k); g.translate(-W / 2 + (r(4) - 0.5) * (30 + far * 420), -H / 2 + (tip.y ?? 0) - far * 150);
   g.fillStyle = '#2a2420'; g.fillRect(-W, -H, 3 * W, 3 * H); if (ok(bay)) g.drawImage(bay, 0, 0, W, H); if (tip.a) { g.fillStyle = 'rgba(20,14,10,.55)'; g.fillRect(-W, H, 3 * W, H); }
   if (p.parts && ok(robot(p).pic)) { g.save(); g.filter = 'blur(.7px)'; g.drawImage(robot(p).pic, ROBOT.x, ROBOT.y, ROBOT.w, ROBOT.h); g.restore(); }
   g.fillStyle = fade(g, 0, 60, 0, H, 'rgba(255,236,200,0)', 'rgba(255,236,200,.1)', 'rgba(30,20,12,.3)'); g.fillRect(0, 0, W, H);

@@ -61,24 +61,18 @@ const PLACES = [
     '<g class="lb-motes" fill="#fff"><circle cx="58" cy="60" r="1.600"/><circle cx="118" cy="42" r="1.800"/><circle cx="50" cy="28" r="1.300"/><circle cx="112" cy="74" r="1.300"/><circle cx="124" cy="16" r="1.200"/></g>'],
 ];
 let onSet = null;
-// The book on the main screen. No season being watched: no book.
+// The book on the table of the crew room (js/room.js). No season being watched: no book.
 export async function layBook(season, number) {
-  onSet?.remove(); onSet = null; const set = document.querySelector('.console.frame'); if (!season || !set) return;
+  onSet?.remove(); onSet = null; const set = document.querySelector('.cr-table'); if (!season || !set) return;
   const book = onSet = press('set-book', `Crew log: open the ${nameOf(season)} book`, () => openBook(season, { from: book.querySelector('.vol'), number, back: () => { mark(); book.focus({ preventScroll: true }); } }));
   const behind = hidden(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), before = behind.cloneNode(), stand = () => { const at = PLACES[set.dataset.set] ?? PLACES[0]; behind.innerHTML = at[0]; before.innerHTML = at[1]; };
   for (const [svg, name] of [[behind, 'behind'], [before, 'before']]) { svg.setAttribute('viewBox', '0 0 200 92'); svg.setAttribute('class', name); }
   book.append(behind, volume(season), before); stand(); new MutationObserver(stand).observe(set, { attributes: true, attributeFilter: ['data-set'] });
-  const all = (await readBooks())[season.id] ?? [], mark = () => { const fresh = (places()[season.id] ?? 0) < all.length; book.classList.toggle('fresh', fresh); book.setAttribute('aria-label', `Crew log: open the ${nameOf(season)} book${fresh ? ', with pages you haven’t read' : ''}`); };
+  const all = (await readBooks())[season.id] ?? [], mark = () => { const fresh = (places()[season.id] ?? 0) < all.length; book.classList.toggle('fresh', fresh); dispatchEvent(new CustomEvent('sentai:page', { detail: fresh })); book.setAttribute('aria-label', `Crew log: open the ${nameOf(season)} book${fresh ? ', with pages you haven’t read' : ''}`); };
   mark(); if (onSet === book) set.append(book); book.season = season;
 }
-// The book for the ride to the vault (js/base/book-drop.js): the one on the screen if it is this season's, or a copy in its
-// place. hide() once somebody has it, end() when the ride is over; a season still being watched gets its book back.
-export function lendBook(season, number) {
-  const other = onSet?.season?.id === season.id ? null : onSet, set = document.querySelector('.console.frame'); let book = onSet;
-  if (other || !onSet) { if (other) other.style.display = 'none'; book = hidden(make('div', 'set-book')); const at = PLACES[set.dataset.set] ?? PLACES[0]; book.innerHTML = at.map((art, i) => `<svg viewBox="0 0 200 92" class="${i ? 'before' : 'behind'}">${art}</svg>`).join(''); book.firstChild.after(volume(season)); set.append(book); }
-  const vol = book.querySelector('.vol');
-  return { book, vol, hide() { vol.style.visibility = 'hidden'; }, end() { vol.style.visibility = ''; if (book !== onSet) book.remove(); else if (season.status !== 'watching') { onSet.remove(); onSet = null; } if (other) other.style.display = ''; } };
-}
+// The season's book has left for the vault with its key (js/base/book-drop.js), so it is no longer on the table.
+export function takeBook(season) { if (onSet?.season?.id === season.id && season.status !== 'watching') { onSet.remove(); onSet = null; } }
 // A finished season's book lies in the key's case, its spine to the glass (css/logbook.css).
 export function shelveBook(slot, season) {
   const there = slot.querySelector('.rack-book'); if (there) return there;

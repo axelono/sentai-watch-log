@@ -1,5 +1,5 @@
 // The roll call clock (Axel, 2026-12-23: "SENTAI HAS NEITHER, IT HAS A ROLL CALL MINUTE"; 2026-12-26: "Merge and start the
-// clock"). A cuckoo clock beside the main screen whose face is an episode, 25 minutes round, with its hand on the minute the
+// clock"). A cuckoo clock on the wall of the crew room (js/room.js) whose face is an episode, 25 minutes round, with its hand on the minute the
 // season being watched does its roll call. It goes off by itself when it is that time where he is (17:30 for Denziman), and
 // close up it shows a pin for every episode he timed. data/roll-call.json holds the minutes, one line to an episode.
 // js/clock-art.js draws it and js/clock-show.js is the roll call.
@@ -33,10 +33,10 @@ const sheetOf = (box, k, name = '') => { const pic = hidden(make('canvas', name)
 const pen = (pic, box, k) => { const g = pic.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pic.width, pic.height); g.lineCap = g.lineJoin = 'round'; g.scale(k, k); g.translate(-box.x, -box.y); return g; };
 const fonts = () => Promise.all([document.fonts.load('23px Kalam'), document.fonts.load('italic 800 24px "Saira Condensed"')]).catch(() => {});
 
-// ---------- on the wall ----------
+// ---------- on the wall of the crew room ----------
 let hung = null, seasons = [], ringing = null, rung = '';
 export async function hangClock(season, all) {
-  const set = document.querySelector('.console.frame'); if (!set) return; seasons = all; const data = await readMinutes(); await fonts();
+  const set = document.querySelector('.cr-wall'); if (!set) return; seasons = all; const data = await readMinutes(); await fonts();
   const subject = season ?? all.findLast(s => data[s.id]) ?? all[0], s = summary(subject, data[subject.id]); hung?.button.remove();
   const button = press('wall-clock', '', () => openClock(subject)), k = parseFloat(getComputedStyle(set).getPropertyValue('--clock') || 0.218) * Math.min(3, window.devicePixelRatio || 1);
   button.setAttribute('aria-label', `Roll call clock: ${nameOf(subject)}${s.typical ? ' at ' + s.typical.at : ', not timed yet'}. Take it down and set it off`);
@@ -46,10 +46,11 @@ export async function hangClock(season, all) {
   set.append(button); hung = { button, body, s, k, set };
 }
 // Once a second: is it that minute here? It goes off once, if he is looking at it and nothing else is on.
-const busy = () => still() || document.hidden || ringing || document.querySelector('dialog[open]') || document.documentElement.dataset.base !== 'open' || document.querySelector('#skip:not([hidden])');
+const busy = () => still() || document.hidden || ringing || document.querySelector('dialog[open]:not(.crew-room)') || document.documentElement.dataset.base !== 'open' || document.querySelector('#skip:not([hidden])');
 setInterval(() => {
   if (!hung?.s.typical || busy()) return; const d = now(), [h, m] = hung.s.typical.at.split(':').map(Number); if (d.getHours() !== h || d.getMinutes() !== m || rung === d.toDateString()) return;
-  const box = hung.button.getBoundingClientRect(); if (box.top < 0 || box.bottom > innerHeight + 30) return; rung = d.toDateString(); ring();
+  if (!document.querySelector('.crew-room[open]')) { dispatchEvent(new Event('sentai:roll-call')); return; } // from outside there is only the smoke (js/room.js)
+  const box = hung.button.getBoundingClientRect(); if (box.right < 0 || box.left > innerWidth || !box.width) return; rung = d.toDateString(); ring();
 }, 1000);
 // Out on the wall there is no room for five people in front of the clock, so the planks come out much further.
 async function ring() {

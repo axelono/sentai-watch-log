@@ -223,6 +223,21 @@ export function planks(c, x, y, w, h, n, col, seed = 0, flat = false) {
     if (flat) line(c, [[bx, by + bh], [bx + bw, by + bh]], 'rgba(0,0,0,.6)', 1.4); else line(c, [[bx + bw, by], [bx + bw, by + bh]], 'rgba(0,0,0,.6)', 1.4);
   }
 }
+// A face of rough stone from (x, y): a jittered net of facets, each lit by which way it happens to lean.
+export function stone(g, x, y, w, h, cell, col, dark, seed = 0, tone = 0) {
+  const n = Math.max(2, Math.round(w / cell)), m = Math.max(2, Math.round(h / cell)), at = [];
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) at.push([x + (i + (i && i < n ? (noise(i * 7.1 + j * 3.3 + seed) - 0.5) * 0.9 : 0)) * w / n, y + (j + (j && j < m ? (noise(i * 2.9 + j * 8.7 + seed) - 0.5) * 0.9 : 0)) * h / m, noise(i * 5.3 + j * 9.1 + seed)]);
+  const p = (i, j) => at[j * (n + 1) + i];
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1);
+    for (const [q, r, s] of (i + j) % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) {
+      const lean = (q[2] * 1.2 - r[2] * 0.5 - s[2] * 0.7) + (noise(i * 3 + j * 11 + seed) - 0.5) * 0.3 + tone, face = lean > 0 ? light(col, Math.min(0.34, lean * 0.42)) : deep(col, Math.min(0.62, -lean * 0.8));
+      poly(g, [q, r, s], face, face, 1);
+      if (lean > 0.34) line(g, [q, r], 'rgba(255,240,214,.34)', 1.2);
+    }
+  }
+  for (let i = 0; i < w * h / 16000; i++) { let px = x + w * noise(i * 3.7 + seed), py = y + h * noise(i * 5.9 + seed); const pts = [[px, py]]; for (let k = 0; k < 5; k++) { px += (noise(i + k * 3 + seed) - 0.5) * cell; py += cell * 0.36; pts.push([px, py]); } line(g, pts, rgba(dark, 0.75), 1.8); line(g, pts.map(([a, b]) => [a + 1.6, b]), 'rgba(255,235,205,.16)', 1); }
+}
 // A wall panel in the stage's finish: boards, riveted steel, framed blue, dark glass, or a clean slab with a line of light.
 export function panel(c, era, x, y, w, h, seed = 0, tone = 0) {
   const k = noise(seed) * 0.16 - 0.08 + tone, col = k > 0 ? light(era.wall, k) : deep(era.wall, -k);

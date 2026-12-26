@@ -6,6 +6,7 @@ import { labels, keyLabel, showTally, tuneScreen, showProgress, renderScene, ren
 import { showRanking } from './trophies.js';
 import { layBook, bookInVault } from './logbook.js';
 import { hangClock } from './clock.js';
+import { setUpRoom, dressRoom } from './room.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
@@ -80,6 +81,8 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const pending = installationsSinceLastVisit(completed);
   // the book of the season being watched, or of one just finished until its key takes it down to the vault
   const reading = active?.status === 'watching' ? active : pending.at(-1) ?? null;
+  // it lies in the crew room, beside the clock and the photos of the finished seasons
+  setUpRoom(() => seasons.filter(isDone));
   layBook(reading, seasons.indexOf(reading) + 1);
   hangClock(reading, seasons);
   let selected = active ?? seasons[seasons.length - 1];
@@ -111,12 +114,14 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const working = () => active?.status === 'watching' && !active.launch ? {n: number(active), watched: active.watched, episodes: active.episodes} : null;
   const baseState = () => ({done: made().size, grown: grown(), parts: parts.length, next: parts.findIndex(s => !made().has(number(s))) + 1 || parts.length + 1,
     launched: state.launched, active, work: working(), seasons, specials, rankings, specialRankings: special_rankings, isDone});
-  addEventListener('sentai:book', ({detail}) => { quiet = detail; base?.quiet(quiet); });
+  // a book or a photo can be open inside the crew room: closing it is not the end of the quiet
+  addEventListener('sentai:book', ({detail}) => { quiet = detail || !!document.querySelector('dialog[open]'); base?.quiet(quiet); });
   let lastScene = null;
   function scene(list, highlight) {
     lastScene = [list, highlight];
     const stage = stageOf(grown());
     document.documentElement.dataset.stage = stage;
+    dressRoom(stage);
     renderScene(STAGES[stage], pretend === null ? list : new Set([...made(), ...parts.filter(s => s.id === previewId).map(number)]), highlight, state.launched);
     byId('installed').textContent = made().size + ' / ' + parts.length + ' installed' + (state.launched ? ' · launched' : '');
     base?.update(baseState());

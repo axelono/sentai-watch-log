@@ -3,8 +3,7 @@
 // same one all the way: it only gets another patch. Everything is drawn once into bitmaps by js/room.js. In here the floor is
 // at y = 0, up is negative, and one unit is a pixel on a phone.
 import { clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow } from './base/engine.js';
-import { panel, planks, rivet, pipe, hazard, plateFont, flatFont, screenFont, monitor } from './base/props.js';
-import { stone } from './base/stages.js';
+import { panel, planks, rivet, pipe, hazard, plateFont, flatFont, stone } from './base/props.js';
 import { STAGES } from './base/looks.js';
 import { TEAM, spanner } from './clock-art.js';
 import { pail, gourd } from './clock-show.js';
@@ -40,7 +39,7 @@ export function paintWall(g, stage, x0, x1, high, low) {
 // The dark that is left between the lamps, and the pool of light under each: at are the lamps' places.
 export function paintLight(g, stage, x0, x1, high, low, at) {
   const cold = [0.62, 0.55, 0.5, 0.52, 0.34][stage]; g.fillStyle = fade(g, 0, -high, 0, low, `rgba(10,5,2,${cold + 0.2})`, `rgba(10,5,2,${cold * 0.62})`, `rgba(10,5,2,${cold * 0.45})`, `rgba(10,5,2,${cold * 0.9})`); g.fillRect(x0, -high, x1 - x0, high + low);
-  g.save(); g.globalCompositeOperation = 'lighter'; for (const x of at) { const y = -high + 132, r = high * 0.72, s = g.createRadialGradient(x, y, 8, x, y + r * 0.3, r); s.addColorStop(0, 'rgba(255,206,130,.5)'); s.addColorStop(0.4, 'rgba(255,170,84,.24)'); s.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = s; g.fillRect(x - r, -high, 2 * r, high + low); g.save(); g.translate(x, low * 0.42); g.scale(1, 0.24); glow(g, 0, 0, r * 0.8, '#ff9a48', 0.2); g.restore(); } g.restore();
+  g.save(); g.globalCompositeOperation = 'lighter'; for (const x of at) { const y = -high + 132, r = high * (stage === 2 || stage === 3 ? 0.58 : 0.72), s = g.createRadialGradient(x, y, 8, x, y + r * 0.3, r); s.addColorStop(0, 'rgba(255,206,130,.5)'); s.addColorStop(0.4, `rgba(255,170,84,${stage === 2 || stage === 3 ? 0.15 : 0.24})`); s.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = s; g.fillRect(x - r, -high, 2 * r, high + low); g.save(); g.translate(x, low * 0.42); g.scale(1, 0.24); glow(g, 0, 0, r * 0.8, '#ff9a48', 0.2); g.restore(); } g.restore();
 }
 // The lamp, hanging from (0, 0): an old enamel shade with a dent.
 export function paintLamp(g) {
@@ -70,7 +69,7 @@ export const FURNITURE = {
     shade(g, -4, 3, 222, 13, 0.6); block(g, era, 0, 210, 186, 12, seed); for (let i = 0; i < 5; i++) { const x = 4 + i * 41, ajar = i === 3; g.save(); box(g, x, -180, 38, 172, 2, fade(g, x, 0, x + 38, 0, light(era.wood, 0.2), era.wood, deep(era.wood, 0.25)), INK, 1.8); for (let q = 0; q < 4; q++) line(g, [[x + 9, -166 + q * 6], [x + 29, -166 + q * 6]], 'rgba(0,0,0,.55)', 2.4); box(g, x + 8, -138, 22, 11, 1, TEAM[i], INK, 1.4); disc(g, x + 31, -90, 3, '#e8d9a8', INK, 1.2);
       if (ajar) { g.fillStyle = '#120b07'; g.fillRect(x + 1, -179, 13, 170); for (let q = 0; q < 6; q++) disc(g, x + 8 + 4 * noise(q), -20 - q * 11, 7, ['#d8322c', '#e8e0c8', '#3b6fb4'][q % 3], INK, 1.2); boot(g, x + 4, 5, 0.62, '#4f6b4a', 0.5); }
       if (i === 1) { g.save(); g.translate(x + 19, -112); g.rotate(-0.06); box(g, -13, -9, 26, 18, 1, '#f3e6b8', INK, 1.2); g.fillStyle = INK; g.font = '8px Kalam'; g.textAlign = 'center'; g.fillText('mine!!', 0, 3); g.restore(); } g.restore(); }
-    helmet(g, 38, -199, TEAM[3], 0.95); helmet(g, 92, -199, TEAM[2], 0.95); g.save(); g.translate(152, -198); box(g, -24, -20, 48, 20, 1, '#c79a62'); g.fillStyle = 'rgba(40,20,6,.75)'; g.font = flatFont(11); g.textAlign = 'center'; g.fillText('SPARE BOLTS', 0, -6); g.restore();
+    helmet(g, 38, -199, TEAM[3], 0.95); helmet(g, 92, -199, TEAM[2], 0.95); g.save(); g.translate(152, -198); box(g, -24, -20, 48, 20, 1, '#c79a62'); g.fillStyle = 'rgba(40,20,6,.75)'; g.font = flatFont(9.5); g.textAlign = 'center'; g.fillText('SPARE BOLTS', 0, -6); g.restore();
   } },
   kitchen: { w: 262, draw(g, era, stage, seed) {
     shade(g, -4, 3, 268, 13, 0.6); block(g, era, 82, 178, 84, 14, seed); for (const x of [92, 150, 206]) { box(g, x, -76, 48, 66, 2, null, 'rgba(0,0,0,.5)', 1.6); disc(g, x + 41, -44, 2.8, '#e8d9a8', INK, 1.2); }
@@ -112,11 +111,11 @@ export function furnish(first, atLeast) {
 const nail = (g, x, y) => { disc(g, x + 1.4, y + 2, 3.6, 'rgba(0,0,0,.5)'); disc(g, x, y, 3.2, '#aeb7bb', INK, 1); };
 export const JUNK = [
   g => { g.rotate(-0.03); box(g, -56, -40, 112, 80, 1, '#e9dcb4', 'rgba(60,40,10,.6)', 1.4); g.strokeStyle = '#2d5ea8'; g.lineWidth = 1.8; g.strokeRect(-14, -14, 28, 26); g.strokeRect(-8, -30, 16, 14); for (const q of [-1, 1]) { g.strokeRect(q * 21 - 5, -14, 10, 30); g.strokeRect(q * 8 - 6, 13, 12, 22); } g.beginPath(); g.moveTo(24, -20); g.lineTo(44, -30); g.stroke(); g.fillStyle = '#2d5ea8'; g.font = '9px Kalam'; g.fillText('laser?', 30, -31); g.fillText('bigger', -50, 2); for (const [x, y, a] of [[-54, -38, -0.7], [54, -38, 0.7]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(255,240,190,.75)'; g.fillRect(-12, -5, 24, 10); g.restore(); } }, // the plan of the robot, by whoever thought of it
-  g => { disc(g, 2, 4, 43, 'rgba(0,0,0,.4)'); disc(g, 0, 0, 42, '#1d1a18', INK, 2); for (let i = 0; i < 20; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 34, i * tau / 20, (i + 1) * tau / 20); g.closePath(); g.fillStyle = i % 2 ? '#e8dcbc' : '#26221f'; g.fill(); } for (const [r, w] of [[33, 3], [20, 3]]) { g.beginPath(); g.arc(0, 0, r, 0, tau); g.strokeStyle = '#b3322a'; g.lineWidth = w; g.stroke(); } disc(g, 0, 0, 5, '#2f8a4a'); disc(g, 0, 0, 2.4, '#d8322c'); for (const [x, y, c] of [[51, -30, '#e0352f'], [-20, 52, '#2f78e0'], [47, 21, '#35a852']]) { line(g, [[x, y], [x + 13, y - 9]], '#d8dde0', 2.4); poly(g, [[x + 11, y - 12], [x + 22, y - 18], [x + 16, y - 5]], c, INK, 1.2); } }, // nobody has hit the board so far
+  g => { nail(g, 0, -20); g.beginPath(); g.ellipse(0, 6, 15, 24, 0, 0, tau); g.strokeStyle = '#2a6f3f'; g.lineWidth = 6; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1.6; g.stroke(); }, // a hose
   g => { box(g, -38, -46, 76, 92, 1, '#fbf6e8', 'rgba(40,30,20,.7)', 1.4); g.fillStyle = '#c8322a'; g.fillRect(-37, -45, 74, 20); g.fillStyle = '#fff'; g.font = flatFont(13); g.textAlign = 'center'; g.fillText('BARBECUE', 0, -30); g.textAlign = 'left'; for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) { const x = -31 + i * 9.4, y = -15 + j * 11.4; g.fillStyle = '#8f8674'; g.fillRect(x, y, 5, 5); if (i === 5 || i === 6) { g.beginPath(); g.arc(x + 2.5, y + 2.5, 5.2, 0, tau); g.strokeStyle = '#d8322c'; g.lineWidth = 1.5; g.stroke(); } } nail(g, 0, -44); },
+  g => { disc(g, 2, 4, 43, 'rgba(0,0,0,.4)'); disc(g, 0, 0, 42, '#1d1a18', INK, 2); for (let i = 0; i < 20; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 34, i * tau / 20, (i + 1) * tau / 20); g.closePath(); g.fillStyle = i % 2 ? '#e8dcbc' : '#26221f'; g.fill(); } for (const [r, w] of [[33, 3], [20, 3]]) { g.beginPath(); g.arc(0, 0, r, 0, tau); g.strokeStyle = '#b3322a'; g.lineWidth = w; g.stroke(); } disc(g, 0, 0, 5, '#2f8a4a'); disc(g, 0, 0, 2.4, '#d8322c'); for (const [x, y, c] of [[51, -30, '#e0352f'], [-20, 52, '#2f78e0'], [47, 21, '#35a852']]) { line(g, [[x, y], [x + 13, y - 9]], '#d8dde0', 2.4); poly(g, [[x + 11, y - 12], [x + 22, y - 18], [x + 16, y - 5]], c, INK, 1.2); } }, // nobody has hit the board so far
   g => { g.beginPath(); g.moveTo(-52, -26); g.quadraticCurveTo(0, -12, 52, -26); g.strokeStyle = '#e8dcbc'; g.lineWidth = 2; g.stroke(); TEAM.forEach((c, i) => { const x = -44 + i * 20.5; poly(g, [[x, -23 + 4 * Math.sin((i + 0.5) / 5 * 3.1)], [x + 17, -23 + 4 * Math.sin((i + 0.8) / 5 * 3.1)], [x + 8, 6]], c, INK, 1.4); }); nail(g, -52, -26); nail(g, 52, -26); }, // left over from some party
   g => { box(g, -46, -30, 92, 60, 1, '#c8a06a', INK, 2); [['#ffe27a', -26, -10, -0.1, 'call'], ['#ffffff', 10, -14, 0.07, 'pay'], ['#9fe0ff', 28, 12, -0.08, 'sofa'], ['#ffc2dc', -14, 15, 0.1, 'sofa!']].forEach(([c, x, y, a, t]) => { g.save(); g.translate(x, y); g.rotate(a); box(g, -13, -10, 26, 21, 1, c, 'rgba(0,0,0,.4)', 0.9); g.fillStyle = '#2b2f55'; g.font = '9px Kalam'; g.textAlign = 'center'; g.fillText(t, 0, 5); disc(g, 0, -9, 2.2, '#d8322c'); g.restore(); }); },
-  g => { nail(g, 0, -20); g.beginPath(); g.ellipse(0, 6, 15, 24, 0, 0, tau); g.strokeStyle = '#2a6f3f'; g.lineWidth = 6; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1.6; g.stroke(); }, // a hose
 ];
 
 // ---------- the table ----------
@@ -162,7 +161,7 @@ export function paintHutFront(g, stage, w) {
 // The door leaf, w by h from (0, 0) at its top left, hinged on the left.
 export function paintLeaf(g, stage) {
   const era = LOOK[stage], { w, h } = HUT.door, col = ['#8a4a2c', '#8f3a2e', '#e3a51f', '#6f86cf', '#e8eef1'][stage]; g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  if (stage === 0) planks(g, 0, 0, w, h, 5, col, 9); else { g.fillStyle = fade(g, 0, 0, w, h, light(col, 0.22), col, deep(col, 0.28)); g.fillRect(0, 0, w, h); box(g, 8, 8, w - 16, 26, 3, stage > 2 ? '#0f1735' : '#ffd98a', INK, 2); if (stage < 3) glow(g, w / 2, 20, 24, '#fff3cf', 0.8); }
+  if (stage === 0) planks(g, 0, 0, w, h, 5, col, 9); else { g.fillStyle = fade(g, 0, 0, w, h, light(col, 0.22), col, deep(col, 0.28)); g.fillRect(0, 0, w, h); box(g, 8, 8, w - 16, 26, 3, '#ffd98a', INK, 2); glow(g, w / 2, 20, 24, '#fff3cf', 0.8); }
   if (stage === 0) for (const y of [12, h - 26]) { box(g, 3, y, w - 6, 10, 1, '#6a3a20', INK, 1.6); for (const x of [10, w - 10]) disc(g, x, y + 5, 2, '#c9c2b0', INK, 0.8); } g.restore(); box(g, 0, 0, w, h, 1, null, INK, 2.6);
   // the letterbox, and a handle worn bright
   box(g, 15, 50, 36, 11, 2, fade(g, 0, 50, 0, 61, '#f0d48a', '#a8792c'), INK, 1.8); g.fillStyle = INK; g.fillRect(20, 54, 26, 3.4); disc(g, w - 9, 68, 4.4, '#f4dc98', INK, 1.6); g.save(); g.translate(w / 2 - 2, 76); g.rotate(0.05); g.fillStyle = stage === 4 || stage === 2 ? 'rgba(20,20,30,.7)' : 'rgba(255,240,205,.8)'; g.font = '9px Kalam'; g.textAlign = 'center'; g.fillText('knock 1st', 0, 4); g.restore();
