@@ -455,6 +455,26 @@
     o.end();weather(o);
   }
 
+  function chamber(b,c,X,Y,t){
+    const u=rise(t,54,59),eye=[0,420-130*u,-1550+180*u];
+    const o=stage(b,c,X,Y,t,eye,[0,105,0],690,.48,[{at:[0,175,0],col:gold,power:3,reach:400}]);
+    box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,'#0a122d','#26555b','#705136'));
+    o.put(memo('chamber floor',()=>drum(760,38,N,24)),[0,-38,0]);
+    for(let i=0;i<12;i++){
+      const a=i*tau/12,p=arc(900,a,0);
+      o.put(pylon(),p,[0,a,0],1.1);
+      o.put(memo('chamber beam',()=>join(brick(31,590,42,A),brick(12,520,46,G))),add(p,[0,400,0]));
+    }
+    o.put(gear(240,24),[0,4,0],[0,t*.1,0]);
+    for(const i of five){
+      const a=i*tau/5+t*.08,p=arc(210,a,190);
+      o.put(jewel(i),p,[0,t*.4,i*.5],1.25);
+      o.ray([0,850,0],p,9,colors[i],rise(t,54+i*.35,56+i*.35));
+      o.flare(p,115,colors[i],.8);
+    }
+    o.ray([0,1250,0],[0,40,0],24,gold,u);o.flare([0,120,0],190,gold,u);
+    o.end();
+  }
   // Brass escapement: the five inlays run in to meet the pyramid bow.
   function lock(b,c,X,Y,t,key,sc){
     const u=rise(t,59,63),twist=rise(t,66,69),depart=rise(t,70,74);
@@ -896,6 +916,11 @@
       box(b,x-8,y-8,16,16,'#4b3430');
     }
     district(o);
+    // The eclipse itself is a physical assembly beyond the temple.
+    const direction=vec.norm(vec.sub(target,eye));
+    const disk=add(eye,direction,5200);
+    o.put(memo('eclipse body',()=>join(drum(510,80,K,32),at(band(535,30,18,A,32),0,82,0),
+      ...seq(12,j=>at(brick(100,36,176,I),...arc(520,j*tau/12,80),[0,j*tau/12,0])))),disk,[PI/2,o.P.yaw,t*.03],.65+.35*eclipse);
     const up=rise(q,.08,.35);
     if(i===0){
       for(let j=0;j<5;j++){
@@ -925,6 +950,7 @@
       o.flare(p,300,ivory,up);
     }
     o.ray(add(p,[0,1150,-480]),p,24,gold,1-eclipse*.7);
+    o.ray(p,stations[(i+1)%5],13,colors[i],rise(q,.57,.88));
     o.end();weather(o);
   }
   // The robot and the levers have one set of contact points. A lever tip
@@ -1127,7 +1153,7 @@
       if(key)sc.place(key,0,0,1,0,0);
 
       if(t<59){
-        ancient(b,c,X,Y,t);
+        if(t<54)ancient(b,c,X,Y,t);else chamber(b,c,X,Y,t);
         if(t>54){
           const v=rise(t,54,59);
           sc.place(key,86*(1-v),126-34*v,.22+.79*v,2*PI*(1-v),rise(t,54,55));
