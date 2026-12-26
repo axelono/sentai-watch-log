@@ -1,0 +1,14 @@
+{
+  "sunvulcan": { "crew": "Vul", "times": [
+    { "ep": 2, "at": "16:30" },
+    { "ep": 3, "at": "16:40" },
+    { "ep": 5, "at": "17:10" },
+    { "ep": 8, "at": "16:40" },
+    { "ep": 9, "at": "9:15", "broke": "Sample: a story episode, so they did it early." },
+    { "ep": 11, "at": "16:55" },
+    { "ep": 12, "at": "16:40" },
+    { "ep": 13, "at": "17:20" }
+  ] },
+  "goggle-v": { "times": [{ "ep": 1, "at": "18:20" }, { "ep": 4, "at": "18:20" }, { "ep": 6, "at": "19:05" }] },
+  "dynaman": { "length": "20:00", "times": [{ "ep": 3, "at": "13:50" }, { "ep": 7, "at": "14:10" }, { "ep": 10, "at": "14:10" }] }
+}

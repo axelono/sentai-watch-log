@@ -5,6 +5,7 @@ import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hanga
 import { labels, keyLabel, showTally, tuneScreen, showProgress, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showRanking } from './trophies.js';
 import { layBook, bookInVault } from './logbook.js';
+import { hangClock } from './clock.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
@@ -80,6 +81,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   // the book of the season being watched, or of one just finished until its key takes it down to the vault
   const reading = active?.status === 'watching' ? active : pending.at(-1) ?? null;
   layBook(reading, seasons.indexOf(reading) + 1);
+  hangClock(reading, seasons);
   let selected = active ?? seasons[seasons.length - 1];
   const parts = seasons.filter(s => !s.launch);
   const number = season => season.launch ? null : parts.indexOf(season) + 1;
