@@ -61,7 +61,6 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     showScene(byId('scene'), season);
   };
   showSeason(active);
-  layBook(active?.status === 'watching' ? active : null, seasons.indexOf(active) + 1);
   showTally(seasons, dataFile === 'data/sample.json');
   if (active) {
     showProgress('episodes', active);
@@ -78,6 +77,9 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const finished = s => s.status === 'done' && (!s.launch || specials.filter(x => x.after === s.id).every(x => x.status === 'done'));
   const completed = seasons.filter(finished);
   const pending = installationsSinceLastVisit(completed);
+  // the book of the season being watched, or of one just finished until its key takes it down to the vault
+  const reading = active?.status === 'watching' ? active : pending.at(-1) ?? null;
+  layBook(reading, seasons.indexOf(reading) + 1);
   let selected = active ?? seasons[seasons.length - 1];
   const parts = seasons.filter(s => !s.launch);
   const number = season => season.launch ? null : parts.indexOf(season) + 1;

@@ -61,7 +61,15 @@ export async function layBook(season, number) {
   for (const [svg, name] of [[behind, 'behind'], [before, 'before']]) { svg.setAttribute('viewBox', '0 0 200 92'); svg.setAttribute('class', name); }
   book.append(behind, volume(season), before); stand(); new MutationObserver(stand).observe(set, { attributes: true, attributeFilter: ['data-set'] });
   const all = (await readBooks())[season.id] ?? [], mark = () => { const fresh = (places()[season.id] ?? 0) < all.length; book.classList.toggle('fresh', fresh); book.setAttribute('aria-label', `Crew log: open the ${nameOf(season)} book${fresh ? ', with pages you haven’t read' : ''}`); };
-  mark(); if (onSet === book) set.append(book);
+  mark(); if (onSet === book) set.append(book); book.season = season;
+}
+// The book for the ride to the vault (js/base/book-drop.js): the one on the screen if it is this season's, or a copy in its
+// place. hide() once somebody has it, end() when the ride is over; a season still being watched gets its book back.
+export function lendBook(season, number) {
+  const other = onSet?.season?.id === season.id ? null : onSet, set = document.querySelector('.console.frame'); let book = onSet;
+  if (other || !onSet) { if (other) other.style.display = 'none'; book = hidden(make('div', 'set-book')); const at = PLACES[set.dataset.set] ?? PLACES[0]; book.innerHTML = at.map((art, i) => `<svg viewBox="0 0 200 92" class="${i ? 'before' : 'behind'}">${art}</svg>`).join(''); book.firstChild.after(volume(season)); set.append(book); }
+  const vol = book.querySelector('.vol');
+  return { book, vol, hide() { vol.style.visibility = 'hidden'; }, end() { vol.style.visibility = ''; if (book !== onSet) book.remove(); else if (season.status !== 'watching') { onSet.remove(); onSet = null; } if (other) other.style.display = ''; } };
 }
 // The same book in a finished season's details, down in the vault.
 export function bookInVault(season, number, back) {
