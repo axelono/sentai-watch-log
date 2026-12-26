@@ -140,9 +140,9 @@ test('trophy hall: the cabinet opens, slides and closes, and the showcase walks 
 
 test('trophy hall: a moving trophy takes the still one\'s place, on the podium and in the showcase', async () => {
   const { page, close } = await open('?sample&ranked=42');
-  const shown = where => page.locator(where).locator('.as-trophy').evaluateAll(all => all.filter(img => getComputedStyle(img).visibility !== 'hidden').map(img => img.classList.contains('film')));
-  await page.locator('#season-board .trophy').first().scrollIntoViewIfNeeded(); await until(() => shown('#season-board .trophy >> nth=0'), [true]);
-  await page.locator('#season-board .trophy').first().evaluate(b => b.click()); await until(() => shown('.showcase-light'), [true]);
+  const shown = where => page.locator(where).locator('.as-trophy').evaluateAll(all => all.filter(img => getComputedStyle(img).visibility !== 'hidden').map(img => img.classList.contains('film') ? 'film' : 'still').join());
+  await page.locator('#season-board .trophy').first().scrollIntoViewIfNeeded(); await until(() => shown('#season-board .trophy >> nth=0'), 'film');
+  await page.locator('#season-board .trophy').first().evaluate(b => b.click()); await until(() => shown('.showcase-light'), 'film');
   await close();
 });
 
