@@ -1,7 +1,8 @@
 // Hurricaneger (2002) · Nothing But Cloth. Rebuilt by Claude on the modelled kit (2026-12-26), from the plan agreed with
 // Axel on 2026-12-20 and 26. Ninjas hide by being ordinary: a calm shopping street is one painted cloth after another, and
-// three bored students let the wind take it down. The part was a shop sign from the first frame on, hanging exactly behind
-// the back of the giant under the street, which only has to take half a step back into it.
+// three bored students let the wind take it down. A giant seems to hide in the last house: its shape is on the wall from the
+// first frame, and the shop's winged sign (the part) hangs right on its back. When the house is off there is nobody. The shape
+// was a shadow; the giant has stood behind us all along, looking at the same street.
 // One clock T runs through the three acts. World: a person is 185 tall, the shop fronts stand at z = 0, the street is -z.
 // The first shot has one eye, EYE. Every front is a flat picture painted for that eye, so it looks solid from there and
 // shows what it is as soon as the camera walks round it.
@@ -14,7 +15,7 @@
   const { sin, cos, PI, min, max, floor, ceil, hypot, abs, atan2, sqrt, round } = Math;
   const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
   const white = '#ffffff', black = '#000000', sides = [-1, 1];
-  const ACT2 = 52, ACT3 = 120, END = 182, RS = 1.6;
+  const ACT2 = 52, ACT3 = 120, SH = 6.4, END = 182 + SH, RS = 1.6;
   // On a phone the models come in a light set: the same shapes and movements with fewer faces (kit: canvas.lightSet).
   const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.5) => LITE ? round(n * k) : n, less = (n, least, k = 0.6) => LITE ? min(n, max(least, round(n * k))) : n;
   let seen = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
@@ -136,7 +137,7 @@
   }
 
   // ---- The street, painted. Every front is one picture on one plane, seen from EYE; z says how far a painted thing stands out. ----
-  const EYE = [0, 250, -820], SUN = norm([-0.5, 0.82, -0.62]), SANS = '"Arial Black","Helvetica Neue",Arial,sans-serif';
+  const EYE = [0, 250, -820], SUN = norm([-0.26, 0.66, -0.8]), SANS = '"Arial Black","Helvetica Neue",Arial,sans-serif';
   const L0 = lamps({ sun: { dir: SUN, col: '#fff1d6', power: 0.98 }, amb: 0.5, sky: '#cfe4f0', ground: '#a89c8c', rim: '#fff4e0', env: 0.8, haze: ['#cfe3e2', 1500, 9000, 0.75] });
   const M1 = (c, o) => mats.matte(c, o), blk = (x0, x1, y0, y1, z0, z1, m) => move(block0(x1 - x0, y1 - y0, z1 - z0, typeof m === 'string' ? M1(m) : m, { bevel: 0 }), { at: [(x0 + x1) / 2, y0, (z0 + z1) / 2] });
   // A picture of the plane z, from x0 to x1 and y0 to y1; draw(g, P) paints into it with the world's own measures.
@@ -215,13 +216,10 @@
     R(g, P, 780, 1240, 0, 206, 0, down(g, '#24485a', '#4a7a88')); for (let i = 0; i < 26; i++) { const q = P.proj([796 + (i % 13) * 34, 60 + floor(i / 13) * 74, -4]), c = ['#e85a48', '#ffd04a', '#58b0a0', '#f0e4c8', '#8a6ab0'][i % 5]; if (i % 3) disc(g, q[0], q[1] - 10, 12, c); else { g.fillStyle = c; g.fillRect(q[0] - 11, q[1] - 22, 22, 22); } } for (const y of [46, 120]) R(g, P, 786, 1234, y, y + 5, -4, '#e8dcc0');
     awning(g, P, 770, 1250, 262, 66, 42, '#e0a03c', '#f4ecd8'); board(g, P, 800, 1220, 272, 330, -12, '#f0e4c8', '#c0402e', 'TOYS', 44); for (const x of [800, 930, 1060, 1170]) for (const y of [380, 540]) win(g, P, x, x + 58, y, y + 96); solids(g, P, [blk(760, 1260, 684, 700, -14, 0, '#5a7a88')]);
   }
-  // Tsubame Cleaners (tsubame: a swallow), 800 tall: the cloth that hangs over the giant. Its plaster is a little paler
-  // where the giant stands behind it, exactly as EYE would see it there.
-  const ROBZ = 112, HOLE = [-100, -34, 74, 168];
-  const behind = lazy(() => fresco(-300, 300, 0, 800, 0, 0.8, (g, P) => { const J = rig22().solve({ z: ROBZ, yaw: PI, scale: RS }, {}); for (const b in rig22().bones) for (const f of rig22().bones[b].F) { const q = f.v.map(i => P.proj(at3(J[b].at, J[b].R, J[b].scale, rig22().bones[b].V[i]))); poly(g, q, white, white, 3); } }, true));
+  // Tsubame Cleaners (tsubame: a swallow), 800 tall: the last cloth. The giant's shadow falls on it (SHADE).
+  const HOLE = [-100, -34, 74, 168];
   function midFront(g, P) {
     wall(g, P, -300, 300, 0, 800, 0, '#4f8c88', 21); R(g, P, -300, 300, 214, 800, 0, rgba('#e8dcc0', 0.16));
-    const a = P.proj([-300, 800, 0]); g.save(); g.globalAlpha = 0.3; g.drawImage(behind(), a[0], a[1], 600, 800); g.restore();
     for (const y of [430, 612]) R(g, P, -300, 300, y, y + 6, 0, rgba('#f4ead2', 0.5)); for (const x of [-286, 230]) { win(g, P, x, x + 56, 474, 566); win(g, P, x, x + 56, 654, 746); }
     // first floor: a balcony with the day's washing, which does not move in the wind
     for (const x of [-250, -62, 126]) win(g, P, x, x + 124, 292, 412, { drape: '#dfeae6' }); solids(g, P, [blk(-272, 272, 262, 270, -46, 0, '#d8ccb0'), blk(-272, 272, 312, 317, -47, -42, '#e8dcc0'), ...list(31, i => blk(-270 + i * 17.8, -267 + i * 17.8, 270, 312, -46, -43, '#c8bc9c'))]);
@@ -283,13 +281,17 @@
 
   // ---- The three students, in plain clothes. Nobody says who they are; the wind is theirs. ----
   const uchiwa = lazy(() => { const paper = mats.matte('#f8f0dc', { two: true }), red = mats.matte('#d8382c', { two: true }), wood = mats.matte('#b88a50'); return move(join(rod([0, 4, 0], [0, -18, 0], 1.1, wood, 5), move(plate0(list(16, i => [15 * cos(i / 16 * tau), 13 * sin(i / 16 * tau)]), 1.2, paper, { bevel: 0, fan: true }), { at: [0, -30, -0.6] }), over(move(plate0(list(12, i => [6.4 * cos(i / 12 * tau), 6.4 * sin(i / 12 * tau)]), 1.8, red, { bevel: 0, fan: true }), { at: [0, -30, -0.9] }), 1)), { at: [0, -5, -2], turn: [0, 0.35, 0] }); });
-  const kids = lazy(() => {
+  const HEAD = 1.13, kids = lazy(() => {
     const plait = join(tube0([[0, 20, 9], [0, 15, 15], [0, 2, 15.5], [1, -10, 13]], u => 4.6 - 2.6 * u, LITE ? 5 : 8, mats.plastic('#2a1a14')), move(ball0(2.6, mats.paint('#3a86c8'), 7, 4), { at: [0, 17, 13] }));
+    // Teenagers: a bigger head on a narrower body, big trainers, a school bag; hair that has not seen a comb.
+    const cone1 = (at, tn, l, r, m) => move(lathe0([[r, 0], [r * 0.6, l * 0.55], [0, l]], LITE ? 4 : 6, m), { at, turn: tn }), mop = mats.plastic('#3c2216'), spikes = join(...[[0, 25, 1, 0.1, 0], [6, 23, -2, 0.25, -0.75], [-6, 23, -2, 0.25, 0.75], [4, 24, 6, -0.7, -0.4], [-4, 24, 6, -0.7, 0.4], [8.4, 17, 3, 0, -1.3], [-8.4, 17, 3, 0, 1.3], [0, 18, 10, -1.35, 0], [5, 13, 9.6, -1.6, -0.4], [-5, 13, 9.6, -1.6, 0.4], [3, 22, -8, 1.25, -0.25], [-3.6, 22, -8, 1.3, 0.3]].map(([x, y, z, a, b]) => cone1([x, y, z], [a, 0, b], 9, 4.6, mop)));
+    const pack = (a, b) => { const m = mats.matte(a), d = mats.matte(b); return join(move(block0(23, 27, 10, m, { bevel: LITE ? 0 : 2 }), { at: [0, 8, 17] }), move(block0(17, 12, 4, d, { bevel: 0 }), { at: [0, 10, 23.4] }), ...sides.map(s => over(tube0([[s * 9, 35, 12], [s * 11.6, 39, 1], [s * 12.4, 32, -10.6], [s * 13, 18, -11.6], [s * 13, 9, 9]], 1.7, 4, d), 3))); };
+    const young = (F, bx, ty) => { for (const q of [0, 1]) for (const p of F.parts({}, {}, q)) { const k = p.b === 'head' ? HEAD : p.b.startsWith('foot') ? 1.16 : 0; if (k) for (const v of p.M.V) { if (p.b === 'head') { v[0] *= k / bx; v[1] *= k / ty; v[2] *= k / bx; } else { v[0] *= k; v[2] *= k; } } } return F; };
     return {
-      red: figure('person', { look: { skin: '#e6b48e', hair: '#3c2216', jacket: '#f2ede0', lapel: '#e2dccc', shirt: '#d8382c', tie: '#d8382c', trousers: '#46587a', shoe: '#c83a2c' }, drop: ['badge', 'cap', 'face'], add: { handR: uchiwa() }, tall: 0.97 }),
-      redBare: figure('person', { look: { skin: '#e6b48e', hair: '#3c2216', jacket: '#f2ede0', lapel: '#e2dccc', shirt: '#d8382c', tie: '#d8382c', trousers: '#46587a', shoe: '#c83a2c' }, drop: ['badge', 'cap', 'face'], tall: 0.97 }),
-      blue: figure('person', { look: { skin: '#f0c4a0', hair: '#2a1a14', jacket: '#f6f2e8', lapel: '#3a86c8', shirt: '#3a86c8', tie: '#4a94d4', trousers: '#3a7ab8', shoe: '#f2ede0' }, drop: ['badge', 'cap', 'face'], add: { head: plait }, tall: 0.9, build: 0.9 }),
-      yellow: figure('person', { look: { skin: '#dca47c', hair: '#241812', jacket: '#f0b428', lapel: '#e8a81c', shirt: '#f0b428', tie: '#e0a018', trousers: '#6e5f48', shoe: '#3a3430', cap: '#4a7a52', peak: '#3a6242' }, drop: ['badge', 'face'], tall: 0.98, build: 1.14 }),
+      red: young(figure('person', { look: { skin: '#e6b48e', hair: '#3c2216', jacket: '#f2ede0', lapel: '#e2dccc', shirt: '#d8382c', tie: '#d8382c', trousers: '#46587a', shoe: '#c83a2c' }, drop: ['badge', 'cap', 'face'], add: { handR: uchiwa(), head: spikes, chest: pack('#c8443a', '#8a2c28') }, tall: 0.9, build: 0.84 }), 0.84, 0.9),
+      redBare: young(figure('person', { look: { skin: '#e6b48e', hair: '#3c2216', jacket: '#f2ede0', lapel: '#e2dccc', shirt: '#d8382c', tie: '#d8382c', trousers: '#46587a', shoe: '#c83a2c' }, drop: ['badge', 'cap', 'face'], add: { head: spikes, chest: pack('#c8443a', '#8a2c28') }, tall: 0.9, build: 0.84 }), 0.84, 0.9),
+      blue: young(figure('person', { look: { skin: '#f0c4a0', hair: '#2a1a14', jacket: '#f6f2e8', lapel: '#3a86c8', shirt: '#3a86c8', tie: '#4a94d4', trousers: '#3a7ab8', shoe: '#f2ede0' }, drop: ['badge', 'cap', 'face'], add: { head: plait, chest: pack('#2f6a9a', '#1f4a70') }, tall: 0.85, build: 0.78 }), 0.78, 0.85),
+      yellow: young(figure('person', { look: { skin: '#dca47c', hair: '#241812', jacket: '#f0b428', lapel: '#e8a81c', shirt: '#f0b428', tie: '#e0a018', trousers: '#6e5f48', shoe: '#3a3430', cap: '#4a7a52', peak: '#3a6242' }, drop: ['badge', 'face'], tall: 0.88, build: 1.02 }), 1.02, 0.88),
       walker: figure('person', { look: { jacket: '#5a5f6c', shirt: '#eef0f0', tie: '#8a3a4a', trousers: '#3c404c', hair: '#4a4a4c' }, drop: ['badge', 'cap', 'face'] }),
       granny: figure('person', { look: { jacket: '#8a6a9a', shirt: '#e8dcc8', tie: '#e8dcc8', trousers: '#5a4a5c', hair: '#c8c4c0' }, drop: ['badge', 'cap', 'face'], tall: 0.84 })
     };
@@ -302,20 +304,22 @@
       if (q.under !== undefined) { const e = P.proj([q.x, q.under, q.z]); if (!e) return; c.save(); c.beginPath(); c.rect(seen.x0, e[1], seen.x1 - seen.x0, seen.y1 - e[1]); c.clip(); }
       try { body(); } finally { if (q.under !== undefined) c.restore(); } } });
     const body = () => {
-      const J = F.solve(place, q.pose).head, at = v => at3(J.a, J.WY, J.s, v), more = [];
+      const J0 = F.solve(place, q.pose).head, J = { ...J0, s: J0.s * HEAD }, at = v => at3(J.a, J.WY, J.s, v), more = [];
       if (q.gum > 0.3) more.push({ b: 'gum', j: J, M: gumM(), place: { at: at([0, 5.4, -10 - q.gum]), R: J.WY, scale: q.gum * J.s } });
       if (q.mouth === 'open' && q.wide > 0.05) more.push({ b: 'mouth', j: J, M: yawnM(), place: { at: at([0, 5, -9.2]), R: J.WY, scale: 3.6 * q.wide * J.s } });
       F.draw(c, P, place, q.pose, T, { L: L0, lean: seen, also: more.length ? () => more : undefined, fine: LITE ? 240 : 170 });
       const fw = app(J.WY, [0, 0, -1]), to = norm(sub(P.pos, at([0, 12, 0]))); if (dot(fw, to) < 0.25) return;
-      for (const d of sides) { const e = at([d * 3.6, 13.2, -9.6]), s = P.proj(e); if (!s || dot(app(J.WY, norm([d * 0.45, 0, -1])), to) < 0.12) continue; const k = P.f / s[2] * J.s, o = q.eyes ?? 1; if (o < 0.25) { const a = P.proj(at([d * 3.6 - 1.9, 13.2, -9.6])), b = P.proj(at([d * 3.6 + 1.9, 13.2, -9.6])); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(s[0], s[1] + 1.8 * k, b[0], b[1]); c.strokeStyle = '#2a1a14'; c.lineWidth = 0.9 * k; c.stroke(); } } else { c.save(); c.translate(s[0], s[1]); c.scale(1, 1.45 * o); disc(c, 0, 0, 1.75 * k, '#2a1a14'); c.restore(); disc(c, s[0] - 0.5 * k, s[1] - 0.9 * k * o, 0.6 * k, white); }
+      for (const d of sides) { const e = at([d * 3.7, 12.4, -9.6]), s = P.proj(e); if (!s || dot(app(J.WY, norm([d * 0.45, 0, -1])), to) < 0.12) continue; const k = P.f / s[2] * J.s, o = q.eyes ?? 1; if (o < 0.25) { const a = P.proj(at([d * 3.6 - 1.9, 13.2, -9.6])), b = P.proj(at([d * 3.6 + 1.9, 13.2, -9.6])); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(s[0], s[1] + 1.8 * k, b[0], b[1]); c.strokeStyle = '#2a1a14'; c.lineWidth = 0.9 * k; c.stroke(); } } else { c.save(); c.translate(s[0], s[1]); c.scale(1, 1.45 * o); disc(c, 0, 0, 2.05 * k, '#2a1a14'); c.restore(); disc(c, s[0] - 0.5 * k, s[1] - 0.9 * k * o, 0.7 * k, white); }
         const a = P.proj(at([d * 1.8, 17.4 + (q.brow || 0) * 1.4, -9.8])), b = P.proj(at([d * 5.6, 17 + (q.brow || 0) * 0.6, -9.2])); if (a && b) line(c, [a, b], F.look.hair, 1.2 * k); }
       if (q.mouth !== 'open' && !(q.gum > 0.3)) { const a = P.proj(at([-2.8, 6, -9.4])), b = P.proj(at([2.8, 6, -9.4])), e = P.proj(at([0, 4.2, -9.8])); if (a && b && e) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(e[0], e[1], b[0], b[1]); c.strokeStyle = '#9a4a3c'; c.lineWidth = 1.1 * P.f / e[2]; c.stroke(); } }
     };
   }
-  const kidShade = (c, P, q) => { if (!q || q.y > 30 || q.shade === 0) return; const F = kids()[q.who]; F.shadow(c, P, { x: q.x, y: q.y || 0, z: q.z, yaw: q.yaw || 0, scale: q.scale || 1 }, q.pose, L0, { a: 0.3 * (q.shade ?? 1), level: 1, rays: 1, hull: true, col: '#3a3040' }); };
-  const LEAN = { hips: [-0.12, 0, 0], chest: [0.08, 0, 0], head: [0.1, 0.25, 0], legL: [0.24, 0, 0.06], legR: [0.4, 0, -0.04], shinL: [-0.1, 0, 0], shinR: [-0.75, 0, 0], footR: [0.4, 0, 0], armL: [-0.1, 0, 0.16], foreL: [0.5, 0, 0], armR: [0.55, 0, -0.2], foreR: [1.75, 0, 0.1] };
-  const SIT = { root: [0, -46, 0], chest: [0.12, 0, 0], legL: [1.48, 0, 0.2], legR: [1.42, 0, -0.24], shinL: [-1.42, 0, 0], shinR: [-1.3, 0, 0], armL: [0.62, 0, 0.12], armR: [0.6, 0, -0.12], foreL: [0.55, 0, 0], foreR: [0.6, 0, 0], head: [0.05, 0, 0] };
-  const IDLE = { chest: [0.02, 0.1, 0], hips: [0, 0, 0.05], legL: [0, 0, 0.1], legR: [0.12, 0, -0.03], shinR: [-0.2, 0, 0], armL: [0.05, 0, 0.12], foreL: [0.3, 0, 0], armR: [0.35, 0, -0.18], foreR: [1.95, 0, 0.35], head: [0.02, -0.2, 0.08] };
+  const sunK = lazy(() => ({ street: { ...L0, sun: { ...L0.sun, dir: norm([-GK, 0.95, -1]) } }, field: { ...L0, sun: { ...L0.sun, dir: norm([-GK, 0.5, -1]) } } }));
+  // Their shade runs away from us like the giant's. Up to a front it ends at the foot of the wall.
+  const kidShade = (c, P, q, wall) => { if (!q || q.y > 30 || q.shade === 0) return; const F = kids()[q.who]; c.save(); if (wall) { const a = P.proj([-1300, 0, 0]), b = P.proj([1300, 0, 0]); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(b[0] + 3000, 3000); c.lineTo(a[0] - 3000, 3000); c.closePath(); c.clip(); } } F.shadow(c, P, { x: q.x, y: q.y || 0, z: q.z, yaw: q.yaw || 0, scale: q.scale || 1 }, q.pose, wall ? sunK().street : sunK().field, { a: 0.3 * (q.shade ?? 1), level: 1, rays: 1, hull: true, col: '#1c2c44' }); c.restore(); };
+  const LEAN = { root: [0, -5, 0], hips: [0.16, 0.12, 0.05], chest: [-0.06, 0.1, -0.1], head: [0.16, 0.25, 0.16], legL: [-0.02, 0, 0.12], shinL: [-0.06, 0, 0], legR: [0.72, 0, -0.1], shinR: [-1.5, 0, 0], footR: [0.7, 0, 0], armL: [-0.2, 0, 0.34], foreL: [0.75, 0, -0.55], armR: [0.55, 0, -0.2], foreR: [1.75, 0, 0.1] };
+  const SIT = { root: [0, -46, 0], hips: [0.1, 0, 0], chest: [0.42, 0.06, 0.05], legL: [1.36, 0, 0.42], legR: [1.3, 0, -0.46], shinL: [-1.3, 0, -0.1], shinR: [-1.12, 0, 0.1], armL: [0.86, 0, 0.1], armR: [0.84, 0, -0.16], foreL: [0.5, 0, -0.35], foreR: [1.1, 0, 0.3], head: [-0.05, 0, 0.12] };
+  const IDLE = { root: [2, -2, 0], hips: [0, 0.1, 0.11], chest: [0.04, -0.05, -0.16], legL: [-0.03, 0, -0.03], legR: [0.3, 0, -0.2], shinR: [-0.42, 0, 0], footR: [0.12, 0, 0], armL: [-0.16, 0, 0.62], foreL: [0.5, 0, -1.25], armR: [0.2, 0, -0.1], foreR: [0.35, 0, 0.1], head: [0.02, -0.2, 0.16] };
   const SPOTS = { red: [-164, -34, 0.12], yellow: [-164, -186, 0.22], blue: [178, -140, 0.16] };
   const breathe = (p, T, s) => rig.idle(p, T, s, 1);
 
@@ -359,19 +363,19 @@
   }
   const POLE = 455, poleM = lazy(() => { const g = mats.matte('#a8a49a'), d = mats.metal('#5a646a', { metal: 0.4 }), n = LITE ? 7 : 12; return join(lathe0([[0, 0], [13, 0], [9, 980], [0, 982]], n, g), move(block0(120, 9, 9, d, { bevel: 0 }), { at: [0, 924, 0] }), move(block0(84, 7, 7, d, { bevel: 0 }), { at: [0, 872, 0] }), move(lathe0([[0, 0], [21, 0], [22, 4], [22, 58], [19, 64], [0, 66]], n, mats.metal('#8a969a', { metal: 0.4 })), { at: [-32, 792, 0] }), ...list(4, i => move(lathe0([[0, 0], [4, 0], [2.4, 5], [4, 9], [0, 12]], 6, mats.plastic('#e8e4d8')), { at: [-52 + i * 35, 933, 0] })), ...list(LITE ? 5 : 10, i => rod([i % 2 ? -19 : 19, 210 + i * 60, 0], [0, 210 + i * 60, 0], 1.8, d, 4))); });
   // The sign's wire: it sags under the sign, springs up when the sign is taken, and swings.
-  const LOCK = 147.6, HITCH = [176, 716], wireSag = T => T < LOCK ? 62 : 26 + 36 * Math.exp(-(T - LOCK) * 1.1) * cos((T - LOCK) * 7);
+  const LOCK = 165.4, OFF = 160.4, LOW = 48, HITCH = [176, 716 - LOW], wireSag = T => T < OFF ? 62 : 26 + 36 * Math.exp(-(T - OFF) * 1.1) * cos((T - OFF) * 7);
   const wireAt = (T, x, y0 = 946, sag = wireSag(T)) => { const u = x / POLE; return [x, y0 - sag * (1 - u * u), SIGNZ]; };
   // The two rods the sign hung on: they stay on the wire and swing.
-  const rods = (c, P, T) => { for (const d of sides) { const a = wireAt(T, d * HITCH[0]), u = max(0, T - LOCK), sw = 0.5 * sin(u * 3.4) * Math.exp(-u * 0.5) * unit(u * 3), b = T < LOCK ? [d * HITCH[0], HITCH[1], SIGNZ] : [a[0] + 168 * sin(sw * 0.4 * d), a[1] - 168 * cos(sw), a[2] - 168 * sin(sw)]; seg(c, P, a, b, '#3a4448', max(1, 4.6 * P.f / max(60, P.view(b)[2]))); } };
-  const GAP = 128, SIGNZ = ROBZ - GAP - 24 * RS;
+  const rods = (c, P, T) => { for (const d of sides) { const a = wireAt(T, d * HITCH[0]), u = max(0, T - OFF), sw = 0.5 * sin(u * 3.4) * Math.exp(-u * 0.5) * unit(u * 3), b = T < OFF ? [d * HITCH[0], HITCH[1], SIGNZ] : [a[0] + 206 * sin(sw * 0.4 * d), a[1] - 206 * cos(sw), a[2] - 206 * sin(sw)]; seg(c, P, a, b, '#3a4448', max(1, 4.6 * P.f / max(60, P.view(b)[2]))); } };
+  const HUNG = -16, SIGNZ = HUNG - 24 * RS;
   const signL = lazy(() => ({ ...robotLook(), white: mats.paint('#f4f1e8', { spec: 0.6 }), red: mats.paint('#d23a2e', { spec: 0.5 }) }));
   const nameArt = lazy(() => texture(440, 300, g => { g.fillStyle = '#27696a'; g.fillRect(0, 0, 440, 300); g.strokeStyle = '#ffe9c4'; g.lineWidth = 7; g.strokeRect(13, 13, 414, 274); g.fillStyle = '#ffe9c4'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 78px ' + SANS; g.fillText('TSUBAME', 220, 112, 380); g.fillStyle = '#ffad58'; g.font = '900 50px ' + SANS; g.fillText('CLEANERS', 220, 196, 330); g.fillStyle = '#ffe9c4'; g.font = '900 25px ' + SANS; g.fillText('IN BY TEN, OUT BY FIVE', 220, 248, 360); }));
   const nameM = lazy(() => move(block0(160, 112, 8, mats.paint('#1d5254'), { bevel: 2 }), { at: [0, -56, 0] }));
   // off: how far the wings have gone from the wire (they never do: the robot comes to them); name: the board's own fall.
   function sign(items, c, P, B, T, o = {}) {
-    const zf = SIGNZ - 9 * RS, sway = o.sway || 0, base = [0, 0, ROBZ - GAP], N = o.name || { y: 0, r: 0 };
-    if (!o.gone) items.push({ d: P.view([0, 600, SIGNZ])[2] - (o.front ? 0 : 1), draw: () => { paint(faces(c, P, wingsM(), { at: base, R: mul(turn(sway, 0, 0), turn(0, PI, 0)), scale: RS }, B, { look: signL() })); } });
-    if (N.y !== null) items.push({ d: P.view([0, 600, SIGNZ])[2] - 26, draw: () => { const at = [N.x || 0, 620 - N.y, zf - (N.z || 0)], R1 = turn(sway + (N.p || 0), 0, N.r || 0); paint(faces(c, P, nameM(), { at, R: R1 }, B)); if (dot(app(R1, [0, 0, -1]), sub(P.pos, at)) > 0) sheet(c, P, (u, v) => at3(at, R1, 1, [(u - 0.5) * 150, 51 - v * 102, -4.6]), nameArt(), { nu: P.yaw || N.r ? 5 : 1, nv: P.pitch || N.r ? 4 : 1, L: L0 }); } });
+    const zf = SIGNZ - 9 * RS, sway = o.sway || 0, base = [0, -LOW, HUNG], N = o.name || { y: 0, r: 0 };
+    if (!o.gone) { const w = o.fly || { at: base, R: mul(turn(sway, 0, 0), turn(0, PI, 0)), C: [0, 600, SIGNZ] }; items.push({ d: P.view(w.C)[2] - 1, draw: () => paint(faces(c, P, wingsM(), { at: w.at, R: w.R, scale: RS }, B, { look: signL() })) }); }
+    if (N.y !== null) items.push({ d: P.view([0, 600, SIGNZ])[2] - 26, draw: () => { const at = [N.x || 0, 620 - LOW - N.y, zf - (N.z || 0)], R1 = turn(sway + (N.p || 0), 0, N.r || 0); paint(faces(c, P, nameM(), { at, R: R1 }, B)); if (dot(app(R1, [0, 0, -1]), sub(P.pos, at)) > 0) sheet(c, P, (u, v) => at3(at, R1, 1, [(u - 0.5) * 150, 51 - v * 102, -4.6]), nameArt(), { nu: P.yaw || N.r ? 5 : 1, nv: P.pitch || N.r ? 4 : 1, L: L0 }); } });
   }
   const wires = (c, P, T, o) => { const n = LITE ? 14 : 22, thick = z => max(0.8, 3.4 * P.f / max(60, z)), draw1 = f => { let q = []; for (let i = 0; i <= n; i++) { const p = P.proj(f(lerp(-1, 1, i / n))); if (p) q.push([p[0], p[1]]); } if (q.length > 1) line(c, q, '#2c363a', thick(P.view(f(0))[2])); }; draw1(u => wireAt(T, u * POLE)); draw1(u => [u * POLE, 803 + 6 * u * u, 4]); for (const d of sides) draw1(u => u < 0 ? [lerp(d * 1500, d * POLE, u + 1), 946 - 44 * sin((u + 1) * PI), -70] : [lerp(d * POLE, d * POLE * -1, u), 900 - 90 * sin(u * PI), lerp(-70, -640, u)]); };
   // Flags on the two wires that cross over the street. blow(x) from 0 (they hang) to 1 (they stream).
@@ -381,20 +385,54 @@
   }
   const stoolM = lazy(() => { const w = mats.matte('#a8743e'); return join(blk(-19, 19, 40, 45, -15, 15, w), ...[[-15, -11], [15, -11], [-15, 11], [15, 11]].map(([x, z]) => blk(x - 2.4, x + 2.4, 0, 40, z - 2.4, z + 2.4, w)), blk(-15, 15, 16, 19, -2, 2, w)); });
   const bambooM = lazy(() => { const b = mats.plastic('#b8a858'); return join(lathe0([[0, 0], [2.8, 0], [2.6, 290], [0, 290]], LITE ? 5 : 8, b), ...list(6, i => move(lathe0([[3.1, 0], [3.1, 2]], LITE ? 5 : 8, mats.plastic('#8a7c3c')), { at: [0, 30 + i * 44, 0] }))); });
-  // The giant, its back to the street.
   const look22 = lazy(() => robotLook({ ivory: mats.paint('#f0e4c6', { spec: 0.7 }) }));
   const giant = (items, c, P, B, J, rg) => { for (const b in rg.bones) items.push(...faces(c, P, rg.bones[b], { at: J[b].at, R: J[b].R, scale: J[b].scale }, B, { look: rg === rig23x() ? signLook() : look22() })); };
   const rig23x = lazy(() => robotRig(22, { add: { chest: wingsM() } })), signLook = lazy(() => ({ ...look22(), white: signL().white, red: look22().red }));
+  // ---- The giant, and its shadow. It stands far behind the first shot's eye with the low sun at its back, and what lies on
+  // the cleaners' wall is only its shadow. Sun: a point at height y throws its shade GK to the right for every step it goes in. ----
+  const GK = 0.2, GZ = -1500, GX = GK * GZ, TG = 0.5, SX = 340, SY = 960, REST = { legL: [0, 0, 0.03], legR: [0, 0, -0.03] };
+  // What it does all along: it breathes, shifts its weight, tilts its head. Sharp eyes can catch the shadow at it.
+  const WAVES = [[143.4, 146.6], [155.6, 158.4], [183.4, 187]], waving = T => { let k = 0; for (const [a, b] of WAVES) k = max(k, hold(T, a, a + 0.7, b - 0.7, b)); return k; };
+  function giantPose(T) {
+    const still = hold(T, 125, 125.3, 132, 134), br = sin(T * 1.1) * (1 - still), way = sin(T * 0.43) * (1 - still) + 1.3 * hold(T, 9, 10.6, 13, 14.6) - 1.4 * hold(T, 98, 99.4, 102, 103.6), tilt = 0.2 * hold(T, 29.6, 30.8, 34, 35.4) - 0.24 * hold(T, 46.4, 47.6, 50.6, 51.6) + 0.22 * hold(T, 61, 62, 64, 65) - 0.2 * hold(T, 86, 87, 89, 90) + 0.2 * hold(T, 117, 118, 119.4, 120.4) + 0.24 * hold(T, 140.8, 141.8, 143, 144), fidget = hold(T, 21, 22.4, 24, 25.4) + hold(T, 73.4, 74.6, 76, 77), wv = waving(T), flap = sin(T * 6.4) * wv;
+    const seen1 = rise(T, 153.6, 155) * (1 - rise(T, 164.6, 165.4)), brace = hold(T, 163.4, 164.6, 165.4, 166.6), hit = T > LOCK ? Math.exp(-(T - LOCK) * 2.4) * sin((T - LOCK) * 8) : 0, proud = rise(T, 166.4, 167.8) * (1 - rise(T, 171, 171.4));
+    return { root: [2.6 * way, 0, 0], hips: [0, 0, 0.018 * way], chest: [0.012 * br - 0.1 * seen1 + 0.1 * brace - 0.14 * hit + 0.06 * proud, 0.05 * way, -0.03 * way + 0.03 * tilt], head: [-0.34 * seen1 + 0.06 * br * 0.3, 0.5 * tilt, tilt], armL: [0.05 + 0.2 * brace, 0, 0.08 + 0.02 * br + 0.16 * brace + 0.2 * proud], armR: [0.05 + 0.2 * brace, 0, lerp(-0.08 - 0.02 * br - 0.16 * brace - 0.2 * proud - 0.12 * fidget, T > 180 ? -2.55 : -1.5, wv)], foreL: [0.14, 0, 0], foreR: [0.14 + 0.5 * fidget, 0, lerp(-0.1 * fidget, (T > 180 ? -0.3 : -1.25) + 0.36 * flap, wv)], legL: [0, 0, 0.05 + 0.012 * way], legR: [0, 0, -0.05 + 0.012 * way], footL: [0, 0, -0.05], footR: [0, 0, 0.05] };
+  }
+  const winged = T => T >= LOCK, giantRig = T => winged(T) ? rig23x() : rig22();
+  const giantAt = (T, home) => giantRig(T).solve(home ? { yaw: PI, scale: RS } : { x: GX, z: GZ, yaw: PI + 0.42 * hold(T, 167, 168.6, 172, 173), scale: RS }, giantPose(T));
+  // Its outline as the sun sees it, one soft dark picture: x from -SX to SX, y from 0 to SY. Made again fifteen times a second.
+  const silhouette = lazy(() => { const k = LITE ? 0.16 : 0.22, w = ceil(2 * SX * k), h = ceil(SY * k), A = texture(w, h, () => {}), B = texture(w, h, () => {}); let at = -9;
+    return T => { const q = floor(T * 15) / 15; if (q === at) return B; at = q; const J = giantAt(q, true), rg = giantRig(q), g = A.getContext('2d'), o = B.getContext('2d'); g.clearRect(0, 0, w, h); g.fillStyle = '#1c2c44'; g.beginPath();
+      for (const b in rg.bones) { const M = rg.bones[b], j = J[b], V = M.V.map(v => { const p = at3(j.at, j.R, j.scale, v); return [(p[0] + SX) * k, (SY - p[1]) * k]; }); for (const f of M.F) { const v = f.v; let a = 0; for (let i = 0; i < v.length; i++) { const p = V[v[i]], n = V[v[(i + 1) % v.length]]; a += p[0] * n[1] - n[0] * p[1]; } if (a < 0.02) continue; g.moveTo(V[v[0]][0], V[v[0]][1]); for (let i = 1; i < v.length; i++) g.lineTo(V[v[i]][0], V[v[i]][1]); g.closePath(); } }
+      g.fill(); o.clearRect(0, 0, w, h); const r = LITE ? 0.8 : 1.1; for (const [x, y, e] of [[0, 0, 0.5], [r, 0, 0.3], [-r, 0, 0.3], [0, r, 0.3], [0, -r, 0.3], [0, 0, 0.55]]) { o.globalAlpha = e; o.drawImage(A, x, y); } o.globalAlpha = 1; return B; }; });
+  const shade = T => silhouette()(T);
+  // On the wall, LOW lower than it stands (the sun is a little above the ground); on a sheet in the air it lies as deep as that hangs.
+  const DARK = 0.42;
+  function wallShade(c, P, T, z = 0, a = DARK, free) {
+    if (a < 0.01) return; const pic = shade(T), dx = GK * z, x0 = free ? -SX : -300, x1 = free ? SX : 300, y1 = free ? SY : 800 + LOW, k = pic.width / (2 * SX); c.save(); c.globalAlpha *= a;
+    if (!P.yaw && !P.pitch) { const p = P.proj([x0 + dx, y1 - LOW, z - 0.5]), q = P.proj([x1 + dx, 0, z - 0.5]); if (p && q) c.drawImage(pic, (x0 + SX) * k, (SY - y1) * k, (x1 - x0) * k, (y1 - LOW) * k, p[0], p[1], q[0] - p[0], q[1] - p[1]); }
+    else { const p = [[-300, 800], [300, 800], [300, 0], [-300, 0]].map(([x, y]) => P.proj([x, y, z])); if (!free && p.every(Boolean)) { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.clip(); } sheet(c, P, (u, v) => [lerp(-SX, SX, u) + dx, lerp(SY, 0, v) - LOW, z - 0.5], pic, { nu: LITE ? 4 : 6, nv: LITE ? 6 : 9, alpha: true }); }
+    c.restore();
+  }
+  // Its legs' shade comes over the stones to the wall, and is lost in the light on the way to us.
+  function legShade(c, P, T, a) {
+    if (a < 0.01) return; const J = giantAt(T, true); for (const s of ['L', 'R']) { const x = J['foot' + s].at[0], q = [[x - 34, 0], [x + 34, 0], [x + 38 - 420 * GK, -420], [x - 38 - 420 * GK, -420]].map(([X, z]) => P.proj([X, 0.8, z])); if (!q.every(Boolean)) continue; const g = c.createLinearGradient(0, q[0][1], 0, q[2][1]); g.addColorStop(0, rgba('#1c2c44', 0.3 * a)); g.addColorStop(1, rgba('#1c2c44', 0)); poly(c, q, g); }
+  }
+  // All of it on the open ground, from its feet behind us to its head far out on the grass.
+  const onGround = (x, y) => { const z = GZ + y / TG; return [GX + x + (z - GZ) * GK, 0.9, z]; };
+  function fieldShade(c, P, T, a) { if (a < 0.01) return; c.save(); c.globalAlpha *= a; sheet(c, P, (u, v) => onGround(lerp(-SX, SX, u), lerp(SY, 0, v)), shade(T), { nu: LITE ? 3 : 4, nv: LITE ? 14 : 20, alpha: true }); c.restore(); }
+  const giantL = lazy(() => lamps({ sun: { dir: norm([-GK, TG, -1]), col: '#ffe2b0', power: 1.1 }, amb: 0.74, sky: '#dcecf4', ground: '#cfc49a', rim: '#fff0c8', env: 0.8 }));
+
+  // ---- The sign's own way. A swallow after all: it drops off its wire, sweeps over everybody's heads, goes round the giant
+  // and comes to rest on its back, where it belongs. ----
+  const MIDW = [0, 352, 23], PATH = route([[OFF, [0, 352 * RS - LOW, SIGNZ + 0.4]], [OFF + 0.5, [0, 470, -90]], [161.6, [60, 560, -520]], [162.5, [150, 760, -1050]], [163.3, [110, 860, -1560]], [164, [-120, 850, -1960]], [164.6, [-330, 720, -1960]], [165, [-316, 600, -1720]], [LOCK, [GX, 352 * RS, GZ - 23 * RS]]]);
+  function swallow(T) {
+    const J = giantAt(T), goal = giantRig(T).point(J, 'chest', MIDW), C0 = PATH(T), C = T > 164.6 ? mid(C0, goal, rise(T, 164.6, LOCK)) : C0, A = PATH(T - 0.05), B1 = PATH(T + 0.05), v = norm(sub(B1, A)), g = rise(T, OFF + 0.1, OFF + 0.8) * (1 - rise(T, 164.3, LOCK - 0.05)) * 0.9;
+    const side = -1, up1 = norm(mid([0, 1, 0], v, g)), h = norm([v[0] * g, 0, lerp(-1, v[2], rise(T, 163.6, 164.5)) + (T < 163 ? -0.6 : 0)]), X0 = norm(cross(up1, h)), Z0 = cross(X0, up1), r = 0.7 * hold(T, 162.4, 163.2, 164, 164.7) + 0.16 * sin((T - OFF) * 7) * hold(T, OFF, OFF + 0.3, 162, 163);
+    const X1 = add(mid([0, 0, 0], X0, cos(r)), Z0, sin(r) * side), Z1 = cross(X1, up1), M = [X1[0], up1[0], Z1[0], X1[1], up1[1], Z1[1], X1[2], up1[2], Z1[2]]; return { R: M, at: add(C, app(M, MIDW), -RS), C };
+  }
 
   // ---- The cloths and when each one goes. ----
-  // How near the giant's back (or front) comes to the street at a place on the wall: the last cloth lies on this.
-  const FW = 78, FH = 104, field = lazy(() => {
-    const G = new Float32Array(FW * FH).fill(400), J = rig22().solve({ z: ROBZ, yaw: PI, scale: RS }, {});
-    for (const b in rig22().bones) { const M = rig22().bones[b], W = M.V.map(v => at3(J[b].at, J[b].R, J[b].scale, v)); for (const f of M.F) for (let i = 1; i < f.v.length - 1; i++) { const [p, q, r] = [W[f.v[0]], W[f.v[i]], W[f.v[i + 1]]].map(v => [(v[0] + 312) / 8, v[1] / 8, v[2]]), A = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]); if (abs(A) < 1e-6) continue; for (let y = max(0, ceil(min(p[1], q[1], r[1]) - 0.5)); y <= min(FH - 1, max(p[1], q[1], r[1]) + 0.5); y++) for (let x = max(0, ceil(min(p[0], q[0], r[0]) - 0.5)); x <= min(FW - 1, max(p[0], q[0], r[0]) + 0.5); x++) { const u = ((x - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (y - p[1])) / A, v = ((q[0] - p[0]) * (y - p[1]) - (x - p[0]) * (q[1] - p[1])) / A; if (u < -0.12 || v < -0.12 || u + v > 1.12) continue; const z = p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2]); if (z < G[y * FW + x]) G[y * FW + x] = z; } } }
-    // One cell wider all round, so a thread between two points never cuts a corner.
-    const D = G.slice(); for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const X = x + a, Y = y + b; if (X >= 0 && X < FW && Y >= 0 && Y < FH) D[y * FW + x] = min(D[y * FW + x], G[Y * FW + X]); } return D;
-  });
-  const nearest = (x, y) => { const X = (x + 312) / 8, Y = y / 8, i = floor(X), j = floor(Y); if (i < 0 || j < 0 || i >= FW - 1 || j >= FH - 1) return 400; const F = field(), k = j * FW + i, a = X - i, b = Y - j; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + FW] * (1 - a) + F[k + FW + 1] * a) * b; };
   const gust = (t, a, b, c, d) => hold(t, a, b, c, d), swirl1 = (p, t, k) => k * sin(p[0] * 0.013 + t * 3.1) * cos(p[1] * 0.011 - t * 2.3);
   const net = (nu, nv) => LITE ? { nu: round(nu * 0.7), nv: round(nv * 0.7) } : { nu, nv };
   const from1 = (q, spec) => ({ w: q[1] - q[0], h: q[3] - q[2], x0: q[0], y1: q[3], z: q[4], ...spec });
@@ -407,9 +445,8 @@
     // the shop fronts: the hem lifts, a belly fills, the pegs pop along the top
     left: lazy(() => weave({ ...net(26, 17), w: 960, h: 640, x0: -1260, y1: 640, z: 0, t0: 90.4, dur: 9.6, peg: (u, v) => v === 0 ? 93.8 + 2.1 * (1 - u) : u === 0 || u === 1 ? 91 + 1.3 * (1 - v) : 90.5 + 0.8 * (1 - v), air: (p, t, u, v) => { const g = rise(t, 90.6, 92.4), b = rise(t, 94.6, 96.4); return [(-120 - 420 * b) * g + swirl1(p, t, 90), (70 + 340 * b) * g, (-420 + 640 * b + 160 * sin(t * 3 - u * 6)) * g]; }, hit: ground })),
     right: lazy(() => weave({ ...net(26, 18), w: 960, h: 700, x0: 300, y1: 700, z: 0, t0: 94.6, dur: 9.8, peg: (u, v) => v === 0 ? 98 + 2 * u : u === 0 || u === 1 ? 95.2 + 1.3 * (1 - v) : 94.7 + 0.8 * (1 - v), air: (p, t, u, v) => { const g = rise(t, 94.8, 96.6), b = rise(t, 98.8, 100.6); return [(120 + 440 * b) * g + swirl1(p, t, 90), (70 + 360 * b) * g, (-420 + 640 * b + 160 * sin(t * 3 + u * 6)) * g]; }, hit: ground })),
-    // the last one: pressed on to the giant's back, then it slides down it
-    mid: lazy(() => weave({ ...(LITE ? { nu: 18, nv: 24 } : { nu: 26, nv: 34 }), w: 600, h: 800, x0: -300, y1: 800, z: 0, t0: 121.6, dur: 20.6, hz: 20, loose: t => 1 + 0.09 * rise(t, 122, 127), iter: 6, catchK: 3.4, peg: (u, v) => v === 0 ? 137 + 0.9 * abs(u - 0.35) : u === 0 || u === 1 ? 122.4 + 2.4 * (1 - v) : 121.8 + 1.2 * (1 - v), air: (p, t, u, v) => { const g = rise(t, 122, 126.5) * (1 - rise(t, 136.6, 137.6)), b = rise(t, 140.4, 141.4), pull = 1 - 0.75 * unit(abs(p[0]) / 170 - 1); return [(b * 900 + g * swirl1(p, t, 110)), b * 170 - g * 40, g * (1250 * pull + 130 * sin(t * 2.4 + p[1] * 0.012 + p[0] * 0.01)) - 200 * b]; },
-      hit: (q, i, old, t) => { const x = q[i], y = q[i + 1]; if (y < 3) { q[i + 1] = 3; if (t < 140.4) { q[i] = lerp(x, old[i], 0.6); q[i + 2] = lerp(q[i + 2], old[i + 2], 0.6); } } const f = min(230, nearest(x, y)) - 9; if (q[i + 2] > f) { q[i + 2] = f; q[i] = lerp(x, old[i], 0.35); if (t < 137) q[i + 1] = lerp(q[i + 1], old[i + 1], 0.5); } if (q[i + 1] > 440 && q[i + 1] < 790 && q[i + 2] < -14 && abs(x) < 290) q[i + 2] = -14; } }))
+    // the last one: its hem lifts and stays up long enough to look under it; then the pegs pop along the top and it sails off
+    mid: lazy(() => weave({ ...(LITE ? { nu: 13, nv: 17 } : { nu: 24, nv: 32 }), w: 600, h: 800, x0: -300, y1: 800, z: 0, t0: 128, dur: 9.6, hz: 20, iter: 6, peg: (u, v) => v === 0 ? 132 + 0.7 * u : u === 0 || u === 1 ? 128.2 + 0.9 * (1 - v) : 128.1 + 0.5 * (1 - v), air: (p, t, u, v) => { const g = rise(t, 128.2, 129.4), b = rise(t, 131.4, 132.4), c = rise(t, 132.8, 134.2); return [30 * g + 820 * c + swirl1(p, t, 70 + 60 * b), (60 + 330 * b + 420 * c) * g, (470 + 60 * sin(t * 2.6 + u * 4) + 560 * b + 60 * c) * g]; }, hit: ground }))
   };
   function ground(q, i, old) { if (q[i + 1] < 4) { q[i + 1] = 4; q[i] = lerp(q[i], old[i], 0.3); q[i + 2] = lerp(q[i + 2], old[i + 2], 0.3); } }
   // White light that leaves a sheet hanging straight exactly as it was painted, and shades its folds.
@@ -426,12 +463,6 @@
   const FRONT = { left: [-1260, -300, 0, 640, 0], right: [300, 1260, 0, 700, 0], mid: [-300, 300, 0, 800, 0], stall: STALL, bike: BIKE, bill: BILL };
   // The hem of a hanging cloth stirs a little when there is wind: the first thing that gives the street away.
   const hem = (T, k, n) => k <= 0.01 ? null : (u, v) => { const e = max(0, v - 0.72) / 0.28; return [0, 9 * k * e * e * (0.6 + 0.4 * sin(u * 9 + T * 2)), -k * e * e * (16 + 12 * sin(u * 11 - T * 3.4 + n))]; };
-  // The whole last front swells and sinks: something under it breathes.
-  const swellOf = (T, k) => k <= 0.004 ? null : (u, v) => { const x = (u - 0.5) * 600, y = 800 * (1 - v), e = Math.exp(-((x / 190) ** 2)) * unit(y / 160) * unit((800 - y) / 60); return [x * 0.05 * k * e, 7 * k * e, -46 * k * e]; };
-  // Pressed on to the giant, the picture takes its light and shade: the shape under it, worked out once from field().
-  const relief = lazy(() => { let Z = Float32Array.from(field(), z => min(z, 165)); for (let r = 0; r < 3; r++) Z = Z.map((z, k) => { const x = k % FW, y = floor(k / FW), g = (a, b) => Z[clamp(y + b, 0, FH - 1) * FW + clamp(x + a, 0, FW - 1)]; return (z * 2 + g(1, 0) + g(-1, 0) + g(0, 1) + g(0, -1)) / 6; });
-    return texture(75, 100, g => { for (let j = 0; j < 100; j++) for (let i = 0; i < 75; i++) { const x = i + 1.5, y = 99 - j, k = y * FW + floor(x), sx = (Z[k + 1] - Z[k - 1]) / 16, sy = (Z[min(FW * (FH - 1), k + FW)] - Z[max(0, k - FW)]) / 16, s = clamp(-sx * 0.62 + sy * 0.5, -1, 1), far = unit((Z[k] - 70) / 95); g.fillStyle = s > 0 ? rgba('#fff4d8', 0.62 * s) : rgba('#0c2a30', min(0.75, 0.7 * -s)); g.fillRect(i, j, 1, 1); if (far > 0) { g.fillStyle = rgba('#0c2a30', 0.34 * far); g.fillRect(i, j, 1, 1); } } }); });
-  let pressPic = null, pressK = -1; const midNow = T => { const k = rise(T, 123.6, 129) * (1 - rise(T, 137, 138.2)); if (k < 0.02) return PICS.mid(); const M = PICS.mid(); pressPic ||= texture(M.width, M.height, () => {}); if (abs(k - pressK) > 0.015) { pressK = k; const g = pressPic.getContext('2d'); g.globalAlpha = 1; g.drawImage(M, 0, 0); g.globalAlpha = k; g.imageSmoothingEnabled = true; g.drawImage(relief(), 0, 0, M.width, M.height); } return pressPic; };
   // The street, pulled off like a tablecloth. It runs along the ground and then up a curve into the sky.
   const PULL = 106.2, slide = t => { const u = max(0, t - PULL); return 72 * u * u; };
   const track = s => { if (s < 700) return [s, 0, 0]; const u = s - 700, r = 1500, a = min(u / r, 0.72), over1 = max(0, u - 0.72 * r); return [700 + r * sin(a) + over1 * cos(0.72), r * (1 - cos(a)) + over1 * sin(0.72), 0.0002 * u * u]; };
@@ -443,21 +474,29 @@
 
   // ---- What is really there: a grass plot at the edge of town, under a wide sky. ----
   const puffs = lazy(() => list(3, k => puff(5 + k * 11, { hi: '#ffffff', mid: '#e8eeec', lo: '#a8c4c8', from: [-0.5, -0.8], size: LITE ? 160 : 224 }))), bush = lazy(() => list(2, k => puff(40 + k * 9, { hi: '#a8c468', mid: '#5f9450', lo: '#2f5e48', from: [-0.5, -0.8], size: 160, lobes: 60 })));
-  const CLOUDS = [[-5200, 3300, 9000, 1500, 0], [-3100, 3700, 9400, 1100, 1], [1800, 4700, 9000, 1700, 2], [4300, 3100, 9000, 1300, 0], [700, 2300, 11000, 1200, 1], [-900, 6900, 9200, 1500, 2], [7400, 4300, 7000, 1500, 1], [-8200, 3600, 6000, 1600, 2], [10500, 3300, 2500, 1500, 0], [3000, 7600, 8800, 1300, 0]];
-  function land(c, P, T, X, Y, bare) {
+  const CLOUDS = [[-5200, 3300, 9000, 1500, 0], [-3100, 3700, 9400, 1100, 1], [1800, 4700, 9000, 1700, 2], [4300, 3100, 9000, 1300, 0], [700, 2300, 11000, 1200, 1], [-900, 6900, 9200, 1500, 2], [7400, 4300, 7000, 1500, 1], [-8200, 3600, 6000, 1600, 2], [-6500, 3900, -7600, 1500, 0], [1200, 4300, -9800, 1400, 1], [-3000, 6400, -9200, 1700, 2], [4600, 3300, -9000, 1300, 0], [10500, 3300, 2500, 1500, 0], [3000, 7600, 8800, 1300, 0]];
+  function land(c, P, T, X, Y, bare) { const gale = windAt(T, 0), away1 = cos(P.yaw) < 0.55;
     const h = P.horizon, X1 = X + 60, y0 = seen.y0 - 20, y1 = seen.y1 + 20, g = c.createLinearGradient(0, h - 1500, 0, h + 20); ['#3f93b0', '#7cc0c8', '#c4e2d4', '#fbeccc'].forEach((q, i) => g.addColorStop([0, 0.45, 0.78, 1][i], q)); c.fillStyle = g; c.fillRect(-X1, y0, 2 * X1, min(y1, h + 2) - y0);
+    if (away1) { const p = P.proj([P.pos[0] - GK * 9000, 9000 * TG, P.pos[2] - 9000]); if (p) { glow(c, p[0], p[1], 900, '#ffdf9a', 0.75); glow(c, p[0], p[1], 300, '#fff6dc', 0.95); disc(c, p[0], p[1], 46, '#fffdf2'); } }
     for (const [x, y, z, r, k] of CLOUDS) { const p = P.proj([x + T * 7, y, z]); if (!p || abs(p[0]) > X1 + r) continue; c.save(); c.translate(p[0], p[1]); c.scale(1, 0.5); billow(c, puffs()[k], 0, 0, r * P.f / p[2], 0.95, 0); c.restore(); }
     if (h > y1) return;
     const ridge = (R1, H, seed, col) => { const q = []; for (let i = 0; i <= 40; i++) { const a = P.yaw + (i / 40 - 0.5) * 2.4, p = P.proj([P.pos[0] + sin(a) * R1, H * (0.55 + 0.35 * sin(a * 3 + seed) + 0.2 * sin(a * 7 + seed * 2) + 0.08 * sin(a * 17)), P.pos[2] + cos(a) * R1]); if (p) q.push([clamp(p[0], -X1 - 50, X1 + 50), p[1]]); } if (q.length > 1) poly(c, [...q, [q[q.length - 1][0], h + 3], [q[0][0], h + 3]], col); }; ridge(9000, 1500, 1, '#9cc4c4'); ridge(7000, 900, 4, '#7aae9c');
     const gr = c.createLinearGradient(0, h, 0, h + 700); ['#9cbc84', '#7fae5c', '#6a9c4c', '#568a42'].forEach((q, i) => gr.addColorStop([0, 0.08, 0.4, 1][i], q)); c.fillStyle = gr; c.fillRect(-X1, h, 2 * X1, max(0, y1 - h)); if (bare) return;
     // the town, far off: blocks of pale wall
     for (let i = 0; i < 46; i++) { const x = lerp(-5200, 5200, noise(i * 3 + 2)), z = 2700 + 1500 * noise(i * 7), w = 90 + 130 * noise(i), hh = 90 + 260 * noise(i * 5) ** 2, a = P.proj([x, hh, z]), b = P.proj([x + w, 0, z]); if (!a || !b || b[0] < -X1 || a[0] > X1) continue; const q = tint(['#e8dcc8', '#d8c0a8', '#c8d0cc', '#e0cdb4'][i % 4], '#a8ccc8', 0.45); c.fillStyle = q; c.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); c.fillStyle = deep(q, 0.16); c.fillRect(lerp(a[0], b[0], 0.72), a[1], (b[0] - a[0]) * 0.28, b[1] - a[1]); }
-    const tree = (x, z, r, k) => { const p = P.proj([x, r * 0.95, z]), b = P.proj([x, 0, z]); if (!p || p[2] < 120) return; const s = r * P.f / p[2]; if (abs(p[0]) > X1 + s) return; line(c, [[p[0], p[1]], [b[0], b[1]]], '#5a4634', max(1, 16 * P.f / p[2])); billow(c, bush()[k], p[0], p[1], s, 1, 0); billow(c, bush()[1 - k], p[0] + s * 0.5, p[1] + s * 0.25, s * 0.7, 1, 0); }; for (let i = 0; i < 17; i++) tree(lerp(-3300, 3300, i / 16) + 160 * noise(i), 1500 + 420 * noise(i * 3), 170 + 80 * noise(i * 5), i % 2);
-    // the plot's worn earth, its fence, and grass
-    const yard = list(24, i => { const a = i / 24 * tau; return [cos(a) * 1050 * (0.92 + 0.12 * noise(i)), 0.4, -330 + sin(a) * 620 * (0.92 + 0.12 * noise(i + 30))]; }); flat(c, P, yard, '#b8a878'); flat(c, P, yard.map(p => [p[0] * 0.86, 0.6, -330 + (p[2] + 330) * 0.86]), '#c8b888');
+    const tree = (x, z, r, k) => { const p = P.proj([x, r * 0.95, z]), b = P.proj([x, 0, z]); if (!p || p[2] < 120) return; const s = r * P.f / p[2]; if (abs(p[0]) > X1 + s) return; line(c, [[p[0], p[1]], [b[0], b[1]]], '#5a4634', max(1, 16 * P.f / p[2])); billow(c, bush()[k], p[0], p[1], s, 1, 0); billow(c, bush()[1 - k], p[0] + s * 0.5, p[1] + s * 0.25, s * 0.7, 1, 0); }; if (away1) for (let i = 0; i < 13; i++) tree(P.pos[0] - 900 + lerp(-2600, 2600, i / 12) + 160 * noise(i + 60), -4300 + 420 * noise(i * 3 + 9), 260 + 130 * noise(i * 5 + 3), i % 2); else for (let i = 0; i < 17; i++) tree(lerp(-3300, 3300, i / 16) + 160 * noise(i), 1500 + 420 * noise(i * 3), 170 + 80 * noise(i * 5), i % 2);
+    // the plot: a meadow that nobody has mown for a while, a path trodden across it, a puddle and flowers
+    for (const [q, col] of MEADOW()) { const p = q[0]; if (P.view([p[3], 0, p[4]])[2] > -p[5]) flat(c, P, q.map(v => v.slice(0, 3)), col); }
     for (const y of [38, 66]) { const a = P.view([-1700, y, 560]), b = P.view([1700, y, 560]); if (max(a[2], b[2]) > 60) seg(c, P, [-1700, y, 560], [1700, y, 560], '#8a6a4a', max(1, 7 * P.f / max(300, (a[2] + b[2]) / 2))); } for (let i = 0; i <= 28; i++) { const x = -1700 + i * 121; seg(c, P, [x, 0, 560], [x, 80, 560], '#7a5a3e', max(1, 9 * P.f / max(300, P.view([x, 40, 560])[2]))); }
-    for (let k = 0; k < 3; k++) { c.beginPath(); for (let i = k; i < some(330, 0.55); i += 3) { const x = lerp(-1900, 1900, noise(i * 3 + 7)), z = lerp(-1300, 520, noise(i * 5 + 1)), d = hypot(x / 1050, (z + 330) / 620); if (d < 0.9 && noise(i) > 0.16) continue; const p = P.proj([x, 0, z]); if (!p || p[2] < 90 || abs(p[0]) > X1) continue; const s = P.f / p[2], w = 5 * sin(T * 2 + x * 0.01); for (const [a, b] of [[-7, 17], [-2, 25], [4, 20], [9, 14]]) { c.moveTo(p[0] + a * 0.5 * s, p[1]); c.lineTo(p[0] + (a + w) * s, p[1] - b * s); } } c.strokeStyle = ['#4f8a3e', '#86b456', '#6aa04a'][k]; c.lineWidth = 2.6; c.stroke(); }
+    for (let k = 0; k < 3; k++) { c.beginPath(); for (let i = k; i < TUFTS.length; i += 3) { const [x, z, big] = TUFTS[i], p = P.proj([x, 0, z]); if (!p || p[2] < 70 || abs(p[0]) > X1) continue; const s = P.f / p[2] * big, w = (3 + 9 * gale) * sin(T * (2 + 3 * gale) + x * 0.01) + 9 * gale; if (s < 0.09) continue; for (const [a, b] of [[-7, 17], [-2, 25], [4, 20], [9, 14]]) { c.moveTo(p[0] + a * 0.5 * s, p[1]); c.lineTo(p[0] + (a + w) * s, p[1] - b * s); } } c.strokeStyle = ['#3f7a38', '#9cc45a', '#5f9a44'][k]; c.lineWidth = 2.6; c.stroke(); }
+    BLOOM.forEach(([x, z, k], i) => { const p = P.proj([x, 13 + 5 * noise(i), z]); if (!p || p[2] < 70 || abs(p[0]) > X1) return; const s = P.f / p[2], r = 4.2 * s; if (r < 0.7) return; const X2 = p[0] + (2 + 6 * gale) * sin(T * 2.4 + x * 0.01) * s; disc(c, X2, p[1], r, ['#ffffff', '#ffd64a', '#f4a0b8'][k]); if (r > 1.8) disc(c, X2, p[1], r * 0.42, k === 1 ? '#c88a20' : '#f0b83a'); });
   }
+  // Shapes on the ground, once and for all: [corners (the first also has its middle and size), colour].
+  const MEADOW = lazy(() => { const o = [], blob = (x, z, rx, rz, col, y, s) => { const n = y > 0.38 ? 20 : 11, q = list(n, i => { const a = i / n * tau, r = y > 0.38 ? 0.94 + 0.1 * sin(a * 3 + s) : 0.78 + 0.34 * noise(i * 3 + s); return [x + cos(a) * rx * r, y, z + sin(a) * rz * r]; }); q[0].push(x, z, max(rx, rz)); o.push([q, col]); };
+    for (let i = 0; i < some(34, 0.65); i++) blob(lerp(-1900, 1900, noise(i * 5 + 2)), lerp(-2700, 1350, noise(i * 7 + 4)), 170 + 260 * noise(i * 3), 90 + 130 * noise(i * 11), ['#7db257', '#5d9445', '#8cbc5e', '#6ba24c'][i % 4], 0.2, i);
+    for (let i = 0; i < 9; i++) { const u = i / 8; blob(lerp(-1150, 560, u) + 60 * sin(u * 7), lerp(-560, 560, u) + 50 * cos(u * 6), 150, 74, i % 2 ? '#b9a873' : '#c4b482', 0.35, i + 50); }
+    blob(-330, -470, 118, 48, '#a4935f', 0.4, 71); blob(-330, -470, 100, 38, '#8cc4d2', 0.5, 71); blob(-318, -460, 62, 17, '#cfeaec', 0.6, 75); blob(420, -640, 150, 60, '#c0b07c', 0.36, 80); blob(90, -190, 230, 70, '#bcae78', 0.36, 90); return o; });
+  const TUFTS = list(some(420, 0.55), i => [lerp(-1500, 1500, noise(i * 3 + 7)), lerp(-2300, 700, noise(i * 5 + 1)), 0.9 + 0.9 * noise(i * 13)]), BLOOM = list(some(230, 0.55), i => { const g1 = i % 17, x = lerp(-1050, 1050, noise(g1 * 3 + 1)), z = lerp(-1500, 420, noise(g1 * 7 + 5)); return [x + 230 * (noise(i * 3) - 0.5), z + 170 * (noise(i * 11) - 0.5), g1 % 3]; });
 
   // ---- Who is where, and what the three do. ----
   const GO = { red: 61.9, blue: 71.5, yellow: 84.72 }, BACK = 171.6;
@@ -479,16 +518,22 @@
   // They ride off on the street: standing on it, knees bent, one behind the other.
   const SURF = { hips: [0, 1.1, 0], root: [0, -9, 0], chest: [0.25, 0.1, 0], head: [-0.1, -0.7, 0], armL: [0.3, 0, 1.25], armR: [0.3, 0, -1.25], foreL: [0.4, 0, 0], foreR: [0.4, 0, 0], legL: [0.6, 0, 0.34], legR: [0.45, 0, -0.34], shinL: [-0.85, 0, 0], shinR: [-0.8, 0, 0], footL: [0.3, 0, 0], footR: [0.3, 0, 0] };
   const riders = T => [['redBare', 0.36, 0.36], ['blue', 0.3, 0.56], ['yellow', 0.235, 0.44]].map(([who, u, v], i) => { const p = roadAt(u, v, T), q = roadAt(u + 0.02, v, T), up1 = rise(T, PULL - 1 + i * 0.15, PULL + i * 0.15); return { who, shade: 1 - rise(T, 104.6, 105.6), x: p[0], y: p[1], z: p[2], yaw: -PI / 2, scale: 1, pose: blendP(breathe(IDLE, T, i), { ...SURF, chest: [0.25 + 0.1 * sin(T * 5 + i), 0.1, 0.1 * sin(T * 4 + i * 2)] }, up1), eyes: 1, mouth: up1 > 0.5 ? 'open' : 'smile', wide: 0.7 * go(up1, 0.5, 1), slope: atan2(q[1] - p[1], q[0] - p[0]) }; });
-  // At the end: they come back over the grass and throw the street up again.
+  // In the field: they run in, find the giant's shape on the last wall, and unveil it. At the end they call the street back.
   const THROW = { chest: [-0.2, 0, 0], head: [-0.3, 0, 0], armL: [2.7, 0, 0.35], armR: [2.7, 0, -0.35], foreL: [0.2, 0, 0], foreR: [0.2, 0, 0], legL: [0.1, 0, 0.14], legR: [-0.1, 0, -0.14] }, DUCK = { root: [0, -16, 0], chest: [0.5, 0, 0], head: [-0.2, 0, 0], armL: [0.5, 0, 0.3], armR: [0.5, 0, -0.3], foreL: [0.5, 0, 0], foreR: [0.5, 0, 0], legL: [0.8, 0, 0.12], legR: [0.8, 0, -0.12], shinL: [-1.2, 0, 0], shinR: [-1.2, 0, 0], footL: [0.4, 0, 0], footR: [0.4, 0, 0] };
-  const LINEUP = { red: [-196, -250], blue: [-140, -296], yellow: [-252, -286] };
-  function watchers(T) { // three small people look up at a very large one
-    const inn = who => { const i = ['red', 'blue', 'yellow'].indexOf(who), u = rise(T, 152 + i * 0.4, 155.4 + i * 0.4), [x, z] = LINEUP[who], x1 = lerp(-1100 - 90 * i, x, u), sett = rise(u, 0.8, 1), p = blendP(rig.cycle('run', T * 2.6 + i * 0.3), breathe({ ...IDLE, head: [-0.5, 0, 0], armR: [0.1, 0, -0.15], foreR: [0.4, 0, 0] }, T, i), sett), sh = who === 'red' ? hold(T, 162.2, 162.8, 164.6, 165.4) : 0; return { who: who === 'red' ? 'redBare' : who, x: x1, z, yaw: lerp(-PI / 2, -PI + 0.62, rise(T, 155.2 + i * 0.4, 156.2 + i * 0.4)), pose: sh ? blendP(p, { ...p, armR: [1.1, 0, 0.35], foreR: [2.05, 0, 0.35] }, sh) : p, eyes: blink(T, i), mouth: 'smile' }; }; return ['red', 'blue', 'yellow'].map(inn);
+  const LINEUP = { red: [-150, -262], blue: [-82, -330], yellow: [-232, -322] };
+  const POINT = { armR: [1.95, 0, 0.1], foreR: [0.12, 0, 0], head: [-0.42, 0.1, 0] }, WIND = { chest: [-0.12, 0.75, 0], armR: [0.9, 0, -1.5], foreR: [0.9, 0, 0], legR: [-0.35, 0, -0.12], legL: [0.3, 0, 0.12], shinL: [-0.3, 0, 0], head: [-0.2, -0.5, 0] }, SWING = { root: [0, -8, 0], chest: [0.35, -0.7, 0], armR: [1.7, 0, 0.7], foreR: [0.2, 0, 0], legL: [0.55, 0, 0.14], shinL: [-0.6, 0, 0], legR: [-0.35, 0, -0.14], head: [-0.3, 0.5, 0] }, SCRATCH = { armR: [1.15, 0, -0.75], foreR: [2.2, 0, 0.6], head: [-0.05, 0, -0.2] }, FRIGHT = { armL: [1.3, 0, 1.1], armR: [1.3, 0, -1.1], foreL: [1.3, 0, 0], foreR: [1.3, 0, 0], legL: [0.5, 0, 0.3], shinL: [-0.9, 0, 0], legR: [0.2, 0, -0.3], shinR: [-0.7, 0, 0], chest: [-0.15, 0, 0] };
+  function watchers(T) {
+    const f = d => PI + d, inn = who => { const i = ['red', 'blue', 'yellow'].indexOf(who), u = rise(T, 120.9 + i * 0.35, 124 + i * 0.35), [x, z] = LINEUP[who], sett = rise(u, 0.8, 1), id = { ...IDLE, armL: i ? IDLE.armL : [0.05, 0, 0.14], foreL: i ? IDLE.foreL : [0.4, 0, 0] };
+      const lookUp = rise(T, 124, 125) * (1 - rise(T, 133.8, 134.8)), chat = hold(T, 135.2 + i * 0.5, 135.9 + i * 0.5, 139.4, 140), down1 = rise(T, 140.8, 142) * (1 - rise(T, 144, 144.3)), t0 = 148.2 + i * 0.35, about = rise(T, t0, t0 + 0.8), hop = go(T, 144 + i * 0.1, 144.6 + i * 0.1), fr = hold(T, 143.95 + i * 0.1, 144.15 + i * 0.1, 145.2, 146);
+      let p = blendP(rig.cycle('run', T * 2.6 + i * 0.3), breathe({ ...id, head: [0.05 - 0.55 * lookUp + 0.34 * down1 - 0.62 * about, [-0.7, 0.75, -0.8][i] * chat + (about > 0 ? 0 : 0.35 * sin(T * 1.1 + i * 2) * hold(T, 132.8, 133.6, 135, 135.6)), id.head[2] * (1 - about)] }, T, i), sett), dip = 0;
+      if (who === 'red') { for (const [q, k] of [[POINT, hold(T, 125, 125.5, 126.7, 127.2)], [WIND, hold(T, 127.1, 127.8, 128, 128.25)], [SWING, hold(T, 128, 128.25, 128.8, 129.8)], [SCRATCH, hold(T, 136.4, 137, 139, 139.6)]]) if (k > 0) p = blendP(p, { ...p, ...q }, k); }
+      if (fr > 0) p = blendP(p, { ...p, ...FRIGHT }, fr); const wv = hold(T, 157 + i * 0.4, 157.5 + i * 0.4, 159, 159.6), cheer = hold(T, 167.6 + i * 0.15, 168.1 + i * 0.15, 172, 173); if (wv > 0) p = blendP(p, { ...p, armR: [0.3, 0, -2.3], foreR: [0, 0, -0.5 + 0.4 * sin(T * 9 + i)] }, wv); if (cheer > 0) p = blendP(p, { ...p, ...THROW, head: [-0.5, 0, 0] }, cheer);
+      return { who, x: lerp(-1150 - 90 * i, x, u), y: 26 * sin(hop * PI) + 12 * abs(sin((T + i * 0.2) * 5)) * cheer, z, yaw: lerp(lerp(-PI / 2, f([-0.5, -0.2, -0.75][i]) - tau, rise(T, 123.6 + i * 0.35, 124.6 + i * 0.35)), [0.12, 0.18, 0.06][i] - tau, about), pose: p, eyes: blink(T, i), mouth: fr > 0.4 || T > t0 + 0.6 && T < 156.6 || cheer > 0.4 ? 'open' : 'smile', wide: cheer > 0.4 ? 0.8 : 0.6, brow: T > 144 && T < 157 ? 1 : 0 }; }; return ['red', 'blue', 'yellow'].map(inn);
   }
-  function throwers(T) { const s = { red: SPOTS.red, blue: SPOTS.blue, yellow: SPOTS.yellow }, u = T < 167.4 ? rise(T, 165.6, 166.6) : 1 - rise(T, 167.4, 167.9); return ['red', 'blue', 'yellow'].map((who, i) => { const [x, z, yaw] = s[who], off = hold(T, 0, 1, BACK - 1.6, BACK - 0.6); return { who, x: x + 0 * off, z: z - (who === 'red' ? 60 * off : 0), yaw: lerp(yaw, PI + yaw, off), pose: blendP(THROW, DUCK, u) , eyes: 1, mouth: 'smile' }; }); }
-  function students(T, shot) {
+  function throwers(T) { const s = SPOTS, u = T < 167.4 ? rise(T, 165.6, 166.6) : 1 - rise(T, 167.4, 167.9); return ['red', 'blue', 'yellow'].map((who, i) => { const [x, z, yaw] = s[who], off = hold(T, 0, 1, BACK - 1.6, BACK - 0.6); return { who, x: x + 0 * off, z: z - (who === 'red' ? 60 * off : 0), yaw: lerp(yaw, PI + yaw, off), pose: blendP(THROW, DUCK, u) , eyes: 1, mouth: 'smile' }; }); }
+  function students(T0) { const T = T0 - SH;
     if (T >= 165) { if (T < BACK - 1.6) return throwers(T); const u = rise(T, BACK - 1.6, BACK - 0.4), th = throwers(T), end = [redAt(T), blueAt(T), yellowAt(T)]; return end.map((q, i) => ({ ...q, z: lerp(th[i].z, q.z, u), yaw: lerp(th[i].yaw, q.yaw, u), pose: blendP(th[i].pose, q.pose, u) })); }
-    if (T >= ACT3) return T > 151.5 ? watchers(T) : []; return [T < GO.red ? redAt(T) : null, T < GO.blue ? blueAt(T) : null, T < GO.yellow ? yellowAt(T) : null].filter(Boolean);
+    if (T0 >= ACT3) return watchers(T0); return [T0 < GO.red ? redAt(T0) : null, T0 < GO.blue ? blueAt(T0) : null, T0 < GO.yellow ? yellowAt(T0) : null].filter(Boolean);
   }
   function walkers(T) { const o = [], go2 = (who, t0, t1, x0, x1, z, st) => { if (T > t0 && T < t1) o.push({ who, x: lerp(x0, x1, (T - t0) / (t1 - t0)), z, yaw: x1 > x0 ? -PI / 2 : PI / 2, pose: rig.cycle('walk', T * st), eyes: blink(T, 7), mouth: 'smile' }); }; go2('walker', 2.2, 13, -760, 760, -300, 1.5); go2('granny', 39.6, 52.5, 720, -520, -290, 1.2); return o; }
 
@@ -507,29 +552,17 @@
     }
     if (T < 104.4) { const b = rise(T, 92.8, 93.4), r = rise(T, 97.6, 98.4); return at(lerp(-420, 20, rise(T, 93.6, 96.8)), lerp(-60, -470, rise(T, 93.6, 96.8)), { yaw: T < 93.6 ? 0 : T < 96.9 ? -2.3 + 0 * b : lerp(-2.3, 0.1, r), pose: T < 93.6 ? 'sit' : T < 96.9 ? 'stand' : catPose('stand', 'sit', r), walk: T > 93.6 && T < 96.9 ? T * 15 : undefined, head: look(-0.4, 0.5 * sin(T)), eyes: 1, wide: 1, tail: 0.6, puff: 1 - 0.4 * r }); }
     if (T < 120) { const p = hold(T, PULL - 0.8, PULL, PULL + 5, PULL + 9), spin = rise(T, PULL + 0.2, PULL + 2.6); return at(-45, -470, { yaw: 0.3 + tau * 1 * spin, pose: catPose('loaf', 'stand', unit(p * 1.4)), head: look(0.1 - 0.3 * rise(T, 112, 113), 0), eyes: T < PULL - 1 ? 0.1 : 1, wide: 0.35 + 0.65 * unit(p * 2), tail: 0.05 + 0.95 * p, puff: p }); }
-    if (T < 150) return at(108, -432, { yaw: PI - 0.42, pose: 'sit', head: look(-0.62, 0.36), eyes: blink(T, 4), wide: 0.5 + 0.4 * rise(T, 126, 128), tail: 0.2 });
-    if (T < 165) { // something that holds at last: the giant's foot
-      const w = rise(T, 155.2, 157.6), hop = go(T, 157.6, 158.2), y = 30 * sin(hop * PI) + FOOT[1] * hop, curl = rise(T, 159.6, 160.8), pat = hold(T, 156.9, 157, 157.4, 157.6), P0 = catPose(catPose('stand', 'sit', rise(T, 158.1, 158.8)), 'loaf', curl); return { at: [lerp(330, FOOT[0], max(w * 0.62, 0.62 * w + 0.38 * hop)), y, lerp(-300, FOOT[2], max(w * 0.7, 0.7 * w + 0.3 * hop))], yaw: lerp(PI - 1, 1.3, rise(T, 158.3, 159.3)), pose: P0, walk: T * 9, stride: unit(min(w, 1 - w) * 9), head: look(lerp(-0.2, 0.12, curl) + pat * 0.3, 0), eyes: 1 - 0.95 * rise(T, 160.4, 161.6), wide: 0.6, tail: lerp(0.8, 0.04, curl), floor: FOOT[1] + 1 }; }
-    return T < 168.6 ? { at: FOOT2, yaw: 1.3, pose: 'loaf', head: [0.12, 0, 0], eyes: 0.05, tail: 0.04, floor: FOOT2[1] } : null;
+    // the last house: it looks under the hem, at nobody, at the shade on the ground, all the way along it, and then past us
+    const crouch = hold(T, 128.8, 129.6, 131.8, 132.6), puz = hold(T, 133.6, 134.4, 139.6, 140.6), far1 = rise(T, 140.8, 141.8), near1 = rise(T, 146.6, 149), rnd = rise(T, 149, 149.9) * (1 - rise(T, 172.4, 173.6)) + rise(T, 184, 185), up1 = rise(T, 149.6, 150.4) * (1 - rise(T, 172.4, 173.4)) + 0.6 * rise(T, 184.4, 185.4), final = T > 172;
+    const rx = final ? lerp(-0.5, -0.75, up1) : lerp(lerp(lerp(-0.62, 0.02, crouch), -0.25, max(puz, rise(T, 132, 133))), lerp(lerp(-0.12, 0.6, near1), -0.8, up1), far1), ry = (final ? 0.3 : lerp(0.36 * (1 - rise(T, 132, 133)) + 0.7 * sin((T - 133.6) * 1.5) * puz, 0.42 - 0.2 * near1, far1)) * (1 - rnd);
+    return at(108, -432, { yaw: lerp(PI - 0.42, 0.27, rnd), pose: catPose('sit', 'loaf', crouch), head: look(rx, ry), eyes: T > 149.6 && T < 158 ? 1 : blink(T, 4), wide: 0.5 + 0.5 * max(crouch, rise(T, 143.6, 144) * (1 - rise(T, 160, 162)), hold(T, 184.6, 185.4, 200, 201) * 0.6), tail: 0.15 + 0.3 * hold(T, 144, 144.2, 147, 148), puff: hold(T, 149.9, 150.3, 153, 156) + hold(T, 144, 144.2, 144.8, 146) });
   }
-  const FOOT = [68, 55, -76], FOOT2 = [68, 55, ROBZ - 60];
   // What the three leave lying when they go: a fan, a cap. They come back for them.
   const capM = lazy(() => { const a = mats.matte('#4a7a52'), b = mats.matte('#3a6242', { two: true }); return join(lathe0([[11.4, 0], [12, 3], [10.4, 8], [5, 11], [0, 11.6]], LITE ? 9 : 14, a), move(block0(15, 1.2, 11, b, { bevel: 0 }), { at: [0, 0.4, -15] })); });
   function leftBehind(items, c, P, B, T) {
-    if (T > 163) return; const put = (M, at, R1) => items.push({ d: P.view(at)[2], draw: () => paint(faces(c, P, M, { at, R: R1 }, B)) });
-    if (T > GO.red) { const u = T - GO.red, y = max(3, 118 - 58 * u), s = y > 3 ? sin(u * 4.6) : 0; put(uchiwa(), [SPOTS.red[0] + 34 + 26 * s, y + (y > 3 ? 0 : 0), SPOTS.red[1] - 34], y > 3 ? mul(turn(1.3, 0, 0.6 * s), turn(0, 0, 0)) : mul(turn(PI / 2, 0.5, 0), turn(0, 0, 0))); }
+    if (T > 171.4) return; const put = (M, at, R1) => items.push({ d: P.view(at)[2], draw: () => paint(faces(c, P, M, { at, R: R1 }, B)) });
+    if (T > GO.red && T < 116.4) { const u = T - GO.red, y = max(3, 118 - 58 * u), s = y > 3 ? sin(u * 4.6) : 0; put(uchiwa(), [SPOTS.red[0] + 34 + 26 * s, y + (y > 3 ? 0 : 0), SPOTS.red[1] - 34], y > 3 ? mul(turn(1.3, 0, 0.6 * s), turn(0, 0, 0)) : mul(turn(PI / 2, 0.5, 0), turn(0, 0, 0))); }
     if (T > GO.yellow) { const u = T - GO.yellow, y = max(1, 128 + 40 * u - 210 * u * u), sp = min(u, 2.6); put(capM(), [SPOTS.yellow[0] + 26, y, SPOTS.yellow[1] - 30], turn(y > 1 ? 0.5 * sin(u * 8) : 0, 7 * sp - 1.3 * sp * sp, 0)); }
-  }
-
-  // ---- The giant. It stands with its back to us, so the sign hangs exactly where it belongs; all it does is step back. ----
-  const REST = { legL: [0, 0, 0.02], legR: [0, 0, -0.02] };
-  function giantAt(T) {
-    if (T < 165) {
-      const st = rise(T, 145.2, 147.5), stepA = hold(T, 145.2, 145.9, 146.1, 146.8), hitB = T > LOCK ? Math.exp(-(T - LOCK) * 2.6) * sin((T - LOCK) * 9) * 1.5 : 0, wake = rise(T, 139.6, 141), turnU = rise(T, 151.4, 154.8), lift1 = hold(T, 151.6, 152.2, 152.6, 153.2), lift2 = hold(T, 153, 153.6, 154, 154.6), down1 = rise(T, 158.6, 160.2), z = lerp(ROBZ, ROBZ - GAP, st), hush = rise(T, 161.6, 162.8) * (1 - rise(T, 163.6, 164.4)) * 0;
-      const pose = { ...REST, chest: [-0.03 * hitB - 0.05 * down1, 0.1 * sin(turnU * PI), 0], head: [-0.05 * wake + 0.5 * down1 - 0.1 * hitB, lerp(0.55 * hold(T, 142.6, 143.6, 144.4, 145.2), 0, turnU), 0], armL: [0.05 - 0.3 * stepA, 0, 0.05 + 0.13 * wake + 0.05 * hitB], armR: [0.05 + 0.3 * stepA, 0, -0.05 - 0.13 * wake - 0.05 * hitB], foreL: [0.12 * wake, 0, 0], foreR: [0.12 * wake, 0, 0], legL: [-0.32 * stepA + 0.45 * lift1, 0, 0.02 + 0.05 * wake], shinL: [-0.3 * stepA - 0.8 * lift1, 0, 0], footL: [0.3 * lift1, 0, -0.05 * wake], legR: [0.18 * stepA + 0.45 * lift2, 0, -0.02 - 0.05 * wake], shinR: [-0.8 * lift2, 0, 0], footR: [0.3 * lift2, 0, 0.05 * wake] };
-      return (T < LOCK ? rig22() : rig23x()).solve({ z: z - 3 * hitB, yaw: PI * (1 - turnU), scale: RS }, pose);
-    }
-    return rig23x().solve({ z: ROBZ, yaw: 0, scale: RS }, { ...REST, head: [0.42 * (1 - rise(T, 166, 167)), 0, 0] });
   }
 
   // ---- Cameras. 'E' is the first shot's own eye; the others walk round it. f is for a phone held upright; wide windows take less. ----
@@ -542,59 +575,69 @@
     [90, MOVE([90, [60, 190, -960, -480, 270, 0, 780]], [94.4, [20, 200, -1010, -500, 290, 0, 780]], [97.2, [-20, 210, -1010, 420, 300, 0, 780]], [101, [-40, 220, -1020, 440, 330, 0, 780]], [104.4, [20, 230, -1060, 20, 320, 0, 780]]), 150],
     [104.4, MOVE([104.4, [-420, 560, -1220, 10, 70, -440, 740]], [107.6, [-440, 500, -1200, 40, 80, -430, 740]], [109.6, [-440, 400, -1160, 330, 130, -430, 740]], [111, [-430, 330, -1120, 980, 160, -430, 860]], [112.5, [-410, 280, -1080, 1980, 660, -30, 1250]], [114, [-400, 260, -1060, 3130, 1660, 1330, 1900]], [116.4, [-380, 250, -1060, 5200, 3500, 5600, 2300]]), 40],
     [116.4, MOVE([116.4, [-190, 74, -810, -30, 150, -300, 780]], [120, [-160, 70, -790, -26, 150, -300, 780]]), 260],
-    [ACT3, 'E'], [130, MOVE([130, [420, 640, -640, 20, 560, 40, 800]], [136.4, [250, 520, -760, 0, 500, 40, 760]]), 60],
-    [136.4, MOVE([136.4, [-150, 230, -1020, 0, 390, 30, 800]], [142.2, [-60, 210, -960, 0, 410, 30, 800]]), 120],
-    [142.2, MOVE([142.2, [-420, 690, -520, 0, 600, 0, 700]], [145.2, [-428, 660, -300, 0, 596, 10, 640]], [150.4, [-424, 640, -330, 0, 590, -10, 640]])],
-    [150.4, MOVE([150.4, [-300, 80, -930, 0, 400, -20, 1120]], [155.6, [-70, 60, -950, 0, 410, -20, 1120]], [156.4, [-20, 64, -930, 0, 400, -20, 1120]]), 200],
-    [156.4, MOVE([156.4, [250, 110, -430, 130, 56, -110, 860]], [160.8, [170, 118, -360, 72, 66, -74, 1100]]), 160],
-    [160.8, MOVE([160.8, [90, 50, -900, -30, 390, -20, 1060]], [165, [60, 50, -940, -30, 390, -20, 1060]]), 200], [165, 'E']
+    [ACT3, 'E'],
+    [124.6, MOVE([124.6, [-420, 104, -640, -70, 330, 0, 640]], [128, [-380, 98, -600, -50, 320, 0, 640]]), 60],
+    [128, MOVE([128, [150, 54, -760, 20, 170, 0, 700]], [132.4, [120, 50, -730, 6, 178, 0, 700]]), 150],
+    [132.4, MOVE([132.4, [-10, 74, -1010, -10, 330, 0, 860]], [140.2, [-10, 70, -1040, -10, 330, 0, 860]]), 90],
+    [140.2, MOVE([140.2, [-10, 70, -1040, -10, 320, 0, 860]], [143.2, [-130, 1040, -1090, -46, 0, -280, 800]], [146.6, [-150, 1110, -1080, -46, 0, -280, 800]]), 0],
+    [146.6, MOVE([146.6, [30, 92, -720, 96, 66, -432, 1300]], [149.6, [34, 84, -710, 98, 60, -432, 1380]]), 120],
+    [150.5, 'R'],
+    [158.8, MOVE([158.8, [-330, 420, -430, 0, 560, -50, 760]], [161.2, [-300, 380, -470, 20, 590, -80, 760]])],
+    [161.2, MOVE([161.2, [-1240, 1120, -2260, -40, 330, -800, 800]], [165.6, [-1210, 1100, -2230, -130, 330, -1000, 800]], [167.2, [-1200, 1090, -2220, -140, 330, -1020, 800]])],
+    [167.2, MOVE([167.2, [-20, 190, 330, -215, 330, -1500, 1240]], [171.4, [10, 170, 380, -215, 330, -1500, 1240]]), 120], [165 + SH, 'E']
   ];
-  const DOLLY = T => T > 175 ? [lerp(lerp(0, 160, rise(T, 175, 177)), 104, rise(T, 177.2, 179)), lerp(250, 74, rise(T, 175.4, 179)), lerp(-820, -330, rise(T, 175.2, 179.2))] : EYE;
+  // Round to what has been behind us: past the three, to a foot, and up all of it.
+  function roundAt(T, tall) { const p = [64, 118, -650], to = (x, y, z) => [atan2(x - p[0], z - p[2]), atan2(y - p[1], hypot(x - p[0], z - p[2]))], a = to(100, 60, -432), b = to(GX + 30, 70, GZ), d = to(GX + 20, 560, GZ), u = rise(T, 150.6, 152.8), v = rise(T, 152.7, 155); return camera(p, lerp(a[0], lerp(b[0], d[0], v), u), lerp(a[1], lerp(b[1], d[1], v), u), 0, { f: lerp(1040, 780, u) * (tall ? 1 : 0.76) }); }
   function shotAt(T, X, Y) {
     let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const tall = Y >= X, k = tall ? 1 : 0.76;
-    if (s[1] === 'E') { const p = DOLLY(T), P = camera(p, 0, 0, 0, { f: tall ? 820 : 600 }); P.sy = (tall ? 150 : 96) * (1 - 0.9 * rise(T, 175.4, 179)); P.E = true; return P; }
+    if (s[1] === 'E') { const u = rise(T, 180.4, 186), P = camera(EYE, 0, 0, 0, { f: (tall ? 820 : 600) * (1 + 0.24 * u) }); P.sy = (tall ? 150 : 96) * (1 + 0.42 * u); P.E = true; return P; }
+    if (s[1] === 'R') { const P = roundAt(T, tall); P.sy = 0; return P; }
     if (s[1] === 'F') { const v = s[2](T), P = camera(v.slice(0, 3), 0, 0, 0, { f: v[3] * k }); P.sy = 0; P.E = true; return P; }
     const v = s[1](T), P = aim(v.slice(0, 3), v.slice(3, 6), 0, { f: v[6] * k }); P.sy = tall ? s[2] || 0 : 0; return P;
   }
   // How hard it blows where: nothing at first, then a breeze that goes along the street, then the gusts.
-  const windAt = (T, x) => min(1, 0.5 * hold(T, 40.6 + (x + 455) / 420, 42 + (x + 455) / 420, 50, 53) + hold(T, 57.6, 58.6, 61, 63.4) * 0.8 + hold(T, 69.8, 70.4, 72.6, 75) * 0.8 + hold(T, 82.5, 83, 86, 89) + hold(T, 91, 92, 101, 104) + hold(T, 105, 106, 112, 117) + hold(T, 122, 125, 136, 138) + hold(T, 151.6, 153, 154.6, 157) * 0.7 + hold(T, 166.8, 167.4, 170.6, 172.6));
+  const windAt = (T, x) => min(1, 0.5 * hold(T, 40.6 + (x + 455) / 420, 42 + (x + 455) / 420, 50, 53) + hold(T, 57.6, 58.6, 61, 63.4) * 0.8 + hold(T, 69.8, 70.4, 72.6, 75) * 0.8 + hold(T, 82.5, 83, 86, 89) + hold(T, 91, 92, 101, 104) + hold(T, 105, 106, 112, 117) + hold(T, 128, 128.6, 134.4, 137.4) + hold(T, 158.8, 159.6, 161.4, 163) * 0.7 + hold(T, 173.2, 173.8, 177, 179));
   // Leaves and a paper bag, so the wind can be seen.
-  function leaves(c, P, T) { const k = windAt(T, 0); if (k < 0.03) return; const cols = ['#8ab058', '#d8a048', '#c86a3c', '#f4ecd8']; for (let i = 0; i < some(54, 0.6); i++) { const v = 380 + 300 * noise(i * 3), dir = T > 121 && T < 137 ? 0.35 : 1, x = frac(noise(i * 7) + T * v / 2600) * 2600 - 1300, y = 40 + 620 * noise(i * 11) ** 1.6 + 50 * sin(T * 2 + i), z = -120 - 640 * noise(i * 13) + 90 * sin(T * 1.6 + i * 2), a = T * (3 + 4 * noise(i)) + i, s = 6 + 6 * noise(i * 5), q = P.proj([x * dir, y, z]); if (!q || q[2] < 110) continue; const r = s * P.f / q[2]; c.save(); c.globalAlpha = min(1, k * 1.6) * unit((1300 - abs(x)) / 260); c.translate(q[0], q[1]); c.rotate(a); c.scale(1, 0.25 + 0.75 * abs(sin(a * 1.7))); c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(0, -r * 0.8, r, 0); c.quadraticCurveTo(0, r * 0.8, -r, 0); c.fillStyle = cols[i % 4]; c.fill(); c.restore(); } }
+  function leaves(c, P, T) { const k = windAt(T, 0); if (k < 0.03) return; const cols = ['#8ab058', '#d8a048', '#c86a3c', '#f4ecd8']; for (let i = 0; i < some(54, 0.6); i++) { const v = 380 + 300 * noise(i * 3), dir = 1, x = frac(noise(i * 7) + T * v / 2600) * 2600 - 1300, y = 40 + 620 * noise(i * 11) ** 1.6 + 50 * sin(T * 2 + i), z = -120 - 640 * noise(i * 13) + 90 * sin(T * 1.6 + i * 2), a = T * (3 + 4 * noise(i)) + i, s = 6 + 6 * noise(i * 5), q = P.proj([x * dir, y, z]); if (!q || q[2] < 110) continue; const r = s * P.f / q[2]; c.save(); c.globalAlpha = min(1, k * 1.6) * unit((1300 - abs(x)) / 260); c.translate(q[0], q[1]); c.rotate(a); c.scale(1, 0.25 + 0.75 * abs(sin(a * 1.7))); c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(0, -r * 0.8, r, 0); c.quadraticCurveTo(0, r * 0.8, -r, 0); c.fillStyle = cols[i % 4]; c.fill(); c.restore(); } }
   // Dust off a footfall or a fallen board.
   const dust = (c, P, p, u, n = 14, r0 = 60) => { if (u <= 0 || u > 1.8) return; for (let i = 0; i < n; i++) { const a = i / n * tau, q = P.proj([p[0] + cos(a) * r0 * (0.4 + u), p[1] + 14 * u * (0.4 + noise(i)), p[2] + sin(a) * r0 * 0.6 * (0.4 + u)]); if (q) disc(c, q[0], q[1], (12 + 34 * u) * (0.6 + 0.6 * noise(i * 3)) * P.f / q[2], rgba('#e4d8b8', 0.3 * (1 - u / 1.8) * unit(u * 7))); } };
 
   // ---- One frame. ----
-  const REW = { left: [168.2, 171.2, 99.6, 90.4], right: [168.6, 171.6, 104, 94.6], mid: [166.9, 171.4, 139.4, 121.6], stall: [168.6, 170.9, 88.6, 78], bike: [168.9, 171, 74.4, 66.6], bill: [169.9, 171.3, 63.4, 57.4] };
+  const REW = { left: [168.2, 171.2, 99.6, 90.4], right: [168.6, 171.6, 104, 94.6], mid: [168, 171.5, 136.4, 128], stall: [168.6, 170.9, 88.6, 78], bike: [168.9, 171, 74.4, 66.6], bill: [169.9, 171.3, 63.4, 57.4] };
   function frontState(n, T) { // 'up' (hangs), a moment of its flight, or null
-    const S = CLOTH[n](); if (T < S.t0) return 'up'; if (T < S.end) return T; const r = REW[n], u = go(T, r[0], r[1]); if (u >= 1) return 'up'; if (T > (n === 'mid' ? 165 : r[0])) return lerp(r[2], r[3], u * u * (3 - 2 * u)); return null;
+    const S = CLOTH[n](); if (T < S.t0) return 'up'; if (T < S.end) return T; const r = REW[n], Q = T - SH, u = go(Q, r[0], r[1]); if (u >= 1) return 'up'; if (Q > r[0]) return lerp(r[2], r[3], u * u * (3 - 2 * u)); return null;
+  }
+  // On a cloth in the air: cut to the cloth's own edge, for the picture moves and the shade does not.
+  function shadeCloth(c, P, T, S, z) {
+    const q = [], put = (i, j) => { const p = P.proj(S.knot(i, j)); if (p) q.push(p); }; for (let i = 0; i <= S.nu; i++) put(i, 0); for (let j = 1; j <= S.nv; j++) put(S.nu, j); for (let i = S.nu - 1; i >= 0; i--) put(i, S.nv); for (let j = S.nv - 1; j > 0; j--) put(0, j); if (q.length < 2 * (S.nu + S.nv)) return;
+    c.save(); c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.clip(); wallShade(c, P, T, z, DARK * (T < 140 ? 1 - rise(T, 134, 136) : 1), true); c.restore();
   }
   function frameAt(b, c0, T, X, Y, o = {}) {
-    const P = shotAt(T, X, Y), c = b, sh = P.sy || 0; seen = { x0: -X - 4, y0: -Y - sh - 4, x1: X + 4, y1: Y - sh + 4, px: seen.px }; c.save(); c.translate(0, sh);
+    const Q = T - SH, P = shotAt(T, X, Y), c = b, sh = P.sy || 0; seen = { x0: -X - 4, y0: -Y - sh - 4, x1: X + 4, y1: Y - sh + 4, px: seen.px }; c.save(); c.translate(0, sh);
     const B = beams(L0, P.pos), items = [], st = {}; for (const n in CLOTH) st[n] = T < 57 ? 'up' : frontState(n, T);
-    const street = T < 104.4 || T > 168.4, walls = st.left === 'up' && st.right === 'up' && st.mid === 'up'; land(c, P, T, X, Y, walls && P.E);
-    if (street) { if (T > 168.4 && T < 171.2) { const u = 1 - go(T, 168.4, 170.6) ** 0.7; sheet(c, P, (a, v) => [lerp(-ROADX, ROADX, a) + 2700 * u * u, 2 * u + 300 * u * sin(min(1, a * 1.2) * PI) * a, -1000 * v], paveArt(), { nu: LITE ? 14 : 22, nv: 8, L: clothL(), back: rawCloth(), dim: groundDim() }); if (T > 170.6) { c.save(); c.globalAlpha = rise(T, 170.6, 171.2); pave(c, P); c.restore(); } } else pave(c, P); }
+    const street = T < 104.4 || Q > 168.4, walls = st.left === 'up' && st.right === 'up' && st.mid === 'up'; land(c, P, T, X, Y, walls && P.E);
+    if (street) { if (Q > 168.4 && Q < 171.2) { const u = 1 - go(Q, 168.4, 170.6) ** 0.7; sheet(c, P, (a, v) => [lerp(-ROADX, ROADX, a) + 2700 * u * u, 2 * u + 300 * u * sin(min(1, a * 1.2) * PI) * a, -1000 * v], paveArt(), { nu: LITE ? 14 : 22, nv: 8, L: clothL(), back: rawCloth(), dim: groundDim() }); if (Q > 170.6) { c.save(); c.globalAlpha = rise(Q, 170.6, 171.2); pave(c, P); c.restore(); } } else pave(c, P); }
     else if (T < ACT3) { flat(c, P, [[-300, 0.5, 0], [300, 0.5, 0], [300, 0.5, -14], [-300, 0.5, -14]], '#a89a84'); roadFly(c, P, T); }
-    // the giant, once there is anything to see of it
-    const J = T > 121 && st.mid !== 'up' ? giantAt(T) : null; if (J) { const g1 = []; for (const s of ['L', 'R']) { const f = J['foot' + s].at; flat(c, P, list(16, i => [f[0] + 14 + 78 * cos(i / 16 * tau), 0.8, f[2] + 30 + 74 * sin(i / 16 * tau)]), rgba('#3a3040', 0.26)); } giant(g1, c, P, B, J, T < LOCK ? rig22() : rig23x()); paint(g1); }
+    // the shade on the ground: faint while there is a wall to fall on, whole when there is none
+    const onWall = st.mid === 'up', field1 = rise(T, 131.6, 133) * (1 - rise(Q, 168, 169.4)); if (field1 > 0) fieldShade(c, P, T, field1 * lerp(0.13, 0.46, rise(T, 140.4, 142.4) * (1 - rise(Q, 164.8, 165)))); if (T < 104.4 || T >= ACT3) legShade(c, P, T, (1 - rise(T, 103.4, 104.2) * (T < ACT3 ? 1 : 0)) * (T < 140 ? 1 - rise(T, 129.4, 132) : rise(Q, 171, 172)));
+    // the giant itself: only when the camera looks its way
+    if (T > 150.5 && Q < 165) { const J = giantAt(T); for (const s of ['L', 'R']) { const f = J['foot' + s].at; flat(c, P, list(12, i => [f[0] + 8 + 74 * cos(i / 12 * tau), 0.95, f[2] + 14 + 70 * sin(i / 12 * tau)]), rgba('#1c2c44', 0.3)); } const rg = giantRig(T), BG = beams(giantL(), P.pos), g1 = []; for (const b in rg.bones) g1.push(...faces(c, P, rg.bones[b], { at: J[b].at, R: J[b].R, scale: J[b].scale }, BG, { look: winged(T) ? signLook() : look22() })); items.push({ d: P.view([GX, 100, GZ])[2], draw: () => paint(g1) }); }
     // the fronts, then whatever stands before them
-    const breath = T > 172.4 ? 0.5 * (1 - cos((T - 172.6) * tau / 4.6)) * rise(T, 172.6, 173.4) : T < 14 ? 0.07 * (1 - cos(T * tau / 4.6)) : 0, w0 = T < 57 ? windAt(T, 0) : 0.3 * hold(T, 118, 119.4, 120, 121.5);
-    for (const n of ['left', 'right', 'mid']) if (st[n] === 'up') { const bow = n === 'mid' && breath > 0.01 ? swellOf(T, breath) : hem(T, w0, n.length); hang(c, P, FRONT[n], PICS[n](), bow); } else if (st[n] !== null) { if (n === 'mid' || T > 165) fly(c, P, CLOTH[n](), st[n], n === 'mid' ? midNow(T) : PICS[n]()); else { const S = CLOTH[n]().at(st[n]), m = S.knot(S.nu >> 1, S.nv >> 1); items.push({ d: P.view(m)[2], draw: () => fly(c, P, CLOTH[n](), st[n], PICS[n]()) }); } }
-    if (T > 172 && T < 181.5) hemTail(c, P, T, breath);
-    if (T < 104.4 || T > 168.2) for (const [x, z] of [[STALL[0] - 2, STALL[4]], [STALL[1] + 2, STALL[4]], [BIKE[0] - 2, BIKE[4]], [BIKE[1] + 2, BIKE[4]]]) if (!((x < 0 ? T > 84.3 : T > 71.4) && T < 100 && false)) { const lean = x < 0 ? thud(T, 84.4, 2) * 0.05 : thud(T, 71.2, 2) * 0.05; items.push({ d: P.view([x, 60, z])[2] - 2, draw: () => paint(faces(c, P, bambooM(), { at: [x, T > 165 ? -285 * (1 - rise(T, 168.2, 169.2)) : 0, z], R: turn(0, 0, lean), scale: x > 0 ? 0.64 : 0.95 }, B)) }); }
+    const w0 = T < 57 ? windAt(T, 0) : 0.3 * hold(T, 118, 119.4, 126, 128);
+    for (const n of ['left', 'right', 'mid']) if (st[n] === 'up') { const bow = hem(T, w0, n.length); hang(c, P, FRONT[n], PICS[n](), bow); if (n === 'mid') wallShade(c, P, T); } else if (st[n] !== null) { const S = CLOTH[n]().at(st[n]), m = S.knot(S.nu >> 1, S.nv >> 1); if (n === 'mid' || Q > 165) { fly(c, P, CLOTH[n](), st[n], PICS[n]()); if (n === 'mid') shadeCloth(c, P, T, S, m[2]); } else items.push({ d: P.view(m)[2], draw: () => fly(c, P, CLOTH[n](), st[n], PICS[n]()) }); }
+    if (T < 104.4 || Q > 168.2) for (const [x, z] of [[STALL[0] - 2, STALL[4]], [STALL[1] + 2, STALL[4]], [BIKE[0] - 2, BIKE[4]], [BIKE[1] + 2, BIKE[4]]]) { const lean = x < 0 ? thud(T, 84.4, 2) * 0.05 : thud(T, 71.2, 2) * 0.05; items.push({ d: P.view([x, 60, z])[2] - 2, draw: () => paint(faces(c, P, bambooM(), { at: [x, Q > 165 ? -285 * (1 - rise(Q, 168.2, 169.2)) : 0, z], R: turn(0, 0, lean), scale: x > 0 ? 0.64 : 0.95 }, B)) }); }
     for (const n of ['bill', 'bike', 'stall']) if (st[n] === 'up') items.push({ d: n === 'bill' ? 1e4 : P.view([(FRONT[n][0] + FRONT[n][1]) / 2, 60, FRONT[n][4]])[2] + 1, draw: () => hang(c, P, FRONT[n], PICS[n](), n === 'stall' ? hem(T, w0, 3) : null) }); else if (st[n] !== null) { const S = CLOTH[n]().at(st[n]), m = S.knot(S.nu >> 1, S.nv >> 1); items.push({ d: n === 'stall' || n === 'bike' ? (T > (n === 'stall' ? 83.8 : 70.9) && T < 100 ? 90 : P.view([(FRONT[n][0] + FRONT[n][1]) / 2, 60, FRONT[n][4]])[2]) : P.view(m)[2], draw: () => fly(c, P, CLOTH[n](), st[n], PICS[n]()) }); }
     // people, cat, props
-    const ks = T >= 104.4 && T < 116.4 ? riders(T) : students(T); for (const q of ks) kidShade(c, P, q); const ws = walkers(T); for (const q of ws) kidShade(c, P, q); for (const q of [...ks, ...ws]) kid(items, c, P, T, q);
+    const ks = T >= 104.4 && T < 116.4 ? riders(T) : students(T); const ws = walkers(T), wall1 = T < 104.4 || Q > 170; for (const q of [...ks, ...ws]) kidShade(c, P, q, wall1); for (const q of [...ks, ...ws]) kid(items, c, P, T, q);
     const cq = catAt(T); if (cq) { cq.pose = typeof cq.pose === 'string' ? CAT[cq.pose] : cq.pose; catShade(c, P, cq); cat(items, c, P, B, T, cq); }
-    leftBehind(items, c, P, B, T); if (T < GO.yellow + 40 || T > 165) items.push({ d: P.view([SPOTS.yellow[0], 20, SPOTS.yellow[1]])[2] + 6, draw: () => paint(faces(c, P, stoolM(), { at: [SPOTS.yellow[0], 0, SPOTS.yellow[1]], R: turn(0, SPOTS.yellow[2], 0) }, B)) });
+    leftBehind(items, c, P, B, T); if (T < 121 || Q > 165) items.push({ d: P.view([SPOTS.yellow[0], 20, SPOTS.yellow[1]])[2] + 6, draw: () => paint(faces(c, P, stoolM(), { at: [SPOTS.yellow[0], 0, SPOTS.yellow[1]], R: turn(0, SPOTS.yellow[2], 0) }, B)) });
     const kq = keyAt(T, P, o.from), kM = add(kq.at, [0, 60, 0]); flat(c, P, list(14, i => [POST[0] + 10 + 26 * cos(i / 14 * tau), 0.9, POST[2] + 6 + 18 * sin(i / 14 * tau)]), rgba('#3a3040', 0.25)); items.push({ d: P.view(POST)[2] - 1, draw: () => paint(faces(c, P, postM(), { at: POST }, B)) }); for (const f of keyFaces(c, P, kq, B)) items.push({ d: T < 3.6 ? 1 : P.view(kM)[2] - 3, draw: f.draw });
     for (const d of sides) items.push({ d: P.view([d * POLE, 100, -70])[2], draw: () => paint(faces(c, P, poleM(), { at: [d * POLE, 0, -70] }, B)) });
-    items.push({ d: P.view([0, 600, SIGNZ])[2] + 6, draw: () => { wires(c, P, T); if (T < 160) rods(c, P, T); } }); flags(items, c, P, T, x => windAt(T, x));
-    const fall = T > 143.7 ? T - 143.7 : 0, ny = min(617, 40 * fall + 520 * fall * fall), gone = T > LOCK; sign(items, c, P, B, T, { gone, sway: 0.03 * windAt(T, 0) * sin(T * 3), name: T > 156.4 ? { y: null } : { y: ny, z: 60 * min(fall, 1.05), p: -min(fall, 1.02) * 1.5, r: 0.12 * min(fall, 1) } });
-    paint(items); leaves(c, P, T); dust(c, P, [0, 0, -120], T - 144.75); dust(c, P, [-60, 0, 0], T - 146.7, 18, 90); dust(c, P, [0, 0, -20], T - 153.1, 18, 110); dust(c, P, [0, 0, -20], T - 154.5, 18, 110);
+    items.push({ d: P.view([0, 600, SIGNZ])[2] + 6, draw: () => { wires(c, P, T); if (Q < 172) rods(c, P, T); } }); flags(items, c, P, T, x => windAt(T, x));
+    const fall = T > 159.4 ? T - 159.4 : 0, ny = min(617 - LOW, 40 * fall + 520 * fall * fall); sign(items, c, P, B, T, { gone: winged(T), fly: T > OFF ? swallow(T) : null, sway: 0.03 * windAt(T, 0) * sin(T * 3) + 0.1 * hold(T, 158.9, 159.3, 160, 160.4) * sin(T * 13), name: Q > 165 ? { y: null } : { y: ny, z: 60 * min(fall, 1.05), p: -min(fall, 1.02) * 1.5, r: 0.12 * min(fall, 1) } });
+    paint(items); leaves(c, P, T); dust(c, P, [0, 0, -120], T - 160.43); dust(c, P, [GX, 0, GZ], T - LOCK - 0.1, 18, 130);
     c.restore();
   }
-  // The last thing to see: a tail that lies out from under the front, and is drawn in.
-  function hemTail(c, P, T, br) { const out1 = 1 - rise(T, 179.4, 180.6), pts = list(9, i => { const u = i / 8; return [62 + (66 * u + 26 * sin(u * PI)) * out1 + 11 * u * sin(T * 1.7 - u * 2.4), 6 + 16 * u * u * hold(T, 176.6, 177.2, 178.4, 179), 6 - (84 * u) * out1]; }); if (out1 < 0.03) return; const M = tube0(pts, u => 6.2 - 2 * u, 7, fur.o); M.F.forEach((f, i) => { if (floor(i / 7) > 5) f.m = fur.k; }); paint(faces(c, P, M, {}, beams(L0, P.pos))); }
   // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
   function play(stage, ms, t0, rate, frame, end) {
     let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Hurricaneger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 1.6); }, end);
@@ -612,8 +655,8 @@
   function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
   // Models are made before the shot that needs them, one each frame, so no cut and no frame waits.
   // The pictures come before the film, one each frame; the giant and the cloths are made while the calm street plays.
-  const FIRST = [keyArt, keyMesh, weft, rawCloth, rig22, behind, people, PICS.left, PICS.right, PICS.mid, PICS.stall, PICS.bike, PICS.bill, STONES, kids];
-  const READY = [...FIRST, catHead, uchiwa, postM, poleM, nameArt, nameM, wingsM, field, relief, paveArt, rig23x, signLook, puffs, bush, stoolM, capM, bambooM];
+  const FIRST = [keyArt, keyMesh, weft, rawCloth, rig22, silhouette, people, PICS.left, PICS.right, PICS.mid, PICS.stall, PICS.bike, PICS.bill, STONES, kids];
+  const READY = [...FIRST, catHead, uchiwa, postM, poleM, nameArt, nameM, wingsM, paveArt, rig23x, signLook, puffs, bush, stoolM, capM, bambooM];
   let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } };
   const ORDER = ['bill', 'bike', 'stall', 'left', 'right', 'mid']; let woven = 0;
   const prepare = (ms = 5) => { if (done1 < READY.length) return make(); while (woven < ORDER.length && CLOTH[ORDER[woven]]().work(ms)) { woven++; ms = 0; } };
@@ -636,7 +679,7 @@
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.hurricaneger = {
     models: LITE ? 'light' : 'full',
-    bench: { covers: true, moments: [6, 20, 32, 46, 58, 71, 83, 96, 108, 126, 134, 139, 146, 153, 160, 170, 176], ready: () => { while (done1 < READY.length) make(); while (woven < ORDER.length) prepare(1e9); } },
+    bench: { covers: true, moments: [6, 20, 32, 46, 58, 71, 83, 96, 108, 126, 130, 134, 138, 145, 149, 153, 157, 164, 169, 177, 183], ready: () => { while (done1 < READY.length) make(); while (woven < ORDER.length) prepare(1e9); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
