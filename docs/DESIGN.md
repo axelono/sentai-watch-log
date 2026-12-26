@@ -189,6 +189,7 @@ One key, one fresh conversation, started from a short brief, this playbook and t
 - Wrap each act's frame so that a frame that throws is skipped, not the act. Unwind the canvas with `save()` and `restore()`; never `setTransform(1, 0, 0, 1, 0, 0)`, which loses the canvas's pixel scale.
 - Guard any outline or shape the camera can clip: `proj()` gives null behind the near plane.
 - Check the hand-off between acts at both sizes; that is where a part jumps or the world blinks.
+- Cut wide shapes to the window before you fill them, and never clip to a shape made of hundreds of them: Gaoranger's fields ran to the horizon and past the lens, and the browser stood still for seconds until `onStage()` cut them (2026-12-25).
 
 #### The shared kit
 
