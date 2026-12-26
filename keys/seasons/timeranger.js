@@ -1,1214 +1,732 @@
-// Timeranger (2000) — The Hourglass Waist, rebuilt for depth (2026-12-18, after Hurricaneger set the bar). Officers of
-// the year-3000 time police chase an escaped gang back to the year 2000, where a young man of that year joins them as
-// red. One image carries all three acts: a giant hourglass with 3000 in its top bulb and 2000 in its bottom one, and
-// the part, the waist belt, is the glass's own narrow middle; when it locks, the sand stops. Act 1 pulls back through
-// the glass, the gang breaks out and dives through the neck, the team changes, and the camera circles the glass as it
-// turns over. Act 2 chases the gang down the inside of the neck, a glass tunnel of years with sand pouring along its
-// walls. Act 3 builds the hourglass round the robot. Premise only (the escape through time, the Chrono Changers, the
-// compression freeze); a sixth member is only ever a colourless streak and an empty socket on the key.
-// Drawing follows DESIGN.md "Building for depth": glass drawn in a back pass and a front pass so the cities, the sand
-// and the robot sit inside it, three layers to every city, three-stop shading and rim light, hundreds of grains.
+// Timeranger (2000) · One Grain. Rebuilt by Claude on the modelled kit (2026-12-26), from the plan agreed with Axel on
+// 2026-12-20 and 26. A giant hourglass: today's street stands in the bottom bulb, the same street a thousand years on
+// stands in ruins in the top one, and the sand runs UPWARD, because that is how a change travels. A planted sprout is a
+// tree through the ruins, a mended streetlight a skyline, a paper plane the traffic, a broken bottle a fallen tower. A kid
+// chalks a wonky robot on a building site's wall; behind the wall a monument stands that never got further than its legs,
+// and the chest above, in 3000, is whatever the kid has drawn. Nobody drew a waist. When the sand is out the glass breaks
+// there, and the ring road of the city he made comes down and closes round it: the belt (part 21), the hourglass's neck.
+// One clock T runs through the three acts. World: a person is 185 tall, the street is at y = 0, the neck at y = N, the
+// street of 3000 at y = YT. The camera looks along +z; the kid's wall stands at z = WZ.
 (function (root) {
   'use strict';
-  const { themes, svgEl, pageLayer, lerp, mix: tint } = root.SentaiKeyTurnKit;
-  const { tau, phase, rise, gate, noise, mix, polar, line, poly, disc, fade, glow,
-    theatre, pose, box, ring, label, path, frac, rgba, light, deep, ribbon } = root.SentaiKeyTurnKit.canvas;
-  const { sin, cos, PI, abs, min, max, floor, round, ceil } = Math;
-  const sides = [-1, 1];
-
-  const red = '#ff3b3b', pink = '#ff6fb8', blue = '#3d8bff', yellow = '#ffd23c', green = '#3fe07a';
-  // The key's five marks, left to right. Red is the middle one and lights last, from the year 2000.
-  const marks = [pink, blue, red, yellow, green];
-  const officers = [0, 1, 3, 4];
-  const teal = '#256576', lime = '#a7e571', sand = '#f2c36b', gold = '#ffdf8a', white = '#ffffff', cream = '#fff4c8';
-  const gang = '#3a1650', gangTrim = '#ff8a2a', gangEye = '#ffe14a', violet = '#9b4dff', frost = '#c8f2ff';
-  const echo = '#d8dde4', brass = '#c9a14a', night = '#0b1230';
-  const ease3 = u => u * u * (3 - 2 * u);
-  const curve3 = (a, k, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * k[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * k[1] + u * u * b[1]];
-
-  // ---- The hourglass. g = { x, y, n, b, ht, hb }: the neck at (x, y) with half width n, bulbs of half width b, the
-  // top bulb ht tall and the bottom one hb tall. ----
-  const bez = (a, b, c, d, s) => { const r = 1 - s; return r * r * r * a + 3 * r * r * s * b + 3 * r * s * s * c + s * s * s * d; };
-  // A point on the glass: side -1 or 1, half -1 (top) or 1 (bottom), s from the neck (0) out to the rim (1).
-  function edge(g, side, half, s) {
-    return [g.x + side * bez(g.n, g.n, g.b, g.b, s), g.y + half * (half < 0 ? g.ht : g.hb) * bez(0, 0.2, 0.3, 1, s)];
+  const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
+  const { tau, rise, noise, line, poly, disc, fade, glow, theatre, frac, rgba, light, deep, space, model, rig } = root.SentaiKeyTurnKit.canvas;
+  const { aim, camera, farPoint, face: flat, seg } = space;
+  const { mats, lamps, loft, lathe: lathe0, ball: ball0, tube: tube0, plate: plate0, block: block0, surface, join, move, mirror, over, texture, faces: facesOf, paint, robotRig, robotLook, robot, turn, beams, shine, vec, drawing, sheet, puff, billow, figure, crate } = model;
+  const { sin, cos, PI, min, max, floor, ceil, hypot, abs, atan2, sqrt, round } = Math;
+  const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
+  const white = '#ffffff', black = '#000000', sides = [-1, 1];
+  const ACT2 = 52, ACT3 = 124, END = 188;
+  // On a phone the models come in a light set: the same shapes and movements with fewer faces (kit: canvas.lightSet).
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.5) => LITE ? round(n * k) : n, less = (n, least, k = 0.6) => LITE ? min(n, max(least, round(n * k))) : n;
+  let seen = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
+  const faces = (c, P, M, pl, B, o) => facesOf(c, P, M, pl, null, { beams: B, ...o, lean: seen });
+  const tube = (pts, r, n, m, o) => tube0(pts, r, less(n, 4), m, o), ball = (r, m, n = 12, rows = 7) => ball0(r, m, less(n, 6), less(rows, 4)), lathe = (p, n, m, o) => lathe0(p, less(n, 8), m, o);
+  // A box about its own middle; stand: a box on y.
+  const box = (w, h, d, m, at = [0, 0, 0], turn1) => move(block0(w, h, d, m, { bevel: 0 }), { at: turn1 ? at : [at[0], at[1] - h / 2, at[2]], turn: turn1 });
+  const stand = (w, h, d, m, at) => move(block0(w, h, d, m, { bevel: 0 }), { at });
+  const lazy = f => { let v; return () => v ||= f(); };
+  const list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const hold = (t, a, b, c, d) => rise(t, a, b) * (1 - rise(t, c, d));
+  const unit = x => clamp(x, 0, 1), go = (t, a, b) => unit((t - a) / (b - a));
+  const lay = (c, f, mode = 'lighter') => { c.save(); c.globalCompositeOperation = mode; f(); c.restore(); };
+  const spot = (c, P, p, r, col, a) => { if (a <= 0.004) return; const q = P.proj(p); if (q && q[2] > 20) glow(c, q[0], q[1], min(1100, r * P.f / q[2]), col, min(1, a) * unit((q[2] - 20) / 60)); };
+  const at3 = (p, R, s, v) => add(p, app(R, v), s), away = (P, p) => hypot(p[0] - P.pos[0], p[1] - P.pos[1], p[2] - P.pos[2]);
+  const rod = (a, b, r, m, n = 6) => tube([a, b], r, n, m);
+  // Flat facets for things that should look cut or grown (rocks, tree crowns): every face gets its own light.
+  function facet(M, pick) {
+    return { V: M.V, F: M.F.map(f => {
+      let n = [0, 0, 0]; const v = f.v; for (let i = 0; i < v.length; i++) { const a = M.V[v[i]], b = M.V[v[(i + 1) % v.length]]; n = [n[0] + (a[1] - b[1]) * (a[2] + b[2]), n[1] + (a[2] - b[2]) * (a[0] + b[0]), n[2] + (a[0] - b[0]) * (a[1] + b[1])]; }
+      if (hypot(...n) < 1e-6) return null; n = norm([-n[0], -n[1], -n[2]]); return { v, n, m: pick ? pick(n, M.V[v[0]]) : f.m };
+    }).filter(Boolean) };
   }
-  function glassPath(g) {
-    const p = new Path2D(), { x, y, b, n, ht, hb } = g;
-    p.moveTo(x - b, y - ht);
-    p.bezierCurveTo(x - b, y - ht * 0.3, x - n, y - ht * 0.2, x - n, y);
-    p.bezierCurveTo(x - n, y + hb * 0.2, x - b, y + hb * 0.3, x - b, y + hb);
-    p.lineTo(x + b, y + hb);
-    p.bezierCurveTo(x + b, y + hb * 0.3, x + n, y + hb * 0.2, x + n, y);
-    p.bezierCurveTo(x + n, y - ht * 0.2, x + b, y - ht * 0.3, x + b, y - ht);
-    p.closePath();
-    return p;
-  }
-  // The glass as a volume. pass -1 is the back wall: a tint that is clearer in the middle than at the edges, and the
-  // far halves of its round cross-sections seen through it. pass 1 is the front wall: a dark rim with a lit edge, broad
-  // and thin shine bands, and the near halves of the cross-sections. yaw slides the shine as if the camera moved round.
-  function glass(c, g, pass, a, yaw = 0) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    const P = glassPath(g);
-    const rings = (from, to, al) => {
-      for (const half of [-1, 1]) for (let i = 1; i <= 6; i++) {
-        const s = i / 6, [ex, ey] = edge(g, 1, half, s), rx = ex - g.x;
-        c.beginPath(); c.ellipse(g.x, ey, rx, rx * 0.14, 0, from, to); c.strokeStyle = rgba('#bff6e6', al * (0.5 + 0.5 * s)); c.lineWidth = 1.6; c.stroke();
-      }
-      c.beginPath(); c.ellipse(g.x, g.y, g.n, g.n * 0.2, 0, from, to); c.strokeStyle = rgba(white, min(1, al * 1.6)); c.lineWidth = 2; c.stroke();
+  // A smooth path through [t, [numbers]] keys, for cameras and flights.
+  function route(keys) {
+    return t => {
+      const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1];
+      let i = 0; while (t > keys[i + 1][0]) i++;
+      const [t1, b] = keys[i], [t2, d] = keys[i + 1], [t0, a] = keys[i - 1] || [2 * t1 - t2, b], [t3, e] = keys[i + 2] || [2 * t2 - t1, d], h = t2 - t1, u = (t - t1) / h, u2 = u * u, u3 = u2 * u;
+      return b.map((v, k) => { const m1 = i ? (d[k] - a[k]) / (t2 - t0) * h : 0, m2 = i < n - 2 ? (e[k] - v) / (t3 - t1) * h : 0; return (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * d[k] + (u3 - u2) * m2; });
     };
-    if (pass < 0) {
-      c.fillStyle = fade(c, g.x - g.b, 0, g.x + g.b, 0, rgba('#5fd0c0', 0.26), rgba('#c8f2ff', 0.05), rgba('#5fd0c0', 0.3)); c.fill(P);
-      c.fillStyle = fade(c, 0, g.y - g.ht, 0, g.y + g.hb, rgba(white, 0.08), rgba(white, 0), rgba(white, 0), rgba('#5fd0c0', 0.12)); c.fill(P);
-      rings(PI, tau, 0.14);
-    } else {
-      c.strokeStyle = rgba('#0b3236', 0.85); c.lineWidth = 12; c.stroke(P);
-      c.strokeStyle = fade(c, g.x - g.b, g.y - g.ht, g.x + g.b, g.y + g.hb, '#f4fff8', '#6fcab4', '#e8fff4'); c.lineWidth = 3.5; c.stroke(P);
-      c.save(); c.clip(P);
-      for (const half of [-1, 1]) for (const [side, off, wdt, al] of [[-1, 0.15 + 0.12 * yaw, 30, 0.13], [-1, 0.27 + 0.12 * yaw, 7, 0.32], [1, 0.1 - 0.1 * yaw, 12, 0.12], [1, 0.2 - 0.1 * yaw, 3, 0.3]]) {
-        const pts = [];
-        for (let s = 0.12; s <= 0.95; s += 0.055) { const [ex, ey] = edge(g, side, half, s); pts.push([lerp(ex, g.x, off), ey]); }
-        line(c, pts, rgba(white, al), wdt);
-      }
-      c.restore();
-      rings(0, PI, 0.2);
-      glow(c, g.x - g.n * 0.4, g.y - 6, 30, white, 0.5);
-    }
-    c.restore();
   }
-  // The stand: shaded caps top and bottom with the era engraved on their sides, and a turned post each side.
-  function stand(c, g, a, labels) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    for (const s of sides) {
-      const px = g.x + s * (g.b + 30), y0 = g.y - g.ht, y1 = g.y + g.hb;
-      box(c, px - 9, y0, 18, y1 - y0, fade(c, px - 9, 0, px + 9, 0, '#0e3a40', '#5fb6b0', teal, '#06181c'));
-      line(c, [[px - 3, y0], [px - 3, y1]], rgba(white, 0.35), 2);
-      for (const yy of [y0 + 40, g.y, y1 - 40]) {
-        c.beginPath(); c.ellipse(px, yy, 15, 6, 0, 0, tau); c.fillStyle = fade(c, px - 15, yy, px + 15, yy, '#ffe6a0', brass, '#5a4214'); c.fill();
-      }
-    }
-    for (const half of [-1, 1]) {
-      const cy = g.y + half * (half < 0 ? g.ht : g.hb), W = g.b + 58, th = 34, top = cy - (half < 0 ? th * 0.7 : th * 0.3);
-      box(c, g.x - W, top, 2 * W, th, fade(c, g.x - W, 0, g.x + W, 0, '#0c3036', '#4fa6a2', teal, '#0a2a30', '#04141a'));
-      line(c, [[g.x - W, top + 2], [g.x + W, top + 2]], rgba(white, 0.4), 2);
-      line(c, [[g.x - W, top + th], [g.x + W, top + th]], rgba('#020a0c', 0.7), 3);
-      // The face you see: the underside lip of the top cap, the top face of the bottom one.
-      const fy = half < 0 ? top + th : top;
-      c.beginPath(); c.ellipse(g.x, fy, W, 12, 0, half < 0 ? 0 : PI, half < 0 ? PI : tau);
-      c.fillStyle = fade(c, 0, fy - 12, 0, fy + 12, half < 0 ? '#0a2a30' : '#7fd8cc', half < 0 ? '#041418' : '#2f7e7e'); c.fill();
-      if (labels > 0) {
-        c.save(); c.globalAlpha *= labels;
-        label(c, g.x + 1.5, top + th * 0.76 + 1.5, half < 0 ? '3000' : '2000', 25, '#03100f');
-        label(c, g.x, top + th * 0.76, half < 0 ? '3000' : '2000', 25, lime);
-        c.restore();
-      }
-    }
-    c.restore();
+  // Between two turns: the columns are blended and squared up again.
+  const mixR = (A, B, u) => { if (u <= 0) return A; if (u >= 1) return B; const col = (M, i) => [M[i], M[i + 3], M[i + 6]], x = mid(col(A, 0), col(B, 0), u), y = mid(col(A, 1), col(B, 1), u), X1 = norm(x), Z = norm(cross(X1, y)), Y1 = cross(Z, X1); return [X1[0], Y1[0], Z[0], X1[1], Y1[1], Z[1], X1[2], Y1[2], Z[2]]; };
+  // A thud: starts at once, dies away.
+  const thud = (T, at, d = 0.7) => T < at || T > at + d ? 0 : (1 - (T - at) / d) ** 2 * sin((T - at) * 42);
+
+  // ---- The hourglass. ----
+  const N = 4700, YT = 5400, WZ = -1150, S = 14.5, BASE = N - 241 * S, FLOOR = 2230;
+  const PROF = [[0, 800], [80, 815], [250, 1130], [480, 1690], [700, 2070], [1100, 2480], [1700, 2800], [2500, 2950], [3400, 2870], [4200, 2560], [4700, 2250]];
+  const rAt = h => { h = clamp(h, 0, 4700); let i = 0; while (i < PROF.length - 2 && h > PROF[i + 1][0]) i++; const a = PROF[max(0, i - 1)], b = PROF[i], d = PROF[i + 1], e = PROF[min(PROF.length - 1, i + 2)], H = d[0] - b[0], u = (h - b[0]) / H, m1 = i ? (d[1] - a[1]) / (d[0] - a[0]) * H : 0.2 * H, m2 = (e[1] - b[1]) / (e[0] - b[0]) * H, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * b[1] + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * d[1] + (u3 - u2) * m2; };
+  const HS = [0, 60, 140, 250, 360, 480, 600, 700, 850, 1100, 1400, 1700, 2100, 2500, 2950, 3400, 3800, 4200, 4500, 4700], RH = HS.map(rAt);
+  const lerpC = (u, ...k) => { const x = unit(u) * (k.length - 1), i = min(k.length - 2, floor(x)); return tint(k[i], k[i + 1], x - i); };
+  // The upper half may slip: when the neck has gone it drops and leans, round the neck. slip = { dy, a }.
+  const slipP = (p, s) => { if (!s || !s.a && !s.dy) return p; const y = p[1] - N, k = cos(s.a), q = sin(s.a); return [p[0] * k - y * q, N + p[0] * q + y * k + s.dy, p[2]]; };
+  // Left and right edge of the glass as the camera sees it: for each height the two points where a ray only just touches it.
+  function edges(P, up, s, from = 0, to = 4700) {
+    const D = hypot(P.pos[0], P.pos[2]), a0 = atan2(P.pos[0], P.pos[2]), L = [], R = [];
+    HS.forEach((h, i) => { if (h < from - 1 || h > to + 1) return; const r = RH[i], y = up ? N + h : N - h; if (D <= r * 1.004) { const q = P.proj([0, y, 2200]) || [0, 0]; L.push([-9000, q[1]]); R.push([9000, q[1]]); return; }
+      const b = Math.acos(r / D), f = k => P.proj(slipP([r * sin(a0 + k * b), y, r * cos(a0 + k * b)], up && s)), l = f(1), q = f(-1), m = P.proj([0, y, 2200]) || [0, 0]; L.push(l ? [max(-9000, l[0]), l[1]] : [-9000, m[1]]); R.push(q ? [min(9000, q[0]), q[1]] : [9000, m[1]]); });
+    return [L, R];
   }
-  function speckle(c, x, y, w, h, n, seed) {
-    for (let i = 0; i < n; i++) disc(c, x + noise(i + seed) * w, y + noise(i + seed + 1) * h, 0.7 + 1.5 * noise(i + seed + 2), i % 3 ? rgba('#7a4a18', 0.35) : rgba('#fff8e0', 0.5));
-  }
-  // Sand: top is how full the top bulb is and bottom how full the bottom one is, each 0 to 1.
-  function sandIn(c, g, top, bottom) {
-    c.save(); c.clip(glassPath(g));
-    const shade = (P, y0, y1) => {
-      c.fillStyle = fade(c, 0, y0, 0, y1, '#ffeab0', sand, '#a06a28'); c.fill(P);
-      c.save(); c.clip(P);
-      c.fillStyle = fade(c, g.x - g.b, 0, g.x + g.b, 0, rgba('#4a2a0c', 0.5), rgba('#4a2a0c', 0), rgba('#4a2a0c', 0.12), rgba('#4a2a0c', 0.6));
-      c.fillRect(g.x - g.b, y0 - 20, 2 * g.b, y1 - y0 + 40);
-      speckle(c, g.x - g.b, y0, 2 * g.b, y1 - y0, 110, abs(floor(y0)) % 97);
-      c.restore();
-    };
-    if (top > 0.005) {
-      const h = g.ht * 0.5 * top, s = g.y - h, P = new Path2D();
-      P.moveTo(g.x - g.b, g.y + 6); P.lineTo(g.x - g.b, s); P.quadraticCurveTo(g.x, s + h * 0.6, g.x + g.b, s); P.lineTo(g.x + g.b, g.y + 6); P.closePath();
-      shade(P, s, g.y);
-      c.beginPath(); c.moveTo(g.x - g.b, s); c.quadraticCurveTo(g.x, s + h * 0.6, g.x + g.b, s); c.strokeStyle = rgba('#fff6d0', 0.75); c.lineWidth = 3; c.stroke();
+  const trace = (c, pts, move1 = true) => { pts.forEach((p, i) => i || !move1 ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); };
+  // Half a ring at height y: the near or the far half, from left to right.
+  function arc(P, r, y, near, s, n = LITE ? 14 : 22) { const a0 = atan2(P.pos[0], P.pos[2]), o = []; for (let i = 0; i <= n; i++) { const a = near ? a0 + PI / 2 - i / n * PI : a0 + PI / 2 + i / n * PI, p = P.proj(slipP([r * sin(a), y, r * cos(a)], s)); if (p) o.push(p); } return o; }
+  const outside = P => hypot(P.pos[0], P.pos[2]) > 2990 || P.pos[1] > N;
+  // How the hours of the two streets go. Bottom: a late golden afternoon that turns to evening. Top: a dead haze that clears.
+  const dusk = T => rise(T, 44, 78), late = T => rise(T, 84, 122), bright = T => 0.06 + 0.2 * rise(T, 42, 50) + 0.32 * rise(T, 62, 72) + 0.24 * rise(T, 78, 88) + 0.18 * rise(T, 115, 122) - 0.45 * hold(T, 128, 134, 151, 160) - 0.14 * hold(T, 96, 98, 106, 116);
+  const lowSky = T => { const u = dusk(T) * 0.6 + late(T) * 0.4; return [lerpC(u, '#ffd9a0', '#ff9f6a', '#e8876a'), lerpC(u, '#f2c79c', '#c47a8a', '#6a5a92'), lerpC(u, '#7fb6bc', '#4a5a94', '#1e2c5c')]; };
+  const topSky = T => { const u = bright(T); return [lerpC(u, '#8a7458', '#7fa08c', '#e6f2b0'), lerpC(u, '#5a5648', '#3f8288', '#5cc4b4'), lerpC(u, '#2c3436', '#1c4a5a', '#1c6a84')]; };
+  const grad = (c, y0, y1, cols) => { const g = c.createLinearGradient(0, y0, 0, y1 === y0 ? y0 + 1 : y1); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); return g; };
+  const cloudP = lazy(() => list(3, k => puff(7 + k * 13, { hi: '#ffffff', mid: '#dfe6e2', lo: '#9ab4ba', from: [-0.7, -0.5], size: LITE ? 128 : 192 })));
+  const dustP = lazy(() => list(3, k => puff(31 + k * 7, { hi: '#f0dcae', mid: '#b8986a', lo: '#5c4a3a', from: [-0.6, -0.8], size: LITE ? 128 : 192 })));
+  // What stands behind everything: a hall of clockwork, far off in the dark. Its wheels go a tooth a second, until the sand is out.
+  const tickOf = T => { const t = min(T, 126.4) + max(0, T - 152), k = floor(t), f = t - k; return k + rise(f, 0, 0.16) + 0.05 * sin(min(1, f / 0.4) * PI) * (f < 0.4 ? 1 : 0); };
+  const WHEELS = [[-7200, 8600, 9000, 4300, 46, 1, 0], [7600, 1400, 8200, 3900, 42, -1, 0.4], [6400, 10800, 11500, 3600, 38, 1, 0.2], [-8200, -900, 11000, 3300, 36, -1, 0.7], [0, 5000, 14500, 7600, 72, 1, 0]];
+  function hall(c, P, T, X, Y) {
+    const y0 = seen.y0 - 20, y1 = seen.y1 + 20, X1 = X + 40, g = c.createRadialGradient(0, 0, 60, 0, 0, max(X, Y) * 1.25); g.addColorStop(0, '#1d5b66'); g.addColorStop(0.5, '#123b46'); g.addColorStop(1, '#071a22'); c.fillStyle = g; c.fillRect(-X1, y0, 2 * X1, y1 - y0);
+    const tk = tickOf(T);
+    for (const [x, y, z, r, n, d, ph] of [...WHEELS].reverse()) {
+      const m = P.proj([x, y, z]); if (!m) continue; const k = P.f / m[2] * r; if (m[0] + k * 1.1 < -X1 || m[0] - k * 1.1 > X1) continue; const a = d * tk / n * tau + ph, far = unit((z - 8000) / 7000);
+      c.save(); c.translate(m[0], m[1]); c.rotate(a); c.fillStyle = tint('#1f5a62', '#174650', far); c.beginPath();
+      for (let i = 0; i < n; i++) for (const [q, s] of [[0, 1], [0.12, 1.055], [0.38, 1.055], [0.5, 1]]) c.lineTo(k * s * cos((i + q) / n * tau), k * s * sin((i + q) / n * tau));
+      c.closePath(); c.moveTo(k * 0.84, 0); c.arc(0, 0, k * 0.84, 0, tau, true); c.fill();
+      c.beginPath(); for (let i = 0; i < 6; i++) { const b = i / 6 * tau; c.moveTo(k * 0.18 * cos(b), k * 0.18 * sin(b)); c.lineTo(k * 0.86 * cos(b), k * 0.86 * sin(b)); } c.lineWidth = k * 0.05; c.strokeStyle = c.fillStyle; c.stroke(); c.beginPath(); c.arc(0, 0, k * 0.2, 0, tau); c.fill();
+      c.beginPath(); c.arc(0, 0, k * 0.985, 0, tau); c.moveTo(k * 0.85, 0); c.arc(0, 0, k * 0.85, 0, tau); c.lineWidth = 2; c.strokeStyle = rgba('#a7e571', 0.2 * (1 - 0.6 * far)); c.stroke(); c.restore();
     }
-    if (bottom > 0.005) {
-      const h = g.hb * 0.5 * bottom, base = g.y + g.hb, P = new Path2D();
-      P.moveTo(g.x - g.b, base); P.lineTo(g.x - g.b, base - h * 0.55); P.quadraticCurveTo(g.x, base - h * 1.5, g.x + g.b, base - h * 0.55); P.lineTo(g.x + g.b, base); P.closePath();
-      shade(P, base - h, base);
-      c.beginPath(); c.moveTo(g.x - g.b, base - h * 0.55); c.quadraticCurveTo(g.x, base - h * 1.5, g.x + g.b, base - h * 0.55); c.strokeStyle = rgba('#fff6d0', 0.8); c.lineWidth = 3; c.stroke();
-    }
-    c.restore();
+    // slow golden dust in the hall
+    c.fillStyle = rgba('#f2d48a', 0.4); c.beginPath(); for (let i = 0; i < some(70, 0.7); i++) { const p = P.proj([lerp(-7000, 7000, noise(i * 3)), lerp(-1500, 11500, frac(noise(i * 5) + T * 0.004)), lerp(3500, 7000, noise(i * 7))]); if (!p) continue; const r = 1 + 1.8 * noise(i); c.moveTo(p[0] + r, p[1]); c.arc(p[0], p[1], r, 0, tau); } c.fill();
   }
-  // Where the falling thread lands on the bottom pile.
-  const pileTop = (g, bottom) => g.y + g.hb - g.hb * 0.5 * bottom * 1.025;
-  // A falling thread of sand with a splash where it lands. hold, when set, is the moment time stopped: the grains
-  // hang where they were and glint.
-  function stream(c, x, y0, y1, t, on, hold) {
-    if (on <= 0 || y1 <= y0) return;
-    const tt = hold === undefined ? t : hold;
-    c.save(); c.globalAlpha *= on;
-    if (hold === undefined) {
-      line(c, [[x, y0], [x, y1]], rgba(sand, 0.55), 4); line(c, [[x - 1, y0], [x - 1, y1]], rgba(cream, 0.6), 1.2);
-      glow(c, x, y1, 46, gold, 0.55);
-      for (let i = 0; i < 18; i++) {
-        const q = frac(noise(i + 40) + t * 2.2), p = polar(x, y1, -PI / 2 + (noise(i + 41) - 0.5) * 2.6, 30 * q);
-        disc(c, p[0], p[1] + 46 * q * q, 2 * (1 - q), gold);
+  // Brass: a turned foot, a turned head, and three columns between them (behind, left and right).
+  const brass = lazy(() => mats.metal('#c99a45', { metal: 0.5 })), brass2 = lazy(() => mats.metal('#8a6230', { metal: 0.5 }));
+  const footM = lazy(() => lathe0([[0, -620], [3420, -620], [3480, -560], [3480, -420], [3260, -330], [3180, -200], [3240, -120], [3120, -30], [2420, -16], [0, -16]], LITE ? 28 : 44, brass(), {}));
+  const colM = lazy(() => { const h = 9640, p = [[150, 0], [190, 60], [190, 200], [120, 280], [96, 500], [118, 1200], [130, 2300], [90, 3600], [150, 4280], [190, 4460], [110, 4640], [190, 4820]]; return lathe0([...p, ...[...p].reverse().slice(1).map(([r, y]) => [r, h - y])], LITE ? 8 : 12, brass(), {}); });
+  const headM = lazy(() => move(footM(), { turn: [PI, 0, 0] })), POSTS = [[-3080, 0], [3080, 0], [0, 3080]];
+  // ---- Glass: the dark behind it, and what gleams on the front of it. ----
+  function bulbBack(c, P, up, T, s, inner) {
+    const [L, R] = edges(P, up, s), a = P.proj([0, up ? YT : 0, 2200]), b = P.proj([0, up ? 2 * N : N, 2200]); c.save(); c.beginPath(); trace(c, L); trace(c, [...R].reverse(), false); c.closePath();
+    c.fillStyle = grad(c, a ? a[1] : 900, b ? b[1] : -900, (up ? topSky : lowSky)(T)); c.fill(); c.clip(); inner(); c.restore(); return [L, R];
+  }
+  function bulbFront(c, P, up, T, s, [L, R], crack = 0) {
+    const n = L.length, w = i => R[i][0] - L[i][0]; const fa = up ? 1 : unit((hypot(P.pos[0], P.pos[2]) - 2990) / 1400); if (w(0) > 12000 || fa <= 0) return;
+    c.save(); c.globalAlpha *= fa; c.beginPath(); trace(c, L); trace(c, [...R].reverse(), false); c.closePath(); c.clip();
+    // the wall is thick at its edge: a soft teal rim inside, then a bright line
+    for (const [E, d] of [[L, 1], [R, -1]]) {
+      const band = (k0, k1, col) => { c.beginPath(); trace(c, E.map((p, i) => [p[0] + d * w(i) * k0, p[1]])); trace(c, E.map((p, i) => [p[0] + d * w(i) * k1, p[1]]).reverse(), false); c.closePath(); c.fillStyle = col; c.fill(); };
+      band(0, 0.055, rgba('#0f4a52', 0.5)); band(0, 0.024, rgba('#bff0e4', 0.34)); band(0.055, 0.085, rgba('#d8fff0', 0.08));
+    }
+    // two long gleams that keep to the wall as the camera goes round it
+    const gleam = (k, wd, a, from, to) => { const A = [], B1 = []; for (let i = from; i <= to; i++) { const u = (i - from) / (to - from), t = sin(u * PI) ** 0.6; A.push([L[i][0] + w(i) * (k - wd * t), L[i][1]]); B1.push([L[i][0] + w(i) * (k + wd * t), L[i][1]]); } c.beginPath(); trace(c, A); trace(c, B1.reverse(), false); c.closePath(); c.fillStyle = rgba(white, a); c.fill(); };
+    gleam(0.15, 0.022, 0.26, 8, 17); gleam(0.215, 0.007, 0.2, 9, 15); gleam(0.86, 0.012, 0.16, 10, 18); c.restore();
+    c.beginPath(); trace(c, L); c.moveTo(R[0][0], R[0][1]); trace(c, R); c.lineWidth = 3; c.strokeStyle = rgba('#e6fff4', 0.7 * fa); c.stroke();
+  }
+  // ---- Grains. Big ones: they are what the film is made of. ----
+  const grainP = lazy(() => list(5, k => texture(40, 40, c => {
+    const q = list(6 + k % 2, i => { const a = i / (6 + k % 2) * tau + k, r = 15 * (0.72 + 0.3 * noise(i * 3 + k * 5)); return [20 + cos(a) * r, 20 + sin(a) * r]; }), g = c.createLinearGradient(6, 4, 32, 36); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.45, ['#f2b843', '#f6c65a', '#e8a53a', '#ffd476', '#dfa04a'][k]); g.addColorStop(1, '#8a5420'); poly(c, q, g);
+    const m = [18 + k % 3, 17]; poly(c, [q[3], q[4], m], 'rgba(255,252,226,.75)'); poly(c, [q[0], q[1], m], 'rgba(110,60,16,.35)'); disc(c, 14, 13, 2, 'rgba(255,255,255,.9)');
+  })));
+  const grain = (c, x, y, r, k, a = 1, turn1 = 0) => { if (r < 0.5 || a <= 0.02) return; const ga = c.globalAlpha; c.globalAlpha = ga * a; if (r > 5 && turn1) { c.save(); c.translate(x, y); c.rotate(turn1); c.drawImage(grainP()[k % 5], -r, -r, 2 * r, 2 * r); c.restore(); } else c.drawImage(grainP()[k % 5], x - r, y - r, 2 * r, 2 * r); c.globalAlpha = ga; };
+  const near1 = (P, p) => { const q = P.proj(p); return q && q[2] > 14 && abs(q[0]) < seen.x1 + 60 && q[1] > seen.y0 - 60 && q[1] < seen.y1 + 60 ? q : null; };
+  // A change on its way up: grains leave `from`, gather to a rope through the neck and spread to `to`. Grains start between t0 and
+  // t1 and take `dur`. size in world units. Those below the floor of 3000 and those above it are painted at different times.
+  const RISES = [ // [t0, t1, from, to, how wide they land, how many, dur]
+    [32.4, 43, [-1290, 20, -1290], [-1350, YT + 30, -1240], 260, 210, 6.6], [58.6, 66.5, [760, 330, -1330], [1500, YT + 200, 300], 900, 280, 4.6], [74.4, 82, [-200, 200, -1500], [-600, YT + 900, 900], 1300, 300, 4.6], [90.8, 93.4, [-1140, 10, -1290], [1650, YT + 700, -600], 260, 210, 2.8],
+    [104, 109.5, [40, 160, -1170], [0, YT + 900, -200], 700, 220, 4], [114, 119.4, [40, 190, -1170], [0, YT + 1500, 0], 1100, 300, 4], [122.2, 122.4, [0, 200, -1170], [0, YT + 300, 0], 10, 1, 3.6]
+  ];
+  const pathUp = (r, i, u) => { const [, , a, b, w] = r, q = noise(i * 7 + 3), v = noise(i * 11 + 5), an = i * 2.4 + u * 9, w0 = u < 0.5 ? 1 : 0;
+    if (u < 0.56) { const k = u / 0.56, e = k * k * (3 - 2 * k), rr = lerp(24 + 70 * q, 90 + 260 * v, sin(k * PI)) * (1 - 0.35 * k); return [lerp(a[0], 0, e) + cos(an) * rr, lerp(a[1], N, k ** 1.5), lerp(a[2], 0, e) + sin(an) * rr * 0.7]; }
+    const k = (u - 0.56) / 0.44, e = k * k * (3 - 2 * k), x = b[0] + (q - 0.5) * 2 * w, z = b[2] + (v - 0.5) * 1.2 * w * w0 + (v - 0.5) * w, rr = 70 * (1 - k); return [lerp(0, x, e) + cos(an) * rr, lerp(N, b[1], 1 - (1 - k) ** 1.6) + 900 * sin(k * PI) * 0.5, lerp(0, z, e) + sin(an) * rr]; };
+  function rises(c, P, T, up) {
+    for (const r of RISES) { const [t0, t1, , , , n0, dur] = r; if (T < t0 || T > t1 + dur) continue; const n = n0 > 1 ? some(n0, 0.62) : 1, sz = n0 > 1 ? 1 : 1.7;
+      // the rope of light the grains run along
+      if (n0 > 1) { const lo = up ? 0.56 : 0, hi = up ? 0.99 : 0.56, head = (T - t0) / dur, tail = (T - t1) / dur, A = max(lo, tail), B1 = min(hi, head); if (B1 > A) { const q = []; for (let i = 0; i <= 12; i++) { const u = lerp(A, B1, i / 12), p = P.proj(pathUp([...r.slice(0, 4), 0], 4, u)); if (p) q.push(p); } c.save(); c.globalCompositeOperation = 'lighter'; for (const [w, a] of [[26, 0.1], [9, 0.2]]) { c.beginPath(); trace(c, q); c.lineWidth = w; c.strokeStyle = rgba('#ffcf6a', a); c.stroke(); } c.restore(); } }
+      for (let i = 0; i < n; i++) { const u = (T - lerp(t0, t1, n > 1 ? noise(i * 5 + t0) : 0)) / dur; if (u <= 0 || u >= 1 || (u >= 0.56) !== up) continue; const p = near1(P, pathUp(r, i, u)); if (!p) continue; const s = P.f / p[2]; grain(c, p[0], p[1], min(30, max(2.4, (15 + 20 * noise(i * 3)) * sz * s * (P.f / p[2] < 0.3 ? 1.35 : 0.42))), i, min(1, u * 14, (1 - u) * 9), T * 2 + i); }
+    }
+  }
+  // ---- Flat pictures on boxes: cheap, and they carry the detail. ----
+  const winGlow = '#ffd58a';
+  // A front, w x h, with `n` storeys and `m` bays; lit = true paints only the lamps behind its windows.
+  function frontPic(kind, seed, lit) {
+    return texture(256, 512, (c, W, H) => {
+      const R = i => noise(i * 3.7 + seed * 17), pal = [['#d8c6a6', '#a8906e', '#6e5a48'], ['#b9c2c0', '#8c9a9c', '#566468'], ['#c99a7c', '#a2745a', '#64463a'], ['#e4ddcb', '#b9b09c', '#706a5e'], ['#9fb0a4', '#76897e', '#4a5a54']][seed % 5];
+      if (!lit) { c.fillStyle = grad(c, 0, H, [light(pal[0], 0.1), pal[0], tint(pal[0], pal[1], 0.6)]); c.fillRect(0, 0, W, H); for (let i = 0; i < 90; i++) { c.fillStyle = rgba(i % 2 ? white : pal[2], 0.05); c.fillRect(R(i) * W, R(i + 200) * H, 4 + 30 * R(i + 90), 2 + 40 * R(i + 50)); } }
+      const n = kind === 'house' ? 2 : kind === 'low' ? 3 : kind === 'flat' ? 5 : 8, m = kind === 'office' ? 6 : kind === 'house' ? 3 : 4, fh = H / n, bw = W / m;
+      for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) {
+        const x = i * bw, y = j * fh, on = R(i * 7 + j * 31) > 0.45, k = i + j * m;
+        if (kind === 'office') { if (lit) { if (on) { c.fillStyle = rgba(winGlow, 0.5 + 0.5 * R(k)); c.fillRect(x + 4, y + 10, bw - 8, fh * 0.6); } continue; } c.fillStyle = grad(c, y, y + fh, ['#5f8494', '#2e4656']); c.fillRect(x + 4, y + 10, bw - 8, fh * 0.6); c.fillStyle = rgba(white, 0.2); poly(c, [[x + 6, y + 10], [x + bw * 0.5, y + 10], [x + 8, y + fh * 0.55]], rgba(white, 0.22)); c.fillStyle = pal[2]; c.fillRect(x, y + fh * 0.84, bw, 4); continue; }
+        const ww = bw * 0.62, wh = fh * 0.5, wx = x + bw * 0.19, wy = y + fh * 0.2;
+        if (lit) { if (on) { c.fillStyle = rgba(winGlow, 0.55 + 0.45 * R(k)); c.fillRect(wx, wy, ww, wh); c.fillStyle = 'rgba(120,60,20,.5)'; c.fillRect(wx + ww / 2 - 1, wy, 2, wh); if (R(k + 9) > 0.6) c.fillRect(wx, wy, ww * 0.3, wh); } continue; }
+        c.fillStyle = pal[2]; c.fillRect(wx - 3, wy - 3, ww + 6, wh + 6); c.fillStyle = grad(c, wy, wy + wh, ['#8fb0b4', '#3c5662']); c.fillRect(wx, wy, ww, wh); if (R(k + 4) > 0.5) { c.fillStyle = rgba('#f4ead2', 0.7); c.fillRect(wx, wy, ww * 0.34, wh); } c.fillStyle = '#e8e4d8'; c.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
+        if (kind === 'flat') { c.fillStyle = 'rgba(40,30,30,.28)'; c.fillRect(x + 3, y + fh * 0.72, bw - 6, fh * 0.12); c.fillStyle = light(pal[0], 0.25); c.fillRect(x + 3, y + fh * 0.56, bw - 6, fh * 0.17); for (let q = 0; q < 6; q++) { c.fillStyle = rgba(pal[2], 0.4); c.fillRect(x + 6 + q * (bw - 12) / 6, y + fh * 0.57, 1.5, fh * 0.15); } if (R(k + 70) > 0.62) for (let q = 0; q < 4; q++) { c.fillStyle = ['#f4f0e4', '#d86a5a', '#6a9ac0', '#e8c460'][q]; c.fillRect(x + 10 + q * bw * 0.17, y + fh * 0.36, bw * 0.13, fh * (0.14 + 0.08 * R(q + k))); } }
+        else { c.fillStyle = light(pal[0], 0.3); c.fillRect(wx - 5, wy + wh + 3, ww + 10, 5); }
       }
+    });
+  }
+  const pics = new Map(), pic = (k, f) => { let p = pics.get(k); if (!p) pics.set(k, p = f()); return p; };
+  const front = (kind, seed, lit) => pic(kind + seed + lit, () => frontPic(kind, seed, lit));
+  // A ruined front: holes where the windows were, a broken top, vines; the sky shows through it.
+  const holed = p => { p.holes = true; return p; }, ruinPic = seed => pic('ruin' + seed, () => holed(texture(192, 256, (c, W, H) => {
+    const R = i => noise(i * 3.1 + seed * 23); c.beginPath(); c.moveTo(0, H); const n = 9; let y = 20 + 60 * R(1); for (let i = 0; i <= n; i++) { c.lineTo(i / n * W, y); y = clamp(y + (R(i * 5 + 2) - 0.5) * 120, 0, H * 0.55); c.lineTo(i / n * W, y); } c.lineTo(W, H); c.closePath(); c.fillStyle = grad(c, 0, H, ['#8e8468', '#6f6856', '#4a4a42']); c.fill(); c.save(); c.clip();
+    for (let i = 0; i < 60; i++) { c.fillStyle = rgba(i % 2 ? '#c8b88c' : '#26302c', 0.12); c.fillRect(R(i) * W, R(i + 77) * H, 6 + 34 * R(i + 5), 3 + 30 * R(i + 9)); }
+    c.fillStyle = '#3a3c36'; for (let j = 1; j < 6; j++) c.fillRect(0, j * H / 6, W, 4); c.restore(); c.globalCompositeOperation = 'destination-out'; for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) if (R(i + j * 9 + 40) > 0.18) { const h = H / 6 * (0.4 + 0.2 * R(i * j + 3)); c.beginPath(); c.moveTo(i * W / 4 + 11, j * H / 6 + 14); c.lineTo(i * W / 4 + 37, j * H / 6 + 12 + 6 * R(i)); c.lineTo(i * W / 4 + 38, j * H / 6 + 12 + h); c.lineTo(i * W / 4 + 10, j * H / 6 + 12 + h - 8 * R(j)); c.closePath(); c.fill(); }
+    c.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 9; i++) { let x = R(i + 60) * W, y1 = H * 0.2 * R(i); c.strokeStyle = rgba(i % 2 ? '#4f6a3c' : '#6f8648', 0.85); c.lineWidth = 3 + 5 * R(i + 8); c.beginPath(); c.moveTo(x, y1); for (let q = 0; q < 6; q++) { x += (R(i * 6 + q) - 0.5) * 24; y1 += 34; c.lineTo(x, y1); } c.stroke(); }
+  })));
+  // The city of 3000: rings of glass, white shell and gardens. Each picture is one side of one block.
+  const newPic = (kind, lit) => pic('new' + kind + lit, () => texture(128, 128, (c, W, H) => {
+    if (kind === 'glass') { if (lit) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (noise(i * 5 + j * 11) > 0.35) { c.fillStyle = rgba(['#fff0b0', '#c8ff9a', '#a8f4e8'][(i + j) % 3], 0.85); c.fillRect(6 + i * 31, 8 + j * 30, 24, 18); } return; } c.fillStyle = grad(c, 0, H, ['#a8e4dc', '#4aa4ac', '#2a7484']); c.fillRect(0, 0, W, H); c.fillStyle = rgba(white, 0.3); poly(c, [[0, 0], [70, 0], [20, H], [0, H]], rgba(white, 0.16)); c.fillStyle = '#e8f6ee'; for (let i = 0; i < 5; i++) { c.fillRect(i * 31 - 1, 0, 4, H); c.fillRect(0, i * 30, W, 5); } }
+    if (kind === 'coral') { if (lit) { for (let j = 0; j < 3; j++) { c.fillStyle = rgba('#fff0b0', 0.95); c.fillRect(8, 20 + j * 40, W - 16, 11); } return; } c.fillStyle = grad(c, 0, H, ['#ffb488', '#f0764c', '#b8482e']); c.fillRect(0, 0, W, H); for (let j = 0; j < 3; j++) { c.fillStyle = '#7a2a24'; c.fillRect(8, 16 + j * 40, W - 16, 17); c.fillStyle = '#ffe4c8'; c.fillRect(0, 38 + j * 40, W, 5); } }
+    if (kind === 'white') { if (lit) { for (let j = 0; j < 3; j++) { c.fillStyle = rgba('#d6ff9c', 0.95); c.fillRect(8, 20 + j * 40, W - 16, 9); } return; } c.fillStyle = grad(c, 0, H, ['#fbfaf0', '#e4ebe2', '#b9ccc8']); c.fillRect(0, 0, W, H); for (let j = 0; j < 3; j++) { c.fillStyle = '#2f7480'; c.fillRect(8, 16 + j * 40, W - 16, 17); c.fillStyle = rgba(white, 0.5); c.fillRect(12, 18 + j * 40, 40, 4); } }
+    if (kind === 'garden') { if (lit) { for (let i = 0; i < 6; i++) { c.fillStyle = rgba('#ffe9a0', 0.9); c.fillRect(8 + i * 20, 62, 12, 26); } return; } c.fillStyle = grad(c, 0, H, ['#eef2e4', '#cfdcd2']); c.fillRect(0, 0, W, H); c.fillStyle = '#3a7a80'; c.fillRect(4, 56, W - 8, 40); for (let i = 0; i < 26; i++) disc(c, noise(i) * W, 22 + 22 * noise(i + 8), 8 + 8 * noise(i + 3), ['#7cc24a', '#4f9a44', '#a7e571', '#e88aa0'][i % 9 === 8 ? 3 : i % 3]); c.fillStyle = '#ffffff'; c.fillRect(0, 44, W, 6); for (let i = 0; i < 9; i++) disc(c, noise(i + 40) * W, 52 + 9 * noise(i), 5, '#5aa848'); }
+  }));
+  // How finely a picture is cut so that it keeps its perspective. The steps are few and far apart: a change of steps shows.
+  const spanOf = (P, a, b) => { const p = P.view(a)[2], q = P.view(b)[2], lo = max(40, min(p, q)), k = abs(p - q) / lo, L = hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / lo; return lo < 1100 && L > 0.12 ? (LITE ? 14 : 20) : lo < 3400 ? (L > 0.3 || k > 0.2 ? LITE ? 5 : 8 : 2) : k > 0.05 ? 2 : 1; };
+  // A side of something: q(u, v) its place, its picture, the lamps behind its windows, and one shade over it all.
+  function wall(c, P, q, pc, lit, glowA, shade, sa) {
+    const a = q(0, 0), b = q(1, 0), d = q(0, 1), pts = [a, b, q(1, 1), d].map(p => P.proj(p)); if (pts.every(p => !p)) return;
+    if (pts.every(Boolean)) { let l = 1e9, r = -1e9, t = 1e9, bt = -1e9; for (const p of pts) { l = min(l, p[0]); r = max(r, p[0]); t = min(t, p[1]); bt = max(bt, p[1]); } if (r < seen.x0 || l > seen.x1 || bt < seen.y0 || t > seen.y1 || r - l < 0.8) return; }
+    // Lamps that burn steadily are painted into the wall's own picture, so it is laid down once instead of twice.
+    const lvl = lit && glowA > 0.02 ? round(glowA * 14) / 14 : 0, one = lvl && (pc.width < 200 || glowA >= 0.95), pc1 = one ? litPic(pc, lit, lvl) : pc, L4 = pts.every(Boolean) && !pc.holes ? hypot(pts[0][0] + pts[2][0] - pts[1][0] - pts[3][0], pts[0][1] + pts[2][1] - pts[1][1] - pts[3][1]) : 99;
+    const o = { nu: spanOf(P, a, b), nv: spanOf(P, a, d), alpha: true };
+    if (L4 < (LITE ? 4 : 1.3)) { // seen from afar a wall is a plain slanted picture: no need to cut it into triangles
+      const [p, q1, , r] = pts, W = pc1.width, H = pc1.height, ex = 0.5 / max(1, hypot(q1[0] - p[0], q1[1] - p[1])), ey = 0.5 / max(1, hypot(r[0] - p[0], r[1] - p[1])); c.save(); c.transform((q1[0] - p[0]) / W, (q1[1] - p[1]) / W, (r[0] - p[0]) / H, (r[1] - p[1]) / H, p[0], p[1]); c.drawImage(pc1, -ex * W, -ey * H, W * (1 + 2 * ex), H * (1 + 2 * ey)); c.restore();
+    } else sheet(c, P, q, pc1, pc.holes ? o : { ...o, alpha: false });
+    if (sa > 0.01) flat(c, P, [a, b, q(1, 1), d], rgba(shade, sa * (1 - 0.55 * (one ? lvl : lit ? glowA || 0 : 0))));
+    if (lvl && !one) { c.save(); c.globalAlpha *= glowA; sheet(c, P, q, lit, o); c.restore(); }
+  }
+  const litSets = new Map(), litPic = (pc, lit, lvl) => { let m = litSets.get(pc); if (!m) litSets.set(pc, m = new Map()); let p = m.get(lvl); if (!p) m.set(lvl, p = texture(pc.width, pc.height, c => { c.drawImage(pc, 0, 0); c.globalAlpha = lvl; c.drawImage(lit, 0, 0); c.drawImage(lit, 0, 0); })); return p; };
+  // An upright box with pictures on its sides. o: { pf, ps, lf, ls (lamps), glowA, top, shade, k (how dark each side: front, left, right) }
+  function picBox(c, P, b, o) {
+    const E = P.pos, { x0, x1, z0, z1, y0, y1 } = b, k = o.k || [0.1, 0, 0.34];
+    if (E[1] > y1) flat(c, P, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], o.top);
+    if (E[0] < x0) wall(c, P, (u, v) => [x0, lerp(y1, y0, v), lerp(z1, z0, u)], o.ps, o.ls, o.glowA, o.shade, k[1]);
+    if (E[0] > x1) wall(c, P, (u, v) => [x1, lerp(y1, y0, v), lerp(z0, z1, u)], o.ps, o.ls, o.glowA, o.shade, k[2]);
+    if (E[2] < z0) wall(c, P, (u, v) => [lerp(x0, x1, u), lerp(y1, y0, v), z0], o.pf, o.lf, o.glowA, o.shade, k[0]);
+  }
+  // ---- Today's street. The same plots a thousand years later are in PLOTS too. ----
+  // [name, x0, x1, z0, z1, height now, kind, seed, height of the ruin, then: height, tower, when it is built]
+  const PLOTS = [
+    ['L1', -1560, -1090, -1150, -760, 560, 'house', 3, 330, 620, 'garden', 116.4], ['L2', -1060, -660, -1150, -740, 860, 'flat', 0, 520, 760, 'white', 81.6], ['R1', 680, 1070, -1150, -740, 600, 'house', 2, 380, 640, 'garden', 62.4], ['R2', 1100, 1540, -1150, -780, 960, 'flat', 4, 600, 820, 'glass', 66],
+    ['L3', -1980, -1420, -770, -370, 1500, 'office', 1, 1050, 2300, 'twist', 78.6], ['R3', 1440, 1980, -770, -370, 1300, 'low', 3, 900, 2700, 'coral', 63.4], ['L4', -2060, -1480, 370, 860, 1900, 'flat', 2, 1250, 2700, 'needle', 80], ['R4', 1480, 2060, 370, 860, 2050, 'office', 1, 1300, 2500, 'twist', 64.6],
+    ['B1', -1500, -930, 950, 1480, 2300, 'flat', 1, 1500, 3000, 'discs', 79.2], ['B2', -820, -270, 1200, 1700, 1750, 'office', 4, 1100, 2450, 'glass', 82.4], ['B3', -160, 400, 1280, 1780, 2600, 'office', 1, 1650, 2900, 'needle', 117.6], ['B4', 500, 1040, 1150, 1620, 1900, 'low', 0, 1250, 1900, 'white', 65.4], ['B5', 1120, 1620, 900, 1380, 2700, 'flat', 3, 1700, 3150, 'twist', 66.6]
+  ].map(([name, x0, x1, z0, z1, h, kind, seed, ruin, tall, tower, at]) => ({ name, x0, x1, z0, z1, h, kind, seed, ruin, tall, tower, at, x: (x0 + x1) / 2, z: (z0 + z1) / 2 }));
+  // Boxes that stand apart cover each other in the order of their nearest points.
+  const nearBox = (P, b) => hypot(max(b.x0 - P.pos[0], 0, P.pos[0] - b.x1), max(b.z0 - P.pos[2], 0, P.pos[2] - b.z1));
+  const sideDark = T => 0.24 + 0.22 * late(T);
+  function lowBlocks(items, c, P, T) {
+    const g = 0.95 * rise(T, 50, 80), sh = lerpC(late(T), '#5a3a4a', '#1a2448'), L = 0.05 + 0.2 * dusk(T) + 0.16 * late(T);
+    for (const b of PLOTS) { if (max(P.view([b.x, 0, b.z])[2], P.view([b.x, b.h, b.z])[2]) < -300) continue; const d = nearBox(P, b) + 1e5;
+      items.push({ d, draw: () => { const o = { pf: front(b.kind, b.seed, false), ps: front(b.kind === 'house' ? 'low' : b.kind, b.seed, false), lf: front(b.kind, b.seed, true), ls: front(b.kind === 'house' ? 'low' : b.kind, b.seed, true), glowA: g, top: lerpC(late(T), '#8a7a6e', '#3a3a52'), shade: sh, k: [L + 0.1, L, L + sideDark(T)] }; picBox(c, P, { ...b, y0: 0, y1: b.h }, o); if (b.name === 'L1') clockShop(c, P, T, L); roofBits(c, P, T, b, L); } });
     }
-    for (let i = 0; i < 64; i++) {
-      const q = frac(noise(i) + tt * 1.5 * (0.8 + 0.4 * noise(i + 5))), r = 1.3 + 1.7 * noise(i + 3), p = [x + (noise(i + 9) - 0.5) * 11 * q, lerp(y0, y1, q)];
-      disc(c, ...p, r, i % 4 ? gold : cream);
-      if (hold !== undefined && sin(t * 5 + i) > 0.85) glow(c, ...p, 12, white, 0.7);
-    }
-    c.restore();
+  }
+  // The house by the square of earth mends clocks. They all go, until the day the sand is out.
+  const shopPic = lazy(() => texture(760, 440, (c, W, H) => { c.fillStyle = '#5a3a2a'; c.fillRect(0, 0, W, H); c.fillStyle = grad(c, 0, H, ['#ffe2a8', '#d8a060', '#7a5238']); c.fillRect(24, 40, 440, 300); c.fillStyle = '#6e4a34'; for (const y of [136, 236, 336]) c.fillRect(24, y, 440, 10); for (let i = 0; i < 15; i++) { const x = 60 + (i % 5) * 92 + 10 * noise(i), y = 100 + (i / 5 | 0) * 100 - 6 * noise(i * 3), r = 24 + 14 * noise(i * 5), k = ['#c8493c', '#2f6f7c', '#e0b040', '#5a7a4a', '#7a5a8a'][i % 5]; if (i % 4 === 1) { c.fillStyle = k; c.fillRect(x - r, y - r * 1.5, r * 2, r * 2.8); } disc(c, x, y, r + 5, k); disc(c, x, y, r, '#fbf4e0'); for (let j = 0; j < 12; j++) disc(c, x + r * 0.8 * cos(j / 12 * tau), y + r * 0.8 * sin(j / 12 * tau), 1.6, '#3a2c24'); }
+    c.fillStyle = 'rgba(255,255,255,.14)'; poly(c, [[40, 40], [170, 40], [70, 340], [24, 340]], 'rgba(255,255,255,.16)'); c.fillStyle = '#8a5a3c'; c.fillRect(500, 30, 220, H - 30); c.fillStyle = grad(c, 0, H, ['#cfe4dc', '#7a9a98']); c.fillRect(528, 60, 164, 210); c.fillStyle = '#6a4430'; c.fillRect(528, 290, 164, 120); c.fillRect(606, 60, 8, 210); disc(c, 702, 240, 8, '#e8c060'); c.fillStyle = '#4a3024'; c.fillRect(0, 350, 484, 90); for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(255,220,170,.12)'; c.fillRect(14 + i * 78, 362, 66, 64); } }));
+  const SHOPZ = -1158, shopAt = (u, v) => [lerp(-1545, -1105, u), lerp(250, 0, v), SHOPZ];
+  function clockShop(c, P, T, L) { const d = P.view([-1325, 120, SHOPZ])[2]; if (d < 20) return; wall(c, P, shopAt, shopPic(), null, 0, '#1a2448', L * 0.8);
+    if (d < 1500) { const tk = tickOf(T); for (let i = 0; i < 15; i++) { const x = 60 + (i % 5) * 92 + 10 * noise(i), y = 100 + (i / 5 | 0) * 100 - 6 * noise(i * 3), r = (24 + 14 * noise(i * 5)) * 440 / 760, p = P.proj(shopAt(x / 760, y / 440)); if (!p) continue; const k = P.f / p[2] * r, a = tk / 60 * tau * 5 + i, b = tk / 720 * tau + i * 2; line(c, [[p[0], p[1]], [p[0] + k * 0.72 * sin(a), p[1] - k * 0.72 * cos(a)]], '#2a2020', max(0.8, k * 0.07)); line(c, [[p[0], p[1]], [p[0] + k * 0.45 * sin(b), p[1] - k * 0.45 * cos(b)]], '#2a2020', max(1, k * 0.12)); } }
+    for (let i = 0; i < 12; i++) { const x0 = -1552 + i * 38, k = i % 2 ? '#f6f0de' : '#6aa84a'; flat(c, P, [[x0, 284, SHOPZ], [x0 + 38, 284, SHOPZ], [x0 + 38, 246, SHOPZ - 62], [x0, 246, SHOPZ - 62]], tint(k, '#1a2448', L * 0.9)); flat(c, P, [[x0, 246, SHOPZ - 62], [x0 + 38, 246, SHOPZ - 62], [x0 + 38, 232, SHOPZ - 62], [x0, 232, SHOPZ - 62]], tint(deep(k, 0.12), '#1a2448', L * 0.9)); } }
+  const lowL = lazy(() => ({ day: lamps({ sun: { dir: norm([-0.7, 0.55, -0.6]), col: '#ffd9a4', power: 1 }, sky: '#a8c0cc', ground: '#7a6048', amb: 0.5 }), eve: lamps({ sun: { dir: norm([-0.8, 0.35, -0.6]), col: '#ff9a78', power: 0.62 }, sky: '#7a80b4', ground: '#4a3a4c', amb: 0.52 }), night: lamps({ sun: { dir: norm([-0.6, 0.5, -0.7]), col: '#b8a0d0', power: 0.46 }, sky: '#5a6aa8', ground: '#3a3048', amb: 0.56 }) }));
+  const boxA = (c, P, x0, x1, y0, y1, z0, z1, m, B) => crate(c, P, { x0, x1, y0, y1, z0, z1 }, m, B, undefined, LITE ? 3 : 1, true);
+  const M1 = lazy(() => ({ roof: mats.matte('#7a4a3c'), tile: mats.matte('#4a5668'), grey: mats.matte('#9a9c98'), pale: mats.matte('#d8d2c2'), dark: mats.matte('#4a4a50'), tank: mats.paint('#c8d4d8'), red: mats.matte('#c8483a'), wood: mats.matte('#9a7048'), steel: mats.metal('#9aa2a6'), yellow: mats.paint('#e8b43c'), concrete: mats.matte('#b4b0a4'), conc2: mats.matte('#98958c'), green: mats.matte('#4a7a4a') }));
+  let BB = null; // the lamps of the bottom bulb in this frame
+  function roofBits(c, P, T, b, L) {
+    const m = M1(), y = b.h, B = BB, w = b.x1 - b.x0; if (P.view([b.x, y, b.z])[2] < 100) return;
+    if (b.kind === 'house') { // a pitched roof
+      const r = 150, o = 46, zc = (b.z0 + b.z1) / 2, A = [[b.x0 - o, y - 6, b.z0 - o], [b.x1 + o, y - 6, b.z0 - o], [b.x1 + o, y + r, zc], [b.x0 - o, y + r, zc]], base = b.seed === 3 ? '#8a4a3a' : '#4a5a70', k = tint(base, '#1c2444', L * 1.2);
+      if (P.pos[0] < b.x0) flat(c, P, [[b.x0, y, b.z0], [b.x0, y, b.z1], [b.x0, y + r, zc]], tint('#cbb89a', '#1c2444', L)); if (P.pos[0] > b.x1) flat(c, P, [[b.x1, y, b.z0], [b.x1, y, b.z1], [b.x1, y + r, zc]], tint('#a8957c', '#1c2444', L + 0.2)); if (P.pos[1] > y + r) flat(c, P, [[b.x0 - o, y - 6, b.z1 + o], [b.x1 + o, y - 6, b.z1 + o], A[2], A[3]], deep(k, 0.2));
+      flat(c, P, A, light(k, 0.12)); for (let i = 1; i < 12; i++) { const x = lerp(b.x0 - o, b.x1 + o, i / 12); seg(c, P, [x, y - 6, b.z0 - o], [x, y + r, zc], rgba('#201820', 0.25), 1.2); } seg(c, P, A[0], A[1], light(k, 0.35), 2); return; }
+    if (P.pos[1] < y - 300 && P.pos[2] > -3000) return;
+    boxA(c, P, b.x0 + w * 0.55, b.x0 + w * 0.8, y, y + 110, b.z + 40, b.z + 170, m.pale, B); boxA(c, P, b.x0 + w * 0.12, b.x0 + w * 0.3, y + 40, y + 150, b.z - 90, b.z + 20, m.tank, B); boxA(c, P, b.x0 + w * 0.4, b.x0 + w * 0.5, y, y + 46, b.z - 110, b.z - 50, m.grey, B); seg(c, P, [b.x + w * 0.2, y + 110, b.z + 60], [b.x + w * 0.2, y + 330, b.z + 60], '#5a5660', 1.6);
   }
 
-  // ---- The two eras, each drawn in three layers: far (hazy, small), middle, near (big, shaded, lit windows). ----
-  // The year 3000: twin-faced glass towers, a lit face and a shaded one, lime windows, spire lights.
-  function city3000(c, x0, x1, base, grow, t, scale, layer = 2, sky = '#2a8a8a') {
-    if (grow <= 0) return;
-    const n = [22, 16, 11][layer], step = (x1 - x0) / n, hz = [0.6, 0.3, 0][layer], hMul = [0.55, 0.8, 1][layer];
-    for (let i = 0; i < n; i++) {
-      const sd = i * 7 + layer * 101, x = x0 + (i + 0.5 + (noise(sd + 1) - 0.5) * 0.4) * step, w = step * (0.5 + noise(sd + 3) * 0.35);
-      const o = noise(sd + 40) * 0.4, hgt = (140 + noise(sd) * 330) * hMul * scale * rise(grow, o, o + 0.6);
-      if (hgt <= 1) continue;
-      const top = base - hgt, split = x - w * 0.1, peak = top + w * 0.35;
-      poly(c, [[x - w / 2, base], [x - w / 2, peak], [split, top], [split, base]], fade(c, x - w / 2, top, split, base, tint('#9ff4ec', sky, hz), tint('#2a8090', sky, hz), tint('#0e3a48', sky, hz)));
-      poly(c, [[split, base], [split, top], [x + w / 2, peak], [x + w / 2, base]], fade(c, split, top, x + w / 2, base, tint('#1f5f70', sky, hz), tint('#08222e', sky, hz), tint('#020c12', sky, hz)));
-      if (layer > 0) {
-        line(c, [[x - w / 2, peak], [split, top]], rgba('#e8fff8', 0.3 + 0.25 * layer), 1.2 + 0.6 * layer);
-        line(c, [[split, top], [split, base]], rgba('#bff8ee', 0.18 * layer), 1);
-        const rows = floor(hgt / (15 * scale)) - 2, cols = layer === 2 ? 3 : 2;
-        for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
-          const on = noise(sd * 3 + r * 5 + q);
-          if (on < 0.45) continue;
-          disc(c, lerp(x - w / 2 + 3 * scale, split - 3 * scale, (q + 0.5) / cols), peak + (r + 1) * 15 * scale, (layer === 2 ? 1.7 : 1.1) * scale + 0.4, on > 0.86 ? '#eaffd0' : rgba(lime, 0.75));
-        }
-      }
-      if (noise(sd + 70) > 0.55) {
-        line(c, [[split, top], [split, top - 16 * scale]], rgba('#bff8ee', 0.8), 1.5);
-        glow(c, split, top - 16 * scale, 34 * scale * (1 + layer * 0.3), lime, 0.55 * (1 - hz));
-        disc(c, split, top - 16 * scale, (2 + layer) * scale + 0.5, '#e4fff4');
-      }
-    }
-  }
-  // Traffic lanes of the year 3000, streaming from a far point out past the near towers.
-  function lanes(c, x0, x1, vp, near, t, scale, a) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    for (let j = 0; j < 8; j++) {
-      const end = [j % 2 ? x1 + 60 : x0 - 60, near - (noise(j + 20) * 0.6) * (near - vp[1])], ctrl = [lerp(vp[0], end[0], 0.35), lerp(vp[1], end[1], 0.15) - 30 * scale];
-      const pts = []; for (let q = 0; q <= 1.0001; q += 0.1) pts.push(curve3(vp, ctrl, end, q));
-      line(c, pts, rgba('#c8ffb0', 0.12), 2 * scale);
-      for (let i = 0; i < 14; i++) {
-        const q = frac(noise(i + j * 31) + t * (0.05 + 0.05 * noise(i + j * 7))), p = curve3(vp, ctrl, end, q * q);
-        disc(c, ...p, (0.6 + 3.4 * q * q) * scale, i % 3 ? '#e6ffc8' : '#9ff4ff');
-        if (q > 0.5) line(c, [p, curve3(vp, ctrl, end, (q - 0.06) * (q - 0.06))], rgba('#d6ffb0', 0.5 * q), 1.4 * q * scale);
-      }
-    }
-    c.restore();
-  }
-  // Northern-light ribbons over the year 3000.
-  function aurora(c, x0, x1, y, t, a) {
-    if (a <= 0) return;
-    for (let j = 0; j < 3; j++) {
-      const pts = [];
-      for (let q = 0; q <= 1.0001; q += 0.05) pts.push([lerp(x0, x1, q), y + j * 30 + 26 * sin(q * 6 + t * 0.6 + j * 2)]);
-      ribbon(c, pts, 22 - j * 5, [lime, '#7ff0e8', '#c79bff'][j], 0.35 * a);
-    }
-  }
-  // The year 2000 at night: blocks with a lit and a shaded face, rooftop tanks, warm windows; on the near layer a radio
-  // mast with a red lamp and a bell tower. lights runs 0 (dark) to 1. Returns where the bell hangs on the near layer.
-  function city2000(c, x0, x1, base, grow, t, lights, layer = 2, swing = 0, sky = night) {
-    if (grow <= 0) return null;
-    const n = [18, 14, 10][layer], step = (x1 - x0) / n, hz = [0.55, 0.25, 0][layer], sc = [0.5, 0.75, 1][layer];
-    for (let i = 0; i < n; i++) {
-      const sd = i * 11 + layer * 57, x = x0 + (i + 0.5) * step, w = step * (0.78 + noise(sd + 11) * 0.22), hgt = (70 + noise(sd + 30) * 190) * grow * sc;
-      const split = x + w * 0.22, top = base - hgt;
-      box(c, x - w / 2, top, split - x + w / 2, hgt, fade(c, x - w / 2, top, split, base, tint('#3a4466', sky, hz), tint('#1a2036', sky, hz), tint('#0c1020', sky, hz)));
-      box(c, split, top + 4, x + w / 2 - split, hgt - 4, fade(c, split, top, x + w / 2, base, tint('#141a2e', sky, hz), tint('#06080f', sky, hz)));
-      line(c, [[x - w / 2, top], [split, top]], rgba('#aab8e8', 0.25 * (1 - hz)), 1.5);
-      if (noise(sd + 4) > 0.6) box(c, x - w * 0.2, top - 12 * sc, w * 0.22, 12 * sc, fade(c, x - w * 0.2, 0, x, 0, tint('#4a5478', sky, hz), tint('#151a2c', sky, hz)));
-      const rows = floor(hgt / (22 * sc)) - 1, cols = layer ? 3 : 2, cw = (split - x + w / 2 - 8) / cols;
-      for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
-        const on = noise(sd * 31 + r * 7 + q);
-        if (on > 0.42 && lights > noise(sd + r * 3 + q * 5)) box(c, x - w / 2 + 5 + q * cw, top + 9 * sc + r * 22 * sc, cw - 4, 9 * sc, tint(on > 0.8 ? '#fff1b8' : '#ffcf6a', sky, hz * 0.6));
-      }
-    }
-    if (layer < 2) return null;
-    const mx = lerp(x0, x1, 0.3), mh = 300 * grow;
-    for (const d of sides) line(c, [[mx + d * 12, base - 110 * grow], [mx, base - mh]], '#2a3146', 2);
-    line(c, [[mx, base - 110 * grow], [mx, base - mh]], '#3a4466', 4);
-    if (lights > 0.2 && sin(t * 3) > 0) { glow(c, mx, base - mh, 26, '#ff2a2a', 0.9); disc(c, mx, base - mh, 4, '#ff6a5a'); }
-    const bx = lerp(x0, x1, 0.8), bh = 290 * grow;
-    box(c, bx - 30, base - bh, 40, bh, fade(c, bx - 30, 0, bx + 10, 0, '#3a4466', '#1d2338'));
-    box(c, bx + 10, base - bh, 20, bh, fade(c, bx + 10, 0, bx + 30, 0, '#121626', '#07090f'));
-    poly(c, [[bx - 40, base - bh], [bx, base - bh - 62 * grow], [bx + 40, base - bh]], fade(c, bx - 40, 0, bx + 40, 0, '#4a5478', '#262c46', '#0c0f1c'));
-    path(c, 'M' + (bx - 16) + ' ' + (base - bh + 54) + ' V' + (base - bh + 16) + ' Q' + bx + ' ' + (base - bh + 2) + ' ' + (bx + 16) + ' ' + (base - bh + 16) + ' V' + (base - bh + 54) + 'Z', '#05070d');
-    const bell = [bx, base - bh + 30];
-    if (lights > 0.3) glow(c, bell[0], bell[1], 40, '#ffcf6a', 0.4 * lights);
-    pose(c, bell[0], bell[1] - 16, 1, swing * 0.5 * sin(t * 7));
-    path(c, 'M-15 0 Q-15 -2 -12 -14 Q0 -24 12 -14 Q15 -2 15 0Z', fade(c, -15, -20, 15, 0, '#fff0b0', '#e0b44c', '#6a4a12'), '#5a3a0a', 1.5);
-    c.restore();
-    return bell;
-  }
-  // The dark between the times: a deep wash, three faint clock dials turning far back at different depths, stars, and
-  // sand motes drifting in three layers. pan shifts the layers by depth (the camera moving round).
-  function voidField(c, X, Y, t, pan, a = 1) {
-    box(c, -X * 1.5, -Y * 1.5, 3 * X, 3 * Y, fade(c, 0, -Y, 0, Y, '#020a12', '#06182a', '#0a0c22'));
-    glow(c, -X * 0.4 - pan * 60, -Y * 0.3, max(X, Y) * 0.9, '#1d5a66', 0.35 * a);
-    glow(c, X * 0.5 - pan * 60, Y * 0.5, max(X, Y) * 0.8, '#3a1d66', 0.25 * a);
-    for (let j = 0; j < 3; j++) {
-      const r = [1.15, 0.82, 0.55][j] * max(X, Y), cx = -pan * (40 + 60 * j), al = [0.05, 0.07, 0.09][j] * a, sp = [0.01, -0.018, 0.03][j];
-      ring(c, cx, 0, r, rgba('#7fe0d0', al), 2 + j);
-      for (let q = 0; q < 60; q++) {
-        const an = q * tau / 60 + t * sp, l = (q % 5 ? 10 : 28) * (1 + j * 0.4);
-        line(c, [polar(cx, 0, an, r), polar(cx, 0, an, r - l)], rgba('#9ff0c8', al * 1.7), q % 5 ? 1.2 : 3);
-      }
-    }
-    for (let i = 0; i < 80; i++) disc(c, (noise(i) * 2 - 1) * X * 1.3 - pan * 8, (noise(i + 90) * 2 - 1) * Y * 1.2, 0.7 + noise(i + 7) * 1.2, rgba('#e1f0ff', a * (0.3 + 0.3 * sin(t * 2 + i))));
-    for (let i = 0; i < 150; i++) {
-      const dz = 1 + (i % 3), x = (frac(noise(i + 300) - pan * 0.06 * dz + t * 0.004 * dz) * 2 - 1) * X * 1.35, y = (frac(noise(i + 301) + t * 0.012 * dz) * 2 - 1) * Y * 1.25;
-      disc(c, x, y, 0.5 * dz + noise(i + 302), rgba(i % 4 ? gold : cream, a * (0.1 + 0.1 * dz)));
-    }
-  }
-
-  // ---- The people. ----
-  // An officer, or the young man from 2000, as a shaded figure about 140 units tall with feet at y. o: suit (0 plain
-  // clothes to 1 suited), arms (0 down to 1, the changer raised to the face), run, step, alpha, flash, dir, a (lean).
-  function officer(c, x, y, s, t, col, o = {}) {
-    const suit = o.suit ?? 1, al = o.alpha ?? 1, arms = o.arms || 0, run = o.run || 0, st = o.step || 0;
-    if (al <= 0 || s <= 0) return;
-    pose(c, x, y, s, o.a || 0); c.scale(o.dir || 1, 1); c.globalAlpha *= al;
-    const base = tint('#2a323d', col, suit), shade = deep(base, 0.6), hi = light(base, 0.5);
-    const hip = [0, -62], sw = sin(st) * 0.9 * run;
-    for (const d of [1, -1]) {
-      const ph = d * sw, knee = [hip[0] + 6 * d + sin(ph) * 22, hip[1] + 34], foot = [hip[0] + 6 * d + sin(ph) * 32, -max(0, sin(ph)) * 12 * run];
-      line(c, [hip, knee, foot], d > 0 ? deep(base, 0.25) : deep(base, 0.5), 11);
-      line(c, [mix(knee, foot, 0.45), foot], suit > 0.5 ? (d > 0 ? '#f2f2f2' : '#b8c0c8') : '#151a22', 7);
-      line(c, [foot, [foot[0] + 8, foot[1] + 1]], '#0c0e12', 6);
-    }
-    path(c, 'M-14 2 L14 2 L19 -46 L-19 -46Z', fade(c, -18, -46, 18, 2, hi, base, shade));
-    line(c, [[15, 0], [19, -44]], rgba(white, 0.4), 2.5);
-    if (suit > 0.5) {
-      poly(c, [[-19, -46], [19, -46], [15, -35], [-15, -35]], fade(c, -19, -46, 19, -35, '#ffffff', '#e8eef2', '#9aa6b0'));
-      poly(c, [[-3, -35], [3, -35], [2, -8], [-2, -8]], rgba('#ffffff', 0.85));
-      box(c, -14, -7, 28, 6, '#12141a'); disc(c, 0, -4, 3.4, fade(c, 0, -7, 0, -1, '#f2ffe0', lime, '#3c6b2a'));
-    } else { line(c, [[-6, -46], [0, -36], [6, -46]], rgba('#0a0c10', 0.6), 2); box(c, -14, -7, 28, 5, '#141820'); }
-    for (const d of [-1, 1]) {
-      const sh = [d * 17, -44], lift = d > 0 ? arms : arms * 0.8;
-      const elbow = mix([d * 22, -22], [d * 28, -40], lift), hand = mix([d * 24, -2], [d * 6, -62], lift);
-      line(c, [sh, elbow, hand], d > 0 ? base : shade, 9);
-      if (suit > 0.5) line(c, [mix(elbow, hand, 0.4), hand], d > 0 ? '#f4f4f4' : '#b8c0c8', 9);
-      disc(c, ...hand, 5, suit > 0.5 ? '#f4f4f4' : '#d8b08c');
-      if (d > 0 && arms > 0.2) { box(c, hand[0] - 7, hand[1] + 2, 14, 7, '#20262e'); disc(c, hand[0], hand[1] + 5.5, 2.5, lime); }
-    }
-    disc(c, 0, -64, 15, fade(c, -10, -80, 10, -50, hi, base, shade));
-    if (suit > 0.5) {
-      path(c, 'M-10 -73 H10 L2 -64.5 L10 -56 H-10 L-2 -64.5Z', fade(c, 0, -73, 0, -56, '#3a4250', '#06080c'));
-      line(c, [[-7, -71], [3, -69]], rgba(white, 0.55), 1.5);
-    } else {
-      c.beginPath(); c.arc(0, -64, 15, PI, tau); c.fillStyle = '#16120e'; c.fill();
-      disc(c, 0, -61, 10, '#d8b08c');
-    }
-    c.beginPath(); c.arc(0, -64, 15, -1.4, -0.2); c.lineWidth = 2.5; c.strokeStyle = rgba(white, 0.5); c.stroke();
-    if (o.flash) glow(c, 0, -40, 120, white, o.flash);
-    c.restore();
-  }
-  // A light rising off a figure as it changes.
-  function column(c, x, y, h, w, col, a) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    box(c, x - w / 2, y - h, w, h + 20, fade(c, 0, y + 20, 0, y - h, rgba(col, 0.85), rgba(col, 0.35), rgba(col, 0)));
-    box(c, x - w * 0.12, y - h, w * 0.24, h + 20, fade(c, 0, y + 20, 0, y - h, rgba(white, 0.9), rgba(white, 0)));
-    glow(c, x, y - h * 0.3, w * 1.6, col, 0.8);
-    for (let j = 0; j < 14; j++) { const q = frac(noise(j + 77) + a * 0.7 + j * 0.13); disc(c, x + (noise(j + 78) - 0.5) * w, y - q * h, 2.5 * (1 - q), white); }
-    c.restore();
-  }
-  // A hover pad the officers stand on: a lit disc in perspective.
-  function pad(c, x, y, w, col, a) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    glow(c, x, y + 6, w * 1.4, col, 0.35);
-    c.beginPath(); c.ellipse(x, y + 9, w * 0.96, w * 0.2, 0, 0, PI); c.strokeStyle = rgba('#03100f', 0.8); c.lineWidth = 5; c.stroke();
-    c.beginPath(); c.ellipse(x, y + 4, w, w * 0.22, 0, 0, tau); c.fillStyle = fade(c, x - w, y, x + w, y, '#1a3a44', '#5aa8a8', '#0a1c22'); c.fill();
-    c.strokeStyle = rgba(lime, 0.8); c.lineWidth = 2; c.stroke();
-    c.restore();
-  }
-  // The Chrono Changer, close up: a ridged band, a bevelled bezel, a dial ring that turns and a lit hourglass.
-  function changer(c, x, y, s, a, t, flash, col = lime, dial = 0) {
-    if (s <= 0) return;
-    if (flash > 0) for (let j = 0; j < 5; j++) {
-      const q = frac(t * 1.1 + j / 5);
-      ring(c, x, y, s * (0.9 + q * 2.6), rgba(col, 0.9 * (1 - q)), 5 * flash * (1 - q) + 0.01);
-    }
-    if (flash > 0) glow(c, x, y, s * 2.4, col, 0.6 * flash);
-    pose(c, x, y, s, a);
-    path(c, 'M-1.5 -0.3 H1.5 Q1.6 -0.3 1.6 -0.15 V0.15 Q1.6 0.3 1.5 0.3 H-1.5 Q-1.6 0.3 -1.6 0.15 V-0.15 Q-1.6 -0.3 -1.5 -0.3Z',
-      fade(c, 0, -0.3, 0, 0.3, '#6a7682', '#232a32', '#090c10'), '#9fb3bd', 0.025);
-    for (let j = -6; j <= 6; j++) if (abs(j) > 2) { line(c, [[j * 0.24, -0.26], [j * 0.24, 0.26]], '#06080b', 0.05); line(c, [[j * 0.24 + 0.04, -0.26], [j * 0.24 + 0.04, 0.26]], rgba(white, 0.12), 0.02); }
-    line(c, [[-1.5, -0.24], [1.5, -0.24]], rgba(white, 0.25), 0.03);
-    const hex = r => [[-0.5 * r, -0.6 * r], [0.5 * r, -0.6 * r], [0.68 * r, -0.3 * r], [0.68 * r, 0.3 * r], [0.5 * r, 0.6 * r], [-0.5 * r, 0.6 * r], [-0.68 * r, 0.3 * r], [-0.68 * r, -0.3 * r]];
-    poly(c, hex(1), fade(c, -0.6, -0.6, 0.6, 0.6, '#b8f4f0', '#3a8a90', '#0a2a32'), rgba(white, 0.8), 0.03);
-    poly(c, hex(0.82), fade(c, -0.5, -0.5, 0.5, 0.5, '#06181c', teal, '#7fd8d0'));
-    disc(c, 0, 0, 0.44, fade(c, 0, -0.44, 0, 0.44, '#0e2a30', '#040a0c'));
-    for (let j = 0; j < 12; j++) { const an = j * tau / 12 + dial; line(c, [polar(0, 0, an, 0.34), polar(0, 0, an, j % 3 ? 0.4 : 0.43)], j % 3 ? rgba('#7fd8d0', 0.7) : lime, j % 3 ? 0.02 : 0.04); }
-    const lit = tint('#3c6b2a', lime, 0.4 + 0.6 * flash);
-    path(c, 'M-0.2 -0.27 H0.2 L0.03 0 L0.2 0.27 H-0.2 L-0.03 0Z', fade(c, 0, -0.27, 0, 0.27, light(lit, 0.5), lit, deep(lit, 0.4)));
-    ring(c, 0, 0, 0.44, tint('#8fa3ad', col, flash), 0.04);
-    c.beginPath(); c.arc(0, 0, 0.36, PI * 1.1, PI * 1.55); c.strokeStyle = rgba(white, 0.5); c.lineWidth = 0.05; c.stroke();
-    c.restore();
-  }
-  // A member of the escaped gang, about 150 units tall with feet at y: a hunched shaded body, orange armour and spines,
-  // yellow eyes. o: reach (an arm out), frozen (0 to 1, turns it to ice), run, dir, alpha.
-  function thug(c, x, y, s, t, seed, o = {}) {
-    const al = o.alpha ?? 1, reach = o.reach || 0, fr = o.frozen || 0, run = o.run ?? 1;
-    if (s <= 0 || al <= 0) return;
-    pose(c, x, y, s); c.scale(o.dir || 1, 1); c.globalAlpha *= al;
-    const base = tint(gang, '#9ad8ee', fr * 0.75), hi = tint('#8a5ab0', '#f0fcff', fr), sh = tint('#12061c', '#3a6a80', fr), trim = tint(gangTrim, '#e8fbff', fr);
-    const step = sin(t * 9 + seed) * 0.45 * run;
-    for (const d of [1, -1]) {
-      const hip = [d * 12, -46], knee = [d * 16 + 14 * sin(step * d), -22], foot = [d * 14 + 22 * sin(step * d), 0];
-      line(c, [hip, knee, foot], d > 0 ? tint(deep(base, 0.2), base, 0.5) : deep(base, 0.5), 15);
-      line(c, [foot, [foot[0] + 12, foot[1]]], tint('#120814', '#5a8aa0', fr), 7);
-    }
-    path(c, 'M-40 -40 Q-52 -100 -12 -118 Q34 -128 48 -86 Q58 -50 34 -38Z', fade(c, -40, -122, 42, -40, hi, base, sh), rgba(trim, 0.8), 2);
-    path(c, 'M-26 -98 Q-6 -112 22 -104 L18 -92 Q-4 -100 -22 -88Z', fade(c, -26, -112, 22, -88, light(trim, 0.4), trim, deep(trim, 0.4)));
-    for (let j = 0; j < 4; j++) {
-      const bx = -38 + j * 9, by = -86 - j * 9;
-      poly(c, [[bx, by], [bx - 16 - noise(seed + j) * 10, by - 14 - noise(seed + j + 3) * 8], [bx + 6, by - 6]], fade(c, bx - 16, by - 14, bx, by, light(trim, 0.5), trim, deep(trim, 0.5)));
-    }
-    const sh0 = [28, -92], elbow = [50 + reach * 22, -76 - reach * 22], hand = [62 + reach * 46, -58 - reach * 44];
-    line(c, [sh0, elbow, hand], base, 12); line(c, [[-24, -86], [-42, -60], [-36, -40]], deep(base, 0.45), 11);
-    for (let j = -1; j <= 1; j++) line(c, [hand, polar(...hand, -0.6 + j * 0.5 - reach, 12)], trim, 3);
-    disc(c, 10, -120, 20, fade(c, -4, -140, 24, -102, hi, base, sh));
-    for (let j = 0; j < 3; j++) poly(c, [[-2 + j * 10, -136], [4 + j * 10, -156 - 6 * noise(seed + j)], [8 + j * 10, -134]], trim);
-    for (const d of sides) {
-      glow(c, 12 + d * 8, -120, 14, gangEye, 0.9 * (1 - fr));
-      disc(c, 12 + d * 8, -120, 3.4, tint(gangEye, white, fr));
-    }
-    c.beginPath(); c.arc(10, -120, 20, -2.2, -0.9); c.lineWidth = 2.5; c.strokeStyle = rgba(white, 0.35 + 0.3 * fr); c.stroke();
-    c.restore();
-  }
-  // Compression-freeze ice: a six-sided crystal round a figure, its faces shaded light to deep, edges and glints. h is
-  // its height from the feet at y; grow (0 to 1) builds it up from the feet.
-  function crystal(c, x, y, h, a, grow = 1) {
-    if (h <= 0 || a <= 0 || grow <= 0) return;
-    const w = h * 0.42, top = y - h, e = w * 0.35;
-    c.save(); c.globalAlpha *= a;
-    if (grow < 1) { c.beginPath(); c.rect(x - w * 1.5, y - h * 1.15 * grow - 2, w * 3, h * 1.15 * grow + 12); c.clip(); }
-    glow(c, x, y - h * 0.5, h * 0.9, frost, 0.5);
-    poly(c, [[x - w, y - h * 0.08], [x - w, top + h * 0.16], [x - e, top], [x - e, y]], fade(c, x - w, top, x - e, y, rgba('#ffffff', 0.55), rgba(frost, 0.35), rgba('#5aa8c8', 0.45)));
-    poly(c, [[x - e, y], [x - e, top], [x + e, top], [x + e, y]], fade(c, x, top, x, y, rgba('#e8fbff', 0.35), rgba(frost, 0.18), rgba('#8fd0ec', 0.35)));
-    poly(c, [[x + e, y], [x + e, top], [x + w, top + h * 0.16], [x + w, y - h * 0.08]], fade(c, x + e, top, x + w, y, rgba('#7fb8d8', 0.45), rgba('#3a7aa0', 0.5), rgba('#1a4a6a', 0.55)));
-    poly(c, [[x - w, top + h * 0.16], [x - e, top - h * 0.12], [x + e, top - h * 0.12], [x + w, top + h * 0.16], [x + e, top], [x - e, top]], fade(c, x, top - h * 0.12, x, top, rgba(white, 0.7), rgba(frost, 0.4)));
-    for (const xx of [x - w, x - e, x + e, x + w]) line(c, [[xx, top + (abs(xx - x) > e ? h * 0.16 : 0)], [xx, y - (abs(xx - x) > e ? h * 0.08 : 0)]], rgba(white, 0.7), max(1, h * 0.012));
-    for (let j = 0; j < 3; j++) line(c, [[x - e * 0.6 + j * e * 0.5, top + h * (0.25 + j * 0.2)], [x - e * 0.2 + j * e * 0.5, top + h * (0.12 + j * 0.2)]], rgba(white, 0.6), max(1, h * 0.015));
-    c.restore();
-  }
-  function capsule(c, x, y, s, thaw, seed, t) {
-    if (s <= 0) return;
-    const grown = rise(thaw, 0.3, 1);
-    thug(c, x, y, s * (0.5 + 0.5 * grown), t * rise(thaw, 0.7, 1), seed, { frozen: 1 - rise(thaw, 0.3, 0.8), run: rise(thaw, 0.7, 1) });
-    crystal(c, x, y + 4 * s, 180 * s * (0.5 + 0.5 * grown), 1 - rise(thaw, 0.15, 0.6));
-  }
-  // The gang's prison ship, side on (nose to +x) or from behind (rear true), plated and lit from above.
-  function ship(c, x, y, s, a, t, alpha = 1, rear = false) {
-    if (s <= 0 || alpha <= 0) return;
-    pose(c, x, y, s, a); c.globalAlpha *= alpha;
-    const hull = fade(c, 0, -0.6, 0, 0.5, '#7a5aa0', '#2c1a3e', '#0a0612'), lw = 0.025;
-    if (rear) {
-      for (const d of sides) poly(c, [[d * 1.0, -0.2], [d * 1.75, 0.25], [d * 1.6, 0.36], [d * 0.9, 0.2]], fade(c, d * 0.9, 0, d * 1.75, 0.3, '#3a2650', '#120a1c'), '#b178ff', lw);
-      path(c, 'M-1.3 0.1 L-0.8 -0.5 L0.8 -0.5 L1.3 0.1 L0.7 0.45 L-0.7 0.45Z', hull, '#c79bff', lw);
-      poly(c, [[-0.8, -0.5], [0.8, -0.5], [0.62, -0.34], [-0.62, -0.34]], rgba(white, 0.16));
-      path(c, 'M-0.25 -0.5 L-0.1 -0.98 L0.1 -0.98 L0.25 -0.5Z', fade(c, -0.25, 0, 0.25, 0, '#5a3a7a', '#1a0f26'), '#b178ff', lw);
-      line(c, [[-1.05, 0.12], [1.05, 0.12]], rgba('#05020a', 0.7), 0.03);
-      for (let j = 0; j < 4; j++) { box(c, -0.36 + j * 0.2, -0.3, 0.1, 0.08, gangTrim); glow(c, -0.31 + j * 0.2, -0.26, 0.12, gangTrim, 0.6); }
-      for (const d of sides) {
-        disc(c, d * 0.55, 0.06, 0.26, fade(c, d * 0.55, -0.2, d * 0.55, 0.32, '#4a3a5a', '#120a1a'));
-        glow(c, d * 0.55, 0.06, 0.9, violet, 0.85 + 0.15 * sin(t * 22 + d));
-        disc(c, d * 0.55, 0.06, 0.17, fade(c, d * 0.55, -0.1, d * 0.55, 0.2, '#ffffff', '#e0c8ff', violet));
-      }
-    } else {
-      for (const d of [-0.22, 0.22]) glow(c, -1.5, d, 0.7, violet, 0.8 + 0.2 * sin(t * 20));
-      path(c, 'M-1.45 -0.2 L-0.9 -0.42 L0.7 -0.44 L1.55 -0.04 L0.8 0.4 L-0.9 0.42 L-1.45 0.2Z', hull, '#c79bff', lw);
-      poly(c, [[-0.9, -0.42], [0.7, -0.44], [1.4, -0.1], [0.6, -0.3], [-0.85, -0.3]], rgba(white, 0.18));
-      path(c, 'M-0.5 -0.42 L-0.2 -0.8 L0.3 -0.8 L0.48 -0.43Z', fade(c, -0.5, -0.8, 0.48, -0.42, '#9a7ac0', '#3a2250', '#14081e'), '#b178ff', lw);
-      for (let j = 0; j < 6; j++) { box(c, -0.75 + j * 0.24, -0.1, 0.12, 0.08, j % 2 ? gangTrim : '#ffb36a'); glow(c, -0.69 + j * 0.24, -0.06, 0.12, gangTrim, 0.5); }
-      line(c, [[-1.2, 0.22], [1.1, 0.06]], '#5a2a7a', 0.04);
-    }
-    c.restore();
-  }
-  // A hole torn through time: rings falling away into a dark core, lime and violet arms turning into it.
-  function hole(c, x, y, r, t, alpha) {
-    if (r <= 1 || alpha <= 0) return;
-    c.save(); c.globalAlpha *= alpha;
-    glow(c, x, y, r * 2.3, violet, 0.6);
-    disc(c, x, y, r, fade(c, x, y - r, x, y + r, '#1a0a30', '#05020a', '#1a0a30'));
-    for (let j = 0; j < 6; j++) { const q = frac(j / 6 + t * 0.5); ring(c, x, y, r * (1 - q * 0.9), rgba(j % 2 ? lime : '#c79bff', 0.5 * (1 - q)), max(1, r * 0.03 * (1 - q))); }
-    for (let j = 0; j < 5; j++) {
-      const pts = [];
-      for (let q = 0; q <= 1.0001; q += 0.08) pts.push(polar(x, y, j * tau / 5 + q * 4.2 - t * 2.4, r * (1 - q * 0.9)));
-      line(c, pts, rgba(j % 2 ? lime : '#c79bff', 0.85), max(1.5, r * 0.06));
-    }
-    ring(c, x, y, r, lime, max(2, r * 0.05)); ring(c, x, y, r * 1.06, rgba(white, 0.5), max(1, r * 0.015));
-    c.restore();
-  }
-  // Sparks thrown out from (x, y) as u runs 0 to 1, falling under gravity with short trails.
-  function sparks(c, x, y, u, n, R, seed, cols) {
-    if (u <= 0 || u >= 1) return;
-    c.save(); c.globalAlpha *= 1 - rise(u, 0.55, 1);
-    const at = (an, sp, v) => { const q = 1 - (1 - v) * (1 - v); return [x + cos(an) * sp * q, y + sin(an) * sp * q + 140 * v * v]; };
-    for (let j = 0; j < n; j++) {
-      const an = noise(j + seed) * tau, sp = R * (0.45 + 0.55 * noise(j + seed + 1)), col = cols[j % cols.length];
-      const p = at(an, sp, u), pq = at(an, sp, max(0, u - 0.06));
-      line(c, [pq, p], rgba(col, 0.7), 2.2); disc(c, ...p, 2, j % 3 ? white : col);
-    }
-    c.restore();
-  }
-  const markAt = (x, y, z, i) => [x + z * (i - 2) * 22, y + z * 86];
-  const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-  // ---- Act 1: The Glass. The camera pulls back from the sand at the neck to the whole hourglass; the gang breaks out
-  // of its ice and dives through a hole torn at the neck; the Chrono Changer fills the screen and the officers change;
-  // red changes in 2000 and his light climbs the neck; the camera circles the glass as it turns over. ----
-  async function charge({ rotor }) {
-    const { X, Y, k, place, vector, shoot } = theatre(), rect = rotor.getBoundingClientRect();
-    const start = [(rect.left + rect.width / 2) / k - X, (rect.top + rect.height * 106 / 545) / k - Y];
-    const key = vector(root.SentaiKeys.renderKey('timeranger', 'after'), -120, -106, 240, 545);
-    const ht = min(Y - 60, 620), g = { x: 0, y: 0, n: 40, b: min(X - 90, ht * 0.68), ht, hb: ht }, sc = ht / 620;
-    const wide = X - g.b > 330;
-    // Where the four officers stand (their feet): on pads outside the glass on a wide window, over the city inside its
-    // top bulb on a narrow one.
-    const slot = j => wide
-      ? [(j < 2 ? -1 : 1) * (g.b + (X - g.b) * (j === 0 || j === 3 ? 0.72 : 0.38)), ht * (j % 2 ? 0.02 : -0.3)]
-      : [(j - 1.5) * g.b * 0.44, -ht * 0.5];
-    const fsz = (wide ? 1 : 0.62) * sc;
-    const chAt = wide ? [-X * 0.58, Y * 0.46] : [0, Y * 0.62], chS = wide ? min(X, Y) * 0.2 : X * 0.27;
-    const redAt = [-g.b * 0.45, ht * 0.88];
-    const suitAt = [15.6, 16.4, 16.9, 17.8], redSu = 22.8;
-    const dock = [g.b * 0.55, -ht * 0.86], vaultAt = [-g.b * 0.1, -ht * 0.62], vs = sc;
-    const cell = i => [vaultAt[0] + ((i % 4) - 1.5) * 52 * vs, vaultAt[1] + 40 * vs + (floor(i / 4) - 0.5) * 80 * vs];
-    const flecks = Array.from({ length: 140 }, (_, i) => ({ an: noise(i + 600) * tau, sp: 0.4 + noise(i + 601), sz: 6 + 16 * noise(i + 602), rot: noise(i + 603) * 6 }));
-
-    await shoot(45000, (b, c, t) => {
-      const enter = rise(t, 0, 2.6), pull = rise(t, 0.4, 7.6);
-      const Z = lerp(2.7, 1, pull) * (1 + 0.05 * rise(t, 37, 45));
-      const yaw = 0.5 * sin(tau * phase(t, 26.5, 36.5)), squash = cos(yaw), pan = sin(yaw);
-      const turn = rise(t, 28, 33.4), spin = PI * turn, swap = rise(t, 33.6, 34.8), settle = rise(t, 33.4, 34.6);
-      const future = rise(t, 1.2, 7), past = 0.12 + 0.88 * rise(t, 20.2, 22.4), draw = rise(t, 0, 1.4);
-      const kz = lerp(rect.width / 240 / k, 0.6, enter) * lerp(1.45, 1, pull), kp = mix(start, [0, 3 * sin(t * 1.1)], enter);
-      const pre = turn < 1;
-      const topSand = pre ? (t < 12.8 ? 0.55 - 0.06 * phase(t, 0, 12.8) : lerp(0.49, 0.04, rise(t, 13, 16.4))) : lerp(0.7, 0.6, phase(t, 34.6, 45));
-      const bottomSand = pre ? 0.62 + 0.08 * phase(t, 0, 12.8) : lerp(0.04, 0.12, phase(t, 34.6, 45));
-      const G = (ctx, rot) => { ctx.scale(squash, 1); ctx.rotate(rot); };
-
-      b.globalAlpha = 1;
-      voidField(b, X, Y, t, pan);
-      b.save(); b.scale(Z, Z);
-      // The two eras inside the glass. They turn over with it; as the sand settles a ripple through time puts them
-      // back, 3000 above and 2000 below.
-      const eras = (rot, alpha) => {
-        if (alpha <= 0) return;
-        b.save(); b.globalAlpha *= alpha; G(b, rot); b.clip(glassPath(g));
-        box(b, -g.b, -ht, 2 * g.b, ht + 2, fade(b, 0, -ht, 0, 0, '#08303f', '#14606e', '#2f9488'));
-        aurora(b, -g.b, g.b, -ht * 0.86, t, future);
-        const base3 = -ht * 0.2;
-        city3000(b, -g.b, g.b, base3 - 70 * sc, future, t, sc * 0.6, 0);
-        lanes(b, -g.b, g.b, [g.b * 0.1, base3 - 260 * sc], base3 - 40 * sc, t, sc, future);
-        city3000(b, -g.b, g.b, base3 - 30 * sc, future, t, sc * 0.72, 1);
-        city3000(b, -g.b, g.b, base3, future, t, sc * 0.86, 2);
-        box(b, -g.b, 0, 2 * g.b, ht, fade(b, 0, 0, 0, ht, '#04071a', '#0b1230', '#151c40'));
-        for (let i = 0; i < 40; i++) disc(b, (noise(i + 40) * 2 - 1) * g.b, ht * (0.08 + 0.45 * noise(i + 41)), 0.8 + noise(i + 42), rgba('#e1f0ff', 0.6 * past));
-        glow(b, g.b * 0.45, ht * 0.32, 70 * sc, '#fff1c8', 0.5 * past); disc(b, g.b * 0.45, ht * 0.32, 16 * sc, fade(b, 0, ht * 0.3, 0, ht * 0.34, '#fffbe8', '#e8dcb0'));
-        city2000(b, -g.b, g.b, ht - 70 * sc, 1, t, past * 0.8, 0);
-        city2000(b, -g.b, g.b, ht - 40 * sc, 1, t, past * 0.9, 1);
-        city2000(b, -g.b, g.b, ht - 18, 1, t, past, 2);
-        if (past < 1) box(b, -g.b, 0, 2 * g.b, ht, rgba('#03060e', 0.6 * (1 - past)));
-        b.restore();
-      };
-      if (turn <= 0) eras(0, 1); else { eras(spin, 1 - swap); eras(0, swap); }
-      if (t > 33.6 && t < 35.8) for (let j = 0; j < 3; j++) {
-        const q = phase(t, 33.6 + j * 0.25, 35 + j * 0.25);
-        if (q > 0 && q < 1) { ring(b, g.x, g.y, 40 + q * g.ht, rgba(lime, 1 - q), 9 * (1 - q) + 0.01); ring(b, g.x, g.y, 30 + q * g.ht * 0.96, rgba(white, 1 - q), 2.5 * (1 - q) + 0.01); }
-      }
-
-      // The breakout: an ice vault holding the gang cracks and bursts, they thaw and run for their ship, which tears
-      // free and dives into a hole torn at the neck.
-      const vault = rise(t, 7.4, 8.2) * (1 - rise(t, 9.4, 9.6));
-      if (vault > 0) {
-        b.save(); b.globalAlpha *= vault;
-        for (let i = 0; i < 8; i++) thug(b, ...cell(i), 0.32 * vs, 0, i * 3, { frozen: 1, run: 0 });
-        const vw = 120 * vs, vh = 100 * vs, [vx, vy] = vaultAt;
-        poly(b, [[vx - vw * 1.7, vy + vh * 1.3], [vx - vw * 1.7, vy - vh * 0.6], [vx - vw * 1.2, vy - vh], [vx + vw * 1.2, vy - vh], [vx + vw * 1.7, vy - vh * 0.6], [vx + vw * 1.7, vy + vh * 1.3]],
-          fade(b, vx - vw, vy - vh, vx + vw, vy + vh, rgba('#ffffff', 0.4), rgba(frost, 0.22), rgba('#3a7aa0', 0.4)), rgba(white, 0.85), 2.5);
-        line(b, [[vx - vw * 1.2, vy - vh], [vx - vw * 1.4, vy + vh * 1.3]], rgba(white, 0.4), 2);
-        line(b, [[vx + vw * 1.2, vy - vh], [vx + vw * 1.4, vy + vh * 1.3]], rgba(white, 0.3), 2);
-        const crack = rise(t, 8.6, 9.4), p0 = [vx + vw * 0.4, vy - vh * 0.2];
-        for (let j = 0; j < 9; j++) { const a = j * 0.7 + 0.3; line(b, [p0, polar(...p0, a, vw * crack), polar(...p0, a + 0.35, vw * 2 * crack)], rgba(white, 0.9), 2); }
-        glow(b, ...p0, vw * 1.5 * crack + 1, frost, crack);
-        b.restore();
-      }
-      // The gang thaws and runs.
-      for (let i = 0; i < 8 && t > 9.4 && t < 12.4; i++) {
-        const go = 10.4 + noise(i + 5) * 0.8, run = rise(t, go, go + 1.3), p = mix(cell(i), dock, run);
-        p[1] -= sin(PI * run) * 90 * vs;
-        b.save(); b.globalAlpha *= 1 - rise(t, go + 1.1, go + 1.3);
-        capsule(b, ...p, 0.32 * vs * (1 - 0.4 * run), rise(t, 9.5 + noise(i) * 0.5, 10.5 + noise(i) * 0.5), i * 3, t);
-        b.restore();
-      }
-      const shipLift = rise(t, 11.8, 12.4), dive = rise(t, 12.2, 14.8);
-      const shipP = mix([dock[0], dock[1] - 24 * shipLift], [g.x, g.y], dive);
-      shipP[0] += sin(PI * dive) * g.b * 0.5;
-      const holeR = 70 * sc * rise(t, 11.8, 13) * (1 - rise(t, 16.4, 18.4));
-      if (t > 7.6 && t < 15) {
-        const sz = 58 * sc * (1 - 0.85 * dive), al = rise(t, 7.6, 8.6) * (1 - rise(t, 14.4, 14.9));
-        for (let i = 0; i < 24 && t > 12; i++) {
-          const q = frac(noise(i + 700) + t * 2), back = polar(...shipP, lerp(0, 2.2, dive) + PI + (noise(i + 701) - 0.5) * 0.5, sz * (1.5 + 2.5 * q));
-          disc(b, ...back, sz * 0.12 * (1 - q), rgba(i % 2 ? violet : '#e0c8ff', al * (1 - q)));
-        }
-        ship(b, ...shipP, sz, lerp(0, 2.2, dive), t, al);
-      }
-      hole(b, g.x, g.y, holeR, t, 1);
-      if (t > 12.8 && t < 16.6) for (let j = 0; j < 70; j++) {
-        const q = frac(noise(j) + t * 0.9), p = polar(g.x, g.y, noise(j + 3) * PI - PI + q * 3, (1 - q) * g.b * 0.75);
-        disc(b, p[0], min(p[1], -4), 1.6 + 1.6 * noise(j + 4), j % 3 ? gold : cream);
-      }
-
-      // The glass, its stand and its sand. The glass is the same both ways up, so once it has turned it is drawn
-      // upright; the sand that lay in 2000 is lifted over 3000, hanging in the air while the glass turns.
-      b.save(); G(b, pre ? spin : 0); glass(b, g, -1, draw, yaw); b.restore();
-      const hang = sin(PI * turn);
-      b.save(); G(b, spin); b.globalAlpha *= 1 - settle;
-      b.save(); b.globalAlpha *= 1 - 0.75 * hang; sandIn(b, g, pre ? topSand : 0, pre ? bottomSand : 0.7); b.restore();
-      if (hang > 0.01) {
-        b.save(); b.clip(glassPath(g));
-        for (let i = 0; i < 320; i++) {
-          const hx = (noise(i + 800) * 2 - 1) * g.b * 0.85, hy = g.hb * (1 - 0.32 * noise(i + 801)), sw = noise(i + 802) * tau + t * (0.6 + noise(i + 803));
-          const p = [hx * (1 - 0.5 * hang) + cos(sw) * 40 * hang, lerp(hy, (noise(i + 804) * 2 - 1) * g.hb * 0.7, hang) + sin(sw) * 30 * hang];
-          disc(b, ...p, 1.3 + 2 * noise(i + 805), i % 4 ? gold : cream);
-          if (i % 9 === 0) glow(b, ...p, 10, white, 0.5 * hang);
-        }
-        b.restore();
-      }
-      b.restore();
-      if (settle > 0) { b.save(); b.globalAlpha *= settle; b.scale(squash, 1); sandIn(b, g, topSand, bottomSand); b.restore(); }
-      b.save(); G(b, pre ? spin : 0); stand(b, g, draw, draw * (1 - gate(t, 27.4, 28, 34, 34.6))); b.restore();
-      if (turn > 0 && turn < 1) for (const s of sides) {
-        const a0 = spin + (s < 0 ? PI : 0) - PI / 2, pts = [];
-        for (let q = 0; q <= 1.0001; q += 0.1) pts.push(polar(g.x, g.y, a0 - q * 0.9, g.ht * 1.08));
-        b.save(); b.globalAlpha *= sin(PI * turn) * 0.7; b.scale(squash, 1); line(b, pts, lime, 6); line(b, pts.slice(5), white, 2); b.restore();
-      }
-      b.restore();
-
-      // Front: in the world, the glass's front wall, the sand thread past the key, the shards, the officers and red.
-      c.save(); c.scale(Z, Z);
-      const runSand = (1 - rise(t, 12.6, 13.2)) + rise(t, 34.4, 35) * (1 - rise(t, 43.4, 45));
-      c.save(); c.scale(squash, 1); stream(c, g.x, 6, pileTop(g, bottomSand) - 4, t, min(1, runSand)); c.restore();
-      c.save(); G(c, pre ? spin : 0); glass(c, g, 1, draw, yaw); c.restore();
-      if (t > 9.4 && t < 12) {
-        const q = phase(t, 9.4, 12);
-        for (const f of flecks) {
-          const p = polar(...vaultAt, f.an, 60 * vs + f.sp * q * max(X, Y) * 1.1), s = f.sz * vs * (0.5 + 2.5 * q * f.sp);
-          c.save(); c.globalAlpha *= 1 - rise(q, 0.6, 1);
-          pose(c, ...p, 1, f.rot + q * 6);
-          poly(c, [[-s, 0], [0, -s * 0.45], [s * 0.8, s * 0.15], [0, s * 0.55]], fade(c, 0, -s, 0, s, rgba(white, 0.9), rgba(frost, 0.6), rgba('#3a7aa0', 0.6)), rgba(white, 0.7), 1);
-          c.restore(); c.restore();
-        }
-      }
-      const toScreen = p => [p[0] * Z, p[1] * Z];
-      const flyFrom = [];
-      officers.forEach((m, j) => {
-        const [ox, oy] = slot(j), su = suitAt[j], col = marks[m];
-        const seen = rise(t, 13.8 + j * 0.25, 14.6 + j * 0.25) * (1 - rise(t, 26, 27));
-        if (seen <= 0) return;
-        pad(c, ox, oy, 46 * fsz / 0.7, col, seen);
-        column(c, ox, oy, 190 * fsz, 80 * fsz, lime, gate(t, 13.8 + j * 0.25, 14, 14.4 + j * 0.25, 15 + j * 0.25));
-        officer(c, ox, oy, fsz, t, col, { suit: rise(t, su + 0.25, su + 0.6), arms: gate(t, su - 0.9, su - 0.4, su + 0.4, su + 1), alpha: seen, flash: gate(t, su, su + 0.15, su + 0.3, su + 0.8), dir: ox < 0 ? 1 : -1 });
-        column(c, ox, oy, 330 * fsz, 90 * fsz, col, gate(t, su, su + 0.25, su + 0.6, su + 1.4));
-        flyFrom[m] = toScreen([ox, oy - 140 * fsz]);
-      });
-      const redSeen = rise(t, 21.4, 22.2) * (1 - rise(t, 26, 27));
-      if (redSeen > 0) {
-        officer(c, ...redAt, fsz, t, red, { suit: rise(t, redSu + 0.25, redSu + 0.6), arms: gate(t, redSu - 0.9, redSu - 0.4, redSu + 0.4, redSu + 1), alpha: redSeen, flash: gate(t, redSu, redSu + 0.15, redSu + 0.3, redSu + 0.8) });
-        column(c, redAt[0], redAt[1], 300 * fsz, 90 * fsz, red, gate(t, redSu, redSu + 0.25, redSu + 0.6, redSu + 1.4));
-      }
-      c.restore();
-
-      // Screen space: the Chrono Changer close up, the lights flying to the marks, the key and its marks.
-      const chIn = rise(t, 13.4, 14.6) * (1 - rise(t, 19.8, 20.8));
-      if (chIn > 0) {
-        const p = [lerp(chAt[0] - X * 1.2, chAt[0], rise(t, 13.4, 14.6)) + X * 1.4 * rise(t, 19.8, 20.8), chAt[1]];
-        changer(c, ...p, chS, -0.12 + 0.08 * sin(t), t, gate(t, 15.2, 15.5, 18.2, 19.2), lime, t * 0.6 + 2 * rise(t, 14.6, 15.4));
-      }
-      const fly = (from, mk, q, col) => {
-        if (q <= 0 || q >= 1 || !from) return;
-        const arc = v => { const p = mix(from, mk, ease3(v)); p[1] -= sin(PI * v) * 140; return p; };
-        const p = arc(q), pq = arc(max(0, q - 0.08));
-        line(c, [pq, p], rgba(col, 0.7), 8); glow(c, ...p, 46, col, 0.95); disc(c, ...p, 6, white);
-      };
-      officers.forEach((m, j) => fly(flyFrom[m], markAt(kp[0], kp[1], kz, m), phase(t, suitAt[j] + 0.9, suitAt[j] + 1.8), marks[m]));
-      const up = phase(t, 23.8, 25.8), redMark = markAt(kp[0], kp[1], kz, 2);
-      if (up > 0 && up < 1) {
-        const from = toScreen([redAt[0], redAt[1] - 140 * fsz]), neck = toScreen([g.x, g.y + 30]);
-        const p = up < 0.6 ? mix(from, neck, rise(up, 0, 0.6)) : mix(neck, redMark, rise(up, 0.6, 1));
-        glow(c, ...p, 56, red, 0.95); disc(c, ...p, 7, white);
-      }
-      for (let i = 0; i < 5; i++) {
-        const lit = i === 2 ? t > 25.8 : t > suitAt[officers.indexOf(i)] + 1.8;
-        if (!lit) continue;
-        const mk = markAt(kp[0], kp[1], kz, i), flash = i === 2 ? gate(t, 25.8, 25.9, 26.2, 27.2) : 0;
-        glow(c, ...mk, 26 * kz / 0.6 + 70 * flash, marks[i], 1 - rise(t, 43.5, 44.6));
-        disc(c, ...mk, 6 * kz / 0.6, tint(marks[i], white, 0.25));
-      }
-      // Big grains drifting past the camera while it pulls back out of the glass.
-      if (t < 9) for (let i = 0; i < 46; i++) {
-        const q = frac(noise(i + 900) + t * 0.22), p = polar(0, 0, noise(i + 901) * tau, (0.15 + q * 1.1) * max(X, Y));
-        c.save(); c.globalAlpha *= (1 - rise(t, 6, 9)) * min(1, q * 4) * (1 - q);
-        glow(c, ...p, (10 + 40 * q) * (0.6 + noise(i + 902)), gold, 0.5); disc(c, ...p, (3 + 10 * q) * noise(i + 903), cream);
-        c.restore();
-      }
-      place(key, kp[0] * squash, kp[1], kz, 0, 1 - rise(t, 43.5, 44.6));
-      if (t > 43.5) box(c, -X, -Y, 2 * X, 2 * Y, rgba('#040a10', rise(t, 43.5, 45)));
-    }).finished;
-    if (rotor.isConnected && !reduced()) {
-      const veil = pageLayer();
-      svgEl('rect', { width: '100%', height: '100%', fill: '#040a10' }, veil);
-      veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 900 }).finished.then(() => veil.remove(), () => veil.remove());
-    }
-  }
-
-  // ---- Act 2: Down the Neck. Written on a 53 s score and played faster. The belt chases the gang's ship down the
-  // inside of the hourglass's neck: a glass tunnel with sand pouring along its walls, year plates counting down to
-  // 2000 and brass gear rings, and twice a giant clock hand sweeps across the way. A hit rewinds the story and the
-  // team takes another line; later the world stops, its colour drains, and only the five move. ----
-  function beltPart({ vector }) {
-    const g = vector(root.SentaiRobot.render([21], { cradle: false }), -50, -11, 100, 22);
-    const svg = g.firstElementChild;
-    svg.setAttribute('viewBox', '150 280 100 22');
-    svg.setAttribute('overflow', 'hidden');
-    return g;
-  }
-  // Story time: a hit at 18.4 throws it back to 15.2 over two seconds, and it plays again from there.
-  const story = s => s < 18.4 ? s : s < 20.4 ? lerp(18.4, 15.2, rise(s, 18.4, 20.4)) : 15.2 + (s - 20.4);
-  // World time: everything but the five stands still from 30 to 35 of the story.
-  const world = u => u < 30 ? u : u < 35 ? 30 + (u - 30) * 0.04 : u - 4.8;
-  const shots = [3.5, 8.5, 13, 16.8, 25.5, 32.6];
-  const throws = [5.5, 10.5, 22, 26.5], knocks = [9.4, 13.8, 31.6, 33.1], knocker = [0, 3, 1, 4];
-  const hands = [[7.2, 1], [23.4, -1]];
-  const dodge = w => hands.reduce((a, [h0, d]) => a + gate(w, h0 + 1.2, h0 + 1.7, h0 + 2.2, h0 + 2.9) * d, 0);
-  const partAt = (w, pass) => [150 * sin(w * 0.7) - 240 * pass * gate(w, 15.2, 16.2, 18.6, 20.6) + 160 * dodge(w), 230 + 45 * sin(w * 1.1) + 70 * abs(dodge(w))];
-  const vpAt = w => [90 * sin(w * 0.37), -120 + 50 * cos(w * 0.29)];
-  const R = 430;
-
-  // A brass gear ring on the tunnel wall: a shaded band with teeth that turn.
-  function gearRing(c, cx, cy, r, d, w, m) {
-    const wd = max(3, 34 / d), rot = w * 0.35 * (m % 2 ? 1 : -1);
-    ring(c, cx, cy, r, '#5a4214', wd); ring(c, cx, cy, r - wd * 0.2, brass, wd * 0.6); ring(c, cx, cy, r - wd * 0.35, rgba('#ffe6a0', 0.7), max(1, wd * 0.12));
-    c.beginPath(); c.arc(cx, cy, r, PI * 1.05, PI * 1.6); c.strokeStyle = rgba(white, 0.5); c.lineWidth = max(1, wd * 0.18); c.stroke();
-    const tooth = max(2, 18 / d);
-    for (let q = 0; q < 40; q++) {
-      const an = q * tau / 40 + rot, a0 = polar(cx, cy, an - 0.03, r + wd * 0.4), a1 = polar(cx, cy, an + 0.03, r + wd * 0.4), b1 = polar(cx, cy, an + 0.022, r + wd * 0.4 + tooth), b0 = polar(cx, cy, an - 0.022, r + wd * 0.4 + tooth);
-      poly(c, [a0, a1, b1, b0], sin(an + 2.4) > 0 ? '#e8c870' : '#7a5a1c');
-    }
-  }
-  // A glass plate on the wall with a year etched in it.
-  function plate(c, cx, cy, r, d, m, year) {
-    const s = 1 / d;
-    if (s < 0.07) return;
-    const an = m * 2.13 + 0.6, p = polar(cx, cy, an, r * 0.86);
-    pose(c, ...p, s * 1.15, an + PI / 2);
-    path(c, 'M-84 -28 H84 Q92 -28 92 -20 V20 Q92 28 84 28 H-84 Q-92 28 -92 20 V-20 Q-92 -28 -84 -28Z', fade(c, 0, -28, 0, 28, rgba('#d8ffe8', 0.4), rgba('#3fa6a0', 0.28), rgba('#0a3a40', 0.5)), rgba(white, 0.75), 2.5);
-    line(c, [[-80, -22], [80, -22]], rgba(white, 0.6), 2);
-    label(c, 2, 16, String(year), 40, rgba('#03201c', 0.7));
-    label(c, 0, 14, String(year), 40, m % 5 ? '#c8ffe0' : lime);
-    c.restore();
-  }
-  // A giant clock hand sweeping across the tunnel at depth d, pivoting on the tunnel's centre there.
-  function clockHand(c, cx, cy, d, an, a) {
-    if (a <= 0) return;
-    const L = R / d * 1.1, w0 = 34 / d;
-    c.save(); c.globalAlpha *= a;
-    pose(c, cx, cy, 1, an);
-    poly(c, [[-L * 0.22, -w0 * 0.7], [0, -w0], [L * 0.86, -w0 * 0.35], [L, 0], [L * 0.86, w0 * 0.35], [0, w0], [-L * 0.22, w0 * 0.7]],
-      fade(c, 0, -w0, 0, w0, '#ffe6a0', brass, '#4a3410'), '#2a1c06', max(1, 4 / d));
-    line(c, [[0, -w0 * 0.55], [L * 0.86, -w0 * 0.2]], rgba(white, 0.55), max(1, 5 / d));
-    disc(c, -L * 0.22, 0, w0 * 1.3, fade(c, -L * 0.22, -w0, -L * 0.22, w0, '#ffe6a0', brass, '#4a3410'));
-    disc(c, 0, 0, w0 * 1.6, fade(c, -w0, -w0, w0, w0, '#fff2c8', brass, '#3a2808')); disc(c, 0, 0, w0 * 0.5, '#1a1206');
-    c.restore(); c.restore();
-  }
-  // The tunnel down the neck: glass hoops and gear rings racing at the camera from a drifting vanishing point, year
-  // plates on the walls, five rivers of sand pouring toward the camera, dust in the middle.
-  function glassTunnel(c, w, vp, at, a) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    glow(c, ...vp, 900, '#3a1d66', 0.45); glow(c, ...vp, 420, '#e8ffb0', 0.6); glow(c, ...vp, 120, white, 0.85);
-    const scroll = w * 2.4;
-    for (let j = 16; j >= 0; j--) {
-      const m = ceil(scroll) + j, d = m - scroll + 0.35;
-      if (d > 16 || d < 0.22) continue;
-      const r = R / d, [cx, cy] = at(d), fa = min(1, (16 - d) / 4) * min(1, d / 0.45);
-      c.save(); c.globalAlpha *= fa;
-      if (m % 5 === 0) gearRing(c, cx, cy, r, d, w, m);
-      else {
-        ring(c, cx, cy, r, rgba('#3fa6a0', 0.32), max(2, 30 / d));
-        ring(c, cx, cy, r + max(1, 12 / d), rgba('#0a2a30', 0.5), max(1, 6 / d));
-        c.beginPath(); c.arc(cx, cy, r, PI * 1.08, PI * 1.55); c.strokeStyle = rgba(white, 0.55); c.lineWidth = max(1, 7 / d); c.stroke();
-        c.beginPath(); c.arc(cx, cy, r, PI * 0.1, PI * 0.6); c.strokeStyle = rgba('#071418', 0.6); c.lineWidth = max(1, 12 / d); c.stroke();
-      }
-      plate(c, cx, cy, r, d, m, max(2000, round(2999 - m * 999 / 98)));
-      c.restore();
-    }
-    for (let k = 0; k < 5; k++) {
-      const th = k * tau / 5 + 0.4 + w * 0.15, pts = [];
-      for (let q = 0; q <= 24; q++) { const d = 0.3 + q * 0.6; pts.push([...polar(...at(d), th + 0.05 * sin(q * 0.8 + w * 2 + k), R / d * 0.97), d]); }
-      for (let q = 23; q >= 0; q--) { const [x1, y1, d1] = pts[q], [x2, y2] = pts[q + 1]; line(c, [[x1, y1], [x2, y2]], rgba(q % 2 ? sand : '#d9a050', 0.3 * min(1, max(0, (14 - d1) / 3)) * min(1, d1 / 1.2)), max(1.5, 16 / d1)); }
-      for (let i = 0; i < 70; i++) {
-        const d = 0.3 + frac(noise(i + k * 100) - w * 0.5 * (0.8 + 0.4 * noise(i + k * 100 + 1))) * 14;
-        const p = polar(...at(d), th + (noise(i + k * 100 + 2) - 0.5) * 0.14 + 0.05 * sin(d * 0.8 + w * 2 + k), R / d * (0.93 + 0.06 * noise(i + k * 100 + 3)));
-        c.save(); c.globalAlpha *= min(1, (14.3 - d) / 3);
-        disc(c, ...p, min(9, max(0.8, 4 / d)), i % 3 ? gold : i % 2 ? cream : '#c99a4a');
-        c.restore();
-      }
-    }
-    for (let i = 0; i < 90; i++) {
-      const an = noise(i) * tau + w * 0.6, d = 0.4 + frac(noise(i + 4) - w * 0.45) * 13, rr = (0.25 + 0.6 * noise(i + 6)) * R;
-      const p1 = polar(...at(d), an, rr / d), p2 = polar(...at(d + 0.3), an, rr / (d + 0.3));
-      c.save(); c.globalAlpha *= min(1, (13.4 - d) / 3) * 0.7;
-      line(c, [p1, p2], i % 3 ? gold : white, max(1, 3.5 / d));
-      c.restore();
-    }
-    c.restore();
-  }
-  // Out over the year 2000 at night: sky and moon, three layers of city sliding at different speeds.
-  function nightFlight(c, X, Y, w, a) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    box(c, -X * 1.4, -Y * 1.4, 2.8 * X, 2.8 * Y, fade(c, 0, -Y, 0, Y, '#040818', '#0d1532', '#1c2650'));
-    for (let i = 0; i < 90; i++) disc(c, (noise(i + 400) * 2 - 1) * X * 1.3, (noise(i + 401) * 1.6 - 1.1) * Y, 0.7 + noise(i + 402) * 1.3, rgba('#e1f0ff', 0.4 + 0.3 * sin(w * 2 + i)));
-    glow(c, X * 0.55, -Y * 0.55, 220, '#fff1c8', 0.45); disc(c, X * 0.55, -Y * 0.55, 46, fade(c, X * 0.5, -Y * 0.6, X * 0.6, -Y * 0.5, '#fffbe8', '#e8dcb0', '#b8ac80'));
-    const dw = max(0, w - 35);
-    for (let L = 0; L < 3; L++) {
-      const sh = -dw * [14, 34, 70][L], base = Y * [0.55, 0.8, 1.05][L];
-      city2000(c, -X * 1.6 + sh, X * 1.6 + 600 + sh, base, 1, w, 1, L);
-      if (L < 2) box(c, -X * 1.4, base - 10, 2.8 * X, Y, rgba(night, 0.25));
-    }
-    c.restore();
-  }
-
-  function trail({ pieces, duration }) {
-    const sc = theatre(), { X, Y, place, shoot } = sc, belt = beltPart(sc);
-    for (const p of pieces) p.style.visibility = 'hidden';
-    const crashAt = [-X * 0.55, Y * 0.35];
-    const job = shoot(duration, (b, c, ts) => {
-      const s = ts * 53000 / duration, u = story(s), w = world(u), pass = s >= 20.4 ? 1 : 0;
-      const vp = vpAt(w), at = d => mix([0, 0], vp, 1 - 1 / (1 + d * 0.7));
-      const out = rise(w, 35.4, 36.8), frz = gate(u, 30, 30.3, 34.7, 35), back = gate(s, 18.4, 18.6, 20.1, 20.4);
-      const bank = (0.16 * sin(w * 0.33) + 0.07 * sin(w * 0.9)) * (1 - out) + 0.3 * back * sin((s - 18.4) * 3.2);
-      const fb = bank * 0.7, turn = p => [p[0] * cos(fb) - p[1] * sin(fb), p[0] * sin(fb) + p[1] * cos(fb)];
-      const shipAt = ww => { const p = at(4.5); return [p[0] + 150 * sin(ww * 0.9), p[1] + 50 * cos(ww * 1.3)]; };
-      const full = (ctx, col) => box(ctx, -X * 1.4, -Y * 1.4, 2.8 * X, 2.8 * Y, col);
-
-      full(b, fade(b, 0, -Y, 0, Y, '#03050c', '#0a0c1c', '#03050c'));
-      b.save(); b.rotate(bank);
-      glassTunnel(b, w, vp, at, 1 - out);
-      // The clock hands, far off at first, then sweeping through just in front of the camera.
-      for (const [h0, dir] of hands) {
-        const q = phase(w, h0, h0 + 2.9), d = lerp(7, 0.42, q);
-        if (q > 0 && q < 1 && d > 1.3) clockHand(b, ...at(d), d, dir * (-1.9 + q * 3.4), min(1, q * 5) * (1 - out));
-      }
-      b.restore();
-      nightFlight(b, X, Y, w, out);
-
-      // The ship ahead, from behind, its exhaust streaming back at the camera.
-      const sp = out > 0 ? mix(shipAt(w), crashAt, rise(w, 35.6, 38)) : shipAt(w);
-      const crash = rise(w, 37.6, 38.2), shz = lerp(300 / 4.5, 28, out), sa = 0.2 * cos(w * 0.9) + 0.9 * out;
-      b.save(); b.rotate(bank);
-      if (crash < 1) for (let i = 0; i < 44; i++) {
-        const q = frac(noise(i + 500) + w * 1.3), d = i % 2 ? -1 : 1, e = polar(...sp, sa, d * 0.55 * shz), p = [e[0] + (noise(i + 501) - 0.5) * 90 * q * (1 - out) + d * 40 * q, e[1] + q * q * 300 * (1 - out) + 20 * q];
-        b.save(); b.globalAlpha *= (1 - q) * (1 - crash);
-        disc(b, ...p, shz * (0.08 + 0.3 * q), rgba(i % 3 ? violet : '#e0c8ff', 0.5)); b.restore();
-      }
-      ship(b, ...sp, shz, sa, w, 1 - crash, out < 0.5);
-      b.restore();
-      if (crash > 0 && w < 43.6) {
-        const q = phase(w, 37.6, 43.6);
-        glow(b, ...crashAt, 160 * (1 - q * 0.6), '#ff9a3a', 0.9 * (1 - q * 0.5));
-        sparks(b, crashAt[0], crashAt[1], phase(w, 37.6, 39.4), 60, 260, 520, [gangTrim, '#ffd27a', violet]);
-        for (let j = 0; j < 26; j++) {
-          const qq = frac(noise(j + 540) + (w - 37.6) * 0.25), r = 20 + 80 * qq, p = [crashAt[0] + (noise(j + 541) - 0.5) * 60 + qq * 140, crashAt[1] - qq * 360];
-          if (w - 37.6 < qq * 4) continue;
-          disc(b, ...p, r, fade(b, p[0], p[1] - r, p[0], p[1] + r, rgba('#6a6a7a', 0.5 * (1 - qq)), rgba('#2a2a36', 0.6 * (1 - qq)), rgba('#0a0a12', 0.4 * (1 - qq))));
-        }
-      }
-      // The world stops: its colour drains away. Only the five keep theirs.
-      if (frz) {
-        b.save(); b.globalCompositeOperation = 'saturation'; full(b, rgba('#808080', frz));
-        b.globalCompositeOperation = 'source-over'; full(b, rgba('#8aa0c8', 0.16 * frz)); b.restore();
-      }
-
-      c.save(); c.rotate(fb);
-      for (const [h0, dir] of hands) {
-        const q = phase(w, h0, h0 + 2.9), d = lerp(7, 0.42, q);
-        if (q > 0 && q < 1 && d <= 1.3) clockHand(c, ...at(d), d, dir * (-1.9 + q * 3.4), 1 - out);
-      }
-      let [px, py] = partAt(w, pass);
-      if (out > 0) [px, py] = mix([px, py], [X * 0.15, -60], rise(w, 35.6, 39));
-      let clinging = 0;
-      throws.forEach((th, i) => {
-        const fl = phase(w, th, th + 1.4), knocked = u > knocks[i];
-        if (w < th || (i < 2 && u > knocks[i] + 1.4)) return;
-        const grip = [px + (i % 2 ? 70 : -70), py - 10];
-        if (fl < 1) { capsule(c, ...mix(shipAt(th + fl * 1.4), grip, fl * fl), lerp(0.06, 0.3, fl), 0, i * 5, w); return; }
-        if (!knocked) {
-          clinging++;
-          thug(c, ...grip, 0.3, w, i * 5, { reach: 0.6 + 0.4 * sin(w * 8 + i), dir: i % 2 ? -1 : 1 });
-          return;
-        }
-        // Knocked off. During the freeze the last two are iced where they hang, then fly off when the world moves.
-        const away = i < 2 ? phase(u, knocks[i], knocks[i] + 1.2) : phase(u, 35, 36.4);
-        if (away >= 1) return;
-        const p = [grip[0] + (i % 2 ? 1 : -1) * away * X, grip[1] - away * 300];
-        c.save(); c.globalAlpha *= 1 - away;
-        pose(c, ...p, 1, away * 6 * (i % 2 ? 1 : -1));
-        thug(c, 0, 0, 0.3, w, i * 5, { frozen: i < 2 ? 0 : 1, run: 0 });
-        if (i >= 2) crystal(c, 0, 6, 60, 1);
-        c.restore(); c.restore();
-      });
-      const jit = clinging && !frz ? sin(s * 40) * 7 : 0;
-      shots.forEach((sh, i) => {
-        if (w < sh || w > sh + 2.2) return;
-        const q = phase(w, sh, sh + 1.5), from = shipAt(sh), pa = partAt(sh + 1.5, pass);
-        const aim = i === 3 ? partAt(sh + 1.5, 0) : [pa[0] + (i % 2 ? 150 : -150), pa[1] - 40];
-        if (q < 1) {
-          const p = mix(from, aim, q * q), pq = mix(from, aim, max(0, q - 0.12) ** 2);
-          line(c, [pq, p], rgba(violet, 0.7), 4 + 14 * q); glow(c, ...p, 20 + 70 * q, violet, 0.9); disc(c, ...p, 4 + 12 * q, '#f0dcff');
-        } else {
-          const r = phase(w, sh + 1.5, sh + 2.2);
-          ring(c, ...aim, 40 + 220 * r, rgba(violet, 1 - r), 9 * (1 - r) + 0.01);
-          glow(c, ...aim, 170, '#c47bff', 0.7 * (1 - r));
-          sparks(c, aim[0], aim[1], r, 26, 160, i * 40, ['#e0c8ff', violet, white]);
-        }
-      });
-      // The rewind: a lime sweep turning the wrong way round the screen.
-      if (s > 18.1 && s < 18.6) full(c, rgba('#f0ffdc', 0.7 * gate(s, 18.1, 18.3, 18.4, 18.6)));
-      if (back) {
-        c.save(); c.globalAlpha *= back;
-        full(c, rgba(lime, 0.1));
-        for (let j = 0; j < 5; j++) { const q = frac(j / 5 + s * 1.4); ring(c, 0, 0, 900 - q * 800, rgba(lime, q), 7 * q + 0.01); }
-        const a0 = -s * 5, pts = [];
-        for (let q = 0; q <= 1.0001; q += 0.04) pts.push(polar(0, 0, a0 + q * 4, 340));
-        ribbon(c, pts, 16, lime, 1);
-        const tip = polar(0, 0, a0, 340);
-        poly(c, [polar(...tip, a0 - PI / 2 + 0.6, 38), polar(...tip, a0 - PI, 30), polar(...tip, a0 - PI / 2 - 0.6, 38)], white);
-        c.restore();
-      }
-
-      // The five ride round the belt as streaks of time; they dart out to knock the figures away. The half of the
-      // orbit behind the belt is drawn on the back canvas.
-      for (let i = 0; i < 5; i++) {
-        const tr = [];
-        for (let j = 0; j < 14; j++) {
-          const uu = u - j * 0.035, a = uu * 2.6 + i * tau / 5;
-          let p = [px + 150 * cos(a), py + 60 * sin(a)];
-          knocks.forEach((kn, n) => {
-            if (knocker[n] === i) p = mix(p, [px + (n % 2 ? 70 : -70), py - 40], gate(uu, kn - 0.45, kn, kn, kn + 0.4));
-          });
-          tr.push(p);
-        }
-        const behind = sin(u * 2.6 + i * tau / 5) < 0, ctx = behind ? b : c;
-        if (behind) { b.save(); b.rotate(fb); }
-        ribbon(ctx, tr.slice().reverse(), 13, marks[i], 1);
-        glow(ctx, ...tr[0], 52, marks[i], 0.95); disc(ctx, ...tr[0], 6, white);
-        if (behind) b.restore();
-      }
-      knocks.forEach((kn, n) => {
-        const hit = gate(u, kn, kn + 0.05, kn + 0.15, kn + 0.6);
-        if (!hit) return;
-        const gp = [px + (n % 2 ? 70 : -70), py - 40];
-        glow(c, ...gp, 150, marks[knocker[n]], hit); ring(c, ...gp, 30 + 130 * phase(u, kn, kn + 0.6), rgba(white, hit), 5 * hit);
-        sparks(c, gp[0], gp[1], phase(u, kn, kn + 0.9), 22, 140, n * 17, [marks[knocker[n]], white]);
-      });
-      // A sixth streak, colourless, follows the five for a while, then peels away.
-      const six = gate(u, 35.5, 36.1, 37.8, 38.6);
-      if (six) {
-        const tr = [], peel = rise(u, 37.4, 38.6);
-        for (let j = 0; j < 14; j++) {
-          const a = (u - j * 0.035) * 2.6 + PI * 0.9;
-          tr.push(mix([px + 230 * cos(a), py + 90 * sin(a)], [X * 0.9, -Y * 0.8], peel));
-        }
-        c.save(); c.globalAlpha *= six;
-        ribbon(c, tr.slice().reverse(), 10, echo, 0.9); glow(c, ...tr[0], 40, echo, 0.7); disc(c, ...tr[0], 4, white);
-        c.restore();
-      }
-      c.restore();
-      const bp = turn([px + jit, py]);
-      place(belt, ...bp, 2.5 * (1 - 0.4 * out), fb + 0.15 * cos(w * 0.7) + jit * 0.01);
-      glow(c, ...bp, 90, '#ffe9c8', 0.25);
-      // The world stops: a still ring that halts as it spreads.
-      if (frz) {
-        c.save(); c.globalAlpha *= frz;
-        const r = 200 + 700 * rise(u, 30, 30.8);
-        ring(c, 0, 0, r, lime, 4); ring(c, 0, 0, r * 0.97, white, 1.5);
-        c.restore();
-      }
-      if (w > 35.4 && w < 36.6) full(c, rgba('#fffff0', 0.75 * gate(w, 35.4, 35.7, 35.9, 36.6)));
-      if (s < 1.3) full(c, rgba('#040a10', 1 - rise(s, 0, 1.3)));
-      if (s > 51.6) full(c, rgba('#070a18', rise(s, 51.6, 53)));
-    }, () => { for (const p of pieces) p.style.visibility = ''; });
-    return job.stop;
-  }
-
-  // ---- Act 3: The Lock. The hourglass is built round the robot: 3000 hangs upside down from the top, 2000 stands at
-  // the bottom. The gang cracks the glass; the five hold it while red rings the waist; the belt locks and every grain
-  // stops where it is. The camera closes in on the compression freeze; then the millennium night, and one last grain
-  // finds the key's empty sixth socket. ----
-  const font = {
-    '2': [' ### ', '#   #', '    #', '   # ', '  #  ', ' #   ', '#####'],
-    '0': [' ### ', '#   #', '#   #', '#   #', '#   #', '#   #', ' ### ']
+  // ---- 3000. Every plot is a ruin until its hour comes; then blocks rise out of the sand and stack up into a tower. ----
+  const TOWERS = { // blocks from the ground up: [share of the height, sides, half width below, above, turn, picture]
+    garden: list(4, i => [0.25, 6, 1.06 - i * 0.16, 1 - i * 0.16, 0, 'garden']), white: list(4, i => [0.25, 8, 1 - i * 0.05, 0.95 - i * 0.05, 0, i === 3 ? 'garden' : 'white']), glass: list(5, i => [0.2, 4, 1 - 0.03 * i, 0.97 - 0.03 * i, 0, i % 2 ? 'white' : 'glass']),
+    twist: list(8, i => [0.125, 4, 1 - 0.06 * i, 0.94 - 0.06 * i, 0.2 * i, i === 3 ? 'garden' : 'glass']), discs: list(7, i => [1 / 7, 8, [0.8, 1.05, 0.72, 0.98, 0.64, 0.86, 0.5][i], [1.05, 0.72, 0.98, 0.64, 0.86, 0.5, 0.3][i], 0, i % 2 ? 'garden' : 'white']), coral: list(8, i => [0.125, 8, [1.1, 0.96, 0.96, 0.84, 0.84, 0.7, 0.7, 0.5][i], [1.1, 0.96, 0.96, 0.84, 0.84, 0.7, 0.7, 0.2][i], 0, i === 3 ? 'garden' : 'coral']), needle: [[0.16, 8, 1.05, 0.7, 0, 'white'], [0.2, 8, 0.7, 0.55, 0, 'glass'], [0.09, 8, 0.95, 1.02, 0, 'garden'], [0.2, 8, 0.5, 0.38, 0, 'glass'], [0.07, 8, 0.78, 0.8, 0, 'garden'], [0.12, 8, 0.34, 0.2, 0, 'white'], [0.16, 6, 0.1, 0.02, 0, 'white']]
   };
-  // The boss on a screen beamed from the gang's ship. rage shakes it; shut closes shutters over it.
-  function boss(c, x, y, sw, sh, t, open, rage, shut) {
-    if (open <= 0) return;
-    pose(c, x, y, open);
-    glow(c, 0, 0, sw * 0.9, violet, 0.4);
-    box(c, -sw / 2 - 12, -sh / 2 - 12, sw + 24, sh + 24, fade(c, 0, -sh / 2, 0, sh / 2, '#5a3a7a', '#1a0a26', '#08030e'));
-    line(c, [[-sw / 2 - 12, -sh / 2 - 11], [sw / 2 + 12, -sh / 2 - 11]], rgba(white, 0.35), 2);
-    c.strokeStyle = gangTrim; c.lineWidth = 3; c.strokeRect(-sw / 2 - 4, -sh / 2 - 4, sw + 8, sh + 8);
-    c.save(); c.beginPath(); c.rect(-sw / 2, -sh / 2, sw, sh); c.clip();
-    box(c, -sw / 2, -sh / 2, sw, sh, fade(c, 0, -sh / 2, 0, sh / 2, '#3a1a58', '#1a0a2a', '#0a0414'));
-    pose(c, rage * sin(t * 50) * 4, sh * 0.2, sh / 200);
-    path(c, 'M-110 90 Q-120 -20 -60 -60 Q0 -95 60 -60 Q120 -20 110 90Z', fade(c, -110, -95, 110, 90, '#2a1438', '#0a0410', '#000000'));
-    for (let j = 0; j < 5; j++) poly(c, [[-48 + j * 24, -74], [-40 + j * 24, -104 - (j % 2) * 14], [-30 + j * 24, -76]], fade(c, 0, -104, 0, -74, gangTrim, '#3a1400'));
-    for (const d of sides) { glow(c, d * 34, -30, 30, gangEye, 0.9); disc(c, d * 34, -30, 9, gangEye); }
-    c.beginPath(); c.moveTo(-50, 16); c.quadraticCurveTo(0, 16 + 34 * (1 - rage) - 18 * rage, 50, 16);
-    c.strokeStyle = gangTrim; c.lineWidth = 6; c.stroke();
-    c.restore();
-    for (let j = 0; j < sh; j += 6) line(c, [[-sw / 2, -sh / 2 + j], [sw / 2, -sh / 2 + j]], rgba('#000000', 0.18), 2);
-    if (shut > 0) {
-      box(c, -sw / 2, -sh / 2, sw, sh * shut, fade(c, 0, -sh / 2, 0, sh / 2, '#5a6070', '#2b2f3a', '#14161c'));
-      for (let j = 1; j < 6; j++) if (j / 6 < shut) { line(c, [[-sw / 2, -sh / 2 + j * sh / 6], [sw / 2, -sh / 2 + j * sh / 6]], '#0c0e12', 3); line(c, [[-sw / 2, -sh / 2 + j * sh / 6 + 3], [sw / 2, -sh / 2 + j * sh / 6 + 3]], rgba(white, 0.2), 1.5); }
+  const SUN3 = norm([-0.6, 0.45, -0.65]);
+  // One block: a slice of a tower. X maps its corners (it may be on its way up, or falling).
+  function slice(c, P, x, z, y0, y1, [, n, r0, r1, tw, kind], w, X1, glowA, dim, tint1) {
+    const at = (i, r, y) => { const a = (i + 0.5) / n * tau + tw; return X1([x + sin(a) * r * w, y, z + cos(a) * r * w]); }, k = n === 4 ? 1.18 : 1, pc = newPic(kind, false), lt = newPic(kind, true);
+    const lo = list(n, i => at(i, r0 * k, y0)), hi = list(n, i => at(i, r1 * k, y1)); if (LITE && n === 8 && false) return;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = lo[i], b = lo[j], d = hi[i], e = hi[j], q = cross(sub(b, a), sub(d, a)); if (dot(q, sub(P.pos, a)) <= 0) continue; const nn = norm(q), l = dot(nn, SUN3), sa = clamp(0.42 - 0.44 * l, 0, 0.72) * (1 - 0.2 * dim) + 0.3 * dim; wall(c, P, (u, v) => mid(mid(d, e, u), mid(a, b, u), v), pc, lt, glowA, tint1, min(0.9, sa)); }
+    const up1 = hi.length > 2 ? cross(sub(hi[1], hi[0]), sub(hi[2], hi[0])) : [0, 1, 0]; if (dot(up1, sub(P.pos, hi[0])) > 0) flat(c, P, hi, tint(kind === 'garden' ? '#7cba58' : '#e8efe6', tint1, 0.15 + 0.4 * dim)); else if (dot(up1, sub(P.pos, lo[0])) < 0) flat(c, P, lo, tint('#7a9a98', tint1, 0.4 + 0.3 * dim));
+  }
+  const growOf = b => 3.4 + b.tall / 900; // seconds a tower takes
+  // R3 is the one a broken bottle costs: it goes over at FALL, breaks its back on R2 and the ring road, and lies in pieces.
+  const FALL = 94.4, HIT = 97.2, AGAIN = 118.2;
+  const built = (b, T) => b.name === 'R3' && T > FALL ? (T > AGAIN ? go(T, AGAIN, AGAIN + 3.4) : 1) : go(T, b.at, b.at + growOf(b));
+  function towerOf(c, P, T, b, s) {
+    const u = built(b, T), S1 = TOWERS[b.tower], w = min(b.x1 - b.x0, b.z1 - b.z0) / 2 * 1.06, gA = 0.95 * unit(0.3 + bright(T)) * rise(u, 0.7, 1) * (1 - 0.85 * hold(T, 128, 133, 152, 158)), hz = unit((b.z + 800) / 3000) * 0.34, dim = clamp(0.5 - 0.6 * bright(T), 0, 0.6), col = tint(topSky(T)[1], '#0e2a3a', 0.35);
+    const fell = b.name === 'R3' && T > FALL && T < AGAIN, crash = b.name === 'R2' && T > HIT && T < AGAIN; let y = YT;
+    if (u > 0.98 && b.name === 'R3' && T > FALL + 13.6) return; // cleared away by then: only the rubble is left
+    S1.forEach((q, i) => {
+      const h = q[0] * (b.name === 'R3' ? T > AGAIN ? 1300 : 2700 : b.tall), y0 = y, y1 = y + h; y = y1; const t0 = i / S1.length * 0.72, k = u >= 1 ? 1 : go(u, t0, t0 + 0.28); if (k <= 0) return; const e = 1 - (1 - k) ** 3, over1 = 1 + 0.08 * sin(k * PI), cx = b.x, cz = b.z, cy = (y0 + y1) / 2;
+      let X1 = p => slipP(p, s);
+      if (k < 1) { const spin = (1 - e) * 1.6, dx = (1 - e) * -cx * 0.5, dy = (1 - e) * -(cy - YT + 260), sc = (0.25 + 0.75 * e) * over1, cs = cos(spin), sn = sin(spin); X1 = p => { const a = (p[0] - cx) * sc, d = (p[2] - cz) * sc; return slipP([cx + dx + a * cs - d * sn, cy + dy + (p[1] - cy) * sc, cz + a * sn + d * cs], s); }; }
+      if (fell) { // slow, then all at once; over the roof of its neighbour the upper blocks come off
+        const t = T - FALL, lean = 0.035 * rise(t, 0, 1) + 0.8 * unit((t - 0.8) / (HIT - FALL - 0.8)) ** 2.4, loose = i >= 4, a = loose || T < HIT ? lean : 0.83 + 0.07 * sin(min(1, (T - HIT) * 2) * PI) * (T < HIT + 0.5 ? 1 : 0), cs = cos(a), sn = sin(a), px = b.x - w, pivot = p => [px + (p[0] - px) * cs - (p[1] - YT) * sn, YT + (p[0] - px) * sn + (p[1] - YT) * cs, p[2] - 460 * a], f = T - HIT;
+        if (loose && f > 0) { const m = pivot([cx, cy, cz]), vx = -260 - 90 * i, vy = 240 - 70 * i, fl = 1500, y3 = max(YT + 90 + 40 * (i % 3), m[1] + vy * f - fl * f * f / 2), land1 = (vy + sqrt(vy * vy + 2 * fl * max(0, m[1] - YT - 90))) / fl, tt = min(f, land1), rr = a + tt * (0.9 + 0.3 * i), c2 = cos(rr), s2 = sin(rr), mx = m[0] + vx * tt; X1 = p => { const dx = p[0] - cx, dy = p[1] - cy; return slipP([mx + dx * c2 - dy * s2, y3 + dx * s2 + dy * c2, p[2] - 460 * a + 60 * (i % 2 ? 1 : -1) * tt], s); }; } else X1 = p => slipP(pivot(p), s);
+      }
+      if (crash && i === S1.length - 1) { const f = min(1, (T - HIT) * 1.4), a = -0.5 * f * f; X1 = p => { const dx = p[0] - cx, dy = p[1] - y0; return slipP([cx + dx * cos(a) - dy * sin(a) - 90 * f, y0 + dx * sin(a) + dy * cos(a) - 60 * f, p[2]], s); }; }
+      slice(c, P, cx, cz, y0, y1, q, w, X1, gA * (fell ? 1 - 0.9 * unit((T - FALL - 1) / 2) : 1), dim + hz, col);
+    });
+  }
+  // What is left of a plot's old building goes down into the sand as the new one comes up.
+  function ruinOf(c, P, T, b, s) {
+    const u = go(T, b.at - 0.6, b.at + 1.8), sink = u * u * (b.ruin + 60), h = b.ruin; if (u >= 1) return; const sh = tint(topSky(T)[0], '#1a2426', 0.7), hz = unit((b.z + 900) / 2800), q = f => (u1, v) => slipP(f(u1, v), s), y1 = YT + h - sink + 0, p = b.name === 'L1' || b.name === 'L3' ? rise(T, 42.6, 44.4) * 0.16 : 0, X1 = b.x1 - 30, X0 = b.x0 + 30, tip = (x, y, z) => [x - p * (y - YT), y, z];
+    c.save(); const E = P.pos, far = tint('#39403c', topSky(T)[1], hz * 0.6), pc = ruinPic(b.seed + (b.x > 0 ? 5 : 0)), p2 = ruinPic(b.seed + 2), cut = () => { const L = arc(P, FLOOR + 40, YT, true, s); if (L.length > 4) { c.beginPath(); trace(c, L); c.lineTo(L[L.length - 1][0] + 3000, -9000); c.lineTo(L[0][0] - 3000, -9000); c.closePath(); c.clip(); } }; if (sink > 0) cut();
+    wall(c, P, q((k, v) => tip(lerp(X0, X1, k), lerp(y1, YT - sink, v), b.z1)), p2, null, 0, far, 0); // the back wall, seen through the front one
+    const back = E[0] < 0 ? X1 : X0; wall(c, P, q((k, v) => tip(back, lerp(y1, YT - sink, v), lerp(b.z0, b.z1, k))), pc, null, 0, far, 0); const side = E[0] < 0 ? X0 : X1; if (E[0] < X0 || E[0] > X1) wall(c, P, q((k, v) => tip(side, lerp(y1, YT - sink, v), lerp(b.z1, b.z0, k))), p2, null, 0, far, 0);
+    c.globalAlpha = 1; wall(c, P, q((k, v) => tip(lerp(X0, X1, k), lerp(y1, YT - sink, v), b.z0)), pc, null, 0, far, 0); c.restore();
+  }
+  function topBlocks(items, c, P, T, s) {
+    for (const b of PLOTS) items.push({ d: P.view([b.x, YT, b.z])[2], draw: () => { ruinOf(c, P, T, b, s); if (built(b, T) > 0) towerOf(c, P, T, b, s); } });
+    // dust where something comes up or down
+    const puffAt = (x, y, z, r, a, k) => { const p = P.proj(slipP([x, y, z], s)); if (p) billow(c, dustP()[k % 3], p[0], p[1], r * P.f / p[2], a, k); };
+    for (const b of PLOTS) { const t = b.name === 'R3' && T > AGAIN - 1 ? T - AGAIN : T - b.at + 0.4; if (t > 0 && t < 4.6) items.push({ d: P.view([b.x, YT, b.z0 - 60])[2], draw: () => { for (let i = 0; i < 7; i++) { const u = unit(t / 4.6 - 0.03 * i); puffAt(b.x + (i - 3) * 110 * (1 + u), YT + 60 + 160 * u, b.z0 - 40, 190 + 330 * u, 0.62 * sin(u * PI), i); } } }); }
+    if (T > HIT - 0.1 && T < HIT + 11) items.push({ d: P.view([500, YT, -1250])[2], draw: () => { for (let i = 0; i < 18; i++) { const u = unit((T - HIT) / (5 + 5 * noise(i)) - 0.02 * i); if (u > 0) puffAt(lerp(1700, -500, noise(i * 3)) - 300 * u, YT + 80 + 800 * noise(i * 5) * (0.3 + u), -1100, 360 + 820 * u, 0.85 * (1 - u) * min(1, u * 9), i); } } });
+  }
+  // ---- The robot. Its legs are a monument that stands unfinished in 2000; its chest, arms and head are what the kid draws. ----
+  const LOCK = 150.4, frozen = T => T < LOCK ? T : LOCK + 0.55 * (1 - Math.exp(-(T - LOCK) * 1.6)) + max(0, T - 160) * 0.05;
+  const HG = { hips: [0, 241], chest: [0, 252], head: [0, 436], armL: [72, 397], foreL: [88, 305], handL: [87, 236], armR: [-72, 397], foreR: [-88, 305], handR: [-87, 236], legL: [36, 241], legR: [-36, 241] }, UPOF = { head: 'chest', armL: 'chest', armR: 'chest', foreL: 'armL', foreR: 'armR', handL: 'foreL', handR: 'foreR' };
+  // Its face is the season's own: a dark visor with two eyes and a crest, the ones the kid ends up drawing.
+  const faceM = lazy(() => { const dk = mats.plastic('#22303a'), li = mats.paint('#c8f58a', { emit: 0.5 }), gd = mats.paint('#f0c040'), p = (pts, z, d, m) => move(plate0(pts, d, m, { bevel: 0, fan: true }), { at: [0, 0, z] }), mir = pts => pts.map(([x, y]) => [-x, y]).reverse(), eye = [[5, 459], [19, 463], [19, 469], [5, 465]], horn = [[2, 476], [6, 474], [30, 497], [26, 500]]; return join(over(p([[-22, 455], [22, 455], [23, 473], [-23, 473]], -37, 6, dk), 6), over(p(eye, -40, 5, li), 12), over(p(mir(eye), -40, 5, li), 12), p(horn, -30, 8, gd), p(mir(horn), -30, 8, gd)); });
+  // What the belt brings: the middle that was never there. Two plates over the spine, and plates on the thighs.
+  const trap = (y0, y1, w0, w1, z, d, m) => move(plate0([[-w0, y0], [w0, y0], [w1, y1], [-w1, y1]], d, m, { bevel: LITE ? 0 : 3 }), { at: [0, 0, z] });
+  const bellyM = () => join(trap(252, 284, 34, 42, -26, 48, 'red'), trap(288, 318, 42, 50, -28, 52, 'ivory'), trap(322, 336, 46, 46, -22, 44, 'steel'), over(trap(294, 312, 14, 18, -34, 8, 'gold'), 6), trap(226, 250, 52, 40, -24, 46, 'cobalt'));
+  const thighM = d => { const M = plate0([[22, 140], [50, 140], [54, 214], [20, 222]], 10, 'ivory', { bevel: LITE ? 0 : 2.4, fan: true }), q = move(M, { at: [0, 0, -34] }); return d > 0 ? q : mirror(q); };
+  const rigM = lazy(() => robotRig(LITE ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20] : 20, { add: { head: faceM(), hips: bellyM(), legL: thighM(1), legR: thighM(-1) } }));
+  // From chalky stone (0) to armour (1).
+  const looks = new Map();
+  function skin(u, base = '#ece4d0') { const k = round(unit(u) * 24); const id = k + base; if (looks.has(id)) return looks.get(id); const A = robotLook(), o = {}; for (const n in A) { const m = A[n], col = m.col || '#cccccc', l = { frame: 0, steel: -0.12, dark: -0.5, red: -0.04, cobalt: -0.2, ivory: 0.1, gold: 0.05, white: 0.12, green: -0.1, lens: -0.3 }[n] || 0, st = l < 0 ? deep(base, -l) : light(base, l); o[n] = k >= 24 ? m : mats.matte(tint(st, col, k / 24)); } looks.set(id, o); return o; }
+  // The kid's drawing and the statue go by the same numbers: when each piece is there, how wrong it is, when it is put right.
+  const RIGHT = 107.4, SLIP = 91.4, COL = 114.6;
+  const FLEX = { head: [0, 0, 0], armL: [0, 0, 0.74], armR: [0, 0, -0.74], foreL: [0.1, 0, 2.12], foreR: [0.1, 0, -2.12] };
+  function wonky(T) {
+    const r = rise(T, RIGHT, RIGHT + 3.2), sl = rise(T, SLIP + 2.4, SLIP + 3.4) * (1 - r), g = (a, d = 1.6) => { const u = go(T, a, a + d); return u <= 0 ? 0 : 1 - (1 - u) ** 3 + 0.1 * sin(u * PI); };
+    const head = g(63.6, 2.2), chest = g(78.4, 2.4), aR = g(80.4), aL = g(81.6) * (1 - rise(T, SLIP + 2.6, SLIP + 3.6) * (1 - rise(T, RIGHT + 0.6, RIGHT + 2)));
+    return { chest: { s: chest * lerp(0.86, 1, r), r: [0, 0, lerp(-0.07, 0, r)] }, head: { s: head * lerp(1.42, 1, r), r: [0, lerp(0.12, 0, r), lerp(lerp(0.24, -0.62, sl), 0, r)], drop: 1 },
+      armL: { s: aL * lerp(0.62, 1, r), r: [0, 0, lerp(1.5, 0.74, r)] }, foreL: { s: aL * lerp(0.55, 1, r), r: [0.1 * r, 0, lerp(0.35, 2.12, r)] }, handL: { s: aL * lerp(0.8, 1, r), r: [0, 0, 0] },
+      armR: { s: aR * lerp(1.1, 1, r), r: [0, 0, lerp(-0.6, -0.74, r)] }, foreR: { s: aR * lerp(1.16, 1, r), r: [0.1 * r, 0, lerp(-2.3, -2.12, r)] }, handR: { s: aR * lerp(1.5, 1, r), r: [0, 0, 0] } };
+  }
+  // Once the belt is on: a breath, the head goes down to the street, one fist up.
+  const wake = T => rise(T, 157.4, 159.6);
+  function upperAt(T, s) {
+    const q = wonky(T), J = {}, w = wake(T), nod = rise(T, 158.6, 160.4) * 0.3, up1 = rise(T, 159.6, 162.4), tr = T > 128 && T < LOCK ? 0.012 * sin(T * 21) * rise(T, 128, 134) : 0, R0 = turn(0, 0.0, tr);
+    const P0 = { chest: [-0.05 * w, 0.1 * w * sin((T - 158) * 0.5), 0], head: [nod, 0, 0], armR: [0, 0, -0.75 * up1], foreR: [0, 0, 0.95 * up1], armL: [0.25 * w, 0, -0.1 * w], foreL: [0.25 * w, 0, 0.1 * w] };
+    for (const b of ['chest', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR']) {
+      const u = UPOF[b], h = HG[b], k = q[b], r = P0[b] ? add(k.r, P0[b]) : k.r; let at, R;
+      if (!u) { at = [0, BASE + h[1] * S, 0]; R = mul(R0, turn(...r)); } else { const p = J[u], ps = u === 'chest' && q.chest.s < 0.05 ? 0.86 * S : p.scale; at = add(p.at, app(p.R, mulS(sub([h[0], h[1], 0], [HG[u][0], HG[u][1], 0]), ps))); if (k.drop && q.chest.s < 0.86) { const v = unit(q.chest.s / 0.86); at = [lerp(-260, at[0], v), lerp(YT + 190, at[1], v), at[2]]; } R = mul(p.R, turn(...r)); }
+      J[b] = { at, R, scale: S * k.s };
+    }
+    if (s && (s.a || s.dy)) { const Rs = turn(0, 0, s.a); for (const b in J) J[b] = { ...J[b], at: slipP(J[b].at, s), R: mul(Rs, J[b].R) }; }
+    return J;
+  }
+  const mulS = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
+  const paintUp = T => { const c0 = COL + 1.8, o = {}; [['head', 0], ['chest', 0.9], ['armL', 1.6], ['armR', 1.6], ['foreL', 2.3], ['foreR', 2.3], ['handL', 2.9], ['handR', 2.9]].forEach(([b, d]) => { o[b] = 0.62 * rise(T, c0 + d, c0 + d + 1.6) + 0.38 * rise(T, LOCK + 3.4 + d * 0.5, LOCK + 5 + d * 0.5); }); return o; };
+  function statue(items, c, P, T, B, s, only) {
+    if (T < 63.6) return; const J = upperAt(T, s), G = rigM().bones, pu = paintUp(T);
+    items.push({ d: P.view([0, YT + 1000, -120])[2], draw: () => { const f = []; for (const b in J) { if (only && !only.includes(b) || J[b].scale < 0.6 || !G[b]) continue; f.push(...faces(c, P, G[b], J[b], B, { look: skin(pu[b]) })); } paint(f);
+      const wr = 1 - rise(T, RIGHT, RIGHT + 1.4); if (wr > 0.02 && J.head.scale > 1) for (const [x, y, r] of [[13, 30, 13], [-13, 27, 6]]) { const q = P.proj(at3(J.head.at, J.head.R, J.head.scale, [x, y, -42])); if (q) { const k = P.f / q[2] * J.head.scale * r * wr; disc(c, q[0], q[1], k, '#3a332c'); disc(c, q[0] - k * 0.25, q[1] - k * 0.25, k * 0.35, '#fbf6e6'); } }
+      const e = rise(T, 157.2, 159); for (const d of sides) { const j = J.head, y = eyeAt(d), q = P.proj(at3(j.at, j.R, j.scale, y)), fw = app(j.R, [0, 0, -1]); if (!q || fw[2] > -0.2) continue; if (e > 0) { const r = P.f / q[2]; glow(c, q[0], q[1], 420 * r, '#c8ff8a', 0.75 * e); disc(c, q[0], q[1], 34 * r * e, '#f4ffdc'); } } } });
+  }
+  const eyeAt = d => [d * 12, 28, -42];
+  // The legs, as concrete, on their plinth; from the belt down they turn to armour.
+  function legsJ() { return rigM().solve({ y: BASE, scale: S }, {}); }
+  const legsJ0 = lazy(legsJ);
+  function monument(items, c, P, T, B, hipsToo) {
+    const G = rigM().bones, J = legsJ0(), m = M1(), pl = (b, d) => rise(T, LOCK + 2.6 + d, LOCK + 4.4 + d), day = P.view([0, 1500, 0])[2], back1 = 1e5;
+    items.push({ d: nearBox(P, { x0: -1240, x1: 1240, z0: -960, z1: 860 }) + 1e5, draw: () => { // the plinth: three steps of concrete
+      for (const [x, z0, z1, y0, y1] of [[1240, -960, 860, 0, 420], [1120, -860, 780, 420, 840], [1000, -760, 700, 840, BASE]]) { const n = outside(P) ? 1 : 7, L = list(n, i => i).sort((a, b) => abs((b + 0.5) / n * 2 * x - x - P.pos[0]) - abs((a + 0.5) / n * 2 * x - x - P.pos[0])); for (const i of L) boxA(c, P, lerp(-x, x, i / n), lerp(-x, x, (i + 1) / n), y0, y1, z0, z1, y0 === 420 ? m.conc2 : m.concrete, B); } } });
+    items.push({ d: nearBox(P, { x0: -1000, x1: 1000, z0: -760, z1: 700 }) + back1 - 1, legs: true, draw: () => { const f = []; for (const [b, d] of [['footL', 2.2], ['footR', 2.2], ['shinL', 1.2], ['shinR', 1.2], ['legL', 0.2], ['legR', 0.2]]) if (G[b]) f.push(...faces(c, P, G[b], J[b], B, { look: skin(pl(b, d), '#b8b2a4') }));
+      if (hipsToo && T > LOCK) f.push(...faces(c, P, G.hips, { ...J.hips, scale: S * (0.2 + 0.8 * rise(T, LOCK, LOCK + 0.8)) }, B, { look: skin(rise(T, LOCK + 1.6, LOCK + 3)) })); paint(f);
+      if (T < LOCK + 1) for (const d of sides) for (let i = 0; i < 9; i++) { const x = d * 36 * S + (i % 3 - 1) * 170, z = (floor(i / 3) - 1) * 130; seg(c, P, [x, N - 40, z], [x + 30 * sin(i * 5), N + 90 + 90 * noise(i + d), z + 26 * cos(i * 3)], '#7a4a34', max(1, 22 * P.f / day)); } } });
+    scaffold(items, c, P, T);
+  }
+  // Scaffolding up to the knees and a crane that has not moved for years. They come down when the giant wakes.
+  function scaffold(items, c, P, T) {
+    const f = max(0, T - LOCK - 4.6), dropY = f > 0 ? 900 * f * f : 0; if (dropY > 5200) return; const lw = 13 * P.f / max(300, P.view([0, 1500, -800])[2]), col = tint('#a8763c', '#3a2c44', 0.5 * late(T));
+    items.push({ d: nearBox(P, { x0: -1000, x1: 1000, z0: -760, z1: 700 }) + 1e5 - 2, draw: () => {
+      const L = (a, b, w = 1, k = col) => { if (dropY) { a = [a[0], a[1] - dropY * (0.7 + 0.5 * noise(a[0] + a[1])), a[2]]; b = [b[0], b[1] - dropY * (0.7 + 0.5 * noise(b[0] + b[1])), b[2]]; if (a[1] < 40 && b[1] < 40) return; } seg(c, P, a, b, k, max(0.7, lw * w)); };
+      for (const d of sides) { const xs = [-420, -140, 140, 420].map(x => d * 520 + x); for (const x of xs) L([x, BASE, -640], [x, 3050, -640]); for (let y = BASE + 260; y < 3060; y += 380) { L([xs[0], y, -640], [xs[3], y, -640]); if (P.pos[1] > y - 900) flat(c, P, [[xs[0], y - dropY, -640], [xs[3], y - dropY, -640], [xs[3], y - dropY, -520], [xs[0], y - dropY, -520]], '#8a6a48'); } for (let i = 0; i < 4; i++) L([xs[i % 3], BASE + 260 + i * 380, -640], [xs[i % 3 + 1], BASE + 640 + i * 380, -640], 0.7);
+        if (!dropY) flat(c, P, [[xs[1], 2160, -646], [xs[3], 2160, -646], [xs[3], 1420, -646], [xs[1], 1400, -646]].map((p, i) => [p[0], p[1], p[2] - (i > 1 ? 40 * sin(T * 0.9 + p[0]) : 0)]), rgba(tint('#5fa0b0', '#25405c', late(T)), 0.7)); } } });
+    if (!dropY) items.push({ d: nearBox(P, { x0: 1000, x1: 1240, z0: 740, z1: 860 }) + 1e5 + 1, draw: () => { const k = tint('#d8a03c', '#4a3c50', 0.55 * late(T)), x = 1180, z = 800, q = max(0.8, 20 * P.f / max(400, P.view([x, 2000, z])[2])); for (const d of sides) { seg(c, P, [x + d * 60, 0, z], [x + d * 60, 3500, z], k, q); for (let y = 100; y < 3400; y += 300) seg(c, P, [x - d * 60, y, z], [x + d * 60, y + 300, z], k, q * 0.5); } seg(c, P, [x + 420, 3500, z], [x - 1240, 3500, z], k, q * 1.2); seg(c, P, [x + 420, 3500, z], [x, 3760, z], k, q * 0.6); seg(c, P, [x - 1240, 3500, z], [x, 3760, z], k, q * 0.6); seg(c, P, [x, 3500, z], [x, 3760, z], k, q); const sw = 40 * sin(T * 0.7); seg(c, P, [x - 1000, 3500, z], [x - 1000 + sw, 2700, z], '#3c3640', q * 0.4); } });
+  }
+  // ---- The tree that the sprout is a thousand years later. ----
+  const TREE = lazy(() => {
+    const L = [], grow = (p, dir, len, w, t0, lv, seed) => { const pts = [p]; let q = p, d = dir; for (let i = 1; i <= 6; i++) { d = norm(add(d, [0.26 * (noise(seed + i * 3) - 0.5), 0.07, 0.26 * (noise(seed + i * 5) - 0.5)])); q = add(q, mulS(d, len / 6)); pts.push(q); } L.push({ pts, w, t0, dur: 1.7 - lv * 0.25, lv }); if (lv < 3) { const n = lv ? 2 : 4; for (let i = 0; i < n; i++) { const a = i / n * tau + seed, k = lv ? 0.75 : 0.95; grow(pts[lv ? 6 : 3 + min(3, i)], norm([d[0] * 0.4 + cos(a) * k - 0.2, 0.62, d[2] * 0.4 + sin(a) * k * 0.7 - 0.05]), len * 0.56, w * 0.56, t0 + 1.0 - lv * 0.18 + 0.12 * i, lv + 1, seed * 1.7 + i * 11); } } };
+    grow([-1290, YT - 40, -1200], norm([-0.32, 1, 0.02]), 980, 250, 0, 0, 3); const tips = L.filter(l => l.lv >= 2).map((l, i) => ({ p: l.pts[6], r: 300 + 210 * noise(i * 7), t0: l.t0 + 0.7, k: i })); return { L, tips };
+  });
+  const leafP = lazy(() => [['#d8f08a', '#7cc048', '#2f6a3c'], ['#c4e878', '#5fa844', '#24583a'], ['#f0f4a0', '#96cc50', '#3a7a3c']].map(([hi, mid1, lo], k) => puff(61 + k * 9, { hi, mid: mid1, lo, from: [-0.6, -0.8], size: LITE ? 128 : 192, lobes: 60 })));
+  const TT = 43;
+  function tree(items, c, P, T, s) {
+    if (T < TT) return; const t = T - TT, D = P.view([-1500, YT, -1240])[2], Q = p => P.proj(slipP(p, s)), k1 = P.f / D, sw = p => add(p, [14 * sin(T * 0.8 + p[1] * 0.002) * unit((p[1] - YT) / 1400), 0, 0]);
+    items.push({ d: D - 40, draw: () => {
+      const tr = TREE(), dk = tint('#4a3a2c', '#1c3a40', 0.4 * (1 - bright(T)));
+      for (const pass of [0, 1]) for (const l of tr.L) { const u = go(t, l.t0, l.t0 + l.dur); if (u <= 0) continue; const e = 1 - (1 - u) ** 2, n = e * 6, q = []; for (let i = 0; i <= 6; i++) { if (i > n + 1) break; const p = i <= n ? l.pts[i] : mid(l.pts[i - 1], l.pts[i], n - i + 1), a = Q(sw(p)); if (a) q.push([a[0], a[1], max(0.6, l.w * k1 * (1 - i / 6 * 0.5) * (0.35 + 0.65 * e) * (i > n ? 0.5 : 1))]); } if (q.length < 2) continue;
+        const A = [], Z = [], f = pass ? 0.34 : 0.5; q.forEach((p, i) => { const a = q[max(0, i - 1)], b = q[min(q.length - 1, i + 1)], L1 = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L1, ny = (b[0] - a[0]) / L1; const o = pass ? -0.13 * p[2] * Math.sign(nx || 1) : 0; A.push([p[0] + nx * p[2] * f + (pass ? -abs(o) : 0), p[1] + ny * p[2] * f]); Z.push([p[0] - nx * p[2] * (pass ? 0.12 : f) - (pass ? abs(o) : 0), p[1] - ny * p[2] * (pass ? 0.12 : f)]); }); poly(c, [...A, ...Z.reverse()], pass ? light(dk, 0.24) : dk); }
+      // roots grip the broken street
+      if (t > 0.4) for (let i = 0; i < 7; i++) { const a = i / 7 * tau, r = 420 * rise(t, 0.4, 2.4) * (0.7 + 0.5 * noise(i)), p = Q([-1290, YT + 150, -1200]), q = Q([-1290 + cos(a) * r * 0.5, YT + 60, -1200 + sin(a) * r * 0.4]), e = Q([-1290 + cos(a) * r, YT + 4, -1200 + sin(a) * r * 0.7]); if (p && q && e) { line(c, [p, q], dk, 80 * k1); line(c, [q, e], dk, 46 * k1); } }
+      const L = [...tr.tips].sort((a, b) => b.p[2] - a.p[2]); for (const f of L) { if (LITE && f.k % 3 === 2) continue; const u = go(t, f.t0, f.t0 + 1.5); if (u <= 0) continue; const e = 1 - (1 - u) ** 3 + 0.12 * sin(u * PI), p = Q(sw(f.p)); if (p) billow(c, leafP()[f.k % 3], p[0], p[1], f.r * (LITE ? 1.18 : 1) * e * k1, 0.96, 0.05 * sin(T * 0.6 + f.k)); }
+    } });
+    // the leaves it shakes loose as it opens
+    if (t > 2 && t < 12) items.push({ d: D - 700, draw: () => { for (let i = 0; i < some(90, 0.6); i++) { const u = (t - 2.2 - 1.8 * noise(i)) / (4 + 3 * noise(i + 5)); if (u <= 0 || u >= 1) continue; const a = noise(i * 3) * tau, r = 500 + 1500 * noise(i * 7), p = Q([-1800 + cos(a) * r * (1 - (1 - u) ** 2) + 160 * sin(u * 7 + i), YT + 1300 + sin(a) * r * 0.7 * (1 - (1 - u) ** 2) - 1500 * u * u, -1300 - 500 * noise(i)]); if (p) { c.save(); c.translate(p[0], p[1]); c.rotate(u * 9 + i); c.scale(1, 0.3 + 0.7 * abs(cos(u * 8 + i))); disc(c, 0, 0, (28 + 26 * noise(i + 2)) * k1 * 1.2, ['#a7e571', '#6cbc4c', '#e4f49a'][i % 3]); c.restore(); } } } });
+  }
+  // ---- The ring road round the statue: twelve slabs that the city of 3000 sets in the air, and in the end its belt. ----
+  const RING0 = 1250, ringAt = T => { // [radius, height, tilt]
+    const u = rise(T, 137.5, 148.8), y = YT + 900, k = go(T, 149.2, LOCK); if (T < 137.5) return [RING0, y, 0]; const h = lerp(lerp(y, y + 160, rise(T, 137.5, 139.5)), N + 24, rise(T, 139.8, 148.8)), r = lerp(RING0, 1040, unit((y + 160 - h) / 900)); return [lerp(r, 856, k * k), h - 24 * k, 0.07 * sin(u * PI) * sin(T * 1.3)]; };
+  const slabM = lazy(() => { const w = 2 * RING0 * sin(PI / 12) * 1.03, wh = mats.paint('#eef2e6'), st = mats.metal('#8fa0a4', { metal: 0.5 }), dk = mats.paint('#256576'), li = mats.glow ? mats.glow('#b8f07a') : mats.paint('#b8f07a', { emit: 0.8 }); return join(box(w, 170, 90, wh), move(block0(w * 0.98, 60, 30, dk, { bevel: 0 }), { at: [0, -34, -52] }), over(move(block0(w * 0.9, 20, 8, li, { bevel: 0 }), { at: [0, -20, -70] }), 6), box(w, 30, 130, st, [0, 98, -6]), box(w, 30, 130, st, [0, -98, -6])); });
+  // The buckle: part 21's round hub, a season's hourglass in it.
+  const buckleM = lazy(() => { const st = mats.metal('#d4dadc', { metal: 0.5 }), dk = mats.paint('#256576'), rd = mats.paint('#c8312e'), li = mats.paint('#c4f58a', { emit: 0.7 }), front1 = (pts, z, d, m) => move(plate0(pts, d, m, { bevel: 0, fan: true }), { at: [0, 0, z] }), ring1 = (r, n = LITE ? 16 : 28) => list(n, i => [r * cos(-i / n * tau), r * sin(-i / n * tau)]).reverse(); return join(front1(ring1(330), -120, 130, st), over(front1(ring1(270), -150, 60, dk), 8), over(front1([[-150, 190], [150, 190], [0, 0]].reverse(), -175, 40, li), 16), over(front1([[0, 0], [150, -190], [-150, -190]].reverse(), -175, 40, li), 16), ...sides.map(d => box(170, 330, 90, rd, [d * 390, 0, -70]))); });
+  function ringRoad(items, c, P, T, B, s) {
+    if (T < 78.8) return; const [r, y, tl] = ringAt(T), big = lerp(1, 1.3, rise(T, 143, 149)), down1 = T > 137.5, s1 = down1 ? { dy: (s?.dy || 0) * (1 - rise(T, 139, 146)), a: (s?.a || 0) * (1 - rise(T, 139, 146)) } : s, bump = T > LOCK ? 0.03 * sin(min(1, (T - LOCK) * 4) * PI) : 0;
+    for (let i = 0; i < 12; i++) {
+      const a = -PI / 2 + i / 12 * tau, buck = i === 0, t0 = 78.8 + ((i * 5) % 12) * 0.42, u = go(T, t0, t0 + 1.5); if (u <= 0) continue; const e = 1 - (1 - u) ** 3, hitBy = i === 3 || i === 2, k = hitBy ? hold(T, HIT + 0.1, HIT + 0.7, 109.4, 111) : 0, rr = r * (1 + bump) + (i % 2 ? -46 : 0) * unit((RING0 - r) / 200) + 900 * (1 - e);
+      const TX = turn(0.26 * (1 - rise(T, 139.5, 146)) + tl, 0, 0), tip = p => add([0, y, 0], app(TX, sub(p, [0, y, 0]))), at = tip([cos(a) * rr, y + 1100 * (1 - e) * (i % 2 ? 1 : -0.4) - 330 * k, sin(a) * rr]), R1 = mul(mul(turn(0, 0, s1?.a || 0), TX), mul(turn(0, -a - PI / 2, 0), turn((1 - e) * 2 + 0.5 * k, (1 - e) * 1.5, 0.24 * k * (i === 3 ? 1 : -1)))), p = slipP(at, s1);
+      items.push({ d: P.view(p)[2] - (buck ? 200 : 0), draw: () => { paint(faces(c, P, slabM(), { at: p, R: R1, scale: big }, B)); if (buck) paint(faces(c, P, buckleM(), { at: slipP(tip([0, y + 1100 * (1 - e) * -0.4, -rr - 30]), s1), R: R1, scale: 0.62 * big ** 1.4 }, B)); } });
+    }
+    // the light that runs round it when it locks, and the thud it comes in with
+    if (T > LOCK) items.push({ d: P.view([0, y, -r])[2] - 300, draw: () => { const u = T - LOCK, q = P.proj([0, N, -r - 60]); if (!q) return; const k = P.f / q[2]; lay(c, () => { glow(c, q[0], q[1], 1500 * k, '#c8ff9a', 0.8 * hold(u, 0, 0.5, 3, 7) + 0.18); const w = rise(u, 0.1, 1.7); for (const d of sides) { const L = arc(P, r + 80, N - 20, true, null, 24); if (L.length > 4) { const m = (L.length - 1) / 2, n = m * w, z = []; for (let i = 0; i <= n; i++) z.push(L[round(m + d * i)]); if (z.length > 1) { line(c, z, rgba('#e4ffb8', 0.85 * (1 - 0.6 * rise(u, 2, 6))), 7); } } } }); } });
+  }
+  // ---- Traffic of 3000: it starts as one paper plane. ----
+  const LANES = [[1950, 1700, 1900, 0.05, 0.13, 15, 78.4], [2150, 1900, 2350, -0.07, -0.1, 15, 79.6], [1500, 1350, 2900, 0.1, 0.17, 12, 80.6], [2250, 2100, 1250, 0.03, -0.12, 15, 81.6], [1800, 1500, 3250, -0.05, 0.12, 10, 83]];
+  function traffic(items, c, P, T, s) {
+    if (T < 78.4) return; const W = T < 126 ? T : 126 + 2.6 * (1 - Math.exp(-(T - 126) * 0.4)) + max(0, frozen(T) - 131) * (T > LOCK ? 0.4 : 0.16), scare = hold(T, 95.4, 97, 100, 105), tug = rise(T, 134.6, 138) * (1 - rise(T, LOCK + 2, LOCK + 7)), [rr, ry] = ringAt(T), L = [];
+    LANES.forEach(([rx, rz, y, tl, sp, n0, t0], j) => { const n = some(n0, 0.7), open1 = go(T, t0, t0 + 3.4); for (let i = 0; i < n; i++) { if (i / n > open1) break; const at = (w, sc) => { const a = (i + 0.4 * noise(i + j * 20)) / n * tau + w * sp * 2; return [cos(a) * rx * (1 + sc * 0.12 * (noise(i * 3 + j) - 0.3)), YT + y + tl * rx * cos(a) + sc * 900 * (noise(i * 7 + j * 5) - 0.4), sin(a) * rz]; };
+      let p = at(W, scare), q = at(W - (T < LOCK ? 0.6 : 0.36) * (1 + scare), scare); if (tug > 0 && (i + j) % 3 === 0) { const a = (i * 7 + j * 3) / 12 * tau, z = [cos(a) * (rr + 170), ry + 150 + 40 * sin(T * 3 + i), sin(a) * (rr + 170)]; p = mid(p, z, tug); q = add(p, [-90 * sin(a) * (1 - tug * 0.6), 30, 90 * cos(a) * (1 - tug * 0.6)]); } L.push([slipP(p, s), slipP(q, s), j]); } });
+    for (const [p, q, j] of L) { const v = P.view(p)[2]; items.push({ d: v, draw: () => { const a = P.proj(p), b = P.proj(q); if (!a || !b) return; const k = P.f / a[2]; c.lineCap = 'round'; line(c, [b, a], rgba(['#bff58a', '#ffe08a', '#9af0e4', '#ffb87a', '#e4ffc4'][j], 0.7), 54 * k); line(c, [mid2D(b, a, 0.55), a], '#fffdf0', 62 * k); disc(c, a[0], a[1], 40 * k, white); } }); }
+  }
+  const mid2D = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+  // ---- The ground of 3000: a slab with a hole in it, and under it the sand of a thousand years with today's street in it. ----
+  const HOLE = 1130, drained = T => rise(T, 130.4, 146);
+  function ground3(c, P, T, s) {
+    const u = bright(T), far = arc(P, FLOOR - 150, YT, false, s), nr = arc(P, FLOOR - 150, YT, true, s); if (P.pos[1] > YT && far.length && nr.length) { c.beginPath(); trace(c, far); trace(c, [...nr].reverse(), false); c.closePath(); c.fillStyle = lerpC(u, '#7a6a4e', '#8a9a6a', '#a8c088'); c.fill();
+      const W2 = tint('#5c5444', '#e0ecd4', u), z = q => slipP(q, s); flat(c, P, [[-1300, YT, -1720], [1300, YT, -1720], [1650, YT, -1360], [-1650, YT, -1360]].map(z), W2); if (drained(T) > 0.1) { const q = arc(P, HOLE, YT, false, s), w = arc(P, HOLE, YT, true, s); c.beginPath(); trace(c, q); trace(c, [...w].reverse(), false); c.closePath(); c.fillStyle = rgba('#241c18', unit(drained(T) * 3)); c.fill(); } }
+  }
+  const STRATA = [[60, 200, '#6a4c30'], [200, 340, '#a8783e'], [340, 470, '#7c5a38'], [470, 590, '#c2904a'], [590, 612, '#4a4440'], [612, 700, '#8e7650']];
+  function bowl(c, P, T, s, [L0, R0]) {
+    const dr = drained(T), top = lerp(700, 70, dr), at = (r, y, near) => arc(P, r, N + y, near, s), band = (a, b, col) => { const A = at(rAt(a) - 8, a, true), B1 = at(rAt(b) - 8, b, true); if (A.length < 4 || B1.length < 4) return; const l = [], r = []; for (let i = 1; i < 4; i++) { const h = lerp(a, b, i / 4), q = at(rAt(h) - 8, h, true); if (q.length) { l.push(q[0]); r.push(q[q.length - 1]); } } c.beginPath(); trace(c, B1); trace(c, [...r].reverse(), false); trace(c, [...A].reverse(), false); trace(c, l, false); c.closePath(); const x0 = B1[0][0], x1 = B1[B1.length - 1][0], g = c.createLinearGradient(x0, 0, x1, 0), k = tint(col, '#16282c', 0.3 * (1 - bright(T))); g.addColorStop(0, deep(k, 0.5)); g.addColorStop(0.28, light(k, 0.16)); g.addColorStop(0.55, k); g.addColorStop(1, deep(k, 0.62)); c.fillStyle = g; c.fill(); };
+    if (dr < 1) { for (const [a, b, col] of STRATA) if (a < top) band(a, min(b, top), col);
+      // grains in it, and what is left of our street: a sign, a wheel, a bottle
+      for (let i = 0; i < some(90, 0.6); i++) { const h = 80 + 600 * noise(i * 3); if (h > top - 10) continue; const a = PI + (noise(i * 7) - 0.5) * 2.7 + atan2(P.pos[0], -P.pos[2]) * -1, r = rAt(h) - 4, p = P.proj(slipP([r * sin(a), N + h, r * cos(a)], s)); if (p) grain(c, p[0], p[1], (10 + 16 * noise(i)) * P.f / p[2] * 1.2, i, 0.8); }
+      const rel = (x, h, f) => { if (h > top - 40) return; const r = rAt(h), p = P.proj(slipP([x, N + h, -sqrt(max(0, r * r - x * x))], s)); if (p) { c.save(); c.translate(p[0], p[1]); const k = P.f / p[2]; c.scale(k, k); f(); c.restore(); } };
+      rel(-900, 400, () => { c.rotate(0.5); line(c, [[0, 130], [0, -60]], '#6a6a66', 16); disc(c, 0, -80, 62, '#c84a3a'); disc(c, 0, -80, 44, '#e8e0cc'); line(c, [[-30, -80], [30, -80]], '#c84a3a', 16); }); rel(640, 360, () => { c.lineWidth = 12; c.strokeStyle = '#3c3a38'; c.beginPath(); c.arc(0, 0, 80, 0, tau); c.stroke(); for (let i = 0; i < 4; i++) line(c, [[80 * cos(i * 0.785), 80 * sin(i * 0.785)], [-80 * cos(i * 0.785), -80 * sin(i * 0.785)]], '#5a5650', 4); }); rel(1250, 520, () => { c.rotate(-0.4); c.fillStyle = '#7fb4a8'; c.fillRect(-60, -34, 120, 68); c.fillStyle = '#4a5a58'; c.fillRect(-48, -24, 66, 48); }); }
+    // the slab's own edge
+    const A = at(rAt(700) - 6, 700, true), B1 = at(rAt(640) - 6, 640, true); if (A.length > 3 && B1.length > 3) { c.beginPath(); trace(c, A); trace(c, [...B1].reverse(), false); c.closePath(); const g = c.createLinearGradient(A[0][0], 0, A[A.length - 1][0], 0), k = lerpC(bright(T), '#6e6656', '#a8ac94', '#e8eedc'); g.addColorStop(0, deep(k, 0.4)); g.addColorStop(0.3, k); g.addColorStop(1, deep(k, 0.5)); c.fillStyle = g; c.fill(); }
+  }
+  // Today's sand: it lies along the glass, less of it after every change, until there is none.
+  const supply = T => 1 - 0.2 * rise(T, 34, 46) - 0.26 * rise(T, 59, 69) - 0.24 * rise(T, 75, 84) - 0.08 * rise(T, 91, 95) - 0.22 * rise(T, 104, 121);
+  function drifts(c, P, T, near) {
+    const u = supply(T); if (u <= 0.02) return; const n = LITE ? 18 : 30, a0 = atan2(P.pos[0], P.pos[2]), H = a => { const f = 0.5 - 0.5 * cos(a - PI); return (70 + 640 * f ** 0.8 * (0.75 + 0.35 * sin(a * 3 + 1))) * u; }, W1 = a => 260 + 240 * (0.5 - 0.5 * cos(a - PI)); // low in front, high behind
+    const top = [], foot = []; for (let i = 0; i <= n; i++) { const a = near ? a0 + PI / 2 - i / n * PI : a0 + PI / 2 + i / n * PI, h = H(a), p = P.proj([(rAt(4700 - h) - 14) * sin(a), h, (rAt(4700 - h) - 14) * cos(a)]), q = P.proj([(near ? FLOOR + 10 : FLOOR - W1(a) * u) * sin(a), 0, (near ? FLOOR + 10 : FLOOR - W1(a) * u) * cos(a)]); if (p && q) { top.push(p); foot.push(q); } }
+    if (top.length < 4) return; c.beginPath(); trace(c, top); trace(c, [...foot].reverse(), false); c.closePath(); const g = c.createLinearGradient(top[0][0], 0, top[top.length - 1][0], 0), k = tint('#e8b458', '#7a5a78', 0.5 * late(T) + 0.15 * dusk(T)); g.addColorStop(0, deep(k, 0.25)); g.addColorStop(0.3, light(k, 0.28)); g.addColorStop(0.7, k); g.addColorStop(1, deep(k, 0.42)); c.fillStyle = g; c.fill(); line(c, top, rgba('#fff0c0', 0.5), 2);
+  }
+  // ---- The neck gives way: cracks, splinters, and the sand of 3000 pours down through it. ----
+  const CRACKS = lazy(() => list(9, i => { let a = PI + (i - 4) * 0.3, h = 30 * sin(i * 5); const q = [[a, h]]; for (let k = 0; k < 9; k++) { a += (noise(i * 7 + k) - 0.5) * 0.42; h += (i % 2 ? 1 : -1) * (30 + 70 * noise(i * 11 + k)); q.push([a, h]); } return q; }));
+  function cracks(c, P, T, s) { const u = rise(T, 126.8, 133.5); if (u <= 0 || T > 140) return; const al = 1 - rise(T, 134, 139); CRACKS().forEach((q, i) => { const n = clamp(u * 1.5 - i * 0.055, 0, 1) * (q.length - 1); if (n <= 0) return; const L = []; for (let k = 0; k <= n + 1 && k < q.length; k++) { const w = k <= n ? q[k] : [lerp(q[k - 1][0], q[k][0], n - k + 1), lerp(q[k - 1][1], q[k][1], n - k + 1)], r = rAt(abs(w[1])) + 6, p = P.proj(slipP([r * sin(w[0]), N + w[1], r * cos(w[0])], w[1] > 0 ? s : null)); if (p) L.push(p); } if (L.length > 1) { line(c, L, rgba('#0f3a40', 0.6 * al), 6); line(c, L, rgba(white, 0.95 * al), 2.6); } }); }
+  const SHARDS = lazy(() => list(some(46, 0.7), i => { const a = noise(i * 3) * tau, r0 = 830; return { a, r0, h: (noise(i * 5) - 0.5) * 300, t0: lerp(133.2, 149.6, (i / 46) ** 0.8), v: 120 + 260 * noise(i * 7), up: 160 * noise(i * 9), sz: 60 + 130 * noise(i * 11), q: list(3 + i % 2, k => [cos(k * 1.9 + i) * (0.7 + 0.5 * noise(i + k)), sin(k * 1.9 + i) * (0.7 + 0.5 * noise(i * 2 + k))]) }; }));
+  function shards(c, P, T, near) { if (T < 133.2) return; const W = frozen(T), al = 1 - rise(T, 163, 166); if (al <= 0) return; for (const q of SHARDS()) { const t = W - q.t0; if (t <= 0) continue; const r = q.r0 + q.v * t, y = N + q.h + q.up * t - 260 * t * t, x = r * sin(q.a), z = r * cos(q.a); if (y < 0 || z < 0 !== near) continue; const p = P.proj([x, y, z]); if (!p) continue; const k = P.f / p[2] * q.sz, an = t * (1 + q.v * 0.008), sq = 0.35 + 0.65 * abs(cos(t * 1.7 + q.a)), v = q.q.map(([a, b]) => { const X2 = a * cos(an) - b * sin(an), Y2 = a * sin(an) + b * cos(an); return [p[0] + X2 * k, p[1] + Y2 * k * sq]; }); poly(c, v, rgba('#c8fff0', 0.42 * al)); line(c, [...v, v[0]], rgba(white, 0.85 * al), 1.6); } }
+  const POUR = [130.6, LOCK];
+  function pour(c, P, T, near = true) {
+    if (T < POUR[0]) return; const W = frozen(T), al = 1 - 0.5 * rise(T, 176, 186), on = rise(T, POUR[0], 134) * (1 - rise(T, LOCK, LOCK + 0.7)), g = 900, low = go(T, POUR[0], POUR[0] + 3);
+    if (on > 0.01) { const y1 = lerp(N, BASE - 40, low * low), w = 70 + 170 * rise(T, 131, 140), a = P.proj([0, N + 200, 0]), b = P.proj([0, y1, 0]); if (a && b) { const wa = w * P.f / a[2], wb = w * 1.9 * P.f / b[2], x = (a[0] + b[0]) / 2, gr = c.createLinearGradient(x - wb, 0, x + wb, 0); gr.addColorStop(0, rgba('#b87c34', 0)); gr.addColorStop(0.25, rgba('#dc9c44', 0.55 * on)); gr.addColorStop(0.42, rgba('#ffe09a', 0.8 * on)); gr.addColorStop(0.7, rgba('#d08e3c', 0.6 * on)); gr.addColorStop(1, rgba('#8a5424', 0)); poly(c, [[a[0] - wa, a[1]], [a[0] + wa, a[1]], [b[0] + wb, b[1]], [b[0] - wb, b[1]]], gr); for (let i = 0; i < 22; i++) { const u = frac(noise(i * 3) + W * (0.5 + 0.3 * noise(i))), v = min(1, u + 0.12 + 0.16 * noise(i * 5)), x = (noise(i * 7) - 0.5) * 1.7; line(c, [[a[0] + x * lerp(wa, wb, u), lerp(a[1], b[1], u)], [a[0] + x * lerp(wa, wb, v), lerp(a[1], b[1], v)]], rgba(i % 3 ? '#fff0bc' : '#a06a2c', 0.5 * on), 2 + 4 * noise(i)); } if (near && low >= 1) for (let i = 0; i < 9; i++) { const u = frac(W * 0.4 + i / 9), p = P.proj([(i - 4) * 190 * (0.6 + u), BASE + 30 + 260 * u, -500]); if (p) billow(c, dustP()[i % 3], p[0], p[1], (170 + 330 * u) * P.f / p[2], 0.6 * on * sin(u * PI), i); } } }
+    const n = some(640, 0.6); for (let i = 0; i < n; i++) { const dur = 2.9 + 0.6 * noise(i * 3), ph = noise(i * 7) * dur, k0 = floor((W - POUR[0] - ph) / dur); if (W - POUR[0] - ph < 0) continue; const t = W - POUR[0] - ph - k0 * dur, sd = i * 13 + k0 * 7, an = noise(sd) * tau, big = noise(i * 5), r = 60 + (70 + 1150 * noise(sd + 3) ** 1.6) * t * 0.62; let y = N + 120 - g * t * t / 2 * (0.8 + 0.4 * noise(sd + 1)); const x = cos(an) * r, z = sin(an) * r - 0.0 * r; if (y < 30) { const f = (30 - y) / 700; y = 30 + 260 * sin(min(1, f) * PI) * noise(sd + 2); if (f > 1) continue; } if ((z < 0) !== near) continue; const p = near1(P, [x * (y < 1300 ? 1.5 : 1), y, z * (y < 1300 ? 1.7 : 1)]); if (!p) continue; grain(c, p[0], p[1], min(26, (26 + 52 * big) * P.f / p[2]), i, al, T < LOCK ? t * 5 + i : i); }
+  }
+  // ---- People: a kid who draws, a woman who mends the lamp, a girl with a paper plane. ----
+  const HEAD = 1.36, folk = lazy(() => {
+    const mop = mats.plastic('#3a2216'), spikes = join(...[[0, 25, 1, 0.1, 0], [6, 23, -2, 0.25, -0.75], [-6, 23, -2, 0.25, 0.75], [4, 24, 6, -0.7, -0.4], [-4, 24, 6, -0.7, 0.4], [8.4, 17, 3, 0, -1.3], [-8.4, 17, 3, 0, 1.3], [0, 18, 10, -1.35, 0], [3, 22, -8, 1.25, -0.25], [-3.6, 22, -8, 1.3, 0.3]].map(([x, y, z, a, b]) => move(lathe0([[4.8, 0], [2.9, 5], [0, 9]], LITE ? 4 : 6, mop), { at: [x, y, z], turn: [a, 0, b] })));
+    const tails = join(...sides.map(s => tube0([[s * 8, 17, 5], [s * 15, 14, 7], [s * 16, 3, 8], [s * 14, -5, 6]], u => 4.4 - 2.6 * u, LITE ? 5 : 7, mats.plastic('#1f1512'))), ...sides.map(s => move(ball0(2.4, mats.paint('#f07a5a'), 6, 4), { at: [s * 10, 16.6, 6] })));
+    const chalkM = move(lathe0([[0, 0], [1.7, 0.2], [1.9, 11], [0, 11.4]], 7, mats.matte('#ffffff')), { at: [0, -12, -5], turn: [-1.9, 0, 0] });
+    const young = (F, bx, ty, h = HEAD) => { for (const q of [0, 1]) for (const p of F.parts({}, {}, q)) { const k = p.b === 'head' ? h : p.b.startsWith('foot') ? 1.16 : 0; if (k) for (const v of p.M.V) { if (p.b === 'head') { v[0] *= k / bx; v[1] *= k / ty; v[2] *= k / bx; } else { v[0] *= k; v[2] *= k; } } } F.hd = h; return F; };
+    return {
+      kid: young(figure('person', { look: { skin: '#eab890', hair: '#3a2216', jacket: '#a4d04e', lapel: '#7fae38', shirt: '#fbf6e6', tie: '#fbf6e6', trousers: '#3d5c80', shoe: '#e4563a' }, drop: ['badge', 'cap', 'face'], add: { head: spikes, handR: chalkM }, tall: 0.62, build: 0.62 }), 0.62, 0.62, 1.14),
+      fixer: young(figure('person', { look: { skin: '#c98f68', hair: '#2a1a14', jacket: '#3f74ac', lapel: '#f0e25a', shirt: '#f0e25a', tie: '#3f74ac', trousers: '#34587e', shoe: '#6a4a34', cap: '#f2c22e', peak: '#d8a41c' }, drop: ['badge', 'face'], tall: 0.92, build: 0.86 }), 0.86, 0.92, 1.06),
+      girl: young(figure('person', { look: { skin: '#f2c6a2', hair: '#1f1512', jacket: '#f4efe2', lapel: '#4a6a9a', shirt: '#4a6a9a', tie: '#d8463a', trousers: '#4a6a9a', shoe: '#5a3a30' }, drop: ['badge', 'cap', 'face'], add: { head: tails }, tall: 0.72, build: 0.68 }), 0.68, 0.72, 0.98)
+    };
+  });
+  // q: { who, x, y, z, yaw, pose, eyes, mouth: 'smile' | 'flat' | 'oh', brow, reach: { R: world point for the right hand, L } }
+  function solveReach(F, place, pose, s, goal, low) { // the shoulder and elbow turn until the hand is where it has to be
+    const A = 'arm' + s, E = 'fore' + s, a0 = pose[A] || [0, 0, 0], e0 = pose[E] || [0, 0, 0], sg = s === 'L' ? 1 : -1; let x = [a0[0] || 0.9, a0[2] || 0.2 * sg, e0[0] || 0.9];
+    const err = v => { const J = F.solve(place, { ...pose, [A]: [v[0], 0, v[1]], [E]: [v[2], 0, e0[2]] })['hand' + s]; return sub(J.z, goal); };
+    for (let it = 0; it < 7; it++) { const r = err(x), G = x.map((_, i) => { const y = [...x]; y[i] += 0.02; return mulS(sub(err(y), r), 50); }), A3 = [0, 1, 2].map(i => [0, 1, 2].map(j => dot(G[i], G[j]) + (i === j ? 30 : 0))), b = G.map(g => -dot(g, r)), det = (a, q, d) => dot(a, cross(q, d)), D0 = det(...A3) || 1, dx = [0, 1, 2].map(k => { const M = A3.map((row, i) => row.map((v, j) => j === k ? b[i] : v)); return det(...M) / D0; }); x = x.map((v, i) => v + clamp(dx[i], -0.6, 0.6)); x[0] = clamp(x[0], -0.8, low ? 1.25 : 3.1); if (low) x[1] = clamp(x[1], -0.6, 0.6); x[1] = clamp(x[1], s === 'L' ? -0.7 : -1.7, s === 'L' ? 1.7 : 0.7); x[2] = clamp(x[2], 0, 2.4); }
+    return { ...pose, [A]: [x[0], 0, x[1]], [E]: [x[2], 0, e0[2]] };
+  }
+  const ohM = lazy(() => over(move(ball0(1, mats.matte('#7a2a24'), 10, 6), { scale: [1, 1.2, 0.5] }), 1.5));
+  function person(items, c, P, T, q) {
+    const F = folk()[q.who], place = { x: q.x, y: q.y || 0, z: q.z, yaw: q.yaw || 0, scale: 1 }, m = P.view([q.x, (q.y || 0) + 60, q.z]), px = P.f / m[2]; if (m[2] < 30 || px * 115 < 7 || abs(m[0]) * px > seen.x1 + 200 * px) return;
+    items.push({ d: m[2] + (q.d || 0), draw: () => {
+      let ps = q.pose; for (const s of ['R', 'L']) if (q.reach?.[s]) ps = solveReach(F, place, ps, s, q.reach[s], q.pose.legL?.[0] > 1.5);
+      const J0 = F.solve(place, ps).head, J = { ...J0, s: J0.s * F.hd }, at = v => at3(J.a, J.WY, J.s, v), more = q.mouth === 'oh' ? [{ b: 'mouth', j: J, M: ohM(), place: { at: at([0, 5, -9.2]), R: J.WY, scale: 2.6 * J.s } }] : [];
+      F.draw(c, P, place, ps, T, { L: lampNow, lean: seen, also: more.length ? () => more : undefined, fine: LITE ? 260 : 170 });
+      const fw = app(J.WY, [0, 0, -1]), to = norm(sub(P.pos, at([0, 12, 0]))); if (dot(fw, to) < 0.2 || px * J.s < 0.25) return;
+      for (const d of sides) { const s = P.proj(at([d * 3.8, 12, -9.6])); if (!s || dot(app(J.WY, norm([d * 0.45, 0, -1])), to) < 0.1) continue; const k = P.f / s[2] * J.s, o = q.eyes ?? 1; if (o < 0.25) { const a = P.proj(at([d * 3.6 - 1.9, 12.6, -9.6])), b = P.proj(at([d * 3.6 + 1.9, 12.6, -9.6])); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(s[0], s[1] + 1.8 * k, b[0], b[1]); c.strokeStyle = '#2a1a14'; c.lineWidth = 0.9 * k; c.stroke(); } } else { c.save(); c.translate(s[0], s[1]); c.scale(1, 1.4 * o); disc(c, 0, 0, 2.2 * k, '#2a1a14'); c.restore(); disc(c, s[0] - 0.6 * k, s[1] - 1 * k * o, 0.8 * k, white); }
+        const a = P.proj(at([d * 2, 17.6 + (q.brow || 0) * 1.6, -9.8])), b = P.proj(at([d * 5.4, 16.9 + (q.brow || 0) * 0.8, -9.2])); if (a && b) line(c, [a, b], F.look.hair, 0.9 * k); }
+      if (q.mouth !== 'oh') { const f = q.mouth === 'flat' ? 5.6 : 3.8, a = P.proj(at([-2.8, 6, -9.4])), b = P.proj(at([2.8, 6, -9.4])), e = P.proj(at([0, f, -9.8])); if (a && b && e) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(e[0], e[1], b[0], b[1]); c.strokeStyle = '#9a4a3c'; c.lineWidth = 1.1 * P.f / e[2] * J.s; c.stroke(); } }
+    } });
+    // a soft shade under the feet
+    const g = P.proj([q.x, (q.y || 0) + 0.5, q.z]); if (g && !q.y && P.pos[1] > 20) items.unshift({ d: 1e8, draw: () => { c.save(); c.translate(g[0], g[1]); c.scale(1, max(0.06, P.pos[1] / g[2])); disc(c, 0, 0, 25 * px, 'rgba(40,20,40,.16)'); disc(c, 0, 0, 18 * px, 'rgba(40,20,40,.2)'); c.restore(); } });
+  }
+  let lampNow = null;
+  const blink = (T, n) => 1 - hold(frac((T + n * 1.7) / 4.3) * 4.3, 0.1, 0.17, 0.2, 0.3), blendP = rig.blend;
+  const STAND = { chest: [0.03, 0, 0], armL: [0.06, 0, 0.16], armR: [0.06, 0, -0.16], foreL: [0.24, 0, 0], foreR: [0.24, 0, 0], legL: [0.02, 0, 0.07], legR: [-0.02, 0, -0.07] };
+  const SQUAT = { root: [0, -56, 4], hips: [0.1, 0, 0], chest: [0.66, 0, 0], head: [-0.12, 0, 0], legL: [1.75, 0, 0.36], legR: [1.75, 0, -0.36], shinL: [-2.15, 0, 0], shinR: [-2.15, 0, 0], footL: [0.35, 0, 0], footR: [0.35, 0, 0], armL: [0.7, 0, 0.1], armR: [0.7, 0, -0.1], foreL: [0.5, 0, 0], foreR: [0.5, 0, 0] };
+
+  const LAND = { root: [0, -16, 0], chest: [0.3, 0, 0], legL: [0.8, 0, 0.2], legR: [0.8, 0, -0.2], shinL: [-1.2, 0, 0], shinR: [-1.2, 0, 0], armL: [0.2, 0, 1.1], armR: [0.2, 0, -1.1], foreL: [0.4, 0, 0], foreR: [0.4, 0, 0] };
+
+  // ---- The chalk drawing. x to the right, y up from the pavement, its middle at x = DX. ----
+  const DX = 40, PICW = 260, PICH = 190, CK = LITE ? 2.6 : 3.8;
+  const loopP = (x, y, r, n = 18, k = 1) => list(n + 2, i => [x + r * cos(i / n * tau) * k, y + r * sin(i / n * tau)]);
+  const scrib = (x0, x1, y0, y1, n) => list(n * 2, i => [i % 2 ? x1 : x0, lerp(y1, y0, i / (n * 2 - 1))]);
+  // [from, to, colour, width, points, belongs to the wrong version]
+  const STROKES = (() => {
+    const w = '#f6f2e8', r = '#e8503c', b = '#5a86e0', y = '#f4c840', g = '#b8ec6a', o = [], S1 = (a, z, col, wd, bad, ...paths) => { const n = paths.length; paths.forEach((p, i) => o.push([lerp(a, z, i / n), lerp(a, z, (i + 0.92) / n), col, wd, p, bad])); };
+    S1(49, 51, w, 2.2, false, [[-31, 74], [-32, 18], [-8, 17], [-9, 73], [-31, 74]], [[9, 74], [8, 17], [33, 18], [31, 73], [9, 74]], [[-34, 18], [-42, 10], [-6, 10]], [[6, 10], [44, 10], [34, 18]]);
+    S1(53, 58, w, 2.4, true, [[-30, 141], [-26, 171], [10, 164], [7, 133], [-31, 141]], loopP(-16, 154, 7), loopP(-1, 150, 3), [[-20, 141.5], [-10, 142.5], [2, 138]], [[-10, 168], [-14, 181], [-6, 184]]);
+    S1(71, 73.4, w, 2.4, true, [[-28, 128], [27, 131], [20, 91], [-18, 89], [-28, 127]], [[-12, 129], [0, 110], [14, 130]]);
+    S1(73.6, 76, w, 2.4, true, [[-28, 122], [-58, 108], [-74, 140], [-80, 152]], loopP(-82, 158, 7), [[27, 126], [42, 128], [50, 122]], loopP(53, 121, 3));
+    o.push([SLIP, SLIP + 0.42, w, 2.6, [[27, 120], [60, 104], [96, 70], [122, 38]], true]);
+    S1(104.5, 107.2, w, 2.4, false, [[-32, 130], [32, 130], [22, 90], [-22, 90], [-32, 130]], [[-15, 134], [-17, 158], [17, 158], [15, 134], [-15, 134]], [[-10, 148], [-3, 146]], [[3, 146], [10, 148]]);
+    S1(107.3, 111.6, w, 2.4, false, [[-32, 127], [-60, 113], [-66, 122], [-64, 152], [-50, 152], [-52, 126], [-32, 118]], [[32, 127], [60, 113], [66, 122], [64, 152], [50, 152], [52, 126], [32, 118]], [[-8, 158], [-14, 170], [0, 164], [14, 170], [8, 158]]);
+    S1(112.6, 113.9, b, 4.4, false, scrib(-27, 27, 96, 126, 9)); S1(113.9, 115.1, r, 4.2, false, scrib(-60, -40, 116, 124, 3), scrib(40, 60, 116, 124, 3), scrib(-38, -8, 12, 26, 4), scrib(8, 40, 12, 26, 4)); S1(115.1, 116.2, b, 4.2, false, scrib(-62, -53, 132, 150, 5), scrib(53, 62, 132, 150, 5), scrib(-28, -12, 32, 68, 7), scrib(12, 28, 32, 68, 7)); S1(116.2, 116.7, y, 3.4, false, [[-9, 160], [-12, 168], [0, 162], [12, 168], [9, 160]]);
+    S1(176.4, 181.6, g, 4.6, false, [[-34, 86], [34, 86], [34, 77], [-34, 77], [-34, 85]], scrib(-31, -12, 78, 85, 3), scrib(12, 31, 78, 85, 3), loopP(0, 81.5, 10)); S1(181.6, 182.8, '#ffffff', 2.4, false, [[-5, 87], [5, 87], [-5, 76], [5, 76], [-5, 87]]);
+    return o.sort((a, z) => a[0] - z[0]);
+  })();
+  const pointOn = (p, u) => { const L = p.slice(1).map((b, i) => hypot(b[0] - p[i][0], b[1] - p[i][1])), all = L.reduce((a, b) => a + b, 0); let s = unit(u) * all, i = 0; while (i < L.length - 1 && s > L[i]) s -= L[i++]; const k = L[i] ? s / L[i] : 0; return [lerp(p[i][0], p[i + 1][0], k), lerp(p[i][1], p[i + 1][1], k), all]; };
+  // Everything that happens on the wall, in order: bits of line, and the sleeve that rubs the wrong robot out.
+  const RUB = [102.4, 104.3], rubAt = T => { const u = go(T, ...RUB); return [lerp(-88, 122, u) + 6 * sin(u * 60), lerp(130, 78, rise(u, 0.5, 0.95)) + lerp(46, 62, u) * cos(u * 44)]; };
+  const EVENTS = lazy(() => { const E = []; for (const [a, z, col, w, p] of STROKES) { const all = pointOn(p, 0)[2], n = max(2, ceil(all / 2.4)); for (let i = 0; i < n; i++) E.push({ t: lerp(a, z, (i + 1) / n), a: pointOn(p, i / n), b: pointOn(p, (i + 1) / n), col, w, i: E.length }); } for (let i = 0; i < 170; i++) { const t = lerp(...RUB, i / 169); E.push({ t, rub: rubAt(t) }); } return E.sort((x, y) => x.t - y.t); });
+  let board = null, boardN = 0, boardT = -1;
+  function chalkPic(T) {
+    if (!board) board = texture(round(PICW * CK), round(PICH * CK), () => {}); const g = board.getContext('2d'), E = EVENTS(); if (T < boardT - 0.001) { g.clearRect(0, 0, board.width, board.height); boardN = 0; } boardT = T;
+    const X1 = x => (x + PICW / 2) * CK, Y1 = y => (PICH - y) * CK; g.lineCap = 'round';
+    while (boardN < E.length && E[boardN].t <= T) { const e = E[boardN++]; if (e.rub) { g.save(); g.globalCompositeOperation = 'destination-out'; const r = 34 * CK, G = g.createRadialGradient(X1(e.rub[0]), Y1(e.rub[1]), r * 0.2, X1(e.rub[0]), Y1(e.rub[1]), r); G.addColorStop(0, 'rgba(0,0,0,.42)'); G.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = G; g.fillRect(X1(e.rub[0]) - r, Y1(e.rub[1]) - r, 2 * r, 2 * r); g.restore(); continue; }
+      for (let k = 0; k < 3; k++) { const j = q => (noise(e.i * 7 + k * 3 + q) - 0.5) * e.w * 0.8; line(g, [[X1(e.a[0] + j(1)), Y1(e.a[1] + j(2))], [X1(e.b[0] + j(3)), Y1(e.b[1] + j(4))]], rgba(e.col, 0.45 + 0.4 * noise(e.i + k)), e.w * CK * (0.3 + 0.3 * noise(e.i * 3 + k))); } }
+    return board;
+  }
+  // Where the chalk is: on the line it draws, or on its way to the next one.
+  function chalkAt(T) { let last = null, next = null; for (const s of STROKES) { if (T >= s[0] && T <= s[1]) return [...pointOn(s[4], (T - s[0]) / (s[1] - s[0])), true, s[2]]; if (s[1] < T) last = s; else if (!next) next = s; } const a = last ? pointOn(last[4], 1) : [0, 110], b = next ? pointOn(next[4], 0) : a, u = last && next ? rise(T, last[1], next[0]) : 0; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), 0, false, next?.[2] || '#ffffff']; }
+
+  // ---- The street itself. ----
+  const G0 = [-1258, 1.5, -1322], PIT = [-1290, -1290], SP = [-1290, -1256], LAMP = [760, -1290], BOT = [-1190, 45, -1262];
+  const wallPic = lazy(() => { const all = texture(1024, 256, (c, W, H) => { c.fillStyle = grad(c, 0, H, ['#c9c2b2', '#b3ab9a', '#8f8778']); c.fillRect(0, 0, W, H); for (let i = 0; i < 260; i++) { c.fillStyle = rgba(i % 2 ? white : '#4a4238', 0.05); c.fillRect(noise(i) * W, noise(i + 300) * H, 6 + 60 * noise(i + 9), 3 + 26 * noise(i + 4)); } c.fillStyle = 'rgba(60,50,44,.45)'; for (let i = 1; i < 8; i++) c.fillRect(i * W / 8 - 1, 0, 3, H); for (let j = 1; j < 4; j++) c.fillRect(0, j * H / 4, W, 2); for (let i = 0; i < 14; i++) { const x = noise(i * 3 + 1) * W; c.fillStyle = grad(c, 0, H * 0.7, ['rgba(70,60,50,.3)', 'rgba(70,60,50,0)']); c.fillRect(x, 0, 6 + 16 * noise(i), H * 0.7); } }); return list(4, i => texture(256, 256, c => c.drawImage(all, i * 256, 0, 256, 256, 0, 0, 256, 256))); });
+  function lowGround(c, P, T, X, Y) {
+    const ev = dusk(T) * 0.55 + late(T) * 0.45, nite = k => tint(k, '#262c52', 0.62 * ev), disc1 = list(30, i => [FLOOR * sin(i / 30 * tau), 0, FLOOR * cos(i / 30 * tau)]); flat(c, P, disc1, nite('#a89c8a')); const y = 0.2;
+    const xr = z => sqrt(FLOOR * FLOOR - z * z); flat(c, P, [[-xr(1750) - 30, y, -1750], [xr(1750) + 30, y, -1750], [xr(1360) + 40, y, -1360], [-xr(1360) - 40, y, -1360]], nite('#6a6668')); flat(c, P, [[-xr(1360), y, -1360], [xr(1360), y, -1360], [xr(1150), y, -1150], [-xr(1150), y, -1150]], nite('#c4b8a2'));
+    for (let i = 0; i < 9; i++) flat(c, P, [[-1260 + i * 290, y, -1562], [-1120 + i * 290, y, -1562], [-1120 + i * 290, y, -1548], [-1260 + i * 290, y, -1548]], nite('#e8e0cc')); for (const z of [-1366, -1750]) seg(c, P, [-1500, y, z], [1500, y, z], nite('#d8d0bc'), max(1, 12 * P.f / max(300, P.view([0, 0, z])[2])));
+    for (let i = 0; i < 6; i++) flat(c, P, [[420 + i * 44, y, -1735], [444 + i * 44, y, -1735], [444 + i * 44, y, -1380], [420 + i * 44, y, -1380]], nite('#ece6d6'));
+    const D = P.view([0, 0, -1250])[2]; if (hypot(P.pos[0], P.pos[2]) < 2700 && P.pos[1] < 1800) { const k = rgba('#4a4038', 0.3); for (let i = -34; i < 34; i++) { const x = i * 44; if (abs(x - P.pos[0]) > 700) continue; seg(c, P, [x, 0.3, -1360], [x, 0.3, -1150], k, 1.3); } for (let j = 1; j < 5; j++) seg(c, P, [-1500, 0.3, -1360 + j * 42], [1500, 0.3, -1360 + j * 42], k, 1.3); }
+    // the lamp's pool of light, and the shade the wall and the houses stand in
+    const on = lampOn(T); if (on > 0) { const p = P.proj([LAMP[0], 0, LAMP[1] - 40]); if (p && p[2] > 60) { const r = 330 * P.f / p[2], sq = clamp(P.pos[1] / hypot(p[2], 1), 0.05, 1); c.save(); c.globalCompositeOperation = 'lighter'; c.translate(p[0], p[1]); c.scale(1, sq); glow(c, 0, 0, r, '#ffcf80', 0.75 * on); c.restore(); } }
+    // the square of earth the kid found
+    const [px, pz] = PIT, d = P.view([px, 0, pz])[2]; if (d > 30 && d < 3500) { flat(c, P, [[px - 66, 0.4, pz - 66], [px + 66, 0.4, pz - 66], [px + 66, 0.4, pz + 66], [px - 66, 0.4, pz + 66]], nite('#8d8474')); flat(c, P, [[px - 54, 0.5, pz - 54], [px + 54, 0.5, pz - 54], [px + 54, 0.5, pz + 54], [px - 54, 0.5, pz + 54]], nite('#5c4230')); if (d < 700) { const wet = rise(T, 21, 23) * (1 - rise(T, 60, 80)); for (let i = 0; i < some(70, 0.6); i++) { const p = P.proj([px + (noise(i) - 0.5) * 100, 0.8, pz + (noise(i + 80) - 0.5) * 100]); if (p) disc(c, p[0], p[1], (1.2 + 2.2 * noise(i + 9)) * P.f / p[2], nite(['#7a5a40', '#46301f', '#94704e'][i % 3])); } if (wet) { const p = P.proj([px, 0.6, pz]); if (p) { c.save(); c.translate(p[0], p[1]); c.scale(1, clamp(P.pos[1] / p[2], 0.05, 1)); disc(c, 0, 0, 26 * wet * P.f / p[2], 'rgba(40,24,18,.5)'); c.restore(); } } } }
+  }
+  const lampOn = T => rise(T, 57.4, 58.4);
+  function streetThings(items, c, P, T, B) {
+    const m = M1(), ev = dusk(T) * 0.55 + late(T) * 0.45, add1 = (p, f, dd = 0) => { const d = P.view(p)[2]; if (d > 20) items.push({ d: d + dd, draw: () => f(P.f / d, d) }); }, nite = (k, a = 0.5) => tint(k, '#262c52', a * ev), near = hypot(P.pos[0], P.pos[2]) < 4600;
+    // the building site's wall, with its coping, and what is drawn on it
+    add1([0, 0, WZ], (k, d) => { const q = (u, v) => [lerp(-640, 640, u), lerp(262, 0, v), WZ]; for (let i = 0; i < 4; i++) wall(c, P, (u, v) => q((i + u) / 4, v), wallPic()[i], null, 0, '#262c52', 0.5 * ev); boxA(c, P, -650, 650, 258, 278, WZ - 12, WZ + 22, m.concrete, B);
+      const on = lampOn(T); if (on > 0) { const p = P.proj([560, 150, WZ]); if (p) { c.save(); c.beginPath(); const z = [...list(13, i => q(i / 12, 0)), ...list(13, i => q(1 - i / 12, 1))].map(v => P.proj(v)).filter(v => v && v[2] > 25); if (z.length > 3) { trace(c, z); c.closePath(); c.clip(); c.globalCompositeOperation = 'lighter'; glow(c, p[0], p[1], 620 * k, '#ffb868', 0.42 * on); } c.restore(); } }
+      if (T > 48 && k > 0.1) { const n = d < 700 ? 4 : 2; sheet(c, P, (u, v) => [DX + (u - 0.5) * PICW, PICH * (1 - v), WZ - 0.6], chalkPic(T), { nu: n, nv: n, alpha: true }); } }, 130);
+    if (!near) { // from afar the lamp is a pole with a light
+      add1([LAMP[0], 200, LAMP[1]], k => { seg(c, P, [LAMP[0], 0, LAMP[1]], [LAMP[0], 380, LAMP[1]], nite('#5c6468'), max(1.4, 14 * k)); seg(c, P, [LAMP[0], 380, LAMP[1]], [LAMP[0], 372, LAMP[1] - 70], nite('#5c6468'), max(1.2, 11 * k)); const p = P.proj([LAMP[0], 360, LAMP[1] - 70]); if (p && lampOn(T) > 0) { glow(c, p[0], p[1], 300 * k + 14, '#ffd890', 0.9 * lampOn(T)); disc(c, p[0], p[1], max(2.4, 22 * k), '#fffbe8'); } });
+    } else {
+      add1([LAMP[0], 200, LAMP[1]], () => { paint(faces(c, P, poleM(), { at: [LAMP[0], 0, LAMP[1]] }, B)); const p = P.proj([LAMP[0], 344, LAMP[1] - 72]), on = lampOn(T); if (p && T < 62) disc(c, p[0], p[1], 15 * P.f / p[2], '#8d9290'); if (p && on > 0) { const k = P.f / p[2]; glow(c, p[0], p[1], 300 * k, '#ffd890', 0.85 * on); disc(c, p[0], p[1], 15 * k, rgba('#fffbe8', on)); } });
+      if (T < 72) add1([LAMP[0] + 40, 100, LAMP[1] - 110], () => paint(faces(c, P, ladderM(), { at: [LAMP[0] + 6, 0, LAMP[1] - 150], turn: [0.27, 0, 0] }, B)), 12);
+      // flat signs, pots, a bicycle, poles with wires: a street somebody lives in
+      add1([-880, 60, -1190], () => { boxA(c, P, -960, -880, 0, 150, -1200, WZ, mats2().vend, B); flat(c, P, [[-952, 140, -1201], [-888, 140, -1201], [-888, 66, -1201], [-952, 66, -1201]], tint('#e8f4f4', '#ffffff', ev)); for (let i = 0; i < 8; i++) flat(c, P, [[-948 + (i % 4) * 15, 134 - (i >> 2) * 34, -1201.5], [-938 + (i % 4) * 15, 134 - (i >> 2) * 34, -1201.5], [-938 + (i % 4) * 15, 110 - (i >> 2) * 34, -1201.5], [-948 + (i % 4) * 15, 110 - (i >> 2) * 34, -1201.5]], ['#d8463a', '#4a8ac8', '#f0b840', '#5aa860'][i % 4]); });
+      for (const [x, k, h] of [[-780, 0, 30], [-740, 1, 26], [1010, 2, 32], [1180, 0, 28], [1225, 1, 34], [700, 2, 26]]) add1([x, 0, -1185], q => { boxA(c, P, x - 15, x + 15, 0, h, -1200, -1170, [m.roof, m.tile, m.wood][k], B); const p = P.proj([x, h + 20, -1185]); if (p) billow(c, leafP()[k], p[0], p[1], 27 * q, 1, k); });
+      add1([1000, 300, -1210], () => { boxA(c, P, 740, 1030, 288, 300, -1230, WZ, m.pale, B); for (let i = 0; i <= 12; i++) seg(c, P, [745 + i * 23.4, 300, -1228], [745 + i * 23.4, 356, -1228], nite('#6a5a4c'), max(1, 3 * P.f / P.view([900, 330, -1228])[2])); boxA(c, P, 740, 1030, 354, 362, -1231, -1224, m.wood, B); }, -30);
+      for (const [x, z] of [[-620, -1335], [1300, -1335]]) add1([x, 300, z], k => { seg(c, P, [x, 0, z], [x, 620, z], nite('#8a7a6a'), 16 * k); seg(c, P, [x - 60, 560, z], [x + 60, 560, z], nite('#6a5c50'), 8 * k); boxA(c, P, x - 18, x + 18, 470, 520, z - 40, z - 8, m.grey, B); });
+      for (const dx of [-50, 0, 50]) add1([0, 560, -1335], k => { const L = []; for (let i = 0; i <= 14; i++) { const u = i / 14, p = P.proj([lerp(-620, 1300, u) + dx, 562 - 110 * 4 * u * (1 - u), -1335]); if (p) L.push(p); } if (L.length > 1) line(c, L, nite('#3c3438'), max(1, 3 * k)); }, 5);
+      add1([470, 40, -1190], k => bike(c, P, 470, -1185, nite));
+      add1([-1190, 20, -1262], () => boxA(c, P, -1216, -1164, 0, 44, -1288, -1236, m.roof, B), 8);
+    }
+    sprout(items, c, P, T, B); bottle(items, c, P, T, B); plane(items, c, P, T, B);
+  }
+  const mats2 = lazy(() => ({ vend: mats.paint('#d8483a'), bulb: mats.glow ? mats.glow('#fff0c0') : mats.paint('#fff0c0') }));
+  const poleM = lazy(() => { const g = mats.metal('#6a767a', { metal: 0.4 }), d = mats.paint('#3c4a50'); return join(lathe0([[0, 0], [16, 0], [16, 26], [8, 34], [6, 372], [0, 374]], LITE ? 6 : 9, g), tube0([[0, 368, 0], [0, 384, -26], [0, 372, -70]], 4.5, 5, g), move(lathe0([[0, 30], [9, 28], [26, 6], [27, 0], [0, 1]], LITE ? 8 : 12, d), { at: [0, 344, -72] })); });
+  const ladderM = lazy(() => { const w = mats.metal('#c0a058', { metal: 0.3 }); return join(...sides.map(s => box(5, 320, 7, w, [s * 20, 160, 0])), ...list(LITE ? 9 : 12, i => box(36, 4, 5, w, [0, 16 + i * (LITE ? 34 : 25), 0]))); });
+  const bike = (c, P, x, z, nite) => { const k = P.f / P.view([x, 30, z])[2], col = nite('#3a7a8a'), W = (a, r = 26) => { const L = []; for (let i = 0; i <= 16; i++) { const p = P.proj([a + r * cos(i / 16 * tau), 27 + r * sin(i / 16 * tau), z]); if (p) L.push(p); } line(c, L, nite('#2c2a30'), 3 * k); }; W(x - 38); W(x + 38); const q = (a, b) => [x + a, b, z]; for (const [a, b] of [[q(-38, 27), q(-12, 62)], [q(-12, 62), q(24, 66)], [q(24, 66), q(38, 27)], [q(-38, 27), q(2, 24)], [q(2, 24), q(24, 66)], [q(2, 24), q(-14, 72)], [q(24, 66), q(20, 84)]]) seg(c, P, a, b, col, 3.6 * k); seg(c, P, q(-22, 74), q(-6, 74), nite('#2c2a30'), 6 * k); seg(c, P, q(10, 86), q(28, 84), nite('#2c2a30'), 3.4 * k); };
+  // ---- The sprout. ----
+  const leafM = lazy(() => surface((u, v) => { const w = 7 * sin(PI * min(1, u * 1.02) ** 0.8) * (v - 0.5) * 2; return [w, 5 * sin(u * 2.2) - 0.05 * w * w, -20 * u]; }, LITE ? 5 : 8, 4, mats.matte('#9ad84e', { two: true, spec: 0.15 })));
+  function sprout(items, c, P, T, B) {
+    const [px, pz] = SP, d = P.view([px, 14, pz])[2]; if (T < 4 || d > 1700 || d < 20) return; const down1 = rise(T, 12.2, 14.2), perk = rise(T, 21.4, 23.2), y = lerp(50 + kidY(T), 0, down1), k = 1 + 0.15 * perk, dr = 0.5 * (1 - perk), sw = 0.06 * sin(T * 1.7), b = [px, y - 1, pz + 8 * (1 - down1)], top = [px + 3 + 20 * sw, y + 26 * k, pz - 2];
+    items.push({ d, draw: () => { paint([...faces(c, P, tube0([b, mid(b, top, 0.5).map((v, i) => i ? v : v - 2), top], 1.7, LITE ? 5 : 7, stemM()), {}, B), ...sides.flatMap(s => faces(c, P, leafM(), { at: top, turn: [0.45 - dr * 1.6 + sw, s * PI / 2 + 0.5, 0], scale: 0.95 * k }, B)), ...faces(c, P, leafM(), { at: top, turn: [1.1 - dr, 0.2, 0], scale: 0.5 * k }, B)]); if (y > 0.5) { const p = P.proj([px, y - 6, pz]); if (p) disc(c, p[0], p[1], 9 * P.f / p[2], '#5a3c28'); } else { const p = P.proj([px, 1, pz]); if (p) { c.save(); c.translate(p[0], p[1]); c.scale(1, 0.5); disc(c, 0, 0, 13 * P.f / p[2], '#6a4a32'); c.restore(); } } } });
+  }
+  const stemM = lazy(() => mats.matte('#7cba4a', { spec: 0.1 }));
+  // ---- The bottle: it waters the sprout, it is put down on the brick pier, and a paper plane knocks it off. ----
+  const TAP = 87.4, OFF = 89.9, SMASH = 90.5;
+  const bottleM = lazy(() => lathe0([[0, 0], [10, 0], [11, 2], [11, 24], [9.5, 31], [5, 38], [4.6, 44], [5.8, 45], [5.8, 48], [0, 48]], LITE ? 9 : 14, mats.glass('#bfeee0', { alpha: 0.55 }))), milkM = lazy(() => join(lathe0([[0, 1], [9.6, 1], [9.6, 1.2]], 9, mats.matte('#dff4f0')), move(lathe0([[11.5, 0], [11.5, 9]], LITE ? 9 : 14, mats.paint('#3a7ab0')), { at: [0, 10, 0] })));
+  function bottleAt(T) {
+    if (T < 24.4) { const lift = hold(T, 16, 17.2, 22.4, 24.2), pour1 = hold(T, 18, 19, 21, 22); const put = rise(T, 22.6, 24); return { at: [lerp(-1256, BOT[0], put), lerp(0.5, 20, lift) + 26 * lift + 30 * sin(put * PI) + 25 * put * (T > 23 ? rise(T, 23.4, 24.2) : 0), lerp(-1240, BOT[2], put)], turn: [0, 0, 2.0 * pour1], pour: pour1 }; }
+    if (T < TAP) return { at: [...BOT], turn: [0, 0, 0] };
+    const w = T - TAP; if (T < OFF) { const A = lerp(0.1, 0.36, rise(w, 0, 2.4)), f = lerp(9, 5.4, rise(w, 0, 2.4)); return { at: [BOT[0] + 13 * rise(w, 0.3, 2.4), BOT[1] + 3 * abs(sin(w * f)) * A * 3, BOT[2] - 6 * rise(w, 0, 2.4)], turn: [0, 0, -A * sin(w * f) * 0.6 - 0.9 * rise(w, 2.15, 2.5)] }; }
+    if (T < SMASH) { const f = (T - OFF) / (SMASH - OFF); return { at: [BOT[0] + 13 + 46 * f, 45 * (1 - f * f) + 10 * f, BOT[2] - 6 - 10 * f], turn: [0, 0, -0.9 - 1.6 * f] }; } return null;
+  }
+  const BITS = lazy(() => list(some(34, 0.7), i => ({ a: noise(i * 3) * tau, v: 60 + 190 * noise(i * 5), up: 90 + 210 * noise(i * 7), s: 3 + 6 * noise(i * 9), r: 6 * noise(i) })));
+  function bottle(items, c, P, T, B) {
+    const q = bottleAt(T); if (q) { const d = P.view(q.at)[2]; if (d < 20 || d > 1500) return; items.push({ d: d - 6, draw: () => { paint(faces(c, P, milkM(), { at: q.at, turn: q.turn }, B)); paint(faces(c, P, bottleM(), { at: q.at, turn: q.turn }, B)); if (q.pour > 0.5) { const a = P.proj(add(q.at, app(turn(...q.turn), [0, 47, 0]))), b = P.proj([SP[0] + 14, 1, SP[1] - 6]); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(lerp(a[0], b[0], 0.8), a[1], b[0], b[1]); c.strokeStyle = 'rgba(214,244,244,.9)'; c.lineWidth = 4 * unit((q.pour - 0.5) / 0.45) * P.f / a[2]; c.stroke(); } } } }); return; }
+    if (T < SMASH || T > 124) return; const t = T - SMASH, x0 = BOT[0] + 59, z0 = BOT[2] - 16, d = P.view([x0, 0, z0])[2]; if (d < 20 || d > 1500) return;
+    items.push({ d: d - 30, draw: () => { const k = P.f / d, p = P.proj([x0, 0.5, z0]); if (p) { c.save(); c.translate(p[0], p[1]); c.scale(1, clamp(P.pos[1] / d, 0.08, 1)); disc(c, 0, 0, 40 * k * rise(t, 0, 0.7), 'rgba(196,232,232,.4)'); c.restore(); } for (const b of BITS()) { const land1 = b.up / 250, tt = min(t, land1), y = max(1, b.up * tt - 250 * tt * tt), r = b.v * tt * 0.7, e = P.proj([x0 + cos(b.a) * r, y, z0 + sin(b.a) * r * 0.7]); if (!e) continue; const an = b.r + tt * 9, s = b.s * k; poly(c, [[e[0] + cos(an) * s, e[1] + sin(an) * s], [e[0] + cos(an + 2.2) * s * 0.8, e[1] + sin(an + 2.2) * s * 0.8], [e[0] + cos(an + 4) * s, e[1] + sin(an + 4) * s * 0.6]], 'rgba(200,244,232,.8)'); line(c, [[e[0] + cos(an) * s, e[1] + sin(an) * s], [e[0] + cos(an + 2.2) * s * 0.8, e[1] + sin(an + 2.2) * s * 0.8]], white, max(1, 0.8 * k)); } } });
+  }
+  // ---- The paper plane. ----
+  const planeM = lazy(() => { const p = mats.matte('#fbf8ee', { two: true }), q = mats.matte('#e4e2dc', { two: true }), tri = (a, b, d, m) => ({ V: [a, b, d], F: [{ v: [0, 1, 2], n: norm(cross(sub(b, a), sub(d, a))), m }] }); return join(tri([0, 0, -30], [2, 0, 24], [22, 5, 24], p), tri([0, 0, -30], [-22, 5, 24], [-2, 0, 24], p), tri([0, 0, -30], [0, -10, 24], [2, 0, 24], q), tri([0, 0, -30], [-2, 0, 24], [0, -10, 24], q)); });
+  const FLY = 73.2, planeWay = route([[73.2, [842, 404, -1244]], [74.6, [560, 420, -1420]], [76.4, [120, 250, -1370]], [78, [-420, 330, -1520]], [80, [-1000, 420, -1650]], [82, [-1500, 330, -1560]], [84, [-1590, 210, -1320]], [85.6, [-1430, 110, -1262]], [TAP, [-1232, 82, -1261]]]);
+  function plane(items, c, P, T, B) {
+    if (T < 69 || T > 124) return; let at, tn; if (T < FLY) return; else if (T < TAP) { at = planeWay(T); const v = sub(planeWay(T + 0.05), at), yw = atan2(-v[0], -v[2]); tn = [atan2(v[1], hypot(v[0], v[2])), yw, 0.25 * sin(T * 1.3)]; } else { const f = min(1, (T - TAP) * 1.5); at = [-1232 - 20 * f, 82 - 78 * f * f, -1261 - 24 * f]; tn = [-0.5 * f, -PI / 2, 0.7 * f]; }
+    const d = P.view(at)[2]; if (d < 20 || d > 5000) return; items.push({ d, draw: () => paint(faces(c, P, planeM(), { at, turn: tn, scale: 0.8 }, B)) });
+  }
+  const kidY = T => T < STEP ? 150 * (1 - go(T, 4, STEP) ** 2) : 0;
+  // ---- Who is on the street, and what they do. ----
+  const onWall = (x, y, z = 0) => [DX + x, y, WZ - 3 - z];
+  function kidAt(T) {
+    if (T < 4) return null; if (T < 26) { // he jumps down from the doorstep and kneels behind the square of earth, facing us
+      const plant = hold(T, 10, 12, 14.4, 15), pat = hold(T, 14.6, 15, 16, 16.4), Q = bottleAt(T), hold1 = T > 16.4 && T < 24.3, ky = kidY(T), dig = [SP[0] + 7, lerp(44 + ky, 6, rise(T, 12.2, 14.2)) + pat * 5 * abs(sin((T - 14.6) * 7)), SP[1] + 2], rs = [SP[0] + 24, 24, SP[1] + 26], off1 = rise(T, 16, 16.4);
+      const R1 = hold1 ? add(Q.at, app(turn(...Q.turn), [0, 20, 6])) : mid([SP[0] + 7, dig[1] + 2, SP[1] + 2], [SP[0] + 24, 24, SP[1] + 26], off1), L1 = mid([SP[0] - 7, dig[1], SP[1] + 2], [SP[0] - 24, 24, SP[1] + 26], off1);
+      return { who: 'kid', x: PIT[0] + (T > 22 ? 52 * rise(T, 22.2, 23.4) : 0), z: -1194, y: ky, yaw: 0, pose: { ...blendP(LAND, SQUAT, rise(T, STEP + 0.25, STEP + 1.3)), head: [-0.1 + 0.08 * sin(T), -0.35 * hold(T, 22.6, 23.4, 24.6, 25.4), 0] }, reach: { L: R1, R: L1 }, eyes: blink(T, 1), mouth: 'smile', brow: hold(T, 21.6, 22.4, 24, 25) };
+    }
+    if (T < 49) return T < 40 ? { who: 'kid', x: lerp(PIT[0] + 52, -500, go(T, 29, 38)), z: lerp(-1194, -1240, rise(T, 27, 30)), yaw: -PI / 2 * rise(T, 27, 28.6), pose: T < 28.6 ? blendP(SQUAT, STAND, rise(T, 26, 27.6)) : rig.cycle('walk', T * 1.6), eyes: blink(T, 1), mouth: 'smile' } : { who: 'kid', x: lerp(-500, DX - 26, go(T, 40, 48)), z: -1240 + 44 * rise(T, 45, 48), yaw: -PI / 2, pose: rig.cycle('walk', T * 1.6), mouth: 'smile' };
+    const wl = { who: 'kid', x: DX - 40, z: WZ - 43, yaw: PI, eyes: blink(T, 1), mouth: 'smile' };
+    const k = [0, 0, 0, T > SLIP - 0.3 && T < SLIP + 0.5 || chalkAt(T)[3]]; for (let i = -3; i <= 3; i++) { const q = chalkAt(T + i * 0.05); k[0] += q[0] / 7; k[1] += q[1] / 7; } const jolt = hold(T, SMASH, SMASH + 0.25, 92.6, 93.6), tgt = mid([k[0], k[1], 0], [...rubAt(T), 0], rise(T, 101.7, 102.4) * (1 - rise(T, RUB[1], RUB[1] + 0.4))), high = tgt[1] > 100 ? 1 : 0;
+    if (T < 124) { const up1 = rise(T, 51.6, 52.6), x = DX - 48 + clamp(tgt[0], -70, 90) * 0.5, look = hold(T, 92, 92.6, 101.8, 102.4), think = hold(T, 117, 118, 124, 125);
+      return { ...wl, x, y: 34, box: true, yaw: PI + 1.5 * hold(T, 91.9, 92.5, 96, 97), pose: { ...STAND, root: [0, -2 - 4 * jolt, 0], chest: [0.02, 0, 0.06], head: [-0.12 - 0.1 * rise(tgt[1], 110, 150), 0.2 * look, 0.1 * sin(T * 0.7) + 0.2 * think] }, reach: { R: onWall(tgt[0], clamp(tgt[1], 12, 172), k[3] ? 0 : 3) }, mouth: jolt > 0.3 ? 'oh' : 'smile', eyes: jolt > 0.3 ? 1.3 : blink(T, 1), brow: jolt }; }
+    if (T < LOCK) { const sc = rise(T, 130.6, 131.8); return { ...wl, x: DX - 74, z: WZ - 62, yaw: PI - 0.5 * (1 - sc), pose: { ...STAND, root: [0, -6 * sc, 0], chest: [-0.12 * sc, 0, 0], head: [-0.7 * sc, 0.2 * sin(T * 0.6), 0], armL: [0.5 * sc, 0, 0.5 * sc], armR: [0.5 * sc, 0, -0.4 * sc], foreL: [1.2 * sc, 0, 0], foreR: [1.3 * sc, 0, 0] }, mouth: 'oh', eyes: 1.2, brow: 1 }; }
+    // the end: he looks up; he touches a grain that hangs in the air; he turns to his robot and gives it its belt
+    const upL = hold(T, 164, 165, 173.4, 174.6), at = rise(T, 174, 175.6), touch = hold(T, 170.4, 171.4, 172.8, 173.6), g = HANG; return { ...wl, x: lerp(DX - 74, DX - 34, at) - 66 * rise(T, 183.2, 184.8), y: 0, z: lerp(WZ - 90, WZ - 44, at) - 26 * rise(T, 183.2, 184.8), yaw: PI + lerp(0.35, 0, at), pose: { ...STAND, chest: [-0.14 * upL, 0, 0], head: [-0.75 * upL + 0.2 * touch, 0.25 * touch, 0.05] }, reach: T > 184 ? {} : at > 0.5 ? { R: onWall(k[0], k[1], k[3] ? 0 : lerp(26, 4, rise(T, 175, 176.4)) + 20 * rise(T, 183, 184)) } : touch > 0.02 ? { R: mid([DX - 40, 60, WZ - 100], g, touch) } : {}, mouth: 'smile', eyes: blink(T, 2), brow: upL };
+  }
+  const HANG = [DX - 6, 104, WZ - 128];
+  function fixerAt(T) {
+    if (T > 70.5) { const u = go(T, 72, 92); return T < 92 ? { who: 'fixer', x: lerp(LAMP[0] + 40, 1500, u), z: -1300, yaw: -PI / 2, pose: rig.cycle('walk', T * 1.5), mouth: 'smile' } : null; }
+    const tw = hold(T, 53, 53.6, 57, 57.4), pull = rise(T, 57.9, 58.8); if (T < 46) return null;
+    const bulb = [LAMP[0] + 4 + 6 * sin(T * 5) * tw, 344 - 26 * pull, LAMP[1] - 76 - 40 * pull]; return { who: 'fixer', x: LAMP[0] + 6, y: 168, z: LAMP[1] - 128, yaw: PI, d: -6, pose: { ...STAND, chest: [0.06, 0, 0], head: [-0.6 + 0.3 * pull, 0, 0], legL: [0.55, 0, 0.12], shinL: [-0.9, 0, 0], legR: [0.05, 0, -0.1] }, reach: { R: bulb, L: [LAMP[0] - 16, 316, LAMP[1] - 64] }, mouth: 'smile', eyes: blink(T, 4) };
+  }
+  function girlAt(T) {
+    if (T < 66 || T > 101) return null; const back1 = hold(T, 71.6, 72.7, 73, 73.25), after = rise(T, 73.3, 74), hand = T < FLY ? [842 + 22 * back1, 396 + 16 * back1, lerp(-1236, -1190, back1)] : [810, lerp(404, 372, after), -1240];
+    return { who: 'girl', x: 866, y: 300, z: -1196, yaw: 0.35, pose: { ...STAND, chest: [0.06, 0.3 * back1 - 0.1, 0], head: [-0.08, 0.3, 0.06] }, reach: { R: hand }, mouth: T > SMASH + 0.4 && T < 98 ? 'oh' : 'smile', eyes: blink(T, 3), brow: 0.4 };
+  }
+  function crowd(items, c, P, T, B) {
+    if (hypot(P.pos[0], P.pos[2]) > 7000) return; const k = kidAt(T); for (const q of [k, fixerAt(T), girlAt(T)]) if (q) person(items, c, P, T, q);
+    if (k?.box) { const d = P.view([k.x, 10, k.z])[2]; if (d > 20 && d < 2500) items.push({ d: d + 20, draw: () => boxA(c, P, k.x - 30, k.x + 30, 0, 34, WZ - 74, WZ - 14, M1().wood, B) }); }
+    if (T > 69 && T < FLY) { const q = girlAt(T), a = q.reach.R, d = P.view(a)[2]; if (d > 20 && d < 2000) items.push({ d: d - 20, draw: () => paint(faces(c, P, planeM(), { at: [a[0] - 6, a[1] + 8, a[2] - 8], turn: [0.15, 0.6, 0], scale: 0.8 }, B)) }); }
+  }
+  // ---- Down at the first grain. ----
+  const macroM = lazy(() => facet(ball0(1, mats.metal('#f0a83a', { metal: 0.25, spec: 1.2, gloss: 60, rim: 0.5 }), 7, 5))), pebM = lazy(() => ['#8a8076', '#6c6660', '#a89a86', '#5a4a40'].map(k => facet(ball0(1, mats.matte(k, { spec: 0.1 }), 6, 4))));
+  const PEB = lazy(() => list(some(150, 0.6), i => { const a = noise(i * 3) * tau, r = 3.4 + 36 * noise(i * 5) ** 1.3, s = (0.5 + 1.5 * noise(i * 7)) * (r > 18 ? 1.4 : 1); return { x: G0[0] + cos(a) * r, z: G0[2] + sin(a) * r, s, k: i % 4, tn: [noise(i) * 6, noise(i + 1) * 6, 0], sq: 0.8 }; }));
+  const STEP = 4.9, hopY = (T, i) => { const t = T - STEP - 0.01 * i % 0.1; return t > 0 && t < 0.5 ? 3.2 * (0.5 + noise(i)) * 4 * (t / 0.5) * (1 - t / 0.5) : 0; };
+  function macro(items, c, P, T, B) {
+    const d0 = P.view(G0)[2]; if (d0 > 560 || T > 40) return; const fine = 1 - rise(d0, 300, 540);
+    for (const [i, q] of PEB().entries()) { const at = [q.x, q.s * 0.5 + hopY(T, i), q.z], d = P.view(at)[2]; if (d < 1.2 || q.s * P.f / d < 1.2) continue; items.push({ d, draw: () => { c.globalAlpha = fine; paint(faces(c, P, pebM()[q.k], { at, turn: q.tn, scale: q.s }, B)); c.globalAlpha = 1; } }); }
+    // the one grain, and those that go with it
+    const up = T - 31.6, L = [[0, G0, 1.5]]; if (T > 26) for (let i = 1; i < some(26, 0.7); i++) L.push([i, [PIT[0] + (noise(i * 3) - 0.5) * 92, 1, PIT[1] + (noise(i * 5) - 0.5) * 92 - 10], 0.8 + 0.9 * noise(i * 7)]);
+    for (const [i, p, s] of L) { const t = up - (i ? 0.7 + 2.6 * noise(i * 11) : 0), tr = i ? 0 : hold(T, 30.6, 31.4, 31.6, 31.8) * 0.14 * sin(T * 40), y = t > 0 ? 3.4 * t * t + 2 * t : 0, at = [p[0] + tr + (t > 0 ? 4 * sin(t * 2 + i) * min(1, t) : 0), p[1] + hopY(T, 3) * (i ? 0 : 1) + y, p[2] + (t > 0 ? 4 * (cos(t * 2 + i) - 1) * min(1, t) : 0)]; if (y > 260) continue; const d = P.view(at)[2]; if (d < 1.5) continue;
+      items.push({ d, draw: () => { const q = P.proj(at), k = P.f / d; paint(faces(c, P, macroM(), { at, turn: [T * 0.12 + i + (t > 0 ? t * 1.5 : 0), 0.4 + i, 0.3], scale: s }, B)); if (q) { glow(c, q[0], q[1], s * k * 3.4, '#ffc85a', 0.28 + 0.3 * unit(t)); if (!i && k > 20) { disc(c, q[0] - s * k * 0.35, q[1] - s * k * 0.42, s * k * 0.09, white); glow(c, q[0] + s * k * 0.2, q[1] + s * k * 0.25, s * k * 0.7, '#fff0b0', 0.5); } } } }); }
+  }
+  // ---- Cameras. Outside, the whole glass; down on the street, small things from close by. f is for a phone held upright. ----
+  const MOVE = (...k) => route(k), FAR = 1.7, MAIN = (yaw, y, d, ly, f, x = 0) => [x + FAR * d * sin(yaw), y, -FAR * d * cos(yaw), x, ly, 0, FAR * f];
+  // The way out from the grain: the distance grows by the same factor each second, so every size gets its turn.
+  const outD = route([[0, [Math.log(7.5)]], [4.6, [Math.log(10)]], [9.4, [Math.log(150)]], [12, [Math.log(138)]], [22.6, [Math.log(160)]], [24.4, [Math.log(270)]], [30.6, [Math.log(10050 * 1.7)]]]);
+  function outAt(T) { const d = Math.exp(outD(T)[0]), w = unit((d - 9) / 160), v = clamp((d - 330) / 16700, 0, 1) ** 0.7, t = mid(mid(G0, [PIT[0] + 10, 44, -1250], w), [0, 4750, 0], v), el = lerp(lerp(0.3, 0.2, w), 0.09, rise(v, 0, 0.7)), yw = lerp(lerp(0.5, -0.16, w), 0, v); return [t[0] + d * sin(yw) * cos(el), t[1] + d * sin(el), t[2] - d * cos(yw) * cos(el), ...t, lerp(lerp(700, 820, w), 2550, v)]; }
+  const SHOTS = [
+    [0, outAt, 'o'], [31.4 - 0.9, MOVE([30.5, [-1330, 60, -1420, -1280, 22, -1290, 900]], [34.6, [-1326, 48, -1424, -1282, 60, -1290, 860]]), 60],
+    [34.6, MOVE([34.6, MAIN(0.16, 5200, 9800, 3900, 1560)], [42, MAIN(0.05, 6000, 9600, 5000, 1600)], [47, MAIN(-0.1, 6500, 8800, 6000, 1700)], [ACT2, MAIN(-0.16, 6300, 9900, 4900, 1520)])],
+    [ACT2, MOVE([52, [940, 350, -1610, 690, 286, -1456, 800]], [57, [930, 346, -1580, 676, 288, -1424, 840]], [61, [960, 352, -1620, 690, 270, -1460, 760]]), 60],
+    [61, MOVE([61, MAIN(0.14, 6000, 9900, 4800, 1520)], [66, MAIN(0.05, 6500, 9000, 5700, 1620)], [70, MAIN(0, 6500, 9400, 5200, 1560)])],
+    [70, MOVE([70, [572, 392, -1352, 872, 366, -1200, 860]], [73.4, [590, 396, -1340, 850, 380, -1204, 960]]), 60], [73.8, MOVE([73.8, [230, 110, -1480, 430, 300, -1200, 620]], [75.4, [200, 108, -1450, 36, 140, -1170, 700]], [77.4, [180, 112, -1430, 10, 116, -1160, 780]]), 130],
+    [77.6, MOVE([77.6, MAIN(-0.1, 6000, 9900, 4850, 1520)], [81, MAIN(-0.02, 6700, 8700, 6000, 1640)], [85.4, MAIN(0.12, 6600, 9300, 5500, 1580)])],
+    [85.4, MOVE([85.4, [-1100, 78, -1400, -1210, 74, -1262, 760]], [89.8, [-1122, 74, -1370, -1184, 62, -1262, 800]], [91, [-1126, 72, -1374, -1156, 34, -1266, 800]]), 0], [91.1, MOVE([91.1, [170, 128, -1360, 34, 104, WZ, 860]], [93.4, [196, 124, -1390, 44, 100, WZ, 860]]), 110],
+    [93.4, MOVE([93.4, MAIN(0.02, 6300, 9400, 5400, 1540)], [95.4, MAIN(-0.02, 6900, 7600, 6300, 1760, 620)], [98.4, MAIN(-0.04, 6900, 7400, 6200, 1760, 620)], [101, MAIN(-0.1, 6800, 8900, 6000, 1600)])],
+    [101, MOVE([101, [210, 124, -1380, 26, 106, WZ, 880]], [107.4, [180, 126, -1350, 30, 110, WZ, 900]]), 110], [107.4, MOVE([107.4, MAIN(-0.06, 6700, 8500, 6300, 1680)], [112.4, MAIN(0.04, 6600, 8900, 6000, 1640)])],
+    [112.4, MOVE([112.4, [176, 112, -1360, 34, 98, WZ, 860]], [116.8, [150, 116, -1350, 34, 96, WZ, 920]]), 110], [116.8, MOVE([116.8, MAIN(0.1, 6900, 8400, 6400, 1660)], [120.5, MAIN(0.02, 6600, 9700, 5000, 1540)], [ACT3, MAIN(0, 6300, 10000, 4750, 1520)])],
+    [ACT3, MOVE([124, MAIN(0.1, 5200, 5600, 4650, 1500)], [130.2, MAIN(-0.02, 5000, 5200, 4720, 1560)])], [130.2, MOVE([130.2, MAIN(-0.08, 6000, 9500, 4750, 1540)], [134.2, MAIN(0.02, 5900, 9900, 4700, 1540)])],
+    [134.2, MOVE([134.2, [-210, 60, -1640, 0, 150, WZ, 520]], [137.8, [-190, 56, -1620, 10, 620, -900, 500]]), 300], [137.8, MOVE([137.8, MAIN(0.2, 6700, 7600, 5900, 1580)], [144, MAIN(0.08, 5900, 6600, 5100, 1580)], [149, MAIN(0, 5300, 5900, 4760, 1600)], [152, MAIN(-0.05, 5250, 5700, 4740, 1600)], [157.6, MAIN(-0.42, 5000, 7000, 4700, 1560)])],
+    [157.6, MOVE([157.6, MAIN(-0.3, 5300, 8600, 5100, 1500)], [165.6, MAIN(-0.06, 5700, 10000, 4720, 1520)])],
+    [165.6, 'U', 'u'], [172.4 + 1.6, MOVE([174, [150, 112, -1420, 24, 104, WZ, 620]], [177, [108, 104, -1330, 36, 92, WZ, 700]], [182.6, [62, 98, -1290, 40, 88, WZ, 760]], [185, [16, 112, -1420, 10, 112, WZ, 890]], [END, [12, 114, -1428, 9, 113, WZ, 900]]), 150]
+  ];
+  // The look up: from the kid's back, up two legs of armour, to the belt.
+  function upAt(T) { const u = rise(T, 166.4, 169.8) * (1 - rise(T, 171.2, 172.6) * 0), p = [lerp(-150, -120, u), lerp(120, 70, u), lerp(-1560, -2060, rise(T, 166, 170) * (1 - 0.7 * rise(T, 171.2, 173.4)))], back1 = rise(T, 171.4, 173.2), k = u * (1 - back1), a = [0, 150, WZ], e = lerp(0.02, 0.98, k); return [...p, p[0] + (a[0] - p[0]) * 0.7 * cos(e), p[1] + 900 * sin(e), p[2] + 900 * cos(e), lerp(640, 560, k)]; }
+  function shotAt(T, X, Y) {
+    let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const tall = Y >= X, v = s[1] === 'U' ? upAt(T) : s[1](T), far = unit((hypot(v[0], v[2]) - 3000) / 3000) * (abs(v[2]) > 4000 ? 1 : 0), k = tall ? 1 : lerp(0.76, 0.64, far), th = thud(T, LOCK, 0.9) * 60 + thud(T, HIT, 0.7) * 34 + (T < 8 ? thud(T, STEP, 0.4) * 0.12 : 0);
+    const P = aim([v[0], v[1] + th, v[2]], [v[3], v[4] + th, v[5]], 0, { f: v[6] * k, near: hypot(v[0] - v[3], v[1] - v[4], v[2] - v[5]) < 60 ? 0.8 : 6 }); P.sy = tall ? s[2] === 'o' ? 150 * rise(T, 7, 10) * (1 - rise(T, 25, 28)) : s[2] === 'u' ? 330 * (1 - rise(T, 166.4, 169.4) * (1 - rise(T, 171.4, 173.2))) : s[2] || 0 : 0; return P;
+  }
+  // The upper bulb once its neck has gone: it shivers, sinks and leans until the belt takes it.
+  function slipAt(T) { if (T < 127) return null; if (T < LOCK) { const u = rise(T, 133.2, 149); return { dy: -150 * u + 7 * sin(T * 23) * rise(T, 127, 133), a: 0.05 * u + 0.0025 * sin(T * 17) * rise(T, 127, 133) }; } const t = T - LOCK; if (t > 1.6) return null; const k = Math.exp(-t * 4) * cos(t * 11); return { dy: -150 * k, a: 0.05 * k }; }
+
+  // ---- One frame. ----
+  const topL = T => lamps({ sun: { dir: norm([-0.6, 0.6, -0.65]), col: lerpC(bright(T), '#c8a878', '#ffe8b0', '#fff4d0'), power: 0.55 + 0.5 * bright(T) }, sky: lerpC(bright(T), '#5a6a68', '#7ac0c0'), ground: '#6a5a40', amb: 0.42 + 0.16 * bright(T) });
+  const mixL = (a, b, u) => u <= 0 ? a : u >= 1 ? b : { ...a, sun: { ...a.sun, dir: norm(mid(a.sun.dir, b.sun.dir, u)), col: tint(a.sun.col, b.sun.col, u), power: lerp(a.sun.power, b.sun.power, u) }, sky: tint(a.sky, b.sky, u), ground: tint(a.ground, b.ground, u), amb: lerp(a.amb, b.amb, u) };
+  function lowLamps(T) { const q = lowL(), a = mixL(mixL(q.day, q.eve, dusk(T)), q.night, late(T)), on = lampOn(T); return on > 0 ? { ...a, points: [{ at: [LAMP[0], 330, LAMP[1] - 76], col: '#ffc070', power: 1.3 * on, reach: 900 }] } : a; }
+  function clouds(c, P, T, up) { const u = up ? bright(T) : 1 - 0.6 * late(T); for (let i = 0; i < 6; i++) { const p = P.proj([-2300 + 900 * i + 90 * sin(T * 0.05 + i) + 6 * T, (up ? N + 2300 : 1900) + 1500 * noise(i * 3 + (up ? 9 : 0)), 1900]); if (p) { c.save(); c.translate(p[0], p[1]); c.scale(1, 0.42); billow(c, cloudP()[i % 3], 0, 0, (700 + 400 * noise(i)) * P.f / p[2], 0.2 + 0.4 * u, 0); c.restore(); } } }
+  function frameAt(b, c0, T, X, Y, o = {}) {
+    const P = shotAt(T, X, Y), c = b, sh = P.sy || 0, s = slipAt(T), out = outside(P); seen = { x0: -X - 4, y0: -Y - sh - 4, x1: X + 4, y1: Y - sh + 4, px: seen.px }; c.save(); c.translate(0, sh);
+    const L = lampNow = lowLamps(T), B = BB = beams(L, P.pos), low = [];
+    lowBlocks(low, c, P, T); monument(low, c, P, T, T > LOCK ? beams(mixL(L, topL(T), 0.75 * rise(T, LOCK, LOCK + 5)), P.pos) : B, true); streetThings(low, c, P, T, B); crowd(low, c, P, T, B); macro(low, c, P, T, B); const paintLow = () => { low.sort((a, z) => z.d - a.d); for (const q of low) q.draw(); };
+    if (out) {
+      const B3 = beams(topL(T), P.pos); hall(c, P, T, X, Y); const post = i => { const [x, z] = POSTS[i]; paint(faces(c, P, colM(), { at: [x, -120, z] }, B3)); }; post(2); paint(faces(c, P, footM(), {}, B3));
+      const E = bulbBack(c, P, false, T, null, () => { clouds(c, P, T, false); drifts(c, P, T, false); }); lowGround(c, P, T, X, Y); paintLow(); rises(c, P, T, false); drifts(c, P, T, true); bulbFront(c, P, false, T, null, E);
+      const E2 = bulbBack(c, P, true, T, s, () => clouds(c, P, T, true)), top = [], down1 = T > 139.4; ground3(c, P, T, s); topBlocks(top, c, P, T, s); tree(top, c, P, T, s); statue(top, c, P, T, B3, s); traffic(top, c, P, T, s); if (!down1) ringRoad(top, c, P, T, B3, s);
+      top.sort((a, z) => z.d - a.d); for (const q of top) q.draw(); bowl(c, P, T, s, E2); rises(c, P, T, true); shards(c, P, T, false); pour(c, P, T, false);
+      let front1 = null; if (down1) { const j = []; ringRoad(j, c, P, T, B3, s); if (T > LOCK) { const jl = []; monument(jl, c, P, T, beams(mixL(L, topL(T), 0.75 * rise(T, LOCK, LOCK + 5)), P.pos), true); const hip = jl.find(q => q.legs); if (hip) j.push({ d: P.view([0, N, 0])[2] - 1, draw: hip.draw }); } j.push({ d: P.view([0, N, 0])[2], draw: () => { const st = []; statue(st, c, P, T, B3, s, ['chest']); for (const q of st) q.draw(); } }); const mid1 = P.view([0, ringAt(T)[1], 0])[2] - 3; front1 = j.filter(q => q.d < mid1).sort((a, z) => z.d - a.d); for (const q of j.filter(q => q.d >= mid1).sort((a, z) => z.d - a.d)) q.draw(); }
+      pour(c, P, T, true); if (front1) for (const q of front1) q.draw(); bulbFront(c, P, true, T, s, E2); cracks(c, P, T, s); shards(c, P, T, true); paint(faces(c, P, headM(), { at: [0, 2 * N, 0] }, B3)); dial(c, P, T); post(0); post(1);
+    } else {
+      const h = P.horizon, a = P.proj([P.pos[0], 0, 2200]) || [0, h], z = P.proj([P.pos[0], N, 2200]) || [0, a[1] - 1500]; c.fillStyle = grad(c, a[1], min(z[1], a[1] - 60), lowSky(T)); c.fillRect(-X - 10, seen.y0 - 10, 2 * X + 20, seen.y1 - seen.y0 + 20); clouds(c, P, T, false); ceiling(c, P, T, B); if (P.pos[1] > 160) paint(faces(c, P, footM(), {}, beams(topL(T), P.pos))); lowGround(c, P, T, X, Y); drifts(c, P, T, false); pour(c, P, T, false); paintLow(); rises(c, P, T, false); pour(c, P, T, true);
+      if (T > 172.4 || T > 168 && T < 174) hangGrain(c, P, T);
     }
     c.restore();
-    c.restore();
   }
-
-  async function land({ robot }) {
-    const m = robot.getScreenCTM();
-    if (!m) return;
-    const sc = theatre(), { X, Y, k, place, vector, shoot } = sc, belt = beltPart(sc);
-    const frame = vector(root.SentaiRobot.render(20), -200, -223, 400, 560);
-    const key = vector(root.SentaiKeys.renderKey('timeranger', 'after'), -120, -106, 240, 545);
-    const kz = 0.4, keyAt = [-min(X - 110, 360), -Y + 190], socket = [keyAt[0], keyAt[1] + 114 * kz];
-    const waist = 108, g = { x: 0, y: waist, n: 64, b: min(X - 50, 400), ht: waist + Y - 42, hb: Y - 42 - waist };
-    const cracks = [[-1, -1, 0.62], [1, -1, 0.46], [-1, 1, 0.55], [1, 1, 0.72]], crackAt = [9, 10.3, 11.1, 12.4];
-    const holders = [0, 1, 3, 4];
-    const hover = [min(X - 90, g.b + 130), waist - 150], floorAt = [-min(X - 80, g.b + 70), Y - 50];
-    const ss = min(1, X / 700), bossAt = [X - 180 * ss, -Y + 130 * ss];
-    const holeAt = [0, -Y + 110], lock = 20.5;
-    const fireAt = i => [floorAt[0] + 150 + i * 64, Y - 30];
-    const sky = i => [(i - 2) * 150, -Y * 0.42];
-    const focus = [floorAt[0] + 190, Y - 120];
-
-    await shoot(46000, (b, c, t) => {
-      const fadeOut = rise(t, 41.5, 46), show = 1 - fadeOut;
-      b.globalAlpha = c.globalAlpha = show;
-      const rz = lerp(1, m.a / k, fadeOut), rx = lerp(0, (m.e + 200 * m.a) / k - X, fadeOut), ry = lerp(40, (m.f + 223 * m.d) / k - Y, fadeOut);
-      const draw = rise(t, 1.2, 5), sealed = t > lock, drained = min(t, lock);
-      const topSand = 0.95 - 0.22 * phase(drained, 3, lock) - 0.14 * phase(drained, 7.5, 14);
-      const bottomSand = 0.12 + 0.24 * phase(drained, 3, lock);
-      const lights = 0.35 + 0.65 * rise(t, 31, 33);
-      const swings = [31.2, 32.6, 33.5, 35.1], swing = swings.reduce((a, s0) => a + gate(t, s0, s0 + 0.2, s0 + 0.8, s0 + 1.6), 0);
-      // The camera closes in on the freeze and pulls back for the night.
-      const zg = gate(t, 23.6, 25, 29, 30.4), Z = 1 + 0.8 * zg, F = [focus[0] * zg, focus[1] * zg];
-      const view = p => [(p[0] - F[0]) * Z, (p[1] - F[1]) * Z];
-      const cam = ctx => { ctx.scale(Z, Z); ctx.translate(-F[0], -F[1]); };
-
-      b.save(); cam(b);
-      voidField(b, X, Y, t, 0, 0.6);
-      // Two eras meet: 3000 hangs upside down from the top of the page, 2000 stands at the bottom. Three layers each.
-      const s3 = min(1, Y * 0.42 / 480);
-      b.save(); b.translate(0, -Y); b.scale(1, -1);
-      box(b, -X * 1.4, -40, 2.8 * X, Y * 0.5, fade(b, 0, -40, 0, Y * 0.5, '#2f9488', rgba('#14606e', 0.6), rgba('#0b3140', 0)));
-      for (let L = 0; L < 3; L++) city3000(b, -X * 1.3, X * 1.3, [70, 30, 0][L] * s3, rise(t, 0.4 + L * 0.4, 5), t, s3 * [0.6, 0.75, 0.95][L], L, '#2a6a7a');
-      b.restore();
-      let bell = null;
-      for (let L = 0; L < 3; L++) { const bl = city2000(b, -X * 1.3, X * 1.3, Y - [60, 26, 0][L], rise(t, 0.8 + L * 0.4, 5.4), t, lights * [0.8, 0.9, 1][L], L, min(1, swing)); if (bl) bell = bl; }
-      hole(b, ...holeAt, 64 * rise(t, 1, 3.6) * (1 - rise(t, 36, 39)), t, 1);
-      glass(b, g, -1, draw);
-      sandIn(b, g, topSand, bottomSand);
-      // Sand falling round the robot inside the glass; when the belt locks every grain stops where it is.
-      b.save(); b.clip(glassPath(g)); b.globalAlpha *= draw * (1 - 0.5 * rise(t, 30, 34));
-      const tt = sealed ? lock : t;
-      for (let i = 0; i < 170; i++) {
-        const x = g.x + (noise(i + 1000) - 0.5) * g.b * 1.7, y = lerp(g.y - g.ht * 0.55, g.y + g.hb, frac(noise(i + 1001) + tt * 0.1 * (0.6 + 0.8 * noise(i + 1002))));
-        disc(b, x, y, 1.1 + 1.8 * noise(i + 1003), i % 4 ? gold : cream);
-        if (sealed && sin(t * 4 + i * 1.7) > 0.9) glow(b, x, y, 14, white, 0.6);
-      }
-      b.restore();
-      stream(b, g.x, waist + 10, pileTop(g, bottomSand), t, rise(t, 2.6, 4) * (1 - rise(t, 26, 30)), sealed ? lock : undefined);
-      stand(b, g, draw, draw);
-
-      // The gang at the glass: they climb on, scoop the sand out through cracks, and are thrown off.
-      cracks.forEach(([side, half, s0], i) => {
-        const e = edge(g, side, half, s0), spot = [e[0] + side * 56, e[1] + 100];
-        const come = rise(t, 6 + i * 0.4, 7.4 + i * 0.4), off = phase(t, 13.6 + i * 0.35, 15 + i * 0.35);
-        if (come <= 0) return;
-        if (i === 2 && off > 0) {
-          // This one is knocked to the floor, where it waits for the compression freeze.
-          const p = mix(spot, floorAt, off);
-          p[1] -= sin(PI * off) * 120;
-          if (t < 25.2) thug(b, ...p, 0.62, t > 24 ? t : 0, 9, { reach: t > 24 ? 0.6 : 0, run: t > 24 ? 0.5 : 0 });
-          return;
-        }
-        if (off >= 1) return;
-        const p = mix([side * (X + 140), spot[1] + 80], spot, come);
-        b.save(); b.globalAlpha *= 1 - off;
-        pose(b, p[0] + side * off * X, p[1] - off * 260, 1, off * 5 * side);
-        thug(b, 0, 0, 0.62, t, i * 4 + 1, { reach: gate(t, 7.6 + i * 0.4, 8.2, 13.2, 13.8) * (0.6 + 0.4 * sin(t * 6 + i)), dir: -side, run: 1 - come * 0.7 });
-        b.restore(); b.restore();
-      });
-      boss(b, ...bossAt, 300 * ss, 190 * ss, t, rise(t, 8, 9) * (1 - rise(t, 22.2, 23)), gate(t, lock, lock + 0.2, 21.6, 22), rise(t, 21, 21.5));
-      b.restore();
-
-      // The robot and the belt.
-      place(frame, ...view([rx, ry]), rz * Z, 0, show);
-      const target = [rx, ry + 68 * rz], slide = rise(t, 17.5, lock);
-      let bp = mix([X + 160, waist - 260], hover, rise(t, 1, 6));
-      bp[1] += 8 * sin(t * 2) * (1 - slide);
-      bp = mix(bp, target, slide);
-      bp[1] -= sin(PI * slide) * 60;
-      place(belt, ...view(bp), lerp(1.6, 1, slide) * (sealed ? rz : 1) * Z, (1 - slide) * 0.12 * sin(t * 1.4), show);
-
-      c.save(); cam(c);
-      glass(c, g, 1, draw);
-      // Cracks, sand spraying out of them, the colour seams where the five hold them shut.
-      cracks.forEach(([side, half, s0], i) => {
-        const open = rise(t, crackAt[i], crackAt[i] + 0.4), e = edge(g, side, half, s0);
-        if (open <= 0) return;
-        const held = rise(t, 13 + i * 0.35, 13.8 + i * 0.35), col = marks[holders[i]], mend = 1 - 0.75 * rise(t, 23, 27);
-        c.save(); c.globalAlpha *= mend;
-        for (let j = 0; j < 6; j++) {
-          const a0 = j * 1.1 + i, p1 = polar(...e, a0, 30 * open), p2 = polar(...e, a0 + 0.4, 70 * open), p3 = polar(...p2, a0 - 0.5, 26 * open);
-          line(c, [e, p1, p2, p3], tint('#ffffff', col, held), 2.5 + 2 * held);
-          poly(c, [e, p1, polar(...e, a0 + 0.5, 22 * open)], rgba(j % 2 ? white : frost, 0.25 + 0.2 * sin(t * 3 + j)));
-        }
-        if (held) glow(c, ...e, 80, col, 0.6 * held);
-        c.restore();
-        const leak = (1 - held) * (t < 15 ? 1 : 0);
-        if (leak > 0) for (let j = 0; j < 22; j++) {
-          const q = frac(noise(j + i * 20) + t * 1.4), p = [e[0] + side * q * 80, e[1] + q * q * 110 + (noise(j) - 0.5) * 36 * q];
-          disc(c, ...p, 1.6 + 1.4 * noise(j + 3), j % 3 ? gold : cream);
-        }
-      });
-
-      // The five: in from the edges to hold the glass (red at the waist), down to fire the freeze, then rockets.
-      for (let i = 0; i < 5; i++) {
-        const col = marks[i], hi = holders.indexOf(i);
-        let hold = [g.x - 120, waist + 40], dir = 1;
-        if (hi >= 0) { const [sd, hf, s0] = cracks[hi], e = edge(g, sd, hf, s0); hold = [e[0] + sd * 40, e[1] + 96]; dir = -sd; }
-        const from = [(i - 2) * X * 0.6, i % 2 ? -Y - 60 : Y + 200];
-        let p = mix(from, hold, rise(t, 12.2 + i * 0.3, 13.4 + i * 0.3));
-        if (i === 2) p = mix(p, [g.x - 120, waist + 20], rise(t, 17.2, 18));
-        p = mix(p, fireAt(i), rise(t, 22 + i * 0.2, 24 + i * 0.2));
-        if (t > 22) dir = -1;
-        const launch = rise(t, 31.4 + i * 0.25, 33.4);
-        const on = rise(t, 12.2, 12.8) * (1 - rise(t, 31.4 + i * 0.25, 31.8 + i * 0.25));
-        if (on > 0) officer(c, ...p, 0.72, t, col, { alpha: on, arms: hi >= 0 || i === 2 ? gate(t, 13, 13.6, 21, 22) : 0, dir, run: gate(t, 22, 22.4, 23.6, 24.2), step: t * 12 + i });
-        if (i === 2 && t > 13.4 && t < 18) {
-          const rr = 66 + 6 * sin(t * 5);
-          c.save(); c.globalAlpha *= gate(t, 13.4, 14, 17.4, 18);
-          ring(c, g.x, waist, rr, red, 7); ring(c, g.x, waist, rr + 6, rgba(white, 0.6), 2); glow(c, g.x, waist, rr * 1.6, red, 0.35);
-          c.restore();
-        }
-        // The compression freeze: every beam meets on the last of the gang.
-        const beam = gate(t, 25, 25.5, 26.6, 27.2), hand = [p[0] - 6, p[1] - 66], fp = [floorAt[0], floorAt[1] - 60];
-        if (beam) {
-          c.save(); c.globalAlpha *= beam;
-          line(c, [hand, fp], rgba(col, 0.6), 14); line(c, [hand, fp], col, 6); line(c, [hand, fp], white, 2);
-          glow(c, ...hand, 30, col, 0.9);
-          c.restore();
-        }
-        if (launch > 0 && launch < 1) {
-          const rp2 = mix([p[0], p[1] - 70], sky(i), ease3(launch)), tail = mix([p[0], p[1] - 70], sky(i), ease3(max(0, launch - 0.18)));
-          ribbon(c, [tail, mix(tail, rp2, 0.5), rp2], 10, col, 1);
-          glow(c, ...rp2, 60, col, 0.95); disc(c, ...rp2, 7, white);
-          for (let j = 0; j < 8; j++) { const q = frac(noise(j + i * 9) + t * 3); disc(c, ...mix(rp2, tail, q), 2.5 * (1 - q), j % 2 ? col : gold); }
-        }
-      }
-      // The lock: rings, a flash at the waist, sparks.
-      if (t > lock && t < lock + 1.6) {
-        const r = phase(t, lock, lock + 1.6);
-        for (let q = 0; q < 3; q++) ring(c, ...target, 40 + max(0, r - q * 0.1) * 360, rgba(q === 1 ? white : lime, 1 - r), 10 * (1 - r) + 0.01);
-        glow(c, ...target, 220, white, 1 - r);
-        sparks(c, target[0], target[1], r, 40, 220, 77, [lime, gold, white]);
-      }
-
-      // The last of the gang, iced from the feet up, shrunk to a figure and put in a case.
-      const ice = rise(t, 25.6, 27.2), shrink = rise(t, 27.2, 28.6), drop = rise(t, 28.6, 29.4);
-      const caseAt = [floorAt[0], Y - 34], lid = rise(t, 29.6, 30);
-      if (t > 25.2 && t < 27.2) {
-        thug(c, ...floorAt, 0.62, t, 9, { frozen: 0.9 * ice, run: 0, reach: 0.6 });
-        crystal(c, floorAt[0], floorAt[1] + 2, 108, 1, ice);
-        for (let j = 0; j < 16; j++) { const q = frac(noise(j + 1300) + t * 2); disc(c, floorAt[0] + (noise(j + 1301) - 0.5) * 70, floorAt[1] - 108 * ice - q * 40, 2 * (1 - q), white); }
-        glow(c, floorAt[0], floorAt[1] - 108 * ice, 80, frost, 0.8);
-      }
-      if (t >= 27.2 && t < 41) {
-        const fs = lerp(0.62, 0.1, shrink), fp = mix(floorAt, [caseAt[0], caseAt[1] - 10], drop);
-        thug(c, ...fp, fs, 0, 9, { frozen: 1, run: 0, reach: 0.6 * (1 - shrink) });
-        crystal(c, fp[0], fp[1] + 4 * fs, 175 * fs, 1);
-      }
-      if (t > 27.4) {
-        c.save(); c.globalAlpha *= rise(t, 27.4, 28);
-        box(c, caseAt[0] - 28, caseAt[1] - 16, 56, 32, fade(c, caseAt[0] - 28, 0, caseAt[0] + 28, 0, '#3a5560', '#1b2a33', '#0a1216'));
-        c.strokeStyle = lime; c.lineWidth = 2; c.strokeRect(caseAt[0] - 28, caseAt[1] - 16, 56, 32);
-        pose(c, caseAt[0] - 28, caseAt[1] - 16, 1, -1.4 * (1 - lid));
-        box(c, 0, -7, 56, 7, fade(c, 0, -7, 0, 0, '#5fb6b0', teal));
-        c.restore(); c.restore();
-        if (lid > 0 && lid < 1) glow(c, ...caseAt, 70, lime, 1 - lid);
-      }
-
-      // Millennium night: the bell rings over 2000, the five burst into the year in fireworks that show in the glass,
-      // the hole closes.
-      if (bell) for (const s0 of swings) if (t > s0 && t < s0 + 2) {
-        const q = phase(t, s0, s0 + 2);
-        ring(c, ...bell, 30 + 440 * q, rgba('#ffe08a', 1 - q), 5 * (1 - q) + 0.01);
-      }
-      const burst = rise(t, 33.4, 34.2), fall = rise(t, 38, 40.5);
-      if (t > 33.4 && t < 40.5) {
-        const dot = min(24, X / 26), cw = dot * 6, top = -Y * 0.42 - dot * 3, dots = [];
-        '2000'.split('').forEach((ch, d) => {
-          const ox = (d - 1.5) * cw;
-          font[ch].forEach((row, r) => row.split('').forEach((cell, q) => {
-            if (cell !== '#') return;
-            const p = mix([(d - 1.5) * 150, -Y * 0.42], [ox + (q - 2) * dot, top + r * dot], burst);
-            p[1] += fall * fall * 260 + sin(t * 3 + q + r) * 2;
-            dots.push([p, marks[(d + r + q) % 5]]);
-          }));
-        });
-        c.save(); c.globalAlpha *= 1 - fall;
-        for (const [p, col] of dots) { glow(c, ...p, dot * 1.2, col, 0.8); disc(c, ...p, dot * 0.22, white); }
-        // The year shows again in the bottom bulb, small and upside down, as a reflection in the glass.
-        c.save(); c.clip(glassPath(g)); c.globalAlpha *= 0.3;
-        for (const [p, col] of dots) glow(c, p[0] * 0.55, g.y + g.hb * 0.62 - (p[1] + Y * 0.42) * 0.3, dot * 0.7, col, 0.8);
-        c.restore();
-        c.restore();
-        for (let i = 0; i < 5; i++) sparks(c, ...sky(i), phase(t, 33.4 + i * 0.12, 36.4 + i * 0.12), 70, 260 + 40 * i, 2000 + i * 80, [marks[i], white, gold]);
-        for (let i = 0; i < 5; i++) sparks(c, (i - 2) * X * 0.36, -Y * (0.6 + 0.12 * (i % 2)), phase(t, 35 + i * 0.5, 37.6 + i * 0.5), 50, 200, 2400 + i * 60, [marks[(i + 2) % 5], white]);
-      }
-      c.restore();
-      // One last grain falls after the sand has stopped: out of the closing hole and into the key's sixth socket.
-      place(key, ...keyAt, kz, 0, rise(t, 29, 30.4) * show);
-      const grain = phase(t, 38.4, 41.2);
-      if (grain > 0 && grain < 1) {
-        const p = mix(view(holeAt), socket, grain);
-        p[0] += sin(grain * 9) * 30 * (1 - grain);
-        glow(c, ...p, 30, gold, 0.9); disc(c, ...p, 3.6, cream);
-      }
-      const glint = gate(t, 41.2, 41.4, 41.8, 43.4);
-      if (glint) { glow(c, ...socket, 80, gold, glint); ring(c, ...socket, 14 + 40 * phase(t, 41.2, 43.4), rgba(white, glint), 3 * glint); }
-      if (t < 2.5) box(c, -X * 1.4, -Y * 1.4, 2.8 * X, 2.8 * Y, rgba('#070a18', 1 - rise(t, 0, 2.5)));
-    }).finished;
+  // Inside the brass head, over the city of 3000, there is a clock face.
+  function dial(c, P, T) { const y = 2 * N - 20, at = (r, a) => P.proj([r * sin(a), y, -r * cos(a)]), ringP = r => list(40, i => at(r, i / 40 * tau)); if (P.pos[1] > y - 100 || !at(1, 0) || ringP(2700).some(p => !p)) return; const q = ringP(2700), w = ringP(2230); c.beginPath(); trace(c, q); c.closePath(); c.fillStyle = '#6a4a26'; c.fill(); c.beginPath(); trace(c, w); c.closePath(); c.fillStyle = tint('#4a6668', topSky(T)[0], 0.25 + 0.5 * bright(T)); c.fill(); c.lineWidth = 3; c.strokeStyle = '#e8c878'; c.stroke();
+    const mark = (r0, r1, a, k, w1) => { const u = at(r0, a), v = at(r1, a); if (u && v) line(c, [u, v], k, w1); }; for (let i = 0; i < 60; i++) mark(i % 5 ? 2080 : 1820, 2170, i / 60 * tau, i % 5 ? 'rgba(20,40,44,.55)' : '#1c3438', i % 5 ? 1.6 : 5); const tk = tickOf(T); mark(-240, 1700, tk / 60 * tau, '#16292e', 6); mark(-160, 1150, 1 + tk / 720 * tau, '#16292e', 9); mark(-300, 1900, -tk / 12 * tau, '#a7e571', 2.5); const m = at(0, 0); disc(c, m[0], m[1], 9, '#e8c878'); }
+  // From the street, the sky has a lid: the glass closes to its neck, and light of another time comes down through it.
+  function ceiling(c, P, T, B) {
+    if (P.pitch < 0.12 && abs(P.pos[1]) < 2000 && !(P.view([0, N, 0])[2] > 0 && (P.proj([0, 2600, 1800]) || [0, -9e3])[1] > seen.y0)) return;
+    const ringP = (h, r = rAt(h)) => list(37, i => [r * sin(i / 36 * tau), N - h, r * cos(i / 36 * tau)]);
+    for (const h of [2600, 1700, 1100, 700, 360]) { const q = ringP(h); if (h < 1200) flat(c, P, q.slice(0, 36), rgba(topSky(T)[1], 0.16)); for (let i = 0; i < 36; i++) seg(c, P, q[i], q[i + 1], rgba('#e8fff4', 0.3), 2); }
+    flat(c, P, ringP(-300, 1130).slice(0, 36), topSky(T)[0]); const m = P.proj([0, N, 0]); if (m && m[2] > 400) glow(c, m[0], m[1], min(1600, 1700 * P.f / m[2]), topSky(T)[0], 0.5);
+    if (T > LOCK) { const B3 = beams(topL(T), P.pos), j = []; statue(j, c, P, T, B3, null, ['chest', 'head', 'armL', 'armR', 'foreL', 'foreR']); ringRoad(j, c, P, T, B3, null); j.sort((a, z) => z.d - a.d); late1 = j; for (const q of j) q.draw(); }
   }
-
-  const flight = { duration: 40000, wake: false, trail, land };
+  let late1 = null;
+  // The grain he can touch: it has been the same one all along.
+  function hangGrain(c, P, T) { const t = T - 171.4, sw = t > 0 ? sin(t * 3) * Math.exp(-t * 0.5) * 7 : 0, at = T < 175.4 ? [HANG[0] + sw, HANG[1] + 5 + 2 * sin(T), HANG[2] + 10] : mid([HANG[0], HANG[1] + 5, HANG[2] + 10], [DX + 62, 92, WZ - 16], rise(T, 175.4, 180)), p = P.proj(at); if (!p) return; const k = P.f / p[2]; glow(c, p[0], p[1], 15 * k, '#ffd070', 0.6); grain(c, p[0], p[1], 5 * k, 0, 1, T * 0.4); }
+  // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
+  function play(stage, ms, t0, rate, frame, end) {
+    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Timeranger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 1.6); }, end);
+  }
+  // Keeps an act's last picture on the page until the next act's stage is up.
+  let kept = null; const release = () => { kept?.(); kept = null; };
+  function keep(...planes) {
+    const page = pageLayer(); if (!page) return; const host = svgEl('foreignObject', { width: innerWidth, height: innerHeight }, page), still = document.createElement('canvas');
+    still.width = planes[0].canvas.width; still.height = planes[0].canvas.height; still.style.cssText = 'width:100%;height:100%;display:block'; for (const p of planes) still.getContext('2d')?.drawImage(p.canvas, 0, 0);
+    host.appendChild(still); const drop = () => page.remove(); kept = drop; setTimeout(drop, 4000);
+  }
+  const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // The picture comes up out of the page, and at the end the bay comes back through it.
+  const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
+  function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
+  // Models and pictures are made before the shot that needs them, one each frame, so no cut and no frame waits.
+  const FIRST = [macroM, pebM, PEB, grainP, leafM, bottleM, milkM, folk, M1, footM, colM, headM, cloudP, wallPic, shopPic, faceM, ...[...new Set(PLOTS.flatMap(b => [[b.kind, b.seed], [b.kind === 'house' ? 'low' : b.kind, b.seed]]).map(q => q.join()))].map(q => { const [k, n] = q.split(','); return () => front(k, +n, false); })];
+  const READY = [...FIRST, ...list(9, i => () => ruinPic(i)), rigM, legsJ0, ...list(25, i => () => skin(i / 24)), ...list(25, i => () => skin(i / 24, '#b8b2a4')), dustP, leafP, TREE, poleM, ladderM, planeM, slabM, buckleM, EVENTS, CRACKS, SHARDS, BITS, ...['glass', 'white', 'garden', 'coral'].flatMap(k => [() => newPic(k, false), () => newPic(k, true)]), ...PLOTS.flatMap(b => [() => front(b.kind, b.seed, true), () => front(b.kind === 'house' ? 'low' : b.kind, b.seed, true)])];
+  let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } }, prepare = make;
+  const frame1 = () => new Promise(ok => { root.requestAnimationFrame?.(() => ok()); setTimeout(ok, 60); });
+  async function charge({ rotor }) {
+    while (done1 < FIRST.length) { make(); await frame1(); }
+    const st = theatre(), { X, Y, k } = st, r = rotor.getBoundingClientRect(), from = { x: (r.left + r.width / 2) / k - X, y: (r.top + r.height / 2) / k - Y, w: r.width / k }; let last;
+    await play(st, ACT2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; if (T > 1.2) prepare(); frameAt(b, c, T, X, Y, { from }); veil(b, c, T, X, Y); }).finished;
+    if (last) keep(...last);
+  }
+  function trail({ pieces, duration }) {
+    const st = theatre(), { X, Y } = st; for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
+    const job = play(st, duration, ACT2, (ACT3 - ACT2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
+    return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
+  }
+  async function arrive() {
+    const st = theatre(), { X, Y } = st; let first = true;
+    await play(st, (END - ACT3) * 1000, ACT3, 1, (b, c, T) => { if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
+  }
+  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.timeranger = {
+    models: LITE ? 'light' : 'full',
+    bench: { covers: true, moments: [3, 9, 15, 24, 28, 33, 38, 45, 56, 65, 72, 76, 82, 88, 92, 97, 104, 110, 119, 128, 136, 143, 153, 162, 170, 180], ready: () => { while (done1 < READY.length) make(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };

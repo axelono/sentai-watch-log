@@ -1,0 +1,6 @@
+{
+  "sunvulcan": [
+    { "ep": "3", "date": "2027-01-20", "text": "This is a sample page, not something you said.", "scribbles": [{ "draw": "swirl", "at": [70, 60, 26, -5] }] },
+    { "ep": "9", "date": "2027-02-02", "was": [{ "date": "2027-01-24", "text": "Sample: this is what you thought at first." }], "text": "Sample: and this is what you think now, so the old line gets crossed out.", "scribbles": [{ "note": "Told you that line wouldn't last.", "at": [56, 88, -5] }] }
+  ]
+}

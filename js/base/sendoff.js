@@ -1,6 +1,6 @@
 // The season's send-off (Axel, 2026-12-20: "Both, chained"). It plays after the key animation has ended, never over it:
 // the key lifts out of the bench into what this stage of the base sends it down in (rides.js), a shutter seals the empty
-// socket, it goes down through the floors to the vault with the page riding along, the great door swings open, and the key's case closes and locks behind
+// socket, a mechanic drops the season's logbook in after it (book-drop.js), it goes down through the floors to the vault with the page riding along, the great door swings open, and the key's case closes and locks behind
 // its brass nameplate. The launch key's send-off ends with the whole collection lighting up, first case to last.
 // One Web Animation is its clock, like the keys' own scenes, so pausing or speeding up the page's timeline works on it.
 import { clamp, lerp, tau, noise, rgba, light, fade, line, disc, glow, frac, ease, floorOf, wake } from './engine.js';
@@ -9,11 +9,12 @@ import { setDoor } from './vault.js';
 import { socketSeal, labels } from '../view.js';
 import { rideColours } from './festive.js';
 import { RIDES } from './rides.js';
+import { bookDrop, DROP, bookShelf, SHELVED } from './book-drop.js';
 
 const at = (t, a, b) => clamp((t - a) / (b - a), 0, 1), up = (t, a, b) => ease(at(t, a, b));
 const GOLD = ['#fff0b0', '#e3ae3c', '#8f5f12'];
 // Seconds for the shortest ride; a longer one moves everything after its arrival (rides.js, late).
-const BEATS = { lift: 0.5, glass: 1.5, seal: 2.0, go: 3.5, arrive: 6.7, door: 6.6, open: 8.5, fly: 8.5, home: 9.8, pane: 10.0, lock: 11.0, plate: 11.4, end: 13.4 };
+const BEATS = { lift: 0.5, glass: 1.5, seal: 2.0, go: 3.5, arrive: 6.7, door: 6.6, open: 8.5, fly: 8.5, home: 9.8, book: 9.0, pane: 9.0 + SHELVED, lock: 11.7, plate: 12.1, end: 14.1 };
 
 // key: the key's element in the socket; slot: its case in the rack; hold: what keeps the page still (js/animations.js).
 export async function play({ key, slot, season, launch = false, hold, state }) {
@@ -33,8 +34,12 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
   const big = wide ? 176 : 150, tubeX = wide ? from.x : W / 2, vault = floorOf('vault'), rb = boxOf(rail);
   const y1 = clamp(rb.y - H * 0.5, 0, document.documentElement.scrollHeight - H), ride0 = Math.max(from.y - 40, y0 + H * 0.36), ride1 = vault.top + (wide ? 84 : 70) + big * 0.62;
   const seal = sealFor(launch), ride = RIDES[state.stage ?? 0]({ c, W, H, wide, big, X: tubeX, y0: ride0, y1: ride1, design, era, bulbs: rideColours(), make: state.stage ?? 0 }); // a holiday's lights and bow go on it
-  const BEAT = Object.fromEntries(Object.entries(BEATS).map(([k, v]) => [k, v > BEATS.go ? v + ride.late : v]));
+  const BEAT = Object.fromEntries(Object.entries(BEATS).map(([k, v]) => [k, v + (v >= BEATS.go ? DROP : 0) + (v > BEATS.go ? ride.late : 0)]));
   const end = BEAT.end + (launch ? 5.2 : 0), clock = canvas.animate([{ opacity: 1 }, { opacity: 1 }], { duration: end * 1000, fill: 'both' });
+  // the logbook joins the key once that is aboard: beside it, half behind it, low enough to sit in what carries them
+  const seat = { x: 0, y: 0, size: big }, CALL = BEATS.go - 0.45, number = state.seasons.indexOf(season) + 1;
+  const drop = bookDrop({ c, W, H, wide, season, number, y0, goal: () => ({ x: seat.x + seat.size * 0.13, y: seat.y - seat.size * 0.02, w: seat.size * 0.4, turn: 0.1 + (seat.tilt || 0) }) });
+  const ridden = () => { const on = ride.way(1, BEAT.fly); return { x: on.x + on.size * 0.13, y: on.y - on.size * 0.02, w: on.size * 0.4, turn: 0.1 + (on.tilt || 0) }; }, shelf = bookShelf({ c, slot, season, wide, from: ridden });
   key.style.visibility = 'hidden';
   slot.dataset.case = 'open';
   setDoor(0);
@@ -46,7 +51,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     c.clearRect(0, 0, W, H);
     // the page rides down with the capsule: a slow start, a fall, a soft stop
     const go = at(t, BEAT.go, BEAT.arrive), sink = go * go * go * (go * (go * 6 - 15) + 10);
-    const sy = lerp(y0, y1, sink); hold.to(sy); // everything is drawn against where the page was put, so the two never drift apart
+    const s = t - CALL, sy = go > 0 ? lerp(y0, y1, sink) : drop.scroll(s); hold.to(sy); // everything is drawn against where the page was put, so the two never drift apart
     seal(up(t, BEAT.seal, BEAT.seal + 0.75), up(t, BEAT.seal + 0.7, BEAT.seal + 1.15));
     setDoor(t < BEAT.door ? 0 : at(t, BEAT.door, BEAT.open + 0.35));
 
@@ -54,19 +59,24 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     const rise = up(t, 0, BEAT.lift + 0.7), h = home(), fly = up(t, BEAT.fly, BEAT.home), on = ride.way(sink, t), side = up(t, BEAT.lift, BEAT.glass + 0.3);
     let x = lerp(from.x, on.x, side), y = lerp(from.y, on.y, rise), size = lerp(from.h, on.size, rise), tilt = lerp(0.05 * Math.sin(t * 2.1), on.tilt, side) * rise;
     if (fly > 0) { const mx = lerp(x, h.x, 0.5), my = Math.min(y, h.y) - (wide ? 90 : 60), a = lerp(x, mx, fly), b = lerp(y, my, fly); x = lerp(a, lerp(mx, h.x, fly), fly); y = lerp(b, lerp(my, h.y, fly), fly); size = lerp(size, h.h, fly); tilt *= 1 - fly; }
-    const inside = up(t, BEAT.glass - 0.55, BEAT.glass) * (1 - up(t, BEAT.fly - 0.1, BEAT.fly + 0.5)), Y = y - sy, hx = fly > 0 ? on.x : x, hy = (fly > 0 ? on.y : y) - sy, ht = fly > 0 ? on.tilt : tilt;
-    const k = { t, u: sink, sy, x, y, z: on.z ?? 1, tilt, go: Math.sin(go * Math.PI), a: up(t, BEAT.glass - 0.2, BEAT.go) * (1 - up(t, BEAT.arrive + 0.5, BEAT.open + 0.2)), grow: up(t, BEAT.glass, BEAT.go) };
+    const inside = up(t, BEAT.glass - 0.55, BEAT.glass) * (1 - up(t, BEAT.fly - 0.1, BEAT.fly + 0.5)), jolt = drop.thump(s), Y = y - sy + jolt, hx = fly > 0 ? on.x : x, hy = (fly > 0 ? on.y : y) - sy + jolt, ht = fly > 0 ? on.tilt : tilt;
+    const k = { t, u: sink, sy, x, y, z: on.z ?? 1, tilt, go: Math.sin(go * Math.PI), a: up(t, BEAT.glass - 0.2, BEAT.glass + 2) * (1 - up(t, BEAT.arrive + 0.5, BEAT.open + 0.2)), grow: up(t, BEAT.glass, BEAT.glass + 2) };
 
     if (k.a > 0) ride.back(k);
     // light from the season's own colour, following the key
     c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, Y, size * 1.25, design.base, 0.5 * rise * (1 - up(t, BEAT.home, BEAT.pane))); glow(c, x, Y, size * 0.8, light(design.accent, 0.3), 0.35 * rise * (1 - up(t, BEAT.home, BEAT.pane))); c.restore();
     if (inside > 0) ride.holder(hx, hy, on.size, ht, inside, false);
-    if (pic && t < BEAT.pane + 0.05) { c.save(); c.translate(x, Y); c.rotate(tilt); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10; c.shadowOffsetY = 6; const w = size * 240 / 545; c.drawImage(pic, -w / 2, -size / 2, w, size); c.restore(); }
+    Object.assign(seat, { x, y: y + jolt, size, tilt }); const book = t < BEAT.book ? drop.book(s) : null, packed = book && !book.falling ? 1 - fly : 0;
+    if (book && !book.falling) drop.put(fly > 0 ? ridden() : book, sy);
+    if (pic && t < BEAT.pane + 0.05) { c.save(); c.translate(x, Y + shelf.hop(t - BEAT.book)); c.rotate(tilt); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10; c.shadowOffsetY = 6; const w = size * 240 / 545; c.drawImage(pic, -w / 2 - size * 0.07 * packed, -size / 2, w, size); c.restore(); }
     if (inside > 0) ride.holder(hx, hy, on.size, ht, inside, true);
     if (k.a > 0) ride.front(k);
     if (go > 0 && go < 1) ride.air(k);
+    if (s > 0 && s < DROP) drop.draw(s, sy);
+    if (book?.falling || (book && s < 0)) drop.put(book, sy);
     if (fly > 0 && fly < 1) for (let i = 0; i < 26; i++) { const u = frac(noise(i) + t * 0.9), a = noise(i + 9) * tau; glow(c, x + Math.cos(a) * size * 0.5 * u, Y + Math.sin(a) * size * 0.5 * u + 30 * u, 7 * (1 - u), i % 2 ? '#fff3c8' : design.accent, 1 - u); }
 
+    if (t >= BEAT.book && t < BEAT.pane + 0.05) shelf.draw(t - BEAT.book, sy);
     if (t > BEAT.home) lockUp(t, sy, h);
     if (t > BEAT.plate && !plated) { plated = true; nameplate(); }
     if (launch) finale(t - BEAT.end + 0.6, sy);
@@ -113,7 +123,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     hold.to(y1);
     setDoor(1); setDoor(null); // left open, also when the ride was skipped before the door had moved
     if (launch) rack.scrollLeft = rackEnd;
-    canvas.remove(); clock.cancel(); key.style.visibility = '';
+    drop.end(); shelf.end(); canvas.remove(); clock.cancel(); key.style.visibility = '';
     delete slot.dataset.case;
     wake();
   }

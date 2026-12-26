@@ -2,16 +2,13 @@
 // showcase that opens on any of them. js/base/hall.js draws the room, and the blocks where each .podium-block sits.
 // Axel, 2026-12-25: "the collection is the idea"; only the top three move, the rest are still pictures, two shelves at a time
 // so the page never gets longer; the showcase plays any trophy "with my review on the side".
-import { byId, element } from './dom.js';
+import { byId, element, make, press, calm, still } from './dom.js';
 
 // The seasons whose trophy is made (tools/trophies). The others stand there as their key until theirs is.
 const TROPHIES = new Set(['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'boukenger', 'lupat']);
 const REEL = `<svg viewBox="0 0 100 100"><defs><linearGradient id="reel-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c0"/><stop offset=".5" stop-color="#e3ae3c"/><stop offset="1" stop-color="#8f5f12"/></linearGradient></defs>
   <circle cx="50" cy="50" r="44" fill="url(#reel-gold)" stroke="#5a3a08" stroke-width="3"/><g fill="#2a1d0a"><circle cx="50" cy="24" r="10"/><circle cx="74.7" cy="42" r="10"/><circle cx="65.3" cy="71" r="10"/><circle cx="34.7" cy="71" r="10"/><circle cx="25.3" cy="42" r="10"/><circle cx="50" cy="50" r="5"/></g></svg>`;
-const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 741px)');
-const still = () => calm.matches || root.dataset.motion === 'paused';
-const make = (tag, name, text) => { const n = element(tag, text ?? ''); if (name) n.className = name; return n; };
-const press = (name, label, act) => { const b = make('button', name); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.onclick = act; return b; };
+const root = document.documentElement, wide = matchMedia('(min-width: 741px)');
 const file = (id, kind) => new URL(`../assets/base/trophies/${id}${kind}`, import.meta.url).href;
 const nameOf = item => item.short ?? item.title;
 
