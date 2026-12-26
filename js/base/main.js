@@ -54,8 +54,7 @@ export async function open(now) {
   keepLook(() => state.stage);
   midnight.watch({ begin: newYear }); onReplay(() => newYear());
   document.documentElement.dataset.base = 'open'; watchBench();
-  if (/[?&]sample\b/.test(location.search) && /[?&]trophies\b/.test(location.search)) import('./trophies-preview.js');
-  else if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');
+  if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');
   else if (/[?&]base\b/.test(location.search) && /[?&]sample\b/.test(location.search)) import('./base-preview.js');
 }
 // The number of finished seasons the base knows of decides its stage, and the stage its look.

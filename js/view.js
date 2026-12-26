@@ -1,4 +1,4 @@
-// Everything the HQ draws: roll-call progress, rankings, the Hangar scene and workbench, the rack slots
+// Everything the HQ draws: roll-call progress, the Hangar scene and workbench, the rack slots
 // and the season details panel. Nothing here moves; animations.js does the moving.
 import { byId, element } from './dom.js';
 import { countUp } from './animations.js';
@@ -60,50 +60,6 @@ export function showProgress(id, season) {
     area.append(progress);
     if (id === 'episodes') countUp(area.querySelector('strong'), progress, season.watched);
   }
-}
-
-// The ranking order is the rating: one list per kind, best first, each with Axel's one-line note.
-// The first three stand on the trophy hall's podium (js/base/hall.js draws the blocks from .podium-block): the season's own
-// key, or a gold film reel for a movie, over the place, name and note. The rest hang below as brass plaques.
-const REEL = `<svg viewBox="0 0 100 100"><defs><linearGradient id="reel-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c0"/><stop offset=".5" stop-color="#e3ae3c"/><stop offset="1" stop-color="#8f5f12"/></linearGradient></defs>
-  <circle cx="50" cy="50" r="44" fill="url(#reel-gold)" stroke="#5a3a08" stroke-width="3"/><g fill="#2a1d0a"><circle cx="50" cy="24" r="10"/><circle cx="74.7" cy="42" r="10"/><circle cx="65.3" cy="71" r="10"/><circle cx="34.7" cy="71" r="10"/><circle cx="25.3" cy="42" r="10"/><circle cx="50" cy="50" r="5"/></g></svg>`;
-export function showRanking(listId, ids, items, empty) {
-  const list = byId(listId);
-  list.replaceChildren();
-  const ranked = ids.map(id => items.find(item => item.id === id)).filter(Boolean);
-  if (!ranked.length) {
-    // no ranking yet: the podium waits, with nothing on it
-    const row = element('li', '');
-    for (const place of [1, 2, 3]) row.append(podiumBlock(place));
-    row.append(element('span', empty));
-    list.append(row);
-  }
-  list.classList.toggle('empty', !ranked.length);
-  for (const item of ranked) {
-    const row = element('li', ''), place = ranked.indexOf(item) + 1;
-    if (place <= 3) {
-      const trophy = element('div', '');
-      trophy.className = 'trophy';
-      trophy.setAttribute('aria-hidden', 'true');
-      trophy.innerHTML = window.SentaiKeys?.designs?.[item.id] ? SentaiKeys.renderKey(item.id, 'after') : REEL;
-      row.dataset.place = place;
-      row.append(trophy, podiumBlock(place));
-    }
-    const name = element('span', item.short ?? item.title), plate = place <= 3 ? element('div', '') : row;
-    name.title = item.title;
-    plate.append(name);
-    if (item.note) plate.append(element('small', item.note));
-    if (plate !== row) { plate.className = 'podium-plate'; row.append(plate); }
-    list.append(row);
-  }
-}
-
-function podiumBlock(place) {
-  const block = element('div', '');
-  block.className = 'podium-block';
-  block.dataset.place = place;
-  block.setAttribute('aria-hidden', 'true');
-  return block;
 }
 
 // Widen the bay to the panel's shape so it fills wide screens; the robot stays centred at full height.

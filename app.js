@@ -2,7 +2,8 @@
 // SentaiHangar, SentaiKeyTurn and SentaiInstall). The page code lives in js/:
 //   dom.js         element selection and creation
 //   storage.js     which watch log to load, loading it, the local snapshot of installed keys
-//   view.js        everything drawn: progress, rankings, Hangar scene, workbench, rack slots, details
+//   view.js        everything drawn: progress, Hangar scene, workbench, rack slots, details
+//   trophies.js    the trophy hall: the podium, the cabinet with the rest of the ranking, the showcase
 //   premises.js    the roll-call's one line about each season
 //   animations.js  roll-call count-up and the key turn / part install sequence
 //   log-button.js  the "Log episode" / "Mark watched" button, which logs directly

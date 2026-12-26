@@ -182,18 +182,6 @@ def chain(n, r, wire, mat):                                                  # l
         for i, l in enumerate(links): u = (i + .5) / n; d = (P(u + .01) - P(u - .01)).normalized(); l.location = P(u); l.rotation_euler = (Matrix.Rotation(-math.asin(d.z) if d.x >= 0 else math.pi + math.asin(d.z), 4, 'Y') @ Matrix.Rotation(math.pi / 2 * (i % 2) + .3, 4, 'X')).to_euler()
     return lay
 
-# ---------- the shared base of style A ----------
-def shared_base(name, lines=1):
-    """Dark wood, two brass bands and a brass name plate; the season's own piece stands on z = BASE."""
-    w1, w2 = wood('walnut', '#3a1a0c', '#6e3619', '#120703'), wood('walnut2', '#2c1409', '#552914', '#0e0502'); br = metal('brass', '#d9a441', '#4a2a08', .2); ink = paint('ink', '#1b0e05', rough=.5, coat=0)
-    box(2.06, 1.6, .16, w2, bevel=.035, seg=3); box(1.98, 1.52, .035, br, (0, 0, .16), .012); box(1.86, 1.4, .46, w1, (0, 0, .19), .05, top=(1.7, 1.26), seg=3); box(1.78, 1.34, .05, br, (0, 0, .645), .018); box(1.62, 1.2, .05, w2, (0, 0, .69), .02)
-    p = empty('plate', (0, -.688, .42), (-.15, 0, 0)); rr = lambda w, h, r: [(sx * (w / 2 - r) + r * math.cos(a), sz * (h / 2 - r) + r * math.sin(a)) for sx, sz, q in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)) for a in [math.pi / 2 * (q + i / 5) for i in range(6)]]
-    slabof(rr(1.5, .36, .05), .03, br, (0, .01, 0), .008, parent=p); slabof(rr(1.42, .285, .035), .008, metal('platein', '#d8a94e', '#7a4c12', .38), (0, -.022, 0), .003, parent=p)
-    for x in (-.69, .69): ball(.022, br, (x, -.03, 0), parent=p, n=16)
-    rows = name.split('\n')
-    for i, r in enumerate(rows): words(r, .3 if len(rows) == 1 else .175, ink, (0, -.031, -.004 + (.066 if len(rows) > 1 else 0) * (1 - 2 * i)), .006, parent=p, width=1.24, gap=1.06)
-BASE = .74
-
 # ---------- lights, camera, pictures ----------
 W, H = 400, 500
 def scene(yaw=0, zoom=1.0, look=1.4):

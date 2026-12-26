@@ -1,4 +1,4 @@
-"""Lupinranger VS Patranger, its own shape: a V with a thief's arm and a police arm, both chained to the same treasure."""
+"""Lupinranger VS Patranger: a V with a thief's arm and a police arm, both chained to the same treasure."""
 from kit import *
 def arm(side, body, inset, trim):
     """One blade of the V. Its outline is in x,z, leaning outwards; returns the empty it hangs from."""
@@ -40,4 +40,4 @@ def build():
         l, r = (loot.matrix_world @ Vector((s * .33, 0, 0)) for s in (-1, 1)); ca, cb = A - Vector((-.03, 0, .1)), B - Vector((.03, 0, .1)); cuffs[0].location, cuffs[1].location = ca, cb; cuffs[0].rotation_euler = (0, .5 * w, .2); cuffs[1].rotation_euler = (0, .5 * w, -.2)
         left(ca + (l - ca).normalized() * .13, l, .03 + .02 * max(0, -w)); right(r, cb + (r - cb).normalized() * .13, .03 + .02 * max(0, w)); beam.rotation_euler = (0, 0, TAU * t); fo.location = c + Vector((0, -.3, .1)); hat.rotation_euler = (0, -.12 + .15 * wave(t, 1, -.1), 0)
     return pose
-if __name__ == '__main__': run(build, 'lupat-b')
+if __name__ == '__main__': run(build, 'lupat')

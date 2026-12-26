@@ -1,6 +1,14 @@
-"""Bioman, its own shape: the giant robot's open hand, letting the five colours of the bio particles go."""
+"""Bioman: the giant robot's open hand, letting the five colours of the bio particles go."""
 from kit import *
-from bioman_a import FIVE, motes
+FIVE = ['#ff2a2a', '#1fe05a', '#2f7bff', '#ffd21f', '#ff5fb4']
+def motes(n, seed, r0, r1, z0, z1, turns, size=(.008, .02), pw=14):
+    """Particles on rising spirals that start and end as nothing, so the loop has no seam."""
+    R = random.Random(seed); mats = [lit('mote' + str(i), c, pw) for i, c in enumerate(FIVE)]
+    all_ = [(ball(1, mats[i % 5], n=8), R.random(), R.random(), R.uniform(*size), R.uniform(.7, 1.25), R.random()) for i in range(n)]
+    def fly(t):
+        for o, phase, a, s, w, q in all_:
+            u = (t + phase) % 1; r = (r0 + (r1 - r0) * u) * w; g = a * TAU + u * turns * TAU; k = s * math.sin(math.pi * u) ** .6 * (1 + .25 * wave(t, 3, q)); o.location = (r * math.cos(g), r * math.sin(g), z0 + (z1 - z0) * u + .04 * wave(u, 2, q)); o.scale = (k, k, k)
+    return fly
 def build():
     steel = metal('steel', '#cfd6de', '#3b434d', .22); dark = metal('joint', '#59626d', '#14181d', .34); blue = paint('blue', '#1746b8', '#071538', .3); red = paint('red', '#d0182a', '#3c040a', .3); yel = paint('yellow', '#f5b81c', '#5c3c02', .3); white = paint('white', '#e9edf1', '#56606c', .3); glow_ = lit('palm', '#a8f0ff', 5)
     # the forearm is the trophy's foot
@@ -40,4 +48,4 @@ def build():
             for i, j in enumerate(parts): j.rotation_euler = ((lean if i == 0 else curl) + (.2 if i else .09) * k, 0, 0)
         for i, (o, l) in enumerate(zip(cores, lamps)): g = TAU * (i / 5 + t); o.location = l.location = (.52 * math.cos(g), -.1 + .34 * math.sin(g), 2.44 + .13 * wave(t, 1, i * .4) + .05 * i); s = 1 + .08 * wave(t, 2, i / 5); o.scale = (s, s, s)
     return pose
-if __name__ == '__main__': run(build, 'bioman-b')
+if __name__ == '__main__': run(build, 'bioman')

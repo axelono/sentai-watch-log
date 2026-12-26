@@ -1,6 +1,16 @@
-"""Boukenger, its own shape: a temple guardian's head with the golden compass relic half stuck in its brow. When the relic stirs, the eyes light."""
+"""Boukenger: a temple guardian's head with the golden compass relic half stuck in its brow. When the relic stirs, the eyes light."""
 from kit import *
-from boukenger_a import relic
+def relic(parent, gold, dark, red, r=.8):
+    lathe([(0, -.05), (r * .93, -.05), (r, -.02), (r, .05), (r * .95, .1), (r * .8, .1), (r * .76, .05), (r * .76, .02), (0, .02)], gold, rot=(math.pi / 2, 0, 0), parent=parent, n=96)
+    lathe([(r * .48, .0), (r * .765, .0), (r * .765, .035), (r * .48, .035)], paint('enamel', '#0f7f86', '#02262c', .3, .8, .05), rot=(math.pi / 2, 0, 0), parent=parent, n=96)
+    lathe([(0, .0), (r * .5, .0), (r * .5, .085), (r * .43, .085), (r * .4, .05), (0, .05)], gold, rot=(math.pi / 2, 0, 0), parent=parent, n=96)
+    for i in range(24):                                                                    # marks round the rim, long and short like a bearing dial
+        a = TAU * i / 24; q = empty('q', rot=(0, a, 0), parent=parent); box(.03 if i % 3 else .055, .03, .1 if i % 3 else .13, dark, (0, -.093, r * .82), .004, parent=q)
+    for i in range(8):                                                                     # carved glyph blocks between rim and hub
+        a = TAU * (i + .5) / 8; q = empty('q', rot=(0, a, 0), parent=parent); g = [[(-.07, 0), (.07, 0), (.07, .035), (-.035, .035), (-.035, .12), (-.07, .12)], [(-.07, .1), (0, .14), (.07, .1), (.045, .07), (0, .095), (-.045, .07)], [(-.06, 0), (-.02, 0), (-.02, .13), (-.06, .13)], [(-.07, .05), (.07, .05), (.07, .085), (-.07, .085)]][i % 4]
+        slabof([(x, z + r * .555) for x, z in g], .045, gold, (0, -.03, 0), .008, parent=q)
+    hub = empty('hub', (0, -.07, 0), parent=parent); ridged(star(4, r * .74, r * .13), .1, gold, parent=hub); ridged(star(4, r * .46, r * .12, math.pi / 4), .08, dark, (0, .012, 0), parent=hub)
+    lathe([(0, 0), (.2, 0), (.2, .07), (.17, .1), (.15, .08), (0, .08)], gold, rot=(math.pi / 2, 0, 0), parent=hub, n=40); cutgem(.17, .3, red, (0, -.07, 0), 10, rot=(math.pi / 2, 0, 0), parent=hub); return hub
 LIFT = .15
 def cutout(o, tools):                                                        # carves the tools out of a finished stone
     for t in tools: m = o.modifiers.new('c', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = t
@@ -49,4 +59,4 @@ def build():
         for l in lamps[1:]: l.energy = 2.6 * g
         for s, (x, q, v) in zip(sand, seeds): k = (t - .1 - q * .42) / .22; s.hide_render = not 0 < k < 1; s.location = (x, -.56 - .12 * k, 1.84 + LIFT - .1 * abs(x) - 1.5 * k * k * v)
     return pose
-if __name__ == '__main__': run(build, 'boukenger-b')
+if __name__ == '__main__': run(build, 'boukenger')
