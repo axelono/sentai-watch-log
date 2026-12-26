@@ -37,7 +37,7 @@ export async function dressRoom(now) {
 }
 function drawHut(again) {
   const w = Math.round(hut.button.clientWidth); if (!w || (w === hut.w && !again)) return; hut.w = w; const all = [-4, -HUT.h - 4, w + 4, 6], win = windowOf(w), door = HUT.door, back = sheetFor(all, 1, 'hut-back', g => paintHut(g, stage, w)), front = sheetFor(all, 1, 'hut-front', g => paintHutFront(g, stage, w));
-  hut.heads = sheetFor([win.x, win.y, win.x + win.w, win.y + win.h], 1, 'hut-heads'); hut.heads.style.left = win.x + 'px'; hut.heads.style.bottom = -(win.y + win.h) + 'px'; hut.smoke = sheetFor([-10, -HUT.h - 46, w + 10, 12], 1, 'hut-smoke'); hut.leaf.replaceChildren(sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-door', g => paintLeaf(g, stage)), sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-pencil', paintPencil)); hut.leaf.style.cssText = `left:${door.x}px;width:${door.w}px;height:${door.h}px`; label();
+  hut.heads = sheetFor([win.x, win.y, win.x + win.w, win.y + win.h], 1, 'hut-heads'); hut.heads.style.left = win.x + 'px'; hut.heads.style.bottom = -(win.y + win.h) + 'px'; hut.smoke = sheetFor([-4, -HUT.h - 46, w + 4, 12], 1, 'hut-smoke'); hut.leaf.replaceChildren(sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-door', g => paintLeaf(g, stage)), sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-pencil', paintPencil)); hut.leaf.style.cssText = `left:${door.x}px;width:${door.w}px;height:${door.h}px`; label();
   hut.button.replaceChildren(back, hut.heads, front, hut.leaf, hut.smoke); heads(0);
 }
 // Two of them behind the glass, only their shapes: one going up and down, one who talks with his hands.

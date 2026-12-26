@@ -57,7 +57,7 @@ async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preferen
   await context.addInitScript(() => { const d = new Date(); localStorage.setItem('sentai-hq:new-year', d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); });
   const page = await context.newPage();
   const problems = [], logRequests = [];
-  page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m && !/^data\/(logbook|roll-call)/.test(m[0])) logRequests.push(m[0]); });
+  page.on('request', r => { const m = new URL(r.url()).pathname.match(/data\/[^/]+\.json$/); if (m && !/^data\/(logbook|roll-call|photos)/.test(m[0])) logRequests.push(m[0]); });
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console ${m.type()}: ${m.text()}`); });
   page.on('pageerror', e => problems.push('page error: ' + e.message));
   page.on('requestfailed', r => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
@@ -146,8 +146,29 @@ test('trophy hall: a moving trophy takes the still one\'s place, on the podium a
   await close();
 });
 
-test('crew logbook: the book on the screen opens, its pages turn, and it remembers the first one not read', async () => {
-  const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.lb-keys button');
+// The book, the clock and the photos are in the crew room, behind the door of the hut under the workbench.
+const enter = async page => { await page.locator('.crew-hut').evaluate(b => b.click()); await until(() => page.evaluate(() => document.querySelector('.crew-room').open && !document.querySelector('.cr-view').getAnimations().length && document.activeElement.className), 'console-btn cr-out'); };
+const clean = async (page, ...inside) => { await page.addScriptTag({ content: AXE }); for (const root of inside) { const { violations } = await page.evaluate(root => axe.run(root, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] }), root); assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), [], root); } };
+
+test('crew room: the door is clear of everything else, and a photo comes down, turns over and goes back', async () => {
+  const { page, problems, close } = await open('?sample&book=bioman&date=2026-12-20T15:00'), hut = page.locator('.crew-hut'), box = await hut.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44); assert.equal(await overflow(page), 0);
+  assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.crew-hut').getBoundingClientRect(); return [...document.querySelectorAll('.bench, #robot > svg, .tap')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className.baseVal ?? b.className); }), []);
+  await enter(page); assert.equal(await page.locator('.cr-photo').count(), 5); await until(() => page.locator('.cr-photo.taken').count(), 5);
+  const said = page.locator('.photo-desk > .lb-say').last(); await page.locator('.cr-photo').first().click(); await until(() => said.textContent(), 'The day Dynaman was finished, the front'); assert.equal(await overflow(page), 0);
+  await page.waitForTimeout(900); await page.locator('.pd-flip').click(); await until(() => said.textContent(), 'The day Dynaman was finished, the back'); assert.match(await page.locator('.pd-back').textContent(), /39 days for \d+ episodes.*at 14:10/); await page.waitForTimeout(900);
+  await page.keyboard.press('ArrowRight'); await until(() => said.textContent(), 'The day Goggle-V was finished, the front'); await page.waitForTimeout(900);
+  // one step back at a time: the photo, then the room
+  await page.keyboard.press('Escape'); await until(() => page.locator('.photo-desk').evaluate(d => d.open), false); assert.equal(await page.evaluate(() => document.querySelector('.crew-room').open && document.activeElement.textContent), 'Goggle-V');
+  await page.keyboard.press('Escape'); await until(() => page.locator('.crew-room').evaluate(d => d.open), false); assert.equal(await page.evaluate(() => document.activeElement.className.split(' ')[0]), 'crew-hut'); assert.deepEqual(problems, []); await close();
+});
+
+test('crew room: held still when asked to, and passes axe with a photo in hand', async () => {
+  const { page, problems, close } = await open('?sample&book=bioman', { reducedMotion: 'reduce' }); await enter(page); await until(() => page.locator('.cr-photo.taken').count(), 5); assert.equal(await looping(page), 0); await clean(page, '.crew-room');
+  await page.locator('.cr-photo').first().click(); await page.locator('.pd-flip').click(); await until(() => page.locator('.pd-flip').textContent(), 'Turn it back'); await clean(page, '.photo-desk'); assert.deepEqual(problems, []); await close();
+});
+
+test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async () => {
+  const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.logbook .lb-keys button'); await enter(page);
   const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
   await book.evaluate(b => b.click()); await page.locator('.lb-book.spread').waitFor(); await until(() => says.textContent(), 'The first page'); assert.equal(await overflow(page), 0);
   await page.keyboard.press('ArrowRight'); await until(() => says.textContent(), 'Page 1 of 2'); await keys.nth(1).click(); await until(() => page.locator('.logbook').evaluate(d => d.open), false);
@@ -168,8 +189,8 @@ test('crew logbook: a finished book opens from its season in the vault, passes a
 });
 
 test('roll call clock: it hangs clear of every other button, comes down, does its roll call and goes back', async () => {
-  const { page, problems, close } = await open('?sample&book=sunvulcan'), clock = page.locator('.wall-clock'); await clock.waitFor(); assert.equal(await overflow(page), 0);
-  assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.wall-clock').getBoundingClientRect(); return [...document.querySelectorAll('.set-book, .screen-smack, .screen button, .tap')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className); }), []);
+  const { page, problems, close } = await open('?sample&book=sunvulcan'), clock = page.locator('.wall-clock'); await enter(page); await clock.waitFor(); assert.equal(await overflow(page), 0);
+  assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.wall-clock').getBoundingClientRect(); return [...document.querySelectorAll('.set-book, .cr-photo, .cr-out, .cr-sofa')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className); }), []);
   const box = await clock.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
   await clock.evaluate(b => b.click()); await until(() => page.locator('.clock-desk > .lb-say').textContent(), 'Vul Wrench!'); assert.equal(await overflow(page), 0);
   assert.equal(await page.locator('.rc-tag').count(), 8); assert.equal(await page.locator('.rc-tag.broke q').count(), 1);
@@ -179,7 +200,7 @@ test('roll call clock: it hangs clear of every other button, comes down, does it
 });
 
 test('roll call clock: held still when asked to, and passes axe', async () => {
-  const { page, problems, close } = await open('?sample&book=sunvulcan&date=2026-11-20T16:40', { reducedMotion: 'reduce' }); await page.locator('.wall-clock').evaluate(b => b.click()); await page.locator('.rc-go').click();
+  const { page, problems, close } = await open('?sample&book=sunvulcan&date=2026-11-20T16:40', { reducedMotion: 'reduce' }); await enter(page); await page.locator('.wall-clock').evaluate(b => b.click()); await page.locator('.rc-go').click();
   await until(async () => (await page.locator('.clock-desk > .lb-say').textContent()).startsWith('All five'), true); assert.equal(await page.locator('.wc-show').count(), 0);
   await page.addScriptTag({ content: AXE }); const { violations } = await page.evaluate(() => axe.run('.clock-desk', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] }));
   assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), []); assert.deepEqual(problems, []); await close();
