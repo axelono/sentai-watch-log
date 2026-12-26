@@ -11,7 +11,7 @@ import { finishAll, dropCurtain, lift } from './skip.js';
 // then it is remembered on this device, so a key that changed is right from the second time on.
 const LAST = { denziman: 52, sunvulcan: 58, 'goggle-v': 101, dynaman: 58, bioman: 54, changeman: 52, flashman: 76, maskman: 42, liveman: 92, turboranger: 48,
   fiveman: 52, jetman: 101, zyuranger: 86, dairanger: 47, kakuranger: 49, ohranger: 56, carranger: 57, megaranger: 108, gingaman: 94, gogofive: 48, timeranger: 46,
-  gaoranger: 68, hurricaneger: 68.4, abaranger: 46, dekaranger: 57.6, magiranger: 52, boukenger: 81, gekiranger: 53, 'go-onger': 46, shinkenger: 46, goseiger: 46,
+  gaoranger: 68, hurricaneger: 68.4, abaranger: 52, dekaranger: 57.6, magiranger: 52, boukenger: 81, gekiranger: 53, 'go-onger': 46, shinkenger: 46, goseiger: 46,
   gokaiger: 94, 'go-busters': 74, kyoryuger: 46, toqger: 78, ninninger: 44, zyuohger: 46, kyuranger: 74.6, lupat: 44, ryusoulger: 46, kiramager: 46, zenkaiger: 140 };
 const stored = 'sentai-timeline-last';
 const lasts = () => { try { return JSON.parse(localStorage.getItem(stored)) || {}; } catch { return {}; } };
