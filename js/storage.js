@@ -55,7 +55,8 @@ export function installationsSinceLastVisit(completed) {
   } catch {
     // A missing or unreadable snapshot starts a fresh visit.
   }
-  if (!Array.isArray(seen) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // ?book= changes which seasons are finished on the sample page: nothing was finished since the last look at it
+  if (sampleBook || !Array.isArray(seen) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     rememberInstalled(completed);
     return [];
   }

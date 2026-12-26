@@ -16,7 +16,7 @@ const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.
 if (day.value.includes('-10-')) await import('./spooky.js'); // October's own events
 const happens = day.selectedIndex ? list('Random event', [['Random events', ''], ...EVENTS.map(e => [e.label, e.name])], '') : null;
 button('Log an episode', () => { document.querySelector('.bench').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => dispatchEvent(new Event('sentai:sample-log')), 700); });
-button('Send a key down', () => go('&preview=kakuranger'));
+button('Send a key down', () => go('&preview=' + (book.value ? BOOKS[Math.max(1, book.selectedIndex - 1)][1] : 'kakuranger'))); // with a book on the screen, the season before it and its book
 bar.addEventListener('change', event => { if (event.target !== happens) { go(); return; } const pick = EVENTS.find(e => e.name === happens.value); happens.value = ''; if (pick && !trigger(pick.name)) { day.value = DAYS.find(([, d]) => d.endsWith(pick.day))?.[1] ?? day.value; go('&event=' + pick.name + ':0'); } });
 document.body.prepend(bar);
 if (q.has('hall')) { const hall = document.querySelector('[data-floor="hall"]'), land = () => scrollTo({ top: hall.getBoundingClientRect().top + scrollY - bar.offsetHeight }); land(); setTimeout(land, 500); }
