@@ -126,6 +126,7 @@
   const LIT1 = { front: s => s > 0 ? 0.26 : -0.3, south: 0.12, north: -0.34 };
   // One house: walls, then everything on its front from the wall outwards.
   function house(c, P, h, T, st) {
+    if (max(P.view([h.s * FX, 200, h.z0])[2], P.view([h.s * FX, 200, h.z1])[2], P.view([h.s * (FX + 330), 200, h.z0])[2], P.view([h.s * (FX + 330), 200, h.z1])[2]) < -160) return;
     const { s, z0, z1, x0, x1, i } = h, fx = s * FX, F = (z, y, out = 0) => [fx - s * out, y, z], W = z1 - z0, k = LIT1.front(s), wall = warm(h.wall, k), trim = warm(h.trim, k * 0.7), shade1 = warm(deep(h.wall, 0.26), k);
     // corners run bottom left, bottom right, top right, top left as seen from the street
     const Q = (a, b, y0, y1, out = 0) => s > 0 ? [F(b, y0, out), F(a, y0, out), F(a, y1, out), F(b, y1, out)] : [F(a, y0, out), F(b, y0, out), F(b, y1, out), F(a, y1, out)];
@@ -168,7 +169,7 @@
     if (!far) { const pz = z1 - 12; seg(c, P, F(pz, 14, 8), F(pz, Hh - 10, 8), warm(deep(h.trim, 0.14), k), lw(9)); if (i % 3 === 0) { const a = lerp(z0, z1, 0.5), y = y1 + fh - 12; quad(c, P, Q(a - 36, a + 36, y, y + 46, 34), warm('#e6e4da', k)); quad(c, P, s > 0 ? [F(a - 36, y, 34), F(a - 36, y, 0), F(a - 36, y + 46, 0), F(a - 36, y + 46, 34)] : [F(a - 36, y, 0), F(a - 36, y, 34), F(a - 36, y + 46, 34), F(a - 36, y + 46, 0)], warm('#c4c2b8', k)); const e = P.proj(F(a - 10, y + 23, 35)); if (e) { disc(c, e[0], e[1], 17 * P.f / e[2], warm('#7e8686', k)); disc(c, e[0], e[1], 6 * P.f / e[2], warm('#c4c8c4', k)); } } }
   }
   function awning(c, P, h, F, Q, a1, a2) {
-    const { s, z0, z1 } = h, n = LITE ? 6 : 9; for (let j = 0; j < n; j++) { const a = lerp(z0 + 16, z1 - 16, j / n), b = lerp(z0 + 16, z1 - 16, (j + 1) / n), col = j % 2 ? a2 : a1; quad(c, P, s > 0 ? [F(b, 222, 92), F(a, 222, 92), F(a, 262, 4), F(b, 262, 4)] : [F(a, 222, 92), F(b, 222, 92), F(b, 262, 4), F(a, 262, 4)], col); quad(c, P, Q(a, b, 204, 222, 92), deep(col, 0.12)); }
+    const { s, z0, z1 } = h, n = LITE ? 6 : 9; for (let j = 0; j < n; j++) { const a = lerp(z0 + 16, z1 - 16, j / n), b = lerp(z0 + 16, z1 - 16, (j + 1) / n), col = j % 2 ? a2 : a1; const tq = [F(b, 222, 92), F(a, 222, 92), F(a, 262, 4), F(b, 262, 4)]; quad(c, P, s > 0 ? tq : tq.slice().reverse(), col); quad(c, P, s > 0 ? tq.slice().reverse() : tq, deep(col, 0.3)); quad(c, P, Q(a, b, 204, 222, 92), deep(col, 0.12)); }
     flat(c, P, [F(z0 + 16, 222, 92), F(z0 + 16, 262, 4), F(z0 + 16, 214, 4)], deep(a1, 0.22)); flat(c, P, [F(z1 - 16, 222, 92), F(z1 - 16, 262, 4), F(z1 - 16, 214, 4)], deep(a1, 0.22));
   }
   // The corner shop: crates of fruit outside, a shutter that comes down with the alert (st.shut 0 to 1).
@@ -295,7 +296,7 @@
     if (!q) return; const F = FOLK()[q.who], place = { x: q.x, y: q.y || 0, z: q.z, yaw: q.yaw || 0, scale: q.scale || 1 }, m = P.view([q.x, place.y + 90, q.z]); if (m[2] < 30 || abs(m[0]) * P.f / m[2] > seen.x1 + 260 * P.f / m[2]) return;
     items.push({ d: m[2] - (q.near || 0), draw: () => {
       const J = F.solve(place, q.pose), H = J.head, k = F.big, W = v => at3(H.a, H.WY, H.s * k, v), L = lampAt([q.x, place.y, q.z]);
-      F.draw(c, P, place, q.pose, T, { L, lean: seen, fine: grade([q.x, place.y, q.z], place.scale, LITE ? 260 : 170), also: q.also ? () => q.also(J) : undefined });
+      F.draw(c, P, place, q.pose, T, { L, lean: seen, fine: grade([q.x, place.y, q.z], place.scale, LITE ? 330 : 170), also: q.also ? () => q.also(J) : undefined });
       const to = norm(sub(P.pos, W([0, 12, 0]))), fw = app(H.WY, [0, 0, -1]), sk = L === LS ? tint(F.pal.skin, '#6a6a86', 0.22) : F.pal.skin, ln = '#3a2418'; if (dot(fw, to) > 0.2 && m[2] < 3000) {
         for (const d of sides) { if (dot(app(H.WY, norm([d * 0.5, 0, -1])), to) < 0.16) continue; const lk = q.look || [0, 0]; eye(c, P, W, d, [d * 3.9 + lk[0] * 0.5, 12.6 + lk[1] * 0.5, -10], 2.05, { lid: q.lid ?? 0.42, dark: '#2a1a14', skin: sk, line: ln, bag: 1 });
           const a = P.proj(W([d * 1.7, 16.6 + (q.brow || 0) * 1.3 + (q.cross || 0) * -1.2, -10])), b = P.proj(W([d * 6, 16.2 + (q.brow || 0) * 0.8, -9.2])); if (a && b) { c.lineCap = 'round'; line(c, [a, b], F.pal.hair === F.pal.skin ? '#e8e2d8' : deep(F.pal.hair, 0.1), 1.5 * P.f / a[2]); } }
@@ -327,7 +328,7 @@
   const jT = q => TEAM()[q.i].solve({ x: q.x, y: q.y || 0, z: q.z, yaw: q.yaw || 0 }, q.pose);
   function hero(items, c, P, T, q) {
     if (!q) return; const F = TEAM()[q.i], place = { x: q.x, y: q.y || 0, z: q.z, yaw: q.yaw || 0 }, m = P.view([q.x, place.y + 90, q.z]); if (m[2] < 30 || abs(m[0]) * P.f / m[2] > seen.x1 + 260 * P.f / m[2]) return;
-    items.push({ d: m[2], draw: () => { F.draw(c, P, place, q.pose, T, { L: q.L || lampAt([q.x, 0, q.z]), lean: seen, fine: grade([q.x, place.y, q.z], 1, LITE ? 280 : 170) }); const J = F.solve(place, q.pose), C = J.chest, W = v => at3(C.a, C.WY, C.s, v), tl = i => i > 2 ? 0.94 : 1; if (dot(app(C.WY, [0, 0, -1]), sub(P.pos, W([0, 20, 0]))) > 40 && 17 * P.f / m[2] > 7) { const b = q.i > 2 ? 0.88 : 1; sheet(c, P, (u, v) => W([(0.5 - u) * -15 * b, (32 - v * 15) * tl(q.i), -14.4 * b]), F.num, { nu: 2, nv: 2 }); }
+    items.push({ d: m[2], draw: () => { F.draw(c, P, place, q.pose, T, { L: q.L || lampAt([q.x, 0, q.z]), lean: seen, fine: grade([q.x, place.y, q.z], 1, LITE ? 420 : 170) }); const J = F.solve(place, q.pose), C = J.chest, W = v => at3(C.a, C.WY, C.s, v), tl = i => i > 2 ? 0.94 : 1; if (dot(app(C.WY, [0, 0, -1]), sub(P.pos, W([0, 20, 0]))) > 40 && 17 * P.f / m[2] > 7) { const b = q.i > 2 ? 0.88 : 1; sheet(c, P, (u, v) => W([(0.5 - u) * -15 * b, (32 - v * 15) * tl(q.i), -14.4 * b]), F.num, { nu: 1, nv: 1 }); }
       for (const s of sides) { const H = J.head, e = P.proj(at3(H.a, H.WY, H.s, [s * 6.4 * (q.i > 2 ? 0.88 : 1), 23 * tl(q.i), -13])); if (e && dot(app(H.WY, [0, 0, -1]), sub(P.pos, H.a)) > 0) lay(c, () => glow(c, e[0], e[1], 5 * P.f / e[2] * (1 + (q.beam || 0) * 2.4), '#ffe8a8', 0.16 + 0.4 * (q.beam || 0))); } } });
   }
 
@@ -442,7 +443,7 @@
   function boom(items, c, P, at, u, hue, R, thin = 1, near = 0) {
     if (u <= 0 || u > 6) return; const pics = SMOKE[hue](), fire = FIRE(), g = 1 - Math.exp(-u * 1.5), out = (1 - rise(u, 2.7, 6)) * thin, m = P.view(at); if (m[2] < 40) return;
     items.push({ d: m[2] + 260 - near, draw: () => {
-      const k = P.f / m[2], n = LITE ? 15 : 24; spill1(c, P, at, R * 2.2, hue === 5 ? '#ffb060' : HUE[hue][1], 0.5 * rise(u, 0, 0.7) * (1 - rise(u, 1, 3.6)));
+      const k = P.f / m[2], n = LITE ? 12 : 24; spill1(c, P, at, R * 2.2, hue === 5 ? '#ffb060' : HUE[hue][1], 0.5 * rise(u, 0, 0.7) * (1 - rise(u, 1, 3.6)));
       for (let i = 0; i < n; i++) { const a = noise(i * 3 + hue) * tau, e = 0.15 + 1.35 * noise(i * 5 + 2), r = R * g * (0.35 + 0.75 * noise(i * 7 + 1)), p = [at[0] + cos(a) * cos(e) * r * 1.1, at[1] + R * 0.12 + sin(e) * r * 1.9 + 30 * u * noise(i), at[2] + sin(a) * cos(e) * r * 0.4], q = P.proj(p); if (!q) continue; const s = R * (0.26 + 0.42 * g + 0.05 * u) * (0.7 + 0.5 * noise(i * 11)) * P.f / q[2]; billow(c, pics[i % pics.length], q[0], q[1], s, 0.92 * out * unit(u * 5), a + u * 0.12); const hot = (1 - rise(u, 0.5 + noise(i * 9) * 0.9, 1.8 + noise(i * 9) * 1.2)); if (hot > 0.02 && i % 2 === 0) lay(c, () => billow(c, fire[i % 2], q[0], q[1], s * 0.8, 0.75 * hot * unit(u * 4), a)); }
       const o = P.proj([at[0], at[1] + R * 0.6, at[2]]); if (o) lay(c, () => glow(c, o[0], o[1], R * 1.9 * k, hue === 5 ? '#ffb060' : HUE[hue][0], 0.5 * rise(u, 0, 0.6) * (1 - rise(u, 0.8, 2.6))));
       for (let i = 0; i < (LITE ? 16 : 34); i++) { const a = noise(i * 13 + hue) * tau, v = R * (1.6 + 1.8 * noise(i * 17)), w = u * (0.75 + 0.3 * noise(i)), p = [at[0] + cos(a) * v * 0.6 * w, at[1] + v * w * 1.15 - R * 1.5 * w * w, at[2] + sin(a) * v * 0.3 * w]; if (p[1] < 0) continue; const q = P.proj(p), z = P.proj([p[0] - cos(a) * v * 0.05, p[1] - v * 0.06 + R * 0.12 * w, p[2]]); if (q && z) line(c, [[z[0], z[1]], [q[0], q[1]]], rgba(i % 2 ? '#fff0c0' : HUE[hue][0], 0.9 * (1 - rise(w, 1, 1.9))), max(1, R * 0.022 * P.f / q[2])); }
@@ -593,7 +594,7 @@
   }
   // The air leaves him: round the sky he goes, smaller with every turn.
   const PATH = route([[POP, [0, 95 * GIANT, BZ - 30]], [POP + 0.35, [40, 1240, BZ + 40]], [POP + 1, [500, 2200, -1500]], [POP + 1.7, [-900, 1500, -500]], [POP + 2.5, [200, 900, 200]], [POP + 3.3, [900, 1500, 700]], [POP + 4.1, [-300, 1200, 1000]], [POP + 5, [-420, 760, 100]], [POP + 5.8, [160, 620, -420]], [LAND - 0.35, [-60, 260, -120]], [LAND, [-96, 60, -10]]]);
-  const balloon = T => { const u = go(T, POP, LAND), a = T - POP; return { free: true, mid: PATH(T), scale: lerp(GIANT, 1.12, rise(u, 0, 0.86) ** 0.8), R: mul(turn(a * a * 2.4 / (0.4 + a), a * a * 2 / (0.4 + a), a * 4.3 * (1 - 0.3 * u) * unit(a * 2)), turn(0, PI, 0)), pose: mixP({ ...POSE.wait, armR: [0.3, 0, -0.5], armL: [0.3, 0, 0.5], head: [0, 0.4, -0.14], chest: [-0.06, 0, 0] }, { armL: [0.6, 0, 1.6], armR: [0.6, 0, -1.6], legL: [0.5, 0, 0.5], legR: [0.5, 0, -0.5], head: [-0.3, 0, 0] }, rise(a, 0, 0.3)), lid: 0.1, open: 1, brow: 1 }; };
+  const balloon = T => { const u = go(T, POP, LAND), a = T - POP; return { free: true, L: LG, mid: PATH(T), scale: lerp(GIANT, 1.12, rise(u, 0, 0.86) ** 0.8), R: mul(turn(a * a * 2.4 / (0.4 + a), a * a * 2 / (0.4 + a), a * 4.3 * (1 - 0.3 * u) * unit(a * 2)), turn(0, PI, 0)), pose: mixP({ ...POSE.wait, armR: [0.3, 0, -0.5], armL: [0.3, 0, 0.5], head: [0, 0.4, -0.14], chest: [-0.06, 0, 0] }, { armL: [0.6, 0, 1.6], armR: [0.6, 0, -1.6], legL: [0.5, 0, 0.5], legR: [0.5, 0, -0.5], head: [-0.3, 0, 0] }, rise(a, 0, 0.3)), lid: 0.1, open: 1, brow: 1 }; };
 
   // ---- What he carries. ----
   function kit1(c, P, T, q, J) {
@@ -677,7 +678,7 @@
     const h = helmAt(T, J); if (h) f.push(...faces(c, P, shell(), h, B, { look: look17() }));
     items.push({ d: P.view([G.x, 1000, G.z])[2], draw: () => { paint(f);
       if (T >= TICKET - 0.2 && T < 227) { const a = at3(J.handR.at, J.handR.R, J.handR.scale, [4, -34, -14]), w = add(handOf(jointsOf(lean(warden(min(T, TICKET)))), 'R'), [0, 12, 0]), u = rise(T, TICKET - 0.2, TICKET + 0.7), g = lerp(1, 5, rise(T, TICKET + 0.2, 223.6)) * (1 - rise(T, 226.4, 227)); ticket(c, P, mid(w, a, u), max(0.01, g), norm(mid([1, 0, 0], app(J.handR.R, [1, 0, 0]), u))); }
-      const e1 = hold(T, FIN - 1.4, FIN - 0.4, PARK + 2.6, PARK + 3.2) * (T > LOCK - 0.6 && T < LOCK ? 1 : 1); if (e1 > 0.01) for (const s of sides) { const e = P.proj(at3(J.head.at, J.head.R, RS, [s * 11.6, 39, -20])); if (e && dot(app(J.head.R, [0, 0, -1]), sub(P.pos, J.head.at)) > 0) lay(c, () => glow(c, e[0], e[1], 34 * RS * P.f / e[2], '#ffe08a', 0.5 * e1 * (T > LOCK - 1 ? 0.25 : 1))); }
+      const e1 = hold(T, FIN - 1.4, FIN - 0.4, PARK + 2.6, PARK + 3.2) * (T > LOCK - 0.6 && T < LOCK ? 1 : 1); if (e1 > 0.01) for (const s of sides) { const e = P.proj(at3(J.head.at, J.head.R, RS, [s * 11.6, 39, -20])); if (e && dot(app(J.head.R, [0, 0, -1]), sub(P.pos, J.head.at)) > 0) lay(c, () => glow(c, e[0], e[1], 34 * RS * P.f / e[2], '#ffe08a', 0.5 * e1 * (1 - 0.75 * rise(T, LOCK - 1.6, LOCK - 0.3)))); }
       for (const [i, t1] of [[1, ARM], [2, ARM + 0.9], [0, CHEST], [3, TOE], [4, TOE + 0.6]]) clampSparks(c, P, dockAt(J, i).at, T - t1, i); if (T > LOCK) clampSparks(c, P, headAt(J).at, (T - LOCK) * 1.4, 7);
     } });
     if (T > LEG - 0.2) for (const s of ['L', 'R']) { const p = J['foot' + s].at; flat(c, P, list(14, i => [p[0] + 260 * cos(i / 14 * tau), 1.4, p[2] - 40 + 300 * sin(i / 14 * tau)]), rgba('#1c1428', 0.34)); }
