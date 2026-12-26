@@ -258,7 +258,9 @@
     }
     return { at, turn, scale: o.scale };
   }
-  const tableMesh = (w, d, h) => join(move(block(w, 9, d, oak, { bevel: 2, sides: { top: { m: oak, d: model.details.panel({ inset: 0, v: [0.25, 0.5, 0.75], a: 0.4 }) } } }), { at: [0, h - 9, 0] }), move(block(w - 26, 14, d - 22, darkOak, { bevel: 1 }), { at: [0, h - 23, 0] }), ...[-1, 1].flatMap(x => [-1, 1].map(z => move(lathe([[5, 0], [7, 6], [5, 20], [8, 40], [6, 56], [8, 66], [8, h - 22]], 8, darkOak), { at: [x * (w / 2 - 15), 0, z * (d / 2 - 14)] }))));
+  // The joints of a table top the camera skims over: their width follows the face's size on screen, which has no end near the lens.
+  const joints = (d => LITE ? (c, pt, o) => d(c, pt, { ...o, px: min(o.px, 420) }) : d)(model.details.panel({ inset: 0, v: [0.25, 0.5, 0.75], a: 0.4 }));
+  const tableMesh = (w, d, h) => join(move(block(w, 9, d, oak, { bevel: 2, sides: { top: { m: oak, d: joints } } }), { at: [0, h - 9, 0] }), move(block(w - 26, 14, d - 22, darkOak, { bevel: 1 }), { at: [0, h - 23, 0] }), ...[-1, 1].flatMap(x => [-1, 1].map(z => move(lathe([[5, 0], [7, 6], [5, 20], [8, 40], [6, 56], [8, 66], [8, h - 22]], 8, darkOak), { at: [x * (w / 2 - 15), 0, z * (d / 2 - 14)] }))));
 
   // The cradle and the spine, in the bay robot's own measures, so the last frame can lie exactly over the drawing.
   const fromBay = pts => pts.map(([x, y]) => [(x - 200) * RS, RY(y)]);
@@ -665,7 +667,7 @@
   const rage = keysOf([[LEAP + 1, 0], [ACT2, 0.18], [ACT2 + 9, 0.42], [ACT2 + 25, 0.86], [FREEZE, 1.05], [PULL + 1, 0.95], [FULL - 1, 0.03], [FULL, 0]]);
   function lighting(T, first, spark) {
     const S = storm(T), pts = [];
-    if (first && spark) pts.push({ at: [spark[0], spark[1] + 10, spark[2] + 26], col: '#a9d0ff', power: 0.95 * rise(T, BORN, BORN + 0.7), reach: 90 });
+    if (first && spark) pts.push({ at: [spark[0], spark[1] + 10, spark[2] + 26], col: '#a9d0ff', power: 0.95 * rise(T, BORN, BORN + 0.7) * (LITE ? 1 - rise(T, LADDER - 0.3, LADDER + 0.3) : 1), reach: 90 });
     if (first) {
       const all = [0, 1, 2, 3, 4, 5].reduce((a, i) => a + lampOn(T, i) / 6, 0), c1 = closed(T);
       if (c1 > 0) pts.push({ at: bench(U0, BH + 140, 170), col: '#bcd6ff', power: 0.55 * gate(T, THROW, THROW + 0.4, THROW + 1.6, THROW + 4) + 0.16 * c1, reach: 150 });
