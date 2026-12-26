@@ -160,7 +160,7 @@ Axel, 2026-12-20: "some of the rules can get a 'only if justified in the brainst
 - **Length is never a reason to cut a beat.** It is a milestone reward, watched once when a season is finished: "i don't mind how long it takes" (Axel). Three acts of roughly 45 to 60 s are normal and an anniversary key runs longer. Give the favourite beats screen time and hold the payoff long enough to read.
 - **Don't stack.** Each effect earns its place; Axel cuts extras when there are "enough". Avoid counted three-beat patterns (three pulses, three hits).
 - **Things enter from off screen,** not by popping out of the key and going back into it again and again (Bioman).
-- **Every prop does its job and reads as what it is.** A stamp leaves its mark (Fiveman's stamp prints the full marks), teeth are attached to the jaw, claw marks look like claw marks, a constellation is shaped like the part it stands for.
+- **Every prop does its job and reads as what it is.** A stamp leaves its mark (Fiveman’s pen writes and circles the score), teeth are attached to the jaw, claw marks look like claw marks, a constellation is shaped like the part it stands for.
 - **Even proportions.** Mirrored pairs and paired props match (Jetman's wings, Dairanger's gate doors meet in the middle of the page).
 - The finished robot stays hidden until its own parts are in.
 - **Filters are allowed** (blur, drop-shadow); keep them off very large or fast-moving shapes. Flicker has always turned out to be a code issue, not a weight issue.

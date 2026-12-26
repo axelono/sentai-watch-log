@@ -18,7 +18,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
-| 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
+| 11 | Fiveman | ChatGPT | Five teachers turn the classroom into a pop-up lesson | The robot holds the book and a pupil scores 100 |
 | 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
@@ -179,13 +179,13 @@ Built from the kit’s shapes with `space` and `model`: `island()` draws the aca
 
 ### 11. Fiveman
 
-**Fiveman — The Lesson That Never Ended.** Keep the blue lesson folio and the two red shoulder shells (11). The siblings finish an experiment their parents began on Sidon. The flower moves between an illustration, a living plant and a pressed specimen.
+**Fiveman — The Impossible Lesson.** The blue lesson folio opens the class. Part 11 is the pair of red shoulder shells. The running joke is that the pupils keep taking notes.
 
-- **The Family Journal (50s)** — an illustrated field journal opens. Five children escape the ink that covers their parents' research, grow up through successive page turns and reveal the key at the binding.
-- **Five Lessons (58s)** — the shells travel half a beat apart through a continuous paper machine. Lab bubbles, springboards, the strokes of 木, hinged triangles and a musical staff lead to a final encounter with the ink.
-- **What They Left Behind (52s)** — five pencils finish the drawing. A seed falls off the paper into the hangar. Vines fit the shoulder shells to the ten-part robot. Five coloured petals and two white ones return to the book as a pressed flower.
+- **Class Is in Session (60 s).** At a summer school in 1990, Red asks how to build a giant robot. The first ten parts rise out of a ruled pop-up book. The ceiling folds away, the key turns in the gutter and a page sweeps across the lens.
+- **Five Lessons (105 s).** Red's orrery grows around the desks. The shells orbit separately until Blue runs the planetary track and brings them together. The blackboard cracks. Black writes mountain, river and bridge into a paper landscape. A pupil adds a dinosaur. Yellow conducts the moving scenery and Pink uses a compass to align the shells.
+- **Full Marks (60 s).** A pupil raises a hand. The roof lifts to reveal that the classroom itself sits in the book on the seated robot's lap. The five teachers raise the pages. Both shells lock onto the arm joints. A red pen awards a child's drawing a double-circled 100, and the bell clears the room.
 
-The shared Canvas theatre draws the paper world around the original SVG assets. Reduced motion skips all three acts.
+Uses the shared 3D model kit and the original SVG key. The phone set simplifies distant pupils, cast and moving machinery. Reduced motion skips all three acts.
 
 ### 12. Jetman
 
