@@ -1,0 +1,122 @@
+// The crew room (Axel, 2026-12-26: "how about we put all three in it's own space, not a new floor but still like a space they
+// can reside like a separate room", "there are no rooms inside"). From the hangar it is a hut under the workbench with a lit
+// window; its door opens on one long wall that slides sideways: the photos (js/photos.js) and the roll call clock (js/clock.js)
+// on it, the logbook (js/logbook.js) on the table in front. js/room-art.js paints it, once for each stage of the base.
+import { make, press, still } from './dom.js';
+import { clamp, noise, tau } from './base/engine.js';
+import { sheet } from './base/props.js';
+import { person } from './base/puppet.js';
+import { bodyOf, disguise } from './clock-show.js';
+import { TEAM } from './clock-art.js';
+import { FURNITURE, JUNK, LOOK, furnish, paintEntrance, paintLamp, paintLight, paintTable, paintWall } from './room-art.js';
+import { HUT, paintHut, paintHutFront, paintInside, paintLeaf, paintPencil, windowOf } from './hut-art.js';
+import { now } from './base/day.js';
+import { piecesOn } from './holidays.js';
+import { album, drawPhoto, openPhoto, says } from './photos.js';
+
+const hidden = node => { node.setAttribute('aria-hidden', 'true'); return node; }, dpr = () => Math.min(2, window.devicePixelRatio || 1);
+// A canvas for x0..x1 by y0..y1 of some drawing, s page pixels to its unit; paint(g) draws in its units.
+function sheetFor([x0, y0, x1, y1], s, name, paint) { const pic = hidden(make('canvas', name)), k = s * dpr(); pic.width = Math.ceil((x1 - x0) * k); pic.height = Math.ceil((y1 - y0) * k); pic.style.width = (x1 - x0) * s + 'px'; pic.style.height = (y1 - y0) * s + 'px'; if (paint) paint(penFor(pic, [x0, y0], k)); pic.box = [x0, y0, x1, y1]; pic.k = k; return pic; }
+function penFor(pic, [x0, y0] = pic.box, k = pic.k) { const g = pic.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, pic.width, pic.height); g.lineCap = g.lineJoin = 'round'; g.scale(k, k); g.translate(-x0, -y0); return g; }
+const fonts = () => Promise.all(['16px Kalam', '800 20px "Saira Condensed"', 'italic 800 20px "Saira Condensed"'].map(f => document.fonts.load(f))).catch(() => {});
+
+let hut = null, room = null, stage = 0, finished = () => [], page = false;
+
+// ---------- from outside ----------
+// Called before the book and the clock are laid out, since both live in here. done(): the seasons whose part is in.
+export function setUpRoom(done) {
+  finished = done; const box = byStage(); if (!box) return;
+  const button = press('crew-hut', '', () => enter()), leaf = make('span', 'hut-leaf'); box.append(button); hut = { button, leaf, w: 0, calls: 0 };
+  const dialog = make('dialog', 'crew-room'), view = make('div', 'cr-view'), scroll = make('div', 'cr-scroll'), wall = make('div', 'cr-wall'), table = make('div', 'cr-table'), out = press('console-btn cr-out', '', () => leave()), name = make('h2', 'lb-say', 'The crew room'); out.textContent = '◀ Hangar'; name.id = 'cr-name'; dialog.setAttribute('aria-labelledby', 'cr-name');
+  scroll.append(wall); view.append(scroll, table, out); dialog.append(name, view); document.body.append(dialog); room = { dialog, view, scroll, wall, table, out, painted: '' };
+  scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'The wall, sliding sideways');
+  scroll.addEventListener('scroll', follow, { passive: true }); scroll.addEventListener('wheel', event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); scroll.scrollLeft += event.deltaY; } }, { passive: false });
+  dialog.oncancel = event => { if (event.target !== dialog) return; event.preventDefault(); leave(); };
+  addEventListener('sentai:page', ({ detail }) => { page = detail; label(); }); addEventListener('sentai:roll-call', () => { hut.calls = performance.now(); }); addEventListener('resize', () => { drawHut(); if (dialog.open) furnishRoom(); }); setInterval(tick, 90); label();
+}
+const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photo wall, the logbook and the roll call clock' + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
+export async function dressRoom(look) {
+  stage = look; if (!hut) return; room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
+}
+// What hangs on the cable inside and along the roof outside, on a holiday.
+const festive = () => { const up = piecesOn(now()); return up.has('spooky') ? { day: 'spooky', lights: ['#ff8a1c', '#a45cff', '#ff8a1c', '#7be04a'] } : up.has('lights') ? { day: 'xmas', lights: ['#ff4b3e', '#ffd23f', '#54d66a', '#3fa7ff', '#ff7ac0'] } : { day: null, lights: null }; };
+function drawHut(again) {
+  const w = Math.round(hut.button.clientWidth); if (!w || (w === hut.w && !again)) return; hut.w = w; const all = [-6, -HUT.h - 4, w + 6, 26], win = windowOf(w), glass = [win.x, win.y, win.x + win.w, win.y + win.h], door = HUT.door, { day, lights } = festive(), inside = (name, paint) => { const pic = sheetFor(glass, 1, name, paint); pic.style.left = win.x + 'px'; pic.style.bottom = -(win.y + win.h) + 'px'; return pic; }, back = sheetFor(all, 1, 'hut-back', g => paintHut(g, stage, w)), front = sheetFor(all, 1, 'hut-front', g => paintHutFront(g, stage, w, lights));
+  hut.heads = inside('hut-heads'); hut.photos = inside('hut-photos'); hut.hung = ''; hut.smoke = sheetFor([-6, -HUT.h - 46, w + 6, 12], 1, 'hut-smoke'); hut.leaf.replaceChildren(sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-door', g => paintLeaf(g, stage, day)), sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-pencil', paintPencil)); hut.leaf.style.cssText = `left:${door.x}px;width:${door.w}px;height:${door.h}px`; label();
+  hut.button.replaceChildren(back, inside('hut-inside', g => paintInside(g, stage, w, null, lights)), hut.photos, hut.heads, front, hut.leaf, hut.smoke); heads(0);
+}
+// The newest photos, as they hang in there, once somebody has the hut in view. They come up on the wall, they don't pop.
+async function hangSmall() {
+  const pic = hut.photos, all = await album(finished()), key = stage + '-' + all.length; if (hut.hung === key || pic !== hut.photos) return; hut.hung = key; const small = []; for (const p of all.slice(0, Math.floor(windowOf(hut.w).w / 34))) { small.push(await drawPhoto(p, 34 * dpr())); await new Promise(r => setTimeout(r, 60)); } if (pic !== hut.photos) return;
+  await fonts(); paintInside(penFor(pic), stage, hut.w, small, festive().lights); pic.classList.add('hung');
+}
+// Two of them behind the glass: one going up and down, one who talks with his hands.
+function heads(t) {
+  const pic = hut.heads, s = sheet('puppets'); if (!pic || !s.ok) return; const g = penFor(pic), win = windowOf(hut.w), w = win.w, foot = win.y + win.h + 31, walk = Math.sin(t * 0.22), going = Math.cos(t * 0.22);
+  person(g, bodyOf(1, stage), win.x + w * (0.5 + 0.42 * walk), foot, 0.385, { chest: -0.05, head: 0.04 * Math.sin(t * 3), armL: 0.3 * Math.sin(t * 4), armR: -0.3 * Math.sin(t * 4), y: 2 * Math.abs(Math.sin(t * 4)) }, { side: going > 0 ? -1 : 1, hat: disguise(TEAM[1], 0.1 * Math.sin(t * 4)) }); person(g, bodyOf(0, stage), win.x + w * 0.78, foot + 3, 0.42, { chest: 0.05 * Math.sin(t * 1.1), head: 0.12 * Math.sin(t * 1.7), armL: 1.3 + 0.8 * Math.sin(t * 2.3) * Math.max(0, Math.sin(t * 0.5)), foreL: 1.1 + 0.5 * Math.sin(t * 3.1), armR: 0.2, foreR: 0.9 }, { side: 1, hat: disguise(TEAM[0], 0.1 * Math.sin(t * 2)) });
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,42,8,.3)'; g.fillRect(win.x, win.y, win.w, win.h); // they stand between the lamp and the glass
+}
+// It is the season's roll call minute, and they are at it in there: smoke in five colours comes out from under the door.
+function smoke(t, on) {
+  const pic = hut.smoke, g = penFor(pic), d = HUT.door; if (on <= 0) return false; for (let i = 0; i < 46; i++) { const life = 3.6 + 1.6 * noise(i), u = ((t + i * 0.37) % life) / life, col = TEAM[i % 5], x = d.x + d.w * noise(i + 5) + (noise(i + 9) - 0.3) * 130 * u, y = 2 - (18 + 118 * noise(i + 2)) * u ** 1.4, r = (5 + 15 * noise(i + 7)) * (0.35 + u); g.globalAlpha = on * 0.75 * Math.min(1, u * 6) * (1 - u) ** 0.8; g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, tau); g.fill(); g.globalAlpha *= 0.5; g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.5, 0, tau); g.fill(); } return true;
+}
+let steps = 0, smoking = false;
+function tick() {
+  if (still() || document.hidden) return; steps++; const t = performance.now() / 1000;
+  if (room.dialog.open) { if (!document.querySelector('.crew-room ~ dialog[open]')) { sleeper(t); } return; }
+  if (!hut.w || document.querySelector('dialog[open]') || document.querySelector('#keys[inert]')) return; const box = hut.button.getBoundingClientRect(); if (box.bottom < 0 || box.top > innerHeight) return;
+  sheet('puppets'); heads(t); if (!hut.hung) hangSmall(); const since = (performance.now() - hut.calls) / 1000, on = hut.calls ? clamp(2.6 - since, 0, 1.4) / 1.4 : 0; smoking = on > 0 || smoking ? smoke(t, on) : false; hut.button.classList.toggle('calling', on > 0);
+}
+// For the season's last act, when the book leaves for the vault: where the door is, and a hand on it.
+export function doorway() { const box = hut?.button.getBoundingClientRect(); if (!box?.width) return null; const d = HUT.door; return { x: box.left + d.x, w: d.w, foot: box.bottom, h: d.h, swing(v) { hut.leaf.style.transition = 'none'; hut.leaf.style.transform = v > 0 ? `rotateY(${(-108 * v).toFixed(1)}deg)` : ''; } }; }
+
+// ---------- inside ----------
+// The first stretch has the photo of the latest season, the clock and the table, so all three are there when the door opens.
+const LOW = 140, FIRST = 390, TILE = 560;
+async function furnishRoom() {
+  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), { lights } = festive(), key = [stage, innerWidth, innerHeight, all.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
+  const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
+  // as many rows of photos as fit over what stands there; the clock has the top right corner of the first stretch, so two columns start under it
+  const rows = Math.max(1, Math.floor((high - 185) / 112)); let last = 0;
+  for (let c = 0, n = 0; n < hang.length; c++) { const x = c < 3 ? 15 + c * 125 : 406 + (c - 3) * 132, over = pieces.find(p => x + 115 > p.x && x < p.x + p.w), tall = over && !['sofa', 'crates'].includes(over.what) ? 206 : 116, most = Math.min(rows, Math.floor((high - tall - 115) / 112)); for (let r = c === 1 || c === 2 ? 2 : 0; r < Math.max(1, most) && n < hang.length; r++) spots.push([hang[n++], x + 5 + 8 * (noise(n * 3) - 0.5), 128 + r * 112 + (c % 2) * 9 + 9 * (noise(n * 5) - 0.5)]); last = x + 128; }
+  const upTo = Math.max(last, innerWidth / S), kept = pieces.filter((p, i) => i < 3 || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
+  const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, paint = g => { g.translate(0, high); paintWall(g, stage, 0, wide, high, LOW, lights); paintEntrance(g, stage, 330); for (const p of kept) { g.save(); g.translate(p.x, 0); FURNITURE[p.what].draw(g, LOOK[stage], stage, p.seed); g.restore(); } paintLight(g, stage, 0, wide, high, LOW, lamps, lights); };
+  // the wall in stretches, the first ones before the door opens and the rest while nobody is looking there yet
+  const later = []; for (let x = 0; x < wide; x += TILE) { const x1 = Math.min(wide, x + TILE), pic = place(sheetFor([x, 0, x1 + 1, high + LOW], S, 'cr-tile'), x, 0), go = () => { const g = penFor(pic); g.beginPath(); g.rect(x, 0, TILE + 1, high + LOW); g.clip(); paint(g); }; wall.append(pic); if (x * S < innerWidth) go(); else later.push(go); }
+  for (const x of lamps) wall.append(place(sheetFor([-80, 0, 80, 200], S, 'cr-lamp', paintLamp), x - 80, 0));
+  const sofa = kept[0]; room.sleeper = place(sheetFor([-10, -150, 290, 0], S, 'cr-sleeper'), sofa.x - 10, high - 150); const wake = press('cr-sofa', 'The sofa: somebody is asleep on it', () => { room.woken = performance.now(); if (still()) sleeper(0); }); place(wake, sofa.x + 14, high - 104).style.cssText += `;width:${240 * S}px;height:${100 * S}px`; wall.append(room.sleeper, wake); sheet('puppets').ready.then(() => sleeper(performance.now() / 1000));
+  const kettle = kept.find(p => p.what === 'kitchen'); if (kettle) { const steam = place(hidden(make('i', 'cr-steam')), kettle.x + 140, high - 178); steam.append(make('b'), make('b'), make('b')); wall.append(steam); }
+  // the photos, then what the crew hung up while there were none
+  const small = 0.68, W = 142 * small, shots = []; room.prints = []; for (const [what, x, y] of spots) {
+    if (typeof what === 'function') { wall.append(place(sheetFor([-80, -60, 80, 62], S * small, 'cr-junk', what), x - 2, y + 8)); continue; }
+    const i = all.indexOf(what), print = press('cr-photo', says(what), () => openPhoto(all, i, q => { const p = room.prints[q]; show(p); return p; })); print.style.setProperty('--lean', ((noise(what.seed * 9.1) - 0.5) * 9).toFixed(1) + 'deg'); print.style.setProperty('--s', S * small); place(print, x, y); print.append(make('span', '', what.tag)); if (what.season) print.style.setProperty('--ink', window.SentaiKeys?.designs?.[what.season.id]?.base ?? '#fff'); wall.append(print); room.prints[i] = print;
+    const draw = async () => { const pic = await drawPhoto(what, W * S * dpr()); if (print.isConnected) { print.prepend(pic); print.classList.add('taken'); } }; if (x * S < innerWidth) shots.push(draw()); else later.push(draw);
+  }
+  wall.style.setProperty('--clock', (0.335 * S).toFixed(4)); wall.style.setProperty('--clock-x', (Math.min(innerWidth, FIRST * S) - 146 * S) + 'px'); wall.style.setProperty('--clock-y', 132 * S + 'px');
+  table.style.cssText = `--s:${S};left:${10 * S}px;width:${356 * S}px`; table.prepend(sheetFor([-6, -66, 362, 100], S, 'cr-top', g => paintTable(g, stage, 350, 90))); follow();
+  const rest = async () => { for (const go of later) { await new Promise(r => setTimeout(r, 30)); if (room.painted !== key) return; await go(); } }; room.rest = rest; await Promise.race([Promise.all(shots), new Promise(r => setTimeout(r, 2500))]); if (room.dialog.open) rest();
+}
+const show = node => { const r = node.getBoundingClientRect(); if (r.left < 8 || r.right > innerWidth - 8) room.scroll.scrollLeft += r.left + r.width / 2 - innerWidth / 2; };
+// The table is nearer than the wall, so it goes by faster.
+function follow() { room.table.style.transform = `translateX(${(-room.scroll.scrollLeft * 1.22).toFixed(1)}px)`; }
+// One of them is always asleep on the sofa. Pressing it helps for a moment.
+function sleeper(t) {
+  const pic = room.sleeper; if (!pic?.isConnected || !sheet('puppets').ok) return; const g = penFor(pic), up = room.woken ? (performance.now() - room.woken) / 1000 : 99, v = up < 3.2 ? Math.min(1, up * 5) * Math.min(1, (3.2 - up) * 3) : 0, breath = still() ? 0 : Math.sin(t * 1.5), hat = disguise(TEAM[3], 0.5);
+  g.save(); g.translate(20, -47); person(g, 'b', 0, 0, 1.12, { chest: 0.03 * breath - 0.35 * v, head: 0.1 + 0.03 * breath - 0.3 * v, armL: 0.3 + 0.04 * breath + 1.2 * v, foreL: 0.95, armR: 0.25, foreR: 0.7, legL: 0.12, shinL: -0.2, legR: -0.05, shinR: -0.06 }, { side: 1, turn: Math.PI / 2, hat }); g.restore();
+  g.lineJoin = 'round'; if (v > 0.05) { g.globalAlpha = v; g.fillStyle = '#fffbe9'; g.strokeStyle = '#17100b'; g.lineWidth = 2.4; g.beginPath(); g.roundRect(120, -146, 146, 34, 12); g.fill(); g.stroke(); g.fillStyle = '#2a1a10'; g.font = '17px Kalam'; g.textAlign = 'center'; g.fillText('Five more minutes…', 193, -123); } else for (let i = 0; i < 3; i++) { const u = still() ? 0.25 + i * 0.25 : (t * 0.3 + i / 3) % 1; g.globalAlpha = Math.sin(u * Math.PI); g.font = `italic 800 ${12 + 12 * u}px "Saira Condensed"`; g.strokeStyle = '#17100b'; g.lineWidth = 3.4; g.fillStyle = '#fff'; const x = 232 + 18 * u + 5 * Math.sin(u * 7), y = -78 - 58 * u; g.strokeText('Z', x, y); g.fillText('Z', x, y); }
+}
+
+// ---------- in and out ----------
+const tell = open => dispatchEvent(new CustomEvent('sentai:book', { detail: open })); // the rooms hold still meanwhile (js/hq.js)
+// The room as it is seen through the doorway: small, and cut to the door.
+function through() { const d = doorway(); if (!d) return null; const z = Math.max(d.w / innerWidth, d.h / innerHeight), cx = d.x + d.w / 2, cy = d.foot - d.h / 2, ix = (innerWidth - d.w / z) / 2, iy = (innerHeight - d.h / z) / 2; return { transform: `translate(${(cx - innerWidth / 2).toFixed(1)}px,${(cy - innerHeight / 2).toFixed(1)}px) scale(${z.toFixed(4)})`, clipPath: `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px round 2px)` }; }
+const WHOLE = { transform: 'none', clipPath: 'inset(0px 0px round 0px)' }, leafTo = (open, time) => { const a = hut.leaf.animate([{ transform: `rotateY(${open ? 0 : -108}deg)` }, { transform: `rotateY(${open ? -108 : 0}deg)` }], { duration: still() ? 0 : time, easing: open ? 'cubic-bezier(.4,0,.3,1)' : 'cubic-bezier(.5,0,.8,.6)', fill: 'both' }); return a.finished; };
+let busy = false, going = false, lock = '';
+async function enter() {
+  if (busy || room.dialog.open) return; busy = true; hut.button.classList.add('open'); room.scroll.scrollLeft = 0; const ready = furnishRoom(); await leafTo(true, 520); await ready; lock = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; tell(true); const from = still() ? null : through(); room.dialog.showModal(); follow();
+  room.dialog.onclose = gone; if (from) await room.view.animate([from, WHOLE], { duration: 900, easing: 'cubic-bezier(.6,0,.25,1)' }).finished; room.out.focus({ preventScroll: true }); busy = false; room.rest?.();
+}
+async function leave() {
+  if (going || !room.dialog.open) return; going = true; while (busy) await new Promise(r => setTimeout(r, 30)); busy = true; const to = still() ? null : through(); room.dialog.classList.add('leaving'); if (to) await room.view.animate([WHOLE, to], { duration: 700, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished; room.dialog.close(); gone(); await leafTo(false, 420); for (const a of hut.leaf.getAnimations()) a.cancel(); hut.button.classList.remove('open'); busy = going = false;
+}
+function gone() { room.dialog.onclose = null; room.dialog.classList.remove('leaving'); for (const a of room.view.getAnimations()) a.cancel(); document.documentElement.style.overflow = lock; tell(false); hut.button.focus({ preventScroll: true }); }

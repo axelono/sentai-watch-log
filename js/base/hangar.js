@@ -16,7 +16,7 @@ import { dark, sleeper, napping } from './rest.js';
 const B = Math.PI / 2;
 export const hangar = {
   slab: slabHeight,
-  // On phones the bench stands in a pit in front of the bay, so the hangar's floor starts above it and stays in view.
+  // On phones the bench and the crew's hut stand in a pit in front of the bay, so the hangar's floor starts above it and stays in view.
   rise(e) {
     if (e.full) return 0;
     const sec = e.f.section.getBoundingClientRect(), bench = document.querySelector('.bay .bench').getBoundingClientRect();
@@ -78,6 +78,7 @@ export const hangar = {
       for (let x = -open, i = 0; x < open; x += w / 5, i++) panel(g, era, x, 0, w / 5, hh, i * 3 + 40, -0.16);
       g.fillStyle = fade(g, 0, 0, 0, hh, 'rgba(0,0,0,.1)', 'rgba(0,0,0,.5)', 'rgba(0,0,0,.72)'); g.fillRect(-open, 0, w, hh);
       g.fillStyle = fade(g, 0, -3, 0, 5, light(era.steel, 0.5), deep(era.steel, 0.4)); g.fillRect(-open, -3, w, 8); hazard(g, -open, 3, w, 9, era.floorLine);
+      const hut = !e.robot && document.querySelector('.crew-hut')?.getBoundingClientRect(); if (hut?.height) yard(g, era, stage, open, hut.bottom - e.fy - e.f.section.getBoundingClientRect().top - 17, hh + 1);
     });
     if (e.robot) { c.restore(); return; } // inside an opening there is no page around the room
     lip(c, e, era);
@@ -144,6 +145,24 @@ function ceiling(g, w, h, era) {
   g.fillStyle = fade(g, 0, 0, 0, h, deep(era.wallDeep, 0.05), era.wallDeep, deep(era.wallDeep, 0.45)); g.fillRect(0, 0, w, h);
   for (let i = 0; i <= 12; i++) { const x = i * w / 12; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 5, 0, 12, h); g.fillStyle = rgba(light(era.steel, 0.1), 0.55); g.fillRect(x - 5, 0, 5, h); }
   for (let j = 0; j < 5; j++) { const y = (j + 0.5) * h / 5; g.fillStyle = rgba(era.steel, 0.8); g.fillRect(0, y - 8, w, 9); for (let i = 0; i < 6; i++) { const x = (i + 0.5) * w / 6; g.fillStyle = era.lampHot; g.fillRect(x - 34, y + 6, 68, 9); K.glow(g, x, y + 10, 80, era.lamp, 0.65); } }
+}
+// The bottom of the pit, seen from a little above: what the crew's hut stands on. back is where it meets the wall, behind
+// the hut; the joints run to a point far behind it, so that it lies flat instead of being one more strip of wall.
+function yard(g, era, stage, half, back, front) {
+  const deepness = front - back, rows = stage === 0 ? 4 : 3, cols = stage === 0 ? 13 : 9, Y = v => back + deepness * Math.pow(v, 1.35), X = (u, v) => u * half * (1.02 + 0.36 * v), base = [ '#8a6d4d', '#7d7a69', '#5f7f9b', '#4a62ac', '#b9c6ce' ][stage];
+  g.save(); g.beginPath(); g.rect(-half, back, 2 * half, deepness); g.clip(); g.fillStyle = deep(base, 0.62); g.fillRect(-half, back, 2 * half, deepness);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    // flagstones trodden into the ground at first, then plates and tiles laid in rows
+    const at = (a, b) => { const k = stage ? 0 : 0.34, x = i + a + (stage ? 0 : (j % 2) * 0.5 - 0.25), n = (noise((i + a) * 3.7 + (j + b) * 11.3) - 0.5) * k, v = clamp((j + b + (b ? -0.05 : 0.05) + n * 0.4) / rows, 0, 1); return [X((x + n + (a ? -0.03 : 0.03)) / cols * 2 - 1, v), Y(v)]; }, q = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], tone = noise(i * 5.3 + j * 2.9), col = tone > 0.5 ? light(base, (tone - 0.5) * 0.3) : deep(base, (0.5 - tone) * 0.36);
+    poly(g, q, fade(g, 0, q[0][1], 0, q[2][1], deep(col, 0.24), col)); line(g, [q[0], q[1]], rgba(light(base, 0.6), 0.55), 1); line(g, [q[3], q[2]], 'rgba(0,0,0,.45)', 1);
+    if (stage === 1) for (const [a, b] of [[0.07, 0.2], [0.93, 0.2], [0.07, 0.85], [0.93, 0.85]]) { const [x, y] = [lerp(lerp(q[0][0], q[1][0], a), lerp(q[3][0], q[2][0], a), b), lerp(q[0][1], q[3][1], b)]; g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x - 1.5, y, 3.4, 1.6); g.fillStyle = light(base, 0.45); g.fillRect(x - 1.5, y - 1, 3, 1.4); }
+  }
+  if (stage > 1) { const a = Y(0.74), b = Y(0.86); g.fillStyle = rgba(era.floorLine, stage === 3 ? 0.75 : 0.85); g.fillRect(-half, a, 2 * half, (b - a) * 0.75); }
+  // darker where it goes in under the wall, worn paler in front of the door, and lit from the lamps above
+  g.fillStyle = fade(g, 0, back, 0, front, 'rgba(6,4,3,.62)', 'rgba(6,4,3,.1)', 'rgba(6,4,3,0)', 'rgba(6,4,3,.12)'); g.fillRect(-half, back, 2 * half, deepness);
+  g.globalCompositeOperation = 'lighter'; for (const [x, r, k] of [[-0.55, 0.5, 0.2], [0.42, 0.62, 0.22]]) { g.save(); g.translate(half * x, lerp(back, front, 0.7)); g.scale(1, 0.16); K.glow(g, 0, 0, half * r, era.lamp, k); g.restore(); }
+  g.restore();
+  g.fillStyle = fade(g, 0, front - 4, 0, front, light(era.steel, 0.55), deep(era.steel, 0.35)); g.fillRect(-half, front - 4, 2 * half, 4); // the edge of the floor, where it ends over the hall
 }
 function floor(g, w, h, era, rx) {
   g.fillStyle = fade(g, 0, 0, 0, h, light(era.floor, 0.08), era.floor, deep(era.floor, 0.3)); g.fillRect(0, 0, w, h);

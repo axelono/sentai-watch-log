@@ -3,7 +3,8 @@
 // workshop is the plain room in hangar.js. h is the bundle hangar.js makes once a frame: era, R (where the robot stands),
 // Z, half, top, full, grow (0 to 1 while an opening plays, else 1) and st, the state.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, frac, ease } from './engine.js';
-import { models, crew, team, stand, blot, crate, pallet, drum, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, rivet, flatFont, plateFont, screenFont } from './props.js';
+import { models, crew, team, stand, blot, crate, pallet, drum, machine, partPicture, panel, planks, girder, tower, catwalk, lampStrip, shaft, monitor, hazard, pipe, rivet, flatFont, plateFont, screenFont, stone } from './props.js';
+export { stone };
 
 import { mountains } from './land.js';
 import { current, onArm, stock } from './workpiece.js';
@@ -13,21 +14,6 @@ const B = Math.PI / 2;
 export const count = st => String(st.done).padStart(2, '0');
 
 // ---------- shared shapes ----------
-// A face of rough stone from (x, y): a jittered net of facets, each lit by which way it happens to lean.
-export function stone(g, x, y, w, h, cell, col, dark, seed = 0, tone = 0) {
-  const n = Math.max(2, Math.round(w / cell)), m = Math.max(2, Math.round(h / cell)), at = [];
-  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) at.push([x + (i + (i && i < n ? (noise(i * 7.1 + j * 3.3 + seed) - 0.5) * 0.9 : 0)) * w / n, y + (j + (j && j < m ? (noise(i * 2.9 + j * 8.7 + seed) - 0.5) * 0.9 : 0)) * h / m, noise(i * 5.3 + j * 9.1 + seed)]);
-  const p = (i, j) => at[j * (n + 1) + i];
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1);
-    for (const [q, r, s] of (i + j) % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) {
-      const lean = (q[2] * 1.2 - r[2] * 0.5 - s[2] * 0.7) + (noise(i * 3 + j * 11 + seed) - 0.5) * 0.3 + tone, face = lean > 0 ? light(col, Math.min(0.34, lean * 0.42)) : deep(col, Math.min(0.62, -lean * 0.8));
-      poly(g, [q, r, s], face, face, 1);
-      if (lean > 0.34) line(g, [q, r], 'rgba(255,240,214,.34)', 1.2);
-    }
-  }
-  for (let i = 0; i < w * h / 16000; i++) { let px = x + w * noise(i * 3.7 + seed), py = y + h * noise(i * 5.9 + seed); const pts = [[px, py]]; for (let k = 0; k < 5; k++) { px += (noise(i + k * 3 + seed) - 0.5) * cell; py += cell * 0.36; pts.push([px, py]); } line(g, pts, rgba(dark, 0.75), 1.8); line(g, pts.map(([a, b]) => [a + 1.6, b]), 'rgba(255,235,205,.16)', 1); }
-}
 const beam = (g, x, y, w, h, seed = 0) => { const flat = w > h; g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x + 3, y + 4, w, h); planks(g, x, y, w, h, 1, '#8a6238', seed, flat); };
 function chain(c, x0, y0, x1, y1, r = 3.4, col = '#a7adb3') {
   const l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(l / (r * 1.9))), a = Math.atan2(y1 - y0, x1 - x0);

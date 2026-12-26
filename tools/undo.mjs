@@ -15,6 +15,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from './validate.mjs';
+import { followLog } from './photo-days.mjs';
 
 export const BOT = 'watch-log bot';
 export const DATA = 'data/sentai.json';
@@ -44,7 +45,7 @@ export function undo(repo, dryRun = false) {
   } catch {
     throw new UndoError('that change created the data file; there is nothing before it');
   }
-  if (!dryRun) writeFileSync(join(String(repo), DATA), before, 'utf8');
+  if (!dryRun) { writeFileSync(join(String(repo), DATA), before, 'utf8'); followLog(join(String(repo), DATA)); }
   return `Undid “${subject}”`;
 }
 

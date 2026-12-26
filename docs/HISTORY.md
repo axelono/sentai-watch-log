@@ -52,6 +52,7 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-22: Axel on Gekiranger's "Beast Eyes": "that one i straight just don't like". Rebuilt as a blind tiger that copies its students ("Build it").
 - 2026-12-22: ToQger's "Rails Out of Nothing" rebuilt around a toy train, from Axel's brainstorm ("it's easy, a toy train", "Build it").
 - 2026-12-22: Boukenger's "The Sunken Temple" rebuilt from Axel's brainstorm: the map leads, the traps stay and grow, and the robot is the relic ("Build it").
+- 2026-12-26: The logbook, the roll call clock and the new photo wall share a crew room, a hut under the workbench (Axel: "put all three in it's own space, not a new floor"); the top of the page is only the TV. The finished book now leaves for the vault through its door.
 
 ## The console page, before the living base (until 2026-12-21)
 

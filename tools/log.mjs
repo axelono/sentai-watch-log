@@ -22,6 +22,7 @@
 // consistent with docs/DATA.md and passes tools/validate.mjs.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { followLog } from './photo-days.mjs';
 import { fileURLToPath } from 'node:url';
 import { Float, ROOT, check, parseJson } from './validate.mjs';
 
@@ -201,7 +202,7 @@ export function main(argv, print = console.log) {
     print('ERROR: result breaks the data rules:\n  - ' + errors.join('\n  - '));
     return 3;
   }
-  if (!a.dryRun) writeFileSync(path, dump(data), 'utf8');
+  if (!a.dryRun) { writeFileSync(path, dump(data), 'utf8'); followLog(path); }
   print(message);
   return 0;
 }
