@@ -279,6 +279,14 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Dynaman
 
+#### The Impossible Atom (ChatGPT, 2026-12-21 to 2026-12-26)
+
+**Dynaman · The Impossible Atom (1983, Axel reopened the key for an atom-led remake).** Five inventors use science to protect the surface from the underground Jashinka Empire. Their shared invention is the moving atom on the red twelve-point key. The rooftop laboratory and the armored drill are original to this installation. The key art and part 4, the paired foot frame, stay the same.
+
+- **The experiment, 46 seconds.** A hydrogen engine, deep-space radio, artificial gills, harvest robot and animal translator each energize one electron. Five paths link the laboratory’s antenna towers. When the ground shakes, the paths fold into the three ellipses on the orange enamel as the key turns.
+- **The split, 49 seconds.** A seismograph registers the attack. The floor opens and the two foot frames ride opposite sides of an orbit. The drill hits the nucleus, splitting the field in two. Each frame becomes a coil. They pull the drill apart as the atom reunites and lifts them through the roof.
+- **Atomic reconstruction, 55 seconds.** The waiting skeleton rises above the roof. The press separates the metal into particles sampled from the actual SVG contours. The five experiments guide them back into the two hollow frames. The legs seat, the atom contracts into the lifted foot and a stomp ignites five colored charges across the roof. The three engraved orbits return over the installed frame as the view settles back into the bay.
+
 **Dynaman · The Dream Engine (1983, approved premise-led revision).** Five inventors unite their scientific dreams to defend the surface from the underground Jashinka Empire. The atom on the red twelve-point star is a visual metaphor for their shared invention. Five color-coded electrons run on separate tracks, then align with the orange enamel's three ellipses. The paired foot frame is part 4. The underground chase and reactor are original interpretations of the premise.
 
 - **Five Dreams, 33 seconds.** The analogue lab tests a hydrogen engine, deep-space radio, artificial gills, harvest robot and animal translator. A mechanical compass draws the atomic blueprint. It lifts off the drafting table and shrinks into the key.
