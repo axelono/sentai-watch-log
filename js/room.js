@@ -8,7 +8,8 @@ import { sheet } from './base/props.js';
 import { person } from './base/puppet.js';
 import { bodyOf, disguise } from './clock-show.js';
 import { TEAM } from './clock-art.js';
-import { FURNITURE, HUT, JUNK, LOOK, furnish, paintEntrance, paintHut, paintHutFront, paintLamp, paintLeaf, paintLight, paintPencil, paintTable, paintWall, windowOf } from './room-art.js';
+import { FURNITURE, JUNK, LOOK, furnish, paintEntrance, paintLamp, paintLight, paintTable, paintWall } from './room-art.js';
+import { HUT, paintHut, paintHutFront, paintInside, paintLeaf, paintPencil, windowOf } from './hut-art.js';
 import { now } from './base/day.js';
 import { piecesOn } from './holidays.js';
 import { album, drawPhoto, openPhoto, says } from './photos.js';
@@ -37,16 +38,23 @@ const byStage = () => document.querySelector('#stage'), label = () => { hut.butt
 export async function dressRoom(look) {
   stage = look; if (!hut) return; room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
 }
+// What hangs on the cable inside and along the roof outside, on a holiday.
+const festive = () => { const up = piecesOn(now()); return up.has('spooky') ? { day: 'spooky', lights: ['#ff8a1c', '#a45cff', '#ff8a1c', '#7be04a'] } : up.has('lights') ? { day: 'xmas', lights: ['#ff4b3e', '#ffd23f', '#54d66a', '#3fa7ff', '#ff7ac0'] } : { day: null, lights: null }; };
 function drawHut(again) {
-  const w = Math.round(hut.button.clientWidth); if (!w || (w === hut.w && !again)) return; hut.w = w; const all = [-4, -HUT.h - 4, w + 4, 6], win = windowOf(w), door = HUT.door, back = sheetFor(all, 1, 'hut-back', g => paintHut(g, stage, w)), front = sheetFor(all, 1, 'hut-front', g => paintHutFront(g, stage, w));
-  hut.heads = sheetFor([win.x, win.y, win.x + win.w, win.y + win.h], 1, 'hut-heads'); hut.heads.style.left = win.x + 'px'; hut.heads.style.bottom = -(win.y + win.h) + 'px'; hut.smoke = sheetFor([-4, -HUT.h - 46, w + 4, 12], 1, 'hut-smoke'); hut.leaf.replaceChildren(sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-door', g => paintLeaf(g, stage)), sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-pencil', paintPencil)); hut.leaf.style.cssText = `left:${door.x}px;width:${door.w}px;height:${door.h}px`; label();
-  hut.button.replaceChildren(back, hut.heads, front, hut.leaf, hut.smoke); heads(0);
+  const w = Math.round(hut.button.clientWidth); if (!w || (w === hut.w && !again)) return; hut.w = w; const all = [-6, -HUT.h - 4, w + 6, 26], win = windowOf(w), glass = [win.x, win.y, win.x + win.w, win.y + win.h], door = HUT.door, { day, lights } = festive(), inside = (name, paint) => { const pic = sheetFor(glass, 1, name, paint); pic.style.left = win.x + 'px'; pic.style.bottom = -(win.y + win.h) + 'px'; return pic; }, back = sheetFor(all, 1, 'hut-back', g => paintHut(g, stage, w)), front = sheetFor(all, 1, 'hut-front', g => paintHutFront(g, stage, w, lights));
+  hut.heads = inside('hut-heads'); hut.photos = inside('hut-photos'); hut.hung = ''; hut.smoke = sheetFor([-6, -HUT.h - 46, w + 6, 12], 1, 'hut-smoke'); hut.leaf.replaceChildren(sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-door', g => paintLeaf(g, stage, day)), sheetFor([-2, -2, door.w + 12, door.h + 2], 1, 'hut-pencil', paintPencil)); hut.leaf.style.cssText = `left:${door.x}px;width:${door.w}px;height:${door.h}px`; label();
+  hut.button.replaceChildren(back, inside('hut-inside', g => paintInside(g, stage, w, null, lights)), hut.photos, hut.heads, front, hut.leaf, hut.smoke); heads(0);
 }
-// Two of them behind the glass, only their shapes: one going up and down, one who talks with his hands.
+// The newest photos, as they hang in there, once somebody has the hut in view. They come up on the wall, they don't pop.
+async function hangSmall() {
+  const pic = hut.photos, all = await album(finished()), key = stage + '-' + all.length; if (hut.hung === key || pic !== hut.photos) return; hut.hung = key; const small = []; for (const p of all.slice(0, Math.floor(windowOf(hut.w).w / 34))) { small.push(await drawPhoto(p, 34 * dpr())); await new Promise(r => setTimeout(r, 60)); } if (pic !== hut.photos) return;
+  await fonts(); paintInside(penFor(pic), stage, hut.w, small, festive().lights); pic.classList.add('hung');
+}
+// Two of them behind the glass: one going up and down, one who talks with his hands.
 function heads(t) {
-  const pic = hut.heads, s = sheet('puppets'); if (!pic || !s.ok) return; const g = penFor(pic), win = windowOf(hut.w), w = win.w, walk = Math.sin(t * 0.22), going = Math.cos(t * 0.22);
-  person(g, bodyOf(1, stage), win.x + w * (0.5 + 0.42 * walk), win.y + 118, 0.72, { chest: -0.05, head: 0.04 * Math.sin(t * 3), armL: 0.3 * Math.sin(t * 4), armR: -0.3 * Math.sin(t * 4), y: 2 * Math.abs(Math.sin(t * 4)) }, { side: going > 0 ? -1 : 1, hat: disguise(TEAM[1], 0.1 * Math.sin(t * 4)) }); person(g, bodyOf(0, stage), win.x + w * 0.76, win.y + 124, 0.8, { chest: 0.05 * Math.sin(t * 1.1), head: 0.12 * Math.sin(t * 1.7), armL: 1.3 + 0.8 * Math.sin(t * 2.3) * Math.max(0, Math.sin(t * 0.5)), foreL: 1.1 + 0.5 * Math.sin(t * 3.1), armR: 0.2, foreR: 0.9 }, { side: 1, hat: disguise(TEAM[0], 0.1 * Math.sin(t * 2)) });
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(58,24,8,.86)'; g.fillRect(win.x, win.y, win.w, win.h);
+  const pic = hut.heads, s = sheet('puppets'); if (!pic || !s.ok) return; const g = penFor(pic), win = windowOf(hut.w), w = win.w, foot = win.y + win.h + 31, walk = Math.sin(t * 0.22), going = Math.cos(t * 0.22);
+  person(g, bodyOf(1, stage), win.x + w * (0.5 + 0.42 * walk), foot, 0.385, { chest: -0.05, head: 0.04 * Math.sin(t * 3), armL: 0.3 * Math.sin(t * 4), armR: -0.3 * Math.sin(t * 4), y: 2 * Math.abs(Math.sin(t * 4)) }, { side: going > 0 ? -1 : 1, hat: disguise(TEAM[1], 0.1 * Math.sin(t * 4)) }); person(g, bodyOf(0, stage), win.x + w * 0.78, foot + 3, 0.42, { chest: 0.05 * Math.sin(t * 1.1), head: 0.12 * Math.sin(t * 1.7), armL: 1.3 + 0.8 * Math.sin(t * 2.3) * Math.max(0, Math.sin(t * 0.5)), foreL: 1.1 + 0.5 * Math.sin(t * 3.1), armR: 0.2, foreR: 0.9 }, { side: 1, hat: disguise(TEAM[0], 0.1 * Math.sin(t * 2)) });
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,42,8,.3)'; g.fillRect(win.x, win.y, win.w, win.h); // they stand between the lamp and the glass
 }
 // It is the season's roll call minute, and they are at it in there: smoke in five colours comes out from under the door.
 function smoke(t, on) {
@@ -57,7 +65,7 @@ function tick() {
   if (still() || document.hidden) return; steps++; const t = performance.now() / 1000;
   if (room.dialog.open) { if (!document.querySelector('.crew-room ~ dialog[open]')) { sleeper(t); } return; }
   if (!hut.w || document.querySelector('dialog[open]') || document.querySelector('#keys[inert]')) return; const box = hut.button.getBoundingClientRect(); if (box.bottom < 0 || box.top > innerHeight) return;
-  sheet('puppets'); heads(t); const since = (performance.now() - hut.calls) / 1000, on = hut.calls ? clamp(2.6 - since, 0, 1.4) / 1.4 : 0; smoking = on > 0 || smoking ? smoke(t, on) : false; hut.button.classList.toggle('calling', on > 0);
+  sheet('puppets'); heads(t); if (!hut.hung) hangSmall(); const since = (performance.now() - hut.calls) / 1000, on = hut.calls ? clamp(2.6 - since, 0, 1.4) / 1.4 : 0; smoking = on > 0 || smoking ? smoke(t, on) : false; hut.button.classList.toggle('calling', on > 0);
 }
 // For the season's last act, when the book leaves for the vault: where the door is, and a hand on it.
 export function doorway() { const box = hut?.button.getBoundingClientRect(); if (!box?.width) return null; const d = HUT.door; return { x: box.left + d.x, w: d.w, foot: box.bottom, h: d.h, swing(v) { hut.leaf.style.transition = 'none'; hut.leaf.style.transform = v > 0 ? `rotateY(${(-108 * v).toFixed(1)}deg)` : ''; } }; }
@@ -66,7 +74,7 @@ export function doorway() { const box = hut?.button.getBoundingClientRect(); if 
 // The first stretch has the photo of the latest season, the clock and the table, so all three are there when the door opens.
 const LOW = 140, FIRST = 390, TILE = 560;
 async function furnishRoom() {
-  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), up = piecesOn(now()), lights = up.has('spooky') ? ['#ff8a1c', '#a45cff', '#ff8a1c', '#7be04a'] : up.has('lights') ? ['#ff4b3e', '#ffd23f', '#54d66a', '#3fa7ff', '#ff7ac0'] : null, key = [stage, innerWidth, innerHeight, all.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
+  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), { lights } = festive(), key = [stage, innerWidth, innerHeight, all.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
   const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
   // three rows of photos where there is only something low to hang them over, two where there isn't; the clock has the top right corner of the first stretch
   const rows = Math.max(1, Math.floor((high - 128 - 70) / 146)); let last = 0;

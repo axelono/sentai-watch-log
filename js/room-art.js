@@ -1,12 +1,12 @@
-// The crew room, painted (docs/DESIGN.md, "Crew room"): the hut under the workbench from outside, and the one long wall inside
-// it with everything the crew has dragged in. The room is rebuilt with the base, in the finish of its stage, but the sofa is the
-// same one all the way: it only gets another patch. Everything is drawn once into bitmaps by js/room.js. In here the floor is
-// at y = 0, up is negative, and one unit is a pixel on a phone.
-import { clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow } from './base/engine.js';
-import { panel, planks, rivet, pipe, hazard, plateFont, flatFont, stone } from './base/props.js';
+// The crew room, painted (docs/DESIGN.md, "Crew room"): the one long wall inside it, with everything the crew has dragged
+// in; js/hut-art.js has the outside. The room is rebuilt with the base, in the finish of its stage, but the sofa is the same
+// one all the way: it only gets another patch. Everything is drawn once into bitmaps by js/room.js. In here the floor is at
+// y = 0, up is negative, and one unit is a pixel on a phone.
+import { tau, noise, rgba, light, deep, fade, line, poly, disc, glow } from './base/engine.js';
+import { panel, planks, rivet, pipe, hazard, flatFont, stone } from './base/props.js';
 import { STAGES } from './base/looks.js';
 import { TEAM, spanner } from './clock-art.js';
-import { pail, gourd } from './clock-show.js';
+import { gourd } from './clock-show.js';
 
 const INK = '#17100b', WARM = '#ffcf87';
 const box = (g, x, y, w, h, r, fill, edge = INK, thick = 2.2) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (edge) { g.strokeStyle = edge; g.lineWidth = thick; g.stroke(); } };
@@ -129,43 +129,5 @@ export function paintTable(g, stage, w, low) {
   poly(g, [[22, -d], [w - 22, -d], [w, 0], [0, 0]], 'rgba(0,0,0,0)', INK, 2.4); box(g, 0, 0, w, 13, 2, fade(g, 0, 0, 0, 13, light(era.wood, 0.25), deep(era.wood, 0.3)));
   // a mate gone cold, cards somebody was losing with, bolts, half a sandwich
   gourd(g, 46, -34, 1.35, 0); [[-0.5, '#fff8e6'], [-0.15, '#fff8e6'], [0.2, '#fff8e6']].forEach(([a, c], i) => { g.save(); g.translate(w - 66 + i * 12, -24 + i * 2); g.scale(1, 0.55); g.rotate(a); box(g, -11, -16, 22, 32, 2, c, INK, 1.4); g.fillStyle = i % 2 ? '#d8322c' : INK; g.font = '15px serif'; g.textAlign = 'center'; g.fillText('♠♥♣'[i], 0, 6); g.restore(); });
-  for (let i = 0; i < 5; i++) { const x = w - 128 + 26 * noise(i + 2), y = -10 - 12 * noise(i + 7); disc(g, x + 1, y + 1.6, 4.4, 'rgba(0,0,0,.4)'); disc(g, x, y, 4, '#aeb7bb', INK, 1.2); disc(g, x, y, 1.5, INK); } mug(g, w - 104, -36, TEAM[2], 1.35);
+  for (let i = 0; i < 5; i++) { const x = w - 109 + 22 * noise(i + 2), y = -7 - 9 * noise(i + 7); disc(g, x + 1, y + 1.6, 4.4, 'rgba(0,0,0,.4)'); disc(g, x, y, 4, '#aeb7bb', INK, 1.2); disc(g, x, y, 1.5, INK); } mug(g, w - 60, -43, TEAM[2], 1.35);
 }
-
-// ---------- the hut from outside ----------
-export const HUT = { h: 118, door: { x: 22, w: 66, h: 92 } }; // the door stands on the floor, x from the left edge
-export const windowOf = w => ({ x: 170, y: -86, w: w - 194, h: 50 });
-export function paintHut(g, stage, w) {
-  const era = LOOK[stage], h = HUT.h, d = HUT.door, win = windowOf(w), finish = { ...era, wall: [era.wood, '#66705c', '#4d6d8a', '#3a4d8c', '#c3ced5'][stage] };
-  g.save(); g.beginPath(); g.rect(4, -h + 14, w - 8, h - 14); g.clip(); const n = Math.max(3, Math.round(w / 88)); for (let i = 0; i < n; i++) panel(g, finish, 4 + i * (w - 8) / n, -h + 14, (w - 8) / n, h - 14, i * 5 + stage, 0.06); g.fillStyle = fade(g, 0, -h, 0, 0, 'rgba(0,0,0,.5)', 'rgba(0,0,0,.05)', 'rgba(0,0,0,.28)'); g.fillRect(0, -h, w, h); g.restore(); box(g, 4, -h + 14, w - 8, h - 14, 1, null);
-  // the roof: what each stage had left over
-  if (stage === 0) { for (let i = 0; i < 9; i++) { const x = i * w / 9, y = -h + 3 + 5 * noise(i); g.save(); g.translate(x, y); g.rotate(0.04 * (noise(i + 4) - 0.5)); g.save(); g.beginPath(); g.rect(-3, 0, w / 9 + 5, 15); g.clip(); planks(g, -3, 0, w / 9 + 5, 15, 1, '#7a5230', i, true); g.restore(); box(g, -3, 0, w / 9 + 5, 15, 1, null, INK, 1.8); g.restore(); } }
-  else if (stage === 1) { box(g, 0, -h + 2, w, 15, 1, '#8a8f88'); for (let x = 3; x < w - 4; x += 9) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, -h + 3, 4, 13); g.fillStyle = 'rgba(160,80,30,.35)'; if (noise(x) > 0.6) g.fillRect(x, -h + 8, 9, 8); } }
-  else if (stage === 2) { box(g, 0, -h + 2, w, 15, 2, '#f0c022'); g.save(); g.beginPath(); g.rect(1, -h + 3, w - 2, 13); g.clip(); hazard(g, 0, -h + 2, w, 15, '#f0c022', '#1b1d20'); g.restore(); }
-  else if (stage === 3) { box(g, 0, -h + 4, w, 12, 5, fade(g, 0, -h + 4, 0, -h + 16, '#e9fdff', '#5cc9e6')); g.save(); g.globalCompositeOperation = 'lighter'; glow(g, w / 2, -h + 14, w * 0.5, era.accent, 0.22); g.restore(); }
-  else { box(g, 0, -h + 1, w, 17, 8, fade(g, 0, -h, 0, -h + 17, '#ffffff', '#c3ced5', '#7d8d97')); g.fillStyle = era.trim; g.fillRect(12, -h + 12, w - 24, 3); }
-  // the window: somebody is always in, and their lamp is on
-  g.save(); g.beginPath(); g.roundRect(win.x, win.y, win.w, win.h, stage === 4 ? 24 : 2); g.clip(); g.fillStyle = fade(g, 0, win.y, 0, win.y + win.h, '#ffdf9c', '#f0a850', '#b9652a'); g.fillRect(win.x, win.y, win.w, win.h); for (let i = 0; i < 9; i++) { g.save(); g.translate(win.x + 16 + i * win.w / 8.4, win.y + 14 + 10 * noise(i + 2)); g.rotate(0.3 * (noise(i) - 0.5)); g.fillStyle = 'rgba(90,40,12,.55)'; g.fillRect(-9, -7, 18, 14); g.fillStyle = 'rgba(255,238,200,.6)'; g.fillRect(-7, -5, 14, 8); g.restore(); } glow(g, win.x + win.w * 0.6, win.y + 4, 60, '#fff6d8', 0.9); g.restore();
-  // the door frame, with the light of the room behind the door
-  box(g, d.x - 6, -d.h - 6, d.w + 12, d.h + 6, [4, 4, 0, 0], deep(finish.wall, 0.45)); paintWay(g, d); const plate = [['#a3713f', '#2a1206'], ['#e3b23c', '#1b1408'], ['#f4f7f8', '#16324a'], ['#0f1735', '#8feaff'], ['#ffffff', '#c22a1e']][stage];
-  g.save(); g.translate(130, -72); g.rotate(-0.06); box(g, -33, -20, 66, 40, 3, plate[0], INK, 2.2); if (stage === 0) for (let i = 1; i < 3; i++) line(g, [[-32, -20 + i * 13], [32, -20 + i * 13]], 'rgba(40,18,4,.4)', 1.4); g.fillStyle = plate[1]; g.textAlign = 'center'; g.font = plateFont(20); g.fillText('CREW', 0, -2); g.font = flatFont(13); g.fillText('ROOM', 0, 13); disc(g, -28, -15, 2, INK); disc(g, 28, -15, 2, INK); g.restore();
-}
-// What is seen through the door once it opens: the room's own lamplight.
-export function paintWay(g, d) { g.save(); g.beginPath(); g.rect(d.x, -d.h, d.w, d.h); g.clip(); g.fillStyle = fade(g, 0, -d.h, 0, 0, '#ffe6ae', '#f2ab54', '#7a3f1a'); g.fillRect(d.x, -d.h, d.w, d.h); glow(g, d.x + d.w * 0.6, -d.h * 0.8, 50, '#fffbe6', 1); g.fillStyle = 'rgba(60,26,8,.5)'; g.fillRect(d.x, -14, d.w, 14); g.restore(); }
-// The window's bars and what stands along the wall, over whoever moves behind the glass.
-export function paintHutFront(g, stage, w) {
-  const era = LOOK[stage], win = windowOf(w), r = stage === 4 ? 24 : 2; box(g, win.x, win.y, win.w, win.h, r, null, INK, 7); box(g, win.x, win.y, win.w, win.h, r, null, light(era.wood, 0.2), 3.4); if (stage < 3) for (let i = 1; i < 4; i++) { line(g, [[win.x + i * win.w / 4, win.y], [win.x + i * win.w / 4, win.y + win.h]], INK, 6); line(g, [[win.x + i * win.w / 4, win.y], [win.x + i * win.w / 4, win.y + win.h]], light(era.wood, 0.15), 3); }
-  poly(g, [[win.x + 12, win.y + 3], [win.x + 34, win.y + 3], [win.x + 14, win.y + win.h - 3], [win.x + 3, win.y + win.h - 3], [win.x + 3, win.y + 26]], 'rgba(255,255,255,.18)'); box(g, win.x - 6, win.y + win.h, win.w + 12, 7, 2, light(era.wood, 0.12));
-  shade(g, 96, 1, w - 100, 8, 0.6); boot(g, 104, 0, 0.72, '#5b3c22'); boot(g, 126, 0, 0.72, '#5b3c22', -0.1); pail(g, w - 34, -36, 1.15, 0.05, false); line(g, [[w - 40, -6], [w - 58, -92]], INK, 5); line(g, [[w - 40, -6], [w - 58, -92]], '#c79a62', 3);
-  const x = win.x + 16; poly(g, [[x, -26], [x + 30, -26], [x + 26, 0], [x + 4, 0]], '#b5522c', INK, 1.8); for (let i = 0; i < 7; i++) { const a = -1.57 + (i - 3) * 0.3; line(g, [[x + 15, -26], [x + 15 + Math.cos(a) * 26, -26 + Math.sin(a) * (24 + 8 * noise(i))]], i % 2 ? '#4f8f4a' : '#3b7440', 4.4); }
-}
-// The door leaf, w by h from (0, 0) at its top left, hinged on the left.
-export function paintLeaf(g, stage) {
-  const era = LOOK[stage], { w, h } = HUT.door, col = ['#8a4a2c', '#8f3a2e', '#e3a51f', '#6f86cf', '#e8eef1'][stage]; g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  if (stage === 0) planks(g, 0, 0, w, h, 5, col, 9); else { g.fillStyle = fade(g, 0, 0, w, h, light(col, 0.22), col, deep(col, 0.28)); g.fillRect(0, 0, w, h); box(g, 8, 8, w - 16, 26, 3, '#ffd98a', INK, 2); glow(g, w / 2, 20, 24, '#fff3cf', 0.8); }
-  if (stage === 0) for (const y of [12, h - 26]) { box(g, 3, y, w - 6, 10, 1, '#6a3a20', INK, 1.6); for (const x of [10, w - 10]) disc(g, x, y + 5, 2, '#c9c2b0', INK, 0.8); } g.restore(); box(g, 0, 0, w, h, 1, null, INK, 2.6);
-  // the letterbox, and a handle worn bright
-  box(g, 15, 50, 36, 11, 2, fade(g, 0, 50, 0, 61, '#f0d48a', '#a8792c'), INK, 1.8); g.fillStyle = INK; g.fillRect(20, 54, 26, 3.4); disc(g, w - 9, 68, 4.4, '#f4dc98', INK, 1.6); g.save(); g.translate(w / 2 - 2, 76); g.rotate(0.05); g.fillStyle = stage === 4 || stage === 2 ? 'rgba(20,20,30,.7)' : 'rgba(255,240,205,.8)'; g.font = '9px Kalam'; g.textAlign = 'center'; g.fillText('knock 1st', 0, 4); g.restore();
-}
-// The pencil that somebody pushed through the letterbox: there is a page to read.
-export function paintPencil(g) { g.save(); g.translate(33, 57); g.rotate(-0.42); box(g, -4, -5, 33, 9, 1, fade(g, 0, -5, 0, 4, '#ffd95c', '#e8a51f', '#a8690e'), INK, 1.6); poly(g, [[29, -5], [40, -0.5], [29, 4]], '#f3dcb0', INK, 1.4); poly(g, [[36, -2.2], [41, -0.5], [36, 1.2]], INK); g.restore(); }

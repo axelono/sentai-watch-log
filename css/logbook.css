@@ -18,13 +18,13 @@
 .vol .lb-pencil-prop { display:none; position:absolute; left:56%; top:-36%; width:13%; height:auto; transform:rotate(6deg) }
 .fresh .vol .lb-pencil-prop { display:block }
 
-/* on top of the main screen */
+/* on the table of the crew room */
 .set-book { position:absolute; z-index:4; left:10px; top:-90px; width:200px; height:92px; padding:0; border:0; background:none; cursor:pointer; perspective:420px; perspective-origin:50% 10%; -webkit-tap-highlight-color:transparent }
 .set-book > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none } .set-book text { font-family:var(--font-plate); font-weight:800 }
 .set-book .vol { transition:translate .18s ease-out } .set-book:hover .vol { translate:0 -3px } .set-book:active .vol { translate:0 1px }
 .set-book:focus-visible { outline:3px solid #ffcf53; outline-offset:-6px; border-radius:12px }
-.set-book .vol { --w:82px; --rx:50deg; --rz:-84deg; left:48px; top:-9px }
-[data-set="1"] .set-book .vol { --w:82px; --rx:56deg; --rz:-91deg; left:59px; top:-14px }
+.set-book .vol { --w:56px; --rx:15deg; --ry:15deg; --rz:-2.5deg; left:66px; top:11px }
+[data-set="1"] .set-book .vol { --w:55px; --rx:14deg; --ry:12deg; --rz:0deg; left:69px; top:9px }
 :is([data-set="2"],[data-set="3"],[data-set="4"]) .set-book .vol { --w:51px; --rx:8deg; --rz:0deg }
 [data-set="2"] .set-book .vol { --rx:16deg; --ry:-10deg; left:52px; top:11px }
 [data-set="3"] .set-book .vol { --ry:24deg; --rz:-4deg; left:60px; top:14px }
