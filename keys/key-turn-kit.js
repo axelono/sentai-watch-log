@@ -65,7 +65,7 @@
   const SEASONS = ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman', 'maskman', 'liveman',
     'turboranger', 'fiveman', 'jetman', 'zyuranger', 'dairanger', 'kakuranger', 'ohranger', 'carranger', 'megaranger', 'gingaman', 'gogofive', 'timeranger', 'gaoranger', 'hurricaneger', 'abaranger', 'dekaranger', 'magiranger', 'boukenger', 'gekiranger', 'go-onger', 'shinkenger', 'goseiger', 'gokaiger', 'go-busters', 'kyoryuger', 'toqger', 'ninninger', 'zyuohger', 'kyuranger', 'lupat', 'ryusoulger', 'kiramager', 'zenkaiger'];
   // Seasons that draw with the modelled objects in keys/key-models.js (canvas.model); load() fetches that file first.
-  const MODELLED = ['liveman', 'denziman', 'dekaranger', 'gogofive', 'goggle-v', 'sunvulcan', 'flashman', 'go-busters', 'changeman', 'jetman', 'turboranger', 'kyuranger', 'zyuranger', 'gekiranger', 'toqger', 'boukenger', 'gingaman', 'megaranger'];
+  const MODELLED = ['liveman', 'denziman', 'dekaranger', 'gogofive', 'goggle-v', 'sunvulcan', 'flashman', 'go-busters', 'changeman', 'jetman', 'turboranger', 'kyuranger', 'zyuranger', 'gekiranger', 'toqger', 'boukenger', 'gingaman', 'megaranger', 'magiranger'];
   // keys/seasons/ beside this file, wherever the page that loads it sits.
   const here = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
   const loading = {};
