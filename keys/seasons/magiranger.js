@@ -89,13 +89,12 @@
   }
 
   // ---- The mask: the robot's face guard (part 26) by itself, about its own middle. ----
-  const MASKAT = [0, 454, -16], maskMesh = lazy(() => move(robot([26]), { at: MASKAT.map(v => -v) }));
+  const MASKAT = [0, 454, -16], maskMesh = lazy(() => { const M = move(robot([26]), { at: MASKAT.map(v => -v) }); return ['ivory', 'dark'].map(m => ({ V: M.V, F: M.F.filter(f => (f.m === 'dark') === (m === 'dark')) })); }); // the shell, and the slit let into its front
   const look = lazy(() => robotLook({ ivory: mats.paint('#f0e4c6', { spec: 0.7 }) }));
   // q: { at, R, s, eyes }. Two lights in the slit when it wakes.
   function maskFaces(c, P, q, B) {
-    const all = faces(c, P, maskMesh(), { at: q.at, R: q.R, scale: q.s }, B, { look: look() }), out = all.length ? [{ d: away(P, q.at), draw: () => paint(all) }] : [];
-    if (q.eyes > 0.01 && dot(app(q.R, [0, 0, -1]), sub(P.pos, q.at)) > 0) out.push({ d: away(P, q.at) - 14 * q.s, draw: () => eyes(c, P, q.at, q.R, q.s, q.eyes) });
-    return out;
+    const [shell, slit] = maskMesh().map(M => faces(c, P, M, { at: q.at, R: q.R, scale: q.s }, B, { look: look() })), seenF = dot(app(q.R, [0, 0, -1]), sub(P.pos, q.at)) > 6 * q.s;
+    if (!shell.length) return []; return [{ d: away(P, q.at) - (q.near || 0) * q.s, draw: () => { if (!seenF) paint(slit); paint(shell); if (seenF) { paint(slit); if (q.eyes > 0.01) eyes(c, P, q.at, q.R, q.s, q.eyes); } } }];
   }
   function eyes(c, P, at, R, s, a) {
     for (const d of sides) { const p = v => at3(at, R, s, [d * v[0], v[1], -7.4]), shut = 0.25 + 0.75 * a; flat(c, P, [[2.6, 6.2 - 1.6 * shut], [8.6, 6.4 - 1.2 * shut], [9.4, 6.4 + 2 * shut], [2.6, 6.2 + 0.6 * shut]].map(p), rgba('#ffe9a8', a)); lay(c, () => spot(c, P, p([6, 6.4]), 6 * s, '#ffb040', 0.45 * a)); }
@@ -360,7 +359,7 @@
   }
 
   // ---- The giant. bow: 0 upright, 1 head down; face: 0 none, 1 on; hands: 1 cups them before its face. ----
-  const bot = lazy(() => robotRig(25)), botF = lazy(() => robotRig(26));
+  const bot = lazy(() => robotRig(25));
   function giant(T) {
     const bow = 1 - rise(T, 124.5, 128), knock = T > LOCK ? 0.16 * thud(T, LOCK, 1) : 0, inh = hold(T, 138.8, 141, 142.2, 143), say = hold(T, 142.2, 142.8, 145, 147), up = rise(T, 150, 155.6), low = rise(T, 155.5, 159);
     const pose = { head: [-0.42 * bow + knock + 0.2 * inh - 0.1 * say - 0.34 * low, 0.05 * sin(T * 0.5) * (1 - bow), 0], chest: [-0.1 * bow + 0.05 * inh - 0.03 * say - 0.05 * low, 0, 0] };
@@ -498,8 +497,8 @@
     };
     const B = beams(lightV(T, F), P.pos); front.B = B; valley(b, P, T, B, X, Y, items, F);
     if (T >= 52.6) home(items, b, P, B, H.at, H.R, H.s, T > 149);
-    if (P.pos[2] < ZR - 200) { const R = T >= LOCK ? botF() : bot(); for (const n in R.bones) items.push(...faces(b, P, R.bones[n], { at: J[n].at, R: J[n].R, scale: RS }, B, { look: look() })); }
-    if (T < LOCK) items.push(...maskFaces(b, P, M, B)); else { const h = headAt(J), e = rise(T, 137.6, 139), wink = 1 - hold(T, 163.4, 163.6, 163.7, 163.95); if (e > 0) items.push({ d: away(P, h.at) - 34 * RS, draw: () => eyes(b, P, h.at, h.R, RS, e * wink) }); }
+    if (P.pos[2] < ZR - 200) { const R = bot(); for (const n in R.bones) items.push(...faces(b, P, R.bones[n], { at: J[n].at, R: J[n].R, scale: RS }, B, { look: look() })); }
+    if (T < LOCK) items.push(...maskFaces(b, P, M, B)); else { const h = headAt(J), e = rise(T, 137.6, 139), wink = 1 - hold(T, 163.4, 163.6, 163.7, 163.95); items.push(...maskFaces(b, P, { at: h.at, R: h.R, s: RS, eyes: e * wink, near: 9 }, B)); }
     if (K) items.push(...keyFaces(b, P, K, B));
     ringItems(items, b, P, T, S, front);
     // The house's own small circle, under its turf.
@@ -515,7 +514,7 @@
       const bolt1 = (p, q, a, seed) => { if (a <= 0.02) return; const n = 9; for (let j = 0; j < n; j++) PAINT.thunder(c, P, mid(p, q, j / n), mid(p, q, (j + 1) / n), { N: [0, 1, 0], O: [1, 0, 0], j: j + seed, a, k: 1, flare: 1 }, T); };
       if (T > 95.8 && T < 97.6) bolt1(on(g4, 1 + T), on(g0, stoneA(g0, HIT)), hold(T, 96, 96.25, 96.8, 97.4), 40);
       if (T > 112.8 && T < 117) for (const m of [1, 5, 8]) bolt1(on(g4, stoneA(g0, m)), on(g0, stoneA(g0, m)), 0.8 * hold(T, 113 + m * 0.12, 113.8 + m * 0.12, 115.4, 116.6), m * 12);
-      if (T >= LOCK - 0.1 && T < LOCK + 1.6) { const u = go(T, LOCK, LOCK + 1.4), h = headAt(J), s = P.proj(h.at); if (s) { for (const r of [1, 0.72]) hoop(c, P, h.at, app(h.R, [1, 0, 0]), app(h.R, [0, 1, 0]), 90 + 620 * u * r, 0, tau, 50, gold, 10 * (1 - u) + 1, 1 - u, gold); spot(c, P, add(h.at, app(h.R, [0, 0, -1]), 60), 320, gold, 0.7 * (1 - u)); } }
+      if (T >= LOCK && T < LOCK + 1.6) { const u = go(T, LOCK, LOCK + 1.4), h = headAt(J), s = P.proj(h.at); if (s) { for (const r of [1, 0.72]) hoop(c, P, h.at, app(h.R, [1, 0, 0]), app(h.R, [0, 1, 0]), 90 + 620 * u * r, 0, tau, 50, gold, 10 * (1 - u) + 1, (1 - u) * unit(u * 12), gold); spot(c, P, add(h.at, app(h.R, [0, 0, -1]), 60), 320, gold, 0.7 * (1 - u) * unit(u * 9)); } }
     });
     const steam = (t0, n, i0) => { for (let i = 0; i < n; i++) { const u = go(T, t0 + i * 0.11, t0 + i * 0.11 + 2.6); if (u <= 0 || u >= 1) continue; const p = add(on(g3, i * 0.9 + i0, g3.r * 1.2), [30 * sin(i * 3 + u * 3), 230 * u, 0]), s = P.proj(p); if (s && s[2] > 80) glow(c, s[0], s[1], (70 + 110 * u) * P.f / s[2], '#d8dcf4', 0.42 * sin(PI * min(1, u * 1.15 + 0.05))); } };
     steam(94.6, 22, 0.4); steam(109, 16, 2);
@@ -525,7 +524,7 @@
     const bl = rise(T, WORDT + 2, WORDT + 6); if (bl > 0) for (let i = 0; i < some(130); i++) { const f = frac(noise(i + 3) - T * 0.03 * (0.6 + noise(i))), p = [P.pos[0] + (noise(i * 3) - 0.5) * 2400 + 60 * sin(T * 0.8 + i), P.pos[1] - 700 + 1500 * f, P.pos[2] + 150 + 1900 * noise(i * 7)], s = P.proj(p); if (!s) continue; const L = clamp(9 * P.f / s[2], 1, 16), an = T * (1 + noise(i)) + i, sq = cos(T * 2 + i); poly(c, [[s[0] - cos(an) * L, s[1] - sin(an) * L], [s[0] - sin(an) * L * 0.5 * sq, s[1] + cos(an) * L * 0.5 * sq], [s[0] + cos(an) * L, s[1] + sin(an) * L], [s[0] + sin(an) * L * 0.5 * sq, s[1] - cos(an) * L * 0.5 * sq]], rgba(i % 2 ? '#ffb8dc' : '#ff94c8', 0.85 * bl * sin(PI * f))); }
     if (T > 150) lay(c, () => spot(c, P, add(H.at, [0, -110, 0]), 330, gold, 0.3 * H.up));
   }
-  const LATER = [landM, HUTS, TREES, hutM, homeM, sodM, crowns, trunk1, winL, leafL, bot, botF, stoneM, TILTS];
+  const LATER = [landM, HUTS, TREES, hutM, homeM, sodM, crowns, trunk1, winL, leafL, bot, stoneM, TILTS];
   function frameAt(b, c, T, X, Y, o = {}) {
     seen = { x0: -X - 10, y0: -Y - 10, x1: X + 10, y1: Y + 10, px: b.canvas ? b.canvas.width / (2 * X) : 1 };
     const lens = { f: 700, near: 6 }; let v = (T < ACT2 ? camA : camV)(T), j = 0; for (const h of HITS) j += thud(T, h, 0.6); if (j) { v = v.slice(); const k = T < ACT2 ? 2.2 : 9; v[1] += j * k; v[4] += j * k * 0.6; }
