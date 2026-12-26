@@ -7,7 +7,7 @@
   'use strict';
   const kit = root.SentaiKeyTurnKit, { themes, lerp, clamp, pageLayer, svgEl } = kit;
   const { tau, phase, ease, rise, gate, noise, line, poly, disc, fade, glow, rgba, light, deep, box, theatre, space, model, lightSet, cover } = kit.canvas;
-  const { mats, mat, block, tube, plate, ball, join, move, texture, lamps, beams, shine, spill, slab, fillLit, css, puff, billow, vec } = model;
+  const { mats, mat, block, tube, plate, ball, join, move, texture, lamps, beams, shine, slab, fillLit, css, puff, billow, vec } = model;
   const { sin, cos, PI, hypot, abs, max, min, floor, atan2, pow, sqrt } = Math, { add, sub, cross, norm, mix: between } = vec;
   const white = '#ffffff', black = '#000000', blue = '#5aa9ff', violet = '#8d7bff', gold = '#ffcb57', ice = '#dff1ff', warm = '#ffb45a', pink = '#ff6bac', green = '#3af19c', red = '#fa4742';
   // Phones get a light set: the same film with rounder things in fewer faces, each face painted once and only if it can be seen
@@ -16,6 +16,8 @@
   const lathe = LITE ? (p, n, m, o) => model.lathe(p, n > 11 ? max(10, Math.round(n * (n > 18 ? 0.8 : 0.62))) : n, m, o) : model.lathe;
   const faces = LITE ? (c, P, M, place, L, o) => model.faces(c, P, M, place, L, { ...o, lean: VIEW }) : model.faces;
   const draw = LITE ? (c, P, M, place, L, o) => model.draw(c, P, M, place, L, { ...o, lean: VIEW }) : model.draw;
+  // A pool of light goes out as its edge comes level with the eye: past that it can't be drawn, and it used to vanish at once.
+  const spill = LITE ? (c, P, at, r, col, a, mode) => { const z = min(P.view(at)[2], P.view([at[0] + r, at[1], at[2]])[2], P.view([at[0], at[1], at[2] + r])[2], P.view([at[0] - r, at[1], at[2]])[2], P.view([at[0], at[1], at[2] - r])[2]); model.spill(c, P, at, r, col, a * rise(z, 10, 170), mode); } : model.spill;
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // ---- The clock. ----
@@ -384,22 +386,14 @@
   const hung = (c, P, q, pic, L, nu, nv) => model.sheet(c, P, (u, v) => between(between(q[3], q[2], u), between(q[0], q[1], u), v), pic, { nu, nv, L, m: paleWall });
   // The light set's way with the walls. Each is a picture without its light, cell by cell; then the light of all of them goes
   // on in one go, from a plane a quarter of the size. (Lit one by one, each wall was a whole canvas laid over another.)
-  // Where to cut one side of a picture between depths a and b: evenly on the screen, and only as often as the perspective
-  // needs to stay true to a pixel (len: the side's length in pixels).
-  function cuts(a, b, len) {
-    const n = a > 8 && b > 8 ? clamp(Math.ceil(sqrt(len * abs(b - a) / (a + b) / 1.8)), 1, 9) : 9;
-    return Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return a > 8 && b > 8 ? u * a / (b - u * (b - a)) : u; });
-  }
-  function hang(c, P, q, pic) { // q: bottom left, bottom right, top right, top left
-    const Z = q.map(p => P.view(p)[2]), O = q.map(P.proj), len = (i, j) => O[i] && O[j] ? hypot(O[i][0] - O[j][0], O[i][1] - O[j][1]) * VIEW.px : 1e3, bent = (i, j) => abs(Z[j] - Z[i]) / abs(Z[i] + Z[j]) * len(i, j);
-    const U = bent(0, 1) > bent(3, 2) ? cuts(Z[0], Z[1], len(0, 1)) : cuts(Z[3], Z[2], len(3, 2)), V = bent(3, 0) > bent(2, 1) ? cuts(Z[3], Z[0], len(3, 0)) : cuts(Z[2], Z[1], len(2, 1));
-    const S = [], row = U.length, W = pic.width, H = pic.height;
-    for (const v of V) for (const u of U) S.push(P.proj(between(between(q[3], q[2], u), between(q[0], q[1], u), v)));
+  function hang(c, P, q, pic, n = 9) { // q: bottom left, bottom right, top right, top left
+    const S = [], row = n + 1, W = pic.width / n, H = pic.height / n, { x0, y0, x1, y1 } = VIEW;
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) S.push(P.proj(between(between(q[3], q[2], i / n), between(q[0], q[1], i / n), j / n)));
     space.face(c, P, q, '#5e3f30');
-    for (let j = 0; j < V.length - 1; j++) for (let i = 0; i < row - 1; i++) {
-      const o = [S[j * row + i], S[j * row + i + 1], S[(j + 1) * row + i + 1], S[(j + 1) * row + i]]; if (o.some(p => !p)) continue;
-      if (max(o[0][0], o[1][0], o[2][0], o[3][0]) < VIEW.x0 || min(o[0][0], o[1][0], o[2][0], o[3][0]) > VIEW.x1 || max(o[0][1], o[1][1], o[2][1], o[3][1]) < VIEW.y0 || min(o[0][1], o[1][1], o[2][1], o[3][1]) > VIEW.y1) continue;
-      model.sew(c, o, pic, U[i] * W, V[j] * H, (U[i + 1] - U[i]) * W, (V[j + 1] - V[j]) * H);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * row + i, o = [S[k], S[k + 1], S[k + row + 1], S[k + row]], [a, b, d, e] = o; if (!a || !b || !d || !e) continue;
+      if (max(a[0], b[0], d[0], e[0]) < x0 || min(a[0], b[0], d[0], e[0]) > x1 || max(a[1], b[1], d[1], e[1]) < y0 || min(a[1], b[1], d[1], e[1]) > y1) continue;
+      model.sew(c, o, pic, i * W, j * H, W, H);
     }
   }
   let plane = null;
@@ -528,8 +522,14 @@
   }
   const HALF = [0, PI, 0], cable = (pts, r = 3.4, m = darkOak) => tube(Array.from({ length: 13 }, (_, i) => { const t = i / 12 * (pts.length - 1), k = min(pts.length - 2, floor(t)), u = t - k, g = j => pts[clamp(j, 0, pts.length - 1)]; return [0, 1, 2].map(n => { const [a, b, d, e] = [g(k - 1)[n], g(k)[n], g(k + 1)[n], g(k + 2)[n]]; return b + 0.5 * u * (d - a + u * (2 * a - 5 * b + 4 * d - e + u * (3 * (b - d) + e - a))); }); }), r, 7, m);
   const HINGE = bench(U0, BH + 20, 66), KS = 0.31, JAW = BH + 20 + 76; // the key is the switch's arm: hinged at its tip, KS units to one of its own
+  // Long planks in n lengths, without a joint to see: a face takes its light at its corners, and a plank whose far end went
+  // behind the camera used to change colour at once.
+  const lengths = (M, n) => { const V = [...M.V], F = []; for (const f of M.F) { const x = f.v.map(i => M.V[i][0]); if (f.v.length !== 4 || f.d || max(...x) - min(...x) < 400) { F.push(f); continue; }
+    const k = abs(x[1] - x[0]) > abs(x[2] - x[1]) ? f.v : [f.v[1], f.v[2], f.v[3], f.v[0]], at = (i, j, u) => V.push(between(M.V[i], M.V[j], u)) - 1; for (let i = 0; i < n; i++) F.push({ ...f, v: [at(k[0], k[1], i / n), at(k[0], k[1], (i + 1) / n), at(k[3], k[2], (i + 1) / n), at(k[3], k[2], i / n)] }); } return { V, F }; };
+  // The light set paints the desk's top after the desk: sorted face by face, the drawers used to cover it.
+  const planks = () => [-60, -20, 20, 60].map((z, i) => move((LITE ? M => lengths(M, 8) : M => M)(block(960, 10, 38.6, i % 2 ? oak : once('oak2', () => mats.paint('#6f4526', { spec: 0.24, gloss: 20 })), { bevel: 1.6 })), { at: [0, BH - 10, z * 0.955] })), topMesh = () => join(...planks());
   const benchMesh = () => { const knob = lathe([[0, 0], [3, 0], [5, 4], [3, 8], [0, 8]], 8, brass), d = model.details; return join(
-    ...[-60, -20, 20, 60].map((z, i) => move(block(960, 10, 38.6, i % 2 ? oak : once('oak2', () => mats.paint('#6f4526', { spec: 0.24, gloss: 20 })), { bevel: 1.6 }), { at: [0, BH - 10, z * 0.955] })), ...Array.from({ length: 6 }, (_, i) => join(move(block(150, 30, 120, darkOak, { bevel: 2, sides: { front: { m: darkOak, d: d.panel({ inset: 0.12 }) } } }), { at: [-395 + i * 158, BH - 42, 4] }), move(knob, { at: [-395 + i * 158, BH - 27, -56], turn: [-PI / 2, 0, 0] }))),
+    ...(LITE ? [] : planks()), ...Array.from({ length: 6 }, (_, i) => join(move(block(150, 30, 120, darkOak, { bevel: 2, sides: { front: { m: darkOak, d: d.panel({ inset: 0.12 }) } } }), { at: [-395 + i * 158, BH - 42, 4] }), move(knob, { at: [-395 + i * 158, BH - 27, -56], turn: [-PI / 2, 0, 0] }))),
     ...[-460, -150, 150, 460].flatMap(x => [-55, 55].map(z => move(block(18, BH - 10, 18, darkOak, { bevel: 3 }), { at: [x, 0, z] }))), move(block(920, 8, 110, darkOak, { bevel: 2 }), { at: [0, 16, 6] })); };
   const breakerMesh = () => join(
     move(block(150, 220, 16, slate, { bevel: 3, sides: { front: { m: slate, d: model.details.all(model.details.panel({ inset: 0.05 }), model.details.rivets([[0.09, 0.06], [0.91, 0.06], [0.09, 0.94], [0.91, 0.94]], 0.03)) } } }), { at: [0, 0, 0] }), move(block(170, 14, 40, darkOak, { bevel: 3 }), { at: [0, 0, 0] }),
@@ -597,7 +597,7 @@
   }
   function workbench(c, P, B, L, T, items) {
     const put = (k, f, u, y, w) => { const pl = { at: bench(u, y, w), turn: HALF }; draw(c, P, once(k, f), pl, L, { beams: B }); };
-    put('bench', benchMesh, 0, 0, 85); put('clutter', clutter, 0, 0, 85);
+    put('bench', benchMesh, 0, 0, 85); if (LITE) put('benchTop', topMesh, 0, 0, 85); put('clutter', clutter, 0, 0, 85);
     put('breaker', breakerMesh, U0, BH, 50); put('ballBase', ballBase, U1, BH, 78); plasma(c, P, T, ballOn(T));
     put('dialBox', dialMesh, U2, BH, 72); dials(c, P, T); put('rail', railMesh, U3, BH, 80);
     for (let i = 0; i < 6; i++) upright(c, P, lampPos(i), g => filament(g, lampOn(T, i)));
@@ -779,7 +779,7 @@
 
   // What the scenes need, made before they need it. FIRST is for the first shot and is made in the moment before the room shows;
   // the rest, and the paths of the sparks, take a few thousandths of a second of each frame while the first act is quiet.
-  const FIRST = [['bench', benchMesh], ['clutter', clutter], ['wall3', () => wallArt(3)], ['wall4', () => wallArt(4)], ['rods', rodMesh], ['rail', railMesh], ['dialBox', dialMesh], ['breaker', breakerMesh], ['ballBase', ballBase], ['jaws', jawMesh]];
+  const FIRST = [['bench', benchMesh], ['benchTop', topMesh], ['clutter', clutter], ['wall3', () => wallArt(3)], ['wall4', () => wallArt(4)], ['rods', rodMesh], ['rail', railMesh], ['dialBox', dialMesh], ['breaker', breakerMesh], ['ballBase', ballBase], ['jaws', jawMesh]];
   const LATER = [...[5, 2, 6, 1, 0, 7].map(k => ['wall' + k, () => wallArt(k)]), ['board', boardArt], ['frame', boardFrame], ['crown', () => crownRing()], ['crownFar', () => crownRing(14, 7)], ['plinth', () => plinth()], ['plinthFar', () => plinth(9)], ['cradle', cradleMesh], ['pedestal', pedestal], ['bone', BONE],
     ...TABLES.map((q, i) => ['table' + i, () => tableMesh(q.w, q.d, q.h)]), ...TONES.map((q, i) => ['soft' + i, () => softDisc(q)]), ...Object.entries(TOOLKIT).map(([k, f]) => [k, () => f()])], TODO = [...FIRST, ...LATER];
   // One thing more, or false when all is ready. A new picture is laid down once, too small to see, so that it is really painted now.
