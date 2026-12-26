@@ -56,11 +56,11 @@ let onSet = null;
 // The book on the main screen. No season being watched: no book.
 export async function layBook(season, number) {
   onSet?.remove(); onSet = null; const set = document.querySelector('.console.frame'); if (!season || !set) return;
-  const book = onSet = press('set-book', `Open the crew logbook: ${nameOf(season)}`, () => openBook(season, { from: book.querySelector('.vol'), number, back: () => { mark(); book.focus({ preventScroll: true }); } }));
+  const book = onSet = press('set-book', `Crew log: open the ${nameOf(season)} book`, () => openBook(season, { from: book.querySelector('.vol'), number, back: () => { mark(); book.focus({ preventScroll: true }); } }));
   const behind = hidden(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), before = behind.cloneNode(), stand = () => { const at = PLACES[set.dataset.set] ?? PLACES[0]; behind.innerHTML = at[0]; before.innerHTML = at[1]; };
   for (const [svg, name] of [[behind, 'behind'], [before, 'before']]) { svg.setAttribute('viewBox', '0 0 200 92'); svg.setAttribute('class', name); }
   book.append(behind, volume(season), before); stand(); new MutationObserver(stand).observe(set, { attributes: true, attributeFilter: ['data-set'] });
-  const all = (await readBooks())[season.id] ?? [], mark = () => { const fresh = (places()[season.id] ?? 0) < all.length; book.classList.toggle('fresh', fresh); book.setAttribute('aria-label', `Open the crew logbook: ${nameOf(season)}${fresh ? ', with pages you haven’t read' : ''}`); };
+  const all = (await readBooks())[season.id] ?? [], mark = () => { const fresh = (places()[season.id] ?? 0) < all.length; book.classList.toggle('fresh', fresh); book.setAttribute('aria-label', `Crew log: open the ${nameOf(season)} book${fresh ? ', with pages you haven’t read' : ''}`); };
   mark(); if (onSet === book) set.append(book);
 }
 // The same book in a finished season's details, down in the vault.
