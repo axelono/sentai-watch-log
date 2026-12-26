@@ -295,6 +295,14 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Bioman
 
+**Replaced on 2026-12-26 by One Cell (ChatGPT's version, 2026-12-19):**
+
+**Bioman — A Lake Remembers.** The opening premise is the gift of Bio Particles to five people in Japan and the return of that power in their descendants five centuries later. The lake, submerged dock and five rays are original visual metaphors. Keep the teal nine-rung key, part 5 (one chest frame), and the actual five-part assembly.
+
+- **The last drop (46 s).** The broken sky over Bio gathers into a drop carrying five lights. Its reflection opens on a lakeside village in 1484. The first recipients stand in the shallows. A five-colour flower opens behind the key and a luminous helix contracts into the enamel.
+- **Five centuries (48 s).** Hold the frame above the water. Generations pass the lights from hand to hand. Trees grow and the seasons turn. A railway and city rise on the same shore. A machine signal drains the colours until the descendants answer it in 1984.
+- **The water answers (54 s).** Descend to the submerged dock. The frame locks in, then comes the first heartbeat. Its pulse reaches the feet and wakes five luminous rays. A double helix rises through the water. The flower returns in morning rain before the real assembly settles back into HQ.
+
 **Bioman exception — The Inheritance (Axel reopened Bioman and approved this revision).** Five people in Japan receive Bio Particles 500 years before their descendants become the team. The teal key's nine-rung helix represents five family lines. The single chest frame (part 5) gives that inheritance a home. The mechanical rejection, regeneration and future giant are visual interpretations of the premise. They do not describe events from later episodes.
 
 - **The Inheritance, 35 seconds.** Planet Bio falls. Five colored lights cross to Earth and reach the first recipients. The landscape changes as five family trees grow from 1484 to 1984. Only the five surviving lines stay lit. They weave into the enamel and animate the member dots. The normal turn triggers the story. A close-up shows the living socket gripping the blade.
