@@ -164,7 +164,7 @@ export function rackSlot(season, {installed, installing}) {
 
 // Season details: chips for year, era, status and rank (coloured by data-kind), the episode bar,
 // the robot part, the install button and the specials that follow the season.
-export function renderDetails(season, {installed, launch = false, rank, partName, related, onReplay}) {
+export function renderDetails(season, {installed, launch = false, rank, partName, related, logbook, onReplay}) {
   const details = byId('details');
   const chip = (text, kind) => {
     const node = element('span', text);
@@ -190,6 +190,7 @@ export function renderDetails(season, {installed, launch = false, rank, partName
   replay.type = 'button';
   replay.className = 'console-btn replay';
   replay.onclick = onReplay;
+  if (logbook) details.append(logbook);
   details.append(replay);
   details.append(element('h4', 'Specials'));
   if (!related.length) details.append(element('p', 'No specials logged for this season.'));

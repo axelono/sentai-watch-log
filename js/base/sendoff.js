@@ -1,5 +1,5 @@
 // The season's send-off (Axel, 2026-12-20: "Both, chained"). It plays after the key animation has ended, never over it:
-// the key lifts out of the bench into what this stage of the base sends it down in (rides.js), a shutter seals the empty
+// the key lifts out of the bench, its season's logbook with it (js/logbook.js), into what this stage of the base sends it down in (rides.js), a shutter seals the empty
 // socket, it goes down through the floors to the vault with the page riding along, the great door swings open, and the key's case closes and locks behind
 // its brass nameplate. The launch key's send-off ends with the whole collection lighting up, first case to last.
 // One Web Animation is its clock, like the keys' own scenes, so pausing or speeding up the page's timeline works on it.
@@ -7,6 +7,7 @@ import { clamp, lerp, tau, noise, rgba, light, fade, line, disc, glow, frac, eas
 import { keyPicture, plateFont } from './props.js';
 import { setDoor } from './vault.js';
 import { socketSeal, labels } from '../view.js';
+import { bookPicture } from '../logbook.js';
 import { rideColours } from './festive.js';
 import { RIDES } from './rides.js';
 
@@ -26,7 +27,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
   document.body.append(canvas);
   const wide = W > 740, era = state.era, design = SentaiKeys.designs[season.id] || { base: '#3a6fb0', accent: '#ffcb42' };
   for (let i = 0; i < 30 && !keyPicture(season.id, 'after', 545); i++) await new Promise(r => setTimeout(r, 50));
-  const pic = keyPicture(season.id, 'after', 545);
+  const pic = keyPicture(season.id, 'after', 545), book = bookPicture(season);
   // everything below is in page pixels; the window only decides what is seen of it
   const boxOf = n => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + scrollY + b.height / 2, w: b.width, h: b.height, top: b.top + scrollY, left: b.left }; };
   const from = boxOf(key), y0 = scrollY, home = () => boxOf(slot.firstElementChild), kase = () => boxOf(slot);
@@ -61,7 +62,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     // light from the season's own colour, following the key
     c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, Y, size * 1.25, design.base, 0.5 * rise * (1 - up(t, BEAT.home, BEAT.pane))); glow(c, x, Y, size * 0.8, light(design.accent, 0.3), 0.35 * rise * (1 - up(t, BEAT.home, BEAT.pane))); c.restore();
     if (inside > 0) ride.holder(hx, hy, on.size, ht, inside, false);
-    if (pic && t < BEAT.pane + 0.05) { c.save(); c.translate(x, Y); c.rotate(tilt); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10; c.shadowOffsetY = 6; const w = size * 240 / 545; c.drawImage(pic, -w / 2, -size / 2, w, size); c.restore(); }
+    if (pic && t < BEAT.pane + 0.05) { c.save(); c.translate(x, Y); c.rotate(tilt); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10; c.shadowOffsetY = 6; const w = size * 240 / 545; if (book?.width || book?.naturalWidth) { c.save(); c.translate(size * 0.13, size * 0.05); c.rotate(0.16); c.drawImage(book, -size * 0.3, -size * 0.4, size * 0.6, size * 0.8); c.restore(); } c.drawImage(pic, -w / 2 - (book ? size * 0.08 : 0), -size / 2, w, size); c.restore(); }
     if (inside > 0) ride.holder(hx, hy, on.size, ht, inside, true);
     if (k.a > 0) ride.front(k);
     if (go > 0 && go < 1) ride.air(k);

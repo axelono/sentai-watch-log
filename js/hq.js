@@ -1,9 +1,10 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview, sampleEpisode, sampleRanking } from './storage.js';
+import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview, sampleEpisode, sampleRanking, sampleBook } from './storage.js';
 import { labels, keyLabel, showTally, tuneScreen, showProgress, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showRanking } from './trophies.js';
+import { layBook, bookInVault } from './logbook.js';
 import { showLogButton } from './log-button.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
@@ -22,6 +23,7 @@ if (piecesOn(asked(location.search) ?? new Date()).has('spooky')) {
 }
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
+  sampleBook?.(seasons);
   if (sampleRanking) rankings = sampleRanking(rankings, seasons);
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
   showRanking('rank-specials', special_rankings, specials, 'No movie or special ranked yet.');
@@ -59,6 +61,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     showScene(byId('scene'), season);
   };
   showSeason(active);
+  layBook(active?.status === 'watching' ? active : null, seasons.indexOf(active) + 1);
   showTally(seasons, dataFile === 'data/sample.json');
   if (active) {
     showProgress('episodes', active);
@@ -104,6 +107,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   const working = () => active?.status === 'watching' && !active.launch ? {n: number(active), watched: active.watched, episodes: active.episodes} : null;
   const baseState = () => ({done: made().size, grown: grown(), parts: parts.length, next: parts.findIndex(s => !made().has(number(s))) + 1 || parts.length + 1,
     launched: state.launched, active, work: working(), seasons, specials, rankings, specialRankings: special_rankings, isDone});
+  addEventListener('sentai:book', ({detail}) => { quiet = detail; base?.quiet(quiet); });
   let lastScene = null;
   function scene(list, highlight) {
     lastScene = [list, highlight];
@@ -151,6 +155,8 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
       rank: rankings.indexOf(season.id),
       partName: partName(season),
       related: specials.filter(s => s.after === season.id),
+      // a finished season's logbook went down to the vault with its key
+      logbook: season.status === 'done' && isDone(season) ? bookInVault(season, seasons.indexOf(season) + 1, () => { if (panel.hidden) openDetails(); byId('details').querySelector('.vault-book')?.focus({preventScroll: true}); }) : null,
       onReplay: () => playInstallations([season], {preview: true}).then(() => slotOf(season).focus({preventScroll: true})),
     });
   }
