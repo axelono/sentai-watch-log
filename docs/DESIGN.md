@@ -197,7 +197,7 @@ One key, one fresh conversation, started from a short brief, this playbook and t
 
 #### Building for depth
 
-Techniques from Hurricaneger's rebuild (2026-12-18), which Axel judged "a lot better than going for the plot beat for beat". Working examples are in `keys/seasons/hurricaneger.js`.
+Techniques from Hurricaneger's rebuild (2026-12-18), which Axel judged "a lot better than going for the plot beat for beat". Working examples are in that version: `git show 29d2402:keys/seasons/hurricaneger.js`.
 - **Depth and camera:** every act has a near, middle and far layer that move at different speeds; flights race into a vanishing point that drifts, with the camera banking by rotating the context around it; big shapes (funnels, rings, orbs) are drawn in a back pass and a front pass so figures and parts sit inside them.
 - **Shading:** no flat fills on anything that matters. Use a three-stop `fade()` (light, base, deep), a thin white rim on the lit edge, and `glow()` behind light sources. Shaded figures (`ninja()` in Hurricaneger: gradient body, shaded far limbs, rim-lit head, scarf with a gradient tail) instead of flat side views or stick figures.
 - **Density:** hundreds of particles per scene (debris in funnels, 70 tunnel streaks, speed lines, leaves, dust), each with its own seeded speed, size and shade. Hurricaneger draws about 3,700 calls a frame and runs smoothly; that is a fair budget.
