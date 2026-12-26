@@ -250,7 +250,7 @@
     gritDraw(b, P, GRAV(), ['#efdcb6', '#b08a5c', '#dcbf94', '#9b7a58', '#c9c2b6']); if (T < 124) wires(b, P, T);
     for (const s of STONES()) { const hop = T > HIT && T < HIT + 1.3 ? HOP(T, s) : 0; items.push(...faces(b, P, ROCKM()[s.m], { at: add(s.at, [0, hop, 0]), R: hop ? mul(turn(hop * 0.1, 0, hop * 0.07), s.R) : s.R, scale: s.s }, B)); }
     push1(items, faces(b, P, slabM(), { at: [BOX[0], -7, BOX[2]] }, B), 34); if (P.pos[2] < BOX[2] + 60 || T < 20) boxItems(items, b, P, B, T, from);
-    for (let i = 0; i < 5; i++) if (T < BLASTS[i] + 0.12) { const q = CHAT(i); items.push(...faces(b, P, chargeM()[i], { at: q }, B)); }
+    for (let i = 0; i < 5; i++) if (T < BLASTS[i] + 0.12) { const w = rise(T, 122.6 + 0.3 * i, BLASTS[i]), q = add(CHAT(i), [2.5 * w * sin(T * 31 + i), 3 * w * abs(sin(T * 23 + i)), 0]); items.push(...faces(b, P, chargeM()[i], { at: q }, B)); if (w > 0) items.push({ d: away(P, q) - 60, draw: () => lay(b, () => { spot(b, P, add(q, [0, 10, -20]), 150 + 90 * w, i === 1 ? '#cfc0ff' : FIVE[i][3], 0.7 * w); spot(b, P, add(q, [0, 30, -20]), 46, '#fff0c8', 0.6 * w * w); }) }); }
     robotItems(items, b, P, B, T, Rb); one?.(items); if (T > BLASTS[0]) { const far = items.filter(f => f.d > away(P, [0, 60, 330])); paint(far); blast(b, P, T, B); paint(items.filter(f => f.d <= away(P, [0, 60, 330]))); } else paint(items);
     return { Rb, B };
   }
@@ -307,7 +307,7 @@
     for (let i = 0; i < (LITE ? 13 : 24); i++) { const a = i * 2.4, r = 70 * sqrt((i + 0.5) / 24), y = -70 + 46 * (r / 76) ** 2, h = 38 + 34 * noise(i + k), w = 8 + 5 * noise(i + 4); M.push(facet(move(lathe0([[w, 0], [w * 0.9, h * 0.68], [0, h]], 5, cr), { at: [cos(a) * r, y, sin(a) * r], turn: [0.012 * r * sin(a) * -1, 0, 0.012 * r * cos(a)] }))); }
     return join(...M);
   }));
-  const camP = route([[21, [30, 210, -1150, 60, 330, 0]], [23, [10, 130, -760, 0, 200, 300]], [25.4, [-10, 112, -230, -90, 90, 400]], [27.6, [-10, 74, 130, -124, 76, 330]], [29.6, [66, 84, 330, 40, 30, 760]], [31.2, [52, 46, 560, 24, 4, 800]], [32.2, [34, 16, 740, 22, 2, 800]],
+  const camP = route([[21, [30, 210, -1150, 60, 330, 0]], [23, [10, 130, -760, 0, 200, 300]], [25.4, [-10, 112, -230, -90, 90, 400]], [27.3, [36, 78, 96, -112, 76, 330]], [28.5, [92, 84, 210, -10, 60, 560]], [29.8, [84, 84, 360, 40, 30, 760]], [31.2, [52, 46, 560, 24, 4, 800]], [32.2, [34, 16, 740, 22, 2, 800]],
     [90.2, [30, 60, 640, 0, 40, 900]], [91.8, [90, 250, 450, 0, 70, 900]], [94, [30, 330, 420, 0, 80, 920]], [96, [-60, 430, 420, -50, 60, 1040]], [97.6, [0, 540, 350, 0, 40, 1130]], [100, [0, 575, 300, 30, 20, 1230]], [102.4, [0, 585, 160, 30, 0, 1180]]]);
   const dusk = T => T > 60 ? 0.52 : 1, pebLight = (T, pts) => lamps({ sun: { dir: norm([-0.55, 0.42, 0.45]), col: '#ffe2ae', power: 0.95 * dusk(T) }, sky: '#a3b4c6', ground: '#dcb27c', amb: 0.66 * (0.35 + 0.65 * dusk(T)), rim: '#ffe9c0', points: pts, haze: [T > 60 ? '#b98f78' : '#f6dcb0', 700, 3600, 0.72] });
   function backP(g, P, X, Y, low = 0) { const h = P.horizon, big = X + Y + 300; g.fillStyle = fade(g, 0, h - 900, 0, h + 40, '#6fa4cc', '#cfe0e4', '#fff0c8'); g.fillRect(-big, -big, 2 * big, 2 * big); for (let i = 0; i < 9; i++) { const s = farPoint(P, -1.3 + i * 0.33, 0); if (s) { const r = 90 + 150 * noise(i * 5 + low); g.fillStyle = fade(g, 0, s[1] - r, 0, s[1], '#cdb48c', '#ecd5a8'); g.beginPath(); g.ellipse(s[0], s[1] + 8, r * 1.6, r * (0.5 + 0.5 * noise(i)), 0, 0, tau); g.fill(); } } glow(g, 0, h, 900, '#fff2c4', 0.55); }
