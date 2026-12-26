@@ -580,8 +580,8 @@
     [104.4, MOVE([104.4, [-420, 560, -1220, 10, 70, -440, 740]], [107.6, [-440, 500, -1200, 40, 80, -430, 740]], [109.6, [-440, 400, -1160, 330, 130, -430, 740]], [111, [-430, 330, -1120, 980, 160, -430, 860]], [112.5, [-410, 280, -1080, 1980, 660, -30, 1250]], [114, [-400, 260, -1060, 3130, 1660, 1330, 1900]], [116.4, [-380, 250, -1060, 5200, 3500, 5600, 2300]]), 40],
     [116.4, MOVE([116.4, [-190, 74, -810, -30, 150, -300, 780]], [120, [-160, 70, -790, -26, 150, -300, 780]]), 260],
     [ACT3, 'E'],
-    [124.6, MOVE([124.6, [-420, 104, -640, -70, 330, 0, 640]], [128, [-380, 98, -600, -50, 320, 0, 640]]), 60],
-    [128, MOVE([128, [150, 54, -760, 20, 170, 0, 700]], [132.4, [120, 50, -730, 6, 178, 0, 700]]), 150],
+    [124.6, MOVE([124.6, [-420, 104, -640, -70, 330, 0, 640]], [128.6, [-376, 98, -596, -50, 320, 0, 640]]), 60],
+    [128.6, MOVE([128.6, [150, 54, -760, 20, 170, 0, 700]], [132.4, [120, 50, -730, 6, 178, 0, 700]]), 150],
     [132.4, MOVE([132.4, [-10, 74, -1010, -10, 330, 0, 860]], [140.2, [-10, 70, -1040, -10, 330, 0, 860]]), 90],
     [140.2, MOVE([140.2, [-10, 70, -1040, -10, 320, 0, 860]], [143.2, [-60, 1180, -640, -40, 0, -160, 1050]], [146.6, [-66, 1230, -630, -40, 0, -160, 1050]]), 0],
     [146.6, MOVE([146.6, [30, 92, -720, 96, 66, -432, 1300]], [149.6, [34, 84, -710, 98, 60, -432, 1380]]), 120],
@@ -591,7 +591,7 @@
     [167.2, MOVE([167.2, [-20, 190, 330, -215, 370, -1500, 1370]], [171.4, [10, 170, 380, -215, 370, -1500, 1370]]), 120], [165 + SH, 'E']
   ];
   // Round to what has been behind us: past the three, to a foot, and up all of it.
-  function roundAt(T, tall) { const p = [64, 118, -650], to = (x, y, z) => [atan2(x - p[0], z - p[2]), atan2(y - p[1], hypot(x - p[0], z - p[2]))], a = to(100, 60, -432), b = to(GX + 30, 70, GZ), d = to(GX + 20, 560, GZ), u = rise(T, 150.6, 153.5), v = rise(T, 153, 155.8); return camera(p, lerp(a[0], lerp(b[0], d[0], v), u), lerp(a[1], lerp(b[1], d[1], v), u), 0, { f: lerp(1040, 780, u) * (tall ? 1 : 0.76) }); }
+  function roundAt(T, tall) { const p = [64, 118, -650], to = (x, y, z) => [atan2(x - p[0], z - p[2]), atan2(y - p[1], hypot(x - p[0], z - p[2]))], a = to(100, 60, -432), b = to(GX + 30, 70, GZ), d = to(GX + 20, 560, GZ), u = rise(T, 150.6, 153.5), v = rise(T, 153, 155.8); return camera(p, lerp(a[0], lerp(b[0], d[0], v), u), lerp(a[1], lerp(b[1], d[1], v), u), 0, { f: lerp(1040, 1240, u) * (tall ? 1 : 0.76) }); }
   function shotAt(T, X, Y) {
     let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const tall = Y >= X, k = tall ? 1 : 0.76;
     if (s[1] === 'E') { const u = rise(T, 180.4, 186), P = camera(EYE, 0, 0, 0, { f: (tall ? 820 : 600) * (1 + 0.24 * u) }); P.sy = (tall ? 150 : 96) * (1 + 0.42 * u); P.E = true; return P; }
@@ -634,7 +634,7 @@
     // people, cat, props
     const ks = T >= 104.4 && T < 116.4 ? riders(T) : students(T); const ws = walkers(T), wall1 = T < 104.4 || Q > 170; for (const q of [...ks, ...ws]) kidShade(c, P, q, wall1); for (const q of [...ks, ...ws]) kid(items, c, P, T, q);
     const cq = catAt(T); if (cq) { cq.pose = typeof cq.pose === 'string' ? CAT[cq.pose] : cq.pose; catShade(c, P, cq); cat(items, c, P, B, T, cq); }
-    leftBehind(items, c, P, B, T); if (T < 121 || Q > 165) items.push({ d: P.view([SPOTS.yellow[0], 20, SPOTS.yellow[1]])[2] + 6, draw: () => paint(faces(c, P, stoolM(), { at: [SPOTS.yellow[0], 0, SPOTS.yellow[1]], R: turn(0, SPOTS.yellow[2], 0) }, B)) });
+    leftBehind(items, c, P, B, T); if (T < 124.6 || Q > 165) items.push({ d: P.view([SPOTS.yellow[0], 20, SPOTS.yellow[1]])[2] + 6, draw: () => paint(faces(c, P, stoolM(), { at: [SPOTS.yellow[0], 0, SPOTS.yellow[1]], R: turn(0, SPOTS.yellow[2], 0) }, B)) });
     const kq = keyAt(T, P, o.from), kM = add(kq.at, [0, 60, 0]); flat(c, P, list(14, i => [POST[0] + 10 + 26 * cos(i / 14 * tau), 0.9, POST[2] + 6 + 18 * sin(i / 14 * tau)]), rgba('#3a3040', 0.25)); items.push({ d: P.view(POST)[2] - 1, draw: () => paint(faces(c, P, postM(), { at: POST }, B)) }); for (const f of keyFaces(c, P, kq, B)) items.push({ d: T < 3.6 ? 1 : P.view(kM)[2] - 3, draw: f.draw });
     for (const d of sides) items.push({ d: P.view([d * POLE, 100, -70])[2], draw: () => paint(faces(c, P, poleM(), { at: [d * POLE, 0, -70] }, B)) });
     items.push({ d: P.view([0, 600, SIGNZ])[2] + 6, draw: () => { wires(c, P, T); if (Q < 172) rods(c, P, T); } }); flags(items, c, P, T, x => windAt(T, x));
