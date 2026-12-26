@@ -50,14 +50,16 @@ export function rememberInstalled(seasons) {
 }
 
 export function installationsSinceLastVisit(completed) {
+  // The sample page has no visits to compare (?book= finishes other seasons every time), and a ?preview= link plays the one
+  // key it names: neither plays what was finished since, and neither changes what the next real visit will play.
+  if (dataFile === 'data/sample.json' || previewId) return [];
   let seen;
   try {
     seen = JSON.parse(localStorage.getItem(snapshotKey));
   } catch {
     // A missing or unreadable snapshot starts a fresh visit.
   }
-  // ?book= changes which seasons are finished on the sample page: nothing was finished since the last look at it
-  if (sampleBook || !Array.isArray(seen) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!Array.isArray(seen) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     rememberInstalled(completed);
     return [];
   }

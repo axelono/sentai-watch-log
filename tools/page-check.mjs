@@ -373,6 +373,23 @@ describe('base', () => {
     await close();
   });
 
+  // Opening ?book= used to make the next sample link play every finished sample season before the key it named.
+  test('base: a preview link plays only the key it names, and leaves the next real visit alone', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample&book=denziman');
+    const first = async query => {
+      await page.goto(base + query, { waitUntil: 'commit' });
+      await page.waitForFunction(() => document.getElementById('keys')?.inert, null, { timeout: 30_000 });
+      return page.evaluate(() => [...document.getElementById('keys').children].flatMap((slot, n) => /Installing/.test(slot.textContent) ? [n + 1] : []));
+    };
+    assert.deepEqual(await first('?sample&preview=bioman'), [5]); // the fifth season
+    const seen = '["none"]'; // a real visit with everything still to play
+    await page.evaluate(value => localStorage.setItem('sentai-hq:installed:data/sentai.json', value), seen);
+    assert.deepEqual(await first('?preview=bioman'), [5]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('sentai-hq:installed:data/sentai.json')), seen);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
   test('base: Skip ends the scene that is playing, one press each, and the season still installs', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample&preview=kakuranger');
     for (const label of ['Skip key scene', 'Skip ride']) {
