@@ -24,7 +24,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
-| 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
+| 17 | Carranger | ChatGPT | A pit crew answers an alien parking offence | The robot gets a parking ticket too |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
 | 20 | GoGoFive | Claude | A blueprint map that tilts up into a burning city at night | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
@@ -236,11 +236,11 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 17. Carranger
 
-**Carranger — We Close at Six.** The five garage workers, three alien customers and shop cat return. Use the checkered key and the actual helmet shell (part 17). The city, vehicles and shop effects surround the SVG pieces on the two Canvas layers.
+**Carranger — A Very Serious Traffic Violation.** The same crossing, first at street level and then in miniature. The pit crew take their job completely seriously. So does the parking officer.
 
-- **Overtime (48 s).** Six o’clock. The crew closes up. An alien hot rod falls through the roof, five time cards get stamped and the key starts the repair line.
-- **The runaway shell (50 s).** The brushes squeeze the helmet loose. No corridor shots (Axel, Dec 19: no part going through a tunnel). A slow crane orbit shows the shop as a roofless model while the helmet bounces over a lifted car into the wash booth. The hot wash is seen through the drum's round door; the helmet tumbles in suds, shrinks and pops the door open. A crane shot over the car transporter shows it rolling between the axles and out the side. The street run is calm, not a chase: parked cars, a gentle glide, the red light, one spin round the corner, then over the rooftops and through the shop sign.
-- **Final service (57 s).** The helmet locks on in close-up. Five plumes and a low camera orbit announce the robot’s ultimate task. It flips the sign to CLOSED. The cat flips it back.
+- **Dispatch (66 s).** Three alien bikers park under a no-parking sign. Surveillance cameras replay the offence. A red alert, a dropped wrench and a slammed console lead to a five-car launch. The countdown runs as the speedometer stays at zero. The crew let a commuter merge. The checkered key turns in the ignition.
+- **Right of way (102 s).** The mechanics arrive on foot and measure the violation. Their opponents find ways to pass the time during five individual introductions. The team pose launches a parked car. A flying kick stops for a red light, a cyclist crosses and the kick resumes. The rider restacks the cartons. A giant engine gets ticketed.
+- **Enforcement (104 s).** Folding cars and telescoping axles assemble the robot. The helmet shell locks on. The ultimate weapon unfolds into a wheel clamp. The engine tumbles and gets towed. At sunset the officer tickets the robot for standing on the crossing.
 
 ### 18. Megaranger
 
