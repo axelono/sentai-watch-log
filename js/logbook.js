@@ -23,14 +23,22 @@ const places = () => { try { return JSON.parse(localStorage.getItem(PLACE)) ?? {
 const readTo = (id, n) => { const all = places(); if ((all[id] ?? 0) >= n) return; all[id] = n; try { localStorage.setItem(PLACE, JSON.stringify(all)); } catch { /* no storage: the pencil stays */ } };
 
 // ---------- the closed book ----------
+// A season whose cover isn't drawn yet: the picture on its key, big, on cloth in the key's colour.
+function emblem(id) {
+  if (!window.SentaiKeys?.designs?.[id]) return ''; const box = make('div'); box.innerHTML = SentaiKeys.renderKey(id, 'after'); const svg = box.firstChild;
+  svg.setAttribute('viewBox', '18 18 204 236'); for (const part of [...svg.children]) if (part.localName !== 'defs' && !part.querySelector('[id$="-emblem"]') && !/-(emblem|lines)$/.test(part.id)) part.remove(); return svg.outerHTML;
+}
 function cover(season, small) {
   if (COVERS.has(season.id)) return picture(season.id + (small ? '-small' : ''), 'lb-art');
   const d = window.SentaiKeys?.designs?.[season.id], cloth = make('span', 'lb-art lb-cloth'); cloth.style.setProperty('--cloth', d?.base ?? '#5a4632'); cloth.style.setProperty('--gilt', d?.accent ?? '#e3ae3c');
-  if (d) cloth.innerHTML = SentaiKeys.renderKey(season.id, 'after'); return cloth;
+  cloth.innerHTML = emblem(season.id); return cloth;
 }
 const PENCIL = '<svg class="lb-pencil-prop" viewBox="0 0 16 140" aria-hidden="true"><path d="M3 118h10l-5 20z" fill="#ecc896" stroke="#3a2405"/><path d="M6.300 131h3.400L8 138z" fill="#26272b"/><path d="M3 22h10v96H3z" fill="#e8a91d"/><path d="M3 22h3v96H3z" fill="#ffd35c"/><path d="M10.500 22H13v96h-2.500z" fill="#a86f0a"/><path d="M3 12h10v11H3z" fill="#c3cbd2"/><path d="M3 15h10M3 19h10" stroke="#6d767e" stroke-width="1.200"/><path d="M3 12V6q0-4 5-4t5 4v6z" fill="#e2746e"/><path d="M3 118V22h10v96" fill="none" stroke="#3a2405" stroke-width="1"/></svg>';
-// The cover as a picture for the ride down to the vault (js/base/sendoff.js); a season without a drawn one rides as its key alone.
-export function bookPicture(season) { if (!COVERS.has(season.id)) return null; const img = new Image(); img.src = art(season.id + '-small'); return img; }
+// The cover as a picture for the ride down to the vault (js/base/sendoff.js).
+export function bookPicture(season) {
+  const img = new Image(); if (COVERS.has(season.id)) { img.src = art(season.id + '-small'); return img; }
+  const d = window.SentaiKeys?.designs?.[season.id]; img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320"><rect width="240" height="320" fill="${d?.base ?? '#5a4632'}"/><rect width="38" height="320" opacity=".3"/><rect x="7" y="7" width="226" height="306" fill="none" stroke="${d?.accent ?? '#e3ae3c'}" stroke-width="2"/>${emblem(season.id).replace('<svg ', '<svg x="46" y="54" width="184" height="213" ')}</svg>`); return img;
+}
 // A box with the cover on it: spine to the left, the block of pages on the other three sides. css/logbook.css turns it over.
 function volume(season) {
   const vol = hidden(make('span', 'vol')), spine = make('i', 'spine'), front = make('i', 'front'), d = window.SentaiKeys?.designs?.[season.id];

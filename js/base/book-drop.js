@@ -3,7 +3,7 @@
 // into the ride (Axel, 2026-12-26: "a finished book goes down to the vault with its key"). sendoff.js plays this between the
 // key's boarding and the start of the ride, and draws the book from then on.
 import { clamp, lerp, ease, noise, light } from './engine.js';
-import { sheet, keyPicture } from './props.js';
+import { sheet } from './props.js';
 import { person, along, stride, posed, settle } from './puppet.js';
 import { bookPicture, lendBook, shelveBook } from '../logbook.js';
 
@@ -40,7 +40,7 @@ export function bookDrop({ c, W, H, wide, season, number, y0, goal }) {
       const r = person(c, 'showa0', p.x, edge - sy + 1 + (1 - rise) * tall * 1.05, u, posed(base, keys, s), { side: 1 }); c.restore();
       if (r && s < T.let) hands = { x: (r.near[0] + r.far[0]) / 2, y: Math.min(r.near[1], r.far[1]) + sy };
     },
-    put(b, sy) { if (!b || (pic && !pic.naturalWidth)) return; const h = b.w * 4 / 3; c.save(); c.translate(b.x, b.y - sy); c.scale(1, b.flat ?? 1); c.rotate(b.turn); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 9; c.shadowOffsetY = 5; c.fillStyle = '#d9c496'; c.fillRect(-b.w / 2 + 3, -h / 2 + 3, b.w - 1, h - 1); c.shadowColor = 'transparent'; if (pic) c.drawImage(pic, -b.w / 2, -h / 2, b.w, h); else { const key = keyPicture(season.id, 'after', 545), q = h * 0.74; c.fillStyle = SentaiKeys.designs[season.id]?.base ?? '#5a4632'; c.fillRect(-b.w / 2, -h / 2, b.w, h); if (key) c.drawImage(key, -q * 0.19, -q / 2, q * 240 / 545, q); } c.restore(); },
+    put(b, sy) { if (!b || !pic.naturalWidth) return; const h = b.w * 4 / 3; c.save(); c.translate(b.x, b.y - sy); c.scale(1, b.flat ?? 1); c.rotate(b.turn); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 9; c.shadowOffsetY = 5; c.fillStyle = '#d9c496'; c.fillRect(-b.w / 2 + 3, -h / 2 + 3, b.w - 1, h - 1); c.shadowColor = 'transparent'; c.drawImage(pic, -b.w / 2, -h / 2, b.w, h); c.restore(); },
     end: () => lent.end(),
   };
 }
@@ -50,11 +50,11 @@ export function bookDrop({ c, W, H, wide, season, number, y0, goal }) {
 // it reaches"). t0: when it sets off. from(): where it sat in the ride. It lies there from then on (shelveBook).
 export const SHELVED = 1.7;
 export function bookShelf({ c, slot, season, wide, from }) {
-  const pic = bookPicture(season), had = slot.querySelector('.rack-book'), place = shelveBook(slot, season), key = pic ? null : keyPicture(season.id, 'after', 545), base = SentaiKeys.designs[season.id]?.base ?? '#5a4632';
+  const pic = bookPicture(season), had = slot.querySelector('.rack-book'), place = shelveBook(slot, season);
   // a box lying back by q (0 its cover to us, 1 its spine): l long, turned so that its spine is below
   function box(x, y, l, turn, q) {
     const w = l * 0.75, d = l * 0.19, cover = w * Math.cos(q * Math.PI / 2), spine = d * Math.sin(q * Math.PI / 2), foot = lerp(cover / 2, -spine / 2, q);
-    const face = (sx, sw, W, L) => { if (pic) { if (pic.naturalWidth) c.drawImage(pic, sx, 0, sw, pic.naturalHeight, -W / 2, -L / 2, W, L); } else { c.fillStyle = base; c.fillRect(-W / 2, -L / 2, W, L); if (key && sw > 100) { const k = L * 0.74; c.drawImage(key, -k * 0.19, -k / 2, k * 240 / 545, k); } } };
+    const face = (sx, sw, W, L) => { if (pic.naturalWidth) c.drawImage(pic, sx, 0, sw, pic.naturalHeight, -W / 2, -L / 2, W, L); };
     c.save(); c.translate(x, y); if (q <= 0) c.rotate(turn + Math.PI / 2); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 10; c.shadowOffsetY = 6;
     if (cover > 0.5) { c.save(); c.translate(0, foot - cover / 2); c.scale(1, cover / w); c.rotate(-Math.PI / 2); face(0, 240, w, l); c.restore(); }
     c.shadowColor = 'transparent';
