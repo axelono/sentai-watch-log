@@ -25,7 +25,7 @@ def build():
     for l, c in zip(halo, FIVE): l.color = srgb(c)[:3]; l.energy = 9; l.shadow_soft_size = .1; o = bpy.data.objects.new('l', l); bpy.context.collection.objects.link(o); lamps.append(o)
     fly = motes(110, 3, .35, .95, BASE + .25, 2.95, .8)
     def pose(t):
-        spin.rotation_euler = (0, 0, math.pi * t); fly(t)
+        spin.rotation_euler = (0, 0, TAU * t); fly(t)
         for (o, i), l in zip(cores, lamps): g = TAU * (i / 5 + t); o.location = l.location = (.86 * math.cos(g), .5 * math.sin(g), BASE + .98 + .42 * math.sin(g * 2 + i) * .6 + .1 * wave(t, 1, i * .37)); k = 1 + .08 * wave(t, 2, i / 5); o.scale = (k, k, k)
     return pose
 if __name__ == '__main__': run(build, 'bioman-a')
