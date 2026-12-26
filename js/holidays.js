@@ -2,6 +2,8 @@
 // piece looks like is in js/base/festive.js. To add a holiday, add a line here and, for a new piece, its drawing there.
 // from and to are both included, as month-day; a stretch may run over New Year's Eve.
 export const HOLIDAYS = [
+  // the whole month; js/base/spooky.js has everything it puts up
+  { name: 'Halloween', from: '10-01', to: '10-31', pieces: ['spooky'] },
   // Argentina puts the tree up on December 8 and takes it down after Three Kings, January 6
   { name: 'Christmas', from: '12-08', to: '01-06', pieces: ['lights', 'tree', 'mistletoe', 'crib', 'toys'] },
   { name: 'Christmas outfit', from: '12-08', to: '12-30', pieces: ['santa', 'wreath', 'sleigh'] },

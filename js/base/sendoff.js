@@ -32,7 +32,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
   const from = boxOf(key), y0 = scrollY, home = () => boxOf(slot.firstElementChild), kase = () => boxOf(slot);
   const big = wide ? 176 : 150, tubeX = wide ? from.x : W / 2, vault = floorOf('vault'), rb = boxOf(rail);
   const y1 = clamp(rb.y - H * 0.5, 0, document.documentElement.scrollHeight - H), ride0 = Math.max(from.y - 40, y0 + H * 0.36), ride1 = vault.top + (wide ? 84 : 70) + big * 0.62;
-  const seal = sealFor(launch), ride = RIDES[state.stage ?? 0]({ c, W, H, wide, big, X: tubeX, y0: ride0, y1: ride1, design, era, bulbs: rideColours() }); // a holiday's lights and bow go on it
+  const seal = sealFor(launch), ride = RIDES[state.stage ?? 0]({ c, W, H, wide, big, X: tubeX, y0: ride0, y1: ride1, design, era, bulbs: rideColours(), make: state.stage ?? 0 }); // a holiday's lights and bow go on it
   const BEAT = Object.fromEntries(Object.entries(BEATS).map(([k, v]) => [k, v > BEATS.go ? v + ride.late : v]));
   const end = BEAT.end + (launch ? 5.2 : 0), clock = canvas.animate([{ opacity: 1 }, { opacity: 1 }], { duration: end * 1000, fill: 'both' });
   key.style.visibility = 'hidden';

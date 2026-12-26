@@ -1,7 +1,8 @@
 // Opens the living base: loads the kit's models, then builds a room behind every floor of the page. hq.js calls open()
 // once the log is on screen and update() whenever something the rooms show has changed.
 import { addFloor, start, refresh, measure, onFrame, allFloors, wake, isReduced, hold, release, floorOf } from './engine.js';
-import { useModels, onCrew } from './props.js';
+import { useModels, onCrew, sheetsReady } from './props.js';
+import { shown, keepLook } from './first-look.js';
 import { STAGES, stageOf } from './looks.js';
 import { moveLift } from './shell.js';
 import { hangar } from './hangar.js';
@@ -16,7 +17,7 @@ import { pieceReady } from '../partwork.js';
 import { play as playRemodel } from './remodel.js';
 import { play as playUpgrade } from './upgrade.js';
 import { day, readDay, eraToday } from './day.js';
-import { dress, screenFestive, onReplay } from './festive.js';
+import { dress, dressed, screenFestive, onReplay } from './festive.js';
 import { clearTaps } from './taps.js';
 import { midnight } from './midnight.js';
 import { clockIn, noteLog } from './rest.js';
@@ -43,11 +44,14 @@ export async function open(now) {
   state = {};
   assign(now); latest = now;
   for (const section of document.querySelectorAll('.floor')) addFloor(section.dataset.floor, section, rooms[section.dataset.floor], state);
-  noteLog(now.seasons, now.specials); clockIn(); dress(); screenFestive();
+  noteLog(now.seasons, now.specials); clockIn(); dress(); screenFestive(); await dressed();
   onFrame((t, dt) => { moveLift(dt); tellTime(); });
   hangDoor(document.querySelector('[data-floor="vault"]'), state, isReduced);
   onCrew(() => { for (const f of allFloors()) f.dirty = true; wake(); });
   start();
+  // over the picture of last time the real rooms wait for everybody in them, so nobody pops in
+  if (shown()) { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); await Promise.race([sheetsReady(), new Promise(r => setTimeout(r, 1500))]); await new Promise(requestAnimationFrame); }
+  keepLook(() => state.stage);
   midnight.watch({ begin: newYear }); onReplay(() => newYear());
   document.documentElement.dataset.base = 'open'; watchBench();
   if (/[?&]festive\b/.test(location.search)) import('./festive-preview.js');

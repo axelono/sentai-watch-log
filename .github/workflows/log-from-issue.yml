@@ -35,12 +35,14 @@ jobs:
       - id: apply
         env:
           TITLE: "${{ github.event.issue.title || format('log: {0}', inputs.command) }}"
+          # the button never lowers a count (it may be an old page); an issue written by hand still can
+          ONLY_FORWARD: "${{ github.event_name == 'workflow_dispatch' && '--only-forward' || '' }}"
         run: |
           set +e
           if [ "$(echo "$TITLE" | tr '[:upper:]' '[:lower:]' | xargs)" = "log: undo" ]; then
             node tools/undo.mjs > result.txt 2>&1
           else
-            node tools/log.mjs "$TITLE" > result.txt 2>&1
+            node tools/log.mjs $ONLY_FORWARD "$TITLE" > result.txt 2>&1
           fi
           code=$?
           set -e

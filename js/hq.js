@@ -9,6 +9,16 @@ import { SCENES, showScene } from './scenes.js';
 import { PREMISES } from './premises.js';
 import { scene as skippable } from './skip.js';
 import { STAGES, GROWS, stageOf } from './base/looks.js';
+import { dressScreen } from './base/screen-set.js';
+import { clearLook } from './base/first-look.js';
+import { piecesOn, asked } from './holidays.js';
+
+// Halloween's own files are asked for early, and in October only, so the base opens dressed.
+if (piecesOn(asked(location.search) ?? new Date()).has('spooky')) {
+  const early = (rel, href, more) => document.head.append(Object.assign(document.createElement('link'), { rel, ...more, href }));
+  for (const name of ['spooky', 'spooky-cells', 'spooky-cut', 'spooky-events']) early('modulepreload', `js/base/${name}.js`);
+  for (const name of ['props', 'bones']) early('preload', `assets/base/spooky-${name}.webp`, { as: 'image' });
+}
 
 export function showHQ({seasons, specials = [], current, rankings = [], special_rankings = []}) {
   showRanking('rank-seasons', rankings, seasons, 'No season ranked yet. Rank one once you finish it.');
@@ -201,11 +211,12 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
 
   byId('loading').hidden = true;
   byId('hq').hidden = false;
+  dressScreen(stageOf(grown())); // the main screen wears its stage's set from the start, not only once the rooms are up
   select(selected);
   centerSlot(slotOf(selected));
   showBench();
   byId('lamp').classList.toggle('lit', installed.size > 0);
-  const ready = import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error));
+  const ready = import('./base/main.js').then(async m => { await m.open(baseState()); base = m; m.quiet(quiet); }).catch(error => console.error('The base did not open.', error)).finally(clearLook);
   // ?preview=<season id> plays that season's install on the real HQ once, after any real ones; ?remodel= plays the opening
   // of a milestone, and ?hangar= shows the base as it will be after that many seasons.
   const preview = seasons.find(s => s.id === previewId);
