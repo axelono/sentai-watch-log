@@ -10,6 +10,10 @@ export const hangarPreview = /^\d+$/.test(params.get('hangar') ?? '') ? Math.min
 // ?ep=12 on the sample page: the season being watched is that far along
 export const sampleEpisode = params.has('sample') && /^\d+$/.test(params.get('ep') ?? '') ? +params.get('ep') : null;
 
+// ?ranked=42 on the sample page: that many seasons in the ranking, the ones with a trophy first, to see the hall fill up
+const made = ['boukenger', 'bioman', 'lupat', 'denziman', 'sunvulcan', 'goggle-v', 'dynaman'];
+export const sampleRanking = params.has('sample') && /^\d+$/.test(params.get('ranked') ?? '') ? (rankings, seasons) => [...new Set([...made, ...rankings, ...seasons.map(s => s.id)])].slice(0, +params.get('ranked')) : null;
+
 // The log as it is on the server now. no-cache: the browser asks whether its copy is still good, never just uses it.
 export const fetchLog = () => fetch(dataFile, { cache: 'no-cache' });
 
