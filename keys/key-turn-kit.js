@@ -667,6 +667,70 @@
         return o;
       }
 
+      // ---- Loose bodies (2026-12-26, for Carranger's street). Opt-in: a key that doesn't call loose() or stride() moves as before. ----
+      // How much of a pose from i steps ago each part still shows. Every part hangs on a spring of its own: the hips lead, the
+      // chest follows, the head, the forearms and the hands come last, swing a little too far and settle.
+      const SPRING = { root: [4.2, 0.8], hips: [4, 0.75], chest: [2.7, 0.56], head: [2.1, 0.46], arm: [2.5, 0.52], fore: [2, 0.44], hand: [1.6, 0.36], leg: [5, 0.85], shin: [5, 0.85], foot: [5, 0.85], body: [3, 0.6], tilt: [3, 0.6] };
+      const taps = {};
+      function springs(n, dt) {
+        const id = n + ':' + dt; if (taps[id]) return taps[id]; const out = taps[id] = {};
+        for (const k in SPRING) { const [hz, z] = SPRING[k], w = hz * tau, wd = w * sqrt(1 - z * z), step = t => 1 - Math.exp(-z * w * t) * (cos(wd * t) + z * w / wd * sin(wd * t)), W = Array.from({ length: n }, (_, i) => step((i + 1) * dt) - step(i * dt)), all = W.reduce((a, b) => a + b, 0); out[k] = W.map(v => v / all); }
+        return out;
+      }
+      // Legs that keep the feet where they belong: turns the legs of a pose so that each ankle is at its place with its sole
+      // as it was. feet: { L: { at, R }, R: ... } in the figure's own frame, or taken from the pose `from` with grip().
+      const grip = J => ({ L: { at: J.footL.local, R: J.footL.W }, R: { at: J.footR.local, R: J.footR.W } });
+      const back = M => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+      function plant(solve1, pose, feet) {
+        const J = solve1({}, pose), o = { ...pose }, H = back(J.hips.W);
+        for (const s of ['L', 'R']) {
+          const f = feet[s], l1 = J['leg' + s].b.len, l2 = J['shin' + s].b.len, e = atan2(2, l2), m = hypot(l2, 2), d = app(H, add(f.at, J['leg' + s].local, -1)), D = min(hypot(...d), (l1 + m) * 0.9995);
+          const k = -Math.acos(clamp((D * D - l1 * l1 - m * m) / (2 * l1 * m), -1, 1)) - e, vy = -l1 - l2 * cos(k) + 2 * sin(k), vz = -l2 * sin(k) - 2 * cos(k), u = D / (hypot(...d) || 1), rz = Math.asin(clamp(d[0] * u / -vy, -1, 1)), rx = atan2(d[2], -d[1]) - atan2(vz, -cos(rz) * vy);
+          o['leg' + s] = [-rx, 0, rz]; o['shin' + s] = [k, 0, 0];
+          const W = mul(H, f.R), G = mul(back(mul(euler(o['leg' + s]), rotX(k))), W); o['foot' + s] = [Math.asin(clamp(-G[5], -1, 1)), atan2(G[2], G[8]), atan2(G[3], G[4])];
+        }
+        return o;
+      }
+      // Steps that don't slide: the pose after walking d units. step: how far one step reaches; lift, bounce, sway (the weight
+      // over the foot that stands), arms, bend (elbows), width; run: both feet leave the ground. Give the pose to loose().
+      function stride(d, { step = 58, lift = 9, bounce = 2.4, sway = 3.4, arms = 0.42, bend = 0.3, width = 0, twist = 0.14, run = 0, toe = 1 } = {}) {
+        const st = lerp(0.6, 0.36, run), A = st * step, o = {}, ph = d / (2 * step), dip = 90 - sqrt(max(0, 8100 - A * A));
+        for (const [s, x, q] of [['L', 1, 0], ['R', -1, 0.5]]) {
+          const f = ((ph + q) % 1 + 1) % 1, w = (f - st) / (1 - st), e = w * w * (3 - 2 * w); let z, y = 0, a;
+          if (f < st) { const u = f / st; z = lerp(-A, A, u); a = 0.32 * toe * (1 - rise(u, 0, 0.22)) - 0.62 * toe * rise(u, 0.62, 1); if (a < 0) y = -14 * sin(a); }
+          else { z = lerp(A, -A, e) + run * 16 * sin(w * PI) * (1 - w); a = lerp(-0.62, 0.32, rise(w, 0.1, 0.9)) * toe - run * 0.5 * sin(w * PI); y = (lift + run * 26 * (1 - w)) * sin(w * PI) + 14 * sin(0.62 * toe) * (1 - rise(w, 0, 0.5)); }
+          o['sole' + s] = [x * width, y, z]; o['toe' + s] = [a, 0, 0]; const c1 = cos(f * tau); o['arm' + s] = [-arms * c1, 0, x * 0.13]; o['fore' + s] = [bend + arms * 0.5 * max(0, -c1), 0, 0];
+        }
+        const c1 = cos(ph * tau), c2 = cos(2 * ph * tau), s1 = sin(ph * tau);
+        o.root = [sway * s1, -dip * 0.72 - bounce * c2 + run * 6 * -c2, 0]; o.hips = [0, twist * c1, 0.045 * s1 * sway / 3.4]; o.chest = [0, -twist * 1.7 * c1, -0.07 * s1 * sway / 3.4]; o.head = [0.02 * c2, twist * 0.7 * c1, 0.03 * s1];
+        return o;
+      }
+      const PI = Math.PI;
+      // One loose moment: at(t) gives the stiff pose at any time (rig signs: hips, chest and head bend forward with a minus),
+      // t is now and since the start of the shot, so nothing swings over a cut. The parts lag and settle, an arm that goes up
+      // takes the shoulder and the weight with it, and whoever stands shifts from leg to leg (sway) while the feet stay put.
+      // In a pose, body moves the hips and tilt turns them while the feet stay where they are: body [0, -20, 0] bends the knees.
+      // sit: a figure on a seat; settle: how much of the shifting comes back as a walk ends (0 to 1); soles set by stride() are kept; ground: the lowest sole comes down to the floor.
+      function loose(solve1, at, t, { since = -1e9, seed = 0, sway = 1, sit = false, ground = false, settle = 0, n = 16, dt = 0.05, english = 1 } = {}) {
+        const W = springs(n, dt), P = []; for (let i = 0; i < n; i++) { const u = t - i * dt; if (u <= since && i) { P.push(P[i - 1] === P.end ? P.end : P.end = at(since)); } else P.push(at(u)); }
+        const o = {}, names = new Set(P.flatMap(p => Object.keys(p)));
+        for (const k of names) {
+          if (/^(sole|toe)/.test(k)) { if (P[0][k]) o[k] = P[0][k]; continue; } const w = W[k.replace(/[LR]$/, '')] || W.chest; let x = 0, y = 0, z = 0;
+          for (let i = 0; i < n; i++) { const r = P[i][k]; if (r) { x += w[i] * (r[0] || 0); y += w[i] * (r[1] || 0); z += w[i] * (r[2] || 0); } } o[k] = [x, y, z];
+        }
+        for (const s of ['L', 'R']) { let a = 0; for (let i = 0; i < n; i++) a += (W.hand[i] - W.fore[i]) * ((P[i]['arm' + s]?.[0] || 0) + (P[i]['fore' + s]?.[0] || 0)); const h = o['hand' + s] || [0, 0, 0]; o['hand' + s] = [h[0] + clamp(a * 1.3, -0.7, 0.7), h[1], h[2]]; }
+        const walk = o.soleL && o.soleR, still = sit || walk; if (walk) sway *= settle; let feet;
+        if (walk) { const J = solve1({}, {}); feet = {}; for (const s of ['L', 'R']) { const q = o['sole' + s], a = o['toe' + s] || [0, 0, 0]; feet[s] = { at: [J['leg' + s].local[0] + q[0], 5 + q[1], q[2] - 2], R: euler(a) }; } }
+        else if (!sit) { let J = solve1({}, o); if (ground) { const low = min(...['L', 'R'].map(s => min(J['foot' + s].local[1] - 5, J['foot' + s].local[1] + app(J['foot' + s].W, [0, -5, -14])[1]))); o.root = [o.root?.[0] || 0, (o.root?.[1] || 0) - low, o.root?.[2] || 0]; J = solve1({}, o); } feet = grip(J); }
+        const bump = (k, x, y, z) => { const r = o[k] || [0, 0, 0]; o[k] = [r[0] + x, r[1] + y, r[2] + z]; };
+        for (const [k, to] of [['body', 'root'], ['tilt', 'hips']]) if (o[k]) { bump(to, ...o[k]); delete o[k]; }
+        const dA = clamp((o.armR?.[0] || 0) - (o.armL?.[0] || 0), -2.4, 2.4) * english, up = max(0, (o.armR?.[0] || 0) - 1.2) + max(0, (o.armL?.[0] || 0) - 1.2);
+        bump('chest', 0.05 * up * english, -0.09 * dA, 0.02 * dA); bump('head', 0, 0.05 * dA, 0); if (!still) bump('root', 1.6 * dA, 0, 0);
+        const br = sin(t * 1.5 + seed * 2.3); bump('chest', 0.022 * br, 0.03 * sin(t * 0.61 + seed), 0); bump('head', -0.018 * br, 0.05 * sin(t * 0.47 + seed * 2), 0.025 * sin(t * 0.39 + seed * 3)); bump('armL', 0, 0, 0.022 * br); bump('armR', 0, 0, -0.022 * br);
+        if (sway) { const per = 5.2 + 2.6 * noise(seed + 5), q = Math.tanh(2.4 * sin(t * tau / per + seed * 1.9)) * sway, k = sit ? 0.45 : 1; if (!sit) { bump('root', 4.4 * q, -0.9 * abs(q), 0); bump('hips', 0, 0, 0.062 * q); } bump('chest', 0, 0.03 * q * k, -0.09 * q * k); bump('head', 0, 0, 0.045 * q * k); bump('armL', 0, 0, 0.03 * q * k); bump('armR', 0, 0, 0.03 * q * k); }
+        return feet ? plant(solve1, o, feet) : o;
+      }
+
       // A projector for a flat theatre stage: a camera f units in front of z = 0, with the ground (y = 0) at screen y
       // ground (theatre units, y down) and x at screen x. Figures at z = 0 and scale 1 are their true size.
       function flat(f = 1400, ground = 300) {
@@ -923,7 +987,7 @@
       // Distance of a placed figure from the camera, for paint() ordering in a space scene.
       const depthOf = (P, place) => { const v = P.view([place.x || 0, (place.y || 0) + 100 * (place.scale || 1), place.z || 0]); return v[2] > -400 ? hypot(...v) : 1e5; };
 
-      return { figure, poses, sym, blend, track, cycle, idle, flat, face, formation, depthOf, solve: (body, place, pose) => solve(body, place, pose), bones };
+      return { figure, poses, sym, blend, track, cycle, idle, loose, stride, plant, grip, flat, face, formation, depthOf, solve: (body, place, pose) => solve(body, place, pose), bones };
     })();
 
     // ---- soft: calm light (2026-12-19; see DESIGN.md, "Soft light"). Bloom, glowing edges, light shafts, pools and
