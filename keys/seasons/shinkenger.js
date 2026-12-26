@@ -114,15 +114,6 @@
     for (const x of [60, 964]) { shape(c, [[x - 18, 470], [x + 18, 470], [x + 14, 560], [x - 14, 560]], '#7c7a70', 2.5); shape(c, [[x - 24, 430], [x + 24, 430], [x + 18, 470], [x - 18, 470]], bokashi(c, 0, 430, 0, 470, ['#fff0b0', LAMP]), 2.5); roof(c, x - 30, x + 30, 432, 14, 6); }
     paperGrain(c, W, H, 77);
   }));
-  // The sky, far behind everything: night in bands of indigo, printed stars, long clouds, the moon low on the left.
-  const skyPic = lazy(() => texture(1400, 700, (c, W, H) => {
-    c.fillStyle = bokashi(c, 0, 0, 0, H, [SKY[0], SKY[1], SKY[2], SKY[3]]); c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 260; i++) { const y = noise(i + 4) ** 1.6 * H * 0.75, r = 0.8 + 1.6 * noise(i + 9) ** 3; disc(c, noise(i + 2) * W, y, r, rgba('#fff4d0', 0.35 + 0.5 * noise(i + 7))); }
-    c.beginPath(); c.arc(260, 190, 74, 0, tau); c.fillStyle = bokashi(c, 0, 116, 0, 264, ['#fbf3d4', '#efe0aa']); c.fill(); outline(c, 3);
-    const band = (y, x0, x1, h, a) => { c.beginPath(); c.moveTo(x0, y); for (let x = x0; x <= x1; x += h * 1.4) c.arc(x + h * 0.7, y, h * 0.7, PI, 0); c.lineTo(x1 + h, y + h * 0.5); c.lineTo(x0 - h, y + h * 0.5); c.closePath(); c.fillStyle = rgba(PAPER, a); c.fill(); c.lineWidth = 2; c.strokeStyle = rgba(INK, 0.7 * a); c.stroke(); };
-    band(250, 120, 640, 26, 0.85); band(330, 760, 1290, 30, 0.75); band(440, 60, 520, 24, 0.6); band(150, 880, 1320, 22, 0.55);
-    paperGrain(c, W, H, 5, 0.1);
-  }));
   // A banner, blank: white cloth with a sleeve at the top and a faint border. The characters are written on it as the film plays.
   const bannerPic = lazy(() => texture(140, 400, (c, W, H) => { c.fillStyle = bokashi(c, 0, 0, W, 0, ['#d7cfbd', '#f6f0e2', '#ece4d2', '#d2c8b2']); c.fillRect(0, 0, W, H); c.fillStyle = '#c9bfa8'; c.fillRect(0, 0, W, 18); c.strokeStyle = rgba(INK, 0.6); c.lineWidth = 3; c.strokeRect(2, 2, W - 4, H - 4); paperGrain(c, W, H, 11, 0.08); }));
   // What the first characters become, in the same printed style.
@@ -186,13 +177,13 @@
   // Times of the story, used by the water, the boat and the writing.
   const K = { 木: 30.6, 火: 44.8, 土: 63.8, 大: 77.6, 天: 86.0, 水: 119.6 }, WAVE0 = 66, SKYUP = 87.2, INK0 = 104.6;
   const BAN = [{ ch: '木', x: 98, z: 372 }, { ch: '火', x: -98, z: 652 }, { ch: '土', x: 98, z: 932 }, { ch: '天', x: -98, z: 1212 }];
-  const levelAt = T => T < 104 ? lerp(-26, 30, rise(T, 5, 18)) + 6 * rise(T, 40, 52) + 10 * rise(T, 92, 100) : lerp(46, -14, rise(T, INK0 + 1, 118.4));
+  const levelAt = T => T < 104 ? lerp(4, 30, rise(T, 6, 18)) + 6 * rise(T, 40, 52) + 10 * rise(T, 92, 100) : lerp(46, -14, rise(T, INK0 + 1, 118.4));
   // The wave behind the boat: where its crest is and how tall. 大 makes it bigger; 天 lifts it away into the sky.
   const waveZ = T => T < WAVE0 ? 700 : lerp(lerp(840, 980, rise(T, WAVE0, 76)), 1080, rise(T, 78, 85)) - 120 * rise(T, SKYUP, 96);
   const waveA = T => (T < WAVE0 ? 0 : 200 * rise(T, WAVE0, 75) + 150 * rise(T, K.大 + 0.2, K.大 + 3.4)) * (1 - 0.92 * rise(T, SKYUP, 95.5));
   function heightAt(x, z, T) {
     let y = levelAt(T) + 5 * sin(0.012 * x + 0.9 * T) + 4 * sin(0.017 * z - 1.3 * T) + 3 * sin(0.02 * (x + z) + 2.1 * T);
-    if (T < 16) for (let r = 0; r < ROWS.length; r++) { const dz = z - ROWS[r] - 30; y += 22 * hold(T, 4 + r * 0.7, 8 + r * 0.7, 12, 16) * exp(-dz * dz / 2400); }
+    if (T < 16) for (let r = 0; r < ROWS.length; r++) { const dz = z - ROWS[r] - 30; y += 16 * hold(T, 5 + r * 0.7, 8 + r * 0.7, 12, 16) * exp(-dz * dz / 2400); }
     // 木 holds it back: it piles up behind the tree and falls away in front
     const tr = rise(T, K.木, K.木 + 2.4) * (1 - rise(T, 50, 58)); if (tr) y += tr * 30 * (1 / (1 + exp((z - BAN[0].z) / 30)) - 0.4);
     const fr = rise(T, K.火, K.火 + 1.6) * (1 - rise(T, 56, 62)); if (fr) { const dz = z - BAN[1].z - 30; y -= fr * 26 * exp(-dz * dz / 16000); }
@@ -204,13 +195,13 @@
     return y;
   }
   // The water is sampled on a grid that rides with the camera: fine close to the lens, coarse far off, so it stays smooth.
-  const GXs = list(NX + 1, i => { const s = i / NX * 2 - 1; return 420 * s + 2100 * s * abs(s); }), GZs = list(NZ + 1, j => { const t = j / NZ; return -240 + 200 * t + 3900 * t * t; });
+  const GXs = list(NX + 1, i => { const s = i / NX * 2 - 1; return s * (0.7 + 0.5 * s * s); }), GZs = list(NZ + 1, j => { const t = j / NZ; return -50 + 160 * t + 3900 * t * t; });
   const GV = list((NX + 1) * (NZ + 1), () => [0, 0, 0]); let gT = -1, gP = null;
   function heights(T, P) {
     if (T === gT && P === gP) return; gT = T; gP = P; const sy = sin(P.yaw), cy = cos(P.yaw), cx = P.pos[0], cz = P.pos[2];
-    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const v = GV[j * (NX + 1) + i], x = cx + cy * GXs[i] + sy * GZs[j], z = cz - sy * GXs[i] + cy * GZs[j]; v[0] = x; v[2] = z; v[1] = heightAt(x, z, T); }
+    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const v = GV[j * (NX + 1) + i], w = GXs[i] * (abs(GZs[j]) + 90) * 1.9, x = cx + cy * w + sy * GZs[j], z = cz - sy * w + cy * GZs[j]; v[0] = x; v[2] = z; v[1] = heightAt(x, z, T); }
   }
-  const MOON = norm([-0.42, 0.42, 0.8]);
+  const MOON = norm([-0.62, 0.6, 0.51]);
   // Its colour: red by default, clear night water where the last character has turned the moat into water.
   function waterOut(out, c, P, T, boat) {
     heights(T, P); const row = NX + 1, clean = rise(T, K.水 + 0.4, K.水 + 4), lamp = boat.lamp, red = T < 108 ? 1 : 1 - rise(T, 108, 118) * 0.3;
@@ -225,11 +216,12 @@
           const qa = P.proj(a), qb = P.proj(b), qe = P.proj(e), qg = P.proj(g), near = !qa || !qb || !qe || !qg || qa[2] < 40 || qb[2] < 40 || qe[2] < 40 || qg[2] < 40;
           if (near && P.view(a)[2] < 6 && P.view(b)[2] < 6 && P.view(e)[2] < 6 && P.view(g)[2] < 6) continue;
           let n = norm(cross(sub(g, a), sub(b, a))); if (n[1] < 0) n = [-n[0], -n[1], -n[2]]; const m = mid(mid(a, b, 0.5), mid(g, e, 0.5), 0.5), v = norm(sub(P.pos, m));
-          const hh = norm(add(MOON, v)), sp = max(0, dot(n, hh)) ** 60, df = max(0, dot(n, MOON)), steep = 1 - n[1], lp = sub(lamp, m), ld = hypot(...lp), ls = max(0, dot(n, norm(add(norm(lp), v)))) ** 40 * 120 / (ld + 80);
-          const k = unit(0.25 + 0.5 * df + 0.9 * steep), cl = abs(m[2] - GZ + 120) < 200 ? clean : 0, A = cl ? mixC(RED, CLEAR, cl) : RED;
-          const r = A.deep[0] + (A.mid[0] - A.deep[0]) * k + (A.lit[0] - A.mid[0]) * sp * 2.4 + 200 * ls + (A.foam[0] - A.mid[0]) * unit(steep * 2.2 - 0.9) * 0.6;
-          const gg = A.deep[1] + (A.mid[1] - A.deep[1]) * k + (A.lit[1] - A.mid[1]) * sp * 2.4 + 120 * ls + (A.foam[1] - A.mid[1]) * unit(steep * 2.2 - 0.9) * 0.6;
-          const bb = A.deep[2] + (A.mid[2] - A.deep[2]) * k + (A.lit[2] - A.mid[2]) * sp * 2.4 + 60 * ls + (A.foam[2] - A.mid[2]) * unit(steep * 2.2 - 0.9) * 0.6;
+          const hh = norm(add(MOON, v)), sp = max(0, dot(n, hh)) ** 240, df = max(0, dot(n, MOON)), steep = 1 - n[1], lp = sub(lamp, m), ld = hypot(...lp), ls = max(0, dot(n, norm(add(norm(lp), v)))) ** 40 * 120 / (ld + 80);
+          let dzr = 1e9; for (const z0 of ROWS) dzr = min(dzr, abs(m[2] - z0 - 30)); const redd = T > 20 ? 1 : unit((T - 5.4) / 4 - dzr / 260 - abs(m[0]) / 3000), crest = waveA(T) > 30 ? unit((m[1] - levelAt(T)) / waveA(T) - 0.72) * 3 : 0;
+          const k = unit(0.22 + 0.5 * df + 0.25 * steep), cl = abs(m[2] - GZ + 120) < 200 ? clean : 0, A = cl ? mixC(RED, CLEAR, cl) : redd < 1 ? mixC(CLEAR, RED, redd) : RED;
+          const r = A.deep[0] + (A.mid[0] - A.deep[0]) * k + (A.lit[0] - A.mid[0]) * sp * 1.6 + 200 * ls + (A.foam[0] - A.mid[0]) * unit(crest) * 0.55;
+          const gg = A.deep[1] + (A.mid[1] - A.deep[1]) * k + (A.lit[1] - A.mid[1]) * sp * 1.6 + 120 * ls + (A.foam[1] - A.mid[1]) * unit(crest) * 0.55;
+          const bb = A.deep[2] + (A.mid[2] - A.deep[2]) * k + (A.lit[2] - A.mid[2]) * sp * 1.6 + 60 * ls + (A.foam[2] - A.mid[2]) * unit(crest) * 0.55;
           const col = 'rgb(' + (min(255, r * red + (1 - red) * 90) | 0) + ',' + (min(255, gg) | 0) + ',' + (min(255, bb) | 0) + ')';
           if (near) { space.face(c, P, [a, b, e, g], col, col, 1.1); continue; } c.beginPath(); c.moveTo(qa[0], qa[1]); c.lineTo(qb[0], qb[1]); c.lineTo(qe[0], qe[1]); c.lineTo(qg[0], qg[1]); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 1.1; c.strokeStyle = col; c.stroke();
         }
@@ -369,7 +361,7 @@
     const big = w.ch === '天' ? rise(T, K.大, K.大 + 1.4) * (1 - rise(T, 82.6, 83.2)) : 0;
     sts.forEach((st, k) => { if (pr[k] > 0) strokeInk(c, P, S, st, pr[k], col, red ? 1.5 * (1 - rise(T, done + 2, done + 6)) + 0.4 : 1 - rise(T, w.s.find(s => s[2] === k)[1], w.s.find(s => s[2] === k)[1] + 3), w.ban === 2 && k === 1 ? [0.36, 0.58] : null); });
     const lit = rise(T, done, done + 1.3) * (1 - 0.65 * rise(T, done + 3, done + 6)) + big * 0.7;
-    if (lit > 0.01) lay(c, () => { sts.forEach((st, k) => { if (pr[k] <= 0) return; for (let i = 0; i <= 12; i++) { const q = strokePt(st, i / 12 * pr[k]), s = P.proj(S(q[0], q[1])); if (s) glow(c, s[0], s[1], (red ? 60 : 16) * P.f / s[2] * (0.8 + 0.4 * BW * 10), big > 0.3 ? '#ff5030' : GOLD, lit * 0.5); } }); });
+    if (lit > 0.01) lay(c, () => { sts.forEach((st, k) => { if (pr[k] <= 0) return; for (let i = 0; i <= 12; i++) { const q = strokePt(st, i / 12 * pr[k]), s = P.proj(S(q[0], q[1])); if (s) glow(c, s[0], s[1], min(red ? 140 : 60, (red ? 60 : 16) * P.f / s[2]), big > 0.3 ? '#ff5030' : GOLD, lit * (red ? 0.32 : 0.5)); } }); });
   }
   // Banners, their poles and cross bars, standing in front of the samurai houses.
   const poleM = lazy(() => BAN.map(b => { const s = Math.sign(b.x), dk = mats.paint('#2a1c12'); return join(tube([[b.x + s * 28, -60, b.z], [b.x + s * 28, 224, b.z]], 2.4, 6, dk), tube([[b.x + s * 30, 211, b.z], [b.x - s * 30, 211, b.z]], 1.7, 5, dk), move(ball(4, mats.metal('#c9a24a'), 8, 5), { at: [b.x + s * 28, 226, b.z] })); }));
@@ -466,8 +458,8 @@
   const BANK = 790;
   function bankOut(out, c, P, T) {
     const u = rise(T, K.土, K.土 + 1.6), down = rise(T, 75, 80); if (u <= 0 || down >= 1) return;
-    const top = lerp(-90, 98, u) - 180 * down + 6 * thud(T, K.土 + 1.5, 0.8);
-    for (const [x0, x1] of [[-1100, -60], [-80, 80], [60, 1100]]) flatItem(out, c, P, { x0, x1, z: BANK + (x0 === -80 ? -4 : 0), y0: top - 200, y1: top }, earthPic(), { nu: 3, nv: 1, wave: 0.2 * down, both: true });
+    const top = lerp(-90, 130, u) - 220 * down + 6 * thud(T, K.土 + 1.5, 0.8);
+    for (const [x0, x1] of [[-1100, -60], [-80, 80], [60, 1100]]) flatItem(out, c, P, { x0, x1, z: BANK + (x0 === -80 ? -4 : 0), y0: top - 240, y1: top }, earthPic(), { nu: 3, nv: 1, wave: 0.2 * down, both: true });
   }
   const CLOUDS = [{ x0: -700, x1: -60, z: 1000 }, { x0: -260, x1: 380, z: 1030 }, { x0: 200, x1: 860, z: 990 }];
   function cloudOut(out, c, P, T) {
@@ -476,14 +468,14 @@
   }
 
   // ---- The robot: first a printed shape among the clouds, then a paper cut-out that comes down, then armour. ----
-  const RZ = 1850, GIANT0 = { x0: 900, x1: 2300, y0: 900, y1: 2860, z: 5600 }, GIANT1 = { x0: -191, x1: 191, y0: 0, y1: 535, z: RZ };
+  const RX = 330, RZ = 1592, RYAW = 0.45, RPLACE = { x: RX, y: 0, z: RZ, yaw: RYAW }, GIANT0 = { x0: 900, x1: 2300, y0: 900, y1: 2860, z: 5600 }, GIANT1 = { x0: RX - 191, x1: RX + 191, y0: 0, y1: 535, z: RZ };
   const LIFT = 134.2, LAND = 140.2, UNFOLD = [140.6, 143.4], LOCK = 147.6;
   const RL = lazy(() => robotLook()), rigA = lazy(() => robotRig(29)), crestChest = lazy(() => move(crestRaw(), { at: [0, -252, 0] }));
-  const robotPose = T => ({ chest: [-0.14 * hold(T, 149.6, 151, 154.4, 156.4), -0.1 * rise(T, 154.4, 156.2), 0], head: [-0.42 * hold(T, 149.6, 151, 154.4, 156.4) - 0.06, 0.78 * rise(T, 154.6, 156.4) - 0.1 * hold(T, 158.4, 158.9, 159.6, 160.4), 0] });
+  const robotPose = T => { const look = hold(T, 149.6, 151, 154.4, 156.4), away = rise(T, 154.6, 156.4); return { chest: [-0.16 * look, 0.12 * look - 0.12 * away, 0], head: [-0.48 * look - 0.06, 0.55 * look - 0.75 * away + 0.1 * hold(T, 158.4, 158.9, 159.6, 160.4), 0] }; };
   function giantFlat(T) { const u = rise(T, LIFT, LAND), arc = sin(PI * u) * 600, l = k => lerp(GIANT0[k], GIANT1[k], u * u * (1.6 - 0.6 * u)); return { x0: l('x0'), x1: l('x1'), y0: l('y0') + arc, y1: l('y1') + arc, z: l('z') }; }
   function robotOut(out, c, P, T, B) {
-    if (T < UNFOLD[0]) return; const a = rise(T, UNFOLD[0], UNFOLD[1]), r = rigA(), place = { x: 0, y: 0, z: RZ }, J = r.solve(place, robotPose(T));
-    out.push({ d: away(P, [0, min(P.pos[1], 535), RZ]) + 40, draw: () => {
+    if (T < UNFOLD[0]) return; const a = rise(T, UNFOLD[0], UNFOLD[1]), r = rigA(), place = RPLACE, J = r.solve(place, robotPose(T));
+    out.push({ d: away(P, [RX, min(P.pos[1], 535), RZ]) + 40, draw: () => {
       const fs = r.faces(c, P, place, null, LW, { J, beams: B, lean: seen, look: RL(), alpha: a < 1 ? a : undefined }); if (T >= LOCK) fs.push(...faces(c, P, crestChest(), { at: J.chest.at, R: J.chest.R, scale: 1 }, B, { look: RL() })); paint(fs);
       const on = rise(T, LOCK + 0.2, LOCK + 1.6); if (on > 0) for (const s of [-1, 1]) { const q = P.proj(r.point(J, 'head', [s * 6, 461, -24])); if (q) lay(c, () => glow(c, q[0], q[1], 16 * P.f / q[2], '#ffd870', 0.6 * on)); }
     } });
@@ -517,13 +509,13 @@
     [30.5, T => [[-150 - 20 * rise(T, 30.5, 34), 110, 70], [70, 210, 372], 600]],
     [34, (T, b) => [add(b.at, [104, 70, -110]), add(b.at, [0, 40, 80]), 640]],
     [38.6, (T, b) => [add(kr(T, b), [62, 54, -92]), [-92, 138, 652], 660]],
-    [44.9, T => [[40, 90 + 20 * rise(T, 44.9, 49), 880], [-20, 70, 600], 620]],
-    [49, (T, b) => [add(b.at, [-30, 110, -190]), add(b.at, [0, 30, 200]), 620]],
+    [44.9, T => [[60, 180 + 30 * rise(T, 44.9, 49), 900], [-20, 60, 600], 600]],
+    [49, (T, b) => [add(b.at, [50, 80, 130]), add(b.at, [-10, 60, -260]), 600]],
     [52, (T, b) => [add(b.at, [-84, 40, -64]), add(b.at, [24, 44, 170]), 620]],
     [57.4, (T, b) => [add(kr(T, b), [-62, 54, -92]), [92, 138, 932], 660]],
     [60.8, (T, b) => [b.p([-56, 44, -6]), b.p([-12, 14, -36]), 760]],
     [62.3, (T, b) => [add(kr(T, b), [-62, 54, -92]), [92, 138, 932], 660]],
-    [64, (T, b) => [add(b.at, [44, 70 + 60 * rise(T, 65, 69.6), 170]), [0, 120 + 80 * rise(T, 65, 69.6), 700], 600]],
+    [64, T => [[420, 160 + 70 * rise(T, 65, 69.6), 1060], [0, 60 + 120 * rise(T, 65, 69.6), 770], 560]],
     [69.6, (T, b) => [add(b.at, [-74, 50, 160]), add(b.at, [0, 130, -260]), 600]],
     [73.4, (T, b) => [add(kr(T, b), [64, 52, -92]), [-92, 138, 1212], 660]],
     [77.6, T => [[-210, 70, 1336], [-40, 250 + 60 * rise(T, 77.6, 81), 860], 560]],
@@ -531,14 +523,15 @@
     [81.6, (T, b) => [add(kr(T, b), [70, 44, -80]), [-92, 160, 1212], 640]],
     [86.4, T => [[220, 50 + 30 * rise(T, 86.4, 96), 1366], [0, 520 + 140 * rise(T, 88, 95), 900], 520]],
     [96, (T, b) => [add(b.at, [62, 62, -170]), [0, 150, 1650], 620]],
-    [102.6, (T, b) => [add(b.at, [76, 32, 4]), b.p([30, -2, 40]), 700]],
+    [102.6, (T, b) => [b.p([120, 50, 70]), b.p([30, 4, 40]), 640]],
     [105.6, T => [[-170 + 40 * rise(T, 105.6, 112), 80, 1306], [0, 140, 1650], 600]],
     [112, T => [[300, 220 + 30 * rise(T, 112, 116), 1000], [0, 60, 1400], 560]],
     [116, T => [[0, 70, 1250 + 20 * rise(T, 116, 122)], [0, 150, 1650], 620]],
     [122, T => [[90 - 30 * rise(T, 122, 127.4), 14, 1400], [0, 130, 1650], 640]],
     [127.4, T => [[0, 150, 980 - 20 * rise(T, 127.4, 147)], [0, 290, 2400], 640]],
-    [147.6, T => [[0, 380, 1520 - 40 * rise(T, 147.6, 151)], [0, 384, RZ], 600]],
-    [151, T => [[250 - 20 * rise(T, 151, 166), 80, 1372], [0, 250, 1660], 560]]
+    [147.6, T => [[RX - 120, 380, 1320 - 40 * rise(T, 147.6, 151)], [RX, 384, RZ], 600]],
+    [151, (T, b) => [add(kr(T, b), [-60, 110, -110]), [RX, 400, RZ], 580]],
+    [155.8, T => [[-150 + 20 * rise(T, 155.8, 166), 46, 1290], [150, 300, 1600], 520]]
   ];
   let printP = null;
   function shotAt(T, X, Y, b) {
@@ -603,7 +596,7 @@
   function lightsAt(T, boat) {
     const fire = hold(T, K.火, K.火 + 1, 56, 62), pts = [{ at: boat.lamp, col: '#ffb054', power: 1.3, reach: 150 }, { at: [boat.at[0], boat.at[1] - 30, boat.at[2]], col: '#ff2a1c', power: 0.5 * rise(T, 6, 16) * (1 - rise(T, 112, 118)), reach: 260 }];
     if (fire > 0) pts.push({ at: [0, 60, 620], col: '#ff7a24', power: 1.6 * fire, reach: 320 });
-    if (T > 140) pts.push({ at: [0, 420, RZ - 120], col: '#ffe0a0', power: 0.6 * rise(T, LOCK, LOCK + 1.5), reach: 300 });
+    if (T > 140) pts.push({ at: [RX - 60, 420, RZ - 140], col: '#ffe0a0', power: 0.6 * rise(T, LOCK, LOCK + 1.5), reach: 300 });
     return LW = lamps({ sun: { dir: [-0.4, 0.5, -0.75], col: '#c4d0ff', power: 0.55 }, sky: '#40568a', ground: T < 118 ? '#6a1214' : '#2a3a5a', amb: 0.36, rim: '#a8bcff', points: pts });
   }
   // The boat, the stagehand, the brush and the crest: separate items, kept above the deck they stand on.
@@ -621,13 +614,22 @@
     const grabs = [];
     if (T > 19.2 && T < 22.4) for (const [k, t0, t1] of [[1, 19.3, 20.5], [-1, 19.6, 21.7]]) { const up = hold(T, t0, t0 + 0.3, t1, t1 + 0.6); if (up > 0) grabs.push({ at: boat.p([k * 25, 4 + 8 * up, k * 22]), R: mul(boat.R, turn(-0.6, 0, k * 0.4)), s: 0.75, up }); }
     if (sh.br.grab > 0) { const p = add(sh.br.tip, sh.dir, 20); grabs.push({ at: p, R: along(sub(p, [p[0] + 10, p[1] - 60, p[2] - 10])), s: 1, up: sh.br.grab }); }
-    for (const g of grabs) out.push({ d: away(P, g.at) - 3, draw: () => { const w = [g.at[0], heightAt(g.at[0], g.at[2], T), g.at[2] + 4], q0 = P.proj(w), q1 = P.proj(add(g.at, [0, -6, 0])); if (q0 && q1) { c.beginPath(); c.moveTo(q0[0], q0[1]); c.quadraticCurveTo((q0[0] + q1[0]) / 2 + 6, (q0[1] + q1[1]) / 2, q1[0], q1[1]); c.lineWidth = 8 * g.s * P.f / q1[2]; c.strokeStyle = '#a3121f'; c.stroke(); c.lineWidth *= 0.3; c.strokeStyle = rgba('#ff8a78', 0.5); c.stroke(); } paint(faces(c, P, handM()[1], { at: g.at, R: g.R, scale: g.s }, B)); } });
+    for (const g of grabs) out.push({ d: away(P, g.at) - 3, draw: () => { const w = [g.at[0], heightAt(g.at[0], g.at[2], T), g.at[2] + 4], q0 = P.proj(w), q1 = P.proj(add(g.at, [0, -6, 0])); if (q0 && q1) { c.beginPath(); c.moveTo(q0[0], q0[1]); c.quadraticCurveTo((q0[0] + q1[0]) / 2 + 6, (q0[1] + q1[1]) / 2, q1[0], q1[1]); c.lineWidth = 3.2 * g.s * P.f / q1[2]; c.strokeStyle = '#a3121f'; c.stroke(); c.lineWidth *= 0.3; c.strokeStyle = rgba('#ff8a78', 0.5); c.stroke(); } paint(faces(c, P, handM()[1], { at: g.at, R: g.R, scale: g.s }, B)); } });
   }
   // The sky, and the robot still printed on it. Nothing in the town is drawn over this; it is the paper behind everything.
-  const SKYF = { x0: -12000, x1: 12000, y0: -1500, y1: 10500, z: 7000 }, SKYB = { ...SKYF, z: -6000 };
+  // Printed sky: a band of indigo from the horizon up, stars, the moon and long printed clouds, all at fixed directions, so
+  // they hold still whichever way the camera turns. The robot's printed shape stands among them, far behind the castle.
+  const dirOf = (a, e) => [sin(a) * cos(e), sin(e), cos(a) * cos(e)], far = (P, d) => P.proj(add(P.pos, d, 40000));
+  const STARS = list(LITE ? 110 : 180, i => [dirOf((noise(i) - 0.5) * tau, 0.06 + 1.2 * noise(i + 1) ** 1.5), 0.6 + 1.6 * noise(i + 2) ** 3, 0.35 + 0.5 * noise(i + 3)]);
+  const BANDS = list(9, i => ({ a: -2.6 + i * 0.62 + 0.2 * noise(i), e: 0.1 + 0.22 * noise(i + 4), w: 0.5 + 0.3 * noise(i + 6), h: 0.05 + 0.03 * noise(i + 8) }));
+  const bandPic = lazy(() => texture(512, 96, (c, W, H) => { c.beginPath(); c.moveTo(16, 70); for (let x = 16; x <= W - 40; x += 36) c.arc(x + 18, 64, 18 + 8 * noise(x), PI, 0); c.lineTo(W - 4, 80); c.lineTo(8, 80); c.closePath(); c.fillStyle = PAPER; c.fill(); c.lineWidth = 2.5; c.strokeStyle = rgba(INK, 0.75); c.stroke(); c.lineWidth = 1.2; for (let x = 40; x < W - 40; x += 36) { c.beginPath(); c.arc(x, 66, 9, PI * 1.1, PI * 1.9); c.stroke(); } }));
+  const MOOND = norm([-0.62, 0.6, 0.51]);
   function skyOut(c, P, T, X, Y) {
-    c.fillStyle = SKY[0]; c.fillRect(-X - 10, -Y - 10, 2 * X + 20, 2 * Y + 20);
-    sheet(c, P, flatAt(SKYF), skyPic(), { nu: 4, nv: 2, back: skyPic() }); sheet(c, P, flatAt(SKYB), skyPic(), { nu: 4, nv: 2, back: skyPic() });
+    const hz = far(P, [sin(P.yaw), 0, cos(P.yaw)]), hy = hz ? hz[1] : P.f * Math.tan(P.pitch);
+    c.fillStyle = bokashi(c, 0, hy - P.f * 1.3, 0, hy + 10, [SKY[0], SKY[1], SKY[2], SKY[3]]); c.fillRect(-X - 40, -Y - 40, 2 * X + 80, 2 * Y + 80);
+    for (const [d, r, a] of STARS) { const q = far(P, d); if (q && abs(q[0]) < X + 20 && abs(q[1]) < Y + 20) disc(c, q[0], q[1], r, rgba('#fff4d0', a)); }
+    const mq = far(P, MOOND); if (mq) { const r = 0.07 * P.f; glow(c, mq[0], mq[1], r * 3.4, '#fff2c0', 0.25); c.beginPath(); c.arc(mq[0], mq[1], r, 0, tau); c.fillStyle = bokashi(c, 0, mq[1] - r, 0, mq[1] + r, ['#fbf3d4', '#efe0aa']); c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke(); }
+    for (const b of BANDS) { const l = far(P, dirOf(b.a - b.w / 2, b.e)), r = far(P, dirOf(b.a + b.w / 2, b.e)); if (!l || !r) continue; const dx = r[0] - l[0], dy = r[1] - l[1], L = hypot(dx, dy); if (L < 4 || L > 6 * X) continue; c.save(); c.translate(l[0], l[1]); c.rotate(atan2(dy, dx)); c.globalAlpha *= 0.85; c.drawImage(bandPic(), 0, -L * 0.17, L, L * 0.19); c.restore(); }
     if (giantPic && T < LIFT) { c.save(); c.globalAlpha *= 0.62; sheet(c, P, flatAt(GIANT0), giantPic, { nu: 1, nv: 1 }); c.restore(); }
   }
 
@@ -640,11 +642,11 @@
     const B = beams(lightsAt(T, boat), P.pos), out = [], sh = stagehand(T, boat);
     flatItem(out, c, P, CASTLE, castlePic(), { nu: 3, nv: 1 });
     flatItem(out, c, P, GATE, gatePic(), { nu: 3, nv: 2, after: () => { wet(c, P, GATE, T); inkOf(c, P, WRITE[4], T); } });
-    for (const f of [...SIDE, ...FLATS]) flatItem(out, c, P, f, pic(f.kind, f.seed), { after: () => wet(c, P, f, T) });
+    for (const f of [...SIDE, ...FLATS]) flatItem(out, c, P, f, pic(f.kind, f.seed), { both: true, after: () => wet(c, P, f, T) });
     waterOut(out, c, P, T, boat); handsOut(out, c, P, T, B, boat); waveHands(out, c, P, T, B); bannerOut(out, c, P, T, B);
     treeOut(out, c, P, T); fireOut(out, c, P, T); bankOut(out, c, P, T); cloudOut(out, c, P, T);
-    const J = robotOut(out, c, P, T, B) || rigA().solve({ x: 0, y: 0, z: RZ }, robotPose(T));
-    if (giantPic && T >= LIFT && T < UNFOLD[1]) { const g = giantFlat(T); out.push({ d: away(P, [0, 260, g.z]) + 60, draw: () => { c.save(); c.globalAlpha *= 1 - rise(T, UNFOLD[0], UNFOLD[1]); sheet(c, P, flatAt(g, 0.5 * hold(T, LIFT, LIFT + 1, LAND - 1, LAND)), giantPic, { nu: 2, nv: 3 }); c.restore(); } }); }
+    const J = robotOut(out, c, P, T, B) || rigA().solve(RPLACE, robotPose(T));
+    if (giantPic && T >= LIFT && T < UNFOLD[1]) { const g = giantFlat(T); out.push({ d: away(P, [(g.x0 + g.x1) / 2, 260, g.z]) + 60, draw: () => { c.save(); c.globalAlpha *= 1 - rise(T, UNFOLD[0], UNFOLD[1]); sheet(c, P, flatAt(g, 0.5 * hold(T, LIFT, LIFT + 1, LAND - 1, LAND)), giantPic, { nu: 2, nv: 3 }); c.restore(); } }); }
     const cr = crestAt(T, boat, P, sealSpot(X, Y), J);
     boatOut(out, c, P, T, B, boat, sh, cr);
     out.sort((a, z) => z.d - a.d); for (const q of out) q.draw();
@@ -669,7 +671,7 @@
   const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba('#000000', a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
   function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
   // Models and pictures are made before the shot that needs them, one each frame, so no frame waits.
-  const FIRST = [skyPic, castlePic, gatePic, backPic, bannerPic, () => pic('house', 0), () => pic('wall', 1), ...FLATS.map(f => () => pic(f.kind, f.seed)), ...SIDE.map(f => () => pic(f.kind, f.seed)), giantSrc, crestSrc, boatM, lanternM, crestRaw, crestM, brushM, hoodM, KF, handM, pathOf, poleM];
+  const FIRST = [bandPic, castlePic, gatePic, backPic, bannerPic, () => pic('house', 0), () => pic('wall', 1), ...FLATS.map(f => () => pic(f.kind, f.seed)), ...SIDE.map(f => () => pic(f.kind, f.seed)), giantSrc, crestSrc, boatM, lanternM, crestRaw, crestM, brushM, hoodM, KF, handM, pathOf, poleM];
   const LATER = [treePic, flamePic, earthPic, cloudPic, brushRed, rigA, crestChest];
   const READY = [...FIRST, ...LATER];
   let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } };
