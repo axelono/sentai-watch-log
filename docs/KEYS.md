@@ -24,7 +24,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
-| 17 | Carranger | ChatGPT | A small garage after closing time | The robot flips the sign to CLOSED and the cat flips it back |
+| 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
 | 20 | GoGoFive | Claude | A blueprint map that tilts up into a burning city at night | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
@@ -237,11 +237,12 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 17. Carranger
 
-**Carranger — We Close at Six.** The five garage workers, three alien customers and shop cat return. Use the checkered key and the actual helmet shell (part 17). The city, vehicles and shop effects surround the SVG pieces on the two Canvas layers.
+**Carranger · Three Centimetres Over the Line** (Claude, 2026-12-26, from a plan agreed with Axel). The season laughs at its own genre by never laughing: the team takes everything seriously, and the street has had this every week for years. Everything is modelled (`keys/seasons/carranger.js`), 4:37 long, with a light set for phones.
 
-- **Overtime (48 s).** Six o’clock. The crew closes up. An alien hot rod falls through the roof, five time cards get stamped and the key starts the repair line.
-- **The runaway shell (50 s).** The brushes squeeze the helmet loose. No corridor shots (Axel, Dec 19: no part going through a tunnel). A slow crane orbit shows the shop as a roofless model while the helmet bounces over a lifted car into the wash booth. The hot wash is seen through the drum's round door; the helmet tumbles in suds, shrinks and pops the door open. A crane shot over the car transporter shows it rolling between the axles and out the side. The street run is calm, not a chase: parked cars, a gentle glide, the red light, one spin round the corner, then over the rooftops and through the shop sign.
-- **Final service (57 s).** The helmet locks on in close-up. Five plumes and a low camera orbit announce the robot’s ultimate task. It flips the sign to CLOSED. The cat flips it back.
+- **The alert (77 s).** A calm street and its eight neighbours. A space biker parks three centimetres over a line and the key turns the alert lamp red. At the workshop where the five work, the lamp's slow beam crosses five helmets, the evidence is enlarged until it only says "3 cm", and they run out over a workbench that one of them simply walks round; the last one comes back for the light. Outside they have to wait for a granny at the crossing, while the villain carries her bags.
+- **Five introductions (84 s).** Leap, landing, pose, explosion, five times; each one ruins somebody's day (a newspaper, a clean window, a bonsai, a card tower, the washing). Then the boy pumps the villain up to a giant with a tyre pump.
+- **The duel (117 s).** Storm over the robot only, sunshine over the villain with his folding chair and his tea. In the cabin five people press five buttons with all their might; one of them works. The warden gives the robot a ticket for its helmet (part 17), it puts it on, and they back into the bay, an arm over the seat. **Closing shot:** the robot stands perfectly between its lines, the bike is still over its own, the warden nudges it in with her hip, and the lamp turns green.
+- **Kit:** the film stops the street's clock for the scenes that play elsewhere (`CUTS`). People move through `rig.loose()` and `rig.stride()` (DESIGN.md).
 
 ### 18. Megaranger
 
