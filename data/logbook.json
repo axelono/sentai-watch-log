@@ -1,18 +1,18 @@
 {
   "denziman": [
-    {"ep": "1", "date": "2026-12-23", "text": "The first episode is extremely fast paced.", "draw": "fast"},
-    {"ep": "2", "date": "2026-12-23", "text": "The bubble monster. The sounds he made were the funniest thing ever.", "draw": "bubbles"},
-    {"ep": "1-9", "date": "2026-12-23", "text": "Extremely goofy, dated, camp, and I mean that in the best way possible. It is so fun.", "draw": "camp"},
-    {"ep": "1-9", "date": "2026-12-23", "text": "So many weird of its time choices, like a minion on shot being replaced by a stuffed dummy so the sentai can land a kick.", "draw": "dummy", "remark": "That dummy had plans for the weekend."},
-    {"ep": "1-9", "date": "2026-12-23", "text": "The production value does look like they had money, judging by explosions and very different combat settings.", "draw": "boom"},
-    {"ep": "1-9", "date": "2026-12-23", "text": "The monsters barely have personality. They are their colors and are called when needed, which I highly enjoy because everything is so goofy.", "draw": "colours"},
-    {"ep": "1-9", "date": "2026-12-23", "text": "Same naming as old Batman: regular things with the word Denzi behind it. The Denzi stick was just a stick that hurts, no explanation.", "draw": "stick"},
-    {"ep": "1-9", "date": "2026-12-23", "text": "The stick, again. Red literally throws it to the villains while out of frame and it does nothing.", "draw": "throw", "remark": "He threw it again."},
-    {"ep": "1-9", "date": "2026-12-23", "text": "The plots are kinda boring, with highlights like the man-eating giant telephone. But it really makes up for it when the fight starts.", "draw": "phone"},
-    {"ep": "8", "date": "2026-12-23", "text": "The film one. I was really bored about the human part, but then the fight became one of the best of the season.", "draw": "film"},
-    {"ep": "8-10", "date": "2026-12-23", "text": "Roll call is this season's Ultra minute. Man, I love data.", "draw": "clock", "remark": "We set the kettle by it."},
-    {"ep": "1-9", "date": "2026-12-23", "text": "They do the roll call mid-fight, when everyone is together for it. They start separated and then roll call, for the showmanship."},
-    {"ep": "1-10", "date": "2026-12-23", "text": "Every fight has been in a different place, so every fight has been unique in how they approach them.", "draw": "places"},
-    {"ep": "1-10", "date": "2026-12-23", "text": "The fights are the best part of the episode. They always have something different up their sleeve.", "draw": "sleeve"}
+    {"ep": "1", "date": "2026-12-23", "text": "The first episode is extremely fast paced.", "scribbles": [{"draw": "run", "at": [89, 37, 26, -3]}]},
+    {"ep": "2", "date": "2026-12-23", "text": "The bubble monster. The sounds he made were the funniest thing ever.", "mark": {"circle": "funniest"}, "scribbles": [{"draw": "bubbles", "at": [90, 58, 18, 6]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "Extremely goofy, dated, camp, and I mean that in the best way possible. It is so fun.", "scribbles": [{"draw": "hat", "at": [13.5, 16.4, 9, -14]}, {"draw": "game", "at": [20, 85, 22, 171]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "So many weird of its time choices, like a minion on shot being replaced by a stuffed dummy so the sentai can land a kick.", "scribbles": [{"draw": "dummy", "at": [80, 72, 27, -8]}, {"note": "That dummy had plans tonight.", "at": [33, 86, -5]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "The production value does look like they had money, judging by explosions and very different combat settings.", "scribbles": [{"draw": "boom", "at": [80, 53, 25, 7]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "The monsters barely have personality. They are their colors and are called when needed, which I highly enjoy because everything is so goofy.", "mark": {"under": "so goofy."}, "scribbles": [{"draw": "masks", "at": [58, 4.5, 33, 4]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "Same naming as old Batman: regular things with the word Denzi behind it. The Denzi stick was just a stick that hurts, no explanation.", "mark": {"under": "a stick"}, "scribbles": [{"draw": "stick", "at": [66, 62, 42, -16]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "The stick, again. Red literally throws it to the villains while out of frame and it does nothing.", "mark": {"under": "nothing."}, "scribbles": [{"draw": "throw", "at": [74, 68, 62, 0]}, {"note": "He threw it again.", "at": [27, 76, -7]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "The plots are kinda boring, with highlights like the man-eating giant telephone. But it really makes up for it when the fight starts.", "mark": {"circle": "man-eating"}, "scribbles": [{"draw": "landed", "at": [11, 79, 24, 0]}, {"draw": "phone", "at": [86, 67, 20, 11]}]},
+    {"ep": "8", "date": "2026-12-23", "text": "The film one. I was really bored about the human part, but then the fight became one of the best of the season.", "scribbles": [{"draw": "film", "at": [91, 72, 10, 3]}]},
+    {"ep": "8-10", "date": "2026-12-23", "text": "Roll call is this season's Ultra minute. Man, I love data.", "scribbles": [{"draw": "clock", "at": [64, 39.5, 32, -7]}, {"note": "We set the kettle by it.", "at": [38, 62, 4]}]},
+    {"ep": "1-9", "date": "2026-12-23", "text": "They do the roll call mid-fight, when everyone is together for it. They start separated and then roll call, for the showmanship.", "scribbles": [{"draw": "tally", "at": [5.5, 56, 17, -86]}, {"note": "10 mm socket??", "at": [93.5, 72, -85]}]},
+    {"ep": "1-10", "date": "2026-12-23", "text": "Every fight has been in a different place, so every fight has been unique in how they approach them.", "scribbles": [{"draw": "route", "at": [70, 70, 33, 8]}]},
+    {"ep": "1-10", "date": "2026-12-23", "text": "The fights are the best part of the episode. They always have something different up their sleeve.", "mark": {"under": "best part"}, "scribbles": [{"draw": "ace", "at": [46, 58.5, 20, -6]}, {"draw": "swirl", "at": [60, 5, 24, -4]}]}
   ]
 }

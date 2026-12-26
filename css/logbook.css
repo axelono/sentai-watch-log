@@ -46,7 +46,7 @@
 .vault-book:focus-visible { outline:3px solid #ffcf53; outline-offset:2px }
 
 /* ---------- in the reader's hands ---------- */
-.logbook { --L:calc(var(--pw) * .088); position:fixed; inset:0; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; padding:0; border:0; overflow:hidden; background:none; color:#2a1a10; user-select:none; -webkit-user-select:none }
+.logbook { --L:calc(var(--pw) * .1); position:fixed; inset:0; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; padding:0; border:0; overflow:hidden; background:none; color:#2a1a10; user-select:none; -webkit-user-select:none }
 .logbook[open] { display:grid; grid-template-rows:minmax(0,1fr) auto; animation:book-dim .4s ease-out }
 .logbook::backdrop { background:radial-gradient(ellipse at 50% 38%,#3b2a1ae6,#120c07f7 78%); animation:book-dim .4s ease-out }
 .logbook.leaving::backdrop { opacity:0; transition:opacity .8s ease-in }
@@ -77,10 +77,11 @@
 .lb-page::before { content:""; position:absolute; z-index:-1; inset:calc(var(--L) * 1) 6% calc(var(--L) * 1) 6%; background:linear-gradient(#0000 calc(100% - 1px),#4a6f9a52 0) 0 0/100% var(--L) }
 .lb-page > * { position:relative }
 .lb-page p,.lb-page del { margin:0; line-height:var(--L) }
-.lb-ep { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:var(--L) !important; font-family:Caveat,cursive; font-weight:700; color:#8c2b1e } .lb-ep b { font-size:calc(var(--pw) * .083); text-decoration:underline 1.5px; text-underline-offset:.16em } .lb-ep small { font-size:calc(var(--pw) * .062); color:#54483c }
-.lb-ink { font:400 calc(var(--pw) * .069)/var(--L) Kalam,"Comic Sans MS",cursive; color:#1c2c66; text-decoration:none } .lb-ink .w,.lb-pencil .w { display:inline-block }
+.lb-ep { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:calc(var(--L) * .5) !important; padding-bottom:calc(var(--L) * .5); font-family:Caveat,cursive; font-weight:700; color:#8c2b1e } .lb-ep b { font-size:calc(var(--pw) * .083); text-decoration:underline 1.5px; text-underline-offset:.16em } .lb-ep small { font-size:calc(var(--pw) * .062); color:#54483c }
+.lb-ink { font:400 calc(var(--pw) * .08)/var(--L) Kalam,"Comic Sans MS",cursive; color:#1c2c66; text-decoration:none } .lb-ink .w,.lb-pencil .w { display:inline-block }
 del.lb-ink { display:block; color:#3a4674 } del .w { position:relative } del .w::after { content:""; position:absolute; left:-.2em; right:-.24em; top:46%; height:.085em; border-radius:9px; background:#1c2c66; transform:rotate(-1.5deg) }
-.lb-sketch { flex:1 1 0; min-height:0; width:100%; margin:calc(var(--L) * .4) 0 0; object-fit:contain; mix-blend-mode:multiply; pointer-events:none }
+.lb-page > .lb-scribble { position:absolute; margin:0; padding:0; translate:-50% -50%; mix-blend-mode:multiply; opacity:.86; pointer-events:none } .lb-page > p.lb-scribble { width:max-content; max-width:56%; line-height:1.05 }
+.lb-mark { position:relative; display:inline-block; white-space:nowrap } .lb-mark svg { position:absolute; inset:-6% -7% -2% -5%; width:112%; height:108%; overflow:visible; opacity:.72 } .lb-mark path { fill:none; stroke:#3d3e44; stroke-width:1.7; stroke-linecap:round; vector-effect:non-scaling-stroke }
 .lb-pencil { flex:none; font:700 calc(var(--pw) * .077)/var(--L) Caveat,cursive; color:#45464c; rotate:-1.5deg } .lb-page > .lb-pencil { margin-top:calc(var(--L) * .35); padding-left:8% }
 .lb-no { position:absolute !important; right:21%; bottom:calc(var(--L) * .25); font:700 calc(var(--pw) * .056)/1 Caveat,cursive; color:#5a4a38 } .left > .lb-page .lb-no,.rear > .lb-page .lb-no { right:auto; left:21% }
 .verso > * { display:none }

@@ -11,16 +11,17 @@ const books = JSON.parse(read('data/logbook.json')), { seasons } = JSON.parse(re
 test('every thought is about episodes already watched, short, dated and in order of its own changes', () => {
   for (const [id, thoughts] of Object.entries(books)) {
     const season = seasons.find(s => s.id === id); assert.ok(season, `${id} is not a season of the log`);
-    for (const { ep, date, text, was = [] } of thoughts) {
+    for (const { ep, date, text, mark, was = [] } of thoughts) {
       if (ep !== undefined) { assert.match(ep, /^\d+(-\d+)?$/); assert.ok(Math.max(...ep.split('-').map(Number)) <= season.watched, `${id}: "${text}" is past episode ${season.watched}`); }
       for (const line of [{ date, text }, ...was]) { assert.match(line.date, /^\d{4}-\d\d-\d\d$/); assert.ok(line.text.length && line.text.length <= 145, `${id}: too long for a page: "${line.text}"`); }
+      for (const some of Object.values(mark ?? {})) assert.ok(text.includes(some), `${id}: "${some}" is not in "${text}"`);
       assert.ok(was.every(old => old.date <= date), `${id}: a crossed-out line is newer than what replaced it`);
     }
   }
 });
 
 test('every sketch, cover and sheet of paper is there', () => {
-  for (const { draw } of Object.values(books).flat()) if (draw) assert.ok(has('sketch-' + draw), `no sketch called ${draw}`);
+  for (const { draw } of Object.values(books).flat().flatMap(t => t.scribbles ?? [])) if (draw) assert.ok(has('sketch-' + draw), `no sketch called ${draw}`);
   const covers = read('js/logbook.js').match(/COVERS = new Set\(\[([^\]]+)\]/)[1].match(/[a-z-]+/g);
   for (const id of covers) assert.ok(has(id) && has(id + '-small') && seasons.some(s => s.id === id), `cover of ${id}`);
   for (const name of ['paper-1', 'paper-2', 'paper-3', 'board']) assert.ok(has(name), name);

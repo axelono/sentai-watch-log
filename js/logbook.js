@@ -72,15 +72,24 @@ export function bookInVault(season, number, back) {
 // ---------- the pages ----------
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], day = date => { const [, m, d] = date.split('-'); return `${MONTHS[m - 1]} ${+d}`; };
 // Written by hand: no two words sit quite the same on the line.
-function hand(node, text, seed) { text.split(' ').forEach((word, i) => { const w = make('span', 'w', word); w.style.transform = `translateY(${((chance(i, seed) - 0.5) * 0.09).toFixed(3)}em) rotate(${((chance(i, seed + 9) - 0.5) * 2.6).toFixed(2)}deg)`; node.append(i ? ' ' : '', w); }); return node; }
+// mark: { circle: 'some words' } or { under: 'some words' }, which somebody else went over with a pencil.
+const RINGS = { circle: 'M4 58 Q0 8 48 6 Q101 4 97 48 Q95 95 46 95 Q2 94 5 44 Q10 10 60 11', under: 'M1 92 Q30 86 52 91 T99 86 M12 99 Q50 93 88 97' };
+function hand(node, text, seed, mark) {
+  const words = (into, some, at) => some.split(' ').forEach((word, i) => { if (i) into.append(' '); if (!word) return; const w = make('span', 'w', word); w.style.transform = `translateY(${((chance(i + at, seed) - 0.5) * 0.09).toFixed(3)}em) rotate(${((chance(i + at, seed + 9) - 0.5) * 2.6).toFixed(2)}deg)`; into.append(w); });
+  const [kind, some] = Object.entries(mark ?? {})[0] ?? [], at = some ? text.indexOf(some) : -1; if (at < 0) { words(node, text, 0); return node; }
+  const ring = make('span', 'lb-mark ' + kind); words(node, text.slice(0, at), 0); words(ring, some, 50); ring.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${RINGS[kind]}"/></svg>`); node.append(ring); words(node, text.slice(at + some.length), 80); return node;
+}
+// Something the mechanics left on the page, wherever the pencil happened to be: at is the middle of it across and down in
+// hundredths of the page, then a drawing's width, then its slant.
+function scribble({ draw, note, at }) { const n = draw ? picture('sketch-' + draw, 'lb-scribble') : make('p', 'lb-scribble lb-pencil', note), [x, y, w] = at; n.style.cssText = `left:${x}%;top:${y}%;${draw ? `width:${w}%;` : ''}rotate:${at.at(-1)}deg`; return n; }
 function sheet(i, ...inside) { const page = make('div', 'lb-page'); page.style.setProperty('--paper', `url("${art('paper-' + (i % 3 + 1))}")`); page.append(...inside); return page; }
 function bookPages(season, all, number, done) {
   const plate = make('div', 'lb-plate'); plate.append(make('small', '', `Crew logbook no. ${number}`), make('h2', '', nameOf(season)), make('small', '', `${season.year} · ${season.episodes} episodes`)); if (done) plate.append(make('b', 'lb-stamp', 'Watched'));
   const end = make('div', 'lb-end'); end.append(make('p', 'lb-pencil', done ? 'That was the last one. It stays down here with the key.' : all.length ? 'Room for the next one.' : 'Nothing written yet. The pencil is sharp.')); if (!done) end.insertAdjacentHTML('beforeend', PENCIL);
-  return [sheet(1, plate, make('p', 'lb-pencil lb-owner', 'If found, bring it back to the hangar. Don’t read it aloud.')), ...all.map((t, i) => {
+  return [sheet(1, plate, make('p', 'lb-pencil lb-owner', 'If found, bring it back to the hangar.'), scribble({ note: 'found it!', at: [68, 82, -11] })), ...all.map((t, i) => {
     const eps = String(t.ep ?? ''), ep = make('p', 'lb-ep'); ep.append(make('b', '', eps ? (eps.includes('-') ? 'Episodes ' + eps.replace('-', ' to ') : 'Episode ' + eps) : 'The season'), make('small', '', day(t.date)));
     const page = sheet(i + 2, ep); for (const old of t.was ?? []) { const gone = make('del', 'lb-ink'); gone.append(make('span', 'lb-say', 'Crossed out: ')); hand(gone, old.text, i + 40); page.append(gone); }
-    page.append(hand(make('p', 'lb-ink'), t.text, i)); if (t.draw) page.append(picture('sketch-' + t.draw, 'lb-sketch')); if (t.remark) page.append(make('p', 'lb-pencil', t.remark)); page.append(make('i', 'lb-no', i + 1)); return page;
+    page.append(hand(make('p', 'lb-ink'), t.text, i, t.mark)); page.append(...(t.scribbles ?? []).map(scribble)); page.append(make('i', 'lb-no', i + 1)); return page;
   }), sheet(0, end)];
 }
 
@@ -93,7 +102,7 @@ async function openBook(season, { from, number, done = false, back }) {
   if (!desk) { desk = make('dialog', 'logbook'); desk.setAttribute('aria-labelledby', 'logbook-name'); document.body.append(desk); }
   const scene = make('div', 'lb-scene'), book = make('div', 'lb-book'), left = make('div', 'lb-side left'), right = make('div', 'lb-side right'), jacket = hidden(make('div', 'lb-jacket')), keys = make('div', 'lb-keys'), says = make('p', 'lb-say'), name = make('h2', 'lb-say', `Crew logbook: ${nameOf(season)}`);
   const pages = bookPages(season, all, number, done), n = pages.length, seen = places()[season.id] ?? 0;
-  let wide = false, view = 0, turning = null, busy = true, lock = document.documentElement.style.overflow;
+  let wide = false, view = 0, turning = null, busy = true, closed = true, waiting = 0, lock = document.documentElement.style.overflow;
   name.id = 'logbook-name'; says.setAttribute('aria-live', 'polite'); book.style.setProperty('--cloth', window.SentaiKeys?.designs?.[season.id]?.base ?? '#5a4632'); book.style.setProperty('--board', `url("${art('board')}")`);
   // a phone sees one page and the edge of the one before it; a wide window sees both
   const plain = kind => hidden(make('div', kind));
@@ -108,7 +117,7 @@ async function openBook(season, { from, number, done = false, back }) {
   }
   function show() {
     left.replaceChildren(leftOf(view), plain('lb-shade')); right.replaceChildren(rightOf(view), plain('lb-shade'));
-    prev.disabled = view === 0; next.disabled = view === last(); const at = Math.min(all.length, upTo(view)); readTo(season.id, at);
+    prev.disabled = false; next.disabled = view === last(); const at = Math.min(all.length, upTo(view)); readTo(season.id, at);
     says.textContent = view === 0 ? 'The first page' : at < n - 1 && !(view === last()) ? `Page ${at} of ${all.length}` : 'The last page';
   }
   // The page between views a and a + 1, at t of its way over: 0 lies to the right, 1 to the left.
@@ -128,21 +137,21 @@ async function openBook(season, { from, number, done = false, back }) {
   }
   function settle(t1) { const l = turning; if (!l) return; cancelAnimationFrame(l.raf); turning = null; view = l.a + t1; show(); l.root.remove(); }
   function run(t1, pace = 620) { const l = turning, t0 = l.t, start = performance.now(), time = Math.max(160, pace * Math.abs(t1 - t0)); l.goal = t1; (function step() { const u = clamp((performance.now() - start) / time, 0, 1), e = t0 === 0 || t0 === 1 ? u * u * (3 - 2 * u) : 1 - (1 - u) ** 2; l.set(t0 + (t1 - t0) * e); if (u < 1) l.raf = requestAnimationFrame(step); else settle(t1); })(); }
-  function turn(d) { if (busy) return; if (turning) settle(turning.goal ?? 0); if (view + d < 0 || view + d > last()) return; if (still()) { view += d; show(); return; } turning = leaf(d > 0 ? view : view - 1); turning.set(d > 0 ? 0 : 1); run(d > 0 ? 1 : 0); }
+  function turn(d) { if (busy) return; if (closed) { if (d > 0) unfold(); return; } if (d < 0 && view === 0 && !turning) { fold(620).then(held); return; } if (turning) settle(turning.goal ?? 0); if (view + d < 0 || view + d > last()) return; if (still()) { view += d; show(); return; } turning = leaf(d > 0 ? view : view - 1); turning.set(d > 0 ? 0 : 1); run(d > 0 ? 1 : 0); }
 
-  const prev = press('console-btn', 'The page before', () => turn(-1)), next = press('console-btn', 'The next page', () => turn(1)), shut = press('console-btn', '', () => close()); prev.textContent = '◀'; next.textContent = '▶'; shut.textContent = done ? 'Put it back' : 'Close the book';
+  const prev = press('console-btn', 'Back a page', () => turn(-1)), next = press('console-btn', 'The next page', () => turn(1)), shut = press('console-btn', '', () => close()); prev.textContent = '◀'; next.textContent = '▶'; shut.textContent = done ? 'Put it back' : 'Close the book';
   // The finger takes the page with it; let go past a third of the way, or with a flick, and it falls over.
   let grab = null;
   scene.onpointerdown = event => { if (busy || event.button) return; grab = { x: event.clientX, y: event.clientY, at: event.timeStamp, id: event.pointerId, dx: 0 }; };
   scene.onpointermove = event => {
     if (!grab || event.pointerId !== grab.id) return; const dx = event.clientX - grab.x; grab.dx = dx;
-    if (!grab.on) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(event.clientY - grab.y)) return; if (turning) settle(turning.goal ?? 0); grab.d = dx < 0 ? 1 : -1; if (view + grab.d < 0 || view + grab.d > last()) { grab = null; return; } grab.on = true; scene.setPointerCapture(grab.id); if (!still()) { turning = leaf(grab.d > 0 ? view : view - 1); turning.set(grab.d > 0 ? 0 : 1); } }
+    if (!grab.on) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(event.clientY - grab.y)) return; if (turning) settle(turning.goal ?? 0); grab.d = dx < 0 ? 1 : -1; if (closed || view + grab.d < 0 || view + grab.d > last()) { const back = grab.d; grab = null; if (closed ? back > 0 : back < 0) turn(back); return; } grab.on = true; scene.setPointerCapture(grab.id); if (!still()) { turning = leaf(grab.d > 0 ? view : view - 1); turning.set(grab.d > 0 ? 0 : 1); } }
     if (turning) { const far = clamp(-dx * grab.d / (book.clientWidth * 0.92), 0, 1); turning.set(grab.d > 0 ? far : 1 - far); }
   };
   const drop = event => {
     const g = grab; grab = null; if (!g) return; const fast = Math.abs(g.dx) / Math.max(1, event.timeStamp - g.at) > 0.45;
     if (g.on) { const over = event.type === 'pointerup' && -g.dx * g.d > 0 && (Math.abs(g.dx) > book.clientWidth * 0.3 || fast); if (turning) { const t1 = over === (g.d > 0) ? 1 : 0; if (turning.t === t1) settle(t1); else run(t1, 520); } else if (over) { view += g.d; show(); } }
-    else if (event.type === 'pointerup' && Math.abs(event.clientY - g.y) < 12) { const box = book.getBoundingClientRect(); if (event.target === scene) close(); else turn(event.clientX < box.left + (wide ? 0 : box.width * 0.3) ? -1 : 1); }
+    else if (event.type === 'pointerup' && Math.abs(event.clientY - g.y) < 12) { const box = book.getBoundingClientRect(); if (event.target === scene) close(); else if (closed) unfold(); else turn(event.clientX < box.left + (wide ? 0 : box.width * 0.3) ? -1 : 1); }
   };
   scene.onpointerup = scene.onpointercancel = drop;
   desk.onkeydown = event => { const d = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[event.key]; if (d) { event.preventDefault(); turn(d); } };
@@ -150,22 +159,28 @@ async function openBook(season, { from, number, done = false, back }) {
   // Picking it up and putting it back: the same book, from where it lay to the reader's hands.
   const away = () => { const r = from.getBoundingClientRect(), b = book.getBoundingClientRect(), look = getComputedStyle(from); if (!r.width) return 'translateY(60vh) scale(.6)'; const x = r.left + r.width / 2 - (b.left + b.width / 2), y = r.top + r.height / 2 - (b.top + b.height / 2); return `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(parseFloat(look.width) / b.width).toFixed(4)}) rotateX(${look.getPropertyValue('--rx') || '0deg'}) rotateY(${look.getPropertyValue('--ry') || '0deg'}) rotateZ(${look.getPropertyValue('--rz') || '0deg'})`; };
   const middle = () => wide ? 'translateX(-50%)' : 'translateX(-6px)', move = (node, frames, time, easing) => node.animate(frames.map(transform => ({ transform })), { duration: time, easing, fill: 'both' });
+  // Its cover first. It is held up for a while, turning a little in the hands, and opens by itself or on a press; going back
+  // from the first page shuts it again, and then it stays shut until it is asked to open.
+  const HOLD = 3200, quick = time => still() ? 0 : time;
+  const glide = (to, time, easing) => { const before = book.getAnimations(), go = move(book, [getComputedStyle(book).transform, to], quick(time), easing); for (const a of before) a.cancel(); return go.finished; };
+  const hinge = (shut, time, easing) => { const before = jacket.getAnimations(), go = move(jacket, shut ? ['rotateY(-180deg)', 'rotateY(0deg)'] : ['rotateY(0deg)', 'rotateY(-180deg)'], quick(time), easing); for (const a of before) a.cancel(); return go.finished; };
+  const lining = () => jacket.lastChild.replaceChildren(copy(leftOf(view)));
+  function held() { closed = true; busy = false; prev.disabled = true; next.disabled = false; says.textContent = 'The cover'; }
+  async function unfold() {
+    if (!closed || busy) return; clearTimeout(waiting); busy = true; closed = false; lining(); book.classList.remove('shut'); glide('none', 700, 'cubic-bezier(.45,.05,.3,1)'); await hinge(false, 780, 'cubic-bezier(.5,.05,.35,1)');
+    for (const a of book.getAnimations()) a.cancel(); book.classList.add('spread'); jacket.hidden = true; busy = false; show();
+  }
+  async function fold(time) { busy = true; lining(); jacket.hidden = false; book.classList.remove('spread'); glide(middle(), time, 'ease-in-out'); await hinge(true, time, 'cubic-bezier(.5,.05,.5,1)'); book.classList.add('shut'); }
   async function open() {
-    jacket.replaceChildren(make('div', 'lb-front'), make('div', 'lb-inside')); jacket.firstChild.append(cover(season)); jacket.lastChild.append(copy(leftOf(view)));
+    jacket.replaceChildren(make('div', 'lb-front'), make('div', 'lb-inside')); jacket.firstChild.append(cover(season)); lining(); book.classList.add('shut'); const rest = still() ? middle() : away(); book.style.visibility = 'hidden';
     await Promise.race([Promise.all([jacket.querySelector('.lb-front img')?.decode(), document.fonts.load('20px Kalam'), document.fonts.load('700 20px Caveat')]), new Promise(r => setTimeout(r, 1200))]).catch(() => {});
-    if (still()) { book.classList.add('spread'); jacket.hidden = true; return; }
-    book.classList.add('shut'); const rest = away(); from.style.visibility = 'hidden'; jacket.style.transform = 'rotateY(0deg)';
-    const up = move(book, [rest, middle()], 680, 'cubic-bezier(.3,.05,.2,1)'); await up.finished; await new Promise(r => setTimeout(r, 160));
-    book.classList.remove('shut'); const slide = move(book, [middle(), 'none'], 700, 'cubic-bezier(.45,.05,.3,1)'); up.cancel(); await move(jacket, ['rotateY(0deg)', 'rotateY(-180deg)'], 760, 'cubic-bezier(.5,.05,.35,1)').finished;
-    slide.cancel(); book.classList.add('spread'); jacket.hidden = true;
+    book.style.visibility = ''; from.style.visibility = 'hidden'; await move(book, [rest, middle()], quick(760), 'cubic-bezier(.3,.05,.2,1)').finished; if (!desk.open) return;
+    held(); waiting = setTimeout(unfold, HOLD);
+    if (!still()) book.animate(['', 'rotateY(13deg) rotateX(5deg)', 'rotateY(-11deg) rotateX(-3deg)', ''].map(lean => ({ transform: `${middle()} ${lean}` })), { duration: HOLD, easing: 'ease-in-out' });
   }
   async function close() {
-    if (busy) return; if (turning) settle(turning.goal ?? 0); busy = true;
-    if (!still() && from.isConnected) {
-      desk.classList.add('leaving'); jacket.lastChild.replaceChildren(copy(leftOf(view))); jacket.hidden = false; book.classList.remove('spread'); for (const a of jacket.getAnimations()) a.cancel();
-      const slide = move(book, ['none', middle()], 460, 'ease-in-out'); await move(jacket, ['rotateY(-180deg)', 'rotateY(0deg)'], 460, 'cubic-bezier(.5,.05,.5,1)').finished; book.classList.add('shut');
-      const rest = away(); const down = move(book, [middle(), rest], 430, 'cubic-bezier(.5,0,.6,1)'); slide.cancel(); await down.finished;
-    }
+    if (busy) return; clearTimeout(waiting); if (turning) settle(turning.goal ?? 0); desk.classList.add('leaving');
+    if (!still() && from.isConnected) { if (!closed) await fold(480); busy = true; await new Promise(r => setTimeout(r, 260)); await glide(away(), 460, 'cubic-bezier(.5,0,.6,1)'); }
     desk.close();
   }
   desk.oncancel = event => { event.preventDefault(); if (busy) return; close(); };
@@ -173,5 +188,5 @@ async function openBook(season, { from, number, done = false, back }) {
   const fit = () => { if (turning) settle(turning.goal ?? 0); size(); show(); };
   book.append(make('div', 'lb-under left'), make('div', 'lb-under right'), left, right, jacket); scene.append(book); keys.append(prev, shut, next); desk.replaceChildren(name, scene, keys, says);
   size(); const start = seen > 0 && seen < all.length ? seen + 1 : 0; view = wide ? Math.ceil(start / 2) : start; document.documentElement.style.overflow = 'hidden'; tell(true); desk.showModal(); show(); addEventListener('resize', fit); next.focus({ preventScroll: true });
-  await open(); busy = false;
+  await open();
 }
