@@ -450,6 +450,12 @@ Canvas models and the original guardian illustrations share the stage with the S
 
 ### Carranger
 
+**Carranger — We Close at Six.** The five garage workers, three alien customers and shop cat return. Use the checkered key and the actual helmet shell (part 17). The city, vehicles and shop effects surround the SVG pieces on the two Canvas layers.
+
+- **Overtime (48 s).** Six o’clock. The crew closes up. An alien hot rod falls through the roof, five time cards get stamped and the key starts the repair line.
+- **The runaway shell (50 s).** The brushes squeeze the helmet loose. No corridor shots (Axel, Dec 19: no part going through a tunnel). A slow crane orbit shows the shop as a roofless model while the helmet bounces over a lifted car into the wash booth. The hot wash is seen through the drum's round door; the helmet tumbles in suds, shrinks and pops the door open. A crane shot over the car transporter shows it rolling between the axles and out the side. The street run is calm, not a chase: parked cars, a gentle glide, the red light, one spin round the corner, then over the rooftops and through the shop sign.
+- **Final service (57 s).** The helmet locks on in close-up. Five plumes and a low camera orbit announce the robot’s ultimate task. It flips the sign to CLOSED. The cat flips it back.
+
 **Carranger — Just Another Tuesday.** This replaces the staging below. A disastrous evening shift at a neighbourhood garage connects the checkered key and the helmet shell (part 17). The shared perspective camera projects the garage. Canvas layers frame the SVG key, shell and robot. Reduced motion skips all three acts.
 
 - **Opening for business (48 s).** After three failed starts, a tiny falling wrench starts the engine and tools fly off the racks. Three space outlaws bring in one wrecked car.
