@@ -22,7 +22,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
-| 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
+| 15 | Kakuranger | ChatGPT | A stray cat, a midnight parade and a rainy street that folds over a train | One escaped umbrella blinks in the morning |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
@@ -221,11 +221,13 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 15. Kakuranger
 
-**Kakuranger — The Night Parade.** Keep the folded key, paired boot shells (part 15), ninja silhouettes, four yokai, shuriken, kite and seal. A painting opens into a town where the rules of perspective keep changing. The original SVG figures and props sit between two Canvas layers. Reduced motion skips all three acts.
+**Kakuranger — The Midnight Procession.** A stray cat sets loose a parade of yokai on a rainy shopping street in 1994. The key keeps its folded corner, five cuts and square seal. Part 15 is the mirrored pair of red boot shells.
 
-- **The forbidden scroll (48 s).** The painted castle opens onto a moonlit town. The five shadows exchange places with logs behind paper screens. A giant oni grabs the paper and tears it. The shuriken cuts the scroll free and the red stamp lands.
-- **The impossible town (52 s).** The boots leave prints over the rooftops. The buildings hinge along their gutters while the camera rolls. A swarm of one-eyed umbrellas surrounds the boots before the kite lifts them away. A brush draws their last path as the roofs flatten.
-- **The night parade (49 s).** Four ranks of yokai march below the castle. The ninja substitute wooden decoys and close a spinning seal. The boots stamp down together. A brush sweeps the street back into an ink landscape, leaving the five silhouettes and a red signature on the paper before it rolls shut.
+- **Do Not Open After Midnight (65 s).** The camera drops to a cat’s height among puddles and neon reflections. In the antique shop, the clock reaches midnight and eyes open in the painted scroll. A paw turns the key. The scroll races outside.
+- **The Night Parade (130 s).** A vending machine runs after pedestrians. Lanterns, umbrellas, a skeletal hand and a cable serpent take over. Five masked acrobats run the walls, land on a walking roof and escape through a puddle. The street folds over a suspended train. Its towers close into a fortress with a turning boot shell on either side.
+- **The Great Stamp (88 s).** Sliding doors spin past. Five throwing stars release the boots, the keep unfolds and the shells seat on the ankles. One umbrella hops clear before the stamp turns the street into a woodblock print. The scroll rolls shut. The cat sleeps through the shopkeeper taking the umbrella outside. Its eye blinks.
+
+Both shells use the 3D geometry of part 15 from their first appearance. The facade art follows the building hinges. Canvas adds reflections, ink and paper to the modelled street. The light set simplifies distant shops, rain, round surfaces and the procession. Reduced motion skips the film.
 
 ### 16. Ohranger
 
