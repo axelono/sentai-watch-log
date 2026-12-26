@@ -147,7 +147,7 @@
       const tx = fx + s * 190, tz = lerp(z0, z1, 0.3 + 0.4 * noise(i * 5)), tk = warm('#c9d2d2', 0.1), bx = (a, b, y0, y1, u, v, col) => { quad(c, P, [[a, y0, u], [b, y0, u], [b, y1, u], [a, y1, u]], col); quad(c, P, [[b, y0, v], [a, y0, v], [a, y1, v], [b, y1, v]], deep(col, 0.3)); quad(c, P, [[a, y0, v], [a, y0, u], [a, y1, u], [a, y1, v]], light(col, 0.12)); quad(c, P, [[b, y0, u], [b, y0, v], [b, y1, v], [b, y1, u]], deep(col, 0.12)); quad(c, P, [[a, y1, u], [b, y1, u], [b, y1, v], [a, y1, v]], light(col, 0.2)); };
       bx(tx - 44, tx + 44, Hh + 26, Hh + 100, tz - 44, tz + 44, tk); quad(c, P, [[x0, Hh, z0 - 5], [x1, Hh, z0 - 5], [x1, cap, z0 - 5], [x0, cap, z0 - 5]], warm(h.trim, 0.1)); quad(c, P, [[x1, Hh, z1 + 5], [x0, Hh, z1 + 5], [x0, cap, z1 + 5], [x1, cap, z1 + 5]], warm(deep(h.trim, 0.2), -0.2)); quad(c, P, Q(z0 - 5, z1 + 5, Hh - 8, cap, 7), trim);
     }
-    if (!front) return; const mz = P.view(F((z0 + z1) / 2, 200))[2], px = P.f / max(80, mz), lw = v => max(0.5, v * px);
+    if (!front || abs(P.pos[0]) > 3000) return; const mz = P.view(F((z0 + z1) / 2, 200))[2], px = P.f / max(80, mz), lw = v => max(0.5, v * px);
     // upper floors
     const floors = Hh > 560 ? 3 : 2, y1 = 214, fh = (Hh - 24 - y1) / (floors), glassA = s > 0 ? '#f3d49a' : '#7fa6c4', glassB = s > 0 ? '#b9895c' : '#48688a', frame = warm('#f4ead6', k * 0.8);
     for (let f = 0; f < floors; f++) for (let j = 0; j < h.n; j++) {
@@ -622,7 +622,7 @@
     if (q.tea) {
       const cup = cupM(), fl = flaskM(), s = S * 1.3, ca = add(l, [0, -2 * S, 0]), cupY = add(l, [0, 6 * S, 0]);
       paint(faces(c, P, cup, { at: ca, R: turn(0, 0, 0), scale: s }, B));
-      if (q.tea === 'pour') { const R1 = turn(0, 0, lerp(0.2, 1.95, q.pr)), at = mid(add(r, app(R1, [0, -22 * s, 0])), sub(add(ca, [0, 27 * s, 0]), app(R1, [-3 * s, 36 * s, 0])), q.pr); paint(faces(c, P, fl, { at, R: R1, scale: s }, B)); const m = add(at, app(R1, [0, 36 * s, 0])); if (q.pr > 0.86) { const e = add(ca, [0, 9 * s, 0]), a = P.proj(m), b = P.proj(e); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(b[0], a[1] + (b[1] - a[1]) * 0.12, b[0], b[1]); c.strokeStyle = '#b8742c'; c.lineWidth = 3.4 * s * P.f / b[2]; c.lineCap = 'round'; c.stroke(); c.strokeStyle = rgba('#ffe0a0', 0.6); c.lineWidth = 1.1 * s * P.f / b[2]; c.stroke(); } } }
+      if (q.tea === 'pour') { const R1 = turn(0, 0, lerp(0.2, 1.95, q.pr)), at = mid(add(r, app(R1, [0, -22 * s, 0])), sub(add(ca, [0, 27 * s, 0]), app(R1, [-3 * s, 36 * s, 0])), q.pr); paint(faces(c, P, fl, { at, R: R1, scale: s }, B)); const m = add(at, app(R1, [0, 36 * s, 0])); if (q.pr > 0.8) { const e = mid([ca[0], m[1], ca[2]], add(ca, [0, 9 * s, 0]), unit((q.pr - 0.8) / 0.18)), a = P.proj(m), b = P.proj(e); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(b[0], a[1] + (b[1] - a[1]) * 0.12, b[0], b[1]); c.strokeStyle = '#b8742c'; c.lineWidth = 3.4 * s * P.f / b[2]; c.lineCap = 'round'; c.stroke(); c.strokeStyle = rgba('#ffe0a0', 0.6); c.lineWidth = 1.1 * s * P.f / b[2]; c.stroke(); } } }
       steam(c, P, add(ca, [0, 12 * s, 0]), T, s, q.blow || 0); void cupY;
     }
     if (q.snore > 0.05) { const e = at3(J.head.a, J.head.WY, J.head.s, [5, 11, -31]), u = 0.5 - 0.5 * cos(T * 2.4), p = P.proj(e); if (p) { const R = (4 + 13 * u) * S * q.snore * P.f / p[2]; disc(c, p[0], p[1] - R * 0.7, R, rgba('#dff0f6', 0.42), rgba('#ffffff', 0.8), max(1, 0.7 * S * P.f / p[2])); disc(c, p[0] - R * 0.35, p[1] - R * 1.05, R * 0.18, rgba(white, 0.9)); } }
@@ -703,7 +703,7 @@
   }
   const helmAt = (T, J) => { const hip = hipAt(J), head = headAt(J), G = rig16(), hand = s => at3(J['hand' + s].at, J['hand' + s].R, J['hand' + s].scale, [0, -20, -4]);
     if (T < HAT - 2.2) return null; const h0 = add(hand('R'), [0, 40, 0]);
-    if (T < HAT) { const u = go(T, HAT - 2.2, HAT), e = u * u; return { at: add(h0, [500 * (1 - u), 2600 * (1 - e), -300 * (1 - u)]), R: turn((1 - u) * 9, (1 - u) * 4, 0), scale: RS }; }
+    if (T < HAT) { const u = go(T, HAT - 2.2, HAT), e = u * u; return { at: add(h0, [500 * (1 - u), 4200 * (1 - e), -300 * (1 - u)]), R: turn((1 - u) * 9, (1 - u) * 4, 0), scale: RS }; }
     if (T < HAT + 2.6) { const u = rise(T, HAT + 1.2, HAT + 2.4); return { at: mid(h0, hip.at, u), R: mixR(turn(0, 0, 0), hip.R, u), scale: RS }; }
     if (T < 227.2) return hip; if (T < LOCK) { const a = mid(hand('L'), hand('R'), 0.5), u = rise(T, 227.2, 228.4), v = rise(T, 228.5, LOCK); return { at: mid(mid(hip.at, add(head.at, [0, 260, -70]), u), head.at, v), R: mixR(hip.R, head.R, u), scale: RS }; } void G; return head; };
   // The fist goes off on its own: over the roofs, into a stomach that has been waiting for it.
@@ -712,11 +712,12 @@
     if (T <= SHOOT || T > POP + 1) return; const [G, pose] = robotPose(SHOOT), J = rig16().solve(G, pose), h = J.handR, d = dockAt(J, 2), u = go(T, SHOOT, POP), to = [-40, 1010, BZ + 800], back = T > POP ? T - POP : 0, off = add(mid([0, 0, 0], sub(to, h.at), u * (0.5 + 0.5 * u)), [0, 260 * sin(u * PI) - 700 * back * back, 420 * back]), B = beams(LG, P.pos), R1 = turn(0, 0, 0);
     items.push({ d: P.view(add(h.at, off))[2], draw: () => { for (let i = 1; i < 9; i++) { const v = u - i * 0.035; if (v < 0) break; const p = P.proj(add(add(h.at, mid([0, 0, 0], sub(to, h.at), v * (0.5 + 0.5 * v))), [0, 260 * sin(v * PI), 0])); if (p) billow(c, puffsDay()[i % puffsDay().length], p[0], p[1], (60 + 22 * i) * P.f / p[2], 0.6 * (1 - i / 9) * (1 - unit(back * 2)), i); } paint([...faces(c, P, rig16().bones.handR, { at: add(h.at, off), R: mul(R1, h.R), scale: h.scale }, B, { look: look17() }), ...faces(c, P, carM[2](), { at: add(d.at, off), R: d.R, scale: d.scale }, B)]); } });
   }
+  const worn = [0, 1, 2].map(i => lazy(() => over(carM[i](), 26))); // once it is on, a car wins over the arm or the chest under it
   function robotItems(items, c, P, T) {
     if (T < TOE - 2.7) return; const [G, pose] = robotPose(T), J = rig16().solve(G, pose), st = stormOf(T), L = T < 218 ? LR() : LG, B = beams(L, P.pos), f = [], on = T > PARK + 2.6 ? 1 - rise(T, PARK + 2.6, PARK + 3.2) : 1, look = on > 0.5 && T > FIN - 1.4 ? look17() : dim17();
     const drop = (b) => { const legs = /^(hips|leg|shin|foot)/.test(b), t0 = legs ? LEG : TOR; const u = go(T, t0 - 2.2, t0); return T < t0 - 2.2 ? null : (1 - u) ** 2 * (legs ? 6000 : 3600) + 14 * thud(T, t0, 0.5); };
     for (const b in rig16().bones) { const y = drop(b); if (y === null || b.startsWith('foot') || (b === 'handR' && T > SHOOT && T < 206)) continue; f.push(...faces(c, P, rig16().bones[b], { at: add(J[b].at, [0, y, 0]), R: J[b].R, scale: J[b].scale }, B, { look })); }
-    for (let i = 0; i < 5; i++) { const q = i === 2 && T > SHOOT && T < 206 ? null : carFly(i, T, dockAt(J, i)); if (q) f.push(...faces(c, P, carM[i](), q, B)); }
+    for (let i = 0; i < 5; i++) { const q = i === 2 && T > SHOOT && T < 206 ? null : carFly(i, T, dockAt(J, i)); if (q) f.push(...faces(c, P, i < 3 && T > CHEST ? worn[i]() : carM[i](), q, B)); }
     const h = helmAt(T, J); if (h) f.push(...faces(c, P, shell(), h, B, { look: look17() }));
     items.push({ d: P.view([G.x, 1000, G.z])[2], draw: () => { paint(f);
       if (T >= TICKET - 0.2 && T < 227) { const a = at3(J.handR.at, J.handR.R, J.handR.scale, [4, -34, -14]), w = add(handOf(jointsOf(live(warden, min(T, TICKET), 7)), 'R'), [0, 12, 0]), u = rise(T, TICKET - 0.2, TICKET + 0.7), g = lerp(1, 5, rise(T, TICKET + 0.2, 223.6)) * (1 - rise(T, 226.4, 227)); ticket(c, P, mid(w, a, u), max(0.01, g), norm(mid([1, 0, 0], app(J.handR.R, [1, 0, 0]), u))); }
@@ -837,8 +838,9 @@
     robotItems(items, c, P, T); fist(items, c, P, T);
     // the five bangs, the big one, the one for nobody
     BANGS.forEach((t, i) => boom(items, c, P, [hx(i), 0, hz(i) + 170], T - t, i, 330, T > [64.8, 73.9, 87.4, 96.6, 110.8][i] ? [1, 0.7, 0.3, 0.6, 0.8][i] : 1)); if (T > B6) for (let i = 0; i < 5; i++) boom(items, c, P, [TX[i] * 1.5, 0, TZ + 300], T - B6 - 0.12 * i, i, 380); if (T > BANG) for (const [x, s, d] of [[-900, 900, 0], [900, 900, 0.3], [0, 1100, 0.5]]) boom(items, c, P, [x, 0, RG[2] + 1500], (T - BANG - d) * 0.8, 5, s * 1.25);
+    if (T > B3 + 2.1 && T < B3 + 5.2) items.push({ d: P.view([400, 70, 700])[2], draw: () => drift(c, P, [400, 90, 760], [-30, 10, -50], T - B3 - 2.1, 2, 12, 90) }); // it comes up behind him: his face is the shot
     paint(items); if (low) { wires(c, P); alertLight(c, P, T); }
-    drift(c, P, [120, 60, 120], [60, 0, -110], T - B1 - 2.7, 0); drift(c, P, [-300, 60, 60], [-20, 0, -130], T - B2 - 2, 1, 16, 90); drift(c, P, [420, 70, 640], [-20, 0, -130], T - B3 - 2.1, 2, 6); drift(c, P, [-300, 60, 300], [-10, 0, -140], T - B4 - 2.1, 3); drift(c, P, [-100, 330, 620], [-40, 10, -130], T - B5 - 2.2, 4, 18, 110);
+    drift(c, P, [120, 60, 120], [60, 0, -110], T - B1 - 2.7, 0); drift(c, P, [-300, 60, 60], [-20, 0, -130], T - B2 - 2, 1, 16, 90);  drift(c, P, [-300, 60, 300], [-10, 0, -140], T - B4 - 2.1, 3); drift(c, P, [-100, 330, 620], [-40, 10, -130], T - B5 - 2.2, 4, 18, 110);
     if (q.free) airTrail(c, P, T); if (T > POP && T < POP + 1.3) { const u = T - POP, e = P.proj([0, 1000, BZ + 420]); if (e) for (let i = 0; i < 10; i++) { const a = i / 10 * tau, r = 760 * (1 - Math.exp(-u * 3)); billow(c, puffsDay()[i % puffsDay().length], e[0] + cos(a) * r * P.f / e[2], e[1] + sin(a) * r * 0.8 * P.f / e[2], (160 + 300 * u) * P.f / e[2], 0.7 * (1 - u / 1.3), a); } }
     dust(c, P, [-96, 0, -10], T - LAND, 16, 90); if (T > ACT2 && T < 122) BANGS.forEach((t, i) => { dust(c, P, [hx(i), 0, hz(i)], T - t - JUMP[1], 10, 34); dust(c, P, [hx(i), 0, hz(i)], T - B6 - JUMP[1] - 0.04 * i, 8, 34); });
     c.restore();
@@ -904,7 +906,7 @@
       if (i === 4) { p = { ...p, armL: [0.8, 0, 0.1], foreL: [1.3, 0, -0.4], armR: [0.86, 0, -0.06], foreR: [1.24 + 0.05 * sin(u * 9) * (1 - up), 0, 0.3], head: [0.38 * (1 - up), 0, 0.06 * (1 - up)] }; }
       if (up > 0) { const q = { ...READYP, armL: [0.1, 0, 0.42], armR: [0.1, 0, -0.42], foreL: [0.7, 0, 0], foreR: [0.7, 0, 0] }; p = mixP(p, q, rise(u, s + 0.3, s + 0.8)); p.body = [0, 3 * gasp, 6 * gasp]; p.chest = [(p.chest?.[0] || 0) - 0.24 * gasp, 0, 0]; p.head = [(p.head?.[0] || 0) - 0.16 * gasp, 0, 0]; }
       if (after) { const d = zoom; p.body = [0, -5 * d, -7 * d]; p.chest = [0.24 * d - 0.05, 0, 0]; p.head = [0.12 * d, 0, 0]; } // closer. closer
-      if (u > 7.4) {
+      if (u >= 7.4) {
         const jolt = hold(u, SLAM, SLAM + 0.08, SLAM + 0.12, SLAM + 0.6);
         if (!i) { const w = rise(u, 7.45, 7.85) * (1 - rise(u, 7.98, SLAM)), dn = rise(u, 7.98, SLAM) * (1 - rise(u, 8.95, 9.2)); p = mixP(p, { armL: [2.7, 0, 0.3], armR: [2.7, 0, -0.3], foreL: [0.7, 0, 0], foreR: [0.7, 0, 0], chest: [-0.24, 0, 0], head: [-0.2, 0, 0], legL: [0, 0, 0.12], legR: [0, 0, -0.12] }, w); p = mixP(p, { armL: [0.92, 0, 0.26], armR: [0.92, 0, -0.26], foreL: [0.12, 0, 0], foreR: [0.12, 0, 0], chest: [0.42, 0, 0], head: [-0.2, 0, 0], body: [0, -12, -8], legL: [0, 0, 0.12], legR: [0, 0, -0.12] }, dn); p = mixP(p, { ...READYP, armR: [1.5, 0, 0.1], foreR: [0.02, 0, 0], armL: [-0.3, 0, 0.5], foreL: [1.4, 0, 0], chest: [0.1, 0.4, 0], head: [-0.05, -0.3, 0], body: [0, -10, -6] }, out); }
         else { p.body = [0, 4 * jolt, 5 * jolt]; p.chest = [-0.2 * jolt, 0, 0]; const k = out; p = mixP(p, { ...READYP, body: [0, -16, -4], chest: [0.24, 0, 0], armL: [0.8, 0, 0.3], foreL: [1.6, 0, 0], armR: [-0.4, 0, -0.3], foreR: [1.5, 0, 0], head: [-0.1, 0, 0] }, k); }
@@ -915,7 +917,7 @@
   const ALERT = [
     [0, MOVE([0, [-190, 58, -420], [0, 158, 150], 980], [2.7, [-110, 64, -330], [0, 160, 150], 960]), 90],
     [2.7, MOVE([2.7, [-206, 176, -72], [-150, 164, 170], 900], [5, [160, 176, -84], [150, 164, 180], 900]), 20],
-    [5, MOVE([5, [38, 206, 372], [0, 158, -420], 1500], [6.3, [30, 200, 330], [0, 156, -420], 1600], [6.5, [20, 184, 100], [0, 154, -420], 1700], [7.0, [18, 182, 80], [0, 154, -420], 1740], [7.2, [8, 172, -90], [0, 154, -420], 1700], [7.4, [8, 172, -96], [0, 154, -420], 1700]), 30],
+    [5, MOVE([5, [42, 206, 372], [0, 158, -420], 1500], [6.3, [42, 200, 330], [0, 156, -420], 1600], [6.5, [42, 184, 90], [0, 154, -420], 1700], [7.0, [40, 182, 74], [0, 154, -420], 1740], [7.2, [8, 172, -90], [0, 154, -420], 1700], [7.4, [8, 172, -96], [0, 154, -420], 1700]), 30],
     [7.4, MOVE([7.4, [-46, 104, -190], [0, 168, 150], 1150], [8.8, [-30, 108, -176], [0, 146, 150], 1220], [9.5, [-20, 94, -236], [0, 146, 150], 960], [10, [-20, 92, -250], [0, 146, 150], 940]), 60]
   ];
   function alertScene(c, u, X, Y) {
