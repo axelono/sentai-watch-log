@@ -53,7 +53,7 @@
   const outline = (c, w = 3) => { c.lineWidth = w; c.strokeStyle = INK; c.stroke(); };
   const shape = (c, pts, fill, w = 3) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); if (w) outline(c, w); };
   const bokashi = (c, x0, y0, x1, y1, cols) => { const g = c.createLinearGradient(x0, y0, x1, y1); cols.forEach((v, i) => g.addColorStop(i / (cols.length - 1), v)); return g; };
-  const paperGrain = (c, w, h, seed, a = 0.12) => { grain.speckle(c, w, h, w * h / 70, seed, ['#000000', '#ffffff', '#6b4a2a'], a, 1.6); for (let i = 0; i < w / 6; i++) { c.fillStyle = rgba('#ffffff', 0.04 * noise(i + seed)); c.fillRect(noise(i + seed + 1) * w, 0, 1 + 2 * noise(i + seed + 2), h); } };
+  const paperGrain = (c, w, h, seed, a = 0.12) => { c.globalCompositeOperation = 'source-atop'; grain.speckle(c, w, h, w * h / 70, seed, ['#000000', '#ffffff', '#6b4a2a'], a, 1.6); for (let i = 0; i < w / 6; i++) { c.fillStyle = rgba('#ffffff', 0.04 * noise(i + seed)); c.fillRect(noise(i + seed + 1) * w, 0, 1 + 2 * noise(i + seed + 2), h); } };
   // A tiled roof seen from the front: a sweep of grey with rows of tiles and a ridge, its eaves lifting at the ends.
   function roof(c, x0, x1, y, h, lift = 10) {
     const w = x1 - x0; shape(c, [[x0 - 12, y + lift * 0.4], [x0 + w * 0.08, y - h], [x1 - w * 0.08, y - h], [x1 + 12, y + lift * 0.4], [x1 - 4, y + 2], [x0 + 4, y + 2]], bokashi(c, 0, y - h, 0, y, [ROOFD, ROOF, '#56627a']), 3);
@@ -155,110 +155,246 @@
   let shiver = 0;
   const flatAt = (f, w = 0) => (u, v) => { const x = lerp(f.x0, f.x1, u), y = lerp(f.y1, f.y0, v); return [x, y, f.z + w * sin(u * 9 + v * 3) * (1 - v) * 8 + shiver * 6 * sin(u * 13 + v * 5 + f.z)]; };
   function flatItem(out, c, P, f, picF, o = {}) {
-    const mx = (f.x0 + f.x1) / 2, cx = clamp(P.pos[0], f.x0, f.x1), d = hypot(cx - P.pos[0], (f.y0 + f.y1) / 2 - P.pos[1], f.z - P.pos[2]);
+    const mx = (f.x0 + f.x1) / 2, d = deepOf(P, f.z);
     const q0 = P.proj([f.x0, f.y0, f.z]), q1 = P.proj([f.x1, f.y1, f.z]), q2 = P.proj([mx, f.y1, f.z]);
     if (!q0 && !q1 && !q2) return;
     out.push({ d: d + (o.bias || 0), draw: () => {
       c.save(); if (o.a !== undefined) c.globalAlpha *= o.a;
       sheet(c, P, flatAt(f, o.wave || 0), picF, { nu: o.nu || 3, nv: o.nv || 1, back: o.both ? picF : backPic() });
-      // the board's edge, where the flat stops: cream card, a few units thick
-      for (const x of [f.x0, f.x1]) { const a = P.proj([x, f.y1, f.z]), b = P.proj([x, f.y0, f.z]), e = P.proj([x, f.y1, f.z + 5]), g = P.proj([x, f.y0, f.z + 5]); if (a && b && e && g) { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(e[0], e[1]); c.lineTo(g[0], g[1]); c.lineTo(b[0], b[1]); c.closePath(); c.fillStyle = '#d8c9a4'; c.fill(); } }
       o.after?.(); c.restore();
     } });
   }
   // The ground under the town is paper too, a dark printed slate, so the river has something to rise over.
-  function floor1(c, P) {
+  function floor1(c, P, T) {
     const g = (x, z) => P.proj([x, -2, z]), pts = [[-1400, -600], [1400, -600], [1400, 3200], [-1400, 3200]].map(([x, z]) => [x, -2, z]);
-    space.face(c, P, pts, '#2a2f38');
+    space.face(c, P, pts, T > INK0 ? '#232a38' : '#10131c');
   }
 
-  // ---- The river of the dead: a sheet of red water over the whole town, the one thing here that is really in 3D. ----
-  const NX = LITE ? 18 : 28, NZ = LITE ? 22 : 34, CH = LITE ? 3 : 4;
+  // ---- The river of the dead: the one thing here that is really in 3D. Its surface is painted pixel by pixel into a small
+  // picture (no WebGL): each pixel finds its own ripple, and from it what the water mirrors there (sky, moon, the lit
+  // houses, the lanterns, the fire) and how much of its own red shows. The town is then painted far to near, and every
+  // stretch of water between two flats is filled from that picture, so the light runs on unbroken from flat to flat. ----
   // Times of the story, used by the water, the boat and the writing.
-  const K = { 木: 30.6, 火: 44.8, 土: 63.8, 大: 77.6, 天: 86.0, 水: 119.6 }, WAVE0 = 66, SKYUP = 87.2, INK0 = 104.6;
-  const BAN = [{ ch: '木', x: 98, z: 372 }, { ch: '火', x: -98, z: 652 }, { ch: '土', x: 98, z: 932 }, { ch: '天', x: -98, z: 1212 }];
-  const levelAt = T => T < 104 ? lerp(4, 30, rise(T, 6, 18)) + 6 * rise(T, 40, 52) + 10 * rise(T, 92, 100) : lerp(46, -14, rise(T, INK0 + 1, 118.4));
+  const K = { 木: 30.6, 火: 44.8, 土: 63.8, 大: 77.6, 天: 86.0, 水: 119.6 }, WAVE0 = 66, SKYUP = 87.2, INK0 = 105.8;
+  const BAN = [{ ch: '木', x: 116, z: 372 }, { ch: '火', x: -116, z: 652 }, { ch: '土', x: 116, z: 932 }, { ch: '天', x: -116, z: 1212 }], BNW = 88;
+  const MOAT = 1296;
+  const levelAt = T => T < 104 ? lerp(4, 30, rise(T, 6, 18)) + 6 * rise(T, 40, 52) + 10 * rise(T, 92, 100) : lerp(46, 26, rise(T, INK0, 114));
+  // The last character draws the river in like a cloth: its tail leaves the far end of the town and runs up to the moat.
+  const tailZ = T => T < INK0 ? -9000 : lerp(-900, MOAT + 10, go(T, INK0, 118.2) ** 0.8);
   // The wave behind the boat: where its crest is and how tall. 大 makes it bigger; 天 lifts it away into the sky.
-  const waveZ = T => T < WAVE0 ? 700 : lerp(lerp(840, 980, rise(T, WAVE0, 76)), 1080, rise(T, 78, 85)) - 120 * rise(T, SKYUP, 96);
-  const waveA = T => (T < WAVE0 ? 0 : 200 * rise(T, WAVE0, 75) + 150 * rise(T, K.大 + 0.2, K.大 + 3.4)) * (1 - 0.92 * rise(T, SKYUP, 95.5));
+  const waveZ = T => T < WAVE0 ? 700 : lerp(lerp(790, 850, rise(T, WAVE0, 76)), 900, rise(T, 78, 85)) - 160 * rise(T, SKYUP, 96);
+  const waveA = T => (T < WAVE0 ? 0 : 210 * rise(T, WAVE0, 75) + 170 * rise(T, K.大 + 0.2, K.大 + 3.4)) * (1 - rise(T, SKYUP, 95.5));
   function heightAt(x, z, T) {
-    let y = levelAt(T) + 5 * sin(0.012 * x + 0.9 * T) + 4 * sin(0.017 * z - 1.3 * T) + 3 * sin(0.02 * (x + z) + 2.1 * T);
+    const tail = tailZ(T); if (z < tail - 130 && z < MOAT) return 0;
+    let y = levelAt(T) + 4.4 * sin(0.013 * x + 0.021 * z - 1.5 * T) + 3.4 * sin(0.031 * z - 0.012 * x - 1.9 * T) + 2.2 * sin(0.045 * x + 0.02 * z + 1.7 * T);
     if (T < 16) for (let r = 0; r < ROWS.length; r++) { const dz = z - ROWS[r] - 30; y += 16 * hold(T, 5 + r * 0.7, 8 + r * 0.7, 12, 16) * exp(-dz * dz / 2400); }
     // 木 holds it back: it piles up behind the tree and falls away in front
     const tr = rise(T, K.木, K.木 + 2.4) * (1 - rise(T, 50, 58)); if (tr) y += tr * 30 * (1 / (1 + exp((z - BAN[0].z) / 30)) - 0.4);
     const fr = rise(T, K.火, K.火 + 1.6) * (1 - rise(T, 56, 62)); if (fr) { const dz = z - BAN[1].z - 30; y -= fr * 26 * exp(-dz * dz / 16000); }
-    const wa = waveA(T); if (wa > 0) { const d = z - waveZ(T), s = d < 0 ? 260 : 80; y += wa * exp(-d * d / (s * s)) * (1 + 0.12 * sin(x * 0.02 + T * 2)); if (d > 0) y += wa * 0.06 * exp(-d / 60) * sin(x * 0.05 - T * 6); }
-    // the earth bank holds the river behind it until the wave climbs over
-    const er = rise(T, K.土, K.土 + 2) * (1 - rise(T, 74, 80)); if (er && z > BAN[2].z + 40) y -= er * 14 * unit((z - BAN[2].z - 40) / 80);
-    // the last character drinks the river up: the town drains and only the moat before the gate stays
-    if (T > 112) { const m = rise(T, K.水, K.水 + 3); if (z > GZ - 260) y = lerp(y, 6 + 1.2 * sin(0.03 * x + T), m); }
+    // it heaps up under the wave, and a swell runs on ahead of it
+    const wa = waveA(T); if (wa > 0) { const d = z - waveZ(T); y += wa * 0.1 * exp(-d * d / 26000) + (d > 0 ? wa * 0.045 * exp(-d / 170) * sin(d * 0.04 - T * 2.6) : 0); }
+    if (T > INK0) {
+      const m = rise(T, 110, 121); if (z > MOAT) y = lerp(y, 7 + 0.7 * sin(0.03 * x + T) + 0.5 * sin(0.05 * z - 1.2 * T), m);
+      else y = max(0, y * unit((z - tail + 130) / 130) ** 0.6 * (1 - rise(T, 117.2, 118.4)) + 12 * exp(-(((z - tail) / 60) ** 2)) * (1 - rise(T, 117, 118.2)));
+    }
     return y;
   }
-  // The water is sampled on a grid that rides with the camera: fine close to the lens, coarse far off, so it stays smooth.
-  const GXs = list(NX + 1, i => { const s = i / NX * 2 - 1; return s * (0.7 + 0.5 * s * s); }), GZs = list(NZ + 1, j => { const t = j / NZ; return -50 + 160 * t + 3900 * t * t; });
-  const GV = list((NX + 1) * (NZ + 1), () => [0, 0, 0]); let gT = -1, gP = null;
-  function heights(T, P) {
-    if (T === gT && P === gP) return; gT = T; gP = P; const sy = sin(P.yaw), cy = cos(P.yaw), cx = P.pos[0], cz = P.pos[2];
-    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const v = GV[j * (NX + 1) + i], w = GXs[i] * (abs(GZs[j]) + 90) * 1.9, x = cx + cy * w + sy * GZs[j], z = cz - sy * w + cy * GZs[j]; v[0] = x; v[2] = z; v[1] = heightAt(x, z, T); }
+  // How red the water is: dark night water at first, red from the gaps out; at the end the moat gives up its last red to the brush.
+  function redAt(x, z, T) {
+    if (T < 20) { let d = 1e9; for (const z0 of ROWS) d = min(d, abs(z - z0 - 30)); return unit((T - 5.4) / 3.4 - d / 260 - abs(x) / 3000); }
+    return T < 115 ? 1 : 1 - rise(T, K.水 - 3.4 + max(0, 5 - hypot(x, z - 1500) / 150) * 0.55, K.水 + 0.6 + max(0, 5 - hypot(x, z - 1500) / 150) * 0.35);
   }
   const MOON = norm([-0.62, 0.6, 0.51]);
-  // Its colour: red by default, clear night water where the last character has turned the moat into water.
-  function waterOut(out, c, P, T, boat) {
-    heights(T, P); const row = NX + 1, clean = rise(T, K.水 + 0.4, K.水 + 4), lamp = boat.lamp, red = T < 108 ? 1 : 1 - rise(T, 108, 118) * 0.3;
-    for (let j = 0; j < NZ; j++) for (let i0 = 0; i0 < NX; i0 += CH) {
-      const i1 = min(NX, i0 + CH), A0 = GV[j * row + i0], A1 = GV[(j + 1) * row + i1], m0 = mid(A0, A1, 0.5);
-      if (A0[1] < -8 && A1[1] < -8 && GV[j * row + i1][1] < -8) continue;
-      if (!P.proj(A0) && !P.proj(A1) && !P.proj(GV[(j + 1) * row + i0]) && !P.proj(GV[j * row + i1])) continue;
-      out.push({ d: away(P, m0) + 20, draw: () => {
-        for (let i = i0; i < i1; i++) {
-          const a = GV[j * row + i], b = GV[j * row + i + 1], e = GV[(j + 1) * row + i + 1], g = GV[(j + 1) * row + i];
-          if (a[1] < -6 && b[1] < -6 && e[1] < -6 && g[1] < -6) continue;
-          const qa = P.proj(a), qb = P.proj(b), qe = P.proj(e), qg = P.proj(g), near = !qa || !qb || !qe || !qg || qa[2] < 40 || qb[2] < 40 || qe[2] < 40 || qg[2] < 40;
-          if (near && P.view(a)[2] < 6 && P.view(b)[2] < 6 && P.view(e)[2] < 6 && P.view(g)[2] < 6) continue;
-          let n = norm(cross(sub(g, a), sub(b, a))); if (n[1] < 0) n = [-n[0], -n[1], -n[2]]; const m = mid(mid(a, b, 0.5), mid(g, e, 0.5), 0.5), v = norm(sub(P.pos, m));
-          const hh = norm(add(MOON, v)), sp = max(0, dot(n, hh)) ** 240, df = max(0, dot(n, MOON)), steep = 1 - n[1], lp = sub(lamp, m), ld = hypot(...lp), ls = max(0, dot(n, norm(add(norm(lp), v)))) ** 40 * 120 / (ld + 80);
-          let dzr = 1e9; for (const z0 of ROWS) dzr = min(dzr, abs(m[2] - z0 - 30)); const redd = T > 20 ? 1 : unit((T - 5.4) / 4 - dzr / 260 - abs(m[0]) / 3000), crest = waveA(T) > 30 ? unit((m[1] - levelAt(T)) / waveA(T) - 0.72) * 3 : 0;
-          const k = unit(0.22 + 0.5 * df + 0.25 * steep), cl = abs(m[2] - GZ + 120) < 200 ? clean : 0, A = cl ? mixC(RED, CLEAR, cl) : redd < 1 ? mixC(CLEAR, RED, redd) : RED;
-          const r = A.deep[0] + (A.mid[0] - A.deep[0]) * k + (A.lit[0] - A.mid[0]) * sp * 1.6 + 200 * ls + (A.foam[0] - A.mid[0]) * unit(crest) * 0.55;
-          const gg = A.deep[1] + (A.mid[1] - A.deep[1]) * k + (A.lit[1] - A.mid[1]) * sp * 1.6 + 120 * ls + (A.foam[1] - A.mid[1]) * unit(crest) * 0.55;
-          const bb = A.deep[2] + (A.mid[2] - A.deep[2]) * k + (A.lit[2] - A.mid[2]) * sp * 1.6 + 60 * ls + (A.foam[2] - A.mid[2]) * unit(crest) * 0.55;
-          const col = 'rgb(' + (min(255, r * red + (1 - red) * 90) | 0) + ',' + (min(255, gg) | 0) + ',' + (min(255, bb) | 0) + ')';
-          if (near) { space.face(c, P, [a, b, e, g], col, col, 1.1); continue; } c.beginPath(); c.moveTo(qa[0], qa[1]); c.lineTo(qb[0], qb[1]); c.lineTo(qe[0], qe[1]); c.lineTo(qg[0], qg[1]); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 1.1; c.strokeStyle = col; c.stroke();
+  // A tile of ripples: its slopes across and along, and its height, from waves that all fit the tile.
+  const RT = 256, ripples = lazy(() => {
+    const gx = new Float32Array(RT * RT), gz = new Float32Array(RT * RT), h = new Float32Array(RT * RT), W = list(20, i => { const a = (noise(i + 2) - 0.5) * 2.5 + (i % 5 === 0 ? 1.4 : 0), k = 2 + 13 * noise(i + 40) ** 1.5; return { u: round(k * sin(a)), v: round(k * cos(a)) || 1, p: noise(i + 60) * tau }; });
+    for (const w of W) { const kk = hypot(w.u, w.v), am = 1 / kk; for (let j = 0; j < RT; j++) for (let i = 0; i < RT; i++) { const t = (w.u * i + w.v * j) / RT * tau + w.p, e = exp(1.3 * (sin(t) - 1)), n = j * RT + i; h[n] += am * e; const s = 1.3 * cos(t) * e / kk; gx[n] += s * w.u; gz[n] += s * w.v; } }
+    return { gx, gz, h };
+  });
+  // Small copies of what stands in the water, to mirror: [r, g, b, a] of each point.
+  const thumb = (pic, w, h) => { const t = texture(w, h, c => c.drawImage(pic, 0, 0, w, h)); return { w, h, d: t.getContext('2d').getImageData(0, 0, w, h).data }; };
+  const thumbs = new Map(), thumbOf = (pic, w, h) => { let t = thumbs.get(pic); if (!t) thumbs.set(pic, t = thumb(pic, w, h)); return t; };
+  let gateT = null, gateAtT = -9;
+  function gateThumb(T) {
+    const k = T < 106 ? 0 : T > 122 ? 1e3 : floor(T * 4); if (gateT && k === gateAtT) return gateT; gateAtT = k; const w = 128, h = 80;
+    const t = texture(w, h, c => { c.drawImage(gatePic(), 0, 0, w, h); if (T > 106) { const pr = progress(WRITE[4], T), F1 = { proj: p => [p[0], p[1], 1], f: 1 }; pathOf().水.forEach((st, i) => pr[i] > 0 && strokeInk(c, F1, (u, v) => [(512 + 236 * u) / 1024 * w, (398 + 182 * v) / 640 * h], st, pr[i], '#d01424', 0)); } });
+    return gateT = { w, h, d: t.getContext('2d').getImageData(0, 0, w, h).data };
+  }
+  function mirrors(T) {
+    const L = [...FLATS, ...SIDE].map(f => ({ z: f.z, x0: f.x0, x1: f.x1, y0: f.y0, y1: f.y1, t: thumbOf(pic(f.kind, f.seed), 96, 32) }));
+    L.push({ ...GATE, t: gateThumb(T) }, { ...CASTLE, t: thumbOf(castlePic(), 128, 72) });
+    if (giantPic && T > LAND - 0.4) L.push({ ...GIANT1, t: thumbOf(giantPic, 60, 84) });
+    return L.sort((a, b) => a.z - b.z);
+  }
+  // The picture itself. Sheets of points go in (the river round the camera, the wave), nearest first; a depth test keeps the front one.
+  const UX = LITE ? 7.4 : 5, UY = LITE ? 5.6 : 3.8, AT = 11; let wet0 = null;
+  function basin(X, Y) {
+    const ex = X * 1.06 + 20, ey = Y * 1.04 + 20, w = Math.ceil(2 * ex / UX), h = Math.ceil(2 * ey / UY); if (wet0 && wet0.w === w && wet0.h === h) return wet0;
+    const cv = root.document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), im = g.createImageData(w, h);
+    return wet0 = { cv, g, im, w, h, ex, ey, px: new Uint32Array(im.data.buffer), zb: new Float32Array(w * h), pat: null };
+  }
+  const mesh = (nx, nz) => ({ nx, nz, v: list((nx + 1) * (nz + 1), () => new Float64Array(AT + 3)) });
+  // v: x y z, normal, foam (below 0: calm), red, then view x y z.
+  function normals(M) {
+    const r = M.nx + 1, V = M.v; for (let j = 0; j <= M.nz; j++) for (let i = 0; i <= M.nx; i++) { const a = V[j * r + max(0, i - 1)], b = V[j * r + min(M.nx, i + 1)], e = V[max(0, j - 1) * r + i], g = V[min(M.nz, j + 1) * r + i], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = g[0] - e[0], vy = g[1] - e[1], vz = g[2] - e[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (M.up && y < 0 || M.flip) { x = -x; y = -y; z = -z; } const l = hypot(x, y, z) || 1, v = V[j * r + i]; v[3] = x / l; v[4] = y / l; v[5] = z / l; }
+  }
+  const SX = LITE ? 22 : 30, SZ = LITE ? 30 : 40, SEA = { ...mesh(SX, SZ), up: true }, GXs = list(SX + 1, i => { const s = i / SX * 2 - 1; return s * (0.55 + 0.45 * s * s); }), GZs = list(SZ + 1, j => { const t = j / SZ; return -60 + 210 * t + 700 * t * t + 7000 * t ** 5; });
+  function seaMesh(T, P) {
+    const sy = sin(P.yaw), cy = cos(P.yaw), [cx, , cz] = P.pos, r = SX + 1, tail = tailZ(T);
+    for (let j = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++) { const v = SEA.v[j * r + i], w = GXs[i] * (abs(GZs[j]) + 110) * 1.7, x = cx + cy * w + sy * GZs[j], z = cz - sy * w + cy * GZs[j]; v[0] = x; v[1] = heightAt(x, z, T); v[2] = z; v[7] = redAt(x, z, T); v[6] = z < tail - 100 && z < MOAT ? -0.86 : T > 116 && z > MOAT ? -0.62 * rise(T, 116, 121) : T > INK0 ? 0.9 * exp(-(((z - tail) / 50) ** 2)) * (1 - rise(T, 116.5, 118.2)) : 0; }
+    normals(SEA); return SEA;
+  }
+  // The wave: a wall of water that leans over the town. Its section goes up the back, over the crest, round the lip and down the hollow face.
+  const WX = LITE ? 26 : 40, WS = LITE ? 18 : 26, WAVE = mesh(WX, WS), SECT = route([[0, [-2.2, -0.12]], [1, [-1.3, 0.24]], [2, [-0.62, 0.72]], [3, [-0.12, 0.98]], [4, [0.2, 1.0]], [5, [0.47, 0.86]], [6, [0.52, 0.68]], [7, [0.34, 0.62]], [8, [0.16, 0.44]], [9, [0.14, 0.24]], [10, [0.34, 0.07]], [11, [0.8, -0.12]]]), HILL = route([[0, [-2.2, -0.12]], [2, [-1, 0.42]], [4, [-0.1, 0.94]], [5, [0.06, 0.92]], [7, [0.3, 0.6]], [9, [0.6, 0.22]], [11, [1.1, -0.12]]]);
+  const waveH = (x, T) => waveA(T) * (1 + 0.13 * sin(x * 0.0063 + T * 0.35 + 1) + 0.08 * sin(x * 0.017 - T * 0.5) - 0.2 * unit((abs(x) - 420) / 700)), curlAt = (x, T) => unit(rise(T, WAVE0 + 1, WAVE0 + 7) * (0.72 + 0.34 * sin(x * 0.009 + T * 0.42)) - 0.5 * rise(T, SKYUP, SKYUP + 3));
+  function waveAt(x, s, T) { const a = SECT(s * 11), b = HILL(s * 11), k = curlAt(x, T), A = waveH(x, T); return [x, levelAt(T) + A * lerp(b[1], a[1], k) + 3 * sin(x * 0.05 + s * 9 - T * 2), waveZ(T) + 34 * sin(x * 0.005 + 0.8) + A * 0.62 * lerp(b[0], a[0], k)]; }
+  function waveMesh(T) {
+    const r = WX + 1; for (let j = 0; j <= WS; j++) for (let i = 0; i <= WX; i++) { const v = WAVE.v[j * r + i], s = j / WS, p = waveAt(-1050 + 2100 * i / WX, s, T); v[0] = p[0]; v[1] = p[1]; v[2] = p[2]; v[6] = 1.3 * exp(-(((s * 11 - 5) / 1.5) ** 2)) + 0.6 * unit((s * 11 - 9.4) / 1.6); v[7] = 1; }
+    WAVE.flip = false; normals(WAVE); const m = WAVE.v[round(WS * 0.36) * r + (WX >> 1)]; if (m[4] < 0) for (const v of WAVE.v) { v[3] = -v[3]; v[4] = -v[4]; v[5] = -v[5]; } return WAVE;
+  }
+  const RIVER = { deep: [30, 0, 7], mid: [172, 10, 26], glow: [255, 74, 44] }, NIGHT = { deep: [5, 16, 38], mid: [26, 66, 104], glow: [96, 160, 190] };
+  function riverPic(T, X, Y, P, lamps1) {
+    const W = basin(X, Y), { w, h, ex, ey, px, zb, g, im } = W, { gx, gz, h: hh } = ripples(), M = mirrors(T), nM = M.length, Mi = new Int16Array(420), [cx, cy, cz] = P.pos, cY = cos(P.yaw), sY = sin(P.yaw), cp = cos(P.pitch), sp = sin(P.pitch), nL = lamps1.length;
+    for (let k = 0, m = 0; k < 420; k++) { while (m < nM && M[m].z < k * 10 - 600) m++; Mi[k] = m; }
+    zb.fill(0); px.fill(0);
+    const N1 = 5, st = list(8, () => new Float64Array(AT)), warm = T > 130 ? 0.6 : 1;
+    const put = (v, o) => { const q = 1 / v[13]; o[0] = (P.f * v[11] * q + ex) / UX; o[1] = (-P.f * v[12] * q + ey) / UY; o[2] = q; for (let k = 0; k < 8; k++) o[3 + k] = v[k] * q; };
+    const G = new Float64Array(AT), H = new Float64Array(AT);
+    function tri(a, b, e) {
+      const x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = e[0] - a[0], y2 = e[1] - a[1], ar = x1 * y2 - x2 * y1; if (abs(ar) < 1e-6) return;
+      const lo = max(0, Math.ceil(min(a[1], b[1], e[1]) - 0.5)), hi = min(h - 1, floor(max(a[1], b[1], e[1]) - 0.5)), lf = min(a[0], b[0], e[0]), rt = max(a[0], b[0], e[0]); if (lo > hi || rt < 0 || lf > w) return;
+      for (let k = 2; k < AT; k++) { const d1 = b[k] - a[k], d2 = e[k] - a[k]; G[k] = (d1 * y2 - d2 * y1) / ar; H[k] = (d2 * x1 - d1 * x2) / ar; }
+      for (let y = lo; y <= hi; y++) {
+        const yc = y + 0.5; let l = 1e9, r = -1e9;
+        for (let k = 0; k < 3; k++) { const p = k === 0 ? a : k === 1 ? b : e, q = k === 0 ? b : k === 1 ? e : a; if ((p[1] <= yc) !== (q[1] <= yc)) { const t = p[0] + (yc - p[1]) / (q[1] - p[1]) * (q[0] - p[0]); if (t < l) l = t; if (t > r) r = t; } }
+        const xa = max(0, Math.ceil(l - 0.5)), xb = min(w - 1, floor(r - 0.5)), dy = yc - a[1];
+        for (let x = xa, n = y * w + xa; x <= xb; x++, n++) {
+          const dx = x + 0.5 - a[0], q = a[2] + G[2] * dx + H[2] * dy; if (q <= zb[n]) continue; zb[n] = q; const iq = 1 / q;
+          const wx = (a[3] + G[3] * dx + H[3] * dy) * iq, wy = (a[4] + G[4] * dx + H[4] * dy) * iq, wz = (a[5] + G[5] * dx + H[5] * dy) * iq, foam = (a[9] + G[9] * dx + H[9] * dy) * iq, red = (a[10] + G[10] * dx + H[10] * dy) * iq;
+          let nx = (a[6] + G[6] * dx + H[6] * dy) * iq, ny = (a[7] + G[7] * dx + H[7] * dy) * iq, nz = (a[8] + G[8] * dx + H[8] * dy) * iq;
+          let vx = cx - wx, vy = cy - wy, vz = cz - wz; const D = sqrt(vx * vx + vy * vy + vz * vz), iD = 1 / D; vx *= iD; vy *= iD; vz *= iD;
+          // two tiles of ripples slide over each other with the current; far off they flatten, so nothing crawls
+          const steep = 1 - (ny > 0 ? ny : 0), calm = foam < 0 ? 1 + foam : 1, tz = wz + steep * wy * 1.4, i1 = ((((tz * 1.35 - T * 34) | 0) & 255) << 8) | ((wx * 1.35 + 9 * sin(wz * 0.02) | 0) & 255), i2 = ((((tz * 3.9 + wx * 1.6 - T * 58) | 0) & 255) << 8) | ((wx * 3.6 - wz * 1.3 + T * 17 | 0) & 255), am = calm * 0.17 / (1 + D * 0.0022), am2 = am * 0.62 / (1 + D * D * 0.00002), am3 = D < 420 ? am * 0.5 * (1 - D / 420) : 0, i3 = am3 ? ((((tz * 9.7 - wx * 3.1 - T * 60) | 0) & 255) << 8) | ((wx * 9.1 + wz * 2.7 | 0) & 255) : 0;
+          nx -= gx[i1] * am + (gx[i2] * 0.9 + gz[i2] * 0.4) * am2 + gx[i3] * am3; nz -= gz[i1] * am + (gz[i2] * 0.9 - gx[i2] * 0.35) * am2 + gz[i3] * am3; const nl = 1 / sqrt(nx * nx + ny * ny + nz * nz); nx *= nl; ny *= nl; nz *= nl;
+          let nv = nx * vx + ny * vy + nz * vz; if (nv < 0.03) nv = 0.03; const rx = 2 * nv * nx - vx, ry0 = 2 * nv * ny - vy, rz = 2 * nv * nz - vz, ry = ry0 < 0.01 ? 0.01 + abs(ry0) * 0.5 : ry0, f1 = 1 - nv, F = 0.05 + 0.85 * f1 * f1 * f1 * (0.4 + 0.6 * f1);
+          // what it mirrors: the sky, or the first thing standing in the way
+          const e1 = min(1, ry * 1.5), se = sqrt(e1); let mr = 150 - 132 * se, mg = 160 - 132 * se, mb = 186 - 130 * se, hit = 0, lit = 1;
+          if (rz > 0.04 || rz < -0.04) { let m = Mi[max(0, min(419, ((wz + 600) * 0.1 | 0)))]; const up = rz > 0; if (up) while (m < nM && M[m].z <= wz + 1) m++; else m--; for (let k = 0; k < 6 && m >= 0 && m < nM; k++, m += up ? 1 : -1) { const o = M[m], t = (o.z - wz) / rz; if (t > 1500) break; const xh = wx + rx * t, yh = wy + ry * t; if (xh < o.x0 || xh > o.x1 || yh > o.y1 || yh < o.y0) continue; const tt = o.t, c4 = ((((o.y1 - yh) / (o.y1 - o.y0) * tt.h) | 0) * tt.w + ((xh - o.x0) / (o.x1 - o.x0) * tt.w | 0)) * 4, d = tt.d; if (d[c4 + 3] < 120) continue; mr = d[c4] * 0.8; mg = d[c4 + 1] * 0.72; mb = d[c4 + 2] * 0.62; hit = 1; break; } }
+          const cr = red < 0 ? 0 : red > 1 ? 1 : red, tg = 1 - 0.5 * cr, tb = 1 - 0.52 * cr;
+          // its own colour: dark in the troughs, lit through where it is thin, on the crests and the steep faces
+          let k = 0.14 + 0.32 * max(0, nx * MOON[0] + ny * MOON[1] + nz * MOON[2]) + 0.26 * hh[i1] * calm * 0.5 + 0.3 * steep * (nz * 0.5 + 0.5), foamy = 0;
+          if (foam > 0.02) { const fm = foam * (0.45 + 0.6 * hh[i2] + 0.5 * hh[i1]) - 0.62; if (fm > 0) foamy = min(1, fm * 3); k += foam * 0.24; } if (k > 1) k = 1;
+          const A = RIVER, B = NIGHT, c1 = 1 - cr; let R1 = (A.deep[0] + (A.mid[0] - A.deep[0]) * k) * cr + (B.deep[0] + (B.mid[0] - B.deep[0]) * k) * c1, G1 = (A.deep[1] + (A.mid[1] - A.deep[1]) * k) * cr + (B.deep[1] + (B.mid[1] - B.deep[1]) * k) * c1, B1 = (A.deep[2] + (A.mid[2] - A.deep[2]) * k) * cr + (B.deep[2] + (B.mid[2] - B.deep[2]) * k) * c1;
+          R1 += (mr - R1) * F; G1 += (mg * tg - G1) * F; B1 += (mb * tb - B1) * F;
+          // the moon, broken into glints, then each lamp the same way
+          let s = rx * MOON[0] + ry * MOON[1] + rz * MOON[2]; if (s > 0.8 && !hit) { s *= s; s *= s; s *= s; s *= s; const s2 = s * s, s3 = s2 * s2, sg = (s3 * s3 * 1.1 + s3 * 0.3 + s * 0.05) * calm; R1 += 255 * sg; G1 += 226 * sg * (0.7 + 0.3 * c1); B1 += 196 * sg * (0.7 + 0.3 * c1); }
+          for (let m = 0; m < nL; m++) { const L = lamps1[m], lx = L.at[0] - wx, ly = L.at[1] - wy, lz = L.at[2] - wz, ld = sqrt(lx * lx + ly * ly + lz * lz); let c0 = (rx * lx + ry * ly + rz * lz) / ld; const near = L.p * L.r / (L.r + ld), wash = 0.07 * near * near * max(0, (nx * lx + ny * ly + nz * lz) / ld); let q2 = 0; if (c0 > 0.6) { c0 *= c0; c0 *= c0; c0 *= c0; const c8 = c0 * c0, cc = c8 * c8; q2 = (cc * cc * 1.25 + c8 * 0.13) * near; } const u = q2 + wash; R1 += L.c[0] * u; G1 += L.c[1] * u; B1 += L.c[2] * u; }
+          if (foamy) { R1 += (255 - R1) * foamy * 0.86; G1 += ((250 - 78 * cr) - G1) * foamy * 0.86; B1 += ((250 - 88 * cr) - B1) * foamy * 0.86; }
+          px[n] = -16777216 | (B1 > 255 ? 255 : B1) << 16 | (G1 > 255 ? 255 : G1) << 8 | (R1 > 255 ? 255 : R1);
         }
+      }
+    }
+    const quad = (a, b, e, q) => {
+      const V = [a, b, e, q]; let n = 0; for (const v of V) if (v[13] > N1) n++; if (!n) return;
+      if (n === 4) { V.forEach((v, i) => put(v, st[i])); tri(st[0], st[1], st[2]); tri(st[0], st[2], st[3]); return; }
+      const o = []; for (let i = 0; i < 4; i++) { const p = V[i], r = V[(i + 1) % 4], ip = p[13] > N1, ir = r[13] > N1; if (ip) o.push(p); if (ip !== ir) { const u = (N1 + 0.01 - p[13]) / (r[13] - p[13]); o.push(p.map((v, k) => v + (r[k] - v) * u)); } }
+      o.forEach((v, i) => put(v, st[i])); for (let i = 1; i < o.length - 1; i++) tri(st[0], st[i], st[i + 1]);
+    };
+    const run = m => { const r = m.nx + 1; for (const v of m.v) { const dx = v[0] - cx, dy = v[1] - cy, dz = v[2] - cz, z1 = dx * sY + dz * cY; v[11] = dx * cY - dz * sY; v[12] = dy * cp - z1 * sp; v[13] = dy * sp + z1 * cp; } for (let j = 0; j < m.nz; j++) for (let i = 0; i < m.nx; i++) quad(m.v[j * r + i], m.v[j * r + i + 1], m.v[(j + 1) * r + i + 1], m.v[(j + 1) * r + i]); };
+    if (waveA(T) > 4) run(waveMesh(T)); run(seaMesh(T, P));
+    // the edge of the picture's water grows by a few points, so a silhouette filled from it has no holes
+    for (let y = h - 2; y >= 0; y--) for (let n = y * w, e = n + w; n < e; n++) if (!px[n]) px[n] = px[n + w];
+    for (let y = 1; y < h; y++) for (let n = y * w, e = n + w; n < e; n++) if (!px[n]) px[n] = px[n - w];
+    g.putImageData(im, 0, 0); return W;
+  }
+  const waterFill = (c, W) => { const p = c.createPattern(W.cv, 'no-repeat'); p.setTransform(new root.DOMMatrix([UX, 0, 0, UY, -W.ex, -W.ey])); return p; };
+  // Far to near goes by distance along the street: every flat faces down it, so that order is right for all of them.
+  const deepOf = (P, z) => abs(z - P.pos[2]);
+  const EDGE = LITE ? [-6000, -1400, -520, -220, -80, 0, 80, 220, 520, 1400, 6000] : [-6000, -1800, -800, -440, -240, -120, -50, 0, 50, 120, 240, 440, 800, 1800, 6000];
+  let cuts = null; const cutZ = () => cuts ||= [...new Set([-2600, -1200, -700, 1700, 1780, 1900, 2200, 2700, 3600, 5200, 9000, MOAT, ...[...FLATS, ...SIDE, GATE].map(f => f.z), ...BAN.map(b => b.z), ...list(LITE ? 17 : 27, i => -500 + i * (LITE ? 130 : 82))])].sort((a, b) => a - b);
+  function waterOut(out, c, P, T, W) {
+    const Z = cutZ(), fill = waterFill(c, W), cz = P.pos[2], tail = tailZ(T), E = z => EDGE.map(e => { const x = P.pos[0] + e; return [x, heightAt(x, z, T), z]; }); let last = null, lz = 0;
+    for (let i = 0; i < Z.length - 1; i++) {
+      const z0 = Z[i], z1 = Z[i + 1], far1 = abs(z0 - cz) > abs(z1 - cz) ? z0 : z1; if (z1 <= MOAT && (z1 < tail - 125 || T > 118.4)) { groundOut(out, c, P, T, z0, z1, fill); continue; }
+      const push = far1 === z1 ? 3 : -3, near = last && lz === z0 && far1 === z1 ? last : E(far1 === z1 ? z0 : z0 + push), back = E(far1 === z1 ? z1 + push : z1); last = far1 === z1 ? null : null; lz = z1;
+      out.push({ d: deepOf(P, (z0 + z1) / 2), draw: () => {
+        space.face(c, P, [...near, ...back.reverse()], fill);
+        for (const f of [...FLATS, ...SIDE]) if (f.z === far1) lap(c, P, T, f.x0, f.x1, f.z, push > 0 ? -1 : 1);
+        if (GATE.z === far1) lap(c, P, T, GATE.x0, GATE.x1, GATE.z, push > 0 ? -1 : 1);
       } });
     }
   }
-  const mixC = (A, B, u) => ({ deep: A.deep.map((v, i) => lerp(v, B.deep[i], u)), mid: A.mid.map((v, i) => lerp(v, B.mid[i], u)), lit: A.lit.map((v, i) => lerp(v, B.lit[i], u)), foam: A.foam.map((v, i) => lerp(v, B.foam[i], u)) });
+  // Foam where the water laps at a flat: a broken pale line along the paper, and a second one that slides out from it.
+  function lap(c, P, T, x0, x1, z, s) {
+    if (T < 5 || abs(z - P.pos[2]) > 1100) return; const a = max(x0, P.pos[0] - 620), b = min(x1, P.pos[0] + 620); if (b <= a) return; const n = max(4, round((b - a) / (LITE ? 34 : 22))), red = redAt((a + b) / 2, z, T), col = mixHex('#dff0f8', '#ffb3a4', red);
+    for (const [off, w, al] of [[1.5, 1.5, 0.85], [7 + 3 * sin(T * 1.1 + z), 0.8, 0.5]]) { c.beginPath(); let on = false; for (let i = 0; i <= n; i++) { const x = lerp(a, b, i / n), q = P.proj([x, heightAt(x, z, T) + 0.4, z + s * (off + 2.2 * sin(x * 0.11 + T * 1.6))]); const brk = off > 3 && noise(floor(x / 40) + z) < 0.45; if (!q || brk) { on = false; continue; } on ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); on = true; } c.lineWidth = clamp(w * P.f / max(40, abs(z - P.pos[2])), 0.6, 7); c.strokeStyle = rgba(col, al); c.stroke(); }
+  }
+  const mixHex = (a, b, u) => tint(a, b, u);
+  // The street once the river has left it: a causeway of printed flagstones, wet, with puddles that still hold the sky.
+  function groundOut(out, c, P, T, z0, z1, fill) {
+    if (max(abs(z0 - P.pos[2]), abs(z1 - P.pos[2])) > 2600) return;
+    out.push({ d: deepOf(P, (z0 + z1) / 2) + 0.01, draw: () => {
+      const cx = P.pos[0], near = min(abs(z0 - P.pos[2]), abs(z1 - P.pos[2]));
+      space.face(c, P, [[cx - 6000, 0, z0], [cx + 6000, 0, z0], [cx + 6000, 0, z1 + 3], [cx - 6000, 0, z1 + 3]], '#2b3342');
+      space.face(c, P, [[-78, 0.2, z0], [78, 0.2, z0], [78, 0.2, z1], [-78, 0.2, z1]], '#59616c');
+      if (near < 900) for (let r = Math.ceil(z0 / 34); r * 34 < z1; r++) { const z = r * 34, zb = min(z1, z + 32), n = 4; for (let i = 0; i < n; i++) { const o = (r % 2 ? 0.5 : 0) + 0.3 * (noise(r * 7 + i) - 0.5), xa = clamp(-76 + (i + o - 0.5) * 152 / n + 10, -76, 76), xb = clamp(-76 + (i + 1 + (r % 2 ? 0.5 : 0) + 0.3 * (noise(r * 7 + i + 1) - 0.5) - 0.5) * 152 / n + 8, -76, 76); if (xb - xa < 6) continue; const k = noise(r * 13 + i * 5); space.face(c, P, [[xa, 0.4, z], [xb, 0.4, z + 1], [xb - 1, 0.4, zb], [xa + 1, 0.4, zb - 1]], k > 0.66 ? '#8b919a' : k > 0.33 ? '#777e89' : '#6a717d', near < 500 ? INK : undefined, 1.6); } }
+      for (let i = 0; i < 5; i++) { const k = floor(z0) * 3 + i * 17, x = (noise(k) - 0.5) * (i < 2 ? 130 : 900), z = lerp(z0, z1, 0.5), r = 14 + 34 * noise(k + 3), rz = min((z1 - z0) * 0.5, r * 0.6); space.face(c, P, list(16, j => { const a = j / 16 * tau, q = 1 + 0.18 * sin(a * 3 + k); return [x + cos(a) * r * q, 0.6, z + sin(a) * rz * q]; }), fill, rgba('#cfe0ee', 0.35), 1.2); }
+    } });
+  }
+  // The wave, filled the same way in strips from its back over the lip, with its hands growing out of it as it is painted.
+  function waveOut(out, c, P, T, W) {
+    if (waveA(T) <= 4) return; const fill = waterFill(c, W), n = LITE ? 26 : 40;
+    out.push({ d: deepOf(P, waveZ(T) + waveA(T) * 0.3), draw: () => {
+      let a = null; for (let j = 0; j <= WS; j++) { const b = list(n + 1, i => waveAt(-1050 + 2100 * i / n, j / WS, T)); if (a) space.face(c, P, [...a, ...b.slice().reverse()], fill, fill, 2.5); a = b; }
+      waveHands(c, P, T);
+    } });
+  }
+
+  // ---- Hands of the river: water that has taken the shape of an arm. A few bones in 3D, drawn as wet tapering strokes: a
+  // dark edge, the red, and a lit side. They rise, feel about, close and sink back. ----
+  // o: where it comes up, up (which way the arm grows), fwd (which way the palm bends), s size, len of the arm, curl 0..1, fan, lit 0..1.
+  function riverHand(c, P, o) {
+    const u = norm(o.up), side = norm(cross(u, o.fwd)), f = cross(side, u), s = o.s, at = (p, a, b, d) => [p[0] + (side[0] * a + u[0] * b + f[0] * d) * s, p[1] + (side[1] * a + u[1] * b + f[1] * d) * s, p[2] + (side[2] * a + u[2] * b + f[2] * d) * s];
+    const q0 = P.proj(o.at); if (!q0 || abs(q0[0]) > seen.x1 + 200 || q0[2] < 24) return; const px = P.f / q0[2] * s; if (px < 0.12) return;
+    const L = o.len || 26, cu = o.curl, fa = o.fan ?? 1, w = o.wave || 0, bones = [], bend = (v, a) => [0, cos(a) * v, sin(a) * v];
+    const el = at(o.at, w * 3, L * 0.5, -3), wr = at(o.at, w * 5, L, 2 + 5 * cu), a0 = 0.25 + 0.75 * cu, kn = at(wr, w * 1.5, cos(a0 * 0.6) * 9, sin(a0 * 0.6) * 9);
+    bones.push([[at(o.at, 0, -6, 0), 9.4], [el, 6.2], [wr, 5]]);
+    for (let k = 0; k < 5; k++) { const th = k === 4, sp = th ? 1.5 : (k - 1.5) * 0.36, r = th ? at(wr, 4.4, 2.6, 1) : at(kn, (k - 1.5) * 2.9, 0, 0), l = th ? 5.6 : [6, 7, 6.6, 5][k], pts = [[th ? wr : at(wr, (k - 1.5) * 1.6, 0, 0), 4.6], [r, th ? 3 : 3.3]]; let p = r, a = a0 * 0.7 + (o.tw ? 0.22 * sin(o.tw + k * 0.8) : 0), x = sp * fa; for (let j = 0; j < 3; j++) { a += (th ? 0.35 : 0.72) * cu + 0.06; const d = bend(l * (1 - j * 0.16), a); p = at(p, x * l * (th ? 0.75 : 0.5) * (1 - 0.3 * j), d[1], d[2]); pts.push([p, 2.7 - j * 0.62]); } bones.push(pts); }
+    const Q = bones.map(b => b.map(([p, r]) => { const q = P.proj(p); return q && [q[0], q[1], r * s * P.f / q[2]]; })); if (Q.some(b => b.some(q => !q))) return;
+    const lit = o.lit ?? 0.5, dk = tint('#3a0209', '#6a0712', lit), md = tint('#8c0c1a', '#d3202c', lit), hi = tint('#d8404a', '#ffc2b2', lit);
+    // tapered limbs: each bone a filled quad with round ends, all of one colour in one path
+    const limb = (g, ox, oy) => { c.beginPath(); for (const b of Q) for (let i = 0; i < b.length - 1; i++) { const [x0, y0, r0] = b[i], [x1, y1, r1] = b[i + 1], dx = x1 - x0, dy = y1 - y0, l = hypot(dx, dy) || 1, a = atan2(dy, dx) + PI / 2, R0 = max(0.1, r0 * g), R1 = max(0.1, r1 * g); c.moveTo(x0 + ox * r0 + cos(a) * R0, y0 + oy * r0 + sin(a) * R0); c.arc(x0 + ox * r0, y0 + oy * r0, R0, a, a + PI); c.arc(x1 + ox * r1, y1 + oy * r1, R1, a + PI, a + tau); c.closePath(); if (l < 0) return; } };
+    const base = Q[0][0], tip = Q[2][3] || Q[2][2];
+    const melt = (a, b, d) => { const g = c.createLinearGradient(base[0], base[1], tip[0], tip[1]); g.addColorStop(0, rgba(a, 0)); g.addColorStop(0.16, rgba(a, 0.25)); g.addColorStop(0.42, a); g.addColorStop(0.72, b); g.addColorStop(1, d); return g; };
+    limb(1.22, 0, 0); c.fillStyle = melt('#1c0206', '#1c0206', '#1c0206'); c.fill();
+    limb(1, 0, 0); c.fillStyle = melt(dk, tint(dk, md, 0.6), md); c.fill();
+    if (px > 0.35) { limb(0.56, -0.3, -0.26); c.fillStyle = bokashi(c, base[0], base[1], tip[0], tip[1], [rgba(md, 0), md, tint(md, hi, 0.5)]); c.fill(); limb(0.17, -0.42, -0.4); c.fillStyle = bokashi(c, base[0], base[1], tip[0], tip[1], [rgba(hi, 0), rgba(hi, 0.8), hi]); c.fill(); }
+  }
+  const HANDS = list(LITE ? 34 : 54, i => ({ x: (noise(i + 3) - 0.5) * 1300, z: -200 + noise(i + 7) * 1700, s: 0.5 + 0.4 * noise(i + 1), ph: noise(i + 5) * 9, yaw: noise(i + 8) * tau, t0: 7 + 6 * noise(i + 2) }));
+  function handsOut(out, c, P, T, boat) {
+    const off = T > 104 ? 1 - rise(T, 104, 107) : 1; if (off <= 0) return;
+    for (let i = 0; i < HANDS.length; i++) {
+      const h = HANDS[i]; if (T < h.t0) continue; const cyc = (T - h.t0 + h.ph) % 7.5, up = bump(cyc, 0, 7.5) ** 0.8 * rise(T, h.t0, h.t0 + 2) * off; if (up < 0.04) continue;
+      let x = h.x; if (abs(x) < CANAL + 6 && T > 13) x += 70 * Math.sign(x || 1); if (waveA(T) > 30 && h.z < waveZ(T) + 200) continue;
+      const y = heightAt(x, h.z, T), at = [x, y - 2, h.z]; if (!P.proj(at) || abs(h.z - P.pos[2]) > 1000) continue; const to = T > 13 ? norm([boat.at[0] - x, 0, boat.at[2] - h.z]) : [sin(h.yaw), 0, cos(h.yaw)], sw = sin(T * 1.1 + h.ph);
+      out.push({ d: deepOf(P, h.z) - 4, draw: () => {
+        const q = P.proj([x, y + 0.5, h.z]); if (q) for (const k of [0, 1]) { const r = (7 + 9 * ((T * 0.5 + k * 0.5 + h.ph) % 1)) * h.s * P.f / q[2], tl = max(0.12, (P.pos[1] - y) / q[2]); c.beginPath(); c.ellipse(q[0], q[1], r, r * tl, 0, 0, tau); c.lineWidth = max(0.7, 1.1 * h.s * P.f / q[2]); c.strokeStyle = rgba('#ff9a8a', 0.6 * up * (1 - (T * 0.5 + k * 0.5 + h.ph) % 1)); c.stroke(); }
+        riverHand(c, P, { at, up: [to[0] * 0.35 + 0.2 * sw, 1, to[2] * 0.35], fwd: to, s: h.s, len: 30 * up, curl: 0.25 + 0.55 * unit(0.5 + 0.6 * sin(T * 0.9 + h.ph)) * up, fan: 1.1 - 0.5 * up * unit(sin(T * 0.9 + h.ph)), wave: sw, lit: 0.45, tw: T * 1.7 + h.ph });
+      } });
+    }
+  }
+  // The wave's hands, back to front: arms low on the hollow face, more above them, and a fringe that hangs over the lip like claws of foam.
+  function waveHands(c, P, T) {
+    const A = waveA(T), k = unit(A / 200), big = A / 380; if (k < 0.15) return; const g = rise(T, WAVE0 + 1, WAVE0 + 6) * (1 - rise(T, SKYUP + 1, SKYUP + 6));
+    const row = (n, s0, sz, lit, len, down, seed) => { for (let i = 0; i < n; i++) { const r = noise(i * 3 + seed), x = ((i + 0.5 + 0.7 * (r - 0.5)) / n - 0.5) * 1700, s = s0 + 0.03 * (noise(i + seed + 5) - 0.5) * 2, p = waveAt(x, s, T), ph = r * 9, open = 0.5 + 0.5 * sin(T * 0.8 + ph), grow1 = g * unit(1.4 * g - 0.4 * noise(i + seed + 9) + 0.1); if (abs(x - P.pos[0]) > 900) continue; const dx = clamp((-20 - x) / 700, -0.6, 0.6), cu = curlAt(x, T); riverHand(c, P, { at: p, up: [dx + 0.12 * sin(T + ph), lerp(0.75, down, cu) + 0.1 * sin(T * 0.7 + ph), 0.85], fwd: [dx, -0.9, 0.5], s: sz * (0.75 + 0.5 * noise(i + seed + 2)) * (0.6 + 0.7 * big), len: len * grow1, curl: 0.3 + 0.28 * open, fan: 1.15 - 0.4 * open, wave: sin(T * 0.9 + ph), lit: lit + 0.15 * r, tw: T * 1.3 + ph }); } };
+    const z = LITE ? 0.62 : 1;
+    row(round(16 * z), 0.8, 1.5, 0.12, 30, 0.5, 71); row(round(20 * z), 0.7, 1.7, 0.25, 34, 0.35, 131); row(round(20 * z), 0.36, 1.5, 0.5, 26, 0.9, 211); row(round(26 * z), 0.44, 1.9, 0.7, 30, 0.1, 311); row(round(30 * z), 0.5, 1.7, 0.95, 24, -0.35, 401);
+  }
+
   // Where a flat meets the water the paper soaks dark: a band up from the waterline, drawn on the flat.
   function wet(c, P, f, T) {
     const n = 8; c.beginPath(); for (let i = 0; i <= n; i++) { const x = lerp(f.x0, f.x1, i / n), q = P.proj([x, heightAt(x, f.z, T) + 14, f.z - 1]); if (!q) return; i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }
     for (let i = n; i >= 0; i--) { const x = lerp(f.x0, f.x1, i / n), q = P.proj([x, f.y0, f.z - 1]); if (!q) return; c.lineTo(q[0], q[1]); } c.closePath(); c.fillStyle = rgba('#2a0608', 0.55); c.fill();
-  }
-
-  // ---- Hands in the water. Three shapes (open, grasping, half shut), modelled once; many of them rise, reach and sink. ----
-  const handM = lazy(() => [0, 1, 2].map(k => { const m = mats.paint('#b0141f', { spec: 1.1, gloss: 60, rim: 0.5, emit: 0.12 }), curl = [0.08, 0.95, 0.5][k], fan = [1, 0.35, 0.6][k];
-    const finger = (x, len, a) => { let p = [x, 15, 0], ang = 0; const pts = [p]; for (let i = 0; i < 3; i++) { ang += curl * 0.62; p = add(p, [a * fan * len / 6, len / 3 * cos(ang), -len / 3 * sin(ang)]); pts.push(p); } return tube(pts, 1.7, 5, m); };
-    return join(move(ball(8, m, 8, 5), { at: [0, 8, 0], scale: [1, 1.05, 0.42] }), tube([[0, -16, 0], [0, -2, 0], [0, 4, 0]], 4.4, 6, m), finger(-5, 14, -1.1), finger(-1.7, 17, -0.35), finger(1.7, 16, 0.35), finger(5, 12, 1.1), tube([[6, 3, 0], [11 + 3 * fan, 8, -2 * curl], [13 + 4 * fan, 13, -5 * curl]], 2, 5, m)); }));
-  const HANDS = list(LITE ? 26 : 44, i => ({ x: (noise(i + 3) - 0.5) * 1500, z: -200 + noise(i + 7) * 1900, k: i % 3, s: 0.55 + 0.35 * noise(i + 1), ph: noise(i + 5) * 9, yaw: noise(i + 8) * tau, t0: 8 + 6 * noise(i + 2) }));
-  function handsOut(out, c, P, T, B, boat) {
-    const L = HANDS.length, off = T > 116 ? 1 - rise(T, 112, 117) : 1; if (off <= 0) return;
-    for (let i = 0; i < L; i++) {
-      const h = HANDS[i]; if (T < h.t0) continue; const cyc = (T - h.t0 + h.ph) % 6.5, up = bump(cyc, 0, 6.5) * rise(T, h.t0, h.t0 + 2) * off;
-      // they gather where the boat is, and never come up through a flat
-      let x = h.x, z = h.z + (T > 20 && T < 104 ? (boat.at[2] - 300) * 0.0 : 0); if (abs(x) < CANAL + 10 && T > 20 && T < 50) x += 60 * Math.sign(x || 1);
-      if (up < 0.05) continue; const y = heightAt(x, z, T) - 18 + 30 * up * h.s, q = P.proj([x, y, z]); if (!q) continue;
-      const lean = 0.5 * sin(T * 1.3 + h.ph), R = mul(turn(0, h.yaw + 0.4 * sin(T * 0.6 + i), 0), turn(lean * 0.5 - 0.3, 0, lean * 0.3));
-      out.push({ d: away(P, [x, y, z]) - 4, draw: () => paint(faces(c, P, handM()[h.k], { at: [x, y, z], R, scale: h.s }, B)) });
-    }
-  }
-  // On the wave's front the hands are bigger and many more, all reaching for the boat.
-  function waveHands(out, c, P, T, B) {
-    const A = waveA(T); if (A < 30) return; const zc = waveZ(T), n = LITE ? 12 : 24;
-    for (let i = 0; i < n; i++) {
-      const x = (i / (n - 1) - 0.5) * 1300 + 40 * sin(i * 2.1), up = 0.35 + 0.65 * noise(i + 31), z = zc + 40 + 30 * noise(i + 4), y = heightAt(x, z, T) * (0.55 + 0.4 * up) + 10 * sin(T * 2 + i);
-      if (!P.proj([x, y, z])) continue; const R = mul(turn(0, PI + 0.5 * (noise(i) - 0.5), 0), turn(-0.9 + 0.3 * sin(T * 1.7 + i), 0, 0.3 * sin(T + i)));
-      out.push({ d: away(P, [x, y, z]) - 30, draw: () => paint(faces(c, P, handM()[i % 3], { at: [x, y, z], R, scale: 1.3 + 0.9 * noise(i + 9) * (A / 300) }, B)) });
-    }
   }
 
   // ---- The lantern boat. Bow to +z, the deck at y = 6. The crest rides in the bow, the stagehand stands at the stern. ----
@@ -293,8 +429,8 @@
   const KF = lazy(() => figure('person', { look: KLOOK, drop: ['face'], add: { head: hoodM() } }));
   const KL = { rim: '#a6bcff' };
   // The giant brush, about twice the stagehand's height: a bamboo shaft and a head of hair. Its tip is at y = 0, shaft up +y.
-  const BS = 0.78, BL = 118 * BS, brushM = lazy(() => { const bam = mats.paint('#b89a52', { spec: 0.4 }), knot = mats.paint('#8a6a34'), hair = mats.matte('#2a2220'), wet = mats.paint('#0a0909', { spec: 1, gloss: 60 });
-    return join(move(lathe([[0, 0], [3, 2], [7, 9], [8.4, 16], [7.4, 22], [6, 25]], 12, hair), {}), move(lathe([[0, 0], [2.6, 1.6], [5.6, 6]], 12, wet), {}), tube([[0, 24, 0], [0, BL, 0]], 3.2, 8, bam), ...[44, 70, 96].map(y => move(lathe([[3.3, y], [3.9, y + 1.2], [3.3, y + 2.4]], 8, knot), {})), tube([[0, 25, 0], [0, 28, 0]], 4.6, 8, knot)); });
+  const BS = 0.78, SH = 186, BL = SH * BS, brushM = lazy(() => { const bam = mats.paint('#b89a52', { spec: 0.4 }), knot = mats.paint('#8a6a34'), hair = mats.matte('#2a2220'), wet = mats.paint('#0a0909', { spec: 1, gloss: 60 });
+    return join(move(lathe([[0, 0], [3, 2], [7, 9], [8.4, 16], [7.4, 22], [6, 25]], 12, hair), {}), move(lathe([[0, 0], [2.6, 1.6], [5.6, 6]], 12, wet), {}), tube([[0, 24, 0], [0, SH, 0]], 3, 8, bam), ...[44, 70, 96, 122, 148, 174].map(y => move(lathe([[3.3, y], [3.9, y + 1.2], [3.3, y + 2.4]], 8, knot), {})), tube([[0, 25, 0], [0, 28, 0]], 4.6, 8, knot)); });
   const yawTo = (dx, dz) => atan2(-dx, -dz);
   // Hands driven by what they hold: the arms are turned until each hand is on its grip on the brush.
   const ARMS = [['armR', 0], ['armR', 2], ['foreR', 0], ['armL', 0], ['armL', 2], ['foreL', 0], ['armR', 1], ['armL', 1]];
@@ -337,9 +473,9 @@
 
   // ---- Where the characters are written: a banner (sways, and the last one tears loose) or the castle gate. ----
   const banF = (i, T) => { const b = BAN[i], tr = i === 3 ? rise(T, TEAR, TEAR + 0.7) * (1 - 0.6 * rise(T, 86.4, 90)) : 0;
-    return (u, v) => { const sw = 2.2 * sin(T * 1.1 + i + v * 2) * v, fl = tr * (10 * v * (1 - u) * sin(T * 6.5 + v * 3 + u) + 22 * v * v * (1 - u)); return [b.x - 26 + 52 * u + sw * 0.3 + fl * 0.4, 210 - 146 * v + fl * 0.3 * u, b.z + sw + fl]; }; };
+    const fly = i === 3 ? 1500 * rise(T, 88.4, 93) ** 2 : 0; return (u, v) => { const sw = 2.2 * sin(T * 1.1 + i + v * 2) * v, fl = tr * (10 * v * (1 - u) * sin(T * 6.5 + v * 3 + u) + 22 * v * v * (1 - u)); return [b.x + BNW * (u - 0.5) + sw * 0.3 + fl * 0.4, 206 - 160 * v + fl * 0.3 * u + fly, b.z + sw + fl]; }; };
   const gateAt = (u, v) => flatAt(GATE)(u, v);
-  const charSurf = (w, T) => { if (w.gate) return (u, v) => gateAt((512 + 236 * u) / GATEW, (398 + 182 * v) / GATEH); const f = banF(w.ban, T); return (u, v) => f(0.5 + 0.4 * u, 0.5 + 0.143 * v); };
+  const charSurf = (w, T) => { if (w.gate) return (u, v) => gateAt((512 + 236 * u) / GATEW, (398 + 182 * v) / GATEH); const f = banF(w.ban, T); return (u, v) => f(0.5 + 0.42 * u, 0.55 + 0.42 * BNW / 160 * v); };
   const BW = 0.13;
   // One stroke as wet ink: a filled outline whose width follows the brush, the dry stretch of 土 as loose bristle marks.
   function strokeInk(c, P, S, st, p, col, sheen, dry) {
@@ -364,13 +500,15 @@
     if (lit > 0.01) lay(c, () => { sts.forEach((st, k) => { if (pr[k] <= 0) return; for (let i = 0; i <= 12; i++) { const q = strokePt(st, i / 12 * pr[k]), s = P.proj(S(q[0], q[1])); if (s) glow(c, s[0], s[1], min(red ? 140 : 60, (red ? 60 : 16) * P.f / s[2]), big > 0.3 ? '#ff5030' : GOLD, lit * (red ? 0.32 : 0.5)); } }); });
   }
   // Banners, their poles and cross bars, standing in front of the samurai houses.
-  const poleM = lazy(() => BAN.map(b => { const s = Math.sign(b.x), dk = mats.paint('#2a1c12'); return join(tube([[b.x + s * 28, -60, b.z], [b.x + s * 28, 224, b.z]], 2.4, 6, dk), tube([[b.x + s * 30, 211, b.z], [b.x - s * 30, 211, b.z]], 1.7, 5, dk), move(ball(4, mats.metal('#c9a24a'), 8, 5), { at: [b.x + s * 28, 226, b.z] })); }));
+  const poleM = lazy(() => BAN.map(b => { const s = Math.sign(b.x), dk = mats.paint('#2a1c12'); return join(tube([[b.x + s * 47, -60, b.z], [b.x + s * 47, 222, b.z]], 2.8, 6, dk), tube([[b.x + s * 49, 207, b.z], [b.x - s * 48, 207, b.z]], 2, 5, dk), move(ball(4.6, mats.metal('#c9a24a'), 8, 5), { at: [b.x + s * 47, 224, b.z] })); }));
+  const ID = turn(0, 0, 0);
   function bannerOut(out, c, P, T, B) {
     BAN.forEach((b, i) => {
       const at = [b.x, 140, b.z]; if (!P.proj(at) && !P.proj([b.x, 60, b.z]) && !P.proj([b.x, 220, b.z])) return;
-      const w = WRITE[i], gone = i === 3 ? rise(T, 89, 92) : 0;
-      out.push({ d: away(P, at), draw: () => {
-        paint(faces(c, P, poleM()[i], {}, B));
+      const w = WRITE[i], gone = i === 3 && T > 93 ? 1 : 0;
+      if (i === 3 && T > 93) return;
+      out.push({ d: deepOf(P, b.z), draw: () => {
+        paint(faces(c, P, poleM()[i], i === 3 ? { at: [0, 1500 * rise(T, 88.4, 93) ** 2, 0], R: ID } : {}, B));
         if (gone >= 1) return;
         if (gone > 0) { c.save(); c.globalAlpha *= 1 - gone; }
         sheet(c, P, banF(i, T), bannerPic(), { nu: i === 3 ? 4 : 1, nv: i === 3 ? 6 : 3 });
@@ -439,7 +577,7 @@
     const place = { x: kroot[0], y: kroot[1], z: kroot[2], yaw, scale: KS };
     let pose = rig.loose(F.solve, kposeAt, T, { seed: 3, sway: T > 152.2 ? 0 : 0.6, ground: false, n: LITE ? 9 : 14, dt: LITE ? 0.085 : 0.055 });
     // the hands slide along the shaft to where they can hold it: the upper one near the chest, the lower one 22 below
-    const H0 = add(kroot, [0, 29, 0]), toH = sub(H0, br.tip), dd = clamp(hypot(...toH), 30, BL - 5), dir = norm(toH), gR = add(br.tip, dir, dd), gL = add(br.tip, dir, dd - 17);
+    const H0 = add(kroot, [0, 29, 0]), toH = sub(H0, br.tip), dd = clamp(hypot(...toH) - 4, 30, BL - 12), dir = norm(toH), gR = add(br.tip, dir, dd), gL = add(br.tip, dir, dd - 17);
     pose = reach(place, pose, gR, gL);
     return { place, pose, br, dir, gR };
   }
@@ -455,11 +593,18 @@
     const g = grow(T, K.火, 1.8) * (1 - rise(T, 58, 63)); if (g <= 0.01) return;
     FIRE.forEach((f, i) => { const y0 = heightAt((f.x0 + f.x1) / 2, f.z, T) - 8, fl = { ...f, y0, y1: y0 + (120 + 30 * sin(T * 2.3 + i)) * g }; flatItem(out, c, P, fl, flamePic(), { wave: 1.2, nu: 4, nv: 2, both: true, after: () => { const q = P.proj([(f.x0 + f.x1) / 2, y0 + 20, f.z - 6]); if (q && q[2] > 120) lay(c, () => flames(c, q[0], q[1], min(900, 300 * P.f / q[2]), min(500, 160 * g * P.f / q[2]), T, { seed: i * 7, a: 0.7 * g, glowing: 0.35 })); } }); });
   }
-  const BANK = 790;
+  // 土: the ground itself gets up. Five banks of printed earth heave out of the river one behind the other, each with a
+  // shove, water pouring off them, and stand as a rampart across the whole street until the wave climbs over.
+  const BANK = 790, TIERS = [[772, 262, 0.8], [800, 206, 0.55], [828, 150, 0.3], [854, 92, 0]];
   function bankOut(out, c, P, T) {
-    const u = rise(T, K.土, K.土 + 1.6), down = rise(T, 75, 80); if (u <= 0 || down >= 1) return;
-    const top = lerp(-90, 130, u) - 220 * down + 6 * thud(T, K.土 + 1.5, 0.8);
-    for (const [x0, x1] of [[-1100, -60], [-80, 80], [60, 1100]]) flatItem(out, c, P, { x0, x1, z: BANK + (x0 === -80 ? -4 : 0), y0: top - 240, y1: top }, earthPic(), { nu: 3, nv: 1, wave: 0.2 * down, both: true });
+    const down = rise(T, 74.5, 80); if (T <= K.土 || down >= 1) return;
+    TIERS.forEach(([z, h, dl], k) => {
+      const t = T - K.土 - dl, u = t <= 0 ? 0 : 1 + (t < 2.4 ? -exp(-t * 3.2) * cos(t * 6) : 0); if (t <= 0) return; const y1 = lerp(-20, h, min(u, 1.2)) - (h + 60) * down + 4 * thud(T, K.土 + 1.5, 0.8);
+      for (let i = 0; i < 4; i++) { const x0 = -1240 + i * 620 + (k % 2) * 90 - 45, dy = 10 * sin(i * 2.3 + k * 1.7); flatItem(out, c, P, { x0, x1: x0 + 624, z: z + (i % 2) * 0.5, y0: y1 + dy - 250, y1: y1 + dy }, earthPic(), { nu: 2, nv: 1, wave: 0.2 * down, both: true, after: () => {
+        // the river runs off it: pale threads down the bank, thinning as it drains
+        const pour = (1 - rise(t, 1, 4.6)) * min(1, t * 3); if (pour <= 0.02) return; for (let m = 0; m < 22; m++) { const x = x0 + 624 * noise(m * 3 + i + k * 7), w = (1.4 + 5 * noise(m + 5) ** 2) * pour, a = P.proj([x, y1 + dy - 14 - 20 * noise(m), z + 1]), b = P.proj([x + 14 * sin(m), max(y1 + dy - 60 - 130 * noise(m + 8), 16), z + 1]); if (!a || !b) continue; c.beginPath(); c.moveTo(a[0], a[1]); c.bezierCurveTo(a[0] + 9, lerp(a[1], b[1], 0.35), b[0] - 12, lerp(a[1], b[1], 0.65), b[0], b[1]); c.lineCap = 'round'; c.lineWidth = max(0.6, w * P.f / a[2]); c.strokeStyle = bokashi(c, 0, a[1], 0, b[1], ['#8e0c1a', '#c41a2a', rgba('#c41a2a', 0)]); c.stroke(); c.lineWidth *= 0.3; c.strokeStyle = bokashi(c, 0, a[1], 0, b[1], [rgba('#ffb0a0', 0.9), rgba('#ffb0a0', 0)]); c.stroke(); }
+      } }); }
+    });
   }
   const CLOUDS = [{ x0: -700, x1: -60, z: 1000 }, { x0: -260, x1: 380, z: 1030 }, { x0: 200, x1: 860, z: 990 }];
   function cloudOut(out, c, P, T) {
@@ -475,7 +620,7 @@
   function giantFlat(T) { const u = rise(T, LIFT, LAND), arc = sin(PI * u) * 600, l = k => lerp(GIANT0[k], GIANT1[k], u * u * (1.6 - 0.6 * u)); return { x0: l('x0'), x1: l('x1'), y0: l('y0') + arc, y1: l('y1') + arc, z: l('z') }; }
   function robotOut(out, c, P, T, B) {
     if (T < UNFOLD[0]) return; const a = rise(T, UNFOLD[0], UNFOLD[1]), r = rigA(), place = RPLACE, J = r.solve(place, robotPose(T));
-    out.push({ d: away(P, [RX, min(P.pos[1], 535), RZ]) + 40, draw: () => {
+    out.push({ d: deepOf(P, RZ) - 30, draw: () => {
       const fs = r.faces(c, P, place, null, LW, { J, beams: B, lean: seen, look: RL(), alpha: a < 1 ? a : undefined }); if (T >= LOCK) fs.push(...faces(c, P, crestChest(), { at: J.chest.at, R: J.chest.R, scale: 1 }, B, { look: RL() })); paint(fs);
       const on = rise(T, LOCK + 0.2, LOCK + 1.6); if (on > 0) for (const s of [-1, 1]) { const q = P.proj(r.point(J, 'head', [s * 6, 461, -24])); if (q) lay(c, () => glow(c, q[0], q[1], 16 * P.f / q[2], '#ffd870', 0.6 * on)); }
     } });
@@ -498,29 +643,31 @@
 
   // ---- The camera. Hard cuts between shots; inside a shot it eases. Some shots ride with the boat (a chase with a reason). ----
   const kr = (T, b) => b.p([8, 6, -58]);
+  // A character being written: over the stagehand's shoulder, then in until the banner fills the picture for the last strokes.
+  const pen = (i, T, a, z, o = {}) => { const b = BAN[i], s = Math.sign(b.x), u = rise(T, a, z), d = lerp(o.far || 172, o.near || 118, u); return [[b.x - s * lerp(66, 26, u), lerp(128, 122, u), b.z - d], [b.x - s * lerp(20, 3, u), lerp(104, 112, u) + (o.y || 0), b.z], 860, 0]; };
   const SHOTS = [
     [0, (T) => [[0, lerp(150, 116, rise(T, 4.6, 6.4)), lerp(-760, -580, rise(T, 4.6, 6.4))], [0, 170, 1400], 760]],
     [6.4, T => { const r = route([[6.4, [-160, 60, 40, 120, 0, 560]], [9.8, [-60, 32, 210, 160, 4, 640]], [13.2, [30, 44, 140, 0, 30, -260]]])(T); return [r.slice(0, 3), r.slice(3), 640]; }],
     [13.2, (T, b) => [add(b.at, [-50, 34, 160 - 20 * rise(T, 13.2, 19.2)]), add(b.at, [0, 40, 0]), 640]],
     [19.2, (T, b) => [add(b.at, [92, 52, -36]), add(b.at, [0, 22, 12]), 650]],
-    [23.4, (T, b) => [add(kr(T, b), [-62, 54, -92]), [92, 138, 372], 660]],
+    [23.4, T => pen(0, T, 23.6, 26.4)],
     [26.4, (T, b) => [add(kr(T, b), [80, 36, 10]), add(kr(T, b), [34, 44, 52]), 660]],
-    [28.1, (T, b) => [add(kr(T, b), [-62, 54, -92]), [92, 138, 372], 660]],
+    [28.1, T => pen(0, T, 27.4, 30.2, { far: 136, near: 112 })],
     [30.5, T => [[-150 - 20 * rise(T, 30.5, 34), 110, 70], [70, 210, 372], 600]],
     [34, (T, b) => [add(b.at, [104, 70, -110]), add(b.at, [0, 40, 80]), 640]],
-    [38.6, (T, b) => [add(kr(T, b), [62, 54, -92]), [-92, 138, 652], 660]],
+    [38.6, T => pen(1, T, 40, 44)],
     [44.9, T => [[60, 180 + 30 * rise(T, 44.9, 49), 900], [-20, 60, 600], 600]],
     [49, (T, b) => [add(b.at, [50, 80, 130]), add(b.at, [-10, 60, -260]), 600]],
     [52, (T, b) => [add(b.at, [-84, 40, -64]), add(b.at, [24, 44, 170]), 620]],
-    [57.4, (T, b) => [add(kr(T, b), [-62, 54, -92]), [92, 138, 932], 660]],
+    [57.4, T => pen(2, T, 57.6, 60.6)],
     [60.8, (T, b) => [b.p([-56, 44, -6]), b.p([-12, 14, -36]), 760]],
-    [62.3, (T, b) => [add(kr(T, b), [-62, 54, -92]), [92, 138, 932], 660]],
-    [64, T => [[420, 160 + 70 * rise(T, 65, 69.6), 1060], [0, 60 + 120 * rise(T, 65, 69.6), 770], 560]],
-    [69.6, (T, b) => [add(b.at, [-74, 50, 160]), add(b.at, [0, 130, -260]), 600]],
-    [73.4, (T, b) => [add(kr(T, b), [64, 52, -92]), [-92, 138, 1212], 660]],
+    [62.3, T => pen(2, T, 61.6, 63.8, { far: 136, near: 112 })],
+    [64, T => [[-30, 50 + 20 * rise(T, 64, 69.6), 1064], [34, 70 + 70 * rise(T, 64.4, 67), 800], 600, 30]],
+    [69.6, (T, b) => [add(b.at, [78, 34, 150]), add(b.at, [-10, 120, -260]), 600]],
+    [73.4, T => pen(3, T, 73.6, 76.6)],
     [77.6, T => [[-210, 70, 1336], [-40, 250 + 60 * rise(T, 77.6, 81), 860], 560]],
     [79.2, (T, b) => [add(kr(T, b), [70, 30, 96]), add(kr(T, b), [-20, 34, -10]), 620]],
-    [81.6, (T, b) => [add(kr(T, b), [70, 44, -80]), [-92, 160, 1212], 640]],
+    [81.6, T => pen(3, T, 82.6, 85.6, { far: 158, near: 122, y: 8 })],
     [86.4, T => [[220, 50 + 30 * rise(T, 86.4, 96), 1366], [0, 520 + 140 * rise(T, 88, 95), 900], 520]],
     [96, (T, b) => [add(b.at, [62, 62, -170]), [0, 150, 1650], 620]],
     [102.6, (T, b) => [b.p([120, 50, 70]), b.p([30, 4, 40]), 640]],
@@ -536,19 +683,19 @@
   let printP = null;
   function shotAt(T, X, Y, b) {
     let i = SHOTS.length - 1; while (i && SHOTS[i][0] > T) i--;
-    const tall = Y > X * 1.1; let [pos, at0, f] = SHOTS[i][1](T, b); if (tall && (i === 0 || i === 29)) [pos, at0, f] = i ? [[0, 300 - 10 * rise(T, 127.4, 147), 1020], [0, 230, 2200], 640] : [[0, lerp(420, 300, rise(T, 4.6, 6.4)), lerp(-420, -300, rise(T, 4.6, 6.4))], [0, 90, 900], 700]; const at = tall ? add(at0, [0, 50, 0]) : at0;
+    const tall = Y > X * 1.1; let [pos, at0, f, up = 50] = SHOTS[i][1](T, b); if (tall && (i === 0 || i === 29)) [pos, at0, f] = i ? [[0, 300 - 10 * rise(T, 127.4, 147), 1020], [0, 230, 2200], 640] : [[0, lerp(420, 300, rise(T, 4.6, 6.4)), lerp(-420, -300, rise(T, 4.6, 6.4))], [0, 90, 900], 700]; const at = tall ? add(at0, [0, up, 0]) : at0;
     const shake = 5 * (thud(T, K.土 + 1.5, 0.8) + thud(T, STAMP, 0.6) + thud(T, LAND, 0.9) + thud(T, LOCK, 0.6)), roll = i === 12 ? 0.05 * sin(T * 0.9) : i === 17 ? -0.04 * sin(T * 1.3) : 0;
     const P = aim(add(pos, [0, shake, 0]), at, roll, { f: f * (tall ? 0.74 : 1), near: 6 }); P.shot = i; return P;
   }
 
   // ---- Particles, all of them big (they're the charm): spray, leaves, embers, clods, ink, paper. ----
-  function drops(c, P, n, f, col) { for (let i = 0; i < n; i++) { const d = f(i); if (!d) continue; const q = P.proj(d.p); if (!q) continue; const r = d.r * P.f / q[2]; if (r < 0.3) continue; disc(c, q[0], q[1], r, d.col || col); } }
+  function drops(c, P, n, f, col) { for (let i = 0; i < n; i++) { const d = f(i); if (!d) continue; const q = P.proj(d.p); if (!q) continue; const r = min(d.r, 9) * P.f / q[2]; if (r < 0.3 || q[2] < 46) continue; if (d.leaf === undefined) { disc(c, q[0], q[1], min(r, 22), d.col || col); continue; } const s = min(r, 20) * 1.7, a = d.leaf, x = cos(a) * s, y = sin(a) * s, w = 0.55 * cos(a * 2.3); c.beginPath(); c.moveTo(q[0] - x, q[1] - y); c.quadraticCurveTo(q[0] - y * w, q[1] + x * w, q[0] + x, q[1] + y); c.quadraticCurveTo(q[0] + y * 0.6, q[1] - x * 0.6, q[0] - x, q[1] - y); c.fillStyle = d.col || col; c.fill(); c.lineWidth = 1.4; c.strokeStyle = rgba(INK, 0.7); c.stroke(); } }
   function particles(c, P, T, boat) {
     const n = LITE ? 0.6 : 1;
     // spray at the bow and where hands break the surface
     drops(c, P, round(40 * n), i => { const a = (T * 1.3 + noise(i) * 2) % 1.2, s = noise(i + 4) - 0.5, base = boat.p([s * 50, 0, 80 + 10 * noise(i + 2)]); if (a > 1) return null; return { p: add(base, [s * 30 * a, 28 * a - 50 * a * a + heightAt(base[0], base[2], T) - base[1], 20 * a]), r: (1.6 + 2.2 * noise(i + 9)) * (1 - a) * min(1, a * 8), col: i % 4 ? '#c4202a' : '#ff9a8a' }; }, '#c4202a');
     // leaves off the tree as it grows
-    const lv = go(T, K.木, K.木 + 6); if (lv > 0 && lv < 1) drops(c, P, round(70 * n), i => { const a = lv * (0.8 + 0.4 * noise(i)), x = 70 + (noise(i + 1) - 0.5) * 420 * a, y = 250 + 200 * noise(i + 2) - 260 * a * a, z = BAN[0].z + (noise(i + 3) - 0.5) * 160; return { p: [x + 20 * sin(T * 3 + i), y, z], r: 2.6 + 2 * noise(i + 5), col: i % 3 ? '#4f7a3a' : '#8ab05a' }; }, '#4f7a3a');
+    const lv = go(T, K.木, K.木 + 6); if (lv > 0 && lv < 1) drops(c, P, round(70 * n), i => { const a = lv * (0.8 + 0.4 * noise(i)), x = 70 + (noise(i + 1) - 0.5) * 420 * a, y = 250 + 200 * noise(i + 2) - 260 * a * a, z = BAN[0].z + (noise(i + 3) - 0.5) * 160; return { p: [x + 20 * sin(T * 3 + i), y, z], r: 2.6 + 2 * noise(i + 5), leaf: T * (1.5 + noise(i)) + i, col: i % 3 ? '#4f7a3a' : '#8ab05a' }; }, '#4f7a3a');
     // embers from the fire
     const fe = hold(T, K.火 + 0.5, K.火 + 2, 56, 62); if (fe > 0) lay(c, () => drops(c, P, round(90 * n), i => { const f = FIRE[i % 3], a = (T * 0.4 + noise(i)) % 1; return { p: [lerp(f.x0, f.x1, noise(i + 2)) + 30 * sin(T + i), 40 + 260 * a, f.z - 20 + 40 * noise(i + 6)], r: (2.4 + 3 * noise(i + 3)) * (1 - a) * min(1, a * 8) * fe, col: i % 3 ? '#ff8a24' : '#ffd860' }; }, '#ff8a24'));
     // clods thrown up as the bank rises
@@ -560,18 +707,27 @@
     // paper flakes as the cut-out giant becomes armour
     const pf = go(T, UNFOLD[0] - 0.3, UNFOLD[1] + 2); if (pf > 0 && pf < 1) drops(c, P, round(120 * n), i => { const a = pf, sx = (noise(i) - 0.5) * 380, sy = 535 * noise(i + 1); return { p: [sx * (1 + a), sy + 140 * a * noise(i + 2) - 220 * a * a, RZ - 40 - 200 * a * noise(i + 3)], r: (3 + 3 * noise(i + 4)) * (1 - a), col: i % 3 ? PAPER : '#7686ae' }; }, PAPER);
   }
-  // The last character drinks the river: streams rise out of the town into the brush, and the ink goes from its tip onto the gate.
-  const SOURCES = [[0, 560], [-320, 780], [330, 980], [-60, 1120], [-520, 1300], [480, 1340], [0, 360]];
-  function ribbon(c, P, a, b, lift, w0, w1, T, k) {
-    const n = 22, pts = list(n + 1, i => { const u = i / n, m = mid(a, b, u); return [m[0] + sin(u * 7 + T * 3 + k) * 6 * (1 - u), m[1] + lift * sin(PI * u), m[2]]; }).map(p => P.proj(p));
-    for (let i = 0; i < n; i++) { const p = pts[i], q = pts[i + 1]; if (!p || !q) continue; const u = i / n, w = lerp(w0, w1, u) * P.f / p[2] * (1 + 0.25 * sin(u * 20 - T * 14 + k)); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.lineWidth = max(0.6, w); c.strokeStyle = i % 2 ? '#a3121f' : '#b8172a'; c.stroke(); }
-    c.beginPath(); pts.forEach((p, i) => p && (i ? c.lineTo(p[0] - 1, p[1] - 1) : c.moveTo(p[0] - 1, p[1] - 1))); c.lineWidth = 1.2; c.strokeStyle = rgba('#ff9a88', 0.6); c.stroke();
+  // A rope of water through 3D points: dark edge, red body, and pale streaks that run along it the way it flows.
+  function stream(c, P, pts, w, T, k = 0, a = 1) {
+    const Q = []; pts.forEach((p, i) => { const q = P.proj(p); if (q) Q.push([q[0], q[1], max(0.5, w(i / (pts.length - 1)) * P.f / q[2])]); }); if (Q.length < 3) return;
+    const N = Q.map((q, i) => { const a0 = Q[max(0, i - 1)], b0 = Q[min(Q.length - 1, i + 1)], dx = b0[0] - a0[0], dy = b0[1] - a0[1], l = hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
+    const body = g => { c.beginPath(); Q.forEach((q, i) => c.lineTo(q[0] + N[i][0] * q[2] * g, q[1] + N[i][1] * q[2] * g)); for (let i = Q.length - 1; i >= 0; i--) c.lineTo(Q[i][0] - N[i][0] * Q[i][2] * g, Q[i][1] - N[i][1] * Q[i][2] * g); c.closePath(); };
+    c.save(); c.globalAlpha *= a; body(1.18); c.fillStyle = '#2a0308'; c.fill(); body(1); c.fillStyle = '#8e0a18'; c.fill(); body(0.62); c.fillStyle = '#bd1426'; c.fill();
+    const wm = Q.reduce((s, q) => s + q[2], 0) / Q.length; for (const [o, lw, col, al] of [[-0.62, 0.2, '#ff7a66', 0.9], [-0.2, 0.12, '#ffc4b4', 0.95], [0.34, 0.14, '#ff5a4c', 0.8], [0.72, 0.1, '#ff9a88', 0.7]]) { c.beginPath(); Q.forEach((q, i) => c.lineTo(q[0] + N[i][0] * q[2] * o * cos(i * 0.35 + k), q[1] + N[i][1] * q[2] * o * cos(i * 0.35 + k))); c.setLineDash([wm * (3 + 2 * abs(o)), wm * (1.6 + abs(o))]); c.lineDashOffset = -T * wm * 9 + o * 60 + k * 20; c.lineWidth = max(0.7, wm * lw); c.strokeStyle = rgba(col, al); c.stroke(); }
+    c.setLineDash([]); c.restore();
   }
+  // The last character drinks the river: the water round the boat stands up in three ropes that twist into one at the brush,
+  // and goes from its tip onto the gate. The rest of the river is drawn in behind them (tailZ).
+  const SPOUT = [[-190, 1412, 0], [205, 1440, 2.1], [-20, 1346, 4.2]];
   function jets(c, P, T, sh) {
-    const br = sh.br, on = T > 105.4 && T < 119.8 ? 1 - rise(T, 118.8, 119.8) : 0; if (on <= 0) return;
-    const drink = br.jet ? 1 : 0.35;
-    SOURCES.forEach(([x, z], k) => { if (k > 3 && LITE) return; const a = [x, heightAt(x, z, T), z]; ribbon(c, P, a, add(br.tip, [0, 6, 0]), 140 + 60 * noise(k), 12 * on * drink, 3 * on, T, k); });
-    if (br.jet && br.ink) { ribbon(c, P, br.tip, br.ink, 30, 5, 12, T, 9); const q = P.proj(br.ink); if (q) lay(c, () => glow(c, q[0], q[1], 40 * P.f / q[2], '#ff3a30', 0.5)); }
+    const br = sh.br, on = rise(T, 105.6, 106.6) * (1 - rise(T, 118.9, 120)); if (on <= 0.01 || !br.tip) return;
+    const tip = br.tip, n = 26, fat = 1 + 0.5 * hold(T, 109, 113, 117, 119);
+    SPOUT.map(([x, z, k], i) => ({ x, z, k, i, d: deepOf(P, z) })).sort((a, b) => b.d - a.d).forEach(({ x, z, k, i }) => {
+      const y0 = heightAt(x, z, T) - 2, pts = list(n + 1, j => { const u = j / n, e = u * u * (3 - 2 * u), tw = (1 - u) * u * 4, a = k + u * 7 - T * 2.2; return [lerp(x, tip[0], e) + cos(a) * 16 * tw, lerp(y0, tip[1] + 4, u) + (70 + 24 * sin(T * 0.7 + k)) * sin(PI * u) * (0.4 + 0.6 * u), lerp(z, tip[2], e) + sin(a) * 12 * tw]; }), cut1 = max(3, round((n + 1) * on));
+      const q = P.proj([x, y0 + 2, z]); if (q) { const tl = max(0.14, (P.pos[1] - y0) / q[2]); for (let r = 0; r < 4; r++) { const u = (r / 4 - T * 0.5 + 200) % 1, R = lerp(16, 62, u) * P.f / q[2]; c.beginPath(); c.ellipse(q[0], q[1], R, R * tl, 0, r, r + 4.4); c.lineWidth = max(0.8, 2 * P.f / q[2] * (1 - u * 0.6)); c.strokeStyle = rgba('#ffb0a0', on * 0.75 * (1 - u)); c.stroke(); } }
+      stream(c, P, pts.slice(0, cut1), u => (lerp(17, 4.2, u ** 0.6) + 1.6 * sin(u * 16 - T * 9 + k)) * fat * on, T, k);
+    });
+    if (br.jet && br.ink) { const b = br.ink, m = list(15, j => { const u = j / 14, p = mid(tip, b, u); return [p[0], p[1] + 16 * sin(PI * u), p[2]]; }); stream(c, P, m, u => lerp(3.6, 9, u) + 0.8 * sin(u * 14 - T * 16), T, 7); }
   }
 
   // ---- The print's own margin, its title cartouche and the artist's red seal, at the start and again at the end. ----
@@ -599,22 +755,30 @@
     if (T > 140) pts.push({ at: [RX - 60, 420, RZ - 140], col: '#ffe0a0', power: 0.6 * rise(T, LOCK, LOCK + 1.5), reach: 300 });
     return LW = lamps({ sun: { dir: [-0.4, 0.5, -0.75], col: '#c4d0ff', power: 0.55 }, sky: '#40568a', ground: T < 118 ? '#6a1214' : '#2a3a5a', amb: 0.36, rim: '#a8bcff', points: pts });
   }
+  // The lamps the river mirrors.
+  function glints(T, boat) {
+    const L = [{ at: boat.lamp, c: [255, 172, 74], p: 1.5, r: 130 }], fire = hold(T, K.火, K.火 + 1, 56, 62);
+    if (fire > 0) L.push({ at: [-120, 90, 612], c: [255, 120, 34], p: 2.2 * fire, r: 260 }, { at: [180, 80, 612], c: [255, 150, 50], p: 1.8 * fire, r: 240 });
+    if (boat.at[2] > 1150) for (const s of [-1, 1]) L.push({ at: [s * 238, 96, GZ - 6], c: [255, 206, 110], p: 1.1, r: 190 });
+    return L;
+  }
   // The boat, the stagehand, the brush and the crest: separate items, kept above the deck they stand on.
   const brushRed = lazy(() => { const M = brushM(); return { V: M.V, F: M.F.map(f => f.m && f.m.col === '#0a0909' ? { ...f, m: mats.paint('#8e0c18', { spec: 1, gloss: 60 }) } : f) }; });
   function boatOut(out, c, P, T, B, boat, sh, cr) {
-    const dB = away(P, boat.at);
-    out.push({ d: dB + 34, draw: () => { paint(faces(c, P, boatM(), { at: boat.at, R: boat.R, scale: BS0 }, B)); } });
-    out.push({ d: away(P, boat.lamp), draw: () => { paint(faces(c, P, lanternM(), { at: boat.lamp, R: boat.R, scale: BS0 }, B)); spot(c, P, boat.lamp, 70, '#ffb054', 0.55); } });
+    const dB = max(0, deepOf(P, boat.at[2]) - 72), rank = p => dB + away(P, p) * 1e-3, rB = rank(boat.at);
+    const hull = g => list(20, i => { const a = i / 20 * tau, v = [23 * g * sin(a) * (1 - 0.35 * unit(cos(a)) ** 3), -5, 4 + 88 * g * cos(a)], w = boat.p(v); return [w[0], heightAt(w[0], w[2], T) + 0.5, w[2]]; });
+    out.push({ d: rB + 0.034, draw: () => { space.face(c, P, hull(1.3), rgba('#140006', 0.3)); space.face(c, P, hull(1.12), rgba('#140006', 0.42), rgba(T > 121 ? '#dff0f8' : '#ffb3a4', 0.75), 2.2); paint(faces(c, P, boatM(), { at: boat.at, R: boat.R, scale: BS0 }, B)); } });
+    out.push({ d: rank(boat.lamp), draw: () => { paint(faces(c, P, lanternM(), { at: boat.lamp, R: boat.R, scale: BS0 }, B)); spot(c, P, boat.lamp, 70, '#ffb054', 0.55); } });
     const kc = [sh.place.x, sh.place.y + 24, sh.place.z];
-    out.push({ d: min(away(P, kc), dB + 18), draw: () => KF().draw(c, P, sh.place, sh.pose, T, { L: LW }) });
+    out.push({ d: min(rank(kc), rB + 0.018), draw: () => KF().draw(c, P, sh.place, sh.pose, T, { L: LW }) });
     const tip = sh.br.tip, mid1 = add(tip, sh.dir, 60), R = along(sh.dir);
-    out.push({ d: min(away(P, mid1), dB + 16) + (away(P, mid1) > away(P, kc) ? 2 : -2), draw: () => paint(faces(c, P, T > 103.6 ? brushRed() : brushM(), { at: tip, R, scale: BS }, B)) });
-    if (cr && T < FLY[1]) out.push({ d: T < 129.6 ? min(away(P, cr.at), dB + 12) : away(P, cr.at) - 20, draw: () => { const R1 = cr.spin ? mul(cr.R, turn(0, cr.spin, 0)) : cr.R; paint(faces(c, P, crestM(), { at: cr.at, R: R1, scale: cr.s }, B, { look: RL() })); lay(c, () => spot(c, P, cr.at, 90 * cr.s, GOLD, 0.22 + 0.4 * hold(T, 129.6, 130.4, 146.6, 147.6))); } });
+    out.push({ d: min(rank(mid1), rB + 0.016) + (away(P, mid1) > away(P, kc) ? 0.002 : -0.002), draw: () => paint(faces(c, P, T > 103.6 ? brushRed() : brushM(), { at: tip, R, scale: BS }, B)) });
+    if (cr && T < FLY[1]) out.push({ d: T < 129.6 ? min(rank(cr.at), rB + 0.012) : deepOf(P, cr.at[2]) - 20, draw: () => { const R1 = cr.spin ? mul(cr.R, turn(0, cr.spin, 0)) : cr.R; paint(faces(c, P, crestM(), { at: cr.at, R: R1, scale: cr.s }, B, { look: RL() })); lay(c, () => spot(c, P, cr.at, 90 * cr.s, GOLD, 0.22 + 0.4 * hold(T, 129.6, 130.4, 146.6, 147.6))); } });
     // hands that come up and grab: the gunwale early on, then the brush itself
     const grabs = [];
-    if (T > 19.2 && T < 22.4) for (const [k, t0, t1] of [[1, 19.3, 20.5], [-1, 19.6, 21.7]]) { const up = hold(T, t0, t0 + 0.3, t1, t1 + 0.6); if (up > 0) grabs.push({ at: boat.p([k * 25, 4 + 8 * up, k * 22]), R: mul(boat.R, turn(-0.6, 0, k * 0.4)), s: 0.75, up }); }
-    if (sh.br.grab > 0) { const p = add(sh.br.tip, sh.dir, 20); grabs.push({ at: p, R: along(sub(p, [p[0] + 10, p[1] - 60, p[2] - 10])), s: 1, up: sh.br.grab }); }
-    for (const g of grabs) out.push({ d: away(P, g.at) - 3, draw: () => { const w = [g.at[0], heightAt(g.at[0], g.at[2], T), g.at[2] + 4], q0 = P.proj(w), q1 = P.proj(add(g.at, [0, -6, 0])); if (q0 && q1) { c.beginPath(); c.moveTo(q0[0], q0[1]); c.quadraticCurveTo((q0[0] + q1[0]) / 2 + 6, (q0[1] + q1[1]) / 2, q1[0], q1[1]); c.lineWidth = 3.2 * g.s * P.f / q1[2]; c.strokeStyle = '#a3121f'; c.stroke(); c.lineWidth *= 0.3; c.strokeStyle = rgba('#ff8a78', 0.5); c.stroke(); } paint(faces(c, P, handM()[1], { at: g.at, R: g.R, scale: g.s }, B)); } });
+    if (T > 19.2 && T < 22.4) for (const [k, t0, t1] of [[1, 19.3, 20.5], [-1, 19.6, 21.7]]) { const up = hold(T, t0, t0 + 0.3, t1, t1 + 0.6); if (up > 0) { const g0 = boat.p([k * 36, -10, k * 22]); grabs.push({ at: g0, up: [-k * 0.35, 1, 0], fwd: [-k, 0, 0], s: 0.62, len: 34 * up, curl: 0.9 * up, fan: 0.9, lit: 0.6 }); } }
+    if (sh.br.grab > 0) { const p = add(sh.br.tip, sh.dir, 20); const w0 = [p[0] - 16, heightAt(p[0], p[2], T) - 3, p[2] - 14], d = sub(p, w0); grabs.push({ at: w0, up: d, fwd: [0.5, 0, 0.9], s: 0.85, len: max(4, hypot(...d) / 0.85 - 8) * sh.br.grab, curl: 1, fan: 0.5, lit: 0.7 }); }
+    for (const g of grabs) out.push({ d: rank(g.at) - 0.003, draw: () => { riverHand(c, P, g); } });
   }
   // The sky, and the robot still printed on it. Nothing in the town is drawn over this; it is the paper behind everything.
   // Printed sky: a band of indigo from the horizon up, stars, the moon and long printed clouds, all at fixed directions, so
@@ -638,20 +802,20 @@
     const boat = boatAt(T), P = shotAt(T, X, Y, boat); seen = { x0: -X - 4, y0: -Y - 4, x1: X + 4, y1: Y + 4, px: max(0.5, c.canvas.width / (2 * X)) };
     shiver = thud(T, STAMP, 1.6) * 1.4 + thud(T, LAND, 1.2) + 0.4 * thud(T, LOCK, 0.8);
     c.save(); if (P.roll) c.rotate(P.roll);
-    skyOut(c, P, T, X, Y); floor1(c, P);
+    skyOut(c, P, T, X, Y); floor1(c, P, T);
     const B = beams(lightsAt(T, boat), P.pos), out = [], sh = stagehand(T, boat);
     flatItem(out, c, P, CASTLE, castlePic(), { nu: 3, nv: 1 });
     flatItem(out, c, P, GATE, gatePic(), { nu: 3, nv: 2, after: () => { wet(c, P, GATE, T); inkOf(c, P, WRITE[4], T); } });
     for (const f of [...SIDE, ...FLATS]) flatItem(out, c, P, f, pic(f.kind, f.seed), { both: true, after: () => wet(c, P, f, T) });
-    waterOut(out, c, P, T, boat); handsOut(out, c, P, T, B, boat); waveHands(out, c, P, T, B); bannerOut(out, c, P, T, B);
+    const W = riverPic(T, X, Y, P, glints(T, boat)); waterOut(out, c, P, T, W); waveOut(out, c, P, T, W); handsOut(out, c, P, T, boat); bannerOut(out, c, P, T, B);
     treeOut(out, c, P, T); fireOut(out, c, P, T); bankOut(out, c, P, T); cloudOut(out, c, P, T);
     const J = robotOut(out, c, P, T, B) || rigA().solve(RPLACE, robotPose(T));
-    if (giantPic && T >= LIFT && T < UNFOLD[1]) { const g = giantFlat(T); out.push({ d: away(P, [(g.x0 + g.x1) / 2, 260, g.z]) + 60, draw: () => { c.save(); c.globalAlpha *= 1 - rise(T, UNFOLD[0], UNFOLD[1]); sheet(c, P, flatAt(g, 0.5 * hold(T, LIFT, LIFT + 1, LAND - 1, LAND)), giantPic, { nu: 2, nv: 3 }); c.restore(); } }); }
+    if (giantPic && T >= LIFT && T < UNFOLD[1]) { const g = giantFlat(T); out.push({ d: deepOf(P, g.z) + 2, draw: () => { c.save(); c.globalAlpha *= 1 - rise(T, UNFOLD[0], UNFOLD[1]); sheet(c, P, flatAt(g, 0.5 * hold(T, LIFT, LIFT + 1, LAND - 1, LAND)), giantPic, { nu: 2, nv: 3 }); c.restore(); } }); }
     const cr = crestAt(T, boat, P, sealSpot(X, Y), J);
     boatOut(out, c, P, T, B, boat, sh, cr);
     out.sort((a, z) => z.d - a.d); for (const q of out) q.draw();
     // the sky takes the wave: a twist of red water climbing from its crest into the clouds
-    const sk = hold(T, SKYUP, SKYUP + 1.2, 93, 96); if (sk > 0) for (let k = 0; k < (LITE ? 3 : 5); k++) { const x = (k - 2) * 220, z = waveZ(T); ribbon(c, P, [x, waveA(T) * 0.9 + 40, z], [x * 1.3 + 60 * sin(T + k), 480 + 600 * rise(T, 92.5, 99), 1000], 120, 26 * sk, 8 * sk, T, k); }
+    const sk = hold(T, SKYUP, SKYUP + 1.2, 93, 96); if (sk > 0) for (let k = 0; k < (LITE ? 3 : 5); k++) { const x = (k - (LITE ? 1 : 2)) * (LITE ? 330 : 220), z = waveZ(T), y0 = waveA(T) * 0.9 + 30, y1 = 500 + 600 * rise(T, 92.5, 99); stream(c, P, list(25, j => { const u = j / 24, a = u * 9 - T * 2.4 + k * 2; return [x * (1 + 0.3 * u) + cos(a) * 46 * (1 - 0.5 * u), lerp(y0, y1, u), lerp(z, 1000, u) + sin(a) * 46]; }), u => (30 - 18 * u + 4 * sin(u * 14 - T * 7)) * sk, T, k); }
     jets(c, P, T, sh); particles(c, P, T, boat);
     c.restore();
     printFrame(c, T, X, Y, cr);
@@ -671,7 +835,7 @@
   const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba('#000000', a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
   function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
   // Models and pictures are made before the shot that needs them, one each frame, so no frame waits.
-  const FIRST = [bandPic, castlePic, gatePic, backPic, bannerPic, () => pic('house', 0), () => pic('wall', 1), ...FLATS.map(f => () => pic(f.kind, f.seed)), ...SIDE.map(f => () => pic(f.kind, f.seed)), giantSrc, crestSrc, boatM, lanternM, crestRaw, crestM, brushM, hoodM, KF, handM, pathOf, poleM];
+  const FIRST = [bandPic, castlePic, gatePic, backPic, bannerPic, () => pic('house', 0), () => pic('wall', 1), ...FLATS.map(f => () => pic(f.kind, f.seed)), ...SIDE.map(f => () => pic(f.kind, f.seed)), giantSrc, crestSrc, boatM, lanternM, crestRaw, crestM, brushM, hoodM, KF, pathOf, poleM, ripples, () => mirrors(0)];
   const LATER = [treePic, flamePic, earthPic, cloudPic, brushRed, rigA, crestChest];
   const READY = [...FIRST, ...LATER];
   let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } };
