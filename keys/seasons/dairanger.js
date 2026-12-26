@@ -580,8 +580,13 @@
     }
     const plunge=rise(t,132,136);
     const spline=seq(76,i=>{
-      const q=o.P.proj([224*sin(t*.92-i*.12),290+99*sin(t-i*.115),z+429+18*i]);
-      return [q[0],q[1]-1350*(1-plunge)-rise(t,150,155)*1550,581/q[2]];
+      // Follow the upward camera turn in view space. Moving an already
+      // projected point can't stop it from crossing the near plane.
+      const [x,y,depth]=o.P.view([224*sin(t*.92-i*.12),290+99*sin(t-i*.115),z+429+18*i]);
+      const climb=rise(t,150+i*.018,154.6+i*.004);
+      const distance=lerp(depth,370+10*i,climb);
+      const q=o.P.screen([x,lerp(y,1010-i*5,climb),distance]);
+      return [q[0],q[1]-1350*(1-plunge),581/distance];
     });
     coil(b,t,spline,61,false,[1,1],.27*sin(t*1.1));
     for(let j=0;j<27;j++){
