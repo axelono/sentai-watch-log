@@ -684,9 +684,11 @@
       function plant(solve1, pose, feet) {
         const J = solve1({}, pose), o = { ...pose }, H = back(J.hips.W);
         for (const s of ['L', 'R']) {
-          const f = feet[s], l1 = J['leg' + s].b.len, l2 = J['shin' + s].b.len, e = atan2(2, l2), m = hypot(l2, 2), d = app(H, add(f.at, J['leg' + s].local, -1)), D = min(hypot(...d), (l1 + m) * 0.9995);
-          const k = -Math.acos(clamp((D * D - l1 * l1 - m * m) / (2 * l1 * m), -1, 1)) - e, vy = -l1 - l2 * cos(k) + 2 * sin(k), vz = -l2 * sin(k) - 2 * cos(k), u = D / (hypot(...d) || 1), rz = Math.asin(clamp(d[0] * u / -vy, -1, 1)), rx = atan2(d[2], -d[1]) - atan2(vz, -cos(rz) * vy);
-          o['leg' + s] = [-rx, 0, rz]; o['shin' + s] = [k, 0, 0];
+          const f = feet[s], l1 = J['leg' + s].b.len, l2 = J['shin' + s].b.len, e = atan2(2, l2), m = hypot(l2, 2), d = app(H, add(f.at, J['leg' + s].local, -1)), D = clamp(hypot(...d), 12, (l1 + m) * 0.9995);
+          const k = -Math.acos(clamp((D * D - l1 * l1 - m * m) / (2 * l1 * m), -1, 1)) - e, v = norm([0, -l1 - l2 * cos(k) + 2 * sin(k), -l2 * sin(k) - 2 * cos(k)]), t = norm(d);
+          // the knee keeps the side it was turned to; only the line from hip to ankle is brought into place
+          const x0 = app(euler(pose['leg' + s]), [1, 0, 0]), x1 = norm(add(x0, t, -(x0[0] * t[0] + x0[1] * t[1] + x0[2] * t[2]))), z1 = [x1[1] * t[2] - x1[2] * t[1], x1[2] * t[0] - x1[0] * t[2], x1[0] * t[1] - x1[1] * t[0]], w = [0, -v[2], v[1]]; // w = x × v
+          const M = mul([x1[0], t[0], z1[0], x1[1], t[1], z1[1], x1[2], t[2], z1[2]], [1, 0, 0, 0, v[1], v[2], 0, w[1], w[2]]); o['leg' + s] = [Math.asin(clamp(-M[5], -1, 1)), atan2(M[2], M[8]), atan2(M[3], M[4])]; o['shin' + s] = [k, 0, 0];
           const W = mul(H, f.R), G = mul(back(mul(euler(o['leg' + s]), rotX(k))), W); o['foot' + s] = [Math.asin(clamp(-G[5], -1, 1)), atan2(G[2], G[8]), atan2(G[3], G[4])];
         }
         return o;

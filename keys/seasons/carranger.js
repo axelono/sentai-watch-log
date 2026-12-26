@@ -104,7 +104,8 @@
   // Whoever stands where the houses' shade falls gets less sun.
   const LS = lamps({ sun: { dir: SUN, col: '#ffe3b0', power: 0.42 }, amb: 0.66, sky: '#c4dcf2', ground: '#a8a094', rim: '#eef4ff', env: 0.7, haze: ['#e6d9c4', 1800, 9000, 0.7] });
   const inShade = p => p[0] < 20 + (p[1] || 0) * -0.8 && abs(p[2]) < 1560;
-  const lampAt = p => inShade(p) ? LS : L0;
+  // Someone who walks out of the houses' shade goes from one light to the other over half a metre.
+  const lampAt = p => { const k = abs(p[2]) < 1560 ? unit((p[0] - 20 + (p[1] || 0) * 0.8 + 30) / 60) : 1; return k <= 0 ? LS : k >= 1 ? L0 : lamps({ sun: { dir: SUN, col: '#ffe3b0', power: lerp(0.42, 1.02, k) }, amb: lerp(0.66, 0.52, k), sky: tint('#c4dcf2', '#bcd8ee', k), ground: tint('#a8a094', '#b39a80', k), rim: tint('#eef4ff', '#fff0d0', k), env: 0.7, haze: ['#e6d9c4', 1800, 9000, 0.7] }); };
   const quad = (c, P, pts, fill, edge, w) => {
     const v = pts.map(P.view); let n = 0; for (const a of v) if (a[2] > P.near) n++; if (!n) return null;
     const s = (n === v.length ? v : space.clipNear(v, P.near)).map(P.screen); if (s.length < 3) return null; const A = space.area(s); if (A > -0.6) return null;
@@ -270,13 +271,15 @@
     const apron = (col, y0 = -34) => join(move(plate0([[-14, y0], [14, y0], [12, 25], [-12, 25]].reverse(), 1.4, mats.cloth(col, { two: true }), { bevel: 0 }), { at: [0, 0, -14.4] }), ...sides.map(s => rod([s * 11, 25, -14.6], [s * 7.6, 41, -9], 0.8, mats.cloth(col), 3)));
     const skirt = (col, r = 24, l = -78) => lathe0([[r, l], [r * 0.82, l * 0.5], [16, 4], [14.4, 16]], LITE ? 9 : 16, mats.cloth(col, { two: true })), flat1 = M => move(M, { scale: [1, 1, 0.74] }), mo = (c1, w = 3.4) => join(...sides.map(s => soft([s * 2.6, 7.2, -10], [w, 1.4, 1.5], hairM(c1), [0, 0, s * -0.34])));
     const cap = (c1, c2) => join(move(lathe0([[10.8, 0], [11.6, 3], [9, 7], [0, 8.4]], LITE ? 8 : 14, mats.cloth(c1)), { at: [0, 18, 0.4], turn: [-0.08, 0, 0] }), move(plate0(list(8, i => [9.6 * cos(PI + i / 7 * PI), 7 * sin(PI + i / 7 * PI)]), 1.2, mats.cloth(c2, { two: true }), { bevel: 0, fan: true }), { at: [0, 18.6, -8], turn: [PI / 2 - 0.14, 0, 0] }));
+    // under a skirt there are only shins, and they never win over the cloth
+    const skirted = F => { for (const q of [0, 1]) for (const p of F.parts({}, {}, q)) if (/^leg/.test(p.b)) p.M.F.length = 0; else if (/^shin/.test(p.b)) for (const f of p.M.F) f.bias = (f.bias || 0) - 16; return F; };
     return {
       news: person({ skin: '#dda680', hair: '#8a8278', jacket: '#8c6a48', lapel: '#7a5a3c', shirt: '#e8dcc0', trousers: '#4c4a48', shoe: '#3a2c24' }, { head: join(mo('#9a9288', 4), cap('#6c5a44', '#5a4a38')) }, 0.94, 1.02, 1.42, ['cap']),
       wash: person({ skin: '#c98e64', hair: '#2a1c14', jacket: '#5688b0', lapel: '#4a7698', shirt: '#f0ead8', trousers: '#5688b0', shoe: '#e8c04a' }, { head: join(cap('#f2c84a', '#e0b038'), mo('#2a1c14', 2.4)) }, 1.02, 0.86, 1.38, ['cap']),
       bons: person({ skin: '#e6b48c', hair: '#e6b48c', jacket: '#5c7a56', lapel: '#4e6a4a', shirt: '#f0e6d0', trousers: '#6a5c4c', shoe: '#4a3a2c' }, { head: join(soft([0, 1.6, -8.4], [4.6, 6, 3], wh), soft([0, 6.8, -10], [4.4, 1.4, 1.4], wh), ...sides.map(s => soft([s * 9, 13, 3], [1.8, 4, 4.6], wh))) }, 0.88, 0.94, 1.44, ['cap']),
       boy: person({ skin: '#eab48c', hair: '#3a2416', jacket: '#e8ae3a', lapel: '#d89a2c', shirt: '#f4eede', trousers: '#4a6a94', shoe: '#c8482e' }, { head: join(...[-6, -2, 2, 6].map(x => soft([x, 20.4 - abs(x) * 0.2, -8.2 + abs(x) * 0.24], [2.7, 3.6, 2.2], hairM('#3a2416')))) }, 0.68, 0.76, 1.5, ['cap']),
-      laun: person({ skin: '#eebc98', hair: '#7a4424', jacket: '#e08a9c', lapel: '#c87088', shirt: '#fbeee0', trousers: '#e08a9c', shoe: '#f0e0d0' }, { head: rollers, hips: flat1(skirt('#e08a9c', 22, -60)) }, 0.94, 1.0, 1.42, ['cap']),
-      gran: person({ skin: '#ecc0a0', hair: '#d8d2cc', jacket: '#8c6aa4', lapel: '#7a5a92', shirt: '#f0e6da', trousers: '#5a4a5c', shoe: '#4a3a34' }, { head: join(soft([0, 24, 7], [5.4, 5, 5.2], hairM('#d8d2cc')), specs), hips: flat1(skirt('#6a5470', 23, -72)) }, 0.78, 0.9, 1.5, ['cap']),
+      laun: skirted(person({ skin: '#eebc98', hair: '#7a4424', jacket: '#e08a9c', lapel: '#c87088', shirt: '#fbeee0', trousers: '#e08a9c', shoe: '#f0e0d0' }, { head: rollers, hips: flat1(skirt('#e08a9c', 22, -60)) }, 0.94, 1.0, 1.42, ['cap'])),
+      gran: skirted(person({ skin: '#ecc0a0', hair: '#d8d2cc', jacket: '#8c6aa4', lapel: '#7a5a92', shirt: '#f0e6da', trousers: '#5a4a5c', shoe: '#4a3a34' }, { head: join(soft([0, 24, 7], [5.4, 5, 5.2], hairM('#d8d2cc')), specs), hips: flat1(skirt('#6a5470', 23, -72)) }, 0.78, 0.9, 1.5, ['cap'])),
       shop: person({ skin: '#d89c74', hair: '#1e1612', jacket: '#eee6d4', lapel: '#dcd2bc', shirt: '#eee6d4', trousers: '#44505c', shoe: '#2c2a2a' }, { chest: apron('#3c7a70'), head: join(move(lathe0([[10.4, 0], [10.8, 1.6], [10.4, 3.4]], LITE ? 8 : 14, mats.cloth('#f4efe0', { two: true })), { at: [0, 17, 0.6] }), mo('#1e1612', 3)) }, 1, 1.12, 1.38, ['cap']),
       ward: person({ skin: '#dba27c', hair: '#5a3826', jacket: '#7c8894', lapel: '#6a7682', shirt: '#eef0ea', tie: '#3c4a58', trousers: '#4a5562', shoe: '#22262a', cap: '#5c6874', peak: '#2a3036' }, { head: join(specs, soft([0, 9, 8.6], [4.4, 4.8, 4], hairM('#5a3826'))) }, 0.92, 0.96, 1.42)
     };
@@ -648,7 +651,7 @@
   // One introduction, w seconds before (minus) and after its bang: down, up through the air, down hard, and then the pose, held far too long.
   const JUMP = [-2.08, -1.22], TURNS = [1, 0, -1, 0, 2];
   function solo(i, w, st, big = 1) {
-    const u = go(w, ...JUMP), p = rig.track([[-2.42, READYP], [-2.14, CROUCH, 0.06], [-1.9, AIR[i], 0.42], [-1.14, { ...CROUCH, armL: [0.2, 0, 1.1], armR: [0.2, 0, -1.1] }, 0.14], [-0.72, st[1], 0.16], [-0.34, st[2], 9]], w), sh = hold(w, -0.3, 0.2, 1.6, 2.6), e = u * u * (3 - 2 * u);
+    const u = go(w, ...JUMP), p = { ...rig.track([[-2.42, READYP], [-2.14, CROUCH, 0.06], [-1.9, AIR[i], 0.42], [-1.14, { ...CROUCH, armL: [0.2, 0, 1.1], armR: [0.2, 0, -1.1] }, 0.14], [-0.72, st[1], 0.16], [-0.34, st[2], 9]], w) }, sh = hold(w, -0.3, 0.2, 1.6, 2.6), e = u * u * (3 - 2 * u);
     p.chest = [(p.chest?.[0] || 0) + 0.022 * sh * sin(w * 23), p.chest?.[1] || 0, p.chest?.[2] || 0]; for (const a of ['armL', 'armR']) p[a] = [(p[a]?.[0] || 0) + 0.028 * sh * sin(w * 21 + (a === 'armL' ? 1 : 0)), 0, p[a]?.[2] || 0]; // it trembles with meaning
     return { pose: p, y: u > 0 && u < 1 ? 4 * u * (1 - u) * (i === 1 ? 62 : 48) * big : 0, yaw: TURNS[i] * tau * e, flip: i === 1 && u > 0 && u < 1 ? -tau * e : 0, floor: 0.6 };
   }
@@ -845,7 +848,7 @@
   // ---- Their base: the workshop of the car company where the five of them work. The alert finds them ready, as it does every week. ----
   // A room 920 wide, its shutter at z = -700 (the street is behind it), its back wall at z = 860, lit by one lamp over the bench.
   const DOORZ = -700, BENCH = [0, 0, 60], LAMP = [0, 336, 40], BX = i => TX[i] * 0.94, BZ1 = i => 160 + (i > 2 ? 26 : i ? 10 : 0);
-  const workM = lazy(() => { const st = mats.metal('#8a939c', { metal: 0.4 }), w = mats.matte('#a8763e'), r = mats.paint('#b8392e'), dk = mats.metal('#454c56', { metal: 0.4 }); return join(move(block0(430, 9, 92, w, { bevel: LITE ? 0 : 2 }), { at: [0, 78, 0] }), ...sides.map(s => join(move(block0(96, 78, 74, r, { bevel: 0 }), { at: [s * 150, 0, 0] }), ...[0, 1, 2].map(k => over(move(block0(84, 20, 1.4, dk, { bevel: 0 }), { at: [s * 150, 6 + k * 24, -37.8] }), 2)), ...[0, 1, 2].map(k => over(move(block0(30, 3, 3, st, { bevel: 0 }), { at: [s * 150, 18 + k * 24, -40] }), 4)))), move(block0(204, 6, 60, st, { bevel: 0 }), { at: [0, 22, 0] }), move(block0(30, 18, 26, dk, { bevel: LITE ? 0 : 2 }), { at: [176, 87, -20] }), move(block0(12, 14, 34, dk, { bevel: 0 }), { at: [176, 103, -24] })); });
+  const workM = lazy(() => { const st = mats.metal('#8a939c', { metal: 0.4 }), w = mats.matte('#a8763e'), r = mats.paint('#b8392e'), dk = mats.metal('#454c56', { metal: 0.4 }); return join(over(move(block0(430, 9, 92, w, { bevel: LITE ? 0 : 2 }), { at: [0, 78, 0] }), 60), ...sides.map(s => join(move(block0(96, 78, 74, r, { bevel: 0 }), { at: [s * 150, 0, 0] }), ...[0, 1, 2].map(k => over(move(block0(84, 20, 1.4, dk, { bevel: 0 }), { at: [s * 150, 6 + k * 24, -37.8] }), 2)), ...[0, 1, 2].map(k => over(move(block0(30, 3, 3, st, { bevel: 0 }), { at: [s * 150, 18 + k * 24, -40] }), 4)))), move(block0(204, 6, 60, st, { bevel: 0 }), { at: [0, 22, 0] }), move(block0(30, 18, 26, dk, { bevel: LITE ? 0 : 2 }), { at: [176, 87, -20] }), move(block0(12, 14, 34, dk, { bevel: 0 }), { at: [176, 103, -24] })); });
   const nutM = lazy(() => lathe0([[0, 0], [5, 0], [5, 4.4], [2.4, 4.4], [2.4, 1]], 6, mats.metal('#d4dade', { metal: 0.6 }))), wrenchM = lazy(() => { const m = mats.metal('#d4dade', { metal: 0.6 }); return join(rod([0, 12, 0], [0, -30, 0], 2.2, m, 5), move(block0(12, 9, 4, m, { bevel: 0 }), { at: [0, -40, 0] })); });
   const tyresM = lazy(() => join(...[0, 1, 2, 3].map(k => move(tube0(list(LITE ? 10 : 18, i => [31 * cos(i / (LITE ? 10 : 18) * tau), 0, 31 * sin(i / (LITE ? 10 : 18) * tau)]), 11, LITE ? 5 : 7, mats.plastic('#30323a'), { closed: true }), { at: [k % 2 * 3, 11 + k * 21, 0] }))));
   const liftM = lazy(() => { const y = mats.paint('#e0a92e'); return join(...sides.map(s => join(move(block0(20, 330, 26, y, { bevel: 0 }), { at: [s * 150, 0, 0] }), move(block0(96, 8, 14, mats.metal('#8a939c'), { bevel: 0 }), { at: [s * 98, 128, 0] }))), move(block0(320, 14, 22, y, { bevel: 0 }), { at: [0, 330, 0] })); });
@@ -923,13 +926,14 @@
 
   // ---- Out. Slow motion, because they have practised it that way. ----
   const LEAP0 = i => 3.35 + [0, 0.34, 0.7, 1.06, 1.3][i], UPT = 6.2; // when each one leaves the floor; when the shutter starts to rise
+  const TUCK = [[[5, 38, -44], [-5, 30, 46]], [[4, 48, -16], [-4, 48, -16]], [[34, 14, 0], [-4, 44, -18]], [[56, 36, 4], [-56, 36, 4]]].map(([l, r]) => ({ soleL: l, soleR: r, toeL: [-0.6, 0, 0], toeR: [-0.6, 0, 0] }));
   function outRun(u) {
     return [0, 1, 2, 3, 4].map(i => {
       if (u < 3) { const d = u * 112; return { i, x: TX[i] * 0.84, z: 640 - d + [0, 50, 50, 100, 100][i], y: 0, beam: 0.7, pose: { ...runOf(d + i * 31), head: [0, 0, 0] } }; }
       if (u < 5.8) { // over the bench. One of them goes round it
         if (i === 4) { const w = go(u, 3, 5.8), z = lerp(330, -330, w), x = 262 - 40 * rise(w, 0.7, 1), p = runOf(w * 700); return { i, x, z, y: 0, yaw: 0.1 * sin(w * 6), beam: 0.7, pose: { ...p, head: [0, 0, 0] } }; }
-        const t0 = LEAP0(i), w = go(u, t0, t0 + 1.25), run1 = u < t0 ? 220 + (t0 - u) * 170 : 0, z = u < t0 ? run1 : u < t0 + 1.25 ? lerp(220, -110, w) : -110 - (u - t0 - 1.25) * 190, y = 4 * w * (1 - w) * (i === 1 ? 128 : 112), e = w * w * (3 - 2 * w), pose = w > 0 && w < 1 ? mixP(AIR[i], AIR[i], 0) : runOf(u * 170 + i * 20);
-        const inAir = rise(u, t0 - 0.1, t0 + 0.2) * (1 - rise(u, t0 + 1.05, t0 + 1.3)); return { i, x: [0, -80, 80, -150][i], z, y, yaw: i === 2 ? tau * e : 0, flip: i === 1 && w > 0 && w < 1 ? -tau * e : 0, floor: 0.6, beam: 0.7, air: w > 0 && w < 1, pose: w > 0 && w < 1 ? AIR[i] : pose, inAir };
+        const t0 = LEAP0(i), w = go(u, t0, t0 + 1.25), run1 = u < t0 ? 220 + (t0 - u) * 170 : 0, z = u < t0 ? run1 : u < t0 + 1.25 ? lerp(220, -110, w) : -110 - (u - t0 - 1.25) * 190, y = 4 * w * (1 - w) * (i === 1 ? 128 : 112), e = w * w * (3 - 2 * w), pose = runOf(u * 170 + i * 20);
+        const inAir = rise(u, t0 - 0.1, t0 + 0.2) * (1 - rise(u, t0 + 1.05, t0 + 1.3)); return { i, x: [0, -80, 80, -150][i], z, y, yaw: i === 2 ? tau * e : 0, flip: i === 1 && w > 0 && w < 1 ? -tau * e : 0, floor: 0.6, beam: 0.7, pose: mixP(pose, { ...AIR[i], ...TUCK[i] }, inAir) };
       }
       if (u < 9) { const go1 = max(0, u - 8.05), st = rise(u, 8, 8.4), p0 = { ...READYP, ...STANDS, soleL: [11, 0, 0], soleR: [-11, 0, 0], armL: [0.1, 0, 0.42], armR: [0.1, 0, -0.42], foreL: [0.5, 0, 0], foreR: [0.5, 0, 0], chest: [-0.1, 0, 0.0] }, k = gest(u, 7 + 0.05 * i, 7.3 + 0.05 * i, 12, 13); p0.head = [0.3 * (1 - k), 0, 0]; return { i, x: TX[i], z: -520 + (i > 2 ? 60 : i ? 30 : 0) - go1 * 90, beam: rise(u, 7.1, 7.6), pose: mixP(p0, walkOf(go1 * 90 + 16, { step: 64, lift: 13, sway: 5, arms: 0.7, width: 4, twist: 0.2 }), st), settle: 1 - st }; }
       // the last one remembers the light
