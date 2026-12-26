@@ -228,8 +228,8 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 **Carranger — A Very Serious Traffic Violation.** The same crossing, first at street level and then in miniature. The pit crew take their job completely seriously. So does the parking officer.
 
-- **Dispatch (66 s).** Three alien bikers park under a no-parking sign. The garage launches five freshly polished cars straight into a traffic jam. The checkered key turns in the ignition.
-- **Right of way (102 s).** The mechanics arrive on foot. Their opponents find ways to pass the time during five individual introductions. The team pose launches a parked car. A flying kick stops for a red light, a cyclist crosses and the kick resumes. The rider restacks the cartons. A giant engine gets ticketed.
+- **Dispatch (66 s).** Three alien bikers park under a no-parking sign. Surveillance cameras replay the offence. A red alert, a dropped wrench and a slammed console lead to a five-car launch. The countdown runs as the speedometer stays at zero. The crew let a commuter merge. The checkered key turns in the ignition.
+- **Right of way (102 s).** The mechanics arrive on foot and measure the violation. Their opponents find ways to pass the time during five individual introductions. The team pose launches a parked car. A flying kick stops for a red light, a cyclist crosses and the kick resumes. The rider restacks the cartons. A giant engine gets ticketed.
 - **Enforcement (104 s).** Folding cars and telescoping axles assemble the robot. The helmet shell locks on. The ultimate weapon unfolds into a wheel clamp. The engine tumbles and gets towed. At sunset the officer tickets the robot for standing on the crossing.
 
 ### 18. Megaranger

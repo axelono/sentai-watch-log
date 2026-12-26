@@ -279,9 +279,9 @@
   }
   // The parking offence gets a feature-film entrance.
   function offence(sc,b,c,t){
-    const swoop=rise(t,0,9),park=rise(t,12,18),zoom=rise(t,17,21);
-    const eye=mid(mid([677,496,-1324],[-261,98,-799],swoop),[0,224,-139],zoom);
-    const o=view(sc,b,c,t,eye,mid([0,186+157*sin(PI*swoop),0],[0,200,257],zoom),690);
+    const swoop=rise(t,0,9);
+    const eye=mid([677,496,-1324],[-261,98,-799],swoop);
+    const o=view(sc,b,c,t,eye,[0,186+157*sin(PI*swoop),0],690);
     district(o);
     const saucer=memo('ship',()=>join(lathe([[0,0],[263,27],[310,54],[218,81],[124,101],[0,131]],22,steel),
       at(cyl(288,9,navy,24),0,58,0),at(ball(92,glass),0,78,0),
@@ -291,18 +291,18 @@
       o.put(saucer,p,[.19,t*.56,d*.23],.8);
       o.flash(add(p,[0,-33,0]),216,mint);
       if(t>=6){
-        const u=rise(t,6+d,12+d),x=lerp(d*457+381*sin(t+d),d*172,park);
-        const pos=[x,408*(1-u)+124*sin(PI*u),lerp(77,-158+115*d,u)+328*park];
-        cycleBike(o,pos,-PI/2+2.1*(1-park)*sin(t*1.5+d),6+d);
+        const u=rise(t,6+d,12+d),x=lerp(d*457+381*sin(t+d),d*184-221,rise(t,9,12));
+        const pos=[x,408*(1-u)+124*sin(PI*u),lerp(77,94*d,u)];
+        cycleBike(o,pos,-PI/2+2.1*(1-u)*sin(t*1.5+d),6+d);
         if(u<1)o.flash(add(pos,[0,-48,0]),80,lemon);
       }
     }
-    noParking(o,[0,0,6]);o.finish();
+    noParking(o,[0,0,-115]);o.finish();
   }
   function garage(sc,b,c,t,key){
-    const launch=rise(t,44,52),crewShot=t<31;
-    const eye=crewShot?[212*cos((t-22)*.53),113,-462]:[451*cos(t*.38),188+117*sin(t*.91)+312*rise(t,43,47),-1081+381*rise(t,32,40)-1850*launch];
-    const o=view(sc,b,c,t,eye,[0,116,-1987*launch],680,0,[{at:[0,323,-41],power:2,col:t<27?'#ffa34c':mint}]);
+    const launch=rise(t,44,50);
+    const eye=t>=33&&t<36?[152,66,-318]:[451*cos(t*.38),188+117*sin(t*.91)+312*rise(t,43,47),-1081+381*rise(t,32,40)-1850*launch];
+    const o=view(sc,b,c,t,eye,[0,116,-1987*launch],680,0,[{at:[0,323,-41],power:2,col:t<36?'#ff321b':mint}]);
     const {X,Y,put}=o;
     box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,'#09112d','#1f3852','#69738d'));
     for(let j=-9;j<=9;j++){
@@ -314,30 +314,22 @@
         bar(23,537,57,red,0,241,415),bar(26,66,66,yellow,0,34,413),bar(51,9,441,lamp,0,426,152),
         ...seq(9,k=>bar(197,9,14,steel,94,45*k,469)))),[j*221,0,0]);
     }
-    const alarm=rise(t,23,25);
+    const alarm=1-rise(t,43,46);
     o.sign(memo('alarm',()=>texture(624,115,g=>{
       box(g,0,0,624,115,ink);check(g,0,0,624,16,39);type(g,'PIT  96   /   DISPATCH',312,67,50,cream,true);
     })),[0,316,371],558,101);
     for(const d of both)o.flash([d*321,334,353],155,paint[0],alarm*(.67+.27*sin(5*t)));
     for(const j of five){
       const i=crew[j],x=(j-2)*213;
-      if(crewShot){
-        const a=rise(t,24+j*.23,27+j*.23),run=rise(t,28,31);
-        const J=person(o,i,[x*.66-1141*run,0,41*(j%2)],track([[22,'kneel',2+j*.23],[27,'stand',1],[29,cycle('run',t*2.3)]],t),a*1.44);
-        const h=J.handR.z;
-        o.put(memo('spanner',()=>join(bar(5,42,5,chrome),at(cyl(11,6,chrome),0,21,0,[PI/2,0,0]))),
-          mid(h,[x*.66,11,-27],rise(t,25+j*.22,26+j*.22)),[0,0,1.55*a]);
-      }else{
-        const lift=rise(t,31+j*.42,35+j*.42),z=301-318*lift-1987*launch;
-        const p=[x,19+97*sin(PI*lift),z];
-        put(memo('lift',()=>join(bar(195,26,390,tyre),bar(179,5,373,steel,0,14))),[x,p[1]-17,z+1987*launch]);
-        car(o,i,p,zero,1,t*launch*4);
-        const clean=during(t,35,37,40,42);
-        const tip=[x,p[1]+196-69*clean,61+117*sin(t*2.51+j)];
-        put(pole([x,461,390],tip,9,steel));
-        put(memo('polish',()=>join(cyl(53,24,navy),at(cyl(54,13,white),0,-12))),tip,[0,8*t,0]);
-        o.boom([x,41,226],t-43.7-j*.14,357,paint[i]);
-      }
+      const lift=rise(t,31+j*.42,35+j*.42),z=301-318*lift-1987*launch;
+      const p=[x,19+97*sin(PI*lift),z];
+      put(memo('lift',()=>join(bar(195,26,390,tyre),bar(179,5,373,steel,0,14))),[x,p[1]-17,z+1987*launch]);
+      car(o,i,p,zero,1,t*launch*4);
+      const clean=during(t,35,37,40,42);
+      const tip=[x,p[1]+196-69*clean,61+117*sin(t*2.51+j)];
+      put(pole([x,461,390],tip,9,steel));
+      put(memo('polish',()=>join(cyl(53,24,navy),at(cyl(54,13,white),0,-12))),tip,[0,8*t,0]);
+      o.boom([x,41,226],t-43.7-j*.14,357,paint[i]);
     }
     o.finish();
     const a=rise(t,36,39),spin=rise(t,41,43),v=1-rise(t,43,44.7);
@@ -349,21 +341,138 @@
       sc.place(key,124*sin(spin*PI/2),y+163-124*cos(spin*PI/2),.87,spin*PI/2,v,.23*sin(PI*spin));
     }
   }
-  function queue(sc,b,c,t,shell){
-    const u=rise(t,50,65);
-    const o=view(sc,b,c,t,mid([-130,246,-564],[1967,1461,-1449],u),mid([0,94,0],[369,62,0],u),634);
+  // Surveillance footage is the incident itself, replayed on three
+  // increasingly tight feeds. Each camera stops on the same tyre.
+  function evidence(sc,b,c,t){
+    const replay=t>=22, shot=replay?floor((t-22)/1.25):0;
+    const close=shot===2||(!replay&&t<16);
+    const u=replay?1:rise(t,12,15.2),zoom=rise(t,16,18.1);
+    const eye=close?[54,24,-97+27*u]:shot===1?[338,241,-315]:mid([44,177,-641],[0,215,-326],zoom);
+    const o=view(sc,b,c,t,eye,close?[49,31,0]:mid([0,125,61],[0,194,-115],zoom),625);
     district(o);
-    for(let j=-5;j<9;j++)for(const d of [-1,0,1]){
-      const i=d+2,p=[j*377,0,d*199];
-      const hero=d===-1&&j>=0&&j<5;
-      if(!o.seen(p,236))continue;
-      car(o,hero?crew[j]:5,p,[0,PI/2,0],1,0,!hero);
-      if(hero&&j===2)mount(sc,shell,o,add(p,[0,153,0]),624);
-      if(!hero&&j%3===0)o.put(memo('taxiSign',()=>bar(78,24,31,yellow)),add(p,[0,139,0]));
+    o.road(35,0,7,770,lemon);
+    for(const d of [-1,0,1]){
+      const x=184*d-221*(1-u);
+      o.shade([x,0,d*94],109,27);
+      cycleBike(o,[x,0,d*94],-PI/2,6+d);
+    }
+    if(!close)noParking(o,[0,0,-115]);
+    o.finish();
+    if(!replay)return;
+    const {X,Y}=o;
+    box(c,-X,-Y,X*2,Y*2,'#071b39aa');
+    box(c,-431,-299,862,598,'#79eaff27');
+    for(let i=-300;i<300;i+=7)box(c,-431,i,862,2,'#00173162');
+    for(const d of both)for(const e of both)
+      line(c,[[d*360,e*300],[d*431,e*300],[d*431,e*236]],mint,6);
+    type(c,'CAM 0'+(shot+1)+'    /    SECTOR 96',0,-366,46,cream);
+    ring(c,0,0,144,paint[0],8);
+    for(const d of both)line(c,[[d*102,0],[d*203,0]],paint[0],6);
+    box(c,-416,334,832,111,'#b20c24');type(c,'PARKING VIOLATION',0,392,64,'white',true);
+  }
+  const wrench=()=>memo('tool',()=>join(bar(6,45,4,chrome),at(cyl(7,5,steel),0,-21,0,front),
+    bar(18,6,5,steel,0,22),...both.map(d=>bar(5,12,5,chrome,d*7,29,0))));
+  function emergency(sc,b,c,t){
+    const bell=t<22,drop=t>=28&&t<29.6,slam=t>=29.6;
+    const shock=rise(t,26,26.5),down=rise(t,30.12,30.35);
+    const recoil=sin((t-30.35)*47)*during(t,30.34,30.38,30.4,30.74);
+    const eye=bell?[55,168,-152+47*rise(t,19,22)]:drop?[7,16,-115]:
+      slam?[19,129+5*recoil,-120]:[75-64*shock,139,-201+116*shock];
+    const o=view(sc,b,c,t,eye,bell?[0,177,0]:drop?[0,29,0]:slam?[0,129,-22]:[0,151+9*shock,0],626,0,
+      [{at:[-52,178,-61],power:2,reach:400,col:'#ff2612'}]);
+    const {X,Y}=o;
+    box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,ink,'#7c0b1c',ink));
+    for(let j=-4;j<=4;j++){
+      const x=128*j;
+      o.put(memo('shutter',()=>join(bar(123,347,13,glass),bar(9,360,26,tyre,63,0),
+        ...seq(12,k=>bar(119,5,8,steel,0,159-28*k,-8)),bar(92,12,9,hot,0,123,-11))),[x,153+130*(1-rise(t,19,21)),153]);
+      o.road(x,0,123,680,'#403b4f');
+    }
+    if(bell){
+      o.put(memo('siren',()=>join(at(cyl(48,18,tyre),0,141),at(cyl(44,6,chrome),0,152),
+        at(cyl(38,43,red),0,177),at(ball(38,red),0,198,0,zero,[1,.42,1]),
+        ...seq(12,j=>bar(11,12,4,yellow,47*sin(j*PI/6),141,47*cos(j*PI/6),[0,j*PI/6,.34])))));
+      const a=t*5;
+      o.put(memo('reflector',()=>bar(28,35,7,lamp,0,177,-38)),zero,[0,a,0]);
+      o.flash([-41*sin(a),177,-41*cos(a)],124,'#ff300a',.64+.32*cos(a));
+    }else if(drop){
+      const q=rise(t,28,28.78),bounce=seg(t,28.78,29.5);
+      o.put(wrench(),[0,95*(1-q)+5+13*abs(sin(bounce*tau))*(1-bounce),0],[0,0,PI/2+PI*(1-q)+.26*sin(tau*bounce)]);
+      o.shade(zero,42,13);
+    }else if(slam){
+      o.put(memo('desk',()=>join(bar(181,11,54,navy,0,103,-50),bar(183,4,54,steel,0,110,-50),
+        ...seq(11,j=>bar(8,3,8,j===5?hot:glass,j*11-55,113,-64)))));
+      person(o,0,zero,{chest:[.06+.32*down,0,0],head:[-.23+.6*down,0,0],
+        armL:[1.51-1.33*down,0,.33],armR:[1.51-1.33*down,0,-.33],foreL:[.93,0,0],foreR:[.93,0,0]});
+      for(const d of both)o.flash([d*32,114,-49],47,lemon,.78*down*(1-rise(t,30.36,30.67)));
+    }else{
+      for(const j of five){
+        const k=j-2,a=rise(t,25.75+abs(k)*.17,26.53+abs(k)*.17);
+        const J=person(o,crew[j],[k*65,0,abs(k)*23],{head:[.66-.84*a,.6*(1-a),.09*a],
+          chest:[.21*(1-a),0,0],armR:[.61*(1-a),0,-.18],foreR:[1.15*(1-a),0,0]},.13*k);
+        if(!k)o.put(wrench(),J.handR.z,[0,0,-.61]);
+      }
     }
     o.finish();
+    glow(c,-X,0,1.62*X,'#ff1317',.42+.19*sin(5*t));
+    if(bell){box(c,-390,284,780,118,'#820010');type(c,'RED ALERT',0,345,92,cream,true);}
   }
-
+  // Two entirely independent instruments. One races, one never moves.
+  function clockFace(c,t,y){
+    const n=Math.ceil(max(0,65-t)*100);
+    const digits=String(floor(n/100)).padStart(2,'0')+'.'+String(n%100).padStart(2,'0');
+    box(c,-206,y-64,412,128,ink);box(c,-198,y-56,396,112,'#430d1a');
+    [...digits].forEach((v,i)=>type(c,v,(i-2)*70,y,91,'#ff6649'));
+  }
+  function jam(sc,b,c,t,shell){
+    const {X,Y}=sc;
+    if(t<52||t>=62){
+      const u=rise(t,62,66);
+      const o=view(sc,b,c,t,t<53?[0,214,-656]:[687,497+1021*u,-721-453*u],
+        t<53?[0,96,-117]:[266,44,-93],632);
+      district(o);
+      if(t<53)signal(o,false);
+      for(let j=-6;j<9;j++)for(const d of [-1,0,1]){
+        // A space opens. The crew yield it to a commuter.
+        const hero=d===-1&&j>=0&&j<=5;
+        if(d===-1&&j===1)continue;
+        const merge=d===0&&j===1?rise(t,62,65):0;
+        const p=[j*377+46*sin(PI*merge),0,(d-merge)*199];
+        if(!o.seen(p,239))continue;
+        car(o,hero?crew[j>1?j-1:j]:5,p,[0,PI/2-.28*sin(PI*merge),0],1,0,!hero);
+        if(hero&&j===3)mount(sc,shell,o,add(p,[0,153,0]),624);
+      }
+      o.finish();
+    }else if(t>=52&&t<53||t>=60&&t<61){
+      const o=view(sc,b,c,t,[0,270,-64],[0,288,89],648);
+      district(o);signal(o,false);o.finish();
+    }else if(t<55||t>=61){
+      box(b,-X,-Y,2*X,2*Y,fade(b,0,-Y,0,Y,'#140e22','#38445a',ink));
+      for(const r of [365,351,331])disc(b,0,0,r,r===351?'#8291a3':ink);
+      for(let j=0;j<=50;j++){
+        const a=-2.23+4.46*j/50;
+        const p=r=>[sin(a)*r,-cos(a)*r];
+        line(b,[p(311),p(j%5?294:275)],j>39?paint[0]:cream,6);
+        if(!(j%5))type(b,String(j*4),...p(225),42,cream);
+      }
+      line(b,[[0,0],[-221,171]],paint[0],14);disc(b,0,0,34,'#77869c');
+      type(b,'km/h',0,95,41,cream);type(b,'0',0,207,109,lemon);
+    }else{
+      const o=view(sc,b,c,t,[6,165,-65+14*rise(t,56,60)],[0,162,0],662);
+      box(b,-X,-Y,2*X,2*Y,ink);
+      const nod=sin(PI*rise(t,57.5,58.8));
+      person(o,0,zero,{head:[.22*nod,.42*sin(PI*rise(t,56,59)),0],armL:[1,0,.25],armR:[1,0,-.25]});
+      o.finish();
+      // The driver waits with both hands on the wheel.
+      ring(c,0,669,478,ink,92);ring(c,0,669,471,'#41516b',13);
+      for(const d of both){
+        disc(c,d*362,349,86,'#94112e');disc(c,d*365,332,80,paint[0]);
+        for(let j=0;j<3;j++)line(c,[[d*324,304+j*29],[d*427,329+j*29]],'#9e182f',7);
+      }
+      glow(c,-X,-300,669,paint[0],.42);
+    }
+    clockFace(c,t,417);
+  }
   // Roll call gets exactly five slots, including the cutaways. The fifth
   // rider reaction is deliberately longer than the last pose.
   const stunts=['point','henshin','leap','victory','roar'];
@@ -383,12 +492,43 @@
       if(j===4)person(o,6,[-83,0,57],rig.idle('stand',o.t));
     }
   }
+  function investigate(sc,b,c,t){
+    const measure=t<71.8,u=rise(t,69.4,71),v=rise(t,71.8,73.74);
+    const o=view(sc,b,c,t,measure?[58,18,-117+43*u]:[131,133,-221+119*v],
+      measure?[44,16,-20]:[101,117,0],632);
+    district(o);
+    cycleBike(o,zero,-PI/2,6);
+    o.road(35,0,7,770,lemon);
+    const J=person(o,1,[117,0,-34],{...poses.kneel,head:[.63-.51*v,.56*sin(v*tau),0],chest:[.33,0,0]},.73);
+    const a=[93-58*u,7,-42];
+    o.put(memo('rule',()=>join(bar(63,5,10,yellow),...seq(16,j=>bar(1,j%4?2:5,1,ink,4*j-30,1,-6)))),add(a,[31,0,0]));
+    o.put(memo('tape',()=>join(at(block(17,16,14,tyre)),at(cyl(6,3,yellow),0,0,-7,front))),add(a,[64,4,0]));
+    o.put(pole(J.handL.z,add(a,[64,7,0]),3,steel));
+    o.put(memo('marker',()=>bar(20,23,10,yellow)),[19,12,-29]);
+    o.sign(memo('number',()=>texture(96,96,g=>{box(g,0,0,96,96,lemon);type(g,'1',48,49,82,ink);})),[19,13,-35],18,19);
+    o.finish();
+  }
+  function freezeCut(sc,b,c,t){
+    const light=t<114.65||t>=120.15;
+    const o=view(sc,b,c,t,light?[0,270,-64]:[88,158,-93],light?[0,288,89]:[88,158,0],648);
+    district(o);
+    if(light)signal(o,t>=121);
+    else{
+      const flinch=rise(t,114.65,115.37);
+      person(o,5,[104,0,0],{head:[-.11,.24,0],chest:[-.22*flinch,0,0],
+        armR:[.63,0,-.32],foreR:[1.3,0,0]},1.05);
+      person(o,0,[-51,28,0],kickPose,-1.49);
+    }
+    o.finish();
+  }
+  const kickPose={...poses.leap,legL:[1.85,0,.03],shinL:[0,0,0],armL:[-.61,0,.9],head:[.33,0,0]};
   function roll(sc,b,c,t){
+    if(t>=69.25&&t<74)return investigate(sc,b,c,t);
     if(t<74){
-      const u=rise(t,66,73),o=view(sc,b,c,t,[56,89,-579],[0,103,0]);
+      const o=view(sc,b,c,t,[56,89,-579],[0,103,0]);
       district(o);
       for(let j=0;j<5;j++){
-        const a=rise(t,66+j*.28,71+j*.35);
+        const a=rise(t,66+j*.12,68.4+j*.13);
         person(o,crew[j],[-1040*(1-a)+(j-2)*121,0,abs(j-2)*83],blend(cycle('run',t*2.1),poses.ready,a**6),-1.43*(1-a));
       }
       o.finish();return;
@@ -444,13 +584,14 @@
   const carton=()=>memo('box',()=>join(bar(61,57,59,mats.matte('#ba7941')),bar(11,59,61,mats.matte('#f5c488')),
     bar(16,12,1,white,-15,-4,-30)));
   function fight(sc,b,c,t){
+    if(t>=113.59&&t<115.86||t>=120.15&&t<121.31)return freezeCut(sc,b,c,t);
     if(t<128){
       const launch=rise(t,111,113.5),resume=rise(t,121,122.5),kick=launch*.53+resume*.47;
       const lunge=sin(PI*kick),hit=rise(t,121.22,124.25);
       const o=view(sc,b,c,t,[147*(1-launch),105,-528+110*launch],[0,147,0],683);
       district(o);signal(o,t<113.25||t>=121);
-      const poseKick={...poses.leap,legL:[1.85,0,.03],shinL:[0,0,0],armL:[-.61,0,.9],head:[.33,0,0]};
-      const action=track([[109,'ready'],[110,'punch'],[111,'kneel'],[113.3,poseKick,7.7],[122.7,'ready'],[124,'point']],t);
+
+      const action=track([[109,'ready'],[110,'punch'],[111,'kneel'],[113.3,kickPose,7.7],[122.7,'ready'],[124,'point']],t);
       person(o,0,[-166+215*kick-65*resume,28*lunge,0],action,-1.49);
       person(o,5,[93+522*hit,103*sin(PI*hit),0],track([[109,'punch'],[111,'ready'],[113.3,'stand',7.7],[122,'roar'],[124,'leap']],t),1.39+hit*5);
       if(t>114&&t<121)cycleBike(o,[-592+1184*seg(t,114,121),0,-122],-PI/2,9,true);
@@ -540,8 +681,8 @@
       return o.finish();
     }
     const close=during(t,191,196,202.3,206),swing=rise(t,203,207),poseUp=rise(t,206,208);
-    const eye=mid([221*cos(t*.39),279-189*swing,-738+183*swing],[0,472,-226],close);
-    const o=view(sc,b,c,t,eye,[0,234+250*close+43*swing,0],664);
+    const eye=t>=180&&t<183.6?[133,70,-324]:t>=188&&t<191.4?[242,308,-361]:mid([221*cos(t*.39),279-189*swing,-738+183*swing],[0,472,-226],close);
+    const o=view(sc,b,c,t,eye,t>=180&&t<183.6?[73,109,0]:t>=188&&t<191.4?[135,369,0]:[0,234+250*close+43*swing,0],664);
     district(o,.26);
     const J=unit(o,{armL:[.43*poseUp,0,.19+.61*poseUp],armR:[.14,0,-.19-.23*poseUp],
       foreL:[1.17*poseUp,0,0],foreR:[.48*poseUp,0,0],head:[-.31*during(t,201,202,203,204),-.25*poseUp,0]},0,t);
@@ -557,7 +698,7 @@
         o.put(pole(socket,a,12,chrome));
         o.put(pole(a,mid(a,socket,.43),19,yellow));
       }
-      o.boom(socket,t-lock,91,paint[crew[j]]);
+      o.boom(socket,t-lock,123,paint[crew[j]]);
       if(t>207)o.boom([(j-2)*155,0,308],t-207-.21*abs(j-2),375,paint[crew[j]]);
     }
     const lock=rise(t,196,201.95);
@@ -592,7 +733,7 @@
     }
     const lock=rise(t,230,231),spin=rise(t,234,239),fall=rise(t,239,241),tow=rise(t,245,250);
     const wide=rise(t,231,234);
-    const o=view(sc,b,c,t,mid([137,94,-558],[-106,121,-672-310*tow-211*sin(PI*spin)],wide),[0,101+164*wide-52*fall+85*sin(PI*spin),0],637,.23);
+    const o=view(sc,b,c,t,t>=229&&t<231.6?[32,108,-388]:mid([137,94,-558],[-106,121,-672-310*tow-211*sin(PI*spin)],wide),[0,101+164*wide-52*fall+85*sin(PI*spin),0],637,.23);
     district(o,.26);
     const roll=-tau*2*spin-fall*PI/2+.17*sin(t*11)*during(t,240,241,242,244);
     // Rotate around the mass of the engine. Use its projected support
@@ -621,10 +762,10 @@
     o.finish();
   }
   function ending(sc,b,c,t){
-    const pan=rise(t,253,260),look=rise(t,265,267);
-    const o=view(sc,b,c,t,mid(mid([211,255,-569],[36,37,-146],pan),[115,251,-337],look),mid(mid([0,263,0],[38,29,-28],pan),[0,393,-22],look),656,1);
+    const pan=rise(t,253,260),look=rise(t,265,266.45),fine=during(t,262.48,263.34,264.56,265);
+    const o=view(sc,b,c,t,mid(mid([211,255,-569],[36,37,-146],pan),[115,251,-337],look),mid(mid([0,263,0],[38,29,-28],pan),[0,393+58*look,-22],look),656+981*fine+1070*look,1);
     district(o,.26,1);
-    unit(o,{head:[-.87*look,-.09,0],armL:[0,0,.43-.28*look],armR:[0,0,-.43+.28*look]});
+    unit(o,{head:[-.87*rise(t,266.4,267.7),-.09,0],armL:[0,0,.43-.28*look],armR:[0,0,-.43+.28*look]});
     const walk=rise(t,257,261)-rise(t,264,269);
     const J=person(o,8,[158-105*walk,0,-68],track([[257,cycle('walk',t*2)],[260,cycle('walk',t*2)],
       [261,'stand'],[262,'point',1],[264,'stand'],[265,cycle('walk',t*2)]],t),1.51+1.65*walk,.26);
@@ -658,9 +799,11 @@
       last=[b,c];
       sc.place(shell,0,0,1,0,0);
       if(key)sc.place(key,0,0,1,0,0);
-      if(t<22)offence(sc,b,c,t);
+      if(t<12)offence(sc,b,c,t);
+      else if(t<19||t>=22&&t<25.75)evidence(sc,b,c,t);
+      else if(t<31)emergency(sc,b,c,t);
       else if(t<50)garage(sc,b,c,t,key);
-      else if(t<66)queue(sc,b,c,t,shell);
+      else if(t<66)jam(sc,b,c,t,shell);
       else if(t<109)roll(sc,b,c,t);
       else if(t<143)fight(sc,b,c,t);
       else if(t<168)offender(sc,b,c,t);
