@@ -29,3 +29,29 @@
   .trophy-rows { gap:16px; padding-top:10px } .row-sign { font-size:16px; padding:3px 12px 4px }
   .festive-preview.trophy-test > button { font-size:14px; padding:2px 4px }
 }
+/* the cabinet under the podium: places 4 and on, smaller, in ranking order */
+.trophy-rows:not(.both) { gap:0 }
+.rank-board ol.trophy-cabinet { --small:142px; width:calc(100% + 36px); max-width:none; margin:0 -18px; padding:14px 14px 0; grid-template-columns:repeat(8,minmax(0,1fr)); gap:0; align-items:end; position:relative; z-index:1; border:solid #5f4122; border-width:12px 12px 14px; border-image:linear-gradient(100deg,#b98a55,#7a5530 40%,#a87b4a) 1; background:linear-gradient(#1d120a,#33210f 60%,#241609); box-shadow:0 10px 18px #000a,inset 0 0 40px #000c }
+.rank-board ol.trophy-cabinet > li { order:0; grid-column:auto; display:grid; grid-template-columns:none; justify-items:center; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; counter-increment:none; background:none }
+.trophy-cabinet button { display:grid; justify-items:center; width:100%; padding:10px 0 0; border:0; cursor:pointer; background:var(--plank) left bottom / 480px 40px repeat-x,radial-gradient(60% 70% at 50% 34%,#ffd08a4d,#ffd08a00) }
+.rank-board ol.trophy-cabinet > li::before { content:none }
+.rank-board ol.trophy-cabinet > li.rest { grid-column:auto / -1; align-self:stretch; background:var(--plank) left bottom / 480px 40px repeat-x }
+.trophy-cabinet button:focus-visible { outline:3px solid #fff3c4; outline-offset:-3px }
+.trophy-cabinet img { height:var(--small); width:auto; aspect-ratio:4 / 5; margin:0 -20px calc(var(--small) * -.055); position:relative; z-index:1 }
+.rank-board ol.trophy-cabinet .tag { display:flex; align-items:center; gap:5px; height:40px; max-width:100%; padding:0 3px; font:700 14px/1 var(--font-plate); letter-spacing:.01em; color:#ffe9b4; text-shadow:0 1px 2px #000,0 0 3px #000 }
+.tag b { flex:none; min-width:22px; padding:3px 4px; border-radius:3px; background:linear-gradient(#f7dc93,#c9922e); color:#251703; text-align:center; text-shadow:none; font-size:14px }
+.tag span { overflow-wrap:anywhere }
+@media(max-width:740px){
+  .rank-board ol.trophy-cabinet { --small:104px; grid-template-columns:repeat(4,minmax(0,1fr)); padding:6px 2px 0; border-width:7px 7px 9px; margin:0 -6px; width:calc(100% + 12px) }
+  .rank-board ol.trophy-cabinet .tag { font-size:12.5px; gap:3px; padding:0 2px } .tag b { min-width:19px; font-size:13px; padding:2px 3px }
+}
+/* the showcase */
+.showcase { width:min(880px,calc(100vw - 20px)); max-height:calc(100dvh - 20px); box-sizing:border-box; padding:16px; overflow:auto; display:none; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:14px 24px; align-items:center; border:12px solid; border-image:linear-gradient(100deg,#b98a55,#7a5530 40%,#a87b4a) 1; background:linear-gradient(#2b1b0f,#150d07); color:#ffe9b4; box-shadow:0 20px 60px #000 }
+.showcase[open] { display:grid } .showcase::backdrop { background:#0a0705d9 }
+.showcase-light { position:relative; aspect-ratio:4 / 5; max-height:62dvh; justify-self:center; width:100%; background:radial-gradient(62% 52% at 50% 46%,#ffd08a66,#ffd08a00),radial-gradient(50% 9% at 50% 93%,#ffe2a059,#ffe2a000) }
+.showcase-light img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain } .showcase-light .moving { opacity:0; transition:opacity .4s } .showcase-light .moving.on { opacity:1 }
+.showcase-place { display:inline-block; padding:4px 13px 5px; border-radius:4px; background:linear-gradient(#f7dc93,#c9922e); color:#251703; font:italic 800 26px/1 var(--font-plate) }
+.showcase h3 { margin:10px 0 0; font:italic 800 clamp(28px,5vw,42px)/1 var(--font-plate) } .showcase small { display:block; margin-top:5px; color:#d9bd8c; font:15px/1.3 var(--font-screen) }
+.showcase p { margin:14px 0 0; padding:13px 15px; border-radius:4px; background:#f4e7c9; color:#2a1a10; font:600 17px/1.42 var(--font-plate); box-shadow:0 3px 8px #0009 }
+.showcase-keys { grid-column:1 / -1; display:flex; justify-content:space-between; gap:10px } .showcase-keys .console-btn { min-width:64px; justify-content:center } .showcase-keys .console-btn:disabled { opacity:.35; cursor:default }
+@media(max-width:740px){ .showcase { grid-template-columns:1fr; gap:8px; padding:10px 14px 14px; border-width:9px } .showcase-light { max-height:46dvh } .showcase p { margin-top:10px } }
