@@ -14,7 +14,7 @@ import { LASTS, POSED, SPOTS, drawShow, peek, spoken } from './clock-show.js';
 const nameOf = season => season.short ?? season.title, hidden = node => { node.setAttribute('aria-hidden', 'true'); return node; };
 const minutes = at => { const [m, s] = at.split(':').map(Number); return m + s / 60; };
 // The room the clock needs around it, in its own units: x from the middle, y from the tip of the roof.
-const BOX = { x: -200, y: -110, w: 400, h: 590 }, STAGE = { x: -870, y: -520, w: 1070, h: 1000 };
+const BOX = { x: -200, y: -110, w: 400, h: 590 }, STAGE = { x: -870, y: -520, w: 1070, h: 1000 }, DESK = { ...BOX, x: -260, w: 520 }; // close up with room for elbows and smoke, and out on the wall
 
 // ---------- what he timed ----------
 let read = null;
@@ -79,10 +79,10 @@ async function openClock(first) {
   let s = all.find(q => q.season === first), t = -1, last = performance.now(), hand0 = s.typical?.min ?? 0, hand1 = hand0, turned = 9, grow = 1, idle = 0, clock = 0, raf = 0, plate = null, said = '', leaving = false;
   const page = make('div', 'rc-page'), left = make('div', 'rc-left'), right = make('div', 'rc-right'), name = make('h2', 'nameplate', ''), about = make('p', 'rc-about'), minute = make('strong'), words = make('span'), says = make('p', 'lb-say'), keys = make('div', 'rc-keys');
   name.id = 'rc-name'; name.append(make('span', '', 'Roll call')); says.setAttribute('aria-live', 'polite'); about.append(minute, words);
-  const wide = innerWidth >= 860 && innerWidth > innerHeight, w = Math.floor(Math.min(innerWidth, 520, (innerHeight - (wide ? 90 : 190)) / BOX.h * BOX.w)), k = w / BOX.w * Math.min(2.5, window.devicePixelRatio || 1), pic = sheetOf(BOX, k, 'rc-clock'); pic.style.width = w + 'px';
-  const bake = () => { plate = sheetOf(BOX, k); paintCase(pen(plate, BOX, k), nameOf(s.season)); }, spots = SPOTS;
+  const wide = innerWidth >= 860 && innerWidth > innerHeight, w = Math.floor(Math.min(innerWidth, 520, (innerHeight - (wide ? 90 : 190)) / BOX.h * BOX.w)), k = w / BOX.w * Math.min(2.5, window.devicePixelRatio || 1), pic = sheetOf(DESK, k, 'rc-clock'); pic.style.width = w / BOX.w * DESK.w + 'px';
+  const bake = () => { plate = sheetOf(DESK, k); paintCase(pen(plate, DESK, k), nameOf(s.season)); }, spots = SPOTS;
   function draw() {
-    const g = pen(pic, BOX, k), swing = still() ? 0 : 0.13 * Math.sin(clock * 3.1), u = clamp(turned / 1.1, 0, 1), hand = lerp(hand0, hand1, u >= 1 ? 1 : 1 - Math.exp(-6 * turned) * Math.cos(9 * turned)); paintWeights(g, still() ? 0 : 2 * Math.sin(clock * 0.7)); paintPendulum(g, swing); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(plate, 0, 0); g.restore(); paintFace(g, s, hand + (still() ? 0 : 0.05 * Math.exp(-((clock * 3.1 / Math.PI) % 1) * 9)), grow);
+    const g = pen(pic, DESK, k), swing = still() ? 0 : 0.13 * Math.sin(clock * 3.1), u = clamp(turned / 1.1, 0, 1), hand = lerp(hand0, hand1, u >= 1 ? 1 : 1 - Math.exp(-6 * turned) * Math.cos(9 * turned)); paintWeights(g, still() ? 0 : 2 * Math.sin(clock * 0.7)); paintPendulum(g, swing); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(plate, 0, 0); g.restore(); paintFace(g, s, hand + (still() ? 0 : 0.05 * Math.exp(-((clock * 3.1 / Math.PI) % 1) * 9)), grow);
     if (t >= 0) drawShow(g, t, { front: spots, sky: BOX.y, say: { x: 0, y: -54, size: 50, wide: 376 }, denzi: s.crew, stage }); else for (let i = 0; i < 5; i++) if (!still() && Math.floor(idle / 7) % 5 === [3, 1, 4, 0, 2][i] && idle > 7) peek(g, i, idle % 7, stage); else door(g, i, 0);
   }
   function step(at) {
@@ -100,11 +100,12 @@ async function openClock(first) {
     for (const q of all) { if (!q.typical) continue; const row = press('rc-row', '', () => { if (q !== s) { show(q, true); right.querySelector('.rc-row[aria-pressed="true"]').focus(); } }), bar = hidden(make('i', 'rc-bar')), part = make('i'); row.setAttribute('aria-pressed', q === s); bar.style.setProperty('--end', (q.length ?? FACE) / FACE * 100 + '%'); part.style.cssText = `left:${q.low / FACE * 100}%;width:${Math.max(1.6, (q.high - q.low) / FACE * 100)}%;background:${q.colour}`; bar.append(part); row.append(make('b', '', nameOf(q.season)), ' ', make('strong', '', q.typical.at), ' ', make('small', '', range(q)), bar); box.append(row); } return box;
   }
   // From the wall into his hands and back: the same clock, seen from nearer and nearer.
-  const away = () => { const a = from.body.getBoundingClientRect(), b = pic.getBoundingClientRect(); return `translate(${(a.left - b.left).toFixed(1)}px,${(a.top - b.top).toFixed(1)}px) scale(${(a.width / b.width).toFixed(4)})`; };
+  const away = () => { const a = from.body.getBoundingClientRect(), b = pic.getBoundingClientRect(), z = a.width / w; return `translate(${(a.left - z * (b.width - w) / 2 - b.left).toFixed(1)}px,${(a.top - b.top).toFixed(1)}px) scale(${z.toFixed(4)})`; };
   const fly = (frames, time, easing) => pic.animate(frames, { duration: still() ? 0 : time, easing, fill: 'both' }).finished;
-  async function close() { if (leaving) return; leaving = true; desk.classList.add('leaving'); t = -1; draw(); page.scrollTop = 0; await fly([{ transform: 'none' }, { transform: away() }], 480, 'cubic-bezier(.5,0,.5,1)'); desk.close(); }
+  // the browser's own close event comes a moment later, too late for whoever is on the keyboard
+  async function close() { if (leaving) return; leaving = true; desk.classList.add('leaving'); t = -1; draw(); page.scrollTop = 0; await fly([{ transform: 'none' }, { transform: away() }], 480, 'cubic-bezier(.5,0,.5,1)'); desk.close(); over(); }
   desk.oncancel = event => { event.preventDefault(); close(); };
-  const lock = document.documentElement.style.overflow; desk.onclose = () => { cancelAnimationFrame(raf); from.body.style.visibility = ''; tell(false); document.documentElement.style.overflow = lock; desk.classList.remove('leaving'); desk.replaceChildren(); from.button.focus({ preventScroll: true }); };
+  const lock = document.documentElement.style.overflow; over = () => { desk.onclose = null; cancelAnimationFrame(raf); from.body.style.visibility = ''; tell(false); document.documentElement.style.overflow = lock; desk.classList.remove('leaving'); desk.replaceChildren(); from.button.focus({ preventScroll: true }); }; desk.onclose = over;
   left.append(pic); page.append(left, right); keys.append(go, shut); desk.replaceChildren(name, page, keys, says); desk.classList.toggle('wide', wide); document.documentElement.style.overflow = 'hidden'; tell(true); desk.showModal(); show(s, false); go.focus({ preventScroll: true });
   from.body.style.visibility = 'hidden'; pic.style.transformOrigin = '0 0'; await fly([{ transform: away() }, { transform: 'none' }], 620, 'cubic-bezier(.3,.05,.2,1)'); for (const a of pic.getAnimations()) a.cancel(); if (!desk.open || leaving) return;
   await sheet('puppets').ready; last = performance.now(); if (!still()) t = 0; step(last);

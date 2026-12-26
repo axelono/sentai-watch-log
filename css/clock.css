@@ -23,10 +23,10 @@
 @keyframes clock-dim { from { opacity:0 } }
 .clock-desk > .nameplate { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 .rc-page { overflow:hidden auto; overscroll-behavior:contain } .leaving .rc-page { overflow:visible }
-.rc-left { display:grid; justify-content:center } .rc-clock { display:block; cursor:pointer }
+.rc-left { display:flex; justify-content:center } .rc-clock { flex:none; display:block; cursor:pointer }
 .rc-right { max-width:560px; margin:0 auto; padding:0 14px 20px }
 .rc-about { display:flex; align-items:center; gap:14px; margin:4px 0 12px; font:17px/1.35 var(--font-screen); color:#fbe9bd } .rc-about strong { flex:none; font:italic 800 46px/1 var(--font-plate); color:#ffcf53 }
-.wide .rc-page { display:grid; grid-template-columns:auto minmax(0,560px); gap:30px; justify-content:center; align-items:center; overflow:hidden } .wide .rc-right { margin:0; max-height:100%; overflow:auto; padding-top:14px }
+.wide .rc-page { display:grid; grid-template-columns:auto minmax(0,560px); gap:0; justify-content:center; align-items:center; overflow:hidden } .wide .rc-right { margin:0; max-height:100%; overflow:auto; padding-top:14px }
 
 /* the cork board: his episodes, pinned up */
 .rc-board { position:relative; height:166px; border:7px solid #6d4522; border-radius:5px; overflow:auto hidden; background:radial-gradient(#7d4f2499 1.2px,#0000 1.6px) 0 0/11px 9px,radial-gradient(#e2b67a80 1px,#0000 1.5px) 5px 4px/13px 11px,#b98650; box-shadow:0 0 0 2px #1d1109,inset 0 4px 14px #0009 }
