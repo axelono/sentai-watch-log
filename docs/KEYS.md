@@ -23,7 +23,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
 | 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
-| 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
+| 16 | Ohranger | ChatGPT | A carved desert city, an eclipse and five solar temples | A scarab flies over the restored city |
 | 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
@@ -229,11 +229,13 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 16. Ohranger
 
-**Ohranger — The Sun Vault.** A single desert city connects all three acts. Reuse the pyramid key, the two actual SVG guards from part 16 and the local articulated robot. All other art is procedural.
+**Ohranger — The Palace of the Sun.** A desert civilization builds a solar machine of five geometric lenses. The pyramid key and mirrored forearm guards are part 16.
 
-- **The theft (47 s).** Skim the canal between the gatekeepers and climb to the pyramid. A flying foundry drains the capstone and darkens the city. Descend into the vault, seat five coloured seals in a winged dial and turn the key.
-- **The escape (50 s).** The guards unfold gold wings, intercept the foundry’s drones over the water and spiral up the tiers. They bank through the turbine shutters and shed their wings on the dive home.
-- **The return shot (56 s).** Catch the beam on both forearms. Follow the reflected charge between the obelisks, then orbit the capstone as it breaks the foundry open. Daylight returns. The wings briefly frame the robot before the handoff to HQ.
+- **The ancient city (74 s).** A camera travels over gardens, canals and carved sandstone. The city ages beneath drifting sand. The key turns among five moving jewels.
+- **The eclipse (84 s).** A machine arrives above the Earth. Five temples raise obelisks, water, mirrors, furnace pylons and rotating rings as the eclipse darkens the city.
+- **The alignment (116 s).** Two 3D guards reach the robot in the vault. The machine opens and the light passes through five lenses. A solar burst breaks the orbiting fleet and the sun returns. A scarab flies over the restored city.
+
+Uses the modelled theatre and paired 3D guards, with painted stone textures and layered desert ridges. The phone model reduces geometry and distant detail. Reduced motion skips all acts.
 
 ### 17. Carranger
 
