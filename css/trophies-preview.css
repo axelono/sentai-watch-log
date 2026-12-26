@@ -1,0 +1,31 @@
+/* The ranking room's trophy test (?sample&trophies, js/base/trophies-preview.js): two rows of the same three seasons. */
+.rank-board ol.trophy-row { padding-top:0; position:relative; width:100% }
+#log-dock,[data-floor="hall"] .rank-switch { display:none } /* room for both rows on one screen */
+.trophy-row[hidden] { display:none !important }
+.trophy-stage { position:relative; z-index:1; grid-row:1; justify-self:center; width:0; height:var(--tall); margin-bottom:calc(var(--tall) * -.075) }
+.trophy-stage button { position:absolute; left:50%; bottom:0; height:100%; aspect-ratio:4 / 5; translate:-50% 0; padding:0; border:0; border-radius:14px; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; clip-path:inset(0 14%) }
+.trophy-stage button:focus-visible { outline:3px solid #fff3c4; outline-offset:-3px }
+.trophy-stage img { position:absolute; left:50%; bottom:0; height:var(--tall); width:auto; aspect-ratio:4 / 5; max-width:none; translate:-50% 0; pointer-events:none }
+.trophy-stage .moving { opacity:0; transition:opacity .4s } .trophy-stage .moving.on { opacity:1 }
+.trophy-row { --tall:252px } .trophy-row [data-place="1"] { --tall:292px }
+.trophy-row .podium-plate { cursor:default }
+/* the upper row stands on a plank shelf hung on the rock */
+.trophy-shelf { position:absolute; z-index:0; left:-26px; right:-26px; bottom:0; width:calc(100% + 52px); height:104px }
+.rank-board .on-shelf li[data-place] { --h:92px } .rank-board .on-shelf li .shelf-block { grid-column:1; grid-row:2; height:var(--h) }
+.on-shelf .podium-plate { margin-top:20px }
+.rank-board ol.trophy-row > .row-sign { display:block; grid-column:1 / -1; order:0; justify-self:center; margin:0; padding:5px 16px 6px; border:2px solid #3c2611; border-radius:4px; background:linear-gradient(#b98a55,#8a6238); box-shadow:0 3px 6px #0009,inset 0 1px #ffe6bd80; color:#1d1006; font:italic 800 19px/1.1 var(--font-plate); letter-spacing:.02em; z-index:2 }
+.rank-board ol.trophy-row > .row-sign::before { content:none }
+.trophy-rows { display:grid; gap:34px; padding-top:16px }
+.both .trophy-row { --tall:204px } .both .trophy-row [data-place="1"] { --tall:232px }
+.rank-board .both .trophy-row:not(.on-shelf) li[data-place="1"] { --h:126px } .rank-board .both .trophy-row:not(.on-shelf) li[data-place="2"] { --h:106px } .rank-board .both .trophy-row:not(.on-shelf) li[data-place="3"] { --h:92px }
+.trophy-test { display:flex; gap:5px }
+.trophy-test button { flex:1 1 0; min-width:0 } .trophy-test button[aria-pressed="true"] { background:#fff3c4; box-shadow:inset 0 0 0 3px #d9253f }
+.trophy-test i { flex:none; width:2px; margin:6px 3px; background:#fff3 }
+@media(max-width:740px){
+  .trophy-row { --tall:176px } .trophy-row [data-place="1"] { --tall:196px } .both .trophy-row { --tall:172px } .both .trophy-row [data-place="1"] { --tall:188px }
+  .rank-board .both .trophy-row:not(.on-shelf) li[data-place="1"] { --h:112px } .rank-board .both .trophy-row:not(.on-shelf) li[data-place="2"] { --h:96px } .rank-board .both .trophy-row:not(.on-shelf) li[data-place="3"] { --h:86px }
+  .rank-board .trophy-row:not(.on-shelf) li[data-place="1"] { --h:142px } .rank-board .trophy-row:not(.on-shelf) li[data-place="2"] { --h:122px } .rank-board .trophy-row:not(.on-shelf) li[data-place="3"] { --h:108px }
+  .rank-board .on-shelf li[data-place] { --h:70px } .on-shelf .podium-plate { margin-top:12px } .trophy-shelf { left:-6px; right:-6px; width:calc(100% + 12px); height:80px }
+  .trophy-rows { gap:16px; padding-top:10px } .row-sign { font-size:16px; padding:3px 12px 4px }
+  .festive-preview.trophy-test > button { font-size:14px; padding:2px 4px }
+}
