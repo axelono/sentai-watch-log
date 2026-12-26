@@ -37,8 +37,8 @@ export function bookDrop({ c, W, H, wide, season, y0, goal }) {
       way?.swing(ease(at(s, T.door, T.door + 0.4)) * (1 - at(s, T.shut - 0.12, T.shut + 0.2))); if (s < T.step || s > T.shut) return;
       const p = along(path, s), v = Math.abs(along(path, s + 0.03).far - along(path, s - 0.03).far) / 0.06, base = stride(p.far / (tall * 0.86), clamp(v / (tall * 0.5), 0, 1)), near = up(s, T.step, T.out) * (1 - up(s, T.in - 0.12, T.shut)), inside = (s < T.out || s > T.in - 0.14) && door.w;
       // up to the sill he is still in the room: cut to the doorway, a little smaller, and in its light
-      c.save(); if (inside) { c.beginPath(); c.rect(door.x - door.w / 2, door.foot - sy - door.h, door.w, door.h + 3); c.clip(); }
-      const k = 0.86 + 0.14 * near, side = s < T.back ? lerp(0.5, -1, up(s, T.out - 0.1, T.out + 0.12)) : lerp(-1, 1, up(s, T.back, T.back + 0.2)), r = person(c, 'showa0', p.x + (1 - near) * -4, door.foot - sy + 2 * near - 2, u * k, posed(base, keys, s), { side: s < T.over ? side : s < T.back ? lerp(-1, goal().x < x1 ? 1 : -1, up(s, T.over, T.over + 0.2)) : side }); c.restore();
+      c.save(); if (inside) { c.beginPath(); c.rect(door.x - door.w / 2, door.foot - sy - door.h, door.w, door.h + 14); c.clip(); }
+      const k = 0.86 + 0.14 * near, side = s < T.back ? lerp(0.5, -1, up(s, T.out - 0.1, T.out + 0.12)) : lerp(-1, 1, up(s, T.back, T.back + 0.2)), r = person(c, 'showa0', p.x + (1 - near) * -4, door.foot - sy + 14 * near - 2, u * k, posed(base, keys, s), { side: s < T.over ? side : s < T.back ? lerp(-1, goal().x < x1 ? 1 : -1, up(s, T.over, T.over + 0.2)) : side }); c.restore();
       if (r && s < T.let) hands = { x: (r.near[0] + r.far[0]) / 2, y: Math.min(r.near[1], r.far[1]) + sy, k };
     },
     put(b, sy) { if (!b || !pic.naturalWidth) return; const h = b.w * 4 / 3; c.save(); c.translate(b.x, b.y - sy); c.scale(1, b.flat ?? 1); c.rotate(b.turn); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 9; c.shadowOffsetY = 5; c.fillStyle = '#d9c496'; c.fillRect(-b.w / 2 + 3, -h / 2 + 3, b.w - 1, h - 1); c.shadowColor = 'transparent'; c.drawImage(pic, -b.w / 2, -h / 2, b.w, h); c.restore(); },
