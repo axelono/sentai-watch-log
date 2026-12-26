@@ -15,7 +15,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 5 | Bioman | Claude | A clockwork tower that looks at everything, climbed from floor to floor by a living double helix with stolen gears for rungs | The dial that only ever read gears draws a heartbeat, and the little brass eye beside it blinks at us |
 | 6 | Changeman | Claude | A military airfield whose crest is a real plaza cut along five cracks; under it a wheel with the five guardians of Earth Force round it | Five interceptors in the five colours open into the crest's five arms over the healed ground |
 | 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
-| 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
+| 8 | Maskman | ChatGPT | Five students and six reflections, a duel between the two hands | The reflection bows first |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
@@ -144,13 +144,11 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 8. Maskman
 
-**Maskman — The Power Within.** The lotus key and paired hand frames (08) connect a martial artist's inner aura to the physical movement of the installation.
+**Maskman — The Sixth Reflection.** Two cameras share the dojo, with a second performance below the floor. The paired hand frames (08) take opposing sides of a martial arts exercise.
 
-- **Awakening the Aura (44s)** — one drop disturbs the water. A kata moves air, water and stone. A seated fighter levitates on a lotus and breaks the chains around the key with an open palm.
-- **Descent into Tube (49s)** — the hands fall past suspended temples, bridges and waterfalls. Nine strikes redirect them through shadow attackers. A pressure-point strike opens the stone guardian’s chest and the guardian crumbles after a delay.
-- **Absolute Stillness (42s)** — the hands stop just short of the wrists. The scene freezes around an inverted reflection in a drop. A small finger movement seats the hands. The shockwave follows two seconds later. The last drop opens a lotus on the water.
-
-The existing SVG key, hands and robot sit between two Canvas layers. Reduced motion skips the sequence.
+- **Beneath the surface (60 s).** Five students practise at sunset. Blue’s reflection lands late and Yellow’s sneaks in another strike. Five levitate around the lotus key. A sixth figure stands below. The key turns and the floor opens.
+- **The inverted world (88 s).** A carved guardian hangs under a temple in Tube. Two articulated hands mirror the students through gates, a bridge, a spiral of water, pillars and a circuit of the temple. Pink opens her hand before impact. The other palm follows.
+- **The power within (74 s).** The stone casing falls away. The waterfall parts around the praying hands and the seated robot joins them at the wrists. A mudra sends daylight underground. Back at the dojo, Red’s reflection bows first. The last ripple cuts to the installed pair.
 
 ### 9. Liveman
 
