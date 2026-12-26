@@ -20,7 +20,7 @@ The log is an original Sentai base that you scroll down through, one floor at a 
 - **Roof:** the sign, the count of finished seasons and episodes, and Pause motion.
 - **Command deck, 2F:** the main screen, **Now tracking**, with the active season, its premise, its episodes, its specials and the log button.
 - **Hangar, 1F:** the original robot in its bay, the workbench, and the details of the season you picked. Browsing a season changes the details while the build follows actual watch progress.
-- **Trophy hall, B1:** the rankings, with a switch between seasons and movies and specials. The first three stand on a podium and the rest hang below as brass plaques, each with Axel's one-line note. There is no numeric rating; the order is the rating.
+- **Trophy hall, B1:** the rankings, with a switch between seasons and movies and specials. The first three stand on a podium, moving, and the rest stand small and still in the cabinet under it. Any of them opens a showcase with Axel's note beside it. There is no numeric rating; the order is the rating.
 - **Key vault, B2:** the deepest floor, on bedrock (Axel, 2026-12-24: "as it should be the most secure place and having it deep underground makes the most sense"). The 42 keys in watch order, each in its own glass case with a visible status. `planned` and `next` show **Unwatched**, `watching` shows **On the bench**, `done` shows **Complete**. The cases follow the watch data, so visual changes need no schema changes.
 
 ### The living base (Axel's picks 2026-12-20, built by Claude 2026-12-21)
@@ -294,7 +294,12 @@ These rules are for the panels, on top of “The living base”:
 - **Signs and buttons:** see “Signs and controls” in “The living base”. A new button takes `.console-btn`, a new heading takes `.nameplate`, and nothing else is needed.
 - **Screens:** the roll-call has a glass highlight (`::before`) and a scan sweep (`::after`) on `.screen`; keep both pseudo-elements free for that.
 - **Cases in the vault** (`css/rack.css`): a glass pane, a lamp and a small plate that turns to brass once the season is complete; the status has a coloured dot (green complete, violet on the bench, grey unwatched). `.rack-key` must stay the case's first child with no padding, because the key lands in its exact box.
-- **Rankings** (`css/rankings.css`): the season's own key, or a gold film reel for a movie, on the podium; brass plaques with the place for the rest; an empty podium until something is ranked.
+- **Rankings** (`js/trophies.js`, `css/rankings.css`; Axel, 2026-12-25: "the collection is the idea"): every ranked season stands in the trophy hall as its own trophy, in ranking order; an empty podium until something is ranked.
+  - **Trophies** are 3D models rendered with Blender (`tools/trophies`, one file each); the page only loads pictures. Every one has its own shape ("own shape wins 100%"), recognisable from its outline at shelf size. They are made in batches of five, the next batch when he finishes the last season of the one before. A season whose trophy isn't made yet stands there as its key, a movie as a gold film reel.
+  - **Only the top three move**, while they are on screen. The rest are still pictures.
+  - **The cabinet** is closed until its doors are pressed, two shelves tall, and the next shelves slide in sideways, so the page never gets longer ("i don't want to scroll so much to reach the bottom", "sideways works"). `data-stage` picks what it is built from.
+  - **The showcase** plays any trophy large, with his note beside it; the arrows walk through the ranking.
+  - `?sample&ranked=42` fills the hall; `&base&hall` adds the preview bar and opens there.
 - **Season details:** dark readout with chips (`.chip[data-kind]`), an episode bar, the robot part, the specials and the gold replay button. Beside the hangar's panels on a wide screen, a sheet from the bottom on phones.
 - **Motion:** only ambient effects (lamp chase, screen power-on and scan, the in-progress slot's glow, bench lamp breathing, roll-call count-up, panel fade-in), all inside `prefers-reduced-motion: no-preference` in `css/motion.css`. The screen power-on is a smooth brightness warm-up that never hides or flashes the text. The header's **Pause motion** / **Play motion** button (`js/motion.js`, shown only when reduced motion is off, saved in `localStorage`) stops the looping effects (lamp chase, scan sweep, slot glow, lamp breathing). Never transform or filter `body`, a `.floor`, the Hangar `figure` or `#stage`: the install animations measure those boxes and use fixed layers on `body`.
 

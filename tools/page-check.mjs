@@ -124,6 +124,28 @@ test('sample at 1280 px: no horizontal overflow', async () => {
   await close();
 });
 
+test('trophy hall: the cabinet opens, slides and closes, and the showcase walks through the ranking', async () => {
+  const { page, problems, close } = await open('?sample&ranked=42', { reducedMotion: 'reduce' });
+  const where = page.locator('#season-board .cabinet-where'), keys = page.locator('#season-board .cabinet-foot button'), place = page.locator('.showcase-place');
+  assert.equal(await where.textContent(), '39 more trophies'); assert.equal(await page.locator('#season-board .cabinet-page').count(), 0, 'the shelves were drawn before anybody asked');
+  await page.locator('#season-board .cabinet-doors').click(); assert.equal(await where.textContent(), 'Places 4 to 11'); assert.equal(await overflow(page), 0);
+  await keys.last().click(); await until(() => where.textContent(), 'Places 12 to 19');
+  await page.locator('#season-board .cabinet-page').nth(1).locator('button').first().click(); assert.equal(await place.textContent(), '#12');
+  await page.keyboard.press('ArrowLeft'); assert.equal(await place.textContent(), '#11'); await page.keyboard.press('Escape');
+  await page.locator('#season-board .trophy').first().click(); assert.equal(await place.textContent(), '#1'); await page.keyboard.press('Escape');
+  await keys.nth(1).click(); assert.equal(await where.textContent(), '39 more trophies');
+  assert.deepEqual(problems, []);
+  await close();
+});
+
+test('trophy hall: a moving trophy takes the still one\'s place, on the podium and in the showcase', async () => {
+  const { page, close } = await open('?sample&ranked=42');
+  const shown = where => page.locator(where).locator('.as-trophy').evaluateAll(all => all.filter(img => getComputedStyle(img).visibility !== 'hidden').map(img => img.classList.contains('film') ? 'film' : 'still').join());
+  await page.locator('#season-board .trophy').first().scrollIntoViewIfNeeded(); await until(() => shown('#season-board .trophy >> nth=0'), 'film');
+  await page.locator('#season-board .trophy').first().evaluate(b => b.click()); await until(() => shown('.showcase-light'), 'film');
+  await close();
+});
+
 describe('motion', () => {
   test('Pause motion stops the looping effects and is remembered', async () => {
     const { page, problems, close } = await open('?sample');
