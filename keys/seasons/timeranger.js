@@ -293,7 +293,7 @@
   const rigM = lazy(() => robotRig(LITE ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20] : 20, { add: { head: faceM(), hips: bellyM(), legL: thighM(1), legR: thighM(-1) } }));
   // From chalky stone (0) to armour (1).
   const looks = new Map();
-  function skin(u, base = '#ece4d0') { const k = round(unit(u) * 8); const id = k + base; if (looks.has(id)) return looks.get(id); const A = robotLook(), o = {}; for (const n in A) { const m = A[n], col = m.col || '#cccccc', l = { frame: 0, steel: -0.12, dark: -0.5, red: -0.04, cobalt: -0.2, ivory: 0.1, gold: 0.05, white: 0.12, green: -0.1, lens: -0.3 }[n] || 0, st = l < 0 ? deep(base, -l) : light(base, l); o[n] = k >= 8 ? m : mats.matte(tint(st, col, k / 8)); } looks.set(id, o); return o; }
+  function skin(u, base = '#ece4d0') { const k = round(unit(u) * 24); const id = k + base; if (looks.has(id)) return looks.get(id); const A = robotLook(), o = {}; for (const n in A) { const m = A[n], col = m.col || '#cccccc', l = { frame: 0, steel: -0.12, dark: -0.5, red: -0.04, cobalt: -0.2, ivory: 0.1, gold: 0.05, white: 0.12, green: -0.1, lens: -0.3 }[n] || 0, st = l < 0 ? deep(base, -l) : light(base, l); o[n] = k >= 24 ? m : mats.matte(tint(st, col, k / 24)); } looks.set(id, o); return o; }
   // The kid's drawing and the statue go by the same numbers: when each piece is there, how wrong it is, when it is put right.
   const RIGHT = 107.4, SLIP = 91.4, COL = 114.6;
   const FLEX = { head: [0, 0, 0], armL: [0, 0, 0.74], armR: [0, 0, -0.74], foreL: [0.1, 0, 2.12], foreR: [0.1, 0, -2.12] };
@@ -482,7 +482,7 @@
     o.push([SLIP, SLIP + 0.42, w, 2.6, [[27, 120], [60, 104], [96, 70], [122, 38]], true]);
     S1(104.5, 107.2, w, 2.4, false, [[-32, 130], [32, 130], [22, 90], [-22, 90], [-32, 130]], [[-15, 134], [-17, 158], [17, 158], [15, 134], [-15, 134]], [[-10, 148], [-3, 146]], [[3, 146], [10, 148]]);
     S1(107.3, 111.6, w, 2.4, false, [[-32, 127], [-60, 113], [-66, 122], [-64, 152], [-50, 152], [-52, 126], [-32, 118]], [[32, 127], [60, 113], [66, 122], [64, 152], [50, 152], [52, 126], [32, 118]], [[-8, 158], [-14, 170], [0, 164], [14, 170], [8, 158]]);
-    S1(112.6, 114.4, b, 4.4, false, scrib(-27, 27, 96, 126, 9)); S1(114.4, 115.7, r, 4.2, false, scrib(-60, -40, 116, 124, 3), scrib(40, 60, 116, 124, 3), scrib(-38, -8, 12, 26, 4), scrib(8, 40, 12, 26, 4)); S1(114.9, 116.4, b, 4.2, false, scrib(-62, -53, 132, 150, 5), scrib(53, 62, 132, 150, 5), scrib(-28, -12, 32, 68, 7), scrib(12, 28, 32, 68, 7)); S1(115.6, 116.6, y, 3.4, false, [[-9, 160], [-12, 168], [0, 162], [12, 168], [9, 160]]);
+    S1(112.6, 113.9, b, 4.4, false, scrib(-27, 27, 96, 126, 9)); S1(113.9, 115.1, r, 4.2, false, scrib(-60, -40, 116, 124, 3), scrib(40, 60, 116, 124, 3), scrib(-38, -8, 12, 26, 4), scrib(8, 40, 12, 26, 4)); S1(115.1, 116.2, b, 4.2, false, scrib(-62, -53, 132, 150, 5), scrib(53, 62, 132, 150, 5), scrib(-28, -12, 32, 68, 7), scrib(12, 28, 32, 68, 7)); S1(116.2, 116.7, y, 3.4, false, [[-9, 160], [-12, 168], [0, 162], [12, 168], [9, 160]]);
     S1(176.4, 181.6, g, 4.6, false, [[-34, 86], [34, 86], [34, 77], [-34, 77], [-34, 85]], scrib(-31, -12, 78, 85, 3), scrib(12, 31, 78, 85, 3), loopP(0, 81.5, 10)); S1(181.6, 182.8, '#ffffff', 2.4, false, [[-5, 87], [5, 87], [-5, 76], [5, 76], [-5, 87]]);
     return o.sort((a, z) => a[0] - z[0]);
   })();
@@ -582,9 +582,9 @@
     }
     if (T < 49) return T < 40 ? { who: 'kid', x: lerp(PIT[0] + 52, -500, go(T, 29, 38)), z: lerp(-1194, -1240, rise(T, 27, 30)), yaw: -PI / 2 * rise(T, 27, 28.6), pose: T < 28.6 ? blendP(SQUAT, STAND, rise(T, 26, 27.6)) : rig.cycle('walk', T * 1.6), eyes: blink(T, 1), mouth: 'smile' } : { who: 'kid', x: lerp(-500, DX - 26, go(T, 40, 48)), z: -1240 + 44 * rise(T, 45, 48), yaw: -PI / 2, pose: rig.cycle('walk', T * 1.6), mouth: 'smile' };
     const wl = { who: 'kid', x: DX - 40, z: WZ - 43, yaw: PI, eyes: blink(T, 1), mouth: 'smile' };
-    const k = chalkAt(T), jolt = hold(T, SMASH, SMASH + 0.25, 92.6, 93.6), tgt = T > 101.8 && T < RUB[1] + 0.1 ? [...rubAt(T), 0] : k, high = tgt[1] > 100 ? 1 : 0;
+    const k = [0, 0, 0, T > SLIP - 0.3 && T < SLIP + 0.5 || chalkAt(T)[3]]; for (let i = -3; i <= 3; i++) { const q = chalkAt(T + i * 0.05); k[0] += q[0] / 7; k[1] += q[1] / 7; } const jolt = hold(T, SMASH, SMASH + 0.25, 92.6, 93.6), tgt = mid([k[0], k[1], 0], [...rubAt(T), 0], rise(T, 101.7, 102.4) * (1 - rise(T, RUB[1], RUB[1] + 0.4))), high = tgt[1] > 100 ? 1 : 0;
     if (T < 124) { const up1 = rise(T, 51.6, 52.6), x = DX - 48 + clamp(tgt[0], -70, 90) * 0.5, look = hold(T, 92, 92.6, 101.8, 102.4), think = hold(T, 117, 118, 124, 125);
-      return { ...wl, x, y: 34, box: true, yaw: PI + 1.5 * hold(T, 91.9, 92.5, 96, 97), pose: { ...STAND, root: [0, -2 - 4 * jolt, 0], chest: [0.02, 0, 0.06], head: [-0.12 - 0.1 * (tgt[1] > 130 ? 1 : 0), 0.2 * look, 0.1 * sin(T * 0.7) + 0.2 * think] }, reach: { R: onWall(tgt[0], clamp(tgt[1], 12, 172), k[3] ? 0 : 7) }, mouth: jolt > 0.3 ? 'oh' : 'smile', eyes: jolt > 0.3 ? 1.3 : blink(T, 1), brow: jolt }; }
+      return { ...wl, x, y: 34, box: true, yaw: PI + 1.5 * hold(T, 91.9, 92.5, 96, 97), pose: { ...STAND, root: [0, -2 - 4 * jolt, 0], chest: [0.02, 0, 0.06], head: [-0.12 - 0.1 * rise(tgt[1], 110, 150), 0.2 * look, 0.1 * sin(T * 0.7) + 0.2 * think] }, reach: { R: onWall(tgt[0], clamp(tgt[1], 12, 172), k[3] ? 0 : 3) }, mouth: jolt > 0.3 ? 'oh' : 'smile', eyes: jolt > 0.3 ? 1.3 : blink(T, 1), brow: jolt }; }
     if (T < LOCK) { const sc = rise(T, 130.6, 131.8); return { ...wl, x: DX - 74, z: WZ - 62, yaw: PI - 0.5 * (1 - sc), pose: { ...STAND, root: [0, -6 * sc, 0], chest: [-0.12 * sc, 0, 0], head: [-0.7 * sc, 0.2 * sin(T * 0.6), 0], armL: [0.5 * sc, 0, 0.5 * sc], armR: [0.5 * sc, 0, -0.4 * sc], foreL: [1.2 * sc, 0, 0], foreR: [1.3 * sc, 0, 0] }, mouth: 'oh', eyes: 1.2, brow: 1 }; }
     // the end: he looks up; he touches a grain that hangs in the air; he turns to his robot and gives it its belt
     const upL = hold(T, 164, 165, 173.4, 174.6), at = rise(T, 174, 175.6), touch = hold(T, 170.4, 171.4, 172.8, 173.6), g = HANG; return { ...wl, x: lerp(DX - 74, DX - 34, at) - 66 * rise(T, 183.2, 184.8), y: 0, z: lerp(WZ - 90, WZ - 44, at) - 26 * rise(T, 183.2, 184.8), yaw: PI + lerp(0.35, 0, at), pose: { ...STAND, chest: [-0.14 * upL, 0, 0], head: [-0.75 * upL + 0.2 * touch, 0.25 * touch, 0.05] }, reach: T > 184 ? {} : at > 0.5 ? { R: onWall(k[0], k[1], k[3] ? 0 : lerp(26, 4, rise(T, 175, 176.4)) + 20 * rise(T, 183, 184)) } : touch > 0.02 ? { R: mid([DX - 40, 60, WZ - 100], g, touch) } : {}, mouth: 'smile', eyes: blink(T, 2), brow: upL };
@@ -674,9 +674,9 @@
   // From the street, the sky has a lid: the glass closes to its neck, and light of another time comes down through it.
   function ceiling(c, P, T, B) {
     if (P.pitch < 0.12 && abs(P.pos[1]) < 2000 && !(P.view([0, N, 0])[2] > 0 && (P.proj([0, 2600, 1800]) || [0, -9e3])[1] > seen.y0)) return;
-    const ringP = (h, r = rAt(h)) => { const q = []; for (let i = 0; i < 36; i++) { const p = P.proj([r * sin(i / 36 * tau), N - h, r * cos(i / 36 * tau)]); if (!p) return null; q.push(p); } return q; };
-    for (const h of [2600, 1700, 1100, 700, 360]) { const q = ringP(h); if (q) { c.beginPath(); trace(c, q); c.closePath(); if (h < 1200) { c.fillStyle = rgba(topSky(T)[1], 0.16); c.fill(); } c.lineWidth = 2; c.strokeStyle = rgba('#e8fff4', 0.3); c.stroke(); } }
-    const n = ringP(-300, 1130); if (n) { const m = P.proj([0, N, 0]); c.beginPath(); trace(c, n); c.closePath(); c.fillStyle = topSky(T)[0]; c.fill(); if (m) glow(c, m[0], m[1], 1700 * P.f / m[2], topSky(T)[0], 0.5); }
+    const ringP = (h, r = rAt(h)) => list(37, i => [r * sin(i / 36 * tau), N - h, r * cos(i / 36 * tau)]);
+    for (const h of [2600, 1700, 1100, 700, 360]) { const q = ringP(h); if (h < 1200) flat(c, P, q.slice(0, 36), rgba(topSky(T)[1], 0.16)); for (let i = 0; i < 36; i++) seg(c, P, q[i], q[i + 1], rgba('#e8fff4', 0.3), 2); }
+    flat(c, P, ringP(-300, 1130).slice(0, 36), topSky(T)[0]); const m = P.proj([0, N, 0]); if (m && m[2] > 400) glow(c, m[0], m[1], min(1600, 1700 * P.f / m[2]), topSky(T)[0], 0.5);
     if (T > LOCK) { const B3 = beams(topL(T), P.pos), j = []; statue(j, c, P, T, B3, null, ['chest', 'head', 'armL', 'armR', 'foreL', 'foreR']); ringRoad(j, c, P, T, B3, null); j.sort((a, z) => z.d - a.d); late1 = j; for (const q of j) q.draw(); }
   }
   let late1 = null;
@@ -699,7 +699,7 @@
   function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
   // Models and pictures are made before the shot that needs them, one each frame, so no cut and no frame waits.
   const FIRST = [macroM, pebM, PEB, grainP, leafM, bottleM, milkM, folk, M1, footM, colM, headM, cloudP, wallPic, shopPic, faceM, ...[...new Set(PLOTS.flatMap(b => [[b.kind, b.seed], [b.kind === 'house' ? 'low' : b.kind, b.seed]]).map(q => q.join()))].map(q => { const [k, n] = q.split(','); return () => front(k, +n, false); })];
-  const READY = [...FIRST, ...list(9, i => () => ruinPic(i)), rigM, legsJ0, ...list(9, i => () => skin(i / 8)), ...list(9, i => () => skin(i / 8, '#b8b2a4')), dustP, leafP, TREE, poleM, ladderM, planeM, slabM, buckleM, EVENTS, CRACKS, SHARDS, BITS, ...['glass', 'white', 'garden', 'coral'].flatMap(k => [() => newPic(k, false), () => newPic(k, true)]), ...PLOTS.flatMap(b => [() => front(b.kind, b.seed, true), () => front(b.kind === 'house' ? 'low' : b.kind, b.seed, true)])];
+  const READY = [...FIRST, ...list(9, i => () => ruinPic(i)), rigM, legsJ0, ...list(25, i => () => skin(i / 24)), ...list(25, i => () => skin(i / 24, '#b8b2a4')), dustP, leafP, TREE, poleM, ladderM, planeM, slabM, buckleM, EVENTS, CRACKS, SHARDS, BITS, ...['glass', 'white', 'garden', 'coral'].flatMap(k => [() => newPic(k, false), () => newPic(k, true)]), ...PLOTS.flatMap(b => [() => front(b.kind, b.seed, true), () => front(b.kind === 'house' ? 'low' : b.kind, b.seed, true)])];
   let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } }, prepare = make;
   const frame1 = () => new Promise(ok => { root.requestAnimationFrame?.(() => ok()); setTimeout(ok, 60); });
   async function charge({ rotor }) {
