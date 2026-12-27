@@ -31,7 +31,7 @@ function kyuranger(g, t, px) {
   streak(false); if (!b.behind) pinball(g, b);
   const inner = g.createRadialGradient(0, -5, 66, 0, 0, 84); inner.addColorStop(0, 'rgba(0,0,0,0)'); inner.addColorStop(1, 'rgba(0,0,0,.72)'); disc(g, 0, 0, 84, inner); g.restore();
   // the bumper: gold, red enamel, gold, and a light goes on each time the ball goes by it
-  ring(g, 81, 100, metal(g, '#fff3c4', '#d8a53c', '#7a4e12', '#c08a2c', '#5a3608')); ring(g, 84.5, 96, metal(g, '#ff7a5c', '#d42a1e', '#8e130d', '#a81a12', '#5e0a08'));
+  ring(g, 81, 100, metal(g, '#fff3c4', '#d8a53c', '#7a4e12', '#c08a2c', '#5a3608')); ring(g, 84.5, 96, metal(g, '#ff7a5c', '#d42a1e', '#8e130d', '#a81a12', '#5e0a08')); g.beginPath(); g.arc(0, 0, 90.25, PI / 2 - 0.02, PI / 2 + 0.02); g.strokeStyle = '#5e0a08'; g.lineWidth = 10; g.stroke(); // the hairline where the browser closes the round gradient
   for (let i = 0; i < LAMPS; i++) {
     const a = -PI / 2 + i * tau / LAMPS, x = cos(a) * 90.2, y = sin(a) * 90.2, since = (((Math.atan2(b.y / sin(TILT), b.x) - Math.atan2(y, x)) / tau % 1 + 1) % 1) * LAP, on = 0.16 + 0.84 * exp(-since * 1.5);
     disc(g, x, y, 5.6, '#3a2206'); disc(g, x, y, 4.5, light('#7a4a08', on * 0.5)); disc(g, x, y, 4.2, `rgba(255,222,120,${(on - 0.16) * 1.1})`); disc(g, x - 1.2, y - 1.4, 1.3, 'rgba(255,255,255,.85)'); if (on > 0.2) { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, x, y, 17, '#ffc24a', (on - 0.16) * 0.8); g.restore(); }
