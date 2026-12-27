@@ -231,9 +231,9 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 **Ohranger — The Palace of the Sun.** A desert civilization builds a solar machine of five geometric lenses. The pyramid key and mirrored forearm guards are part 16.
 
-- **The ancient city (74 s).** A camera travels over gardens, canals and carved sandstone. The city ages beneath drifting sand. The key turns among five moving jewels.
+- **The ancient city (74 s).** The camera follows a turquoise canal between terraced gardens to a star on an engraved sundial. The city ages beneath drifting sand. The star withdraws and the camera dives through the dial into a shaft lined with the five jewels. The pyramid key turns in the lock below.
 - **The eclipse (84 s).** A machine arrives above the Earth. Five temples raise obelisks, water, mirrors, furnace pylons and rotating rings as the eclipse darkens the city.
-- **The alignment (116 s).** Two 3D guards reach the robot in the vault. The machine opens and the light passes through five lenses. A solar burst breaks the orbiting fleet and the sun returns. A scarab flies over the restored city.
+- **The alignment (116 s).** The two 3D guards lock onto the robot’s forearms above a floor that repeats the sundial pattern. The robot pulls the levers and light passes through all five lenses. A solar burst breaks the orbiting fleet and the sun returns. A winged scarab lifts off the star on the restored sundial.
 
 Uses the modelled theatre and paired 3D guards, with painted stone textures and layered desert ridges. The phone model reduces geometry and distant detail. Reduced motion skips all acts.
 
