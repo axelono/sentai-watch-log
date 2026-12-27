@@ -37,6 +37,89 @@
   const magma = '#ff3d12', moon = '#cfe0ff';
   const sides = [-1, 1];
 
+  // Paint the station's metalwork and glass once, at half resolution on small screens.
+  const mural = (w, h, fn) => lazy(() => {
+    const k = LITE ? 0.5 : 1;
+    return texture(w * k, h * k, c => { c.scale(k, k); fn(c, w, h); });
+  });
+  function stripes(c, x, y, w, h, col = '#ffb338') {
+    box(c, x, y, w, h, '#100f1b');
+    for (let i = 0; i + 1.8 * h <= w; i += 1.6 * h) {
+      poly(c, [[x + i, y + h], [x + i + h, y], [x + i + 1.8 * h, y], [x + i + 0.8 * h, y + h]], col);
+    }
+  }
+  function vent(c, x, y, w, rows, dy) {
+    box(c, x - 2, y - 3, w + 4, rows * dy + 6, '#050d1b');
+    for (let i = 0; i < rows; i++) {
+      const yy = y + i * dy;
+      box(c, x, yy, w, dy * 0.7, fade(c, 0, yy, 0, yy + dy * 0.7, '#8daabe', '#273751', '#121c32'));
+    }
+  }
+  // The opening chart and the board in the bay use the same sweep, range marks and emergency orange.
+  function stationGrid(c, x, y, r) {
+    for (let i = 1; i <= 4; i++) ring(c, x, y, r * i / 4, rgba(ice, i === 4 ? 0.65 : 0.24), 1.6);
+    for (let j = 0; j < 120; j++) {
+      const a = j / 120 * tau;
+      line(c, [polar(x, y, a, r), polar(x, y, a, r + (j % 5 ? 6 : 16))], j % 15 ? rgba(ice, 0.56) : lamp, j % 5 ? 1 : 3);
+    }
+  }
+  const chart = mural(1728, 1080, (c, w, h) => {
+    glow(c, w / 2, h / 2, 820, '#007cca', 0.44);
+    for (let y = 0; y <= h; y += 36) line(c, [[0, y], [w, y]], rgba(ice, 0.085), 1);
+    for (let x = 0; x <= w; x += 36) line(c, [[x, 0], [x, h]], rgba(ice, 0.085), 1);
+    stationGrid(c, w / 2, h / 2, 403);
+    for (const d of sides) {
+      const x = w / 2 + d * 616;
+      box(c, x - 85, 92, 170, 898, rgba('#041826', 0.72));
+      for (let j = 0; j < 76; j++) box(c, x - d * 81, 94 + j * 11.9, d * (j % 5 ? 8 : 22), 2, rgba(ice, 0.6));
+      label(c, x + d * 8, 148, d < 0 ? 'BAY 55' : 'RESCUE', 27, white);
+      stripes(c, x - 54, 171, 108, 8);
+      for (let j = 0; j < 5; j++) {
+        const y = 250 + j * 96;
+        if (d < 0) {
+          label(c, x - 30, y, '0' + (j + 1), 31, members[j]);
+          for (let i = 0; i < 6; i++) box(c, x + i * 9, y - 12 - i * 2, 6, 12 + i * 2, rgba(members[j], 0.9 - i * 0.1));
+        } else {
+          for (let i = 0; i < 21; i++) box(c, x - 50 + i * 5, y, 3, -42 * noise(i * 3 + j * 11), rgba(ice, 0.74));
+        }
+        box(c, x - 54, y + 18, 108, 1.5, rgba(ice, 0.5));
+      }
+      stationGrid(c, x, 826, 52);
+      label(c, x, 958, d < 0 ? 'TX' : 'RX', 20, ice);
+    }
+  });
+  function chartGlass(c, X, Y, t, a) {
+    const stacked = Y / X > 1.44;
+    const k = min(X / (stacked ? 490 : 728), Y / 466, 1.12);
+    c.save(); c.globalAlpha *= a; c.scale(k, k);
+    // Keep the off-axis instruments out of the stacked view.
+    const pic = chart();
+    if (stacked) c.drawImage(pic, pic.width * 364 / 1728, 0, pic.width * 1000 / 1728, pic.height, -500, -540, 1000, 1080);
+    else c.drawImage(pic, -864, -540, 1728, 1080);
+    if (stacked) {
+      // Stack the two side readouts above and below the city in portrait.
+      for (const d of sides) {
+        const y = d * (Y / k - 141);
+        box(c, -355, y - 60, 710, 120, '#071827');
+        box(c, -355, y - 60, 710, 2, rgba(ice, 0.55));
+        label(c, -250, y + 10, d < 0 ? 'BAY 55' : 'RESCUE', 36, white);
+        for (let i = 0; i < 5; i++) {
+          const x = -106 + i * 98;
+          if (d < 0) label(c, x, y + 12, '0' + (i + 1), 38, members[i]);
+          else for (let j = 0; j < 8; j++) box(c, x + j * 8 - 32, y + 26, 6, -56 * noise(i * 10 + j), members[i]);
+        }
+      }
+    }
+    c.rotate(t * 0.82 - 2.6);
+    for (let i = 0; i < 12; i++) {
+      const u = i * -0.035;
+      poly(c, [[0, 0], polar(0, 0, u, 402), polar(0, 0, u - 0.036, 402)], rgba(ice, 0.25 - i * 0.02));
+    }
+    box(c, 0, -1, 403, 2, ice);
+    c.restore();
+  }
+
+
   // A stage whose frame is skipped, not the scene, when something throws (the pixel scale under the first save stays).
   // The picture fills the screen from its first frame to the second `solid`; so long the page behind it is not painted
   // (`settle`: only from its fourth frame and 0.4 s on. Hiding the page costs a phone much, and so does the first frame.)
@@ -130,6 +213,67 @@
     for (const d of [-1, 0, 1]) out.push(over(move(block(0.035, 0.12, 0.02, mats.glow(ice), { bevel: 0.008 }), { at: [d * 0.2, 0.2, -0.61], turn: [0, 0, -d * 0.7] }), 0.2));
     return join(...out);
   });
+  // Enamel doors, valve gauges and hose reels in the changing bay. All the stock
+  // is drawn behind the existing uprights, so the moving work light stays visible.
+  function dial(c, x, y, r, a) {
+    disc(c, x, y, r, fade(c, x, y - r, x, y + r, '#f3faff', '#102039', '#527698'));
+    disc(c, x, y, r * 0.85, '#071525');
+    for (let i = 0; i < 17; i++) {
+      const h = PI * (0.75 + i * 1.5 / 16);
+      line(c, [polar(x, y, h, r * 0.72), polar(x, y, h, r * (i % 4 ? 0.6 : 0.45))], i > 12 ? fire : ice, 2.6);
+    }
+    line(c, [[x, y], polar(x, y, a, r * 0.64)], '#ff9463', 4);
+    disc(c, x, y, 4, white);
+  }
+  function pipe(c, pts, r, col) {
+    line(c, pts.map(([x, y]) => [x + r * 0.4, y + r * 0.5]), rgba('#030716', 0.8), r * 1.34);
+    line(c, pts, deep(col, 0.52), r);
+    line(c, pts.map(([x, y]) => [x - r * 0.1, y - r * 0.1]), col, r * 0.64);
+    line(c, pts.map(([x, y]) => [x - r * 0.21, y - r * 0.21]), light(col, 0.47), r * 0.12);
+  }
+  const locker = mural(384, 1480, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, w, 0, '#061022', '#324c64', '#09111d'));
+    for (let j = 0; j < 5; j++) pipe(c, [[-12, 55 + j * 38], [w + 12, 55 + j * 38]], 29, j === 3 ? '#c74831' : '#315777');
+    vent(c, 23, 258, 338, 10, 16);
+    box(c, 28, 439, 328, 15, '#a3f5ff');
+    glow(c, 190, 446, 194, '#48c4ff', 0.5);
+    for (const d of sides) {
+      const x = 192 + d * 150;
+      pipe(c, [[x, 477], [x, 1394]], 30, '#5f6e84');
+      for (let y = 525; y < 1430; y += 180) box(c, x - 22, y, 44, 22, '#151d31');
+    }
+    box(c, 72, 514, 240, 840, fade(c, 0, 514, 0, 1354, '#0c1627', '#245174', '#081223'));
+    box(c, 72, 524, 240, 155, fade(c, 0, 524, 0, 679, '#ed6937', '#9c2d1a', '#43171d'));
+    stripes(c, 72, 688, 240, 18);
+    dial(c, 136, 786, 51, -1.13); dial(c, 246, 786, 51, -2.34);
+    for (let j = 0; j < 5; j++) {
+      const x = 104 + j * 43;
+      disc(c, x, 875, 17, night); disc(c, x, 875, 10, members[j]); glow(c, x, 875, 26, members[j], 0.6);
+    }
+    for (let j = 0; j < 6; j++) {
+      const r = 103 - 14 * j;
+      ring(c, 192, 1068, r, '#341421', 14);
+      ring(c, 192, 1066, r, '#b1472e', 10);
+      ring(c, 192, 1063, r, '#f48052', 2);
+    }
+    disc(c, 192, 1068, 36, '#8298ab'); disc(c, 192, 1068, 23, '#1d2b43');
+    pipe(c, [[280, 1070], [280, 1240], [252, 1268], [244, 1268]], 16, '#d05731');
+    vent(c, 88, 1210, 140, 9, 12);
+    stripes(c, 25, 1390, 337, 24);
+    grain.speckle(c, w, h, 2800, 17, ['#080a12', '#fff5d7'], 0.12, 3);
+  });
+  const braceDial = mural(360, 330, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, w, h, '#527098', '#0a2034', '#020a1b', '#465f7a'));
+    stationGrid(c, 180, 166, 140);
+    for (const d of sides) {
+      const x = 180 + 151 * d;
+      for (let j = 0; j < 9; j++) box(c, x - 8, 51 + 25 * j, 16, 15, j < 3 ? '#ffbd43' : ice);
+    }
+    stripes(c, 58, 292, 244, 14);
+    poly(c, [[0, 0], [149, 0], [0, 215]], rgba(white, 0.14));
+  });
+
+
   const braceDome = lazy(() => move(lathe([[0.205, 0], [0.205, 0.12], [0.185, 0.21], [0.13, 0.28], [0.06, 0.31], [0, 0.315]], 18, 'dome'), { at: [0, -0.14, -0.66] }));
   function brace(c, x, y, s, a, t, call) {
     if (s <= 0) return;
@@ -139,7 +283,12 @@
     }
     const P = stageCam(), f = call * (0.5 + 0.5 * sin(t * 5)), L = lamps({ sky: '#a8c4f4', ground: '#25304c', amb: 0.5, rim: '#bfe9ff', sun: { dir: [-0.6, 0.7, -0.7], power: 0.7 }, points: [{ at: [x + s * 2.4 * cos(t * 1.1), -y + s * 1.4, -s * 2.2], col: '#cfeeff', power: 0.8, reach: s * 1.8 }, { at: [x, -y - s * 0.02, -s * 0.9], col: siren, power: 0.9 * f + 0.05, reach: s * 0.35 }] });
     const place = { at: [x, -y, 0], turn: [0.1 + 0.05 * sin(t * 0.9), 0.2 * sin(t * 0.7 + 0.4), a], scale: s };
-    draw(c, P, braceMesh(), place, L); draw(c, P, braceDome(), place, L, { look: { dome: mats.glass(tint('#8a1c14', siren, f), { alpha: 0.96, emit: 0.35 + 0.65 * f, metal: 0.1 }) } });
+    draw(c, P, braceMesh(), place, L);
+    const R = turn(...place.turn);
+    const glass = [[-0.36, -0.3], [0.36, -0.3], [0.36, 0.36], [-0.36, 0.36]].map(([u, v]) =>
+      vec.app(R, [u, v, -0.6]).map((q, i) => place.at[i] + s * q));
+    model.pin(c, P, glass, braceDial(), { nu: 2, nv: 2 });
+    draw(c, P, braceDome(), place, L, { look: { dome: mats.glass(tint('#8a1c14', siren, f), { alpha: 0.96, emit: 0.35 + 0.65 * f, metal: 0.1 }) } });
     glow(c, x, y + 0.02 * s, 0.75 * s, siren, f * 0.7);
   }
   // A camera for things that stand on the stage itself: at z = 0 one world unit is one stage unit, y up.
@@ -180,7 +329,35 @@
     add(6, 7, 13, 12); add(7, 8, 13); add(8, 9, 13); add(9, 10, 12, 13); add(10, 11, 12); add(11, 6, 12);
     const rivet = (x, y) => over(move(lathe([[0, 0], [1.7, 0], [1.5, 0.8], [0, 1.1]], 8, steel), { at: [x, y, -4.6], turn: [-PI / 2, 0, 0] }), 3);
     const one = join({ V, F }, move(plate(A.map(p => [p[0] * 1.06, p[1] * 1.07]), 8, dark, { bevel: 1 }), { at: [0, 0, 0.4] }), rivet(-14, 13), rivet(14, 13), rivet(-11.6, -13), rivet(11.6, -13), ...sides.map(s => move(block(5, 13, 6, steel, { bevel: 1.2, y: -6.5 }), { at: [s * 22, 3, 4] })));
-    return [mirror(one), one];
+    // Retroreflective V and the five stripes are painted on the actual
+    // facets. Keep the fold and the four bolts clear, even when the plates bank.
+    function safetyPaint(lower, flipped) {
+      return (c, pt, { ink }) => {
+        const at = (x, y) => pt(x, flipped ? 1 - y : y);
+        const mark = (a, b, inset, col) => {
+          const v = lower ? 0.18 : 0.15;
+          poly(c, [at(inset, a), at(0.5, a + v), at(1 - inset, a),
+            at(1 - inset, b), at(0.5, b + v), at(inset, b)], col);
+        };
+        if (lower) {
+          mark(0.17, 0.62, 0.09, ink('#631221'));
+          mark(0.18, 0.31, 0.1, ink('#ffac4d'));
+          mark(0.39, 0.55, 0.1, ink('#fff9da'));
+        } else {
+          for (let i = 0; i < 5; i++) {
+            const x = 0.23 + i * 0.1;
+            poly(c, [at(x, 0.28), at(x + 0.06, 0.28), at(x + 0.13, 0.69), at(x + 0.07, 0.69)], ink('#ffca6f'));
+          }
+          line(c, [at(0.04, 0.89), at(0.96, 0.89)], ink('#ffe4ce', 0.8), 1.6);
+        }
+      };
+    }
+    const pair = [mirror(one), one];
+    pair.forEach((part, i) => {
+      part.F[6].d = safetyPaint(false, !i);
+      part.F[9].d = safetyPaint(true, !i);
+    });
+    return pair;
   });
   // A strap closing over a knee cap, in the robot's units round the cap's middle: prog 0 to 1 draws it across.
   const webbing = mats.cloth('#39435a'), stitch = mats.glow('#8fd6e2', { emit: 0.7 }), buckle = lazy(() => join(block(9, 11, 5, mats.metal('#c98a5a'), { bevel: 1.4, y: -5.5 }), over(move(block(5, 6, 2, mats.paint(rust), { bevel: 0.7, y: -3 }), { at: [0, 0, -3.4] }), 2)));
@@ -310,6 +487,124 @@
     for (let i = 0; i < 26; i++) { const x = w * noise(i + 40), y = w * noise(i + 70), r = 2 + 7 * noise(i + 90) ** 2; disc(c, x, y, r, 'rgba(120,134,164,.35)'); c.beginPath(); c.arc(x + 0.6, y + 0.6, r, 0.2, 2.2); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1; c.stroke(); c.beginPath(); c.arc(x, y, r, 3.4, 5.4); c.strokeStyle = 'rgba(70,84,116,.5)'; c.stroke(); }
     c.restore();
   }));
+  // A distant belt of port lights. It repeats around the horizon, so the same towers
+  // reappear on the return flight. Keep the hot edge behind the smoke silhouettes.
+  const port = mural(1536, 320, (c, w, h) => {
+    for (let i = 0; i < 460; i++) {
+      const x = w * noise(i), y = 206 - 115 * noise(i + 3) + 30 * sin(x / 145);
+      const r = 7 + 94 * noise(i + 8), a = noise(i + 45);
+      c.save(); c.translate(x, y); c.scale(1, 0.07 + a * 0.13);
+      glow(c, 0, 0, r, i % 4 ? '#2a152c' : '#ffac71', 0.04 + a * 0.22);
+      c.restore();
+    }
+    for (let j = 0; j < 2; j++) {
+      const base = j ? 308 : 283;
+      for (let i = 0; i < 120; i++) {
+        const x = i * w / 120, id = j * 120 + i, high = 12 + 70 * noise(id + 52) ** 4;
+        const y = base - high, col = j ? '#111128' : '#2d1e37', dx = 9 + 12 * noise(id);
+        box(c, x, y, dx, h - y, col);
+        box(c, x, y, 2.5, high, '#6d3b49');
+        if (high > 58) {
+          box(c, x + 4, y - 10, dx - 7, 11, col);
+          box(c, x + 7, y - 32, 1.6, 24, col);
+          disc(c, x + 8, y - 32, 1.7, '#ff603d'); glow(c, x + 8, y - 32, 8, siren, 0.7);
+        }
+        for (let k = 5; k < high; k += 6) {
+          const a = noise(id * 21 + k);
+          if (a > 0.45) box(c, x + 3, y + k, (dx - 4) * a, 1.8, a > 0.84 ? '#ffd392' : '#5184ae');
+        }
+      }
+    }
+    box(c, 0, 276, w, 44, fade(c, 0, 276, 0, 320, 'rgba(255,95,48,0)', 'rgba(255,95,48,.44)'));
+  });
+  function horizon(c, P, X, Y, w) {
+    if (P.pitch < -1.05 || w.map === 1) return;
+    const base = P.horizon + P.pos[1] * P.f / 12000;
+    if (base < -Y - 340 || base > Y + 620) return;
+    const storm = w.storm || 0, k = tau * P.f / 4;
+    const left = -frac(P.yaw * 4 / tau) * k;
+    c.save(); c.globalAlpha *= (1 - (w.map || 0)) * (0.34 + 0.2 * storm) * rise(P.pitch, -1.05, -0.72);
+    for (let x = left - k; x < X + 360; x += k) {
+      if (x + k < -X - 360) continue;
+      c.drawImage(port(), x, base - 171, k + 0.8, 172);
+    }
+    c.restore();
+  }
+
+  // A brush of broken street light instead of a flat mirror. The brightest flecks
+  // run below the lamp heads. Batch all the paint of one colour into one path.
+  const asphalt = lazy(() => {
+    const sets = Array.from({ length: 6 }, () => []);
+    for (const [x, , z, side] of lamps1) {
+      if (!side) continue;
+      const warm = (z + 600) % 330 !== 0;
+      const n = LITE ? 18 : 33;
+      sets[0].push([x + side * 6, z, 6, 54], [x + side * 36, z, 2, 53]);
+      for (let i = 0; i < n; i++) {
+        const id = x + 4 * z + i * 7;
+        const u = noise(id + 11), v = noise(id + 1);
+        const end = z < 1500 ? 1499 : 4350, start = z < 1500 ? -600 : 1868;
+        const long = i % 4 === 0, dz = long ? 8 + 28 * v : 0.14 + 0.56 * v;
+        const zz = z + (u - 0.5) * 122;
+        if (zz + dz > end || zz - dz < start) continue;
+        const offset = 9 + noise(id + 5) ** 2 * 74;
+        sets[long ? 1 : i % 3 ? (warm ? 2 : 3) : i % 2 ? 4 : 5].push([x + side * offset, zz, long ? 0.4 + 1.9 * u : 0.8 + 6 * u, dz]);
+      }
+    }
+    return sets;
+  });
+  function wet(c, P, X, Y, lit) {
+    if (lit <= 0 || P.pos[1] >= 450) return;
+    c.save(); c.globalAlpha *= lit * (1 - rise(P.pos[1], 120, 450)); c.globalCompositeOperation = 'lighter';
+    const inks = ['#132638', '#141628', '#7c3420', '#264f72', '#bd7951', '#5289bc'];
+    asphalt().forEach((q, i) => flats(c, P, q, 1.14, rgba(inks[i], i < 2 ? 0.55 : 0.53), X, Y, 1300));
+    c.restore();
+  }
+
+  // Light boxes under the awnings. Backlit shelves, panes, transoms and awning reflections.
+  const shopGlass = ['#ffbc6b', '#76e2ff', '#ff7151'].map((col, j) => mural(384, 84, (c, w, h) => {
+    box(c, 0, 0, w, h, '#132038');
+    for (let i = 0; i < 3; i++) {
+      const x = i * 128 + 6;
+      box(c, x, 6, 116, 74, fade(c, 0, 6, 0, 80, '#17233c', col, '#2d2b42', '#110e20'));
+      for (let q = 0; q < 2; q++) {
+        for (let k = 0; k < 13; k++) {
+          const y = 57 + q * 14, n = noise(k + q * 21 + i * 7 + j * 3);
+          box(c, x + 2 + k * 8.5, y, 6, -n * 17, n > 0.66 ? '#372239' : col);
+        }
+        box(c, x, 57 + q * 14, 116, 3, '#131526');
+      }
+      box(c, x + 54, 6, 4, 76, '#15162a');
+      box(c, x, 19, 116, 3, '#10172e');
+      box(c, x + 8, 10, 96, 3, white);
+      poly(c, [[x + 41, 4], [x + 77, 4], [x + 36, 77], [x + 5, 77]], rgba(white, 0.12));
+    }
+    box(c, 0, 1, w, 3, col);
+  }));
+  function storefront(c, P, s, d, lit) {
+    if (d > 670 || s.xf || P.pos[1] > 320 || lit <= 0) return;
+    const [x, , z] = P.pos, y = min(27, s.h * 0.3) * 0.72;
+    const a = lit * (1 - rise(d, 400, 670)) * (1 - rise(P.pos[1], 175, 320));
+    const front = (ax, az, bx, bz, col) => {
+      const q = [[ax, 1.4, az], [bx, 1.4, bz], [bx, y, bz], [ax, y, az]];
+      const p = q.map(P.proj);
+      if (p.some(v => !v) || abs(p[1][0] - p[0][0]) < 24) return;
+      c.save(); c.globalAlpha *= a;
+      model.pin(c, P, q, shopGlass[col](), { nu: LITE ? 3 : 6, nv: 1 });
+      c.restore();
+    };
+    const col = floor(noise(s.seed + 8) * 3);
+    if (x < s.x0 || x > s.x1) {
+      const sx = x < s.x0 ? s.x0 : s.x1;
+      front(sx, s.z0 + 4, sx, s.z1 - 4, col);
+    }
+    if (z < s.z0 || z > s.z1) {
+      const sz = z < s.z0 ? s.z0 : s.z1;
+      front(s.x0 + 4, sz, s.x1 - 4, sz, (col + 1) % 3);
+    }
+  }
+
+
   function sky(c, P, X, Y, t, w) {
     const hz = clamp(P.horizon, -Y - 300, Y + 300), storm = w.storm || 0, dawn = w.dawn || 0;
     box(c, -X - 300, -Y - 300, 2 * X + 600, 2 * Y + 600, fade(c, 0, -Y - 300, 0, hz,
@@ -381,6 +676,12 @@
       if (w.lit > 0) { c.beginPath(); for (const [x, y, r] of litWin) c.rect(x - r, y - r * 0.7, r * 2, r * 1.4); c.fillStyle = rgba(lamp, 0.62 * w.lit); c.fill(); }
       c.restore();
     }
+    // Warm smog catches city lights below the port, behind the last row of towers.
+    if (hz > -Y - 250 && hz < Y + 150 && on > 0) {
+      const col = tint('#6587f1', '#ff7a44', storm);
+      box(c, -X - 300, hz - 60, X * 2 + 600, 145, fade(c, 0, hz - 60, 0, hz + 85,
+        rgba(col, 0), rgba(col, 0.26 * on), rgba(col, 0.09 * on), rgba(col, 0)));
+    }
     // The last lights out to the horizon, in two batches.
     const lit = (w.lit || 0) * on;
     if (lit > 0) for (const [lo, hi, al] of [[0, 260, 0.4], [260, 420, 0.7]]) {
@@ -400,6 +701,7 @@
       if (P.pos[1] < 700) {
         flats(c, P, patches, 1.1, 'rgba(0,0,0,.2)', X, Y, 1500);
         for (const ax of [0, 1600]) for (const d of sides) { seg(c, P, [ax + d * 97, 1.4, max(-600, pz - 200)], [ax + d * 97, 1.4, 1500], rgba('#c9d6ea', 0.0), 1); }
+        wet(c, P, X, Y, w.lit);
         flats(c, P, paintMarks, 1.2, rgba('#c9d6ea', 0.3), X, Y, 2000);
         for (const ax of [0, 1600]) for (const d of sides) for (const [a, b] of [[-600, 1500], [1866, 4300]]) { const z0 = max(a, pz + 8); if (z0 < b) { const q = [[ax + d * 84, 1.2, z0], [ax + d * 87, 1.2, z0], [ax + d * 87, 1.2, b], [ax + d * 84, 1.2, b]]; face(c, P, q, rgba('#c9d6ea', 0.26)); } }
       }
@@ -422,6 +724,54 @@
       if (w.crater > 0) { spill(c, P, [crater[0], 1.5, crater[2]], 620, '#ff4a16', 0.42 * w.crater * on); }
     }
   }
+  // Paint the jagged reflections of the two waterfronts in one strip per bank.
+  // In the fork shot we look along the river, so the glints must run across it.
+  const quay = mural(1024, 256, (c, w, h) => {
+    for (let j = 0; j < 18; j++) {
+      const x = 22 + j * 57, col = [lamp, fire, '#6abfff', '#7beeff', '#f86543'][j % 5];
+      c.save(); c.translate(x, 237); c.scale(0.24, 1); glow(c, 0, 0, 233, col, 0.46); c.restore();
+      for (let k = 0; k < 85; k++) {
+        const u = k / 85, n = j * 97 + k;
+        const y = h * (1 - u), r = 3 + noise(n + 5) * 20;
+        const dx = x + (noise(n + 24) - 0.5) * (34 + u * 31);
+        box(c, dx - r / 2, y, r, 0.85 + 2 * noise(n), rgba(k % 6 ? col : white, 0.86 * (1 - u)));
+      }
+    }
+  });
+  function waterLights(c, P, t, wy, alpha) {
+    const [x, y, z] = P.pos;
+    if (y > 520 || abs(z - 1680) > 1000 || !alpha) return;
+    const a = alpha * (1 - rise(y, 230, 520)) * (1 - rise(abs(z - 1680), 420, 1000));
+    c.save(); c.globalAlpha *= a; c.globalCompositeOperation = 'lighter';
+    const x0 = floor(x / 720) * 720;
+    for (let start = x0 - 1440; start <= x0 + 1440; start += 720) for (const d of sides) {
+      const offset = sin(2.8 * t + d) * 1.7;
+      if (start < -3200 || start + 720 > 5200) continue;
+      sheet(c, P, (u, v) => [start + 720 * u + offset * (1 - v), wy + 1.1, 1680 + d * (12 + 124 * v)], quay(),
+        { nu: LITE ? 5 : 9, nv: 2, alpha: true });
+    }
+    c.restore();
+  }
+
+  // A curling, much hotter layer among the large tongues of nearby fires.
+  const cinders = mural(192, 256, (c, w, h) => {
+    for (let i = 0; i < 110; i++) {
+      const x = w * (0.13 + 0.74 * noise(i * 31)), y = h * (0.51 + 0.43 * noise(i * 13 + 2));
+      const r = 9 + noise(i * 5 + 7) * 68;
+      c.save(); c.translate(x, y); c.scale(0.57, 1);
+      glow(c, 0, 0, r * 0.63, i % 3 ? '#ff8c29' : '#fff3a2', 0.56);
+      c.restore();
+      const dx = 29 * sin(i * 7), l = r * 1.7;
+      c.beginPath(); c.moveTo(x, y);
+      c.bezierCurveTo(x + dx, y - l * 0.53, x - dx * 0.65, y - l * 0.45, x + 3, y - l);
+      c.quadraticCurveTo(x - dx * 0.21, y - l * 0.52, x - 9, y);
+      c.fillStyle = fade(c, 0, y, 0, y - l, 'rgba(255,153,32,0)', 'rgba(255,232,98,.42)', 'rgba(255,96,12,0)');
+      c.fill();
+    }
+    for (let i = 0; i < 120; i++) disc(c, noise(i * 3) * w, noise(i * 7) * h, 0.4 + noise(i) * 1.6, rgba('#fff997', 0.85));
+  });
+
+
   // The river between its stone banks: dark water with the sky's colour, long glints and the lights standing in it.
   function river(c, P, t, w, on) {
     const { X, Y } = w, map = w.map || 0, storm = w.storm || 0, wy = -9 * on, far = P.pos[2] < 1540 ? 1820 : P.pos[2] > 1820 ? 1540 : null;
@@ -431,6 +781,7 @@
       face(c, P, [[-3200, wy, z], [5200, wy, z], [5200, 2, z], [-3200, 2, z]], q => vfade(c, q, '#0a0e1a', tint('#2c3752', '#4a3036', storm), tint('#46557a', '#7a4a42', storm)));
       seg(c, P, [-3200, 2, z], [5200, 2, z], rgba(tint('#8fa4cc', '#e09a78', storm), 0.5), 1.4);
     }
+    waterLights(c, P, t, wy, (w.lit || 0) * on);
     // the street lamps on both banks, drawn out in the water
     c.save(); c.globalCompositeOperation = 'lighter'; c.beginPath();
     for (const L of lamps1) if (!L[3]) { const back = L[2] < 1600, a = P.proj([L[0], wy, back ? 1552 : 1808]), s = P.proj([L[0], wy, back ? 1640 : 1700]); if (!a || !s || a[2] > 3600 || abs(a[0]) > X + 80) continue; const q = P.f / a[2] * 3, sway = q * sin(t * 1.6 + L[0]); c.moveTo(a[0] - q, a[1]); c.quadraticCurveTo(a[0] + sway, (a[1] + s[1]) / 2, s[0] - q * 0.3, s[1]); c.lineTo(s[0] + q * 0.3, s[1]); c.quadraticCurveTo(a[0] + sway + q * 2, (a[1] + s[1]) / 2, a[0] + q, a[1]); }
@@ -465,6 +816,13 @@
     glow(c, x, y - 26 * k, 175 * k, fire, 0.5 * a);
     if (z.out && k > 0.3) for (const [dz, dy, sc] of [...LICKS].sort((p, q) => (q[0] - p[0]) * cos(P.yaw))) { const p = P.proj([z.p[0] + z.out * 3, z.p[1] + dy * z.s * 0.8, z.p[2] + dz * z.s]); if (p) { const q = F / p[2] * z.s; flames(c, p[0], p[1], 44 * q * sc, 88 * q * sc * a, t, { seed: z.seed + dz, a: min(1, a * 1.1), lean: z.out * 9 * q * sc, glowing: 0.2 }); } }
     else { flames(c, x, y, 66 * k, 100 * k * a, t, { seed: z.seed, a: min(1, a * 1.1), glowing: 0.25 }); if (k > 0.45) flames(c, x + 26 * k, y + 5 * k, 40 * k, 62 * k * a, t + 3, { seed: z.seed + 5, a, glowing: 0 }); }
+    if (k > 0.48 && k < 13 && a > 0.04 && abs(x) < 1100 + k * 60 && abs(y) < 1300 + k * 150) {
+      const r = k * (81 + 10 * sin(t * 4 + z.seed)), h = k * a * (124 + 17 * sin(t * 5 + z.seed));
+      c.save(); c.globalCompositeOperation = 'lighter';
+      c.globalAlpha *= 0.65 * a * rise(k, 0.48, 0.89) * (1 - rise(k, 8, 13));
+      c.drawImage(cinders(), x - 0.5 * r + k * 6 * sin(t * 2 + z.seed), y - h * 0.95, r, h);
+      c.restore();
+    }
   }
   // A disaster's pin landed as a pillar of light: red while the demons hold it, ice blue once the rescue is done.
   function pillar(c, P, pl, t) {
@@ -691,6 +1049,7 @@
   function world(b, c, P, w) {
     const { t, X, Y } = w, K = cityLight(P, w), lit = (w.lit || 0) * (1 - (w.map || 0));
     sky(b, P, X, Y, t, w);
+    horizon(b, P, X, Y, w);
     familyDraw(b, P, w.family || 0, w.sink || 0, t);
     ground(b, P, t, w, K);
     const items = (typeof w.items === 'function' ? w.items(K) : w.items || []).slice(), cull = max(X, Y) / F + 0.35, bA = w.blazeA || [], pts = K.B.pts;
@@ -713,7 +1072,18 @@
       for (const i of K.ids.extra) if (i >= 0) { const q = pts[i]; if ((q.x - s.cx) ** 2 + (q.z - s.cz) ** 2 < 9 / q.reach) sel.push(q); }
       const burn = fires.length ? p => { let m = 0; for (const [q, a, r] of fires) m = max(m, a * (1.15 - hypot(p[0] - q[0], p[1] - q[1] - 12, p[2] - q[2]) / r)); return m; } : null;
       const wash = w.wash && v[2] > 20 ? w.wash(F * v[0] / v[2], -F * v[1] / v[2]) : null;
-      items.push({ d, draw: () => highrise(b, P, s, { B: { ...K.B, pts: sel }, col: s.col, style: s.style, lit: w.lit, map: w.map, t, burn, wash, lean: true }, v[2]) });
+      items.push({ d, draw: () => {
+        highrise(b, P, s, { B: { ...K.B, pts: sel }, col: s.col, style: s.style, lit: w.lit, map: w.map, t, burn, wash, lean: true }, v[2]);
+        if (s.h > 215 && !s.xf && lit > 0 && d > 350 && d < 4100 && s.style !== 1) {
+          const q = P.proj([s.x0, s.h + 6, s.z0]);
+          if (q && abs(q[0]) < X + 60 && abs(q[1]) < Y + 60) {
+            const r = clamp(4 * F / d, 1.4, 4.6), a = lit * (0.64 + 0.35 * sin(2 * t + s.seed));
+            glow(b, q[0], q[1], 6 * r, siren, a);
+            disc(b, q[0], q[1], r, rgba('#ffb493', a));
+          }
+        }
+        if (d < 670) storefront(b, P, s, d, lit);
+      } });
     }
     if (lit > 0) for (const L of lamps1) {
       const d = dist(P, L);
@@ -896,6 +1266,23 @@
     c.fillStyle = fade(c, 0, 0, 0, h, '#4a3230', '#33222a', '#1c1420', '#0e0b14'); c.fillRect(0, 0, w, h);
     for (let j = 0; j < 9; j++) { const y = 26 + j * 78, pts = [[0, h]]; for (let q = 0; q <= 40; q++) pts.push([q * w / 40, y + 14 * sin(q * 0.5 + j * 2) + 8 * noise(q + j * 50)]); pts.push([w, h]); poly(c, pts, rgba(['#5c4038', '#3c2a30', '#4e3a34', '#2c2028'][j % 4], 0.34)); line(c, pts.slice(1, -1), rgba('#c89a7a', 0.13), 1.4); line(c, pts.slice(1, -1).map(p => [p[0], p[1] + 3]), 'rgba(0,0,0,.3)', 3); }
     for (let i = 0; i < 210; i++) { const x = noise(i + 500) * w, y = 12 + noise(i + 501) * h, r = 3 + 15 * noise(i + 502) ** 2, pts = []; for (let q = 0; q < 9; q++) { const a = q * tau / 9; pts.push([x + cos(a) * r * (0.8 + 0.4 * noise(i * 9 + q)), y + sin(a) * r * 0.72 * (0.8 + 0.4 * noise(i * 7 + q))]); } const col = ['#6a5450', '#54464c', '#7a6458', '#463a44'][i % 4], dk = 1 - 0.6 * y / h; poly(c, pts.map(p => [p[0] + 1.5, p[1] + 2.5]), 'rgba(0,0,0,.4)'); poly(c, pts, fade(c, x, y - r, x, y + r, tint(col, '#ffffff', 0.22 * dk), tint('#140e16', col, dk), '#17101a')); }
+    // Fractured shale, a warmer exposed seam, then the municipal pipes below the road.
+    for (let j = 0; j < 13; j++) {
+      const y = 18 + j * 46;
+      for (let i = 0; i < 55; i++) {
+        const seed = j * 119 + i * 43, x = i * 17, l = 8 + 48 * noise(seed);
+        const ay = y + 13 * sin(i * 0.23 + j) + 12 * noise(seed + 11);
+        const pts = [[x, ay], [x + l * 0.7, ay - 8], [x + l, ay - 7], [x + l * 0.7, ay - 3], [x + 4, ay + 6]];
+        poly(c, pts, rgba('#0e091a', 0.12 + noise(seed + 4) * 0.28));
+        line(c, pts.slice(0, 3), rgba('#ffaf72', 0.1 + noise(seed + 17) * 0.24), 0.8);
+      }
+    }
+    pipe(c, [[0, 12], [w, 12]], 10, '#97492c');
+    pipe(c, [[0, 26], [w, 26]], 7, '#537184');
+    for (let i = 0; i < w; i += 41) {
+      box(c, i, 4, 6, 29, '#221627'); box(c, i + 1, 5, 2, 26, '#93939b');
+      if (i % 123 === 0) stripes(c, i + 6, 30, 46, 5);
+    }
     grain.speckle(c, w, h, 5200, 3, ['#000000', '#c8a488'], 0.24, 2.4);
   }));
   const capsules = lazy(() => suits.map(col => {
@@ -944,6 +1331,7 @@
     // the bore, the tube's far wall and its rail, the capsules inside it, then its collars and the glass in front
     line(b, pts, 'rgba(0,0,0,.55)', 112); line(b, pts, '#0a0d16', 98); line(b, pts, '#16263a', 82); line(b, pts, '#24405a', 66); line(b, pts, '#1b3048', 46);
     const off = (d, w, col, cc = b) => line(cc, pts.map((p, q) => { const o = pts[min(q + 1, 48)], n = pts[max(q - 1, 0)], a = atan2(o[1] - n[1], o[0] - n[0]); return polar(p[0], p[1], a + PI / 2, d); }), col, w);
+    off(-54, 7, '#441723'); off(-54, 3, '#e6663b'); off(53, 3, '#5389a9');
     off(24, 5, '#0a1018'); off(22, 2.4, '#8fb6d0'); off(-30, 3, rgba(ice, 0.35));
     const TL = lamps({ sky: '#9fd4e8', ground: '#22384e', amb: 0.7, rim: '#d8f6ff', sun: { dir: [-0.3, 0.8, -0.6], col: '#dff4ff', power: 0.75 } }), heads = [];
     for (let i = 0; i < 5; i++) {
@@ -986,6 +1374,21 @@
     const Bm = beams(RL, P.pos), wallM = mat('#22345c', { spec: 0.2, gloss: 14 }), W = X * 1.7;
     box(b, -X, -Y, 2 * X, 2 * Y, fade(b, 0, -Y, 0, Y, '#050a18', '#0b1630', '#060a14'));
     slab(b, P, [[-W, -feet, 620], [W, -feet, 620], [W, Y * 1.6, 620], [-W, Y * 1.6, 620]], wallM, Bm, { nu: 8, nv: 5, dim: (x, y) => 0.75 - 0.5 * y });
+    const panel = P.proj([X * 0.32, -feet, 620]), step = panel[0], height = min(2.25 * Y, step * 5);
+    b.save(); b.globalAlpha *= 0.78;
+    b.textAlign = 'center'; b.font = 'italic 900 ' + min(step * 0.3, height * 0.09) + 'px sans-serif';
+    for (let i = -5; i < 5; i++) {
+      const left = i * step, top = panel[1] - height;
+      b.drawImage(locker(), left, top, step, height);
+      b.fillStyle = '#ffeed4';
+      b.fillText(String(i + 6).padStart(2, '0'), left + step * 0.48, top + height * 0.438);
+      if (top > -Y) {
+        box(b, left, top - 14, step, 13, '#141e2c');
+        strip(b, left + 12, top - 27, step - 24, '#73c5ff');
+      }
+      box(b, left, top, step, height, fade(b, 0, top, 0, panel[1], '#070e20', 'rgba(7,14,32,.06)', 'rgba(7,14,32,.52)'));
+    }
+    b.restore();
     slab(b, P, [[-W, -feet, -420], [W, -feet, -420], [W, -feet, 620], [-W, -feet, 620]], mat('#1c2c4e', { spec: 0.7, gloss: 26, metal: 0.25 }), Bm, { nu: 9, nv: 7 });
     for (let j = -8; j <= 8; j++) seg(b, P, [j * 150, -feet + 0.6, -420], [j * 150, -feet + 0.6, 620], rgba(ice, 0.1), 1.2);
     for (let j = 0; j < 8; j++) seg(b, P, [-W, -feet + 0.6, -380 + j * 140], [W, -feet + 0.6, -380 + j * 140], rgba(ice, 0.1), 1.2);
@@ -1046,6 +1449,7 @@
     const home = [0, -Y * 0.6], KZ = 0.46;
     await play(sc, 49000, (b, c, t) => {
       if (t > 46.6) warm(b, forStreets);
+      else if (t > 30 && t < 33) warm(b, [earthPic, braceDial, locker]);
       const enter = rise(t, 0, 2.6), z = lerp(rect.width / 240 / k, KZ, enter);
       const [x, y] = mix(start, [home[0], home[1] + 8 * sin(t * 1.3)], enter);
       const dome = [x, y - 4 * z], marks = [0, 1, 2, 3, 4].map(i => [x + z * (i - 2) * 22, y + z * 74]);
@@ -1070,9 +1474,14 @@
         if (job === 2) cone(c, P, [sh.v[0] + 8, sh.v[1] - 12, sh.v[2] + 10], [1700, 300, 2700], 60, '#e8f4ff', 0.9);
         if (job === 0) cone(c, P, [sh.v[0] - 10, 34, sh.v[2] + 40], [-108, 120, 700], 40, ice, 0.4);
         // the crew's name plate slides in with each cut
-        const lx = -X + 24 - 380 * (1 - rise(u, 0, 0.16)), ly = Y - 110;
-        box(c, lx, ly, 330, 62, fade(c, 0, ly, 0, ly + 62, rgba('#1b2438', 0.88), rgba(ink, 0.88))); box(c, lx, ly, 330, 1.6, rgba(white, 0.35)); box(c, lx, ly, 9, 62, fade(c, 0, ly, 0, ly + 62, light(members[job], 0.4), members[job], deep(members[job], 0.35)));
-        label(c, lx + 172, Y - 68, JOBS[job], 28, members[job]);
+        const lx = -X + 24 - 440 * (1 - rise(u, 0, 0.16)), ly = Y - 110;
+        c.save(); c.translate(lx, ly);
+        poly(c, [[0, 0], [368, 0], [393, 23], [393, 68], [0, 68]], fade(c, 0, 0, 0, 68, '#516276', '#0c1a2c', '#060d1d'), members[job], 2);
+        box(c, 6, 6, 65, 56, members[job]);
+        label(c, 39, 46, '0' + (job + 1), 34, ink);
+        label(c, 228, 46, JOBS[job], 31, white);
+        stripes(c, 80, 62, 296, 7, members[job]);
+        c.restore();
         if (job === 0 && u < 0.2) box(c, -X, -Y, 2 * X, 2 * Y, rgba(night, 1 - rise(u, 0, 0.2)));
       } else {
         const w = act1State(t, X, Y);
@@ -1098,6 +1507,7 @@
           w.items = [{ d: 1e6, draw: () => radar(b, P, th, on, t) }];
         }
         world(b, c, P, w);
+        if (w.map) chartGlass(b, X, Y, t, w.map);
         if (mu > 0 && mu < 1) meteorDraw(c, P, mu, t);
         const dust = phase(t, IMPACT + 0.05, 15.6);
         if (dust > 0 && dust < 1) for (let j = 0; j < 54; j++) {
@@ -1380,6 +1790,189 @@
   }
   const nearLamps = (K, p, n) => litBy(K, p, n);
   const ribPieces = lazy(() => { const out = []; for (const d of sides) for (let z = -2200; z <= 2400; z += 520) out.push([d, z]); return out; });
+  // Bay Area 55. The instrument surround, fire doors and gallery are one relief on
+  // the end wall. Leave the screen clear for the live map, sigil and moving pins.
+  function girder(c, x, y, w, h, n) {
+    box(c, x, y, w, h, '#06101f');
+    for (let j = 0; j < n; j++) {
+      const a = y + j * h / n, b = a + h / n;
+      for (const d of sides) {
+        const p = [[x + 7, d < 0 ? a : b], [x + w - 7, d < 0 ? b : a]];
+        line(c, p, '#445675', 14); line(c, p.map(([u, v]) => [u, v - 5]), '#99afc4', 3);
+      }
+      box(c, x, a, w, 9, '#28394f'); box(c, x, a, w, 2, '#bcddec');
+    }
+    for (const a of [x, x + w - 14]) box(c, a, y, 14, h, fade(c, a, 0, a + 14, 0, '#a2bfd0', '#415677', '#152139'));
+  }
+  function strip(c, x, y, w, col) {
+    box(c, x - 6, y - 8, w + 12, 30, '#030913');
+    box(c, x, y, w, 14, col);
+    box(c, x + 6, y + 3, w - 12, 6, white);
+    c.save(); c.translate(x + w / 2, y + 5); c.scale(w / 87, 0.75); glow(c, 0, 0, 89, col, 0.75); c.restore();
+  }
+  const station = mural(1700, 1750, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, 0, h, '#17253c', '#476882', '#122b40', '#101729'));
+    for (let i = 0; i < 4; i++) pipe(c, [[0, 38 + i * 22], [w, 38 + i * 22]], 18, i === 1 ? '#98301c' : '#59738d');
+    // The segmented blast doors and their runners end under the catwalk.
+    for (let i = 0; i < 7; i++) {
+      const x = 290 + 160 * i;
+      box(c, x, 920, 154, 830, fade(c, x, 0, x + 154, 0, '#17253b', '#32516c', '#253b55', '#0a142a'));
+      for (let y = 977; y < h; y += 74) {
+        box(c, x + 9, y, 134, 3, '#607990'); box(c, x + 9, y + 4, 134, 8, '#101d30');
+      }
+      vent(c, x + 20, 1535, 118, 10, 14);
+    }
+    box(c, 270, 892, 1160, 160, fade(c, 0, 892, 0, 1052, '#010814', 'rgba(4,14,24,0)'));
+    for (const d of sides) {
+      c.save(); if (d > 0) { c.translate(w, 0); c.scale(-1, 1); }
+      girder(c, 22, 0, 126, h, 11);
+      for (let i = 0; i < 3; i++) {
+        const x = 169 + 36 * i;
+        pipe(c, [[x, -10], [x, 662], [x + 156, 818], [x + 460, 818]], 28, ['#b84126', '#7d8fa1', '#27577a'][i]);
+        for (let y = 80; y < 663; y += 112) box(c, x - 20, y, 40, 20, '#182a40');
+      }
+      girder(c, 165, 926, 106, 824, 6);
+      box(c, 270, 80, 87, 742, '#09182d');
+      box(c, 277, 94, 29, 678, '#b34329');
+      for (let y = 168; y < 761; y += 97) box(c, 276, y, 31, 49, '#ffac46');
+      for (const x of [290, 537]) {
+        box(c, x, 962, 26, 788, '#05111e');
+        box(c, x + 6, 982, 11, 648, '#72cbd7');
+      }
+      box(c, 320, 1000, 212, 451, '#142037');
+      box(c, 328, 1012, 196, 280, fade(c, 0, 1012, 0, 1292, '#fc7139', '#9b2317', '#501629'));
+      stripes(c, 328, 1294, 196, 22);
+      vent(c, 334, 1330, 187, 6, 15);
+      strip(c, 343, 968, 162, ice);
+      strip(c, 330, 1496, 190, '#ff8947');
+      c.restore();
+      const x = 850 + d * 424;
+      c.fillStyle = '#ffdfaa'; c.font = 'italic 900 145px sans-serif'; c.textAlign = 'center';
+      c.fillText('55', x - 5, 1214);
+      label(c, x, 1258, 'BAY AREA', 32, '#ffd28e');
+    }
+    for (const y of [76, 765]) {
+      box(c, 292, y, 1116, 52, fade(c, 0, y, 0, y + 52, '#89a6c0', '#1c354c', '#060b19'));
+      for (const x of [315, 1096]) vent(c, x, y + 11, 283, 3, 10);
+    }
+    // Guard rails and working lamps below the dispatch board.
+    for (let x = 0; x < w; x += 68) box(c, x, 826, 6, 70, '#ac7334');
+    for (const y of [825, 863]) box(c, 0, y, w, 6, '#ffc365');
+    box(c, 0, 894, w, 44, '#060e21');
+    stripes(c, 0, 898, w, 23, '#ca8436');
+    for (const x of [83, 482, 850, 1218, 1617]) strip(c, x - 69, 901, 138, ice);
+    grain.speckle(c, w, h, 6800, 41, ['#03132a', '#e5f3ff'], 0.13, 5);
+  });
+  // One long service gallery per side. The windows and their mullions are still
+  // cut out by the physical wall, with lava and sunrise independent of mains power.
+  const service = mural(1750, 1750, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, 0, h, '#091122', '#36546e', '#101e31', '#213348'));
+    for (let j = 0; j < 5; j++) pipe(c, [[-10, 105 + j * 52], [w + 10, 105 + j * 52]], 40, ['#2d4656', '#7b8797', '#963324', '#582928', '#184762'][j]);
+    for (let i = 0; i < 5; i++) {
+      const x = i * 400;
+      box(c, x + 71, 367, 314, 454, fade(c, x + 71, 367, x + 385, 821, '#466582', '#15223a'));
+      vent(c, x + 92, 390, 271, 12, 16);
+      dial(c, x + 167, 699, 79, -1.95 + i * 0.31);
+      for (let j = 0; j < 4; j++) box(c, x + 275, 645 + j * 32, 71, 19, j === 2 ? ice : '#43718b');
+      girder(c, x, 0, 67, 940, 6);
+      strip(c, x + 113, 874, 211, '#9edfff');
+      // Recesses line up with the four window bays in view.
+      girder(c, x + 283, 1068, 89, 585, 5);
+      vent(c, x + 13, 1638, 260, 7, 14);
+    }
+    stripes(c, 0, 958, w, 34);
+    for (const y of [1014, 1057, 1594]) pipe(c, [[0, y], [w, y]], 25, y === 1014 ? '#c4441c' : '#687e94');
+    grain.speckle(c, w, h, 4200, 12, ['#020a14', '#ffdeaa'], 0.15, 4);
+  });
+  const apron = mural(1360, 1440, c => {
+    c.translate(680, 1040);
+    for (const d of sides) {
+      const x = d * 422;
+      for (let i = 0; i < 11; i++) {
+        const y = 224 - 113 * i;
+        box(c, x - 54, y, 108, 100, '#07162b');
+        vent(c, x - 40, y + 8, 80, 7, 12);
+        box(c, x - d * 84, y, 6, 107, '#ffa335');
+        box(c, x + d * 76, y, 4, 110, '#9ddded');
+      }
+      for (const z of [50, -270, -590, -910]) strip(c, x - 46, z, 92, '#ffd687');
+    }
+    for (const [r, a, col] of [[350, 40, '#031321'], [371, 5, '#9cf4ff'], [329, 3, '#81daff'], [349, 18, '#345875'], [216, 22, '#081222'], [213, 5, '#4c7395']]) ring(c, 0, 0, r, col, a);
+    for (let i = 0; i < 96; i++) {
+      const a = i * tau / 96;
+      line(c, [polar(0, 0, a, 339), polar(0, 0, a - 0.025, 360)], i % 12 < 3 ? ice : '#e59f46', 9);
+    }
+  });
+  // Heat seen through the inspection ports, with the existing lava lip as datum.
+  const slag = mural(320, 400, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, 0, h, '#ffe979', '#ff7e1b', '#ff5211', '#b5230b'));
+    for (let j = 0; j < 40; j++) {
+      const p = [];
+      for (let i = 0; i <= 24; i++) {
+        const k = i + 81 * j;
+        p.push([w * i / 24, j * 10 + 13 * sin(i * 0.56 + j * 0.3) + 6 * sin(i + j * 0.57) + 9 * noise(k)]);
+      }
+      line(c, p, rgba(j % 3 ? '#9b180e' : '#ffed75', 0.24), 1 + 7 * noise(j + 15));
+    }
+    grain.speckle(c, w, h, 1400, 4, ['#9c1704', '#ffff90'], 0.6, 3);
+  });
+  const morning = mural(640, 640, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, 0, h, '#366ca8', '#f28364', '#ffd587', '#ffac50'));
+    for (let j = 0; j < 270; j++) {
+      const x = noise(j * 3) * w, y = 32 + noise(j * 3 + 7) * 282 + 25 * sin(x / 90);
+      c.save(); c.translate(x, y); c.scale(1, 0.1);
+      glow(c, 0, 0, 24 + 160 * noise(j * 2), j % 3 ? '#fff1aa' : '#ab4776', 0.62);
+      c.restore();
+    }
+    for (let j = 0; j < 4; j++) {
+      const edge = [];
+      for (let i = 0; i <= 35; i++) {
+        const u = i / 35;
+        edge.push([u * w, 350 + 63 * j + 75 * sin(5 * u + j * 1.5) + 26 * sin(14 * u + j) + noise(i * 4 + j) * 36]);
+      }
+      poly(c, [[0, h], ...edge, [w, h]], ['#e77b52', '#ab5262', '#614766', '#333252'][j]);
+      line(c, edge, rgba('#ffe9aa', 0.56), 3);
+    }
+    glow(c, 352, 287, 261, '#ffdd88', 0.86);
+    disc(c, 352, 287, 54, '#fffad6');
+  });
+  function windowPaint(c, P, at, z0, z1, level, i, t, dawn, d) {
+    const corners = (bottom, top) => [at(z0, bottom), at(z1, bottom), at(z1, top), at(z0, top)];
+    if (level > 444) {
+      c.save(); c.globalAlpha *= 0.76 * rise(level, 444, 540);
+      model.pin(c, P, corners(354, level - 62), slag(), { nu: 3, nv: 2 });
+      for (let j = 0; j < (LITE ? 6 : 13); j++) {
+        const u = frac(t * 0.19 + noise(i + j));
+        const q = P.proj(at(z0 + noise(27 * i + j + 1) * 560, level + u * 240));
+        if (q) disc(c, q[0], q[1], 6 * F / q[2], rgba('#fffdb8', 1 - u));
+      }
+      c.restore();
+    }
+    if (dawn <= 0) return;
+    c.save(); c.globalAlpha *= dawn;
+    const sky = morning(), sun = i === 2 && d > 0, left = sun ? 0 : i < 2 ? 0.02 : 0.65;
+    // Only the central port looks into the sun. Neighbouring panes see the foothills.
+    model.pin(c, P, corners(380, 1240), sky, { nu: 4, nv: 2, steady: true,
+      part: [sky.width * left, 0, sky.width * (sun ? 1 : 0.33), sky.height] });
+    c.restore();
+  }
+
+
+  function bayPaint(c, P, st) {
+    c.save();
+    c.globalAlpha *= 0.1 + 0.74 * st.power - 0.21 * st.dawn;
+    model.pin(c, P, [[-HW, 0, HD], [HW, 0, HD], [HW, HH, HD], [-HW, HH, HD]], station(), { nu: 2, nv: 3 });
+    c.globalAlpha *= 0.86;
+    for (const d of sides) {
+      sheet(c, P, (u, v) => [d * HW, (1 - v) * HH, lerp(-900, HD, u)], service(),
+        { nu: LITE ? 14 : 23, nv: LITE ? 4 : 7 });
+    }
+    sheet(c, P, (u, v) => [lerp(-HW, HW, u), 1, lerp(HD, -1000, v)], apron(),
+      { nu: LITE ? 6 : 10, nv: LITE ? 14 : 22, alpha: true });
+    c.restore();
+  }
+
+
   function hangar(b, c, P, t, st, K, X, Y) {
     const { L, B } = K, pw = st.power, dawn = st.dawn, lv = st.magma, wall = { tex: plating(), cut: [3, 3] };
     box(b, -X, -Y, 2 * X, 2 * Y, '#04070d');
@@ -1388,6 +1981,7 @@
     slab(b, P, [[-HW, 0, HD], [HW, 0, HD], [HW, HH, HD], [-HW, HH, HD]], steelM, B, { nu: LITE ? 6 : 8, nv: LITE ? 6 : 8, lean: true, ...wall });
     for (const d of sides) slab(b, P, d < 0 ? [[-HW, 0, -2580], [-HW, 0, HD], [-HW, HH, HD], [-HW, HH, -2580]] : [[HW, 0, HD], [HW, 0, -2580], [HW, HH, -2580], [HW, HH, HD]], steelM, B, { nu: LITE ? 12 : 18, nv: LITE ? 6 : 8, lean: true, tex: plating(), cut: [8, 3] });
     slab(b, P, [[-HW, 0, -2580], [HW, 0, -2580], [HW, 0, HD], [-HW, 0, HD]], floorM, B, { nu: LITE ? 9 : 12, nv: LITE ? 13 : 18, lean: true, tex: tiles(), cut: [4, 8] });
+    bayPaint(b, P, st);
     // Seams of the plates, true to the camera, each with its lit edge, and rivets on the near plates.
     const seams = (at, n, m, gap, dk, lt, rivets) => {
       for (const [col, w, off] of [[dk, 7, 0], [lt, 2.2, 5]]) { b.beginPath(); const put = (p, q) => { const vp = [P.view(p), P.view(q)]; if (vp[0][2] < 20 && vp[1][2] < 20) return; if (vp[0][2] < 20 || vp[1][2] < 20) { const i = vp[0][2] < 20 ? 0 : 1, z = (20 - vp[i][2]) / (vp[1 - i][2] - vp[i][2]); vp[i] = vp[i].map((x, e) => lerp(x, vp[1 - i][e], z)); } const [e, g] = vp.map(P.screen), wd = [vp[0][2], vp[1][2]].map(z => clamp(F / z * w / 2, 0.3, 5)), l = max(1, hypot(g[0] - e[0], g[1] - e[1])), nx = -(g[1] - e[1]) / l, ny = (g[0] - e[0]) / l; b.moveTo(e[0] + nx * wd[0], e[1] + ny * wd[0]); b.lineTo(g[0] + nx * wd[1], g[1] + ny * wd[1]); b.lineTo(g[0] - nx * wd[1], g[1] - ny * wd[1]); b.lineTo(e[0] - nx * wd[0], e[1] - ny * wd[0]); b.closePath(); };
@@ -1417,7 +2011,11 @@
         const ridge = []; for (let k = 0; k <= 10; k++) { const z = lerp(z0 - 20, z1 + 20, k / 10); ridge.push([d * (HW + 500), hill(z), z]); }
         face(b, P, [[d * (HW + 500), 0, z0 - 300], ...ridge.map((p, k) => [p[0], p[1], lerp(z0 - 300, z1 + 300, k / 10)]), [d * (HW + 500), 0, z1 + 300]], tint(tint('#0a1224', '#3a0f12', lv), '#8a6a7a', dawn));
         if (lv * (1 - dawn) > 0.02) for (const [dy, col, a] of [[0, '#c02408', 1], [-34, '#ff4a14', 1], [-90, '#ff8a28', 0.9], [-170, '#ffc860', 0.75]]) { const lip = []; for (let k = 0; k <= 12; k++) { const z = lerp(z0, z1, k / 12); lip.push(at(z, level + dy + 16 * sin(z * 0.02 + t * 1.3 + dy) + 9 * sin(z * 0.047 - t))); } face(b, P, [at(z0, y0 - 60), ...lip, at(z1, y0 - 60)], rgba(col, a * (1 - dawn))); }
-        if (dawn > 0) { const s = P.proj([d * (HW + 500), 640, z0 + 280]); if (s) glow(b, s[0], s[1], F / s[2] * 900, '#fff0c8', 0.8 * dawn); }
+        windowPaint(b, P, at, z0, z1, level, i, t, dawn, d);
+        if (dawn > 0) {
+          const s = P.proj([d * (HW + 500), 640, z0 + 280]);
+          if (s) glow(b, s[0], s[1], F / s[2] * 900, '#fff0c8', 0.44 * dawn);
+        }
         b.restore();
       }
       const s = P.proj([d * (HW - 2), 700, z0 + 280]);
@@ -1494,6 +2092,13 @@
     for (const [x0, x1, y0, y1] of [[bx0 - 70, bx1 + 70, by1, by1 + 60], [bx0 - 70, bx1 + 70, by0 - 60, by0], [bx0 - 70, bx0, by0 - 60, by1 + 60], [bx1, bx1 + 70, by0 - 60, by1 + 60]]) crate(b, P, { x0, x1, y0, y1, z0: HD - 90, z1: HD }, ribM, B);
     face(b, P, F4(-1300, 2900, 0, 3900), q => vfade(b, q, '#05101e', '#0a2036', '#0e2c4c'), rgba(ice, 0.8), 3);
     const on = 0.35 + 0.65 * st.power, blocksPath = new Path2D();
+    const centre = P.proj(wallAt(800, 1950));
+    if (centre) {
+      const k = F / centre[2];
+      b.save(); b.translate(centre[0], centre[1]); b.scale(k, k); b.globalAlpha *= on * 0.46;
+      stationGrid(b, 0, 0, 510);
+      b.restore();
+    }
     for (const m of city) { if (m.cx < -1250 || m.cx > 2850 || m.cz < 40 || m.cz > 3860) continue; const q = F4(m.x0, m.x1, m.z0, m.z1, 2).map(P.proj); if (q.some(p => !p)) continue; blocksPath.moveTo(...q[0].slice(0, 2)); for (const p of q.slice(1)) blocksPath.lineTo(p[0], p[1]); blocksPath.closePath(); }
     b.fillStyle = rgba('#2f7fa8', 0.42 * on); b.fill(blocksPath);
     face(b, P, F4(-1300, 2900, 1540, 1820, 3), rgba(blue, 0.55 * on)); for (const ax of [0, 1600]) face(b, P, F4(ax - 34, ax + 34, 0, 3900, 3), rgba(ice, 0.42 * on));
@@ -1516,7 +2121,7 @@
   // under the picture, so that nothing is new to the browser when the act opens.
   const robot19 = lazy(() => robot(19)), warmHeld = [];
   const warm = (c, list) => { const make = list.find(f => !warmHeld.includes(f)); if (!make) return; warmHeld.push(make); const v = make(); if (v?.getContext) c.drawImage(v, 0, 0, 1, 1); };
-  const forStreets = [claw, balcony, balconyM, heave, folk, shards], forHangar = [plating, tiles, robot19, wheelMesh, nozzle, ribPieces, () => crewFigures()];
+  const forStreets = [quay, asphalt, ...shopGlass, claw, balcony, balconyM, heave, folk, shards], forHangar = [plating, station, service, apron, slag, morning, tiles, robot19, wheelMesh, nozzle, ribPieces, () => crewFigures()];
   async function land({ robot: bayRobot }) {
     const m = bayRobot.getScreenCTM();
     if (!m) return;
