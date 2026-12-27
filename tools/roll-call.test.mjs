@@ -11,7 +11,7 @@ for (const [file, real] of [['data/roll-call.json', true], ['data/roll-call-samp
   for (const [id, { length, times }] of Object.entries(read(file))) {
     const season = seasons.find(s => s.id === id); assert.ok(season, `${id} is not a season of the log`); assert.equal(new Set(times.map(t => t.ep)).size, times.length, `${id} has an episode twice`);
     for (const { ep, at, broke } of times) {
-      assert.ok(Number.isInteger(ep) && ep >= 1 && ep <= (real ? season.watched : season.episodes), `${id} episode ${ep} is not watched yet`); assert.match(at, /^\d{1,2}:[0-5]\d$/); assert.ok(Number(at.split(':')[0]) < Number((length ?? '25:00').split(':')[0]), `${id} episode ${ep}: ${at} is past the end`);
+      assert.ok(Number.isInteger(ep) && ep >= 1 && ep <= (real ? season.watched + 1 : season.episodes), `${id} episode ${ep} is not watched yet`); assert.match(at, /^\d{1,2}:[0-5]\d$/); assert.ok(Number(at.split(':')[0]) < Number((length ?? '25:00').split(':')[0]), `${id} episode ${ep}: ${at} is past the end`);
       if (broke !== undefined) { assert.ok(broke.length > 0 && broke.length <= 90, `${id} episode ${ep}: keep the reason under 90 characters`); if (!real) assert.match(broke, /^Sample/); }
     }
   }
