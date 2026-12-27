@@ -336,7 +336,7 @@
       for(let i=0;i<13;i++)ring(g,478,471,i*3,'#111634',2);
     });
   }
-  function city(o,t,{fold=0,begin=0,rows=8,wet=true,stamp=0}={}){
+  function city(o,t,{fold=0,begin=0,rows=8,wet=true,stamp=0,wallRun=false}={}){
     const z0=o.P.pos[2],f=fold*PI*.5;
     if(wet){
       const y=o.P.horizon;
@@ -371,6 +371,12 @@
             part:[d<0?(a+211)*480/422:0,0,(211-a)*480/422,620]});
           o.light(map(-50,219,0),173,neon[i],.34);
         }
+        if(wallRun){
+          // The soles run on the projecting fascia at x = ±348.
+          o.put(memo('ledge'+d,()=>join(bar(87,72,440,tile),
+            bar(5,7,439,d<0?ruby:cyan,-41*d,-31),
+            bar(6,5,439,steel,-41*d,32))),[391*d,258,z]);o.flush();
+        }
         if(wet&&z-z0>67&&z-z0<1500){
           const p=o.P.proj(map(-112,1,0));
           if(p){
@@ -386,10 +392,13 @@
         }
       }
       if(j%2===0&&!fold){
-        const x=351*(j%4===0?1:-1);
-        o.put(memo('pole',()=>join(bar(12,620,12,iron,0,310),bar(175,6,11,iron,0,545),
-          bar(128,5,9,iron,0,361),bar(63,9,21,cyan,33,358))),[x,0,z]);o.flush();
-        for(let k=-1;k<=1;k++)o.path(seq(16,l=>[x*(1-2*l/15)+k*66,545-108*sin(PI*l/15),z+880*l/15]),ink,3);
+        // Clear the apex of the wall jump. In the inverted street
+        // the same cables must hang short of the train's running board.
+        const x=(wallRun?476:351)*(j%4===0?1:-1);
+        const wire=wallRun?989:wet?545:411;
+        o.put(memo('pole'+wire,()=>join(bar(12,wire+75,12,iron,0,(wire+75)/2),
+          bar(175,6,11,iron,0,wire),bar(128,5,9,iron,0,361),bar(63,9,21,cyan,33,358))),[x,0,z]);o.flush();
+        for(let k=-1;k<=1;k++)o.path(seq(16,l=>[x*(1-2*l/15)+k*66,wire-108*sin(PI*l/15),z+880*l/15]),ink,3);
       }
     }
   }
@@ -869,7 +878,7 @@
       const u=ramp(t,120,131),z=u*2750,arc=PI*rise(t,122,127),narrow=b.canvas.height>b.canvas.width;
       const o=world(b,[[87*sin(5*u),325+85*sin(u*8),z-(narrow?764:629)],
         [(narrow?-31:92)*cos(arc),259+401*sin(arc),z]]);
-      city(o,t,{begin:-2,rows:14});
+      city(o,t,{begin:-2,rows:14,wallRun:true});
       // Offset each shadow in time as well as depth so the copies
       // fan out into two arcs as the runners switch walls.
       const clones=windowAt(t,120.8,122.4,127.1,129.3);
@@ -950,7 +959,7 @@
         ...seq(8,j=>bar(8,59,52,navy,d*140,-21,j*77-272))]),
       ...both.flatMap(d=>[bar(18,25,583,iron,d*107,94),
         ...seq(5,j=>at(cyl(21,23,soot,7),d*109,101,j*128-258,[0,0,PI/2]))]),
-      bar(115,24,449,iron,0,96)));
+      bar(177,24,449,iron,0,96),...both.map(d=>bar(5,2,448,gold,83*d,108))));
     for(let j=3;j>=0;j--)o.put(car,[0,0,z+648*j]);o.flush();
   }
   // The monster wears a whole ward. Its "eyebrows" are the tiled eaves
@@ -1237,7 +1246,11 @@
       const top=world(b,[[-o.P.pos[0],815-o.P.pos[1],z-498],[0,634,z+82]]);
       city(top,t,{wet:false,rows:10});b.restore();
       train(o,z-58+260*v);
-      for(let j=-1;j<=1;j++)runner(o,j+2,t,[j*64,118,z+68*j+215*v],.96,.12*j);
+      for(let j=-1;j<=1;j++){
+        const x=j*58,along=z+68*j+215*v;
+        shade(o,x,108.5,along,24,39);
+        runner(o,j+2,t,[x,108,along],.96,.12*j);
+      }
       o.flush();b.restore();
     }else reveal(b,c,t);
   }
