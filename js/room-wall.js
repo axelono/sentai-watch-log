@@ -10,7 +10,9 @@ const ground = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), u = so
 
 // ---------- where the light comes from ----------
 // A lamp hangs from the ceiling, its bulb BULB below it and OUT in front of the wall.
-export const BULB = 118; const OUT = 92;
+export const BULB = 118; const OUT = 92, FAR = 680;
+// The lamps that matter to a stretch: each of them has faded out completely FAR away, so two stretches agree where they meet.
+const fades = dx => soft((FAR - Math.abs(dx)) / 220), nearby = (x0, x1, lamps) => lamps.filter(x => x > x0 - FAR && x < x1 + FAR);
 // Where the shadow of a thing at (x, y) falls when it stands gap off the wall: away from the nearest lamp, further the
 // further it hangs from it. y counts down from the ceiling. Returns [dx, dy, blur].
 export function away(x, y, gap, lamps) {
@@ -19,13 +21,14 @@ export function away(x, y, gap, lamps) {
 }
 // How much of the lamps gets to a place on the wall, or on the floor below it, 0 to 1. The shade cuts the pool off above.
 function reach(x, y, high, lamps) {
-  let sum = 0; for (const lx of lamps) { const dx = x - lx, dy = Math.min(y, 0) + high - BULB, rim = (Math.hypot(dx, OUT) - OUT) * 0.34, under = soft((dy - rim + 34) / 74), r = Math.hypot(dx, dy * 0.74 + Math.max(0, y) * 0.5); sum += under / (1 + (r / 205) ** 2.3); }
+  let sum = 0; for (const lx of lamps) { const dx = x - lx, dy = Math.min(y, 0) + high - BULB, rim = (Math.hypot(dx, OUT) - OUT) * 0.34, under = soft((dy - rim + 34) / 74), r = Math.hypot(dx, dy * 0.74 + Math.max(0, y) * 0.5); sum += under * fades(dx) / (1 + (r / 205) ** 2.3); }
   return 1 - Math.exp(-1.7 * sum);
 }
 // The light itself, laid over a painted wall: small, and stretched, since it has no edges. It is a layer of its own, so a
 // room with its lamps off is the same call without any. ends: where the wall begins and ends, for the dark corners.
 const AIR = [[0.42, 0.32, 0.31], [0.44, 0.34, 0.3], [0.36, 0.38, 0.44], [0.4, 0.42, 0.58], [0.46, 0.45, 0.48]], GLOW = [1, 0.84, 0.62], CELL = 6;
-export function paintLight(g, stage, x0, x1, high, low, lamps, lights, ends) {
+export function paintLight(g, stage, x0, x1, high, low, all, lights, ends) {
+  const lamps = nearby(x0 - 60, x1 + 60, all);
   const i0 = Math.floor(x0 / CELL) - 3, i1 = Math.ceil(x1 / CELL) + 3, j0 = Math.floor(-high / CELL) - 3, j1 = Math.ceil(low / CELL) + 3, pic = document.createElement('canvas'), w = pic.width = i1 - i0, h = pic.height = j1 - j0, p = pic.getContext('2d'), map = p.createImageData(w, h), air = AIR[stage], hang = lights ? bulbs(x0 - 80, x1 + 80, high, lights) : [];
   for (let j = 0, q = 0; j < h; j++) for (let i = 0; i < w; i++, q += 4) {
     const x = (i0 + i + 0.5) * CELL, y = (j0 + j + 0.5) * CELL, on = reach(x, y, high, lamps); let dim = 1; if (ends) dim = 0.62 + 0.38 * soft((Math.min(x - ends[0], ends[1] - x) + 12) / 150); dim *= 0.8 + 0.2 * soft((y + high) / 120); if (y > 0) dim *= 1 - 0.35 * soft((y - low * 0.4) / (low * 0.6));
@@ -54,9 +57,10 @@ function fall(g, trace, dx, dy, blur, dark, rule = 'nonzero') { const k = g.getT
 // Faces hewn at all angles, each lit from where the lamps hang, and the marks of the chisel across them.
 const deepness = (x, y) => { const t = ground(x / 150 + 9, y / 118, 1) * 4.6, step = Math.floor(t); return (step + soft((t - step - 0.5) / 0.5)) * 17 + ground(x / 56, y / 48, 2) * 21 + ground(x / 23, y / 20, 4) * 7; };
 function lampAt(x, y, high, lamps) { // which way the light comes from, seen from a place on the wall
-  let sx = 0, sy = 0, all = 1e-6; for (const lx of lamps) { const dx = lx - x, dy = -high + BULB - y, w = 1 / (dx * dx + dy * dy * 0.5 + 9000); sx += dx * w; sy += dy * w; all += w; } sx /= all; sy /= all; const l = Math.hypot(sx, sy, 150); return lamps.length ? [sx / l, sy / l, 150 / l] : [0.1, -0.5, 0.86];
+  let sx = 0, sy = 0, all = 1e-6; for (const lx of lamps) { const dx = lx - x, dy = -high + BULB - y, w = fades(dx) / (dx * dx + dy * dy * 0.5 + 9000); sx += dx * w; sy += dy * w; all += w; } sx /= all; sy /= all; const l = Math.hypot(sx, sy, 150); return lamps.length ? [sx / l, sy / l, 150 / l] : [0.1, -0.5, 0.86];
 }
-function rock(g, x0, x1, high, lamps, inside) {
+function rock(g, x0, x1, high, all, inside) {
+  const lamps = nearby(x0 - 160, x1 + 160, all);
   const W = 29, H = 25, at = (i, j) => { const x = (i + (hash(i, j, 6) - 0.5) * 0.86) * W, y = -(j + (hash(i, j, 7) - 0.5) * 0.86) * H; return [x, y, deepness(x, y)]; };
   g.fillStyle = '#5d4a42'; g.fillRect(x0, -high, x1 - x0, high); const i0 = Math.floor(x0 / W) - 1, i1 = Math.ceil(x1 / W) + 1, j1 = Math.ceil(high / H) + 1;
   for (let j = -1; j < j1; j++) for (let i = i0; i < i1; i++) {
