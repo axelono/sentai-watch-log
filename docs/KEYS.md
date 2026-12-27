@@ -22,7 +22,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
-| 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
+| 15 | Kakuranger | ChatGPT | A train crosses a walking district’s brow and the ninjas run through a painted castle | The giant is sealed in a woodblock print, but a vending machine walks home |
 | 16 | Ohranger | ChatGPT | A desert city and a stolen sun | The robot's guards send the beam back across the map and daylight returns |
 | 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
@@ -221,11 +221,13 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 15. Kakuranger
 
-**Kakuranger — The Night Parade.** Keep the folded key, paired boot shells (part 15), ninja silhouettes, four yokai, shuriken, kite and seal. A painting opens into a town where the rules of perspective keep changing. The original SVG figures and props sit between two Canvas layers. Reduced motion skips all three acts.
+**Kakuranger — The Night of a Hundred Demons (5:51).** A stray cat lets the night parade out of a scroll in 1994. By dawn the entire district has joined it. Keep the folded violet key, the five cuts, the square seal and the mirrored red boot shells (part 15).
 
-- **The forbidden scroll (48 s).** The painted castle opens onto a moonlit town. The five shadows exchange places with logs behind paper screens. A giant oni grabs the paper and tears it. The shuriken cuts the scroll free and the red stamp lands.
-- **The impossible town (52 s).** The boots leave prints over the rooftops. The buildings hinge along their gutters while the camera rolls. A swarm of one-eyed umbrellas surrounds the boots before the kite lifts them away. A brush draws their last path as the roofs flatten.
-- **The night parade (49 s).** Four ranks of yokai march below the castle. The ninja substitute wooden decoys and close a spinning seal. The boots stamp down together. A brush sweeps the street back into an ink landscape, leaving the five silhouettes and a red signature on the paper before it rolls shut.
+- **Do Not Open After Midnight (75 s).** Follow the last commuter train down to a rainy shopping street. A paw turns the key in the antique shop. Ink runs down the street and the green pedestrian escapes from the crossing signal just before the blackout.
+- **The Walking District (151 s).** A vending machine, an umbrella, a block of flats and the railway wake in turn. The ninjas split into doubles on the walls. One leaves a log behind and comes out of the machine disguised as a drink. The street folds over the train. Pull back from its windows to find the track running across a giant’s brow. A castle rises on its back with one boot in each gatehouse.
+- **The Great Stamp (125 s).** The team races through turning galleries and into a painted screen. Five throwing stars free the boots. Both shells seat on the robot, five mirrors cast the district’s shadow across Tokyo Bay and the robot leaps above the clouds to stamp the shadow. The seal spreads back through the streets. The same mask and castle reappear in the woodblock print. The cat sleeps, the umbrella blinks and a vending machine walks home.
+
+The train ties the different scales together. The shops, mask and screens carry painted textures on moving geometry. Both boots use the part 15 mesh from the towers through the landing. The light set reduces distant buildings, round surfaces, rain and shadow doubles. Portrait framing gives the wall runners more room. Reduced motion skips the film.
 
 ### 16. Ohranger
 
