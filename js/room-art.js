@@ -3,7 +3,8 @@
 // one all the way: it only gets another patch. Everything is drawn once into bitmaps by js/room.js. In here the floor is at
 // y = 0, up is negative, and one unit is a pixel on a phone.
 import { tau, noise, rgba, light, deep, fade, line, poly, disc, glow } from './base/engine.js';
-import { panel, planks, rivet, pipe, hazard, flatFont, stone } from './base/props.js';
+import { panel, planks, rivet, pipe, hazard, flatFont } from './base/props.js';
+import { cast, away, paintGround, paintPosts, paintShelves } from './room-wall.js';
 import { STAGES } from './base/looks.js';
 import { TEAM, spanner } from './clock-art.js';
 import { gourd } from './clock-show.js';
@@ -16,31 +17,23 @@ export const LOOK = STAGES.map((era, i) => ({ ...era, wood: ['#8a5e34', '#7d6a48
 
 // ---------- the wall itself ----------
 // One stretch of it, x0 to x1, high from the floor up to -high, low the floor in front of it.
-// lights: the colours of the bulbs on the cable, on a holiday.
-export function paintWall(g, stage, x0, x1, high, low, lights) {
-  const era = LOOK[stage], step = 118;
-  if (stage === 0) {
-    stone(g, x0, -high, x1 - x0, high, 76, '#75676a', '#1d1512', 3);
-    for (let i = Math.floor(x0 / 330); i * 330 < x1; i++) { const x = i * 330 + 318; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 6, -high, 24, high); g.save(); g.beginPath(); g.rect(x - 12, -high, 26, high); g.clip(); planks(g, x - 12, -high, 26, high, 1, '#7a5230', i * 5); g.restore(); line(g, [[x - 12, -high], [x - 12, 0]], INK, 2); line(g, [[x + 14, -high], [x + 14, 0]], INK, 2); }
-  } else {
-    for (let i = Math.floor(x0 / step); i * step < x1; i++) for (let j = 0; j * step < high; j++) panel(g, era, i * step, -(j + 1) * step, step, step, i * 7 + j * 13, stage === 4 ? -0.12 : 0.04);
+// lamps: how far along they hang; holes: the shelves cut into it (js/room-wall.js).
+export function paintWall(g, stage, x0, x1, high, low, lamps = [], holes = []) {
+  const era = LOOK[stage]; paintGround(g, stage, era, x0, x1, high, lamps, holes);
+  if (stage) {
     // halfway up: a rail, a strip of light, whatever the builders were proud of that year
     const y = -128; if (stage === 1) { g.fillStyle = fade(g, 0, y, 0, 0, '#5b3a2a', '#3c251b'); g.fillRect(x0, y, x1 - x0, 128); hazard(g, x0, y - 9, x1 - x0, 9, era.floorLine); for (let i = Math.floor(x0 / 60); i * 60 < x1; i++) rivet(g, i * 60, y + 14, 3, '#7a5a40'); }
     if (stage === 2) { g.fillStyle = fade(g, 0, y, 0, 0, '#c9d6de', '#7f929f'); g.fillRect(x0, y, x1 - x0, 128); g.fillStyle = era.floorLine; g.fillRect(x0, y - 7, x1 - x0, 7); for (let i = Math.floor(x0 / 90); i * 90 < x1; i++) line(g, [[i * 90, y], [i * 90, 0]], 'rgba(20,32,44,.45)', 1.6); }
     if (stage === 3) { g.fillStyle = 'rgba(10,18,48,.72)'; g.fillRect(x0, y, x1 - x0, 128); g.fillStyle = era.accent; g.fillRect(x0, y - 3, x1 - x0, 3); g.fillStyle = fade(g, 0, y - 60, 0, y, rgba(era.accent, 0), rgba(era.accent, 0.28)); g.fillRect(x0, y - 60, x1 - x0, 60); }
     if (stage === 4) { g.fillStyle = fade(g, 0, y, 0, 0, '#b3bdc4', '#737f87'); g.fillRect(x0, y, x1 - x0, 128); g.fillStyle = era.trim; g.fillRect(x0, y - 9, x1 - x0, 5); }
   }
+  paintShelves(g, stage, era, holes, high, lamps); paintPosts(g, stage, era, x0, x1, high, lamps, holes);
   // a pipe and some cable nobody dares to cut
-  pipe(g, [[x0, -high + 62], [x1, -high + 62]], 7, ['#6b4a2c', '#a8452f', '#d9b53a', '#5f74b8', '#c3ccd2'][stage]); for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) { g.beginPath(); g.moveTo(i * 150, -high + 84); g.quadraticCurveTo(i * 150 + 75, -high + 104 + 12 * noise(i), i * 150 + 150, -high + 84); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); disc(g, i * 150, -high + 82, 4.5, '#8c8478'); const drop = 20 + 12 * noise(i); if (lights) for (let q = 1; q < 6; q++) { const u = q / 6, X = (i + u) * 150, Y = -high + 84 + 2 * u * (1 - u) * drop + 9, c = lights[(i * 5 + q + 50) % lights.length]; g.fillStyle = INK; g.fillRect(X - 2.5, Y - 9, 5, 6); g.beginPath(); g.ellipse(X, Y + 2, 5, 7.5, 0, 0, tau); g.fillStyle = light(c, 0.25); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke(); disc(g, X - 1.6, Y - 0.5, 1.6, '#fff'); } }
+  pipe(g, [[x0, -high + 62], [x1, -high + 62]], 7, ['#6b4a2c', '#a8452f', '#d9b53a', '#5f74b8', '#c3ccd2'][stage]); for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) { g.beginPath(); g.moveTo(i * 150, -high + 84); g.quadraticCurveTo(i * 150 + 75, -high + 104 + 12 * noise(i), i * 150 + 150, -high + 84); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); disc(g, i * 150, -high + 82, 4.5, '#8c8478'); }
   // skirting and the floor: boards or plates lying across, wider the nearer they are
   g.fillStyle = fade(g, 0, -13, 0, 0, deep(era.wood, 0.1), deep(era.wood, 0.55)); g.fillRect(x0, -13, x1 - x0, 13); line(g, [[x0, -13], [x1, -13]], 'rgba(255,240,210,.25)', 1.5);
   for (let y = 0, h = 9, j = 0; y < low; y += h, h *= 1.42, j++) { const long = 90 + h * 7; for (let i = Math.floor(x0 / long) - 1; i * long < x1; i++) { const x = i * long + (j % 2) * long * 0.5, k = noise(i * 5 + j * 11) * 0.22 - 0.11, col = k > 0 ? light(era.floorA, k) : deep(era.floorA, -k); g.fillStyle = fade(g, 0, y, 0, y + h, light(col, 0.08), deep(col, 0.16)); g.fillRect(x, y, long + 1, h + 1); line(g, [[x, y], [x, y + h]], 'rgba(0,0,0,.5)', 1 + h * 0.03); if (!stage) for (let q = 1; q < 3; q++) line(g, [[x + 6, y + h * q / 3], [x + long * noise(i + q + j), y + h * (q / 3 + 0.05)]], 'rgba(20,8,0,.25)', 1.2); } line(g, [[x0, y], [x1, y]], 'rgba(0,0,0,.55)', 1 + h * 0.03); line(g, [[x0, y + 1.5 + h * 0.03], [x1, y + 1.5 + h * 0.03]], 'rgba(255,240,215,.1)', 1); }
   g.fillStyle = fade(g, 0, 0, 0, 46, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)'); g.fillRect(x0, 0, x1 - x0, 46);
-}
-// The dark that is left between the lamps, and the pool of light under each: at are the lamps' places.
-export function paintLight(g, stage, x0, x1, high, low, at, lights) {
-  const cold = [0.62, 0.55, 0.5, 0.52, 0.34][stage]; g.fillStyle = fade(g, 0, -high, 0, low, `rgba(10,5,2,${cold + 0.2})`, `rgba(10,5,2,${cold * 0.62})`, `rgba(10,5,2,${cold * 0.45})`, `rgba(10,5,2,${cold * 0.9})`); g.fillRect(x0, -high, x1 - x0, high + low);
-  g.save(); g.globalCompositeOperation = 'lighter'; for (const x of at) { const y = -high + 132, r = high * (stage === 2 || stage === 3 ? 0.58 : 0.72), s = g.createRadialGradient(x, y, 8, x, y + r * 0.3, r); s.addColorStop(0, 'rgba(255,206,130,.5)'); s.addColorStop(0.4, `rgba(255,170,84,${stage === 2 || stage === 3 ? 0.15 : 0.24})`); s.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = s; g.fillRect(x - r, -high, 2 * r, high + low); g.save(); g.translate(x, low * 0.42); g.scale(1, 0.24); glow(g, 0, 0, r * 0.8, '#ff9a48', 0.2); g.restore(); } if (lights) for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) for (let q = 1; q < 6; q++) { const u = q / 6; glow(g, (i + u) * 150, -high + 95 + 2 * u * (1 - u) * (20 + 12 * noise(i)), 26, lights[(i * 5 + q + 50) % lights.length], 0.75); } g.restore();
 }
 // The lamp, hanging from (0, 0): an old enamel shade with a dent.
 export function paintLamp(g) {
@@ -103,6 +96,10 @@ export function paintEntrance(g, stage, wide) {
   line(g, [[wide - 60, 4], [wide - 34, -176]], INK, 8); line(g, [[wide - 60, 4], [wide - 34, -176]], '#c79a62', 5); poly(g, [[wide - 82, 6], [wide - 42, 6], [wide - 50, -26], [wide - 66, -28]], '#e0b13a', INK, 2); for (let i = 0; i < 6; i++) line(g, [[wide - 77 + i * 6, 4], [wide - 63 + i * 2, -22]], 'rgba(60,34,0,.5)', 1.4);
 }
 
+// A piece of it at p.x, with its shadow on the wall behind: the lamps throw that to the side they are not on.
+export function paintPiece(g, stage, p, high, lamps) {
+  const draw = c => FURNITURE[p.what].draw(c, LOOK[stage], stage, p.seed); cast(g, draw, [-16, -232, p.w + 40, 230], p.x, 0, away(p.x + p.w / 2, high - 90, 24, lamps)); g.save(); g.translate(p.x, 0); draw(g); g.restore();
+}
 // Where everything stands along the wall: the sofa first, and the pieces go round again if the photos need a longer room.
 const ORDER = ['sofa', 'kitchen', 'lockers', 'bench', 'crates', 'bunk'];
 export function furnish(first, atLeast) {
