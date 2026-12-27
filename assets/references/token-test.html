@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Token wall test: Kyuranger</title><base href="../../">
+<style>
+@font-face{font-family:"Saira Condensed";font-weight:800;src:url(fonts/saira-condensed-800.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#120c09;color:#f3e4c4;font:800 17px/1.35 "Saira Condensed",Arial,sans-serif}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px}select,.back{font:inherit;color:#fff4cf;background:#2a1d14;border:2px solid #a3713f;border-radius:6px;padding:9px 12px;min-height:44px}
+.view{position:relative;height:min(78dvh,760px);overflow:hidden;background:#000}.wall{position:absolute;inset:0;transform-origin:0 0}.wall canvas,.near{position:absolute;pointer-events:none}.near{left:0;top:0}
+.token{position:absolute;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.token:focus-visible{outline:3px solid #ffcf53;outline-offset:3px;border-radius:50%}
+.back{position:absolute;left:10px;top:10px;z-index:3}.plate{position:absolute;left:50%;bottom:22px;translate:-50% 0;z-index:3;width:min(88%,380px);padding:11px 16px 13px;text-align:center;border-radius:5px;background:linear-gradient(#f7dc93,#c9922e);color:#251703;box-shadow:0 5px 14px #000b;transition:opacity .35s,translate .35s}
+.plate b{display:block;font-size:30px;line-height:1.05;font-style:italic}.view:not(.close) :is(.plate,.back,.near){opacity:0;visibility:hidden}.view:not(.close) .plate{translate:-50% 14px}.view.close .token{visibility:hidden}
+</style></head><body>
+<div class="bar"><label>The wall at <select id="stage" aria-label="Stage of the base"><option value="0">Cave<option value="1">Workshop<option value="2">Assembly line<option value="3">Control room<option value="4">Launch silo</select></label><span>Tap the token</span></div>
+<div class="view"><div class="wall"></div><canvas class="near" aria-hidden="true"></canvas><button class="back">◀ The wall</button><div class="plate" role="status"><b></b><span></span></div></div>
+<script src="keys/vector-keys.js"></script><script src="robot/vector-robot.js"></script><script src="robot/hangar-bay.js"></script><script src="keys/key-turn-kit.js"></script><script src="keys/key-models.js"></script>
+<script type="module">
+import { STAGES } from './js/base/looks.js'; import { stone, panel } from './js/base/props.js'; import { away, cast, paintLight } from './js/room-wall.js'; import { TOKENS, blank, hangOn } from './js/tokens.js';
+const view = document.querySelector('.view'), wall = view.querySelector('.wall'), near = view.querySelector('.near'), back = view.querySelector('.back'), pick = document.querySelector('#stage'), still = () => matchMedia('(prefers-reduced-motion: reduce)').matches, dpr = Math.min(2, devicePixelRatio || 1), T = TOKENS.kyuranger, R = 0.44; // R: page pixels to a unit, on the wall
+let W, H, places, button, small, close = false, z = 1, o = [0, 0], busy = false; view.querySelector('.plate b').textContent = T.name; view.querySelector('.plate span').textContent = T.what;
+// the wall, with the blanks and every shadow on it; k: canvas pixels to a page pixel, x0 y0: its corner. The showcase is the same wall, painted finer
+function paintWall(g, k, x0, y0, x1, y1) {
+  const stage = +pick.value, era = STAGES[stage], lamps = [W / 2]; g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); g.lineCap = g.lineJoin = 'round'; g.save(); g.translate(0, H);
+  if (stage) { for (let i = 0; i * 118 < W; i++) for (let j = 0; j * 118 < H; j++) panel(g, era, i * 118, -(j + 1) * 118, 118, 118, i * 7 + j * 13, 0.06); } else stone(g, 0, -H, W, H, 76, '#8d7d80', '#1d1512', 3);
+  places.forEach(([x, y], i) => { const draw = i ? blank : c => { c.beginPath(); c.arc(0, 0, 100, 0, 7); c.fill(); hangOn(c); }; g.save(); g.translate(x, y - H); g.scale(R, R); const [dx, dy, b] = away(x, y, 9, lamps); cast(g, draw, [-104, -132, 208, 236], 0, 0, [dx / R, dy / R, b / R], 0.62); if (i) blank(g); g.restore(); });
+  paintLight(g, stage, x0, x1, H, 0, lamps); g.restore();
+}
+function lay() {
+  W = view.clientWidth; H = view.clientHeight; places = [[W * 0.5, H * 0.4], [W * 0.2, H * 0.36], [W * 0.8, H * 0.37], [W * 0.21, H * 0.66], [W * 0.5, H * 0.7], [W * 0.79, H * 0.67]]; const pic = document.createElement('canvas'); pic.width = W * dpr; pic.height = H * dpr; pic.style.cssText = 'left:0;top:0;width:100%;height:100%'; paintWall(pic.getContext('2d'), dpr, 0, 0, W, H);
+  const [bx, by, bw, bh] = T.box, [x, y] = places[0]; button = Object.assign(document.createElement('button'), { className: 'token', ariaLabel: `${T.name}: ${T.what}. Look closer`, onclick: () => go(true) }); small = document.createElement('canvas'); small.width = bw * R * dpr; small.height = bh * R * dpr; small.style.cssText = 'left:0;top:0;width:100%;height:100%'; button.style.cssText = `left:${x + bx * R}px;top:${y + by * R}px;width:${bw * R}px;height:${bh * R}px`; button.append(small); wall.replaceChildren(pic, button);
+  z = Math.min(W * 0.4 / 100, H * 0.27 / 100) / R; o = [W / 2 - x * z, H * 0.43 - y * z]; wall.style.transform = close ? `translate(${o}px) scale(${z})` : ''; near.fine = null; if (close) sharpen(); drawSmall();
+}
+const drawSmall = () => { const g = small.getContext('2d'), k = R * dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, small.width, small.height); g.setTransform(k, 0, 0, k, -T.box[0] * k, -T.box[1] * k); hangOn(g); T.draw(g, now(), k); };
+function sharpen() { near.width = W * dpr; near.height = H * dpr; near.style.cssText = `width:${W}px;height:${H}px`; const f = document.createElement('canvas'); f.width = near.width; f.height = near.height; paintWall(f.getContext('2d'), z * dpr, -o[0] / z, -o[1] / z, (W - o[0]) / z, (H - o[1]) / z); near.fine = f; drawNear(); }
+function drawNear() { const g = near.getContext('2d'), k = z * R * dpr, [x, y] = places[0]; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(near.fine, 0, 0); g.setTransform(k, 0, 0, k, (x * z + o[0]) * dpr, (y * z + o[1]) * dpr); g.lineCap = g.lineJoin = 'round'; hangOn(g); T.draw(g, now(), k); }
+const begun = performance.now(), now = () => still() ? 1.1 : (performance.now() - begun) / 1000;
+async function go(on) {
+  if (busy || close === on) return; busy = true; if (!on) { view.classList.remove('close'); close = false; } const a = 'translate(0px,0px) scale(1)', b = `translate(${o[0]}px,${o[1]}px) scale(${z})`; wall.style.transform = on ? b : ''; await wall.animate([{ transform: on ? a : b }, { transform: on ? b : a }], { duration: still() ? 0 : 750, easing: 'cubic-bezier(.45,0,.2,1)' }).finished;
+  if (on) { close = true; sharpen(); view.classList.add('close'); back.focus({ preventScroll: true }); } else button.focus({ preventScroll: true }); busy = false;
+}
+back.onclick = () => go(false); addEventListener('keydown', e => { if (e.key === 'Escape') go(false); }); pick.onchange = lay; addEventListener('resize', lay);
+let last = 0; (function step(t) { if (!still() && !document.hidden) { if (close) drawNear(); else if (t - last > 70) { last = t; if (small) drawSmall(); } } requestAnimationFrame(step); })(0);
+await document.fonts.load('800 20px "Saira Condensed"'); lay(); document.title += ' ready'; window.test = { go };
+</script></body></html>
