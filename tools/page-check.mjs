@@ -373,6 +373,23 @@ describe('base', () => {
     await close();
   });
 
+  // Opening ?book= used to make the next sample link play every finished sample season before the key it named.
+  test('base: a preview link plays only the key it names, and leaves the next real visit alone', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await open('?sample&book=denziman');
+    const first = async query => {
+      await page.goto(base + query, { waitUntil: 'commit' });
+      await page.waitForFunction(() => document.getElementById('keys')?.inert, null, { timeout: 30_000 });
+      return page.evaluate(() => [...document.getElementById('keys').children].flatMap((slot, n) => /Installing/.test(slot.textContent) ? [n + 1] : []));
+    };
+    assert.deepEqual(await first('?sample&preview=bioman'), [5]); // the fifth season
+    const seen = '["none"]'; // a real visit with everything still to play
+    await page.evaluate(value => localStorage.setItem('sentai-hq:installed:data/sentai.json', value), seen);
+    assert.deepEqual(await first('?preview=bioman'), [5]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('sentai-hq:installed:data/sentai.json')), seen);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
   test('base: Skip ends the scene that is playing, one press each, and the season still installs', { timeout: 90_000 }, async () => {
     const { page, problems, close } = await open('?sample&preview=kakuranger');
     for (const label of ['Skip key scene', 'Skip ride']) {
@@ -659,6 +676,32 @@ describe('log button', () => {
     now('episode denziman 51');
     await page.waitForFunction(() => !window.before && document.getElementById('keys')?.inert, null, { timeout: 40_000 });
     assert.match(await page.locator('#tally').textContent(), /^1 \/ 42/);
+    await close();
+  });
+
+  // Films are a log of their own (js/films.js): a ticket from the episode they came out after, which never holds up the button
+  test('a film comes out as a ticket after its episode, tears off when it is watched, and never blocks the button', { timeout: 60_000 }, async () => {
+    const film = 'denshi-sentai-denziman-the-movie';
+    const { page, headline, sent, tap, close } = await logOf('episode denziman 22');
+    assert.equal(await page.locator('.ticket').count(), 0);
+    assert.match(await page.locator('#specials').textContent(), /Next one after EP 23/);
+    await tap();
+    await page.locator(`.ticket[data-film="${film}"]`).waitFor({ timeout: 20_000 });
+    await page.waitForFunction(() => document.querySelector('#log-next .log-ep')?.textContent === 'EP 24', null, { timeout: 20_000 });
+    await page.waitForFunction(() => !document.querySelector('#log-next').dataset.state, null, { timeout: 20_000 });
+    await page.evaluate(() => document.querySelector('.ticket').click());
+    await page.locator('.ticket').waitFor({ state: 'detached', timeout: 20_000 });
+    assert.deepEqual(await sent(), ['episode denziman 23', 'special ' + film]);
+    assert.match(await page.locator('#specials').textContent(), /1 \/ \d+ watched/);
+    assert.equal(await headline(), 'EP 24');
+    await close();
+  });
+
+  test('a season ends with its film unwatched: the button goes on to the next season and the ticket stays', { timeout: 60_000 }, async () => {
+    const { page, headline, close } = await logOf('episode denziman 51');
+    assert.equal(await headline(), 'EP 1');
+    assert.match(await page.locator('#log-next .log-season').textContent(), /Sun Vulcan/);
+    assert.equal(await page.locator('.ticket').count(), 1);
     await close();
   });
 
