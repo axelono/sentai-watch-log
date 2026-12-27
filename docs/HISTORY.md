@@ -461,6 +461,14 @@ Canvas models and the original guardian illustrations share the stage with the S
 
 ### Kakuranger
 
+**Kakuranger — The Midnight Procession (earlier cut of #257).** A stray cat sets loose a parade of yokai on a rainy shopping street in 1994. The key keeps its folded corner, five cuts and square seal. Part 15 is the mirrored pair of red boot shells.
+
+- **Do Not Open After Midnight (65 s).** The camera drops to a cat’s height among puddles and neon reflections. In the antique shop, the clock reaches midnight and eyes open in the painted scroll. A paw turns the key. The scroll races outside.
+- **The Night Parade (130 s).** A vending machine runs after pedestrians. Lanterns, umbrellas, a skeletal hand and a cable serpent take over. Five masked acrobats run the walls, land on a walking roof and escape through a puddle. The street folds over a suspended train. Its towers close into a fortress with a turning boot shell on either side.
+- **The Great Stamp (88 s).** Sliding doors spin past. Five throwing stars release the boots, the keep unfolds and the shells seat on the ankles. One umbrella hops clear before the stamp turns the street into a woodblock print. The scroll rolls shut. The cat sleeps through the shopkeeper taking the umbrella outside. Its eye blinks.
+
+Both shells use the 3D geometry of part 15 from their first appearance. The facade art follows the building hinges. Canvas adds reflections, ink and paper to the modelled street. The light set simplifies distant shops, rain, round surfaces and the procession. Reduced motion skips the film.
+
 **Kakuranger — The Night Parade.** Keep the folded key, paired boot shells (part 15), ninja silhouettes, four yokai, shuriken, kite and seal. A painting opens into a town where the rules of perspective keep changing. The original SVG figures and props sit between two Canvas layers. Reduced motion skips all three acts.
 
 - **The forbidden scroll (48 s).** The painted castle opens onto a moonlit town. The five shadows exchange places with logs behind paper screens. A giant oni grabs the paper and tears it. The shuriken cuts the scroll free and the red stamp lands.
