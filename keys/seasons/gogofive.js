@@ -747,8 +747,11 @@
     for (let start = x0 - 1440; start <= x0 + 1440; start += 720) for (const d of sides) {
       const offset = sin(2.8 * t + d) * 1.7;
       if (start < -3200 || start + 720 > 5200) continue;
+      // Keep both rows where the camera can cut through a strip. The long
+      // view upriver needs fewer triangles on the light set.
+      const far = LITE && P.view([start + 360, wy, 1680 + 74 * d])[2] > 415;
       sheet(c, P, (u, v) => [start + 720 * u + offset * (1 - v), wy + 1.1, 1680 + d * (12 + 124 * v)], quay(),
-        { nu: LITE ? 5 : 9, nv: 2, alpha: true });
+        { nu: far ? 4 : LITE ? 5 : 9, nv: far ? 1 : 2, alpha: true });
     }
     c.restore();
   }
@@ -1965,7 +1968,7 @@
     c.globalAlpha *= 0.86;
     for (const d of sides) {
       sheet(c, P, (u, v) => [d * HW, (1 - v) * HH, lerp(-900, HD, u)], service(),
-        { nu: LITE ? 14 : 23, nv: LITE ? 4 : 7 });
+        { nu: LITE ? 12 : 23, nv: LITE ? 4 : 7 });
     }
     sheet(c, P, (u, v) => [lerp(-HW, HW, u), 1, lerp(HD, -1000, v)], apron(),
       { nu: LITE ? 6 : 10, nv: LITE ? 14 : 22, alpha: true });
@@ -1974,13 +1977,14 @@
 
 
   function hangar(b, c, P, t, st, K, X, Y) {
-    const { L, B } = K, pw = st.power, dawn = st.dawn, lv = st.magma, wall = { tex: plating(), cut: [3, 3] };
+    // Skip the grain hidden beneath the phone's station murals. Keep the lighting pass underneath.
+    const { L, B } = K, pw = st.power, dawn = st.dawn, lv = st.magma, wall = { tex: LITE ? null : plating(), cut: [3, 3] };
     box(b, -X, -Y, 2 * X, 2 * Y, '#04070d');
     const post = (c1, P1, s, m, B1) => crate(c1, P1, s, m, B1, null, LITE ? 3 : 1, true); // boxes painted once a side, without the specks
     slab(b, P, [[-HW, HH, HD], [HW, HH, HD], [HW, HH, -2580], [-HW, HH, -2580]], roofM, B, { nu: 4, nv: 8, lean: true });
     slab(b, P, [[-HW, 0, HD], [HW, 0, HD], [HW, HH, HD], [-HW, HH, HD]], steelM, B, { nu: LITE ? 6 : 8, nv: LITE ? 6 : 8, lean: true, ...wall });
-    for (const d of sides) slab(b, P, d < 0 ? [[-HW, 0, -2580], [-HW, 0, HD], [-HW, HH, HD], [-HW, HH, -2580]] : [[HW, 0, HD], [HW, 0, -2580], [HW, HH, -2580], [HW, HH, HD]], steelM, B, { nu: LITE ? 12 : 18, nv: LITE ? 6 : 8, lean: true, tex: plating(), cut: [8, 3] });
-    slab(b, P, [[-HW, 0, -2580], [HW, 0, -2580], [HW, 0, HD], [-HW, 0, HD]], floorM, B, { nu: LITE ? 9 : 12, nv: LITE ? 13 : 18, lean: true, tex: tiles(), cut: [4, 8] });
+    for (const d of sides) slab(b, P, d < 0 ? [[-HW, 0, -2580], [-HW, 0, HD], [-HW, HH, HD], [-HW, HH, -2580]] : [[HW, 0, HD], [HW, 0, -2580], [HW, HH, -2580], [HW, HH, HD]], steelM, B, { nu: LITE ? 12 : 18, nv: LITE ? 6 : 8, lean: true, tex: LITE ? null : plating(), cut: [8, 3] });
+    slab(b, P, [[-HW, 0, -2580], [HW, 0, -2580], [HW, 0, HD], [-HW, 0, HD]], floorM, B, { nu: LITE ? 9 : 12, nv: LITE ? 13 : 18, lean: true, tex: LITE ? null : tiles(), cut: [4, 8] });
     bayPaint(b, P, st);
     // Seams of the plates, true to the camera, each with its lit edge, and rivets on the near plates.
     const seams = (at, n, m, gap, dk, lt, rivets) => {
@@ -2002,6 +2006,11 @@
     for (const d of sides) for (const [i, z0] of [-1700, -900, -100, 700, 1500].entries()) {
       const xw = d * (HW + 60), at = (z, y) => [xw, y, z], y0 = 380, y1 = 1240, z1 = z0 + 560, level = lerp(y0 - 40, y1 - 210, lv * (1 - dawn));
       const inner = [at(z0, y0), at(z1, y0), at(z1, y1), at(z0, y1)];
+      // Include the full frame thickness and the furnace glow in the visibility test.
+      if (LITE) {
+        const far = P.view([d * (HW - 100), y1, z1 + 40]);
+        if (far[2] <= 0 || d * far[0] > X * far[2] / F + 700) continue;
+      }
       face(b, P, [[d * (HW - 2), y0, z0], [d * (HW - 2), y0, z1], [d * (HW - 2), y1, z1], [d * (HW - 2), y1, z0]], '#0a101c');
       const q = face(b, P, inner, q1 => vfade(b, q1, tint(tint('#101c34', '#ff7a2c', lv), '#ffb070', dawn), tint(tint('#0c1630', '#8a2412', lv * 0.9), '#ffd8a0', dawn), tint(tint('#0c1630', '#2a0e1c', lv), '#8ab8e8', dawn)));
       if (q && q.length > 2) {
@@ -2029,6 +2038,10 @@
     const items = [];
     for (const [d, z] of ribPieces()) {
       const D = dd(P, [d * HW, 800, z]); if (P.view([d * HW, 800, z])[2] < 40) continue;
+      if (LITE) {
+        const far = P.view([d * (HW - 100), HH, z + 84]);
+        if (d * far[0] > X * far[2] / F + 190) continue;
+      }
       items.push({ d: D, draw: () => {
         const Bn = nearLamps(K, [d * HW, 900, z], 6);
         for (const [y0, y1] of [[1900, HH], [900, 1900], [300, 900], [0, 300]]) { post(b, P, { x0: d > 0 ? HW - 46 : -HW, x1: d > 0 ? HW : -HW + 46, z0: z + 24, z1: z + 46, y0, y1 }, darkM, Bn); post(b, P, { x0: d > 0 ? HW - 60 : -HW + 44, x1: d > 0 ? HW - 44 : -HW + 60, z0: z, z1: z + 70, y0, y1 }, ribM, Bn); }
@@ -2085,13 +2098,22 @@
       b.fillStyle = rgba(tint('#cfe0ff', '#ffc890', max(lv * 0.6, dawn)), al * (0.35 + 0.65 * pw)); b.fill();
     }
   }
+  // The blocks are fixed on the glass. Bake this layer once for the light set
+  // instead of reprojecting hundreds of tiny polygons behind the live pins.
+  const districts = mural(840, 520, (c, w, h) => {
+    c.scale(w / 4200, -h / 3900); c.translate(1300, -3900);
+    for (const m of city) {
+      if (m.cx < -1250 || m.cx > 2850 || m.cz < 40 || m.cz > 3860) continue;
+      box(c, m.x0, m.z0, m.x1 - m.x0, m.z1 - m.z0, '#2f7fa8');
+    }
+  });
   // The wall map: a deep glass screen in a steel frame, the blocks, avenues and river in light, and the pins standing off it.
   function mapWall(b, P, t, st, K) {
     const B = nearLamps(K, [0, 2400, HD - 300], 6), F4 = (x0, x1, z0, z1, out = 0) => [wallAt(x0, z0, out), wallAt(x1, z0, out), wallAt(x1, z1, out), wallAt(x0, z1, out)];
     const [bx0, by0] = wallAt(-1300, 0), [bx1, by1] = wallAt(2900, 3900);
     for (const [x0, x1, y0, y1] of [[bx0 - 70, bx1 + 70, by1, by1 + 60], [bx0 - 70, bx1 + 70, by0 - 60, by0], [bx0 - 70, bx0, by0 - 60, by1 + 60], [bx1, bx1 + 70, by0 - 60, by1 + 60]]) crate(b, P, { x0, x1, y0, y1, z0: HD - 90, z1: HD }, ribM, B);
     face(b, P, F4(-1300, 2900, 0, 3900), q => vfade(b, q, '#05101e', '#0a2036', '#0e2c4c'), rgba(ice, 0.8), 3);
-    const on = 0.35 + 0.65 * st.power, blocksPath = new Path2D();
+    const on = 0.35 + 0.65 * st.power;
     const centre = P.proj(wallAt(800, 1950));
     if (centre) {
       const k = F / centre[2];
@@ -2099,8 +2121,15 @@
       stationGrid(b, 0, 0, 510);
       b.restore();
     }
-    for (const m of city) { if (m.cx < -1250 || m.cx > 2850 || m.cz < 40 || m.cz > 3860) continue; const q = F4(m.x0, m.x1, m.z0, m.z1, 2).map(P.proj); if (q.some(p => !p)) continue; blocksPath.moveTo(...q[0].slice(0, 2)); for (const p of q.slice(1)) blocksPath.lineTo(p[0], p[1]); blocksPath.closePath(); }
-    b.fillStyle = rgba('#2f7fa8', 0.42 * on); b.fill(blocksPath);
+    if (LITE) {
+      b.save(); b.globalAlpha *= 0.42 * on;
+      model.pin(b, P, F4(-1300, 2900, 0, 3900, 2), districts(), { nu: 1, nv: 1, alpha: true });
+      b.restore();
+    } else {
+      const blocksPath = new Path2D();
+      for (const m of city) { if (m.cx < -1250 || m.cx > 2850 || m.cz < 40 || m.cz > 3860) continue; const q = F4(m.x0, m.x1, m.z0, m.z1, 2).map(P.proj); if (q.some(p => !p)) continue; blocksPath.moveTo(...q[0].slice(0, 2)); for (const p of q.slice(1)) blocksPath.lineTo(p[0], p[1]); blocksPath.closePath(); }
+      b.fillStyle = rgba('#2f7fa8', 0.42 * on); b.fill(blocksPath);
+    }
     face(b, P, F4(-1300, 2900, 1540, 1820, 3), rgba(blue, 0.55 * on)); for (const ax of [0, 1600]) face(b, P, F4(ax - 34, ax + 34, 0, 3900, 3), rgba(ice, 0.42 * on));
     for (let j = 0; j < 10; j++) seg(b, P, wallAt(-1300, 400 * j), wallAt(2900, 400 * j), rgba(ice, 0.12), 1);
     for (let j = 0; j < 11; j++) seg(b, P, wallAt(-1300 + 420 * j, 0), wallAt(-1300 + 420 * j, 3900), rgba(ice, 0.12), 1);
@@ -2121,7 +2150,7 @@
   // under the picture, so that nothing is new to the browser when the act opens.
   const robot19 = lazy(() => robot(19)), warmHeld = [];
   const warm = (c, list) => { const make = list.find(f => !warmHeld.includes(f)); if (!make) return; warmHeld.push(make); const v = make(); if (v?.getContext) c.drawImage(v, 0, 0, 1, 1); };
-  const forStreets = [quay, asphalt, ...shopGlass, claw, balcony, balconyM, heave, folk, shards], forHangar = [plating, station, service, apron, slag, morning, tiles, robot19, wheelMesh, nozzle, ribPieces, () => crewFigures()];
+  const forStreets = [quay, asphalt, ...shopGlass, claw, balcony, balconyM, heave, folk, shards], forHangar = [station, service, slag, morning, apron, ...(LITE ? [districts] : [plating, tiles]), robot19, wheelMesh, nozzle, ribPieces, () => crewFigures()];
   async function land({ robot: bayRobot }) {
     const m = bayRobot.getScreenCTM();
     if (!m) return;
