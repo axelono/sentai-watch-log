@@ -46,6 +46,8 @@ export async function hangClock(season, all) {
   const hook = sheetOf(BOX, k), body = make('span', 'wc-body'), weights = sheetOf(BOX, k), swing = sheetOf(BOX, k, 'wc-swing'), front = sheetOf(BOX, k); body.append(weights, swing, front); button.append(hook, body);
   const hang = () => (HANGERS[set.dataset.set] ?? HANGERS[0])(pen(hook, BOX, k)); hang(); new MutationObserver(hang).observe(set, { attributes: true, attributeFilter: ['data-set'] });
   paintWeights(pen(weights, BOX, k)); paintPendulum(pen(swing, BOX, k)); const g = pen(front, BOX, k); paintCase(g, tagOf(subject)); paintFace(g, s, s.typical?.min ?? 0); for (let i = 0; i < 5; i++) door(g, i, 0);
+  // its shadow on the wall; which way it falls is up to the lamps (--clock-fall, js/room.js)
+  const wide = { x: BOX.x - 60, y: BOX.y - 60, w: BOX.w + 120, h: BOX.h + 120 }, fall = sheetOf(wide, k, 'wc-fall'), sh = pen(fall, wide, k); sh.shadowColor = 'rgba(10,4,2,.72)'; sh.shadowBlur = 26 * k; sh.shadowOffsetX = 9000 * k; for (const pic of [weights, front]) sh.drawImage(pic, BOX.x - 9000, BOX.y, BOX.w, BOX.h); hook.after(fall);
   set.append(button); hung = { button, body, s, k, set };
 }
 // Once a second: is it that minute here? It goes off once, if he is looking at it and nothing else is on.
