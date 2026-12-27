@@ -14,6 +14,9 @@
   const countFor=(full,small)=>lite?small:full;
   const ACT2=74,ACT3=158,END=274;
   const five=[0,1,2,3,4],sides=[-1,1],seq=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+  // Five complete handoffs between the two orbital shots, on the film clock.
+  const groundStart=87,groundEnd=152,shot=(groundEnd-groundStart)/five.length;
+  const groundCuts=five.map(i=>groundStart+i*shot);
   const gold='#ffbc43',ivory='#fff4bc',blue='#53f6ff',red='#ff4935';
   const colors=['#60acff','#57ffc0','#ff87cb','#ffdf32','#ff5249'];
   const G=mats.metal('#ffb938'),A=mats.metal('#b46932'),S=mats.matte('#edbc7f'),D=mats.matte('#985136');
@@ -46,7 +49,7 @@
   function jewel(i){
     return memo('j'+i,()=>{
       const m=mats.paint(colors[i],{emit:.48}),p=marks(i,52);
-      if(i===3)return join(...sides.map(d=>at(block(24,93,32,m),d*20,0,0)));
+      if(i===3)return join(...sides.map(d=>at(block(24,93,32,m),d*20,-46.5,0)));
       return join(plate(p,23,G,{fan:true}),...p.map(([x,y],j)=>{
         const [u,v]=p[(j+1)%p.length];
         return at(plate([[0,0],[x*.87,y*.87],[u*.87,v*.87]],8,j%2?m:mats.glow(colors[i])),0,0,-15);
@@ -114,12 +117,14 @@
     }
     c.restore();line(c,top,'#ffe0a17a',2);
   }));}
-  function sky(o,n,dust=0){
+  function sky(o,n,dust=0,eclipse=false){
     const {b,X,Y,t,P}=o,h=P.horizon;
     box(b,-X,-Y,2*X,2*Y,fade(b,0,min(-Y,h-850),0,h,
       tint('#194f93','#101334',n),tint('#55cbe8','#774b83',n),tint('#ffdda1','#ed7848',n)));
-    const sx=.48*X,sy=h-280-153*sin(t*.08);
-    glow(b,sx,sy,342,ivory,.8);disc(b,sx,sy,62,ivory);
+    if(!eclipse){
+      const sx=.48*X,sy=h-280-153*sin(t*.08);
+      glow(b,sx,sy,342,ivory,.8);disc(b,sx,sy,62,ivory);
+    }
     for(let j=0;j<3;j++){
       const v=seq(111,i=>[-X+2*X*i/110,h+33*j-(53+32*noise(i+j*11)+29*sin(i*.48)+47*cos(i*.17+j))* (1-dust*.6)]);
       poly(b,[[X,h+180],[-X,h+180],...v],tint(['#cc9584','#c67754','#a55647'][j],'#43334d',n));
@@ -202,7 +207,7 @@
     at(plate([[0,0],[42,29],[77,-9],[39,11]],7,i%2?E:mats.matte('#5a9942')),7,110,0,[0,i*countFor(2.4,PI/2),0]))));
   const prism=i=>memo('window'+i,()=>{
     const path=marks(i,149),col=mats.paint(colors[i],{emit:.25});
-    if(i===3)return join(...sides.flatMap(d=>[brick(43,278,39,G,d*66),brick(24,237,12,col,d*66,0,-23)]));
+    if(i===3)return join(...sides.flatMap(d=>[brick(43,278,39,G,d*66,-139),brick(24,237,12,col,d*66,-118.5,-11)]));
     return join(...path.flatMap(([x,y],j)=>{
       const [u,v]=path[(j+1)%path.length];
       return [rod([x,y,0],[u,v,0],15,G),rod([x,y,-13],[u,v,-13],7,col)];
@@ -212,11 +217,11 @@
     brick(15,45,71,i%2?E:G,...arc(49,i*PI/countFor(6,3),7),[0,i*PI/countFor(6,3),0]))));
   const canal=()=>memo('canal',()=>join(brick(285,12,193,mats.paint('#0f9eb0'),0,-6),
     ...sides.flatMap(d=>[brick(62,45,191,S,d*162),brick(68,9,190,G,d*162,24)])));
-  function district(o){
+  function district(o,relay){
     const {put,t,sprite,b}=o,age=windowed(t,35,53,180,202),rev=rise(t,171,185);
     avenues(o,rev,age);
     const optics=t>=197&&t<221;
-    const distant=lite&&(t>=140&&t<152||t>=177&&t<188);
+    const distant=lite&&(!!relay||t>=177&&t<188);
     if(!optics||o.P.view(origin)[2]>1100)for(let i=0;i<8;i++)put(pyramidTier(i),[0,41+64*i,0],[0,rev*PI/2+.18*rise(t,226,237)*i,0]);
     const open=rise(t,226,236);
     if(!optics||o.P.view(origin)[2]>1100)for(const d of sides)put(memo('peak'+d,()=>plate([[0,0],[d*109,0],[0,117]],136,G)),[d*open*258,522,0],[0,0,-d*open*.89]);
@@ -225,7 +230,7 @@
       const p=arc(r,a,0);
       if(abs(p[0])<362&&p[2]<0||abs(r-1390)<210)continue;
       if(!o.visible(p,249*s)||optics&&o.P.view(p)[2]<1150)continue;
-      shade(o,p,61*s,s*(177-131*age));
+      shade(o,p,61*s*(relay ? .48 : 1),s*(177-131*age));
       put(skyline(j%2),p,[0,a+rev*PI*.5,age*.32*sin(j)],s*(1-age*(.55+.44*noise(j+4))));
       if(!distant&&j%3===1)put(palm(),add(p,[98,0,-93]),[0,a,0],1.33*(1-age));
     }
@@ -251,7 +256,7 @@
         at(drum(379,14,mats.paint('#0f9eb0'),24),0,37,0))),[0,-51,-5510]);
     }
     // Approach ruins flank the lock and give the descending press scale.
-    if(t>=87&&t<152||t>=177&&t<242){
+    if(relay||t>=177&&t<242){
       for(const d of sides)for(let j=0;j<9;j++){
         const x=d*(434+363*noise(j)),z=-2765-j*219;
         const p=[x,0,z];
@@ -262,9 +267,13 @@
     }
     // The instrument frames open in the order of the light path.
     for(const i of five){
-      const p=seat(i,t),q=rise(t,19+i,25+i)+rise(t,193+i*4.8,197+i*4.8);
+      const p=relay?relay.centres[i]:seat(i,t),q=rise(t,19+i,25+i)+rise(t,193+i*4.8,197+i*4.8);
       const hero=optics&&i===floor((t-197)/4.8);
-      if(!o.visible([p[0],350,p[2]],493)||optics&&!hero&&o.P.view(p)[2]<1150)continue;
+      if(!o.visible([p[0],350,p[2]],relay?780:493)||optics&&!hero&&o.P.view(p)[2]<1150)continue;
+      if(relay){
+        sunTemple(o,i,relay);
+        continue;
+      }
       if(distant){
         put(memo('distantBase',()=>join(brick(275,97,275,S,0,48),brick(173,221,97,E,0,204),
           brick(207,26,116,G,0,311))),[p[0],0,p[2]]);
@@ -383,7 +392,7 @@
     const a=c.createRadialGradient(0,0,241,0,0,hypot(X,Y));
     a.addColorStop(0,'#05091e00');a.addColorStop(.66,'#10072b14');a.addColorStop(1,'#04041b99');
     box(c,-X,-Y,2*X,2*Y,a);
-    const cuts=[59,74,87,95,106,119,126,140,152,158,177,188,197,201.8,206.6,211.4,216.2,221,229,242,259];
+    const cuts=[59,74,...groundCuts,groundEnd,158,177,188,197,201.8,206.6,211.4,216.2,221,229,242,259];
     for(const q of cuts){
       const u=1-rise(abs(t-q),0,.35);
       if(u)box(c,-X,-Y,2*X,2*Y,rgba('#151533',.52*u));
@@ -896,61 +905,175 @@
     }
     o.end();weather(o);
   }
-  // Each temple redirects the same remaining sunlight. These are all
-  // modelled in the city coordinate system so the moving camera can orbit.
-  function solarMission(b,c,X,Y,t){
-    const i=min(4,floor((t-87)/14.2)), q=span(t,87+i*14.2,101.2+i*14.2);
-    const p=stations[i],orbit=q*PI*.75+i*.3;
-    const eye=add(p,[710*sin(orbit),270+280*sin(q*PI),-920+290*cos(orbit)]);
-    const target=add(p,[0,180+125*sin(q*PI),0]);
-    const eclipse=rise(t,87,146);
-    const o=stage(b,c,X,Y,t,eye,target,685,.14+.45*eclipse,[{at:p,col:colors[i],power:2.1,reach:560}]);
-    sky(o,.14+.45*eclipse);
-    const sy=o.P.horizon-280-153*sin(t*.08),sx=.48*X;
-    const r=70+10*eclipse;
-    glow(b,sx,sy,225,gold,.44);
-    disc(b,sx+(1-eclipse)*195,sy,r,'#171624');
-    ring(b,sx+(1-eclipse)*195,sy,r,gold,7);
-    for(let j=0;j<12;j++){
-      const a=j*tau/12+t*.07,x=sx+(1-eclipse)*195+r*1.18*sin(a),y=sy+r*1.18*cos(a);
-      box(b,x-8,y-8,16,16,'#4b3430');
-    }
-    district(o);
-    // The eclipse itself is a physical assembly beyond the temple.
-    const direction=vec.norm(vec.sub(target,eye));
-    const disk=add(eye,direction,5200);
-    o.put(memo('eclipse body',()=>join(drum(510,80,K,32),at(band(535,30,18,A,32),0,82,0),
-      ...seq(12,j=>at(brick(100,36,176,I),...arc(520,j*tau/12,80),[0,j*tau/12,0])))),disk,[PI/2,o.P.yaw,t*.03],.65+.35*eclipse);
-    const up=rise(q,.08,.35);
+  // The sunken city lifts its five hoists in turn. The hoist, the crystal
+  // and both ends of every span of light all use the same moving seat.
+  function relayAt(t){
+    const current=min(4,floor((t-groundStart)/shot));
+    const phase=groundCuts.map(start=>span(t,start,start+shot));
+    const centres=phase.map((q,i)=>mid(seat(i,t),stations[i],rise(q,.07,.46)));
+    return {current,phase,centres};
+  }
+  const bearing=i=>(i-2)*tau/5;
+  const pedestal=()=>memo('solar pedestal',()=>join(
+    at(stoneBlock(322,78,238),0,39,0),brick(334,11,252,G,0,73),
+    brick(262,38,170,E,0,84),brick(279,10,182,A,0,122)));
+  const strut=()=>memo('solar piston',()=>join(
+    at(drum(59,254,N),0,-254,0),...seq(5,j=>at(drum(65,11,G),0,-28-j*48,0))));
+  const cradle=()=>memo('solar cradle',()=>join(
+    brick(462,29,73,A,0,-244),brick(481,11,84,G,0,-224),
+    ...sides.flatMap(d=>[brick(31,223,55,E,d*219,-221),
+      brick(9,176,9,H,d*219,-196,-31),at(drum(32,76,G,10),d*219,0,-38,[PI/2,0,0]),
+      at(drum(17,9,N,8),d*219,0,-46,[PI/2,0,0])])));
+  function sunTemple(o,i,relay){
+    const {put,flare,t}=o,p=relay.centres[i],q=relay.phase[i];
+    const front=bearing(i)+PI,frame=turn(0,front,0);
+    const ground=[p[0],0,p[2]],base=(x,y,z)=>add(ground,app(frame,[x,y,z]));
+    const local=(x,y,z)=>base(x,p[1]+y,z);
+    const charge=rise(q,.04,.55),near=i===relay.current;
+    put(pedestal(),ground,frame);
+    // The brass socket telescopes into the stone. Never draw the buried
+    // stem below the plinth, even from the low angles on the outer ring.
+    const stem=p[1]-244-125;
+    if(stem>0)put(strut(),local(0,-244,0),vec.mul(frame,[1,0,0,0,stem/254,0,0,0,1]));
+    put(cradle(),p,frame);
+    const rotor=spin=>vec.mul(frame,vec.mul(turn(0,0,spin),turn(PI/2,0,0)));
+    put(gear(199,24),p,rotor(PI*charge+i));
+    put(prism(i),p,frame);
+    put(jewel(i),local(0,0,-16),frame,1.06);
+    flare(local(0,0,-30),156,colors[i],.22+.54*charge);
+
     if(i===0){
-      for(let j=0;j<5;j++){
-        const a=j*tau/5+q*.35,base=add(p,arc(355,a,-480+up*480));
-        o.put(pylon(),base,[0,a,0],1.4);o.ray(add(base,[0,380,0]),p,13,gold,up);
+      // Five gilded tips stand in an open fan behind the blue triangle.
+      const tower=memo('sun needle',()=>join(at(stoneBlock(70,283,70),0,141.5,0),
+        brick(76,16,76,E,0,267),brick(79,7,79,G,0,282),
+        brick(14,211,6,E,0,30,-36),brick(5,174,8,H,0,49,-36),
+        at(lathe([[55,0],[0,98]],4,G),0,289,0,[0,PI/4,0])));
+      for(const j of five){
+        const v=j-2,x=183*v,z=446-v*v*95,u=rise(q,.06+abs(v)*.055,.45+abs(v)*.055);
+        const h=(2.12-.54*abs(v))*u,foot=base(x,0,z);
+        if(h)shade(o,foot,51*h,108*h);
+        put(tower,foot,frame,h);
+        const tip=base(x,387*h,z);
+        flare(tip,90,gold,u);
+        if(near)o.ray(tip,p,6,gold,rise(q,.41+.043*abs(v),.6+.043*abs(v)));
       }
     }else if(i===1){
-      for(let j=0;j<countFor(75,35);j++){
-        const a=j*.17+t*.9,pt=add(p,[-450+900*(j%15)/14,-440+up*(j/15|0)*125,180+24*sin(a)]);
-        o.sprite(pt,(x,y,z)=>{disc(b,x,y,Math.max(1,22*z),rgba(j%2?blue:ivory,.62));});
+      const pool=memo('sun pool',()=>join(drum(137,42,D),at(band(141,14,12,G),0,39,0),
+        at(drum(128,6,E),0,40,0),at(band(92,6,3,C),0,46,0)));
+      for(const d of sides){
+        const foot=base(352*d,0,6);
+        put(pool,foot);
+        if(!charge)continue;
+        // Streams rise from the two basins, arch over the yoke and
+        // pour through the square. Each ribbon shares a continuous path.
+        const stream=v=>base(d*(352*(1-v)+139*sin(PI*v)),48+(p[1]-48)*v+351*sin(PI*v),6+64*sin(PI*v));
+        const fill=rise(q,.14,.65),n=near?countFor(23,15):9;
+        for(let j=0;j<n;j++){
+          const a=stream(fill*j/n),b=stream(fill*(j+1)/n);
+          const A=o.P.proj(a),B=o.P.proj(b);
+          if(!A||!B)continue;
+          o.items.push({d:(A[2]+B[2])/2,draw:()=>{
+            const w=21*o.P.f/A[2];
+            line(o.b,[A,B],'#24deff69',w*1.65);line(o.b,[A,B],'#b8ffffbf',w*.47);
+          }});
+        }
+        for(let j=0;j<(near?countFor(90,40):8);j++){
+          const v=frac(noise(j)+t*(.5+.12*noise(j+33)));
+          if(v>fill)continue;
+          const a=add(stream(v),[32*sin(j*15),33*cos(j),29*sin(j)]);
+          o.sprite(a,(x,y,z)=>disc(o.b,x,y,max(1,z*(2+noise(j)*6)),j%3?blue:ivory));
+        }
       }
-      for(let j=0;j<6;j++)o.ray(add(p,[-420,-350+j*105,180]),add(p,[420,-350+j*105,180]),16,blue,up);
     }else if(i===2){
-      for(let j=0;j<countFor(42,19);j++){
-        const a=j*2.4+q*2,r=165+noise(j)*390,pt=add(p,[r*sin(a),-250+up*(300+noise(j+9)*440),r*cos(a)]);
-        o.put(memo('mirror triangle',()=>plate([[-44,-37],[44,-37],[0,60]],8,G)),pt,[q*2,j*2.4,q]);
-        o.flare(pt,45,ivory,up*.6);
+      // The shards settle outside the pink circle. None crosses its face.
+      const mirror=memo('solar mirror',()=>join(plate([[-41,-28],[41,-28],[0,57]],10,G),
+        at(plate([[-30,-21],[30,-21],[0,43]],5,mats.metal('#ffcde9',{emit:.36})),0,0,-3)));
+      const n=countFor(24,16);
+      for(let j=0;j<n;j++){
+        const a=j*tau/n,swirl=rise(q,.04,.71),u=rise(q,.06+.14*noise(j),.54+.16*noise(j));
+        const v=a+tau*swirl,r=306+22*sin(t*2+j)*u;
+        const pt=mid(base(460*sin(a),46,312+240*cos(a)),local(r*sin(v),r*cos(v),54),u);
+        put(mirror,pt,vec.mul(frame,turn(0,PI*4*u,-v)),.15+.85*u);
+        flare(pt,56,colors[i],.64*u);
       }
     }else if(i===3){
+      const kiln=memo('sun kiln',()=>join(at(stoneBlock(128,328,136),0,164,0),
+        brick(84,264,8,N,0,38,-70),brick(36,236,9,R,0,52,-75),
+        brick(155,32,161,A,0,322),brick(166,12,168,G,0,350),
+        at(band(64,22,78,I),0,362,0),at(drum(53,16,R),0,431,0)));
       for(const d of sides){
-        const pt=add(p,[d*(150+190*up),-340,0]);
-        o.put(pylon(),pt,[0,d*.2,0],1.6);o.ray(add(pt,[0,250,0]),p,23,gold,up);
+        const x=d*(311+92*charge),foot=base(x,0,28),tip=base(x,447,28);
+        shade(o,foot,79,174);put(kiln,foot,frame);
+        flare(tip,231,red,charge*.81);
+        if(near&&charge){
+          for(let j=0;j<4;j++)o.sparks(tip,frac(t*.66+j*.25),charge*122,gold,countFor(15,8));
+          o.ray(tip,p,13,gold,rise(q,.42,.64));
+        }
       }
-      o.flare(p,340,red,up*.9);
     }else{
-      for(let j=0;j<3;j++)o.put(gear(250+j*83,32),p,[PI/2+q*(j+1),q*(j%2?-2:2),j*.6],up);
-      o.flare(p,300,ivory,up);
+      for(let j=0;j<3;j++){
+        const r=277+j*59,spin=(j%2?-1:1)*rise(q,.04+j*.06,.62+j*.06)*PI;
+        const hoop=memo('orbit hoop'+j,()=>join(band(r,14,16,j===1?E:G,countFor(44,24)),
+          at(band(r-12,5,5,H,countFor(44,24)),0,14,0),
+          ...seq(10,k=>brick(19,29,31,k%2?G:R,...arc(r-7,k*tau/10),[0,k*tau/10,0]))));
+        const u=rise(q,.06+j*.07,.48+j*.06),v=sin(PI*u);
+        const hinge=turn(.31*v,(j-1)*.39*v,0);
+        const rotation=vec.mul(frame,vec.mul(hinge,turn(0,0,spin)));
+        put(hoop,local(0,0,56),vec.mul(rotation,turn(-PI/2,0,0)),u);
+      }
     }
-    o.ray(add(p,[0,1150,-480]),p,24,gold,1-eclipse*.7);
-    o.ray(p,stations[(i+1)%5],13,colors[i],rise(q,.57,.88));
+  }
+  // The eclipsing gear and the source of the first ray share the sun's
+  // projection, including during the pull up above the last temple.
+  function eclipseDisk(o,sun,cover){
+    const {P,t,b,put}=o;
+    const facing=turn(-P.pitch,P.yaw,0),depth=1990;
+    const point=(x,y)=>add(P.pos,app(facing,[x*depth/P.f,-y*depth/P.f,depth]));
+    const body=memo('eclipse body',()=>join(drum(318,24,K,48),at(band(322,12,30,H,48),0,0,0),
+      at(band(284,9,32,A,40),0,0,0),...seq(18,j=>brick(39,22,45,A,...arc(326,tau*j/18),[0,tau*j/18,0]))));
+    const [x,y]=sun;
+    glow(b,x,y,334,ivory,.77);glow(b,x,y,143,gold,.9);
+    for(let j=0;j<54;j++){
+      const a=t*.06+j*tau/54,r=86+94*noise(j);
+      line(b,[[x+52*sin(a),y+52*cos(a)],[x+r*sin(a),y+r*cos(a)]],rgba(ivory,.11*cover),1.7);
+    }
+    disc(b,x,y,62,ivory);
+    const axle=vec.mul(turn(0,0,t*.12),turn(-PI/2,0,0));
+    put(body,point(x+166*(1-cover),y),vec.mul(facing,axle),depth/3200);
+    // Paint the sky layer before the architecture. The gear is always
+    // at infinity relative to the city, even on the high crane shot.
+    paint(o.items);o.items.length=0;
+    return point(x,y);
+  }
+  function solarMission(b,c,X,Y,t){
+    const relay=relayAt(t),{current:i,centres}=relay,p=centres[i],q=relay.phase[i];
+    // Look inward from outside the pentagon. Adjacent spans always
+    // recede from this camera, including on the narrow phone stage.
+    const wide=i===4?rise(q,.54,.95):0;
+    const a=bearing(i)+(q-.5)*.94,near=sin(PI*q);
+    const eye=mid(add(p,arc(1196-397*near,a,104+104*sin(PI*(q-.21)))),[368,3080,-2150],wide);
+    const target=mid(add(p,[0,48-60*near,0]),[0,326,0],wide);
+    const cover=rise(t,groundStart,groundEnd-6),night=.14+.55*cover;
+    const o=stage(b,c,X,Y,t,eye,target,692,night,[{at:p,col:colors[i],power:1.47,reach:374}]);
+    const h=o.P.horizon;
+    const sun=[min(X*.39,479)-57*(q-.5),min(h-212,max(122-Y,h-337+83*near))];
+    sky(o,night,0,true);
+    const source=eclipseDisk(o,sun,cover);
+    if(i===0&&q<.99)o.ray(source,p,16*(1-rise(q,.78,.99)),gold);
+    district(o,relay);
+    for(let j=0;j<=i;j++){
+      const from=centres[j],to=centres[(j+1)%5],u=rise(relay.phase[j],.60,.87);
+      if(!u)continue;
+      o.ray(from,to,14,colors[j],u);
+      o.flare(mid(from,to,u),124,colors[j],.76);
+      const k=frac(t*.72+j*.13);
+      o.flare(mid(from,to,k*u),58,ivory);
+      o.sparks(to,span(relay.phase[j],.87,.99),117,colors[j],34);
+    }
+    if(wide){
+      const close=rise(q,.87,.96);
+      for(const j of five)o.flare(centres[j],330,colors[j],close);
+    }
     o.end();weather(o);
   }
   // The robot and the levers have one set of contact points. A lever tip
@@ -1160,8 +1283,8 @@
         }
       }
       else if(t<74)lock(b,c,X,Y,t,key,sc);
-      else if(t<87)orbit(b,c,X,Y,t,false);
-      else if(t<152)solarMission(b,c,X,Y,t);
+      else if(t<groundStart)orbit(b,c,X,Y,t,false);
+      else if(t<groundEnd)solarMission(b,c,X,Y,t);
       else if(t<158)orbit(b,c,X,Y,t,false);
       else if(t<242)weapon(b,c,X,Y,t,show);
       else if(t<259)orbit(b,c,X,Y,t,true);
