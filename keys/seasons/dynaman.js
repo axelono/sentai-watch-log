@@ -208,19 +208,25 @@
   // Paint the surface in the same depth pass as the solid. The kit supplies
   // the four visible corners, even for a part that is turning or deforming.
   // Only an overlay, so the original face still takes light from the blasts.
-  function stamp(c, pic, p, q, r, s) {
-    const blit = (a, b, d, flip) => {
-      const u = (b[0] - a[0]) / pic.width, v = (b[1] - a[1]) / pic.width;
-      const x = (d[0] - a[0]) / pic.height, y = (d[1] - a[1]) / pic.height;
-      if (abs(u * y - x * v) < 0.00002) return;
-      c.save(); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.lineTo(...d); c.closePath(); c.clip();
-      c.transform(u, v, x, y, a[0], a[1]);
-      if (flip) { c.translate(pic.width, pic.height); c.scale(-1, -1); }
-      c.drawImage(pic, 0, 0); c.restore();
-    };
-    blit(s, r, p, false); blit(q, p, r, true);
+  // Split a painted tile only once. Both halves have their right angle
+  // at the origin. Each can now be pinned with one transform and one blit,
+  // without pushing hundreds of triangular clips onto the canvas per frame.
+  function halves(pic, scale) {
+    const w = round(pic.width * scale), h = round(pic.height * scale);
+    return [false, true].map(flip => texture(w, h, c => {
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(0, h); c.closePath(); c.clip();
+      if (flip) { c.translate(w, h); c.scale(-1, -1); }
+      c.drawImage(pic, 0, 0, w, h);
+    }));
   }
-  function transfer(get, least, opacity = 1, invert = false) {
+  function stamp(c, pic, a, b, d) {
+    const u = (b[0] - a[0]) / pic.width, v = (b[1] - a[1]) / pic.width;
+    const x = (d[0] - a[0]) / pic.height, y = (d[1] - a[1]) / pic.height;
+    if (abs(u * y - x * v) < 0.00002) return;
+    c.save(); c.transform(u, v, x, y, a[0], a[1]); c.drawImage(pic, 0, 0); c.restore();
+  }
+  function transfer(get, least, opacity = 1, quick) {
+    const tile = lazy(() => halves(get(), LITE ? 0.66 : 1));
     const fn = (c, at, { px, lum }) => {
       const p = at(0, 0), q = at(1, 0), r = at(1, 1), s = at(0, 1);
       const w = r[0] - p[0], h = r[1] - p[1];
@@ -229,17 +235,30 @@
       const amount = rise(px, fn.least, fn.least * 2) * rise(area, 80, 380) * (1 - rise(stretch, 860, 1550));
       if (amount < 0.01) return;
       c.globalAlpha *= opacity * amount * min(1, 0.54 + 0.55 * lum);
-      if (invert) stamp(c, get(), s, r, q, p);
-      else stamp(c, get(), p, q, r, s);
+      // A phone can show hundreds of grains at once. Use a few strokes
+      // for their distant faces, blending in the wash only in close-up.
+      if (LITE && quick) {
+        const mix = rise(area, 22000, 44000);
+        if (mix < 1) {
+          const a = c.globalAlpha;
+          c.globalAlpha = a * (1 - mix);
+          quick(c, at, px);
+          c.globalAlpha = a * mix;
+        }
+        if (!mix) return;
+      }
+      const [top, bottom] = tile();
+      stamp(c, top, s, r, p); stamp(c, bottom, q, p, r);
     };
     fn.least = least * (LITE ? 1.38 : 1);
     return fn;
   }
   // A handful of reusable washes. Seeds belong to stones, never frames.
-  const swatches = (n, w, h, brush, least, alpha) => {
+  const swatches = (n, w, h, brush, least, alpha, quick) => {
     const pics = list(n, i => lazy(() => texture(w, h, c => brush(c, w, h, i))));
-    const paint = [false, true].map(v => pics.map(p => transfer(p, least, alpha, v)));
-    return (i, flip = false) => paint[+flip][i % n];
+    const paint = pics.map((p, i) => transfer(p, least, alpha,
+      quick && ((c, at, px) => quick(c, at, px, i))));
+    return i => paint[i % n];
   };
   function flecks(c, w, h, seed, n, dark, pale) {
     for (let i = 0; i < n; i++) {
@@ -281,8 +300,15 @@
     }
     flecks(c, w, h, seed, 640, dark + '76', pale + '88');
   }
-  const strataQ = swatches(6, 224, 168, (c, w, h, i) => strata(c, w, h, i, false), 20, 0.96);
-  const strataR = swatches(8, 224, 168, (c, w, h, i) => strata(c, w, h, i, true), 32, 0.91);
+  const seams = cave => (c, at, px, i) => {
+    const y = 0.26 + 0.22 * noise(i), f = px * 0.014;
+    poly(c, [at(0, 0), at(1, 0), at(1, y), at(0.6, y + 0.08), at(0, y)], '#20112d53');
+    line(c, [at(0, y), at(0.6, y + 0.08), at(1, y)], cave && i % 3 === 1 ? '#69e0dfc2' : '#ffe8a880', 1.4 * f);
+    line(c, [at(0, 0.73), at(0.4, 0.67), at(1, 0.73)], '#30192a99', f);
+    line(c, [at(y, 0.12), at(y + 0.14, 0.5), at(y + 0.07, 0.78)], '#25193277', f);
+  };
+  const strataQ = swatches(6, 224, 168, (c, w, h, i) => strata(c, w, h, i, false), 20, 0.96, seams(false));
+  const strataR = swatches(8, 224, 168, (c, w, h, i) => strata(c, w, h, i, true), 32, 0.91, seams(true));
   const grit = swatches(7, 192, 192, (c, w, h, i) => {
     for (let j = 0; j < 80; j++) {
       const z = j * 23 + i, x = noise(z) * w, y = noise(z + 1) * h, r = 3 + 32 * noise(z + 2);
@@ -294,7 +320,11 @@
       poly(c, [[x - r, y], [x - r / 3, y - r * 0.65], [x + r * 0.7, y - r * 0.14], [x, y + r * 0.15]], '#fff0bdc9');
     }
     flecks(c, w, h, i, 830, '#3216239d', '#ffebbbcc');
-  }, 44, 0.89);
+  }, 50, 0.89, (c, at, px, i) => {
+    const x = 0.2 + 0.5 * noise(i + 8);
+    poly(c, [at(x, 0.2), at(x + 0.05, 0.32), at(x + 0.21, 0.25), at(x + 0.08, 0.17)], '#4c272395');
+    line(c, [at(x, 0.2), at(x + 0.05, 0.32), at(x + 0.13, 0.29)], '#ffdd90b6', px * 0.012);
+  });
   const weather = (M, detail) => {
     M.F.forEach((f, i) => { if (f.v.length === 4) f.d = detail(i, f); });
     return M;
@@ -671,7 +701,11 @@
       line(c, p, j % 2 ? '#48223a50' : '#ffeacc77', j === 2 ? 6 : 1.5);
     }
     flecks(c, w, h, i, 245, '#46273a99', '#fff9c5b0');
-  }, 29, 0.83);
+  }, 29, 0.83, (c, at, px, i) => {
+    const y = 0.23 + 0.41 * noise(i);
+    line(c, [at(0, 0.5), at(0.48, y), at(1, 0.5)], '#57162951', px * 0.09);
+    line(c, [at(0, 0.44), at(0.48, y - 0.06), at(1, 0.44)], '#fff6c388', px * 0.034);
+  });
   const facets = swatches(6, 128, 128, (c, w, h, i) => {
     const x = 20 + noise(i * 7) * 78, y = 34 + noise(i + 1) * 78;
     poly(c, [[0, h], [x, y], [w, h]], '#19134865');
@@ -684,7 +718,12 @@
       line(c, [[v, 0], [v + 27, 36]], '#ffffff61', 2);
     }
     flecks(c, w, h, i, 130, '#43244d5e', '#ffffecd6');
-  }, 35, 0.96);
+  }, 35, 0.96, (c, at, px, i) => {
+    const p = at(0.18 + 0.53 * noise(i + 3), 0.22 + 0.56 * noise(i + 1));
+    poly(c, [at(0, 0), p, at(1, 0)], '#210d4273');
+    poly(c, [at(0, 1), p, at(1, 1)], '#fffbd574');
+    line(c, [at(0, 0), at(0, 1), at(1, 1)], '#ffffbfbd', px * 0.018);
+  });
   // ==== P: an inch under the sole, among the pebbles. 200 units to a centimetre; the sole is the sky. ====
   const smooth1 = (r, m, seed, nu, nv, amp, sq = 0.72) => { const M = ball0(r, m, nu, nv), f = v => { const k = 1 - amp + 2 * amp * fbm(3 + v[0] / r * 0.9 + seed, 3 + v[1] / r * 0.9 + v[2] / r * 0.7 + seed * 0.6, 2); return [v[0] * k, v[1] * k * sq, v[2] * k]; }; return { V: M.V.map(f), F: M.F }; };
   const PEBM = lazy(() => {

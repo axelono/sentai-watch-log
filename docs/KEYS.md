@@ -96,7 +96,7 @@ One look, place and closing shot per season, so the next key can pick something 
 - **The chain (58 s).** Below the quarry, the Jashinka drill beast breaks into the violet shale and bores upwards. Its shaking knocks a neutron loose. The atom splits and the reaction climbs back through the scales, one, two, four. Grains pop like popcorn, pebbles split like geodes and boulders burst around the beast. It flinches, hides behind its claws and charges.
 - **The landing (58 s).** One eye on a stalk peeks out under the sole. Time snaps back. The stomp drives the drill down and the frames clamp shut. The five plumes gather into a nucleus. As the daylight deepens to violet, hot dust draws three orbits around the smoke. When the foot lifts, one little atom is still turning in its print.
 - **Paint and depth.** The box and frames share brass fittings and hazard stripes. Cached washes follow the lit faces of the quarry, pebbles, sand and underground rock. The footprint follows the buckling ground. The blast draws its far arcs behind the smoke and its near arcs in front. The original shot paths, five coordinate systems (`Q`, `P`, `S`, `C`, `R`) and timings stay intact.
-- **Phone checks.** The light set drops fine detail sooner and draws fewer particles. Watch the seven popping grains at 1:28–1:31 and the five plumes at 2:10–2:18.
+- **Phone checks.** The light set paints smaller faces with simple strokes, blends in the cached texture for close-ups and draws fewer particles. Watch the seven popping grains at 1:28–1:31 and the five plumes at 2:10–2:18.
 
 ### 5. Bioman
 
