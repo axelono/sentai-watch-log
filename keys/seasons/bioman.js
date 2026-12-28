@@ -138,7 +138,13 @@
     const vent = (i + j) % 3 === 0, cap = j === 2;
     return (c, p, { px, lum, z }) => {
       const size = px * seen.px;
-      if (size < 19 || z > 2450) return;
+      if (size < (LITE ? 44 : 19) || z > (LITE ? 1120 : 2450)) return;
+      if (LITE) c.globalAlpha *= rise(size,44,76) * (1-rise(z,830,1120));
+      if (LITE && size < 130) {
+        panel(c,p,.14,.06,.86,.96,'#08142c49');
+        panel(c,p,.14,.04,.86,.06,'#bceaff42');
+        return;
+      }
       c.globalAlpha *= rise(size, 19, 68) * (1 - rise(z, 1300, 2450)) * min(1, 0.5 + lum);
       const shade = '#03091c9c', glint = '#b6e6ff55', gap = '#02091cb3';
       panel(c, p, 0, 0, 1, 1, wash(c, p(0, 0), p(1, 0), shade, '#10132211', '#c0f4ff19', '#080e220d', shade));
@@ -159,7 +165,7 @@
       } else {
         for (const x of [.22, .78]) panel(c, p, x, .14, x+.01, .9, '#c9eaff19');
       }
-      if (size < 110) return;
+      if (size < (LITE ? 148 : 110)) return;
       for (const x of [.17, .83]) for (const y of [.095, .95]) screw(c, p(x, y), min(6, pen * 1.6));
       // Brushed, vertical grain on the nearest steel.
       for (let k = 0; k < 23; k++) {
@@ -169,7 +175,7 @@
     };
   }
   function collar(c, p, { px }) {
-    if (px * seen.px < 28) return;
+    if (px * seen.px < (LITE ? 90 : 28)) return;
     panel(c, p, 0, 0, 1, 1, wash(c, p(.5, 0), p(.5, 1), '#0c132ad9', '#15253766', '#fff5cf44', '#0d1834a6'));
     panel(c, p, 0, .73, 1, .84, '#ffe3a871');
     panel(c, p, .04, .3, .94, .56, '#030c23aa');
@@ -179,7 +185,7 @@
     const socket = r0 === 66, dial = r1 === 215, brass = r1 === 56;
     if (r0 === 168 || r0 === 118) return;
     return (c, p, { px }) => {
-      if (px * seen.px < 21) return;
+      if (px * seen.px < (LITE && !socket && !dial ? 82 : 21)) return;
       const dark = '#060e23ac', hi = '#defbff87', trim = '#ffca7385';
       panel(c, p, 0, 0, 1, 1, wash(c, p(0, .5), p(1, .5), dark, '#17384957', '#ebffe917', '#140e226c'));
       panel(c, p, 0, 0, 1, .032, dark);
@@ -210,10 +216,20 @@
       panel(c, p, .23, y, .77, y + .03, i % 4 === 1 ? '#95e3ff95' : '#08132cb8');
     }
   }
+  // The lens shading is static. Cache it for the current stage aspect.
+  let lensShade, aspect;
   function exposure(c, T, X, Y, w) {
-    const r = hypot(X, Y), v = c.createRadialGradient(0, 0, .24 * r, 0, 0, r);
-    v.addColorStop(0, '#03113300'); v.addColorStop(.68, '#070d211b'); v.addColorStop(1, '#050b25aa');
-    c.fillStyle = v; c.fillRect(-X,-Y,2*X,2*Y);
+    if (!lensShade || aspect !== X / Y) {
+      aspect = X / Y;
+      const r = hypot(X, Y);
+      lensShade = texture(320, 320, g => {
+        g.scale(160/X,160/Y);
+        const v = g.createRadialGradient(X,Y,.24*r,X,Y,r);
+        v.addColorStop(0, '#03113300'); v.addColorStop(.68, '#070d211b'); v.addColorStop(1, '#050b25aa');
+        g.fillStyle = v; g.fillRect(0,0,2*X,2*Y);
+      });
+    }
+    c.drawImage(lensShade,-X,-Y,2*X,2*Y);
     // Grazing light through the wound in the shell, then the last amber afternoon.
     const sun = rise(T, 149, 159);
     c.save(); c.globalAlpha *= .45 + .55 * w;
@@ -227,6 +243,8 @@
     const fs = faces(c, P, mesh, { at }, B, { look: wallL });
     for (const face of fs) {
       if (face.det || !face.f.d) continue;
+      const box = face.box;
+      if (box && max(box[2]-box[0], box[3]-box[1]) < seen.fine) continue;
       const corners = face.f.v.map(i => P.view(add(mesh.V[i], at)));
       if (corners.every(a => a[2] > P.near)) continue;
       const draw = face.draw.bind(face), clip = space.clipNear(corners, P.near).map(P.screen);
@@ -262,8 +280,8 @@
     if (q.some(p => !p)) return;
     const [a,b,d,e] = q;
     c.save(); c.globalAlpha *= alpha;
-    if (abs(a[0]+d[0]-b[0]-e[0]) + abs(a[1]+d[1]-b[1]-e[1]) > 3) {
-      model.pin(c, P, pts, pic(), { nu: 4, nv: 4, alpha: true });
+    if (abs(a[0]+d[0]-b[0]-e[0]) + abs(a[1]+d[1]-b[1]-e[1]) > (LITE ? 7 : 3)) {
+      model.pin(c, P, pts, pic(), { nu: LITE ? 2 : 4, nv: LITE ? 2 : 4, alpha: true });
     } else {
       c.transform((d[0]-e[0])/2, (d[1]-e[1])/2, (a[0]-e[0])/2, (a[1]-e[1])/2, e[0], e[1]);
       c.drawImage(pic(), 0, 0, 2, 2);
@@ -339,6 +357,7 @@
   // Each tooth retains its raised edge as the fold of a petal. Sweep veins
   // out from that fold on the actual bending half-faces, even during the jam.
   function flank(k, bloom, dir) {
+    if (LITE && bloom < .05) return null;
     return (c,p,{px}) => {
       const q = (u,v) => p(u, dir === 1 ? v : 1-v);
       if (bloom < 1) {
@@ -503,7 +522,7 @@
   // What a dial shows. show: { gear, beat, print, vein, iris, flat } with a strength each; t runs its picture; n: the teeth of the gear.
   function readout(c, P, at, R, s, show, t, o = {}) {
     const q = onDial(P, at, R, s), m = q(0, 0); if (!m || dot(app(R, [0, 0, -1]), sub(P.pos, at)) < 0) return; const k = P.f / m[2] * s, W = max(0.8, 3.4 * k), col = o.col || LIME, cold = o.cold || ICE; if (k < 0.1) return;
-    if (k > .15) inlay(c, P, (x,y) => at3(at,R,s,[x*108,y*108,-20]), scope, rise(k,.15,.39)*.94);
+    if (k > (LITE ? .4 : .15)) inlay(c, P, (x,y) => at3(at,R,s,[x*108,y*108,-20]), scope, (LITE ? rise(k,.4,.62) : rise(k,.15,.39))*.94);
     if (show.gear > 0.02) { show = { ...show, gear: show.gear * (o.fade ?? 1) }; const n = o.n || 12, a0 = tock(t) * tau / n, r = o.r || 0.6, d = 0.9 * r * 2 / n, pts = []; for (let i = 0; i <= n; i++) { const a = a0 + i * tau / n, h = PI / n; if (i < n || 1) for (const [da, rr] of [[-0.62 * h, r - d], [-0.34 * h, r + d], [0.34 * h, r + d], [0.62 * h, r - d]]) if (i < n || da < -0.5 * h) pts.push([cos(a + da) * rr, sin(a + da) * rr]); } trace(c, q, pts, cold, W, show.gear); trace(c, q, list(13, i => [cos(i / 12 * tau) * r * 0.28, sin(i / 12 * tau) * r * 0.28]), cold, W, show.gear); }
     if (show.flat > 0.02) trace(c, q, [[-0.92, 0], [0.92, 0]], tint(cold, '#e8f0e0', 0.4), W, show.flat);
     if (show.beat > 0.02) { const head = frac(t / 2.6), lo = [], hi = []; for (let i = 0; i <= 60; i++) { const u = i / 60, x = -0.92 + 1.84 * u, y = ecg((u <= head ? floor(t / 2.6) + u : floor(t / 2.6) - 1 + u) * 2) * 0.72; if (u <= head) lo.push([x, y]); else if (u > head + 0.09) hi.push([x, y]); } trace(c, q, lo, col, W * 1.25, show.beat); trace(c, q, hi, col, W * 1.1, show.beat * 0.5); const e = lo[lo.length - 1], z = e && q(...e); if (z) glow(c, z[0], z[1], 26 * k, col, 0.8 * show.beat); }
@@ -676,7 +695,7 @@
   // disappear behind rungs, the press and the robot in the same depth sort.
   function filament(c,p,{px}) {
     const width = px*seen.px;
-    if (width < 8) return;
+    if (width < (LITE ? 22 : 8)) return;
     c.globalAlpha *= rise(width,8,19);
     panel(c,p,0,0,1,1,wash(c,p(0,.5),p(1,.5),'#36134926','#ffffff44','#fafaff05'));
     line(c,[p(.32,0),p(.32,1)],'#fff7dd91',px*.06);
@@ -1003,7 +1022,7 @@ const slip = s && y > 4 * H + 40 ? max(0, T - KNOCK - 0.7 * noise(j * 5)) : 0; /
   const shotAt = T => { let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; return s; }; path1 = T => SHOTS[SHOTS.length - 1][2](T).slice(0, 3);
   const HITS = [[7.0, 5], [SLAM, 13], [73.4, 8], [75.2, 6], [86, 22], [98.75, 8], [109.9, 16], [SEAT, 6]];
   function filmAt(b, c, T, X, Y, o) {
-    seen = { fine: 12, x0: -X - 10, y0: -Y - 10, x1: X + 10, y1: Y + 10, px: b.canvas ? b.canvas.width / (2 * X) : 1 };
+    seen = { fine: LITE ? 36 : 12, x0: -X - 10, y0: -Y - 10, x1: X + 10, y1: Y + 10, px: b.canvas ? b.canvas.width / (2 * X) : 1 };
     const [, kind, path] = shotAt(T), v = path(T).slice(); let j = 0; for (const [t, k] of HITS) j += k * thud(T, t); v[1] += j; v[4] += j * 0.4;
     const P = aim(v.slice(0, 3), v.slice(3), 0, { f: 700, near: kind === 'O' ? 240 : 70 }); if (kind === 'O') outside(b, c, T, P, X, Y); else tower(b, c, T, P, X, Y, o);
     exposure(c, T, X, Y, kind === 'O' ? 0 : warm(clamp(floor(P.pos[1] / H), 0, 4), T));
