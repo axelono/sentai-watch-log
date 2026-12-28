@@ -62,7 +62,15 @@
   // A mesh that moves as one piece. o: { cut } where it is sunk into something, { floor } where the sea hides the rest of it.
   // o.no: its own number in the film (see SHOW).
   const treed = M => { M.plan ??= TREES[M.F.length + ':' + M.V.length] || ''; return M; }; // bodies whose cuts were chosen ahead, so a phone need not search for them
-  const thing = (items, b, P, M, pl, B, o = {}) => { treed(M); const only = SHOW.of(2 + o.no, M); if (only === 0) return; const q = { ...o, only }, m = depth.body(P, faces(b, P, M, pl, null, { beams: B, ...q }), M, pl, q); if (m) { m.no = o.no; items.push(m); } };
+  const thing = (items, b, P, M, pl, B, o = {}) => {
+    treed(M);
+    // The phone visibility bake skips the stamped centre of the hip frame
+    // from the right. Let the depth tree resolve this small part live.
+    const only = o.no === 7 ? null : SHOW.of(2 + o.no, M);
+    if (only === 0) return;
+    const q = { ...o, only }, m = depth.body(P, faces(b, P, M, pl, null, { beams: B, ...q }), M, pl, q);
+    if (m) { m.no = o.no; items.push(m); }
+  };
   // What shows, half second by half second: of all the pieces the depth trees hold, those that are not hidden behind others. It
   // is worked out ahead (hidden.sh, for the light set only) and kept in HIDDEN as what changes from one half second to the next.
   // A room of ROOM numbers for each: 0 the island, 1 the island with the dock, 2 + no the bodies. of(room): null when all is to
@@ -1159,14 +1167,16 @@
   // Part 2 as the bay draws it: a bar, a block across its middle, and a round slotted bolt at each end. One look from cold to white hot.
   const HOT = { ...botLook().frame }, COLD = { ...HOT }, BOLT = { ...mats.metal('#46535b', { metal: 0.4 }) }, RIM = { ...mats.metal('#c5ceca', { metal: 0.5 }) }, BC = [{ ...BOLT }, { ...RIM }], HLOOK = { frame: HOT, bolt: BOLT, rim: RIM, slot: mats.matte('#17232a') };
   // The hip frame is the bay part. Its two castings carry the same sun as the
-  // lens, stamped into the centre boss. Lose the temper colours at white heat.
+  // lens. The recessed sun heats from blue steel to dark copper while
+  // the shallow rays catch the heat of the surrounding steel.
+  let stampFootprint;
   function stamped(M) {
     for (const f of M.F) {
       if (f.v.length !== 4 || f.edge || f.m !== 'frame') continue;
       const [p, q, , r] = f.v.map(i => M.V[i]);
       const w = hypot(...sub(p, q)), h = hypot(...sub(p, r));
       const boss = min(w, h) > 20 && abs(p[2] - q[2]) < 0.01 && abs(p[2] - r[2]) < 0.01;
-      f.d = fine(19, (c, uv) => {
+      f.d = fine(boss ? 14 : 19, (c, uv) => {
         const at = h > w ? (u, v) => uv(v, u) : uv;
         const a = 1 - 0.92 * HOT.emit;
         const navy = rgba('#102543', 0.79 * a), light = rgba('#e7ffff', 0.75 * a), gold1 = rgba('#ffc356', 0.9 * a);
@@ -1176,12 +1186,15 @@
         band(c, at, 0.8, 0.84, gold1);
         if (boss) {
           const ring = (r, color) => fl(c, Array.from({ length: 24 }, (_, i) => at(0.5 + r * cos(i * tau / 24) * 0.78, 0.46 + r * sin(i * tau / 24))), color);
-          ring(0.36, navy);
+          const heat = HOT.emit, rays = tint('#ffbd3c', '#fff8ae', heat);
+          if (heat > 0) stampFootprint = [at(0.5, 0.46), at(0.78, 0.46), at(0.5, 0.82)];
+          layer1(c);
+          ring(0.36, tint('#102543', '#641308', heat));
           for (let j = 0; j < 12; j++) {
             const ray = (d, angle) => at(0.5 + d * cos(angle) * 0.78, 0.46 + d * sin(angle)), k = j * PI / 6;
-            fl(c, [ray(0.16, k - 0.14), ray(j % 2 ? 0.26 : 0.34, k), ray(0.16, k + 0.14)], gold1);
+            fl(c, [ray(0.16, k - 0.18), ray(j % 2 ? 0.27 : 0.34, k), ray(0.16, k + 0.18)], rays);
           }
-          ring(0.14, gold1); ring(0.088, light);
+          ring(0.14, rays); ring(0.088, '#ffffdd');
         } else {
           for (const s of sides) {
             const u = x => 0.5 + s * x;
@@ -1412,6 +1425,20 @@
   function heatOver(c, P, w, k, T, dark) {
     if (k < 0.01) return; const m = at3(w, DR, 1, [0, 10, -10]), col = hotSteel(min(0.62, k * 0.7 + 0.08));
     spot(c, P, m, 680, col, 0.55 * k); spot(c, P, m, 300, tint(col, '#ffd890', 0.35), 0.5 * k * k); spot(c, P, m, 150, '#fff2c8', 0.5 * rise(k, 0.55, 1));
+    // Let the recess hold its contrast in the glare. Feather just the
+    // light layer at the projected face, before any sparks pass in front.
+    if (stampFootprint) {
+      const [[x, y], u, v] = stampFootprint;
+      c.save();
+      c.transform(u[0] - x, u[1] - y, v[0] - x, v[1] - y, x, y);
+      c.globalCompositeOperation = 'destination-out';
+      const shade = c.createRadialGradient(0, 0, 0.72, 0, 0, 1.38);
+      shade.addColorStop(0, rgba(black, 0.88 * rise(k, 0, 0.58)));
+      shade.addColorStop(1, 'transparent');
+      c.fillStyle = shade;
+      c.fillRect(-1.4, -1.4, 2.8, 2.8);
+      c.restore();
+    }
     // Drops gather under the steel, stretch, let go and fall into the basin.
     if (k > 0.35) lay(c, () => { const on = rise(k, 0.35, 0.55); for (let i = 0; i < DRIPS.length; i++) { const d = dripAt(i, T, k), y0 = -46, hang = 0.35, f = max(0, d.t - hang), y = y0 - 14 * min(1, d.t / hang) - 420 * f * f, p = at3(w, DR, 1, [d.x, y, -30]), z1 = at3(w, DR, 1, [d.x, min(y0, y + 12 + 90 * f), -30]); if (z1[1] < 3) continue; const under = p[1] < 2; p[1] = max(2, p[1]); const q = P.proj(p), z = P.proj(z1); if (!q || !z) continue; const r = (7 + 5 * noise(d.n + i)) * P.f / q[2] * min(1, d.t / hang + 0.2); line(c, [z, q], rgba('#ff8a2a', 0.85 * on), r * 1.5); line(c, [z, q], rgba('#fff0b8', on), r * 0.7); if (!under) disc(c, q[0], q[1], r, rgba('#fff3c4', on)); } });
     for (const [i, x] of [-132, -60, 0, 60, 132].entries()) sparks(c, P, at3(w, DR, 1, [x, i % 2 ? 40 : -20, -40]), T + i * 3.7, some(70, 0.4), { speed: 240 + 160 * k, up: 170 + 150 * k, size: 7, floor: 0, life: 1.4, a: rise(k, 0.28, 0.75) });
@@ -1429,6 +1456,7 @@
     const pts = [{ at: FOCUS, col: '#fff0c0', power: 0.7 * focus, reach: 380 }]; if (k > 0.01) pts.push({ at: at3(w, DR, 1, [0, 30, -190]), col: k < 0.02 ? '#ff5a20' : tint('#ff4a14', '#ffb45c', rise(k, 0.25, 0.95)), power: 1.5 * k, reach: 330 }); if (lamp) pts.push({ at: at3(s.at, turn(0, s.yaw, 0), 1, MASTTOP), col: '#ffe6a0', power: 0.5 * lamp, reach: 300 }, { at: dockAt([0, 760, -260]), col: '#ffc070', power: 0.7 * lamp, reach: 520 });
     CAST.v = CAST.in = 0; const taken = rise(T, C3.hook, C3.lift), B = dayLight(P, S, pts), trolley = (T < C3.set ? hip.hz : lerp(0, -130, rise(T, C3.set + 0.1, C3.set + 1)) + lerp(0, -314, rise(T, C3.set + 1.4, C3.weld))) - HOOKZ, spreadY = 700 * rise(T, C3.set + 0.8, C3.set + 2.4), grip = add(hip.at, app(DR, [0, 0, -HOOKZ])), hk = T < C3.lift ? mid(dockAt([0, 640, -918 - HOOKZ]), grip, taken) : T < C3.set ? grip : add(dockAt([0, 0, trolley]), [0, hip.at[1] + spreadY, 0]);
     const items = world(b, c, P, S, B, T, X, Y, { way: cam3.way(T), key: keyAt(ACT2), fire: 1, rays: i => 0.25 + 0.75 * hold(T, C3.weld - 3, C3.weld, C3.cool + 1, C3.cool + 5), focus: max(focus * 0.9, ember), melt: 0.3, level: 0.1, wheel: wheelAt(T), dock: { hip: hip.done ? null : hip, hz: trolley, hook: hk && [hk[0], hk[1] - 10, hk[2]], hookR: hip.R } });
+    stampFootprint = null;
     heatHip(k); hipItem(items, b, P, B, hip.done ? SEAT() : hip, { rope: T < C3.lift + 0.7 ? hookOf(s) : null, down: 1 - rise(T, C3.lift, C3.lift + 0.7) }); heatWater(b, P, w, k, T); heatSteam(items, b, P, w, k, T);
     if (T > C3.weld + 1 && T < C3.cool + 7) steam(items, b, P, dockAt([0, 0, -40]), T, C3.weld + 1, 0.3 * hold(T, C3.weld + 1, C3.weld + 4, C3.cool, C3.cool + 6), 0.42, 9);
     shipItems(items, b, c, P, B, T, s, { speed: s.speed, lamp: 0.25 + 0.75 * lamp, search: 0.9 * lamp });
