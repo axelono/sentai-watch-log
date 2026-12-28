@@ -261,6 +261,17 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Goggle-V
 
+**The Empty Gym before the paint pass.**
+
+**Goggle-V · The Empty Gym (rebuilt from scratch by Claude on the modelled kit, 2026-12-25, `keys/seasons/goggle-v.js`, 3m 55s).** Part 3 is the leg frame, both legs as one award. Axel on the idea: "a full gymnastic routine by legs and a torso is one of the funniest and greates visuals you could give me, no changes". Premise only: a computer room under a stadium, five kids at the keyboards, jewels from five lost civilisations, rhythmic gymnastics, a machine empire that wants the jewels. No rangers, no transformation. One clock runs through the three acts, and the whole key happens in one modelled hall.
+
+- **The hall, 56 seconds.** The key is thrown in end over end like a club and lands in a brass lock in the middle of the mat. The lamps warm up row by row: rope, clubs, hoop, ball, ribbon, two steel bars, and the robot so far (a spine and a hip) on the bench. Five kids at five old computers wake the lock; the ruby rises in a brass cage and its light runs to the rope.
+- **Five worlds out of the kit, 78 seconds.** The coiled rope is Atlantis and a wave turns over it like a skipping rope; the clubs are Angkor's towers, juggling the emerald; the hoop rolls along four stone arms and becomes Egypt's sun; the ball is the moon over Mu; the ribbon climbs a Maya pyramid. A furnace on legs breaks through the roof, takes the jewels, and the worlds fall back into plain kit.
+- **The routine, 101 seconds.** The spine crawls off the bench, plays a pole when the furnace looks its way, and steps into the two bars like trousers. Then a floor routine with all five pieces of kit, each ending in a throw that frees a jewel; a tug on the rope spins the machine out of the roof and onto the big wheel outside. One tumbling pass goes up through the hole and back. Four screens say 10.0 and one 9.9: a foot is over the line. It looks, slides it back, 10.0.
+- **How it moves.** A pose is seventeen numbers, put on the floor by its lowest point; while it is in the air the hip follows a real parabola. No face, no gestures at the camera: the joke is that it takes the sport seriously. Keep it that way.
+- **Token:** the ruby.
+- **Heaviest spots:** the five worlds on the mat and the theft (1:53 to 2:08), the machine leaving (3:25 to 3:29). Phones get the light model set and closer cameras in Act 3 (`NEARER`).
+
 **The Glass Arena (ChatGPT, PR 196; replaced 2026-12-25 by The Empty Gym, see KEYS.md).** Its note, as it stood:
 
 **Goggle-V · The Glass Arena (1982).** The five computer operators, lost civilizations, jewels and rhythmic gymnastics carry over from The Five Jewels. The mechanical iris, acrobats and prism cathedral are original to the log. The rose key still has an aqua visor and five marks. Both legs are one award, the leg frame (part 3).
