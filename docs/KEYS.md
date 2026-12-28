@@ -14,7 +14,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 4 | Dynaman | Claude | A gravel quarry and one stomp: down past pebbles and sand to an atom, and a chain that climbs back up; a drill beast below; a brass tape of sizes | One atom still turns in the print of the robot’s foot |
 | 5 | Bioman | Claude | A clockwork tower that looks at everything, climbed from floor to floor by a living double helix with stolen gears for rungs | The dial that only ever read gears draws a heartbeat, and the little brass eye beside it blinks at us |
 | 6 | Changeman | Claude | A military airfield whose crest is a real plaza cut along five cracks; under it a wheel with the five guardians of Earth Force round it | Five interceptors in the five colours open into the crest's five arms over the healed ground |
-| 7 | Flashman | Claude | A toy kaleidoscope: one star's life in eight mirrored faces, a face to each turn of the tube | The toy lies at the robot's feet and its light throws the key's star across the arm frames |
+| 7 | Flashman | Claude, paint by ChatGPT | A star ages with each turn of a brass kaleidoscope. Five worlds shape five pieces of glass | The toy projects the star across both arm frames in a bay shaped like its eyepiece |
 | 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
@@ -131,17 +131,13 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 7. Flashman
 
-**Flashman · The Star in the Glass (rebuilt by Claude 2026-12-22, `keys/seasons/flashman.js`); replaces "The Children Who Came Back".** Axel found the last one "mostly static" and asked to build "more on motifs than premise"; he picked a star's life and a kaleidoscope: "THE STAR LIFE, THE VARIOUS FACES OF THE KALEIDOSCOPE, THE STORY GOING THROUGH WHEN IT MOVES". Part 7 is the pair of arm frames. Keep the violet key with its eight-pointed supernova and five coloured stars.
+**Flashman · The Star in the Glass.** Claude’s kaleidoscope, painted by ChatGPT in `keys/seasons/flashman.js`. Part 7 is the pair of arm frames. The star ages only when the tube turns. The violet key’s eight-pointed star and five small coloured stars give the film its shapes.
 
-- **The rule:** the star only gets older when the tube turns. A turn sweeps a wall of tumbling glass across the wedge, and the next age stands behind it.
-- **The five** are five pieces of coloured glass, slices of one round pane, and nobody is on screen. Axel: "it could reflect on their conditions on those planets, far apart but close around that big star, one that could go supernova at any moment". Each is worn by its own world: red ironed smooth by desert heat, green chipped by rock, blue bitten by blown sand, yellow stepped by ice, pink pressed by heavy gravity. The worn edges match, which is why they fit together again (`CUTS`, `wearOf`, `GEMS`).
-- **Act 1 (50 s):** the key winds the toy on a window sill at night. Loose glass, then nebula, then first light in needles of frost.
-- **Act 2 (76 s):** five worlds on brass clockwork, then each close up while it wears its piece; the gold flower; the red giant, with one false alarm that leaves two mirrors cracked; the core, where the arm frames are forged. In every face the star swells and settles, a little worse each time (`STRAINS`).
-- **Act 3 (76 s):** the ember bursts, all eight mirrors crack and **fall open like petals (the signature moment)**, and the star stands there whole, in depth, with nothing mirrored any more. The five find each other, the shards build the robot, and the arm frames come out of the star white-hot and cool on it.
-- **Closing shot:** the toy rolls in and stops at the robot's feet; its light throws the key's own star, still in its five pieces' colours, across the arm frames.
-- **How it is built:** one clock and `frameAt()` for all three acts. Up to the burst only one 22.5 degree wedge is painted and the kit's `kaleido()` reflects it, so each face can be as detailed as a whole scene. Clouds, cells and the remnant are worked out a few rows a frame during act 1 (`bake()`).
-- **Light:** no flashes. Sampled over the whole film, the picture's brightness only ever moves over half a second or more, with the turns and the burst. Heaviest spot: the open star, about 16 to 55 s into act 3.
-- Kept apart from Kyuranger (nothing to play, no map of constellations, no black hole), Goggle-V and Ryusoulger (loose glass, no leaded window) and Denziman (the burst opens outward; nothing stops dead or is pulled in).
+- **Act 1 (50 s).** The key winds a brass and enamel toy on a walnut sill above a lake. The camera passes the scale around the eyepiece. Loose glass tumbles into a stellar nursery and the first light grows along needles of frost.
+- **Act 2 (76 s).** Five pieces of a single pane orbit the star on brass clockwork. Heat smooths red glass, rock chips green, blowing sand pits blue, ice steps the yellow edge and gravity bows pink. Keep the matching cuts in `wearOf` and `GEMS`. A gold flower opens, the red giant swells and two mirrors crack in a false alarm. The core forges both arm frames.
+- **Act 3 (76 s).** The ember bursts. All eight mirrors crack and fall open like petals. The five pieces fit back together inside the expanding cloud. Shards form the robot and the white-hot arm frames cool as they settle into place.
+- **Closing shot.** The toy rolls to the robot’s feet. The windows overlook the same lake and the bay repeats the scale around the eyepiece. Leave the centre of the dial dark for the toy to project all five colours across the installed arms.
+- **Rendering.** One clock drives all three acts. Before the mirrors open, `kaleido()` reflects a single painted wedge sixteen times. Afterward, the glass and arm frames move in 3D. `ahead()` prepares the later artwork during playback. `plateArt()` uses smaller canvases with the light set. Portrait framing keeps the key in view as it enters the slot. Reduced motion skips the film.
 
 ### 8. Maskman
 
