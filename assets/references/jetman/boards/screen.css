@@ -1,0 +1,96 @@
+:root{color-scheme:dark;--base:#08101c;--text:#f6f5ed;--amber:#ffbc66;--line:#2a3950;--pale:#a5b8d0;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:radial-gradient(ellipse at 20% -10%,#162a40,transparent 63%),var(--base);font:16px/1.5 system-ui,sans-serif;min-height:100dvh}
+main{width:min(94%,1480px,179vh);margin:auto;padding:clamp(15px,3vh,40px) 0 20px}
+header,.brand,.slate,footer,.buttons,.totals,#acts{display:flex;align-items:center}
+header,.slate,footer{justify-content:space-between}
+header{padding-bottom:clamp(16px,3vh,36px)}
+.brand{gap:16px}
+.totals{font:13px var(--mono);color:var(--pale);gap:20px}
+.totals span+span{border-left:1px solid var(--line);padding-left:20px}
+.code{font:700 12px/1.42 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+b{margin:0 .25em;color:#657890}
+h1,h2,h3,p{margin:0;text-wrap:pretty}
+h1{font-size:clamp(23px,2.2vw,36px);letter-spacing:-.045em;line-height:1.11}
+h2{font-size:clamp(23px,2.13vw,35px);line-height:1.07;letter-spacing:-.038em;margin:clamp(14px,2.6vh,32px) 0 12px}
+#layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,394px);background:#0e1b2c;border-radius:9px;overflow:hidden;box-shadow:0 12px 40px #0003}
+#player{background:#040911;position:relative;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+#art{display:block;width:100%;height:auto;aspect-ratio:16/9;cursor:pointer;touch-action:manipulation}
+#transport{padding:0 17px 9px;background:#060c15;position:relative}
+.bar{position:relative;height:28px;display:flex;align-items:center}
+#ticks{position:absolute;inset:12px 6px;background:#3c506a;border-radius:3px;overflow:hidden}
+#ticks:before{content:"";display:block;background:var(--amber);width:var(--done,0);height:100%}
+#ticks i{position:absolute;top:0;bottom:0;border-right:2px solid #07101a}
+#seek{appearance:none;-webkit-appearance:none;position:relative;margin:0;width:100%;height:28px;background:transparent;cursor:pointer}
+#seek::-webkit-slider-thumb{appearance:none;background:#fff1d9;width:12px;height:12px;border-radius:50%}
+#seek::-moz-range-track{background:transparent}
+#seek::-moz-range-thumb{background:#fff1d9;border:0;width:12px;height:12px;border-radius:50%}
+button,a,input{touch-action:manipulation}
+button{background:none;color:inherit;font:inherit;cursor:pointer;padding:0;border:0}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.buttons{gap:5px}
+.buttons button{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:14px}
+.buttons button:enabled:hover{background:#21324a}
+.buttons svg{width:21px;fill:currentColor}
+#play{background:var(--text);color:var(--base)}
+#play:enabled:hover{background:var(--amber)}
+#time{font:13px var(--mono);color:var(--pale);margin:0 auto 0 12px}
+#time b{color:#fff}
+.card{padding:clamp(20px,2vw,34px);display:flex;flex-direction:column;gap:0;font-size:clamp(15px,1.17vw,18px)}
+#range{color:var(--pale);letter-spacing:0}
+#note{border-top:1px solid var(--line);padding:18px 0;margin-top:20px;color:#bacbdf;font-size:.91em}
+#note h3{color:#86cfe0;margin-bottom:7px}
+a{color:#bfcede;text-decoration:none;font-size:14px;font-weight:550}
+a:hover{color:white;text-decoration:underline}
+#link{margin-top:auto;align-self:flex-start;padding:7px 1px}
+#link span{color:var(--amber);margin-left:.5em}
+#acts{margin:20px 0 13px;border-bottom:1px solid var(--line);gap:28px}
+#acts button{font-size:14px;color:#a9bed4;font-weight:600;padding:8px 2px 12px;text-align:left;border-bottom:2px solid transparent}
+#acts b{font:600 13px var(--mono);margin:0 7px 0 0;color:inherit}
+#acts [aria-current],#acts button:hover{border-color:var(--amber);color:var(--amber)}
+#strip{display:flex;overflow-x:auto;gap:10px;scrollbar-color:#3c4e68 transparent;scrollbar-width:thin;padding:1px 0 9px;overscroll-behavior-x:contain}
+#strip button{width:clamp(139px,12.2vw,192px);flex:none;text-align:left;color:#b2c2d7;font-size:13px;font-weight:600;position:relative}
+#strip button:hover,#strip [aria-current]{color:var(--amber)}
+#strip canvas{width:100%;height:auto;aspect-ratio:16/9;display:block;border-radius:5px;opacity:.75;margin-bottom:5px}
+#strip span{position:absolute;top:5px;left:5px;font:700 11px var(--mono);color:white;background:#030d20d9;border-radius:3px;padding:3px 5px}
+#strip [aria-current] canvas,#strip button:hover canvas{opacity:1;outline:2px solid var(--amber);outline-offset:-2px}
+footer{font-size:12px;color:var(--pale);padding:10px 0}
+footer a{font-size:13px}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+body.wide{overflow:hidden}
+.wide main{padding:0;min-height:0}
+.wide header,.wide .card,.wide nav,.wide footer{display:none!important}
+.wide #player{z-index:2;position:fixed;inset:0;align-items:center;background:#010308}
+.wide #art{max-width:calc((100dvh - 78px)*16/9)}
+.wide #transport{width:min(100%,1430px)}
+@media(max-width:970px){
+  main{width:min(100%,830px);padding-top:15px}
+  #layout{display:flex;flex-direction:column;border-radius:0}
+  .card{padding:17px 5% 13px;position:relative}
+  .card h2{margin:8px 0}
+  #link{position:absolute;right:5%;top:10px;font-size:12px}
+  .slate{justify-content:flex-start;gap:12px}
+  .brand svg{width:40px}
+  header,footer,#acts{padding-inline:5%}
+  #strip{padding-inline:5%}
+  #note{padding:10px 0 3px;margin-top:10px}
+  #note h3{display:inline;margin-right:10px;font-size:11px}
+  #note p{display:inline}
+  #acts{gap:15px;justify-content:space-between;margin:7px 0 10px}
+  #acts button{font-size:13px}
+}
+@media(max-width:650px){
+  .brand{gap:10px}
+  .code{font-size:11px}
+  .totals{display:none}
+  footer span{display:none}
+  #transport{padding:0 9px 6px}
+  #time{margin-left:0;font-size:12px}
+  .buttons{gap:0}
+  #acts{gap:8px}
+  #acts button{font-size:12px;line-height:1.25;max-width:30%}
+  #acts b{display:block;font-size:11px;margin-bottom:3px}
+  .slate{gap:6px}
+  #strip button{font-size:12px}
+}
