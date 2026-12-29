@@ -44,7 +44,7 @@ function brushes() {
   return canvas;
 }
 
-export function renderer(canvas, light) {
+export function renderer(canvas, light, programs=S) {
   const g=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:false,powerPreference:'high-performance'});
   if(!g) throw Error('WebGL 2 is unavailable. Try a hardware-accelerated browser.');
   const {ARRAY_BUFFER:AB, TEXTURE_2D:T, FRAMEBUFFER:FB}=g;
@@ -60,13 +60,13 @@ export function renderer(canvas, light) {
     if(!g.getProgramParameter(p,g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
     g.useProgram(p);
     const u={};
-    for(const name of ['camera','eye','sun','zenith','horizon','daylight','lens','ceiling','time','density','grade','lightView','anchor','span'])
+    for(const name of ['camera','eye','sun','zenith','horizon','daylight','lens','ceiling','time','density','grade','lightView','anchor','span','focus'])
       u[name]=g.getUniformLocation(p,name);
     for(const [name,slot] of [['grain',0],['atlas',1],['picture',2],['fascia',3],['occluder',4],['distances',5]])g.uniform1i(g.getUniformLocation(p,name),slot);
     return {p,u};
   }
-  const sky=pipeline(S.fullVertex,S.sky), solid=pipeline(S.vertex,S.surface);
-  const sprites=pipeline(S.spriteVertex,S.spriteFragment), grade=pipeline(S.fullVertex,S.finish);
+  const sky=pipeline(S.fullVertex,programs.sky), solid=pipeline(S.vertex,programs.surface);
+  const sprites=pipeline(S.spriteVertex,S.spriteFragment), grade=pipeline(S.fullVertex,programs.finish);
   function texture(slot,wrap=g.CLAMP_TO_EDGE){
     const t=g.createTexture();
     g.activeTexture(g.TEXTURE0+slot);g.bindTexture(T,t);
@@ -170,6 +170,7 @@ export function renderer(canvas, light) {
     g.uniform3fv(u.eye,C[0]);
     g.uniformMatrix3fv(u.camera,false,[...C[1],...C[2],...C[3]]);
     g.uniform2f(u.lens,fx,fy);
+    if(u.focus)g.uniform4fv(u.focus,f.focus||[0,0,0,-1]);
     for(const name of ['sun','zenith','horizon','daylight']) g.uniform3fv(u[name],f[name]);
     for(const name of ['ceiling','time','density'])g.uniform1f(u[name],f[name]);
   }
@@ -211,8 +212,8 @@ export function renderer(canvas, light) {
       g.uniform3fv(u.anchor,shadow.center);
     }
   }
-  function shadowAt(center,width){
-    const sun=look([0,0,0],[.72,-.48,1]);
+  function shadowAt(center,width,direction=[.72,-.48,1]){
+    const sun=look([0,0,0],direction);
     shadow={center,width,axes:[...sun[1],...sun[2],...sun[3]]};
   }
   function submitMeshes(drop) {
@@ -248,5 +249,5 @@ export function renderer(canvas, light) {
     g.useProgram(grade.p);g.uniform1f(grade.u.time,f.time);g.uniform4fv(grade.u.grade,f.grade);
     g.drawArrays(g.TRIANGLES,0,3);
   }
-  return {begin,put,visible,sprite,project,resize,endWorld,foreground,shadowAt,present,range:p=>len(sub(p,C[0]))};
+  return {prepare:mesh=>meshes.get(mesh)||createMesh(mesh),begin,put,visible,sprite,project,resize,endWorld,foreground,shadowAt,present,range:p=>len(sub(p,C[0]))};
 }

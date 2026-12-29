@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050e1d">
+<title>Zyuohger • The Wild Side</title>
+<link rel="icon" href="data:,">
+<style>
+:root {color-scheme:dark; font:600 13px system-ui,sans-serif; background:#040d1a; color:#eefaff}
+body {margin:0;overflow:hidden}
+canvas {position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#start {position:fixed;top:43%;width:100%;text-align:center;letter-spacing:.21em;color:#ffcd89}
+h1 {margin:.3em 0;font:italic 900 clamp(1.8rem,6vw,5.5rem) system-ui;letter-spacing:-.056em}
+#menu {position:fixed;inset:0;outline:none;background:none;border:0;cursor:pointer}
+nav {position:fixed;bottom:max(env(safe-area-inset-bottom),14px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(640px,94vw);box-sizing:border-box;padding:6px 8px;border:1px solid #76b7d472;box-shadow:0 5px 19px #02091560;background:#06312ce8;border-radius:9px}
+nav.off {opacity:0;pointer-events:none}
+nav:focus-within {opacity:1;pointer-events:auto}
+button,select {background:#0f4c45;color:#f5fcff;font:inherit;padding:0 12px;min-height:42px;border-radius:5px;border:0;cursor:pointer}
+#play {background:#fbd168;color:#17212a;min-width:76px}
+input {accent-color:#fbd168;min-width:45px;flex:1;height:40px;cursor:pointer}
+#stamp {font:600 13px ui-monospace,monospace;white-space:nowrap}
+select {max-width:138px}
+:focus-visible {outline:2px solid #95efff;outline-offset:2px}
+@media(max-width:540px) {#total{display:none} nav{gap:5px} button,select{padding:0 6px} #play{min-width:61px}select{max-width:96px;font-size:12px}}
+</style>
+</head>
+<body>
+<main aria-label="The Wild Side, a Zyuohger cube study">
+<canvas id="sea" role="img" aria-label="An eagle key unfolds a city into six habitats. A golden lens reveals a migration across their edges."></canvas>
+<canvas id="visor" aria-hidden="true"></canvas>
+<div id="start" role="status">ZYUOHGER　 /　 CORE 37<h1>THE WILD SIDE</h1><span>Unfolding the cube…</span></div>
+<button id="menu" aria-label="Show playback controls" tabindex="-1"></button>
+<nav aria-label="Playback">
+<button id="play" disabled>Play</button>
+<input id="scrub" aria-label="Film time" type="range" min="0" value="0" step=".1" disabled>
+<span id="stamp"><span id="time">0:00</span><span id="total"></span></span>
+<select id="jump" aria-label="Jump to chapter" disabled><option value="" disabled selected>Chapters</option></select>
+</nav>
+</main>
+<script type="module" src="player.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 // Count only completed film frames. Pauses, replays, seeks and visibility
 // changes cannot create artificial freezes or join two different sample windows.
-export function meter(canvas,light,stamp) {
+export function meter(canvas,light,stamp,actsAt=[47,146]) {
   const out=document.createElement('output');
   out.setAttribute('aria-hidden','true');
   out.style.cssText='position:fixed;left:9px;top:max(9px,env(safe-area-inset-top));font:600 12px/1.4 ui-monospace,monospace;pointer-events:none;white-space:pre;color:#e3f8ff;background:#030d20dd;border:1px solid #7393a2;padding:7px 11px;border-radius:7px';
@@ -30,7 +30,7 @@ export function meter(canvas,light,stamp) {
     if(last){
       const ms=now-last;
       if(!segment.n) start=Math.max(0,t-ms/1000);
-      for(const a of [segment,recent,total,acts[t<47?0:t<146?1:2]]){a.n++;a.ms+=ms;}
+      for(const a of [segment,recent,total,acts[t<actsAt[0]?0:t<actsAt[1]?1:2]]){a.n++;a.ms+=ms;}
       if(ms>freeze.ms)freeze={ms,t:Math.max(0,t-ms/1000)};
       if(segment.ms>=1000){
         worst.push({...segment,start});
