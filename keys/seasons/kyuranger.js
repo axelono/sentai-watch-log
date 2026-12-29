@@ -5,7 +5,6 @@
 // The long game (Axel, 2026-12-22): pops, a maze on the screen, ball locks, a mini table, a mission and multiball earn the nine lights.
 // One machine and one clock run through all three acts: T counts on from the click to the last dot, and every act draws the
 // same table at its own stretch of T, so there is nothing to hand over. docs/DESIGN.md has the rules, KEYS.md the story.
-// Optional WebGL 2 table study (ChatGPT). Add &renderer=webgl to the Kyuranger preview.
 (function (root) {
   'use strict';
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
@@ -13,9 +12,7 @@
   const { aim, depthKey } = space, { bloom } = soft, { track, sym, blend } = rig;
   const { mat, mats, lamps, join, move, over, faces: meshFaces, paint, shadow, spill, turn, beams, puff, billow, robotRig, crown, globe, blackHole, lens: warpRound, dotMatrix, fbm, raster, pin, vec } = model, { cover } = root.SentaiKeyTurnKit.canvas;
   let sceneView = null;
-  const faces = (c, P, M, place, L, o = {}) => sceneView?.gpu && sceneView.canvas===c
-    ? sceneView.gpu.submit(M,place,o,sceneView.slot?9:M===socket()?13:0)
-    : sceneView?.canvas === c && M.F.length >= 32
+  const faces = (c, P, M, place, L, o = {}) => sceneView?.canvas === c && M.F.length >= 32
     ? meshFaces(c, P, M, place, L, { ...o, lean: o.lean || sceneView.lean })
     : meshFaces(c, P, M, place, L, o);
   const closer = (k, list) => { for (const f of list) f.d -= k; return list; }; // painted a little later than their distance says
@@ -374,13 +371,6 @@
     const shown = 1 - (T < GONE ? lidAt(T) : open); if (shown > 0) { c.save(); c.globalAlpha *= shown; space.ringOn(c, P, HOLE[0], HOLE[1], 104, rgba('#a9b6f4', 0.3), max(1, 1.2 * u(...HOLE)), 0.4, 56); SIGNS.forEach((s, i) => { const a = PI / 2 + i * tau / 9, q = [HOLE[0] + 104 * cos(a), HOLE[1] + 104 * sin(a)]; lampOn(roundPts(q, 9, 14), s.col, rise(T, s.hit + 0.5, s.hit + 1.1), q); }); c.restore(); }
   }
   // The big planet's rings, one half at a time so the planet and the ball can stand between them.
-  function planet(c,P,at,r,pic,o) {
-    return sceneView?.gpu ? sceneView.gpu.orb(at,r,pic,o) : globe(c,P,at,r,pic,o);
-  }
-  function decal(c,P,points,pic,opts,live=false) {
-    if(sceneView?.gpu) sceneView.gpu.print(points,pic,live?5:6);
-    else pin(c,P,points,pic,opts);
-  }
   function saturn(c, P, q, T, back) {
     const o = [q.at[0], q.y, q.at[1]], d0 = P.view(o)[2], n = 56, pt = (a, r) => add(o, app(RINGR, [r * cos(a), 0, r * sin(a)])), hitA = rise(T, 81, 82.5) * (1 - rise(T, 84 + Z, 88 + Z) * 0.4);
     for (let i = 0; i < n; i++) { const a0 = i * tau / n, a1 = (i + 1.04) * tau / n, m = pt((a0 + a1) / 2, 92); if ((P.view(m)[2] > d0) !== back) continue; const v = sub(m, o), s0 = dot(v, SUN), off = hypot(...add(v, SUN, -s0)), dim = s0 < 0 ? 0.42 + 0.58 * clamp((off - q.r * 0.86) / 12, 0, 1) : 1; for (const [r0, r1, col, al] of [[68, 78, '#8a6a4c', 0.7], [79, 95, '#e9c793', 0.92], [96, 99, '#5c4736', 0.5], [100, 114, '#d2a878', 0.88], [116, 120, '#f6e2ba', 0.7]]) space.face(c, P, [pt(a0, r0), pt(a1, r0), pt(a1, r1), pt(a0, r1)], rgba(tint(black, tint(col, white, 0.25 * hitA), dim), al)); }
@@ -392,565 +382,10 @@
     const z = depthKey(P, o), a = P.proj(p), m = P.proj(o); return !a || !m || d > z && hypot(a[0] - m[0], a[1] - m[1]) < (q.r + BR) * P.f / m[2] ? d : min(d, z - 60);
   }
 
-  // Keep the optional paintings off the normal Canvas preload list.
-  const webglPreview=/(?:^|[?&])renderer=webgl(?:&|$)/.test(root.location?.search||'');
-  const finishArt=webglPreview ? lazy : () => null;
-  // A screen-printed brass orrery. All lettering, routes and stops share the
-  // actual coordinates of the machine, including the off-centre jackpot.
-  const playPrint=finishArt(()=>model.texture(LITE?768:1200,LITE?1536:2400,(g,w,h)=>{
-    g.setTransform(w/600,0,0,-h/1200,w/2,h);
-    const edge='#ffc876', cool='#75ddff';
-    const arc=(x,z,r,ink,weight,a=0,end=tau)=>{
-      g.beginPath(); g.arc(x,z,r,a,end); g.strokeStyle=ink; g.lineWidth=weight; g.stroke();
-    };
-    function dial(x,z,r,count,col){
-      for (const [d,stroke,a] of [[-6,4,.42],[-3,.8,.86],[1,1.6,.6],[9,.9,.44]]) arc(x,z,r+d,rgba(col,a),stroke);
-      g.save(); g.translate(x,z);
-      for (let i=0;i<count;i++) {
-        g.rotate(tau/count);
-        g.fillStyle=rgba(col,i%4?.58:.93); g.fillRect(r+2,-.65,i%4?3:6.6,1.3);
-        if(i%12===0) poly(g,[[r+22,0],[r+9,3],[r+12,0],[r+9,-3]],rgba(col,.82));
-      }
-      g.restore();
-    }
-    for(const s of sides){
-      const x=CX+s*258;
-      for(let k=0;k<5;k++){
-        const a=x-s*k*4;
-        line(g,[[CX+s*(89+k*6),109],[a,229],[a,638+k*26],[CX+s*195,706+k*25]],rgba(k%2?cool:edge,.55),k===0?2:1);
-      }
-      for(let j=0;j<17;j++){
-        const z=260+j*25;
-        poly(g,[[x-s*27,z],[x-s*12,z+10],[x-s*12,z+14],[x-s*27,z+5]],rgba(s<0?'#fb4671':cool,.72));
-      }
-      dial(PIV[s<0?0:1],PZ,20,24,edge);
-    }
-    for (const q of BUMP) {
-      const [x,z]=q.at;
-      const sun=g.createRadialGradient(x,z,8,x,z,q.k+60);
-      sun.addColorStop(0,rgba(q.col,.56)); sun.addColorStop(1,rgba(q.col,0));
-      disc(g,x,z,q.k+60,sun); dial(x,z,q.k+12,60,q.col);
-      for(let i=0;i<5;i++) arc(x,z,q.k+26,rgba(edge,.73),2,i*tau/5,i*tau/5+.82);
-    }
-    dial(...HOLE,145,144,edge);
-    for(let i=0;i<9;i++) {
-      const a=i*tau/9;
-      arc(...HOLE,196,rgba(cool,.45),1,a+.038,a+tau/9-.038);
-      arc(...HOLE,201,rgba(edge,.59),2,a+.068,a+tau/9-.068);
-      const p=(r,s)=>[CX+r*cos(a)+s*sin(a),HOLE[1]+r*sin(a)-s*cos(a)];
-      poly(g,[p(195,0),p(208,5),p(219,0),p(208,-5)],'#193267b0','#ffd281cf',1.4);
-      disc(g,...p(208,0),2.4,'#fff5d1');
-    }
-    for(let i=0;i<16;i++){
-      const z=73+51*i;
-      line(g,[[262,z],[276,z+10],[290,z]],rgba(i%2?edge:cool,.8),2.4);
-    }
-    for(let i=0;i<960;i++){
-      const x=560*noise(i*3)-280,z=40+1050*noise(i*3+1),r=.32+noise(i*3+2)*.65;
-      disc(g,x,z,r,i%3?'#b7d1ff82':'#ffe0aa90');
-    }
-  }));
-  const playGlass=finishArt(()=>({
-    V:OUTLINE.map(([x,z])=>[x,0,z]),
-    F:[{v:OUTLINE.map((_,i)=>i),n:[0,1,0],m:navyM}]
-  }));
-
-  function goldLeaf(c,x0,y0,x1,y1) {
-    return fade(c,x0,y0,x1,y1,'#653316','#fbd67b','#fff6c3','#a65c17','#eca64b','#ffeeb7','#99532a');
-  }
-  function starCut(g,x,y,r,points=5) {
-    const at=i=>{const a=i*PI/points-PI/2, k=r*(i%2?.44:1);return [x+k*cos(a),y+k*sin(a)];};
-    for(let i=0;i<points*2;i++) poly(g,[[x,y],at(i),at(i+1)],i%2?'#e89036':'#fff5af');
-  }
-  function steelRim(g,x,y,r,d,col) {
-    g.strokeStyle=col; g.lineWidth=d;
-    g.beginPath(); g.arc(x,y,r,0,tau); g.stroke();
-  }
-  // A pair of recessed speaker grilles under the scoreboard. Nine jewels
-  // in each upright fill from the bottom in the order the signs are won.
-  const hornArt=finishArt(()=>model.texture(384,384,(g,w)=>{
-    const c=w/2, brass=goldLeaf(g,60,40,330,320);
-    disc(g,c,c,190,'#090d26');
-    for (const r of [187,171,128,78,62]) steelRim(g,c,c,r,r===171?13:5,brass);
-    const cone=g.createRadialGradient(c,c,64,c,c,165);
-    cone.addColorStop(0,'#a26a39'); cone.addColorStop(.24,'#172957'); cone.addColorStop(.7,'#060822'); cone.addColorStop(1,'#554888');
-    disc(g,c,c,159,cone);
-    for(let j=-14;j<=14;j++)for(let i=-13;i<=13;i++){
-      const x=i*12+6*(j&1),y=j*10,d=x*x+y*y;
-      if(d<148*148 && d>63*63) disc(g,c+x,c+y,4,'#03071c');
-    }
-    for(let i=0;i<32;i++) {
-      const a=i*tau/32;
-      disc(g,c+171*cos(a),c+171*sin(a),4,i%4?'#86401d':'#ffedb3');
-    }
-    steelRim(g,c,c,68,11,brass); disc(g,c,c,60,'#193477'); starCut(g,c,c,53);
-  }));
-  const lampArt=finishArt(()=>model.texture(128,1728,(g,w,h)=>{
-    g.fillStyle=fade(g,0,0,w,0,'#0e1529','#30528e','#132150','#04061f');
-    g.fillRect(0,0,w,h);
-    const cols=['#ee6f4f','#73c5ff','#efc32c','#79ffc7','#e595ff','#6791ff','#ffb75a','#fc81b8','#fff9c2'];
-    for(let i=0;i<9;i++) {
-      const y=h-(i+.5)*192, col=cols[i], brass=goldLeaf(g,0,y-50,w,y+40);
-      poly(g,[[64,y-92],[123,y],[64,y+92],[5,y]],'#080d28',brass,3);
-      disc(g,64,y,53,brass); disc(g,64,y,45,'#1f1635');
-      const gem=g.createRadialGradient(54,y-17,2,63,y,42);
-      gem.addColorStop(0,'#fffbd1');gem.addColorStop(.48,col);gem.addColorStop(1,tint(col,'#120843',.78));
-      disc(g,64,y,40,gem); starCut(g,64,y,34);
-      for(const s of sides) {
-        disc(g,64+s*41,y+74,8,brass);
-        disc(g,62+s*41,y+72,3,'#302135');
-      }
-    }
-  }));
-  const crownArt=finishArt(()=>model.texture(1160,104,(g,w,h)=>{
-    const metal=goldLeaf(g,0,0,w,0);
-    g.fillStyle=fade(g,0,0,0,h,'#314b93','#111739','#14174b','#08132e');
-    g.fillRect(0,0,w,h);
-    for(const s of sides){
-      g.save();g.translate(w/2,52);g.scale(s,1);
-      for(let j=0;j<3;j++){
-        const a=18*j;
-        poly(g,[[85+a,-14+a],[151+a,-47+a],[562,-47+a],[562,-37+a],[151+a,-37+a]],j===1?'#dd4949':metal);
-      }
-      for(let i=0;i<12;i++) starCut(g,166+34*i,26,10);
-      g.restore();
-    }
-    for(let i=-1;i<=1;i++) starCut(g,580+i*61,50,i?22:45);
-  }));
-  const launchArt=finishArt(()=>model.texture(1280,120,(g,w,h)=>{
-    const brass=goldLeaf(g,0,0,w,h);
-    for(let i=0;i<4;i++) {
-      const y=9+i*33;
-      g.fillStyle=i%3?'#69cfffaa':brass; g.fillRect(9,y,w-18,3);
-    }
-    for (const s of sides) {
-      g.save();g.translate(640,60);g.scale(s,1);
-      for(let j=0;j<8;j++) {
-        const x=100+j*62;
-        poly(g,[[x,-29],[x+25,0],[x,29],[x+39,29],[x+59,0],[x+39,-29]],j%2?'#1169ad':'#b22b44',brass,3);
-      }
-      g.restore();
-    }
-  }));
-  const miniArt=finishArt(()=>model.texture(512,704,(g,w,h)=>{
-    g.translate(w/2,332);g.scale(2,-2);
-    for(const [j,q] of MOONS.entries()) {
-      const x=q.at[0]-MINI[0],y=q.at[1]-MINI[1];
-      const ink=['#6cafff','#e96e59','#f0b85c'][j];
-      for(const r of [27,31,39]) steelRim(g,x,y,r,r===31?2:.6,ink);
-      for(let i=0;i<16;i++) disc(g,x+35*cos(i*tau/16),y+35*sin(i*tau/16),1,ink);
-    }
-    for (const s of sides) {
-      for(let j=0;j<3;j++) {
-        const x=s*(90+7*j);
-        line(g,[[s*48,-126],[x,-82],[x,75],[s*64,116]],j%2?'#7ed2ed':'#e2b563',1.6);
-      }
-      for(let j=0;j<5;j++) starCut(g,s*77,-53+18*j,5);
-    }
-  }));
-
-  // Galaxy Jackpot · WebGL 2. Draw the physical machine in the same coordinates
-  // as the choreography. +z looks down the table, y is height above the glass.
-  const tableVertex = `#version 300 es
-    layout(location=0) in vec3 p;
-    layout(location=1) in vec3 normal;
-    uniform mat3 rotation, view;
-    uniform vec4 place, lens;
-    uniform vec3 eye;
-    out vec3 w,n,local;
-    void main(){
-      local=p;
-      w=rotation*(p*place.w)+place.xyz;
-      n=rotation*normal;
-      vec3 v=view*(w-eye);
-      gl_Position=vec4(v.xy*lens.xy, v.z*lens.z+lens.w, v.z);
-    }`;
-
-  const tableFragment = `#version 300 es
-    precision highp float;
-    in vec3 w,n,local;
-    out vec4 pixel;
-    uniform vec3 eye, orb;
-    uniform vec4 base, finish, clock, sink;
-    uniform int mode;
-    uniform float progress[9];
-    uniform sampler2D art;
-    const float TAU=6.28318531;
-    const vec3 honey=vec3(1.,.69,.21), ice=vec3(.23,.78,1.), violet=vec3(.65,.33,1.);
-    float stripe(float d,float width) {
-      float a=max(.0001,fwidth(d));
-      return 1.-smoothstep(width-a,width+a,abs(d));
-    }
-    float spot(vec3 d,float falloff) {return 1./(1.+dot(d,d)*falloff);}
-    // Three strip lights over the glass, gold rails and a violet return from
-    // the sky. Specular glints travel over the wire loops as the camera tilts.
-    vec3 room(vec3 r) {
-      vec3 c=mix(vec3(.025,.035,.105),vec3(.26,.42,.82),smoothstep(-.4,.86,r.y));
-      float bar=abs(abs(r.x+.23*r.z)-.54);
-      c+=vec3(.83,.95,1.)*(.32*stripe(bar,.106)+.98*stripe(bar,.032))*smoothstep(.04,.54,r.y);
-      c+=honey*stripe(r.y+.21,.065)*(.35+.65*abs(r.x));
-      c+=violet*stripe(r.z-.25,.14)*.23;
-      return c;
-    }
-    float fall(vec2 d,float r) {return r*r/(r*r+dot(d,d));}
-    void main() {
-      vec3 N=normalize(n), V=normalize(eye-w);
-      if(dot(N,V)<0.) N=-N;
-      float power=clock.y, t=clock.x, lit=clock.z;
-      vec3 R=reflect(-V,N);
-      float rim=pow(max(0.,1.-dot(N,V)),3.);
-      float alpha=base.a;
-      vec3 col=base.rgb;
-      if (mode==5 || mode==6 || mode==12) {
-        // Screen and baked enamel printing. The dots are still the film's
-        // own live display, seen through smoked glass at the same angle.
-        vec4 image=texture(art,vec2(local.x,1.-local.y));
-        col=image.rgb;
-        alpha*=image.a;
-        if(mode==12) {
-          int i=clamp(int(local.y*9.),0,8);
-          vec2 off=vec2(local.x-.5,(fract(local.y*9.)-.5)*1.5);
-          float glare=exp(-12.*dot(off,off));
-          col*=.64+.52*power;
-          col=mix(col*vec3(.29,.42,.66),col*(1.+.81*glare)+honey*.19,progress[i]);
-        }
-        if (mode==5) {
-          float streak=exp(-45.*pow(abs(local.x+.25*local.y+.08*R.x-.26),2.));
-          col=col*vec3(1.14,1.06,.98)+vec3(.04,.06,.12)*(.14+streak*.58)+room(R)*.016;
-          col+=honey*(.022+.05*lit)*smoothstep(.26,.56,abs(local.x-.5));
-        }
-        if(alpha<.01) discard;
-        pixel=vec4(col,alpha); return;
-      }
-      if(mode==7) {
-        // Fired ceramic under the playfield. The rolling ball itself is a lamp.
-        vec2 p=w.xz, st=vec2(p.x/600.+.5,1.-p.y/1200.);
-        vec4 print=texture(art,st);
-        float glint=clock.w*fall(p-orb.xz,31.);
-        if (sink.w>0.) {
-          vec3 gap=sink.xyz-eye; float d=length(cross(gap,V));
-          print.a*=smoothstep(sink.w*2.2,sink.w*3.9,d);
-          if (d<sink.w*2.15) discard;
-        }
-        float banks=fall(vec2(abs(p.x)-299.,0.),15.);
-        float sheen=stripe(R.x+.27*R.z-.47,.066)+.42*stripe(R.x+.27*R.z-.34,.017);
-        vec3 wash=honey*fall(p-vec2(-130.,860.),66.)+ice*fall(p-vec2(85.,775.),52.)+
-          vec3(1.,.18,.04)*fall(p-vec2(95.,985.),57.);
-        vec3 paint=print.rgb*(.41+.67*power);
-        vec3 reflected=(wash*.18+ice*banks*.23+violet*sheen*.062)*power+
-           vec3(1.,.63,.16)*glint*.7+vec3(.14,.3,.52)*rim*.35;
-        alpha=clamp(print.a+max(reflected.r,max(reflected.g,reflected.b)),0.,1.);
-        pixel=vec4((paint*print.a+reflected)/max(.001,alpha),alpha);
-        return;
-      }
-      if(mode==8){
-        // Pattern of radial grooves in the rings, including the planet's shadow.
-        float r=length(local.xz);
-        vec3 sun=normalize(vec3(-.45,.8,-.42));
-        vec3 v=local;
-        float eclipse=dot(v,sun)<0. ? smoothstep(40.,56.,length(v-sun*dot(v,sun))) : 1.;
-        if(r<68.||r>120.||abs(r-98.)<2.1||abs(r-78.)<.8) discard;
-        vec3 gold=mix(vec3(.55,.28,.14),vec3(1.,.88,.62),.5+.4*sin(r*.31)+.1*sin(r*2.7));
-        col=(gold*(.66+.35*eclipse)+.12*room(R)+honey*.36*stripe(r-118.,1.5))*(.47+.62*power);
-        pixel=vec4(col,.83); return;
-      }
-      if(mode==9 && w.y<0.) discard; // mechanical targets rising from their slots
-      if(sink.w>0.) {
-        vec3 toHole=sink.xyz-w;
-        float d=dot(toHole,V);
-        if(d>0. && length(toHole-d*V)<sink.w) discard;
-      }
-      vec3 S=normalize(vec3(-.48,.82,-.38));
-      float light=max(0.,dot(N,S));
-      float metal=finish.x, gloss=finish.y, strength=finish.z, emit=finish.w;
-      vec3 flash=vec3(1.,.88,.65)*clock.w*spot(orb+vec3(0.,10.,0.)-w,.00024);
-      if(mode==2 || mode==3 || mode==4) {
-        vec3 dir=normalize(local);
-        vec2 uv=vec2(atan(dir.x,dir.z)/TAU+.5,acos(clamp(dir.y,-1.,1.))/3.14159265);
-        vec3 land=texture(art,uv).rgb;
-        if(mode==2) {
-          // Cloud bands and a sunlit atmospheric limb, on real spheres.
-          float clouds=sin(uv.y*117.+sin(dir.z*12.+dir.x*13.)*.95);
-          col=land*(.93+.07*clouds)*(.29+light*(.43+power*.61)+emit);
-          col+=base.rgb*(.33+power*.58)*rim+vec3(.09,.17,.38)*pow(1.-light,4.)*.26;
-          col+=flash*.35+pow(max(0.,dot(R,S)),54.)*.27;
-          pixel=vec4(col,1.);return;
-        }
-        if(mode==3) {
-          col=land*(.55+.7*light)+room(R)*(.19+.4*rim)+vec3(.2,.09,.03);
-          col+=honey*pow(rim,.53)*.67;
-        } else col=room(R)*1.2+.18*land+vec3(.07,.08,.10);
-        col+=vec3(1.,.96,.82)*pow(max(dot(R,S),0.),18.)*1.5;
-        pixel=vec4(col,1.);return;
-      }
-      // Satin blue lacquer, red flipper inserts, anodised metal and clear caps.
-      vec3 env=room(R);
-      if(mode==1) {
-        float x=abs(w.x);
-        float rail=smoothstep(290.,303.,x);
-        float len=mod(w.z+70.,144.444);
-        float joint=stripe(len-4.,1.5)+stripe(len-140.,1.5);
-        float stripe1=stripe(w.y+17.,2.)+stripe(w.y+24.,.7)+stripe(w.y+109.,1.8);
-        float fin=stripe(mod(w.z+1.6*w.y,44.)-22.,3.)*step(-97.,w.y)*step(w.y,-40.);
-        float pcb=rail*clamp(stripe1+fin*.34+joint*.67,0.,1.);
-        col=mix(vec3(.06,.095,.275),vec3(.105,.19,.46),clamp(N.y+.3,0.,1.));
-        col=mix(col,honey,pcb);
-        if (w.z>1190. && x>279.) {
-          float rib=stripe(mod(w.y+14.,28.)-14.,1.1);
-          col+=vec3(.14,.20,.26)*rib;
-        }
-      }
-      if(mode==13) {
-        // The nine contacts in the key switch close around the spindle
-        // during the turn. At full power they settle to a steady warm gold.
-        vec2 p=w.xz-vec2(-25.,-38.);
-        float r=length(p);
-        float a=atan(p.x,p.y)/TAU+.5;
-        float ticks=stripe(fract(a*36.)-.5,.07);
-        float pad=stripe(fract(a*9.)-.5,.26);
-        float powerOn=smoothstep(a-.08,a+.04,smoothstep(6.4,7.95,t)*1.18-.09);
-        if(r>24. && r<32.) {
-          col*=.33+.65*ticks;
-          col+=stripe(r-27.5,1.56)*pad*mix(vec3(.11,.22,.4),vec3(1.,.63,.14),powerOn);
-        }
-        if(r>16. && r<21.5) col*=.21;
-      }
-      if(mode==10 && local.y>23.) {
-        float chevron=abs(mod(local.x-.7*abs(local.z),16.)-8.);
-        col=mix(col,vec3(1.,.85,.48),stripe(chevron,1.35)*smoothstep(9.,16.,local.x));
-      }
-      vec3 key=vec3(.46,.48,.69)*(.27+.39*power)+light*vec3(.99,.92,.78)*(.24+.52*power);
-      vec3 albedo=col;
-      col*=key*(1.-.61*metal)+emit*.84;
-      if (metal>.25) {
-        float y=R.y+.13*R.x;
-        vec3 reflected=mix(vec3(.021,.037,.13),vec3(.66,.78,.96),smoothstep(-.08,.04,y));
-        reflected*=1.-.53*smoothstep(.18,.64,y);
-        reflected+=honey*stripe(y+.23,.043)+vec3(.91,.96,1.)*stripe(y-.12,.039);
-        col+=metal*reflected*albedo*.75;
-      }
-      col+=albedo*flash*.54;
-      col+=ice*.17*power*spot(abs(w)-vec3(307.,40.,abs(w.z)),.0003);
-      float spec=pow(max(0.,dot(R,S)),max(8.,gloss));
-      col+=env*mix(vec3(.78,.89,1.),albedo,metal)*(.08*strength+.32*metal+.25*rim);
-      col+=spec*.66*strength*vec3(1.,.97,.91);
-      col+=rim*vec3(.19,.36,.62)*(.18+strength*.28);
-      col+=spot(w-sink.xyz,.000019)*vec3(1.,.4,.08)*min(1.,sink.w*.06);
-      if(mode==14){
-        vec2 p=local.xz;
-        float h=length(p);
-        col+=stripe(h-12.,.36)*vec3(.85,.53,.28)+stripe(h-8.,.38)*honey;
-      }
-      if(mode==11) {
-        col=env*.62+mix(vec3(.07,.17,.41),ice,rim)*.55+spec;
-        alpha=min(.94,.14+rim*.68+env.b*.17);
-      }
-      col=col/(1.+max(col-.74,vec3(0.))*.59);
-      pixel=vec4(col,alpha);
-    }`;
-
-  // Submit the kit's solids directly. Static models keep a buffer after the
-  // second use. Fleeting meshes (a bending spring, a stretching ship) share
-  // a stream buffer instead of allocating a GPU resource every frame.
-  function machineGL(canvas,gl) {
-    const msaa=gl.getContextAttributes().antialias;
-    const pixels=msaa?(LITE?680000:1650000):(LITE?312000:864000);
-    const program=gl.createProgram();
-    for (const [type,text] of [[gl.VERTEX_SHADER,tableVertex],[gl.FRAGMENT_SHADER,tableFragment]]) {
-      const shader=gl.createShader(type);
-      gl.shaderSource(shader,text); gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
-      gl.attachShader(program,shader); gl.deleteShader(shader);
-    }
-    gl.linkProgram(program);
-    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
-    const u={};
-    for(const id of ['rotation','view','place','lens','eye','orb','base','finish','clock','sink','mode'])
-      u[id]=gl.getUniformLocation(program,id);
-    u.progress=gl.getUniformLocation(program,'progress[0]');
-    const stream=gl.createBuffer(), cache=new WeakMap(), pictures=new WeakMap();
-    const mat3=m=>[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]];
-    const zero=[0,0,0], quad={V:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],F:[{v:[0,1,2,3],n:[0,0,-1]}]};
-    const sphere=model.ball(1,steelM,LITE?28:48,LITE?16:28);
-    const halo=model.surface((x,y)=>{const a=x*tau,r=68+52*y;return [r*cos(a),0,r*sin(a)];},LITE?64:100,1,goldM);
-    const opaque=[],glass=[];
-    let cam, extentX, extentY, stage;
-    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-    const toRGB=(hex)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-
-    function geometry(M) {
-      let mesh=cache.get(M);
-      if(mesh) {
-        if(!mesh.buffer) {
-          mesh.buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
-          gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);
-          mesh.data=null;
-        }
-        return mesh;
-      }
-      const groups=new Map();
-      for (const f of M.F) {
-        if(!f.v || f.v.length<3) continue;
-        let a=groups.get(f.m);
-        if(!a) groups.set(f.m,a=[]);
-        const point=j=>{
-          const p=M.V[f.v[j]], N=f.n || f.N[j];
-          a.push(p[0],p[1],p[2],N[0],N[1],N[2]);
-        };
-        for (let j=2;j<f.v.length;j++) { point(0); point(j-1); point(j); }
-      }
-      let size=0;
-      for(const a of groups.values()) size+=a.length;
-      const data=new Float32Array(size), ranges=[];
-      let i=0;
-      for (const [material,values] of groups) {
-        data.set(values,i); ranges.push({material,first:i/6,count:values.length/6}); i+=values.length;
-      }
-      mesh={ranges,data}; cache.set(M,mesh); return mesh;
-    }
-
-    function image(pic,live) {
-      let id=pictures.get(pic);
-      if (!id) {
-        id=gl.createTexture(); pictures.set(pic,id); gl.bindTexture(gl.TEXTURE_2D,id);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,live?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-      } else { gl.bindTexture(gl.TEXTURE_2D,id); if (!live) return; }
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pic);
-      if (!live) gl.generateMipmap(gl.TEXTURE_2D);
-    }
-
-    function submit(M,place={},opts={},mode=0,pic=null,override=null) {
-      const mesh=geometry(M), at=place.at || zero, R=place.R || (place.turn?turn(...place.turn):ID);
-      const modelMatrix=mat3(R), scale=place.scale || 1;
-      for (const group of mesh.ranges) {
-        const name=group.material;
-        const m=override || (typeof name==='string'?opts.look?.[name]:name);
-        if (!m) continue;
-        const alpha=m.alpha*(opts.alpha??1)*stage.globalAlpha;
-        if(alpha<=.001) continue;
-        const style=mode || (m===navyM?1:name==='enamel'?10:name==='knob'?14:m.alpha<.5?11:0);
-        const part={mesh,at,modelMatrix,scale,group,m,alpha,style,pic,d:depthKey(cam,at)};
-        if(alpha<.999 || style===7 || style===8 || style===6) glass.push(part); else opaque.push(part);
-      }
-      return [];
-    }
-    function orb(at,r,pic,o) {
-      const q=cam.proj(at);
-      if (!q) return null;
-      const kind=pic===ballTex()?3:pic===chromeTex()?4:2;
-      submit(sphere,{at,R:o.R,turn:o.turn,scale:r},{},kind,pic,
-        {...steelM,c:toRGB(o.air || white).map(x=>x*x),emit:o.emit||0});
-      return {x:q[0],y:q[1],r:r*cam.f/q[2]};
-    }
-    function print(q,pic,mode) {
-      const a=sub(q[1],q[0]), d=sub(q[3],q[0]), n=norm(cross(a,d));
-      submit(quad,{at:q[0],R:mat3([...a,...d,...n])},{},mode,pic,navyM);
-    }
-    function begin(b,P,X,Y,T,on,ball,ballOn,hole,size) {
-      cam=P; extentX=X; extentY=Y; stage=b;
-      const px=min(max(.15,b.getTransform().a),sqrt(pixels/(4*X*Y)));
-      const w=Math.round(2*X*px),h=Math.round(2*Y*px);
-      if(canvas.width!==w || canvas.height!==h) { canvas.width=w;canvas.height=h; }
-      gl.viewport(0,0,w,h);
-      gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      const cy=cos(P.yaw), sy=sin(P.yaw), cp=cos(P.pitch), sp=sin(P.pitch);
-      gl.uniformMatrix3fv(u.view,false,[cy,-sy*sp,sy*cp,0,cp,sp,-sy,-cy*sp,cy*cp]);
-      gl.uniform3fv(u.eye,P.pos);
-      const far=8500;
-      gl.uniform4f(u.lens,P.f/X,P.f/Y,(far+P.near)/(far-P.near),-2*far*P.near/(far-P.near));
-      gl.uniform4f(u.clock,T,on,rise(T,CLICK,CLICK+3),ballOn?1:0);
-      gl.uniform1fv(u.progress,SIGNS.map((_,i)=>litAt(i,T)));
-      gl.uniform3fv(u.orb,ball); gl.uniform4f(u.sink,...hole,size*5.1);
-    }
-    function finish() {
-      let bound=null;
-      const draw=p=>{
-        const {mesh,at,modelMatrix,scale,group,m,alpha,style,pic}=p;
-        if(bound!==mesh) {
-          gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer || stream);
-          if (!mesh.buffer) gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STREAM_DRAW);
-          gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
-          gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
-          bound=mesh;
-        }
-        gl.uniformMatrix3fv(u.rotation,false,modelMatrix);
-        gl.uniform4f(u.place,...at,scale);
-        gl.uniform4f(u.base,sqrt(m.c[0]),sqrt(m.c[1]),sqrt(m.c[2]),alpha);
-        gl.uniform4f(u.finish,m.metal,m.gloss,m.spec,m.emit);
-        gl.uniform1i(u.mode,style);
-        if(pic) image(pic,style===5);
-        gl.drawArrays(gl.TRIANGLES,group.first,group.count);
-      };
-      opaque.forEach(draw);
-      gl.depthMask(false); gl.enable(gl.BLEND);
-      glass.sort((a,b)=>b.d-a.d).forEach(draw);
-      gl.depthMask(true); gl.disable(gl.BLEND);
-      opaque.length=glass.length=0;
-      if (gl.isContextLost()) throw Error('Context lost');
-      stage.drawImage(canvas,-extentX,-extentY,extentX*2,extentY*2);
-      stage=null;
-    }
-    return {begin,submit,orb,print,finish,
-      rings:at=>submit(halo,{at,R:RINGR},{},8),
-      close:()=>gl.getExtension('WEBGL_lose_context')?.loseContext()};
-  }
-
-  // One private context for a run. No context on reduced motion, no renderer
-  // dependencies for other seasons. A lost context leaves the clock running
-  // and the original painter takes over, even halfway through a shot.
-  let table=null, unavailable=false, idle=0;
-  const stopTable=()=>{
-    clearTimeout(idle);
-    const old=table; table=null;
-    old?.close();
-  };
-  function tableForFilm() {
-    if (unavailable || reduced() || !webglPreview) return null;
-    if (!table) {
-      const canvas=document.createElement('canvas');
-      const options={alpha:true,premultipliedAlpha:true};
-      // Ask for MSAA on a hardware device. Allow a smaller single-sampled
-      // surface for an explicit experiment on software-only browsers.
-      const gl=canvas.getContext('webgl2',{...options,antialias:true,failIfMajorPerformanceCaveat:true})
-        || canvas.getContext('webgl2',{...options,antialias:false});
-      if (!gl) { unavailable=true; return null; }
-      try { table=machineGL(canvas,gl); }
-      catch (error) { gl.getExtension('WEBGL_lose_context')?.loseContext(); throw error; }
-      const mine=table;
-      canvas.addEventListener('webglcontextlost',()=>{
-        if (table===mine) { table=null; unavailable=true; }
-      });
-    }
-    clearTimeout(idle); idle=setTimeout(stopTable,5000);
-    return table;
-  }
-  function scene(b,c,P,X,Y,T,o) {
-    let gpu, drawing=false;
-    try {
-      gpu=tableForFilm();
-      drawing=true;
-      if(webglPreview) b.canvas.dataset.renderer=gpu?'webgl2':'canvas';
-      return drawScene(b,c,P,X,Y,T,o,gpu);
-    } catch(err) {
-      if(drawing && !gpu) throw err;
-      unavailable=true; stopTable();
-      console.warn('Kyuranger switched to Canvas.',err);
-      b.canvas.dataset.renderer='canvas';
-      return drawScene(b,c,P,X,Y,T,o,null);
-    } finally { sceneView=null; }
-  }
-
-  function drawScene(b, c, P, X, Y, T, o = {},gpu=null) {
-    sceneView = { gpu, canvas: b, lean: { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a, grain: LITE ? 2 : 1 } };
+  function scene(b, c, P, X, Y, T, o = {}) {
+    sceneView = { canvas: b, lean: { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a, grain: LITE ? 2 : 1 } };
     const pw = rise(T, CLICK + 0.3, CLICK + 3.4), rest = max(1 - 0.8 * rise(T, GONE + 0.4, SCREEN + 0.4), rise(T, SCREEN + 18.8, SCREEN + 20.6)), on = pw * rest, front = lerp(-140, 1400, phase(T, CLICK + 0.5, CLICK + 4.2)), hub = [HOLE[0], 0, HOLE[1]], items = [];
     const open = rise(T, OPEN, OPEN + 3.4) * (1 - rise(T, GONE + 1, GONE + 2.8)), size = 7.6 * rise(T, OPEN + 1.6, OPEN + 7) * (1 - rise(T, GONE + 0.7, GONE + 2.6)), eye = P.pos, ball = ballAt(T), ballOn = T > 30.6 && T < GONE - 0.1 && (T < SINK + 0.7 || T > KICK - 0.1), away = ball[0] < -308;
-    gpu?.begin(b,P,X,Y,T,on,ball,ballOn,[HOLE[0],lerp(-30,46,rise(T,OPEN+1.6,OPEN+6)),HOLE[1]],size);
     // --- space outside, the galaxy under the table, and the dark round it
     full(b, X, Y, fade(b, 0, -Y, 0, Y, '#04051a', '#090b2c', '#050618'));
     if (!benchOff('galaxy')) {
@@ -997,7 +432,6 @@
       b.save(); b.globalAlpha *= lid; for (let i = 0; i < 9; i++) { const u = rise(T, OPEN + i * 0.12, OPEN + 1.7 + i * 0.12), a0 = i * tau / 9, a1 = (i + 1) * tau / 9, am = (a0 + a1) / 2, h = u * 1.75, tip = [HOLE[0] + cos(am) * R0 * (1 - cos(h)), -sin(h) * R0, HOLE[1] + sin(am) * R0 * (1 - cos(h))], e = a => [HOLE[0] + cos(a) * R0, 0.6, HOLE[1] + sin(a) * R0]; if (u >= 1) continue; space.face(b, P, [e(a0), e(am), e(a1), tip], q2 => space.vfade(b, q2, rgba('#5a6ad8', 0.5 * (1 - u * 0.7)), rgba('#222a78', 0.62 * (1 - u * 0.6)), rgba('#a8b8ff', 0.5 * (1 - u))), rgba(goldH, 0.8 * (1 - u)), 1.4); } b.restore();
       b.save(); if (T < GONE) b.globalAlpha *= lid; for (let k = 0; k < 9; k++) star9(b, P, k, T, rest); b.restore();
     }
-    if (gpu && field.length>2) gpu.submit(playGlass(),{},{},7,playPrint());
     // --- shadows on the glass
     const dark = (x, z, r, a) => { if (seen(P, [x, 0, z], r, X, Y)) spill(b, P, [x, 0.9, z], r, black, a, 'source-over'); };
     BUMP.forEach(q => dark(q.at[0] + 12, q.at[1] + 10, q.r * 1.7, 0.5)); dark(moonX(T) + 5, MOONZ + 3, 32, 0.5);
@@ -1008,15 +442,14 @@
       const at = [q.at[0], q.y, q.at[1]]; if (!seen(P, at, q.k + 40, X, Y)) return;
       const hits = HITS.filter(h => h[1] === i).map(h => h[0]), lit = rise(T, hits[0], hits[0] + 0.7) * rest, sink = max(...hits.map(h => gate(T, h - 0.03, h, h + 0.09, h + 0.42))), jolt = hits.reduce((s, h) => s + (T > h ? sin((T - h) * 26) * exp(-(T - h) * 4) * 3 : 0), 0), awake = rise(T, 11.4 + i * 0.5, 13 + i * 0.5);
       put(bumperM[i](), { at: [q.at[0], 0, q.at[1]] }, { cap: mats.glow(tint(tint('#1a1f4a', q.col, 0.35 * awake * rest), light(q.col, 0.35), lit)) }); put(skirtM[i](), { at: [q.at[0], 14 - 10 * sink, q.at[1]] });
-      const p2 = [at[0] + jolt * 0.6, at[1] + jolt, at[2]], d = depthKey(P, p2); if(!i && gpu) gpu.rings(p2); else if (!i) items.push({ d: d + 135, draw: () => saturn(b, P, { ...q, at: [p2[0], p2[2]], y: p2[1] }, T, true) }, { d: d - 58, draw: () => saturn(b, P, { ...q, at: [p2[0], p2[2]], y: p2[1] }, T, false) });
-      items.push({ d: d - 4, draw: () => { const g = planet(b, P, p2, q.r, landTex[i](), { R: mul(i ? turn(0.25, 0, -0.2) : RINGR, turn(0, T * q.spin, 0)), L, air: q.air, airy: 0.9 + lit * 0.9, emit: 0.03 + 0.05 * awake + 0.09 * lit, gloss: i === 2 ? 0.5 : 0 }); if (g && lit > 0) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, g.x, g.y, g.r * 2.2, q.col, 0.34 * lit); b.restore(); } } });
+      const p2 = [at[0] + jolt * 0.6, at[1] + jolt, at[2]], d = depthKey(P, p2); if (!i) items.push({ d: d + 135, draw: () => saturn(b, P, { ...q, at: [p2[0], p2[2]], y: p2[1] }, T, true) }, { d: d - 58, draw: () => saturn(b, P, { ...q, at: [p2[0], p2[2]], y: p2[1] }, T, false) });
+      items.push({ d: d - 4, draw: () => { const g = globe(b, P, p2, q.r, landTex[i](), { R: mul(i ? turn(0.25, 0, -0.2) : RINGR, turn(0, T * q.spin, 0)), L, air: q.air, airy: 0.9 + lit * 0.9, emit: 0.03 + 0.05 * awake + 0.09 * lit, gloss: i === 2 ? 0.5 : 0 }); if (g && lit > 0) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, g.x, g.y, g.r * 2.2, q.col, 0.34 * lit); b.restore(); } } });
     });
-    const mz = [moonX(T), 25, MOONZ], bonk = T > SAVE ? exp(-(T - SAVE) * 5) * 5 * abs(sin((T - SAVE) * 16)) : 0; if (seen(P, mz, 40, X, Y)) items.push({ d: depthKey(P, mz), draw: () => { planet(b, P, [mz[0], mz[1], mz[2] - bonk], 24, moonTex(), { turn: [0.2, 0, -(mz[0] - CX) / 24], L, air: '#cfd8ff', airy: 0.35, emit: 0.05 }); } });
+    const mz = [moonX(T), 25, MOONZ], bonk = T > SAVE ? exp(-(T - SAVE) * 5) * 5 * abs(sin((T - SAVE) * 16)) : 0; if (seen(P, mz, 40, X, Y)) items.push({ d: depthKey(P, mz), draw: () => { globe(b, P, [mz[0], mz[1], mz[2] - bonk], 24, moonTex(), { turn: [0.2, 0, -(mz[0] - CX) / 24], L, air: '#cfd8ff', airy: 0.35, emit: 0.05 }); } });
     // the ships: up in their slots, knocked back and down, or torn out by the hole
     const shipLook = (e, hot) => ({ eye: mats.glow(tint('#3a0a16', hot ? '#ffd0c0' : '#ff3a50', e)), eye2: mats.glow(tint('#3a0a16', '#ff7a5a', e)), trim: mats.paint('#8c1a2c', { emit: 0.12 }) });
     const eyeGlow = (p, r, a) => { const q = P.proj(p); if (q && a > 0) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], r * P.f / q[2], jark, a); b.restore(); } };
-    const inSlot = (at, up, height, list) => { if (up <= 0) return;
-      if(gpu) { sceneView.slot=true; list(-height*(1-up)); sceneView.slot=false; return; } if (up >= 0.999) { items.push(...list(0)); return; } const all = list(-height * (1 - up)), lip = P.proj([at[0], 0, at[1]]); if (!lip) return; items.push({ d: depthKey(P, [at[0], 20, at[1]]), draw: () => { b.save(); b.beginPath(); b.rect(-X * 2, -Y * 3, X * 4, lip[1] + 6 + Y * 3); b.clip(); paint(all); b.restore(); } }); };
+    const inSlot = (at, up, height, list) => { if (up <= 0) return; if (up >= 0.999) { items.push(...list(0)); return; } const all = list(-height * (1 - up)), lip = P.proj([at[0], 0, at[1]]); if (!lip) return; items.push({ d: depthKey(P, [at[0], 20, at[1]]), draw: () => { b.save(); b.beginPath(); b.rect(-X * 2, -Y * 3, X * 4, lip[1] + 6 + Y * 3); b.clip(); paint(all); b.restore(); } }); };
     SLOTS.forEach((s, i) => {
       if (T < 12) return; const j = i - 3, t0 = 92.4 + Z + j * 1.15, tear = i > 2 ? phase(T, t0, t0 + 2.7) : 0; if (tear >= 1 || !seen(P, [s.at[0], 30, s.at[1]], tear > 0 ? 600 : 60, X, Y)) return;
       const up = shipUp(i, T), look = shipLook(on * (0.65 + 0.35 * sin(T * 0.9 + i)) * up), hitT = i < 3 ? SHIPT[i] : 1e9, lean = 0.42 * phase(T, hitT, hitT + 0.1), watch = 0.22 * sin(T * 0.5 + i) * (i > 2 ? 1 : 1 - phase(T, 71, 71.5));
@@ -1033,28 +466,20 @@
     // the plunger, the key and the front of the box
     let plunger;
     if (eye[2] < 330) { const pull = pullAt(T), head = 20 - 62 * pull; if (seen(P, [LANE, 20, 0], 160, X, Y)) { plunger = () => [...faces(b, P, rod(), { at: [LANE, 20, head - 138] }, L, { beams: B, look: { knob: mats.paint('#c9302a', { spec: 0.9 }) } }), ...faces(b, P, spring(-62, head - 4), { at: [LANE, 20, 0] }, L, { beams: B })]; items.push(...plunger()); } if (!lowFront && !noFront) solidFront(); }
-    function solidFront() { b.save(); b.globalAlpha *= frontOn; paint(faces(b, P, apron(), {}, L, { beams: B })); if (lowFront) doorArt().forEach((pic, i) => { b.save(); b.globalAlpha *= i ? on : 1; decal(b, P, [[-250, -136, -88.6], [250, -136, -88.6], [250, 34, -88.6], [-250, 34, -88.6]], pic, { alpha: true, nu: 9, nv: 4, steady: true }); b.restore(); }); if (lowFront) { const z = 20 - 62 * pullAt(T) - 138; paint(faces(b, P, move(lathe([[0, 0], [17, 0], [17, 4], [9, 7], [4, 7]], 22, goldM), { at: [LANE, 20, -88], turn: [-PI / 2, 0, 0] }), {}, L, { beams: B })); solid(join(move(block(5.6, 5.6, -92 - z, steelM, { bevel: 1.6, y: -2.8 }), { at: [LANE, 20, (z - 92) / 2] })), {}); solid(knobM(), { at: [LANE, 20, z] }, { knob: mats.paint('#d9352c', { spec: 0.9, emit: 0.08 }) }); } if (T < 34) paint(faces(b, P, socket(), {}, L, { beams: B })); b.restore(); }
-    function steel(at) { const q = P.proj(at); if (!q) return; const z = P.f / q[2]; planet(b, P, at, BR, chromeTex(), { R: ID, L, gloss: 2.2, emit: 0.2, air: '#dfe8ff', airy: 0.8 }); disc(b, q[0] - 6 * z, q[1] - 8 * z, 3 * z, rgba(white, 0.9)); }
+    function solidFront() { b.save(); b.globalAlpha *= frontOn; paint(faces(b, P, apron(), {}, L, { beams: B })); if (lowFront) doorArt().forEach((pic, i) => { b.save(); b.globalAlpha *= i ? on : 1; pin(b, P, [[-250, -136, -88.6], [250, -136, -88.6], [250, 34, -88.6], [-250, 34, -88.6]], pic, { alpha: true, nu: 9, nv: 4, steady: true }); b.restore(); }); if (lowFront) { const z = 20 - 62 * pullAt(T) - 138; paint(faces(b, P, move(lathe([[0, 0], [17, 0], [17, 4], [9, 7], [4, 7]], 22, goldM), { at: [LANE, 20, -88], turn: [-PI / 2, 0, 0] }), {}, L, { beams: B })); solid(join(move(block(5.6, 5.6, -92 - z, steelM, { bevel: 1.6, y: -2.8 }), { at: [LANE, 20, (z - 92) / 2] })), {}); solid(knobM(), { at: [LANE, 20, z] }, { knob: mats.paint('#d9352c', { spec: 0.9, emit: 0.08 }) }); } if (T < 34) paint(faces(b, P, socket(), {}, L, { beams: B })); b.restore(); }
+    function steel(at) { const q = P.proj(at); if (!q) return; const z = P.f / q[2]; globe(b, P, at, BR, chromeTex(), { R: ID, L, gloss: 2.2, emit: 0.2, air: '#dfe8ff', airy: 0.8 }); disc(b, q[0] - 6 * z, q[1] - 8 * z, 3 * z, rgba(white, 0.9)); }
     // The mini table and its wires, outside the wall: before the wall when we look from inside, after it from outside.
     function mini() {
       if (!seen(P, [MINI[0], MY, MINI[1]], 260, X, Y) && !(T > OUT - 0.3 && T < 99)) return; const live = rise(T, 80, 82), glow1 = 0.25 + 0.75 * on, list = [], add3 = (M, place = {}, look) => list.push(...faces(b, P, M, place, L, { look, beams: B })), won = rise(T, TOPSTAR, TOPSTAR + 0.8);
-      solid(armM());
-      const border={neon:mats.glow(tint('#20264e',tint('#5ac8ff',gold,won),glow1))};
-      // The hand-painted mini field sits between its tray and its raised rails.
-      if (gpu) paint(meshFaces(b,P,trayM(),{},L,{beams:B,look:border,lean:sceneView.lean}));
-      else solid(trayM(),{},border);
+      solid(armM()); solid(trayM(), {}, { neon: mats.glow(tint('#20264e', tint('#5ac8ff', gold, won), glow1)) });
       // its glass, painted: orbits, stars, the star it is all about
       const fy = MY + 0.2, z1 = P.f / max(60, P.view([MINI[0], MY, MINI[1]])[2]); onFloor(b, P, TRAY.map(([x, z]) => [MINI[0] + (x - MINI[0]) * 0.95, MINI[1] + (z - MINI[1]) * 0.96]), fy, q => fade(b, 0, min(...q.map(p => p[1])), 0, max(...q.map(p => p[1])), '#141a5a', '#1b1046', '#0a0c30'), rgba(gold, 0.5), 1.4 * z1);
       for (let i = 0; i < 34; i++) { const q = P.proj([MINI[0] + (noise(i + 300) - 0.5) * 220, fy, MINI[1] - 150 + noise(i + 301) * 290]); if (q) disc(b, q[0], q[1], (0.5 + noise(i + 302)) * z1, rgba(white, 0.7)); }
       for (const q of [56, 88]) space.ringOn(b, P, MINI[0], MINI[1] + 40, q, rgba('#7fa8ff', 0.4), max(1, 1.3 * z1), fy, 40);
       MOONS.forEach((q, i) => { const k = MHITS.reduce((a, h) => a + (h[1] === i ? rise(T, h[0], h[0] + 0.3) : 0), 0); space.ringOn(b, P, q.at[0], q.at[1], 32, rgba(['#ffb45a', '#5ac8ff', '#c79bff'][i], 0.35 + 0.3 * k), max(1, 2 * z1), fy, 30); });
       for (let i = 0; i < 7; i++) { const x = MINI[0] + (i - 3) * 17, z = 742 - abs(i - 3) * 3, k = rise(T, SIGNS[2].hits[i], SIGNS[2].hits[i] + 0.3); onFloor(b, P, model.star(6.4, 2.9).map(q => [x + q[0], z + q[1]]), fy, tint('#2a3270', '#ffe14a', k), rgba(goldH, 0.5), 0.8 * z1); }
-      if(gpu) {
-        const [x,z]=MINI;
-        gpu.print([[x-128,MY+.5,z-186],[x+128,MY+.5,z-186],[x+128,MY+.5,z+166],[x-128,MY+.5,z+166]],miniArt(),6);
-      }
       add3(trayTop()); add3(moonBase(), {}, { cap: mats.glow(tint('#1a1f4a', '#7fd0ff', 0.3 + 0.7 * live * rest)) });
-      MOONS.forEach((q, i) => { const hop = MHITS.reduce((a, h) => a + (h[1] === i && T > h[0] ? sin((T - h[0]) * 26) * exp(-(T - h[0]) * 5) * 3 : 0), 0), at = [q.at[0], MY + 26 + hop, q.at[1]]; list.push({ d: depthKey(P, at) - 3, draw: () => planet(b, P, at, q.r, [moonTex, landTex[1], landTex[0]][i](), { turn: [0.2, T * (0.3 + i * 0.1), 0.1], L, air: ['#dfe8ff', '#ffb08a', '#ffd9a8'][i], airy: 0.7, emit: 0.07 }) }); });
+      MOONS.forEach((q, i) => { const hop = MHITS.reduce((a, h) => a + (h[1] === i && T > h[0] ? sin((T - h[0]) * 26) * exp(-(T - h[0]) * 5) * 3 : 0), 0), at = [q.at[0], MY + 26 + hop, q.at[1]]; list.push({ d: depthKey(P, at) - 3, draw: () => globe(b, P, at, q.r, [moonTex, landTex[1], landTex[0]][i](), { turn: [0.2, T * (0.3 + i * 0.1), 0.1], L, air: ['#dfe8ff', '#ffb08a', '#ffd9a8'][i], airy: 0.7, emit: 0.07 }) }); });
       const hitS = T > TOPSTAR ? 16 * (1 - exp(-(T - TOPSTAR) * 0.9)) : 0; add3(move(plate(model.star(24, 10.5), 6, 'star', { bevel: 1.6, fan: true }), {}), { at: [MINI[0], MY + 32, 946], turn: [0, hitS, 0] }, { star: mats.paint('#f2c94c', { emit: 0.25 + 0.5 * won, spec: 1 }) });
       const enamel = mats.paint('#d23428', { emit: 0.12, spec: 0.8 }); [0, 1].forEach(i => { const f = lerp(-0.47, 0.46, flipM(T, i)), a = i ? PI - f : f; add3(flipper(), { at: [MINI[0] + (i ? 70 : -70), MY + 2, 690], turn: [0, -a, 0], scale: 0.62 }, { enamel }); });
       for (const q of wires()) if (seen(P, q.mid, 60, X, Y)) add3(q.M);
@@ -1098,26 +523,9 @@
     }
     paint(items);
     if (T < 31 && T > 21) { capsuleShot(b, c, P, X, Y, T, L, B); if (plunger && perchAt(T)[2] > 22) paint(plunger()); }
-    if (eye[2] < 330) { if (lowFront) solidFront(); if (T < 34 && !gpu) keyStand(b, c, P, T, o.key); }
+    if (eye[2] < 330) { if (lowFront) solidFront(); if (T < 34) keyStand(b, c, P, T, o.key); }
     sides.forEach((s, i) => { if (near[i]) { solid(rails[i](), {}, { neon: sideNeon }); paint(late[i]); } });
     if (near[0]) mini();
-    if(gpu) {
-      if (eye[2]<1190) {
-        const print=(x0,x1,y0,y1,z,art,mode=6)=>gpu.print([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]],art,mode);
-        for (const s of sides) {
-          print(s*236-62,s*236+62,52,176,SCR.z-34,hornArt());
-          print(s*311-24,s*311+24,SCR.y0,SCR.y0+SH,SCR.z-25,lampArt(),12);
-        }
-        print(-284,284,SCR.y0+SH+6,SCR.y0+SH+57,SCR.z-26,crownArt());
-      }
-      if (eye[2]<330 && !noFront) {
-        b.save(); b.globalAlpha*=frontOn;
-        gpu.print([[-307,38.2,-65],[253,38.2,-65],[253,38.2,-12],[-307,38.2,-12]],launchArt(),6);
-        b.restore();
-      }
-      gpu.finish();
-      if(eye[2]<330 && T<34) keyStand(b,c,P,T,o.key);
-    }
     if (gala > 0 && gala < 13) starRain(b, P, gala);
     // --- light in the air: the ball's tail, shots, knocks
     if (!benchOff('effects')) {
@@ -1148,7 +556,7 @@
     box(g, 330, 26, 340, 290, fade(g, 330, 26, 330, 316, '#59627f', '#2b3150', '#161a30')); g.strokeStyle = edge; g.lineWidth = 7; g.strokeRect(330, 26, 340, 290);
     for (const x of [415, 585]) { box(g, x - 46, 56, 92, 104, '#0b0d1c'); g.strokeStyle = '#8c96b8'; g.lineWidth = 4; g.strokeRect(x - 46, 56, 92, 104); box(g, x - 5, 72, 10, 66, lit ? '#ff7a3a' : '#04050c'); if (lit) glow(g, x, 105, 46, '#ff7a3a', 0.7); box(g, x - 34, 226, 68, 62, '#05060f'); g.strokeRect(x - 34, 226, 68, 62); }
     g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 30px ' + FONT; g.fillText('1 KEY 1 GAME', w / 2, 193, 300); })));
-  function namePlate(b, P, on) { const z = SCR.z - 26, q = [[-150, 58], [150, 58], [150, 164], [-150, 164]].map(([x, y]) => [x, y, z]); plateArt().forEach((pic, i) => { const a = i ? on : 1; if (a <= 0) return; b.save(); b.globalAlpha *= a; decal(b, P, q, pic, { alpha: true, nu: 4, nv: 2, steady: true }); b.restore(); }); const m = P.proj([0, 108, z]); if (m && on > 0) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 190 * P.f / m[2], gold, 0.16 * on); b.restore(); } }
+  function namePlate(b, P, on) { const z = SCR.z - 26, q = [[-150, 58], [150, 58], [150, 164], [-150, 164]].map(([x, y]) => [x, y, z]); plateArt().forEach((pic, i) => { const a = i ? on : 1; if (a <= 0) return; b.save(); b.globalAlpha *= a; pin(b, P, q, pic, { alpha: true, nu: 4, nv: 2, steady: true }); b.restore(); }); const m = P.proj([0, 108, z]); if (m && on > 0) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 190 * P.f / m[2], gold, 0.16 * on); b.restore(); } }
   function corners(b, P, on) {
     for (const s of sides) { const arc = Array.from({ length: 13 }, (_, i) => archAt(PI / 2 * (i / 12))).map(([x, z]) => [s * x, z]), pts = [...arc, [0, 1198], [s * 304, 1198], [s * 304, ARCH]];
       for (let i = 0; i < 12; i++) { const [a, z0] = arc[i], [a2, z2] = arc[i + 1], far = q => i < 6 ? [s * 304, q] : [q, 1198]; onFloor(b, P, i < 6 ? [arc[i], arc[i + 1], [s * 304, lerp(ARCH, 1198, (i + 1) / 6)], [s * 304, lerp(ARCH, 1198, i / 6)]] : [arc[i], arc[i + 1], [s * lerp(304, 0, (i - 5) / 6), 1198], [s * lerp(304, 0, (i - 6) / 6), 1198]], 42, tint(tint('#141a4c', '#2c3a9c', 0.4 + 0.5 * noise(i)), '#4c5cd0', 0.25 * on)); }
@@ -1181,7 +589,7 @@
     const q = P.proj(at); if (!q) return; const r = BR * P.f / q[2] * s;
     b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], r * (T > SHOT ? 3.6 : 2.7), deepRed > 0.3 ? '#ff3a18' : '#ffcf7a', (T > SHOT ? 0.85 : 0.55) * (1 - deepRed * 0.5)); b.restore();
     if (r > 46 && T < 40) { capsuleBody(b, P, at, R, L, B, 0, s); return; }
-    planet(b, P, at, BR * s, ballTex(), { R, L, gloss: 1.4, emit: 0.34 * (1 - deepRed), air: deepRed > 0.2 ? '#ff4a20' : '#fff2d0', airy: 0.8 });
+    globe(b, P, at, BR * s, ballTex(), { R, L, gloss: 1.4, emit: 0.34 * (1 - deepRed), air: deepRed > 0.2 ? '#ff4a20' : '#fff2d0', airy: 0.8 });
   }
   function capsuleBody(b, P, at, R, L, B, gap = 0, s = 1, twist = 0) {
     const up = app(R, [0, 1, 0]), look = { ...stripeLook(0.42), gem: mats.glow('#ff6a4a') }, back = faces(b, P, cup(), { at: add(at, up, -gap * 0.2), R, scale: s }, L, { beams: B });
@@ -1344,7 +752,7 @@
     const D = dots(), v = P.view([0, (y0 + y1) / 2, SCR.z]); if (v[2] < 60) return;
     if (!benchOff('screen render')) D.show(floor(T * 15), g => T < SCREEN ? board(g, T) : show(g, min(34, T - SCREEN)));
     const px = DOT * P.f / v[2] * (min(innerWidth, innerHeight) / 1000) * min(root.devicePixelRatio || 1, 1.6), big = px > 2.6;
-    if (!benchOff('screen image')) decal(b, P, q, big ? D.pic : D.plain, { alpha: true, nu: 5, nv: 5, steady: true },true);
+    if (!benchOff('screen image')) pin(b, P, q, big ? D.pic : D.plain, { alpha: true, nu: 5, nv: 5, steady: true });
     const m = P.proj([0, (y0 + y1) / 2, SCR.z]); if (m && !benchOff('screen glow')) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, m[0], m[1], 470 * P.f / m[2], '#ff9a34', T < CLICK ? 0.16 : 0.1 + 0.08 * rise(T, SCREEN, SCREEN + 2)); b.restore(); }
   }
 
@@ -1429,7 +837,6 @@
       if (swap > 0) { const o = at(200, 223); place(drawn, o[0] + to.mx * go, o[1] + to.my * go, P.f / o[2] * UNIT, 0, swap * (1 - rise(T, F + 13, F + 14.2))); } else place(drawn, 0, 0, 0.001, 0, 0);
       if (out > 0) for (const q of [b, c]) { q.save(); q.globalCompositeOperation = 'destination-out'; full(q, X * 2, Y * 2, rgba(black, out)); q.restore(); }
     }, undefined, 0, F + 10 - ACT3).finished;
-    stopTable();
   }
 
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land };
