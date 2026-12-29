@@ -145,6 +145,8 @@ Axel, 2026-12-20: "some of the rules can get a 'only if justified in the brainst
 
 #### Quality
 
+- **Integration before accumulation (Axel, 2026-12-29).** When adding a creative idea, revisit the composition, choreography, pacing, camera and how the action affects the environment. Keep the scene’s creative intent. Rebuild as much of the scene as needed, including earlier setup and later consequences. For a purely pictorial pass, enrich the visuals and leave the animation intact.
+- **Integration test.** Does the animation feel as though it was designed with the new addition in mind from the very beginning? If it doesn’t, revisit the staging before calling the work done.
 - **References:** Dekaranger for a rework on the modelled kit ("an upgrade from top to bottom", 2026-12-21), Ohranger for the ending, GoGoFive for a real place in 3D. The Flashman key Axel set as the bar on 2026-12-18 was the version before the current one: `git show 856057e:keys/seasons/flashman.js`.
 - **What the bar means:** depth and camera (vanishing points, banking, parallax), gradients with highlights, many particles, shaded bodies. No flat side views and no stick figures.
 - **Quality before cost and before speed.** "i prefer the better animations than having fewer keys done"; "i prefer quality over performance" (2026-12-21). Don't cut looks for the phone's frame rate. Speed gets its own week later.
