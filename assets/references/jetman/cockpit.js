@@ -1,7 +1,7 @@
 // Optical layer: painted dial faces and visor. Large-scale units are
 // relative to a 1000-unit short edge. The fascia is baked at display scale;
 // the moving glove and key are drawn over it in the 3D pass.
-import {tau,PI,sin,cos,abs,min,max,mix,sat,ease,step,pulse,rand,bell,exp,sides} from './math.js';
+import {tau,sin,cos,abs,min,max,mix,sat,ease,pulse,rand,bell,sides} from './math.js';
 const brass='#ffbc58', mint='#77ffe0', ice='#a9eaff', steel='#607789', ink='#07101b', edge='#0a131c';
 const links=['#ef3634','#39afff','#ffcd42','#ac86ff','#eeffff'];
 let g;
@@ -138,9 +138,9 @@ function needle(x,y,r,v) {
   disc(0,0,9,steel,ink,3);bolt(0,0);
   finish();
 }
-function avionics(t,power,brake) {
+function avionics(t,power,state) {
   g.drawImage(fascia(),-1275,-23.33,2550,966.67);
-  const speed=ease(t,16,26)-.52*bell(t,33,2.1)-.55*bell(t,140,1.3);
+  const speed=ease(t,13,17)-.44*state.check-.27*state.right+.2*state.shear;
   const test=pulse(t,4.3,5.2,5.4,6.7);
   needle(210,139,92,power*(.035+.91*test+speed*(.7+.077*cos(t))));
   needle(223,324,75,power*(.37+.55*test+.24*sin(t*1.43)*speed));
@@ -156,28 +156,89 @@ function avionics(t,power,brake) {
   }
   finish();
   for(let i=0;i<5;i++){
-    const x=(i-2)*32,b=ease(t,4.4+i*.52,4.8+i*.52)*power*(i===1?1-pulse(t,68.68,68.94,78.82,79.55):1);
+    const x=(i-2)*32,b=ease(t,4.4+i*.52,4.8+i*.52)*power*(i===1?1-pulse(t,62.54,62.88,76.8,78.2):1);
     if(b>0){move(x,54);g.globalAlpha*=b;box(-12,-6,24,12,links[i],2);halo(0,0,21,links[i],.56);finish();}
   }
   move(0,0);g.globalAlpha*=power;
-  for(const s of sides)for(let i=0;i<6;i++)if(5-i<1+speed*4+test*4)box(s*65-8,132+i*12,16,7,i<2?brass:mint);
-  const alarm=pulse(t,68.68,68.82,71.43,71.64)+pulse(t,72.5,72.74,74.12,74.52)+pulse(t,134.4,134.81,136.74,137);
-  if(alarm){
-    halo(0,98,186,'#ec2e17',alarm*.61);
-    text(t<72?'02  /  HIT':'BREAK',0,105,18,'#ffd2a2');
-  }else text(t<7?'SELF TEST':t<16?'LAUNCH':brake>.27?'AIR BRAKE':t>137?'OVERSPEED':t>106?'NO SIGNAL':t>53?'INTERCEPT':'FIVE LINK',0,105,17,t>137?'#ff7249':mint);
+  for(const s of sides)for(let i=0;i<6;i++){
+    if(5-i<state.blade(s)*6)box(s*65-8,132+i*12,16,7,s<0&&state.left?'#ff7739':mint);
+  }
+  const alarm=state.shock+pulse(t,62.55,62.8,64,64.41);
+  if(alarm)halo(0,98,159,'#ec2e17',alarm*.68);
+  const label=t>157.52?'EJECT':t>=154?'RELEASE':state.shear?'NO PITCH':state.left?'L / JAM':
+    alarm?'02 / HIT':t<7?'SELF TEST':t<16?'LAUNCH':state.check>.27?'AIR BRAKE':t>53?'INTERCEPT':'FIVE LINK';
+  text(label,0,105,17,state.left||alarm?brass:mint);
   halo(0,161,87,'#33daff',.41);
   finish();
+}
+// Two independent rear views share the lower quarter of the instrument
+// atlas. The canopy carries their geometry, including during ejection.
+function rearView(t,s,state){
+  const roll=state.blade(s),lift=state.release(s);
+  const x=s<0?0:320;
+  g.save();
+  g.beginPath();g.rect(x,448,320,150);g.clip();
+  g.translate(x+160,521);
+  box(-160,-76,320,157,gradient(0,-76,0,74,'#142c60',t>99&&t<144?'#f67656':'#6eadd3','#d8f2fd','#255778','#10182a'));
+  for(let i=0;i<26;i++){
+    const u=(rand(i)+t*.49)%1;
+    line(320*u-160,19+43*rand(i+37),320*u-148,19+43*rand(i+37), '#c7edff88',2);
+  }
+  poly([[-162,59],[147,15],[191,63],[-160,84]],'#ac2027',ink,4);
+  // A white stripe on the red fin makes the missing tail readable even
+  // when the cockpit fills only the short edge of a phone.
+  const torn=ease(t,150.5,151.36);
+  move(-s*(89+42*torn),37-186*torn,torn*s*1.98);
+  poly([[-42,0],[-17,-106],[8,-110],[43,0]],gradient(-24,0,26,0,'#76101a','#ed3d25','#9e1727'),ink,4);
+  poly([[-36,-27],[-32,-44],[18,-82],[22,-65]],'#fff5c5');
+  line(-19,-106,9,-110,brass,6);finish();
+  if(t>149.9&&t<151.39){
+    const k=ease(t,149.9,150.52);
+    move(-s*88,-151+142*k+180*torn,.4+.71*k);
+    box(-116,-14,229,28,'#92282b',2,ink,4);
+    for(let j=-1;j<=1;j++)line(16*j-5,13,16*j+5,-13,brass,8);
+    finish();
+  }
+  const hit=bell(t,150.55,.24);
+  if(hit>.01) {
+    halo(-s*87,12,97,'#ff6918',hit);
+    for(let i=0;i<14;i++){
+      const a=rand(i)*tau,r=22+116*torn*rand(i+32);
+      line(-s*87+cos(a)*r,9+sin(a)*r,-s*87+cos(a)*(r+11),9+sin(a)*(r+11),brass,3);
+    }
+  }
+  if(t>=152) {
+    const hook=ease(t,152,154.05);
+    move(34*s-326*(1-hook)*s,-46-135*lift);
+    poly([[-111,23],[-24,-7],[0,-19],[24,-7],[111,23],[32,16],[0,31],[-32,16]],s<0?brass:'#f5fcff',ink,3);
+    line(0,3,0,54,ice,4);finish();
+  }
+  if(lift<1) {
+    move(s*32,53-roll*58-190*lift,-s*(1-roll)*1.26);
+    g.scale(1,.37+.63*roll);
+    poly([[-51,-43],[32,-54],[48,-27],[40,34],[2,53],[-43,33]],gradient(0,-48,0,49,'#fffadc','#91abcb','#ebfaff','#40546b'),ink,6);
+    line(-44,-23,38,-32,'#c21b22',10);
+    for(let i=0;i<3;i++)line(-27,-6+i*12,28,-11+i*12,ink,7);
+    if(s<0 && state.left){
+      poly([[-49,-34],[-27,-14],[-20,-23],[-4,-3],[-44,8]],'#321321','#ff9e34',4);
+      halo(-29,-12,29,'#ef601d',.72);
+    }
+    finish();
+  }
+  line(-142,76,-80,-75,'#f8ffff3a',8);
+  g.restore();
 }
 let atlas;
 export function instruments(f) {
   if(!atlas){
     atlas=document.createElement('canvas');
-    atlas.width=f.light?640:1024;atlas.height=f.light?448:716;
+    atlas.width=f.light?640:1024;atlas.height=f.light?598:956;
   }
   const old=g;g=atlas.getContext('2d');
-  g.setTransform(atlas.width/640,0,0,atlas.height/448,atlas.width/2,0);
-  avionics(f.time,f.panel.power,f.panel.brake);
+  g.setTransform(atlas.width/640,0,0,atlas.height/598,atlas.width/2,0);
+  avionics(f.time,f.panel.power,f.state);
+  g.translate(-320,0);
+  for(const s of sides)rearView(f.time,s,f.state);
   g=old;
   return atlas;
 }
@@ -198,7 +259,7 @@ function reticle(t,bank,alpha){
   disc(0,0,2.61,m);
   finish();
   text(('000'+Math.floor(498+61*cos(t*.7))).slice(-3),-85,-52,12,m);
-  text(t>137?'PULL':'A / A',86,-52,12,t>137?brass:m);
+  text(t>=150.5?'PULL':'A / A',86,-52,12,t>=150.5?brass:m);
   finish();
 }
 export function overlay(c,f,size) {
@@ -206,16 +267,16 @@ export function overlay(c,f,size) {
   g=c;g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,w,h);
   const u=min(w,h)/1000,W=w/(2*u),H=h/(2*u);
   g.translate(w/2,h/2);g.scale(u,u);g.lineJoin='round';g.lineCap='round';
-  const shake=.88*sin(t*52)+8*bell(t,140.6,.48)*sin(t*46);
-  const power=ease(t,4.2,4.51)*(1-ease(t,149.9,151.7));
-  if(t<153.1) {
-    move(shake*.5,shake+1800*ease(t,152.2,153.1));
+  const shake=.88*sin(t*52)+8*bell(t,150.53,.34)*sin(t*46);
+  const power=ease(t,4.2,4.51)*(1-ease(t,159.7,160.56));
+  if(t<162) {
+    move(shake*.5,shake+1800*ease(t,160.75,162));
     const boot=1-ease(t,5.65,10.4),view=1-ease(abs(f.tilt),.4,1.08);
-    const brake=bell(t,33.1,1.2)+bell(t,140,1.12);
-    const p=mix(H*.57,145,.72)+boot*-289+(1-view)*H+max(0,f.tilt)*118;
+    const look=f.state.mirror;
+    const p=mix(H*.57,145,.72)+boot*-289+look*H*.62+(1-view)*H+max(0,f.tilt)*118;
     const zoom=mix(1,1.6,boot)*(f.portrait?.89:1);
-    const sweep=1800*ease(t,152.2,153.1);
-    f.panel={x:shake*.5-f.head*335,y:p+shake+sweep,k:zoom,W,H,boot,power,brake};
+    const sweep=1800*ease(t,160.75,162);
+    f.panel={x:shake*.5-f.head*W*.9,y:p+shake+sweep,k:zoom,W,H,boot,power};
     if(f.lock && f.lock[2]>0) {
       const x=f.lock[0]*W,y=-f.lock[1]*H,r=33+5*cos(t*7);
       move(x,y,.12*cos(t*4));
@@ -226,21 +287,32 @@ export function overlay(c,f,size) {
       text(Math.round(f.lock[2])+' M',0,-r-6,12,tint);
       finish();
     }
-    move(-f.head*335,p,0,zoom);
-    if(!boot) {
+    move(-f.head*W*.9,p,0,zoom);
+    if(!boot&&look<.01&&abs(f.head)<.72) {
       move(0,-146);reticle(t,f.bank,power*.81);finish();
     }
     finish();
-    if(t>138&&t<152.5) {
-      g.save();g.globalAlpha=pulse(t,138,139,152,152.5);
-      const warning=t>148?'EJECT':t>141?'BRAKE   /   LOST':'AIR BRAKE';
-      text(warning,0,-161,24,brass);line(-90,-147,90,-147,brass,2);
+    if(t>26&&t<41) {
+      g.save();g.globalAlpha=pulse(t,26,28,38,41);
+      for(let j=0;j<72;j++){
+        const k=(rand(j)+t*.17)%1;
+        const x=W*(2*rand(j+94)-1),y=H*(1-2*k);
+        line(x,y,x+2,y+19,ice+'b0',1.3);
+        disc(x,y,1.4+rand(j)*3.2,'#91dfff77',ice,1.03);
+      }
       g.restore();
+    }
+    const warning=t<72.4?'L BRAKE  /  JAM':t<154?'PITCH  /  FAIL':t<157.43?'GUARDS  /  RELEASE':'EJECT';
+    const alpha=pulse(t,69.73,70.01,72,72.4)+pulse(t,151.88,152.21,159,159.6);
+    if(alpha){
+      g.save();g.globalAlpha=alpha;
+      box(-137,-186,274,38,'#200d10c4',4);
+      text(warning,0,-159,24,brass);line(-126,-147,126,-147,brass,2);g.restore();
     }
     finish();
   }
   // Foam wipes the windscreen at each passage through the sea.
-  for(const a of [106,146]){
+  for(const a of [99,144]){
     const x=t-a;
     if(abs(x)>1.85)continue;
     g.save();g.globalAlpha=.61*bell(x,0,.23);

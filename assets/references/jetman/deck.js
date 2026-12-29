@@ -1,7 +1,8 @@
 // Cockpit hardware. Project the instruments on to their own panel, then fit
 // the milled surrounds, switch guards and ignition in the same local frame.
-import {sin,cos,PI,tau,sides,rot,join,size,ease,mix,point,abs,bell,pulse} from './math.js';
-import {box,model,group,tube,face,oval,strut,alloy,glass,tiles,loop,lamp,silk} from './mesh.js';
+import {sin,cos,PI,tau,sides,rot,join,size,ease} from './math.js';
+import {box,model,group,tube,face,strut,alloy,loop,silk} from './mesh.js';
+import {jam} from './controls.js';
 const black=0x0d1725, white=0xdce8ea, trim=0x728296, blue=0x2a4052, yellow=0xffbd46;
 const mount=model(()=>{
   box([0,-382,53],[639,566,91],black,silk);
@@ -14,7 +15,7 @@ const mount=model(()=>{
     }
     for(let i=0;i<8;i++)box([s*(140+i*15),-18,-4],[10,6,6],trim,alloy);
   }
-  face([[-320,0,0],[320,0,0],[320,-448,0],[-320,-448,0]],white,10,[[0,0],[1,0],[1,1],[0,1]]);
+  face([[-320,0,0],[320,0,0],[320,-448,0],[-320,-448,0]],white,10,[[0,0],[1,0],[1,.75],[0,.75]]);
   for(const [x,y,r] of [[-210,139,92],[210,139,92],[-223,324,75],[223,324,75],[0,161,48]]) {
     const origin=[x,-y,-6],n=48;
     loop(origin,r*.97,8,black,silk,n);
@@ -68,12 +69,14 @@ const arcs=model(()=>{
       if(!(i%2))tube(p,[p[0],p[1],p[2]-19],3,trim,alloy,7);
     }
     strut(path(23*.073),[s*502,-592,-231],29,31,black,silk);
-    group(rot([s*220,339,-64],-s*.2,.11,-s*.28),()=>{
+    group(rot([s*215,319,-46],-s*.12,.062,-s*.17),()=>{
       box([0,15,13],[36,49,12],black);
-      box([0,0,0],[132,53,11],trim,alloy);
-      box([0,0,-6],[128,50,8],black);
-      face([[-59,21,-11],[59,21,-11],[59,-21,-11],[-59,-21,-11]],white,11);
-      for(const k of sides) box([k*58,-25,-9],[8,4,4],yellow);
+      box([0,0,0],[162,72,11],trim,alloy);
+      box([0,0,-6],[156,68,8],black);
+      const u=s<0?0:.5;
+      face([[-74,30,-11],[74,30,-11],[74,-30,-11],[-74,-30,-11]],white,10,
+        [[u,.754],[u+.499,.754],[u+.499,.998],[u,.998]]);
+      for(const k of sides) box([k*68,-34,-9],[8,4,4],yellow);
     });
   }
 });
@@ -128,21 +131,28 @@ export function deck(w,f,depth){
   const yaw=head*.32, jolt=f.jolt||0;
   const frame=rot([x,5000-y,depth],yaw,-.07-.09*boot+.024*sin(3*t),bank*.023+jolt*.06,k);
   w.put(mount,frame);
-  if(H>640||boot>.04) {
-    w.put(footwell,frame);
-    w.put(stick,join(frame,rot([0,-853,-122],0,.18*f.tilt,-sin(bank)*.38)));
+  if(H>640||boot>.04)w.put(footwell,frame);
+  const {grip,pull,lever,right,handoff,mirror}=f.state;
+  const control=(u,v,roll)=>rot([u,5000-v,depth-95],0,0,roll,1.14);
+  if(grip){
+    f.column=control(-82,H+449-(434+.81*(H-500))*grip+pull*93,.06-.18*pull);
+    w.put(stick,f.column);
+  }
+  if(lever||handoff){
+    const s=lever?1:-1;
+    f.lever=control(s*W*.51,H+441-(393+.77*(H-500))*(lever+handoff)+53*right,s*.14);
+    w.put(stick,f.lever);
   }
   for(const s of sides)w.put(sidecar,join(frame,rot([s*521,-119,-65],s*.4,-.11,-s*.22)));
   if(!boot)w.put(combiner,frame);
-  const open=1-ease(t,7,10.6)+ease(t,150,151.1);
+  const open=1-ease(t,4.82,5.85)+ease(t,159.55,160.69);
   if(open<1) {
-    const bow=rot([-head*171,5000+open*H*2.9,depth],head*.12,-open*.38,.016*bank);
-    const canopy=size(bow,W/573,H/475,1);
+    const zoom=1+mirror*(f.portrait?2.38:1.56);
+    const sx=Math.min(W/573,1.8),sy=Math.min(H/475,1.64);
+    const bow=rot([-head*W*.92+mirror*215*sx*zoom,5000+open*H*2.9-mirror*sy*zoom*306,depth],0,-open*.38,.016*bank);
+    const canopy=size(bow,sx*zoom,sy*zoom,1);
     w.put(arcs,canopy);
-    for(const s of sides){
-      const age=t-(s<0?73.51:135.13);
-      if(age>0)w.put(impact,join(canopy,rot([s*298,55,-61],0,0,s*1.37,ease(age,0,.24))));
-    }
+    if(f.state.left)w.put(impact,join(canopy,rot([-289,66,-61],0,0,-1.37,2.36*ease(t,jam,jam+.24))));
   }
   f.lockFrame=join(frame,rot([0,-161,-19]));
   f.socket=[f.lockFrame[0][0],5000-f.lockFrame[0][1],k];

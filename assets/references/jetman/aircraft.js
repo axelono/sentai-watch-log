@@ -1,5 +1,5 @@
-import {sin,cos,abs,tau,PI,sides,rot,join,point,look,lerp,len,sub,size} from './math.js';
-import {model,group,face,box,plate,strut,tube,loop,oval,hull,paint,alloy,glass,lamp,tiles,flame,rgb} from './mesh.js';
+import {tau,PI,sides,rot,join,point,look,lerp,len,sub,size} from './math.js';
+import {model,group,face,box,plate,strut,tube,loop,oval,hull,paint,alloy,glass,lamp,tiles,rgb} from './mesh.js';
 
 const steel=0x91aabd,white=0xe2e5dc,dark=0x18283e,jet=0x0b1224,silver=0xc9e3eb,gold=0xffad32;
 export const colours=[0xe52525,0x2265da,0xffb411,0x282435,0xf4f4ee];
@@ -31,8 +31,20 @@ const jets=colours.map((col,i)=>model(()=>{
   const trim=i===4?0xed5555:i===3?0xd59fff:white;
   hull([[-6.3,.68,.57],[-4.4,1.36,.94],[1.9,1.59,1.12],[4,.95,.63],[length,.08,.086,-.37]],col,tiles);
   hull([[-5,.88,.46,-.6],[3,1.09,.67,-.56],[length-.83,.16,.14,-.4]],dark);
-  hull([[-2,.94,.35,.93],[.3,1,1.12,.91],[2,.92,1.14,.85],[4.4,.29,.32,.64]],jet,glass,14);
-  for(const [z,k,y] of [[.24,1.02,.94],[2,.93,.91]])group(rot([0,y,z],0,.17),()=>loop([0,0,0],k,.072,steel,alloy,12,0,PI));
+  // Red is seen only after the seat and canopy have separated.
+  if(i===0){
+    box([0,1.09,.75],[1.59,.15,3.66],0x0b1020,alloy);
+    for(const s of sides){
+      strut([s*.82,1.23,-1.14],[s*.68,1.17,2.66],.094,.089,steel,alloy);
+      for(let n=0;n<6;n++)box([s*.76,1.28,-.74+n*.56],[.092,.03,.17],gold);
+      strut([s*.71,1.11,-.81],[s*.69,1.58,-1.21],.13,.13,dark);
+    }
+    box([0,1.21,2.35],[1.34,.36,.37],dark);
+    for(let n=0;n<5;n++)box([n*.22-.44,1.31,2.14],[.15,.061,.047],n===2?gold:exhaust,lamp);
+  }else{
+    hull([[-2,.94,.35,.93],[.3,1,1.12,.91],[2,.92,1.14,.85],[4.4,.29,.32,.64]],jet,glass,14);
+    for(const [z,k,y] of [[.24,1.02,.94],[2,.93,.91]])group(rot([0,y,z],0,.17),()=>loop([0,0,0],k,.072,steel,alloy,12,0,PI));
+  }
   for (const s of sides) group(rot(),()=>{
     const W=wing*s, tip=[W,sweep];
     const wingPlate=(points,y,h,c,m=0,inset=1)=>plate(points.map(([x,z])=>[x*s,z]),y,h,c,m,inset);
@@ -51,7 +63,18 @@ const jets=colours.map((col,i)=>model(()=>{
       box([0,.92,-2.04],[.52,.14,1.61],jet);
       for(let k=0;k<6;k++)box([0,1.01,-2.72+k*.25],[.53,.044,.091],steel,alloy);
       group(rot([0,.44,-2.4],0,0,-s*(i===3?.74:.4)),()=>{
-        const height=[2.3,2.9,1.46,2.9,2.45][i];
+        if(i===0){
+          // Match the stump in both mirrors. A ragged lip and the exposed
+          // spar replace the striped fins removed by the lock tooth.
+          box([0,.47,-1.62],[.32,.29,2.46],dark,alloy);
+          for(let k=0;k<7;k++){
+            const z=-2.74+k*.34, h=.24+((k*5)%7)*.081;
+            strut([0,.45,z],[.11*s,.5+h,z-.18],.17,.28,k%3?col:steel);
+            box([.11*s,.51+h,z-.18],[.18,.056,.23],k%2?gold:0xfe4811,lamp);
+          }
+          return;
+        }
+        const height=[0,2.9,1.46,2.9,2.45][i];
         const fin=(v,c)=>face(v.map(([y,z])=>[0,y,z]),c);
         fin([[0,1.86],[height,-1.66],[height,-2.86],[0,-2.76]],col);
         fin([[height,-1.66],[height+.36,-2.07],[height+.36,-2.82],[height,-2.86]],trim);
@@ -60,8 +83,8 @@ const jets=colours.map((col,i)=>model(()=>{
       });
     });
     engine(x,-.12,-6.08,.74,exhaust);
-    wingPlate([[.4,-3.28],[4.01,-6.08],[3.88,-6.72],[.68,-5.73]],.16,.21,col);
-    wingPlate([[2.8,-5.14],[4.01,-6.09],[3.92,-6.51],[2.7,-5.61]],.19,.22,trim);
+    if(i!==0)wingPlate([[.4,-3.28],[4.01,-6.08],[3.88,-6.72],[.68,-5.73]],.16,.21,col);
+    if(i!==0)wingPlate([[2.8,-5.14],[4.01,-6.09],[3.92,-6.51],[2.7,-5.61]],.19,.22,trim);
     const tipY=i===4?1.5:.48;
     strut([W-s*.42,.18,sweep-.58],[W,tipY,sweep-1],.18,.43,trim);
     tube([W,tipY,sweep-1.33],[W,tipY,sweep+.48],.112,dark,alloy,7);
@@ -107,4 +130,29 @@ export function hunter(w,f,k=1) {
   const center=point(f,[0,.1,-4.9]);
   w.sprite(center,9*k,8*k,0xff197d,.92);
   w.sprite(center,21*k,.46*k,0xff2999,.85);
+}
+
+// The low ambusher has a split nose, a square jaw and two eyes. It stays
+// head-on across both attacks. The swept pursuer is seen from behind.
+const fork=model(()=>{
+  for(const s of sides){
+    const panel=(pts,y,h,col)=>plate(pts.map(([x,z])=>[s*x,z]),y,h,col,alloy,.94);
+    panel([[0,2],[4,5],[10,1],[8,-6],[3,-4],[0,-6]],0,1.4,0x281932);
+    panel([[2,4],[7,8],[11,5],[12,0],[7,2]],.19,.81,0x94184e);
+    strut([s*1,1,0],[s*7,4,-3],1.3,2,0x992961,alloy);
+    strut([s*7,4,-3],[s*11,5,2],1.1,1.6,0x5f274c,alloy);
+    strut([s*7,4.8,-3],[s*11,5.8,2],.14,.19,0xff8371,lamp);
+    tube([s*2,0,-4],[s*2,0,6],1.52,0x424269,alloy,12,1.22);
+    tube([s*2,0,6],[s*2,0,6.4],.97,0x200724,paint,12);
+    tube([s*2,0,6.4],[s*2,0,6.5],.68,0xff4331,lamp,12);
+    for(let j=0;j<4;j++)box([s*(5+j),.9,3.31-j*.42],[.37,.26,1.96],0xff606c,lamp);
+  }
+});
+export function gunship(w,f,charge){
+  w.put(fork,f);
+  for(const s of sides){
+    const muzzle=point(f,[s*2,0,6.6]);
+    w.sprite(muzzle,4+5*charge,4+5*charge,0xff4154,.94);
+    w.sprite(muzzle,12+19*charge,.35+charge*.26,0xffb570,.55+.4*charge);
+  }
 }

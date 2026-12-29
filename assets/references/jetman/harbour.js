@@ -1,6 +1,5 @@
-import {sin,cos,tau,PI,sides,rand,rot,join,point,size,look,add,mul,sub,lerp,step,ease,pulse,mix,abs,min,max,exp,floor} from './math.js';
-import {model,group,box,plate,strut,tube,oval,loop,face,paint,alloy,glass,lamp,stone,windows,deck,tiles,rgb} from './mesh.js';
-import {beam,bar,streak} from './aircraft.js';
+import {sin,cos,tau,sides,rand,rot,point,size,add,ease,abs,floor} from './math.js';
+import {model,group,box,plate,strut,tube,oval,loop,face,alloy,glass,lamp,stone,windows,tiles} from './mesh.js';
 
 const steel=0x8aa0ae,iron=0x384959,stoneBlue=0x344057,deep=0x172835,gold=0xfcc15d,red=0xbb3520,white=0xe3e9e8,ice=0x82e9ff;
 function tower(p,h){
@@ -9,72 +8,6 @@ function tower(p,h){
     for(let j=0;j<3;j++)box([0,h*(.88-j*.13),0],[h*(.26+j*.09),.13,.31],white);
     oval([0,h,0],[.26,.27,.26],0xff4b29,lamp,7,4);
   });
-}
-
-const hangar=model(()=>{
-  box([0,-3,154],[58,1,395],0x485263,deck);
-  for(const s of sides){
-    for(const x of [2.1,11.7,24.1]) box([s*x,-2.46,154],[.17,.05,390],x===2.1?gold:white);
-    box([s*1.48,-2.428,154],[.24,.071,390],deep);
-    box([s*28,6,8],[1,20,72],deep,tiles);
-    box([s*19,14,8],[19,1,72],deep);
-    box([s*12,9,9],[.42,.44,72],steel);
-    for(let i=0;i<10;i++){
-      const z=i*6-9;
-      box([s*23,2,z],[.58,19,.74],iron,alloy);
-      strut([s*23,7,z],[s*14,13,z],.74,.83,iron);
-      box([s*17,10.1,z],[4,.1,.57],ice,lamp);
-      box([s*24,2,z],[.76,.32,4.4],0x62ecff,lamp);
-      box([s*26,1,z],[.21,4.4,5.1],0x415878,tiles);
-      for(let k=0;k<4;k++)box([s*25.85,4,z+k-1.5],[.14,1,.87],0xd2efff,lamp);
-    }
-    for(let j=0;j<37;j++){
-      const z=j*9.3;
-      box([s*5,-2.4,z],[.46,.08,5.9],white);
-      box([s*7.4,-2.32,z],[.35,.12,1.6],ice,lamp);
-      box([s*27,-1.82,z],[.42,1.4,6.6],iron,alloy);
-      box([s*27,-.86,z],[.5,.31,1.84],gold,lamp);
-      strut([s*13,-2.39,z],[s*22,-2.39,z-4],.63,.08,0xbabcb3);
-      if(j%3===0) strut([s*.48,-2.35,z],[s*3.35,-2.35,z-3.8],.46,.11,gold);
-    }
-    for(let i=0;i<7;i++){
-      box([s*24,0,83+i*33],[7,4,16],iron,tiles);
-      box([s*24,2.2,83+i*33],[7.3,.49,16.4],deep);
-      box([s*24,2.48,83+i*33],[4,.14,11],0x5d87a7,glass);
-    }
-  }
-  box([0,14,8],[58,1.2,70],0x212d3c,deck);
-  for(let i=0;i<9;i++){
-    box([0,12.3,5*i],[34,.7,.48],iron);
-    for(const s of sides)box([s*7,11.85,5*i],[7,.23,.27],0xcfeeff,lamp);
-  }
-  box([-31,9,113],[12,21,33],0x8a9599,tiles);
-  box([-31,21,113],[17,6,37],0x304058,glass);
-  box([-31,24.3,113],[19,1,39],white);
-  tower([-31,25,105],22);tower([-31,25,117],28);
-  oval([-31,28,125],[3,3,3],white,paint,10);
-});
-
-const shutter=model(()=>{
-  box([0,5,0],[25,17,1],0x485875,tiles);
-  for(const s of sides)box([s*12.1,5,-.62],[.48,16,.31],gold,lamp);
-  for(let j=0;j<6;j++){
-    box([0,-1+2.46*j,-.64],[23,.34,.45],iron,alloy);
-    for(const s of sides)strut([0,-1+2.46*j,-.91],[s*9,1.42+2.46*j,-.91],.44,.26,steel,alloy);
-  }
-  for(let i=0;i<9;i++)strut([-11+i*2.6,1.8,-1.2],[-9.9+i*2.6,3.6,-1.2],.77,.16,gold);
-});
-export function runway(w,t) {
-  const s=rot([0,86,0]);
-  w.put(hangar,s);
-  for(const k of sides){
-    w.put(shutter,rot([k*(12.5+26*ease(t,7,12)),86,39]));
-    for(let i=0;i<19;i++){
-      const b=[k*7.4,83.7,19*i];
-      w.sprite(b,3,2,ice,.75);
-      if(i<7)w.sprite([k*7,97.5,i*5],9,4,0x70bfff,.55);
-    }
-  }
 }
 
 const ridge=Array.from({length:5},(_,id)=>model(()=>{
@@ -172,14 +105,14 @@ const freighter=far=>model(()=>{
 });
 const cargo=freighter(false),offshore=freighter(true);
 const boat=model(()=>{
-  plate([[-2.6,-7],[2.6,-7],[2.81,4],[0,9],[-2.81,4]],.46,2.9,0x9a241b);
+  plate([[-2.6,-7],[2.6,-7],[2.81,4],[0,9],[-2.81,4]],.46,2.9,0xe99118);
   plate([[-2.7,-7],[2.7,-7],[2.87,4],[0,9],[-2.87,4]],1.9,.33,white);
   box([0,3.2,-.6],[4.23,2.34,5.2],0xfab722);
   box([0,4.71,-.6],[4.39,1.21,5.36],0x112934,glass);
   box([0,5.5,-.6],[5,.46,5.86],white);
   tower([0,5.65,-.6],6.2);
   strut([0,6,0],[0,9,-7],.22,.22,steel);
-  face([[0,11,0],[0,10.9,-5.4],[0,9.8,0]],0xff4024);
+  face([[0,11,0],[1.5,10.9,-5.4],[0,9.3,0]],0xff3024,lamp);
   for(const s of sides){
     loop([s*1.4,3,-3.26],.56,.21,0xff5844,0,12);
     for(let i=0;i<6;i++)oval([s*2.7,1.46,i*1.64-5],[.39,.45,.55],deep,0,6,4);
@@ -209,7 +142,7 @@ export function port(w,f,light) {
       const p=[x*s,-12,i*700+rand(k+5)*250];
       if(w.visible(p,1280))w.put(ridge[(i+1000)%5],size(rot(p,k),800,490+rand(k+11)*780,1010));
       if(i>=6 && i<20)for(let j=0;j<3;j++){
-        const a=[s*(328+rand(k*8+j)*89),0,700*i+j*221];
+        const a=[s*((s>0?428:328)+rand(k*8+j)*89),0,700*i+j*221];
         if(w.visible(a,251))w.put((abs(a[2]-z)>1200?district:skyline)[(i+j)%6],rot(a));
         if(!light){
           const b=add(a,[s*217,0,18]);
@@ -222,7 +155,7 @@ export function port(w,f,light) {
       }
     }
   }
-  for(const zz of [3510,7090,8840,11800]) if(w.visible([0,80,zz],720))w.put(arch,rot([0,0,zz]));
+  if(w.visible([304,84,13394],744))w.put(arch,rot([304,0,13394]));
   for(let j=0;j<48;j++){
     const k=j*7,i=floor(z/525)-23+j;
     const a=[(i%2?1:-1)*(610+rand(i)*530),0,i*525+rand(i+128)*310];

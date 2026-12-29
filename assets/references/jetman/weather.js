@@ -1,17 +1,17 @@
 // The rising sea leaves water in the air in the first two acts. The arrest
 // of the rotating sky reverses every drop in the third.
-import {PI,tau,rand,cos,sin,abs,max,min,pulse,bell,ease,mix,step,exp,rot,add,point,join,norm,sub} from './math.js';
+import {PI,tau,rand,cos,sin,min,pulse,bell,add,point} from './math.js';
 import {beam} from './aircraft.js';
 
 export function weather(w,f){
   const {time:t, camera:C,light}=f;
   const vortex=pulse(t,191.7,198.1,201.4,207);
-  const catchMist=bell(t,167.3,1.7), frost=bell(t,106,3.2)+bell(t,146,2.24);
-  const lift=pulse(t,49,55,101,106);
+  const catchMist=bell(t,171.33,1.7), frost=bell(t,99,3.2)+bell(t,144,2.24);
+  const lift=pulse(t,31,48,96,99);
   const down=pulse(t,197.3,203,208.3,215);
   const tail=pulse(t,210,216,223,230);
-  const foam=bell(t,32.7,1.75)+bell(t,83.2,1.46)+bell(t,102.86,1.68);
-  const wing=bell(t,140.65,.75)+bell(t,33,.65);
+  const foam=bell(t,24.1,1.75)+bell(t,80.2,1.46)+bell(t,97.2,1.68);
+  const wing=bell(t,132.33,.75)+bell(t,18.72,.65);
   if(vortex>0) {
     const center=[0,0,13239];
     for(let i=0;i<(light?9:15);i++){
@@ -20,7 +20,7 @@ export function weather(w,f){
       const r=(163+rand(i+312)*148)*vortex;
       const flow=(u)=>{
         const a=spin-2.4*u;
-        return [center[0]+cos(a)*r*(.55+u*.66),85+434*u,center[2]+sin(a)*r*(.55+u*.66)];
+        return [center[0]+cos(a)*r*(.55+u*.66),156+363*u,center[2]+sin(a)*r*(.55+u*.66)];
       };
       for(let j=0;j<18;j++){
         const v=j/18;
@@ -39,11 +39,11 @@ export function weather(w,f){
     }
   }
   // Concentric breaking crests beneath the machine.
-  for(const start of [167.28,181.6,187.6,197.14,201.3,204.4]) {
+  for(const start of [171.38,177.4,181.6,197.14,201.3,204.4]) {
     const d=t-start;
     if(d<0||d>3.3)continue;
-    const p=start===181.6||start===187.6 ? [start===181.6?-24:24,143,13306] : [0,start===167.28?209:12,13222];
-    const r=(start===181.6||start===187.6?22:149)*d;
+    const p=start===177.4||start===181.6 ? [start===177.4?-24:24,143,13306] : [0,start===171.38?209:12,13222];
+    const r=(start===177.4||start===181.6?22:149)*d;
     for(let j=0;j<44;j++){
       const a=tau*j/44;
       const q=add(p,[cos(a)*r,9*d+3*rand(j),sin(a)*r]);

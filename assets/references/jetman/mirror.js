@@ -1,8 +1,8 @@
 // The reverse side of the ocean. A drydock is built around every cog, and
 // the hunters launch from the teeth. The large gills drive the tides.
-import {sin,cos,abs,exp,tau,PI,sides,rand,rot,join,point,look,size,add,mul,lerp,min,max,mix,ease,step,pulse} from './math.js';
-import {model,group,box,plate,strut,tube,oval,loop,face,hull,alloy,glass,lamp,tiles,rgb} from './mesh.js';
-import {beam,hunter} from './aircraft.js';
+import {sin,cos,abs,tau,PI,sides,rand,rot,point,add,min} from './math.js';
+import {model,group,box,strut,tube,loop,alloy,lamp,tiles} from './mesh.js';
+import {beam} from './aircraft.js';
 import {vessel} from './harbour.js';
 const amber=0xffc461, rose=0xff3679, night=0x211941, shell=0x713858, brass=0xd5894b, ice=0x6effff;
 
@@ -54,47 +54,6 @@ const makeCrown=far=>model(()=>{
   });
 });
 const crown=makeCrown(false),farCrown=makeCrown(true);
-const abyssWing=model(()=>{
-  plate([[0,15],[74,22],[93,-3],[52,-26],[0,-21]],0,9,night,tiles,.89);
-  plate([[0,19],[72,27],[99,6],[37,8],[0,12]],1,7,brass,alloy,.91);
-  for(let j=0;j<9;j++) {
-    const x=j*9.3,y=4-j*.14;
-    const z=-76+3*j+13*cos(j*.68);
-    plate([[x,12],[x+8,11],[x+27,z],[x+11,z+12]],y,4.4,shell,alloy,.9);
-    for(const k of sides)strut([x+2,y+k*2.38,5],[x+20,y+k*2.38,z+14],1.2,.48,j%3?rose:amber,lamp);
-    face([[x,2,12],[x+1,0,12],[x+18,1,z-14]],ice,lamp);
-  }
-});
-const abyssBody=model(()=>{
-  hull([[-69,3,3],[-28,19,9],[4,31,13],[21,24,9],[39,2,1]],night,tiles,18);
-  for(const s of sides){
-    strut([s*26,0,18],[s*11,0,39],6,5,brass,alloy);
-    strut([s*24,-2,23],[s*9,-2,38],1.7,2,rose,lamp);
-    for(let j=0;j<6;j++){
-      const x=s*(18-j*2.2);
-      strut([x,-4,16-j*7],[x*1.54,-17,9-j*9],2.36,3.2,brass,alloy);
-    }
-  }
-  oval([0,-5,21],[14,9,12],rose,glass,16,10);
-  loop([0,-5,31],7.8,1.4,rose,lamp,26);
-  oval([0,-5,33],[4.5,5.4,2.7],amber,lamp);
-});
-export function leviathan(w,t,f,k=1,flare=1) {
-  w.put(abyssBody,f);
-  for(const s of sides){
-    const open=sin(t*1.28)*.3+.13;
-    w.put(abyssWing,join(f,size(rot([s*17,1,-1],0,.07,open*s),s,1,1)));
-    let last=point(f,[s*3,0,-38]);
-    for(let j=1;j<=16;j++){
-      const p=point(f,[s*(3+j*.68)+sin(j*.6-t*3)*j*.5,cos(j*.44-t*2)*j*.43,-38-j*7]);
-      beam(w,last,p,(3-j*.15)*k,s===1?rose:ice,.8);
-      last=p;
-    }
-  }
-  const eye=point(f,[0,-5,37]);
-  w.sprite(eye,k*59,k*59,rose,.94*flare);
-  w.sprite(eye,k*139,k*2,amber,flare*.8);
-}
 export function turbine(w,t,p,r,a=0,tilt=0) {
   if(!w.visible(p,r*210))return;
   const f=rot(p,a,tilt,.2*t,r);
@@ -135,12 +94,10 @@ export function reversePort(w,f,light) {
   // The queue of suspended freighters goes up through the lock.
   for(let i=0;i<10;i++){
     const a=i*tau/10+t*.24;
-    const p=[494*cos(a),720+i*51,2140+488*sin(a)];
+    const p=[494*cos(a),670+i*51,1110+488*sin(a)];
     vessel(w,p,-a,PI+.16*sin(t+i),t,.89);
   }
-  for(let i=0;i<3;i++)turbine(w,t*(i%2?1:-1),[0,730+i*224,2140],3.6-i*.35,0,PI/2);
-  for(let i=0;i<3;i++)turbine(w,t*(i%2?-1:1),[0,228,920+310*i],1.23,0,.18*sin(i+t));
-  turbine(w,-t,[0,294,4110],1.45);
+  for(let i=0;i<3;i++)turbine(w,t*(i%2?1:-1),[0,720+i*224,1110],3.6-i*.35,0,PI/2);
   for(let i=0;i<54;i++){
     const p=[(rand(i+37)-.5)*5400,1050+rand(i+86)*780,rand(115+i)*5600];
     w.sprite(p,1610,1180,0xee84bf,.45,1);
@@ -148,11 +105,5 @@ export function reversePort(w,f,light) {
   for(let i=0;i<210;i++){
     const p=[(rand(i)*2-1)*1700,630+rand(i+6)*1500,rand(600+i)*6000];
     w.sprite(p,10+rand(i+10)*40,8,0xf5edff,.74);
-  }
-  // The last dock opens out into a well of daylight.
-  const dist=4110-z;
-  if(dist>0&&dist<2100){
-    w.sprite([0,294,4116],1800,1800,0x5d9fff,.28);
-    w.sprite([0,294,4116],316,316,0xd4ecff,.16+.84*ease(t,142,146),3);
   }
 }

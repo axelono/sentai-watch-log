@@ -1,8 +1,9 @@
+import {controls} from './controls.js';
 // The installed machine at season twelve. Local XY units follow the vector
 // robot drawing, measured upwards from the soles. All limbs are mechanical.
-import {sin,cos,rand,abs,PI,tau,min,max,sides,rot,join,point,look,size,add,sub,len,lerp,mul,step,ease,mix,pulse,bell} from './math.js';
-import {model,group,box,plate,strut,tube,loop,face,oval,paint,alloy,glass,lamp,tiles,rgb} from './mesh.js';
-import {beam,bar} from './aircraft.js';
+import {sin,cos,PI,sides,rot,join,point,look,size,add,sub,len,lerp,ease,pulse,bell} from './math.js';
+import {model,group,box,plate,strut,tube,face,alloy,lamp,tiles,rgb} from './mesh.js';
+import {bar} from './aircraft.js';
 const dark=0x172237,black=0x08121d,steel=0x697f92,silver=0xc4d3de,white=0xf4efdb;
 const red=0xcb2720,blue=0x284ea9,gold=0xff9a29,aqua=0x76eaff;
 export const base=[0,0,13330],ratio=.65;
@@ -106,7 +107,7 @@ export const guard=model(()=>{
     round(s*12,15,-8,1.1,dark);
     round(s*8,-15,-8,.9,white);
   }
-  vents(0,0,-7.9,4,16);
+  vents(0,0,-7.9,3,16);
   for(const s of sides){
     for(let j=0;j<5;j++)round(s*9,1-j*2.54,-8,.47,white);
     strut([s*10,6.5,-8.42],[0,4.5,-8.42],.54,.6,gold,lamp);
@@ -115,6 +116,20 @@ export const guard=model(()=>{
   box([0,-11,-8],[15,1.7,.97],aqua,lamp);
   for(const j of [-1,0,1])box([j*8,1,4],[3,27,4],black,tiles);
 });
+// Serrated break in the upper louvre. The same mesh follows the left
+// assembly off the aircraft, under Gold and onto the hip.
+const torn=model(()=>{
+  front([[-18,11],[-13,6],[-9,10],[-5,3],[0,2],[-5,-3],[-15,-1]],-9.14,.64,black);
+  for(const [a,b] of [[[-17,10],[-13,6]],[[-13,6],[-9,9]],[[-9,9],[-5,3]],[[-5,3],[0,2]],[[0,2],[-6,-3]]]){
+    strut([...a,-9.63],[...b,-9.63],.87,.62,0xff8830,lamp);
+  }
+  for(let i=0;i<4;i++)strut([-11+i*2.52,0,-9.62],[-12+i*3,-2,-11+i*.34],.94,.6,steel,alloy);
+});
+export function blade(w,frame,s,damaged=true){
+  const facing=size(frame,-s,1,1);
+  w.put(guard,facing);
+  if(s<0 && damaged)w.put(torn,facing);
+}
 const palm=model(()=>{
   box([0,0,0],[46,12,45],dark,tiles);
   box([0,6,0],[41,3,41],steel,tiles);
@@ -181,14 +196,28 @@ function limb(w,a,b,r,k=1){
   }
   w.put(joint,rot(a,0,0,0,k));w.put(joint,rot(b,0,0,0,k));
 }
+// One continuous rig at the east pier. The launch cradle and the catch
+// share a wrist transform. The opposite hand stays on the suspension tower.
 export function pose(t){
-  const take=ease(t,160,167), lower=ease(t,168,181), brace=ease(t,190,200), recovery=ease(t,207,217);
-  const h=-26*bell(t,167.8,1.36)-48*brace+41*recovery;
-  const hand=[-112+50*take-37*brace,304+80*take-181*lower+56*recovery+h,-44-112*take-41*lower];
-  const twist=-.32*pulse(t,184,194,197,208)+.12*bell(t,201,2);
-  const core=join(root,rot([0,h,0],twist));
-  const seat=join(root,rot(hand,-.93*ease(t,164,173),-.07-.14*bell(t,167,1.35),.28*(1-take)));
-  return {core,seat,brace,recovery,twist,h};
+  const {asymmetric}=controls(t);
+  const outbound=1-ease(t,17,27), reach=ease(t,144,156), scoop=ease(t,158,170);
+  const brace=ease(t,182.6,186.5),recovery=ease(t,202,213);
+  const lower=ease(t,171,176),stop=bell(t,171.46,.89);
+  const h=-13*stop-48*brace+41*recovery;
+  // Counter the torque with the loaded palm. As the second blade
+  // catches, the wrist swings back across the protected channel.
+  const balance=pulse(t,189.6,194.8,199,212);
+  const hand=[-123+34*outbound+53*scoop-28*brace+85*balance,
+    167+31*outbound+49*reach+159*scoop-182*lower+48*recovery+h+19*balance,
+    -59-120*outbound-64*reach-52*scoop-22*lower-84*balance];
+  const twist=-.24*asymmetric+.064*bell(t,194,1.51);
+  const core=join(root,rot([-19*asymmetric,h,0],twist,0,.083*asymmetric));
+  const seat=join(root,rot(hand,-.27*ease(t,168,176)-.89*balance,-.056-.14*stop-.21*ease(t,180,188),.06*asymmetric));
+  const grip=ease(t,26,35)*(1-ease(t,206,215));
+  const anchor=join(root,rot(lerp([129,212,-50],[231,261,74],grip),0,-1.37,1.44));
+  const fingers=outbound*(.54-.3*pulse(t,5,6,7,8)-.68*ease(t,12.5,14.6))+
+    (1-outbound)*(.32-.49*reach+.39*scoop+.41*stop-.39*recovery);
+  return {core,seat,brace,balance,recovery,twist,h,anchor,grip,curl:fingers};
 }
 export function colossus(w,t,pose){
   const {core,seat,brace,recovery,h}=pose;
@@ -202,11 +231,11 @@ export function colossus(w,t,pose){
     limb(w,hip,knee,6,.82);
     limb(w,knee,point(foot,[0,26,0]),6.6,.96);
     const shoulder=point(core,[s*75,374,0]);
-    const wrist=s===-1 ? seat : join(core,rot([124+brace*36,219+brace*108-recovery*74,-39-brace*80],-.44,-1.32,1.37));
+    const wrist=s===-1 ? seat : pose.anchor;
     const mid=lerp(shoulder,wrist[0],.47);
-    const elbow=add(mid,[s*(s<0?42:24),-29,11]);
+    const elbow=add(mid,[s*(s<0?42+31*pose.balance:24),-29,11]);
     limb(w,shoulder,elbow,6.4,.86);
     limb(w,elbow,point(wrist,[0,0,26]),6,.82);
-    fingers(w,wrist,s===-1?.22+.37*bell(t,168,2)-.45*ease(t,209,214):.3+brace*.79,-s);
+    fingers(w,wrist,s===-1?pose.curl:.29+.61*pose.grip,-s);
   }
 }

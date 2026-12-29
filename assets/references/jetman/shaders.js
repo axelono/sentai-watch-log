@@ -77,7 +77,7 @@ void main(){
  vec2 star=vec2(atan(ray.z,ray.x),asin(ray.y))*151.;
  float shine=n(floor(star)+.5);
  col+=vec3(1.,.88,.71)*step(.96,shine)*(1.-smoothstep(.0,.19,length(fract(star)-.5)))
-        *smoothstep(.12,.54,ray.y)*smoothstep(106.,113.,time)*(1.-smoothstep(142.,146.,time));
+        *smoothstep(.12,.54,ray.y)*smoothstep(99.,105.,time)*(1.-smoothstep(141.,144.,time));
  float d=length(ray-sun);
  vec2 p=ray.xz/(abs(ray.y)+.055);
  vec2 u=p*2.4+vec2(time*.018,time*.025);
@@ -86,15 +86,15 @@ void main(){
  col=mix(col,horizon*.88+daylight*.3,haze*.85);
  col+=daylight*(.014/(d+.01)+.38*exp(-d*12.)+1.45*(1.-smoothstep(.033,.035,d)));
  if(ray.y<-.0001) col=sea(ray,eye-eye.y/ray.y*ray,false);
- if(time>54. && time<61.2 && ray.y>.0001){
+ if(time>44. && time<51. && ray.y>.0001){
    vec3 p=eye+(520.-eye.y)/ray.y*ray;
-   float area=distance(p.xz,vec2(0.,5020.));
-   float r=mix(0.,1870.,smoothstep(54.,59.3,time))+8000.*smoothstep(59.,61.2,time);
+   float area=distance(p.xz,vec2(171.,12906.));
+   float r=mix(0.,1870.,smoothstep(44.,49.,time))+8000.*smoothstep(49.,51.,time);
    float boundary=area-r+fb(p.xz*.006)*106.;
    col=mix(col,sea(ray,p,true),1.-smoothstep(-20.,90.,boundary));
    col+=vec3(.22,.78,1.)*exp(-abs(boundary)*.024);
  }
- if(time>=61.2 && ceiling<15000. && ray.y>.0001){
+ if(time>=51. && ceiling<15000. && ray.y>.0001){
    vec3 pos=eye+(ceiling-eye.y)/ray.y*ray;
    float mask=1.-smoothstep(3000.,8500.,length(pos-eye));
    if(mask>0.) col=mix(col,sea(ray,pos,true),mask*(1.-smoothstep(3500.,9500.,ceiling)));
@@ -158,7 +158,7 @@ in float power;
 out vec4 colour;
 void main(){
  // The submerged throat spans both sides of the waterline.
- bool tunnel=mat==13 || ((abs(time-106.)<3.45||abs(time-146.)<3.45)
+ bool tunnel=mat==13 || ((abs(time-99.)<3.45||abs(time-144.)<3.45)
    && world.y<1600. && distance(eye,world)<560.);
  if(!tunnel && (world.y<-.25 || world.y>ceiling+1.))discard;
  vec3 v=world-eye;
@@ -185,7 +185,7 @@ void main(){
    col=mix(vec3(.02,.025,.17),vec3(.06,.58,.85),sw*sw*1.86);
    col+=vec3(.18,.65,.81)*surf*(.25+.75*sw);
    if(mat==12) {
-     float hole=1.06*smoothstep(53.,57.7,time);
+     float hole=1.06*smoothstep(44.,49.,time);
      if(r<hole)discard;
      col+=vec3(.34,.79,.91)*exp(-abs(r-hole)*34.);
      col*=smoothstep(.01,.58,r);
@@ -195,7 +195,7 @@ void main(){
    vec3 dial=texture(fascia,tex).rgb;
    float gleam=pow(sat(dot(ref,normalize(vec3(-.36,.65,-.78)))),9.);
    col=dial*(.85+.32*daylight+.2*top)+gleam*vec3(.064,.105,.13);
-   col+=vec3(.13,.026,.019)*smoothstep(106.,111.,time)*(1.-smoothstep(143.,146.,time));
+   col+=vec3(.13,.026,.019)*smoothstep(99.,103.,time)*(1.-smoothstep(142.,144.,time));
  }else if(mat==11){
    vec2 s=tex*2.-1.;
    float turn=atan(sun.x,sun.y);

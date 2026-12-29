@@ -1,7 +1,7 @@
 // Cockpit props in a separate near-camera depth range. Dimensions in mm.
 // The second light is the reflection off the sea below the cockpit.
-import {PI,tau,sin,cos,sides,abs,rand,rot,join,size,point,mix,lerp,ease,pulse,step,bell,min,max} from './math.js';
-import {model,face,group,plate,strut,tube,box,oval,loop,alloy,glass,lamp,tiles,silk} from './mesh.js';
+import {PI,sin,cos,sides,abs,rand,rot,join,size,point,mix,lerp,ease,pulse,bell,min} from './math.js';
+import {model,face,group,plate,strut,tube,box,oval,alloy,lamp,tiles,silk} from './mesh.js';
 const leather=0x8997a1, trim=0x927263, seam=0xd7b989, ink=0x111926, pad=0x536376;
 const crimson=0xbb2823, steel=0xbcced4, ivory=0xf8f4df, brass=0xd99835;
 
@@ -134,7 +134,7 @@ const handle=model(()=>{
 export function pilot(w,f,{w:width,h:height},depth){
   const t=f.time, edge=Math.min(width,height),W=500*width/edge,H=500*height/edge;
   const place=(x,y,z=0,yaw=0,pitch=0,roll=0,k=1)=>rot([x,5000-y,depth+z],yaw,pitch,roll,k);
-  if(t<150) {
+  if(t<157.56) {
     const [sx,sy,zoom]=f.socket,a=ease(t,.66,3.18),slide=ease(t,2.38,3.91),turn=ease(t,4,4.68);
     const x=sx+mix(f.portrait?149:252,0,a),y=sy+mix(-197,0,slide),scale=zoom*mix(1.73,.78,slide);
     if(t<7)w.shadowAt(place(x,y)[0],330);
@@ -147,17 +147,22 @@ export function pilot(w,f,{w:width,h:height},depth){
       const p=place(x+scale*20+48+leave*W,y+64+leave*(H+90),-98,.12,.17,.86-.52*turn,.92+.36*(1-a));
       hand(w,p,.54-.38*leave,.78,1,-.61);
     }
-  } else if(t<153.1) {
+    for(const control of [f.column,f.lever])if(control){
+      const side=control[0][0]<0&&control===f.lever?-1:1;
+      const cuff=join(control,rot([25*side,207,-48],side*.3,.24,.4*side,.94));
+      hand(w,cuff,.84,.76,side,-.53);
+    }
+  } else if(t<162) {
     w.put(crest,join(f.lockFrame,rot([0,0,-12],0,0,-1.41,.78)));
-    const j=ease(t,150,151.37),y=H+335-(388+.68*(H-500))*j-189*ease(t,151.52,152.02)+1600*ease(t,152.2,153.1);
+    const j=ease(t,157.56,159.06),y=H+335-(480+.68*(H-500))*j-167*ease(t,159.31,159.95)+1600*ease(t,160.73,161.95);
     w.shadowAt(place(0,y)[0],391);
     w.put(handle,place(0,y,-92));
     for(const s of sides)hand(w,place(s*100,y+12,-136,0,.18,s*.46,.93),j*.84,.83,s,-.61);
-  } else if(t<169) {
+  } else if(t<173.3) {
     for(const s of sides){
-      const u=pulse(t,156.5,157.36,166.58,169);
+      const u=pulse(t,166,166.74,171.42,173.3);
       hand(w,place(s*(W*.65+53*cos(t*2.4)),H+287-(H*.63+197)*u+34*sin(t*4+s),-41,s*.44,.3,s*.36,1.13),
-        .18+.45*bell(t,165.5,1.42),.15,s);
+        .18+.45*bell(t,170.5,1.42),.15,s);
     }
   } else {
     // Raise the glove towards the visor to catch the final glide.

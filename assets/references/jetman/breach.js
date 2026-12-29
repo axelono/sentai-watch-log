@@ -1,8 +1,8 @@
 // The aperture starts edge thin. It peels away from the water, then hinges
 // up over the bridge and spreads into the second sea in the sky shader.
-import {sin,cos,PI,tau,sides,rot,join,size,ease,mix,point,abs,bell,pulse,rand,step,add} from './math.js';
-import {box,model,group,tube,face,strut,alloy,tiles,loop,lamp} from './mesh.js';
-import {leviathan,wakeColumn} from './mirror.js';
+import {sin,cos,PI,tau,sides,rot,join,size,ease,point,abs,pulse,rand,add} from './math.js';
+import {box,model,group,face,strut,alloy,tiles,loop,lamp} from './mesh.js';
+import {turbine,wakeColumn} from './mirror.js';
 import {vessel} from './harbour.js';
 import {beam} from './aircraft.js';
 
@@ -23,13 +23,26 @@ const vane=model(()=>{
 });
 export function breach(w,f) {
   const t=f.time;
-  if(t<44||t>67)return;
-  if(t<60){
-    const opening=ease(t,44,48.4), iris=ease(t,46.5,51.8),hinge=ease(t,53,59.3);
-    const span=opening*(522+104*iris+1018*ease(t,56.5,59.8));
-    const h=.009+.68*iris+.31*hinge;
-    const center=[0,410+110*iris,5020];
-    const frame=size(rot(center,0,1.57*hinge,0,span*.01),1,h,.88);
+  if(t<26||t>55)return;
+  // Let the bow and its vanes sink into the overhead sea as the pilot
+  // looks down again. No cut from a fully visible rotor to clear sky.
+  const drawUp=ease(t,50.2,54);
+  const centre=[171,435+243*drawUp,12906];
+  const tension=pulse(t,28,36.6,41,45);
+  if(tension)for(const s of sides){
+    const foot=[304+s*152,190,13394];
+    for(let j=0;j<19;j++){
+      const a=j/19;
+      const p=[171+s*545*a,435-29*sin(a*PI),12906];
+      const q=foot.map((v,k)=>v+(p[k]-v)*a);
+      w.sprite(q,69,44,teal,tension*.41);
+      beam(w,q,add(q,[s*19,12,-22]),1.26,teal,tension);
+    }
+  }
+  if(t>=34&&t<54){
+    const opening=ease(t,34,38.92),iris=ease(t,37.88,45.84),hinge=ease(t,46,53.16);
+    const span=opening*(551+71*iris+1040*hinge);
+    const frame=size(rot(centre,0,1.57*hinge,0,span*.01),1,.009+.61*iris+.38*hinge,.88);
     if(span>2){
       w.put(port,frame);
       for(let i=0;i<32;i++) {
@@ -38,28 +51,21 @@ export function breach(w,f) {
         w.put(vane,f1);
         const q=point(f1,[0,110,-5]);
         w.sprite(q,67*opening,58*opening,i%2?amber:teal,.66);
-        if(i%2)for(let j=0;j<5;j++) {
-          const d=(t*.47+j*.2+rand(i))%1;
-          const q=point(f1,[0,106-19*d,-12-d*32]);
-          w.sprite(q,18,42,teal,sin(d*PI)*.77);
-        }
       }
     }
-    w.sprite(center,span*2.8,64,teal,.8*(1-iris));
+    w.sprite(centre,span*2.8,64,teal,.8*(1-iris));
+    if(iris>.02)turbine(w,t*1.81,[149,431+287*drawUp,12803],1.19*iris,0,hinge*PI/2);
   }
-  if(t>50){
-    const u=t-50,b=ease(t,50,55.8);
-    const p=[-124+11*u,357+39*cos(u*.68),5050-46*u];
-    if(b>.001)leviathan(w,t,rot(p,PI-.25,.12,.19*sin(u),2.36*b),2.36*b);
+  if(t>38)for(let i=0;i<6;i++){
+    const pos=[182+(i%2?1:-1)*(151+rand(i+9)*190),0,12580+rand(i+64)*367];
+    const rise=ease(t,38+i*.66,47+i*.71);
+    const y=rise*505+138*ease(t,51.8,55);
+    vessel(w,add(pos,[0,y,0]),.7*i,PI*rise,t,.71);
+    if(rise>0&&rise<.98)wakeColumn(w,t,pos,26,y,i);
   }
-  for(let i=0;i<8;i++) {
-    const pos=[(i%2?1:-1)*(139+rand(i+9)*319),0,4530+rand(i+64)*820];
-    const rise=ease(t,47+i*.68,55+i*.71);
-    if(rise>0){
-      const y=rise*490;
-      vessel(w,add(pos,[0,y,0]),.7*i,PI*rise,t,.83);
-      if(rise<.98)wakeColumn(w,t,pos,26,y,i);
-    }
+  if(t>43&&t<54){
+    const k=ease(t,43,53.9);
+    vessel(w,[-220+862*k,494,12484],1.66,PI+.14*sin(t),t,1.21);
   }
 }
 
@@ -82,7 +88,7 @@ const rib=model(()=>{
   });
 });
 export function crossing(w,f){
-  const t=f.time, dt=t-(t<125?106:146);
+  const t=f.time, dt=t-(t<125?99:144);
   if(abs(dt)>3.45)return;
   const u=pulse(dt,-3.45,-1.18,.54,2.87);
   if(u<.001)return;
