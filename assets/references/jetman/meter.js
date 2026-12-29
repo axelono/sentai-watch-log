@@ -34,7 +34,7 @@ export function meter(canvas,light,stamp,actsAt=[47,146]) {
       if(ms>freeze.ms)freeze={ms,t:Math.max(0,t-ms/1000)};
       if(segment.ms>=1000){
         worst.push({...segment,start});
-        worst.sort((a,b)=>b.ms/a.n-a.ms/b.n);
+        worst.sort((a,b)=>b.ms/b.n-a.ms/a.n);
         worst=worst.filter((q,i,seq)=>seq.slice(0,i).every(v=>Math.abs(v.start-q.start)>5)).slice(0,5);
         segment=fresh();
       }
