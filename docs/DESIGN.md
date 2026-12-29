@@ -333,6 +333,12 @@ These rules are for the panels, on top of “The living base”:
 ### Console finish
 The roll-call and the hangar share silver housings with red enamel cheeks. The roll-call tube carries a phosphor illustration for the active season. The sample’s “Preview scenery” selector cycles through all 42 drawings from Denziman to Zenkaiger without changing watch progress. The gallery uses the same drawings. Each scene shows its still composition during an install, with Pause motion, or under reduced motion. Browsing the vault leaves the active season on the tube. The workbench uses the existing key and robot vectors; the stage and its ancestors stay free of transforms and clipping masks.
 
+## Optional arcade
+
+Denziman opens each season-specific experiment. [Short Circuit](../assets/references/short-circuit/index.html) is cabinet 01, a standalone Canvas game based on *Loose in the Lab*. Build the game first. An arcade room inside HQ can come later. Scores and unlocks belong to this browser and never affect watch progress, the robot or the key collection.
+
+Route the spark through copper conductors by rotating and swapping them. Current locks a tile on entry. First Spark gives unlimited planning time. The next seven hand-built boards introduce live current, blown fuses, bonus instruments, accelerators, twin circuits and capacitor-powered Overcharge. The eighth brings them together on the octagonal key. Completing it powers the spine and lights the fallen bulb.
+
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.
