@@ -75,7 +75,7 @@
     return { el, az: a, e, dir: [cos(e) * sin(a), sin(e), cos(e) * cos(a)], col, power: rise(el, -3.5, 5) * (eve ? 1 : 0.95), day: rise(el, -3, 14) * (eve ? 0.62 : 1), eve, low };
   }
   function skyCols(S) {
-    const night = ['#050a20', '#101d48', '#2a3a78', '#5a5a94'], dusk = ['#1d2a66', '#6a4a92', '#e2685c', '#ffbe6c'], dawn = ['#17306e', '#4a68b0', '#c79aa8', '#ffd09a'], day = ['#1557b8', '#3c8ee0', '#8ccbf4', '#e6f5ff'];
+    const night = ['#050a20', '#101d48', '#2a3a78', '#5a5a94'], dusk = ['#101d50', '#664c97', '#f37670', '#ffd07b'], dawn = ['#17306e', '#4a68b0', '#c79aa8', '#ffd09a'], day = ['#1557b8', '#3c8ee0', '#8ccbf4', '#e6f5ff'];
     const a = S.eve ? dusk : dawn, k1 = rise(S.el, -6.5, 0.5), k2 = S.eve ? 0 : rise(S.el, 3, 15);
     return night.map((c, i) => tint(tint(c, a[i], k1), day[i], k2));
   }
@@ -169,6 +169,47 @@
   const seams = s => soft(80, (c, at, o) => { const w = clamp(o.px * 0.004, 0.8, 2.4); for (let j = 0; j < 4; j++) { const v = (j + 0.3 + 0.6 * noise(s + j)) / 4, pts = range(6, i => at(i / 5, clamp(v + 0.09 * (noise(s + j * 7 + i) - 0.5), 0, 1))); line(c, pts, rgba(black, 0.2), w); } });
 
   // ---- The five slabs of the crest. Each is a wedge of the painted hardstand with its own thickness: concrete, gravel, clay, rock. ----
+  // Quartered inlays belong to the moving concrete, including when a slab
+  // tilts nearly vertical. u runs outwards along the fracture.
+  function runwayInlay(seed,r,edge,side) {
+    const joints=jointed(seed,2,2);
+    const trim=soft(18,(c,p,o)=>{
+      const gold=o.ink('#ffd285',.92), dark='#090b1e90';
+      if(edge>=0) {
+        bandOf(c,p,0,0,1,1,wash(c,p(.5,0),p(.5,1),'#fefced56','#f6e8ac08','#080d2b49'));
+        bandOf(c,p,0,side?.02:.80,1,.18,dark);
+        bandOf(c,p,0,side?.02:.9,1,.075,gold);
+      } else if (r>1690) {
+        if(r<2010) {
+          bandOf(c,p,.02,0,.82,1,dark);
+          bandOf(c,p,.05,0,.05,1,gold);
+          for(const v of [.05,.38,.71]) bandOf(c,p,.22,v,.5,.08,o.ink('#efecdb',.72));
+        } else if(r>2340) {
+          bandOf(c,p,.04,0,.96,1,dark);
+          bandOf(c,p,.3,0,.26,1,gold);
+        }
+      } else if(r>200) {
+        bandOf(c,p,0,0,1,1,wash(c,p(.1,0),p(.9,1),'#8ac9e94a','#061a3b2c'));
+        line(c,[p(.01,0),p(.01,1),p(1,1)],'#cbffdf75',clamp(o.px*.014,.6,3));
+      }
+    });
+    return (c,p,o)=>{joints(c,p,o); trim(c,p,o);};
+  }
+  const canvasSack=soft(21,(c,p,o)=>{
+    bandOf(c,p,0,0,1,1,wash(c,p(0,0),p(.2,1),'#26180736','#e0c58c12','#2718273e'));
+    const w=clamp(o.px*.02,.5,1.8);
+    line(c,[p(0,.2),p(.55,.14),p(1,.2)],'#eed5a753',w);
+    for(const u of [.13,.49,.84]) line(c,[p(u,.2),p(u+.08,.7)],'#21132054',w);
+  });
+  const ribSteel=soft(22,(c,p,o)=>{
+    bandOf(c,p,0,0,1,1,wash(c,p(.45,0),p(.45,1),'#18263699','#aff6ff5a','#00091c5a','#fcf4d669','#0a1528a0'));
+    const w=clamp(o.px*.013,.6,3);
+    for (const x of [.095,.86]) {
+      bandOf(c,p,x,0,.053,1,'#0911238e');
+      line(c,[p(x,0),p(x,1)],'#f1f8fc98',w);
+    }
+  });
+
   const CREST = lazy(() => ({ conc: ['#8b919a', '#838993', '#949aa2'].map(c => mt(c)), sea: ['#2f74ba', '#2a6bb0', '#357ec6'].map(c => mt(c, { spec: 0.08 })), land: ['#4d9c62', '#459159', '#58a86c'].map(c => mt(c)), ring: mt('#eef0ea'), five: ['#e8432f', '#4b4660', '#2f86f0', '#f3f5fc', '#f563a6'].map(c => mt(c, { spec: 0.1 })), top: mt('#9aa0a8'), gravel: mt('#7d7468'), clay: mt('#8d5a3e'), rock: ['#5b5058', '#514752'].map(c => mt(c)), keel: mt('#443c48') }));
   const RADS = [0, 200, 480, 860, 1230, 1560, 1690, 2010, 2340, PR];
   const rayHalf = r => r < 480 ? 26 : r < 1230 ? lerp(40, 215, (r - 480) / 750) : lerp(215, 12, clamp((r - 1230) / 1240, 0, 1)); // half the width of a painted ray
@@ -180,7 +221,7 @@
     for (let j = 0; j < RADS.length - 1; j++) for (let k = 0; k < n; k++) {
       const r = (RADS[j] + RADS[j + 1]) / 2, a = (ang(r, k) + ang(r, k + 1)) / 2, s = i * 50 + j * 7 + k, edge = k === 0 ? j2 : k === n - 1 ? i : -1; let m;
       if (r < 200) m = K.ring; else if (edge >= 0 && r > 200 && r < 2480) m = K.five[edge]; else if (r < 1560) m = fbm(cos(a) * r / 520 + 9, sin(a) * r / 520 + 5, 3) > 0.53 ? pick(K.land, s) : pick(K.sea, s); else if (r < 1690) m = K.ring; else m = pick(K.conc, s);
-      F.push({ v: [id(j, k), id(j + 1, k), id(j + 1, k + 1), id(j, k + 1)], n: up, m, d: jointed(s, 2, 2) });
+      F.push({ v: [id(j, k), id(j + 1, k), id(j + 1, k + 1), id(j, k + 1)], n: up, m, d: runwayInlay(s,r,edge,edge===i) });
     }
     // The broken sides, layer by layer, and the round outer edge.
     const LAY = [[0, 70, () => K.top], [70, 130, () => K.gravel], [130, 270, () => K.clay], [270, THICK, s => K.rock[s % 2]]], wall = (pts, s0, flip) => {
@@ -223,12 +264,132 @@
     if (glowK > 0.02) for (let k = 0; k < rs.length; k++) spot(b, P, mid(L[k], R[k], 0.5), 190 + half(rs[k]) * 2.6, col, 0.5 * glowK);
   }
 
-  // ---- Land: the valley floor, foothills and a ring of mountains, in facets. ----
-  const LR = [PR - 100, 3200, 4000, 5000, 6300, 8200, 11000, 15000, 20000, 26000, 32000, 38000, 45000, 54000], LS = LITE ? 40 : 60;
+  const wash = (c,a,b,...cols) => fade(c,a[0],a[1],b[0],b[1],...cols);
+  const bandOf = (c,p,x,y,w,h,ink) => poly(c,[p(x,y),p(x+w,y),p(x+w,y+h),p(x,y+h)],ink);
+  const circle = (c,x,y,r,ink,w) => {
+    c.beginPath(); c.arc(x,y,r,0,tau); c.strokeStyle=ink; c.lineWidth=w; c.stroke();
+  };
+  const pool = (c,x,y,r,...colors) => {
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));
+    return g;
+  };
+  // The far peaks surround the whole valley. Trace their watersheds once in
+  // three lights, keeping the same skyline and the same snow gullies at dawn.
+  function peaks(sky, rock, snow, ice, haze, shade, trees) {
+    return texture(2048,320,(c,w,h)=>{
+      const period = (x,n,seed) => {
+        const t = x*n/w, i = floor(t);
+        return lerp(noise(i%n+seed),noise((i+1)%n+seed),t-i)-.5;
+      };
+      const ridge = (x,k) => {
+        const s = 131*k+17;
+        let u = 0;
+        for (let j=0;j<7;j++) u += period(x,(9+k*2)<<j,s+j*113)*(.61**j);
+        return [124,145,189,222,242][k]+[76,111,60,34,15][k]*u+(18-4*k)*sin(x*tau*3/w);
+      };
+      for (let j=0;j<5;j++) {
+        const points=range(w+1,x=>[x,ridge(x,j)]);
+        const base=[sky,rock,shade,trees,shade][j], bright=[snow,snow,ice,haze,trees][j];
+        c.save();
+        shape(c,[[0,h],...points,[w,h]]); c.clip();
+        c.fillStyle=fade(c,0,66+j*39,0,261+j*8,base,base,j===4?trees:haze);
+        c.fillRect(0,0,w,h);
+        for (let x=0;x<w;x+=2) {
+          const y=points[x][1], seed=x+j*37;
+          const angle=points[(x+10)%w][1]-points[(x+w-10)%w][1], sun=angle<0;
+          const run=30+noise(seed+5)*56, dx=(sun?-1:1)*(17+noise(seed+3)*40);
+          // A long wash down one face and shorter broken snow strokes along its edge.
+          const k = noise(seed+41);
+          c.globalAlpha=(sun?.34:.21)*(j>1?.45:1);
+          poly(c,[[x,y-4],[x+4,y-3],[x+dx*.34+7,y+run*.39],[x+dx,y+run],[x+dx*.3,y+run*.42]],sun?bright:shade);
+          if (j<2) {
+            const m=(sun?.97:.46)*clamp((183-y)/56,.05,1), l=m*run*(.2+.8*k);
+            c.globalAlpha=.72;
+            poly(c,[[x,y-3],[x+3,y-2],[x+dx*m*.2+3,y+.26*l],[x+dx*m*.68,y+l],[x+dx*m*.14,y+.3*l]],sun?snow:ice);
+            c.globalAlpha=.56;
+            line(c,[[x+dx*.46,y+run*.59],[x+dx*.6,y+run*.76]],sun?ice:rock,1);
+          }
+        }
+        c.restore();
+        if (j>1) {
+          c.fillStyle=base;
+          c.beginPath();
+          for (let x=0;x<w;x+=2) {
+            const y=points[x][1], t=(1+5*noise(x*7+j))*(j-1);
+            c.moveTo(x-2,y+4); c.lineTo(x,y-t); c.lineTo(x+2,y+4);
+          }
+          c.fill();
+        }
+      }
+      c.fillStyle=fade(c,0,149,0,h,rgba(haze,0),rgba(haze,.16),rgba(haze,.56));
+      c.fillRect(0,149,w,h-149);
+    });
+  }
+  const evening = lazy(()=>peaks('#cf726e','#854665','#ffe6a8','#ea8b78','#e69a73','#402b54','#241e38'));
+  const morning = lazy(()=>peaks('#8fb1d8','#44629a','#fffdeb','#b7ddff','#b7e1ee','#26547a','#193649'));
+  const nightfall = lazy(()=>peaks('#393e73','#242b5d','#9892bc','#494e91','#656298','#191f42','#101734'));
+  function horizon(c,P,S) {
+    const n=LITE?32:40, day=S.eve ? 0 : rise(S.el,-4,13);
+    const layers=S.eve ? [[evening,1]] : day>=1 ? [[morning,1]] : [[nightfall,1],[morning,day]];
+    // Project a cylinder behind the rolling 3D foothills. Its base is buried.
+    const edge = i=>pol(41500, i*tau/n), arc=n/2;
+    for (let i=0;i<n;i++) {
+      const a=edge(i), d=edge(i+1);
+      const pts=[a,d,add(d,[0,18900,0]),add(a,[0,18900,0])];
+      const q=pts.map(P.view);
+      if (q.every(v=>v[2]<P.near) || sides.some(t=>q.every(v=>t*v[0]*P.f>v[2]*(vX+6))) ||
+          q.every(v=>v[1]*P.f>v[2]*(vY+6)) || q.every(v=>v[1]*P.f<-v[2]*(vY+6))) continue;
+      for (const [picture,alpha] of layers) {
+        if (alpha<.003) continue;
+        const pic=picture(), w=pic.width/arc;
+        c.globalAlpha=alpha;
+        model.pin(c,P,pts,pic,{nu:LITE?1:2,nv:LITE?2:3,steady:true,part:[i%arc*w,0,w,pic.height]});
+      }
+    }
+    c.globalAlpha=1;
+  }
+  const firs=lazy(()=>range(3,k=>texture(96,200,(c,w,h)=>{
+    c.fillStyle='#291e27'; c.fillRect(45,20,6,180);
+    for (let i=0;i<130;i++) {
+      const a=i*17+k, y=178-i*1.32, s=i%2?1:-1, l=(.5+.49*noise(a))*y*.22+1;
+      const col=['#172435','#1c4141','#315a44','#456849'][floor(noise(a+20)*4)];
+      poly(c,[[48,y-19],[48+s*l*.55,y-4],[48+s*l,y+11],[48+s*l*.4,y+6],[48,y+7]],col);
+      line(c,[[48,y-16],[48+s*l,y+11]],'#b7d58a58',1);
+    }
+  })));
+  function fir(c,P,at,k,s,S) {
+    const base=P.proj(at), top=P.proj(add(at,[0,(340+92*k)*s,0]));
+    if (!base || !top) return;
+    const w=(325+90*k)*s*P.f/base[2], h=max(w*.32,base[1]-top[1]);
+    if (w<2 || abs(base[0])>vX+w || base[1]<-vY-w || base[1]-h>vY+w) return;
+    c.save(); c.translate(base[0],base[1]);
+    c.globalAlpha=.25; c.fillStyle='#09132d'; c.beginPath(); c.ellipse(0,0,w*.52,w*.13,0,0,tau); c.fill();
+    c.globalAlpha=.8+S.day*.15; c.transform(1,0,(base[0]-top[0])/max(2,h),1,0,0);
+    c.drawImage(firs()[k],-w*.25,-h,w*.5,h); c.restore();
+  }
+  const concrete = (seed, runway) => soft(40,(c,p,o)=>{
+    const shade='#0813295e', lineW=clamp(o.px*.005,.5,3.5);
+    bandOf(c,p,0,0,1,1,wash(c,p(0,0),p(1,1),'#0a112348','#fefde917','#1725363a'));
+    line(c,[p(0,0),p(0,1),p(1,1)],shade,lineW);
+    if (runway) {
+      for (let i=0;i<5;i++) {
+        const x=noise(seed+i*13)*.94;
+        bandOf(c,p,x,.06,.018+.024*noise(i+seed),.57, '#0b10253a');
+        bandOf(c,p,x,.22,.004,.68,'#0b10254f');
+      }
+    } else {
+      for (const x of [.07,.9]) for (const y of [.08,.91]) bandOf(c,p,x,y,.03,.012,'#eeedd896');
+    }
+  });
+
+  // ---- Land: the valley floor and the foothills below the painted ridge. ----
+  const LR = [PR - 100, 3200, 4000, 5000, 6300, 8200, 11000, 15000, 20000, 26000, 32000, 41000], LS = LITE ? 40 : 60;
   const flatK = (r, a) => max(1 - rise(r, 9000, 15000), (1 - rise(abs(cos(a) * r), 2600, 5200)) * (1 - rise(r, 17000, 24000)));
-  const hillY = (r, a) => { const x = cos(a) * r, z = sin(a) * r, k = 1 - flatK(r, a), m = rise(r, 21000, 38000); return k * (500 * fbm(x / 6000 + 20, z / 6000 + 20, 3) - 120) + m * (2600 + 15000 * pow(fbm(cos(a) * 2.4 + 7, sin(a) * 2.4 + 7 + r / 30000, 3), 1.25)) * (0.55 + 0.9 * noise(floor(a / tau * LS + 0.5) * 3 + floor(r / 6000))) * (r > 50000 ? 0.5 : 1); };
+  const hillY = (r, a) => { const x = cos(a) * r, z = sin(a) * r, k = 1 - flatK(r, a), m = rise(r, 17500, 37500);
+    return k * (500 * fbm(x / 6000 + 20, z / 6000 + 20, 3) - 120) + m * (230 + 1350 * fbm(x/5100 + 8,z/5100 + 6,3)); };
   const landMesh = lazy(() => {
-    const V = [], F = [], G = ['#7d8a50', '#8a9154', '#989a5c', '#a8a066', '#b8a870'].map(c => mt(c)), R = ['#7c6c78', '#86747e', '#6d6070', '#917d80'].map(c => mt(c, { spec: 0.06 })), S = ['#f2f0f6', '#e2e4f0'].map(c => mt(c, { spec: 0.1 })), W = ['#55693f', '#4c6040'].map(c => mt(c));
+    const V = [], F = [], G = ['#43584c', '#536642', '#667747', '#797946', '#897f45'].map(c => mt(c)), R = ['#244353', '#324a5a', '#27434a', '#384754'].map(c => mt(c, { spec: 0.06 })), S = ['#f2f0f6', '#e2e4f0'].map(c => mt(c, { spec: 0.1 })), W = ['#224441', '#334940'].map(c => mt(c));
     LR.forEach((r, j) => { for (let i = 0; i < LS; i++) { const a = i / LS * tau, r1 = r * (j > 1 ? 1 + 0.08 * (noise(i * 3 + j * 17) - 0.5) : 1); V.push(pol(r1, a, j > 4 ? hillY(r1, a) : 0)); } });
     for (let j = 0; j < LR.length - 1; j++) for (let i = 0; i < LS; i++) {
       const i2 = (i + 1) % LS, q = [j * LS + i, j * LS + i2, (j + 1) * LS + i2, (j + 1) * LS + i], tri = j > 7 ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [q];
@@ -243,7 +404,7 @@
   const upright = M => { for (const f of M.F) { const q = f.v.map(x => M.V[x]); if (dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), f.n) > 0) f.v = [...f.v].reverse(); } return M; };
   const APX0 = 2750, APX1 = 5600;
   const pavedMesh = lazy(() => {
-    const A = ['#5d626d', '#575c67', '#646974'].map(c => mt(c)), C = ['#8c9098', '#848892', '#94989f'].map(c => mt(c)), out = [], pick = (l, s) => l[floor(noise(s) * l.length)], strip = (x0, z0, x1, z1, nx, nz, l, s) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push(quad(lerp(x0, x1, i / nx), lerp(z0, z1, j / nz), lerp(x0, x1, (i + 1) / nx), lerp(z0, z1, (j + 1) / nz), pick(l, s + i * 13 + j * 7), 1)); };
+    const A = ['#354052', '#364457', '#394352'].map(c => mt(c)), C = ['#707e8a', '#697881', '#7d8890'].map(c => mt(c)), out = [], pick = (l, s) => l[floor(noise(s) * l.length)], strip = (x0, z0, x1, z1, nx, nz, l, s) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push(quad(lerp(x0, x1, i / nx), lerp(z0, z1, j / nz), lerp(x0, x1, (i + 1) / nx), lerp(z0, z1, (j + 1) / nz), pick(l, s + i * 13 + j * 7), 1, concrete(s + i*19 + j, l===A))); };
     const nr = LITE ? 9 : 14; strip(-RW, 2380, RW, 19000, 2, nr, A, 3); strip(-RW, -15000, RW, -2380, 2, nr, A, 50);
     strip(APX0, -8600, APX1, 7400, LITE ? 3 : 4, LITE ? 10 : 14, C, 90); for (const z of [-7600, 6000]) strip(RW, z, APX0, z + 700, 3, 1, A, z); strip(-3300, -5200, -RW, -4600, 3, 1, A, 71); strip(-5200, -6400, -3300, -3400, 2, 3, C, 77);
     return upright(join(...out));
@@ -256,7 +417,7 @@
     // 06, in the painted figures of a runway.
     for (const [ox, segs] of [[-330, 'abcdef'], [70, 'acdefg']]) for (const s of segs) { const [x0, z0, x1, z1] = { a: [0, 460, 260, 520], b: [200, 260, 260, 520], c: [200, 0, 260, 260], d: [0, 0, 260, 60], e: [0, 0, 60, 260], f: [0, 260, 60, 520], g: [0, 230, 260, 290] }[s]; put(ox + x0, -4480 + z0, ox + x1, -4480 + z1, W); }
     put(APX0 + 380, -8600, APX0 + 396, 7400, Y); for (const z of [-7258, 6342]) put(RW, z, APX0 + 390, z + 16, Y); for (const z of [-6700, -4900, 4300]) { put(APX0 + 390, z, 4500, z + 16, Y); put(4300, z - 190, 4320, z + 210, W); }
-    const R = mats.matte('#2c2c34', { alpha: 0.42 }), PA = mats.matte('#4a4f5a', { alpha: 0.5 }); for (let i = 0; i < (LITE ? 22 : 44); i++) { const x = (noise(i) - 0.5) * 760, z = (i % 2 ? -13800 : 3000) + 9500 * noise(i + 3), l = 500 + 1500 * noise(i + 5); if (abs(z) < 2700 || (z < 0 && z + l > -2700)) continue; put(x, z, x + 12 + 10 * noise(i + 7), z + l, R); if (i % 4 === 0) put(-760 + 1300 * noise(i + 8), z + 300, -560 + 1300 * noise(i + 8), z + 620, PA); }
+    const R = mats.matte('#2c2c34', { alpha: 0.42 }), PA = mats.matte('#4a4f5a', { alpha: 0.5 }); for (let i = 0; i < (LITE ? 22 : 44); i++) { const x = (noise(i) - 0.5) * 760, z = (i % 2 ? -13800 : 3000) + 9500 * noise(i + 3), l = 500 + 1500 * noise(i + 5); if (abs(z) < 2700 || (z < 0 && z + l > -2700)) continue; put(x, z, x + 12 + 10 * noise(i + 7), z + l, R); if (i % 4 === 0 && (z < -5850 || z > 5200)) put(-760 + 1300 * noise(i + 8), z + 300, -560 + 1300 * noise(i + 8), z + 620, PA); }
     return upright(join(...out));
   });
   // Small paving round the alarm post, where the camera is a metre off the ground: slabs, drains, weeds in the joints.
@@ -278,20 +439,80 @@
   function fieldLights(items, b, P, k) { if (k > 0.03) for (const [x, y, z, col] of LIGHTS()) { const q = P.proj([x, y, z]); if (!q || q[2] > 26000 || abs(q[0]) > vX || abs(q[1]) > vY) continue; const r = clamp(52 * P.f / q[2], 3.2, 60); items.push({ d: depthKey(P, [x, y, z]) - 30, draw: () => lay(b, () => { glow(b, q[0], q[1], r, col, 0.85 * k); disc(b, q[0], q[1], clamp(r * 0.13, 0.7, 5), rgba(white, 0.9 * k)); }) }); } } // each lamp in its own place, so that whatever stands before it hides it
 
   // ---- Buildings and things. Fronts face -z in their own frames. ----
-  const steelM = lazy(() => ({ st: mats.metal('#8e98a4', { metal: 0.45 }), dk: mats.metal('#4a525e', { metal: 0.4 }), od: mats.paint('#6b7352', { spec: 0.22 }), od2: mats.paint('#555c42', { spec: 0.2 }), wh: mats.paint('#dfe3e6', { spec: 0.25 }), re: mats.paint('#c23a30', { spec: 0.3 }), ye: mats.paint('#e6ae2c', { spec: 0.3 }), bk: mats.matte('#22242a'), rub: mats.matte('#1d1c20'), gl: mats.metal('#2c5a86', { metal: 0.5, spec: 1.6 }), lit: mats.glow('#ffdc96', { emit: 0.8 }), wood: mats.matte('#9a7448'), conc: mats.matte('#a2a29c'), sand: mats.cloth('#a8976c'), br: mats.metal('#d8a13c', { metal: 0.55 }) }));
+  const steelM = lazy(() => ({ st: mats.metal('#8e98a4', { metal: 0.45 }), dk: mats.metal('#4a525e', { metal: 0.4 }), od: mats.paint('#6b7352', { spec: 0.22 }), od2: mats.paint('#555c42', { spec: 0.2 }), wh: mats.paint('#dfe3e6', { spec: 0.25 }), re: mats.paint('#c23a30', { spec: 0.3 }), ye: mats.paint('#e6ae2c', { spec: 0.3 }), bk: mats.matte('#22242a'), rub: mats.matte('#1d1c20'), gl: mats.metal('#2c5a86', { metal: 0.5, spec: 1.6 }), lit: mats.glow('#ffdc96', { emit: 0.8 }), wood: mats.matte('#9a7448'), conc: mats.matte('#a2a29c'), sand: mats.cloth('#817150'), br: mats.metal('#d8a13c', { metal: 0.55 }) }));
   const cyl = (r, h, n, m, at, turn1, o) => move(lathe([[0, 0], [r, 0], [r, h], [0, h]], n, m, { hard: true, ...o }), { at, turn: turn1 });
   const hazard = (n = 7) => soft(14, (c, at, o) => { for (let i = 0; i < n; i += 1) { const u = i / n; poly(c, [at(u, 0), at(min(1, u + 0.5 / n), 0), at(min(1, u + 1 / n), 1), at(min(1, u + 0.5 / n), 1)], o.ink('#26241f')); } });
   const ribbed = (n = 8) => soft(24, (c, at, o) => { const w = clamp(o.px * 0.012, 0.6, 5); for (let i = 1; i < n; i++) { line(c, [at(i / n, 0), at(i / n, 1)], rgba(black, 0.3), w); line(c, [at(i / n + 0.012, 0), at(i / n + 0.012, 1)], rgba(white, 0.16), w * 0.7); } });
+  const windowPane=soft(15,(c,p,o)=>{
+    bandOf(c,p,0,0,1,1,'#101526');
+    bandOf(c,p,.07,.11,.86,.78,wash(c,p(0,0),p(.3,1),'#142132','#90afbb','#ffce82'));
+    bandOf(c,p,.465,.04,.07,.92,'#202432');
+    line(c,[p(0,0),p(0,1),p(1,1)],'#fff0c48c',clamp(o.px*.024,.6,4));
+  });
+  const Ibeam=soft(48,(c,p,o)=>{
+    bandOf(c,p,0,0,1,1,wash(c,p(.5,0),p(.5,1),'#fff4ad99','#35160592','#ae57002a','#fffca38c','#291725aa'));
+    for (const x of [.04,.90]) {
+      bandOf(c,p,x,0,.06,1,'#141925b3');
+      bandOf(c,p,x+.02,0,.009,1,'#e9eef4bf');
+      if (o.px>105) for(const y of [.21,.79]) bandOf(c,p,x+.038,y,.012,.1,'#ffe29b');
+    }
+  });
+  const flange=M=>skin(M,(_,f)=>{
+    // Put the long dimension first so the detail threshold follows its length.
+    const v=f.v, q=v.map(i=>M.V[i]);
+    if(abs(q[0][1]-q[3][1])>100) v.push(v.shift());
+    return Ibeam;
+  });
+  const cockpit=soft(12,(c,p)=>{
+    bandOf(c,p,0,0,1,1,wash(c,p(0,0),p(1,1),'#06162f87','#9aeeff7a','#12334d33'));
+  });
+  const airframe=soft(24,(c,p,o)=>{
+    bandOf(c,p,0,0,1,1,wash(c,p(.1,0),p(.85,1),'#12243d5c','#fdfbff38','#17243963'));
+    const l=clamp(o.px*.009,.55,2.5);
+    line(c,[p(.18,0),p(.18,.8),p(.29,.9),p(1,.9)],'#0c192997',l);
+    line(c,[p(.21,0),p(.21,.76)],'#fffdf5a3',l);
+    for (const y of [.26,.73]) bandOf(c,p,.01,y,.13,.035,'#153248b7');
+  });
+  const insignia=soft(21,(c,p,o)=>{
+    bandOf(c,p,0,0,1,1,wash(c,p(0,.2),p(1,.6),'#0a173860','#fffffc12','#0b0c174c'));
+    for(const x of [.13,.81]) {
+      bandOf(c,p,x-.026,.01,.067,.98,'#151c33bb');
+      bandOf(c,p,x,.01,.022,.98,'#fff5cddb');
+    }
+    poly(c,[p(.29,.25),p(.72,.51),p(.29,.78),p(.44,.51)],'#fff2bded');
+  });
+
+  const dial=lazy(()=>texture(320,320,(c,w)=>{
+    c.translate(w/2,w/2);
+    const gold=ringMetal(c,0,0,144), nickel=fade(c,-99,124,126,-119,'#657e92','#e8fbfe','#374756','#c8d9dd','#304253');
+    for (const [r,width,m] of [[148,16,'#19243b'],[150,9,nickel],[110,33,'#222a3d'],[118,4,gold],[99,3,nickel],[83,16,gold],[75,4,'#2d3144']])
+      circle(c,0,0,r,m,width);
+    for (let i=0;i<64;i++) {
+      c.fillStyle=i%8?'#9cd2d9':'#ffce68'; c.fillRect(-2,103,4,i%8?7:13);
+      if (i%8===0) circle(c,0,-130,12,'#152133',3);
+      c.rotate(tau/64);
+    }
+    for(let i=0;i<5;i++) {
+      c.rotate(tau/5);
+      poly(c,[[-8,-85],[0,-122],[8,-85],[0,-76]],enamel[i],'#ffeab6',2);
+    }
+  }));
+
   const HANG = { w: 1500, h: 900, d: 1500 };
   const hangarMesh = lazy(() => {
     const K = steelM(), { w, h, d } = HANG, X = w / 2, n = less(12, 8), arc = u => { const a = PI * (1 - u); return [cos(a) * X, 180 + sin(a) * (h - 180)]; }, prof = (u, z, k = 1) => { const p = arc(u); return [p[0] * k, p[1] * k, z]; }, sk = mats.metal('#9aa6a2', { metal: 0.3 }), inn = mats.matte('#6d6a62', { emit: 0.12 });
     const shell = skin(surface((u, v) => prof(1 - u, v * d), n, 4, sk), () => ribbed(6)), inside = surface((u, v) => prof(u, v * (d - 20), 0.965), n, 2, inn), front = range(n, i => { const a = arc(i / n), z = arc((i + 1) / n); return move(plate([[a[0], a[1]], [z[0], z[1]], [z[0] * 0.93, z[1] * 0.93], [a[0] * 0.93, a[1] * 0.93]], 60, i % 2 ? K.wh : K.re, { bevel: 4 }), { at: [0, 0, -40] }); });
     const legs = sides.map(s => box(60, 186, 80, K.wh, [s * (X - 26), 93, 0])), walls = sides.map(s => skin(box(30, 184, d, sk, [s * (X - 14), 92, d / 2]), () => ribbed(8))), back = move(plate([...range(n + 1, i => arc(i / n)), [X, 0], [-X, 0]], 20, inn), { at: [0, 0, d - 30] });
     const lamps1 = range(3, i => box(520, 10, 46, K.lit, [0, h * 0.86, 240 + i * 440])), shop = [box(260, 120, 90, K.re, [-480, 60, 1250]), box(160, 90, 80, K.ye, [430, 45, 1200]), box(90, 200, 90, K.st, [560, 100, 900]), box(300, 14, 130, K.wood, [470, 100, 560]), ...sides.map(s => box(12, 100, 110, K.dk, [470 + s * 130, 50, 560])), cyl(40, 110, 10, K.od, [-560, 0, 800]), cyl(40, 110, 10, K.re, [-560, 0, 910])];
-    const sign1 = box(330, 110, 20, K.od2, [0, h - 118, -62]); return join(shell, inside, back, ...front, ...legs, ...walls, ...lamps1, ...shop, over(sign1, 40), ...range(3, i => box(120, 34, 120, K.dk, [-420 + i * 420, h - 60 - 90 * abs(i - 1), 500 + 200 * i])));
+    const sign1 = skin(box(330,110,20,K.ye,[0,h-118,-62]),()=>hazard(6)); return join(shell, inside, back, ...front, ...legs, ...walls, ...lamps1, ...shop, over(sign1, 40), ...range(3, i => box(120, 34, 120, K.dk, [-420 + i * 420, h - 60 - 90 * abs(i - 1), 500 + 200 * i])));
   });
   const leafDoor = lazy(() => { const K = steelM(), { w, h } = HANG, X = w / 2 - 50, out = [move(plate([[-X, 0], [0, 0], [0, h - 60], [-X * 0.4, h - 120], [-X * 0.76, h - 330], [-X, 210]], 34, K.od, { bevel: 4 }), { at: [0, 0, 0] })];
     for (const [y, x] of [[250, X], [470, X * 0.86], [660, X * 0.6]]) out.push(over(box(x - 20, 26, 14, K.od2, [-x / 2, y, -8]), 20)); for (const x of [0.25, 0.5, 0.75]) out.push(over(box(18, x > 0.6 ? 520 : 720, 12, K.od2, [-X * x, x > 0.6 ? 270 : 370, -7]), 18));
+    // A row of reinforced panes and a service grille ride each sliding door.
+    for (const x of [92,268,440]) {
+      out.push(over(skin(box(134,94,12,K.gl,[-x,369,-21]),()=>windowPane),36));
+      out.push(over(skin(box(110,59,12,K.dk,[-x,142,-18]),()=>ribbed(6)),32));
+    }
     out.push(over(skin(box(X - 16, 60, 12, K.ye, [-X / 2, 40, -8]), () => hazard(10)), 30), over(box(110, 170, 12, K.dk, [-120, 160, -10]), 34), over(box(60, 36, 8, K.lit, [-120, 210, -17]), 60)); return join(...out); });
   const hangarGlow = (c, P, at, R, k) => { spot(c, P, add(at, app(R, [0, 420, 300])), 1000, '#ffbf6a', 0.34 * k); };
   const towerMesh = lazy(() => {
@@ -308,17 +529,16 @@
   const mastMesh = lazy(() => { const K = steelM(); return join(tube([[0, 0, 0], [0, 780, 0]], t => 20 - 9 * t, 6, K.st), box(70, 30, 70, K.conc, [0, 15, 0]), move(box(210, 60, 40, K.dk, [0, 0, 0]), { at: [0, 800, -10], turn: [-0.45, 0, 0] }), ...range(3, i => move(cyl(24, 8, 8, K.lit, [0, 0, 0], [-PI / 2, 0, 0]), { at: [-68 + i * 68, 792, -32], turn: [-0.45, 0, 0] }))); });
   const crateMesh = lazy(() => { const K = steelM(), d = (c, at, o) => { if (o.px * DET < 20) return; const w = clamp(o.px * 0.03, 0.8, 8); line(c, [at(0.05, 0.05), at(0.95, 0.95)], rgba(black, 0.3), w); for (const v of [0.08, 0.92]) line(c, [at(0, v), at(1, v)], rgba(black, 0.35), w); }; return join(...[[0, 40, 0, 80, K.wood], [92, 40, 20, 80, K.od], [40, 114, 4, 70, K.wood], [-104, 30, 14, 60, K.od2]].map(([x, y, z, s, m]) => skin(box(s, s, s, m, [x, y, z]), () => d))); });
   const drumsMesh = lazy(() => { const K = steelM(); return join(...[[0, 0, K.re], [54, 14, K.od], [22, 52, K.od], [-40, 46, K.ye]].map(([x, z, m]) => cyl(25, 68, less(10, 8), m, [x, 0, z]))); });
-  const bagsMesh = lazy(() => { const K = steelM(), out = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 6 - j % 2; i++) out.push(move(ball0(1, K.sand, 7, 5), { at: [(i - 2.5 + (j % 2) * 0.5) * 34, 9 + j * 15, 0], scale: [20, 10, 13] })); return join(...out); });
+  const bagsMesh = lazy(() => { const K = steelM(), out = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 6 - j % 2; i++) out.push(move(skin(ball0(1,K.sand,7,5),()=>canvasSack), { at: [(i - 2.5 + (j % 2) * 0.5) * 34, 9 + j * 15, 0], scale: [20, 10, 13] })); return join(...out); });
   const coneMesh = lazy(() => { const K = steelM(); return join(box(34, 4, 34, K.bk, [0, 2, 0]), lathe([[13, 4], [9, 20]], 7, K.re, { hard: true }), lathe([[9, 20], [6.5, 32]], 7, K.wh, { hard: true }), lathe([[6.5, 32], [2, 50], [0, 50]], 7, K.re, { hard: true })); });
   const sockMesh = T => { const K = steelM(), pts = range(6, i => [0, 420 - i * i * 2.4 + 9 * sin(T * 3 - i), 10 + i * 46]), M = tube(pts, t => 30 - 15 * t, 7, K.re); mark(M, i => floor(i / 7) % 2 ? K.wh : K.re); return M; };
-  const pineMesh = lazy(() => range(3, i => { const g = mats.matte(['#3f5a3a', '#4a6640', '#38523c'][i]), h = 300 + 90 * i; return join(cyl(14, 60, 5, mats.matte('#5a4434'), [0, 0, 0]), ...range(3, k => move(lathe([[h * 0.3 * (1 - k * 0.24), 0], [h * 0.05, h * 0.42]], less(8, 5), g, { hard: true }), { at: [0, 46 + k * h * 0.25, 0] }))); }));
   // The robot's jig on the apron: two lattice towers with working decks, clamps at the hips and the big rods the shoulders will drive.
   const BOT = { x: 3480, z: 0, s: 3.15 }, SHY = 397 * BOT.s, SHX = 72 * BOT.s;
   const jigMesh = lazy(() => {
     const K = steelM(), y1 = 1500, out = [skin(box(1500, 60, 900, K.conc, [0, 30, 0], null, { bevel: 8 }), () => jointed(3, 3, 2)), over(skin(box(1500, 40, 14, K.ye, [0, 34, -456]), () => hazard(16)), 10)];
     return join(...out);
   });
-  const towerSide = lazy(() => sides.map(s => { const K = steelM(), y1 = 1500, out = []; { const x = s * 560; for (const dx of [-90, 90]) for (const z of [-130, 170]) for (const [lo, hi] of [[60, 511], [529, 1011], [1029, 1551]]) { const M = box(34, hi - lo, 34, K.ye, [x + dx, (lo + hi) / 2, z]); out.push({ V: M.V, F: M.F.filter(f => Math.abs(M.V[f.v[0]][1] - M.V[f.v[2]][1]) > 1) }); } const rows = LITE ? 4 : 6; for (let k = 0; k < rows; k++) { const a = 80 + k * y1 / rows, z1 = a + y1 / rows, f = k % 2 ? 1 : -1; out.push(tube([[x - 90 * f, a, -130], [x + 90 * f, z1 - 10, -130]], 11, 4, K.ye), tube([[x - s * 90, a, -130 * f + 20], [x - s * 90, z1 - 10, 170 * f - 20]], 11, 4, K.ye)); }
+  const towerSide = lazy(() => sides.map(s => { const K = steelM(), y1 = 1500, out = []; { const x = s * 560; for (const dx of [-90, 90]) for (const z of [-130, 170]) for (const [lo, hi] of [[60, 511], [529, 1011], [1029, 1551]]) { const M = flange(box(34, hi - lo, 34, K.ye, [x + dx, (lo + hi) / 2, z])); out.push({ V: M.V, F: M.F.filter(f => Math.abs(M.V[f.v[0]][1] - M.V[f.v[2]][1]) > 1) }); } const rows = LITE ? 4 : 6; for (let k = 0; k < rows; k++) { const a = 80 + k * y1 / rows, z1 = a + y1 / rows, f = k % 2 ? 1 : -1; out.push(tube([[x - 90 * f, a, -130], [x + 90 * f, z1 - 10, -130]], 11, 4, K.ye), tube([[x - s * 90, a, -130 * f + 20], [x - s * 90, z1 - 10, 170 * f - 20]], 11, 4, K.ye)); }
       for (const y of [520, 1020, 1560]) out.push(...[-150, 0, 150].map(z => skin(box(300, 18, z ? 130 : 160, K.dk, [x, y, z ? 20 + z * 0.9667 : 20]), () => ribbed(3))), tube([[x - s * 146, y + 70, -190], [x - s * 146, y + 70, 220]], 5, 4, K.re), ...[-190, 10, 220].map(z => box(8, 74, 8, K.re, [x - s * 146, y + 38, z])));
       out.push(box(260, 46, 60, K.st, [s * 330, 940, 60]), box(60, 90, 90, K.re, [s * 205, 940, 40])); out.push(box(240, 50, 50, K.ye, [x, 1640, 170]), tube([[x, 1650, 170], [x - s * 300, 1700, 40]], 14, 5, K.ye), box(90, 34, 60, K.dk, [x - s * 310, 1690, 30]), box(76, 8, 48, K.lit, [x - s * 310, 1670, 26])); } return join(...out); }));
   // The robot's place on the apron, with the towers rolled k apart.
@@ -359,7 +579,7 @@
     // Shoulders of armour, vents that glow, a crown with four engines.
     for (let k = 0; k < 6; k++) { const a = k / 6 * tau + PI / 6; if (abs(sin(a) + 1) > 0.1) out.push(over(move(join(...range(3, j => box(200, 26, 20, VENT, [0, j * 60 - 60, 0]))), { at: [cos(a) * 930, 2420, sin(a) * 860], turn: [0, -PI / 2 - a, 0] }), 60)); }
     for (const [x, z] of [[-270, -250], [270, -250], [270, 250], [-270, 250]]) out.push(move(lathe([[150, 3420], [190, 3560], [150, 3700], [205, 3860], [150, 3850], [110, 3740], [0, 3740]], less(10, 7), i => i > 3 ? VENT : i === 1 ? SPIKE : INK, { hard: true }), { at: [x, 0, z] }));
-    out.push(lathe([[90, 3480], [60, 4000], [130, 4060], [0, 4260]], 6, SPIKE, { hard: true })); return join(...out);
+    out.push(lathe([[90, 3480], [60, 4000], [130, 4060], [0, 4260]], 6, SPIKE, { hard: true })); return skin(join(...out),(_,q)=>q.d || (q.m===SPIKE?ribSteel:null));
   });
   const LEG1 = hypot(470, 700), LEG2 = 1560;
   const eyeMesh = lazy(() => over(join(...sides.map(s => move(plate([[s * 150, 60], [s * 380, 214], [s * 408, 138], [s * 210, 24]], 20, EYE), { at: [0, 2700, -1002] }))), 520));
@@ -402,7 +622,8 @@
     const canopy = over(move(loft([{ y: -20, rx: 3, rz: 2 }, { y: 30, rx: 22, rz: 26 }, { y: 100, rx: 23, rz: 28 }, { y: 190, rx: 4, rz: 4 }]).mesh(less(10, 7), 7, K.gl), { at: [0, 30, 0], turn: [-PI / 2, 0, 0] }), 10);
     const nozzle = s => join(move(lathe([[25, 0], [30, 30], [27, 74], [21, 74], [17, 40], [0, 36]], less(12, 8), i => i > 2 ? VENTJ : K.dk, { hard: true }), { at: [s * 27, 0, 320], turn: [PI / 2, 0, 0] })), intake = s => join(box(38, 52, 190, JETW, [s * 58, -4, -10], null, { bevel: 7 }), over(box(28, 40, 6, K.bk, [s * 58, -4, -104]), 5));
     const pod = s => join(move(lathe([[0, 0], [7, 14], [7, 150], [0, 168]], 7, K.wh, { hard: false }), { at: [s * 268, 2, 60 + 168], turn: [-PI / 2, 0, 0] }), ...[0, PI / 2].map(r => move(box(38, 3, 24, 'acc', [0, 0, 0]), { at: [s * 268, 2, 214], turn: [0, 0, r + PI / 4] })));
-    return join(hull, ...sides.flatMap(s => [wing1(s), flash(s), strake(s), tail1(s), nozzle(s), intake(s), pod(s)]), canopy, over(move(box(5, 5, 200, 'acc', [0, 0, 0]), { at: [0, 47, 70] }), 4), move(plate([[-6, 0], [6, 0], [0, 60]], 3, K.dk), { at: [0, -6, -340], turn: [-PI / 2, 0, 0] }));
+    return skin(join(hull, ...sides.flatMap(s => [wing1(s), flash(s), strake(s), tail1(s), nozzle(s), intake(s), pod(s)]), canopy, over(move(box(5, 5, 200, 'acc', [0, 0, 0]), { at: [0, 47, 70] }), 4), move(plate([[-6, 0], [6, 0], [0, 60]], 3, K.dk), { at: [0, -6, -340], turn: [-PI / 2, 0, 0] })), (_,q) =>
+      q.d || (q.m===K.gl ? cockpit : q.m==='acc' ? insignia : q.m===JETW ? airframe : null));
   });
   const VENTJ = mats.glow('#ff9440', { emit: 0.9 });
   const gearMesh = lazy(() => { const K = steelM(), leg = (x, z) => join(tube([[x, -30, z], [x * 1.25, -88, z]], 5, 5, K.st), cyl(20, 12, 10, K.rub, [x * 1.25 - 6, -88, z], [0, 0, -PI / 2]), over(cyl(9, 13, 6, K.wh, [x * 1.25 - 6.5, -88, z], [0, 0, -PI / 2]), 3)); return join(leg(0.01, -170), leg(54, 90), leg(-54, 90)); });
@@ -411,6 +632,12 @@
   function jetItems(items, b, c, P, B, T, i, j) {
     const { at, R = turn(j.pitch || 0, j.yaw || 0, j.roll || 0), s = 1, burn = 0, gear = 0 } = j, q = P.view(at); if (q[2] < -300 * s) return;
     items.push({ d: depthKey(P, at) - (j.bias || 0), draw: () => { const tail = at3(at, R, s, [0, 0, 392]), behind = dot(app(R, [0, 0, 1]), sub(P.pos, tail)) > 0, fire = () => { if (burn > 0.02 && !(j.way && j.way * (tail[0] - DOORX) < 0)) for (const x of sides) plume(b, P, at3(at, R, s, [x * 27, 0, 392]), app(R, [0, 0, 1]), 30 * s, (150 + 330 * burn) * s, burn, T); }; if (!behind) fire(); const O = { beams: B, look: { acc: ACC[i] } }, g = at3(at, R, s, [0, (1 - gear) * 70, 0]), cutX = (M, p) => j.way ? shorn(M, p, R, s, DOORX, 0, j.way) : M; paint([...(gear > 0.02 ? faces(b, P, cutX(gearMesh(), g), { at: g, R, scale: s }, null, O) : []), ...faces(b, P, cutX(jetMesh(), at), { at, R, scale: s }, null, O)]);
+      if (!j.way && q[2]>400*s && q[2]<9000*s) {
+        const canopy=at3(at,R,s,[0,57,-93]);
+        if (dot(app(R,[0,1,0]),sub(P.pos,canopy))>0)
+          spot(b,P,canopy,54*s,'#aaddff',.42);
+        for (const x of sides) spot(b,P,at3(at,R,s,[268*x,7,69]),21*s,x<0?'#fa2822':'#20ffd5',.75);
+      }
       if (behind) fire(); } });
   }
   function plume(c, P, a, dir, w, len, k, T) {
@@ -455,9 +682,84 @@
       // the beacon's stalk, the drum's cradle, a conduit into the ground, a field telephone on its hook
       cyl(1.1, 26, 6, K.st, [-19, 48, 8]), cyl(4.4, 2.4, 10, K.bk, [-19, 74, 8]), ...sides.map(s => box(1.2, 9, 5, K.st, [14 + s * 8, 53, 3])), box(18, 1.4, 10, K.dk, [14, 49.6, 2]), tube([[21, 12, 6], [29, 12, 6], [31, 8, 6], [31, 0, 6]], 1.6, 6, K.st), box(3, 14, 7, K.bk, [21.6, 32, -4], null, { bevel: 0.8 }), tube(range(9, i => [23 + 2.2 * sin(i * 0.8), 26 - i * 1.6, -4 + 1.4 * cos(i * 1.7)]), 0.5, 4, K.bk));
   });
-  const crestArt = lazy(() => texture(256, 256, (c, w) => { // the crest on the cabinet's door
-    c.translate(w / 2, w / 2); disc(c, 0, 0, 122, '#e9ecea'); disc(c, 0, 0, 110, '#2f74ba'); c.save(); c.beginPath(); c.arc(0, 0, 110, 0, tau); c.clip(); c.fillStyle = '#4d9c62'; for (const [x, y, r] of [[-46, -34, 40], [-58, 20, 34], [44, -44, 36], [52, 14, 30], [10, 66, 26]]) { c.beginPath(); for (let i = 0; i <= 12; i++) { const a = i / 12 * tau, q = r * (0.75 + 0.45 * noise(i % 12 + x)); c.lineTo(x + cos(a) * q, y + sin(a) * q); } c.fill(); } c.restore();
-    ARMS.forEach((a, i) => { const u = [cos(a), -sin(a)], n = [-u[1], u[0]], p = (r, s) => [u[0] * r + n[0] * s, u[1] * r + n[1] * s]; poly(c, [p(10, 0), p(56, 13), p(120, 0), p(56, -13)], ['#e8432f', '#4b4660', '#2f86f0', '#ffffff', '#f563a6'][i], rgba(black, 0.25), 1.5); }); disc(c, 0, 0, 11, '#ffffff');
+  // The station's enamel map. The five compass points also register the
+  // fractures. Leave their centre at the original needle position.
+  const enamel=['#fd4833','#373650','#2599ff','#fffdf0','#ff65ae'];
+  function ringMetal(c,x,y,r) {
+    return fade(c,x-r,y-r*.6,x+r,y+r*.6,'#293749','#fff3c2','#7e623f','#efc875','#fff7bc','#493844','#e69955');
+  }
+  function screw(c,x,y,r) {
+    disc(c,x,y+1,r+1,'#080e16');
+    disc(c,x,y,r,fade(c,x,y-r,x,y+r,'#ffefd6','#8b96a0','#3b3d40'));
+    line(c,[[x-r*.6,y+r*.5],[x+r*.6,y-r*.5]],'#121724',r*.32);
+  }
+  const crestArt=lazy(()=>texture(384,384,(c,w)=>{
+    c.translate(w/2,w/2);
+    const gold=ringMetal(c,0,0,176);
+    disc(c,0,0,188,'#0b101c');
+    circle(c,0,0,179,gold,12);
+    circle(c,0,0,161,'#86a6c3',2);
+    for(let i=0;i<80;i++){
+      c.rotate(tau/80);
+      c.fillStyle=i%4?'#b6c1bd':'#ffcb73';
+      c.fillRect(-1.4,163,2.8,i%4?4:9);
+    }
+    c.save();
+    c.beginPath(); c.arc(0,0,158,0,tau); c.clip();
+    c.fillStyle=pool(c,-57,-73,255,'#74d5ff','#1c65ab','#133365','#040e21');
+    c.fillRect(-160,-160,320,320);
+    for (const [x,y,r] of [[-46,-34,40],[-58,20,34],[44,-44,36],[52,14,30],[10,66,26]]) {
+      const coast=range(48,i=>{
+        const a=i/48*tau, q=r*(.7+.42*noise(floor(i/4)+x)+.24*noise(i+2*x));
+        return [1.48*(x+cos(a)*q),1.48*(y+sin(a)*q)];
+      });
+      poly(c,coast,fade(c,0,-142,0,156,'#aeca76','#378269','#0a484e'),'#94f2b3',2);
+    }
+    for (let i=-3;i<=3;i++) {
+      const r=abs(i)*38;
+      c.beginPath(); c.ellipse(0,0,r,158,0,0,tau); c.strokeStyle='#dcfaff57'; c.lineWidth=1.5; c.stroke();
+      line(c,[[-158,i*39],[158,i*39]],'#ffffff48',1.5);
+    }
+    c.restore();
+    ARMS.forEach((a,i)=>{
+      const p=(r,t)=>[cos(a)*r+sin(a)*t,-sin(a)*r+cos(a)*t];
+      poly(c,[p(2,0),p(87,24),p(182,0),p(87,-24)],enamel[i],'#101e38',7);
+      poly(c,[p(5,0),p(87,24),p(182,0)],'#060a275a');
+      poly(c,[p(2,0),p(87,24),p(182,0),p(87,-24)],'#ffffff00',gold,4);
+      line(c,[p(15,0),p(176,0)],'#ffffff9a',2);
+    });
+    disc(c,0,0,22,gold); disc(c,0,0,16,'#122036');
+    disc(c,0,0,12,pool(c,-4,-5,15,'#ffffff','#8cffe0','#168992'));
+  }));
+  const cabinet=lazy(()=>texture(456,408,(c,w,h)=>{
+    // Stamped steel, worn at the catches. No type to resolve on a phone.
+    c.fillStyle=fade(c,0,0,w,h,'#273038','#565c50','#262f30','#101924');
+    c.fillRect(0,0,w,h);
+    for(let i=0;i<1600;i++) {
+      c.fillStyle=i%2?'#b49c6842':'#060a162d';
+      c.fillRect(noise(4*i)*w,noise(4*i+10)*h,noise(i)*6+1,noise(i+40)*4);
+    }
+    for(const d of [4,9,19,22]) {
+      c.strokeStyle=d%2?'#0b1118':'#979988'; c.lineWidth=3;
+      c.strokeRect(d,d,w-2*d,h-2*d);
+    }
+    for(const x of [48,408]){
+      for(const y of [47,362]) screw(c,x,y,10);
+      for(let j=0;j<8;j++){
+        c.fillStyle='#111b22'; c.fillRect(x-15,213+j*14,30,10);
+        c.fillStyle='#85857c'; c.fillRect(x-15,213+j*14,30,3);
+      }
+      for(let j=0;j<3;j++){
+        disc(c,x,99+j*31,12,'#121c20');
+        disc(c,x,99+j*31,8,j===0?'#ffb039':'#6d4226');
+        disc(c,x-2,96+j*31,2,'#ffffff9a');
+      }
+    }
+    c.fillStyle='#111722'; c.fillRect(109,27,238,27);
+    for(let i=0;i<13;i++) {
+      const x=113+17*i;
+      poly(c,[[x,50],[x+12,31],[x+22,31],[x+10,50]],'#eeb54c');
+    }
   }));
   const beaconGlass = mats.glass('#ff9a2c', { alpha: 0.75, emit: 0.35 }), beaconMesh = lazy(() => move(lathe([[4, 0], [4.2, 6], [3, 9], [0, 10]], 12, beaconGlass), { at: [-19, 76.4, 8] })), drumMesh = lazy(() => skin(cyl(5.4, 15, 16, mats.paint('#efe9d6', { spec: 0.1 }), [6.5, 56, 3], [0, 0, -PI / 2]), () => null)), mugMesh = lazy(() => { const K = steelM(), e = mats.paint('#e8ecec', { spec: 0.6 }); return join(lathe([[0, 0], [2.7, 0], [2.9, 6], [2.5, 6], [2.4, 4.6], [0, 4.6]], 14, i => i > 3 ? mats.matte('#4a2c1a') : i === 2 ? K.re : e, { hard: true }), tube(range(7, i => [2.7 + 2.1 * sin(i / 6 * PI), 1.2 + 3.8 * i / 6, 0]), 0.4, 5, e)); });
   // What the needle has written: quiet, a jump when the drill lands, a storm, and the calm line at the end.
@@ -468,6 +770,7 @@
     items.push({ d: depthKey(P, POST), draw: () => {
       paint([...faces(b, P, postMesh(), { at, R: PR3 }, null, O), ...(near ? [...faces(b, P, drumMesh(), { at, R: PR3 }, null, O), ...faces(b, P, mugMesh(), { at: W([12 + (o.mug || 0) * 7, 49, -12]), R: mul(PR3, turn(0, 0.7 + (o.mug || 0) * 2.4, sh * 0.05 * wob(T * 2, 5))) }, null, { ...O, detail: true })] : [])]);
       if (near) {
+        sheet(b,P,(u,v)=>W([(u-.5)*38,43-v*34,-14.15]),cabinet(),{nu:3,nv:3,alpha:true,back:null,L:null});
         sheet(b, P, (u, v) => W([(u - 0.5) * 27, 38 - v * 27, -14.3]), crestArt(), { nu: 3, nv: 3, alpha: true, back: null, L: null });
         // Rings of the drum's paper, with the needle's line round it.
         const drum = (a, x) => W([6.8 + x * 14.4, 56 + 5.5 * sin(a), 3 - 5.5 * cos(a)]), rec = o.rec ?? 1, pts = []; for (let i = 0; i <= 46; i++) { const a = -0.55 + i / 46 * 2.1, p = P.proj(drum(a, 0.5 + 0.42 * trace(T - i * 0.045) * rec)); if (p) pts.push(p); } if (pts.length > 2) line(b, pts, quakeAt(T) > 0.3 ? '#c22a22' : '#2b3c7a', clamp(0.24 * P.f / q[2], 0.9, 4)); const n0 = P.proj(W([20, 50, -9])), n1 = P.proj(drum(-0.55, 0.5 + 0.42 * trace(T) * rec)); if (n0 && n1) line(b, [n0, n1], '#30343c', clamp(0.5 * P.f / q[2], 1, 6));
@@ -481,7 +784,115 @@
 
   // ================= Under the field: the shaft, the cavern, the wheel and its five guardians. The wheel's floor is y = 0 here. =================
   const HOLE = 1330, ROOF = 5300, SHAFT = 5200, SR = 1420;
-  const rockK = lazy(() => ['#4c4256', '#574a5a', '#64525c', '#705a5a', '#7c665c', '#8c745f'].map(c => mt(c, { spec: 0.07 })));
+  // Broken mineral washes. A transparent triangular stamp sits on each
+  // lit facet, so the light from the drill still rolls over the strata.
+  const shale=lazy(()=>range(8,k=>texture(224,224,(c,w,h)=>{
+    const seed=71*k, rnd=i=>noise(i+seed);
+    shape(c,[[0,0],[w,0],[0,h]]); c.clip();
+    const edge=k%2?'#96d7e0':'#edba89';
+    c.fillStyle=fade(c,0,0,40,h,'#08071837','#1a15301b','#06041eaf');
+    c.fillRect(0,0,w,h);
+    const slope=.45*(rnd(4)-.5);
+    for(let j=-2;j<18;j++){
+      const y=j*14+9*rnd(20+j);
+      const pts=range(13,i=>[i*20,y+i*slope*17+9*rnd(i+j*35)]);
+      poly(c,[...pts,...pts.slice().reverse().map(([x,y],i)=>[x-7,y+3+rnd(i*7+j)*11])],rgba('#080f27',rnd(j)*.4));
+      line(c,pts,rgba(edge,rnd(j+6)*.32),1+rnd(j+1)*1.8);
+    }
+    for(let i=0;i<70;i++){
+      const x=w*rnd(i+77), y=h*rnd(i*7+2), a=3+27*rnd(i+44);
+      poly(c,[[x,y],[x+a,y-5],[x+a*.6,y+2],[x+a*.22,y+7]],i%3?'#0f09232c':'#ffd6a324');
+    }
+    for(let i=0;i<3;i++) {
+      const x=(.15+.4*i)*w, vein=range(12,j=>[x-j*6+31*rnd(i*31+j),j*22]);
+      line(c,vein,'#0a0d218a',5);
+      line(c,vein.map(([x,y])=>[x+3,y]),rgba(edge,i===k%5?.42:.08),1.7);
+    }
+  })));
+  function bedrock(c,P,M,at,O,cavern=false) {
+    const fs=faces(c,P,M,{at},null,O), screen=[];
+    // On phones, use the lit rock alone during the fast shaft dives.
+    if (LITE && !cavern) { paint(fs); return; }
+    // Paint in the same depth order. Keep near-plane clips and distant
+    // chips on the ordinary shaded path, especially in the narrow shaft.
+    fs.sort((a,b)=>b.d-a.d);
+    for (const item of fs) {
+      item.draw();
+      const f=item.f, v=f?.v;
+      if (!v || v.length!==3 || f.quad===undefined) continue;
+      if (LITE && f.quad%3===1) continue;
+      const [a,b,d]=v.map(i=>screen[i]??=P.proj(add(M.V[i],at)));
+      if(!a || !b || !d) continue;
+      const x=b[0]-a[0], y=b[1]-a[1], u=d[0]-a[0], t=d[1]-a[1];
+      const span=sqrt(abs(x*t-y*u))*DET;
+      if (span<(LITE?68:34)) continue;
+      const stamp=shale()[(f.quad+v[1])%8], w=stamp.width;
+      c.save(); c.globalAlpha*=.52*rise(span,LITE?68:34,LITE?125:90)*rise(min(a[2],b[2],d[2]),P.near,450);
+      c.transform(x/w,y/w,u/w,t/w,a[0],a[1]);
+      c.drawImage(stamp,0,0); c.restore();
+    }
+  }
+  // Five geodes behind the sleepers. Their centres stay dark. The outer
+  // points catch the same colours as the five enamel arms of the dial.
+  const geodes=lazy(()=>FIVE.map((ink,k)=>texture(480,420,(c,w,h)=>{
+    const rnd=i=>noise(i*7+50*k), rim=tint(ink,'#a1efff',.31);
+    for(let i=0;i<95;i++) {
+      const x=4+470*rnd(i+17), rear=i<60, ceiling=i%4===0;
+      const v=ceiling?-1:1, y=ceiling?0:h, r=5+24*rnd(i+65);
+      const height=(.2+rnd(i)*.8)*(ceiling?146:rear?110+Math.abs(x-240)*.86:76);
+      const tip=[x+(230-x)*rnd(i+46)*.28,y-height*v];
+      const A=[tip[0]-r,tip[1]+v*height*.17], B=[tip[0]+r,tip[1]+v*height*.19];
+      const foot=[x+r*.15,y], mid=[tip[0]+r*.19,tip[1]+v*height*.29];
+      poly(c,[tip,A,[x-r,y],[x+r,y],B],fade(c,...tip,...foot,rgba(rim,.55),'#253052','#0b0d22'));
+      poly(c,[tip,B,[x+r,y],foot,mid],'#09061d8e');
+      poly(c,[tip,A,mid,B],rgba(rim,rnd(i+8)*.6));
+      line(c,[tip,A,[x-r,y]],rgba(rim,.62),1.3);
+      line(c,[tip,mid,foot],rgba('#fffdea',rnd(i+42)*.45),1);
+    }
+    for(let i=0;i<180;i++) disc(c,480*rnd(i+132),420*rnd(i+39),rnd(i+89)*1.5,rgba(rim,.85));
+    c.globalCompositeOperation='destination-in';
+    c.fillStyle=fade(c,0,0,0,h,'#0000','#000','#000','#000','#000','#0000'); c.fillRect(0,0,w,h);
+    c.fillStyle=fade(c,0,0,w,0,'#0000','#000','#000','#000','#000','#000','#0000'); c.fillRect(0,0,w,h);
+  })));
+  function grotto(c,P,T) {
+    ARMS.forEach((a,i)=>{
+      const at=pol(5140,a,1660), q=P.view(at);
+      if(q[2]<1900 || abs(q[0])>vX*q[2]/P.f+2400) return;
+      const point=(dx,y)=>add(at,[-sin(a)*dx,y,cos(a)*dx]);
+      const alpha=rise(q[2],1900,3800), k=wakeOf(i,T);
+      c.save(); c.globalAlpha*=alpha*(.46+.34*k);
+      if (LITE) {
+        // A single tangent plane on a phone, using the projected rise and
+        // run at its centre. No per-cell clipping behind the five creatures.
+        const p=P.proj(at), right=P.proj(point(225,0)), up=P.proj(point(0,195));
+        if (p && right && up) {
+          c.transform((right[0]-p[0])/24,(right[1]-p[1])/24,(p[0]-up[0])/21,(p[1]-up[1])/21,p[0],p[1]);
+          c.drawImage(geodes()[i],-240,-226);
+        }
+      } else model.pin(c,P,[point(-2230,-1750),point(2230,-1750),point(2230,2110),point(-2230,2110)],geodes()[i],{nu:2,nv:2,alpha:true});
+      c.restore();
+      spot(c,P,at,2190,FIVE[i],alpha*(.09+.18*k));
+    });
+  }
+  const turningBand=soft(LITE?30:20,(c,p,o)=>{
+    bandOf(c,p,0,0,1,1,wash(c,p(.5,0),p(.5,1),'#220c24b0','#ffdf9bbe','#7b34106f','#2b1c36c5','#ffe0b882'));
+    for (const v of [.1,.84]) bandOf(c,p,0,v,1,.039,'#ffe8b594');
+    for(const u of [.05,.4,.74]) bandOf(c,p,u,.36,.16,.28,'#291a2a93');
+  });
+  function carving(i) {
+    const masonry=jointed(i,1,1);
+    return soft(LITE?30:16,(c,p,o)=>{
+      masonry(c,p,o);
+      const w=clamp(o.px*.022,.6,4);
+      bandOf(c,p,0,0,1,1,wash(c,p(0,0),p(0,1),'#0b12236b','#22162c27','#24163291'));
+      for(const v of [.08,.9]) bandOf(c,p,0,v,1,.018,'#ffe2b0a3');
+      const path=[p(0,.5),p(.5,.12),p(1,.5),p(.5,.88),p(0,.5)];
+      line(c,path,'#1a102565',w*2.8); line(c,path,'#e9b573db',w);
+      poly(c,[p(.34,.5),p(.5,.29),p(.66,.5),p(.5,.71)],'#27223d','#ffdd99ae',w);
+    });
+  }
+
+  const rockK = lazy(() => ['#212239','#27243b','#34304c','#39334b','#473a4a','#534051'].map(c => mt(c, { spec: 0.07 })));
   const inward = M => { for (const f of M.F) { const q = f.v.map(k => M.V[k]), n = norm(cross(sub(q[1], q[0]), sub(q[2], q[0]))), m = mul3(q.reduce((s, p) => add(s, p)), 1 / q.length), to = [-m[0], (M.midY ?? m[1]) - m[1], -m[2]]; if (dot(n, to) > 0) f.v = [...f.v].reverse(); f.n = dot(n, to) > 0 ? n : mul3(n, -1); delete f.N; } return M; };
   // Rock in facets: every cell cut in two along its shorter lean, coloured by its layer and a slow drift, so it reads as strata and not as tiles.
   const facets = (M, layer) => { const K = rockK(), F = []; M.F.forEach((f, i) => { const v = f.v, cut = i % 2 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]; for (const t of cut) { const q = t.map(k => v[k]), m = mul3(q.reduce((s, k) => add(s, M.V[k]), [0, 0, 0]), 1 / 3), a = atan2(m[2], m[0]), l = layer(m, a); F.push({ v: q, n: [0, 1, 0], m: K[floor(clamp(l, 0, 0.999) * K.length)], quad: i }); } }); return { V: M.V, F, midY: M.midY }; };
@@ -495,23 +906,23 @@
   // The five colours that run down the wall, one below each crack of the crest.
   function wallVeins(b, P, y0, y1, k, shift = 0) { lay(b, () => { for (let i = 0; i < 5; i++) { let last = null; for (let y = Math.ceil(y0 / 260) * 260; y <= y1; y += 260) { const q0 = round(y / 260), a = ARMS[i] + 0.22 * (noise(i * 17 + ((q0 % 40) + 40) % 40) - 0.5), p = P.proj(pol(SR * 0.93, a, y + shift)); const nk = p && last ? k * clamp((min(p[2], last[2]) - 60) / 400, 0, 1) : 0; if (nk > 0.01) { const w = clamp(34 * P.f / p[2], 1, 90); line(b, [last, p], rgba(FIVE[i], 0.45 * nk), w); line(b, [last, p], rgba(tint(FIVE[i], white, 0.65), 0.85 * nk), w * 0.34); if (q0 % 2) glow(b, p[0], p[1], w * 8, FIVE[i], 0.34 * nk); } last = p; } } }); }
   function shaftScene(b, P, B, y0, o = {}) { // segments from the cavern's roof up; y0 = height of the lowest one
-    const items = [], F = fossils(); for (let j = 0; j < 5; j++) { const y = y0 + j * SHAFT, near = abs(P.pos[1] - y - SHAFT / 2) < 14000; if (!near) continue; items.push({ d: abs(P.pos[1] - y - SHAFT / 2) + 4000, draw: () => paint(faces(b, P, shaftMesh()[((round(y / SHAFT) % 2) + 2) % 2], { at: [0, y, 0] }, null, { beams: B })) }); }
+    const items = [], F = fossils(); for (let j = 0; j < 5; j++) { const y = y0 + j * SHAFT, near = abs(P.pos[1] - y - SHAFT / 2) < 14000; if (!near) continue; items.push({ d: abs(P.pos[1] - y - SHAFT / 2) + 4000, draw: () => bedrock(b,P,shaftMesh()[((round(y/SHAFT)%2)+2)%2],[0,y,0],{beams:B}) }); }
     paint(items); wallVeins(b, P, max(y0, P.pos[1] - 11000), P.pos[1] + 9000, o.vein ?? 1);
     const things = []; for (let j = floor((P.pos[1] - 9000) / 1650); j < (P.pos[1] + 9000) / 1650; j++) { const y = 900 + j * 1650, a = j * 2.4 + 0.6; const gk = 1 - rise(abs(y - P.pos[1]), 7400, 8900); if (y < y0 || gk < 0.03) continue; const at = pol(SR * 0.93, a, y); things.push({ d: depthKey(P, at), draw: () => paint(faces(b, P, F[((j % 6) + 6) % 6], { at, turn: [0, PI / 2 - a + PI, 0], scale: 0.95 * gk }, null, { beams: B })) }); } return things;
   }
   // The cavern: a dome of rock with the shaft in its crown, a floor of old stone, and teeth of stone round the edge.
   const cavernMesh = lazy(() => { const n = LITE ? 22 : 32, K = rockK(), PROF = [[5500, -20], [6500, 900], [6600, 2100], [5900, 3300], [4500, 4400], [2800, 5050], [HOLE + 40, ROOF]], pt = (i, j) => { const a = i / n * tau, k = j && j < PROF.length - 1 ? 0.9 + 0.22 * noise((i % n) * 5 + j * 17) : 1; return [cos(a) * PROF[j][0] * k, PROF[j][1] + (j && j < PROF.length - 1 ? 300 * (noise((i % n) * 3 + j * 11) - 0.5) : 0), sin(a) * PROF[j][0] * k]; }, M = { V: [], F: [], midY: 1500 };
     PROF.forEach((_, j) => { for (let i = 0; i < n; i++) M.V.push(pt(i, j)); }); for (let j = 0; j < PROF.length - 1; j++) for (let i = 0; i < n; i++) M.F.push({ v: [j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i], n: [0, 1, 0], m: K[0] }); return inward(facets(M, (m, a) => clamp(0.8 * strata(m, a) + 0.25 * noise(m[0]) - 0.1, 0, 0.99))); });
-  const caveFloor = lazy(() => { const n = LITE ? 22 : 32, R = [2500, 3100, 3700, 4500, 5600], V = [], F = [], S = ['#7c7480', '#877e86', '#6f6876', '#8f8580'].map(c => mt(c, { spec: 0.1 })); R.forEach((r, j) => { for (let i = 0; i < n; i++) V.push(pol(r, i / n * tau, j > 2 ? 120 * noise(i * 3 + j) - 30 : 0)); }); for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) F.push({ v: [j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i], n: [0, 1, 0], m: S[floor(noise(i * 7 + j * 5) * 4)], d: j < 2 ? jointed(i * 3 + j, 2, 1) : seams(i + j) }); return upright({ V, F }); });
+  const caveFloor = lazy(() => { const n = LITE ? 22 : 32, R = [2500, 3100, 3700, 4500, 5600], V = [], F = [], S = ['#55495e','#42394d','#4a445c','#594c56'].map(c => mt(c, { spec: 0.1 })); R.forEach((r, j) => { for (let i = 0; i < n; i++) V.push(pol(r, i / n * tau, j > 2 ? 120 * noise(i * 3 + j) - 30 : 0)); }); for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) F.push({ v: [j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i], n: [0, 1, 0], m: S[floor(noise(i * 7 + j * 5) * 4)], d: j < 2 ? jointed(i * 3 + j, 2, 1) : seams(i + j) }); return upright({ V, F }); });
   const spires = lazy(() => range(LITE ? 16 : 30, i => { const up = i % 2 === 0, h = (500 + 1300 * noise(i + 3)) * (up ? 0.5 : 0.62), a = (i + 0.35 + 0.4 * noise(i)) / (LITE ? 16 : 30) * tau, r = up ? 5000 + 500 * noise(i + 5) : 2700 + 2500 * noise(i + 5), M = lathe([[h * 0.2, 0], [h * 0.12, h * 0.4], [h * 0.05, h * 0.8], [0, h]], less(8, 5), rockK()[i % 6]); return { at: pol(r, a, up ? -40 : lerp(5150, 4300, clamp((r - 2700) / 2500, 0, 1)) + 150), M, turn: up ? [0, i, 0] : [PI, i, 0], up, inWay: !up && a > 3.1 && a < 4.8 }; }));
 
   // ---- The wheel: a millstone ring with a gear cut inside it and a jewel for each guardian. The drill stands where a hub would be. ----
   const W0 = 1270, W1 = 2320, WY = 560, HR = 12, HS = 33, HUBR = 822; // inside, outside, its top, the bearing's radius in its own units, its scale here, how far it stands from the middle
   const JEWEL = FIVE.map((c, i) => mats.glow(i === 1 ? '#8a6cff' : c, { emit: 0.25 }));
   const wheelMesh = lazy(() => {
-    const n = LITE ? 30 : 50, S = ['#a79a8c', '#9c8f84', '#b1a496'].map(c => mt(c, { spec: 0.14 })), Bz = mats.metal('#b98444', { metal: 0.55 }), Dk = mt('#5c5058'), out = [], ringP = (r, y) => range(n, i => pol(r, i / n * tau, y));
+    const n = LITE ? 30 : 50, S = ['#807070','#645161','#705b62'].map(c => mt(c, { spec: 0.14 })), Bz = mats.metal('#b98444', { metal: 0.55 }), Dk = mt('#5c5058'), out = [], ringP = (r, y) => range(n, i => pol(r, i / n * tau, y));
     const band = (r0, y0, r1, y1, mf, d) => { const A = ringP(r0, y0), Z = ringP(r1, y1), M = { V: [...A, ...Z], F: range(n, i => { const v = [i, (i + 1) % n, n + (i + 1) % n, n + i], q = v.map(k => [...A, ...Z][k]); return { v, n: norm(cross(sub(q[2], q[0]), sub(q[1], q[0]))), m: mf(i), d: d ? d(i) : null }; }) }; return M; };
-    const T1 = [band(W0, WY, 1560, WY, () => Bz), band(1560, WY, 2120, WY, i => S[i % 3], i => jointed(i, 1, 1)), band(2120, WY, W1, WY - 40, () => Bz), band(W1, WY - 40, W1, 120, i => S[(i + 1) % 3], i => jointed(i + 9, 1, 2)), band(W0, 120, W0, WY, () => Dk)]; for (const M of T1) { for (const f of M.F) { const m = mul3(f.v.reduce((s, k) => add(s, M.V[k]), [0, 0, 0]), 0.25), want = M === T1[4] ? [-m[0], 0, -m[2]] : M === T1[3] ? [m[0], 0, m[2]] : [0, 1, 0], q = f.v.map(k => M.V[k]), c = cross(sub(q[1], q[0]), sub(q[2], q[0])); if (dot(c, want) > 0) f.v = [...f.v].reverse(); f.n = dot(f.n, want) < 0 ? mul3(f.n, -1) : f.n; } out.push(M); }
+    const T1 = [band(W0,WY,1560,WY,()=>Bz,()=>turningBand), band(1560,WY,2120,WY,i=>S[i%3],carving), band(2120,WY,W1,WY-40,()=>Bz,()=>turningBand), band(W1, WY - 40, W1, 120, i => S[(i + 1) % 3], carving), band(W0, 120, W0, WY, () => Dk)]; for (const M of T1) { for (const f of M.F) { const m = mul3(f.v.reduce((s, k) => add(s, M.V[k]), [0, 0, 0]), 0.25), want = M === T1[4] ? [-m[0], 0, -m[2]] : M === T1[3] ? [m[0], 0, m[2]] : [0, 1, 0], q = f.v.map(k => M.V[k]), c = cross(sub(q[1], q[0]), sub(q[2], q[0])); if (dot(c, want) > 0) f.v = [...f.v].reverse(); f.n = dot(f.n, want) < 0 ? mul3(f.n, -1) : f.n; } out.push(M); }
     for (let i = 0; i < 40; i++) { const a = (i + 0.5) / 40 * tau; out.push(box(60, 400, 100, Bz, pol(W0 - 22, a, 350), [0, -a, 0], { bevel: LITE ? 0 : 14 })); if (i % (LITE ? 2 : 1) === 0) out.push(box(120, 260, 190, i % 2 ? Bz : S[0], pol(W1 + 50, a, 320), [0, -a, 0], { bevel: LITE ? 0 : 20 })); }
 return join(...out);
   });
@@ -525,15 +936,26 @@ return join(...out);
     const grip = range(LITE ? 14 : 22, i => { const a = i / (LITE ? 14 : 22) * tau; return move(box(1.5, 1.6, z1 - z0 - 2, dk, [0, 0, 0], null, { bevel: 0.2 }), { at: [cos(a) * 12, sin(a) * 12, (z0 + z1) / 2], turn: [0, 0, a] }); }); return { hub: join(center(disc1.M), ...bolts, race, mark1, ...grip), stub: join(...stub.map(q => center(q.M))), z0, z1, LK }; });
   const JEWEL2 = mats.glow('#5cffbc', { emit: 0.7 });
   // side: +1 is the robot's left bearing (east), -1 its right. R carries its own frame (front -z) into the world.
-  function hubFaces(b, P, B, side, at, R, s, spin, o = {}) { const H = hubParts(), cutAt = (M, R1) => o.over === undefined ? M : shorn(M, at, R1, s, o.over), F = side > 0 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : [-1, 0, 0, 0, 1, 0, 0, 0, 1], O = { beams: B, look: H.LK, ...o }; return [...faces(b, P, cutAt(side > 0 ? H.hub : hubL(), mul(R, turn(0, 0, spin))), { at, R: mul(R, turn(0, 0, spin)), scale: s }, null, O), ...faces(b, P, cutAt(side > 0 ? H.stub : stubL(), R), { at, R, scale: s }, null, O)]; }
+  function hubFaces(b, P, B, side, at, R, s, spin, o = {}) { const H = hubParts(), cutAt = (M, R1) => o.over === undefined ? M : shorn(M, at, R1, s, o.over), F = side > 0 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : [-1, 0, 0, 0, 1, 0, 0, 0, 1], O = { beams: B, look: H.LK, ...o };
+    const parts = [...faces(b, P, cutAt(side > 0 ? H.hub : hubL(), mul(R, turn(0, 0, spin))), { at, R: mul(R, turn(0, 0, spin)), scale: s }, null, O), ...faces(b, P, cutAt(side > 0 ? H.stub : stubL(), R), { at, R, scale: s }, null, O)];
+    const z=H.z0-1.24, C=at3(at,R,s,[0,0,z]), eye=sub(P.pos,C), d=P.view(C)[2];
+    // A rotating annular inlay. Keep the jewel and the working bolts visible.
+    if (d>P.near+16*s && 22*s*P.f/d>16 && dot(app(R,[0,0,-1]),norm(eye))>.13) {
+      const turn1=mul(R,turn(0,0,spin)), r=11.6;
+      const q=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,y])=>at3(at,turn1,s,[x,y,z]));
+      if (o.over===undefined || q.every(v=>v[1]>o.over))
+        parts.push({d:depthKey(P,C)-4*s,draw:()=>model.pin(b,P,q,dial(),{nu:LITE?1:3,nv:LITE?1:3,alpha:true})});
+    }
+    return parts;
+  }
   const hubL = lazy(() => move(hubParts().hub, { scale: [-1, 1, 1] })), stubL = lazy(() => move(hubParts().stub, { scale: [-1, 1, 1] }));
 
   // ---- The guardians. Statues until they wake: every material goes from old stone to its own colours. ----
   const PAL = [
     { body: '#d2301f', belly: '#f2b544', dark: '#7a1420', horn: '#ffe2a0', mane: '#ff8a2c' },
-    { body: '#3a3550', belly: '#d8b25a', dark: '#1f1c30', horn: '#f0b63e', mane: '#6452ac' },
-    { body: '#3d8fe6', belly: '#d9f1ff', dark: '#1d4fa0', horn: '#bfe8ff', mane: '#e9fbff' },
-    { body: '#e9eef8', belly: '#f3d9c6', dark: '#7fa8c8', horn: '#ffe6b0', mane: '#8fd6e0' },
+    { body: '#241e46', belly: '#c58942', dark: '#0e1025', horn: '#ffba32', mane: '#463060' },
+    { body: '#206ee0', belly: '#c4f1fe', dark: '#112467', horn: '#bfe8ff', mane: '#e9fbff' },
+    { body: '#c3e1f9', belly: '#dca577', dark: '#236389', horn: '#ffbf55', mane: '#329cad' },
     { body: '#f0559e', belly: '#ffd2e2', dark: '#a01f64', horn: '#ffc24a', mane: '#ff9a5a' }
   ];
   const SKIN = lazy(() => PAL.map((p, i) => Object.fromEntries(Object.keys(p).map((k, j) => [k, mat('#8d8590', { spec: i === 2 || i === 3 ? 0.6 : 0.3, gloss: 26, rim: 0.35, wrap: 0.25, two: true })]))));
@@ -541,8 +963,40 @@ return join(...out);
   function wakeUp(i, k, more = 0) { const S = SKIN()[i], st = { body: '#8d8590', belly: '#a09a9c', dark: '#6a6470', horn: '#a59c94', mane: '#958c98' }; for (const q in S) dye(S[q], tint(st[q], PAL[i][q], k), ((q === 'mane' ? 0.32 : q === 'horn' ? 0.2 : 0.1) + more) * k); dye(GEYE[i], tint('#2a2630', ['#fff2a0', '#ffd34a', '#e8ffff', '#7ff0ff', '#fff0b0'][i], k), k); }
   // A frame that looks along dir (its -z), as upright as it can.
   const lookR = (dir, up = [0, 1, 0]) => { const f = norm(dir), r = norm(cross(f, up)), u = cross(r, f); return [r[0], u[0], -f[0], r[1], u[1], -f[1], r[2], u[2], -f[2]]; };
+  // Barbs fan away from the raised quill. Their endpoints travel with the
+  // original feather vertices as the wings fold or turn over.
+  const vane=side=>soft(LITE?32:17,(c,p,o)=>{
+    const q=side ? p : (u,v)=>p(v,u);
+    const ink=clamp(o.px*.022,.55,2.4);
+    bandOf(c,q,0,0,1,1,wash(c,q(.5,0),q(.5,1),'#11102b73','#2b224225','#fff3bc6e'));
+    line(c,[q(.025,0),q(.025,.97)],'#fff7c5bd',ink);
+    line(c,[q(.96,0),q(.96,.98)],'#0e173f82',ink);
+    for (let i=1;i<6;i++) {
+      const t=i*.14;
+      line(c,[q(0,t-.12),q(.51,t),q(1,t+.13)],i%2?'#080d364f':'#fffadb55',ink*.74);
+    }
+  });
+  const vanes=[vane(false),vane(true)];
+  const featherTip=soft(LITE?30:14,(c,p,o)=>{
+    poly(c,[p(0,0),p(0,1),p(1,1)],'#27133644');
+    line(c,[p(.05,.05),p(.92,.92)],'#fff6ccac',clamp(o.px*.034,.7,2.4));
+    line(c,[p(0,.55),p(.48,.48),p(.55,0)],'#fdf2d8a2',1);
+  });
+  const scaleMail=soft(LITE?30:17,(c,p,o)=>{
+    const w=clamp(o.px*.038,.55,3.6);
+    const rows=[p(.01,.08),p(.21,.62),p(.5,.91),p(.79,.62),p(.99,.08)];
+    poly(c,rows,wash(c,p(.5,.04),p(.5,.9),'#4c072d86','#7a293108','#ffd27a5d'));
+    line(c,rows,'#190a2c99',w*1.6);
+    line(c,[p(.04,.05),p(.24,.56),p(.5,.8),p(.76,.56),p(.96,.05)],'#fff8c7bb',w);
+  });
+  // Bronze gorgets and a cut-stone brow for the two winged quadrupeds.
+  function gorget(S,width,radius) {
+    return lathe([[radius*.95,-width],[radius,0],[radius,width*.67],[radius*.94,width]],
+      less(12,8),i=>i===1?S.horn:S.dark,{hard:true});
+  }
+
   // One long feather: two halves that meet on a raised quill, in a plane through the wing. a: root, b: tip, w: half width, side: across it.
-  const feather = (V, F, a, b1, w, side, up, m, tip, blunt = 0.62) => { const k = V.length, c = mid(a, b1, blunt), e = mid(a, b1, 0.12); V.push(a, add(add(e, side, w * 0.6), up, -w * 0.15), add(add(c, side, w), up, -w * 0.25), b1, add(add(c, side, -w), up, -w * 0.25), add(add(e, side, -w * 0.6), up, -w * 0.15), add(c, up, w * 0.12)); const put = (v, mm) => { const q = v.map(i => V[k + i]), n = norm(cross(sub(q[1], q[0]), sub(q[2], q[0]))); F.push({ v: v.map(i => k + i), n: dot(n, up) < 0 ? mul3(n, -1) : n, m: mm }); }; put([0, 1, 2, 6], m); put([0, 6, 4, 5], m); put([6, 2, 3, 4], tip || m); };
+  const feather = (V, F, a, b1, w, side, up, m, tip, blunt = 0.62) => { const k = V.length, c = mid(a, b1, blunt), e = mid(a, b1, 0.12); V.push(a, add(add(e, side, w * 0.6), up, -w * 0.15), add(add(c, side, w), up, -w * 0.25), b1, add(add(c, side, -w), up, -w * 0.25), add(add(e, side, -w * 0.6), up, -w * 0.15), add(c, up, w * 0.12)); const put = (v, mm) => { const q = v.map(i => V[k + i]), n = norm(cross(sub(q[1], q[0]), sub(q[2], q[0]))); F.push({ v: v.map(i => k + i), n: dot(n, up) < 0 ? mul3(n, -1) : n, m: mm, d: v[0]===6 ? featherTip : vanes[v[1]===1?0:1] }); }; put([0, 1, 2, 6], m); put([0, 6, 4, 5], m); put([6, 2, 3, 4], tip || m); };
   // A wing in its own frame: the shoulder at the origin, the arm along +x, feathers toward +z (back). kind 0 griffin, 1 pegasus, 2 phoenix.
   const wingMesh = lazy(() => [1, 2, 4].map((gi, kind) => { const S = SKIN()[gi], V = [], F = [], n = LITE ? [8, 9, 8][kind] : [12, 14, 12][kind], up = [0, 1, 0], L = [1250, 1450, 1500][kind], arm = u => u < 0.45 ? [L * 0.5 * u / 0.45, 70 * sin(u * 6), -90 * u / 0.45] : [L * (0.5 + 0.5 * (u - 0.45) / 0.55), 70 * sin(u * 6), -90 + 60 * (u - 0.45) / 0.55];
     for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, fan = lerp(0.1, [1.15, 1.25, 1.35][kind], pow(u, 1.6)), l = [lerp(620, 820, sin(u * PI)), lerp(560, 1000, u), lerp(520, 1150, u)][kind], d = [sin(fan), 0, cos(fan)], a = arm(u), e = add(add(a, d, l), [0, kind === 2 ? 130 * u : -40, kind === 2 ? -120 * u * u : 0]); feather(V, F, a, e, [104, 86, 84][kind] * (LITE ? 1.3 : 1), [cos(fan), 0, -sin(fan)], up, S.body, kind === 0 ? S.dark : kind === 1 ? S.belly : S.mane, [0.84, 0.72, 0.6][kind]); }
@@ -566,7 +1020,7 @@ return join(...out);
   const claw = lazy(() => { const S = SKIN()[0]; return join(tube([[0, 0, 0], [40, -120, -60], [10, -240, -190]], t => 70 - 30 * t, 7, S.body), ...[-1, 0, 1].map(k => tube([[10 + k * 26, -240, -190], [10 + k * 62, -260, -290], [10 + k * 66, -330, -330]], t => 24 * (1 - 0.85 * t), 5, S.horn))); });
   function dragon(b, c, P, B, T, pl, path, roar, k, sink) {
     const S = SKIN()[0], n = LITE ? 26 : 44, m = less(9, 6), pts = range(n + 1, i => path(i / n)), M = tube0(pts, t => (t < 0.12 ? lerp(118, 170, t / 0.12) : lerp(176, 18, pow((t - 0.12) / 0.88, 1.5))) * pl.s, m, S.body); mark(M, (i, f) => { const q = f.N[0]; return q[1] < -0.45 ? S.belly : i % 2 ? S.body : S.dark; });
-    if (!LITE) skin(M, i => soft(10, (cc, at, o) => { const w = clamp(o.px * 0.05, 0.8, 5); line(cc, [at(0.08, 0.1), at(0.5, 0.86), at(0.92, 0.1)], rgba(black, 0.3), w); line(cc, [at(0.12, 0.02), at(0.5, 0.74), at(0.88, 0.02)], rgba(tint('#ffffff', '#ffc070', k), 0.22), w * 0.7); }));
+    skin(M,()=>scaleMail);
     for (let i = 1; i < n - 2; i++) { const a = M.V, p = pts[i], q = pts[i + 1], h = (120 - 70 * i / n) * pl.s, r0 = hypot(...sub(a[i * m], p)), d = norm(sub(q, p)), sd = norm(cross(d, [0, 1, 0])), up = norm(cross(sd, d)), base = M.V.length; M.V.push(add(p, up, r0 * 0.9), add(q, up, r0 * 0.9), add(add(p, up, r0 + h), sub(p, q), 0.25)); M.F.push({ v: [base, base + 1, base + 2], n: sd, m: S.mane, bias: 10 }); }
     const dir = sub(pts[0], pts[1]), H = lookR([dir[0], dir[1] * 0.6, dir[2]]), hp = { at: pts[0], R: H, s: pl.s }, list = [...faces(b, P, M, { at: [0, 0, 0] }, null, { beams: B }), ...faces(b, P, dragonHead(), { at: pts[0], R: H, scale: pl.s }, null, { beams: B }), ...part(b, P, B, dragonJaw(), hp, [0, -50, -90], [-0.12 - 0.55 * roar, 0, 0])];
     for (const [u, s] of [[0.17, -1], [0.19, 1], [0.46, -1], [0.48, 1]]) { const i = round(u * n), d = sub(pts[max(0, i - 1)], pts[i + 1]), R = lookR(d); list.push(...faces(b, P, claw(), { at: add(pts[i], app(R, [s * 150 * pl.s, -40 * pl.s, 0])), R: mul(R, turn(0.35 * sin(T * 3 + u * 20), s * -0.5, s * 0.5)), scale: pl.s * (u < 0.3 ? 1 : 0.85) }, null, { beams: B })); }
@@ -582,7 +1036,7 @@ return join(...out);
     const V = [], F = [], rows = LITE ? 3 : 4, per = LITE ? 7 : 10; for (let j = 0; j < rows; j++) for (let i = 0; i < per; i++) { const a = (i + (j % 2) / 2) / per * tau, y1 = 170 + j * (LITE ? 150 : 110), y0 = y1 - 190, w = 0.62 * neckR(y1 - 100) * tau / per, at = (y, up) => [sin(a) * (neckR(y) + up), y, cos(a) * (neckR(y) + up)]; feather(V, F, at(y1, 14), at(y0, 44), w, [cos(a), 0, -sin(a)], [sin(a), 0.15, cos(a)], S.mane, S.belly); }
     const head = join(ball(170, S.body, less(14, 9), less(9, 6)), move(loft([{ y: 0, rx: 96, rz: 92, z: 0 }, { y: 120, rx: 74, rz: 78, z: -8 }, { y: 230, rx: 40, rz: 50, z: -44 }, { y: 280, rx: 8, rz: 16, z: -96 }]).mesh(less(10, 7), 6, S.horn), { at: [0, -8, -120], turn: [-PI / 2, 0, 0] }), ...sides.flatMap(s => [move(lathe([[52, 0], [40, 90], [0, 210]], 5, S.body), { at: [s * 92, 110, 30], turn: [0.35, 0, -s * 0.4] }), over(move(ball(27, GEYE[1], 8, 5), { at: [s * 116, 44, -112] }), 40), over(move(plate([[0, 0], [130, 40], [118, 74], [-10, 34]], 40, S.dark, { bevel: 6 }), { at: [s * 96, 58, -152], turn: [0, s > 0 ? 1.1 : PI - 1.1, 0] }), 30)]));
     const fur = (r0, r1, l, m) => lathe([[r1, -l], [r0 * 0.9, -l * 0.5], [r0, 0], [r0 * 0.7, r0 * 0.6]], less(9, 6), m), talon = join(fur(72, 34, 330, S.horn), ...[-1, 0, 1].map(k => tube([[k * 24, -320, -10], [k * 74, -345, -120], [k * 84, -392, -170]], t => 32 * (1 - 0.8 * t), 5, S.horn))), paw = join(fur(84, 52, 330, S.body), move(ball(80, S.body, 8, 5), { at: [0, -340, -40], scale: [1, 0.62, 1.3] }));
-    return { body, neck: over(move(upright({ V, F }), neckAt), 45), neck0: move(lathe([[120, -160], [235, 0], [205, 200], [165, 400], [140, 560]], less(12, 8), S.mane), neckAt), head, U: [fur(120, 74, 400, S.mane), fur(170, 86, 400, S.body)], D: [talon, paw], tail: S }; });
+    return { body, neck: join(over(move(upright({ V, F }), neckAt), 45),move(gorget(S,26,169),{at:add(neckAt.at,app(turn(...neckAt.turn),[0,447,0])),turn:neckAt.turn})), neck0: move(lathe([[120, -160], [235, 0], [205, 200], [165, 400], [140, 560]], less(12, 8), S.mane), neckAt), head, U: [fur(120, 74, 400, S.mane), fur(170, 86, 400, S.body)], D: [talon, paw], tail: S }; });
   function griffin(b, c, P, B, T, pl, o) {
     const G = griffinM(), hp = { at: at3(pl.at, pl.R, pl.s, [0, 690, -640]), R: mul(pl.R, turn(o.head || 0, o.look || 0, 0)), s: pl.s }, tail = tube0(range(10, i => at3(pl.at, pl.R, pl.s, [60 * sin(T * 2 + i * 0.5) * i / 9, 40 + 120 * sin(i * 0.5) - 10 * i, 620 + 92 * i])), t => (52 - 26 * t) * pl.s, less(7, 5), G.tail.body);
     paint([...part(b, P, B, G.body, pl, [0, 0, 0]), ...part(b, P, B, G.neck0, pl, [0, 0, 0]), ...part(b, P, B, G.neck, pl, [0, 0, 0]), ...faces(b, P, G.head, { at: hp.at, R: hp.R, scale: pl.s * 1.12 }, null, { beams: B }), ...faces(b, P, tail, { at: [0, 0, 0] }, null, { beams: B }), ...faces(b, P, TUFT()[1], { at: at3(pl.at, pl.R, pl.s, [60 * sin(T * 2 + 4.5), 40 + 120 * sin(4.5) - 90, 1490]), R: pl.R, scale: pl.s }, null, { beams: B }), ...quadLegs(b, P, B, G.U, G.D, pl, [[-190, -80, -330], [190, -80, -330], [-190, -40, 440], [190, -40, 440]], o.gait, 380), ...wingFaces(b, P, B, 0, pl, [170, 190, -240], o.flap, o.sweep, 1.15)]);
@@ -590,9 +1044,12 @@ return join(...out);
   }
   const TUFT = lazy(() => [0, 1].map(i => move(ball(110, SKIN()[i].dark, 7, 5), { scale: [0.8, 0.8, 1.5] })));
   const pegM = lazy(() => { const S = SKIN()[2], body = move(loft([{ y: -560, rx: 120, rz: 140, z: 20 }, { y: -380, rx: 205, rz: 225, z: 20 }, { y: -40, rx: 180, rz: 190, z: -10 }, { y: 300, rx: 190, rz: 230, z: 10 }, { y: 500, rx: 120, rz: 170, z: 60 }]).mesh(less(14, 9), less(10, 7), (u, v) => u > 0.0001 && u < 0.14 || u > 0.86 ? S.belly : S.body), { turn: [-PI / 2, 0, 0] }), neck = move(loft([{ y: 0, rx: 130, rz: 190 }, { y: 260, rx: 92, rz: 140 }, { y: 520, rx: 72, rz: 104 }, { y: 640, rx: 70, rz: 90 }]).mesh(less(12, 8), 7, S.body), { at: [0, 60, -390], turn: [-0.62, 0, 0] });
-    const head = join(move(loft([{ y: -110, rx: 74, rz: 100, z: 0 }, { y: 40, rx: 82, rz: 108, z: -6 }, { y: 220, rx: 56, rz: 66, z: -22 }, { y: 360, rx: 58, rz: 62, z: -34 }, { y: 410, rx: 40, rz: 44, z: -38 }]).mesh(less(12, 8), 8, (u, v) => v > 0.8 ? S.belly : S.body), { turn: [-PI / 2, 0, 0] }), ...sides.flatMap(s => [move(lathe([[30, 0], [26, 60], [0, 130]], 5, S.body), { at: [s * 48, 92, 40], turn: [0.2, 0, -s * 0.2] }), over(move(ball(20, GEYE[2], 8, 5), { at: [s * 76, 30, -40] }), 30), over(move(ball(11, S.dark, 6, 4), { at: [s * 40, -18, -392] }), 20)]), over(move(plate([[-26, 0], [26, 0], [0, 230]], 20, S.horn, { bevel: 4 }), { at: [0, 108, -80], turn: [-0.35, 0, 0] }), 6));
+    const head = join(move(loft([{ y: -110, rx: 74, rz: 100, z: 0 }, { y: 40, rx: 82, rz: 108, z: -6 }, { y: 220, rx: 56, rz: 66, z: -22 }, { y: 360, rx: 58, rz: 62, z: -34 }, { y: 410, rx: 40, rz: 44, z: -38 }]).mesh(less(12, 8), 8, (u, v) => v > 0.8 ? S.belly : S.body), { turn: [-PI / 2, 0, 0] }), ...sides.flatMap(s => [move(lathe([[30, 0], [26, 60], [0, 130]], 5, S.body), { at: [s * 48, 92, 40], turn: [0.2, 0, -s * 0.2] }), over(move(ball(36,S.dark,7,4),{at:[s*78,27,-57],scale:[.46,.94,1.45]}),37),
+      over(move(ball(19,GEYE[2],7,4),{at:[s*95,30,-56],scale:[.51,.87,1.42]}),55),
+      over(tube([[s*67,89,4],[s*91,64,-64],[s*72,30,-166]],13,5,S.horn),47), over(move(ball(11, S.dark, 6, 4), { at: [s * 40, -18, -392] }), 20)]), over(move(plate([[-26, 0], [26, 0], [0, 230]], 20, S.horn, { bevel: 4 }), { at: [0, 108, -80], turn: [-0.35, 0, 0] }), 6));
     const V = [], F = []; for (let i = 0; i < (LITE ? 7 : 11); i++) { const u = i / (LITE ? 6 : 10), a = [0, lerp(150, 760, u), lerp(-300, -640, u)]; feather(V, F, add(a, [0, 20, 60]), add(a, [(i % 2 ? 1 : -1) * 70, 40, 420 - 90 * u]), 66, [0.2, 0.9, 0.3], [1, 0, 0], i % 2 ? S.mane : S.horn); }
-    const limb = (r0, r1, l, m, m2) => lathe([[r1, -l], [r1 * 1.15, -l * 0.55], [r0, -20], [r0 * 0.8, r0 * 0.5]], less(9, 6), m), low = join(limb(54, 32, 380, S.belly), lathe([[62, -470], [44, -376]], less(9, 6), S.dark, { hard: true }), move(lathe([[62, 0], [0, 1]], less(9, 6), S.dark, { hard: true }), { at: [0, -469, 0], turn: [PI, 0, 0] }), ...range(5, i => { const a = i / 5 * tau, V1 = [], F1 = []; feather(V1, F1, [sin(a) * 34, -330, cos(a) * 34], [sin(a) * 88, -430, cos(a) * 88], 26, [cos(a), 0, -sin(a)], [sin(a), 0.4, cos(a)], S.mane); return { V: V1, F: F1 }; })); return { body, neck, mane: { V, F }, head, U: [limb(104, 60, 420, S.body), limb(142, 66, 420, S.body)], D: [low, low] }; });
+    const limb = (r0, r1, l, m, m2) => lathe([[r1, -l], [r1 * 1.15, -l * 0.55], [r0, -20], [r0 * 0.8, r0 * 0.5]], less(9, 6), m), low = join(limb(54, 32, 380, S.belly), lathe([[62, -470], [44, -376]], less(9, 6), S.dark, { hard: true }), move(lathe([[62, 0], [0, 1]], less(9, 6), S.dark, { hard: true }), { at: [0, -469, 0], turn: [PI, 0, 0] }), ...range(5, i => { const a = i / 5 * tau, V1 = [], F1 = []; feather(V1, F1, [sin(a) * 34, -330, cos(a) * 34], [sin(a) * 88, -430, cos(a) * 88], 26, [cos(a), 0, -sin(a)], [sin(a), 0.4, cos(a)], S.mane); return { V: V1, F: F1 }; })); const collar=move(gorget(S,34,117),{at:[0,426,-651],turn:[-.62,0,0],scale:[.96,1,1.32]});
+    return { body, neck:join(neck,collar), mane: { V, F }, head, U: [limb(104, 60, 420, S.body), limb(142, 66, 420, S.body)], D: [low, low] }; });
   function pegasus(b, c, P, B, T, pl, o) {
     const G = pegM(), S = SKIN()[2], hp = { at: at3(pl.at, pl.R, pl.s, [0, 640, -790]), R: mul(pl.R, turn(-0.42 + (o.head || 0), o.look || 0, 0)), s: pl.s }, V = [], F = []; for (let i = 0; i < (LITE ? 6 : 9); i++) { const s = (i / (LITE ? 5 : 8) - 0.5) * 2; feather(V, F, [s * 30, 120, 540], [s * 170 + 60 * sin(T * 2 + i), -60 - 240 * (1 - abs(s) * 0.3) + 60 * sin(T * 1.7 + i * 2), 980 + 130 * cos(i * 2)], 60, [0.8, 0.5, 0], [0, 0.6, 0.4], i % 2 ? S.mane : S.horn); }
     paint([...part(b, P, B, G.body, pl, [0, 0, 0]), ...part(b, P, B, G.neck, pl, [0, 0, 0]), ...part(b, P, B, G.mane, pl, [0, 0, 0]), ...part(b, P, B, { V, F }, pl, [0, 0, 0]), ...faces(b, P, G.head, { at: hp.at, R: hp.R, scale: pl.s * 1.15 }, null, { beams: B }), ...quadLegs(b, P, B, G.U, G.D, pl, [[-130, -90, -320], [130, -90, -320], [-150, -50, 400], [150, -50, 400]], o.gait, 400), ...wingFaces(b, P, B, 1, pl, [140, 150, -180], o.flap, o.sweep, 1.1)]);
@@ -603,7 +1060,7 @@ return join(...out);
     const upper = lathe([[30, -200], [36, -100], [46, 0], [30, 34]], less(8, 6), S.belly), lower = join(lathe([[22, -190], [32, -90], [32, 0], [20, 20]], less(8, 6), S.belly), move(ball(32, S.belly, 7, 5), { at: [0, -210, 0] }), over(lathe([[36, -150], [40, -60]], less(8, 6), S.horn, { hard: true }), 4)), shoulder = sides.map(s => move(lathe([[80, 0], [62, 40], [0, 66]], less(10, 7), S.horn), { at: [s * 140, 410, 0], turn: [0, 0, -s * 0.9] })), tri = join(tube([[0, -620, 0], [0, 560, 0]], 13, 6, S.horn), lathe([[34, 520], [44, 560], [30, 600]], 8, S.dark), ...[-1, 0, 1].map(k => tube([[0, 575, 0], [k * 92, 610, 0], [k * 96, 740, 0], [k * 88, 860 + (k ? 0 : 60), 0]], t => 17 * (1 - 0.6 * t), 5, S.horn)), ...[-1, 0, 1].map(k => move(plate([[-34, 0], [0, -20], [34, 0], [0, 90]], 10, S.horn, { bevel: 2, fan: true }), { at: [k * 88, 850 + (k ? 0 : 60), -5] })));
     return { torso: join(torso, ...shoulder), head, upper, lower, tri }; });
   function mermaid(b, c, P, B, T, pl, o) {
-    const G = merM(), S = SKIN()[3], n = LITE ? 16 : 26, tp = o.tail || (u => [120 * sin(u * 5 + T * 1.4) * u, -u * 1250 + 520 * u * u, 300 * u + 380 * u * u]), pts = range(n + 1, i => at3(pl.at, pl.R, pl.s, tp(i / n))), M = tube0(pts, t => lerp(112, 26, pow(t, 0.8)) * pl.s, less(10, 7), S.body); mark(M, (i, f) => (i + floor(i / less(10, 7))) % 2 ? S.body : S.mane);
+    const G = merM(), S = SKIN()[3], n = LITE ? 16 : 26, tp = o.tail || (u => [120 * sin(u * 5 + T * 1.4) * u, -u * 1250 + 520 * u * u, 300 * u + 380 * u * u]), pts = range(n + 1, i => at3(pl.at, pl.R, pl.s, tp(i / n))), M = tube0(pts, t => lerp(112, 26, pow(t, 0.8)) * pl.s, less(10, 7), S.body); mark(M, (i, f) => (i + floor(i / less(10, 7))) % 2 ? S.body : S.mane); skin(M,()=>scaleMail);
     const end = pts[n], d = norm(sub(end, pts[n - 1])), V = [], F = [], R = lookR(d); for (const s of sides) for (let k = 0; k < 4; k++) { const a = 0.18 + k * 0.32 + 0.1 * sin(T * 2.2 + k); feather(V, F, [0, 0, 0], [s * sin(a) * 430, 40 * sin(T * 2 + k), -cos(a) * (430 - k * 40)], 70, [cos(a), 0, s * sin(a)], [0, 1, 0], k % 2 ? S.mane : S.dark, S.body); }
     const H = [], HF = []; for (let i = 0; i < (LITE ? 8 : 13); i++) { const a = PI * 0.42 + PI * 1.16 * i / (LITE ? 7 : 12), sw = 60 * sin(T * 1.5 + i); feather(H, HF, [sin(a) * 78, 640, -cos(a) * 60], [sin(a) * 260 + sw, 120 + 60 * sin(i * 2), -cos(a) * 330 + 80], 58, [cos(a), 0, sin(a)], [sin(a), 0.2, -cos(a)], i % 2 ? S.mane : S.dark); }
     const arm = (s, a1, a2) => { const at = at3(pl.at, pl.R, pl.s, [s * 158, 410, 0]), R1 = mul(pl.R, turn(...a1)), el = add(at, app(R1, [0, -200, 0]), pl.s), R2 = mul(pl.R, turn(...a2)); return { list: [...faces(b, P, G.upper, { at, R: R1, scale: pl.s }, null, { beams: B }), ...faces(b, P, G.lower, { at: el, R: R2, scale: pl.s }, null, { beams: B })], hand: add(el, app(R2, [0, -210, 0]), pl.s) }; }, r = o.raise ?? 0, A = arm(1, [-0.5 - 1.3 * r, 0, 0.5 + 0.3 * r], [-1.2 - 1.2 * r, 0, 0.25]), Z = arm(-1, [-0.3 - 0.5 * r, 0, -0.6 - 0.5 * r], [-0.9 - 0.5 * r, 0, -0.5 - 0.6 * r]);
@@ -618,7 +1075,7 @@ return join(...out);
     paint([...part(b, P, B, G.body, pl, [0, 0, 0]), ...part(b, P, B, G.neck, pl, [0, 0, 0]), ...part(b, P, B, G.bib, pl, [0, 0, 0]), ...faces(b, P, G.head, { at: hp.at, R: hp.R, scale: pl.s * 1.2 }, null, { beams: B }), ...plumes.flatMap(M => part(b, P, B, M, pl, [0, 0, 0])), ...sides.flatMap(s => part(b, P, B, G.foot, pl, [s * 78, -190, 60], [o.legs || 0, 0, 0])), ...wingFaces(b, P, B, 2, pl, [120, 330, 0], o.flap, o.sweep, 1.15)]);
     for (const M of plumes) spot(b, P, at3(pl.at, pl.R, pl.s, M.tip), 190 * pl.s, '#ff9a4a', 0.6 * o.k); eyes(b, P, 4, hp, sides.map(s => [s * 76, 18, -66]), 110, o.k); return hp;
   }
-  const plinthMesh = lazy(() => { const S = ['#8a8088', '#7a717c'].map(c => mt(c)); return skin(lathe([[620, 0], [620, 70], [540, 90], [500, 230], [560, 250], [560, 300], [0, 300]], less(12, 8), i => S[i % 2], { hard: true }), i => jointed(i, 1, 1)); }), pillarMesh = lazy(() => lathe([[340, 0], [260, 300], ...range(5, i => [257 - i * 3.4, 540 + i * 240]), [330, 1900], [300, 1960], [0, 1960]], 7, mt('#6b5a62'), { hard: true }));
+  const plinthMesh = lazy(() => { const S = ['#675464','#382941'].map(c => mt(c)); return skin(lathe([[620, 0], [620, 70], [540, 90], [500, 230], [560, 250], [560, 300], [0, 300]], less(12, 8), i => S[i % 2], { hard: true }), i => floor(i/less(12,8))===2 ? carving(i) : jointed(i,1,1)); }), pillarMesh = lazy(() => lathe([[340, 0], [260, 300], ...range(5, i => [257 - i * 3.4, 540 + i * 240]), [330, 1900], [300, 1960], [0, 1960]], 7, mt('#6b5a62'), { hard: true }));
 
   // ================= The film: act 1. =================
   // What a blow in the middle of the field does to a thing that stands at (x, z): it hops and rocks as the ring under the ground goes by.
@@ -626,6 +1083,7 @@ return join(...out);
   const asin1 = j => j ? Math.asin(clamp(j.R[3], -1, 1)) : 0;
   function fieldWorld(b, c, P, S, B, T, X, Y, o = {}) {
     skyDome(b, P, X, Y, S, T);
+    horizon(b, P, S);
     const O = { beams: B };
     const cr = o.crest || {}, pls = range(5, i => slabPlace(i, cr.at ? cr.at(i) : {})), items = [];
     const blows = (o.blows || []).filter(q => T > q[0] && T < q[0] + 6), rock = (at, ry) => { const j = blows.length ? joltAt(at[0], at[2], T, blows) : null; return j ? { at: add(at, [0, j.y, 0]), R: mul(j.R, turn(0, ry, 0)) } : { at, turn: [0, ry, 0] }; };
@@ -664,7 +1122,8 @@ return join(...out);
     for (let i = 0; i < 6; i++) put(coneMesh(), [2900 + (i % 2) * 40, 0, -3700 + i * 230], i);
     if (o.yard) for (const [x, z, r] of [[POST[0] + 118, POST[2] + 96, -0.5], [POST[0] - 170, POST[2] + 120, 0.2], [POST[0] - 30, POST[2] + 190, -0.36]]) put(bagsMesh(), [x, 0, z], r);
     { const at = [2900, 0, -4350]; items.push({ d: depthKey(P, at), draw: () => { paint(faces(b, P, POLE(), { at, turn: [0, 0, 0] }, null, O)); paint(faces(b, P, sockMesh(o.windT ?? T), { at, turn: [0, o.wind ?? 0.5, 0] }, null, O)); } }); }
-    const pines = PINES1(); for (let i = 0; i < pines.length; i += LITE ? 2 : 1) { const [x, z, k, s] = pines[i], v = P.view([x, 0, z]); if (v[2] < 40 || v[2] > 30000 || abs(v[0]) * P.f / v[2] > vX + 200) continue; put(pineMesh()[k], [x, hillY(hypot(x, z), atan2(z, x)) - 10, z], i, s, { detail: false }); }
+    const pines = PINES1(); for (let i = 0; i < pines.length; i += LITE ? 2 : 1) { const [x, z, k, s] = pines[i], v = P.view([x, 0, z]); if (v[2] < 40 || v[2] > 30000 || abs(v[0]) * P.f / v[2] > vX + 200) continue; const at = [x, hillY(hypot(x,z),atan2(z,x))-10,z];
+      items.push({ d:depthKey(P,at), draw:()=>fir(b,P,at,k,s,S) }); }
     { items.push({ d: depthKey(P, [BOT.x + 260, 0, 0]), draw: () => paint(faces(b, P, jigMesh(), JIG, null, O)) }, ...jigFaces(b, P, O, o.apart || 0, blows.length ? 0.35 * asin1(joltAt(BOT.x, 0, T, blows)) : 0), { d: depthKey(P, [BOT.x, 800, 0]), draw: () => { o.bot ? o.bot() : paint(faces(b, P, bot5(), { at: [BOT.x, 62, 0], turn: [0, PI / 2, 0], scale: BOT.s }, null, { ...O, look: LOOK() })); } }); }
     if (o.night ?? 0.8) fieldLights(items, b, P, o.night ?? 0.8);
     return items;
@@ -674,7 +1133,7 @@ return join(...out);
   const hangB = (P, B, at) => { const L = B.L; return beams({ ...L, points: [...L.points, { at: add(at, [420, 640, 0]), col: '#ffc988', power: 1.1, reach: 900 }] }, P.pos); };
   const POLE = lazy(() => { const K = steelM(); return join(cyl(7, 440, 6, K.wh, [0, 0, 0]), box(50, 16, 50, K.conc, [0, 8, 0]), over(cyl(8, 60, 6, K.re, [0, 120, 0]), 2), over(cyl(8, 60, 6, K.re, [0, 260, 0]), 2)); });
   const PINES1 = lazy(() => range(150, i => { const a = noise(i) * tau, r = 9000 + 15000 * pow(noise(i + 5), 0.8), x = cos(a) * r, z = sin(a) * r; return abs(x) < 2600 ? null : [x, z, i % 3, 1.5 + 1.4 * noise(i + 9)]; }).filter(Boolean));
-  const LOOK = lazy(() => robotLook()), bot5 = lazy(() => robot([1, 2, 3, 4, 5]));
+  const LOOK = lazy(() => robotLook()), bot5 = lazy(() => skin(robot([1,2,3,4,5]),(_,q)=>q.d || ribSteel));
 
   const C1 = { drop: 3.3, seat: 4.4, turn: 4.9, stuck: 5.9, roll: 7.5, off: 13.5, air: 18, sky: 22, land: 29.6, post: 30.4, crack: 36.4, top: 41 };
   const cam1a = takes([
@@ -799,9 +1258,10 @@ return join(...out);
   }
   function cave(b, c, P, B, T, X, Y, o = {}) {
     b.fillStyle = '#17121f'; b.fillRect(-X * 1.05, -Y * 1.05, 2.1 * X, 2.1 * Y); const items = [], O = { beams: B };
-    if (P.pos[1] < ROOF) { paint(faces(b, P, shaftMesh()[0], { at: [0, ROOF - 60, 0] }, null, O)); const lid = range(20, k => P.proj(pol(SR * 1.1, k / 20 * tau, ROOF + SHAFT - 200))); if (lid.every(Boolean)) { poly(b, lid, '#1a1428'); const q = P.proj([0, ROOF + SHAFT, 0]); lay(b, () => glow(b, q[0], q[1], 1500 * P.f / q[2], '#a9c4ff', 0.5)); } wallVeins(b, P, ROOF + 60, ROOF + SHAFT - 300, 0.8); }
+    if (P.pos[1] < ROOF) { bedrock(b,P,shaftMesh()[0],[0,ROOF-60,0],O); const lid = range(20, k => P.proj(pol(SR * 1.1, k / 20 * tau, ROOF + SHAFT - 200))); if (lid.every(Boolean)) { poly(b, lid, '#1a1428'); const q = P.proj([0, ROOF + SHAFT, 0]); lay(b, () => glow(b, q[0], q[1], 1500 * P.f / q[2], '#a9c4ff', 0.5)); } wallVeins(b, P, ROOF + 60, ROOF + SHAFT - 300, 0.8); }
     { const y = TIP + drillUp(T); if (y + 4600 > ROOF && P.pos[1] < ROOF) { const it = []; drillItems(it, b, c, P, B, T, { ...drillAt(T, o), over: ROOF - 60 }); paint(it); } }
-    paint(faces(b, P, cavernMesh(), { at: [0, 0, 0] }, null, O));
+    bedrock(b,P,cavernMesh(),[0,0,0],O,true);
+    grotto(b,P,T);
     paint(faces(b, P, caveFloor(), { at: [0, 0, 0] }, null, O));
     for (const s of spires()) { const v = P.view(s.at); if (v[2] < -400 || s.inWay && T >= C2.ring && T < C2.up) continue; items.push({ d: depthKey(P, s.at) + (s.up ? 0 : 3000), draw: () => paint(faces(b, P, s.M, { at: s.at, turn: s.turn }, null, O)) }); }
     for (let i = 0; i < 5; i++) { const at = pol(GR, ARMS[i]); items.push({ d: depthKey(P, at) + (T >= C2.ring ? 4000 : 260), draw: () => paint(faces(b, P, plinthMesh(), { at, scale: 1.25 }, null, O)) }); lay(b, () => { const q = [P.proj(pol(W1 + 260, ARMS[i], 8)), P.proj(pol(GR - 780, ARMS[i], 8))]; if (q[0] && q[1]) { const w = clamp(60 * P.f / q[0][2], 1, 40); line(b, q, rgba(FIVE[i], 0.4 + 0.5 * wakeOf(i, T)), w); line(b, q, rgba(white, 0.7 * wakeOf(i, T)), w * 0.3); } }); }
@@ -856,7 +1316,7 @@ return join(...out);
     for (const s of sides) { const h = tumble(T, s), u = t - 1.6; h.at = pol(lerp(1150, 560, rise(u, 0.3, 1.6)), s * 0.6 + t * 1.3 + (s > 0 ? 0 : PI), y - 600 + 1500 * u); if (h.at[1] > y - 500) mv.push({ d: depthKey(P, h.at), draw: () => paint(hubFaces(b, P, B, s, h.at, h.R, 15, h.spin)) }); }
     thrownFall(mv, b, P, B, T, y + 7000); paint(mv);
   }
-  const LATER = [() => wellMesh(), wheelMesh, () => jewelMesh(), () => bedMesh(), () => hubParts(), () => hubL(), () => stubL(), () => shaftMesh(), () => fossils(), () => cavernMesh(), caveFloor, () => spires(), () => plinthMesh(), () => pillarMesh(), () => dragonHead(), () => dragonJaw(), () => griffinM(), () => pegM(), () => merM(), () => phoM(), () => wingMesh(), () => wingL(), () => wingHalf(), () => foam(), () => iceMesh()];
+  const LATER = [dial, shale, geodes, () => wellMesh(), wheelMesh, () => jewelMesh(), () => bedMesh(), () => hubParts(), () => hubL(), () => stubL(), () => shaftMesh(), () => fossils(), () => cavernMesh(), caveFloor, () => spires(), () => plinthMesh(), () => pillarMesh(), () => dragonHead(), () => dragonJaw(), () => griffinM(), () => pegM(), () => merM(), () => phoM(), () => wingMesh(), () => wingL(), () => wingHalf(), () => foam(), () => iceMesh()];
 
   // ================= Act 3: the robot turns its new shoulders and the ground closes; then the day comes up. =================
   // grip: the jaws bite. slip: the drill pushes them back and the robot's shoulders with them. crush: the robot heaves, and they close
@@ -1022,7 +1482,7 @@ return join(...out);
   const LOWER = T => { for (const [a, z, k] of [[0, C1.roll, 0.17], [C1.roll, C1.off, 0.24], [C1.off, C1.air, 0.24], [C1.air, C1.sky, 0.1], [C1.land - 0.6, C1.post + 1.6, 0.26], [C1.post + 1.6, C1.top, 0.14], [C2.cave, C2.seen[0], 0.12], [ACT3, C3.bot, 0.24], [C3.rods, C3.lift, 0.16], [C3.lift, C3.lay, 0.16], [C3.fly, C3.sky, 0.1], [C3.sky, END + 1, 0.24]]) if (T >= a && T < z) return k; return 0; };
   function frameAt(b, c, T, X, Y, o = {}) {
     // On a tall screen the low shots slide down a little, so the sky fills the top and no empty ground the bottom.
-    const dy = Y > X * 1.2 ? Y * LOWER(T) : 0, H = Y + dy; vX = X; vY = H; seen1 = { x0: -X - 2, y0: -Y - dy - 2, x1: X + 2, y1: Y - dy + 2, px: b.getTransform().a, grain: LITE ? 2 : 1 };
+    const dy = Y > X * 1.2 ? Y * LOWER(T) : 0, H = Y + dy; vX = X; vY = H; seen1 = { x0: -X - 2, y0: -Y - dy - 2, x1: X + 2, y1: Y - dy + 2, px: b.getTransform().a, fine: LITE ? 80 : 18, grain: LITE ? 2 : 1 };
     for (const g of [b, c]) { g.save(); g.translate(0, dy); }
     if (T < ACT2) act1(b, c, T, X, H, o); else if (T < ACT3) act2(b, c, T, X, H); else act3(b, c, T, X, H);
     for (const g of [b, c]) g.restore();
@@ -1044,8 +1504,8 @@ return join(...out);
   const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
   function veil(b, c, T, X, Y) { const a = rise(T, 0, 1) * (1 - rise(T, END - 1.4, END - 0.1)); if (a < 1) for (const g of [b, c]) thin(g, a, X, Y); }
   // Models and pictures are made before the shot that needs them, one each frame, so no cut and no frame waits.
-  const FIRST = [() => keyArt(), () => keyMesh(), () => crestArt(), postMesh, () => CLOUDS(), landMesh, pavedMesh, () => marksMesh(), () => yardMesh(), () => tuftMesh(), hangarMesh, () => leafDoor(), towerMesh, () => jetMesh(), () => gearMesh(), () => jigMesh(), () => towerSide(), () => bot5(), ...slabMesh, () => truckMesh(), () => jeepMesh(), () => mastMesh(), () => crateMesh(), () => domeMesh(), () => hutMesh(), () => tankMesh(), () => pineMesh(), () => PINES1()];
-  const READY = [...FIRST, () => dusts(), () => bitMesh(), bodyMesh, () => legMesh(), () => shinMesh(), () => pitMesh(), () => lump(), ...LATER];
+  const FIRST = [() => keyArt(), () => keyMesh(), () => crestArt(), postMesh, () => CLOUDS(), evening, firs, cabinet, landMesh, pavedMesh, () => marksMesh(), () => yardMesh(), () => tuftMesh(), hangarMesh, () => leafDoor(), towerMesh, () => jetMesh(), () => gearMesh(), () => jigMesh(), () => towerSide(), () => bot5(), ...slabMesh, () => truckMesh(), () => jeepMesh(), () => mastMesh(), () => crateMesh(), () => domeMesh(), () => hutMesh(), () => tankMesh(), () => PINES1()];
+  const READY = [...FIRST, morning, nightfall, () => dusts(), () => bitMesh(), bodyMesh, () => legMesh(), () => shinMesh(), () => pitMesh(), () => lump(), ...LATER];
   let done1 = 0; const prepare = () => { if (done1 < READY.length) { const f = READY[done1++]; try { f(); } catch { /* it is made again where it is used */ } } };
   /*TEST*/
   // Act 1: the key leaves the page and goes into the alarm post.
