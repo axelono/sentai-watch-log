@@ -51,7 +51,7 @@ function show(t) {
     $('name').textContent=b.title;
     $('story').textContent=b.action;
     $('direction').textContent=b.direction;
-    $('link').href='?t='+b.start;
+    $('link').href='index.html?t='+b.start;
     $('prev').disabled=i===0;
     $('next').disabled=i===score.length-1;
     centre(i);active=i;

@@ -26,7 +26,7 @@ export const score = [
   [149, 'No elevator', 'The striped tooth skims over us. In the mirror, it takes our tail with it. The stick comes all the way back. The nose keeps falling.', 'Give the impact, the pull and the lack of response separate beats. The brakes are still on the wings.'],
   [154, 'Send them home', 'We release both blades to Gold and White. Blue draws a smoke line up to the open hand.', 'The damaged vent goes with Gold. Follow Blue’s climb while the nose keeps falling away.'],
   [158, 'Eject', 'The hand is above our flight path. The pilot grabs the striped handle and pulls.', 'Let the cracked canopy fly away before the seat moves.'],
-  [162, 'One breath outside', 'The broken jet plunges into open water. The seat clears the bridge rail by metres.', 'The only exterior view. Keep the seat and the jet in frame until they take separate paths.'],
+  [162, 'One breath outside', 'The broken jet plunges into open water. The seat climbs toward the keeper at the bridge.', 'The only exterior view. Keep the seat and the jet in frame until they take separate paths.'],
   [166, 'No canopy', 'Back behind our own hands. Blue and Black dive past. The same five fingers open under us.', 'Reprise the launch in reverse. The roll dies as the palm accelerates to match our fall.'],
   [173, 'The missing pair', 'From the open palm we see the hip sockets. Gold brings the torn blade in first. White locks in its partner.', 'Follow the notch from the hook to the left socket. Two distinct contacts.'],
   [183, 'Pulled sideways', 'The first guard catches the surge. The giant twists toward the bridge. Beneath us, the little yellow boat.', 'Repeat the angle of the damaged cockpit. Frame the red pennant between the legs and the pier.'],
