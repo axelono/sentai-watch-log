@@ -86,7 +86,15 @@ void main(){
  col=mix(col,horizon*.88+daylight*.3,haze*.85);
  col+=daylight*(.014/(d+.01)+.38*exp(-d*12.)+1.45*(1.-smoothstep(.033,.035,d)));
  if(ray.y<-.0001) col=sea(ray,eye-eye.y/ray.y*ray,false);
- if(ceiling<15000. && ray.y>.0001){
+ if(time>54. && time<61.2 && ray.y>.0001){
+   vec3 p=eye+(520.-eye.y)/ray.y*ray;
+   float area=distance(p.xz,vec2(0.,5020.));
+   float r=mix(0.,1870.,smoothstep(54.,59.3,time))+8000.*smoothstep(59.,61.2,time);
+   float boundary=area-r+fb(p.xz*.006)*106.;
+   col=mix(col,sea(ray,p,true),1.-smoothstep(-20.,90.,boundary));
+   col+=vec3(.22,.78,1.)*exp(-abs(boundary)*.024);
+ }
+ if(time>=61.2 && ceiling<15000. && ray.y>.0001){
    vec3 pos=eye+(ceiling-eye.y)/ray.y*ray;
    float mask=1.-smoothstep(3000.,8500.,length(pos-eye));
    if(mask>0.) col=mix(col,sea(ray,pos,true),mask*(1.-smoothstep(3500.,9500.,ceiling)));
@@ -112,7 +120,7 @@ void main(){
  vec3 v=(world-eye)*camera;
  // The cockpit depth range is in millimetres. Keep the precision
  // needed to resolve the stitching and the raised barbs.
- float projected=span>0.? v.z*1.01-80.4 : v.z*1.000025-.300004;
+ float projected=eye.y>4000.? v.z*1.01-80.4 : v.z*1.000025-.300004;
  gl_Position=vec4(v.xy*lens,projected,v.z);
  N=basis*normal;tex=uv;local=pos;
  base=ink*tint.xyz;power=tint.w;mat=int(kind+.5);
@@ -122,6 +130,7 @@ ${common}
 in vec3 world,N,base,local;
 uniform highp sampler2DShadow occluder;
 uniform highp sampler2D distances;
+uniform sampler2D fascia;
 float visibility(vec3 p, vec3 normal) {
  vec3 q=toLight(p)*.5+.5;
  if(min(q.x,q.y)<.01 || max(q.x,q.y)>.99)return 1.;
@@ -148,7 +157,10 @@ flat in int mat;
 in float power;
 out vec4 colour;
 void main(){
- if(world.y<-.25 || world.y>ceiling+1.)discard;
+ // The submerged throat spans both sides of the waterline.
+ bool tunnel=mat==13 || ((abs(time-106.)<3.45||abs(time-146.)<3.45)
+   && world.y<1600. && distance(eye,world)<560.);
+ if(!tunnel && (world.y<-.25 || world.y>ceiling+1.))discard;
  vec3 v=world-eye;
  float dist=length(v);
  vec3 ray=v/dist;
@@ -162,7 +174,39 @@ void main(){
  float light=sat(dot(nm,sun));
  vec3 key=mix(vec3(.22,.25,.34),vec3(.65,.75,.98),top)+daylight*(light*.64);
  vec3 col=base*key;
- if(mat==3) col=base*(.3+1.18*power);
+ if(mat==12||mat==13){
+   vec2 q=local.xy;
+   float r=length(q)*.01;
+   float angle=atan(q.y,q.x);
+   float d=mat==12?r:local.z*.008;
+   vec2 samplePos=vec2(angle*4.774648+d*19.+time*2.,d*13.-3.*time);
+   float sw=fb(samplePos*.64+fb(samplePos*.21)*2.);
+   float surf=pow(.5+.5*sin(26.*d+sw*7.-time*5.+angle*3.),5.);
+   col=mix(vec3(.02,.025,.17),vec3(.06,.58,.85),sw*sw*1.86);
+   col+=vec3(.18,.65,.81)*surf*(.25+.75*sw);
+   if(mat==12) {
+     float hole=1.06*smoothstep(53.,57.7,time);
+     if(r<hole)discard;
+     col+=vec3(.34,.79,.91)*exp(-abs(r-hole)*34.);
+     col*=smoothstep(.01,.58,r);
+     col+=vec3(.3,.89,1.)*(exp(-abs(r-.94)*31.)+.68*exp(-r*9.));
+   }else col+=vec3(.09,.02,.19);
+ }else if(mat==10){
+   vec3 dial=texture(fascia,tex).rgb;
+   float gleam=pow(sat(dot(ref,normalize(vec3(-.36,.65,-.78)))),9.);
+   col=dial*(.85+.32*daylight+.2*top)+gleam*vec3(.064,.105,.13);
+   col+=vec3(.13,.026,.019)*smoothstep(106.,111.,time)*(1.-smoothstep(143.,146.,time));
+ }else if(mat==11){
+   vec2 s=tex*2.-1.;
+   float turn=atan(sun.x,sun.y);
+   float a=dot(s,vec2(.6*sin(turn),cos(turn)));
+   col=mix(horizon*.7,zenith,smoothstep(-.3,1.,a))+.09*fb(s*4.+time*.21);
+   if(a<-.12) col*=vec3(.23,.52,.64)*(.75+.34*n(s*15.+time*.24));
+   float chase=smoothstep(62.,65.,time)*(1.-smoothstep(78.,83.,time))+smoothstep(128.,135.,time)*(1.-smoothstep(140.,141.,time));
+   vec2 d=s-vec2(.4*sin(time*2.),.21*cos(time*2.13));
+   if(abs(d.y-.73*abs(d.x))<.13*chase&&abs(d.x)<.38*chase)col=vec3(.14,.03,.16);
+   col+=vec3(1.2,.06,.28)*exp(-length(d)*15.)*chase;
+ }else if(mat==3) col=base*(.3+1.18*power);
  else if(mat==9) col=base*(.7+1.5*power)*(1.22-tex.y*.67+.16*n(tex*5.+time*14.));
  else if(mat==4){
    // Window bays in perspective. Distant rows dissolve into the glass.
@@ -199,9 +243,9 @@ void main(){
      col+=rim*sky*.38;
    }
  }
- if(ceiling<12000. && world.y>ceiling-1.) col=mix(col,vec3(.025,.33,.43),sat(world.y-ceiling+1.));
+ if(!tunnel && ceiling<12000. && world.y>ceiling-1.) col=mix(col,vec3(.025,.33,.43),sat(world.y-ceiling+1.));
  // Brushed alloy, powdercoat grain, warm glints and cool bounced light.
- if(mat!=3 && mat!=4 && mat!=5 && mat!=9) {
+ if(mat!=3 && mat!=4 && mat!=5 && mat<9) {
    vec2 q=local.xy+local.z*vec2(.28,-.38);
    float detail=1.-smoothstep(.24,1.43,length(fwidth(q)));
    float brush=n(q*vec2(1.4,27.));
@@ -229,7 +273,7 @@ void main(){
      float nap=n(local.xy*2.8+local.z*.33);
      col+=vec3(.043,.034,.027)*(nap-.34)+vec3(.17,.094,.063)*pow(rim,.7);
    }
-   col+=vec3(1.,.77,.47)*(.79*fall*base+.065*pow(fall,5.))*visible;
+   if(mat!=10 && mat!=11)col+=vec3(1.,.77,.47)*(.79*fall*base+.065*pow(fall,5.))*visible;
    col*=mix(vec3(.23,.32,.48),vec3(1.),visible);
    col+=vec3(.86,.43,.16)*pow(rim,3.)*.49;
  }
@@ -254,7 +298,7 @@ void main(){
  v.xy+=mat2(ca,sa,-sa,ca)*q;
  // The cockpit depth range is in millimetres. Keep the precision
  // needed to resolve the stitching and the raised barbs.
- float projected=span>0.? v.z*1.01-80.4 : v.z*1.000025-.300004;
+ float projected=eye.y>4000.? v.z*1.01-80.4 : v.z*1.000025-.300004;
  gl_Position=vec4(v.xy*lens,projected,v.z);
  st=(vec2(mod(tile,2.),floor(tile/2.))+vec2(a.x,1.-a.y)*.998+.001)*.5;
  col=tint; mode=int(tile);
@@ -308,13 +352,6 @@ void main(){
  col+=grade.xyz;
  colour=vec4(mix(clamp(col,0.,1.),vec3(.018,.037,.075),grade.w),1.);
 }`;
-
-export const combiner=`#version 300 es
-precision highp float;
-uniform sampler2D fascia;
-in vec2 uv;
-out vec4 colour;
-void main(){colour=texture(fascia,vec2(uv.x,1.-uv.y));}`;
 
 // Orthographic view from the reflected sun. This pass only sees the
 // foreground models. It never copies a depth buffer back to the CPU.

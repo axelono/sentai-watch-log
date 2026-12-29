@@ -60,9 +60,10 @@ const digit=[0,1,2].map(i=>model(()=>{
   for(const h of [2,5])tube([0,h,0],[0,h+1.8,0],r*1.04,ink,silk,14);
   if(i===2)for(let j=0;j<3;j++)strut([-6,10+j*3,-9],[6,10+j*3,-9],1.2,1,ink,silk);
 }));
-function hand(w,f,curl,thumb,side=1) {
+function hand(w,f,curl,thumb,side=1,bend=0) {
   const frame=size(f,side,1,1);
-  w.put(wrist,frame);w.put(palm,frame);
+  const forearm=bend?join(join(frame,rot([0,-46,0],0,bend)),rot([0,46,0])):frame;
+  w.put(wrist,forearm);w.put(palm,frame);
   for(let i=0;i<4;i++) {
     const k=[1.03,1.12,1,.82][i];
     let m=join(frame,rot([(i-1.5)*23.3,[43,48,44,34][i],-.34],0,0,(1.4-i)*(.105-.07*curl),k));
@@ -133,23 +134,25 @@ const handle=model(()=>{
 export function pilot(w,f,{w:width,h:height},depth){
   const t=f.time, edge=Math.min(width,height),W=500*width/edge,H=500*height/edge;
   const place=(x,y,z=0,yaw=0,pitch=0,roll=0,k=1)=>rot([x,5000-y,depth+z],yaw,pitch,roll,k);
-  if(t<10.4) {
+  if(t<150) {
     const [sx,sy,zoom]=f.socket,a=ease(t,.66,3.18),slide=ease(t,2.38,3.91),turn=ease(t,4,4.68);
     const x=sx+mix(f.portrait?149:252,0,a),y=sy+mix(-197,0,slide),scale=zoom*mix(1.73,.78,slide);
-    w.shadowAt(place(x,y)[0],330);
-    const m=place(x,y,-28-66*(1-a),-.41*(1-a),-.22*(1-a),-.33*(1-a)-turn*1.41,scale);
+    if(t<7)w.shadowAt(place(x,y)[0],330);
+    const dock=join(f.lockFrame,rot([0,0,-12],0,0,-turn*1.41,.78));
+    const m=slide<1?place(x,y,-82-70*(1-a),-.41*(1-a),-.22*(1-a),-.33*(1-a)-turn*1.41,scale).map((v,i)=>lerp(v,dock[i],slide)):dock;
     if(slide<1)w.put(blade,join(m,rot([0,-36,0],0,slide*1.42,0,1-slide)));
     w.put(crest,m);
     const leave=ease(t,4.72,6.84);
     if(leave<1) {
       const p=place(x+scale*20+48+leave*W,y+64+leave*(H+90),-98,.12,.17,.86-.52*turn,.92+.36*(1-a));
-      hand(w,p,.54-.38*leave,.78);
+      hand(w,p,.54-.38*leave,.78,1,-.61);
     }
   } else if(t<153.1) {
-    const j=ease(t,150,151.37),y=H+335-388*j-189*ease(t,151.52,152.02)+1600*ease(t,152.2,153.1);
+    w.put(crest,join(f.lockFrame,rot([0,0,-12],0,0,-1.41,.78)));
+    const j=ease(t,150,151.37),y=H+335-(388+.68*(H-500))*j-189*ease(t,151.52,152.02)+1600*ease(t,152.2,153.1);
     w.shadowAt(place(0,y)[0],391);
-    w.put(handle,place(0,y));
-    for(const s of sides)hand(w,place(s*100,y+12,-44,0,.18,s*.46,.93),j*.84,.83,s);
+    w.put(handle,place(0,y,-92));
+    for(const s of sides)hand(w,place(s*100,y+12,-136,0,.18,s*.46,.93),j*.84,.83,s,-.61);
   } else if(t<169) {
     for(const s of sides){
       const u=pulse(t,156.5,157.36,166.58,169);

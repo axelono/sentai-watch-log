@@ -1,7 +1,8 @@
 import {pilot} from './pilot.js';
 import {renderer} from './render.js';
 import {film,chapters,duration} from './film.js';
-import {overlay} from './cockpit.js';
+import {deck} from './deck.js';
+import {overlay,instruments} from './cockpit.js';
 
 const $=id=>document.getElementById(id), stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const query=new URLSearchParams(location.search), motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,9 +30,13 @@ function change(t,force=false) {
   if(force) {
     const f=run(clock,size);
     overlay(hud,f,size);
-    const front=clock<10.4 || (clock>=150 && clock<153.1) || (clock>156.5 && clock<169) || clock>=216;
-    visor.hidden=front;
-    if(front)pilot(world,f,size,world.foreground(clock<154?visor:null));
+    const front=clock<153.1 || (clock>156.5 && clock<169) || clock>=216;
+    visor.hidden=clock>=153.1;
+    if(front){
+      const depth=world.foreground(clock<153.1?instruments(f):null);
+      if(clock<153.1)deck(world,f,depth);
+      pilot(world,f,size,depth);
+    }
     world.present(front);
   }
 }

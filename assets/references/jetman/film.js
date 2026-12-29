@@ -1,3 +1,4 @@
+import {crossing} from './breach.js';
 import {weather} from './weather.js';
 import {rescue,rescueCamera,brakes} from './last.js';
 import {PI,abs,max,rot,add,sub,mul,norm,mix,lerp,bell,ease,pulse} from './math.js';
@@ -18,10 +19,10 @@ function sky(t){
   a=between(a,sunset,ease(t,197,218));
   const [zenith,horizon,daylight,s]=a;
   s[2]=mix(s[2],-1,ease(t,191,212));
-  const ceiling= t>=106&&t<146 ? 30000 : 520+29480*(1-ease(t,48,67)+ease(t,198,216));
+  const ceiling= t>=106&&t<146 ? 30000 : 520+29480*(1-ease(t,59.4,61.2)+ease(t,198,216));
   const surge=bell(t,200.21,1.2);
   const crossing=bell(t,106,1.34)+bell(t,146,.94);
-  return {sun:norm(s),zenith,horizon,daylight,ceiling,density:.00046+crossing*.014,
+  return {sun:norm(s),zenith,horizon,daylight,ceiling,density:.00046+crossing*.006,
     grade:[crossing*.08+surge*.12,crossing*.14+surge*.21,crossing*.15+surge*.28,.55*(1-ease(t,0,1.28))]};
 }
 export function film(w,light) {
@@ -31,6 +32,7 @@ export function film(w,light) {
     w.begin(f);
     if(t>=returnTime)rescue(w,f);
     else {flight(w,f);brakes(w,f);}
+    crossing(w,f);
     weather(w,f);
     w.endWorld();
     return f;

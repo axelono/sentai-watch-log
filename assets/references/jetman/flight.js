@@ -1,3 +1,4 @@
+import {breach} from './breach.js';
 // Flight plan. The pilot only leaves the seat after the air brakes separate.
 // The upper sea's crossing and the exit from the lock hide two changes of frame.
 import {sin,cos,exp,rand,sides,PI,tau,abs,min,max,hypot,step,ease,lerp,mix,bell,pulse,path,rot,look,point,join,sub,add,mul,norm} from './math.js';
@@ -12,9 +13,9 @@ const course=[
   [24,-1,99,.1,0,.064,1.49],[26,-13,104,.34,-.11,-.09,1.47],[29,-40,40,-.17,.08,-.165,1.46],
   [31,-28,19,-.19,.16,-.08,1.55],[32.6,-15,10,.05,.32,-.04,1.68],[33.45,-13,10,.22,.85,-.13,1.7],
   [35,-19,28,.41,.19,.16,1.43],[38,-37,149,-.24,-.11,.21,1.61],
-  [41,-10,219,-.18,-.34,.09,1.58],[44,0,236,.22,.32,.05,1.76],[47,0,194,.05,0,.016,1.38],
-  [50,2,126,.14,0,-.08,1.55],[52,-12,123,-.12,.02,.15,1.5],
-  [56,-4,177,-.11,.09,.35,1.36],[61,12,204,-.16,-.13,.24,1.46],
+  [41,-10,219,-.18,-.34,.09,1.58],[44,0,236,.22,.32,.05,1.76],[47,0,194,.05,0,.11,1.38],
+  [50,2,126,.14,0,.19,1.55],[52,-12,123,-.12,.02,.18,1.5],
+  [56,-4,177,-.11,.09,.47,1.36],[58,3,169,.05,.08,.59,1.24],[61,12,204,-.16,-.13,.24,1.46],
   [64,31,181,-.19,-.13,.08,1.48],[67,23,171,.44,-.06,-.12,1.64],
   [70,-26,130,.42,-.29,-.12,1.6],[72,-72,89,-.23,-.06,-.04,1.58],
   [75,-26,68,-.61,.38,-.09,1.55],[78,74,72,-.32,.17,-.06,1.57],
@@ -39,13 +40,14 @@ export function position(t) {
 }
 export function flightCamera(t,portrait) {
   const q=position(t);
-  const shake=.0012+.0035*pulse(t,16,20,24,26)+.012*bell(t,56,1.5)+.008*bell(t,83.3,.8)+.022*bell(t,140.5,.82)+.012*bell(t,106,1.3);
+  const jolt=bell(t,73.52,.21)+.76*bell(t,135.13,.24);
+  const shake=.052*jolt+.0012+.0035*pulse(t,16,20,24,26)+.012*bell(t,56,1.5)+.008*bell(t,83.3,.8)+.022*bell(t,140.5,.82)+.012*bell(t,106,1.3);
   const head=portrait?.84:1;
   const at=[q.x,q.y,q.z];
   const bank=q.bank+shake*sin(t*29);
   const vertical = -.13*pulse(t,51,54,59,62)+.36*pulse(t,91,94,97,100)+.79*bell(t,97.07,1.11)+.135*pulse(t,100,102,103.55,104.9);
   const camera=rot(at,q.yaw*head+shake*sin(t*37),q.pitch+vertical+shake*sin(31*t),bank);
-  return {camera,bank,zoom:q.zoom,head:q.yaw*head,tilt:q.pitch};
+  return {camera,bank,jolt,zoom:q.zoom,head:q.yaw*head,tilt:q.pitch};
 }
 
 export function blast(w,t,p,k=1,water=false){
@@ -80,89 +82,115 @@ function wingPass(w,t,start,end,s,i,y=5){
   const f=rot([q.x+s*(14+48*a),q.y+y+21*b,q.z+d],s*.08,.21*cos(a*PI),-s*a*3.9);
   bird(w,i,f,1.37);
 }
-function target(t){
-  const a=t-66,z=448+(t-24)*112;
-  const approach=position(min(t+.86,83.1));
-  return [approach.x+sin(a*.94)*23,approach.y+7+9*cos(2.16*a),z+94+29*cos(1.7*a)];
+// One blue wingman, one pursuer. The attacker stays in the pilot's
+// field of view when banking. Its two gun ports cue the return fire.
+function target(t) {
+  const c=flightCamera(t,false).camera;
+  const close=bell(t,73,2.1),final=ease(t,76.4,80.5);
+  return point(c,[15*sin((t-62)*1.05)*(1-.65*final)-19*bell(t,68.38,1.15)+86*(1-ease(t,61.2,64)),
+    6+4*cos(t*1.34)+2*close+4*final,76+6*sin(t*1.94)-31*close-28*final-29*bell(t,68.33,1.1)]);
 }
-function shoot(w,t,start,from,to,c){
-  const u=(t-start)/.28;
-  if(u<0||u>1)return;
+function blue(t) {
+  const a=ease(t,64.6,69.4),fall=ease(t,68.7,71.7);
+  return join(flightCamera(t,false).camera,rot([-27+49*a+49*fall,
+    9+6*sin(t*1.76)-9*a-25*fall,111-47*a-82*fall],.2*a,.1-.52*fall,.46*cos(t*2)+3*fall));
+}
+function bolt(w,t,start,from,to,c,duration=.39,r=.39) {
+  const u=(t-start)/duration;
+  if(u<0||u>=1)return;
   const p=lerp(from,to,u);
-  beam(w,p,lerp(from,to,min(u+.36,1)),.3,c);
-  w.sprite(p,3,3,c,.92);
+  beam(w,p,lerp(from,to,min(u+.24,1)),r,c);
+  w.sprite(p,r*13,r*13,c,.9);
 }
-function skirmish(w,f){
+function burst(w,t,start,p,s,k=1) {
+  const d=t-start;
+  if(d<0||d>1.02)return;
+  w.sprite(p,15*k,14*k,0xff801b,1-ease(d,0,.29));
+  for(let i=0;i<19;i++){
+    const q=add(p,[(rand(i)-.46)*16*s,rand(i+41)*11-4,-6-54*rand(i+52)],d*k);
+    if(w.range(q)<1.8)continue;
+    beam(w,q,add(q,[s*.45,rand(i)-.45,-1.4],k),.11*k,0xffad3e,1-d);
+    w.sprite(q,1.1*k,1.5*k,0xff6327,1-d);
+  }
+}
+function skirmish(w,f) {
   const t=f.time,[x,y,z]=f.camera[0];
-  for(let i=0;i<8;i++){
-    const start=57+i*.94,a=t-start,s=i%2?1:-1;
+  if(t<58||t>99)return;
+  for(let i=0;i<4;i++){
+    const a=t-58.3-i*.88,s=i%2?1:-1;
     if(a<0||a>5.36)continue;
-    const p=[s*(190-34*a)+x,300-16*a+58*sin(i),z+1100-228*a];
-    hunter(w,rot(p,PI+.2*s,-.27,a*1.4),1);
+    const p=[s*(240-41*a)+x,462-49*a+37*sin(i),z+839-181*a];
+    hunter(w,rot(p,PI-.2*s,-.27,PI+.29*a,1.8),1.65);
     w.sprite(p,69,34,0xff2759,.47);
   }
-  if(t>61.5&&t<76) {
-    const a=t-61.5,angle=t*1.8;
-    const v=[x+37*cos(a*.96),y+14+7*sin(angle),z+145-9*a];
-    bird(w,2,rot(v,-.36*sin(a*.96),-.12,-.83*sin(angle)),1.22);
+  if(t>58&&t<72.4) {
+    const ship=blue(t), hit=point(ship,[-3,0,-3]);
+    ship[0][0]-=240*(1-ease(t,58,62.7));
+    bird(w,1,ship,1.35);
+    if(t>=68.68) {
+      burst(w,t,68.68,hit,-1,1.34);
+      for(let i=0;i<30;i++) {
+        const a=i*.033;
+        if(t-a<68.68)continue;
+        const p=point(blue(t-a),[-3+1.2*sin(i+t*11),.4+a*9,-5]);
+        w.sprite(p,3+9*a,4+9*a,i<5?0xff6416:0x504350,.91-a*.8,i<5?2:0,i,false);
+      }
+    }
   }
-  if(t>63.6&&t<82.1) {
-    const q=target(t);
-    hunter(w,look(q,target(t+.1),.9*sin(t*2)));
+  if(t>=61.2&&t<82.1){
+    const q=target(t), turn=pulse(t,69.6,71.7,74.2,76.2);
+    const adversary=join(f.camera,rot([0,0,0],turn*PI,.06*cos(t*2),.45*sin(t*2)+turn*tau,1.33));
+    adversary[0]=q;
+    hunter(w,adversary,1.36);
     f.lock=w.project(q);
-    for(let j=1;j<=16;j++){
-      const p=target(t-j*.036);
-      w.sprite(p,1.6+j*.078,1.4+j*.044,0xff428d,.54*(1-j/17),3,0,false);
+    const cyan=0x7ffaff,red=0xff2356;
+    const charge=bell(t,68.01,.4)+bell(t,72.88,.56);
+    for(const s of sides) {
+      const muzzle=point(adversary,[s*8,.5,7]);
+      w.sprite(muzzle,11,10,red,charge);
+      for(let j=0;j<3;j++) {
+        const h=68.68-(2-j)*.31;
+        bolt(w,t,h-.44,muzzle,point(blue(t),[s*3+4*(2-j),8*(2-j),-2]),red,.44,.97);
+      }
+      for(let j=0;j<4;j++){
+        const h=71.85+j*.41;
+        bolt(w,t,h,muzzle,point(f.camera,[s*(j===3?1.56:5),j===3?.42:2.36-j,2.2]),red,.44,.119);
+      }
     }
-    for(let i=0;i<34;i++) {
-      const a=64.8+i*.48,d=t-a;
-      if(d<0||d>.35)continue;
-      const s=i%2?1:-1,near=add(f.camera[0],[s*3,-1,5]);
-      shoot(w,t,a,near,add(q,[s*7,s*3,1]),0x7ffaff);
-    }
-    const h=add(q,[66*sin(t*1.63),25,z+143-q[2]]);
-    hunter(w,rot(h,.34*sin(t*1.7),.12,-t*1.71));
-    if(t>73&&t<79)for(let j=0;j<5;j++){
-      const p=[159-j*20,4,z+340-j*58];
-      blast(w,t-73.2-j*.6,p,1.64,true);
+    if(t>73.51&&t<73.97)burst(w,t,73.51,point(f.camera,[-2,.39,4.9]),-1,.104);
+    // First pass glances off the rotating wings. The blue pilot returns
+    // after the break, firing into the open flank on our second pass.
+    for(const start of [65.1,65.44,65.78,69.42,69.76,70.1,76.52,76.84,77.16,79.7,80.1,80.5,81.72]) {
+      if(t<start||t>start+.91)continue;
+      for(const s of sides) {
+        const p=point(adversary,[s*(start<81?5:.6),0,1.5]);
+        bolt(w,t,start,point(f.camera,[s*3,-.66,4.7]),p,cyan,.38,.26);
+        if(s>0&&start<81)burst(w,t,start+.38,p,s,.64);
+      }
     }
   }
-  if(t>=82.1)blast(w,t-82.1,target(82.1),1.68);
+  if(t>79&&t<84.7) {
+      const a=ease(t,79,82.1);
+      const climb=ease(t,82,84.7);
+      const p=point(f.camera,[-103+88*a-66*climb,6+7*a+53*climb,41-6*a+8*climb]);
+      bird(w,1,join(rot(p),rot([0,0,0],.52,.2,-.7+1.53*a)),1.5);
+      bolt(w,t,81.53,p,target(t),0x7ffaff,.57,.44);
+  }
+  if(t>=82.1&&t<84.9) {
+    const p=target(82.1),u=t-82.1;
+    blast(w,u,add(p,[0,18*u,61*u]),1.22);
+    for(let i=0;i<16;i++){
+      const a=tau*i/16;
+      const d=add(p,[cos(a)*(5+u*37),sin(a)*(3+u*31)-23*u*u,u*54]);
+      beam(w,d,add(d,[3*cos(a+u*11),3*sin(a+u*11),1]),.61,0xff8534);
+      w.sprite(d,7,8,0xff7137,1-u);
+    }
+  }
   if(t>85&&t<98)for(let j=0;j<5;j++){
     const age=t-86-j*1.57;
     if(age<0||age>4.5)continue;
     const p=[x+(j%2?1:-1)*(21+8*age),y+97-20*age,z+560-166*age];
     hunter(w,rot(p,3.04,-.34,PI+.9*age));
-  }
-}
-function fold(w,f) {
-  const t=f.time;
-  if(t<46||t>72)return;
-  const a=ease(t,46,56),u=t-54;
-  const p=[-218+33*u,558+44*sin(u*.24),5910-31*u];
-  const q=rot(p,PI-.28,-.12,.18*sin(t),3.4*a);
-  w.sprite(p,1930*a,720*a,0x2ec7ff,.4);
-  if(a>.01)leviathan(w,t,q,a*3.4);
-  // A jagged seam unzips, with the ray coming through it.
-  for(const s of sides){
-    let last=[0,571,6090];
-    for(let i=1;i<=28;i++){
-      const n=i/28,h=15*sin(i*7)+70*n;
-      const b=[s*1890*n*a,571+h+240*n*n,6090+166*n];
-      if(t<62)beam(w,last,b,6*a,0x76ecff,1-step(t,57,62));
-      if(t<58)w.sprite(b,90*a,180*a,0xad68ff,.62*(1-ease(t,54,58)),3,0,false);
-      w.sprite(b,334*a,133*a,0x877fff,.71*pulse(t,46,52,57,63));
-      last=b;
-    }
-  }
-  for(let i=0;i<11;i++){
-    const j=(i%2?1:-1),pos=[j*(177+rand(i+9)*937),0,4700+rand(i+64)*2600];
-    const rise=ease(t,48+i*.74,61+i*.69);
-    if(rise>0){
-      const y=rise*min(f.ceiling,490);
-      vessel(w,add(pos,[0,y,0]),.7*i,PI*rise,t,.66);
-      if(rise<.96)wakeColumn(w,t,pos,27,y,i);
-    }
   }
 }
 function otherSide(w,f){
@@ -191,7 +219,22 @@ function otherSide(w,f){
       if(a<=0||a>8)continue;
       const p=[s*(348-43*a),220+28*sin(t*1.64+j),z+681-a*107];
       hunter(w,rot(p,PI+s*.47,-.13,a*2.3));
-      if(a>2.8)shoot(w,t,132+j*.74,p,[x+8*s,y-5,z+12],0xff347c);
+      if(a>2.8)bolt(w,t,132+j*.74,p,[x+8*s,y-5,z+12],0xff347c,.38,.32);
+    }
+    // An incoming salvo scorches the canopy and forces the brake turn.
+    if(t>130&&t<138.9){
+      const u=ease(t,130,134.1);
+      const p=point(f.camera,[145*(1-u)-9*sin(2*t),7+4*sin(t*3),94-47*u+79*ease(t,135,138)]);
+      const h=rot(p,PI,-.28,-t*.75,1.63);
+      if(t<136.79){hunter(w,h,1.5);f.lock=w.project(p);}
+      for(const s of sides)for(const start of [133.3,134,134.72,135.65]){
+        bolt(w,t,start,point(h,[s*5,0,4]),point(f.camera,[s*1.4,.31,2.1]),0xff2679,.41,.13);
+      }
+      if(t>135&&t<135.61)burst(w,t,135.13,point(f.camera,[2,.39,4.9]),1,.1);
+      if(t>136.2) {
+        for(const s of sides)bolt(w,t,136.3,point(f.camera,[s*3,-1,6]),p,0x60fff7,.49,.44);
+        if(t>136.79)blast(w,t-136.79,p,.91);
+      }
     }
     // Air-brake reversal. Two pursuers overtake on either side and collide.
     for(const s of sides){
@@ -201,7 +244,7 @@ function otherSide(w,f){
         hunter(w,rot(p,-s*.18,.06,-s*.93*a));
       }
     }
-    blast(w,t-142.3,[0,236,3820],3.7);
+    blast(w,t-142.3,[8,204,3811],2.68);
   }
 }
 
@@ -232,7 +275,7 @@ export function flight(w,f) {
       w.sprite(p,4,16,0x8ffaff,.61,3,0,true);
     }
   }
-  fold(w,f);
+  breach(w,f);
   skirmish(w,f);
   if(t>61&&t<106){
     // A keel line of freighters on the wrong side of the sky.

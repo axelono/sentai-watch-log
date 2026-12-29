@@ -95,7 +95,8 @@ export function renderer(canvas, light) {
     if(g.checkFramebufferStatus(FB)!==g.FRAMEBUFFER_COMPLETE)throw Error('Incomplete sky framebuffer');
     g.viewport(0,0,w,h);
   }
-  const cockpit=pipeline(S.fullVertex,S.combiner),panel=texture(3);
+  const panel=texture(3);
+  g.texImage2D(T,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,null);
   g.activeTexture(g.TEXTURE2);
   const shade=pipeline(S.shadowVS,S.shadowFS);
   const shadowTarget=g.createFramebuffer(), shadowTex=texture(4);
@@ -229,14 +230,11 @@ export function renderer(canvas, light) {
     g.bindVertexArray(null);
   }
   function foreground(painted) {
-    // Hand, key and seat are close enough to need a fresh depth range.
-    // Composite the instruments only while a physical prop crosses them.
-    if (painted) {
+    // A second depth range for the cockpit and the pilot's hands.
+    if(painted){
       g.activeTexture(g.TEXTURE3);g.bindTexture(T,panel);
       g.texImage2D(T,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,painted);
       g.activeTexture(g.TEXTURE2);
-      g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);
-      g.useProgram(cockpit.p);g.drawArrays(g.TRIANGLES,0,3);g.disable(g.BLEND);
     }
     const light=C.slice(1).map(v=>dot(v,f.sun));
     C=rot([0,5000,0]);

@@ -1,4 +1,4 @@
-// Optical layer: painted cockpit and visor. Large-scale units are
+// Optical layer: painted dial faces and visor. Large-scale units are
 // relative to a 1000-unit short edge. The fascia is baked at display scale;
 // the moving glove and key are drawn over it in the 3D pass.
 import {tau,PI,sin,cos,abs,min,max,mix,sat,ease,step,pulse,rand,bell,exp,sides} from './math.js';
@@ -156,52 +156,30 @@ function avionics(t,power,brake) {
   }
   finish();
   for(let i=0;i<5;i++){
-    const x=(i-2)*32,b=ease(t,4.4+i*.52,4.8+i*.52)*power;
+    const x=(i-2)*32,b=ease(t,4.4+i*.52,4.8+i*.52)*power*(i===1?1-pulse(t,68.68,68.94,78.82,79.55):1);
     if(b>0){move(x,54);g.globalAlpha*=b;box(-12,-6,24,12,links[i],2);halo(0,0,21,links[i],.56);finish();}
   }
   move(0,0);g.globalAlpha*=power;
   for(const s of sides)for(let i=0;i<6;i++)if(5-i<1+speed*4+test*4)box(s*65-8,132+i*12,16,7,i<2?brass:mint);
-  text(t<7?'SELF TEST':t<16?'LAUNCH':brake>.27?'AIR BRAKE':t>137?'OVERSPEED':t>106?'NO SIGNAL':t>53?'INTERCEPT':'FIVE LINK',0,105,17,t>137?'#ff7249':mint);
+  const alarm=pulse(t,68.68,68.82,71.43,71.64)+pulse(t,72.5,72.74,74.12,74.52)+pulse(t,134.4,134.81,136.74,137);
+  if(alarm){
+    halo(0,98,186,'#ec2e17',alarm*.61);
+    text(t<72?'02  /  HIT':'BREAK',0,105,18,'#ffd2a2');
+  }else text(t<7?'SELF TEST':t<16?'LAUNCH':brake>.27?'AIR BRAKE':t>137?'OVERSPEED':t>106?'NO SIGNAL':t>53?'INTERCEPT':'FIVE LINK',0,105,17,t>137?'#ff7249':mint);
   halo(0,161,87,'#33daff',.41);
   finish();
 }
-function canopy(t,wide,head,bank,light) {
-  const W=wide;
-  const lift=410*(1-ease(t,7,10.8));
-  for(const s of sides) {
-    move(-head*186,-lift);g.scale(s,1);
-    const trim=(offset,col,r)=>{
-      g.beginPath();g.moveTo(W+56+offset,450);
-      g.bezierCurveTo(W-24+offset,-371,W*.79,-415+offset*.18,-1,-435-offset);
-      coat(null,col,r);
-    };
-    trim(0,'#060b14',46);trim(0,'#293548',35);
-    trim(7,'#596177',3);trim(-16,light,2.6);trim(-11,ink,6);
-    for(let i=0;i<12;i++){
-      const a=i/12,b=1-a;
-      const x=(W+56)*b*b*b+3*(W-24)*a*b*b+3*W*.79*b*a*a;
-      const y=450*b*b*b-371*3*a*b*b-415*3*b*a*a-435*a*a*a;
-      bolt(x,y,4.8);
-    }
-    move(W*.52,-373,.14);
-    box(-81,-33,162,67,'#263042',9,ink,5);
-    box(-72,-26,144,51,gradient(0,-26,0,27,'#1a3354',light,'#0f4260'),6,'#050914',4);
-    box(-67,11,135,12,'#0c1b288e');
-    if(t>62&&t<86 || t>130&&t<142){
-      move(8*sin(3*t),0,-.15+sin(t)*.25,.53+bell(t,138,3)*.71);
-      poly([[-38,-9],[0,5],[38,-9],[11,11],[-11,11]],'#281836','#ec4d71',1.8);
-      halo(0,5,13,'#ff1e48',1);finish();
-    }
-    finish();finish();
+let atlas;
+export function instruments(f) {
+  if(!atlas){
+    atlas=document.createElement('canvas');
+    atlas.width=f.light?640:1024;atlas.height=f.light?448:716;
   }
-  if(!lift){
-    move(0,0);g.globalAlpha=.22;
-    for(let j=0;j<17;j++){
-      const x=rand(j+182)*2*W-W,y=-395+rand(100+j)*638;
-      line(x,y,x+rand(j)*46,y-21,'#fcfdff55',.85);
-    }
-    finish();
-  }
+  const old=g;g=atlas.getContext('2d');
+  g.setTransform(atlas.width/640,0,0,atlas.height/448,atlas.width/2,0);
+  avionics(f.time,f.panel.power,f.panel.brake);
+  g=old;
+  return atlas;
 }
 function reticle(t,bank,alpha){
   move(0,0);
@@ -209,8 +187,8 @@ function reticle(t,bank,alpha){
   const m='#83ffda';
   poly([[-128,69],[-125,-63],[-91,-95],[91,-95],[125,-63],[128,69]],'#58f2f310','#a1eeed51',2);
   for(const s of sides){
-    line(s*126,65,s*146,184,edge,10);
-    line(s*126,65,s*146,184,steel,2);
+
+
     for(let j=-2;j<=2;j++)line(s*80,j*24,s*(j?96:106),j*24,m,1.6);
   }
   move(0,0,bank*.45);
@@ -236,10 +214,8 @@ export function overlay(c,f,size) {
     const brake=bell(t,33.1,1.2)+bell(t,140,1.12);
     const p=mix(H*.57,145,.72)+boot*-289+(1-view)*H+max(0,f.tilt)*118;
     const zoom=mix(1,1.6,boot)*(f.portrait?.89:1);
-    move(0,0);
-    g.scale(1,f.portrait?1.44:1);
-    canopy(t,W*.95,f.head,f.bank,t>105&&t<146?'#ff9890':'#bce5fa');
-    finish();
+    const sweep=1800*ease(t,152.2,153.1);
+    f.panel={x:shake*.5-f.head*335,y:p+shake+sweep,k:zoom,W,H,boot,power,brake};
     if(f.lock && f.lock[2]>0) {
       const x=f.lock[0]*W,y=-f.lock[1]*H,r=33+5*cos(t*7);
       move(x,y,.12*cos(t*4));
@@ -251,13 +227,9 @@ export function overlay(c,f,size) {
       finish();
     }
     move(-f.head*335,p,0,zoom);
-    // The red nose and the edge of the optical combining glass.
-    poly([[-229,13],[-104,-41],[-54,-49],[54,-49],[104,-41],[229,13]],gradient(-143,0,157,0,'#501123','#ce2c34','#fa7566','#aa1c28','#460c21'),ink,4);
     if(!boot) {
       move(0,-146);reticle(t,f.bank,power*.81);finish();
     }
-    avionics(t,power,brake);
-    f.socket=[shake*.5-f.head*335,p+shake+161*zoom,zoom];
     finish();
     if(t>138&&t<152.5) {
       g.save();g.globalAlpha=pulse(t,138,139,152,152.5);
@@ -271,7 +243,7 @@ export function overlay(c,f,size) {
   for(const a of [106,146]){
     const x=t-a;
     if(abs(x)>1.85)continue;
-    g.save();g.globalAlpha=bell(x,0,.76);
+    g.save();g.globalAlpha=.61*bell(x,0,.23);
     box(-W,-H,W*2,H*2,gradient(-W,-H,W,H,'#06213f','#205475','#80cfe4','#05567c'));
     for(let i=0;i<200;i++){
       const d=(rand(i+612)+x*.58+2)%1,a=i*2.399;
