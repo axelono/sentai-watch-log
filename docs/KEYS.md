@@ -197,6 +197,8 @@ The shared Canvas theatre draws the paper world around the original SVG assets. 
 
 **How it is built.** The cockpit is measured in centimetres from the pilot's eye and the world in metres; both turn from one attitude. The cockpit is painted on its own plane and laid back through three pinned points until the head or the light has moved enough to see. The flight is three curves (heading, speed, height) added up once, and the city clears itself along them (`lanes`). Towers outside a wall of nearer towers are not drawn. No full-screen flash: the storm has two slow swells of light, 4 s apart. Phones get the light models (`lightSet()`). Reduced motion skips all three acts.
 
+**Separate WebGL 2 study · [The Ocean Above](../assets/references/jetman/index.html) (3:56).** A fishing boat's wake leads the pilot through a second ocean to an inverted shipyard. Two wingmates recover the air brakes and install them as the giant's hip guards. A single feather casts a moving shadow across the glove. The study runs on its own page and leaves Catch Me and watch progress untouched. Append `?fps` for the meter, `?models=light` for the phone detail level or `?paused&t=3:50` to inspect the landing. Reduced motion starts paused.
+
 ### 13. Zyuranger
 
 **Zyuranger — The Other Side of the Page (built by ChatGPT, polished by Claude 2026-12-22, `keys/seasons/zyuranger.js`).** A child drew five guardians in a sketchbook and a sixth on the back cover. The kingdom is what the drawing turned into, so when it tears, the drawing shows through. Keep the fossil key, the two thigh guards (part 13) and the used-up gold crayon with its torn wrapper in the last shot: Axel chose it as this key's trophy.
