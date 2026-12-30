@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>One Cell • Bioman Arcade</title>
+  <meta name="theme-color" content="#0b1824">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="one.css">
+</head>
+<body>
+<main>
+  <div class="case">
+    <header>
+      <canvas id="badge" width="138" height="138" aria-hidden="true"></canvas>
+      <h1><small>BIOMAN <span>· 1984</span></small>ONE <em>CELL</em></h1>
+      <nav aria-label="Game controls">
+        <button id="sound" aria-label="Sound effects" title="Sound effects"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3Z"/><path class="waves" d="M16 9Q19 12 16 15M19 6Q24 12 19 18"/><path class="mute" d="M16 9L22 15M16 15L22 9"/></svg></button>
+        <button id="help" aria-label="Field guide" title="Field guide">?</button>
+        <button id="pause" title="Pause" aria-label="Pause game"><svg viewBox="0 0 24 24"><path d="M6 4H10V20H6ZM15 4H19V20H15Z" style="fill:currentColor;stroke:none"/></svg></button>
+      </nav>
+    </header>
+    <section class="field" aria-label="Clockwork tower">
+      <button id="tune" title="Tune to the next eye" aria-label="Tune to the next eye"><canvas id="scope" width="1080" height="222"></canvas></button>
+      <div class="floor">
+        <canvas id="board" width="1080" height="1080" aria-hidden="true"></canvas>
+        <div role="grid" id="map" aria-label="Tower floor" aria-describedby="instructions"></div>
+      </div>
+      <p class="sr" id="instructions">Move with the arrows or WASD. Tap a square to walk. Tap an eye or press Q to tune the monitor. Reach a gold pad behind an eye and press Enter to link. Space calls your allies. P pauses.</p>
+    </section>
+    <aside>
+      <div class="deck"><small>FLOOR <b id="level"></b></small><strong id="name"></strong></div>
+      <div class="score"><small>SCORE</small><b id="points"></b></div>
+      <div class="vitals">
+        <span class="eyeIcon" aria-hidden="true"></span><span id="eyes"></span>
+        <span class="meter" role="meter" aria-label="Detection" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="danger"></i></span>
+        <span id="status">HIDDEN</span><time id="time"></time>
+      </div>
+    </aside>
+    <div class="readout"><span id="lamp"></span><p id="hint" role="status"></p></div>
+    <div class="play">
+      <div id="walk">
+        <div id="pad" aria-label="Direction pad" role="group">
+          <button data-dir="0" aria-label="Up"></button>
+          <button data-dir="1" aria-label="Left"></button>
+          <button data-dir="2" aria-label="Down"></button>
+          <button data-dir="3" aria-label="Right"></button>
+          <i></i>
+        </div>
+        <button id="pulse" class="round"><span>Pulse</span><small id="charge"></small></button>
+        <button id="link" class="round"><span>Link</span><small id="contact"></small></button>
+      </div>
+      <div id="solve" hidden>
+        <div id="codes"></div>
+        <div id="replayBar"><button id="cancel">Unlink</button><button id="undo">Undo</button><button id="replay">Replay scan</button></div>
+      </div>
+    </div>
+    <footer><span>HQ • CART 02</span><div id="lamps"></div><span id="best"></span></footer>
+    <div id="announce" class="sr" role="status"></div>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="title"></dialog>
+<script type="module" src="game.js"></script>
+</body>
+</html>
