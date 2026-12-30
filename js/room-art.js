@@ -164,14 +164,14 @@ export function paintPiece(g, stage, p, high, lamps) {
 }
 // Where everything stands along the wall: the sofa first, and the pieces go round again if the photos need a longer room.
 const ORDER = ['sofa', 'kitchen', 'lockers', 'bench', 'crates', 'bunk'];
-export function furnish(first, atLeast) {
+export function furnish(first, atLeast, arcade) {
   const all = []; let x = first;
   const add = (what, seed) => {
     const w = FURNITURE[what].w;
     all.push({ what, x, w, seed }); x += w + 34 + 14 * noise(seed + 3);
   };
   for (let i = 0; x < atLeast || i < 3; i++) {
-    if (i === 1) add('arcade', 27); // only one, next to the sofa
+    if (arcade && i === 1) add('arcade', 27); // only one, next to the sofa
     add(i && i % ORDER.length === 0 ? 'crates' : ORDER[i % ORDER.length], i);
   }
   return { all, end: x };

@@ -35,9 +35,9 @@ export function setUpRoom(done) {
   dialog.oncancel = event => { if (event.target !== dialog) return; event.preventDefault(); leave(); };
   addEventListener('sentai:page', ({ detail }) => { page = detail; label(); }); addEventListener('sentai:roll-call', () => { hut.calls = performance.now(); }); addEventListener('resize', () => { drawHut(); if (dialog.open) furnishRoom(); }); setInterval(tick, 90); label();
 }
-const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photo wall, the logbook, the roll call clock and the arcade' + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
+const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photo wall, the logbook and the roll call clock' + (room.arcade ? ', and the arcade' : '') + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
 export async function dressRoom(look) {
-  stage = look; if (!hut) return; room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
+  stage = look; if (!hut) return; room.arcade = cartridges().length > 0; label(); room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
 }
 // What hangs on the cable inside and along the roof outside, on a holiday.
 const festive = () => { const up = piecesOn(now()); return up.has('spooky') ? { day: 'spooky', lights: ['#ff8a1c', '#a45cff', '#ff8a1c', '#7be04a'] } : up.has('lights') ? { day: 'xmas', lights: ['#ff4b3e', '#ffd23f', '#54d66a', '#3fa7ff', '#ff7ac0'] } : { day: null, lights: null }; };
@@ -75,34 +75,23 @@ export function doorway() { const box = hut?.button.getBoundingClientRect(); if 
 // The first stretch has the photo of the latest season, the clock and the table, so all three are there when the door opens.
 const LOW = 140, FIRST = 390, TILE = 560;
 async function furnishRoom() {
-  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), { lights } = festive(), key = [stage, innerWidth, innerHeight, all.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
-  const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
+  const games = cartridges();
+  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), { lights } = festive(), key = [stage, innerWidth, innerHeight, all.length, games.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
+  const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000, games.length > 0).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
   // as many rows of photos as fit over what stands there; the clock has the top right corner of the first stretch, so two columns start under it
   const rows = Math.max(1, Math.floor((high - 185) / 112)), column = c => { const x = c < 3 ? 15 + c * 125 : 406 + (c - 3) * 132, over = pieces.find(p => x + 115 > p.x && x < p.x + p.w), tall = over && !['sofa', 'crates'].includes(over.what) ? 206 : 116; return { x, most: Math.max(over?.what === 'arcade' ? 0 : 1, Math.min(rows, Math.floor((high - tall - 115) / 112))) }; }; let last = 0;
   // the shelves: two under the first lamp, between the photo and the clock, and a wide one every eight columns, where no photo hangs
   const holes = [], room1 = high - 310, taken = new Set(); if (room1 > 60) for (const q of room1 > 150 ? [0, 1] : [0]) holes.push({ x: (stage ? 142 : 136) + q * 4, y: 170 + q * 90 - high, w: (stage ? 90 : 101) - q * 2, h: 66 });
   for (let c = 5, n = 0; c < 60; c += 8, n++) { const a = column(c), r = Math.min(1 - n % 2, Math.min(a.most, column(c + 1).most) - 1); if (r < 0) continue; holes.push({ x: a.x + 6, y: 134 + r * 112 - high, w: 240, h: 88 }); taken.add(c + '.' + r).add(c + 1 + '.' + r); }
   for (let c = 0, n = 0; n < hang.length; c++) { const { x, most } = column(c); for (let r = c === 1 || c === 2 ? 2 : 0; r < most && n < hang.length; r++) if (!taken.has(c + '.' + r)) spots.push([hang[n++], x + 5 + 8 * (noise(n * 3) - 0.5), 128 + r * 112 + (c % 2) * 9 + 9 * (noise(n * 5) - 0.5)]); last = x + 128; }
-  const upTo = Math.max(last, innerWidth / S), kept = pieces.filter((p, i) => i < 4 || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
+  const upTo = Math.max(last, innerWidth / S), kept = pieces.filter((p, i) => i < (games.length ? 4 : 3) || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
   const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, cut = holes.filter(h => h.x + h.w < wide - 10), near = (x, y, gap) => away(x, y, gap, lamps), paint = (g, x0, x1) => { g.translate(0, high); paintWall(g, stage, x0, x1, high, LOW, lamps, cut); if (x0 < 330) paintEntrance(g, stage, 330); for (const p of kept) if (p.x < x1 + 60 && p.x + p.w > x0 - 60) paintPiece(g, stage, p, high, lamps); paintLight(g, stage, x0, x1, high, LOW, lamps, lights, [0, wide]); };
   // the wall in stretches, the first ones before the door opens and the rest while nobody is looking there yet
   const later = []; for (let x = 0; x < wide; x += TILE) { const x1 = Math.min(wide, x + TILE), pic = place(sheetFor([x, 0, x1 + 1, high + LOW], S, 'cr-tile'), x, 0), go = () => { paint(penFor(pic), x - 2, x1 + 3); }; wall.append(pic); if (x * S < innerWidth) go(); else later.push(go); }
   for (const x of lamps) wall.append(place(sheetFor([-80, 0, 80, 200], S, 'cr-lamp', paintLamp), x - 80, 0));
   const sofa = kept[0]; room.sleeper = place(sheetFor([-10, -150, 290, 0], S, 'cr-sleeper'), sofa.x - 10, high - 150); const wake = press('cr-sofa', 'The sofa: somebody is asleep on it', () => { room.woken = performance.now(); if (still()) sleeper(0); }); place(wake, sofa.x + 14, high - 104).style.cssText += `;width:${240 * S}px;height:${100 * S}px`; wall.append(room.sleeper, wake); sheet('puppets').ready.then(() => sleeper(performance.now() / 1000));
   const cabinet = kept.find(p => p.what === 'arcade');
-  const play = press('cr-arcade', 'Play Short Circuit, Denziman cartridge 01', playCartridge);
-  play.title = 'Play Short Circuit';
-  place(play, cabinet.x, high - 205);
-  play.style.scale = S;
-  if ((cabinet.x + cabinet.w) * S > innerWidth) {
-    const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => {
-      play.focus({ preventScroll: true });
-      play.scrollIntoView({ behavior: still() ? 'instant' : 'smooth', block: 'nearest', inline: 'center' });
-    });
-    sign.textContent = 'Arcade →';
-    table.append(sign);
-  }
-  wall.append(play);
+  if (cabinet) placeArcade(cabinet, games, place, high, S);
   const kettle = kept.find(p => p.what === 'kitchen'); if (kettle) { const steam = place(hidden(make('i', 'cr-steam')), kettle.x + 140, high - 178); steam.append(make('b'), make('b'), make('b')); wall.append(steam); }
   // the photos, then what the crew hung up while there were none
   const small = 0.68, W = 142 * small, shots = []; room.prints = []; for (const [what, x, y] of spots) {
@@ -124,19 +113,48 @@ function sleeper(t) {
   g.lineJoin = 'round'; if (v > 0.05) { g.globalAlpha = v; g.fillStyle = '#fffbe9'; g.strokeStyle = '#17100b'; g.lineWidth = 2.4; g.beginPath(); g.roundRect(120, -146, 146, 34, 12); g.fill(); g.stroke(); g.fillStyle = '#2a1a10'; g.font = '17px Kalam'; g.textAlign = 'center'; g.fillText('Five more minutes…', 193, -123); } else for (let i = 0; i < 3; i++) { const u = still() ? 0.25 + i * 0.25 : (t * 0.3 + i / 3) % 1; g.globalAlpha = Math.sin(u * Math.PI); g.font = `italic 800 ${12 + 12 * u}px "Saira Condensed"`; g.strokeStyle = '#17100b'; g.lineWidth = 3.4; g.fillStyle = '#fff'; const x = 232 + 18 * u + 5 * Math.sin(u * 7), y = -78 - 58 * u; g.strokeText('Z', x, y); g.fillText('Z', x, y); }
 }
 
-// Only a painted piece of furniture until somebody presses it. Each cartridge
-// owns its controls and saves. Taking it out stops its clock and sound too.
-function playCartridge() {
+// Cartridges follow installations, including the wait for a just-finished season's key turn.
+const arcade = [
+  { season: 'denziman', label: '01   DENZIMAN', title: 'Short Circuit', game: 'short-circuit', detail: '8 circuits', icon: 'ϟ' },
+  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors', icon: '◉' }
+];
+function cartridges() {
+  const done = finished();
+  const unlocked = arcade.filter(cart => done.some(s => s.id === cart.season));
+  return unlocked[0] === arcade[0] ? unlocked : [];
+}
+function placeArcade(cabinet, games, place, high, S) {
+  const play = press('cr-arcade', games.length > 1 ? 'Arcade, choose a cartridge' : 'Arcade, play Short Circuit', () => playCartridge(games));
+  play.title = games.length > 1 ? 'Choose a cartridge' : games[0].title;
+  place(play, cabinet.x, high - 205);
+  play.style.scale = S;
+  if ((cabinet.x + cabinet.w) * S > innerWidth) {
+    const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => {
+      play.focus({ preventScroll: true });
+      play.scrollIntoView({ behavior: still() ? 'instant' : 'smooth', block: 'nearest', inline: 'center' });
+    });
+    sign.textContent = 'Arcade →';
+    room.table.append(sign);
+  }
+  room.wall.append(play);
+}
+
+// A single cartridge stays in the reader. Once there are two, the crew keeps them in a case.
+function playCartridge(games) {
   const deck = make('dialog', 'cr-deck'), reader = make('div', 'cr-reader');
-  const game = make('iframe', 'cr-game'), eject = press('cr-eject', 'Eject cartridge and return to the crew room', () => deck.close());
-  const cart = make('div', 'cr-cart'), label = make('span', '', '01   DENZIMAN');
+  const eject = press('cr-eject', 'Eject cartridge and return to the crew room', () => deck.close());
   deck.setAttribute('aria-label', 'The engineers’ arcade');
-  game.title = 'Short Circuit, Denziman cartridge 01';
-  game.src = 'arcade/short-circuit/index.html' + (still() ? '?still' : '');
   eject.textContent = '⏏︎  Eject';
-  cart.append(label);
-  reader.append(make('span', 'cr-maker', 'HQ • ENGINEERING'), cart, eject);
-  deck.append(reader, game);
+  function insert(entry) {
+    const game = make('iframe', 'cr-game'), cart = make('div', 'cr-cart');
+    game.title = entry.title + ', cartridge ' + entry.label;
+    game.src = 'arcade/' + entry.game + '/index.html' + (still() ? '?still' : '');
+    cart.append(make('span', '', entry.label));
+    reader.append(make('span', 'cr-maker', 'HQ • ENGINEERING'), cart, eject);
+    deck.replaceChildren(reader, game);
+    if (deck.open) eject.focus();
+    if (!still()) cart.animate([{ transform: 'translateY(-36px)' }, { transform: 'translateY(2px)', offset: .82 }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-in-out' });
+  }
   deck.onclose = () => {
     deck.remove();
     // Turning the phone can replace the original button while a game is open.
@@ -144,8 +162,24 @@ function playCartridge() {
     if (button && room.dialog.open) { show(button); button.focus({ preventScroll: true }); }
   };
   document.body.append(deck);
+  if (games.length === 1) insert(games[0]);
+  else {
+    const tray = make('div', 'cr-tray'), row = make('div', 'cr-slots');
+    tray.append(make('small', '', 'HQ • ENGINEERING'), make('h2', '', 'Choose a cartridge'), row);
+    for (const entry of games) {
+      const button = press('cr-game-card', '', () => insert(entry));
+      button.dataset.game = entry.game;
+      const paper = make('span', 'cr-paper');
+      paper.append(make('small', '', entry.label), make('strong', '', entry.title), hidden(make('i', '', entry.icon)), make('small', '', entry.detail));
+      button.append(paper);
+      row.append(button);
+    }
+    const back = press('console-btn', '', () => deck.close());
+    back.textContent = '◀ Crew room';
+    tray.append(back);
+    deck.append(tray);
+  }
   deck.showModal();
-  if (!still()) cart.animate([{ transform: 'translateY(-36px)' }, { transform: 'translateY(2px)', offset: .82 }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-in-out' });
 }
 
 // ---------- in and out ----------

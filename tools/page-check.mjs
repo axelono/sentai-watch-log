@@ -167,8 +167,58 @@ test('crew room: held still when asked to, and passes axe with a photo in hand',
   await page.locator('.cr-photo').first().click(); await page.locator('.pd-flip').click(); await until(() => page.locator('.pd-flip').textContent(), 'Turn it back'); await clean(page, '.photo-desk'); assert.deepEqual(problems, []); await close();
 });
 
-test('crew room: one cartridge, loaded on demand, a playable board, and Eject back to the sofa', async () => {
-  const { page, problems, close } = await open('?sample&book=bioman', { reducedMotion: 'reduce' });
+test('crew room: only installed seasons supply cartridges, with Denziman first', async () => {
+  const file = 'data/sample.json';
+  const sample = JSON.parse(await readFile(join(ROOT, file), 'utf8'));
+  try {
+    for (const n of [0, 1]) {
+      sample.seasons.forEach((season, i) => {
+        season.status = i < n ? 'done' : i === n ? 'watching' : 'planned';
+        season.watched = i < n ? season.episodes : 0;
+      });
+      sample.current.id = sample.seasons[n].id;
+      served.set(file, Buffer.from(JSON.stringify(sample)));
+      const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
+      await enter(page);
+      assert.equal(await page.locator('.cr-arcade').count(), n);
+      assert.equal(await page.locator('.cr-sign').count(), n);
+      if (n) {
+        await page.locator('.cr-arcade').click();
+        await page.frameLocator('.cr-game').locator('#grid').waitFor();
+        assert.equal(await page.locator('.cr-game-card').count(), 0);
+        assert.match(await page.locator('.cr-game').getAttribute('src'), /short-circuit/);
+      }
+      assert.deepEqual(problems, []);
+      await close();
+    }
+  } finally { served.delete(file); }
+});
+
+test('crew room: Bioman loads on selection and a paused tower stays quiet', async () => {
+  const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
+  await enter(page);
+  await page.locator('.cr-arcade').click();
+  assert.equal(await page.locator('.cr-game-card').count(), 2);
+  await clean(page, '.cr-deck');
+  await page.locator('[data-game="one-cell"]').click();
+  const game = page.frameLocator('.cr-game');
+  await game.locator('#map button').first().waitFor();
+  const frame = page.frames().find(f => f.url().includes('/arcade/one-cell/'));
+  await clean(frame, 'main');
+  await game.locator('#pause').click();
+  await game.locator('#modal').waitFor();
+  const board = game.locator('#board');
+  const paused = await board.evaluate(c => c.toDataURL());
+  await page.waitForTimeout(240);
+  assert.ok(await board.evaluate(c => c.toDataURL()) === paused);
+  await page.locator('.cr-eject').click();
+  await page.locator('.cr-deck').waitFor({ state: 'detached' });
+  assert.deepEqual(problems, []);
+  await close();
+});
+
+test('crew room: Short Circuit, loaded on demand, a playable board, and Eject back to the sofa', async () => {
+  const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
   const cabinet = page.locator('.cr-arcade'), deck = page.locator('.cr-deck');
   await enter(page);
   assert.equal(await cabinet.count(), 1);
@@ -176,6 +226,8 @@ test('crew room: one cartridge, loaded on demand, a playable board, and Eject ba
   await page.locator('.cr-sign').click();
   assert.ok(await cabinet.evaluate(b => b.getBoundingClientRect().right <= innerWidth));
   await cabinet.click();
+  assert.equal(await page.locator('.cr-game').count(), 0);
+  await deck.locator('[data-game="short-circuit"]').click();
   const game = page.frameLocator('.cr-game'), tile = game.locator('[data-cell="6"]');
   await tile.waitFor();
   const before = await tile.getAttribute('aria-label');
