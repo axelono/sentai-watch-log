@@ -54,6 +54,7 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-22: Boukenger's "The Sunken Temple" rebuilt from Axel's brainstorm: the map leads, the traps stay and grow, and the robot is the relic ("Build it").
 - 2026-12-26: The logbook, the roll call clock and the new photo wall share a crew room, a hut under the workbench (Axel: "put all three in it's own space, not a new floor"); the top of the page is only the TV. The finished book now leaves for the vault through its door.
 - 2026-12-29 — Axel approved Denziman’s Short Circuit as the first optional arcade experiment. Eight puzzles, local scores and the lab finale. Try it separately before adding a room to HQ.
+- 2026-12-30 — Axel asked for more challenging circuits and a Hard mode for Denziman. Standard and Hard have separate runs of eight circuits. Ordered relays close shortcuts, clamps open during play and the larger Hard boards include insulated crossings.
 - 2026-12-30 — Axel and Dot put the arcade in the existing crew room. The engineers built a single cabinet for pre-programmed cartridges, starting with Denziman beside the sofa.
 - 2026-12-30 — Axel added Bioman’s One Cell as the second cartridge. The cabinet and its games appear after their seasons, starting with Denziman.
 - 2026-12-30 — Axel wanted the crew’s salvaged cabinet, cartridge reader and terminal menus to feel built together. Its screen plays the games they have unlocked. In One Cell, keep seven floors and build each route around its last conversion.
