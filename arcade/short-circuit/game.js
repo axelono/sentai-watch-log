@@ -10,19 +10,23 @@ const $=id=>document.getElementById(id);
 const art=$('art'),cabinet=$('cabinet'),grid=$('grid'),dialog=$('panel');
 const c=art.getContext('2d');
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
+const still=new URLSearchParams(location.search).has('still');
 const storage='hq.shortCircuit.1';
 const defaults={next:0,bank:0,unlocked:0,best:0,sound:true,table:[]};
 let save={...defaults};
 try{
   const data=JSON.parse(localStorage.getItem(storage));
-  if(data&&levels[data.next]&&levels[data.unlocked]&&Array.isArray(data.table))save={...defaults,...data};
+  if(data&&Number.isInteger(data.next)&&levels[data.next]&&Number.isInteger(data.unlocked)&&levels[data.unlocked]
+    &&Number.isSafeInteger(data.bank)&&Number.isSafeInteger(data.best)&&Array.isArray(data.table)){
+    save={...defaults,...data,table:data.table.filter(row=>row&&Number.isSafeInteger(row.score)).slice(0,5)};
+  }
 }catch{}
 function store(){try{localStorage.setItem(storage,JSON.stringify(save));}catch{}}
 const play=name=>{if(save.sound)fx(name);};
 const say=s=>{$('say').textContent=s;};
 const pads=n=>String(n).padStart(6,'0');
 const letters=s=>String(s).toUpperCase().replace(/[^0-9A-Z]/g,'').slice(0,3);
-const ui={time:0,clock:0,hover:null,press:null,fx:[],selected:-1,held:null,motion:!preference.matches};
+const ui={time:0,clock:0,hover:null,press:null,fx:[],selected:-1,held:null,motion:!preference.matches&&!still};
 let L,ratio,bg,game,cells=[],focusAt=0,pointer=null,menu='',practice=false;
 let hintUntil=0,notice='',noticeUntil=0,rush=false,ending=-1,score=0,dirty=true;
 let last=performance.now(),drawn=0,cue=0;
@@ -57,6 +61,7 @@ function resize(){
   cancelGrab();paintBack();
 }
 function cancelGrab(){
+  clearTimeout(pointer?.hold);
   ui.held=pointer=ui.press=ui.drag=null;dirty=true;
 }
 function cellName(i){
@@ -139,6 +144,13 @@ grid.onpointerdown=e=>{
   grid.setPointerCapture(e.pointerId);
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY};
   ui.held=i;ui.hover=i;focus(i,false);dirty=true;
+  // Touch users can make a swap without having to drag precisely.
+  if(ui.selected<0&&game.cells[i].kind==='wire'){
+    pointer.hold=setTimeout(()=>{
+      pointer.selected=true;
+      select(i);
+    },480);
+  }
 };
 grid.onpointermove=e=>{
   const i=cellAt(e);
@@ -146,6 +158,7 @@ grid.onpointermove=e=>{
   if(pointer.id!==e.pointerId)return;
   ui.hover=i;
   if(ui.drag||Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>8){
+    clearTimeout(pointer.hold);
     const r=art.getBoundingClientRect();
     ui.drag={x:clamp((e.clientX-r.left)/r.width*L.w,L.grid.x,L.grid.x+L.grid.side),
       y:clamp((e.clientY-r.top)/r.height*L.h,L.grid.y,L.grid.y+L.grid.side)};
@@ -158,7 +171,7 @@ grid.onpointerup=e=>{
   if(ui.drag){
     ui.selected=-1;
     if(i!==a&&i>=0)edit(a,i);
-  }else if(i===a)tap(a);
+  }else if(i===a&&!pointer.selected)tap(a);
   ui.hover=null;cancelGrab();
 };
 grid.onpointercancel=grid.onlostpointercapture=cancelGrab;
@@ -241,7 +254,7 @@ function fire(){
 function guide(){
   show('help',`<h3>Operator’s guide</h3><h2 id="title">Route the spark</h2>
     <div class="tips">
-    <p><b>Turn</b> a tile with a tap. <b>Swap</b> any two ordinary tiles by dragging one onto the other. The ends must touch.</p>
+    <p><b>Turn</b> a tile with a tap. <b>Swap</b> any two ordinary tiles by dragging one onto the other, or hold one and tap the other.</p>
     <p>Start at the glowing coil on the left. Reach the gold socket on the right. With two inputs, match I to I and II to II.</p>
     <p>From stage 2 your first move starts the countdown. Send early for a time bonus. You can keep editing ahead of the current. Lit tiles lock.</p>
     <p><b>Burnt sockets</b> block the way. <b>Bulbs</b> earn 500. <b>Red arrows</b> double the pace and earn 250. <b>Green capacitors</b> grant a six-second freeze. These pieces can turn but stay in place.</p>
@@ -346,6 +359,7 @@ document.addEventListener('keydown',e=>{
     if(menu==='pause'&&e.key.toLowerCase()==='p')close();
     return;
   }
+  if(e.key==='Escape')e.preventDefault();
   if(e.key==='Escape'&&ui.selected>=0){ui.selected=-1;noticeUntil=0;dirty=true;return;}
   if(e.key==='Escape'||e.key.toLowerCase()==='p'){pause();return;}
   if(e.key===' '&&(!e.target.classList.contains('key')||e.target===$('main'))){
@@ -356,7 +370,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&game?.active&&game.phase!=='ready')pause();
   last=performance.now();
 });
-preference.addEventListener('change',e=>{ui.motion=!e.matches;dirty=true;});
+preference.addEventListener('change',e=>{ui.motion=!still&&!e.matches;dirty=true;});
 function info(){
   const b=game.board,active=game.live;
   const timer=b.time?game.remaining/b.time:0;
@@ -380,8 +394,8 @@ function info(){
     ui.message='Path complete. Send the spark!';
   }
   ui.hint=hintUntil>ui.clock;
-  const kick=ui.motion&&ui.click!=null?.14*Math.exp(-6*(ui.time-ui.click)):0;
-  ui.meter=clamp(kick+(active?.79:game.phase==='plan'&&b.time?.22+.65*(1-timer):.23)+.024*sin(ui.time*3)+.013*cos(ui.time*5));
+  const kick=ui.motion&&ui.click!=null ? .14*Math.exp(-6*(ui.time-ui.click)) : 0;
+  ui.meter=clamp(kick+(active ? .79 : game.phase==='plan'&&b.time ? .22+.65*(1-timer) : .23)+.024*sin(ui.time*3)+.013*cos(ui.time*5));
 }
 function draw(){
   c.drawImage(bg.canvas,0,0,L.w,L.h);
@@ -412,7 +426,9 @@ function tick(now){
     }
     if(!game.freeze&&ui.motion)ui.time+=dt;
   }
-  if(dirty||(!menu&&!document.hidden&&now-drawn>=(game.live||ending>=0?15:32))){
+  const ticking=game.live||ending>=0||game.phase==='plan'&&game.board.time;
+  const fading=ui.clock<max(noticeUntil,hintUntil,ui.error?.until??0)+.2;
+  if(dirty||(!menu&&!document.hidden&&(ticking||fading||ui.motion)&&now-drawn>=(game.live||ending>=0?15:32))){
     draw();drawn=now;
   }
   requestAnimationFrame(tick);

@@ -141,10 +141,10 @@ function glass(c,x,y,v){
 export function cinema(c,L,t,motion){
   if(!face)build();
   const {w,h,grid}=L;
-  const move=clock(t,0,1.45),reveal=clock(t,5.3,6.9),end=clock(t,8,9.8);
+  const move=motion ? clock(t,0,1.45) : 1,reveal=clock(t,5.3,6.9),end=clock(t,8,9.8);
   const k=min(w,h)/670,rz=motion?1+.12*clock(t,4.05,5.4)-.12*reveal:1;
   const ox=mix(grid.x+grid.side/2,w*.5,move),oy=mix(grid.y+grid.side/2,h*.5,move);
-  const spin=motion?.09*clock(t,4.05,5.6)*(1-reveal):0;
+  const spin=motion ? .09*clock(t,4.05,5.6)*(1-reveal) : 0;
   c.save();c.globalAlpha=clock(t,0,.83);c.fillStyle='#070f1b';c.fillRect(0,0,w,h);
   at(c,ox,oy,k*rz,spin);
   c.drawImage(room,-560,-560,1120,1120);
@@ -178,7 +178,7 @@ export function cinema(c,L,t,motion){
   }
   // Thousands of motes hang at the same instant. When time resumes their
   // original paths bend inward to the matching contact on each vertebra.
-  if(storm||t>6&&t<8.42){
+  if(motion&&(storm||t>6&&t<8.42)){
     c.save();c.globalCompositeOperation='lighter';
     const count=L.mobile?940:1840;
     for(let i=0;i<count;i++){
@@ -197,7 +197,7 @@ export function cinema(c,L,t,motion){
     box(c,-520,242,1040,37,4,vert(c,242,37,'#835131','#1c1d2c','#080e18'),ink,2);
     line(c,-477,244,477,244,'#efae69',2.4);
     glass(c,158,219,lit);
-    if(!lit){
+    if(!lit&&motion){
       const px=123*s,py=182+50*sin(s*PI)-40*abs(sin(s*PI*2.45));
       glow(c,px,py,31,gold,.97);disc(c,px,py,4,'#fff');
     }

@@ -218,7 +218,7 @@ export function drawGrid(c,L,game,ui){
     const pulse=sin(t*4)*.12;
     glow(c,g.x-34*r,sy,54*r,col,.64+pulse);
     const lit=l.done||(!game.live&&game.active&&game.connected(l));
-    glow(c,g.x+g.side+34*r,ey,lit?60*r:42*r,l.id?pink:gold,lit?.95:.3+pulse);
+    glow(c,g.x+g.side+34*r,ey,lit?60*r:42*r,l.id?pink:gold,lit ? .95 : .3+pulse);
     if(lit){
       arc(c,g.x+g.side-7*r,ey,g.x+g.side+25*r,ey,t,l.id?pink:gold,3*r,2);
       for(const s of [-1,1])lamp(c,g.x+g.side+34*r,ey+s*32*r,5*r,l.id?pink:gold,true);

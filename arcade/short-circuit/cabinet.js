@@ -92,7 +92,7 @@ function logo(c,x,y,k){
 function dial(c,L,needle){
   const [x,y,w,h]=L.dial,m=L.mobile;
   const cx=x+w/2,cy=y+(m?147:128);
-  at(c,cx,cy,m?.74:1);
+  at(c,cx,cy,m ? .74 : 1);
   if(needle===null){
     well(c,-118,-117,236,144,16);
     cut(c,-111,-110,222,129,13,vert(c,-110,130,'#75502e','#f4c482','#ffedb9','#c59152'),'#dbac68',2);
@@ -138,7 +138,7 @@ function tube(c,x,y,col,scale=1){
 function score(c,L,index,value){
   const [x,y,w,h]=L.score,m=L.mobile;
   const cx=x+w*(.25+.5*index),cy=y+h*.5;
-  at(c,cx+(m?42:0),cy+(m?0:10),m?.87:1);
+  at(c,cx+(m?42:0),cy+(m?0:10),m ? .87 : 1);
   const col=index?'#72dcff':'#ffbb48';
   type(c,index?'BEST':'SCORE',m?-137:0,m?1:-31,m?24:17,'#c2cfdd',{mono:true,space:2});
   const codes=[63,6,91,79,102,109,125,7,127,111];
@@ -165,7 +165,7 @@ export function fascia(c,L){
     const x=44+i*(m?32:41),b=m?103:129;
     poly(c,[[x,b],[x+18,b],[x+73,16],[x+55,16]],'#84a6ff08');
   }
-  logo(c,m?29:32,22,m?.746:.966);
+  logo(c,m?29:32,22,m ? .746 : .966);
   well(c,...L.score,9);
   const [sx,sy,sw,sh]=L.score;
   line(c,sx+sw/2,sy+12,sx+sw/2,sy+sh-12,'#2a3a4d',2);
