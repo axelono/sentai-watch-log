@@ -341,6 +341,12 @@ If the machine is out of sight, the paper sign on the table takes you to it. The
 
 Route the spark through copper conductors by rotating and swapping them. Current locks a tile on entry. First Spark gives unlimited planning time. The next seven hand-built boards introduce live current, blown fuses, bonus instruments, accelerators, twin circuits and capacitor-powered Overcharge. The eighth brings them together on the octagonal key. Completing it powers the spine and lights the fallen bulb.
 
+### Cartridges and unlocks
+
+The cabinet appears in the crew room after Denziman is complete. Only offer a cartridge after its season is complete. Use the same installed seasons as the room. Keep the lineup sparse and the individual game links playable for testing.
+
+[One Cell](../arcade/one-cell/index.html) is cartridge 02. Bioman's clockwork tower has five floors including the Master Eye. One cell climbs through mechanical fields of view. A rear contact lets it complete the missing beats of a lens's scan on the tower monitor. Colour and shape carry the same information. A correct conversion grows a living eye, opens matching gates and provides cover and a distraction. The converted network goes up the tower with the cell. Use it to make the Master Eye blink and convert it. The machine blooms and the cell grows into a helix. Score rewards clean stealth, conversions, few steps and time. Save runs separately from the log and Short Circuit.
+
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.
