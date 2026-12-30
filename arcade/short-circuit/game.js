@@ -1,3 +1,4 @@
+import {faceplate} from '../instruments.js';
 import {levels as standard,hardLevels,N,E,S,W,steps} from './boards.js';
 import {Circuit} from './power.js';
 import {layout,workroom,fascia,hud} from './cabinet.js';
@@ -297,7 +298,7 @@ function fire(){
   events();dirty=true;
 }
 function guide(){
-  show('help',`<h3>Operator’s guide</h3><h2 id="title">Route the spark</h2>
+  show('help',`<h3>Switchboard manual</h3><h2 id="title">Route the spark</h2>
     <div class="tips">
     <p><b>Turn</b> a tile with a tap. <b>Swap</b> any two ordinary tiles by dragging one onto the other, or hold one and tap the other.</p>
     <p><b>Relays.</b> From the left coil, visit the numbers in order and finish on the right. Follow blue squares for I and pink circles for II. Each starts at 1. Any route that does this counts.</p>
@@ -312,7 +313,9 @@ function guide(){
 }
 function show(name,content){
   cancelGrab();menu=name;
-  dialog.innerHTML=content;
+  const lit=practice?save.next:game.board.index+Number(game.phase==='won');
+  dialog.dataset.screen=name;
+  dialog.innerHTML=faceplate('denziman',lit,name==='fault')+content;
   if(!dialog.open)dialog.showModal();
   else dialog.querySelector('button,input')?.focus();
   dialog.scrollTop=0;dirty=true;
@@ -324,14 +327,14 @@ function pause(){
   if(menu||ending>=0)return;
   const rows=save.table.map((r,i)=>'<div>0'+(i+1)+' &nbsp; '+letters(r.tag)+'</div><span>'+pads(+r.score||0)+'</span>').join('');
   const stages=levels.map((l,i)=>`<button title="${l.name}" aria-label="Practice ${l.name}" data-go="${i}" class="${game.board.index===i?'current':''}" ${i>save.unlocked?'disabled':''}>0${i+1}</button>`).join('');
-  show('pause',`<h3>${modeName()} • ${practice?'Practice':'Denziman • Stage 0'+(game.board.index+1)}</h3>
+  show('pause',`<h3>${modeName()} • ${practice?'Practice':'Grid • Stage 0'+(game.board.index+1)}</h3>
     <h2 id="title">Paused</h2><button class="primary" data-go="resume" autofocus>Resume</button>
     <div class="row"><button data-go="help">Guide</button><button data-go="motion">${ui.motion?'Reduce motion':'Allow motion'}</button></div>
     <button data-go="mode" class="primary">Switch to ${otherMode()}</button>
     <p class="note">${modeName()} • Your other run stays parked. Separate scores and stages.</p>
-    <p>Practice an unlocked stage</p><div class="stages">${stages}</div>
+    <p>Test bench • Stage select</p><div class="stages">${stages}</div>
     ${practice?'<button data-go="continue">Return to run</button>':''}
-    <h3>${modeName()} high scores</h3>${rows?'<div class="facts">'+rows+'</div>':'<p class="note">Clear all eight stages to sign the cabinet.</p>'}
+    <h3>${modeName()} high scores</h3>${rows?'<div class="facts">'+rows+'</div>':'<p class="note">Clear all eight stages to sign the shift log.</p>'}
     <button data-go="restart" class="primary">New run</button>`);
 }
 function isFinale(){return game.phase==='won'&&game.board.index===7;}
@@ -346,9 +349,9 @@ function result(){
     const p=game.points;
     show('won',`<h3>${modeName()} • ${practice?'Practice • ':''}Stage 0${b.index+1} / 08</h3><h2 id="title">${isFinale()?'Game clear!':'Circuit complete'}</h2>
       <strong class="total">${pads(score)}</strong>
-      <div class="facts">Stage and conductors<span>+${p.base+p.wire}</span>Instruments<span>+${p.bonus}</span>Efficiency · ${game.edits} moves<span>+${p.efficiency}</span>Time · ${Math.floor(game.seconds)} s<span>+${p.time}</span></div>
+      <div class="facts">Grid and conductors<span>+${p.base+p.wire}</span>Instruments<span>+${p.bonus}</span>Efficiency · ${game.edits} moves<span>+${p.efficiency}</span>Time · ${Math.floor(game.seconds)} s<span>+${p.time}</span></div>
       ${practice?'<button class="primary" data-go="continue" autofocus>Return to run</button><div class="row"><button data-go="retry">Replay</button><button data-go="choose">Stages</button></div>':
-        isFinale()?'<form><label>Sign the cabinet<input id="initials" pattern="[A-Za-z0-9]{3}" required minlength="3" maxlength="3" placeholder="AAA" autocomplete="off" aria-label="Three initials"></label><button class="primary">Save score</button></form><button class="primary" data-go="continue">Skip</button>':
+        isFinale()?'<form><label>Sign the shift log<input id="initials" pattern="[A-Za-z0-9]{3}" required minlength="3" maxlength="3" placeholder="AAA" autocomplete="off" aria-label="Three initials"></label><button class="primary">Save score</button></form><button class="primary" data-go="continue">Skip</button>':
         '<button class="primary" data-go="continue" autofocus>Next · '+levels[b.index+1].name+'</button>'}
       ${isFinale()?'<button class="primary" data-go="ending">Replay finale</button>':''}`);
   }

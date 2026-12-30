@@ -1,3 +1,4 @@
+import {faceplate} from '../instruments.js';
 import {Tower, floors, id, centre, program, decoded, samples, residue, symbols, light, life, totalEyes} from './tower.js';
 import {painter, scope, glyph} from './paint.js';
 import {unlock, fx} from '../short-circuit/audio.js';
@@ -24,13 +25,14 @@ const clock=n=>pair(Math.floor(n/60))+':'+pair(Math.floor(n%60));
 const tag=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);
 const dirs=[[0,-1],[-1,0],[0,1],[1,0]];
 const moves=['arrowup','arrowleft','arrowdown','arrowright','w','a','s','d'];
-let b,menu='',held=-1,last=performance.now(),painted=-1,elapsed=0,ending=-1,labelsAt=0;
+let b,plan=null,menu='',held=-1,last=performance.now(),painted=-1,elapsed=0,ending=-1,labelsAt=0;
 let hint='',until=-1,bank,score,previous='',lastSeen=false;
 const tiles=[];
 const text=(name,value)=>{if($(name).textContent!==value)$(name).textContent=value;};
 function say(s){text('announce',s);}
 function tell(s,delay=2.8){hint=s;until=elapsed+delay;}
 function start(){
+  plan=null;
   b=new Tower(save.floor,save.run);
   bank=save.bank;score=bank;until=ending=-1;held=-1;previous='';
   text('name',b.floor.title);
@@ -51,7 +53,11 @@ function describe(i){
   if(tiles[i].getAttribute('aria-label')!==label)tiles[i].setAttribute('aria-label',label);
 }
 function tune(e){
-  if(e.ally){tell('Ally '+e.name+' • Pulse to distract the other eyes.');return;}
+  if(e.ally){
+    if(!b.canRewire||e.anchored)tell(e.anchored?'Root secured.':'Return to a living pad to retime your allies.');
+    else if(b.alive<b.eyes.length)openPlan(e);
+    return;
+  }
   b.focus=e;play('button');
   const [x,y]=centre(e.port);
   tell(sampleHint(e));
@@ -62,18 +68,103 @@ function nextEye(){
   const eyes=b.eyes.filter(e=>!e.ally);
   if(eyes.length)tune(eyes[(eyes.indexOf(b.focus)+1)%eyes.length]);
 }
-function pointName(at){
-  const [x,y]=centre(at);return 'row '+(y+1)+', column '+(x+1);
+// Preview the whole floor. The live model is untouched until Set is pressed.
+const windows=e=>[...e.window].flatMap((v,i)=>v==='1'?[i+1]:[]).join(' or ');
+const pulseList=t=>t.eyes.filter(e=>e.ally&&e.gates.length).map(e=>e.name+' '+(e.slot+1)).join(' / ');
+const actionNames={bloom:'Bloom',hold:'Hold',lure:'Lure',anchor:'Anchor'};
+const editable=()=>b.canRewire&&b.alive<b.eyes.length?b.eyes.filter(e=>e.ally&&!e.anchored):[];
+function planHint(){
+  const {eye,step,action,view}=plan;
+  if(!eye){
+    if(b.alive&&!b.canRewire)return 'Check a beat. Return to a living pad to retime an ally.';
+    return 'Preview a beat. Gold marks live time. Resume to move.';
+  }
+  const slot=eye.name+' • '+(step+1)+'   ';
+  if(eye.window)return slot+(eye.window[step]==='1'?'Root ready. Step on it after both links.':'Jammed. Pick a green beat, '+windows(eye)+'.');
+  if(action==='hold')return slot+'Hold gate'+(view.shutters.size?' and pistons':'')+' open through beat '+((step+1)%b.period+1)+'.';
+  if(action==='lure'){
+    const mark=view.lureTarget(view.eyes.find(e=>e.name===eye.name));
+    return slot+(eye.gates.length?'Open gate and turn ':'Turn ')+mark.name+' aside for one beat.';
+  }
+  if(!b.level)return slot+'Choose when A opens. Cross on that beat every loop.';
+  const signal=[...view.contacts.values()].filter(r=>r.source===eye.name).map(r=>r.eye).join(' + ');
+  if(signal)return slot+'Bloom can catch '+signal+' here. Follow the dotted line.';
+  return slot+(eye.gates.length?'Open gate and grow cover.':'Grow cover.')+' Tap Bloom to change action.';
 }
-function aimLabel(i){
-  const p=b.puzzle;
-  return ' at '+pointName(p.buds[i])+(p.listeners[i]?', can catch '+[...p.listeners[i]].join(' and '):'');
+function openPlan(eye=null){
+  if(plan||menu||b.done||b.stun)return;
+  held=-1;
+  plan={eye,step:eye?.slot>=0?eye.slot:b.beat,action:eye?.action|| (eye?b.actions(eye)[0]:null)};
+  const buttons=[];
+  for(let step=0;step<b.period;step++){
+    const key=document.createElement('button');
+    key.textContent=step+1;key.classList.toggle('live',step===b.beat);
+    key.onclick=()=>chooseBeat(step);buttons.push(key);
+  }
+  $('beats').replaceChildren(...buttons);
+  chooseBeat(plan.step,true);
 }
+function chooseBeat(step,focus=false){
+  const {eye,action}=plan;
+  plan.step=step;
+  const setting=eye&&{name:eye.name,action,slot:step};
+  // Every row, including the shield, is projected with the same draft.
+  const rows=Array.from({length:b.period},(_,i)=>b.forecast(i,setting));
+  const view=plan.view=Object.assign(Object.create(Tower.prototype),rows[step],{rows,liveBeat:b.beat});
+  for(const [i,k] of [...$('beats').children].entries()){
+    const frame=view.rows[i],open=[...frame.shutters.keys()].filter(at=>frame.pistonOpen(at));
+    const live=frame.eyes.map(e=>e.name+' '+(e.ally?
+      (frame.gateOpen(e)?'open':'shut'):e.scan.closed?'blink':e.scan.diverted?'diverted':symbols[e.scan.code]));
+    const status=[...live,...open.map(at=>'piston open in column '+(at%9+1))];
+    for(const r of frame.contacts.values())status.push(r.source+' can intercept '+r.eye);
+    if(frame.rail)status.push('shield in column '+(Math.round(frame.rail.x)+1));
+    k.ariaLabel='Beat '+(i+1)+(b.beat===i?', live':'')+'. '+status.join(', ');
+    k.setAttribute('aria-pressed',String(i===step));
+    k.dataset.root=eye?.window?.[i]==='1'?'yes':'no';
+  }
+  const choices=editable();
+  $('source').hidden=!eye&&!choices.length;
+  $('source').disabled=!!b.puzzle||!!eye&&choices.length<2;
+  text('source',eye?'Ally '+eye.name:'Retime');
+  $('action').hidden=!eye;
+  $('action').disabled=!eye||b.actions(eye).length===1;
+  text('action',actionNames[action]||'');
+  $('undo').hidden=!eye;
+  text('accept',eye?'Set beat':'Resume');
+  $('accept').disabled=!!eye?.window&&eye.window[step]!=='1';
+  const label=$('beats').children[step].ariaLabel;
+  $('tune').ariaLabel=label;
+  render();say(label+' '+planHint());
+  if(focus)$('beats').children[step].focus({preventScroll:true});
+}
+function endPlan(commit){
+  if(!plan)return;
+  const {eye,step,action}=plan;
+  if(commit&&eye&&($('accept').disabled||!b.schedule(eye,step,action)))return;
+  plan=null;last=performance.now();previous='';labelsAt=0;
+  if(b.puzzle)b.puzzle.solved=false;
+  events();render();
+  (b.puzzle?$('codes').firstElementChild:tiles[b.target]).focus({preventScroll:true});
+}
+$('undo').onclick=()=>endPlan(false);
+$('accept').onclick=()=>endPlan(true);
+$('source').onclick=()=>{
+  const list=editable();
+  const eye=list[(list.indexOf(plan.eye)+1)%list.length];
+  plan.eye=eye;plan.action=eye.action;
+  chooseBeat(eye.slot);
+};
+$('action').onclick=()=>{
+  const list=b.actions(plan.eye);
+  plan.action=list[(list.indexOf(plan.action)+1)%list.length];
+  chooseBeat(plan.step);
+};
+
 function describeLink(){
   const p=b.puzzle;
-  return p.redirect?'Choose where to plant. '+p.buds.map((at,i)=>at>=0?symbols[i]+aimLabel(i):'').filter(Boolean).join('. '):
-    'Loop: '+[...p.eye.pattern].map(i=>symbols[i]).join(', ')+'. Which symbol follows '+p.pair.map(i=>symbols[p.eye.pattern[i]]).join(' then ')+'?';
+  return 'Loop '+[...p.eye.pattern].map(i=>symbols[i]).join(', ')+'. Which symbol follows '+p.pair.map(i=>symbols[p.eye.pattern[i]]).join(' then ')+'?';
 }
+
 function link(){
   if(!b.link())return;
   held=-1;until=0;
@@ -81,15 +172,10 @@ function link(){
   $('codes').firstElementChild.focus({preventScroll:true});
 }
 function tap(i){
-  if(b.done||b.stun)return;
-  if(b.puzzle){
-    if(b.puzzle.redirect)answer(b.puzzle.buds.indexOf(i));
-    return;
-  }
+  if(b.done||b.stun||b.puzzle||plan)return;
   const e=b.eyes.find(q=>q.pos===i||(q.name==='M'&&b.tiles[i]==='*'));
   if(b.canLink&&(i===b.target||e===b.here)){link();return;}
   if(e){tune(e);return;}
-  if(b.tiles[i]==='^'&&b.alive!==b.eyes.length){tell('The lift needs every eye on this floor.');return;}
   until=0;
   b.go(i);
 }
@@ -106,7 +192,7 @@ for(let y=0;y<9;y++){
 }
 function release(){held=-1;}
 function hold(i){
-  if(menu||b.puzzle||b.done)return;
+  if(menu||plan||b.puzzle||b.done)return;
   held=i;until=0;b.path=[];b.step(...dirs[i]);
 }
 for(const el of $('pad').querySelectorAll('button')){
@@ -116,13 +202,11 @@ for(const el of $('pad').querySelectorAll('button')){
 }
 function answer(code){
   if(!b.puzzle)return;
-  const redirect=b.puzzle.redirect;
   b.answer(code);
-  if(b.puzzle&&!redirect){
-    render();say(describeLink());
-    $('codes').querySelector('button:enabled').focus({preventScroll:true});
+  if(b.puzzle?.solved)openPlan(b.puzzle.eye);
+  else if(!b.done){
+    field.inert=false;render();tiles[b.target].focus({preventScroll:true});
   }
-  if(!b.puzzle&&!b.done){field.inert=false;tiles[b.target].focus({preventScroll:true});}
 }
 for(const [i,name] of symbols.entries()){
   const el=document.createElement('button'),art=document.createElement('canvas');
@@ -133,17 +217,12 @@ for(const [i,name] of symbols.entries()){
   el.append(art,name);el.onclick=()=>answer(i);$('codes').append(el);
 }
 function tracePair(){
-  if(!b.puzzle||b.puzzle.redirect)return;
+  if(!b.puzzle)return;
   b.puzzle.trace=!b.puzzle.trace;
   if(b.puzzle.trace)say('Highlighted beats '+b.puzzle.pair.map(i=>i+1).join(' and '));
   play('button');
 }
 function cancel(){
-  if(b.puzzle?.redirect){
-    b.puzzle.redirect=false;render();say(describeLink());
-    $('codes').firstElementChild.focus({preventScroll:true});
-    return;
-  }
   b.puzzle=null;until=0;field.inert=false;
   tiles[b.target].focus({preventScroll:true});
 }
@@ -151,7 +230,7 @@ $('tune').onclick=nextEye;
 $('trace').onclick=tracePair;
 $('cancel').onclick=cancel;
 $('link').onclick=link;
-$('pulse').onclick=()=>b.pulse();
+$('plan').onclick=()=>openPlan();
 $('pause').onclick=pause;
 $('help').onclick=guide;
 $('sound').onclick=()=>{
@@ -163,7 +242,9 @@ $('sound').setAttribute('aria-pressed',save.sound);
 
 function dialog(kind,title,content){
   held=-1;menu=kind;
-  modal.innerHTML='<small>BIOMAN • ONE CELL</small><h2 id="title">'+title+'</h2>'+content;
+  const caption={pause:'Scan suspended',guide:'Lab notebook',result:b.level===6?'All systems living':'Tissue restored',confirm:'Reset specimen'};
+  modal.dataset.screen=kind;
+  modal.innerHTML=faceplate('bioman',b.count)+'<small>'+caption[kind]+'</small><h2 id="title">'+title+'</h2>'+content;
   if(!modal.open)modal.showModal();
   modal.scrollTop=0;
   modal.querySelector('input,button')?.focus();
@@ -176,21 +257,23 @@ function pause(){
   dialog('pause','Paused',button('back','Resume',true)+
     '<div class="pair">'+button('help','Field guide')+button('motion',motion?'Reduce motion':'Allow motion')+'</div>'+
     '<p><b>Floor '+(b.level+1)+' • '+b.floor.title+'</b><br>'+b.steps+' moves · '+b.caught+' detections · '+clock(b.seconds)+'</p>'+
-    '<small>LOCAL HIGH SCORES</small>'+(table||'<p>Convert the Master Eye to sign the cabinet.</p>')+
+    '<small>LAB RECORDS • HIGH SCORES</small>'+(table||'<p>Convert the Master Eye to sign the lab book.</p>')+
     '<div class="pair">'+button('retry','Restart floor')+button('reset','New run')+'</div>');
 }
 function guide(){
   dialog('guide','Field guide',
-    '<p><b>Steal.</b> Tap to walk. Stop on a fading mint letter after its eye looks away. Standing still or crossing a lit beam earns nothing. Get out of sight before the red meter fills.</p>'+
-    '<p><b>Intercept.</b> Two lights under an eye mean two samples. Cross a fresh square from a different sweep or let that eye scan a living lens or flower. Pulse lures it, then makes it blink. Walls and shields block the signal.</p>'+
-    '<p><b>Predict.</b> When the matching gold pad turns green, go there and Link. Find the stolen pair clockwise on the dial. Pick the symbol that follows it, wrapping around if needed. Trace pair highlights the two beats.</p>'+
-    '<p><b>Override.</b> Replace the predicted move. Pick a lit symbol to plant its flower on the matching tile. A letter beside a flower shows whose scan it can catch when the lane is clear. A mistake costs points and returns you to your last ally. You keep your samples.</p>'+
-    '<p><b>Climb.</b> Green ticks count down an open piston. Hide under the moving shield. Convert each eye to unlock the lift. At the top, force a blink to Link at M.</p>'+
-    '<p>Arrows or WASD move · Q tunes · Enter links · Space pulses · 1–5 choose · R traces · P pauses</p>'+button('back','Return',true));
+    '<p><b>Plan.</b> Time stops. Pick a beat to see the settled beams, shield and gates. Gold marks the live beat. Resume returns to exactly where you paused. The eyes turn at the start of each beat.</p>'+
+    '<p><b>Read the CRT.</b> Each column is a beat. A green bar marks an open gate, L a lure. Below, green bars mark open pistons and a moving dot follows the shield. A dotted line on the board previews a catch.</p>'+
+    '<p><b>Steal.</b> Tap to walk. Stop unseen on a fading mint letter after its eye turns. For two samples, take another square on a different sweep or intercept with a flower. Avoid the red meter.</p>'+
+    '<p><b>Link.</b> Reach the rear pad when its letter turns green. Find your stolen pair clockwise on the dial and predict the next symbol. Trace highlights the pair.</p>'+
+    '<p><b>Program.</b> Pick a beat. The ally opens its lettered gates on that beat every loop. Cross while green. Tap the action to cycle through available effects.</p>'+
+    '<p><b>Bloom</b> grows cover and catches beams. <b>Hold</b> opens the gate and pistons for two beats. <b>Lure</b> swings the nearest hostile eye aside. Tap an ally from any living pad or the entrance to retime it.</p>'+
+    '<p><b>Master.</b> Link both sentries, then match each pulse to a green root beat. Step on each live root above its gate. The two roots force blinks. Link at M during one.</p>'+
+    '<p>Move with arrows or WASD · Q tunes · Enter links · Space plans · Numbers choose · R traces · P pauses</p>'+button('back','Return',true));
 }
 function result(){
   const final=b.level===floors.length-1;
-  const next=final?'<form><label>Sign the cabinet <input id="initials" pattern="[a-zA-Z0-9]{3}" minlength="3" maxlength="3" required placeholder="AAA" autocomplete="off" aria-label="Three initials"></label><button class="gold">Save score</button></form>'+button('next','Play again'):button('next','Ascend • '+floors[b.level+1].title,true);
+  const next=final?'<form><label>Sign the lab book <input id="initials" pattern="[a-zA-Z0-9]{3}" minlength="3" maxlength="3" required placeholder="AAA" autocomplete="off" aria-label="Three initials"></label><button class="gold">Save score</button></form>'+button('next','Play again'):button('next','Ascend • '+floors[b.level+1].title,true);
   dialog('result',final?'The tower lives':'Floor clear',
     '<strong class="total">'+digits(score)+'</strong>'+
     '<p><b>'+(final?totalEyes+' allies across seven floors':b.floor.title+' · +'+b.score)+'</b><br>'+
@@ -223,13 +306,16 @@ function events(){
       case 'steal':play('turn');tell(sampleHint(eye),1.7);break;
       case 'intercept':play('button');tell('Ally '+eye.intercept.source+' intercepted '+eye.name+'. '+(decoded(eye)?'Program complete.':'Catch its trail.'),2);break;
       case 'blocked':
-        tell(b.tiles.includes('=')?'Path blocked. Check gates or wait for green piston lights.':'Path blocked. Convert the eye marked on the gate.',2);
+        if(eye)tell(eye.ally?'Gate '+eye.name+' opens on beat '+(eye.slot+1)+'. Cross while green.':'Convert '+eye.name+' to control this gate.',2);
+        else tell('Route blocked. Check the gates and timing in Plan.',2);
         break;
-      case 'pulse':play('freeze');until=0;break;
+      case 'root':play('freeze');tell(b.roots===2?'Both roots secured. Reach M during a forced blink.':'Root '+eye.name+' secured. Cross to the other root.');break;
+      case 'retime':play('button');tell(eye.name+' will pulse on beat '+(eye.slot+1)+'.');break;
       case 'bloom':
         play('bulb');
         labelsAt=0;
-        tell('Ally '+eye.name+' online. Its flower blocks light and steals scans.',2);
+        if(b.takeover)tell('Clock seized! Reach both roots on their green beats.',3);
+        else tell(eye.name+' opens on beat '+(eye.slot+1)+'. Tap the ally here to retime.',2.6);
         break;
       case 'finish':{
         play('won');held=-1;ending=0;score=bank+b.score;
@@ -247,17 +333,13 @@ function events(){
 
 function sampleHint(e){
   if(decoded(e))return e.name+' decoded. Reach the glowing '+e.name+' pad and Link.';
-  if(e.stolen.length)return 'Cross another '+e.name+' sweep or lure its beam onto an ally.';
+  if(e.stolen.length)return 'Catch a new '+e.name+' trail on another tile or intercept with Bloom.';
   if(e.intercept)return 'Ally '+e.intercept.source+' caught a signal. Stop on a mint '+e.name+' trail.';
   return 'Stop on a fading '+e.name+' after the beam passes. Avoid live light.';
 }
 function message(){
-  const q=b.puzzle;
-  if(q){
-    if(q.redirect)return 'Override '+symbols[q.next]+'. '+(q.listeners.some(Boolean)?
-      'Pick a flower. Its letters show whose scan it can catch.':'Pick a lit symbol to grow cover on its tile.');
-    return q.trace?'Read clockwise. What comes after the two gold rings?':'Find the pair on the dial. Pick the next symbol clockwise.';
-  }
+  if(plan)return planHint();
+  if(b.puzzle)return b.puzzle.trace?'Read clockwise. What comes after the two gold rings?':'Find the pair on the dial. Pick the next symbol clockwise.';
   if(b.done)return b.level===floors.length-1?'One pulse. One living tower.':'Lift rising…';
   if(b.stun)return hint;
   if(b.seen)return 'In sight! Get behind cover before the meter fills.';
@@ -266,12 +348,20 @@ function message(){
     if(!decoded(b.here))return sampleHint(b.here);
     if(b.here.name==='M'&&b.alive!==2)return 'Link both sentries before converting the Master Eye.';
     if(b.canLink)return 'Program captured. Press Link on '+b.here.name+' to predict its next move.';
-    if(b.here.name==='M')return b.time<b.lure?'The allies are closing the iris. Link on the blink.':b.cool?'Pulse recharging. Get behind cover.':'Pulse to close the Master Eye. Link during the blink.';
+    if(b.here.name==='M')return 'Link on a forced blink at beat '+b.eyes.slice(0,2).map(e=>e.slot+1).join(' or ')+'.';
   }
   if(elapsed<until)return hint;
-  if(b.blinking)return 'Eyes closed. Move now and catch a trail.';
-  if(b.level===6&&b.alive===2&&decoded(b.focus))return 'Rest below a piston. Pulse on the way to M.';
-  if(b.level===1&&b.alive===1&&!decoded(b.focus))return 'Green ticks show how long the piston stays open. Catch B’s trail.';
+  if(b.takeover){
+    const missing=b.eyes.filter(e=>e.root!=null&&!e.anchored);
+    if(missing.length){
+      const jam=missing.find(e=>e.window[e.slot]!=='1');
+      if(jam)return jam.name+' jammed. Retime from a living pad to beat '+windows(jam)+'.';
+      return 'Step through the gates onto the roots. '+missing.map(e=>e.name+' on '+(e.slot+1)).join(' • ');
+    }
+    if(decoded(b.focus))return 'Pass a piston. Reach M and Link on a forced blink.';
+  }
+  if(b.alive&&b.focus.gates.length===0&&b.eyes.some(e=>e.ally&&e.gates.length))
+    return 'Cross on '+pulseList(b)+'. '+(decoded(b.focus)?'Reach the '+b.focus.name+' pad.':'Catch '+b.focus.name+' on a fading tile.');
   if(!b.alive&&!samples(b.focus)&&b.steps<2)return b.floor.tip;
   return sampleHint(b.focus);
 }
@@ -285,50 +375,43 @@ function updateScope(q){
     $('tune').setAttribute('aria-label',q?reading:'Tune eye. '+reading);
   }
   if(q){
-    for(const el of $('codes').children){
-      const i=+el.dataset.code, at=q.buds[i];
-      el.disabled=q.redirect&&!(at>=0);
-      const label=(i+1)+' '+symbols[i]+(q.redirect&&at>=0?aimLabel(i):'');
-      if(el.getAttribute('aria-label')!==label)el.setAttribute('aria-label',label);
-    }
-    $('trace').hidden=q.redirect;
     text('trace',q.trace?'Hide trace':'Trace pair');
-    text('cancel',q.redirect?'Back':'Unlink');
   }
 }
 function render(){
   const q=b.puzzle;
-  const t=motion?b.time:0;
-  draw(b,t,motion,ending);scope($('scope'),b,t);
-  $('walk').hidden=!!q;$('solve').hidden=!q;
-  field.inert=!!q&&!q.redirect;
-  $('tune').disabled=!!q||b.done;
+  const view=plan?.view||b,t=motion&&!plan?b.time:0;
+  draw(view,t,motion&&!plan,ending);scope($('scope'),view,t);
+  $('walk').hidden=!!(q||plan);$('solve').hidden=!q||!!plan;
+  $('planner').hidden=!plan;
+  field.inert=!!(q||plan);
+  $('tune').disabled=!!(q||plan)||b.done;
   if(!q&&b.time>=labelsAt){
     for(let i=0;i<tiles.length;i++)describe(i);
     labelsAt=b.time+.1;
   }
-  updateScope(q);
+  if(!plan)updateScope(q);
   const danger=b.seen||b.stun;
   document.querySelector('.case').classList.toggle('alert',!!danger);
   $('danger').style.width=(100*b.alarm)+'%';
   $('danger').parentNode.setAttribute('aria-valuenow',Math.round(100*b.alarm));
-  text('status',danger?'SEEN':b.blinking?'BLINK':'HIDDEN');
+  text('status',plan?'PLAN':danger?'SEEN':b.blinking?'BLINK':'HIDDEN');
   if(b.seen&&!lastSeen)play('enter');
   lastSeen=b.seen;
   text('points',digits(b.done?score:bank+b.alive*1000));
   text('time',clock(b.seconds));text('eyes',b.alive+' / '+b.eyes.length);
   text('best','BEST '+digits(save.best));
   text('hint',message());
-  text('charge',b.cool?Math.ceil(b.cool)+' s':b.count===1?'1 ally':b.count?b.count+' allies':'No allies');
+  text('phase','Beat '+(b.beat+1));
   text('contact',b.here?'Eye '+b.here.name:decoded(b.focus)?'Find '+b.focus.name:samples(b.focus)+' / '+b.focus.need);
   $('link').disabled=!b.canLink||b.done;
-  $('pulse').disabled=!b.count||!!b.cool||!!b.stun||b.done;
+  $('plan').disabled=!!b.stun||b.done;
   for(const k of ['help','pause'])$(k).disabled=b.done;
 }
 
 function tick(now){
   const dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;
-  if(!menu&&!document.hidden){
+  if(!menu&&!document.hidden&&!plan){
     elapsed+=dt;
     if(held>=0&&!b.stun)b.step(...dirs[held]);
     b.tick(dt);events();
@@ -353,6 +436,15 @@ document.addEventListener('keydown',e=>{
   }
   if(b.done)return;
   if(k==='p'){pause();return;}
+  if(plan){
+    if(e.repeat&&k===' ')return;
+    if(k==='escape'){e.preventDefault();endPlan(false);}
+    else if(/^[1-7]$/.test(k)&&+k<=b.period)chooseBeat(+k-1);
+    else if(k==='arrowleft'||k==='arrowright'){
+      e.preventDefault();chooseBeat((plan.step+(k==='arrowleft'?-1:1)+b.period)%b.period,true);
+    }else if(k===' '&&e.target.closest('#beats')){e.preventDefault();endPlan(true);}
+    return;
+  }
   if(e.key==='Escape'){
     e.preventDefault();if(b.puzzle)cancel();else pause();return;
   }
@@ -365,7 +457,7 @@ document.addEventListener('keydown',e=>{
   if(i>=0){e.preventDefault();if(!e.repeat)hold(i%4);return;}
   if(k==='q'&&!e.repeat)nextEye();
   if((e.target===document.body||field.contains(e.target)||e.target.closest('#pad'))&&!e.repeat){
-    if(k===' '){e.preventDefault();b.pulse();}
+    if(k===' '){e.preventDefault();openPlan();}
     if(k==='enter'){e.preventDefault();link();}
   }
 });
