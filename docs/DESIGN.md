@@ -339,7 +339,9 @@ Denziman opens each season-specific experiment. The engineers built one arcade c
 
 If the machine is out of sight, the paper sign on the table takes you to it. The cabinet loads the game only when pressed. Eject returns to the crew room. The same game can also be played directly. Scores and unlocks belong to this browser and never affect watch progress, the robot or the key collection.
 
-Route the spark through copper conductors by rotating and swapping them. Current locks a tile on entry. First Spark gives unlimited planning time. The next seven hand-built boards introduce live current, blown fuses, bonus instruments, accelerators, twin circuits and capacitor-powered Overcharge. The eighth brings them together on the octagonal key. Completing it powers the spine and lights the fallen bulb.
+Route the spark through copper conductors by rotating and swapping them. Each difficulty has eight circuits with an untimed opener and an octagonal key as the finale. Choose Standard or Hard at the cabinet or in Pause. Keep progress, practice unlocks and scores separate. Both modes end by powering the spine and the fallen bulb.
+
+Follow the numbered relays in order for each current, choosing the path between them. Their symbols stay on the board and their wires turn in place. Plain lamps remain optional. A clamp holds a relay until the preceding relay lights. Then turn it ahead of the spark, using a green capacitor for six seconds of Overcharge if needed. Burnt sockets block paths and red arrows double the pace. Hard has its own 7×7 through 9×9 layouts. Insulated bridges carry two independent straight lines. Current locks only the channel it takes.
 
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
