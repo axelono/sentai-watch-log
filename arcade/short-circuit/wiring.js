@@ -88,6 +88,13 @@ function face(mask,kind){
     for(let j=0;j<9;j++){at(c,0,0,1,j*1.76);poly(c,[[7,0],[27,7],[31,-.3],[42,-4]],null,'#030710',3,false);c.restore();}
     for(const s of [-1,1])line(c,-11,11*s,11,-11*s,'#dd6437',5);
     texture(c,-43,-43,86,86,.1);
+  }else if(kind==='bridge'){
+    // A porcelain saddle insulates the two straight-through channels.
+    conduit(c,N,S);
+    cut(c,-29,-30,58,60,7,hor(c,-29,58,'#657383','#fff6d6','#809cac'),ink,3);
+    conduit(c,W,E);
+    for(const x of [-22,18])box(c,x,-20,5,40,2,'#c6e7f7',ink,1.5);
+    for(const y of [-24,24])line(c,-9,y,9,y,ink,3);
   }else{
     const [edge,out]=dirs.filter(d=>d&mask);
     conduit(c,edge,out);
@@ -146,11 +153,12 @@ export function bed(c,L,board){
   cut(c,gx-9,gy-9,side+18,side+18,8,vert(c,gy,side,'#091329','#697685','#07111c','#8091a0'),ink,2);
   box(c,gx-4,gy-4,side+8,side+8,4,'#040c19','#111e30',2);
   if(board.index===7){
+    const bevel=(n-3)*d/2;
     for(const i of [0,1,2,3]){
       at(c,gx+side/2,gy+side/2,1,i*PI/2);
       c.translate(-side/2,-side/2);
-      poly(c,[[0,0],[2*d,0],[0,2*d]],vert(c,0,2*d,'#334760','#1d2942'));
-      line(c,0,2*d,2*d,0,gold,4);screw(c,16,16,6);
+      poly(c,[[0,0],[bevel,0],[0,bevel]],vert(c,0,bevel,'#334760','#1d2942'));
+      line(c,0,bevel,bevel,0,gold,4);screw(c,16,16,6);
       c.restore();
     }
   }
@@ -171,6 +179,35 @@ export function bed(c,L,board){
 function pipe(c,tile,k,x,y,angle=0,scale=1){
   at(c,x,y,k*scale,angle);
   c.drawImage(face(tile.mask,tile.kind),-50,-50,100,100);
+  c.restore();
+}
+function relay(c,game,i,t,k,x,y){
+  const tile=game.cells[i],r=tile.relay,lane=game.lanes[r.id];
+  const lit=lane.powered>=r.order, next=lane.powered+1===r.order;
+  const waiting=game.waiting(i),col=lit?'#a1ff9b':r.id?pink:ice;
+  at(c,x,y,k);
+  if(next&&!game.error){
+    const pulse=.5+.5*sin(5*t);
+    cut(c,-46,-46,92,92,8,null,waiting?gold:col,waiting?5+2*pulse:2.8);
+    if(waiting)glow(c,0,0,58,gold,.25+.25*pulse);
+  }
+  // Lane shape also tells the two circuits apart without colour.
+  at(c,-27,-27);
+  if(r.id)disc(c,0,0,21,col,ink,3);
+  else cut(c,-20,-20,40,40,6,col,ink,3);
+  if(lit)poly(c,[[-11,0],[-3,8],[11,-9]],null,ink,5,false);
+  else type(c,String(r.order),0,1,36,ink);
+  c.restore();
+  if(game.clamped(i)){
+    for(const y of [-38,38])cut(c,-28,y-6,56,12,3,brass(c,y-6,12),ink,2);
+    at(c,26,25);
+    disc(c,0,0,21,ink,gold,2);
+    box(c,-7,-13,14,20,7,null,gold,4);
+    box(c,-12,-4,24,17,3,gold);disc(c,0,3,3,ink);
+    c.restore();
+  }else if(waiting){
+    disc(c,26,25,21,gold,ink,3);icon(c,'rotate',26,25,1.2,ink);
+  }
   c.restore();
 }
 export function drawGrid(c,L,game,ui){
@@ -205,6 +242,14 @@ export function drawGrid(c,L,game,ui){
     c.save();c.lineCap=c.lineJoin='round';
     board.answer.forEach((mask,i)=>{
       if(!mask)return;
+      if(mask===15){
+        at(c,...pos(i),k);
+        for(const col of [ink,'#74ffbc']){
+          const w=col===ink?12:6;
+          line(c,-50,0,50,0,col,w);line(c,0,-50,0,50,col,w);
+        }
+        c.restore();return;
+      }
       const [a,b]=dirs.filter(v=>mask&v);
       at(c,...pos(i),k);
       const curve=Array.from({length:13},(_,j)=>along(a,b,j/12));
@@ -217,7 +262,7 @@ export function drawGrid(c,L,game,ui){
     const sy=pos(l.from)[1],ey=pos(l.to)[1],col=channels[l.id],r=(g.x-L.bay[0])/68;
     const pulse=sin(t*4)*.12;
     glow(c,g.x-34*r,sy,54*r,col,.64+pulse);
-    const lit=l.done||(!game.live&&game.active&&game.connected(l));
+    const lit=l.done||(!game.live&&game.active&&game.connected(l,true));
     glow(c,g.x+g.side+34*r,ey,lit?60*r:42*r,l.id?pink:gold,lit ? .95 : .3+pulse);
     if(lit){
       arc(c,g.x+g.side-7*r,ey,g.x+g.side+25*r,ey,t,l.id?pink:gold,3*r,2);
@@ -227,11 +272,11 @@ export function drawGrid(c,L,game,ui){
     // Lock the whole tile visibly on entry but fill only the travelled arc.
     for(const f of l.trail){
       at(c,...pos(f.i),k);
-      cut(c,-47,-47,94,94,6,col+'30',col+'c0',1.7);
+      if(cells[f.i].kind!=='bridge')cut(c,-47,-47,94,94,6,col+'30',col+'c0',1.7);
       const points=Array.from({length:20},(_,i)=>along(f.edge,f.out,i/19*f.progress));
       c.lineCap=c.lineJoin='round';
       for(const [a,b] of [[25,col+'70'],[14,col],[6,'#f5ffff']])poly(c,points,null,b,a,false);
-      if(f.progress>=1&&cells[f.i].kind!=='wire'){
+      if(f.progress>=1&&!['wire','bridge'].includes(cells[f.i].kind)){
         const [x,y]=along(f.edge,f.out,.5);
         glow(c,x,y,52,cells[f.i].kind==='bulb'?gold:ice,.94);
         disc(c,x,y,9,'#fff7c8');
@@ -251,11 +296,22 @@ export function drawGrid(c,L,game,ui){
       arc(c,x,y,x+cos(a)*d,y+sin(a)*d,t+i,col,3,1.1);
     }
   }
+  cells.forEach((tile,i)=>{
+    if(tile.relay)relay(c,game,i,t,k,...pos(i));
+    if(tile.kind==='bridge'&&tile.used===15){
+      // Restore the overpass even if the last current went underneath.
+      const upper=lanes.find(l=>l.trail.some(f=>f.i===i&&(f.edge===W||f.edge===E)&&f.progress>=1));
+      if(!upper)return;
+      at(c,...pos(i),k);
+      line(c,-21,0,21,0,ink,23);line(c,-22,0,22,0,channels[upper.id],15);line(c,-23,0,23,0,cream,5);
+      c.restore();
+    }
+  });
   if(board.index===7){
     // Join the bevels at the same eight points as the key in the final shot.
-    const a=g.side*2/7,b=g.side-a,d=g.side;
+    const a=g.side*(n-3)/(2*n),b=g.side-a,d=g.side;
     const ends=[[a,0],[b,0],[d,a],[d,b],[b,d],[a,d],[0,b],[0,a]];
-    const live=lanes.reduce((sum,l)=>sum+(l.done?4:min(3,Math.floor(l.trail.length/3))),0);
+    const live=lanes.reduce((sum,l)=>sum+(l.done?4:min(3,Math.floor(l.trail.length/(board.hard?5:3)))),0);
     ends.forEach(([x,y],j)=>{
       const u=g.x+x,v=g.y+y;
       disc(c,u,v,10*k,brass(c,v-10*k,20*k),ink,2);
@@ -287,7 +343,7 @@ export function drawGrid(c,L,game,ui){
     c.restore();
   }
   if(game.error){
-    const {i,edge}=game.error,[x,y]=pos(i),[a,b]=steps[edge];
+    const {i,edge}=game.error,[x,y]=pos(i),[a,b]=steps[edge]||[0,0];
     cut(c,x-46*k,y-46*k,92*k,92*k,5,'#ff251942','#ff5746',3);
     glow(c,x+a*49*k,y+b*49*k,56*k,'#ff400b',1);
   }

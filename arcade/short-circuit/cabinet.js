@@ -12,6 +12,7 @@ export function layout(mobile){
   };
   const [x,y,w,h]=L.bay;
   const side=h-(mobile?28:40);
+  L.mode=[L.read[0]+L.read[2]-161,L.read[1]+10,148,45];
   L.grid={x:x+(w-side)/2,y:y+(h-side)/2,side};
   L.mobile=mobile;
   return L;
@@ -221,12 +222,14 @@ export function hud(c,L,ui){
   const [x,y,w,h]=L.read;
   at(c,x,y);
   type(c,'STAGE 0'+(i+1)+' / 08',25,33,20,ice,{align:'left',mono:true,space:1});
-  for(let j=0;j<8;j++){
-    const xx=w-153+j*16;
-    box(c,xx,25,11,15,2,j<i?ice:j===i?gold:'#314255');
-    if(j===i)glow(c,xx+4,31,16,gold,.4);
-  }
-  type(c,title,24,76,43,cream,{align:'left',width:w-48});
+  const hue=ui.hard?'#ffb251':ice;
+  const hot=ui.choose&&hover==='mode',left=w-161;
+  cut(c,left,10,148,45,7,ink,'#506078',1.6);
+  cut(c,left+3,13,142,37,5,ui.hard?'#532527':'#113651',hue,hot?3:1.2);
+  if(hot)cut(c,left+3,13,142,37,5,'#ffffff22');
+  if(ui.choose)icon(c,'swap',left+25,32,.84,hue);
+  type(c,ui.hard?'HARD':'STANDARD',left+(ui.choose?88:74),33,23,hue,{space:.75});
+  type(c,title,24,79,39,cream,{align:'left',width:w-48});
   const letters=message.split(' ');
   c.font='700 22px '+bold;
   let rows=[''];

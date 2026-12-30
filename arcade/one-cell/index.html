@@ -27,7 +27,7 @@
         <canvas id="board" width="1080" height="1080" aria-hidden="true"></canvas>
         <div role="grid" id="map" aria-label="Tower floor" aria-describedby="instructions"></div>
       </div>
-      <p class="sr" id="instructions">Move with the arrows or WASD. Tap a square to walk. Tap an eye or press Q to tune the monitor. Stop on its fading trail. Reach the pad behind the eye and press Enter to link. Space calls your allies. P pauses.</p>
+      <p class="sr" id="instructions">Move with the arrows or WASD. Tap a square to walk. Tap an eye or press Q to tune the monitor. Stop on its fading trail. Reach the pad behind the eye and press Enter to link. Space freezes play to plan. Use number keys for beats, Tab to choose a control and Enter to confirm. Tap an ally from a living pad to retime it. P pauses.</p>
     </section>
     <aside>
       <div class="deck"><small>FLOOR <b id="level"></b></small><strong id="name"></strong></div>
@@ -48,8 +48,17 @@
           <button data-dir="3" aria-label="Right"></button>
           <i></i>
         </div>
-        <button id="pulse" class="round"><span>Pulse</span><small id="charge"></small></button>
+        <button id="plan" class="round"><span>Plan</span><small id="phase"></small></button>
         <button id="link" class="round"><span>Link</span><small id="contact"></small></button>
+      </div>
+      <div id="planner" hidden>
+        <div id="beats" role="group" aria-label="Choose a beat"></div>
+        <div id="commands">
+          <button id="source"></button>
+          <button id="action"></button>
+          <button id="undo">Back</button>
+          <button id="accept"></button>
+        </div>
       </div>
       <div id="solve" hidden>
         <div id="codes"></div>
@@ -60,7 +69,7 @@
     <div id="announce" class="sr" role="status"></div>
   </div>
 </main>
-<dialog id="modal" aria-labelledby="title"></dialog>
+<dialog data-terminal="bio" id="modal" aria-labelledby="title"></dialog>
 <script type="module" src="game.js"></script>
 </body>
 </html>

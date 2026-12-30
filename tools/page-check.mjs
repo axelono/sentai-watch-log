@@ -210,6 +210,17 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   await game.locator('#map button').first().waitFor();
   const frame = page.frames().find(f => f.url().includes('/arcade/one-cell/'));
   await clean(frame, 'main');
+  await game.locator('#plan').click();
+  const beats = game.locator('#beats button');
+  assert.equal(await beats.count(), 4);
+  await beats.first().click();
+  const first = await game.locator('#board').evaluate(c => c.toDataURL());
+  await beats.last().press('4');
+  assert.equal(await beats.last().getAttribute('aria-pressed'), 'true');
+  assert.ok(await game.locator('#board').evaluate((c, png) => c.toDataURL() !== png, first));
+  await clean(frame, 'main');
+  await game.locator('#accept').click();
+  await game.locator('#walk').waitFor();
   await game.locator('#pause').click();
   await game.locator('#modal').waitFor();
   const board = game.locator('#board');

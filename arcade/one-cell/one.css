@@ -119,3 +119,26 @@ footer{grid-area:foot;display:flex;justify-content:space-between;align-items:cen
 #pad [data-dir="1"]:before{rotate:-90deg}
 #pad [data-dir="2"]:before{rotate:180deg}
 #pad [data-dir="3"]:before{rotate:90deg}
+
+/* The two banks of mechanical keys occupy the same slot as the direction pad. */
+#planner{padding:0 1cqw}
+#beats,#commands{display:flex;justify-content:center;gap:.58cqw}
+#beats button,#commands button{flex:1;height:5.9cqw;font-size:2.6cqw;border:1.5px solid #06121b}
+#beats button{position:relative;max-width:7.6cqw;font:800 2.8cqw/1 var(--typeface,"Saira Condensed",sans-serif)}
+#beats button:before{content:'';display:block;position:absolute;top:7%;left:20%;width:60%;height:6%;background:#0c1e2c;border-radius:6px}
+#beats .live:before{background:#ffc762;box-shadow:0 0 6px #ffbb39}
+#beats button[data-root=yes]{box-shadow:inset 0 -4px #6fffc5}
+#beats button[aria-pressed=true],#accept{color:#081b21;background:linear-gradient(#adffea,#48dbb3 68%,#21a280);box-shadow:inset 0 2px #f3fff9,inset 0 -3px #13594e}
+#beats button[aria-pressed=true]:not(.live):before{background:#11795d}
+#commands{margin-top:1.05cqw}
+#commands button{font-size:2.1cqw;height:5cqw}
+#commands button:disabled{color:#dee8f2;background:#142333;box-shadow:none}
+#commands #action{color:#ffdc8d}
+#commands #accept{flex:1.2;max-width:18cqw}
+@media(max-aspect-ratio:1/1){
+  #beats,#commands{gap:1.2cqw}
+  #beats button{height:12.2cqw;max-width:17cqw;font-size:6.4cqw}
+  #commands{margin-top:1.6cqw}
+  #commands button{font-size:4.4cqw;height:10.7cqw}
+  #commands #accept{max-width:44cqw}
+}

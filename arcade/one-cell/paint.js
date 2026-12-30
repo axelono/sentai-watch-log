@@ -287,23 +287,6 @@ function socket(c,x,y,code,r,lit){
 // pair, then switch to the actual floor to choose where the replacement lands.
 function splice(c,b,t){
   const q=b.puzzle,e=q.eye,n=e.pattern.length;
-  if(q.redirect){
-    box(c,0,0,540,540,0,'#010c1c6a');
-    const [x,y]=point(e.pos);
-    for(const [code,i] of q.buds.entries()){
-      if(i<0)continue;
-      const [a,d]=point(i);
-      halo(c,a,d,44,light[code],.78);
-      path(c,[[x,y],[a,d]],null,ink,8);
-      path(c,[[x,y],[a,d]],null,light[code],4);
-      for(let k=0;k<2;k++)leaf(c,a+(k?21:-21),d+13,k?1.2:-1.2,.75);
-      socket(c,a,d,code,20,true);
-      const targets=q.listeners[code];
-      if(targets)badge(c,a+(a>477?-21:21),d-17,11+targets.length*12,targets,mint);
-    }
-    at(c,x,y);iris(c,e.name==='M'?56:24,e.scan.angle,mint,t,true,1,e.name==='M');c.restore();
-    return;
-  }
   box(c,0,0,540,540,0,'#020c15b5');
   at(c,270,270);
   ball(c,0,0,240,metal(c,240,brass),ink,6);
@@ -422,29 +405,27 @@ export function painter(canvas) {
     }
     for(const [j,e] of b.eyes.entries()){
       if(!e.ally)continue;
-      const [x,y]=point(e.pos),u=smooth((b.time-e.born)/.9);
+      const [x,y]=point(e.pos),u=b.preview?1:smooth((b.time-e.born)/.9);
       const [a,d]=point(e.port);
-      // The former contact is a safe resting place after a correct splice.
       ball(c,a,d,21*u,'#0d5747ac','#47ce99',1.6);
       for(let k=0;k<8;k++)leaf(c,a+15*cos(k*PI/4),d+15*sin(k*PI/4),k*PI/4+1,.5*u);
-      const [dx,dy]=point(e.cover);
-      vine(c,x,y,dx,dy,j,u);
-      if(e.name!=='M'){
-        for(let i=0;i<7;i++)leaf(c,dx,dy,i*.898,1.06*u);
-        flower(c,dx,dy,16,life[(j+b.level)%5],u);
+      for(const i of e.gates){
+        const [gx,gy]=point(i);
+        vine(c,x,y,gx,gy,j+8,u);
+        if(!b.blocked(i))box(c,gx-27,gy-27,54,54,7,'#37eb9220',mint,2);
       }
-      for(let i=0;i<b.tiles.length;i++){
-        if(b.tiles[i]!==e.name.toLowerCase())continue;
-        const [a,d]=point(i);
-        vine(c,x,y,a,d,j+8,u);
-        // Open locks let light through. Save the full flower for actual cover.
-        if(i===e.shelter)flower(c,a,d,20,life[j],u);
-        else if(u>.05)for(const sign of [-1,1])leaf(c,a+sign*19,d,sign*1.5,.62*u);
+      if(b.fires(e)&&e.action==='bloom'){
+        for(const i of e.buds){
+          const [gx,gy]=point(i);
+          halo(c,gx,gy,34,mint,.32);
+          for(let k=0;k<5;k++)leaf(c,gx,gy,k*1.256,1);
+          flower(c,gx,gy,16,life[(j+b.level)%5],1);
+        }
       }
     }
   }
   return (b,time,motion,ending=0)=>{
-    if(model!==b){model=b;bg=surface(540,540,g=>shaft(g,b));trail=[];last=-10;}
+    if(model!==b.floor||time<last&&!b.preview){model=b.floor;bg=surface(540,540,g=>shaft(g,b));trail=[];last=-10;}
     const t=motion?time:0;
     c.setTransform(canvas.width/540,0,0,canvas.width/540,0,0);
     c.lineCap=c.lineJoin='round';
@@ -456,12 +437,13 @@ export function painter(canvas) {
     c.restore();
     garden(b);
     const ready=b.alive===b.eyes.length;
+    const shaftTurn=b.beat+smooth(b.fraction/.38);
     for(let i=0;i<81;i++){
       const [x,y]=point(i),ch=b.tiles[i];
       if(ch==='#')c.drawImage(block,x-30,y-30,60,60);
       if(ch==='o'){
         const growth=clamp((b.level+b.eyes.filter(e=>e.ally).reduce((n,e)=>n+smooth((b.time-e.born)/1.2),0)/b.eyes.length)*.35-hash(i));
-        cog(x,y,.91,t*.43,i%2===0);
+        cog(x,y,.91,motion?shaftTurn*tau/b.period:0,i%2===0);
         if(growth){
           for(let j=0;j<5;j++)leaf(c,x,y,1.257*j,1.03*growth);
           flower(c,x,y,27*growth,life[i%5],growth);
@@ -469,10 +451,26 @@ export function painter(canvas) {
       }
       if(ch==='^')lift(c,x,y,ready);
       if(ch==='='){
-        const u=b.pistonPhase(i);
-        piston(c,x,y,b.up(i)?clamp(min(u,1.83-u)*7):0,u<1.83?0:(4-u)/2.17);
+        const open=!b.blocked(i),u=b.fraction;
+        const closing=!b.pistonOpen(i,(b.beat+1)%b.period);
+        piston(c,x,y,open?0:1,open?(closing?1-u:1):0);
       }
-      if(/[abcd]/.test(ch)&&b.blocked(i))seal(c,x,y,ch);
+      if(/[abcd]/.test(ch)){
+        const e=b.eyes.find(eye=>eye.name===ch.toUpperCase());
+        if(b.blocked(i))seal(c,x,y,ch);
+        if(e.root===i){
+          const lit=b.gateOpen(e);
+          ball(c,x,y,23,ink,lit?mint:gold,2);
+          if(e.anchored)flower(c,x,y,19,mint);
+          else{
+            const slots=[...e.window].flatMap((bit,j)=>bit==='1'?[j+1]:[]);
+            txt(c,lit?'GO':slots.join('/'),x,y+1,22,lit?mint:gold,font);
+          }
+        }else if(e.ally&&b.alive!==b.eyes.length){
+          const lit=!b.blocked(i);
+          badge(c,x,y,42,e.name+(e.slot+1),lit?mint:gold);
+        }
+      }
     }
     if(b.rail){
       const {x,y}=b.rail;
@@ -484,8 +482,24 @@ export function painter(canvas) {
       }
       c.restore();
     }
-    trails(c,b);
+    if(!b.preview)trails(c,b);
     for(const e of b.eyes)cone(c,b,e,t);
+    if(b.takeover){
+      // Opposing banks of the crown feed the two sockets. The contacts
+      // become a solid living circuit when the player steps on each root.
+      for(const e of b.eyes){
+        if(e.root==null)continue;
+        const [rx,ry]=point(e.root),sign=Math.sign(rx-270);
+        const on=b.gateOpen(e),hue=on?mint:'#ffa04a';
+        const wire=[[270+sign*68,181],[270+sign*88,181],[rx-sign*20,ry-9]];
+        path(c,wire,null,ink,9);path(c,wire,null,hue,3);
+        if(e.anchored)flower(c,270+sign*79,181,11,mint);
+        else if(motion){
+          const u=on?1-b.fraction:b.fraction;
+          halo(c,rx-sign*(20+u*33),ry-9-u*20,16,hue,.92);
+        }
+      }
+    }
     if(b.path.length){
       for(const i of b.path)ball(c,...point(i),3.6,mint,ink,1.4);
       ball(c,...point(b.path.at(-1)),11,null,mint,1.7);
@@ -498,10 +512,10 @@ export function painter(canvas) {
       const hue=e.ally?mint:light[code];
       const gaze=e.ally?Math.atan2(b.y-e.y,b.x-e.x):angle;
       if(boss){
-        cog(0,0,2.98,t*.05,true);
+        cog(0,0,2.98,motion?(b.takeover?-1:1)*shaftTurn*tau/b.period:0,true);
         const ring=totalBefore(b.level);
         // One living lens for each ally below. The entire ring leans in to shut the lid.
-        const pull=motion&&b.time<b.silence?smooth((b.time-b.lure+.6)/.6):Number(b.blinking);
+        const pull=b.blinking?1:b.roots*.2;
         ball(c,0,0,78,null,'#ffc476',2);
         for(let i=0;i<ring;i++){
           const a=i*tau/ring,r=78-7*pull;
@@ -529,6 +543,11 @@ export function painter(canvas) {
       }
       if(e.ally){
         const age=b.time-e.born;
+        if(e.slot>=0){
+          const on=b.active(e);
+          if(on)arc(c,0,0,28,-PI/2,tau*(1-b.fraction)-PI/2,mint,3);
+          badge(c,0,-22,32,e.name+(e.slot+1),on?mint:gold);
+        }
         if(motion&&age<1){
           c.globalAlpha=1-age;ball(c,0,0,28+55*age,null,mint,2.4);
           for(let j=0;j<24;j++)ball(c,cos(j*2.4)*60*age,sin(j*2.4)*60*age,2,life[j%5]);
@@ -537,15 +556,24 @@ export function painter(canvas) {
       }
       c.restore();
     }
-    for(const e of b.eyes)relay(c,b,e,motion);
-    if(motion&&b.time<b.silence){
-      const u=clamp((b.time-b.lure+.6)/1.1);
-      for(const e of b.eyes.filter(q=>q.ally)){
-        c.save();c.globalAlpha=1-u;
-        ball(c,...point(e.pos),32+u*300,null,mint,3);c.restore();
+    if(b.preview){
+      for(const r of b.contacts.values()){
+        const eye=b.eyes.find(e=>e.name===r.eye);
+        relay(c,b,{...eye,intercept:{...r,time:b.time}},false);
+      }
+    }else for(const e of b.eyes)relay(c,b,e,motion);
+    for(const e of b.eyes){
+      if(!b.fires(e))continue;
+      if(motion&&b.fraction<.63){
+        c.save();c.globalAlpha=1-b.fraction/.63;
+        ball(c,...point(e.pos),32+b.fraction*122,null,mint,3);c.restore();
+      }
+      if(e.action==='lure'){
+        const target=b.lureTarget(e);
+        if(target)badge(c,point(target.pos)[0],point(target.pos)[1]+24,52,'LURE',mint);
       }
     }
-    if(time-last>.03){
+    if(!b.preview&&time-last>.03){
       const x=30+b.x*60,y=30+b.y*60;
       const [px,py]=trail[0]||[x,y];
       const samples=Math.max(1,Math.ceil(Math.hypot(px-x,py-y)/6));
@@ -635,31 +663,73 @@ export function scope(canvas,b,t){
   box(c,24,8,492,94,13,radial(c,210,50,352,'#104543','#082825','#011416'));
   for(let i=0;i<35;i++)box(c,29+i*14,13,1,82,0,'#3fd3a318');
   for(let y=19;y<98;y+=14)box(c,28,y,482,.8,0,'#3fd3a319');
-  if(complete){
+  if(b.preview)scorecard(c,b);
+  else if(complete){
     const pts=Array.from({length:220},(_,i)=>[46+2*i,56+sin(i*.1+t*4)*6-22*sin(i*.39+t*3)**9]);
     path(c,pts,null,mint,2);
     badge(c,270,54,206,b.level===floorsLast?'HEARTBEAT':'LIFT ONLINE',mint);
   }else{
-    const head=q?(q.redirect?'BLOCK':'LINK'):b.blinking?'BLINK':'LIVE';
-    txt(c,head,79,25,17,'#b3edcf');
+    txt(c,q?'LINK':'BEAT',77,24,16,'#b3edcf');
     halo(c,80,62,41,col,.21);
-    if(!q||q.redirect)glyph(c,80,62,q?q.next:b.blinking||s.closed?4:s.code,20);
-    else txt(c,e.name,80,63,36,gold,font);
+    if(q)txt(c,e.name,80,63,36,gold,font);
+    else{
+      arc(c,79,63,26,0,tau,'#274f4c',5);
+      arc(c,79,63,26,-PI/2,tau*s.u-PI/2,gold,4);
+      txt(c,(b.beat+1)+'/'+b.period,79,64,24,gold,font);
+    }
     box(c,126,19,1,72,0,'#8afbc86e');
-    const phase=q?(q.redirect?'AIM A FLOWER':'PREDICT'):(decoded(e)?'CAPTURED':('SAMPLES '+samples(e)+'/'+e.need));
+    const phase=q?'PREDICT':b.blinking?'FORCED BLINK':s.diverted?'DIVERTED':decoded(e)?'CAPTURED':('SAMPLES '+samples(e)+'/'+e.need);
     txt(c,(e.name==='M'?'MASTER':'EYE '+e.name)+'  /  '+phase,314,26,18,'#9efacc');
     const gap=min(54,351/n),w=gap-6;
     for(const [i,code] of program(e).entries()){
       const x=317+(i-(n-1)/2)*gap;
-      const active=q?!q.redirect&&q.trace&&q.pair.includes(i):i===s.step;
+      const active=q?q.trace&&q.pair.includes(i):i===s.step;
       box(c,x-w/2,43,w,40,6,active?'#1f5151':'#04171b',active?gold:'#398177',active?2.4:1.3);
-      if(code==null)txt(c,'?',x,65,26,gold,font);
+      if(active&&!q)glyph(c,x,63,s.closed?4:s.code,13);
+      else if(code==null)txt(c,'?',x,65,26,gold,font);
       else glyph(c,x,63,code,13);
       if(active&&!q)box(c,x-w/2,87,w*s.u,3,1,gold);
     }
-    const pts=Array.from({length:32},(_,i)=>[36+2.8*i,91+sin(i*.42+t*4)*2.4]);
-    path(c,pts,null,'#69e0a7',1.1);
+
   }
   for(let y=12;y<100;y+=3)box(c,28,y,482,1,0,'#0009173a');
   path(c,[[37,11],[176,11],[125,99],[35,99]],'#c6fff709');
+}
+
+// Projected timetable. Each column is the settled part of one beat.
+// The lower track carries the actual shield position and piston contacts.
+function scorecard(c,b){
+  const x=137,dx=360/b.period;
+  const gears=b.rail||b.shutters.size;
+  const h=(gears?62:79)/b.eyes.length;
+  txt(c,'PLAN',70,25,18,mint);
+  txt(c,(b.beat+1)+'/'+b.period,70,56,34,gold,font);
+  txt(c,'HELD',70,85,16,'#93dad6');
+  for(const [j,e] of b.eyes.entries())txt(c,e.name,x-15,15+h*(j+.5),18,e.ally?mint:gold,font);
+  for(const [i,v] of b.rows.entries()){
+    const a=x+i*dx,u=a+dx/2;
+    box(c,a+2,13,dx-4,83,5,i===b.beat?'#155455':'#010f18',i===b.beat?mint:'#24504b',1.4);
+    if(i===b.liveBeat)box(c,a+7,12,dx-14,3,1,gold);
+    for(const [j,e] of v.eyes.entries()){
+      const y=15+h*(j+.5),s=e.scan;
+      if(e.ally){
+        if(v.gateOpen(e))box(c,u-11,y-4,22,8,2,mint);
+        else if(e.window?.[i]==='1')ball(c,u,y,4,null,mint,2);
+        else path(c,[[u-4,y],[u+4,y]],null,'#7ab2aa',1.6);
+      }else if(s.diverted)txt(c,'L',u,y,18,mint,font);
+      else glyph(c,u,y,s.closed?4:s.code,min(13,h*.42));
+    }
+    if(v.shutters.size){
+      const w=(dx-17)/v.shutters.size;let j=0;
+      for(const at of v.shutters.keys()){
+        const left=a+9+w*j++;
+        if(v.pistonOpen(at))box(c,left,79,w-2,5,1,mint);
+        else for(let k=0;k<3;k++)box(c,left+(w-2)*k/3,79,2,5,0,'#ff8760');
+      }
+    }
+    if(v.rail){
+      path(c,[[a+7,90],[a+dx-7,90]],null,'#568dad',2);
+      ball(c,a+7+(dx-14)*v.rail.x/8,90,3.8,'#ffc767');
+    }
+  }
 }

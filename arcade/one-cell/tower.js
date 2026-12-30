@@ -6,8 +6,10 @@ export const symbols = ['Sun', 'Diamond', 'Triangle', 'Cross', 'Blink'];
 export const light = ['#ffcd56', '#48e8ff', '#ff6779', '#d8a2ff', '#b5ff81'];
 export const life = ['#ff4b3e', '#ffd23f', '#35d06a', '#3f8cff', '#ff7ec0'];
 // A sweep is a loop. Each adjacent pair has exactly one successor, including across the seam.
-// Longer programs need two samples. The second can come from a living receiver.
-const lens = (face, pattern, rate, offset=0) => ({face, pattern, rate, offset});
+// Two-dot eyes need a second sample from a fresh trail or a living receiver.
+// Each row is one complete revolution of the floor shaft. The same index
+// selects the eye commands and the bits in every piston and root window.
+const lens = (face, pattern, need=2) => ({face, pattern, need});
 export const floors = [
   {
     title:'First pulse', tip:'Step onto a fading mint trail marked A after the beam passes.',
@@ -22,9 +24,9 @@ export const floors = [
       '..#....o.',
       '.S....#..'
     ],
-    eyes:{A:lens(180,'0124',1.28), B:lens(90,'21014',1.18,1)}
+    rate:1.45, eyes:{A:lens(180,'0124',1),B:lens(90,'2104',1)}
   },{
-    title:'Escapement', tip:'Catch A below the gate. Aim its flower down the piston lane.',
+    title:'Escapement', tip:'Plan the gate and piston together. Catch A’s fading trail.',
     plan:[
       'o.###..o#',
       '#..o#...#',
@@ -36,9 +38,10 @@ export const floors = [
       '...#....o',
       '.o...S...'
     ],
-    eyes:{A:lens(0,'2014',1.1,2), B:lens(180,'13024',1.12)}
+    rate:1.34, shutters:['00110'],
+    eyes:{A:lens(0,'20134',1),B:lens(180,'13024')}
   },{
-    title:'Crossed signals', tip:'Steal A or B first. Aim a flower across the gap to intercept its rival.',
+    title:'Crossed signals', tip:'Steal A or B first. Time a bloom to intercept the other scan.',
     plan:[
       '#o..^..o#',
       '...#..#..',
@@ -50,7 +53,8 @@ export const floors = [
       '.........',
       '.o..S#.o.'
     ],
-    eyes:{A:lens(0,'12034',1.09), B:lens(180,'03124',1.05,2), C:lens(90,'20314',1.06,2)}
+    rate:1.28,
+    eyes:{A:lens(0,'12034'),B:lens(180,'03124'),C:lens(90,'20314')}
   },{
     title:'The blind train', tip:'Follow the receding beam west. The brass shield cuts a moving shadow.',
     plan:[
@@ -64,10 +68,11 @@ export const floors = [
       '....#.o..',
       '#....S...'
     ],
-    rail:[1,6,1,6.8],
-    eyes:{A:lens(0,'2104',1.06), B:lens(180,'32104',1.03,2), C:lens(180,'013124',.98,1)}
+    rail:[1,6,1],
+    rate:1.22,
+    eyes:{A:lens(0,'210314',1),B:lens(180,'321024'),C:lens(180,'013124')}
   },{
-    title:'Forked roots', tip:'Take either side. Plant toward the middle to listen across the fork.',
+    title:'Forked roots', tip:'Take either side. Use the middle piston to cross between branches.',
     plan:[
       '#..c^d..#',
       '..C#.#D..',
@@ -79,10 +84,10 @@ export const floors = [
       '..#...#..',
       'o...S...o'
     ],
-    eyes:{A:lens(0,'13024',1.08), B:lens(180,'23104',1,2),
-      C:lens(90,'21430',.98,1), D:lens(90,'42130',1.04,3)}
+    rate:1.2, shutters:['011001'],
+    eyes:{A:lens(0,'130214'),B:lens(180,'231042'),C:lens(90,'214301'),D:lens(90,'421302')}
   },{
-    title:'Nerve centre', tip:'Cross scans remember your last step. Slip away as the eye turns.',
+    title:'Nerve centre', tip:'Time the two gates with the shield and piston above them.',
     plan:[
       '#o..^...#',
       '#.###D..#',
@@ -94,26 +99,26 @@ export const floors = [
       '....A....',
       '.S......o'
     ],
-    rail:[1,7,2,5.9],
-    eyes:{A:lens(180,'302142',1.02), B:lens(180,'214032',.98,2),
-      C:lens(0,'423012',.97), D:lens(90,'130421',1.02,4)}
+    rail:[1,7,2],
+    rate:1.16, shutters:['100110'],
+    eyes:{A:lens(180,'302142'),B:lens(180,'214032'),C:lens(0,'423012'),D:lens(90,'130421')}
   },{
-    title:'The Master Eye', tip:'Steal from the sentries and the iris. Both sentries open the way.',
+    title:'The Master Eye', tip:'Steal A and B first. The Master turns the clock against you.',
     plan:[
       'o.......o',
       '.#.***.#.',
       '#.=*M*=.#',
-      '.#b***a#.',
+      '.#a***b#.',
       '##a#.#b##',
       '....=....',
       '..A...B..',
       '.#..o..#.',
       '....S....'
     ],
-    rail:[1,7,5,7.2],
-    shelter:{A:[6,3],B:[2,3]},
-    eyes:{A:lens(0,'431201',.98,2), B:lens(180,'032142',.98),
-      M:lens(90,'2031401',1.01)}
+    rail:[1,7,5],
+    rate:1.26, shutters:['0111000','0000111','1100110'],
+    roots:{A:[2,3,'0110000'], B:[6,3,'0000110']},
+    eyes:{A:lens(0,'4312013'),B:lens(180,'0321420'),M:lens(90,'2031401')}
   }
 ];
 export const totalBefore = level => floors.slice(0,level).reduce((n,f)=>n+Object.keys(f.eyes).length,0);
@@ -125,15 +130,17 @@ export const smooth = n => clamp(n)**2*(3-2*clamp(n));
 const rad = Math.PI/180;
 const turn = a => Math.atan2(Math.sin(a),Math.cos(a));
 const vector = face => [Math.round(Math.cos(face*rad)),Math.round(Math.sin(face*rad))];
-const beats = [-45,0,45,24,0];
+const beats = [-45,0,45,76,0];
 const dirs = [[0,-1],[-1,0],[1,0],[0,1]];
 
-export function scan(eye, time) {
-  const n=eye.pattern.length, phase=time/eye.rate+eye.offset, step=Math.floor(phase)%n;
-  const u=phase%1, code=+eye.pattern[step], prev=+eye.pattern[(step+n-1)%n];
-  const start=prev===3?eye.aim??beats[prev]:beats[prev],end=code===3?eye.aim??beats[code]:beats[code],master=eye.name==='M';
-  const angle=(eye.face+(start+(end-start)*smooth(u/.36))*(master?1.35:1))*rad;
-  return {step,beat:Math.floor(phase),code,u,angle,closed:code===4, width:master ? .78 : .56, range:master?10:6.65};
+// Scans turn across the first third of a beat, then settle. Cross always
+// reaches the same flank, even if the player retraces a different route.
+export function scan(eye,time){
+  const n=eye.pattern.length, phase=time/eye.rate, beat=Math.floor(phase);
+  const step=beat%n, u=phase-beat, code=+eye.pattern[step], prev=+eye.pattern[(step+n-1)%n];
+  const master=eye.name==='M', width=master ? .78:.56;
+  const angle=(eye.face+(beats[prev]+(beats[code]-beats[prev])*smooth(u/.36))*(master?1.35:1))*rad;
+  return {step,beat,code,u,angle,closed:code===4,width,range:master?10:6.65};
 }
 
 // First intersection of a ray with the grid. Both the drawn cone and the detector
@@ -180,12 +187,8 @@ function sightline(e,at){
   const distance=Math.hypot(dx,dy);
   return {at,dir:Math.atan2(dy,dx),distance,near:distance*(1-.501/Math.max(Math.abs(dx),Math.abs(dy)))};
 }
-function receiver(e,solid,rail){
-  for(const r of e.receivers){
-    if(r.near<trace(e,r.dir,e.scan.range,solid,rail))return r;
-  }
-  return null;
-}
+// Replays shift every row together, preserving all relative timing.
+const shift=(row,offset)=>row.slice(offset)+row.slice(0,offset);
 
 export class Tower {
   constructor(level=0,seed=0){
@@ -196,15 +199,20 @@ export class Tower {
     this.checkpoint=this.start;
     this.target=this.start;
     [this.x,this.y]=centre(this.start);
+    this.period=this.floor.eyes.A.pattern.length;
+    this.rate=this.floor.rate;
+    this.offset=seed%this.period;
+    this.shutters=new Map();
+    for(const [i,ch] of [...this.tiles].entries())if(ch==='='){
+      this.shutters.set(i,shift(this.floor.shutters[this.shutters.size],this.offset));
+    }
     this.eyes=Object.entries(this.floor.eyes).map(([name,data])=>{
       const pos=this.tiles.indexOf(name),[x,y]=centre(pos),[dx,dy]=vector(data.face);
-      // Vary the patrol on a replay, keeping the physical commands and blink intact.
-      let pattern=data.pattern;
-      if(seed%2)pattern=[...pattern].reverse().join('');
-      if(seed%4>=2)pattern=pattern.replace(/[02]/g,c=>c==='2'?'0':'2');
-      const e={...data,pattern,pos,x,y,name,port:id(x-dx*(name==='M'?2:1),y-dy*(name==='M'?2:1)),
-        shelter:this.floor.shelter?.[name] && id(...this.floor.shelter[name]),ally:false,
-        need:pattern.length>4?2:1,stolen:[],receivers:[],lane:[],tiles:[]};
+      const pattern=shift(data.pattern,this.offset),root=this.floor.roots?.[name];
+      const gates=[...this.tiles].flatMap((c,i)=>c===name.toLowerCase()?[i]:[]);
+      const e={...data,pattern,pos,x,y,name,rate:this.rate,port:id(x-dx*(name==='M'?2:1),y-dy*(name==='M'?2:1)),
+        root:root&&id(...root),window:root&&shift(root[2],this.offset),anchored:false,
+        gates,ally:false,slot:-1,action:'',stolen:[],receivers:[],lane:[],tiles:[]};
       for(let i=0;i<this.tiles.length;i++){
         if('#o*ABCDMS^'.includes(this.tiles[i]))continue;
         const cell=sightline(e,i);
@@ -214,11 +222,10 @@ export class Tower {
       }
       return e;
     });
-    this.nextSweep=0;
+    this.nextSweep=0;this.subframe=0;
     this.focus=this.eyes[0];
     this.path=[];this.events=[];
-    this.time=this.seconds=this.steps=this.alarm=this.errors=this.caught=this.cool=this.stun=0;
-    this.silence=this.lure=0;
+    this.time=this.seconds=this.steps=this.alarm=this.errors=this.caught=this.stun=0;
     this.started=false;this.done=false;this.puzzle=null;
     this.updateWorld();
   }
@@ -226,7 +233,32 @@ export class Tower {
   get count(){return totalBefore(this.level)+this.alive;}
   get here(){return this.eyes.find(e=>e.port===this.target&&!e.ally);}
   get still(){const [x,y]=centre(this.target);return this.x===x&&this.y===y;}
-  get blinking(){return this.time<this.silence&&this.time>=this.lure;}
+  get beat(){return Math.floor(this.time/this.rate)%this.period;}
+  get fraction(){return (this.time/this.rate)%1;}
+  get roots(){return this.eyes.filter(e=>e.root!=null&&e.anchored).length;}
+  get takeover(){return !!this.floor.roots&&this.alive===2;}
+  get blinking(){return this.takeover&&this.roots===2&&this.eyes.some(e=>e.anchored&&this.fires(e));}
+  fires(e,step=this.beat){return e.ally&&e.slot===step;}
+  active(e,step=this.beat){
+    return this.fires(e,step)||(e.action==='hold'&&this.fires(e,(step+this.period-1)%this.period));
+  }
+  actions(e){
+    if(e.root!=null)return ['anchor'];
+    if(!this.level)return ['bloom'];
+    const list=['bloom'];
+    if(e.gates.length)list.push('hold');
+    if(this.level>=2)list.push('lure');
+    return list;
+  }
+  gateOpen(e,step=this.beat){
+    if(this.alive===this.eyes.length)return true;
+    if(e.root!=null)return e.anchored||(this.takeover&&this.fires(e,step)&&e.window[step]==='1');
+    return this.active(e,step);
+  }
+  pistonOpen(i,step=this.beat){
+    if(this.floor.roots&&Math.floor(i/size)===2&&this.roots<2)return false;
+    return this.shutters.get(i)[step]==='1'||this.eyes.some(e=>e.action==='hold'&&this.active(e,step));
+  }
   get canLink(){
     return !!(this.still&&this.here&&decoded(this.here)&&!this.stun&&!this.seen&&
       (this.here.name!=='M'||(this.blinking&&this.alive===2)));
@@ -240,57 +272,28 @@ export class Tower {
   }
   emit(type,eye){this.events.push({type,eye});}
   blocked(i){
+    // Teeth wait for a cell already in transit. A closed gate cannot be
+    // entered from either side, but never crushes or traps its occupant.
     const t=this.tiles[i];
-    if(t==='=' )return this.up(i);
-    if(/[a-d]/.test(t))return !this.eyes.find(e=>e.name===t.toUpperCase()).ally;
+    if(t==='=')return i!==this.target&&!this.pistonOpen(i);
+    if(/[a-d]/.test(t))return i!==this.target&&!this.gateOpen(this.eyes.find(e=>e.name===t.toUpperCase()));
     return '#o*ABCDM'.includes(t);
   }
-  pistonPhase(i){return (this.time+i*.43)%4;}
-  up(i){return i!==this.target&&this.pistonPhase(i)<1.83;}
-  // In local coordinates Sun, Diamond and Triangle fire left, forward and right.
-  // The new root lives on the targeted tile for the rest of the floor.
-  buds(e){
-    if(e.name==='M')return [id(6,4),id(4,4),id(2,4)];
+  // Each gate is also a place to grow a flower. Put a second petal on
+  // the incoming side when there is room for one in the patrol lane.
+  garden(e){
+    const buds=new Set(e.gates);
     const [dx,dy]=vector(e.face);
-    return [-1,0,1].map(turn=>{
-      const x=e.x+dx-dy*turn,y=e.y+dy+dx*turn;
-      if(x<0||x>=size||y<0||y>=size)return -1;
-      const at=id(x,y);
-      const tile=this.tiles[at];
-      const openGate=/[a-d]/.test(tile)&&(tile===e.name.toLowerCase()||!this.blocked(at));
-      if(!'.S'.includes(tile)&&!openGate)return -1;
-      if(this.cover.has(at)||this.eyes.some(q=>q.port===at))return -1;
-      return at;
-    });
+    const front=id(e.x+dx,e.y+dy);
+    if(this.tiles[front]==='.')buds.add(front);
+    for(const i of e.gates)if(this.tiles[i-size]==='.')buds.add(i-size);
+    return [...buds].filter(i=>!this.eyes.some(q=>q.port===i));
   }
-  // Preview which signals could reach each flower after this lock opens.
-  // A piston or train may interrupt these lanes when play resumes.
-  listeners(eye,buds){
-    const walls=new Set(this.solid);
-    walls.add(eye.port);
-    if(eye.shelter!=null)walls.add(eye.shelter);
-    for(const i of walls){
-      if(i!==eye.shelter&&(this.tiles[i]==='='||this.tiles[i]===eye.name.toLowerCase()))walls.delete(i);
-    }
-    return buds.map(at=>at<0?'':this.eyes.filter(e=>{
-      if(e===eye||e.ally||e.need===1||e.intercept||decoded(e))return false;
-      const r=sightline(e,at);
-      return r.near<trace(e,r.dir,e.scan.range,walls);
-    }).map(e=>e.name).join(''));
-  }
-  wireReceivers(){
-    for(const e of this.eyes){
-      if(e.ally)continue;
-      e.receivers=[];
-      for(const q of this.eyes){
-        if(!q.ally)continue;
-        for(const at of [q.cover,q.pos,q.shelter]){
-          if(at==null)continue;
-          e.receivers.push({...sightline(e,at),source:q.name});
-        }
-      }
-      e.receivers.sort((a,b)=>a.distance-b.distance);
-    }
+  // The decoy points the nearest hostile lens across its own flank for
+  // one beat. Resolve ties by name, consistently in preview and play.
+  lureTarget(ally){
+    const distance=e=>Math.hypot(e.x-ally.x,e.y-ally.y);
+    return this.eyes.filter(e=>!e.ally).sort((a,b)=>distance(a)-distance(b))[0];
   }
   sweep(e,s){
     const {angle,width,closed}=s,cos=Math.cos(angle),sin=Math.sin(angle),edge=Math.cos(width);
@@ -303,12 +306,20 @@ export class Tower {
       }else if(cell.lit)cell.left=this.time;
       cell.lit=lit;
     }
-    if(closed||e.need===1||e.intercept)return;
-    for(const r of e.receivers){
-      if(Math.abs(turn(r.dir-angle))>=width||r.near>=trace(e,r.dir,s.range,this.solid,this.rail))continue;
+    const r=this.interception(e);
+    if(r){
       e.intercept={...r,step:s.step,time:this.time};
       this.emit('intercept',e);
-      break;
+    }
+  }
+  interception(e){
+    const {angle,width,closed,range}=e.scan;
+    if(e.ally||closed||e.need===1||e.intercept||decoded(e))return;
+    for(const ally of this.eyes){
+      if(!ally.ally||!this.fires(ally)||ally.action!=='bloom')continue;
+      for(const r of ally.receivers){
+        if(r.eye===e.name&&Math.abs(turn(r.dir-angle))<width&&r.near<trace(e,r.dir,range,this.solid,this.rail))return r;
+      }
     }
   }
   steal(){
@@ -321,49 +332,46 @@ export class Tower {
       this.emit('steal',e);
     }
   }
+  // Derived geometry only. A planning view runs this exact calculation
+  // without advancing timers, copying trail samples or triggering events.
   updateWorld(){
     this.solid=new Set();
     this.cover=new Set();
     for(let i=0;i<this.tiles.length;i++)if(this.blocked(i))this.solid.add(i);
+    const lured=new Set();
     for(const eye of this.eyes){
       if(!eye.ally)continue;
-      this.cover.add(eye.cover);
       this.cover.add(eye.port);
-      if(eye.shelter!=null)this.cover.add(eye.shelter);
+      if(eye.anchored||eye.root!=null&&this.gateOpen(eye))this.cover.add(eye.root);
+      if(!this.fires(eye))continue;
+      if(eye.action==='bloom')for(const at of eye.buds)this.cover.add(at);
+      if(eye.action==='lure')lured.add(this.lureTarget(eye));
     }
     for(const i of this.cover)this.solid.add(i);
     if(this.floor.rail){
-      const [from,to,y,period]=this.floor.rail;
-      this.rail={x:from+(to-from)*(.5-.5*Math.cos(2*Math.PI*this.time/period)),y};
+      const [from,to,y]=this.floor.rail;
+      const phase=(this.time/this.rate+this.offset)/this.period;
+      const u=.5-.5*Math.cos(2*Math.PI*phase);
+      this.rail={x:from+(to-from)*(this.takeover?1-u:u),y};
     }
     this.seen=false;
-    const sample=this.time>=this.nextSweep;
+    const sample=!this.preview&&this.time>=this.nextSweep;
     if(sample)this.nextSweep=this.time+.045;
     for(const e of this.eyes){
-      let s=scan(e,this.time);
-      if(s.code===3&&e.scan?.beat!==s.beat&&e.name!=='M'){
-        // Cross turns towards the last footfall. Once committed it cannot follow a dodge.
-        const bearing=Math.atan2(this.y-e.y,this.x-e.x);
-        e.aim=Math.max(-64,Math.min(64,turn(bearing-e.face*rad)/rad));
-        s=scan(e,this.time);
-      }
-      e.scan=s;
+      const s=e.scan=scan(e,this.time);
       if(e.ally)continue;
-      if(e.name==='M'&&this.alive===2){
-        // Both shutters rising releases the crown bearing. The sweep reaches the rear now.
-        s.angle+=Math.max(0,this.time-Math.max(...this.eyes.filter(o=>o.ally).map(o=>o.born??0)))*.9;
+      if(lured.has(e)){
+        s.angle=(e.face-105)*rad;s.diverted=true;
       }
-      if(this.time<this.silence){
-        const ally=this.eyes.find(q=>q.port===this.checkpoint);
-        const r=receiver(e,this.solid,this.rail);
-        const a=r?.dir??(ally?Math.atan2(ally.y-e.y,ally.x-e.x):-Math.PI/2);
-        const u=smooth((this.time-this.lure+.6)/.6);
-        s.angle+=turn(a-s.angle)*u;
-        s.closed=this.blinking;
+      if(e.name==='M'&&this.takeover){
+        // The iris reverses its sweep as it seizes the shaft. It guards
+        // the rear once both anchors hold. A natural blink never unlocks M.
+        s.angle=(this.roots===2?2:1)*Math.PI-s.angle;
+        if(this.blinking)s.closed=true;
       }
       if(sample&&!decoded(e))this.sweep(e,s);
-      const dx=this.x-e.x, dy=this.y-e.y, distance=Math.hypot(dx,dy);
-      const dir=Math.atan2(dy,dx), delta=Math.abs(turn(dir-s.angle));
+      const dx=this.x-e.x,dy=this.y-e.y,distance=Math.hypot(dx,dy);
+      const dir=Math.atan2(dy,dx),delta=Math.abs(turn(dir-s.angle));
       s.exposed=!s.closed&&delta<s.width&&distance<trace(e,dir,s.range,this.solid,this.rail);
       if(s.exposed)this.seen=true;
     }
@@ -391,22 +399,42 @@ export class Tower {
     if(this.stun||this.puzzle||this.done)return;
     this.path=this.route(i);
     if(this.path.length)this.started=true;
-    else if(i!==this.target)this.emit('blocked');
+    else if(i!==this.target)this.emit('blocked',this.eyes.find(e=>e.gates.includes(i)));
   }
   step(dx,dy){
     if(!this.still||this.path.length)return;
     if(this.x+dx<0||this.y+dy<0||this.x+dx>=size||this.y+dy>=size)return;
     this.go(id(this.x+dx,this.y+dy));
   }
-  pulse(){
-    if(!this.count||this.cool||this.stun||this.puzzle||this.done)return false;
-    this.started=true;
-    this.lure=this.time+.6;
-    // Enough time for a crossing. Even the full network can't skip the entire last approach.
-    this.silence=this.lure+1.35+this.count*.025;
-    this.cool=7;
-    this.emit('pulse');
-    return true;
+  // A preview has its own actors and geometry. Trail arrays remain read
+  // only. Choosing a beat never moves the cell, ages a trail or plays a pulse.
+  forecast(step,setting){
+    const view=Object.assign(Object.create(Tower.prototype),this);
+    view.preview=true;view.path=[];view.puzzle=null;view.events=[];
+    const start=(Math.floor(this.time/this.rate)+(step-this.beat+this.period)%this.period)*this.rate;
+    view.eyes=this.eyes.map(e=>({...e,receivers:[...e.receivers]}));
+    view.focus=view.eyes.find(e=>e.name===this.focus.name);
+    if(setting){
+      const eye=view.eyes.find(e=>e.name===setting.name);
+      view.program(eye,setting.slot,setting.action);
+    }
+    view.contacts=new Map();
+    if(view.eyes.some(e=>e.ally&&e.slot===step&&e.action==='bloom')){
+      // A beam can cross a flower while turning and miss it once settled.
+      // Include that arc and moving obstructions in the forecast.
+      for(let i=0;i<28;i++){
+        view.time=start+(i+.5)*this.rate/28;
+        view.updateWorld();
+        for(const e of view.eyes){
+          if(view.contacts.has(e.name))continue;
+          const r=view.interception(e);
+          if(r)view.contacts.set(e.name,r);
+        }
+      }
+    }
+    view.time=start+.60*this.rate;
+    view.updateWorld();
+    return view;
   }
   link(){
     if(!this.canLink||this.puzzle||this.done)return false;
@@ -416,38 +444,60 @@ export class Tower {
     // Each pair in the cycle has a unique next command, including the wraparound.
     const n=eye.pattern.length,step=eye.stolen[0].step;
     const pair=[(step+n-1)%n,step],next=+eye.pattern[(step+1)%n];
-    const buds=this.buds(eye).map((at,code)=>code===next?-1:at);
-    this.puzzle={eye,pair,next,buds,listeners:this.listeners(eye,buds),redirect:false,trace:this.level===0};
+    this.puzzle={eye,pair,next,trace:this.level===0};
     this.emit('link');
+    return true;
+  }
+  program(eye,slot,action){
+    if(!eye.ally){
+      eye.ally=true;eye.born=this.time;
+      eye.buds=this.garden(eye);
+      for(const other of this.eyes)if(!other.ally){
+        for(const at of eye.buds)eye.receivers.push({...sightline(other,at),eye:other.name,source:eye.name});
+      }
+    }
+    eye.slot=slot;eye.action=action;
+  }
+  // The player can always study the floor. Rewire only from a permanent
+  // refuge, so a series of pauses cannot carry a moving shield along a path.
+  get canRewire(){
+    return this.still&&!this.path.length&&!this.stun&&!this.done&&
+      (this.target===this.start||this.eyes.some(e=>e.ally&&(e.port===this.target||e.anchored&&e.root===this.target)));
+  }
+  schedule(eye,slot,action){
+    if(!this.eyes.includes(eye)||this.done||this.stun||eye.anchored||
+      (eye.window&&eye.window[slot]!=='1')||
+      !Number.isInteger(slot)||slot<0||slot>=this.period||!this.actions(eye).includes(action))return false;
+    if(eye.ally){
+      if(this.puzzle||!this.canRewire)return false;
+      this.program(eye,slot,action);
+      this.emit('retime',eye);
+      this.updateWorld();
+    }else{
+      if(!this.puzzle?.solved||this.puzzle.eye!==eye)return false;
+      this.convert(eye,slot,action);
+    }
     return true;
   }
   answer(code){
     const p=this.puzzle;
-    if(!p||this.done||!Number.isInteger(code)||code<0||code>=symbols.length)return;
-    if(!p.redirect){
-      if(code!==p.next){
-        this.puzzle=null;this.errors++;this.repel('wrong',p.eye);return;
-      }
-      p.redirect=true;
-      this.emit('key');
-      return;
+    if(!p||p.solved||this.done||!Number.isInteger(code)||code<0||code>=symbols.length)return;
+    if(code!==p.next){
+      this.puzzle=null;this.errors++;this.repel('wrong',p.eye);return;
     }
-    if(!(p.buds[code]>=0))return;
+    if(this.alive+1===this.eyes.length)this.convert(p.eye,-1,'');
+    else{p.solved=true;this.emit('key');}
+  }
+  convert(eye,slot,action){
     this.puzzle=null;
-    p.eye.cover=p.buds[code];
-    p.eye.command=code;
-    p.eye.ally=true;p.eye.born=this.time;
-    this.wireReceivers();
-    // A converted contact is always under leaf cover. Retry only the unsolved crossing.
-    this.checkpoint=p.eye.port;
-    this.emit('bloom',p.eye);
-    const next=this.eyes.filter(e=>!e.ally);
-    // Follow the closest reachable branch when gates change.
-    const distance=e=>this.route(e.port).length||100;
-    this.focus=next.sort((a,b)=>distance(a)-distance(b))[0]||p.eye;
-    this.updateWorld();
+    this.program(eye,slot,action);
+    this.checkpoint=eye.port;
+    this.emit('bloom',eye);
+    const remaining=this.eyes.filter(e=>!e.ally);
+    this.focus=remaining[0]||eye;
     this.alarm=0;
-    if(p.eye.name==='M'){this.done=true;this.emit('finish');}
+    this.updateWorld();
+    if(eye.name==='M'){this.done=true;this.emit('finish');}
   }
   repel(type,eye){
     this.emit(type,eye);this.stun=1.25;
@@ -457,11 +507,14 @@ export class Tower {
     if(this.done)return;
     if(this.started)this.seconds+=dt;
     if(this.puzzle)return;
-    // Substeps keep contact tests stable across display refresh rates.
-    while(dt>1e-7&&!this.done){
-      const d=Math.min(dt,1/60);dt-=d;
+    // Always resolve a footfall, shutter and sweep on the same 60 Hz
+    // tick. Fractional frames carry over even on a 120 Hz screen.
+    const d=1/60;
+    this.subframe+=dt;
+    while(this.subframe>=d-1e-9&&!this.done){
+      this.subframe-=d;
       this.time+=d;
-      this.cool=Math.max(0,this.cool-d);
+
       if(this.stun){
         this.stun=Math.max(0,this.stun-d);
         if(!this.stun){
@@ -473,7 +526,7 @@ export class Tower {
       }
       if(this.still&&this.path.length){
         const next=this.path.shift();
-        if(this.blocked(next)){this.path=[];this.emit('blocked');}
+        if(this.blocked(next)){this.path=[];this.emit('blocked',this.eyes.find(e=>e.gates.includes(next)));}
         else{this.target=next;this.steps++;}
       }
       const walking=!this.still;
@@ -486,6 +539,10 @@ export class Tower {
       this.alarm=clamp(this.alarm+change);
       if(this.alarm>=1){this.caught++;this.repel('caught');continue;}
       if(walking&&this.still){
+        const root=this.eyes.find(e=>e.root===this.target&&!e.anchored);
+        if(root&&this.takeover){
+          root.anchored=true;this.emit('root',root);this.updateWorld();
+        }
         this.steal();
         if(this.here&&!this.path.length)this.focus=this.here;
       }
