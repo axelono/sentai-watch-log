@@ -27,7 +27,7 @@
         <canvas id="board" width="1080" height="1080" aria-hidden="true"></canvas>
         <div role="grid" id="map" aria-label="Tower floor" aria-describedby="instructions"></div>
       </div>
-      <p class="sr" id="instructions">Move with the arrows or WASD. Tap a square to walk. Tap an eye or press Q to tune the monitor. Reach a gold pad behind an eye and press Enter to link. Space calls your allies. P pauses.</p>
+      <p class="sr" id="instructions">Move with the arrows or WASD. Tap a square to walk. Tap an eye or press Q to tune the monitor. Stop on its fading trail. Reach the pad behind the eye and press Enter to link. Space calls your allies. P pauses.</p>
     </section>
     <aside>
       <div class="deck"><small>FLOOR <b id="level"></b></small><strong id="name"></strong></div>
@@ -53,7 +53,7 @@
       </div>
       <div id="solve" hidden>
         <div id="codes"></div>
-        <div id="replayBar"><button id="cancel">Unlink</button><button id="undo">Undo</button><button id="replay">Replay scan</button></div>
+        <div id="linkBar"><button id="cancel">Unlink</button><button id="trace">Trace pair</button></div>
       </div>
     </div>
     <footer><span>HQ • CART 02</span><div id="lamps"></div><span id="best"></span></footer>

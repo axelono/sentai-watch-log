@@ -1,4 +1,4 @@
-import {Tower, floors, id, centre, symbols, light, life, totalEyes} from './tower.js';
+import {Tower, floors, id, centre, program, decoded, samples, residue, symbols, light, life, totalEyes} from './tower.js';
 import {painter, scope, glyph} from './paint.js';
 import {unlock, fx} from '../short-circuit/audio.js';
 
@@ -24,7 +24,7 @@ const clock=n=>pair(Math.floor(n/60))+':'+pair(Math.floor(n%60));
 const tag=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);
 const dirs=[[0,-1],[-1,0],[0,1],[1,0]];
 const moves=['arrowup','arrowleft','arrowdown','arrowright','w','a','s','d'];
-let b,menu='',held=-1,last=performance.now(),painted=-1,elapsed=0,ending=-1;
+let b,menu='',held=-1,last=performance.now(),painted=-1,elapsed=0,ending=-1,labelsAt=0;
 let hint='',until=-1,bank,score,previous='',lastSeen=false;
 const tiles=[];
 const text=(name,value)=>{if($(name).textContent!==value)$(name).textContent=value;};
@@ -38,8 +38,7 @@ function start(){
   $('board').width=$('board').height=Math.min(1080,Math.max(720,Math.ceil(innerWidth*1.8)));
   field.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
   tiles[b.start].tabIndex=0;
-  for(let i=0;i<81;i++)describe(i);
-  announceFloor();render();
+  labelsAt=0;announceFloor();render();
 }
 function announceFloor(){say('Floor '+(b.level+1)+'. '+b.floor.title+'. '+b.floor.tip);}
 function describe(i){
@@ -47,13 +46,15 @@ function describe(i){
   const name=contact?'Contact '+contact.name:e?(e.ally?'Ally ':'Eye ')+e.name:
     ch==='^'?'Lift':ch==='='?'Timed piston':b.cover.has(i)?'Flower cover':/[a-d]/.test(ch)&&b.blocked(i)?'Gate '+ch.toUpperCase():
     b.blocked(i)?'Wall':ch==='S'?'Entrance':'Walkway';
-  tiles[i].setAttribute('aria-label','Row '+(y+1)+', column '+(x+1)+', '+name);
+  const trails=b.eyes.filter(e=>residue(e,e.tiles[i],b.time)>0&&!b.solid.has(i)).map(e=>e.name);
+  const label='Row '+(y+1)+', column '+(x+1)+', '+name+(trails.length?', trail '+trails.join(' and '):'');
+  if(tiles[i].getAttribute('aria-label')!==label)tiles[i].setAttribute('aria-label',label);
 }
 function tune(e){
   if(e.ally){tell('Ally '+e.name+' • Pulse to distract the other eyes.');return;}
   b.focus=e;play('button');
   const [x,y]=centre(e.port);
-  tell('Eye '+e.name+' • Watch LIVE when the gold frame reaches a ?.');
+  tell(sampleHint(e));
   say('Contact '+e.name+' at row '+(y+1)+', column '+(x+1));
 }
 function nextEye(){
@@ -61,15 +62,30 @@ function nextEye(){
   const eyes=b.eyes.filter(e=>!e.ally);
   if(eyes.length)tune(eyes[(eyes.indexOf(b.focus)+1)%eyes.length]);
 }
+function pointName(at){
+  const [x,y]=centre(at);return 'row '+(y+1)+', column '+(x+1);
+}
+function aimLabel(i){
+  const p=b.puzzle;
+  return ' at '+pointName(p.buds[i])+(p.listeners[i]?', can catch '+[...p.listeners[i]].join(' and '):'');
+}
+function describeLink(){
+  const p=b.puzzle;
+  return p.redirect?'Choose where to plant. '+p.buds.map((at,i)=>at>=0?symbols[i]+aimLabel(i):'').filter(Boolean).join('. '):
+    'Loop: '+[...p.eye.pattern].map(i=>symbols[i]).join(', ')+'. Which symbol follows '+p.pair.map(i=>symbols[p.eye.pattern[i]]).join(' then ')+'?';
+}
 function link(){
   if(!b.link())return;
   held=-1;until=0;
-  render();
+  render();say(describeLink());
   $('codes').firstElementChild.focus({preventScroll:true});
 }
 function tap(i){
-  if(b.puzzle||b.done||b.stun)return;
-  held=-1;
+  if(b.done||b.stun)return;
+  if(b.puzzle){
+    if(b.puzzle.redirect)answer(b.puzzle.buds.indexOf(i));
+    return;
+  }
   const e=b.eyes.find(q=>q.pos===i||(q.name==='M'&&b.tiles[i]==='*'));
   if(b.canLink&&(i===b.target||e===b.here)){link();return;}
   if(e){tune(e);return;}
@@ -99,8 +115,13 @@ for(const el of $('pad').querySelectorAll('button')){
   el.onclick=e=>{if(!e.detail)b.step(...dirs[+el.dataset.dir]);};
 }
 function answer(code){
-  if(!b.puzzle||b.puzzle.replay)return;
+  if(!b.puzzle)return;
+  const redirect=b.puzzle.redirect;
   b.answer(code);
+  if(b.puzzle&&!redirect){
+    render();say(describeLink());
+    $('codes').querySelector('button:enabled').focus({preventScroll:true});
+  }
   if(!b.puzzle&&!b.done){field.inert=false;tiles[b.target].focus({preventScroll:true});}
 }
 for(const [i,name] of symbols.entries()){
@@ -111,19 +132,23 @@ for(const [i,name] of symbols.entries()){
   const c=art.getContext('2d');c.lineCap='round';glyph(c,48,48,i,36);
   el.append(art,name);el.onclick=()=>answer(i);$('codes').append(el);
 }
-function replay(){
-  const p=b.puzzle;
-  if(!p)return;
-  p.replay=p.replay?0:p.eye.pattern.length*p.eye.rate;
+function tracePair(){
+  if(!b.puzzle||b.puzzle.redirect)return;
+  b.puzzle.trace=!b.puzzle.trace;
+  if(b.puzzle.trace)say('Highlighted beats '+b.puzzle.pair.map(i=>i+1).join(' and '));
   play('button');
 }
 function cancel(){
+  if(b.puzzle?.redirect){
+    b.puzzle.redirect=false;render();say(describeLink());
+    $('codes').firstElementChild.focus({preventScroll:true});
+    return;
+  }
   b.puzzle=null;until=0;field.inert=false;
   tiles[b.target].focus({preventScroll:true});
 }
 $('tune').onclick=nextEye;
-$('undo').onclick=()=>b.puzzle?.answers.pop();
-$('replay').onclick=replay;
+$('trace').onclick=tracePair;
 $('cancel').onclick=cancel;
 $('link').onclick=link;
 $('pulse').onclick=()=>b.pulse();
@@ -156,12 +181,12 @@ function pause(){
 }
 function guide(){
   dialog('guide','Field guide',
-    '<p><b>Move.</b> Tap a square to walk or use the direction pad. Avoid light cones. Red means you are seen. Break sight before the meter fills or return to your last converted pad. Your allies stay.</p>'+
-    '<p><b>Read.</b> Tap an eye to tune the scope. Watch the LIVE symbol when the gold frame passes a question mark. Closed lashes mean a blink.</p>'+
-    '<p><b>Link.</b> Stand on the gold letter behind an eye. Link when hidden. Fill every ? in order. Replay scan repeats the signal safely. A wrong splice trips the alarm.</p>'+
-    '<p><b>Grow.</b> Each ally opens matching gates. Its pad and flower stop light. Pulse draws eyes to the last ally, then closes them briefly. Green ticks show how long a piston stays open. Hide under sliding shields.</p>'+
-    '<p><b>Ascend.</b> Convert every eye and reach the lift. On floor 7, force the Master Eye shut with a pulse and link at M. Fewer steps, less time, correct answers and clean stealth earn points.</p>'+
-    '<p>Arrows or WASD move · Q tunes · Enter links · Space pulses · 1–5 answer · R replays · P pauses</p>'+button('back','Return',true));
+    '<p><b>Steal.</b> Tap to walk. Stop on a fading mint letter after its eye looks away. Standing still or crossing a lit beam earns nothing. Get out of sight before the red meter fills.</p>'+
+    '<p><b>Intercept.</b> Two lights under an eye mean two samples. Cross a fresh square from a different sweep or let that eye scan a living lens or flower. Pulse lures it, then makes it blink. Walls and shields block the signal.</p>'+
+    '<p><b>Predict.</b> When the matching gold pad turns green, go there and Link. Find the stolen pair clockwise on the dial. Pick the symbol that follows it, wrapping around if needed. Trace pair highlights the two beats.</p>'+
+    '<p><b>Override.</b> Replace the predicted move. Pick a lit symbol to plant its flower on the matching tile. A letter beside a flower shows whose scan it can catch when the lane is clear. A mistake costs points and returns you to your last ally. You keep your samples.</p>'+
+    '<p><b>Climb.</b> Green ticks count down an open piston. Hide under the moving shield. Convert each eye to unlock the lift. At the top, force a blink to Link at M.</p>'+
+    '<p>Arrows or WASD move · Q tunes · Enter links · Space pulses · 1–5 choose · R traces · P pauses</p>'+button('back','Return',true));
 }
 function result(){
   const final=b.level===floors.length-1;
@@ -194,15 +219,17 @@ function events(){
   for(const {type,eye} of b.events){
     switch(type){
       case 'caught':play('fault');held=-1;tell(b.alive?'Detected! Returning to your last living pad.':'Detected! Returning to the entrance.',2.7);break;
-      case 'wrong':play('fault');held=-1;tell('Wrong signal. Replay the scan and watch each ?.',3.3);break;
+      case 'wrong':play('fault');held=-1;tell('Wrong prediction. Samples kept. Try Trace pair.',3.3);break;
+      case 'steal':play('turn');tell(sampleHint(eye),1.7);break;
+      case 'intercept':play('button');tell('Ally '+eye.intercept.source+' intercepted '+eye.name+'. '+(decoded(eye)?'Program complete.':'Catch its trail.'),2);break;
       case 'blocked':
         tell(b.tiles.includes('=')?'Path blocked. Check gates or wait for green piston lights.':'Path blocked. Convert the eye marked on the gate.',2);
         break;
       case 'pulse':play('freeze');until=0;break;
       case 'bloom':
         play('bulb');
-        for(let i=0;i<81;i++)describe(i);
-        tell('Eye '+eye.name+' is alive. Its flower and pad block light.',1.45);
+        labelsAt=0;
+        tell('Ally '+eye.name+' online. Its flower blocks light and steals scans.',2);
         break;
       case 'finish':{
         play('won');held=-1;ending=0;score=bank+b.score;
@@ -218,55 +245,69 @@ function events(){
   b.events.length=0;
 }
 
+function sampleHint(e){
+  if(decoded(e))return e.name+' decoded. Reach the glowing '+e.name+' pad and Link.';
+  if(e.stolen.length)return 'Cross another '+e.name+' sweep or lure its beam onto an ally.';
+  if(e.intercept)return 'Ally '+e.intercept.source+' caught a signal. Stop on a mint '+e.name+' trail.';
+  return 'Stop on a fading '+e.name+' after the beam passes. Avoid live light.';
+}
 function message(){
   const q=b.puzzle;
   if(q){
-    if(q.replay)return 'Watch LIVE as the frame passes each ?. Remember the symbols in order.';
-    return 'Fill ? '+(q.answers.length+1)+' of '+q.eye.holes.length+' from the scan. Replay if you missed it.';
+    if(q.redirect)return 'Override '+symbols[q.next]+'. '+(q.listeners.some(Boolean)?
+      'Pick a flower. Its letters show whose scan it can catch.':'Pick a lit symbol to grow cover on its tile.');
+    return q.trace?'Read clockwise. What comes after the two gold rings?':'Find the pair on the dial. Pick the next symbol clockwise.';
   }
   if(b.done)return b.level===floors.length-1?'One pulse. One living tower.':'Lift rising…';
   if(b.stun)return hint;
   if(b.seen)return 'In sight! Get behind cover before the meter fills.';
   if(b.alive===b.eyes.length)return 'All eyes alive. Reach the glowing lift to ascend.';
-  if(elapsed<until&&!(b.still&&b.here&&b.canLink))return hint;
   if(b.still&&b.here){
+    if(!decoded(b.here))return sampleHint(b.here);
     if(b.here.name==='M'&&b.alive!==2)return 'Link both sentries before converting the Master Eye.';
-    if(b.canLink)return 'Hidden at '+b.here.name+'. Press LINK to fill the missing signal.';
-    if(b.here.name==='M')return b.time<b.lure?'The allies are closing the iris. Link on the blink.':b.cool?'Pulse recharging. Stay out of sight until it’s ready.':'Pulse here to close the Master Eye. Link during the blink.';
+    if(b.canLink)return 'Program captured. Press Link on '+b.here.name+' to predict its next move.';
+    if(b.here.name==='M')return b.time<b.lure?'The allies are closing the iris. Link on the blink.':b.cool?'Pulse recharging. Get behind cover.':'Pulse to close the Master Eye. Link during the blink.';
   }
-  if(b.blinking)return 'Eyes closed. Move now or reach a contact to link.';
-  if(!b.alive)return b.floor.tip;
-  switch(b.level){
-    case 0:return 'Gate A opened. Pulse as you cross the beam to B.';
-    case 1:return 'Wait on A. Cross to B as the green piston lights come on.';
-    case 2:return b.alive===1?'Pulse at the fork. Pick a side before both eyes reopen.':'Rest on the flower. Watch the other eye before crossing.';
-    case 3:return b.alive===1?'Slip through A when B looks away.':'Follow the shield east. Duck into a gap if it passes you.';
-    case 4:return b.alive===1?'Link the second root to open both wings.':
-      b.alive===2?'Climb either wing. The piston connects them.':'Cross the upper piston to the last wing. Watch its sweep.';
-    case 5:return b.alive===1?'Cross the flower and slip past B.':
-      b.alive===2?'Choose the piston or the lower gate. Watch C.':'Use the moving shield to cross the last piston.';
-    default:return b.alive===1?'Cross via the flower. Link the second sentry.':'Rest on a flower below a piston. Pulse on the way to M.';
+  if(elapsed<until)return hint;
+  if(b.blinking)return 'Eyes closed. Move now and catch a trail.';
+  if(b.level===6&&b.alive===2&&decoded(b.focus))return 'Rest below a piston. Pulse on the way to M.';
+  if(b.level===1&&b.alive===1&&!decoded(b.focus))return 'Green ticks show how long the piston stays open. Catch B’s trail.';
+  if(!b.alive&&!samples(b.focus)&&b.steps<2)return b.floor.tip;
+  return sampleHint(b.focus);
+}
+
+function updateScope(q){
+  const e=b.focus;
+  const reading=q?describeLink():'Eye '+e.name+', '+samples(e)+' of '+e.need+' samples. '+
+    (e.ally?'Living.':'Live '+symbols[e.scan.closed?4:e.scan.code]+'. Program '+program(e).map(i=>i==null?'unknown':symbols[i]).join(', '));
+  if(previous!==reading){
+    previous=reading;
+    $('tune').setAttribute('aria-label',q?reading:'Tune eye. '+reading);
+  }
+  if(q){
+    for(const el of $('codes').children){
+      const i=+el.dataset.code, at=q.buds[i];
+      el.disabled=q.redirect&&!(at>=0);
+      const label=(i+1)+' '+symbols[i]+(q.redirect&&at>=0?aimLabel(i):'');
+      if(el.getAttribute('aria-label')!==label)el.setAttribute('aria-label',label);
+    }
+    $('trace').hidden=q.redirect;
+    text('trace',q.trace?'Hide trace':'Trace pair');
+    text('cancel',q.redirect?'Back':'Unlink');
   }
 }
 function render(){
   const q=b.puzzle;
   const t=motion?b.time:0;
   draw(b,t,motion,ending);scope($('scope'),b,t);
-  const hidden=!q;
-  $('walk').hidden=!hidden;$('solve').hidden=hidden;field.inert=!!q;
-  if(q){
-    for(const el of $('codes').children)el.disabled=!!q.replay;
-    $('undo').disabled=!q.answers.length||!!q.replay;
-    text('replay',q.replay?'Stop replay':'Replay scan');
+  $('walk').hidden=!!q;$('solve').hidden=!q;
+  field.inert=!!q&&!q.redirect;
+  $('tune').disabled=!!q||b.done;
+  if(!q&&b.time>=labelsAt){
+    for(let i=0;i<tiles.length;i++)describe(i);
+    labelsAt=b.time+.1;
   }
-  const active=q?.replay?Math.floor((q.eye.pattern.length*q.eye.rate-q.replay)/q.eye.rate):b.focus.scan.step;
-  const reading=b.focus.name+' step '+(active+1)+', '+symbols[b.focus.pattern[active]];
-  if(previous!==reading&&(!q||q.replay)){
-    previous=reading;
-    const seq=[...b.focus.pattern].map((c,i)=>b.focus.holes.includes(i)?'missing':symbols[c]).join(', ');
-    $('tune').setAttribute('aria-label','Tune eye. '+reading+'. Sequence '+seq);
-    if(q)say(reading);
-  }
+  updateScope(q);
   const danger=b.seen||b.stun;
   document.querySelector('.case').classList.toggle('alert',!!danger);
   $('danger').style.width=(100*b.alarm)+'%';
@@ -279,10 +320,10 @@ function render(){
   text('best','BEST '+digits(save.best));
   text('hint',message());
   text('charge',b.cool?Math.ceil(b.cool)+' s':b.count===1?'1 ally':b.count?b.count+' allies':'No allies');
-  text('contact',b.here?'Eye '+b.here.name:'On pad');
+  text('contact',b.here?'Eye '+b.here.name:decoded(b.focus)?'Find '+b.focus.name:samples(b.focus)+' / '+b.focus.need);
   $('link').disabled=!b.canLink||b.done;
   $('pulse').disabled=!b.count||!!b.cool||!!b.stun||b.done;
-  for(const k of ['help','pause','tune'])$(k).disabled=b.done;
+  for(const k of ['help','pause'])$(k).disabled=b.done;
 }
 
 function tick(now){
@@ -316,7 +357,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();if(b.puzzle)cancel();else pause();return;
   }
   if(b.puzzle){
-    if(k==='r'&&!e.repeat)replay();
+    if(k==='r'&&!e.repeat)tracePair();
     if(/^[1-5]$/.test(k)&&!e.repeat)answer(+k-1);
     return;
   }

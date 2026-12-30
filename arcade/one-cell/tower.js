@@ -5,98 +5,100 @@ export const size = 9;
 export const symbols = ['Sun', 'Diamond', 'Triangle', 'Cross', 'Blink'];
 export const light = ['#ffcd56', '#48e8ff', '#ff6779', '#d8a2ff', '#b5ff81'];
 export const life = ['#ff4b3e', '#ffd23f', '#35d06a', '#3f8cff', '#ff7ec0'];
-const lens = (face, pattern, holes, rate, offset=0) => ({face, pattern, holes, rate, offset});
+// A sweep is a loop. Each adjacent pair has exactly one successor, including across the seam.
+// Longer programs need two samples. The second can come from a living receiver.
+const lens = (face, pattern, rate, offset=0) => ({face, pattern, rate, offset});
 export const floors = [
   {
-    title:'First pulse', tip:'Tap the gold A pad behind the eye. Avoid its light.',
+    title:'First pulse', tip:'Step onto a fading mint trail marked A after the beam passes.',
     plan:[
-      '#...^...#',
-      '..#...#..',
-      '..o.B.o..',
-      '..#...#..',
-      '#o##a##o#',
-      '#.......#',
-      '..A....o.',
-      '..#...#..',
-      '.o..S....'
+      '#..^....#',
+      '..o...#..',
+      '...B.....',
+      '#....#..o',
+      '###a#####',
+      '......o..',
+      '....A...#',
+      '..#....o.',
+      '.S....#..'
     ],
-    eyes:{A:lens(0,'0124',[1],1.25), B:lens(90,'1204',[2],1.19,1)}
+    eyes:{A:lens(180,'0124',1.28), B:lens(90,'21014',1.18,1)}
   },{
-    title:'Escapement', tip:'Slip past A. Its gold pad looks straight down the piston lane.',
+    title:'Escapement', tip:'Catch A below the gate. Aim its flower down the piston lane.',
     plan:[
-      '#o.####o#',
-      '...###..#',
-      '#..###..^',
+      'o.###..o#',
+      '#..o#...#',
+      '...###..^',
+      '##.###...',
       '...a.=.B.',
-      '#.A####..',
-      '#...#o###',
-      '##....o..',
-      '.o.......',
-      '..#..S.o.'
+      '..A.#...#',
+      '#....o###',
+      '...#....o',
+      '.o...S...'
     ],
-    eyes:{A:lens(90,'20314',[2],1.05,2), B:lens(180,'30124',[1],1.11)}
+    eyes:{A:lens(0,'2014',1.1,2), B:lens(180,'13024',1.12)}
   },{
-    title:'Crossed signals', tip:'Crossfire. Tap an eye to tune its scan. Time a pulse to slip between them.',
+    title:'Crossed signals', tip:'Steal A or B first. Aim a flower across the gap to intercept its rival.',
     plan:[
-      '#o##o##o#',
-      '#..b^c..#',
-      '....#....',
-      '..B...C..',
-      '#..#a#..#',
-      '##o#.#o##',
-      '#o.....o#',
-      '..#.A.#..',
-      '...S.....'
+      '#o..^..o#',
+      '...#..#..',
+      '.#..C....',
+      '#......o#',
+      '###a#b###',
+      '.........',
+      '..A...B..',
+      '.........',
+      '.o..S#.o.'
     ],
-    eyes:{A:lens(90,'23104',[1],1), B:lens(0,'10034',[2],.95,2), C:lens(180,'30141',[0,3],1.03)}
+    eyes:{A:lens(0,'12034',1.09), B:lens(180,'03124',1.05,2), C:lens(90,'20314',1.06,2)}
   },{
-    title:'The blind train', tip:'Walk under the moving brass shield. Its shadow blocks the beam.',
+    title:'The blind train', tip:'Follow the receding beam west. The brass shield cuts a moving shadow.',
     plan:[
-      '#o.#o#..^',
-      '##.#.#...',
-      '#......C.',
-      '#b##o####',
-      '#....o..#',
-      '..B.....#',
-      '####a####',
-      '##....A..',
-      '.S.......'
+      '#o..#...^',
+      '.......C.',
+      '###b##b##',
+      '....B..o#',
+      '#......o#',
+      '##aa#####',
+      '.A..#..##',
+      '....#.o..',
+      '#....S...'
     ],
-    rail:[1,6,2,6.8],
-    eyes:{A:lens(180,'23014',[0,2],1.05), B:lens(0,'31402',[1,3],.98,3), C:lens(180,'03124',[1,2],.94,1)}
+    rail:[1,6,1,6.8],
+    eyes:{A:lens(0,'2104',1.06), B:lens(180,'32104',1.03,2), C:lens(180,'013124',.98,1)}
   },{
-    title:'Forked roots', tip:'Both roots unlock the wings. Finish on the side you want to climb first.',
+    title:'Forked roots', tip:'Take either side. Plant toward the middle to listen across the fork.',
     plan:[
       '#..c^d..#',
       '..C#.#D..',
-      '...#.#...',
-      '#...=...#',
-      '#b#####a#',
-      '#a.....b#',
+      '....#....',
+      '#..a=b..#',
+      '#a#####b#',
+      '.........',
       '..A...B..',
       '..#...#..',
       'o...S...o'
     ],
-    eyes:{A:lens(0,'13024',[0,3],.97), B:lens(180,'31240',[1,4],.98,2),
-      C:lens(90,'21430',[1,2],.9,1), D:lens(90,'42130',[0,3],1,3)}
+    eyes:{A:lens(0,'13024',1.08), B:lens(180,'23104',1,2),
+      C:lens(90,'21430',.98,1), D:lens(90,'42130',1.04,3)}
   },{
-    title:'Nerve centre', tip:'Chain the gates. A opens the path past the first flower.',
+    title:'Nerve centre', tip:'Cross scans remember your last step. Slip away as the eye turns.',
     plan:[
-      '#o###^..#',
-      '#.####D.#',
-      '#...=...#',
-      '##c######',
-      '#..C..=.#',
-      '##...##b#',
-      '####b.B..',
-      '..A.a....',
-      '#..S#..o.'
+      '#o..^...#',
+      '#.###D..#',
+      '#..=....#',
+      '#c#c#####',
+      '..C..b...',
+      '#..b#..B.',
+      '###a##a##',
+      '....A....',
+      '.S......o'
     ],
     rail:[1,7,2,5.9],
-    eyes:{A:lens(0,'302142',[0,2],.93), B:lens(180,'214032',[1,4],.89,2),
-      C:lens(0,'423012',[1,3],.88), D:lens(90,'130421',[0,3,5],.96,4)}
+    eyes:{A:lens(180,'302142',1.02), B:lens(180,'214032',.98,2),
+      C:lens(0,'423012',.97), D:lens(90,'130421',1.02,4)}
   },{
-    title:'The Master Eye', tip:'Both sentries open the way. Save a pulse for the Master Eye.',
+    title:'The Master Eye', tip:'Steal from the sentries and the iris. Both sentries open the way.',
     plan:[
       'o.......o',
       '.#.***.#.',
@@ -109,10 +111,9 @@ export const floors = [
       '....S....'
     ],
     rail:[1,7,5,7.2],
-    // The upper gate of each pair grows a flower beneath the piston.
     shelter:{A:[6,3],B:[2,3]},
-    eyes:{A:lens(0,'431201',[1,4],.95,2), B:lens(180,'032142',[0,3],.93),
-      M:lens(90,'2031401',[0,3,5],1.01)}
+    eyes:{A:lens(0,'431201',.98,2), B:lens(180,'032142',.98),
+      M:lens(90,'2031401',1.01)}
   }
 ];
 export const totalBefore = level => floors.slice(0,level).reduce((n,f)=>n+Object.keys(f.eyes).length,0);
@@ -124,15 +125,15 @@ export const smooth = n => clamp(n)**2*(3-2*clamp(n));
 const rad = Math.PI/180;
 const turn = a => Math.atan2(Math.sin(a),Math.cos(a));
 const vector = face => [Math.round(Math.cos(face*rad)),Math.round(Math.sin(face*rad))];
-const beats = [-52,0,52,24,0];
+const beats = [-45,0,45,24,0];
 const dirs = [[0,-1],[-1,0],[1,0],[0,1]];
 
 export function scan(eye, time) {
   const n=eye.pattern.length, phase=time/eye.rate+eye.offset, step=Math.floor(phase)%n;
   const u=phase%1, code=+eye.pattern[step], prev=+eye.pattern[(step+n-1)%n];
-  const start=beats[prev], end=beats[code], master=eye.name==='M';
+  const start=prev===3?eye.aim??beats[prev]:beats[prev],end=code===3?eye.aim??beats[code]:beats[code],master=eye.name==='M';
   const angle=(eye.face+(start+(end-start)*smooth(u/.36))*(master?1.35:1))*rad;
-  return {step,code,u,angle,closed:code===4, width:master ? .78 : .56, range:master?10:6.65};
+  return {step,beat:Math.floor(phase),code,u,angle,closed:code===4, width:master ? .78 : .56, range:master?10:6.65};
 }
 
 // First intersection of a ray with the grid. Both the drawn cone and the detector
@@ -155,6 +156,37 @@ export function trace(eye,a,limit,solid,rail){
   return limit;
 }
 
+// The first fragment always comes from a footstep. A receiver can supply the second,
+// never both. Stored fragments survive an alarm, but footprints on the floor fade.
+export const samples = e => Math.min(e.need,e.stolen.length+Number(!!e.intercept));
+export const decoded = e => samples(e)===e.need;
+export const program = e => [...e.pattern].map((code,i)=>{
+  if(decoded(e))return +code;
+  const n=e.pattern.length, fragment=e.stolen[0]||e.intercept;
+  if(fragment&&(fragment.step-i+n)%n<Math.ceil(n/2))return +code;
+  return null;
+});
+const lifetime = 2.65;
+export function residue(e,tile,now){
+  if(e.ally||decoded(e)||!tile||tile.lit||tile.left==null)return 0;
+  if(e.stolen.some(s=>s.at===tile.at||s.beat===tile.beat))return 0;
+  return clamp(1-(now-tile.left)/lifetime);
+}
+
+// Only candidates, not a pre-painted path. Solidity, moving shadows and the true
+// cone are sampled together. A relay must be the FIRST blocker along a ray.
+function sightline(e,at){
+  const [x,y]=centre(at),dx=x-e.x,dy=y-e.y;
+  const distance=Math.hypot(dx,dy);
+  return {at,dir:Math.atan2(dy,dx),distance,near:distance*(1-.501/Math.max(Math.abs(dx),Math.abs(dy)))};
+}
+function receiver(e,solid,rail){
+  for(const r of e.receivers){
+    if(r.near<trace(e,r.dir,e.scan.range,solid,rail))return r;
+  }
+  return null;
+}
+
 export class Tower {
   constructor(level=0,seed=0){
     this.level=level;
@@ -164,14 +196,25 @@ export class Tower {
     this.checkpoint=this.start;
     this.target=this.start;
     [this.x,this.y]=centre(this.start);
-    this.eyes=Object.entries(this.floor.eyes).map(([name,data],j)=>{
+    this.eyes=Object.entries(this.floor.eyes).map(([name,data])=>{
       const pos=this.tiles.indexOf(name),[x,y]=centre(pos),[dx,dy]=vector(data.face);
-      // Replays rewire the signal glyphs, without changing the layout of the floor.
-      const shift=(seed+level+j*3)%4;
-      const pattern=[...data.pattern].map(s=>s==='4'?4:(+s+shift)%4).join('');
-      return {...data,pattern,pos,x,y,name,port:id(x-dx*(name==='M'?2:1),y-dy*(name==='M'?2:1)),
-        cover:id(x+dx,y+dy),shelter:this.floor.shelter?.[name] && id(...this.floor.shelter[name]),ally:false};
+      // Vary the patrol on a replay, keeping the physical commands and blink intact.
+      let pattern=data.pattern;
+      if(seed%2)pattern=[...pattern].reverse().join('');
+      if(seed%4>=2)pattern=pattern.replace(/[02]/g,c=>c==='2'?'0':'2');
+      const e={...data,pattern,pos,x,y,name,port:id(x-dx*(name==='M'?2:1),y-dy*(name==='M'?2:1)),
+        shelter:this.floor.shelter?.[name] && id(...this.floor.shelter[name]),ally:false,
+        need:pattern.length>4?2:1,stolen:[],receivers:[],lane:[],tiles:[]};
+      for(let i=0;i<this.tiles.length;i++){
+        if('#o*ABCDMS^'.includes(this.tiles[i]))continue;
+        const cell=sightline(e,i);
+        if(cell.distance>(name==='M'?10:6.65))continue;
+        cell.dx=i%size-x;cell.dy=Math.floor(i/size)-y;
+        e.lane.push(cell);e.tiles[i]=cell;
+      }
+      return e;
     });
+    this.nextSweep=0;
     this.focus=this.eyes[0];
     this.path=[];this.events=[];
     this.time=this.seconds=this.steps=this.alarm=this.errors=this.caught=this.cool=this.stun=0;
@@ -185,7 +228,7 @@ export class Tower {
   get still(){const [x,y]=centre(this.target);return this.x===x&&this.y===y;}
   get blinking(){return this.time<this.silence&&this.time>=this.lure;}
   get canLink(){
-    return !!(this.still&&this.here&&!this.stun&&!this.seen&&
+    return !!(this.still&&this.here&&decoded(this.here)&&!this.stun&&!this.seen&&
       (this.here.name!=='M'||(this.blinking&&this.alive===2)));
   }
   get score(){
@@ -204,6 +247,80 @@ export class Tower {
   }
   pistonPhase(i){return (this.time+i*.43)%4;}
   up(i){return i!==this.target&&this.pistonPhase(i)<1.83;}
+  // In local coordinates Sun, Diamond and Triangle fire left, forward and right.
+  // The new root lives on the targeted tile for the rest of the floor.
+  buds(e){
+    if(e.name==='M')return [id(6,4),id(4,4),id(2,4)];
+    const [dx,dy]=vector(e.face);
+    return [-1,0,1].map(turn=>{
+      const x=e.x+dx-dy*turn,y=e.y+dy+dx*turn;
+      if(x<0||x>=size||y<0||y>=size)return -1;
+      const at=id(x,y);
+      const tile=this.tiles[at];
+      const openGate=/[a-d]/.test(tile)&&(tile===e.name.toLowerCase()||!this.blocked(at));
+      if(!'.S'.includes(tile)&&!openGate)return -1;
+      if(this.cover.has(at)||this.eyes.some(q=>q.port===at))return -1;
+      return at;
+    });
+  }
+  // Preview which signals could reach each flower after this lock opens.
+  // A piston or train may interrupt these lanes when play resumes.
+  listeners(eye,buds){
+    const walls=new Set(this.solid);
+    walls.add(eye.port);
+    if(eye.shelter!=null)walls.add(eye.shelter);
+    for(const i of walls){
+      if(i!==eye.shelter&&(this.tiles[i]==='='||this.tiles[i]===eye.name.toLowerCase()))walls.delete(i);
+    }
+    return buds.map(at=>at<0?'':this.eyes.filter(e=>{
+      if(e===eye||e.ally||e.need===1||e.intercept||decoded(e))return false;
+      const r=sightline(e,at);
+      return r.near<trace(e,r.dir,e.scan.range,walls);
+    }).map(e=>e.name).join(''));
+  }
+  wireReceivers(){
+    for(const e of this.eyes){
+      if(e.ally)continue;
+      e.receivers=[];
+      for(const q of this.eyes){
+        if(!q.ally)continue;
+        for(const at of [q.cover,q.pos,q.shelter]){
+          if(at==null)continue;
+          e.receivers.push({...sightline(e,at),source:q.name});
+        }
+      }
+      e.receivers.sort((a,b)=>a.distance-b.distance);
+    }
+  }
+  sweep(e,s){
+    const {angle,width,closed}=s,cos=Math.cos(angle),sin=Math.sin(angle),edge=Math.cos(width);
+    for(const cell of e.lane){
+      const lit=!closed&&!this.solid.has(cell.at)&&
+        cos*cell.dx+sin*cell.dy>edge*cell.distance&&
+        cell.distance<trace(e,cell.dir,s.range,this.solid,this.rail);
+      if(lit){
+        cell.step=s.step;cell.beat=s.beat;
+      }else if(cell.lit)cell.left=this.time;
+      cell.lit=lit;
+    }
+    if(closed||e.need===1||e.intercept)return;
+    for(const r of e.receivers){
+      if(Math.abs(turn(r.dir-angle))>=width||r.near>=trace(e,r.dir,s.range,this.solid,this.rail))continue;
+      e.intercept={...r,step:s.step,time:this.time};
+      this.emit('intercept',e);
+      break;
+    }
+  }
+  steal(){
+    if(this.seen||this.alarm>=1||this.solid.has(this.target))return;
+    for(const e of this.eyes){
+      const tile=e.tiles[this.target];
+      if((this.path.length&&!e.stolen.length)||!residue(e,tile,this.time))continue;
+      e.stolen.push({at:tile.at,beat:tile.beat,step:tile.step,time:this.time});
+      this.focus=e;
+      this.emit('steal',e);
+    }
+  }
   updateWorld(){
     this.solid=new Set();
     this.cover=new Set();
@@ -220,8 +337,16 @@ export class Tower {
       this.rail={x:from+(to-from)*(.5-.5*Math.cos(2*Math.PI*this.time/period)),y};
     }
     this.seen=false;
+    const sample=this.time>=this.nextSweep;
+    if(sample)this.nextSweep=this.time+.045;
     for(const e of this.eyes){
-      const s=scan(e,this.time);
+      let s=scan(e,this.time);
+      if(s.code===3&&e.scan?.beat!==s.beat&&e.name!=='M'){
+        // Cross turns towards the last footfall. Once committed it cannot follow a dodge.
+        const bearing=Math.atan2(this.y-e.y,this.x-e.x);
+        e.aim=Math.max(-64,Math.min(64,turn(bearing-e.face*rad)/rad));
+        s=scan(e,this.time);
+      }
       e.scan=s;
       if(e.ally)continue;
       if(e.name==='M'&&this.alive===2){
@@ -230,11 +355,13 @@ export class Tower {
       }
       if(this.time<this.silence){
         const ally=this.eyes.find(q=>q.port===this.checkpoint);
-        const a=ally?Math.atan2(ally.y-e.y,ally.x-e.x):-Math.PI/2;
+        const r=receiver(e,this.solid,this.rail);
+        const a=r?.dir??(ally?Math.atan2(ally.y-e.y,ally.x-e.x):-Math.PI/2);
         const u=smooth((this.time-this.lure+.6)/.6);
         s.angle+=turn(a-s.angle)*u;
         s.closed=this.blinking;
       }
+      if(sample&&!decoded(e))this.sweep(e,s);
       const dx=this.x-e.x, dy=this.y-e.y, distance=Math.hypot(dx,dy);
       const dir=Math.atan2(dy,dx), delta=Math.abs(turn(dir-s.angle));
       s.exposed=!s.closed&&delta<s.width&&distance<trace(e,dir,s.range,this.solid,this.rail);
@@ -284,27 +411,39 @@ export class Tower {
   link(){
     if(!this.canLink||this.puzzle||this.done)return false;
     this.path=[];
-    this.focus=this.here;
-    this.puzzle={eye:this.here,answers:[],replay:0};
+    const eye=this.focus=this.here;
+    // The player reads the two beats that ended at the trail they actually stole.
+    // Each pair in the cycle has a unique next command, including the wraparound.
+    const n=eye.pattern.length,step=eye.stolen[0].step;
+    const pair=[(step+n-1)%n,step],next=+eye.pattern[(step+1)%n];
+    const buds=this.buds(eye).map((at,code)=>code===next?-1:at);
+    this.puzzle={eye,pair,next,buds,listeners:this.listeners(eye,buds),redirect:false,trace:this.level===0};
     this.emit('link');
     return true;
   }
   answer(code){
     const p=this.puzzle;
-    if(!p||p.replay||this.done)return;
-    p.answers.push(code);
-    if(p.answers.length<p.eye.holes.length){this.emit('key');return;}
-    this.puzzle=null;
-    if(!p.answers.every((a,i)=>a===Number(p.eye.pattern[p.eye.holes[i]]))){
-      this.errors++;this.repel('wrong',p.eye);return;
+    if(!p||this.done||!Number.isInteger(code)||code<0||code>=symbols.length)return;
+    if(!p.redirect){
+      if(code!==p.next){
+        this.puzzle=null;this.errors++;this.repel('wrong',p.eye);return;
+      }
+      p.redirect=true;
+      this.emit('key');
+      return;
     }
+    if(!(p.buds[code]>=0))return;
+    this.puzzle=null;
+    p.eye.cover=p.buds[code];
+    p.eye.command=code;
     p.eye.ally=true;p.eye.born=this.time;
+    this.wireReceivers();
     // A converted contact is always under leaf cover. Retry only the unsolved crossing.
     this.checkpoint=p.eye.port;
     this.emit('bloom',p.eye);
     const next=this.eyes.filter(e=>!e.ally);
-    // Tune the closer branch of the fork, not always the first letter.
-    const distance=e=>Math.abs(e.x-this.x)+Math.abs(e.y-this.y);
+    // Follow the closest reachable branch when gates change.
+    const distance=e=>this.route(e.port).length||100;
     this.focus=next.sort((a,b)=>distance(a)-distance(b))[0]||p.eye;
     this.updateWorld();
     this.alarm=0;
@@ -317,10 +456,7 @@ export class Tower {
   tick(dt){
     if(this.done)return;
     if(this.started)this.seconds+=dt;
-    if(this.puzzle){
-      this.puzzle.replay=Math.max(0,this.puzzle.replay-dt);
-      return;
-    }
+    if(this.puzzle)return;
     // Substeps keep contact tests stable across display refresh rates.
     while(dt>1e-7&&!this.done){
       const d=Math.min(dt,1/60);dt-=d;
@@ -349,7 +485,10 @@ export class Tower {
       const change=this.seen?d*(this.level===0?1.36:this.level<3?1.83:2.3):-d*1.29;
       this.alarm=clamp(this.alarm+change);
       if(this.alarm>=1){this.caught++;this.repel('caught');continue;}
-      if(walking&&this.still&&this.here&&!this.path.length)this.focus=this.here;
+      if(walking&&this.still){
+        this.steal();
+        if(this.here&&!this.path.length)this.focus=this.here;
+      }
       if(this.still&&this.tiles[this.target]==='^'&&this.alive===this.eyes.length){
         this.done=true;this.emit('finish');
       }
