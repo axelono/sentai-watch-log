@@ -68,7 +68,7 @@ function tick() {
     if (!document.querySelector('.crew-room ~ dialog[open]')) {
       sleeper(t);
       const d = room.demo, left = room.scroll.scrollLeft;
-      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.bioman);
+      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.bioman, d.rally);
     }
     return;
   }
@@ -124,7 +124,8 @@ function sleeper(t) {
 // Cartridges follow installations, including the wait for a just-finished season's key turn.
 const arcade = [
   { season: 'denziman', label: '01   DENZIMAN', title: 'Short Circuit', game: 'short-circuit', detail: '8 circuits', icon: 'ϟ' },
-  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors', icon: '◉' }
+  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors', icon: '◉' },
+  { season: 'turboranger', label: '03   TURBORANGER', title: 'Notebook Rally', game: 'notebook-rally', detail: '6 tracks', icon: '' }
 ];
 function cartridges() {
   const done = finished();
@@ -137,12 +138,13 @@ function placeArcade(cabinet, games, place, high, S) {
   place(play, cabinet.x, high - 205);
   play.style.scale = S;
   const crt = hidden(make('canvas', 'cr-crt')), bioman = games.some(cart => cart.game === 'one-cell');
+  const rally = games.some(cart => cart.game === 'notebook-rally');
   crt.width = 188; crt.height = 112;
   const g = crt.getContext('2d');
   g.scale(2, 2); g.lineCap = g.lineJoin = 'round';
-  paintAttract(g, 0, bioman);
+  paintAttract(g, 0, bioman, rally);
   play.append(crt);
-  room.demo = { g, bioman, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
+  room.demo = { g, bioman, rally, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
   if ((cabinet.x + cabinet.w) * S > innerWidth) {
     const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => {
       play.focus({ preventScroll: true });
@@ -183,7 +185,8 @@ function playCartridge(games) {
     const face = make('div', 'cr-rack'), plate = hidden(make('canvas', 'cr-plate'));
     plate.width = 1200; plate.height = 1152;
     const pen = plate.getContext('2d');
-    pen.scale(2, 2); paintRack(pen);
+    pen.scale(2, 2); paintRack(pen, games.length);
+    row.dataset.count = games.length;
     face.append(plate, make('small', '', 'HQ • ENGINEERING'), make('h2', '', 'Choose a cartridge'), hidden(make('i', 'cr-led')), row);
     tray.append(face);
     async function choose(entry, button) {
@@ -192,7 +195,8 @@ function playCartridge(games) {
       row.inert = true;
       button.classList.add('inserting');
       // Lift out of the retainer, centre over the reader, then disappear behind its lip.
-      const centre = 'translateX(' + (button === row.firstElementChild ? 21 : -21) + 'cqw)';
+      const pitch = games.length === 3 ? 29 : 42;
+      const centre = 'translateX(' + ((games.length - 1) / 2 - games.indexOf(entry)) * pitch + 'cqw)';
       const slide = button.animate([
         { transform: 'none', easing: 'ease-out' },
         { transform: 'translateY(-1.6cqw) scale(1.04)', offset: .21, easing: 'ease-in-out' },

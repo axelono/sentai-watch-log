@@ -4,6 +4,8 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 
 ## Decision log
 
+- 2026-12-30 — Add Notebook Rally to the optional crew cabinet after Turboranger. Six one-lap notebook time trials with a local ghost.
+
 - 2026-12-08: GitHub repo as the shared source; public, hosted with GitHub Pages.
 - 2026-12-08: Data separated from design (`data/sentai.json`).
 - 2026-12-08: Schema documented in `docs/DATA.md`; pull requests for schema changes and big redesigns (proposed by ChatGPT).

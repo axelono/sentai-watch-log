@@ -188,11 +188,25 @@ export const JUNK = [
 ];
 
 // The only moving piece of the cabinet. Tiny previews on the CRT, no game or save loaded.
-export function paintAttract(g, seconds, bioman) {
-  const t = seconds % (bioman ? 10 : 4), mint = '#8efbc9', amber = '#ffce78';
-  const cell = bioman && t < 6;
+export function paintAttract(g, seconds, bioman, rally) {
+  const t = seconds % ((bioman ? 10 : 4) + (rally ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
+  const cell = bioman && t < 6, lap = rally && t >= (bioman ? 10 : 4);
   g.fillStyle = cell ? '#0b2929' : '#122536'; g.fillRect(0,0,94,56);
-  if (cell) {
+  if (lap) {
+    box(g,2,1,90,54,2,'#fde9b6',null);
+    for(let y=6;y<56;y+=7) line(g,[[2,y],[92,y]],'#7fabc3',.55);
+    line(g,[[10,1],[10,55]],'#c87561',.9);
+    const at = a => [50+32*Math.cos(a),28+17*Math.sin(a)];
+    const d = (t-(bioman ? 10 : 4)) * tau / 5;
+    const loop = Array.from({ length:81 },(_,i)=>at(i*tau/80));
+    line(g,loop,'#343957',11); line(g,loop,'#fff9d8',8);
+    for (let j=0;j<Math.floor(d*80/tau);j++)
+      line(g,[loop[j],loop[j+1]],['#dc3331','#283652','#297ac9','#eda919','#ef5889'][Math.floor(j/16)],2.7);
+    g.save();g.translate(...at(d));g.rotate(Math.atan2(17*Math.cos(d),-32*Math.sin(d)));
+    box(g,-6,-3.5,12,7,2,'#e22b26','#511e1f',1);
+    box(g,-2,-3,4,6,1,'#2d4050',null);
+    box(g,3,-2,2,4,0,'#fff',null); g.restore();
+  } else if (cell) {
     // The cell crosses below the sweep, sneaks up behind the lens and wakes the iris.
     const reach = Math.min(1, t / 3.6), bloom = Math.max(0, Math.min(1,(t-3.7)*1.5));
     const x = 9 + 70 * reach, y = 40 + 8*Math.sin(reach*4) - 10*reach**5;
@@ -235,14 +249,14 @@ export function paintAttract(g, seconds, bioman) {
       d-=len;
     }
   }
-  g.font='10px "Share Tech Mono",monospace'; g.fillStyle='#fff4c5'; g.fillText(cell?'02':'01',5,12);
+  g.font='10px "Share Tech Mono",monospace'; g.fillStyle=lap?'#172a46':'#fff4c5'; g.fillText(lap?'03':cell?'02':'01',5,12);
   poly(g,[[0,0],[41,0],[7,56],[0,56]],'#fffae410');
   for(let y=1;y<56;y+=2) { g.fillStyle='#00000028'; g.fillRect(0,y,94,.65); }
 }
 
 // The crew's rack. Its face is painted once, behind the actual cartridge buttons.
 // In this 600 × 576 drawing the bottom of the card window is the reader lip at y = 516.
-export function paintRack(g) {
+export function paintRack(g, count = 2) {
   const dark = '#211e18', steel = ['#ebe3ce', '#928e7d', '#48483f', '#1f201d'];
   const plate = (x, y, w, h, r, ...colors) => box(g, x, y, w, h, r, fade(g, x, y, x, y + h, ...colors), dark, 2);
   const bolt = (x, y) => {
@@ -269,11 +283,12 @@ export function paintRack(g) {
   box(g, 129, 25, 342, 76, 7, null, '#9d987e', 1.5);
   plate(27, 118, 546, 344, 17, '#423f34', '#151512', '#99947d');
   plate(34, 125, 532, 329, 12, '#0c0d0c', '#282922');
-  for (const x of [174, 426]) {
-    plate(x - 117, 139, 234, 299, 10, '#0d0e0b', '#303228', '#151613');
-    for (let i = -2; i <= 2; i++) plate(x + i * 42 - 8, 157, 16, 263, 4, '#464739', '#1d201b');
+  const span = count === 3 ? 82 : 117;
+  for (const x of count === 3 ? [126, 300, 474] : [174, 426]) {
+    plate(x - span, 139, span * 2, 299, 10, '#0d0e0b', '#303228', '#151613');
+    for (let i = -2; i <= 2; i++) plate(x + i * (count === 3 ? 29 : 42) - 8, 157, 16, 263, 4, '#464739', '#1d201b');
     for (const side of [-1, 1]) for (const y of [178, 360]) {
-      const a = x + side * 120;
+      const a = x + side * (span + 3);
       plate(a - 7, y, 14, 56, 3, ...steel);
       bolt(a, y + 28);
     }

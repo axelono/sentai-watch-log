@@ -171,7 +171,7 @@ test('crew room: only installed seasons supply cartridges, with Denziman first',
   const file = 'data/sample.json';
   const sample = JSON.parse(await readFile(join(ROOT, file), 'utf8'));
   try {
-    for (const n of [0, 1]) {
+    for (const n of [0, 1, 9]) {
       sample.seasons.forEach((season, i) => {
         season.status = i < n ? 'done' : i === n ? 'watching' : 'planned';
         season.watched = i < n ? season.episodes : 0;
@@ -180,10 +180,15 @@ test('crew room: only installed seasons supply cartridges, with Denziman first',
       served.set(file, Buffer.from(JSON.stringify(sample)));
       const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
       await enter(page);
-      assert.equal(await page.locator('.cr-arcade').count(), n);
-      assert.equal(await page.locator('.cr-sign').count(), n);
+      assert.equal(await page.locator('.cr-arcade').count(), Number(n>0));
+      assert.equal(await page.locator('.cr-sign').count(), Number(n>0));
       if (n) {
         await page.locator('.cr-arcade').click();
+        if (n===9) {
+          assert.equal(await page.locator('.cr-game-card').count(), 2);
+          assert.equal(await page.locator('[data-game="notebook-rally"]').count(), 0);
+          await page.locator('[data-game="short-circuit"]').click();
+        }
         await page.frameLocator('.cr-game').locator('#grid').waitFor();
         assert.equal(await page.locator('.cr-game-card').count(), 0);
         assert.match(await page.locator('.cr-game').getAttribute('src'), /short-circuit/);
@@ -198,7 +203,7 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
   await enter(page);
   await page.locator('.cr-arcade').click();
-  assert.equal(await page.locator('.cr-game-card').count(), 2);
+  assert.equal(await page.locator('.cr-game-card').count(), 3);
   await clean(page, '.cr-deck');
   await page.locator('[data-game="one-cell"]').click();
   const game = page.frameLocator('.cr-game');
@@ -211,6 +216,29 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   const paused = await board.evaluate(c => c.toDataURL());
   await page.waitForTimeout(240);
   assert.ok(await board.evaluate(c => c.toDataURL()) === paused);
+  await page.locator('.cr-eject').click();
+  await page.locator('.cr-deck').waitFor({ state: 'detached' });
+  assert.deepEqual(problems, []);
+  await close();
+});
+
+test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', async () => {
+  const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
+  await enter(page);
+  await page.locator('.cr-arcade').click();
+  assert.equal(await page.locator('.cr-game').count(), 0);
+  await page.locator('[data-game="notebook-rally"]').click();
+  const game = page.frameLocator('.cr-game');
+  await game.locator('#next').click();
+  assert.equal(await game.locator('#name').innerText(), 'Dog Ear');
+  const frame = page.frames().find(f => f.url().includes('/arcade/notebook-rally/'));
+  await clean(frame, 'main');
+  assert.equal(await overflow(frame), 0);
+  await game.locator('#go').click();
+  await game.locator('#go').press('p');
+  await game.locator('#modal').waitFor();
+  assert.equal(await game.locator('#title').textContent(), 'Paused');
+  await clean(frame, '#modal');
   await page.locator('.cr-eject').click();
   await page.locator('.cr-deck').waitFor({ state: 'detached' });
   assert.deepEqual(problems, []);
