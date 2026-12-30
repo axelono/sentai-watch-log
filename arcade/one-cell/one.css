@@ -79,17 +79,7 @@ footer{grid-area:foot;display:flex;justify-content:space-between;align-items:cen
 #replay{color:#072324;background:linear-gradient(#a0ffe2,#28c49b)}
 #solve button:disabled{opacity:.58}
 [hidden]{display:none!important}
-dialog{width:min(410px,94vw);max-height:90dvh;border-radius:14px;background:linear-gradient(140deg,#2a4057,#112235 65%,#0d1a29);padding:24px;box-shadow:0 0 0 2px #7a8ea0,0 24px 60px #000b;text-align:center}
-dialog::backdrop{background:#020814b3}
-dialog small{font:16px var(--mono);letter-spacing:1px}
-dialog h2{font:var(--type);font-size:39px;margin:6px 0 14px}
-dialog p{font:17px/1.32 "Saira Condensed",sans-serif;color:#d6e5ee;text-align:left;margin:9px 0}
-dialog b{color:var(--gold)}
-dialog button{width:100%;padding:9px 12px;min-height:45px;margin-top:8px}
-dialog .gold{color:#271a0e;background:linear-gradient(#ffe39a,#fcaa42)}
-dialog .total{font:34px/1.2 var(--mono);color:var(--gold)}
-dialog input{font:23px var(--mono);padding:5px;background:#091526;border:2px solid #647d91;border-radius:6px;width:120px;text-align:center;text-transform:uppercase}
-dialog .pair{display:flex;gap:9px}
+
 @media(max-aspect-ratio:1/1){
   main{width:min(calc(100vw - 12px),calc(51.5dvh - 6px))}
   .case{--u:2.2cqw;--pad:2.6cqw;grid-template-columns:1fr;grid-template-areas:"head" "board" "level" "hint" "play" "foot";grid-template-rows:12.3cqw 115cqw 10cqw 11cqw 29cqw 5cqw;gap:1.4cqw;border-radius:3.3cqw;padding:2.2cqw}

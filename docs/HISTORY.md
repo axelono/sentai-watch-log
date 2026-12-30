@@ -56,6 +56,7 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-29 — Axel approved Denziman’s Short Circuit as the first optional arcade experiment. Eight puzzles, local scores and the lab finale. Try it separately before adding a room to HQ.
 - 2026-12-30 — Axel and Dot put the arcade in the existing crew room. The engineers built a single cabinet for pre-programmed cartridges, starting with Denziman beside the sofa.
 - 2026-12-30 — Axel added Bioman’s One Cell as the second cartridge. The cabinet and its games appear after their seasons, starting with Denziman.
+- 2026-12-30 — Axel wanted the crew’s salvaged cabinet, cartridge reader and terminal menus to feel built together. Its screen plays the games they have unlocked. In One Cell, keep seven floors and build each route around its last conversion.
 
 ## The console page, before the living base (until 2026-12-21)
 

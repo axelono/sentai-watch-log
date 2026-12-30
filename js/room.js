@@ -8,7 +8,7 @@ import { sheet } from './base/props.js';
 import { person } from './base/puppet.js';
 import { bodyOf, disguise } from './clock-show.js';
 import { TEAM } from './clock-art.js';
-import { JUNK, furnish, paintEntrance, paintLamp, paintPiece, paintTable, paintWall } from './room-art.js';
+import { JUNK, furnish, paintAttract, paintEntrance, paintLamp, paintPiece, paintRack, paintTable, paintWall } from './room-art.js';
 import { away, cast, paintLight } from './room-wall.js';
 import { HUT, paintHut, paintHutFront, paintInside, paintLeaf, paintPencil, windowOf } from './hut-art.js';
 import { now } from './base/day.js';
@@ -64,7 +64,14 @@ function smoke(t, on) {
 let steps = 0, smoking = false;
 function tick() {
   if (still() || document.hidden) return; steps++; const t = performance.now() / 1000;
-  if (room.dialog.open) { if (!document.querySelector('.crew-room ~ dialog[open]')) { sleeper(t); } return; }
+  if (room.dialog.open) {
+    if (!document.querySelector('.crew-room ~ dialog[open]')) {
+      sleeper(t);
+      const d = room.demo, left = room.scroll.scrollLeft;
+      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.bioman);
+    }
+    return;
+  }
   if (!hut.w || document.querySelector('dialog[open]') || document.querySelector('#keys[inert]')) return; const box = hut.button.getBoundingClientRect(); if (box.bottom < 0 || box.top > innerHeight) return;
   sheet('puppets'); heads(t); if (!hut.hung) hangSmall(); const since = (performance.now() - hut.calls) / 1000, on = hut.calls ? clamp(2.6 - since, 0, 1.4) / 1.4 : 0; smoking = on > 0 || smoking ? smoke(t, on) : false; hut.button.classList.toggle('calling', on > 0);
 }
@@ -91,6 +98,7 @@ async function furnishRoom() {
   for (const x of lamps) wall.append(place(sheetFor([-80, 0, 80, 200], S, 'cr-lamp', paintLamp), x - 80, 0));
   const sofa = kept[0]; room.sleeper = place(sheetFor([-10, -150, 290, 0], S, 'cr-sleeper'), sofa.x - 10, high - 150); const wake = press('cr-sofa', 'The sofa: somebody is asleep on it', () => { room.woken = performance.now(); if (still()) sleeper(0); }); place(wake, sofa.x + 14, high - 104).style.cssText += `;width:${240 * S}px;height:${100 * S}px`; wall.append(room.sleeper, wake); sheet('puppets').ready.then(() => sleeper(performance.now() / 1000));
   const cabinet = kept.find(p => p.what === 'arcade');
+  room.demo = null;
   if (cabinet) placeArcade(cabinet, games, place, high, S);
   const kettle = kept.find(p => p.what === 'kitchen'); if (kettle) { const steam = place(hidden(make('i', 'cr-steam')), kettle.x + 140, high - 178); steam.append(make('b'), make('b'), make('b')); wall.append(steam); }
   // the photos, then what the crew hung up while there were none
@@ -128,6 +136,13 @@ function placeArcade(cabinet, games, place, high, S) {
   play.title = games.length > 1 ? 'Choose a cartridge' : games[0].title;
   place(play, cabinet.x, high - 205);
   play.style.scale = S;
+  const crt = hidden(make('canvas', 'cr-crt')), bioman = games.some(cart => cart.game === 'one-cell');
+  crt.width = 188; crt.height = 112;
+  const g = crt.getContext('2d');
+  g.scale(2, 2); g.lineCap = g.lineJoin = 'round';
+  paintAttract(g, 0, bioman);
+  play.append(crt);
+  room.demo = { g, bioman, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
   if ((cabinet.x + cabinet.w) * S > innerWidth) {
     const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => {
       play.focus({ preventScroll: true });
@@ -153,7 +168,7 @@ function playCartridge(games) {
     reader.append(make('span', 'cr-maker', 'HQ • ENGINEERING'), cart, eject);
     deck.replaceChildren(reader, game);
     if (deck.open) eject.focus();
-    if (!still()) cart.animate([{ transform: 'translateY(-36px)' }, { transform: 'translateY(2px)', offset: .82 }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-in-out' });
+    if (games.length === 1 && !still()) cart.animate([{ transform: 'translateY(-36px)' }, { transform: 'translateY(2px)', offset: .82 }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-in-out' });
   }
   deck.onclose = () => {
     deck.remove();
@@ -165,9 +180,31 @@ function playCartridge(games) {
   if (games.length === 1) insert(games[0]);
   else {
     const tray = make('div', 'cr-tray'), row = make('div', 'cr-slots');
-    tray.append(make('small', '', 'HQ • ENGINEERING'), make('h2', '', 'Choose a cartridge'), row);
+    const face = make('div', 'cr-rack'), plate = hidden(make('canvas', 'cr-plate'));
+    plate.width = 1200; plate.height = 1152;
+    const pen = plate.getContext('2d');
+    pen.scale(2, 2); paintRack(pen);
+    face.append(plate, make('small', '', 'HQ • ENGINEERING'), make('h2', '', 'Choose a cartridge'), hidden(make('i', 'cr-led')), row);
+    tray.append(face);
+    async function choose(entry, button) {
+      if (row.inert) return;
+      if (still()) return insert(entry);
+      row.inert = true;
+      button.classList.add('inserting');
+      // Lift out of the retainer, centre over the reader, then disappear behind its lip.
+      const centre = 'translateX(' + (button === row.firstElementChild ? 21 : -21) + 'cqw)';
+      const slide = button.animate([
+        { transform: 'none', easing: 'ease-out' },
+        { transform: 'translateY(-1.6cqw) scale(1.04)', offset: .21, easing: 'ease-in-out' },
+        { transform: centre + ' translateY(9cqw) scale(.94)', offset: .61, easing: 'ease-in' },
+        { transform: centre + ' translateY(53cqw) scale(.94)', offset: .9, easing: 'ease-out' },
+        { transform: centre + ' translateY(52cqw) scale(.94)' }
+      ], { duration: 620, fill: 'forwards' });
+      await slide.finished.catch(() => {});
+      if (deck.open) insert(entry);
+    }
     for (const entry of games) {
-      const button = press('cr-game-card', '', () => insert(entry));
+      const button = press('cr-game-card', '', () => choose(entry, button));
       button.dataset.game = entry.game;
       const paper = make('span', 'cr-paper');
       paper.append(make('small', '', entry.label), make('strong', '', entry.title), hidden(make('i', '', entry.icon)), make('small', '', entry.detail));
