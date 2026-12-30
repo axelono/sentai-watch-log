@@ -337,7 +337,7 @@ The roll-call and the hangar share silver housings with red enamel cheeks. The r
 
 Denziman opens each season-specific experiment. The engineers built one arcade cabinet beside the sofa in the crew room. Keep it there as the wall grows. Their pre-programmed cartridges go in the same machine. [Short Circuit](../arcade/short-circuit/index.html) is cartridge 01, a Canvas game based on *Loose in the Lab*.
 
-The cabinet loads the game only when pressed. Eject returns to the crew room. The same game can also be played directly. Scores and unlocks belong to this browser and never affect watch progress, the robot or the key collection.
+If the machine is out of sight, the paper sign on the table takes you to it. The cabinet loads the game only when pressed. Eject returns to the crew room. The same game can also be played directly. Scores and unlocks belong to this browser and never affect watch progress, the robot or the key collection.
 
 Route the spark through copper conductors by rotating and swapping them. Current locks a tile on entry. First Spark gives unlimited planning time. The next seven hand-built boards introduce live current, blown fuses, bonus instruments, accelerators, twin circuits and capacitor-powered Overcharge. The eighth brings them together on the octagonal key. Completing it powers the spine and lights the fallen bulb.
 

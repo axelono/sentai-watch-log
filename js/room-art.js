@@ -48,6 +48,68 @@ const boot = (g, x, y, s, col = '#5b3c22', a = 0) => { g.save(); g.translate(x, 
 const helmet = (g, x, y, col, s = 1) => { g.save(); g.translate(x, y); g.scale(s, s); g.beginPath(); g.arc(0, 0, 17, Math.PI, 0); g.closePath(); g.fillStyle = fade(g, -17, -14, 17, 0, light(col, 0.45), col, deep(col, 0.4)); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); box(g, -22, -2, 44, 5, 2.5, deep(col, 0.1)); line(g, [[-3, -17], [-3, -3]], deep(col, 0.25), 2.4); line(g, [[4, -17], [4, -3]], deep(col, 0.25), 2.4); g.restore(); };
 const PATCHES = [['#5f7d8c', 36, -46, 26, 0.1], ['#c79a3b', 148, -88, 30, -0.14], ['#6e8f55', 212, -44, 24, 0.2], ['#b9c4cc', 88, -92, 28, 0.06], ['#e07ab0', 188, -92, 22, -0.2]];
 export const FURNITURE = {
+  // Built on the workbench from an old monitor, two offcuts and a cartridge reader.
+  arcade: { w: 146, draw(g, era) {
+    g.save();
+    const navy = '#101a29', gold = '#ffc054', blue = '#4aeaff';
+    const rim = fade(g, 0, -200, 0, 0, '#ffe2a0', '#c78137', '#8f512c');
+    shade(g, 1, 1, 144, 13, .7);
+    // A power lead and two cloth-covered wires off the service panel.
+    line(g, [[112,-26],[135,-23],[142,-4],[160,0],[174,-3],[178,-9]], INK, 4);
+    box(g, 170,-22,16,17,2,era.top,INK,1.5);
+    box(g, 174,-19,8,9,2,navy);
+    for (const x of [20,106]) box(g,x,-11,19,12,2,'#40352d');
+    box(g,11,-118,121,110,6,fade(g,11,0,132,0,'#385071',navy,'#22314b'));
+    for (const q of [0,1]) {
+      g.save();
+      if (q) { g.translate(144,0); g.scale(-1,1); }
+      poly(g,[[4,-203],[19,-203],[18,-158],[22,-103],[14,-83],[18,-8],[8,-8],[1,-95],[9,-108],[8,-160],[2,-171]],rim,INK,2);
+      line(g,[[7,-188],[14,-162],[14,-107],[6,-93],[12,-17]],'#ffcf72',2);
+      for (const y of [-183,-152,-114,-26]) disc(g,12,y,2,'#fbecd1',INK,1);
+      g.restore();
+    }
+    // Tilted glass. The attract screen shows a miniature of the actual board.
+    box(g,16,-179,112,83,5,fade(g,40,-177,40,-100,'#060b14','#354052','#636c6d'));
+    box(g,23,-166,98,62,10,'#040910');
+    box(g,28,-162,88,54,8,fade(g,28,-162,116,-108,'#0b254a','#10519a','#07162f'),'#447492',1);
+    for(let i=0;i<5;i++) for(let j=0;j<3;j++) {
+      const x=39+i*16, y=-151+j*16;
+      box(g,x-7.5,y-7.5,15,15,2,'#18345e','#0f1b33',1);
+      line(g,[[x-6,y],[x,y],[x,y+(i%2?6:-6)]],'#c87c45',3.8);
+    }
+    const route=[[29,-135],[55,-135],[55,-151],[71,-151],[71,-119],[87,-119],[87,-135],[114,-135]];
+    line(g,route,navy,8); line(g,route,blue,5); line(g,route,'#efffff',2);
+    for (const x of [30,114]) { disc(g,x,-135,5,'#fffbd7',gold,2); glow(g,x,-135,13,blue,.7); }
+    poly(g,[[31,-159],[79,-159],[49,-111],[33,-111]],'rgba(173,232,255,.14)');
+    for (let y=-158;y<-110;y+=3) line(g,[[32,y],[112,y]],'rgba(0,0,15,.17)',1);
+    // Lit marquee, with a hand-cut lightning flash at each end.
+    box(g,2,-204,140,36,4,navy);
+    box(g,6,-201,132,29,3,fade(g,8,-201,8,-172,'#20509b','#142254','#214278'),gold,1.7);
+    for (const x of [11,119]) poly(g,[[x+9,-198],[x,-185],[x+6,-185],[x+3,-175],[x+15,-189],[x+9,-189],[x+13,-198]],gold);
+    g.textAlign='center'; g.font='italic 800 25px "Saira Condensed",sans-serif';
+    g.fillStyle='#ed601e'; g.fillText('ARCADE',72,-176,84);
+    g.fillStyle='#fff8c5'; g.fillText('ARCADE',72,-178,84);
+    // Joystick and raised pushbuttons on a folded sheet of metal.
+    poly(g,[[10,-101],[134,-101],[143,-82],[1,-82]],fade(g,0,-101,0,-82,'#696e76','#d9d2b4'),INK,2);
+    box(g,1,-83,142,9,2,'#34475f'); line(g,[[4,-82],[140,-82]],'#fff2cb',2);
+    box(g,20,-95,29,10,5,navy); line(g,[[34,-91],[30,-108]],INK,7); line(g,[[33,-93],[29,-108]],'#e8e5cc',2);
+    disc(g,29,-109,9,fade(g,23,-115,34,-103,'#ff9265','#ef3f28','#89152b'),INK,1.8);
+    disc(g,26,-113,2,'#fff3d7');
+    for (const [x,col] of [[86,gold],[112,'#e74d36']]) {
+      box(g,x-10,-95,20,11,5,navy);
+      box(g,x-8,-97,16,9,4,col,INK,1.4); line(g,[[x-4,-95],[x+3,-95]],'#fffade',1.6);
+    }
+    // Salvaged board, exposed contacts and a paper tape label.
+    box(g,22,-67,98,39,3,'#080e16','#4b5d77',1.4);
+    box(g,27,-63,88,31,2,'#206154',INK,1.4);
+    for (let x=32;x<=111;x+=5) box(g,x,-39,3,6,0,gold,null);
+    g.translate(71,-51); g.rotate(-.04);
+    box(g,-39,-9,78,18,1,'#ffedbb',null); g.fillStyle=navy; g.font='800 13px "Saira Condensed",sans-serif';
+    g.fillText('01  DENZIMAN',0,5,72); g.rotate(.04); g.translate(-71,51);
+    for (let x=31;x<=92;x+=6) line(g,[[x,-22],[x-3,-16]],'#070b14',3);
+    glow(g,111,-19,12,'#6dffd3',.68); disc(g,111,-19,3,'#aaffdd');
+    g.restore();
+  } },
   // the sofa. It was thrown out by somebody, and it has been in every one of the five rooms
   sofa: { w: 268, draw(g, era, stage) {
     const c = '#7a3b32'; g.save(); g.translate(-10, 15); g.beginPath(); g.moveTo(0, 20); g.lineTo(26, -6); g.lineTo(266, -6); g.lineTo(292, 20); g.closePath(); g.fillStyle = era.cloth; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); g.clip(); for (let i = 0; i < 9; i++) line(g, [[-20 + i * 36, 24], [2 + i * 33, -8]], 'rgba(255,235,200,.22)', 6); g.restore();
@@ -103,7 +165,16 @@ export function paintPiece(g, stage, p, high, lamps) {
 // Where everything stands along the wall: the sofa first, and the pieces go round again if the photos need a longer room.
 const ORDER = ['sofa', 'kitchen', 'lockers', 'bench', 'crates', 'bunk'];
 export function furnish(first, atLeast) {
-  const all = []; let x = first; for (let i = 0; x < atLeast || i < 3; i++) { const what = i && i % ORDER.length === 0 ? 'crates' : ORDER[i % ORDER.length], w = FURNITURE[what].w; all.push({ what, x, w, seed: i }); x += w + 34 + 14 * noise(i + 3); } return { all, end: x };
+  const all = []; let x = first;
+  const add = (what, seed) => {
+    const w = FURNITURE[what].w;
+    all.push({ what, x, w, seed }); x += w + 34 + 14 * noise(seed + 3);
+  };
+  for (let i = 0; x < atLeast || i < 3; i++) {
+    if (i === 1) add('arcade', 27); // only one, next to the sofa
+    add(i && i % ORDER.length === 0 ? 'crates' : ORDER[i % ORDER.length], i);
+  }
+  return { all, end: x };
 }
 // ---------- what hangs where no photo hangs yet ----------
 const nail = (g, x, y) => { disc(g, x + 1.4, y + 2, 3.6, 'rgba(0,0,0,.5)'); disc(g, x, y, 3.2, '#aeb7bb', INK, 1); };

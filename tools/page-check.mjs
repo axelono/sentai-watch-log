@@ -167,6 +167,33 @@ test('crew room: held still when asked to, and passes axe with a photo in hand',
   await page.locator('.cr-photo').first().click(); await page.locator('.pd-flip').click(); await until(() => page.locator('.pd-flip').textContent(), 'Turn it back'); await clean(page, '.photo-desk'); assert.deepEqual(problems, []); await close();
 });
 
+test('crew room: one cartridge, loaded on demand, a playable board, and Eject back to the sofa', async () => {
+  const { page, problems, close } = await open('?sample&book=bioman', { reducedMotion: 'reduce' });
+  const cabinet = page.locator('.cr-arcade'), deck = page.locator('.cr-deck');
+  await enter(page);
+  assert.equal(await cabinet.count(), 1);
+  assert.equal(await page.locator('.cr-game').count(), 0);
+  await page.locator('.cr-sign').click();
+  assert.ok(await cabinet.evaluate(b => b.getBoundingClientRect().right <= innerWidth));
+  await cabinet.click();
+  const game = page.frameLocator('.cr-game'), tile = game.locator('[data-cell="6"]');
+  await tile.waitFor();
+  const before = await tile.getAttribute('aria-label');
+  await tile.press('Enter');
+  assert.notEqual(await tile.getAttribute('aria-label'), before);
+  await tile.press('p');
+  assert.equal(await game.locator('#title').textContent(), 'Paused');
+  await page.keyboard.press('Escape');
+  await game.locator('#panel').waitFor({ state: 'hidden' });
+  await clean(page.frames().find(f => f.url().includes('/arcade/short-circuit/')), '#cabinet');
+  await deck.locator('.cr-eject').click();
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-arcade');
+  assert.equal(await page.locator('.crew-room[open]').count(), 1);
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async () => {
   const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.logbook .lb-keys button'); await enter(page);
   const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
