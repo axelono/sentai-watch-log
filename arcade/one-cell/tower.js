@@ -12,103 +12,105 @@ export const floors = [
     plan:[
       '#...^...#',
       '..#...#..',
-      '....B....',
-      '.o.....o.',
-      '##a######',
-      '......#..',
+      '..o.B.o..',
+      '..#...#..',
+      '#o##a##o#',
+      '#.......#',
       '..A....o.',
-      '....#....',
+      '..#...#..',
       '.o..S....'
     ],
     eyes:{A:lens(0,'0124',[1],1.25), B:lens(90,'1204',[2],1.19,1)}
   },{
-    title:'Escapement', tip:'Striped pistons rise and fall. Cross when the teeth retract.',
+    title:'Escapement', tip:'Slip past A. Its gold pad looks straight down the piston lane.',
     plan:[
-      '....^....',
-      '.#..o..#.',
-      '...B.....',
-      '###=##a##',
-      '..o.....#',
+      '#o.####o#',
+      '...###..#',
+      '#..###..^',
+      '...a.=.B.',
+      '#.A####..',
+      '#...#o###',
+      '##....o..',
+      '.o.......',
+      '..#..S.o.'
+    ],
+    eyes:{A:lens(90,'20314',[2],1.05,2), B:lens(180,'30124',[1],1.11)}
+  },{
+    title:'Crossed signals', tip:'Crossfire. Tap an eye to tune its scan. Time a pulse to slip between them.',
+    plan:[
+      '#o##o##o#',
+      '#..b^c..#',
       '....#....',
-      '.##...A..',
-      '....=....',
-      'S..o..#..'
+      '..B...C..',
+      '#..#a#..#',
+      '##o#.#o##',
+      '#o.....o#',
+      '..#.A.#..',
+      '...S.....'
     ],
-    eyes:{A:lens(180,'20314',[2],1.05,2), B:lens(90,'30124',[1],1.11)}
+    eyes:{A:lens(90,'23104',[1],1), B:lens(0,'10034',[2],.95,2), C:lens(180,'30141',[0,3],1.03)}
   },{
-    title:'Crossed signals', tip:'Tap an eye to tune the scope. Pulse lures eyes toward an ally.',
+    title:'The blind train', tip:'Walk under the moving brass shield. Its shadow blocks the beam.',
     plan:[
-      '#...^...#',
-      '...o...#.',
-      '.#....C..',
-      '..=.#....',
-      '#b#######',
-      '..B...#..',
-      '.#..o.A..',
-      '...#.....',
-      '.o..S..#.'
+      '#o.#o#..^',
+      '##.#.#...',
+      '#......C.',
+      '#b##o####',
+      '#....o..#',
+      '..B.....#',
+      '####a####',
+      '##....A..',
+      '.S.......'
     ],
-    eyes:{A:lens(180,'23104',[1],1), B:lens(0,'10234',[2],.95,2), C:lens(90,'30142',[0,3],1.03)}
+    rail:[1,6,2,6.8],
+    eyes:{A:lens(180,'23014',[0,2],1.05), B:lens(0,'31402',[1,3],.98,3), C:lens(180,'03124',[1,2],.94,1)}
   },{
-    title:'The blind train', tip:'Walk under the sliding brass shield. Its shadow blocks sight.',
+    title:'Forked roots', tip:'Both roots unlock the wings. Finish on the side you want to climb first.',
     plan:[
-      '...#^....',
-      '.o....#..',
-      '...C.....',
-      '####b####',
-      '.........',
-      '..A.#.B..',
-      '.........',
-      '#.#..o..#',
-      '....S....'
-    ],
-    rail:[1,7,6,6.8],
-    eyes:{A:lens(90,'23014',[0,2],1.05), B:lens(90,'31402',[1,3],.98,3), C:lens(90,'03124',[1,2],.94,1)}
-  },{
-    title:'Forked roots', tip:'A opens the west wing. B opens the east. Pick your first ally.',
-    plan:[
-      '....^....',
-      '..#.o.#..',
-      '.C..#..D.',
-      '...###...',
-      '#a##o##b#',
+      '#..c^d..#',
+      '..C#.#D..',
       '...#.#...',
+      '#...=...#',
+      '#b#####a#',
+      '#a.....b#',
       '..A...B..',
-      '..#.=.#..',
+      '..#...#..',
       'o...S...o'
     ],
     eyes:{A:lens(0,'13024',[0,3],.97), B:lens(180,'31240',[1,4],.98,2),
       C:lens(90,'21430',[1,2],.9,1), D:lens(90,'42130',[0,3],1,3)}
   },{
-    title:'Nerve centre', tip:'Time the pistons. A flower shields the tile in front of its eye.',
+    title:'Nerve centre', tip:'Chain the gates. A opens the path past the first flower.',
     plan:[
-      '....^..#.',
-      '#..o.....',
-      '.D....C..',
-      '...#.#..#',
-      '#b##.=a##',
-      '....A...o',
-      '..#...#..',
-      '.B...=...',
-      '...o..S..'
+      '#o###^..#',
+      '#.####D.#',
+      '#...=...#',
+      '##c######',
+      '#..C..=.#',
+      '##...##b#',
+      '####b.B..',
+      '..A.a....',
+      '#..S#..o.'
     ],
-    rail:[1,7,3,5.9],
-    eyes:{A:lens(90,'302142',[0,2],.93), B:lens(0,'214032',[1,4],.89,2),
-      C:lens(90,'423012',[1,3],.88), D:lens(90,'130421',[0,3,5],.96,4)}
+    rail:[1,7,2,5.9],
+    eyes:{A:lens(0,'302142',[0,2],.93), B:lens(180,'214032',[1,4],.89,2),
+      C:lens(0,'423012',[1,3],.88), D:lens(90,'130421',[0,3,5],.96,4)}
   },{
-    title:'The Master Eye', tip:'Convert both sentries. Reach M above the iris and pulse to force a blink.',
+    title:'The Master Eye', tip:'Both sentries open the way. Save a pulse for the Master Eye.',
     plan:[
-      '.........',
+      'o.......o',
       '.#.***.#.',
-      '...*M*...',
-      '.#.***.#.',
-      '##a###b##',
+      '#.=*M*=.#',
+      '.#b***a#.',
+      '##a#.#b##',
       '....=....',
       '..A...B..',
       '.#..o..#.',
       '....S....'
     ],
     rail:[1,7,5,7.2],
+    // The upper gate of each pair grows a flower beneath the piston.
+    shelter:{A:[6,3],B:[2,3]},
     eyes:{A:lens(0,'431201',[1,4],.95,2), B:lens(180,'032142',[0,3],.93),
       M:lens(90,'2031401',[0,3,5],1.01)}
   }
@@ -159,6 +161,7 @@ export class Tower {
     this.floor=floors[level];
     this.tiles=this.floor.plan.join('');
     this.start=this.tiles.indexOf('S');
+    this.checkpoint=this.start;
     this.target=this.start;
     [this.x,this.y]=centre(this.start);
     this.eyes=Object.entries(this.floor.eyes).map(([name,data],j)=>{
@@ -167,7 +170,7 @@ export class Tower {
       const shift=(seed+level+j*3)%4;
       const pattern=[...data.pattern].map(s=>s==='4'?4:(+s+shift)%4).join('');
       return {...data,pattern,pos,x,y,name,port:id(x-dx*(name==='M'?2:1),y-dy*(name==='M'?2:1)),
-        cover:id(x+dx,y+dy),ally:false};
+        cover:id(x+dx,y+dy),shelter:this.floor.shelter?.[name] && id(...this.floor.shelter[name]),ally:false};
     });
     this.focus=this.eyes[0];
     this.path=[];this.events=[];
@@ -199,16 +202,19 @@ export class Tower {
     if(/[a-d]/.test(t))return !this.eyes.find(e=>e.name===t.toUpperCase()).ally;
     return '#o*ABCDM'.includes(t);
   }
-  up(i){return i!==this.target&&(this.time+i*.43)%4<1.83;}
+  pistonPhase(i){return (this.time+i*.43)%4;}
+  up(i){return i!==this.target&&this.pistonPhase(i)<1.83;}
   updateWorld(){
     this.solid=new Set();
     this.cover=new Set();
     for(let i=0;i<this.tiles.length;i++)if(this.blocked(i))this.solid.add(i);
     for(const eye of this.eyes){
       if(!eye.ally)continue;
-      this.cover.add(eye.cover);this.solid.add(eye.cover);
-      this.cover.add(eye.port);this.solid.add(eye.port);
+      this.cover.add(eye.cover);
+      this.cover.add(eye.port);
+      if(eye.shelter!=null)this.cover.add(eye.shelter);
     }
+    for(const i of this.cover)this.solid.add(i);
     if(this.floor.rail){
       const [from,to,y,period]=this.floor.rail;
       this.rail={x:from+(to-from)*(.5-.5*Math.cos(2*Math.PI*this.time/period)),y};
@@ -223,7 +229,7 @@ export class Tower {
         s.angle+=Math.max(0,this.time-Math.max(...this.eyes.filter(o=>o.ally).map(o=>o.born??0)))*.9;
       }
       if(this.time<this.silence){
-        const ally=this.eyes.find(q=>q.ally);
+        const ally=this.eyes.find(q=>q.port===this.checkpoint);
         const a=ally?Math.atan2(ally.y-e.y,ally.x-e.x):-Math.PI/2;
         const u=smooth((this.time-this.lure+.6)/.6);
         s.angle+=turn(a-s.angle)*u;
@@ -269,8 +275,9 @@ export class Tower {
     if(!this.count||this.cool||this.stun||this.puzzle||this.done)return false;
     this.started=true;
     this.lure=this.time+.6;
-    this.silence=this.lure+1.65+this.count*.075;
-    this.cool=10;
+    // Enough time for a crossing. Even the full network can't skip the entire last approach.
+    this.silence=this.lure+1.35+this.count*.025;
+    this.cool=7;
     this.emit('pulse');
     return true;
   }
@@ -292,8 +299,13 @@ export class Tower {
       this.errors++;this.repel('wrong',p.eye);return;
     }
     p.eye.ally=true;p.eye.born=this.time;
+    // A converted contact is always under leaf cover. Retry only the unsolved crossing.
+    this.checkpoint=p.eye.port;
     this.emit('bloom',p.eye);
-    this.focus=this.eyes.find(e=>!e.ally)||p.eye;
+    const next=this.eyes.filter(e=>!e.ally);
+    // Tune the closer branch of the fork, not always the first letter.
+    const distance=e=>Math.abs(e.x-this.x)+Math.abs(e.y-this.y);
+    this.focus=next.sort((a,b)=>distance(a)-distance(b))[0]||p.eye;
     this.updateWorld();
     this.alarm=0;
     if(p.eye.name==='M'){this.done=true;this.emit('finish');}
@@ -317,8 +329,8 @@ export class Tower {
       if(this.stun){
         this.stun=Math.max(0,this.stun-d);
         if(!this.stun){
-          this.target=this.start;
-          [this.x,this.y]=centre(this.start);
+          this.target=this.checkpoint;
+          [this.x,this.y]=centre(this.checkpoint);
           this.updateWorld();
         }
         continue;

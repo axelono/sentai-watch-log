@@ -156,10 +156,10 @@ function pause(){
 }
 function guide(){
   dialog('guide','Field guide',
-    '<p><b>Move.</b> Tap a square to walk or use the direction pad. Avoid light cones. Red means you are seen. Break sight before the meter fills or return to the entrance. Your allies stay.</p>'+
+    '<p><b>Move.</b> Tap a square to walk or use the direction pad. Avoid light cones. Red means you are seen. Break sight before the meter fills or return to your last converted pad. Your allies stay.</p>'+
     '<p><b>Read.</b> Tap an eye to tune the scope. Watch the LIVE symbol when the gold frame passes a question mark. Closed lashes mean a blink.</p>'+
     '<p><b>Link.</b> Stand on the gold letter behind an eye. Link when hidden. Fill every ? in order. Replay scan repeats the signal safely. A wrong splice trips the alarm.</p>'+
-    '<p><b>Grow.</b> Each ally opens matching gates and shields the flower in front of it. Pulse draws attention then closes the eyes. Striped pistons block movement until open. Hide under sliding shields.</p>'+
+    '<p><b>Grow.</b> Each ally opens matching gates. Its pad and flower stop light. Pulse draws eyes to the last ally, then closes them briefly. Green ticks show how long a piston stays open. Hide under sliding shields.</p>'+
     '<p><b>Ascend.</b> Convert every eye and reach the lift. On floor 7, force the Master Eye shut with a pulse and link at M. Fewer steps, less time, correct answers and clean stealth earn points.</p>'+
     '<p>Arrows or WASD move · Q tunes · Enter links · Space pulses · 1–5 answer · R replays · P pauses</p>'+button('back','Return',true));
 }
@@ -193,14 +193,16 @@ modal.onclick=e=>{
 function events(){
   for(const {type,eye} of b.events){
     switch(type){
-      case 'caught':play('fault');held=-1;tell('Detected! Back to the entrance. Allies remain.',2.7);break;
+      case 'caught':play('fault');held=-1;tell(b.alive?'Detected! Returning to your last living pad.':'Detected! Returning to the entrance.',2.7);break;
       case 'wrong':play('fault');held=-1;tell('Wrong signal. Replay the scan and watch each ?.',3.3);break;
-      case 'blocked':tell('Route blocked. Try a different path or wait for the piston.',2);break;
+      case 'blocked':
+        tell(b.tiles.includes('=')?'Path blocked. Check gates or wait for green piston lights.':'Path blocked. Convert the eye marked on the gate.',2);
+        break;
       case 'pulse':play('freeze');until=0;break;
       case 'bloom':
         play('bulb');
         for(let i=0;i<81;i++)describe(i);
-        tell('Eye '+eye.name+' is alive. Its flower and pad now block light.',2.8);
+        tell('Eye '+eye.name+' is alive. Its flower and pad block light.',1.45);
         break;
       case 'finish':{
         play('won');held=-1;ending=0;score=bank+b.score;
@@ -234,9 +236,17 @@ function message(){
   }
   if(b.blinking)return 'Eyes closed. Move now or reach a contact to link.';
   if(!b.alive)return b.floor.tip;
-  if(b.level===floors.length-1&&b.alive===2)return 'Go behind the Master Eye to M. Pulse there to force a blink.';
-  if(b.level===0)return 'Gate A opened. Reach B behind the second eye. Pulse for cover.';
-  return 'Reach a gold contact. Pulse draws eyes away and makes them blink.';
+  switch(b.level){
+    case 0:return 'Gate A opened. Pulse as you cross the beam to B.';
+    case 1:return 'Wait on A. Cross to B as the green piston lights come on.';
+    case 2:return b.alive===1?'Pulse at the fork. Pick a side before both eyes reopen.':'Rest on the flower. Watch the other eye before crossing.';
+    case 3:return b.alive===1?'Slip through A when B looks away.':'Follow the shield east. Duck into a gap if it passes you.';
+    case 4:return b.alive===1?'Link the second root to open both wings.':
+      b.alive===2?'Climb either wing. The piston connects them.':'Cross the upper piston to the last wing. Watch its sweep.';
+    case 5:return b.alive===1?'Cross the flower and slip past B.':
+      b.alive===2?'Choose the piston or the lower gate. Watch C.':'Use the moving shield to cross the last piston.';
+    default:return b.alive===1?'Cross via the flower. Link the second sentry.':'Rest on a flower below a piston. Pulse on the way to M.';
+  }
 }
 function render(){
   const q=b.puzzle;

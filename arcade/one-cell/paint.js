@@ -254,9 +254,11 @@ function lift(c,x,y,ready){
   for(const d of [-7,0])path(c,[[-10,d+2],[0,d-5],[10,d+2]],null,col,3);
   txt(c,'LIFT',0,13,16,col,font);c.restore();
 }
-function piston(c,x,y,h){
+function piston(c,x,y,h,open){
   at(c,x,y);
   box(c,-29,-27,58,54,4,'#171b24',ink,2);
+  // The lit ticks run out as the teeth are about to close.
+  for(let i=0;i<5;i++)box(c,-21+i*9,-3,6,6,1,open>i/5?mint:'#384752');
   for(const side of [-1,1]){
     at(c,0,0,1,side<0?PI:0);
     for(let j=-19;j<=20;j+=12)
@@ -329,7 +331,9 @@ export function painter(canvas) {
         if(b.tiles[i]!==e.name.toLowerCase())continue;
         const [a,d]=point(i);
         vine(c,x,y,a,d,j+8,u);
-        if(u>.05)flower(c,a,d,18*u,life[j],u);
+        // Open locks let light through. Save the full flower for actual cover.
+        if(i===e.shelter)flower(c,a,d,20,life[j],u);
+        else if(u>.05)for(const sign of [-1,1])leaf(c,a+sign*19,d,sign*1.5,.62*u);
       }
     }
   }
@@ -359,8 +363,8 @@ export function painter(canvas) {
       }
       if(ch==='^')lift(c,x,y,ready);
       if(ch==='='){
-        const u=(b.time+i*.43)%4;
-        piston(c,x,y,b.up(i)?clamp(min(u,1.83-u)*7):0);
+        const u=b.pistonPhase(i);
+        piston(c,x,y,b.up(i)?clamp(min(u,1.83-u)*7):0,u<1.83?0:(4-u)/2.17);
       }
       if(/[abcd]/.test(ch)&&b.blocked(i))seal(c,x,y,ch);
     }
