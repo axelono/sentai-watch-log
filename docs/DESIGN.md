@@ -357,6 +357,8 @@ The Master Eye takes over the clock after the two sentries turn. Schedule their 
 
 [Notebook Rally](../arcade/notebook-rally/index.html) is cartridge 03 after Turboranger. Six desk-sized notebook circuits, one lap apiece. The toy car accelerates automatically. Steer and brake to hold a line around stationery, across folds and over ruler shortcuts. Its tyre ink traces five coloured sections and closes the seal from *Detention*. Each course keeps three target times and a local personal best with a non-colliding replay ghost. All courses are selectable. No opponents or campaign.
 
+The after-school motor club keeps a course book on ruled paper. First Bell teaches steering. Later pages reward braking before turn-in and straightening on exit. Each sector has one optional star. Clip it cleanly to wind the toy’s spring, then straighten to release the kick. The blot reaches out and inks a bend on a fixed schedule tied to distance. Taking the matching star retracts its arm. Leave room outside the ink if you miss. Finishing always closes the seal. The course book stamps the best star count independently of the fastest time. Rulers offer a shortcut at speed and spilled ink spoils grip. Learn from a real recorded lap on the page, scrub between corners, compare your own line and practise a section from the same approach. Practice never sets a lap record. Keep the three driving controls on phones and keyboards. Store revised records separately from the old layouts.
+
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.

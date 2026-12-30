@@ -1,4 +1,4 @@
-import {W,H,ink,clamp,ghost} from './race.js';
+import {W,H,ink,clamp,ghost,threat} from './race.js';
 
 const {PI,cos,sin}=Math, tau=2*PI;
 const blue='#21395b',paper='#fff5d6',red='#d53b31';
@@ -105,6 +105,94 @@ function ruler(c,r){
   box(c,3,H-12,w-6,2,0,'#ffdd89');
   c.restore();
 }
+// Die-cut club sticker. The same little fastback appears in the margins
+// and on the index cards, in the ink colour of that page.
+export function decal(c,x,y,col,number,scale=1){
+  place(c,x,y,-.09);c.scale(scale,scale);
+  const body=[[-82,4],[-74,-13],[-47,-16],[-27,-36],[17,-36],[44,-16],[77,-8],[85,7],[82,16],[-82,16]];
+  c.save();shade(c,.56);path(c,body,blue,'#fffdf2',10);
+  for(const u of [-50,52])dot(c,u,12,20,paper,'#fffdf2',6);
+  c.restore();
+  for(const j of [-12,0,10])path(c,[[-92,j],[-127-j*2,j+3]],null,blue,3.8);
+  path(c,body,col,blue,4);
+  path(c,[[-39,-16],[-23,-31],[12,-31],[37,-16]],'#91dbed',blue,3);
+  path(c,[[-12,-30],[-18,-16],[-7,-16],[0,-30]],'#fffbd4');
+  path(c,[[4,-32],[7,-16]],null,blue,4);
+  path(c,[[-82,-4],[81,-3],[83,8],[-82,8]],'#fff9d5');
+  path(c,[[40,-12],[71,-7],[78,-2],[30,-6]],'#fff5cf');
+  path(c,[[-71,-14],[-79,-26],[-94,-26],[-94,-33],[-57,-33],[-62,-14]],col,blue,3);
+  box(c,63,-3,17,8,2,'#ffe142',blue,2);
+  box(c,-83,10,167,7,2,blue);
+  for(const u of [-50,52]){
+    dot(c,u,12,18,blue,paper,2);dot(c,u,12,10,'#b0c6d2');
+    for(let i=0;i<5;i++)dot(c,u+6*cos(i*tau/5),12+6*sin(i*tau/5),2.4,blue);
+  }
+  dot(c,0,1,15,paper,blue,2);label(c,0,2,number,22,blue,'Saira');
+  c.restore();
+}
+function flag(c,x,y){
+  place(c,x,y,-.25);
+  path(c,[[0,28],[0,-33]],null,blue,5);
+  for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+    const h=-33+j*9;
+    const a=sin(i)*4,b=sin(i+1)*4;
+    path(c,[[i*10,h+a],[i*10+10,h+b],[i*10+10,h+b+9],[i*10,h+a+9]],(i+j)%2?'#fff9df':blue,blue,.8);
+  }
+  c.restore();
+}
+function star(c,x,y,r,fill,edge,w){
+  path(c,Array.from({length:10},(_,j)=>{
+    const a=j*PI/5-PI/2,d=j%2?r*.49:r;
+    return [x+d*cos(a),y+d*sin(a)];
+  }),fill,edge,w);
+}
+function pads(c,t,v,clock){
+  for(const [i,[x,y]] of t.stars.entries()){
+    const got=v.stars&(1<<i),done=i<v.splits.length;
+    place(c,x,y);
+    if(got||done){
+      c.globalAlpha=got?.9:.55;
+      dot(c,0,0,18,'#fff8d7',ink[i],3);
+      path(c,got?[[-10,0],[-3,8],[11,-8]]:[[-7,0],[7,0]],null,ink[i],5);
+    }else{
+      const active=i===v.splits.length;
+      if(active)dot(c,0,0,t.starRadius+1.5*sin(clock*6),'#ffdb4349','#b36214ac',2);
+      dot(c,0,2,21,blue);dot(c,0,-1,21,ink[i],'#fff8d9',3);
+      star(c,0,-1,16,'#ffdf52','#fff6bc',2);
+      if(active)star(c,21,-18,7,paper,blue,1.6);
+    }
+    c.restore();
+  }
+}
+// Chalk the test driver's actual path onto a separate sheet. Brake strokes
+// only run between frames where the recorded driver held the brake.
+function overprint(c,book,i){
+  const {frames,starts,splits}=book;
+  const points=frames.map(f=>[f.x,f.y]);
+  path(c,points,null,'#33577168',4);
+  const a=starts[i],b=splits[i];
+  const selected=points.slice(a,b);
+  path(c,selected,null,'#fffdf3',17);
+  path(c,selected,null,blue,12);
+  path(c,selected,null,'#46deaf',7);
+  let from=-1;
+  for(let j=a;j<=b;j++){
+    if(j<b&&frames[j].brake){
+      if(from===-1)from=j;
+    }else if(from!==-1){
+      path(c,points.slice(from,j+1),null,'#b72821',11);
+      const f=frames[from];
+      place(c,f.x,f.y,f.a);
+      for(const x of [0,7])path(c,[[x,-11],[x,11]],null,'#a12220',4);
+      c.restore();from=-1;
+    }
+  }
+  const f=frames[b-1];
+  place(c,f.x,f.y,f.a);
+  for(let j=-3;j<3;j++)for(let k=0;k<2;k++)
+    box(c,k*9-9,j*9,9,9,0,(k+j)%2?'#fffee8':blue);
+  c.restore();
+}
 function sheet(c,t){
   let seed=86+t.index;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -128,7 +216,9 @@ function sheet(c,t){
   path(c,line,null,blue,2*t.width+8);
   path(c,line,null,'#fffcee',2*t.width+1);
   path(c,line,null,'#f2dfb6',2*t.width-11);
-  path(c,line,null,'#f9edce',2*t.width-25);
+  path(c,line,null,'#e8debc',2*t.width-25);
+  path(c,line,null,'#fff3d499',2*t.width-39);
+  c.setLineDash([20,18]);path(c,line,null,'#a48e673d',3);c.setLineDash([]);
   // On inside hairpins an offset line doubles back. Cut the inner road
   // out of a separate strip of ink so even the tight bends stay clean.
   const edge=surface(c.canvas.width/W);
@@ -147,7 +237,7 @@ function sheet(c,t){
   edge.globalCompositeOperation='destination-out';edge.lineCap='round';
   path(edge,line,null,blue,2*t.width-28);
   c.drawImage(edge.canvas,0,0,W,H);
-  for(let i=0;i<420;i++){
+  for(let i=0;i<1300;i++){
     const d=rand()*t.length,p=t.at(d,(rand()-.5)*t.width*1.4);
     path(c,[[p.x,p.y],[p.x+cos(p.a)*13,p.y+sin(p.a)*13]],null,'#74543819',1+rand()*2);
   }
@@ -170,7 +260,7 @@ function sheet(c,t){
   if(t.bridge)ruler(c,t.bridge);
   for(const prop of t.props)stationery(c,prop);
   // Margin doodles and slightly torn strips of tape.
-  for(const [x,y,r] of [[81,742,16],[109,762,9],[78,706,6],[901,87,15],[881,62,7]]){
+  for(const [x,y,r] of [[88,693,14],[117,709,8],[84,666,6],[901,87,15],[881,62,7]]){
     const star=Array.from({length:10},(_,j)=>{
       const a=j*PI/5-1.4,d=j%2?r*.51:r;
       return [x+d*cos(a),y+d*sin(a)];
@@ -183,39 +273,133 @@ function sheet(c,t){
     for(let i=-53;i<54;i+=10)path(c,[[i,-11],[i-4,10]],null,'#fffbd960',5);
     c.restore();
   }
+  decal(c,170,t.index>=3?765:751,ink[t.index%5],t.index+1,t.index>=3?.69:.82);
+  if(t.index<2||t.index===5)flag(c,866,746);
   place(c,191,37,-.052);
   label(c,0,0,'Class  1–B   /   1989',26);path(c,[[-91,15],[3,12],[86,16]],null,red,2);
   c.restore();
   label(c,825,37,'No. 0'+(t.index+1),29,blue);
   paperClip(c,700,21,.11);
-  place(c,848,753,-.21);label(c,0,0,'Go!!',43,red);
+  place(c,t.index===3?855:777,t.index===3?759:766,-.15);label(c,0,0,'Go!!',40,red);
   path(c,[[-48,20],[33,17],[9,26],[48,23]],null,red,3);c.restore();
   path(c,[[877,801],[938,742],[938,802]],'#b18e58');
   path(c,[[877,801],[938,742],[883,749]],grad(c,906,778,884,745,'#d2b574','#fffee7'),'#b49153');
 }
-function seal(c,t,progress,clock){
-  const [x,y,r]=t.seal;
+// An arm is a warning. Only the pooling ink at its tip costs grip.
+function reach(c,t,v,clock,motion){
+  const active=threat(t,v),o=active||(motion&&v.snap?v.repelled:null);
+  if(!o)return;
+  const [x,y]=t.seal,dx=o.x-x,dy=o.y-y,len=Math.hypot(dx,dy);
+  const grow=active?clamp((v.best-o.start)/o.reach):v.snap/.29;
+  const u=active?1-(1-grow)**2:grow*grow;
+  const a=Math.atan2(dy,dx),tone=ink[o.i];
+  place(c,x,y,a);
+  const side=o.i%2?-1:1;
+  const wave=j=>side*Math.sin(j*PI*2)*Math.sin(j*PI)*Math.min(len*.21,61)*(1+.19*cos(6*clock));
+  const strip=[];
+  for(let i=0;i<=32;i++){
+    const j=i/32*u;
+    strip.push([j*len,wave(j)]);
+  }
+  for(const [w,col] of [[22,'#fff8da'],[17,'#240e41'],[11,'#613593'],[4,'#ab88eb']]){
+    path(c,strip,null,col,w);
+  }
+  for(let j=24;j<len*u-10;j+=21){
+    dot(c,j,wave(j/len),4,'#eadfff','#402053',2);
+  }
+  dot(c,len*u,wave(u),14,'#391c66',paper,2);
+  c.restore();
+  place(c,o.x,o.y);
+  if(active){
+    c.setLineDash([6,6]);dot(c,0,0,35,'#7639aa32','#602e87',3);c.setLineDash([]);
+    if(grow===1){
+      const pool=Array.from({length:48},(_,j)=>{
+        const a=j*tau/48,r=32+2*sin(6*a+clock*3)+sin(a*11);
+        return [cos(a)*r,sin(a)*r];
+      });
+      path(c,pool,grad(c,-20,-20,25,29,'#ac6eff','#53218b','#241337'),blue,2);
+      for(let j=0;j<7;j++)dot(c,cos(j*4)*40,sin(j*4)*40,2+j%3,'#50287c');
+      path(c,[[-21,-9],[-15,-16],[-7,-20]],null,'#efe7ff',4);
+      for(const s of [-1,1])path(c,[[3*s,3],[19*s,-7],[13*s,6],[6*s,9]],paper);
+    }
+  }else{
+    c.globalAlpha=grow;
+    for(let j=0;j<9;j++){
+      c.rotate(tau/9);path(c,[[0,45-u*30],[2,67-u*47]],null,tone,6);
+    }
+  }
+  c.restore();
+}
+function seal(c,t,v,clock,motion,finish){
+  const o=threat(t,v);
+  const [x,y,r]=t.seal,progress=v.best/t.length;
   place(c,x,y);c.scale(r/100,r/100);
-  for(const radius of [94,101])dot(c,0,0,radius,null,'#57456365',2);
+  // Pencil construction lines under the five interlocked ink loops.
+  dot(c,0,0,102,'#f9e7b697','#67422491',2);
+  dot(c,0,0,94,'#fff7dfb0',blue,2.5);
+  for(let j=0;j<60;j++){
+    c.rotate(tau/60);
+    path(c,[[0,97],[0,j%3?101:105]],null,blue,1.6);
+  }
   for(let j=0;j<5;j++){
     const u=clamp(progress*5-j),pts=[];
     for(let k=0;k<=70;k++){
-      const a=-PI/2+tau*j/5+2*tau*k/350,d=90-53*sin(PI*k/70)**2;
+      const a=-PI/2+tau*j/5+2*tau*k/350,d=84-50*sin(PI*k/70)**2;
       pts.push([cos(a)*d,sin(a)*d]);
     }
-    path(c,pts,null,'#654d724d',3.5);
-    if(u)path(c,pts.slice(0,1+Math.floor(u*70)),null,ink[j],5);
-    dot(c,...pts[0],8,u===1?ink[j]:paper,ink[j],3);
+    path(c,pts,null,ink[j]+'53',5);
+    if(u)path(c,pts.slice(0,1+Math.floor(u*70)),null,ink[j],7);
+    dot(c,...pts[0],12,u===1?ink[j]:paper,ink[j],3);
+    if(v.stars&(1<<j))star(c,...pts[0],10,'#ffdc42',blue,1.3);
   }
-  // The small blot from detention, trapped inside the five interlaced loops.
-  c.translate(0,2*sin(clock*2.2));c.rotate(.07*sin(clock*3));
-  for(let i=0;i<6;i++){
-    c.rotate(PI/3);
-    path(c,[[0,15],[8,22],[6,32]],null,blue,3);
-    dot(c,6,32,2.7,blue);
+  if(finish){
+    // Draw each ink back into the centre before the club stamps the page.
+    for(let j=0;j<5;j++){
+      const a=tau*j/5-PI/2,d=84*(1-finish),b=a+finish*1.8;
+      c.beginPath();c.moveTo(84*cos(a),84*sin(a));
+      c.quadraticCurveTo(60*cos(b),60*sin(b),d*cos(b),d*sin(b));
+      c.lineWidth=6;c.strokeStyle=ink[j];c.stroke();
+      dot(c,d*cos(b),d*sin(b),7,ink[j],paper,2);
+    }
   }
-  dot(c,0,0,20,blue);
-  for(const s of [-1,1])path(c,[[2*s,-1],[14*s,-8],[10*s,4],[3*s,4]],paper);
+  c.restore();
+  reach(c,t,v,clock,motion);
+  // The arm emerges from the blot itself, in front of the seal.
+  place(c,x,y);c.scale(r/100,r/100);
+  // The blot fights the tightening seal and squints on every spring release.
+  c.translate(0,2*sin(clock*2.2));c.rotate(.09*sin(clock*3));
+  if(finish){c.rotate(5*finish**2);c.scale(1-finish**3,1-finish**3);}
+  if(o)c.translate(5*Math.sign(o.x-x),5*Math.sign(o.y-y));
+  if(motion&&v.snap)c.scale(1+v.snap,1-v.snap);
+  if(o){
+    dot(c,0,0,48,ink[o.i]+'22');
+    dot(c,0,0,38,null,ink[o.i],3);
+  }
+  for(let i=0;i<8;i++){
+    c.rotate(PI/4);
+    const d=43+sin(clock*4+i*5)*5-progress*11;
+    c.beginPath();c.moveTo(0,14);c.quadraticCurveTo(-21,d-7,5,d);
+    c.quadraticCurveTo(-9,d-7,12,13);c.fillStyle=blue;c.fill();
+    dot(c,5,d,3.4,blue);
+  }
+  dot(c,0,0,25,grad(c,0,-23,13,20,'#474167','#172e52','#17182d'));
+  for(const s of [-1,1]){
+    if(t.index===1||t.index===5)path(c,[[10*s,-19],[25*s,-36],[24*s,-6]],'#353260',blue,3);
+    if(motion&&v.snap){
+      for(const j of [-1,1])path(c,[[4*s,j*6],[16*s,-j*6]],null,paper,3);
+      continue;
+    }
+    path(c,[[2*s,-2],[18*s,-10],[13*s,4],[5*s,4]],'#fff4c9');
+    dot(c,9*s+(o?3*Math.sign(o.x-x):0),0,2.5,'#c73124');
+  }
+  if(t.index===2||t.index===3){
+    path(c,[[-24,-14],[24,-13]],null,t.index===2?'#e68c1a':'#df4346',7);
+    path(c,[[-21,-14],[-35,-25],[-31,-17],[-44,-11],[-27,-9]],'#e65336',blue,1.5);
+  }
+  if(t.index===5)path(c,[[-16,-20],[-24,-45],[-7,-33],[0,-49],[9,-32],[23,-43],[16,-20]],'#ffd353',blue,2);
+  if(v.stain)path(c,[[-10,7],[0,12],[10,7],[4,18],[-4,18]],'#ff9798');
+  else if(v.kick||o)dot(c,0,11,5,paper);
+  else path(c,[[-7,12],[0,9],[8,12]],null,'#ff9675',2);
   c.restore();
 }
 function toy(c,v,ghosted,brake){
@@ -243,32 +427,54 @@ function toy(c,v,ghosted,brake){
   box(c,-11,-10,15,20,3,body);dot(c,-3,0,7,paper);
   label(c,-3,0,'1',12,blue,'monospace');
   box(c,-27,-16,5.5,32,2,body,blue,1.5);
+  if(!ghosted&&v.kick){
+    for(const s of [-1,1])path(c,[[-30,4*s],[-39,1*s],[-57,9*s],[-42,10*s],[-47,16*s],[-30,12*s]],'#ffce37',red,1.7);
+  }
+  if(!ghosted&&v.spring){
+    for(const r of [21,28]){
+      c.beginPath();c.arc(-2,0,r,-2.5,2.5);
+      c.strokeStyle='#ffce23';c.lineWidth=3.4;c.stroke();
+    }
+  }
   c.restore();
 }
 export function painter(canvas){
   const g=canvas.getContext('2d');
-  let track,page,trail,prev;
+  let track,page,trail,prev,guide,section;
   function start(t){
     if(!page||track!==t){
-      track=t;page=surface(canvas.width/W);sheet(page,t);
+      track=t;section=null;page=surface(canvas.width/W);sheet(page,t);
     }
     trail=surface(canvas.width/W);prev=null;
   }
-  function mark(v){
+  function mark(v,braking){
     if(prev&&Math.hypot(v.x-prev.x,v.y-prev.y)<2.7)return;
     const col=ink[Math.min(4,Math.floor(v.best/track.length*5))];
     if(prev){
       const wheel=(p,s)=>[p.x-15*cos(p.a)-s*sin(p.a),p.y-15*sin(p.a)+s*cos(p.a)];
-      for(const s of [-10,10])path(trail,[wheel(prev,s),wheel(v,s)],null,col,4.6);
+      for(const s of [-10,10])path(trail,[wheel(prev,s),wheel(v,s)],null,braking?blue:v.kick?'#e8880a':col,braking?7:4.6);
     }
     prev={x:v.x,y:v.y,a:v.a};
   }
-  function draw(v,{race,best,brake,motion,clock,count,stamp}){
+  function draw(v,{race,best,brake,motion,clock,count,stamp,study,book,index,review}){
     g.drawImage(page.canvas,0,0);g.drawImage(trail.canvas,0,0);
     g.save();g.scale(canvas.width/W,canvas.height/H);
     g.lineJoin=g.lineCap='round';
-    const progress=v.best/track.length;
-    seal(g,track,progress,motion?clock:0);
+
+    if(index!=null){
+      if(section!==index){
+        section=index;guide=surface(canvas.width/W);
+        overprint(guide,book,index);
+      }
+      g.drawImage(guide.canvas,0,0,W,H);
+      if(study&&review){
+        const pts=[];
+        for(let j=0;j<review.path.length;j+=3)pts.push([review.path[j]/10,review.path[j+1]/10]);
+        g.setLineDash([8,9]);path(g,pts,null,'#2547a8cf',6);g.setLineDash([]);
+      }
+    }
+    seal(g,track,v,motion?clock:0,motion,v.finished&&index==null&&motion?clamp((1.47-stamp)/.41):0);
+    pads(g,track,v,motion?clock:0);
     // Quick pen flicks off the tail, and a burst of pencil shavings on contact.
     if(motion&&race&&!v.finished){
       place(g,v.x,v.y,v.a);
@@ -276,6 +482,16 @@ export function painter(canvas){
         const y=sign*17,run=10*sin(clock*26+sign);
         path(g,[[-32,y],[-55+run,y]],null,v.ruler?'#c87c0c':'#24305287',2.7);
         path(g,[[-24,y*1.28],[-42-run,y*1.28]],null,'#34426170',1.7);
+      }
+      if(v.spark>0){
+        g.save();
+        const u=v.spark/.32;
+        g.globalAlpha=u;
+        for(let j=0;j<6;j++){
+          const a=j*tau/6+u,d=36+(1-u)*36;
+          star(g,d*cos(a),d*sin(a),10*u+3,'#ffd334','#7e4118',1.5);
+        }
+        g.restore();
       }
       if(v.hit){
         const u=1-v.hit/.23;
@@ -287,10 +503,10 @@ export function painter(canvas){
       }
       g.restore();
     }
-    const other=race&&ghost(best,v.ticks);
+    const other=race&&(index!=null?book.frames[v.ticks]:ghost(best,v.ticks));
     if(other)toy(g,other,true,false);
     toy(g,v,false,brake);
-    if(!race&&count===0&&track.index!==5){
+    if(!race&&!study&&count===0&&track.index===0){
       const q=track.at(0,track.width+37);
       place(g,q.x,q.y,.03);
       label(g,0,-1,'Start  →',36,red);g.restore();
@@ -300,7 +516,7 @@ export function painter(canvas){
       dot(g,x,y,52,blue,paper,3);
       label(g,x,y,Math.ceil(count),76,paper,'monospace');
     }
-    if(v.finished){
+    if(v.finished&&index==null){
       place(g,track.seal[0],track.seal[1],-.21);
       if(motion){
         const u=clamp((1.15-stamp)*5);
@@ -318,9 +534,43 @@ export function painter(canvas){
         }
       }
       box(g,-106,-35,212,70,5,'#fff4d4ed',red,6);
-      label(g,0,3,'SEALED',54,red,'monospace');g.restore();
+      label(g,0,3,'SEALED',54,red,'monospace');
+      if(v.stars===31)for(let j=-2;j<=2;j++)star(g,j*32,-49,15,'#ffda42',blue,2.5);
+      g.restore();
     }
     g.restore();
   }
   return {start,draw,mark};
+}
+
+// A live, physical needle. The segmented arc goes amber while the motor winds.
+export function gauge(canvas,v,brake){
+  const c=canvas.getContext('2d');
+  c.clearRect(0,0,240,138);
+  place(c,120,117);
+  const speed=clamp(v.speed/336);
+  const col=brake?'#ff7958':v.spring?'#ffcb48':v.kick?'#68eaff':'#7beaca';
+  for(let i=0;i<=28;i++){
+    const a=PI+i*PI/28;
+    const r=i%4?93:83;
+    path(c,[[cos(a)*r,sin(a)*r],[cos(a)*106,sin(a)*106]],null,
+      i<=speed*28?i>=23?'#ff8457':col:'#475454',i%4?6:9);
+  }
+  const a=PI*(1+speed);
+  path(c,[[12*sin(a),-12*cos(a)],[cos(a)*98,sin(a)*98],[-12*sin(a),12*cos(a)]],'#ff7547');
+  box(c,-56,-44,112,59,8,'#0c1b22','#42565b',2);
+  label(c,0,-13,Math.round(v.speed),49,col,'Mono');
+  c.restore();
+}
+export function thumbnail(canvas,t){
+  const c=canvas.getContext('2d');
+  c.lineJoin=c.lineCap='round';c.scale(canvas.width/W,canvas.height/H);
+  const pts=t.line.map(q=>[q.x,q.y]);pts.push(pts[0]);
+  path(c,pts,null,blue,83);
+  path(c,pts,null,'#fff2bf',42);
+  if(t.bridge){
+    const r=t.bridge;
+    path(c,[[r.x,r.y],[r.x+r.dx*r.len,r.y+r.dy*r.len]],null,'#ba7e19',45);
+  }
+  t.stars.forEach(([x,y],j)=>dot(c,x,y,52,ink[j],paper,12));
 }

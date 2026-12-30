@@ -4,35 +4,47 @@ export const W=960,H=824,Hz=120, interval=6;
 export const ink=['#d12f2e','#263249','#1379cd','#e9a00c','#e44189'];
 export const courses=[
   {
-    name:'First Bell',hint:'Auto throttle. Steer with the arrows or A / D. Space brakes.',
-    goals:[10,13,19],width:78,seal:[496,414,123],
-    points:[[468,139],[668,145],[802,228],[830,389],[783,568],[638,666],[387,681],[215,620],[150,478],[162,287],[266,165]],
-    props:[['pencil',.727,-85,258,29,.13],['eraser',.28,86,106,49,-.05]],
+    name:'First Bell',hint:'Follow the stars. Straighten up after each one for a kick.',
+    goals:[8.75,11,16],width:78,seal:[492,417,134],
+    spills:[0,0,.584,0,0],
+    stars:[[655,201],[777,417],[459,635],[219,510],[305,210]],
+    points:[[468,139],[628,149],[769,237],[815,398],[752,571],[616,655],[398,679],[242,610],[165,475],[175,304],[290,176]],
+    props:[['pencil',.724,-83,244,29,.13],['eraser',.285,89,106,49,-.05]],
   },{
-    name:'Dog Ear',hint:'Cut close to the rubber. Brake before the folded corner.',
-    goals:[11.75,15,21],width:72,seal:[460,374,101],
-    points:[[431,127],[685,142],[822,236],[739,378],[786,475],[836,610],[695,693],[552,654],[445,547],[324,590],[188,604],[149,444],[201,229]],
-    props:[['eraser',.164,79,92,46,.1],['fold',.337,-64,138,65,-.2],['pencil',.684,86,124,30,-.04],['eraser',.835,-65,110,48,.3]]
+    name:'Dog Ear',hint:'Tap brake before the fold, then unwind the steering.',
+    goals:[9.85,13.75,20],width:69,seal:[486,329,117],
+    spills:[0,.405,0,0,.938],
+    stars:[[799,202],[783,547],[492,597],[187,603],[223,262]],
+    points:[[414,124],[681,128],[823,225],[701,380],[760,477],[838,628],[689,697],[535,651],[411,523],[310,600],[167,635],[142,462],[199,225]],
+    props:[['eraser',.17,71,99,48,.08],['fold',.337,-59,140,66,-.15],['pencil',.665,75,154,28,.03],['eraser',.835,-65,113,48,.25]]
   },{
-    name:'The Short Ruler',hint:'Line up the wooden ruler to cut across the bend.',
-    goals:[11.75,14.5,20],width:69,seal:[460,406,110],
-    points:[[417,132],[620,135],[821,191],[819,328],[793,463],[825,630],[685,688],[526,613],[361,699],[194,669],[163,535],[252,387],[163,260],[230,152]],
-    ruler:[1,4],props:[['eraser',.337,67,99,46,.28],['fold',.525,-70,132,58,.34],['pencil',.759,-61,172,26,.15]]
+    name:'The Short Ruler',hint:'Aim down the ruler. Brake before the eraser at the exit.',
+    goals:[10.25,13.75,20],width:65,seal:[493,342,122],
+    spills:[.166,0,.57,0,.919],
+    stars:[[630,194],[809,578],[516,557],[191,627],[188,261]],
+    points:[[389,129],[595,131],[829,167],[826,328],[788,446],[829,646],[693,700],[502,560],[342,688],[177,661],[153,533],[283,382],[153,265],[224,151]],
+    ruler:[1,4],props:[['eraser',.37,-56,112,48,.22],['fold',.53,-57,140,61,.23],['pencil',.758,-56,162,26,.11]]
   },{
-    name:'Double Margin',hint:'Brake early for the two hairpins. Turn tightly at low speed.',
-    goals:[14,17,23],width:66,seal:[511,423,82],
-    points:[[425,125],[678,124],[836,185],[785,311],[649,418],[742,508],[839,624],[705,686],[476,613],[304,698],[158,638],[195,499],[333,360],[203,305],[159,187],[255,130]],
-    props:[['pencil',.099,-61,165,25,.08],['fold',.24,74,115,61,.1],['eraser',.422,-56,92,46,.05],['eraser',.656,73,96,50,-.09],['pencil',.869,-60,116,24,-.06]]
+    name:'Double Margin',hint:'Brake in a straight line. Cut back late at each hairpin.',
+    goals:[12.6,16,22],width:62,seal:[478,451,58],
+    spills:[0,.30,.565,.70,0],
+    stars:[[804,185],[639,407],[480,615],[159,642],[181,202]],
+    points:[[427,129],[689,119],[837,182],[769,312],[604,406],[734,491],[838,629],[700,687],[477,585],[315,700],[146,650],[195,502],[361,380],[210,302],[145,189],[256,132]],
+    props:[['pencil',.097,-58,156,24,.08],['fold',.237,66,110,57,.08],['eraser',.423,-56,92,46,.05],['eraser',.642,64,96,47,-.09],['pencil',.875,-57,116,24,-.06]]
   },{
-    name:'Ink Blot',hint:'Wet ink steals grip. Take the ruler above the spill.',
-    goals:[13.5,16.5,22],width:64,seal:[467,379,83],
-    points:[[454,126],[671,136],[824,212],[758,335],[674,405],[817,540],[767,684],[633,644],[475,521],[317,675],[162,668],[169,511],[231,435],[157,305],[207,170]],
-    ruler:[8,11], props:[['ink',.128,23,120,66,.17],['pencil',.201,-62,135,25,.18],['fold',.31,-64,116,52,-.1],['eraser',.438,-61,111,46,.25],['ink',.614,-13,132,82,0],['eraser',.815,58,109,44,-.14]]
+    name:'Ink Blot',hint:'Skirt the purple puddles. Cut over the second one by ruler.',
+    goals:[11.4,15.25,22],width:60,seal:[449,317,105],
+    spills:[.194,0,.56,0,.909],
+    stars:[[805,240],[684,403],[485,523],[225,518],[167,278]],
+    points:[[451,130],[690,136],[833,210],[755,327],[650,410],[826,555],[780,694],[628,648],[473,506],[312,678],[157,666],[168,505],[259,422],[151,306],[217,160]],
+    ruler:[8,11], props:[['ink',.129,21,129,65,.17],['pencil',.194,-56,137,26,.18],['fold',.307,-56,106,54,-.1],['eraser',.447,-55,104,46,.25],['ink',.602,0,151,101,0],['eraser',.822,55,107,44,-.12]]
   },{
-    name:'Detention',hint:'Five points, one seal. Brake into the star and straighten on exit.',
-    goals:[12.75,15.5,21],width:62,seal:[498,416,96],
-    points:[[475,122],[585,188],[662,269],[831,286],[792,404],[688,486],[706,671],[586,663],[487,599],[305,698],[251,612],[268,476],[139,338],[207,259],[345,240]],
-    props:[['fold',.095,78,128,56,.24],['eraser',.193,-56,84,44,.23],['ink',.289,30,119,66,-.25],['pencil',.44,-54,129,23,-.22],['eraser',.595,76,90,44,.08],['fold',.739,-53,109,50,.2],['ink',.885,23,97,63,.12]]
+    name:'Detention',hint:'Five sharp points. Leave room for the last turn before the line.',
+    goals:[10.95,14,20],width:57,seal:[474,386,114],
+    spills:[.155,.353,.566,.764,.96],
+    stars:[[814,294],[698,668],[313,681],[151,342],[484,139]],
+    points:[[620,242],[830,270],[808,362],[679,477],[726,684],[645,688],[486,579],[290,707],[248,636],[267,463],[138,330],[182,265],[348,236],[471,111],[540,141]],
+    props:[['eraser',.084,-55,84,44,.23],['pencil',.327,-54,124,23,-.18],['eraser',.481,68,90,44,.08],['fold',.626,-52,109,50,.2]]
   }
 ];
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
@@ -74,10 +86,21 @@ export function build(index){
     const {x,y,a}=at(f*length,off);
     return {kind,x,y,a:a+tilt,w,h};
   });
-  const t={...course,index,line,length,at,props};
+  const t={...course,index,line,length,at,props,starRadius:34-2*index};
   if(course.ruler){
     const [a,b]=course.ruler.map(i=>line[corners[i]]);
     t.bridge={...segment(a,b),start:a.s,end:b.s,half:42};
+  }
+  // One target per attacking arm. Give the previous spill time to clear
+  // before the next wind-up, even where an exit crosses a sector boundary.
+  let last=0;
+  t.arms=[];
+  for(const [i,f] of course.spills.entries()){
+    if(!f)continue;
+    const start=Math.max(last,i*length/5),s=f*length;
+    const point=at(s,course.width-38);
+    last=s+70;
+    t.arms.push({...point,i,start,end:last,reach:Math.min(95,(s-start)*.5)});
   }
   return t;
 }
@@ -112,9 +135,14 @@ function locate(t,v){
   }
   return point;
 }
+// Distance, never wall time, drives the blot. The same position means
+// the same hazard in slow study, a rolling practice start and a timed lap.
+export function threat(t,v){
+  return t.arms.find(o=>v.best>=o.start&&v.best<o.end&&!(v.stars&(1<<o.i)));
+}
 export function car(t){
   return {...t.at(0),s:0,best:0,speed:0,heading:t.at(0).a,steer:0,wet:0,
-    ticks:0,hit:0,ruler:false,finished:false,splits:[],record:[],stride:interval};
+    ticks:0,hit:0,recoilX:0,recoilY:0,ruler:false,stars:0,spring:0,kick:0,contacts:0,snap:0,repelled:null,stain:0,finished:false,splits:[],record:[],stride:interval};
 }
 // Stationery uses rounded ends. Correct penetration along the contact normal
 // and slide along the edge, with a speed loss proportional to impact angle.
@@ -123,9 +151,17 @@ function bump(v,nx,ny,depth){
   const impact=-(nx*cos(v.heading)+ny*sin(v.heading));
   if(impact<=0)return;
   const edge=atan2(ny,nx)+(ny*cos(v.heading)>nx*sin(v.heading)?-1:1)*1.53;
-  if(!v.hit&&impact>.12){v.speed*=.83-.58*impact;v.hit=.23;}
-  v.heading+=angle(edge-v.heading)*.82;
-  v.speed=Math.max(0,v.speed-4*impact);
+  if(!v.hit&&impact>.075&&v.speed>28){
+    // The spring bumper leaves a little space to turn out of a crash.
+    // Resting against the rail is one contact, not another hit every tick.
+    const recoil=Math.min(145,v.speed*impact);
+    v.recoilX=recoil*nx;v.recoilY=recoil*ny;
+    v.speed*=.46-.34*impact;
+    v.hit=.23;v.contacts++;v.kick=v.spring=0;
+  }
+  // The rail scrubs speed but cannot steer the car through the corner.
+  v.heading+=angle(edge-v.heading)*.43;
+  v.speed=Math.max(0,v.speed-9*impact);
 }
 export function step(t,v,turn,brake){
   if(v.finished)return;
@@ -140,11 +176,27 @@ export function step(t,v,turn,brake){
   v.ticks++;
   v.hit=Math.max(0,v.hit-dt);v.wet=Math.max(0,v.wet-dt);
   v.steer+=(turn-v.steer)*.19;
-  const max=v.ruler?313:v.wet?148:235;
-  v.speed=brake?Math.max(0,v.speed-410*dt):v.speed>max?Math.max(max,v.speed-165*dt):Math.min(max,v.speed+151*dt);
-  v.a+=v.steer*dt*(3.45-1.62*clamp(v.speed/235));
-  v.heading+=angle(v.a-v.heading)*(v.wet?.038:.123);
-  v.x+=cos(v.heading)*v.speed*dt;v.y+=sin(v.heading)*v.speed*dt;
+  v.snap=Math.max(0,v.snap-dt);
+  v.stain=Math.max(0,v.stain-dt);
+  v.kick=Math.max(0,v.kick-dt);
+  if(v.spring>0){
+    v.spring=Math.max(0,v.spring-dt);
+    if(!turn&&!brake&&!v.wet&&Math.abs(v.steer)<.55){
+      v.spring=0;v.kick=.32;
+    }
+  }
+  if(brake||v.wet)v.kick=0;
+  const max=v.ruler?336:v.wet?159:v.kick?308:264;
+  const drive=v.hit?12:v.kick?390:181;
+  v.speed=brake?Math.max(0,v.speed-520*dt):v.speed>max?Math.max(max,v.speed-(v.wet?340:165)*dt):Math.min(max,v.speed+drive*dt);
+  // Front grip falls off at speed. Loading the nose on entry tightens the
+  // turning circle, then releasing the brake lets the car run wide again.
+  const load=clamp((v.speed-115)/149);
+  const lock=3.7-2.38*load**1.5;
+  v.a+=v.steer*dt*lock;
+  v.heading+=angle(v.a-v.heading)*(v.wet?.032:brake?.215:.124);
+  v.x+=(cos(v.heading)*v.speed+v.recoilX*v.hit/.23)*dt;
+  v.y+=(sin(v.heading)*v.speed+v.recoilY*v.hit/.23)*dt;
   for(const o of t.props){
     const dx=v.x-o.x,dy=v.y-o.y,c=cos(o.a),s=sin(o.a);
     const x=c*dx+s*dy,y=-s*dx+c*dy;
@@ -168,6 +220,21 @@ export function step(t,v,turn,brake){
   if(d>q.width-radius)bump(v,(q.x-v.x)/d,(q.y-v.y)/d,d-q.width+radius);
   v.s=q.s;
   v.best=Math.max(v.best,clamp(v.s,0,t.length));
+  // One optional star per colour. A roll back over the same star cannot
+  // recharge it. Crossing each sector still draws the seal even on a miss.
+  const sector=v.splits.length,bit=1<<sector;
+  if(!(v.stars&bit)&&!v.hit&&v.s>=sector*t.length/5){
+    const [x,y]=t.stars[sector];
+    if((v.x-x)**2+(v.y-y)**2<t.starRadius**2){
+      v.stars|=bit;v.spring=.72;
+      const arm=t.arms.find(o=>o.i===sector);
+      if(arm){v.repelled=arm;v.snap=.29;}
+    }
+  }
+  const arm=threat(t,v);
+  if(arm&&v.best>=arm.start+arm.reach&&(v.x-arm.x)**2+(v.y-arm.y)**2<32**2){
+    v.wet=.35;v.stain=.35;
+  }
   while(v.splits.length<5&&v.best>=t.length*(v.splits.length+1)/5)v.splits.push(v.ticks);
   v.finished=v.splits.length===5;
 }

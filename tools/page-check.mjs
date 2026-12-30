@@ -245,6 +245,15 @@ test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', asy
   const frame = page.frames().find(f => f.url().includes('/arcade/notebook-rally/'));
   await clean(frame, 'main');
   assert.equal(await overflow(frame), 0);
+  await game.locator('#study').click();
+  await game.locator('#sectors button').nth(3).click();
+  assert.equal(await game.locator('#delta').textContent(), 'Turn 4 / 5');
+  await clean(frame, 'main');
+  await game.locator('#go').click();
+  await game.locator('#go').press('p');
+  await game.locator('[data-act="notes"]').click();
+  await game.locator('#study').click();
+  assert.equal(await game.locator('#best').textContent(), '--:--.--');
   await game.locator('#go').click();
   await game.locator('#go').press('p');
   await game.locator('#modal').waitFor();
