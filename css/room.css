@@ -127,3 +127,13 @@
 .cr-slots[data-count="4"] [data-game="one-cell"] i { font-size:0 }
 [data-game="fatal-error"] { --label:#8bf9fe; --paint:#5531a2 }
 [data-game="fatal-error"] .cr-paper i::before { content:""; width:56%; height:76%; background:#fafced; filter:drop-shadow(.6cqw .45cqw #ff337c); clip-path:polygon(0 0,100% 60%,59% 60%,83% 92%,62% 100%,38% 67%,0 85%) }
+
+/* Five narrower retainers at the same height. Keep the number, title and pictogram legible. */
+.cr-slots[data-count="5"] { gap:1.5cqw; padding-top:26.5cqw }
+.cr-slots[data-count="5"] .cr-game-card { width:16cqw; height:42.5cqw; padding:4cqw .85cqw 5cqw }
+.cr-slots[data-count="5"] .cr-paper small { font:800 2.4cqw/1 "Saira Condensed",sans-serif; letter-spacing:0; white-space:normal }
+.cr-slots[data-count="5"] .cr-paper strong { max-width:100%; font-size:3.35cqw; line-height:1; text-wrap:balance }
+.cr-slots[data-count="5"] .cr-paper i { width:10cqw; height:10cqw; font-size:8cqw }
+.cr-slots[data-count="5"] [data-game="one-cell"] i { font-size:0 }
+[data-game="dispatch-55"] { --label:#ffe196; --paint:#af2721 }
+[data-game="dispatch-55"] .cr-paper i::before { content:""; width:78%; height:57%; background:linear-gradient(#ffd64d,#ff602b); clip-path:polygon(0 0,30% 0,50% 30%,70% 0,100% 0,50% 100%) }

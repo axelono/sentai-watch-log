@@ -188,13 +188,36 @@ export const JUNK = [
 ];
 
 // The only moving piece of the cabinet. Tiny previews on the CRT, no game or save loaded.
-export function paintAttract(g, seconds, bioman, rally, fatal) {
+export function paintAttract(g, seconds, bioman, rally, fatal, dispatch) {
   const start = (bioman ? 10 : 4) + (rally ? 5 : 0);
-  const t = seconds % (start + (fatal ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
+  const bay = start + (fatal ? 5 : 0);
+  const t = seconds % (bay + (dispatch ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
   const glitch = fatal && t >= start;
   const cell = bioman && t < 6, lap = rally && t >= (bioman ? 10 : 4);
   g.fillStyle = cell ? '#0b2929' : '#122536'; g.fillRect(0,0,94,56);
-  if (glitch) {
+  if (dispatch && t >= bay) {
+    // A rig crosses the river and the last red pin goes ice blue.
+    const u = Math.min(1, (t - bay) / 3.6);
+    const dot = (x,y,w,h,c) => { g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+    dot(0,0,94,56,'#05122d');dot(0,23,94,7,'#146492');
+    for (let i=0;i<5;i++) {
+      const x=6+i*18;
+      dot(x,14,2,30,'#488395');
+      for (const y of [17,44]) {
+        dot(x-6,y,16,2,'#579bb2');
+        for(let j=0;j<3;j++){
+          const h=6+(j*7+i*3)%8;
+          dot(x-5+j*5,y-h,4,h,'#216085');
+          dot(x-4+j*5,y-h+2,2,2,'#fee492');
+        }
+      }
+    }
+    dot(0,17,94,1,'#5f8fb4');dot(0,44,94,1,'#5f8fb4');
+    const pin=u<1?'#ff412b':'#7dffff';
+    dot(60,4,2,14,pin);dot(58,3,6,5,pin);
+    const x=Math.min(60,6+u*81),y=44-Math.max(0,u*81-54);
+    dot(x-5,y-5,11,6,'#ff4623');dot(x-1,y-7,4,2,'#fffb92');
+  } else if (glitch) {
     // The Glitch sprays pixels at the courier. One error catches a salvo.
     const u = t - start, x = 47 + 23*Math.sin(2*u), hero = 46 + 32*Math.cos(2.7*u);
     const dot = (x,y,w,h,c) => { g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
@@ -302,10 +325,10 @@ export function paintRack(g, count = 2) {
   box(g, 129, 25, 342, 76, 7, null, '#9d987e', 1.5);
   plate(27, 118, 546, 344, 17, '#423f34', '#151512', '#99947d');
   plate(34, 125, 532, 329, 12, '#0c0d0c', '#282922');
-  const span = count === 4 ? 63 : count === 3 ? 82 : 117;
-  for (const x of count === 4 ? [102, 234, 366, 498] : count === 3 ? [126, 300, 474] : [174, 426]) {
+  const span = count === 5 ? 49 : count === 4 ? 63 : count === 3 ? 82 : 117;
+  for (const x of count === 5 ? [90,195,300,405,510] : count === 4 ? [102, 234, 366, 498] : count === 3 ? [126, 300, 474] : [174, 426]) {
     plate(x - span, 139, span * 2, 299, 10, '#0d0e0b', '#303228', '#151613');
-    for (let i = -2; i <= 2; i++) plate(x + i * (count === 4 ? 22 : count === 3 ? 29 : 42) - 8, 157, 16, 263, 4, '#464739', '#1d201b');
+    for (let i = -2; i <= 2; i++) plate(x + i * (count === 5 ? 17 : count === 4 ? 22 : count === 3 ? 29 : 42) - 8, 157, 16, 263, 4, '#464739', '#1d201b');
     for (const side of [-1, 1]) for (const y of [178, 360]) {
       const a = x + side * (span + 3);
       plate(a - 7, y, 14, 56, 3, ...steel);
