@@ -1,3 +1,4 @@
+import {flows,facilities,power,station,hospital,airport} from './district.js';
 import {sites, bridges, units, eruption, present, needs, route, calls} from './dispatch.js';
 import {sheet, box, oval, poly, stroke, rigs, beasts, tints} from './models.js';
 
@@ -228,7 +229,7 @@ function monster(g,b,t,home,pitch,warning){
   const [at,site,e]=home?[0,9,0]:calls[coming?warning.id:last];
   if(!home&&!coming&&day-at>4)return;
   const [x,y]=nodes[site], side=x>480?-1:1;
-  const f=coming?1-(at-day)/6:1;
+  const f=coming?1-(at-day)/warning.lead:1;
   const alpha=home?1:coming?min(1,f*5):min(1,(at+4-day)*1.7);
   const size=min(home?235:174,(home?184:118)/Math.sqrt(pitch));
   const offset=min(119,42+size*.5);
@@ -269,7 +270,11 @@ function monster(g,b,t,home,pitch,warning){
   g.restore();
 }
 
-export function point(n){return nodes[n];}
+export function point(n,bridge=false){
+  if(!bridge)return nodes[n];
+  const [x]=mix(nodes[n],nodes[n+5],.5);
+  return [x+(n===9?-96:n===5?96:88),406];
+}
 function vehicle(g,u,b,t,pitch){
   if(!u.call&&!u.air&&u.to===null&&u.node===17)return;
   const [x,y]=nodes[u.node], c=units[u.id][2],flying=u.id===2;
@@ -278,7 +283,7 @@ function vehicle(g,u,b,t,pitch){
   const position=mix(start,dest,u.f);
   const path=[position,dest];
   if(u.call&&u.to!==null){
-    if(!flying)path.push(...route(u.to,u.call.site,b.closed,b.hazards).map(point));
+    if(!flying)path.push(...route(u.to,u.call.bridge?u.bank:u.call.site,b.closed,b.hazards).map(n=>nodes[n]));
     g.setLineDash([7,5]);g.lineDashOffset=-t*22;
     stroke(g,c,4,...path.flat());g.setLineDash([]);
   }
@@ -289,7 +294,9 @@ function vehicle(g,u,b,t,pitch){
     if(u.call&&u.id===0){
       stroke(g,'#a9ffff',3,px,py-12,px-6,y-67,x,y-35);
     }
-    if(u.call&&u.id===1){
+    if(u.call?.bridge){
+      stroke(g,c,4,px,py-8,...mix(nodes[u.call.site],nodes[u.call.site+5],.5));
+    }else if(u.call&&u.id===1){
       for(const d of [-4,4])stroke(g,'#57baff',5,px+d,py,x+12+d,y-64);
     }
     if(u.call&&flying){
@@ -365,6 +372,8 @@ export function projection(canvas){
     }
     g.rotate(t*.53);poly(g,'#8ffff619',0,0,380,0,349,-130);stroke(g,'#86faff83',1.8,0,0,380,0);g.restore();
     if(final)box(g,0,157,960,524,'#ff121d32');
+    if(b.time>=eruption)lava(g,b.time-eruption,t);
+    if(b.surge&&b.time<b.surge.until)tidal(g,b,t);
     if(b.wind>b.time)for(let i=0;i<26;i++){
       const x=(noise(i)*966+t*132)%1080-95,y=251+381*noise(i+80);
       stroke(g,'#bdacff97',1.65,x,y,x+56,y-17,x+75,y-19);
@@ -389,7 +398,10 @@ export function projection(canvas){
         }
       }
       if(damaged){stroke(g,'#ff924e',3,x-6,y-7,x+6,y+5);stroke(g,'#ff924e',3,x+6,y-7,x-6,y+5);}
+      if(!home&&facilities.has(i))lamp(g,x,y,i,b.offline.has(i),pitch);
+      if(b.burning.has(i)&&!c?.fire)burning(g,x+12,y-23,t,i);
       if(!c||c.incoming)continue;
+      if(c.fire&&c.front&&!c.jumped&&!c.break)embers(g,c,b.time,t);
       if(c.element===2&&c.road)surge(g,x,y-13,t);
       if(c.element===3&&b.time<b.wind)funnel(g,x-41,y-12,t);
       if(c.tower)stroke(g,'#ffba51',3,x+3,y-60,x-9,y-34,x+6,y-37,x-6,y-17);
@@ -403,8 +415,35 @@ export function projection(canvas){
         box(g,xx-1,yy-1,7,10,navy);box(g,xx,yy,5,8,gold);box(g,xx+1,yy-3,3,3,'#fee6b9');
       }
     }
+    for(const hit of b.impacts){
+      for(const n of [hit.site,...hit.targets]){
+        const [x,y]=nodes[n],f=(b.time-hit.time)/2.5;
+        g.save();g.globalAlpha=1-f;
+        light(g,x,y-30,74,'#ffac34');
+        for(let j=0;j<14;j++){
+          const a=j*2.4,r=(34+noise(j)*65)*f;
+          box(g,x+cos(a)*r,y-40+sin(a)*r-50*f+66*f*f,5,6,j%2?hot:gold);
+        }
+        g.restore();
+      }
+    }
     for(const [n] of b.closed){
       const [x,y]=mix(nodes[n],nodes[n+5],.51);
+      const job=b.repairs.get(n);
+      if(job){
+        const f=1-job.left/job.limit;
+        stroke(g,'#feb14b',2,x,y,...point(n,true));
+        box(g,x-17,y-26,34,52,sea);
+        for(let j=0;j<10;j++){
+          const dy=y+(j<5?j-5:9-j)*5;
+          if(j%5<5*f)box(g,x-14,dy,28,4,ice);
+        }
+        if(f&&present(b,job,1)&&present(b,job,3)){
+          light(g,x,y,40,'#61efff');
+          for(let j=0;j<8;j++)box(g,x-16+j*5,y-27*noise(j+floor(t*8)),3,5,gold);
+        }
+        continue;
+      }
       box(g,x-15,y-14,30,28,'#081425');
       for(const s of [-1,1])stroke(g,'#ff513a',6,x-s*10,y-10,x+s*10,y+10);
     }
@@ -413,6 +452,7 @@ export function projection(canvas){
     if(warning&&!home)monster(g,b,t,false,pitch,warning);
     g.imageSmoothingEnabled=false;
     for(const u of b.team)vehicle(g,u,b,t,pitch);
+    if(!home)for(const c of b.active)teamwork(g,b,c,t);
     if(home){
       g.fillStyle=ramp(g,0,271,'#01062280','#01032299','#01072100');g.fillRect(0,0,960,271);
       for(const c of b.active){
@@ -423,4 +463,90 @@ export function projection(canvas){
     }else for(const c of b.active)beacon(g,c,focus,unit,t);
     tableRim(g);
   };
+}
+
+// Moving fronts are clocked by the simulation. The warning line ends
+// over the exact building that will catch, even under reduced motion.
+function embers(g,c,time,t){
+  const [x,y]=nodes[c.site],f=max(0,min(1,1-(c.front.at-time)/c.front.delay));
+  for(const n of c.front.sites){
+    const [tx,ty]=nodes[n];
+    const loc=u=>[x+(tx-x)*u,y-44+(ty-y)*u-sin(u*PI)*51];
+    g.setLineDash([6,6]);g.strokeStyle=gold;g.lineWidth=2;
+    g.beginPath();for(let j=0;j<=25;j++)g.lineTo(...loc(j/25));
+    g.stroke();g.setLineDash([]);
+    for(let j=0;j<12;j++){
+      const [a,d]=loc(max(0,f-.009*j));
+      box(g,a-5+sin(j+t*4)*4,d-3,7,7,j%2?hot:gold);
+    }
+    const [a,d]=loc(f);light(g,a,d,28,'#ff761b');
+    oval(g,a,d,5,5,'#fff5a5');
+    stroke(g,hot,3,tx-9,ty-58,tx,ty-44,tx+9,ty-58);
+  }
+}
+function teamwork(g,b,c,t){
+  if(c.incoming)return;
+  const [x,y]=nodes[c.site];
+  if(c.break){
+    for(let i=0;i<12;i++)box(g,x-63+i*11,y-29,8,5,i%2?gold:hot);
+  }
+  if(present(b,c,1)&&present(b,c,0)){
+    for(let j=0;j<3;j++)stroke(g,ice,2,x+36,y-35,x+24,y-78-j*5,x-6,y-49);
+    light(g,x,y-52,36,'#7ee7ffba');
+  }
+  if(!c.fire&&!c.road&&!b.offline.has(hospital)&&present(b,c,4)&&present(b,c,2)){
+    const u=(t*1.4)%1,px=x+45-11*u,py=y+5-u*66;
+    box(g,px-9,py-7,18,14,'#fdf2d9');
+    box(g,px-2,py-5,4,10,hot);box(g,px-5,py-2,10,4,hot);
+  }
+}
+function lamp(g,x,y,i,dead,pitch){
+  const hue=dead?'#ff774e':'#73fff1';
+  g.save();g.translate(x+48,y-54);g.scale(1/Math.sqrt(pitch),Math.sqrt(pitch));
+  light(g,0,0,26,hue+'aa');
+  box(g,-14,-14,28,28,navy);box(g,-12,-12,24,24,hue);
+  if(i===power)poly(g,navy,-2,-10,-9,2,-1,2,-4,10,9,-2,1,-2,5,-10);
+  else if(i===hospital){box(g,-3,-9,6,18,navy);box(g,-9,-3,18,6,navy);}
+  else if(i===station)poly(g,navy,0,-10,8,1,5,8,-5,8,-8,1,-5,-5,-4,0);
+  else if(i===airport)stroke(g,navy,4,-6,-8,-6,8,-6,0,6,0,6,8,6,-8);
+  else for(let j=-5;j<=5;j+=5)stroke(g,navy,3,-9,j,-5,j-2,2,j+1,9,j-2);
+  if(dead)stroke(g,'#fff4bd',4,-12,-12,12,12);
+  g.restore();
+}
+function tidal(g,b,t){
+  const elapsed=b.time-b.surge.start,depth=b.surge.breached?min(1,elapsed/4):0;
+  for(let j=0;j<13;j++){
+    const x=j*80,y=419+depth*194+sin(j*4+t*3)*5;
+    box(g,x,415,81,y-412,'#149eed56');
+    for(let k=0;k<5;k++)box(g,x+noise(k+j)*54,419+depth*((k*47+t*37)%192),22,2,'#b9fffdb4');
+    if(j%2===0)surge(g,x,y,t);
+  }
+}
+// Irregular glowing fissures join successive evacuation sites. Reuse
+// their actual arrival times so no front can outrun a pin's countdown.
+function lava(g,elapsed,t){
+  const drawn=new Set();
+  for(const path of flows){
+    let from=[480,100],start=0;
+    for(const [site,at] of path){
+      if(elapsed<=start)break;
+      const end=nodes[site],f=min(1,(elapsed-start)/(at-start));
+      if(!drawn.has(site)){
+        const points=[];
+        for(let j=0;j<=16*f;j++){
+          const [x,y]=mix(from,end,j/16);
+          points.push(x+sin(j*3.9)*7,y+(noise(j*13)-.5)*11);
+        }
+        const [x,y]=mix(from,end,f);
+        points.push(x,y);
+        stroke(g,'#44102f',23,...points);stroke(g,'#dc3422',16,...points);
+        stroke(g,'#ff8e21',9,...points);
+        g.setLineDash([10,14]);g.lineDashOffset=-t*35;
+        stroke(g,'#fff698',4,...points);g.setLineDash([]);
+        if(f<1)light(g,x,y,54,'#ff6a0fe0');
+        drawn.add(site);
+      }
+      from=end;start=at;
+    }
+  }
 }

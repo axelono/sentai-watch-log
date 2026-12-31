@@ -1,4 +1,5 @@
 import {City,calls,incident,units,shift,sites,eruption,elements,working,letter,clock,needs,directive,population} from './dispatch.js';
+import {facilities,losses} from './district.js';
 import {point,projection} from './city.js';
 import {rigs} from './models.js';
 import {unlock,fx} from '../short-circuit/audio.js';
@@ -49,12 +50,13 @@ function order(i,c){
   const previous=city.team[i].call;
   city.order(i,c);play('enter');
   chosen=null;focus=c;
-  if(previous&&i===1)say(sites[previous.site]+' · Support withdrawn');
+  if(previous&&previous.tower&&i===1)say(sites[previous.site]+' · Support withdrawn');
 }
 function selectUnit(i){
   if(!live||modal.open)return;
   msgUntil=0;
-  if(focus||city.active.length===1)order(i,focus||city.active[0]);
+  const target=focus||(city.active.length===1?city.active[0]:null);
+  if(target&&(focus||needs(target,i)))order(i,target);
   else{chosen=i===chosen?null:i;play('turn');}
   update();draw();
 }
@@ -65,7 +67,7 @@ function selectCall(c){
   else{
     // A tap on the already lit first beacon should still let the next
     // switch send its crew, even if the player missed the auto-selection.
-    focus=c===focus&&city.active.length>1?null:c;
+    focus=c===focus&&city.targets.length>1?null:c;
     play('turn');
   }
   update();draw();
@@ -88,17 +90,19 @@ function card(c){
   if(!el){
     el=document.createElement('button');el.className='call';
     el.innerHTML='<strong>'+letter(c.slot)+'</strong><time></time><i aria-hidden="true"></i><span class="sr"></span>';
-    const [x,y]=point(c.site);
+    const [x,y]=point(c.site,c.bridge);
+    if(c.bridge)el.classList.add('bridge');
+    else if(c.site>=10)el.classList.add('south');
     el.style.left=(x/960*100)+'%';el.style.top=(y/720*100)+'%';
-    el.title=sites[c.site];
+    el.title=c.bridge?'Repair bridge '+letter(c.slot):sites[c.site];
     el.setAttribute('aria-keyshortcuts',letter(c.slot));el.onclick=()=>selectCall(c);
     $('calls').append(el);radio.set(c,el);
   }
   const seconds=Math.ceil(c.incoming?c.start-city.time:c.left);
-  const stamp=(c.incoming?'−':'')+seconds+'s';
+  const stamp=c.bridge?Math.ceil(c.left)+'s':(c.incoming?'−':'')+seconds+'s';
   if(el.querySelector('time').textContent!==stamp)el.querySelector('time').textContent=stamp;
   const details=el.querySelector('.sr');
-  const name=sites[c.site]+', '+(c.incoming?'incoming '+elements[c.element]+', ':'')+c.remaining+' left, '+directive(city,c);
+  const name=c.bridge?'Bridge repair, '+directive(city,c):sites[c.site]+', '+(c.incoming?'incoming '+elements[c.element]+', ':'')+c.remaining+' left, '+directive(city,c);
   if(details.textContent!==name)details.textContent=name;
   el.classList.toggle('incoming',c.incoming);
   const lamps=units.map(([, ,color],i)=>{
@@ -110,26 +114,27 @@ function card(c){
   const lights=el.querySelector('i');
   if(el.lamps!==lamps){el.lamps=lamps;lights.innerHTML=lamps;lights.hidden=!lamps;}
   el.setAttribute('aria-pressed',focus===c);
-  el.classList.toggle('urgent',c.left<9);
+  el.classList.toggle('urgent',!c.bridge&&c.left<9);
   el.classList.toggle('match',chosen!==null&&needs(c,chosen));
   el.style.setProperty('--progress',100*c.left/c.limit+'%');
 }
 function update(){
   write('time',clock(shift-city.time));write('saved',('00'+city.saved).slice(-3));
   if(!live)return;
-  const {time,active}=city;
+  const {time,targets:active}=city;
   if(focus&&!active.includes(focus)){focus=null;msgUntil=0;}
   for(const [c,el] of radio)if(!active.includes(c)){el.remove();radio.delete(c);}
   active.forEach(card);
   if(time>=msgUntil){
-    const c=focus||active[0];
+    const c=focus||city.active[0]||active[0];
     const hint=chosen!==null?units[chosen][0]+' · Choose beacon':!c?'All clear':
+      c.bridge?'Bridge '+letter(c.slot)+' · '+directive(city,c):
       letter(c.slot)+' '+sites[c.site]+' · '+(c.incoming?elements[c.element]:c.remaining+' left')+' · '+directive(city,c);
     write('hint',hint);
   }
   for(const [i,u] of city.team.entries()){
     const btn=team[i],c=u.call;
-    const action=!c?'Ready':u.to!==null?'Move':!working(city,c,i)?'Wait':['Hose','Hold','Lift','Dig','Evac'][i];
+    const action=!c?'Ready':u.to!==null?'Move':c.bridge?(working(city,c,i)?'Fix':'Wait'):!working(city,c,i)?'Wait':['Hose','Hold','Lift','Dig','Evac'][i];
     const text=c?action+' '+letter(c.slot):action;
     const status=btn.querySelector('small');
     if(status.textContent!==text)status.textContent=text;
@@ -139,10 +144,17 @@ function update(){
   }
 }
 function process(){
-  for(const {type,c} of city.events){
+  for(const {type,c,site} of city.events){
+    if(type==='offline'){say(facilities.get(site)+' lost · '+losses.get(site));play('fault');}
+    if(type==='online'){say(facilities.get(site)+' back online');play('dock');}
+    if(type==='repaired'){say('Bridge reopened');play('dock');}
+    if(type==='collapse'){say('Bridge out · Brace + Dozer');play('fault');}
+    if(type==='overflow'){say('Floodwater across south bank');play('storm');}
+    if(type==='break'){say(sites[c.site]+' · Firebreak cut');play('cap');}
+    if(type==='blast'){say(sites[c.site]+' · Fire jumped');play('storm');}
     if(type==='eruption'){say('Caldera breach · Final minute',3);play('storm');}
     if(type==='forecast'){
-      play('enter');write('radio',elements[c.element]+' at '+sites[c.site]+' in six seconds');
+      play('enter');write('radio',elements[c.element]+' at '+sites[c.site]+' in '+c.lead+' seconds');
     }
     if(type==='alarm'){
       play('boost');
@@ -206,6 +218,8 @@ function dawn(){
 }
 function manual(){
   if(modal.open)return;
+  const lost=[...city.offline].map(n=>facilities.get(n)+' · '+losses.get(n));
+  write('services',lost.length?'Offline — '+lost.join(' / '):'All five facilities online');
   write('book',live?'Shift paused':'Field manual');write('back',live?'Resume':'Back');
   $('exit').hidden=!live;modal.showModal();modal.querySelector('.pages').scrollTop=0;
   $('back').focus({preventScroll:true});
@@ -224,7 +238,7 @@ document.addEventListener('keydown',e=>{
   }
   if(modal.open||!live)return;
   if(/^[1-5]$/.test(k))selectUnit(+k-1);
-  if(/^[a-f]$/.test(k))selectCall(city.active.find(c=>letter(c.slot)===k.toUpperCase()));
+  if(/^[a-f789]$/.test(k))selectCall(city.targets.find(c=>letter(c.slot)===k.toUpperCase()));
 });
 function suspend(){if(live)manual();}
 window.addEventListener('blur',suspend);

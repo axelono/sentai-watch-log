@@ -158,6 +158,22 @@ dd{margin:0 0 .5em}
  .call i{padding:1px 2px}
 }
 @container (max-height:244px) and (min-width:411px){
+ .call:not(.bridge) time{font-size:11px;padding:1px}
  .call{min-height:24px;padding:0;transform:translate(-50%,-50%);font-size:14px}
  .call i{bottom:-1px;left:48%;padding:1px}
+}
+.call.bridge{flex-direction:row;transform:translate(-50%,-50%);min-width:32px;min-height:32px;--ring:#79caff;--mid:#154d8b;font-size:clamp(14px,3.4cqh,23px)}
+.call.bridge strong{border-radius:3px;border-block:3px solid #ffc84b;line-height:1}
+.call.bridge time{display:none}
+.call.bridge i{position:absolute;bottom:0;left:50%;transform:translateX(-50%)}
+.call.bridge[aria-pressed=true] i{display:none}
+@container (max-height:360px){
+ .call.bridge{min-height:24px;min-width:26px;font-size:13px}
+}
+/* Leave a clear lane between the north and south banks for repairs. */
+@container (max-width:480px) and (min-height:391px){
+ .call.south{transform:translate(-50%,-55%)}
+}
+@container (max-width:410px) and (max-height:390px){
+ .call.south{transform:translate(-50%,-55%)}
 }

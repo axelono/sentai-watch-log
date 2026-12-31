@@ -4,6 +4,8 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 
 ## Decision log
 
+- 2026-12-31 — Dispatch 55 links facilities, chain reactions, paired crews and the volcanic evacuation across one shift.
+
 - 2026-12-31 — GoGoFive closes the cabinet lineup with Dispatch 55. Manage the five crews from the miniature city in the hangar. The advanced sample now starts at Timeranger.
 
 - 2026-12-31 — The Glitch takes over CD Player, Mines, Defrag and Solitaire. Interrupting them costs window cover. Later takeovers pair programs.
