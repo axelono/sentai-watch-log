@@ -101,20 +101,41 @@ test('Dispatch 55: no missed calls or overlapping shortcuts, even if the dispatc
   assert.equal(b.time,shift);
 });
 
-test('Dispatch 55: an achievable perfect shift, one order at a time, with no bonus points',()=>{
-  // A route through the authored night. Each digit chooses road, air or
-  // both for a call. The dispatcher only reacts to currently visible pins.
-  const plan='0010010102010001020100112022220101201022';
+// Each digit picks a transport order for one visible call. Both policies
+// can stage on forecasts and issue at most one idle-crew order per 1.5s.
+const plan='0010010102230234220424320424025101501022';
+const transports=[[3,4],[2],[3,4,2],[4,2],[2,3,4],[4]];
+function playShift(planned,protectGate){
   const b=new City();
   while(!b.done){
-    dispatch:for(const c of b.active){
-      const transport=[[3,4],[2],[3,4,2]][plan[c.id]];
+    const visible=[...b.active];
+    // When Temple and Floodgate overlap, evacuate the gate before the surge.
+    const urgent=visible.findIndex(c=>c.site===gate&&c.start===256);
+    if(protectGate&&urgent>0)visible.unshift(visible.splice(urgent,1)[0]);
+    dispatch:for(const c of visible){
+      const assigned=b.team[2].call===c||b.team[4].call===c;
+      const rescue=assigned?[]:c.road?[2,4]:[4,2];
+      const transport=planned?transports[plan[c.id]]:[...(c.road?[3]:[]),...rescue];
       for(const i of [0,1,...transport]){
         if(!b.team[i].call&&b.order(i,c))break dispatch;
       }
     }
-    b.advance(.9);
+    b.advance(1.5);
   }
+  return b;
+}
+
+test('Dispatch 55: staging and triage beat oldest-first at the same cadence',()=>{
+  const greedy=playShift(false,false);
+  assert.ok(greedy.history.filter(c=>c.start<149).every(c=>!c.remaining));
+  assert.ok(greedy.offline.has(power));
+  assert.ok(greedy.events.some(e=>e.type==='overflow'));
+  const b=playShift(true,true);
+  assert.ok(b.saved-greedy.saved>=50);
+  assert.equal(b.offline.size,0);
+  const delayed=playShift(true,false);
+  assert.ok(delayed.offline.has(gate));
+  assert.ok(delayed.saved<b.saved);
   assert.equal(b.cleared,calls.length);
   assert.equal(b.saved,population);
   assert.ok(!b.active.length);
