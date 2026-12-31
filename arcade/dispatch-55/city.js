@@ -444,8 +444,8 @@ export function projection(canvas){
         }
         continue;
       }
-      box(g,x-15,y-14,30,28,'#081425');
-      for(const s of [-1,1])stroke(g,'#ff513a',6,x-s*10,y-10,x+s*10,y+10);
+      box(g,x-20,y-19,40,38,'#081425');
+      for(const s of [-1,1])stroke(g,'#ff634a',8,x-s*13,y-13,x+s*13,y+13);
     }
     monster(g,b,t,home,pitch);
     const warning=b.active.find(c=>c.incoming);
@@ -461,6 +461,13 @@ export function projection(canvas){
         oval(g,x,y,16,6,hot);
       }
     }else for(const c of b.active)beacon(g,c,focus,unit,t);
+    // The striped chevrons mean a real travel penalty, even without a call.
+    if(!home)for(const n of b.hazards){
+      const [x,y]=nodes[n],color=b.lava.has(n)?gold:'#ff795c';
+      const xx=b.active.some(c=>c.site===n)?x+(n%5===0?64:-64):x;
+      box(g,xx-20,y-16,40,32,navy);
+      for(const dx of [-10,6])stroke(g,color,6,xx+dx-5,y-10,xx+dx+4,y,xx+dx-5,y+10);
+    }
     tableRim(g);
   };
 }

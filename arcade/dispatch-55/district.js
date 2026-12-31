@@ -53,7 +53,7 @@ export function flood(b,now){
   const breached=b.offline.has(gate);
   b.surge={start:now,until:now+(breached?24:7),breached};
   if(breached){
-    for(const c of b.active)if(!c.incoming&&c.site>=10)c.road=Math.max(c.road,5);
+    for(const c of b.active)if(!c.incoming&&c.site>=10){c.flooded=true;c.road=Math.max(c.road,5);}
     b.events.push({type:'overflow'});
   }
 }

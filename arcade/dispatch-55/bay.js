@@ -1,3 +1,4 @@
+import {evacuation,readyCue,briefing,obstacles,responseGroups} from './briefing.js';
 import {City,calls,incident,units,shift,sites,eruption,elements,working,letter,clock,needs,directive,population} from './dispatch.js';
 import {facilities,losses} from './district.js';
 import {point,projection} from './city.js';
@@ -38,7 +39,7 @@ const team=units.map(([name,role,col],i)=>{
   btn.onclick=()=>selectUnit(i);
   $('team').append(btn);return btn;
 });
-const radio=new Map();
+const radio=new Map(),justReady=readyCue();
 function say(text,seconds=2){
   write('hint',text);write('radio',text);msgUntil=city.time+seconds;
 }
@@ -85,6 +86,28 @@ function tap(e){
   else{focus=null;chosen=null;msgUntil=0;update();draw();}
 }
 canvas.addEventListener('click',tap);
+const symbols={
+  Fire:['#ff714a','M10 1Q19 9 17 14A8 7 0 0 1 3 12L5 6L8 10Z'],
+  Tower:['#7dccff','M1 20V17H3L7 3H11L12 0H15L14 3H19L15 17H18V20ZM10 5L9 8H14L15 5ZM9 9L8 12H13L14 9ZM8 13L7 16H12L13 13Z'],
+  Rubble:['#ffd353','M1 17L3 10H9L10 17ZM11 17L12 12L17 10L19 17ZM6 8L9 2L15 4L16 8Z'],
+  Flood:['#69efff','M1 6L6 3L14 6L19 3V7L14 10L6 7L1 10ZM1 13L6 10L14 13L19 10V14L14 17L6 14L1 17Z']
+};
+function badges(el,c){
+  const labels=obstacles(c),key=labels.join(' + ');
+  if(el.dataset.blocks!==key){
+    el.dataset.blocks=key;
+    el.querySelector('.blocks').innerHTML=labels.map(label=>{
+      const [color,d]=symbols[label];
+      return '<svg viewBox="0 0 20 20" fill="'+color+'"><path fill-rule="evenodd" d="'+d+'"/></svg>';
+    }).join('');
+  }
+}
+function crewLights(c){
+  const {required,access,state}=responseGroups(city,c);
+  const lamp=i=>'<span class="'+state(i)+'" style="color:'+units[i][2]+'"></span>';
+  const safety=required.length?'<b>'+required.map(lamp).join('')+'</b>':'';
+  return safety+lamp(2)+'/'+access.map(lamp).join('+');
+}
 function card(c){
   let el=radio.get(c);
   if(!el){
@@ -94,23 +117,28 @@ function card(c){
     if(c.bridge)el.classList.add('bridge');
     else if(c.site>=10)el.classList.add('south');
     el.style.left=(x/960*100)+'%';el.style.top=(y/720*100)+'%';
+    if(!c.bridge){
+      el.insertAdjacentHTML('beforeend','<span class="blocks" aria-hidden="true"></span>');
+      if(c.site%5===4)el.classList.add('east');
+      if(c.site===15||c.site===19)el.classList.add('corner');
+    }
     el.title=c.bridge?'Repair bridge '+letter(c.slot):sites[c.site];
     el.setAttribute('aria-keyshortcuts',letter(c.slot));el.onclick=()=>selectCall(c);
     $('calls').append(el);radio.set(c,el);
   }
+  if(!c.bridge)badges(el,c);
   const seconds=Math.ceil(c.incoming?c.start-city.time:c.left);
   const stamp=c.bridge?Math.ceil(c.left)+'s':(c.incoming?'−':'')+seconds+'s';
   if(el.querySelector('time').textContent!==stamp)el.querySelector('time').textContent=stamp;
+  const rescue=evacuation(city,c);
+  if(el.dataset.rescue!==rescue)el.dataset.rescue=rescue;
   const details=el.querySelector('.sr');
-  const name=c.bridge?'Bridge repair, '+directive(city,c):sites[c.site]+', '+(c.incoming?'incoming '+elements[c.element]+', ':'')+c.remaining+' left, '+directive(city,c);
-  if(details.textContent!==name)details.textContent=name;
+  const name=c.bridge?'Bridge repair, '+directive(city,c):sites[c.site]+', '+el.dataset.blocks+', '+(c.incoming?'incoming '+elements[c.element]+', ':'')+c.remaining+' left, '+directive(city,c);
+  const description=rescue==='waiting'?name+', evacuation needed':name;
+  if(details.textContent!==description)details.textContent=description;
   el.classList.toggle('incoming',c.incoming);
-  const lamps=units.map(([, ,color],i)=>{
-    if(!needs(c,i)||city.team[i].call===c)return '';
-    if((i===4||i===2)&&(city.team[2].call===c||city.team[4].call===c))return '';
-    if(i===3&&city.team[2].call===c)return '';
-    return '<span style="background:'+color+'"></span>';
-  }).join('');
+  const lamps=c.bridge?[1,3].map(i=>city.team[i].call===c?'':
+    '<span style="background:'+units[i][2]+'"></span>').join(''):crewLights(c);
   const lights=el.querySelector('i');
   if(el.lamps!==lamps){el.lamps=lamps;lights.innerHTML=lamps;lights.hidden=!lamps;}
   el.setAttribute('aria-pressed',focus===c);
@@ -118,6 +146,7 @@ function card(c){
   el.classList.toggle('match',chosen!==null&&needs(c,chosen));
   el.style.setProperty('--progress',100*c.left/c.limit+'%');
 }
+let lastBrief;
 function update(){
   write('time',clock(shift-city.time));write('saved',('00'+city.saved).slice(-3));
   if(!live)return;
@@ -125,17 +154,32 @@ function update(){
   if(focus&&!active.includes(focus)){focus=null;msgUntil=0;}
   for(const [c,el] of radio)if(!active.includes(c)){el.remove();radio.delete(c);}
   active.forEach(card);
-  if(time>=msgUntil){
-    const c=focus||city.active[0]||active[0];
-    const hint=chosen!==null?units[chosen][0]+' · Choose beacon':!c?'All clear':
-      c.bridge?'Bridge '+letter(c.slot)+' · '+directive(city,c):
-      letter(c.slot)+' '+sites[c.site]+' · '+(c.incoming?elements[c.element]:c.remaining+' left')+' · '+directive(city,c);
-    write('hint',hint);
+  const target=focus||(active.length===1?active[0]:null);
+  let arrivals={};
+  if(target&&!target.bridge&&chosen===null){
+    const c=target;
+    // Refresh once per second and immediately on orders or changed hazards.
+    const key=[Math.floor(time),...obstacles(c),...city.hazards,'closed',...city.closed.keys(),'crews',...city.team.map(u=>u.call?.slot),...city.offline].join('/');
+    if(lastBrief?.call!==c||lastBrief.key!==key){
+      lastBrief={call:c,key,...briefing(city,c)};
+    }
+    arrivals=lastBrief.arrivals;
+    const [action,options,slow]=lastBrief.lines;
+    write('hint',[letter(c.slot)+' '+sites[c.site],c.remaining+' left',...(obstacles(c).length?obstacles(c):c.incoming?[elements[c.element]]:[])].join(' · '));
+    write('action',action||directive(city,c));
+    write('options',options);
+    write('delay',slow?'Slower · '+slow:time<msgUntil?$('radio').textContent:'');
+  }else{
+    for(const id of ['action','options','delay'])write(id,'');
+    if(time>=msgUntil)write('hint',chosen!==null?units[chosen][0]+' · Choose beacon':
+      target?'Bridge '+letter(target.slot)+' · '+directive(city,target):active.length?'Tap a beacon for rescue times':'All clear');
   }
   for(const [i,u] of city.team.entries()){
     const btn=team[i],c=u.call;
-    const action=!c?'Ready':u.to!==null?'Move':c.bridge?(working(city,c,i)?'Fix':'Wait'):!working(city,c,i)?'Wait':['Hose','Hold','Lift','Dig','Evac'][i];
-    const text=c?action+' '+letter(c.slot):action;
+    const ready=justReady(u,time);
+    btn.classList.toggle('released',ready);
+    const action=u.to!==null?'Move':!c?'Ready':c.bridge?(working(city,c,i)?'Fix':'Wait'):!working(city,c,i)?'Wait':['Hose','Hold','Lift','Dig','Evac'][i];
+    const text=ready?'Ready!':c?action+' '+letter(c.slot):u.to===null&&arrivals[i]?'~'+arrivals[i]+'s':action;
     const status=btn.querySelector('small');
     if(status.textContent!==text)status.textContent=text;
     btn.setAttribute('aria-pressed',chosen===i);
@@ -174,11 +218,13 @@ function fit(){
   draw();
 }
 function mode(name){
+  for(const id of ['action','options','delay'])write(id,'');
   live=name==='live'; home=name==='home';panel.dataset.mode=name;
   $('menu').hidden=live;$('pause').hidden=!live;
   $('title').hidden=!home;
   for(const [i,btn] of team.entries()){
     btn.disabled=!live;
+    btn.classList.remove('released');
     if(!live){
       btn.classList.remove('needed');btn.removeAttribute('aria-pressed');
       btn.querySelector('small').textContent=units[i][1];

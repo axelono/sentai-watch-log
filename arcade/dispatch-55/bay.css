@@ -177,3 +177,57 @@ dd{margin:0 0 .5em}
 @container (max-width:410px) and (max-height:390px){
  .call.south{transform:translate(-50%,-55%)}
 }
+
+/* Keep the live readout fixed so the map never shifts under a tap. */
+#console[data-mode=live]{grid-template-rows:clamp(44px,8dvh,75px) 1fr clamp(68px,10dvh,108px) clamp(76px,16dvh,155px)}
+[data-mode=live] #wire{font:700 clamp(12px,min(3.6vw,1.88dvh),20px)/1.23 system-ui;text-align:center}
+[data-mode=live] #wire b{display:none}
+#briefing>span{display:block}
+#action{color:#ffdb84}
+#options{white-space:pre;color:#92ffce;font-variant-numeric:tabular-nums}
+#delay{color:#ffac99}
+.blocks{position:absolute;left:calc(50% + .86em);top:0;display:grid;pointer-events:none}
+.east .blocks{left:auto;right:calc(50% + .86em)}
+.blocks svg{width:clamp(13px,4cqw,22px);background:#051025;border-radius:3px}
+@media(max-height:450px) and (min-aspect-ratio:11/10){
+ #console[data-mode=live]{grid-template-rows:37px 1fr 44px 54px}
+ #briefing{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+}
+@container (max-height:390px) and (min-width:411px){
+ .call .blocks{left:auto;right:100%;top:0}
+ .blocks svg{width:13px}
+}
+
+/* Separate safety prerequisites beside the letter from evacuation choices
+   below the clock. Keep both inside the existing beacon interaction. */
+.call:not(.bridge) i{font:900 clamp(10px,2.8cqw,16px)/1 system-ui;align-items:center;gap:1px;color:white;pointer-events:none;padding:1px 2px}
+.call:not(.bridge) i span{display:grid;place-items:center;width:.8em;height:.8em;background:currentColor;border-radius:2px}
+.call:not(.bridge) i .busy{background:none;border:2px solid currentColor}
+.call:not(.bridge) i .here:after{content:"";width:.26em;height:.5em;border:solid #061020;border-width:0 .19em .19em 0;transform:translateY(-10%) rotate(45deg)}
+.call i b{position:absolute;right:calc(50% + .85em);top:0;display:grid;gap:2px;background:#09121f;border-radius:3px;padding:2px;font-size:inherit}
+.call.east i b{right:auto;left:calc(50% + .85em)}
+@container (min-height:391px) or (max-width:410px){
+ .call i b{right:calc(50% + clamp(12px,4.5cqw,25px))}
+ .call.east i b{left:calc(50% + clamp(12px,4.5cqw,25px))}
+}
+@container (max-height:390px) and (min-width:411px){
+ .call:not(.bridge) i{left:50%;bottom:-7px;transform:translateX(-50%);font-size:10px}
+ .call:not(.bridge) i b{left:100%;right:auto;top:auto;bottom:100%}
+}
+/* The two waterfront corners sit only 7.3% from the rim. */
+@container (max-width:480px){
+ .call.corner{margin-left:7px}
+ .call.corner.east{margin-left:-7px}
+}
+
+/* The countdown stays visible until everyone is out. Emphasize the
+   evacuation choices only when nobody has a viable rescue underway. */
+.call[data-rescue=covered] i{box-shadow:inset 0 -2px #72efff}
+.call[data-rescue=waiting] i{box-shadow:0 0 0 2px white,0 0 7px #ff4c84}
+.call[data-rescue=waiting] time:before{content:"!";display:inline-block;background:white;color:#b00031;font:bold 1em/1 system-ui;padding:0 .18em;margin-right:.15em;border-radius:2px}
+.unit.released{box-shadow:inset 0 0 0 3px white,inset 0 0 16px var(--c)}
+.unit.released small{background:white;color:#061020;font-weight:bold;border-radius:3px;padding-inline:.25em}
+@media(prefers-reduced-motion:no-preference){
+ .unit.released:before{animation:ready-flash .72s ease-in-out 3}
+ @keyframes ready-flash{50%{background:white;box-shadow:0 0 12px 5px var(--c)}}
+}
