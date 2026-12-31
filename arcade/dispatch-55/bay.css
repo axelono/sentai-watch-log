@@ -136,8 +136,8 @@ dd{margin:0 0 .5em}
 }
 #wire{justify-content:center}
 #calls{position:absolute;inset:0;pointer-events:none}
-.call{position:absolute;pointer-events:auto;transform:translate(-50%,-68%);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:2px;border:0;background:none;box-shadow:none;color:white;
-  font:800 clamp(17px,min(5.5cqw,5.6cqh),30px)/1 Bay;--ring:#ff7659;--mid:#b91825;--progress:100%;filter:drop-shadow(0 2px 1px #04091c)}
+.call{position:absolute;pointer-events:auto;transform:translate(-50%,-68%);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0;border:0;background:none;box-shadow:none;color:white;
+  font:800 clamp(17px,min(5.5cqw,4.74cqh),30px)/1 Bay;--ring:#ff7659;--mid:#b91825;--progress:100%;filter:drop-shadow(0 2px 1px #04091c)}
 .call strong{display:grid;place-items:center;width:1.58em;height:1.58em;border-radius:50%;background:radial-gradient(closest-side,var(--mid) 76%,transparent 79%),conic-gradient(var(--ring) var(--progress),#461526 0);box-shadow:0 0 0 2px #111823;text-shadow:1px 2px #380d28}
 .call time{position:relative;background:#101626;border-radius:2px;border:1px solid var(--ring);font:400 max(12px,.68em)/1 LED;text-transform:none;padding:1px 4px;margin-top:-.18em}
 .call.incoming{--ring:#ffda53;--mid:#805014}
@@ -147,7 +147,7 @@ dd{margin:0 0 .5em}
 .call[aria-pressed=true] time{background:#ffdf8a;color:#081721;border-color:#25150a;font-weight:bold}
 .call i{display:flex;background:#09121f;gap:2px;padding:2px 3px;border-radius:2px}
 .call i span{width:max(6px,.35em);height:max(4px,.25em)}
-@media(max-height:450px) and (min-aspect-ratio:11/10){
+@container (max-height:390px) and (min-width:411px){
  .call{font-size:16px;flex-direction:row;min-height:31px;transform:translate(-50%,-60%)}
  .call i{position:absolute;bottom:-2px}
 }
@@ -157,7 +157,7 @@ dd{margin:0 0 .5em}
  .call{font-size:15px;padding:0}
  .call i{padding:1px 2px}
 }
-@container (max-height:212px) and (min-width:411px){
+@container (max-height:244px) and (min-width:411px){
  .call{min-height:24px;padding:0;transform:translate(-50%,-50%);font-size:14px}
  .call i{bottom:-1px;left:48%;padding:1px}
 }
