@@ -1,4 +1,4 @@
-import {estimate,obstacles,briefing} from '../arcade/dispatch-55/briefing.js';
+import {responseGroups,estimate,obstacles,briefing} from '../arcade/dispatch-55/briefing.js';
 import test from 'node:test';
 import {hospital, gate, power, station, airport, flood, arrival} from '../arcade/dispatch-55/district.js';
 import assert from 'node:assert/strict';
@@ -237,4 +237,26 @@ test('Dispatch 55: access blocks and real route penalties have distinct readouts
   assert.deepEqual(obstacles(c),['Flood']);
   b.hazards.add(c.site);b.lava.add(c.site);
   assert.match(briefing(b,c).lines[2],/Lava/);
+});
+
+test('Dispatch 55: beacon separates safety crews from alternative rescue teams',()=>{
+  const [b,c]=drill(10);
+  const groups=responseGroups(b,c);
+  assert.deepEqual(groups.required,[0,1]);
+  assert.deepEqual(groups.access,[4]);
+  c.risk=true; // optional firebreak
+  assert.deepEqual(responseGroups(b,c).access,[4]);
+  c.road=4;
+  assert.deepEqual(responseGroups(b,c).access,[3,4]);
+  const other=incident(2);
+  b.active.push(other);
+  assert.equal(groups.state(2),'free');
+  b.order(2,other);
+  assert.equal(groups.state(2),'busy');
+  b.order(2,c);
+  assert.equal(groups.state(2),'here');
+  b.order(3,c);
+  assert.equal(groups.state(3),'here');
+  assert.equal(groups.state(4),'free');
+  assert.deepEqual(responseGroups(b,other).access,[3,4]);
 });

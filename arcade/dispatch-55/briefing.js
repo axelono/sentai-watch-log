@@ -44,9 +44,17 @@ function conditions(b,c,crew){
     .filter(reason=>reasons.has(reason)).slice(0,3).join(' · ');
 }
 
-export function briefing(b,c){
+// Safety crews are prerequisites. A blocked entrance affects only the
+// ground rescue. A Dozer for an optional firebreak is never a prerequisite.
+export function responseGroups(b,c){
   const required=[0,1].filter(i=>needs(c,i));
   const access=c.road?[3,4]:[4];
+  const state=i=>b.team[i].call===c?'here':b.team[i].call?'busy':'free';
+  return {required,access,state};
+}
+
+export function briefing(b,c){
+  const {required,access}=responseGroups(b,c);
   const arrivals={};
   const option=(name,ids)=>name+' '+estimate(b,c,[...required,...ids],arrivals);
   const air=b.team[2].call===c,medic=b.team[4].call===c;

@@ -1,4 +1,4 @@
-import {briefing,obstacles} from './briefing.js';
+import {briefing,obstacles,responseGroups} from './briefing.js';
 import {City,calls,incident,units,shift,sites,eruption,elements,working,letter,clock,needs,directive,population} from './dispatch.js';
 import {facilities,losses} from './district.js';
 import {point,projection} from './city.js';
@@ -88,7 +88,7 @@ function tap(e){
 canvas.addEventListener('click',tap);
 const symbols={
   Fire:['#ff714a','M10 1Q19 9 17 14A8 7 0 0 1 3 12L5 6L8 10Z'],
-  Tower:['#7dccff','M7 2H18L15 9L9 11L14 12L12 18H2L5 11L10 9L6 8Z'],
+  Tower:['#7dccff','M1 20V17H3L7 3H11L12 0H15L14 3H19L15 17H18V20ZM10 5L9 8H14L15 5ZM9 9L8 12H13L14 9ZM8 13L7 16H12L13 13Z'],
   Rubble:['#ffd353','M1 17L3 10H9L10 17ZM11 17L12 12L17 10L19 17ZM6 8L9 2L15 4L16 8Z'],
   Flood:['#69efff','M1 6L6 3L14 6L19 3V7L14 10L6 7L1 10ZM1 13L6 10L14 13L19 10V14L14 17L6 14L1 17Z']
 };
@@ -98,9 +98,15 @@ function badges(el,c){
     el.dataset.blocks=key;
     el.querySelector('.blocks').innerHTML=labels.map(label=>{
       const [color,d]=symbols[label];
-      return '<svg viewBox="0 0 20 20" fill="'+color+'"><path d="'+d+'"/></svg>';
+      return '<svg viewBox="0 0 20 20" fill="'+color+'"><path fill-rule="evenodd" d="'+d+'"/></svg>';
     }).join('');
   }
+}
+function crewLights(c){
+  const {required,access,state}=responseGroups(city,c);
+  const lamp=i=>'<span class="'+state(i)+'" style="color:'+units[i][2]+'"></span>';
+  const safety=required.length?'<b>'+required.map(lamp).join('')+'</b>':'';
+  return safety+lamp(2)+'/'+access.map(lamp).join('+');
 }
 function card(c){
   let el=radio.get(c);
@@ -114,6 +120,7 @@ function card(c){
     if(!c.bridge){
       el.insertAdjacentHTML('beforeend','<span class="blocks" aria-hidden="true"></span>');
       if(c.site%5===4)el.classList.add('east');
+      if(c.site===15||c.site===19)el.classList.add('corner');
     }
     el.title=c.bridge?'Repair bridge '+letter(c.slot):sites[c.site];
     el.setAttribute('aria-keyshortcuts',letter(c.slot));el.onclick=()=>selectCall(c);
@@ -127,12 +134,8 @@ function card(c){
   const name=c.bridge?'Bridge repair, '+directive(city,c):sites[c.site]+', '+el.dataset.blocks+', '+(c.incoming?'incoming '+elements[c.element]+', ':'')+c.remaining+' left, '+directive(city,c);
   if(details.textContent!==name)details.textContent=name;
   el.classList.toggle('incoming',c.incoming);
-  const lamps=units.map(([, ,color],i)=>{
-    if(!needs(c,i)||city.team[i].call===c)return '';
-    if((i===4||i===2)&&(city.team[2].call===c||city.team[4].call===c))return '';
-    if(i===3&&city.team[2].call===c)return '';
-    return '<span style="background:'+color+'"></span>';
-  }).join('');
+  const lamps=c.bridge?[1,3].map(i=>city.team[i].call===c?'':
+    '<span style="background:'+units[i][2]+'"></span>').join(''):crewLights(c);
   const lights=el.querySelector('i');
   if(el.lamps!==lamps){el.lamps=lamps;lights.innerHTML=lamps;lights.hidden=!lamps;}
   el.setAttribute('aria-pressed',focus===c);
