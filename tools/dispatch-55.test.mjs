@@ -102,41 +102,55 @@ test('Dispatch 55: no missed calls or overlapping shortcuts, even if the dispatc
   assert.equal(b.time,shift);
 });
 
-// Each digit picks a transport order for one visible call. Both policies
-// can stage on forecasts and issue at most one idle-crew order per 1.5s.
-const plan='0010010102230234220424320424025101501022';
-const transports=[[3,4],[2],[3,4,2],[4,2],[2,3,4],[4]];
-function playShift(planned,protectGate){
+// One idle crew per decision. Both mobile policies take the oldest visible
+// call. The deliberate route saves orders by flying over blocked entrances.
+function playShift(seconds,{stage=true,bypass=false,skip,plan,delay=0}={}){
   const b=new City();
+  b.advance(delay);
   while(!b.done){
-    const visible=[...b.active];
-    // When Temple and Floodgate overlap, evacuate the gate before the surge.
-    const urgent=visible.findIndex(c=>c.site===gate&&c.start===256);
-    if(protectGate&&urgent>0)visible.unshift(visible.splice(urgent,1)[0]);
-    dispatch:for(const c of visible){
-      const assigned=b.team[2].call===c||b.team[4].call===c;
+    dispatch:for(const c of b.active){
+      if((!stage&&c.incoming)||c.id===skip)continue;
+      const air=b.team[2].call===c;
+      const assigned=air||b.team[4].call===c;
       const rescue=assigned?[]:c.road?[2,4]:[4,2];
-      const transport=planned?transports[plan[c.id]]:[...(c.road?[3]:[]),...rescue];
+      const transport=plan?transports[plan[c.id]]:
+        bypass&&c.road?(assigned?[]:[2]):[...(c.road&&!air?[3]:[]),...rescue];
       for(const i of [0,1,...transport]){
         if(!b.team[i].call&&b.order(i,c))break dispatch;
       }
     }
-    b.advance(1.5);
+    b.advance(seconds);
   }
   return b;
 }
 
-test('Dispatch 55: staging and triage beat oldest-first at the same cadence',()=>{
-  const greedy=playShift(false,false);
-  assert.ok(greedy.history.filter(c=>c.start<149).every(c=>!c.remaining));
-  assert.ok(greedy.offline.has(power));
-  assert.ok(greedy.events.some(e=>e.type==='overflow'));
-  const b=playShift(true,true);
-  assert.ok(b.saved-greedy.saved>=50);
-  assert.equal(b.offline.size,0);
-  const delayed=playShift(true,false);
-  assert.ok(delayed.offline.has(gate));
-  assert.ok(delayed.saved<b.saved);
+test('Dispatch 55: mobile pace leaves room for mistakes and rewards bypassing rubble',()=>{
+  for(const seconds of [4,5]){
+    for(let delay=0;delay<seconds;delay++){
+      assert.ok(playShift(seconds,{stage:false,delay}).saved>=260);
+    }
+  }
+  const basic=playShift(5),deliberate=playShift(5,{bypass:true});
+  assert.ok(basic.saved>=300);
+  assert.ok(deliberate.saved>=basic.saved+35);
+  assert.ok(deliberate.history.some(c=>c.start>=eruption&&!c.remaining));
+});
+
+test('Dispatch 55: losing the first Power call still allows recovery at five seconds per order',()=>{
+  const b=playShift(5,{skip:3});
+  assert.deepEqual(b.events.filter(e=>e.site===power&&['offline','online'].includes(e.type))
+    .map(e=>e.type),['offline','online']);
+  assert.equal(b.warning,6);
+  assert.ok(b.saved>=300);
+  assert.ok(playShift(5,{skip:9,bypass:true}).saved>=280);
+});
+
+// Each digit picks a transport order for one visible call.
+const transports=[[3,4],[2],[3,4,2],[4,2],[2,3,4],[4]];
+test('Dispatch 55: a perfect shift remains achievable',()=>{
+  const b=playShift(1.5,{plan:'0010010102230234220424320424025101501022'});
+  assert.equal(calls.length,40);
+  assert.equal(population,437);
   assert.equal(b.cleared,calls.length);
   assert.equal(b.saved,population);
   assert.ok(!b.active.length);
