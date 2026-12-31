@@ -46,8 +46,8 @@ function announceFloor(){say('Floor '+(b.level+1)+'. '+b.floor.title+'. '+b.floo
 function describe(i){
   const [x,y]=centre(i),ch=b.tiles[i],e=b.eyes.find(q=>q.pos===i),contact=b.eyes.find(q=>q.port===i&&!q.ally);
   const name=contact?'Contact '+contact.name:e?(e.ally?'Ally ':'Eye ')+e.name:
-    ch==='^'?'Lift':ch==='='?'Timed piston':b.cover.has(i)?'Flower cover':/[a-d]/.test(ch)&&b.blocked(i)?'Gate '+ch.toUpperCase():
-    b.blocked(i)?'Wall':ch==='S'?'Entrance':'Walkway';
+    ch==='^'?'Lift':ch==='='?'Timed piston':ch==='S'?'Shielded entrance':b.cover.has(i)?'Flower cover':/[a-d]/.test(ch)&&b.blocked(i)?'Gate '+ch.toUpperCase():
+    b.blocked(i)?'Wall':'Walkway';
   const trails=b.eyes.filter(e=>residue(e,e.tiles[i],b.time)>0&&!b.solid.has(i)).map(e=>e.name);
   const label='Row '+(y+1)+', column '+(x+1)+', '+name+(trails.length?', trail '+trails.join(' and '):'');
   if(tiles[i].getAttribute('aria-label')!==label)tiles[i].setAttribute('aria-label',label);
@@ -64,7 +64,7 @@ function tune(e){
   say('Contact '+e.name+' at row '+(y+1)+', column '+(x+1));
 }
 function nextEye(){
-  if(b.puzzle||b.done)return;
+  if(b.puzzle||b.done||b.stun)return;
   const eyes=b.eyes.filter(e=>!e.ally);
   if(eyes.length)tune(eyes[(eyes.indexOf(b.focus)+1)%eyes.length]);
 }
@@ -162,7 +162,8 @@ $('action').onclick=()=>{
 
 function describeLink(){
   const p=b.puzzle;
-  return 'Loop '+[...p.eye.pattern].map(i=>symbols[i]).join(', ')+'. Which symbol follows '+p.pair.map(i=>symbols[p.eye.pattern[i]]).join(' then ')+'?';
+  const lead=p.grip?'Master Eye. Root '+p.grip.name+'. '+(p.reverse?'Reversed. Read counterclockwise. ':'Read clockwise. '):'';
+  return lead+'Loop '+[...p.eye.pattern].map(i=>symbols[i]).join(', ')+'. Which symbol follows '+p.pair.map(i=>symbols[p.eye.pattern[i]]).join(' then ')+'?';
 }
 
 function link(){
@@ -192,7 +193,7 @@ for(let y=0;y<9;y++){
 }
 function release(){held=-1;}
 function hold(i){
-  if(menu||plan||b.puzzle||b.done)return;
+  if(menu||plan||b.puzzle||b.done||b.stun)return;
   held=i;until=0;b.path=[];b.step(...dirs[i]);
 }
 for(const el of $('pad').querySelectorAll('button')){
@@ -201,10 +202,12 @@ for(const el of $('pad').querySelectorAll('button')){
   el.onclick=e=>{if(!e.detail)b.step(...dirs[+el.dataset.dir]);};
 }
 function answer(code){
-  if(!b.puzzle)return;
-  b.answer(code);
+  if(!b.puzzle||plan||(b.puzzle.reverse&&motion&&b.puzzle.age<.4))return;
+  b.answer(code);events();
   if(b.puzzle?.solved)openPlan(b.puzzle.eye);
-  else if(!b.done){
+  else if(b.puzzle){
+    render();say(describeLink());
+  }else if(!b.done){
     field.inert=false;render();tiles[b.target].focus({preventScroll:true});
   }
 }
@@ -264,11 +267,13 @@ function guide(){
   dialog('guide','Field guide',
     '<p><b>Plan.</b> Time stops. Pick a beat to see the settled beams, shield and gates. Gold marks the live beat. Resume returns to exactly where you paused. The eyes turn at the start of each beat.</p>'+
     '<p><b>Read the CRT.</b> Each column is a beat. A green bar marks an open gate, L a lure. Below, green bars mark open pistons and a moving dot follows the shield. A dotted line on the board previews a catch.</p>'+
-    '<p><b>Steal.</b> Tap to walk. Stop unseen on a fading mint letter after its eye turns. For two samples, take another square on a different sweep or intercept with a flower. Avoid the red meter.</p>'+
-    '<p><b>Link.</b> Reach the rear pad when its letter turns green. Find your stolen pair clockwise on the dial and predict the next symbol. Trace highlights the pair.</p>'+
+    '<p><b>Steal.</b> Tap to walk. Stop unseen on a fading mint letter after its eye turns. For two samples, take another square on a different sweep or intercept with a flower. Let the meter empty before stealing or linking.</p>'+
+    '<p><b>Alarm.</b> The entrance shield and living pads stop light. A full meter returns you to safety and wipes every unlinked eye’s samples. Allies and secured roots stay.</p>'+
+    '<p><b>Score.</b> Points include the remaining time and movement bonuses. Each detection costs 260 and the first loses the 1,000 clean bonus.</p>'+
+    '<p><b>Link.</b> Reach the rear pad when its letter turns green. Read the pair clockwise on the dial. Trace highlights it. A wrong prediction costs 200 and wipes that eye’s samples. Steal again for a different check.</p>'+
     '<p><b>Program.</b> Pick a beat. The ally opens its lettered gates on that beat every loop. Cross while green. Tap the action to cycle through available effects.</p>'+
     '<p><b>Bloom</b> grows cover and catches beams. <b>Hold</b> opens the gate and pistons for two beats. <b>Lure</b> swings the nearest hostile eye aside. Tap an ally from any living pad or the entrance to retime it.</p>'+
-    '<p><b>Master.</b> Link both sentries, then match each pulse to a green root beat. Step on each live root above its gate. The two roots force blinks. Link at M during one.</p>'+
+    '<p><b>Master.</b> Link both sentries, then match each pulse to a green root beat. Step on each live root above its gate. Link at M during a forced blink. Follow the first pair clockwise. The other root takes over when the dial reverses. Follow its pair counterclockwise. Both must be right.</p>'+
     '<p>Move with arrows or WASD · Q tunes · Enter links · Space plans · Numbers choose · R traces · P pauses</p>'+button('back','Return',true));
 }
 function result(){
@@ -299,27 +304,38 @@ modal.onclick=e=>{
 };
 
 function events(){
-  for(const {type,eye} of b.events){
+  for(const {type,eye,lost,cost} of b.events){
+    // A late frame can contain both a pickup and the alarm that erased it.
+    if(b.stun&&type!=='caught'&&type!=='wrong')continue;
     switch(type){
-      case 'caught':play('fault');held=-1;tell(b.alive?'Detected! Returning to your last living pad.':'Detected! Returning to the entrance.',2.7);break;
-      case 'wrong':play('fault');held=-1;tell('Wrong prediction. Samples kept. Try Trace pair.',3.3);break;
+      case 'caught':case 'wrong':{
+        play('fault');release();labelsAt=0;
+        const place=b.alive?'last living pad':'entrance';
+        const loss=lost?' Lost '+lost+' sample'+(lost===1?'':'s')+'.':'';
+        const note=eye?'Wrong. Steal '+eye.name+' again for a new check.':'Caught!'+loss+' Back to the '+place+'.';
+        tell(note,3);say(note+' '+cost+' points lost.');
+        break;
+      }
       case 'steal':play('turn');tell(sampleHint(eye),1.7);break;
       case 'intercept':play('button');tell('Ally '+eye.intercept.source+' intercepted '+eye.name+'. '+(decoded(eye)?'Program complete.':'Catch its trail.'),2);break;
       case 'blocked':
         if(eye)tell(eye.ally?'Gate '+eye.name+' opens on beat '+(eye.slot+1)+'. Cross while green.':'Convert '+eye.name+' to control this gate.',2);
         else tell('Route blocked. Check the gates and timing in Plan.',2);
         break;
+      case 'reverse':play('freeze');break;
       case 'root':play('freeze');tell(b.roots===2?'Both roots secured. Reach M during a forced blink.':'Root '+eye.name+' secured. Cross to the other root.');break;
       case 'retime':play('button');tell(eye.name+' will pulse on beat '+(eye.slot+1)+'.');break;
       case 'bloom':
-        play('bulb');
+        if(!b.done)play('bulb');
         labelsAt=0;
         if(b.takeover)tell('Clock seized! Reach both roots on their green beats.',3);
         else tell(eye.name+' opens on beat '+(eye.slot+1)+'. Tap the ally here to retime.',2.6);
         break;
       case 'finish':{
-        play('won');held=-1;ending=0;score=bank+b.score;
+        held=-1;ending=0;score=bank+b.score;
         const final=b.level===floors.length-1;
+        play(final&&motion?'storm':'won');
+        if(final)say('Master Eye converted. All '+totalEyes+' eyes are alive. The tower blooms.');
         save.floor=final?0:b.level+1;
         if(final)save.run++;
         save.bank=final?0:score;save.best=Math.max(save.best,score);store();
@@ -339,10 +355,21 @@ function sampleHint(e){
 }
 function message(){
   if(plan)return planHint();
+  if(b.puzzle?.grip){
+    const name=b.puzzle.grip.name;
+    return b.puzzle.reverse?'Dial reversed! Read '+name+'’s pair counterclockwise. What comes next?':
+      'Root '+name+' holds the lid. Follow the pair clockwise. What comes next?';
+  }
   if(b.puzzle)return b.puzzle.trace?'Read clockwise. What comes after the two gold rings?':'Find the pair on the dial. Pick the next symbol clockwise.';
-  if(b.done)return b.level===floors.length-1?'One pulse. One living tower.':'Lift rising…';
+  if(b.done){
+    if(b.level!==floors.length-1)return 'Lift rising…';
+    if(motion&&ending<1.25)return 'Both roots locked. The Master Eye is opening…';
+    if(motion&&ending<3.6)return 'Heartbeat detected. Restoring life to every floor…';
+    return 'One pulse. One living tower.';
+  }
   if(b.stun)return hint;
   if(b.seen)return 'In sight! Get behind cover before the meter fills.';
+  if(b.alarm)return 'Let the meter empty before stealing or linking.';
   if(b.alive===b.eyes.length)return 'All eyes alive. Reach the glowing lift to ascend.';
   if(b.still&&b.here){
     if(!decoded(b.here))return sampleHint(b.here);
@@ -382,23 +409,27 @@ function render(){
   const q=b.puzzle;
   const view=plan?.view||b,t=motion&&!plan?b.time:0;
   draw(view,t,motion&&!plan,ending);scope($('scope'),view,t);
-  $('walk').hidden=!!(q||plan);$('solve').hidden=!q||!!plan;
+  const rising=b.done&&b.level===floors.length-1;
+  $('recovery').hidden=!rising;
+  if(rising)floorLights.forEach((lamp,i)=>lamp.classList.toggle('live',!motion||ending>=1.25+.38*(floors.length-1-i)));
+  $('walk').hidden=!!(q||plan||rising);$('solve').hidden=!q||!!plan;
   $('planner').hidden=!plan;
-  field.inert=!!(q||plan);
-  $('tune').disabled=!!(q||plan)||b.done;
+  field.inert=!!(q||plan||b.done);
+  $('tune').disabled=!!(q||plan||b.stun)||b.done;
   if(!q&&b.time>=labelsAt){
     for(let i=0;i<tiles.length;i++)describe(i);
     labelsAt=b.time+.1;
   }
   if(!plan)updateScope(q);
-  const danger=b.seen||b.stun;
+  const danger=b.seen||b.stun||b.alarm;
   document.querySelector('.case').classList.toggle('alert',!!danger);
-  $('danger').style.width=(100*b.alarm)+'%';
-  $('danger').parentNode.setAttribute('aria-valuenow',Math.round(100*b.alarm));
-  text('status',plan?'PLAN':danger?'SEEN':b.blinking?'BLINK':'HIDDEN');
+  const meter=b.failure?.type==='caught'?100:Math.ceil(100*b.alarm);
+  $('danger').style.width=meter+'%';
+  $('danger').parentNode.setAttribute('aria-valuenow',meter);
+  text('status',rising?'ALIVE':plan?'PLAN':b.failure?(b.failure.eye?'MISS':'CAUGHT'):b.seen?'SEEN':b.alarm?'FADING':b.blinking?'BLINK':'HIDDEN');
   if(b.seen&&!lastSeen)play('enter');
   lastSeen=b.seen;
-  text('points',digits(b.done?score:bank+b.alive*1000));
+  text('points',digits(b.done?score:bank+b.score));
   text('time',clock(b.seconds));text('eyes',b.alive+' / '+b.eyes.length);
   text('best','BEST '+digits(save.best));
   text('hint',message());
@@ -416,8 +447,13 @@ function tick(now){
     if(held>=0&&!b.stun)b.step(...dirs[held]);
     b.tick(dt);events();
     if(ending>=0){
+      const final=b.level===floors.length-1;
+      if(final&&motion){
+        if(ending<1.25&&ending+dt>=1.25)play('won');
+        if(ending<3.25&&ending+dt>=3.25)play('boost');
+      }
       ending+=dt;
-      if(ending>(b.level===floors.length-1?(motion?5.3:1.8):.84))result();
+      if(ending>(final?(motion?6.8:1.8):.84))result();
     }
     if(now-painted>=30){painted=now;render();}
   }
@@ -488,4 +524,11 @@ function logo(){
 for(const hue of life){
   const bulb=document.createElement('i');bulb.style.setProperty('--hue',hue);$('lamps').append(bulb);
 }
+// Each channel on the recovery panel has one lamp per eye on that floor.
+const floorLights=floors.map(({eyes},i)=>{
+  const lamp=document.createElement('div');
+  for(const name of Object.keys(eyes))lamp.append(document.createElement('i'));
+  lamp.append(pair(i+1));$('recovery').append(lamp);
+  return lamp;
+});
 logo();start();requestAnimationFrame(tick);

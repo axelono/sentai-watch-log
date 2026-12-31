@@ -16,22 +16,28 @@ function walk(b,to){
 const routes=[
   [64,55,46,47,48,49,50,59,['A',1,1,'bloom'],-11,50,49,48,39,30,29,30,31,22,13,12,['B',1],3],
   [-3,68,67,58,57,56,55,46,['A',1,3,'bloom'],37,38,39,40,41,42,33,34,35,44,['B',4],35,26],
-  [-7,75,-1,76,67,58,57,66,65,64,55,['A',3,1,'lure'],46,47,48,49,50,51,52,61,['B',1,3,'bloom'],52,51,50,49,48,-1,49,50,41,32,23,14,13,['C',3],4],
-  [-3,76,75,74,65,64,63,54,['A',0,0,'hold'],-8,63,64,65,56,47,38,-6,39,-3,30,-2,39,40,41,32,['B',2,3,'bloom'],-15,33,24,15,6,7,8,17,['C',1],8],
-  [75,66,57,48,47,46,55,-3,46,55,64,73,74,75,76,77,78,79,70,61,['B',1,1,'bloom'],-2,52,51,50,49,48,47,46,55,['A',0,1,'hold'],-20,46,-1,37,28,29,-1,20,19,10,1,2,['C',4,3,'lure'],-4,1,10,19,20,21,30,31,32,-1,23,-3,24,25,16,7,6,['D',3],5,4],
-  [-3,64,-2,63,64,65,66,75,76,77,68,['A',2,4,'bloom'],69,60,51,-7,42,43,44,53,['B',2,3,'bloom'],44,43,42,41,40,39,48,47,46,37,['C',1,3,'hold'],-15,28,19,20,21,22,21,22,21,-7,22,23,24,15,6,5,['D',4],4],
-  [-1,75,66,57,-3,66,65,74,73,72,63,54,55,['A',1,2,'anchor'],46,-1,47,48,49,58,59,50,51,52,61,['B',2,4,'anchor'],-15,52,51,42,33,-13,42,51,50,49,48,47,38,29,-2,20,11,2,3,4,['M',0]]
+  [-2,67,58,-1,49,58,67,68,69,68,59,58,57,66,65,64,55,['A',0,1,'lure'],46,47,48,49,50,51,52,61,['B',1,3,'bloom'],52,51,50,49,48,49,50,41,32,23,14,13,['C',3],4],
+  [-3,76,75,74,65,64,63,54,['A',0,0,'hold'],-8,63,64,65,56,47,38,-6,39,-3,30,29,30,39,40,41,32,['B',2,3,'bloom'],-15,33,24,15,6,7,8,17,['C',1],8],
+  [75,66,57,48,47,46,55,-2,54,45,46,47,48,57,66,75,76,77,78,79,70,61,['B',1,1,'bloom'],-1,52,51,50,49,48,47,46,55,['A',1,1,'hold'],-20,46,-2,37,28,29,20,19,10,1,2,['C',4,3,'lure'],-11,1,10,19,28,37,-10,46,47,48,49,50,51,52,43,34,33,34,25,16,7,6,['D',1],5,4],
+  [-3,64,-1,73,74,75,76,77,68,['A',2,4,'bloom'],-1,69,60,51,50,-7,51,42,43,44,53,['B',3,3,'bloom'],44,43,42,41,40,39,48,47,46,37,['C',1,3,'hold'],-15,28,19,20,21,22,23,-2,24,-7,23,24,15,6,5,['D',4],4],
+  [-1,75,66,57,58,-1,57,66,65,74,73,72,63,54,55,['A',1,2,'anchor'],46,-1,47,48,49,58,59,50,51,52,61,['B',2,4,'anchor'],-2,52,51,50,49,48,47,38,29,38,47,48,57,58,59,50,51,42,33,-14,42,51,50,49,48,47,38,29,20,11,2,3,4,['M',[0,2]]]
 ];
 function play(b,taps,hz=20){
   for(const move of taps){
     if(Array.isArray(move)){
-      const [name,answer,slot,action]=move;
+      const [name,commands,slot,action]=move;
+      const [answer,reverse]=[commands].flat();
       assert.ok(b.link(),b.floor.title+' link '+name);
       const {eye,pair}=b.puzzle;
       assert.equal(eye.name,name);
       assert.equal(pair[1],eye.stolen[0].step);
       assert.equal(program(eye)[(pair[1]+1)%b.period],answer);
       b.answer(answer);
+      if(name==='M'){
+        assert.equal(b.puzzle.reverse,true);
+        assert.equal(program(eye).at(b.puzzle.pair[1]-1),reverse);
+        b.answer(reverse);
+      }
       if(action){
         assert.ok(b.puzzle.solved);
         assert.equal(eye.ally,false);
@@ -88,7 +94,7 @@ test('One Cell: all seven floors can be cleared with legal taps and no alerts',(
 
 test('One Cell: camping or plotting a direct route to the pad cannot steal the first signal',()=>{
   const b=new Tower(),e=b.focus;
-  wait(b,6);walk(b,e.port);wait(b,180);
+  wait(b,10);walk(b,e.port);wait(b,180);
   assert.equal(b.target,e.port);
   assert.equal(b.caught,0);
   assert.equal(samples(e),0);
@@ -108,16 +114,99 @@ test('One Cell: only fresh, distinct sweeps on distinct squares count on foot',(
   assert.ok(program(e).includes(null));
 });
 
-test('One Cell: wrong predictions leave the lock shut and preserve the stolen pair',()=>{
+test('One Cell: entrance blocks live and forecast beams for every floor and replay offset',()=>{
+  for(const [l,f] of floors.entries()){
+    for(let seed=0;seed<f.eyes.A.pattern.length;seed++){
+      const b=new Tower(l,seed);
+      const safe=view=>{
+        assert.ok(view.solid.has(view.start)&&!view.blocked(view.start),f.title);
+        assert.ok(!view.seen&&!view.eyes.some(e=>e.scan.exposed),f.title);
+      };
+      safe(b);
+      for(let step=0;step<b.period;step++)safe(b.forecast(step));
+      for(let tick=0;tick<Math.ceil(b.period*b.rate*60);tick++){
+        b.tick(1/60);safe(b);
+      }
+      assert.equal(b.seconds+b.steps+b.caught+b.alarm,0);
+      assert.ok(b.eyes.every(e=>!samples(e)));
+    }
+  }
+});
+
+test('One Cell: fading exposure blocks harvesting and linking until the meter empties',()=>{
+  const b=new Tower(),a=b.focus;
+  wait(b,6);play(b,[64]);
+  b.alarm=.7;
+  walk(b,55);
+  assert.ok(!b.seen&&b.alarm>0&&residue(a,a.tiles[55],b.time));
+  assert.equal(samples(a),0);
+  wait(b,5);
+  // Hiding on a trail does not auto-collect it after cooling down.
+  assert.equal(samples(a),0);
+  const atPad=new Tower();
+  wait(atPad,6);play(atPad,routes[0].slice(0,8));
+  assert.ok(atPad.canLink);
+  atPad.alarm=.1;
+  assert.equal(atPad.link(),false);
+  wait(atPad,1);assert.ok(atPad.link());
+});
+
+test('One Cell: detection destroys a captured program, cancels the route and loses the clean bonus once',()=>{
+  const b=new Tower(),e=b.focus;
+  wait(b,6);play(b,routes[0].slice(0,8));
+  assert.ok(decoded(e));
+  b.go(54);
+  for(let n=0;n<180&&!b.stun;n++)b.tick(1/60);
+  assert.equal(b.failure?.type,'caught');
+  assert.equal(b.failure.lost,1);
+  assert.equal(b.failure.cost,1260);
+  assert.equal(b.path.length,0);
+  assert.equal(samples(e),0);
+  assert.ok(e.lane.every(cell=>!residue(e,cell,b.time)));
+  wait(b,14);
+  assert.equal(b.target,b.start);
+  assert.ok(!b.seen&&b.caught===1);
+  b.repel('caught');
+  assert.equal(b.failure.cost,260);
+});
+
+test('One Cell: wrong predictions require a new theft and a different check on the same pad',()=>{
   const b=new Tower(),[a,z]=b.eyes;
   wait(b,6);play(b,routes[0].slice(0,8));
   assert.ok(b.link());
+  const {next,pair}=b.puzzle;
   const t=b.time;wait(b,10);assert.equal(b.time,t);
-  b.answer((b.puzzle.next+1)%5);
+  b.answer((next+1)%5);
   assert.equal(b.errors,1);
+  assert.equal(b.failure.cost,200);
   assert.ok(!a.ally&&b.blocked(b.tiles.indexOf('a')));
   assert.deepEqual(b.route(z.port),[]);
-  wait(b,14);assert.equal(b.target,b.start);assert.ok(decoded(a));
+  assert.ok(!decoded(a)&&program(a).every(s=>s===null));
+  wait(b,15);assert.equal(b.target,b.start);
+  assert.ok(!b.link());
+  for(const m of routes[0].slice(0,8)){walk(b,m);}
+  assert.ok(b.link());
+  assert.notDeepEqual(b.puzzle.pair,pair);
+  assert.notEqual(b.puzzle.next,next);
+  b.answer(b.puzzle.next);
+  assert.ok(b.schedule(a,1,'bloom'));
+});
+
+test('One Cell: only detection wipes unrelated samples, including flower intercepts',()=>{
+  const b=after(1),[a,z]=b.eyes;
+  wait(b,71);
+  assert.ok(z.intercept);
+  b.repel('caught');
+  assert.equal(samples(z),0);
+  assert.ok(a.ally&&a.slot===3&&a.action==='bloom');
+  const c=new Tower(2);
+  wait(c,6);
+  play(c,routes[2].slice(0,routes[2].findIndex(Array.isArray)));
+  const [first,other]=c.eyes,n=samples(other);
+  assert.ok(n&&c.link());
+  c.answer((c.puzzle.next+1)%5);
+  assert.equal(samples(first),0);
+  assert.equal(samples(other),n);
 });
 
 test('One Cell: a full turn repeats every row, including moving machinery',()=>{
@@ -205,7 +294,7 @@ test('One Cell: Bloom intercepts a real sweep and Lure only redirects one eye fo
   }
 });
 
-test('One Cell: detection returns to the living pad and preserves the stolen program',()=>{
+test('One Cell: detection returns to the living pad and preserves the converted ally',()=>{
   const b=after(0),[a]=b.eyes;
   while(!b.fires(a)||b.fraction>.1)b.tick(.05);
   walk(b,id(2,3));
@@ -233,17 +322,61 @@ test('One Cell: both sentries and both physical anchors are needed for the rear 
     assert.deepEqual(v.route(m.port),[]);
   }
   const turns=routes[6];
-  play(c,turns.slice(turns.findIndex(t=>t[0]==='B')+1,turns.indexOf(z.root)+1));
+  play(c,turns.slice(turns.findIndex(t=>t[0]==='B')+1,turns.indexOf(a.root)+1));
   assert.equal(c.roots,1);
-  assert.equal(c.schedule(z,5,'anchor'),false);
+  assert.equal(c.schedule(a,1,'anchor'),false);
   assert.ok(c.blocked(id(6,2)));
-  play(c,turns.slice(turns.indexOf(z.root)+1,-1));
+  play(c,turns.slice(turns.indexOf(a.root)+1,-1));
   assert.ok(c.blinking&&c.canLink);
   // A natural blink at the same pad doesn't release the lock.
   const natural=[...m.pattern].indexOf('4');
   // B can alternatively fire on beat 6, leaving the ordinary blink alone.
   const view=c.forecast(natural,{name:z.name,slot:5,action:"anchor"});
   assert.ok(view.eyes[2].scan.closed&&!view.blinking&&!view.canLink);
+});
+
+test('One Cell: the firing root holds the first lock and the other reverses the Master',()=>{
+  const b=new Tower(6),m=b.eyes[2];
+  wait(b,6);play(b,routes[6].slice(0,-1));
+  const time=b.time;
+  assert.ok(b.link());
+  assert.equal(b.puzzle.grip.name,'B');
+  b.puzzle.trace=true;
+  b.answer(0);wait(b,30);
+  assert.equal(b.time,time);
+  assert.ok(!b.done&&!m.ally&&b.puzzle.trace);
+  assert.equal(b.puzzle.grip.name,'A');
+  assert.deepEqual(b.puzzle.pair,[2,1]);
+  assert.equal(b.puzzle.next,2);
+  b.answer(2);
+  assert.ok(b.done&&m.ally);
+  assert.equal(b.events.filter(e=>e.type==='finish').length,1);
+});
+
+test('One Cell: losing either grip requires a fresh theft and changed checks without losing roots',()=>{
+  for(const reverse of [false,true]){
+    const b=new Tower(6),m=b.eyes[2];
+    wait(b,6);play(b,routes[6].slice(0,-1));
+    assert.ok(b.link());
+    const answer=b.puzzle.next;
+    if(reverse)b.answer(answer);
+    const missed=b.puzzle.next;
+    b.answer((missed+1)%5);
+    assert.equal(samples(m),0);
+    assert.equal(b.roots,2);
+    assert.ok(!b.done&&!b.puzzle&&!b.link());
+    wait(b,15);
+    assert.equal(b.target,b.eyes[1].port);
+    for(const at of [52,51,42,33,24,15,6,5,4])walk(b,at);
+    wait(b,18);
+    assert.ok(b.link());
+    assert.notEqual(b.puzzle.next,answer);
+    b.answer(b.puzzle.next);
+    if(reverse)assert.notEqual(b.puzzle.next,missed);
+    assert.ok(b.puzzle.reverse);
+    b.answer(b.puzzle.next);
+    assert.ok(b.done);
+  }
 });
 
 test('One Cell: the same taps resolve at the same contacts at 30, 60 and 120 Hz',()=>{

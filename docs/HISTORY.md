@@ -61,6 +61,7 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-30 — Axel wanted each game’s menus to carry its own theme. The cabinet reads the circuit lamps and the living helix directly from the current run.
 - 2026-12-30 — After Short Circuit, Axel wanted a predictable puzzle that still takes skill to execute. Bioman’s floor mechanisms and converted allies share the eyes’ clock.
 - 2026-12-30 — One Cell ties stealth to conversion. Steal the fading scan, let allied eyes intercept the rest and override a predicted command to aim new growth. Keep the Master Eye encounter for a separate design pass.
+- 2026-12-30 — One Cell gets shielded entrances and visible stealth costs. Detection wipes unlinked samples. A missed prediction requires a new theft and a different check. At the crown, the two sentries open opposite halves of the Master Eye in a forward and reverse puzzle.
 
 ## The console page, before the living base (until 2026-12-21)
 

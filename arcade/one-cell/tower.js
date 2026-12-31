@@ -164,7 +164,7 @@ export function trace(eye,a,limit,solid,rail){
 }
 
 // The first fragment always comes from a footstep. A receiver can supply the second,
-// never both. Stored fragments survive an alarm, but footprints on the floor fade.
+// never both. An alarm burns loose fragments. Converted allies stay wired.
 export const samples = e => Math.min(e.need,e.stolen.length+Number(!!e.intercept));
 export const decoded = e => samples(e)===e.need;
 export const program = e => [...e.pattern].map((code,i)=>{
@@ -260,7 +260,7 @@ export class Tower {
     return this.shutters.get(i)[step]==='1'||this.eyes.some(e=>e.action==='hold'&&this.active(e,step));
   }
   get canLink(){
-    return !!(this.still&&this.here&&decoded(this.here)&&!this.stun&&!this.seen&&
+    return !!(this.still&&this.here&&decoded(this.here)&&!this.stun&&!this.seen&&!this.alarm&&
       (this.here.name!=='M'||(this.blinking&&this.alive===2)));
   }
   get score(){
@@ -323,7 +323,7 @@ export class Tower {
     }
   }
   steal(){
-    if(this.seen||this.alarm>=1||this.solid.has(this.target))return;
+    if(this.seen||this.alarm||this.solid.has(this.target))return;
     for(const e of this.eyes){
       const tile=e.tiles[this.target];
       if((this.path.length&&!e.stolen.length)||!residue(e,tile,this.time))continue;
@@ -336,7 +336,9 @@ export class Tower {
   // without advancing timers, copying trail samples or triggering events.
   updateWorld(){
     this.solid=new Set();
-    this.cover=new Set();
+    // A real shield. Both the cones and detector stop at its edge, even
+    // during the first sweep, a return to base or a planning preview.
+    this.cover=new Set([this.start]);
     for(let i=0;i<this.tiles.length;i++)if(this.blocked(i))this.solid.add(i);
     const lured=new Set();
     for(const eye of this.eyes){
@@ -440,11 +442,18 @@ export class Tower {
     if(!this.canLink||this.puzzle||this.done)return false;
     this.path=[];
     const eye=this.focus=this.here;
-    // The player reads the two beats that ended at the trail they actually stole.
+    // Start at the stolen beat. If this command was just tried, advance
+    // through the captured loop to a different check, even on the same tile.
     // Each pair in the cycle has a unique next command, including the wraparound.
-    const n=eye.pattern.length,step=eye.stolen[0].step;
+    const n=eye.pattern.length;
+    let step=eye.stolen[0].step;
+    while(+eye.pattern[(step+1)%n]===eye.failed)step=(step+1)%n;
     const pair=[(step+n-1)%n,step],next=+eye.pattern[(step+1)%n];
     this.puzzle={eye,pair,next,trace:this.level===0};
+    if(eye.name==='M'){
+      this.puzzle.grip=this.eyes.find(e=>e.anchored&&this.fires(e));
+      this.puzzle.age=0;
+    }
     this.emit('link');
     return true;
   }
@@ -483,7 +492,24 @@ export class Tower {
     const p=this.puzzle;
     if(!p||p.solved||this.done||!Number.isInteger(code)||code<0||code>=symbols.length)return;
     if(code!==p.next){
-      this.puzzle=null;this.errors++;this.repel('wrong',p.eye);return;
+      // Losing the second grip breaks both. Don't accept either old
+      // command when the player comes back with a fresh capture.
+      p.eye.failed=p.first??p.next;
+      if(p.reverse)p.eye.failedReverse=p.next;
+      this.puzzle=null;this.repel('wrong',p.eye);return;
+    }
+    if(p.grip&&!p.reverse){
+      // The ally forcing the blink now holds the first half of the dial.
+      // Walk backwards from the other root's pulse to the first new command.
+      const grip=this.eyes.find(e=>e.anchored&&e!==p.grip);
+      const {pattern,failedReverse}=p.eye,n=pattern.length;
+      let step=grip.slot;
+      const back=i=>(i+n-1)%n;
+      while([code,failedReverse].includes(+pattern[back(back(step))]))step=back(step);
+      this.puzzle={...p,grip,first:code,reverse:true,age:0,
+        pair:[step,back(step)],next:+pattern[back(back(step))]};
+      this.emit('reverse');
+      return;
     }
     if(this.alive+1===this.eyes.length)this.convert(p.eye,-1,'');
     else{p.solved=true;this.emit('key');}
@@ -500,13 +526,31 @@ export class Tower {
     if(eye.name==='M'){this.done=true;this.emit('finish');}
   }
   repel(type,eye){
-    this.emit(type,eye);this.stun=1.25;
-    this.path=[];this.alarm=0;
+    // Old floor residue must not let the player repick the same scan.
+    // A bad answer spoils only its own program. Detection wipes every
+    // loose sample, including intercepted ones, but never an ally or root.
+    let lost=0;
+    for(const e of this.eyes){
+      if(e.ally||(eye&&eye!==e))continue;
+      lost+=samples(e);
+      e.stolen=[];e.intercept=null;
+      for(const tile of e.lane){
+        tile.lit=false;tile.left=null;
+      }
+    }
+    const before=this.score;
+    if(type==='caught')this.caught++;else this.errors++;
+    this.failure={type,eye,lost,cost:before-this.score};
+    this.events.push(this.failure);
+    this.stun=1.25;this.path=[];this.alarm=0;
   }
   tick(dt){
     if(this.done)return;
     if(this.started)this.seconds+=dt;
-    if(this.puzzle)return;
+    if(this.puzzle){
+      if(this.puzzle.grip)this.puzzle.age+=dt;
+      return;
+    }
     // Always resolve a footfall, shutter and sweep on the same 60 Hz
     // tick. Fractional frames carry over even on a 120 Hz screen.
     const d=1/60;
@@ -518,6 +562,7 @@ export class Tower {
       if(this.stun){
         this.stun=Math.max(0,this.stun-d);
         if(!this.stun){
+          this.failure=null;
           this.target=this.checkpoint;
           [this.x,this.y]=centre(this.checkpoint);
           this.updateWorld();
@@ -534,10 +579,10 @@ export class Tower {
       const advance=(v,target)=>v+Math.sign(target-v)*Math.min(Math.abs(target-v),d*3.85);
       this.x=advance(this.x,tx);this.y=advance(this.y,ty);
       this.updateWorld();
-      if(this.target===this.start&&this.still)this.seen=false;
-      const change=this.seen?d*(this.level===0?1.36:this.level<3?1.83:2.3):-d*1.29;
+      // One quick sidestep can escape. Chaining exposed tiles cannot.
+      const change=this.seen?d*(this.level===0?1.9:this.level<3?2.3:2.65):-d*1.6;
       this.alarm=clamp(this.alarm+change);
-      if(this.alarm>=1){this.caught++;this.repel('caught');continue;}
+      if(this.alarm>=1){this.repel('caught');continue;}
       if(walking&&this.still){
         const root=this.eyes.find(e=>e.root===this.target&&!e.anchored);
         if(root&&this.takeover){
