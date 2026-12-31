@@ -1,0 +1,45 @@
+@font-face{font-family:'Saira Condensed';src:url('../../fonts/saira-condensed-800.woff2') format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'Saira Condensed';src:url('../../fonts/saira-condensed-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Share Tech Mono';src:url('../../fonts/share-tech-mono-400.woff2') format('woff2');font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#091225;color:#fff1ce;font:700 19px/1.26 'Saira Condensed',sans-serif;--b:#81ecff;--a:#ffbe49;--mono:'Share Tech Mono',monospace}
+body{margin:0;overscroll-behavior:none;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:max(5px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+canvas{display:block;pointer-events:none}
+#wall{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#cabinet{position:relative;isolation:isolate;touch-action:manipulation;user-select:none;-webkit-user-select:none;border-radius:4%;box-shadow:0 28px 60px 8px #01040ac9,0 9px 14px 2px #020714}
+#art{width:100%;height:100%}
+.sr{position:absolute;height:1px;width:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+button,input{font:inherit}
+button{touch-action:manipulation;cursor:pointer}
+.key,#grid,#grid button{position:absolute;border:0;background:none;border-radius:5px;padding:0;margin:0;-webkit-tap-highlight-color:transparent}
+#grid{touch-action:none}
+#grid button{touch-action:none;cursor:grab;-webkit-touch-callout:none}
+#grid button[aria-disabled=true]{cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#cabinet button:focus-visible{outline:3px solid #afffff;outline-offset:-4px;box-shadow:inset 0 0 10px 5px #00b7ff}
+#cabinet.show #grid{display:none}
+#cabinet.show #main{cursor:pointer}
+dialog{background:linear-gradient(153deg,#243e58,#101e33 48%,#0e1829);color:#fff1cf;width:min(416px,94vw);max-height:92dvh;overflow-y:auto;padding:24px 26px;border:2px solid #8e9eb0;border-radius:15px;box-shadow:0 0 0 5px #080e17,0 0 0 6px #3c5571,0 23px 80px #000b,inset 0 0 0 5px #ffffff08;text-align:center}
+dialog::backdrop{background:#020614b0}
+dialog h2{font:800 40px/1.05 'Saira Condensed',sans-serif;margin:6px 0 12px}
+dialog h3{font:400 16px var(--mono);letter-spacing:1.7px;color:var(--b);margin:0 0 8px;text-transform:uppercase}
+dialog p{margin:9px 0 16px;color:#d5e5ef}
+dialog b,dialog strong{color:var(--a)}
+dialog button{font-size:20px;font-weight:800;border:1px solid #657f97;border-radius:6px;color:#fff1cf;background:linear-gradient(#364f6c,#1d3049);box-shadow:inset 0 -3px #0c1422;min-height:45px;padding:6px 15px 8px}
+dialog button.primary{width:100%;color:#231709;background:linear-gradient(#ffe188,#ffb437 40%,#e88b1c);border-color:#ffdf8c;box-shadow:inset 0 -3px #91410c;margin-top:9px;font-size:23px;text-transform:uppercase}
+dialog button:hover:not(:disabled){filter:brightness(1.2)}
+dialog button:disabled{opacity:.45;cursor:default}
+.row,.stages{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}
+.stages{grid-template-columns:repeat(4,1fr);margin:16px 0}
+.stages button{font-family:var(--mono);font-weight:400;padding:4px 0 6px}
+.stages .current{border-color:var(--a);color:var(--a)}
+dialog .facts{display:grid;grid-template-columns:1fr auto;text-align:left;gap:4px 10px;background:#081525;border:1px solid #405574;padding:12px 17px;color:#cadce9;border-radius:6px;margin:14px 0}
+.facts span{color:var(--b);font:400 19px var(--mono);text-align:right}
+dialog .total{display:block;font:400 44px var(--mono);letter-spacing:3px;color:var(--a);text-shadow:0 0 14px #ffa52855}
+dialog .note{font:400 15px/1.28 var(--mono);color:#bacbdc;margin:13px 0 2px}
+.tips{font-size:18px;text-align:left}
+.tips p{margin:9px 0}
+dialog input{display:block;margin:7px auto;text-align:center;width:134px;font:400 32px var(--mono);letter-spacing:6px;padding:6px 1px 6px 7px;border:1px solid #77869b;border-radius:4px;background:#091524;color:var(--b);text-transform:uppercase}
+dialog small{color:#a6c8d7}
+#panel .fault{color:#ff9568}
+@media(max-height:550px){dialog{padding:14px 22px}dialog h2{font-size:31px}dialog .facts{margin:7px 0;padding:6px 14px}}
