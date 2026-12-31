@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fatal Error • Megaranger</title>
+  <link rel="stylesheet" href="desktop.css">
+</head>
+<body>
+<main>
+  <h1 class="sr">Megaranger • Fatal Error</h1>
+  <div id="arena">
+    <canvas id="desk" tabindex="0" aria-label="INET desktop. Move with arrows, WASD or drag. Z minimizes, X closes, C paints and V recycles. P pauses."></canvas>
+    <div id="hud" hidden>
+      <div id="meter"><span class="led"></span><span>Uptime</span> <b id="time">00:00.0</b></div>
+      <div id="unstable"><span id="phase">Phase 01</span><i></i></div>
+      <div id="toast" role="status" hidden></div>
+      <div id="health" aria-label="3 lives" role="img"><i></i><i></i><i></i></div>
+    </div>
+    <section id="home" class="win" aria-label="Launch game">
+      <div class="title"><canvas data-icon="pc"></canvas>INET Arcade &nbsp;–&nbsp; Megaranger <button id="help" aria-label="How to play">?</button></div>
+      <canvas id="poster" width="360" height="184" aria-label="Fatal Error. A tiny red courier faces a rogue computer." role="img"></canvas>
+      <p id="mission">Survive the Glitch. Keep the desktop running.</p>
+      <div class="bar">
+        <div id="record">Best uptime <b id="best">00:00.0</b></div>
+        <button id="guide">Controls</button>
+        <button id="run" class="primary"><span aria-hidden="true">▶︎</span> Run game</button>
+      </div>
+    </section>
+    <section id="crash" hidden aria-label="Crash report">
+      <strong>Fatal Error</strong>
+      <p>A fatal exception has occurred in <b>MEGA.EXE</b>.</p>
+      <p id="reason"></p>
+      <div class="dump">
+        <p>UPTIME &nbsp; <b id="final"></b></p>
+        <p>RECORD &nbsp; <b id="top"></b></p>
+        <p id="stats"></p>
+      </div>
+      <p id="new"></p>
+      <button id="again">Restart system</button>
+      <button id="quit">Desktop</button>
+    </section>
+  </div>
+  <nav id="taskbar" aria-label="Desktop controls">
+    <button id="start"><canvas data-icon="start"></canvas><span>Start</span></button>
+    <div id="task"><canvas data-icon="pc"></canvas>MEGA.EXE</div>
+    <div id="tools" hidden></div>
+    <button id="audio" aria-label="Sound effects" aria-pressed="true" title="Sound effects"><canvas data-icon="sound"></canvas></button>
+    <time id="clock">19:57</time>
+  </nav>
+  <dialog id="modal" class="win" aria-labelledby="caption">
+    <div class="title"><canvas data-icon="pc"></canvas><span id="caption">Paused</span></div>
+    <div id="content"></div>
+    <div class="bar"><button id="back">Desktop</button><button id="resume" class="primary">Resume</button></div>
+  </dialog>
+  <div class="sr" aria-live="polite" id="say"></div>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
