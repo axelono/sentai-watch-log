@@ -1,3 +1,5 @@
+import {advanceProgram,causes,runPrograms,takeover} from './programs.js';
+
 // All contacts and timers use the same clock, including during slow frames.
 // No wall clock or DOM here. The browser, tests and touch controls use one arena.
 const {sin,cos,PI,hypot,atan2,min,max,floor}=Math;
@@ -23,8 +25,8 @@ export class Desktop {
     this.windows=[];this.serial=0;
     this.pixels=[];this.ink=[];this.icons=icons.map(type=>({type}));
     this.layout();
-    this.next={shot:1.55,error:4.8,icon:5.55,cursor:9};
-    this.volley=0;this.echo=null;this.fork=0;this.lastIcon=-1;
+    this.next={shot:1.55,error:4.8,icon:5.55,cursor:9,program:5.4};
+    this.sequence=0;this.volley=0;this.echo=null;this.fork=0;this.lastIcon=-1;
     this.ready={close:0,min:0,paint:0,bin:0};
     this.events=[];this.cursor=null;
     this.spawn(w*.245,h*.5,1);
@@ -102,7 +104,11 @@ export class Desktop {
     if(key==='close'||key==='min'){
       if(!win||win.sleep||!this.windows.includes(win))return false;
       if(key==='close')this.windows.splice(this.windows.indexOf(win),1);
-      else win.sleep=5;
+      else{
+        win.sleep=5;
+        // Leave enough warning to react after the title bar comes back.
+        if(win.job)win.job.left=max(win.job.left,1);
+      }
     }else if(key==='bin'){
       if(this.cursor?.mode==='drag')this.escape();
     }else this.brush=null;
@@ -263,6 +269,7 @@ export class Desktop {
     }
     for(const b of this.ink)b.life-=step;
     while(this.ink.length&&this.ink[0].life<=0)this.ink.shift();
+    const bursts=[];
     this.pixels=this.pixels.filter(s=>{
       if(this.vacuum||s.recycled){
         s.recycled=true;
@@ -270,22 +277,39 @@ export class Desktop {
         s.x+=(this.bin.x-s.x)*k;s.y+=(this.bin.y-s.y)*k;
         return distance(s,this.bin)>8;
       }
-      s.x+=s.vx*step;s.y+=s.vy*step;
+      if(s.r){
+        if(!advanceProgram(this,s,step))return false;
+      }else{s.x+=s.vx*step;s.y+=s.vy*step;}
       if(s.x<-10||s.x>this.w+10||s.y<-10||s.y>this.h+10)return false;
-      if(this.windows.some(w=>inside(s,w,4))||this.ink.some(i=>Math.abs(i.x-s.x)<11&&Math.abs(i.y-s.y)<11)){
+      const r=s.r||5;
+      // Discs and cards can leave their own program, but the very same
+      // window will catch them if they bounce back.
+      if(s.source&&!this.windows.some(w=>w.id===s.source&&inside(s,w,r)))s.source=null;
+      if(this.windows.some(w=>w.id!==s.source&&inside(s,w,r-1))||
+         this.ink.some(i=>Math.abs(i.x-s.x)<r+6&&Math.abs(i.y-s.y)<r+6)){
         this.emit('block',s);return false;
       }
-      if(distance(s,p)<=hit+5){
-        this.damage(s.type==='gold'?'Pixel burst':'Virus volley');return false;
+      if(s.type==='mine'){
+        if(s.age<s.fuse)return true;
+        bursts.push(s);this.emit('explode',s);
+        if(distance(s,p)<29)this.damage(causes.mine);
+        return false;
+      }
+      if(distance(s,p)<=hit+r){
+        this.damage(causes[s.type]??(s.type==='gold'?'Pixel burst':'Virus volley'));return false;
       }
       return true;
     });
+    for(const mine of bursts){
+      for(let j=0;j<4;j++)this.shoot(mine,j*PI/2,167,'gold');
+    }
   }
   tick(x,y){
     this.time=++this.ticks*step;
     const t=this.time,d=this.phase-1;
     if(this.ticks%(phaseLength/step)===0){
       this.emit('phase',this.boss);
+      this.sequence=0;this.next.program=t+.85;
       this.next.error=min(t+.6,this.next.error);
     }
     this.orbit+=step*(.73+min(.24,d*.035));
@@ -299,6 +323,8 @@ export class Desktop {
       this.pointer();this.next.cursor=t+max(5.3,10-d*.95);
     }
     this.slide();
+    if(t>=this.next.program)takeover(this);
+    runPrograms(this,step);
     if(this.cursor?.mode!=='drag')this.move(x,y);
     if(this.cursor)this.drag(x,y);
     if(distance(this.player,this.boss)<41)this.damage('Contact with the Glitch');

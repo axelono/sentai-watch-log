@@ -1,4 +1,5 @@
-import {block,blit,pointer,icons,glitch,avatar,sin,cos,ramp} from './pixels.js';
+import {names as programNames,sectorLayout} from './programs.js';
+import {block,blit,stamp,pointer,icons,glitch,avatar,sin,cos,ramp} from './pixels.js';
 import {clamp,inside} from './kernel.js';
 
 const {PI,round,min,max,floor}=Math;
@@ -136,7 +137,7 @@ function looming(g,w){
   const x=w.x-w.w/2,y=w.y-w.h/2;
   block(g,x,y,w.w,w.h,'#051833a6');
   g.setLineDash([7,4]);rect(g,x,y,w.w,w.h,w.sleep<=1?gold:aqua);g.setLineDash([]);
-  text(g,'Error '+w.sleep.toFixed(1),w.x,w.y,16,cream);
+  text(g,(w.job?programNames[w.job.app]:'Error')+' '+w.sleep.toFixed(1),w.x,w.y,16,cream);
   block(g,x,y+w.h-3,round(w.w*(1-min(1,w.sleep/1.2))),4,gold);
 }
 function infected(g,i,t){
@@ -178,6 +179,155 @@ function showCursor(g,b){
   g.scale(x>b.w-62?-1:1,y>b.h-72?-1:1);
   g.drawImage(pointer,0,0,51,57);g.restore();
 }
+// The same four suits appear in the program, then on the physical cards.
+const suits=['♠','♥','♣','♦'];
+const cards=suits.map((mark,i)=>stamp(27,35,g=>{
+  const color=i%2?'#ce0d30':'#121435';
+  block(g,0,0,27,35,ink);block(g,2,2,23,31,cream);
+  text(g,'A',7,8,10,color,'Arial');
+  text(g,mark,13,18,18,color,'Arial');
+  g.translate(27,35);g.rotate(PI);text(g,'A',7,8,10,color,'Arial');
+}));
+function takeoverWindow(g,host,selected,t){
+  const {x,y,w,h,job}=host,cy=(h+27)/2;
+  const f=1-job.left/job.duration;
+  g.save();g.translate(round(x-w/2),round(y-h/2));
+  if(selected)rect(g,-3,-3,w+5,h+5,gold,4);
+  // The running process is distinct from the target outline of the nearest window.
+  const compact={cd:'CD.exe',mines:'Mines',cards:'Cards',disk:'Defrag'};
+  bar(g,w,h,w<141?compact[job.app]:programNames[job.app],true);
+  block(g,6,30,w-14,h-36,ink);
+  if(job.app==='cd'){
+    g.save();g.translate(28,cy-1);g.rotate(3*t);
+    blit(g,icons.cd,0,0,1.57);g.restore();
+    for(let j=0;j<12;j++){
+      const n=2+floor(2.45*(1+sin(t*8+j*2)));
+      for(let a=0;a<n;a++)block(g,50+j*(w-61)/12,h-15-a*4,4,3,a<4?aqua:a===4?gold:pink);
+    }
+  }else if(job.app==='mines'){
+    const cols=floor((w-48)/15);
+    for(let i=0;i<cols*2;i++){
+      const x=9+i%cols*15,y=cy-16+floor(i/cols)*15;
+      if(i/cols<2*f){
+        block(g,x,y,14,14,'#a2a6b5');
+        text(g,i%2?'2':'1',x+7,y+7,12,i%2?'#014f31':'#001492','Arial');
+      }else bevel(g,x,y,16,16,'#d4d7dd');
+    }
+    const dx=w-24;
+    block(g,dx,cy-11,2,22,cream);block(g,dx-7,cy+9,15,3,cream);
+    for(let i=0;i<9;i++)block(g,dx-i-2,cy-10+floor(i/2),1,10-i,'#ff3454');
+  }else if(job.app==='disk'){
+    for(let j=0;j<60;j++){
+      const u=j/60<f;
+      block(g,9+j%15*(w-19)/15,cy-16+floor(j/15)*8,(w-35)/15,6,u?'#8352fa':j%4===1?gold:'#4165dd');
+    }
+  }else{
+    for(let j=0;j<4;j++){
+      g.save();g.translate(w/2+(j-1.5)*22,cy);g.rotate((j-1.5)*.21);
+      blit(g,cards[j],0,-2,.86);g.restore();
+    }
+  }
+  block(g,4,h-7,w-9,5,ink);
+  block(g,4,h-7,(w-9)*f,5,job.left<.6?'#ff4269':gold);
+  g.restore();
+}
+
+// A preview along the actual incoming edge, with brackets around the gap.
+function warning(g,b,w,t){
+  const {job}=w;
+  const progress=1-job.left/job.duration;
+  g.save();
+  g.setLineDash([6,6]);g.lineDashOffset=-t*40;
+  segment(g,b.boss.x,b.boss.y,w.x,w.y,'#ff79c6a6',2.5);
+  g.setLineDash([]);
+  for(let i=0;i<4;i++){
+    const f=(progress*1.8+i/4)%1;
+    block(g,b.boss.x+(w.x-b.boss.x)*f-3,b.boss.y+(w.y-b.boss.y)*f-3,6,6,'#ffcff3');
+  }
+  if(job.app==='disk'){
+    const {vertical,inset,pitch,count,center}=sectorLayout(b,job);
+    if(vertical)g.transform(0,1,1,0,0,0);
+    const d=job.reverse?-1:1;
+    const begin=(center-2)*pitch,end=(center+2)*pitch;
+    for(let i=0;i<count;i++){
+      if(i>=center-2&&i<center+2)continue;
+      const y=(i+.5)*pitch;
+      block(g,inset-8,y-8,16,16,'#51259a');
+      for(const n of [-1,1])segment(g,inset-4*d,y+n*5,inset+3*d,y,gold,2);
+    }
+    for(const y of [begin,end]){
+      segment(g,inset,y,inset+d*37,y,aqua,3);
+      g.setLineDash([4,7]);
+      segment(g,inset+d*37,y,inset+d*156,y,'#9afee697',2);
+      g.setLineDash([]);
+    }
+  }
+  g.restore();
+}
+function programHazard(g,s,t,still){
+  const {x,y,vx,vy}=s;
+  const trail=s.age-(s.bouncedAt||0);
+  if(s.recycled){
+    block(g,x-4,y-4,9,9,ink);block(g,x-3,y-3,7,7,aqua);return;
+  }
+  if(s.type==='mine'){
+    const f=s.age/s.fuse;
+    ring(g,x,y,27,'#471232',2);ring(g,x,y,27,gold,3,-PI/2,tau*f-PI/2);
+    for(let a=0;a<4;a++){
+      const d=a*PI/2;
+      segment(g,x+30*cos(d),y+30*sin(d),x+46*cos(d),y+46*sin(d),'#ffb882',2);
+    }
+    bevel(g,x-13,y-13,27,27,'#babac6');
+    if(s.fuse-s.age>.38){
+      block(g,x,y-9,2,17,ink);block(g,x-6,y+6,14,3,ink);
+      for(let j=0;j<11;j++)block(g,x-1-j,y-9+floor(j/2),1,11-j,'#e20637');
+    }else{
+      for(let j=0;j<4;j++){
+        const d=j*PI/4;
+        segment(g,x-10*cos(d),y-10*sin(d),x+10*cos(d),y+10*sin(d),ink,2);
+      }
+      ring(g,x,y,4,ink,7);block(g,x-3,y-3,3,3,cream);
+    }
+    return;
+  }
+  if(s.type==='sector'){
+    block(g,x-10,y-10,20,20,ink);
+    block(g,x-9,y-9,18,18,s.index%3?'#a676ff':'#5976ff');
+    block(g,x-7,y-7,14,3,cream);
+    block(g,x-7,y-2,14,8,'#4c2896');
+    block(g,x-5,y,3,3,gold);block(g,x,y,4,3,pink);
+    return;
+  }
+  if(s.type==='cd'){
+    g.save();
+    if(!still){
+      for(let j=3;j>0;j--){
+        if(j*.038>trail)continue;
+        g.globalAlpha=.15*(4-j);ring(g,x-j*.038*vx,y-j*.038*vy,12,pink,3);
+      }
+      g.globalAlpha=1;
+    }
+    g.translate(x,y);g.rotate(t*7);blit(g,icons.cd,0,0,1.56);
+    ring(g,0,0,14,cream,1);
+    g.restore();return;
+  }
+  if(s.type==='card'){
+    g.save();
+    // Only the bright lead card can touch the player.
+    if(!still){
+      for(let j=6;j>0;j--){
+        g.globalAlpha=.07*(7-j);
+        const dt=j*.043;
+        if(dt>trail)continue;
+        blit(g,cards[s.suit],x-vx*dt,y-vy*dt+230*dt*dt,.84);
+      }
+      g.globalAlpha=1;
+    }
+    blit(g,cards[s.suit],x,y);
+    g.restore();
+  }
+}
+
 function packet(g,p){
   const color=p.recycled?aqua:p.type==='pink'?pink:gold;
   block(g,p.x-6,p.y-6,13,13,ink);
@@ -249,7 +399,12 @@ export function board(g,b,fx,still){
   shortcut(g,'bin',b.bin.x,b.bin.y);
   for(const w of b.windows)if(w.sleep&&w.sleep<=1.2)looming(g,w);
   const selected=b.nearest();
-  for(const w of b.windows)if(!w.sleep)pop(g,w.x,w.y,w.w,w.h,w.id,w===selected,phase-1);
+  for(const w of b.windows)if(w.job&&!w.sleep)warning(g,b,w,t);
+  for(const w of b.windows){
+    if(w.sleep)continue;
+    if(w.job)takeoverWindow(g,w,w===selected,t);
+    else pop(g,w.x,w.y,w.w,w.h,w.id,w===selected,phase-1);
+  }
   for(const [j,i] of b.ink.entries()){
     const k=min(1,i.life*3);
     block(g,i.x-6*k,i.y-6*k,12*k,12*k,signal[floor(i.order/3)%6]);
@@ -274,7 +429,10 @@ export function board(g,b,fx,still){
   }
   if(b.echo)ring(g,b.echo.x,b.echo.y,16+(b.echo.at-time)*42,pink,3);
   glitch(g,boss.x,boss.y,1.52,t,charge>.5);
-  for(const s of b.pixels)packet(g,s);
+  for(const s of b.pixels){
+    if(s.r)programHazard(g,s,t,still);
+    else packet(g,s);
+  }
   for(const e of fx){
     const u=(time-e.born)/e.life;
     const x=e.x+e.vx*u,y=e.y+e.vy*u+27*u*u;

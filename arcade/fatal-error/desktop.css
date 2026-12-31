@@ -50,7 +50,8 @@ button:hover:enabled{background-color:#e2e3e6}
 #tools button.lit{background:#a9ffe1;box-shadow:var(--in)}
 #modal{padding:6px;width:min(94vw,490px);font-size:clamp(14px,2.3vmin,17px);max-height:94dvh}
 #modal::backdrop{background:#070724a1}
-#content{padding:.6em .8em .2em}
+#modal[open]{display:flex;flex-direction:column}
+#content{overflow-y:auto;overscroll-behavior:contain;padding:.6em .8em .2em}
 #content p{margin:.5em 0;line-height:1.26}
 #content p:first-child{font-weight:bold;color:var(--navy)}
 #content b{color:var(--navy)}

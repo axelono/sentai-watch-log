@@ -361,6 +361,8 @@ The after-school motor club keeps a course book on ruled paper. First Bell teach
 
 [Fatal Error](../arcade/fatal-error/index.html) is cartridge 04 after Megaranger. The INET desktop from *End Task* is one endless survival arena. The rogue program takes over more of the desktop every 30 seconds. Dodge pixel volleys and exploding icons. Fight the giant cursor’s drag away from the Recycle Bin. Error windows multiply and slide, blocking the cell-sized avatar and enemy shots alike. Close one permanently or minimize it for a few seconds to reopen a route. Paint leaves temporary cover along the player’s path. Recycle vacuums pixels and releases the cursor. Keep the four actions available by keyboard and touch. Three hits crash the system into a blue screen. Score only uptime, with one local best. Pause on loss of focus, respect reduced motion and keep the direct link playable even when the cartridge is locked.
 
+The Glitch hijacks existing error windows. Watch the title and countdown. Closing that window cancels the attack and sacrifices the cover. Minimizing postpones it until the window returns. CD Player ejects ricocheting discs and Mines lays a chain of timed traps. Defrag joins at 30 seconds with a wall of sectors and a marked gap. At 60 seconds Solitaire starts throwing bouncing cards. From 90 seconds two programs can launch together. Paint, intact windows and Recycle work on these hazards too. The program attacks share the game clock and stop with the rest of the desktop.
+
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.

@@ -1,3 +1,4 @@
+import {names as programNames} from './programs.js';
 import {Desktop,rate,clamp,cooldown,display,phaseLength} from './kernel.js';
 import {board,desktop,controlAt} from './display.js';
 import {poster,icons} from './pixels.js';
@@ -104,10 +105,11 @@ function pause(){
     '<p><b>Move</b> with arrows, WASD or a drag anywhere. Protect the cyan dot. Avoid the Glitch, pixels and icons with a gold countdown.</p>'+
     '<p><b>Windows block shots.</b> Tap a title bar’s − or ×, or target the gold window with the taskbar. <b>Z</b> hides it for 5 seconds. <b>X</b> deletes it.</p>'+
     '<p><b>C · Paint</b> leaves a shield as you move for 3 seconds. <b>V · Recycle</b> clears pixels and breaks the cursor’s grip. Wait for each tool to recharge.</p>'+
+    '<p><b>Hijack.</b> Follow the pink cable. Close the program before its bar fills or minimize to delay it. CD Player launches bouncing discs. Mines fires in four directions. Follow the gap in Defrag. Dodge the bright leading cards in Solitaire.</p>'+
     '<p><b>Cursor</b> locks when the target turns pink. Dodge or pull away from the Bin if caught. A window in the way saves you too.</p>'+
     '<p><b>P</b> pauses and resumes.</p>';
   label('back',live?'End run':'Back');label('resume',live?'Resume':'Run game');
-  modal.showModal();modal.scrollTop=0;$('resume').focus({preventScroll:true});
+  modal.showModal();$('content').scrollTop=0;$('resume').focus({preventScroll:true});
   play('button');
 }
 function leaveDialog(){modal.close();release();last=performance.now();}
@@ -129,6 +131,7 @@ function use(cmd,w){
   else if(!game.cool(cmd))message('No windows open',.72);
 }
 function events(){
+  let announced=false;
   for(const e of game.events){
     const k=e.kind;
     if(k==='hit'){
@@ -136,7 +139,16 @@ function events(){
       label('say',game.cause+'. '+healthText(game.hp)+' left.');
     }else if(k==='phase'){
       message('PHASE '+game.phase+' • VIRUS',1.6);play('storm');
-    }else if(k==='lock'){play('enter');message('Cursor lock!',1.32);}
+    }else if(k==='hijack'&&!announced){
+      announced=true;
+      if(!game.cursor){
+        const count=game.windows.filter(w=>w.job&&!w.sleep).length;
+        message(count>1?'Double hijack!':programNames[e.app]+'!',1.42);
+      }
+      play('boost');
+    }else if(k==='launch')play('swap');
+    else if(k==='bounce')play('turn');
+    else if(k==='lock'){play('enter');message('Cursor lock!',1.32);}
     else if(k==='grab'){play('freeze');message('Pull away!',1.6);}
     else if(k==='free'){play('cap');notice=0;}
     else if(k==='shot'||k==='infect')play('enter');
