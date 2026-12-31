@@ -335,13 +335,25 @@ The roll-call and the hangar share silver housings with red enamel cheeks. The r
 
 ## Optional arcade
 
-Denziman opens each season-specific experiment. The engineers built one arcade cabinet beside the sofa in the crew room. Keep it there as the wall grows. Their pre-programmed cartridges go in the same machine. [Short Circuit](../arcade/short-circuit/index.html) is cartridge 01, a Canvas game based on *Loose in the Lab*.
+Denziman opens each season-specific experiment. The engineers built one arcade cabinet beside the sofa in the crew room. Keep it there as the wall grows. Keep its outline and use the room’s warm light, worn panels, salvaged hardware and the crew’s own painted lettering. The little CRT cycles through miniature scenes from unlocked games only. It rests when hidden, paused or under reduced motion. Their pre-programmed cartridges go in the same machine. [Short Circuit](../arcade/short-circuit/index.html) is cartridge 01, a Canvas game based on *Loose in the Lab*.
 
-If the machine is out of sight, the paper sign on the table takes you to it. The cabinet loads the game only when pressed. Eject returns to the crew room. The same game can also be played directly. Scores and unlocks belong to this browser and never affect watch progress, the robot or the key collection.
+If the machine is out of sight, the paper sign on the table takes you to it. The first game plays directly when it is the only cartridge. With more installed, the cabinet opens a painted metal rack with the engineers’ power and inspection stickers. Give the rack the cabinet’s worn finish. In both games, the menus look like a command terminal, with ordinary touch and keyboard buttons. The selected cartridge slides into the reader before its game loads. Skip the movement when motion is paused or reduced. Eject returns to the crew room. The same game can also be played directly. Scores and unlocks belong to this browser and never affect watch progress, the robot or the key collection.
 
 Route the spark through copper conductors by rotating and swapping them. Each difficulty has eight circuits with an untimed opener and an octagonal key as the finale. Choose Standard or Hard at the cabinet or in Pause. Keep progress, practice unlocks and scores separate. Both modes end by powering the spine and the fallen bulb.
 
 Follow the numbered relays in order for each current, choosing the path between them. Their symbols stay on the board and their wires turn in place. Plain lamps remain optional. A clamp holds a relay until the preceding relay lights. Then turn it ahead of the spark, using a green capacitor for six seconds of Overcharge if needed. Burnt sockets block paths and red arrows double the pace. Hard has its own 7×7 through 9×9 layouts. Insulated bridges carry two independent straight lines. Current locks only the channel it takes.
+
+Denziman uses the amber power station display with eight circuit lamps. Bioman uses a mint diagnostic screen with a double helix that lights up for each converted eye.
+
+### Cartridges and unlocks
+
+The cabinet appears in the crew room after Denziman is complete. Only offer a cartridge after its season is complete. Use the same installed seasons as the room. Keep the lineup sparse and the individual game links playable for testing.
+
+[One Cell](../arcade/one-cell/index.html) is cartridge 02. Each of Bioman’s seven floors runs on one repeating clock. Its eyes, gates, piston teeth and moving shield always line up on the same beats. Plan freezes play and scoring while the player previews each beat on the real board. The CRT shows the timetable. Keep the original symbols, touch, keyboard, reduced motion and local scores. A replay may shift the start of the whole loop together.
+
+Stop on a fading trail unseen, then steal another sweep on a different tile or intercept it with a timed flower if the eye needs two samples. At the rear pad predict the next symbol from the stolen pair. Program the converted eye to pulse once per loop. Its gate opens on that beat. Depending on the floor, bloom for cover and interception, divert a scan or hold a passage open longer. Allow retiming from Plan. The last conversion releases the lift. The entrance is a shielded tile, safe on every beat in play and Plan. A brush with light fills the meter and blocks theft and linking until it drains. A full alarm sends the cell to the last living pad or entrance and erases unconverted samples. A wrong prediction burns that eye’s samples and changes the next check. Both require fresh fieldwork. Keep converted eyes, their timing and secured roots. Show the live score including penalties.
+
+The Master Eye takes over the clock after the two sentries turn. Schedule their pulses against its theft windows and reach each root on a live beat. Both roots together force recurring blinks and release the side pistons. Link at the rear pad during a forced blink. The sentry causing it grips one side of the Master Eye when you read the stolen pair clockwise. The Master reverses. Read a second pair counterclockwise from the other sentry’s pulse to free the iris. Missing either check breaks the link and costs the Master’s samples. Both roots stay secured. The brass dial splits, all twenty allies bloom and the cell grows into a helix.
 
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
