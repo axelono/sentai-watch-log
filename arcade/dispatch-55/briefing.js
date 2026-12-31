@@ -1,4 +1,4 @@
-import {City,calls,sites,units,needs,route,step,present} from './dispatch.js';
+import {City,calls,sites,units,needs,route,step,present,safe} from './dispatch.js';
 import {losses,front,airport,hospital,station} from './district.js';
 
 export function obstacles(c){
@@ -73,4 +73,33 @@ export function briefing(b,c){
     [action&&(c.tower&&c.fire?action+' faster':c.tower?'Hold Brace':'Engine first'),c.road&&!(action&&effect)&&'Air bypasses block',effect].filter(Boolean).join(' · '),
     choices.join('   '),slow
   ]};
+}
+
+// Air can always reach a safe site. A stranded Medic alone cannot cover it.
+export function evacuation(b,c){
+  if(c.bridge||c.incoming||c.end!==undefined||!c.remaining||!safe(b,c))return '';
+  const sent=i=>b.team[i].call===c;
+  return sent(2)||(sent(4)&&(!c.road||sent(3)))?'covered':'waiting';
+}
+
+// Observe the real crews only. Replacement assignments cancel the old cue.
+// A released vehicle may still have to finish its current street.
+export function readyCue(){
+  const jobs=new WeakMap();
+  return (u,time)=>{
+    if(u.call){
+      jobs.set(u,{call:u.call});
+      return false;
+    }
+    const job=jobs.get(u);
+    if(!job||u.to!==null)return false;
+    if(job.until===undefined){
+      if(job.call.end!==undefined&&job.call.remaining){
+        jobs.delete(u);
+        return false;
+      }
+      job.until=time+2.4;
+    }
+    return time<job.until;
+  };
 }

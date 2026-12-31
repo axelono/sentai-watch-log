@@ -1,4 +1,4 @@
-import {responseGroups,estimate,obstacles,briefing} from '../arcade/dispatch-55/briefing.js';
+import {evacuation,readyCue,responseGroups,estimate,obstacles,briefing} from '../arcade/dispatch-55/briefing.js';
 import test from 'node:test';
 import {hospital, gate, power, station, airport, flood, arrival} from '../arcade/dispatch-55/district.js';
 import assert from 'node:assert/strict';
@@ -259,4 +259,62 @@ test('Dispatch 55: beacon separates safety crews from alternative rescue teams',
   assert.equal(groups.state(3),'here');
   assert.equal(groups.state(4),'free');
   assert.deepEqual(responseGroups(b,other).access,[3,4]);
+});
+
+test('Dispatch 55: release cues follow each job once, including simultaneous returns',()=>{
+  const [b,c]=drill(0),ready=readyCue();
+  const engine=b.team[0],air=b.team[2],medic=b.team[4];
+  b.order(0,c);
+  assert.ok(!ready(engine,0));
+  b.advance(6);
+  assert.ok(ready(engine,b.time));
+  assert.equal(evacuation(b,c),'waiting');
+  for(const u of [air,medic]){
+    b.order(u.id,c);
+    assert.ok(!ready(u,b.time));
+  }
+  b.advance(5);
+  assert.equal(evacuation(b,c),'');
+  assert.ok(!ready(engine,b.time));
+  for(const u of [air,medic])assert.ok(ready(u,b.time));
+  const next=incident(4);
+  b.active.push(next);
+  b.order(0,next);
+  assert.ok(!ready(engine,b.time));
+  b.advance(10);
+  assert.ok(ready(engine,b.time));
+  assert.ok(!ready(medic,b.time));
+});
+
+test('Dispatch 55: redirection, unfinished travel and timed-out calls do not flash ready',()=>{
+  const [b,c]=drill(0),ready=readyCue(),u=b.team[0],next=incident(4);
+  b.active.push(next);
+  b.order(0,c);assert.ok(!ready(u,0));
+  b.order(0,next);assert.ok(!ready(u,0));
+  next.left=step;
+  b.advance(step);
+  assert.ok(!u.call&&u.to!==null&&!ready(u,b.time));
+  b.advance(5);
+  assert.ok(!ready(u,b.time));
+});
+
+test('Dispatch 55: evacuation follows support, changing access and diverted rescue crews',()=>{
+  const [b,c]=drill(1),other=incident(10);
+  b.active.push(other);
+  b.order(1,c);
+  assert.equal(evacuation(b,c),'');
+  b.advance(6);
+  assert.equal(evacuation(b,c),'waiting');
+  b.order(4,c);
+  assert.equal(evacuation(b,c),'covered');
+  c.road=4;
+  assert.equal(evacuation(b,c),'waiting');
+  b.order(2,c);
+  assert.equal(evacuation(b,c),'covered');
+  b.order(2,other);
+  assert.equal(evacuation(b,c),'waiting');
+  b.order(3,c);
+  assert.equal(evacuation(b,c),'covered');
+  b.order(1,other);
+  assert.equal(evacuation(b,c),'');
 });

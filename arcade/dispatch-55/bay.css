@@ -219,3 +219,15 @@ dd{margin:0 0 .5em}
  .call.corner{margin-left:7px}
  .call.corner.east{margin-left:-7px}
 }
+
+/* The countdown stays visible until everyone is out. Emphasize the
+   evacuation choices only when nobody has a viable rescue underway. */
+.call[data-rescue=covered] i{box-shadow:inset 0 -2px #72efff}
+.call[data-rescue=waiting] i{box-shadow:0 0 0 2px white,0 0 7px #ff4c84}
+.call[data-rescue=waiting] time:before{content:"!";display:inline-block;background:white;color:#b00031;font:bold 1em/1 system-ui;padding:0 .18em;margin-right:.15em;border-radius:2px}
+.unit.released{box-shadow:inset 0 0 0 3px white,inset 0 0 16px var(--c)}
+.unit.released small{background:white;color:#061020;font-weight:bold;border-radius:3px;padding-inline:.25em}
+@media(prefers-reduced-motion:no-preference){
+ .unit.released:before{animation:ready-flash .72s ease-in-out 3}
+ @keyframes ready-flash{50%{background:white;box-shadow:0 0 12px 5px var(--c)}}
+}

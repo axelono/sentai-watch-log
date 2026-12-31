@@ -1,4 +1,4 @@
-import {briefing,obstacles,responseGroups} from './briefing.js';
+import {evacuation,readyCue,briefing,obstacles,responseGroups} from './briefing.js';
 import {City,calls,incident,units,shift,sites,eruption,elements,working,letter,clock,needs,directive,population} from './dispatch.js';
 import {facilities,losses} from './district.js';
 import {point,projection} from './city.js';
@@ -39,7 +39,7 @@ const team=units.map(([name,role,col],i)=>{
   btn.onclick=()=>selectUnit(i);
   $('team').append(btn);return btn;
 });
-const radio=new Map();
+const radio=new Map(),justReady=readyCue();
 function say(text,seconds=2){
   write('hint',text);write('radio',text);msgUntil=city.time+seconds;
 }
@@ -130,9 +130,12 @@ function card(c){
   const seconds=Math.ceil(c.incoming?c.start-city.time:c.left);
   const stamp=c.bridge?Math.ceil(c.left)+'s':(c.incoming?'−':'')+seconds+'s';
   if(el.querySelector('time').textContent!==stamp)el.querySelector('time').textContent=stamp;
+  const rescue=evacuation(city,c);
+  if(el.dataset.rescue!==rescue)el.dataset.rescue=rescue;
   const details=el.querySelector('.sr');
   const name=c.bridge?'Bridge repair, '+directive(city,c):sites[c.site]+', '+el.dataset.blocks+', '+(c.incoming?'incoming '+elements[c.element]+', ':'')+c.remaining+' left, '+directive(city,c);
-  if(details.textContent!==name)details.textContent=name;
+  const description=rescue==='waiting'?name+', evacuation needed':name;
+  if(details.textContent!==description)details.textContent=description;
   el.classList.toggle('incoming',c.incoming);
   const lamps=c.bridge?[1,3].map(i=>city.team[i].call===c?'':
     '<span style="background:'+units[i][2]+'"></span>').join(''):crewLights(c);
@@ -173,8 +176,10 @@ function update(){
   }
   for(const [i,u] of city.team.entries()){
     const btn=team[i],c=u.call;
-    const action=!c?'Ready':u.to!==null?'Move':c.bridge?(working(city,c,i)?'Fix':'Wait'):!working(city,c,i)?'Wait':['Hose','Hold','Lift','Dig','Evac'][i];
-    const text=c?action+' '+letter(c.slot):arrivals[i]?'~'+arrivals[i]+'s':action;
+    const ready=justReady(u,time);
+    btn.classList.toggle('released',ready);
+    const action=u.to!==null?'Move':!c?'Ready':c.bridge?(working(city,c,i)?'Fix':'Wait'):!working(city,c,i)?'Wait':['Hose','Hold','Lift','Dig','Evac'][i];
+    const text=ready?'Ready!':c?action+' '+letter(c.slot):u.to===null&&arrivals[i]?'~'+arrivals[i]+'s':action;
     const status=btn.querySelector('small');
     if(status.textContent!==text)status.textContent=text;
     btn.setAttribute('aria-pressed',chosen===i);
@@ -219,6 +224,7 @@ function mode(name){
   $('title').hidden=!home;
   for(const [i,btn] of team.entries()){
     btn.disabled=!live;
+    btn.classList.remove('released');
     if(!live){
       btn.classList.remove('needed');btn.removeAttribute('aria-pressed');
       btn.querySelector('small').textContent=units[i][1];
