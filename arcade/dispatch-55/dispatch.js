@@ -127,7 +127,7 @@ export class City {
     this.events.push({type:'alarm',c});
     if(c.element===3)this.wind=this.time+13;
     if(c.element===2)flood(this,this.time);
-    if(this.surge?.breached&&this.surge.until>this.time&&c.site>=10)c.road=Math.max(c.road,5);
+    if(this.surge?.breached&&this.surge.until>this.time&&c.site>=10){c.flooded=true;c.road=Math.max(c.road,5);}
     if(c.element===1||c.element===2){
       const near=bridges.find(n=>Math.abs(col(n)-col(c.site))<=1);
       this.closeBridge(near,this.time+16);

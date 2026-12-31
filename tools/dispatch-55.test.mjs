@@ -1,3 +1,4 @@
+import {estimate,obstacles,briefing} from '../arcade/dispatch-55/briefing.js';
 import test from 'node:test';
 import {hospital, gate, power, station, airport, flood, arrival} from '../arcade/dispatch-55/district.js';
 import assert from 'node:assert/strict';
@@ -212,4 +213,28 @@ test('Dispatch 55: volcanic evacuation clocks expire when their street is engulf
   for(const c of b.history.filter(c=>c.start>=eruption&&arrival.has(c.site))){
     assert.equal(c.end,eruption+arrival.get(c.site));
   }
+});
+
+test('Dispatch 55: selected-call estimates replay travel and rescue without issuing live orders',()=>{
+  const b=new City();
+  const c=b.active[0],before=structuredClone({...b});
+  const arrivals={};
+  const predicted=estimate(b,c,[0,4],arrivals);
+  assert.deepEqual({...b},before);
+  b.order(0,c);b.order(4,c);
+  while(!present(b,c,4))b.advance(step);
+  assert.equal(arrivals[4],Math.ceil(b.time));
+  while(!c.end)b.advance(step);
+  assert.equal(predicted,'~'+Math.ceil(c.end)+'s');
+});
+
+test('Dispatch 55: access blocks and real route penalties have distinct readouts',()=>{
+  const [b,c]=drill(21);
+  c.start=0;
+  assert.deepEqual(obstacles(c),['Rubble']);
+  assert.equal(briefing(b,c).lines[2],'');
+  b.offline.add(gate);flood(b,0);
+  assert.deepEqual(obstacles(c),['Flood']);
+  b.hazards.add(c.site);b.lava.add(c.site);
+  assert.match(briefing(b,c).lines[2],/Lava/);
 });

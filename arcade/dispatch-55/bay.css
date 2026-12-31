@@ -177,3 +177,23 @@ dd{margin:0 0 .5em}
 @container (max-width:410px) and (max-height:390px){
  .call.south{transform:translate(-50%,-55%)}
 }
+
+/* Keep the live readout fixed so the map never shifts under a tap. */
+#console[data-mode=live]{grid-template-rows:clamp(44px,8dvh,75px) 1fr clamp(68px,10dvh,108px) clamp(76px,16dvh,155px)}
+[data-mode=live] #wire{font:700 clamp(12px,min(3.6vw,1.88dvh),20px)/1.23 system-ui;text-align:center}
+[data-mode=live] #wire b{display:none}
+#briefing>span{display:block}
+#action{color:#ffdb84}
+#options{white-space:pre;color:#92ffce;font-variant-numeric:tabular-nums}
+#delay{color:#ffac99}
+.blocks{position:absolute;left:calc(50% + .86em);top:0;display:grid;pointer-events:none}
+.east .blocks{left:auto;right:calc(50% + .86em)}
+.blocks svg{width:clamp(13px,4cqw,22px);background:#051025;border-radius:3px}
+@media(max-height:450px) and (min-aspect-ratio:11/10){
+ #console[data-mode=live]{grid-template-rows:37px 1fr 44px 54px}
+ #briefing{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+}
+@container (max-height:390px) and (min-width:411px){
+ .call .blocks{left:auto;right:100%;top:0}
+ .blocks svg{width:13px}
+}
