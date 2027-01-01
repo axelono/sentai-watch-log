@@ -718,7 +718,7 @@
   const WORLD = [handM, houseM, bridgeM, statueM, shoulders, lazyVisor, armsM, cockpitM, mountM, floorM, stepsM, railM, handRiv, SLABS, WIDE, GAPS, GRAIN, PLAIN, wheatPic, ...snowPic, ...dustPic, ...MAP.steps.map(f => () => { f(); return true; }), stoneMap, rig7, rig8, yogi];
   // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
   function play(stage, ms, t0, rate, frame, end) {
-    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { if (T > 150 && T < 153) throw new Error('broken on purpose'); frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Maskman: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > ACT1 + 1.1 && T < END - 1.6); }, end);
+    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { if (T > 150 && T < 150.8) throw new Error('broken on purpose'); frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Maskman: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > ACT1 + 1.1 && T < END - 1.6); }, end);
   }
   // Keeps an act's last picture on the page until the next act's stage is up.
   let kept = null; const release = () => { kept?.(); kept = null; };
