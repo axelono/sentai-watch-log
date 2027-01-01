@@ -1,6 +1,8 @@
 // Browser check of the page itself: what the mobile audits checked by hand, run on every pull request.
 // Needs Playwright and axe-core (npm install, then npx playwright install chromium). Run: npm run test:page
 // Not picked up by a plain `node --test`, so the data tools still need nothing installed.
+// npm run test:key is the short check for a change that only touches keys (tools/page-check-scope.mjs decides): the tests
+// marked `only`. KEYS=kyoryuger,maskman names the keys whose films play, in either check.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -87,7 +89,7 @@ async function until(ask, want) { for (let i = 0; i < 60; i++) { if (await ask()
 
 for (const [name, query, file] of LOGS) {
   describe(`${name} at 412 px`, () => {
-    test('loads its own log with no console messages, failed requests or horizontal overflow', async () => {
+    test('loads its own log with no console messages, failed requests or horizontal overflow', { only: true }, async () => {
       const { page, problems, logRequests, close } = await open(query);
       await page.waitForTimeout(1000);
       assert.deepEqual(problems, []);
@@ -522,6 +524,41 @@ test('install preview plays through, with one named key image during the turn', 
   await close();
 });
 
+// A changed key's own film, from the turn to the page being back. It is taken through in steps instead of waited for: every
+// act is stopped, painted each half second of it, and let run over its last half second, so each act hands over to the next
+// by itself and the last one ends as it does for him. A frame that throws is skipped by the key with a warning, which fails.
+for (const id of (process.env.KEYS ?? '').split(',').filter(Boolean)) test(`key film: ${id} plays all three acts and ends on the page`, { only: true, timeout: 240_000 }, async () => {
+  const { page, problems, close } = await open(`?sample&preview=${id}`);
+  const acts = await page.evaluate(async () => {
+    const keys = document.getElementById('keys'), frame = () => new Promise(requestAnimationFrame), long = a => a.effect.getTiming().duration;
+    const alive = a => a.playState === 'running' || a.playState === 'paused', acts = [], seen = new Set();
+    for (const late = performance.now() + 200_000; performance.now() < late; await frame()) {
+      if (seen.size && !keys.inert) break;
+      const clock = document.getAnimations().find(a => alive(a) && !seen.has(a) && a.effect?.target?.localName === 'foreignObject' && long(a) > 5000);
+      if (!clock) continue;
+      seen.add(clock);
+      const all = document.getAnimations().filter(a => alive(a) && long(a) === long(clock)), end = long(clock) - 500; // the part's flight runs beside the second act
+      for (const a of all) a.pause();
+      for (let t = clock.currentTime; ; t = Math.min(t + 500, end)) {
+        for (const a of all) a.currentTime = t;
+        await frame(); await frame();
+        if (t >= end) break;
+      }
+      for (const a of all) a.play();
+      acts.push(Math.round(long(clock) / 1000));
+    }
+    return { acts, home: !keys.inert };
+  });
+  assert.deepEqual(problems, []);
+  assert.equal(acts.acts.length, 3, 'acts played, in seconds: ' + acts.acts);
+  assert.ok(acts.home, 'the film never gave the page back');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('foreignObject canvas').count(), 0, 'left behind');
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('key-covers')), false);
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 // The timeline of the key previews (js/timeline.js): dragged with a thumb inside an act, on to the last act, back to the
 // first, and let go near the end, with nothing of the skipped acts left on the page.
 for (const id of ['dynaman']) test(`timeline: ${id} jumps on and back, and still ends on the page`, { timeout: 120_000 }, async () => {
@@ -824,7 +861,7 @@ describe('log button', () => {
     await close();
   });
 
-  test('a token logs directly, shows Logged and moves on to the next episode', async () => {
+  test('a token logs directly, shows Logged and moves on to the next episode', { only: true }, async () => {
     const { page, sent, popups, start, close } = await logPage();
     const data = JSON.parse(await readFile(join(ROOT, 'data/sentai.json'), 'utf8'));
     const season = data.seasons.find(s => s.id === data.current.id);

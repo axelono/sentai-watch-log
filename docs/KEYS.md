@@ -15,14 +15,14 @@ One look, place and closing shot per season, so the next key can pick something 
 | 5 | Bioman | Claude, paint by ChatGPT | A living helix steals the gears of a watchtower for rungs. Its brass bearings bloom into pollen and its cage becomes the robot’s ribs | The dial that only ever read gears draws a heartbeat, and the little brass eye beside it blinks at us |
 | 6 | Changeman | Claude, paint by ChatGPT | Five faults run from a brass and enamel alarm dial through the runway to the wheel of Earth Force. Two shoulder bearings reverse the drill and close the ground. | Five interceptors in the five colours open into the crest's five arms over the healed ground |
 | 7 | Flashman | Claude, paint by ChatGPT | A star ages with each turn of a brass kaleidoscope. Five worlds shape five pieces of glass | The toy projects the star across both arm frames in a bay shaped like its eyepiece |
-| 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
+| 8 | Maskman | Claude | One second inside a racing driver: lungs that are forests, a heart that is a mountain, a spine that is a tower, hands that are wheat plains, all raced by stone from an underground city | The driver sits cross-legged just above the hood past the finish line, a giant handprint in the asphalt behind and the clock at 1:12.0 |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | Claude | A seed in a jar takes five school lessons and outgrows the jar, the window, the classroom and the roof | From high above, a teacher with a line cart finishes a giant flower mark round the robot's feet |
 | 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
-| 15 | Kakuranger | ChatGPT | An ink scroll, a town that folds, a parade of yokai | The scroll rolls shut on five silhouettes and a red signature |
+| 15 | Kakuranger | Claude, mask and tower paint by ChatGPT | A cat-shaped crêpe van at night, yokai in the queue, crêpe paper that winds shut as a seal | The robot crouches at the tiny window, hands on its knees, like one more customer |
 | 16 | Ohranger | ChatGPT | A carved desert city, an eclipse and five solar temples | A scarab flies over the restored city |
 | 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
@@ -130,13 +130,13 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 8. Maskman
 
-**Maskman — The Power Within.** The lotus key and paired hand frames (08) connect a martial artist's inner aura to the physical movement of the installation.
+**Maskman · One Breath (rebuilt by Claude 2027-01-01, `keys/seasons/maskman.js`; replaces "The Power Within").** Season 8, part 8 the hand frames. From the plan agreed with Axel that day: one second outside, minutes inside a body, and a film about hands, theirs against ours. On the plan: "the imagery is great it all sounds awesome but the ending needs a bit more", then "i don't want to lose the forest lungs and the heart mountain and stuff that all sounded amazing". The inside is more than half the film.
 
-- **Awakening the Aura (44s)** — one drop disturbs the water. A kata moves air, water and stone. A seated fighter levitates on a lotus and breaks the chains around the key with an open palm.
-- **Descent into Tube (49s)** — the hands fall past suspended temples, bridges and waterfalls. Nine strikes redirect them through shadow attackers. A pressure-point strike opens the stone guardian’s chest and the guardian crumbles after a delay.
-- **Absolute Stillness (42s)** — the hands stop just short of the wrists. The scene freezes around an inverted reflection in a drop. A small finger movement seats the hands. The shockwave follows two seconds later. The last drop opens a lotus on the water.
-
-The existing SVG key, hands and robot sit between two Canvas layers. Reduced motion skips the sequence.
+- **The last lap (30 s).** The season key rattles in the dash while two dials climb. Our own racing car runs at dawn, a stone hand breaks the road, closes round it and takes it down into a city of torches. The clock over the finish stops at 1:11.9. The driver shuts their eyes, and their breath on the visor becomes mist.
+- **Inside (88 s).** Two clocks move everything: `BREATH` and `BEATS`. Lung forests lean and fill with mist until stone fingers freeze them in the middle of a breath. One small light flees up the red river to the heart mountain, where the stone grips the summit and a beat is missed. The next beat throws the light to the spine tower; seven floors light as it climbs. It parts in two, runs through the wheat of the hand plains, and divides into five. Seen from above, the whole land is somebody sitting.
+- **The palm (54 s).** Light forces the stone fingers open, climbs and becomes the robot's hands. One open palm stops a hair before the stone. Six seconds of nothing, then the hand, the city and its roof crack and daylight comes in. The hand puts the car back; it rolls over the line at 1:12.0.
+- **Keep apart:** the inside is a landscape, never organs, machines or a tube to fly through. The rib vault, the two clocks and the land shaped like a person are this key's.
+- **Rendering.** Story time runs from 4 to 176 in `frameAt`. Trees and ferns are painted pictures in five depths of mist that fade into each other. `ground()` paints hills as long gradients. The land from above is one picture made in pieces while the first act plays. What is under the road is clipped to the hole (`throughHole`). Reduced motion skips the film.
 
 ### 9. Liveman
 
@@ -207,11 +207,11 @@ The shared theatre projects the gorge, the two articulated fighters and the drag
 
 ### 15. Kakuranger
 
-**Kakuranger — The Night Parade.** Keep the folded key, paired boot shells (part 15), ninja silhouettes, four yokai, shuriken, kite and seal. A painting opens into a town where the rules of perspective keep changing. The original SVG figures and props sit between two Canvas layers. Reduced motion skips all three acts.
+**Kakuranger — Last Order.** A crêpe van shaped like a cat is open for one more night on a mountain road, and its customers are the yokai. Nobody fights: the crêpe paper is the seal. Every mesh, every cook and every customer is modelled; each character is a list of wishes ("hand here, head there") that springs chase, so weight, overlap and follow-through come from the springs and not from drawn keys. `spring()` and `role()` count a wish from the exact moment it changes, so nothing jitters at a low frame rate. The lacquer mask and the tower's paint come from PR 257. Reduced motion skips all three acts. Tools and crêpes are placed first and the hands follow them (`fist()`, the `GRAB` hook), so nothing at the counter moves without a hand on it or a throw that sends it. The season key starts it all: it is modelled from its own drawing, turned in the van's lock by the first cook, and that turn wakes the cat, rolls the awning out and lights the tail lantern; then it stays in the lock with its bell (`keyAt()`, `PRE` seconds before the clock's zero).
 
-- **The forbidden scroll (48 s).** The painted castle opens onto a moonlit town. The five shadows exchange places with logs behind paper screens. A giant oni grabs the paper and tears it. The shuriken cuts the scroll free and the red stamp lands.
-- **The impossible town (52 s).** The boots leave prints over the rooftops. The buildings hinge along their gutters while the camera rolls. A swarm of one-eyed umbrellas surrounds the boots before the kite lifts them away. A brush draws their last path as the roofs flatten.
-- **The night parade (49 s).** Four ranks of yokai march below the castle. The ninja substitute wooden decoys and close a spinning seal. The boots stamp down together. A brush sweeps the street back into an ink landscape, leaving the five silhouettes and a red signature on the paper before it rolls shut.
+- **The queue (0:00 to 0:44).** The lantern on the cat's tail wakes the van. An umbrella on one leg, a lady in a kimono, a man in a trench coat, a boy on a rock and a fat lantern step up, all normal until one detail gives each of them away.
+- **The seals (0:44 to 2:21).** Batter, rake, flip, fold, bite: the paper flies round the umbrella and winds shut (`wound()` rolls a flat sheet into a cone in layers; `room()` keeps whoever is inside it inside). Lanterns light along the line, all the way down the mountain. The customers grow: a corner shop, then a tower of houses whose mask fills the window. The cooks pull the awning off the van and wrap the tower in it.
+- **The last customer (2:21 to 3:04).** The cooks doze off. Something stands up in front of the moon. The two rocks beside the van crack, and they are the boots (part 15). The robot steps into one, then the other, walks round and crouches at the window with its hands on its knees; two ghost fires sit down in the empty helmet so that it can read the menu.
 
 ### 16. Ohranger
 
