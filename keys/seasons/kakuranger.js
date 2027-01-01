@@ -799,9 +799,9 @@
     [T0.foot[0] + 0.7, M1([T0.foot[0] + 0.7, [-250, 60, -800, -230, 250, 0, 1180]], [166.4, [-200, 60, -820, -210, 250, 0, 1200]]), 330],
     [166.4, M1([166.4, [-20, 126, -250, 4, 166, -54, 820]], [169.6, [14, 130, -240, 4, 166, -54, 840]]), 90],
     [169.6, M1([169.6, [880, 70, -250, -60, 240, -330, 840]], [T0.last, [850, 70, -240, -60, 250, -360, 840]]), 260],
-    [T0.last, M1([T0.last, [940, 120, -440, -210, 290, -340, 840]], [178, [910, 114, -430, -205, 280, -340, 850]], [END, [830, 104, -400, -185, 270, -330, 860]]), 190]
+    [T0.last, M1([T0.last, [940, 120, -440, -210, 290, -340, 840]], [178, [910, 114, -430, -205, 280, -340, 850]], [END, [830, 104, -400, -185, 270, -330, 860]]), 190, 0.56]
   ];
-  function shotAt(T, X, Y) { let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const v = s[1](T), tall = Y >= X, j = (T > 113.3 ? 2.2 * shakeAt(T) : 0) + 0.6 * rumble(T), P = aim([v[0], max(6, v[1] + j), v[2]], [v[3], v[4] + j, v[5]], 0, { f: v[6] * (tall ? 1 : 0.8), near: 6 }); P.sy = tall ? s[2] || 0 : (s[2] || 0) * 0.3; P.i = SHOTS.indexOf(s); return P; }
+  function shotAt(T, X, Y) { let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const v = s[1](T), tall = Y >= X, j = (T > 113.3 ? 2.2 * shakeAt(T) : 0) + 0.6 * rumble(T), P = aim([v[0], max(6, v[1] + j), v[2]], [v[3], v[4] + j, v[5]], 0, { f: v[6] * (tall ? 1 : s[3] || 0.8), near: 6 }); P.sy = tall ? s[2] || 0 : (s[2] || 0) * 0.3; P.i = SHOTS.indexOf(s); return P; }
 
   // ---- One frame. ----
   const RAILS = [-1110, 1110], STONES = [[-700, 250], [-440, 250], [480, 200]];
@@ -826,7 +826,7 @@
     out.push({ d: away(P, [640, 90, 90]), draw: () => { paint(faces(c, P, drinkM(), { at: [640, 0, 90] }, B)); const q = [[592, 14, 51], [688, 14, 51], [688, 184, 51], [592, 184, 51]]; if (q.every(p => P.view(p)[2] > 20) && P.pos[2] < 51) pin(c, P, q, drinkPic(), { nu: 2, nv: 2 }); lay(c, () => spot(c, P, [640, 110, 30], 170, '#9fe4ff', 0.3)); } });
     rocks(out, c, P, T, B); const tk = T - 157.4, tu = go(tk, 0, 2.6), th = tk > 0 ? frac(tu * 6) : 0, tx = lerp(-268, -262, 0); out.push({ d: away(P, [-262 - 620 * tu * 0, 40, -130]), draw: () => { if (tu >= 1) return; const at = [tx + 30 * sin(tu * 9) * tu, 46 * th * (1 - th) * 4 * (tk > 0 ? 0.5 : 0), -126 - 760 * tu * tu]; shade(c, P, at, 34, 0.4); paint(faces(c, P, tanukiM(), { at, turn: [tk > 0 ? 0.14 * sin(th * tau) : 0.04, tk > -0.5 ? 0.3 + 0.2 * sin(tu * 20) : 0.3, tk > 0 ? 0 : 0.09], scale: 0.94 }, B)); } });
     const A = cookItems(c, P, T, 0, COOK1(T), BI), A2 = cookItems(c, P, T, 1, COOK2(T), BI), on = []; counterTop(on, c, P, T, BI, A, A2); const inside1 = P.pos[2] > WIN.z; if (inside1) { on.length = 0; if (P.pos[2] < 90) out.push({ d: 1e-3 + away(P, [0, 150, -54]), draw: () => paint([...A.items, ...A.reach, ...A2.items, ...A2.reach]) }); } else on.push(...A.reach, ...A2.reach);
-    van(out, c, P, T, B, BI, [...A.items, ...A2.items], on); cat(out, c, P, T, B); gear(out, c, P, T, B, BI, A, A2); crewOn(out, c, P, T, B, P.i); cones(out, c, P, T, B, A); giants(out, c, P, T, B, L); leavesUp(out, c, P, T); if (T > T0.caught - 5) tufts(out, c, P, T); if (inside1) slips(out, c, P, T); paint(out); moths(c, P, T); c.restore();
+    van(out, c, P, T, B, BI, [...A.items, ...A2.items], on); if (!(T >= 43.9 && T < 51.3 || T >= 54.5 && T < 59.5)) cat(out, c, P, T, B); gear(out, c, P, T, B, BI, A, A2); crewOn(out, c, P, T, B, P.i); cones(out, c, P, T, B, A); giants(out, c, P, T, B, L); leavesUp(out, c, P, T); if (T > T0.caught - 5) tufts(out, c, P, T); if (inside1) slips(out, c, P, T); paint(out); moths(c, P, T); c.restore();
   }
   // What the cook holds up: the spatula before opening, each finished crêpe on its way out.
   const turnerM = lazy(() => { const w = mats.matte('#d09a5c'); return join(tube0([[0, -7, 0], [0, 22, 0]], 1.1, 5, w), box(6, 20, 1.2, w, [0, 31, 0])); });
