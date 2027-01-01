@@ -6,7 +6,7 @@
 import { clamp, lerp, tau, ease, noise, rgba, fade, line, poly, disc, glow, allFloors } from './engine.js';
 import { mood, blot, models, forklift, plateFont, sheet, FRAME, CELLS } from './props.js';
 import { actor, along, herd, settle } from './puppet.js';
-import { prop } from './festive-art.js';
+import { prop, kings } from './festive-art.js';
 import { small } from './zodiac.js';
 import { crewHat } from './hats.js';
 import { day } from './day.js';
@@ -201,11 +201,11 @@ function counting(k) {
   if (said && t < (end === 1 ? 7 : sleepy)) say(k, X, T * 1.2, z, said, 0, 99, '#c9252f'); if (off) { if (end === 2) say(k, X, T * 1.2, z, '?', 7.2, 8.4); say(k, X, T * 1.2, z, 'zz', end === 2 ? 10.3 : 9.1, k.len - 0.7); }
 }
 function grass(k) {
-  const { t, end, c, e, T } = k, tr = treeAt(e, k.h), s = tr.tall * 0.085, bx = tr.x - tr.tall * 0.41, z = 8, u = e.full ? 0.74 : 0.56, stop = bx - 58 * u, from = Math.max(-e.open - 90 * u, stop - 620 * u), leave = [7.6, 8.8, 9][end], home = leave + 3.4, low = settle(at(t, 4, 4.7)) - settle(at(t, 6, 6.7)), munch = between(t, 4.6, 6.1) ? 1 : 0; if (end !== 1 && t > 6) moved.hide.add('boot');
+  const { t, end, c, e, T } = k, tr = treeAt(e, k.h), { size: s, first: bx } = kings().rackAt(e, tr.x), z = 8, u = e.full ? 0.74 : 0.56, stop = bx - 58 * u, from = Math.max(-e.open - 90 * u, stop - 620 * u), leave = [7.6, 8.8, 9][end], home = leave + 3.4, low = settle(at(t, 4, 4.7)) - settle(at(t, 6, 6.7)), munch = between(t, 4.6, 6.1) ? 1 : 0; if (end !== 1 && t > 6) moved.hide.add('boot');
   const own = bx - (e.full ? 150 : 262) * u, shakes = end === 2 && between(t, 6.8, 8.1) ? 0.13 * Math.sin(t * 19) : 0;
   const A = herd(k, 'camel0', { path: [[0, from], [4, stop], [leave, stop], [home, from]], z, u, neck: 1.15 * low + 0.05 * munch * Math.sin(t * 12) + shakes + (end === 1 ? 0.12 * Math.sin(t * 2.2) * at(t, 6.8, 7.2) : 0) - (end === 2 ? 0.34 * hop(t, 7.95, 0.35) : 0), pitch: 0.1 * low, shade: 0.4 }), dir = Math.sign(A.side);
   if (munch) for (let i = 0; i < 7; i++) { const q = (t * 1.6 + i * 0.31) % 1, [a, b] = e.at(bx + (noise(i) - 0.5) * 30 * u, s * 1.8 + 30 * u * q * (1 - q) * 4, z - 4); line(c, [[a, b], [a + 5 * Math.cos(i + t * 5), b + 5 * Math.sin(i + t * 5)]], '#6fc04a', 1.8); }
-  const boot = (X, Y, q, r = s) => { const [a, b] = e.at(X, Y, z - 5), m = r * e.s(z); c.save(); c.translate(a, b); c.rotate(q); poly(c, [[-0.55, 0], [-0.55, 1.8], [0.45, 1.8], [0.45, 0.85], [1.05, 0.62], [1.15, 0]].map(([p, v]) => [p * m, -v * m]), fade(c, -m, 0, m, 0, '#ff7a6a', '#e2332b', '#8a0f14'), 'rgba(0,0,0,.6)', 1.2); c.fillStyle = '#1b1d22'; c.fillRect(-m * 0.62, -m * 0.2, m * 1.84, m * 0.24); c.restore(); };
+  const boot = (X, Y, q, r = s) => kings().looseBoot(c, e, ...e.at(X, Y, z - 5), q, r * e.s(z));
   const [nx, ny] = A.nose, stuck = 1.9 * dir + shakes * 2; // the boot, on its nose
   if (end === 0 && between(t, 6, home)) boot(nx + 9 * u * dir, ny + 5 * u, stuck + 0.1 * Math.sin(t * 8), s * 0.95);
   if (end === 0 && t > 6.7) { const out = e.open + T, P = one(k, 0, { path: [[6.7, Math.min(out, bx + T * 5)], [11.4, from + T * 1.4]], z: z - 3, alpha: at(t, 6.7, 6.9), keys: [[-1, q => ({ chest: -0.22, head: 0.18, armL: 2.4 + 0.35 * Math.sin(q * 13), foreL: 0.5, armR: 2.1 - 0.35 * Math.sin(q * 13), foreR: 0.6 })]] }); say(k, Math.min(P.x, e.open - T * 0.5), T * 1.2, z, '!', 7.2, 9.2, '#c9252f'); }
@@ -240,7 +240,9 @@ export const EVENTS = [
   { name: 'hat', label: 'The hat thief', floor: 'hangar', when: () => day.part === 'party' || pieces('flock') && !pieces('crown'), ends: [10.6, 10.6, 12], play: hatThief, day: '-01-03' },
   { name: 'cork', label: 'The cork', floor: 'deck', when: () => pieces('lucky') && day.part !== 'morning' && !pieces('crown'), ends: [9.6, 9, 11.4], play: cork, day: '-01-03' },
   { name: 'counting', label: 'Counting sheep', floor: 'deck', when: () => pieces('year') && !day31() && !pieces('crown'), ends: [13, 13, 12.4], play: counting, day: '-01-03' },
-  { name: 'grass', label: 'The wrong boot', floor: 'hangar', when: () => pieces('boots'), ends: [11.8, 12, 12], play: grass, day: '-01-05' },
+  { name: 'letter', label: 'A letter to the Kings', floor: 'roof', when: () => pieces('boots') && !!kings(), ends: [10.4, 11.6, 11.8], play: k => kings().letter(k), day: '-01-05' },
+  { name: 'delivery', label: 'A special delivery', floor: 'roof', when: () => pieces('gifts') && !!kings(), ends: [11.8, 11.6, 12], play: k => kings().delivery(k), day: '-01-06' },
+  { name: 'grass', label: 'The wrong boot', floor: 'hangar', when: () => pieces('boots') && !!kings(), ends: [11.8, 12, 12], play: grass, day: '-01-05' },
   { name: 'visitor', label: 'A camel on the deck', floor: 'deck', when: () => pieces('crown'), ends: [13.4, 12.6, 11.2], play: visitor, day: '-01-06' },
 ];
 
@@ -259,7 +261,8 @@ export function trigger(name) {
 export function events(c, e, floor, h) {
   const now = performance.now();
   if (e.robot) return; if (!e.still && EVENTS.some(q => q.floor === floor && q.when())) sheet('puppets'); if (e.still) { if (on) { on = null; calm(); } return; }
-  if (on && now - on.seen > 5000) finish();
+  if (on && (now - on.seen > 5000 || !on.event.when())) finish();
+  if (want && !want.event.when()) want = null;
   if (asked && !asked.used && allFloors().length) { const event = EVENTS.find(q => q.name === asked[1]); if (event?.when()) { if (event.floor === floor) { asked.used = true; begin(event, asked[2] ? +asked[2] : undefined); } } }
   if (want && want.event.floor === floor && now > want.from) { begin(want.event, want.end); want = null; }
   if (!on && !want && now > due) { // the floor's front has to be in the window, clear of the bar at the bottom of a phone

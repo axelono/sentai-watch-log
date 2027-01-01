@@ -38,12 +38,12 @@ export function scarf(g, w, long = w * 1.2) {
 }
 
 // The crew's: baked small, then laid on every head. k: screen pixels to a pixel of their sheet, negative when they face the other way.
-const pics = new Map();
+const pics = new Map(), styles = { santa: santaHat, party: partyHat, crown: crownHat };
 function picOf(kind, i) {
-  const id = kind + i; if (!pics.has(id)) { const p = document.createElement('canvas'), W = 96; p.width = W; p.height = W; const g = p.getContext('2d'); g.lineCap = g.lineJoin = 'round'; g.translate(W * 0.44, W * 0.86); (kind === 'santa' ? santaHat : partyHat)(g, 50, i); pics.set(id, p); }
+  const id = kind + i; if (!pics.has(id)) { const p = document.createElement('canvas'), W = 96; p.width = W; p.height = W; const g = p.getContext('2d'); g.lineCap = g.lineJoin = 'round'; g.translate(W * 0.44, W * 0.86); styles[kind](g, 50, i); pics.set(id, p); }
   return pics.get(id);
 }
 export const crewHat = kind => (c, who, x, y, k) => {
-  const w = kind === 'santa' ? 26 : 19, s = Math.abs(k) * w / 50, p = picOf(kind, kind === 'santa' ? 0 : (who.kind === 'crew' ? Math.floor(who.n / 21) : who.kind.charCodeAt(0) + (+who.kind[1] || 0)) % 5);
+  const w = kind === 'party' ? 19 : 26, s = Math.abs(k) * w / 50, p = picOf(kind, kind !== 'party' ? 0 : (who.kind === 'crew' ? Math.floor(who.n / 21) : who.kind.charCodeAt(0) + (+who.kind[1] || 0)) % 5);
   c.save(); c.translate(x, y + Math.abs(k) * (kind === 'santa' ? 6 : 3)); c.scale(k < 0 ? -s : s, s); c.drawImage(p, -96 * 0.44, -96 * 0.86); c.restore();
 };

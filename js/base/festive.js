@@ -7,7 +7,8 @@ import { K, clamp, lerp, noise, tau, frac, rgba, light, deep, fade, line, poly, 
 import { hazard, blot, plateFont, screenFont, planks, rivet, mood, sheet } from './props.js';
 import { day, now } from './day.js';
 import { spot } from './taps.js';
-import { crewHat, santaHat } from './hats.js';
+import { hangKings, kings } from './festive-art.js';
+import { crewHat, santaHat, crownHat } from './hats.js';
 import { wear, hatSpot, sheetOff } from './wear.js';
 import { standBig } from './zodiac.js';
 import { show } from './fireworks.js';
@@ -29,8 +30,9 @@ export const onReplay = f => { replay = f; }; // plays midnight again (main.js)
 // Called when the day turns: what the whole crew does and wears.
 export function dress() {
   if (day.up.has('spooky') && !asked) { asked = true; hung = import('./spooky.js').then(m => { spooky = m; dress(); screenFestive(); m.ready(); }).catch(error => { asked = false; console.error(error); }); }
+  if (day.up.has('reyes')) hung = hangKings();
   mood.asleep = day.part === 'morning' ? asleep : null;
-  mood.hats = haunted() ? spooky.costumes : day.up.has('party hats') ? crewHat('party') : day.up.has('santa hats') ? crewHat('santa') : null;
+  mood.hats = haunted() ? spooky.costumes : day.up.has('reyes') ? crewHat('crown') : day.up.has('party hats') ? crewHat('party') : day.up.has('santa hats') ? crewHat('santa') : null;
 }
 
 const haunted = () => day.up.has('spooky') && spooky;
@@ -110,11 +112,10 @@ export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launch
   if (!p.has('tree')) { hangarFront(c, e, G); return; }
   tree(c, e, x, z, tall, stage); spot(e, 'tree', x, tall * 0.62, z, tall * 0.6, tall * 0.8);
   if (p.has('presents')) { parcels(c, e, x, z - 10, tall); spot(e, 'presents', x, tall * 0.08, z - 10, tall * 0.62, tall * 0.2); }
-  const kings = p.has('boots') ? 'boots' : p.has('gifts') ? 'gifts' : null;
-  if (kings) {
-    if (kings === 'gifts') tracks(c, e, x - tall * 0.3);
-    e.layer(c, kings + (moved.hide.has('boot') ? ' less one' : ''), z - 14, [x - tall * (full ? 0.86 : 0.62), -8, x + tall * 0.42, tall * 0.34], g => { boots(g, x - tall * 0.08, tall, kings === 'gifts'); if (kings === 'boots') bucket(g, x - tall * (full ? 0.7 : 0.54), tall * 0.13); });
-    spot(e, kings, x - tall * 0.1, tall * 0.09, z - 14, tall * 0.9, tall * 0.24);
+  const shoes = p.has('boots') ? 'boots' : p.has('gifts') ? 'gifts' : null;
+  if (shoes && kings()) {
+    if (shoes === 'gifts') tracks(c, e, x - tall * 0.3);
+    kings().rack(c, e, x, shoes, moved.hide.has('boot'), BULBS);
   }
   hangarFront(c, e, G);
 }
@@ -230,26 +231,6 @@ function mistletoe(c, e, x, z, h, stage) {
   // they meet here now and then (events.js); while nothing moves they stay
   if (e.still) embrace(c, e);
 }
-// On the eve of Three Kings, shoes go out with grass for the camels: five work boots, one for each colour.
-// full: the morning after, with a present in each instead of the grass.
-function boots(g, x, h, full = false) {
-  BULBS.forEach((col, i) => {
-    if (!i && moved.hide.has('boot')) return; // a camel has it (events.js)
-    const X = x + (i - 2) * h * 0.165, s = h * 0.085;
-    if (full) {
-      const a = BULBS[(i + 2) % 5], b = BULBS[(i + 4) % 5], w = s * 1.05, y = -s * (2.5 + 0.35 * (i % 2)); g.save(); g.translate(X - s * 0.05, y); g.rotate((i % 2 ? 1 : -1) * 0.12); g.fillStyle = fade(g, -w / 2, 0, w / 2, 0, light(a, 0.25), a, deep(a, 0.4)); g.fillRect(-w / 2, 0, w, s * 1.1); g.fillStyle = b; g.fillRect(-w * 0.1, 0, w * 0.2, s * 1.1); for (const q of [-1, 1]) poly(g, [[0, 0], [q * w * 0.36, -s * 0.46], [q * w * 0.42, -s * 0.04]], b, deep(b, 0.4), 0.8); g.restore();
-      line(g, [[X + s * 0.3, -s * 1.7], [X + s * 0.42, -s * 2.7], [X + s * 0.62, -s * 2.86], [X + s * 0.76, -s * 2.62]], '#fff6ea', s * 0.17); for (let q = 0; q < 4; q++) disc(g, X + s * (0.31 + 0.03 * q), -s * (1.86 + 0.24 * q), s * 0.075, '#e2303a');
-    } else for (let q = 0; q < 7; q++) line(g, [[X - s * 0.45 + q * s * 0.12, -s * 1.7], [X - s * 0.75 + q * s * 0.24, -s * (2.3 + 0.6 * noise(q + i * 3))]], q % 2 ? '#7fd24e' : '#4c9a34', 1.8);
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X - s * 0.7, -2, s * 1.9, 5);
-    poly(g, [[-0.55, 0], [-0.55, 1.8], [0.45, 1.8], [0.45, 0.85], [1.05, 0.62], [1.15, 0]].map(([a, b]) => [X + a * s, -b * s]), fade(g, X - s, 0, X + s, 0, light(col, 0.15), col, deep(col, 0.4)), 'rgba(0,0,0,.55)', 1.2);
-    g.fillStyle = '#1b1d22'; g.fillRect(X - s * 0.62, -s * 0.2, s * 1.84, s * 0.24); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(X - s * 0.55, -s * 1.8, s, s * 0.2);
-  });
-}
-
-function bucket(g, x, h) {
-  poly(g, [[x - h * 0.42, -h * 0.9], [x + h * 0.42, -h * 0.9], [x + h * 0.32, 0], [x - h * 0.32, 0]], fade(g, x - h * 0.4, 0, x + h * 0.4, 0, '#dfe6ea', '#9aa7b0', '#5a666f'), 'rgba(0,0,0,.55)', 1.2); for (const q of [0.3, 0.62]) line(g, [[x - h * (0.33 + 0.08 * q), -h * q], [x + h * (0.33 + 0.08 * q), -h * q]], 'rgba(0,0,0,.3)', 1.4);
-  g.beginPath(); g.ellipse(x, -h * 0.9, h * 0.42, h * 0.1, 0, 0, tau); g.fillStyle = '#4f9fce'; g.fill(); g.strokeStyle = '#e6eef2'; g.lineWidth = 1.4; g.stroke(); g.beginPath(); g.arc(x, -h * 0.86, h * 0.42, Math.PI * 1.08, Math.PI * 1.92); g.strokeStyle = '#7d8a93'; g.stroke();
-}
 // Camel tracks across the floor to the boots: two toes and a heel, left and right.
 function tracks(c, e, x) {
   const half = e.open, z1 = e.full ? 330 : 240;
@@ -281,13 +262,15 @@ export function roofFestive(c, e) {
   const p = pieces(), full = e.full, stage = makeOf(e);
   if (haunted()) spooky.roofBack(c, e);
   if (p.has('caravan')) caravan(c, e);
-  roofBack(c, e, lamp, breath);
+  if (!kings()) roofBack(c, e, lamp, breath);
   if (p.has('pine')) { const x = -e.open + (full ? 34 : 21), w = full ? 58 : 36, h = full ? 66 : 38; for (const s of full ? [-1, 1] : [1]) e.layer(c, 'pine' + s, 24, [x + s * w - h * 0.5, -4, x + s * w + h * 0.5, h * 1.3], g => kadomatsu(g, x + s * w, h)); spot(e, 'pine', x + w, h * 0.5, 24, h * 0.7, h); }
   if (!p.has('year')) return;
   const eve = day.part === 'asado' || day.part === 'party', text = String(eve ? day.year - 1 : day.year), kind = eve ? day.oldAnimal : day.animal, size = full ? 104 : 60, w = size * 2.6, x = full ? 0 : -e.open * 0.02, y = full ? 40 : 30;
-  e.layer(c, 'year' + text, 60, [x - w / 2 - 20, 0, x + w / 2 + 20, y + size * 1.15], g => yearSign(g, text, x, y, size, stage));
+  if (!kings()) e.layer(c, 'year' + text, 60, [x - w / 2 - 20, 0, x + w / 2 + 20, y + size * 1.15], g => yearSign(g, text, x, y, size, stage));
   if (!kind) return;
-  const tall = full ? 132 : 78, X = full ? -w / 2 - 96 : x + w / 2 + 46, look = !e.still && frac(e.t / 9) > 0.7;
+  const tall = kings() ? (full ? 113 : 56) : (full ? 132 : 78);
+  const X = kings() ? (full ? -219 : Math.min(e.open - 39, 129)) : (full ? -w / 2 - 96 : x + w / 2 + 46);
+  const look = !e.still && frac(e.t / 9) > 0.7;
   standBig(c, e, kind, look ? 'look' : 'stand', X, 0, 52, tall, { flip: !full, lit: eve && day.part === 'asado' ? 0 : 1 });
   spot(e, eve && kind === 'sheep' ? 'sheep leaving' : kind, X, tall * 0.5, 52, tall * 1.1, tall, !eve && replay ? { label: 'Play midnight again', run: replay } : undefined);
 }
@@ -334,11 +317,12 @@ export function deckFestive(c, x, y, w, h, era) {
   let size = h * 0.56; c.font = plateFont(size); const wide = c.measureText(text[0]).width; if (wide > w * 0.9) { size *= w * 0.9 / wide; c.font = plateFont(size); }
   c.fillText(text[0], x, y + h * 0.56); c.fillStyle = era.screen; let small = h * 0.21; c.font = screenFont(small); const sw = c.measureText(text[1]).width; if (sw > w * 0.92) c.font = screenFont(small * w * 0.92 / sw); c.fillText(text[1], x, y + h * 0.84); c.restore();
 }
-// The vault door's middle: a wreath up to the 30th, then the rope of a Japanese New Year. Painted into the door, so it
+// The vault door's middle: the wreath, New Year's rope or the Kings' stars. Painted into the door, so it
 // swings with it. R is the door's radius.
-export const doorPiece = () => haunted() ? 'face' : day.up.has('wreath') ? 'wreath' : day.up.has('pine') ? 'rope' : null;
+export const doorPiece = () => haunted() ? 'face' : kings() ? 'compass' : day.up.has('wreath') ? 'wreath' : day.up.has('pine') ? 'rope' : null;
 export function dressDoor(g, R, make = 0) {
   rimPine(g, R, make, lamp); const kind = doorPiece(); if (!kind) return;
+  if (kind === 'compass') { kings().door(g, R); return; }
   if (kind === 'face') { spooky.dressDoor(g, R, make); return; }
   if (kind === 'wreath') {
     const r = R * 0.56; g.save(); g.translate(0, R * 0.02); disc(g, 0, 0, 0.1, '#000'); g.beginPath(); g.arc(R * 0.01, R * 0.02, r, 0, tau); g.lineWidth = R * 0.2; g.strokeStyle = 'rgba(0,0,0,.35)'; g.stroke();
@@ -353,7 +337,7 @@ export function dressDoor(g, R, make = 0) {
   for (let i = 0; i < 12; i++) line(g, [[(i - 6) * R * 0.012, -R * 0.3], [(i - 6) * R * 0.02, -R * 0.14 + R * 0.03 * noise(i)]], i % 2 ? '#d9bf78' : '#a88a3c', R * 0.012);
   disc(g, 0, -R * 0.37, R * 0.085, '#8a3f06'); disc(g, 0, -R * 0.37, R * 0.078, fade(g, -R * 0.06, -R * 0.44, R * 0.06, -R * 0.3, '#ffc25a', '#f08a1c', '#b8540a')); for (const q of [-1, 1]) { g.beginPath(); g.ellipse(q * R * 0.06, -R * 0.46, R * 0.055, R * 0.022, q * -0.5, 0, tau); g.fillStyle = '#3f8a3a'; g.fill(); }
 }
-export const doorSpot = (e, R, cy) => { const kind = doorPiece(); if (kind) spot(e, kind, 0, e.fy - cy + R * (kind === 'wreath' ? 0.56 : 0.4), 0, R * 0.44, R * 0.24); };
+export const doorSpot = (e, R, cy) => { const kind = doorPiece(); if (kind) spot(e, kind, 0, e.fy - cy + R * (kind === 'wreath' || kind === 'compass' ? 0.56 : 0.4), 0, R * 0.44, R * 0.24); };
 export const dayOff = () => ['asado', 'party', 'morning'].includes(day.part);
 export function bow(g, x, y, s, col) {
   for (const q of [-1, 1]) { poly(g, [[x, y], [x + q * s * 0.55, y + s * 1.05], [x + q * s * 0.3, y + s * 0.98], [x + q * s * 0.16, y + s * 1.12]], deep(col, 0.25), deep(col, 0.6), 1); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + q * s * 0.4, y - s * 0.8, x + q * s * 1.25, y - s * 0.6, x + q * s, y); g.bezierCurveTo(x + q * s * 1.1, y + s * 0.5, x + q * s * 0.5, y + s * 0.4, x, y); g.fillStyle = fade(g, x, y - s * 0.5, x, y + s * 0.4, light(col, 0.35), col, deep(col, 0.35)); g.fill(); g.strokeStyle = deep(col, 0.6); g.lineWidth = Math.max(0.8, s * 0.04); g.stroke(); }
@@ -364,8 +348,8 @@ export function hallFestive(c, e, places) {
   if (haunted()) spooky.hallFront(c, e, places);
   if (!pieces().has('lights')) return;
   hallFront(c, e, places);
-  for (const p of places) { const col = ['#ffcf3a', '#3fa7ff', '#e2303a'][p.place - 1] ?? BULBS[p.place % 5], s = Math.min(p.w * 0.17, e.full ? 30 : 20), y = p.y1 - 12; e.layer(c, 'bow' + p.place, 0, [p.x - p.w / 2 - 4, p.y0, p.x + p.w / 2 + 4, p.y1 + s], g => { const h = Math.min(p.y1 - p.y0, s * 4.6); g.fillStyle = fade(g, p.x - s * 0.22, 0, p.x + s * 0.22, 0, light(col, 0.3), col, deep(col, 0.35)); g.fillRect(p.x - s * 0.22, -y, s * 0.44, h * 0.62); g.fillStyle = fade(g, 0, -y + s * 0.1, 0, -y + s * 0.54, light(col, 0.3), deep(col, 0.3)); g.fillRect(p.x - p.w / 2, -y + s * 0.1, p.w, s * 0.4); bow(g, p.x, -y + s * 0.3, s, col); }); }
-  const one = places.find(p => p.place === 1); if (one) spot(e, 'bows', one.x, one.y1 - 14, 0, 70, 50);
+  for (const p of places) { const col = ['#ffcf3a', '#3fa7ff', '#e2303a'][p.place - 1] ?? BULBS[p.place % 5], s = Math.min(p.w * 0.17, e.full ? 30 : 20), y = p.y1 - 12; e.layer(c, 'bow' + p.place, 0, [p.x - p.w / 2 - 4, p.y0, p.x + p.w / 2 + 4, p.y1 + s], g => { const h = Math.min(p.y1 - p.y0, s * 4.6); g.fillStyle = fade(g, p.x - s * 0.22, 0, p.x + s * 0.22, 0, light(col, 0.3), col, deep(col, 0.35)); g.fillRect(p.x - s * 0.22, -y, s * 0.44, h * 0.62); g.fillStyle = fade(g, 0, -y + s * 0.1, 0, -y + s * 0.54, light(col, 0.3), deep(col, 0.3)); g.fillRect(p.x - p.w / 2, -y + s * 0.1, p.w, s * 0.4); if (kings()) { g.translate(p.x, -p.y1 + (e.full ? 22 : 15)); crownHat(g, Math.min(s * 1.6, e.full ? 31 : 20)); } else bow(g, p.x, -y + s * 0.3, s, col); }); }
+  const one = places.find(p => p.place === 1); if (one) spot(e, kings() ? 'podium' : 'bows', one.x, one.y1 - 14, 0, 70, 50);
 }
 export const statueHat = (g, x, y, w) => { if (haunted()) { g.save(); g.translate(x, y); spooky.witchHat(g, w); g.restore(); } if (pieces().has('santa') || pieces().has('santa hats')) { g.save(); g.translate(x, y); santaHat(g, w); g.restore(); } };
 // The key's ride to the vault: a bow on the capsule, and the tube's collars in the five colours. null on an ordinary day.

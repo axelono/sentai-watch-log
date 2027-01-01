@@ -25,6 +25,21 @@ test('each day has its own extras', () => {
   assert.ok(has(2027, 1, 5, 'boots', 'crown') && !has(2027, 1, 5, 'gifts'));
   assert.ok(has(2027, 1, 6, 'gifts', 'crown') && !has(2027, 1, 6, 'boots'));
 });
+test('Three Kings shares the roof with the zodiac animal and changes at local midnight', () => {
+  for (const year of [2027, 2028]) {
+    const up = (d, h = 0) => piecesOn(new Date(year, 0, d, h));
+    assert.equal(up(4, 23).has('reyes'), false);
+    for (const d of [5, 6]) {
+      for (const h of [0, 23]) {
+        const pieces = up(d, h);
+        for (const piece of ['reyes', 'year', 'pine', 'lucky', 'star', 'crown']) assert.ok(pieces.has(piece), piece);
+        for (const piece of ['boots', 'caravan']) assert.equal(pieces.has(piece), d === 5, piece);
+        for (const piece of ['gifts', 'camels']) assert.equal(pieces.has(piece), d === 6, piece);
+      }
+    }
+    assert.equal(up(7).size, 0);
+  }
+});
 test('the robot wears one thing at a time', () => {
   for (let d = new Date(2026, 11, 8, 12); d < new Date(2027, 0, 7); d.setDate(d.getDate() + 1)) assert.equal(['santa', 'party hats', 'crown'].filter(q => piecesOn(d).has(q)).length, 1, String(d));
 });

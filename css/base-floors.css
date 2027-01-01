@@ -20,6 +20,12 @@ html { overflow-x:clip }
 [data-floor="hangar"] { --head:14px; --foot:34px }
 .bay { margin:0; display:flex; flex-direction:column; gap:8px; width:100% }
 .bay figcaption { padding-inline:4px }
+/* Leave the whole hangar visible on narrow phones, including the space beside the robot's feet. */
+@media(max-width:359px){
+  .floor .nameplate:not(.brand) { --size:24px }
+  .bay .bench { column-gap:8px }
+  .bay #tray { width:clamp(60px,100vw - 242px,112px) }
+}
 .bay #robot { background:none; border:0 }
 .bay #robot > svg { height:clamp(360px,54vh,520px) }
 .bay #robot:has([data-outside]) { border:4px ridge #a5987c; border-radius:6px }
