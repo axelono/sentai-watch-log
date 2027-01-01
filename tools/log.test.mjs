@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { LogError, apply, dump } from './log.mjs';
+import { filmsOut, nextFilm } from '../js/films-out.js';
 import { ROOT, check, parseJson, readJson } from './validate.mjs';
 
 const REAL = readJson(join(ROOT, 'data', 'sentai.json'));
@@ -17,11 +18,6 @@ function finished(...ids) {
   const d = fresh();
   for (const sid of ids) apply(d, `episode ${sid} ${season(d, sid).episodes}`);
   return d;
-}
-
-function finishDenzimanAndItsSpecials(d) {
-  apply(d, 'episode denziman 51');
-  for (const sp of d.specials.filter((x) => x.after === 'denziman')) apply(d, `special ${sp.id}`);
 }
 
 describe('logging', () => {
@@ -54,36 +50,40 @@ describe('logging', () => {
     assert.equal(season(d, 'denziman').watched, 19);
   });
 
-  test('finishing a season moves to its end special', () => {
+  test('a finished season moves on to the next one, whatever films are still unwatched', () => {
     const d = fresh();
-    apply(d, 'episode denziman 51');
+    assert.match(apply(d, 'episode denziman 51'), /Up next: Sun Vulcan\. Out now: .*Denziman: The Movie/);
     assert.equal(season(d, 'denziman').status, 'done');
-    const cur = d.current.id;
-    assert.equal(special(d, cur).after, 'denziman');
-    assert.equal(special(d, cur).status, 'next');
-    assert.deepEqual(check(d), []);
-  });
-
-  test('after the end specials the next season is next', () => {
-    const d = fresh();
-    finishDenzimanAndItsSpecials(d);
     assert.equal(d.current.id, 'sunvulcan');
     assert.equal(season(d, 'sunvulcan').status, 'next');
     assert.deepEqual(check(d), []);
   });
 
-  test('a mid-season special pauses the season', () => {
+  test('a film is out from the episode it came out after, holds nothing up, and goes once it is marked', () => {
     const d = fresh();
-    finishDenzimanAndItsSpecials(d);
-    const mid = d.specials.find((x) => x.after === 'sunvulcan' && x.after_episode);
-    apply(d, `episode sunvulcan ${mid.after_episode}`);
-    assert.equal(d.current.id, mid.id);
-    assert.equal(season(d, 'sunvulcan').status, 'watching');
+    const out = () => filmsOut(d.seasons, d.specials).map((f) => f.id);
+    apply(d, 'episode denziman 22');
+    assert.deepEqual(out(), []);
+    assert.equal(nextFilm(d.seasons, d.specials).id, MOVIE);
+    apply(d, 'episode denziman 23');
+    assert.deepEqual(out(), [MOVIE]);
+    assert.equal(d.current.id, 'denziman');
+    apply(d, 'episode denziman 24');
+    assert.deepEqual(out(), [MOVIE]);
+    apply(d, `special ${MOVIE}`);
+    assert.deepEqual(out(), []);
+    assert.equal(d.current.id, 'denziman');
     assert.deepEqual(check(d), []);
-    apply(d, `special ${mid.id}`);
-    assert.equal(d.current.id, 'sunvulcan');
-    assert.equal(season(d, 'sunvulcan').status, 'watching');
-    assert.deepEqual(check(d), []);
+  });
+
+  test('a film that opened during the next season waits for that season', () => {
+    const d = finished('denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'flashman');
+    const titanBoy = 'choushinsei-flashman-big-rally-titan-boy';
+    const isOut = () => filmsOut(d.seasons, d.specials).some((f) => f.id === titanBoy);
+    apply(d, 'episode maskman 1');
+    assert.equal(isOut(), false);
+    apply(d, 'episode maskman 2');
+    assert.equal(isOut(), true);
   });
 
   test('correcting down reopens the season', () => {

@@ -1,0 +1,71 @@
+/* The cabinet's service monitor. Keep native dialogs, buttons and focus navigation. */
+dialog {
+  --ink:#adffd6; --dim:#77caa4; --glass:#071e19;
+  color:var(--ink); font:400 clamp(15px,4vw,17px)/1.35 var(--mono); text-align:left;
+  width:min(440px,93vw); max-height:90dvh; padding:clamp(14px,4vw,22px);
+  border:4px solid #302f27; border-radius:9px; overflow-y:auto; overscroll-behavior:contain;
+  background:repeating-linear-gradient(#04100b29 0 1px,transparent 1px 3px),radial-gradient(ellipse at 45% 12%,var(--glass),#020d0e);
+  box-shadow:0 0 0 2px #b8b59a,0 0 0 6px #565748,0 2px 0 7px #242118,0 20px 56px #000d,inset 0 0 30px #0008;
+  scrollbar-color:var(--dim) var(--glass)
+}
+dialog::backdrop { background:#0d0c09ba }
+dialog h3,dialog > small { display:block; margin:14px 0 5px; font:14px/1.4 var(--mono); color:var(--dim); text-transform:uppercase; letter-spacing:.08em }
+dialog > :first-child { margin-top:0 }
+dialog h2 { color:var(--ink); font:400 clamp(22px,6.6vw,29px)/1.2 var(--mono); text-shadow:0 0 9px #48ff993f;
+  margin:0 0 12px; border-bottom:1px dashed #518b70; padding:0 0 10px }
+dialog h2::before { content:"> " / ""; color:var(--dim) }
+dialog h2::after { content:""; display:inline-block; width:.47em; height:.13em; background:currentColor; margin-left:.18em }
+dialog p { margin:10px 0 14px; color:#d1e8d6 }
+dialog b,dialog strong { font-weight:400; color:#ffe096 }
+dialog button { width:100%; min-height:45px; font:inherit; padding:6px; text-align:center; box-shadow:none;
+  background:#10382c; color:var(--ink); border:1px solid #548769; border-radius:2px; cursor:pointer }
+dialog > button,dialog form button { margin:6px 0 }
+dialog button:is(.primary,.gold) { color:#09241d; background:var(--ink); border-color:var(--ink) }
+dialog button:hover:enabled { filter:brightness(1.15) }
+dialog button:focus-visible,dialog input:focus-visible { outline:2px solid #ffdf8c; outline-offset:2px }
+dialog button:disabled { opacity:.55; cursor:default }
+dialog :is(.pair,.row,.stages) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:6px 0 }
+dialog .total { display:block; font-size:32px; letter-spacing:2px; margin-bottom:8px }
+dialog input { margin:5px 0; text-align:center; width:108px; font:24px var(--mono); letter-spacing:4px;
+  padding:5px; border:1px solid var(--dim); border-radius:2px; background:#020c0a; color:var(--ink); text-transform:uppercase }
+@media(max-height:550px) { dialog { padding:12px 16px } dialog h2 { font-size:22px; padding-bottom:6px } }
+
+/* Cartridge-specific monitor glass, bezel inlay and instrument strip. */
+dialog[data-terminal="grid"] {
+  --glass:#0e2131; --ink:#ffda8a; --dim:#8cdbf5; --trace:#547888;
+  --key:#102e41; --keyline:#527a90; --type:#cef0fa; --case:#483327;
+  --edge:#ba8452; --edge-light:#f3cf93; --stamp:#ffb755
+}
+dialog[data-terminal="bio"] {
+  --glass:#08322e; --ink:#9bffda; --dim:#80dacf; --trace:#408b82;
+  --key:#0b3635; --keyline:#499785; --type:#ccf9ed; --case:#163834;
+  --edge:#497574; --edge-light:#abd9c9; --stamp:#83ffc9
+}
+dialog[data-terminal] {
+  border-color:var(--case);
+  box-shadow:0 0 0 2px var(--edge-light),0 0 0 6px var(--edge),0 2px 0 7px #07141c,0 20px 56px #000d,inset 0 0 30px #0008;
+}
+#panel[data-screen=fault]{--ink:#ffae91;--glass:#36181e;--edge:#9d4a3e;--stamp:#ffa373}
+#panel .facts,dialog[data-terminal] h2{border-color:var(--trace)}
+#panel .note,dialog[data-terminal] p{color:var(--type)}
+dialog[data-terminal] button:not(.primary,.gold){
+  background:linear-gradient(#ffffff07,transparent),var(--key);
+  border-color:var(--keyline);color:var(--type);
+}
+#panel .stages .current{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 -3px var(--ink)}
+dialog[data-terminal] button:is(.gold,.primary){background:linear-gradient(#ffffff4d,transparent),var(--ink);color:#072426}
+.instrument {
+  border-radius:5px; border:1px solid var(--trace); margin-bottom:10px;
+  background:repeating-linear-gradient(0deg,#060b1438 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(90deg,#8ee4db0a 0 1px,transparent 1px 14px),
+    linear-gradient(120deg,var(--key),#04141c 78%);
+  box-shadow:inset 0 0 12px #020809,0 1px #ffffff19;
+}
+.instrument svg{display:block;width:100%;height:auto}
+.instrument .serial{font:15px var(--mono);letter-spacing:.6px;fill:var(--dim)}
+.instrument .caption{font:800 21px 'Saira Condensed',sans-serif;fill:var(--stamp);letter-spacing:.4px}
+.instrument .phosphor{filter:drop-shadow(0 0 3px #ffba3a)}
+@media(max-height:480px){
+  .instrument{margin:0 auto 6px;max-width:275px}
+  .instrument+:is(small,h3){margin-top:0}
+}

@@ -64,6 +64,8 @@ export function repr(v) {
 const oneOf = (list) => `one of ${repr(list)}`;
 const slug = (v) => typeof v === 'string' && SLUG.test(v);
 
+const isDay = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(v + 'T00:00:00Z').toJSON()?.slice(0, 10) === v;
+
 // Field specs: [name, required, nullable, type check, type description]
 const SEASON_FIELDS = [
   ['id', true, false, slug, 'a lowercase slug'],
@@ -83,8 +85,9 @@ const SPECIAL_FIELDS = [
   ['title', true, false, isText, 'a non-empty string'],
   ['year', true, false, isInt, 'an integer'],
   ['type', true, false, (v) => SPECIAL_TYPES.includes(v), oneOf(SPECIAL_TYPES)],
+  ['released', true, false, isDay, 'a date like "1980-07-12"'],
   ['after', true, false, isText, 'a season id'],
-  ['after_episode', false, false, (v) => isInt(v) && v >= 1, 'a positive integer'],
+  ['shows_after', true, false, (v) => isObject(v) && isText(v.season) && isInt(v.episode) && v.episode >= 1, '{ season, episode }'],
   ['status', true, false, (v) => STATUSES.includes(v), oneOf(STATUSES)],
   ['note', false, true, isText, 'a non-empty string or null'],
 ];
@@ -164,6 +167,7 @@ export function check(data) {
 
   // Specials
   const seenSpecial = new Set();
+  let lastDay = '', lastAt = 0;
   specials.forEach((sp, n) => {
     const sid = sp.id;
     const where = typeof sid === 'string' ? `special '${sid}'` : `specials[${n}]`;
@@ -175,23 +179,29 @@ export function check(data) {
     if (!valid) return;
     const after = sp.after;
     if (!ids.has(after)) { err(`${where}: 'after' must be a season id (got ${repr(after)})`); return; }
-    const ae = sp.after_episode;
-    const eps = ids.get(after).episodes;
-    if (isInt(ae) && isInt(eps) && ae > eps) err(`${where}: after_episode (${ae}) is above ${after}'s episodes (${eps})`);
+    if (sp.year !== Number(sp.released.slice(0, 4))) err(`${where}: released (${sp.released}) is not in its year (${sp.year})`);
+    if (sp.released < lastDay) err(`${where}: specials must be in the order they came out`);
+    lastDay = sp.released;
+    const { season: on, episode: ep } = sp.shows_after;
+    if (!ids.has(on)) { err(`${where}: 'shows_after' must name a season id (got ${repr(on)})`); return; }
+    const eps = ids.get(on).episodes;
+    if (isInt(eps) && ep > eps) err(`${where}: shows_after episode (${ep}) is above ${on}'s episodes (${eps})`);
+    const at = seasons.findIndex((s) => s.id === on) * 1000 + ep;
+    if (at < lastAt) err(`${where}: shows up before a film that came out earlier`);
+    lastAt = at;
   });
   if (specials.filter((sp) => sp.status === 'watching').length > 1) err("more than one special is 'watching'");
 
   // Current pointer and 'next'
-  const allItems = new Map(ids);
-  for (const sp of specials) if (typeof sp.id === 'string') allItems.set(sp.id, sp);
   const cur = has(data.current, 'id') ? data.current.id : null;
-  if (typeof cur !== 'string' || !allItems.has(cur)) {
-    err(`current.id ${repr(cur)} does not name a season or special`);
-  } else if (!['next', 'watching'].includes(allItems.get(cur).status)) {
-    const everythingDone = [...allItems.values()].every((x) => x.status === 'done');
+  if (typeof cur !== 'string' || !ids.has(cur)) {
+    err(`current.id ${repr(cur)} does not name a season`);
+  } else if (!['next', 'watching'].includes(ids.get(cur).status)) {
+    const everythingDone = seasons.every((x) => x.status === 'done');
     if (!everythingDone) err(`current item '${cur}' must have status 'next' or 'watching'`);
   }
-  const nexts = [...allItems].filter(([, x]) => x.status === 'next').map(([i]) => i);
+  if (specials.some((sp) => sp.status === 'next')) err("a special is never 'next': films wait in their own log");
+  const nexts = [...ids].filter(([, x]) => x.status === 'next').map(([i]) => i);
   if (nexts.length > 1) err(`more than one item is 'next': ${repr(nexts)}`);
   if (nexts.length && nexts[0] !== cur) err(`'${nexts[0]}' is 'next' but is not current.id`);
 

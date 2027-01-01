@@ -156,8 +156,30 @@
         if (face1 && wide > 7 && kind !== 'dark') { const off = K.slice(i, j + 1).map(q => { const l = P.proj(add(add(q.p, q.s), q.n, -thick * 1.6 * side)), r = P.proj(add(sub(q.p, q.s), q.n, -thick * 1.6 * side)); return l && r ? [l, r] : null; }); if (off.every(Boolean)) { path(q => off[q][0], q => off[q][1]); c.fillStyle = c.strokeStyle = css(ink('inn', 0.25, v)); c.fill(); c.lineWidth = 1; c.stroke(); } }
         const st = fade2(c, p0, p1, css(A), css(B)); path(q => Lp[q], q => Rp[q]); c.fillStyle = c.strokeStyle = st; c.fill(); c.lineWidth = 0.9; c.stroke();
         if (face1 && wide > 9 && kind !== 'dark') { // the hot middle, and a lit edge
-          const w = 0.44; path(q => lerp2(Lp[q], Rp[q], 0.5 - w / 2), q => lerp2(Lp[q], Rp[q], 0.5 + w / 2)); c.fillStyle = css(mid(mid(A, B, 0.5), v > 0.5 ? [236, 222, 255] : [255, 226, 150], 0.34 + 0.3 * hot)); c.fill();
-          c.beginPath(); for (const e of Lp) c.lineTo(e[0], e[1]); c.strokeStyle = css(mid(A, [255, 244, 214], 0.55), 0.7); c.lineWidth = clamp(0.5 * px, 0.6, 2.4); c.stroke();
+          // Tempered edges. Each pass follows the projected ribbon outline,
+          // including the loose strokes, without filling the air in between.
+          const bright = mid([255, 240, 164], [231, 209, 255], v);
+          const rim = mid([255, 252, 218], [255, 242, 255], v);
+          const dark = mid([136, 30, 12], [52, 18, 119], v);
+          const q = (run.length - 1) >> 1, left = Lp[q], right = Rp[q];
+          const edge = u => k => lerp2(Lp[k], Rp[k], u);
+          const gleam = Math.pow(abs(dot(m.n, norm(add(SUN, norm(to))))), 9);
+          const fine = smooth(LITE ? 24 : 13, LITE ? 60 : 33, wide);
+          if (fine > 0) {
+            c.fillStyle = fade(c, ...left, ...right, css(rim, 0.91 * fine), css(bright, 0.42 * fine),
+              css(dark, 0.08 * fine), css(dark, 0.54 * fine), css(bright, 0.34 * fine));
+            c.fill();
+          }
+          path(edge(0.215), edge(0.62));
+          c.fillStyle = css(bright, 0.29 + 0.23 * hot + 0.21 * gleam); c.fill();
+          if (fine > 0) {
+            path(edge(0.225), edge(0.273 + 0.13 * gleam));
+            c.fillStyle = css(rim, (0.48 + 0.4 * gleam) * fine); c.fill();
+            path(edge(0.77), edge(0.811));
+            c.fillStyle = css(dark, 0.56 * fine); c.fill();
+          }
+          c.beginPath(); for (const e of Lp) c.lineTo(e[0], e[1]);
+          c.strokeStyle = css(rim, 0.68); c.lineWidth = clamp(0.5 * px, 0.6, 2.4); c.stroke();
         }
         c.globalAlpha = 1;
       } });
@@ -172,7 +194,7 @@
   const jawMesh = lazy(() => join(move(loft([{ y: -4, rx: 10, rz: 3.4, z: 0, e: 2.2 }, { y: 4, rx: 9, rz: 3.4, z: 0.4, e: 2.2 }, { y: 12, rx: 6.6, rz: 2.8, z: 0.8, e: 2.2 }, { y: 16, rx: 3.4, rz: 1.6, z: 0.6 }]).mesh(12, 5, 'core'), { turn: [-PI / 2, 0, 0], at: [0, -12.4, -3.4] }), move(ball(4.6, 'pad', 11, 7), { at: [0, -14.4, -15.6], scale: [1.1, 0.7, 0.8] }), ...sides.map(s => move(tube([[0, 0, 0], [0, 3, -0.2], [0, 5.6, 0.3]], u => 1.2 * (1 - u) + 0.1, 7, 'fang'), { at: [s * 4.6, -11, -15.4] }))));
   const pawMesh = lazy(() => join(move(ball(8.2, 'fur', 14, 8), { at: [0, 4.6, 0], scale: [1, 0.62, 1.18] }), ...[-1.5, -0.5, 0.5, 1.5].flatMap(i => [move(ball(3.2, 'fur', 9, 6), { at: [i * 3.9, 3.4, -8.6 + abs(i) * 1.2], scale: [1, 0.95, 1.35] }), move(tube([[0, 0, 0], [0, -0.6, -2.6], [0, -2.6, -4.6]], u => 1.05 * (1 - u) + 0.1, 6, 'fang'), { at: [i * 3.9, 4, -12 + abs(i) * 1.2] })])));
   const frameOf = (F, U) => { const z = neg(norm(F)), y = norm(sub(U, times(z, dot(U, z)))), x = cross(y, z); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
-  const beastMats = v => ({ pad: mats.plastic(tint('#fbe6c4', '#d8ccf4', v), { wrap: 0.3 }), core: mats.matte(tint('#1d0b07', '#0d0719', v), { rim: 0.05, spec: 0.02 }), nose: mats.plastic(tint('#7a2f2a', '#4a2a7a', v)), fang: mats.plastic('#fff6e0'), fur: mat(tint('#ef7a20', '#7d45d4', v), { spec: 0.15, gloss: 12, rim: 0.5, wrap: 0.35, emit: 0.12 }) });
+  const beastMats = v => ({ pad: mats.plastic(tint('#f9dea6', '#d5b9ff', v), { wrap: 0.24, rim: 0.4, spec: 0.48 }), core: mats.matte(tint('#1d0b07', '#0d0719', v), { rim: 0.05, spec: 0.02 }), nose: mats.plastic(tint('#7a2f2a', '#4a2a7a', v)), fang: mats.plastic('#fff6e0'), fur: mat(tint('#ef7a20', '#7d45d4', v), { spec: 0.15, gloss: 12, rim: 0.5, wrap: 0.35, emit: 0.12 }) });
 
   // Draw the beast. S: a world skeleton. o: { u(i) how far stroke i is from the air (0) to the body (1), free(i, q) its place
   // in the air, v, sharp, mane, solid (its paws and skull, 0-1), eyes(0-1), hot, L }.
@@ -200,33 +222,287 @@
     const o = P.proj(at([0, 0, 0])), nn = sub(W([n[0] * s, n[1], n[2]]), h.o); if (!o || dot(nn, sub(P.pos, h.o)) < 0) return;
     const pt = (x, y) => { const q = P.proj(at([x, y - abs(x) * 0.12, x * 0.62])); return q || o; }, r = 5.4, up = [], lo = []; for (let i = 0; i <= 8; i++) { const x = lerp(-r, r * 0.9, i / 8), y = sqrt(max(0, 1 - (x / r) ** 2)); up.push(pt(x, 0.4 + y * 3.4 * lids + x * 0.16)); lo.push(pt(x, 0.4 - y * 2.6 * lids + x * 0.16)); }
     const px = P.f * k / o[2]; c.save(); c.globalAlpha *= a; glow(c, o[0], o[1], 15 * px, '#4fe07a', 0.5); poly(c, [...up, ...lo.reverse()], fade(c, up[4][0], up[4][1], lo[4][0], lo[4][1] + 0.1, '#eaffdf', '#6df08c', '#1f9a48'), '#120806', 1.1 * px);
-    const p = pt(0, 0.5); c.beginPath(); c.ellipse(p[0], p[1], 0.85 * px, 2.6 * px * lids, 0, 0, tau); c.fillStyle = '#0c1a10'; c.fill(); const g = pt(-1.4, 1.9); disc(c, g[0], g[1], 0.75 * px, white); c.restore();
+    // Only the newly sighted tiger gets an iris. Clip the facets to the lids.
+    c.beginPath(); quadPath(c, [...up, ...lo]); c.clip();
+    const p = pt(0, 0.5);
+    if (px > 1) {
+      for (let j = 0; j < 32; j++) {
+        const u = j * tau / 32, h = 2.2 + noise(j + 3) * 1.2;
+        line(c, [pt(cos(u), 0.5 + sin(u)), pt(cos(u) * h, 0.5 + sin(u) * h)],
+          j % 2 ? '#13403d7c' : '#feff9bb0', 0.14 * px);
+      }
+      glow(c, p[0], p[1], 2.8 * px, '#f6ff92', 0.58);
+    }
+    c.beginPath(); c.ellipse(p[0], p[1], 0.85 * px, 2.6 * px * lids, 0, 0, tau); c.fillStyle = '#0c1a10'; c.fill(); const g = pt(-1.4, 1.9), glint = pt(1.5, -0.8);
+    disc(c, g[0], g[1], 0.68 * px, white); disc(c, glint[0], glint[1], 0.28 * px, '#fffeca'); c.restore();
   }
   // ---- The place: a town on a hill above a harbour, a little after sunrise. y = 0 is the roof of the sports company at the
   // top of the avenue; the avenue runs north (+z) down to the water. ----
   const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
   const SEA = -760, QUAY = 2020, STREET = -300;
   const groundY = (x, z) => STREET - 400 * smooth(330, 1900, z) + 760 * smooth(-1150, -3000, z) + 110 * smooth(900, 2000, abs(x)) * smooth(1700, 200, z);
+  // The city's morning is painted in three exposures: apricot haze, violet
+  // shadow and a bright harbour. All three share the same weather and sun.
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet();
+  const { box, ring } = root.SentaiKeyTurnKit.canvas;
+  const paper = (w, h, fn) => lazy(() => {
+    const k = LITE ? 0.5 : 1;
+    return model.texture(w * k, h * k, c => { c.scale(k, k); fn(c, w, h); });
+  });
+  function flecks(c, w, h, n, seed, a) {
+    model.grain.speckle(c, w, h, LITE ? n / 2 : n, seed, ['#fff6c0', '#210f30'], a, 2.2);
+  }
+  function seal(c, x, y, size, col) {
+    c.save(); c.translate(x, y); c.scale(size, size);
+    ring(c, 0, 0, 44, col, 3.5); ring(c, 0, 0, 38, col, 1);
+    c.fillStyle = col;
+    for (const d of [-1, 0, 1]) {
+      c.save(); c.translate(d * 11, d * 5);
+      c.beginPath(); c.moveTo(-21, 25); c.quadraticCurveTo(-10, -9, 22, -26);
+      c.quadraticCurveTo(0, -7, -13, 24); c.fill(); c.restore();
+    }
+    c.restore();
+  }
+
+  // A bank of cloud built up in thin, scalloped washes with a bright torn lip.
+  // Its width is an angle, so the painting zooms with the lens.
+  const cloudArt = [
+    ['#694a78', '#bb6274', '#ffad67', '#fff0ad'],
+    ['#221947', '#503875', '#b475ad', '#ffd1c7'],
+    ['#478aba', '#92c7e3', '#ffdfbf', '#ffffef']
+  ].map(cols => paper(1024, 320, (c, w, h) => {
+    for (let j = 0; j < 7; j++) {
+      const y = 88 + j * 25, base = 0.58 + 0.28 * sin(j * 3.1);
+      const edge = [];
+      for (let i = 0; i <= 220; i++) {
+        const u = i / 220, x = w * u, a = sin(PI * u) ** 2, puff1 = exp(-30 * (u - base) ** 2);
+        const folds = 16 * abs(sin(9.3 * u + j)) + 9 * abs(sin(37 * u - j)) + 4 * abs(sin(89 * u + j));
+        edge.push([x, y - a * (14 + 42 * puff1 + folds + 4 * noise(i + j * 227)) + 9 * sin(u * 6 + j)]);
+      }
+      c.globalAlpha = 0.32 + 0.06 * j;
+      poly(c, [...edge, [w, y + 19], [0, y + 19]], fade(c, 0, y - 82, 0, y + 20, cols[3], cols[2], cols[1], rgba(cols[0], 0)));
+      line(c, edge, rgba(cols[3], 0.48), 1.6);
+      for (let i = 0; i < 52; i++) {
+        const n = i + j * 101, [x, cy] = edge[5 + floor(noise(n) * 204)];
+        c.save(); c.translate(x, cy + 11 + noise(n + 7) * 14); c.scale(1.8, 0.48);
+        glow(c, 0, 0, 14 + noise(n + 53) * 44, i % 3 ? cols[1] : cols[3], 0.42); c.restore();
+      }
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 108; i++) {
+      const x = w * noise(i + 3), y = h * (0.1 + 0.85 * noise(i + 205)), len = 28 + noise(i * 21) * 250;
+      poly(c, [[x, y], [x + len, y - 7], [x + len * 0.38, y + 0.4]], rgba(cols[i % 4], 0.35));
+    }
+    c.globalCompositeOperation = 'destination-in';
+    const trim = (a, b) => fade(c, 0, 0, a, b, '#00000000', black, black, black, black, '#00000000');
+    box(c, 0, 0, w, h, trim(w, 0)); box(c, 0, 0, w, h, trim(0, h));
+  }));
+  // Across the inlet, masts, cranes and the tenement roofs dissolve in sea mist.
+  const distant = paper(2048, 440, (c, w, h) => {
+    for (let j = 0; j < 3; j++) {
+      const y = 268 + j * 35, shade = ['#aa6880', '#754d6d', '#3a3754'][j];
+      for (let i = 0; i < 110; i++) {
+        const s = i * 29 + j * 144, x = i * w / 110, r = 16 + 26 * noise(s);
+        const top = y - 12 - (0.38 + 0.62 * (0.5 + 0.5 * cos(i * 0.27 + j))) * (78 + 79 * j) * noise(s + 5) ** 2;
+        box(c, x, top, r, h - top, shade);
+        box(c, x + r - 5, top, 5, y - top, rgba('#ffbf83', 0.64));
+        box(c, x + 3, top - 6, r * 0.55, 7, shade);
+        for (let v = top + 6; v < y; v += 7) box(c, x + 2, v, r - 10, 2, rgba('#ffc490', 0.38));
+        if (i % 4 === 2) {
+          box(c, x + 6, top - 27, 1.8, 22, shade);
+          disc(c, x + 7, top - 27, 1.6, '#ffe2ae');
+        }
+      }
+      if (!j) for (const x of [243, 330, 1350, 1530]) {
+        line(c, [[x, y], [x, y - 148], [x + 12, y - 104], [x + 12, y]], shade, 4);
+        line(c, [[x - 47, y - 101], [x + 100, y - 122], [x, y - 145], [x - 47, y - 101]], shade, 3);
+        line(c, [[x + 83, y - 120], [x + 83, y - 72]], shade, 1.5);
+      }
+    }
+    c.globalCompositeOperation = 'destination-in';
+    box(c, 0, 0, w, h, fade(c, 0, 160, 0, h, black, black, '#00000070', '#00000000'));
+  });
+  function airPaint(c, P, R, Y, A, t) {
+    const h = P.horizon, f = P.f;
+    if (h < -Y - f * 0.4) return;
+    const day = (1 - A.haze) * (1 - A.fear);
+    const layers = [A.haze * (1 - A.fear), A.fear, day];
+    c.save();
+    for (let j = 0; j < 23; j++) {
+      const el = j % 3 ? 0.08 + 0.16 * noise(j + 16) : 0.32 + 0.3 * noise(j + 67);
+      const p = space.farPoint(P, j * tau / 23 + t * (j % 3 ? 0.0008 : 0.0014), el);
+      if (!p) continue;
+      const w = f * (0.61 + noise(j + 27) * 0.58), high = w * (0.12 + 0.12 * noise(j + 37));
+      if (abs(p[0]) > R + w || abs(p[1]) > Y + high) continue;
+      for (let i = 0; i < 3; i++) if (layers[i] > 0.005) {
+        c.globalAlpha = layers[i] * (0.52 + noise(j + 151) * 0.4);
+        c.drawImage(cloudArt[i](), p[0] - w / 2, p[1] - high / 2, w, high);
+      }
+    }
+    c.restore();
+  }
+  // Draw over the flat edge of the distant land, before any near buildings.
+  function shore(c, P, X, A) {
+    const f = P.f, h = P.horizon, R = X * 1.4 + 200;
+    const day = (1 - A.haze) * (1 - A.fear);
+    c.save();
+    const span = tau / 4 * f;
+    // The upper edge of the hill behind the roof disappears in the haze.
+    const inland = smooth(0.18, -0.58, cos(P.yaw)) * A.haze;
+    if (inland > 0) {
+      c.globalAlpha = inland;
+      const fog = css(A.hz), clear = css(A.hz, 0);
+      box(c, -R, h - f * 0.31, 2 * R, f * 0.49,
+        fade(c, 0, h - f * 0.31, 0, h + f * 0.18, clear, fog, fog, fog, clear));
+    }
+    c.globalAlpha = 0.43 - day * 0.2;
+    for (let x = -frac(P.yaw / (tau / 4)) * span - Math.ceil(R / span) * span; x < R; x += span) {
+      if (x + span < -R) continue;
+      c.drawImage(distant(), x, h - f * 0.224, span + 0.7, f * 0.34);
+    }
+    c.restore();
+  }
+
+
   // The air: haze 1 is the blind morning, 0 a clear one; fear turns it violet.
-  const AIRS = { blind: [rgb('#7f9cc2'), rgb('#cdbdc8'), rgb('#f8d9b8'), rgb('#f2cfb2')], fear: [rgb('#3c2d63'), rgb('#7a5f9c'), rgb('#b795b4'), rgb('#9d83ab')], clear: [rgb('#3f8fd0'), rgb('#8cc4e8'), rgb('#e6f1ee'), rgb('#cfe3ea')] };
+  const AIRS = { blind: [rgb('#365f91'), rgb('#a5788c'), rgb('#ffa66c'), rgb('#ffcf94')], fear: [rgb('#191538'), rgb('#48326d'), rgb('#90618b'), rgb('#cf8590')], clear: [rgb('#15518c'), rgb('#509fd5'), rgb('#b6e3ee'), rgb('#ffebb9')] };
   const airOf = (haze, fear) => { const k = [0, 1, 2, 3].map(i => mid(mid(AIRS.clear[i], AIRS.blind[i], haze), AIRS.fear[i], fear)); return { sky: k, hz: k[3], haze, fear, from: lerp(2300, 260, haze), to: lerp(14000, 2500, haze), most: lerp(0.62, 0.97, haze), sun: 1 - 0.75 * fear }; };
   const mist = (A, d) => A.most * smooth(A.from, A.to, d);
   const lit = (base, k, A, d) => { const w = clamp(k, 0, 1) * A.sun, c = [base[0] * (0.56 + 0.55 * w), base[1] * (0.55 + 0.46 * w), base[2] * (0.62 + 0.26 * w)]; return css(mid(c, A.hz, mist(A, d))); };
   const cloudPics = lazy(() => [0, 1, 2].map(i => puff(i * 7 + 3, { hi: '#fffaf0', mid: '#f7ddc6', lo: '#d3ad9c', from: [0.8, -0.5] }))), leafPics = lazy(() => [0, 1, 2].map(i => puff(i * 5 + 2, { hi: '#b9cf6a', mid: '#5f8d3f', lo: '#26472c', from: [0.7, -0.8] }))), dustPics = lazy(() => [0, 1].map(i => puff(i * 9 + 4, { hi: '#fff1dc', mid: '#d9bd9c', lo: '#a98c74', from: [0.7, -0.7] })));
 
   function skyAndSea(c, P, X, Y, A, t) {
-    const h = P.horizon, R = X * 1.4 + 200, [zen, half, low] = A.sky, g = c.createLinearGradient(0, h - 1500 * P.f / 900, 0, h + 4); [[0, zen], [0.55, half], [0.88, low], [1, A.hz]].forEach(([u, k]) => g.addColorStop(u, css(k)));
+    const h = P.horizon, R = X * 1.4 + 200, [zen, half, low] = A.sky, g = c.createLinearGradient(0, h - P.f * 0.88, 0, h + 4); [[0, zen], [0.55, half], [0.88, low], [1, A.hz]].forEach(([u, k]) => g.addColorStop(u, css(k)));
     c.fillStyle = g; c.fillRect(-R, -Y * 1.4 - 200, 2 * R, 2.8 * Y + 400);
     const s = space.farPoint(P, Math.atan2(SUN[0], SUN[2]), 0.36); if (s) { glow(c, s[0], s[1], 0.55 * P.f, '#ffe9bd', 0.75 * A.sun); glow(c, s[0], s[1], 0.2 * P.f, '#fff6dd', 0.8 * A.sun); disc(c, s[0], s[1], 0.05 * P.f, rgba('#fffaf0', 0.95 * A.sun)); }
     for (let i = 0; i < 16; i++) { const p = space.farPoint(P, i * 0.41 + noise(i) * 0.4 + t * 0.0012, 0.05 + 0.16 * noise(i + 9)); if (p && abs(p[0]) < R + 300) { const r = P.f * (0.1 + 0.12 * noise(i + 4)); c.save(); c.translate(p[0], p[1]); c.scale(1.9, 0.46); billow(c, cloudPics()[i % 3], 0, 0, r, 0.5 * (1 - 0.35 * A.haze) * (1 - 0.45 * A.fear)); c.restore(); } }
+    airPaint(c, P, R, Y, A, t);
     // land across the bay, then the water, coloured by how far away it is
     const E = P.pos, near1 = 1 - smooth(0.55, 0.95, A.haze), span1 = Math.atan(R / P.f) * 1.1, W = 90000;
     if (near1 > 0) for (let k = 0; k < 2; k++) { const pts = []; for (let i = 0; i <= 60; i++) { const az = P.yaw + lerp(-span1, span1, i / 60); if (cos(az) < 0.05) continue; const el = (0.03 + 0.012 * sin(az * 7 + k * 2) + 0.009 * sin(az * 17 + k) + 0.004 * sin(az * 43) + 0.002 * sin(az * 97)) * (k ? 0.62 : 1) * smooth(0.03, 0.42, abs(az + (k ? 0.04 : -0.02))), p = space.farPoint(P, az, el); if (p) pts.push([p[0], p[1]]); } if (pts.length > 2) poly(c, [...pts, [pts[pts.length - 1][0], h + 2], [pts[0][0], h + 2]], css(mid([92, 126, 156], A.hz, k ? 0.4 : 0.62), near1)); }
     const high = E[1] - SEA, top = space.face(c, P, [[-W, SEA, QUAY], [W, SEA, QUAY], [W, SEA, 80000], [-W, SEA, 80000]], () => { const g1 = c.createLinearGradient(0, h, 0, h + P.f), low1 = u => { const d = high / max(0.004, u); return css(mid(mid(mid([44, 104, 134], [96, 158, 182], smooth(1500, 12000, d)), mid([178, 146, 134], [96, 80, 138], A.fear), A.haze), A.hz, max(mist(A, d), smooth(6000, 60000, d) * 0.8))); }; for (const u of [0, 0.012, 0.03, 0.06, 0.11, 0.2, 0.36, 0.6, 1]) g1.addColorStop(u, low1(u)); return g1; });
+    if (top) {
+      // A broken reflection beyond the top of the avenue, including the
+      // brief glimpse of the violet bay behind the runaway wheel.
+      c.save(); c.beginPath(); quadPath(c, top); c.clip();
+      const calm = A.fear > 0.5 ? '#ffb3c3' : '#fff4c5';
+      for (let i = 0; i < (LITE ? 80 : 155); i++) {
+        const z = QUAY + noise(i + 53) ** 2 * 8200;
+        const q = P.proj([(noise(29 * i) - 0.38) * (z * 1.6), SEA + 1, z]);
+        if (!q || abs(q[0]) > R || abs(q[1]) > Y + 100) continue;
+        const w = P.f / q[2] * (42 + 86 * noise(33 + i)), k = 0.5 + 0.5 * sin(t * 1.4 + i);
+        box(c, q[0] - w / 2, q[1], w * (0.5 + k), 0.9 + k, rgba(calm, 0.08 + 0.34 * k));
+      }
+      c.restore();
+    }
     if (top && near1 > 0) {
       c.fillStyle = rgba('#fff3d6', 0.5 * near1 * A.sun); c.beginPath(); for (let i = 0; i < 150; i++) { const u = noise(i * 1.7), z = QUAY + 200 + 9000 * u * u, x = (z - E[2]) * 0.55 * (noise(i + 3) * 1.7 - 0.2) + 300 * sin(i), q = P.proj([x, SEA + 1, z]); if (!q || abs(q[0]) > R || q[2] < 900) continue; const w = P.f / q[2] * (30 + 60 * noise(i + 8)) * (0.4 + 0.6 * abs(sin(t * 0.9 + i * 2.1))), hh = max(0.7, P.f / q[2] * 3.2); c.rect(q[0] - w / 2, q[1] - hh / 2, w, hh); } c.fill();
     }
   }
+  // Opaque windows and a translucent wash on the plaster. The original
+  // wall underneath still supplies the building colour and sun direction.
+  function pane(c, x, y, w, h, seed) {
+    const warm = noise(seed) > 0.83;
+    box(c, x - 3, y - 4, w + 6, h + 7, '#282039');
+    const sky = warm ? ['#b3492b', '#ffcc76', '#fff6b7'] : ['#1e303f', '#48758c', '#f4ad78'];
+    box(c, x, y, w, h, fade(c, x, y, x, y + h * 1.16, ...sky));
+    const v = 0.15 + noise(seed * 5) * 0.74;
+    poly(c, [[x, y], [x + w * v, y], [x, y + h * 0.9]], '#fff7d936');
+    if (noise(seed * 17) < 0.4) box(c, x, y, w, h * 0.34, '#19172a77');
+    box(c, x + w / 2, y, 3, h, '#253045');
+    box(c, x, y + h * 0.34, w, 2, '#263549');
+    box(c, x - 4, y + h, w + 8, 3, '#ffebc6');
+  }
+  const fronts = Array.from({ length: 4 }, (_, k) => paper(336, 960, (c, w, h) => {
+    const cottage = k === 0, balcony = k === 1 || k === 2, wall = ['#5b2830', '#304457', '#983326', '#403042'][k];
+    for (let i = 0; i < 10; i++) {
+      const y = i * 96;
+      box(c, 0, y, w, 96, fade(c, 0, y, 0, y + 96, '#23182dd9', '#76413d44', '#ffdd9921'));
+      const n = cottage ? 3 : balcony ? 4 : 2;
+      for (let j = 0; j < n; j++) {
+        const x = 18 + j * 300 / n, seed = j * 29 + i * 13 + k * 337;
+        pane(c, x + (balcony ? 4 : 18), y + 18, balcony ? 61 : 54, 51, seed);
+        if (balcony && noise(seed + 91) > 0.68) {
+          box(c, x + 6, y + 59, 54, 21, '#903729');
+          for (let m = 0; m < 21; m++) disc(c, x + 8 + 50 * noise(seed + m), y + 45 + 14 * noise(seed + m * 3), 7, m % 3 ? '#2c5046' : '#a0b162');
+        }
+      }
+      if (balcony) {
+        box(c, 9, y + 51, w - 18, 4, wall);
+        for (let x = 10; x < w - 10; x += 17) box(c, x, y + 54, 3, 26, wall);
+        box(c, 5, y + 79, w - 10, 12, wall); box(c, 5, y + 79, w - 10, 4, '#ffe4ad');
+        if (i % 3 === 0) {
+          box(c, 189, y + 51, 36, 33, '#f6d8a5'); box(c, 189, y + 72, 36, 5, '#bd472f');
+        }
+      } else {
+        box(c, 0, y + 87, w, 7, wall);
+        if (cottage) {
+          for (let x = 14; x < w; x += 100) box(c, x, y, 6, 90, wall);
+        } else {
+          box(c, 139, y + 12, 40, 52, wall);
+          for (let j = 0; j < 6; j++) box(c, 142, y + 17 + j * 7, 34, 3, '#ccb88b');
+        }
+      }
+    }
+    for (const x of [6, w - 16]) {
+      box(c, x, 0, 9, h, '#28192c77'); box(c, x, 0, 3, h, '#ffeabcbb');
+    }
+    flecks(c, w, h, 5700, k + 24, 0.19);
+  }));
+  // Crop downwards from the roof. The store loses entire floors into
+  // the street, so a window must keep its height even during a collapse.
+  function facade(c, P, b, p, q, n, k, A, d, tall) {
+    const range = LITE ? 890 : 1410;
+    if (d >= range || tall < 64) return false;
+    const h = b.y1 - (b.fh ? b.g : b.y0 + 26);
+    if (h <= 0) return false;
+    const floors = min(10, b.fh ? h / b.fh : max(1, round(h / (b.flat ? 32 : 42))));
+    const variant = !b.flat ? 0 : n[1] ? 1 + (abs(b.seed || 0) % 2) : 3;
+    const pic = fronts[variant](), y = b.y1 - h;
+    const size = tall > 350 ? (LITE ? 3 : 5) : tall > 160 ? 2 : 1;
+    c.save();
+    c.globalAlpha = (0.82 + k * 0.17) * (1 - mist(A, d)) * (1 - 0.23 * A.fear) * smooth(range, range * 0.7, d) * smooth(64, 98, tall);
+    model.pin(c, P, [[p[0], y, p[1]], [q[0], y, q[1]], [q[0], b.y1, q[1]], [p[0], b.y1, p[1]]], pic,
+      { nu: size, nv: size, part: [0, 0, pic.width, pic.height * floors / 10], alpha: true });
+    c.restore();
+    return d < range * 0.7 && tall >= 98;
+  }
+  const office = paper(960, 660, (c, w, h) => {
+    box(c, 0, 0, w, 32, fade(c, 0, 0, 0, 32, '#fce5bd', '#cf9379', '#45202a'));
+    box(c, 0, 33, w, 49, '#a42522');
+    for (const y of [37, 74]) box(c, 0, y, w, 3, '#ffce7e');
+    for (let x = 60; x < w; x += 210) seal(c, x, 57, 0.42, '#ffd480');
+    for (let i = 0; i < 4; i++) {
+      const y = i * 127 + 94;
+      box(c, 0, y, w, 126, fade(c, 0, y, 0, y + 126, '#5f3949ad', '#e7c8946b', '#553036cc'));
+      for (let j = 0; j < 8; j++) pane(c, j * 116 + 24, y + 14, 100, 94, i * 103 + j * 71);
+      box(c, 0, y + 119, w, 7, '#fff1c6');
+    }
+    box(c, 0, 603, w, 57, '#382636');
+    for (let i = 0; i <= 8; i++) {
+      const x = 15 + 116 * i;
+      box(c, x - 7, 82, 14, 578, '#502a2a65'); box(c, x - 5, 82, 6, 578, '#ffebc2');
+    }
+    flecks(c, w, h, 18500, 172, 0.19);
+  });
+  function roadPaint(c, P, A, a, b, d) {
+    if (a < 170 || d > 1550) return;
+    for (const x of [0, 900]) {
+      const strip = (x1, x2, z1, z2, col) => {
+        const pt = (u, z) => [x + u, groundY(x, z) + 2.1, z];
+        space.face(c, P, [pt(x1, z1), pt(x2, z1), pt(x2, z2), pt(x1, z2)], col);
+      };
+      for (const side of sides) {
+        const u = side * 72;
+        strip(u, 1.12 * u, a, b, lit([76, 78, 87], 0.5, A, d));
+        strip(u - 3, u, a, b, lit([255, 180, 55], 0.55, A, d));
+        strip(u * 1.1, u * 1.15, a, b, lit([243, 217, 174], 0.78, A, d));
+      }
+      if (a === 330 || a === 1080) for (let u = -62; u < 70; u += 16)
+        strip(u, u + 9, a + 38, a + 78, lit([255, 237, 199], 0.6, A, d));
+    }
+  }
+
   const WALLS = ['#f0e4d0', '#e4d2b6', '#d8c9b4', '#f4ece0', '#cfd3d2', '#dcb99a', '#c9b7a4', '#e9dcc6'].map(rgb), TILES = ['#4d6076', '#8a4a38', '#3d4a56', '#6b7f86', '#a35c40', '#56504e'].map(rgb), DECK = ['#a9a7a0', '#8fa39a', '#b5a594', '#9aa4ad'].map(rgb);
   const TOWER = [0, 0, 1010];
   const TOWN = lazy(() => {
@@ -249,6 +525,7 @@
       const f = space.face(c, P, [[p[0], b.y0, p[1]], [q[0], b.y0, q[1]], [q[0], b.y1, q[1]], [p[0], b.y1, p[1]]], lit(b.wall, k, A, d)); if (!f) continue;
       const va = P.view([p[0], b.y0, p[1]]), vb = P.view([q[0], b.y0, q[1]]), vc = P.view([p[0], b.y1, p[1]]); if (min(va[2], vb[2], vc[2], vb[2] + vc[2] - va[2]) < near + 8) continue;
       const long = hypot(q[0] - p[0], q[1] - p[1]), H = b.y1 - b.y0, at = (u, y) => { const v = (y - b.y0) / H; return P.screen([0, 1, 2].map(i => va[i] + (vb[i] - va[i]) * u + (vc[i] - va[i]) * v)); }, tall = H * px; if (tall < 22) continue;
+      if (facade(c, P, b, p, q, n, k, A, d, tall)) continue;
       const base = b.fh ? b.y1 - b.fh * floor((b.y1 - b.g) / b.fh + 0.001) : b.y0 + 26, glass = css(mid(mid([58, 72, 88], [196, 205, 206], 0.25 + 0.4 * k), A.hz, mist(A, d))), pale = lit([250, 244, 232], k, A, d), dark = lit([96, 84, 78], k * 0.4, A, d);
       if (b.flat) { // storeys of balconies, or stair windows on the short side
         const fl = b.fh ? floor((b.y1 - b.g) / b.fh + 0.001) : max(2, round((H - 26) / 30)), fh = b.fh || (H - 26) / fl; if (n[1]) { c.beginPath(); for (let i = 0; i < fl; i++) quadPath(c, [at(0.05, base + i * fh + 9), at(0.95, base + i * fh + 9), at(0.95, base + i * fh + fh - 3), at(0.05, base + i * fh + fh - 3)]); c.fillStyle = dark; c.fill(); if (tall > 60) { c.beginPath(); for (let i = 0; i < fl; i++) for (let j = 0; j < 4; j++) { const u = 0.08 + j * 0.222; quadPath(c, [at(u, base + i * fh + 10), at(u + 0.14, base + i * fh + 10), at(u + 0.14, base + i * fh + fh - 6), at(u, base + i * fh + fh - 6)]); } c.fillStyle = glass; c.fill(); } c.beginPath(); for (let i = 0; i < fl; i++) quadPath(c, [at(0.03, base + i * fh + 1), at(0.97, base + i * fh + 1), at(0.97, base + i * fh + 12), at(0.03, base + i * fh + 12)]); c.fillStyle = pale; c.fill(); }
@@ -264,7 +541,13 @@
       // gables
       const gab = al ? [[[b.x0, y, b.z1], [b.x0, y, b.z0], [b.x0, y + r - 4, b.cz], -1, 0, 0.05], [[b.x1, y, b.z0], [b.x1, y, b.z1], [b.x1, y + r - 4, b.cz], 1, 0, 1]] : [[[b.x0, y, b.z0], [b.x1, y, b.z0], [b.cx, y + r - 4, b.z0], 0, -1, 0], [[b.x1, y, b.z1], [b.x0, y, b.z1], [b.cx, y + r - 4, b.z1], 0, 1, 0.55]];
       for (const [p, q, a, nx, nz, k] of gab) if ((E[0] - p[0]) * nx + (E[2] - p[2]) * nz > 0) space.face(c, P, [p, q, a], lit(b.wall, k, A, d));
-      for (const [p, q, a, e, k, n] of S) { if (dot(sub(E, p), n) <= 0) continue; space.face(c, P, [p, q, a, e], lit(b.tile, k, A, d)); if (d < 1300) { const col = lit(times(b.tile, 0.72), k, A, d), m = d < 600 ? 13 : 7; for (let i = 1; i < m; i++) space.seg(c, P, mid(p, q, i / m), mid(e, a, i / m), col, max(0.6, 1.5 * px)); } space.seg(c, P, p, q, lit(times(b.tile, 0.6), k, A, d), max(0.7, 3 * px)); }
+      for (const [p, q, a, e, k, n] of S) { if (dot(sub(E, p), n) <= 0) continue; space.face(c, P, [p, q, a, e], lit(b.tile, k, A, d)); if (d < 850) {
+          for (let j = 1; j < 6; j++) {
+            const u = j / 6;
+            space.seg(c, P, mid(p, e, u), mid(q, a, u), lit(times(b.tile, 1.45), k, A, d), max(0.65, px));
+          }
+        }
+        if (d < 1300) { const col = lit(times(b.tile, 0.72), k, A, d), m = d < 600 ? 13 : 7; for (let i = 1; i < m; i++) space.seg(c, P, mid(p, q, i / m), mid(e, a, i / m), col, max(0.6, 1.5 * px)); } space.seg(c, P, p, q, lit(times(b.tile, 0.6), k, A, d), max(0.7, 3 * px)); }
       space.seg(c, P, R0, R1, lit(times(b.tile, 1.25), 0.8, A, d), max(1, 4.6 * px));
     }
   }
@@ -277,20 +560,148 @@
   function land1(c, P, X, Y, A) {
     const E = P.pos, zs = [-3400, -2600, -2000, -1600, -1200, -900, -600, -350, -170, 0, 170, 330, 500, 680, 880, 1080, 1300, 1520, 1740, 1900, QUAY], strips = zs.slice(1).map((z, i) => [zs[i], z]).sort((a, b) => max(b[0] - E[2], E[2] - b[1]) - max(a[0] - E[2], E[2] - a[1]));
     for (const [a, b] of strips) { const d = max(120, hypot((a + b) / 2 - E[2], E[1] - groundY(0, (a + b) / 2))), xs = [-3000, -2000, -1200, -120, 120, 900, 1200, 2000, 3000];
-      for (let i = 0; i < 8; i++) { const u = xs[i], v = xs[i + 1]; space.face(c, P, [[u, groundY(u, a), a], [v, groundY(v, a), a], [v, groundY(v, b), b], [u, groundY(u, b), b]], lit(i === 3 && a >= -170 ? [148, 142, 140] : [172, 158, 138], 0.45, A, d), lit(i === 3 && a >= -170 ? [148, 142, 140] : [172, 158, 138], 0.45, A, d), 1); }
-      if (a >= 170) { const y9 = z1 => groundY(900, z1) + 1; space.face(c, P, [[812, y9(a), a], [988, y9(a), a], [988, y9(b), b], [812, y9(b), b]], lit([148, 142, 140], 0.45, A, d)); for (let z = a; z < b; z += 80) space.face(c, P, [[897, y9(z) + 1, z], [903, y9(z) + 1, z], [903, y9(z + 40) + 1, z + 40], [897, y9(z + 40) + 1, z + 40]], lit([250, 246, 236], 0.5, A, d));
+      // Fade the distant uphill strips into the skyline behind the road.
+      if (a < -1200) c.globalAlpha = smooth(-2850, -1200, a);
+      for (let i = 0; i < 8; i++) { const u = xs[i], v = xs[i + 1]; space.face(c, P, [[u, groundY(u, a), a], [v, groundY(v, a), a], [v, groundY(v, b), b], [u, groundY(u, b), b]], lit(i === 3 && a >= -170 ? [94, 97, 113] : [172, 158, 138], 0.45, A, d), lit(i === 3 && a >= -170 ? [94, 97, 113] : [172, 158, 138], 0.45, A, d), 1); }
+      if (a < -1200) c.globalAlpha = 1;
+      if (a >= 170) { const y9 = z1 => groundY(900, z1) + 1; space.face(c, P, [[812, y9(a), a], [988, y9(a), a], [988, y9(b), b], [812, y9(b), b]], lit([94, 97, 113], 0.45, A, d)); for (let z = a; z < b; z += 80) space.face(c, P, [[897, y9(z) + 1, z], [903, y9(z) + 1, z], [903, y9(z + 40) + 1, z + 40], [897, y9(z + 40) + 1, z + 40]], lit([250, 246, 236], 0.5, A, d));
         for (const x of [-92, 92]) space.face(c, P, [[x - 12, groundY(0, a) + 2, a], [x + 12, groundY(0, a) + 2, a], [x + 12, groundY(0, b) + 2, b], [x - 12, groundY(0, b) + 2, b]], lit([206, 198, 186], 0.5, A, d)); for (let z = a; z < b; z += 60) { const y = z1 => groundY(0, z1) + 1; space.face(c, P, [[-3, y(z), z], [3, y(z), z], [3, y(z + 30), z + 30], [-3, y(z + 30), z + 30]], lit([250, 246, 236], 0.5, A, d)); } }
+      roadPaint(c, P, A, a, b, d);
     }
     // the quay wall
     const d = max(200, QUAY - E[2]); if (E[2] > QUAY) for (let i = -10; i < 10; i++) { const x = i * 300; space.face(c, P, [[x + 300, SEA - 60, QUAY], [x, SEA - 60, QUAY], [x, groundY(x, QUAY), QUAY], [x + 300, groundY(x + 300, QUAY), QUAY]], lit([170, 162, 150], 0.55, A, hypot(x + 150 - E[0], d))); }
   }
   // The water tower by the avenue: a round tank on four legs. It is its own mesh, so that it can rock.
-  const tankMesh = lazy(() => { const st = mats.paint('#ece6d8'), red = mats.paint('#c8492f'), leg = mats.metal('#9aa0a2', { metal: 0.3 }), p = (q, y, r) => [cos(q) * r, y, sin(q) * r]; return join(lathe([[0, 208], [30, 208], [50, 222], [54, 236], [54, 250]], 26, st), lathe([[54.4, 250], [54.4, 274]], 26, red), lathe([[54, 274], [54, 290], [50, 302], [26, 318], [2, 322]], 26, st), ...[0, 1, 2, 3].map(i => { const a = PI / 4 + i * PI / 2, b = a + PI / 2; return join(tube([p(a, 0, 52), p(a, 105, 45), p(a, 214, 38)], 3.4, 7, leg), tube([p(a, 20, 51), p(b, 104, 45)], 1.3, 5, leg), tube([p(a, 104, 45), p(b, 200, 39)], 1.3, 5, leg), tube([p(a, 104, 45), p(b, 104, 45)], 1.6, 5, leg)); }), tube([[0, 0, 0], [0, 100, 0], [0, 210, 0]], 6, 10, leg), lathe([[59, 226], [59, 229.4]], 26, leg)); });
+  const tankMesh = lazy(() => { const st = mats.paint('#ece6d8'), red = mats.paint('#c8492f'), leg = mats.metal('#446277', { metal: 0.48 }), p = (q, y, r) => [cos(q) * r, y, sin(q) * r]; return join(lathe([[0, 208], [30, 208], [50, 222], [54, 236], [54, 250]], 26, st), lathe([[54.4, 250], [54.4, 274]], 26, red), lathe([[54, 274], [54, 290], [50, 302], [26, 318], [2, 322]], 26, st), ...[0, 1, 2, 3].map(i => { const a = PI / 4 + i * PI / 2, b = a + PI / 2; return join(tube([p(a, 0, 52), p(a, 105, 45), p(a, 214, 38)], 3.4, 7, leg), tube([p(a, 20, 51), p(b, 104, 45)], 1.3, 5, leg), tube([p(a, 104, 45), p(b, 200, 39)], 1.3, 5, leg), tube([p(a, 104, 45), p(b, 104, 45)], 1.6, 5, leg)); }), tube([[0, 0, 0], [0, 100, 0], [0, 210, 0]], 6, 10, leg), lathe([[49, 225], [60, 225], [60, 230], [53, 230]], 26, leg),
+    lathe([[54.7, 285], [54.7, 290]], 26, leg),
+    ...[248, 274].map(y => lathe([[55, y], [55, y + 2.5]], 26, gilt)),
+    ...sides.map(s => tube([[s * 7, 228, -56], [s * 7, 302, -56], [s * 7, 306, -48]], 1.2, 5, leg)),
+    ...Array.from({ length: LITE ? 6 : 10 }, (_, i) => {
+      const y = 235 + (LITE ? 12 : 7) * i;
+      return tube([[-7, y, -56], [7, y, -56]], 0.92, 4, leg);
+    })); });
+  // The same claw stamp as the key, here in worn lacquer. Keep the inlay
+  // on the floor plane so the pupils and their shadows pass over it.
+  const boards = paper(1512, 1104, (c, w, h) => {
+    const ox = w / 2, oy = 409;
+    for (let i = 0; i < 18; i++) {
+      const x = i * 84, n = noise(i + 3);
+      box(c, x, 0, 84, h, fade(c, x, 0, x + 84, 0, '#844024', '#d78046', '#ab562d', '#d77e45'));
+      box(c, x, 0, 84, h, rgba('#4c1820', 0.31 * n));
+      for (let j = 0; j < 58; j++) {
+        const s = i * 101 + j, y = noise(s) * (h + 540) - 540, u = x + 5 + noise(s + 42) * 74;
+        const a = 4 * sin(j), l = 90 + 590 * noise(s + 48);
+        c.beginPath(); c.moveTo(u, y); c.bezierCurveTo(u + a, y + l / 4, u - a, y + l * 0.67, u, y + l);
+        c.strokeStyle = rgba(j % 2 ? '#531322' : '#ffe197', 0.05 + 0.18 * noise(s + 73));
+        c.lineWidth = 0.7 + noise(s + 20) * 2.8; c.stroke();
+      }
+      const knot = 130 + noise(13 * i) * 830;
+      c.save(); c.translate(x + 21 + n * 40, knot); c.scale(1, 4.8);
+      for (let j = 1; j <= 8; j++) ring(c, 0, 0, j * 1.8, rgba('#4a1921', 0.17), j === 1 ? 4 : 0.65);
+      c.restore();
+      box(c, x, 0, 3, h, '#582628'); box(c, x + 3, 0, 1.6, h, '#f4ab63');
+      for (let y = 107 + (i % 3) * 152; y < h; y += 456) {
+        box(c, x, y, 84, 2, '#542322'); box(c, x, y + 2, 84, 1.5, '#ed9d61');
+        for (const dx of [16, 68]) for (const dy of [-10, 10]) {
+          disc(c, x + dx, y + dy, 3, '#582321'); disc(c, x + dx, y + dy + 1, 1.7, '#dc9d5c');
+        }
+      }
+    }
+    c.save(); c.translate(ox, oy);
+    for (const s of sides) {
+      c.save(); c.scale(s, 1);
+      for (let i = 0; i < 3; i++) {
+        const y = (i - 1) * 29;
+        poly(c, [[199, y - 8], [311, y - 6], [547 - abs(i - 1) * 136, y], [202, y + 6]], '#7d2721a6');
+      }
+      c.restore();
+    }
+    disc(c, 0, 0, 192, '#9d21164f');
+    seal(c, 0, 0, 4.36, '#731f1ce0'); seal(c, 0, 0, 4.02, '#ffc572a6');
+    for (let i = 0; i < 48; i++) {
+      c.rotate(tau / 48); box(c, -2, 157, 4, i % 4 ? 5 : 11, '#ffda9294');
+    }
+    c.restore();
+    SPOTS.forEach(([x, , z], i) => {
+      const u = ox + x * 6, v = (90 - z) * 6;
+      glow(c, u, v, 166, '#ffe497', 0.45);
+      ring(c, u, v, 110, '#682622a0', 5); ring(c, u, v, 103, '#ffda92b0', 3);
+      disc(c, u, v + 108, 16, '#6f2c24'); disc(c, u, v + 108, 10, TEAM[i]);
+    });
+    for (const [r, col] of [[22, '#6f241f'], [31, '#e8a857'], [47, '#752922']]) {
+      c.strokeStyle = col; c.lineWidth = r === 22 ? 16 : 4; c.strokeRect(r, r, w - 2 * r, h - 2 * r);
+    }
+    for (const x of [0, w]) for (const y of [0, h]) {
+      c.save(); c.translate(x, y); c.scale(x ? -1 : 1, y ? -1 : 1);
+      line(c, [[41, 168], [41, 65], [107, 65], [107, 107], [65, 107], [65, 41], [168, 41]], '#712622', 9);
+      c.restore();
+    }
+    for (let i = 0; i < 2100; i++) {
+      const u = w * noise(7 * i), v = h * noise(3 * i + 41);
+      box(c, u, v, 1 + noise(i) * 3, 4 + noise(i + 11) * 35, rgba('#f9c37c', 0.13 * noise(i + 4)));
+    }
+    box(c, 0, 0, w, h, fade(c, 0, 0, w, h, '#402037bd', '#d68c592b', '#ffeeb340', '#81352b30', '#3e1629b7'));
+    flecks(c, w, h, 38500, 92, 0.24);
+  });
+  const stairs = [0, 1].map(side => paper(460, 370, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, 0, h, '#422735', '#edb57d', '#ffe1a8', '#c78358'));
+    for (let y = 0; y < h; y += 24) for (let x = y % 48 ? -28 : 0; x < w; x += 56) {
+      box(c, x, y, 55, 23, rgba('#fff9db', 0.24 * noise(x + 29 * y)));
+    }
+    for (const y of [0, 24, 323, 350]) {
+      box(c, 0, y, w, 22, '#57282a'); box(c, 0, y, w, 5, '#bb5831'); box(c, 0, y + 5, w, 2, '#ffca75');
+    }
+    for (const x of [10, 424]) {
+      box(c, x, 0, 26, h, fade(c, x, 0, x + 26, 0, '#61202a', '#b74b24', '#461927'));
+      for (const y of [44, 303]) box(c, x, y, 26, 12, '#c38846');
+    }
+    if (!side) {
+      box(c, 121, 72, 218, 298, '#462331'); box(c, 129, 82, 202, 288, '#c58448');
+      for (const x of [136, 232]) {
+        box(c, x, 88, 92, 282, '#572330');
+        box(c, x + 6, 98, 80, 143, fade(c, x, 98, x, 241, '#253e55', '#7bb2c1', '#eba774'));
+        poly(c, [[x + 6, 98], [x + 75, 98], [x + 6, 189]], '#ffe7cf57');
+        for (let y = 128; y < 241; y += 36) box(c, x, y, 92, 5, '#512431');
+        box(c, x + 42, 98, 5, 146, '#512431');
+        for (let i = 0; i < 7; i++) box(c, x + 7, 251 + 14 * i, 78, 10, '#a55034');
+      }
+      for (const x of [211, 242]) box(c, x, 222, 8, 57, '#ffb94e');
+      for (const x of [56, 349]) {
+        box(c, x, 83, 55, 94, '#652c2d');
+        for (let y = 90; y < 171; y += 10) box(c, x + 4, y, 47, 5, '#c9865c');
+      }
+    } else {
+      for (let x = 55; x < 410; x += 70) {
+        box(c, x, 72, 60, 212, '#63342d');
+        for (let y = 79; y < 280; y += 15) box(c, x + 3, y, 54, 6, '#ad5733');
+      }
+      box(c, 138, 55, 184, 262, fade(c, 138, 0, 322, 0, '#8a1820', '#ec4520', '#9b1d20'));
+      seal(c, 230, 167, 1.65, '#ffe69c');
+      for (const y of [64, 287, 297]) box(c, 138, y, 184, 5, '#ffc058');
+    }
+    flecks(c, w, h, 9800, 103, 0.29);
+  }));
+  const linens = ['#9e3024', '#22446e', '#b55824'].map(col => paper(144, 192, (c, w, h) => {
+    box(c, 0, 0, w, h, fade(c, 0, 0, w, 0, '#42315c84', '#fffccc7a', '#54457857', '#fff7ca95', '#6843687a'));
+    seal(c, 72, 81, 0.84, col);
+    for (const y of [144, 157]) box(c, 0, y, w, 5, col);
+  }));
+
   // ---- The roof: a training deck, a stairhouse, washing on the line, and the stand with the key and the two sensors. ----
   const HALF = [230, 170], STAND = [94, 3, 36], PS = 0.2, SPOTS = [[44, 3, -34], [0, 3, -34], [-44, 3, -34]]; // the three, west to east as the marks on the key
   const TEAM = ['#e8b21e', '#d63a2c', '#2f6fd0'];
-  const woodM = mats.plastic('#8a5a38', { spec: 0.12 }), woodD = mats.plastic('#6a3f28', { spec: 0.1 }), ropeM = mats.matte('#d9c6a0');
-  const standMesh = lazy(() => join(...sides.map(s => move(block(5, 66, 5, woodM, { bevel: 1 }), { at: [s * 24, 0, 0] })), move(block(66, 5, 6.4, woodM, { bevel: 1.2 }), { at: [0, 64, 0] }), move(block(54, 3.4, 4, woodD, { bevel: 0.8 }), { at: [0, 55, 0] }), move(block(52, 7, 15, woodM, { bevel: 1 }), { at: [0, 8, 1] }), ...sides.map(s => move(block(7, 3.4, 24, woodD, { bevel: 0.8 }), { at: [s * 24, 0, 0] }))));
+  const woodM = mats.paint('#ae3220'), woodD = mats.paint('#461926'), ropeM = mats.matte('#d9c6a0');
+  const gilt = mats.metal('#ffbb51', { metal: 0.52, spec: 0.72 });
+  const standMesh = lazy(() => join(
+    ...sides.flatMap(s => [
+      ...[4, 14.5, 52, 61, 69].map(y => move(block(6.4, 2.2, 6.4, gilt), { at: [s * 24, y, 0] })),
+      move(block(6.2, 5.6, 6.8, woodD), { at: [s * 30, 64, 0] }),
+      move(block(1.4, 6, 7.1, gilt), { at: [s * 29, 64, 0] }),
+      move(block(8, 0.9, 24, gilt), { at: [s * 24, 3, 0] })
+    ]),
+    move(block(51, 1.1, 15.4, gilt), { at: [0, 11.3, 1] }),
+    move(block(60, 0.9, 6.5, gilt), { at: [0, 67.5, 0] }),
+    ...sides.map(s => move(block(5, 66, 5, woodM, { bevel: 1 }), { at: [s * 24, 0, 0] })), move(block(66, 5, 6.4, woodM, { bevel: 1.2 }), { at: [0, 64, 0] }), move(block(54, 3.4, 4, woodD, { bevel: 0.8 }), { at: [0, 55, 0] }), move(block(52, 7, 15, woodM, { bevel: 1 }), { at: [0, 8, 1] }), ...sides.map(s => move(block(7, 3.4, 24, woodD, { bevel: 0.8 }), { at: [s * 24, 0, 0] }))));
   const bucketMesh = lazy(() => join(lathe([[0, 0], [6, 0], [7.4, 12], [7.8, 12.6]], 16, mats.plastic('#5a8fb8')), tube([[13, 0, 2], [6, 22, 0], [-3, 48, -3]], 0.8, 6, woodM), move(ball(4, ropeM, 9, 6), { at: [13, 2, 2], scale: [1.3, 0.6, 1] })));
   // One sensor, from the robot's own drawing: a steel cheek plate with two lamps. x = 0 is its middle.
   const sensorMesh = lazy(() => solidsOf(model.robot([28])).filter(S => S.V.reduce((a, v) => a + v[0], 0) > 0).reduce((M, S) => join(M, S), { V: [], F: [] })), SENSOR = [33, 464, -7];
@@ -304,21 +715,39 @@
       for (const [p, q, n, k] of [[[-hx, -hz], [hx, -hz], [0, -1], 0], [[hx, hz], [-hx, hz], [0, 1], 0.55], [[-hx, hz], [-hx, -hz], [-1, 0], 0.05], [[hx, -hz], [hx, hz], [1, 0], 1]]) {
         if ((E[0] - p[0]) * n[0] + (E[2] - p[1]) * n[1] <= 0) continue; const at = (u, y) => [lerp(p[0], q[0], u), y, lerp(p[1], q[1], u)], f = (u, v, y0, y1, col) => space.face(c, P, [at(u, y0), at(v, y0), at(v, y1), at(u, y1)], col);
         f(0, 1, STREET - 40, 16, lit(wallB, k, A, d0)); for (let i = 0; i < 4; i++) { const y = STREET + 34 + i * 62; for (let j = 0; j < 8; j++) f(0.03 + j * 0.12, 0.03 + j * 0.12 + 0.1, y, y + 42, lit([96, 122, 142], 0.3 + k * 0.6, A, d0)); } f(0, 1, -26, -14, lit([200, 72, 46], k, A, d0));
+        c.save(); c.globalAlpha = (0.78 + 0.18 * k) * (1 - mist(A, d0)) * (1 - 0.38 * A.fear);
+        model.pin(c, P, [at(0, STREET), at(1, STREET), at(1, 16), at(0, 16)], office(), { nu: LITE ? 4 : 7, nv: LITE ? 3 : 6 });
+        c.restore();
       }
       flo(-hx, hx, -hz, hz, 0, [190, 184, 172]); for (let i = 1; i < 8; i++) { const x = lerp(-hx, hx, i / 8); space.seg(c, P, [x, 0.2, -hz], [x, 0.2, hz], lit([160, 152, 142], 0.7, A, d0), 1.2); } for (let i = 1; i < 6; i++) { const z = lerp(-hz, hz, i / 6); space.seg(c, P, [-hx, 0.2, z], [hx, 0.2, z], lit([160, 152, 142], 0.7, A, d0), 1.2); }
       // the deck of boards, worn pale where people stand
       flo(-128, 128, -96, 92, 1.5, [120, 78, 48], 0.4); flo(-126, 126, -94, 90, 3, [196, 140, 88]); for (let i = 0; i < 18; i++) { const x = -126 + i * 14; flo(x, x + 14, -94, 90, 3, times([200, 144, 92], 0.92 + 0.14 * noise(i + 3))); space.seg(c, P, [x, 3.1, -94], [x, 3.1, 90], lit([126, 82, 50], 0.6, A, d0), 1.1); }
+      if (E[1] > 3 && d0 < 1150) {
+        c.save();
+        c.globalAlpha = 0.94 * (1 - 0.5 * A.fear) * (1 - smooth(770, 1150, d0));
+        model.sheet(c, P, (u, v) => [lerp(-126, 126, u), 3.03, lerp(90, -94, v)], boards(),
+          { nu: LITE ? 9 : 15, nv: LITE ? 12 : 19, alpha: true });
+        c.restore();
+        spill(c, P, STAND, 44, '#311325', 0.56, 'source-over');
+      }
       for (const [x, , z] of SPOTS) spill(c, P, [x, 3.2, z], 26, '#ffe2b0', 0.28, 'source-over');
       if (o.shade) o.shade(c);
     } });
     const par = (x0, x1, z0, z1) => { const q = { x0, x1, z0, z1, y0: 0, y1: 15 }, m = [(x0 + x1) / 2, 8, (z0 + z1) / 2]; items.push({ d: depthKey(P, m) + (abs(m[0]) > 200 || abs(m[2]) > 150 ? 0 : 0), draw: () => boxy(c, P, q, [226, 214, 194], A, d0) }); };
     for (let i = 0; i < 6; i++) { const a = lerp(-hx, hx, i / 6), b = lerp(-hx, hx, (i + 1) / 6); par(a, b, hz - 7, hz); par(a, b, -hz, -hz + 7); } for (let i = 0; i < 5; i++) { const a = lerp(-hz, hz, i / 5), b = lerp(-hz, hz, (i + 1) / 5); par(-hx, -hx + 7, a, b); par(hx - 7, hx, a, b); }
     // the stairhouse and its door, a small tank, the bucket and mop
-    items.push({ d: depthKey(P, [-168, 34, -118]), draw() { boxy(c, P, { x0: -214, x1: -122, z0: -158, z1: -84, y0: 0, y1: 74 }, [236, 226, 208], A, d0); if (E[2] > -84) { space.face(c, P, [[-150, 0, -83.6], [-186, 0, -83.6], [-186, 56, -83.6], [-150, 56, -83.6]], lit([120, 92, 74], 0.55, A, d0)); space.face(c, P, [[-154, 26, -83.4], [-182, 26, -83.4], [-182, 52, -83.4], [-154, 52, -83.4]], lit([150, 176, 188], 0.6, A, d0)); } if (E[0] > -122) space.face(c, P, [[-121.6, 0, -140], [-121.6, 0, -104], [-121.6, 56, -104], [-121.6, 56, -140]], lit([176, 104, 72], 1, A, d0)); boxy(c, P, { x0: -220, x1: -116, z0: -164, z1: -78, y0: 74, y1: 80 }, [206, 196, 180], A, d0); } });
+    items.push({ d: depthKey(P, [-168, 34, -118]), draw() { boxy(c, P, { x0: -214, x1: -122, z0: -158, z1: -84, y0: 0, y1: 74 }, [236, 226, 208], A, d0);
+      c.save(); c.globalAlpha = (0.94 - 0.45 * A.fear) * (1 - mist(A, d0));
+      if (E[2] > -84) model.pin(c, P, [[-122, 0, -84], [-214, 0, -84], [-214, 74, -84], [-122, 74, -84]], stairs[0]());
+      if (E[0] > -122) model.pin(c, P, [[-122, 0, -158], [-122, 0, -84], [-122, 74, -84], [-122, 74, -158]], stairs[1]());
+      c.restore();
+      boxy(c, P, { x0: -220, x1: -116, z0: -164, z1: -78, y0: 74, y1: 80 }, [206, 196, 180], A, d0); } });
     items.push(model.item(c, P, bucketMesh(), { at: [-104, 3, -70] }, L, { beams: B }));
     // washing on the line: three training jackets, a sheet and two towels
     const line1 = [[96, 0, -132], [206, 0, -132]]; for (const p of line1) items.push(model.item(c, P, tube([[0, 0, 0], [0, 30, 0], [0, 62, 0]], 1.6, 7, mats.metal('#b9bcbc', { metal: 0.3 })), { at: p }, L, { beams: B }));
-    items.push({ d: depthKey(P, [150, 40, -132]), draw() { space.seg(c, P, [96, 58, -132], [206, 58, -132], lit([240, 236, 224], 0.6, A, d0), 1.4); [[102, 24, 34, 0], [130, 20, 30, 1], [154, 24, 34, 0], [182, 20, 26, 2]].forEach(([x, w, h, k], i) => { const sw = (u, v) => { const s = v * v * (5 + 2 * sin(T * 1.7 + i * 1.3 + u * 2)) * (0.6 + 0.5 * sin(T * 0.8 + i)); return [x + u * w, 58 - v * h, -132 + s]; }; for (let j = 0; j < 4; j++) { const u = j / 4, v = u + 0.25, q = [sw(u, 1), sw(v, 1), sw(v, 0), sw(u, 0)], kk = 0.25 + 0.5 * noise(j + i * 3) * (E[2] > -132 ? 1 : 0.4); space.face(c, P, q, lit([[250, 246, 236], [214, 226, 236], [236, 190, 160]][k], kk, A, d0)); } }); } });
+    items.push({ d: depthKey(P, [150, 40, -132]), draw() { space.seg(c, P, [96, 58, -132], [206, 58, -132], lit([240, 236, 224], 0.6, A, d0), 1.4); [[102, 24, 34, 0], [130, 20, 30, 1], [154, 24, 34, 0], [182, 20, 26, 2]].forEach(([x, w, h, k], i) => { const sw = (u, v) => { const s = v * v * (5 + 2 * sin(T * 1.7 + i * 1.3 + u * 2)) * (0.6 + 0.5 * sin(T * 0.8 + i)); return [x + u * w, 58 - v * h, -132 + s]; }; for (let j = 0; j < 4; j++) { const u = j / 4, v = u + 0.25, q = [sw(u, 1), sw(v, 1), sw(v, 0), sw(u, 0)], kk = 0.25 + 0.5 * noise(j + i * 3) * (E[2] > -132 ? 1 : 0.4); space.face(c, P, q, lit([[250, 246, 236], [214, 226, 236], [236, 190, 160]][k], kk, A, d0)); }
+      if (d0 < 800) model.sheet(c, P, sw, linens[k](), { nu: 3, nv: 3, alpha: true });
+    }); } });
     // the stand, its key and its two sensors
     items.push(model.item(c, P, standMesh(), { at: STAND }, L, { beams: B }));
     if (o.key !== false) items.push({ d: depthKey(P, KEYAT) - 4, draw() { hangKey(c, P, A, T, o.wink || 0); } });
@@ -575,6 +1004,74 @@
   const birth = T => i => { const d = STROKES[i], o = ORDER()[i], t0 = d.t === 'leg' ? PLANT + [0, 0.9, 0.9, 0][d.leg] + (1 - d.s) * 1.1 : d.t === 'spine' || d.t === 'belly' ? PLANT + 2.5 + d.s * 3.1 + 0.3 * o.r : d.t === 'tail' ? PLANT + 3 + d.s * 1.3 : PLANT + 5.4 + 1.1 * o.r; return rise(T, t0, t0 + 1.4); };
 
   // ---- The robot in the harbour. ----
+  // Foil and glass on the existing crown, plotted in the robot drawing's
+  // units. They follow the head hinge through the bow, never the camera.
+  const harbourSteel = robotLook({
+    gold: mats.metal('#ffb332', { metal: 0.48, rim: 0.45 }),
+    steel: mats.metal('#536681', { metal: 0.48, rim: 0.4 }),
+    dark: mats.paint('#141630'), red: mats.paint('#d52627'),
+    ivory: mats.metal('#edf5fb', { metal: 0.28, spec: 0.55 })
+  });
+  function helmetPaint(list, c, P, J, T) {
+    const pt = (x, y, z = -23) => rig27().point(J, 'head', [x, 535 - y, z]);
+    const v = sub(P.pos, pt(0, 56)), D = hypot(...v);
+    const level = smooth(0.25, 0.74, dot(norm(v), norm(sub(pt(0, 56), pt(0, 56, 0)))));
+    if (!level || D >= 5400 || P.f * RS / D < 0.32) return;
+    // A tilted fin can be closer than the middle of the helmet. Give
+    // the foil the depth of the nearer tip so the plate cannot overpaint it.
+    const nearest = min(D, ...sides.map(s => depthKey(P, pt(s * 52, 12))));
+    // The moving ribbons cover the guard until they sink into the steel.
+    const uncover = smooth(SEAT + 0.2, SEAT + 1.2, T);
+    if (uncover > 0) list.push({ d: nearest - RS * 8, draw() {
+      if (!P.proj(pt(0, 98, -24)) || !P.proj(pt(0, 65, -24))) return;
+      c.save(); c.globalAlpha = level * uncover * (1 - smooth(2700, 5400, D));
+      // The drawing's ivory guard and its two pairs of ventilation seams.
+      // Leave the visor unlit, since the eyes are a much later install.
+      const guard = (x, y) => P.proj(pt(x, y, -24));
+      const trim = (points, col) => poly(c, points.map(([x, y]) => guard(x, y)), col);
+      const [x, y] = guard(-15, 65), [u, v] = guard(12, 98);
+      trim([[-15, 65], [15, 65], [13, 91], [0, 97], [-13, 91]],
+        fade(c, x, y, u, v, '#93a4b2', '#fff4d4', '#c2b9a8', '#716277'));
+      trim([[-12, 71], [12, 71], [10, 78], [-10, 78]], '#19172a');
+      trim([[-11, 71], [11, 71], [8, 72], [-10, 73]], '#554654');
+      for (const s of sides) {
+        trim([[s * 14, 76], [s * 7, 82], [s * 3, 95], [s * 12, 90]], '#74607588');
+        for (const i of [85, 89]) trim([[s * 8, i], [s, i + 3], [s, i + 4], [s * 8, i + 1]], '#513542bb');
+      }
+      c.restore();
+    } });
+    list.push({ d: nearest - RS * 15, draw() {
+      const at = (x, y) => P.proj(pt(x, y)), l = at(-52, 12), r = at(52, 12), b = at(0, 58);
+      if (!l || !r || !b) return;
+      c.save(); c.globalAlpha = level * (1 - smooth(2700, 5400, D));
+      const piece = (points, col) => poly(c, points.map(([x, y]) => at(x, y)), col);
+      for (const s of sides) {
+        const [x, y] = s < 0 ? l : r, gold = fade(c, x, y, b[0], b[1],
+          '#fffbd6', '#ffda61', '#ff9d1e', '#ac4410', '#ffce62');
+        piece([[s * 48, 14], [s * 32, 17], [s * 2, 48], [s * 6, 56]], gold);
+        piece([[s * 48, 14], [s * 32, 17], [s * 3, 49]], '#fff1a999');
+        piece([[s * 46, 15], [s * 32, 17], [s * 16, 34]], '#fffddeaf');
+        piece([[s * 41, 22], [s * 9, 52], [s * 6, 56]], '#8d3815a1');
+        for (const u of [0, 4, 8]) piece([[s * (16 + u), 36 - u], [s * (17 + u), 35 - u],
+          [s * (23 + u), 34 - u]], '#a0391390');
+        if (T > SEAT) {
+          for (const y0 of [67, 76]) {
+            const m = P.proj(pt(s * 33, y0, -19)), rad = P.f * RS / D;
+            if (!m) continue;
+            glow(c, m[0], m[1], rad * 9, '#46ff9d', 0.44);
+            glow(c, m[0], m[1], rad * 3.4, '#ceffaf', 0.54);
+          }
+        }
+      }
+      piece([[0, 24], [0, 48], [-3, 46]], '#fffde6');
+      piece([[0, 24], [3, 46], [0, 48]], '#c16218');
+      piece([[-6, 44], [6, 44], [0, 56]], '#6f191e');
+      piece([[-5, 45], [5, 45], [0, 54]], '#f23216');
+      piece([[-5, 45], [2, 45], [0, 49]], '#ffbd73');
+      c.restore();
+    } });
+  }
+
   const RS = 5.5, RAT = [0, -2250, 2650], rig27 = lazy(() => robotRig(27)), robotPose = T => { const asleep = 1 - rise(T, WAKE, WAKE + 1.8), bow = gate(T, ANSWER, ANSWER + 1.5, ANSWER + 3, ANSWER + 4.6); return { chest: [-0.05 * asleep - 0.2 * bow, 0, 0], head: [-0.34 * asleep - 0.3 * bow - 0.05, 0.16 * gate(T, WAKE + 1, WAKE + 2, WAKE + 2.6, WAKE + 3.8), 0] }; };
   const robotPlace = { x: RAT[0], y: RAT[1], z: RAT[2], yaw: 0, scale: RS };
   const headMid = J => rig27().point(J, 'head', [0, 462, 0]);
@@ -660,7 +1157,9 @@
     const P = aim(cam.at, cam.to, 0, { f: cam.f, near: 4 }), L = dayLamps(A), B = beams(L, P.pos), items = [], sea = T > LEAP + 1.2;
     skyAndSea(b, P, X, Y, A, t);
     // the robot, standing in the harbour; the water over its legs
-    const robotSeen = A.haze < 0.85 && P.pos[2] < RAT[2] - 300; let rob = []; if (robotSeen) { const J = robotJ(T), RL = { ...L, points: T > SEAT ? [{ at: add(headMid(J), [0, -40, -420]), col: '#ffd9a0', power: 0.35, reach: 700 }] : [] }; rob = rig27().faces(b, P, robotPlace, null, RL, { J, look: robotLook() }); if (T > SEAT) sensorsAt(T, null).forEach((q, i) => { rob.push(...faces(b, P, sensorOne()[i], q, RL, { look: lampLook(q.on) }).map(f => ({ ...f, d: f.d - 20 }))); }); }
+    const robotSeen = A.haze < 0.85 && P.pos[2] < RAT[2] - 300; let rob = []; if (robotSeen) { const J = robotJ(T), RL = { ...L, points: T > SEAT ? [{ at: add(headMid(J), [0, -40, -420]), col: '#ffd9a0', power: 0.35, reach: 700 }] : [] }; rob = rig27().faces(b, P, robotPlace, null, RL, { J, look: harbourSteel }); if (T > SEAT) sensorsAt(T, null).forEach((q, i) => { rob.push(...faces(b, P, sensorOne()[i], q, RL, { look: lampLook(q.on) }).map(f => ({ ...f, d: f.d - 20 }))); }); }
+    shore(b, P, X, A);
+    if (robotSeen) helmetPaint(rob, b, P, robotJ(T), T);
     if (robotSeen && !sea) paint(rob);
     const water = () => { if (!robotSeen) return; const w = [[-14000, SEA, QUAY], [14000, SEA, QUAY], [14000, SEA, RAT[2] - 40], [-14000, SEA, RAT[2] - 40]]; space.face(b, P, [w[0].map((v, i) => i ? v : -760), [760, SEA, QUAY], [760, SEA, RAT[2] - 30], [-760, SEA, RAT[2] - 30]], q => space.vfade(b, q, css(mid(mid([36, 92, 122], [150, 124, 120], A.haze), A.hz, mist(A, 2600))), css(mid(mid([46, 104, 134], [150, 124, 120], A.haze), A.hz, mist(A, 3000))), css(mid(mid([70, 134, 162], [150, 124, 120], A.haze), A.hz, mist(A, 3600))))); for (let i = 0; i < 4; i++) space.ringOn(b, P, RAT[0], RAT[2] - 60, 420 + i * 120 + 40 * frac(T * 0.3), rgba(white, 0.3 * (1 - i / 4) * (1 - A.haze)), 2, SEA + 2, 60); };
     if (sea) { items.push(...rob); }

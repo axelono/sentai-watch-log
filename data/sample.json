@@ -471,24 +471,10 @@
     }
   ],
   "specials": [
-    {
-      "id": "sample-jetman-movie",
-      "title": "Sample movie (after Jetman)",
-      "year": 1991,
-      "type": "movie",
-      "after": "jetman",
-      "status": "done",
-      "note": "Sample note: short and loud"
-    },
-    {
-      "id": "sample-kakuranger-mid",
-      "title": "Sample mid-season movie",
-      "year": 1994,
-      "type": "movie",
-      "after": "kakuranger",
-      "after_episode": 30,
-      "status": "planned"
-    }
+    {"id": "sample-denziman-movie", "title": "Denshi Sentai Denziman: The Movie", "year": 1980, "released": "1980-07-12", "type": "movie", "after": "denziman", "shows_after": {"season": "denziman", "episode": 23}, "status": "done"},
+    {"id": "sample-jetman-movie", "title": "Sample movie (during Jetman)", "year": 1991, "released": "1991-07-20", "type": "movie", "after": "jetman", "shows_after": {"season": "jetman", "episode": 22}, "status": "done", "note": "Sample note: short and loud"},
+    {"id": "sample-kakuranger-mid", "title": "Sample movie (during Kakuranger)", "year": 1994, "released": "1994-06-18", "type": "movie", "after": "kakuranger", "shows_after": {"season": "kakuranger", "episode": 18}, "status": "planned"},
+    {"id": "sample-kakuranger-late", "title": "Sample movie (late in Kakuranger)", "year": 1994, "released": "1994-10-01", "type": "special", "after": "kakuranger", "shows_after": {"season": "kakuranger", "episode": 33}, "status": "planned"}
   ],
   "rankings": [
     "dairanger",

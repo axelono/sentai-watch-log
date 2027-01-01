@@ -17,62 +17,34 @@
 //   --only-forward            an episode number below the one saved changes nothing (the page's log button: a page
 //                             opened before the last log would otherwise put the count back)
 //
-// Only `watched` counts and special `done` flags are stored decisions. Every status and the
-// current pointer are derived from them by walking the watch order, so the file always ends up
-// consistent with docs/DATA.md and passes tools/validate.mjs.
+// Only `watched` counts and special `done` flags are stored decisions. Every season's status and the
+// current pointer are derived from the counts, so the file always ends up consistent with docs/DATA.md
+// and passes tools/validate.mjs. Films are a log of their own (Axel, 2026-12-26): each one is out from the
+// episode it came out after, waits there until it is marked, and never holds up the next episode.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { followLog } from './photo-days.mjs';
 import { fileURLToPath } from 'node:url';
 import { Float, ROOT, check, parseJson } from './validate.mjs';
+import { filmsOut } from '../js/films-out.js';
 
 export class LogError extends Error {}
 
 const nameOf = (item) => (Object.prototype.hasOwnProperty.call(item, 'short') ? item.short : item.title);
 
-// The watch-order steps: ['ep', season, k] and ['sp', special].
-export function* watchOrder(data) {
-  const bySeason = new Map();
-  for (const sp of data.specials) {
-    if (!bySeason.has(sp.after)) bySeason.set(sp.after, []);
-    bySeason.get(sp.after).push(sp);
-  }
-  for (const s of data.seasons) {
-    const eps = s.episodes;
-    if (!Number.isInteger(eps)) throw new LogError(`season '${s.id}' has no episode count; fill it in before logging`);
-    const attached = bySeason.get(s.id) || [];
-    const mid = attached.filter((x) => x.after_episode).sort((a, b) => a.after_episode - b.after_episode);
-    const end = attached.filter((x) => !x.after_episode);
-    for (let k = 1; k <= eps; k++) {
-      yield ['ep', s, k];
-      for (const sp of mid) if (sp.after_episode === k) yield ['sp', sp];
-    }
-    for (const sp of end) yield ['sp', sp];
-  }
-}
-
 // Derive every status and current.id from watched counts and done specials.
 export function normalize(data) {
-  let firstOpen = null;
-  for (const step of watchOrder(data)) {
-    const done = step[0] === 'ep' ? step[1].watched >= step[2] : step[1].status === 'done';
-    if (!done) { firstOpen = step; break; }
-  }
   for (const s of data.seasons) {
+    if (!Number.isInteger(s.episodes)) throw new LogError(`season '${s.id}' has no episode count; fill it in before logging`);
     if (s.watched >= s.episodes) s.status = 'done';
     else if (s.watched > 0) s.status = 'watching';
     else s.status = 'planned';
   }
   for (const sp of data.specials) if (sp.status !== 'done') sp.status = 'planned';
-
-  if (firstOpen === null) {
-    // Everything watched: keep the pointer on the last season, which is done.
-    data.current = { id: data.seasons[data.seasons.length - 1].id };
-    return;
-  }
-  const item = firstOpen[1];
-  data.current = { id: item.id };
-  if (firstOpen[0] !== 'ep' || item.watched === 0) item.status = 'next';
+  // The first season with episodes left. Everything watched: the pointer stays on the last season, which is done.
+  const open = data.seasons.find((s) => s.status !== 'done');
+  data.current = { id: (open ?? data.seasons[data.seasons.length - 1]).id };
+  if (open?.status === 'planned') open.status = 'next';
 }
 
 export function apply(data, command, { onlyForward = false } = {}) {
@@ -135,7 +107,8 @@ export function apply(data, command, { onlyForward = false } = {}) {
   }
 
   normalize(data);
-  return `${summary}. Up next: ${nameOf(find(data.current.id))}`;
+  const out = filmsOut(data.seasons, data.specials);
+  return `${summary}. Up next: ${nameOf(find(data.current.id))}` + (out.length ? `. Out now: ${out.map(nameOf).join(', ')}` : '');
 }
 
 // One JSON value on one line, spaced as ", " and ": " (the file's saved format).

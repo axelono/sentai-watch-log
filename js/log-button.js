@@ -1,5 +1,5 @@
 // Logging: the button logs directly. It starts .github/workflows/log-from-issue.yml through workflow_dispatch with the
-// same command an issue title would carry ("episode <id> <n>", "special <id>"); the workflow applies it with
+// same command an issue title would carry ("episode <id> <n>"); the workflow applies it with
 // tools/log.mjs. js/log-dispatch.js holds the token and the request.
 // Nothing here can put the log back or push it one too far (2026-12-25): the button stays shut for a moment after a tap,
 // so a second tap never logs the next episode; the workflow ignores a number below the saved one; and a page that comes
@@ -11,7 +11,7 @@
 // First tap on a device (Axel, 2026-12-20): it asks for a fine-grained token for this repo with only Actions: read and
 // write, saves it in this browser's localStorage, then logs. Cancelling, a bad paste or a browser that cannot keep the
 // token changes nothing: no request, no navigation. After a tap the button shows "Logged ✔" and moves on to the next
-// episode. A tap that finishes a season or a special waits for the new log to be live, then reloads, so the install plays.
+// episode. Films have their own tickets (js/films.js) and never stand in its way. A tap that finishes a season waits for the new log to be live, then reloads, so the install plays.
 // A turned-down token is forgotten, and the next tap asks for a new one. Opening a "log: ..." issue by hand still works
 // (undo, rank, or logging from a device without a token); the workflow keeps its issue trigger.
 import { byId, element } from './dom.js';
@@ -68,29 +68,28 @@ async function lookAgain() {
 }
 document.addEventListener('visibilitychange', lookAgain);
 
+// Why nothing can be logged from this page, if so: 'Sample', 'Preview' or ''
+export const loggingOff = () => dataFile !== 'data/sentai.json' ? 'Sample' : canLogFrom(location.hostname) ? '' : 'Preview';
+
 export function showLogButton(seasons, specials, current) {
   if (dataFile === 'data/sentai.json') shown = {seasons, specials};
   const button = byId('log-next'), dock = byId('log-dock');
   const season = seasons.find(s => s.id === current?.id);
-  const special = specials.find(s => s.id === current?.id);
   let command = null, look = null;
   if (season && season.status !== 'done' && Number.isInteger(season.episodes)) {
     const n = season.watched + 1;
     command = 'episode ' + season.id + ' ' + n;
     look = {id: season.id, headline: 'EP ' + n, kicker: 'Log episode', name: 'of ' + (season.short ?? season.title)};
-  } else if (special && special.status !== 'done') {
-    command = 'special ' + special.id;
-    look = {id: special.after, headline: 'Special', kicker: 'Mark watched', name: special.title};
   }
   if (!command) { button.hidden = true; if (dock) dock.hidden = true; return; }
   // Why the button is off, if it is
-  const off = dataFile !== 'data/sentai.json' ? 'Sample' : canLogFrom(location.hostname) ? '' : 'Preview';
+  const off = loggingOff();
   for (const node of [button, dock]) {
     if (!node) continue;
     fill(node, {...look, off, name: look.name + (off && ' · ' + off.toLowerCase())});
     // Sample data or a preview: the same button, inactive, so the layout matches the real page
     if (off) { node.setAttribute('aria-disabled', 'true'); node.title = 'Logging is off on the ' + off.toLowerCase() + ' page'; }
-    node.onclick = off ? null : () => tap(command, {seasons, specials, current, season, special});
+    node.onclick = off ? null : () => tap(command, {seasons, specials, current, season});
   }
   button.hidden = false;
   showSetup(off, button);
@@ -114,11 +113,18 @@ let sending = false;
 const PAUSE = 2500; // after a log the button stays shut this long, showing what it logged: a second tap must not log the next one
 // A tap: the saved token, or ask for one first. Without a usable, saved token nothing is sent and nothing opens.
 async function tap(command, context) {
-  if (sending) return;
+  if (await send(command, say)) logged(command, context);
+}
+
+// Sends one command, telling say(state, kicker, line) how it goes; true once GitHub has taken it. The films use it too
+// (js/films.js), one command at a time.
+export async function send(command, say) {
+  if (sending) return false;
   const got = tokenForLogging(tokens, () => prompt(TOKEN_PROMPT));
-  if (got.cancelled) return;
-  if (got.invalid) return say('failed', 'Not logged', 'That wasn’t a GitHub token · tap to try again');
-  if (got.unsaved) return say('failed', 'Not logged', 'This browser could not save the token');
+  const failed = (kicker, line) => { say('failed', kicker, line); return false; };
+  if (got.cancelled) return false;
+  if (got.invalid) return failed('Not logged', 'That wasn’t a GitHub token · tap to try again');
+  if (got.unsaved) return failed('Not logged', 'This browser could not save the token');
   showSetup(false, byId('log-next'));
   sending = true;
   say('sending', 'Logging…', 'Sending to GitHub');
@@ -129,19 +135,19 @@ async function tap(command, context) {
       // Expired, revoked or missing Actions access: forget it, so the next tap asks for a new one
       tokens.forget();
       showSetup(false, byId('log-next'));
-      return say('failed', 'Token not accepted', 'GitHub said ' + result.status + ' · tap to enter a new one');
+      return failed('Token not accepted', 'GitHub said ' + result.status + ' · tap to enter a new one');
     }
-    if (result.reason === 'offline') return say('failed', 'Not logged', 'No connection · tap to retry');
-    return say('failed', 'Not logged', 'GitHub said ' + result.status + ' · tap to retry');
+    if (result.reason === 'offline') return failed('Not logged', 'No connection · tap to retry');
+    return failed('Not logged', 'GitHub said ' + result.status + ' · tap to retry');
   }
-  logged(command, context);
+  return true;
 }
 
 // The workflow was started: show it, and move the page on.
-async function logged(command, {seasons, specials, current, season, special}) {
-  const n = season ? Number(command.split(' ')[2]) : null;
+async function logged(command, {seasons, specials, current, season}) {
+  const n = Number(command.split(' ')[2]);
   sending = true; // further taps wait: for the next episode's button, or for the reload
-  if (season && n < season.episodes) {
+  if (n < season.episodes) {
     // Mid-season: the page catches up on its own, and the next episode is ready to log
     say('logged', 'Logged ✔', 'EP ' + n + ' · saving to the log');
     season.watched = n;
@@ -158,11 +164,14 @@ async function logged(command, {seasons, specials, current, season, special}) {
     setTimeout(() => { sending = false; showLogButton(seasons, specials, current); }, PAUSE);
     return;
   }
-  // A finished season or special: reload once the new log is live, so the hangar installs it
+  // A finished season: reload once the new log is live, so the hangar installs it
   say('logged', 'Logged ✔', 'Installing once it’s live…');
-  const done = data => season
-    ? data.seasons.find(s => s.id === season.id)?.watched >= n
-    : data.specials.find(s => s.id === special.id)?.status === 'done';
+  await reloadWhenLive(data => data.seasons.find(s => s.id === season.id)?.watched >= n);
+  sending = false;
+  say('logged', 'Logged ✔', 'Reload in a minute to install');
+}
+
+export async function reloadWhenLive(done) {
   for (let tries = 0; tries < 30; tries++) {
     await new Promise(wait => setTimeout(wait, 10000));
     try {
@@ -170,8 +179,6 @@ async function logged(command, {seasons, specials, current, season, special}) {
       if (fresh.ok && done(await fresh.json())) return location.reload();
     } catch { /* offline for a moment: keep waiting */ }
   }
-  sending = false;
-  say('logged', 'Logged ✔', 'Reload in a minute to install');
 }
 
 // The quiet line under the button: set up logging on this device ahead of the first tap, or turn it off.
