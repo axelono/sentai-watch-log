@@ -100,5 +100,9 @@ export function slot(g, x, y, p, number, [dx, dy], taken) {
 }
 // The two clips, u from 0, standing open, to 1, turned in over the medal's rim.
 export function clips(g, x, y, p, u) {
-  for (const side of [-1, 1]) { const a = x + side * p * 0.345, c = y - p * 0.345, k = p / 45; g.save(); g.translate(a, c); g.rotate(side * (0.78 + 3.14 * u)); g.fillStyle = 'rgba(14,6,2,.5)'; g.fillRect(-2 * k + 1, -7 * k + 1.6, 4 * k, 9.5 * k); g.beginPath(); g.roundRect(-2.2 * k, -7.5 * k, 4.4 * k, 10 * k, 2.2 * k); g.fillStyle = fade(g, -2.2 * k, 0, 2.2 * k, 0, '#fbe6a8', '#c8953a', '#7c5516'); g.fill(); g.strokeStyle = INK; g.lineWidth = 0.9; g.stroke(); disc(g, 0, 0, 1 * k, '#5a3c10'); g.restore(); }
+  for (const side of [-1, 1]) {
+    const k = p / 45, l = k * (1 - 0.24 * u), bar = () => { g.beginPath(); g.roundRect(-2.2 * l, -7.5 * l, 4.4 * l, 10 * l, 2.2 * l); };
+    g.save(); g.translate(x + side * p * 0.345, y - p * 0.345); g.save(); g.translate(0.9 * k, 1.5 * k); g.rotate(side * (0.78 + 3.14 * u)); bar(); g.fillStyle = 'rgba(14,6,2,.5)'; g.fill(); g.restore(); g.rotate(side * (0.78 + 3.14 * u));
+    bar(); g.fillStyle = fade(g, -2.2 * l, 0, 2.2 * l, 0, '#fbe6a8', '#c8953a', '#7c5516'); g.fill(); g.strokeStyle = INK; g.lineWidth = 0.9; g.stroke(); line(g, [[-1 * l, -5.6 * l], [-1 * l, -2.2 * l]], 'rgba(255,255,240,.75)', 0.6 * l); disc(g, 0, 0, 1.15 * l, '#e9c878', '#5a3c10', 0.5 * l); line(g, [[-0.8 * l, 0.3 * l], [0.8 * l, -0.3 * l]], '#5a3c10', 0.45 * l); g.restore();
+  }
 }
