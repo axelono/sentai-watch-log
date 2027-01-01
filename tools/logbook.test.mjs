@@ -12,7 +12,7 @@ test('every thought is about episodes already watched, short, dated and in order
   for (const [id, thoughts] of Object.entries(books)) {
     const season = seasons.find(s => s.id === id); assert.ok(season, `${id} is not a season of the log`);
     for (const { ep, date, text, mark, was = [] } of thoughts) {
-      if (ep !== undefined) { assert.match(ep, /^\d+(-\d+)?$/); assert.ok(Math.max(...ep.split('-').map(Number)) <= season.watched, `${id}: "${text}" is past episode ${season.watched}`); }
+      if (ep !== undefined) { assert.match(ep, /^\d+(-\d+)?$/); assert.ok(Math.max(...ep.split('-').map(Number)) <= season.watched + 1, `${id}: "${text}" is past episode ${season.watched + 1}, the one he may be watching`); }
       for (const line of [{ date, text }, ...was]) { assert.match(line.date, /^\d{4}-\d\d-\d\d$/); assert.ok(line.text.length && line.text.length <= 145, `${id}: too long for a page: "${line.text}"`); }
       for (const some of Object.values(mark ?? {})) assert.ok(text.includes(some), `${id}: "${some}" is not in "${text}"`);
       assert.ok(was.every(old => old.date <= date), `${id}: a crossed-out line is newer than what replaced it`);

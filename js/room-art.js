@@ -3,7 +3,8 @@
 // one all the way: it only gets another patch. Everything is drawn once into bitmaps by js/room.js. In here the floor is at
 // y = 0, up is negative, and one unit is a pixel on a phone.
 import { tau, noise, rgba, light, deep, fade, line, poly, disc, glow } from './base/engine.js';
-import { panel, planks, rivet, pipe, hazard, flatFont, stone } from './base/props.js';
+import { panel, planks, rivet, pipe, hazard, flatFont } from './base/props.js';
+import { cast, away, paintGround, paintPosts, paintShelves } from './room-wall.js';
 import { STAGES } from './base/looks.js';
 import { TEAM, spanner } from './clock-art.js';
 import { gourd } from './clock-show.js';
@@ -16,31 +17,23 @@ export const LOOK = STAGES.map((era, i) => ({ ...era, wood: ['#8a5e34', '#7d6a48
 
 // ---------- the wall itself ----------
 // One stretch of it, x0 to x1, high from the floor up to -high, low the floor in front of it.
-// lights: the colours of the bulbs on the cable, on a holiday.
-export function paintWall(g, stage, x0, x1, high, low, lights) {
-  const era = LOOK[stage], step = 118;
-  if (stage === 0) {
-    stone(g, x0, -high, x1 - x0, high, 76, '#75676a', '#1d1512', 3);
-    for (let i = Math.floor(x0 / 330); i * 330 < x1; i++) { const x = i * 330 + 318; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 6, -high, 24, high); g.save(); g.beginPath(); g.rect(x - 12, -high, 26, high); g.clip(); planks(g, x - 12, -high, 26, high, 1, '#7a5230', i * 5); g.restore(); line(g, [[x - 12, -high], [x - 12, 0]], INK, 2); line(g, [[x + 14, -high], [x + 14, 0]], INK, 2); }
-  } else {
-    for (let i = Math.floor(x0 / step); i * step < x1; i++) for (let j = 0; j * step < high; j++) panel(g, era, i * step, -(j + 1) * step, step, step, i * 7 + j * 13, stage === 4 ? -0.12 : 0.04);
+// lamps: how far along they hang; holes: the shelves cut into it (js/room-wall.js).
+export function paintWall(g, stage, x0, x1, high, low, lamps = [], holes = []) {
+  const era = LOOK[stage]; paintGround(g, stage, era, x0, x1, high, lamps, holes);
+  if (stage) {
     // halfway up: a rail, a strip of light, whatever the builders were proud of that year
     const y = -128; if (stage === 1) { g.fillStyle = fade(g, 0, y, 0, 0, '#5b3a2a', '#3c251b'); g.fillRect(x0, y, x1 - x0, 128); hazard(g, x0, y - 9, x1 - x0, 9, era.floorLine); for (let i = Math.floor(x0 / 60); i * 60 < x1; i++) rivet(g, i * 60, y + 14, 3, '#7a5a40'); }
     if (stage === 2) { g.fillStyle = fade(g, 0, y, 0, 0, '#c9d6de', '#7f929f'); g.fillRect(x0, y, x1 - x0, 128); g.fillStyle = era.floorLine; g.fillRect(x0, y - 7, x1 - x0, 7); for (let i = Math.floor(x0 / 90); i * 90 < x1; i++) line(g, [[i * 90, y], [i * 90, 0]], 'rgba(20,32,44,.45)', 1.6); }
     if (stage === 3) { g.fillStyle = 'rgba(10,18,48,.72)'; g.fillRect(x0, y, x1 - x0, 128); g.fillStyle = era.accent; g.fillRect(x0, y - 3, x1 - x0, 3); g.fillStyle = fade(g, 0, y - 60, 0, y, rgba(era.accent, 0), rgba(era.accent, 0.28)); g.fillRect(x0, y - 60, x1 - x0, 60); }
     if (stage === 4) { g.fillStyle = fade(g, 0, y, 0, 0, '#b3bdc4', '#737f87'); g.fillRect(x0, y, x1 - x0, 128); g.fillStyle = era.trim; g.fillRect(x0, y - 9, x1 - x0, 5); }
   }
+  paintShelves(g, stage, era, holes, high, lamps); paintPosts(g, stage, era, x0, x1, high, lamps, holes);
   // a pipe and some cable nobody dares to cut
-  pipe(g, [[x0, -high + 62], [x1, -high + 62]], 7, ['#6b4a2c', '#a8452f', '#d9b53a', '#5f74b8', '#c3ccd2'][stage]); for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) { g.beginPath(); g.moveTo(i * 150, -high + 84); g.quadraticCurveTo(i * 150 + 75, -high + 104 + 12 * noise(i), i * 150 + 150, -high + 84); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); disc(g, i * 150, -high + 82, 4.5, '#8c8478'); const drop = 20 + 12 * noise(i); if (lights) for (let q = 1; q < 6; q++) { const u = q / 6, X = (i + u) * 150, Y = -high + 84 + 2 * u * (1 - u) * drop + 9, c = lights[(i * 5 + q + 50) % lights.length]; g.fillStyle = INK; g.fillRect(X - 2.5, Y - 9, 5, 6); g.beginPath(); g.ellipse(X, Y + 2, 5, 7.5, 0, 0, tau); g.fillStyle = light(c, 0.25); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.4; g.stroke(); disc(g, X - 1.6, Y - 0.5, 1.6, '#fff'); } }
+  pipe(g, [[x0, -high + 62], [x1, -high + 62]], 7, ['#6b4a2c', '#a8452f', '#d9b53a', '#5f74b8', '#c3ccd2'][stage]); for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) { g.beginPath(); g.moveTo(i * 150, -high + 84); g.quadraticCurveTo(i * 150 + 75, -high + 104 + 12 * noise(i), i * 150 + 150, -high + 84); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); disc(g, i * 150, -high + 82, 4.5, '#8c8478'); }
   // skirting and the floor: boards or plates lying across, wider the nearer they are
   g.fillStyle = fade(g, 0, -13, 0, 0, deep(era.wood, 0.1), deep(era.wood, 0.55)); g.fillRect(x0, -13, x1 - x0, 13); line(g, [[x0, -13], [x1, -13]], 'rgba(255,240,210,.25)', 1.5);
   for (let y = 0, h = 9, j = 0; y < low; y += h, h *= 1.42, j++) { const long = 90 + h * 7; for (let i = Math.floor(x0 / long) - 1; i * long < x1; i++) { const x = i * long + (j % 2) * long * 0.5, k = noise(i * 5 + j * 11) * 0.22 - 0.11, col = k > 0 ? light(era.floorA, k) : deep(era.floorA, -k); g.fillStyle = fade(g, 0, y, 0, y + h, light(col, 0.08), deep(col, 0.16)); g.fillRect(x, y, long + 1, h + 1); line(g, [[x, y], [x, y + h]], 'rgba(0,0,0,.5)', 1 + h * 0.03); if (!stage) for (let q = 1; q < 3; q++) line(g, [[x + 6, y + h * q / 3], [x + long * noise(i + q + j), y + h * (q / 3 + 0.05)]], 'rgba(20,8,0,.25)', 1.2); } line(g, [[x0, y], [x1, y]], 'rgba(0,0,0,.55)', 1 + h * 0.03); line(g, [[x0, y + 1.5 + h * 0.03], [x1, y + 1.5 + h * 0.03]], 'rgba(255,240,215,.1)', 1); }
   g.fillStyle = fade(g, 0, 0, 0, 46, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)'); g.fillRect(x0, 0, x1 - x0, 46);
-}
-// The dark that is left between the lamps, and the pool of light under each: at are the lamps' places.
-export function paintLight(g, stage, x0, x1, high, low, at, lights) {
-  const cold = [0.62, 0.55, 0.5, 0.52, 0.34][stage]; g.fillStyle = fade(g, 0, -high, 0, low, `rgba(10,5,2,${cold + 0.2})`, `rgba(10,5,2,${cold * 0.62})`, `rgba(10,5,2,${cold * 0.45})`, `rgba(10,5,2,${cold * 0.9})`); g.fillRect(x0, -high, x1 - x0, high + low);
-  g.save(); g.globalCompositeOperation = 'lighter'; for (const x of at) { const y = -high + 132, r = high * (stage === 2 || stage === 3 ? 0.58 : 0.72), s = g.createRadialGradient(x, y, 8, x, y + r * 0.3, r); s.addColorStop(0, 'rgba(255,206,130,.5)'); s.addColorStop(0.4, `rgba(255,170,84,${stage === 2 || stage === 3 ? 0.15 : 0.24})`); s.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = s; g.fillRect(x - r, -high, 2 * r, high + low); g.save(); g.translate(x, low * 0.42); g.scale(1, 0.24); glow(g, 0, 0, r * 0.8, '#ff9a48', 0.2); g.restore(); } if (lights) for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) for (let q = 1; q < 6; q++) { const u = q / 6; glow(g, (i + u) * 150, -high + 95 + 2 * u * (1 - u) * (20 + 12 * noise(i)), 26, lights[(i * 5 + q + 50) % lights.length], 0.75); } g.restore();
 }
 // The lamp, hanging from (0, 0): an old enamel shade with a dent.
 export function paintLamp(g) {
@@ -55,6 +48,68 @@ const boot = (g, x, y, s, col = '#5b3c22', a = 0) => { g.save(); g.translate(x, 
 const helmet = (g, x, y, col, s = 1) => { g.save(); g.translate(x, y); g.scale(s, s); g.beginPath(); g.arc(0, 0, 17, Math.PI, 0); g.closePath(); g.fillStyle = fade(g, -17, -14, 17, 0, light(col, 0.45), col, deep(col, 0.4)); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); box(g, -22, -2, 44, 5, 2.5, deep(col, 0.1)); line(g, [[-3, -17], [-3, -3]], deep(col, 0.25), 2.4); line(g, [[4, -17], [4, -3]], deep(col, 0.25), 2.4); g.restore(); };
 const PATCHES = [['#5f7d8c', 36, -46, 26, 0.1], ['#c79a3b', 148, -88, 30, -0.14], ['#6e8f55', 212, -44, 24, 0.2], ['#b9c4cc', 88, -92, 28, 0.06], ['#e07ab0', 188, -92, 22, -0.2]];
 export const FURNITURE = {
+  // A battered instrument case, two offcuts and the crew's old workshop scope.
+  arcade: { w: 146, draw(g, era) {
+    g.save();
+    const seam = '#332a20', panel = '#747964', silver = '#d6c7a7';
+    const bolt = (x,y) => {
+      disc(g,x,y,2.2,silver,seam,1);
+      line(g,[[x-1,y+.6],[x+1,y-.6]],seam,.9);
+    };
+    shade(g,0,1,148,12,.68);
+    box(g,168,-28,16,19,2,era.top,seam,1.3);
+    box(g,172,-24,8,10,2,'#3e3932',seam,1);
+    g.beginPath(); g.moveTo(176,-18); g.bezierCurveTo(176,10,143,5,126,-16);
+    g.strokeStyle='#251e18'; g.lineWidth=4; g.stroke();
+    g.strokeStyle='#726354'; g.lineWidth=1; g.stroke();
+    for (const x of [17,108]) box(g,x,-11,20,12,2,'#453931',seam,1.5);
+    box(g,11,-186,122,178,4,fade(g,0,-80,0,-7,'#32342e','#68705d','#41453c'),seam,1.4);
+    for (const side of [0,1]) {
+      g.save();
+      if (side) { g.translate(144,0); g.scale(-1,1); }
+      poly(g,[[3,-203],[15,-203],[15,-100],[20,-82],[16,-8],[7,-8],[1,-95],[9,-108],[8,-159],[2,-171]],
+        fade(g,0,-200,0,0,era.top,era.wood,deep(era.wood,.32)),seam,1.4);
+      line(g,[[6,-187],[12,-161],[13,-106],[5,-93],[11,-21]],'#ffeac672',1.6);
+      for (const y of [-152,-116,-25]) bolt(12,y);
+      g.restore();
+    }
+    // Fluorescent tube behind yellowed glass. The lettering is painted over the old dial.
+    box(g,2,-204,140,36,4,fade(g,0,-204,0,-168,silver,panel,'#363b34'),seam,1.5);
+    box(g,7,-200,130,27,3,fade(g,0,-200,0,-173,'#ad8752','#fff2ba','#cba567'),seam,1.2);
+    for (let i=0;i<29;i++) {
+      const x=11+4.3*i;
+      line(g,[[x,-199],[x,-199+(i%4?2:4)]],'#77492b',.85);
+    }
+    g.textAlign='center'; g.font='bold 22px Kalam, cursive'; g.fillStyle='#693526';
+    g.translate(72,-177); g.rotate(-.032); g.fillText('ARCADE',0,0,84); g.rotate(.032); g.translate(-72,177);
+    for (const x of [17,127]) { bolt(x,-185); glow(g,x,-185,18,'#ffdc8a',.4); }
+    box(g,15,-168,114,68,5,fade(g,0,-168,0,-100,'#2a2a24','#777564','#999681'),seam,1.4);
+    box(g,21,-164,102,62,10,'#202823','#afa485',1.2);
+    // Kept the louvres, a red test switch and the patched-in reader.
+    box(g,23,-65,98,50,3,fade(g,23,-65,121,-15,'#8c927c',panel,'#565d50'),seam,1.3);
+    box(g,31,-59,81,11,2,'#342d24',silver,1);
+    line(g,[[36,-54],[97,-54]],'#110e0c',4);
+    disc(g,106,-54,2.5,'#ffe3a3'); glow(g,106,-54,9,'#ffb557',.6);
+    for(let i=0;i<4;i++) line(g,[[83,-41+i*5],[110,-41+i*5]],'#302e27',2.7);
+    for(const x of [27,117]) for(const y of [-61,-19]) bolt(x,y);
+    g.save(); g.translate(52,-32); g.rotate(-.09); g.fillStyle='#fff1c9'; g.font='14px Kalam';
+    g.fillText('free play',0,3,48); line(g,[[-18,6],[20,7]],'#f5e6c3',1.2); g.restore();
+    for(let i=0;i<90;i++) {
+      g.fillStyle=i%2?'#fff1c33d':'#29190949';
+      g.fillRect(17+noise(i)*106,-68+noise(i+8)*56,1+6*noise(i+16)**4,.68);
+    }
+    poly(g,[[10,-101],[134,-101],[143,-82],[1,-82]],fade(g,0,-101,0,-82,'#666353',silver),seam,1.4);
+    box(g,1,-83,142,9,2,panel,seam,1.4); line(g,[[4,-82],[140,-82]],'#f0dcba',1.3);
+    box(g,16,-95,29,10,5,seam);
+    line(g,[[30,-89],[18,-102]],seam,6); line(g,[[27,-90],[17,-102]],silver,2);
+    disc(g,18,-102,7,fade(g,12,-108,23,-96,'#f6b591','#ae4b37','#6d271d'),seam,1.3);
+    disc(g,16,-105,1.6,'#fff3d7');
+    for (const [x,col] of [[86,'#c99e4d'],[112,'#ad503d']]) {
+      box(g,x-10,-95,20,11,5,seam);
+      box(g,x-8,-97,16,9,4,col,seam,1.4); line(g,[[x-4,-95],[x+3,-95]],'#fffade',1.6);
+    }
+    g.restore();
+  } },
   // the sofa. It was thrown out by somebody, and it has been in every one of the five rooms
   sofa: { w: 268, draw(g, era, stage) {
     const c = '#7a3b32'; g.save(); g.translate(-10, 15); g.beginPath(); g.moveTo(0, 20); g.lineTo(26, -6); g.lineTo(266, -6); g.lineTo(292, 20); g.closePath(); g.fillStyle = era.cloth; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); g.clip(); for (let i = 0; i < 9; i++) line(g, [[-20 + i * 36, 24], [2 + i * 33, -8]], 'rgba(255,235,200,.22)', 6); g.restore();
@@ -103,10 +158,23 @@ export function paintEntrance(g, stage, wide) {
   line(g, [[wide - 60, 4], [wide - 34, -176]], INK, 8); line(g, [[wide - 60, 4], [wide - 34, -176]], '#c79a62', 5); poly(g, [[wide - 82, 6], [wide - 42, 6], [wide - 50, -26], [wide - 66, -28]], '#e0b13a', INK, 2); for (let i = 0; i < 6; i++) line(g, [[wide - 77 + i * 6, 4], [wide - 63 + i * 2, -22]], 'rgba(60,34,0,.5)', 1.4);
 }
 
+// A piece of it at p.x, with its shadow on the wall behind: the lamps throw that to the side they are not on.
+export function paintPiece(g, stage, p, high, lamps) {
+  const draw = c => FURNITURE[p.what].draw(c, LOOK[stage], stage, p.seed); cast(g, draw, [-16, -232, p.w + 40, 230], p.x, 0, away(p.x + p.w / 2, high - 90, 24, lamps)); g.save(); g.translate(p.x, 0); draw(g); g.restore();
+}
 // Where everything stands along the wall: the sofa first, and the pieces go round again if the photos need a longer room.
 const ORDER = ['sofa', 'kitchen', 'lockers', 'bench', 'crates', 'bunk'];
-export function furnish(first, atLeast) {
-  const all = []; let x = first; for (let i = 0; x < atLeast || i < 3; i++) { const what = i && i % ORDER.length === 0 ? 'crates' : ORDER[i % ORDER.length], w = FURNITURE[what].w; all.push({ what, x, w, seed: i }); x += w + 34 + 14 * noise(i + 3); } return { all, end: x };
+export function furnish(first, atLeast, arcade) {
+  const all = []; let x = first;
+  const add = (what, seed) => {
+    const w = FURNITURE[what].w;
+    all.push({ what, x, w, seed }); x += w + 34 + 14 * noise(seed + 3);
+  };
+  for (let i = 0; x < atLeast || i < 3; i++) {
+    if (arcade && i === 1) add('arcade', 27); // only one, next to the sofa
+    add(i && i % ORDER.length === 0 ? 'crates' : ORDER[i % ORDER.length], i);
+  }
+  return { all, end: x };
 }
 // ---------- what hangs where no photo hangs yet ----------
 const nail = (g, x, y) => { disc(g, x + 1.4, y + 2, 3.6, 'rgba(0,0,0,.5)'); disc(g, x, y, 3.2, '#aeb7bb', INK, 1); };
@@ -118,6 +186,139 @@ export const JUNK = [
   g => { g.beginPath(); g.moveTo(-52, -26); g.quadraticCurveTo(0, -12, 52, -26); g.strokeStyle = '#e8dcbc'; g.lineWidth = 2; g.stroke(); TEAM.forEach((c, i) => { const x = -44 + i * 20.5; poly(g, [[x, -23 + 4 * Math.sin((i + 0.5) / 5 * 3.1)], [x + 17, -23 + 4 * Math.sin((i + 0.8) / 5 * 3.1)], [x + 8, 6]], c, INK, 1.4); }); nail(g, -52, -26); nail(g, 52, -26); }, // left over from some party
   g => { box(g, -46, -30, 92, 60, 1, '#c8a06a', INK, 2); [['#ffe27a', -26, -10, -0.1, 'call'], ['#ffffff', 10, -14, 0.07, 'pay'], ['#9fe0ff', 28, 12, -0.08, 'sofa'], ['#ffc2dc', -14, 15, 0.1, 'sofa!']].forEach(([c, x, y, a, t]) => { g.save(); g.translate(x, y); g.rotate(a); box(g, -13, -10, 26, 21, 1, c, 'rgba(0,0,0,.4)', 0.9); g.fillStyle = '#2b2f55'; g.font = '9px Kalam'; g.textAlign = 'center'; g.fillText(t, 0, 5); disc(g, 0, -9, 2.2, '#d8322c'); g.restore(); }); },
 ];
+
+// The only moving piece of the cabinet. Tiny previews on the CRT, no game or save loaded.
+export function paintAttract(g, seconds, bioman, rally) {
+  const t = seconds % ((bioman ? 10 : 4) + (rally ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
+  const cell = bioman && t < 6, lap = rally && t >= (bioman ? 10 : 4);
+  g.fillStyle = cell ? '#0b2929' : '#122536'; g.fillRect(0,0,94,56);
+  if (lap) {
+    box(g,2,1,90,54,2,'#fde9b6',null);
+    for(let y=6;y<56;y+=7) line(g,[[2,y],[92,y]],'#7fabc3',.55);
+    line(g,[[10,1],[10,55]],'#c87561',.9);
+    const at = a => [50+32*Math.cos(a),28+17*Math.sin(a)];
+    const d = (t-(bioman ? 10 : 4)) * tau / 5;
+    const loop = Array.from({ length:81 },(_,i)=>at(i*tau/80));
+    line(g,loop,'#343957',11); line(g,loop,'#fff9d8',8);
+    for (let j=0;j<Math.floor(d*80/tau);j++)
+      line(g,[loop[j],loop[j+1]],['#dc3331','#283652','#297ac9','#eda919','#ef5889'][Math.floor(j/16)],2.7);
+    g.save();g.translate(...at(d));g.rotate(Math.atan2(17*Math.cos(d),-32*Math.sin(d)));
+    box(g,-6,-3.5,12,7,2,'#e22b26','#511e1f',1);
+    box(g,-2,-3,4,6,1,'#2d4050',null);
+    box(g,3,-2,2,4,0,'#fff',null); g.restore();
+  } else if (cell) {
+    // The cell crosses below the sweep, sneaks up behind the lens and wakes the iris.
+    const reach = Math.min(1, t / 3.6), bloom = Math.max(0, Math.min(1,(t-3.7)*1.5));
+    const x = 9 + 70 * reach, y = 40 + 8*Math.sin(reach*4) - 10*reach**5;
+    const a = -2.82 + Math.sin(t*1.24)*.66;
+    const blink = Math.max(.05,Math.min(1,Math.abs(t-3.7)*3.5));
+    g.save(); g.translate(52,26);
+    if (bloom) {
+      for (let i=0;i<9;i++) {
+        g.rotate(tau/9);
+        g.beginPath(); g.ellipse(0,15,6*bloom,12*bloom,0,0,tau);
+        g.fillStyle=i%2?'#51c48b':'#26a584'; g.fill();
+      }
+    }
+    g.save(); g.rotate(t*.45); g.fillStyle=amber; g.globalAlpha=1-bloom;
+    for(let i=0;i<12;i++) { g.rotate(tau/12); g.fillRect(-2,14,4,4); }
+    g.restore();
+    g.globalAlpha=(1-bloom)*blink;
+    g.beginPath(); g.moveTo(0,0); g.arc(0,0,74,a-.5,a+.5); g.closePath();
+    g.fillStyle='#ffc75955'; g.fill(); g.strokeStyle=amber; g.lineWidth=1; g.stroke();
+    g.globalAlpha=1; g.scale(1,blink);
+    disc(g,0,0,15,'#334842',bloom?mint:amber,2);
+    disc(g,0,0,12,bloom?mint:amber);
+    disc(g,5*Math.cos(a),5*Math.sin(a),8,'#07151c');
+    disc(g,-3,-5,2.4,'#fff'); g.restore();
+    glow(g,x,y,13,mint,.8); disc(g,x,y,5,'#3bbc99',mint,1.6); disc(g,x-1,y-1,2,'#fff');
+  } else {
+    const route=[[6,28],[29,28],[29,12],[47,12],[47,44],[65,44],[65,28],[88,28]];
+    for (let x=11;x<94;x+=18) for (let y=12;y<=44;y+=16) {
+      box(g,x-8,y-7,16,14,2,'#274056',null);
+      line(g,[[x-6,y],[x,y],[x,y-5]],'#b88354',3);
+    }
+    line(g,route,'#101b23',8); line(g,route,'#53c4d8',4);
+    for(const x of [6,88]) disc(g,x,28,4,amber);
+    let d = Math.min(146,(t%4)*42);
+    for(let i=1;i<route.length;i++) {
+      const [x,y]=route[i-1], [u,v]=route[i], len=Math.hypot(u-x,v-y);
+      const k=Math.min(1,d/len), px=x+(u-x)*k, py=y+(v-y)*k;
+      line(g,[[x,y],[px,py]],'#d7ffff',2);
+      if(d<=len) { glow(g,px,py,13,'#61edff',1); disc(g,px,py,3,'white'); break; }
+      d-=len;
+    }
+  }
+  g.font='10px "Share Tech Mono",monospace'; g.fillStyle=lap?'#172a46':'#fff4c5'; g.fillText(lap?'03':cell?'02':'01',5,12);
+  poly(g,[[0,0],[41,0],[7,56],[0,56]],'#fffae410');
+  for(let y=1;y<56;y+=2) { g.fillStyle='#00000028'; g.fillRect(0,y,94,.65); }
+}
+
+// The crew's rack. Its face is painted once, behind the actual cartridge buttons.
+// In this 600 × 576 drawing the bottom of the card window is the reader lip at y = 516.
+export function paintRack(g, count = 2) {
+  const dark = '#211e18', steel = ['#ebe3ce', '#928e7d', '#48483f', '#1f201d'];
+  const plate = (x, y, w, h, r, ...colors) => box(g, x, y, w, h, r, fade(g, x, y, x, y + h, ...colors), dark, 2);
+  const bolt = (x, y) => {
+    disc(g, x, y + 1, 8, '#111723', '#718396', 1.5);
+    disc(g, x, y, 6, fade(g, x - 2, y - 6, x + 2, y + 7, ...steel), dark, 1);
+    line(g, [[x - 3, y + 2], [x + 3, y - 2]], dark, 2);
+  };
+  plate(2, 2, 596, 572, 24, ...steel);
+  plate(9, 8, 582, 553, 18, '#b4af94', '#6e725f', '#75755e', '#4b4f43');
+  box(g, 13, 12, 574, 545, 14, null, '#b4c9d344', 2);
+  // Scratches, folded edges and the two speaker grilles.
+  for (let i = 0; i < 3400; i++) {
+    const x = 18 + noise(i) * 539, y = 14 + noise(i + 5) * 541;
+    g.fillStyle = i % 2 ? '#f3e8c314' : '#07102220';
+    g.fillRect(x, y, 1 + 29 * noise(i + 12) ** 5, .85);
+  }
+  for (const x of [26, 574]) for (const y of [26, 540]) bolt(x, y);
+  for (const x of [49, 493]) for (let j = 0; j < 5; j++) {
+    const y = 36 + j * 13;
+    box(g, x, y + 2, 58, 7, 4, '#bbb7a0', null);
+    plate(x, y, 58, 7, 4, '#050b13', '#263444');
+  }
+  plate(125, 21, 350, 84, 10, '#262723', '#48473b', '#191d19');
+  box(g, 129, 25, 342, 76, 7, null, '#9d987e', 1.5);
+  plate(27, 118, 546, 344, 17, '#423f34', '#151512', '#99947d');
+  plate(34, 125, 532, 329, 12, '#0c0d0c', '#282922');
+  const span = count === 3 ? 82 : 117;
+  for (const x of count === 3 ? [126, 300, 474] : [174, 426]) {
+    plate(x - span, 139, span * 2, 299, 10, '#0d0e0b', '#303228', '#151613');
+    for (let i = -2; i <= 2; i++) plate(x + i * (count === 3 ? 29 : 42) - 8, 157, 16, 263, 4, '#464739', '#1d201b');
+    for (const side of [-1, 1]) for (const y of [178, 360]) {
+      const a = x + side * (span + 3);
+      plate(a - 7, y, 14, 56, 3, ...steel);
+      bolt(a, y + 28);
+    }
+  }
+  // The black slot cuts through the faceplate, with a polished lower edge.
+  plate(163, 476, 274, 71, 9, '#262821', '#817f6a', '#3b3d34');
+  plate(173, 502, 254, 22, 5, '#0b1420', '#7a8991');
+  box(g, 178, 506, 244, 10, 3, '#01050a', dark, 1.6);
+  for (const x of [218, 300, 382]) poly(g, [[x - 9, 533], [x + 9, 533], [x, 540]], '#e5b253');
+  // A voltage warning and the engineer's approval stamp on curling paper.
+  g.textAlign = 'center';
+  for (const [x, tilt, warning] of [[94, -.088, true], [506, .083, false]]) {
+    g.save(); g.translate(x, 508); g.rotate(tilt);
+    box(g, -51, -26, 104, 58, 3, '#0007', null);
+    box(g, -52, -29, 104, 57, 3, warning ? '#ffc442' : '#e7dfba', '#35261b', 1);
+    if (warning) {
+      for (let a = -46; a < 44; a += 16) for (const y of [-26, 16])
+        poly(g, [[a, y], [a + 9, y], [a + 4, y + 9], [a - 5, y + 9]], '#25232a');
+      poly(g, [[-32,-14],[-44,2],[-35,2],[-38,14],[-23,-3],[-32,-3],[-25,-14]], dark);
+      g.fillStyle = dark; g.font = '800 26px "Saira Condensed"'; g.fillText('5 V DC', 11, 9);
+    } else {
+      box(g, -47, -24, 94, 47, 2, null, '#376650', 2);
+      g.fillStyle = '#275c50'; g.font = '800 23px "Saira Condensed"'; g.fillText('TESTED', -8, -3);
+      line(g, [[21,-9],[26,-3],[44,-26]], '#a32922', 4);
+      g.font = '19px Kalam'; g.fillText('OK  /  05', 0, 18);
+      poly(g, [[38,28],[52,13],[38,13]], '#fff7d8', '#b7a781', 1);
+    }
+    g.restore();
+  }
+}
 
 // ---------- the table ----------
 // The near edge of the room: a table top, long as w, and what has been left on it. The book has the middle of it to itself.

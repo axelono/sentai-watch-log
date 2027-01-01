@@ -7,6 +7,8 @@
 .wc-body { overflow:clip; transition:translate .18s ease-out } .wall-clock:hover .wc-body { translate:0 -2px } .wall-clock:active .wc-body { translate:0 1px }
 .wall-clock:focus-visible { outline:3px solid #ffcf53; outline-offset:-2px; border-radius:12px }
 .wall-clock > .wc-show { inset:auto; left:auto; right:0; top:auto; bottom:0; width:calc(var(--clock) * 1070px); height:calc(var(--clock) * 1000px) }
+/* its shadow: gone while the clock is off the wall */
+.wall-clock > .wc-fall { inset:auto; left:calc(var(--clock) * -60px); top:calc(var(--clock) * -170px); width:calc(var(--clock) * 520px); height:calc(var(--clock) * 710px); translate:var(--clock-fall,4px 8px) } .wall-clock:has(> .wc-body[style*="hidden"]) > .wc-fall { visibility:hidden }
 .wc-swing { transform-origin:50% 82.7% }
 @media(prefers-reduced-motion:no-preference){
   .wc-swing { animation:clock-swing 2s ease-in-out infinite alternate } :root[data-motion="paused"] .wc-swing { animation:none }

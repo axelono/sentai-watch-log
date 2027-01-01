@@ -8,7 +8,8 @@ import { sheet } from './base/props.js';
 import { person } from './base/puppet.js';
 import { bodyOf, disguise } from './clock-show.js';
 import { TEAM } from './clock-art.js';
-import { FURNITURE, JUNK, LOOK, furnish, paintEntrance, paintLamp, paintLight, paintTable, paintWall } from './room-art.js';
+import { JUNK, furnish, paintAttract, paintEntrance, paintLamp, paintPiece, paintRack, paintTable, paintWall } from './room-art.js';
+import { away, cast, paintLight } from './room-wall.js';
 import { HUT, paintHut, paintHutFront, paintInside, paintLeaf, paintPencil, windowOf } from './hut-art.js';
 import { now } from './base/day.js';
 import { piecesOn } from './holidays.js';
@@ -34,9 +35,9 @@ export function setUpRoom(done) {
   dialog.oncancel = event => { if (event.target !== dialog) return; event.preventDefault(); leave(); };
   addEventListener('sentai:page', ({ detail }) => { page = detail; label(); }); addEventListener('sentai:roll-call', () => { hut.calls = performance.now(); }); addEventListener('resize', () => { drawHut(); if (dialog.open) furnishRoom(); }); setInterval(tick, 90); label();
 }
-const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photo wall, the logbook and the roll call clock' + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
+const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photo wall, the logbook and the roll call clock' + (room.arcade ? ', and the arcade' : '') + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
 export async function dressRoom(look) {
-  stage = look; if (!hut) return; room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
+  stage = look; if (!hut) return; room.arcade = cartridges().length > 0; label(); room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
 }
 // What hangs on the cable inside and along the roof outside, on a holiday.
 const festive = () => { const up = piecesOn(now()); return up.has('spooky') ? { day: 'spooky', lights: ['#ff8a1c', '#a45cff', '#ff8a1c', '#7be04a'] } : up.has('lights') ? { day: 'xmas', lights: ['#ff4b3e', '#ffd23f', '#54d66a', '#3fa7ff', '#ff7ac0'] } : { day: null, lights: null }; };
@@ -63,7 +64,14 @@ function smoke(t, on) {
 let steps = 0, smoking = false;
 function tick() {
   if (still() || document.hidden) return; steps++; const t = performance.now() / 1000;
-  if (room.dialog.open) { if (!document.querySelector('.crew-room ~ dialog[open]')) { sleeper(t); } return; }
+  if (room.dialog.open) {
+    if (!document.querySelector('.crew-room ~ dialog[open]')) {
+      sleeper(t);
+      const d = room.demo, left = room.scroll.scrollLeft;
+      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.bioman, d.rally);
+    }
+    return;
+  }
   if (!hut.w || document.querySelector('dialog[open]') || document.querySelector('#keys[inert]')) return; const box = hut.button.getBoundingClientRect(); if (box.bottom < 0 || box.top > innerHeight) return;
   sheet('puppets'); heads(t); if (!hut.hung) hangSmall(); const since = (performance.now() - hut.calls) / 1000, on = hut.calls ? clamp(2.6 - since, 0, 1.4) / 1.4 : 0; smoking = on > 0 || smoking ? smoke(t, on) : false; hut.button.classList.toggle('calling', on > 0);
 }
@@ -74,25 +82,32 @@ export function doorway() { const box = hut?.button.getBoundingClientRect(); if 
 // The first stretch has the photo of the latest season, the clock and the table, so all three are there when the door opens.
 const LOW = 140, FIRST = 390, TILE = 560;
 async function furnishRoom() {
-  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), { lights } = festive(), key = [stage, innerWidth, innerHeight, all.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
-  const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
+  const games = cartridges();
+  const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), { lights } = festive(), key = [stage, innerWidth, innerHeight, all.length, games.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
+  const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000, games.length > 0).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
   // as many rows of photos as fit over what stands there; the clock has the top right corner of the first stretch, so two columns start under it
-  const rows = Math.max(1, Math.floor((high - 185) / 112)); let last = 0;
-  for (let c = 0, n = 0; n < hang.length; c++) { const x = c < 3 ? 15 + c * 125 : 406 + (c - 3) * 132, over = pieces.find(p => x + 115 > p.x && x < p.x + p.w), tall = over && !['sofa', 'crates'].includes(over.what) ? 206 : 116, most = Math.min(rows, Math.floor((high - tall - 115) / 112)); for (let r = c === 1 || c === 2 ? 2 : 0; r < Math.max(1, most) && n < hang.length; r++) spots.push([hang[n++], x + 5 + 8 * (noise(n * 3) - 0.5), 128 + r * 112 + (c % 2) * 9 + 9 * (noise(n * 5) - 0.5)]); last = x + 128; }
-  const upTo = Math.max(last, innerWidth / S), kept = pieces.filter((p, i) => i < 3 || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
-  const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, paint = g => { g.translate(0, high); paintWall(g, stage, 0, wide, high, LOW, lights); paintEntrance(g, stage, 330); for (const p of kept) { g.save(); g.translate(p.x, 0); FURNITURE[p.what].draw(g, LOOK[stage], stage, p.seed); g.restore(); } paintLight(g, stage, 0, wide, high, LOW, lamps, lights); };
+  const rows = Math.max(1, Math.floor((high - 185) / 112)), column = c => { const x = c < 3 ? 15 + c * 125 : 406 + (c - 3) * 132, over = pieces.find(p => x + 115 > p.x && x < p.x + p.w), tall = over && !['sofa', 'crates'].includes(over.what) ? 206 : 116; return { x, most: Math.max(over?.what === 'arcade' ? 0 : 1, Math.min(rows, Math.floor((high - tall - 115) / 112))) }; }; let last = 0;
+  // the shelves: two under the first lamp, between the photo and the clock, and a wide one every eight columns, where no photo hangs
+  const holes = [], room1 = high - 310, taken = new Set(); if (room1 > 60) for (const q of room1 > 150 ? [0, 1] : [0]) holes.push({ x: (stage ? 142 : 136) + q * 4, y: 170 + q * 90 - high, w: (stage ? 90 : 101) - q * 2, h: 66 });
+  for (let c = 5, n = 0; c < 60; c += 8, n++) { const a = column(c), r = Math.min(1 - n % 2, Math.min(a.most, column(c + 1).most) - 1); if (r < 0) continue; holes.push({ x: a.x + 6, y: 134 + r * 112 - high, w: 240, h: 88 }); taken.add(c + '.' + r).add(c + 1 + '.' + r); }
+  for (let c = 0, n = 0; n < hang.length; c++) { const { x, most } = column(c); for (let r = c === 1 || c === 2 ? 2 : 0; r < most && n < hang.length; r++) if (!taken.has(c + '.' + r)) spots.push([hang[n++], x + 5 + 8 * (noise(n * 3) - 0.5), 128 + r * 112 + (c % 2) * 9 + 9 * (noise(n * 5) - 0.5)]); last = x + 128; }
+  const upTo = Math.max(last, innerWidth / S), kept = pieces.filter((p, i) => i < (games.length ? 4 : 3) || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
+  const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, cut = holes.filter(h => h.x + h.w < wide - 10), near = (x, y, gap) => away(x, y, gap, lamps), paint = (g, x0, x1) => { g.translate(0, high); paintWall(g, stage, x0, x1, high, LOW, lamps, cut); if (x0 < 330) paintEntrance(g, stage, 330); for (const p of kept) if (p.x < x1 + 60 && p.x + p.w > x0 - 60) paintPiece(g, stage, p, high, lamps); paintLight(g, stage, x0, x1, high, LOW, lamps, lights, [0, wide]); };
   // the wall in stretches, the first ones before the door opens and the rest while nobody is looking there yet
-  const later = []; for (let x = 0; x < wide; x += TILE) { const x1 = Math.min(wide, x + TILE), pic = place(sheetFor([x, 0, x1 + 1, high + LOW], S, 'cr-tile'), x, 0), go = () => { const g = penFor(pic); g.beginPath(); g.rect(x, 0, TILE + 1, high + LOW); g.clip(); paint(g); }; wall.append(pic); if (x * S < innerWidth) go(); else later.push(go); }
+  const later = []; for (let x = 0; x < wide; x += TILE) { const x1 = Math.min(wide, x + TILE), pic = place(sheetFor([x, 0, x1 + 1, high + LOW], S, 'cr-tile'), x, 0), go = () => { paint(penFor(pic), x - 2, x1 + 3); }; wall.append(pic); if (x * S < innerWidth) go(); else later.push(go); }
   for (const x of lamps) wall.append(place(sheetFor([-80, 0, 80, 200], S, 'cr-lamp', paintLamp), x - 80, 0));
   const sofa = kept[0]; room.sleeper = place(sheetFor([-10, -150, 290, 0], S, 'cr-sleeper'), sofa.x - 10, high - 150); const wake = press('cr-sofa', 'The sofa: somebody is asleep on it', () => { room.woken = performance.now(); if (still()) sleeper(0); }); place(wake, sofa.x + 14, high - 104).style.cssText += `;width:${240 * S}px;height:${100 * S}px`; wall.append(room.sleeper, wake); sheet('puppets').ready.then(() => sleeper(performance.now() / 1000));
+  const cabinet = kept.find(p => p.what === 'arcade');
+  room.demo = null;
+  if (cabinet) placeArcade(cabinet, games, place, high, S);
   const kettle = kept.find(p => p.what === 'kitchen'); if (kettle) { const steam = place(hidden(make('i', 'cr-steam')), kettle.x + 140, high - 178); steam.append(make('b'), make('b'), make('b')); wall.append(steam); }
   // the photos, then what the crew hung up while there were none
   const small = 0.68, W = 142 * small, shots = []; room.prints = []; for (const [what, x, y] of spots) {
-    if (typeof what === 'function') { wall.append(place(sheetFor([-80, -60, 80, 62], S * small, 'cr-junk', what), x - 2, y + 8)); continue; }
-    const i = all.indexOf(what), print = press('cr-photo', says(what), () => openPhoto(all, i, q => { const p = room.prints[q]; show(p); return p; })); print.style.setProperty('--lean', ((noise(what.seed * 9.1) - 0.5) * 9).toFixed(1) + 'deg'); print.style.setProperty('--s', S * small); place(print, x, y); print.append(make('span', '', what.tag)); if (what.season) print.style.setProperty('--ink', window.SentaiKeys?.designs?.[what.season.id]?.base ?? '#fff'); wall.append(print); room.prints[i] = print;
+    if (typeof what === 'function') { const s = near(x + 52, y + 49, 5).map(v => v / small); wall.append(place(sheetFor([-110, -80, 110, 104], S * small, 'cr-junk', g => { cast(g, what, [-80, -60, 160, 122], 0, 0, s, 0.62); what(g); }), x - 2 - 30 * small, y + 8 - 20 * small)); continue; }
+    const i = all.indexOf(what), print = press('cr-photo', says(what), () => openPhoto(all, i, q => { const p = room.prints[q]; show(p); return p; })); print.style.setProperty('--lean', ((noise(what.seed * 9.1) - 0.5) * 9).toFixed(1) + 'deg'); print.style.setProperty('--s', S * small); place(print, x, y); const [dx, dy, blur] = near(x + 53, y + 46, 6); print.style.setProperty('--fall', `${(dx * S).toFixed(1)}px ${(dy * S).toFixed(1)}px ${(blur * S).toFixed(1)}px`); print.append(make('span', '', what.tag)); if (what.season) print.style.setProperty('--ink', window.SentaiKeys?.designs?.[what.season.id]?.base ?? '#fff'); wall.append(print); room.prints[i] = print;
     const draw = async () => { const pic = await drawPhoto(what, W * S * dpr()); if (print.isConnected) { print.prepend(pic); print.classList.add('taken'); } }; if (x * S < innerWidth) shots.push(draw()); else later.push(draw);
   }
-  wall.style.setProperty('--clock', (0.335 * S).toFixed(4)); wall.style.setProperty('--clock-x', (Math.min(innerWidth, FIRST * S) - 146 * S) + 'px'); wall.style.setProperty('--clock-y', 132 * S + 'px');
+  wall.style.setProperty('--clock', (0.335 * S).toFixed(4)); wall.style.setProperty('--clock-x', (Math.min(innerWidth, FIRST * S) - 146 * S) + 'px'); wall.style.setProperty('--clock-y', 132 * S + 'px'); const [cx, cy] = near(Math.min(innerWidth / S, FIRST) - 79, 212, 15); wall.style.setProperty('--clock-fall', `${(cx * S).toFixed(1)}px ${(cy * S).toFixed(1)}px`);
   table.style.cssText = `--s:${S};left:${10 * S}px;width:${356 * S}px`; table.prepend(sheetFor([-6, -66, 362, 100], S, 'cr-top', g => paintTable(g, stage, 350, 90))); follow();
   const rest = async () => { for (const go of later) { await new Promise(r => setTimeout(r, 30)); if (room.painted !== key) return; await go(); } }; room.rest = rest; await Promise.race([Promise.all(shots), new Promise(r => setTimeout(r, 2500))]); if (room.dialog.open) rest();
 }
@@ -104,6 +119,108 @@ function sleeper(t) {
   const pic = room.sleeper; if (!pic?.isConnected || !sheet('puppets').ok) return; const g = penFor(pic), up = room.woken ? (performance.now() - room.woken) / 1000 : 99, v = up < 3.2 ? Math.min(1, up * 5) * Math.min(1, (3.2 - up) * 3) : 0, breath = still() ? 0 : Math.sin(t * 1.5), hat = disguise(TEAM[3], 0.5);
   g.save(); g.translate(20, -47); person(g, 'b', 0, 0, 1.12, { chest: 0.03 * breath - 0.35 * v, head: 0.1 + 0.03 * breath - 0.3 * v, armL: 0.3 + 0.04 * breath + 1.2 * v, foreL: 0.95, armR: 0.25, foreR: 0.7, legL: 0.12, shinL: -0.2, legR: -0.05, shinR: -0.06 }, { side: 1, turn: Math.PI / 2, hat }); g.restore();
   g.lineJoin = 'round'; if (v > 0.05) { g.globalAlpha = v; g.fillStyle = '#fffbe9'; g.strokeStyle = '#17100b'; g.lineWidth = 2.4; g.beginPath(); g.roundRect(120, -146, 146, 34, 12); g.fill(); g.stroke(); g.fillStyle = '#2a1a10'; g.font = '17px Kalam'; g.textAlign = 'center'; g.fillText('Five more minutes…', 193, -123); } else for (let i = 0; i < 3; i++) { const u = still() ? 0.25 + i * 0.25 : (t * 0.3 + i / 3) % 1; g.globalAlpha = Math.sin(u * Math.PI); g.font = `italic 800 ${12 + 12 * u}px "Saira Condensed"`; g.strokeStyle = '#17100b'; g.lineWidth = 3.4; g.fillStyle = '#fff'; const x = 232 + 18 * u + 5 * Math.sin(u * 7), y = -78 - 58 * u; g.strokeText('Z', x, y); g.fillText('Z', x, y); }
+}
+
+// Cartridges follow installations, including the wait for a just-finished season's key turn.
+const arcade = [
+  { season: 'denziman', label: '01   DENZIMAN', title: 'Short Circuit', game: 'short-circuit', detail: '8 circuits', icon: 'ϟ' },
+  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors', icon: '◉' },
+  { season: 'turboranger', label: '03   TURBORANGER', title: 'Notebook Rally', game: 'notebook-rally', detail: '6 tracks', icon: '' }
+];
+function cartridges() {
+  const done = finished();
+  const unlocked = arcade.filter(cart => done.some(s => s.id === cart.season));
+  return unlocked[0] === arcade[0] ? unlocked : [];
+}
+function placeArcade(cabinet, games, place, high, S) {
+  const play = press('cr-arcade', games.length > 1 ? 'Arcade, choose a cartridge' : 'Arcade, play Short Circuit', () => playCartridge(games));
+  play.title = games.length > 1 ? 'Choose a cartridge' : games[0].title;
+  place(play, cabinet.x, high - 205);
+  play.style.scale = S;
+  const crt = hidden(make('canvas', 'cr-crt')), bioman = games.some(cart => cart.game === 'one-cell');
+  const rally = games.some(cart => cart.game === 'notebook-rally');
+  crt.width = 188; crt.height = 112;
+  const g = crt.getContext('2d');
+  g.scale(2, 2); g.lineCap = g.lineJoin = 'round';
+  paintAttract(g, 0, bioman, rally);
+  play.append(crt);
+  room.demo = { g, bioman, rally, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
+  if ((cabinet.x + cabinet.w) * S > innerWidth) {
+    const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => {
+      play.focus({ preventScroll: true });
+      play.scrollIntoView({ behavior: still() ? 'instant' : 'smooth', block: 'nearest', inline: 'center' });
+    });
+    sign.textContent = 'Arcade →';
+    room.table.append(sign);
+  }
+  room.wall.append(play);
+}
+
+// A single cartridge stays in the reader. Once there are two, the crew keeps them in a case.
+function playCartridge(games) {
+  const deck = make('dialog', 'cr-deck'), reader = make('div', 'cr-reader');
+  const eject = press('cr-eject', 'Eject cartridge and return to the crew room', () => deck.close());
+  deck.setAttribute('aria-label', 'The engineers’ arcade');
+  eject.textContent = '⏏︎  Eject';
+  function insert(entry) {
+    const game = make('iframe', 'cr-game'), cart = make('div', 'cr-cart');
+    game.title = entry.title + ', cartridge ' + entry.label;
+    game.src = 'arcade/' + entry.game + '/index.html' + (still() ? '?still' : '');
+    cart.append(make('span', '', entry.label));
+    reader.append(make('span', 'cr-maker', 'HQ • ENGINEERING'), cart, eject);
+    deck.replaceChildren(reader, game);
+    if (deck.open) eject.focus();
+    if (games.length === 1 && !still()) cart.animate([{ transform: 'translateY(-36px)' }, { transform: 'translateY(2px)', offset: .82 }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-in-out' });
+  }
+  deck.onclose = () => {
+    deck.remove();
+    // Turning the phone can replace the original button while a game is open.
+    const button = room.wall.querySelector('.cr-arcade');
+    if (button && room.dialog.open) { show(button); button.focus({ preventScroll: true }); }
+  };
+  document.body.append(deck);
+  if (games.length === 1) insert(games[0]);
+  else {
+    const tray = make('div', 'cr-tray'), row = make('div', 'cr-slots');
+    const face = make('div', 'cr-rack'), plate = hidden(make('canvas', 'cr-plate'));
+    plate.width = 1200; plate.height = 1152;
+    const pen = plate.getContext('2d');
+    pen.scale(2, 2); paintRack(pen, games.length);
+    row.dataset.count = games.length;
+    face.append(plate, make('small', '', 'HQ • ENGINEERING'), make('h2', '', 'Choose a cartridge'), hidden(make('i', 'cr-led')), row);
+    tray.append(face);
+    async function choose(entry, button) {
+      if (row.inert) return;
+      if (still()) return insert(entry);
+      row.inert = true;
+      button.classList.add('inserting');
+      // Lift out of the retainer, centre over the reader, then disappear behind its lip.
+      const pitch = games.length === 3 ? 29 : 42;
+      const centre = 'translateX(' + ((games.length - 1) / 2 - games.indexOf(entry)) * pitch + 'cqw)';
+      const slide = button.animate([
+        { transform: 'none', easing: 'ease-out' },
+        { transform: 'translateY(-1.6cqw) scale(1.04)', offset: .21, easing: 'ease-in-out' },
+        { transform: centre + ' translateY(9cqw) scale(.94)', offset: .61, easing: 'ease-in' },
+        { transform: centre + ' translateY(53cqw) scale(.94)', offset: .9, easing: 'ease-out' },
+        { transform: centre + ' translateY(52cqw) scale(.94)' }
+      ], { duration: 620, fill: 'forwards' });
+      await slide.finished.catch(() => {});
+      if (deck.open) insert(entry);
+    }
+    for (const entry of games) {
+      const button = press('cr-game-card', '', () => choose(entry, button));
+      button.dataset.game = entry.game;
+      const paper = make('span', 'cr-paper');
+      paper.append(make('small', '', entry.label), make('strong', '', entry.title), hidden(make('i', '', entry.icon)), make('small', '', entry.detail));
+      button.append(paper);
+      row.append(button);
+    }
+    const back = press('console-btn', '', () => deck.close());
+    back.textContent = '◀ Crew room';
+    tray.append(back);
+    deck.append(tray);
+  }
+  deck.showModal();
 }
 
 // ---------- in and out ----------
