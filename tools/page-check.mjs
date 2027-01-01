@@ -67,6 +67,9 @@ async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preferen
   return { page, problems, logRequests, close: () => context.close() };
 }
 
+// The sample log shows his own pages and minutes too, in place of the sample's for a season he has written about. A test
+// that counts pages or waits for a minute leaves his out, so that nothing he adds can break it. Returns what puts them back.
+const onlySample = (...files) => { for (const file of files) served.set(file, '{}'); return () => { for (const file of files) served.delete(file); }; };
 // What the roll-call screen should show for a log: the season hq.js picks, by the same rule.
 async function expectedActive(file) {
   const { seasons } = JSON.parse(await readFile(join(ROOT, file), 'utf8'));
@@ -150,7 +153,8 @@ test('trophy hall: a moving trophy takes the still one\'s place, on the podium a
 const enter = async page => { await page.locator('.crew-hut').evaluate(b => b.click()); await until(() => page.evaluate(() => document.querySelector('.crew-room').open && !document.querySelector('.cr-view').getAnimations().length && document.activeElement.className), 'console-btn cr-out'); };
 const clean = async (page, ...inside) => { await page.addScriptTag({ content: AXE }); for (const root of inside) { const { violations } = await page.evaluate(root => axe.run(root, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] }), root); assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), [], root); } };
 
-test('crew room: the door is clear of everything else, and a photo comes down, turns over and goes back', async () => {
+test('crew room: the door is clear of everything else, and a photo comes down, turns over and goes back', async t => {
+  t.after(onlySample('data/roll-call.json')); // the minute on the back of the photo
   const { page, problems, close } = await open('?sample&book=bioman&date=2026-12-20T15:00'), hut = page.locator('.crew-hut'), box = await hut.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44); assert.equal(await overflow(page), 0);
   assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.crew-hut').getBoundingClientRect(); return [...document.querySelectorAll('.bench, #robot > svg, .tap')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className.baseVal ?? b.className); }), []);
   await enter(page); assert.equal(await page.locator('.cr-photo').count(), 5); await until(() => page.locator('.cr-photo.taken').count(), 5);
@@ -296,7 +300,8 @@ test('crew room: Short Circuit, loaded on demand, a playable board, and Eject ba
   await close();
 });
 
-test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async () => {
+test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async t => {
+  t.after(onlySample('data/logbook.json')); // two pages in the book
   const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.logbook .lb-keys button'); await enter(page);
   const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
   await book.evaluate(b => b.click()); await page.locator('.lb-book.spread').waitFor(); await until(() => says.textContent(), 'The first page'); assert.equal(await overflow(page), 0);
@@ -318,12 +323,15 @@ test('crew logbook: a finished book opens from its season in the vault, passes a
 });
 
 test('roll call clock: it hangs clear of every other button, comes down, does its roll call and goes back', async () => {
+  // what it should show is read from the data, so his next episodes only have to be added there
+  const [sample, real] = await Promise.all(['data/roll-call-sample.json', 'data/roll-call.json'].map(async file => JSON.parse(await readFile(join(ROOT, file), 'utf8')))), { crew, times } = { ...sample, ...real }.sunvulcan, kept = real.denziman.times.filter(t => !t.broke && !t.about).map(t => t.at); // rough minutes don't count for it
   const { page, problems, close } = await open('?sample&book=sunvulcan'), clock = page.locator('.wall-clock'); await enter(page); await clock.waitFor(); assert.equal(await overflow(page), 0);
   assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.wall-clock').getBoundingClientRect(); return [...document.querySelectorAll('.set-book, .cr-photo, .cr-out, .cr-sofa')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className); }), []);
   const box = await clock.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
-  await clock.evaluate(b => b.click()); await until(() => page.locator('.clock-desk > .lb-say').textContent(), 'Vul Wrench!'); assert.equal(await overflow(page), 0);
-  assert.equal(await page.locator('.rc-tag').count(), 8); assert.equal(await page.locator('.rc-tag.broke q').count(), 1);
-  await page.locator('.rc-row').first().evaluate(b => b.click()); await until(() => page.locator('.rc-about strong').textContent(), '17:30');
+  await clock.evaluate(b => b.click()); await until(() => page.locator('.clock-desk > .lb-say').textContent(), `${crew ?? ''} Wrench!`.trim()); assert.equal(await overflow(page), 0);
+  assert.equal(await page.locator('.rc-tag').count(), times.length); assert.equal(await page.locator('.rc-tag.broke q').count(), times.filter(t => t.broke).length);
+  // the first season beside it is his own, at the minute its row gives
+  const row = page.locator('.rc-row').first(), at = await row.locator('strong').textContent(); assert.ok(kept.includes(at), `${at} is not one of ${kept}`); await row.evaluate(b => b.click()); await until(() => page.locator('.rc-about strong').textContent(), at);
   await page.keyboard.press('Escape'); await until(() => page.locator('.clock-desk').evaluate(d => d.open), false); assert.equal(await page.evaluate(() => document.activeElement.className), 'wall-clock');
   assert.deepEqual(problems, []); await close();
 });
