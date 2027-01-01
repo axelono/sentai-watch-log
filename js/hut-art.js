@@ -4,8 +4,9 @@
 // negative, w is how wide the workbench is, one unit a pixel of the page. js/room.js stacks the layers.
 import { lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow } from './base/engine.js';
 import { planks, rivet, hazard, plateFont, flatFont } from './base/props.js';
-import { JUNK, paintLamp, paintPiece, paintWall } from './room-art.js';
+import { paintLamp, paintPiece, paintWall } from './room-art.js';
 import { paintLight } from './room-wall.js';
+import { paintCork, pinned } from './room-boards.js';
 
 export const HUT = { h: 132, door: { x: 25, w: 62, h: 90 } }; // the door stands on the ground, x from the left edge
 export const windowOf = w => ({ x: 176, y: -84, w: w - 214, h: 52 });
@@ -75,8 +76,8 @@ const SEEN = 0.32, WALL = 322; // how small it looks from out here, and how high
 // there are no more of them; without any, only the wall.
 export function paintInside(g, stage, w, pics, lights) {
   const win = windowOf(w), wide = win.w / SEEN; clip(g, c => c.roundRect(win.x, win.y, win.w, win.h, stage === 4 ? 15 : 0), () => {
-    g.translate(win.x, win.y + win.h); g.scale(SEEN, SEEN); g.translate(0, 82); const lamps = [120, 430]; paintWall(g, stage, -60, wide + 60, WALL, 20, lamps); for (const [what, x, w] of [['sofa', 40, 268], ['lockers', 330, 214]]) paintPiece(g, stage, { what, x, w, seed: 1 }, WALL, lamps);
-    paintLight(g, stage, -60, wide + 60, WALL, 20, lamps, lights); const n = pics ? Math.floor(wide / 108) : 0; for (let i = 0; i < n; i++) { g.save(); g.translate(58 + i * 108, -172 + 9 * noise(i * 3)); g.rotate((noise(i * 5 + 1) - 0.5) * 0.16); if (pics[i]) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(-46, -39, 96, 86); g.fillStyle = '#fff6e4'; g.fillRect(-48, -42, 96, 86); g.drawImage(pics[i], -43, -37, 86, 64.5); } else JUNK[(i - pics.length) % JUNK.length](g); g.restore(); }
+    g.translate(win.x, win.y + win.h); g.scale(SEEN, SEEN); g.translate(0, 82); const lamps = [120, 430], cork = { x: 26, y: 88, w: Math.min(wide - 40, 290), h: 118 }; paintWall(g, stage, -60, wide + 60, WALL, 20, lamps); paintCork(g, stage, cork, WALL, lamps); for (const [what, x, w] of [['sofa', 40, 268], ['lockers', 330, 214]]) paintPiece(g, stage, { what, x, w, seed: 1 }, WALL, lamps);
+    paintLight(g, stage, -60, wide + 60, WALL, 20, lamps, lights); if (pics) { const { s, at } = pinned(pics.length, cork, stage); [...pics].reverse().forEach((pic, i) => { g.save(); g.translate(cork.x + at[i][0], cork.y - WALL + at[i][1]); g.scale(s, s); g.rotate((noise(i * 5 + 1) - 0.5) * 0.16); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(3, 4, 156, 137); g.fillStyle = '#fff6e4'; g.fillRect(0, 0, 156, 137); g.drawImage(pic, 7, 7, 142, 106.5); g.restore(); }); }
     for (const x of lamps) { g.save(); g.translate(x, -WALL); g.scale(1, 0.72); paintLamp(g); g.restore(); } g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,150,56,.13)'; g.fillRect(-60, -WALL, wide + 120, WALL + 20); });
 }
 // The glass and its frame, the lantern, and what the crew has left along the wall. lights as on the wall inside, day the holiday.
