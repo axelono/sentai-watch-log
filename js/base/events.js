@@ -90,7 +90,7 @@ function traffic(k, path, z, dir) {
   one(k, 1, { z, tall: k.T * 0.82, y: 14 * big + bump, shade: 0, path: [[0, x - dir * 14 * big]], face: [[-1, dir]], keys: [[-9, u => ({ ...POSE.sit, chest: -0.04 + 0.03 * w, head: 0.05 * w, ...(Math.abs(x - mistle(e).x) < k.T * 1.6 ? { armL: 2.4, foreL: 0.5 + 0.4 * Math.sin(t * 10) } : {}) })]] });
   thing(k, 'gift0', x + dir * 62 * big, 12 + bump, z - 6, 0.66 * big, { shade: 0 }); thing(k, 'gift2', x + dir * 60 * big, 12 + 42 * big + bump * 1.8, z - 7, 0.56 * big, { shade: 0, turn: 0.08 * Math.sin(far / 19 - 0.8), up: 0 });
 }
-const treeAt = (e, h) => ({ x: e.full ? h.half * 0.07 : e.open * 0.68, z: e.full ? 70 : 30, tall: e.full ? 210 : 158 });
+export const treeAt = (e, h) => ({ x: e.full ? h.half * 0.07 : e.open * 0.68, z: e.full ? 70 : 30, tall: e.full ? 210 : 158 });
 // On a phone the robot stands in front of the middle, so there it happens before the tree, coming in from the right.
 function shake(k) {
   const { t, end, c, e, T } = k, tr = treeAt(e, k.h), d = e.full ? 1 : -1, X = e.full ? tr.x - tr.tall * 0.52 : tr.x + T * (end === 1 ? -0.36 : 0.06), z = e.full ? 6 : -6, from = X - d * T * (e.full ? 3 : 2), u = 0.5 * T / 76, gx0 = X + d * T * 0.56, Y = X - d * T * 0.86, fin = k.len;
@@ -200,19 +200,6 @@ function counting(k) {
   } else one(k, 0, { path, keys, face, z, turn: off ? 0.05 * at(t, sleepy, sleepy + 2) * Math.sin(t * 1.5) : 0, alpha: Math.min(at(t, 0, 0.5), gone) });
   if (said && t < (end === 1 ? 7 : sleepy)) say(k, X, T * 1.2, z, said, 0, 99, '#c9252f'); if (off) { if (end === 2) say(k, X, T * 1.2, z, '?', 7.2, 8.4); say(k, X, T * 1.2, z, 'zz', end === 2 ? 10.3 : 9.1, k.len - 0.7); }
 }
-function grass(k) {
-  const { t, end, c, e, T } = k, tr = treeAt(e, k.h), s = tr.tall * 0.085, bx = tr.x - tr.tall * 0.41, z = 8, u = e.full ? 0.74 : 0.56, stop = bx - 58 * u, from = Math.max(-e.open - 90 * u, stop - 620 * u), leave = [7.6, 8.8, 9][end], home = leave + 3.4, low = settle(at(t, 4, 4.7)) - settle(at(t, 6, 6.7)), munch = between(t, 4.6, 6.1) ? 1 : 0; if (end !== 1 && t > 6) moved.hide.add('boot');
-  const own = bx - (e.full ? 150 : 262) * u, shakes = end === 2 && between(t, 6.8, 8.1) ? 0.13 * Math.sin(t * 19) : 0;
-  const A = herd(k, 'camel0', { path: [[0, from], [4, stop], [leave, stop], [home, from]], z, u, neck: 1.15 * low + 0.05 * munch * Math.sin(t * 12) + shakes + (end === 1 ? 0.12 * Math.sin(t * 2.2) * at(t, 6.8, 7.2) : 0) - (end === 2 ? 0.34 * hop(t, 7.95, 0.35) : 0), pitch: 0.1 * low, shade: 0.4 }), dir = Math.sign(A.side);
-  if (munch) for (let i = 0; i < 7; i++) { const q = (t * 1.6 + i * 0.31) % 1, [a, b] = e.at(bx + (noise(i) - 0.5) * 30 * u, s * 1.8 + 30 * u * q * (1 - q) * 4, z - 4); line(c, [[a, b], [a + 5 * Math.cos(i + t * 5), b + 5 * Math.sin(i + t * 5)]], '#6fc04a', 1.8); }
-  const boot = (X, Y, q, r = s) => { const [a, b] = e.at(X, Y, z - 5), m = r * e.s(z); c.save(); c.translate(a, b); c.rotate(q); poly(c, [[-0.55, 0], [-0.55, 1.8], [0.45, 1.8], [0.45, 0.85], [1.05, 0.62], [1.15, 0]].map(([p, v]) => [p * m, -v * m]), fade(c, -m, 0, m, 0, '#ff7a6a', '#e2332b', '#8a0f14'), 'rgba(0,0,0,.6)', 1.2); c.fillStyle = '#1b1d22'; c.fillRect(-m * 0.62, -m * 0.2, m * 1.84, m * 0.24); c.restore(); };
-  const [nx, ny] = A.nose, stuck = 1.9 * dir + shakes * 2; // the boot, on its nose
-  if (end === 0 && between(t, 6, home)) boot(nx + 9 * u * dir, ny + 5 * u, stuck + 0.1 * Math.sin(t * 8), s * 0.95);
-  if (end === 0 && t > 6.7) { const out = e.open + T, P = one(k, 0, { path: [[6.7, Math.min(out, bx + T * 5)], [11.4, from + T * 1.4]], z: z - 3, alpha: at(t, 6.7, 6.9), keys: [[-1, q => ({ chest: -0.22, head: 0.18, armL: 2.4 + 0.35 * Math.sin(q * 13), foreL: 0.5, armR: 2.1 - 0.35 * Math.sin(q * 13), foreR: 0.6 })]] }); say(k, Math.min(P.x, e.open - T * 0.5), T * 1.2, z, '!', 7.2, 9.2, '#c9252f'); }
-  if (end === 1) { const Y = stop - 74 * u, P = one(k, 1, { z: z - 4, alpha: Math.min(at(t, 3.4, 3.8), 1 - at(t, 11.5, 11.9)), path: [[3.4, Math.max(from, Y - T * 3)], [6.2, Y], [8.7, Y], [11.9, Math.max(from, Y - T * 3)]], face: [[6.2, 1]], keys: [[6.3, q => ({ chest: -0.08, head: 0.14, armL: 1.55 + 0.1 * Math.sin(q * 6), foreL: 0.35 + 0.28 * Math.sin(q * 6), armR: 0.1 })], [8.6, wave]] }); say(k, A.nose[0] - 14 * u, 158 * u, z, '♪', 6.4, 7.8); say(k, P.x, T * 1.18, z, 'heart', 7.1, 8.6); }
-  if (end === 2) { const f = at(t, 8.1, 8.95), worn = t >= 8.95, P = t < 11.9 && t > 3.6 ? one(k, 1, { z: z - 4, hat: null, alpha: Math.min(at(t, 3.6, 4), 1 - at(t, 11.5, 11.9)), path: [[3.6, Math.max(from, own - T * 3)], [6.6, own], [8.4, own], [8.8, own - T * 0.12]], face: [[-1, 1]], keys: [[6.6, POSE.hip], [7.2, laugh], [8.3, q => ({ ...POSE.up, armL: 1.9, foreL: 0.4, armR: 1.7, foreR: 0.5 }), 0.25], [8.95, q => ({ head: -0.3 * Math.exp(-q * 3), chest: -0.1, armL: 1.6, foreL: 0.4 + 0.3 * Math.sin(q * 5), armR: 1.4, foreR: 0.5 - 0.3 * Math.sin(q * 5), shinL: -0.7 * Math.exp(-q * 4), legL: 0.4 * Math.exp(-q * 4) }), 0.12], [10.2, q => ({ armL: 2.45, foreL: 1.1, armR: 2.3, foreR: 1.2, head: 0.05 + 0.06 * Math.sin(q * 14), chest: 0.05 })]] }) : null;
-    if (t > 6 && t < 8.1) boot(nx + 9 * u, ny + 5 * u, stuck, s * 0.95); else if (!worn && t >= 8.1) boot(lerp(nx, own - T * 0.12, f), lerp(ny, T * 1.02, f) + T * 0.95 * 4 * f * (1 - f), 1.9 - 8.18 * f, s * 0.95); else if (worn && P) boot(P.crown[0] - s * 0.1, P.crown[1] - s * 0.55, steady(t - 8.95, 0.3, 13, 3) + (t > 10.2 ? 0.1 * Math.sin(t * 14) : 0), s * 1.05); say(k, own, T * 1.46, z, '!', 9.1, 10.6, '#c9252f'); }
-}
 function visitor(k) {
   const { t, end, c, e, T, o } = k, z = 18, u = e.full ? 0.62 : 0.42, out = Math.min(o + 100 * u, o * 0.36 + 620 * u), stop = o * 0.36, gap = 140 * u, px = stop - gap;
   const strain = q => ({ chest: 0.3 + 0.05 * Math.sin(q * 9), head: 0.14, armL: 1.45, foreL: 0.12 + 0.08 * Math.sin(q * 9), armR: 1.3, foreR: 0.2, legL: 0.75, shinL: -0.25, footL: -0.2, legR: 0.35, shinR: -0.55 + 0.1 * Math.sin(q * 9), footR: 0.1 }), lead = { armR: -0.55, foreR: 0.15 };
@@ -240,7 +227,6 @@ export const EVENTS = [
   { name: 'hat', label: 'The hat thief', floor: 'hangar', when: () => day.part === 'party' || pieces('flock') && !pieces('crown'), ends: [10.6, 10.6, 12], play: hatThief, day: '-01-03' },
   { name: 'cork', label: 'The cork', floor: 'deck', when: () => pieces('lucky') && day.part !== 'morning' && !pieces('crown'), ends: [9.6, 9, 11.4], play: cork, day: '-01-03' },
   { name: 'counting', label: 'Counting sheep', floor: 'deck', when: () => pieces('year') && !day31() && !pieces('crown'), ends: [13, 13, 12.4], play: counting, day: '-01-03' },
-  { name: 'grass', label: 'The wrong boot', floor: 'hangar', when: () => pieces('boots'), ends: [11.8, 12, 12], play: grass, day: '-01-05' },
   { name: 'visitor', label: 'A camel on the deck', floor: 'deck', when: () => pieces('crown'), ends: [13.4, 12.6, 11.2], play: visitor, day: '-01-06' },
 ];
 

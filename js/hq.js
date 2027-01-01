@@ -18,9 +18,10 @@ import { dressScreen } from './base/screen-set.js';
 import { clearLook } from './base/first-look.js';
 import { piecesOn, asked } from './holidays.js';
 
-// Halloween's own files are asked for early, and in October only, so the base opens dressed.
-if (piecesOn(asked(location.search) ?? new Date()).has('spooky')) {
-  const early = (rel, href, more) => document.head.append(Object.assign(document.createElement('link'), { rel, ...more, href }));
+// Halloween's own files are asked for early, and in October only, so the base opens dressed. Three Kings' on its two days.
+const today = piecesOn(asked(location.search) ?? new Date()), early = (rel, href, more) => document.head.append(Object.assign(document.createElement('link'), { rel, ...more, href }));
+if (today.has('boots') || today.has('gifts')) for (const name of ['kings', 'kings-art']) early('modulepreload', `js/base/${name}.js`);
+if (today.has('spooky')) {
   for (const name of ['spooky', 'spooky-cells', 'spooky-cut', 'spooky-events']) early('modulepreload', `js/base/${name}.js`);
   for (const name of ['props', 'bones']) early('preload', `assets/base/spooky-${name}.webp`, { as: 'image' });
 }

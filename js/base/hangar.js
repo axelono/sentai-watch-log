@@ -12,6 +12,7 @@ import { cave, assembly, control, silo, arms, heat, weld } from './stages.js';
 import { trestle, floating, stock } from './workpiece.js';
 import { trophies, garage, people } from './extras.js';
 import { dark, sleeper, napping } from './rest.js';
+import { day } from './day.js';
 
 const B = Math.PI / 2;
 export const hangar = {
@@ -93,17 +94,17 @@ export const hangar = {
 function shift(c, e, h, stage) {
   const { era, R, half, full, n } = h, t = e.t;
   if (stage === 0) {
-    // one up a ladder at the robot's shoulder, one with the plans
+    // one up a ladder at the robot's shoulder, one with the plans (on January 6 the rosca's table is where they stand)
     const s = full ? 1 : 1, x = R.x + s * R.h * (full ? 0.3 : 0.2), z = 30, tall = full ? 74 : 60, foot = R.y + R.h * (full ? 0.36 : 0.34), w = tall * 0.34;
     e.layer(c, 'ladder', z + 2, [x - w * 2.4, 0, x + w * 2.4, foot + tall * 1.3], g => { const H = foot + tall * 1.15; for (const k of [-0.5, 0.5]) { line(g, [[x + w * k + w, 0], [x + w * k, -H]], '#4a3018', w * 0.24); line(g, [[x + w * k + w - 1, 0], [x + w * k - 1, -H]], '#a3753f', w * 0.13); } for (let y = 10; y < H; y += tall * 0.17) { const u = 1 - y / H; line(g, [[x - w * 0.5 + w * u, -y], [x + w * 0.5 + w * u, -y]], '#8a6238', w * 0.13); } });
     stand(c, e, crew(era, 0, e.still ? 'reach' : ['reach', 'look', 'reach', 'type0'][Math.floor(t / 2.6) % 4]), x + w * 0.4, foot, z, tall, { shade: 0 });
-    if (full && !napping()) stand(c, e, crew(era, 1, ['board', 'look', 'board'][Math.floor(t / 3.3) % 3]), full ? R.x - R.h * 0.62 : R.x - R.h * 0.24, 0, full ? 30 : -6, tall * 1.04, { flip: true });
+    if (full && !napping() && !day.up.has('gifts')) stand(c, e, crew(era, 1, ['board', 'look', 'board'][Math.floor(t / 3.3) % 3]), full ? R.x - R.h * 0.62 : R.x - R.h * 0.24, 0, full ? 30 : -6, tall * 1.04, { flip: true });
     return;
   }
   if (full && stage < 4 && n < 37) {
     const bx = lerp(R.x + R.h * 0.5, e.open * 0.3, 0.5);
     if (n < 17) walker(c, e, era, 1, { x0: bx - 40, x1: bx + 70, v: 30, wait: 5, off: 2 }, { z: 110, tall: 66, rest: 'board' });
-    if (n < 22) stand(c, e, crew(era, 0, Math.floor(t / 2.3) % 3 === 1 ? 'reach' : 'look'), R.x - R.h * 0.62, 0, 50, 68, { flip: true });
+    if (n < 22 && !day.up.has('gifts')) stand(c, e, crew(era, 0, Math.floor(t / 2.3) % 3 === 1 ? 'reach' : 'look'), R.x - R.h * 0.62, 0, 50, 68, { flip: true });
   }
   if (stage > 1) for (let i = 0; i < (full ? 3 : 1); i++) walker(c, e, era, i + 2, { x0: half * [-0.7, 0.1, -0.2][i], x1: half * [0.2, 0.8, -0.8][i], v: 30 + i * 4, off: i * 11, wait: 3 }, { z: (full ? 300 : 260) - i * 40, tall: 60 });
 }
