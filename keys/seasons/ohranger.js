@@ -1336,4 +1336,3 @@
   const reduced=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   themes.ohranger={models:lite?'light':'full',get charge(){return reduced()?undefined:charge;},get flight(){return reduced()?undefined:flight;}};
 })(typeof window!=='undefined'?window:globalThis);
-// scratch

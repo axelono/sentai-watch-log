@@ -953,4 +953,3 @@ const u = max(clamp((250 - dist) / 40, 0, 1), clamp((px1 - (LITE ? 150 : 105)) /
     get flight() { return reduced() ? undefined : flight; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
-// scratch
