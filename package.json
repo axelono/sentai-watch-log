@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Only for the browser check (tools/page-check.mjs); the other tools need nothing installed.",
   "scripts": {
-    "test:page": "node --test tools/page-check.mjs"
+    "test:page": "node --test tools/page-check.mjs",
+    "test:key": "node --test --test-only tools/page-check.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

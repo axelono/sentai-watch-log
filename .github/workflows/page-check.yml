@@ -1,6 +1,8 @@
 name: Page check
 # Opens the page in Chromium at phone and desktop widths (tools/page-check.mjs): console errors, failed requests,
 # horizontal overflow, heading outline, axe accessibility scan, the motion button and an install preview.
+# A change that only touches keys gets the short check instead: the page loads, the button logs and the changed keys'
+# films play to the end. tools/page-check-scope.mjs decides from the changed files.
 on:
   pull_request:
   push:
@@ -10,13 +12,31 @@ permissions:
 jobs:
   page:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # a pull request's merge commit and what it goes into
+      - id: scope
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}  # a pull request compares its merge commit
+        run: node tools/page-check-scope.mjs "$BEFORE" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:page
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install chromium
+      # Only fonts: the runner has the rest. The system's package server sometimes hangs for minutes, so it gets two and the
+      # check goes on without; the short check never asks.
+      - run: npx playwright install-deps chromium
+        if: steps.scope.outputs.script != 'test:key'
+        timeout-minutes: 2
+        continue-on-error: true
+      - run: npm run ${{ steps.scope.outputs.script || 'test:page' }}
+        env:
+          KEYS: ${{ steps.scope.outputs.keys }}
