@@ -106,7 +106,7 @@
   const barAt = (i, T) => i === 5 ? last6(T) : rise(T, [SPAN.S, SPAN.P, SPAN.R, SPAN.T, SPAN.X][i], [SPAN.S, SPAN.P, SPAN.R, SPAN.T, SPAN.X][i] + 1.1);
   // How loud the crowd is, 0 to 1.
   const cheer = track1([[0, 0.12], [17, 0.15], [20, 0.75], [23.6, 0.6], [27, 0.25], [30, 0.95], [34, 0.5], [38, 0.35], [41.4, 1], [44, 0.55], [47.4, 0.9], [52, 0.75], [58, 1], [61.4, 0.9], [62.6, 0.15], [70, 0.2], [74.6, 1], [78, 0.7], [81, 0.3], [84, 0.1], [89.6, 0.06], [90.6, 0.5], [95, 0.7], [99, 0.35], [104, 0.3], [108, 0.6], [115, 0.8], [124, 0.9], [127, 0.6], [129.6, 1], [138, 1], [141, 0.5], [143.4, 0.1], [SLAM, 0.05], [SLAM + 2.6, 0.4], [150, 1], [160, 1]]);
-  const LOCKP = [RX - 38, 24, RZ - 40]; // where the boot meets the street
+  const LOCKP = [RX - 38, 24, RZ - 78]; // where the boot meets the street
   // The breath before the bite: everything loose leans to the open mouth.
   const inhale = T => rise(T, 143.3, 146) * (T < SLAM ? 1 : 0);
   // The wave down the avenue: the time since it passed a place (negative before it), and how high a loose thing is thrown.
@@ -179,7 +179,7 @@
     for (const s of sides) { // steps, then the fence in front
       for (let r = 2; r >= 0; r--) { const x0 = s * (EX + r * 27), x1 = s * (EX + 27 + r * 27), y = 14 + r * 22, a = day ? '#9a7f68' : tint('#1c1226', '#6a3a40', 0.3 + 0.7 * k * litAt(100, T)); quad(c, P, [[x0, y, -560], [x0, y, 815], [x1, y, 815], [x1, y, -560]], a); }
     }
-    const L = []; if (!day) for (const q of SEATS()) { const v = P.view([q.x, q.y + 12, q.z]); if (v[2] < 46 || abs(v[0]) > v[2] * seen.x1 / P.f + 30) continue; L.push([v[2], q]); } L.sort((a, b) => b[0] - a[0]);
+    const L = []; if (!day) for (const q of SEATS()) { if (LITE && T > WIDE && T < 151.6 && q.z > 330 && q.n % 2) continue; const v = P.view([q.x, q.y + 12, q.z]); if (v[2] < 46 || abs(v[0]) > v[2] * seen.x1 / P.f + 30) continue; L.push([v[2], q]); } L.sort((a, b) => b[0] - a[0]);
     const act = E0, t0 = T * 1.0;
     for (const [d, q] of L) {
       const beat = T * (1.5 + 1.1 * q.a) + q.n * 0.37, wild = act > q.a * 0.9, p = act < 0.14 + 0.1 * q.a ? 0 : wild ? (floor(beat * 0.5 + q.a * 9) % 3 ? 2 : 3) : 1, hop = (wild ? 3.6 : 1.2) * act * abs(sin(beat * PI)) + tossed(q.x, q.z, T, 46, q.a), pic = crowdPics[q.look * 4 + p]; if (!pic) continue;
@@ -387,7 +387,7 @@
   }
   const onDeck = (d, v) => at3(d.at, turn(d.pitch, 0, d.roll), 1, v);
   // ---- The pile. Times of the leaps, and what the landing does to whoever is underneath. ----
-  const HOP = { X: [106.1, 107.4], S: [111.4, 112.7], T: [114.6, 115.8], P: [117.6, 118.8], R: [122.2, 124.2] }, PEEL = { X: 130.5, S: 130.95, T: 131.35, P: 131.35, R: 131.8 }, LIFE = 1.1;
+  const HOP = { X: [106.1, 107.4], S: [111.4, 112.7], T: [114.6, 115.8], P: [117.6, 118.8], R: [122.2, 124.2] }, PEEL = { X: 130.5, S: 130.95, T: 130.6, P: 131.35, R: 131.8 }, LIFE = 1.1;
   const squat = T => 22 * (ringD(T, HOP.X[1], 1) + ringD(T, HOP.S[1], 1) + 0.7 * ringD(T, HOP.T[1], 1) + 0.7 * ringD(T, HOP.P[1], 1) + 0.35 * ringD(T, HOP.R[1], 1)), ringD = (T, a, k) => T < a ? 0 : k * Math.exp(-2.6 * (T - a)) * abs(sin(6.5 * (T - a)));
   const leanZ = T => 0.05 * ring1(T, HOP.T[1], 0.9, 3.4) - 0.07 * ring1(T, HOP.P[1], 0.9, 3.4) + 0.15 * hold(T, 124.2, 125.2, 128.6, 130) * sin((T - 124.2) * 2.5);
   const leanBy = (T, p) => { const a = leanZ(T); if (!a) return p; const R = turn(0, 0, a), o = [RX, 0, RZ]; return add(o, app(R, sub(p, o))); }, leanR = (T, R) => { const a = leanZ(T); return a ? mul(turn(0, 0, a), R) : R; };
@@ -451,10 +451,44 @@
   function robotPose(T) {
     const s = squat(T) / 115 + 0.5 * hold(T, 69.9, 70.8, 73.4, 74.5) + 0.2 * hold(T, HOP.X[0] - 0.8, HOP.X[0] - 0.2, HOP.X[0], HOP.X[0] + 0.2) + 0.5 * hold(T, 101.8, 103.6, 105, 105.6), k = Math.acos(clamp(1 - s * 0.5, 0, 1)), p = { legL: [k, 0, 0], legR: [k, 0, 0], shinL: [-2 * k, 0, 0], shinR: [-2 * k, 0, 0], footL: [k, 0, 0], footR: [k, 0, 0] }, air = bump(T, ...HOP.X);
     if (air) { p.legL = [k + 0.5 * air, 0, 0.1 * air]; p.legR = [k - 0.3 * air, 0, -0.1 * air]; p.shinL = [-2 * k - 0.6 * air, 0, 0]; p.shinR = [-2 * k - 0.5 * air, 0, 0]; }
-    const up = hold(T, 134.4, 135.5, 137.4, 138.6), ft = rise(T, KICK, KICK + 1.2) * (T < SLAM ? 1 : 1 - snap(T, SLAM, 0.05) * 0.62 - 0.38 * snap(T, SLAM + 1.5, 0.3)), sh = ring1(T, SLAM, 2, 13);
-    p.armR = [2.75 * up + 0.25 * ft, 0, -0.18 * up - 0.75 * ft - 0.1 * sh]; p.foreR = [0.25 * up + 0.35 * ft, 0, 0]; p.armL = [0.3 * ft, 0, 0.25 * up + 0.75 * ft + 0.1 * sh]; p.foreL = [0.7 * up + 0.3 * ft, 0, 0]; p.chest = [-0.1 * ft + 0.05 * sh, 0, 0.05 * ft - 0.06 * up]; p.head = [-0.5 * hold(T, 139, 139.8, SLAM + 3, SLAM + 4) + 0.15 * up, 0, 0];
-    if (ft > 0) { p.legR = [0.98 * ft, 0, -0.1 * ft]; p.shinR = [-1.02 * ft, 0, 0]; p.footR = [0.1 * ft, 0, 0]; } return p;
+    if (T < 130) return p;
+    // From here on the robot is awake, with the T. rex's jaws for a right hand: it catches them, throws them up, goes down for the
+    // gold, lifts its right boot, bends over it and bites.
+    const got = rise(T, 130.8, 131.5), up = hold(T, 134.2, 135.3, 137, 138.3), gd = hold(T, 137.8, 139.3, 140.2, 141.5), bd = hold(T, 140.9, 142.5, SLAM + 1.5, SLAM + 2.9), sh = ring1(T, SLAM, 2, 13), s2 = s + 0.95 * gd + 0.78 * bd + 0.16 * bump(T, SLAM - 0.3, SLAM) * 0 + 0.42 * snap(T, SLAM, 0.06) * (1 - rise(T, SLAM + 1.5, SLAM + 2.9)), q = Math.acos(clamp(1 - s2 * 0.5, 0.1, 1));
+    Object.assign(p, { legL: [q, 0, 0.1 * bd], legR: [q, 0, 0], shinL: [-2 * q, 0, 0], shinR: [-2 * q, 0, 0], footL: [q, 0, 0], footR: [q, 0, 0] });
+    const ft = rise(T, KICK, KICK + 1.3), down = snap(T, SLAM, 0.05), back = rise(T, SLAM + 1.5, SLAM + 2.7), la = lerp(lerp(1.62, 1.5, down), q, back), lb = lerp(lerp(-0.12, -0.5, down), -q, back); // thigh and shin of the lifted leg, from the vertical
+    if (ft > 0) { const A = lerp(q, la, ft), S = lerp(-q, lb, ft); p.legR = [A, 0, -0.06 * ft * (1 - back)]; p.shinR = [S - A, 0, 0]; p.footR = [-S + 0.12 * ft * (1 - down), 0, 0]; }
+    p.chest = [-0.88 * gd - (0.8 + 0.12 * down) * bd - 0.1 * sh * bd, 0.12 * bd, 0.05 * up - (0.2 + 0.12 * down) * bd]; p.head = [0.18 * up + 0.1 * gd - 0.28 * bd * (1 - rise(T, SLAM + 0.5, SLAM + 1.2)), 0.2 * gd, 0];
+    p.armR = [0.55 * got + 2.05 * up + 0.25 * ring1(T, 131.9, 3, 9) + 0.2 * rise(T, SLAM + 2, SLAM + 3.2), 0, -0.55 * got + 0.25 * up]; p.foreR = [0.65 * got - 0.5 * up, 0, 0];
+    p.armL = [0.9 * bd + 0.5 * gd, 0, 0.3 * up + 0.25 * got * (1 - up) + 0.35 * bd + 0.1 * sh]; p.foreL = [0.3 * up + 0.5 * bd + 0.4 * gd, 0, 0]; return p;
   }
+  // ---- The T. rex's head as the robot's right hand (Axel, 2027-01-01: "make it the arm"). When the paper goes, its body, neck and legs go
+  // with it; the head jumps to the right forearm and bites on. ----
+  const HS = 0.95, ON = [130.95, 131.9], AL = 93.4, FL = 69;
+  const frame = (y, hint) => { const Y = norm(y), X = norm(cross(Y, hint)), Z = cross(X, Y); return [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]]; }; // y and, as near as it can be, z
+  const faceR = (f, up) => { const Z = mul3(norm(f), -1), X = norm(cross(up, Z)), Y = cross(Z, X); return [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]]; }; // looks along f
+  const BENT = turn(0, 0, app(turn(0, 0, 0.172), [-0.171, -0.985, 0])[0] > -0.1 ? 0.172 : -0.172); // the upper arm's own slant
+  // Puts the wrist at W (u: how much of the way), the elbow towards pole.
+  function armTo(J, W, u, pole) {
+    if (u <= 0) return; const S = J.armR.at, w0 = mid(J.handR.at, W, u), v = sub(w0, S), d = min(hypot(...v), AL + FL - 1), n = norm(v), a = (AL * AL - FL * FL + d * d) / (2 * d), h = sqrt(max(0, AL * AL - a * a)), e0 = sub(J.foreR.at, S), e = add(mul3(e0, 1 - u), mul3(pole, 90 * u)), side = norm(sub(e, mul3(n, dot(e, n)))), E = add(add(S, n, a), side, h), w = add(S, n, d), hint = app(J.chest.R, [0, 0, 1]), k = min(1, u * 3);
+    const RA = mul(frame(sub(S, E), hint), BENT), RF = frame(sub(E, w), hint); J.armR = { ...J.armR, R: mixR(J.armR.R, RA, k) }; J.foreR = { ...J.foreR, at: E, R: mixR(J.foreR.R, RF, k) }; J.handR = { ...J.handR, at: w, R: J.foreR.R };
+  }
+  const gloveR = J => faceR(app(J.foreR.R, [0, -1, 0]), app(J.foreR.R, [0, 0, -1]));
+  const jawA = track1([[131, -0.5], [131.5, -1.05], [131.82, -1.05], [131.92, -0.12], [134.6, -0.12], [135.3, -0.95], [136.1, -0.95], [136.25, -0.12], [138.4, -0.12], [139.3, -0.6], [139.75, -0.55], [139.95, -0.2], [142.6, -0.2], [143.6, -0.3], [146, -1.1], [SLAM - 0.05, -1.16], [SLAM, -0.4], [SLAM + 0.9, -0.4], [SLAM + 1.3, -0.9], [SLAM + 2, -0.5], [SLAM + 2.6, -0.14], [200, -0.14]]);
+  const RGD = faceR([0.1, -0.93, -0.35], [0.05, 0.35, -0.93]), BITE = [0.84, -0.53, 0.1], BITEUP = [0.53, 0.84, -0.12];
+  // Where the head has to be: { u, W, R }. The gold on the street first, then the boot.
+  function armGoal(T) {
+    if (T < 138.3) { const u = hold(T, 133.9, 135, 137.2, 138.3); return u <= 0 ? { u: 0 } : { u, W: add(rexBonesArm(T), mul3(norm([-0.7, 0.66, -0.28]), 158)), R: faceR([-0.66, 0.62 + 0.1 * sin(T * 5), -0.42], [0.66, 0.7, -0.3]) }; } const g = { W: sub(GOLD, app(RGD, mul3(HOLDL, HS))), R: RGD }; if (T < 140.2) return { u: rise(T, 138.3, 139.5), ...g };
+    const open = rise(T, 143.6, 146), shut = snap(T, SLAM - 0.06, 0.07), f = norm(BITE), R = mul(faceR(f, BITEUP), turn(0.42 * open * (1 - shut), 0, 0)), pull = lerp(46, 0, rise(T, 142.4, 143.4)) + 14 * open * (1 - shut), W = add(sub(add(bootAt(T), [0, 0, -24]), app(R, mul3([0, -9, -74], HS))), f, -pull);
+    const v = rise(T, 140.3, 142.3), off = rise(T, SLAM + 1.1, SLAM + 1.9); return { u: 1 - rise(T, SLAM + 1.5, SLAM + 3), W: add(add(mid(g.W, W, v), [-50 * bump(T, 140.3, 142.3), 40 * bump(T, 140.3, 142.3), 0]), f, -50 * off), R: mixR(g.R, R, v) };
+  }
+  function headOn(J, goal, jaw, pole = [-0.9, 0.35, -0.1]) { // the arm goes there, and the head sits on the wrist
+    if (goal.u > 0) armTo(J, goal.W, goal.u, pole); const R = goal.u > 0 ? mixR(gloveR(J), goal.R, goal.u) : gloveR(J); return { head: { at: J.handR.at, R, scale: HS }, jaw: jawOf(J.handR.at, R, HS, jaw) };
+  }
+  const rexBonesArm = T => rigM().solve({ x: RX, z: RZ }, robotPose(T)).armR.at;
+  const jawOf = (at, R, s, jaw) => ({ at: at3(at, R, s, rex().bones.jaw[1]), R: mul(R, turn(jaw, 0, 0)), scale: s });
+  // The short collar of paper that hides the wrist.
+  function collar(J, H) { const back = app(H.R, [0, 0, 1]), a = mid(J.foreR.at, J.handR.at, 0.35), b = at3(H.at, H.R, H.scale, [0, 7, 2]), n = 5, pts = list(n, i => { const u = i / (n - 1), m = add(mid(J.handR.at, H.at, 0.5), back, 12), w = 1 - u; return [0, 1, 2].map(j => w * w * a[j] + 2 * w * u * m[j] + u * u * b[j]); }), m = less(12, 8), M = tube0(pts, u => lerp(25, 23, u) + (round(u * (n - 1)) % 2 ? 2.4 : -1.6), m, 'main'); return facet({ V: M.V, F: M.F.map((q, i) => ({ ...q, m: (floor(i / m) % 2 ? 'dark|' : 'main|') + floor(noise(i) * 3) })) }); }
   let keepJ = [-1, null];
   function rexBones(T) { // { J: the rig's bones, U: the upper bones }
     if (keepJ[0] === T) return keepJ[1]; const at = rexPlace(T), D = rex(), J = rigM().solve({ x: at.x, y: at.y, z: at.z }, robotPose(T));
@@ -464,25 +498,24 @@
     const pose = { body: [0.02 + TILT * up1 - 0.34 * duck + 0.18 * pr - 0.15 * bow + 0.12 * load - 0.5 * low + step * 0.5 - 0.1 * ring1(T, 69.2, 3, 10), 0.1 * back, 0], neck: [0.3 - 0.5 * duck + 0.14 * pr + 0.1 * load + 0.05 * sin(T * 1.4), 0.5 * back + 0.25 * sin(T * 0.9) * hold(T, 76, 77, 81, 82), 0], head: [-0.56 + 0.62 * duck + 0.16 * pr - 0.1 * load, 1.35 * back + 0.6 * sin((T - 74) * 1.5) * hold(T, 74, 74.6, 78, 79) - 0.55 * hold(T, 104, 105, 109.6, 110.6) + 0.35 * hold(T, 127, 127.8, 129.6, 130.4) + 0.3 * hold(T, 80, 81, 97, 98) * sin(T * 1.1), 0.12 * sin(T * 1.2)], jaw: [-0.17 - 0.1 * bump(T, 69.2, 69.9), 0, 0], tail: [-0.12 - 0.85 * up1 + 0.5 * low2, 0.3 * sin(T * (pr > 0.1 ? 11 : 1.7)) * (1 + 0.4 * pr), 0], tip: [-0.1, 0.35 * sin(T * (pr > 0.1 ? 11 : 1.7) - 0.9) * (1 + 0.5 * pr), 0] };
     for (const s of ['L', 'R']) { const f = s === 'L' ? 1 : -1; pose['arm' + s] = [0.35 + 0.2 * sin(T * 2.3 + f) + 0.5 * pr * abs(sin(T * 5)), 0, f * 0.1]; }
     const U = bonesOf(D, mounted(J, up1), pose), w = reachU(T, J); if (w.u > 0) { U.head = { at: mid(U.head.at, w.at, w.u), R: mixR(U.head.R, w.R, w.u), scale: XS }; U.jaw = { at: at3(U.head.at, U.head.R, XS, D.bones.jaw[1]), R: mul(U.head.R, turn(w.jaw, 0, 0)), scale: XS }; }
+    if (T > ON[0]) { // the head leaves the neck, flies an arc and closes on the forearm
+      const g = headOn(J, armGoal(T), T < SLAM && T > SLAM - 0.05 ? lerp(-1.16, -0.4, snap(T, SLAM - 0.05, 0.05)) : jawA(T)), v = go(T, ...ON), o = U.head; if (v < 1) { const e = v * v * (3 - 2 * v); g.head = { at: add(mid(o.at, add(g.head.at, app(g.head.R, [0, 0, 1]), 70 * (1 - rise(v, 0.75, 1))), e), [-70 * bump(v, 0, 1), 60 * bump(v, 0, 1), -50 * bump(v, 0, 1)]), R: mixR(o.R, g.head.R, rise(v, 0.1, 0.7)), scale: lerp(XS, HS, e) }; g.jaw = jawOf(g.head.at, g.head.R, g.head.scale, jawA(T)); } U.head = g.head; U.jaw = g.jaw;
+    }
     return (keepJ = [T, { J, U, at }])[1];
   }
-  // Where the head goes when it has to reach something: the gold on the street, then the boot.
-  const GOLD = [10, 5, 292], MOUTHL = [0, -13, -66], HY = 2.72; // the boot's place in the mouth, and the way the head faces for the bite
+  // Where the head goes when it has to reach something: the gold on the street.
+  const GOLD = [10, 5, 292];
   const bootAt = T => { const J = rigM().solve({ x: RX, z: RZ }, robotPose(T)).footR; return at3(J.at, J.R, 1, [0, -3, -10]); };
   const headFor = (p, R, v) => sub(p, app(R, mul3(v, XS)));
-  const RG = turn(-0.42, 0, 0), RB = turn(0.1, HY, 0.05), HOLDL = [0, -11, -92];
-  const jawT = track1([[100, -0.17], [101.2, -0.17], [101.5, -0.5], [102, -0.3], [139, -0.17], [139.8, -0.55], [140.4, -0.17], [142.6, -0.3], [143.5, -0.3], [143.8, -0.62], [146, -1.2], [SLAM - 0.05, -1.24], [SLAM, -0.46], [SLAM + 0.7, -0.46], [SLAM + 1.3, -0.95], [SLAM + 2, -0.95], [200, -0.3]]);
+  const RG = turn(-0.42, 0, 0), HOLDL = [0, -11, -92];
+  const jawT = track1([[100, -0.17], [101.2, -0.17], [101.5, -0.5], [102, -0.3], [103, -0.17]]);
   const REST = [0, 74, -88]; // the head's place on the chest, in the chest's own space
-  function restAt(T, J) { const nod = squat(T) * 0.012, look = 0.16 * sin(T * 1.3) * hold(T, 113, 114, 142, 143) - 0.3 * hold(T, 122.4, 122.9, 124.3, 125); return { at: at3(J.chest.at, J.chest.R, 1, [REST[0], REST[1] - 700 * nod * 0.02, REST[2]]), R: mul(J.chest.R, turn(-0.42 - nod + 0.22 * hold(T, 124.2, 124.7, 125.4, 126) + 0.12 * hold(T, 134.6, 135.4, 137.4, 138.4), look, 0)) }; }
+  function restAt(T, J) { const nod = squat(T) * 0.012, look = 0.55 * rise(T, 130, 130.7) + 0.16 * sin(T * 1.3) * hold(T, 113, 114, 142, 143) - 0.3 * hold(T, 122.4, 122.9, 124.3, 125); return { at: at3(J.chest.at, J.chest.R, 1, [REST[0], REST[1] - 700 * nod * 0.02, REST[2]]), R: mul(J.chest.R, turn(-0.42 - nod + 0.22 * hold(T, 124.2, 124.7, 125.4, 126) + 0.12 * hold(T, 134.6, 135.4, 137.4, 138.4), look, 0)) }; }
   function reachU(T, J) {
     if (T < 100 || T > 103 && T < 110.9) return { u: 0 }; const jaw = T >= SLAM - 0.05 && T < SLAM + 0.7 ? lerp(-1.24, -0.46, snap(T, SLAM - 0.05, 0.05)) : jawT(T);
     if (T < 103) return { u: rise(T, 100.2, 101.2) * (1 - rise(T, 102, 103)), at: headFor(GOLD, RG, HOLDL), R: RG, jaw };
-    if (T < 138.4) return { u: mountU(T), ...restAt(T, J), jaw: -0.17 - 0.35 * hold(T, 134.6, 135.2, 136.8, 138) };
-    const g = { at: headFor(GOLD, RG, HOLDL), R: RG }; if (T < 140.4) { const r = restAt(T, J), v = rise(T, 138.4, 139.6); return { u: 1, at: add(mid(r.at, g.at, v), [0, 0, -60 * bump(T, 138.4, 139.6)]), R: mixR(r.R, g.R, v), jaw }; }
-    const b0 = bootAt(T), open = rise(T, 143.6, 146), pull = 1 - 0.55 * rise(T, 143.3, 145.6) + 0.55 * snap(T, SLAM - 0.06, 0.07), R = mul(RB, turn(0.66 * open * (1 - snap(T, SLAM - 0.06, 0.07)), 0, 0)), at = headFor(b0, R, add(MOUTHL, [0, 3, lerp(-44, 0, min(1, pull))]));
-    const off = rise(T, SLAM + 0.9, SLAM + 2), away1 = add(at, [-10 * off, 26 * off, -46 * off]), u = rise(T, 140.4, 142.4); return { u: 1, at: add(mid(g.at, away1, u), [0, 46 * bump(T, 140.4, 142.4), -40 * bump(T, 140.4, 142.4)]), R: mixR(g.R, R, u), jaw };
+    return { u: mountU(T), ...restAt(T, J), jaw: -0.17 - 0.4 * hold(T, 130.2, 130.6, 140, 141) };
   }
-  const archU = T => rise(T, 140.6, 142.2);
   function bellows(U, out1 = 0) { // between the chest and the head; out1: how far it sweeps out to the robot's right
     const a = U.neck, b = U.head, s = XS, p0 = at3(a.at, a.R, s, [0, 0, 8]), p3 = at3(b.at, b.R, s, [0, 6, 6]), L = hypot(...sub(p3, p0)), f0 = app(a.R, [0, 0, -1]), f3 = app(b.R, [0, 0, -1]), k = min(150, L * 0.42), n = LITE ? 9 : 13, p1 = add(add(p0, f0, k), [-95 * out1, 0, 0]), p2 = add(add(p3, f3, -k), [-95 * out1, 30 * abs(out1), 0]);
     const pts = list(n, i => { const u = i / (n - 1), w = 1 - u; return [0, 1, 2].map(j => w * w * w * p0[j] + 3 * w * w * u * p1[j] + 3 * w * u * u * p2[j] + u * u * u * p3[j]); }), m = less(12, 8), M = tube0(pts, u => s * (lerp(27, 22, u) + (round(u * (n - 1)) % 2 ? 2.5 : -2.2) * min(1.6, L / 90)), m, 'main'); return facet({ V: M.V, F: M.F.map((q, i) => ({ ...q, m: (floor(i / m) % 2 ? 'dark|' : 'main|') + floor(noise(i) * 3) })) });
@@ -506,6 +539,9 @@
   function dark(c, P, x, z, rx, rz, a) { const p = P.proj([x, 0.3, z]); if (!p || p[2] < 40) return; const q = P.proj([x + rx, 0.3, z]), r = P.proj([x, 0.3, z - rz]); if (!q || !r) return; c.save(); c.translate(p[0], p[1]); c.scale(1, clamp(abs(r[1] - p[1]) / max(1, hypot(q[0] - p[0], q[1] - p[1])), 0.03, 1.5)); a *= unit((p[2] - 40) / 160); const R = min(1600, hypot(q[0] - p[0], q[1] - p[1]) * 1.25), g = c.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, rgba('#0c0614', a)); g.addColorStop(0.6, rgba('#0c0614', a * 0.75)); g.addColorStop(1, rgba('#0c0614', 0)); c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R); c.restore(); }
   // When a climber stops being sorted by itself and counts as part of the pile. The parasaurolophus passes close to the lens, so it waits.
   const joinAt = k => k === 'P' ? HOP.P[1] - 0.1 : (HOP[k][0] + HOP[k][1]) / 2;
+  // The jaws on the arm: the head's two pieces and the collar at the wrist.
+  function headFaces(l, c, P, B, J, H) { const D = rex(), lk = { look: D.look }; for (const b of ['head', 'jaw']) l.push(...faces(c, P, D.bones[b][2], { at: H[b].at, R: H[b].R, scale: H[b].scale }, B, lk)); l.push(...faces(c, P, collar(J, H.head), {}, B, lk)); }
+  const PAPER = ['body', 'tail', 'tip', 'armL', 'armR'], rexNeck = U => ({ at: at3(U.neck.at, U.neck.R, XS, [0, 5, -50]), R: U.neck.R, scale: XS });
   function cast(out, c, P, B, L, T) {
     const pile = T > HOP.S[0] - 0.01, one = [], on = onU(T);
     for (const k of ['S', 'P', 'T', 'R']) {
@@ -517,20 +553,23 @@
     }
     for (const k of ['S', 'P', 'T', 'X']) { if (T < ENTER[k] || T <= (k === 'X' ? -1 : joinAt(k))) continue; const d = deckAt(k, T); if (d.at[2] > 1500) continue; const l = []; deckFaces(l, c, P, B, k, d, on); out.push({ d: away(P, [d.at[0], 30, d.at[2]]) + (k === 'X' ? 30 : 0), draw: () => paint(l) }); }
     if (T >= ENTER.X) {
-      const { J, U, at } = rexBones(T), D = rex(), u = offU('X', T), l = one, lk = { look: D.look }, M0 = { ...D }; bodyFaces(l, c, P, B, D, U); l.push(...faces(c, P, bellows(U, archU(T)), {}, B, lk)); eyesOf(l, c, P, D, U, { open: (1 - 0.75 * hold(T, 102, 103, 105, 106) - 0.3 * hold(T, 143.6, 145, SLAM + 1, SLAM + 2)) * blink(T, 5), tilt: -0.3 * hold(T, 143, 145, SLAM, SLAM + 1) + 0.2 * hold(T, 98, 99, 104, 105) }); bulbsOf(l, c, P, D, U, on);
+      const { J, U, at } = rexBones(T), D = rex(), u = offU('X', T), l = one, lk = { look: D.look }, M0 = { ...D }; bodyFaces(l, c, P, B, D, U, { off: u > 0 ? Object.fromEntries(PAPER.map(b => [b, u])) : null }); if (u < 1) { const N = bellows({ neck: U.neck, head: T > ON[0] ? { ...U.head, ...rexNeck(U) } : U.head }); l.push(...faces(c, P, u > 0 ? { V: N.V, F: N.F.filter((f, i) => noise(i * 7) > u * 1.3) } : N, {}, B, lk)); } if (T > ON[1] - 0.25) l.push(...faces(c, P, collar(J, U.head), {}, B, lk)); eyesOf(l, c, P, D, U, { open: (1 - 0.75 * hold(T, 102, 103, 105, 106) - 0.3 * hold(T, 143.6, 145, SLAM + 1, SLAM + 2)) * blink(T, 5), look: [0, T < 131 ? 0 : -0.55 * hold(T, 138.4, 139, SLAM + 0.5, SLAM + 0.8)], tilt: -0.3 * hold(T, 143, 145, SLAM, SLAM + 1) + 0.2 * hold(T, 98, 99, 104, 105) }); if (u <= 0) bulbsOf(l, c, P, D, U, on);
       for (const b in D.shells) { if (u >= 1) break; let M = D.shells[b]; if (u > 0) M = { V: M.V, F: M.F.filter(f => f.h > u) }; l.push(...faces(c, P, M, { at: J[b].at, R: J[b].R, scale: J[b].scale * 1.0 }, B, lk)); }
+      if (u > 0) scraps(out, c, P, { bones: Object.fromEntries(PAPER.map(b => [b, D.bones[b]])), look: D.look }, U, T - PEEL.X, LIFE);
       if (u > 0) scraps(out, c, P, { bones: Object.fromEntries(Object.entries(D.shells).map(([b, M]) => [b, [null, null, M]])), look: D.look }, J, T - PEEL.X, LIFE);
       robotOut(l, c, P, B, T, J); goldOut(l, c, P, B, T, U, J); const m = T > HOP.S[0] ? [at.x, min(P.pos[1], 500), at.z] : [at.x, 200, at.z - 60]; out.push({ d: away(P, m), draw: () => paint(l) });
     } else if (one.length) out.push({ d: away(P, [0, 200, RZ]), draw: () => paint(one) });
   }
   // The robot is under the paper: each piece opens out as its sheets let go.
-  function robotOut(l, c, P, B, T, J) { if (T < PEEL.X) return; const G = rigM().bones, look = steel(); for (const b in G) { const t = T - PEEL[GROUP[b]] - 0.15; if (t < 0) continue; const k = b === 'hips' || b.startsWith('leg') || b.startsWith('shin') || b.startsWith('foot') ? 1 : 0.8 + 0.2 * rise(t, 0, 0.8) + 0.05 * ring1(t, 0.5, 4, 14); l.push(...faces(c, P, G[b], { at: J[b].at, R: J[b].R, scale: J[b].scale * k }, B, { look })); } const w = rise(T, PEEL.S + 0.5, PEEL.S + 1.5) + 0.12 * ring1(T, PEEL.S + 1.3, 3, 12); if (w > 0.02) l.push(...faces(c, P, wingM(), { at: J.chest.at, R: J.chest.R, scale: w }, B, { look })); }
+  function robotOut(l, c, P, B, T, J) { if (T < PEEL.X) return; const G = rigM().bones, look = steel(); for (const b in G) { const t = T - PEEL[GROUP[b]] - 0.15; if (t < 0 || b === 'handR' && T > ON[1] - 0.1) continue; const k = b === 'hips' || b.startsWith('leg') || b.startsWith('shin') || b.startsWith('foot') ? 1 : 0.8 + 0.2 * rise(t, 0, 0.8) + 0.05 * ring1(t, 0.5, 4, 14); l.push(...faces(c, P, G[b], { at: J[b].at, R: J[b].R, scale: J[b].scale * k }, B, { look })); } const w = rise(T, PEEL.S + 0.5, PEEL.S + 1.5) + 0.12 * ring1(T, PEEL.S + 1.3, 3, 12); if (w > 0.02) l.push(...faces(c, P, wingM(), { at: J.chest.at, R: J.chest.R, scale: w }, B, { look })); }
   const steel = lazy(() => robotLook());
   // The gold: in the mouth, on the street, on the boot.
   function goldOut(l, c, P, B, T, U, J) {
     const H = U.head, pair = [-7, 7];
-    if (T >= 143.5) { const J1 = J.footR; for (const i of [0, 1]) l.push(...faces(c, P, bandM(i, bendU(T)), { at: J1.at, R: J1.R }, B)); if (T < 150.4) for (const d of pair) l.push(...faces(c, P, straight(), { at: [GOLD[0] + 8, 5.5, GOLD[2] - 20 + d], turn: [0, 0.3, 0] }, B)); return; }
-    const w = T < 110 ? rise(T, 101.15, 101.6) : 1 - rise(T, 139.9, 140.2), w2 = T < 110 ? w : 1; for (const d of pair) { const a = at3(H.at, H.R, XS, [0, HOLDL[1], HOLDL[2] + d]), g = [GOLD[0], 5.5, GOLD[2] + d]; l.push(...faces(c, P, straight(), { at: mid(a, g, w), R: mixR(H.R, one9, w) }, B), ...faces(c, P, straight(), { at: mid(add(a, app(H.R, [0, 11, 0])), [GOLD[0] + 8, 5.5, GOLD[2] - 20 + d], w2), R: mixR(H.R, turn(0, 0.3, 0), w2) }, B)); }
+    if (T >= 139.9 && T < SLAM - 0.02) { const k = rise(T, 139.9, 140.1); for (const [q, v, n] of [[H, [0, -17, -100], 0], [U.jaw, [0, 9, -92], 1]]) l.push(...faces(c, P, straight(), { at: mid([GOLD[0], 5.5, GOLD[2] + pair[n]], at3(q.at, q.R, q.scale, v), k), R: mixR(one9, mul(q.R, turn(0, 1.2, 0)), k) }, B)); }
+    if (T >= SLAM - 0.02) { const J1 = J.footR; for (const i of [0, 1]) l.push(...faces(c, P, bandM(i, bendU(T)), { at: J1.at, R: J1.R }, B)); }
+    if (T >= 139.9) { if (T < 150.4) for (const d of pair) l.push(...faces(c, P, straight(), { at: [GOLD[0] + 8 + (T > 141.4 ? 78 : 0), 5.5, GOLD[2] - 20 + d], turn: [0, 0.3, 0] }, B)); return; }
+    const w = T < 110 ? rise(T, 101.15, 101.6) : 1 - rise(T, 139.9, 140.2), w2 = T < 110 ? w : 1; for (const d of pair) { const a = at3(H.at, H.R, H.scale, [0, HOLDL[1], HOLDL[2] + d]), g = [GOLD[0], 5.5, GOLD[2] + d]; l.push(...faces(c, P, straight(), { at: mid(a, g, w), R: mixR(H.R, one9, w) }, B), ...faces(c, P, straight(), { at: mid(add(a, app(H.R, [0, 11, 0])), [GOLD[0] + 8, 5.5, GOLD[2] - 20 + d], w2), R: mixR(H.R, turn(0, 0.3, 0), w2) }, B)); }
   }
   // People's legs under the costume, and the four of them when it has gone without them.
   const shoeM = lazy(() => { const t = mats.matte('#3c3450'), s = mats.matte('#f0e6d2'); return { t: lathe([[2.5, -11], [2.4, 0], [3, 8]], 6, t), s: move(box(4.4, 3, 8, s), { at: [0, -12, -1.6] }) }; });
@@ -626,12 +665,12 @@
     // the wheel throws light off its rim
     const v = SPIN().v(T); if (v > 0.8 && T < 112) { const D = trike(), q = trikeAt(T), J = bonesOf(D, q.pl, q.pose).frill, n = LITE ? 70 : 130, a0 = SPIN().at(T); lay(c, () => { c.lineCap = 'round'; for (const [k0, col] of [[0, '#ffd060'], [1, '#ff8ac0']]) { c.beginPath(); for (let i = k0; i < n; i += 2) { const life = 0.55 + 0.5 * noise(i), ph = T / life + noise(i + 50), u = frac(ph), born = T - u * life, a = noise(i * 3 + floor(ph)) * tau, r0 = 56, sp = 130 * unit(v / 9) * (0.6 + 0.7 * noise(i + 9)), pt = w => at3(J.at, q.pl.R, 1, [cos(a) * r0 - sin(a) * sp * w * life, sin(a) * r0 + cos(a) * sp * w * life - 120 * (w * life) ** 2, -6]); const A = P.proj(pt(u)), B1 = P.proj(pt(max(0, u - 0.09))); if (!A || !B1) continue; c.moveTo(B1[0], B1[1]); c.lineTo(A[0], A[1]); } c.strokeStyle = rgba(col, 0.75 * unit((v - 0.8) / 4)); const m = P.view(J.at); c.lineWidth = max(1, 2.6 * P.f / max(60, m[2])); c.stroke(); } }); }
     // dust where something heavy lands
-    for (const [t, x, z, s] of [[HOP.X[1], RX, RZ - 20, 1.1], [SLAM, LOCKP[0], LOCKP[2], 1.5]]) { const u = T - t; if (u < 0 || u > 2.4) continue; for (let i = 0; i < 16; i++) { const a = i / 16 * tau + t, r = (40 + 190 * (1 - Math.exp(-2 * u)) * (0.7 + 0.5 * noise(i))) * s, p = P.proj([x + cos(a) * r, 8 + 26 * u * noise(i + 4), z + sin(a) * r]); if (p && p[2] > 40) billow(c, dust()[i % 2], p[0], p[1], min(500, (20 + 26 * u) * s * P.f / p[2]), 0.42 * (1 - u / 2.4), i); } }
+    for (const [t, x, z, s] of [[HOP.X[1], RX, RZ - 20, 1.1], [SLAM, LOCKP[0], LOCKP[2], 1.5]]) { const u = T - t; if (u < 0 || u > 2.4) continue; for (let i = 0; i < 16; i++) { const a = i / 16 * tau + t, r = (40 + 190 * (1 - Math.exp(-2 * u)) * (0.7 + 0.5 * noise(i))) * s, p = P.proj([x + cos(a) * r, 8 + 26 * u * noise(i + 4), z + sin(a) * r]); if (p && p[2] > 40) billow(c, dust()[i % 2], p[0], p[1], min(500, (20 + 26 * u) * s * P.f / p[2]), 0.42 * (1 - u / 2.4) * unit((p[2] - 42) / 110), i); } }
   }
   // The front of the wave as it runs: dust lifted off the whole width of the street.
   function front(c, P, T) {
     const u = T - SLAM; if (u < 0.12 || u > 2.6) return; const r = WV * u, gone = 1 - rise(u, 1.8, 2.6);
-    for (const [back, n, size, high, a] of [[34, 11, 46, 30, 0.5], [0, 15, 40, 14, 0.62]]) for (let i = 0; i < n; i++) { const x = -215 + 430 * (i + 0.5) / n, dx = x - LOCKP[0], q = r - back; if (abs(dx) > q) continue; const z = LOCKP[2] - Math.sqrt(q * q - dx * dx), p = P.proj([x, high + 12 * noise(i + back), z]); if (p && p[2] > 50) billow(c, dust()[i % 2], p[0], p[1], min(360, (size + 16 * noise(i + 3)) * P.f / p[2]), a * unit((p[2] - 50) / 130) * unit((q - abs(dx)) / 45) * gone, i + u); }
+    for (const [back, n, size, high, a] of LITE ? [[34, 7, 62, 30, 0.56], [0, 11, 50, 14, 0.66]] : [[34, 11, 46, 30, 0.5], [0, 15, 40, 14, 0.62]]) for (let i = 0; i < n; i++) { const x = -215 + 430 * (i + 0.5) / n, dx = x - LOCKP[0], q = r - back; if (abs(dx) > q) continue; const z = LOCKP[2] - Math.sqrt(q * q - dx * dx), p = P.proj([x, high + 12 * noise(i + back), z]); if (p && p[2] > 50) billow(c, dust()[i % 2], p[0], p[1], min(360, (size + 16 * noise(i + 3)) * P.f / p[2]), a * unit((p[2] - 50) / 130) * unit((q - abs(dx)) / 45) * gone, i + u); }
   }
   function blow(c, P, T) { // sparks and bent light where the teeth meet the gold
     const u = T - SLAM; if (u < 0 || u > 1.3) return; const o = add(bootAt(T), [0, 8, -24]); lay(c, () => { for (const [k, col] of [[0, '#ffe08a'], [1, '#ff9a3a']]) { c.beginPath(); for (let i = k; i < (LITE ? 60 : 110); i += 2) { const a = noise(i) * tau, e = noise(i + 30) * 1.3 - 0.25, sp = 190 + 330 * noise(i + 60), pt = t => [o[0] + cos(a) * cos(e) * sp * t, max(2, o[1] + sin(e) * sp * t - 330 * t * t), o[2] + sin(a) * cos(e) * sp * t], A = P.proj(pt(u)), B1 = P.proj(pt(max(0, u - 0.05))); if (!A || !B1) continue; c.moveTo(B1[0], B1[1]); c.lineTo(A[0], A[1]); } const m = P.proj(o); c.strokeStyle = rgba(col, 0.9 * (1 - u / 1.3)); c.lineWidth = max(1, 2.2 * P.f / (m ? m[2] : 400)); c.stroke(); } });
@@ -673,22 +712,22 @@
     [92.4, M1([92.4, [140, 326, 470, 78, 392, 860, 760]], [94.3, [140, 332, 500, 84, 396, 860, 800]])],
     [94.3, M1([94.3, [-30, 150, -120, -106, 206, 130, 700]], [97.2, [-10, 170, -130, -90, 220, 150, 700]]), 60],
     [97.2, M1([97.2, [10, 236, 30, 0, 280, 470, 660]], [100.2, [6, 220, 40, 0, 262, 450, 680]]), 60],
-    [100.2, M1([100.2, [36, 60, 110, 4, 130, 340, 640]], [101.8, [34, 54, 120, 4, 90, 330, 660]], [ACT3, [20, 50, 110, 2, 130, 400, 640]]), 70],
+    [100.2, M1([100.2, [204, 130, 420, 0, 190, 420, 500]], [101.8, [200, 78, 424, 0, 110, 366, 500]], [ACT3, [204, 72, 424, 0, 130, 384, 490]]), 90],
     [ACT3, M1([ACT3, [40, 90, 60, 2, 170, 420, 640]], [106, [44, 130, 30, 0, 190, 480, 620]], [107.4, [46, 126, 40, 8, 170, 450, 620]], [110.6, [40, 140, 10, 10, 200, 440, 640]]), 50],
     [110.6, M1([110.6, [-196, 180, -40, 0, 210, 400, 760]], [113, [-190, 200, -10, 4, 270, 430, 800]]), 40],
     [113.4, M1([113.4, [20, 150, 70, -60, 170, 420, 540]], [114.8, [16, 210, 62, -40, 260, 430, 560]], [116.2, [12, 236, 56, -16, 290, 440, 580]]), 30],
     [116.6, M1([116.6, [226, 250, 190, 66, 220, 400, 520]], [118, [222, 300, 200, 60, 290, 430, 540]], [119.4, [216, 330, 210, 50, 320, 430, 560]]), 20],
     [121, M1([121, [-176, 470, 392, -50, 330, 400, 600]], [122.6, [-170, 490, 390, -40, 360, 400, 620]], [123.6, [-160, 528, 384, 6, 450, 444, 660]], [124.4, [-150, 540, 380, 14, 476, 452, 700]], [126.4, [-144, 536, 378, 14, 476, 452, 740]]), -110],
     [126.4, M1([126.4, [206, 220, 205, 0, 320, 440, 500]], [130, [196, 200, 232, 4, 330, 440, 510]]), 20],
-    [130, M1([130, [-130, 50, 190, 14, 150, 440, 640]], [131.6, [-130, 150, 150, 14, 290, 440, 640]], [133.4, [-100, 350, 110, 14, 410, 440, 680]], [134.6, [-90, 380, 60, 14, 410, 440, 680]])],
-    [134.6, M1([134.6, [-120, 226, -20, 8, 262, 450, 830]], [137.6, [-96, 216, 6, 10, 270, 450, 850]]), 20],
-    [137.6, M1([137.6, [-60, 120, 90, 6, 180, 420, 660]], [139.2, [-90, 60, 150, 2, 90, 380, 720]], [140.6, [-130, 46, 190, 0, 70, 370, 740]], [141.4, [-170, 46, 230, -10, 90, 390, 700]]), 130],
-    [141.4, M1([141.4, [-232, 46, 262, -26, 126, 356, 620]], [143.4, [-236, 36, 300, -28, 120, 350, 660]]), 130],
+    [130, M1([130, [-130, 50, 190, 10, 170, 440, 620]], [131.2, [-150, 200, 130, -10, 320, 440, 600]], [133.4, [-170, 330, 70, -40, 350, 420, 620]], [134.6, [-170, 330, 60, -40, 350, 420, 620]])],
+    [134.6, M1([134.6, [-130, 190, -60, -10, 330, 450, 720]], [137.6, [-104, 180, -30, -8, 340, 450, 740]]), 20],
+    [137.6, M1([137.6, [-150, 120, 60, 0, 190, 420, 640]], [139.2, [-140, 70, 110, 0, 130, 380, 640]], [140.6, [-130, 56, 130, 0, 120, 370, 640]], [141.4, [-120, 56, 110, 0, 160, 390, 640]]), 110],
+    [141.4, M1([141.4, [70, 50, 110, -40, 170, 390, 620]], [143.4, [52, 42, 130, -40, 150, 380, 640]]), 130],
     [143.5, M1([143.5, [40, 50, -66, 0, 200, 380, 740]], [145, [36, 46, -46, 0, 194, 380, 770]]), 130],
-    [145, M1([145, [-224, 30, 306, -28, 102, 348, 700]], [SLAM, [-212, 26, 316, -28, 92, 346, 740]], [WIDE, [-218, 26, 310, -28, 84, 348, 720]]), 40],
+    [145, M1([145, [6, 38, 110, -62, 118, 356, 720]], [SLAM, [-10, 34, 126, -58, 98, 358, 740]], [WIDE, [0, 34, 112, -48, 96, 358, 690]]), 170],
     [WIDE, M1([WIDE, [26, 48, -96, -16, 130, 330, 740]], [149.4, [22, 54, -124, -20, 126, 320, 740]], [151.6, [18, 56, -146, -24, 128, 320, 740]]), 170],
     [151.6, M1([151.6, [-36, 322, -1800, -16, 246, 300, 1640]], [156, [-26, 322, -1790, -15, 246, 300, 1700]], [160, [-22, 320, -1780, -15, 246, 300, 1700]]), 30],
-    [160, M1([160, [-112, 32, 196, 0, 62, 420, 780]], [165, [-100, 28, 206, -4, 54, 416, 820]], [167.4, [-96, 27, 212, -8, 50, 414, 840]], [170.6, [-88, 26, 238, -16, 44, 414, 860]], [END, [-88, 26, 239, -16, 44, 414, 860]]), 290]
+    [160, M1([160, [-112, 34, 200, -46, 70, 420, 760]], [165, [-98, 30, 208, -44, 66, 416, 800]], [167.4, [-90, 29, 214, -44, 64, 414, 820]], [170.6, [-78, 28, 228, -46, 60, 414, 840]], [END, [-78, 28, 229, -46, 60, 414, 840]]), 290]
   ];
   function shotAt(T, X, Y) {
     let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const v = s[1](T), tall = Y >= X, hit = since(v[0], v[2], T), jolt = (T > SLAM && T < 151.6 && hit > 0 ? 17 * Math.exp(-3.4 * hit) * sin(hit * 30) * (T < WIDE ? 1.5 : 1) : 0) + 7 * thud(T, HOP.X[1], 0.7) + 4 * (thud(T, 69.2, 0.5) + thud(T, HOP.S[1], 0.4) + thud(T, HOP.T[1], 0.4) + thud(T, HOP.P[1], 0.4)) + (T > 151.6 && T < 160 ? 9 * Math.exp(-2.6 * max(0, T - ROOFT)) * (T > ROOFT ? sin((T - ROOFT) * 24) : 0) : 0);
@@ -721,7 +760,7 @@
     quad(c, P, [[-9000, 0, -1300], [-9000, 0, 9000], [9000, 0, 9000], [9000, 0, -1300]], q => downFade(c, q, '#5a2c58', '#1c1230')); lay(c, () => { const p = P.proj([0, 30, 300]); if (p) { c.save(); c.translate(p[0], p[1]); c.scale(1, 0.34); glow(c, 0, 0, 620 * P.f / p[2] * 1.5, '#ff9a4a', 0.55); c.restore(); } });
     quad(c, P, [[-120, 1, -900], [-120, 1, 900], [120, 1, 900], [120, 1, -900]], q => downFade(c, q, '#ffca7a', '#d8703e'));
     { const m = farPoint(P, -0.1, 0.2); if (m) { lay(c, () => glow(c, m[0], m[1], 330, '#c8b8ff', 0.35)); disc(c, m[0], m[1], 62, '#f4ead2'); disc(c, m[0] - 18, m[1] - 12, 13, '#e0d2bc'); disc(c, m[0] + 20, m[1] + 18, 9, '#e4d6c0'); disc(c, m[0] + 14, m[1] - 26, 6, '#e0d2bc'); } }
-    let robotIn = false; const bot = () => { const J = rigM().solve({ x: RX, z: RZ }, secondPose(T)), l = [], look = steel(); for (const b in rigM().bones) l.push(...faces(c, P, rigM().bones[b], { at: J[b].at, R: J[b].R }, B, { look })); l.push(...faces(c, P, wingM(), { at: J.chest.at, R: J.chest.R }, B, { look })); const D = rex(), U = bonesOf(D, mounted(J, 1), { body: [TILT, 0, 0], tail: [-0.95, 0.3 * sin(T * 2), 0] }), u = T < SLAM2 ? rise(T, 152, 153.4) : 1 - rise(T, SLAM2 + 0.8, SLAM2 + 2), FJ = J.footL, bt = at3(FJ.at, FJ.R, 1, [0, -3, -10]), R = turn(0.1 + 0.3 * (T < SLAM2 ? rise(T, 153.6, 155) : 0), -HY, -0.05); U.head = { at: add(headFor(bt, R, MOUTHL), [0, 50 * (1 - u), -60 * (1 - u)]), R, scale: XS }; U.jaw = { at: at3(U.head.at, R, XS, D.bones.jaw[1]), R: mul(R, turn(T < SLAM2 ? -0.5 - 0.7 * rise(T, 153.6, 155) : -0.56, 0, 0)), scale: XS }; bodyFaces(l, c, P, B, D, U); l.push(...faces(c, P, bellows(U, -0.9), {}, B, { look: D.look })); paint(l); };
+    let robotIn = false; const bot = () => { const J = rigM().solve({ x: RX, z: RZ, yaw: YAW2 }, secondPose(T)), l = [], look = steel(); l.push(...faces(c, P, wingM(), { at: J.chest.at, R: J.chest.R }, B, { look })); const D = rex(), Y2 = turn(0, YAW2, 0), f = app(Y2, norm([-0.3, -0.6, 0.75])), R = faceR(f, app(Y2, [-0.2, 0.78, 0.6])), FJ = J.footL, bt = at3(FJ.at, FJ.R, 1, [0, -3, -10]), open = rise(T, 153.4, 155) * (T < SLAM2 - 0.06 ? 1 : 0), H = headOn(J, { u: T < SLAM2 ? rise(T, 151.8, 153.2) : 1 - rise(T, SLAM2 + 0.8, SLAM2 + 2), W: add(sub(bt, app(R, mul3([0, -9, -74], HS))), f, -30 * open), R }, T < SLAM2 ? -0.3 - 0.8 * open : -0.4, app(Y2, [-0.5, 0.5, -0.7])); for (const b in rigM().bones) if (b !== 'handR') l.push(...faces(c, P, rigM().bones[b], { at: J[b].at, R: J[b].R }, B, { look })); headFaces(l, c, P, B, J, H); paint(l); };
     const ring = T - SLAM2; for (const q of CITY()) { if (!robotIn && q.z < RZ) { robotIn = true; avenueLamps(c, P, T, 1); bot(); } cityBox(c, P, q, rtoss(q.x, q.z, T, 46), T); }
     if (ring > 0 && ring < 3) for (let i = 0; i < (LITE ? 150 : 260); i++) { const a = noise(i) * tau, r = 40 + 260 * noise(i + 9) * (1 - Math.exp(-2 * ring)), h = 90 + 300 * noise(i + 20), t = ring / (1.5 + noise(i + 30)); if (t > 1) continue; const p = P.proj([RX + cos(a) * r, 4 * h * t * (1 - t) + 10, RZ - 60 + sin(a) * r]); if (!p) continue; const s = max(1.2, 9 * P.f / p[2]); c.fillStyle = CONF[i % 7]; c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s * 0.7); }
     // the roof with the line of washing, and who sleeps on its edge
@@ -733,7 +772,8 @@
     const H = s => P.proj(at3(cat, pl.R, 1, [7 + s * 4.6, 9.6, -28.4])); for (const s of sides) { const e = H(s); if (!e) continue; const k = P.f / e[2]; c.beginPath(); c.arc(e[0], e[1] - 1.2 * k, 2 * k, 0.15 * PI, 0.85 * PI); c.strokeStyle = '#4a2410'; c.lineWidth = max(1.2, 0.9 * k); c.stroke(); }
     if (T > ROOFT + 0.5) for (let i = 0; i < 26; i++) { const t = T - ROOFT - 0.5 - 1.2 * noise(i), x = -160 + 330 * noise(i + 3), y = 420 - 70 * t; if (t < 0 || y < 233) { if (t > 0 && abs(x) < 170) { const p = P.proj([x, 232, rz - 40 * noise(i + 8)]); if (p) { const s = 2.6 * P.f / p[2]; c.fillStyle = CONF[i % 7]; c.fillRect(p[0] - s, p[1] - s * 0.3, 2 * s, s * 0.6); } } continue; } const p = P.proj([x + 8 * sin(t * 3 + i), y, rz - 40 * noise(i + 8)]); if (p) { const s = 2.6 * P.f / p[2], f = abs(cos(t * 5 + i)); c.fillStyle = CONF[i % 7]; c.fillRect(p[0] - s, p[1] - s * f, 2 * s, 2 * s * f); } }
   }
-  const secondPose = T => { const ft = rise(T, 151, 152) * (T < SLAM2 ? 1 : 1 - snap(T, SLAM2, 0.06)); return { legL: [0.62 * ft, 0, 0.1 * ft], shinL: [-0.72 * ft, 0, 0], armR: [0.2, 0, -0.15 - 0.6 * ft], armL: [0.2, 0, 0.15 + 0.6 * ft], foreL: [0.35, 0, 0], foreR: [0.35, 0, 0], head: [-0.35, 0, 0] }; };
+  const YAW2 = -1.05; // it has turned to the other boot, so the city sees it from the side
+  const secondPose = T => { const ft = rise(T, 151, 152) * (T < SLAM2 ? 1 : 1 - snap(T, SLAM2, 0.06)), bd = rise(T, 151, 152.6) * (1 - rise(T, SLAM2 + 1, SLAM2 + 2.4)), q = Math.acos(1 - 0.38 * bd); return { legR: [q, 0, 0], shinR: [-2 * q, 0, 0], footR: [q, 0, 0], legL: [lerp(q, 1.6, ft), 0, 0.06 * ft], shinL: [lerp(-2 * q, -1.75, ft), 0, 0], footL: [lerp(q, 0.15, ft), 0, 0], chest: [-0.9 * bd, 0.3 * bd, 0.14 * bd], armR: [1.35, 0, -0.2], foreR: [0.35, 0, 0], armL: [0.3, 0, 0.3 + 0.5 * bd], foreL: [0.5, 0, 0], head: [-0.2, 0, 0] }; };
   function avenueLamps(c, P, T, on) { const L = []; for (let z = -860; z <= 880; z += 110) for (let i = 0; i < 9; i++) { const x = -150 + i * 37.5; L.push([x, 150 - 40 * (1 - (x / 150) ** 2) + rtoss(x, z, T, 40), z, i]); } LCOL.forEach((col, k) => bulbs(c, P, L.filter(v => (v[3] + round(v[2] / 110)) % 5 === (k + 5) % 5), v => v, col, on, 0, 5)); }
   function cityBox(c, P, b, hop, T) {
     const v = P.view([b.x, 60, b.z]); if (v[2] < 60 || abs(v[0]) > v[2] * seen.x1 / P.f + 160) return; const far = unit((v[2] - 500) / 3000), hz = '#4a2a60', near = unit(1 - hypot(b.x, b.z - 200) / 900), w1 = tint(tint(deep(b.col, 0.66), '#d8703e', 0.25 * near), hz, far * 0.75), x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, h = b.h;
@@ -741,14 +781,15 @@
     const k = P.f / v[2] * 20; if (k < 3) return; c.beginPath(); for (let i = 0; i < 4; i++) for (let y = 16; y < h - 16; y += 28) { if (noise(b.n * 3 + i * 7 + y) < 0.45) continue; const xa = x0 + (i + 0.3) * b.w / 4, q = [[xa, y + hop, z0], [xa + b.w / 9, y + hop, z0], [xa + b.w / 9, y + 14 + hop, z0], [xa, y + 14 + hop, z0]].map(p => P.proj(p)); if (q.some(p => !p)) continue; trace(c, q); c.closePath(); } c.fillStyle = tint('#ffcf84', hz, far * 0.5); c.fill();
   }
   // ---- Morning. Someone sweeps, past a boot with tooth marks in its gold. ----
-  const SNORE = 169.2, restPose = { body: [-0.85, -0.75, 0], tail: [-0.15, 0.2, 0], tip: [-0.1, 0.4, 0] };
+  const SNORE = 169.2; // the robot has gone to sleep where it crouched, with its jaws on the street beside it
+  const SLEEP = { legL: [0.6, 0, 0.04], legR: [0.6, 0, -0.02], shinL: [-1.2, 0, 0], shinR: [-1.2, 0, 0], footL: [0.6, 0, -0.04], footR: [0.6, 0, 0.02], head: [0.1, 0.25, -0.15], armL: [1.05, 0, 0.12], foreL: [0.25, 0, 0], armR: [1.05, 0, -0.1] }, NAP = br => ({ ...SLEEP, chest: [-1.12 + 0.03 * br, 0.06, -0.22] });
   const broomM = lazy(() => join(tube([[0, 0, 0], [0, 30, 0]], 0.7, 6, mats.matte('#c89a5a')), ...list(7, i => move(box(1.5, 8, 2, mats.matte(i % 2 ? '#e0b85a' : '#c89a40')), { at: [-4.5 + 1.5 * i, -3.6, 0], turn: [0, 0, (i - 3) * 0.07] }))));
   const sweepU = T => T < SNORE - 1.2 ? T : SNORE - 1.2, SWP = T => { const u = rise(T, 160, 167.6); return [lerp(40, -66, u), lerp(336, 352, u)]; };
   function morning(out, c, P, B, L, T) {
-    const J = rigM().solve({ x: RX, z: RZ }, {}), l = [], look = steel(); dark(c, P, RX + 60, RZ + 20, 260, 90, 0.34); leftovers(c, P, T);
-    for (const b in rigM().bones) l.push(...faces(c, P, rigM().bones[b], { at: J[b].at, R: J[b].R }, B, { look })); for (const s of ['R', 'L']) { const q = J['foot' + s]; for (const i of [0, 1]) l.push(...faces(c, P, s === 'R' ? bandM(i, 1) : bandL(i), { at: q.at, R: q.R }, B)); } out.push({ d: away(P, [RX, 60, RZ]), draw: () => paint(l) });
-    // the last float sleeps with its chin on the street
-    const D = rex(), br = 0.5 + 0.5 * sin((T - SNORE + 1.1) * 1.9), U = bonesOf(D, mounted(J, 1), restPose), HR = turn(0.02 - 0.03 * br, 1.25, 0), ha = [134, 20 + 1.6 * br, 362]; U.head = { at: ha, R: HR, scale: XS }; U.jaw = { at: at3(ha, HR, XS, D.bones.jaw[1]), R: mul(HR, turn(-0.1 - 0.05 * br, 0, 0)), scale: XS }; const l2 = []; bodyFaces(l2, c, P, B, D, U); l2.push(...faces(c, P, bellows(U), {}, B, { look: D.look })); eyesOf(l2, c, P, D, U, { open: 0.02, on: 0.4, halo: 0 }); bulbsOf(l2, c, P, D, U, 0); dark(c, P, ha[0] - 30, ha[2] - 60, 80, 90, 0.4); out.push({ d: away(P, [60, 60, 300]), draw: () => paint(l2) });
+    const br = 0.5 + 0.5 * sin((T - SNORE + 1.1) * 1.9), J = rigM().solve({ x: RX, z: RZ }, NAP(br)), HR = faceR([-0.04, -0.9, 0.12 + 0.03 * br], [0.35, 0.1, -0.95]), H = headOn(J, { u: 1, W: [-124, 102 + 2.5 * br, 366], R: HR }, -0.12 - 0.06 * br), l = [], look = steel(); dark(c, P, RX + 60, RZ + 20, 260, 90, 0.34); leftovers(c, P, T);
+    for (const b in rigM().bones) if (b !== 'handR') l.push(...faces(c, P, rigM().bones[b], { at: J[b].at, R: J[b].R }, B, { look })); for (const s of ['R', 'L']) { const q = J['foot' + s]; for (const i of [0, 1]) l.push(...faces(c, P, s === 'R' ? bandM(i, 1) : bandL(i), { at: q.at, R: q.R }, B)); } out.push({ d: away(P, [RX, 60, RZ]), draw: () => paint(l) });
+    // the jaws sleep with their chin on the street
+    const l2 = []; headFaces(l2, c, P, B, J, H); eyesOf(l2, c, P, rex(), H, { open: 0.02, on: 0.4, halo: 0 }); dark(c, P, H.head.at[0], H.head.at[2], 46, 44, 0.45); out.push({ d: away(P, at3(H.head.at, HR, 1, [0, 0, -60])), draw: () => paint(l2) });
     const [x, z] = SWP(T), sw = T < 167.8 ? sin(T * 3.4) : 0, stop = rise(T, 167.6, 168.3), blown = rise(T, SNORE + 0.5, SNORE + 1.1), pl = { x, z, yaw: lerp(1.25, 0.2, stop), scale: CREWPS }, pose = { chest: [0.3 - 0.25 * stop + 0.1 * blown, 0.22 * sw, 0], head: [0.1 + 0.1 * stop - 0.4 * blown, 0.5 * stop * (1 - blown), 0], armL: [0.95 - 0.2 * stop, 0.3 * sw, -0.1], foreL: [0.9, 0, -0.5], armR: [0.7, 0.3 * sw, -0.1], foreR: [1.2, 0, 0.3], legL: [0.12 + 0.18 * sin(T * 1.7) * (1 - stop), 0, 0.08], legR: [-0.1 - 0.18 * sin(T * 1.7) * (1 - stop), 0, -0.08] };
     dark(c, P, x + 8, z + 3, 17, 7, 0.45); worker(out, c, P, L, T, 1, pl, pose); const hL = handAt(1, pl, pose, 'L'), hR = handAt(1, pl, pose, 'R'), fw = app(turn(0, pl.yaw, 0), [0.25 * sw * 0 + sw * 0.6, 0, -1]), foot1 = add([x, 1, z], mul3(fw, 15)), up = norm(sub(mid(hL, hR, 0.5), foot1)), s1 = norm(cross(up, fw)), f1 = cross(s1, up), R = [s1[0], up[0], f1[0], s1[1], up[1], f1[1], s1[2], up[2], f1[2]]; out.push({ d: away(P, [x, 12, z]) - 4, draw: () => paint(faces(c, P, broomM(), { at: add(foot1, up, 6), R }, B)) });
   }
