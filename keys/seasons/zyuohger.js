@@ -451,13 +451,13 @@
 
   // ---- The robot out there. It is the bay's own, with the parts it has by now. ----
   const BODY = lazy(() => model.robot(36)), EYE = lazy(() => model.over(model.robot([37]), 14)), RLOOK = lazy(() => model.robotLook());
-  // On a phone it is painted four times a second and laid in between: it stands still, and only the camera drifts.
+  // On a phone its picture is kept and laid in again, a little bigger or smaller: it stands still, and only the camera drifts.
   let still = null;
   function giant(b, X, Y, o = {}) {
-    if (!LITE || fineness > 0.85) return giant1(b, X, Y, o);
-    const A = proj(add(BOT, [0, 235, 0])), B = proj(BOT), key = floor(clock * (clock < 118 ? 10 : 6)) + (o.lens ? 0.5 : 0); if (!A || !B) return giant1(b, X, Y, o);
-    if (!still || still.key !== key || still.X !== X) { const cv = still?.X === X ? still.cv : document.createElement('canvas'), k = b.canvas.width / (2 * X); if (still?.X !== X) { cv.width = b.canvas.width; cv.height = b.canvas.height; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); g.lineCap = g.lineJoin = 'round'; giant1(g, X, Y, o); still = { key, X, cv, A, B }; }
-    const s = hypot(A[0] - B[0], A[1] - B[1]) / hypot(still.A[0] - still.B[0], still.A[1] - still.B[1]); b.save(); b.translate(B[0], B[1]); b.scale(s, s); b.translate(-still.B[0], -still.B[1]); b.drawImage(still.cv, -X, -Y, 2 * X, 2 * Y); b.restore();
+    if (!LITE) return giant1(b, X, Y, o);
+    const A = proj(add(BOT, [0, 235, 0])), B = proj(BOT); if (!A || !B) return giant1(b, X, Y, o); const high = hypot(A[0] - B[0], A[1] - B[1]), lens = o.lens ? 1 : 0;
+    if (!still || still.X !== X || still.lens !== lens || abs(high / still.high - 1) > 0.05 || abs(clock - still.T) > 1.6) { const cv = still?.X === X ? still.cv : document.createElement('canvas'), k = b.canvas.width / (2 * X); if (still?.X !== X) { cv.width = b.canvas.width; cv.height = b.canvas.height; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); g.lineCap = g.lineJoin = 'round'; giant1(g, X, Y, { lens }); still = { X, cv, B, high, lens, T: clock }; }
+    const s = high / still.high; b.save(); b.globalAlpha = o.dim ?? 1; b.translate(B[0], B[1]); b.scale(s, s); b.translate(-still.B[0], -still.B[1]); b.drawImage(still.cv, -X, -Y, 2 * X, 2 * Y); b.restore();
   }
   function giant1(b, X, Y, { lens = 0, dim = 1 } = {}) {
     const d = cam.w, P = space.aim(cam.pos, add(cam.pos, d), 0, { f: cam.f, near: 2 }), L = model.lamps({ sun: { dir: SUN, col: '#fff0d8', power: 1.15 * dim }, sky: '#8fb4ff', ground: '#3a3560', amb: 0.34 * dim, rim: '#bfe0ff', env: 0.8 }), px = cam.k, place = { at: BOT, turn: [0, PI, 0], scale: BOTK }, o = { look: RLOOK(), lean: { x0: -X, y0: -Y, x1: X, y1: Y, px } };
