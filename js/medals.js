@@ -11,7 +11,8 @@ const INK = '#17100b', { sin, cos, PI, max, min, hypot, atan2, exp, sqrt, abs, f
 const brass = (g, r = 90) => fade(g, -r, -r, r, r, ...BRASS), part = (t, a, b) => clamp((t - a) / (b - a), 0, 1), soft = (t, a, b) => ease(part(t, a, b));
 const ring = (n, r, turn = 0) => Array.from({ length: n }, (_, i) => { const a = turn + i * tau / n, q = typeof r === 'function' ? r(i) : r; return [cos(a) * q, sin(a) * q]; });
 const trace = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
-const adding = (g, f) => { g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
+let plain = false; // for its shadow on the wall a medal is drawn without its light
+const adding = (g, f) => { if (plain) return; g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
 const ball = (g, x, y, r, ...cols) => { const s = g.createRadialGradient(x - r * 0.32, y - r * 0.36, r * 0.08, x, y, r * 1.04); cols.forEach((c, i) => s.addColorStop([0, 0.42, 1][i], c)); return s; };
 // The plate behind: path(g) makes its outline, which the brass rim runs along; then enamel in cols, darker towards the edge.
 function plate(g, path, w, cols, inside) {
@@ -196,6 +197,7 @@ function bioman(g, t) {
   const look = [(1 - us) * 0.34 + us * -0.06, (1 - us) * 0.95 + us * 0.06]; eye(g, ex, ey, 39, look, shut(s), t);
 }
 
+// By the season's id. To add one: its drawing above, and a line here saying what it is.
 export const MEDAL = {
   denziman: { what: 'The bulb that the last spark hopped into', draw: denziman },
   sunvulcan: { what: 'The forge island at dawn, with every mirror on the sun', draw: sunvulcan },
@@ -203,3 +205,5 @@ export const MEDAL = {
   dynaman: { what: 'The footprint in the quarry, and the atom pressed into it', draw: dynaman },
   bioman: { what: 'The little brass eye, minding its flower', draw: bioman },
 };
+
+export function drawMedal(g, id, t = 0, shadow = false) { plain = shadow; g.lineCap = g.lineJoin = 'round'; MEDAL[id].draw(g, t); plain = false; }
