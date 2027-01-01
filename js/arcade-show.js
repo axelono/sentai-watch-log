@@ -7,12 +7,12 @@
 import { make, press, still } from './dom.js';
 import { clamp, lerp, tau, noise, deep, line, disc, glow } from './base/engine.js';
 import { STAGES } from './base/looks.js';
-import { ARCADE, GLASS, LOOSE, MOUTH, PARTS, SHOE, glassAt, handBack, handFront, lever, onGlass, paintCart, paintFoot, paintLamps, paintSet, paintTop, shoeBack, shoeFront, shoeX } from './arcade-art.js';
+import { ARCADE, GLASS, LOOSE, MOUTH, PARTS, SHOE, glassAt, handBack, handFront, lever, onGlass, paintCart, paintFoot, paintLamps, paintSet, paintTop, shoeAt, shoeBack, shoeFront, shoeMiddle, shoeTall } from './arcade-art.js';
 
 const PI = Math.PI, at = (t, a, b) => clamp((t - a) / (b - a), 0, 1), ease = u => u * u * (3 - 2 * u), out = u => 1 - (1 - u) ** 3, dpr = () => Math.min(2, window.devicePixelRatio || 1);
-// When things happen, in seconds after the hand sets off. APPROACH is how long stepping up to it takes; the hand needn't wait for the end of that.
+// When things happen, in seconds after the hand sets off. It lets go of the cartridge once that is stuck halfway (off), comes down on top of it (on) and pushes. APPROACH is how long stepping up to it takes; the hand needn't wait for the end of that.
 const APPROACH = 0.62, HEAD_START = 0.3;
-const T = { there: 0.32, held: 0.46, up: 0.66, mouth: 0.9, puff: 0.96, blown: 1.3, over: 1.72, touch: 1.84, stuck: 1.96, push: 2.06, click: 2.15, gone: 2.62, warm: 2.3, picture: 2.78, end: 3.4 };
+const T = { there: 0.32, held: 0.46, up: 0.66, mouth: 0.9, puff: 0.96, blown: 1.3, over: 1.72, touch: 1.84, stuck: 1.94, off: 2.06, on: 2.2, click: 2.3, rest: 2.42, gone: 2.78, warm: 2.45, picture: 2.92, end: 3.54 };
 const OUT = { back: 0.42, dark: 0.54, pop: 0.4, box: 0.98, home: 1.36 }; // the way out
 
 // room: { view, scroll, cabinet() its button, lit(k, draw, bright) a layer of it in the light of the lamps, demo the picture on it, closed() }
@@ -34,9 +34,9 @@ export function openArcade(games, stage, room) {
     const k = K * dpr(), q = boxed() * dpr() * 1.1, flat = ([x0, y0, x1, y1], draw) => { const pic = make('canvas'), c = pic.getContext('2d'); pic.width = Math.ceil((x1 - x0) * q); pic.height = Math.ceil((y1 - y0) * q); c.lineCap = c.lineJoin = 'round'; c.scale(q, q); c.translate(-x0, -y0); draw(c); return [pic, x0, y0, x1 - x0, y1 - y0]; };
     const dim = ([pic, ...box]) => { const dark = make('canvas'), c = dark.getContext('2d'); dark.width = pic.width; dark.height = pic.height; c.drawImage(pic, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(24,9,3,.5)'; c.fillRect(0, 0, dark.width, dark.height); return [dark, ...box]; }, both = p => [p, dim(p)];
     layers = { foot: room.lit(k, c => paintFoot(c, stage), c => paintLamps(c, stage)), set: room.lit(k, c => paintSet(c, stage)), top: room.lit(k, c => paintTop(c, stage)) };
-    shoes = { back: both(flat([-112, -36, 112, 4], shoeBack)), front: both(flat([-122, -3, 122, 76], shoeFront)), carts: games.map(entry => both(flat([-33, -39, 33, 39], c => paintCart(c, entry)))) };
+    shoes = { back: both(flat([-112, -70, 112, 4], c => shoeBack(c, games.length))), middle: both(flat([-108, -42, 108, 4], shoeMiddle)), front: both(flat([-122, -3, 122, 76], shoeFront)), carts: games.map(entry => both(flat([-33, -39, 33, 39], c => paintCart(c, entry)))) };
   }
-  const boxed = () => Math.min(W / (SHOE.w + 14), H * 0.38 / 116, 2.1); // the size of the box once it is in front of us
+  const boxed = () => Math.min(W / (SHOE.w + 14), H * (games.length > SHOE.row ? 0.47 : 0.38) / shoeTall(games.length), 2.1); // the size of the box once it is in front of us
   const zoom = () => Z ** near, shift = () => room.scroll.scrollLeft - from;
   const place = (x, y) => { const s = zoom(); return [F[0] + (X0 - shift() + x * S - F[0]) * s, F[1] + (Y0 + y * S - F[1]) * s]; }; // from the cabinet's units to the page
   const camera = () => { const s = zoom(); return `matrix(${s},0,0,${s},${F[0] * (1 - s)},${F[1] * (1 - s)})`; }; // the same for the room behind
@@ -52,15 +52,18 @@ export function openArcade(games, stage, room) {
   const cartAt = (p, paint) => { g.save(); pen(p.x, p.y, p.q, p.a); paint(); g.restore(); };
   // Where the cartridge is: in its place in the box, at somebody's mouth, over the slot, or in it.
   function cartPose(t, b) {
-    const i = games.indexOf(chosen), u = K, q = MOUTH * 0.94 / 60 * u, [sx, sy] = place(PARTS[stage].slot.x, PARTS[stage].slot.y), inBox = { x: b.x + shoeX(i, games.length) * b.q, y: b.y + (SHOE.stand - 11 * lift[i]) * b.q, q: b.q }, up = { ...inBox, y: inBox.y - 30 * b.q }, Q = Math.min(boxed() * 1.12, W / 190), mouth = { x: W * 0.5 - 24 * Q, y: Math.min(H * 0.62, H - 70 * Q), q: Q }, slot = d => ({ x: sx, y: sy - 36 * q + d * u, q });
+    const i = games.indexOf(chosen), spot = shoeAt(i, games.length), u = K, q = MOUTH * 0.94 / 60 * u, [sx, sy] = place(PARTS[stage].slot.x, PARTS[stage].slot.y), inBox = { x: b.x + spot.x * b.q, y: b.y + (spot.y - 11 * lift[i]) * b.q, q: b.q }, up = { ...inBox, y: inBox.y - 34 * b.q }, Q = Math.min(boxed() * 1.12, W / 190), mouth = { x: W * 0.5 - 24 * Q, y: Math.min(H * 0.62, H - 70 * Q), q: Q }, slot = d => ({ x: sx, y: sy - 36 * q + d * u, q });
     const mix = (a, c, v, high = 0) => ({ x: lerp(a.x, c.x, v), y: lerp(a.y, c.y, v) - high * Math.sin(PI * v), q: lerp(a.q, c.q, v) });
-    let p = t < T.up ? mix(inBox, up, ease(at(t, T.held, T.up))) : t < T.blown ? mix(up, mouth, ease(at(t, T.up, T.mouth))) : t < T.over ? mix(mouth, slot(-10), ease(at(t, T.blown, T.over)), 20 * u / 2) : t < T.touch ? mix(slot(-10), slot(0), at(t, T.over, T.touch) ** 1.6) : t < T.push ? slot(8 * out(at(t, T.touch, T.stuck))) : slot(lerp(8, 27, at(t, T.push, T.click) ** 2));
-    p.pitch = 0.95 * ease(at(t, T.up + 0.04, T.mouth)) * (1 - ease(at(t, T.blown, T.over - 0.1))); p.a = 0.07 * Math.sin(PI * at(t, T.up, T.blown)) - 0.1 * Math.sin(PI * at(t, T.blown, T.over)) + 0.035 * Math.sin(at(t, T.stuck, T.push) * tau) * (t < T.push); if (t > T.puff && t < T.blown) p.y += 1.6 * Math.sin((t - T.puff) * 60) * (1 - at(t, T.puff, T.blown)); return p;
+    let p = t < T.up ? mix(inBox, up, ease(at(t, T.held, T.up))) : t < T.blown ? mix(up, mouth, ease(at(t, T.up, T.mouth))) : t < T.over ? mix(mouth, slot(-10), ease(at(t, T.blown, T.over)), 20 * u / 2) : t < T.touch ? mix(slot(-10), slot(0), at(t, T.over, T.touch) ** 1.6) : t < T.on ? slot(9 * out(at(t, T.touch, T.stuck))) : slot(lerp(9, 27, at(t, T.on, T.click) ** 2));
+    p.pitch = 0.95 * ease(at(t, T.up + 0.04, T.mouth)) * (1 - ease(at(t, T.blown, T.over - 0.1))); p.a = 0.07 * Math.sin(PI * at(t, T.up, T.blown)) - 0.1 * Math.sin(PI * at(t, T.blown, T.over)) + 0.03 * Math.sin(at(t, T.touch, T.off) * tau) * (t < T.off); if (t > T.puff && t < T.blown) p.y += 1.6 * Math.sin((t - T.puff) * 60) * (1 - at(t, T.puff, T.blown)); return p;
   }
-  // The hand on it: it comes in from below on the right and leaves the way it came.
+  // The hand on it: it comes in from below on the right and leaves the way it came. In between it lets go, turns over and
+  // comes down on the top edge with two fingers; it has changed its pose while it was clear of the cartridge.
   function grip(t, p) {
-    const come = 1 - out(at(t, 0, T.there)), go = ease(at(t, T.click + 0.1, T.gone)), dx = 210 * come + 250 * go, dy = 150 * come + 120 * go - 26 * Math.sin(PI * clamp(go * 1.4, 0, 1)), x = p.x + dx * p.q, y = p.y + dy * p.q; // the arm runs on until it is out of the picture
-    const far = Math.max(1, Math.min((W + 60 - x) / (0.72 * p.q), (H + 60 - y) / p.q) / 200), c = Math.cos(-p.a), s = Math.sin(-p.a), ex = 0.72 * 200 * far + 30, ey = 200 * far; return { x, y, q: p.q, a: p.a, hand: { open: Math.max(1 - ease(at(t, T.there - 0.06, T.held)), 0.7 * ease(at(t, T.click + 0.08, T.click + 0.3))), tuck: ease(at(t, T.stuck - 0.06, T.push)) * (1 - ease(at(t, T.click + 0.1, T.gone))), to: [ex * c - ey * s, ex * s + ey * c], sleeve: era.suits[0] } };
+    const come = 1 - out(at(t, 0, T.there)), off = ease(at(t, T.stuck, T.off)), on = at(t, T.off, T.on) ** 1.7, go = ease(at(t, T.rest, T.gone)), press = t >= T.off, clear = press ? 1 - on : off;
+    const dx = 210 * come + 30 * clear + 250 * go, dy = 150 * come - 30 * clear * (press ? 1 : 0.4) + 110 * go - 34 * Math.sin(PI * clamp(go * 1.5, 0, 1)), x = p.x + dx * p.q, y = p.y + dy * p.q, a = p.a + (press ? 0.16 * (1 - on) : 0.1 * off);
+    const far = Math.max(1, Math.min((W + 60 - x) / (0.72 * p.q), (H + 60 - y) / p.q) / 200), c = Math.cos(-a), s = Math.sin(-a), ex = 0.72 * 200 * far + 30, ey = 200 * far; // the arm runs on until it is out of the picture
+    return { x, y, q: p.q, a, hand: { press, open: Math.max(1 - ease(at(t, T.there - 0.06, T.held)), off), to: [ex * c - ey * s, ex * s + ey * c], sleeve: era.suits[0] } };
   }
   const shaken = t => { const u = t - T.click; return u < 0 || u > 1.3 ? 0 : Math.exp(-4.6 * u) * Math.sin(u * 27); };
   function dust(t, t0, lasts, n, paint) { const u = (t - t0) / lasts; if (u <= 0 || u >= 1) return; const d = dpr(); g.save(); g.setTransform(d, 0, 0, d, 0, 0); for (let i = 0; i < n; i++) paint(i, u); g.restore(); g.globalAlpha = 1; }
@@ -72,21 +75,23 @@ export function openArcade(games, stage, room) {
     // the cabinet, and the picture on the glass
     rock(1); blit(layers.foot); if (stage < 2) { g.translate(70, -113); g.rotate(-0.05 * loose * hit); g.translate(-70, 113 - 3.4 * loose * Math.abs(hit)); } blit(layers.set); // the set hops on its bricks
     const off = leaving ? 1 - at(way, OUT.box, OUT.home - 0.06) : at(t, T.touch, T.touch + 0.2), warm = leaving ? 1 - at(way, OUT.back, OUT.dark) : at(t, T.warm, T.picture); onGlass(g, stage, c => { c.beginPath(); c.roundRect(0, 0, GLASS.w, GLASS.h, 7); c.clip(); if (off < 1) { c.globalAlpha = 1 - off; c.drawImage(room.demo, 0, 0, GLASS.w, GLASS.h); c.globalAlpha = 1; } if (warm > 0) { c.fillStyle = `rgba(15,32,32,${0.9 * warm})`; c.fillRect(0, 0, GLASS.w, GLASS.h); c.globalCompositeOperation = 'lighter'; glow(c, GLASS.w / 2, GLASS.h / 2, 30 + 40 * warm, '#8fd8c0', 0.2 * ease(warm)); c.globalCompositeOperation = 'source-over'; } });
-    rock(1); blit(layers.top); lever(g, leaving ? 1 - at(way, OUT.pop - 0.03, OUT.pop + 0.03) : at(t, T.push + 0.03, T.click), leaving ? +inside : at(t, T.click, T.click + 0.15));
+    rock(1); blit(layers.top); lever(g, leaving ? 1 - at(way, OUT.pop - 0.03, OUT.pop + 0.03) : at(t, T.on + 0.02, T.click), leaving ? +inside : at(t, T.click, T.click + 0.15));
     if (warm > 0) { g.globalCompositeOperation = 'lighter'; const [x, y] = glassAt(stage); glow(g, x, y + 40, 92, '#8fd8c0', 0.13 * warm); g.globalCompositeOperation = 'source-over'; }
     // the cartridge that is in the slot, when nobody holds it
     const held = chosen && !leaving && t >= 0, p = held ? cartPose(t, b) : null, [sx, sy] = place(PARTS[stage].slot.x, PARTS[stage].slot.y), q = MOUTH * 0.94 / 60 * s;
     if (leaving && chosen && inside) cut(sy, () => cartAt({ x: sx, y: sy - 36 * q + 27 * s, q }, () => paintCart(g, chosen)));
-    // the box with the rest of them
-    const others = games.map((_, i) => i).filter(i => !(chosen === games[i] && (held || way < OUT.box))); pen(b.x, b.y, b.q); mixed(shoes.back, b.u); for (const i of others) { pen(b.x + shoeX(i, games.length) * b.q, b.y + (SHOE.stand - 11 * lift[i]) * b.q, b.q); mixed(shoes.carts[i], b.u); } const front = () => { pen(b.x, b.y, b.q); mixed(shoes.front, b.u); };
+    // the box with the rest of them: the back row, a strip of cardboard, the front row, the front wall
+    const n = games.length, two = n > SHOE.row, gap = i => chosen === games[i] && (held || way < OUT.box), row = far => games.forEach((_, i) => { const c = shoeAt(i, n); if (c.far !== far || gap(i)) return; pen(b.x + c.x * b.q, b.y + (c.y - 11 * lift[i]) * b.q, b.q); mixed(shoes.carts[i], b.u); });
+    const part = name => { pen(b.x, b.y, b.q); mixed(shoes[name], b.u); }, before = () => { if (two) part('middle'); row(false); }, front = () => part('front'), spot = chosen ? shoeAt(games.indexOf(chosen), n) : null; part('back'); row(true);
     if (held) {
       const low = t < T.up, slotted = t >= T.touch, body = () => cartAt(p, () => paintCart(g, chosen, p.pitch)), h = grip(t, p), hand = paint => { g.save(); pen(h.x, h.y, h.q, h.a); paint(g, h.hand); g.restore(); };
-      if (low) body(); front(); if (t < T.gone) hand(handBack); if (low) cut(b.y, body); else if (slotted) cut(sy, body); else body();
+      const edge = low ? b.y + (spot.far ? SHOE.stand - 36 : 0) * b.q : slotted ? sy : H * 2; h.hand.floor = (edge - h.y) / h.q; // what stands in front of it: the front row, the wall of the box, the toaster
+      if (low && spot.far) body(); before(); if (low && !spot.far) body(); front(); if (t < T.gone) hand(handBack); if (low || slotted) cut(edge, body); else body();
       breath(t, p); if (t < T.gone) hand(handFront); clack(t, sx, sy);
     } else if (leaving && chosen && !inside && way < OUT.box) { // thrown out of the slot, over, and into the box
-      const u = at(way, OUT.pop, OUT.box), i = games.indexOf(chosen), ex = b.x + shoeX(i, games.length) * b.q, ey = b.y + SHOE.stand * b.q, v = u ** 1.15, c = { x: lerp(sx, ex, ease(u)), y: lerp(sy - 8 * s, ey, v) - 0.62 * Math.min(H, 900) * v * (1 - v) ** 1.5 * 2, q: lerp(q, b.q, ease(u)), a: -tau * ease(at(u, 0.05, 0.9)) };
-      cartAt(c, () => paintCart(g, chosen)); front();
-    } else front();
+      const u = at(way, OUT.pop, OUT.box), ex = b.x + spot.x * b.q, ey = b.y + spot.y * b.q, v = u ** 1.15, c = { x: lerp(sx, ex, ease(u)), y: lerp(sy - 8 * s, ey, v) - 0.62 * Math.min(H, 900) * v * (1 - v) ** 1.5 * 2, q: lerp(q, b.q, ease(u)), a: -tau * ease(at(u, 0.05, 0.9)) }, fly = () => cartAt(c, () => paintCart(g, chosen));
+      if (spot.far) fly(); before(); if (!spot.far) fly(); front();
+    } else { before(); front(); }
     room.view.style.transform = near ? camera() : '';
     g.setTransform(d, 0, 0, d, 0, 0);
   }
@@ -97,7 +102,7 @@ export function openArcade(games, stage, room) {
   }
   // It is in: three strokes beside the slot, and dust out of every joint of the cabinet.
   function clack(t, sx, sy) {
-    const u = K; dust(t, T.click, 0.3, 4, (i, v) => { const a = [-2.7, -2.1, -1.05, -0.45][i], r = (22 + 12 * out(v)) * u, l = 9 * u * (1 - v); g.globalAlpha = 1 - v * v; line(g, [[sx + Math.cos(a) * r, sy + Math.sin(a) * r * 0.9], [sx + Math.cos(a) * (r + l), sy + Math.sin(a) * (r + l) * 0.9]], '#17100b', 3.6 * u / 2); line(g, [[sx + Math.cos(a) * r, sy + Math.sin(a) * r * 0.9], [sx + Math.cos(a) * (r + l), sy + Math.sin(a) * (r + l) * 0.9]], '#ffe6a6', 1.9 * u / 2); });
+    const u = K; dust(t, T.click, 0.3, 4, (i, v) => { const a = [-2.95, -2.6, -0.54, -0.19][i], r = (22 + 12 * out(v)) * u, l = 9 * u * (1 - v); g.globalAlpha = 1 - v * v; line(g, [[sx + Math.cos(a) * r, sy + Math.sin(a) * r * 0.9], [sx + Math.cos(a) * (r + l), sy + Math.sin(a) * (r + l) * 0.9]], '#17100b', 3.6 * u / 2); line(g, [[sx + Math.cos(a) * r, sy + Math.sin(a) * r * 0.9], [sx + Math.cos(a) * (r + l), sy + Math.sin(a) * (r + l) * 0.9]], '#ffe6a6', 1.9 * u / 2); });
     dust(t, T.click + 0.02, 0.85, 26, (i, v) => { const [x, y] = place(6 + 166 * noise(i * 2.7), -89 + 2 * noise(i)); g.globalAlpha = 0.7 * (1 - v) * (0.5 + 0.5 * loose); disc(g, x + 14 * u * (noise(i + 4) - 0.5) * v, y + (8 + 60 * noise(i + 1)) * u * v * v, (0.8 + 1.5 * noise(i + 6)) * u, i % 2 ? '#d9c69c' : deep('#d9c69c', 0.3)); });
   }
 
@@ -139,7 +144,7 @@ export function openArcade(games, stage, room) {
     games.forEach((entry, i) => { const button = press('cr-game-card', `${entry.title}, cartridge ${entry.label.replace(/\s+/, ' ')}, ${entry.detail}`, () => choose(entry)); button.dataset.game = entry.game; button.onpointerenter = button.onfocus = () => { over = i; if (still()) { lift = lift.map((_, q) => +(q === i)); draw(-1); } }; button.onpointerleave = button.onblur = () => { if (over === i) over = null; }; slots.append(button); });
     deck.append(slots, back); spread(); slots.querySelector('button').focus({ preventScroll: true }); if (!matchMedia('(hover:hover)').matches) over = null;
   }
-  function spread() { const b = box(0); [...slots.querySelectorAll('button')].forEach((n, i) => { n.style.cssText = `left:${b.x + (shoeX(i, games.length) - 32) * b.q}px;top:${b.y - 58 * b.q}px;width:${64 * b.q}px;height:${84 * b.q}px`; }); }
+  function spread() { const b = box(0); [...slots.querySelectorAll('button')].forEach((n, i) => { const c = shoeAt(i, games.length); n.style.cssText = `left:${b.x + (c.x - 32) * b.q}px;top:${b.y + (c.y - 40) * b.q}px;width:${64 * b.q}px;height:${(c.far ? SHOE.raise : 84) * b.q}px`; }); }
   function skipTo() { if (mode === 'come' || mode === 'act') { near = 1; turn(); playing(); } else if (mode === 'out') deck.close(); }
   function leave() {
     if (mode === 'out' || mode === 'drop') { deck.close(); return; } if (still()) { deck.close(); return; }

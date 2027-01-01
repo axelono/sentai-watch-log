@@ -7,6 +7,7 @@ import { planks, rivet, flatFont } from './base/props.js';
 import { LOOK } from './room-art.js';
 import { away, cast } from './room-wall.js';
 import { TEAM } from './clock-art.js';
+import { drawMedal } from './medals.js';
 
 const INK = '#17100b', PIPE = 62; // how far under the ceiling the pipe runs
 
@@ -73,21 +74,35 @@ export function medalBoard(x, y, w, h, stage) {
 }
 // The middle of slot i, from the board's corner. A medal is a disc of 0.36 p in it.
 export const slotAt = (b, i) => [b.t + 5 + (i % b.cols + 0.5) * b.p, b.t + PLATE + 4 + (Math.floor(i / b.cols) + 0.5) * b.p];
-export function paintMedals(g, stage, b, high, lamps) {
+// won: for each slot from the first, the id of the season whose medal is in it, or null. free: that one isn't held by its clips yet.
+export function paintMedals(g, stage, b, high, lamps, won = [], free = -1) {
   board(g, stage, b, high, lamps, (x, y, w, h) => {
     const wood = '#7a4b2a', n = Math.round(h / 34); planks(g, x - 1, y - 1, w + 2, h + 2, n, wood, 23, true); for (let i = 0; i < 70; i++) { const a = x + w * noise(i * 2.1), c = y + h * noise(i * 4.7 + 1); line(g, [[a, c], [a + 9 + 26 * noise(i), c + 0.6]], i % 3 ? 'rgba(40,18,6,.28)' : 'rgba(255,214,160,.16)', 1); }
     const X = b.x, Y = b.y - high; plate(g, X + b.w / 2, Y + b.t + PLATE / 2 + 2);
-    for (let i = 0; i < MEDALS; i++) { const [a, c] = slotAt(b, i); slot(g, X + a, Y + c, b.p, i + 1, away(X + a, b.y + c, 5, lamps)); }
+    for (let i = 0; i < MEDALS; i++) { const [a, c] = slotAt(b, i); const fall = away(X + a, b.y + c, 5, lamps); slot(g, X + a, Y + c, b.p, i + 1, fall, won[i]); if (won[i]) { lay(g, X + a, Y + c, b.p, won[i], fall); if (i !== free) clips(g, X + a, Y + c, b.p, 1); } }
   });
 }
 function plate(g, x, y) {
   const w = 112, h = 21; g.save(); g.translate(x, y); g.rotate(-0.008); g.fillStyle = 'rgba(14,6,2,.55)'; g.fillRect(-w / 2 + 2, -h / 2 + 3, w, h); g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 3); g.fillStyle = fade(g, -w / 2, -h / 2, w / 2, h / 2, '#f4dc98', '#cf9f48', '#e9c878', '#93681f'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke(); for (const s of [-1, 1]) { disc(g, s * (w / 2 - 8), 0, 2.5, '#8f6a25', INK, 0.9); line(g, [[s * (w / 2 - 8) - 1.6, 1], [s * (w / 2 - 8) + 1.6, -1]], INK, 1); }
   g.font = flatFont(16); g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '3px'; g.fillStyle = 'rgba(255,246,214,.8)'; g.fillText('MEDALS', 2, 2.2); g.fillStyle = '#4a300c'; g.fillText('MEDALS', 1.5, 1.2); g.restore();
 }
-// An empty one: a round bed of felt sunk into the wood, its number burnt into the bottom, and two clips standing open.
-function slot(g, x, y, p, number, [dx, dy]) {
+// How large a medal is in it: js/medals.js draws them 100 units from the middle to the edge.
+export const SIZE = 0.0046;
+// A medal in its slot, with its shadow on the felt and the wood; clips() then holds it.
+export function shade(g, x, y, p, id, [dx, dy]) { const k = p * SIZE, far = p * 0.55; cast(g, c => { c.scale(k, k); drawMedal(c, id, 0, true); }, [-far, -far, 2 * far, 2 * far], x, y, [dx * p / 80, dy * p / 80, p * 0.045], 0.72); }
+export function lay(g, x, y, p, id, fall) { shade(g, x, y, p, id, fall); g.save(); g.translate(x, y); g.scale(p * SIZE, p * SIZE); drawMedal(g, id); g.restore(); }
+// A round bed of felt sunk into the wood, with its number burnt into the bottom, and, as long as it is empty, two clips standing open.
+export function slot(g, x, y, p, number, [dx, dy], taken) {
   const r = p * 0.39, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l; disc(g, x - ux * 0.9, y - uy * 0.9, r + 1.6, 'rgba(255,214,160,.34)'); disc(g, x + ux * 0.4, y + uy * 0.4, r + 1, 'rgba(18,8,3,.85)');
   g.save(); g.beginPath(); g.arc(x, y, r, 0, tau); g.clip(); g.fillStyle = '#3d1f24'; g.fillRect(x - r, y - r, 2 * r, 2 * r); const s = g.createRadialGradient(x + ux * r * 0.75, y + uy * r * 0.75, r * 0.2, x + ux * r * 0.4, y + uy * r * 0.4, r * 1.45); s.addColorStop(0, '#8a4a4c'); s.addColorStop(0.55, '#552a2f'); s.addColorStop(1, '#160a0c'); g.fillStyle = s; g.fillRect(x - r, y - r, 2 * r, 2 * r);
   g.font = flatFont(p * 0.36); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(10,3,4,.7)'; g.fillText(number, x + 0.8, y + 1.9); g.fillStyle = '#d9a983'; g.fillText(number, x, y + 1); g.restore(); g.beginPath(); g.arc(x, y, r, 0, tau); g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke();
-  for (const side of [-1, 1]) { const a = x + side * p * 0.345, c = y - p * 0.345, k = p / 45; g.save(); g.translate(a, c); g.rotate(side * 0.78); g.fillStyle = 'rgba(14,6,2,.5)'; g.fillRect(-2 * k + 1, -7 * k + 1.6, 4 * k, 9.5 * k); g.beginPath(); g.roundRect(-2.2 * k, -7.5 * k, 4.4 * k, 10 * k, 2.2 * k); g.fillStyle = fade(g, -2.2 * k, 0, 2.2 * k, 0, '#fbe6a8', '#c8953a', '#7c5516'); g.fill(); g.strokeStyle = INK; g.lineWidth = 0.9; g.stroke(); disc(g, 0, 0, 1 * k, '#5a3c10'); g.restore(); }
+  if (!taken) clips(g, x, y, p, 0);
+}
+// The two clips, u from 0, standing open, to 1, turned in over the medal's rim.
+export function clips(g, x, y, p, u) {
+  for (const side of [-1, 1]) {
+    const k = p / 45, l = k * (1 - 0.24 * u), bar = () => { g.beginPath(); g.roundRect(-2.2 * l, -7.5 * l, 4.4 * l, 10 * l, 2.2 * l); };
+    g.save(); g.translate(x + side * p * 0.345, y - p * 0.345); g.save(); g.translate(0.9 * k, 1.5 * k); g.rotate(side * (0.78 + 3.14 * u)); bar(); g.fillStyle = 'rgba(14,6,2,.5)'; g.fill(); g.restore(); g.rotate(side * (0.78 + 3.14 * u));
+    bar(); g.fillStyle = fade(g, -2.2 * l, 0, 2.2 * l, 0, '#fbe6a8', '#c8953a', '#7c5516'); g.fill(); g.strokeStyle = INK; g.lineWidth = 0.9; g.stroke(); line(g, [[-1 * l, -5.6 * l], [-1 * l, -2.2 * l]], 'rgba(255,255,240,.75)', 0.6 * l); disc(g, 0, 0, 1.15 * l, '#e9c878', '#5a3c10', 0.5 * l); line(g, [[-0.8 * l, 0.3 * l], [0.8 * l, -0.3 * l]], '#5a3c10', 0.45 * l); g.restore();
+  }
 }

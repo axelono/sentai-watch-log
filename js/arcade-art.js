@@ -241,8 +241,10 @@ const ICON = {
   'short-circuit': g => poly(g, [[3, -12], [-8, 2], [-1, 2], [-4, 12], [8, -3], [1, -3]], '#f2b81f', INK, 1.5),
   'one-cell': g => { disc(g, 0, 0, 10.5, '#8fe0b4', INK, 1.5); disc(g, 1.5, 1, 5, '#14614f', INK, 1.1); disc(g, 3, -0.6, 1.5, '#fff'); for (const [x, y] of [[-6, -4], [-5.4, 4.6], [5.6, 6]]) disc(g, x, y, 1.3, '#2f9a78'); },
   'notebook-rally': g => { g.save(); g.rotate(-0.1); line(g, [[-10, -11], [-10, 12]], INK, 2.4); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { g.fillStyle = (i + j) % 2 ? '#fffaf0' : '#1d1a18'; g.fillRect(-9 + i * 5, -10.5 + j * 4.6, 5, 4.6); } g.strokeStyle = INK; g.lineWidth = 1.2; g.strokeRect(-9, -10.5, 20, 13.8); g.restore(); },
+  'fatal-error': g => { box(g, -12, -10, 24, 20, 1.5, '#cfd3dc', INK, 1.5); g.fillStyle = '#3b2fae'; g.fillRect(-10.6, -8.6, 21.2, 4.6); g.fillStyle = '#ff5697'; g.fillRect(7, -7.6, 2.6, 2.6); disc(g, -5, 3, 4.4, '#d8322c', INK, 1); line(g, [[-6.8, 1.2], [-3.2, 4.8]], '#fff', 1.4); line(g, [[-3.2, 1.2], [-6.8, 4.8]], '#fff', 1.4); for (const y of [1, 4.4]) line(g, [[2, y], [9, y]], '#5b6270', 1.5); },
+  'dispatch-55': g => { box(g, -9, 5, 18, 6, 1, '#39434d', INK, 1.4); g.beginPath(); g.moveTo(-7, 5); g.lineTo(-7, -2); g.arc(0, -2, 7, PI, 0); g.lineTo(7, 5); g.closePath(); g.fillStyle = fade(g, -7, 0, 7, 0, '#ff9a84', '#d8322c', '#86180f'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke(); for (const q of [-1, 0, 1]) line(g, [[q * 10, -9 - (q ? 0 : 3)], [q * 13, -12 - (q ? 0 : 4)]], '#f2b81f', 2); },
 };
-const CASES = { 'short-circuit': ['#b7a67c', '#c8392f'], 'one-cell': ['#4d8b74', '#1c6a58'], 'notebook-rally': ['#a8402c', '#25467c'] };
+const CASES = { 'short-circuit': ['#b7a67c', '#c8392f'], 'one-cell': ['#4d8b74', '#1c6a58'], 'notebook-rally': ['#a8402c', '#25467c'], 'fatal-error': ['#7f8a99', '#4a3aa8'], 'dispatch-55': ['#cf7a2e', '#1f4f7e'] };
 export function paintCart(g, { game, title, label }, pitch = 0) {
   const [c, ink] = CASES[game] ?? CASES['short-circuit'], flat = Math.cos(pitch), open = 20 * Math.sin(pitch), [number, season] = label.split(/\s+/);
   g.save();
@@ -256,10 +258,15 @@ export function paintCart(g, { game, title, label }, pitch = 0) {
 }
 
 // ---------- the shoebox ----------
-// Its front wall ends at y = 0; the cartridges stand in it with their middle at y = -18 and SHOE.step apart. s: one unit of it on the page.
-export const SHOE = { w: 214, h: 62, stand: -18, step: 66 }; // 18 of a cartridge is below the edge
-export const shoeX = (i, n) => (i - (n - 1) / 2) * SHOE.step;
-export function shoeBack(g) { const { w } = SHOE, a = w / 2; poly(g, [[-a, 0], [a, 0], [a - 10, -32], [10 - a, -32]], fade(g, 0, -32, 0, 0, '#5a3a20', '#2a170b'), INK, 2.4); line(g, [[11 - a, -32], [a - 11, -32]], '#d9b27a', 3); for (const q of [-33, 33]) line(g, [[q * 1.02, -30], [q, 0]], 'rgba(214,170,110,.4)', 2); }
+// Its front wall ends at y = 0. Three cartridges stand side by side in it, 18 of each below the edge; with more there is a
+// second row behind, raised so that their titles can be read over the first. Six fit.
+export const SHOE = { w: 214, h: 62, row: 3, step: 66, stand: -18, raise: 48 };
+// Where cartridge i of n stands: its middle, and whether it is in the row at the back. The oldest are at the back.
+export const shoeAt = (i, n) => { const back = Math.max(0, n - SHOE.row), far = i < back, k = far ? back : n - back; return { x: ((far ? i : i - back) - (k - 1) / 2) * SHOE.step, y: SHOE.stand - (far ? SHOE.raise : 0), far }; };
+export const shoeTall = n => SHOE.h + 56 + (n > SHOE.row ? SHOE.raise : 0); // from its foot to the top of what stands in it
+export function shoeBack(g, n = 1) { const a = SHOE.w / 2, up = n > SHOE.row ? -66 : -32, slope = -up * 0.3; poly(g, [[-a, 0], [a, 0], [a - slope, up], [slope - a, up]], fade(g, 0, up, 0, 0, '#5a3a20', '#2a170b'), INK, 2.4); line(g, [[slope + 1 - a, up], [a - slope - 1, up]], '#d9b27a', 3); if (n <= SHOE.row) for (const q of [-33, 33]) line(g, [[q * 1.02, -30], [q, 0]], 'rgba(214,170,110,.4)', 2); }
+// The strip of cardboard between the two rows.
+export const shoeMiddle = g => { const a = SHOE.w / 2 - 7; poly(g, [[-a, 0], [a, 0], [a - 4, -38], [4 - a, -38]], fade(g, 0, -38, 0, 0, '#a9783f', '#5a3a1c'), INK, 2); line(g, [[6 - a, -37], [a - 6, -37]], 'rgba(255,232,190,.5)', 1.4); };
 export function shoeFront(g) {
   const { w, h } = SHOE, a = w / 2; g.fillStyle = 'rgba(8,3,1,.5)'; g.beginPath(); g.ellipse(3, h, a + 8, 9, 0, 0, tau); g.fill();
   poly(g, [[-a, 0], [a, 0], [a - 3, h], [3 - a, h]], fade(g, 0, 0, 0, h, '#d8ae74', '#c1925a', '#8f6435'), INK, 2.6); g.save(); g.beginPath(); g.rect(-a + 3, 1, w - 6, h - 2); g.clip(); for (let i = 0; i < 30; i++) line(g, [[-a + i * 7.4, 0], [-a + i * 7.4 + 1, h]], 'rgba(90,50,14,.1)', 2); poly(g, [[a - 30, h], [a, h - 22], [a, h]], 'rgba(60,28,8,.25)'); g.restore(); line(g, [[2 - a, 2.6], [a - 2, 2.6]], 'rgba(255,240,206,.6)', 1.8);
@@ -269,34 +276,67 @@ export function shoeFront(g) {
 }
 
 // ---------- the hand ----------
-// It holds a cartridge by its top right corner: the thumb in front, a finger along the top to push with, the others behind.
-// open: 1 reaching for it, 0 holding on. tuck: 1 pushing, with nothing but the finger on top still in the way. to: where the arm leaves the picture. Everything in the cartridge's units.
-const SKIN = ['#f0b98c', '#d08f62', '#8f5536'];
-const limb = (g, pts, r0, r1) => { // a finger: round at its end, thinner there
-  const n = 14, L = [], R = [], [[ax, ay], [bx, by], [cx, cy]] = pts; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u, x = v * v * ax + 2 * u * v * bx + u * u * cx, y = v * v * ay + 2 * u * v * by + u * u * cy, dx = 2 * v * (bx - ax) + 2 * u * (cx - bx), dy = 2 * v * (by - ay) + 2 * u * (cy - by), l = Math.hypot(dx, dy) || 1, r = lerp(r0, r1, u); L.push([x - dy / l * r, y + dx / l * r]); R.unshift([x + dy / l * r, y - dx / l * r]); }
-  const a = Math.atan2(cy - by, cx - bx); g.beginPath(); L.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.arc(cx, cy, r1, a + PI / 2, a - PI / 2, true); R.forEach(([x, y]) => g.lineTo(x, y)); return a;
-};
-const flesh = (g, x0, y0, x1, y1) => fade(g, x0, y0, x1, y1, ...SKIN);
-export function handBack(g, { open = 0, tuck = 0, to = [190, 230], sleeve = '#c9772f' }) {
-  const [X, Y] = to, wx = 70, wy = 12, l = Math.hypot(X - wx, Y - wy), ux = (X - wx) / l, uy = (Y - wy) / l, at = (d, q) => [wx + ux * d - uy * q, wy + uy * d + ux * q], wide = d => 15 + 7 * clamp(d / 60, 0, 1) + d * 0.045;
-  // the fingers behind, spread while it reaches
-  for (let i = 2; i >= 0; i--) { limb(g, [[52, -18 + i * 13], [lerp(34, 46, tuck), -22 + i * 14 + open * 3], [lerp(lerp(12, 20, open), 40, tuck), -20 + i * 15 + open * (i * 5 - 6)]], 7.4, 6); g.fillStyle = flesh(g, 20, -40, 40, 30); g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); }
-  // the forearm, the sleeve rolled up over it
-  const arm = (d0, d1, more) => { g.beginPath(); g.moveTo(...at(d0, -wide(d0) - more)); g.lineTo(...at(d1, -wide(d1) - more)); g.lineTo(...at(d1, wide(d1) + more)); g.lineTo(...at(d0, wide(d0) + more)); g.closePath(); };
-  arm(-6, 64, 0); g.fillStyle = fade(g, ...at(20, -22), ...at(20, 22), ...SKIN); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); for (let i = 0; i < 7; i++) line(g, [at(14 + i * 6, -9 + 15 * noise(i)), at(19 + i * 6, -8 + 15 * noise(i))], 'rgba(90,46,20,.4)', 0.9);
-  arm(50, l + 30, 8); g.fillStyle = fade(g, ...at(80, -30), ...at(80, 30), light(sleeve, 0.3), sleeve, deep(sleeve, 0.45)); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); for (let i = 0; i < 6; i++) { const d = 84 + i * 34; if (d > l) break; g.beginPath(); g.moveTo(...at(d, -wide(d) - 5)); g.quadraticCurveTo(...at(d + 16, -4), ...at(d + 5 - 12 * (i % 2), 10 + 8 * noise(i))); g.strokeStyle = 'rgba(30,10,2,.35)'; g.lineWidth = 2; g.stroke(); }
-  g.beginPath(); g.moveTo(...at(46, -wide(50) - 10)); g.quadraticCurveTo(...at(41, 0), ...at(46, wide(50) + 10)); g.lineTo(...at(64, wide(64) + 11)); g.quadraticCurveTo(...at(59, 0), ...at(64, -wide(64) - 11)); g.closePath(); g.fillStyle = fade(g, ...at(55, -32), ...at(55, 32), light(sleeve, 0.42), light(sleeve, 0.08), deep(sleeve, 0.35)); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke();
-  // the back of the hand, with somebody's grease on it
-  g.beginPath(); g.moveTo(38, -36); g.quadraticCurveTo(50, -46, 63, -36); g.quadraticCurveTo(79, -22, ...at(6, -wide(6))); g.lineTo(...at(6, wide(6))); g.quadraticCurveTo(54, 34, 42, 24); g.quadraticCurveTo(35, 6, 38, -36); g.closePath(); g.fillStyle = flesh(g, 40, -42, 74, 34); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); arm(1, 16, -2.4); g.fillStyle = fade(g, ...at(8, -18), ...at(8, 18), ...SKIN); g.fill(); g.globalAlpha = 0.4; for (const [x, y, r] of [[62, -16, 4.6], [67, -11, 3], [56, -21, 2]]) oval(g, x, y, r, r * 0.6, '#3a241a', null); g.globalAlpha = 1;
+// Somebody's right hand, reaching in from below. It holds a cartridge like a hand does: the palm behind its right side, four
+// fingers round the back with their tips over the far edge, the thumb flat on the front. Pushing is another pose: two fingers
+// laid flat along the top, the rest folded. Each pose is drawn in two halves, behind the cartridge and in front of it.
+//   open: 1 reaching or letting go, 0 holding on. press: the pushing pose. floor: how far down its fingers can be seen, when
+//   the cartridge still stands in something. to: where the arm leaves the picture. Everything in the cartridge's units.
+const skin = g => fade(g, -30, -46, 84, 62, '#f6c49a', '#dd9d70', '#a8683f'), CREASE = 'rgba(96,44,20,.55)';
+// A soft line through some points; closed fills round.
+function curve(g, pts, on = false) {
+  if (!on) g.beginPath(); const at = i => pts[clamp(i, 0, pts.length - 1)]; g[on ? 'lineTo' : 'moveTo'](...pts[0]);
+  for (let i = 0; i < pts.length - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; g.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]); }
 }
-export function handFront(g, { open = 0, tuck = 0 }) {
-  // the finger along the top edge, and the thumb
-  const nail = (x, y, a, r) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, r * 0.78, r * 0.56, 0, 0, tau); g.fillStyle = '#ffdcc0'; g.fill(); g.strokeStyle = 'rgba(90,40,20,.7)'; g.lineWidth = 1; g.stroke(); g.restore(); };
-  const a = limb(g, [[54, -32], [34, -47 - 12 * open], [lerp(0, 14, open), lerp(-42.5, -62, open)]], 8.6, 6.4); g.fillStyle = flesh(g, 20, -56, 34, -26); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); nail(lerp(-1, 12, open), lerp(-43.5, -63, open), a, 6);
-  line(g, [[27, -49 - 9 * open], [30, -41 - 7 * open]], 'rgba(90,40,20,.5)', 1.2); box(g, lerp(12, 20, open), lerp(-51, -61, open), 9, 13, 2.5, '#f2d7a2', 'rgba(70,34,14,.7)', 1); // a plaster
-  const tx = lerp(lerp(14, 26, open), 39, tuck), ty = lerp(lerp(9, 30, open), -12, tuck), b = limb(g, [[58, 20], [lerp(44, 47, tuck), lerp(20 + 6 * open, 8, tuck)], [tx, ty]], 11, 8); g.fillStyle = flesh(g, 30, 2, 40, 34); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); nail(tx - 1.6 * Math.cos(b + PI) * -1, ty - 0.6, b, 7.4); g.beginPath(); g.ellipse(58, 17, 8.4, 10, 0.3, 0, tau); g.fillStyle = flesh(g, 46, 2, 68, 34); g.fill();
+const inked = (g, w = 2.2) => { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); }, crease = (g, pts, w = 1.2) => { curve(g, pts); g.strokeStyle = CREASE; g.lineWidth = w; g.stroke(); };
+function finger(g, [ax, ay], [bx, by], [cx, cy], r0, r1) { // thick at the root, round at the tip
+  const n = 12, L = [], R = [], dir = (u, v) => [2 * v * (bx - ax) + 2 * u * (cx - bx), 2 * v * (by - ay) + 2 * u * (cy - by)]; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u, x = v * v * ax + 2 * u * v * bx + u * u * cx, y = v * v * ay + 2 * u * v * by + u * u * cy, [dx, dy] = dir(u, v), l = Math.hypot(dx, dy) || 1, r = lerp(r0, r1, u) * (1 + 0.05 * Math.sin(u * 9)); L.push([x - dy / l * r, y + dx / l * r]); R.unshift([x + dy / l * r, y - dx / l * r]); }
+  const a = Math.atan2(cy - by, cx - bx); g.beginPath(); L.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.arc(cx, cy, r1, a + PI / 2, a - PI / 2, true); R.forEach(([x, y]) => g.lineTo(x, y)); g.fillStyle = skin(g); g.fill(); inked(g); return a;
+}
+const nail = (g, x, y, a, r) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, r, r * 0.72, 0, 0, tau); g.fillStyle = fade(g, -r, -r, r, r, '#ffe6d2', '#f0b996'); g.fill(); g.strokeStyle = CREASE; g.lineWidth = 1; g.stroke(); g.beginPath(); g.ellipse(-r * 0.2, 0, r * 0.3, r * 0.34, 0, 0, tau); g.fillStyle = 'rgba(255,255,255,.5)'; g.fill(); g.restore(); };
+// The arm from the wrist to the edge of the picture, in one line with the hand: at(d along it, q across it).
+function armTo([X, Y], wx, wy) { const l = Math.hypot(X - wx, Y - wy), ux = (X - wx) / l, uy = (Y - wy) / l; return { l, at: (d, q) => [wx + ux * d - uy * q, wy + uy * d + ux * q], wide: d => 15.5 + 5 * clamp(d / 46, 0, 1) + Math.max(0, d - 46) * 0.05 }; }
+function sleeveOn(g, { l, at, wide }, sleeve) {
+  const from = 42, end = l + 30; g.beginPath(); g.moveTo(...at(from, -wide(from) - 6)); g.lineTo(...at(end, -wide(end) - 9)); g.lineTo(...at(end, wide(end) + 9)); g.lineTo(...at(from, wide(from) + 6)); g.closePath(); g.fillStyle = fade(g, ...at(80, 32), ...at(80, -32), light(sleeve, 0.28), sleeve, deep(sleeve, 0.42)); g.fill(); inked(g);
+  for (let i = 0; i < 7; i++) { const d = 72 + i * 30; if (d > l) break; const q = i % 2 ? 1 : -1; curve(g, [at(d, q * (wide(d) + 6)), at(d + 9, q * wide(d) * 0.4), at(d + 7, -q * 4)]); g.strokeStyle = 'rgba(40,14,2,.34)'; g.lineWidth = 2; g.stroke(); }
+  // rolled up twice
+  for (const [d, more] of [[46, 7], [35, 8.5]]) { g.beginPath(); g.moveTo(...at(d, -wide(d) - more)); g.quadraticCurveTo(...at(d - 5, 0), ...at(d, wide(d) + more)); g.lineTo(...at(d + 13, wide(d + 13) + more)); g.quadraticCurveTo(...at(d + 8, 0), ...at(d + 13, -wide(d + 13) - more)); g.closePath(); g.fillStyle = fade(g, ...at(d, 30), ...at(d, -30), light(sleeve, 0.4), light(sleeve, 0.08), deep(sleeve, 0.34)); g.fill(); inked(g); }
+}
+const grease = (g, x, y) => { g.fillStyle = 'rgba(52,30,20,.38)'; for (const [a, b, r] of [[0, 0, 4.6], [6.5, 4.5, 3], [-5.5, -4, 2.2]]) { g.beginPath(); g.ellipse(x + a, y + b, r, r * 0.62, 0.6, 0, tau); g.fill(); } };
+const TIPS = [[-20, 6.9], [-6.5, 7.2], [7, 7], [19.5, 6]]; // where each finger comes round the far edge, and how thick it is
+const tipAt = (i, open) => [-32.5 - open * [9, 13, 10, 2][i], TIPS[i][0] + open * [-13, -7, -2, 3][i]];
+const above = (g, floor, paint) => { g.save(); g.beginPath(); g.rect(-300, -300, 600, 300 + floor); g.clip(); paint(); g.restore(); };
+export function handBack(g, { open = 0, press = false, floor = 300, to = [190, 230], sleeve = '#c9772f' }) {
+  const arm = press ? armTo(to, 90, 6) : armTo(to, 84, 38), { at, wide } = arm, cuff = () => sleeveOn(g, arm, sleeve);
+  const body = pts => { curve(g, pts); g.fillStyle = skin(g); g.fill(); inked(g); }; // its left side stays open, where the fingers come out of it
+  if (press) {
+    finger(g, [56, -40], [20, -51], [-22, -47.5], 9.4, 6.6); // the far one of the two
+    body([[34, -50], [48, -56], [64, -48], [78, -32], at(2, -wide(2) + 1), at(18, -wide(18)), at(38, -wide(38)), at(38, wide(38)), at(18, wide(18)), at(2, wide(2)), [70, 10], [52, -4], [42, -28]]); cuff();
+    return;
+  }
+  above(g, floor, () => { for (let i = 3; i >= 0; i--) { const [x, y] = tipAt(i, open); finger(g, [44, -18 + i * 12], [8, -22 + i * 13.4 - open * 6], [x, y], 8.4, TIPS[i][1]); if (open > 0.2) crease(g, [[x + 15, y - 5], [x + 16.4, y], [x + 15, y + 5]]); } });
+  body([[20, -29], [36, -33], [52, -31], [66, -19], [79, -1], at(2, -wide(2)), at(18, -wide(18)), at(38, -wide(38)), at(38, wide(38)), at(18, wide(18)), at(2, wide(2)), [62, 42], [46, 29], [20, 22]]);
+  crease(g, [[60, -25], [55, -17], [46, -12]]); crease(g, [at(4, -wide(4) + 2), at(7, -5)], 1); cuff();
+}
+export function handFront(g, { open = 0, press = false, floor = 300, to = [190, 230] }) {
+  if (press) { // the near finger flat on the top edge, the other two folded, the thumb along them
+    for (const [x, y, r] of [[43, -8, 8.2], [41, -22, 8.8]]) { curve(g, [[x + 16, y - r], [x, y - r], [x - r, y], [x, y + r], [x + 16, y + r]]); g.fillStyle = skin(g); g.fill(); inked(g); }
+    const a = finger(g, [53, -40.6], [24, -44.4], [-14, -43.2], 9.2, 7); nail(g, -15.6, -44.6, a + PI, 4.4); crease(g, [[10, -50], [8.6, -45], [10, -39]]); crease(g, [[12.6, -50], [11.4, -45], [12.6, -39]], 0.9);
+    g.save(); curve(g, [[47, -51.6], [57, -50], [70, -37], [84, -12], [74, 6], [58, -8], [47, -34]]); g.closePath(); g.fillStyle = skin(g); g.fill(); g.restore(); // the back of the hand runs into it
+    curve(g, [[72, 13], [60, 7], [50, 1], [42, -8], [35, -17], [38, -25], [47, -22], [58, -12], [68, -6]]); g.fillStyle = skin(g); g.fill(); inked(g); nail(g, 40.5, -18, 0.9, 4.2); crease(g, [[66, -28], [60, -20], [56, -18]]); grease(g, 72, -16); return;
+  }
+  // the tips round the far edge
+  if (open < 0.34) above(g, floor, () => TIPS.forEach(([, r], i) => { const [x, y] = tipAt(i, open); curve(g, [[x - 3, y - r + 0.3], [x + 2.5, y - r + 0.6], [x + 6.6, y - 2.6], [x + 6.6, y + 2.6], [x + 2.5, y + r - 0.6], [x - 3, y + r - 0.3]]); g.fillStyle = skin(g); g.fill(); inked(g, 2); g.fillStyle = 'rgba(255,236,214,.4)'; g.beginPath(); g.ellipse(x + 1, y - r * 0.4, 2.6, 1.5, 0, 0, tau); g.fill(); }));
+  // the thumb: one shape with the ball of the hand, so only its free side has a line
+  const m = (x, y, X, Y) => [lerp(x, X, open), lerp(y, Y, open)], arm = armTo(to, 84, 38), low = [arm.at(9, arm.wide(9)), arm.at(1, arm.wide(1) + 0.6), m(58, 43, 60, 47), m(50, 38, 52, 46), m(34, 29, 38, 46), m(18, 21, 24, 46)], tip = [m(5, 15, 11, 42), m(-1, 7, 7, 34), m(4, -1.5, 13, 28)], high = [m(16, -2, 26, 26), m(30, 2, 37, 22), m(40, -3, 43, 10), [46, -13]];
+  if (open < 0.5) { g.save(); g.translate(1.5, 4); curve(g, [...low, ...tip, ...high]); g.beginPath(); g.ellipse(14, 11, 20, 11, 0.32, 0, tau); g.fillStyle = `rgba(30,12,4,${0.26 * (1 - open * 2)})`; g.fill(); g.restore(); }
+  curve(g, [...low, ...tip, ...high, [60, -12], [76, 8], [80, 30]]); g.closePath(); g.fillStyle = skin(g); g.fill(); curve(g, [...low, ...tip, ...high]); inked(g);
+  const [nx, ny] = m(7.5, 6.2, 14.5, 34.6); nail(g, nx, ny, lerp(0.34, 0.1, open), 6.2); for (const d of [0, 3.4]) crease(g, [m(23 + d, 3.5, 30 + d, 29), m(21.6 + d, 10, 29 + d, 35), m(23 + d, 17.5, 31 + d, 41)], 1.1);
+  crease(g, [[49, 5], [57, 14], [60, 27]], 1.3); grease(g, 66, -4);
+  // a plaster, for the thumb that found the saw
+  const [px, py] = m(36.5, 14.6, 42, 33); g.save(); g.translate(px, py); g.rotate(lerp(0.5, 0.2, open)); box(g, -5, -13.4, 10, 27, 3, fade(g, 0, -13, 0, 13, '#ffe6b8', '#e3bd84'), 'rgba(80,40,16,.75)', 1.1); box(g, -3, -4, 6, 8, 1, 'rgba(255,248,226,.7)', null); g.restore();
 }
 // The box as it waits on the floor beside the cabinet, in the cabinet's units.
 export function paintShoes(g, games) {
-  const { x, y, s } = ARCADE.shoes; g.save(); g.translate(x, y); g.scale(s, s); g.translate(0, -SHOE.h); shoeBack(g); games.forEach((entry, i) => { g.save(); g.translate(shoeX(i, games.length), SHOE.stand); paintCart(g, entry); g.restore(); }); shoeFront(g); g.restore();
+  const { x, y, s } = ARCADE.shoes; g.save(); g.translate(x, y); g.scale(s, s); g.translate(0, -SHOE.h); const n = games.length, row = far => games.forEach((entry, i) => { const p = shoeAt(i, n); if (p.far !== far) return; g.save(); g.translate(p.x, p.y); paintCart(g, entry); g.restore(); });
+  shoeBack(g, n); row(true); if (n > SHOE.row) shoeMiddle(g); row(false); shoeFront(g); g.restore();
 }
