@@ -253,19 +253,23 @@
   const GLOW = [0.62, 0.98, 0.66], REDC = [0.95, 0.035, 0.03], LIT = [2.3, 1.35, 0.5];
   const toView = R => [0, 1, 2].flatMap(i => { const x = [R[i], R[i + 3], R[i + 6]]; return [dot(cam.r, x), dot(cam.u, x), dot(cam.w, x)]; });
   const inSight = (T, r) => { const v = view(T); if (v[2] < -r) return false; const z = max(v[2], 0.1) + r * 0.3, a = (BW / 2) / F, b = (BH / 2) / F; return abs(v[0]) < z * a + r * sqrt(1 + a * a) && abs(v[1]) < z * b + r * sqrt(1 + b * b); };
+  // For the last shot the ground falls away with distance, as it does on something the size of a moon: bend is how fast, round
+  // bendAt. It is a sum of two squares, so the corners of neighbouring blocks still meet.
+  let bend = 0, dawn = false; const bendAt = [0, 8], sag = (x, z) => -bend * ((x - bendAt[0]) ** 2 + (z - bendAt[1]) ** 2);
   function piece(P, R, T, o = {}) {
     if (!inSight(T, 25)) return;
     const V = toView(R), t = view(T), eye = back(R, sub(cam.pos, T)), sl = back(R, SUN), hb = back(R, sub(hub, T)), hours = P.tiles.map(d => hour(sl[d >> 1] * (d & 1 ? -1 : 1))), red = o.red, flow = o.flow, fill = o.fill || 0;
     const az = P.tiles.map(d => { const f = (atan2(sl[DV(d)], sl[DU(d)]) / tau + 1) * BINS, i = floor(f); return [i % BINS, (i + 1) % BINS, f - i]; }), { P: pp, D, I, O, H1, H4, at } = P, K = PI / 2 / 255;
     for (let d = 0; d < 6; d++) {
-      const a = d >> 1, n = d & 1 ? -1 : 1, A = DU(d), B = DV(d), ux = V[A * 3], uy = V[A * 3 + 1], uz = V[A * 3 + 2], vx = V[B * 3], vy = V[B * 3 + 1], vz = V[B * 3 + 2], ea = eye[a], lam = max(0, sl[a] * n);
+      const a = d >> 1, n = d & 1 ? -1 : 1, A = DU(d), B = DV(d), nx0 = V[A * 3], ny0 = V[A * 3 + 1], nz0 = V[A * 3 + 2], mx0 = V[B * 3], my0 = V[B * 3 + 1], mz0 = V[B * 3 + 2], ea = eye[a], lam = max(0, sl[a] * n);
       const env = hours.map((h, i) => { const td = P.tiles[i], up = (td >> 1) === a ? ((td & 1 ? -1 : 1) === n ? 1 : 0.5) : 0.74, k = td & 1 ? -1 : 1, day = 1 - h.lit * 0.8, ut = td >> 1; return { s0: h.sun[0] * lam, s1: h.sun[1] * lam, s2: h.sun[2] * lam, k0: h.sky[0] * up + h.sun[0] * 0.05 + fill, k1: h.sky[1] * up + h.sun[1] * 0.05 + fill, k2: h.sky[2] * up + h.sun[2] * 0.045 + fill, e: h.e, lit: h.lit, sky: h.sky, bu: -(sl[A] * 0.4 * day + (A === ut ? 0.22 * k : 0)), bv: -(sl[B] * 0.4 * day + (B === ut ? 0.22 * k : 0)) }; });
       const rev = P.tiles.length && eye[DU(P.tiles[0])] > 0; // near blocks first, so the far ones cost nothing
       for (let j = at[d], e = at[d + 1], i; j < e; j++) { i = rev ? at[d] + e - 1 - j : j;
         if (o.bare && I[i * 4 + 2] !== 9) continue;
         const x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2]; if ((ea - pp[i * 3 + a]) * n <= 0) continue;
-        const oz = t[2] + V[2] * x + V[5] * y + V[8] * z, su = D[i * 2], sv = D[i * 2 + 1], cz = oz + uz * su * 0.5 + vz * sv * 0.5; if (cz < -3) continue;
-        const ox = t[0] + V[0] * x + V[3] * y + V[6] * z, oy = t[1] + V[1] * x + V[4] * y + V[7] * z, px = cz > 0.06 ? F / cz : 900;
+        const su = D[i * 2], sv = D[i * 2 + 1]; let ux = nx0, uy = ny0, uz = nz0, vx = mx0, vy = my0, vz = mz0, h0 = 0; if (bend) { const wx = T[0] + R[0] * x + R[1] * y + R[2] * z, wz = T[2] + R[6] * x + R[7] * y + R[8] * z, a1 = (sag(wx + R[A] * su, wz + R[A + 6] * su) - (h0 = sag(wx, wz))) / su, a2 = (sag(wx + R[B] * sv, wz + R[B + 6] * sv) - h0) / sv; ux += cam.r[1] * a1; uy += cam.u[1] * a1; uz += cam.w[1] * a1; vx += cam.r[1] * a2; vy += cam.u[1] * a2; vz += cam.w[1] * a2; }
+        const oz = t[2] + V[2] * x + V[5] * y + V[8] * z + cam.w[1] * h0, cz = oz + uz * su * 0.5 + vz * sv * 0.5; if (cz < -3) continue;
+        const ox = t[0] + V[0] * x + V[3] * y + V[6] * z + cam.r[1] * h0, oy = t[1] + V[1] * x + V[4] * y + V[7] * z + cam.u[1] * h0, px = cz > 0.06 ? F / cz : 900;
         if (cz > 2 && (abs(ox) - 1.5 - su) * F > cz * BW * 0.5 + F || cz > 2 && (abs(oy) - 1.5 - su) * F > cz * BH * 0.5 + F) continue;
         const m = MATS[I[i * 4]]; let kind = m[1]; const seed = I[i * 4 + 1], ti = I[i * 4 + 2], tone = 1 + m[2] * (seed / 127 - 1); let r = m[0][0] * tone, g = m[0][1] * tone, b = m[0][2] * tone, hot = 0;
         if (red) { const q = red.f - (HALF - (red.g[0] * (x + 0.5) + red.g[1] * (y + 0.5) + red.g[2] * (z + 0.5))) - 2.6 * (seed / 255); if (q > 0) { const w = unit(q / 1.6), l = 0.13 + 1.9 * (r + g + b) / 3, k = kind === 6 ? 0.3 : 0.94; r = lerp(r, REDC[0] * l, w * k); g = lerp(g, REDC[1] * l, w * k); b = lerp(b, REDC[2] * l, w * k); hot = q < 3.4 ? 0.9 * sin(PI * q / 3.4) : 0; } }
@@ -275,7 +279,7 @@
           bu = -sl[A] * 0.3; bv = -sl[B] * 0.3; quad(ox, oy, oz, ux, uy, uz, vx, vy, vz, su, sv, px * min(su, sv), 0, seed); continue;
         }
         const h = env[ti], [b0, b1, bf] = az[ti], ob = i * 5, gw = kind === 6 ? 0.55 + 1.3 * h.lit : 0;
-        if (kind === 2) { const on = seed % 100 < 62 ? h.lit : 0; glassC[0] = lerp(0.05 + h.sky[0] * 0.34, LIT[0], on); glassC[1] = lerp(0.08 + h.sky[1] * 0.36, LIT[1], on); glassC[2] = lerp(0.12 + h.sky[2] * 0.42, LIT[2], on); if (hot || red) { glassC[0] = lerp(glassC[0], r + hot, 0.5); } }
+        if (kind === 2) { const on = seed % 100 < 62 ? dawn ? unit((h.lit * 1.2 - (seed * 37 % 101) / 101) * 5) : h.lit : 0; glassC[0] = lerp(0.05 + h.sky[0] * 0.34, LIT[0], on); glassC[1] = lerp(0.08 + h.sky[1] * 0.36, LIT[1], on); glassC[2] = lerp(0.12 + h.sky[2] * 0.42, LIT[2], on); if (hot || red) { glassC[0] = lerp(glassC[0], r + hot, 0.5); } }
         else if (kind === 1) { wu = [x, y, z][A] * 5; wv = [x, y, z][B] * 2.4; hr = h.s0 * 0.5 + h.sky[0] * 0.3; hg = h.s1 * 0.5 + h.sky[1] * 0.3; hb_ = h.s2 * 0.5 + h.sky[2] * 0.3; hb3(hb_); r += h.sky[0] * 0.05; g += h.sky[1] * 0.08; b += h.sky[2] * 0.1; }
         const fg = fogAt < 1e8 ? 1 - exp(-max(0, cz - 6) / fogAt) : 0, f1 = 1 - fg;
         if (px < 9) { const hz = (H1[i * BINS + b0] * (1 - bf) + H1[i * BINS + b1] * bf) * K, v = unit((h.e - hz) * 5 + 0.5), ao = O[ob + 4] / 255; CC[0] = 4 * (r * (h.k0 * ao + h.s0 * v + gw) * f1 + hot + fogC[0] * fg); CC[1] = 4 * (g * (h.k1 * ao + h.s1 * v + gw) * f1 + fogC[1] * fg); CC[2] = 4 * (b * (h.k2 * ao + h.s2 * v + gw) * f1 + fogC[2] * fg); CC[3] = CC[4] = CC[5] = CC[6] = CC[7] = CC[8] = CC[9] = CC[10] = CC[11] = 0; }
@@ -339,7 +343,7 @@
   const CARS = ['carA', 'carB', 'carC'].map(k => ANIMAL.car.parts.map(p => p.map(x => x === 'c' ? M[k] : x)));
   const gait = (ph, a = 0.5) => ({ a: [sin(ph) * a], b: [-sin(ph) * a], a2: [sin(ph + 0.6) * a], b2: [-sin(ph + 0.6) * a] });
   // Somebody in the world: kind, where the feet are, which way is up and which way they face, how big, how they move.
-  function stand(kind, p, up, fwd, scale, pose = {}, o = {}) { const A = ANIMAL[kind]; mini(o.parts || A.parts, frame(up, fwd), p, scale, o.L || lightAt(up, 0.9), pose, A.P, o.red || 0); }
+  function stand(kind, p, up, fwd, scale, pose = {}, o = {}) { const A = ANIMAL[kind]; if (bend) p = [p[0], p[1] + sag(p[0], p[2]), p[2]]; mini(o.parts || A.parts, frame(up, fwd), p, scale, o.L || lightAt(up, 0.9), pose, A.P, o.red || 0); }
   function idle(kind, T, s) { const n = sin(T * 0.7 + s * 5), g = rise(sin(T * 0.45 + s * 9), 0.1, 0.7); return kind === 'ele' ? { h: [0.08 * n, 0.12 * sin(T * 0.5 + s)], t: [-0.15 - 0.2 * n], e1: [0, 0.5 + 0.4 * sin(T * 2.1 + s)], e2: [0, -0.5 - 0.4 * sin(T * 2.1 + s + 0.4)] } : { n: [kind === 'gir' ? 0.12 * n : 1.35 * g + 0.06 * n, 0.2 * sin(T * 0.6 + s)] }; }
   // A point on a tile, blocks from its corner (u, v) and above its ground (w), in the world; and the tile's own directions there.
   function spot3(st, i, d, [u, v, w], Q = ONE, O = [0, 0, 0]) { const q = st.L[i], a = d >> 1, s = d & 1 ? -1 : 1, p = [0, 0, 0], e = k => { const z = [0, 0, 0]; z[k] = 1; return app(Q, app(q.R, z)); }; p[DU(d)] = u - HALF; p[DV(d)] = v - HALF; p[a] = s * (HALF + w); return { p: add(O, app(Q, add(q.c, app(q.R, p)))), up: k3(e(a), s), U: e(DU(d)), V: e(DV(d)) }; }
@@ -359,7 +363,7 @@
   }
   // Clouds keep their height over each side; the big ones hang round the corners.
   const CLOUDS = list(some(17, 0.8), i => ({ d: i % 6, u: (noise(i + 3) - 0.5) * 76, v: (noise(i + 33) - 0.5) * 70, h: 41 + 5 * noise(i + 63), k: 0.7 + 0.9 * noise(i + 93), puffs: list(5, j => [(j - 2) * 1.5 + noise(i + j * 7), (noise(i * 3 + j) - 0.3) * 0.8, (noise(i * 5 + j) - 0.5) * 2, 1.9 - 0.35 * abs(j - 2) + 0.5 * noise(i + j), 0.9 + 0.5 * noise(i * 7 + j), 1.8 + noise(i * 9 + j)]) }));
-  function clouds(T, Q, O, a = 1) { for (const [i, q] of CLOUDS.entries()) { const d = q.d, s = d & 1 ? -1 : 1, p = [0, 0, 0], up = [0, 0, 0], fw = [0, 0, 0]; let u = q.u + T * 0.35; u = ((u + 46) % 92 + 92) % 92 - 46; const k = q.k * a * rise(46 - abs(u), 0, 7); if (k < 0.05) continue; p[d >> 1] = s * q.h; p[DU(d)] = u; p[DV(d)] = q.v; up[d >> 1] = s; fw[DV(d)] = 1; const w = add(O, app(Q, p)), v = view(w); if (v[2] < 9 || !inSight(w, 9)) continue; const U = app(Q, up), L = lightAt(U, 1, 0.16), R = frame(U, app(Q, fw)), V = toView(R), m = MATS[M.cloud][0]; for (const [x, y, z, a1, b1, c1] of q.puffs) box([V[0], V[1], V[2]], [V[3], V[4], V[5]], [V[6], V[7], V[8]], view(add(w, app(R, [x * k, y * k, z * k]))), a1 * k, b1 * k, c1 * k, m, 0, L, i); } }
+  function clouds(T, Q, O, a = 1) { for (const [i, q] of CLOUDS.entries()) { const d = q.d; if (bend && d === 2) continue; const s = d & 1 ? -1 : 1, p = [0, 0, 0], up = [0, 0, 0], fw = [0, 0, 0]; let u = q.u + T * 0.35; u = ((u + 46) % 92 + 92) % 92 - 46; const k = q.k * a * rise(46 - abs(u), 0, 7); if (k < 0.05) continue; p[d >> 1] = s * q.h; p[DU(d)] = u; p[DV(d)] = q.v; up[d >> 1] = s; fw[DV(d)] = 1; const w = add(O, app(Q, p)), v = view(w); if (v[2] < 9 || !inSight(w, 9)) continue; const U = app(Q, up), L = lightAt(U, 1, 0.16), R = frame(U, app(Q, fw)), V = toView(R), m = MATS[M.cloud][0]; for (const [x, y, z, a1, b1, c1] of q.puffs) box([V[0], V[1], V[2]], [V[3], V[4], V[5]], [V[6], V[7], V[8]], view(add(w, app(R, [x * k, y * k, z * k]))), a1 * k, b1 * k, c1 * k, m, 0, L, i); } }
 
   // ---- Bits: clods, leaves, splashes, sparks. Each is a little block with a life of its own. ----
   function bit(p, size, col, a, b, L, lift = 0) { const v = view(p); if (v[2] < 0.15 || abs(v[0]) * F > v[2] * BW * 0.6 || abs(v[1]) * F > v[2] * BH * 0.6) return; const R = toView(mul(spin(1, a), spin(0, b))); box([R[0], R[1], R[2]], [R[3], R[4], R[5]], [R[6], R[7], R[8]], v, size, size, size, MATS[col][0], 0, L, 5, lift); }
@@ -388,7 +392,7 @@
     for (const [e, g, k] of [[A, B, 1], [A, B, -1], [B, A, 1], [B, A, -1]]) { const p = [0, 0, 0]; p[a] = s > 0 ? HALF - 0.5 : -HALF; p[e] = k * 6; p[g] = -6; const dir = e * 2 + (k < 0 ? 1 : 0), f1 = DU(dir) === a; b.push(dir, { p, su: f1 ? 0.5 : 12, sv: f1 ? 12 : 0.5, m: M.dieR, s: 128, t: d, ao: [200, 200, 200, 200], h: new Uint8Array(BINS * 4) }); } } return pack(b.q, [0, 1, 2, 3, 4, 5]); });
 
   // ---- The film. One clock T; the acts change at ACT2 and ACT3. ----
-  const ACT2 = 44, ACT3 = 92, END = 146, MUD = hex3('#8a6a48');
+  const ACT2 = 44, ACT3 = 92, END = 150, MUD = hex3('#8a6a48');
   const MV = [[27, 33.5, 0, 1, 1], [46.4, 56, 2, 0, 2], [58.6, 60.8, 1, 0, -1], [80, 82, 0, 1, -1], [83, 85, 1, 0, -1], [87.2, 89.4, 2, -1, 1],
     [94.2, 96.6, 1, -1, -1], [97.2, 98.5, 0, 0, -1], [98.9, 100, 1, -1, -1], [100.3, 101.3, 2, 0, -1], [101.5, 102.4, 0, 1, -1], [102.6, 103.4, 1, 1, 1], [105, 106, 0, 0, -1]], PZ = puzzle(MV);
   const HIT = 66.6, PLUG = 68.4, FLING = 105.72, LEAVE = 120.6, SEAT = 128.2, BEAM = 133.2, FRONT = [0, 0, S], DEEP = [0, 0, -S];
@@ -455,12 +459,12 @@
   let still = null;
   function giant(b, X, Y, o = {}) {
     if (!LITE) return giant1(b, X, Y, o);
-    const A = proj(add(BOT, [0, 235, 0])), B = proj(BOT); if (!A || !B) return giant1(b, X, Y, o); const high = hypot(A[0] - B[0], A[1] - B[1]), lens = o.lens ? 1 : 0;
-    if (!still || still.X !== X || still.lens !== lens || abs(high / still.high - 1) > 0.05 || abs(clock - still.T) > 1.6) { const cv = still?.X === X ? still.cv : document.createElement('canvas'), k = b.canvas.width / (2 * X); if (still?.X !== X) { cv.width = b.canvas.width; cv.height = b.canvas.height; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); g.lineCap = g.lineJoin = 'round'; giant1(g, X, Y, { lens }); still = { X, cv, B, high, lens, T: clock }; }
+    const A = proj(add(BOT, [0, 235, 0])), B = proj(BOT); if (!A || !B) return giant1(b, X, Y, o); const high = hypot(A[0] - B[0], A[1] - B[1]), lens = +(o.lens || 0);
+    if (!still || still.X !== X || still.lens !== lens || abs(high / still.high - 1) > 0.05 || abs(clock - still.T) > 1.6) { const cv = still?.X === X ? still.cv : document.createElement('canvas'), k = b.canvas.width / (2 * X); if (still?.X !== X) { cv.width = b.canvas.width; cv.height = b.canvas.height; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); g.lineCap = g.lineJoin = 'round'; giant1(g, X, Y, { lens, lamp: o.lamp, power: o.power }); still = { X, cv, B, high, lens, T: clock }; }
     const s = high / still.high; b.save(); b.globalAlpha = o.dim ?? 1; b.translate(B[0], B[1]); b.scale(s, s); b.translate(-still.B[0], -still.B[1]); b.drawImage(still.cv, -X, -Y, 2 * X, 2 * Y); b.restore();
   }
-  function giant1(b, X, Y, { lens = 0, dim = 1 } = {}) {
-    const d = cam.w, P = space.aim(cam.pos, add(cam.pos, d), 0, { f: cam.f, near: 2 }), L = model.lamps({ sun: { dir: SUN, col: '#fff0d8', power: 1.15 * dim }, sky: '#8fb4ff', ground: '#3a3560', amb: 0.34 * dim, rim: '#bfe0ff', env: 0.8 }), px = cam.k, place = { at: BOT, turn: [0, PI, 0], scale: BOTK }, o = { look: RLOOK(), lean: { x0: -X, y0: -Y, x1: X, y1: Y, px } };
+  function giant1(b, X, Y, { lens = 0, dim = 1, lamp = SUN, power = 1 } = {}) {
+    const d = cam.w, P = space.aim(cam.pos, add(cam.pos, d), 0, { f: cam.f, near: 2 }), L = model.lamps({ sun: { dir: lamp, col: '#fff0d8', power: 1.15 * dim * power }, sky: '#8fb4ff', ground: '#3a3560', amb: 0.34 * dim * power, rim: '#bfe0ff', env: 0.8 }), px = cam.k, place = { at: BOT, turn: [0, PI, 0], scale: BOTK }, o = { look: RLOOK(), lean: { x0: -X, y0: -Y, x1: X, y1: Y, px } };
     const it = [...model.faces(b, P, BODY(), place, L, o), ...(lens ? model.faces(b, P, EYE(), { ...place, at: add(BOT, [0, 0, 4.5]) }, L, o) : [])]; model.paint(it);
   }
 
@@ -497,7 +501,9 @@
     // Out through the hole.
     [109.4, smooth([[109.4, [5.2, 2, 8.2, 0.6, 0.6, -10, 0, 1, 0, 540]], [113, [4.8, 1.6, 7.6, 1.2, 0.4, -20, 0, 1, 0, 560]], [116.5, [4.4, 1, 0.5, 0.6, 0, -26, 0, 1, 0, 580]], [120, [0.8, -0.5, -7, 0, -1, -40, 0, 1, 0, 600]], [126.4, [0, -0.6, -7.6, 0, -0.6, -40, 0, 1, 0, 600]]]), (b, c, T, X, Y) => lookout(b, c, T, X, Y)],
     [126.4, smooth([[126.4, [22, 14, -70, 0, 0, -26, 0, 1, 0, 700]], [128.4, [19, 12, -62, 0, 0, -25, 0, 1, 0, 700]], [133, [30, 22, -84, 0, 0, -20, 0, 1, 0, 720]]]), (b, c, T, X, Y) => { SUN = S4; fogAt = 1e9; wide(b, X, Y, T, 0.7); return () => { world(T); homecoming(T); }; }],
-    [133, smooth([[133, [-78, 78, 128, 0, -14, -68, 0, 1, 0, 1180]], [137.6, [-76, 76, 120, 0, -8, -64, 0, 1, 0, 1120]], [146, [-54, 57, 76, 2, 20, -52, 0, 1, 0, 960]]]), (b, c, T, X, Y) => lastly(b, c, T, X, Y)]
+    [133, smooth([[133, [-78, 78, 128, 0, -14, -68, 0, 1, 0, 1180]], [137.6, [-76, 76, 120, 0, -8, -64, 0, 1, 0, 1120]], [146, [-54, 57, 76, 2, 20, -52, 0, 1, 0, 960]]]), (b, c, T, X, Y) => lastly(b, c, T, X, Y)],
+    // Over the rooftops. The edge of the world is the horizon, and the sun comes up behind it.
+    [137.6, smooth([[137.6, [1.6, 37.4, 29, 0.6, 32.6, 0, 0, 1, 0, 1330]], [150, [-0.6, 40.4, 24.5, -0.2, 35.4, -5, 0, 1, 0, 1330]]]), (b, c, T, X, Y) => sunrise(b, c, T, X, Y)]
   ];
 
   // What happens in them.
@@ -521,11 +527,21 @@
   function homecoming(T) { burst(T, SEAT, i => { const a = noise(i) * tau; return [cos(a) * 8.4, sin(a) * 8.4, -1.5 * S]; }, [0, 0, -1], some(150, 0.8), { v: 8, wide: 6, g: 3, life: 2.4, size: 0.6, cols: [M.gold, M.leaf2, M.stone, M.pink], late: 0.08, seed: 21 }); for (let j = 0; j < 14; j++) { const t = SEAT + 0.55 + j * 0.2, r = 8.6 + j * 1.2; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) burst(T, t, i => [x * r + y * (noise(i) - 0.5) * 4, y * r + x * (noise(i) - 0.5) * 4, -1.5 * S + 0.6], norm([x, y, -1]), 7, { v: 4, wide: 1.4, g: 6, life: 0.9, size: 0.45, cols: [M.cloud, M.fall], seed: j * 5 + x + y * 2, late: 0.2 }); } flock(T, SEAT + 0.4, [12, 10, -30], [-0.4, 0.5, -0.6], some(20, 0.8), { spread: 22, speed: 10, k: 1.2, seed: 60 }); }
   function inside(b, c, T, X, Y, o) { SUN = S1; fogAt = 1e9; coreGlow = o.glow1; b.fillStyle = '#05070f'; b.fillRect(-X - 2, -Y - 2, 2 * X + 4, 2 * Y + 4); return { body: () => { world(T, ONE, [0, 0, 0], { folk: false, clouds: false, bare: true }); works(T, ONE, [0, 0, 0], o); for (let i = 0; i < 40; i++) { const u = frac(T * 0.1 + noise(i)), p = [(noise(i + 1) - 0.5) * 14, (u - 0.5) * 14, (noise(i + 2) - 0.5) * 14]; bit(p, 0.07 + 0.08 * noise(i + 4), M.bulb, T + i, i, inner(1), 0.4 * sin(PI * u)); } }, after: () => { const g = 0.25 + 0.5 * o.glow1; shine1(c, [0, 0, 0], 11, tint('#5dffa0', '#ff5040', (o.red || 0) * 0.8), g, false); const m = PZ.at(T).m; if (m) for (let i = 0; i < 10; i++) { const a = i * tau / 10 + T, p = [0, 0, 0], r = 2.6; p[o.ax] = o.way * 6.3; p[(o.ax + 1) % 3] = cos(a) * r; p[(o.ax + 2) % 3] = sin(a) * r; shine1(c, p, 0.8, '#ffe08a', 0.6 * bump(PZ.at(T).u, 0, 1)); } } }; }
   function lookout(b, c, T, X, Y) { SUN = S7; fogAt = 1e9; coreGlow = 0.45 - 0.25 * rise(T, 112, 117); heavens(b, X, Y, T, 0); giant(b, X, Y, { dim: 0.25 + 0.75 * rise(T, 110.2, 114.5) }); return { body: () => { world(T, ONE, [0, 0, 0], { folk: false, clouds: false }); works(T, ONE, [0, 0, 0], { ax: 1, way: -1, a: 0.5 + 0.25 * sin(T * 0.4), glow1: 0.35, skip: true }); }, after: () => { const q = lensAt(T); if (q) { shine1(c, add(q.T, app(q.R, [0, 0, -12])), 24, '#ffb648', 0.55 * hold(T, 113.5, 116, 124, 126), false); } fall(c, X, Y, rise(T, 125.9, 126.38)); } }; }
+  function sunrise(b, c, T, X, Y) {
+    const u = rise(T, 138.2, 148.4), az = 0.245, el = lerp(-0.36, -0.1, u), up = lerp(-0.2, 0.27, u); bend = 0.008; dawn = true; fogAt = 1e9;
+    SUN = [sin(az) * cos(el), sin(el), -cos(az) * cos(el)]; heavens(b, X, Y, T, 0.16 * u); 
+    const s = proj(add(cam.pos, SUN, 400)); if (s) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, s[0], s[1], 1000, '#ff9a58', 0.5 * u); glow(b, s[0], s[1], 330, '#ffe0a8', 0.75); disc(b, s[0], s[1], 62, '#fffbee'); b.restore(); }
+    giant(b, X, Y, { lens: 2, lamp: [0.45, 0.4, 0.8], power: 0.68 }); if (s) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, s[0], s[1], 620, '#ff9a58', 0.3 * u); b.restore(); }
+    // the thin air over the edge takes the light first, and the robot's feet are lost in it
+    const e = proj([0, 1.5 * S + sag(0, -1.5 * S), -1.5 * S])[1], g = b.createLinearGradient(0, e + 40, 0, e - 760), a = 0.12 + 0.6 * u; g.addColorStop(0, rgba('#ffb070', a)); g.addColorStop(0.22, rgba('#ff8a5c', 0.6 * a)); g.addColorStop(0.55, rgba('#7f6ac0', 0.28 * a)); g.addColorStop(1, rgba('#3050a0', 0)); b.fillStyle = g; b.fillRect(-X - 2, e - 760, 2 * X + 4, 900);
+    SUN = norm([0.3, up, -0.95]);
+    return { body: () => world(T), after: () => { shine1(c, CHEST, 24, '#ffc060', 0.6); bend = 0; dawn = false; } };
+  }
   const ROLL = T => mul(spin(1, 0.05 * max(0, T - 137.5) ** 1.15), spin(2, PI / 2));
   function lastly(b, c, T, X, Y) { SUN = S6; fogAt = 1e9; heavens(b, X, Y, T, 0); giant(b, X, Y, { lens: T > BEAM + 2.2 }); halo(b, [0, 0, 0], 0.7); return { body: () => world(T, ROLL(T)), after: () => { const a = hold(T, BEAM, BEAM + 1.2, BEAM + 3, BEAM + 4.4); if (a > 0) { const p = proj([0, 0, -1.5 * S - 3]), q = proj(CHEST), u = rise(T, BEAM, BEAM + 1.7); if (p && q) { const e = [lerp(p[0], q[0], u), lerp(p[1], q[1], u)], n = [-(q[1] - p[1]), q[0] - p[0]], l = hypot(...n) || 1, w0 = 5.5 * cam.f / p[2], w1 = lerp(w0, 8 * cam.f / q[2], u); b.save(); b.globalCompositeOperation = 'lighter'; const g = b.createLinearGradient(p[0], p[1], e[0], e[1]); g.addColorStop(0, rgba('#ffb040', 0.75 * a)); g.addColorStop(1, rgba('#ffd890', 0.35 * a)); b.fillStyle = g; b.beginPath(); b.moveTo(p[0] + n[0] / l * w0, p[1] + n[1] / l * w0); b.lineTo(e[0] + n[0] / l * w1, e[1] + n[1] / l * w1); b.lineTo(e[0] - n[0] / l * w1, e[1] - n[1] / l * w1); b.lineTo(p[0] - n[0] / l * w0, p[1] - n[1] / l * w0); b.fill(); b.restore(); } } shine1(c, CHEST, 20, '#ffc060', (0.45 + 0.55 * bump(T, BEAM + 1.6, BEAM + 4)) * rise(T, BEAM + 1.5, BEAM + 2.3), true); } }; }
 
   function frameAt(b, c, T, X, Y) {
-    clock = T; coreGlow = 0.1 + 0.3 * bump(PZ.at(T).u, 0, 1); loadKey(); let i = SHOTS.length - 1; while (i > 0 && T < SHOTS[i][0]) i--; const [, cam1, paint1] = SHOTS[i], cm = cam1(T);
+    clock = T; bend = 0; dawn = false; coreGlow = 0.1 + 0.3 * bump(PZ.at(T).u, 0, 1); loadKey(); let i = SHOTS.length - 1; while (i > 0 && T < SHOTS[i][0]) i--; const [, cam1, paint1] = SHOTS[i], cm = cam1(T);
     // a turn that stops is felt in the ground, and so is the die
     let jolt = 0; for (const m of MV) { const t = T - m[1]; if (t > 0 && t < 0.7) jolt += 0.35 * (1 - t / 0.7) ** 2 * sin(t * 44); } for (const [t0, k] of [[HIT, 0.9], [PLUG, 0.8], [SEAT, 0.6]]) { const t = T - t0; if (t > 0 && t < 0.8) jolt += k * (1 - t / 0.8) ** 2 * sin(t * 40); }
     const far1 = hypot(...sub(cm.pos, [0, 0, 0])), k = min(1, max(0.12, (far1 - 20) / 60)); cm.pos = add(cm.pos, cm.u, jolt * k); open(X, Y, cm);
@@ -534,7 +550,7 @@
   // Lands first, then the pieces the first shot sees; the rest are made while it plays.
   const done = PIECES.map(() => false); PIECES.forEach((f, i) => { PIECES[i] = () => { done[i] = true; return f(); }; });
   const FIRSTS = [RIVER, ...PZ.st[0].map((s, i) => [hypot(...sub(s.p, PZ.st[0][RIVER].p)), i]).sort((a, b) => a[0] - b[0]).slice(1, 9).map(a => a[1])], REST = HOME.map((_, i) => i).filter(i => !FIRSTS.includes(i));
-  const READY = [...BUILD, loadKey, ...FIRSTS.map(i => PIECES[i]), ...REST.map(i => PIECES[i]), DIE, BODY, EYE, RLOOK], FIRST = BUILD.length + 1 + FIRSTS.length, MOMENTS = [2, 6, 12, 20, 27, 32, 37, 49, 53, 59, 67, 75, 81, 85, 93, 99, 105.6, 112, 118, 124, 129, 135, 142];
+  const READY = [...BUILD, loadKey, ...FIRSTS.map(i => PIECES[i]), ...REST.map(i => PIECES[i]), DIE, BODY, EYE, RLOOK], FIRST = BUILD.length + 1 + FIRSTS.length, MOMENTS = [2, 6, 12, 20, 27, 32, 37, 49, 53, 59, 67, 75, 81, 85, 93, 99, 105.6, 112, 118, 124, 129, 135, 140, 147];
   ready = i => done[i] || clock > 6;
   // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
   function play(stage, ms, t0, frame, end, rate = 1) {
