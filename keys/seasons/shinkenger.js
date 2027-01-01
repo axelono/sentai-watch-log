@@ -323,9 +323,17 @@
   // A flat polygon cut to the screen before it is painted: these run for thousands of units past the picture's edge, and a
   // path that long takes a browser seconds, not milliseconds.
   function lie(c, P, pts, fill, edge, width) {
-    let q = space.clipNear(pts.map(P.view), P.near).map(P.screen); const m = 40;
-    for (const [k, lim, s] of [[0, seen.x0 - m, 1], [0, seen.x1 + m, -1], [1, seen.y0 - m, 1], [1, seen.y1 + m, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], ia = (a[k] - lim) * s >= 0, ib = (b[k] - lim) * s >= 0; if (ia) o.push(a); if (ia !== ib) { const u = (lim - a[k]) / (b[k] - a[k]); o.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); } } q = o; if (q.length < 3) return; }
+    const q = cutTo(P, pts); if (!q) return;
     c.beginPath(); for (const v of q) c.lineTo(v[0], v[1]); c.closePath(); c.fillStyle = fill; c.fill(); if (edge) { c.lineWidth = width; c.strokeStyle = edge; c.stroke(); }
+  }
+  // Many pieces that share one screen-wide fill go down as a single shape: what lies behind is never painted twice.
+  function lieAll(c, P, list1, fill) {
+    c.beginPath(); for (const pts of list1) { const q = cutTo(P, pts); if (!q) continue; let ar = 0; for (let i = 0, j = q.length - 1; i < q.length; j = i++) ar += q[j][0] * q[i][1] - q[i][0] * q[j][1]; if (ar < 0) q.reverse(); c.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) c.lineTo(q[i][0], q[i][1]); c.closePath(); } c.fillStyle = fill; c.fill();
+  }
+  function cutTo(P, pts) {
+    let q = space.clipNear(pts.map(P.view), P.near).map(P.screen); const m = 40;
+    for (const [k, lim, s] of [[0, seen.x0 - m, 1], [0, seen.x1 + m, -1], [1, seen.y0 - m, 1], [1, seen.y1 + m, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], ia = (a[k] - lim) * s >= 0, ib = (b[k] - lim) * s >= 0; if (ia) o.push(a); if (ia !== ib) { const u = (lim - a[k]) / (b[k] - a[k]); o.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); } } q = o; if (q.length < 3) return null; }
+    return q;
   }
   // Far to near goes by distance along the street: every flat faces down it, so that order is right for all of them.
   const deepOf = (P, z) => abs(z - P.pos[2]);
@@ -353,12 +361,13 @@
   function waveOut(out, c, P, T, W) {
     if (waveA(T) <= 4) return; const fill = waterFill(c, W), n = LITE ? 26 : 40;
     out.push({ d: deepOf(P, waveZ(T) + waveA(T) * 0.3), draw: () => {
-      if (T <= RZ2) { let a = null; for (let j = 0; j <= WS; j++) { const b = list(n + 1, i => waveAt(-1050 + 2100 * i / n, j / WS, T)); if (a) lie(c, P, [...a, ...b.slice().reverse()], fill, fill, 2.5); a = b; } }
+      const quads = []; const skin = (m, at) => { let a = null; for (let j = 0; j <= WS; j++) { const b = list(m + 1, i => at(i / m, j / WS)); if (a) for (let i = 0; i < m; i++) quads.push([a[i], a[i + 1], b[i + 1], b[i]]); a = b; } };
+      if (T <= RZ2) { skin(n, (u, v) => waveAt(-1050 + 2100 * u, v, T)); lieAll(c, P, quads, fill); }
       else for (const sd of [-1, 1]) {
         const m = n >> 1, rim = T > CUT[0] + 0.6 && list(WS + 1, j => waveAt(CX, j / WS, T, sd));
         // the cut face: the sea's own inside, dark, with a white edge where the blade went through
         if (rim && T > SPLIT && T < 149.9) { c.save(); c.globalAlpha *= 1 - rise(T, 149.2, 149.9); lie(c, P, rim, '#5a0814', rgba('#fff3e4', 0.9), 3); c.restore(); }
-        let a = null; for (let j = 0; j <= WS; j++) { const b = list(m + 1, i => waveAt(lerp(CX, sd * 1900, (i / m) ** 1.35), j / WS, T, sd)); if (a) lie(c, P, [...a, ...b.slice().reverse()], fill, fill, T > SPLIT ? 1 : 2.5); a = b; }
+        quads.length = 0; skin(m, (u, v) => waveAt(lerp(CX, sd * 1900, u ** 1.35), v, T, sd)); lieAll(c, P, quads, fill);
         if (rim && T > SPLIT) { c.beginPath(); let on = 0; rim.forEach((p, j) => { if (j < WS * 0.3) return; const q = P.proj(p); if (q) on++ ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.lineWidth = lerp(13, 4, rise(T, SPLIT, SPLIT + 2)); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = rgba('#fff6ea', 1 - rise(T, 149.4, 150.4)); c.stroke(); }
       }
       waveHands(c, P, T);
@@ -370,12 +379,14 @@
   // o: where it comes up, up (which way the arm grows), fwd (which way the palm bends), s size, len of the arm, curl 0..1, fan, lit 0..1.
   function riverHand(c, P, o) {
     const u = norm(o.up), side = norm(cross(u, o.fwd)), f = cross(side, u), s = o.s, at = (p, a, b, d) => [p[0] + (side[0] * a + u[0] * b + f[0] * d) * s, p[1] + (side[1] * a + u[1] * b + f[1] * d) * s, p[2] + (side[2] * a + u[2] * b + f[2] * d) * s];
-    const q0 = P.proj(o.at); if (!q0 || abs(q0[0]) > seen.x1 + 200 || q0[2] < 24) return; const px = P.f / q0[2] * s; if (px < 0.12) return;
+    const q0 = P.proj(o.at); if (!q0) return; const px = P.f / q0[2] * s; if (px < 0.12 || abs(q0[0]) > seen.x1 + 200 + px * 90) return;
     const L = o.len || 26, cu = o.curl, fa = o.fan ?? 1, w = o.wave || 0, bones = [], bend = (v, a) => [0, cos(a) * v, sin(a) * v];
     const el = at(o.at, w * 3, L * 0.5, -3), wr = at(o.at, w * 5, L, 2 + 5 * cu), a0 = 0.25 + 0.75 * cu, kn = at(wr, w * 1.5, cos(a0 * 0.6) * 9, sin(a0 * 0.6) * 9);
     bones.push([[at(o.at, 0, -6, 0), 9.4], [el, 6.2], [wr, 5]]);
     for (let k = 0; k < 5; k++) { const th = k === 4, sp = th ? 1.5 : (k - 1.5) * 0.36, r = th ? at(wr, 4.4, 2.6, 1) : at(kn, (k - 1.5) * 2.9, 0, 0), l = th ? 5.6 : [6, 7, 6.6, 5][k], pts = [[th ? wr : at(wr, (k - 1.5) * 1.6, 0, 0), 4.6], [r, th ? 3 : 3.3]]; let p = r, a = a0 * 0.7 + (o.tw ? 0.22 * sin(o.tw + k * 0.8) : 0), x = sp * fa; for (let j = 0; j < 3; j++) { a += (th ? 0.35 : 0.72) * cu + 0.06; const d = bend(l * (1 - j * 0.16), a); p = at(p, x * l * (th ? 0.75 : 0.5) * (1 - 0.3 * j), d[1], d[2]); pts.push([p, 2.7 - j * 0.62]); } bones.push(pts); }
     const Q = bones.map(b => b.map(([p, r]) => { const q = P.proj(p); return q && [q[0], q[1], r * s * P.f / q[2]]; })); if (Q.some(b => b.some(q => !q))) return;
+    // one that comes too close to the lens thins out before it would be cut off
+    const close = unit((min(...bones.map(b => min(...b.map(([p]) => P.view(p)[2])))) - 14) / 46); if (close <= 0.01) return; c.save(); c.globalAlpha *= close;
     const lit = o.lit ?? 0.5, dk = tint('#3a0209', '#6a0712', lit), md = tint('#8c0c1a', '#d3202c', lit), hi = tint('#d8404a', '#ffc2b2', lit);
     // tapered limbs: each bone a filled quad with round ends, all of one colour in one path
     const limb = (g, ox, oy) => { c.beginPath(); for (const b of Q) for (let i = 0; i < b.length - 1; i++) { const [x0, y0, r0] = b[i], [x1, y1, r1] = b[i + 1], dx = x1 - x0, dy = y1 - y0, l = hypot(dx, dy) || 1, a = atan2(dy, dx) + PI / 2, R0 = max(0.1, r0 * g), R1 = max(0.1, r1 * g); c.moveTo(x0 + ox * r0 + cos(a) * R0, y0 + oy * r0 + sin(a) * R0); c.arc(x0 + ox * r0, y0 + oy * r0, R0, a, a + PI); c.arc(x1 + ox * r1, y1 + oy * r1, R1, a + PI, a + tau); c.closePath(); if (l < 0) return; } };
@@ -384,6 +395,7 @@
     limb(1.22, 0, 0); c.fillStyle = melt('#1c0206', '#1c0206', '#1c0206'); c.fill();
     limb(1, 0, 0); c.fillStyle = melt(dk, tint(dk, md, 0.6), md); c.fill();
     if (px > 0.35) { limb(0.56, -0.3, -0.26); c.fillStyle = bokashi(c, base[0], base[1], tip[0], tip[1], [rgba(md, 0), md, tint(md, hi, 0.5)]); c.fill(); limb(0.17, -0.42, -0.4); c.fillStyle = bokashi(c, base[0], base[1], tip[0], tip[1], [rgba(hi, 0), rgba(hi, 0.8), hi]); c.fill(); }
+    c.restore();
   }
   const HANDS = list(LITE ? 34 : 54, i => ({ x: (noise(i + 3) - 0.5) * 1300, z: -200 + noise(i + 7) * 1700, s: 0.5 + 0.4 * noise(i + 1), ph: noise(i + 5) * 9, yaw: noise(i + 8) * tau, t0: 7 + 6 * noise(i + 2) }));
   function handsOut(out, c, P, T, boat) {
@@ -517,7 +529,7 @@
     const S = charSurf(w, T), pr = progress(w, T), sts = pathOf()[w.ch], done = K[w.ch === '天' ? '天' : w.ch], red = w.gate, col = '#0e0b0c'; if (red && T >= PEEL) return;
     const big = w.ch === '天' ? rise(T, K.大, K.大 + 1.4) * (1 - rise(T, 82.6, 83.2)) : 0;
     sts.forEach((st, k) => { if (pr[k] > 0) strokeInk(c, P, S, st, pr[k], col, 1 - rise(T, w.s.find(s => s[2] === k)[1], w.s.find(s => s[2] === k)[1] + 3), w.ban === 2 && k === 1 ? [0.36, 0.58] : red && k === 1 ? [0.66, 0.97] : null); });
-    const lit = rise(T, done, done + 1.3) * (1 - 0.65 * rise(T, done + 3, done + 6)) + big * 0.7;
+    const lit = rise(T, done, done + 1.3) * (red ? 1 - rise(T, PEEL - 0.7, PEEL) : 1 - 0.65 * rise(T, done + 3, done + 6)) + big * 0.7;
     if (lit > 0.01) lay(c, () => { sts.forEach((st, k) => { if (pr[k] <= 0) return; for (let i = 0; i <= 12; i++) { const q = strokePt(st, i / 12 * pr[k]), s = P.proj(S(q[0], q[1])); if (s) glow(c, s[0], s[1], min(red ? 110 : 60, (red ? 34 : 16) * P.f / s[2]), big > 0.3 ? '#ff5030' : GOLD, lit * (red ? 0.32 : 0.5)); } }); });
   }
   // Banners, their poles and cross bars, standing in front of the samurai houses.
@@ -658,9 +670,8 @@
   // on its knees, dusty, with the empty place on its chest where the crest goes. ----
   const RL = lazy(() => robotLook()), rigA = lazy(() => robotRig(29)), crestChest = lazy(() => move(crestRaw(), { at: [0, -252, 0] }));
   const LY = -6, GX = 300, GAZ = 1556;
-  // Dust lies on it until it wakes: the same look in five steps, from grey to clean.
-  const DUST = '#8a8270', HUES = { frame: '#c2c7c9', steel: '#7f888e', dark: '#2c3135', red: '#c8312e', cobalt: '#2846b8', ivory: '#e6dcc0', gold: '#e8b33a', white: '#e4e7ea', green: '#31523f', lens: '#5a4426' };
-  const DUSTY = list(4, k => lazy(() => robotLook(Object.fromEntries(Object.entries(HUES).map(([n, v]) => [n, mats.paint(tint(v, DUST, 0.44 - 0.11 * k), { spec: 0.1 + 0.12 * k, gloss: 14 })])))));
+  // Dust lies on it until it wakes: the same look in small steps, from grey to clean.
+  const DUST = '#8a8270', DN = LITE ? 10 : 16, DUSTY = list(DN, k => lazy(() => { const u = 1 - k / DN, L = RL(); return Object.fromEntries(Object.entries(L).map(([n, m]) => { const g = n === 'green' || n === 'lens'; const col = tint(m.col, g ? '#31423a' : DUST, (g ? 0.9 : 0.46) * u); return [n, { ...m, col, c: mats.matte(col).c, emit: (m.emit || 0) * (1 - u), spec: (m.spec || 0) * (1 - 0.75 * u) }]; })); }));
   // The empty place: the crest's own outline, sunk and dark, with a thin worn rim.
   const socketM = lazy(() => { const V = crestChest().V, c0 = crestMid(), z = min(...V.map(v => v[2])), m = [c0[0], c0[1] - 252], flat1 = (g, dz, col) => ({ V: V.map(v => [m[0] + (v[0] - m[0]) * g, m[1] + (v[1] - m[1]) * g, z + 3 + dz + (v[2] - z) * 0.02]), F: crestChest().F.map(f => ({ ...f, m: col })) });
     return join(model.over(flat1(1.1, 0.6, mats.paint('#a8873c', { spec: 0.3 })), 8), model.over(flat1(0.98, 0, mats.matte('#07060a')), 12)); });
@@ -712,8 +723,8 @@
   }
   const swordAt = T => { const J = armorAt(T).J, R = mul(J.handR.R, turn(-1.25 - 0.3 * bump(T, 143, 146.4) - 1.62 * rise(T, 149.6, 153.2), 0, 0)); return { at: rigA().point(J, 'handR', [-88, 212, -8]), R }; };
   const armorFaces = (c, P, T, A, B, o = {}) => {
-    const r = rigA(), step1 = b => { const d = { chest: 0, head: 0.4, armR: 0.7, foreR: 0.9, handR: 1, armL: 0.9, foreL: 1.1, handL: 1.2, hips: 1, legL: 1.4, legR: 1.4, shinL: 1.8, shinR: 1.8, footL: 2, footR: 2 }[b] || 0; return floor(rise(T, EYES + d, EYES + d + 1.6) * 4.99); }, looks = {};
-    for (const b in r.bones) { const k = step1(b); looks[b] = k > 3 ? RL() : DUSTY[k](); }
+    const r = rigA(), step1 = b => { const d = { chest: 0, head: 0.4, armR: 0.7, foreR: 0.9, handR: 1, armL: 0.9, foreL: 1.1, handL: 1.2, hips: 1, legL: 1.4, legR: 1.4, shinL: 1.8, shinR: 1.8, footL: 2, footR: 2 }[b] || 0; return floor(rise(T, EYES + d, EYES + d + 1.6) * (DN + 0.99)); }, looks = {};
+    for (const b in r.bones) { const k = step1(b); looks[b] = k >= DN ? RL() : DUSTY[k](); }
     const fs = r.faces(c, P, A.place, null, LW, { J: A.J, beams: B, lean: seen, looks, look: looks.chest, ...o }), at = { at: A.J.chest.at, R: A.J.chest.R, scale: 1 };
     fs.push(...faces(c, P, T < SET ? socketM() : crestChest(), at, B, { look: RL(), ...o })); return fs;
   };
@@ -730,6 +741,7 @@
     out.push({ d: deepOf(P, A.place.z) - 4, draw: () => {
       const fs = armorFaces(c, P, T, A, B); if (T >= GRIP) { const M = swordM(), w = swordAt(T); fs.push(...faces(c, P, T < 149 ? M : { V: M.V, F: M.F.filter(f => f.v.some(i => w.at[1] + app(w.R, M.V[i])[1] > 24)) }, w, B)); } paint(fs);
       const on = rise(T, EYES + 0.3, EYES + 2); if (on > 0 && dot(sub(P.pos, A.eye), app(A.J.head.R, [0, 0, -1])) > 0) for (const s1 of [-1, 1]) { const q = P.proj(rigA().point(A.J, 'head', [s1 * 13, 453, -22])); if (q) lay(c, () => { glow(c, q[0], q[1], 15 * P.f / q[2], '#ffd870', 0.6 * on); glow(c, q[0], q[1], 5 * P.f / q[2], '#fff6d8', on); }); }
+      const gp = hold(T, GRIP - 0.5, GRIP, GRIP + 0.1, GRIP + 1.2); if (gp > 0) { const w = swordAt(T); lay(c, () => { for (const y of [-30, 40, 110, 180, 250, 310]) { const q = P.proj(add(w.at, app(w.R, [0, y, 0]))); if (q) glow(c, q[0], q[1], min(130, 34 * P.f / q[2]), '#ffe7a8', 0.5 * gp); } }); }
       // the crest lights up as it goes in, as if something were about to happen, and goes out again; it lights for good with the eyes
       const gl = T < SET ? 0 : max(hold(T, SET, SET + 0.35, SET + 0.8, SET + 2.2), 0.55 * rise(T, EYES - 0.1, EYES + 1)) * (T > WIDE && T < GAG ? 0 : 1); if (gl > 0.01) { const q = P.proj(add(A.sock, A.out, 8)); if (q) lay(c, () => { glow(c, q[0], q[1], min(420, 62 * P.f / q[2]), GOLD, 0.5 * gl); glow(c, q[0], q[1], min(160, 22 * P.f / q[2]), '#fff0c0', 0.5 * gl); }); }
       // the flood runs off it as it gets up
@@ -749,7 +761,7 @@
         const Q = []; for (const q of pts) { const s1 = P.proj(q.p); if (!s1) return; Q.push([s1[0], s1[1], max(0.8, q.w * P.f / s1[2]), q.t]); }
         const N = Q.map((q, i) => { const a = Q[max(0, i - 1)], b = Q[min(n, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }), m = Q[n >> 1][3];
         const body = g => { c.beginPath(); Q.forEach((q, i) => c.lineTo(q[0] + N[i][0] * q[2] * g, q[1] + N[i][1] * q[2] * g)); for (let i = n; i >= 0; i--) c.lineTo(Q[i][0] - N[i][0] * Q[i][2] * g, Q[i][1] - N[i][1] * Q[i][2] * g); c.closePath(); };
-        lay(c, () => { for (let i = 0; i <= n; i += 3) glow(c, Q[i][0], Q[i][1], min(90, Q[i][2] * 4.2), GOLD, 0.34); });
+        lay(c, () => { for (let i = 0; i <= n; i += 3) glow(c, Q[i][0], Q[i][1], min(90, Q[i][2] * 4.2), GOLD, 0.34 * rise(T, PEEL, PEEL + 0.6)); });
         c.lineJoin = 'round'; body(1); c.fillStyle = k ? tint('#0e0b0c', '#dfe6ee', rise(m, 0.45, 1)) : '#15121a'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = tint('#3a2c18', '#ffe7a8', m); c.stroke(); body(0.25); c.fillStyle = rgba('#ffffff', 0.25 + 0.5 * m); c.fill();
       } }); });
   }
@@ -782,7 +794,7 @@
   const SHOTS = [
     [START, T => [[0, lerp(150, 116, rise(T, -8.6, -6.8)), lerp(-760, -580, rise(T, -8.6, -6.8))], [0, 170, 1400], 760]],
     // the armor beside the gate, and the empty place on its chest
-    [-6.8, T => { const A = armorAt(T), u = rise(T, -6.8, -2.6); return [mid([150, 60, 1150], add(add(A.sock, A.out, 150), [-16, 4, 0]), u), mid([AX - 40, 150, AZ], A.sock, rise(T, -6.8, -3.4)), 620, 40 * (1 - u)]; }],
+    [-6.8, T => { const A = armorAt(T), u = rise(T, -6.8, -2.6); return [mid([170, 66, 1306], add(add(A.sock, A.out, 150), [-16, 4, 0]), u), mid([AX - 40, 150, AZ], A.sock, rise(T, -6.8, -3.4)), 620, 40 * (1 - u)]; }],
     // the same shape, in the same place on the screen: the piece that goes there
     [-2.4, (T, b) => { const u = rise(T, -1.2, 2.4), cr = b.p([0, 52, 36]), side = 74 * sin(PI * 0.5 * unit(u * 1.6)); return [[lerp(cr[0] - 12, b.at[0] - 20, u) - side, lerp(cr[1] + 8, b.at[1] + 96, u), lerp(cr[2] - 50, b.at[2] - 236, u)], mid(cr, add(b.at, [30, 60, 160]), u), 620, 24 * u]; }],
     // and how far it has to go
@@ -942,9 +954,10 @@
     const B = beams(lightsAt(T, boat), P.pos), out = [], sh = stagehand(T, boat);
     if (!past) flatItem(out, c, P, CASTLE, castlePic(), { nu: 3, nv: 1 });
     if (!past) flatItem(out, c, P, GATE, gatePic(), { nu: 3, nv: 2, after: () => { wet(c, P, GATE, T); inkOf(c, P, WRITE[4], T); } });
-    for (const f of past ? FLATS : [...SIDE, ...FLATS]) flatItem(out, c, P, f, pic(f.kind, f.seed), { both: true, after: () => wet(c, P, f, T) });
-    const W = riverPic(T, X, Y, P, glints(T, boat)); waterOut(out, c, P, T, W); waveOut(out, c, P, T, W); overHands(out, c, P, T); handsOut(out, c, P, T, boat); bannerOut(out, c, P, T, B);
-    treeOut(out, c, P, T); fireOut(out, c, P, T); bankOut(out, c, P, T); cloudOut(out, c, P, T);
+    // until the sword goes through, the last wave hides the whole town from the far side of the moat
+    const hid = T >= WIDE && T < SPLIT; if (!hid) for (const f of past ? FLATS : [...SIDE, ...FLATS]) flatItem(out, c, P, f, pic(f.kind, f.seed), { both: true, after: () => wet(c, P, f, T) });
+    const W = riverPic(T, X, Y, P, glints(T, boat)); waterOut(out, c, P, T, W); waveOut(out, c, P, T, W); overHands(out, c, P, T); handsOut(out, c, P, T, boat); if (!hid) bannerOut(out, c, P, T, B);
+    if (!hid) treeOut(out, c, P, T); fireOut(out, c, P, T); bankOut(out, c, P, T); cloudOut(out, c, P, T);
     armorOut(out, c, P, T, B); peelOut(out, c, P, T); slashOut(out, c, P, T);
     const cr = crestAt(T, boat);
     boatOut(out, c, P, T, B, boat, sh, cr);
