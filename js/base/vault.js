@@ -78,7 +78,7 @@ export function hangDoor(section, state, reduced) {
     if (held) (u < 1 ? door : rail.querySelector('#keys [data-status="watching"]') || rail.querySelector('#keys button'))?.focus({ preventScroll: true }); // the keyboard goes in with you
     const y = f.top - scrollY; if (y > innerHeight + 40 || y + f.H < -40) return;
     fit(); if (!door.hidden && !u) doorSpot(f.e, G.R, G.cy); if (art.festive !== doorPiece() || art.wallKey !== wallKey()) drawn = -1;
-    if (!door.hidden && u !== drawn) { drawn = u; (G.door ? paintOther : paintDoor)(c, art, G, u); }
+    if (!door.hidden && u !== drawn) { drawn = u; G.closing = !!move && !move.to; (G.door ? paintOther : paintDoor)(c, art, G, u); }
   }
   turnDoor = () => { if (forced !== null) { cancelAnimationFrame(raf); tick(); } else if (!raf) raf = requestAnimationFrame(tick); };
   onFrame(turnDoor);
