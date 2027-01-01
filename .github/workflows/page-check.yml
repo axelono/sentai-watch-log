@@ -30,7 +30,13 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
+      # Only fonts: the runner has the rest. The system's package server sometimes hangs for minutes, so it gets two and the
+      # check goes on without; the short check never asks.
+      - run: npx playwright install-deps chromium
+        if: steps.scope.outputs.script != 'test:key'
+        timeout-minutes: 2
+        continue-on-error: true
       - run: npm run ${{ steps.scope.outputs.script || 'test:page' }}
         env:
           KEYS: ${{ steps.scope.outputs.keys }}
