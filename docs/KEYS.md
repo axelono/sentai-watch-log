@@ -15,7 +15,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 5 | Bioman | Claude, paint by ChatGPT | A living helix steals the gears of a watchtower for rungs. Its brass bearings bloom into pollen and its cage becomes the robot’s ribs | The dial that only ever read gears draws a heartbeat, and the little brass eye beside it blinks at us |
 | 6 | Changeman | Claude, paint by ChatGPT | Five faults run from a brass and enamel alarm dial through the runway to the wheel of Earth Force. Two shoulder bearings reverse the drill and close the ground. | Five interceptors in the five colours open into the crest's five arms over the healed ground |
 | 7 | Flashman | Claude, paint by ChatGPT | A star ages with each turn of a brass kaleidoscope. Five worlds shape five pieces of glass | The toy projects the star across both arm frames in a bay shaped like its eyepiece |
-| 8 | Maskman | ChatGPT | A kata in water and stone, a fall past underground temples | Silence, a late shockwave, and a lotus opens on the water |
+| 8 | Maskman | Claude | One second inside a racing driver: lungs that are forests, a heart that is a mountain, a spine that is a tower, hands that are wheat plains, all raced by stone from an underground city | The driver sits cross-legged just above the hood past the finish line, a giant handprint in the asphalt behind and the clock at 1:12.0 |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
 | 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
@@ -130,13 +130,13 @@ One look, place and closing shot per season, so the next key can pick something 
 
 ### 8. Maskman
 
-**Maskman — The Power Within.** The lotus key and paired hand frames (08) connect a martial artist's inner aura to the physical movement of the installation.
+**Maskman · One Breath (rebuilt by Claude 2027-01-01, `keys/seasons/maskman.js`; replaces "The Power Within").** Season 8, part 8 the hand frames. From the plan agreed with Axel that day: one second outside, minutes inside a body, and a film about hands, theirs against ours. On the plan: "the imagery is great it all sounds awesome but the ending needs a bit more", then "i don't want to lose the forest lungs and the heart mountain and stuff that all sounded amazing". The inside is more than half the film.
 
-- **Awakening the Aura (44s)** — one drop disturbs the water. A kata moves air, water and stone. A seated fighter levitates on a lotus and breaks the chains around the key with an open palm.
-- **Descent into Tube (49s)** — the hands fall past suspended temples, bridges and waterfalls. Nine strikes redirect them through shadow attackers. A pressure-point strike opens the stone guardian’s chest and the guardian crumbles after a delay.
-- **Absolute Stillness (42s)** — the hands stop just short of the wrists. The scene freezes around an inverted reflection in a drop. A small finger movement seats the hands. The shockwave follows two seconds later. The last drop opens a lotus on the water.
-
-The existing SVG key, hands and robot sit between two Canvas layers. Reduced motion skips the sequence.
+- **The last lap (30 s).** The season key rattles in the dash while two dials climb. Our own racing car runs at dawn, a stone hand breaks the road, closes round it and takes it down into a city of torches. The clock over the finish stops at 1:11.9. The driver shuts their eyes, and their breath on the visor becomes mist.
+- **Inside (88 s).** Two clocks move everything: `BREATH` and `BEATS`. Lung forests lean and fill with mist until stone fingers freeze them in the middle of a breath. One small light flees up the red river to the heart mountain, where the stone grips the summit and a beat is missed. The next beat throws the light to the spine tower; seven floors light as it climbs. It parts in two, runs through the wheat of the hand plains, and divides into five. Seen from above, the whole land is somebody sitting.
+- **The palm (54 s).** Light forces the stone fingers open, climbs and becomes the robot's hands. One open palm stops a hair before the stone. Six seconds of nothing, then the hand, the city and its roof crack and daylight comes in. The hand puts the car back; it rolls over the line at 1:12.0.
+- **Keep apart:** the inside is a landscape, never organs, machines or a tube to fly through. The rib vault, the two clocks and the land shaped like a person are this key's.
+- **Rendering.** Story time runs from 4 to 176 in `frameAt`. Trees and ferns are painted pictures in five depths of mist that fade into each other. `ground()` paints hills as long gradients. The land from above is one picture made in pieces while the first act plays. What is under the road is clipped to the hole (`throughHole`). Reduced motion skips the film.
 
 ### 9. Liveman
 
