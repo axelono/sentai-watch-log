@@ -322,7 +322,7 @@ test('crew logbook: a finished book opens from its season in the vault, passes a
 
 test('roll call clock: it hangs clear of every other button, comes down, does its roll call and goes back', async () => {
   // what it should show is read from the data, so his next episodes only have to be added there
-  const [sample, real] = await Promise.all(['data/roll-call-sample.json', 'data/roll-call.json'].map(async file => JSON.parse(await readFile(join(ROOT, file), 'utf8')))), { crew, times } = { ...sample, ...real }.sunvulcan, kept = real.denziman.times.filter(t => !t.broke).map(t => t.at);
+  const [sample, real] = await Promise.all(['data/roll-call-sample.json', 'data/roll-call.json'].map(async file => JSON.parse(await readFile(join(ROOT, file), 'utf8')))), { crew, times } = { ...sample, ...real }.sunvulcan, kept = real.denziman.times.filter(t => !t.broke && !t.about).map(t => t.at); // rough minutes don't count for it
   const { page, problems, close } = await open('?sample&book=sunvulcan'), clock = page.locator('.wall-clock'); await enter(page); await clock.waitFor(); assert.equal(await overflow(page), 0);
   assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.wall-clock').getBoundingClientRect(); return [...document.querySelectorAll('.set-book, .cr-photo, .cr-out, .cr-sofa')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className); }), []);
   const box = await clock.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);

@@ -23,10 +23,11 @@ const BOX = { x: -200, y: -110, w: 400, h: 590 }, STAGE = { x: -870, y: -520, w:
 let read = null;
 export const readMinutes = () => read ??= Promise.all([dataFile === 'data/sample.json' ? 'data/roll-call-sample.json' : null, 'data/roll-call.json'].filter(Boolean)
   .map(file => fetch(file, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})))).then(all => Object.assign({}, ...all));
-// A season's minutes, ready to draw. typical: the one he saw most often, the middle one if none stands out.
+// A season's minutes, ready to draw. typical: the one he saw most often, the middle one if none stands out. Only exact minutes
+// count for it (Axel, 2027-01-01: "Yes, exact only"); a rough one (about) still has its pin, and stands in while there is no other.
 export function summary(season, entry) {
-  const times = (entry?.times ?? []).map(t => ({ ...t, min: minutes(t.at) })).sort((a, b) => a.ep - b.ep), kept = times.filter(t => !t.broke).sort((a, b) => a.min - b.min), count = new Map();
-  for (const t of kept) count.set(t.at, (count.get(t.at) ?? 0) + 1); const most = Math.max(0, ...count.values()), often = kept.filter(t => count.get(t.at) === most), typical = often[Math.floor((often.length - 1) / 2)] ?? null;
+  const times = (entry?.times ?? []).map(t => ({ ...t, min: minutes(t.at) })).sort((a, b) => a.ep - b.ep), kept = times.filter(t => !t.broke).sort((a, b) => a.min - b.min), exact = kept.filter(t => !t.about), sure = exact.length ? exact : kept, count = new Map();
+  for (const t of sure) count.set(t.at, (count.get(t.at) ?? 0) + 1); const most = Math.max(0, ...count.values()), often = sure.filter(t => count.get(t.at) === most), typical = often[Math.floor((often.length - 1) / 2)] ?? null;
   return { season, times, kept, crew: entry?.crew ?? '', length: entry?.length ? minutes(entry.length) : null, typical, low: kept[0]?.min ?? -1, high: kept.at(-1)?.min ?? -1, from: kept[0]?.at, to: kept.at(-1)?.at, colour: window.SentaiKeys?.designs?.[season.id]?.base ?? '#d8322c' };
 }
 const range = s => s.from === s.to ? `at ${s.from}` : `${s.from} to ${s.to}`;
