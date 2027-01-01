@@ -15,6 +15,8 @@
   const ACT2 = 50, ACT3 = 118, END = 186, RS = 1.6;
   // On a phone the models come in a light set: the same shapes and movements with fewer faces (kit: canvas.lightSet).
   const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.5) => LITE ? round(n * k) : n, less = (n, least, k = 0.6) => LITE ? min(n, max(least, round(n * k))) : n;
+  // Cap the scale for small details so a high-DPI phone keeps the light model.
+  let detailScale = 1;
   let seen = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
   const faces = (c, P, M, pl, B, o) => facesOf(c, P, M, pl, null, { beams: B, ...o, lean: seen });
   const tube = (pts, r, n, m, o) => tube0(pts, r, less(n, 4), m, o), ball = (r, m, n = 12, rows = 7) => ball0(r, m, less(n, 6), less(rows, 4)), lathe = (p, n, m, o) => lathe0(p, less(n, 8), m, o);
@@ -112,7 +114,8 @@
   const top = (x, z) => { const [a, r] = polarOf(x, z), e = r / rim(a); return 60 * soft(0.95, 0.4, e) * (0.6 + 0.4 * sin(x / 310 + 1) * cos(z / 270)) * soft(1.05, 1.7, lakeD(x, z)) * soft(0, 500, z - BROW) - 26 * soft(0.93, 1, e); };
   const GREEN = ['#418551', '#498958', '#387d54', '#589556', '#48874e'].map(c => mats.matte(c, { rim: 0.06 })), EARTH = ['#b57651', '#80505a', '#ca8a65', '#674152'].map(c => mats.matte(c, { rim: 0.1 }));
   const topM = lazy(() => {
-    const na = LITE ? 32 : 48, nr = LITE ? 8 : 12, V = [[0, top(0, 0), 0]], F = [];
+    // Keep the full rim. The textured meadow needs fewer rings inside it.
+    const na = LITE ? 32 : 48, nr = LITE ? 5 : 7, V = [[0, top(0, 0), 0]], F = [];
     for (let j = 1; j <= nr; j++) for (let i = 0; i < na; i++) { const a = i / na * tau, r = rim(a) * (j / nr) ** 0.82, x = sin(a) * r, z = -cos(a) * r; V.push([x, top(x, z), z]); }
     for (let i = 0; i < na; i++) { const k = (i + 1) % na; F.push({ v: [0, 1 + i, 1 + k], m: GREEN[i % 5] }); for (let j = 0; j < nr - 1; j++) { const p = 1 + j * na, q = p + na; const m = GREEN[floor(noise(i * 7 + j * 13) * 5)]; F.push({ v: [p + i, q + i, q + k], m }, { v: [p + i, q + k, p + k], m }); } }
     return upward({ V, F }, [0, 1, 0]);
@@ -120,7 +123,7 @@
   // Flat faces turned toward d.
   const upward = (M, d) => { const m = facet(M); return { V: m.V, F: m.F.map(f => dot(f.n, d) < 0 ? { ...f, v: [...f.v].reverse(), n: mul3(f.n, -1) } : f) }; };
   const rootM = lazy(() => {
-    const na = LITE ? 32 : 48, nr = LITE ? 5 : 8, V = [], F = [], jut = (i, j) => 0.86 + 0.3 * noise(i * 5 + j * 11);
+    const na = LITE ? 32 : 48, nr = LITE ? 4 : 6, V = [], F = [], jut = (i, j) => 0.86 + 0.3 * noise(i * 5 + j * 11);
     for (let j = 0; j <= nr; j++) for (let i = 0; i < na; i++) { const a = i / na * tau, u = j / nr, r = rim(a) * (j ? (1 - u ** 1.5 * 0.94) * jut(i, j) * (u < 0.2 ? 1.02 : 1) : 0.985); V.push([sin(a) * r, j ? -34 - 2100 * u ** 1.55 * (0.8 + 0.4 * noise(i * 3 + j)) : top(sin(a) * r, -cos(a) * r) - 5, -cos(a) * r]); }
     for (let j = 0; j < nr; j++) for (let i = 0; i < na; i++) { const k = (i + 1) % na; for (const v of [[j * na + i, j * na + k, (j + 1) * na + i], [j * na + k, (j + 1) * na + k, (j + 1) * na + i]]) F.push({ v, m: j === 0 ? GREEN[i % 5] : EARTH[(j + (noise(i * 9 + j) > 0.7 ? 1 : 0)) % 4] }); }
     F.push({ v: list(na, i => nr * na + i), m: EARTH[3] }); const M = facet({ V, F });
@@ -154,31 +157,44 @@
     g.addColorStop(0, col); g.addColorStop(1, col.slice(0, 7) + '00');
     c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
   }
-  // A transparent glaze on the lit triangles. Use their actual corners, in
-  // paint order, and only sample the little rectangle the triangle needs.
+  // The kit leaves the lit triangle on the current path for its detail pass.
+  // Fill that path again with the wash. No extra clip or cropped picture per
+  // face. Cache the inverse texture coordinates on the fixed mesh.
+  const patterns = new WeakMap(), mappings = new WeakMap();
   function glaze(chips, mesh, picture, uv, strength, least) {
+    // Thin strips of cliff still carry visible strata. Grass needs
+    // more screen area before individual strokes resolve.
+    const limit = uv === turfUV ? 240 : uv === cliffUV ? 56 : 82;
+    let pattern = patterns.get(picture);
     for (const face of chips) {
       if (face.n !== 3 || face.f.v.length !== 3) continue;
       const [x, y, r, b] = face.box, size = max(r - x, b - y);
       if (size < least || size > 2300 || x > seen.x1 || r < seen.x0 || y > seen.y1 || b < seen.y0) continue;
-      const a = strength * rise(size, least, least * 2) * (1 - rise(size, 1300, 2300));
-      face.det = { draw(c) {
-        const p = face.line(), [A, B, C] = p;
-        if (abs(space.area(p)) < 48) return;
+      const p = face.line(), area = abs(space.area(p)), pixels = area * detailScale ** 2;
+      if (area < 48 || pixels <= limit) continue;
+      const a = strength * rise(size, least, least * 2) * (1 - rise(size, 1300, 2300)) * rise(pixels, limit, limit * 2.5);
+      if (!pattern) {
+        pattern = face.c.createPattern(picture, 'no-repeat');
+        patterns.set(picture, pattern);
+      }
+      let m = mappings.get(face.f);
+      if (!m) {
         const [u, v, w] = face.f.v.map(i => uv(mesh.V[i], face.f.n));
         const ux = v[0] - u[0], uy = v[1] - u[1], vx = w[0] - u[0], vy = w[1] - u[1];
         const det = ux * vy - uy * vx;
-        if (abs(det) < 0.4) return;
+        if (abs(det) < 0.4) continue;
+        m = { x: u[0], y: u[1], ux: ux / det, uy: uy / det, vx: vx / det, vy: vy / det };
+        mappings.set(face.f, m);
+      }
+      face.det = { draw(c) {
+        const [A, B, C] = p;
         const dx = B[0] - A[0], dy = B[1] - A[1], ex = C[0] - A[0], ey = C[1] - A[1];
-        const xx = (dx * vy - ex * uy) / det, xy = (dy * vy - ey * uy) / det;
-        const yx = (ex * ux - dx * vx) / det, yy = (ey * ux - dy * vx) / det;
-        const sx = floor(min(u[0], v[0], w[0])) - 1, sy = floor(min(u[1], v[1], w[1])) - 1;
-        const sw = 2 + max(u[0], v[0], w[0]) - sx, sh = 2 + max(u[1], v[1], w[1]) - sy;
-        c.save(); c.globalAlpha *= a;
-        c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.lineTo(...C); c.closePath(); c.clip();
-        c.transform(xx, xy, yx, yy, A[0], A[1]);
-        c.drawImage(picture, sx, sy, sw, sh, sx - u[0], sy - u[1], sw, sh);
-        c.restore();
+        const xx = dx * m.vy - ex * m.uy, xy = dy * m.vy - ey * m.uy;
+        const yx = ex * m.ux - dx * m.vx, yy = ey * m.ux - dy * m.vx;
+        pattern.setTransform({ a: xx, b: xy, c: yx, d: yy,
+          e: A[0] - xx * m.x - yx * m.y, f: A[1] - xy * m.x - yy * m.y });
+        const alpha = c.globalAlpha;
+        c.globalAlpha = alpha * a; c.fillStyle = pattern; c.fill(); c.globalAlpha = alpha;
       } };
     }
     return chips;
@@ -230,9 +246,11 @@
   }));
   const cliffUV = ([x, y, z], n) =>
     [384 + (abs(n[0]) > abs(n[2]) ? z : x) * 0.16, 2 + max(0, -y - 25) * 0.175 + 34 * rise(-y, 25, 150)];
-  function cliffs(c, P, B) {
+  // In the spray and the phone reflection the silhouette comes through,
+  // but individual brush marks are smaller than the moving ripples.
+  function cliffs(c, P, B, obscured = false) {
     const m = rootM(), a = faces(c, P, m, { at: OFF }, B);
-    if (a.length) glaze(a, m, shale(), cliffUV, 0.72, LITE ? 37 : 23);
+    if (!obscured && a.length) glaze(a, m, shale(), cliffUV, 0.72, LITE ? 37 : 23);
     return a;
   }
 
@@ -270,7 +288,10 @@
     const k = t.s * P.f / p[2], x = p[0], y = p[1];
     if (abs(x) > seen.x1 + 1.4 * k || abs(y) > seen.y1 + 1.58 * k) return;
     items.push({ d: away(P, centre) - t.s * 0.25, draw() {
-      c.save(); c.translate(x, y); c.rotate(0.03 * sin(t.n) + sway * 0.32);
+      c.save();
+      const tilt = (0.03 * sin(t.n) + sway * 0.32) * rise(k * detailScale, 50, 85);
+      c.translate(x, y);
+      if (tilt) c.rotate(tilt);
       c.globalAlpha *= rise(p[2], 45, 110);
       c.drawImage(crowns[t.k](), -1.23 * k, -0.93 * k, 2.46 * k, 2.2 * k); c.restore();
     } });
@@ -306,8 +327,12 @@
       if (abs(p[0]) > seen.x1 + s || abs(p[1]) > seen.y1 + s) continue;
       const a = rise(p[2], 75, 210) * (1 - rise(p[2], 1340, 2150));
       items.push({ d: away(P, at), draw() {
-        c.save(); c.globalAlpha *= a; c.translate(p[0], p[1]);
-        c.rotate(0.063 * sin(T * 1.6 + t.n) + 0.32 * swell(T, t.x, t.z));
+        // Distant grasses sway by a fraction of a pixel. Shift the
+        // clump there and ease into a pivot at its roots up close.
+        const wind = 0.063 * sin(T * 1.6 + t.n) + 0.32 * swell(T, t.x, t.z);
+        const pivot = rise(s * detailScale, 30, 52);
+        c.save(); c.globalAlpha *= a; c.translate(p[0] + wind * s * 0.4 * (1 - pivot), p[1]);
+        if (pivot) c.rotate(wind * pivot);
         c.drawImage(groundClumps[t.k](), -s, -s * 0.8, s * 2, s); c.restore();
       } });
     }
@@ -335,20 +360,21 @@
       const seed = f.f.v[0] * 13 + f.f.v[1];
       f.det = { draw(c) {
         const p = f.line(), area = abs(space.area(p)), w = area / size;
-        if (w < 2.5) return;
+        const pixels = area * detailScale ** 2;
+        if (w < 2.5 || pixels < (stone ? 95 : 115)) return;
         const mid1 = p.reduce((a, v) => [a[0] + v[0] / p.length, a[1] + v[1] / p.length], [0, 0]);
         const inset = k => p.map(([x, y]) => [lerp(x, mid1[0], k), lerp(y, mid1[1], k)]);
         const weight = clamp(w * 0.08, 0.6, 3.2);
-        c.save(); c.globalAlpha *= rise(size, 12, 34);
+        c.save(); c.globalAlpha *= rise(size, 12, 34) * rise(pixels, stone ? 95 : 115, stone ? 235 : 290);
         if (stone) {
           const g = fade(c, ...p[0], ...p[1], '#63444457', '#fff2ba2c', '#07332d4d');
           poly(c, p, g, '#30173053', weight);
-          if (w > 7) {
+          if (w > 7 && pixels > 340) {
             const q = inset(0.16);
             line(c, q, '#372c3580', weight * 1.3);
             line(c, inset(0.215), '#fff4b589', weight * 0.6);
             const r = rng(seed);
-            for (let i = 0; i < min(18, w * 0.5); i++) {
+            for (let i = 0; i < min(18, w * 0.5, floor(pixels / 200)); i++) {
               const k = i % p.length, v = r(), h = sqrt(r());
               const x = lerp(mid1[0], lerp(p[k][0], p[(k + 1) % p.length][0], v), h);
               const y = lerp(mid1[1], lerp(p[k][1], p[(k + 1) % p.length][1], v), h);
@@ -542,6 +568,7 @@
       if (L.length < 2) continue; const c0 = i % 3 === 1 ? '#37b6da' : i % 3 ? '#edffff' : '#7ae4ed', g = c.createLinearGradient(A[0], A[1], A[0], y1); g.addColorStop(0, rgba(c0, 0.92 * a)); g.addColorStop(0.55, rgba(c0, 0.6 * a)); g.addColorStop(1, rgba(c0, 0)); poly(c, [...L, ...R.reverse()], g);
       if (len > 40 && L.length > 3 && push > 2) {
         const k = clamp(w * P.f / max(120, away(P, lip)) / n, 0.8, 25);
+        if (k * detailScale < 2) continue;
         line(c, L, rgba(white, 0.58 * a), 0.23 * k);
         line(c, R, rgba('#f9ffff', 0.29 * a), 0.32 * k);
       }
@@ -617,6 +644,22 @@
   // ---- Sky and clouds. One look for morning above the clouds (up 1), one for the dawn under them (up 0). ----
   const dayAt = T => T < ACT2 ? rise(T, 26, 40) : 1;
   const skyCols = (T, up) => { const d = dayAt(T), low = ['#29294e', '#575b91', '#ee8a81', '#ffcb89'].map((c, i) => tint(c, ['#234593', '#649edb', '#ffa573', '#ffe5a1'][i], d)), high = ['#162450', '#215fa6', '#64c5ed', '#ffdaac']; return low.map((c, i) => tint(c, high[i], up)); };
+  // Only the soft distance goes through this reusable canvas. Composite
+  // overlapping banks here, then scale once behind the sharp foreground.
+  let skyCard;
+  function backdrop(b, P, T, X, Y, up, draw) {
+    const scale = LITE ? 0.23 : 0.3;
+    const w = ceil(2 * X * scale), h = ceil(2 * Y * scale);
+    if (!b.canvas || b.canvas.width <= w * 1.2) {
+      sky(b, P, T, X, Y, up); draw(b); return;
+    }
+    if (!skyCard || skyCard.canvas.width !== w || skyCard.canvas.height !== h)
+      skyCard = texture(w, h, () => {}).getContext('2d');
+    skyCard.setTransform(w / (2 * X), 0, 0, h / (2 * Y), w / 2, h / 2);
+    sky(skyCard, P, T, X, Y, up);
+    draw(skyCard);
+    b.drawImage(skyCard.canvas, -X, -Y, 2 * X, 2 * Y);
+  }
   function sky(b, P, T, X, Y, up) {
     const h = P.horizon, q = skyCols(T, up), g = b.createLinearGradient(0, h - 1300, 0, h + 30); q.forEach((c, i) => g.addColorStop([0, 0.5, 0.84, 1][i], c)); b.fillStyle = g; b.fillRect(-X * 1.3, -Y * 1.3, 2.6 * X, 2.6 * Y);
     skyPaint(b, P, T, X, Y, up);
@@ -629,6 +672,7 @@
     const under = P.pos[1] < DECK, q = []; for (const s of CLOUDS()) { const hole = part * Math.exp(-((hypot(s.x, s.z) / 2300) ** 4)), p = [s.x * (1 + 0.5 * hole) + 60 * sin(T * 0.05 + s.n), s.y - (under ? 0 : 200 * hole), s.z * (1 + 0.5 * hole)], v = P.proj(p); if (!v || v[2] < 260 || (v[2] < dI) !== near1) continue; const r = s.r * P.f / v[2]; if (abs(v[0]) > X + r * 2.05 || abs(v[1]) > Y + r) continue; q.push([v[2], v[0], v[1], r, s.k, s.n]); }
     q.sort((a, c) => c[0] - a[0]); for (const [d, x, y, r, k, n] of q) {
       const w = min(3200, r * (2.65 + noise(n * 5) * 1.4)), h = w * (0.22 + noise(n * 13) * 0.16);
+      if (abs(x) > X + w / 2 || abs(y) > Y + h * 0.52) continue;
       b.save(); b.globalAlpha *= unit((d - 260) / 700) * (under ? 0.7 : 0.96);
       b.drawImage(banks[k](), x - 0.5 * w, y - h * 0.52, w, h); b.restore();
     }
@@ -668,6 +712,7 @@
       const p = P.proj(I([x, top(x, z), z]));
       if (!p || p[2] < 90) continue;
       const w = (88 + 62 * noise(i + side)) * P.f / p[2];
+      if (abs(p[0]) > seen.x1 + w || abs(p[1]) > seen.y1 + w) continue;
       c.globalAlpha = rise(facing, 80, 300) * (1 - rise(facing, 1200, 2400)) * (1 - rise(P.pos[1] - OFF[1], 80, 300));
       c.drawImage(fringe[(i + side + 1) % 3](), p[0] - w * 0.46, p[1] - w * 0.09, w, w * 0.92);
     }
@@ -684,7 +729,7 @@
       if (!o.far) undergrowth(items, b, P, T);
       if (!o.far) for (const t of TUFTS()) { const at = I([t.x, t.y, t.z]); if (away(P, at) < 1500) items.push(...faces(b, P, tuftM()[t.k], { at, R: turn(-0.1 * sin(T * 1.6 + t.n) - 0.5 * swell(T, t.x, t.z), t.n, 0), scale: t.s }, B)); }
     };
-    if (!above1) { if (!o.belly) { small(); paint(items); } paint([...cliffs(b, P, B), ...faces(b, P, spikeM(), place, B)]); falls(b, P, T, true, o.dry); return; }
+    if (!above1) { if (!o.belly) { small(); paint(items); } paint([...cliffs(b, P, B, o.dry), ...faces(b, P, spikeM(), place, B)]); falls(b, P, T, true, o.dry); return; }
     if (!o.inside) paint([...faces(b, P, spikeM(), place, B), ...cliffs(b, P, B)]); const grass = faces(b, P, topM(), place, B);
     paint(o.far ? grass : glaze(grass, topM(), turf(), turfUV, 1, LITE ? 28 : 17)); water(b, P, T); ringOnIsle(b, P, T); if (T > 62.8 && T < 73.4) lakeRings(b, P, T); small(); paint(items); if (!o.inside) vines(b, P); falls(b, P, T, true);
   }
@@ -911,7 +956,35 @@
   const POOLS = lazy(() => { const o = []; for (let j = -10; j <= 26; j++) for (let i = -14; i <= 14; i++) { const x = i * CX + (j % 2 ? 90 : 0) * (j ? 1 : 0), z = j * CZ, w = CX / 2 - 19, h = CZ / 2 - 19; o.push({ x, z, i, j, far: j < -5 || j > 15 || abs(i) > 9, q: [[-w, -h], [w, -h], [w, h], [-w, h]].map(([a, b], k) => [x + a + jitterP(i, j, k), 0, z + b + jitterP(i, j, k + 4)]), dry: noise(i * 5 + j * 3) > 0.86 && hypot(x, z) > 900 }); } return o; });
   // A shape cut to the stage: a browser pays dearly for a fill as wide as the horizon.
   function onStage(q) { for (const [k, v, d] of [[0, seen.x0 - 8, 1], [0, seen.x1 + 8, -1], [1, seen.y0 - 8, 1], [1, seen.y1 + 8, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], ia = (a[k] - v) * d >= 0, ib = (b[k] - v) * d >= 0; if (ia) o.push(a); if (ia !== ib) { const u = (v - a[k]) / (b[k] - a[k]); o.push([lerp(a[0], b[0], u), lerp(a[1], b[1], u)]); } } q = o; if (q.length < 3) return q; } return q; }
-  function poolPath(c, P, wet = true) { c.beginPath(); let n = 0; const high = P.pos[1] > 700; for (const p of POOLS()) { if (p.dry === wet || p.far && !high) continue; const v = space.clipNear(p.q.map(P.view), P.near); if (v.length < 3) continue; const w = onStage(v.map(P.screen)); if (w.length < 3) continue; w.forEach((s, i) => { if (i) c.lineTo(s[0], s[1]); else c.moveTo(s[0], s[1]); }); c.closePath(); n++; } return n; }
+  function poolPath(c, P, wet = true) {
+    c.beginPath();
+    let n = 0;
+    const high = P.pos[1] > 700, x = seen.x1 + 8, y = seen.y1 + 8;
+    for (const p of POOLS()) {
+      if (p.dry === wet || p.far && !high) continue;
+      // Most fields are completely on or off screen. Only cut those
+      // crossing a plane, including the one the camera is standing in.
+      const points = p.q.map(P.view);
+      let visible = 0;
+      for (const v of points) if (v[2] > P.near) visible++;
+      if (!visible) continue;
+      const screen = (visible === points.length ? points : space.clipNear(points, P.near)).map(P.screen);
+      // The four bits are the sides of the screen. A shared bit rejects the whole field.
+      let inside = true, outside = 15;
+      for (const v of screen) {
+        const code = (v[0] < -x ? 1 : v[0] > x ? 2 : 0) | (v[1] < -y ? 4 : v[1] > y ? 8 : 0);
+        if (code) inside = false;
+        outside &= code;
+      }
+      if (outside) continue;
+      const w = inside ? screen : onStage(screen);
+      if (w.length < 3) continue;
+      c.moveTo(w[0][0], w[0][1]);
+      for (let i = 1; i < w.length; i++) c.lineTo(w[i][0], w[i][1]);
+      c.closePath(); n++;
+    }
+    return n;
+  }
   const bankM = lazy(() => { // raised banks round the fields near the part
     const m = ['#719936', '#487448', '#99ab48'].map(c => mats.matte(c)), side = mats.matte('#7a5a3c'), V = [], F = []; const quad = (a, k) => { const q = V.length; V.push(...a); F.push({ v: [q, q + 1, q + 2, q + 3], m: k }); };
     for (const p of POOLS()) { if (abs(p.x) > 1500 || p.z > 1700 || p.z < -1100) continue; const c0 = [p.x, 0, p.z], up = p.q.map(a => [a[0], 11, a[2]]), out1 = p.q.map(a => [c0[0] + (a[0] > c0[0] ? 1 : -1) * CX / 2, 11, c0[2] + (a[2] > c0[2] ? 1 : -1) * CZ / 2]); for (let k = 0; k < 4; k++) { const l = (k + 1) % 4; quad([up[k], up[l], out1[l], out1[k]], m[(p.i + p.j + k + 99) % 3]); quad([p.q[k], p.q[l], up[l], up[k]], side); } }
@@ -1003,6 +1076,7 @@
     for (let i = 0; i < some(160); i++) {
       const v = noise(i + 67), y = h + 12 + 457 * v ** 2;
       const u = x + (noise(i * 2 + 71) - 0.5) * (52 + 240 * v) + 7 * sin(T + i);
+      if (abs(u) > X + 25 || y > Y + 2) continue;
       const f = 0.5 + 0.5 * sin(T * 2 + i * 1.37);
       dab(c, u, y, 0.6 + 24 * f * v, 0.45 + f, 0, rgba('#fff9c3', (1 - v * 0.8) * f));
     }
@@ -1054,7 +1128,8 @@
           const k = P.f / p[2];
           if (abs(p[0]) > seen.x1 + 12 * k || abs(p[1]) > seen.y1 + 12 * k) continue;
           const a = (1 - rise(p[2], 220, 470)) * (0.5 + dayAt(T) * 0.42);
-          dab(c, p[0], p[1], k * (1 + noise(i) * 5), k * 0.32, 0, rgba(i % 3 ? '#225134' : '#dcde69', 0.56 * a));
+          const ink = rise(k * detailScale, 1, 2);
+          if (ink) dab(c, p[0], p[1], k * (1 + noise(i) * 5), k * 0.32, 0, rgba(i % 3 ? '#225134' : '#dcde69', 0.56 * a * ink));
           if (i % 4 === 1) {
             c.save(); c.globalAlpha *= a;
             const s = k * (3 + noise(i + j * 8) * 8);
@@ -1244,7 +1319,13 @@
   function clank(c, P, p, u, col) { if (u < 0 || u > 0.9) return; drops(c, P, p, u, { n: 46, up: 210, out: 330, g: 60, size: 6, seed: 5, life: 0.9 }); lay(c, () => { spot(c, P, p, 260 * (0.5 + u), col, 0.6 * (1 - u / 0.9)); }); }
 
   // ---- The scenes. ----
-  function skyScene(b, P, T, X, Y, up, part, mid1) { const dI = away(P, mid1); sky(b, P, T, X, Y, up); cloudFloor(b, P, X, Y); clouds(b, P, T, X, Y, false, dI, part); return dI; }
+  function skyScene(b, P, T, X, Y, up, part, mid1) {
+    const dI = away(P, mid1);
+    backdrop(b, P, T, X, Y, up, g => {
+      cloudFloor(g, P, X, Y); clouds(g, P, T, X, Y, false, dI, part);
+    });
+    return dI;
+  }
   function islandScene(b, c, T, P, X, Y, o) {
     const part = rise(T, 96, 99) * (T < 99.6 ? 0.7 : 0), dI = skyScene(b, P, T, X, Y, 1, part, OFF), pt = T < 18 ? partAt(T) : null, B = beams(lightI(T, { points: pt && T < 13.4 ? [{ at: add(pt.at, [0, 0, -60]), col: ember, power: 0.3 * (1 - rise(T, 12.9, 13.4)), reach: 200 }] : [] }), P.pos), items = [];
     if (P.pos[1] < DECK) cloudLow(b, P, T, X, Y);
@@ -1281,12 +1362,26 @@
   function landScene(b, c, T, P, X, Y) {
     const act3 = T > 100, shade = act3 ? rise(T, 114, 119) * 0.75 : 0, q = partAt(T), high = P.pos[1] > 700, shown = T < LOCK && (T > 17.6), B = beams(lightL(T, { shade, points: shown && q.glow > 0.05 ? [{ at: add(q.at, [0, 20, -50]), col: ember, power: 1.2 * q.glow, reach: 170 }] : [] }), P.pos), items = [], up = P.pos[1] > DECK ? 1 : 0;
     const hit = T - HIT, robot1 = T >= 167.2, J = robot1 ? robotLand(T) : null, isleIn = act3 && T > 108 && T < 161;
-    sky(b, P, T, X, Y, up); if (up) { cloudFloor(b, P, X, Y); if (P.pitch < -0.6) mist(b, X, Y, 1, '#c8b8d0'); clouds(b, P, T, X, Y, false, P.pos[1] - DECK + 300); clouds(b, P, T, X, Y, true, P.pos[1] - DECK + 300); } else {
-      if (T > 168) rainbow(b, P, rise(T, 173, 178)); if (P.pitch > 0.05 || act3) clouds(b, P, T, X, Y, false, 0);
-      if (act3) { OFF = [0, height(T), T > 167.2 ? 2500 : T > 161 ? 1500 : 300]; isle(b, P, T, B, X, Y, [], { belly: true }); clouds(b, P, T, X, Y, true, 0); }
+    backdrop(b, P, T, X, Y, up, g => {
+      if (up) {
+        cloudFloor(g, P, X, Y);
+        if (P.pitch < -0.6) mist(g, X, Y, 1, '#c8b8d0');
+        const depth = P.pos[1] - DECK + 300;
+        clouds(g, P, T, X, Y, false, depth); clouds(g, P, T, X, Y, true, depth);
+      } else {
+        if (T > 168) rainbow(g, P, rise(T, 173, 178));
+        if (P.pitch > 0.05 || act3) clouds(g, P, T, X, Y, false, 0);
+      }
+    });
+    if (!up && act3) {
+      OFF = [0, height(T), T > 167.2 ? 2500 : T > 161 ? 1500 : 300];
+      isle(b, P, T, B, X, Y, [], { belly: true });
+      clouds(b, P, T, X, Y, true, 0);
+    }
+    if (!up) {
       const paintBot = (g, Q) => { const it = []; const BQ = beams(lightL(T, { shade }), Q.pos); robotFaces(it, g, Q, BQ, rigNew(), J, T); paint(it); };
       const small2 = (g, Q) => { const it = [], BQ = beams(lightL(T, { shade }), Q.pos); if (shown && T < 163.4) partFaces(it, g, Q, q, BQ); egret(it, g, Q, BQ, T); paint(it); };
-      fields(b, P, T, B, X, Y, items, { high, shade, rings: fieldRings(T).concat(hit > 0 && hit < 6 ? [[hit * 420, 2.2 * (1 - hit / 6)]] : []), bare: robot1 ? 250 : 64, mirror: robot1 ? paintBot : isleIn ? (g, Q) => { paint(cliffs(g, Q, beams(lightL(T, { shade }), Q.pos))); small2(g, Q); } : !high ? small2 : null, drawn: g => {
+      fields(b, P, T, B, X, Y, items, { high, shade, rings: fieldRings(T).concat(hit > 0 && hit < 6 ? [[hit * 420, 2.2 * (1 - hit / 6)]] : []), bare: robot1 ? 250 : 64, mirror: robot1 ? paintBot : isleIn ? (g, Q) => { paint(cliffs(g, Q, beams(lightL(T, { shade }), Q.pos), LITE)); small2(g, Q); } : !high ? small2 : null, drawn: g => {
         ripples(g, P, T, [[PLOP, 0, 0, 1], [PLOP + 0.7, 0, 0, 0.5], [RISE + 0.1, 0, 0, 0.8], [HIT, 0, 0, 2.4, 330, 6], [HIT + 0.5, 0, 0, 1.8, 260, 6], [HIT + 1.5, 0, 0, 1.2, 160, 6]].concat(act3 ? list(18, i => [118.4 + i * 0.28, (noise(i * 3) - 0.5) * 420, (noise(i * 7) - 0.4) * 420, 0.32, 50, 2]) : []));
         lay(g, () => { for (const [R, a] of fieldRings(T).concat(robot1 ? [174.4, 178.2, 182].map(t => [(T - t) * 330, T > t ? unit(1 - (T - t) / 6) : 0]) : [])) if (R > 6 && a > 0) { const w = P.f / max(140, P.pos[1] * 1.5 + 0.35 * R); ringW(g, P, 0, 0, R, rgba(ember, 0.4 * a), clamp(34 * w, 4, 60), 3, LITE ? 44 : 72); ringW(g, P, 0, 0, R, rgba('#fff0c0', 0.95 * a), clamp(7 * w, 1.4, 14), 3, LITE ? 44 : 72); } });
       } });
@@ -1325,9 +1420,13 @@
   // The signature: five animals leap out through a wall of falling water, toward us, one after the other.
   const BURST = [['lion', 139.9, 60, 0], ['shark', 141.5, -190, 60], ['eagle', 142.9, 170, 150], ['bison', 144.2, -110, -70], ['tiger', 145.6, 40, -30]];
   function leapScene(b, c, T, P, X, Y) {
-    const O = [0, HOVER - 430, BROW - 150], Q = space.camera(add(P.pos, O), P.yaw, P.pitch, 0, { f: P.f, near: P.near }); OFF = [0, HOVER, 0]; sky(b, Q, T, X, Y, 0); clouds(b, Q, T, X, Y, false, 0); cloudLow(b, Q, T, X, Y);
-    const L = lightI(T), B = beams(L, Q.pos), behind = [], ahead = []; isle(b, Q, T, B, X, Y, [], { belly: true, dry: true });
-    lay(b, () => glow(b, -X * 0.2, -Y * 0.35, 900, '#ffe6b0', 0.3));
+    const O = [0, HOVER - 430, BROW - 150], Q = space.camera(add(P.pos, O), P.yaw, P.pitch, 0, { f: P.f, near: P.near }); OFF = [0, HOVER, 0];
+    const B = beams(lightI(T), Q.pos), behind = [], ahead = [];
+    backdrop(b, Q, T, X, Y, 0, g => {
+      clouds(g, Q, T, X, Y, false, 0); cloudLow(g, Q, T, X, Y);
+      isle(g, Q, T, B, X, Y, [], { belly: true, dry: true });
+      lay(g, () => glow(g, -X * 0.2, -Y * 0.35, 900, '#ffe6b0', 0.3));
+    });
     const list1 = BURST.map(([n, t, x, y], i) => { const u = T - t, z = u < 0 ? -u * 400 : -u * 420, C = HERD[n](), yy = y + 60 * u - 95 * u * u + (n === 'eagle' ? 40 * u : 0), poseN = n === 'eagle' ? plus(GLIDE(0.5 * sin(T * 6)), {}) : n === 'shark' ? plus(SWIM(T * 7, 1), { jaw: [-0.5, 0, 0] }) : n === 'tiger' ? plus(mixP(SPLAY, LEAP, rise(u, 0.1, 0.7)), { jaw: [-0.55 * rise(u, 0.2, 0.5), 0, 0] }) : plus(LEAP, n === 'lion' ? { jaw: [-0.7 * hold(u, -0.1, 0.2, 0.9, 1.3), 0, 0], mane: [0, 0, 0, 1.08] } : { neck: [-0.3, 0, 0], chest: [0.03 * sin(T * 2), 0, 0] });
       const eyes = n === 'tiger' ? { open: rise(u, 0.12, 0.42), wide: 1 + 0.3 * rise(u, 0.2, 0.5), glad: rise(u, 0.5, 0.8), big: 0.6 } : n === 'bison' ? { open: 0.7, slant: -0.1 } : n === 'shark' ? { open: 1, glad: 1 } : { open: 1, slant: 0.35 };
       return { n, u, x, yy, z, C, J: C.solve({ at: add(O, [x * (1 + 0.5 * max(0, u)), yy, z]), turn: [0.04 - 0.26 * u, x > 0 ? 0.16 : -0.16, n === 'shark' ? 1.2 * u : 0.05 * sin(T)], scale: SIZE[n] * 1.05 }, poseN), eyes }; });
@@ -1344,7 +1443,10 @@
   // Free fall: the five fold into one body, limb by limb, then the part comes up to meet it.
   function freeScene(b, c, T, P, X, Y) {
     const h0 = T < 161 ? lerp(2500, 1700, go(T, 147.6, 161)) : lerp(1500, 700, go(T, 163.2, 167.2)), O = [0, h0, 0], Q = space.camera(add(P.pos, O), P.yaw, P.pitch, 0, { f: P.f, near: P.near }); OFF = [0, h0 + 1500 + 700 * go(T, 147, 161), 3000];
-    sky(b, Q, T, X, Y, 0); clouds(b, Q, T, X, Y, false, 0); const B = beams(lightI(T, { points: T > 163 ? [{ at: add(O, [0, 590 + min(0, (T - LOCK) * 300), -160]), col: ember, power: 0.9 * hold(T, 163, 164.6, 166.4, 167.4), reach: 260 }] : [] }), Q.pos); cloudLow(b, Q, T, X, Y); isle(b, Q, T, B, X, Y, [], { belly: true });
+    backdrop(b, Q, T, X, Y, 0, g => {
+      clouds(g, Q, T, X, Y, false, 0); cloudLow(g, Q, T, X, Y);
+    });
+    const B = beams(lightI(T, { points: T > 163 ? [{ at: add(O, [0, 590 + min(0, (T - LOCK) * 300), -160]), col: ember, power: 0.9 * hold(T, 163, 164.6, 166.4, 167.4), reach: 260 }] : [] }), Q.pos); isle(b, Q, T, B, X, Y, [], { belly: true });
     rush(b, T, X, Y, 0.5); const J = rigOld().solve({ x: O[0], y: O[1], z: O[2], scale: RS, yaw: 0 }, fallPose(T)), items = [], done = new Set(); for (const n in JOIN) if (T >= JOIN[n].t + FOLD) for (const q of JOIN[n].bones) done.add(q);
     if (T < 160.5) foldItems(items, b, Q, B, T, O, J); robotFaces(items, b, Q, B, T >= LOCK ? rigNew() : rigOld(), J, T, done);
     if (T > 163.2 && T < LOCK) { const u = go(T, 163.3, LOCK - 0.35), v = go(T, LOCK - 0.4, LOCK), H = J.chest, seat = at3(H.at, H.R, RS, [0, PART[1] - 252, PART[2] - 26 * (1 - v ** 2)]), at = mid(add(seat, [0, -900 * (1 - u) ** 2, -200 * (1 - u)]), seat, u * u); partFaces(items, b, Q, { at, R: mixR(turn(0.5 * (1 - u), 2.4 * (1 - u), 0), H.R, u), s: RS, glow: 1, gap: 25 + 16 * sin(PI * u) }, B, 14); }
@@ -1358,7 +1460,9 @@
   function rush(c, T, X, Y, a) { c.beginPath(); for (let i = 0; i < some(54); i++) { const x = (noise(i * 3 + a) - 0.5) * 2.3 * X, v = 1.1 + 0.9 * noise(i * 5), y = Y * 1.2 - frac(noise(i * 7) + T * v * 0.8) * 2.4 * Y, l = 40 + 130 * noise(i); c.moveTo(x, y); c.lineTo(x, y + l); } c.strokeStyle = rgba('#f2faff', 0.34 * a + 0.1); c.lineWidth = 2.2; c.stroke(); }
 
   function filmAt(b, c, T, X, Y, o) {
-    seen = { x0: -X - 10, y0: -Y - 10, x1: X + 10, y1: Y + 10, px: b.canvas ? b.canvas.width / (2 * X) : 1 }; OFF = [0, height(T), 0];
+    seen = { x0: -X - 10, y0: -Y - 10, x1: X + 10, y1: Y + 10, px: b.canvas ? b.canvas.width / (2 * X) : 1, grain: LITE ? 2.2 : 1.6 };
+    detailScale = min(seen.px, LITE ? 0.4 : 0.72);
+    OFF = [0, height(T), 0];
     const [, kind, path] = shotAt(T); let v = path(T).slice(), j = 0; for (const [t, k] of [[6.95, 3], [9.4, 5], [HIT, 26], [PLOP, 2.5], [77.9, 0]]) j += k * thud(T, t, 0.7); v[1] += j; v[4] += j * 0.5; if (T > 100.4 && T < 104) { const s = 3 * hold(T, 100.4, 100.7, 102, 104) * sin(T * 31); v[1] += s * 9; v[4] += s * 9; }
     if (X > Y) { const k = kind === 'W' && T > 167 ? 0.12 : 0.1; for (let i = 0; i < 3; i++) v[i] = lerp(v[i], 2 * v[i] - v[i + 3], k); }
     if (kind === 'W' && T < 99.6 || kind === 'W' && T > 112) v[1] = max(30, v[1]);
