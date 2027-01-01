@@ -109,13 +109,7 @@
       return face(`M192 ${y+1}h15l-4 3h-11Z`, light, .8)
         + face(`M206 ${y+4}h2v7h-12l3-3h7Z`, shadow, .48);
     }).join(''),
-    // Sun Vulcan's foundry mark stays on the installed part, under the later belt.
-    2: both(hub(164,294,4))
-      + face(C(200, 295, 9.3), '#102543')
-      + Array.from({ length: 12 }, (_, i) =>
-        `<path fill="#ffbd3c" transform="rotate(${i * 30} 200 295)" d="M199 291L200 ${i % 2 ? 288 : 286.5}L201 291Z"/>`
-      ).join('')
-      + face(C(200, 295, 3.7), '#ffbd3c') + face(C(200, 295, 2.2), '#ffffdd'),
+    2: both(hub(164,294,4)),
     3: both(hub(165,412,5) + seam('M167 307L163 396 M163 427L161 492', light)),
     4: both(seam('M128 530L134 513H149', light)),
     5: both(hub(149,150,3) + seam('M152 126H178 M154 204L146 175', light)),
