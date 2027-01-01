@@ -38,7 +38,7 @@
   const BOARD = { z: WALL - 3, w: 650, h: 1080, y: 52 }, ALIGN = [0, MID, -900]; // the blackboard fills the north wall
   // The bench stands against the south wall and is seen from inside the room: u runs right, w comes toward us.
   const bench = (u, y, w) => [-u, y, -WALL + w], BH = 92;
-  const [U0, U1, U2, U3, U4] = [-330, -110, 62, 262, 430]; // breaker, plasma ball, dials, bulbs, the two rods
+  const [U0, U1, U2, U3, U4] = [-330, -110, 62, 268, 430]; // breaker, plasma ball, dials, bulbs, the two rods
 
   // ---- Repeatable chance and drifting noise. ----
   const DICE = Float32Array.from({ length: 8192 }, (_, i) => noise(i * 1.31 + 7)), dice = i => DICE[i & 8191];
@@ -214,6 +214,87 @@
   const gearOut = (r, n) => Array.from({ length: n * 4 }, (_, i) => { const a = i * tau / (n * 4), q = i % 4 < 2 ? r : r * 0.8; return [cos(a) * q, sin(a) * q]; });
   const cogwheel = (r, n, d, m) => [plate(gearOut(r, n), d, m, { bevel: 0 })];
   const centre = (M, z) => move(M, { at: [0, 0, -z / 2] });
+  // The inventor uses the same brass inlay on the switch, his instruments and his field books.
+  // These plates are baked once. The faces they sit on still take the moving light of the spark.
+  const trim = (c, y, h) => fade(c, 0, y, 0, y + h, '#ffedab', '#c8883b', '#75411f', '#ffe398', '#896037');
+  function screw(c, x, y, r) {
+    disc(c, x, y + r * 0.22, r * 1.18, '#180f13');
+    disc(c, x, y, r, trim(c, y - r, r * 2));
+    line(c, [[x - r * 0.68, y + r * 0.41], [x + r * 0.68, y - r * 0.41]], '#40251a', r * 0.31);
+  }
+  function border(c, w, h, a, b, ink, pen) {
+    const p = [[a + b, a], [w - a - b, a], [w - a, a + b], [w - a, h - a - b], [w - a - b, h - a], [a + b, h - a], [a, h - a - b], [a, a + b]];
+    line(c, [...p, p[0]], ink, pen);
+  }
+  function switchPlate() {
+    return texture(432, 642, (c, w, h) => {
+      const gilt = trim(c, 0, h);
+      c.fillStyle = fade(c, 0, 60, w, h, '#194069', '#34709a', '#163560', '#0d203e', '#294876');
+      c.fillRect(0, 0, w, h);
+      border(c, w, h, 11, 34, '#081533', 18);
+      border(c, w, h, 12, 34, gilt, 6);
+      border(c, w, h, 21, 29, '#dfa561', 1.6);
+      // The key fits this dark recess. Its contact tracks continue beyond the bow.
+      c.save(); c.translate(216, 198);
+      for (let j = 0; j < 72; j++) {
+        c.rotate(tau / 72);
+        line(c, [[0, 135], [0, j % 3 ? 140 : 150]], '#99ccde', j % 3 ? 1 : 3);
+      }
+      for (const [s, fill, edge, width] of [[0.225, '#18233a', gilt, 5], [0.21, '#091428', '#6798b8', 2]]) {
+        poly(c, BOW.map(([x, z]) => [x * s, -z * s]), fill, edge, width);
+      }
+      for (const p of TRACKS) line(c, p.map(([x, z]) => [x * 0.19, -z * 0.19]), '#334369', 4);
+      poly(c, BOLT.map(([x, z]) => [x * 0.23, -z * 0.23]), '#314565', '#526c86', 2);
+      c.restore();
+      for (const s of [-1, 1]) {
+        c.save(); c.translate(216, 0); c.scale(s, 1);
+        for (const [x, y, end] of [[143, 112, 376], [164, 183, 395], [156, 472, 566]]) {
+          const path = [[x, y], [x, end - 31], [x - 31, end], [65, end]];
+          line(c, path, '#061027', 13); line(c, path, gilt, 7);
+          disc(c, x, y, 13, '#071327'); screw(c, x, y, 9);
+        }
+        disc(c, 83, 365, 45, '#0a1321'); disc(c, 83, 365, 41, gilt);
+        disc(c, 83, 365, 34, '#2a1b1c');
+        for (let i = 0; i < 4; i++) line(c, [[36, 465 + 16 * i], [87, 465 + 16 * i]], '#091126', 9);
+        c.restore();
+      }
+      c.fillStyle = '#e6c07c'; c.textAlign = 'center'; c.font = 'bold 21px Georgia,serif';
+      c.fillText('D  ·  0 1', 216, 44);
+      for (let i = 0; i < 5; i++) screw(c, 216 + (i - 2) * 35, 519, 7);
+      model.grain.speckle(c, w, h, 2900, 6, [white, black], 0.25, 2);
+    });
+  }
+  const walnut = (c, w, h) => model.grain.wood(['#92462c', '#80402d', '#371a15'], 48, 3)(c, w, h);
+  const meterCase = () => texture(816, 384, (c, w, h) => {
+    walnut(c, w, h);
+    for (const p of [10, 22]) border(c, w, h, p, 18, trim(c, 0, h), p === 10 ? 6 : 2);
+    for (const x of [34, w - 34]) for (const y of [34, h - 34]) screw(c, x, y, 10);
+    for (const [x, , r] of DIAL) {
+      const u = w / 2 + 4 * x;
+      disc(c, u, 196, r * 4 + 26, '#281615');
+      disc(c, u, 190, r * 4 + 23, trim(c, 40, 300));
+      disc(c, u, 190, r * 4 + 16, '#281214');
+    }
+    for (let j = 0; j < 5; j++) screw(c, 409 + j * 28, 337, 5);
+  });
+  function folio(col) {
+    return texture(140, 190, (c, w, h) => {
+      c.fillStyle = fade(c, 0, 0, w, 0, deep(col, 0.7), light(col, 0.15), col, deep(col, 0.4));
+      c.fillRect(0, 0, w, h);
+      border(c, w, h, 10, 13, trim(c, 0, h), 3);
+      border(c, w, h, 16, 10, '#ce9b53', 1.3);
+      poly(c, BOW.map(([x, z]) => [70 + x * 0.069, 90 - z * 0.069]), '#192638', '#c49754', 3);
+      poly(c, BOLT.map(([x, z]) => [70 + x * 0.1, 90 - z * 0.1]), '#ffdc7c');
+      for (let i = 0; i < 5; i++) disc(c, 44 + i * 13, 150, 2.8, '#fed89e');
+    });
+  }
+  // The loose drawings carry the same plan as the floor. Cut each one at the actual paper fold.
+  const paperPlan = () => texture(170, 230, (c, w, h) => {
+    model.grain.paper('#ebdfba', 7)(c, w, h);
+    planOf(c, 25, 24, 0.5, '#d3c9a5', '#304873');
+    for (let j = 0; j < 5; j++) line(c, [[16, 176 + j * 8], [135 - j % 3 * 14, 176 + j * 8]], '#705436', 2);
+  });
+
   const TOOLKIT = {
     wrench: () => centre(join(plate([[-5, -34], [5, -34], [6, 30], [-6, 30]], 6, iron, { bevel: 1.2 }), move(plate([[-14, 0], [-6, -10], [6, -10], [14, 0], [12, 20], [5, 20], [5, 7], [-5, 7], [-5, 20], [-12, 20]], 8, iron, { bevel: 1.4, fan: true }), { at: [0, 34, -1] }), move(lathe([[0, 0], [10, 0], [10, 8], [0, 8]], 10, iron, { hard: true }), { at: [0, -38, 7], turn: [-PI / 2, 0, 0] })), 6),
     hammer: () => join(move(lathe([[0, 0], [3.4, 0], [4.4, 14], [3, 60], [0, 60]], 8, oak), { at: [0, -40, 0] }), move(block(34, 13, 13, iron, { bevel: 2.4 }), { at: [0, 17, 0] })),
@@ -223,12 +304,12 @@
     spool: (n = 12) => move(join(lathe([[0, 0], [17, 0], [17, 4], [9, 4]], n, darkOak, { hard: true }), lathe([[13, 4], [14, 8], [13.4, 12], [14, 16], [13.4, 20], [14, 24], [13, 28]], n, copper), lathe([[9, 28], [17, 28], [17, 32], [0, 32]], n, darkOak, { hard: true })), { at: [0, -16, 0] }),
     cup: (n = 12) => join(lathe([[0, -13], [9, -13], [12, -8.5], [13.4, -3], [14, 11]], n, pot), lathe([[12.6, 11], [11.6, 7], [0, 7]], n, tea), tube(Array.from({ length: 7 }, (_, i) => { const a = -PI / 2 + i * PI / 6; return [13 + cos(a) * 8, sin(a) * 8 - 1, 0]; }), 1.7, 6, pot)),
     flask: (n = 12) => join(lathe([[0, -20], [15, -20], [18, -16], [6, 8], [5, 22], [7, 24]], n, glassy), lathe([[0, -18], [14, -18], [16, -15], [11, -5], [0, -5]], n, mats.glass('#3aa873', { alpha: 0.55, metal: 0.1 }))),
-    book: () => centre(block(34, 46, 10, leather, { bevel: 1, sides: { right: mats.matte('#e4d8b8'), top: mats.matte('#e4d8b8'), bottom: mats.matte('#e4d8b8') }, y: -23 }), 0),
-    tome: () => centre(block(30, 40, 13, cloth2, { bevel: 1, sides: { right: mats.matte('#e4d8b8'), top: mats.matte('#e4d8b8'), bottom: mats.matte('#e4d8b8') }, y: -20 }), 0),
+    book: () => centre(block(34, 46, 10, leather, { bevel: 1, sides: { front: { tex: folio('#952d24'), cut: [2, 2] }, right: mats.matte('#e4d8b8'), top: mats.matte('#e4d8b8'), bottom: mats.matte('#e4d8b8') }, y: -23 }), 0),
+    tome: () => centre(block(30, 40, 13, cloth2, { bevel: 1, sides: { front: { tex: folio('#214f65'), cut: [2, 2] }, right: mats.matte('#e4d8b8'), top: mats.matte('#e4d8b8'), bottom: mats.matte('#e4d8b8') }, y: -20 }), 0),
     stool: () => join(move(lathe([[0, 0], [30, 0], [32, 3], [32, 6], [29, 8], [0, 8]], 14, oak), { at: [0, 24, 0] }), ...[0, 1, 2].map(i => { const a = i * tau / 3; return tube([[cos(a) * 18, 25, sin(a) * 18], [cos(a) * 30, -34, sin(a) * 30]], 3, 6, darkOak); }), tube(Array.from({ length: 12 }, (_, i) => [cos(i * tau / 12) * 25, -8, sin(i * tau / 12) * 25]), 1.7, 5, iron, { closed: true })),
     bulb: () => join(lathe([[0, -20], [6, -19], [7, -8], [6, -6]], 8, brass), lathe([[6, -6], [12, 4], [13.5, 13], [9, 22], [0, 25]], 12, glassy)),
     crate: () => block(48, 40, 40, oak, { bevel: 1.6, y: -20, sides: Object.fromEntries(['front', 'back', 'left', 'right', 'top'].map(k => [k, { m: oak, d: model.details.panel({ inset: 0.14, v: [0.5] }) }])) }),
-    paper: () => { const V = [[-17, -23, 0], [17, -23, 0], [17, 0, 5], [-17, 0, 5], [17, 23, 0], [-17, 23, 0]]; return { V, F: [{ v: [0, 1, 2, 3], n: norm([0, 0.2, -1]), m: sheetMat }, { v: [3, 2, 4, 5], n: norm([0, -0.2, -1]), m: sheetMat }] }; }
+    paper: () => { const tex = paperPlan(), V = [[-17, -23, 0], [17, -23, 0], [17, 0, 5], [-17, 0, 5], [17, 23, 0], [-17, 23, 0]]; return { V, F: [{ v: [0, 1, 2, 3], n: norm([0, 0.2, -1]), m: sheetMat, tex, whole: true, cut: [1, 1], uv: [0, 0, 1, 0.5] }, { v: [3, 2, 4, 5], n: norm([0, -0.2, -1]), m: sheetMat, tex, whole: true, cut: [1, 1], uv: [0, 0.5, 1, 1] }] }; }
   };
   const FLAT = { wrench: 3, driver: 7, hammer: 7, gear: 4, cog: 5, book: 5, tome: 7, paper: 1.5, spool: 16, cup: 13, flask: 14, stool: 28, bulb: 12, crate: 20 }; // how high its middle lies when it has come to rest
   // Every loose thing: where it waits, when the storm lifts it, and the ring it is carried round on.
@@ -269,6 +350,26 @@
   const BONE = () => join(move(block(18 * RS, 12 * RS, 17, 'bone', { bevel: 2.6, sides: { front: { m: 'bone', d: model.details.panel({ inset: 0, v: [0.5], a: 0.5 }) } } }), { at: [0, -6 * RS, 0] }), move(plate([[-3, -4], [3, -4], [2, 5], [-2, 5]], 9, 'bone', { bevel: 0.8 }), { at: [0, 0, 8] }));
   const pedestal = () => join(lathe([[0, 0], [160, 0], [160, 16], [138, 20]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), lathe([[138, 18], [138, STEP - 3], [134, STEP], [0, STEP]], 8, slate, { hard: true, from: PI / 8, to: PI / 8 + tau }), over(lathe([[139.5, 24], [139.5, 31]], 8, brass, { hard: true, from: PI / 8, to: PI / 8 + tau })));
   const over = (M, b = 3) => model.over(M, b);
+  // Inset plate on the front facet of the octagonal step. It catches the bulb's light.
+  function sill(c, P, T) {
+    if (P.pos[2] >= -130 || P.pos[1] > 530) return;
+    const at = (x, y) => [x, y, -129.2];
+    const w = rise(T, LIT + 0.1, LIT + 2);
+    const left = P.proj(at(-52, 24)), right = P.proj(at(52, 24));
+    if (!left || !right) return;
+    c.save();
+    c.globalAlpha *= rise(-P.pos[2], 135, 290) * (1 - rise(P.pos[1], 280, 495));
+    space.face(c, P, [[-48, 21], [48, 21], [53, 26], [53, 32], [48, 37], [-48, 37], [-53, 32], [-53, 26]].map(p => at(...p)),
+      fade(c, left[0], left[1], right[0], right[1], '#64442a', '#f1c07b', '#7b4a26', kit.mix('#a57542', '#ffdd8b', w)), '#271824', 1);
+    space.face(c, P, [at(-44, 23), at(44, 23), at(44, 35), at(-44, 35)], '#1b2231');
+    for (const s of [-1, 1]) {
+      const p = P.proj(at(s * 48, 29));
+      if (p) screw(c, p[0], p[1], 2.3 * P.f / p[2]);
+      for (let j = 0; j < 5; j++) space.seg(c, P, at(s * (10 + 6 * j), 26), at(s * (14 + 6 * j), 32), '#dea458', max(1, 2 * P.f / left[2]));
+    }
+    space.face(c, P, BOLT.map(([x, z]) => at(x * 0.017, 27 + z * 0.017)), '#ffcf67');
+    c.restore();
+  }
   // Its light: how hot each bone is, from the lowest up.
   function backbone(c, P, B, L, T, cool = 0) {
     const M = once('bone', BONE), rod = once('rod', () => move(lathe([[0, 0], [2.4, 0], [2.4, 212 * RS], [0, 212 * RS]], 8, mats.plastic('#2c3135')), { at: [0, RY(292), 0] })), items = [];
@@ -306,18 +407,51 @@
     for (const y of ys) { let on = false; for (let i = 0; i < 7; i++) { const d = VZ[i] + uz * y; if (d <= P.near) { on = false; continue; } const sx = f * (VX[i] + ux * y) / d, sy = -f * (VY[i] + uy * y) / d; on ? c.lineTo(sx, sy) : c.moveTo(sx, sy); on = any = true; } }
     if (any) { c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
   }
-  const FINE = Array.from({ length: 58 }, (_, i) => 156 + i * 7.5), THICK = Array.from({ length: 6 }, (_, i) => 84 + i * 12);
+  const FINE = Array.from({ length: 58 }, (_, i) => 156 + i * 7.5), brightTurns = FINE.map(y => y + 3), THICK = Array.from({ length: 6 }, (_, i) => 84 + i * 12);
+  // Project both edges of the brass clamps. Looking up the shaft, the near and far
+  // edges need quite different thicknesses. Use the same seven generators as the coil.
+  const collars = [151, 261, 374, 487, 586];
+  function windings(c, P, x, z, k, lean, power) {
+    const ca = atan2(P.pos[2] - z, P.pos[0] - x);
+    const rim = ARC7.map(a => [x + 49 * cos(ca + a), z + 49 * sin(ca + a)]);
+    const detail = rise(k, 0.32, 0.91);
+    for (const h of collars) {
+      const edge = y => rim.map(([u, v]) => P.proj([u + lean * y, y, v]));
+      const hi = edge(h + 8), lo = edge(h - 8);
+      if (!hi.every(Boolean) || !lo.every(Boolean)) continue;
+      const [a, b] = hi[0], [e, f] = hi[6];
+      const plate = fade(c, a, b, e, f, '#462025', '#b76a36', '#ffe2a1', '#9c5321', '#623427', '#ecb964', '#392029');
+      poly(c, [...hi, ...lo.slice().reverse()], plate, '#321719', min(1, k));
+      const across = t => hi.map(([u, v], i) => [lerp(u, lo[i][0], t), lerp(v, lo[i][1], t)]);
+      poly(c, [...across(0.24), ...across(0.76).reverse()], '#152433');
+      if (detail > 0) {
+        line(c, hi, rgba('#ffebb4', 0.78 * detail), min(1.7, k));
+        line(c, across(0.5), rgba('#86dffc', (0.21 + 0.66 * power) * detail), min(3, k * 1.2));
+      }
+    }
+  }
+  function skylight(c, P) {
+    const at = (q, r) => [cos(q) * r, 1417, sin(q) * r];
+    for (let i = 0; i < 16; i++) {
+      const q = tau * i / 16, n = tau / 16;
+      space.face(c, P, [at(q, 0), at(q, 263), at(q + n, 263)], i % 2 ? '#426b9f' : '#21416c', '#14213a', 3);
+      space.face(c, P, [at(q + n * 0.07, 220), at(q + n * 0.5, 95), at(q + n * 0.93, 220)], i % 2 ? '#83c4df' : '#68a3ce');
+    }
+    space.face(c, P, BOW.map(([x, z]) => [x * 0.17, 1415, z * 0.17]), '#153055', '#e3b76e', 3);
+    space.face(c, P, BOLT.map(([x, z]) => [x * 0.21, 1414, -z * 0.21]), '#f8dc88');
+  }
   function pillar(c, P, B, L, i, T, power, lean) {
     const [x, z] = BOW[i], d = hypot(P.pos[0] - x, (P.pos[1] - 400) * (P.pos[1] > 800 ? 1 : 0), P.pos[2] - z), k = P.f / max(60, d), S = storm(T);
     const seam = d > 520 ? 0 : 1.1; // the hairlines between far faces don't show
     draw(c, P, d < 520 ? once('plinth', () => plinth()) : once('plinthFar', () => plinth(9)), { at: [x, 0, z] }, L, { beams: B, seam });
     for (let j = 0; j < 5; j++) band(c, P, B, x, z, 48, 70 + j * 104, 71 + (j + 1) * 104, j ? copper : iron, lean, power * (0.35 + 0.13 * j));
-    if (k > 0.35) { turns(c, P, x, z, 48.6, FINE, 'rgba(20,6,0,.55)', max(0.7, 2.4 * k), lean); turns(c, P, x, z, 48.8, FINE.map(y => y + 3), 'rgba(255,220,180,.2)', max(0.5, 1.4 * k), lean); }
+    if (k > 0.35) { turns(c, P, x, z, 48.6, FINE, 'rgba(20,6,0,.55)', max(0.7, 2.4 * k), lean); turns(c, P, x, z, 48.8, brightTurns, 'rgba(255,220,180,.32)', max(0.5, 1.4 * k), lean); }
     for (const y of THICK) band(c, P, B, x, z, 63, y - 4.4, y + 4.4, copper, lean, power * 0.5);
     if (power > 0) glowing(c, () => { // light climbs the winding, slowly
       const lit = [[], [], []]; for (const y of FINE) { const u = kit.canvas.frac(y / 250 - S * 0.45 + i * 0.37), v = u < 0.5 ? sin(u * tau) : 0; if (v > 0.25) lit[min(2, floor((v - 0.25) * 4))].push(y); }
       lit.forEach((ys, j) => { if (ys.length) { turns(c, P, x, z, 49, ys, rgba(blue, (0.14 + 0.13 * j) * power), 7 * k, lean); turns(c, P, x, z, 49, ys, rgba(ice, (0.2 + 0.25 * j) * power), max(0.7, 1.9 * k), lean); } });
     });
+    windings(c, P, x, z, k, lean, power);
     draw(c, P, d < 460 ? once('crown', () => crownRing()) : once('crownFar', () => crownRing(14, 7)), { at: [x + lean * TOP, TOP, z], turn: [0, 0, -lean] }, L, { beams: B, seam });
     if (power > 0) corona(c, P, x + lean * TOP, z, i, S, power);
   }
@@ -344,6 +478,10 @@
   }
   function panelling(c, w, h, y0) {
     c.fillStyle = fade(c, 0, y0, 0, h, '#6e4628', '#5a3820', '#3c2414'); c.fillRect(0, y0, w, h - y0);
+    for (let j = 0; j < 370; j++) {
+      const x = w * dice(j), y = y0 + dice(j + 411) * (h - y0);
+      line(c, [[x, y], [x + 0.8, y + 21], [x, y + 96]], j % 2 ? 'rgba(25,7,5,.17)' : 'rgba(236,143,72,.18)', 0.8);
+    }
     c.fillStyle = '#8a5c36'; c.fillRect(0, y0, w, 7); c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, y0 + 7, w, 3);
     for (let i = 0; i < 8; i++) { const x = i * w / 8 + 8, ww = w / 8 - 16; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 2.4; c.strokeRect(x, y0 + 20, ww, h - y0 - 40); c.strokeStyle = 'rgba(255,220,170,.25)'; c.lineWidth = 1.2; c.strokeRect(x + 2.4, y0 + 22.4, ww, h - y0 - 40); }
   }
@@ -370,6 +508,56 @@
     p2([[64, 10], [176, 10], [230, 64], [230, 196], [176, 250], [64, 250], [10, 196], [10, 64]], 1, 4); p2([[140, 40], [82, 122], [114, 122], [92, 176], [164, 96], [130, 96], [158, 40]], 1, 3); for (const l of [[[44, 70], [60, 70], [72, 82], [72, 118]], [[196, 64], [196, 96], [184, 108]], [[200, 128], [200, 160], [188, 172]], [[46, 140], [66, 140], [78, 152]]]) p2(l, 0, 2.4);
     c.restore();
   }
+  // Leaded fanlights in the walls. Their blue and amber panes also show up in the glass on the bench.
+  function fanlight(c, x, y, r) {
+    c.save(); c.translate(x, y); c.scale(r / 100, r / 100);
+    disc(c, 0, 3, 110, '#22161c'); disc(c, 0, 0, 106, trim(c, -100, 200));
+    disc(c, 0, 0, 98, '#0e1729');
+    for (let j = 0; j < 8; j++) {
+      c.rotate(PI / 4);
+      const pane = fade(c, 0, -90, 0, -22, '#14396d', '#449ed3', '#c1ffff');
+      poly(c, [[-21, -87], [21, -87], [24, -68], [0, -27], [-24, -68]], pane, '#151928', 3);
+      poly(c, [[0, -89], [12, -68], [0, -45], [-12, -68]], '#aad8ec', '#304558', 2);
+      poly(c, [[13, -32], [0, -23], [0, -15], [19, -16], [25, -25]], '#e5a357');
+      for (const a of [0.07, 0.21, 0.35, 0.49, 0.63]) disc(c, sin(a) * 94, -cos(a) * 94, 1.5, '#fbc369');
+    }
+    poly(c, BOLT.map(([u, v]) => [u * 0.052, -v * 0.052]), '#ffd385');
+    c.restore();
+  }
+  function benchWall(c) {
+    // The desk sits below the shelves. Keep a quiet patch behind the plasma ball and the arc.
+    for (const [x, y, r] of [[34, 553, 24], [169, 549, 43], [412, 554, 49]]) fanlight(c, x, y, r);
+    for (const x of [64, 144, 306, 468, 545]) {
+      c.fillStyle = fade(c, x, 0, x + 10, 0, '#2c1310', '#97532c', '#ffd58e', '#8e4629', '#492114');
+      c.fillRect(x, 481, 10, 269);
+      for (let j = 0; j < 4; j++) {
+        const y = 507 + 65 * j;
+        c.fillStyle = trim(c, y, 8); c.fillRect(x - 2, y, 14, 8);
+        screw(c, x + 5, y + 4, 2.7);
+      }
+    }
+    for (const [x, y, ang] of [[289, 532, 0.095], [505, 558, -0.12]]) {
+      c.save(); c.translate(x, y); c.rotate(ang);
+      c.fillStyle = 'rgba(20,10,6,.55)'; c.fillRect(-28, -15, 65, 87);
+      c.fillStyle = fade(c, -34, 0, 30, 68, '#deba77', '#c99449', '#fae1a5'); c.fillRect(-32, -18, 64, 86);
+      planOf(c, -24, -10, 0.19, '#debb78', '#523229');
+      for (let j = 0; j < 6; j++) line(c, [[-26, 47 + j * 3], [22 - j * 4, 47 + j * 3]], '#7f492b', 0.9);
+      screw(c, 0, -14, 2.5); c.restore();
+    }
+  }
+  // Fit the blue skylight between the eight existing iron ribs, high over the coils.
+  function roofGlass(c, P, a, b, i) {
+    const at = (u, v) => [lerp(a[0], b[0], u) * v, 1486 - 337.5 * v, lerp(a[1], b[1], u) * v];
+    const pane = (u, v, s, t, col) => space.face(c, P, [at(u, v), at(s, v), at(s, t), at(u, t)], col, '#0d111f', 1.6);
+    pane(0.04, 0.21, 0.96, 0.78, '#13294d');
+    for (let n = 0; n < 4; n++) {
+      const u = 0.06 + 0.22 * n;
+      pane(u, 0.22, u + 0.215, 0.34, n === 1 || n === 2 ? '#bb945e' : '#6684a3');
+      pane(u, 0.36, u + 0.215, 0.57, ['#355e93', '#4675a4', '#2c5083'][(i + n) % 3]);
+      pane(u, 0.59, u + 0.215, 0.77, '#223f65');
+    }
+    for (const v of [0.2, 0.35, 0.78]) space.seg(c, P, at(0, v), at(1, v), '#a37843', 2);
+  }
   function wallArt(k) {
     return texture(620, 750, (c, w, h) => {
       const y1 = 480; brickwork(c, w, h, k * 31, y1); panelling(c, w, h, y1);
@@ -380,6 +568,18 @@
       if (k === 2 || k === 6) { c.fillStyle = '#1b1c24'; c.beginPath(); c.arc(310, 250, 150, PI, 0); c.lineTo(460, y1 + 20); c.lineTo(160, y1 + 20); c.fill(); for (let i = 0; i < 6; i++) { c.fillStyle = fade(c, 170 + i * 48, 0, 214 + i * 48, 0, '#7a4d2b', '#5c3820', '#3c2414'); const t = 250 - sqrt(max(0, 144 * 144 - (i * 48 - 120) ** 2)); c.fillRect(168 + i * 48, t, 44, y1 + 20 - t); } for (const y of [240, 400]) { c.fillStyle = '#23262e'; c.fillRect(164, y, 292, 16); for (let i = 0; i < 6; i++) disc(c, 188 + i * 49, y + 8, 4.5, '#8a909c'); } pipe([[60, 0], [60, 420], [120, 460]], 9); pipe([[560, 0], [560, h]], 9); }
       if (k === 3 || k === 7) { pipe([[0, 120], [180, 120], [180, 300], [90, 300], [90, h]], 10); pipe([[w, 150], [440, 150], [440, 360], [540, 360], [540, h]], 10, '#b5642e'); dial(310, 210, 74, 2.6); dial(230, 370, 40, 3.4); dial(390, 370, 40, 5.2); }
       if (k === 4) { shelves(c, 330, 120, 260, 4, 90); shelves(c, 30, 250, 170, 3, 140); pipe([[258, 0], [258, 600]], 7, '#b5642e'); pipe([[276, 0], [276, 600]], 7); }
+      if (k === 4) benchWall(c);
+      if (k === 3) fanlight(c, 206, 551, 54);
+      if (!k) for (const x of [51, 569]) {
+        for (const y of [123, 368, 604]) fanlight(c, x, y, 43);
+        for (const y of [123, 368, 604]) glow(c, x, y, 123, '#438bee', 0.45);
+      }
+      if (k === 1 || k === 5) for (const x of [121, 310, 499]) {
+        glow(c, x, 160, 159, '#ff8c34', 0.54);
+        c.fillStyle = trim(c, 128, 19); c.fillRect(x - 33, 128, 66, 19);
+        c.fillStyle = '#fff4ad'; c.fillRect(x - 28, 147, 56, 4);
+      }
+      model.grain.speckle(c, w, h, 1600, k, ['#0e0710', '#ffe6ae'], 0.23, 2.7);
       c.fillStyle = fade(c, 0, 0, 0, 180, 'rgba(4,4,10,.8)', 'rgba(4,4,10,0)'); c.fillRect(0, 0, w, 180);
     });
   }
@@ -440,8 +640,10 @@
     for (let k = 0; k < 8; k++) { // the roof: iron ribs to a ring
       const a = corner(k - 1), b = corner(k), r0 = 0.2, t = [[a[0], HIGH, a[1]], [b[0], HIGH, b[1]], [b[0] * r0, 1420, b[1] * r0], [a[0] * r0, 1420, a[1] * r0]], mid = between(t[0], t[2], 0.5);
       space.face(c, P, t, q => fade(c, ...q[0], ...q[2 % q.length], css(shine(ceil, norm([-mid[0], -900, -mid[2]]), t[0], B)), css(shine(ceil, norm([-mid[0], -900, -mid[2]]), mid, B)), '#05060b'));
+      if (P.view(between(t[0], t[1], 0.5))[2] > -600) roofGlass(c, P, a, b, k);
       const w = 26 * P.f / 1100; space.seg(c, P, t[0], t[3], css(shine(iron, [0, -1, 0], between(t[0], t[3], 0.4), B)), w); space.seg(c, P, [t[0][0], t[0][1] - 6, t[0][2]], [t[3][0], t[3][1] - 6, t[3][2]], 'rgba(0,0,0,.4)', w * 0.3);
     }
+    if (P.view([0, 1417, 0])[2] > -263) skylight(c, P);
     for (const [r, y, w] of [[250, 1420, 15], [760, 1268, 9]]) { const k = w * P.f / 1200; space.ringOn(c, P, 0, 0, r, css(shine(iron, [0, -1, 0], [r * 0.7, y, r * 0.7], B)), k, y, 40); space.ringOn(c, P, 0, 0, r - 8, 'rgba(0,0,0,.5)', k * 0.35, y - 6, 40); }
   }
   // The floor: stone flags, the key's octagon in blue enamel with a steel rim, its bolt and tracks in brass. on is how
@@ -465,6 +667,14 @@
     for (const l of TRACKS) {
       for (let i = 0; i < l.length - 1; i++) { const [a, b] = [l[i], l[i + 1]], d = hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / d * 9, (b[0] - a[0]) / d * 9]; space.face(c, P, [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]].map(p => at(p, 0.4)), lit(gilt, a[0], a[1]), 'rgba(20,10,0,.5)', 1); }
       space.face(c, P, Array.from({ length: 14 }, (_, i) => at([l[0][0] + cos(i * tau / 14) * 25, l[0][1] + sin(i * tau / 14) * 25], 0.5)), lit(gilt, ...l[0]), 'rgba(20,10,0,.6)', 1.4);
+    }
+    // Narrow gilt fillets running either side of the bolt's enamel field.
+    for (let i = 0; i < 8; i++) {
+      const a = BOW[i], b = BOW[(i + 1) % 8];
+      for (const s of [0.755, 0.841]) {
+        const u = [a[0] * s, 0.44, a[1] * s], v = [b[0] * s, 0.44, b[1] * s];
+        space.seg(c, P, u, v, rgba('#ffcd75', 0.46), 1.6 * P.f / max(350, P.view(u)[2]));
+      }
     }
     if (on > 0) glowing(c, () => {
       const run = (pts, u, col, w) => { const len = pts.slice(1).map((p, i) => hypot(p[0] - pts[i][0], p[1] - pts[i][1])), all = len.reduce((a, b) => a + b, 0); let left = all * u; for (let i = 0; i < len.length && left > 0; i++) { const e = min(1, left / len[i]), b = [lerp(pts[i][0], pts[i + 1][0], e), lerp(pts[i][1], pts[i + 1][1], e)], m = P.view(at([(pts[i][0] + b[0]) / 2, (pts[i][1] + b[1]) / 2]))[2], k = P.f / max(140, m); space.seg(c, P, at(pts[i], 1), at(b, 1), rgba(col, 0.28), 40 * k * w); space.seg(c, P, at(pts[i], 1), at(b, 1), rgba(col, 0.75), 12 * k * w); space.seg(c, P, at(pts[i], 1), at(b, 1), rgba('#fff7dc', 0.9), 4 * k * w); left -= len[i]; } };
@@ -497,10 +707,40 @@
     } });
   }
   // The blackboard behind the cradle: a body in chalk with nothing drawn in its back yet. From ALIGN the real spine fits.
+  // Construction marks are part of the slate, behind the existing illuminated outline.
+  function workingNotes(c, w, h) {
+    c.save();
+    const ink = 'rgba(196,240,235,.49)';
+    border(c, w, h, 13, 14, ink, 3);
+    for (const s of [-1, 1]) {
+      const x = w / 2 + s * 301;
+      line(c, [[x, 204], [x, 980]], ink, 2);
+      for (let i = 0; i < 26; i++) line(c, [[x, 204 + i * 31], [x - s * (i % 5 ? 9 : 31), 204 + i * 31]], ink, 2);
+      for (let i = 0; i < 3; i++) {
+        const y = 277 + i * 274;
+        line(c, [[x, y], [x - s * 44, y], [x - s * 142, y + 40]], ink, 2.5);
+        disc(c, x - s * 142, y + 40, 6, ink);
+      }
+    }
+    c.setLineDash([12, 15]);
+    for (const r of [176, 235]) {
+      c.strokeStyle = 'rgba(215,238,208,.23)'; c.lineWidth = 2;
+      c.beginPath(); c.arc(w / 2, 463, r, 0, tau); c.stroke();
+    }
+    line(c, [[w / 2, 58], [w / 2, 1098]], ink, 2);
+    c.setLineDash([]);
+    line(c, [[38, 1069], [238, 1069]], ink, 2);
+    for (let i = 0; i < 2; i++) {
+      const pts = Array.from({length: 72}, (_, j) => [38 + j * 2.8, 1069 - sin(j * 0.22 + i * PI / 2) * 35]);
+      line(c, pts, i ? ink : '#d4ac68', 3);
+    }
+    c.restore();
+  }
   const boardArt = () => texture(700, 1163, (c, w, h) => {
     const s = w / BOARD.w, k = ONBOARD, X0 = w / 2, Y = y => (BOARD.y + BOARD.h - (MID + (y - MID) * k)) * s, U = v => X0 + v * k * s, chalk = (pts, a = 0.75, wd = 7, close) => { const q = close ? [...pts, pts[0]] : pts, p = q.map(([x, y]) => [U(x), Y(y)]); line(c, p, rgba('#eef2ea', a * 0.35), wd * 2.2); for (let i = 0; i < 3; i++) line(c, p.map(([x, y], j) => [x + 2 * (noise(j + i * 9) - 0.5), y + 2 * (noise(j + i * 9 + 4) - 0.5)]), rgba('#eef2ea', a * 0.5), wd * (0.5 + 0.2 * i)); };
     c.fillStyle = fade(c, 0, 0, w, h, '#33473f', '#2a3b35', '#22302c'); c.fillRect(0, 0, w, h);
     for (let i = 0; i < 26; i++) { const x = noise(i) * w, y = noise(i + 40) * h, a = noise(i + 80) * 0.6 - 0.3; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = 'rgba(230,240,230,.035)'; c.fillRect(-130, -22, 260, 44); c.restore(); }
+    workingNotes(c, w, h);
     for (const [pts, a, wd] of BODY) chalk(pts, a, wd);
     VERT.forEach(y => { const p = [[-10, y - 7], [10, y - 7], [10, y + 7], [-10, y + 7]]; chalk(p, 0.34, 2.4, 1); });
     c.fillStyle = 'rgba(238,242,234,.62)'; c.font = 'italic 27px Georgia, serif'; c.fillText('V = I · R', 34, 60); c.fillText('F = q E', 560, 70); c.font = 'italic 24px Georgia, serif'; c.fillText('1 / 41', 590, 1130);
@@ -529,39 +769,128 @@
   const lengths = (M, n) => { const V = [...M.V], F = []; for (const f of M.F) { const x = f.v.map(i => M.V[i][0]); if (f.v.length !== 4 || f.d || max(...x) - min(...x) < 400) { F.push(f); continue; }
     const k = abs(x[1] - x[0]) > abs(x[2] - x[1]) ? f.v : [f.v[1], f.v[2], f.v[3], f.v[0]], at = (i, j, u) => V.push(between(M.V[i], M.V[j], u)) - 1; for (let i = 0; i < n; i++) F.push({ ...f, v: [at(k[0], k[1], i / n), at(k[0], k[1], (i + 1) / n), at(k[3], k[2], (i + 1) / n), at(k[3], k[2], i / n)] }); } return { V, F }; };
   // The light set paints the desk's top after the desk: sorted face by face, the drawers used to cover it.
-  const planks = () => [-60, -20, 20, 60].map((z, i) => move((LITE ? M => lengths(M, 8) : M => M)(block(960, 10, 38.6, i % 2 ? oak : once('oak2', () => mats.paint('#6f4526', { spec: 0.24, gloss: 20 })), { bevel: 1.6 })), { at: [0, BH - 10, z * 0.955] })), topMesh = () => join(...planks());
+  const planks = () => [-60, -20, 20, 60].map((z, i) => move(lengths(block(960, 10, 38.6, i % 2 ? oak : once('oak2', () => mats.paint('#6f4526', { spec: 0.24, gloss: 20 })), { bevel: 1.6, sides: { top: { tex: once('grain', () => texture(512, 152, walnut)), cut: [2, 2] } } }), 8), { at: [0, BH - 5, z * 0.955] })), topMesh = () => join(...planks());
   const benchMesh = () => { const knob = lathe([[0, 0], [3, 0], [5, 4], [3, 8], [0, 8]], 8, brass), d = model.details; return join(
-    ...(LITE ? [] : planks()), ...Array.from({ length: 6 }, (_, i) => join(move(block(150, 30, 120, darkOak, { bevel: 2, sides: { front: { m: darkOak, d: d.panel({ inset: 0.12 }) } } }), { at: [-395 + i * 158, BH - 42, 4] }), move(knob, { at: [-395 + i * 158, BH - 27, -56], turn: [-PI / 2, 0, 0] }))),
+    ...Array.from({ length: 6 }, (_, i) => join(move(block(150, 30, 120, darkOak, { bevel: 2, sides: { front: { m: darkOak, d: d.panel({ inset: 0.12 }) } } }), { at: [-395 + i * 158, BH - 42, 4] }), move(knob, { at: [-395 + i * 158, BH - 27, -56], turn: [-PI / 2, 0, 0] }))),
     ...[-460, -150, 150, 460].flatMap(x => [-55, 55].map(z => move(block(18, BH - 10, 18, darkOak, { bevel: 3 }), { at: [x, 0, z] }))), move(block(920, 8, 110, darkOak, { bevel: 2 }), { at: [0, 16, 6] })); };
   const breakerMesh = () => join(
-    move(block(150, 220, 16, slate, { bevel: 3, sides: { front: { m: slate, d: model.details.all(model.details.panel({ inset: 0.05 }), model.details.rivets([[0.09, 0.06], [0.91, 0.06], [0.09, 0.94], [0.91, 0.94]], 0.03)) } } }), { at: [0, 0, 0] }), move(block(170, 14, 40, darkOak, { bevel: 3 }), { at: [0, 0, 0] }),
+    move(block(150, 220, 16, slate, { bevel: 3, sides: { front: { m: slate, tex: switchPlate(), cut: [5, 5], d: model.details.all(model.details.panel({ inset: 0.05 }), model.details.rivets([[0.09, 0.06], [0.91, 0.06], [0.09, 0.94], [0.91, 0.94]], 0.03)) } } }), { at: [0, 0, 0] }), move(block(170, 14, 40, darkOak, { bevel: 3 }), { at: [0, 0, 0] }),
     move(block(40, 22, 22, brass, { bevel: 3 }), { at: [0, 10, -16] }), ...[-1, 1].map(s => move(block(10, 26, 26, copper, { bevel: 2 }), { at: [s * 21, 12, -20] })),
     cable([[-50, 200, -8], [-62, 260, 4], [-40, 330, 10], [-50, 470, 12]], 5, copper), cable([[50, 200, -8], [66, 250, 4], [44, 330, 10], [56, 470, 12]], 5, copper));
   const jawMesh = () => join(...[-1, 1].map(s => join(move(block(9, 30, 30, copper, { bevel: 2 }), { at: [s * 16, -15, -14] }), move(block(22, 12, 16, brass, { bevel: 2 }), { at: [s * 28, -6, -6] }))));
   // A turned profile smoothed through its points, for things the camera comes close to.
   const turned = (p, n, m, k = 3) => lathe(Array.from({ length: (p.length - 1) * k + 1 }, (_, i) => { const t = i / k, j = min(p.length - 2, floor(t)), u = t - j, g = q => p[clamp(q, 0, p.length - 1)]; return [0, 1].map(d => { const [a, b, e, f] = [g(j - 1)[d], g(j)[d], g(j + 1)[d], g(j + 2)[d]], v = b + 0.5 * u * (e - a + u * (2 * a - 5 * b + 4 * e - f + u * (3 * (b - e) + f - a))); return d ? v : max(0, v); }); }), n, m);
   const ballBase = () => join(turned([[45, 0], [47, 5], [41, 13], [28, 20], [23, 30], [27, 40]], 40, darkOak), over(turned([[43.4, 11.6], [42.4, 14], [40, 15.4]], 40, brass, 2)), over(turned([[27.4, 37], [31, 41], [30, 45], [26, 47.5]], 40, brass)));
-  const dialMesh = () => join(block(212, 104, 20, oak, { bevel: 4, sides: { front: { m: oak, d: model.details.panel({ inset: 0.045 }) } } }), ...DIAL.map(([x, y, r]) => move(turned([[r + 5, 0], [r + 5.6, 4], [r + 3, 8], [r, 5]], 44, brass, 2), { at: [x, y, -10], turn: [-PI / 2, 0, 0] })), ...DIAL.map(([x]) => move(lathe([[0, 0], [5, 0], [5, 7], [2.5, 7], [2.5, 15], [0, 15]], 8, brass), { at: [x, 104, 0] })));
+  const dialMesh = () => join(block(212, 104, 20, oak, { bevel: 4, sides: { front: { m: oak, tex: meterCase(), cut: [6, 3] } } }), ...DIAL.map(([x, y, r]) => move(turned([[r + 5, 0], [r + 5.6, 4], [r + 3, 8], [r, 5]], 44, brass, 2), { at: [x, y, -10], turn: [-PI / 2, 0, 0] })), ...DIAL.map(([x]) => move(lathe([[0, 0], [5, 0], [5, 7], [2.5, 7], [2.5, 15], [0, 15]], 8, brass), { at: [x, 104, 0] })));
   const DIAL = [[-66, 52, 34], [6, 52, 30], [70, 52, 26]];
-  const railMesh = () => join(block(236, 12, 34, darkOak, { bevel: 3 }), ...[0, 1, 2, 3, 4, 5].map(i => move(join(turned([[13, 0], [13.4, 5], [10, 8], [10, 20]], 22, brass, 2), lathe([[10, 20], [0, 20]], 22, brass)), { at: [-98 + i * 39, 12, 0] })));
+  const railDepth = 101, railMesh = () => block(228, 12, 34, darkOak, { bevel: 2, sides: { front: { tex: texture(684, 24, (c, w, h) => {
+    walnut(c, w, h); border(c, w, h, 3, 4, trim(c, 0, h), 2);
+    for (let i = 0; i < 6; i++) screw(c, 44 + i * 119, 12, 5);
+  }) } } });
+  const sockets = () => join(...[0, 1, 2, 3, 4, 5].map(i => move(join(turned([[13, 0], [13.4, 5], [10, 8], [10, 20]], 22, brass, 2), lathe([[10, 20], [0, 20]], 22, brass)), { at: [-98 + i * 39, 12, 0] })));
   const RODH = 300, rodX = (s, y) => s * (8 + 34 * pow(y / RODH, 1.5));
-  const rodMesh = () => join(block(110, 14, 54, darkOak, { bevel: 3 }), ...[-1, 1].map(s => join(move(turned([[15, 0], [15, 6], [10, 9], [14, 14], [9, 18], [13, 23], [8, 27], [11, 31], [3, 32]], 22, pot, 2), { at: [s * 20, 14, 0] }), tube([[s * 20, 46, 0], [rodX(s, 0), 52, 0], ...Array.from({ length: 9 }, (_, i) => [rodX(s, (i + 1) * RODH / 9), 52 + (i + 1) * RODH / 9, 0])], 2.7, 7, copper))));
-  const clutter = () => join(move(TOOLKIT.tome(), { at: [-228, BH + 8, 20], turn: [PI / 2, 0.3, 0], scale: 1.1 }), move(TOOLKIT.book(), { at: [-226, BH + 19, 18], turn: [PI / 2, -0.2, 0], scale: 1.1 }), move(TOOLKIT.cup(26), { at: [-26, BH + 13, -38] }), move(TOOLKIT.spool(26), { at: [150, BH + 16, -44] }), move(TOOLKIT.flask(26), { at: [-190, BH + 21, 44] }), move(TOOLKIT.driver(), { at: [100, BH + 5, -46], turn: [PI / 2, 1.2, 0] }), move(TOOLKIT.gear(), { at: [360, BH + 4, -44], turn: [PI / 2, 0, 0] }), move(TOOLKIT.cog(), { at: [-400, BH + 5, -40], turn: [PI / 2, 0, 0] }));
+  const rodMesh = () => join(block(86, 14, 54, darkOak, { bevel: 3 }), ...[-1, 1].map(s => join(move(turned([[15, 0], [15, 6], [10, 9], [14, 14], [9, 18], [13, 23], [8, 27], [11, 31], [3, 32]], 22, pot, 2), { at: [s * 20, 14, 0] }), tube([[s * 20, 46, 0], [rodX(s, 0), 52, 0], ...Array.from({ length: 9 }, (_, i) => [rodX(s, (i + 1) * RODH / 9), 52 + (i + 1) * RODH / 9, 0])], 2.7, 7, copper))));
+  const clutter = () => join(move(TOOLKIT.tome(), { at: [-228, BH + 8, 20], turn: [PI / 2, 0.3, 0], scale: 1.1 }), move(TOOLKIT.book(), { at: [-226, BH + 19, 18], turn: [PI / 2, -0.2, 0], scale: 1.1 }), move(TOOLKIT.cup(26), { at: [-26, BH + 13, -38] }), move(TOOLKIT.spool(26), { at: [142, BH + 16, -44] }), move(TOOLKIT.flask(26), { at: [-190, BH + 21, 44] }), move(TOOLKIT.driver(), { at: [100, BH + 5, -46], turn: [PI / 2, 1.2, 0] }), move(TOOLKIT.gear(), { at: [394, BH + 4, -46], turn: [PI / 2, 0, 0] }), move(TOOLKIT.cog(), { at: [-400, BH + 5, -40], turn: [PI / 2, 0, 0] }));
   const ballOn = T => rise(T, BALL, BALL + 2.4), dialOn = (T, i) => rise(T, DIALS[i], DIALS[i] + 1.3), lampAt = i => LAMPS + i * 0.92, lampOn = (T, i) => rise(T, lampAt(i), lampAt(i) + 1.1), closed = T => rise(T, THROW, THROW + 0.25);
-  const lampPos = i => bench(U3 - 98 + i * 39, BH + 54, 80);
+  const lampPos = i => bench(U3 - 98 + i * 39, BH + 54, railDepth);
   const BALLC = bench(U1, BH + 88, 78);
 
-  function filament(c, on, s = 1) { // an old bulb, standing on its cap: glass, posts and a zigzag of wire
-    c.save(); c.scale(s, s); if (on > 0) { c.globalCompositeOperation = 'lighter'; glow(c, 0, -4, 74, warm, 0.62 * on); glow(c, 0, -4, 30, '#fff0c8', 0.55 * on); c.globalCompositeOperation = 'source-over'; }
-    c.beginPath(); c.moveTo(-9, 24); c.bezierCurveTo(-9, 12, -21, 8, -21, -8); c.bezierCurveTo(-21, -24, -10, -31, 0, -34); c.bezierCurveTo(10, -31, 21, -24, 21, -8); c.bezierCurveTo(21, 8, 9, 12, 9, 24); c.closePath();
-    const g = c.createRadialGradient(-6, -12, 2, 0, -4, 32); g.addColorStop(0, on > 0 ? rgba('#ffe2a0', 0.3 + 0.35 * on) : 'rgba(170,205,225,.16)'); g.addColorStop(0.7, on > 0 ? rgba('#ffb95a', 0.14 + 0.2 * on) : 'rgba(120,150,175,.12)'); g.addColorStop(1, 'rgba(210,235,250,.42)'); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(205,230,245,.5)'; c.lineWidth = 0.9; c.stroke();
-    line(c, [[-4, 24], [-7, 0]], '#8a7a5a', 1.3); line(c, [[4, 24], [7, 0]], '#8a7a5a', 1.3); const z = Array.from({ length: 9 }, (_, i) => [-8 + i * 2, i % 2 ? -14 : 1]);
-    if (on > 0) { line(c, z, rgba('#ff9a30', on), 4); line(c, z, rgba('#fff4d2', on), 1.7); } else line(c, z, '#6a5236', 1);
-    c.beginPath(); c.moveTo(-14, -4); c.bezierCurveTo(-15, -16, -9, -24, -4, -27); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.stroke(); c.restore();
+  // A frosted scale behind a glass lens. The pointer and illumination stay live.
+  function scaleFace(i, lit) {
+    return texture(288, 288, c => {
+      c.translate(144, 144);
+      const ink = lit ? '#093a33' : '#341f17', hot = '#c43517';
+      const f = c.createRadialGradient(-22, -32, 6, 0, 0, 144);
+      f.addColorStop(0, lit ? '#f3ffe0' : '#e7d6b0');
+      f.addColorStop(0.8, lit ? '#76efbc' : '#ac9165');
+      f.addColorStop(1, lit ? '#166e62' : '#412818');
+      disc(c, 0, 0, 144, f);
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = 'bold 17px Georgia,serif';
+      for (let j = 0; j <= 50; j++) {
+        const q = PI * (0.8 + j * 0.028), x = cos(q), y = sin(q), v = j % 5 ? 114 : 103;
+        line(c, [[x * v, y * v], [x * 124, y * 124]], j > 40 ? hot : ink, j % 5 ? 1.6 : 4);
+        if (j % 10 === 0) { c.fillStyle = j === 50 ? hot : ink; c.fillText(j * [5, 1, 2][i], 84 * x, 84 * y); }
+      }
+      c.strokeStyle = hot; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 128, PI * 1.92, PI * 2.2); c.stroke();
+      c.fillStyle = ink; c.font = 'bold 36px Georgia,serif'; c.fillText(['V', 'A', 'Ω'][i], 0, 55);
+      for (const s of [-1, 1]) {
+        line(c, [[s * 27, 55], [s * 47, 55]], ink, 1.6);
+        screw(c, s * 61, 92, 5);
+      }
+      poly(c, [[0, 83], [-13, 99], [-3, 99], [-8, 117], [13, 93], [2, 93], [8, 83]], ink);
+    });
+  }
+  function meterLens(c, r, i, on, v) {
+    c.save(); c.scale(r, r);
+    const rim = fade(c, -0.9, -0.6, 0.9, 0.7, '#412114', '#ffdf93', '#a66126', '#351816', '#ffd58a', '#5e3815');
+    disc(c, 0, 0.025, 1.102, '#26130f'); disc(c, 0, 0, 1.089, rim); disc(c, 0, 0, 1.015, '#21131b');
+    c.drawImage(once('scale' + i, () => scaleFace(i, false)), -1, -1, 2, 2);
+    if (on) { c.save(); c.globalAlpha *= on; c.drawImage(once('lit' + i, () => scaleFace(i, true)), -1, -1, 2, 2); c.restore(); }
+    c.save(); c.rotate(PI * (0.8 + 1.32 * v));
+    line(c, [[-0.2, 0.04], [0.82, 0.04]], 'rgba(36,17,5,.29)', 0.057);
+    poly(c, [[-0.26, -0.04], [-0.26, 0.04], [0.85, 0]], '#df3615', '#671704', 0.012);
+    c.restore(); screw(c, 0, 0, 0.083);
+    c.beginPath(); c.arc(0, 0, 0.98, PI * 0.99, PI * 1.96);
+    c.quadraticCurveTo(-0.55, -0.05, -0.98, 0.03);
+    c.fillStyle = fade(c, 0, -1, 0, 0, 'rgba(243,251,255,.3)', 'rgba(214,231,255,.04)'); c.fill();
+    c.restore();
+  }
+  // Twin windows reflected in curved glass. Keep them off the centre of the spark.
+  function panes(c, x, y, r, a) {
+    c.save(); c.translate(x, y); c.scale(r, r); c.globalAlpha *= a; c.rotate(-0.36);
+    c.fillStyle = fade(c, 0, -0.8, 0, 0.15, '#ffffff', '#b5dcfa', 'rgba(116,160,235,.12)');
+    for (let i = 0; i < 3; i++) {
+      const u = -0.76 + i * 0.135, v = u + 0.11;
+      for (const b of [0, 0.25]) {
+        const h = b ? 0.29 : 0.22, top = t => -sqrt(0.86 - t * t) + 0.075 + b;
+        poly(c, [[u, top(u)], [v, top(v)], [v - 0.035, top(v) + h], [u - 0.035, top(u) + h]]);
+      }
+    }
+    c.restore();
+  }
+  function filament(c, on) {
+    c.save();
+    if (on > 0) glowing(c, () => {
+      glow(c, 0, -4, 72, warm, 0.5 * on); glow(c, 0, -4, 30, '#fff0bd', 0.38 * on);
+    });
+    c.beginPath(); c.moveTo(-9, 24); c.bezierCurveTo(-9, 12, -20, 9, -20, -9);
+    c.bezierCurveTo(-20, -23, -10, -30, -1.5, -32); c.lineTo(0, -34); c.lineTo(1.5, -32);
+    c.bezierCurveTo(10, -30, 20, -23, 20, -9); c.bezierCurveTo(20, 9, 9, 12, 9, 24); c.closePath();
+    const glass = c.createRadialGradient(-3, -10, 2, 0, -7, 27);
+    glass.addColorStop(0, rgba(kit.mix('#7dabc4', '#ffd486', on), 0.16 + on * 0.35));
+    glass.addColorStop(0.64, rgba(kit.mix('#233f64', '#f78428', on), 0.41));
+    glass.addColorStop(0.82, 'rgba(199,224,241,.34)'); glass.addColorStop(1, 'rgba(39,50,74,.43)');
+    c.fillStyle = glass; c.fill(); c.strokeStyle = rgba(kit.mix('#b6dbff', '#ffdc84', on), 0.8); c.lineWidth = 0.72; c.stroke();
+    line(c, [[-4, 24], [-2, 15], [-1, 10], [1, 10], [4, 24]], 'rgba(175,206,235,.49)', 1.8);
+    for (const side of [-1, 1]) {
+      line(c, [[side * 3, 24], [side * 4, 12], [side * 9, 1]], '#493022', 1);
+      line(c, [[side, 12], [side, -17], [side * 6, -14]], '#ae8361', 0.48);
+      disc(c, side * 9, 1, 1.25, '#d08d38');
+    }
+    const z = Array.from({ length: 7 }, (_, i) => [-9 + i * 3, i % 2 ? -14 : 1]);
+    line(c, z, '#642807', 1.65); line(c, z, '#f6b35c', 0.6);
+    if (on > 0) {
+      line(c, z, rgba('#ff780e', on * 0.77), 3.2);
+      line(c, z, rgba('#fffbd6', on), 1.55);
+      glowing(c, () => glow(c, 0, -7, 24, '#ffab40', on * 0.65));
+    }
+    panes(c, 0, -9, 20, 0.76 - on * 0.26);
+    c.strokeStyle = '#fff5cd'; c.lineWidth = 0.8; c.beginPath(); c.arc(0, -9, 17.7, -1.37, -0.79); c.stroke();
+    c.strokeStyle = 'rgba(148,211,255,.73)'; c.lineWidth = 1.35; c.beginPath(); c.arc(-2, -6, 19, -0.28, 0.52); c.stroke();
+    c.fillStyle = trim(c, 20, 5); c.fillRect(-9.3, 20, 18.6, 5);
+    c.restore();
   }
   function plasma(c, P, T, on) {
     const p = P.proj(BALLC); if (!p || p[2] < 70) return; const r = 47 * P.f / p[2], [x, y] = p;
     c.save(); const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.05, x, y, r); g.addColorStop(0, rgba(kit.mix('#26303c', '#7a3a78', on), 0.55)); g.addColorStop(0.75, rgba(kit.mix('#141a26', '#3a1450', on), 0.62)); g.addColorStop(1, rgba(kit.mix('#5a7084', '#ff9ad0', on), 0.75)); disc(c, x, y, r, g);
+    c.save(); c.translate(x, y); c.scale(r, r);
+    c.fillStyle = fade(c, -0.063, 0, 0.063, 0, '#151728', '#69334e', '#e5ac75', '#392139');
+    c.fillRect(-0.063, 0.02, 0.126, 0.948);
+    for (const k of [0.23, 0.29, 0.68, 0.74, 0.8]) c.fillRect(-0.093, k, 0.186, 0.038);
+    disc(c, 0, 0, 0.152, trim(c, -0.15, 0.3));
+    disc(c, 0, 0, 0.119, '#461837');
+    c.restore();
     if (on > 0) glowing(c, () => {
       c.beginPath(); c.arc(x, y, r, 0, tau); c.clip(); glow(c, x, y, r * 1.2, pink, 0.45 * on);
       for (let j = 0; j < 11; j++) { // fingers of light that wander over the inside of the glass
@@ -570,17 +899,17 @@
       }
       disc(c, x, y, r * 0.12, white); glow(c, x, y, r * 0.42, '#ffd0ee', 0.9 * on);
     });
-    c.restore(); c.save(); c.strokeStyle = 'rgba(220,240,255,.55)'; c.lineWidth = max(1, r * 0.02); c.beginPath(); c.arc(x, y, r, 0, tau); c.stroke(); c.beginPath(); c.arc(x, y, r * 0.86, PI * 1.08, PI * 1.42); c.lineWidth = r * 0.06; c.strokeStyle = 'rgba(255,255,255,.5)'; c.stroke(); c.restore();
+    panes(c, x, y, r, 0.44 - on * 0.2);
+    c.strokeStyle = rgba(kit.mix('#568db9', '#db97ff', on), 0.7);
+    c.beginPath(); c.arc(x, y, r * 0.939, -0.56, 1.1); c.lineWidth = r * 0.014; c.stroke();
+    c.restore(); c.save(); c.strokeStyle = 'rgba(220,240,255,.55)'; c.lineWidth = max(1, r * 0.02); c.beginPath(); c.arc(x, y, r, 0, tau); c.stroke(); c.beginPath(); c.arc(x, y, r * 0.92, PI * 1.26, PI * 1.52); c.lineWidth = r * 0.026; c.strokeStyle = 'rgba(255,255,255,.5)'; c.stroke(); c.restore();
   }
   function dials(c, P, T) {
     DIAL.forEach(([x, y, r], i) => {
       const on = dialOn(T, i), v = clamp(on * 1.12 - 0.12 * sin(min(1, on) * PI), 0, 1) + (on > 0.9 ? 0.012 * sin(T * 23 + i) + 0.02 * sin(T * 3.1 + i * 2) : 0);
       upright(c, P, bench(U2 + x, BH + y, 84), g => {
         if (on > 0) glowing(g, () => glow(g, 0, 0, r * 2.1, green, 0.4 * on));
-        const f = g.createRadialGradient(0, -r * 0.3, r * 0.1, 0, 0, r); f.addColorStop(0, kit.mix('#8c8672', '#f2ffe6', on)); f.addColorStop(1, kit.mix('#4c4a40', '#8fe8b4', on)); disc(g, 0, 0, r, f);
-        for (let k = 0; k <= 20; k++) { const a = PI * 0.8 + k * PI * 0.07, m = k % 5 ? 0.82 : 0.72; line(g, [[cos(a) * r * m, sin(a) * r * m], [cos(a) * r * 0.92, sin(a) * r * 0.92]], k > 15 ? '#c23a22' : '#2a1c14', k % 5 ? 0.8 : 1.7); }
-        const a = PI * (0.8 + 1.32 * v); line(g, [[-cos(a) * r * 0.18, -sin(a) * r * 0.18], [cos(a) * r * 0.78, sin(a) * r * 0.78]], 'rgba(0,0,0,.35)', 3.4); line(g, [[-cos(a) * r * 0.18, -sin(a) * r * 0.18], [cos(a) * r * 0.78, sin(a) * r * 0.78]], '#b4281a', 2.1); disc(g, 0, 0, r * 0.1, '#3a2a18');
-        g.beginPath(); g.arc(0, 0, r * 0.8, PI * 1.1, PI * 1.5); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = r * 0.1; g.stroke();
+        meterLens(g, r, i, on, v);
       });
     });
   }
@@ -599,11 +928,21 @@
   }
   function workbench(c, P, B, L, T, items) {
     const put = (k, f, u, y, w) => { const pl = { at: bench(u, y, w), turn: HALF }; draw(c, P, once(k, f), pl, L, { beams: B }); };
-    put('bench', benchMesh, 0, 0, 85); if (LITE) put('benchTop', topMesh, 0, 0, 85); put('clutter', clutter, 0, 0, 85);
+    put('bench', benchMesh, 0, 0, 85); put('benchTop', topMesh, 0, 0, 85);
+    for (const [x, z, radius] of [[U1, 78, 53], [-228, 65, 38], [-26, 123, 24], [150, 129, 20], [394, 131, 26], [-400, 125, 25]]) {
+      spill(c, P, bench(x, BH, z), radius, '#160e18', 0.75, 'source-over');
+    }
+    for (let j = 0; j < 6; j++) {
+      const x = U3 - 98 + j * 39;
+      spill(c, P, bench(x, BH, railDepth + 21), 36, '#ff881f', 0.47 * lampOn(T, j));
+    }
+    put('clutter', clutter, 0, 0, 85);
     put('breaker', breakerMesh, U0, BH, 50); put('ballBase', ballBase, U1, BH, 78); plasma(c, P, T, ballOn(T));
-    put('dialBox', dialMesh, U2, BH, 72); dials(c, P, T); put('rail', railMesh, U3, BH, 80);
-    for (let i = 0; i < 6; i++) upright(c, P, lampPos(i), g => filament(g, lampOn(T, i)));
+    put('dialBox', dialMesh, U2, BH, 72); dials(c, P, T);
     put('rods', rodMesh, U4, BH, 74);
+    put('rail', railMesh, U3, BH, railDepth);
+    put('sockets', sockets, U3, BH, railDepth);
+    for (let i = 0; i < 6; i++) upright(c, P, lampPos(i), g => filament(g, lampOn(T, i)));
     const r = closed(T), pilot = P.proj(bench(U0 + 52, BH + 196, 60)); // the breaker's own lamp
     if (pilot) { const k = P.f / pilot[2]; if (r > 0) glowing(c, () => glow(c, pilot[0], pilot[1], 44 * k, red, 0.8 * r)); disc(c, pilot[0], pilot[1], 9 * k, '#8a6a34'); disc(c, pilot[0], pilot[1], 6.6 * k, fade(c, pilot[0], pilot[1] - 6 * k, pilot[0], pilot[1] + 6 * k, kit.mix('#5a1c18', '#ffd0c4', r), kit.mix('#3a100e', red, r), kit.mix('#200806', '#a81c14', r))); }
     climbing(items, c, P, T);
@@ -667,8 +1006,11 @@
   const rage = keysOf([[LEAP + 1, 0], [ACT2, 0.18], [ACT2 + 9, 0.42], [ACT2 + 25, 0.86], [FREEZE, 1.05], [PULL + 1, 0.95], [FULL - 1, 0.03], [FULL, 0]]);
   function lighting(T, first, spark) {
     const S = storm(T), pts = [];
-    if (first && spark) pts.push({ at: [spark[0], spark[1] + 10, spark[2] + 26], col: '#a9d0ff', power: 0.95 * rise(T, BORN, BORN + 0.7) * (LITE ? 1 - rise(T, LADDER - 0.3, LADDER + 0.3) : 1), reach: 90 });
+    if (first && spark) pts.push({ at: [spark[0], spark[1] + 10, spark[2] + 26], col: '#a9d0ff', power: 0.95 * rise(T, BORN, BORN + 0.7) * (1 - rise(T, LADDER - 0.3, LADDER + 0.3)), reach: 90 });
     if (first) {
+      // A warm work light across the left edge and a cool reflection from the leaded windows.
+      pts.push({ at: bench(U0 - 124, 217, 184), col: '#ffb464', power: 0.86, reach: 210 },
+        { at: bench(U1 + 30, 300, 92), col: '#89cfff', power: 0.52, reach: 178 });
       const all = [0, 1, 2, 3, 4, 5].reduce((a, i) => a + lampOn(T, i) / 6, 0), c1 = closed(T);
       if (c1 > 0) pts.push({ at: bench(U0, BH + 140, 170), col: '#bcd6ff', power: 0.55 * gate(T, THROW, THROW + 0.4, THROW + 1.6, THROW + 4) + 0.16 * c1, reach: 150 });
       pts.push({ at: bench(U1, BH + 90, 150), col: '#ff8fd0', power: 0.6 * ballOn(T), reach: 120 }, { at: bench(U2, BH + 110, 150), col: '#9dffd0', power: 0.3 * dialOn(T, 1), reach: 110 }, { at: bench(U3 - 10, BH + 84, 140), col: warm, power: 0.95 * all, reach: 230 });
@@ -680,6 +1022,10 @@
     let h = 0; for (let j = 0; j < 12; j++) h += heatOf(T, j) / 12;
     if (h > 0) { const calm = 1 - 0.55 * rise(T, FULL + 1, FULL + 6); pts.push({ at: [0, MID + 20, -90], col: '#ffd890', power: 1.25 * h * calm, reach: 300, own: true }); }
     if (T > SPARK && spark && T < LIT + 0.6) pts.push({ at: [spark[0], spark[1] + 22, spark[2] - 20], col: '#a9d0ff', power: 0.8 * gate(T, SPARK, SPARK + 1, LIT + 0.1, LIT + 0.6), reach: 80 });
+    // Light the slate and the edges of the wreckage, without adding a moving source in the storm.
+    const reveal = rise(T, FULL - 2.2, FULL + 2);
+    if (reveal > 0) pts.push({ at: [0, 620, 820], col: '#ffc474', power: 0.8 * reveal, reach: 610 },
+      { at: [-370, 230, -236], col: '#7bafff', power: 0.8 * reveal, reach: 475 });
     const w = rise(T, LIT + 0.1, LIT + 2.2); if (w > 0) pts.push({ at: [BULB[0] - 6, BULB[1] + 14, BULB[2] - 44], col: warm, power: 1.05 * w, reach: 150 });
     return lamps({ sky: '#6f8cc8', ground: '#2a2430', amb: dim(T), rim: '#a8c4ff', env: 0.7, points: pts.filter(q => q.power > 0.012) });
   }
@@ -727,14 +1073,25 @@
         items.push({ d: far(q.x, 60, q.z), draw: () => { spill(b, P, [q.x, 0.7, q.z], 190, '#02030a', 0.5, 'source-over'); draw(b, P, once('table' + i, () => tableMesh(q.w, q.d, q.h)), place, L, { beams: B }); } });
       });
       for (const o of LOOSE) { const p = whereIs(o, T); if (seen(...p.at, 60)) items.push({ d: far(...p.at), draw: () => draw(b, P, once(o.kind, () => TOOLKIT[o.kind]()), p, L, { beams: B, seam: far(...p.at) > 480 ? 0 : 1.1 }) }); }
-      items.push({ d: far(0, 20, 0) + 40, draw: () => draw(b, P, once('pedestal', pedestal), {}, L, { beams: B }) });
+      items.push({ d: far(0, 20, 0) + 40, draw: () => {
+        draw(b, P, once('pedestal', pedestal), {}, L, { beams: B });
+        sill(b, P, T);
+      } });
       items.push({ d: far(0, 380, 0), draw: () => { draw(b, P, once('cradle', cradleMesh), {}, L, { beams: heat > 0 ? beams({ ...L, points: L.points.filter(q => !q.own) }, P.pos) : B }); backbone(b, P, B, L, T); } });
-      if (T > PULL + 6) { const on = rise(T, LIT + 0.1, LIT + 2); items.push({ d: far(...BULB) - 4, draw: () => upright(b, P, BULB, g => { g.rotate(0.42); filament(g, on); g.fillStyle = fade(g, -9, 0, 9, 0, '#6a4a1c', '#e0b45c', '#6a4a1c'); g.fillRect(-9, 24, 18, 14); for (let i = 0; i < 3; i++) line(g, [[-9, 27.5 + i * 4], [9, 26 + i * 4]], 'rgba(50,30,8,.7)', 1.1); }, [1, 0, 0]) }); }
+      if (T > PULL + 6) { const on = rise(T, LIT + 0.1, LIT + 2); items.push({ d: far(...BULB) - 4, draw: () => upright(b, P, BULB, g => { g.rotate(0.42); filament(g, on); g.fillStyle = fade(g, -9, 0, 9, 0, '#361810', '#ffc86a', '#804316', '#ffde8d'); g.fillRect(-9, 24, 18, 14);
+        for (let i = 0; i < 4; i++) line(g, [[-9, 27 + i * 3.5], [9, 25 + i * 3.5]], '#663715', 1.2); }, [1, 0, 0]) }); }
       for (const q of net) { wire(items, b, P, q.pts, q.w, q.al, q.col, q.col === gold ? '#ff9a3c' : violet); for (const [t, k] of twigs(q.pts, q.S, q.seed, q.tw, 150)) wire(items, b, P, t, q.w * 0.42, q.al * k, q.col, q.col === gold ? '#ff9a3c' : violet, 8, true); }
     }
     if (T < LEAP + 8.8) items.push({ d: far(0, 100, -1060) + (T > LEAP + 2 ? 0 : 900), draw: () => { const more = []; workbench(b, P, B, L, T, more); paintAll(more); } });
     paintAll(items);
     for (const q of net) { const p = q.end && P.proj(q.end), o = P.proj(q.pts[0]); for (const e of [p, o]) if (e && e[2] > 50) glowing(c, () => glow(c, e[0], e[1], 46 * P.f / e[2], q.col, 0.55 * q.al)); }
+    if (T > LIT + 0.1) {
+      const p = P.proj(BULB), lit = rise(T, LIT + 0.1, LIT + 2);
+      if (p) glowing(c, () => {
+        glow(c, p[0], p[1], 108 * P.f / p[2], '#ff9628', 0.33 * lit);
+        glow(c, p[0], p[1], 31 * P.f / p[2], '#ffdf76', 0.38 * lit);
+      });
+    }
     if (T >= FULL - 3 && T < SPARK + 6) smoke(b, P, T);
     rain?.front(c);
     if (T >= FULL && T < FULL + 4) { const u = phase(T, FULL, FULL + 3.4); glowing(c, () => { space.ringOn(c, P, 0, 0, 150 + 1000 * ease(u), rgba(gold, 0.55 * (1 - u)), 9 * (1 - u) + 1, 3, 64); }); }
@@ -781,8 +1138,8 @@
 
   // What the scenes need, made before they need it. FIRST is for the first shot and is made in the moment before the room shows;
   // the rest, and the paths of the sparks, take a few thousandths of a second of each frame while the first act is quiet.
-  const FIRST = [['bench', benchMesh], ['benchTop', topMesh], ['clutter', clutter], ['wall3', () => wallArt(3)], ['wall4', () => wallArt(4)], ['rods', rodMesh], ['rail', railMesh], ['dialBox', dialMesh], ['breaker', breakerMesh], ['ballBase', ballBase], ['jaws', jawMesh]];
-  const LATER = [...[5, 2, 6, 1, 0, 7].map(k => ['wall' + k, () => wallArt(k)]), ['board', boardArt], ['frame', boardFrame], ['crown', () => crownRing()], ['crownFar', () => crownRing(14, 7)], ['plinth', () => plinth()], ['plinthFar', () => plinth(9)], ['cradle', cradleMesh], ['pedestal', pedestal], ['bone', BONE],
+  const FIRST = [['bench', benchMesh], ['benchTop', topMesh], ['clutter', clutter], ['wall3', () => wallArt(3)], ['wall4', () => wallArt(4)], ['rods', rodMesh], ['rail', railMesh], ['sockets', sockets], ['dialBox', dialMesh], ['breaker', breakerMesh], ['ballBase', ballBase], ['jaws', jawMesh]];
+  const LATER = [...[5, 2, 6, 1, 0, 7].map(k => ['wall' + k, () => wallArt(k)]), ...DIAL.flatMap((_, i) => [['scale' + i, () => scaleFace(i, false)], ['lit' + i, () => scaleFace(i, true)]]), ['board', boardArt], ['frame', boardFrame], ['crown', () => crownRing()], ['crownFar', () => crownRing(14, 7)], ['plinth', () => plinth()], ['plinthFar', () => plinth(9)], ['cradle', cradleMesh], ['pedestal', pedestal], ['bone', BONE],
     ...TABLES.map((q, i) => ['table' + i, () => tableMesh(q.w, q.d, q.h)]), ...TONES.map((q, i) => ['soft' + i, () => softDisc(q)]), ...Object.entries(TOOLKIT).map(([k, f]) => [k, () => f()])], TODO = [...FIRST, ...LATER];
   // One thing more, or false when all is ready. A new picture is laid down once, too small to see, so that it is really painted now.
   function prepare(c) {

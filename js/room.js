@@ -1,6 +1,6 @@
 // The crew room (Axel, 2026-12-26: "how about we put all three in it's own space, not a new floor but still like a space they
 // can reside like a separate room", "there are no rooms inside"). From the hangar it is a hut under the workbench with a lit
-// window; its door opens on one long wall that slides sideways: the photos (js/photos.js) and the roll call clock (js/clock.js)
+// window; its door opens on one long wall that slides sideways: the photos (js/photos.js) on a cork board, the medal board and the roll call clock (js/clock.js)
 // on it, the logbook (js/logbook.js) on the table in front. js/room-art.js paints it, once for each stage of the base.
 import { make, press, still } from './dom.js';
 import { clamp, noise, tau } from './base/engine.js';
@@ -13,6 +13,7 @@ import { away, cast, paintLight } from './room-wall.js';
 import { HUT, paintHut, paintHutFront, paintInside, paintLeaf, paintPencil, windowOf } from './hut-art.js';
 import { now } from './base/day.js';
 import { piecesOn } from './holidays.js';
+import { MEDALS, medalBoard, paintCork, paintMedals, pinned } from './room-boards.js';
 import { album, drawPhoto, openPhoto, says } from './photos.js';
 
 const hidden = node => { node.setAttribute('aria-hidden', 'true'); return node; }, dpr = () => Math.min(2, window.devicePixelRatio || 1);
@@ -35,7 +36,7 @@ export function setUpRoom(done) {
   dialog.oncancel = event => { if (event.target !== dialog) return; event.preventDefault(); leave(); };
   addEventListener('sentai:page', ({ detail }) => { page = detail; label(); }); addEventListener('sentai:roll-call', () => { hut.calls = performance.now(); }); addEventListener('resize', () => { drawHut(); if (dialog.open) furnishRoom(); }); setInterval(tick, 90); label();
 }
-const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photo wall, the logbook and the roll call clock' + (room.arcade ? ', and the arcade' : '') + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
+const byStage = () => document.querySelector('#stage'), label = () => { hut.button.setAttribute('aria-label', 'Crew room: the photos, the medal board, the logbook and the roll call clock' + (room.arcade ? ', and the arcade' : '') + (page ? '. There is a page you haven’t read' : '')); hut.leaf.classList.toggle('page', page); };
 export async function dressRoom(look) {
   stage = look; if (!hut) return; room.arcade = cartridges().length > 0; label(); room.wall.dataset.set = room.table.dataset.set = stage; await fonts(); drawHut(true);
 }
@@ -79,20 +80,20 @@ function tick() {
 export function doorway() { const box = hut?.button.getBoundingClientRect(); if (!box?.width) return null; const d = HUT.door; return { x: box.left + d.x, w: d.w, foot: box.bottom, h: d.h, swing(v) { hut.leaf.style.transition = 'none'; hut.leaf.style.transform = v > 0 ? `rotateY(${(-108 * v).toFixed(1)}deg)` : ''; } }; }
 
 // ---------- inside ----------
-// The first stretch has the photo of the latest season, the clock and the table, so all three are there when the door opens.
+// The first stretch has the photos, the clock and the table, so all three are there when the door opens (js/room-boards.js has the boards).
 const LOW = 140, FIRST = 390, TILE = 560;
 async function furnishRoom() {
   const games = cartridges();
   const S = clamp(innerHeight / 800, 0.7, 1.2), all = await album(finished()), { lights } = festive(), key = [stage, innerWidth, innerHeight, all.length, games.length, lights].join(); if (room.painted === key) return; room.painted = key; room.all = all;
-  const high = innerHeight / S - LOW, { wall, table } = room, pieces = furnish(FIRST, 12000, games.length > 0).all, hang = [...all, ...JUNK.slice(0, all.length > 18 ? 3 : 6)], spots = []; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
-  // as many rows of photos as fit over what stands there; the clock has the top right corner of the first stretch, so two columns start under it
-  const rows = Math.max(1, Math.floor((high - 185) / 112)), column = c => { const x = c < 3 ? 15 + c * 125 : 406 + (c - 3) * 132, over = pieces.find(p => x + 115 > p.x && x < p.x + p.w), tall = over && !['sofa', 'crates'].includes(over.what) ? 206 : 116; return { x, most: Math.max(over?.what === 'arcade' ? 0 : 1, Math.min(rows, Math.floor((high - tall - 115) / 112))) }; }; let last = 0;
-  // the shelves: two under the first lamp, between the photo and the clock, and a wide one every eight columns, where no photo hangs
-  const holes = [], room1 = high - 310, taken = new Set(); if (room1 > 60) for (const q of room1 > 150 ? [0, 1] : [0]) holes.push({ x: (stage ? 142 : 136) + q * 4, y: 170 + q * 90 - high, w: (stage ? 90 : 101) - q * 2, h: 66 });
-  for (let c = 5, n = 0; c < 60; c += 8, n++) { const a = column(c), r = Math.min(1 - n % 2, Math.min(a.most, column(c + 1).most) - 1); if (r < 0) continue; holes.push({ x: a.x + 6, y: 134 + r * 112 - high, w: 240, h: 88 }); taken.add(c + '.' + r).add(c + 1 + '.' + r); }
-  for (let c = 0, n = 0; n < hang.length; c++) { const { x, most } = column(c); for (let r = c === 1 || c === 2 ? 2 : 0; r < most && n < hang.length; r++) if (!taken.has(c + '.' + r)) spots.push([hang[n++], x + 5 + 8 * (noise(n * 3) - 0.5), 128 + r * 112 + (c % 2) * 9 + 9 * (noise(n * 5) - 0.5)]); last = x + 128; }
-  const upTo = Math.max(last, innerWidth / S), kept = pieces.filter((p, i) => i < (games.length ? 4 : 3) || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
-  const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, cut = holes.filter(h => h.x + h.w < wide - 10), near = (x, y, gap) => away(x, y, gap, lamps), paint = (g, x0, x1) => { g.translate(0, high); paintWall(g, stage, x0, x1, high, LOW, lamps, cut); if (x0 < 330) paintEntrance(g, stage, 330); for (const p of kept) if (p.x < x1 + 60 && p.x + p.w > x0 - 60) paintPiece(g, stage, p, high, lamps); paintLight(g, stage, x0, x1, high, LOW, lamps, lights, [0, wide]); };
+  const high = innerHeight / S - LOW, { wall, table } = room; for (const node of [...wall.children, ...table.children]) if (!node.matches('.wall-clock, .set-book')) node.remove();
+  // the cork board and the clock over the table. The medals hang over the sofa; in a low room there is a stretch of bare wall for them, and the cork board grows sideways
+  const low = high < 576, first = low ? FIRST + 130 : FIRST, edge = Math.min(innerWidth / S, first), cork = { x: 13, y: 130, w: edge - 146 - 13 - 15, h: Math.min(292, high - 150 - 130) }, medals = medalBoard(first + 8, 130, 300, (low ? high - 20 : high - 138) - 130, stage), from = low ? medals.x + medals.w + 24 : first;
+  const pieces = furnish(from, 12000, games.length > 0).all, past = Math.max(from, medals.x + medals.w) + 22, upTo = innerWidth / S, kept = pieces.filter((p, i) => i < (games.length ? 4 : 3) + Math.floor(all.length / 9) || p.x < upTo - 60), wide = kept.at(-1).x + kept.at(-1).w + 30, lamps = []; for (let x = 196; x < wide - 40; x += 430) lamps.push(x); wall.style.width = wide * S + 'px'; room.S = S;
+  // the rest of the wall, in columns as high as what stands there lets them be: a wide shelf cut into it every so often, and what the crew hung up
+  const rows = Math.max(1, Math.floor((high - 185) / 112)), column = c => { const x = past + c * 132, over = pieces.find(p => x + 115 > p.x && x < p.x + p.w), tall = over && !['sofa', 'crates'].includes(over.what) ? 206 : 116; return { x, most: Math.max(over?.what === 'arcade' ? 0 : 1, Math.min(rows, Math.floor((high - tall - 115) / 112))) }; }, holes = [], taken = new Set(), spots = [], ends = Math.floor((wide - 20 - past) / 132);
+  for (let c = 1, n = 0; c + 1 < ends; c += 4, n++) { const a = column(c), r = Math.min(1 - n % 2, Math.min(a.most, column(c + 1).most) - 1); if (r < 0) continue; holes.push({ x: a.x + 6, y: 134 + r * 112 - high, w: 240, h: 88 }); taken.add(c + '.' + r).add(c + 1 + '.' + r); }
+  for (let pass = 0, n = 0; pass < 3; pass++) for (let c = 0; c < ends && n < JUNK.length; c++) { const { x, most } = column(c), r = (c + pass) % 3; if (r >= most || taken.has(c + '.' + r)) continue; taken.add(c + '.' + r); spots.push([JUNK[n++], x + 5 + 8 * (noise(n * 3) - 0.5), 128 + r * 112 + (c % 2) * 9 + 9 * (noise(n * 5) - 0.5)]); }
+  const place = (node, x, y) => { node.style.left = x * S + 'px'; node.style.top = y * S + 'px'; return node; }, near = (x, y, gap) => away(x, y, gap, lamps), paint = (g, x0, x1) => { g.translate(0, high); paintWall(g, stage, x0, x1, high, LOW, lamps, holes); if (x0 < 330) paintEntrance(g, stage, 330); for (const [b, hang] of [[cork, paintCork], [medals, paintMedals]]) if (b.x < x1 + 40 && b.x + b.w > x0 - 40) hang(g, stage, b, high, lamps); for (const p of kept) if (p.x < x1 + 60 && p.x + p.w > x0 - 60) paintPiece(g, stage, p, high, lamps); paintLight(g, stage, x0, x1, high, LOW, lamps, lights, [0, wide]); };
   // the wall in stretches, the first ones before the door opens and the rest while nobody is looking there yet
   const later = []; for (let x = 0; x < wide; x += TILE) { const x1 = Math.min(wide, x + TILE), pic = place(sheetFor([x, 0, x1 + 1, high + LOW], S, 'cr-tile'), x, 0), go = () => { paint(penFor(pic), x - 2, x1 + 3); }; wall.append(pic); if (x * S < innerWidth) go(); else later.push(go); }
   for (const x of lamps) wall.append(place(sheetFor([-80, 0, 80, 200], S, 'cr-lamp', paintLamp), x - 80, 0));
@@ -101,13 +102,14 @@ async function furnishRoom() {
   room.demo = null;
   if (cabinet) placeArcade(cabinet, games, place, high, S);
   const kettle = kept.find(p => p.what === 'kitchen'); if (kettle) { const steam = place(hidden(make('i', 'cr-steam')), kettle.x + 140, high - 178); steam.append(make('b'), make('b'), make('b')); wall.append(steam); }
-  // the photos, then what the crew hung up while there were none
-  const small = 0.68, W = 142 * small, shots = []; room.prints = []; for (const [what, x, y] of spots) {
-    if (typeof what === 'function') { const s = near(x + 52, y + 49, 5).map(v => v / small); wall.append(place(sheetFor([-110, -80, 110, 104], S * small, 'cr-junk', g => { cast(g, what, [-80, -60, 160, 122], 0, 0, s, 0.62); what(g); }), x - 2 - 30 * small, y + 8 - 20 * small)); continue; }
-    const i = all.indexOf(what), print = press('cr-photo', says(what), () => openPhoto(all, i, q => { const p = room.prints[q]; show(p); return p; })); print.style.setProperty('--lean', ((noise(what.seed * 9.1) - 0.5) * 9).toFixed(1) + 'deg'); print.style.setProperty('--s', S * small); place(print, x, y); const [dx, dy, blur] = near(x + 53, y + 46, 6); print.style.setProperty('--fall', `${(dx * S).toFixed(1)}px ${(dy * S).toFixed(1)}px ${(blur * S).toFixed(1)}px`); print.append(make('span', '', what.tag)); if (what.season) print.style.setProperty('--ink', window.SentaiKeys?.designs?.[what.season.id]?.base ?? '#fff'); wall.append(print); room.prints[i] = print;
-    const draw = async () => { const pic = await drawPhoto(what, W * S * dpr()); if (print.isConnected) { print.prepend(pic); print.classList.add('taken'); } }; if (x * S < innerWidth) shots.push(draw()); else later.push(draw);
-  }
-  wall.style.setProperty('--clock', (0.335 * S).toFixed(4)); wall.style.setProperty('--clock-x', (Math.min(innerWidth, FIRST * S) - 146 * S) + 'px'); wall.style.setProperty('--clock-y', 132 * S + 'px'); const [cx, cy] = near(Math.min(innerWidth / S, FIRST) - 79, 212, 15); wall.style.setProperty('--clock-fall', `${(cx * S).toFixed(1)}px ${(cy * S).toFixed(1)}px`);
+  const small = 0.68; for (const [what, x, y] of spots) { const s = near(x + 52, y + 49, 5).map(v => v / small); wall.append(place(sheetFor([-110, -80, 110, 104], S * small, 'cr-junk', g => { cast(g, what, [-80, -60, 160, 122], 0, 0, s, 0.62); what(g); }), x - 2 - 30 * small, y + 8 - 20 * small)); }
+  // the photos on the cork, the newest on top; the first ones are on their paper before the door opens
+  const { s: size, at } = pinned(all.length, cork, stage), W = 142 * size, holder = place(make('div', 'cr-cork'), cork.x, cork.y), shots = [], prints = []; room.prints = []; holder.style.setProperty('--wall', S); wall.append(holder); all.forEach((what, i) => {
+    const [x, y] = at[all.length - 1 - i], print = press('cr-photo', says(what), () => openPhoto(all, i, q => { const p = room.prints[q]; show(p); return p; })); print.style.setProperty('--lean', ((noise(what.seed * 9.1) - 0.5) * 11).toFixed(1) + 'deg'); print.style.setProperty('--s', S * size); print.style.setProperty('--pin', TEAM[Math.floor(5 * noise(what.seed * 3.7))]); print.style.zIndex = all.length - i; place(print, x, y); const [dx, dy, blur] = near(cork.x + x + 78 * size, cork.y + y + 68 * size, 3); print.style.setProperty('--fall', `${(dx * S).toFixed(1)}px ${(dy * S).toFixed(1)}px ${(blur * S).toFixed(1)}px`); print.append(make('span', '', what.tag)); holder.append(print); room.prints[i] = print;
+    const draw = async () => { const pic = await drawPhoto(what, W * S * dpr()); if (print.isConnected) { print.prepend(pic); print.classList.add('taken'); } }; if (i < 9) shots.push(draw()); else prints.push(draw);
+  }); later.unshift(...prints);
+  const named = place(make('div', 'cr-medals'), medals.x, medals.y); named.setAttribute('role', 'img'); named.setAttribute('aria-label', `Medal board: a slot for each of the ${MEDALS} seasons, all still empty`); named.style.width = medals.w * S + 'px'; named.style.height = medals.h * S + 'px'; wall.append(named);
+  wall.style.setProperty('--clock', (0.335 * S).toFixed(4)); wall.style.setProperty('--clock-x', (edge - 146) * S + 'px'); wall.style.setProperty('--clock-y', 132 * S + 'px'); const [cx, cy] = near(edge - 79, 212, 15); wall.style.setProperty('--clock-fall', `${(cx * S).toFixed(1)}px ${(cy * S).toFixed(1)}px`);
   table.style.cssText = `--s:${S};left:${10 * S}px;width:${356 * S}px`; table.prepend(sheetFor([-6, -66, 362, 100], S, 'cr-top', g => paintTable(g, stage, 350, 90))); follow();
   const rest = async () => { for (const go of later) { await new Promise(r => setTimeout(r, 30)); if (room.painted !== key) return; await go(); } }; room.rest = rest; await Promise.race([Promise.all(shots), new Promise(r => setTimeout(r, 2500))]); if (room.dialog.open) rest();
 }
