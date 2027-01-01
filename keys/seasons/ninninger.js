@@ -205,9 +205,12 @@
   // Every piece as { d, draw }: what stands nearer is painted later. stuff[id]: the things in that room.
   function houseItems(c, P, T, S, stuff = {}, o = {}) {
     const U = [], W = (s, v) => add(s.at, app(s.R, v)), far = (p, b = 0) => away(P, p) + b, mesh = (M, pl, d, op) => U.push({ d, draw: () => paint(faces(c, P, M, pl, B0, op)) });
-    const dC = id => far(W(S[id], [0, S[id].h / 2, 0])), side1 = (R, at, n) => dot(app(R, n), sub(P.pos, at)) > 0;
-    for (const id of IDS) { const q = CELL[id], s = S[id]; if (!o.skip?.includes(id)) U.push({ d: far(W(s, [0, s.h / 2, 0])), draw: () => cell(c, P, q, s, stuff[id] || []) }); }
-    S.feet.forEach((f, i) => { const k = S.slim; mesh(deckM(), { at: k > 0 ? add(f.at, app(f.R, [0, 0, lerp(0, 4, k)])) : f.at, R: k > 0 ? mul(f.R, [lerp(1, 0.84, k), 0, 0, 0, 1, 0, 0, 0, lerp(1, 0.9, k)]) : f.R }, far(add(f.at, [0, 35, 0]), P.pos[1] > 100 ? 60 : -30)); }); mesh(midDeckM(), { at: [0, 0, 0] }, far([0, 35, 0], 70));
+    const side1 = (R, at, n) => dot(app(R, n), sub(P.pos, at)) > 0, D = {}, dC = id => D[id]; for (const id of IDS) D[id] = far(W(S[id], [0, S[id].h / 2, 0]));
+    // Once it walks, hip, thigh, shin and foot are painted by how high the camera stands to each joint, not by distance: a bent knee would flicker.
+    const after = (a, b, yes) => yes ? min(a, b - 3) : max(a, b + 3), below = (s, y, m) => { const v = sub(P.pos, W(s, [0, y, 0])); return dot(app(s.R, [0, 1, 0]), v) < m * Math.hypot(...v); }, footD = [];
+    if (S.done) ['W', 'E'].forEach((e, i) => { const f = S.feet[i]; D[e + '2'] = after(D[e + '2'], D.M1, below(S.M1, 0, 0.17)); D[e + '1'] = after(D[e + '1'], D[e + '2'], below(S[e + '2'], 0, 0.3)); footD[i] = after(far(add(f.at, [0, 35, 0])), D[e + '1'], below(f, 62, 0.17)); });
+    for (const id of IDS) { const q = CELL[id], s = S[id]; if (!o.skip?.includes(id)) U.push({ d: dC(id), draw: () => cell(c, P, q, s, stuff[id] || []) }); }
+    S.feet.forEach((f, i) => { const k = S.slim; mesh(deckM(), { at: k > 0 ? add(f.at, app(f.R, [0, 0, lerp(0, 4, k)])) : f.at, R: k > 0 ? mul(f.R, [lerp(1, 0.84, k), 0, 0, 0, 1, 0, 0, 0, lerp(1, 0.9, k)]) : f.R }, footD[i] ?? far(add(f.at, [0, 35, 0]), P.pos[1] > 100 ? 60 : -30)); }); mesh(midDeckM(), { at: [0, 0, 0] }, far([0, 35, 0], 70));
     const J = S.J; // skirts hang on the outer walls
     for (const [id, e] of [['W3', -1], ['E3', 1], ['W1', -1], ['E1', 1]]) { const s = S[id], low = id[1] === '3' && J, y = id[1] === '3' ? 14 : s.h - 4, sc1 = s.d / 400, p = W(s, [e * (s.w / 2 - 2), y + 10, 0]); mesh(e > 0 ? SKIRT() : SKIRTW(), { at: p, R: mul(mul(s.R, turn(0, 0, -0.42 * e)), [1, 0, 0, 0, 1, 0, 0, 0, sc1]) }, J ? dC(id) + (side1(s.R, W(s, [e * s.w / 2, 0, 0]), [e, 0, 0]) ? -2 : 2) : far(p, side1(s.R, W(s, [e * s.w / 2, 0, 0]), [e, 0, 0]) ? -400 : 400)); }
     // the roof, and under it the helmet
