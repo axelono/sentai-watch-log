@@ -21,7 +21,7 @@ const BULBS = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0']; // the fi
 const pieces = () => day.up;
 // Halloween has a file of its own, fetched in October only; until it is in, the base looks as on any other day.
 export let spooky = null;
-let asked = false, hung = null;
+let asked = false, hung = null, kings = null, kingsAsked = false; // and the Three Kings' two days have theirs
 // Settles when what the day puts up is in, or a second and a half later at most, so that the rooms open dressed.
 export const dressed = async () => { if (hung) await Promise.race([hung, new Promise(r => setTimeout(r, 1500))]); };
 let replay = null;
@@ -29,6 +29,7 @@ export const onReplay = f => { replay = f; }; // plays midnight again (main.js)
 // Called when the day turns: what the whole crew does and wears.
 export function dress() {
   if (day.up.has('spooky') && !asked) { asked = true; hung = import('./spooky.js').then(m => { spooky = m; dress(); screenFestive(); m.ready(); }).catch(error => { asked = false; console.error(error); }); }
+  if (day.up.has('boots') || day.up.has('gifts')) { if (!kings && !kingsAsked) { kingsAsked = true; hung = import('./kings.js').then(m => { kings = m; m.ready(); }).catch(error => { kingsAsked = false; console.error(error); }); } }
   mood.asleep = day.part === 'morning' ? asleep : null;
   mood.hats = haunted() ? spooky.costumes : day.up.has('party hats') ? crewHat('party') : day.up.has('santa hats') ? crewHat('santa') : null;
 }
@@ -110,13 +111,10 @@ export function hangarFestive(c, e, { half, top, full, stage, R, n, st: { launch
   if (!p.has('tree')) { hangarFront(c, e, G); return; }
   tree(c, e, x, z, tall, stage); spot(e, 'tree', x, tall * 0.62, z, tall * 0.6, tall * 0.8);
   if (p.has('presents')) { parcels(c, e, x, z - 10, tall); spot(e, 'presents', x, tall * 0.08, z - 10, tall * 0.62, tall * 0.2); }
-  const kings = p.has('boots') ? 'boots' : p.has('gifts') ? 'gifts' : null;
-  if (kings) {
-    if (kings === 'gifts') tracks(c, e, x - tall * 0.3);
-    e.layer(c, kings + (moved.hide.has('boot') ? ' less one' : ''), z - 14, [x - tall * (full ? 0.86 : 0.62), -8, x + tall * 0.42, tall * 0.34], g => { boots(g, x - tall * 0.08, tall, kings === 'gifts'); if (kings === 'boots') bucket(g, x - tall * (full ? 0.7 : 0.54), tall * 0.13); });
-    spot(e, kings, x - tall * 0.1, tall * 0.09, z - 14, tall * 0.9, tall * 0.24);
-  }
+  if (p.has('gifts')) tracks(c, e, x - tall * 0.3);
+  kings?.hangar(c, e, G, { x, z, tall });
   hangarFront(c, e, G);
+  kings?.front(c, e, G);
 }
 function wear2(e, R, n, launched) {
   if (e.robot) return;
@@ -229,26 +227,6 @@ function mistletoe(c, e, x, z, h, stage) {
   });
   // they meet here now and then (events.js); while nothing moves they stay
   if (e.still) embrace(c, e);
-}
-// On the eve of Three Kings, shoes go out with grass for the camels: five work boots, one for each colour.
-// full: the morning after, with a present in each instead of the grass.
-function boots(g, x, h, full = false) {
-  BULBS.forEach((col, i) => {
-    if (!i && moved.hide.has('boot')) return; // a camel has it (events.js)
-    const X = x + (i - 2) * h * 0.165, s = h * 0.085;
-    if (full) {
-      const a = BULBS[(i + 2) % 5], b = BULBS[(i + 4) % 5], w = s * 1.05, y = -s * (2.5 + 0.35 * (i % 2)); g.save(); g.translate(X - s * 0.05, y); g.rotate((i % 2 ? 1 : -1) * 0.12); g.fillStyle = fade(g, -w / 2, 0, w / 2, 0, light(a, 0.25), a, deep(a, 0.4)); g.fillRect(-w / 2, 0, w, s * 1.1); g.fillStyle = b; g.fillRect(-w * 0.1, 0, w * 0.2, s * 1.1); for (const q of [-1, 1]) poly(g, [[0, 0], [q * w * 0.36, -s * 0.46], [q * w * 0.42, -s * 0.04]], b, deep(b, 0.4), 0.8); g.restore();
-      line(g, [[X + s * 0.3, -s * 1.7], [X + s * 0.42, -s * 2.7], [X + s * 0.62, -s * 2.86], [X + s * 0.76, -s * 2.62]], '#fff6ea', s * 0.17); for (let q = 0; q < 4; q++) disc(g, X + s * (0.31 + 0.03 * q), -s * (1.86 + 0.24 * q), s * 0.075, '#e2303a');
-    } else for (let q = 0; q < 7; q++) line(g, [[X - s * 0.45 + q * s * 0.12, -s * 1.7], [X - s * 0.75 + q * s * 0.24, -s * (2.3 + 0.6 * noise(q + i * 3))]], q % 2 ? '#7fd24e' : '#4c9a34', 1.8);
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X - s * 0.7, -2, s * 1.9, 5);
-    poly(g, [[-0.55, 0], [-0.55, 1.8], [0.45, 1.8], [0.45, 0.85], [1.05, 0.62], [1.15, 0]].map(([a, b]) => [X + a * s, -b * s]), fade(g, X - s, 0, X + s, 0, light(col, 0.15), col, deep(col, 0.4)), 'rgba(0,0,0,.55)', 1.2);
-    g.fillStyle = '#1b1d22'; g.fillRect(X - s * 0.62, -s * 0.2, s * 1.84, s * 0.24); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(X - s * 0.55, -s * 1.8, s, s * 0.2);
-  });
-}
-
-function bucket(g, x, h) {
-  poly(g, [[x - h * 0.42, -h * 0.9], [x + h * 0.42, -h * 0.9], [x + h * 0.32, 0], [x - h * 0.32, 0]], fade(g, x - h * 0.4, 0, x + h * 0.4, 0, '#dfe6ea', '#9aa7b0', '#5a666f'), 'rgba(0,0,0,.55)', 1.2); for (const q of [0.3, 0.62]) line(g, [[x - h * (0.33 + 0.08 * q), -h * q], [x + h * (0.33 + 0.08 * q), -h * q]], 'rgba(0,0,0,.3)', 1.4);
-  g.beginPath(); g.ellipse(x, -h * 0.9, h * 0.42, h * 0.1, 0, 0, tau); g.fillStyle = '#4f9fce'; g.fill(); g.strokeStyle = '#e6eef2'; g.lineWidth = 1.4; g.stroke(); g.beginPath(); g.arc(x, -h * 0.86, h * 0.42, Math.PI * 1.08, Math.PI * 1.92); g.strokeStyle = '#7d8a93'; g.stroke();
 }
 // Camel tracks across the floor to the boots: two toes and a heel, left and right.
 function tracks(c, e, x) {
