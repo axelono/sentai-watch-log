@@ -21,7 +21,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 11 | Fiveman | Claude | A seed in a jar takes five school lessons and outgrows the jar, the window, the classroom and the roof | From high above, a teacher with a line cart finishes a giant flower mark round the robot's feet |
 | 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
-| 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
+| 14 | Dairanger | Claude | Five glazed roof animals the size of a cat wake on a temple in Chinatown and fight with their powers; then every roof in the district ripples and its tiles become a dragon | Every tile is back and the five sit still on their ridge, only the dragon faces the wrong way, with a dumpling in its mouth |
 | 15 | Kakuranger | Claude, mask and tower paint by ChatGPT | A cat-shaped crêpe van at night, yokai in the queue, crêpe paper that winds shut as a seal | The robot crouches at the tiny window, hands on its knees, like one more customer |
 | 16 | Ohranger | ChatGPT | A carved desert city, an eclipse and five solar temples | A scarab flies over the restored city |
 | 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
@@ -198,13 +198,13 @@ Axel on the first build: "the idea is good but what gpt built looks rough". They
 
 ### 14. Dairanger
 
-**Dairanger — The River Above Heaven.** An original martial arts fable about opposing currents of ki, using the jade key, five beast emblems and both shin plates (part 14). Premise only.
+**Dairanger · Five on the Roof (rebuilt by Claude 2027-01-01, `keys/seasons/dairanger.js`; replaces "The River Above Heaven").** Season 14, part 14 the shin plates. From the plan agreed with Axel that day ("love the idea"). Chinese temples carry rows of small glazed animals on their roof ridges, and this team's five beasts are that kind of animal, so the heroes are five ornaments the size of a cat. The key is the jade star in its lock on top of the roof: while it is turned, they are awake. Premise only, the first episode.
 
-- **The river rises (46 s).** Descend through karst peaks to the waterline. The waterfalls reverse and a river hangs across the sky. A red dragon coils after a pearl. The four companion engravings and the dragon surround the key on a turning seal.
-- **The bamboo duel (49 s).** The plates fasten to a fighter's shins. Two opponents trade blows on bamboo poles. Orbit a flying kick amid suspended drops, look down on the incoming ink stroke and split it with a counter. The plates release together.
-- **The first step (47 s).** The plates lock separately onto the robot. One leg swings out and stamps the stone. Follow the dragon up to the seal as it breaks and the river comes down in rain and spray. The five lights return to the chest.
+- **The star turns (36 s).** Down over a wet Chinatown to the temple ridge. The star turns and its light runs along the ridge. The qilin is awake a second early, the phoenix admires its tail, the horse shakes off the rain over the lion, and the dragon's mighty roar is a match's worth of fire. Below, the Gorma rise out of the old well: lacquer masks with knotted cords.
+- **Five powers (52 s).** The dragon fights on the ridge, slips on a wet tile, flips up and breathes fire. The lion becomes nine lions among the washing and sits on his enemy's head. The horse stamps and nothing weighs anything, then stamps again. The qilin runs a broken bowl backwards. A Gorma turns the star back and the others freeze mid-step until the phoenix blows it away. Fire and wind make a whirl; then a giant rises behind them and swats them off the roof.
+- **Every tile (55 s).** All five turn the star like a capstan. The dragon dives under the tiles, the roofs of the whole district move like the sea (signature), and their tiles rise as a great dragon that winds itself into the robot. Its two biggest tiles lock on as the shin plates, and one flying kick splits the mask.
 
-The shared theatre projects the gorge, the two articulated fighters and the dragon in perspective. The key, engravings, shin plates and moving robot sections stay SVG. Reduced motion uses the shared fallback.
+**How it is made.** `role()` chases every target with a spring (from Kakuranger); `actor()` adds steps that plant the feet, leaps in a true arc and somersaults, and tails, whiskers and cords follow late. `beast()` skins any of the five each frame with `sleeve()`. The roofs are drawn straight on the canvas: `roofPt()` gives a place on a roof, `WAVE(x, z)` lifts it, and walls stretch with it, so one function makes the ripple; `tiles()` draws the temple tile by tile near the camera. `BARE` takes the tiles off the roofs while the dragon wears them. `giant()` is the tile dragon along any line, `robot()` is `robotRig` with little roofs for shoulders. Keep out: karst peaks, bamboo poles, the hanging river. Reduced motion skips the film.
 
 ### 15. Kakuranger
 
