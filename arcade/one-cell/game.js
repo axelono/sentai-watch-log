@@ -92,7 +92,7 @@ function planHint(){
     const mark=view.lureTarget(view.eyes.find(e=>e.name===eye.name));
     return slot+(eye.gates.length?'Open gate and turn ':'Turn ')+mark.name+' aside for one beat.';
   }
-  if(!b.level)return slot+'Choose when A opens. Cross on that beat every loop.';
+  if(!b.level)return slot+'Both A gates bloom together. Cross either one on green.';
   const signal=[...view.contacts.values()].filter(r=>r.source===eye.name).map(r=>r.eye).join(' + ');
   if(signal)return slot+'Bloom can catch '+signal+' here. Follow the dotted line.';
   return slot+(eye.gates.length?'Open gate and grow cover.':'Grow cover.')+' Tap Bloom to change action.';
@@ -330,7 +330,7 @@ function events(){
         else tell('Route blocked. Check the gates and timing in Plan.',2);
         break;
       case 'reverse':play('freeze');break;
-      case 'root':play('freeze');tell(b.roots===2?'Both roots secured. Reach M during a forced blink.':'Root '+eye.name+' secured. Cross to the other root.');break;
+      case 'root':play('freeze');tell(b.roots===2?'Both roots secured. Check the top pistons, then Link on a forced blink.':'Root '+eye.name+' secured. Cross to the other root.');break;
       case 'retime':play('button');tell(eye.name+' will pulse on beat '+(eye.slot+1)+'.');break;
       case 'bloom':
         if(!b.done)play('bulb');

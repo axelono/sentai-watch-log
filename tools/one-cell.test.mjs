@@ -269,14 +269,15 @@ test('One Cell: two beats on the same circuit produce different crossings',()=>{
   assert.equal(trace({x:1,y:2},0,7,new Set(),{x:3,y:2}),1.22);
   const now=b.forecast(3);
   assert.ok(!now.blocked(gate)&&now.cover.has(gate)&&!now.blocked(piston));
-  assert.ok(now.route(z.port).includes(piston));
+  assert.ok(now.route(42).includes(piston));
+  assert.ok(now.route(z.port).includes(31));
   assert.ok(b.schedule(a,0,'bloom'));
   assert.deepEqual(b.forecast(3).route(z.port),[]);
   assert.ok(b.forecast(0).blocked(piston));
   assert.ok(b.schedule(a,0,'hold'));
   for(const k of [0,1]){
     const v=b.forecast(k);
-    assert.ok(!v.cover.has(gate)&&v.route(z.port).includes(piston));
+    assert.ok(!v.cover.has(gate)&&v.route(42).includes(piston));
   }
 });
 
@@ -436,4 +437,48 @@ test('One Cell: Lure lets three spaced taps reach D during a later crossing',()=
   }
   play(b,[['D',1],5,4]);
   assert.ok(b.done);
+});
+
+// Each variation shares the opening and link checks of the main recording.
+function variation(level,from,until,replacement){
+  const b=new Tower(level),r=routes[level];
+  assert.ok(from>=0&&until>from);
+  wait(b,6);
+  play(b,[...r.slice(0,from),...replacement,...r.slice(until)]);
+  assert.ok(b.done);
+  return b;
+}
+
+test('One Cell: the second First pulse gate gives a covered approach from the right',()=>{
+  const b=after(0),r=routes[0],view=b.forecast(1);
+  for(const tile of [39,40,30,31])assert.ok(view.cover.has(tile));
+  for(const delay of [13,14,15]){
+    variation(0,r.indexOf(-11),r.length-1,[-delay,50,49,40,31,30,29,30,31,22,13,12,['B',4]]);
+  }
+});
+
+test('One Cell: Escapement still clears after missing the piston window',()=>{
+  const r=routes[1];
+  variation(1,r.indexOf(41),r.indexOf(33),[-4,31,32]);
+});
+
+test('One Cell: the blind train allows a wider departure window with Hold',()=>{
+  const r=routes[3],link=r.findIndex(m=>m[0]==='B');
+  for(const delay of [13,14,15,16]){
+    variation(3,link,link+2,[['B',2,2,'hold'],-delay]);
+  }
+});
+
+test('One Cell: wait on the island between pistons instead of holding both open',()=>{
+  const r=routes[5],link=r.findIndex(m=>m[0]==='C');
+  for(const action of ['lure','bloom']){
+    variation(5,link,r.indexOf(24),[['C',1,3,action],-15,28,19,20,21,22,-5,23]);
+  }
+});
+
+test('One Cell: the right approach can wait on the pad for A to lead instead of B',()=>{
+  const r=routes[6];
+  for(const delay of [6,7,8]){
+    variation(6,r.indexOf(-14),r.length,[-delay,24,15,6,5,4,delay-13,['M',[0,3]]]);
+  }
 });

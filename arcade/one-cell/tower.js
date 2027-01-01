@@ -18,7 +18,7 @@ export const floors = [
       '..o...#..',
       '...B.....',
       '#....#..o',
-      '###a#####',
+      '###aa####',
       '......o..',
       '....A...#',
       '..#....o.',
@@ -26,12 +26,12 @@ export const floors = [
     ],
     rate:1.45, eyes:{A:lens(180,'0124',1),B:lens(90,'2104',1)}
   },{
-    title:'Escapement', tip:'Plan the gate and piston together. Catch A’s fading trail.',
+    title:'Escapement', tip:'Catch A’s trail. Cross the piston or take the upper path around it.',
     plan:[
       'o.###..o#',
       '#..o#...#',
       '...###..^',
-      '##.###...',
+      '##.#.....',
       '...a.=.B.',
       '..A.#...#',
       '#....o###',
@@ -56,10 +56,10 @@ export const floors = [
     rate:1.28, shutters:['01100'],
     eyes:{A:lens(0,'12034'),B:lens(180,'03124'),C:lens(90,'20314')}
   },{
-    title:'The blind train', tip:'Follow the receding beam west. The brass shield cuts a moving shadow.',
+    title:'The blind train', tip:'Follow the beam west. Time B’s gate with the shield and piston.',
     plan:[
       '#o..#...^',
-      '.......C.',
+      '......=C.',
       '###b##b##',
       '....B..o#',
       '#......o#',
@@ -69,7 +69,7 @@ export const floors = [
       '#....S...'
     ],
     rail:[1,6,1],
-    rate:1.22,
+    rate:1.22, shutters:['001100'],
     eyes:{A:lens(0,'210314',1),B:lens(180,'321024'),C:lens(180,'013124')}
   },{
     title:'Forked roots', tip:'Take either side. C opens a shortcut beside D.',
@@ -87,11 +87,11 @@ export const floors = [
     rate:1.2, shutters:['011001'],
     eyes:{A:lens(0,'130214'),B:lens(180,'231042'),C:lens(90,'214301'),D:lens(90,'421302')}
   },{
-    title:'Nerve centre', tip:'Time the two gates with the shield and piston above them.',
+    title:'Nerve centre', tip:'Hold can open both pistons. Otherwise wait between them.',
     plan:[
       '#o..^...#',
       '#.###D..#',
-      '#..=....#',
+      '#..=.=..#',
       '#c#c#####',
       '..C..b...',
       '#..b#..B.',
@@ -100,12 +100,12 @@ export const floors = [
       '.S......o'
     ],
     rail:[1,7,2],
-    rate:1.16, shutters:['100110'],
+    rate:1.16, shutters:['100110','011001'],
     eyes:{A:lens(180,'302142'),B:lens(180,'214032'),C:lens(0,'423012'),D:lens(90,'130421')}
   },{
-    title:'The Master Eye', tip:'Steal A and B first. The Master turns the clock against you.',
+    title:'The Master Eye', tip:'Secure both roots. Check the two paths to M in Plan.',
     plan:[
-      'o.......o',
+      'o..=.=..o',
       '.#.***.#.',
       '#.=*M*=.#',
       '.#a***b#.',
@@ -116,7 +116,7 @@ export const floors = [
       '....S....'
     ],
     rail:[1,7,5],
-    rate:1.26, shutters:['0111000','0000111','1100110'],
+    rate:1.26, shutters:['0001110','1110000','0111000','0000111','1100110'],
     roots:{A:[2,3,'0110000'], B:[6,3,'0000110']},
     eyes:{A:lens(0,'4312013'),B:lens(180,'0321420'),M:lens(90,'2031401')}
   }
