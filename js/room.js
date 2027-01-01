@@ -8,7 +8,9 @@ import { sheet } from './base/props.js';
 import { person } from './base/puppet.js';
 import { bodyOf, disguise } from './clock-show.js';
 import { TEAM } from './clock-art.js';
-import { JUNK, furnish, paintAttract, paintEntrance, paintLamp, paintPiece, paintRack, paintTable, paintWall } from './room-art.js';
+import { JUNK, furnish, paintEntrance, paintLamp, paintPiece, paintTable, paintWall } from './room-art.js';
+import { ARCADE, GLASS, PARTS, paintAttract, paintCabinet, paintLamps, paintShoes } from './arcade-art.js';
+import { openArcade } from './arcade-show.js';
 import { away, cast, paintLight } from './room-wall.js';
 import { HUT, paintHut, paintHutFront, paintInside, paintLeaf, paintPencil, windowOf } from './hut-art.js';
 import { now } from './base/day.js';
@@ -70,7 +72,7 @@ function tick() {
     if (!document.querySelector('.crew-room ~ dialog[open]')) {
       sleeper(t);
       const d = room.demo, left = room.scroll.scrollLeft;
-      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.bioman, d.rally);
+      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.games);
     }
     return;
   }
@@ -101,7 +103,7 @@ async function furnishRoom() {
   const sofa = kept[0]; room.sleeper = place(sheetFor([-10, -150, 290, 0], S, 'cr-sleeper'), sofa.x - 10, high - 150); const wake = press('cr-sofa', 'The sofa: somebody is asleep on it', () => { room.woken = performance.now(); if (still()) sleeper(0); }); place(wake, sofa.x + 14, high - 104).style.cssText += `;width:${240 * S}px;height:${100 * S}px`; wall.append(room.sleeper, wake); sheet('puppets').ready.then(() => sleeper(performance.now() / 1000));
   const cabinet = kept.find(p => p.what === 'arcade');
   room.demo = null;
-  if (cabinet) placeArcade(cabinet, games, place, high, S);
+  if (cabinet) placeArcade(cabinet, games, place, high, S, g => { g.translate(-cabinet.x, 0); paintLight(g, stage, cabinet.x + ARCADE.box[0], cabinet.x + ARCADE.box[2], high, LOW, lamps, lights, [0, wide]); });
   const kettle = kept.find(p => p.what === 'kitchen'); if (kettle) { const steam = place(hidden(make('i', 'cr-steam')), kettle.x + 140, high - 178); steam.append(make('b'), make('b'), make('b')); wall.append(steam); }
   const small = 0.68; for (const [what, x, y] of spots) { const s = near(x + 52, y + 49, 5).map(v => v / small); wall.append(place(sheetFor([-110, -80, 110, 104], S * small, 'cr-junk', g => { cast(g, what, [-80, -60, 160, 122], 0, 0, s, 0.62); what(g); }), x - 2 - 30 * small, y + 8 - 20 * small)); }
   // the photos on the cork, the newest on top; the first ones are on their paper before the door opens
@@ -133,104 +135,39 @@ function sleeper(t) {
 
 // Cartridges follow installations, including the wait for a just-finished season's key turn.
 const arcade = [
-  { season: 'denziman', label: '01   DENZIMAN', title: 'Short Circuit', game: 'short-circuit', detail: '8 circuits', icon: 'ϟ' },
-  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors', icon: '◉' },
-  { season: 'turboranger', label: '03   TURBORANGER', title: 'Notebook Rally', game: 'notebook-rally', detail: '6 tracks', icon: '' }
+  { season: 'denziman', label: '01   DENZIMAN', title: 'Short Circuit', game: 'short-circuit', detail: '8 circuits' },
+  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors' },
+  { season: 'turboranger', label: '03   TURBORANGER', title: 'Notebook Rally', game: 'notebook-rally', detail: '6 tracks' },
+  { season: 'megaranger', label: '04   MEGARANGER', title: 'Fatal Error', game: 'fatal-error', detail: 'Survival' },
+  { season: 'gogofive', label: '05   GOGOFIVE', title: 'Dispatch 55', game: 'dispatch-55', detail: 'Rescue' }
 ];
 function cartridges() {
   const done = finished();
   const unlocked = arcade.filter(cart => done.some(s => s.id === cart.season));
   return unlocked[0] === arcade[0] ? unlocked : [];
 }
-function placeArcade(cabinet, games, place, high, S) {
-  const play = press('cr-arcade', games.length > 1 ? 'Arcade, choose a cartridge' : 'Arcade, play Short Circuit', () => playCartridge(games));
-  play.title = games.length > 1 ? 'Choose a cartridge' : games[0].title;
-  place(play, cabinet.x, high - 205);
-  play.style.scale = S;
-  const crt = hidden(make('canvas', 'cr-crt')), bioman = games.some(cart => cart.game === 'one-cell');
-  const rally = games.some(cart => cart.game === 'notebook-rally');
-  crt.width = 188; crt.height = 112;
-  const g = crt.getContext('2d');
-  g.scale(2, 2); g.lineCap = g.lineJoin = 'round';
-  paintAttract(g, 0, bioman, rally);
-  play.append(crt);
-  room.demo = { g, bioman, rally, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
+// The cabinet is not on the wall with the other furniture but in front of it, in the same light, because it gets pushed (js/arcade-show.js).
+// shine lays the lamps over a drawing of it; lit gives back a layer, k pixels to its unit, and where it goes; bright is what has a lamp of its own.
+function placeArcade(cabinet, games, place, high, S, shine) {
+  const play = press('cr-arcade', games.length > 1 ? 'Arcade, choose a cartridge' : 'Arcade, play ' + games[0].title, () => playCartridge(games)), { screen } = PARTS[stage], [x0, y0, x1, y1] = ARCADE.box;
+  play.title = games.length > 1 ? 'Choose a cartridge' : games[0].title; place(play, cabinet.x, high - ARCADE.tall); play.style.scale = S;
+  const lit = (k, draw, bright) => {
+    const [plain, pic] = [0, 1].map(() => make('canvas')); for (const c of [plain, pic]) { c.width = Math.ceil((x1 - x0) * k); c.height = Math.ceil((y1 - y0) * k); }
+    draw(penFor(plain, [x0, y0], k)); const g = penFor(pic, [x0, y0], k), all = () => g.drawImage(plain, x0, y0, plain.width / k, plain.height / k); all(); g.save(); shine(g); g.restore(); g.globalCompositeOperation = 'destination-in'; all(); g.globalCompositeOperation = 'source-over'; bright?.(g); return [pic, x0, y0, pic.width / k, pic.height / k];
+  }, [body] = lit(S * dpr(), g => { paintCabinet(g, stage); paintShoes(g, games); }, g => paintLamps(g, stage));
+  hidden(body).className = 'cr-body'; body.style.cssText = `left:${x0}px;top:${ARCADE.tall + y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
+  const crt = hidden(make('canvas', 'cr-crt')); crt.width = 2 * GLASS.w; crt.height = 2 * GLASS.h; crt.style.cssText = `left:${screen.x}px;top:${ARCADE.tall + screen.y}px;rotate:${screen.a}rad`;
+  const g = crt.getContext('2d'); g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; paintAttract(g, 0, games); play.append(body, crt);
+  room.lit = lit; room.demo = { g, games, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
   if ((cabinet.x + cabinet.w) * S > innerWidth) {
-    const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => {
-      play.focus({ preventScroll: true });
-      play.scrollIntoView({ behavior: still() ? 'instant' : 'smooth', block: 'nearest', inline: 'center' });
-    });
-    sign.textContent = 'Arcade →';
-    room.table.append(sign);
+    const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => { play.focus({ preventScroll: true }); play.scrollIntoView({ behavior: still() ? 'instant' : 'smooth', block: 'nearest', inline: 'center' }); });
+    sign.textContent = 'Arcade →'; room.table.append(sign);
   }
   room.wall.append(play);
 }
-
-// A single cartridge stays in the reader. Once there are two, the crew keeps them in a case.
 function playCartridge(games) {
-  const deck = make('dialog', 'cr-deck'), reader = make('div', 'cr-reader');
-  const eject = press('cr-eject', 'Eject cartridge and return to the crew room', () => deck.close());
-  deck.setAttribute('aria-label', 'The engineers’ arcade');
-  eject.textContent = '⏏︎  Eject';
-  function insert(entry) {
-    const game = make('iframe', 'cr-game'), cart = make('div', 'cr-cart');
-    game.title = entry.title + ', cartridge ' + entry.label;
-    game.src = 'arcade/' + entry.game + '/index.html' + (still() ? '?still' : '');
-    cart.append(make('span', '', entry.label));
-    reader.append(make('span', 'cr-maker', 'HQ • ENGINEERING'), cart, eject);
-    deck.replaceChildren(reader, game);
-    if (deck.open) eject.focus();
-    if (games.length === 1 && !still()) cart.animate([{ transform: 'translateY(-36px)' }, { transform: 'translateY(2px)', offset: .82 }, { transform: 'translateY(0)' }], { duration: 420, easing: 'ease-in-out' });
-  }
-  deck.onclose = () => {
-    deck.remove();
-    // Turning the phone can replace the original button while a game is open.
-    const button = room.wall.querySelector('.cr-arcade');
-    if (button && room.dialog.open) { show(button); button.focus({ preventScroll: true }); }
-  };
-  document.body.append(deck);
-  if (games.length === 1) insert(games[0]);
-  else {
-    const tray = make('div', 'cr-tray'), row = make('div', 'cr-slots');
-    const face = make('div', 'cr-rack'), plate = hidden(make('canvas', 'cr-plate'));
-    plate.width = 1200; plate.height = 1152;
-    const pen = plate.getContext('2d');
-    pen.scale(2, 2); paintRack(pen, games.length);
-    row.dataset.count = games.length;
-    face.append(plate, make('small', '', 'HQ • ENGINEERING'), make('h2', '', 'Choose a cartridge'), hidden(make('i', 'cr-led')), row);
-    tray.append(face);
-    async function choose(entry, button) {
-      if (row.inert) return;
-      if (still()) return insert(entry);
-      row.inert = true;
-      button.classList.add('inserting');
-      // Lift out of the retainer, centre over the reader, then disappear behind its lip.
-      const pitch = games.length === 3 ? 29 : 42;
-      const centre = 'translateX(' + ((games.length - 1) / 2 - games.indexOf(entry)) * pitch + 'cqw)';
-      const slide = button.animate([
-        { transform: 'none', easing: 'ease-out' },
-        { transform: 'translateY(-1.6cqw) scale(1.04)', offset: .21, easing: 'ease-in-out' },
-        { transform: centre + ' translateY(9cqw) scale(.94)', offset: .61, easing: 'ease-in' },
-        { transform: centre + ' translateY(53cqw) scale(.94)', offset: .9, easing: 'ease-out' },
-        { transform: centre + ' translateY(52cqw) scale(.94)' }
-      ], { duration: 620, fill: 'forwards' });
-      await slide.finished.catch(() => {});
-      if (deck.open) insert(entry);
-    }
-    for (const entry of games) {
-      const button = press('cr-game-card', '', () => choose(entry, button));
-      button.dataset.game = entry.game;
-      const paper = make('span', 'cr-paper');
-      paper.append(make('small', '', entry.label), make('strong', '', entry.title), hidden(make('i', '', entry.icon)), make('small', '', entry.detail));
-      button.append(paper);
-      row.append(button);
-    }
-    const back = press('console-btn', '', () => deck.close());
-    back.textContent = '◀ Crew room';
-    tray.append(back);
-    deck.append(tray);
-  }
-  deck.showModal();
+  if (document.querySelector('.cr-deck')) return; const cabinet = () => room.wall.querySelector('.cr-arcade'); // turning the phone can replace the button while a game is open
+  openArcade(games, stage, { view: room.view, scroll: room.scroll, cabinet, lit: (...of) => room.lit(...of), demo: room.demo.g.canvas, closed() { const button = cabinet(); if (button && room.dialog.open) { show(button); button.focus({ preventScroll: true }); } } });
 }
 
 // ---------- in and out ----------

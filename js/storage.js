@@ -16,7 +16,9 @@ export const sampleRanking = params.has('sample') && /^\d+$/.test(params.get('ra
 
 // ?book=sunvulcan on the sample page: that season is the one being watched, with everything before it finished, so its logbook
 // lies on the screen and the finished ones are in the vault. Add &ep=23 to see that season's film come out
-const book = params.has('sample') ? params.get('book') : null;
+// ?sample=advanced has all five cartridges in the box, at the first season after GoGoFive.
+// An explicit book still wins. Keep the sample data source and all its logging guards.
+const book = params.has('sample') ? params.get('book') ?? (params.get('sample') === 'advanced' ? 'timeranger' : null) : null;
 export const sampleBook = book && ((seasons, specials) => { const at = seasons.findIndex(s => s.id === book); if (at >= 0) seasons.forEach((s, i) => { s.status = i < at ? 'done' : i === at ? 'watching' : 'planned'; s.watched = i < at ? s.episodes : i === at ? 13 : 0; });
   specials.forEach(film => { const on = seasons.findIndex(s => s.id === film.shows_after?.season); film.status = on < at ? 'done' : 'planned'; }); });
 
