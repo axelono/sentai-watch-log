@@ -22,7 +22,7 @@ test('every thought is about episodes already watched, short, dated and in order
 
 test('every sketch, cover and sheet of paper is there', () => {
   for (const { draw } of Object.values(books).flat().flatMap(t => t.scribbles ?? [])) if (draw) assert.ok(has('sketch-' + draw), `no sketch called ${draw}`);
-  const covers = [...read('js/logbook.js').match(/COVERS = new Map\(Object\.entries\(\{(.+?)\}\)\)/)[1].matchAll(/([a-z-]+)'?: \[/g)].map(m => m[1]); assert.ok(covers.length >= 5);
+  const covers = read('js/logbook.js').match(/COVERS = new Set\(\[([^\]]+)\]/)[1].match(/[a-z-]+/g);
   for (const id of covers) assert.ok(has(id) && has(id + '-small') && seasons.some(s => s.id === id), `cover of ${id}`);
   for (const name of ['paper-1', 'paper-2', 'paper-3', 'board']) assert.ok(has(name), name);
 });

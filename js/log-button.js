@@ -4,8 +4,7 @@
 // Nothing here can put the log back or push it one too far (2026-12-25): the button stays shut for a moment after a tap,
 // so a second tap never logs the next episode; the workflow ignores a number below the saved one; and a page that comes
 // back to the screen after a while reads the log again. On a preview address the button is off, like on the sample page.
-// The button sits under the roll-call counter: the drawing from the cover of the season's
-// logbook (Axel, 2027-01-01, on the key that was there: "the final thing bothering me in the page"; "let's go season drawing"),
+// The button sits under the roll-call counter: a lamp with the season's sign cut out of its plate (js/log-lamp.js),
 // "EP <n>" as the headline, the season name small.
 // On phones a pinned copy (#log-dock) slides up from the bottom once the roll-call button scrolls out of view.
 // Both are real <button>s (no link, nothing opens), so they work the same in the installed app's standalone window.
@@ -19,21 +18,21 @@
 import { byId, element } from './dom.js';
 import { dataFile, fetchLog } from './storage.js';
 import { showProgress } from './view.js';
-import { drawing } from './logbook.js';
+import { sign } from './log-lamp.js';
 import { TOKEN_PROMPT, canLogFrom, dispatchLog, tokenForLogging, tokenStore } from './log-dispatch.js';
 
 let watching = null;
 const tokens = tokenStore(globalThis.localStorage);
 
 function fill(button, {id, headline, kicker, name, off}) {
-  // Same season as before (the next episode after a tap): keep its drawing, so only the text changes
-  const old = button.querySelector('.log-art'), reuse = old?.dataset.season === String(id), art = reuse ? old : element('span', ''), design = window.SentaiKeys?.designs?.[id];
+  // Same season as before (the next episode after a tap): keep its lamp, so only the text changes
+  const old = button.querySelector('.log-lamp'), reuse = old?.dataset.season === String(id), lamp = reuse ? old : element('span', '');
   if (!reuse) {
-    art.className = 'log-art';
-    art.dataset.season = String(id);
-    art.setAttribute('aria-hidden', 'true');
-    art.append(drawing(id));
-    if (design) { button.style.setProperty('--season', design.base); button.style.setProperty('--season-accent', design.accent); }
+    lamp.className = 'log-lamp';
+    lamp.dataset.season = String(id);
+    lamp.setAttribute('aria-hidden', 'true');
+    lamp.style.setProperty('--sign', sign(id));
+    lamp.append(element('i', ''));
   }
   const text = element('span', '');
   text.className = 'log-text';
@@ -45,7 +44,7 @@ function fill(button, {id, headline, kicker, name, off}) {
   const go = element('span', off || 'Log');
   go.className = 'log-go';
   go.setAttribute('aria-hidden', 'true');
-  button.replaceChildren(art, text, go);
+  button.replaceChildren(lamp, text, go);
   delete button.dataset.state;
   button.removeAttribute('aria-busy');
 }

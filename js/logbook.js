@@ -6,9 +6,8 @@
 import { element, make, press, still } from './dom.js';
 import { dataFile } from './storage.js';
 
-// The seasons whose cover is drawn (tools/logbook/covers.js), and where the drawing lies on its 600 by 800: the middle of it and
-// how wide a circle holds it. Another one gets a plain cloth cover with the picture from its key on it.
-const COVERS = new Map(Object.entries({ denziman: [352, 449, 500], sunvulcan: [337, 403, 410], 'goggle-v': [337, 440, 430], dynaman: [341, 403, 410], bioman: [356, 451, 490] }));
+// The seasons whose cover is drawn (tools/logbook/covers.js). Another one gets a plain cloth cover with its key on it.
+const COVERS = new Set(['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman']);
 const art = file => new URL(`../assets/logbook/${file}.webp`, import.meta.url).href, nameOf = season => season.short ?? season.title, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const chance = (i, seed = 0) => { const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); };
 const hidden = node => { node.setAttribute('aria-hidden', 'true'); return node; };
@@ -25,7 +24,7 @@ const readTo = (id, n) => { const all = places(); if ((all[id] ?? 0) >= n) retur
 
 // ---------- the closed book ----------
 // A season whose cover isn't drawn yet: the picture on its key, big, on cloth in the key's colour.
-function emblem(id) {
+export function emblem(id) {
   if (!window.SentaiKeys?.designs?.[id]) return ''; const box = make('div'); box.innerHTML = SentaiKeys.renderKey(id, 'after'); const svg = box.firstChild;
   svg.setAttribute('viewBox', '18 18 204 236'); for (const part of [...svg.children]) if (part.localName !== 'defs' && !part.querySelector('[id$="-emblem"]') && !/-(emblem|lines)$/.test(part.id)) part.remove(); return svg.outerHTML;
 }
@@ -33,11 +32,6 @@ function cover(season, small) {
   if (COVERS.has(season.id)) return picture(season.id + (small ? '-small' : ''), 'lb-art');
   const d = window.SentaiKeys?.designs?.[season.id], cloth = make('span', 'lb-art lb-cloth'); cloth.style.setProperty('--cloth', d?.base ?? '#5a4632'); cloth.style.setProperty('--gilt', d?.accent ?? '#e3ae3c');
   cloth.innerHTML = emblem(season.id); return cloth;
-}
-// Only the drawing, for the round plate on the log button (js/log-button.js): the cover itself seen through a hole, so there is one drawing of it.
-export function drawing(id) {
-  if (!COVERS.has(id)) { const box = make('span', 'from-key'); box.innerHTML = emblem(id); box.firstChild?.setAttribute('viewBox', '40 37 160 160'); return box; }
-  const [x, y, wide] = COVERS.get(id), img = picture(id + '-small', ''), at = v => (v / wide * 100).toFixed(2) + '%'; img.decoding = 'sync'; img.style.cssText = `width:${at(600)};height:${at(800)};left:${at(wide / 2 - x)};top:${at(wide / 2 - y)}`; return img;
 }
 const PENCIL = '<svg class="lb-pencil-prop" viewBox="0 0 16 140" aria-hidden="true"><path d="M3 118h10l-5 20z" fill="#ecc896" stroke="#3a2405"/><path d="M6.300 131h3.400L8 138z" fill="#26272b"/><path d="M3 22h10v96H3z" fill="#e8a91d"/><path d="M3 22h3v96H3z" fill="#ffd35c"/><path d="M10.500 22H13v96h-2.500z" fill="#a86f0a"/><path d="M3 12h10v11H3z" fill="#c3cbd2"/><path d="M3 15h10M3 19h10" stroke="#6d767e" stroke-width="1.200"/><path d="M3 12V6q0-4 5-4t5 4v6z" fill="#e2746e"/><path d="M3 118V22h10v96" fill="none" stroke="#3a2405" stroke-width="1"/></svg>';
 // The cover as a picture for the ride down to the vault (js/base/sendoff.js).
