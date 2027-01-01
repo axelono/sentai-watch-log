@@ -12,6 +12,7 @@ const brass = (g, r = 90) => fade(g, -r, -r, r, r, ...BRASS), part = (t, a, b) =
 const ring = (n, r, turn = 0) => Array.from({ length: n }, (_, i) => { const a = turn + i * tau / n, q = typeof r === 'function' ? r(i) : r; return [cos(a) * q, sin(a) * q]; });
 const trace = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
 const adding = (g, f) => { g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
+const ball = (g, x, y, r, ...cols) => { const s = g.createRadialGradient(x - r * 0.32, y - r * 0.36, r * 0.08, x, y, r * 1.04); cols.forEach((c, i) => s.addColorStop([0, 0.42, 1][i], c)); return s; };
 // The plate behind: path(g) makes its outline, which the brass rim runs along; then enamel in cols, darker towards the edge.
 function plate(g, path, w, cols, inside) {
   g.lineJoin = 'round'; path(g); g.strokeStyle = INK; g.lineWidth = w + 5; g.stroke(); g.save(); path(g); g.clip(); const s = g.createRadialGradient(-24, -30, 8, 0, 0, 104); cols.forEach((c, i) => s.addColorStop(i / (cols.length - 1), c)); g.fillStyle = s; g.fillRect(-120, -120, 240, 240); inside?.();
@@ -76,7 +77,129 @@ function sunvulcan(g, t) {
   let up = false; for (const [p, r, full] of set) { if (!up && p[1] > -2) { tower(); up = true; } mirror(g, p, r, full, 0.72 * part(full, 0.45, 1)); } beams(); wheel();
 }
 
+// ---------- Goggle-V: a small trophy for the gymnast that is only a spine, a hip and two legs, on a pleated satin rosette ----------
+// One of its legs is a foot over the white tape. It notices, draws it back in, and the fifth judge's 9.9 turns to 10.0.
+const MAT = 19, RIM = 44, GAUGE = { x: 21, in: 8 }; // the mat on top of the cup, and where the tape lies
+const steel = (g, x0, y0, x1, y1) => fade(g, x0, y0, x1, y1, '#f4f8fb', '#b9c6d1', '#6f7f8d', '#3c4854');
+// One strut of a leg: an open steel box from a to b, w wide.
+function strut(g, [ax, ay], [bx, by], w) {
+  const a = atan2(by - ay, bx - ax), l = hypot(bx - ax, by - ay); g.save(); g.translate(ax, ay); g.rotate(a); poly(g, [[-1, -w * 0.42], [l * 0.3, -w * 0.56], [l + 1, -w * 0.4], [l + 1, w * 0.4], [l * 0.3, w * 0.56], [-1, w * 0.42]], steel(g, 0, -w * 0.6, 0, w * 0.6), INK, 1.9); g.beginPath(); g.roundRect(l * 0.22, -w * 0.2, l * 0.56, w * 0.4, w * 0.16); g.fillStyle = '#27313b'; g.fill(); line(g, [[l * 0.24, w * 0.22], [l * 0.76, w * 0.22]], 'rgba(255,255,255,.6)', 0.9); g.restore();
+}
+const hinge = (g, [x, y], r) => { disc(g, x, y, r, brass(g, 30), INK, 1.6); disc(g, x, y, r * 0.42, '#5a3a10'); };
+// hip: where it is; feet: two [x, y, how much the toe points]; spine: how far each bone leans on from the last.
+function gymnast(g, hip, feet, spine, lean) {
+  const LEG = 29, legs = feet.map(([x, y, toe], i) => { const side = i ? 1 : -1, top = [hip[0] + side * 7.5, hip[1] + 5], dx = x - top[0], dy = y - 3 - top[1], d = min(2 * LEG - 0.3, hypot(dx, dy)), a = atan2(dy, dx), k = Math.acos(d / 2 / LEG), knee = [top[0] + cos(a - side * k) * LEG, top[1] + sin(a - side * k) * LEG]; return { top, knee, foot: [top[0] + cos(a) * d, top[1] + sin(a) * d], toe, side }; });
+  for (const { top, knee, foot, toe, side } of legs) { g.save(); g.translate(...foot); g.scale(side, 1); g.rotate(toe); poly(g, [[-4.5, -3.5], [3, -3.5], [12, 2.2], [12, 4], [-4.5, 4]], steel(g, 0, -4, 0, 5), INK, 1.8); g.restore(); strut(g, knee, foot, 11.5); strut(g, top, knee, 14.5); hinge(g, knee, 5); }
+  let x = hip[0], y = hip[1] - 5, a = lean; const bones = []; for (let i = 0; i < 8; i++) { bones.push([x, y, a]); x += sin(a) * 6.5; y -= cos(a) * 6.5; a += spine; }
+  for (const [i, [bx, by, b]] of bones.entries()) { const w = 9.8 - 0.3 * i; g.save(); g.translate(bx, by); g.rotate(b); poly(g, [[-w, -2], [-w * 0.72, -6.2], [w * 0.72, -6.2], [w, -2], [w * 0.8, 0.6], [-w * 0.8, 0.6]], fade(g, -w, -4, w, 2, '#ffffff', '#c2ced8', '#73838f', '#45525d'), INK, 1.7); disc(g, 0, -2.8, 1.6, '#e0a43c', INK, 0.7); g.restore(); }
+  poly(g, [[hip[0] - 13, hip[1] - 6], [hip[0] + 13, hip[1] - 6], [hip[0] + 11.5, hip[1] + 4], [hip[0] + 4, hip[1] + 9], [hip[0] - 4, hip[1] + 9], [hip[0] - 11.5, hip[1] + 4]], fade(g, hip[0] - 12, hip[1] - 6, hip[0] + 12, hip[1] + 8, '#ffffff', '#b9c6d1', '#6c7c8a', '#414e59'), INK, 2); disc(g, hip[0], hip[1] + 0.5, 3, '#e8384f', INK, 1.1);
+  for (const { top } of legs) hinge(g, top, 3.6);
+}
+function goggleV(g, t) {
+  const T = 15, s = t % T, mix = (...pairs) => { let v = pairs[0][1]; for (let i = 1; i < pairs.length; i++) v += (pairs[i][1] - pairs[i - 1][1]) * soft(s, pairs[i - 1][0], pairs[i][0]); return v; };
+  const petals = ring(72, i => 82 + 6.5 * abs(sin(i * PI / 4)) ** 0.7, -PI / 2);
+  plate(g, c => trace(c, petals), 7, ['#e0508a', '#b92a63', '#8a1a4a', '#4f0c2e'], () => { for (let i = 0; i < 36; i++) { const a = i * tau / 36, b = a + tau / 72; poly(g, [[0, 0], [cos(a) * 96, sin(a) * 96], [cos(b) * 96, sin(b) * 96]], i % 2 ? 'rgba(255,210,226,.26)' : 'rgba(70,4,36,.3)'); } });
+  // the cup, its handles and its foot
+  const stand = (pts, w, fill) => poly(g, pts, fill ?? fade(g, -w, 0, w, 0, '#a8761f', '#fff3c4', '#e3b048', '#8a5a16', '#c89036'), INK, 2.6);
+  g.save(); g.globalAlpha = 0.4; g.beginPath(); g.ellipse(4, 97, 48, 7, 0, 0, tau); g.fillStyle = '#1a0510'; g.fill(); g.restore();
+  for (const side of [-1, 1]) for (const [c, w] of [[INK, 11.5], ['#b9801f', 7], ['#ffe39a', 2.2]]) { g.beginPath(); g.moveTo(side * 39, 28); g.bezierCurveTo(side * 72, 17, side * 70, 50, side * 24, 54); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+  stand([[-9, 58], [9, 58], [7, 68], [16, 76], [-16, 76], [-7, 68]], 16); g.beginPath(); g.moveTo(-RIM, MAT); g.bezierCurveTo(-RIM, 45, -24, 59, -9, 62); g.lineTo(9, 62); g.bezierCurveTo(24, 59, RIM, 45, RIM, MAT); g.closePath(); g.fillStyle = fade(g, -RIM, 0, RIM, 0, '#9a671c', '#fff3c4', '#e6b954', '#9a671c', '#d9a440'); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke();
+  poly(g, [[-20, 34], [-10.5, 34], [0, 48], [10.5, 34], [20, 34], [5, 58], [-5, 58]], fade(g, -20, 34, 20, 56, '#ff7ba8', '#d62e6b', '#8c1746'), INK, 1.6); line(g, [[-16, 36], [-3, 56]], 'rgba(255,255,255,.65)', 1.4);
+  poly(g, [[-34, 76], [34, 76], [40, 98], [-40, 98]], fade(g, -36, 76, 30, 98, '#6b4a3a', '#33211c', '#1c110f'), INK, 2.8); line(g, [[-33, 78.4], [33, 78.4]], 'rgba(255,226,190,.5)', 1.3);
+  const late = s >= 6.2 && s < 13.6, flip = min(1, abs(s - 6.2) * 4, abs(s - 13.6) * 4); g.save(); g.translate(0, 87); g.scale(1, max(0.08, flip)); g.beginPath(); g.roundRect(-21, -7.5, 42, 15, 2.5); g.fillStyle = fade(g, 0, -8, 0, 8, '#fffdf0', '#e6dcc0'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke(); g.font = flatFont(15.5); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = late ? '#b3122f' : '#2b2019'; g.fillText(late ? '10.0' : '9.9', 0, 1); g.restore();
+  // the mat on top, with the tape
+  g.beginPath(); g.ellipse(0, MAT, RIM + 3, 11, 0, 0, tau); g.fillStyle = brass(g, 46); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke(); g.save(); g.beginPath(); g.ellipse(0, MAT - 1, RIM - 2, 8.8, 0, 0, tau); g.fillStyle = fade(g, -40, 0, 40, 0, '#3fc0b4', '#1f8d8c', '#0f5d68'); g.fill(); g.strokeStyle = '#0b3a42'; g.lineWidth = 1.4; g.stroke(); g.clip(); poly(g, [[GAUGE.x - 3, 4], [GAUGE.x, 4], [GAUGE.x + 5, 34], [GAUGE.x + 0.5, 34]], '#fffdf4'); g.restore();
+  // its routine: a look down at the foot, the foot comes in, it straightens up with pride, bows, and a leap lands it over the line again
+  const over = mix([3.2, 1], [4.4, 0], [10.2, 0], [12, 0]), air = part(s, 10.9, 12.3), up = 4 * air * (1 - air) * 13, split = sin(PI * air), crouch = 7 * sin(PI * part(s, 10.1, 11)) + 7 * sin(PI * part(s, 12.2, 13)) + 2.4 * sin(PI * part(s, 1.4, 4.6)), slide = s < 11 ? over : soft(s, 11.4, 12.2), lift = 5 * sin(PI * part(s, 3.2, 4.4));
+  const foot = GAUGE.in + 20 * slide, feet = [[-17 - 21 * split, MAT - up + 8 * split * 0.4, 0.1 + 0.9 * split], [foot + 12 * split, MAT + 1 - lift - up - 7 * split, 0.05 + 0.7 * split + 0.05 * lift]], hx = (feet[0][0] + feet[1][0]) / 2 - 1.5 * sin(t * 0.9) * (t > 0), hy = MAT - 61.5 + crouch - up + 3.5 * slide - 2.5 * split;
+  const look = mix([0.9, 0], [2, 1], [4.5, 1], [5.6, 0]), proud = mix([5.6, 0], [7, 1], [8, 1], [8.8, 0]), bow = mix([8.2, 0], [9, 1], [9.6, 1], [10.4, 0]), idle = 0.008 * sin(t * 1.3); for (const [x, y] of feet) { g.beginPath(); g.ellipse(x + 3, MAT + 2.5, 9 - 3 * split, 2.4, 0, 0, tau); g.fillStyle = 'rgba(4,20,26,.45)'; g.fill(); }
+  gymnast(g, [hx, hy], feet, 0.02 + idle + 0.11 * look - 0.075 * proud - 0.15 * bow, -0.04 + 0.1 * look + 0.05 * proud - 0.18 * bow);
+}
+
+// ---------- Dynaman: the robot's footprint in the quarry, with the atom pressed into it, rings and all ----------
+// Electrons run round the pressed rings. Every time the three stand in one line the ground gives a small aftershock: pebbles
+// hop outwards in waves, a little sand slides into the print, and it is quiet again.
+const LEANS = -0.14, LAPS = [2, 3, -2], EVERY = 8, FIRST = 2.6, MEET = 80 * PI / 180, WIDE = 43, THIN = 16, SLAB = ring(17, i => 92 + 12 * (noise(i * 2.3 + 4) - 0.35), 0.2);
+const SOLE = [[-27, -90], [27, -90], [44, -80], [50, -62], [50, -18], [45, 14], [41, 33], [-41, 33], [-45, 14], [-50, -18], [-50, -62], [-44, -80]], HEEL = [[-38, 47], [38, 47], [40, 72], [30, 88], [-30, 88], [-40, 72]], MID = -25; // a boot of a robot's: the sole, and the heel by itself
+const orbit = (i, a) => { const q = PI / 6 + i * PI / 3, x = cos(a) * WIDE, y = sin(a) * THIN; return [x * cos(q) - y * sin(q), x * sin(q) + y * cos(q) + MID]; };
+const meets = i => { const d = MEET + (i === 2 ? PI : 0) - PI / 6 - i * PI / 3; return atan2(sin(d) / THIN, cos(d) / WIDE); }, electron = (i, t) => orbit(i, meets(i) + LAPS[i] * tau * (t - FIRST) / EVERY);
+const PEBBLES = Array.from({ length: 21 }, (_, i) => { const a = i * tau / 21 + 0.22 * (noise(i * 3.1) - 0.5), r = 72 + 20 * noise(i * 5.3) + 3 * abs(sin(a)); return { x: cos(a) * r, y: sin(a) * r * 1.02, d: r, r: 3.6 + 5.4 * noise(i * 7.7) ** 1.6, turn: noise(i) * tau, col: ['#f1e2c2', '#c9b394', '#8c7f86', '#d98a4c', '#6d4a63'][i % 5] }; });
+// How high something at distance d is thrown, since seconds after the line-up: three waves, each weaker, each landing with a small bounce.
+const hop = (d, since) => { let h = 0; for (const [late, much] of [[0.15, 1], [1.15, 0.6], [2.05, 0.3]]) { const u = since - late - d / 130; if (u > 0 && u < 0.42) h = max(h, much * 4 * (u / 0.42) * (1 - u / 0.42)); else if (u >= 0.42 && u < 0.64) { const v = (u - 0.42) / 0.22; h = max(h, much * 0.9 * v * (1 - v)); } } return h; };
+function pebble(g, p, h) {
+  g.beginPath(); g.ellipse(p.x + 2 + h * 3, p.y + 2.6 + h * 3.5, p.r * (1 + h * 0.1), p.r * 0.8, 0, 0, tau); g.fillStyle = `rgba(34,10,8,${0.55 - 0.3 * min(1, h)})`; g.fill(); g.save(); g.translate(p.x, p.y - h * 12); g.scale(1 + 0.16 * h, 1 + 0.16 * h); const sides = ring(6, i => p.r * (0.86 + 0.3 * noise(i * 3 + p.turn)), p.turn + h * 0.7); poly(g, sides, fade(g, -p.r, -p.r, p.r, p.r, light(p.col, 0.45), p.col, deep(p.col, 0.42)), INK, 1.7); line(g, [sides[3], [-p.r * 0.1, -p.r * 0.2], sides[5]], 'rgba(255,255,255,.4)', 0.9); g.restore();
+}
+function dynaman(g, t) {
+  const since = t < FIRST ? 99 : (t - FIRST) % EVERY, soon = t && t < FIRST ? FIRST - t : EVERY - since, near = t ? max(exp(-since * 1.6), exp(-soon * 3)) : 0, e = [0, 1, 2].map(i => electron(i, t)), shake = since < 3 ? 0.9 * exp(-since * 1.4) : 0;
+  g.save(); g.translate(shake * sin(since * 47), shake * 0.7 * sin(since * 39 + 1));
+  plate(g, c => trace(c, SLAB), 7, ['#fbe9c2', '#ecd09a', '#d4a96c', '#a87646'], () => {
+    for (let i = 0; i < 34; i++) { const x = 210 * (noise(i * 2.9) - 0.5), y = 210 * (noise(i * 4.3 + 1) - 0.5), r = 7 + 15 * noise(i * 6.1); g.beginPath(); g.ellipse(x, y, r, r * 0.55, noise(i) * 3, 0, tau); g.fillStyle = i % 2 ? 'rgba(255,246,214,.22)' : 'rgba(150,92,56,.13)'; g.fill(); } for (let i = 0; i < 190; i++) disc(g, 200 * (noise(i * 2.9) - 0.5), 200 * (noise(i * 4.3 + 1) - 0.5), 0.5 + 0.9 * noise(i) ** 2, i % 2 ? 'rgba(122,68,40,.55)' : 'rgba(255,252,232,.8)');
+    for (const a of [0.35, 1.2, 2.5, 3.5, 4.4, 5.6]) { const pts = [0, 1, 2, 3, 4].map(q => { const r = 50 + q * 14, b = a + 0.16 * (noise(a * 9 + q * 3) - 0.5); return [cos(b) * r, sin(b) * r]; }); line(g, pts, 'rgba(96,48,30,.75)', 1.7); g.save(); g.translate(0.9, 1.1); line(g, pts, 'rgba(255,250,222,.8)', 0.8); g.restore(); } // the ground cracked round it
+  });
+  g.rotate(LEANS); g.save(); g.scale(0.93, 0.93);
+  // the lip the ground was pushed up into, then the print: orange rock and violet shale, deeper where the lugs of the sole bit
+  for (const shape of [SOLE, HEEL]) {
+    trace(g, shape); g.strokeStyle = 'rgba(112,60,36,.5)'; g.lineWidth = 14; g.stroke(); g.save(); g.translate(-1.3, -1.7); trace(g, shape); g.strokeStyle = '#fff3d2'; g.lineWidth = 9; g.stroke(); g.restore(); trace(g, shape); g.strokeStyle = '#c48a55'; g.lineWidth = 4.4; g.stroke();
+    g.save(); trace(g, shape); g.clip(); g.fillStyle = fade(g, -50, -90, 50, 90, '#6a3a58', '#8a4848', '#b5613c'); g.fillRect(-60, -95, 120, 190); for (let i = 0; i < 70; i++) poly(g, ring(5, 4 + 9 * noise(i * 3.7), i).map(([x, y]) => [x + 110 * (noise(i * 1.9) - 0.5), y + 190 * (noise(i * 5.1) - 0.5)]), ['rgba(232,140,78,.2)', 'rgba(64,28,78,.26)', 'rgba(255,190,120,.12)'][i % 3]);
+    for (const [x, y, w, h] of shape === SOLE ? [[-35, -84, 18, 15], [-9, -87, 18, 15], [17, -84, 18, 15], [-49, -58, 11, 15], [38, -58, 11, 15], [-49, -6, 11, 15], [37, -6, 11, 15], [-31, 20, 16, 10], [-8, 23, 16, 9], [15, 20, 16, 10]] : [[-33, 52, 18, 27], [-9, 52, 18, 32], [15, 52, 18, 27]]) { g.beginPath(); g.roundRect(x, y, w, h, 2.5); g.fillStyle = '#35183a'; g.fill(); g.fillStyle = fade(g, 0, y, 0, y + h, 'rgba(12,2,16,.7)', 'rgba(12,2,16,0)'); g.fill(); line(g, [[x + 1, y + h + 0.5], [x + w, y + h + 0.5], [x + w + 0.5, y + 2]], 'rgba(255,196,140,.75)', 1.5); }
+    if (shape === SOLE) {
+      const pool = g.createRadialGradient(0, MID, 6, 0, MID, 62); pool.addColorStop(0, 'rgba(255,150,70,.55)'); pool.addColorStop(1, 'rgba(255,120,50,0)'); g.fillStyle = pool; g.fillRect(-60, -95, 120, 150);
+      // sand down the edge of the print, in two thin streams that heap up, settle and are gone into its floor
+      if (since < 7.4) { const pile = soft(since, 0.5, 2.6) * (1 - soft(since, 4.4, 7.4)); for (const [x0, k] of [[-26, 1], [19, 0.75]]) { const h = 21 * k * pile; poly(g, [[x0 - 17 * k, -91], [x0 + 17 * k, -91], [x0 + 15 * k, -90 + h * 0.5], [x0 + 6 * k, -90 + h * 0.95], [x0 - 3 * k, -90 + h], [x0 - 13 * k, -90 + h * 0.6]], fade(g, 0, -90, 0, -66, '#fbe3b2', '#d39c5e'), 'rgba(90,40,26,.6)', h > 1 ? 1.2 : 0.01); for (let i = 0; i < 30 * k; i++) { const u = (since - 0.4 - 2.4 * noise(i * 3 + x0)) / 0.8; if (u > 0 && u < 1) disc(g, x0 + 26 * k * (noise(i * 5 + 2) - 0.5) * (1 + u * 0.4), -88 + 30 * u * u * (0.6 + 0.6 * noise(i)), 1.2 + noise(i * 9), i % 3 ? '#ffe9b8' : '#d9a566'); } } }
+    }
+    g.translate(3.4, 4.4); trace(g, shape); g.strokeStyle = 'rgba(20,4,14,.5)'; g.lineWidth = 9; g.stroke(); g.restore(); trace(g, shape); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke();
+  }
+  // the rings: pressed in, with gold dust at the bottom
+  const path = i => { g.beginPath(); for (let q = 0; q <= 48; q++) { const p = orbit(i, q * tau / 48); if (q) g.lineTo(...p); else g.moveTo(...p); } g.closePath(); };
+  for (const [dx, dy, col, w] of [[1.5, 1.9, 'rgba(255,216,160,.85)', 7], [-0.5, -0.7, '#250c1c', 7.4], [0.2, 0.3, '#a8621c', 4.4], [0.4, 0.6, '#ffc64e', 2.9], [-0.1, 0.1, '#fff2bc', 1]]) for (let i = 0; i < 3; i++) { g.save(); g.translate(dx, dy); path(i); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.restore(); }
+  g.save(); g.translate(0, MID); disc(g, 1.2, 1.6, 15.5, 'rgba(255,216,160,.8)'); disc(g, 0, 0, 15, '#250c1c'); for (const [i, [x, y]] of [...ring(6, 7.4, 0.3), [0, 0]].entries()) { const c = i % 3 === 1 ? '#e23b3b' : i % 3 ? '#ffd45a' : '#f6ead0'; disc(g, x, y, 5, ball(g, x, y, 5, '#fffdf0', c, deep(c, 0.5)), INK, 1); }
+  adding(g, () => { glow(g, 0, 0, 34, '#ffb04a', 0.3 + 0.35 * near); if (near > 0.02) { const k = 48, a = MEET; line(g, [[-cos(a) * k, -sin(a) * k], [cos(a) * k, sin(a) * k]], `rgba(255,232,170,${0.75 * near})`, 2); } }); g.restore();
+  for (let i = 0; i < 3; i++) { if (t) for (let q = 9; q; q--) { const a = electron(i, t - q * 0.05), b = electron(i, t - (q - 1) * 0.05); adding(g, () => line(g, [a, b], `rgba(255,214,120,${0.5 * (1 - q / 10)})`, 5 * (1 - q / 12))); } const [x, y] = e[i], c = ball(g, x, y, 6, '#fff', '#ffe49a', '#c47a1c'); disc(g, x + 1.4, y + 2, 5.6, 'rgba(20,4,14,.55)'); disc(g, x, y, 5.4, c, INK, 1.4); adding(g, () => glow(g, x, y, 12, '#ffc65a', 0.4)); }
+  g.restore(); g.rotate(-LEANS); for (const p of PEBBLES) pebble(g, p, hop(p.d, since)); g.restore();
+}
+
+// ---------- Bioman: the little brass eye on its stalk, out of the clockwork, leaning over a flower that was a gear ----------
+// It looks the flower over, looks up at whoever is there, blinks now and then, and goes back to its flower.
+const TEETH = Array.from({ length: 12 }, (_, i) => [[-0.17, 74], [-0.11, 87], [0.11, 87], [0.17, 74]].map(([a, r]) => { const b = i * tau / 12 + a; return [cos(b) * r, sin(b) * r]; })).flat();
+const LOOKS = [[0, 0, 1], [2.6, 0, 1], [3.5, 1, 1], [6.4, 1, 1], [7.4, 0, 1], [9, -0.5, 1], [11, 0.25, 1], [12.4, 0, 1]], BLINKS = [4.6, 10, 10.55]; // at, how far it has turned to us
+const shut = s => max(...BLINKS.map(b => { const u = s - b; return u < 0 || u > 0.42 ? 0 : u < 0.13 ? u / 0.13 : u < 0.2 ? 1 : 1 - (u - 0.2) / 0.22; }));
+function eye(g, x, y, r, [lx, ly], lid, t) {
+  disc(g, x + 4, y + 6, r, 'rgba(6,20,16,.45)'); trace(g, ring(16, r, 0.1).map(([a, b]) => [a + x, b + y])); g.fillStyle = INK; g.strokeStyle = INK; g.lineWidth = 4; g.stroke();
+  const rim = ring(16, r, 0.1), inner = ring(16, r * 0.8, 0.1); rim.forEach((p, i) => { const q = (i + 1) % 16, a = atan2(p[1] + rim[q][1], p[0] + rim[q][0]), lit = 0.5 + 0.5 * cos(a + PI * 0.72); poly(g, [p, rim[q], inner[q], inner[i]].map(([a, b]) => [a + x, b + y]), lit > 0.5 ? light('#dca045', (lit - 0.5) * 1.5) : deep('#dca045', (0.5 - lit) * 1.1), 'rgba(50,24,4,.35)', 0.6); });
+  disc(g, x, y, r * 0.8, '#1a1513', INK, 1.6); g.save(); g.beginPath(); g.arc(x, y, r * 0.77, 0, tau); g.clip(); disc(g, x, y, r * 0.77, '#3a2413'); for (let i = 0; i < 24; i++) { const a = i * tau / 24; line(g, [[x + cos(a) * r * 0.69, y + sin(a) * r * 0.69], [x + cos(a) * r * 0.76, y + sin(a) * r * 0.76]], '#e0a84a', 1.1); }
+  const ix = x + lx * r * 0.2, iy = y + ly * r * 0.2, R = r * 0.6; disc(g, ix, iy, R, INK); const s = g.createRadialGradient(ix, iy, R * 0.3, ix, iy, R); for (const [u, c] of [[0, '#ffe9a0'], [0.35, '#ffb52e'], [0.75, '#e8721a'], [1, '#7a2c0a']]) s.addColorStop(u, c); disc(g, ix, iy, R * 0.95, s);
+  for (let i = 0; i < 44; i++) { const a = i * tau / 44 + 0.1 * noise(i), r0 = R * (0.44 + 0.1 * noise(i * 3)), r1 = R * (0.66 + 0.28 * noise(i * 5)); line(g, [[ix + cos(a) * r0, iy + sin(a) * r0], [ix + cos(a) * r1, iy + sin(a) * r1]], ['rgba(255,244,180,.85)', 'rgba(150,46,10,.6)', 'rgba(255,208,90,.8)'][i % 3], 1.3); }
+  disc(g, ix, iy, R * (0.46 + 0.03 * sin(t * 1.1)), '#120a08', '#4a1a06', 1.2); disc(g, ix - R * 0.3, iy - R * 0.36, R * 0.2, '#fff'); disc(g, ix + R * 0.3, iy + R * 0.3, R * 0.09, 'rgba(255,255,255,.85)');
+  // two brass lids, rivets and all
+  const rest = 0.09, open = r * 0.78 * (1 - max(lid, rest)); for (const side of [-1, 1]) { const edge = y + side * open * (side < 0 ? 1 : 1.06); g.beginPath(); g.moveTo(x - r, y + side * r); g.lineTo(x - r, edge); g.quadraticCurveTo(x, edge + side * open * 0.35, x + r, edge); g.lineTo(x + r, y + side * r); g.closePath(); g.fillStyle = fade(g, 0, y - r, 0, y + r, '#fff0b4', '#d9a13c', '#8a5a16'); g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); }
+  const shade = g.createRadialGradient(x, y, r * 0.45, x, y, r * 0.78); shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(20,6,0,.5)'); g.fillStyle = shade; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore();
+  g.beginPath(); g.arc(x, y, r * 0.66, PI * 1.08, PI * 1.5); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = r * 0.08; g.stroke(); for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; disc(g, x + cos(a) * r * 0.895, y + sin(a) * r * 0.895, r * 0.05, '#fff0c0', INK, 0.8); }
+}
+// The flower: a ring of folded petals round a pollen hub, seen a little from above. turn: as slowly as the last gear.
+function flower(g, x, y, r, turn) {
+  const n = 9, lie = 0.8; disc(g, x + 3, y + 7, r * 0.84, 'rgba(6,20,16,.4)');
+  for (const [k, off, far] of [[1, 0, true], [0.74, 0.5, false]]) { const order = Array.from({ length: n }, (_, i) => turn + (i + off) * tau / n).sort((a, b) => sin(a) - sin(b)); for (const a of order) { const at = (b, q) => [x + cos(a + b) * r * k * q, y + sin(a + b) * r * k * q * lie], tip = at(0, 1.02), lit = 0.5 - 0.5 * sin(a + 0.9); poly(g, [at(-0.1, 0.2), at(-0.36, 0.72), at(-0.2, 0.93), tip, at(0, 0.2)], light(far ? '#4f86dc' : '#7fb2f2', 0.1 + 0.45 * lit), INK, 1.7); poly(g, [at(0.1, 0.2), at(0.36, 0.72), at(0.2, 0.93), tip, at(0, 0.2)], deep(far ? '#3f72c8' : '#6a9fe6', 0.22 - 0.2 * lit), INK, 1.7); line(g, [at(0, 0.3), at(0, 0.94)], 'rgba(232,246,255,.75)', 1.1); } }
+  g.beginPath(); g.ellipse(x, y - 1, r * 0.3, r * 0.3 * lie, 0, 0, tau); g.fillStyle = ball(g, x, y - 2, r * 0.3, '#ffe9a0', '#e59a22', '#8a4a10'); g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); for (let i = 0; i < 16; i++) { const a = i * 2.4 + turn, q = r * 0.26 * sqrt((i + 0.5) / 16); disc(g, x + cos(a) * q, y - 1 + sin(a) * q * lie, 1.5, i % 2 ? '#7a3c0c' : '#ffe08a'); }
+}
+function bioman(g, t) {
+  const T = 13, s = t % T, at = LOOKS.findLastIndex(l => s >= l[0]), a = LOOKS[at], b = LOOKS[at + 1] ?? [T, 0, 1], us = a[1] + (b[1] - a[1]) * soft(s, a[0], b[0]), sway = 2.2 * sin(t * 0.8) * min(1, t), lean = 3.5 * us;
+  plate(g, c => trace(c, TEETH), 8, ['#a9d96a', '#3f9a72', '#236a5e', '#103a3c'], () => { // the last gear: a dial, with the double helix of the key across it
+    for (let i = 0; i < 60; i++) { const q = i * tau / 60; line(g, [[cos(q) * (i % 5 ? 64 : 59), sin(q) * (i % 5 ? 64 : 59)], [cos(q) * 68, sin(q) * 68]], 'rgba(220,255,170,.55)', i % 5 ? 1 : 2.2); } g.save(); g.rotate(-0.62); for (let x = -66; x < 67; x += 8.25) { const y = 15 * sin(x * 0.095); line(g, [[x, y], [x, -y]], 'rgba(216,246,140,.3)', 2); } for (const k of [-1, 1]) line(g, Array.from({ length: 34 }, (_, i) => [-66 + i * 4, k * 15 * sin((-66 + i * 4) * 0.095)]), 'rgba(216,246,140,.5)', 3.4); g.restore();
+  });
+  // the stem comes up from under the gear's edge, with two leaves
+  const fx = 27 + 0.6 * sin(t * 0.7) * min(1, t), fy = 50; line(g, [[14, 101], [20, 84], [fx, fy + 8]], INK, 8); line(g, [[14, 101], [20, 84], [fx, fy + 8]], '#5fae3c', 4.6); const leaf = (x, y, l, q) => { g.save(); g.translate(x, y); g.rotate(q); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.45, -l * 0.42, l, 0); g.quadraticCurveTo(l * 0.5, l * 0.32, 0, 0); g.fillStyle = fade(g, 0, -l * 0.3, 0, l * 0.3, '#a8dc5a', '#3f8f3a'); g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); line(g, [[2, 0], [l * 0.85, 0]], 'rgba(20,70,30,.7)', 1.2); g.restore(); }; leaf(17, 93, 36, PI + 0.22); leaf(18, 92, 40, -0.12);
+  // the stalk: dark segments and brass rings, out of a socket, up and over
+  const ex = 16 + sway + lean, ey = -52 + 0.6 * sway - 2 * us, P0 = [-66, 82], P1 = [-88, -30], P2 = [-52, -98], P3 = [ex - 21, ey - 27], on = u => { const v = 1 - u; return [0, 1].map(k => v * v * v * P0[k] + 3 * v * v * u * P1[k] + 3 * v * u * u * P2[k] + u * u * u * P3[k]); }, many = 30, pts = Array.from({ length: many + 1 }, (_, i) => on(i / many));
+  disc(g, P0[0], P0[1], 17, INK); disc(g, P0[0], P0[1], 15, ball(g, P0[0], P0[1], 15, '#fff3c4', '#d9a13c', '#6e4511')); disc(g, P0[0], P0[1] - 1, 9.5, '#1d1a1c', INK, 1.4);
+  g.save(); g.translate(4, 5); line(g, pts, 'rgba(6,20,16,.4)', 13); g.restore(); g.lineCap = 'butt'; line(g, pts, INK, 15.5); g.lineCap = 'round'; for (let i = 0; i < many; i++) { const p = pts[i], q = pts[i + 1], gold = i % 5 === 3, n = [q[1] - p[1], p[0] - q[0]], l = hypot(...n), nx = n[0] / l, ny = n[1] / l, w = gold ? 7.6 : 6; poly(g, [[p[0] - nx * w, p[1] - ny * w], [q[0] - nx * w, q[1] - ny * w], [q[0] + nx * w, q[1] + ny * w], [p[0] + nx * w, p[1] + ny * w]], gold ? fade(g, p[0] - nx * w, p[1] - ny * w, p[0] + nx * w, p[1] + ny * w, '#fff3c4', '#dca63e', '#7a4e12') : fade(g, p[0] - nx * w, p[1] - ny * w, p[0] + nx * w, p[1] + ny * w, '#7d8a98', '#39424e', '#171b22'), INK, 1.5); }
+  flower(g, fx, fy, 37, 0.05 + t * 0.07); adding(g, () => glow(g, fx, fy - 6, 30, '#ffd88a', 0.14 * (1 - us)));
+  const look = [(1 - us) * 0.34 + us * -0.06, (1 - us) * 0.95 + us * 0.06]; eye(g, ex, ey, 39, look, shut(s), t);
+}
+
 export const MEDAL = {
   denziman: { what: 'The bulb that the last spark hopped into', draw: denziman },
   sunvulcan: { what: 'The forge island at dawn, with every mirror on the sun', draw: sunvulcan },
+  'goggle-v': { what: 'A cup for the gymnast, with one foot over the line', draw: goggleV },
+  dynaman: { what: 'The footprint in the quarry, and the atom pressed into it', draw: dynaman },
+  bioman: { what: 'The little brass eye, minding its flower', draw: bioman },
 };
