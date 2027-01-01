@@ -62,7 +62,15 @@
   // A mesh that moves as one piece. o: { cut } where it is sunk into something, { floor } where the sea hides the rest of it.
   // o.no: its own number in the film (see SHOW).
   const treed = M => { M.plan ??= TREES[M.F.length + ':' + M.V.length] || ''; return M; }; // bodies whose cuts were chosen ahead, so a phone need not search for them
-  const thing = (items, b, P, M, pl, B, o = {}) => { treed(M); const only = SHOW.of(2 + o.no, M); if (only === 0) return; const q = { ...o, only }, m = depth.body(P, faces(b, P, M, pl, null, { beams: B, ...q }), M, pl, q); if (m) { m.no = o.no; items.push(m); } };
+  const thing = (items, b, P, M, pl, B, o = {}) => {
+    treed(M);
+    // The phone visibility bake skips the stamped centre of the hip frame
+    // from the right. Let the depth tree resolve this small part live.
+    const only = o.no === 7 ? null : SHOW.of(2 + o.no, M);
+    if (only === 0) return;
+    const q = { ...o, only }, m = depth.body(P, faces(b, P, M, pl, null, { beams: B, ...q }), M, pl, q);
+    if (m) { m.no = o.no; items.push(m); }
+  };
   // What shows, half second by half second: of all the pieces the depth trees hold, those that are not hidden behind others. It
   // is worked out ahead (hidden.sh, for the light set only) and kept in HIDDEN as what changes from one half second to the next.
   // A room of ROOM numbers for each: 0 the island, 1 the island with the dock, 2 + no the bodies. of(room): null when all is to
@@ -134,25 +142,108 @@
   }
   // Sky colours from the top down to the horizon, mixed by the sun's height.
   function skyCols(S) {
-    const night = ['#060b22', '#17234f', '#41386c', '#9a5a5c'], dawn = ['#1f3470', '#5a62a4', '#d88a86', '#ffc27e'], day = ['#1d62c0', '#3f8edb', '#8fcaf0', '#e2f3ff'], dusk = ['#26265e', '#6f4a88', '#e67468', '#ffb05c'];
+    const night = ['#060821', '#111b4a', '#3e3969', '#ed8469'], dawn = ['#111848', '#36418c', '#b3567b', '#ffb247'],
+      day = ['#041852', '#0751aa', '#50b7df', '#ffefd3'], dusk = ['#0d0b38', '#29216a', '#ae396a', '#ff852e'];
     const a = S.eve ? dusk : dawn, k1 = rise(S.el, -6, 1), k2 = rise(S.el, 3, 20);
     return night.map((c, i) => tint(tint(c, a[i], k1), day[i], k2));
   }
 
   // ---- Clouds: heaps with a flat foot, painted once for each light of the day and laid far off in the sky. ----
-  const cloudPic = (seed, hi, m, lo) => texture(LITE ? 300 : 460, LITE ? 130 : 200, (c, w, h) => {
-    const lumps = [], n = 90;
-    for (let i = 0; i < n; i++) { const u = noise(i * 1.3 + seed), env = pow(sin(PI * clamp(u, 0.02, 0.98)), 0.8) * (0.55 + 0.45 * sin(u * 8 + seed) * sin(u * 3 + seed * 2)), y = sqrt(noise(i * 2.1 + seed)) * abs(env); lumps.push([w * (0.13 + 0.74 * u), h * (0.8 - 0.58 * y), h * (0.07 + 0.15 * noise(i + seed) * (1.1 - 0.6 * y)), y]); }
-    lumps.sort((p, q) => q[3] - p[3]);
-    for (const [x, y, r, k] of lumps) {
-      const g = c.createRadialGradient(x - r * 0.2, y - r * 0.35, 0, x, y, r), top = tint(m, hi, clamp(0.2 + 1.1 * k, 0, 1));
-      g.addColorStop(0, rgba(light(top, 0.25), 0.9)); g.addColorStop(0.5, rgba(top, 0.72)); g.addColorStop(1, rgba(tint(top, m, 0.5), 0));
-      c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+  // Three exposures of the same cloud. Paint the windward edges and shadow pockets
+  // into the billows at bake time, then drift the plate with the original sky bearings.
+  function bank(seed, hi, mid, lo) {
+    return texture(LITE ? 430 : 750, LITE ? 181 : 315, (c, w, h) => {
+      c.scale(w / 750, h / 315);
+      const roll = (x, y, r, lift, i) => {
+        const top = tint(mid, hi, lift), foot = tint(lo, mid, 0.55 * lift);
+        const edge = Array.from({ length: 34 }, (_, j) => {
+          const a = j * tau / 34, s = r * (0.98 + 0.066 * sin(a * 6 + i) + 0.07 * noise(j + i));
+          return [x + cos(a) * s, y + sin(a) * s * 0.8];
+        });
+        shape(c, edge); c.fillStyle = fade(c, x + r * 0.35, y - r * 0.8, x, y + r * 0.21, hi, top, foot); c.fill();
+        line(c, edge.slice(21, 31), rgba(hi, 0.5 + lift * 0.35), max(1, r * 0.06));
+      };
+      // The lobes form small families instead of an even scattering of circles.
+      const piles = [];
+      for (let j = 0; j < 23; j++) {
+        const k = seed + j * 14, t = (j + 0.5) / 23;
+        const height = sin(t * PI) * (0.54 + 0.31 * cos(t * (6 + 6 * noise(seed)) + seed * 0.75) + 0.2 * noise(k));
+        piles.push({ k, x: 86 + 565 * t, y: 237 - 131 * height, r: 22 + height * 57 });
+      }
+      piles.sort((a, b) => a.y - b.y);
+      for (const { k, x, y, r } of piles) {
+        const value = clamp((254 - y) / 136, 0, 1);
+        roll(x, y, r, value, k);
+        for (let i = 0; i < 12; i++) {
+          const a = i * 2.4, d = r * (0.51 + 0.42 * noise(k + i));
+          roll(x + d * cos(a), y + 0.72 * d * sin(a), r * (0.08 + 0.23 * noise(k + i + 0.3)), value * (0.8 - sin(a) * 0.2), k + i);
+        }
+      }
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = fade(c, 0, 93, 0, 258, rgba(lo, 0), rgba(lo, 0.2), rgba(lo, 0.91)); c.fillRect(0, 0, 750, 315);
+      c.globalCompositeOperation = 'destination-in';
+      c.fillStyle = fade(c, 0, 225, 0, 264, white, 'transparent'); c.fillRect(0, 0, 750, 315);
+      c.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 76; i++) {
+        const x = 100 + noise(i + seed) * 530, y = 196 + noise(i * 3.1 + seed) * 68, r = 28 + noise(i) * 68;
+        shape(c, [[x - r, y + 1], [x, y - noise(i + 2) * 8], [x + r, y - 3], [x, y + 1.5]]);
+        c.fillStyle = rgba(i % 7 ? lo : mid, i % 7 ? 0.35 : 0.51); c.fill();
+      }
+    });
+  }
+  const CLOUDS = lazy(() => [['#ffdd8e', '#f78363', '#5c3869'], ['#fffdeb', '#eff9ff', '#72a2d4'], ['#ffc466', '#f96339', '#492052']].map(p => [0, 1, 2].map(i => bank(i * 17 + 3, ...p))));
+  // Ragged high cirrus, clear lanes over the eastern pass and the evening sea.
+  const streaks = lazy(() => texture(1400, 420, c => {
+    for (let i = 0; i < 45; i++) {
+      const x = 176 + 1040 * noise(i), y = 44 + noise(i + 21.9) * 332;
+      for (let j = 0; j < 15; j++) {
+        const a = x + 100 * noise(i * 19 + j) - 50, b = y + 24 * noise(j * 5 + i), r = 10 + 139 * noise(i + j + 0.6);
+        shape(c, [[a - r, b + r * 0.082], [a, b - 5 * noise(i + j)], [a + r, b - r * 0.065], [a + r * 0.18, b + 1]]);
+        c.fillStyle = rgba(j % 6 ? '#ffddb4' : '#fcfeff', 0.11 + 0.15 * noise(i + j)); c.fill();
+      }
     }
-    c.globalCompositeOperation = 'source-atop'; c.fillStyle = fade(c, 0, h * 0.5, 0, h * 0.95, rgba(lo, 0), rgba(lo, 0.75)); c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'destination-out'; c.fillStyle = fade(c, 0, h * 0.8, 0, h * 0.98, rgba(black, 0), rgba(black, 1)); c.fillRect(0, h * 0.8, w, h * 0.2);
-  });
-  const CLOUDS = lazy(() => [['#ffe6bc', '#e8a094', '#74608e'], ['#ffffff', '#e4edf6', '#a3bcd6'], ['#ffd9a0', '#e08674', '#62406e']].map(p => [0, 1, 2].map(i => cloudPic(i * 17 + 3, ...p))));
+  }));
+  function highAir(b, P, S, T, W) {
+    const pic = streaks(), k = P.f / 720;
+    b.save(); b.globalAlpha = 0.21 + 0.19 * S.low;
+    for (let i = 0; i < 7; i++) {
+      const q = farPoint(P, (i * 360 / 7 + T * 0.19) * deg, (16 + 10 * noise(i)) * deg);
+      if (q && abs(q[0]) < W + 824 * k) b.drawImage(pic, q[0] - 810 * k, q[1] - 328 * k, 1620 * k, 614 * k);
+    }
+    b.restore();
+  }
+  // Far volcanic ridges. Sample by bearing so the coastline stays put throughout a pan.
+  const bearings = LITE ? 720 : 1200;
+  const ridges = lazy(() => [0, 1, 2].map(j => Float32Array.from({ length: bearings }, (_, i) => {
+    const a = i * tau / bearings;
+    const u = sin(a * 7 + j * 4) + 0.48 * cos(a * 13 + j) + 0.22 * sin(a * 39 + j * 2);
+    const gap = rise(1 - cos(a - EAST), 0.011, 0.083) * rise(1 - cos(a - 208 * deg), 0.014, 0.097);
+    return (0.011 + max(0, u + 0.84 - j * 0.2) * 0.028 + 0.003 * sin(131 * a) + 0.004 * noise(i)) * gap * (1.52 - 0.4 * j);
+  })));
+  function islands(b, P, S, W, horizon, cols) {
+    const cp = cos(P.pitch);
+    if (cp < 0.18) return;
+    const noon = rise(S.el, 1, 23), haze = tint(cols[3], '#54aad1', noon * 0.51);
+    const silhouette = tint('#301733', '#245d97', noon);
+    const bearing = x => P.yaw + atan2(x * cp, P.f);
+    const from = floor(bearing(-W) * bearings / tau) - 1, to = Math.ceil(bearing(W) * bearings / tau) + 1;
+    const hills = ridges();
+    for (let j = 0; j < 3; j++) {
+      const points = [], hill = tint(silhouette, haze, 0.66 - 0.205 * j);
+      for (let i = from; i <= to; i++) {
+        const q = farPoint(P, i * tau / bearings, hills[j][(i % bearings + bearings) % bearings]);
+        if (q) points.push(q);
+      }
+      if (!points.length) continue;
+      shape(b, [[-W - 40, horizon + 2], ...points, [W + 40, horizon + 2]]);
+      b.fillStyle = fade(b, 0, horizon - P.f * 0.11, 0, horizon, hill, tint(hill, haze, 0.34)); b.fill();
+      if (!LITE) for (let i = 1; i < points.length; i++) {
+        const p = points[i - 1], q = points[i], d = (horizon - p[1]) * 0.6;
+        if (d < 6 || p[1] > q[1]) continue;
+        shape(b, [p, q, [p[0] + d * 0.48, p[1] + d]]); b.fillStyle = rgba(haze, 0.3); b.fill();
+      }
+    }
+  }
   const steams = lazy(() => [0, 1, 2].map(i => puff(i * 7 + 11, { hi: '#ffffff', mid: '#eef1f5', lo: '#aab6c6', from: [0.3, -1], size: 160 })));
   const smokes = lazy(() => [0, 1].map(i => puff(i * 7 + 31, { hi: '#6a5f66', mid: '#38323c', lo: '#141018', from: [0.4, -1], size: 144 })));
 
@@ -162,7 +253,7 @@
   const TS = LITE ? 160 : 256, waveTile = lazy(() => raster(TS, TS, (u, v, o) => {
     const n = wrapY((a, b) => fbm(a * 5, b * 9 + 20, 4, 5, 3), u, v), m = wrapY((a, b) => fbm(a * 11, b * 17 + 40, 3, 11, 8), u, v), k = pow(1 - abs(2 * n - 1), 5), d = pow(m, 1.4);
     const up = max(0, k * 0.9 * d * 1.9 - 0.32), dn = max(0, 0.52 - n) * 1.6;
-    if (up > dn) { o[0] = 0.86; o[1] = 0.95; o[2] = 1; o[3] = min(0.7, up); } else { o[0] = 0; o[1] = 0.05; o[2] = 0.14; o[3] = min(0.55, dn); }
+    if (up > dn) { o[0] = 0.45 + 0.55 * min(1, up * 2); o[1] = 0.95; o[2] = 1; o[3] = min(0.81, up * 1.18); } else { o[0] = 0; o[1] = 0.05; o[2] = 0.14; o[3] = min(0.55, dn); }
   }));
   const glitterTile = lazy(() => raster(TS, TS, (u, v, o) => {
     const n = wrapY((a, b) => fbm(a * 9, b * 9 + 20, 3, 9, 13), u, v), m = wrapY((a, b) => fbm(a * 13, b * 13 + 60, 2, 13, 31), u, v), k = pow(1 - abs(2 * n - 1), 5) * step(0.5, 0.72, m);
@@ -189,9 +280,9 @@
     }
     c.globalAlpha = 1;
   }
-  const seaCols = (S, cols) => [tint(tint('#0a1836', '#2f7fae', S.day), cols[3], 0.42 - 0.2 * S.day * (1 - S.low)), tint('#071430', '#1a6a9c', S.day), tint('#030a1c', '#0b4474', S.day)];
+  const seaCols = (S, cols) => [tint(tint('#321042', '#0d8fae', S.day), cols[3], 0.52 - 0.36 * S.day), tint('#251744', '#005775', S.day), tint('#050724', '#072652', S.day)];
   function skyAndSea(b, c, P, X, Y, S, T) {
-    const cols = skyCols(S), h = P.horizon, W = X * 1.06, top = -Y * 1.06, hi = min(top, h - 1500);
+    const cols = skyCols(S), h = P.horizon, W = X * 1.06, top = -Y * 1.06, hi = h - P.f * 1.32;
     if (h > top) { b.fillStyle = fade(b, 0, hi, 0, h, cols[0], cols[1], cols[2]); b.fillRect(-W, top, 2 * W, min(h, Y * 1.06) - top + 2); }
     const night = 1 - rise(S.el, -5, 0.5);
     if (night > 0.02) for (let i = 0; i < 150; i++) { const q = farPoint(P, noise(i) * tau, 0.07 + 1.2 * noise(i + 9)); if (q && abs(q[0]) < W && q[1] < h - 20) disc(b, q[0], q[1], 0.8 + 1.7 * noise(i + 4), rgba(white, night * (0.35 + 0.6 * noise(i + 5)) * (0.8 + 0.2 * sin(T * 0.9 + i)))); }
@@ -204,12 +295,28 @@
     if (s && s[1] - 60 < h) { b.save(); b.beginPath(); b.rect(-W, top - 10, 2 * W, h - top + 10); b.clip(); const r = 54 * P.f / 720; glow(b, s[0], s[1], r * 2.4, tint(S.col, white, 0.5), 0.8); disc(b, s[0], s[1], r, tint(S.col, white, 0.72 + 0.28 * S.day * (1 - S.eve * S.low))); b.restore(); }
     // Clouds, painted for the light of the hour and melted from one to the next.
     if (h > top) {
-      const n = 13, k2 = rise(S.el, 3, 20), pic = CLOUDS(), dim = 0.35 + 0.65 * rise(S.el, -7, 0);
+      const n = 17, k2 = rise(S.el, 3, 17), pic = CLOUDS(), dim = 0.35 + 0.65 * rise(S.el, -7, 0);
       b.save(); b.beginPath(); b.rect(-W, top - 5, 2 * W, h - top + 5); b.clip();
+      highAir(b, P, S, T, W);
       for (let i = 0; i < n; i++) {
-        const near = i % 3 === 0, el = near ? 11 + 9 * noise(i + 3) : 3.2 + 4 * noise(i + 3), q = farPoint(P, (i * 360 / n + 14 * noise(i) + T * 0.12) * deg, el * deg); if (!q) continue;
-        const w = (near ? 520 : 330) * (0.75 + 0.6 * noise(i + 8)) * P.f / 720, hh = w * 0.42; if (abs(q[0]) > W + w) continue;
-        for (const [set, a] of [[S.eve ? 2 : 0, 1 - k2], [1, k2]]) if (a > 0.02) { b.globalAlpha = a * dim * (near ? 0.95 : 0.8); b.drawImage(pic[set][i % 3], q[0] - w / 2, q[1] - hh * 0.8, w, hh); }
+        const near = i % 3 === 0, el = near ? 14 + 17 * noise(i + 3) : 3.4 + 6 * noise(i + 3), q = farPoint(P, (i * 360 / n + 14 * noise(i) + T * 0.12) * deg, el * deg); if (!q) continue;
+        const w = (near ? 970 : 545) * (0.75 + 0.6 * noise(i + 8)) * P.f / 720, hh = w * (near ? 0.32 : 0.24) * (0.68 + 0.55 * noise(3 * i + 22)); if (abs(q[0]) > W + w) continue;
+        for (const [set, a] of [[S.eve ? 2 : 0, 1 - k2], [1, k2]]) if (a > 0.02) { const distance = s ? hypot(q[0] - s[0], q[1] - s[1]) : 900;
+          b.globalAlpha = a * dim * (near ? 0.98 : 0.86) * (0.48 + 0.52 * rise(distance, 0, w * 0.56)); b.drawImage(pic[set][(i + floor(i / 3)) % 3], q[0] - w / 2, q[1] - hh * 0.8, w, hh); }
+      }
+      b.globalAlpha = 1;
+      islands(b, P, S, W, h, cols);
+      if (s && S.low && glowA > 0) {
+        const r = P.f * 0.075;
+        glow(b, s[0], s[1], 6 * r, '#ff7818', 0.53 * glowA * S.low);
+        const sun = fade(b, 0, s[1] - r, 0, s[1] + r, '#fffeed', '#fffbb8', '#ffb838');
+        b.globalAlpha = S.low * glowA; disc(b, s[0], s[1], r, sun);
+        for (let i = 0; i < 9; i++) {
+          const x = s[0] + (noise(i + 2) - 0.5) * r * 2.1, y = s[1] + r * (i - 1) * 0.12;
+          const length = r * (0.65 + 2 * noise(i));
+          shape(b, [[x - length, y], [x, y - 1.7], [x + length, y + 0.8], [x - 0.4 * length, y + 1]]);
+          b.fillStyle = 'rgba(255,119,45,.42)'; b.fill();
+        }
       }
       b.restore(); b.globalAlpha = 1;
     }
@@ -217,9 +324,27 @@
     const sea = seaCols(S, cols), y0 = max(top, h);
     const g = b.createLinearGradient(0, h, 0, h + 1100); g.addColorStop(0, tint(sea[0], cols[3], 0.55)); g.addColorStop(0.05, sea[0]); g.addColorStop(0.35, sea[1]); g.addColorStop(1, sea[2]); b.fillStyle = g; b.fillRect(-W, y0, 2 * W, Y * 1.06 - y0);
     if (without('water')) return;
+    // The road of reflected sunlight narrows to the sun at the horizon.
+    if (s && glowA > 0 && abs(s[0]) < W + 900) {
+      const k = S.low * glowA, col = S.eve ? '#ff7040' : '#ff963b';
+      b.save(); b.beginPath(); b.rect(-W, y0, 2 * W, max(0, Y * 1.06 - y0)); b.clip();
+      for (let i = 0; i < 12; i++) {
+        const y = h + i * 36;
+        glow(b, s[0], y, 88 + 23 * i, col, 0.41 * k * (1 - i / 12));
+      }
+      b.restore();
+    }
     const w1 = patOf(b, 'wave', waveTile()); seaStrips(b, P, W, y0, Y * 1.06, w1, 760, T * 26, T * 14, 0.3 + 0.42 * S.day);
     if (!LITE) seaStrips(b, P, W, y0, Y * 1.06, w1, 1330, -T * 17, T * 22, 0.2 + 0.3 * S.day);
-    const shine1 = rise(S.el, -1.6, 2.5); if (s && shine1 > 0.01) lay(b, () => { b.fillStyle = tint(S.col, white, 0.1); const reach = { x: s[0], r0: 46, k: 0.42 + 0.5 * (1 - S.low), w: LITE ? [1, 0.5] : [1, 0.7, 0.4] }; seaStrips(b, P, W, y0, Y * 1.06, patOf(b, 'glit', glitterTile()), 420, T * 34, -T * 12, 0.8 * shine1 * (0.55 + 0.45 * S.low), reach); });
+    const shine1 = rise(S.el, -3.2, 0.4); if (s && shine1 > 0.01) lay(b, () => { b.fillStyle = tint(S.col, white, 0.1); const reach = { x: s[0], r0: 46, k: 0.42 + 0.5 * (1 - S.low), w: LITE ? [1, 0.5] : [1, 0.7, 0.4] }; seaStrips(b, P, W, y0, Y * 1.06, patOf(b, 'glit', glitterTile()), 420, T * 34, -T * 12, 0.8 * shine1 * (0.55 + 0.45 * S.low), reach); });
+    if (s && shine1 > 0 && S.low > 0.03) {
+      for (let i = 0; i < (LITE ? 48 : 96); i++) {
+        const v = noise(i + 5) ** 2, t = T * (0.8 + 0.7 * noise(i)) + i, q = 0.5 + 0.5 * sin(t);
+        const y = h + 3 + 545 * v + 2 * sin(t), x = s[0] + (noise(i + 0.37) - 0.5) * (148 + v * 468);
+        const r = (2 + 9 * noise(i + 6.4)) * q;
+        line(b, [[x - r, y], [x + r, y]], rgba('#ffec9a', shine1 * S.low * q * 0.85), 1.4 + v * 1.6);
+      }
+    }
   }
   // The cuts that put the still scenery in true order, chosen once by a long search (kit: depth.tree and its plan), so a phone does
   // not have to look for them. [full, light][acts 1 and 2, act 3]. Made again whenever that scenery changes; an old one is ignored.
@@ -251,10 +376,58 @@
     return lerp(on(i), on((i + 1) % SEC), u - floor(u));
   }
   const land = (r, a, lift = 0) => [sin(a) * r, meshY(r, a) + lift, cos(a) * r];
-  const TONE = lazy(() => { const m = (c, o) => mats.matte(c, { wrap: 0.34, ...o }); return { yard: [m('#94877a'), m('#8d8074'), m('#9b8e80')], tread: [m('#977858'), m('#907253'), m('#9d7e5d'), m('#8f7a52'), m('#867b4c'), m('#7a7b47')], wall: [m('#8a7d84'), m('#82757e'), m('#92858a')], rock: [m('#857072'), m('#78686c'), m('#937d74'), m('#6f6168')], wet: [m('#4d4650'), m('#574c54')] }; });
+  // Pigments on the original faces. Work in each quad's local coordinates and let fine()
+  // clip at the precomputed depth cuts. Even the tiny gold lines turn with the hardware.
+  const strip = (c, at, x0, y0, x1, y1, col) => fl(c, [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], col);
+  const hatch = (c, at, x, y, w, h, col) => fl(c, [at(x - w, y), at(x, y - h), at(x + w, y), at(x, y + h)], col);
+  const band = (c, at, a, b, col) => strip(c, at, 0, a, 1, b, col);
+  const trim = (c, at, o, y, h) => {
+    band(c, at, y, y + h, 'rgba(17,10,28,.65)');
+    band(c, at, y + h * 0.14, y + h * 0.86, o.ink('#c67536', 0.96));
+    band(c, at, y + h * 0.67, y + h * 0.86, o.ink('#ffe18a'));
+  };
+  // Flagstones follow the five contours around the crater. Where the sun cuts a spoke,
+  // the dark stone on either side makes the gold read all the way out to the rim.
+  const terraces = (seed, row, sector) => fine(18, (c, at, o) => {
+    const day = o.lum, edge = o.ink('#ffc073', 0.76), shadow = 'rgba(11,9,30,.51)';
+    const n = SEC / 12, x = sector % n, ray = n / 2 - x;
+    band(c, at, 0, 0.08, 'rgba(9,18,30,.46)');
+    band(c, at, 0.86, 1, shadow);
+    band(c, at, 0.9, 0.936, edge);
+    if (ray >= 0 && ray <= 1) {
+      strip(c, at, max(0, ray - 0.23), 0, min(1, ray + 0.23), 1, shadow);
+      for (const s of sides) {
+        const p = ray + s * 0.22;
+        if (p > 0 && p < 1) strip(c, at, p - 0.011, 0, p + 0.011, 1, edge);
+      }
+    }
+    if (o.px < 35) return;
+    const k = rise(o.px, 35, 90);
+    for (let i = 0; i < (LITE ? 6 : 12); i++) {
+      const u = 0.08 + noise(seed + i) * 0.84, v = 0.12 + noise(seed + 30 + i) * 0.65;
+      const d = noise(seed + 83 + i) * 0.17 + 0.04;
+      fl(c, [at(u - 0.07, v), at(u + 0.06, v - 0.063), at(min(1, u + d), v), at(u, v + 0.07)],
+        rgba(i % 3 ? '#231432' : '#ffd397', k * (i % 3 ? 0.2 : 0.09 * day)));
+    }
+    if ((sector + row) % n === 0) {
+      for (const v of [0.24, 0.41, 0.58]) ln(c, [at(0.39, v + 0.09), at(0.5, v), at(0.61, v + 0.09)], rgba('#fdb453', 0.62 * k), 2);
+    }
+  }, true);
+  const TONE = lazy(() => { const m = (c, o) => mats.matte(c, { wrap: 0.34, ...o }); return { yard: [m('#94877a'), m('#8d8074'), m('#9b8e80')], tread: [m('#9e6754'), m('#80504b'), m('#8d5d47'), m('#625356'), m('#536053'), m('#4c5750')], wall: [m('#5a5163'), m('#685561'), m('#675e71')], rock: [m('#563947'), m('#685159'), m('#915846'), m('#423d4d')], wet: [m('#4d4650'), m('#574c54')] }; });
   // Drawn on the near ground only: courses of stone on the terrace walls, seams and cracks in the rock, grit on the flats.
-  const courses = seed => fine(60, (c, at, o) => { const w = clamp(o.px * 0.007, 0.8, 3); for (let j = 1; j < 4; j++) { ln(c, [at(0, j / 4), at(1, j / 4)], rgba(black, 0.42), w); ln(c, [at(0, j / 4 - 0.02), at(1, j / 4 - 0.02)], rgba(white, 0.12), w * 0.8); } for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const u = (i + (j % 2) * 0.5 + 0.3 * noise(seed + i + j * 5)) / 4; if (u > 0.02 && u < 0.98) ln(c, [at(u, j / 4), at(u, (j + 1) / 4)], rgba(black, 0.36), w); } ln(c, [at(0, 0.985), at(1, 0.985)], rgba('#ffe6c4', 0.4), w * 2); });
-  const seams = seed => fine(60, (c, at, o) => { const w = clamp(o.px * 0.006, 0.8, 2.6); for (let j = 0; j < 4; j++) { const v = (j + 0.3 + 0.6 * noise(seed + j)) / 4, pts = []; for (let i = 0; i <= 5; i++) pts.push(at(i / 5, clamp(v + 0.09 * (noise(seed + i * 3 + j * 7) - 0.5), 0.01, 0.99))); ln(c, pts, rgba(black, 0.3), w * (1 + noise(seed + j + 3))); ln(c, pts.map(p => [p[0], p[1] + w * 1.6]), rgba('#ffdcb8', 0.13), w); } const x = 0.2 + 0.6 * noise(seed + 9); ln(c, [at(x, 0.98), at(x + 0.05, 0.6), at(x - 0.03, 0.3), at(x + 0.02, 0.04)], rgba(black, 0.34), w * 1.3); });
+  const courses = seed => fine(40, (c, at, o) => {
+    band(c, at, 0, 0.14, 'rgba(17,11,30,.42)'); band(c, at, 0.92, 0.98, o.ink('#e69861', 0.71));
+    for (let i = 0; i < 7; i++) {
+      const u = noise(seed + i) * 0.9, v = noise(seed + 20 + i);
+      strip(c, at, u, v, u + 0.03 * noise(seed + 2 * i), 0.95, 'rgba(37,17,35,.15)');
+    }
+    const w = clamp(o.px * 0.007, 0.8, 3); for (let j = 1; j < 4; j++) { ln(c, [at(0, j / 4), at(1, j / 4)], rgba(black, 0.42), w); ln(c, [at(0, j / 4 - 0.02), at(1, j / 4 - 0.02)], rgba(white, 0.12), w * 0.8); } for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const u = (i + (j % 2) * 0.5 + 0.3 * noise(seed + i + j * 5)) / 4; if (u > 0.02 && u < 0.98) ln(c, [at(u, j / 4), at(u, (j + 1) / 4)], rgba(black, 0.36), w); } ln(c, [at(0, 0.985), at(1, 0.985)], rgba('#ffe6c4', 0.4), w * 2); });
+  const seams = seed => fine(55, (c, at, o) => {
+    for (let i = 0; i < 10; i++) {
+      const u = (i + 0.5) / 10, v = 0.18 + 0.7 * noise(seed + i);
+      fl(c, [at(u - 0.05, v), at(u, 0.02), at(u + 0.05, v * 0.75), at(u, 0.99)], i % 3 ? 'rgba(9,10,35,.27)' : o.ink('#ffae63', 0.23));
+    }
+    const w = clamp(o.px * 0.006, 0.8, 2.6); for (let j = 0; j < 4; j++) { const v = (j + 0.3 + 0.6 * noise(seed + j)) / 4, pts = []; for (let i = 0; i <= 5; i++) pts.push(at(i / 5, clamp(v + 0.09 * (noise(seed + i * 3 + j * 7) - 0.5), 0.01, 0.99))); ln(c, pts, rgba(black, 0.3), w * (1 + noise(seed + j + 3))); ln(c, pts.map(p => [p[0], p[1] + w * 1.6]), rgba('#ffdcb8', 0.13), w); } const x = 0.2 + 0.6 * noise(seed + 9); ln(c, [at(x, 0.98), at(x + 0.05, 0.6), at(x - 0.03, 0.3), at(x + 0.02, 0.04)], rgba(black, 0.34), w * 1.3); });
   const grit = seed => fine(60, (c, at, o) => { for (let i = 0; i < 9; i++) { const u = noise(seed + i), v = noise(seed + i + 40), p = at(u, v), e = at(min(1, u + 0.02 + 0.05 * noise(seed + i + 80)), v), n = at(u, min(1, v + 0.03)), rx = abs(e[0] - p[0]) + 0.6, ry = max(0.6, abs(n[1] - p[1]) * 0.7); const r2 = min(ry, rx); fl(c, EIGHT.map(d => [p[0] + d[0] * rx, p[1] + d[1] * r2]), rgba(i % 3 ? black : '#ffe2c0', 0.2)); } });
   const slabs = seed => fine(50, (c, at, o) => { const w = clamp(o.px * 0.006, 0.7, 2.6); for (const v of [0.33, 0.66, 0.995]) ln(c, [at(0, v), at(1, v)], rgba(black, 0.3), w); for (let j = 0; j < 3; j++) for (const u of [0.02, 0.5]) { const x = (u + (j % 2) * 0.25) % 1; ln(c, [at(x, j / 3), at(x, (j + 1) / 3)], rgba(black, 0.3), w); } if (noise(seed) > 0.6) ln(c, [at(0.3, 0.4), at(0.42, 0.52), at(0.4, 0.62)], rgba(black, 0.35), w); });
   const RINGS = lazy(() => [150, 350, 560, ...ring5.flatMap(q => [q - 14, q + 14]), 1975, 2085, 2230, 2420]);
@@ -270,7 +443,7 @@
       const i2 = (i + 1) % SEC, a = (i + 0.5) / SEC * tau, w = wallOf(a), q = [j * SEC + i, j * SEC + i2, (j + 1) * SEC + i2, (j + 1) * SEC + i], N = nrm(q), s = i * 31 + j * 17, k = noise(s), pick = l => l[floor(k * l.length)], lush = clamp(fbm(i * 8 / SEC + 0.3, j * 0.21, 2, 8, 4) * 2.4 - 0.7 + 0.12 * k, 0, 0.99), field = l => l[floor(lush * l.length)];
       const wall = j > 2 && j < 13 && j % 2 === 1; let m, d;
       if (j < 2) { m = pick(K.yard); d = slabs(s); } else if (j === 2) { m = pick(K.yard); d = grit(s); }
-      else if (wall && w > 0.35) { m = pick(K.wall); d = courses(s); } else if (j < 13) { m = w < 0.35 ? pick(K.yard) : field(K.tread); d = grit(s); }
+      else if (wall && w > 0.35) { m = pick(K.wall); d = courses(s); } else if (j < 13) { m = w < 0.35 ? pick(K.yard) : field(K.tread); d = w < 0.35 ? slabs(s) : terraces(s, j, i); }
       else if (j === n - 1) { m = w < 0.35 ? pick(K.wall) : pick(k > 0.5 ? K.rock : K.wet); d = w < 0.35 ? courses(s) : seams(s); } else { m = N[1] > 0.86 && lush > 0.5 ? K.tread[4 + (k > 0.5)] : pick(K.rock); d = seams(s); }
       F.push({ v: q, n: N, m, d, bias: -130 });
     }
@@ -313,13 +486,36 @@
   const PED = [-450, FL, 0], WHEEL = [0, FL + 1330, 0], POT = [0, FL + 985, 0], MOULD = [2330, 128, 0], FOCUS = WHEEL;
   const ROWS = 12, JR = LITE ? [785, 1085, 1385, 1685] : [785, 1085, 1385, 1685, 1912], rowAz = i => (15 + 30 * i) * deg;
   // Brickwork, and a band of rivets, drawn on the near faces.
-  const bricks = (seed, rows = 5) => fine(26, (c, at, o) => { const w = clamp(o.px * 0.012, 0.7, 7); for (let j = 0; j < rows; j++) for (let i = 0; i < 2; i++) if (noise(seed + i + j * 3) > 0.55) { const u = (i + (j % 2) * 0.5) / 2, k = noise(seed + i * 5 + j); fl(c, [at(u, j / rows), at(min(1, u + 0.5), j / rows), at(min(1, u + 0.5), (j + 1) / rows), at(u, (j + 1) / rows)], k > 0.5 ? 'rgba(255,214,170,.13)' : 'rgba(40,10,20,.16)'); } for (let j = 1; j <= rows; j++) ln(c, [at(0, j / rows), at(1, j / rows)], 'rgba(30,14,14,.42)', w); for (let j = 0; j < rows; j++) for (const i of [0, 1]) { const u = (i + (j % 2) * 0.5) / 2 + 0.01; ln(c, [at(u, j / rows), at(u, (j + 1) / rows)], 'rgba(30,14,14,.4)', w); } });
+  const bricks = (seed, rows = 5) => fine(18, (c, at, o) => {
+    // Fired clay, blackened below the iron collars. A recessed copper sunburst over each bay.
+    strip(c, at, 0, 0, 0.12, 1, 'rgba(28,10,29,.32)');
+    strip(c, at, 0.12, 0, 0.15, 1, o.ink('#ffbf68', 0.73));
+    for (let j = 0; j < rows; j++) {
+      const v = j / rows, x = j % 2 ? 0.26 : 0.02;
+      band(c, at, v, v + 0.035, 'rgba(21,10,22,.22)');
+      strip(c, at, x, v + 0.035, x + 0.36, v + 0.048, o.ink('#ffcf85', 0.53));
+    }
+    const w = clamp(o.px * 0.012, 0.7, 7); for (let j = 0; j < rows; j++) for (let i = 0; i < 2; i++) if (noise(seed + i + j * 3) > 0.55) { const u = (i + (j % 2) * 0.5) / 2, k = noise(seed + i * 5 + j); fl(c, [at(u, j / rows), at(min(1, u + 0.5), j / rows), at(min(1, u + 0.5), (j + 1) / rows), at(u, (j + 1) / rows)], k > 0.5 ? 'rgba(255,214,170,.13)' : 'rgba(40,10,20,.16)'); } for (let j = 1; j <= rows; j++) ln(c, [at(0, j / rows), at(1, j / rows)], 'rgba(30,14,14,.42)', w); for (let j = 0; j < rows; j++) for (const i of [0, 1]) { const u = (i + (j % 2) * 0.5) / 2 + 0.01; ln(c, [at(u, j / rows), at(u, (j + 1) / rows)], 'rgba(30,14,14,.4)', w); }
+    layer1(c);
+    const top = floor(seed / 7 / less(16, 8));
+    if (LITE || top % 2) {
+      trim(c, at, o, 0.82, 0.13);
+      for (let i = 0; i < 3; i++) hatch(c, at, (i + 0.5) / 3, 0.878, 0.108, 0.05, '#45213a');
+    }
+    if ((seed / 7) % 2 === 0) {
+      const a = LITE ? 0.17 : 0.27;
+      hatch(c, at, 0.54, 0.47, 0.35, a, 'rgba(21,13,30,.74)');
+      hatch(c, at, 0.54, 0.47, 0.3, a * 0.87, o.ink('#f4a656'));
+      hatch(c, at, 0.54, 0.47, 0.265, a * 0.74, o.ink('#391c35'));
+      hatch(c, at, 0.54, 0.47, 0.13, a * 0.43, o.ink('#ffbe53'));
+    }
+  }, true);
   const riv = (n, r = 0.05) => fine(16, studs(Array.from({ length: n }, (_, i) => [(i + 0.5) / n, 0.5]), r)), panel = o => fine(18, details.panel(o));
   const skin = (M, d) => { M.F.forEach((f, i) => { if (f.v.length === 4) f.d = typeof d === 'function' && d.length === 1 ? d(i) : d; }); return M; };
   const FIRE = mats.metal('#2a1a14', { metal: 0.1, spec: 0.2 }), LAMP = mats.glow('#ffd690', { emit: 0.9 });
-  const steelM = lazy(() => mats.metal('#9aa1a8', { metal: 0.5 })), brassM = lazy(() => mats.metal('#e2aa44', { metal: 0.55 })), ironM = lazy(() => mats.metal('#4a4850', { metal: 0.4, spec: 0.9 }));
+  const steelM = lazy(() => mats.metal('#879cb3', { metal: 0.5 })), brassM = lazy(() => mats.metal('#e2aa44', { metal: 0.55 })), ironM = lazy(() => mats.metal('#373953', { metal: 0.4, spec: 0.9 }));
   const towerMesh = lazy(() => {
-    const brick = mats.matte('#c98a66', { wrap: 0.25 }), stone = mats.matte('#a99c90', { wrap: 0.25 }), steel = steelM(), brass = brassM(), iron = ironM(), N = 16, parts = [];
+    const brick = mats.matte('#bf6443', { wrap: 0.25 }), stone = mats.matte('#a99c90', { wrap: 0.25 }), steel = steelM(), brass = brassM(), iron = ironM(), N = 16, parts = [];
     const rAt = y => lerp(188, 122, pow(y / 860, 0.8));
     parts.push(skin(lathe([[262, 0], [262, 46], [236, 46], [236, 92], [205, 92]], N, stone, { hard: true }), i => courses(i)));
     const ys = LITE ? [92, 330, 600, 860] : [92, 220, 350, 480, 610, 740, 860]; parts.push(skin(lathe(ys.map(y => [rAt(y), y]), N, brick), i => bricks(i * 7, LITE ? 8 : 5)));
@@ -349,6 +545,24 @@
       const m = P.proj(WHEEL); if (m) {
         const r = WR * P.f / m[2], cols = skyCols(S), g = b.createLinearGradient(m[0] - r * 0.5, m[1] - r, m[0] + r * 0.5, m[1] + r); g.addColorStop(0, rgba(light(cols[1], 0.5), 0.5)); g.addColorStop(0.45, rgba(cols[2], 0.25)); g.addColorStop(0.55, rgba(white, 0.5)); g.addColorStop(0.62, rgba(cols[2], 0.2)); g.addColorStop(1, rgba(light(cols[0], 0.4), 0.45)); shape(b, q); b.fillStyle = g; b.fill();
         if (k > 0) { const h = b.createRadialGradient(m[0], m[1], 0, m[0], m[1], r); h.addColorStop(0, rgba('#fffdf2', 0.96 * k)); h.addColorStop(0.45, rgba('#ffeaa8', 0.86 * k)); h.addColorStop(1, rgba('#ffa838', 0.6 * k)); b.fillStyle = h; b.fill(); }
+        // Concentric steps in the burning glass. Project them onto the same plane
+        // as the mirror and clip to its visible piece when a brace crosses it.
+        if (r > 21) {
+          const glass = (a, d) => P.proj(at3(WHEEL, R, WR * d, [cos(a), 0, sin(a)]));
+          b.save(); b.clip(); b.globalAlpha = rise(r, 21, 64);
+          for (const t of [0.28, 0.57, 0.71, 0.79, 0.83, 0.91]) {
+            const ring = Array.from({ length: 49 }, (_, j) => glass(j * tau / 48, t));
+            if (ring.every(Boolean)) {
+              line(b, ring, rgba('#872921', 0.42), max(1.3, r * 0.024));
+              line(b, ring, rgba('#ffffce', 0.95), max(0.8, r * 0.009));
+            }
+          }
+          for (let i = 0; i < 12; i++) {
+            const a = i * PI / 6, ray = [glass(a - 0.064, 0.73), glass(a, i % 2 ? 0.5 : 0.33), glass(a + 0.064, 0.73), glass(a, 0.86)];
+            if (ray.every(Boolean)) { shape(b, ray); b.fillStyle = rgba('#ff812d', 0.46); b.fill(); line(b, ray.slice(0, 3), '#fffbe5', r * 0.009); }
+          }
+          b.restore();
+        }
       }
     }));
   }
@@ -358,6 +572,16 @@
     if (k < 0.01 || v < 0.02) return; const y = lerp(-40, 72, v), r = lerp(98, 114, v), top = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * tau, x = cos(a) * r; return at3(POT, R, 1, [x, y + x * tan1(tip) * 0.6, sin(a) * r]); }), over1 = clamp((P.pos[1] - POT[1] - 20) / 60, 0, 1);
     if (over1 > 0) items.push(depth.shape(top, q => {
       b.save(); b.globalAlpha = over1; const m = P.proj(at3(POT, R, 1, [0, y, 0])), s = r * P.f / m[2]; shape(b, q); b.clip(); const g = b.createRadialGradient(m[0], m[1], 0, m[0], m[1], s); g.addColorStop(0, tint('#6a4a40', '#fffbe0', k)); g.addColorStop(0.5, tint('#54403c', '#ffc648', k)); g.addColorStop(1, tint('#3c3234', '#e2500e', k)); b.fillStyle = g; b.fillRect(m[0] - s * 1.2, m[1] - s * 1.2, s * 2.4, s * 2.4);
+      // The hot metal circulates in long streaks, slowly darkening as it nears the rim.
+      for (let j = 0; j < (LITE ? 9 : 17); j++) {
+        const a = noise(j + 3) * tau + T * 0.39, d = 0.22 + 0.74 * noise(j * 4 + 2), curve = [];
+        for (let v = 0; v < 17; v++) {
+          const u = a + v * 0.107, f = d * (1 + 0.09 * sin(u * 4 + j)), x = r * f * cos(u);
+          const p = P.proj(at3(POT, R, 1, [x, y + x * tan1(tip) * 0.6, r * f * sin(u)]));
+          if (p) curve.push(p);
+        }
+        if (curve.length > 1) line(b, curve, rgba(j % 2 ? '#e5390e' : '#fffaaa', k * 0.8), s * 0.03);
+      }
       // Slag turning on the melt.
       for (let i = 0; i < 9; i++) { const a = noise(i) * tau + T * 0.18 * (1 + noise(i + 4)), e = r * (0.25 + 0.65 * noise(i + 2)), z = P.proj(at3(POT, R, 1, [cos(a) * e, y + 1, sin(a) * e])); if (z) { b.fillStyle = rgba(i % 2 ? '#b8380c' : '#fff6cc', 0.5 * k); b.beginPath(); b.ellipse(z[0], z[1], s * (0.08 + 0.12 * noise(i + 6)), s * 0.05, a, 0, tau); b.fill(); } }
       b.restore(); }, true));
@@ -369,14 +593,21 @@
   const roofD = fine(40, (c, at, o) => { for (let i = 1; i < 12; i++) ln(c, [at(i / 12, 0), at(i / 12, 1)], i % 2 ? rgba(black, 0.28) : rgba(white, 0.16), clamp(o.px * 0.006, 0.7, 7)); });
   const plank = fine(30, (c, at, o) => { for (let i = 1; i < 7; i++) ln(c, [at(i / 7, 0), at(i / 7, 1)], rgba(black, 0.3), clamp(o.px * 0.006, 0.6, 7)); });
   const shed = (w, d, h, wall, roof, seed) => { const R = [], n = 2, sd = { d: plank }, win = (c, at, o) => { plank(c, at, o); for (let i = 0; i < 3; i++) { const u = 0.12 + i * 0.29; shape(c, [at(u, 0.4), at(u + 0.18, 0.4), at(u + 0.18, 0.74), at(u, 0.74)]); c.fillStyle = '#2a201c'; c.fill(); shape(c, [at(u + 0.015, 0.42), at(u + 0.165, 0.42), at(u + 0.165, 0.72), at(u + 0.015, 0.72)]); c.fillStyle = fade(c, ...at(u, 0.42), ...at(u, 0.72), '#ff9c3c', '#ffe2a0'); c.fill(); line(c, [at(u + 0.09, 0.4), at(u + 0.09, 0.74)], '#2a201c', clamp(o.px * 0.012, 0.8, 7)); } }; R.push(move(block(w, h, d, wall, { bevel: 2, sides: { front: { d: win }, back: { d: win }, left: sd, right: sd } }), { at: [0, h / 2, 0] })); for (let i = 0; i < n; i++) { const x0 = -w / 2 + i * w / n, x1 = x0 + w / n, V = [[x0, h, -d / 2 - 8], [x1, h, -d / 2 - 8], [x1, h, d / 2 + 8], [x0, h, d / 2 + 8], [x0 + 6, h + 62, -d / 2 - 8], [x0 + 6, h + 62, d / 2 + 8]], f = (v, m, d1) => { const N = norm(cross(sub(V[v[2]], V[v[0]]), sub(V[v[3] ?? v[0]], V[v[1]]))), g = v.length === 3 ? norm(cross(sub(V[v[1]], V[v[0]]), sub(V[v[2]], V[v[0]]))) : N; return { v, n: g, m, d: d1 }; }; R.push(over({ V, F: [f([4, 5, 2, 1], roof, roofD), f([0, 3, 5, 4], LAMP), f([0, 4, 1], wall), f([3, 2, 5], wall)].map(q => { const c0 = q.v.reduce((s, i) => add(s, V[i], 1 / q.v.length), [0, 0, 0]), out1 = sub(c0, [(x0 + x1) / 2 - 10, h + 14, 0]); return dot(q.n, out1) < 0 ? { ...q, n: q.n.map(z => -z), v: [...q.v].reverse() } : q; }) }, 10)); } return join(...R); };
+  const boiler = fine(16, (c, at, o) => {
+    band(c, at, 0.03, 0.12, o.ink('#202742')); trim(c, at, o, 0.126, 0.045);
+    band(c, at, 0.49, 0.634, o.ink('#9b331a')); band(c, at, 0.52, 0.55, o.ink('#ffd08d'));
+    band(c, at, 0.92, 0.96, o.ink('#4a3b43'));
+    strip(c, at, 0, 0, 0.055, 1, 'rgba(30,11,35,.39)');
+    for (let j = 0; j < 3; j++) strip(c, at, 0.1 + j * 0.33, 0.24, 0.18 + j * 0.33, 0.4, o.ink('#17304a', 0.76));
+  }, true);
   const YARD = lazy(() => {
     const tin = mats.paint('#7d9aa6', { spec: 0.3 }), rust = mats.matte('#a4573a'), wood = mats.matte('#8a6040'), tank = mats.paint('#d8d2c4', { spec: 0.35 }), iron = ironM(), brass = brassM(), steel = steelM(), ingot = mats.metal('#c2c8ce', { metal: 0.6 }), out = [], put = (M, at, y = 0, h = 60) => { if (out.length < 2) M.near = 2.6; return out.push({ M, at: [at[0], FL + 5, at[1]], R: turn(0, y, 0), h }); };
     put(shed(250, 150, 110, tin, rust, 1), [-60, 432], 0.1); put(shed(200, 130, 96, mats.matte('#b99a78'), mats.paint('#4d7386', { spec: 0.25 }), 2), [150, -455], -0.24);
-    for (const [x, z, h] of [[-260, 398, 150], [-342, 338, 118], [-330, -330, 168]]) put(join(lathe([[56, 0], [56, h], [44, h + 18], [0, h + 24]], 14, tank), over(skin(move(lathe([[57, 0], [58, 12], [57, 14]], 14, iron), { at: [0, h * 0.66, 0] }), riv(1)), 6), tube([[0, h + 20, 0], [0, h + 44, 0], [40, h + 44, 0], [58, h + 20, 0], [58, 0, 0]], 6, 5, brass)), [x, z], x);
+    for (const [x, z, h] of [[-260, 398, 150], [-342, 338, 118], [-330, -330, 168]]) put(join(skin(lathe([[56, 0], [56, h], [44, h + 18], [0, h + 24]], 14, tank), i => i < less(14, 8) ? boiler : null), over(skin(move(lathe([[57, 0], [58, 12], [57, 14]], 14, iron), { at: [0, h * 0.66, 0] }), riv(1)), 6), tube([[0, h + 20, 0], [0, h + 44, 0], [40, h + 44, 0], [58, h + 20, 0], [58, 0, 0]], 6, 5, brass)), [x, z], x);
     // Ingots cross-stacked, crates, barrels.
     const pile = join(...[0, 1, 2].flatMap(l => Array.from({ length: 4 - l }, (_, i) => move(plate0([[-13, 0], [13, 0], [9, 13], [-9, 13]], 84, ingot, { bevel: 0 }), { at: l % 2 ? [0, l * 13, (i - (3 - l) / 2) * 28] : [(i - (3 - l) / 2) * 28, l * 13, 0], turn: [0, l % 2 ? PI / 2 : 0, 0] })))); pile.open = true; put(pile, [-220, -420], 0.3); put(pile, [-140, -452], 1.1); if (!LITE) put(pile, [330, 330], 0.6);
     const crate1 = s => box(s, s, s, wood, [0, s / 2, 0], null, { bevel: 2, sides: Object.fromEntries(['front', 'back', 'left', 'right', 'top'].map(k => [k, { d: panel({ inset: 0.1, v: [0.36, 0.64], a: 0.45 }) }])) }); put(join(crate1(58), move(crate1(44), { at: [6, 58, 4], turn: [0, 0.5, 0] })), [-392, -250], 0.4); put(crate1(50), [-330, -236], -0.3); put(crate1(56), [330, -330], 0.2);
-    const barrel = lathe([[0, 0], [22, 0], [27, 18], [27, 40], [22, 58], [0, 58]], 12, rust); put(barrel, [-420, 250], 0); put(barrel, [-468, 226], 0); if (!LITE) put(barrel, [-440, 206], 1);
+    const barrel = skin(lathe([[0, 0], [22, 0], [27, 18], [27, 40], [22, 58], [0, 58]], 12, rust), i => floor(i / less(12, 8)) === 2 ? boiler : null); put(barrel, [-420, 250], 0); put(barrel, [-468, 226], 0); if (!LITE) put(barrel, [-440, 206], 1);
     return out;
   });
   const LAMPS = lazy(() => [[-560, 190], [-560, -190], [-300, 470], [-120, -540], [330, 420], [380, -420]].map(([x, z]) => [x, FL, z]).concat([[2360, 132, -250], [2360, 132, 250], [2540, 132, -560], [2540, 132, 560]]));
@@ -407,7 +638,7 @@
   });
   function inlayItems(out, b, S, k) {
     const I = INLAY(), bare1 = tint('#4a3a22', '#a8894a', S.day), add1 = (q, col, mode) => out.push(depth.patch(b, q.f, q.p, col, mode));
-    for (const q of I.L) { const u = q.k(k), g = LITE ? u * rise(u, 0.2, 0.5) : u; add1(q.base, tint(bare1, '#ffe08a', u)); if (g > 0.02) add1(q.glow, rgba(gold, 0.34 * g), 'lighter'); }
+    for (const q of I.L) { const u = q.k(k), g = LITE ? u * rise(u, 0.2, 0.5) : u; add1(q.base, tint(bare1, '#fff4b6', u)); if (g > 0.02) add1(q.glow, rgba('#ff801c', 0.57 * g), 'lighter'); }
     // The yard itself fills with gold: the disc of that sun.
     const u0 = rise(max(k(6), k(0) * 0.9), 0.02, 0.5) * (1 - S.day); if (u0 > 0.005) add1(I.yard, rgba('#ffa62e', 0.34 * u0), 'lighter');
   }
@@ -428,6 +659,34 @@
     return { n: [cos(el) * sin(az), sin(el), cos(el) * cos(az)], az, up, at, lit: up * clamp((S.el + 0.4) / 2.6, 0, 1) * (up > 0.9 ? 1 : 0) * abs(2 * u - 1) ** 0.7 };
   }
   const CIRC = lazy(() => Array.from({ length: LITE ? 14 : 24 }, (_, i, n = LITE ? 14 : 24) => [cos(i / n * tau), sin(i / n * tau)]));
+  // The mirrors spend much of the film showing their backs. Fluted blue steel and
+  // six gilded vanes give those faces a separate read from the bright side of the glass.
+  function reflector(b, m, Z, centre, k, ringOf, big, S) {
+    const a = LITE ? big(32, 70) : big(19, 51);
+    if (!a) return;
+    const radius = k * m.s, n = Z.length;
+    const rim = ringOf(m.s * 0.91, -9), seat = ringOf(m.s * 0.28, -9);
+    const stroke = (p, col, wd) => {
+      shape(b, p); b.strokeStyle = col; b.lineWidth = max(0.82, wd * radius); b.stroke();
+    };
+    b.save(); b.globalAlpha = a; shape(b, Z); b.clip();
+    const col = tint('#132341', '#293951', S.day);
+    shape(b, rim); b.fillStyle = fade(b, centre[0] - radius, centre[1], centre[0] + radius, centre[1], '#182136', '#6988a5', col, '#0f1122', '#616e88'); b.fill();
+    for (let i = 0; i < 6; i++) {
+      const j = floor(i * n / 6), z = (j + 1) % n;
+      shape(b, [seat[j], rim[j], rim[z], seat[z]]);
+      b.fillStyle = i % 2 ? 'rgba(22,9,31,.44)' : 'rgba(255,211,111,.21)'; b.fill();
+      line(b, [seat[j], rim[j]], '#080d22', radius * 0.069);
+      line(b, [seat[j], rim[j]], '#c17a32', radius * 0.031);
+    }
+    stroke(rim, '#ffdc87', 0.019);
+    stroke(ringOf(m.s * 0.74, -9), '#151327', 0.023);
+    shape(b, seat); b.fillStyle = '#121027'; b.fill(); stroke(seat, '#ffb65f', 0.042);
+    const cap = ringOf(m.s * 0.19, -9);
+    shape(b, cap); b.fillStyle = fade(b, centre[0], centre[1] - radius * 0.18, centre[0], centre[1] + radius * 0.18, '#fff3b6', '#d67f30', '#50243c'); b.fill();
+    for (let j = 0; j < n; j += 2) disc(b, rim[j][0], rim[j][1], radius * 0.021, '#ffeead');
+    b.restore();
+  }
   function mirrorItems(items, b, P, S, T, list, cols, way) {
     if (without('mirrors')) return;
     const gkey = tint(tint('#1c1a26', '#6e5a4a', S.day), S.col, 0.12 * S.power), iron = tint('#1a181e', '#5a5660', 0.3 + 0.7 * S.day), ironL = tint('#3a3844', '#b8b4bc', 0.3 + 0.7 * S.day), brassD = tint('#4a3414', '#a87428', 0.3 + 0.7 * S.day), brassL = tint('#9a7434', '#ffd982', 0.25 + 0.75 * S.day);
@@ -455,6 +714,12 @@
           shape(b, G); b.fillStyle = fill; b.fill();
           const g2 = LITE ? big(18, 32) : big(7, 14); if (g2 > 0) { b.save(); b.globalAlpha = g2; shape(b, G); b.clip();
             const sr = sub(S.dir, n.map(x => x * 2 * dot(S.dir, n))), sv = P.view(add(P.pos, sr)); if (sv[2] > 0.05 && S.el > -1.5) { const q = [P.f * sv[0] / sv[2], -P.f * sv[1] / sv[2]], r = s * k * 1.5; if (hypot(q[0] - M0[0], q[1] - M0[1]) < s * k * 2.4) { glow(b, q[0], q[1], r, tint(S.col, white, 0.6), 1); disc(b, q[0], q[1], s * k * 0.3, white); } }
+            if (big(28, 54)) {
+              b.save(); b.globalAlpha *= big(28, 54);
+              shape(b, ringOf(s * 0.8, 9)); b.strokeStyle = 'rgba(229,249,255,.83)'; b.lineWidth = 1.5; b.stroke();
+              shape(b, ringOf(s * 0.75, 9)); b.strokeStyle = 'rgba(22,61,110,.6)'; b.stroke();
+              b.restore();
+            }
             // Two bands of sheen across the glass, and a lit bevel.
             const d1 = s * k; for (const [o, wd, a] of [[-0.35, 0.2, 0.26], [0.02, 0.07, 0.2]]) { b.beginPath(); b.moveTo(M0[0] + (o - 0.5) * d1, M0[1] + d1); b.lineTo(M0[0] + (o - 0.5 + wd) * d1, M0[1] + d1); b.lineTo(M0[0] + (o + 0.5 + wd) * d1, M0[1] - d1); b.lineTo(M0[0] + (o + 0.5) * d1, M0[1] - d1); b.closePath(); b.fillStyle = rgba(white, a); b.fill(); }
             if (m.st.lit > 0) { b.globalAlpha = 0.32 * m.st.lit * g2; b.fillStyle = S.col; b.fillRect(M0[0] - d1, M0[1] - d1, 2 * d1, 2 * d1); }
@@ -463,6 +728,7 @@
         } else {
           shape(b, A); b.fillStyle = brassD; b.fill(); shape(b, Z); const M0 = P.proj(m.p); b.fillStyle = fade(b, M0[0] - s * k * 0.6, M0[1] - s * k, M0[0] + s * k * 0.6, M0[1] + s * k, ironL, tint(iron, ironL, 0.4), iron); b.fill(); b.lineWidth = max(1, 7 * k); b.strokeStyle = brassL; b.stroke();
           const g3 = LITE ? big(14, 26) : big(7, 14); if (g3 > 0) { b.globalAlpha = g3; const I = ringOf(s * 0.5, -10); if (I) { shape(b, I); b.lineWidth = max(0.8, 4 * k); b.strokeStyle = iron; b.stroke(); } const nC = Z.length; for (let i = 0; i < 6; i++) line(b, [M0, Z[floor(i * nC / 6)]], iron, max(0.8, 5 * k)); disc(b, M0[0], M0[1], 13 * k, brassL); b.globalAlpha = 1; }
+          reflector(b, m, Z, M0, k, ringOf, big, S);
           post(); cap();
         }
       }, 30);
@@ -521,14 +787,26 @@
   const half1 = u => 76 * pow(clamp(u / 0.34, 0, 1), 0.62) * (u > 0.86 ? 1 - 0.12 * (u - 0.86) / 0.14 : 1) + 1.5, sheer = u => 64 + 52 * pow(max(0, 0.42 - u) / 0.42, 1.7) + 4 * max(0, u - 0.8), stern = SHIPL / 2;
   // A point of the hull's side: u from bow to stern, v from the rail (0) to the water (1).
   const side1 = (u, v, s, lift = 0) => { const top = half1(u), low = top * (0.62 + 0.34 * step(0.1, 0.6, u)) * (u < 0.02 ? 0.5 : 1), k = pow(v, 0.8), rake = (1 - u) ** 3 * 62; return [-stern + u * SHIPL + rake * v, lerp(sheer(u), -3, v), s * (lerp(top, low, k) + lift)]; };
+  let portLight = 0;
   const shipParts = lazy(() => {
-    const blue = mats.paint('#3f6f9a', { spec: 0.45 }), orange = mats.paint('#ff7a2e'), pale = mats.paint('#dfe8ec', { spec: 0.35 }), boot = mats.paint('#7a2a26', { spec: 0.2 }), deckM = mats.matte('#7d8a86'), dark = mats.matte('#26303a'), brass = mats.metal('#e0b04a'), steel = steelM(), glass = mats.paint('#1d3344', { spec: 1.2, gloss: 80 }), nu = 14;
+    const blue = mats.paint('#225487', { spec: 0.6 }), orange = mats.paint('#fa5420'), pale = mats.paint('#dfe8ec', { spec: 0.35 }), boot = mats.paint('#7a2a26', { spec: 0.2 }), deckM = mats.matte('#7d8a86'), dark = mats.matte('#26303a'), brass = mats.metal('#e0b04a'), steel = steelM(), glass = mats.paint('#1d3344', { spec: 1.2, gloss: 80 }), nu = 14;
     const strip = (v0, v1, m, s, lift, u0 = 0, u1 = 1, d) => { const R = [0, 1].map(k => Array.from({ length: nu + 1 }, (_, i) => side1(lerp(u0, u1, i / nu), k ? v1 : v0, s, lift))); return hull1(R, m, { ends: false, closed: false, d, out: () => [0, 0, s] }); };
-    const plates = (j, i) => fine(16, (c, at, o) => { const w = clamp(o.px * 0.014, 0.6, 7); ln(c, [at(0, 0), at(0, 1)], rgba(black, 0.24), w); ln(c, [at(0, 0.5), at(1, 0.5)], rgba(black, 0.14), w); });
+    const plates = (j, i) => fine(16, (c, at, o) => { const w = clamp(o.px * 0.014, 0.6, 7); ln(c, [at(0, 0), at(0, 1)], rgba(black, 0.24), w); ln(c, [at(0, 0.5), at(1, 0.5)], rgba(black, 0.14), w);
+      band(c, at, 0.01, 0.1, 'rgba(133,218,248,.52)');
+      band(c, at, 0.76, 0.99, 'rgba(10,23,47,.38)');
+      for (const u of [0.06, 0.94]) ln(c, [at(u, 0.06), at(u, 0.93)], 'rgba(192,226,246,.38)', w);
+      for (let k = 0; k < 4; k++) {
+        const u = 0.08 + noise(i * 13 + k) * 0.79;
+        fl(c, [at(u, 0.05), at(u + 0.085, 0.05), at(u + 0.02, 0.36 + 0.54 * noise(i + k))], 'rgba(150,200,217,.22)');
+      }
+    });
     // Portholes: a rim and a dark glass, set in the side at fixed places.
     const coin = (r, m, n = 10) => ({ V: Array.from({ length: n }, (_, i) => [cos(i / n * tau) * r, sin(i / n * tau) * r, 0]), F: [{ v: Array.from({ length: n }, (_, i) => n - 1 - i), n: [0, 0, -1], m }] }), rim = mats.metal('#d3dade'), pane = mats.paint('#12222e', { spec: 1.2, gloss: 60 }), shine1 = mats.glow('#cfe6f2', { emit: 0.55 });
     const ports = sides.flatMap(s => Array.from({ length: 9 }, (_, i) => { const u = 0.25 + i * 0.066, p = side1(u, 0.54, s, 1.2), a = sub(side1(u + 0.02, 0.54, s), side1(u - 0.02, 0.54, s)), d = sub(side1(u, 0.62, s), side1(u, 0.46, s)); let n = norm(cross(a, d)); if (n[2] * s < 0) n = n.map(x => -x); const X1 = norm(a), Y1 = cross(X1, n), R = [X1[0], Y1[0], -n[0], X1[1], Y1[1], -n[1], X1[2], Y1[2], -n[2]], put = (M, k, dx = 0, dy = 0) => ({ V: M.V.map(v => add(add(p, n, k), app(R, [v[0] + dx, v[1] + dy, 0]))), F: M.F.map(f => ({ ...f, n })) }), fit = M => { const q = M.F[0], w = norm(cross(sub(M.V[q.v[2]], M.V[q.v[0]]), sub(M.V[q.v[1]], M.V[q.v[0]]))); return dot(w, n) < 0 ? { V: M.V, F: [{ ...q, v: [...q.v].reverse() }] } : M; }; return [fit(put(coin(7.2, rim), 0)), fit(put(coin(5, pane), 0.7)), fit(put(coin(1.7, shine1, 6), 1.1, -1.8, 1.8))]; }));
-    const hull = join(...sides.flatMap(s => [strip(0, 0.1, pale, s, 0.6), strip(0.1, 0.24, blue, s, 0, 0, 1, plates), over(strip(0.24, 0.4, orange, s, 0.8), 6), strip(0.4, 0.8, blue, s, 0, 0, 1, plates), strip(0.8, 1, boot, s, 0)]),
+    const hull = join(...sides.flatMap(s => [strip(0, 0.1, pale, s, 0.6), strip(0.1, 0.24, blue, s, 0, 0, 1, plates), over(strip(0.24, 0.4, orange, s, 0.8, 0, 1, fine(15, (c, at, o) => {
+        band(c, at, 0, 0.18, o.ink('#ffd663'));
+        band(c, at, 0.75, 1, o.ink('#ae321a'));
+      })), 6), strip(0.4, 0.8, blue, s, 0, 0, 1, plates), strip(0.8, 1, boot, s, 0)]),
       hull1([0, 0.1, 0.24, 0.4, 0.8, 1].map(v => [side1(1, v, 1), side1(1, v, -1)]), j => [pale, blue, orange, blue, boot][j], { ends: false, closed: false, out: () => [1, 0, 0] }), ...sides.map(s => move(join(lathe([[0, 0], [7, 0], [7, 4], [0, 4]], 8, dark), box(4, 26, 4, dark, [0, -10, 0]), box(22, 4, 4, dark, [0, -22, 0])), { at: add(side1(0.13, 0.3, s, 3), [0, 0, 0]), turn: [s * 0.3, 0, 0] })), ...ports.flat());
     // The deck and the insides of the bulwark.
     const D = [0, 1].map(k => Array.from({ length: nu + 1 }, (_, i) => { const u = i / nu, p = side1(u, 0, k ? 1 : -1); return [p[0], sheer(u) - 15, p[2] * 0.985]; }));
@@ -536,8 +814,13 @@
     const inner = join(...sides.map(s => hull1([0, 1].map(k => Array.from({ length: nu + 1 }, (_, i) => { const u = i / nu, p = side1(u, 0, s, -2); return [p[0], sheer(u) - 16 * k, p[2]]; })), pale, { ends: false, closed: false, out: () => [0, 0, -s] })));
     const hatch = join(box(70, 8, 62, dark, [-130, deckY + 12, 0]), box(56, 6, 48, pale, [-130, deckY + 18, 0]), ...sides.map(s => lathe([[0, 0], [6, 0], [6, 12], [8, 14], [0, 16]], 8, dark)).map((M, i) => move(M, { at: [-270, deckY + 22, sides[i] * 22] })), box(26, 14, 30, steel, [-240, deckY + 26, 0]));
     // Windows round a deckhouse: dark glass with the sky in it, in pale frames.
-    const wins = (n, v0, v1) => fine(14, (c, at, o) => { for (let i = 0; i < n; i++) { const a = (i + 0.12) / n, e = (i + 0.88) / n, q = [at(a, v0), at(e, v0), at(e, v1), at(a, v1)]; shape(c, q); c.fillStyle = fade(c, ...q[0], ...q[3], '#12202c', o.ink('#7fb0cc')); c.fill(); { const g = clamp((o.px - 30) / 30, 0, 1); if (g > 0) ln(c, [at(lerp(a, e, 0.2), v0), at(lerp(a, e, 0.55), v1)], rgba(white, 0.35 * g), clamp(o.px * 0.012, 0.6, 7)); c.strokeStyle = rgba(black, 0.5 * g); c.lineWidth = clamp(o.px * 0.006, 0.5, 7); c.stroke(); } } }, true);
-    const doors = fine(24, (c, at, o) => { for (const u of [0.18, 0.8]) { shape(c, [at(u - 0.05, 0.04), at(u + 0.05, 0.04), at(u + 0.05, 0.8), at(u - 0.05, 0.8)]); c.fillStyle = o.ink('#8fa4b0'); c.fill(); c.strokeStyle = rgba(black, 0.45); c.lineWidth = clamp(o.px * 0.006, 0.5, 7); c.stroke(); } wins(5, 0.5, 0.78)(c, (u, v) => at(0.28 + u * 0.44, v), o); }, true);
+    const wins = (n, v0, v1) => fine(14, (c, at, o) => { for (let i = 0; i < n; i++) { const a = (i + 0.12) / n, e = (i + 0.88) / n, q = [at(a, v0), at(e, v0), at(e, v1), at(a, v1)]; shape(c, q); c.fillStyle = fade(c, ...q[0], ...q[3], tint('#021534', '#fff2b1', portLight), tint('#91c6e7', '#ff9f30', portLight)); c.fill(); { const g = clamp((o.px - 30) / 30, 0, 1); if (g > 0) ln(c, [at(lerp(a, e, 0.2), v0), at(lerp(a, e, 0.55), v1)], rgba(white, 0.35 * g), clamp(o.px * 0.012, 0.6, 7)); c.strokeStyle = rgba(black, 0.5 * g); c.lineWidth = clamp(o.px * 0.006, 0.5, 7); c.stroke(); } } }, true);
+    const doors = fine(24, (c, at, o) => {
+      band(c, at, 0, 0.1, o.ink('#204475'));
+      band(c, at, 0.82, 0.87, o.ink('#ee5429'));
+      for (const u of [0.18, 0.8]) { shape(c, [at(u - 0.05, 0.04), at(u + 0.05, 0.04), at(u + 0.05, 0.8), at(u - 0.05, 0.8)]); c.fillStyle = o.ink('#4e7290'); c.fill(); c.strokeStyle = rgba(black, 0.45); c.lineWidth = clamp(o.px * 0.006, 0.5, 7); c.stroke();
+        for (const v of [0.27, 0.33, 0.39]) ln(c, [at(u - 0.036, v), at(u + 0.036, v)], '#112137', 1);
+      } wins(5, 0.5, 0.78)(c, (u, v) => at(0.28 + u * 0.44, v), o); }, true);
     const y1 = deckY - 1, house = join(block(200, 62, 112, pale, { bevel: 5, sides: { front: { d: doors }, back: { d: doors }, left: { d: wins(4, 0.45, 0.78) } } })), H = move(house, { at: [40, y1 + 31, 0] });
     const wing = join(box(74, 7, 156, pale, [-8, y1 + 66, 0]), box(76, 3, 158, orange, [-8, y1 + 63, 0]));
     const bx = (y, x0, x1, z) => [[x0, y, -z], [x1, y, -z], [x1, y, z], [x0, y, z]], bridge = move(hull1([bx(0, -52, 58, 50), bx(18, -56, 58, 52), bx(46, -46, 56, 49), bx(52, -50, 60, 53), bx(58, -46, 56, 49)], (j, i) => pale, { d: (j, i) => j === 1 ? wins(i % 2 ? 4 : 5, 0.1, 0.9) : undefined }), { at: [0, y1 + 69, 0] });
@@ -550,7 +833,7 @@
     const J0 = [234, deckY + 76, 0], J1 = [398, 222, 0], jib = (() => { const o = 11, at = (u, dy, z) => add(mid(J0, J1, u), [0, dy * (1 - 0.6 * u), z * (1 - 0.6 * u)]), L = [[0, o], [-o, -o], [o, -o]].map(([z, y]) => tube([at(0, y, z), at(1, y, z)], 3, 4, brass)), n = LITE ? 5 : 8, Z = []; for (let i = 0; i < n; i++) for (const [p, q] of [[[o, 0], [-o, -o]], [[o, 0], [-o, o]]]) Z.push(tube([at(i / n, ...p), at((i + 0.5) / n, ...q), at((i + 1) / n, ...p)], 1.7, 4, brass)); return join(...L, ...Z, move(lathe([[0, -5], [10, -5], [10, 5], [0, 5]], 10, dark), { at: J1, turn: [PI / 2, 0, 0] })); })();
     return loose(1.5, join(hull, deckA, inner, hatch, move(gun, { at: [-196, deckY + 4, 0] }), H, wing, bridge, mast, funnel, ...sides.map(s => move(boat(s), { at: [108, y1 + 56, s * 66] })), move(post, { at: [234, deckY - 2, 0] }), jib));
   });
-  const radarBar = lazy(() => join(block(74, 8, 9, mats.paint('#f2f5f6'), { bevel: 1 }), box(70, 3, 10, mats.paint('#ff7a2e'), [0, 0, 0]), box(8, 10, 8, mats.matte('#26303a'), [0, -7, 0])));
+  const radarBar = lazy(() => join(block(74, 8, 9, mats.paint('#f2f5f6'), { bevel: 1 }), box(70, 3, 10, mats.paint('#fa5420'), [0, 0, 0]), box(8, 10, 8, mats.matte('#26303a'), [0, -7, 0])));
   const MASTTOP = [4, deckY + 288, 0];
   function shipItems(items, b, c, P, B, T, place, o = {}) {
     if (!place || without('ship')) return; const R = mul(turn(0, place.yaw, 0), turn(0.022 * sin(T * 1.1), 0, 0.014 * sin(T * 0.83 + 1) + 0.012 * place.speed)), at = add(place.at, [0, 3 * sin(T * 1.3), 0]), W = v => at3(at, R, 1, v), pl = { at, R }, eye = P.pos[1] - at[1];
@@ -562,7 +845,7 @@
     for (const s of sides) for (let i = 0; i < 12; i++) { const at1 = k => { const p = side1(k / 12, 1, s, 7), z = W(p); return [z[0], 1 + 2.5 * sin(k * 1.7 + T * 2), z[2]]; }; L.push(depth.shape([at1(i), at1(i + 1)], z => { if (z.length > 1) line(b, z, rgba('#d8f2f4', 0.7), clamp(9 * P.f / z[0][2], 1, 8)); })); }
     items.push(depth.group(L));
     // The wake: two arms that open behind the bow, churned water astern. It lies on the water, so it goes down with the sea.
-    if (o.speed > 0.01) { const sp = min(1, o.speed); for (const s of sides) for (const [w0, a] of [[0, 0.5], [46, 0.28], [96, 0.16]]) { const q = []; for (let i = 0; i <= 16; i++) { const u = i / 16, z = P.proj(add(place.at, app(turn(0, place.yaw, 0), [-SHIPL * 0.46 + u * 1500 * sp - w0, 1, s * (8 + u * 420 + 7 * sin(i * 1.3 + T * 3))]))); if (z) q.push(z); } for (let i = 1; i < q.length; i++) line(b, [q[i - 1], q[i]], rgba('#e6f6f8', a * sp * (1 - i / 17)), clamp(26 * P.f / q[i][2], 1, 12) * (0.4 + 0.6 * i / 16)); } for (let i = 0; i < some(50); i++) { const u = frac(noise(i) + T * 0.16), q = P.proj(add(place.at, app(turn(0, place.yaw, 0), [SHIPL * 0.5 + u * 900 * sp, 1, (noise(i + 4) - 0.5) * (110 + 130 * u)]))); if (!q) continue; b.fillStyle = rgba('#e6f6f8', 0.42 * sp * (1 - u)); b.beginPath(); b.ellipse(q[0], q[1], 40 * P.f / q[2] * (0.5 + u), 7 * P.f / q[2] * (0.5 + u), 0, 0, tau); b.fill(); } }
+    if (o.speed > 0.01) { const sp = min(1, o.speed); for (const s of sides) for (const [w0, a] of [[0, 0.5], [46, 0.28], [96, 0.16]]) { const q = []; for (let i = 0; i <= 16; i++) { const u = i / 16, z = P.proj(add(place.at, app(turn(0, place.yaw, 0), [-SHIPL * 0.46 + u * 1500 * sp - w0, 1, s * (8 + u * 420 + 7 * sin(i * 1.3 + T * 3))]))); if (z) q.push(z); } for (let i = 1; i < q.length; i++) line(b, [q[i - 1], q[i]], rgba('#e6f6f8', a * sp * (1 - i / 17)), clamp(26 * P.f / q[i][2], 1, 12) * (0.4 + 0.6 * i / 16)); } for (let i = 0; i < some(50); i++) { const u = frac(noise(i) + T * 0.16), q = P.proj(add(place.at, app(turn(0, place.yaw, 0), [SHIPL * 0.5 + u * 900 * sp, 1, (noise(i + 4) - 0.5) * (110 + 130 * u)]))); if (!q) continue; froth(b, q, 88 * P.f / q[2] * (0.5 + u), 29 * P.f / q[2], 0.69 * sp * (1 - u)); } }
     if (o.lamp > 0) dot3(items, P, W(MASTTOP), () => spot(b, P, W(MASTTOP), 90, '#ffe6a0', o.lamp), 40);
     if (o.search > 0) { const sp = W([-34, deckY + 140, 0]), dir = o.aim ? norm(sub(o.aim, sp)) : app(turn(0, place.yaw, 0), norm([-1, -0.05, 0.5 * sin(T * 0.45)])), end = add(sp, dir, o.reach || 1900); cone(c, P, sp, end, 9, 190, '#fff2c8', 0.8 * o.search, T, 12, true); dot3(items, P, sp, () => spot(b, P, sp, 90, '#fff6d8', 0.8 * o.search), 160); }
   }
@@ -574,13 +857,32 @@
   const bot1 = lazy(() => robotRig(1)), bot2 = lazy(() => robotRig(2)), botLook = lazy(() => robotLook());
   const SEAT = lazy(() => bot2().solve(BOTPL, {}).hips), HIPWELD = () => SEAT().at, PIERY = 104;
   // Lattice painted on a girder: two chords, diagonals and the dark between them.
-  const lattice = (n, col = '#5a2410') => fine(5, (c, at, o) => { const w = clamp(o.px * 0.05, 0.7, 7); for (let i = 0; i < n; i++) { const a = i / n, e = (i + 1) / n; if (o.see) { const Q = [at(0, a), at(1, a), at(1, e), at(0, e)], [x0, y0, x1, y1] = o.see; if (Q.every(p => p[0] < x0) || Q.every(p => p[0] > x1) || Q.every(p => p[1] < y0) || Q.every(p => p[1] > y1)) continue; } fl(c, [at(0.2, a + 0.12 / n), at(0.8, a + 0.12 / n), at(0.2, e - 0.12 / n)], rgba(col, 0.75)); fl(c, [at(0.8, a + 0.24 / n), at(0.8, e - 0.05 / n), at(0.28, e - 0.05 / n)], rgba(deep(col, 0.35), 0.75)); if (o.px > 30) ln(c, [at(0.2, e), at(0.8, a + 0.1 / n)], rgba('#ffd0a0', 0.35), w * 0.4); } });
+  const lattice = (n, col = '#271528') => fine(5, (c, at, o) => {
+    strip(c, at, 0.06, 0, 0.12, 1, 'rgba(255,214,132,.66)');
+    strip(c, at, 0.85, 0, 0.95, 1, 'rgba(91,17,7,.58)');
+    const w = clamp(o.px * 0.05, 0.7, 7);
+    for (let i = 0; i < n; i++) { const a = i / n, e = (i + 1) / n; if (o.see) { const Q = [at(0, a), at(1, a), at(1, e), at(0, e)], [x0, y0, x1, y1] = o.see; if (Q.every(p => p[0] < x0) || Q.every(p => p[0] > x1) || Q.every(p => p[1] < y0) || Q.every(p => p[1] > y1)) continue; } fl(c, [at(0.2, a + 0.12 / n), at(0.8, a + 0.12 / n), at(0.2, e - 0.12 / n)], rgba(col, 0.75)); fl(c, [at(0.8, a + 0.24 / n), at(0.8, e - 0.05 / n), at(0.28, e - 0.05 / n)], rgba(deep(col, 0.35), 0.75)); if (o.px > 33) {
+        band(c, at, a, a + 0.066 / n, 'rgba(41,26,33,.61)');
+        band(c, at, a + 0.038 / n, a + 0.065 / n, 'rgba(255,220,148,.86)');
+        for (const x of [0.12, 0.88]) hatch(c, at, x, a + 0.064 / n, 0.056, 0.035 / n, 'rgba(255,244,189,.85)');
+      }
+      if (o.px > 30) ln(c, [at(0.2, e), at(0.8, a + 0.1 / n)], rgba('#ffd0a0', 0.35), w * 0.4); } });
   const hazard = fine(30, (c, at, o) => { const n = 12; for (let i = 0; i < n; i++) { fl(c, [at((i + 0.1) / n, 0.1), at((i + 0.5) / n, 0.1), at((i + 0.9) / n, 0.9), at((i + 0.5) / n, 0.9)], 'rgba(30,26,24,.8)'); } });
   const girder = (w, h, d, m, at, n, axis = 'y') => { const L = { d: axis === 'y' ? lattice(n) : (c, p, o) => lattice(n)(c, (u, v) => p(v, u), { ...o, px: o.px * h / max(w, d) }) }; return box(w, h, d, m, at, null, { bevel: 2, sides: axis === 'x' ? { front: L, back: L } : axis === 'z' ? { left: L, right: L } : { front: L, back: L, left: L, right: L } }); };
+  function tideLine(c, at, o) {
+    band(c, at, 0, 0.13, 'rgba(7,39,49,.53)');
+    band(c, at, 0.91, 1, 'rgba(54,33,39,.36)');
+    band(c, at, 0.92, 0.95, o.ink('#ecb966', 0.9));
+    if (o.px < 55) return;
+    for (let j = 0; j < (LITE ? 16 : 34); j++) {
+      const x = 0.05 + 0.9 * noise(j + 42), y = 0.055 + 0.21 * noise(j + 17);
+      hatch(c, at, x, y, 0.012 + noise(j) * 0.026, 0.037, j % 3 ? 'rgba(226,249,189,.34)' : 'rgba(29,31,26,.48)');
+    }
+  }
   const dockParts = lazy(() => {
-    const steel = mats.paint('#e0762e', { spec: 0.35 }), con = mats.matte('#a8a298', { wrap: 0.3 }), conD = mats.matte('#7f7a76', { wrap: 0.3 }), dark = mats.matte('#2c2c32'), grate = mats.matte('#6a7076'), pale = mats.paint('#e6e2d6'), yel = mats.paint('#f2b632'), iron = ironM(), brass = brassM(), wood = mats.matte('#8a6040');
+    const steel = mats.paint('#ed571f', { spec: 0.48 }), con = mats.matte('#a8a298', { wrap: 0.3 }), conD = mats.matte('#7f7a76', { wrap: 0.3 }), dark = mats.matte('#2c2c32'), grate = mats.matte('#6a7076'), pale = mats.paint('#e6e2d6'), yel = mats.paint('#f2b632'), iron = ironM(), brass = brassM(), wood = mats.matte('#8a6040');
     // Concrete with its joints, a tide line and weed below it.
-    const conc = seed => fine(30, (c, at, o) => { const w = clamp(o.px * 0.003, 0.7, 7); for (let i = 1; i < 8; i++) ln(c, [at(i / 8, 0), at(i / 8, 1)], rgba(black, 0.28), w); ln(c, [at(0, 0.62), at(1, 0.62)], rgba(black, 0.22), w); fl(c, [at(0, 0), at(1, 0), at(1, 0.24), at(0, 0.3)], 'rgba(40,58,44,.6)'); for (let i = 0; i < 7; i++) { const u = noise(seed + i); fl(c, [at(u, 0.98), at(u + 0.012, 0.98), at(u + 0.007, 0.35)], 'rgba(90,52,30,.35)'); } });
+    const conc = seed => fine(30, (c, at, o) => { const w = clamp(o.px * 0.003, 0.7, 7); for (let i = 1; i < 8; i++) ln(c, [at(i / 8, 0), at(i / 8, 1)], rgba(black, 0.28), w); ln(c, [at(0, 0.62), at(1, 0.62)], rgba(black, 0.22), w); fl(c, [at(0, 0), at(1, 0), at(1, 0.24), at(0, 0.3)], 'rgba(40,58,44,.6)'); tideLine(c, at, o); for (let i = 0; i < 7; i++) { const u = 0.98 * noise(seed + i); fl(c, [at(u, 0.98), at(u + 0.012, 0.98), at(u + 0.007, 0.35)], 'rgba(90,52,30,.35)'); } });
     const topD = fine(30, (c, at, o) => { const w = clamp(o.px * 0.003, 0.7, 7); for (let i = 1; i < 9; i++) ln(c, [at(0, i / 9), at(1, i / 9)], rgba(black, 0.22), w); ln(c, [at(0.5, 0), at(0.5, 1)], rgba(black, 0.18), w); for (const u of [0.05, 0.95]) ln(c, [at(u, 0), at(u, 1)], rgba('#f2b632', 0.75), clamp(o.px * 0.02, 1, 7)); });
     const pier = (x, z0, z1, seed) => { const cd = { d: conc(seed) }, W = 230, L = z1 - z0; return join(box(W, PIERY + 4, L, con, [x, PIERY / 2 - 1, (z0 + z1) / 2], null, { bevel: 5, sides: { front: cd, back: cd, left: cd, right: cd, top: { d: topD } } }), ...Array.from({ length: LITE ? 3 : 5 }, (_, i) => { const z = lerp(z0 + 70, z1 - 90, i / (LITE ? 2 : 4)); return join(...sides.map(s => move(lathe([[9, -7], [26, -7], [26, 7], [9, 7]], 12, dark), { at: [x + s * (W / 2 + 8), 62, z], turn: [0, 0, PI / 2] })), move(lathe([[0, 0], [13, 0], [9, 8], [9, 20], [16, 24], [16, 30], [0, 32]], 9, iron), { at: [x - sign1(x) * 92, PIERY, z + 60] })); })); };
     const piers = sides.map(s => pier(s * 470, -760, 420, s + 5)), back = box(1200, PIERY + 14, 260, conD, [0, PIERY / 2 + 3, 500], null, { bevel: 5, sides: { front: { d: conc(9) }, top: { d: topD } } });
@@ -615,7 +917,7 @@
     const dusk = 0.25 + 0.75 * (1 - rise(S.el, 2, 12)); for (const [x, y, z] of [[-400, PIERY + 640, -190], [400, PIERY + 640, -190], [-400, PIERY + 1010, -190], [400, PIERY + 1010, -190], [-560, PIERY + 150, -700], [560, PIERY + 150, -700]]) { const p = dockAt([x, y, z]); if (y < 300) wire(items, b, P, dockAt([x, PIERY, z]), p, '#2c2a30', 7, 1); dot3(items, P, p, () => { const q = P.proj(p); if (!q || q[2] < 30) return; disc(b, q[0], q[1], max(1.2, 11 * P.f / q[2]), '#fff2cc'); spot(b, P, p, 150, '#ffd08a', 0.6 * dusk * clamp((q[2] - 30) / 120, 0, 1)); }, 30); }
   }
   // The quay below the gap in the crater, where the steel ends up: a stone deck with the mould on its hinge at the edge.
-  const quayMesh = lazy(() => { const con = mats.matte('#a39a90', { wrap: 0.3 }), dark = mats.matte('#2c2c32'), iron = ironM(), d = (c, at, o) => { courses(3)(c, at, o); if (o.px * DET < 30) return; shape(c, [at(0, 0), at(1, 0), at(1, 0.22), at(0, 0.26)]); c.fillStyle = 'rgba(40,58,44,.6)'; c.fill(); }, n = LITE ? 4 : 6, W = 1320 / n, sd = { d }, t = (c, at, o) => slabs(5)(c, at, o); return join(...Array.from({ length: n }, (_, i) => box(300, 136, W, con, [2470, 64, -660 + W * (i + 0.5)], null, { bevel: 4, sides: { right: sd, front: sd, back: sd, top: { d: t } } })), ...[-560, -330, 330, 560].map(z => move(lathe([[0, 0], [15, 0], [11, 10], [11, 24], [19, 28], [19, 35], [0, 38]], 9, iron), { at: [2590, 132, z] })), ...[-440, 440].map(z => move(lathe([[10, -8], [30, -8], [30, 8], [10, 8]], 12, dark), { at: [2628, 80, z], turn: [0, 0, PI / 2] }))); });
+  const quayMesh = lazy(() => { const con = mats.matte('#a39a90', { wrap: 0.3 }), dark = mats.matte('#2c2c32'), iron = ironM(), d = (c, at, o) => { courses(3)(c, at, o); if (o.px * DET < 30) return; shape(c, [at(0, 0), at(1, 0), at(1, 0.22), at(0, 0.26)]); c.fillStyle = 'rgba(40,58,44,.6)'; c.fill(); tideLine(c, at, o); }, n = LITE ? 4 : 6, W = 1320 / n, sd = { d }, t = (c, at, o) => slabs(5)(c, at, o); return join(...Array.from({ length: n }, (_, i) => box(300, 136, W, con, [2470, 64, -660 + W * (i + 0.5)], null, { bevel: 4, sides: { right: sd, front: sd, back: sd, top: { d: t } } })), ...[-560, -330, 330, 560].map(z => move(lathe([[0, 0], [15, 0], [11, 10], [11, 24], [19, 28], [19, 35], [0, 38]], 9, iron), { at: [2590, 132, z] })), ...[-440, 440].map(z => move(lathe([[10, -8], [30, -8], [30, 8], [10, 8]], 12, dark), { at: [2628, 80, z], turn: [0, 0, PI / 2] }))); });
 
   // ================= Black Magma's machine: an iron hulk with a furnace in its chest, a horned mask and a jaw of spikes. =================
   const yawTo = v => { let best = 0, k = -9; for (let i = 0; i < 720; i++) { const y = i * deg / 2, d = dot(app(turn(0, y, 0), [0, 0, -1]), v); if (d > k) { k = d; best = y; } } return best; };
@@ -626,7 +928,27 @@
   function heat(m, k, cold, metal = 0.5) { m.c = lin3(k < 0.4 ? tint(cold, '#e2441a', k / 0.4) : hotCol(k)); m.emit = clamp(k * 1.35, 0, 1); m.metal = lerp(metal, 0.08, min(1, k * 1.6)); m.spec = lerp(1, 0.2, min(1, k)); }
   // Plates with worn seams; as the iron heats the seams and the middles of some plates glow first.
   let HK = 0;
-  const plating = seed => fine(16, (c, at, o) => { const w = clamp(o.px * 0.014, 0.7, 7), h = clamp(HK * 1.5 - 0.5 * noise(seed + 9), 0, 1); ln(c, [at(0.02, 0), at(0.02, 1)], rgba(black, 0.5), w * 1.4); ln(c, [at(0, 0.03), at(1, 0.03)], rgba(black, 0.5), w * 1.4); ln(c, [at(0.05, 0.03), at(0.05, 0.97)], rgba(white, 0.14), w); if (noise(seed) > 0.45) ln(c, [at(0.02, 0.55), at(1, 0.55)], rgba(black, 0.36), w); studs([[0.12, 0.14], [0.88, 0.14], [0.12, 0.88], [0.88, 0.88]], 0.03)(c, at, o); if (h > 0.03) { const m = at(0.5, 0.5), e = at(0.5, 0.95), r = max(4, hypot(m[0] - e[0], m[1] - e[1]) * 1.5), g = paper(c).createRadialGradient(m[0], m[1], 0, m[0], m[1], r), k = h * (0.25 + 0.75 * noise(seed + 5)); g.addColorStop(0, rgba('#ffd860', 0.85 * k)); g.addColorStop(0.5, rgba('#ff7a1e', 0.55 * k)); g.addColorStop(1, rgba('#ff5010', 0)); fl(c, [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], g); ln(c, [at(0.02, 1), at(0.02, 0.03), at(1, 0.03)], rgba('#fff0a8', h), w * 2.6); } if (noise(seed + 1) > 0.4) { const u = 0.2 + 0.6 * noise(seed + 2); fl(c, [at(u - 0.05, 0.95), at(u + 0.08, 0.95), at(u + 0.02, 0.2 + 0.4 * noise(seed + 3))], 'rgba(140,72,36,.4)'); } });
+  // The furnace has a colder, blued skin. Scale flakes back from each hot
+  // seam in a pattern fixed to that plate, even while the arm is turning.
+  function fireScale(c, at, o, seed, heat1, w) {
+    band(c, at, 0.77, 1, 'rgba(3,16,37,.23)');
+    band(c, at, 0.76, 0.78, 'rgba(194,234,255,.25)');
+    const a = 0.32 + noise(seed + 6) * 0.34;
+    if (heat1 > 0.01 && noise(seed + 3) > 0.32) {
+      const seam = [at(a - 0.14, 0.03), at(a + 0.07, 0.25), at(a, 0.38), at(a + 0.21, 0.58), at(a + 0.11, 0.69), at(a + 0.26, 1)];
+      ln(c, seam, rgba('#fd4810', heat1 * 0.64), w * 5.5);
+      ln(c, seam, rgba('#fff898', heat1), w * 1.36);
+      if (!LITE) ln(c, [seam[2], at(a - 0.18, 0.5), at(a - 0.14, 0.58), at(a - 0.27, 0.71)], rgba('#ffdf65', heat1), w);
+    }
+    if (LITE || o.px < 52) return;
+    for (let j = 0; j < 4; j++) {
+      const u = 0.05 + 0.72 * noise(j + seed * 17), v = 0.24 + noise(seed + j * 7) * 0.59;
+      fl(c, [at(u, v), at(u + 0.16, v - 0.17), at(u + 0.06, v - 0.04)], 'rgba(189,209,224,.16)');
+    }
+  }
+  const plating = seed => fine(16, (c, at, o) => { const w = clamp(o.px * 0.014, 0.7, 7), h = clamp(HK * 1.5 - 0.5 * noise(seed + 9), 0, 1);
+    fireScale(c, at, o, seed, h, w);
+    ln(c, [at(0.02, 0), at(0.02, 1)], rgba(black, 0.5), w * 1.4); ln(c, [at(0, 0.03), at(1, 0.03)], rgba(black, 0.5), w * 1.4); ln(c, [at(0.05, 0.03), at(0.05, 0.97)], rgba(white, 0.14), w); if (noise(seed) > 0.45) ln(c, [at(0.02, 0.55), at(1, 0.55)], rgba(black, 0.36), w); studs([[0.12, 0.14], [0.88, 0.14], [0.12, 0.88], [0.88, 0.88]], 0.03)(c, at, o); if (h > 0.03) { const m = at(0.5, 0.5), e = at(0.5, 0.95), r = max(4, hypot(m[0] - e[0], m[1] - e[1]) * 1.5), g = paper(c).createRadialGradient(m[0], m[1], 0, m[0], m[1], r), k = h * (0.25 + 0.75 * noise(seed + 5)); g.addColorStop(0, rgba('#ffd860', 0.85 * k)); g.addColorStop(0.5, rgba('#ff7a1e', 0.55 * k)); g.addColorStop(1, rgba('#ff5010', 0)); fl(c, [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], g); ln(c, [at(0.02, 1), at(0.02, 0.03), at(1, 0.03)], rgba('#fff0a8', h), w * 2.6); } if (noise(seed + 1) > 0.4) { const u = 0.2 + 0.6 * noise(seed + 2); fl(c, [at(u - 0.05, 0.95), at(u + 0.08, 0.95), at(u + 0.02, 0.2 + 0.4 * noise(seed + 3))], 'rgba(140,72,36,.4)'); } });
   const spike = (r, h, m, at, turn1) => move(lathe0([[r, 0], [r * 0.55, h * 0.55], [0, h]], 6, m), { at, turn: turn1 });
   const monBody = lazy(() => {
     const N = 16, prof = [[180, -60], [236, 40], [272, 170], [286, 290], [268, 400], [206, 486], [120, 520]], P1 = [];
@@ -645,12 +967,29 @@
     return [loose(6, join(...P1)), loose(1, FURN), ...[PAD[-1], PAD[1], BACK].map(q => loose(5, join(...q)))];
   });
   // The mask: made corner by corner, brow heavy over two slanted eyes, cheeks that narrow to a snout.
+  const visor = fine(14, (c, at) => {
+    band(c, at, 0.1, 0.9, '#ff4712');
+    band(c, at, 0.26, 0.74, '#ff9319');
+    hatch(c, at, 0.5, 0.5, 0.47, 0.31, '#ffdf54');
+    hatch(c, at, 0.5, 0.5, 0.16, 0.48, '#ffffd0');
+    for (const u of [0.12, 0.18, 0.82, 0.88]) strip(c, at, u - 0.014, 0, u + 0.014, 1, 'rgba(74,10,8,.53)');
+  }, true);
   const monHead = lazy(() => {
     const ringAt = (z, w, h, y, k = 0.6) => [[-w * k, y + h], [w * k, y + h], [w, y + h * 0.45], [w * 0.92, y - h * 0.35], [w * k * 0.9, y - h * 0.7], [-w * k * 0.9, y - h * 0.7], [-w * 0.92, y - h * 0.35], [-w, y + h * 0.45]].map(p => [p[0], p[1], z]);
     const skull = hull1([ringAt(120, 96, 100, 6), ringAt(40, 138, 122, 6), ringAt(-60, 132, 112, 0), ringAt(-140, 92, 74, -14), ringAt(-172, 60, 46, -20)], HOTA, { d: (j, i) => plating(j * 8 + i) });
-    const brow = sides.map(s => solid([[s * 6, 44, -176], [s * 142, 92, -78], [s * 148, 62, -80], [s * 6, 12, -186], [s * 8, 58, -120], [s * 120, 104, -40], [s * 128, 74, -30], [s * 8, 20, -110]], [{ v: [0, 1, 2, 3], m: RUST }, { v: [0, 1, 5, 4], m: RUST }, { v: [3, 2, 6, 7], m: RUST }, { v: [1, 5, 6, 2], m: RUST }]));
-    const eyes = sides.map(s => over(solid([[s * 30, -2, -200], [s * 126, 40, -130], [s * 132, 10, -128], [s * 42, -26, -194], [s * 60, 6, -60]], [{ v: [0, 1, 2, 3], m: EYE }, { v: [3, 2, 4], m: RUST }, { v: [1, 4, 2], m: RUST }, { v: [0, 3, 4], m: RUST }]), 40));
+    const brow = sides.map(s => solid([[s * 6, 44, -176], [s * 142, 92, -78], [s * 148, 62, -80], [s * 6, 12, -186], [s * 8, 58, -120], [s * 120, 104, -40], [s * 128, 74, -30], [s * 8, 20, -110]], [{ v: [0, 1, 2, 3], m: RUST,
+      d: fine(22, (c, at, o) => {
+        band(c, at, 0.08, 0.92, 'rgba(27,16,25,.62)');
+        trim(c, at, o, 0.38, 0.24);
+        for (const u of [0.12, 0.88]) hatch(c, at, u, 0.5, 0.05, 0.29, '#ffdb8b');
+      }, true) }, { v: [0, 1, 5, 4], m: RUST }, { v: [3, 2, 6, 7], m: RUST }, { v: [1, 5, 6, 2], m: RUST }]));
+    const eyes = sides.map(s => over(solid([[s * 30, -2, -200], [s * 126, 40, -130], [s * 132, 10, -128], [s * 42, -26, -194], [s * 60, 6, -60]], [{ v: [0, 1, 2, 3], m: EYE, d: visor }, { v: [3, 2, 4], m: RUST }, { v: [1, 4, 2], m: RUST }, { v: [0, 3, 4], m: RUST }]), 40));
     const horns = sides.map(s => tube([[s * 112, 66, 20], [s * 196, 96, 10], [s * 250, 176, -14], [s * 236, 282, -60]], t => 40 * (1 - t * 0.9) + 2, 9, RUST));
+    for (const horn of horns) skin(horn, fine(27, (c, at, o) => {
+      trim(c, at, o, 0.12, 0.12);
+      band(c, at, 0.29, 0.32, o.ink('#ffd88c'));
+      strip(c, at, 0.08, 0, 0.19, 1, 'rgba(138,26,10,.47)');
+    }));
     const teeth = []; for (let i = 0; i < 7; i++) { const u = i / 6 - 0.5; teeth.push(spike(13, 46 + 14 * (i % 2), mats.metal('#d8cfc0', { metal: 0.3 }), [u * 150, -56, -150 + 90 * u * u * 2], [PI, 0, 0])); }
     const vents = sides.map(s => over(solid([[s * 134, 30, -40], [s * 137, 30, 20], [s * 134, -20, 20], [s * 130, -20, -40], [0, 0, 0]], [{ v: [0, 1, 2, 3], m: HOTB, d: fine(14, details.vent(0.05, 0.1, 0.95, 0.9, 5, '#ff7a24')) }]), 8));
     return loose(1.5, join(skull, ...brow, ...eyes, ...horns, ...teeth, ...vents));
@@ -668,10 +1007,27 @@
     return { place: { at: [MON[0] - 190 * lean + 120 * back + 220 * fall, y, MON[2]], R, scale: MS }, reach: rise(T, M2.roar, M2.reach + 1.6) * (1 - rise(T, M2.stop, M2.stop + 2)), shield: rise(T, M2.stop, M2.stop + 2.4) * (1 - 0.6 * rise(T, 90, M2.fall + 1)), roar: hold(T, M2.up - 1, M2.up, M2.roar + 1, M2.reach) + rise(T, 86, 88), burn: rise(T, 81.5, 92), fall, on: T > M2.rise && T < M2.gone + 1, up };
   }
   const monsterHit = T => { const m = monsterAt(clamp(T, M2.up, M2.gone)); return at3(m.place.at, m.place.R, MS, [0, 300, -226]); };
+  // A translucent backwash under the white lip. Reuse it at the waterline
+  // and along the wake, varying the width and the spray with the swell.
+  const spindrift = lazy(() => texture(240, 104, c => {
+    for (let i = 0; i < 450; i++) {
+      const x = noise(i * 3) * 2 - 1, r = 1 - x * x;
+      const y = 68 + sin(x * 12) * 3 - r * (noise(i * 3 + 1) ** 3 * 54 - 10);
+      c.fillStyle = i < 88 ? 'rgba(67,205,208,.27)' : i < 175 ? 'rgba(159,240,235,.61)' : 'rgba(245,255,248,.91)';
+      const w = (i < 175 ? 16 : 3) * noise(i * 3 + 2) * r + 0.65;
+      c.beginPath(); c.ellipse(120 + x * 114, i < 175 ? 71 + r * (noise(i) * 16 - 10) : y, w * 1.5, w * 0.62, -0.17, 0, tau); c.fill();
+    }
+  }));
+  function froth(c, p, r, h, a) {
+    if (r < 1 || a < 0.015) return;
+    const g = c.globalAlpha; c.globalAlpha *= a;
+    c.drawImage(spindrift(), p[0] - r, p[1] - h * 0.7, r * 2, h);
+    c.globalAlpha = g;
+  }
   function monsterItems(items, b, c, P, B, T, way) {
     const close = nearest(way, [MON[0], 500, MON[2]]) < 2200;
     const m = monsterAt(T); if (!m.on || without('monster')) return m; const { at, R } = m.place;
-    HK = m.burn; heat(HOTA, 0.4 * m.burn, '#5e5e6a'); heat(HOTB, 0.27 * m.burn, '#4e4e5a'); heat(RUST, 0.34 * m.burn, '#96603e', 0.3);
+    HK = m.burn; heat(HOTA, 0.4 * m.burn, '#3c506a'); heat(HOTB, 0.27 * m.burn, '#28344c'); heat(RUST, 0.34 * m.burn, '#ad5c2d', 0.3);
     const parts = monBody().map(M => ({ M, pl: m.place })), hp = at3(at, R, MS, [0, 574, -120]), HR = mul(R, turn(0.16 - 0.3 * m.roar + 0.05 * sin(T * 1.3), 0.14 * sin(T * 0.7), 0.05 * sin(T * 0.9)));
     parts.push({ M: monHead(), pl: { at: hp, R: HR, scale: MS } }, { M: monJaw(), pl: { at: at3(hp, HR, MS, [0, -58, 0]), R: mul(HR, turn(-(0.1 + 0.52 * m.roar), 0, 0)), scale: MS } });
     const nearS = app(R, [1, 0, 0])[2] < 0 ? 1 : -1;
@@ -687,7 +1043,14 @@
         // All of it lies in one place before the machine, so no run of water jumps behind it and back.
         if (runs.length) items.push({ last: true, ...depth.spot(P, atSea(P, at3(at, R, MS, [0, 330, 0]), 900), () => { for (const f of runs) f(); }) }); }
       // Surf round its waist.
-      if (wl) { const foam = 1 - m.fall; for (let i = 0; i < 26; i++) { const a = i / 26 * tau, q = P.proj([at[0] + cos(a) * 500, 4, at[2] + sin(a) * 440]); if (!q) continue; dot3(items, P, [at[0] + cos(a) * 500, 4, at[2] + sin(a) * 440], () => { const r = (60 + 26 * sin(T * 2.3 + i * 1.9)) * P.f / q[2]; b.fillStyle = rgba('#eefafb', 0.7 * foam); b.beginPath(); b.ellipse(q[0], q[1], r, r * 0.3, 0, 0, tau); b.fill(); }, 40); } } if (wl) for (let j = 0; j < 4; j++) { const u = frac(T * 0.32 + j / 4); space.ringOn(b, P, at[0], at[2], 520 + 420 * u, rgba('#e6f8fa', 0.75 * (1 - u) * min(1, u * 7) * (1 - m.fall)), clamp(30 * P.f / wl[2] * (1 - u * 0.6), 1, 16), 2, 36); }
+      if (wl) for (let i = 0; i < 26; i++) {
+        const a = i / 26 * tau, swell = sin(T * 2.3 + i * 1.9);
+        const foot = [at[0] + cos(a) * (488 + 24 * swell), 4, at[2] + sin(a) * (430 + 24 * swell)];
+        const q = P.proj(foot); if (!q) continue;
+        const k = P.f / q[2];
+        dot3(items, P, foot, () => froth(b, q, (135 + 20 * swell) * k, (86 + 40 * swell) * k, (1 - m.fall) * m.up), 40);
+      }
+      if (wl) for (let j = 0; j < 4; j++) { const u = frac(T * 0.32 + j / 4); space.ringOn(b, P, at[0], at[2], 520 + 420 * u, rgba('#e6f8fa', 0.52 * (1 - u) * min(1, u * 7) * (1 - m.fall)), clamp(16 * P.f / wl[2] * (1 - u * 0.6), 1, 16), 2, 36); }
     // Smoke from the stacks.
     for (let k = 0; k < 3; k++) for (let i = 0; i < (LITE ? 3 : 5); i++) { const t = frac(T * 0.16 + i / 5 + k * 0.13), p = add(at3(at, R, MS, [(k - 1) * 135, 740 + 70 * (k === 1), 215]), [120 * t, 620 * t, 60 * t * sin(k)]), q = P.proj(p); if (q && p[1] > 0) dot3(items, P, p, () => billow(b, smokes()[i % 2], q[0], q[1], (70 + 240 * t) * P.f / q[2], 0.75 * m.up * (1 - m.fall) * min(1, t * 6) * (1 - t), i + t), 10); }
     return m;
@@ -716,7 +1079,7 @@
   }
   // ---- The anvil that takes the key, and the key itself: x from its middle, y up from the tip of the blade, front at -z. ----
   const KEYH = 545, KS = 0.55, SLOT = FL + 184, outline = pts => pts.map(([x, y]) => [x - 120, KEYH - y]);
-  const anvilMesh = lazy(() => { const iron = mats.metal('#5c5a64', { metal: 0.55, spec: 1.2 }), wood = mats.matte('#7a5236'), brass = brassM(), dark = mats.matte('#141216'), stone = mats.matte('#a99c90');
+  const anvilMesh = lazy(() => { const iron = mats.metal('#455678', { metal: 0.55, spec: 1.2 }), wood = mats.matte('#7a5236'), brass = brassM(), dark = mats.matte('#141216'), stone = mats.matte('#a99c90');
     return join(lathe([[190, 0], [190, 14], [150, 18]], 20, stone, { hard: true }), skin(lathe([[118, 14], [110, 58], [0, 58]], 16, wood, { hard: true }), i => fine(14, (c, at, o) => { for (const u of [0.3, 0.7]) ln(c, [at(u, 0), at(u + 0.04, 1)], rgba(black, 0.35), clamp(o.px * 0.03, 0.7, 7)); })), ...[24, 44].map(y => over(tube(Array.from({ length: 16 }, (_, i) => [cos(i / 16 * tau) * 118, y, sin(i / 16 * tau) * 118]), 5, 5, iron, { closed: true }), 8)),
       move(plate([[-74, 0], [74, 0], [64, 20], [36, 32], [34, 60], [84, 82], [92, 122], [-70, 122], [-130, 114], [-176, 104], [-130, 88], [-70, 78], [-36, 58], [-38, 32], [-64, 20]], 104, iron, { bevel: 6 }), { at: [0, 58, 0], turn: [0, PI / 2, 0] }), over(box(66, 8, 116, brass, [0, 183, 0], null, { bevel: 2 }), 30), over(box(18, 3, 78, dark, [0, 188, 0], null, { bevel: 0.5 }), 44)); });
   // The key is a solid, front and back, built on the points of its own drawing (keys/vector-keys.js, a box 240 x 545).
@@ -724,7 +1087,7 @@
   const KLOOK = { sun: { ...mats.metal('#ffd250', { metal: 0.45 }) }, ray: { ...mats.metal('#ffd04f', { metal: 0.3 }) }, m0: { ...mats.paint('#efe6ca') }, m1: { ...mats.paint('#efe6ca') }, m2: { ...mats.paint('#efe6ca') }, core: { ...mats.metal('#ffd04f', { metal: 0.4 }) } };
   const lightKey = (marks, rays) => { [RED, YEL, BLU].forEach((col, i) => { const m = KLOOK['m' + i], k = marks[i]; m.c = lin3(tint('#efe6ca', col, k)); m.emit = 0.9 * k; }); KLOOK.ray.emit = 0.85 * rays; KLOOK.ray.c = lin3(tint('#ffd04f', '#ffe890', rays)); KLOOK.sun.emit = 0.6 * rays; };
   const keyMesh = lazy(() => {
-    const silver = mats.metal('#d4d8d9', { metal: 0.5 }), edge = mats.metal('#5b6165', { metal: 0.4 }), enamel = mats.paint('#b8573a', { spec: 0.5 }), well = mats.paint('#5d2b1c'), neck = mats.metal('#8d9395'), goldM = mats.metal('#e9bd4c', { metal: 0.5 }), groove = mats.matte('#7d5510'), hi = mats.paint('#ffeeb0'), dark = mats.matte('#2b2412'), n = LITE ? 2 : 4, K = ([x, y], z) => [x - 120, KEYH - y, z];
+    const silver = mats.metal('#d4d8d9', { metal: 0.5 }), edge = mats.metal('#5b6165', { metal: 0.4 }), enamel = mats.paint('#c4361a', { spec: 0.93, gloss: 33 }), well = mats.paint('#5d2b1c'), neck = mats.metal('#8d9395'), goldM = mats.metal('#e9bd4c', { metal: 0.5 }), groove = mats.matte('#7d5510'), hi = mats.paint('#ffeeb0'), dark = mats.matte('#2b2412'), n = LITE ? 2 : 4, K = ([x, y], z) => [x - 120, KEYH - y, z];
     const path = [...bend([112, 14], [120, 6], [128, 14], n), ...bend([232, 236], [236, 252], [220, 252], n), ...bend([20, 252], [4, 252], [8, 236], n)], about = k => path.map(([x, y]) => [120 + (x - 120) * k, 132 + (y - 132) * k]), N = path.length, parts = [];
     // Both faces: a bevelled silver frame round a sunk field of enamel.
     for (const s of sides) { // -1 is the front
@@ -777,16 +1140,75 @@
   const CAST = { k: 0, v: 0, out: 0, in: 0 }; // heat, how full, whether the part has left
   const cavity = [[-0.38, -0.055], [-0.12, -0.055], [-0.12, -0.118], [0.12, -0.118], [0.12, -0.055], [0.38, -0.055], [0.38, 0.055], [0.12, 0.055], [0.12, 0.118], [-0.12, 0.118], [-0.12, 0.055], [-0.38, 0.055]];
   const mouldMesh = lazy(() => { const sand = mats.matte('#7d6a5c'), iron = ironM(), brass = brassM(), W = 320, D = 560, H = 104;
-    const top = (c, at, o) => { const P2 = cavity.map(([u, v]) => at(0.5 + v * 1.45, 0.5 + u)), w4 = 1.1 * clamp(o.px * 0.004, 0.6, 7); for (let i = 0; i < 40; i++) { const p = at(noise(i), noise(i + 9)); fl(c, FOUR.map(d => [p[0] + d[0] * w4, p[1] + d[1] * w4]), rgba(i % 2 ? black : '#ffe0b8', 0.25)); } layer1(c);
+    const top = (c, at, o) => { for (const a of [0.015, 0.911]) {
+        const frame = (u, v) => at(u, a + v * 0.074);
+        trim(c, frame, o, 0, 1);
+        band(c, frame, 0.13, 0.87, o.ink('#1f2335'));
+        for (let j = 0; j < 10; j++) {
+          const x = (j + 0.1) / 10;
+          fl(c, [frame(x, 0.14), frame(x + 0.046, 0.14), frame(x + 0.079, 0.86), frame(x + 0.033, 0.86)], o.ink('#ffab3c'));
+        }
+      }
+      const P2 = cavity.map(([u, v]) => at(0.5 + v * 1.45, 0.5 + u)), w4 = 1.1 * clamp(o.px * 0.004, 0.6, 7); for (let i = 0; i < 40; i++) { const p = at(noise(i), noise(i + 9)); fl(c, FOUR.map(d => [p[0] + d[0] * w4, p[1] + d[1] * w4]), rgba(i % 2 ? black : '#ffe0b8', 0.25)); } layer1(c);
       const gate = [at(0, 0.485), at(0.24, 0.47), at(0.24, 0.53), at(0, 0.515)]; for (const q of [P2, gate]) { shape(c, q); c.fillStyle = '#1c1416'; c.fill(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = clamp(o.px * 0.012, 1, 7); c.stroke(); }
       if (CAST.in > 0) { shape(c, P2); c.fillStyle = rgba(hotSteel(0.77), CAST.in); c.fill(); }
       if (CAST.v > 0.01 && !CAST.out) { const m = at(0.5, 0.5), e = at(0.5, 0.9), r = max(8, hypot(m[0] - e[0], m[1] - e[1])), g = c.createRadialGradient(m[0], m[1], 0, m[0], m[1], r * 1.1), k = CAST.k; g.addColorStop(0, tint('#c02a10', '#fffbe4', k)); g.addColorStop(0.5, tint('#a02410', '#ffd060', k)); g.addColorStop(1, tint('#80200e', '#ff8a24', k)); c.save(); shape(c, P2); c.clip(); c.globalAlpha *= min(1, CAST.v * 2); c.fillStyle = g; const s = clamp(CAST.v * 1.2, 0, 1); c.beginPath(); const e1 = at(1, 0.5), rx = hypot(e1[0] - m[0], e1[1] - m[1]); c.ellipse(m[0], m[1], max(1, r * 1.5 * s + rx * 0.4 * s), max(1, r * 1.5 * s), 0, 0, tau); c.fill(); c.restore(); if (CAST.v > 0.2) { shape(c, P2); c.strokeStyle = rgba('#ffd890', 0.7 * CAST.v * k); c.lineWidth = clamp(o.px * 0.008, 1, 7); c.stroke(); } { const ga = rise(CAST.v, 0.01, 0.15) * (1 - rise(CAST.v, 0.8, 1)); if (ga > 0) { shape(c, gate); c.fillStyle = rgba('#ffc650', ga); c.fill(); } } } };
-    const sideD = fine(20, (c, at, o) => { for (const v of [0.2, 0.8]) ln(c, [at(0, v), at(1, v)], rgba(black, 0.4), clamp(o.px * 0.02, 1, 7)); studs(Array.from({ length: 9 }, (_, i) => [(i + 0.5) / 9, 0.5]), 0.014)(c, at, o); }), sd = { m: iron, d: sideD };
+    const sideD = fine(20, (c, at, o) => {
+      band(c, at, 0.02, 0.15, o.ink('#163355'));
+      band(c, at, 0.22, 0.78, 'rgba(15,21,39,.55)');
+      trim(c, at, o, 0.85, 0.11);
+      for (let i = 0; i < 9; i++) {
+        strip(c, at, (i + 0.18) / 9, 0.32, (i + 0.82) / 9, 0.68, o.ink('#85412c'));
+        hatch(c, at, (i + 0.5) / 9, 0.5, 0.023, 0.18, '#241626');
+      }
+      for (const v of [0.2, 0.8]) ln(c, [at(0, v), at(1, v)], rgba(black, 0.4), clamp(o.px * 0.02, 1, 7)); studs(Array.from({ length: 9 }, (_, i) => [(i + 0.5) / 9, 0.5]), 0.014)(c, at, o); }), sd = { m: iron, d: sideD };
     return join(box(W, H, D, sand, [0, H / 2, 0], null, { bevel: 5, sides: { top: { d: fine(8, top) }, front: sd, back: sd, left: sd, right: sd } }), ...[-240, 240].map(z => over(box(W + 16, H + 10, 26, iron, [0, H / 2, z], null, { bevel: 3, sides: { top: { d: riv(6, 0.012) } } }), 6)), ...sides.map(s => tube([[W / 2 + 6, 6, s * 292], [W / 2 + 6, 6, s * 312]], 20, 9, iron))); });
   const tiltAt = T => 1.02 * rise(T, C2.slab, C2.slab + 2.6) * (1 - rise(T, 108, 114)), mouldPlace = T => { const R = turn(0, 0, -tiltAt(T)); return { at: at3(HINGE, R, 1, [MX - HINGE[0], 0, 0]), R }; };
   // Part 2 as the bay draws it: a bar, a block across its middle, and a round slotted bolt at each end. One look from cold to white hot.
   const HOT = { ...botLook().frame }, COLD = { ...HOT }, BOLT = { ...mats.metal('#46535b', { metal: 0.4 }) }, RIM = { ...mats.metal('#c5ceca', { metal: 0.5 }) }, BC = [{ ...BOLT }, { ...RIM }], HLOOK = { frame: HOT, bolt: BOLT, rim: RIM, slot: mats.matte('#17232a') };
-  const HIP = lazy(() => { const M = bot2().bones.hips, lo = [0, 1, 2].map(i => min(...M.V.map(v => v[i]))), hi = [0, 1, 2].map(i => max(...M.V.map(v => v[i]))), y = hi[1] - 12, mx = (lo[0] + hi[0]) / 2, front = lo[2] + 1.6, back = hi[2], bits = []; for (const [z, t] of [[front, -PI / 2], [back - 1.6, PI / 2]]) for (const s of sides) bits.push(move(lathe0([[4.6, 0], [4.6, 1], [3.4, 1.2]], 10, 'rim'), { at: [mx + s * 36, y, z], turn: [t, 0, 0] }), move(lathe0([[3.4, 0.9], [0, 1.1]], 10, 'bolt'), { at: [mx + s * 36, y, z], turn: [t, 0, 0] }), move(block0(5, 0.5, 1.1, 'slot', { y: 0, bevel: 0 }), { at: [mx + s * 36, y, z], turn: [t, 0, 0.59] })); return loose(0.3, join(M, ...bits)); });
+  // The hip frame is the bay part. Its two castings carry the same sun as the
+  // lens. The recessed sun heats from blue steel to dark copper while
+  // the shallow rays catch the heat of the surrounding steel.
+  let stampFootprint;
+  function stamped(M) {
+    for (const f of M.F) {
+      if (f.v.length !== 4 || f.edge || f.m !== 'frame') continue;
+      const [p, q, , r] = f.v.map(i => M.V[i]);
+      const w = hypot(...sub(p, q)), h = hypot(...sub(p, r));
+      const boss = min(w, h) > 20 && abs(p[2] - q[2]) < 0.01 && abs(p[2] - r[2]) < 0.01;
+      f.d = fine(boss ? 14 : 19, (c, uv) => {
+        const at = h > w ? (u, v) => uv(v, u) : uv;
+        const a = 1 - 0.92 * HOT.emit;
+        const navy = rgba('#102543', 0.79 * a), light = rgba('#e7ffff', 0.75 * a), gold1 = rgba('#ffc356', 0.9 * a);
+        band(c, at, 0.04, 0.19, 'rgba(56,10,14,.2)');
+        band(c, at, 0.06, 0.11, light);
+        band(c, at, 0.78, 0.94, navy);
+        band(c, at, 0.8, 0.84, gold1);
+        if (boss) {
+          const ring = (r, color) => fl(c, Array.from({ length: 24 }, (_, i) => at(0.5 + r * cos(i * tau / 24) * 0.78, 0.46 + r * sin(i * tau / 24))), color);
+          const heat = HOT.emit, rays = tint('#ffbd3c', '#fff8ae', heat);
+          if (heat > 0) stampFootprint = [at(0.5, 0.46), at(0.78, 0.46), at(0.5, 0.82)];
+          layer1(c);
+          ring(0.36, tint('#102543', '#641308', heat));
+          for (let j = 0; j < 12; j++) {
+            const ray = (d, angle) => at(0.5 + d * cos(angle) * 0.78, 0.46 + d * sin(angle)), k = j * PI / 6;
+            fl(c, [ray(0.16, k - 0.18), ray(j % 2 ? 0.27 : 0.34, k), ray(0.16, k + 0.18)], rays);
+          }
+          ring(0.14, rays); ring(0.088, '#ffffdd');
+        } else {
+          for (const s of sides) {
+            const u = x => 0.5 + s * x;
+            for (const x of [0.21, 0.26, 0.31]) {
+              fl(c, [at(u(x), 0.27), at(u(x + 0.025), 0.27), at(u(x + 0.049), 0.68), at(u(x + 0.024), 0.68)], navy);
+            }
+            strip(c, at, u(0.46), 0.21, u(0.48), 0.75, gold1);
+          }
+        }
+      }, true);
+    }
+    return M;
+  }
+  const HIP = lazy(() => { const M = bot2().bones.hips, lo = [0, 1, 2].map(i => min(...M.V.map(v => v[i]))), hi = [0, 1, 2].map(i => max(...M.V.map(v => v[i]))), y = hi[1] - 12, mx = (lo[0] + hi[0]) / 2, front = lo[2] + 1.6, back = hi[2], bits = []; for (const [z, t] of [[front, -PI / 2], [back - 1.6, PI / 2]]) for (const s of sides) bits.push(move(lathe0([[4.6, 0], [4.6, 1], [3.4, 1.2]], 10, 'rim'), { at: [mx + s * 36, y, z], turn: [t, 0, 0] }), move(lathe0([[3.4, 0.9], [0, 1.1]], 10, 'bolt'), { at: [mx + s * 36, y, z], turn: [t, 0, 0] }), move(block0(5, 0.5, 1.1, 'slot', { y: 0, bevel: 0 }), { at: [mx + s * 36, y, z], turn: [t, 0, 0.59] })); return loose(0.3, stamped(join(M, ...bits))); });
   const hotSteel = u => { const L = [[0.12, '#7a2410'], [0.3, '#c8320e'], [0.5, '#f0601a'], [0.7, '#ffa83a'], [0.86, '#ffd878'], [1, '#fff6dc']]; let i = 0; while (i < L.length - 2 && u > L[i + 1][0]) i++; return tint(L[i][1], L[i + 1][1], clamp((u - L[i][0]) / (L[i + 1][0] - L[i][0]), 0, 1)); };
   function heatHip(k) { const h = (m, c0, u) => { m.c = u < 0.002 ? c0.c : u < 0.12 ? c0.c.map((v, i) => lerp(v, lin3('#7a2410')[i], u / 0.12)) : lin3(hotSteel(u)); m.emit = clamp(u * 1.5, 0, 1); m.metal = lerp(c0.metal, 0.05, min(1, u * 3)); m.spec = lerp(c0.spec, 0.15, min(1, u * 2)); }; h(HOT, COLD, k); h(BOLT, BC[0], k * 0.92); h(RIM, BC[1], k); }
   const DIP = [2850, -70, 0];
@@ -872,6 +1294,35 @@
     const e = u * u * (3 - 2 * u);
     return { at: add(mid(start, seated.at, e), [0, 60 * sin(e * PI), 0]), R: turn(0, lerp(P0.yaw, PI - yaw, e), 0), scale: lerp(s0, s, e) };
   }
+  // Chased lines on the enamel and the bevel. Stop at grazing incidence, before
+  // the side of the silver rim comes between the engraving and the eye.
+  function keyGlaze(c, P, key, T) {
+    const point = (x, y) => P.proj(keyPoint(key, x, y));
+    const front = dot(app(key.R, [0, 0, -1]), norm(sub(P.pos, keyPoint(key, 120, 146))));
+    const seen = rise(front, 0.38, 0.82) * (1 - rise(T, 15.4, 17.6));
+    if (seen <= 0) return;
+    const o = point(120, 146);
+    if (!o) return;
+    const scale = P.f * key.scale / o[2], outline = (a, b, col, width) => {
+      const path = [point(99, b), point(a, b), point(120, 41), point(240 - a, b), point(141, b)];
+      if (path.every(Boolean)) line(c, path, col, width * scale);
+    };
+    c.save(); c.globalAlpha *= seen;
+    outline(27, 232, '#ffde9f', 1.9);
+    for (const s of sides) for (let j = 0; j < 7; j++) {
+      const a = point(120 + s * (34 + j * 6.8), 188 + j * 6);
+      const z = point(120 + s * (42 + j * 6.8), 211 + j * 2.6);
+      if (a && z) line(c, [a, z], 'rgba(255,179,88,.75)', 1.8 * scale);
+    }
+    const reflection = 0.5 + 0.5 * sin(T * 0.9);
+    glow(c, o[0], o[1], scale * 69, '#ff9320', 0.17 + 0.18 * reflection);
+    const gleam = point(111 - 4 * reflection, 135);
+    if (gleam) {
+      glow(c, gleam[0], gleam[1], 13 * scale, '#fff2a2', 0.92);
+      disc(c, gleam[0], gleam[1], 3.2 * scale, '#fffde5');
+    }
+    c.restore();
+  }
   function act1(b, c, T, X, Y, o = {}) {
     const S = sunAt(T), P = cam1(T), { list, focus } = aimAll(T, S);
     const marks = [0, 1, 2].map(i => rise(T, C1.marks + i * 0.45, C1.marks + 0.5 + i * 0.45)), rays = rise(T, C1.rays, C1.rays + 1.6), fire = 0.12 + 0.88 * rise(T, C1.marks + 0.3, C1.rays + 0.8);
@@ -881,6 +1332,7 @@
     shipItems(items, b, c, P, B, T, shipAt(T), { speed: 0.8, lamp: 1, search: 0.9 * (1 - rise(T, 37, 40)) });
     finish(b, P, B, items, T);
     if (T < C1.ship) {
+      keyGlaze(c, P, K, T);
       const k = (1 - rise(T, 24, 29)) * clamp(dot(app(K.R, [0, 0, -1]), norm(sub(P.pos, keyPoint(K, 120, 200)))) * 4, 0, 1); if (T > C1.marks - 1 && k > 0) { [RED, YEL, BLU].forEach((col, i) => spot(c, P, keyPoint(K, 98 + i * 22, 207), 30, col, 0.75 * marks[i] * k)); spot(c, P, keyPoint(K, 120, 146), 84, gold, 0.6 * rays * k); }
       if (T > C1.seat - 0.3 && T < C1.seat + 1.6) sparks(c, P, [PED[0], SLOT + 8, 0], T, some(46), { speed: 210, up: 230, size: 4, life: 0.8, a: hold(T, C1.seat - 0.3, C1.seat, C1.seat + 0.5, C1.seat + 1.6) });
       if (T > C1.marks && T < 22) sparks(c, P, [-250, FL + 90, 0], T, some(40), { speed: 90, up: 300, size: 4, life: 1.5, drift: [-120, 0, 0], a: 0.8 * hold(T, C1.marks, C1.rays, 20, 22) });
@@ -973,6 +1425,20 @@
   function heatOver(c, P, w, k, T, dark) {
     if (k < 0.01) return; const m = at3(w, DR, 1, [0, 10, -10]), col = hotSteel(min(0.62, k * 0.7 + 0.08));
     spot(c, P, m, 680, col, 0.55 * k); spot(c, P, m, 300, tint(col, '#ffd890', 0.35), 0.5 * k * k); spot(c, P, m, 150, '#fff2c8', 0.5 * rise(k, 0.55, 1));
+    // Let the recess hold its contrast in the glare. Feather just the
+    // light layer at the projected face, before any sparks pass in front.
+    if (stampFootprint) {
+      const [[x, y], u, v] = stampFootprint;
+      c.save();
+      c.transform(u[0] - x, u[1] - y, v[0] - x, v[1] - y, x, y);
+      c.globalCompositeOperation = 'destination-out';
+      const shade = c.createRadialGradient(0, 0, 0.72, 0, 0, 1.38);
+      shade.addColorStop(0, rgba(black, 0.88 * rise(k, 0, 0.58)));
+      shade.addColorStop(1, 'transparent');
+      c.fillStyle = shade;
+      c.fillRect(-1.4, -1.4, 2.8, 2.8);
+      c.restore();
+    }
     // Drops gather under the steel, stretch, let go and fall into the basin.
     if (k > 0.35) lay(c, () => { const on = rise(k, 0.35, 0.55); for (let i = 0; i < DRIPS.length; i++) { const d = dripAt(i, T, k), y0 = -46, hang = 0.35, f = max(0, d.t - hang), y = y0 - 14 * min(1, d.t / hang) - 420 * f * f, p = at3(w, DR, 1, [d.x, y, -30]), z1 = at3(w, DR, 1, [d.x, min(y0, y + 12 + 90 * f), -30]); if (z1[1] < 3) continue; const under = p[1] < 2; p[1] = max(2, p[1]); const q = P.proj(p), z = P.proj(z1); if (!q || !z) continue; const r = (7 + 5 * noise(d.n + i)) * P.f / q[2] * min(1, d.t / hang + 0.2); line(c, [z, q], rgba('#ff8a2a', 0.85 * on), r * 1.5); line(c, [z, q], rgba('#fff0b8', on), r * 0.7); if (!under) disc(c, q[0], q[1], r, rgba('#fff3c4', on)); } });
     for (const [i, x] of [-132, -60, 0, 60, 132].entries()) sparks(c, P, at3(w, DR, 1, [x, i % 2 ? 40 : -20, -40]), T + i * 3.7, some(70, 0.4), { speed: 240 + 160 * k, up: 170 + 150 * k, size: 7, floor: 0, life: 1.4, a: rise(k, 0.28, 0.75) });
@@ -990,6 +1456,7 @@
     const pts = [{ at: FOCUS, col: '#fff0c0', power: 0.7 * focus, reach: 380 }]; if (k > 0.01) pts.push({ at: at3(w, DR, 1, [0, 30, -190]), col: k < 0.02 ? '#ff5a20' : tint('#ff4a14', '#ffb45c', rise(k, 0.25, 0.95)), power: 1.5 * k, reach: 330 }); if (lamp) pts.push({ at: at3(s.at, turn(0, s.yaw, 0), 1, MASTTOP), col: '#ffe6a0', power: 0.5 * lamp, reach: 300 }, { at: dockAt([0, 760, -260]), col: '#ffc070', power: 0.7 * lamp, reach: 520 });
     CAST.v = CAST.in = 0; const taken = rise(T, C3.hook, C3.lift), B = dayLight(P, S, pts), trolley = (T < C3.set ? hip.hz : lerp(0, -130, rise(T, C3.set + 0.1, C3.set + 1)) + lerp(0, -314, rise(T, C3.set + 1.4, C3.weld))) - HOOKZ, spreadY = 700 * rise(T, C3.set + 0.8, C3.set + 2.4), grip = add(hip.at, app(DR, [0, 0, -HOOKZ])), hk = T < C3.lift ? mid(dockAt([0, 640, -918 - HOOKZ]), grip, taken) : T < C3.set ? grip : add(dockAt([0, 0, trolley]), [0, hip.at[1] + spreadY, 0]);
     const items = world(b, c, P, S, B, T, X, Y, { way: cam3.way(T), key: keyAt(ACT2), fire: 1, rays: i => 0.25 + 0.75 * hold(T, C3.weld - 3, C3.weld, C3.cool + 1, C3.cool + 5), focus: max(focus * 0.9, ember), melt: 0.3, level: 0.1, wheel: wheelAt(T), dock: { hip: hip.done ? null : hip, hz: trolley, hook: hk && [hk[0], hk[1] - 10, hk[2]], hookR: hip.R } });
+    stampFootprint = null;
     heatHip(k); hipItem(items, b, P, B, hip.done ? SEAT() : hip, { rope: T < C3.lift + 0.7 ? hookOf(s) : null, down: 1 - rise(T, C3.lift, C3.lift + 0.7) }); heatWater(b, P, w, k, T); heatSteam(items, b, P, w, k, T);
     if (T > C3.weld + 1 && T < C3.cool + 7) steam(items, b, P, dockAt([0, 0, -40]), T, C3.weld + 1, 0.3 * hold(T, C3.weld + 1, C3.weld + 4, C3.cool, C3.cool + 6), 0.42, 9);
     shipItems(items, b, c, P, B, T, s, { speed: s.speed, lamp: 0.25 + 0.75 * lamp, search: 0.9 * lamp });
@@ -1013,6 +1480,7 @@
   }
   function frameAt(b, c, T, X, Y, o = {}) {
     vX = X; vY = Y; seen1 = { x0: -X - 2, y0: -Y - 2, x1: X + 2, y1: Y + 2, px: b.getTransform().a, grain: LITE ? 2 : 1, fine: 14 }; SHOW.set(T);
+    portLight = 1 - rise(T, 38, 50) + rise(T, 146, 162);
     if (T < ACT2) act1(b, c, T, X, Y, o); else if (T < ACT3) act2(b, c, T, X, Y); else act3(b, c, T, X, Y);
     melt(b, c, T);
   }
@@ -1033,8 +1501,8 @@
   const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
   function veil(b, c, T, X, Y) { const a = rise(T, 0, 1) * (1 - rise(T, END - 1.4, END - 0.1)); if (a < 1) for (const g of [b, c]) thin(g, a, X, Y); }
   // Models and pictures are made before the shot that needs them, one each frame, so no cut and no frame waits.
-  const FIRST = [() => keyMesh(), () => waveTile(), () => CLOUDS(), () => landMesh(), () => landBits(), () => rockMesh(), () => ROCKS(), () => PINES(), () => leaf(), () => TUFTS(), () => towerMesh(), () => wheelMesh(), () => potMesh(), () => YARD(), () => cartMesh(), () => cartLoad(), () => MIRRORS(), () => RAYS(), () => INLAY(), () => anvilMesh(), () => troughs(), () => quayMesh(), () => QUAY(), () => mouldMesh(), () => SEAT(), () => shipParts(), () => radarBar(), () => STILL(), () => depth.ready(STILL()), ...[() => keyMesh(), () => wheelMesh(), () => potMesh()].map(f => () => depth.ready(treed(f())))];
-  const READY = [...FIRST, () => glitterTile(), () => HIP(), () => steams(), () => smokes(), () => monBody(), () => monHead(), () => monJaw(), () => monArm(), () => monFore(), () => monClaw(), () => dockParts(), () => bot1(), () => bot2(),
+  const FIRST = [() => keyMesh(), () => waveTile(), () => CLOUDS(), () => streaks(), () => ridges(), () => landMesh(), () => landBits(), () => rockMesh(), () => ROCKS(), () => PINES(), () => leaf(), () => TUFTS(), () => towerMesh(), () => wheelMesh(), () => potMesh(), () => YARD(), () => cartMesh(), () => cartLoad(), () => MIRRORS(), () => RAYS(), () => INLAY(), () => anvilMesh(), () => troughs(), () => quayMesh(), () => QUAY(), () => mouldMesh(), () => SEAT(), () => shipParts(), () => radarBar(), () => STILL(), () => depth.ready(STILL()), ...[() => keyMesh(), () => wheelMesh(), () => potMesh()].map(f => () => depth.ready(treed(f())))];
+  const READY = [...FIRST, () => glitterTile(), () => HIP(), () => steams(), () => spindrift(), () => smokes(), () => monBody(), () => monHead(), () => monJaw(), () => monArm(), () => monFore(), () => monClaw(), () => dockParts(), () => bot1(), () => bot2(),
     // The bodies' own trees, one body a frame.
     ...[() => cartMesh(), () => mouldMesh(), () => shipParts(), () => radarBar(), ...[0, 1, 2, 3, 4].map(i => () => monBody()[i]), () => monHead(), ...[monJaw, monArm, monFore, monClaw].map(f => () => loose(1.5, f())), () => HIP(), () => dockParts().trolley, () => dockParts().spread].map(f => () => depth.ready(treed(f()))), () => STILL3(), () => depth.ready(STILL3())];
   let done1 = 0; const prepare = () => { if (done1 < READY.length) { const f = READY[done1++]; try { f(); } catch { /* it is made again where it is used */ } } };
