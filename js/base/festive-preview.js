@@ -12,6 +12,7 @@ const year = /^2027-(0[2-9]|1)|^2028/.test(date) ? 2028 : 2027;
 const list = (name, label, rows, value) => { const s = document.createElement('select'); s.className = 'console-select'; s.setAttribute('aria-label', label); for (const [text, v] of rows) s.add(new Option(text, v)); s.value = value; s.name = name; bar.append(s); return s; };
 const now = MOMENTS.findIndex(([, f]) => f(year).replace('&seen', '') === date);
 const moment = list('moment', 'Moment', MOMENTS.map(([t], i) => [t, i]), Math.max(0, now)), base = list('base', 'Base', BASES, q.get('hangar') ?? ''), when = list('year', 'New year', [['2027', 2027], ['2028', 2028]], year);
+if (/-01-0[56]/.test(date)) await import('./kings.js'); // the events of those two days
 const happens = list('event', 'Random event', [['Random events', ''], ...EVENTS.map(q => [q.label, q.name])], '');
 bar.addEventListener('change', event => {
   // an event that is up today plays at once, another one goes to its day first; picking it again plays its next ending

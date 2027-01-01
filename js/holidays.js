@@ -13,7 +13,7 @@ export const HOLIDAYS = [
   { name: 'New Year party', from: '12-31', to: '01-01', pieces: ['party hats', 'balloons'] },
   { name: 'New Year flock', from: '01-02', to: '01-06', pieces: ['flock'] },
   { name: 'Santa again', from: '01-02', to: '01-04', pieces: ['santa'] },
-  // the eve: grass and water for the camels; the day: presents where the grass was
+  // the eve: grass, water and three lanterns for the camels; the day: presents where the grass was, and the rosca (js/base/kings.js)
   { name: 'Three Kings, the eve', from: '01-05', to: '01-05', pieces: ['boots', 'crown', 'caravan', 'star'] },
   { name: 'Three Kings', from: '01-06', to: '01-06', pieces: ['gifts', 'crown', 'camels', 'star'] },
 ];

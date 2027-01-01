@@ -14,6 +14,7 @@ const button = (text, press) => { const b = document.createElement('button'); b.
 const stage = list('Stage of the base', STAGES, q.get('hangar') ?? 0), time = list('Hour', HOURS, hour ?? '15:00'), day = list('Day', DAYS, date), work = list('The part', WORK, q.get('ep') ?? 6), ranked = list('The ranking', RANKED, q.get('ranked') ?? 3), book = list('The book on the screen', BOOKS, q.get('book') ?? '');
 const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.value}&date=${day.value}T${time.value}&ep=${work.value}&ranked=${ranked.value}${book.value ? '&book=' + book.value : ''}${q.has('fps') ? '&fps' : ''}${more}`; };
 if (day.value.includes('-10-')) await import('./spooky.js'); // October's own events
+if (/-01-0[56]/.test(day.value)) await import('./kings.js'); // and the Three Kings'
 const happens = day.selectedIndex ? list('Random event', [['Random events', ''], ...EVENTS.map(e => [e.label, e.name])], '') : null;
 button('Log an episode', () => { document.querySelector('.bench').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => dispatchEvent(new Event('sentai:sample-log')), 700); });
 button('Send a key down', () => go('&preview=' + (book.value ? BOOKS[Math.max(1, book.selectedIndex - 1)][1] : 'kakuranger'))); // with a book on the screen, the season before it and its book
