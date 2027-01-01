@@ -41,19 +41,19 @@ export const floors = [
     rate:1.34, shutters:['00110'],
     eyes:{A:lens(0,'20134',1),B:lens(180,'13024')}
   },{
-    title:'Crossed signals', tip:'Steal A or B first. Time a bloom to intercept the other scan.',
+    title:'Crossed signals', tip:'Take either side. Hold opens the piston early. Lure turns the other eye.',
     plan:[
       '#o..^..o#',
       '...#..#..',
       '.#..C....',
       '#......o#',
       '###a#b###',
-      '.........',
+      '......=..',
       '..A...B..',
       '.........',
       '.o..S#.o.'
     ],
-    rate:1.28,
+    rate:1.28, shutters:['01100'],
     eyes:{A:lens(0,'12034'),B:lens(180,'03124'),C:lens(90,'20314')}
   },{
     title:'The blind train', tip:'Follow the receding beam west. The brass shield cuts a moving shadow.',
@@ -72,11 +72,11 @@ export const floors = [
     rate:1.22,
     eyes:{A:lens(0,'210314',1),B:lens(180,'321024'),C:lens(180,'013124')}
   },{
-    title:'Forked roots', tip:'Take either side. Use the middle piston to cross between branches.',
+    title:'Forked roots', tip:'Take either side. C opens a shortcut beside D.',
     plan:[
       '#..c^d..#',
       '..C#.#D..',
-      '....#....',
+      '....#..c.',
       '#..a=b..#',
       '#a#####b#',
       '.........',
@@ -237,7 +237,8 @@ export class Tower {
   get fraction(){return (this.time/this.rate)%1;}
   get roots(){return this.eyes.filter(e=>e.root!=null&&e.anchored).length;}
   get takeover(){return !!this.floor.roots&&this.alive===2;}
-  get blinking(){return this.takeover&&this.roots===2&&this.eyes.some(e=>e.anchored&&this.fires(e));}
+  get firingRoot(){return this.eyes.find(e=>e.anchored&&this.fires(e));}
+  get blinking(){return this.takeover&&this.roots===2&&!!this.firingRoot;}
   fires(e,step=this.beat){return e.ally&&e.slot===step;}
   active(e,step=this.beat){
     return this.fires(e,step)||(e.action==='hold'&&this.fires(e,(step+this.period-1)%this.period));
@@ -451,7 +452,7 @@ export class Tower {
     const pair=[(step+n-1)%n,step],next=+eye.pattern[(step+1)%n];
     this.puzzle={eye,pair,next,trace:this.level===0};
     if(eye.name==='M'){
-      this.puzzle.grip=this.eyes.find(e=>e.anchored&&this.fires(e));
+      this.puzzle.grip=this.firingRoot;
       this.puzzle.age=0;
     }
     this.emit('link');

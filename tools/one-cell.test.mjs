@@ -18,7 +18,7 @@ const routes=[
   [-3,68,67,58,57,56,55,46,['A',1,3,'bloom'],37,38,39,40,41,42,33,34,35,44,['B',4],35,26],
   [-2,67,58,-1,49,58,67,68,69,68,59,58,57,66,65,64,55,['A',0,1,'lure'],46,47,48,49,50,51,52,61,['B',1,3,'bloom'],52,51,50,49,48,49,50,41,32,23,14,13,['C',3],4],
   [-3,76,75,74,65,64,63,54,['A',0,0,'hold'],-8,63,64,65,56,47,38,-6,39,-3,30,29,30,39,40,41,32,['B',2,3,'bloom'],-15,33,24,15,6,7,8,17,['C',1],8],
-  [75,66,57,48,47,46,55,-2,54,45,46,47,48,57,66,75,76,77,78,79,70,61,['B',1,1,'bloom'],-1,52,51,50,49,48,47,46,55,['A',1,1,'hold'],-20,46,-2,37,28,29,20,19,10,1,2,['C',4,3,'lure'],-11,1,10,19,28,37,-10,46,47,48,49,50,51,52,43,34,33,34,25,16,7,6,['D',1],5,4],
+  [75,66,57,48,47,46,55,-2,54,45,46,47,48,57,66,75,76,77,78,79,70,61,['B',1,1,'bloom'],-1,52,51,50,49,48,47,46,55,['A',1,1,'hold'],-20,46,-2,37,28,29,20,19,10,1,2,['C',4,2,'bloom'],-11,1,10,19,28,37,-10,46,47,48,49,50,51,52,43,34,33,34,25,16,7,6,['D',1],5,4],
   [-3,64,-1,73,74,75,76,77,68,['A',2,4,'bloom'],-1,69,60,51,50,-7,51,42,43,44,53,['B',3,3,'bloom'],44,43,42,41,40,39,48,47,46,37,['C',1,3,'hold'],-15,28,19,20,21,22,23,-2,24,-7,23,24,15,6,5,['D',4],4],
   [-1,75,66,57,58,-1,57,66,65,74,73,72,63,54,55,['A',1,2,'anchor'],46,-1,47,48,49,58,59,50,51,52,61,['B',2,4,'anchor'],-2,52,51,50,49,48,47,38,29,38,47,48,57,58,59,50,51,42,33,-14,42,51,50,49,48,47,38,29,20,11,2,3,4,['M',[0,2]]]
 ];
@@ -399,4 +399,41 @@ test('One Cell: the planning board catches an intercept during the turn into bea
   assert.equal(view.contacts.get('B')?.source,'A');
   const mistimed=b.forecast(0,{name:'A',slot:0,action:'bloom'});
   assert.equal(mistimed.contacts.has('B'),false);
+});
+
+test('One Cell: Hold gets through the Crossed signals piston before the Lure window',()=>{
+  const b=new Tower(2),r=routes[2],link=r.findIndex(Array.isArray),pad=r.indexOf(61);
+  wait(b,6);play(b,r.slice(0,link));
+  assert.ok(b.link());b.answer(0);
+  assert.ok(b.schedule(b.eyes[0],0,'hold'));
+  assert.ok(b.forecast(0).pistonOpen(51));
+  assert.ok(!b.forecast(0,{name:'A',slot:1,action:'lure'}).pistonOpen(51));
+  // Leave immediately and spend the saved interval on B's pad.
+  play(b,r.slice(link+1,pad+1));wait(b,3);play(b,r.slice(pad+1));
+  assert.ok(b.done);
+});
+
+test('One Cell: C opens the shortcut to D with cover or a two-beat window',()=>{
+  const r=routes[4],link=r.findIndex(m=>m[0]==='C');
+  const b=after(4,3);
+  assert.ok(b.forecast(2).cover.has(25));
+  assert.ok(b.forecast(2,{name:'C',slot:3,action:'lure'}).blocked(25));
+  for(const slot of [1,2]){
+    const c=new Tower(4);wait(c,6);
+    play(c,r.map((m,i)=>i===link?['C',4,slot,'hold']:m));
+    assert.ok(c.done);
+  }
+});
+
+test('One Cell: Lure lets three spaced taps reach D during a later crossing',()=>{
+  const b=new Tower(4),r=routes[4],link=r.findIndex(m=>m[0]==='C');
+  wait(b,6);
+  play(b,r.slice(0,r.indexOf(33)).map((m,i)=>i===link?['C',4,2,'lure']:m));
+  assert.ok(b.forecast(2).eyes[3].scan.diverted);
+  for(const [tile,ticks] of [[33,6],[16,8],[6,10]]){
+    b.go(tile);wait(b,ticks);
+    assert.ok(b.still&&b.target===tile&&!b.caught);
+  }
+  play(b,[['D',1],5,4]);
+  assert.ok(b.done);
 });
