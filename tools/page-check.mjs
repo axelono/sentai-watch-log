@@ -217,6 +217,7 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   await enter(page);
   await page.locator('.cr-arcade').click();
   assert.equal(await page.locator('.cr-game-card').count(), 3);
+  assert.equal(await page.locator('[data-game="fatal-error"]').count(), 0);
   await clean(page, '.cr-deck');
   await page.locator('[data-game="one-cell"]').click();
   const game = page.frameLocator('.cr-game');
@@ -244,6 +245,74 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   await page.locator('.cr-deck').waitFor({ state: 'detached' });
   assert.deepEqual(problems, []);
   await close();
+});
+
+test('crew room: Fatal Error only boots after Megaranger and the game pauses and ejects', async () => {
+  const {page, problems, logRequests, close} = await open('?sample&book=gingaman', {reducedMotion:'reduce'});
+  try {
+    assert.deepEqual(logRequests, ['data/sample.json']);
+    assert.equal(await page.locator('#active').innerText(), 'Gingaman');
+    assert.equal(await page.locator('#log-next').getAttribute('aria-disabled'), 'true');
+    await enter(page);
+    await page.locator('.cr-arcade').click();
+    assert.equal(await page.locator('.cr-game-card').count(), 4);
+    await clean(page, '.cr-deck');
+    assert.equal(await page.locator('[data-game="dispatch-55"]').count(), 0);
+    await page.locator('[data-game="fatal-error"]').click();
+    const game = page.frameLocator('.cr-game');
+    await game.locator('#run').waitFor();
+    const frame = page.frames().find(f => f.url().includes('/arcade/fatal-error/'));
+    assert.equal(await overflow(frame), 0);
+    await clean(frame, 'main');
+    await game.locator('#run').click();
+    await game.locator('#tools button').nth(2).click();
+    await game.locator('#desk').press('p');
+    await game.locator('#modal').waitFor();
+    const time = await game.locator('#time').innerText();
+    await clean(frame, '#modal');
+    await page.waitForTimeout(240);
+    assert.equal(await game.locator('#time').innerText(), time);
+    await game.locator('#resume').click();
+    await game.locator('#modal').waitFor({state:'hidden'});
+    await page.locator('.cr-eject').click();
+    await page.locator('.cr-deck').waitFor({state:'detached'});
+    assert.deepEqual(problems, []);
+  } finally { await close(); }
+});
+
+test('crew room: Dispatch 55 unlocks after GoGoFive, takes orders and pauses', async () => {
+  const {page, problems, logRequests, close} = await open('?sample=advanced', {reducedMotion:'reduce'});
+  try {
+    assert.deepEqual(logRequests, ['data/sample.json']);
+    assert.equal(await page.locator('#active').innerText(), 'Timeranger');
+    assert.equal(await page.locator('#log-next').getAttribute('aria-disabled'), 'true');
+    await enter(page);
+    await page.locator('.cr-arcade').click();
+    assert.equal(await page.locator('.cr-game-card').count(), 5);
+    await clean(page, '.cr-deck');
+    await page.locator('[data-game="dispatch-55"]').click();
+    const game = page.frameLocator('.cr-game');
+    await game.locator('#start').waitFor();
+    const frame = page.frames().find(f => f.url().includes('/arcade/dispatch-55/'));
+    assert.equal(await overflow(frame), 0);
+    await clean(frame, 'main');
+    await game.locator('#start').click();
+    await game.locator('.unit').first().click();
+    await game.locator('.unit').last().click();
+    assert.match(await game.locator('.unit').last().innerText(), / A$/i);
+    await clean(frame, 'main');
+    await game.locator('#pause').click();
+    await game.locator('#manual').waitFor();
+    const time = await game.locator('#time').innerText();
+    await clean(frame, '#manual');
+    await page.waitForTimeout(240);
+    assert.equal(await game.locator('#time').innerText(), time);
+    await game.locator('#back').click();
+    await game.locator('#manual').waitFor({state:'hidden'});
+    await page.locator('.cr-eject').click();
+    await page.locator('.cr-deck').waitFor({state:'detached'});
+    assert.deepEqual(problems, []);
+  } finally { await close(); }
 });
 
 test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', async () => {
@@ -275,6 +344,33 @@ test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', asy
   await page.locator('.cr-eject').click();
   await page.locator('.cr-deck').waitFor({ state: 'detached' });
   assert.deepEqual(problems, []);
+  await close();
+});
+
+test('crew room: a hand puts the cartridge in, the game comes up on the television, and Eject throws it back in the box', async () => {
+  const { page, problems, close } = await open('?sample');
+  const deck = page.locator('.cr-deck'), view = () => page.evaluate(() => { const { transform, visibility, willChange } = document.querySelector('.cr-view').style; return [transform, visibility, willChange].join(''); });
+  await enter(page);
+  await page.locator('.cr-arcade').click();
+  await page.locator('.cr-back').waitFor();
+  await page.keyboard.press('Escape'); // put the box down again
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await view(), '');
+  await page.locator('.cr-arcade').click();
+  await page.locator('[data-game="short-circuit"]').click();
+  await page.locator('.cr-deck.playing').waitFor();
+  await page.frameLocator('.cr-game').locator('#grid').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-eject');
+  await page.locator('.cr-eject').click();
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await view(), '');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-arcade');
+  // pressing anywhere goes straight to the game
+  await page.locator('.cr-arcade').click();
+  await page.locator('[data-game="one-cell"]').click();
+  await page.locator('.cr-skip').click();
+  assert.equal(await page.locator('.cr-deck.playing').count(), 1);
+  assert.deepEqual(problems.filter(p => !p.includes('preloaded using link preload')), []); // it stays long enough for the browser to grumble about a key's preload
   await close();
 });
 
