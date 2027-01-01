@@ -21,16 +21,16 @@ export const distance = (a,b) => Math.hypot(col(a)-col(b),row(a)-row(b));
 // and a blocked entrance can coexist. The last column adds secondary damage.
 export const calls = [
   [0,12,0,6,42], [15,6,1,8,38], [29,18,2,7,35], [41,2,3,6,34],
-  [54,10,0,9,31], [64,8,1,9,34], [73,19,2,8,27,'fire'], [83,3,0,8,31,'road'],
-  [90,16,3,9,23], [97,5,2,13,22], [111,1,1,14,35,'fire'], [117,14,0,11,18],
-  [128,11,2,14,28], [138,7,3,11,24,'fire'], [147,15,1,14,31], [153,4,2,14,32,'fire'],
-  [160,13,1,12,29,'road'], [173,9,0,17,27], [179,0,3,9,18], [188,17,2,14,29],
-  [198,6,0,15,36,'tower'], [204,10,3,9,19,'road'], [210,2,1,7,17],
-  [222,19,0,13,29,'road'], [228,8,2,12,21], [236,12,3,11,25,'fire'],
-  [245,16,1,17,27,'road'], [252,1,0,12,22], [258,5,3,10,17],
-  [267,14,2,13,32,'tower'], [275,3,1,11,26,'fire'], [282,18,0,10,26],
-  [295,7,0,15,29,'tower'], [301,15,2,12,27], [307,4,3,10,25,'fire'],
-  [313,13,1,10,29,'road'], [319,0,0,12,29], [325,11,2,9,29],
+  [54,10,0,9,31], [64,8,1,9,34], [73,19,2,8,27,'fire'], [83,3,0,8,31],
+  [90,16,3,9,28], [99,5,2,13,32], [110,1,1,14,35,'fire'], [121,14,0,11,32],
+  [132,11,3,14,28], [140,7,3,11,27], [148,15,1,14,30], [153,4,2,14,32],
+  [166,13,1,12,32], [175,9,3,17,31], [183,0,3,9,25], [190,17,3,14,29],
+  [197,6,0,15,34], [205,10,3,9,30,'road'], [213,2,1,7,27],
+  [222,19,0,13,31], [230,8,2,12,28], [238,12,3,11,25],
+  [245,16,1,17,30], [253,1,3,12,29], [259,5,3,10,30],
+  [266,14,2,13,32], [273,3,1,11,27], [280,18,3,10,26],
+  [295,7,0,15,29,'tower'], [301,15,2,12,27], [307,4,3,10,25],
+  [313,13,1,10,29], [319,0,0,12,29], [325,11,2,9,29],
   [331,9,3,7,24], [337,17,1,9,18,'fire']
 ];
 export const population = calls.reduce((n,c)=>n+c[3],0);
@@ -127,7 +127,7 @@ export class City {
     this.events.push({type:'alarm',c});
     if(c.element===3)this.wind=this.time+13;
     if(c.element===2)flood(this,this.time);
-    if(this.surge?.breached&&this.surge.until>this.time&&c.site>=10)c.road=Math.max(c.road,5);
+    if(this.surge?.breached&&this.surge.until>this.time&&c.site>=10){c.flooded=true;c.road=Math.max(c.road,5);}
     if(c.element===1||c.element===2){
       const near=bridges.find(n=>Math.abs(col(n)-col(c.site))<=1);
       this.closeBridge(near,this.time+16);
@@ -235,7 +235,7 @@ export class City {
       const lift=present(this,c,2);
       const care=!this.offline.has(hospital);
       const transfer=medic&&lift&&care ? .85:0;
-      c.lifted+=step*((medic?(care?1.68:.81):0)+(lift?(this.wind>this.time ? .68:1.04):0)+transfer);
+      c.lifted+=step*((medic?(care?1.68:1.22):0)+(lift?(this.wind>this.time ? .96:1.32):0)+transfer);
       if(c.lifted>=1){c.lifted--;c.remaining--;this.saved++;}
     }
     if(this.time!==c.start)c.left=Math.max(0,c.left-step);
