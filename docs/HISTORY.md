@@ -292,6 +292,18 @@ Canvas draws the machinery and electrical effects around the SVG dog, key, spine
 
 ### Dynaman
 
+#### One Stomp (Claude, before the paint pass)
+
+**Rebuilt by Claude 2026-12-26 on a new script (`keys/seasons/dynaman.js`); replaces "The Impossible Atom".** Axel: "we can work a different script than gpt, but have it still focused on the atom". Dynaman is the season of giant explosions in a quarry, so the smallest thing there is becomes the start of the biggest blast in the log. The whole key happens inside one stomp: 2:50, most of it in the last inch above the ground.
+
+- **The inch, 54 seconds.** The key arms a brass blasting box in a gravel quarry: five lamps, five wires, five charges behind the robot. The robot lifts its leg like a sumo wrestler and stomps; an inch up, time slows. The camera slips under the sole: pebbles and an ant with a crumb, then sand as cut stones, then the plain of atoms inside one honey-coloured grain, and the one atom with the key's three orbits.
+- **The chain, 58 seconds.** The Jashinka drill beast breaks into the rock below, looks round and starts on the roof. Its shaking sends a stray neutron hopping to the atom, which stretches and splits: one, two, four, first among the atoms, then as grains that pop like popcorn, then pebbles that open like geodes, then boulders round the beast, which flinches, hides behind its claws and charges.
+- **The landing, 58 seconds.** An eye on a stalk looks up from under the sole. Time snaps back, the foot hammers the drill down, and the two foot frames clamp shut. Five columns of coloured smoke go up behind the robot; their heads draw together and three rings of dust close round them, so the blast is an atom the size of the sky (the signature moment). **Closing shot:** the foot lifts, and one atom still turns in its print.
+- **The brass tape** at the top shows how big we are, from 1 m to 0.1 nm, a step for every ten times.
+- **The atom has no face.** It acts with its rings: they open when it notices us and close tight when it is afraid (`atom()`, options `tuck`, `squash`, `pull`).
+- **Code.** Five worlds with their own units (`SHOTS`): Q quarry, P pebbles, S sand, C crystal, R rock. Where two overlap, the later one comes up through the earlier on the front canvas. Balls and atoms are pictures painted once (`bead()`); everything else is modelled. No part of the kit was changed.
+- **Heaviest spots:** the seven popped grains (1:28 to 1:31) and the five columns (2:10 to 2:18). Phones get the light model set.
+
 #### The Impossible Atom (ChatGPT, 2026-12-21 to 2026-12-26)
 
 **Dynaman · The Impossible Atom (1983, Axel reopened the key for an atom-led remake).** Five inventors use science to protect the surface from the underground Jashinka Empire. Their shared invention is the moving atom on the red twelve-point key. The rooftop laboratory and the armored drill are original to this installation. The key art and part 4, the paired foot frame, stay the same.
