@@ -188,11 +188,30 @@ export const JUNK = [
 ];
 
 // The only moving piece of the cabinet. Tiny previews on the CRT, no game or save loaded.
-export function paintAttract(g, seconds, bioman, rally) {
-  const t = seconds % ((bioman ? 10 : 4) + (rally ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
+export function paintAttract(g, seconds, bioman, rally, fatal) {
+  const start = (bioman ? 10 : 4) + (rally ? 5 : 0);
+  const t = seconds % (start + (fatal ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
+  const glitch = fatal && t >= start;
   const cell = bioman && t < 6, lap = rally && t >= (bioman ? 10 : 4);
   g.fillStyle = cell ? '#0b2929' : '#122536'; g.fillRect(0,0,94,56);
-  if (lap) {
+  if (glitch) {
+    // The Glitch sprays pixels at the courier. One error catches a salvo.
+    const u = t - start, x = 47 + 23*Math.sin(2*u), hero = 46 + 32*Math.cos(2.7*u);
+    const dot = (x,y,w,h,c) => { g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+    dot(0,0,94,56,'#075f67'); dot(0,51,94,5,'#d4cdad');dot(1,52,13,3,'#245994');
+    for (const side of [-1,1]) {
+      const a=37+side*23+Math.sin(u*2)*6;
+      dot(a,28,21,12,'#e3dabe');dot(a+1,29,19,3,'#231d7f');dot(a+3,34,4,4,'#d13739');
+    }
+    for(let j=0;j<9;j++){
+      const v=(u*1.2+j%2*.5)%1, px=x+(j-4)*11*v;
+      if(v>.4&&Math.abs(Math.abs(px-47-6*Math.sin(u*2))-23)<12)continue;
+      dot(px,17+34*v,2,2,j%2?amber:'#ff5697');
+    }
+    dot(x-9,3,18,14,'#9d79da');dot(x-8,5,16,9,'#180933');
+    for(const side of [-1,1])dot(x-2+side*4,8,4,3,'#ff4972');
+    dot(hero-3,42,7,8,'#e84946');dot(hero,44,5,2,mint);
+  } else if (lap) {
     box(g,2,1,90,54,2,'#fde9b6',null);
     for(let y=6;y<56;y+=7) line(g,[[2,y],[92,y]],'#7fabc3',.55);
     line(g,[[10,1],[10,55]],'#c87561',.9);
@@ -249,7 +268,7 @@ export function paintAttract(g, seconds, bioman, rally) {
       d-=len;
     }
   }
-  g.font='10px "Share Tech Mono",monospace'; g.fillStyle=lap?'#172a46':'#fff4c5'; g.fillText(lap?'03':cell?'02':'01',5,12);
+  g.font='10px "Share Tech Mono",monospace'; g.fillStyle=lap&&!glitch?'#172a46':'#fff4c5'; g.fillText(glitch?'04':lap?'03':cell?'02':'01',5,12);
   poly(g,[[0,0],[41,0],[7,56],[0,56]],'#fffae410');
   for(let y=1;y<56;y+=2) { g.fillStyle='#00000028'; g.fillRect(0,y,94,.65); }
 }
@@ -283,10 +302,10 @@ export function paintRack(g, count = 2) {
   box(g, 129, 25, 342, 76, 7, null, '#9d987e', 1.5);
   plate(27, 118, 546, 344, 17, '#423f34', '#151512', '#99947d');
   plate(34, 125, 532, 329, 12, '#0c0d0c', '#282922');
-  const span = count === 3 ? 82 : 117;
-  for (const x of count === 3 ? [126, 300, 474] : [174, 426]) {
+  const span = count === 4 ? 63 : count === 3 ? 82 : 117;
+  for (const x of count === 4 ? [102, 234, 366, 498] : count === 3 ? [126, 300, 474] : [174, 426]) {
     plate(x - span, 139, span * 2, 299, 10, '#0d0e0b', '#303228', '#151613');
-    for (let i = -2; i <= 2; i++) plate(x + i * (count === 3 ? 29 : 42) - 8, 157, 16, 263, 4, '#464739', '#1d201b');
+    for (let i = -2; i <= 2; i++) plate(x + i * (count === 4 ? 22 : count === 3 ? 29 : 42) - 8, 157, 16, 263, 4, '#464739', '#1d201b');
     for (const side of [-1, 1]) for (const y of [178, 360]) {
       const a = x + side * (span + 3);
       plate(a - 7, y, 14, 56, 3, ...steel);

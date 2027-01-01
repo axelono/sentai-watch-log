@@ -210,6 +210,7 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   await enter(page);
   await page.locator('.cr-arcade').click();
   assert.equal(await page.locator('.cr-game-card').count(), 3);
+  assert.equal(await page.locator('[data-game="fatal-error"]').count(), 0);
   await clean(page, '.cr-deck');
   await page.locator('[data-game="one-cell"]').click();
   const game = page.frameLocator('.cr-game');
@@ -237,6 +238,38 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   await page.locator('.cr-deck').waitFor({ state: 'detached' });
   assert.deepEqual(problems, []);
   await close();
+});
+
+test('crew room: Fatal Error only boots after Megaranger and the game pauses and ejects', async () => {
+  const {page, problems, logRequests, close} = await open('?sample=advanced', {reducedMotion:'reduce'});
+  try {
+    assert.deepEqual(logRequests, ['data/sample.json']);
+    assert.equal(await page.locator('#active').innerText(), 'Gingaman');
+    assert.equal(await page.locator('#log-next').getAttribute('aria-disabled'), 'true');
+    await enter(page);
+    await page.locator('.cr-arcade').click();
+    assert.equal(await page.locator('.cr-game-card').count(), 4);
+    await clean(page, '.cr-deck');
+    await page.locator('[data-game="fatal-error"]').click();
+    const game = page.frameLocator('.cr-game');
+    await game.locator('#run').waitFor();
+    const frame = page.frames().find(f => f.url().includes('/arcade/fatal-error/'));
+    assert.equal(await overflow(frame), 0);
+    await clean(frame, 'main');
+    await game.locator('#run').click();
+    await game.locator('#tools button').nth(2).click();
+    await game.locator('#desk').press('p');
+    await game.locator('#modal').waitFor();
+    const time = await game.locator('#time').innerText();
+    await clean(frame, '#modal');
+    await page.waitForTimeout(240);
+    assert.equal(await game.locator('#time').innerText(), time);
+    await game.locator('#resume').click();
+    await game.locator('#modal').waitFor({state:'hidden'});
+    await page.locator('.cr-eject').click();
+    await page.locator('.cr-deck').waitFor({state:'detached'});
+    assert.deepEqual(problems, []);
+  } finally { await close(); }
 });
 
 test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', async () => {

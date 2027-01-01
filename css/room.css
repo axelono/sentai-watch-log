@@ -115,3 +115,13 @@
 .cr-slots[data-count="3"] [data-game="one-cell"] i { font-size:0 }
 [data-game="notebook-rally"] { --label:#ffcf93; --paint:#b32425 }
 [data-game="notebook-rally"] .cr-paper i::before { content:""; width:72%; height:52%; transform:skew(-12deg) rotate(-12deg); background:repeating-conic-gradient(#ffefcc 0 25%,#15213a 25% 50%) 0 0 / 2.8cqw 2.8cqw; border:.32cqw solid #fdce79 }
+
+/* Four 22-unit bays, aligned with the retainers painted on the rack. */
+.cr-slots[data-count="4"] { gap:2cqw; padding-top:26.5cqw }
+.cr-slots[data-count="4"] .cr-game-card { width:20cqw; height:42.5cqw; padding:4cqw 1.1cqw 5cqw }
+.cr-slots[data-count="4"] .cr-paper small { font-size:2.05cqw; letter-spacing:0; white-space:normal }
+.cr-slots[data-count="4"] .cr-paper strong { max-width:99%; font-size:3.62cqw; line-height:1; text-wrap:balance }
+.cr-slots[data-count="4"] .cr-paper i { width:10.6cqw; height:10.6cqw; font-size:9cqw }
+.cr-slots[data-count="4"] [data-game="one-cell"] i { font-size:0 }
+[data-game="fatal-error"] { --label:#8bf9fe; --paint:#5531a2 }
+[data-game="fatal-error"] .cr-paper i::before { content:""; width:56%; height:76%; background:#fafced; filter:drop-shadow(.6cqw .45cqw #ff337c); clip-path:polygon(0 0,100% 60%,59% 60%,83% 92%,62% 100%,38% 67%,0 85%) }
