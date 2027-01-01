@@ -67,6 +67,9 @@ async function open(query = '', { viewport = PHONE, reducedMotion = 'no-preferen
   return { page, problems, logRequests, close: () => context.close() };
 }
 
+// The sample log shows his own pages and minutes too, in place of the sample's for a season he has written about. A test
+// that counts pages or waits for a minute leaves his out, so that nothing he adds can break it. Returns what puts them back.
+const onlySample = (...files) => { for (const file of files) served.set(file, '{}'); return () => { for (const file of files) served.delete(file); }; };
 // What the roll-call screen should show for a log: the season hq.js picks, by the same rule.
 async function expectedActive(file) {
   const { seasons } = JSON.parse(await readFile(join(ROOT, file), 'utf8'));
@@ -150,10 +153,20 @@ test('trophy hall: a moving trophy takes the still one\'s place, on the podium a
 const enter = async page => { await page.locator('.crew-hut').evaluate(b => b.click()); await until(() => page.evaluate(() => document.querySelector('.crew-room').open && !document.querySelector('.cr-view').getAnimations().length && document.activeElement.className), 'console-btn cr-out'); };
 const clean = async (page, ...inside) => { await page.addScriptTag({ content: AXE }); for (const root of inside) { const { violations } = await page.evaluate(root => axe.run(root, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] }), root); assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' ; ')}`), [], root); } };
 
-test('crew room: the door is clear of everything else, and a photo comes down, turns over and goes back', async () => {
+test('medals: the newest is locked in once its board is in view, and each one opens up close', async () => {
+  const { page, problems, close } = await open('?sample&book=changeman&date=2026-12-20T15:00'); await enter(page); const medals = page.locator('.cr-medal:visible'); assert.equal(await medals.count(), 4);
+  await page.locator('.cr-medals').evaluate(b => { const s = document.querySelector('.cr-scroll'); s.scrollLeft = b.offsetLeft - (innerWidth - b.offsetWidth) / 2; }); await until(() => medals.count(), 5); await until(() => page.locator('.cr-climber').count(), 0);
+  const name = page.locator('#md-name'), desk = page.locator('.medal-desk'), idle = () => page.evaluate(() => !document.querySelector('.md-view').getAnimations({ subtree: true }).length); await medals.nth(3).click(); await until(() => name.textContent(), 'Dynaman'); assert.equal(await overflow(page), 0); await clean(page, '.medal-desk'); await until(idle, true);
+  await page.keyboard.press('ArrowRight'); await until(() => name.textContent(), 'Bioman'); await until(idle, true); await page.keyboard.press('Escape'); await until(() => desk.evaluate(d => d.open), false); assert.match(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), /^Medal: Bioman/); assert.equal(await page.locator('.crew-room').evaluate(d => d.open), true); assert.deepEqual(problems, []); await close();
+});
+
+test('crew room: the door is clear of everything else, and a photo comes down, turns over and goes back', async t => {
+  t.after(onlySample('data/roll-call.json')); // the minute on the back of the photo
   const { page, problems, close } = await open('?sample&book=bioman&date=2026-12-20T15:00'), hut = page.locator('.crew-hut'), box = await hut.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44); assert.equal(await overflow(page), 0);
   assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.crew-hut').getBoundingClientRect(); return [...document.querySelectorAll('.bench, #robot > svg, .tap')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className.baseVal ?? b.className); }), []);
   await enter(page); assert.equal(await page.locator('.cr-photo').count(), 5); await until(() => page.locator('.cr-photo.taken').count(), 5);
+  // the newest photo lies on top of the others on the cork, and the medal board beside it has all its slots
+  assert.equal(await page.evaluate(() => { const p = document.querySelector('.cr-photo'), r = p.getBoundingClientRect(); return p.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), true); assert.match(await page.locator('.cr-medals').getAttribute('aria-label'), /42 seasons, 4 with a medal/);
   const said = page.locator('.photo-desk > .lb-say').last(); await page.locator('.cr-photo').first().click(); await until(() => said.textContent(), 'The day Dynaman was finished, the front'); assert.equal(await overflow(page), 0);
   await page.waitForTimeout(900); await page.locator('.pd-flip').click(); await until(() => said.textContent(), 'The day Dynaman was finished, the back'); assert.match(await page.locator('.pd-back').textContent(), /39 days for \d+ episodes.*at 14:10/); await page.waitForTimeout(900);
   await page.keyboard.press('ArrowRight'); await until(() => said.textContent(), 'The day Goggle-V was finished, the front'); await page.waitForTimeout(900);
@@ -204,6 +217,7 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   await enter(page);
   await page.locator('.cr-arcade').click();
   assert.equal(await page.locator('.cr-game-card').count(), 3);
+  assert.equal(await page.locator('[data-game="fatal-error"]').count(), 0);
   await clean(page, '.cr-deck');
   await page.locator('[data-game="one-cell"]').click();
   const game = page.frameLocator('.cr-game');
@@ -231,6 +245,74 @@ test('crew room: Bioman loads on selection and a paused tower stays quiet', asyn
   await page.locator('.cr-deck').waitFor({ state: 'detached' });
   assert.deepEqual(problems, []);
   await close();
+});
+
+test('crew room: Fatal Error only boots after Megaranger and the game pauses and ejects', async () => {
+  const {page, problems, logRequests, close} = await open('?sample&book=gingaman', {reducedMotion:'reduce'});
+  try {
+    assert.deepEqual(logRequests, ['data/sample.json']);
+    assert.equal(await page.locator('#active').innerText(), 'Gingaman');
+    assert.equal(await page.locator('#log-next').getAttribute('aria-disabled'), 'true');
+    await enter(page);
+    await page.locator('.cr-arcade').click();
+    assert.equal(await page.locator('.cr-game-card').count(), 4);
+    await clean(page, '.cr-deck');
+    assert.equal(await page.locator('[data-game="dispatch-55"]').count(), 0);
+    await page.locator('[data-game="fatal-error"]').click();
+    const game = page.frameLocator('.cr-game');
+    await game.locator('#run').waitFor();
+    const frame = page.frames().find(f => f.url().includes('/arcade/fatal-error/'));
+    assert.equal(await overflow(frame), 0);
+    await clean(frame, 'main');
+    await game.locator('#run').click();
+    await game.locator('#tools button').nth(2).click();
+    await game.locator('#desk').press('p');
+    await game.locator('#modal').waitFor();
+    const time = await game.locator('#time').innerText();
+    await clean(frame, '#modal');
+    await page.waitForTimeout(240);
+    assert.equal(await game.locator('#time').innerText(), time);
+    await game.locator('#resume').click();
+    await game.locator('#modal').waitFor({state:'hidden'});
+    await page.locator('.cr-eject').click();
+    await page.locator('.cr-deck').waitFor({state:'detached'});
+    assert.deepEqual(problems, []);
+  } finally { await close(); }
+});
+
+test('crew room: Dispatch 55 unlocks after GoGoFive, takes orders and pauses', async () => {
+  const {page, problems, logRequests, close} = await open('?sample=advanced', {reducedMotion:'reduce'});
+  try {
+    assert.deepEqual(logRequests, ['data/sample.json']);
+    assert.equal(await page.locator('#active').innerText(), 'Timeranger');
+    assert.equal(await page.locator('#log-next').getAttribute('aria-disabled'), 'true');
+    await enter(page);
+    await page.locator('.cr-arcade').click();
+    assert.equal(await page.locator('.cr-game-card').count(), 5);
+    await clean(page, '.cr-deck');
+    await page.locator('[data-game="dispatch-55"]').click();
+    const game = page.frameLocator('.cr-game');
+    await game.locator('#start').waitFor();
+    const frame = page.frames().find(f => f.url().includes('/arcade/dispatch-55/'));
+    assert.equal(await overflow(frame), 0);
+    await clean(frame, 'main');
+    await game.locator('#start').click();
+    await game.locator('.unit').first().click();
+    await game.locator('.unit').last().click();
+    assert.match(await game.locator('.unit').last().innerText(), / A$/i);
+    await clean(frame, 'main');
+    await game.locator('#pause').click();
+    await game.locator('#manual').waitFor();
+    const time = await game.locator('#time').innerText();
+    await clean(frame, '#manual');
+    await page.waitForTimeout(240);
+    assert.equal(await game.locator('#time').innerText(), time);
+    await game.locator('#back').click();
+    await game.locator('#manual').waitFor({state:'hidden'});
+    await page.locator('.cr-eject').click();
+    await page.locator('.cr-deck').waitFor({state:'detached'});
+    assert.deepEqual(problems, []);
+  } finally { await close(); }
 });
 
 test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', async () => {
@@ -265,6 +347,33 @@ test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', asy
   await close();
 });
 
+test('crew room: a hand puts the cartridge in, the game comes up on the television, and Eject throws it back in the box', async () => {
+  const { page, problems, close } = await open('?sample');
+  const deck = page.locator('.cr-deck'), view = () => page.evaluate(() => { const { transform, visibility, willChange } = document.querySelector('.cr-view').style; return [transform, visibility, willChange].join(''); });
+  await enter(page);
+  await page.locator('.cr-arcade').click();
+  await page.locator('.cr-back').waitFor();
+  await page.keyboard.press('Escape'); // put the box down again
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await view(), '');
+  await page.locator('.cr-arcade').click();
+  await page.locator('[data-game="short-circuit"]').click();
+  await page.locator('.cr-deck.playing').waitFor();
+  await page.frameLocator('.cr-game').locator('#grid').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-eject');
+  await page.locator('.cr-eject').click();
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await view(), '');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-arcade');
+  // pressing anywhere goes straight to the game
+  await page.locator('.cr-arcade').click();
+  await page.locator('[data-game="one-cell"]').click();
+  await page.locator('.cr-skip').click();
+  assert.equal(await page.locator('.cr-deck.playing').count(), 1);
+  assert.deepEqual(problems.filter(p => !p.includes('preloaded using link preload')), []); // it stays long enough for the browser to grumble about a key's preload
+  await close();
+});
+
 test('crew room: Short Circuit, loaded on demand, a playable board, and Eject back to the sofa', async () => {
   const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
   const cabinet = page.locator('.cr-arcade'), deck = page.locator('.cr-deck');
@@ -294,7 +403,8 @@ test('crew room: Short Circuit, loaded on demand, a playable board, and Eject ba
   await close();
 });
 
-test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async () => {
+test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async t => {
+  t.after(onlySample('data/logbook.json')); // two pages in the book
   const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.logbook .lb-keys button'); await enter(page);
   const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
   await book.evaluate(b => b.click()); await page.locator('.lb-book.spread').waitFor(); await until(() => says.textContent(), 'The first page'); assert.equal(await overflow(page), 0);
@@ -316,12 +426,15 @@ test('crew logbook: a finished book opens from its season in the vault, passes a
 });
 
 test('roll call clock: it hangs clear of every other button, comes down, does its roll call and goes back', async () => {
+  // what it should show is read from the data, so his next episodes only have to be added there
+  const [sample, real] = await Promise.all(['data/roll-call-sample.json', 'data/roll-call.json'].map(async file => JSON.parse(await readFile(join(ROOT, file), 'utf8')))), { crew, times } = { ...sample, ...real }.sunvulcan, kept = real.denziman.times.filter(t => !t.broke && !t.about).map(t => t.at); // rough minutes don't count for it
   const { page, problems, close } = await open('?sample&book=sunvulcan'), clock = page.locator('.wall-clock'); await enter(page); await clock.waitFor(); assert.equal(await overflow(page), 0);
   assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('.wall-clock').getBoundingClientRect(); return [...document.querySelectorAll('.set-book, .cr-photo, .cr-out, .cr-sofa')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map(b => b.className); }), []);
   const box = await clock.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
-  await clock.evaluate(b => b.click()); await until(() => page.locator('.clock-desk > .lb-say').textContent(), 'Vul Wrench!'); assert.equal(await overflow(page), 0);
-  assert.equal(await page.locator('.rc-tag').count(), 8); assert.equal(await page.locator('.rc-tag.broke q').count(), 1);
-  await page.locator('.rc-row').first().evaluate(b => b.click()); await until(() => page.locator('.rc-about strong').textContent(), '17:30');
+  await clock.evaluate(b => b.click()); await until(() => page.locator('.clock-desk > .lb-say').textContent(), `${crew ?? ''} Wrench!`.trim()); assert.equal(await overflow(page), 0);
+  assert.equal(await page.locator('.rc-tag').count(), times.length); assert.equal(await page.locator('.rc-tag.broke q').count(), times.filter(t => t.broke).length);
+  // the first season beside it is his own, at the minute its row gives
+  const row = page.locator('.rc-row').first(), at = await row.locator('strong').textContent(); assert.ok(kept.includes(at), `${at} is not one of ${kept}`); await row.evaluate(b => b.click()); await until(() => page.locator('.rc-about strong').textContent(), at);
   await page.keyboard.press('Escape'); await until(() => page.locator('.clock-desk').evaluate(d => d.open), false); assert.equal(await page.evaluate(() => document.activeElement.className), 'wall-clock');
   assert.deepEqual(problems, []); await close();
 });
@@ -730,6 +843,8 @@ describe('log button', () => {
       if (n < season.episodes) {
         await page.waitForFunction(next => document.querySelector('#log-next .log-ep')?.textContent === next
           && !document.getElementById('log-next').dataset.state, 'EP ' + (n + 1), { timeout: 5000 });
+        // the season's sign is still lit beside it, here and on the pinned copy
+        assert.deepEqual(await page.locator('.log-lamp i').evaluateAll(all => all.map(i => getComputedStyle(i, '::before').maskImage.startsWith('url("data:image/svg+xml'))), [true, true]);
         // the next tap uses the saved token without asking
         let asked = 0;
         page.on('dialog', d => { asked++; d.dismiss(); });

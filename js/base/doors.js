@@ -4,7 +4,8 @@
 //   3 a lens whose glass blades turn out of the way           4 the silo's blast doors, one pair behind the other
 // Stage 1 is the round steel door, in vault.js. art(G) paints the pictures once; draw(c, art, G, u) shows them at u, from
 // shut (0) to walked through (1), with the middle of the door at the origin and the wall already drawn. By 0.7 the way
-// in has to be clear, because from there on the wall grows past you.
+// in has to be clear, because from there on the wall grows past you. Closing runs u back to 0 with G.closing set, for what a
+// film run backwards would give away: dust, steam and falling bolts.
 import { K, clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, ease } from './engine.js';
 import { panel, planks, hazard, pipe, rivet, girder, lampStrip, plateFont } from './props.js';
 import { dressDoor, doorPiece } from './festive.js';
@@ -83,9 +84,9 @@ const slab = {
     planks(c, -G.cx, by - (full ? 16 : 11), G.w, full ? 30 : 20, 1, '#8a6238', 4, true); c.fillStyle = 'rgba(0,0,0,.32)'; c.fillRect(-G.cx, by + (full ? 14 : 9), G.w, 6);
     rope(c, [pr * 0.7, by - pr], [bx - pr * 0.7, by - pr], full ? 7 : 5); rope(c, [bx + pr * 0.96, by], [bx + pr * 0.96, wy - q * 1.35], full ? 7 : 5); for (const x of [0, bx]) pulley(c, x, by, pr, lift / pr * 0.4);
     const sway = haul > 0 && haul < 1 ? 0.05 * Math.sin(u * 40) : 0; c.save(); c.translate(bx + pr * 0.96, wy - q * 1.4); c.rotate(sway); c.drawImage(art.load, -q * 1.3, -q * 0.05, q * 2.6, q * 3.2); c.restore();
-    // grit running down from the mouth, dust where the net lands, and a lantern on the beam
-    if (haul > 0 && haul < 1) for (let i = 0; i < 22; i++) { const v = (u * 5.4 + noise(i)) % 1, x = (noise(i * 3) - 0.5) * R * 2, r = 1.2 + 2 * noise(i + 5); c.fillStyle = rgba('#c9b79c', 0.75 * (1 - v)); c.fillRect(x, y + Math.sqrt(Math.max(0, R * R * 1.08 - x * x)) + v * v * R * 0.9, r, r * 1.6); }
-    dust(c, bx, h - cy - 20, R * 0.4, lin(u, 0.6, 0.86)); dust(c, 0, R * 1.02, R * 0.6, lin(u, 0.1, 0.4));
+    // grit running down from the mouth and dust where the net lands while it goes up; on the way down only a puff at the foot as it lands
+    if (haul > 0 && haul < 1 && !G.closing) for (let i = 0; i < 22; i++) { const v = (u * 5.4 + noise(i)) % 1, x = (noise(i * 3) - 0.5) * R * 2, r = 1.2 + 2 * noise(i + 5); c.fillStyle = rgba('#c9b79c', 0.75 * (1 - v)); c.fillRect(x, y + Math.sqrt(Math.max(0, R * R * 1.08 - x * x)) + v * v * R * 0.9, r, r * 1.6); }
+    if (G.closing) { const land = 1 - lin(u, 0, 0.19); dust(c, 0, R * 1.0, R * 0.8, land, 11, '#f0e2c8'); dust(c, 0, R * 1.04, R * 0.6, land, 9, '#cbb79a'); } else { dust(c, bx, h - cy - 20, R * 0.4, lin(u, 0.6, 0.86)); dust(c, 0, R * 1.02, R * 0.6, lin(u, 0.1, 0.4)); }
     const lx = -bx, ly = by + R * 0.34; line(c, [[lx, by + 8], [lx, ly - 12]], '#2a1b0c', 2); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, lx, ly, R * 0.8, era.lamp, 0.6); c.restore(); c.fillStyle = '#2a1a0c'; c.fillRect(lx - 9, ly - 13, 18, 27); c.fillStyle = '#ffe2a0'; c.fillRect(lx - 6, ly - 8, 12, 17); c.fillStyle = '#2a1a0c'; c.fillRect(lx - 1, ly - 8, 2, 17);
   },
 };
@@ -129,11 +130,11 @@ const plate = {
       if (off > 0) for (const s of [-1, 1]) { const x = px + s * R * 0.42, y0 = -cy + (full ? 36 : 32); c.save(); c.globalAlpha *= off; line(c, [[x, y0], [x, py - R]], '#14171b', 7); line(c, [[x, y0], [x, py - R]], '#aab7c4', 4); disc(c, x, y0, 9, '#dfe6ec', '#14171b', 2); c.restore(); }
       c.save(); c.translate(px, py); c.scale(big, big); put(c, dressed(art, G, S, art.front), S); c.restore();
     }
-    // each bolt: the claw settles on it, it spins out and drops
+    // each bolt: the claw settles on it, it spins out and drops. Closing, the claw brings it along and drives it in
     const when = i => 0.05 + (i % 2) * 0.17; let grip = { '-1': [-base, -R * 0.4], 1: [base, -R * 0.4] };
     BOLTS.forEach(([x, y], i) => {
       const a = when(i), spin = lin(u, a + 0.05, a + 0.13), fall = lin(u, a + 0.14, a + 0.3), X = x * R - x * R * 0.1 * fall, Y = y * R + fall * fall * R * 3, r = R * 0.1 * (1 + 0.5 * spin);
-      if (fall < 1) { c.save(); c.translate(X, Y); if (spin > 0) disc(c, 3 * spin, 6 * spin, r, 'rgba(0,0,0,.35)'); c.rotate(spin * 9 + fall * 5); c.beginPath(); for (let q = 0; q < 6; q++) c.lineTo(Math.cos(q * tau / 6) * r, Math.sin(q * tau / 6) * r); c.closePath(); c.fillStyle = fade(c, -r, -r, r, r, '#ffffff', '#b9c4cf', '#5f6d7b'); c.fill(); c.strokeStyle = '#14171b'; c.lineWidth = 1.6; c.stroke(); disc(c, 0, 0, r * 0.45, '#8a96a2'); c.restore(); }
+      if (G.closing ? !fall : fall < 1) { c.save(); c.translate(X, Y); if (spin > 0) disc(c, 3 * spin, 6 * spin, r, 'rgba(0,0,0,.35)'); c.rotate(spin * 9 + fall * 5); c.beginPath(); for (let q = 0; q < 6; q++) c.lineTo(Math.cos(q * tau / 6) * r, Math.sin(q * tau / 6) * r); c.closePath(); c.fillStyle = fade(c, -r, -r, r, r, '#ffffff', '#b9c4cf', '#5f6d7b'); c.fill(); c.strokeStyle = '#14171b'; c.lineWidth = 1.6; c.stroke(); disc(c, 0, 0, r * 0.45, '#8a96a2'); c.restore(); }
       if (spin > 0 && spin < 1) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x * R, y * R, R * 0.24, '#ffd27a', 0.5); for (let q = 0; q < 6; q++) { const v = (spin * 4 + q / 6) % 1, b = q * 1.05 + spin * 3; line(c, [[x * R + Math.cos(b) * R * 0.12, y * R + Math.sin(b) * R * 0.12], [x * R + Math.cos(b) * R * (0.14 + 0.16 * v), y * R + Math.sin(b) * R * (0.14 + 0.16 * v)]], rgba('#ffe6a0', 1 - v), 1.8); } c.restore(); }
     });
     for (const s of [-1, 1]) {
@@ -221,7 +222,7 @@ const blast = {
     }
     // four clamps let go, steam comes off the seam, and the beacons turn while anything moves
     for (const [x, y] of [[-0.5, -1], [0.5, -1], [-0.5, 1], [0.5, 1]]) { const q = pins * R * 0.16; c.save(); c.translate(x * R, y * R * 1.02 + y * q); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(-R * 0.1 + 3, -R * 0.1 + 4, R * 0.2, R * 0.2); c.fillStyle = fade(c, -R * 0.1, 0, R * 0.1, 0, '#ffe08a', era.floorLine, '#8a5a10'); c.fillRect(-R * 0.1, -R * 0.1, R * 0.2, R * 0.2); c.strokeStyle = '#1b1a18'; c.lineWidth = 2; c.strokeRect(-R * 0.1, -R * 0.1, R * 0.2, R * 0.2); disc(c, 0, 0, R * 0.045, '#1d262d'); c.restore(); }
-    for (let i = 0; i < 14; i++) { const v = lin(u, 0.24 + 0.02 * (i % 5), 0.52 + 0.02 * (i % 5)); if (v <= 0 || v >= 1) continue; const s = i % 2 ? 1 : -1, y = (noise(i * 3) - 0.5) * R * 1.8; glow(c, s * R * (0.1 + 0.9 * v), y - R * 0.3 * v, R * (0.14 + 0.3 * v), '#ffffff', 0.4 * (1 - v)); }
+    for (let i = 0; i < 14; i++) { const v = G.closing ? 1 - lin(u, 0.02 * (i % 5), 0.28 + 0.02 * (i % 5)) : lin(u, 0.24 + 0.02 * (i % 5), 0.52 + 0.02 * (i % 5)); if (v <= 0 || v >= 1) continue; const s = i % 2 ? 1 : -1, y = (noise(i * 3) - 0.5) * R * 1.8; glow(c, s * R * (0.1 + 0.9 * v), y - R * 0.3 * v, R * (0.14 + 0.3 * v), '#ffffff', 0.4 * (1 - v)); }
     for (const s of [-1, 1]) { const x = s * R * 0.98, y = -cy + (full ? 40 : 38), on = u > 0 && u < 0.76, a = u * 26 + (s > 0 ? Math.PI : 0); c.fillStyle = '#1d262d'; c.fillRect(x - 13, y + 7, 26, 7); disc(c, x, y, 10, on ? '#ffb02e' : '#7a5a24', '#1d262d', 1.6); if (on) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y, R * 0.36, '#ffb02e', 0.5); for (const q of [0, Math.PI]) { const l = R * 0.95 * Math.cos(a + q); poly(c, [[x, y - 2], [x + l, y - R * 0.13], [x + l, y + R * 0.13], [x, y + 2]], rgba('#ffc86a', 0.2 * Math.abs(Math.cos(a)))); } c.restore(); } }
   },
 };
