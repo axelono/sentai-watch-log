@@ -170,6 +170,7 @@ Built from the kit’s shapes with `space` and `model`: `island()` draws the aca
 - **Lessons:** science waters (38 s), PE is push-ups that turn into a handstand with the jar on top (52), Japanese copies 大 and then 犬, with a dog (66), maths grows one leaf row per number on the banner (80), music lifts the tower's roof off like a hat (96).
 - **Exam:** the silver front walks over the yard (`FRONT`, `chill()` swaps every material for a metal one face by face), the last drop in the can falls, roots crack the metal, the ship blooms, and the two halves close on the robot's shoulders.
 - **Closing shot:** the science teacher pushes the sports-day line cart and finishes a hanamaru, the flower mark for perfect work, round the robot's feet. People and cart grow with the chalk line while the camera climbs (`BIG`), or they would be specks.
+- **The silver ship (`d4` part of the file: `shipM`, `shipItems`, `hullP`, `wingP`):** a warship with a beetle's face, a beak between two pincers with lit eyes, bolted plates with real gaps, wings, tail fins, a bridge, three engines, and a hatch in a belly trench that opens for the beam. It is drawn past `chill()`, as it is silver already. `lab` poses 900 to 907 show it from all sides, 910 to 915 the dog.
 - **Kept apart from:** Liveman (an academy island, no lessons), Gaoranger (no falling island), Kakuranger (no scroll).
 - **Checks:** `?preview=fiveman&fps`, `&t=` takes film seconds.
 
