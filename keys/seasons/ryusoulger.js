@@ -98,7 +98,7 @@
     let x0, x1, y0, y1;
     function open(view) {
       V = view; if (V.W * V.H > (IZ?.length || 0)) { const n = ceil(V.W * V.H * 1.05); IZ = new Float32Array(n); TI = new Int32Array(n); Nx = new Float32Array(n); Ny = new Float32Array(n); Nz = new Float32Array(n); Ar = new Float32Array(n); Ag = new Float32Array(n); Ab = new Float32Array(n); Hh = new Float32Array(n); Sh = new Float32Array(n); Gl = new Float32Array(n); }
-      W = V.W; H = V.H; IZ.fill(0, 0, W * H); nv = nt = 0; TM.length = 0; x0 = W; y0 = H; x1 = y1 = -1; return K;
+      W = V.W; H = V.H; IZ.fill(0, 0, W * H); nv = nt = 0; wid = -1; TM.length = 0; x0 = W; y0 = H; x1 = y1 = -1; return K;
     }
     function put(M, R = ONE, at = [0, 0, 0], s = 1) {
       const P = M.P, N = M.N, U = M.U, I = M.I, n = P.length / 3, base = nv, { e, r, u, w, f, cx, cy } = V;
@@ -138,7 +138,11 @@
       }
     }
     let wa = 0, wb = 0, wc = 0;
-    function weigh(id, x, y) { const a = TV[id * 3], b = TV[id * 3 + 1], c = TV[id * 3 + 2], X = x + 0.5, Y = y + 0.5, ax = SX[a], ay = SY[a], bx = SX[b], by = SY[b], dx = SX[c], dy = SY[c], D = (bx - ax) * (dy - ay) - (dx - ax) * (by - ay); let q = ((X - ax) * (dy - ay) - (dx - ax) * (Y - ay)) / D, r = ((bx - ax) * (Y - ay) - (X - ax) * (by - ay)) / D; q = q < 0 ? 0 : q > 1 ? 1 : q; r = r < 0 ? 0 : r > 1 - q ? 1 - q : r; wa = (1 - q - r) / SZ[a]; wb = q / SZ[b]; wc = r / SZ[c]; const s = 1 / (wa + wb + wc); wa *= s; wb *= s; wc *= s; }
+    let wid = -1, wax = 0, way = 0, q1 = 0, q2 = 0, r1 = 0, r2 = 0, za = 0, zb = 0, zc = 0; // what the last face gave is kept for its next pixel
+    function weigh(id, x, y) {
+      if (id !== wid) { wid = id; const a = TV[id * 3], b = TV[id * 3 + 1], c = TV[id * 3 + 2]; wax = SX[a]; way = SY[a]; const bx = SX[b] - wax, by = SY[b] - way, dx = SX[c] - wax, dy = SY[c] - way, D = 1 / (bx * dy - dx * by); q1 = dy * D; q2 = -dx * D; r1 = -by * D; r2 = bx * D; za = 1 / SZ[a]; zb = 1 / SZ[b]; zc = 1 / SZ[c]; }
+      const X = x + 0.5 - wax, Y = y + 0.5 - way; let q = X * q1 + Y * q2, r = X * r1 + Y * r2; q = q < 0 ? 0 : q > 1 ? 1 : q; r = r < 0 ? 0 : r > 1 - q ? 1 - q : r; wa = (1 - q - r) * za; wb = q * zb; wc = r * zc; const s = 1 / (wa + wb + wc); wa *= s; wb *= s; wc *= s;
+    }
     function gone(id, x, y, cut) { weigh(id, x, y); const a = TV[id * 3], b = TV[id * 3 + 1], c = TV[id * 3 + 2], g = (T, n, j) => T[a * n + j] * wa + T[b * n + j] * wb + T[c * n + j] * wc; return cut(g(OP, 3, 0), g(OP, 3, 1), g(OP, 3, 2), g(OU, 2, 0), g(OU, 2, 1)); }
     // Light: { sun: [x, y, z] toward it, sunC, sky, ground (colours as light), rim, ao, pts: [{ at, c, r }], fog: [colour, from, length] }
     function* fire(L, { rows = 24, plain = false, shade = null } = {}) {
@@ -153,14 +157,14 @@
         }
       }
       yield;
-      const { sun, sunC, sky, ground, rim = 0.1, ao = 0.5, pts = [], fog } = L, np = pts.length, taps = plain ? 0 : LITE ? 8 : 12, TX = [], TY = []; for (let k = 0; k < taps; k++) { const q = k * 2.4, d = sqrt((k + 0.7) / taps); TX.push(cos(q) * d); TY.push(sin(q) * d); }
+      const { sun, sunC, sky, ground, rim = 0.1, ao = 0.5, pts = [], fog } = L, np = pts.length, taps = plain ? 0 : LITE ? 7 : 12, TX = [], TY = []; for (let k = 0; k < taps; k++) { const q = k * 2.4, d = sqrt((k + 0.7) / taps); TX.push(cos(q) * d); TY.push(sin(q) * d); }
       for (let y = t; y < t + h; y++) {
         if ((y - t) % rows === rows - 1) yield;
         for (let x = l, i = y * W + l, j = (y - t) * w; x < l + w; x++, i++, j++) {
           const iz = IZ[i]; if (!iz) continue; const z = 1 / iz, px = (x + 0.5 - cx) / f * z, py = (cy - y - 0.5) / f * z, X = e[0] + vr[0] * px + vu[0] * py + vw[0] * z, Y = e[1] + vr[1] * px + vu[1] * py + vw[1] * z, Zz = e[2] + vr[2] * px + vu[2] * py + vw[2] * z;
           let nx = Nx[i], ny = Ny[i], nz = Nz[i], occ = 1; const mpp = z / f;
           if (!plain && x > 0 && y > 0 && x < W - 1 && y < H - 1) {
-            const near = k => IZ[k] && abs(IZ[k] - iz) < iz * 0.03, h0 = Hh[i], dh = (near(i + 1) ? Hh[i + 1] - h0 : 0) + (near(i - 1) ? h0 - Hh[i - 1] : 0), dv = (near(i - W) ? Hh[i - W] - h0 : 0) + (near(i + W) ? h0 - Hh[i + W] : 0);
+            const h0 = Hh[i], lo = iz * 0.97, hi = iz * 1.03, n1 = IZ[i + 1], n2 = IZ[i - 1], n3b = IZ[i - W], n4 = IZ[i + W], dh = (n1 > lo && n1 < hi ? Hh[i + 1] - h0 : 0) + (n2 > lo && n2 < hi ? h0 - Hh[i - 1] : 0), dv = (n3b > lo && n3b < hi ? Hh[i - W] - h0 : 0) + (n4 > lo && n4 < hi ? h0 - Hh[i + W] : 0);
             if (dh || dv) { const q = 0.5 / mpp, a = clamp(dh * q, -1.6, 1.6), b = clamp(dv * q, -1.6, 1.6), vn = vr[0] * nx + vr[1] * ny + vr[2] * nz, un = vu[0] * nx + vu[1] * ny + vu[2] * nz; nx -= a * (vr[0] - vn * nx) + b * (vu[0] - un * nx); ny -= a * (vr[1] - vn * ny) + b * (vu[1] - un * ny); nz -= a * (vr[2] - vn * nz) + b * (vu[2] - un * nz); const g = 1 / sqrt(nx * nx + ny * ny + nz * nz); nx *= g; ny *= g; nz *= g; }
             const R = clamp(ao / mpp, 2.5, 46); let k0 = 0;
             for (let k = 0; k < taps; k++) { const xx = (x + TX[k] * R) | 0, yy = (y + TY[k] * R) | 0; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const zz = IZ[yy * W + xx]; if (!zz) continue; const Z = 1 / zz, qx = (xx + 0.5 - cx) / f * Z - px, qy = (cy - yy - 0.5) / f * Z - py, qz = Z - z, dx = vr[0] * qx + vu[0] * qy + vw[0] * qz, dy = vr[1] * qx + vu[1] * qy + vw[1] * qz, dz = vr[2] * qx + vu[2] * qy + vw[2] * qz, d2 = dx * dx + dy * dy + dz * dz, d = (dx * nx + dy * ny + dz * nz) / sqrt(d2 + 1e-6); if (d > 0.12) k0 += (d - 0.12) / (1 + d2 / (ao * ao)); }
@@ -251,7 +255,7 @@
   const through = (k, f) => { const o = cam; cam = k; try { return f(); } finally { cam = o; } };
   // A longer lens from the same place: the spot (x, y) of the locked picture comes to (0, y1), z times as large.
   const tele = (z, x, y, y1 = 0) => ({ e: EYE, f: LOCK.f * z, hx: LOCK.hx * z - x * z, h: y1 + (LOCK.h - y) * z, z, x, y, y1 });
-  const oven = kiln(), live = kiln(), SS = LITE ? 1.5 : 1.6;
+  const oven = kiln(), live = kiln(), SS = LITE ? 1.25 : 1.5;
   const daysun = a => norm([sin(a) * 0.9, 0.62, -cos(a) * 0.62 - 0.1]);
   const DAY = { sun: daysun(-0.8), sunC: [1.25, 1.14, 0.94], sky: [0.5, 0.58, 0.72], ground: [0.2, 0.19, 0.15], rim: 0.16, ao: 0.5 };
   // A picture of models seen from EYE. It knows where it belongs on the stage: draw(c) puts it there.
@@ -263,7 +267,7 @@
   function framed(v, l, t, k) { if (!v) return null; const a = document.createElement('canvas'); a.width = v.w; a.height = v.h; a.getContext('2d').putImageData(v.im, 0, 0); const q = 1 / SS, w = max(1, ceil(v.w * q)), h = max(1, ceil(v.h * q)), pic = document.createElement('canvas'); pic.width = w; pic.height = h; const g = pic.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(a, 0, 0, w, h); return { pic, x: l + v.l / k, y: t + v.t / k, w: v.w / k, h: v.h / k }; }
   // Everything baked is made in small steps while the film plays (stir), or at once when a shot needs it first.
   // There is one oven: a picture that is half done is finished before another one goes in.
-  const JOBS = []; let jobAt = 0, busy = null; const paceMs = LITE ? 5 : 7;
+  const JOBS = []; let jobAt = 0, busy = null; const paceMs = LITE ? 11 : 8;
   const baked = (make, view) => {
     let gen = null, val; const get = () => { if (val === undefined) { if (busy && busy !== get) busy(); while (!get.step()); } return val; };
     get.step = () => { if (val !== undefined) return true; if (busy && busy !== get) busy(); busy = get; const c0 = cam; cam = view ? view() : LOCK; let q; try { gen ||= make(); q = gen.next(); } finally { cam = c0; } if (q.done) { val = q.value || null; busy = null; } return q.done; };
@@ -374,7 +378,7 @@
   const lin3 = { ash: lin('#8b8680'), dry: lin('#b49a4c') };
   // By the time there is a floor the print has turned to stone: a dark slab let into it, with a brass edge.
   const fossil = (o, x, z) => { const u = abs(x - PRINT[0]) / 0.46, v = abs(z - PRINT[1] - 0.02) / 0.52, d = max(u, v); if (d > 1.1) return; if (d > 1) { put3(o, C.gold, 0.8); o[3] = 0.01; o[4] = 1; return; } const g = fbm(x * 9, 4, z * 9); put3(o, lin('#6d5b49'), 0.6 + 0.7 * g); o[3] = 0.01 * g; o[4] = 0.1; const q = printIn(o, x, z, 0.8); blend3(o, lin('#2e241d'), q * 0.75); };
-  const floorPic = (name, L, far) => baked(() => bake(K => K.put(new Model().flat([[-26, 0, -5.2], [-26, 0, far], [26, 0, far], [26, 0, -5.2]], { tex: GROUND[name] })), L, { box: [-X, cam.h, X, Y + 30], shade: L.shade }));
+  const floorPic = (name, L, far) => baked(() => bake(K => K.put(new Model().flat((w => [[-w, 0, -5.2], [-w, 0, far], [w, 0, far], [w, 0, -5.2]])(far > 50 ? 700 : 26), { tex: GROUND[name] })), L, { box: [-X, cam.h, X, Y + 30], shade: L.shade }));
   const OUT = { ...DAY, fog: [lin('#b9c4c4'), 22, 60] };
   const FLOOR = { mud: floorPic('mud', { ...OUT, sunC: [0.8, 0.74, 0.68] }, 300), green: floorPic('green', OUT, 300), snow: floorPic('snow', { ...OUT, sky: [0.62, 0.72, 0.92] }, 300), grass: floorPic('grass', OUT, 300), earth: floorPic('earth', OUT, 300), slabs: floorPic('slabs', { ...DAY, sunC: [0.8, 0.74, 0.64] }, 11), tiles: floorPic('tiles', INSIDE, 11) };
 
@@ -589,10 +593,10 @@
 
   // ---- Live painting: whatever moves by itself is fired anew each frame, only as large as it is seen. ----
   const SHOTS = []; let shotAt = 0; const LQ = LITE ? 0.9 : 1;
-  function shoot(c, L, put, { plain = LITE, dx = 0, dy = 0, a = 1 } = {}) {
-    const k = PX * LQ, W = ceil((2 * X + 4) * k), H = ceil((2 * Y + 4) * k); live.open({ e: cam.e, r: [1, 0, 0], u: [0, 1, 0], w: [0, 0, 1], f: cam.f * k, cx: (cam.hx + X + 2) * k, cy: (cam.h + Y + 2) * k, W, H }); put(live);
+  function shoot(c, L, put, { plain = LITE, dx = 0, dy = 0, a = 1, q = 1, crop } = {}) { // crop: [left, top, right, bottom], when only that much of it can be seen
+    const k = PX * LQ * q, x0 = max(-X - 2, crop ? crop[0] : -1e9), y0 = max(-Y - 2, crop ? crop[1] : -1e9), W = ceil((min(X + 2, crop ? crop[2] : 1e9) - x0) * k), H = ceil((min(Y + 2, crop ? crop[3] : 1e9) - y0) * k); if (W < 4 || H < 4) return null; live.open({ e: cam.e, r: [1, 0, 0], u: [0, 1, 0], w: [0, 0, 1], f: cam.f * k, cx: (cam.hx - x0) * k, cy: (cam.h - y0) * k, W, H }); put(live);
     const v = live.now(L, { plain }); if (!v) return null; const s = SHOTS[shotAt] ||= document.createElement('canvas'); shotAt = (shotAt + 1) % 6; if (s.width < v.w || s.height < v.h) { s.width = max(s.width, v.w); s.height = max(s.height, v.h); } const g = s.getContext('2d'); g.clearRect(0, 0, v.w + 2, v.h + 2); g.putImageData(v.im, 0, 0);
-    const x = v.l / k - X - 2, y = v.t / k - Y - 2; if (a < 1) c.globalAlpha = a; c.drawImage(s, 0, 0, v.w, v.h, x + dx, y + dy, v.w / k, v.h / k); c.globalAlpha = 1; return { x, y, w: v.w / k, h: v.h / k };
+    const x = v.l / k + x0, y = v.t / k + y0; if (a < 1) c.globalAlpha = a; c.drawImage(s, 0, 0, v.w, v.h, x + dx, y + dy, v.w / k, v.h / k); c.globalAlpha = 1; return { x, y, w: v.w / k, h: v.h / k };
   }
 
   // ---- Dinosaurs. Each is built facing +x with its feet on y 0, from ovals along a spine, and posed by a few numbers. ----
@@ -650,9 +654,9 @@
   const ACT2 = 46, ACT3 = 128, END = 190, SHOT = { run: 9.5, stone: 19.5, still: 38.5 };
   const TURF = baked(function* () { const S = 12, n = LITE ? 440 : 640, k = n / S; oven.open({ e: [6, 40, 6], r: [1, 0, 0], u: [0, 0, 1], w: [0, -1, 0], f: k * 40, cx: n / 2, cy: n / 2, W: n, H: n }); oven.put(new Model().flat([[-1, 0, -1], [-1, 0, 13], [13, 0, 13], [13, 0, -1]], { tex(o, x, y, z) { const a = fbm(x * 0.8, 7, z * 0.8), b = fbm(x * 4, 2, z * 4), f = n3(x * 22, 3, z * 22); put3(o, C.moss, 0.5 + 0.8 * b * (0.5 + f)); blend3(o, lin('#8c6b48'), step(0.44, 0.6, a) * 0.9); o[3] = 0.18 * a + 0.1 * b + 0.05 * f; } })); yield; const g = oven.fire({ ...DAY, ao: 0.5 }); let q; do { q = g.next(); if (!q.done) yield; } while (!q.done); const v = q.value, a = document.createElement('canvas'); a.width = a.height = n; a.getContext('2d').putImageData(v.im, v.l, v.t); const t = document.createElement('canvas'); t.width = t.height = 2 * n; const d = t.getContext('2d'); for (const i of [0, 1]) for (const j of [0, 1]) { d.save(); d.translate(i * 2 * n, j * 2 * n); d.scale(i ? -1 : 1, j ? -1 : 1); d.drawImage(a, 0, 0); d.restore(); } return { pic: t, S: 2 * S, k }; });
   // The ground under a camera that moves, drawn row by row from a picture of it seen from above.
-  function turf(c, far) {
-    const t = TURF(), { S, k } = t, e = cam.e, st = LITE ? 5 : 3, n = S * k; for (let y = Y + st; y > cam.h + 4; y -= st * (y < cam.h + 60 ? 0.6 : 1)) { const z = cam.f * e[1] / (y - cam.h), z2 = cam.f * e[1] / (y + st - cam.h); if (z > 90) break; const wz = ((e[2] + z) % S + S) % S, m = z / cam.f, x0 = e[0] - (X + 2) * m, w = S / m; let sxx = ((x0 % S) + S) % S; const row = min(n - 1, n - wz * k), sh = max(1, min(n - row, (z - z2) * k)); for (let x = -X - 2 - sxx / m; x < X + 2; x += w) c.drawImage(t.pic, 0, row, n, sh, x, y - st * 0.1, w, st * 1.25); }
-    const g = c.createLinearGradient(0, cam.h - 2, 0, cam.h + 150); g.addColorStop(0, rgba(far, 1)); g.addColorStop(0.2, rgba(far, 0.8)); g.addColorStop(1, rgba(far, 0)); c.fillStyle = g; c.fillRect(-X - 2, cam.h - 2, 2 * X + 4, 152);
+  function turf(c, far, top = -1e9) {
+    const t = TURF(), { S, k } = t, e = cam.e, st = LITE ? 5 : 3, n = S * k; for (let y = Y + st; y > cam.h + 4; y -= st * (y < cam.h + 60 ? 0.6 : 1)) { const z = cam.f * e[1] / (y - cam.h), z2 = cam.f * e[1] / (y + st - cam.h); if (z > 90 || y < top) break; const wz = ((e[2] + z) % S + S) % S, m = z / cam.f, x0 = e[0] - (X + 2) * m, w = S / m; let sxx = ((x0 % S) + S) % S; const row = min(n - 1, n - wz * k), sh = max(1, min(n - row, (z - z2) * k)); for (let x = -X - 2 - sxx / m; x < X + 2; x += w) c.drawImage(t.pic, 0, row, n, sh, x, y - st * 0.1, w, st * 1.25); }
+    if (top > -1e8) return; const g = c.createLinearGradient(0, cam.h - 2, 0, cam.h + 150); g.addColorStop(0, rgba(far, 1)); g.addColorStop(0.2, rgba(far, 0.8)); g.addColorStop(1, rgba(far, 0)); c.fillStyle = g; c.fillRect(-X - 2, cam.h - 2, 2 * X + 4, 152);
   }
   const cameraAt = route([[0, [-9, 3.4, -17]], [5, [-3, 2.5, -14.5]], [9.5, [3.5, 1.9, -12.8]]]), settleAt = route([[SHOT.stone, [-1.9, 3.5, -12.5]], [24, [-0.6, 2.8, -10.2]], [28, [1.6, 2.3, -8.4]], [32, [1.3, 2.05, -7.2]], [35.5, [0.25, 2, -6.3]], [SHOT.still, EYE]]);
   const firstCam = T => ({ f: LOCK.f, hx: 0, h: T < SHOT.stone ? LOCK.h + (Y > X ? 130 : 60) : LOCK.h, e: T < SHOT.run ? cameraAt(T) : T < SHOT.stone ? [runX(T) + 1.6 - 1.2 * sin((T - SHOT.run) * 0.5), 1.75 + 0.15 * sin(T * 0.8), -5.3 - 0.5 * sin((T - SHOT.run) * 0.35)] : settleAt(T) });
@@ -677,9 +681,9 @@
     for (let i = 0; i < 26; i++) { const x = -60 + 120 * noise(i * 3.3), z = 34 + 22 * noise(i * 1.7); items.push([z, g => plant(g, i % 3 ? TREES.giant : TREES.cycad, x, z, 0.8 + 0.5 * noise(i), 1, 0.01 * sin(T + i), 1, flip1(i))]); }
     const L = dayOne(T), N = [[-8.5, 2.6, 0.25, step(1.6, 5, T), 0.45], [12, 17, PI, 0.75 + 0.25 * sin(T * 0.5), 0.3], [-21, 24, 0.35, step(5.5, 8.4, T) * 0.9, 0.2]];
     N.forEach(([x, z, yaw, nk, v], i) => { const xx = x + v * T * (yaw > 1 ? -1 : 1); items.push([z, g => { const put = K => K.put(longneck({ nk, ph: T * 0.16 + i * 0.3, go: 0.5, sw: 0.7 * sin(T * 0.5 + i * 2), tail: sin(T * 0.6 + i) }), spin(1, yaw), [xx, -1.5, z]), b = shoot(g, L, put); if (!b) return; const q = seen([xx, 0, z]); // in the water: cut at the surface, mirrored below
-      g.save(); g.beginPath(); g.rect(-X, q[1], 2 * X, 2 * Y); g.clip(); g.drawImage(WATER(), -X - 2, cam.h - 2, 2 * X + 4, Y - cam.h + 6); g.globalAlpha = 0.34; const s = SHOTS[(shotAt + 5) % 6], k = PX * LQ; g.drawImage(s, 0, 0, b.w * k, b.h * k, b.x, 0, 0.01, 0.01); g.translate(0, 2 * q[1]); g.scale(1, -1); g.drawImage(s, 0, 0, b.w * k, b.h * k, b.x, b.y, b.w, b.h); g.restore(); rings(g, q[0], q[1], cam.f * 2.6 / q[2], T + i); }]); });
-    for (let i = 0; i < 3; i++) { const x = -34 + 7.5 * T - i * 9, z = 22 + i * 9, y = 13 + 3 * sin(T * 0.4 + i) + i * 2; items.push([z + 0.5, g => shoot(g, L, K => K.put(glider()[floor(frac(T * 0.5 + i * 0.3) * 4)], mul(spin(1, -0.25), spin(0, 0.2 * sin(T * 0.7 + i))), [x, y, z], 1))]); }
-    c.drawImage(WATER(), -X - 2, cam.h - 2, 2 * X + 4, Y - cam.h + 6); items.sort((a, b) => b[0] - a[0]); for (const q of items) { if (q[0] < 30 && !q.w) { /* water lies under all of them */ } q[1](c); }
+      g.save(); g.beginPath(); g.rect(-X, q[1], 2 * X, 2 * Y); g.clip(); g.drawImage(WATER(), -X - 2, cam.h - 2, 2 * X + 4, Y - cam.h + 6); g.globalAlpha = 0.34; const s = SHOTS[(shotAt + 5) % 6], k = PX * LQ; g.translate(0, 2 * q[1]); g.scale(1, -1); g.drawImage(s, 0, 0, b.w * k, b.h * k, b.x, b.y, b.w, b.h); g.restore(); rings(g, q[0], q[1], cam.f * 2.6 / q[2], T + i); }]); });
+    items.push([29, g => shoot(g, L, K => { for (let i = 0; i < 3; i++) K.put(glider()[floor(frac(T * 0.5 + i * 0.3) * 4)], mul(spin(1, -0.25), spin(0, 0.2 * sin(T * 0.7 + i))), [-34 + 7.5 * T - i * 9, 13 + 3 * sin(T * 0.4 + i) + i * 2, 22 + i * 9]); })]);
+    c.drawImage(WATER(), -X - 2, cam.h - 2, 2 * X + 4, Y - cam.h + 6); items.sort((a, b) => b[0] - a[0]); for (const q of items) { q[1](c); }
     shimmer(c, T); bank(c, T, L);
   }
   const WATER = lazy(() => { const cv = document.createElement('canvas'); cv.width = 8; cv.height = 200; const g = cv.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 200); f.addColorStop(0, '#f0d2a4'); f.addColorStop(0.12, '#c9b9a0'); f.addColorStop(0.4, '#6f93a0'); f.addColorStop(1, '#2f5a68'); g.fillStyle = f; g.fillRect(0, 0, 8, 200); return cv; });
@@ -687,7 +691,7 @@
   function shimmer(c, T) { c.fillStyle = '#ffe9bd'; for (let i = 0; i < some(120, 0.6); i++) { const d = pow(noise(i * 1.9), 2), y = cam.h + 6 + (Y - cam.h) * d * 0.75, x = ((noise(i * 4.7) * 2400 - cam.e[0] * (14 + 260 * d)) % 1200 + 1200) % 1200 - 600, w = (14 + 90 * d) * (0.6 + 0.4 * sin(T * 1.1 + i)); c.globalAlpha = 0.13 + 0.12 * sin(T * 0.9 + i * 2.1); c.fillRect(x * X / 500 - w / 2, y, w, 1.5 + 3 * d); } c.globalAlpha = 1; }
   // The near shore: mud, ferns and somebody in a hurry.
   function bank(c, T, L) {
-    const e = cam.e, y0 = seen([0, 0, -8.5])[1]; c.save(); c.beginPath(); c.moveTo(-X - 5, Y + 5); for (let i = 0; i <= 30; i++) { const x = -X - 5 + i * (2 * X + 10) / 30, wx = e[0] + x * 4 / cam.f; c.lineTo(x, y0 + 26 * (n3(wx * 1.3, 1, 4) - 0.5)); } c.lineTo(X + 5, Y + 5); c.clip(); turf(c, '#8d8f78'); c.restore();
+    const e = cam.e, y0 = seen([0, 0, -8.5])[1]; turf(c, '#8d8f78', y0 + 12); c.fillStyle = '#5b5138'; c.beginPath(); c.moveTo(-X - 5, y0 + 20); for (let i = 0; i <= 30; i++) { const x = -X - 5 + i * (2 * X + 10) / 30, wx = e[0] + x * 4 / cam.f; c.lineTo(x, y0 + 26 * (n3(wx * 1.3, 1, 4) - 0.5)); } for (let i = 30; i >= 0; i--) { const x = -X - 5 + i * (2 * X + 10) / 30, wx = e[0] + x * 4 / cam.f; c.lineTo(x, y0 + 20 + 9 * n3(wx * 2.3, 7, 4)); } c.fill();
     const it = []; for (let i = 0; i < 30; i++) { const x = -16 + 27 * i / 30 + noise(i), z = -8.3 - 3.4 * noise(i * 2.1); it.push([z, g => plant(g, TREES.fern, x, z, 0.5 + 0.5 * noise(i * 7), 1, 0.06 * sin(T * 1.8 + i), 1, flip1(i))]); }
     for (const [k, x, s] of [['giant', -13.2, 1.15], ['umbrella', 8.6, 0.8], ['cycad', -5.4, 0.62]]) it.push([-5.6, g => plant(g, TREES[k], x, -5.6, s, 1, 0.008 * sin(T), 1, x < 0 ? 1 : -1)]);
     if (T > 5.6) { const x = 1.6 + 5.2 * (T - 8), ph = T * 1.9; it.push([-9.4, g => { const h = hunter('run', { ph, go: 1, lean: 0.06, nk: 0.55, hp: -0.1, tail: 0.4 * sin(ph * tau), crest: 0.5 }); shoot(g, L, K => { K.put(h.M, ONE, [x, 0, -9.4]); carry(K, h, [x, 0, -9.4]); }); }]); }
@@ -771,7 +775,7 @@
   const closeCam = () => tele(Y > X ? 3.1 : 2.9, 0, px(2.5, -0.1), Y > X ? -30 : -10);
   const kidCam = () => tele(Y > X ? 5 : 4.2, sx(0.14, -0.1), px(KEYY + 0.42, -0.1), Y > X ? -20 : 0);
   const cutL = i => { const h = handOf(CUTS[i][0] + 1.5), o = [1, 1, 0.55, 0, 0][i], s = mid(LA.sun, LB.sun, 0.5 + 0.5 * h); return o === 1 ? { ...DAY, sun: norm(s) } : { ...INSIDE, sunC: mixc(INSIDE.sunC, DAY.sunC, o * 0.6), sky: mixc(INSIDE.sky, DAY.sky, o * 0.6) }; };
-  const CLOSE = CUTS.map((q, i) => baked(() => bake(K => { K.put(rockMesh(rockM)); if (i < 2) K.put(mossOf(i ? 0.68 : 0.58, 0.02)); if (i) K.put(skinOf.paint()); if (i > 2) K.put(skinOf.gold()); }, { ...cutL(i), ao: 0.2 }, { box: [-X, -Y, X, Y] }), i === 4 ? kidCam : closeCam));
+  const CLOSE = CUTS.map((q, i) => baked(() => bake(K => { K.put(rockMesh(rockM)); if (i < 2) K.put(mossOf(i ? 0.68 : 0.58, 0.02)); if (i) K.put(skinOf.paint()); if (i > 2) K.put(skinOf.gold()); }, { ...cutL(i), ao: 0.2 }, { box: [-X, -Y, X, Y], q: LITE ? 0.72 : 0.9 }), i === 4 ? kidCam : closeCam));
   const ropeM = { tex(o, x, y, z, u, v) { const f = sin(u * tau * 2 + v * 190); put3(o, lin('#b6925c'), 0.66 + 0.3 * f + 0.25 * n3(x * 90, y * 90, z * 90)); o[3] = 0.005 * f; } };
   const KT = { on: 134.3, off: 135.9, angle: 1.28 }, keyTurnAt = T => T < KT.on ? 0 : KT.angle * soft(go(T, KT.on, KT.off));
   function closeUp(c, T, i) {
@@ -786,7 +790,7 @@
       else if (i === 2) { hand(1, 0.02, [0.8, 0.6], { skin: SK.steel, kind: 'steel', sleeve: cloth(lin('#8e2f33')), size: 1.15 }); hand(-1, 0.02, [0.8, 0.6], { skin: SK.steel, kind: 'steel', sleeve: cloth(lin('#8e2f33')), size: 1.15 }, 0.12); }
       else if (i === 3) { hand(1, 0.06, [0.85, -0.42], { skin: SK.fair, kind: 'ring', sleeve: cloth(lin('#3b2f6b'), lin('#d8b04a')), size: 1 }); const w = sin(t * 4.4), M = new Model(), q = rise(t, 0.9, 1.5) * (1 - rise(t, len - 0.6, len - 0.1)), p = [C0[0] - 0.16 + 0.1 * w - (1 - q) * 1.5, C0[1] + 0.2 - 0.1 * cos(t * 4.4) * 0.5 - (1 - q) * 0.5, SLOT[2] - 0.15]; grasp(M, { s: -1, arm: [0.75, -0.7], skin: SK.old, size: 1.3, sleeve: cloth(lin('#56705a'), lin('#e8dfc8')), curl: 0.75 }); M.surf(8, 8, (u, v) => { const x = (u - 0.5) * 0.42, y = (v - 0.5) * 0.36; return [0.05 + x, y - 0.02, 0.085 + 0.012 * sin(u * 9 + v * 4) + 0.03 * abs(u - 0.5)]; }, cloth(lin('#e9e4d6'))); put.push([M, ONE, p]); } // one of them only dusts it
       else { const u = soft(go(t, 0.5, 1.9)), lv = soft(go(T, 136.6, 137.6)), M = new Model(), near1 = 1 - u + lv; yaw = keyTurnAt(T); grasp(M, { s: 1, arm: [0.3, -0.95, -0.1], skin: SK.kid, kind: 'kid', size: 1, sleeve: cloth(lin('#e8a82a'), lin('#c67f22'), 0.5), curl: soft(go(t, 1.5, 2.1)) * (1 - soft(go(T, 136.2, 136.7))) }); const R = spin(1, yaw), h = app(R, [0.43, -0.16, 0]); put.push([M, spin(1, yaw * 0.55), add([C0[0] + h[0], C0[1] + h[1], C0[2] + h[2]], [0.12, -1.1, 0], near1 + 0.02 * sin(T * 2) * (1 - u))]); }
-      const ky = keyStuck(); shoot(c, L, K => { K.put(ky, spin(1, yaw), [SLOT[0], KEYY, SLOT[2]]); for (const q of put) K.put(...q); }, { plain: false });
+      const ky = keyStuck(); shoot(c, L, K => { K.put(ky, spin(1, yaw), [SLOT[0], KEYY, SLOT[2]]); for (const q of put) K.put(...q); }, { plain: false, q: LITE ? 0.8 : 1 });
       if (i === 4 && T > KT.on) { const q = seen([0, KEYY - 0.1, -0.1]), g = hold(T, KT.on + 0.6, KT.off + 0.3, 137, 139); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, q[0], q[1], 260, '#ffb84a', 0.5 * g); c.restore(); c.fillStyle = '#cdbfa6'; for (let j = 0; j < 30; j++) { const v = T - KT.on - 0.5 * noise(j), x = seen([(noise(j * 3) - 0.5) * 0.5, KEYY - 0.05 + 0.25 * v * noise(j) - 0.9 * v * v * 0.6, -0.25]); if (v <= 0 || v > 1.3 || !x) continue; c.globalAlpha = 0.6 * (1 - v / 1.3); c.beginPath(); c.arc(x[0], x[1], 2 + 5 * noise(j * 7), 0, tau); c.fill(); } c.globalAlpha = 1; }
     } finally { cam = LOCK; }
   }
@@ -800,18 +804,18 @@
   // Act 3's clock.
   const A3 = { open: 138.4, rise: 140, out: 143.6, face: 142.6, lock: 146.2, back: 148.6, light: 147, cover: 150.4, hit: 155.2, calm: 161, go: 165, ruin: RUIN };
   const coverAt = T => step(A3.cover, A3.cover + 2.6, T) * (1 - step(A3.calm - 1, A3.calm + 2.4, T)), warmAt = T => step(A3.light, A3.hit - 0.6, T) * 0.72 + 0.38 * step(A3.hit - 1.6, A3.hit + 0.8, T) - 1.1 * step(A3.hit + 1, A3.hit + 6, T);
-  function giant(c, T, L) {
+  function giant(c, T, L, crop, extra) {
     const bend = step(139.4, 142.4, T) * (1 - step(A3.calm + 0.2, A3.calm + 3.2, T)), sh = coverAt(T), p = mixPose(mixPose(POSE.stand, POSE.bend, bend), POSE.shield, sh), look1 = step(A3.back, A3.back + 0.8, T) * (1 - step(A3.cover - 0.2, A3.cover + 0.8, T)), z = lerp(lerp(T < A3.calm ? 31.3 : 22, 23, bend), 13.6, sh); p.head = add(p.head || [0, 0, 0], [0.5 * look1, -0.55 * look1, 0]); p.chest = add(p.chest || [0, 0, 0], [0.08 * look1 + 0.006 * sin(T * 1.1), -0.25 * look1, 0]); if (sh > 0) { const k = bump(T, A3.hit - 0.1, A3.hit + 1.4); p.chest = add(p.chest, [-0.07 * k, 0, 0]); p.head = add(p.head, [-0.05 * k, 0, 0]); }
     const [A, B] = rigs(), place = { x: 0, y: 0, z, scale: BANDS, yaw: 0 }, J0 = A.solve(place, p), hc = add(J0.head.at, app(J0.head.R, [0, 42, 0]), BANDS), up = step(A3.calm + 0.6, A3.calm + 3.2, T), want = lerp(EYE[1] + (ROSE[1] - EYE[1]) * (hc[2] - EYE[2]) / (WALLZ - EYE[2]), hc[1], up), J = A.solve({ ...place, y: want - hc[1] }, p), on = T > A3.lock;
-    shoot(c, L, K => { for (const k in A.b) K.put(A.b[k], J[k].R, J[k].at, J[k].scale); if (on) for (const k in B.b) K.put(B.b[k], J[k].R, J[k].at, J[k].scale); }, { plain: true }); return J;
+    shoot(c, L, K => { for (const k in A.b) K.put(A.b[k], J[k].R, J[k].at, J[k].scale); if (on) for (const k in B.b) K.put(B.b[k], J[k].R, J[k].at, J[k].scale); extra?.(K, J); }, { plain: true, crop: crop || [sx(-4.4, WALLZ), px(ROSE[1] + RR + 0.2, WALLZ), sx(4.4, WALLZ), px(2.2, WALLZ)] }); return J;
   }
-  const brow = J => { const h = J.head, p = app(h.R, [0, (535 - 54) - 436, -2]); return add(h.at, p, h.scale); };
+  const brow = J => { const h = J.head, p = app(h.R, [0, (535 - 54) - 436, 0]); return add(h.at, p, h.scale); };
   const GIANT = [0, 1].map(n => baked(() => bake(K => { const [A, B] = rigs(), J0 = A.solve({ x: 0, y: 0, z: n ? 22 : 31.3, scale: BANDS, yaw: 0 }, POSE.stand); for (const k in A.b) K.put(A.b[k], J0[k].R, J0[k].at, J0[k].scale); if (n) for (const k in B.b) K.put(B.b[k], J0[k].R, J0[k].at, J0[k].scale); }, n ? { ...DAY, sun: norm([0.7, 0.5, -0.5]), sunC: [1.35, 1.1, 0.85], sky: [0.34, 0.4, 0.55], ao: 2 } : { ...DAY, ao: 2 })));
   const NIGHTG = baked(() => bake(K => { const [A, B] = rigs(), J0 = A.solve({ x: 0, y: 0, z: 22, scale: BANDS, yaw: 0 }, POSE.stand); for (const R of [A, B]) for (const k in R.b) K.put(R.b[k], J0[k].R, J0[k].at, J0[k].scale); }, { sun: norm([0.75, 0.55, -0.25]), sunC: [1.15, 1.35, 1.7], sky: [0.14, 0.2, 0.42], ground: [0.1, 0.1, 0.12], rim: 1.1, ao: 2 }));
   function outside(c, T) {
     if (T < AT.vault + 1) return; const w = max(0, warmAt(T));
     if (w > 0) { c.save(); const g = c.createLinearGradient(0, -Y, 0, cam.h + 20); g.addColorStop(0, '#ffb25e'); g.addColorStop(0.6, '#ff9350'); g.addColorStop(1, '#e0684a'); c.globalAlpha = min(0.86, 0.9 * w); c.fillStyle = g; c.fillRect(-X, -Y, 2 * X, Y + cam.h + 30); c.globalCompositeOperation = 'lighter'; const u = go(T, A3.light, A3.hit), y = px(ROSE[1] + 2.4 - 2.2 * u, WALLZ), x = lerp(-120, 0, soft(u)) * LOCK.f / 800; glow(c, x, y, lerp(60, 620, pow(u, 1.7)), '#ffd79a', 0.85 * (1 - 0.7 * step(A3.hit + 0.5, A3.hit + 4, T))); glow(c, x, y, lerp(14, 200, pow(u, 1.7)), '#fff3d6', 0.9 * (1 - step(A3.hit, A3.hit + 3, T))); c.restore(); }
-    if (T < 139.3) show(c, GIANT[0](), 0, 0, step(AT.vault + 1, AT.vault + 2.4, T)); else if (T < A3.calm + 3.3) { const k = coverAt(T), d = 1 - 0.55 * k; giant(c, T, { sun: norm([-0.2, 0.75, 0.62]), sunC: mixc([0.9, 0.85, 0.75], [2.2, 1.15, 0.5], min(1, w)), sky: [0.42 * d * d, 0.46 * d * d, 0.56 * d * d], ground: [0.2 * d * d, 0.18 * d * d, 0.16 * d * d], rim: 0.5 + 0.6 * w, pts: k > 0 ? [{ at: [0, 9, 9], c: [0.28 * k, 0.17 * k, 0.09 * k], r: 9 }] : [] }); if (k > 0) palms(c, T, k, w); }
+    if (T < 139.3) show(c, GIANT[0](), 0, 0, step(AT.vault + 1, AT.vault + 2.4, T)); else if (T < A3.calm + 4.6) { const k = coverAt(T), d = 1 - 0.55 * k; giant(c, T, { sun: norm([-0.2, 0.75, 0.62]), sunC: mixc([0.9, 0.85, 0.75], [2.2, 1.15, 0.5], min(1, w)), sky: [0.42 * d * d, 0.46 * d * d, 0.56 * d * d], ground: [0.2 * d * d, 0.18 * d * d, 0.16 * d * d], rim: 0.5 + 0.6 * w, pts: k > 0 ? [{ at: [0, 9, 9], c: [0.28 * k, 0.17 * k, 0.09 * k], r: 9 }] : [] }); if (k > 0) { c.fillStyle = '#12131b'; for (const s of sides) { c.globalAlpha = 0.9 * step(0.15 + (s > 0) * 0.3, 0.6 + (s > 0) * 0.35, k); const x = s * sx(5.2, WALLZ); c.fillRect(min(x, s * (X + 40)), -Y - 9, abs(s * (X + 40) - x), 2 * Y); } c.globalAlpha = 1; palms(c, T, k, w); } show(c, GIANT[1](), 0, 0, step(A3.calm + 3.3, A3.calm + 4.6, T)); }
     else { const n = step(178, 184, T); show(c, GIANT[1]()); if (n > 0) show(c, NIGHTG(), 0, 0, n); gleam(c, T); }
   }
   // Its hands close over the rose from outside, finger by finger, and the light gets in between them.
@@ -826,7 +830,7 @@
   function rays(c, T) { const w = max(0, warmAt(T)) * coverAt(T); if (w < 0.02) return; c.save(); c.globalCompositeOperation = 'lighter'; const m = LOCK.f / (WALLZ - EYE[2]), cy = px(ROSE[1], WALLZ); for (const s of sides) for (let i = 0; i < 4; i++) { const y = cy + (-1.9 + 1.72 * i) * m, x = s * 2.3 * m, a = s * (0.9 + 0.35 * i) + 0.03 * sin(T * 0.5 + i), L = 2.1 * Y * (1 - 0.13 * i), ex = x + s * L * (0.62 - 0.14 * i), ey = y + L * (0.55 + 0.13 * i), g = c.createLinearGradient(x, y, ex, ey); g.addColorStop(0, rgba('#ffb060', 0.5 * min(1, w))); g.addColorStop(0.35, rgba('#ff8c40', 0.2 * min(1, w))); g.addColorStop(1, rgba('#ff7a30', 0)); c.fillStyle = g; c.beginPath(); c.moveTo(x - s * 30, y - 9); c.lineTo(x - s * 30, y + 9); c.lineTo(ex - s * 70, ey + 130); c.lineTo(ex + s * 70, ey - 90); c.fill(); } c.restore(); }
   // A slow shine over the new band, clean after all this time.
   function gleam(c, T) { const u = frac((T - 166) / 7), q = seen([0, 27, 21]); if (!q) return; const k = cam.f / q[2], x = q[0] + (u * 2 - 1) * 2.4 * k, a = bump(u, 0.25, 0.75); if (a > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, q[1], 1.7 * k, '#9fc4ff', 0.75 * a); glow(c, x, q[1], 0.5 * k, '#ffffff', 0.9 * a); c.restore(); } }
-  const embers = (c, T) => { const a = hold(T, A3.hit + 0.2, A3.hit + 1.6, 164, 168); if (a <= 0) return; c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < some(260, 0.7); i++) { const d = 0.35 + 0.65 * noise(i * 1.7), y = ((noise(i * 3.3) * 1.5 * Y + (T - A3.hit) * (70 + 120 * d)) % (1.5 * Y)) - Y * 1.02 + 40, x = (noise(i * 5.1) * 2 - 1) * X + 24 * sin(T * 0.9 + i * 2), r = 3.5 + 8 * d * d, born = step(0, 1, (T - A3.hit) - 2.5 * (y + Y) / (1.5 * Y)); glow(c, x, y, r * 4, '#ff8a3a', 0.55 * a * born * d); disc(c, x, y, r * 0.55, rgba('#ffd9a0', a * born)); } c.restore(); };
+  const embers = (c, T) => { const a = hold(T, A3.hit + 0.2, A3.hit + 1.6, 164, 168); if (a <= 0) return; c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < some(420, 0.75); i++) { const d = 0.35 + 0.65 * noise(i * 1.7), y = ((noise(i * 3.3) * 1.5 * Y + (T - A3.hit) * (70 + 120 * d)) % (1.5 * Y)) - Y * 1.02 + 40, x = (noise(i * 5.1) * 2 - 1) * X + 24 * sin(T * 0.9 + i * 2), r = 5 + 10 * d * d, born = step(0, 1, (T - A3.hit) - 2.5 * (y + Y) / (1.5 * Y)); glow(c, x, y, r * 4, '#ff8a3a', 0.8 * a * born * d); disc(c, x, y, r * 0.55, rgba('#ff9d42', a * born)); } c.restore(); };
 
   // ---- The band on its way: up out of the stone, turned end on, through the open middle of the rose. ----
   const bandWay = route([[138.9, [0, 0.62, 0.15]], [140.4, [0, 2.9, -0.2]], [141.7, [0, 4.4, 0.4]], [142.9, [0, 9.6, 5.4]], [143.8, [0, 12.4, 10.4]], [145, [0, 15.5, 18]]]);
@@ -836,11 +840,12 @@
   function bandOut(c, T) { if (T < 138.9 || T > A3.out + 0.2) return; const p = bandWay(T), y = PI / 2 * step(141.9, 143.1, T), q = seen(p), k = cam.f / q[2]; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, q[0], q[1], 2.6 * k, '#ffc766', 0.5 * step(138.9, 140, T)); c.restore(); shoot(c, { ...INSIDE, pts: [...INSIDE.pts, { at: add(p, [0.6, 1.2, -2.2]), c: [1.4, 1.1, 0.7], r: 2 }] }, K => K.put(bandHot(), mul(spin(0, -atan2(p[1] - EYE[1], p[2] - EYE[2]) * (1 - step(141.9, 143.1, T)) + 0.1 * sin(T * 1.3)), spin(1, y + 0.32 * sin((T - 139) * 1.5) * (1 - step(141.6, 142.4, T)))), p), { plain: false }); }
   // The rose through the long lens: a face too big for it, and the band that fits.
   const FACE = [143.7, 148.4], faceCam = () => tele(Y > X ? 4.3 : 4, 0, px(ROSE[1], WALLZ), Y > X ? -20 : 0);
-  const ROSEN = baked(() => bake(K => K.put(farWall()), INSIDE, { box: [-X, -Y, X, Y] }), faceCam);
+  const ROSEN = baked(() => bake(K => K.put(farWall()), INSIDE, { box: [-X, -Y, X, Y], q: LITE ? 0.72 : 0.9 }), faceCam);
   function faceShot(c, T) {
     const k = faceCam(); cam = k; try {
-      sky(c, T); const w = max(0, warmAt(T)); if (w > 0) { c.globalAlpha = min(0.8, w); c.fillStyle = '#ff9f5a'; c.fillRect(-X, -Y, 2 * X, 2 * Y); c.globalAlpha = 1; } const J = giant(c, T, { sun: norm([-0.45, 0.6, -0.6]), sunC: [1.1, 1, 0.86], sky: [0.44, 0.5, 0.62], ground: [0.2, 0.18, 0.16], rim: 0.4 });
-      if (T < A3.lock) { const b = brow(J), u = soft(go(T, 143.7, A3.lock)), p = mid([0, 11.5, 12.4], b, u), y = PI / 2 * (1 - step(144, 145.2, T)); p[2] = lerp(12.4, b[2] - 0.9 * (1 - step(0.86, 1, u)), u); shoot(c, { ...DAY, pts: [{ at: add(p, [0, 1, -4]), c: [0.9, 0.7, 0.4], r: 5 }] }, K => K.put(T < A3.lock - 0.35 ? bandHot() : bandModel(), spin(1, y), p)); } else { const q = seen(brow(J)), a = hold(T, A3.lock, A3.lock + 0.5, A3.lock + 0.9, A3.lock + 2), m = cam.f / q[2]; c.save(); c.globalCompositeOperation = 'lighter'; const x = q[0] + lerp(-2, 2, go(T, A3.lock, A3.lock + 1.6)) * m; glow(c, x, q[1], 1.5 * m, '#a9c8ff', 0.8 * a); glow(c, q[0], q[1], 3 * m, '#ffcf80', 0.25 * a); c.restore(); }
+      sky(c, T); const w = max(0, warmAt(T)); if (w > 0) { c.globalAlpha = min(0.8, w); c.fillStyle = '#ff9f5a'; c.fillRect(-X, -Y, 2 * X, 2 * Y); c.globalAlpha = 1; } const o = seen([0, ROSE[1], WALLZ + 0.4]), r = (R0 + 0.1) * k.f / o[2], hole = [o[0] - r, o[1] - r, o[0] + r, o[1] + r], J = giant(c, T, { sun: norm([-0.45, 0.6, -0.6]), sunC: [1.1, 1, 0.86], sky: [0.44, 0.5, 0.62], ground: [0.2, 0.18, 0.16], rim: 0.4 }, hole, (K, J) => { // the band goes on in the same picture, so the head hides what goes round it
+        if (T >= A3.lock) return; const b = brow(J), u = soft(go(T, 143.7, A3.lock)), p = mid([0, 11.5, 12.4], b, u), y = PI / 2 * (1 - step(144, 145.2, T)); p[2] = lerp(12.4, b[2] - 2.2 * (1 - step(0.72, 1, u)), u); K.put(bandHot(), blendR(spin(1, y), J.head.R, step(0.6, 1, u)), p); });
+      if (T >= A3.lock - 0.45) { const q = seen(brow(J)), a = hold(T, A3.lock - 0.45, A3.lock + 0.05, A3.lock + 0.9, A3.lock + 2), m = cam.f / q[2]; c.save(); c.globalCompositeOperation = 'lighter'; const x = q[0] + lerp(-2, 2, go(T, A3.lock - 0.45, A3.lock + 1.6)) * m; glow(c, x, q[1], 1.5 * m, '#a9c8ff', 0.8 * a); glow(c, q[0], q[1], 3 * m, '#ffcf80', 0.25 * a); c.restore(); }
       const g = ROSEG(); c.save(); c.globalCompositeOperation = 'multiply'; c.translate(-k.x * k.z, k.y1 - k.y * k.z); c.scale(k.z, k.z); show(c, g); c.restore(); show(c, ROSEN());
     } finally { cam = LOCK; }
   }
@@ -861,8 +866,11 @@
   function stars(c, T) { const a = step(177.5, 183, T); if (a <= 0) return; const cx = X * 0.35, cy = -Y * 0.42, w = (T - 176) * 0.045; for (const [r, b, s, n] of STARS) { const x = cx + r * cos(b + w), y = cy + r * sin(b + w); if (x < -X || x > X || y < -Y || y > cam.h) continue; c.globalAlpha = a * (0.45 + 0.55 * n) * step(cam.h, cam.h - 190, y); c.strokeStyle = n > 0.8 ? '#ffdcae' : n > 0.5 ? '#ffffff' : '#bcd4ff'; c.lineWidth = s * 1.7; c.beginPath(); c.arc(cx, cy, r, b + w - 0.018, b + w); c.stroke(); } c.globalAlpha = a * 0.16; c.globalCompositeOperation = 'lighter'; c.drawImage(CLOUDS[2](), -X * 1.5, -Y * 1.05, X * 3.2, Y * 1.1); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
 
   // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
-  function setView(X0, Y0, c) { const m = c.getTransform?.(), k = m ? m.a : 1; if (X0 === X && Y0 === Y && abs(k - PX) < 1e-3) return; X = X0; Y = Y0; PX = k; const tall = Y > X; LOCK.f = tall ? 800 : 620; LOCK.h = tall ? 200 : 165; for (const j of JOBS) j.reset(); jobAt = 0; }
-  function frameAt(b, c, T, X0, Y0) { setView(X0, Y0, b); keyReady(); const q = CUTS.findIndex(k => T >= k[0] && T < k[1]); if (T < ACT2) actOne(b, T); else if (q >= 0) closeUp(b, T, q); else if (T >= FACE[0] && T < FACE[1]) faceShot(b, T); else { const k = T - A3.hit, s = k > 0 && k < 1.8 ? 5 * pow(1 - k / 1.8, 2) * sin(k * 21) : 0; b.save(); b.translate(s * 0.5, s); lock(b, T); b.restore(); } stir(); }
+  function setView(X0, Y0, k) { if (abs(X0 - X) < 1 && abs(Y0 - Y) < 1 && abs(k - PX) < 0.02 * k) return; X = X0; Y = Y0; PX = k; const tall = Y > X; LOCK.f = tall ? 800 : 620; LOCK.h = tall ? 200 : 165; for (const j of JOBS) j.reset(); jobAt = 0; }
+  // The order in which pictures go into the oven: by the moment each is first seen. FIRST is made before the film starts.
+  const FIRST = [TREES.giant, TREES.cycad, TREES.fern, TREES.umbrella, LANDS.young, TURF], ORDER = [...FIRST, LOG, ...ROCK.a, GOLDLINE, KEYP.a, TREES.dead, FLOOR.mud, ...ROCK.b, KEYP.b, FLOOR.green, ...MOSS, FLOOR.snow, LANDS.iced, GLAC, ICE, ...HERDP.mammoth, FLOOR.grass, TREES.tuft, TREES.pine, LANDS.mild, ...HERDP.deer, ...HERDP.horse, CLOSE[0], TREES.oak, PAINT, FLOOR.earth, ...MENS, ...SHRP, THATCH, CLOSE[1], FLOOR.slabs, APSE, TOWN, SCAF, NAVE.far, ...NAVE.side.flat(), ...NAVE.pil.flat(), CLOSE[2], ...NAVE.web, ...ROCK.i, KEYP.i, GIANT[0], FLOOR.tiles, ROSEG, ...LANCG, ...SIDEG.flat(), CITY, CLOSE[3], CLOSE[4], ROSEN, GIANT[1], ...MOSSH, NIGHTG];
+  JOBS.sort((a, b) => (ORDER.indexOf(a) + 999) % 999 - (ORDER.indexOf(b) + 999) % 999);
+  function frameAt(b, c, T, X0, Y0) { setView(X0, Y0, b.getTransform?.().a || 1); keyReady(); const q = CUTS.findIndex(k => T >= k[0] && T < k[1]); if (T < ACT2) actOne(b, T); else if (q >= 0) closeUp(b, T, q); else if (T >= FACE[0] && T < FACE[1]) faceShot(b, T); else { const k = T - A3.hit, s = k > 0 && k < 1.8 ? 5 * pow(1 - k / 1.8, 2) * sin(k * 21) : 0; b.save(); b.translate(s * 0.5, s); lock(b, T); b.restore(); } stir(); }
   function play(stage, ms, t0, rate, frame, end) {
     let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Ryusoulger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); cover(T > 1.1 && T < END - 1.6); }, end);
   }
@@ -875,7 +883,8 @@
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const thin = (g, a) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
   function veil(b, c, T) { const a = rise(T, 0, 1) * (1 - rise(T, END - 1.4, END - 0.1)); if (a < 1) for (const g of [b, c]) thin(g, a); }
-  async function charge() { await keyDraw().ready; const st = theatre(); let last; await play(st, ACT2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; frameAt(b, c, T, st.X, st.Y); veil(b, c, T); }).finished; if (last) keep(...last); }
+  async function charge() { await keyDraw().ready; const w = innerWidth, h = innerHeight, u = min(w, h) / 1000, rest = () => new Promise(ok => { root.requestAnimationFrame?.(() => ok()); setTimeout(ok, 50); });
+    setView(w / 2 / u, h / 2 / u, u * min(root.devicePixelRatio || 1, root.SentaiKeyRes || 1.6, 1850 / max(w, h))); for (const f of FIRST) { await rest(); f(); } const st = theatre();  let last; await play(st, ACT2 * 1000, 0, 1, (b, c, T) => { last = [b, c]; frameAt(b, c, T, st.X, st.Y); veil(b, c, T); }).finished; if (last) keep(...last); }
   function trail({ pieces, duration }) {
     const st = theatre(); for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
     const job = play(st, duration, ACT2, (ACT3 - ACT2) * 1000 / duration, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } frameAt(b, c, T, st.X, st.Y); }, () => { for (const p of pieces) p.style.visibility = ''; });
