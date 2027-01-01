@@ -118,7 +118,15 @@
         const r = size * 0.62, f = c.createRadialGradient(cx - r * 0.25, cy + r * 0.35, r * 0.05, cx, cy, r); f.addColorStop(0, rgba(light(col, 0.5), 0.94)); f.addColorStop(0.5, rgba(col, 0.9)); f.addColorStop(1, rgba(deep(col, 0.3), 0.95));
         poly(c, inner, f, rgba(light(col, 0.6), 0.55), max(0.8, size * 0.008));
         const o = flat([0, 0, side * h]), x = flat([10, 0, side * h]), y = flat([0, 10, side * h]);
-        if (o && x && y && size > 26) { c.save(); c.beginPath(); inner.forEach(p => c.lineTo(p[0], p[1])); c.closePath(); c.clip(); c.transform((x[0] - o[0]) / 10, (x[1] - o[1]) / 10, (y[0] - o[0]) / 10, (y[1] - o[1]) / 10, o[0], o[1]); marks(c, i, wear, d); c.restore(); }
+        if (o && x && y && size > 26) {
+          c.save(); c.beginPath(); inner.forEach(p => c.lineTo(p[0], p[1])); c.closePath(); c.clip(); c.transform((x[0] - o[0]) / 10, (x[1] - o[1]) / 10, (y[0] - o[0]) / 10, (y[1] - o[1]) / 10, o[0], o[1]); marks(c, i, wear, d);
+          // A reflected band from the edge of the mirror, sliding over the five distinct wear marks.
+          const sweep = 53 * app(R, [0, 1, 0])[2];
+          c.rotate(-0.52);
+          c.fillStyle = fade(c, sweep - 18, 0, sweep + 18, 0, rgba(white, 0), rgba(white, 0.4), rgba('#ade5ff', 0.12), rgba(white, 0));
+          c.fillRect(sweep - 18, -96, 36, 192);
+          line(c, [[sweep + 16, -96], [sweep + 16, 96]], rgba(white, 0.58), 1.1); c.restore();
+        }
         if (sp > 0.02) poly(c, inner, rgba(white, min(0.75, sp * 0.8)));
       }
     }
@@ -143,10 +151,20 @@
       for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(0, 0, 11 + k * 11, 9 + k * 9.4, 0.3, 0, tau); c.lineWidth = 1.8; c.strokeStyle = rgba('#ffd6ea', w * (0.65 - k * 0.09)); c.stroke(); }
     }
   }
-  // A plain chip of glass, tumbling. n is its seed, u its turn.
+  // Polished shoulders and an unpolished centre. The edge lights turn with each fragment.
+  function facets(c, p, x, y, col, spin) {
+    const inset = p.map(([a, b]) => [lerp(x, a, 0.74), lerp(y, b, 0.74)]);
+    for (let i = 0; i < p.length; i++) {
+      const k = (i + 1) % p.length, t = cos(spin * 1.4 + i * 2.1);
+      poly(c, [p[i], p[k], inset[k], inset[i]], rgba(t < 0 ? deep(col, 0.85) : white, 0.19 + abs(t) * 0.58));
+    }
+    poly(c, inset, 'transparent', rgba(light(col, 0.88), 0.93), 1.25);
+  }
+  // A chip of glass, tumbling. n is its seed, u its turn.
   function chip(c, x, y, r, n, u, col, a = 0.8) {
     const m = 3 + floor(noise(n) * 3), sq = 0.35 + 0.65 * abs(cos(u * 1.3 + n)), sp = u + n * 7, p = Array.from({ length: m }, (_, j) => { const q = j * tau / m + 0.5 * noise(n + j), l = r * (0.7 + 0.5 * noise(n + j + 9)), X = cos(q) * l * sq, Y = sin(q) * l; return [x + X * cos(sp) - Y * sin(sp), y + X * sin(sp) + Y * cos(sp)]; });
     const b = c.globalAlpha; c.globalAlpha = b * a; poly(c, p, fade(c, p[0][0], p[0][1], p[2][0], p[2][1], light(col, 0.5), col, deep(col, 0.3)), rgba(light(col, 0.7), 0.8), max(0.7, r * 0.05));
+    if (r > (lightSet ? 25 : 16)) facets(c, p, x, y, col, sp);
     const g = pow(max(0, sin(u * 1.3 + n * 2)), 14); if (g > 0.05) { c.globalAlpha = b * a * g; poly(c, p, white); } c.globalAlpha = b;
   }
 
@@ -173,12 +191,21 @@
 
   // 1. Loose glass: chips and beads against warm lamplight, and the five among them, still all alike.
   function chips(c, t, T) {
-    back(c, '#fffaf0', '#fff0cc', '#f3cf8e', '#cf8a52', '#7a3c34');
+    back(c, '#fff9dc', '#ffc981', '#d9774c', '#602751', '#090824');
     for (let i = 0; i < 9; i++) petal(c, (i % 2) * WEDGE, 60 + i * 40, 420 + i * 95, 60 + i * 9, rgba(i % 2 ? '#ffffff' : '#f0b46a', 0.13), rgba('#b86a34', 0.16), 1.5);
-    c.save(); c.globalCompositeOperation = 'multiply';
-    const cols = ['#ff8a5a', '#8fd8a0', '#8ab8ff', '#ffdf70', '#ff9ac8', '#b89aff', '#8ee4e0'];
-    for (let i = 0; i < 96; i++) { const f = drop(t + 2.4, i % 13), r = 60 + 1080 * pow(noise(i), 0.8), u = -0.5 + 2 * noise(i + 0.5), [x, y] = w(r, u), s = 16 + 50 * noise(i + 3) * (0.6 + r / 1000); chip(c, x + 16 * sin(T * 0.33 + i), y - f * 520 + 13 * cos(T * 0.27 + i * 2), s, i * 3, T * (0.16 + 0.22 * noise(i + 8)) + f * 3, cols[i % 7], 0.62); }
+    // Stained glass against the light. Let the dark facets occlude each other.
+    c.save();
+    const cols = ['#e64431', '#18c597', '#3e71fa', '#ffb531', '#fe5294', '#7546d9', '#19bbcc'];
+    for (let i = 0; i < 96; i++) { const f = drop(t + 2.4, i % 13), r = 60 + 1080 * pow(noise(i), 0.8), u = -0.5 + 2 * noise(i + 0.5), [x, y] = w(r, u), s = 16 + 50 * noise(i + 3) * (0.6 + r / 1000); chip(c, x + 16 * sin(T * 0.33 + i), y - f * 520 + 13 * cos(T * 0.27 + i * 2), s, i * 3, T * (0.16 + 0.22 * noise(i + 8)) + f * 3, cols[i % 7], 0.82); }
     c.restore();
+    add2(c, () => {
+      for (let j = 0; j < 18; j++) {
+        const r = 170 + 885 * noise(j + 10), [x, y] = w(r, noise(j + 41) + sin(j + t * 0.3) * 0.06);
+        const k = 0.5 + 0.5 * sin(t * 1.25 + 5 * j);
+        cutStar(c, x, y, 4 + 13 * k, rgba(cream, 0.8 * k), null, 0.15);
+        glow(c, x, y, 25, '#ffc43f', 0.32 * k);
+      }
+    });
     for (let i = 0; i < 26; i++) { const r = 90 + 980 * noise(i + 70), [x, y] = w(r + 8 * sin(T * 0.4 + i), -0.2 + 1.4 * noise(i + 71)), q = 5 + 9 * noise(i + 72), g = c.createRadialGradient(x - q * 0.35, y - q * 0.4, q * 0.1, x, y, q); g.addColorStop(0, white); g.addColorStop(0.35, light(cols[i % 7], 0.2)); g.addColorStop(1, deep(cols[i % 7], 0.45)); disc(c, x, y, q, g); } // beads
     FIVE.forEach((_, i) => { const f = drop(t + 1.2, i * 3), [x, y] = w([150, 262, 372, 486, 640][i] + 12 * sin(T * 0.3 + i), [0.55, 0.25, 0.78, 0.35, 0.62][i] + 0.12 * sin(T * 0.37 + i * 2)); gem(c, i, { at: [x, y - f * 600, 0], R: lying(T, i), s: 0.56 + 0.05 * i, wear: 0, lamp: 0.12 }); });
   }
@@ -186,6 +213,27 @@
   const gas = (c, name, x, y, r, a, turn) => { if (a <= 0.01) return; c.save(); c.translate(x, y); c.rotate(turn); c.globalAlpha *= a; c.drawImage(pic(name), -r, -r, 2 * r, 2 * r); c.restore(); };
   const specks = (c, n, T, seed, cols, a = 1, r0 = 20, r1 = 1150, drift = 0.02) => { for (let j = 0; j < cols.length; j++) { c.fillStyle = cols[j]; c.globalAlpha = a * 0.75; for (let i = j; i < n; i += cols.length) { const r = r0 + (r1 - r0) * noise(i + seed), an = (-0.4 + 1.8 * frac(noise(i + seed + 0.5) + T * drift * (0.4 + noise(i + seed + 2)))) * WEDGE, q = 0.8 + 2.3 * pow(noise(i + seed + 4), 3); c.fillRect(r * cos(an) - q / 2, r * sin(an) - q / 2, q, q); } } c.globalAlpha = 1; };
   // 2. Nebula: the glass has gone to dust. Clouds slide over the mirrors, so they open and close like petals.
+  // Backlit folds of gas painted in flowing bundles. Only the finished layers drift per frame.
+  function silk() {
+    return plateArt(1320, 860, (c, w, h) => {
+      c.translate(0, h / 2);
+      for (let j = 0; j < 8; j++) {
+        const col = ['#ff9180', '#80beff', '#ff95ed', '#66e8fa'][j % 4];
+        for (let i = 0; i < 30; i++) {
+          const q = [], f = (i / 30) ** 2;
+          for (let x = 0; x <= w; x += 7) {
+            const a = x / 127 + j, b = sin(x / 90 + j * 3.4 + f * 0.84), d = 44 * sin(a + b) + 17 * sin(a * 4 + b * 2);
+            q.push([x, d + 4 * sin(a * 13 + b) + 65 * (j - 3.5) + f * (48 + 24 * b)]);
+          }
+          line(c, q, rgba(col, i === 0 ? 0.66 : 0.09), i % 4 ? 1 : 6);
+        }
+      }
+      c.translate(0, -h / 2); pinpricks(c, w, h, 1750, 277);
+      c.globalCompositeOperation = 'destination-in';
+      c.fillStyle = fade(c, 0, 0, w, 0, 'transparent', white, white, white, 'transparent'); c.fillRect(0, 0, w, h);
+      c.fillStyle = fade(c, 0, 0, 0, h, 'transparent', white, white, 'transparent'); c.fillRect(0, 0, w, h);
+    });
+  }
   function nebula(c, t, T) {
     back(c, '#2a1240', '#150a30', '#0a0620', '#05030f');
     const pull = rise(t, 7, 13), o = T * 0.05;
@@ -195,6 +243,8 @@
       gas(c, 'gasViolet', ...w(960 - 150 * pull, 0.5 + 0.7 * cos(o * 1.2)), 520, 0.5, o * 1.6 + 3);
       gas(c, 'gasGold', ...w(250 - 150 * pull, 0.4 + 0.7 * sin(o * 2.2 + 1)), 330 - 60 * pull, 0.55, o * 3.2);
       gas(c, 'gasBlue', ...w(180, 0.1), 260, 0.3 * (1 - pull), -o * 3);
+      c.rotate(0.25 + 0.2 * sin(o * 2));
+      c.drawImage(once('silk', silk), -72 - pull * 114, -480 + 112 * sin(o * 3), 1390, 822);
     });
     specks(c, 330, T, 200, ['#ffffff', '#cfe4ff', '#ffd9ec', '#ffe9b8']);
     // dust running in to where the star will be
@@ -221,6 +271,10 @@
       for (let k = 1; k < 17; k++) { const r = 70 + k * 70 * s, len = clamp((L - r) * 0.55, 0, (150 + 40 * sin(k * 2.3)) * (0.5 + r / 1100)); if (len <= 4) continue; // side needles at sixty degrees, each with its own
         for (const e of [-1, 1]) { c.save(); c.translate(r * cos(a), r * sin(a)); c.rotate(a + e * PI / 3); needle(c, 0, 0, len, 5 + r * 0.011, k % 2 ? '#6fc0ff' : '#3a8cf0', 0.9); for (let m = 1; m < 5; m++) { const q = len * m / 5.2, b = (len - q) * 0.45; for (const e2 of [-1, 1]) line(c, [[q, 0], [q + b * 0.5, e2 * b * 0.87]], rgba('#e6f8ff', 0.75), 2.4); } c.restore(); } }
     }
+    for (let i = 0; i < 18; i++) {
+      const r = 130 + 47 * i, [x, y] = w(r, 0.5 + 0.4 * sin(i * 1.83)), k = g * (0.55 + 0.45 * sin(T * 1.8 + i));
+      cutStar(c, x, y, 20 * k, rgba(white, k), null, 0.17); glow(c, x, y, 36, '#9af8ff', k * 0.7);
+    }
     specks(c, 170, T, 330, ['#ffffff', '#bfe6ff'], 0.9);
     apart(c, T, [250, 395, 540, 700, 880], 0.52, 0.04);
     star(c, 74 * rise(t, 1.2, 7) * (1 + 0.04 * sin(T * 0.9)), T, '#e8f8ff', '#6fb8ff', rise(t, 0.4, 5));
@@ -238,20 +292,52 @@
     back(c, '#3a3468', '#1c1a48', '#0f1030', '#070718');
     gas(c, 'gasViolet', ...w(720, 0.4), 600, 0.28, T * 0.03); specks(c, 210, T, 420, ['#ffffff', '#ffe9b8', '#cfd8ff'], 0.8);
     for (let i = 0; i < 5; i++) { toothed(c, ORBIT[i], 96 + i * 32, 9, (i % 2 ? -1 : 1) * T * (1.3 - i * 0.12), i % 2 ? '#b98a3e' : '#dcb05a', 0.9); c.beginPath(); c.arc(0, 0, ORBIT[i] - 14, 0, 0.6); c.strokeStyle = rgba(FIVE[i], 0.5); c.lineWidth = 2; c.stroke(); }
+    // Etched chapter rings, indexed to the gears. Small sapphire and gilt settings carry the worlds.
+    for (let i = 0; i < 5; i++) {
+      const r = ORBIT[i] + 35 + 3 * i, n = 14 + i * 7, dir = i % 2 ? -1 : 1;
+      circle(c, 0, 0, r, 'rgba(5,4,38,.46)', 22, -0.2, 0.6);
+      for (const k of [-11, 11]) circle(c, 0, 0, r + k, '#d49853', 1.5, -0.2, 0.6);
+      // Period of five marks so the major divisions don't jump across a turn.
+      for (let j = -10; j < n + 6; j++) {
+        const a = (j + frac(dir * T * 0.35) * 5) * WEDGE / n;
+        line(c, [polar(r - 9, a), polar(j % 5 ? r - 1 : r + 8, a)], j % 5 ? '#b98053' : '#fff1ac', 1.55);
+      }
+    }
     toothed(c, 850, 288, 12, -T * 0.7, '#8a6630', 0.8); toothed(c, 1010, 320, 14, T * 0.6, '#6a4c28', 0.8);
     for (let k = 0; k < 11; k++) { const [x, y] = w(905 + (k % 2) * 60, k / 9 - 0.1); disc(c, x, y, 9, '#c89a4c'); disc(c, x - 2, y - 3, 3, '#fff0c0'); }
-    FIVE.forEach((_, i) => { const u = 0.5 + 0.62 * sin(T * (0.62 - i * 0.055) + i * 1.9), [x, y] = w(ORBIT[i], u), a = T * 1.1 + i; planet(c, i, x, y, SIZE[i], T); gem(c, i, { at: [x + cos(a) * SIZE[i] * 1.42, y + sin(a) * SIZE[i] * 0.9, 0], R: lying(T * 1.6, i, 0.7), s: 0.27 + i * 0.018, wear: 0.05 }); });
+    FIVE.forEach((_, i) => { const u = 0.5 + 0.62 * sin(T * (0.62 - i * 0.055) + i * 1.9), [x, y] = w(ORBIT[i], u), a = T * 1.1 + i; circle(c, x, y, SIZE[i] + 4, '#432031', 8); circle(c, x, y, SIZE[i] + 5, '#f7c270', 3);
+      planet(c, i, x, y, SIZE[i], T);
+      circle(c, x, y, SIZE[i], '#fff6cc', 1.8, PI, PI * 1.58);
+      gem(c, i, { at: [x + cos(a) * SIZE[i] * 1.42, y + sin(a) * SIZE[i] * 0.9, 0], R: lying(T * 1.6, i, 0.7), s: 0.27 + i * 0.018, wear: 0.05 }); });
     star(c, 66, T, '#f4faff', '#a8ccff', 0.9);
   }
   // Then close up, one world a turn. The piece lies in the middle of its own weather, and the weather works on it.
   const HEART = w(405, 0.5), wearAt = (t, from = 1.8, to = 5.6) => rise(t, from, to);
   const sunSmall = (c, T, core, rim) => star(c, 34, T, core, rim, 0.8);
   function lone(c, i, t, T, s = 1.1) { gem(c, i, { at: [HEART[0] + 7 * sin(T * 0.7), HEART[1] + 5 * cos(T * 0.6), 0], R: lying(T, i, 0.5), s, wear: wearAt(t), hot: i === 0 ? 0.5 * gate(t, 1.6, 3, 4.6, 6) : 0, lamp: 0.5 }); }
+  // Ground pigments, repeated only by the mirrors. The drifting weather and the cut stone
+  // in front of these grains are painted on their own moving contours.
+  function grit(c, strength, y = 0) {
+    const dust = once('grit', () => plateArt(1220, 680, (g, width, height) => {
+      for (let i = 0; i < (lightSet ? 14000 : 27000); i++) {
+        const x = noise(i) * width, v = noise(i + 0.45) * height, r = 0.6 + 2.4 * noise(i + 0.63) ** 3;
+        g.fillStyle = i % 3 ? '#311530' : '#fff8b0'; g.fillRect(x, v, r * 1.6, r);
+      }
+    }));
+    c.save(); c.globalAlpha *= strength; c.drawImage(dust, 0, -110 + y, 1220, 680); c.restore();
+  }
   function desert(c, t, T) { // red: dunes and heat
     back(c, '#ffe2a0', '#ff9a4a', '#d84a1c', '#7a1a10', '#2c0808');
     for (let k = 0; k < 13; k++) { const r = 1240 - k * 92, q = [], h = 20 + 9 * (k % 3); for (let j = -8; j <= 26; j++) { const a = j / 18 * WEDGE; q.push([a, r + h * sin(a * (15 + (k % 4) * 3) + k * 1.9 + T * (0.35 + 0.05 * (k % 3)) * (k % 2 ? 1 : -1)) + 9 * sin(a * 41 + k)]); }
-      const f = c.createRadialGradient(0, 0, max(1, r - 95), 0, 0, r + 30), tone = blend('#ff9a40', '#7a1c10', clamp((r - 150) / 1000, 0, 1)); f.addColorStop(0, rgba(deep(tone, 0.42), 1)); f.addColorStop(0.7, tone); f.addColorStop(0.97, light(tone, 0.5)); f.addColorStop(1, light(tone, 0.65));
-      c.beginPath(); c.moveTo(0, 0); for (const [a, l] of q) c.lineTo(l * cos(a), l * sin(a)); c.closePath(); c.fillStyle = f; c.fill(); }
+      const f = c.createRadialGradient(0, 0, max(1, r - 95), 0, 0, r + 30), tone = blend('#ff8722', '#700d32', clamp((r - 150) / 1000, 0, 1)); f.addColorStop(0, rgba(deep(tone, 0.42), 1)); f.addColorStop(0.7, tone); f.addColorStop(0.97, light(tone, 0.5)); f.addColorStop(1, light(tone, 0.65));
+      c.beginPath(); c.moveTo(0, 0); for (const [a, l] of q) c.lineTo(l * cos(a), l * sin(a)); c.closePath(); c.fillStyle = f; c.fill();
+      for (const d of [0, 6, 14, 25, 37, 54]) {
+        const crest = q.map(([a, l]) => polar(l - d * (1 + 0.32 * sin(k * 2.3 + a * 29 + T)), a));
+        line(c, crest, d ? rgba('#791027', 0.34) : '#ffe897', d ? 2 : 4);
+        if (d) line(c, crest.map(([x, y]) => [x - 2, y - 0.5]), 'rgba(255,218,110,.49)', 1.3);
+      }
+    }
+    grit(c, 0.28, 26 * sin(T * 0.8));
     add2(c, () => { for (let k = 0; k < 6; k++) { const r = frac(T * 0.1 + k / 6) * 1150; c.beginPath(); for (let j = -4; j <= 24; j++) { const a = j / 18 * WEDGE, l = r + 7 * sin(a * 60 + T * 3 + k); c.lineTo(l * cos(a), l * sin(a)); } c.strokeStyle = rgba('#ffd890', 0.24 * sin(PI * r / 1150)); c.lineWidth = 16; c.stroke(); } glow(c, ...HEART, 210, '#ffb060', 0.42); });
     sunSmall(c, T, '#fff6dc', '#ffb45a'); lone(c, 0, t, T);
   }
@@ -260,13 +346,37 @@
     for (let k = 11; k >= 0; k--) { // rings of broken slabs, neighbours sliding opposite ways
       const r0 = 74 + k * 98, r1 = r0 + 118, n = 3 + (k >> 1), sl = (k % 2 ? 1 : -1) * T * 0.055 / (1 + k * 0.16);
       for (let j = -2; j < n + 3; j++) { const a0 = (j + frac(sl * 4)) / n * WEDGE * 1.25 - 0.06, a1 = a0 + WEDGE * 1.25 / n, s = floor(sl * 4) - j + k * 31, e = q => 0.18 * (noise(s * 3 + q) - 0.5), P = [[r0 + 24 * noise(s), a0 + e(1) / n], [r0 + 26 * noise(s - 1), a1 + e(2) / n], [r1 - 20 * noise(s + 4), a1 - 0.02 / n], [r1 - 22 * noise(s + 5), a0 + e(3) / n]].map(([r, a]) => [r * cos(a), r * sin(a)]), m = [0, 1].map(d => (P[0][d] + P[1][d] + P[2][d] + P[3][d]) / 4 + 14 * (noise(s + 7 + d) - 0.5));
-        P.forEach((p, q) => { const p2 = P[(q + 1) % 4], ed = norm([p2[1] - p[1], p[0] - p2[0], 30]), l = clamp(0.35 + 0.75 * dot(ed, [-0.5, -0.6, 0.6]) * 0.9, 0, 1); poly(c, [p, p2, m], blend(blend('#0c1a14', '#5f8a62', l), '#d8ecc8', max(0, l - 0.72) * 1.8), 'rgba(4,14,8,.75)', 2); }); } }
+        P.forEach((p, q) => { const p2 = P[(q + 1) % 4], ed = norm([p2[1] - p[1], p[0] - p2[0], 30]), l = clamp(0.35 + 0.75 * dot(ed, [-0.5, -0.6, 0.6]) * 0.9, 0, 1); poly(c, [p, p2, m], blend(blend('#071920', '#269b72', l), '#e7ffba', max(0, l - 0.72) * 1.8), 'rgba(4,14,8,.75)', 2);
+          // Thin seams of malachite. Their ends live on the facets, including as the rings slide.
+          const point = (v, d) => [lerp(m[0], lerp(p[0], p2[0], v), d), lerp(m[1], lerp(p[1], p2[1], v), d)];
+          if (q === 1 || q === 3) {
+            for (let j = 0; j < 3; j++) {
+              const d = 0.44 + 0.13 * j;
+              line(c, [point(0, d + 0.2), point(0.24, d - 0.12), point(0.58, d), point(1, d - 0.28)], j === 1 ? '#81efb8' : 'rgba(0,34,53,.5)', 1.3);
+            }
+          }
+          if (l > 0.62) line(c, [p, m], rgba('#e0ffd1', l * 0.88), 2.3);
+        });
+      }
+    }
+    grit(c, 0.21);
     const hit = rise(t, 1.2, 2.2); for (let i = 0; i < 46; i++) { const u = frac(noise(i + 40) + T * 0.4), a = noise(i + 41) * tau, l = 60 + 190 * u; chip(c, HEART[0] + cos(a) * l, HEART[1] + sin(a) * l + 60 * u * u, 5 + 9 * noise(i + 42), i, T * 3 + i, i % 3 ? '#7fae84' : GREEN, hit * (1 - u) * 0.95); }
     add2(c, () => glow(c, ...HEART, 200, '#7fffa8', 0.3)); sunSmall(c, T, '#f4ffe8', '#a8e0a0'); lone(c, 1, t, T);
   }
   function sands(c, t, T) { // blue: a dry world, and the wind never stops
     back(c, '#e8dcc0', '#8fa8c8', '#3a62a4', '#17346e', '#0a1838');
-    for (let k = 0; k < 9; k++) { const r = 1180 - k * 118; c.beginPath(); c.moveTo(0, 0); for (let j = -6; j <= 24; j++) { const a = j / 18 * WEDGE, l = r + (floor(noise(floor(a * 24) + k * 9) * 4) * 13) + 5 * sin(a * 30 + k); c.lineTo(l * cos(a), l * sin(a)); } c.closePath(); const tone = blend('#d8bc88', '#2b54a0', clamp((r - 200) / 900 + 0.25 * (k % 2), 0, 1)), f = c.createRadialGradient(0, 0, max(1, r - 110), 0, 0, r + 40); f.addColorStop(0, deep(tone, 0.32)); f.addColorStop(0.8, tone); f.addColorStop(1, light(tone, 0.4)); c.fillStyle = f; c.fill(); }
+    for (let k = 0; k < 9; k++) { const r = 1180 - k * 118; c.beginPath(); c.moveTo(0, 0); for (let j = -6; j <= 24; j++) { const a = j / 18 * WEDGE, l = r + (floor(noise(floor(a * 24) + k * 9) * 4) * 13) + 5 * sin(a * 30 + k); c.lineTo(l * cos(a), l * sin(a)); } c.closePath(); const tone = blend('#efb368', '#123e9e', clamp((r - 200) / 900 + 0.25 * (k % 2), 0, 1)), f = c.createRadialGradient(0, 0, max(1, r - 110), 0, 0, r + 40); f.addColorStop(0, deep(tone, 0.32)); f.addColorStop(0.8, tone); f.addColorStop(1, light(tone, 0.4)); c.fillStyle = f; c.fill(); }
+    // Sand carried across the stepped ledges in long streamers of cobalt and smoke.
+    for (let i = -1; i < 10; i++) {
+      const offset = i * 131 + 131 * frac(T * 0.34);
+      const path = d => Array.from({ length: 34 }, (_, j) => {
+        const a = j * 0.018 - 0.09;
+        return polar(offset + 36 * sin(11 * a + T * 0.55 + offset * 0.009) + d * (1.2 + 0.8 * sin(a * 19 + T)), a);
+      });
+      poly(c, [...path(34), ...path(0).reverse()], fade(c, offset - 66, 0, offset + 84, 0, '#132754', 'rgba(38,92,199,.64)', 'rgba(155,222,255,.3)'));
+      for (const d of [0, 8, 13, 34]) line(c, path(d), d === 34 ? '#ffdfa1' : 'rgba(188,234,255,.72)', d === 34 ? 3 : 1.4);
+    }
+    grit(c, 0.24, 48 * sin(T * 0.66));
     for (let j = 0; j < 3; j++) { c.beginPath(); for (let i = j; i < 420; i += 3) { const u = frac(noise(i + 60) + T * (0.13 + 0.12 * noise(i + 61))), r = 40 + 1150 * u, a = (-0.6 + 2.2 * noise(i + 62)) * WEDGE + 0.55 * sin(u * 5 + 0.6), l = 14 + 46 * noise(i + 63), a2 = a + 0.55 * 5 * cos(u * 5 + 0.6) * l / 1150; c.moveTo(r * cos(a), r * sin(a)); c.lineTo((r + l) * cos(a2), (r + l) * sin(a2)); } c.strokeStyle = [rgba('#fff4d8', 0.62), rgba('#ffe2b0', 0.45), rgba('#dbe8ff', 0.5)][j]; c.lineWidth = 1.2 + j; c.stroke(); }
     add2(c, () => glow(c, ...HEART, 200, '#7fb4ff', 0.34)); sunSmall(c, T, '#fffbe8', '#ffd890'); lone(c, 2, t, T);
     for (let i = 0; i < 60; i++) { const u = frac(noise(i + 90) + T * 0.5), x = HEART[0] - 150 + 330 * u, y = HEART[1] + (noise(i + 91) - 0.5) * 170 + 26 * sin(u * 6); line(c, [[x, y], [x + 24, y + 5]], rgba('#fff2d0', 0.75 * sin(PI * u)), 1.8); }
@@ -276,7 +386,13 @@
     if (n) for (let i = 1; i < 8; i++) { const u = i / 8, b = l * (1 - u) * 0.56; for (const s of [-1, 1]) fern(c, lerp(x, ex, u), lerp(y, ey, u), a + s * PI / 3, b, n - 1, col, al * 0.86); }
   }
   function ices(c, t, T) { // yellow: ice that closes in from the mirrors
-    back(c, '#dff6ff', '#6cbcd8', '#2f86ac', '#155a80', '#0a2c46');
+    back(c, '#dff6ff', '#268eaf', '#154b82', '#102e64', '#090e35');
+    for (let i = 0; i < 28; i++) {
+      const r = 120 + 40 * i, a = i % 2, d = a ? -1 : 1, v = d * (0.2 + 0.63 * noise(11 + i)) * rise(t, 0, 4.6);
+      const p = w(r, a), q = w(r + 46, a), tip = w(r + 88, a + v);
+      poly(c, [p, q, tip], fade(c, ...p, ...tip, '#182068', '#49a1c9', '#e4fcff'), '#a2f6ff', 1.9);
+      poly(c, [q, tip, w(r + 62, a + v * 0.55)], 'rgba(222,255,255,.57)');
+    }
     for (let k = 0; k < 10; k++) { const r = 130 + k * 116, q = 0.5 + 0.28 * sin(k * 2.1 + T * 0.14); poly(c, [w(r - 70, q - 0.42), w(r + 10, q - 0.66), w(r + 90, q - 0.1), w(r + 60, q + 0.5), w(r - 30, q + 0.44)], fade(c, ...w(r - 70, q), ...w(r + 90, q), 'rgba(235,252,255,.3)', 'rgba(150,220,240,.06)', 'rgba(255,255,255,.2)'), 'rgba(240,253,255,.5)', 2); }
     const g = rise(t, 0.6, 5.4); for (let k = 0; k < 6; k++) { fern(c, ...w(150 + k * 190, 0), PI / 3, (110 + 22 * k) * g, 2, '#ffffff', 0.92); fern(c, ...w(240 + k * 190, 1), WEDGE - PI / 3, (110 + 24 * k) * g, 2, k % 2 ? '#fff6c8' : '#ffffff', 0.92); }
     for (let i = 0; i < 80; i++) { const [x, y] = w(60 + 1080 * noise(i + 20), -0.2 + 1.4 * frac(noise(i + 21) + T * 0.03)); c.save(); c.translate(x, y); c.rotate(T * 0.3 + i); for (let m = 0; m < 3; m++) { c.rotate(PI / 3); line(c, [[-5, 0], [5, 0]], 'rgba(255,255,255,.85)', 1.5); } c.restore(); }
@@ -285,6 +401,15 @@
   function heavy(c, t, T) { // pink: so heavy that the lines of the place itself bend in toward the piece
     back(c, '#ff9ac8', '#a83a86', '#54185c', '#260a34', '#100416');
     const H = HEART, pull = 0.55 + 0.35 * rise(t, 1.4, 5), bend = (x, y) => { const dx = x - H[0], dy = y - H[1], d = hypot(dx, dy) || 1, k = pull * 15000 / (d * d + 15000), q = 1 - k * 0.86; return [H[0] + dx * q, H[1] + dy * q]; };
+    // Ribbons of lensed light follow the same warp as the grid.
+    for (let i = 0; i < 7; i++) {
+      const q = d => Array.from({ length: 66 }, (_, j) => {
+        const r = 34 + j * 18;
+        return bend(...w(r, -0.4 + i * 0.31 + d + sin(0.009 * r - T * 0.65) * 0.42));
+      });
+      poly(c, [...q(0), ...q(0.135).reverse()], fade(c, 100, 0, 900, 0, '#952268', 'rgba(246,81,134,.5)', 'rgba(124,45,234,.5)'));
+      line(c, q(0), '#ffade2', 2.8); line(c, q(0.034), '#ab74f2', 1.1);
+    }
     for (let k = 0; k < 25; k++) { const r = 30 + k * 49 + 24.5 * frac(T * 0.12) * 2, q = []; for (let j = -10; j <= 30; j++) q.push(bend(...w(r, j / 20))); const cl = k % 2 ? '#ff8ac4' : '#e8a0ff'; line(c, q, rgba(deep(cl, 0.5), 0.7), 9); line(c, q, rgba(cl, 0.7), 3.6); }
     for (let k = -2; k < 8; k++) { const q = []; for (let j = 0; j <= 46; j++) q.push(bend(...w(j * 26, k / 5))); line(c, q, 'rgba(60,8,60,.7)', 7); line(c, q, 'rgba(255,190,230,.6)', 2.4); }
     for (let i = 0; i < 90; i++) { const u = frac(noise(i + 30) + T * (0.05 + 0.05 * noise(i + 31))), a = noise(i + 32) * tau + 1.6 * u, l = 70 + 560 * pow(1 - u, 1.5); chip(c, H[0] + cos(a) * l, H[1] + sin(a) * l, 5 + 11 * noise(i + 33), i, T + i, ['#ff9ad0', '#c890ff', '#ffd0e8'][i % 3], 0.85 * sin(PI * min(1, u * 1.3))); }
@@ -296,11 +421,25 @@
   function flower(c, t, T) {
     back(c, '#fff4c8', '#f6bc4a', '#b4601c', '#5a2414', '#200c10');
     for (let k = 9; k >= 0; k--) {
-      const br = 1 + 0.045 * sin(T * 0.62 - k * 0.55), r1 = (170 + k * 116) * br * (0.75 + 0.25 * rise(t, 0, 5)), wide = (34 + k * 17) * (1 + 0.1 * sin(T * 0.5 + k)), a = k % 2 ? WEDGE : 0, tone = blend('#fff0b0', '#c8661a', k / 10);
+      const br = 1 + 0.045 * sin(T * 0.62 - k * 0.55), r1 = (170 + k * 116) * br * (0.75 + 0.25 * rise(t, 0, 5)), wide = (34 + k * 17) * (1 + 0.1 * sin(T * 0.5 + k)), a = k % 2 ? WEDGE : 0, tone = blend('#ffcf67', '#97104b', k / 9);
       for (const b of [a, a - 2 * WEDGE, a + 2 * WEDGE]) {
-        petal(c, b, 20, r1 + 9, wide + 7, rgba('#5a1c08', 0.34)); c.save(); c.rotate(b); const f = fade(c, 20, 0, r1, 0, deep(tone, 0.24), tone, light(tone, 0.45)); c.restore();
+        petal(c, b, 20, r1 + 9, wide + 7, rgba('#5a1c08', 0.34)); c.save(); c.rotate(b); const f = fade(c, 20, 0, r1, 0, deep(tone, 0.54), '#912032', tone, light(tone, 0.38), '#ffd374'); c.restore();
         petal(c, b, 20, r1, wide, f, rgba('#fff6d8', 0.75), 2.2);
-        c.save(); c.rotate(b); for (let m = -2; m <= 2; m++) { c.beginPath(); c.moveTo(r1 * 0.3, m * wide * 0.12); c.quadraticCurveTo(r1 * 0.66, m * wide * 0.36, r1 * 0.94, m * wide * 0.07); c.strokeStyle = rgba('#a8480e', 0.3); c.lineWidth = 1.8; c.stroke(); } c.restore();
+        c.save(); c.rotate(b);
+        // Flutes, ribs and little seeds in the calyx. The highlights travel with the breathing flower.
+        for (const s of [-1, 1]) {
+          for (let m = 0; m < 7; m++) {
+            const d = m * wide * s * 0.122;
+            c.beginPath(); c.moveTo(r1 * 0.27, d * 0.35);
+            c.bezierCurveTo(r1 * 0.59, d * 1.28, r1 * 0.83, d * 0.86, r1 * 0.99, 0);
+            c.strokeStyle = m % 2 ? 'rgba(137,23,30,.57)' : 'rgba(255,243,158,.7)'; c.lineWidth = m % 2 ? 4 : 1.7; c.stroke();
+          }
+          for (let j = 1; j <= 8; j++) {
+            const x = r1 * (0.55 + j * 0.043), y = s * wide * (0.75 - 0.047 * j);
+            disc(c, x, y, 2 + j % 3, '#ffefab');
+          }
+        }
+        c.restore();
       }
     }
     add2(c, () => { for (let i = 0; i < 90; i++) { const u = frac(noise(i + 70) + T * 0.035), [x, y] = w(60 + 1100 * u, -0.2 + 1.4 * noise(i + 71) + 0.06 * sin(T + i)); glow(c, x, y, 5 + 9 * noise(i + 72), '#ffe9a0', 0.75 * sin(PI * u)); } });
@@ -312,9 +451,24 @@
     back(c, '#ff7a2a', '#7a1a10', '#3a0a12', '#14040c');
     specks(c, 120, T, 610, ['#ffb070', '#ff7050'], 0.7); const r = swollen(t) * (1 + 0.012 * sin(T * 1.7)), hot = gate(t, 6.8, 8.5, 9, 11), m = pic('molten');
     add2(c, () => { glow(c, 0, 0, r * 1.75, '#ff5a1c', 0.85); });
+    // Wisps from the photosphere, under the original loops of fire.
+    for (let j = -2; j < 10; j++) {
+      const u = j / 8, h = (46 + noise(j + 8) * 130) * (0.7 + 0.3 * sin(T * 1.2 + j));
+      for (let i = 0; i < (lightSet ? 6 : 10); i++) {
+        const q = [], f = i * 0.1;
+        for (let m = 0; m <= 24; m++) {
+          const v = m / 24, height = h * sin(PI * v);
+          q.push(w(r - 5 + height * (1 - f * 0.56 + 0.08 * sin(24 * v + i)), u + v * 0.18 + f * 0.035 + 0.06 * sin(T + j + v * 5)));
+        }
+        line(c, q, i % 3 ? 'rgba(255,112,21,.34)' : 'rgba(255,210,98,.58)', i % 3 ? 4 : 1.9);
+      }
+    }
     c.save(); c.beginPath(); c.arc(0, 0, r, 0, tau); c.clip();
     for (const [s, a, al, op] of [[1.5, T * 0.035, 1, 'source-over'], [0.95, -T * 0.06 + 1, 0.3, 'lighter'], [2.1, T * 0.02 + 2, 0.45, 'multiply']]) { c.save(); c.globalCompositeOperation = op; c.globalAlpha *= al; c.rotate(a); const q = r * s * 1.15; c.drawImage(m, -q * 0.8, -q * 0.8, 2 * q, 2 * q); c.restore(); }
     const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, rgba('#fff0b0', 0.7)); g.addColorStop(0.24 + 0.3 * hot, rgba('#ffa838', 0.12 + 0.34 * hot)); g.addColorStop(0.8, rgba('#a81408', 0.22)); g.addColorStop(1, rgba('#4a0408', 0.72 - 0.4 * hot)); c.fillStyle = g; c.fillRect(-r, -r, 2 * r, 2 * r); c.restore();
+    c.save(); c.beginPath(); c.arc(0, 0, r, 0, tau); c.clip(); grit(c, 0.48);
+    c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.57;
+    c.drawImage(once('silk', silk), -116, -327 + 36 * cos(T * 0.51), 998, 815); c.restore();
     add2(c, () => { c.beginPath(); c.arc(0, 0, r, -0.1, 0.6); c.strokeStyle = rgba('#ffb060', 0.75); c.lineWidth = 5; c.stroke(); // loops of fire standing off its edge
       for (let i = 0; i < 7; i++) { const a = (-0.2 + 1.4 * noise(i + 3)) * WEDGE, sp = 0.05 + 0.06 * noise(i + 5), h = (50 + 120 * noise(i + 4)) * (0.7 + 0.3 * sin(T * 0.8 + i * 2)) * (1 + 0.6 * hot), p = r * 0.99; for (const [wd, al] of [[15, 0.16], [6, 0.42], [2, 0.8]]) { c.beginPath(); c.moveTo(p * cos(a - sp), p * sin(a - sp)); c.bezierCurveTo((p + h * 1.3) * cos(a - sp * 1.5), (p + h * 1.3) * sin(a - sp * 1.5), (p + h * 1.3) * cos(a + sp * 1.5), (p + h * 1.3) * sin(a + sp * 1.5), p * cos(a + sp), p * sin(a + sp)); c.strokeStyle = rgba(['#ff8a3a', '#ffc46a'][i % 2], al); c.lineWidth = wd; c.stroke(); } } });
     const out = max(r + 36, 240); apart(c, T, [out, out + 74, out + 150, out + 232, out + 322], 0.52, 1, 1, 0.42 + 0.3 * hot);
@@ -336,6 +490,15 @@
       const s = pow(1.75, sink * 1.5 - d + 0.6), a = clamp(1.7 - s * 0.55, 0, 1) * clamp(s * 2.4, 0, 1); if (a <= 0.02) continue;
       c.save(); c.scale(s, s); c.globalAlpha = a; const tone = blend('#525c70', '#171a26', d / 4), bar = (p, q, wd) => { const e = norm([q[0] - p[0], q[1] - p[1], 0]), n = [-e[1] * wd, e[0] * wd]; poly(c, [p, q, [q[0] + n[0], q[1] + n[1]], [p[0] + n[0], p[1] + n[1]]], fade(c, p[0], p[1], q[0], q[1], light(tone, 0.4), tone, deep(tone, 0.2)), black, 1.4); poly(c, [p, q, [q[0] - n[0] * 0.8, q[1] - n[1] * 0.8], [p[0] - n[0] * 0.8, p[1] - n[1] * 0.8]], fade(c, p[0], p[1], q[0], q[1], deep(tone, 0.4), deep(tone, 0.62), deep(tone, 0.7)), black, 1.4); };
       for (let k = 1; k < 9; k++) { const r = k * 138 + (d % 2) * 60; bar(w(r, -0.02), w(r + 58, 1.02), 9); bar(w(r + 58, -0.02), w(r, 1.02), 9); for (const u of [0.02, 0.98]) bar(w(r - 30, u), w(r + 112, u), 7); const [x, y] = w(r + 29, 0.5); add2(c, () => glow(c, x, y, 34, '#ff6a1c', glowIn * (0.55 + 0.25 * sin(T * 0.8 + k + d)))); disc(c, x, y, 9, blend('#3a4252', '#ff9a4a', glowIn)); line(c, [w(r, 0.02), w(r + 58, 0.98)], rgba('#ff7a2a', 0.4 * glowIn), 2); }
+      if (s > 0.52) for (let k = 1; k < 9; k++) {
+        const r = k * 138 + (d % 2) * 60;
+        const [x, y] = w(r + 29, 0.5);
+        circle(c, x, y, 14, '#14101c', 6); circle(c, x, y, 13, '#ffba66', 2.7);
+        for (const j of [0.06, 0.94]) {
+          line(c, [w(r + 12, j), w(r + 46, 1 - j)], '#d88c57', 1.7);
+          const p = w(r + 4, j); disc(c, ...p, 7, '#191727'); disc(c, ...p, 4.3, '#9cabc6');
+        }
+      }
       c.restore();
     }
     // iron runs in along the bars and becomes the frame
@@ -398,19 +561,204 @@
   // Dark at the edge of the eyepiece, a little closer while the tube turns.
   function shade(c, X, Y, a = 0.6, M = 60) { const r = hypot(X, Y), g = c.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.05); g.addColorStop(0, 'rgba(4,2,12,0)'); g.addColorStop(1, 'rgba(4,2,12,' + a.toFixed(3) + ')'); c.fillStyle = g; c.fillRect(-X - M, -Y - M, 2 * (X + M), 2 * (Y + M)); }
 
+  // The sky outside the window, the brasswork and the projector all use the same eight-point cut.
+  const lightSet = kit.canvas.lightSet();
+  function cutStar(c, x, y, r, fill, edge, inner = 0.38) {
+    poly(c, Array.from({ length: 16 }, (_, i) => {
+      const a = i * PI / 8, d = r * (i % 2 ? inner : i % 4 ? 0.74 : 1);
+      return [x + d * cos(a), y + d * sin(a)];
+    }), fill, edge, max(0.6, r * 0.035));
+  }
+  function circle(c, x, y, r, col, width, start = 0, end = tau) {
+    c.beginPath(); c.arc(x, y, r, start, end); c.strokeStyle = col; c.lineWidth = width; c.stroke();
+  }
+  const polar = (r, a) => [r * cos(a), r * sin(a)];
+  // Keep the painted plates in world units even when baking smaller phone textures.
+  const plateArt = (w, h, paint) => texture(Math.round(w * (lightSet ? 0.6 : 1)), Math.round(h * (lightSet ? 0.6 : 1)), (c, x, y) => {
+    c.scale(x / w, y / h); paint(c, w, h);
+  });
+  function pinpricks(c, w, h, n, seed) {
+    for (let i = seed; i < seed + n; i++) {
+      const x = noise(i) * w, y = noise(i + 0.2) * h, k = noise(i + 0.7) ** 8, r = 0.42 + 1.65 * k;
+      const col = i % 4 ? '#bcdeff' : '#ffcc93';
+      if (k > 0.68) { glow(c, x, y, r * 7, col, k * 0.38); cutStar(c, x, y, 4 * r, rgba(col, 0.9), null, 0.13); }
+      disc(c, x, y, r, rgba(white, 0.34 + 0.66 * k));
+    }
+  }
+  // A high lake at blue hour. Two drifting layers keep their separate depths on the move round the toy.
+  const lake = () => plateArt(3200, 980, (c, w, h) => {
+    c.fillStyle = fade(c, 0, 0, 0, 764, '#04051e', '#10114a', '#263269', '#26649a', '#fe9a93'); c.fillRect(0, 0, w, h);
+    add2(c, () => {
+      for (let i = 0; i < 570; i++) {
+        const x = noise(i) * w, y = 445 - 230 * sin((x - 510) * 0.0031) + (noise(i + 0.3) - 0.5) * 180;
+        glow(c, x, y, 26 + 140 * noise(i + 0.8), i % 4 ? '#585cfb' : '#ff7eaf', 0.024 + 0.092 * noise(i + 0.7));
+      }
+      pinpricks(c, w, 690, 2400, 123);
+      for (let i = 0; i < 3700; i++) {
+        const x = noise(i) * w, y = 445 - 230 * sin((x - 510) * 0.0031) + (noise(i + 0.3) - 0.5) * 140;
+        disc(c, x, y, 0.3 + noise(i + 0.78), rgba('#ffd9dc', 0.2 + 0.4 * noise(i + 0.63)));
+      }
+      glow(c, 1300, 694, 360, '#ff897b', 0.57);
+    });
+    // Wind-combed strokes of cloud above the snowline.
+    for (let j = 0; j < 38; j++) {
+      const x = noise(j) * w, y = 528 + 163 * noise(j + 0.3);
+      for (let i = 0; i < 14; i++) {
+        const a = x + 146 * noise(i + j), d = y + 23 * noise(i + 0.5);
+        poly(c, [[a - 111, d + 9], [a, d], [a + 21, d - 3], [a + 145, d - 6]], rgba(i % 4 ? '#694b88' : '#ffac8c', 0.15));
+      }
+    }
+    for (let j = 0; j < 3; j++) {
+      const ridge = [], high = x => 699 + j * 22 - abs(sin(x * 0.009 + j * 2)) * (73 - j * 16) - 16 * sin(x / 34 + j) - 7 * sin(x / 9) - 5 * noise(x + j);
+      const col = ['#594979', '#303663', '#171f4b'][j];
+      for (let x = 0; x <= w; x += 4) ridge.push([x, high(x)]);
+      poly(c, [[0, h], ...ridge, [w, h]], fade(c, 0, 585, 0, 755, col, '#152452'));
+      for (let x = 0; x < w; x += 4) {
+        const y = high(x);
+        if (y < 641 + 44 * j) poly(c, [[x, y], [x + 5, high(x + 4)], [x + 8 + 23 * noise(x), y + 40 * noise(x + 0.4)]], rgba(j ? '#9fb5ea' : '#ffbdd2', high(x + 8) > y ? 0.35 : 0.09));
+      }
+    }
+    c.fillStyle = fade(c, 0, 735, 0, h, '#546db5', '#243664', '#080b29'); c.fillRect(0, 735, w, h - 735);
+    for (let i = 0; i < 530; i++) {
+      const x = noise(i + 12) * w, y = 691 + 23 * noise(i + 0.9) - 14 * sin(x / 68), size = 5 + 16 * noise(i + 0.6);
+      c.fillStyle = '#0d1736'; c.fillRect(x, y, size * 2, 738 - y);
+      poly(c, [[x - 2, y], [x + size, y - size * 0.72], [x + 2 * size + 2, y]], '#101737');
+      if (i % 3) {
+        glow(c, x + 4, y + 6, size, '#ff823b', 0.42);
+        c.fillStyle = i % 5 ? '#ffe09a' : '#95e4ff';
+        for (let k = 0; k < 3; k++) c.fillRect(x + 2 + k * 5, y + 4, 2, 3);
+        for (let k = 1; k < 10; k++) line(c, [[x, 738 + k * k], [x + 17 * noise(i + k), 738 + k * k]], rgba('#ffbe7c', 0.5 / k + 0.07), 1.8);
+      }
+    }
+    for (let i = 0; i < 680; i++) {
+      const x = noise(i) * w, y = 740 + 203 * noise(i + 0.4);
+      line(c, [[x, y], [x + 52 * noise(i + 0.6), y]], 'rgba(89,176,255,.31)', 1.5);
+    }
+  });
+  function windowSky(b, P) {
+    const top = P.horizon - 722, left = -1070 - 760 * P.yaw;
+    b.drawImage(once('lake', lake), left, top, 3200, 980);
+    b.fillStyle = fade(b, 0, top - 1, 0, top + 190, '#070a1e', rgba('#070a1e', 0)); b.fillRect(left, top - 1, 3200, 191);
+    const far = P.proj([1050, 1130, 3200]);
+    if (far) add2(b, () => {
+      const [x, y] = far;
+      glow(b, x, y, 114, '#ff995c', 0.39); glow(b, x, y, 47, cream, 1);
+      cutStar(b, x, y, 42, '#fff5cb', null, 0.13); disc(b, x, y, 5, white);
+    });
+  }
+  // Follow the grain all the way to the foreground. Clip each streak in 3D so the wood stays
+  // continuous even as the lens turns almost parallel to the tabletop.
+  function walnut(c, P) {
+    const wood = once('grain', () => Array.from({ length: lightSet ? 110 : 196 }, (_, i) => {
+      const z = 285 - 870 * noise(i);
+      return Array.from({ length: 40 }, (_, j) => {
+        const x = j * 65 - 870, d = 2 * sin(x * 0.012 + z * 0.077) + 3 * sin(x * 0.007 + z * 0.08);
+        return [x, 0.1, z + d + noise(i * 120 + j) * 2];
+      });
+    }));
+    for (const [i, points] of wood.entries()) {
+      const q = points.map(P.view).filter(p => p[2] > P.near).map(P.screen);
+      if (q.length > 1) line(c, q, i % 4 ? 'rgba(24,4,17,.26)' : 'rgba(255,189,122,.19)', 0.6 + noise(i + 19) * 1.7);
+    }
+  }
+  function compass(c, P, centre, radius, n, opacity) {
+    // Keep the table and the bay's matching brass scales on the floor, even when it crosses the near plane.
+    const at = (a, k) => [centre[0] + k * radius * cos(a), 0.7, centre[1] + k * radius * sin(a)];
+    for (const [k, color, width] of [[1, '#f5bd7a', 2.2], [0.975, '#803c21', 2.5], [0.89, '#ffdb90', 1.6], [0.72, '#e69854', 1]]) {
+      const col = rgba(color, opacity);
+      for (let i = 0; i < n; i++) space.seg(c, P, at(i * tau / n, k), at((i + 1) * tau / n, k), col, width);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = i * tau / n;
+      space.seg(c, P, at(a, 0.98), at(a, i % 4 ? 0.94 : 0.89), rgba(cream, opacity), i % 4 ? 1 : 2);
+      if (!(i % (n / 8))) {
+        const tip = at(a, 0.88), tail = at(a, 0.45);
+        for (const s of [-1, 1]) space.face(c, P, [tail, tip, at(a + s * 0.067, 0.72)], rgba(s > 0 ? '#ffda91' : '#b56b4a', opacity));
+      }
+    }
+  }
+  function moulding(b, P) {
+    for (const x of [-640, 186, 1010]) for (const [a, col] of [[1, '#bd7447'], [5, '#210f23'], [9, '#53324a'], [27, '#ffc589']]) {
+      space.seg(b, P, [x + a, 0, 299], [x + a, 1500, 299], col, 1.7);
+    }
+  }
+
   // ---- The toy: brass and violet enamel, a glass drum at the far end with the key's own hole in it. It lies along +y here,
   // eyepiece at 0, and is turned to lie along x. ----
-  const LONG = 304, AXIS = 72, EYE = 40, brass = mats.metal('#d9a441', { metal: 0.5 }), enamel = mats.paint('#5c4ab0', { spec: 0.9, gloss: 60 }), pitch = mats.matte('#0a0712', { rim: 0 }), oak = mats.paint('#6b4226', { spec: 0.3, gloss: 24 });
+  const LONG = 304, AXIS = 72, EYE = 40, brass = mats.metal('#d9a441', { metal: 0.5 }), pitch = mats.matte('#0a0712', { rim: 0 }), oak = mats.paint('#6b4226', { spec: 0.3, gloss: 24 });
   const bead = (y, r = 45, h = 6) => lathe([[r - 3, y], [r, y + h * 0.25], [r, y + h * 0.75], [r - 3, y + h]], 40, brass);
-  const tubeMesh = () => join(lathe([[41, 3], [44, 0], [49, 3], [50, 12], [47, 20], [43, 24]], 40, brass), lathe([[0, 6], [41, 6], [41, 3]], 40, pitch), lathe([[42, 22], [42, 214]], 40, enamel), bead(22), bead(66, 43.6, 3), bead(166, 43.6, 3), bead(208),
+  // Enamel laid out flat, then wrapped all the way around the barrel. The raised stars sit over it.
+  function cloisonne() {
+    const tube = lathe([[42, 22], [42, 214]], 40, mats.paint('#e6d8ff', { spec: 0.75, gloss: 48 }));
+    const coat = plateArt(960, 700, (c, w, h) => {
+      c.fillStyle = fade(c, 0, 0, 0, h, '#150c35', '#3143a4', '#321261', '#252a93', '#170930'); c.fillRect(0, 0, w, h);
+      pinpricks(c, w, h, 1350, 34);
+      for (const y of [30, 139, 197, 305, 445, 495, 555, 660]) line(c, [[0, y], [w, y]], '#e39b4c', 3);
+      for (let i = 0; i < 48; i++) {
+        const x = i * 20;
+        for (const y of [85, 607]) {
+          if (i % 4) { line(c, [[x, y - 38], [x, y - 22]], cream, 3); line(c, [[x, y + 21], [x, y + 38]], cream, 3); }
+          else {
+            poly(c, [[x, y - 53], [x + 40, y], [x, y + 53], [x - 40, y]], '#131230', '#ffdc8b', 4);
+            cutStar(c, x, y, 28, '#77efff', cream);
+          }
+        }
+        if (i % 4 === 0) {
+          const y = i % 8 ? 436 : 260;
+          circle(c, x, y, 61, '#ffc164', 3); circle(c, x, y, 72, '#ffdc9a', 1.8);
+          glow(c, x, y, 87, '#d862ff', 0.6);
+          line(c, [[x, y], [x + 80, 696 - y]], '#ffc67b', 2.8);
+        }
+      }
+    });
+    for (const face of tube.F) Object.assign(face, { tex: coat, whole: true, cut: [1, 3] });
+    return tube;
+  }
+  const tubeMesh = () => join(lathe([[41, 3], [44, 0], [49, 3], [50, 12], [47, 20], [43, 24]], 40, brass), lathe([[0, 6], [41, 6], [41, 3]], 40, pitch), cloisonne(), bead(22), bead(34, 42.9, 2), bead(59, 42.9, 2), bead(66, 43.6, 3), bead(166, 43.6, 3), bead(173, 42.9, 2), bead(201, 42.9, 2), bead(208),
     ...Array.from({ length: 12 }, (_, i) => { const a = (i + (i % 2) * 0.5) * tau / 6, y = i % 2 ? 142 : 94, star8 = Array.from({ length: 16 }, (_, j) => { const q = -j * tau / 16, r = j % 2 ? 6 : 15; return [r * cos(q), r * sin(q)]; }); return model.over(move(model.plate(star8, 1.4, mats.metal('#ffe08a', { metal: 0.3, emit: 0.12 }), { fan: true }), { at: [sin(a) * 42.6, y, -cos(a) * 42.6], turn: [0, -a, 0] }), 8); }));
+  const prismBarrel = glass => {
+    const mesh = model.surface((u, v) => {
+      const a = u * tau; return [47 * sin(a), 233 + 42 * v, 47 * cos(a)];
+    }, 40, 1, u => glass[floor(u * 10) % 5], { seam: true });
+    const prism = plateArt(1280, 200, (c, w, h) => {
+      for (let i = 0; i < 10; i++) {
+        const col = FIVE[i % 5];
+        c.save(); c.translate(128 * i, 0);
+        c.fillStyle = fade(c, 0, 0, 128, h, deep(col, 0.74), col, light(col, 0.6), col, deep(col, 0.64)); c.fillRect(0, 0, 128, h);
+        poly(c, [[0, 0], [64, 100], [128, 0]], rgba(white, 0.33), cream, 2);
+        poly(c, [[0, h], [64, 100], [128, h]], rgba('#0f062b', 0.39), cream, 2);
+        poly(c, [[64, 36], [107, 100], [64, 164], [21, 100]], col, '#ffe7a4', 3);
+        cutStar(c, 64, 100, 34, cream, white, 0.23);
+        poly(c, [[18, 0], [35, 0], [120, h], [69, h]], rgba(white, 0.29)); c.restore();
+      }
+    });
+    for (const face of mesh.F) Object.assign(face, { tex: prism, whole: true, cut: [1, 1] });
+    return mesh;
+  };
   const drumMesh = () => { const glass = FIVE.map(col => mat(col, { spec: 1.2, gloss: 70, rim: 0.5, emit: 0.34, alpha: 0.92, two: true })); return join(lathe([[43, 214], [50, 216], [51, 224], [51, 230], [47, 233]], 28, brass, { hard: true }),
-    model.surface((u, v) => { const a = u * tau; return [47 * sin(a), 233 + 42 * v, 47 * cos(a)]; }, 40, 1, u => glass[floor(u * 10) % 5], { seam: true }), ...Array.from({ length: 10 }, (_, i) => { const a = i * tau / 10; return move(block(3, 42, 3, brass, { bevel: 0.6 }), { at: [47.6 * sin(a), 233, 47.6 * cos(a)] }); }),
+    prismBarrel(glass), ...Array.from({ length: 10 }, (_, i) => { const a = i * tau / 10; return move(block(3, 42, 3, brass, { bevel: 0.6 }), { at: [47.6 * sin(a), 233, 47.6 * cos(a)] }); }),
     lathe([[47, 275], [51, 277], [51, 290], [46, 294], [17, 296], [17, 303], [9, 304], [7, 300], [0, 300]], 40, brass)); };
   const along = (turnBy = 0) => mul(spun(0, 0, -PI / 2), spun(0, turnBy, 0)); // lies along x, wound by turnBy
   function toy(c, P, L, place, wound, roll = 0) { // place: { at (the eyepiece's middle), yaw, scale }
     const s = place.scale || 1, Y = spun(0, place.yaw || 0, 0), one = place.at, items = [...faces(c, P, once('tube', tubeMesh), { at: one, R: mul(Y, along(roll)), scale: s }, L), ...faces(c, P, once('drum', drumMesh), { at: one, R: mul(Y, along(wound + roll)), scale: s }, L)];
     paintAll(items);
+  }
+  // A machined lip, with inlaid hour marks, right on the plane of the lens.
+  function dial(c, eye, u, d, T) {
+    const k = P => [(P[0] - eye[0]) / 10, (P[1] - eye[1]) / 10];
+    c.save(); c.transform(...k(u), ...k(d), eye[0], eye[1]); c.globalAlpha *= rise(T, 9.4, 10.7);
+    circle(c, 0, 0, 42, '#1a1029', 4.4);
+    for (const r of [40, 44, 46.2]) circle(c, 0, 0, r, '#ffc666', 0.46);
+    for (let i = 0; i < 96; i++) {
+      const a = tau * i / 96;
+      if (i % 12) line(c, [polar(40.8, a), polar(i % 3 ? 42 : 43.1, a)], '#ffca71', 0.24);
+      else {
+        const [x, y] = polar(42, a);
+        disc(c, x, y, 1.85, '#ffdd96'); disc(c, x, y, 1.46, '#4a3c9c');
+        cutStar(c, x, y, 1.36, '#9dfcff'); glow(c, x, y, 5, '#97f7ff', 0.5);
+      }
+    }
+    c.restore();
   }
 
   // ---- Act 1, before the eyepiece: a sill at night, the toy on its two rests, and the key that fits its end. ----
@@ -420,26 +768,38 @@
   })();
   const WIND = [5, 7.4], wound = T => PI * ease(phase(T, ...WIND));
   function sill(b, c, T, X, Y, res) {
-    const R = min(FAR, hypot(X, Y) + 70), v = lens(T, 700 * EYE / R), P = space.aim(v.at, v.to, 0, { f: 700, near: 5 }), wake = rise(T, 5.6, 8.4);
+    const R = min(FAR, hypot(X, Y) + 70), v = lens(T, 700 * EYE / R);
+    // Keep the tip and bow in a portrait frame all the way to the slot.
+    const portrait = clamp((710 - X) / 210, 0, 1) * (1 - rise(T, 7.6, 9.5)),
+      P = space.aim(v.at, add(v.to, [1, 0, 0], portrait * (60 - 44 * rise(T, 3.8, 5.4))), 0, { f: 700 - 147 * portrait, near: 5 }), wake = rise(T, 5.6, 8.4);
     const L = lamps({ amb: 0.24, sky: '#7f8fd8', ground: '#2a1a14', rim: '#bfd0ff', sun: { dir: [0.35, 0.75, 0.62], col: '#a8bcff', power: 0.75 }, points: [{ at: [-120, 330, -260], col: '#ffcf96', power: 0.95, reach: 420 }, { at: [262, AXIS, 0], col: '#ffd8a0', power: 0.9 * wake, reach: 120 }] }), B = beams(L, P.pos);
     b.fillStyle = fade(b, 0, -Y, 0, Y, '#070a1e', '#0c1030', '#0a0818'); b.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120);
-    // the night beyond the glass, with one star brighter than the others
-    for (let i = 0; i < 150; i++) { const p = P.proj([(noise(i) - 0.5) * 7000, noise(i + 0.3) * 3600 - 300, 3200]); if (p) disc(b, p[0], p[1], 0.7 + 1.7 * noise(i + 3), rgba(i % 4 ? '#dfe8ff' : '#ffe6c0', 0.35 + 0.5 * noise(i + 4))); }
-    const far = P.proj([1050, 1130, 3200]); if (far) add2(b, () => { glow(b, far[0], far[1], 52, '#ffe08a', 0.75); for (let i = 0; i < 8; i++) { const a = i * PI / 4, l = i % 2 ? 13 : 30; line(b, [[far[0], far[1]], [far[0] + l * cos(a), far[1] + l * sin(a)]], rgba('#fff2cc', 0.75), 1.5); } });
-    const wood = mats.paint('#4a2f22', { spec: 0.25, gloss: 20 }), bar = (x0, y0, x1, y1, z = 300) => slab(b, P, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], wood, B, { nu: 2, nv: 5 });
-    for (const x of [-640, 186, 1010]) bar(x, 0, x + 30, 1500); for (const y of [420, 960]) bar(-1200, y, 1600, y + 22, 298); slab(b, P, [[-1500, 0, 300], [1700, 0, 300], [1700, 34, 296], [-1500, 34, 296]], wood, B, { nu: 8, nv: 1 });
-    slab(b, P, [[-1500, 0, -900], [1700, 0, -900], [1700, 0, 300], [-1500, 0, 300]], mats.paint('#6a432c', { spec: 0.4, gloss: 28 }), B, { nu: 18, nv: 9, tex: once('grain', () => texture(700, 280, (g, w, h) => { for (let i = 0; i < 150; i++) { const y = noise(i) * h, q = []; for (let x = 0; x <= w; x += 28) q.push([x, y + 4 * sin(x * 0.012 + i) + 3 * noise(i + x)]); line(g, q, i % 3 ? 'rgba(28,12,4,.17)' : 'rgba(255,206,150,.07)', 0.5 + 1.3 * noise(i + 2)); } })), cut: [16, 8] });
+    windowSky(b, P);
+    const wood = mats.paint('#311820', { spec: 0.25, gloss: 20 }), bar = (x0, y0, x1, y1, z = 300) => slab(b, P, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], wood, B, { nu: 2, nv: 5 });
+    for (const x of [-640, 186, 1010]) bar(x, 0, x + 30, 1500); for (const y of [420, 960]) bar(-1200, y, 1010, y + 22, 298); slab(b, P, [[-1500, 0, 300], [1700, 0, 300], [1700, 34, 296], [-1500, 34, 296]], wood, B, { nu: 8, nv: 1 });
+    // The window returns round the right corner, in view only on the arc into the eyepiece.
+    for (const y of [420, 960, 12]) slab(b, P, [[1010, y, -2000], [1010, y, 300], [1010, y + 22, 300], [1010, y + 22, -2000]], wood, B, { nu: 5, nv: 1 });
+    for (const z of [-480, -1260]) slab(b, P, [[1010, 0, z], [1010, 0, z + 30], [1010, 1500, z + 30], [1010, 1500, z]], wood, B, { nu: 1, nv: 5 });
+    moulding(b, P);
+    for (const y of [34, 420, 960]) for (const [d, col] of [[0, '#ca8360'], [-4, '#572840'], [-8, '#1c1026']]) space.seg(b, P, [-1200, y + d, 297], [1010, y + d, 297], col, 1.7);
+    slab(b, P, [[-1500, 0, -900], [1700, 0, -900], [1700, 0, 300], [-1500, 0, 300]], mats.paint('#5e2830', { spec: 0.45, gloss: 36 }), B, { nu: 18, nv: 9 });
+    walnut(b, P);
+    compass(b, P, [152, 0], 225, lightSet ? 64 : 96, 0.64);
+    spill(b, P, [159, 0.5, -32], 308, '#ff904b', 0.29);
     for (const z of [-560, -250, 40]) for (const [d, col, wd] of [[0, 'rgba(12,5,2,.8)', 2.6], [3, 'rgba(255,214,170,.16)', 1.4]]) space.seg(b, P, [-1500, 0.4, z + d], [1700, 0.4, z + d], col, wd * P.f / max(160, hypot(P.pos[1], P.pos[2] - z)));
     // moonlight through the panes, lying on the wood
     add2(b, () => { for (const x of [-560, 260]) space.face(b, P, [[x, 0.5, 250], [x + 660, 0.5, 250], [x + 420, 0.5, -300], [x - 240, 0.5, -300]], rgba('#7f9cff', 0.085)); });
     spill(b, P, [150, 0.8, 18], 250, '#050208', 0.62, 'source-over'); if (wake > 0) for (let i = 0; i < 5; i++) spill(b, P, [255 + 46 * cos(i * 1.26 + wound(T)), 1, -20 + 90 * sin(i * 1.26 + wound(T))], 80, FIVE[i], 0.34 * wake);
     const rest = once('rest', () => { const m = block(20, 44, 92, oak, { bevel: 3 }); return join(move(m, { at: [62, 0, 0] }), move(m, { at: [182, 0, 0] }), move(block(190, 10, 60, oak, { bevel: 3 }), { at: [122, 0, 0] })); });
+    for (const x of [62, 182]) spill(b, P, [x, 1, 0], 82, '#130312', 0.82, 'source-over');
     draw(c, P, rest, {}, L);
+    for (const x of [62, 182]) for (const d of [6, 12, 33]) space.seg(c, P, [x - 9, d, -46], [x + 9, d, -46], '#d69b63', 1.8);
     const jolt = sin(PI * phase(T, 4.4, 4.8)) * 3;
     toy(c, P, L, { at: [jolt, AXIS, 0] }, wound(T));
     // what shows in the eyepiece from outside, then all there is
     const eye = P.proj([6, AXIS, 0]), u = P.proj([6, AXIS, -10]), d = P.proj([6, AXIS - 10, 0]);
     if (eye && u && d && P.pos[0] < 0 && wake > 0) { const k = EYE / R / 10; c.save(); c.transform((u[0] - eye[0]) * k, (u[1] - eye[1]) * k, (d[0] - eye[0]) * k, (d[1] - eye[1]) * k, eye[0], eye[1]); c.beginPath(); c.arc(0, 0, R, 0, tau); c.clip(); c.globalAlpha = wake; const near = clamp(EYE * P.f / eye[2] / R, 0.2, 1); rosette(c, T, res * Math.ceil(near * 4) / 4, X, Y); shade(c, X, Y, 0.6, 900); c.restore(); add2(c, () => glow(c, eye[0], eye[1], EYE * P.f / eye[2] * 2, '#ffd890', 0.3 * wake * (1 - rise(T, LOOK - 1.6, LOOK - 0.3)))); }
+    if (eye && u && d && T > 9.4) dial(c, eye, u, d, T);
     dust(c, T, X, Y, 1 - rise(T, 10.5, 12));
     return P;
   }
@@ -463,10 +823,60 @@
     return { pts, r: 0.68 + 0.36 * noise(i + 4), col: i % 3 === 2 ? cream : FIVE[floor(noise(i + 5) * 5)], w: 5 + 13 * noise(i + 6), wide: i % 4 === 0 };
   });
   const SPARKS = Array.from({ length: 1900 }, (_, i) => { const z = 2 * noise(i * 2.7 + 50) - 1, a = noise(i * 2.7 + 51) * tau, q = sqrt(1 - z * z), r = 0.25 + 0.95 * pow(noise(i + 52), 0.6); return [q * cos(a) * r, z * r, q * sin(a) * r, i % 6]; });
+  // An expanding veil behind the actual 3D ejecta. Build ragged sheets from many closely
+  // spaced strokes, torn and folded along one shared edge like a backlit dust cloud.
+  function veil() {
+    return plateArt(1600, 1600, (c, w, h) => {
+      c.translate(w / 2, h / 2);
+      const hues = ['#ffaa60', '#ff706f', '#e94476', '#9981fc', '#5b93ff', '#5cfff9', '#55b4ff', '#fd72ca'];
+      for (let i = 0; i < 47; i++) {
+        const a = i * tau / 47, col = hues[floor(a * 8 / tau)], r = 395 + noise(i * 7) * 212;
+        const length = 0.25 + noise(i + 99) * 0.54, f = 28 + noise(i + 101) * 100;
+        const ridge = Array.from({ length: 91 }, (_, k) => {
+          const t = k / 90, b = a + length * (t - 0.5), x = 59 * b + i * 20;
+          const l = r + 72 * sin(6 * b) + 52 * sin(14 * b - 0.44) + 18 * sin(x + sin(3 * x)) + 7 * sin(8 * x);
+          return [b, l, sin(PI * t), sin(13 * b + i)];
+        });
+        const fold = d => ridge.map(([b, l, edge, twist]) => polar(l - edge * f * d * (1 + 0.3 * twist), b + 0.083 * d * edge * twist));
+        const lip = fold(0);
+        line(c, lip, rgba(col, 0.08), 29);
+        for (let k = 12; k >= 0; k--) {
+          const d = (k / 12) ** 2;
+          line(c, fold(d), rgba(k ? col : light(col, 0.53), 0.1 + 0.19 * (1 - d)), k % 3 ? 2 : 6);
+        }
+        line(c, lip, rgba('#fff4d5', 0.6), 1.5);
+        for (let j = 0; j < 55; j++) {
+          const [x, y] = lip[(j * 7) % lip.length];
+          disc(c, x + (noise(j + i) - 0.5) * 62, y + (noise(j + i + 2) - 0.5) * 53, 0.6 + noise(j + 50) * 1.6, rgba(col, 0.7));
+        }
+      }
+    });
+  }
+  function starField() {
+    return plateArt(2840, 2860, (c, w, h) => {
+      pinpricks(c, w, h, 5000, 807);
+      // The pale diagonal dust lane glimpsed through the window, now seen from inside it.
+      for (let i = 0; i < 39; i++) {
+        const x = w * noise(i + 3), y = 2080 - 0.49 * x + 225 * sin(x * 0.007) + 324 * (noise(i + 21) - 0.5);
+        gas(c, ['gasBlue', 'gasViolet', 'gasBlue', 'gasGold'][i % 4], x, y, 170 + 211 * noise(i), 0.19 + 0.24 * noise(i + 3), i);
+      }
+      for (let i = 0; i < 6500; i++) {
+        const x = w * noise(i + 20), y = 2080 - 0.49 * x + 225 * sin(x * 0.007) + 490 * (noise(i + 0.8) - 0.5);
+        disc(c, x, y, 0.4 + noise(i + 0.5) ** 3 * 1.32, rgba(i % 2 ? '#fff4da' : '#89dfff', noise(i + 0.73) * 0.74));
+      }
+      c.globalCompositeOperation = 'destination-in';
+      c.fillStyle = fade(c, 0, 0, w, 0, 'transparent', white, white, white, white, 'transparent'); c.fillRect(0, 0, w, h);
+      c.fillStyle = fade(c, 0, 0, 0, h, 'transparent', white, white, white, white, 'transparent'); c.fillRect(0, 0, w, h);
+    });
+  }
   function nova(b, c, P, T) {
     const at = novaAt(T), R = reach(T), o = P.proj(at), k = o ? P.f / o[2] : 0, on = rise(T, OPEN - 0.5, OPEN + 2.5), dimmed = 1 - 0.45 * rise(T, BUILD, BUILD + 5), shut = rise(T, FLOOR - 1.4, FLOOR + 1.9); if (!o || on <= 0) return;
     add2(b, () => {
       const q = R * k * 1.32; b.globalAlpha = on * dimmed * (1 - shut); glow(b, o[0], o[1], q * 1.5, '#6a2a98', 0.6); glow(b, o[0], o[1], q * 0.7, '#d8502a', 0.4);
+      if (q > 0 && shut < 1) {
+        b.save(); b.translate(o[0], o[1]); b.rotate(-0.013 * (T - OPEN) - 0.32);
+        b.globalAlpha *= 0.56; b.drawImage(once('veil', veil), -q, -q, q * 2, q * 2); b.restore();
+      }
       for (const [name, s, sp, al] of [['remnant', 1, 0.012, 0.62], ['remnant2', 0.76, -0.02, 0.4], ['remnant', 0.44, 0.034, 0.26]]) { b.save(); b.translate(o[0], o[1]); b.rotate(T * sp + s * 5); b.globalAlpha = al * on * dimmed * (1 - shut); b.drawImage(pic(name), -q * s, -q * s, 2 * q * s, 2 * q * s); b.restore(); }
       b.globalAlpha = 1;
     });
@@ -487,6 +897,11 @@
   }
   function sky(b, P, T, X, Y) {
     b.fillStyle = fade(b, 0, -Y, 0, Y, '#0b0626', '#140a34', '#080418'); b.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120);
+    const far = P.proj(add(P.pos, [0, 0, 3600]));
+    if (far && T < FLOOR + 3) {
+      b.save(); b.globalAlpha *= 0.88 * (1 - rise(T, FLOOR - 1.5, FLOOR + 3));
+      b.drawImage(once('field', starField), far[0] - 1420, far[1] - 1430, 2840, 2860); b.restore();
+    }
     for (let i = 0; i < 260; i++) { const p = P.proj([P.pos[0] + (noise(i) - 0.5) * 9000, P.pos[1] + (noise(i + 0.4) - 0.5) * 9000, P.pos[2] + 3600]); if (p) disc(b, p[0], p[1], 0.6 + 1.6 * pow(noise(i + 3), 2), rgba(i % 5 ? '#dfe6ff' : '#ffdca8', 0.3 + 0.55 * noise(i + 4))); }
   }
 
@@ -503,7 +918,10 @@
       c.save(); c.rotate(hold + k * PI / 4);
       for (let s = 0; s < N; s++) { const r0 = R * s / N, r1 = R * (s + 1) / N, a = x(r0) * z(r0), b = x(r1) * z(r1), m = z((r0 + r1) / 2), sl = (b - a) / (r1 - r0); if (abs(sl) < 0.002 || (abs(a) > R * 1.6 && abs(b) > R * 1.6)) continue;
         c.save(); c.transform(sl, 0, 0, m, a - r0 * sl, 0); c.beginPath(); c.moveTo(r0 - 0.4, -r0 * open - 0.4); c.lineTo(r1 + 1, -r1 * open - 0.4); c.lineTo(r1 + 1, r1 * open + 0.4); c.lineTo(r0 - 0.4, r0 * open + 0.4); c.closePath(); c.clip(); c.rotate(-hold - k * PI / 4); c.drawImage(flat, -R, -R, 2 * R, 2 * R); if (dark > 0) { c.fillStyle = 'rgba(8,4,22,' + dark.toFixed(3) + ')'; c.fillRect(-R, -R, 2 * R, 2 * R); } c.restore(); }
-      if (u > 0) for (const e of [-1, 1]) { const p = [0, 0.33, 0.66, 1].map(v => [x(v * R) * z(v * R), e * v * R * open * z(v * R)]); add2(c, () => { line(c, p, rgba('#ffd9a0', 0.3), 12); line(c, p, rgba(white, 0.85), 2.6); }); }
+      if (u > 0) for (const e of [-1, 1]) { const p = [0, 0.33, 0.66, 1].map(v => [x(v * R) * z(v * R), e * v * R * open * z(v * R)]); add2(c, () => { line(c, p, rgba('#ffd9a0', 0.3), 12);
+          const lip = 10 * sin(phi);
+          line(c, p.map(([x, y]) => [x, y - e * lip]), rgba(FIVE[k % 5], 0.68), 4);
+          line(c, p, rgba(white, 0.85), 2.6); }); }
       c.restore();
     }
   }
@@ -517,7 +935,10 @@
     let p = add(vec.mix(from, q.hang, out), [16 * sin(T * 0.3 + i), 13 * cos(T * 0.25 + i * 2), 0]); p = vec.mix(p, to, go); const R = spun(T * (0.25 + 0.3 * noise(i)) + i, T * 0.21 + i * 2, i + 0.2 * T), s = 1 - 0.55 * go;
     const pts = q.pts.map(v => P.proj(add(p, app(R, v), s))); if (pts.some(v => !v || v[2] < 60)) return null;
     const n = app(R, [0, 0, 1]), v = norm(sub(p, P.pos)), rf = sub(v, n, 2 * dot(v, n)), sun = pow(max(0, dot(rf, norm(sub(NOVA, p)))), 7), col = blend('#241a54', FIVE[i % 5], 0.35 + 0.4 * abs(n[0])), a = rise(T, OPEN + 1.4, OPEN + 2.6);
-    return { d: hypot(...sub(p, P.pos)), draw: () => { const b = c.globalAlpha; c.globalAlpha = b * a; poly(c, pts, fade(c, pts[0][0], pts[0][1], pts[2][0], pts[2][1], light(blend(col, '#fff0c8', sun), 0.35), blend(col, '#ffe6b0', sun), deep(col, 0.35 * (1 - sun))), rgba('#f4f0ff', 0.8), 1.2); c.globalAlpha = b; } };
+    return { d: hypot(...sub(p, P.pos)), draw: () => { const b = c.globalAlpha; c.globalAlpha = b * a; poly(c, pts, fade(c, pts[0][0], pts[0][1], pts[2][0], pts[2][1], light(blend(col, '#fff0c8', sun), 0.35), blend(col, '#ffe6b0', sun), deep(col, 0.35 * (1 - sun))), rgba('#f4f0ff', 0.8), 1.2);
+      const centre = P.proj(p);
+      if (centre && s * P.f / centre[2] > 0.52) facets(c, pts, centre[0], centre[1], col, T * 0.22 + i);
+      c.globalAlpha = b; } };
   }
 
   // The five, alone in all that room, and then not. y runs up here; gem() wants it down.
@@ -525,6 +946,8 @@
   const LOCKS = [LOCK[0], LOCK[0], LOCK[1], LOCK[2], LOCK[2]];
   function pieces(c, P, T, items) {
     const gone = rise(T, BUILD + 1.8, BUILD + 5); if (T < OPEN + 0.5 || gone >= 1) return;
+    const halo = P.proj(MEET);
+    if (halo) spillFlat(c, halo, 315 * P.f / halo[2], '#0a0428', 0.55 * rise(T, LOCK[0] - 3, LOCK[0]) * (1 - gone));
     FIVE.forEach((_, i) => {
       const L = LOCKS[i], near = ease(phase(T, L - 7.4, L - 1.3)), snap = pow(phase(T, L - 1.1, L), 2.6), h = GEMS[i].home, gap = lerp(2.5, 1, snap), hang = add(HUNG[i], [26 * sin(T * 0.23 + i * 2), 20 * cos(T * 0.19 + i), 0]);
       const m = [MEET[0] + h[0] * gap * SIZEUP, MEET[1] - h[1] * gap * SIZEUP, MEET[2]], swing = sin(PI * near) * 150, p0 = vec.mix(hang, m, near), p = vec.mix([p0[0] + swing * (i % 2 ? 1 : -1), p0[1] + swing * 0.4, p0[2]], NOVA, pow(gone, 2)), tumble = 1 - ease(phase(T, L - 5, L - 1.2)), R = spun((0.7 * sin(T * 0.5 + i) + 0.3) * tumble, 0.9 * sin(T * 0.37 + i * 2) * tumble, (0.3 * T + i) * tumble - (1 - tumble) * 0);
@@ -544,7 +967,10 @@
   const middle = M => [0, 1, 2].map(d => { const v = M.V.map(p => p[d]); return (max(...v) + min(...v)) / 2; });
   const body = () => once('body', () => solidsOf(robot([1, 2, 3, 4, 5, 6])).map((M, i) => { const at = middle(M); return { M: move(M, { at: at.map(v => -v) }), at, i, when: 0.6 + 4.6 * (at[1] / 480) + 0.9 * noise(i + 3), from: [at[0] * 2.6 + (noise(i + 11) - 0.5) * 900, at[1] + (noise(i + 12) - 0.5) * 700, 300 + 700 * noise(i + 13)] }; }));
   const arms = () => once('arms', () => [-1, 1].map(s => { const M = join(...solidsOf(robot([7])).filter(m => middle(m)[0] * s > 0)), at = middle(M); return { s, at, M: move(M, { at: at.map(v => -v) }) }; }));
-  const metal = () => once('metal', () => robotLook()), glassy = () => once('glassy', () => { const g = (col, a = 0.5) => mat(col, { spec: 1.4, gloss: 60, rim: 0.9, emit: 0.16, alpha: a }); return { frame: g('#b9c4ff'), steel: g('#9a8ae8'), dark: g('#6a4ac0'), red: g(RED), cobalt: g(BLUE), ivory: g('#ffffff'), gold: g(YELLOW), white: g(white), green: g(GREEN), lens: g(cream), seam: g('#4a3a90') }; });
+  const metal = () => once('metal', () => robotLook({
+    frame: mats.metal('#c1ceec', { spec: 1.1, gloss: 52, metal: 0.55 }),
+    steel: mats.metal('#6f6595', { metal: 0.65, rim: 0.35 })
+  })), glassy = () => once('glassy', () => { const g = (col, a = 0.5) => mat(col, { spec: 1.4, gloss: 60, rim: 0.9, emit: 0.16, alpha: a }); return { frame: g('#b9c4ff'), steel: g('#9a8ae8'), dark: g('#6a4ac0'), red: g(RED), cobalt: g(BLUE), ivory: g('#ffffff'), gold: g(YELLOW), white: g(white), green: g(GREEN), lens: g(cream), seam: g('#4a3a90') }; });
   const heats = {}; const hotLook = h => { const n = Math.round(h * 24), l = metal(); return n <= 0 ? l : heats[n] ||= Object.fromEntries(['frame', 'steel', 'dark'].map(k => [k, mat(blend(heatOf(n / 24, l[k].col), white, n > 20 ? 0.3 : 0), { emit: 0.95 * n / 24, spec: lerp(1.2, 0.2, n / 24), gloss: 40, metal: 0.5 * (1 - n / 24), rim: 0.3 })])); };
   function robotOn(c, P, L, T, from, items) { // from: how the shards see it, for their targets
     const B = beams(L, P.pos), o = { beams: B };
@@ -557,6 +983,20 @@
       const u = rise(T, ARMS, ARMS + 5.6), s = pow(phase(T, SEAT - 1.4, SEAT), 2.4); if (T < ARMS) continue;
       const h = armHeat(T), side = [q.at[0] + q.s * lerp(150, 0, s), q.at[1] + 24 * (1 - s), q.at[2]], start = [q.s * 40, 330, 1900], arc = sin(PI * u), at = add(vec.mix(start, side, u), [q.s * 210 * arc, 90 * arc, 0]), t = 1 - rise(T, ARMS + 1.5, SEAT - 1.6), R = spun(2.2 * t * PI, q.s * 1.4 * t * PI, q.s * 0.7 * t), o2 = P.proj(at);
       items.push(...faces(c, P, q.M, { at, R }, L, { ...o, look: hotLook(h), alpha: rise(T, ARMS, ARMS + 0.8) }));
+      if (o2 && h > 0.03) items.push({ d: hypot(...sub(at, P.pos)) + 60, draw: () => {
+        // Slag trails leave the glowing arm frames on the last turn out of the star.
+        const strength = gate(T, ARMS + 0.55, ARMS + 2, SEAT - 0.6, SEAT + 1.1);
+        if (!strength) return;
+        for (let i = 0; i < (lightSet ? 29 : 56); i++) {
+          const z = frac(noise(i) + T * (0.5 + 0.35 * noise(i + 8))), x = noise(i + 9) - 0.5;
+          const origin = add(at, app(R, [x * 21, 125 * (noise(i + 5) - 0.5), 0]));
+          const velocity = [x * 87 - q.s * 145 * (1 - u), 23 + 112 * noise(i + 19) - 178 * z, 80 + 510 * (1 - u)];
+          const p = P.proj(add(origin, velocity, z)), tail = P.proj(add(origin, velocity, z + 0.1));
+          if (!p || !tail) continue;
+          const al = strength * (1 - z) * sin(PI * z);
+          line(c, [p, tail], rgba(cream, al), 1.8); glow(c, p[0], p[1], 8, '#ff6820', al);
+        }
+      } });
       if (o2 && h > 0.03) items.push({ d: hypot(...sub(at, P.pos)) + 40, draw: () => add2(c, () => { glow(c, o2[0], o2[1], 210 * P.f / o2[2], '#ff7a2a', 0.62 * h); glow(c, o2[0], o2[1], 100 * P.f / o2[2], '#ffe0a0', 0.4 * h); }) });
     }
   }
@@ -569,18 +1009,127 @@
     c.beginPath(); c.arc(0, 0, 58, 0, tau); lay(cream, 0.85, 14); c.lineWidth = 2.6; c.stroke();
     GEMS.forEach((g, i) => { c.beginPath(); for (const p of g.pts) c.lineTo((p[1][0] + g.home[0]) * 0.47, (p[1][1] + g.home[1]) * 0.47); c.closePath(); lay(FIVE[i], 0.95, 8); c.fill(); }); // the star, still in its five pieces
     starAt(0, 0, 26, 10, 8); lay('#fff4cc', 0.95, 16); c.fill();
-    FIVE.forEach((col, i) => { const a = -PI / 2 + i * tau / 5; starAt(58 * cos(a), 58 * sin(a), 12.5, 5.2, 5); lay(col, 1, 14); c.fill(); c.fill(); });
+    FIVE.forEach((col, i) => { const a = -PI / 2 + i * tau / 5; starAt(58 * cos(a), 58 * sin(a), 12.5, 5.2, 5); lay(col, 1, 14); c.fill(); c.fill();
+      c.shadowBlur = 0; c.strokeStyle = rgba('#ffefc2', 0.8); c.lineWidth = 0.54; c.stroke();
+      for (let j = 0; j < 5; j++) {
+        const x = 58 * cos(a), y = 58 * sin(a), u = -PI / 2 + j * tau / 5, v = u + PI / 5;
+        poly(c, [[x, y], [x + 12.5 * cos(u), y + 12.5 * sin(u)], [x + 5.2 * cos(v), y + 5.2 * sin(v)]], 'rgba(255,240,196,.35)');
+      } });
   }));
+  // Last light. A fixed astronomical instrument in the bay, built to the same pattern as
+  // the small instrument on the sill. Keep the face dark for the actual moving projection.
+  function observatory() {
+    return plateArt(3072, 1792, (c, w, h) => {
+      c.fillStyle = fade(c, 0, 0, 0, h, '#070920', '#211943', '#35467a', '#101127');
+      c.fillRect(0, 0, w, h); pinpricks(c, w, h, 2100, 1);
+      c.translate(w / 2, h);
+      const rail = (x, y, width, height, cols) => {
+        c.fillStyle = fade(c, x, y, x + width, y, ...cols); c.fillRect(x, y, width, height);
+      };
+      const bronze = ['#28111e', '#864b42', '#ffd48b', '#bd8049', '#5c302a', '#1b1023'];
+      const blue = ['#09071a', '#42649a', '#26203f', '#09081b', '#6c6683', '#17112c'];
+      // Vault ribs, louvres and balconies over the lake. Small lights give the room a scale.
+      for (const side of [-1, 1]) {
+        c.save(); c.scale(side, 1);
+        for (let i = 0; i < 6; i++) {
+          const a = i * 0.138;
+          line(c, [[0, -335], [2100 * sin(a), -335 - 2100 * cos(a)]], '#0b0b24', 13);
+          line(c, [[0, -335], [2100 * sin(a), -335 - 2100 * cos(a)]], '#50415c', 4);
+        }
+        for (let i = 0; i < 3; i++) {
+          c.save(); c.translate(842 + 452 * i, -96);
+          c.beginPath(); c.arc(0, -512, 167, PI, tau); c.lineTo(167, 0); c.lineTo(-167, 0); c.closePath();
+          c.lineWidth = 76; c.strokeStyle = '#0b0c24'; c.stroke();
+          for (const [width, col] of [[51, '#424472'], [37, '#141433'], [26, '#90705a'], [20, '#16142e'], [7, '#ddb670']]) {
+            c.lineWidth = width; c.strokeStyle = col; c.stroke();
+          }
+          c.save(); c.clip();
+          c.drawImage(once('lake', lake), -1150 - i * 355, -902, 3200, 980);
+          c.fillStyle = fade(c, 0, -630, 0, 0, 'rgba(8,4,44,.15)', 'rgba(18,22,55,.47)'); c.fillRect(-170, -700, 340, 701);
+          for (const x of [-83, 83]) rail(x - 5, -670, 10, 675, blue);
+          for (const y of [-514, -246, -65, -57]) line(c, [[-170, y], [170, y]], '#19132a', 10);
+          for (let x = -160; x < 168; x += 23) rail(x, -58, 5, 60, bronze);
+          circle(c, 0, -517, 101, '#ca8d54', 5, PI, tau);
+          cutStar(c, 0, -518, 57, '#ffdc88', '#46253f', 0.2);
+          glow(c, 0, -518, 112, '#fb914b', 0.55); c.restore();
+          poly(c, [[-259, -747], [-222, -851], [-184, -747]], '#142048', '#b78454', 3);
+          rail(-265, -751, 88, 12, bronze);
+          cutStar(c, -222, -806, 21, cream); glow(c, -222, -806, 56, '#f68941', 0.58);
+          rail(-258, -739, 74, 805, blue); rail(-247, -739, 12, 703, bronze);
+          rail(-227, -690, 8, 688, bronze);
+          for (let j = 0; j < 4; j++) rail(-275 + j * 5, -127 - 23 * j, 106 - j * 10, 17, bronze);
+          for (let j = 0; j < 9; j++) rail(-157, 18 + j * 9, 315, 4, blue);
+          for (const x of [-158, 158]) {
+            rail(x - 9, -374, 18, 94, bronze); rail(x - 3, -362, 6, 69, ['#ffaf70', '#fff0c7']);
+            glow(c, x, -325, 70, '#ffad53', 0.68);
+          }
+          c.restore();
+        }
+        c.restore();
+      }
+      for (const [r, col, width] of [[1040, '#141535', 36], [1028, '#99725c', 6], [884, '#080c28', 28], [873, '#976342', 6], [814, '#766995', 3]]) {
+        circle(c, 0, -90, r, col, width, PI, tau);
+      }
+      for (const [y, width, col] of [[-27, 53, '#070719'], [-44, 3, '#e6ab74'], [-30, 6, '#6c5973'], [-8, 3, '#836183']]) line(c, [[-w / 2, y], [w / 2, y]], col, width);
+      c.translate(0, -406);
+      const field = c.createRadialGradient(0, 0, 50, 0, 0, 589);
+      ['#060520', '#120e2f', '#1b1341', '#373474', '#111338'].forEach((col, i) => field.addColorStop(i / 4, col));
+      disc(c, 0, 0, 601, field);
+      const gilt = fade(c, -482, -314, 414, 214, '#94634b', '#ffe695', '#a86043', '#f7ca72', '#633643');
+      for (const [r, col, width] of [[597, '#10091f', 37], [593, gilt, 13], [576, '#7b6684', 5], [547, '#090b24', 44], [570, gilt, 2], [525, gilt, 6], [510, '#af7b6d', 2], [474, '#8062a3', 2], [458, '#080923', 24], [445, gilt, 3], [402, '#685796', 1.5]]) {
+        circle(c, 0, 0, r, col, width);
+      }
+      for (let i = 0; i < 192; i++) {
+        const a = i * tau / 192;
+        line(c, [polar(565, a), polar(i % 4 ? 553 : 532, a)], i % 4 ? '#876060' : '#efbc6b', i % 4 ? 2 : 4);
+        if (i % 3 === 0) line(c, [polar(450, a), polar(465, a)], '#6b609e', 3);
+        if (i % 12) continue;
+        const [x, y] = polar(542, a);
+        disc(c, x, y, 27, '#100e2e'); circle(c, x, y, 26, gilt, 4);
+        cutStar(c, x, y, 23, '#8cd9ff', '#80bfec', 0.25);
+        glow(c, x, y, 62, '#4999ff', 0.52);
+        line(c, [polar(507, a), polar(473, a + PI / 16), polar(507, a + PI / 8)], '#cda067', 2.4);
+      }
+      for (let i = 0; i < 840; i++) {
+        const r = 100 + 417 * sqrt(noise(i)), a = noise(i + 7.1) * tau;
+        disc(c, ...polar(r, a), 0.9 + noise(i + 0.43) ** 4 * 1.95, rgba('#91ceff', 0.18 + 0.54 * noise(i + 3)));
+      }
+      // Fade into the sill, so the edge of the screen never cuts off the bright scales.
+      c.fillStyle = fade(c, 0, 210, 0, 406, 'rgba(14,10,34,0)', '#0c0c22'); c.fillRect(-635, 210, 1270, 196);
+    });
+  }
+
+  function bayLight(b, P, on) {
+    const wall = [[-1536, 0, 458], [1536, 0, 458], [1536, 1792, 458], [-1536, 1792, 458]];
+    model.pin(b, P, wall, once('observatory', observatory), { nu: 8, nv: 6, steady: true });
+    // A little reflected light on the deck under the ports and the old brass scale.
+    for (const s of [-1, 1]) {
+      spill(b, P, [s * 820, 1, 300], 465, '#657eff', 0.37);
+      spill(b, P, [s * 660, 1, 400], 173, '#ff9a4a', 0.4);
+      for (const x of [482, 507, 694, 731, 1010]) {
+        space.seg(b, P, [s * x, 1, 456], [s * x, 1, -800], 'rgba(152,141,211,.28)', 2.1);
+      }
+    }
+    compass(b, P, [0, 0], 344, lightSet ? 64 : 128, 0.54);
+    spill(b, P, [0, 1, 109], 390, '#664ddb', 0.36);
+    spill(b, P, [0, 1, -82], 235, '#ffa071', 0.23 * on);
+  }
+
   let stage;
   function finale(b, c, T, X, Y, res, view) {
-    const V = view || eyes(T), P = space.aim(V.at, V.to, 0, { f: V.f || 700, near: 6 }), dusk = rise(T, FLOOR - 1.5, FLOOR + 3), on = rise(T, REST - 4.2, REST - 0.6), items = [];
-    sky(b, P, T, X, Y); nova(b, c, P, T);
+    const V = view || eyes(T), P = space.aim(V.at, V.to, 0, { f: V.f || 700, near: 6 }), dusk = rise(T, FLOOR - 1.5, FLOOR + 3), on = rise(T, REST - 4.2, REST - 0.6) * (1 - rise(T, HOME, HOME + 2.4)), items = [];
+    sky(b, P, T, X, Y);
+    if (T < FLOOR + 1.9) nova(b, c, P, T);
     const roll = toyAt(T), nose = add(roll.at, [cos(ROLL.yaw) * LONG * ROLL.scale, 0, -sin(ROLL.yaw) * LONG * ROLL.scale]), turned = -roll.roll * 0.62;
     const L = lamps({ amb: lerp(0.3, 0.26, dusk), sky: '#8a86d8', ground: '#3a2036', rim: '#ffd9a0', sun: { dir: norm([-0.4, 0.55, -0.72]), col: '#cfd6ff', power: lerp(0.85, 0.7, dusk) }, points: [{ at: [240, 620, 520], col: '#ffb060', power: 1.7 * (1 - dusk), reach: 700 }, { at: [-420, 300, 360], col: '#c070ff', power: 1.2 * (1 - 0.85 * dusk), reach: 600 }, ...(T > ARMS + 3 ? [{ at: [0, 330, -150], col: '#ff8a3a', power: 0.55 * armHeat(T) * rise(T, ARMS + 3, SEAT), reach: 200 }] : []), ...(on > 0 ? [{ at: add(nose, [0, 24, 0]), col: '#ffe0a0', power: 0.7 * on, reach: 190 }] : [])] });
     if (dusk > 0) { // the bay comes up round it: a floor and a far wall, dark enough for the light to show
-      const B = beams(L, P.pos), wall = mats.matte('#343a58'), deck = mats.paint('#3a3f58', { spec: 0.5, gloss: 30 }); b.save(); b.globalAlpha = dusk;
-      slab(b, P, [[-1500, 0, 460], [1500, 0, 460], [1500, 2700, 460], [-1500, 2700, 460]], wall, B, { nu: 16, nv: 15 }); slab(b, P, [[-1500, 0, -800], [1500, 0, -800], [1500, 0, 460], [-1500, 0, 460]], deck, B, { nu: 28, nv: 16 });
-      for (let i = -3; i <= 3; i++) { const x = i * 430 + 215; for (const [d, col, wd] of [[0, 'rgba(6,7,20,.8)', 26], [-13, 'rgba(150,160,220,.28)', 2.5]]) space.seg(b, P, [x + d, 0, 456], [x + d, 2700, 456], col, wd * P.f / 1100); space.seg(b, P, [x, 0.5, -800], [x, 0.5, 460], 'rgba(4,5,16,.5)', 3); } space.seg(b, P, [-1500, 640, 456], [1500, 640, 456], 'rgba(6,7,20,.75)', 16); for (let i = 0; i < 4; i++) space.seg(b, P, [-1500, 0.5, 460 - i * 330], [1500, 0.5, 460 - i * 330], 'rgba(4,5,16,.5)', 2.6);
+      // The tiny lamp moves across the tessellated deck. Project its light directly
+      // instead of sampling it only at the widely spaced vertices.
+      const B = beams({ ...L, points: [] }, P.pos), deck = mats.paint('#1a173a', { spec: 0.64, gloss: 42 });
+      b.save(); b.globalAlpha *= dusk;
+      slab(b, P, [[-1500, 0, -800], [1500, 0, -800], [1500, 0, 460], [-1500, 0, 460]], deck, B, { nu: 23, nv: 12 });
+      bayLight(b, P, on);
+      spill(b, P, nose.map((v, i) => i === 1 ? 1 : v), 156, cream, 0.37 * on);
       spill(b, P, [0, 0.8, 0], 230, '#02020a', 0.7, 'source-over'); spill(b, P, [roll.at[0] - 40, 0.8, roll.at[2] + 40], 110, '#02020a', 0.6, 'source-over'); b.restore();
     }
     // the shards and the pieces, then the robot on a stage of its own, so that the light can fall on it and nowhere else
@@ -591,18 +1140,26 @@
       const lay = (c2, a) => { c2.save(); c2.globalAlpha *= a; c2.drawImage(stage, -wd / 2 / res, -ht / 2 / res, wd / res, ht / res); c2.restore(); };
       const o = P.proj([0, 314, -14]), size = o && 236 * P.f / o[2];
       if (on > 0 && o) { // on the far wall first, with the robot's own shadow in it
-        add2(b, () => { b.save(); b.translate(o[0], o[1]); b.rotate(turned); b.globalAlpha = 0.72 * on * dusk; b.drawImage(thrown(), -size * 1.06, -size * 1.06, 2.12 * size, 2.12 * size); b.restore(); });
+        add2(b, () => { b.save(); b.translate(o[0], o[1]); b.rotate(turned); b.globalAlpha *= 0.86 * on * dusk; b.drawImage(thrown(), -size * 1.06, -size * 1.06, 2.12 * size, 2.12 * size); b.restore(); });
         const h = once('hush', () => texture(2, 2, () => {})); if (h.width !== wd >> 1 || h.height !== ht >> 1) { h.width = wd >> 1; h.height = ht >> 1; } const hc = h.getContext('2d'); hc.globalCompositeOperation = 'copy'; hc.drawImage(stage, 0, 0, h.width, h.height); hc.globalCompositeOperation = 'source-in'; hc.fillStyle = '#0a0b1e'; hc.fillRect(0, 0, h.width, h.height);
         b.save(); b.globalAlpha *= 0.55 * on * dusk; b.translate(-52, -20); b.scale(1.08, 1.08); b.drawImage(h, -wd / 2 / res, -ht / 2 / res, wd / res, ht / res); b.restore();
       }
+      if (dusk > 0) {
+        const foot = P.proj([0, 0, -21]);
+        if (foot) {
+          b.save(); b.globalAlpha *= 0.17 * dusk;
+          b.translate(0, foot[1]); b.scale(1, -0.65); b.translate(0, -foot[1]);
+          lay(b, 1); b.restore();
+        }
+      }
       lay(b, 1);
-      if (on > 0 && o) { const s = size; g.globalCompositeOperation = 'source-in'; g.fillStyle = black; g.save(); g.fillRect(-X - 50, -Y - 50, 2 * X + 100, 2 * Y + 100); g.restore(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 2; i++) { g.save(); g.translate(o[0], o[1]); g.rotate(turned); g.drawImage(thrown(), -s, -s, 2 * s, 2 * s); g.restore(); } b.save(); b.globalCompositeOperation = 'lighter'; lay(b, 0.95 * on); b.restore(); }
+      if (on > 0 && o) { const s = size; g.globalCompositeOperation = 'source-in'; g.fillStyle = black; g.save(); g.fillRect(-X - 50, -Y - 50, 2 * X + 100, 2 * Y + 100); g.restore(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 2; i++) { g.save(); g.translate(o[0], o[1]); g.rotate(turned); g.drawImage(thrown(), -s, -s, 2 * s, 2 * s); g.restore(); } b.save(); b.globalCompositeOperation = 'lighter'; lay(b, 0.63 * on); b.restore(); }
       g.restore();
       const click = gate(T, SEAT - 0.04, SEAT + 0.08, SEAT + 0.4, SEAT + 1.6); if (click > 0) for (const q of arms()) { const p = P.proj(q.at); if (p) add2(b, () => { glow(b, p[0], p[1], 150 * P.f / p[2], cream, 0.6 * click); for (let i = 0; i < 26; i++) { const a = noise(i + q.s) * tau, u = T - SEAT, l = (30 + 190 * noise(i + 8)) * u * P.f / p[2]; if (u > 0 && u < 1) line(b, [[p[0] + cos(a) * l, p[1] + sin(a) * l + 60 * u * u], [p[0] + cos(a) * l * 0.8, p[1] + sin(a) * l * 0.8 + 50 * u * u]], rgba('#ffd890', 1 - u), 2.2); } }); }
     }
     if (T > FLOOR + 1.4) {
       if (on > 0) { const p = P.proj(nose), q = P.proj([0, 314, -14]); if (p && q) add2(b, () => { const s = 118 * P.f / q[2], d = atan2(q[1] - p[1], q[0] - p[0]) + PI / 2; poly(b, [[p[0] - 7, p[1]], [q[0] - cos(d) * s, q[1] - sin(d) * s], [q[0] + cos(d) * s, q[1] + sin(d) * s], [p[0] + 7, p[1]]], fade(b, p[0], p[1], q[0], q[1], rgba(cream, 0.36 * on), rgba(cream, 0.09 * on), rgba(cream, 0.02 * on))); }); }
-      c.save(); c.globalAlpha = rise(T, FLOOR + 1.4, FLOOR + 2.2); toy(c, P, L, { at: roll.at, yaw: ROLL.yaw, scale: ROLL.scale }, wound(20) + PI / 8, roll.roll); c.restore();
+      c.save(); c.globalAlpha *= rise(T, FLOOR + 1.4, FLOOR + 2.2); toy(c, P, L, { at: roll.at, yaw: ROLL.yaw, scale: ROLL.scale }, wound(20) + PI / 8, roll.roll); c.restore();
       const p = P.proj(nose); if (p) add2(c, () => { const s = P.f / p[2]; glow(c, p[0], p[1], 92 * s, cream, 0.62); glow(c, p[0], p[1], 34 * s, white, 0.6); });
     }
   }
@@ -645,7 +1202,14 @@
   }
   const release = () => { kept?.(); kept = null; };
   // The pictures the later scenes need, made ahead a few rows at a time.
-  const ahead = rows => { for (const k of ['molten', 'gasViolet', 'gasBlue', 'gasGold', 'ball0', 'ball1', 'ball2', 'ball3', 'ball4', 'remnant', 'remnant2']) if (!bake(k, 0)) return bake(k, rows); if (!made.body) body(); };
+  const ahead = rows => {
+    for (const k of ['molten', 'gasViolet', 'gasBlue', 'gasGold', 'ball0', 'ball1', 'ball2', 'ball3', 'ball4', 'remnant', 'remnant2']) if (!bake(k, 0)) return bake(k, rows);
+    if (!made.body) return body();
+    if (!made.silk) return once('silk', silk);
+    if (!made.field) return once('field', starField);
+    if (!made.veil) return once('veil', veil);
+    if (!made.observatory) return once('observatory', observatory);
+  };
 
   async function charge({ rotor }) {
     const sc = theatre(), { X, Y, k, vector } = sc, r = rotor.getBoundingClientRect(), start = [r.left + r.width / 2, r.top + r.height * 530 / 545], s0 = r.width / 240;
@@ -676,8 +1240,14 @@
     await play(sc, (END - ACT3) * 1000, ACT3, 1, (b, c, T, res) => {
       if (first) { first = false; release(); } if (T < OPEN) ahead(8);
       let view = null; const home = rise(T, HOME, HOME + 3); if (home > 0) { const p = eyes(T), q = fit(); view = { at: vec.mix(p.at, q.at, home), to: vec.mix(p.to, q.to, home), f: 700 }; }
-      b.globalAlpha = c.globalAlpha = 1 - rise(T, HOME + 2.6, END - 0.1);
       frameAt(b, c, T, X, Y, res, view);
+      // Fade the complete layers together. Otherwise the many faces of the brasswork
+      // can stay opaque for an extra beat over the page.
+      const fadeOut = rise(T, HOME + 2.6, END - 0.1);
+      if (fadeOut) for (const layer of [b, c]) {
+        layer.save(); layer.globalCompositeOperation = 'destination-out';
+        layer.fillStyle = rgba(black, fadeOut); layer.fillRect(-X - 60, -Y - 60, 2 * X + 120, 2 * Y + 120); layer.restore();
+      }
     }).finished;
   }
 

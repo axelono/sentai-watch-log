@@ -4,6 +4,11 @@
     { "ep": 9, "at": "17:30" },
     { "ep": 10, "at": "17:00" },
     { "ep": 14, "at": "19:00", "about": true, "broke": "They didn't even use the mecha." },
-    { "ep": 15, "at": "17:20" }
+    { "ep": 15, "at": "17:20" },
+    { "ep": 16, "at": "19:00", "about": true, "broke": "Another roll call at 19 minutes, wild." },
+    { "ep": 17, "at": "17:40" },
+    { "ep": 18, "at": "18:00" },
+    { "ep": 19, "at": "17:00", "about": true },
+    { "ep": 20, "at": "16:00" }
   ] }
 }
