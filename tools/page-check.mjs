@@ -271,6 +271,33 @@ test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', asy
   await close();
 });
 
+test('crew room: a hand puts the cartridge in, the game comes up on the television, and Eject throws it back in the box', async () => {
+  const { page, problems, close } = await open('?sample');
+  const deck = page.locator('.cr-deck'), view = () => page.evaluate(() => { const { transform, visibility, willChange } = document.querySelector('.cr-view').style; return [transform, visibility, willChange].join(''); });
+  await enter(page);
+  await page.locator('.cr-arcade').click();
+  await page.locator('.cr-back').waitFor();
+  await page.keyboard.press('Escape'); // put the box down again
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await view(), '');
+  await page.locator('.cr-arcade').click();
+  await page.locator('[data-game="short-circuit"]').click();
+  await page.locator('.cr-deck.playing').waitFor();
+  await page.frameLocator('.cr-game').locator('#grid').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-eject');
+  await page.locator('.cr-eject').click();
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await view(), '');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-arcade');
+  // pressing anywhere goes straight to the game
+  await page.locator('.cr-arcade').click();
+  await page.locator('[data-game="one-cell"]').click();
+  await page.locator('.cr-skip').click();
+  assert.equal(await page.locator('.cr-deck.playing').count(), 1);
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 test('crew room: Short Circuit, loaded on demand, a playable board, and Eject back to the sofa', async () => {
   const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
   const cabinet = page.locator('.cr-arcade'), deck = page.locator('.cr-deck');
