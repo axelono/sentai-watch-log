@@ -104,7 +104,7 @@ function share(k) {
     l.keys.push([7.25, { ...HOLD, y: 6, head: 0.14 }, 0.15], [7.55, { chest: 0.06, head: 0.02, armL: 0.9, foreL: 1.5, armR: 0.1 }, 0.3], [8.9, tiptoe, 0.3], [9.35, { chest: -0.5, head: 0.34, armL: 1.5, foreL: 0.02, armR: -0.5, foreR: 0.6, legR: -0.35, footR: 0.35 }, 0.3], [9.95, { chest: 0.1, head: 0.3, armL: -0.25, foreL: 0.5, armR: -0.3, foreR: 0.55 }, 0.3], [12.95, startle, 0.2], [13.35, POSE.shrug, 0.25], [13.75, {}, 0.2]); l.face.push([7.75, -1], [8.25, 1], [9.95, -1], [12.2, 1], [13.7, -1]); l.path.push([8.7, L0], [9.2, L0 + T * 0.12], [9.75, L0 + T * 0.12], [10.1, L0], [13.7, L0], [14.5, off]); has.l[1] = 7.5; if (between(t, 7.5, 9.6)) king = 'l'; else if (between(t, 9.6, 11.05)) king = 'rest'; else if (between(t, 12.1, 13.7)) king = 'm';
   }
   for (const w of [l, r, m]) w.path.at(-1)[0] < fin && w.path.at(-1)[1] !== off && w.path.push([fin, w.path.at(-1)[1]]);
-  const wear = (w, o) => top === w && !(w === 'm') ? crown(0.1) : o.hat, hold = {}, put = (w, i, o) => { hold[w] = one(k, i, { ...o, hat: wear(w, o), alpha: A(w === 'r' ? 0 : 0.1) }); things(w, hold[w], o.z - 1); };
+  const wear = (w, o) => top === w && !(w === 'm') ? crown(0.1) : o.hat, hold = {}, put = (w, i, o) => { hold[w] = one(k, i, { ...o, hat: wear(w, o), alpha: A(w === 'r' ? 0 : 0.1) }); c.save(); c.globalAlpha *= gone; things(w, hold[w], o.z - 1); c.restore(); };
   const size = T * (e.full ? 0.21 : 0.23);
   function things(w, h, zz) { // what each has in their hands
     const d = h.d < 0 ? -1 : 1, [a, b] = e.at(h.near[0], h.near[1], zz);
