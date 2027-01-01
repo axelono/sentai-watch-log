@@ -78,28 +78,31 @@ function sunvulcan(g, t) {
   let up = false; for (const [p, r, full] of set) { if (!up && p[1] > -2) { tower(); up = true; } mirror(g, p, r, full, 0.72 * part(full, 0.45, 1)); } beams(); wheel();
 }
 
-// ---------- Goggle-V: a small trophy for the gymnast that is only a spine, a hip and two legs, on a pleated satin rosette ----------
-// One of its legs is a foot over the white tape. It notices, draws it back in, and the fifth judge's 9.9 turns to 10.0.
-const MAT = 19, RIM = 44, GAUGE = { x: 21, in: 8 }; // the mat on top of the cup, and where the tape lies
-const steel = (g, x0, y0, x1, y1) => fade(g, x0, y0, x1, y1, '#f4f8fb', '#b9c6d1', '#6f7f8d', '#3c4854');
-// One strut of a leg: an open steel box from a to b, w wide.
-function strut(g, [ax, ay], [bx, by], w) {
-  const a = atan2(by - ay, bx - ax), l = hypot(bx - ax, by - ay); g.save(); g.translate(ax, ay); g.rotate(a); poly(g, [[-1, -w * 0.42], [l * 0.3, -w * 0.56], [l + 1, -w * 0.4], [l + 1, w * 0.4], [l * 0.3, w * 0.56], [-1, w * 0.42]], steel(g, 0, -w * 0.6, 0, w * 0.6), INK, 1.9); g.beginPath(); g.roundRect(l * 0.22, -w * 0.2, l * 0.56, w * 0.4, w * 0.16); g.fillStyle = '#27313b'; g.fill(); line(g, [[l * 0.24, w * 0.22], [l * 0.76, w * 0.22]], 'rgba(255,255,255,.6)', 0.9); g.restore();
+// ---------- Goggle-V: a small trophy for the gymnast that is only a torso, a hip and two legs, on a pleated satin rosette ----------
+// It holds one leg high, with the foot it stands on over the white tape. It looks down, hops back in, and the fifth judge's
+// 9.9 turns to 10.0.
+const MAT = 19, RIM = 44, TAPE = 15, LEG = 29, KICK = 3.36; // the mat on top of the cup, where the tape lies, half a leg, and how high the free one goes
+const steel = (g, x0, y0, x1, y1) => fade(g, x0, y0, x1, y1, '#ffffff', '#e8eff4', '#a8b8c5', '#5b6a77');
+// Half a leg from a to b: w0 wide at the top and w1 at the bottom, with the muscle a little way down.
+function limb(g, [ax, ay], [bx, by], w0, w1) {
+  const l = hypot(bx - ax, by - ay); g.save(); g.translate(ax, ay); g.rotate(atan2(by - ay, bx - ax)); g.beginPath(); g.moveTo(-1, -w0 * 0.44); g.quadraticCurveTo(l * 0.34, -w0 * 0.68, l + 1, -w1 / 2); g.lineTo(l + 1, w1 / 2); g.quadraticCurveTo(l * 0.34, w0 * 0.68, -1, w0 * 0.44); g.closePath(); g.fillStyle = steel(g, 0, -w0 * 0.6, 0, w0 * 0.6); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); line(g, [[l * 0.24, 0.6], [l * 0.78, 0.4]], '#33404b', w1 * 0.3); g.restore();
 }
-const hinge = (g, [x, y], r) => { disc(g, x, y, r, brass(g, 30), INK, 1.6); disc(g, x, y, r * 0.42, '#5a3a10'); };
-// hip: where it is; feet: two [x, y, how much the toe points]; spine: how far each bone leans on from the last.
-function gymnast(g, hip, feet, spine, lean) {
-  const LEG = 29, legs = feet.map(([x, y, toe], i) => { const side = i ? 1 : -1, top = [hip[0] + side * 7.5, hip[1] + 5], dx = x - top[0], dy = y - 3 - top[1], d = min(2 * LEG - 0.3, hypot(dx, dy)), a = atan2(dy, dx), k = Math.acos(d / 2 / LEG), knee = [top[0] + cos(a - side * k) * LEG, top[1] + sin(a - side * k) * LEG]; return { top, knee, foot: [top[0] + cos(a) * d, top[1] + sin(a) * d], toe, side }; });
-  for (const { top, knee, foot, toe, side } of legs) { g.save(); g.translate(...foot); g.scale(side, 1); g.rotate(toe); poly(g, [[-4.5, -3.5], [3, -3.5], [12, 2.2], [12, 4], [-4.5, 4]], steel(g, 0, -4, 0, 5), INK, 1.8); g.restore(); strut(g, knee, foot, 11.5); strut(g, top, knee, 14.5); hinge(g, knee, 5); }
-  let x = hip[0], y = hip[1] - 5, a = lean; const bones = []; for (let i = 0; i < 8; i++) { bones.push([x, y, a]); x += sin(a) * 6.5; y -= cos(a) * 6.5; a += spine; }
-  for (const [i, [bx, by, b]] of bones.entries()) { const w = 9.8 - 0.3 * i; g.save(); g.translate(bx, by); g.rotate(b); poly(g, [[-w, -2], [-w * 0.72, -6.2], [w * 0.72, -6.2], [w, -2], [w * 0.8, 0.6], [-w * 0.8, 0.6]], fade(g, -w, -4, w, 2, '#ffffff', '#c2ced8', '#73838f', '#45525d'), INK, 1.7); disc(g, 0, -2.8, 1.6, '#e0a43c', INK, 0.7); g.restore(); }
-  poly(g, [[hip[0] - 13, hip[1] - 6], [hip[0] + 13, hip[1] - 6], [hip[0] + 11.5, hip[1] + 4], [hip[0] + 4, hip[1] + 9], [hip[0] - 4, hip[1] + 9], [hip[0] - 11.5, hip[1] + 4]], fade(g, hip[0] - 12, hip[1] - 6, hip[0] + 12, hip[1] + 8, '#ffffff', '#b9c6d1', '#6c7c8a', '#414e59'), INK, 2); disc(g, hip[0], hip[1] + 0.5, 3, '#e8384f', INK, 1.1);
-  for (const { top } of legs) hinge(g, top, 3.6);
+// A slipper: its ankle at [x, y], the toe along turn.
+function slipper(g, [x, y], turn) { g.save(); g.translate(x, y); g.rotate(turn); g.beginPath(); g.moveTo(-5.5, -4); g.lineTo(4, -4.4); g.quadraticCurveTo(9, -1.4, 17, 1.4); g.quadraticCurveTo(19, 4.4, 15, 4.8); g.lineTo(-4.5, 4.8); g.quadraticCurveTo(-7.5, 1, -5.5, -4); g.closePath(); g.fillStyle = fade(g, 0, -4, 0, 5, '#fffdf2', '#e9ddc4', '#a8937c'); g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); line(g, [[1, -4], [4.5, 4]], '#d62e6b', 2.2); g.restore(); }
+// stand: the ankle it stands on; up: 0 with both feet down, 1 with one leg high behind it; lean and curl: how the torso bends.
+function gymnast(g, [hx, hy], [sx, sy], up, lean, curl) {
+  const top = [hx, hy + 4], down = [sx - 12, MAT - 3], a0 = atan2(down[1] - top[1], down[0] - top[0]), a = a0 + (KICK - a0) * up, d0 = hypot(down[0] - top[0], down[1] - top[1]), reach = min(2 * LEG - 0.2, d0 + (2 * LEG - 0.4 - d0) * min(1, up * 3)), free = [top[0] + cos(a) * reach, top[1] + sin(a) * reach];
+  const leg = (foot, turn, bend) => { const dx = foot[0] - top[0], dy = foot[1] - top[1], d = min(2 * LEG - 0.2, hypot(dx, dy)), q = atan2(dy, dx) + bend * Math.acos(d / 2 / LEG), knee = [top[0] + cos(q) * LEG, top[1] + sin(q) * LEG]; slipper(g, foot, turn); limb(g, knee, foot, 13.5, 8.6); limb(g, top, knee, 18.5, 11.5); disc(g, ...knee, 3.9, brass(g, 30), INK, 1.5); };
+  leg(free, a * min(1, up * 2.5), -1); leg([sx, sy], 0, -1);
+  // the torso: plates that widen from the waist to the shoulders, and a yoke that ends it, with a cap where each arm would be
+  let x = hx, y = hy - 6, b = lean; for (let i = 0; i < 6; i++) { const w = 7.6 + 1.75 * i, v = w + 1.7; g.save(); g.translate(x, y); g.rotate(b); poly(g, [[-w, 0], [-v, -7.4], [v, -7.4], [w, 0]], fade(g, -w, -4, w, 1, '#ffffff', '#e8eff4', '#a8b8c5', '#5b6a77'), INK, 1.9); line(g, [[0, -1.6], [0, -5.8]], '#33404b', 2.6); g.restore(); x += sin(b) * 7.3; y -= cos(b) * 7.3; b += curl; }
+  g.save(); g.translate(x, y); g.rotate(b); g.beginPath(); g.moveTo(-17, 1); g.quadraticCurveTo(-18, -7, -7, -8.5); g.lineTo(7, -8.5); g.quadraticCurveTo(18, -7, 17, 1); g.closePath(); g.fillStyle = steel(g, -6, -9, 8, 3); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.2; g.stroke(); for (const q of [-1, 1]) disc(g, q * 16.5, -1.8, 4.6, brass(g, 20), INK, 1.8); g.beginPath(); g.ellipse(0, -9, 6.4, 3, 0, 0, tau); g.fillStyle = brass(g, 10); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.8; g.stroke(); g.restore();
+  poly(g, [[hx - 9.5, hy - 7], [hx + 9.5, hy - 7], [hx + 12, hy + 3], [hx + 5, hy + 10], [hx - 5, hy + 10], [hx - 12, hy + 3]], steel(g, hx - 10, hy - 7, hx + 9, hy + 9), INK, 2.2); disc(g, hx, hy + 1, 3.4, '#e8384f', INK, 1.3);
 }
 function goggleV(g, t) {
   const T = 15, s = t % T, mix = (...pairs) => { let v = pairs[0][1]; for (let i = 1; i < pairs.length; i++) v += (pairs[i][1] - pairs[i - 1][1]) * soft(s, pairs[i - 1][0], pairs[i][0]); return v; };
   const petals = ring(72, i => 82 + 6.5 * abs(sin(i * PI / 4)) ** 0.7, -PI / 2);
-  plate(g, c => trace(c, petals), 7, ['#e0508a', '#b92a63', '#8a1a4a', '#4f0c2e'], () => { for (let i = 0; i < 36; i++) { const a = i * tau / 36, b = a + tau / 72; poly(g, [[0, 0], [cos(a) * 96, sin(a) * 96], [cos(b) * 96, sin(b) * 96]], i % 2 ? 'rgba(255,210,226,.26)' : 'rgba(70,4,36,.3)'); } });
+  plate(g, c => trace(c, petals), 7, ['#b32a66', '#a82359', '#7f1744', '#4a0b2b'], () => { for (let i = 0; i < 36; i++) { const a = i * tau / 36, b = a + tau / 72; poly(g, [[0, 0], [cos(a) * 96, sin(a) * 96], [cos(b) * 96, sin(b) * 96]], i % 2 ? 'rgba(255,210,226,.26)' : 'rgba(70,4,36,.3)'); } });
   // the cup, its handles and its foot
   const stand = (pts, w, fill) => poly(g, pts, fill ?? fade(g, -w, 0, w, 0, '#a8761f', '#fff3c4', '#e3b048', '#8a5a16', '#c89036'), INK, 2.6);
   g.save(); g.globalAlpha = 0.4; g.beginPath(); g.ellipse(4, 97, 48, 7, 0, 0, tau); g.fillStyle = '#1a0510'; g.fill(); g.restore();
@@ -107,14 +110,14 @@ function goggleV(g, t) {
   stand([[-9, 58], [9, 58], [7, 68], [16, 76], [-16, 76], [-7, 68]], 16); g.beginPath(); g.moveTo(-RIM, MAT); g.bezierCurveTo(-RIM, 45, -24, 59, -9, 62); g.lineTo(9, 62); g.bezierCurveTo(24, 59, RIM, 45, RIM, MAT); g.closePath(); g.fillStyle = fade(g, -RIM, 0, RIM, 0, '#9a671c', '#fff3c4', '#e6b954', '#9a671c', '#d9a440'); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke();
   poly(g, [[-20, 34], [-10.5, 34], [0, 48], [10.5, 34], [20, 34], [5, 58], [-5, 58]], fade(g, -20, 34, 20, 56, '#ff7ba8', '#d62e6b', '#8c1746'), INK, 1.6); line(g, [[-16, 36], [-3, 56]], 'rgba(255,255,255,.65)', 1.4);
   poly(g, [[-34, 76], [34, 76], [40, 98], [-40, 98]], fade(g, -36, 76, 30, 98, '#6b4a3a', '#33211c', '#1c110f'), INK, 2.8); line(g, [[-33, 78.4], [33, 78.4]], 'rgba(255,226,190,.5)', 1.3);
-  const late = s >= 6.2 && s < 13.6, flip = min(1, abs(s - 6.2) * 4, abs(s - 13.6) * 4); g.save(); g.translate(0, 87); g.scale(1, max(0.08, flip)); g.beginPath(); g.roundRect(-21, -7.5, 42, 15, 2.5); g.fillStyle = fade(g, 0, -8, 0, 8, '#fffdf0', '#e6dcc0'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke(); g.font = flatFont(15.5); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = late ? '#b3122f' : '#2b2019'; g.fillText(late ? '10.0' : '9.9', 0, 1); g.restore();
+  const late = s >= 4.4 && s < 13.6, flip = min(1, abs(s - 4.4) * 4, abs(s - 13.6) * 4); g.save(); g.translate(0, 87); g.scale(1, max(0.08, flip)); g.beginPath(); g.roundRect(-21, -7.5, 42, 15, 2.5); g.fillStyle = fade(g, 0, -8, 0, 8, '#fffdf0', '#e6dcc0'); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke(); g.font = flatFont(15.5); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = late ? '#b3122f' : '#2b2019'; g.fillText(late ? '10.0' : '9.9', 0, 1); g.restore();
   // the mat on top, with the tape
-  g.beginPath(); g.ellipse(0, MAT, RIM + 3, 11, 0, 0, tau); g.fillStyle = brass(g, 46); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke(); g.save(); g.beginPath(); g.ellipse(0, MAT - 1, RIM - 2, 8.8, 0, 0, tau); g.fillStyle = fade(g, -40, 0, 40, 0, '#3fc0b4', '#1f8d8c', '#0f5d68'); g.fill(); g.strokeStyle = '#0b3a42'; g.lineWidth = 1.4; g.stroke(); g.clip(); poly(g, [[GAUGE.x - 3, 4], [GAUGE.x, 4], [GAUGE.x + 5, 34], [GAUGE.x + 0.5, 34]], '#fffdf4'); g.restore();
-  // its routine: a look down at the foot, the foot comes in, it straightens up with pride, bows, and a leap lands it over the line again
-  const over = mix([3.2, 1], [4.4, 0], [10.2, 0], [12, 0]), air = part(s, 10.9, 12.3), up = 4 * air * (1 - air) * 13, split = sin(PI * air), crouch = 7 * sin(PI * part(s, 10.1, 11)) + 7 * sin(PI * part(s, 12.2, 13)) + 2.4 * sin(PI * part(s, 1.4, 4.6)), slide = s < 11 ? over : soft(s, 11.4, 12.2), lift = 5 * sin(PI * part(s, 3.2, 4.4));
-  const foot = GAUGE.in + 20 * slide, feet = [[-17 - 21 * split, MAT - up + 8 * split * 0.4, 0.1 + 0.9 * split], [foot + 12 * split, MAT + 1 - lift - up - 7 * split, 0.05 + 0.7 * split + 0.05 * lift]], hx = (feet[0][0] + feet[1][0]) / 2 - 1.5 * sin(t * 0.9) * (t > 0), hy = MAT - 61.5 + crouch - up + 3.5 * slide - 2.5 * split;
-  const look = mix([0.9, 0], [2, 1], [4.5, 1], [5.6, 0]), proud = mix([5.6, 0], [7, 1], [8, 1], [8.8, 0]), bow = mix([8.2, 0], [9, 1], [9.6, 1], [10.4, 0]), idle = 0.008 * sin(t * 1.3); for (const [x, y] of feet) { g.beginPath(); g.ellipse(x + 3, MAT + 2.5, 9 - 3 * split, 2.4, 0, 0, tau); g.fillStyle = 'rgba(4,20,26,.45)'; g.fill(); }
-  gymnast(g, [hx, hy], feet, 0.02 + idle + 0.11 * look - 0.075 * proud - 0.15 * bow, -0.04 + 0.1 * look + 0.05 * proud - 0.18 * bow);
+  g.beginPath(); g.ellipse(0, MAT, RIM + 3, 11, 0, 0, tau); g.fillStyle = brass(g, 46); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke(); g.save(); g.beginPath(); g.ellipse(0, MAT - 1, RIM - 2, 8.8, 0, 0, tau); g.fillStyle = fade(g, -40, 0, 40, 0, '#3fc0b4', '#1f8d8c', '#0f5d68'); g.fill(); g.strokeStyle = '#0b3a42'; g.lineWidth = 1.4; g.stroke(); g.clip(); poly(g, [[TAPE - 2.5, 4], [TAPE + 1, 4], [TAPE + 5, 34], [TAPE, 34]], '#fffdf4'); g.restore();
+  // its routine: a look down at the foot, a hop back in, the leg comes down, it stands up proud, bows, kicks up again and hops out
+  const out = mix([2.9, 1], [3.5, 0], [12.2, 0], [12.8, 1]), air = 9 * (sin(PI * part(s, 2.9, 3.5)) + sin(PI * part(s, 12.2, 12.8))), bent = 5 * (sin(PI * part(s, 2.4, 3)) + sin(PI * part(s, 3.4, 4)) + sin(PI * part(s, 10, 11.2)) + sin(PI * part(s, 11.8, 12.3)) + sin(PI * part(s, 12.7, 13.3))), up = mix([5, 1], [6.2, 0], [10.5, 0], [11.6, 1]);
+  const look = mix([0.9, 0], [1.9, 1], [3.9, 1], [4.9, 0]), proud = mix([6, 0], [7, 1], [7.9, 1], [8.5, 0]), bow = mix([8.2, 0], [9, 1], [9.5, 1], [10.2, 0]), sway = sin(t * 1.3) * min(1, t), sx = -9 + 25 * out, foot = [sx, MAT - 2 - air], hip = [sx - 2 - 4 * (1 - up) + 0.7 * sway, MAT - 60.5 - air + bent];
+  for (const [x, a] of [[sx, 0.5], [sx - 12, 0.5 * (1 - part(up, 0, 0.3))]]) { g.beginPath(); g.ellipse(x + 8, MAT + 3, 12 - air * 0.5, 2.6, 0, 0, tau); g.fillStyle = `rgba(4,20,26,${a})`; g.fill(); }
+  gymnast(g, hip, foot, up, 0.3 * up - 0.02 + 0.3 * look - 0.06 * proud + 0.42 * bow + 0.012 * sway, -0.075 * up + 0.19 * look - 0.06 * proud + 0.13 * bow);
 }
 
 // ---------- Dynaman: the robot's footprint in the quarry, with the atom pressed into it, rings and all ----------
