@@ -4,6 +4,9 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 
 ## Decision log
 
+- 2026-12-30 — Add Notebook Rally to the optional crew cabinet after Turboranger. Six one-lap notebook time trials with a local ghost.
+- 2026-12-30 — Give Notebook Rally a motor club course book, playable corner practice, spring-loaded racing lines and revised times across all six pages.
+
 - 2026-12-08: GitHub repo as the shared source; public, hosted with GitHub Pages.
 - 2026-12-08: Data separated from design (`data/sentai.json`).
 - 2026-12-08: Schema documented in `docs/DATA.md`; pull requests for schema changes and big redesigns (proposed by ChatGPT).
@@ -53,6 +56,15 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 - 2026-12-22: ToQger's "Rails Out of Nothing" rebuilt around a toy train, from Axel's brainstorm ("it's easy, a toy train", "Build it").
 - 2026-12-22: Boukenger's "The Sunken Temple" rebuilt from Axel's brainstorm: the map leads, the traps stay and grow, and the robot is the relic ("Build it").
 - 2026-12-26: The logbook, the roll call clock and the new photo wall share a crew room, a hut under the workbench (Axel: "put all three in it's own space, not a new floor"); the top of the page is only the TV. The finished book now leaves for the vault through its door.
+- 2026-12-29 — Axel approved Denziman’s Short Circuit as the first optional arcade experiment. Eight puzzles, local scores and the lab finale. Try it separately before adding a room to HQ.
+- 2026-12-30 — Axel asked for more challenging circuits and a Hard mode for Denziman. Standard and Hard have separate runs of eight circuits. Ordered relays close shortcuts, clamps open during play and the larger Hard boards include insulated crossings.
+- 2026-12-30 — Axel and Dot put the arcade in the existing crew room. The engineers built a single cabinet for pre-programmed cartridges, starting with Denziman beside the sofa.
+- 2026-12-30 — Axel added Bioman’s One Cell as the second cartridge. The cabinet and its games appear after their seasons, starting with Denziman.
+- 2026-12-30 — Axel wanted the crew’s salvaged cabinet, cartridge reader and terminal menus to feel built together. Its screen plays the games they have unlocked. In One Cell, keep seven floors and build each route around its last conversion.
+- 2026-12-30 — Axel wanted each game’s menus to carry its own theme. The cabinet reads the circuit lamps and the living helix directly from the current run.
+- 2026-12-30 — After Short Circuit, Axel wanted a predictable puzzle that still takes skill to execute. Bioman’s floor mechanisms and converted allies share the eyes’ clock.
+- 2026-12-30 — One Cell ties stealth to conversion. Steal the fading scan, let allied eyes intercept the rest and override a predicted command to aim new growth. Keep the Master Eye encounter for a separate design pass.
+- 2026-12-30 — One Cell gets shielded entrances and visible stealth costs. Detection wipes unlinked samples. A missed prediction requires a new theft and a different check. At the crown, the two sentries open opposite halves of the Master Eye in a forward and reverse puzzle.
 
 ## The console page, before the living base (until 2026-12-21)
 

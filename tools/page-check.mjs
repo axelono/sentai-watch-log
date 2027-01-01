@@ -167,6 +167,133 @@ test('crew room: held still when asked to, and passes axe with a photo in hand',
   await page.locator('.cr-photo').first().click(); await page.locator('.pd-flip').click(); await until(() => page.locator('.pd-flip').textContent(), 'Turn it back'); await clean(page, '.photo-desk'); assert.deepEqual(problems, []); await close();
 });
 
+test('crew room: only installed seasons supply cartridges, with Denziman first', async () => {
+  const file = 'data/sample.json';
+  const sample = JSON.parse(await readFile(join(ROOT, file), 'utf8'));
+  try {
+    for (const n of [0, 1, 9]) {
+      sample.seasons.forEach((season, i) => {
+        season.status = i < n ? 'done' : i === n ? 'watching' : 'planned';
+        season.watched = i < n ? season.episodes : 0;
+      });
+      sample.current.id = sample.seasons[n].id;
+      served.set(file, Buffer.from(JSON.stringify(sample)));
+      const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
+      await enter(page);
+      assert.equal(await page.locator('.cr-arcade').count(), Number(n>0));
+      assert.equal(await page.locator('.cr-sign').count(), Number(n>0));
+      if (n) {
+        await page.locator('.cr-arcade').click();
+        if (n===9) {
+          assert.equal(await page.locator('.cr-game-card').count(), 2);
+          assert.equal(await page.locator('[data-game="notebook-rally"]').count(), 0);
+          await page.locator('[data-game="short-circuit"]').click();
+        }
+        await page.frameLocator('.cr-game').locator('#grid').waitFor();
+        assert.equal(await page.locator('.cr-game-card').count(), 0);
+        assert.match(await page.locator('.cr-game').getAttribute('src'), /short-circuit/);
+      }
+      assert.deepEqual(problems, []);
+      await close();
+    }
+  } finally { served.delete(file); }
+});
+
+test('crew room: Bioman loads on selection and a paused tower stays quiet', async () => {
+  const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
+  await enter(page);
+  await page.locator('.cr-arcade').click();
+  assert.equal(await page.locator('.cr-game-card').count(), 3);
+  await clean(page, '.cr-deck');
+  await page.locator('[data-game="one-cell"]').click();
+  const game = page.frameLocator('.cr-game');
+  await game.locator('#map button').first().waitFor();
+  const frame = page.frames().find(f => f.url().includes('/arcade/one-cell/'));
+  await clean(frame, 'main');
+  await game.locator('#plan').click();
+  const beats = game.locator('#beats button');
+  assert.equal(await beats.count(), 4);
+  await beats.first().click();
+  const first = await game.locator('#board').evaluate(c => c.toDataURL());
+  await beats.last().press('4');
+  assert.equal(await beats.last().getAttribute('aria-pressed'), 'true');
+  assert.ok(await game.locator('#board').evaluate((c, png) => c.toDataURL() !== png, first));
+  await clean(frame, 'main');
+  await game.locator('#accept').click();
+  await game.locator('#walk').waitFor();
+  await game.locator('#pause').click();
+  await game.locator('#modal').waitFor();
+  const board = game.locator('#board');
+  const paused = await board.evaluate(c => c.toDataURL());
+  await page.waitForTimeout(240);
+  assert.ok(await board.evaluate(c => c.toDataURL()) === paused);
+  await page.locator('.cr-eject').click();
+  await page.locator('.cr-deck').waitFor({ state: 'detached' });
+  assert.deepEqual(problems, []);
+  await close();
+});
+
+test('crew room: Notebook Rally loads on demand, starts, pauses and ejects', async () => {
+  const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
+  await enter(page);
+  await page.locator('.cr-arcade').click();
+  assert.equal(await page.locator('.cr-game').count(), 0);
+  await page.locator('[data-game="notebook-rally"]').click();
+  const game = page.frameLocator('.cr-game');
+  await game.locator('#next').click();
+  assert.equal(await game.locator('#name').innerText(), 'Dog Ear');
+  const frame = page.frames().find(f => f.url().includes('/arcade/notebook-rally/'));
+  await clean(frame, 'main');
+  assert.equal(await overflow(frame), 0);
+  await game.locator('#study').click();
+  await game.locator('#sectors button').nth(3).click();
+  assert.equal(await game.locator('#delta').textContent(), 'Turn 4 / 5');
+  await clean(frame, 'main');
+  await game.locator('#go').click();
+  await game.locator('#go').press('p');
+  await game.locator('[data-act="notes"]').click();
+  await game.locator('#study').click();
+  assert.equal(await game.locator('#best').textContent(), '--:--.--');
+  await game.locator('#go').click();
+  await game.locator('#go').press('p');
+  await game.locator('#modal').waitFor();
+  assert.equal(await game.locator('#title').textContent(), 'Paused');
+  await clean(frame, '#modal');
+  await page.locator('.cr-eject').click();
+  await page.locator('.cr-deck').waitFor({ state: 'detached' });
+  assert.deepEqual(problems, []);
+  await close();
+});
+
+test('crew room: Short Circuit, loaded on demand, a playable board, and Eject back to the sofa', async () => {
+  const { page, problems, close } = await open('?sample', { reducedMotion: 'reduce' });
+  const cabinet = page.locator('.cr-arcade'), deck = page.locator('.cr-deck');
+  await enter(page);
+  assert.equal(await cabinet.count(), 1);
+  assert.equal(await page.locator('.cr-game').count(), 0);
+  await page.locator('.cr-sign').click();
+  assert.ok(await cabinet.evaluate(b => b.getBoundingClientRect().right <= innerWidth));
+  await cabinet.click();
+  assert.equal(await page.locator('.cr-game').count(), 0);
+  await deck.locator('[data-game="short-circuit"]').click();
+  const game = page.frameLocator('.cr-game'), tile = game.locator('[data-cell="6"]');
+  await tile.waitFor();
+  const before = await tile.getAttribute('aria-label');
+  await tile.press('Enter');
+  assert.notEqual(await tile.getAttribute('aria-label'), before);
+  await tile.press('p');
+  assert.equal(await game.locator('#title').textContent(), 'Paused');
+  await page.keyboard.press('Escape');
+  await game.locator('#panel').waitFor({ state: 'hidden' });
+  await clean(page.frames().find(f => f.url().includes('/arcade/short-circuit/')), '#cabinet');
+  await deck.locator('.cr-eject').click();
+  await deck.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'cr-arcade');
+  assert.equal(await page.locator('.crew-room[open]').count(), 1);
+  assert.deepEqual(problems, []);
+  await close();
+});
+
 test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async () => {
   const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.logbook .lb-keys button'); await enter(page);
   const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
