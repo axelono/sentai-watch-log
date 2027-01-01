@@ -772,7 +772,7 @@
     out.push({ d: deepOf(P, waveZ(T) + waveA(T) * 0.3) - 1, draw: () => {
       const n = 30, Q = []; for (let i = 0; i <= n; i++) { const u = i / n * g, q = P.proj(slashPt(u)); if (!q) return; Q.push([q[0], q[1], 30 * widthOf('l', u * 0.92) * (1 + 0.15 * sin(u * 30)) * P.f / q[2], u]); }
       const N = Q.map((q, i) => { const e = Q[max(0, i - 1)], b = Q[min(n, i + 1)], l = hypot(b[0] - e[0], b[1] - e[1]) || 1; return [-(b[1] - e[1]) / l, (b[0] - e[0]) / l]; });
-      c.save(); c.globalAlpha *= a; lay(c, () => { for (let i = 0; i <= n; i += 2) glow(c, Q[i][0], Q[i][1], min(160, Q[i][2] * 4), '#ffd9c8', 0.2); });
+      c.save(); c.globalAlpha *= a; lay(c, () => { for (let i = 0; i <= n; i += 2) glow(c, Q[i][0], Q[i][1], min(160, Q[i][2] * 4), '#ffd9c8', 0.2 * unit(g * 2.5)); });
       // bristles: many hairs side by side, the outer ones broken where the brush ran dry
       const m = LITE ? 13 : 21; c.lineCap = 'round'; for (let k = 0; k < m; k++) { const o = (k / (m - 1) - 0.5) * 2, lw = Q.reduce((v, q) => max(v, q[2]), 0) * 2.5 / m; c.beginPath(); let on = false; for (let i = 0; i <= n; i++) { const q = Q[i], dry = noise(k * 31 + floor(i / 2)) < (abs(o) ** 2) * (0.35 + 0.6 * q[3]); if (dry) { on = false; continue; } const x = q[0] + N[i][0] * q[2] * o, y = q[1] + N[i][1] * q[2] * o; on ? c.lineTo(x, y) : c.moveTo(x, y); on = true; } c.lineWidth = max(1, lw); c.strokeStyle = k % 4 === 1 ? '#f3dfd2' : '#fffaf2'; c.stroke(); }
       c.restore();
@@ -822,7 +822,7 @@
     [81.6, T => pen(3, T, 82.6, 85.6, { far: 158, near: 122, y: 8 })],
     [86.4, T => [[70, 44 + 20 * rise(T, 86.4, 96), 1430], [0, 300 + 110 * rise(T, 88, 95), 960], 500, 20]],
     [96, (T, b) => [add(b.at, [-50, 74, -190]), [190, 170, 1650], 600]],
-    [100.6, (T, b, tall) => [[170 - 16 * rise(T, 100.6, 105), 96, tall ? 1306 : 1290], [348, tall ? 176 : 190, 1560], tall ? 760 : 560, 0]],
+    [100.6, (T, b, tall) => [[286 - 30 * rise(T, 100.6, 105), 96, tall ? 1306 : 1290], [348, tall ? 176 : 190, 1560], tall ? 760 : 560, 0]],
     [105.2, (T, b, tall) => { const A = armorAt(T), sd = norm(cross(A.out, [0, 1, 0])), k = tall ? 1 : 0.84; return [add(add(add(A.sock, A.out, 220 * k), sd, -92 * k), [0, 4, 0]), add(add(A.sock, A.out, 46), [0, tall ? -66 : -52, 0]), 640, 0]; }],
     [108.4, T => { const A = armorAt(T), sd = norm(cross(A.out, [0, 1, 0])); return [add(add(add(A.sock, A.out, 150), sd, -70), [0, -22, 0]), add(A.sock, [0, -10, 0]), 640, 0]; }],
     [112, (T, b, tall) => [tall ? [224, 136, 1306 + 3 * (T - 112)] : [188, 140, 1300 + 3 * (T - 112)], [BX + 14, tall ? 176 : 186, AZ - 30], tall ? 760 : 520, 0]],
