@@ -843,6 +843,8 @@ describe('log button', () => {
       if (n < season.episodes) {
         await page.waitForFunction(next => document.querySelector('#log-next .log-ep')?.textContent === next
           && !document.getElementById('log-next').dataset.state, 'EP ' + (n + 1), { timeout: 5000 });
+        // the season's sign is still lit beside it, here and on the pinned copy
+        assert.deepEqual(await page.locator('.log-lamp i').evaluateAll(all => all.map(i => getComputedStyle(i, '::before').maskImage.startsWith('url("data:image/svg+xml'))), [true, true]);
         // the next tap uses the saved token without asking
         let asked = 0;
         page.on('dialog', d => { asked++; d.dismiss(); });

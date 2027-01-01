@@ -98,7 +98,7 @@ header .brand::after { content:none }
 .console-select option { background:#1d2430; color:#fff6dc }
 
 /* ---------- the launch panel ---------- */
-/* js/log-button.js fills it: the season's key in its lock, the episode on the readout, the dome to press. The dome breathes
+/* js/log-button.js fills it: the season's sign lit in its plate, the episode on the readout, the dome to press. The dome breathes
    slowly (stilled by Pause motion and reduced motion). */
 .log-button { --season:#376EA7; --season-accent:#FFCB57; position:relative; display:flex; align-items:center; gap:clamp(8px,2.4vw,22px); width:100%; margin:16px 0 18px; padding:10px clamp(6px,2.4vw,24px) 11px clamp(8px,1.4vw,14px); color:#fff6e6; cursor:pointer;
   font:inherit; text-align:left; appearance:none; border:9px solid #0000; border-radius:15px;
@@ -107,11 +107,14 @@ header .brand::after { content:none }
 .log-button[hidden] { display:none }
 .log-button:hover .log-go { filter:brightness(1.12) }
 .log-button:focus-visible { outline:3px solid #fff3c4; outline-offset:9px }
-/* the lock with the season's key in it */
-.log-key { flex:none; display:grid; place-items:center; width:50px; aspect-ratio:1; border:3px solid #0000; border-radius:50%;
-  background:radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--season) 62%,#fff),var(--season) 52%,color-mix(in srgb,var(--season) 42%,#000)) padding-box,var(--steel) border-box;
-  box-shadow:inset 0 4px 9px #000b,0 0 0 2px #07090d,0 0 14px var(--season-accent) }
-.log-key svg { width:auto; height:37px; filter:drop-shadow(0 2px 1px #000a) }
+/* the lamp: a steel plate screwed to the panel, with the season's sign cut out of it (--sign, js/log-lamp.js) and light behind the cut.
+   The ring round it is the dome's. The light only ever goes from one level to another, slowly. */
+.log-lamp { --lit:#ffc93c; --hot:#ffe68a; --far:#ff9d1e; position:relative; flex:none; width:54px; aspect-ratio:1; margin:3px 4px 3px 6px; border-radius:50%;
+  background:radial-gradient(circle at 6.5% 50%,#07090d 0 1.1px,#aeb8c1 1.3px 2.4px,#07090d 2.7px 3px,#0000 3.3px),radial-gradient(circle at 93.5% 50%,#07090d 0 1.1px,#aeb8c1 1.3px 2.4px,#07090d 2.7px 3px,#0000 3.3px),radial-gradient(circle at 50% 50%,#0000 60%,#0007 71%),repeating-conic-gradient(from 20deg,#ffffff12 0 2deg,#0000 2deg 7deg),linear-gradient(160deg,#6d7a88,#3b4653 48%,#232b35);
+  box-shadow:inset 0 2px 1px #ffffff59,inset 0 -3px 5px #0009,0 0 0 2px #07090d,0 0 0 5px #b4bdc7,0 0 0 6px #6d7883,0 0 0 8px #07090d }
+.log-lamp i { position:absolute; inset:15%; filter:drop-shadow(0 -1px 0 #07090d) drop-shadow(0 1px 0 #ffffff80) drop-shadow(0 0 3px var(--far)) drop-shadow(0 0 7px var(--far)) }
+.log-lamp i::before { content:""; position:absolute; inset:0; background:radial-gradient(circle at 50% 46%,var(--hot),var(--lit) 46%,var(--far)); -webkit-mask:var(--sign) center/contain no-repeat; mask:var(--sign) center/contain no-repeat; opacity:.94; transition:opacity .6s }
+.log-button[data-state="sending"] .log-lamp i::before { opacity:1 } .log-button[data-state="logged"] .log-lamp { --lit:#5dea8f; --hot:#e0ffe9; --far:#22b85c } .log-button[data-state="failed"] .log-lamp i::before { opacity:.45 }
 /* the readout */
 .log-text { flex:1; align-self:stretch; display:grid; align-content:center; min-width:0; padding:6px 9px 7px; line-height:1.05; border:2px solid #07090d; border-radius:6px;
   background:repeating-linear-gradient(0deg,#0005 0 1px,#0000 1px 3px),linear-gradient(#211804,#0a0701); box-shadow:inset 0 3px 9px #000,0 1px 0 #ffffff40 }
@@ -137,10 +140,10 @@ header .brand::after { content:none }
 .log-button[aria-disabled="true"] { cursor:not-allowed }
 .log-setup { display:block; width:fit-content; min-height:42px; margin:0 0 14px auto; padding:1px 14px 7px; font-size:15px }
 .log-setup[hidden] { display:none }
-@media(min-width:741px){ .log-button { --dome:112px; border-width:12px } .log-key { width:88px } .log-key svg { height:68px } .log-text { padding:9px 18px 10px } .log-button .log-kicker,.log-button .log-season { font-size:19px }
+@media(min-width:741px){ .log-button { --dome:112px; border-width:12px } .log-lamp { width:84px; margin-inline:10px 2px } .log-text { padding:9px 18px 10px } .log-button .log-kicker,.log-button .log-season { font-size:19px }
   /* room for the number to stand beside its words */
   #log-next .log-text { grid-template-columns:auto 1fr; column-gap:26px } #log-next .log-ep { grid-row:1 / 3; font-size:84px } #log-next .log-kicker { grid-column:2; align-self:end } #log-next .log-season { grid-column:2; align-self:start } }
-@media(max-width:380px){ .log-button { --dome:62px } .log-key { width:44px } .log-key svg { height:32px } .log-ep { font-size:32px } }
+@media(max-width:380px){ .log-button { --dome:62px } .log-lamp { width:46px } .log-ep { font-size:32px } }
 
 /* Phones: a pinned copy slides up once the roll-call's has scrolled away. */
 .log-dock { display:none }
@@ -148,7 +151,7 @@ header .brand::after { content:none }
   .log-dock:not([hidden]) { --dome:56px; display:flex; position:fixed; z-index:40; left:13px; right:13px; width:auto; bottom:calc(13px + env(safe-area-inset-bottom)); margin:0; padding:5px 9px 6px 7px; border-width:7px;
     transform:translateY(calc(100% + 30px)); visibility:hidden; transition:transform .3s ease,visibility 0s .3s }
   .log-dock.show { transform:none; visibility:visible; transition:transform .3s ease }
-  .log-dock .log-key { width:46px } .log-dock .log-key svg { height:34px }
+  .log-dock .log-lamp { width:44px }
   .log-dock .log-text { grid-template-columns:auto minmax(0,1fr); column-gap:11px; align-items:center; padding-block:3px }
   .log-dock .log-ep { grid-row:1 / 3; font-size:33px } .log-dock .log-kicker { grid-column:2; align-self:end } .log-dock .log-season { grid-column:2; align-self:start; display:block; white-space:nowrap; text-overflow:ellipsis }
   .log-dock .log-go { margin:0 6px 5px 7px; box-shadow:inset 0 -4px 7px #5a0710,0 5px 0 #6b0a16,0 3px 0 4px #07090d,0 3px 0 7px #cdd5dc,0 3px 0 9px #07090d }

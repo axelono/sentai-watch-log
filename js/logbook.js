@@ -24,7 +24,7 @@ const readTo = (id, n) => { const all = places(); if ((all[id] ?? 0) >= n) retur
 
 // ---------- the closed book ----------
 // A season whose cover isn't drawn yet: the picture on its key, big, on cloth in the key's colour.
-function emblem(id) {
+export function emblem(id) {
   if (!window.SentaiKeys?.designs?.[id]) return ''; const box = make('div'); box.innerHTML = SentaiKeys.renderKey(id, 'after'); const svg = box.firstChild;
   svg.setAttribute('viewBox', '18 18 204 236'); for (const part of [...svg.children]) if (part.localName !== 'defs' && !part.querySelector('[id$="-emblem"]') && !/-(emblem|lines)$/.test(part.id)) part.remove(); return svg.outerHTML;
 }
