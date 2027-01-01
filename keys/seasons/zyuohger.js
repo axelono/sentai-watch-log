@@ -1,1363 +1,594 @@
-// Zyuohger (2016) — The Link Cube. Premise only (the first episode and the starting device): Earth and Zyuland, a
-// world of animal people (Zyumans), are joined only by the Link Cube, a giant floating cube that needs six pieces, the
-// King's Credentials, to work. A young animal researcher leading a wildlife tour drops the small white cube he was given
-// as a child; the Link Cube pulls him through to Zyuland, where its four guardians (shark, lion, elephant, tiger) take him
-// for a thief. The Deathgalien, alien hunters who play a death game with whole planets, call Earth their new playground:
-// a coin multiplies into Moeba grunts, the forest burns, and a beaten player gets a "Continue" coin to rise giant. The
-// Link Cube is hit, the guardians' cubes become cube-shaped Zyuoh Changers ("Instinct, awaken!"), the researcher's cube
-// answers him and he becomes the eagle; cube animals unfold from cubes, and three stack into the cube king with a
-// flaming sword. The Link Cube seals, and the four take human form to stay on Earth.
-// Axel agreed to all of the suggested picks: main image A (the Link Cube joins the two worlds in all three acts; the part,
-// 37 the core lens, is the light in its keyhole), with C (scene changes are a six-face cube turning to show the next
-// shot on its next face), B only for things unfolding from cubes, and D (the death game's score) as one panel in Act 3;
-// plus all 24 act options. Act 2 is set pieces, not a chase.
-// The extra ranger is only hinted, with no colour or identity: a still shape on a far floating cube that is gone the
-// next shot, a grey cube far off that half unfolds into an unknown shape and folds shut, and one square of the key's
-// cube grid that stays dark while the rest light.
-// Kept apart from Gaoranger (no sky island, herd or horns), Gekiranger (no spark beasts, eyes motif or claw slashes),
-// Liveman (no habitats crossing the page) and Shinkenger (cubes and boxes, not folded paper). Scene changes are cube
-// turns or soft dips, never flashes.
+// Zyuohger (2016) · The Puzzle World. Rebuilt by Claude (2027-01-01) from the plan agreed with Axel that day: the whole world
+// is a Rubik's cube the size of a moon, made of blocks. Every one of its pieces carries its own bit of jungle or city, the
+// season key in its middle turns the layers three pieces at a time, and the piece it lost is on the chest of the robot outside.
+// Premise only: Earth and a world of animal people are joined by a cube that needs all its pieces, and hunters who treat
+// planets as a game board have come to play here.
+//
+// How it is drawn: the blocks are painted pixel by pixel into a picture of their own, with a depth for every pixel, so nothing
+// can paint over what stands in front of it, however the layers turn. That is cheaper than handing thousands of shapes to the
+// canvas, and it is still plain canvas (no WebGL). Sky and robot go on the canvas behind that picture, light on the one before.
+// One clock T runs through the three acts. A block is 1 unit, a piece is N blocks wide, the cube's middle is the origin.
 (function (root) {
   'use strict';
-  const { themes, svgEl, pageLayer, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
-  const { tau, phase, rise, gate, noise, mix, polar, line, poly, disc, fade, glow, theatre, box, ring, label, ease, frac,
-    rgba, light, deep, curve, space } = root.SentaiKeyTurnKit.canvas;
-  const { aim, face, vfade, paint, depthKey, farPoint, clipNear, area } = space;
-  const { sin, cos, PI, min, max, hypot, abs, floor } = Math;
-  const white = '#ffffff';
+  const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
+  const { tau, rise, noise, disc, fade, glow, theatre, frac, rgba, space, model } = root.SentaiKeyTurnKit.canvas;
+  const { sin, cos, PI, min, max, floor, ceil, hypot, abs, atan2, sqrt, round, exp, sign, asin } = Math;
+  const black = '#000000', white = '#ffffff', sides = [-1, 1];
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.5) => LITE ? round(n * k) : n;
+  const lazy = f => { let v; return () => v ||= f(); }, list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const unit = x => x < 0 ? 0 : x > 1 ? 1 : x, go = (t, a, b) => unit((t - a) / (b - a)), soft = u => u * u * (3 - 2 * u), hold = (t, a, b, c, d) => rise(t, a, b) * (1 - rise(t, c, d)), bump = (t, a, b) => t <= a || t >= b ? 0 : sin(PI * (t - a) / (b - a));
+  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mid = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  // Turns are nine numbers, row by row. app(R, p) turns a point; back(R, p) turns it back.
+  const ONE = [1, 0, 0, 0, 1, 0, 0, 0, 1], app = (R, p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]], back = (R, p) => [R[0] * p[0] + R[3] * p[1] + R[6] * p[2], R[1] * p[0] + R[4] * p[1] + R[7] * p[2], R[2] * p[0] + R[5] * p[1] + R[8] * p[2]];
+  const mul = (A, B) => { const o = []; for (let r = 0; r < 9; r += 3) for (let c = 0; c < 3; c++) o.push(A[r] * B[c] + A[r + 1] * B[c + 3] + A[r + 2] * B[c + 6]); return o; };
+  const spin = (ax, a) => { const c = cos(a), s = sin(a); return ax === 0 ? [1, 0, 0, 0, c, -s, 0, s, c] : ax === 1 ? [c, 0, s, 0, 1, 0, -s, 0, c] : [c, -s, 0, s, c, 0, 0, 0, 1]; };
+  const around = (v, a) => { const [x, y, z] = norm(v), c = cos(a), s = sin(a), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; };
+  // A frame whose columns are x, y and z: for somebody standing on any side of the cube. y wins, z is bent to fit.
+  const frame = (y, z) => { const Y = norm(y), X = norm(cross(Y, z)), Z = cross(X, Y); return [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]]; };
+  // A smooth path through [t, [numbers]] keys, for cameras and flights.
+  function route(keys) {
+    return t => {
+      const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1];
+      let i = 0; while (t > keys[i + 1][0]) i++;
+      const [t1, b] = keys[i], [t2, d] = keys[i + 1], [t0, a] = keys[i - 1] || [2 * t1 - t2, b], [t3, e] = keys[i + 2] || [2 * t2 - t1, d], h = t2 - t1, u = (t - t1) / h, u2 = u * u, u3 = u2 * u;
+      return b.map((v, k) => { const m1 = i ? (d[k] - a[k]) / (t2 - t0) * h : 0, m2 = i < n - 2 ? (e[k] - v) / (t3 - t1) * h : 0; return (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * d[k] + (u3 - u2) * m2; });
+    };
+  }
 
-  // The five, on the key's marks left to right; the eagle (red) takes the middle mark and changes last.
-  const TEAM = [
-    { c: '#2f7fe0', g: '#7ab8ff', k: 'shark' },
-    { c: '#f2b81c', g: '#ffe27a', k: 'lion' },
-    { c: '#e0302a', g: '#ff7a5a', k: 'eagle' },
-    { c: '#2fae4f', g: '#7af09a', k: 'elephant' },
-    { c: '#e8ecf0', g: '#ffffff', k: 'tiger' }
+  // ---- The painter of blocks. Colours are light (squared), and a table turns them back into what a screen shows. ----
+  const LUT = new Uint8Array(4096); for (let i = 0; i < 4096; i++) { const x = i / 1024, y = x * (1 + x / 7) / (1 + x * 0.72); LUT[i] = min(255, round(255 * Math.pow(y * 1.28, 1 / 2.1))); }
+  const hex3 = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.1));
+  let BW = 0, BH = 0, Z, C, img, pic, pc, XL, XR, CX, CY, F = 1, cam, clock = 0;
+  const grainT = new Float32Array(4096); { const a = new Float32Array(4096); for (let i = 0; i < 4096; i++) a[i] = noise(i * 1.37 + 5); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { let s = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) s += a[((y + j) & 63) * 64 + ((x + i) & 63)]; grainT[y * 64 + x] = (s / 9 - 0.5) * 2 * 0.7 + (a[y * 64 + x] - 0.5) * 0.3; } }
+  const grain = (x, y) => { const i = floor(x), j = floor(y), a = x - i, b = y - j, p = i & 63, q = (i + 1) & 63, r = (j & 63) << 6, t = ((j + 1) & 63) << 6, m = grainT[r | p], n = grainT[t | p]; return (m + (grainT[r | q] - m) * a) * (1 - b) + (n + (grainT[t | q] - n) * a) * b; };
+  // A camera: where it is, what it looks at, which way is up, and its lens (700 is the kit's usual one, in stage units).
+  function look(pos, at, up = [0, 1, 0], f = 700) { const w = norm(sub(at, pos)), r = norm(cross(up, w)), u = cross(w, r); return { pos, r, u, w, f }; }
+  // How fine the picture is follows what the device can do: it starts where a good one would and gives way, a little at a time
+  // and only when the shot changes or a second has gone by, until a frame takes about a twentieth of a second.
+  let fineness = LITE ? 0.95 : 1, spent = 0, began = 0, judged = 0;
+  const clockNow = () => root.performance?.now?.() || 0;
+  function judge(now) { if (began) { const d = now - began; if (d < 400) spent = spent ? spent * 0.85 + d * 0.15 : d; } began = now; if (now - judged < 900 || root.SentaiZRes) return; judged = now; if (spent > 52) fineness = max(LITE ? 0.68 : 0.6, fineness * 0.9); else if (spent && spent < 24) fineness = min(1, fineness * 1.06); }
+  function open(X, Y, cm) {
+    judge(clockNow()); const k = (root.SentaiZRes || (LITE ? 1.1 : (root.devicePixelRatio || 1) > 1 ? 1.5 : 1.25) * fineness), un = min(root.innerWidth, root.innerHeight) / 1000, top = LITE ? 440e3 : 1400e3;
+    let w = ceil(2 * X * un * k), h = ceil(2 * Y * un * k); const q = sqrt(min(1, top / (w * h))); w = ceil(w * q); h = ceil(h * q);
+    if (w !== BW || h !== BH || !pic) { BW = w; BH = h; pic = document.createElement('canvas'); pic.width = BW; pic.height = BH; pc = pic.getContext('2d'); img = pc.createImageData(BW, BH); C = new Uint32Array(img.data.buffer); Z = new Float32Array(BW * BH); XL = new Float32Array(BH); XR = new Float32Array(BH); }
+    Z.fill(0); C.fill(0); cam = cm; CX = BW / 2; CY = BH / 2; F = cm.f * BW / (2 * X); cam.X = X; cam.Y = Y; cam.k = BW / (2 * X);
+  }
+  function close(c, smooth = true) { if (smooth) edges(); pc.putImageData(img, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(pic, -cam.X, -cam.Y, 2 * cam.X, 2 * cam.Y); }
+  // Softens the steps where a near thing stands before a far one.
+  function edges() {
+    for (let y = 1; y < BH - 1; y++) { let k = y * BW + 1; for (let x = 1; x < BW - 1; x++, k++) { const z = Z[k], a = Z[k + 1], b = Z[k + BW]; if (a > z * 1.02 || a < z * 0.98) { const p = C[k], q = C[k + 1]; if (p && q) { const m = ((p >>> 1) & 0x7f7f7f7f) + ((q >>> 1) & 0x7f7f7f7f); if (a > z) C[k] = (((p >>> 1) & 0x7f7f7f7f) + ((m >>> 1) & 0x7f7f7f7f)) | 0xff000000; else C[k + 1] = (((q >>> 1) & 0x7f7f7f7f) + ((m >>> 1) & 0x7f7f7f7f)) | 0xff000000; } else if (p || q) { const s = p || q; C[p ? k + 1 : k] = (s & 0xffffff) | 0x60000000; } }
+      if (b > z * 1.02 || b < z * 0.98) { const p = C[k], q = C[k + BW]; if (p && q) { const m = ((p >>> 1) & 0x7f7f7f7f) + ((q >>> 1) & 0x7f7f7f7f); if (b > z) C[k] = (((p >>> 1) & 0x7f7f7f7f) + ((m >>> 1) & 0x7f7f7f7f)) | 0xff000000; else C[k + BW] = (((q >>> 1) & 0x7f7f7f7f) + ((m >>> 1) & 0x7f7f7f7f)) | 0xff000000; } else if (p || q) { const s = p || q; C[p ? k + BW : k] = (s & 0xffffff) | 0x60000000; } } } }
+  }
+  const view = p => { const d = sub(p, cam.pos); return [dot(d, cam.r), dot(d, cam.u), dot(d, cam.w)]; };
+  // Where a point of the world is on the stage (stage units), or null behind the lens; seen() says how clear the way to it is.
+  const proj = p => { const v = view(p); return v[2] > 0.05 ? [cam.f * v[0] / v[2], -cam.f * v[1] / v[2], v[2]] : null; };
+  const seen = (p, slack = 0.97) => { const v = view(p); if (v[2] < 0.05) return 0; const x = CX + F * v[0] / v[2], y = CY - F * v[1] / v[2]; let n = 0; for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) { const i = (x + a) | 0, j = (y + b) | 0; if (i >= 0 && j >= 0 && i < BW && j < BH && Z[j * BW + i] * slack < 1 / v[2]) n++; } return n / 5; };
+
+  // One flat four-sided face: its corner o and its sides u and v, all seen from the lens, and how long they are. CC holds the light
+  // of its four corners, px how many pixels a block is, kind what it is made of.
+  const CC = new Float64Array(12), PX = new Float64Array(10), PY = new Float64Array(10), QZ = new Float64Array(4), QA = new Float64Array(4), QB = new Float64Array(4), NEAR = 0.04;
+  let tex = null, wu = 0, wv = 0, bu = 0, bv = 0, haze = 0, hr = 0, hg = 0, hb = 0, water = null, glassC = [0, 0, 0, 0];
+  function quad(ox, oy, oz, ux, uy, uz, vx, vy, vz, su, sv, px, kind, seed) {
+    const ZZ = Z, PP = C, LU = LUT, W = BW, e0 = bu, f0 = bv;
+    let n = 0, l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+    const x1 = ox + ux * su, y1 = oy + uy * su, z1 = oz + uz * su, x3 = ox + vx * sv, y3 = oy + vy * sv, z3 = oz + vz * sv, x2 = x1 + vx * sv, y2 = y1 + vy * sv, z2 = z1 + vz * sv;
+    if (oz > NEAR && z1 > NEAR && z2 > NEAR && z3 > NEAR) { PX[0] = CX + F * ox / oz; PY[0] = CY - F * oy / oz; PX[1] = CX + F * x1 / z1; PY[1] = CY - F * y1 / z1; PX[2] = CX + F * x2 / z2; PY[2] = CY - F * y2 / z2; PX[3] = CX + F * x3 / z3; PY[3] = CY - F * y3 / z3; n = 4; }
+    else { QA[0] = ox; QB[0] = oy; QZ[0] = oz; QA[1] = x1; QB[1] = y1; QZ[1] = z1; QA[2] = x2; QB[2] = y2; QZ[2] = z2; QA[3] = x3; QB[3] = y3; QZ[3] = z3;
+      for (let i = 0; i < 4; i++) { const j = (i + 1) & 3, za = QZ[i], zb = QZ[j]; if (za > NEAR) { PX[n] = CX + F * QA[i] / za; PY[n++] = CY - F * QB[i] / za; } if (za > NEAR !== zb > NEAR) { const u = (NEAR - za) / (zb - za); PX[n] = CX + F * (QA[i] + (QA[j] - QA[i]) * u) / NEAR; PY[n++] = CY - F * (QB[i] + (QB[j] - QB[i]) * u) / NEAR; } } if (n < 3) return; }
+    for (let i = 0; i < n; i++) { const x = PX[i], y = PY[i]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+    if (r < 0 || b < 0 || l > BW || t > BH) return;
+    const ya = max(0, ceil(t - 0.5)), yb = min(BH - 1, ceil(b - 0.5) - 1); if (ya > yb) return;
+    for (let y = ya; y <= yb; y++) { XL[y] = 1e9; XR[y] = -1e9; }
+    for (let i = 0, j = n - 1; i < n; j = i++) { let xa = PX[j], y0 = PY[j], xb = PX[i], y9 = PY[i]; if (y0 === y9) continue; if (y0 > y9) { let q = y0; y0 = y9; y9 = q; q = xa; xa = xb; xb = q; } const k = (xb - xa) / (y9 - y0), e = min(yb, ceil(y9 - 0.5) - 1); let y = max(ya, ceil(y0 - 0.5)), x = xa + (y + 0.5 - y0) * k; for (; y <= e; y++, x += k) { if (x < XL[y]) XL[y] = x; if (x > XR[y]) XR[y] = x; } }
+    // 1 / depth is flat across the screen, and so is where along u and v a pixel lies, once multiplied by the depth.
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, d = nx * ox + ny * oy + nz * oz; if (d === 0) return;
+    const A = nx / (F * d), B = -ny / (F * d), D = nz / d - A * CX - B * CY;
+    if (kind !== 7 && px < 9) { // small: one colour
+      let R = (CC[0] + CC[3] + CC[6] + CC[9]) * 256, G = (CC[1] + CC[4] + CC[7] + CC[10]) * 256, K = (CC[2] + CC[5] + CC[8] + CC[11]) * 256;
+      if (kind === 2) { const a = 0.5; R = R * (1 - a) + glassC[0] * 1024 * a; G = G * (1 - a) + glassC[1] * 1024 * a; K = K * (1 - a) + glassC[2] * 1024 * a; } else if (kind === 1) { const w = 0.85 + 0.3 * noise(floor(clock * 1.6 + seed * 0.37) + seed); R *= w; G *= w; K *= w; }
+      const col = 0xff000000 | LU[K > 4095 ? 4095 : K | 0] << 16 | LU[G > 4095 ? 4095 : G | 0] << 8 | LU[R > 4095 ? 4095 : R | 0];
+      for (let y = ya; y <= yb; y++) { const xa = max(0, ceil(XL[y] - 0.53)), xb = min(BW, ceil(XR[y] - 0.47)); let iz = D + B * (y + 0.5) + A * (xa + 0.5), k = y * W + xa; for (let x = xa; x < xb; x++, k++, iz += A) if (iz > ZZ[k]) { ZZ[k] = iz; PP[k] = col; } }
+      return;
+    }
+    const uA = ux / F, uB = -uy / F, uD = uz - uA * CX - uB * CY, uo = ux * ox + uy * oy + uz * oz, vA = vx / F, vB = -vy / F, vD = vz - vA * CX - vB * CY, vo = vx * ox + vy * oy + vz * oz, iu = 1 / su, iv = 1 / sv;
+    const r0 = CC[0], g0 = CC[1], b0 = CC[2], ru = CC[3] - r0, gu = CC[4] - g0, bU = CC[5] - b0, rv = CC[9] - r0, gv = CC[10] - g0, bV = CC[11] - b0, rw = CC[6] - CC[3] - rv, gw = CC[7] - CC[4] - gv, bw = CC[8] - CC[5] - bV;
+    const fine = unit((px - 9) / 9), E = 0.085, grit = LITE && px < 50 ? 0 : 0.2 * unit((px - 14) / 30), sx = (seed * 29) & 63, sy = (seed * 53) & 63;
+    for (let y = ya; y <= yb; y++) {
+      const xa = max(0, ceil(XL[y] - 0.53)), xb = min(BW, ceil(XR[y] - 0.47)), Y = y + 0.5; let iz = D + B * Y + A * (xa + 0.5), uq = uD + uB * Y + uA * (xa + 0.5), vq = vD + vB * Y + vA * (xa + 0.5), k = y * W + xa;
+      for (let x = xa; x < xb; x++, k++, iz += A, uq += uA, vq += vA) if (iz > ZZ[k]) {
+        const z = 1 / iz, u = uq * z - uo, v = vq * z - vo, fu = u * iu, fv = v * iv, fw = fu * fv; let tx = -1;
+        if (kind === 7) { if (fu < 0 || fv < 0 || fu >= 1 || fv >= 1) continue; tx = (((1 - fv) * tex.h | 0) * tex.w + (fu * tex.w | 0)) * 4; if (tex.d[tx + 3] < 0.5) continue; }
+        ZZ[k] = iz; let R = r0 + ru * fu + rv * fv + rw * fw, G = g0 + gu * fu + gv * fv + gw * fw, K = b0 + bU * fu + bV * fv + bw * fw, m = 1;
+        if (tx >= 0) { R *= tex.d[tx]; G *= tex.d[tx + 1]; K *= tex.d[tx + 2]; }
+        else if (kind === 1) { const q = grain(wu + u * 5 + clock * 2.6, wv + v * 2.4 + clock * 1.1) + grain(wv * 1.7 + v * 4 - clock * 1.5, wu + u * 2.1 + clock * 1.9); m = 0.92 + q * 0.55; if (q > 0.3) { const s = (q - 0.3) * 2.2; R += s * hr * 1.5 + s * 0.25 * r0; G += s * hg * 1.5 + s * 0.25 * g0; K += s * hb * 1.5 + s * 0.25 * b0; } }
+        else if (kind === 2 && fu > 0.17 && fu < 0.83 && fv > 0.17 && fv < 0.83) { const e = fu < 0.24 || fv > 0.76 || fu > 0.47 && fu < 0.53 ? 0.55 : 1 + 0.35 * (fu - fv); R = glassC[0] * e; G = glassC[1] * e; K = glassC[2] * e; }
+        else {
+          m = grit ? 1 + grit * grain(u * 9 + sx, v * 9 + sy) : 1;
+          if (kind === 3 && fine > 0.2) { const q = grain(u * 5 + sx, v * 5 + sy); m += fine * clamp(q * 2.4, -0.42, 0.34); }
+          else if (kind === 4) { const q = frac(v * 2 + seed * 0.25); m += fine * (q < 0.16 ? -0.3 : 0.1 * (q - 0.5)); }
+          else if (kind === 5) { const q = frac(u * 4); m += fine * (q < 0.14 ? -0.25 : 0); }
+          let e = 0; if (u < E) e += e0 * (1 - u / E); else if (su - u < E) e -= e0 * (1 - (su - u) / E); if (v < E) e += f0 * (1 - v / E); else if (sv - v < E) e -= f0 * (1 - (sv - v) / E); m += fine * e;
+        }
+        R *= m * 1024; G *= m * 1024; K *= m * 1024; PP[k] = 0xff000000 | LU[K > 4095 ? 4095 : K < 0 ? 0 : K | 0] << 16 | LU[G > 4095 ? 4095 : G < 0 ? 0 : G | 0] << 8 | LU[R > 4095 ? 4095 : R < 0 ? 0 : R | 0];
+      }
+    }
+  }
+
+  // ---- Light. One sun for everything, so a layer that turns changes its shade; a side turned away from it lies in the night. ----
+  let SUN = norm([-0.5, 0.62, -0.6]);
+  const DAYC = [1.72, 1.58, 1.3], LOWC = [2.1, 1, 0.38], SKYC = [0.42, 0.52, 0.74], DUSK = [0.5, 0.38, 0.56], NIGHT = [0.085, 0.13, 0.3];
+  // The light on ground whose up direction makes this angle (its sine) with the sun: { sun, sky, lamps lit }
+  function hour(s) { const d = unit((s + 0.06) / 0.16), w = unit((s - 0.02) / 0.42), q = unit((s + 0.22) / 0.34), dy = unit((s - 0.02) / 0.3); return { e: asin(clamp(s, -1, 1)), sun: [0, 1, 2].map(i => lerp(LOWC[i], DAYC[i], w) * d), sky: [0, 1, 2].map(i => lerp(NIGHT[i], lerp(DUSK[i], SKYC[i], dy), q)), lit: 1 - unit((s + 0.02) / 0.16) }; }
+
+  // ---- The blocks. Each side of the solved world is one land of 48 x 48 blocks, cut into nine; rivers, canals and streets always
+  // leave a tile in the middle of its edge, so any two tiles that carry one can meet. ----
+  const N = 16, HALF = 8, GAP = 1.3, S = N + GAP, HT = 22, LOW = 3, W3 = 48;
+  const MATS = [[black, 0, 0]], M = {}; // colour, kind (1 water, 2 window, 3 leaves, 4 courses, 5 planks, 6 glows), how much its tone wanders
+  const mat = (name, col, kind = 0, wander = 0.14) => { M[name] = MATS.length; MATS.push([hex3(col), kind, wander]); };
+  mat('water', '#2f9fc4', 1, 0.05); mat('sea', '#1f7fc0', 1, 0.06); mat('fall', '#a9e4f2', 1, 0.05);
+  mat('grass', '#6a9f45', 0, 0.2); mat('grass2', '#8db64c', 0, 0.2); mat('moss', '#4d8142', 0, 0.2); mat('soil', '#7a5234', 0, 0.2); mat('soil2', '#5d3d29', 0, 0.2); mat('rock', '#8b8a8c', 0, 0.18); mat('rock2', '#6d6b78', 0, 0.18);
+  mat('trunk', '#7d5535', 5, 0.15); mat('leaf', '#3c8445', 3, 0.3); mat('leaf2', '#649f45', 3, 0.3); mat('leaf3', '#1f7040', 3, 0.28); mat('leafY', '#a3b548', 3, 0.25); mat('pine', '#22604a', 3, 0.25); mat('pink', '#f07ab0', 3, 0.2); mat('redf', '#f0503c', 3, 0.15);
+  mat('gold1', '#d9ae4c', 0, 0.18); mat('gold2', '#c7963c', 0, 0.18); mat('dry', '#e6c566', 0, 0.16); mat('acacia', '#8a9c34', 3, 0.25); mat('kopje', '#c07c4c', 0, 0.18); mat('path', '#c99a62', 0, 0.14);
+  mat('sand', '#f0d79a', 0, 0.1); mat('snow', '#f4f8ff', 0, 0.06); mat('cliff', '#a08fae', 0, 0.2); mat('cliff2', '#85769c', 0, 0.2);
+  mat('pave', '#c9c4ba', 0, 0.1); mat('pave2', '#b5aea4', 0, 0.1); mat('road', '#565a66', 0, 0.06); mat('dash', '#f3efe2', 0, 0.04); mat('quay', '#a5a7a8', 0, 0.12); mat('stone', '#d3c6ab', 4, 0.12);
+  mat('cream', '#efe3c8', 0, 0.06); mat('creamW', '#efe3c8', 2, 0.06); mat('brick', '#c2664a', 4, 0.12); mat('brickW', '#c2664a', 2, 0.08); mat('blue', '#7fa8c9', 0, 0.07); mat('blueW', '#7fa8c9', 2, 0.07); mat('slate', '#8e93a6', 0, 0.07); mat('slateW', '#8e93a6', 2, 0.07); mat('mint', '#a5d0bd', 0, 0.06); mat('mintW', '#a5d0bd', 2, 0.06); mat('ochre', '#e4a94e', 0, 0.07); mat('ochreW', '#e4a94e', 2, 0.07); mat('rose', '#e8a79a', 0, 0.06); mat('roseW', '#e8a79a', 2, 0.06);
+  mat('roofG', '#7d828e', 0, 0.1); mat('terra', '#d2603a', 4, 0.2); mat('terra2', '#b94c33', 4, 0.2); mat('wood', '#a8753f', 5, 0.14); mat('steel', '#dfe4ea', 0, 0.05); mat('craneY', '#f2b21e', 0, 0.05); mat('boxR', '#d8433a', 5, 0.06); mat('boxB', '#2f74c8', 5, 0.06); mat('boxG', '#34a06a', 5, 0.06); mat('boxY', '#f0b93a', 5, 0.06); mat('hullR', '#b8342e', 0, 0.05); mat('hullN', '#2b3a58', 0, 0.06); mat('lampL', '#ffd98a', 6, 0);
+  mat('gold', '#f2b632', 0, 0.06); mat('gold3', '#c98a1e', 0, 0.06); mat('amber', '#ff9a2e', 6, 0.05); mat('amber2', '#ffc45e', 6, 0.05); mat('core', '#434a60', 0, 0.3); mat('brass', '#d18c38', 0, 0.08); mat('dieR', '#e02a22', 0, 0.05); mat('dieD', '#b01a1c', 0, 0.05); mat('pip', '#fff6e6', 0, 0.02); mat('bulb', '#8dffa8', 6, 0);
+  mat('ele', '#8f93a8', 0, 0.05); mat('ele2', '#7b7f96', 0, 0.05); mat('ivory', '#fff3d8', 0, 0); mat('dark', '#1c1a22', 0, 0); mat('gir', '#f0bf5a', 0, 0.04); mat('girS', '#a8632c', 0, 0.05); mat('zebW', '#f6f3ec', 0, 0.02); mat('zebB', '#26242c', 0, 0.02); mat('deer', '#c98a4e', 0, 0.04); mat('deer2', '#f0dcb4', 0, 0.02); mat('bird', '#ffffff', 0, 0.02); mat('bird2', '#ff8fa8', 0, 0.03); mat('beak', '#f59a22', 0, 0); mat('frog', '#8ed13c', 0, 0.03); mat('frog2', '#f2f0b8', 0, 0); mat('cloud', '#ffffff', 0, 0.02); mat('tyre', '#22242c', 0, 0); mat('carA', '#f4c430', 0, 0); mat('carB', '#3f8fd8', 0, 0); mat('carC', '#f2f2ee', 0, 0); mat('pane', '#3b5a78', 0, 0); mat('head', '#fff2c0', 6, 0); mat('blade', '#9fd04e', 0, 0.15);
+
+  const LANDS = list(6, () => new Uint8Array(W3 * W3 * HT));
+  const DU = d => ((d >> 1) + 1) % 3, DV = d => ((d >> 1) + 2) % 3;
+  const wave = (x, y, s) => { const X = floor(x), Y = floor(y), a = soft(x - X), b = soft(y - Y), n = (i, j) => noise((X + i) * 12.9 + (Y + j) * 78.2 + s * 37.7); return lerp(lerp(n(0, 0), n(1, 0), a), lerp(n(0, 1), n(1, 1), a), b); };
+  // A pen for one side: put(p, q, w, what) with p and q the two world axes named for that land. Nothing crosses a tile's edge.
+  function pen(d, swap) {
+    const A = LANDS[d]; let bx = 0, by = 0, B = false;
+    const at = (p, q, w) => (w + LOW) * W3 * W3 + (swap ? p * W3 + q : q * W3 + p);
+    const me = { put(p, q, w, m, over = true) { if (p < 0 || q < 0 || p > 47 || q > 47 || w < -LOW || w >= HT - LOW || B && (p >> 4 !== bx || q >> 4 !== by)) return; const i = at(p, q, w); if (over || !A[i]) A[i] = m; }, get: (p, q, w) => p < 0 || q < 0 || p > 47 || q > 47 || w >= HT - LOW ? 0 : A[at(p, q, w)],
+      keep(p, q) { B = p !== undefined; bx = p >> 4; by = q >> 4; }, box(p0, q0, w0, a, b, h, m) { for (let p = p0; p < p0 + a; p++) for (let q = q0; q < q0 + b; q++) for (let w = w0; w < w0 + h; w++) me.put(p, q, w, typeof m === 'function' ? m(p, q, w) : m); },
+      ground(h, top, deep1) { for (let p = 0; p < 48; p++) for (let q = 0; q < 48; q++) { const k = h(p, q); for (let w = -LOW; w < k; w++) me.put(p, q, w, w === k - 1 ? top(p, q, k) : deep1); } },
+      wet(p, q, m = M.water, lvl = -1) { for (let w = lvl; w < HT - LOW; w++) me.put(p, q, w, 0); me.put(p, q, lvl - 1, m); }, top(p, q) { let w = HT - LOW - 1; while (w >= -LOW && !me.get(p, q, w)) w--; return w + 1; } };
+    return me;
+  }
+  // Things that stand on the ground.
+  const crownOf = (G, p, q, w, r, h, m, s = 0) => { const R = ceil(r); for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let k = 0; k < h; k++) { const y = (k + 0.5) / h * 2 - 1, e = (a * a + b * b) / (r * r) + y * y * 0.8; if (e < 1 - 0.22 * noise(a * 3.1 + b * 7.7 + k * 5.3 + p + s)) G.put(p + a, q + b, w + k, typeof m === 'function' ? m(a, b, k) : m, false); } };
+  function tree(G, p, q, kind, s) {
+    G.keep(p, q); const g = G.top(p, q), n = noise(s), t = (h, m = M.trunk) => { for (let w = 0; w < h; w++) G.put(p, q, g + w, m); };
+    if (kind === 'broad') { const h = 2 + floor(n * 3), m = [M.leaf, M.leaf2, M.leaf3][floor(noise(s + 1) * 3)], f = noise(s + 2) > 0.84; t(h + 2); crownOf(G, p, q, g + h, 2.5 + 0.6 * noise(s + 3), 4, (a, b, k) => f && noise(a * 5 + b * 11 + k * 3 + s) > 0.72 ? M.pink : noise(a + b * 3 + k * 7 + s) > 0.72 ? M.leaf2 : m, s); }
+    if (kind === 'tall') { const h = 6 + floor(n * 3); t(h + 1); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) G.put(p + a, q + b, g, M.trunk); crownOf(G, p, q, g + h, 3.4, 3, (a, b, k) => k === 2 ? M.leaf2 : M.leaf3, s); crownOf(G, p + 1, q - 1, g + h - 3, 1.7, 2, M.leaf, s + 4); }
+    if (kind === 'palm') { const h = 4 + floor(n * 3); t(h); G.put(p, q, g + h, M.leaf2); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { G.put(p + a, q + b, g + h, M.leaf2); G.put(p + 2 * a, q + 2 * b, g + h, M.leafY); G.put(p + 3 * a, q + 3 * b, g + h - 1, M.leaf2); G.put(p + a + b, q + b + a, g + h - 1, M.leaf); } }
+    if (kind === 'flat') { const h = 3 + floor(n * 2); t(h); G.put(p + 1, q, g + h - 1, M.trunk); crownOf(G, p, q, g + h, 3.3, 2, M.acacia, s); crownOf(G, p + 1, q + 1, g + h + 1, 1.9, 1.6, M.leafY, s); }
+    if (kind === 'pine') { const h = 5 + floor(n * 3); t(1); for (let w = 1; w < h; w++) { const r = (h - w) * 0.42 + (w % 2 ? 0.7 : 0); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (hypot(a, b) <= r) G.put(p + a, q + b, g + w, g > 5 && w > h - 3 ? M.snow : M.pine); } }
+    if (kind === 'bush') crownOf(G, p, q, g, 1.5, 1.6, noise(s + 1) > 0.6 ? M.leafY : M.leaf2, s);
+    if (kind === 'round') { t(2); crownOf(G, p, q, g + 2, 1.7, 2.4, noise(s) > 0.75 ? M.pink : M.leaf2, s); }
+    G.keep();
+  }
+  const WALLS = [['cream', 'creamW'], ['brick', 'brickW'], ['blue', 'blueW'], ['slate', 'slateW'], ['mint', 'mintW'], ['ochre', 'ochreW'], ['rose', 'roseW']].map(a => a.map(k => M[k]));
+  function house(G, p, q, a, b, h, style, s, base = 0) {
+    const [wall, win] = WALLS[style]; G.box(p, q, base, a, b, h, (x, y, w) => { const i = x === p || x === p + a - 1 ? y - q : x - p, edge = (x === p || x === p + a - 1) && (y === q || y === q + b - 1); return !edge && w > base && (w - base) % 2 === 1 && w < base + h - 1 && (i % 2 === 1 || a < 4) ? win : w === base ? M.stone : wall; });
+  }
+  function tower(G, p, q, a, b, h, style, s) {
+    house(G, p, q, a, b, h, style, s); const r = noise(s + 9), t = h; for (let x = p; x < p + a; x++) for (let y = q; y < q + b; y++) G.put(x, y, t - 1, x === p || y === q || x === p + a - 1 || y === q + b - 1 ? WALLS[style][0] : M.roofG);
+    if (r < 0.3) { for (let x = p; x < p + a; x++) for (let y = q; y < q + b; y++) if (noise(x * 7 + y * 3 + s) > 0.4) G.put(x, y, t, M.leaf2); G.put(p + 1, q + 1, t, M.trunk); crownOf(G, p + 1, q + 1, t + 1, 1.4, 2, M.leaf2, s); }
+    else if (r < 0.6) { G.box(p + 1, q + 1, t, a - 2, b - 2, 2, M.steel); } else if (r < 0.8) { G.put(p + 1, q + 1, t, M.steel); G.put(p + 2, q + 2, t, M.wood); G.put(p + 2, q + 2, t + 1, M.wood); } else { house(G, p + 1, q + 1, a - 2, b - 2, 4, style, s, t); G.put(p + 2, q + 2, t + 4, M.steel); G.put(p + 2, q + 2, t + 5, M.steel); G.put(p + 2, q + 2, t + 6, M.lampL); }
+  }
+  function cottage(G, p, q, a, b, h, style, along, s) { // a gable roof of stepped tiles
+    house(G, p, q, a, b, h, style, s); const m = noise(s) > 0.5 ? M.terra : M.terra2, d = along ? b : a; for (let k = 0; k * 2 < d; k++) for (let x = p; x < p + a; x++) for (let y = q; y < q + b; y++) { const i = along ? y - q : x - p; if (i >= k && i < d - k) G.put(x, y, h + k, m); } if (noise(s + 3) > 0.5) { G.put(p + 1, q + 1, h + 1, M.brick); G.put(p + 1, q + 1, h + 2, M.brick); }
+  }
+  const inTile = x => x & 15, street = x => inTile(x) > 5 && inTile(x) < 10, paint3 = (a, b) => (p, q) => noise(p * 3.3 + q * 9.1) > 0.5 ? a : b;
+  const BUILD = [
+    // +x, the savanna (z, y): a river out of the jungle fills a water hole
+    () => { const G = pen(0, true), wetAt = (z, y) => z < 22 && abs(y - 23.5 - 1.6 * sin(z / 16 * tau)) < 2 || hypot(z - 25, (y - 24) * 1.15) < 6.6; G.ground((z, y) => hypot(z - 40, y - 8) < 5.5 ? floor(max(0, 6.6 - hypot(z - 40, y - 8) * 1.1 + wave(z / 2, y / 2, 3) * 2)) : 0, (z, y, k) => k > 0 ? M.kopje : wave(z / 7, y / 7, 1) > 0.62 ? M.path : paint3(M.gold1, M.dry)(z, y), M.soil);
+      for (let z = 0; z < 48; z++) for (let y = 0; y < 48; y++) if (wetAt(z, y)) G.wet(z, y); else if (wetAt(z + 1, y) || wetAt(z - 1, y) || wetAt(z, y + 1) || wetAt(z, y - 1)) G.put(z, y, -1, M.grass2);
+      for (let i = 0, n = 0; i < 90 && n < 15; i++) { const z = floor(noise(i + 11) * 48), y = floor(noise(i + 91) * 48); if (wetAt(z, y) || wetAt(z + 2, y) || wetAt(z, y + 2) || G.top(z, y) || inTile(z) < 3 || inTile(z) > 12 || inTile(y) < 3 || inTile(y) > 12) continue; tree(G, z, y, i % 4 ? 'flat' : 'bush', i + 5); n++; } for (let i = 0; i < 70; i++) { const z = floor(noise(i + 211) * 48), y = floor(noise(i + 291) * 48); if (!G.top(z, y) && !wetAt(z, y)) G.put(z, y, 0, i % 5 ? M.dry : M.kopje); } },
+    // -x, the highlands (z, y): a spring, a fall, and the river down to the jungle
+    () => { const G = pen(1, true), h = (z, y) => { const e = min(47 - z, y + 1, 48 - y) / 7, a = unit((z - 15) / 14 + 0.5 * wave(z / 6, y / 6, 7) - 0.15); return floor(min(1, e + 0.15) * (a * 9 + 2 * wave(z / 4, y / 4, 8)) * (z > 15 ? 1 : 0.35)); }, river = (z, y) => abs(y - 23.5 - (z < 16 ? 1.6 * sin(z / 16 * tau) : 0)) < 2;
+      G.ground(h, (z, y, k) => k > 7 ? M.snow : k > 3 ? noise(z * 3 + y) > 0.5 ? M.cliff : M.cliff2 : noise(z * 5 + y * 3) > 0.35 ? M.grass : M.moss, M.cliff); for (let z = 0; z < 48; z++) for (let y = 0; y < 48; y++) for (let w = 0; w < 12; w++) if (G.get(z, y, w) === M.cliff && (w + floor(wave(z / 5, y / 5, 2) * 2)) % 3 === 0) G.put(z, y, w, M.cliff2);
+      for (let z = 0; z < 42; z++) for (let y = 0; y < 48; y++) if (river(z, y)) { if (z < 27) G.wet(z, y); else if (z === 27) { G.wet(z, y); for (let w = -2; w < 8; w++) G.put(z, y, w, M.fall); } else { for (let w = 0; w < 8; w++) G.put(z, y, w, M.cliff); G.wet(z, y, M.water, 7); } } else if (z > 27 && z < 42 && (river(z, y - 1) || river(z, y + 1))) { for (let w = 0; w < 8; w++) G.put(z, y, w, M.cliff); G.put(z, y, 7, M.snow); }
+      for (let i = 0, n = 0; i < 160 && n < 30; i++) { const z = floor(noise(i + 311) * 48), y = floor(noise(i + 391) * 48); if (river(z, y) || river(z, y + 2) || river(z, y - 2) || inTile(z) < 2 || inTile(z) > 13 || inTile(y) < 2 || inTile(y) > 13) continue; tree(G, z, y, 'pine', i); n++; } },
+    // +y, the city (x, z): streets, towers, and the canal
+    () => { const G = pen(2, true); G.ground(() => 0, (x, z) => { const a = street(x) && (x < 16 || x > 31), b = street(z) && (x < 16 || x > 31); return a || b ? a && !b && (inTile(x) === 7 && inTile(z) % 3 === 0) || b && !a && (inTile(z) === 7 && inTile(x) % 3 === 0) ? M.dash : !(a && b) && (a && (inTile(z) === 5 || inTile(z) === 10) && x % 2 || b && (inTile(x) === 5 || inTile(x) === 10) && z % 2) ? M.dash : M.road : paint3(M.pave, M.pave2)(x, z); }, M.soil2);
+      for (let z = 0; z < 48; z++) for (let x = 22; x < 26; x++) { G.wet(x, z); } for (let z = 0; z < 48; z++) for (const x of [21, 26]) { G.put(x, z, -1, M.stone); if (z >> 4 !== 1 && inTile(z) % 5 === 2) G.put(x, z, 0, M.stone); } for (const z0 of [7, 23, 39]) for (let x = 20; x < 28; x++) for (let z = z0; z < z0 + 2; z++) { G.put(x, z, x > 21 && x < 26 ? 0 : -1, M.stone); if (x === 21 || x === 26) G.put(x, z, 0, M.stone); }
+      for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const x0 = i * 16, z0 = k * 16, s = i * 31 + k * 7; if (i === 1) { for (const [x, d] of [[17, 0], [28, 1]]) for (const [z, l] of [[1, 5], [6, 4], [10, 5]]) { const n = s + z + d * 50; G.keep(x, z0 + z); const h = 4 + 2 * floor(noise(n) * 2.6); house(G, x, z0 + z, 3, l, h, floor(noise(n + 2) * 7), n); G.box(x, z0 + z, h, 3, l, 1, noise(n + 4) > 0.5 ? M.terra : M.roofG); G.keep(); } if (k !== 1) for (const z of [3, 13]) { tree(G, 20, z0 + z, 'round', s + z); tree(G, 27, z0 + z, 'round', s + z + 3); } continue; }
+        for (const [a, b] of [[0, 0], [10, 0], [0, 10], [10, 10]]) { const n = s * 3 + a * 2 + b, x = x0 + a, z = z0 + b; if (i === 2 && k === 2 && !a) { if (b) continue; G.keep(x, z); house(G, 33, 33, 3, 4, 3, 6, 3); G.box(33, 33, 3, 3, 4, 1, M.terra); for (let j = 0; j < 4; j++) G.put(36, 33 + j, 2, j % 2 ? M.snow : M.boxR); G.keep(); continue; } G.keep(x, z); if (noise(n + 40) < 0.2) { G.box(x, z, -1, 6, 6, 1, M.grass2); G.keep(); tree(G, x + 2, z + 2, 'broad', n + 1); tree(G, x + 4, z + 4, 'round', n + 2); continue; } const c = 1 - hypot(x - 21, z - 21) / 42; tower(G, x + (a ? 0 : 1), z + (b ? 0 : 1), 5, 5, 4 + 2 * floor((noise(n) * 0.75 + 0.4 * c) * 3.7), floor(noise(n + 7) * 7), n); G.keep(); } } },
+    // -y, the old town (x, z): red roofs along the canal
+    () => { const G = pen(3, true); G.ground(() => 0, (x, z) => noise(x * 5 + z * 3) > 0.45 ? M.stone : M.pave2, M.soil); for (let z = 0; z < 48; z++) for (let x = 22; x < 26; x++) G.wet(x, z); for (const z0 of [7, 23, 39]) for (let x = 20; x < 28; x++) for (let z = z0; z < z0 + 2; z++) { G.put(x, z, x > 21 && x < 26 ? 0 : -1, M.brick); if (x === 21 || x === 26) G.put(x, z, 0, M.brick); }
+      for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const s = i * 17 + k * 41, x0 = i * 16, z0 = k * 16; if (i === 1) { for (const x of [16, 27]) for (const [z, l] of [[0, 7], [9, 7]]) { G.keep(x, z0 + z); cottage(G, x, z0 + z, 5, l, 3 + floor(noise(s + z + x) * 3), [0, 5, 6, 1][floor(noise(s + z * 3 + x) * 4)], false, s + z + x); G.keep(); } continue; }
+        if (i === 2 && k === 1) { G.keep(x0, z0); G.box(x0 + 1, z0 + 1, 0, 5, 5, 12, (x, z, w) => w > 8 && w < 11 && (x - x0 - 1) % 2 && (z - z0 - 1) % 2 === 0 ? M.creamW : w === 11 || w === 7 ? M.stone : M.cream); for (let j = 0; j < 4; j++) G.box(x0 + 1 + j, z0 + 1 + j, 12 + j, 5 - 2 * j, 5 - 2 * j, 1, M.terra2); G.box(x0 + 10, z0 + 7, 0, 4, 4, 1, M.stone); G.box(x0 + 11, z0 + 8, 0, 2, 2, 1, M.water); G.put(x0 + 11, z0 + 8, 1, M.stone); G.keep(); cottage(G, x0 + 9, z0, 7, 5, 4, 5, false, 8); tree(G, x0 + 3, z0 + 12, 'round', 5); tree(G, x0 + 13, z0 + 13, 'round', 55); continue; }
+        for (const [a, b, w, d] of [[0, 0, 7, 6], [9, 0, 7, 6], [0, 9, 6, 7], [9, 8, 7, 5]]) { const n = s + a * 3 + b * 5; G.keep(x0 + a, z0 + b); cottage(G, x0 + a, z0 + b, w, d, 3 + floor(noise(n) * 3), [0, 5, 6, 1, 0][floor(noise(n + 1) * 5)], w < d ? false : true, n); G.keep(); } tree(G, x0 + 12, z0 + 14, 'round', s); } },
+    // +z, the harbour (x, y): the canal runs out between the quays into the sea
+    () => { const G = pen(4, false), land = (x, y) => y >= 34 || y < 7 + 2 * wave(x / 5, 0, 4) || hypot(x - 24, y - 24) < 4.6; G.ground(() => 0, (x, y) => y >= 34 ? noise(x + y * 7) > 0.5 ? M.quay : M.pave2 : hypot(x - 24, y - 24) < 4.6 ? M.grass : M.sand, M.rock2); for (let x = 0; x < 48; x++) for (let y = 0; y < 48; y++) if (!land(x, y) || x > 21 && x < 26 && !(y > 12 && y < 30)) G.wet(x, y, M.sea);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const h = 1 + floor(noise(i * 3 + j * 11) * 4); for (let k = 0; k < h; k++) G.box(1 + i * 3 + (i > 1 ? 2 : 0), 35 + j * 4, k * 2, 2, 3, 2, [M.boxR, M.boxB, M.boxG, M.boxY][floor(noise(i + j * 5 + k * 3) * 4)]); }
+      const cr = (x, y) => { for (const [a, b] of [[0, 0], [5, 0], [0, 4], [5, 4]]) G.box(x + a, y + b, 0, 1, 1, 9, M.craneY); G.box(x, y, 8, 6, 5, 1, M.craneY); G.box(x + 2, y - 7, 9, 2, 14, 1, M.craneY); G.box(x + 2, y + 3, 10, 2, 3, 2, M.steel); G.box(x + 2, y - 6, 5, 2, 2, 1, M.boxR); G.put(x + 2, y - 6, 8, M.steel); G.put(x + 2, y - 6, 7, M.steel); G.put(x + 2, y - 6, 6, M.steel); }; G.keep(33, 35); cr(39, 39); G.keep(); G.keep(20, 40); G.keep(); cottage(G, 33, 42, 5, 5, 4, 1, true, 3); house(G, 17, 41, 4, 6, 6, 3, 4); house(G, 27, 40, 4, 7, 4, 1, 6); G.box(27, 40, 4, 4, 7, 1, M.roofG);
+      G.keep(1, 17); for (let y = 0; y < 13; y++) { const w = y > 10 ? 1 : y > 9 ? 2 : 3; G.box(8 - w, 18 + y, -1, 2 * w, 1, 2, M.hullN); G.box(8 - w, 18 + y, 1, 2 * w, 1, 1, y < 4 ? M.hullN : M.hullR); } house(G, 6, 18, 4, 3, 5, 0, 3, 2); for (let i = 0; i < 3; i++) G.box(6, 22 + i * 2, 2, 4, 2, 1 + i % 2, [M.boxB, M.boxY, M.boxG][i]); G.keep();
+      G.keep(24, 24); G.box(23, 23, 0, 3, 3, 9, (x, y, w) => w % 4 < 2 ? M.boxR : M.snow); G.put(24, 24, 9, M.lampL); G.put(23, 23, 9, M.steel); G.put(25, 25, 9, M.steel); G.put(23, 25, 9, M.steel); G.put(25, 23, 9, M.steel); G.box(23, 23, 10, 3, 3, 1, M.boxR); G.put(21, 26, 0, M.leaf2); G.put(27, 22, 0, M.leaf2); G.keep();
+      for (const [x, y] of [[36, 20], [42, 26]]) { G.box(x, y, -1, 2, 5, 1, M.steel); G.box(x, y + 1, 0, 2, 3, 1, M.wood); for (let w = 1; w < 8; w++) { G.put(x, y + 2, w, M.wood); for (let k = 1; k < 5 - w * 0.6; k++) G.put(x, y + 2 - k, w, M.snow); } } for (const [x, y] of [[3, 3], [11, 4], [18, 3], [29, 3], [36, 4], [44, 3]]) tree(G, x, y, 'palm', x); for (let i = 0; i < 4; i++) { G.put(5 + i * 9 + (i > 1 ? 4 : 0), 5, 0, M.boxR); G.put(6 + i * 9 + (i > 1 ? 4 : 0), 5, 0, M.snow); } },
+    // -z, the jungle (x, y): four rivers run out from under the lens in its middle
+    () => { const G = pen(5, false), off = (a, b) => abs(b - 23.5 - 1.7 * sin(inTile(a) / 16 * tau)) < 2, river = (x, y) => (y < 16 || y > 31) && off(y, x) || (x < 16 || x > 31) && off(x, y), near = (x, y, r) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (river(x + a, y + b)) return true; return false; }, clear = (x, y) => x > 26 && x < 32 && y > 33 && y < 46;
+      G.ground((x, y) => near(x, y, 2) || clear(x, y) || x >> 4 === 1 && y >> 4 === 1 ? 0 : floor(2.6 * wave(x / 6, y / 6, 5)) * (min(x, y, 47 - x, 47 - y) > 1 ? 1 : 0), (x, y) => near(x, y, 1) ? M.sand : clear(x, y) ? M.grass2 : noise(x * 3 + y * 5) > 0.5 ? M.grass : M.moss, M.soil); for (let x = 0; x < 48; x++) for (let y = 0; y < 48; y++) if (river(x, y)) G.wet(x, y);
+      for (let i = 0, n = 0; i < 700 && n < 66; i++) { const x = floor(noise(i + 511) * 48), y = floor(noise(i + 1391) * 48), a = inTile(x), b = inTile(y); if (near(x, y, 2) || clear(x, y) || x >> 4 === 1 && y >> 4 === 1 || a < 2 || a > 13 || b < 2 || b > 13 || G.get(x, y, G.top(x, y) - 1) === M.trunk || G.get(x, y, 3) || G.get(x + 1, y, 3) || G.get(x - 1, y, 3)) continue; tree(G, x, y, i % 7 === 0 ? 'tall' : i % 7 === 1 ? 'palm' : i % 7 === 5 ? 'bush' : 'broad', i); n++; }
+      for (let i = 0; i < 60; i++) { const x = floor(noise(i + 611) * 48), y = floor(noise(i + 691) * 48); if (near(x, y, 0) || x >> 4 === 1 && y >> 4 === 1 || G.top(x, y) > 2) continue; G.put(x, y, G.top(x, y), i % 3 ? M.leaf2 : M.pink); }
+      // The lens: a gold ring and a dome of amber glass.
+      G.keep(24, 24); for (let x = 16; x < 32; x++) for (let y = 16; y < 32; y++) { const r = hypot(x - 23.5, y - 23.5); if (r >= 7.9) { G.put(x, y, -1, M.stone); continue; } for (let w = -1; w < 5; w++) { if (r > 5.6) { if (w < (r > 6.8 ? 1 : 2)) G.put(x, y, w, r > 6.8 ? M.gold3 : M.gold); } else if (w < 3.4 * sqrt(max(0, 1 - (r / 5.8) ** 2)) + 0.4) G.put(x, y, w, r < 2.6 ? M.amber2 : M.amber); } } G.keep(); }
   ];
-  const RED = 2, GUARD = [0, 1, 3, 4];
-  const green = '#1E7A3A', gold = '#F2C230', warm = '#fff0c8', ink = '#04120a', vio = '#7a3cc8', vioH = '#c8a0ff';
-  const stone = '#4f9a80';
-  const markAt = (x, y, z, i) => [x + z * (i - 2) * 22, y + z * 82];
-  const emblemAt = (x, y, z) => [x - 2 * z, y - 34 * z];
-  // The key's cube grid: fourteen small squares (key units, centred on the key's anchor); the last stays dark.
-  const SQ = [[62, 118], [78, 118], [62, 134], [78, 134], [94, 134], [62, 150], [78, 150], [146, 118], [162, 118], [162, 134], [178, 118], [178, 134], [146, 150], [178, 150]]
-    .map(([x, y]) => [x + 6.5 - 120, y + 6.5 - 106]);
-  const DARK = 13;
+
+  // ---- A piece: its blocks as faces, and for every corner how high the horizon stands all round, so the sun can move. ----
+  const BINS = 8;
+  function builder() { const q = [[], [], [], [], [], []]; return { q, push: (d, o) => q[d].push(o) }; }
+  function pack(q, tiles, walls = false) {
+    const n = q.reduce((s, a) => s + a.length, 0), P = new Float32Array(n * 3), D = new Float32Array(n * 2), I = new Uint8Array(n * 4), O = new Uint8Array(n * 5), H1 = new Uint8Array(n * BINS), H4 = new Uint8Array(n * BINS * 4), at = []; let i = 0;
+    q.forEach((a, d) => { at.push(i); for (const o of a) { P.set(o.p, i * 3); D[i * 2] = o.su; D[i * 2 + 1] = o.sv; I.set([o.m, o.s, o.t, 0], i * 4); if (o.ao) { O.set([...o.ao, (o.ao[0] + o.ao[1] + o.ao[2] + o.ao[3]) / 4], i * 5); H4.set(o.h, i * BINS * 4); for (let b = 0; b < BINS; b++) H1[i * BINS + b] = (o.h[b] + o.h[b + BINS] + o.h[b + 2 * BINS] + o.h[b + 3 * BINS]) / 4; } else O.fill(220, i * 5, i * 5 + 5); i++; } }); at.push(i);
+    return { n, P, D, I, O, H1, H4, at, tiles, walls };
+  }
+  const STEPS = [0.6, 1.4, 2.3, 3.4, 4.8, 6.6, 9, 12];
+  function tileFaces(out, d, get, ti, edge) { // get(u, v, w): the block there; edge: which of its four sides are the cube's own edge
+    const a = d >> 1, s = d & 1 ? -1 : 1, U = DU(d), V = DV(d), top = new Int8Array(N * N).fill(-LOW); for (let u = 0; u < N; u++) for (let v = 0; v < N; v++) for (let w = HT - LOW - 1; w >= -LOW; w--) if (get(u, v, w)) { top[u * N + v] = w + 1; break; }
+    const sides4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], ends = [U * 2, U * 2 + 1, V * 2, V * 2 + 1];
+    const corner = (pu, pv, pw, nu, nv, h, o) => { let open1 = 0, cnt = 0; const cu0 = floor(pu), cv0 = floor(pv), lid = cu0 >= 0 && cv0 >= 0 && cu0 < N && cv0 < N && top[cu0 * N + cv0] > pw + 0.01; for (let b = 0; b < BINS; b++) { const an = b * tau / BINS, du = cos(an), dv = sin(an); let m = lid ? 1.25 : 0; for (const t of STEPS) { const cu = floor(pu + du * t), cv = floor(pv + dv * t); if (cu < 0 || cv < 0 || cu >= N || cv >= N) break; const k = top[cu * N + cv] - pw; if (k > 0) m = max(m, atan2(k, t)); } h[o + b] = min(255, m / (PI / 2) * 255); if (!nu && !nv || du * nu + dv * nv > -0.1) { open1 += 1 - sin(m); cnt++; } } return 255 * (0.2 + 0.8 * open1 / cnt); };
+    const emit = (dir, u, v, w, m) => { // dir: a side of the piece
+      const c = [0, 0, 0]; c[U] = u - HALF; c[V] = v - HALF; c[a] = s > 0 ? HALF + w : -HALF - w - 1; const da = dir >> 1, n = dir & 1 ? -1 : 1, p = [...c]; if (n > 0) p[da] += 1;
+      const A = (da + 1) % 3, B = (da + 2) % 3, h = new Uint8Array(BINS * 4), ao = [], nn = da === a ? [0, 0] : da === U ? [n, 0] : [0, n];
+      for (let k = 0; k < 4; k++) { const q = [...p]; if (k === 1 || k === 2) q[A] += 1; if (k > 1) q[B] += 1; const cu = u + 0.5, cv = v + 0.5, cw = w + 0.5; let pu = q[U] + HALF, pv = q[V] + HALF, pw = s > 0 ? q[a] - HALF : -q[a] - HALF; pu += (cu - pu) * 0.3 + nn[0] * 0.55; pv += (cv - pv) * 0.3 + nn[1] * 0.55; if (da !== a) pw += (cw - pw) * 0.3; let o = corner(pu, pv, pw + 0.02, nn[0], nn[1], h, k * BINS); if (da !== a) { const gu = floor(pu), gv = floor(pv), g = gu < 0 || gv < 0 || gu >= N || gv >= N ? pw - 1 : top[gu * N + gv]; o *= 0.62 + 0.38 * unit((pw - g) / 3.5); } else if (n !== s) o *= 0.45; ao.push(o); }
+      out.push(dir, { p, su: 1, sv: 1, m, s: floor(noise(u * 7.3 + v * 3.1 + w * 11.7 + d * 5) * 256), t: ti, ao, h });
+    };
+    for (let u = 0; u < N; u++) for (let v = 0; v < N; v++) for (let w = -LOW; w < HT - LOW; w++) { const m = get(u, v, w); if (!m) continue; const wet = MATS[m][1] === 1;
+      if (!get(u, v, w + 1) && !(wet && w < 0 && (u === 0 && edge[1] || u === N - 1 && edge[0] || v === 0 && edge[3] || v === N - 1 && edge[2]))) emit(a * 2 + (s > 0 ? 0 : 1), u, v, w, m);
+      if (w > 0 && !get(u, v, w - 1)) emit(a * 2 + (s > 0 ? 1 : 0), u, v, w, m);
+      sides4.forEach(([x, y], k) => { const nu = u + x, nv = v + y, over = nu < 0 || nv < 0 || nu >= N || nv >= N; if (over ? w < 0 && edge[k] : get(nu, nv, w)) return; if (wet && w < 0 && !over) return; emit(ends[k], u, v, w, m); }); }
+  }
+  const readLand = (d, i, j) => { const A = LANDS[d], u0 = i * 16, v0 = j * 16; return (u, v, w) => u < 0 || v < 0 || u >= N || v >= N || w >= HT - LOW || w < -LOW ? 0 : A[(w + LOW) * W3 * W3 + (v0 + v) * W3 + u0 + u]; };
+  // pos: where the piece belongs in the solved cube, each -1, 0 or 1
+  function makePiece(pos) {
+    const b = builder(), tiles = []; for (let d = 0; d < 6; d++) { const a = d >> 1, s = d & 1 ? -1 : 1, U = DU(d), V = DV(d); if (pos[a] === s) { tiles.push(d); tileFaces(b, d, readLand(d, pos[U] + 1, pos[V] + 1), tiles.length - 1, [pos[U] === 1, pos[U] === -1, pos[V] === 1, pos[V] === -1]); } }
+    wallsOf(b, pos); return pack(b.q, tiles);
+  }
+  // The sides that hide in the joints: dark stone with a brass groove, and a green light at the crossing.
+  function wallsOf(b, pos) { for (let d = 0; d < 6; d++) { const a = d >> 1, s = d & 1 ? -1 : 1, A = DU(d), B = DV(d); if (pos[a] === s) continue; const lo = [pos[A] === -1 ? -5 : -8, pos[B] === -1 ? -5 : -8], hi = [pos[A] === 1 ? 5 : 8, pos[B] === 1 ? 5 : 8], cut = [-8, -6.5, -5, -3, -1, 1, 3, 5, 6.5, 8];
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const u0 = max(lo[0], cut[i]), u1 = min(hi[0], cut[i + 1]), v0 = max(lo[1], cut[j]), v1 = min(hi[1], cut[j + 1]); if (u1 <= u0 || v1 <= v0) continue; const mid1 = i > 1 && i < 7 && j > 1 && j < 7, p = [0, 0, 0]; p[a] = s * (HALF + (mid1 ? GAP / 2 - 0.03 : 0)); p[A] = u0; p[B] = v0; b.push(d, { p, su: u1 - u0, sv: v1 - v0, m: i === 4 && j === 4 ? M.bulb : i === 4 || j === 4 ? M.brass : M.core, s: floor(noise(i * 3.1 + j * 7.7 + d) * 255), t: 9 }); }
+    for (const [e, g, n] of [[A, B, 1], [A, B, -1], [B, A, 1], [B, A, -1]]) { const p = [0, 0, 0]; p[a] = s > 0 ? HALF : -HALF - GAP / 2; p[e] = n * 5; p[g] = -5; const dir = e * 2 + (n < 0 ? 1 : 0), first = DU(dir) === a; b.push(dir, { p, su: first ? GAP / 2 : 10, sv: first ? 10 : GAP / 2, m: M.brass, s: 9, t: 9 }); } } }
+
+  // ---- Painting a piece where it stands: R its turn, T its place in the world. ----
+  let fogAt = 1e9, fogC = [0.6, 0.75, 0.95], coreGlow = 0, hub = [0, 0, 0];
+  const GLOW = [0.62, 0.98, 0.66], REDC = [0.95, 0.035, 0.03], LIT = [2.3, 1.35, 0.5];
+  const toView = R => [0, 1, 2].flatMap(i => { const x = [R[i], R[i + 3], R[i + 6]]; return [dot(cam.r, x), dot(cam.u, x), dot(cam.w, x)]; });
+  const inSight = (T, r) => { const v = view(T); if (v[2] < -r) return false; const z = max(v[2], 0.1) + r * 0.3, a = (BW / 2) / F, b = (BH / 2) / F; return abs(v[0]) < z * a + r * sqrt(1 + a * a) && abs(v[1]) < z * b + r * sqrt(1 + b * b); };
+  // For the last shot the ground falls away with distance, as it does on something the size of a moon: bend is how fast, round
+  // bendAt. It is a sum of two squares, so the corners of neighbouring blocks still meet.
+  let bend = 0, dawn = false; const bendAt = [0, 8], sag = (x, z) => -bend * ((x - bendAt[0]) ** 2 + (z - bendAt[1]) ** 2);
+  function piece(P, R, T, o = {}) {
+    if (!inSight(T, 25)) return;
+    const V = toView(R), t = view(T), eye = back(R, sub(cam.pos, T)), sl = back(R, SUN), hb = back(R, sub(hub, T)), hours = P.tiles.map(d => hour(sl[d >> 1] * (d & 1 ? -1 : 1))), red = o.red, flow = o.flow, fill = o.fill || 0;
+    const az = P.tiles.map(d => { const f = (atan2(sl[DV(d)], sl[DU(d)]) / tau + 1) * BINS, i = floor(f); return [i % BINS, (i + 1) % BINS, f - i]; }), { P: pp, D, I, O, H1, H4, at } = P, K = PI / 2 / 255;
+    for (let d = 0; d < 6; d++) {
+      const a = d >> 1, n = d & 1 ? -1 : 1, A = DU(d), B = DV(d), nx0 = V[A * 3], ny0 = V[A * 3 + 1], nz0 = V[A * 3 + 2], mx0 = V[B * 3], my0 = V[B * 3 + 1], mz0 = V[B * 3 + 2], ea = eye[a], lam = max(0, sl[a] * n);
+      const env = hours.map((h, i) => { const td = P.tiles[i], up = (td >> 1) === a ? ((td & 1 ? -1 : 1) === n ? 1 : 0.5) : 0.74, k = td & 1 ? -1 : 1, day = 1 - h.lit * 0.8, ut = td >> 1; return { s0: h.sun[0] * lam, s1: h.sun[1] * lam, s2: h.sun[2] * lam, k0: h.sky[0] * up + h.sun[0] * 0.05 + fill, k1: h.sky[1] * up + h.sun[1] * 0.05 + fill, k2: h.sky[2] * up + h.sun[2] * 0.045 + fill, e: h.e, lit: h.lit, sky: h.sky, bu: -(sl[A] * 0.4 * day + (A === ut ? 0.22 * k : 0)), bv: -(sl[B] * 0.4 * day + (B === ut ? 0.22 * k : 0)) }; });
+      const rev = P.tiles.length && eye[DU(P.tiles[0])] > 0; // near blocks first, so the far ones cost nothing
+      for (let j = at[d], e = at[d + 1], i; j < e; j++) { i = rev ? at[d] + e - 1 - j : j;
+        if (o.bare && I[i * 4 + 2] !== 9) continue;
+        const x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2]; if ((ea - pp[i * 3 + a]) * n <= 0) continue;
+        const su = D[i * 2], sv = D[i * 2 + 1]; let ux = nx0, uy = ny0, uz = nz0, vx = mx0, vy = my0, vz = mz0, h0 = 0; if (bend) { const wx = T[0] + R[0] * x + R[1] * y + R[2] * z, wz = T[2] + R[6] * x + R[7] * y + R[8] * z, a1 = (sag(wx + R[A] * su, wz + R[A + 6] * su) - (h0 = sag(wx, wz))) / su, a2 = (sag(wx + R[B] * sv, wz + R[B + 6] * sv) - h0) / sv; ux += cam.r[1] * a1; uy += cam.u[1] * a1; uz += cam.w[1] * a1; vx += cam.r[1] * a2; vy += cam.u[1] * a2; vz += cam.w[1] * a2; }
+        const oz = t[2] + V[2] * x + V[5] * y + V[8] * z + cam.w[1] * h0, cz = oz + uz * su * 0.5 + vz * sv * 0.5; if (cz < -3) continue;
+        const ox = t[0] + V[0] * x + V[3] * y + V[6] * z + cam.r[1] * h0, oy = t[1] + V[1] * x + V[4] * y + V[7] * z + cam.u[1] * h0, px = cz > 0.06 ? F / cz : 900;
+        if (cz > 2 && (abs(ox) - 1.5 - su) * F > cz * BW * 0.5 + F || cz > 2 && (abs(oy) - 1.5 - su) * F > cz * BH * 0.5 + F) continue;
+        const m = MATS[I[i * 4]]; let kind = m[1]; const seed = I[i * 4 + 1], ti = I[i * 4 + 2], tone = 1 + m[2] * (seed / 127 - 1); let r = m[0][0] * tone, g = m[0][1] * tone, b = m[0][2] * tone, hot = 0;
+        if (red) { const q = red.f - (HALF - (red.g[0] * (x + 0.5) + red.g[1] * (y + 0.5) + red.g[2] * (z + 0.5))) - 2.6 * (seed / 255); if (q > 0) { const w = unit(q / 1.6), l = 0.13 + 1.9 * (r + g + b) / 3, k = kind === 6 ? 0.3 : 0.94; r = lerp(r, REDC[0] * l, w * k); g = lerp(g, REDC[1] * l, w * k); b = lerp(b, REDC[2] * l, w * k); hot = q < 3.4 ? 0.9 * sin(PI * q / 3.4) : 0; } }
+        if (flow && kind === 1 && P.tiles[ti] === flow.side) { const q = flow.dir > 0 ? pp[i * 3 + flow.ax] + 8.5 : 7.5 - pp[i * 3 + flow.ax], w = flow.f + 1.1 * noise(seed) - q; if (w < 0) { const e = unit(w + 1); r = lerp(MUD[0] * tone, 0.55, e * e); g = lerp(MUD[1] * tone, 0.62, e * e); b = lerp(MUD[2] * tone, 0.66, e * e); kind = 0; } else if (w < 2.4) { const e = 0.6 * (1 - w / 2.4); r = lerp(r, 0.9, e); g = lerp(g, 0.97, e); b = lerp(b, 1, e); } }
+        if (ti === 9) { // in the joint: the key's light, and whatever sun falls in
+          const E = o.open || 0, w = kind === 6 ? 1.1 + coreGlow : 0; for (let c = 0; c < 4; c++) { const qx = x + (A === 0 && (c === 1 || c === 2) ? su : 0) + (B === 0 && c > 1 ? sv : 0), qy = y + (A === 1 && (c === 1 || c === 2) ? su : 0) + (B === 1 && c > 1 ? sv : 0), qz = z + (A === 2 && (c === 1 || c === 2) ? su : 0) + (B === 2 && c > 1 ? sv : 0), dx = qx - hb[0], dy = qy - hb[1], dz = qz - hb[2], G = (0.35 + coreGlow) * 120 / (60 + dx * dx + dy * dy + dz * dz), s = lam * E; CC[c * 3] = r * (0.09 + G * GLOW[0] + s * 2 + w) + hot; CC[c * 3 + 1] = g * (0.11 + G * GLOW[1] + s * 1.9 + w); CC[c * 3 + 2] = b * (0.17 + G * GLOW[2] + s * 1.6 + w); }
+          bu = -sl[A] * 0.3; bv = -sl[B] * 0.3; quad(ox, oy, oz, ux, uy, uz, vx, vy, vz, su, sv, px * min(su, sv), 0, seed); continue;
+        }
+        const h = env[ti], [b0, b1, bf] = az[ti], ob = i * 5, gw = kind === 6 ? 0.55 + 1.3 * h.lit : 0;
+        if (kind === 2) { const on = seed % 100 < 62 ? dawn ? unit((h.lit * 1.2 - (seed * 37 % 101) / 101) * 5) : h.lit : 0; glassC[0] = lerp(0.05 + h.sky[0] * 0.34, LIT[0], on); glassC[1] = lerp(0.08 + h.sky[1] * 0.36, LIT[1], on); glassC[2] = lerp(0.12 + h.sky[2] * 0.42, LIT[2], on); if (hot || red) { glassC[0] = lerp(glassC[0], r + hot, 0.5); } }
+        else if (kind === 1) { wu = [x, y, z][A] * 5; wv = [x, y, z][B] * 2.4; hr = h.s0 * 0.5 + h.sky[0] * 0.3; hg = h.s1 * 0.5 + h.sky[1] * 0.3; hb_ = h.s2 * 0.5 + h.sky[2] * 0.3; hb3(hb_); r += h.sky[0] * 0.05; g += h.sky[1] * 0.08; b += h.sky[2] * 0.1; }
+        const fg = fogAt < 1e8 ? 1 - exp(-max(0, cz - 6) / fogAt) : 0, f1 = 1 - fg;
+        if (px < 9) { const hz = (H1[i * BINS + b0] * (1 - bf) + H1[i * BINS + b1] * bf) * K, v = unit((h.e - hz) * 5 + 0.5), ao = O[ob + 4] / 255; CC[0] = 4 * (r * (h.k0 * ao + h.s0 * v + gw) * f1 + hot + fogC[0] * fg); CC[1] = 4 * (g * (h.k1 * ao + h.s1 * v + gw) * f1 + fogC[1] * fg); CC[2] = 4 * (b * (h.k2 * ao + h.s2 * v + gw) * f1 + fogC[2] * fg); CC[3] = CC[4] = CC[5] = CC[6] = CC[7] = CC[8] = CC[9] = CC[10] = CC[11] = 0; }
+        else { for (let c = 0, hk = i * BINS * 4; c < 4; c++, hk += BINS) { const hz = (H4[hk + b0] * (1 - bf) + H4[hk + b1] * bf) * K, v = unit((h.e - hz) * 5 + 0.5), ao = O[ob + c] / 255; CC[c * 3] = r * (h.k0 * ao + h.s0 * v + gw) * f1 + hot + fogC[0] * fg; CC[c * 3 + 1] = g * (h.k1 * ao + h.s1 * v + gw) * f1 + fogC[1] * fg; CC[c * 3 + 2] = b * (h.k2 * ao + h.s2 * v + gw) * f1 + fogC[2] * fg; } bu = h.bu; bv = h.bv; }
+        if (kind === 2 && fg) for (let c = 0; c < 3; c++) glassC[c] = glassC[c] * f1 + fogC[c] * fg;
+        quad(ox, oy, oz, ux, uy, uz, vx, vy, vz, su, sv, px, kind, seed);
+      }
+    }
+  }
+  let hb_ = 0; const hb3 = v => { hb = v; };
+
+  // ---- Small things made of boxes: animals, cars, boats, the works inside. A model is a list of parts
+  // [x, y, z, w, h, d, material, joint], a pose gives each joint its turn, and P the point it turns round. ----
+  function box(X, Y, Zc, o, w, h, d, m, kind, L, seed = 7, lift = 0) { // axes and middle as seen from the lens
+    const ax = [X, Y, Zc], sz = [w, h, d], rgb = m;
+    for (let a = 0; a < 3; a++) {
+      const q = ax[a], hs = sz[a] / 2; let n = 1, fx = o[0] + q[0] * hs, fy = o[1] + q[1] * hs, fz = o[2] + q[2] * hs; if (q[0] * fx + q[1] * fy + q[2] * fz >= 0) { n = -1; fx = o[0] - q[0] * hs; fy = o[1] - q[1] * hs; fz = o[2] - q[2] * hs; if (-(q[0] * fx + q[1] * fy + q[2] * fz) >= 0) continue; }
+      const A = (a + 1) % 3, B = (a + 2) % 3, u = ax[A], v = ax[B], su = sz[A], sv = sz[B], lam = max(0, n * (q[0] * L.v[0] + q[1] * L.v[1] + q[2] * L.v[2])), upn = n * (q[0] * L.u[0] + q[1] * L.u[1] + q[2] * L.u[2]), k = 0.68 + 0.32 * upn;
+      const r = rgb[0] * (L.k[0] * k + L.s[0] * lam + lift), g = rgb[1] * (L.k[1] * k + L.s[1] * lam + lift), b = rgb[2] * (L.k[2] * k + L.s[2] * lam + lift), fg = fogAt < 1e8 ? 1 - exp(-max(0, fz - 6) / fogAt) : 0;
+      for (let c = 0; c < 4; c++) { const low = A === 1 ? c === 1 || c === 2 ? 1 : 0.72 : B === 1 ? c > 1 ? 1 : 0.72 : 1; CC[c * 3] = r * low * (1 - fg) + fogC[0] * fg; CC[c * 3 + 1] = g * low * (1 - fg) + fogC[1] * fg; CC[c * 3 + 2] = b * low * (1 - fg) + fogC[2] * fg; }
+      bu = -(u[0] * L.v[0] + u[1] * L.v[1] + u[2] * L.v[2]) * 0.35; bv = -(v[0] * L.v[0] + v[1] * L.v[1] + v[2] * L.v[2]) * 0.35; const px = fz > 0.06 ? F / fz : 900;
+      quad(fx - u[0] * su / 2 - v[0] * sv / 2, fy - u[1] * su / 2 - v[1] * sv / 2, fz - u[2] * su / 2 - v[2] * sv / 2, u[0], u[1], u[2], v[0], v[1], v[2], su, sv, px * min(1, max(su, sv)) * (kind === 7 ? 99 : 1), kind, seed);
+    }
+  }
+  // The light for a small thing that stands with its up this way.
+  function lightAt(up, vis = 1, more = 0) { const h = hour(dot(up, SUN)), v = [dot(SUN, cam.r), dot(SUN, cam.u), dot(SUN, cam.w)]; return { s: k3(h.sun, vis), k: h.sky.map((x, i) => x + h.sun[i] * 0.05 + more), v, u: [dot(up, cam.r), dot(up, cam.u), dot(up, cam.w)], lit: h.lit }; }
+  const inner = k => ({ s: [0, 0, 0], k: [0.2 + 0.5 * k, 0.32 + 1.1 * k, 0.3 + 0.6 * k], v: [0, 0, 1], u: [0, 1, 0], lit: 1 });
+  function mini(parts, R, p, scale, L, pose = {}, P = {}, red = 0) {
+    if (!inSight(p, 4 * scale + 2)) return; const at1 = view(p); if (at1[2] > 0 && F * scale / at1[2] < 1.2) return; const jj = {};
+    for (const [x, y, z, w, h, d, m, j] of parts) { let q = [x, y, z], Q = ONE; if (j && pose[j]) { const pv = P[j], J = jj[j] ||= mul(mul(spin(1, pose[j][1] || 0), spin(0, pose[j][0] || 0)), spin(2, pose[j][2] || 0)); q = add(pv, app(J, sub(q, pv))); Q = J; } const W = Q === ONE ? R : mul(R, Q), V = jj['V' + (j || '')] ||= toView(W), o = view(add(p, app(R, k3(q, scale)))); const mt = MATS[m]; let c = mt[0]; if (red) c = [lerp(c[0], REDC[0] * (0.3 + c[0]), red), lerp(c[1], 0.03, red), lerp(c[2], 0.03, red)]; box([V[0], V[1], V[2]], [V[3], V[4], V[5]], [V[6], V[7], V[8]], o, w * scale, h * scale, d * scale, c, mt[1] === 6 || mt[1] === 1 ? 0 : mt[1], L, (x * 17 + y * 31 + z * 7 + 90) & 127, mt[1] === 6 ? 0.5 + 1.2 * L.lit : 0); }
+  }
+
+  // ---- The puzzle. It is solved at the end, every move is one layer by quarter turns, and where it starts is those moves undone. ----
+  // move: [from, to, axis, layer -1..1, quarter turns]
+  const HOME = []; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) HOME.push([x, y, z]);
+  const LENS = HOME.findIndex(p => p[0] === 0 && p[1] === 0 && p[2] === -1), PIECES = HOME.map(p => lazy(() => makePiece(p)));
+  const quarter = (ax, q) => spin(ax, q * PI / 2).map(round);
+  function puzzle(moves) {
+    const st = []; let cur = HOME.map(p => ({ p, R: ONE })); const turnBy = (L, [, , ax, ly, q], k) => { const Q = quarter(ax, q * k); return L.map(s => s.p[ax] === ly ? { p: app(Q, s.p), R: mul(Q, s.R) } : s); };
+    st[moves.length] = cur; for (let i = moves.length - 1; i >= 0; i--) st[i] = cur = turnBy(cur, moves[i], -1);
+    // How far a turn has come: it strains, runs, and stops hard with a small bounce.
+    const far = ([a, b], T) => { if (T <= a) return 0; if (T >= b) { const t = T - b; return 1 + 0.022 * exp(-t * 7) * sin(t * 30); } const u = (T - a) / (b - a), e = u * u * (2.1 - 1.1 * u); return clamp(e, 0, 1); };
+    return { st, moves, far, at(T) { let i = 0; while (i < moves.length && T >= moves[i][1] + 0.5) i++; let m = i < moves.length && T > moves[i][0] ? moves[i] : null; if (i < moves.length - 1 && T > moves[i + 1][0]) { i++; m = moves[i]; } const u = m ? far(m, T) : 0, L = st[i]; if (!m) return { i, L: L.map(s => ({ ...s, c: k3(s.p, S) })), m, u }; const Q = spin(m[2], m[4] * PI / 2 * u); return { i, m, u, L: L.map(s => s.p[m[2]] === m[3] ? { p: s.p, R: mul(Q, s.R), c: app(Q, k3(s.p, S)), on: true } : { ...s, c: k3(s.p, S) }) }; } };
+  }
+
+  // ---- Who lives here. Nobody is a person: herds, birds, cars and boats, each a handful of boxes with joints. ----
+  const two = (x, ...a) => sides.map(s => [x * s, ...a]);
+  const legs = (x, z, h, w, m) => [[x, h / 2, z, w, h, w, m, 'a'], [-x, h / 2, z, w, h, w, m, 'b'], [x, h / 2, -z, w, h, w, m, 'b2'], [-x, h / 2, -z, w, h, w, m, 'a2']];
+  const legP = (z, h) => ({ a: [0, h, z], b: [0, h, z], a2: [0, h, -z], b2: [0, h, -z] });
+  const ANIMAL = {
+    ele: { P: { ...legP(0.85, 1.1), h: [0, 2.3, 1.1], t: [0, 2, 2.05], t2: [0, 1.25, 2.1], e1: [0.6, 2.4, 1.5], e2: [-0.6, 2.4, 1.5] }, parts: [[0, 1.8, 0, 1.7, 1.55, 2.6, M.ele], [0, 2.45, -0.1, 1.3, 0.4, 1.9, M.ele], [0, 2.3, 1.6, 1.2, 1.25, 1.05, M.ele, 'h'], [0.95, 2.3, 1.35, 0.85, 1.2, 0.2, M.ele2, 'e1'], [-0.95, 2.3, 1.35, 0.85, 1.2, 0.2, M.ele2, 'e2'], [0, 1.6, 2.2, 0.44, 0.9, 0.42, M.ele, 't'], [0, 0.85, 2.22, 0.36, 0.85, 0.36, M.ele2, 't'], ...two(0.36, 1.62, 2.35, 0.14, 0.15, 0.7, M.ivory, 'h'), ...two(0.61, 2.5, 1.85, 0.06, 0.18, 0.18, M.dark, 'h'), [0, 1.7, -1.4, 0.14, 0.9, 0.14, M.ele2], ...legs(0.52, 0.85, 1.15, 0.58, M.ele2)] },
+    gir: { P: { ...legP(0.7, 2.3), n: [0, 3, 0.8] }, parts: [[0, 2.75, 0, 1, 1.05, 2, M.gir], [0, 4.2, 1.05, 0.46, 2.6, 0.5, M.gir, 'n'], [0, 5.55, 1.35, 0.5, 0.5, 1.05, M.gir, 'n'], [0, 5.42, 1.95, 0.42, 0.34, 0.3, M.deer2, 'n'], ...two(0.16, 5.95, 1.1, 0.1, 0.34, 0.1, M.girS, 'n'), ...two(0.26, 5.66, 1.6, 0.04, 0.14, 0.14, M.dark, 'n'), ...two(0.42, 2.9, 0.45, 0.22, 0.45, 0.5, M.girS), ...two(0.42, 2.6, -0.5, 0.22, 0.5, 0.45, M.girS), [0, 3.15, -0.2, 0.5, 0.32, 0.5, M.girS], [0, 3.6, 1.02, 0.52, 0.4, 0.54, M.girS, 'n'], [0, 4.6, 1.06, 0.52, 0.4, 0.54, M.girS, 'n'], [0, 2.5, -1.08, 0.1, 0.9, 0.1, M.girS], ...legs(0.34, 0.7, 2.35, 0.26, M.gir)] },
+    zeb: { P: { ...legP(0.6, 0.95), n: [0, 1.5, 0.7] }, parts: [...list(6, i => [0, 1.35, -0.75 + i * 0.3, 0.78 + (i % 2) * 0.02, 0.8, 0.3, i % 2 ? M.zebB : M.zebW]), [0, 1.85, 0.9, 0.36, 0.9, 0.42, M.zebW, 'n'], [0, 2.02, 0.92, 0.38, 0.18, 0.44, M.zebB, 'n'], [0, 1.66, 0.88, 0.38, 0.16, 0.44, M.zebB, 'n'], [0, 2.3, 1.15, 0.38, 0.4, 0.75, M.zebW, 'n'], [0, 2.22, 1.56, 0.36, 0.32, 0.2, M.zebB, 'n'], [0, 2.25, 0.72, 0.12, 0.95, 0.14, M.zebB, 'n'], ...two(0.14, 2.62, 0.92, 0.1, 0.24, 0.1, M.zebB, 'n'), ...two(0.2, 2.36, 1.2, 0.04, 0.1, 0.1, M.dark, 'n'), [0, 1.35, -1, 0.1, 0.7, 0.1, M.zebB], ...legs(0.26, 0.6, 1, 0.2, M.zebW)] },
+    deer: { P: { ...legP(0.5, 0.95), n: [0, 1.4, 0.6] }, parts: [[0, 1.25, 0, 0.6, 0.62, 1.5, M.deer], [0, 0.98, 0, 0.5, 0.16, 1.3, M.deer2], [0, 1.75, 0.75, 0.26, 0.8, 0.3, M.deer, 'n'], [0, 2.15, 0.98, 0.32, 0.34, 0.6, M.deer, 'n'], ...two(0.14, 2.6, 0.85, 0.07, 0.66, 0.07, M.girS, 'n'), ...two(0.17, 2.2, 1, 0.04, 0.1, 0.1, M.dark, 'n'), [0, 1.45, -0.8, 0.2, 0.26, 0.12, M.deer2], ...legs(0.2, 0.52, 1, 0.14, M.deer)] },
+    bird: { P: { l: [0.1, 0, 0], r: [-0.1, 0, 0] }, parts: [[0, 0, 0, 0.24, 0.22, 0.7, M.bird], [0, 0.08, 0.42, 0.2, 0.18, 0.2, M.bird], [0, 0.04, 0.58, 0.08, 0.07, 0.16, M.beak], [0.5, 0.06, 0, 0.8, 0.07, 0.36, M.bird, 'l'], [-0.5, 0.06, 0, 0.8, 0.07, 0.36, M.bird, 'r']] },
+    frog: { P: { l: [0, 0.15, -0.15] }, parts: [[0, 0.28, 0, 0.6, 0.34, 0.66, M.frog], [0, 0.17, 0.04, 0.54, 0.16, 0.6, M.frog2], [0, 0.42, 0.26, 0.56, 0.2, 0.32, M.frog], ...two(0.19, 0.58, 0.3, 0.17, 0.18, 0.17, M.frog2), ...two(0.2, 0.59, 0.39, 0.09, 0.11, 0.03, M.dark), ...two(0.36, 0.15, -0.18, 0.16, 0.22, 0.46, M.frog, 'l'), ...two(0.28, 0.08, 0.3, 0.1, 0.18, 0.12, M.frog)] },
+    car: { P: {}, parts: [[0, 0.5, 0, 1.15, 0.5, 2.3, 'c'], [0, 0.95, -0.15, 1, 0.48, 1.2, M.pane], [0, 1.21, -0.15, 1.02, 0.08, 1.15, 'c'], ...[0.72, -0.72].flatMap(z => two(0.5, 0.26, z, 0.26, 0.5, 0.5, M.tyre)), ...two(0.38, 0.55, 1.16, 0.24, 0.16, 0.06, M.head)] },
+    boat: { P: {}, parts: [[0, 0.1, 0, 1.3, 0.5, 2.6, M.wood], [0, 0.1, 1.5, 0.8, 0.46, 0.6, M.wood], [0, 0.4, 0, 1.4, 0.14, 2.8, M.ivory], [0, 0.85, -0.4, 0.9, 0.8, 1.1, M.ivory], [0, 1.3, -0.4, 1.1, 0.12, 1.3, M.terra]] },
+    lamp: { P: {}, parts: [[0, 1.2, 0, 0.14, 2.4, 0.14, M.tyre], [0, 2.5, 0, 0.44, 0.44, 0.44, M.lampL], [0, 2.78, 0, 0.56, 0.12, 0.56, M.tyre]] }
+  };
+  const CARS = ['carA', 'carB', 'carC'].map(k => ANIMAL.car.parts.map(p => p.map(x => x === 'c' ? M[k] : x)));
+  const gait = (ph, a = 0.5) => ({ a: [sin(ph) * a], b: [-sin(ph) * a], a2: [sin(ph + 0.6) * a], b2: [-sin(ph + 0.6) * a] });
+  // Somebody in the world: kind, where the feet are, which way is up and which way they face, how big, how they move.
+  function stand(kind, p, up, fwd, scale, pose = {}, o = {}) { const A = ANIMAL[kind]; if (bend) p = [p[0], p[1] + sag(p[0], p[2]), p[2]]; mini(o.parts || A.parts, frame(up, fwd), p, scale, o.L || lightAt(up, 0.9), pose, A.P, o.red || 0); }
+  function idle(kind, T, s) { const n = sin(T * 0.7 + s * 5), g = rise(sin(T * 0.45 + s * 9), 0.1, 0.7); return kind === 'ele' ? { h: [0.08 * n, 0.12 * sin(T * 0.5 + s)], t: [-0.15 - 0.2 * n], e1: [0, 0.5 + 0.4 * sin(T * 2.1 + s)], e2: [0, -0.5 - 0.4 * sin(T * 2.1 + s + 0.4)] } : { n: [kind === 'gir' ? 0.12 * n : 1.35 * g + 0.06 * n, 0.2 * sin(T * 0.6 + s)] }; }
+  // A point on a tile, blocks from its corner (u, v) and above its ground (w), in the world; and the tile's own directions there.
+  function spot3(st, i, d, [u, v, w], Q = ONE, O = [0, 0, 0]) { const q = st.L[i], a = d >> 1, s = d & 1 ? -1 : 1, p = [0, 0, 0], e = k => { const z = [0, 0, 0]; z[k] = 1; return app(Q, app(q.R, z)); }; p[DU(d)] = u - HALF; p[DV(d)] = v - HALF; p[a] = s * (HALF + w); return { p: add(O, app(Q, add(q.c, app(q.R, p)))), up: k3(e(a), s), U: e(DU(d)), V: e(DV(d)) }; }
+  const heading = (f, a) => add(k3(f.U, cos(a)), f.V, sin(a));
+  const HI = (x, y, z) => HOME.findIndex(p => p[0] === x && p[1] === y && p[2] === z), RIVER = HI(0, 1, -1), TOWN = HI(0, 1, 0), STREET = HI(1, 1, 1);
+  // The herds and the traffic, by the piece they live on: [piece, side, kind, u, v, way, size]. Savanna: u is y, v is z. Jungle: u is x, v is y.
+  const HERD = [
+    [HI(1, 1, 1), 0, 'zeb', 4, 6, 0.4, 0.95], [HI(1, 1, 1), 0, 'zeb', 7, 4, 1.2, 0.85], [HI(1, 1, 1), 0, 'gir', 11, 11, 2.4, 1], [HI(1, 1, 0), 0, 'gir', 9, 4, 0.9, 1.05], [HI(1, 1, 0), 0, 'gir', 12, 10, 3.6, 0.8], [HI(1, 0, 1), 0, 'ele', 4, 8, 3.9, 0.9], [HI(1, 0, 1), 0, 'ele', 9, 10, 4.4, 0.6], [HI(1, 0, -1), 0, 'deer', 3, 5, 0.3, 0.9], [HI(1, 0, -1), 0, 'deer', 12, 9, 2, 0.9], [HI(1, -1, 0), 0, 'zeb', 8, 5, 5, 0.9], [HI(1, -1, 0), 0, 'zeb', 5, 9, 4.2, 0.95], [HI(1, 0, 0), 0, 'ele', 2, 12, 5.6, 0.85], [HI(1, 0, 0), 0, 'deer', 14, 3, 3.3, 0.9], [HI(1, 1, -1), 0, 'gir', 7, 9, 1, 0.95], [HI(1, 1, -1), 0, 'deer', 4, 4, 0, 0.9],
+    [HI(1, 0, -1), 5, 'deer', 8, 12, 1, 0.8], [HI(0, -1, -1), 5, 'deer', 12, 8, 2, 0.8], [HI(-1, 0, -1), 5, 'deer', 7, 3, 2, 0.8], [HI(-1, 1, -1), 1, 'deer', 8, 4, 2, 0.8]
+  ];
+  const TRAFFIC = [[HI(-1, 1, 1), 2, 4, 6.9, 2], [HI(-1, 1, 0), 2, 7, 9, 1], [HI(1, 1, -1), 2, 9, 11, 0], [HI(1, 1, 0), 2, 3, 7, 2], [HI(-1, 1, -1), 2, 12, 9, 0]];
+  const BOATS = [[HI(0, 1, 1), 2, 5, 8, PI], [HI(0, -1, 0), 3, 11, 8, 0], [HI(0, 1, 1), 4, 8, 4.5, PI / 2], [HI(0, 1, 0), 4, 2.5, 12, 1], [HI(-1, 0, 0), 4, 12, 4, 2], [HI(1, 1, 0), 4, 12, 3, 4]]; // on the water, one block down
+  function folk(st, T, Q, O, o = {}) {
+    for (const [i, d, kind, u, v, way, k] of HERD) { const f = spot3(st, i, d, [u + 0.5 * sin(T * 0.23 + u), v + 0.5 * cos(T * 0.23 + u), 0], Q, O); if (!inSight(f.p, 6) || F * 3 / max(1, view(f.p)[2]) < 7) continue; stand(kind, f.p, f.up, heading(f, way + 0.3 * sin(T * 0.23 + v)), k, { ...idle(kind, T, u + v), ...gait(T * 2, 0.08) }, { red: o.red ? o.red(i) : 0 }); }
+    for (const [i, d, u, v, c] of TRAFFIC) { const f = spot3(st, i, d, [u, v, 0], Q, O); if (!inSight(f.p, 4) || F * 2 / max(1, view(f.p)[2]) < 6) continue; stand('car', f.p, f.up, abs(v - 8) < abs(u - 8) ? f.U : f.V, 0.95, {}, { parts: CARS[c], red: o.red ? o.red(i) : 0 }); }
+    for (const [i, d, u, v, a] of BOATS) { const f = spot3(st, i, d, [u, v, -1], Q, O); if (!inSight(f.p, 4) || F * 2 / max(1, view(f.p)[2]) < 6) continue; stand('boat', add(f.p, f.up, 0.06 * sin(T * 1.7 + u)), f.up, heading(f, a), 0.9, {}, { red: o.red ? o.red(i) : 0 }); }
+  }
+  // Clouds keep their height over each side; the big ones hang round the corners.
+  const CLOUDS = list(some(17, 0.8), i => ({ d: i % 6, u: (noise(i + 3) - 0.5) * 76, v: (noise(i + 33) - 0.5) * 70, h: 41 + 5 * noise(i + 63), k: 0.7 + 0.9 * noise(i + 93), puffs: list(5, j => [(j - 2) * 1.5 + noise(i + j * 7), (noise(i * 3 + j) - 0.3) * 0.8, (noise(i * 5 + j) - 0.5) * 2, 1.9 - 0.35 * abs(j - 2) + 0.5 * noise(i + j), 0.9 + 0.5 * noise(i * 7 + j), 1.8 + noise(i * 9 + j)]) }));
+  function clouds(T, Q, O, a = 1) { for (const [i, q] of CLOUDS.entries()) { const d = q.d; if (bend && d === 2) continue; const s = d & 1 ? -1 : 1, p = [0, 0, 0], up = [0, 0, 0], fw = [0, 0, 0]; let u = q.u + T * 0.35; u = ((u + 46) % 92 + 92) % 92 - 46; const k = q.k * a * rise(46 - abs(u), 0, 7); if (k < 0.05) continue; p[d >> 1] = s * q.h; p[DU(d)] = u; p[DV(d)] = q.v; up[d >> 1] = s; fw[DV(d)] = 1; const w = add(O, app(Q, p)), v = view(w); if (v[2] < 9 || !inSight(w, 9)) continue; const U = app(Q, up), L = lightAt(U, 1, 0.16), R = frame(U, app(Q, fw)), V = toView(R), m = MATS[M.cloud][0]; for (const [x, y, z, a1, b1, c1] of q.puffs) box([V[0], V[1], V[2]], [V[3], V[4], V[5]], [V[6], V[7], V[8]], view(add(w, app(R, [x * k, y * k, z * k]))), a1 * k, b1 * k, c1 * k, m, 0, L, i); } }
+
+  // ---- Bits: clods, leaves, splashes, sparks. Each is a little block with a life of its own. ----
+  function bit(p, size, col, a, b, L, lift = 0) { const v = view(p); if (v[2] < 0.15 || abs(v[0]) * F > v[2] * BW * 0.6 || abs(v[1]) * F > v[2] * BH * 0.6) return; const R = toView(mul(spin(1, a), spin(0, b))); box([R[0], R[1], R[2]], [R[3], R[4], R[5]], [R[6], R[7], R[8]], v, size, size, size, MATS[col][0], 0, L, 5, lift); }
+  // n bits thrown from p (a point, or a function of their number) along up with a spread, falling back along it
+  function burst(T, t0, p, up, n, { v = 7, wide = 4, g = 9, life = 1.8, size = 0.4, cols = [M.soil, M.grass, M.rock], seed = 0, lift = 0, late = 0.3 } = {}) { const t1 = T - t0; if (t1 <= 0 || t1 > life + late) return; const a = norm(cross(up, abs(up[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])), b = cross(up, a), L = lightAt(up, 1, 0.1); for (let i = 0; i < n; i++) { const t = t1 - late * noise(i + seed + 2), e = life * (0.6 + 0.4 * noise(i + seed + 9)); if (t <= 0 || t > e) continue; const an = noise(i * 1.7 + seed) * tau, s = wide * (0.2 + noise(i + seed + 5)), q = typeof p === 'function' ? p(i) : p; bit(add(add(add(q, up, v * (0.35 + 0.8 * noise(i + seed + 4)) * t - g * t * t / 2), a, cos(an) * s * t), b, sin(an) * s * t), size * (0.5 + noise(i + seed + 7)) * (1 - (t / e) ** 3), cols[i % cols.length], t * 5 * noise(i + 3) + i, t * 4 + i, L, lift); } }
+  function flock(T, t0, from, dir, n, { up = [0, 1, 0], spread = 6, speed = 9, k = 0.8, seed = 0 } = {}) { for (let i = 0; i < n; i++) { const t = T - t0 - 0.5 * noise(i + seed); if (t < 0) continue; const s = speed * (0.8 + 0.4 * noise(i + seed + 1)), d = norm(add(dir, [noise(i + seed + 2) - 0.5, noise(i + seed + 3) - 0.3, noise(i + seed + 4) - 0.5], 0.5)), w = [(noise(i + seed + 5) - 0.5) * spread, (noise(i + seed + 6) - 0.5) * spread * 0.3, (noise(i + seed + 7) - 0.5) * spread], e = s * (t - 0.35 * (1 - exp(-t * 2.5))), p = add(add(add(from, w), d, e), up, 0.5 * sin(t * 2 + i)), fl = sin(t * (11 + 3 * noise(i)) + i) * 0.8; stand('bird', p, up, d, k, { l: [0, 0, fl], r: [0, 0, -fl] }); } }
+
+  // ---- The works in the middle: the season key in a brass cage, with a shaft to every side. ----
+  const KW = 240, KH = 545, keyPic = lazy(() => model.drawing(root.SentaiKeys.renderKey('zyuohger', 'after'), KW, KH));
+  let keyTex = null;
+  const loadKey = () => { const p = keyPic(); if (keyTex || !p.ready) return; p.ready.then(ok => { if (!ok || keyTex) return; const q = p.getContext('2d').getImageData(0, 0, KW, KH).data, d = new Float32Array(KW * KH * 4), side = new Float32Array(KW * KH * 4); for (let i = 0; i < d.length; i += 4) { for (let c = 0; c < 3; c++) d[i + c] = Math.pow(q[i + c] / 255, 2.1); d[i + 3] = q[i + 3] / 255; side[i] = 0.62; side[i + 1] = 0.36; side[i + 2] = 0.07; side[i + 3] = d[i + 3]; } keyTex = { w: KW, h: KH, d, side }; }); };
+  // The key with its middle at p; R turns it: y runs from its bit to its bow, z is its thickness.
+  function key3(p, R, high, L, lift = 0) { if (!keyTex) return; const V = toView(R), w = high * KW / KH, o = view(p), n = 7, t = high * 0.05; for (let i = 0; i <= n; i++) { const z = (i / n - 0.5) * t, q = [0, 1, 2].map(k => o[k] + V[6 + k] * z - V[k] * w / 2 - V[3 + k] * high / 2), face1 = i === 0 || i === n, lam = (face1 ? 1 : 0.8), a = (0.5 + lift) * lam; tex = { w: KW, h: KH, d: face1 ? keyTex.d : keyTex.side }; const s = abs(V[6] * L.v[0] + V[7] * L.v[1] + V[8] * L.v[2]); for (let c = 0; c < 4; c++) for (let k = 0; k < 3; k++) CC[c * 3 + k] = (L.k[k] * 1.1 + L.s[k] * s + a) * (c > 1 ? 1.12 : 0.9); if (o[2] > 0.3) quad(q[0], q[1], q[2], V[0], V[1], V[2], V[3], V[4], V[5], w, high, 99, 7, 0); } }
+  // ax, way: the shaft the key sits in; a: how far it has turned in it. red: how far the trouble has crept down the shafts.
+  function works(T, Q, O, { ax = 0, way = 1, a = 0, glow1 = 0, red = 0, off = 0, skip = false } = {}) {
+    const L = { ...inner(0), k: [0.5 + 0.42 * glow1, 0.46 + 0.5 * glow1, 0.36 + 0.26 * glow1] }, B = MATS[M.brass][0], rb = mid(B, [0.9, 0.05, 0.03], red), V = toView(Q); const bx = (R, c, w, h, d, m, kind = 0, lift = 0) => { const W = R === ONE ? V : toView(mul(Q, R)); box([W[0], W[1], W[2]], [W[3], W[4], W[5]], [W[6], W[7], W[8]], view(add(O, app(Q, app(R, c)))), w, h, d, m, kind, L, 11, lift); };
+    for (const i of [0, 1, 2]) for (const s of sides) for (const u of sides) { const c = [0, 0, 0], z = [0.4, 0.4, 0.4]; z[i] = 14.4; c[(i + 1) % 3] = 7 * s; c[(i + 2) % 3] = 7 * u; bx(ONE, c, ...z, rb, 0, 0.1); }
+    for (const i of [0, 1, 2]) for (const s of sides) { if (skip && i === 2 && s < 0) continue; const mine = i === ax && s === way, R = mine ? spin(i, a) : ONE, c = [0, 0, 0], z = [1.5, 1.5, 1.5]; z[i] = 2.6; c[i] = s * 8.1; bx(R, c, ...z, mine ? MATS[M.gold][0] : rb, 0, 0.1 + (mine ? glow1 * 0.5 : 0)); for (const t of [0, PI / 4]) { const G = mul(R, spin(i, t)), g = [4.6, 4.6, 4.6]; g[i] = 0.9; c[i] = s * 6.9; bx(G, c, ...g, mine ? MATS[M.gold][0] : rb, 0, mine ? glow1 * 0.4 : 0); } }
+    // the key lies along its shaft, bow towards the middle and beyond, and turns round its own length
+    const y = [0, 0, 0]; y[ax] = -way; const z0 = [0, 0, 0]; z0[(ax + 1) % 3] = 1; const R0 = frame(y, z0), R1 = mul(spin(ax, a), R0); key3(add(O, app(Q, k3(y, off - 0.3))), mul(Q, R1), 12.5, L, glow1);
+  }
+
+  // ---- The hunters' die: as big as a piece, red, with pips sunk into it. ----
+  const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]] };
+  const DIE = lazy(() => { const b = builder(); for (let d = 0; d < 6; d++) { const a = d >> 1, s = d & 1 ? -1 : 1, A = DU(d), B = DV(d), n = [1, 6, 2, 5, 3, 4][d]; for (let u = 0; u < 8; u++) for (let v = 0; v < 8; v++) { const x = u * 2 - 8, y = v * 2 - 8, rim = u === 0 || v === 0 || u === 7 || v === 7, pip = PIPS[n].some(([i, j]) => abs(x + 1 - i * 4.6) < 1.9 && abs(y + 1 - j * 4.6) < 1.9), p = [0, 0, 0], x0 = max(-7.5, x), x1 = min(7.5, x + 2), y0 = max(-7.5, y), y1 = min(7.5, y + 2); p[a] = s * (rim ? HALF - 0.5 : HALF); p[A] = x0; p[B] = y0; b.push(d, { p, su: x1 - x0, sv: y1 - y0, m: pip ? M.pip : rim ? M.dieD : M.dieR, s: 60 + (u * 7 + v * 13) % 130, t: d, ao: rim ? [150, 150, 150, 150] : [235, 235, 235, 235], h: new Uint8Array(BINS * 4) }); }
+    for (const [e, g, k] of [[A, B, 1], [A, B, -1], [B, A, 1], [B, A, -1]]) { const p = [0, 0, 0]; p[a] = s > 0 ? HALF - 0.5 : -HALF; p[e] = k * 6; p[g] = -6; const dir = e * 2 + (k < 0 ? 1 : 0), f1 = DU(dir) === a; b.push(dir, { p, su: f1 ? 0.5 : 12, sv: f1 ? 12 : 0.5, m: M.dieR, s: 128, t: d, ao: [200, 200, 200, 200], h: new Uint8Array(BINS * 4) }); } } return pack(b.q, [0, 1, 2, 3, 4, 5]); });
+
+  // ---- The film. One clock T; the acts change at ACT2 and ACT3. ----
+  const ACT2 = 44, ACT3 = 92, END = 150, MUD = hex3('#8a6a48');
+  const MV = [[27, 33.5, 0, 1, 1], [46.4, 56, 2, 0, 2], [58.6, 60.8, 1, 0, -1], [80, 82, 0, 1, -1], [83, 85, 1, 0, -1], [87.2, 89.4, 2, -1, 1],
+    [94.2, 96.6, 1, -1, -1], [97.2, 98.5, 0, 0, -1], [98.9, 100, 1, -1, -1], [100.3, 101.3, 2, 0, -1], [101.5, 102.4, 0, 1, -1], [102.6, 103.4, 1, 1, 1], [105, 106, 0, 0, -1]], PZ = puzzle(MV);
+  const HIT = 66.6, PLUG = 68.4, FLING = 105.72, LEAVE = 120.6, SEAT = 128.2, BEAM = 133.2, FRONT = [0, 0, S], DEEP = [0, 0, -S];
+  // Where the die sits, and how the red creeps: every piece that touches a red one at the end of a turn catches it.
+  const RED = HOME.map(() => null); {
+    const near = (k, t0, src) => { const L = PZ.st[k], fresh = []; L.forEach((s, i) => { if (i === LENS || RED[i]) return; for (const j of src) { const d = sub(L[j].p, s.p); if (abs(d[0]) + abs(d[1]) + abs(d[2]) === 1) { RED[i] = { t: t0 + 0.9 * noise(i), g: back(s.R, d).map(round) }; fresh.push(i); break; } } }); };
+    const all = () => [LENS, ...RED.map((r, i) => r && r.t < 1e9 ? i : -1).filter(i => i >= 0)];
+    near(3, PLUG + 1.6, [LENS]); near(4, 81.8, [LENS]); near(5, 84.8, all().slice(0, 4)); near(6, 89.2, all().slice(0, 9));
+    const L = RED.map((r, i) => r ? i : -1).filter(i => i >= 0).sort((a, b) => RED[b].t - RED[a].t); L.forEach((i, k) => { RED[i].out = lerp(96.8, 103.6, k / max(1, L.length - 1)); });
+  }
+  const redAt = (i, T) => { const r = RED[i]; if (!r || T < r.t || T > r.out + 1.5) return null; const f = T < r.out ? (T - r.t) * 5.5 : 21 * (1 - (T - r.out) / 1.5); return { g: r.g, f: min(21, f) }; };
+  const redOn = T => i => { const r = redAt(i, T); return r ? unit((r.f - 8) / 6) * 0.9 : 0; };
+  // The lens piece and the die on their own ways: { R, T } or null.
+  const flip = route([[LEAVE, [0, 0]], [LEAVE + 1.6, [0.06, 0]], [LEAVE + 4, [0.68, 0]], [LEAVE + 5.3, [0.875, 0.1]], [SEAT - 1, [0.95, 1]], [SEAT - 0.5, [0.972, 1]], [SEAT, [1, 1]]]);
+  const BOT = [0, -137, -255], BOTK = 0.47, CHEST = [0, 0, -255 + 12];
+  function lensAt(T) {
+    if (T < HIT || T >= SEAT) return null;
+    const home = PZ.st[3][LENS].R;
+    if (T < 92) { const t = T - HIT, a = 1.1 * t; return { R: mul(around([0.3, 0.22, 1], 0.7 * a), mul(around([1, -0.3, 0], 0.5 * (1 - exp(-t * 2.5))), home)), T: [1.5 * t + 0.4 * t * t, -2 * t - 0.3 * t * t, S + 11 * t + 1.1 * t * t] }; }
+    if (T < FLING) return null;
+    const [u, r] = T < LEAVE ? [0, 0] : flip(T), q = mid(CHEST, DEEP, u); return { R: spin(1, PI * (1 - r)), T: [q[0] + 24 * sin(PI * u) * (1 - u), q[1] + 16 * sin(PI * u) * (1 - u), q[2]] };
+  }
+  function dieAt(T) {
+    if (T < 61 || T > FLING + 9) return null;
+    if (T < HIT) { const u = go(T, 61, HIT), p = mid([70, 95, 290], [0, 16.5, S + 14.5], u); return { R: mul(around([1, 0.35, 0.2], (1 - u) * 9), ONE), T: p }; }
+    if (T < PLUG) { const t = T - HIT, u = go(T, HIT + 0.75, PLUG), b = 1 - exp(-t * 4), h = [2 * b, 16.5 + 4 * b, S + 14.5 + 5 * b]; const p = u < 0.55 ? mid(h, [0, 0, S + 19], soft(u / 0.55)) : mid([0, 0, S + 19], FRONT, ((u - 0.55) / 0.45) ** 2); return { R: around([1, 0.2, 0], 0.5 * bump(T, HIT, PLUG - 0.5)), T: p }; }
+    if (T < FLING) return { slot: true };
+    const t = T - FLING, k = PZ.at(FLING).L[LENS].c, out = norm([0, -0.95, -0.75]); return { R: around([1, 0.3, 0.2], t * 3.4), T: add(add(k, [0, -4, -10], min(1, t * 2)), out, 52 * t + 9 * t * t), free: true };
+  }
+  // The water that finds its way: how far it has come down a piece's bed, 0 to 16, and from which of its ends.
+  const JET = [RIVER, HI(0, -1, -1), HI(1, 0, -1), HI(-1, 0, -1)];
+  const flowIn = (i, T) => { if (i === TOWN && T < 41) { const side = back(PZ.st[1][TOWN].R, [1, 0, 0]).map(round), ax = side.findIndex(x => x); return { side: 2, ax, dir: -side[ax], f: T < 34.1 ? -1 : (T - 34.1) * 3.6 }; } if (T > FLING && T < SEAT + 9 && JET.includes(i)) { const p = HOME[i], ax = p[0] ? 0 : 1; return { side: 5, ax, dir: p[ax], f: T < SEAT + 0.5 ? -1 : (T - SEAT - 0.5) * 6 }; } return null; };
+
+  // Everything that turns with the cube, near pieces first.
+  let ready = () => true;
+  function world(T, Q = ONE, O = [0, 0, 0], o = {}) {
+    const st = PZ.at(T), die = dieAt(T), fly = lensAt(T), noLens = T >= HIT && T < SEAT; hub = O;
+    const L = st.L.map((q, i) => ({ i, R: mul(Q, q.R), T: add(O, app(Q, q.c)), on: q.on })); for (const q of L) q.d = hypot(...sub(q.T, cam.pos)); L.sort((a, b) => a.d - b.d); const jar = st.m ? unit(st.u * 6) * unit((1 - st.u) * 6) : 0;
+    // close above one side, the far side's pieces are out of sight behind two layers
+    const e1 = back(Q, sub(cam.pos, O)), k1 = [0, 1, 2].find(k => abs(e1[k]) > 1.5 * S - 2 && abs(e1[(k + 1) % 3]) < 1.5 * S + 4 && abs(e1[(k + 2) % 3]) < 1.5 * S + 4), deep1 = k1 === undefined ? null : [k1, sign(e1[k1])];
+    for (const q of L) { if (q.i === LENS && noLens) { if (die?.slot) piece(DIE(), q.R, q.T, { fill: 0.3 }); continue; } if (deep1 && !q.on && st.L[q.i].p[deep1[0]] === -deep1[1] || !inSight(q.T, 25) || !ready(q.i)) continue; piece(PIECES[q.i](), q.R, q.T, { bare: o.bare, open: jar, red: redAt(q.i, T), flow: flowIn(q.i, T) }); }
+    if (die && !die.slot) piece(DIE(), mul(Q, die.R), add(O, app(Q, die.T)), { fill: 0.34 });
+    if (fly) piece(PIECES[LENS](), mul(Q, fly.R), add(O, app(Q, fly.T)), { open: 1 });
+    if (o.folk !== false) folk(st, T, Q, O, { red: T > 69 && T < 106 ? redOn(T) : 0 }); if (o.clouds !== false) clouds(T, Q, O); return st;
+  }
+  // Dust and clods from both seams of a layer when it stops, and a few while it runs.
+  function seams(T, m, Q = ONE, O = [0, 0, 0], n = 70, k = 1) { const [t0, t1, ax, ly] = m; for (const [at1, c, life] of [[t0 + 0.25, n * 0.4, 1.3], [t1, n, 2.1]]) for (const s of ly ? [-ly] : sides) { const edge = i => { const e = floor(noise(i + 7) * 4), a = (noise(i + 17) - 0.5) * 3 * S, b = 1.5 * S + 0.6, p = [0, 0, 0]; p[ax] = ly * S + s * S / 2; p[(ax + 1) % 3] = e < 2 ? (e ? b : -b) : a; p[(ax + 2) % 3] = e < 2 ? a : e === 2 ? b : -b; return p; }; for (let j = 0; j < 4; j++) { const up = [0, 0, 0]; up[(ax + 1 + (j >> 1)) % 3] = j & 1 ? -1 : 1; burst(T, at1, i => { const p = edge(i * 4 + j), q = (ax + 1 + (j >> 1)) % 3, r = 3 - ax - q; p[q] = up[q] * (1.5 * S + 0.6); p[r] = (noise(i * 4 + j + 17) - 0.5) * 3 * S; return add(O, app(Q, p)); }, app(Q, up), round(c / 4), { v: 9 * k, wide: 3.4 * k, g: 8, life, size: 0.75 * k, seed: j * 31 + s * 7 + t0, late: at1 === t1 ? 0.12 : 1.2, cols: [M.soil, M.leaf2, M.rock, M.cream, M.grass] }); } } }
+
+  // ---- Sky: a thin blue over the land, stars beyond it. ----
+  const STARS = list(some(420, 0.7), i => { const z = noise(i + 7) * 2 - 1, a = noise(i + 1007) * tau, r = sqrt(1 - z * z); return [r * cos(a), z, r * sin(a), 0.5 + 1.9 * noise(i + 307) ** 3, noise(i + 407)]; });
+  function heavens(b, X, Y, T, air, low = '#cfe8f4', high = '#4f9fdc') {
+    const g = b.createLinearGradient(0, -Y, 0, Y); g.addColorStop(0, tint('#0a1030', high, air)); g.addColorStop(0.55, tint('#0c1438', low, air)); g.addColorStop(1, tint('#070a1e', low, air)); b.fillStyle = g; b.fillRect(-X - 2, -Y - 2, 2 * X + 4, 2 * Y + 4);
+    if (air < 0.95) { b.save(); b.globalCompositeOperation = 'lighter'; for (const [d, r, c] of [[[0.5, 0.3, 0.8], 900, '#2a3f8f'], [[-0.7, -0.4, 0.5], 1000, '#4a2f7f'], [[0.2, 0.5, -0.8], 1000, '#1f5a86'], [[-0.3, -0.2, -0.9], 900, '#3b3590']]) { const v = [dot(d, cam.r), dot(d, cam.u), dot(d, cam.w)]; if (v[2] > 0.1) glow(b, cam.f * v[0] / v[2], -cam.f * v[1] / v[2], r, c, 0.4 * (1 - air)); } b.restore();
+      for (const [x, y, z, r, h] of STARS) { const w = x * cam.w[0] + y * cam.w[1] + z * cam.w[2]; if (w < 0.1) continue; const sx = cam.f * (x * cam.r[0] + y * cam.r[1] + z * cam.r[2]) / w, sy = -cam.f * (x * cam.u[0] + y * cam.u[1] + z * cam.u[2]) / w; if (abs(sx) > X || abs(sy) > Y) continue; b.fillStyle = rgba(h > 0.7 ? '#ffe2b0' : h > 0.4 ? '#cfe0ff' : white, (0.45 + 0.4 * h) * (1 - air)); b.fillRect(sx - r, sy - r, 2 * r, 2 * r); } }
+    const s = [dot(SUN, cam.r), dot(SUN, cam.u), dot(SUN, cam.w)]; if (s[2] > 0.15) { const x = cam.f * s[0] / s[2], y = -cam.f * s[1] / s[2]; if (abs(x) < X + 600 && abs(y) < Y + 600) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, x, y, 620, '#ffd9a0', 0.55); glow(b, x, y, 210, '#fff4dc', 0.9); disc(b, x, y, 46, '#fffdf4'); b.restore(); } }
+  }
+  function halo(b, O, a = 1) { const q = proj(O); if (!q) return; const r = cam.f / q[2]; b.save(); b.globalCompositeOperation = 'lighter'; glow(b, q[0], q[1], 88 * r, '#4f9fff', 0.5 * a); glow(b, q[0], q[1], 60 * r, '#8fd0ff', 0.45 * a); b.restore(); }
+  const shine1 = (c, p, r, col, a, hide = true) => { if (a < 0.01) return; const q = proj(p); if (!q) return; const k = hide ? seen(p, 0.94) : 1; if (k > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, q[0], q[1], min(1500, r * cam.f / q[2]), col, min(1, a) * k); c.restore(); } };
+  const fall = (c, X, Y, a, col = black) => { if (a > 0.003) { c.fillStyle = rgba(col, a); c.fillRect(-X - 9, -Y - 9, 2 * X + 18, 2 * Y + 18); } };
+
+  // ---- The robot out there. It is the bay's own, with the parts it has by now. ----
+  const BODY = lazy(() => model.robot(36)), EYE = lazy(() => model.over(model.robot([37]), 14)), RLOOK = lazy(() => model.robotLook());
+  // On a phone its picture is kept and laid in again, a little bigger or smaller: it stands still, and only the camera drifts.
+  let still = null;
+  function giant(b, X, Y, o = {}) {
+    if (!LITE) return giant1(b, X, Y, o);
+    const A = proj(add(BOT, [0, 235, 0])), B = proj(BOT); if (!A || !B) return giant1(b, X, Y, o); const high = hypot(A[0] - B[0], A[1] - B[1]), lens = +(o.lens || 0);
+    if (!still || still.X !== X || still.lens !== lens || abs(high / still.high - 1) > 0.05 || abs(clock - still.T) > 1.6) { const cv = still?.X === X ? still.cv : document.createElement('canvas'), k = b.canvas.width / (2 * X); if (still?.X !== X) { cv.width = b.canvas.width; cv.height = b.canvas.height; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); g.lineCap = g.lineJoin = 'round'; giant1(g, X, Y, { lens, lamp: o.lamp, power: o.power }); still = { X, cv, B, high, lens, T: clock }; }
+    const s = high / still.high; b.save(); b.globalAlpha = o.dim ?? 1; b.translate(B[0], B[1]); b.scale(s, s); b.translate(-still.B[0], -still.B[1]); b.drawImage(still.cv, -X, -Y, 2 * X, 2 * Y); b.restore();
+  }
+  function giant1(b, X, Y, { lens = 0, dim = 1, lamp = SUN, power = 1 } = {}) {
+    const d = cam.w, P = space.aim(cam.pos, add(cam.pos, d), 0, { f: cam.f, near: 2 }), L = model.lamps({ sun: { dir: lamp, col: '#fff0d8', power: 1.15 * dim * power }, sky: '#8fb4ff', ground: '#3a3560', amb: 0.34 * dim * power, rim: '#bfe0ff', env: 0.8 }), px = cam.k, place = { at: BOT, turn: [0, PI, 0], scale: BOTK }, o = { look: RLOOK(), lean: { x0: -X, y0: -Y, x1: X, y1: Y, px } };
+    const it = [...model.faces(b, P, BODY(), place, L, o), ...(lens ? model.faces(b, P, EYE(), { ...place, at: add(BOT, [0, 0, 4.5]) }, L, o) : [])]; model.paint(it);
+  }
+
+  // ---- The shots: [from, how the camera goes, what is painted]. ----
+  const top3 = 1.5 * S - GAP / 2, smooth = keys => { const r = route(keys); return T => { const v = r(T); return look(v.slice(0, 3), v.slice(3, 6), v.slice(6, 9).some(x => x) ? v.slice(6, 9) : [0, 1, 0], v[9] || 900); }; };
+  const sway = (T, a = 1) => [a * sin(T * 0.9), a * sin(T * 1.13 + 1), a * sin(T * 0.77 + 2)];
+  const spinQ = T => mul(around([0.25, 1, 0.1], 0.16 * max(0, T - 78.5) + 0.05 * max(0, T - 78.5) ** 1.5), ONE);
+  const S1 = norm([-0.5, 0.52, -0.72]), S2 = norm([-0.55, 0.62, 0.5]), S3 = norm([-0.5, 0.5, 0.68]), S5 = norm([-0.72, 0.34, -0.5]);
+  const wide = (b, X, Y, T, a = 1, air = 0) => { heavens(b, X, Y, T, air); halo(b, [0, 0, 0], a); };
+  const CLEAR = [13, 5.5], tileJ = (u, v, w) => spot3(PZ.at(0), RIVER, 5, [u, v, w]).p;
+  const openCam = (() => { const a = tileJ(13.5, 2.2, 0.55), q = tileJ(13.2, 8, 0.45), up = spot3(PZ.at(0), RIVER, 5, [0, 0, 0]).up, V = spot3(PZ.at(0), RIVER, 5, [0, 0, 0]).V; const P = (t, p, at, u, f) => [t, [...p, ...at, ...u, f]];
+    return smooth([P(0, a, q, up, 620), P(3.6, add(a, V, 0.5), add(q, up, 0.1), up, 620), P(6.6, add(add(a, V, -7), up, 5), q, up, 680), P(10.5, add(add(a, V, -14), up, 24), add(q, V, 1), add(up, V, 0.7), 760), P(16, [38, 46, -104], [0, 1, 0], [0, 1, 0], 1080), P(24, [66, 50, -92], [0, -1, 0], [0, 1, 0], 1120)]); })();
+  const orbA = T => 0.5 + 0.34 * (T - 96), S4 = norm([0.5, 0.56, -0.62]), S6 = norm([0.6, 0.3, 0.42]), S7 = norm([0.3, 0.5, 0.8]);
+  const SHOTS = [
+    // Act 1. One block of grass; then whose block it is.
+    [0, openCam, (b, c, T, X, Y) => { SUN = S1; const air = 1 - rise(T, 8, 15); fogAt = lerp(1e5, 75, air); if (air < 0.02) fogAt = 1e9; wide(b, X, Y, T, 1 - air, air); return () => { world(T); opening(T); }; }],
+    // In the middle: the key turns in its shaft, and a whole side of the chamber goes with it.
+    [24, smooth([[24, [-5.4, 4.6, 5.4, 0.5, -0.6, 0, 0, 1, 0, 480]], [30, [-5.2, 2.6, 5.6, 1.4, -0.2, 0, 0, 1, 0, 500]]]), (b, c, T, X, Y) => inside(b, c, T, X, Y, { ax: 0, way: 1, a: PI / 2 * PZ.far(MV[0], T), glow1: 0.25 + 0.5 * rise(T, 25, 27) })],
+    [30, smooth([[30, [-11, 47, 7, 9, 25, -3, 0, 1, 0, 560]], [33.4, [-5, 36, 2.5, 11, 25, -0.6, 0, 1, 0, 560]], [36.2, [-5.5, 32, 0.8, 9, 25, 0, 0, 1, 0, 560]], [40.4, [-6.4, 32.4, 1, 7, 25.4, 0.6, 0, 1, 0, 560]], [44, [-6, 37, 2.6, 7, 25, 1, 0, 1, 0, 580]]]), (b, c, T, X, Y) => { SUN = norm([-0.55, 0.66, 0.28]); fogAt = 130; heavens(b, X, Y, T, 1); return () => { world(T); river(T); seams(T, MV[0], ONE, [0, 0, 0], 110, 0.7); }; }],
+    // Act 2. On the street, while the next row goes by.
+    [44, smooth([[44, [-16.6, 27.2, 23, -16, 30, 4, 0, 1, 0, 560]], [46.8, [-16.5, 27, 16.8, -15.3, 30, 4, 0, 1, 0, 540]], [50, [-16.5, 26.9, 14, -14.9, 29.8, 4, 0, 1, 0, 520]], [57, [-16.7, 26.9, 12.9, -14.6, 29.4, 3, 0, 1, 0, 520]]]), (b, c, T, X, Y) => { SUN = norm([-0.45, 0.62, 0.6]); fogAt = 120; heavens(b, X, Y, T, 1); return () => { world(T); street1(T); seams(T, MV[1], ONE, [0, 0, 0], 120, 0.6); }; }],
+    [57, smooth([[57, [-62, 46, 96, 0, 0, 0, 0, 1, 0, 1080]], [62, [-40, 40, 108, 0, 0, 0, 0, 1, 0, 1080]]]), (b, c, T, X, Y) => { SUN = S3; fogAt = 1e9; wide(b, X, Y, T); return () => { world(T); seams(T, MV[2], ONE, [0, 0, 0], 90, 1); }; }],
+    [62, smooth([[62, [60, 92, 252, 0, 6, 0, 0, 1, 0, 900]], [64.2, [44, 62, 190, 0, 4, 0, 0, 1, 0, 900]], [66.2, [30, 32, 92, 0, 7, 20, 0, 1, 0, 820]]]), (b, c, T, X, Y) => { SUN = S3; fogAt = 1e9; wide(b, X, Y, T); return () => world(T); }],
+    [65.4, smooth([[65.4, [31, 14, 50, 0, 8, 22, 0, 1, 0, 700]], [68.4, [33, 8, 56, 0, 5, 24, 0, 1, 0, 700]], [70, [30, 4, 50, 0, 1, 24, 0, 1, 0, 700]]]), (b, c, T, X, Y) => { SUN = S3; fogAt = 1e9; wide(b, X, Y, T); return () => { world(T); ram(T); }; }],
+    [70, T => { const q = lensAt(T).T, u = T - 70; return look(add(q, [17 - 1.5 * u, 11 + u, 30 + 5 * u]), add(mid(q, [0, 0, 0], 0.3), [0, 2, 0]), [0, 1, 0], 760); }, (b, c, T, X, Y) => { SUN = S3; fogAt = 1e9; wide(b, X, Y, T, 0); return () => world(T); }],
+    [73.6, smooth([[73.6, [5, 15, 45, 1, 11, 25, 0, 1, 0, 620]], [78.6, [-5, 22, 50, 0, 13, 25, 0, 1, 0, 640]]]), (b, c, T, X, Y) => { SUN = S3; fogAt = 1e9; wide(b, X, Y, T, 0.5); return () => world(T); }],
+    [78.6, T => { const u = T - 78.6; return look([46 - 2 * u, 44, 108 + 0.6 * u], [0, 0, 0], [0, 1, 0], 1060); }, (b, c, T, X, Y) => { SUN = S3; fogAt = 1e9; wide(b, X, Y, T); const Q = spinQ(T); return () => { world(T, Q); for (const m of [MV[3], MV[5]]) seams(T, m, Q, [0, 0, 0], 80, 1); }; }],
+    [83.6, smooth([[83.6, [5.4, 3.6, 5.6, 0, 0.2, 0, 0, 1, 0, 480]], [86.2, [6, 2.4, 4.8, 0, 0.4, 0, 0, 1, 0, 500]]]), (b, c, T, X, Y) => inside(b, c, T, X, Y, { ax: 1, way: 1, a: 1.5 - PI / 2 * PZ.far(MV[4], T), glow1: 0.1 + 0.1 * sin(T * 3), red: rise(T, 83, 86) })],
+    [86.2, T => { const u = T - 86.2; return look([20 + 3 * u, 52, 112 - u], [0, 0, 0], [0, 1, 0], 1060); }, (b, c, T, X, Y) => { SUN = S3; fogAt = 1e9; wide(b, X, Y, T); const Q = spinQ(T); return () => { world(T, Q); seams(T, MV[5], Q, [0, 0, 0], 80, 1); }; }],
+    // Act 3. The key has had enough.
+    [92, smooth([[92, [-6.6, 6.8, -7.2, 0, -1, 0, 0, 1, 0, 520]], [96, [-7.8, 5, -5.6, 0, -2, 0, 0, 1, 0, 560]]]), (b, c, T, X, Y) => inside(b, c, T, X, Y, { ax: 1, way: -1, a: -PI / 2 * PZ.far(MV[6], T), glow1: 0.1 + 1.1 * rise(T, 92.6, 94), red: 1 - rise(T, 92.8, 94.4) })],
+    [96, T => { const a = orbA(T); return look([sin(a) * 104, 54 - 2 * (T - 96), cos(a) * 104], [0, 0, 0], [0, 1, 0], 1040); }, (b, c, T, X, Y) => { { const a = orbA(T) - 0.55; SUN = norm([0.72 * sin(a), 0.56, 0.72 * cos(a)]); } fogAt = 1e9; wide(b, X, Y, T); return () => { world(T); for (let i = 7; i < 12; i++) seams(T, MV[i], ONE, [0, 0, 0], 60, 1); }; }],
+    [104, smooth([[104, [46, 52, 40, 0, 25, -3, 0, 1, 0, 760]], [105.3, [50, 50, 10, 0, 22, -8, 0, 1, 0, 760]], [106.2, [52, 22, -58, 0, 4, -20, 0, 1, 0, 700]], [109.4, [17, 6, -66, 0, 0, -20, 0, 1, 0, 860]]]), (b, c, T, X, Y) => { SUN = S4; fogAt = 1e9; wide(b, X, Y, T, 0.7); if (T > 106) coreGlow = 1.1; return { body: () => { world(T); if (T > 105.9) works(T, ONE, [0, 0, 0], { ax: 1, way: -1, a: PI / 2 + 0.3, glow1: 1, skip: true }); seams(T, MV[12], ONE, [0, 0, 0], 130, 1); }, after: () => shine1(c, [0, 0, -7], 15, '#5dffa0', 0.55 * rise(T, 106, 107.2)) }; }],
+    // Out through the hole.
+    [109.4, smooth([[109.4, [5.2, 2, 8.2, 0.6, 0.6, -10, 0, 1, 0, 540]], [113, [4.8, 1.6, 7.6, 1.2, 0.4, -20, 0, 1, 0, 560]], [116.5, [4.4, 1, 0.5, 0.6, 0, -26, 0, 1, 0, 580]], [120, [0.8, -0.5, -7, 0, -1, -40, 0, 1, 0, 600]], [126.4, [0, -0.6, -7.6, 0, -0.6, -40, 0, 1, 0, 600]]]), (b, c, T, X, Y) => lookout(b, c, T, X, Y)],
+    [126.4, smooth([[126.4, [22, 14, -70, 0, 0, -26, 0, 1, 0, 700]], [128.4, [19, 12, -62, 0, 0, -25, 0, 1, 0, 700]], [133, [30, 22, -84, 0, 0, -20, 0, 1, 0, 720]]]), (b, c, T, X, Y) => { SUN = S4; fogAt = 1e9; wide(b, X, Y, T, 0.7); return () => { world(T); homecoming(T); }; }],
+    [133, smooth([[133, [-78, 78, 128, 0, -14, -68, 0, 1, 0, 1180]], [137.6, [-76, 76, 120, 0, -8, -64, 0, 1, 0, 1120]], [146, [-54, 57, 76, 2, 20, -52, 0, 1, 0, 960]]]), (b, c, T, X, Y) => lastly(b, c, T, X, Y)],
+    // Over the rooftops. The edge of the world is the horizon, and the sun comes up behind it.
+    [137.6, smooth([[137.6, [1.6, 37.4, 29, 0.6, 32.6, 0, 0, 1, 0, 1330]], [150, [-0.6, 40.4, 24.5, -0.2, 35.4, -5, 0, 1, 0, 1330]]]), (b, c, T, X, Y) => sunrise(b, c, T, X, Y)]
+  ];
+
+  // What happens in them.
+  function opening(T) {
+    if (T > 15) return; const f = spot3(PZ.at(0), RIVER, 5, [0, 0, 0]), at = (u, v, w) => tileJ(u, v, w), L = lightAt(f.up, 1, 0.05);
+    if (T < 11) for (let i = 0; i < 46; i++) { const u = 10.6 + 5 * noise(i + 3), v = 2.6 + 8.6 * noise(i + 53); if (abs(u - 13.4) < 0.75 && v < 8) continue; const h = 0.35 + 0.5 * noise(i + 9), bend = 0.1 * sin(T * 1.6 + i); for (let j = 0; j < 3; j++) { const p = at(u + (j - 1) * 0.11 + bend * (j === 1 ? 0.5 : 1), v + 0.05 * j, h * (j === 1 ? 0.5 : 0.36)), R = toView(frame(f.up, heading(f, i))); box([R[0], R[1], R[2]], [R[3], R[4], R[5]], [R[6], R[7], R[8]], view(p), 0.07, h * (j === 1 ? 1 : 0.72), 0.05, MATS[i % 9 === 0 && j === 1 ? M.pink : M.blade][0], 0, L, i); } }
+    // a frog minds its own business until the ground gets interesting
+    const hop = [[2.6, 0], [3.3, 1.7], [4.3, 1.7], [5, 3.6], [6.1, 3.6], [6.8, 5.6], [99, 5.6]]; let v = 0, air = 0; for (let i = 0; i < hop.length - 1; i++) if (T >= hop[i][0] && T < hop[i + 1][0]) { const u = go(T, hop[i][0], hop[i + 1][0]), j = hop[i + 1][1] - hop[i][1]; v = lerp(hop[i][1], hop[i + 1][1], u); air = j ? 4 * u * (1 - u) * 1.1 : 0; }
+    if (T < 12) stand('frog', at(13.35, 3.9 + v, air), f.up, heading(f, PI / 2 + (PI + 0.35) * (1 - rise(T, 2.3, 2.95))), 0.9 * (1 + 0.03 * sin(T * 5)), { l: [0.9 * min(1, air * 2)] });
+    herdWalk(T, 0);
+  }
+  // Three elephants of the clearing cross into town when the river does.
+  function herdWalk(T, far1) { const st = PZ.at(T), s2 = [[12.6, 7.6, 1, 0], [11.2, 10.8, 0.9, 0.7], [13.2, 12.3, 0.55, 1.2]]; for (const [u, v, k, late] of s2) { const go1 = far1 * max(0, min(13.5 - late * 2.2, (T - 37.2 - late) * 2.3)), f = spot3(st, RIVER, 5, [lerp(u, 11.3, rise(go1, 0, 2)), v - go1, 0]), moving = far1 && go1 > 0 && go1 < 13.4 - late * 2.2; stand('ele', f.p, f.up, moving || go1 > 0 ? k3(f.V, -1) : heading(f, -1.2 + u * 0.3), k, { ...idle('ele', T, u), ...gait(go1 * 3 + (moving ? 0 : 0), moving ? 0.5 : 0.03) }); } }
+  function river(T) { herdWalk(T, 1);
+    const x = S / 2, y = top3; if (T > 33.9 && T < 41) { const fr = S / 2 - GAP / 2 - (T - 34.1) * 3.6; for (let j = 0; j < 9; j++) burst(T, 33.95 + j * 0.3, i => [x - 0.4, y - 0.4, (noise(i + j) - 0.5) * 3.6], norm([-0.5, 1, 0]), 16, { v: 3.4, wide: 1.5, g: 10, life: 0.9, size: 0.3, cols: [M.fall, M.water, M.cloud], seed: j * 13, late: 0.35 }); for (let j = 0; j < 12; j++) { const t = 34.3 + j * 0.36, z = S / 2 - (t - 34.1) * 3.6; if (z > -S / 2) burst(T, t, i => [z, y - 0.8, (noise(i + j * 3) - 0.5) * 3.4], norm([-1, 0.7, 0]), 10, { v: 2.6, wide: 0.8, g: 9, life: 0.7, size: 0.26, cols: [M.cloud, M.fall], seed: j * 7, late: 0.3 }); } void fr; }
+    flock(T, 33.3, [10, y + 1, -6], norm([-0.5, 0.65, 0.5]), some(16, 0.8), { spread: 10, speed: 8, k: 0.75 }); }
+  function street1(T) { // leaves and grit in the draught of the row, a lamp at the kerb, a car that has to wait
+    const y = top3, go1 = bump(T, 46.2, 56.6); for (let i = 0; i < some(70, 0.7); i++) { const t = T * (0.5 + 0.3 * noise(i)) + noise(i + 5) * 7, u = frac(t / 2.4), x = 4 - 30 * u, z = 9 + 10 * noise(i + 9) * (0.5 + 0.5 * u), h = 0.4 + 5 * noise(i + 11) + 1.2 * sin(u * 9 + i); if (go1 < 0.05 || T < 46.6 + 2 * noise(i + 3)) continue; bit([x, y + h, z], 0.2 * go1, [M.leaf2, M.leafY, M.pink, M.path][i % 4], t * 5, t * 7, lightAt([0, 1, 0])); }
+    for (const [x, z] of [[-20.4, 9.9], [-12.8, 9.9]]) stand('lamp', [x, y, z], [0, 1, 0], [0, 0, 1], 1.1); const z = lerp(23, 11.1, rise(T, 43.4, 46.6)); stand('car', [-18.5, y, z + 0.12 * sin(T * 38) * bump(T, 46.7, 47.1)], [0, 1, 0], [0, 0, -1], 1, {}, { parts: CARS[1] }); flock(T, 47.2, [-6, y + 2, 4], norm([-0.6, 0.5, 0.6]), some(12, 0.8), { spread: 9, speed: 8, k: 0.7, seed: 40 }); }
+  function ram(T) { const p = [0, S / 2 + 1, 1.5 * S]; burst(T, HIT, p, [0, 0.5, 0.86], some(150, 0.8), { v: 15, wide: 11, g: 5, life: 2.6, size: 0.9, cols: [M.soil, M.stone, M.gold, M.leaf2, M.dieR], late: 0.06, seed: 5 }); burst(T, PLUG, i => [(noise(i) - 0.5) * 20, (noise(i + 3) - 0.5) * 20, 1.5 * S], [0, 0, 1], some(120, 0.8), { v: 9, wide: 9, g: 4, life: 1.9, size: 0.7, cols: [M.soil, M.rock, M.dieD], late: 0.08, seed: 77 }); flock(T, HIT + 0.1, [0, 14, 30], [-0.5, 0.6, 0.5], some(18, 0.8), { spread: 20, speed: 15, k: 1.3, seed: 9 }); }
+  function homecoming(T) { burst(T, SEAT, i => { const a = noise(i) * tau; return [cos(a) * 8.4, sin(a) * 8.4, -1.5 * S]; }, [0, 0, -1], some(150, 0.8), { v: 8, wide: 6, g: 3, life: 2.4, size: 0.6, cols: [M.gold, M.leaf2, M.stone, M.pink], late: 0.08, seed: 21 }); for (let j = 0; j < 14; j++) { const t = SEAT + 0.55 + j * 0.2, r = 8.6 + j * 1.2; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) burst(T, t, i => [x * r + y * (noise(i) - 0.5) * 4, y * r + x * (noise(i) - 0.5) * 4, -1.5 * S + 0.6], norm([x, y, -1]), 7, { v: 4, wide: 1.4, g: 6, life: 0.9, size: 0.45, cols: [M.cloud, M.fall], seed: j * 5 + x + y * 2, late: 0.2 }); } flock(T, SEAT + 0.4, [12, 10, -30], [-0.4, 0.5, -0.6], some(20, 0.8), { spread: 22, speed: 10, k: 1.2, seed: 60 }); }
+  function inside(b, c, T, X, Y, o) { SUN = S1; fogAt = 1e9; coreGlow = o.glow1; b.fillStyle = '#05070f'; b.fillRect(-X - 2, -Y - 2, 2 * X + 4, 2 * Y + 4); return { body: () => { world(T, ONE, [0, 0, 0], { folk: false, clouds: false, bare: true }); works(T, ONE, [0, 0, 0], o); for (let i = 0; i < 40; i++) { const u = frac(T * 0.1 + noise(i)), p = [(noise(i + 1) - 0.5) * 14, (u - 0.5) * 14, (noise(i + 2) - 0.5) * 14]; bit(p, 0.07 + 0.08 * noise(i + 4), M.bulb, T + i, i, inner(1), 0.4 * sin(PI * u)); } }, after: () => { const g = 0.25 + 0.5 * o.glow1; shine1(c, [0, 0, 0], 11, tint('#5dffa0', '#ff5040', (o.red || 0) * 0.8), g, false); const m = PZ.at(T).m; if (m) for (let i = 0; i < 10; i++) { const a = i * tau / 10 + T, p = [0, 0, 0], r = 2.6; p[o.ax] = o.way * 6.3; p[(o.ax + 1) % 3] = cos(a) * r; p[(o.ax + 2) % 3] = sin(a) * r; shine1(c, p, 0.8, '#ffe08a', 0.6 * bump(PZ.at(T).u, 0, 1)); } } }; }
+  function lookout(b, c, T, X, Y) { SUN = S7; fogAt = 1e9; coreGlow = 0.45 - 0.25 * rise(T, 112, 117); heavens(b, X, Y, T, 0); giant(b, X, Y, { dim: 0.25 + 0.75 * rise(T, 110.2, 114.5) }); return { body: () => { world(T, ONE, [0, 0, 0], { folk: false, clouds: false }); works(T, ONE, [0, 0, 0], { ax: 1, way: -1, a: 0.5 + 0.25 * sin(T * 0.4), glow1: 0.35, skip: true }); }, after: () => { const q = lensAt(T); if (q) { shine1(c, add(q.T, app(q.R, [0, 0, -12])), 24, '#ffb648', 0.55 * hold(T, 113.5, 116, 124, 126), false); } fall(c, X, Y, rise(T, 125.9, 126.38)); } }; }
+  function sunrise(b, c, T, X, Y) {
+    const u = rise(T, 138.2, 148.4), az = 0.245, el = lerp(-0.36, -0.1, u), up = lerp(-0.2, 0.27, u); bend = 0.008; dawn = true; fogAt = 1e9;
+    SUN = [sin(az) * cos(el), sin(el), -cos(az) * cos(el)]; heavens(b, X, Y, T, 0.16 * u); 
+    const s = proj(add(cam.pos, SUN, 400)); if (s) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, s[0], s[1], 1000, '#ff9a58', 0.5 * u); glow(b, s[0], s[1], 330, '#ffe0a8', 0.75); disc(b, s[0], s[1], 62, '#fffbee'); b.restore(); }
+    giant(b, X, Y, { lens: 2, lamp: [0.45, 0.4, 0.8], power: 0.68 }); if (s) { b.save(); b.globalCompositeOperation = 'lighter'; glow(b, s[0], s[1], 620, '#ff9a58', 0.3 * u); b.restore(); }
+    // the thin air over the edge takes the light first, and the robot's feet are lost in it
+    const e = proj([0, 1.5 * S + sag(0, -1.5 * S), -1.5 * S])[1], g = b.createLinearGradient(0, e + 40, 0, e - 760), a = 0.12 + 0.6 * u; g.addColorStop(0, rgba('#ffb070', a)); g.addColorStop(0.22, rgba('#ff8a5c', 0.6 * a)); g.addColorStop(0.55, rgba('#7f6ac0', 0.28 * a)); g.addColorStop(1, rgba('#3050a0', 0)); b.fillStyle = g; b.fillRect(-X - 2, e - 760, 2 * X + 4, 900);
+    SUN = norm([0.3, up, -0.95]);
+    return { body: () => world(T), after: () => { shine1(c, CHEST, 24, '#ffc060', 0.6); bend = 0; dawn = false; } };
+  }
+  const ROLL = T => mul(spin(1, 0.05 * max(0, T - 137.5) ** 1.15), spin(2, PI / 2));
+  function lastly(b, c, T, X, Y) { SUN = S6; fogAt = 1e9; heavens(b, X, Y, T, 0); giant(b, X, Y, { lens: T > BEAM + 2.2 }); halo(b, [0, 0, 0], 0.7); return { body: () => world(T, ROLL(T)), after: () => { const a = hold(T, BEAM, BEAM + 1.2, BEAM + 3, BEAM + 4.4); if (a > 0) { const p = proj([0, 0, -1.5 * S - 3]), q = proj(CHEST), u = rise(T, BEAM, BEAM + 1.7); if (p && q) { const e = [lerp(p[0], q[0], u), lerp(p[1], q[1], u)], n = [-(q[1] - p[1]), q[0] - p[0]], l = hypot(...n) || 1, w0 = 5.5 * cam.f / p[2], w1 = lerp(w0, 8 * cam.f / q[2], u); b.save(); b.globalCompositeOperation = 'lighter'; const g = b.createLinearGradient(p[0], p[1], e[0], e[1]); g.addColorStop(0, rgba('#ffb040', 0.75 * a)); g.addColorStop(1, rgba('#ffd890', 0.35 * a)); b.fillStyle = g; b.beginPath(); b.moveTo(p[0] + n[0] / l * w0, p[1] + n[1] / l * w0); b.lineTo(e[0] + n[0] / l * w1, e[1] + n[1] / l * w1); b.lineTo(e[0] - n[0] / l * w1, e[1] - n[1] / l * w1); b.lineTo(p[0] - n[0] / l * w0, p[1] - n[1] / l * w0); b.fill(); b.restore(); } } shine1(c, CHEST, 20, '#ffc060', (0.45 + 0.55 * bump(T, BEAM + 1.6, BEAM + 4)) * rise(T, BEAM + 1.5, BEAM + 2.3), true); } }; }
+
+  function frameAt(b, c, T, X, Y) {
+    clock = T; bend = 0; dawn = false; coreGlow = 0.1 + 0.3 * bump(PZ.at(T).u, 0, 1); loadKey(); let i = SHOTS.length - 1; while (i > 0 && T < SHOTS[i][0]) i--; const [, cam1, paint1] = SHOTS[i], cm = cam1(T);
+    // a turn that stops is felt in the ground, and so is the die
+    let jolt = 0; for (const m of MV) { const t = T - m[1]; if (t > 0 && t < 0.7) jolt += 0.35 * (1 - t / 0.7) ** 2 * sin(t * 44); } for (const [t0, k] of [[HIT, 0.9], [PLUG, 0.8], [SEAT, 0.6]]) { const t = T - t0; if (t > 0 && t < 0.8) jolt += k * (1 - t / 0.8) ** 2 * sin(t * 40); }
+    const far1 = hypot(...sub(cm.pos, [0, 0, 0])), k = min(1, max(0.12, (far1 - 20) / 60)); cm.pos = add(cm.pos, cm.u, jolt * k); open(X, Y, cm);
+    const r = paint1(b, c, T, X, Y), body = r.body || r; body(); close(b); r.after?.();
+  }
+  // Lands first, then the pieces the first shot sees; the rest are made while it plays.
+  const done = PIECES.map(() => false); PIECES.forEach((f, i) => { PIECES[i] = () => { done[i] = true; return f(); }; });
+  const FIRSTS = [RIVER, ...PZ.st[0].map((s, i) => [hypot(...sub(s.p, PZ.st[0][RIVER].p)), i]).sort((a, b) => a[0] - b[0]).slice(1, 9).map(a => a[1])], REST = HOME.map((_, i) => i).filter(i => !FIRSTS.includes(i));
+  const READY = [...BUILD, loadKey, ...FIRSTS.map(i => PIECES[i]), ...REST.map(i => PIECES[i]), DIE, BODY, EYE, RLOOK], FIRST = BUILD.length + 1 + FIRSTS.length, MOMENTS = [2, 6, 12, 20, 27, 32, 37, 49, 53, 59, 67, 75, 81, 85, 93, 99, 105.6, 112, 118, 124, 129, 135, 140, 147];
+  ready = i => done[i] || clock > 6;
+  // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
+  function play(stage, ms, t0, frame, end, rate = 1) {
+    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Zyuohger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 1.6); }, end);
+  }
+  // Keeps an act's last picture on the page until the next act's stage is up.
+  let kept = null; const release = () => { kept?.(); kept = null; };
+  function keep(...planes) {
+    const page = pageLayer(); if (!page) return; const host = svgEl('foreignObject', { width: innerWidth, height: innerHeight }, page), still = document.createElement('canvas');
+    still.width = planes[0].canvas.width; still.height = planes[0].canvas.height; still.style.cssText = 'width:100%;height:100%;display:block'; for (const p of planes) still.getContext('2d')?.drawImage(p.canvas, 0, 0);
+    host.appendChild(still); const drop = () => page.remove(); kept = drop; setTimeout(drop, 4000);
+  }
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const full = (c, X, Y, col) => box(c, -X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6, col);
-  const add = (c, fn) => { c.save(); c.globalCompositeOperation = 'lighter'; fn(); c.restore(); };
-  // Every act's draw runs inside this: a frame that throws is skipped (and reported once) instead of stopping the act.
-  // The extra restores only unwind the broken frame's saves; the canvas's pixel scale sits under the first save.
-  function safe(name, draw) {
-    let told = false;
-    return (b, c, t) => {
-      try { draw(b, c, t); } catch (e) {
-        for (let i = 0; i < 48; i++) { b.restore(); c.restore(); }
-        if (!told) { told = true; root.console?.warn?.('Zyuohger: skipped a frame in ' + name, e); }
-      }
-    };
+  // The picture comes up out of the page, and at the end the bay comes back through it.
+  const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
+  function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 1.4, END - 0.1); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
+  // Models are made before the shot that needs them, one each frame, so no cut and no frame waits.
+  let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } };
+  const frame1 = () => new Promise(ok => { root.requestAnimationFrame?.(() => ok()); setTimeout(ok, 60); });
+  async function charge() {
+    while (done1 < FIRST) { make(); await frame1(); }
+    const st = theatre(), { X, Y } = st; let last;
+    await play(st, ACT2 * 1000, 0, (b, c, T) => { last = [b, c]; if (T > 1.2) make(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
+    if (last) keep(...last);
   }
-
-  // ---- 3D faces ----
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const addv = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const unit = a => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-  const cen3 = ps => { let x = 0, y = 0, z = 0; for (const p of ps) { x += p[0]; y += p[1]; z += p[2]; } return [x / ps.length, y / ps.length, z / ps.length]; };
-  const tone = (col, k) => k > 1 ? light(col, min(0.85, k - 1)) : deep(col, clamp((1 - k) * 0.85, 0, 0.95));
-  const mix3 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
-  let SUN = unit([-0.6, 0.5, -0.5]);
-  // rotate a vector by roll (z), pitch (x) then yaw (y)
-  function rotP(p, yaw, pitch = 0, roll = 0) {
-    let [x, y, z] = p;
-    if (roll) { const c0 = cos(roll), s0 = sin(roll); [x, y] = [x * c0 - y * s0, x * s0 + y * c0]; }
-    if (pitch) { const c1 = cos(pitch), s1 = sin(pitch); [y, z] = [y * c1 - z * s1, y * s1 + z * c1]; }
-    const c2 = cos(yaw), s2 = sin(yaw);
-    return [x * c2 + z * s2, y, -x * s2 + z * c2];
-  }
-  // f: { p, col, ctr, em, emc, er, a }. o: { k, fog: [colour, near, far], rim, rimA }
-  function drawFaces(c, P, faces, o = {}) {
-    for (const f of faces) {
-      const cen = cen3(f.p);
-      let n = unit(cross(sub(f.p[1], f.p[0]), sub(f.p[2], f.p[0])));
-      if (f.ctr && dot3(n, sub(cen, f.ctr)) < 0) n = [-n[0], -n[1], -n[2]];
-      if (dot3(n, sub(cen, P.pos)) >= 0) continue;
-      const v = clipNear(f.p.map(P.view), P.near);
-      if (v.length < 3) continue;
-      const q = v.map(P.screen), A = abs(area(q));
-      if (A < 0.8) continue;
-      const k = max(o.amb ?? 0, (0.42 + 0.62 * max(0, dot3(n, SUN)) + 0.1 * n[1]) * (o.k ?? 1));
-      let c1 = tone(f.col, k + 0.3), c2 = tone(f.col, k), c3 = tone(f.col, k - 0.34);
-      if (o.fog) { const d = hypot(...sub(cen, P.pos)), u = clamp((d - o.fog[1]) / (o.fog[2] - o.fog[1]), 0, 0.92); c1 = tint(c1, o.fog[0], u); c2 = tint(c2, o.fog[0], u); c3 = tint(c3, o.fog[0], u); }
-      if (f.a != null) { c.save(); c.globalAlpha *= f.a; }
-      poly(c, q, A > 220 ? vfade(c, q, c1, c2, c3) : c2, (o.rim && A > 60) || (k > 0.8 && A > 120) ? rgba(o.rim || white, o.rimA ?? 0.22) : null, 1.2);
-      if (f.a != null) c.restore();
-      if (f.em > 0) { const m = P.proj(cen); if (m) add(c, () => glow(c, m[0], m[1], min(500, P.f * (f.er || 60) / m[2]), f.emc || f.col, f.em)); }
-    }
-  }
-  // A box [x0, x1, y0, y1, z0, z1], with an optional xf on its corners.
-  function boxFaces(bx, col, o = {}, out = []) {
-    const xf = o.xf || (p => p), V = i => xf([i & 1 ? bx[1] : bx[0], i & 4 ? bx[3] : bx[2], i & 2 ? bx[5] : bx[4]]);
-    const ctr = xf([(bx[0] + bx[1]) / 2, (bx[2] + bx[3]) / 2, (bx[4] + bx[5]) / 2]);
-    for (const fc of [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5], [4, 5, 7, 6], [0, 2, 3, 1]]) out.push({ p: fc.map(V), col: fc[0] === 4 && o.top ? o.top : col, ctr, a: o.a, em: o.em, emc: o.emc, er: o.er });
-    return out;
-  }
-  // A cube of half-size h at ctr, turned by yaw and pitch.
-  const cubeXf = (ctr, yaw, pitch = 0, roll = 0) => p => addv(ctr, rotP(sub(p, ctr), yaw, pitch, roll));
-  const cubeFaces = (ctr, h, yaw, pitch, col, o = {}, out = []) => boxFaces([ctr[0] - h, ctr[0] + h, ctr[1] - h, ctr[1] + h, ctr[2] - h, ctr[2] + h], col, { ...o, xf: cubeXf(ctr, yaw, pitch, o.roll || 0) }, out);
-  // A projected point list with the clipped points dropped; null when too few survive (guards clipped outlines).
-  const projAll = (P, pts, need = 2) => { const out = []; for (const p of pts) { const q = P.proj(p); if (q) out.push(q); } return out.length >= need ? out : null; };
-  // the faces of a face list that look at the camera, with their normals
-  function facing(P, faces) {
-    const out = [];
-    for (const f of faces) {
-      const cen = cen3(f.p);
-      let n = unit(cross(sub(f.p[1], f.p[0]), sub(f.p[2], f.p[0])));
-      if (f.ctr && dot3(n, sub(cen, f.ctr)) < 0) n = [-n[0], -n[1], -n[2]];
-      if (dot3(n, sub(cen, P.pos)) < 0) out.push({ f, n, cen });
-    }
-    return out;
-  }
-
-  // ---- Skies, ground and haze ----
-  const SKIES = {   // top, middle, horizon
-    morning: ['#3a6ec0', '#90c4e8', '#f4ecc8'],
-    smoke: ['#24141a', '#6a3428', '#e0803a'],
-    zyu: ['#2e5ed0', '#6ad0d8', '#ffe2a0'],
-    dusk: ['#1a1e4e', '#8a4a6a', '#f4a060'],
-    clear: ['#2a5cc0', '#7ab4e8', '#eef4e0'],
-    void: ['#020a06', '#06180e', '#0e2a18']
-  };
-  const skyMix = (A, B, u) => [0, 1, 2].map(j => tint(SKIES[A][j], SKIES[B][j], u));
-  function skyBack(c, X, Y, P, cols, o = {}) {
-    const hz = P ? P.horizon : 0;
-    c.fillStyle = fade(c, 0, -Y * 1.8, 0, max(-Y * 1.2, min(Y * 1.6, hz + 40)), cols[0], cols[1], cols[2]);
-    c.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-    if (o.stars > 0) {
-      c.save(); c.fillStyle = rgba(white, 0.8 * o.stars); c.beginPath();
-      for (let i = 0; i < 200; i++) {
-        const sx = (noise(i + 300) * 2 - 1) * X * 1.6, sy = -Y * 1.5 + noise(i + 301) * (Y * 1.3 + max(0, hz)), r = 0.5 + 1.4 * noise(i + 302);
-        c.moveTo(sx + r, sy); c.arc(sx, sy, r, 0, tau);
-      }
-      c.fill(); c.restore();
-    }
-    if (o.sun && P) {
-      const sp = farPoint(P, o.sun[0], o.sun[1]);
-      if (sp) add(c, () => { glow(c, sp[0], sp[1], 1100, o.sunC || '#ffd8a0', 0.5); glow(c, sp[0], sp[1], 260, o.sunC || '#ffe8c0', 0.85); disc(c, sp[0], sp[1], o.sunR || 30, rgba('#fff8e8', 0.95)); });
-      if (sp && o.rays) add(c, () => { for (let i = 0; i < 9; i++) { const an = PI * 0.25 + i * 0.12 + 0.03 * sin((o.t || 0) * 0.3 + i), L = Y * 3; poly(c, [sp, polar(...sp, an - 0.025, L), polar(...sp, an + 0.025, L)], rgba('#fff2c8', 0.05 * o.rays)); } });
-    }
-    if (o.clouds > 0 && P) {     // long soft clouds
-      for (let i = 0; i < 12; i++) {
-        const p = farPoint(P, (o.cloudAz ?? -1.6) + i * 0.3 + 0.06 * noise(i + 40), 0.05 + 0.16 * noise(i + 41));
-        if (!p) continue;
-        c.save(); c.globalAlpha *= o.clouds * (0.35 + 0.45 * noise(i + 42)); c.translate(p[0] + (o.drift || 0) * (0.2 + noise(i + 44) * 0.3), p[1]); c.scale(3 + 2.5 * noise(i + 43), 0.3);
-        disc(c, 0, 0, 90, fade(c, 0, -90, 0, 90, rgba(o.cloudTop || white, 0.1), rgba(o.cloudC || '#fff4e0', 0.85), rgba(o.cloudTop || white, 0)));
-        c.restore();
-      }
-    }
-  }
-  const flat = (c, P, cols, depth = 620) => fade(c, 0, P.horizon + depth, 0, P.horizon, cols[0], cols[1], cols[2]);
-  function ground(c, P, cols, R = 60000, y = 0) {
-    const cx = P.pos[0], cz = P.pos[2];
-    face(c, P, [[cx - R, y, cz - R], [cx + R, y, cz - R], [cx + R, y, cz + R], [cx - R, y, cz + R]], flat(c, P, cols));
-  }
-  function haze(c, X, P, col, a = 0.6, h = 120) {
-    if (a <= 0) return;
-    const hz = P.horizon;
-    c.save(); c.globalAlpha *= a;
-    c.fillStyle = fade(c, 0, hz - h * 2.2, 0, hz + h, rgba(col, 0), rgba(col, 0.75), rgba(col, 0)); c.fillRect(-X * 1.8, hz - h * 2.2, X * 3.6, h * 3.2);
-    c.restore();
-  }
-  // Drifting motes in screen space (pollen, embers, ash); v < 0 falls.
-  function motes(c, X, Y, t, n, col, a, seed = 0, v = 1, size = 1) {
-    if (a <= 0) return;
-    c.save(); c.fillStyle = rgba(col, a); c.beginPath();
-    for (let i = 0; i < n; i++) {
-      const d = 0.3 + noise(i + seed + 2) * 0.7, x = -X * 1.2 + frac(noise(i + seed) + t * 0.012 * d + 0.05 * sin(t * 0.7 + i)) * X * 2.4;
-      const y = -Y * 1.2 + frac(noise(i + seed + 1) - t * 0.03 * v * d) * Y * 2.4, r = (0.8 + 2.4 * d) * size;
-      c.moveTo(x + r, y); c.arc(x, y, r, 0, tau);
-    }
-    c.fill(); c.restore();
-  }
-  // Little glowing squares drifting (the cube motif's particles).
-  function sqMotes(c, X, Y, t, n, col, a, seed = 0, v = 1, size = 1) {
-    if (a <= 0) return;
-    add(c, () => {
-      c.fillStyle = rgba(col, a); c.beginPath();
-      for (let i = 0; i < n; i++) {
-        const d = 0.3 + noise(i + seed + 2) * 0.7, x = -X * 1.2 + frac(noise(i + seed) + 0.04 * sin(t * 0.5 + i)) * X * 2.4;
-        const y = -Y * 1.2 + frac(noise(i + seed + 1) - t * 0.02 * v * d) * Y * 2.4, r = (1.5 + 4 * d) * size;
-        c.rect(x - r, y - r, r * 2, r * 2);
-      }
-      c.fill();
-    });
-  }
-
-  // ---- The six-face cube turn (C): two shots on two faces of a cube that turns a quarter round. ----
-  const OFF = [null, null];
-  function offCtx(i, b) {
-    const W = b.canvas.width, H = b.canvas.height;
-    let o = OFF[i];
-    if (!o || o.canvas.width !== W || o.canvas.height !== H) {
-      const cv = root.document.createElement('canvas'); cv.width = W; cv.height = H;
-      o = OFF[i] = cv.getContext('2d');
-    }
-    o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
-    o.clearRect(0, 0, W, H);
-    o.setTransform(b.getTransform());
-    o.save();
-    return o;
-  }
-  // u 0 to 1; dir 1 brings the next face in from the right, -1 from the left.
-  function cubeTurn(b, A, B, u, dir = 1) {
-    const th = ease(u) * PI / 2 * dir, W = b.canvas.width, H = b.canvas.height, N = 30, d0 = 1.6, Zc = 2.6;
-    const cs = cos(th), sn = sin(th);
-    const rot = (x, z) => [x * cs + z * sn, -x * sn + z * cs];
-    b.save(); b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
-    b.fillStyle = ink; b.fillRect(0, 0, W, H);
-    const gr = b.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, max(W, H) * 0.7);
-    gr.addColorStop(0, rgba('#2a6a3a', 0.9)); gr.addColorStop(0.5, rgba('#0e3018', 0.6)); gr.addColorStop(1, rgba(ink, 0));
-    b.fillStyle = gr; b.fillRect(0, 0, W, H);
-    // floating cube outlines in the void behind the turning cube
-    b.strokeStyle = rgba(gold, 0.25); b.lineWidth = max(1, W / 900);
-    for (let i = 0; i < 18; i++) {
-      const x = noise(i + 7100) * W, y = noise(i + 7101) * H, s = (10 + 40 * noise(i + 7102)) * W / 1400, a = noise(i + 7103) * tau + u * 1.5 * (noise(i + 7104) - 0.5);
-      b.save(); b.translate(x, y); b.rotate(a); b.strokeRect(-s, -s, s * 2, s * 2); b.restore();
-    }
-    const scr = (x, z) => { const r = rot(x, z); return [W / 2 + (W / 2) * d0 * r[0] / (Zc + r[1]), d0 / (Zc + r[1]), r[1]]; };
-    const faceOf = (src, pt, shade) => {
-      const cols = [];
-      for (let i = 0; i <= N; i++) cols.push(scr(...pt(-1 + 2 * i / N)));
-      return { src, cols, shade, z: (cols[0][2] + cols[N][2]) / 2 };
-    };
-    const fa = faceOf(A, uu => [uu, -1], 0.6 * abs(sn));
-    const fb = faceOf(B, uu => dir > 0 ? [1, uu] : [-1, -uu], 0.6 * abs(cs));
-    for (const F of [fa, fb].sort((p, q) => q.z - p.z)) {
-      const sw = W / N;
-      for (let i = 0; i < N; i++) {
-        const L = F.cols[i], R = F.cols[i + 1];
-        if (R[0] - L[0] < 0.2) continue;
-        const sy = (L[1] + R[1]) / 2, h = H * sy;
-        b.drawImage(F.src.canvas, i * sw, 0, sw + 1, H, L[0], H / 2 - h / 2, R[0] - L[0] + 1, h);
-        if (F.shade > 0.01) { b.fillStyle = rgba('#000000', F.shade); b.fillRect(L[0], H / 2 - h / 2, R[0] - L[0] + 1, h); }
-      }
-      // the gold edges of the King's cube
-      if (F.cols[N][0] - F.cols[0][0] > 1) {
-        b.lineWidth = max(2, W / 360); b.strokeStyle = rgba(gold, 0.95); b.lineJoin = 'round';
-        b.beginPath();
-        F.cols.forEach((p, i) => i ? b.lineTo(p[0], H / 2 - H * p[1] / 2) : b.moveTo(p[0], H / 2 - H * p[1] / 2));
-        for (let i = N; i >= 0; i--) b.lineTo(F.cols[i][0], H / 2 + H * F.cols[i][1] / 2);
-        b.closePath(); b.stroke();
-        b.lineWidth = max(1, W / 900); b.strokeStyle = rgba('#fff4c8', 0.6); b.stroke();
-      }
-    }
-    b.restore();
-  }
-  // Runs a list of shots [[t0, fn], ...]; a cut between two shots is a cube turn of `len` seconds, or a soft dip when
-  // dips is set. fn(b, c, t, S) returns whatever the act needs from that shot. Returns { res, turning }.
-  function shots(b, c, t, S, list, o = {}) {
-    const len = o.len ?? 1.0;
-    let i = 0;
-    while (i + 1 < list.length && t >= list[i + 1][0]) i++;
-    for (let j = 1; j < list.length; j++) {
-      const ct = list[j][0];
-      if (t > ct - len / 2 && t < ct + len / 2 && !(o.dips && o.dips.includes(j))) {
-        const u = (t - (ct - len / 2)) / len;
-        const A = offCtx(0, b); list[j - 1][1](A, A, min(t, ct - 0.001), S); A.restore();
-        const B = offCtx(1, b); list[j][1](B, B, max(t, ct), S); B.restore();
-        cubeTurn(b, A, B, u, j % 2 ? 1 : -1);
-        return { res: null, turning: true };
-      }
-    }
-    const res = list[i][1](b, c, t, S);
-    if (o.dips) for (const j of o.dips) { const ct = list[j][0], d = gate(t, ct - 0.45, ct - 0.05, ct + 0.05, ct + 0.5); if (d > 0) full(c, S.X, S.Y, rgba(ink, 0.8 * d)); }
-    return { res, turning: false };
-  }
-
-  // ---- People: feet at (x, y), about 200 units tall at s = 1, facing us. ----
-  const tri = (col, l = 0.42, d = 0.6) => [light(col, l), col, deep(col, d)];
-  function limb(c, a, b, w0, w1, cols, rim = null) {
-    const dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
-    const q = [[a[0] + nx * w0 / 2, a[1] + ny * w0 / 2], [b[0] + nx * w1 / 2, b[1] + ny * w1 / 2], [b[0] - nx * w1 / 2, b[1] - ny * w1 / 2], [a[0] - nx * w0 / 2, a[1] - ny * w0 / 2]];
-    poly(c, q, fade(c, q[0][0], q[0][1], q[3][0], q[3][1], ...cols));
-    disc(c, b[0], b[1], w1 / 2, cols[1]);
-    if (rim) line(c, [q[0], q[1]], rim, 1.4);
-  }
-  const SKIN = '#f1c9a5';
-  const FUR = { shark: '#5d8cc0', lion: '#e2a64c', elephant: '#8f9e94', tiger: '#f2f2ee', cat: '#c88a5a', rabbit: '#ebe2da', bear: '#7a5a3a', fox: '#d8702a', deer: '#b08050', owl: '#9a7a5a' };
-  const FOLK = ['cat', 'rabbit', 'bear', 'fox', 'deer', 'owl'];
-  // An animal head (Zyuman) at (0, hy), radius about 18.
-  function beastHead(c, hy, k, s) {
-    const fur = FUR[k] || '#a08060', d = deep(fur, 0.5);
-    if (k === 'lion') { const m = []; for (let i = 0; i < 18; i++) m.push(polar(0, hy, i * tau / 18, i % 2 ? 24 : 33)); poly(c, m, fade(c, 0, hy - 33, 0, hy + 33, '#f0a040', '#b8601a', '#6a2a0a')); }
-    if (k === 'elephant') for (const sd of [-1, 1]) { c.save(); c.translate(sd * 20, hy + 2); c.rotate(sd * 0.2); disc(c, 0, 0, 1, d); c.scale(0.75, 1.1); disc(c, 0, 0, 20, fade(c, -20, -20, 20, 20, light(fur, 0.3), fur, d)); c.restore(); }
-    if (k === 'rabbit') for (const sd of [-1, 1]) poly(c, [[sd * 5, hy - 12], [sd * 9, hy - 46], [sd * 15, hy - 44], [sd * 13, hy - 12]], fade(c, 0, hy - 46, 0, hy - 10, light(fur, 0.3), fur, d));
-    if (k === 'cat' || k === 'fox' || k === 'tiger') for (const sd of [-1, 1]) poly(c, [[sd * 6, hy - 14], [sd * 15, hy - (k === 'tiger' ? 24 : 30)], [sd * 18, hy - 8]], fade(c, 0, hy - 30, 0, hy - 8, light(fur, 0.2), fur, d));
-    if (k === 'bear' || k === 'tiger') for (const sd of [-1, 1]) disc(c, sd * 14, hy - 14, 7, fade(c, 0, hy - 21, 0, hy - 7, light(fur, 0.2), fur, d));
-    if (k === 'deer') for (const sd of [-1, 1]) line(c, [[sd * 7, hy - 14], [sd * 12, hy - 30], [sd * 20, hy - 36], [sd * 12, hy - 30], [sd * 8, hy - 38]], '#6a4a2a', 2.4);
-    if (k === 'shark') poly(c, [[-4, hy - 16], [6, hy - 36], [10, hy - 15]], fade(c, 0, hy - 36, 0, hy - 14, light(fur, 0.3), fur, d));
-    disc(c, 0, hy, 18, fade(c, -18, hy - 18, 18, hy + 18, light(fur, 0.4), fur, d));
-    if (k === 'shark') { c.save(); c.scale(1, 0.6); disc(c, 0, (hy + 9) / 0.6, 13, '#e8f0f4'); c.restore(); for (let q = 0; q < 3; q++) line(c, [[11, hy - 2 + q * 4], [15, hy + q * 4]], deep(fur, 0.6), 1.2); }
-    if (k === 'tiger') { for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) line(c, [[sd * 17, hy - 6 + q * 6], [sd * 9, hy - 4 + q * 6]], '#1a1a20', 2.2); line(c, [[-4, hy - 15], [0, hy - 8], [4, hy - 15]], '#1a1a20', 2); }
-    if (k === 'elephant') { c.beginPath(); c.moveTo(-6, hy + 4); c.quadraticCurveTo(-8, hy + 30, 4, hy + 40); c.lineTo(9, hy + 37); c.quadraticCurveTo(2, hy + 26, 6, hy + 4); c.closePath(); c.fillStyle = fade(c, -8, 0, 9, 0, light(fur, 0.2), fur, d); c.fill(); for (const sd of [-1, 1]) line(c, [[sd * 8, hy + 10], [sd * 12, hy + 18]], '#fff8e8', 3); }
-    if (k === 'lion' || k === 'cat' || k === 'fox' || k === 'bear' || k === 'tiger') { c.save(); c.scale(1, 0.7); disc(c, 0, (hy + 8) / 0.7, 8, light(fur, 0.45)); c.restore(); disc(c, 0, hy + 5, 2.6, '#2a1a1a'); }
-    if (s > 0.3) { disc(c, -7, hy - 2, 2.4, '#1a1410'); disc(c, 7, hy - 2, 2.4, '#1a1410'); disc(c, -6.3, hy - 2.8, 0.8, white); disc(c, 7.7, hy - 2.8, 0.8, white); }
-  }
-  // A Zyuohger helmet for team member i at (0, hy).
-  function helmet(c, hy, i) {
-    const m = TEAM[i], k = m.k, cc = m.c;
-    if (k === 'lion') { const mn = []; for (let q = 0; q < 16; q++) mn.push(polar(0, hy, q * tau / 16, q % 2 ? 22 : 28)); poly(c, mn, fade(c, 0, hy - 28, 0, hy + 28, '#ffd860', '#c08a10', '#6a4a0a')); }
-    if (k === 'elephant') for (const sd of [-1, 1]) { c.save(); c.translate(sd * 19, hy + 2); c.scale(0.6, 1); disc(c, 0, 0, 16, fade(c, -16, -16, 16, 16, light(cc, 0.3), cc, deep(cc, 0.5))); c.restore(); }
-    if (k === 'tiger') for (const sd of [-1, 1]) poly(c, [[sd * 7, hy - 15], [sd * 15, hy - 26], [sd * 18, hy - 9]], fade(c, 0, hy - 26, 0, hy - 9, white, cc, '#8a9098'));
-    if (k === 'shark') poly(c, [[-3, hy - 17], [5, hy - 36], [9, hy - 16]], fade(c, 0, hy - 36, 0, hy - 14, light(cc, 0.4), cc, deep(cc, 0.5)));
-    disc(c, 0, hy, 20, fade(c, -20, hy - 20, 20, hy + 20, light(cc, 0.45), cc, deep(cc, 0.6)));
-    // the visor, shaped like the beast's face
-    poly(c, [[-15, hy - 6], [-5, hy - 9], [0, hy - 2], [5, hy - 9], [15, hy - 6], [11, hy + 6], [0, hy + 10], [-11, hy + 6]], fade(c, 0, hy - 9, 0, hy + 10, '#3a4258', '#06080e', '#1a2030'));
-    if (k === 'eagle') { poly(c, [[-6, hy - 12], [6, hy - 12], [0, hy + 2]], fade(c, 0, hy - 12, 0, hy + 2, '#fff0a0', gold, '#8a6a10')); for (const sd of [-1, 1]) poly(c, [[sd * 6, hy - 14], [sd * 22, hy - 22], [sd * 14, hy - 10]], gold); }
-    if (k === 'tiger') for (const sd of [-1, 1]) for (let q = 0; q < 2; q++) line(c, [[sd * 19, hy + 2 + q * 6], [sd * 13, hy + 4 + q * 6]], '#1a1a20', 2.2);
-    line(c, [[-12, hy - 15], [-5, hy - 18]], rgba(white, 0.6), 2.4);
-  }
-  // o: { kind: guide | civ | zyu | suit | moeba | hunter, i (team), beast, col, suit 0-1, step, kneel, bow, armL, armR
-  // ([dx, dy] of the hand from the shoulder), face, a, rim }. Returns screen points { head, handL, handR }.
-  function figure(c, x, y, s, o = {}) {
-    const a = o.a ?? 1;
-    if (a <= 0 || s <= 0.004) return null;
-    const kind = o.kind || 'civ', m = o.i != null ? TEAM[o.i] : null, suit = kind === 'suit' ? 1 : (o.suit ?? 0);
-    const f = o.face ?? 1, st = o.step ?? 0, kneel = o.kneel ?? 0, bow = o.bow ?? 0;
-    let jacket = o.col || '#6a6070', pants = '#2a2e3e';
-    if (kind === 'guide') { jacket = '#b89a62'; pants = '#5a5240'; }
-    if (kind === 'zyu') { jacket = o.col || deep(FUR[o.beast] || '#887060', 0.25); pants = deep(jacket, 0.4); }
-    if (kind === 'moeba') { jacket = '#3a3446'; pants = '#24202e'; }
-    if (kind === 'hunter') { jacket = '#1e3c40'; pants = '#14262a'; }
-    if (m && suit > 0) { jacket = tint(jacket, m.c, suit); pants = tint(pants, kind === 'suit' || suit > 0.5 ? '#1a1a22' : pants, suit); }
-    const shY = -160 + kneel * 40 + bow * 8, hipY = -94 + kneel * 40, rim = rgba(o.rim || white, 0.45);
-    c.save(); c.translate(x, y); c.scale(s * f, s); c.globalAlpha *= a;
-    const pt = (px, py) => [x + px * s * f, y + py * s];
-    c.save(); c.scale(1, 0.18); disc(c, 0, 0, 44, 'rgba(0,0,0,0.22)'); c.restore();
-    // legs
-    const boot = suit > 0.5 ? '#f2f2f6' : kind === 'moeba' ? '#141018' : kind === 'hunter' ? '#0c1416' : '#2a2018';
-    if (kneel > 0.5) {
-      limb(c, [-11, hipY], [-18, -42], 18, 15, tri(pants), rim); limb(c, [-18, -42], [-20, -4], 15, 12, tri(pants)); disc(c, -20, -3, 8, boot);
-      limb(c, [11, hipY], [26, -30], 18, 15, tri(pants)); limb(c, [26, -30], [8, -4], 15, 12, tri(pants)); disc(c, 6, -3, 8, boot);
-    } else {
-      for (const sd of [-1, 1]) {
-        const lift = max(0, st * sd) * 16, fx = sd * (12 + 4 * abs(st));
-        limb(c, [sd * 11, hipY], [fx, -6 - lift], 18, 13, tri(pants), sd < 0 ? rim : null);
-        c.save(); c.translate(fx + sd * 2, -4 - lift); c.scale(1, 0.55); disc(c, 0, 0, 10, boot); c.restore();
-      }
-    }
-    // torso
-    const wide = kind === 'hunter' ? 1.25 : 1;
-    const torso = [[-25 * wide, shY], [25 * wide, shY], [21, hipY + 4], [-21, hipY + 4]];
-    poly(c, torso, fade(c, -25, 0, 25, 0, light(jacket, 0.38), jacket, deep(jacket, 0.55)));
-    line(c, [torso[0], torso[3]], rim, 1.6);
-    if (suit > 0.5) {
-      c.save(); c.globalAlpha *= suit;
-      poly(c, [[-25, shY], [-12, shY], [-16, hipY], [-21, hipY]], '#16161e'); poly(c, [[25, shY], [12, shY], [16, hipY], [21, hipY]], '#16161e');
-      poly(c, [[-12, shY], [12, shY], [0, shY + 20]], '#f4f4f8');
-      box(c, -21, hipY - 6, 42, 9, '#16161e'); box(c, -6, hipY - 8, 12, 12, gold); box(c, -3.5, hipY - 5.5, 7, 7, '#fff4c0');
-      c.restore();
-    } else if (kind === 'guide') {
-      poly(c, [[-25, shY], [-9, shY], [-12, hipY + 2], [-21, hipY + 2]], '#6a7048'); poly(c, [[25, shY], [9, shY], [12, hipY + 2], [21, hipY + 2]], '#6a7048');
-      box(c, -19, shY + 22, 9, 8, '#5a6038'); box(c, 10, shY + 22, 9, 8, '#5a6038');
-      line(c, [[-22, shY + 4], [16, hipY]], '#4a3420', 3);
-    } else if (kind === 'civ') {
-      poly(c, [[-7, shY], [7, shY], [0, shY + 22]], light(jacket, 0.55));
-    } else if (kind === 'zyu') {
-      line(c, [[-21, hipY - 2], [21, hipY - 2]], gold, 3);
-      poly(c, [[-25, shY], [25, shY], [18, shY + 14], [-18, shY + 14]], deep(jacket, 0.3));
-    } else if (kind === 'moeba') {
-      for (let q = 0; q < 3; q++) line(c, [[-18, shY + 14 + q * 16], [18, shY + 14 + q * 16]], '#5a4a6e', 2);
-    } else if (kind === 'hunter') {
-      disc(c, 0, shY + 28, 15, fade(c, -15, shY + 13, 15, shY + 43, '#fff0a0', gold, '#7a5a10')); ring(c, 0, shY + 28, 10, '#7a5a10', 1.6);
-      for (const sd of [-1, 1]) poly(c, [[sd * 25 * wide, shY - 4], [sd * 40, shY + 6], [sd * 30, shY + 22]], fade(c, 0, shY - 4, 0, shY + 22, '#3a6a6a', '#1e3c40', '#0a1416'));
-    }
-    // arms
-    const hand = suit > 0.5 ? '#f4f4f8' : kind === 'moeba' ? '#2a2432' : kind === 'hunter' ? '#0c1416' : kind === 'zyu' ? (FUR[o.beast] || SKIN) : SKIN;
-    const arm = (sd, tgt) => {
-      const sh = [sd * 24 * wide, shY + 8], hd = tgt ? [sh[0] + tgt[0] * sd, sh[1] + tgt[1]] : [sd * 30, shY + 72];
-      const el = [lerp(sh[0], hd[0], 0.5) + sd * 8, lerp(sh[1], hd[1], 0.5) + 4];
-      limb(c, sh, el, 15, 13, tri(jacket), sd < 0 ? rim : null); limb(c, el, hd, 13, 11, tri(jacket));
-      disc(c, hd[0], hd[1], 7.5, hand);
-      return hd;
-    };
-    const hL = arm(-1, o.armL), hR = arm(1, o.armR);
-    if (kind === 'hunter') { const g = [hR, [hR[0] + 58, hR[1] - 18]]; line(c, g, '#0a1012', 9); line(c, g, '#4a6a6a', 3); disc(c, g[1][0], g[1][1], 4, vioH); }
-    // head
-    const hy = shY - 24 + bow * 12;
-    box(c, -6, shY - 12, 12, 14, suit > 0.5 || kind === 'moeba' || kind === 'hunter' ? '#1a1a22' : kind === 'zyu' ? deep(FUR[o.beast] || SKIN, 0.2) : deep(SKIN, 0.15));
-    if (suit > 0.5 && m) helmet(c, hy, o.i);
-    else if (kind === 'zyu') beastHead(c, hy, o.beast, s);
-    else if (kind === 'moeba') {
-      disc(c, 0, hy, 20, fade(c, -20, hy - 20, 20, hy + 20, '#8a7a9a', '#4a4058', '#1a1622'));
-      for (let q = -2; q <= 2; q++) box(c, q * 7 - 3, hy - 20, 6, 8, rgba('#b8a8c8', 0.6));
-      poly(c, [[-14, hy - 2], [14, hy - 2], [10, hy + 5], [-10, hy + 5]], '#1a0a1a');
-      add(c, () => { line(c, [[-11, hy + 1.5], [11, hy + 1.5]], rgba('#ff4ab8', 0.95), 2.4); glow(c, 0, hy + 1, 26, '#ff4ab8', 0.4); });
-    } else if (kind === 'hunter') {
-      for (const sd of [-1, 1]) poly(c, [[sd * 10, hy - 14], [sd * 26, hy - 40], [sd * 18, hy - 12]], fade(c, 0, hy - 40, 0, hy - 12, '#7ab0b0', '#2a5050', '#0a1818'));
-      disc(c, 0, hy, 22, fade(c, -22, hy - 22, 22, hy + 22, '#4a7a7a', '#1e3c40', '#081416'));
-      add(c, () => { line(c, [[-13, hy], [13, hy]], rgba('#ff3a3a', 0.95), 3); glow(c, 0, hy, 30, '#ff3a3a', 0.5); });
-      disc(c, 0, hy - 12, 4, gold);
-    } else {
-      disc(c, 0, hy, 18, fade(c, -18, hy - 18, 18, hy + 18, light(SKIN, 0.3), SKIN, deep(SKIN, 0.35)));
-      const hair = o.hair || '#2a2018';
-      c.beginPath(); c.arc(0, hy - 1, 19, PI * 1.02, PI * 1.98); c.lineTo(17, hy - 2); c.quadraticCurveTo(0, hy - 10, -17, hy - 2); c.closePath(); c.fillStyle = hair; c.fill();
-      if (kind === 'guide') { poly(c, [[-28, hy - 10], [28, hy - 10], [18, hy - 16], [14, hy - 30], [-14, hy - 30], [-18, hy - 16]], fade(c, 0, hy - 30, 0, hy - 10, '#d8c08a', '#a88a52', '#5a4a2a')); line(c, [[-15, hy - 16], [15, hy - 16]], '#5a3a20', 2.4); }
-      if (s > 0.35) { disc(c, -6, hy + 1, 2.2, '#2a1a14'); disc(c, 6, hy + 1, 2.2, '#2a1a14'); if (o.shout) disc(c, 0, hy + 9, 3.5, '#5a2020'); else line(c, [[-4, hy + 9], [4, hy + 9]], '#9a5a4a', 1.4); }
-    }
-    c.restore();
-    return { head: pt(0, hy), handL: pt(hL[0], hL[1]), handR: pt(hR[0], hR[1]) };
-  }
-  const PH = 24;
-  function figAt(c, P, p, o, h = PH) {
-    const q = P.proj(p);
-    if (!q || q[2] < 8) return null;
-    return figure(c, q[0], q[1], P.f * h / q[2] / 200, o);
-  }
-
-  // ---- Earth's forest: a creek, a path, and about 420 broadleaf trees. ----
-  const creekX = z => 260 + 120 * sin(z / 700);
-  const pathX = z => creekX(z) - 250;
-  const TREES = (() => {
-    const out = [];
-    for (let i = 0; i < 700 && out.length < 420; i++) {
-      const x = (noise(i * 3 + 11) - 0.5) * 5600, z = noise(i * 3 + 12) * 5600 - 900;
-      if (abs(x - creekX(z)) < 170 || abs(x - pathX(z)) < 100 || (abs(x - 200) < 520 && abs(z - 1500) < 420)) continue;
-      out.push({ x, z, h: 170 + 170 * noise(i * 3 + 13), r: 60 + 55 * noise(i + 900), sh: noise(i + 901), id: i });
-    }
-    return out;
-  })();
-  const LEAF = ['#2f7a3a', '#3e8a3a', '#2a6a44', '#4a9a40', '#357a30'];
-  // o: { burn (t => 0..1 at a tree), fog, t, glowA, dusk }
-  function treeItems(items, c, P, o = {}) {
-    const R2 = (o.R || 4800) ** 2;
-    for (const tr of TREES) {
-      const dx = tr.x - P.pos[0], dz = tr.z - P.pos[2];
-      if (dx * dx + dz * dz > R2 || (o.keep && !o.keep(tr))) continue;
-      const base = [tr.x, 0, tr.z], q = P.proj(base);
-      if (!q || abs(q[0]) > 3000 * (q[2] / P.f + 1)) continue;
-      items.push({ d: q[2], draw: () => tree(c, P, tr, q, o) });
-    }
-  }
-  function tree(c, P, tr, q, o) {
-    const s = P.f / q[2], h = tr.h * s, r = tr.r * s, x = q[0], y = q[1];
-    if (r < 0.6) return;
-    const burn = o.burn ? o.burn(tr) : 0, fogU = o.fog ? clamp((q[2] - o.fog[1]) / (o.fog[2] - o.fog[1]), 0, 0.9) : 0;
-    const fg = col => fogU > 0 ? tint(col, o.fog[0], fogU) : col;
-    let leaf = LEAF[tr.id % 5];
-    if (o.dusk) leaf = tint(leaf, '#4a3a5a', o.dusk);
-    if (burn > 0) leaf = tint(leaf, '#2a1c16', min(0.92, burn * 1.4));
-    const trunk = fg(burn > 0.5 ? '#2a1a12' : '#5a3e28');
-    poly(c, [[x - 0.07 * h, y], [x - 0.035 * h, y - h * 0.7], [x + 0.035 * h, y - h * 0.7], [x + 0.07 * h, y]], r > 6 ? fade(c, x - 0.07 * h, 0, x + 0.07 * h, 0, light(trunk, 0.25), trunk, deep(trunk, 0.5)) : trunk);
-    const top = y - h * 0.82;
-    const lobes = [[0, -0.55, 0.62], [-0.5, -0.2, 0.5], [0.5, -0.25, 0.52], [-0.25, 0.12, 0.46], [0.3, 0.1, 0.46]];
-    const L = fg(light(leaf, 0.3)), M = fg(leaf), D = fg(deep(leaf, 0.55));
-    for (const [lx, ly, lr] of lobes) {
-      const cx = x + lx * r, cy = top + ly * r, rr = lr * r;
-      disc(c, cx, cy, rr, r > 8 ? fade(c, cx - rr * 0.5, cy - rr, cx + rr * 0.3, cy + rr, L, M, D) : M);
-    }
-    if (r > 10) disc(c, x - r * 0.18, top - r * 0.62, r * 0.28, rgba(o.dusk ? '#ffb880' : '#e8ffd0', 0.18 * (1 - fogU)));
-    if (burn > 0.05 && burn < 0.95 && r > 2) {
-      const t = o.t || 0, fl = sin(burn * PI), w = r * 0.22;
-      add(c, () => {
-        glow(c, x, top - r * 0.3, r * 2.6, '#ff6a18', 0.4 * fl);
-        for (let j = 0; j < 3; j++) {
-          const fx = x + (noise(tr.id + j * 7) - 0.5) * r * 1.1, fy = top - r * (0.25 + 0.3 * noise(tr.id + j * 7 + 1)), fh = r * (1.0 + 0.8 * noise(tr.id + j * 7 + 2)) * (0.75 + 0.25 * sin(t * 9 + j + tr.id)) * fl, sw = sin(t * 6 + j * 2 + tr.id) * w * 0.8;
-          c.beginPath(); c.moveTo(fx - w, fy); c.quadraticCurveTo(fx - w * 0.9, fy - fh * 0.55, fx + sw, fy - fh); c.quadraticCurveTo(fx + w * 0.9, fy - fh * 0.55, fx + w, fy); c.closePath();
-          c.fillStyle = fade(c, fx, fy, fx, fy - fh, rgba('#ff3a08', 0.75), rgba('#ff9a20', 0.7), rgba('#fff2a0', 0)); c.fill();
-        }
-      });
-    }
-  }
-  // the creek and the path as ribbons on the ground
-  function ribbon(c, P, cx, w, z0, z1, col, step = 70, y = 0.6) {
-    for (let z = z0; z < z1; z += step) {
-      const a = cx(z), b2 = cx(z + step);
-      face(c, P, [[a - w, y, z], [a + w, y, z], [b2 + w, y, z + step], [b2 - w, y, z + step]], col);
-    }
-  }
-  function creek(c, P, t, cols, o = {}) {
-    const zc = P.pos[2];
-    ribbon(c, P, creekX, 70, max(-900, zc - 200), zc + 4200, cols[0]);
-    ribbon(c, P, creekX, 46, max(-900, zc - 200), zc + 4200, cols[1], 70, 0.8);
-    add(c, () => {
-      c.fillStyle = rgba(o.glint || '#e8fff8', 0.6); c.beginPath();
-      for (let i = 0; i < 120; i++) {
-        const z = zc - 100 + frac(noise(i + 600) + t * 0.01) * 3000, x = creekX(z) + (noise(i + 601) - 0.5) * 80, q = P.proj([x, 1, z]);
-        if (!q) continue;
-        const r = max(0.5, P.f * 3 / q[2]) * (0.5 + 0.5 * sin(t * 4 + i));
-        c.moveTo(q[0] + r * 3, q[1]); c.ellipse(q[0], q[1], r * 3, r, 0, 0, tau);
-      }
-      c.fill();
-    });
-  }
-  // a deer, drawn side on with shaded body, at (x, y) feet, s = scale (about 120 units long at 1)
-  function deer(c, x, y, s, t, f = 1) {
-    if (s < 0.01) return;
-    const col = '#b07a48', step = sin(t * 5);
-    c.save(); c.translate(x, y); c.scale(s * f, s);
-    for (const [lx, ph] of [[-34, 0], [-26, 1.5], [26, 3], [34, 4.5]]) limb(c, [lx, -60], [lx + 6 * sin(t * 5 + ph), -4], 9, 5, tri(col));
-    c.save(); c.scale(1, 0.55); disc(c, 0, -120, 48, fade(c, 0, -170, 0, -80, light(col, 0.3), col, deep(col, 0.5))); c.restore();
-    limb(c, [36, -76], [52, -110], 16, 12, tri(col));
-    disc(c, 58, -114, 11, fade(c, 50, -125, 66, -103, light(col, 0.3), col, deep(col, 0.4)));
-    line(c, [[54, -124], [50, -146], [44, -152], [50, -146], [58, -154]], '#6a4a2a', 2.4);
-    for (let q = 0; q < 5; q++) disc(c, -20 + q * 10, -70 - 6 * noise(q + 33), 2.6, rgba(white, 0.6));
-    c.restore(); void step;
-  }
-  // a small bird flapping
-  function bird(c, x, y, s, t, col = '#2a2a30') {
-    const fl = sin(t * 14) * 0.6;
-    line(c, [[x - 12 * s, y - 6 * s * fl], [x, y], [x + 12 * s, y - 6 * s * fl]], col, max(1, 2 * s));
-  }
-
-  // ---- The Link Cube: a giant floating cube of green stone with gold edges and a keyhole of light on every face. ----
-  // o: { open 0-1 (keyhole light), crack 0-1, seal 0-1 (keyholes shut), fog, glyph }
-  function linkCube(items, c, P, ctr, h, yaw, pitch, t, o = {}) {
-    const faces = cubeFaces(ctr, h, yaw, pitch, stone);
-    const q0 = P.proj(ctr);
-    if (!q0) return;
-    items.push({ d: q0[2] + h * 0.3, draw: () => {
-      if (o.halo) add(c, () => glow(c, q0[0], q0[1], P.f * h * 3.2 / q0[2], '#9af0b0', 0.18 * o.halo));
-      drawFaces(c, P, faces, { fog: o.fog, rim: gold, rimA: 0.9, k: 1.35, amb: 0.95 });
-      const open = o.open ?? 0, seal = o.seal ?? 0;
-      for (const { f, n, cen } of facing(P, faces)) {
-        const [A, B, , D] = f.p, ux = sub(B, A), uy = sub(D, A), at = (u, v, k = 0) => addv(addv(addv(A, ux, u), uy, v), n, k);
-        // gold edge bars
-        const edge = projAll(P, [at(0, 0, 1), at(1, 0, 1), at(1, 1, 1), at(0, 1, 1)], 4);
-        if (edge) { poly(c, edge, null, rgba(gold, 0.95), max(1.5, P.f * 9 / q0[2])); poly(c, edge, null, rgba('#fff0b0', 0.5), max(0.8, P.f * 3 / q0[2])); }
-        // the glyph ring and the keyhole
-        const g = 0.17, inn = projAll(P, [at(g, g, 1), at(1 - g, g, 1), at(1 - g, 1 - g, 1), at(g, 1 - g, 1)], 4);
-        if (inn) poly(c, inn, null, rgba('#d8c070', 0.6), max(1, P.f * 3 / q0[2]));
-        const hw = 0.13 * (1 - seal), hole = hw > 0.002 ? projAll(P, [at(0.5 - hw, 0.5 - hw, 1), at(0.5 + hw, 0.5 - hw, 1), at(0.5 + hw, 0.5 + hw, 1), at(0.5 - hw, 0.5 + hw, 1)], 4) : null;
-        const hc = P.proj(at(0.5, 0.5, 1));
-        if (hole && hc) {
-          poly(c, hole, fade(c, hole[0][0], hole[0][1], hole[2][0], hole[2][1], '#0a1a10', '#020604', '#0a1a10'));
-          if (open > 0) add(c, () => { poly(c, hole, rgba('#fff2b8', 0.9 * open)); glow(c, hc[0], hc[1], P.f * h * (0.5 + 1.4 * open) / q0[2], '#ffe08a', 0.7 * open); });
-        }
-        // glyph marks round the ring
-        if (o.glyph !== 0) for (let j = 0; j < 12; j++) {
-          const side = j % 4, k = (floor4(j) + 0.5) / 3, uv = side === 0 ? [k, g * 0.5] : side === 1 ? [1 - g * 0.5, k] : side === 2 ? [1 - k, 1 - g * 0.5] : [g * 0.5, 1 - k];
-          const p = P.proj(at(uv[0], uv[1], 1));
-          if (p) add(c, () => { const r = max(0.8, P.f * 7 / p[2]); c.fillStyle = rgba('#b8ffd0', 0.35 + 0.35 * sin(t * 2 + j)); c.fillRect(p[0] - r, p[1] - r, r * 2, r * 2); });
-        }
-        if (o.crack > 0) {
-          c.save(); c.globalAlpha *= min(1, o.crack * 1.5);
-          for (let j = 0; j < 3; j++) {
-            const pts = [];
-            let u = 0.5, v = 0.5;
-            for (let s = 0; s < 7 * min(1, o.crack * 1.2) + 1; s++) { const p = P.proj(at(u, v, 1.5)); if (p) pts.push(p); const an = (j * 2.1 + noise(s + j * 9 + 7300) * 1.4); u = clamp(u + cos(an) * 0.07, 0.02, 0.98); v = clamp(v + sin(an) * 0.07, 0.02, 0.98); }
-            if (pts.length > 1) { line(c, pts, rgba('#0a0a06', 0.9), max(1.5, P.f * 6 / q0[2])); add(c, () => line(c, pts, rgba('#ffd060', 0.8), max(0.8, P.f * 2.4 / q0[2]))); }
-          }
-          c.restore();
-        }
-      }
-    } });
-  }
-  const floor4 = j => Math.floor(j / 4);
-
-  // ---- Zyuland: floating cubes in the sky and a land of stacked blocks round a plaza. ----
-  const ZBLOCKS = (() => {
-    const out = [];
-    for (let gx = -8; gx <= 8; gx++) for (let gz = 1; gz <= 13; gz++) {
-      const cx = gx * 220, cz = gz * 220 + 600;
-      if (abs(cx) < 500 && cz > 500 && cz < 1700) continue;   // the plaza
-      const hgt = 1 + Math.floor(noise(gx * 13 + gz * 7 + 4000) * 3.2 + (abs(gx) > 4 ? 1 : 0) + max(0, gz - 8) * 0.3);
-      out.push({ x: cx, z: cz, n: hgt, col: noise(gx * 5 + gz * 11 + 4001) });
-    }
-    return out;
-  })();
-  const ZFLOAT = Array.from({ length: 36 }, (_, i) => ({ p: [(noise(i + 4100) - 0.5) * 9000, 700 + 2400 * noise(i + 4101), 1200 + 6500 * noise(i + 4102)], h: 60 + 260 * noise(i + 4103), yaw: noise(i + 4104) * tau, sp: 0.05 + 0.1 * noise(i + 4105) }));
-  const HINTC = [800, 600, 2200];
-  function zyulandItems(items, c, P, t, o = {}) {
-    const fog = o.fog;
-    for (const bk of ZBLOCKS) {
-      const q = P.proj([bk.x, 0, bk.z]);
-      if (!q || q[2] > 6000) continue;
-      const top = bk.n * 110, col = tint('#d8a870', '#a890c0', bk.col);
-      items.push({ d: depthKey(P, [bk.x, top / 2, bk.z]), draw: () => drawFaces(c, P, boxFaces([bk.x - 84, bk.x + 84, 0, top, bk.z - 84, bk.z + 84], col, { top: bk.col > 0.5 ? '#6ac060' : '#8ad070' }), { fog, rim: '#fff0c0', rimA: 0.25 }) });
-    }
-    ZFLOAT.forEach((fc, i) => {
-      if (o.skipFloat === i) return;
-      const p = [fc.p[0], fc.p[1] + 40 * sin(t * 0.6 + i), fc.p[2]], q = P.proj(p);
-      if (!q) return;
-      const faces = cubeFaces(p, fc.h, fc.yaw + t * fc.sp, 0.15 * sin(i), tint('#a08a6a', '#7a8aa8', noise(i + 4106)), { top: '#6ac060' });
-      items.push({ d: q[2], draw: () => drawFaces(c, P, faces, { fog }) });
-    });
-  }
-  // the plaza tiles
-  function plaza(c, P, fog) {
-    for (let i = -2; i < 2; i++) for (let j = 0; j < 5; j++) {
-      const x0 = i * 220, z0 = 600 + j * 220, col = (i + j) % 2 ? '#d8c8a0' : '#c8b088';
-      face(c, P, [[x0, 1, z0], [x0 + 220, 1, z0], [x0 + 220, 1, z0 + 220], [x0, 1, z0 + 220]], fog ? tint(col, fog[0], 0.15) : col, rgba('#8a7050', 0.6), 1);
-    }
-  }
-
-  // ---- The Deathgalien: their coin ship, a coin, and the score panel (D). ----
-  function ship(c, x, y, r, t, a = 1, tilt = 0) {
-    if (r < 1 || a <= 0) return;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(tilt);
-    add(c, () => glow(c, 0, r * 0.2, r * 2.2, vio, 0.35));
-    c.save(); c.scale(1, 0.32);
-    disc(c, 0, 0, r, fade(c, 0, -r, 0, r, '#fff0a0', gold, '#6a4a0a'));
-    disc(c, 0, -r * 0.08, r * 0.82, fade(c, 0, -r, 0, r, '#4a2a6a', '#1a0a2a', '#08040e'));
-    for (let i = 0; i < 18; i++) { const an = i * tau / 18 + t * 0.6, p = polar(0, 0, an, r * 0.91); if (sin(an) > -0.2) add(c, () => disc(c, p[0], p[1], r * 0.045, rgba(i % 3 ? '#ff4ab8' : '#ffe08a', 0.9))); }
-    c.restore();
-    poly(c, [[-r * 0.3, -r * 0.06], [-r * 0.18, -r * 0.3], [r * 0.18, -r * 0.3], [r * 0.3, -r * 0.06]], fade(c, 0, -r * 0.3, 0, 0, '#c8a0ff', '#5a2a8a', '#2a0a3a'));
-    c.restore();
-  }
-  function coin(c, x, y, r, t, a = 1) {
-    if (r < 0.5 || a <= 0) return;
-    const w = abs(cos(t * 9)) * 0.9 + 0.1;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(w, 1);
-    disc(c, 0, 0, r, fade(c, -r, -r, r, r, '#fff8c0', gold, '#7a5a10')); ring(c, 0, 0, r * 0.72, rgba('#8a6a10', 0.9), max(1, r * 0.1));
-    c.restore();
-    add(c, () => glow(c, x, y, r * 3, '#ffe08a', 0.35 * a));
-  }
-  // a split-flap score panel; flip 0..1 turns `from` into `to` one flap at a time
-  function scorePanel(c, x, y, sz, from, to, flip, a = 1) {
-    if (a <= 0) return;
-    const n = max(from.length, to.length), cw = sz * 0.7, w = n * cw + sz * 0.8, h = sz * 1.6;
-    c.save(); c.globalAlpha *= a;
-    poly(c, [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], fade(c, 0, y - h / 2, 0, y + h / 2, '#2a1a3a', '#0a0612', '#1a0e26'), rgba(gold, 0.9), 3);
-    add(c, () => glow(c, x, y, w * 0.8, vio, 0.25));
-    c.font = '900 ' + sz + 'px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let i = 0; i < n; i++) {
-      const u = clamp(flip * (n + 4) - i, 0, 1), cx = x - w / 2 + sz * 0.4 + cw * (i + 0.5), ch = u < 0.5 ? (from[i] || ' ') : (to[i] || ' '), sy = abs(cos(u * PI));
-      box(c, cx - cw * 0.44, y - sz * 0.62, cw * 0.88, sz * 1.24, '#16101e');
-      c.save(); c.translate(cx, y); c.scale(1, max(0.05, sy)); c.fillStyle = u >= 0.5 && to !== from ? '#ff6ac8' : '#7af0a0'; c.fillText(ch, 0, 0); c.restore();
-      line(c, [[cx - cw * 0.44, y], [cx + cw * 0.44, y]], 'rgba(0,0,0,0.6)', 1.2);
-    }
-    c.restore();
-  }
-
-  // ---- Cube animals (B): boxes that unfold out of one cube into the beast. Local units: ground y 0, facing +x. ----
-  const BEASTS = {
-    eagle: [[-30, 30, 40, 80, -20, 20], [30, 58, 66, 96, -14, 14], [58, 74, 74, 86, -6, 6, 'g'], [-20, 20, 70, 76, 20, 120], [-20, 20, 70, 76, -120, -20], [-64, -30, 50, 70, -14, 14, 'd'], [-6, 6, 22, 40, -10, 10, 'g'], [-14, 14, 76, 82, -18, 18, 'g']],
-    shark: [[-70, 60, 40, 82, -25, 25], [60, 104, 46, 76, -20, 20], [-10, 22, 82, 124, -4, 4], [-116, -70, 44, 98, -5, 5], [-60, 92, 30, 42, -20, 20, 'w'], [10, 40, 36, 44, 25, 60], [10, 40, 36, 44, -60, -25]],
-    lion: [[-55, 45, 50, 96, -28, 28], [45, 92, 70, 120, -24, 24], [35, 56, 55, 136, -40, 40, 'm'], [-50, -30, 0, 52, 10, 26], [-50, -30, 0, 52, -26, -10], [20, 40, 0, 52, 10, 26], [20, 40, 0, 52, -26, -10], [-88, -55, 86, 94, -4, 4]],
-    elephant: [[-72, 60, 60, 142, -42, 42], [60, 112, 90, 152, -30, 30], [56, 70, 80, 162, 30, 82], [56, 70, 80, 162, -82, -30], [100, 118, 20, 100, -8, 8], [100, 132, 70, 80, 12, 18, 'w'], [100, 132, 70, 80, -18, -12, 'w'], [-62, -32, 0, 62, 12, 36], [-62, -32, 0, 62, -36, -12], [26, 56, 0, 62, 12, 36], [26, 56, 0, 62, -36, -12]],
-    tiger: [[-60, 50, 46, 86, -24, 24], [50, 92, 60, 100, -22, 22], [62, 72, 100, 114, 12, 20], [62, 72, 100, 114, -20, -12], [-52, -34, 0, 48, 8, 22], [-52, -34, 0, 48, -22, -8], [22, 40, 0, 48, 8, 22], [22, 40, 0, 48, -22, -8], [-102, -60, 78, 86, -4, 4], [-40, -33, 44, 88, -25, 25, 'k'], [-12, -5, 44, 88, -25, 25, 'k'], [16, 23, 44, 88, -25, 25, 'k']]
-  };
-  const CUBE0 = [-50, 50, 0, 100, -50, 50];
-  // o: { k, at, sc, yaw, pitch, roll, u (unfold 0-1), col, gold edges, em, fog }
-  function beastFaces(o, out = []) {
-    const bxs = BEASTS[o.k], col = o.col, u = o.u ?? 1;
-    bxs.forEach((bx, i) => {
-      const ui = ease(clamp(u * 1.5 - i * 0.5 / bxs.length, 0, 1));
-      const b2 = [0, 1, 2, 3, 4, 5].map(j => lerp(CUBE0[j], bx[j], ui));
-      const k = bx[6], cc = tint(col, k === 'g' ? gold : k === 'd' ? deep(col, 0.35) : k === 'w' ? '#eef2f4' : k === 'm' ? '#c8701a' : k === 'k' ? '#1a1a20' : col, ui);
-      boxFaces(b2, cc, { xf: p => addv(o.at, rotP([p[0] * o.sc, p[1] * o.sc, p[2] * o.sc], o.yaw || 0, o.pitch || 0, o.roll || 0)), em: o.em, emc: col, er: 40 }, out);
-    });
-    return out;
-  }
-  function beastItem(items, c, P, o) {
-    const q = P.proj(addv(o.at, [0, 60 * o.sc, 0]));
-    if (!q) return null;
-    const faces = beastFaces(o);
-    items.push({ d: q[2], draw: () => { if (o.halo) add(c, () => glow(c, q[0], q[1], P.f * 220 * o.sc / q[2], TEAM[TEAM.findIndex(m => m.k === o.k)].g, 0.3 * o.halo)); drawFaces(c, P, faces, { fog: o.fog, rim: gold, rimA: 0.55 }); } });
-    return q;
-  }
-  // The cube king: three cubes (lion, shark, eagle) that stack and open into one figure with a flaming sword.
-  // Local units, feet at y 0, facing -z (toward the camera at the landing). g = which cube the box comes from.
-  const KING = [
-    [-60, -14, 0, 150, -26, 26, 1], [14, 60, 0, 150, -26, 26, 1], [-70, 70, 150, 200, -34, 34, 1],
-    [-74, 74, 200, 330, -38, 38, 0], [-120, -74, 220, 330, -30, 30, 0], [74, 120, 220, 330, -30, 30, 0], [-124, -86, 100, 220, -24, 24, 0], [86, 124, 100, 220, -24, 24, 0],
-    [-40, 40, 330, 400, -32, 32, 2], [-50, 50, 240, 310, -44, -36, 2], [-12, 12, 400, 440, -6, 30, 2], [-110, -40, 330, 350, -10, 10, 2], [40, 110, 330, 350, -10, 10, 2]
-  ];
-  const KCOL = [TEAM[0].c, TEAM[1].c, TEAM[2].c];
-  // o: { at, sc, yaw, stack 0-1, open 0-1, fog }
-  function kingFaces(o, out = []) {
-    KING.forEach((bx, i) => {
-      const g = bx[6], cy = [250, 100, 400][g], cub = [-70, 70, cy - 70, cy + 70, -70, 70];
-      const off = (1 - o.stack) * [1, -1, 1][g] * 900, up = (1 - o.stack) * 600;
-      const ui = ease(clamp(o.open * 1.4 - i * 0.03, 0, 1));
-      const b2 = [0, 1, 2, 3, 4, 5].map(j => lerp(cub[j], bx[j], ui));
-      b2[0] += off; b2[1] += off; b2[2] += up; b2[3] += up;
-      boxFaces(b2, i === 9 ? gold : KCOL[g], { xf: p => addv(o.at, rotP([p[0] * o.sc, p[1] * o.sc, p[2] * o.sc], o.yaw || 0)) }, out);
-    });
-    return out;
-  }
-
-  // ---- The core lens (part 37), cropped from the robot's render. ----
-  function lensPiece({ vector }) {
-    const g = vector(root.SentaiRobot.render([37], { cradle: false }), -22, -22, 44, 44);
-    const svg = g.firstElementChild;
-    if (svg) { svg.setAttribute('viewBox', '178 222 44 44'); svg.setAttribute('overflow', 'hidden'); }
-    return g;
-  }
-  function lensGlow(c, p, z, a, hot = 0) {
-    if (a <= 0 || !p) return;
-    add(c, () => { glow(c, p[0], p[1], 30 * z + 30 + 80 * hot, '#ffe08a', (0.6 + 0.4 * hot) * a); disc(c, p[0], p[1], 1.6 + 1.5 * z, rgba(white, 0.8 * a)); });
-  }
-  // the key's lights: marks, cube squares, the eagle's eye
-  function keyLight(c, kp, kz, t, lit, sq, eye = 0, a = 1) {
-    if (a <= 0) return;
-    add(c, () => {
-      glow(c, kp[0], kp[1], 150 * kz * (1 + 0.08 * sin(t * 2)), '#8ff0b0', 0.2 * a);
-      for (let j = 0; j < 5; j++) if (lit[j] > 0) { const mp = markAt(...kp, kz, j); glow(c, ...mp, 30 + 20 * lit[j], TEAM[j].g, min(1, lit[j]) * a); disc(c, ...mp, 3.5, rgba(white, min(1, lit[j]) * a)); }
-      for (let j = 0; j < SQ.length; j++) {
-        const v = sq[j] || 0;
-        if (v <= 0) continue;
-        const x = kp[0] + kz * SQ[j][0], y = kp[1] + kz * SQ[j][1], r = 6.5 * kz;
-        glow(c, x, y, 18 * kz + 14, j === DARK ? '#9aa0a8' : '#ffe08a', 0.7 * min(1, v) * a);
-        c.fillStyle = rgba(j === DARK ? '#c8ccd0' : '#fff2b0', 0.85 * min(1, v) * a); c.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-      if (eye > 0) { const ep = emblemAt(...kp, kz); glow(c, ep[0], ep[1], 60 + 50 * eye, '#ffd060', eye * a); disc(c, ep[0], ep[1], 3 + 2 * kz, rgba(white, eye * a)); }
-    });
-  }
-  // feathered wings of light opening from (x, y); span in screen units; open 0..1
-  function wings(c, x, y, span, open, col, a = 1) {
-    if (a <= 0 || open <= 0) return;
-    c.save(); c.globalAlpha *= a;
-    for (const sd of [-1, 1]) for (let i = 8; i >= 0; i--) {
-      const an = -PI / 2 + sd * (0.35 + (0.12 + i * 0.13) * open * 1.0), L = span * (0.35 + 0.65 * (i / 8)) * (0.4 + 0.6 * open), w = span * 0.05;
-      const tip = polar(x, y, an, L), base1 = polar(x, y, an + PI / 2, w), base2 = polar(x, y, an - PI / 2, w);
-      poly(c, [base1, polar(...tip, an + PI / 2, w * 0.4), tip, polar(...tip, an - PI / 2, w * 0.4), base2], fade(c, x, y, tip[0], tip[1], rgba(deep(col, 0.3), 0.85), rgba(col, 0.7), rgba(light(gold, 0.4), 0.35)), rgba('#fff4c8', 0.5), 1.2);
-      line(c, [polar(x, y, an, L * 0.1), polar(x, y, an, L * 0.92)], rgba('#fff0c0', 0.35), 1.4);
-    }
-    add(c, () => glow(c, x, y, span * 0.8 * open, col, 0.35));
-    c.restore();
-  }
-  // an animal's outline in light behind a changing guardian (local units, about 200 tall)
-  const AURA = {
-    shark: [[-90, -60], [-40, -90], [10, -140], [20, -95], [80, -80], [110, -60], [80, -40], [-30, -30], [-80, -10], [-110, -40], [-120, -10], [-90, -60]],
-    lion: [[-70, -110], [-40, -160], [0, -175], [40, -160], [70, -110], [80, -60], [40, -20], [0, -10], [-40, -20], [-80, -60], [-70, -110]],
-    elephant: [[-110, -140], [-60, -170], [0, -175], [60, -170], [110, -140], [100, -80], [40, -70], [20, -20], [10, 20], [-10, 20], [-20, -20], [-40, -70], [-100, -80], [-110, -140]],
-    tiger: [[-60, -150], [-70, -190], [-30, -165], [30, -165], [70, -190], [60, -150], [70, -90], [30, -50], [0, -45], [-30, -50], [-70, -90], [-60, -150]]
-  };
-  function aura(c, x, y, s, k, col, u, t) {
-    if (u <= 0 || u >= 1) return;
-    const a = sin(u * PI), pts = AURA[k].map(([px, py]) => [x + px * s * (0.8 + 0.4 * u), y - 40 * s + py * s * (0.8 + 0.4 * u)]);
-    add(c, () => {
-      line(c, pts, rgba(col, 0.5 * a), 10 * s); line(c, pts, rgba(white, 0.8 * a), 2.2 * s);
-      c.fillStyle = rgba(col, 0.8 * a); c.beginPath();
-      for (let i = 0; i < 40; i++) { const p = pts[i % pts.length], d = (noise(i + 7400) * 60 + t * 40) % 60 * s, r = (2 + 3 * noise(i + 7401)) * s; c.rect(p[0] - r, p[1] - d - r, r * 2, r * 2); }
-      c.fill();
-    });
-  }
-
-  // ================================= ACT 1: Two Worlds (49 s) =================================
-  // A morning wildlife tour in a forest; the guide's small white cube drops into the creek; the Link Cube over the creek
-  // pulls him through a six-sided tunnel of light into Zyuland (floating cubes, block mesas, animal people), where the
-  // four guardians take his cube and the elephant calls him a thief, under a ring of six sockets with one empty; a coin
-  // falls out of the hunters' ship and multiplies into grunts while a hunter steps out; the forest burns; a shot cracks
-  // the Link Cube, the guardians' cubes unfold into changers and they change; the guide's cube answers and the eagle's
-  // wings open across the page; five lights fly into the marks, the cube squares light and the eagle's eye wakes.
-  const LC = [200, 520, 1500];    // the Link Cube over the creek
-  const LCH = 170;
-  const TOUR = [[-10, 0], [-26, 40], [10, 52], [-40, 90], [22, 96], [-14, 120]];
-  function forestBase(b, c, t, S, P, o = {}) {
-    const { X, Y } = S, sky = o.sky || SKIES.morning;
-    SUN = unit([-0.5, 0.6, -0.4]);
-    skyBack(b, X, Y, P, sky, { sun: o.sun ?? [-0.9, 0.35], sunC: o.sunC, rays: o.rays ?? 1, t, clouds: o.clouds ?? 0.7, drift: t * 6 });
-    haze(b, X, P, sky[2], 0.5, 160);
-    ground(b, P, o.ground || ['#1e3a1a', '#3a6a2a', '#7aa060']);
-    ribbon(b, P, pathX, 40, max(-900, P.pos[2] - 200), P.pos[2] + 3600, o.pathC || '#9a8058');
-    creek(b, P, t, o.creek || ['#3a7aa0', '#7ac8e0']);
-    const items = [], fog = o.fog || [sky[2], 1400, 5200];
-    treeItems(items, b, P, { fog, t, burn: o.burn, dusk: o.dusk });
-    if (o.items) o.items(items, fog);
-    paint(items);
-    return fog;
-  }
-  function scTour(b, c, t, S) {
-    const zc = 600 + 30 * t, P = aim([pathX(zc + 150) + 40, 26, zc + 150], [pathX(zc + 20) - 10, 20, zc + 20], 0, { f: S.f });
-    let cubeP = null;
-    forestBase(b, c, t, S, P, { items: (items) => {
-      TOUR.forEach(([dx, dz], j) => {
-        const z = 560 + dz + 30 * t, p = [pathX(z) + dx, 0, z];
-        items.push({ d: depthKey(P, p), draw: () => { const r = figAt(c, P, p, { kind: j ? 'civ' : 'guide', col: ['#c84a4a', '#4a7ac8', '#e0a040', '#6a4a8a', '#3a8a6a'][j % 5], hair: ['#2a2018', '#6a4020', '#1a1410'][j % 3], step: sin(t * 5 + j), face: -1 }); if (!j && r) cubeP = r.handL; } });
-      });
-      // two deer by the creek
-      for (let d = 0; d < 2; d++) { const p = [creekX(1100 + d * 140) + 120 + d * 50, 0, 1100 + d * 140]; items.push({ d: depthKey(P, p), draw: () => { const q = P.proj(p); if (q) deer(c, q[0], q[1], P.f * 0.4 / q[2], t + d, d ? -1 : 1); } }); }
-    } });
-    for (let i = 0; i < 6; i++) bird(c, -S.X * 0.6 + frac(noise(i + 50) + t * 0.03) * S.X * 2, -S.Y * 0.55 + 40 * noise(i + 51) + 10 * sin(t + i), 1.4, t + i);
-    motes(c, S.X, S.Y, t, 70, '#fff8d0', 0.35, 900, 0.3);
-    // the cube slips out of his bag and rolls down to the creek
-    const drop = phase(t, 3.6, 6.8);
-    if (drop > 0) {
-      const g = P.proj([pathX(560 + 30 * t) - 10, 20, 560 + 30 * t]), w = P.proj([creekX(820), 2, 820]);
-      if (g && w) {
-        const p = curve([g[0] - 10, g[1]], [lerp(g[0], w[0], 0.5), g[1] - 40], [w[0], w[1]], ease(drop)), r = 6 + 4 * (1 - drop);
-        c.save(); c.translate(p[0], p[1] - 6 * abs(sin(drop * 14))); c.rotate(drop * 12);
-        box(c, -r, -r, r * 2, r * 2, fade(c, -r, -r, r, r, white, '#d8dcd8', '#8a908a'));
-        c.restore(); add(c, () => glow(c, p[0], p[1], 30, '#e8fff0', 0.5));
-        if (drop >= 1) add(c, () => ring(c, w[0], w[1], 10 + 30 * phase(t, 6.8, 7.4), rgba(white, 0.6), 2));
-      }
-    }
-    void cubeP;
-  }
-  function scLinkCube(b, c, t, S) {
-    const { X, Y } = S, u = phase(t, 7, 10.6), dive = rise(t, 10.4, 13);
-    if (t < 10.6) {
-      const P = aim(mix3([150, 24, 900], [180, 40, 960], u), [250, lerp(150, 330, u), 1350], 0, { f: S.f });
-      forestBase(b, c, t, S, P, { items: (items) => {
-        linkCube(items, b, P, LC, LCH, t * 0.15, 0.2, t, { open: rise(t, 8, 10), halo: 1 });
-        const p = [creekX(1100) - 100, 0, 1120];
-        items.push({ d: depthKey(P, p), draw: () => figAt(c, P, p, { kind: 'guide', face: -1, armR: [10, -120 * rise(t, 8.5, 9.6)] }, 30) });
-      } });
-      // the small cube floats up to the big one
-      const lift = phase(t, 7.6, 10.4), from = P.proj([creekX(1060), 6, 1060]), to = P.proj([LC[0], LC[1], LC[2] - LCH]);
-      if (from && to && lift > 0) { const p = curve(from, [from[0], to[1]], to, ease(lift)); const r = 7 * (1 - lift * 0.5); c.save(); c.translate(...p); c.rotate(t * 3); box(c, -r, -r, r * 2, r * 2, fade(c, -r, -r, r, r, white, '#d8dcd8', '#8a908a')); c.restore(); add(c, () => glow(c, p[0], p[1], 40, '#e8fff0', 0.7)); }
-      sqMotes(c, X, Y, t, 40, '#ffe08a', 0.4 * rise(t, 8, 10), 920, 1);
-    } else {
-      // the fall through the six-sided tunnel
-      full(b, X, Y, ink);
-      add(b, () => {
-        for (let i = 0; i < 26; i++) {
-          const z = frac(i / 26 - t * 0.7), r = 40 / max(0.02, z), a = clamp(1 - z, 0, 1) * clamp(z * 6, 0, 1), rot = t * 0.4 + i * 0.05;
-          b.save(); b.rotate(rot);
-          b.strokeStyle = rgba(i % 3 ? '#9af0b0' : gold, 0.55 * a); b.lineWidth = 2 + 6 * (1 - z); b.strokeRect(-r, -r, r * 2, r * 2);
-          b.restore();
-        }
-        for (let i = 0; i < 80; i++) { const an = noise(i + 7600) * tau, z = frac(noise(i + 7601) - t * 0.9), r0 = 30 / max(0.03, z), r1 = r0 * 1.25; line(b, [polar(0, 0, an, r0), polar(0, 0, an, r1)], rgba('#e8fff0', 0.5 * (1 - z)), 2); }
-        glow(b, 0, 0, 200, '#fff2b8', 0.5);
-      });
-      const tm = phase(t, 10.6, 13);
-      c.save(); c.translate(sin(t * 2) * 30, -20 + 30 * tm); c.rotate(t * 1.6);
-      figure(c, 0, 80, 0.7 * (1 - tm * 0.5), { kind: 'guide', armL: [-30, -60], armR: [30, -60], shout: true });
-      c.restore();
-      if (dive > 0.85) full(c, X, Y, rgba('#fff8e0', (dive - 0.85) * 4));
-    }
-  }
-  function zyuBase(b, c, t, S, P, o = {}) {
-    const { X, Y } = S, sky = SKIES.zyu, fog = [sky[2], 1800, 7000];
-    SUN = unit([0.4, 0.7, -0.5]);
-    skyBack(b, X, Y, P, sky, { sun: [0.7, 0.4], sunC: '#ffe8b0', clouds: 0.5, drift: t * 5, t });
-    haze(b, X, P, sky[2], 0.4, 200);
-    ground(b, P, ['#6a8a4a', '#8ab060', '#d8e0a0']);
-    plaza(b, P, fog);
-    const items = [];
-    zyulandItems(items, b, P, t, { fog, skipFloat: o.skipFloat });
-    linkCube(items, b, P, [0, 380, 1500], 150, 0.3 + t * 0.08, 0.15, t, { open: o.open ?? 0.5, halo: 0.8, fog });
-    const hc = addv(HINTC, [0, 30 * sin(t * 0.5), 0]), hq = P.proj(hc);
-    if (hq) { const faces = cubeFaces(hc, 110, 0.5 + t * 0.05, 0.1, '#a08a6a', { top: '#6ac060' }); items.push({ d: hq[2], draw: () => drawFaces(b, P, faces, { fog }) }); }
-    if (o.items) o.items(items, fog);
-    paint(items);
-    return fog;
-  }
-  const CROWD = Array.from({ length: 34 }, (_, i) => ({ p: [(noise(i + 4200) - 0.5) * 900, 0, 700 + noise(i + 4201) * 900], k: FOLK[i % FOLK.length], col: ['#8a4a3a', '#3a6a8a', '#8a7a3a', '#5a3a6a', '#3a7a5a'][i % 5] }));
-  const GPOS = [[-160, 0, 1260], [-60, 0, 1220], [60, 0, 1220], [160, 0, 1260]];
-  function scZyuland(b, c, t, S) {
-    const u = phase(t, 13, 19), P = aim([-520 + 420 * u, 560 - 300 * u, -350 + 450 * u], [80 * u, 220 - 80 * u, 1350], 0.05 * (1 - u), { f: S.f });
-    zyuBase(b, c, t, S, P, { items: (items) => {
-      for (const cr of CROWD) items.push({ d: depthKey(P, cr.p), draw: () => figAt(c, P, cr.p, { kind: 'zyu', beast: cr.k, col: cr.col, step: sin(t * 3 + cr.p[0]) * 0.3, face: cr.p[0] > 0 ? -1 : 1 }) });
-      GUARD.forEach((gi, j) => items.push({ d: depthKey(P, GPOS[j]), draw: () => figAt(c, P, GPOS[j], { kind: 'zyu', beast: TEAM[gi].k, col: deep(TEAM[gi].c, 0.3), face: -1 }, 30) }));
-      // the guide arrives through the cube's keyhole and lands on the plaza
-      const land = rise(t, 13.4, 15), p = [0, 380 * (1 - land), 1300 - 40 * land];
-      items.push({ d: depthKey(P, p) - 2, draw: () => figAt(c, P, p, { kind: 'guide', face: -1, kneel: gate(t, 14.8, 15, 15.8, 16.4), armL: land < 1 ? [-30, -70] : null }) });
-    } });
-    // the hint: a still shape on a far floating cube
-    const hp = P.proj(addv(HINTC, [0, 30 * sin(t * 0.5) + 110, 0]));
-    if (hp && t > 15) { c.save(); c.globalAlpha *= 0.8 * rise(t, 15, 16.2); figure(c, hp[0], hp[1], P.f * 110 / hp[2] / 200, { kind: 'civ', col: '#5a5c62', hair: '#3a3c42', face: -1 }); c.restore(); }
-    motes(c, S.X, S.Y, t, 60, '#fff4c0', 0.3, 940, 0.4);
-  }
-  function scAccuse(b, c, t, S) {
-    const u = phase(t, 19, 23), P = aim([60 - 30 * u, 52, 1010 + 20 * u], [-20, 52, 1300], 0, { f: S.f * 1.05 });
-    zyuBase(b, c, t, S, P, { items: (items) => {
-      GUARD.forEach((gi, j) => {
-        if (j === 2) return;
-        const p = [GPOS[j][0] * 0.6 + 40, 0, GPOS[j][2] + 40];
-        items.push({ d: depthKey(P, p), draw: () => figAt(c, P, p, { kind: 'zyu', beast: TEAM[gi].k, col: deep(TEAM[gi].c, 0.3), face: -1, armL: j === 0 ? [-20, -40] : null }, 30) });
-      });
-    } });
-    // close up: the elephant guardian holds up the cube and points; the guide protests
-    const { X, Y } = S, s = Y / 330, ex = -X * 0.25, gx = X * 0.32, fy = Y * 0.98;
-    const r = figure(c, ex, fy, s * 1.15, { kind: 'zyu', beast: 'elephant', col: deep(TEAM[3].c, 0.3), armR: [70, -60], armL: [-20, -150] });
-    figure(c, gx, fy, s, { kind: 'guide', face: -1, armL: [-36, -90 * gate(t, 20, 20.4, 22.4, 23)], armR: [26, -80 * gate(t, 20.2, 20.6, 22.4, 23)], shout: t > 20.4 && t < 21.4 });
-    if (r) { const p = r.handL, sz = 10 * s; c.save(); c.translate(p[0], p[1] - sz * 1.4); c.rotate(sin(t) * 0.2); box(c, -sz, -sz, sz * 2, sz * 2, fade(c, -sz, -sz, sz, sz, white, '#d8dcd8', '#8a908a')); c.restore(); add(c, () => glow(c, p[0], p[1] - sz * 1.4, 60 * s, '#e8fff0', 0.5)); }
-    // the ring of six sockets above them: five lit, one empty
-    const rc = [0, -Y * 0.3], rr = min(X * 0.3, 260), on = rise(t, 19.4, 20.6);
-    for (let j = 0; j < 6; j++) {
-      const an = -PI / 2 + j * tau / 6 + t * 0.15, p = [rc[0] + cos(an) * rr, rc[1] + sin(an) * rr * 0.32], sz = 34 * (0.85 + 0.25 * sin(an));
-      const filled = j < 5, col = filled ? [TEAM[0].c, TEAM[1].c, TEAM[2].c, TEAM[3].c, TEAM[4].c][j] : null;
-      c.save(); c.globalAlpha *= on;
-      if (filled) { add(c, () => glow(c, p[0], p[1], sz * 3, col, 0.5)); box(c, p[0] - sz / 2, p[1] - sz / 2, sz, sz, fade(c, p[0] - sz, p[1] - sz, p[0] + sz, p[1] + sz, white, light(col, 0.4), col)); }
-      else { c.strokeStyle = rgba('#8a8a8a', 0.6); c.lineWidth = 2; c.setLineDash([4, 4]); c.strokeRect(p[0] - sz / 2, p[1] - sz / 2, sz, sz); c.setLineDash([]); }
-      c.restore();
-    }
-    if (t > 20.6 && t < 22.6) { c.save(); c.globalAlpha *= gate(t, 20.6, 20.9, 22.2, 22.6); label(c, ex, -Y * 0.08, 'THIEF!', S.wide ? 46 : 38, white); c.restore(); }
-  }
-  // the Deathgalien hunter's position in the forest
-  const HUNT = [520, 0, 1900];
-  const MOEBA = Array.from({ length: 12 }, (_, i) => [HUNT[0] - 380 + 70 * (i % 6) + 30 * noise(i + 7700), 0, HUNT[2] - 260 - 80 * floor4(i * 2) + 40 * noise(i + 7701)]);
-  function scCoin(b, c, t, S) {
-    const { X, Y } = S, P = aim([HUNT[0] - 60, 36 + 10 * phase(t, 23, 27), HUNT[2] - 480], [HUNT[0] - 40, 100, HUNT[2] - 150], 0, { f: S.f });
-    const shipP = [HUNT[0] + 200, 1400, HUNT[2] + 2600];
-    const fall = phase(t, 23.6, 24.8), split = phase(t, 24.8, 25.8);
-    forestBase(b, c, t, S, P, { sky: skyMix('morning', 'smoke', 0.35), sun: [-1.4, 0.3], items: (items) => {
-      if (split > 0) MOEBA.forEach((p, i) => items.push({ d: depthKey(P, p), draw: () => { const u = rise(t, 24.9 + i * 0.05, 25.6 + i * 0.05); if (u < 1) { const q = P.proj([HUNT[0] + (p[0] - HUNT[0]) * split, 6 + 60 * sin(split * PI), HUNT[2] - 200 + (p[2] - HUNT[2] + 200) * split]); if (q) coin(c, q[0], q[1], P.f * 7 / q[2], t + i, 1 - u); } if (u > 0) figAt(c, P, p, { kind: 'moeba', a: u, face: p[0] > HUNT[0] ? -1 : 1, step: sin(t * 4 + i) * 0.3 }, 30); } }));
-      const hp = [HUNT[0], 0, HUNT[2] + 40], step = rise(t, 25.4, 26.6);
-      items.push({ d: depthKey(P, hp), draw: () => { if (step > 0) figAt(c, P, [hp[0] + 60 * (1 - step), 0, hp[2]], { kind: 'hunter', a: step, armR: [50, -40] }, 40); } });
-    } });
-    const sp = P.proj(shipP);
-    if (sp) ship(c, sp[0], sp[1], P.f * 600 / sp[2], t);
-    if (fall > 0 && fall < 1 && sp) { const to = P.proj([HUNT[0], 10, HUNT[2] - 200]); if (to) { const p = mix(sp, to, fall * fall); coin(c, p[0], p[1], 10 + 4 * fall, t); } }
-    if (split > 0 && split < 1) { const q = P.proj([HUNT[0], 10, HUNT[2] - 200]); if (q) add(c, () => ring(c, q[0], q[1], 20 + 200 * split, rgba('#ffe08a', 0.6 * (1 - split)), 3)); }
-    if (t > 26) { c.save(); c.globalAlpha *= gate(t, 26, 26.3, 26.8, 27.1); label(c, 0, -Y * 0.6, '"A NEW PLAYGROUND."', S.wide ? 34 : 24, '#ffd0ff'); c.restore(); }
-  }
-  const burnAt = (t, t0) => tr => clamp((t - t0 - (hypot(tr.x - HUNT[0], tr.z - HUNT[2]) / 900)) / 3, 0, 1);
-  function scFire(b, c, t, S) {
-    const { X, Y } = S, u = phase(t, 27, 30), P = aim([pathX(900) + 40, 50, 760 + 120 * u], [pathX(1300), 70, 1500], 0.03 * sin(t * 3), { f: S.f });
-    forestBase(b, c, t, S, P, { sky: skyMix('morning', 'smoke', 0.8), sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.3, burn: tr => min(0.7, burnAt(t, 25)(tr) + 0.25), ground: ['#1a140e', '#3a2a1a', '#8a5a2a'], items: (items) => {
-      for (let j = 0; j < 5; j++) { const z = 1300 - 60 * (t - 27) * 3 - j * 30, p = [pathX(z) + (j - 2) * 22, 0, z]; items.push({ d: depthKey(P, p), draw: () => figAt(c, P, p, { kind: 'civ', col: ['#c84a4a', '#4a7ac8', '#e0a040', '#6a4a8a', '#3a8a6a'][j], step: sin(t * 9 + j), shout: true }) }); }
-    } });
-    motes(c, X, Y, t, 160, '#ffa040', 0.7, 960, 2.5, 1.2);
-    full(c, X, Y, rgba('#ff4a10', 0.08 + 0.04 * sin(t * 5)));
-  }
-  function scChange4(b, c, t, S) {
-    const { X, Y } = S, P = aim([LC[0] + 20, 60, LC[2] - 760], [LC[0], 200, LC[2]], 0, { f: S.f });
-    const shot = rise(t, 30.6, 31), crack = rise(t, 31, 32.6);
-    const fl = forestBase(b, c, t, S, P, { sky: SKIES.smoke, sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.2, burn: tr => min(0.85, burnAt(t, 25)(tr) + 0.3), ground: ['#1a140e', '#3a2a1a', '#8a5a2a'], items: (items, fog) => {
-      linkCube(items, b, P, [LC[0], 330, LC[2]], LCH, 0.5 + t * 0.05, 0.2, t, { open: 0.4 + 0.6 * crack, crack, halo: 0.6, fog });
-    } });
-    void fl;
-    // the hunter's shot from the right
-    if (shot > 0 && shot < 1) { const to = P.proj([LC[0] + 60, 330, LC[2] - LCH]); if (to) add(c, () => { line(c, [[X * 1.2, to[1] + 80], to], rgba(vioH, 0.9 * (1 - shot)), 6); glow(c, to[0], to[1], 140, vio, 0.8 * (1 - shot)); }); }
-    // the four in a row, close; their cubes flip open into changers; the beasts' outlines; the suits
-    const s = Y / 380, xs = [-0.6, -0.2, 0.2, 0.6].map(v => v * min(X, Y * 1.3));
-    GUARD.forEach((gi, j) => {
-      const tj = 32.4 + j * 0.55, u = phase(t, tj, tj + 1.4), suit = rise(t, tj + 0.6, tj + 1.1), fx = xs[j], fy = Y * 0.92;
-      aura(c, fx, fy - 30 * s, s * 1.4, TEAM[gi].k, TEAM[gi].g, u, t);
-      const r = figure(c, fx, fy, s, { kind: suit > 0.5 ? 'suit' : 'zyu', beast: TEAM[gi].k, col: deep(TEAM[gi].c, 0.3), i: gi, suit, armR: t < tj + 0.6 ? [26, -110 * rise(t, 31.8, 32.3)] : [20, -40] });
-      if (r && t < tj + 0.6) {
-        const p = r.handR, o2 = rise(t, tj - 0.4, tj), sz = 9 * s;
-        add(c, () => glow(c, p[0], p[1] - sz, 50 * s * (0.5 + o2), TEAM[gi].g, 0.5 + 0.5 * o2));
-        c.save(); c.translate(p[0], p[1] - sz);
-        for (let q = 0; q < 4; q++) { c.save(); c.rotate(q * PI / 2); c.transform(1, 0, 0, max(0.1, 1 - o2 * 0.6), 0, -sz * o2); box(c, -sz, -sz * 0.2, sz * 2, sz * 0.4 + sz * o2, fade(c, -sz, -sz, sz, sz, white, light(TEAM[gi].c, 0.3), TEAM[gi].c)); c.restore(); }
-        box(c, -sz * 0.6, -sz * 0.6, sz * 1.2, sz * 1.2, gold);
-        c.restore();
-      }
-    });
-    const cl = gate(t, 32.1, 32.4, 33.6, 34.2);
-    if (cl > 0) { c.save(); c.globalAlpha *= cl; label(c, 0, -Y * 0.62, 'INSTINCT, AWAKEN!', S.wide ? 52 : 34, white); c.restore(); }
-    motes(c, X, Y, t, 120, '#ffa040', 0.6, 980, 2.2, 1.1);
-  }
-  function scEagle(b, c, t, S) {
-    const { X, Y } = S, P = aim([pathX(1500) + 80, 26, 1180], [pathX(1500) + 140, 70, 1700], 0, { f: S.f });
-    forestBase(b, c, t, S, P, { sky: SKIES.smoke, sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.2, burn: tr => min(0.9, burnAt(t, 25)(tr) + 0.3), ground: ['#1a140e', '#3a2a1a', '#8a5a2a'] });
-    full(b, X, Y, rgba('#100604', 0.4));
-    const s = Y / 300, fx = 0, fy = Y * 0.95, ans = rise(t, 37.4, 38.4), suit = rise(t, 38.6, 39.2), open = rise(t, 39, 40.6);
-    wings(c, fx, fy - 180 * s, X * 1.2, open, TEAM[RED].c, 0.8 * (1 - rise(t, 40.6, 41)));
-    if (ans > 0 && suit < 1) add(c, () => { for (let r = 0; r < 3; r++) ring(c, fx, fy - 90 * s, (30 + 260 * frac(t * 0.8 + r / 3)) * s, rgba('#ffe08a', 0.4 * ans * (1 - frac(t * 0.8 + r / 3))), 2.4); });
-    const r = figure(c, fx, fy, s, { kind: suit > 0.5 ? 'suit' : 'guide', i: RED, suit, kneel: 1 - rise(t, 37.8, 38.6), armL: [-10, -70 + 30 * ans], armR: suit > 0.5 ? [40, -30] : [10, -60] });
-    if (r && suit < 0.6) { const p = [lerp(r.handL[0], r.handR[0], 0.5), r.handL[1] - 10 * s], sz = 9 * s; c.save(); c.translate(...p); c.rotate(t * 0.8 * ans); box(c, -sz, -sz, sz * 2, sz * 2, fade(c, -sz, -sz, sz, sz, white, ans > 0 ? '#ffe8a0' : '#d8dcd8', ans > 0 ? gold : '#8a908a')); c.restore(); add(c, () => glow(c, p[0], p[1], (30 + 120 * ans) * s, '#ffe08a', 0.4 + 0.6 * ans)); }
-    if (suit > 0 && suit < 1) add(c, () => glow(c, fx, fy - 100 * s, 260 * s, TEAM[RED].g, 0.5 * sin(suit * PI)));
-    motes(c, X, Y, t, 100, '#ffa040', 0.5, 990, 2, 1);
-    sqMotes(c, X, Y, t, 50, '#ffe08a', 0.5 * ans, 995, 1.5, 1.2);
-  }
-  function scFive(b, c, t, S) {
-    const { X, Y } = S, P = aim([LC[0], 60, LC[2] - 900], [LC[0], 180, LC[2]], 0, { f: S.f });
-    forestBase(b, c, t, S, P, { sky: skyMix('smoke', 'dusk', 0.4), sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.2, burn: tr => min(0.8, burnAt(t, 25)(tr) + 0.25), ground: ['#1a140e', '#3a2a1a', '#8a5a2a'], items: (items, fog) => {
-      linkCube(items, b, P, [LC[0], 330, LC[2]], LCH, 0.5 + t * 0.05, 0.2, t, { open: 0.7, crack: 1, halo: 0.8, fog });
-    } });
-    const s = Y / 420, pts = [];
-    for (let j = 0; j < 5; j++) {
-      const fx = (j - 2) * min(X * 0.36, Y * 0.42), fy = Y * 0.9 - abs(j - 2) * 14 * s;
-      const r = figure(c, fx, fy, s, { kind: 'suit', i: j, armR: j === RED ? [30, -100 * gate(t, 42, 42.4, 44, 44.6)] : null });
-      pts.push(r ? [r.head[0], r.head[1] + 30 * s] : null);
-    }
-    motes(c, X, Y, t, 80, '#ffa040', 0.4, 1010, 1.6, 1);
-    return pts;
-  }
-
-  async function charge({ rotor }) {
-    const { X, Y, k, place, vector, shoot } = theatre(), rect = rotor.getBoundingClientRect();
-    const start = [(rect.left + rect.width / 2) / k - X, (rect.top + rect.height * 106 / 545) / k - Y];
-    const key = vector(root.SentaiKeys.renderKey('zyuohger', 'after'), -120, -106, 240, 545);
-    const wide = X > 700, kz = wide ? 0.42 : 0.5, kHome = wide ? [-X + 170, -Y + 150] : [-X + 120, -Y + 140];
-    const S = { X, Y, f: wide ? 660 : 720, wide };
-    const list = [[0, scTour], [7, scLinkCube], [13, scZyuland], [19, scAccuse], [23, scCoin], [27, scFire], [30, scChange4], [36.6, scEagle], [41, scFive]];
-
-    await shoot(49000, safe('Act 1', (b, c, t) => {
-      const enter = rise(t, 0, 2.4), kzNow = lerp(rect.width / 240 / k, kz, enter), kp0 = mix(start, kHome, enter);
-      const mid = rise(t, 46.4, 47.4), kp = mix(kp0, [0, -Y * 0.05], mid), kzc = lerp(kzNow, wide ? 0.95 : 1.05, mid);
-      const shake = gate(t, 30.6, 30.8, 31.2, 31.8) * 4;
-      for (const ctx of [b, c]) ctx.translate(sin(t * 53) * shake, cos(t * 47) * shake);
-      const { res } = shots(b, c, t, S, list);
-      // five lights fly from the five into the marks; then the cube squares, one by one, and the eagle's eye
-      const lit = TEAM.map((_, j) => rise(t, 44.4 + j * 0.15, 44.8 + j * 0.15));
-      const sq = SQ.map((_, j) => j === DARK ? 0 : rise(t, 45.2 + j * 0.08, 45.5 + j * 0.08));
-      const eye = rise(t, 46.6, 47.4);
-      if (res && t > 43) for (let j = 0; j < 5; j++) {
-        const fu = phase(t, 43.0 + j * 0.15, 44.6 + j * 0.15);
-        if (!res[j] || fu <= 0 || fu >= 1) continue;
-        const to = markAt(...kp, kzc, j), ctl = [lerp(res[j][0], to[0], 0.4), min(res[j][1], to[1]) - Y * 0.5];
-        add(c, () => { for (let q = 0; q < 10; q++) { const pq = curve(res[j], ctl, to, ease(max(0, fu - q * 0.02))), r = 7 - q * 0.5; c.fillStyle = rgba(q ? TEAM[j].g : white, q ? 0.6 - q * 0.05 : 1); c.fillRect(pq[0] - r, pq[1] - r, r * 2, r * 2); } const p = curve(res[j], ctl, to, ease(fu)); glow(c, p[0], p[1], 70, TEAM[j].g, 0.9); });
-      }
-      if (eye > 0) wings(c, ...emblemAt(...kp, kzc), 260 * kzc, eye, TEAM[RED].c, 0.8 * (1 - rise(t, 48, 48.8)));
-      keyLight(c, kp, kzc, t, lit, sq, eye, enter * (1 - rise(t, 48.4, 49)));
-      place(key, kp[0], kp[1], kzc, 0, 1 - rise(t, 48.6, 49));
-      const fin = rise(t, 48.1, 49);
-      if (fin > 0) { add(c, () => glow(c, kp[0], kp[1], 200 + 2400 * fin, '#fff0c0', fin * 0.8)); full(c, X, Y, rgba(warm, 0.88 * fin)); }
-      // the reveal: the first shot opens out of a square in the key's eagle
-      if (t < 2.2) {
-        const rv = rise(t, 0.3, 2.2), r = lerp(20, hypot(X, Y) * 1.2, rv), ep = emblemAt(...kp0, kzNow);
-        c.save(); c.beginPath(); c.rect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); c.save(); c.translate(...ep); c.rotate(rv * PI / 4); c.rect(-r, -r, r * 2, r * 2); c.restore(); c.fillStyle = ink; c.fill('evenodd'); c.restore();
-      }
-    })).finished;
-    if (rotor.isConnected && !reduced()) {
-      const veil = pageLayer();
-      svgEl('rect', { width: '100%', height: '100%', fill: warm }, veil);
-      veil.animate([{ opacity: 0.88 }, { opacity: 0.88, offset: 0.5 }, { opacity: 0 }], { duration: 900 }).finished.then(() => veil.remove(), () => veil.remove());
-    }
-  }
-
-  // ================================= ACT 2: The Cube Animals (40 s) =================================
-  // Set pieces, not a chase. A cube drops out of the smoke and unfolds into the eagle, which lifts the lens over the
-  // burning forest; in a clearing, grunts on flying triangle ships come in waves and each meets its own stand-off (the
-  // shark dives, the lion leaps, the elephant stomps, the tiger pounces); the beaten hunter gets a "Continue" coin and
-  // rises giant; five cubes fall out of the sky and unfold into giant animals round the lens; a stair of floating cubes
-  // climbs out of the smoke into clear sky with the lens passed animal to animal, while far off a grey cube half unfolds
-  // into a shape nobody knows and folds shut; and below them the burned forest grows back, block by block.
-  const CL = [200, 0, 1500];   // the clearing (where the Link Cube stood)
-  const triShip = (c, x, y, s, an, a = 1) => {
-    if (s < 0.05 || a <= 0) return;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(an); c.scale(s, s);
-    poly(c, [[-26, 10], [26, 10], [0, -14]], fade(c, 0, -14, 0, 10, '#9a8aaa', '#4a4058', '#1a1622'), rgba('#ff4ab8', 0.7), 1.4);
-    add(c, () => glow(c, 0, 12, 18, '#ff4ab8', 0.6));
-    figure(c, 0, -4, 0.14, { kind: 'moeba' });
-    c.restore();
-  };
-  function eagleCarry(items, c, P, at, t, u = 1, sc = 0.9, yaw = 0) {
-    const flap = sin(t * 5) * 0.25;
-    beastItem(items, c, P, { k: 'eagle', at, sc, yaw, roll: flap * 0.3, u, col: TEAM[RED].c, halo: u });
-    return P.proj(addv(at, [0, 30 * sc, 0]));
-  }
-  function shotUnfold(b, c, s, S) {
-    const { X, Y } = S, u = phase(s, 0, 6);
-    const fall = rise(s, 0.3, 2.0), unf = phase(s, 1.8, 3.6);
-    const at = [CL[0] + 40 * u, lerp(1300, 380, fall) + 200 * rise(s, 3.8, 6), CL[2] - 200];
-    const P = aim([at[0] - 380 + 120 * u, max(160, at[1] - 140), at[2] - 420], [at[0], at[1] + 40, at[2]], 0, { f: S.f });
-    let lens = null;
-    forestBase(b, c, s + 30, S, P, { sky: SKIES.smoke, sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.2, burn: () => 0.55, ground: ['#1a140e', '#3a2a1a', '#8a5a2a'], items: (items) => {
-      lens = eagleCarry(items, c, P, at, s, unf, 1.4, -0.6);
-    } });
-    if (lens) lens = [lens[0], lens[1] + 40 * P.f / lens[2], clamp(P.f * 2.2 / lens[2], 0.6, 3)];
-    if (unf > 0 && unf < 1 && lens) add(c, () => glow(c, lens[0], lens[1], 200, '#ffe08a', 0.5 * sin(unf * PI)));
-    motes(c, X, Y, s, 140, '#ffa040', 0.6, 1100, 2.4, 1.1);
-    return { lens };
-  }
-  function shotStand(b, c, s, S) {
-    const { X, Y } = S, sub2 = floor((s - 6) / 2.25), lu = frac((s - 6) / 2.25), j = clamp(sub2, 0, 3), gi = GUARD[j];
-    const ang = -0.9 + j * 0.6, R = 380, cam = [CL[0] + sin(ang) * R, 90, CL[2] - cos(ang) * R];
-    const P = aim(cam, [CL[0], 170, CL[2]], 0, { f: S.f * 1.35 });
-    const hov = [CL[0], 330 + 20 * sin(s * 2), CL[2] + 120];
-    let lens = null;
-    forestBase(b, c, s + 30, S, P, { sky: skyMix('smoke', 'dusk', 0.2), sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.2, burn: () => 0.6, ground: ['#1a140e', '#3a2a1a', '#8a5a2a'], items: (items) => {
-      lens = eagleCarry(items, c, P, hov, s, 1, 0.8, ang + PI / 2);
-      // the wave of ships for this stand-off
-      for (let i = 0; i < 7; i++) {
-        const an = ang + PI + (i - 3) * 0.22, d = 420 - 140 * lu, p = [CL[0] + sin(an) * d, 220 + 60 * sin(i + s * 2), CL[2] - cos(an) * d];
-        const hit = rise(lu, 0.55 + i * 0.02, 0.75 + i * 0.02);
-        items.push({ d: depthKey(P, p), draw: () => { const q = P.proj([p[0], p[1] - 300 * hit * hit, p[2]]); if (q) { triShip(c, q[0], q[1], P.f * 1.8 / q[2], hit * 3 + 0.2 * sin(s * 3 + i), 1 - hit); if (hit > 0 && hit < 1) add(c, () => glow(c, q[0], q[1], P.f * 60 / q[2], '#ffa060', 0.6 * (1 - hit))); } } });
-      }
-      // the guardian's move
-      const gp = mix3([CL[0] + sin(ang + PI) * -60, 0, CL[2] - cos(ang + PI) * -60], [CL[0] + sin(ang + PI) * 180, 0, CL[2] - cos(ang + PI) * 180], ease(lu));
-      const k = TEAM[gi].k, jump = k === 'shark' ? 1 - rise(lu, 0.2, 0.6) : k === 'lion' || k === 'tiger' ? sin(clamp((lu - 0.2) / 0.5, 0, 1) * PI) : 0;
-      const p = [gp[0], (k === 'shark' ? 380 : 160) * jump, gp[2]];
-      items.push({ d: depthKey(P, p), draw: () => {
-        figAt(c, P, p, { kind: 'suit', i: gi, armR: [40, -80], armL: [-40, -60], step: k === 'elephant' ? 0 : 0.8, kneel: k === 'elephant' ? gate(lu, 0.4, 0.5, 0.6, 0.7) : 0 }, 56);
-        const q = P.proj(p);
-        if (!q) return;
-        const z = P.f / q[2];
-        if (k === 'shark' && lu > 0.55) add(c, () => { const w = phase(lu, 0.55, 1); for (let r = 0; r < 3; r++) ring(c, q[0], q[1], (40 + 300 * clamp(w * 1.4 - r * 0.15, 0, 1)) * z, rgba('#9ad8ff', 0.6 * (1 - w)), 3); c.fillStyle = rgba('#d8f4ff', 0.7 * (1 - w)); c.beginPath(); for (let i = 0; i < 40; i++) { const an = noise(i + 7800) * PI + PI, d = 200 * w * z * (0.4 + noise(i + 7801)); c.moveTo(q[0] + cos(an) * d + 3, q[1] + sin(an) * d * 1.4); c.arc(q[0] + cos(an) * d, q[1] + sin(an) * d * 1.4, 3, 0, tau); } c.fill(); });
-        if (k === 'elephant' && lu > 0.5) add(c, () => { const w = phase(lu, 0.5, 1); for (let r = 0; r < 2; r++) { c.save(); c.translate(q[0], q[1]); c.scale(1, 0.3); ring(c, 0, 0, (40 + 600 * clamp(w * 1.3 - r * 0.2, 0, 1)) * z, rgba('#c8ffb0', 0.6 * (1 - w)), 6); c.restore(); } });
-        if (k === 'lion' && lu > 0.3 && lu < 0.8) add(c, () => glow(c, q[0], q[1] - 120 * z, 200 * z, TEAM[gi].g, 0.5));
-        if (k === 'tiger' && lu > 0.5 && lu < 0.85) add(c, () => { for (let r = 0; r < 3; r++) line(c, [[q[0] - 80 * z + r * 30 * z, q[1] - 220 * z], [q[0] + 20 * z + r * 30 * z, q[1] - 40 * z]], rgba(white, 0.9 * sin(phase(lu, 0.5, 0.85) * PI)), 4); });
-      } });
-    } });
-    if (lens) lens = [lens[0], lens[1] + 34 * P.f / lens[2], clamp(P.f * 1.9 / lens[2], 0.6, 3)];
-    motes(c, X, Y, s, 100, '#ffa040', 0.45, 1120, 2, 1);
-    return { lens };
-  }
-  function shotContinue(b, c, s, S) {
-    const { X, Y } = S, u = phase(s, 15, 20), P = aim([HUNT[0] - 300, 40, HUNT[2] - 900 - 200 * u], [HUNT[0], 140 + 600 * rise(s, 17, 19.5), HUNT[2]], 0, { f: S.f });
-    const grow = rise(s, 17.2, 19.5), down = 1 - rise(s, 16.6, 17.4);
-    forestBase(b, c, s + 30, S, P, { sky: skyMix('smoke', 'dusk', 0.3), sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.2, burn: () => 0.6, ground: ['#1a140e', '#3a2a1a', '#8a5a2a'], items: (items) => {
-      const p = [HUNT[0], 0, HUNT[2]];
-      items.push({ d: depthKey(P, p) - 3000 * grow, draw: () => {
-        if (grow <= 0) figAt(c, P, p, { kind: 'hunter', kneel: down, bow: down }, 32);
-        else { figAt(c, P, p, { kind: 'hunter', armR: [60, -60], armL: [-50, -110 * grow] }, lerp(32, 900, grow)); }
-      } });
-    } });
-    const shipP = P.proj([HUNT[0] + 300, 1800, HUNT[2] + 3200]);
-    if (shipP) ship(c, shipP[0], shipP[1], P.f * 800 / shipP[2], s);
-    const fall = phase(s, 15.4, 16.8), to = P.proj([HUNT[0], 60, HUNT[2]]);
-    if (fall > 0 && fall < 1 && shipP && to) { const p = mix(shipP, to, fall * fall); coin(c, p[0], p[1], 16, s * 1.5); add(c, () => line(c, [shipP, p], rgba('#ffe08a', 0.3), 2)); }
-    if (fall >= 1 && grow < 1 && to) add(c, () => { glow(c, to[0], to[1], 300 * (0.5 + grow), '#ffe08a', 0.4 * (1 - grow)); for (let r = 0; r < 3; r++) ring(c, to[0], to[1], (20 + 300 * clamp(grow * 1.4 - r * 0.2, 0, 1)), rgba(vioH, 0.6 * (1 - grow)), 3); });
-    const cl = gate(s, 16, 16.3, 17.4, 17.8);
-    if (cl > 0) { c.save(); c.globalAlpha *= cl; scorePanel(c, 0, -Y * 0.55, S.wide ? 40 : 28, 'CONTINUE?', 'CONTINUE?', 0); c.restore(); }
-    motes(c, X, Y, s, 100, '#ffa040', 0.45, 1130, 2, 1);
-    return { lens: null };
-  }
-  const ANIM = [0, 1, 2, 3, 4].map(j => ({ k: TEAM[j].k, an: (j - 2) * 0.5, d: 520 }));
-  function shotFive(b, c, s, S) {
-    const { X, Y } = S, u = phase(s, 20, 26), P = aim([CL[0] + 140 - 280 * u, 240 + 100 * u, CL[2] - 760], [CL[0], 260, CL[2] + 200], 0, { f: S.f * 0.95 });
-    const hov = [CL[0], 520, CL[2]];
-    let lens = null;
-    forestBase(b, c, s + 30, S, P, { sky: skyMix('smoke', 'dusk', 0.5), sun: [-1.4, 0.3], sunC: '#ff8a40', rays: 0, clouds: 0.3, burn: () => 0.6, ground: ['#1a140e', '#3a2a1a', '#8a5a2a'], items: (items) => {
-      ANIM.forEach((a, j) => {
-        const fall = rise(s, 20.2 + j * 0.4, 21.4 + j * 0.4), unf = phase(s, 21.4 + j * 0.4, 23.2 + j * 0.4);
-        const at = [CL[0] + sin(a.an) * a.d, lerp(2600, j === RED ? 420 : 0, fall), CL[2] + 300 + cos(a.an) * a.d * 0.5 - 200];
-        if (j === RED) { lens = eagleCarry(items, c, P, at, s, max(0.999, unf), 1.4, -PI / 2); return; }
-        beastItem(items, c, P, { k: a.k, at, sc: 2.2, yaw: -PI / 2 + (j - 2) * 0.2, u: unf, col: TEAM[j].c, halo: unf });
-        if (fall >= 1 && unf < 0.2) { const q = P.proj(at); if (q) items.push({ d: q[2] - 1, draw: () => add(c, () => { c.save(); c.translate(q[0], q[1]); c.scale(1, 0.3); ring(c, 0, 0, P.f * 400 * phase(s, 21.4 + j * 0.4, 22.2 + j * 0.4) / q[2], rgba(TEAM[j].g, 0.6), 4); c.restore(); }) }); }
-      });
-    } });
-    if (lens) lens = [lens[0], lens[1] + 50 * P.f / lens[2], clamp(P.f * 3 / lens[2], 0.6, 3)];
-    void hov;
-    motes(c, X, Y, s, 80, '#ffa040', 0.35, 1140, 1.6, 1);
-    return { lens };
-  }
-  // the cube stair: floating cubes climbing out of the smoke
-  const STAIR = Array.from({ length: 14 }, (_, i) => [CL[0] - 900 + i * 180 + 60 * sin(i * 1.7), 300 + i * 220, CL[2] + 400 + i * 160]);
-  function shotStair(b, c, s, S) {
-    const { X, Y } = S, u = phase(s, 26, 33), clear = rise(s, 28, 32);
-    const look = mix3(STAIR[2], STAIR[12], u), P = aim(addv(look, [-460, 60, -700]), addv(look, [0, 40, 0]), 0.04, { f: S.f });
-    const sky = skyMix('smoke', 'clear', clear), fog = [sky[2], 1500, 6000];
-    SUN = unit([0.4, 0.7, -0.5]);
-    skyBack(b, X, Y, P, sky, { sun: [0.4, 0.3], sunC: '#ffe8c0', rays: clear, clouds: 0.6 * clear, t: s, drift: s * 8 });
-    // the smoke sea below
-    for (let r = 0; r < 6; r++) {
-      const y = P.horizon + 60 + r * Y * 0.3;
-      c.save(); b.save(); b.globalAlpha *= 1 - 0.4 * clear;
-      b.beginPath(); for (let i = 0; i < 12; i++) { const x = -X * 1.6 + frac(noise(i + r * 31 + 8000) + s * 0.01 * (r + 1)) * X * 3.2, rr = (80 + 160 * r) * (0.6 + 0.6 * noise(i + r * 31 + 8001)); b.moveTo(x + rr, y); b.ellipse(x, y, rr, rr * 0.4, 0, 0, tau); }
-      b.fillStyle = fade(b, 0, y - 100, 0, y + 100, '#8a6a5a', '#4a3a3a', '#1a1414'); b.fill(); b.restore(); c.restore();
-    }
-    const items = [];
-    STAIR.forEach((p, i) => { const q = P.proj(p); if (q) { const faces = cubeFaces(p, 90, 0.4 + 0.1 * i + s * 0.05, 0.1, tint('#a08a6a', '#7a8aa8', noise(i + 8100)), { top: '#6ac060' }); items.push({ d: q[2], draw: () => drawFaces(c, P, faces, { fog, rim: gold, rimA: 0.4 }) }); } });
-    // the animals on the steps: the lens hops from one to the next
-    const hopT = s - 26.4, hop = clamp(hopT / 1.3, 0, 5.99), hi = floor(hop), hu = frac(hop);
-    const stepOf = j => STAIR[2 + j * 2];
-    [0, 1, 3, 4, 2].forEach((j, n) => {
-      const at = addv(stepOf(n), [0, 90, 0]);
-      beastItem(items, c, P, { k: TEAM[j].k, at, sc: 1.2, yaw: -0.6, col: TEAM[j].c, halo: n === hi ? 1 : 0.3, fog });
-    });
-    // the hint: far off, a grey cube half unfolds into a shape nobody knows and folds shut
-    const hint = gate(s, 29.2, 30.2, 31, 32);
-    const hp = [CL[0] + 2600, 2200, CL[2] + 4200];
-    const hq = P.proj(hp);
-    if (hq) { const faces = beastFaces({ k: 'lion', at: hp, sc: 2.4, yaw: 0.8, u: hint * 0.45, col: '#8a8e94' }); items.push({ d: hq[2], draw: () => drawFaces(c, P, faces, { fog: [sky[2], 1500, 9000] }) }); }
-    paint(items);
-    let lens = null;
-    const A = addv(stepOf(min(hi, 4)), [0, 260, 0]), B = addv(stepOf(min(hi + 1, 4)), [0, 260, 0]);
-    const pw = hi < 4 ? addv(mix3(A, B, ease(hu)), [0, 260 * sin(hu * PI), 0]) : A;
-    const q = P.proj(pw);
-    if (q) { lens = [q[0], q[1], clamp(P.f * 2.4 / q[2], 0.6, 3)]; if (hi < 4) add(c, () => { for (let i = 1; i < 12; i++) { const pp = P.proj(addv(mix3(A, B, ease(max(0, hu - i * 0.03))), [0, 260 * sin(max(0, hu - i * 0.03) * PI), 0])); if (pp) { const r = 5 - i * 0.35; c.fillStyle = rgba('#ffe08a', 0.7 - i * 0.05); c.fillRect(pp[0] - r, pp[1] - r, r * 2, r * 2); } } }); }
-    sqMotes(c, X, Y, s, 60, '#ffe08a', 0.3, 1150, 0.6, 1);
-    return { lens };
-  }
-  // the forest grows back: green blocks rising out of the charred ground
-  function shotRegrow(b, c, s, S) {
-    const { X, Y } = S, u = phase(s, 33, 40), P = aim([CL[0] - 200, 900 - 300 * u, CL[2] - 1500 + 300 * u], [CL[0], 0, CL[2] + 400], 0, { f: S.f });
-    const grow = rise(s, 33.4, 38);
-    const sky = skyMix('clear', 'dusk', 0.3), fog = [sky[2], 2000, 7000];
-    SUN = unit([0.3, 0.6, -0.6]);
-    skyBack(b, X, Y, P, sky, { sun: [0.3, 0.25], sunC: '#ffe0a0', rays: 1, clouds: 0.6, t: s, drift: s * 6 });
-    ground(b, P, [tint('#1a140e', '#2a5a2a', grow), tint('#3a2a1a', '#4a8a3a', grow), tint('#8a5a2a', '#9ac070', grow)]);
-    creek(b, P, s, ['#3a7aa0', '#7ac8e0']);
-    const items = [];
-    // block "voxels" of new growth sweeping outward from the clearing
-    for (let gx = -12; gx <= 12; gx++) for (let gz = -4; gz <= 14; gz++) {
-      const x = CL[0] + gx * 140, z = CL[2] + gz * 140, d = hypot(gx, gz - 3) / 14, g = clamp((grow - d * 0.8) * 4, 0, 1);
-      if (g <= 0 || abs(x - creekX(z)) < 120) continue;
-      const hgt = (40 + 120 * noise(gx * 17 + gz * 5 + 8200)) * ease(g), q = P.proj([x, 0, z]);
-      if (!q || q[2] > 6000) continue;
-      items.push({ d: depthKey(P, [x, hgt / 2, z]), draw: () => drawFaces(c, P, boxFaces([x - 60, x + 60, 0, hgt, z - 60, z + 60], LEAF[((gx + gz) % 5 + 5) % 5], { top: light(LEAF[((gx * 3 + gz) % 5 + 5) % 5], 0.2) }), { fog, rim: '#e8ffd0', rimA: 0.2 }) });
-    }
-    // the trees, burnt at first, turning green behind the wave
-    treeItems(items, b, P, { fog, t: s, burn: tr => 0.6 * (1 - clamp((grow - hypot(tr.x - CL[0], tr.z - CL[2] - 400) / 2400 * 0.8) * 3, 0, 1)) });
-    // the five animals walk the new ground; the eagle carries the lens above
-    let lens = null;
-    [0, 1, 3, 4].forEach((j, n) => beastItem(items, c, P, { k: TEAM[j].k, at: [CL[0] - 300 + n * 200, 0, CL[2] + 500 + 300 * u], sc: 1.3, yaw: -PI / 2, col: TEAM[j].c, fog }));
-    const ep = [CL[0] + 80, 420, CL[2] + 700 + 300 * u];
-    const lq = eagleCarry(items, c, P, ep, s, 1, 1.2, -PI / 2);
-    paint(items);
-    if (lq) lens = [lq[0], lq[1] + 40 * P.f / lq[2], clamp(P.f * 2.6 / lq[2], 0.6, 3)];
-    motes(c, X, Y, s, 80, '#e8ffd0', 0.4 * grow, 1160, 0.4, 1);
-    return { lens };
-  }
-
   function trail({ pieces, duration }) {
-    const sc = theatre(), { X, Y, place, shoot } = sc, lp = lensPiece(sc);
-    for (const p of pieces) p.style.visibility = 'hidden';
-    const wide = X > 700, S = { X, Y, f: wide ? 660 : 720, wide };
-    const list = [[0, shotUnfold], [6, shotStand], [15, shotContinue], [20, shotFive], [26, shotStair], [33, shotRegrow]];
-    const job = shoot(duration, safe('Act 2', (b, c, ts) => {
-      const s = ts * 40000 / duration;
-      const shake = gate(s, 19.2, 19.4, 19.6, 20) * 4;
-      for (const ctx of [b, c]) ctx.translate(sin(s * 53) * shake, cos(s * 47) * shake);
-      const { res } = shots(b, c, s, S, list);
-      const L = res && res.lens;
-      if (L) { place(lp, L[0], L[1], L[2], 0, 1); lensGlow(c, L, L[2], 0.9); }
-      else place(lp, 0, 0, 0.01, 0, 0);
-      if (s < 1.0) full(c, X, Y, rgba(warm, 0.88 * (1 - rise(s, 0, 1.0))));
-      if (s > 38.8) full(c, X, Y, rgba('#1a1e3a', rise(s, 38.8, 40)));
-    }), () => { for (const p of pieces) p.style.visibility = ''; });
-    return job.stop;
+    const st = theatre(), { X, Y } = st; for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
+    const job = play(st, duration, ACT2, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } make(); frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; }, (ACT3 - ACT2) * 1000 / duration);
+    return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
   }
-
-  // ================================= ACT 3: The Seal (46 s) =================================
-  // A clearing at dusk, the Link Cube hanging behind the robot like a frame, Zyuland's floating cubes high in the sky;
-  // the giant hunter's last round: three blazing squares stack the lion, shark and eagle cubes into the cube king, whose
-  // flaming sword cuts him down into a burst of coins; the lens flies in and locks into the chest, and the cube's keyhole
-  // floods the bay with gold; on the hunters' ship the score flips to GAME OVER and the ship pulls away; the Link Cube's
-  // keyholes close and it seals, and a shimmer of little squares passes over the four as they take human form; the key
-  // comes in, its squares light (all but one) and the eagle's wings spread across the window.
-  const RB = [0, 0, 900], RH = 520, LC3 = [0, 720, 1900], KAT = [-520, 0, 1100], HG = [620, 0, 1500];
-  const G3 = [[-170, 0, 520], [-80, 0, 490], [80, 0, 490], [170, 0, 520]];
-  const keep3 = tr => !(abs(tr.x) < 950 && tr.z > -1000 && tr.z < 2000);
-  async function land({ robot }) {
-    const m = robot.getScreenCTM();
-    if (!m) return;
-    const sc = theatre(), { X, Y, k, place, vector, shoot } = sc;
-    const frame = vector(root.SentaiRobot.render(36), -200, -223, 400, 560), lp = lensPiece(sc);
-    const key = vector(root.SentaiKeys.renderKey('zyuohger', 'after'), -120, -106, 240, 545);
-    const wide = X > 700, kz = 0.42, keyAt = [wide ? -min(X - 160, 380) : -X * 0.4, wide ? -Y + 230 : -Y * 0.35], lockT = 21.5, f = wide ? 640 : 700;
-    const S = { X, Y, f, wide };
-    let lensFrom = null;
-    // the clearing scene; returns { robot screen pose, chest } (robot drawn by the caller through place)
-    const scene = (b, c, t, S2, P) => {
-      const sky = skyMix('dusk', 'clear', 0.15 * rise(t, 22, 26)), fog = [sky[2], 1800, 7000];
-      SUN = unit([0.35, 0.5, -0.8]);
-      skyBack(b, X, Y, P, sky, { sun: [0.9, 0.12], sunC: '#ffa060', rays: 0.6, clouds: 0.7, cloudC: '#ffb890', t, drift: t * 4, stars: 0.25 });
-      // Zyuland's floating cubes far up in the sky
-      const it0 = [];
-      ZFLOAT.slice(0, 18).forEach((fc, i) => { const p = [fc.p[0] * 1.4, fc.p[1] + 2200, fc.p[2] + 4000], q = P.proj(p); if (q) { const faces = cubeFaces(p, fc.h * 1.6, fc.yaw + t * fc.sp, 0.1, tint('#a08a6a', '#7a8aa8', noise(i + 4106)), { top: '#6ac060' }); it0.push({ d: q[2], draw: () => drawFaces(b, P, faces, { fog: [sky[1], 3000, 14000] }) }); } });
-      paint(it0);
-      haze(b, X, P, sky[2], 0.5, 180);
-      ground(b, P, ['#14120e', '#2a3a22', '#6a7a4a']);
-      creek(b, P, t, ['#2a4a6a', '#6a8ab0'], { glint: '#ffd0a0' });
-      const items = [];
-      treeItems(items, b, P, { fog, t, dusk: 0.5, R: 6000, keep: keep3 });
-      const seal = rise(t, 29.2, 31.6), open = gate(t, 0, 2, 29, 31) * 0.6 + gate(t, lockT, lockT + 0.6, 24, 27) * 0.4;
-      linkCube(items, b, P, LC3, 300, 0.6 + t * 0.04 * (1 - seal) + seal * PI / 4, 0.18, t, { open, seal, halo: 1 - 0.6 * seal, fog });
-      return { items, fog, sky };
-    };
-
-    await shoot(46000, safe('Act 3', (b, c, t) => {
-      const fadeOut = rise(t, 41.6, 46), show = 1 - fadeOut;
-      b.globalAlpha = c.globalAlpha = show;
-      const shake = gate(t, 8.4, 8.5, 8.8, 9.4) * 5 + gate(t, 15.2, 15.3, 15.6, 16.2) * 6 + gate(t, lockT, lockT + 0.1, lockT + 0.4, lockT + 1.1) * 4;
-      for (const ctx of [b, c]) ctx.translate(sin(t * 53) * shake, cos(t * 47) * shake);
-      // the ship panel (D): a cube turn there and back, the robot hidden while it is away
-      const panelIn = t > 23.5 && t < 28.5, turnA = t > 23.5 && t < 24.5, turnB = t > 27.5 && t < 28.5;
-      // the camera, a continuous path round the clearing
-      let P;
-      if (t < 6) { const u = rise(t, 0, 6); P = aim(mix3([-500, 520, -900], [-150, 160, 200], u), [0, 300, 1100], 0, { f }); }
-      else if (t < 17) { const u = rise(t, 6, 17); P = aim(mix3([-150, 160, 200], [200, 180, 150], u), mix3([0, 300, 1100], [60, 360, 1300], u), 0, { f }); }
-      else if (t < 23.5) { const u = rise(t, 17, 23.5); P = aim(mix3([200, 180, 150], [40, 150, 350], u), mix3([60, 360, 1300], [0, 260, 900], u), 0, { f }); }
-      else if (t < 34) { const u = rise(t, 28.5, 34); P = aim(mix3([40, 150, 350], [-60, 60, 330], u), mix3([0, 260, 900], [0, 170, 800], u), 0, { f }); }
-      else { const u = rise(t, 34, 44); P = aim(mix3([-60, 60, 330], [0, 260, -300], u), mix3([0, 170, 800], [0, 260, 900], u), 0, { f }); }
-      const drawClearing = (B, C, tt) => {
-        const { items, fog } = scene(B, C, tt, S, P);
-        // the giant hunter
-        const hgone = rise(tt, 15.4, 16.4);
-        if (tt > 5 && hgone < 1) {
-          const walk = rise(tt, 5, 8.4), hp = [HG[0] + 900 * (1 - walk), 0, HG[2]];
-          items.push({ d: depthKey(P, hp), draw: () => { const r = figAt(C, P, hp, { kind: 'hunter', a: 1 - hgone, step: sin(tt * 3) * (1 - phase(tt, 8.4, 9)), armR: [60, -40], armL: [-40, -80], face: -1 }, 520); void r; } });
-        }
-        // three blazing squares, the three cubes, and the cube king
-        const stack = rise(tt, 10.2, 12), openK = rise(tt, 12, 13.4), kingA = 1 - rise(tt, 18.5, 20);
-        if (tt > 9 && kingA > 0) {
-          const kq = P.proj(addv(KAT, [0, 300, 0]));
-          if (kq) items.push({ d: kq[2], draw: () => {
-            C.save(); C.globalAlpha *= kingA;
-            drawFaces(C, P, kingFaces({ at: KAT, sc: 1.2, yaw: 0.5, stack, open: openK }), { fog, rim: gold, rimA: 0.6 });
-            // the flaming sword: a blade along the right arm and an arc of fire when it swings
-            const sw = phase(tt, 14, 15.2), hand = P.proj(addv(KAT, rotP([110 * 1.2, 160 * 1.2, -40], 0.5)));
-            if (openK > 0.9 && hand) {
-              const an = lerp(-2.2, 0.6, ease(sw)), L = P.f * 520 / hand[2], tip = polar(...hand, an, L);
-              add(C, () => { line(C, [hand, tip], rgba('#ff8a20', 0.6), 16); line(C, [hand, tip], rgba('#fff0a0', 0.95), 4); for (let i = 0; i < 16; i++) { const u = i / 16, p = mix(hand, tip, u); glow(C, p[0] + sin(tt * 20 + i) * 6, p[1] - 10 * noise(i + 8300), 30 + 30 * u, '#ff7a20', 0.4); } });
-              if (sw > 0 && sw < 1) add(C, () => { C.beginPath(); C.arc(hand[0], hand[1], L, -2.2, an); C.lineWidth = 40; C.strokeStyle = rgba('#ff8a20', 0.35 * (1 - sw)); C.stroke(); C.lineWidth = 8; C.strokeStyle = rgba('#fff0a0', 0.8 * (1 - sw)); C.stroke(); });
-            }
-            C.restore();
-          } });
-          // the three squares of fire in the sky, descending onto the cubes
-          const sq3 = gate(tt, 9, 9.8, 11.4, 12.2);
-          if (sq3 > 0) for (let g = 0; g < 3; g++) { const p = addv(KAT, [0, (250 + g * 150) * 1.2 + 400 * (1 - rise(tt, 9, 11)), 0]), q = P.proj(p); if (q) items.push({ d: q[2] - 10, draw: () => add(C, () => { const r = P.f * 120 / q[2]; C.save(); C.translate(q[0], q[1]); C.rotate(tt * (g % 2 ? 1 : -1)); C.strokeStyle = rgba(['#ffb040', '#ff7a20', '#ffd060'][g], 0.85 * sq3); C.lineWidth = 6; C.strokeRect(-r, -r, r * 2, r * 2); C.restore(); glow(C, q[0], q[1], r * 2, '#ff8a20', 0.4 * sq3); }) }); }
-        }
-        // the four guardians at the robot's feet; the shimmer turns them human
-        const human = (j) => rise(tt, 31.4 + j * 0.3, 32.2 + j * 0.3);
-        if (tt > 24) G3.forEach((p, j) => items.push({ d: depthKey(P, p), draw: () => {
-          const gi = GUARD[j], hu = human(j);
-          figAt(C, P, p, hu > 0.5 ? { kind: 'civ', col: deep(TEAM[gi].c, 0.2), hair: ['#2a2018', '#6a4020', '#1a1410', '#e8e0d0'][j], face: -1 } : { kind: 'zyu', beast: TEAM[gi].k, col: deep(TEAM[gi].c, 0.3), face: -1 }, 36);
-          const q = P.proj(addv(p, [0, 18, 0]));
-          if (q && hu > 0 && hu < 1) add(C, () => { const z = P.f / q[2], band = q[1] + (1 - hu * 2) * 30 * z; C.fillStyle = rgba('#e8fff0', 0.8 * sin(hu * PI)); C.beginPath(); for (let i = 0; i < 24; i++) { const x = q[0] + (noise(i + j * 30 + 8400) - 0.5) * 30 * z, y = band + (noise(i + j * 30 + 8401) - 0.5) * 8 * z, r = (1 + 2 * noise(i + 8402)) * z; C.rect(x - r, y - r, r * 2, r * 2); } C.fill(); glow(C, q[0], band, 40 * z, '#c8ffd8', 0.4 * sin(hu * PI)); });
-        } }));
-        paint(items);
-        // the hunter cut down: a burst of coins
-        const burst = phase(tt, 15.2, 17.4), hq = P.proj([HG[0], 300, HG[2]]);
-        if (burst > 0 && burst < 1 && hq) { for (let i = 0; i < 40; i++) { const an = noise(i + 8500) * tau, d = (100 + 700 * noise(i + 8501)) * burst * P.f / hq[2]; coin(C, hq[0] + cos(an) * d, hq[1] + sin(an) * d * 0.6 + 400 * burst * burst * P.f / hq[2], P.f * 14 / hq[2], tt + i, 1 - burst); } add(C, () => glow(C, hq[0], hq[1], P.f * 1200 / hq[2], '#ffb040', 0.5 * (1 - burst))); }
-      };
-      const drawPanel = (B, C, tt) => {
-        full(B, X, Y, '#06040c');
-        add(B, () => { for (let i = 0; i < 160; i++) { const x = (noise(i + 8600) - 0.5) * X * 3, y = (noise(i + 8601) - 0.5) * Y * 3; disc(B, x, y, 0.6 + 1.2 * noise(i + 8602), rgba(white, 0.6)); } });
-        const away = rise(tt, 26.2, 28), tilt = 0.25 * away;
-        ship(B, X * 0.3 * away, -Y * 0.15 - Y * 0.9 * away * away, min(X, Y) * 0.6 * (1 - 0.7 * away), tt, 1, tilt);
-        scorePanel(C, 0, Y * 0.35 * (1 - away * 0.3), S.wide ? 56 : 36, 'SCORE 004860', ' GAME  OVER ', phase(tt, 24.6, 25.8), 1 - rise(tt, 27, 27.6));
-      };
-      if (turnA || turnB) {
-        const u = turnA ? phase(t, 23.5, 24.5) : phase(t, 27.5, 28.5);
-        const A = offCtx(0, b); (turnA ? drawClearing : drawPanel)(A, A, t); A.restore();
-        const Bc = offCtx(1, b); (turnA ? drawPanel : drawClearing)(Bc, Bc, t); Bc.restore();
-        cubeTurn(b, A, Bc, u, turnA ? 1 : -1);
-      } else if (panelIn) drawPanel(b, c, t);
-      else drawClearing(b, c, t);
-      const away = panelIn || turnA || turnB;
-
-      // the robot, standing in the clearing
-      const robA = rise(t, 1.2, 2.2) * (away ? 0 : 1);
-      const feet = P.proj(RB);
-      let chest = null, zr = 0;
-      if (feet) {
-        zr = (RH / 540) * P.f / feet[2];
-        const x0 = feet[0], y0 = feet[1] - 312 * zr, fx = (m.e + 200 * m.a) / k - X, fy = (m.f + 223 * m.d) / k - Y, fz = m.a / k;
-        const x = lerp(x0, fx, fadeOut), y = lerp(y0, fy, fadeOut), z = lerp(zr, fz, fadeOut);
-        place(frame, x, y, z, 0, robA);
-        chest = [x, y + 21 * z]; zr = z;
-        const lk = rise(t, lockT, lockT + 0.6);
-        if (lk > 0 && !away) add(c, () => glow(c, chest[0], chest[1], 260 * z, '#ffe8a0', 0.25 * lk * show));
-      } else place(frame, 0, 0, 0.01, 0, 0);
-
-      // the lens: in from the top left on an eagle's trail, then into the chest
-      let L = null, hot = 0;
-      if (!away && chest && t > 17 && t < 24) {
-        if (!lensFrom) lensFrom = [-X * 1.1, -Y * 0.9];
-        const u = rise(t, 17.4, lockT), ctl = [lerp(lensFrom[0], chest[0], 0.2), chest[1] - Y * 0.7];
-        const p = curve(lensFrom, ctl, chest, u), z = lerp(2.6, zr, u);
-        L = [p[0], p[1], z];
-        if (u < 1) add(c, () => { for (let i = 1; i < 18; i++) { const pp = curve(lensFrom, ctl, chest, max(0, u - i * 0.015)), r = 7 - i * 0.35; c.fillStyle = rgba(i % 3 ? TEAM[RED].g : '#ffe08a', 0.7 - i * 0.035); c.fillRect(pp[0] - r, pp[1] - r, r * 2, r * 2); } });
-        if (u > 0.05 && u < 1) wings(c, p[0], p[1] + 10, 120 * z, 0.6 + 0.4 * sin(t * 6), TEAM[RED].c, 0.5 * (1 - u));
-        hot = gate(t, lockT, lockT + 0.1, lockT + 0.4, lockT + 1.2);
-      } else if (chest && t >= 24 && !away) L = [chest[0], chest[1], zr];
-      if (L && t < 24.5) { place(lp, L[0], L[1], L[2], 0, show); lensGlow(c, L, L[2], show * (1 - rise(t, lockT + 1, lockT + 3)), hot); }
-      else place(lp, 0, 0, 0.01, 0, 0);
-      // the lock: a ring and the keyhole's gold spreading over the bay (one soft brightening)
-      if (chest && !away && t > lockT && t < lockT + 1.8) add(c, () => { const u = phase(t, lockT, lockT + 1.8); ring(c, chest[0], chest[1], 10 + 220 * u * max(0.5, zr), rgba(warm, 0.7 * (1 - u)), 3); });
-      const wash = gate(t, lockT + 0.2, lockT + 1.2, lockT + 1.6, lockT + 3);
-      if (wash > 0 && !away) { const lq = P.proj(LC3); if (lq && chest) add(c, () => { poly(c, [[lq[0] - 30, lq[1]], [lq[0] + 30, lq[1]], [chest[0] + 160 * zr, chest[1]], [chest[0] - 160 * zr, chest[1]]], rgba('#ffe08a', 0.3 * wash)); glow(c, chest[0], chest[1], 900, '#ffd880', 0.35 * wash); }); }
-
-      // the finale: the key, its squares lighting (all but one), the eagle's wings across the window
-      const keyA = rise(t, 34.6, 35.6) * show;
-      place(key, ...keyAt, kz, 0, keyA);
-      if (keyA > 0) {
-        const sq = SQ.map((_, j) => j === DARK ? 0.35 * gate(t, 38.2, 38.4, 38.6, 39) : rise(t, 35.8 + j * 0.12, 36.2 + j * 0.12));
-        const lit = TEAM.map((_, j) => rise(t, 35.6 + j * 0.15, 36 + j * 0.15));
-        const eye = rise(t, 37.6, 38.4);
-        keyLight(c, keyAt, kz, t, lit, sq, eye, keyA);
-        wings(c, X > 650 ? min(X * 0.3, 260) : 0, X > 650 ? -Y * 0.15 : -Y * 0.3, X * 1.4, rise(t, 38.6, 40.4), TEAM[RED].c, 0.4 * gate(t, 38.6, 39.2, 41.6, 43));
-      }
-      const call = gate(t, 39.6, 40, 41.4, 42.2);
-      if (call > 0) { c.save(); c.globalAlpha *= call; label(c, X > 650 ? min(X * 0.5, 420) : 0, X > 650 ? -Y * 0.55 : -Y * 0.62, 'ZYUOHGER!', wide ? 60 : 50, white); c.restore(); }
-      if (t < 1.2) full(c, X, Y, rgba('#1a1e3a', 1 - rise(t, 0, 1.2)));
-    })).finished;
+  async function arrive() {
+    const st = theatre(), { X, Y } = st; let first = true;
+    await play(st, (END - ACT3) * 1000, ACT3, (b, c, T) => { if (first) { first = false; release(); } make(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
   }
-
-  const flight = { duration: 40000, wake: false, trail, land };
+  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.zyuohger = {
+    models: LITE ? 'light' : 'full',
+    bench: { covers: true, moments: MOMENTS, ready: () => { while (done1 < READY.length) make(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
