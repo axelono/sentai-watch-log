@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/logbook.css">
-<style>body{margin:0;background:#444 !important;display:block}#a{display:grid;grid-template-columns:repeat(9,200px);gap:8px;--pw:200px;--ph:266px;--L:calc(var(--ph) / 11.5)}#a>div{position:relative;width:200px;height:266px}</style><div id="a"></div>
+<style>body{margin:0;background:#444 !important;display:block}#a{display:grid;grid-template-columns:repeat(9,200px);gap:8px;--pw:200px;--ph:266px;--L:20px}#a>div{position:relative;width:200px;height:266px}</style><div id="a"></div>
 <script type="module">
 import { bookPages } from './js/logbook-lab.js';
 const d = await (await fetch('data/logbook.json')).json(), log = (await (await fetch('data/sentai.json')).json()).seasons[0], out = document.querySelector('#a');
