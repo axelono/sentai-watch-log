@@ -14,7 +14,7 @@
   const { sin, cos, PI, min, max, floor, ceil, hypot, abs, atan2, sqrt, round } = Math;
   const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
   const white = '#ffffff', black = '#000000', sides = [-1, 1];
-  const ACT2 = 52, ACT3 = 104, END = 172, RZ = 450, RX = 15, GATE = 860, SLAM = 146.9, SLAM2 = 155.6;
+  const ACT2 = 52, ACT3 = 104, END = 172, RZ = 450, RX = 15, GATE = 860, SLAM = 146.9, SLAM2 = 155.6, WIDE = 147.55;
   // On a phone the models come in a light set: the same shapes and movements with fewer faces (kit: canvas.lightSet).
   const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.5) => LITE ? round(n * k) : n, less = (n, least, k = 0.6) => LITE ? min(n, max(least, round(n * k))) : n;
   let seen = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
@@ -102,7 +102,7 @@
   // ---- The story's clock: what the crowd has given, and the bite's two forces. ----
   const SPAN = { S: 21, P: 30.2, R: 41.6, T: 48.5, X: 74.6 };
   // How full each of the six bars is. The last one only stirs when two of them stand on top of each other.
-  const last6 = track1([[0, 0], [90, 0], [91, 0.16], [94, 0.16], [95, 0.3], [98.4, 0.3], [99.5, 0.2], [112, 0.2], [115.6, 0.42], [118.6, 0.58], [121.6, 0.74], [127, 0.88], [133.6, 0.92], [135, 1]]);
+  const last6 = track1([[0, 0], [90, 0], [91, 0.16], [94, 0.16], [95, 0.3], [98.4, 0.3], [99.5, 0.2], [112, 0.2], [115.6, 0.42], [118.6, 0.58], [121.6, 0.74], [127, 0.88], [130.6, 0.9], [133, 1]]);
   const barAt = (i, T) => i === 5 ? last6(T) : rise(T, [SPAN.S, SPAN.P, SPAN.R, SPAN.T, SPAN.X][i], [SPAN.S, SPAN.P, SPAN.R, SPAN.T, SPAN.X][i] + 1.1);
   // How loud the crowd is, 0 to 1.
   const cheer = track1([[0, 0.12], [17, 0.15], [20, 0.75], [23.6, 0.6], [27, 0.25], [30, 0.95], [34, 0.5], [38, 0.35], [41.4, 1], [44, 0.55], [47.4, 0.9], [52, 0.75], [58, 1], [61.4, 0.9], [62.6, 0.15], [70, 0.2], [74.6, 1], [78, 0.7], [81, 0.3], [84, 0.1], [89.6, 0.06], [90.6, 0.5], [95, 0.7], [99, 0.35], [104, 0.3], [108, 0.6], [115, 0.8], [124, 0.9], [127, 0.6], [129.6, 1], [138, 1], [141, 0.5], [143.4, 0.1], [SLAM, 0.05], [SLAM + 2.6, 0.4], [150, 1], [160, 1]]);
@@ -110,14 +110,14 @@
   // The breath before the bite: everything loose leans to the open mouth.
   const inhale = T => rise(T, 143.3, 146) * (T < SLAM ? 1 : 0);
   // The wave down the avenue: the time since it passed a place (negative before it), and how high a loose thing is thrown.
-  const WV = 430, since = (x, z, T, t0 = SLAM) => T - t0 - hypot(x - LOCKP[0], z - LOCKP[2]) / WV;
+  const WV = 340, since = (x, z, T, t0 = SLAM) => T - t0 - hypot(x - LOCKP[0], z - LOCKP[2]) / WV;
   const tossed = (x, z, T, h = 60, n = 0.5) => { if (T < SLAM) return 0; const t = since(x, z, T), d = 0.5 + 0.5 * n, hh = h * (0.45 + 0.75 * n), life = 0.62 + 0.5 * n; return t <= 0 || t > life * 2 ? 0 : t < life ? 4 * hh * (t / life) * (1 - t / life) : 0.16 * d * hh * 4 * ((t - life) / life) * (1 - (t - life) / life); };
   const rocked = (x, z, T, a = 0.3, w = 6.5) => { const t = since(x, z, T); return T < SLAM || t <= 0 || t > 4 ? 0 : a * Math.exp(-1.15 * t) * sin(w * t); };
 
   // ---- The avenue at night: road, stands full of people, house fronts, strings of lanterns, the gate with its battery. ----
   const EX = 234, HOUSE = 352, PS = 0.13, CREWPS = 0.135;
   // Light comes on from the lamp post by the key and runs down the avenue to the gate.
-  const litAt = (z, T) => rise(T, 5.6 + (z + 360) / 1220 * 3.6, 6.5 + (z + 360) / 1220 * 3.6), dimU = T => 1 - 0.42 * hold(T, 62.4, 64.4, 72.6, 75) - 0.5 * hold(T, 143.2, 146, SLAM + 0.5, SLAM + 3.2), dayU = T => T >= 160 ? 1 : 0;
+  const litAt = (z, T) => rise(T, 5.6 + (z + 360) / 1220 * 3.6, 6.5 + (z + 360) / 1220 * 3.6), dimU = T => 1 - 0.42 * hold(T, 62.4, 64.4, 72.6, 75) - 0.5 * hold(T, 143.2, 146, SLAM + 0.5, SLAM + 1.5), dayU = T => T >= 160 ? 1 : 0;
   function night(T, fz = 200) {
     if (dayU(T)) return lamps({ sun: { dir: [-0.75, 0.42, -0.5], col: '#ffd7a0', power: 0.95 }, sky: '#a9c4e6', ground: '#8f7664', amb: 0.5, rim: '#ffe2b8', haze: ['#e9cdb4', 500, 2300, 0.7] });
     const k = (0.25 + 0.75 * litAt(fz, T)) * dimU(T);
@@ -387,7 +387,7 @@
   }
   const onDeck = (d, v) => at3(d.at, turn(d.pitch, 0, d.roll), 1, v);
   // ---- The pile. Times of the leaps, and what the landing does to whoever is underneath. ----
-  const HOP = { X: [106.1, 107.4], S: [111.4, 112.7], T: [114.6, 115.8], P: [117.6, 118.8], R: [122.2, 124.2] }, PEEL = { X: 130.5, S: 131.4, T: 132.2, P: 132.2, R: 133.2 }, LIFE = 1.3;
+  const HOP = { X: [106.1, 107.4], S: [111.4, 112.7], T: [114.6, 115.8], P: [117.6, 118.8], R: [122.2, 124.2] }, PEEL = { X: 130.5, S: 130.95, T: 131.35, P: 131.35, R: 131.8 }, LIFE = 1.1;
   const squat = T => 22 * (ringD(T, HOP.X[1], 1) + ringD(T, HOP.S[1], 1) + 0.7 * ringD(T, HOP.T[1], 1) + 0.7 * ringD(T, HOP.P[1], 1) + 0.35 * ringD(T, HOP.R[1], 1)), ringD = (T, a, k) => T < a ? 0 : k * Math.exp(-2.6 * (T - a)) * abs(sin(6.5 * (T - a)));
   const leanZ = T => 0.05 * ring1(T, HOP.T[1], 0.9, 3.4) - 0.07 * ring1(T, HOP.P[1], 0.9, 3.4) + 0.15 * hold(T, 124.2, 125.2, 128.6, 130) * sin((T - 124.2) * 2.5);
   const leanBy = (T, p) => { const a = leanZ(T); if (!a) return p; const R = turn(0, 0, a), o = [RX, 0, RZ]; return add(o, app(R, sub(p, o))); }, leanR = (T, R) => { const a = leanZ(T); return a ? mul(turn(0, 0, a), R) : R; };
@@ -443,6 +443,10 @@
   // ---- The T. rex: the robot's rig with paper legs, and a neck of bellows that can reach. ----
   const rigM = lazy(() => robotRig(list(33, i => i + 1).filter(n => n !== 23))), wingM = lazy(() => move(robot([23]), { at: [0, -252, 0] })), XS = 1.16;
   function rexPlace(T) { const H = HOP.X, d = deckAt('X', T), u = go(T, ...H); if (T < H[0]) return { x: d.at[0], y: d.at[1] + DECKH, z: d.at[2], tip: [d.pitch, d.roll] }; if (T < H[1]) return { x: RX * u, y: DECKH * (1 - u) + 200 * u * (1 - u), z: lerp(570, RZ, u) }; return { x: RX, y: 0, z: RZ }; }
+  // When the stegosaurus lands behind it the T. rex rears up against the robot's front: its body is the belly armour, and its head
+  // rests on the chest, looking out (Axel's fix round, 2027-01-01: from the front its neck hung between the legs).
+  const mountU = T => T < 109 ? 0 : rise(T, 110.9, 112.3), TILT = 0.95;
+  const mounted = (J, m) => m <= 0 ? { at: J.hips.at, R: J.hips.R, scale: XS } : { at: at3(J.hips.at, mixR(J.hips.R, J.chest.R, m), 1, [0, 4 * m, -32 * m]), R: mixR(J.hips.R, J.chest.R, m), scale: XS * (1 - 0.13 * m) };
   const KICK = 140.8, LIFT = 46; // the robot holds out its right boot
   function robotPose(T) {
     const s = squat(T) / 115 + 0.5 * hold(T, 69.9, 70.8, 73.4, 74.5) + 0.2 * hold(T, HOP.X[0] - 0.8, HOP.X[0] - 0.2, HOP.X[0], HOP.X[0] + 0.2) + 0.5 * hold(T, 101.8, 103.6, 105, 105.6), k = Math.acos(clamp(1 - s * 0.5, 0, 1)), p = { legL: [k, 0, 0], legR: [k, 0, 0], shinL: [-2 * k, 0, 0], shinR: [-2 * k, 0, 0], footL: [k, 0, 0], footR: [k, 0, 0] }, air = bump(T, ...HOP.X);
@@ -456,10 +460,10 @@
     if (keepJ[0] === T) return keepJ[1]; const at = rexPlace(T), D = rex(), J = rigM().solve({ x: at.x, y: at.y, z: at.z }, robotPose(T));
     if (at.tip) { const R = turn(at.tip[0], 0, at.tip[1]), o = [at.x, at.y, at.z]; for (const b in J) J[b] = { ...J[b], at: add(o, app(R, sub(J[b].at, o))), R: mul(R, J[b].R) }; }
     if (leanZ(T)) for (const b in J) J[b] = { ...J[b], at: leanBy(T, J[b].at), R: leanR(T, J[b].R) };
-    const duck = hold(T, 69.9, 70.8, 73, 74.1), low2 = hold(T, 70, 70.8, 74, 74.9), pr = hold(T, 74, 74.8, 77.4, 78.4), back = hold(T, 98.2, 99, 99.5, 100.2), bow = hold(T, 101.6, 103, 105, 106), load = hold(T, 110, 112, 130, 131), low = rise(T, 137.6, 138.8), step = T < 74.8 ? 0.05 * sin(T * 3.1) : 0;
-    const pose = { body: [0.02 - 0.34 * duck + 0.18 * pr - 0.15 * bow + 0.12 * load - 0.5 * low + step * 0.5 - 0.1 * ring1(T, 69.2, 3, 10), 0.1 * back, 0], neck: [0.3 - 0.5 * duck + 0.14 * pr + 0.1 * load + 0.05 * sin(T * 1.4), 0.5 * back + 0.25 * sin(T * 0.9) * hold(T, 76, 77, 81, 82), 0], head: [-0.56 + 0.62 * duck + 0.16 * pr - 0.1 * load, 1.35 * back + 0.6 * sin((T - 74) * 1.5) * hold(T, 74, 74.6, 78, 79) - 0.55 * hold(T, 104, 105, 109.6, 110.6) + 0.35 * hold(T, 127, 127.8, 129.6, 130.4) + 0.3 * hold(T, 80, 81, 97, 98) * sin(T * 1.1), 0.12 * sin(T * 1.2)], jaw: [-0.17 - 0.1 * bump(T, 69.2, 69.9), 0, 0], tail: [-0.12 - 0.15 * low + 0.5 * low2, 0.3 * sin(T * (pr > 0.1 ? 11 : 1.7)) * (1 + 0.4 * pr), 0], tip: [-0.1, 0.35 * sin(T * (pr > 0.1 ? 11 : 1.7) - 0.9) * (1 + 0.5 * pr), 0] };
+    const duck = hold(T, 69.9, 70.8, 73, 74.1), low2 = hold(T, 70, 70.8, 74, 74.9), pr = hold(T, 74, 74.8, 77.4, 78.4), back = hold(T, 98.2, 99, 99.5, 100.2), bow = hold(T, 101.6, 103, 105, 106), up1 = mountU(T), load = 0, low = 0, step = T < 74.8 ? 0.05 * sin(T * 3.1) : 0;
+    const pose = { body: [0.02 + TILT * up1 - 0.34 * duck + 0.18 * pr - 0.15 * bow + 0.12 * load - 0.5 * low + step * 0.5 - 0.1 * ring1(T, 69.2, 3, 10), 0.1 * back, 0], neck: [0.3 - 0.5 * duck + 0.14 * pr + 0.1 * load + 0.05 * sin(T * 1.4), 0.5 * back + 0.25 * sin(T * 0.9) * hold(T, 76, 77, 81, 82), 0], head: [-0.56 + 0.62 * duck + 0.16 * pr - 0.1 * load, 1.35 * back + 0.6 * sin((T - 74) * 1.5) * hold(T, 74, 74.6, 78, 79) - 0.55 * hold(T, 104, 105, 109.6, 110.6) + 0.35 * hold(T, 127, 127.8, 129.6, 130.4) + 0.3 * hold(T, 80, 81, 97, 98) * sin(T * 1.1), 0.12 * sin(T * 1.2)], jaw: [-0.17 - 0.1 * bump(T, 69.2, 69.9), 0, 0], tail: [-0.12 - 0.85 * up1 + 0.5 * low2, 0.3 * sin(T * (pr > 0.1 ? 11 : 1.7)) * (1 + 0.4 * pr), 0], tip: [-0.1, 0.35 * sin(T * (pr > 0.1 ? 11 : 1.7) - 0.9) * (1 + 0.5 * pr), 0] };
     for (const s of ['L', 'R']) { const f = s === 'L' ? 1 : -1; pose['arm' + s] = [0.35 + 0.2 * sin(T * 2.3 + f) + 0.5 * pr * abs(sin(T * 5)), 0, f * 0.1]; }
-    const U = bonesOf(D, { at: J.hips.at, R: J.hips.R, scale: XS }, pose), w = reachU(T); if (w.u > 0) { U.head = { at: mid(U.head.at, w.at, w.u), R: mixR(U.head.R, w.R, w.u), scale: XS }; U.jaw = { at: at3(U.head.at, U.head.R, XS, D.bones.jaw[1]), R: mul(U.head.R, turn(w.jaw, 0, 0)), scale: XS }; }
+    const U = bonesOf(D, mounted(J, up1), pose), w = reachU(T, J); if (w.u > 0) { U.head = { at: mid(U.head.at, w.at, w.u), R: mixR(U.head.R, w.R, w.u), scale: XS }; U.jaw = { at: at3(U.head.at, U.head.R, XS, D.bones.jaw[1]), R: mul(U.head.R, turn(w.jaw, 0, 0)), scale: XS }; }
     return (keepJ = [T, { J, U, at }])[1];
   }
   // Where the head goes when it has to reach something: the gold on the street, then the boot.
@@ -468,15 +472,19 @@
   const headFor = (p, R, v) => sub(p, app(R, mul3(v, XS)));
   const RG = turn(-0.42, 0, 0), RB = turn(0.1, HY, 0.05), HOLDL = [0, -11, -92];
   const jawT = track1([[100, -0.17], [101.2, -0.17], [101.5, -0.5], [102, -0.3], [139, -0.17], [139.8, -0.55], [140.4, -0.17], [142.6, -0.3], [143.5, -0.3], [143.8, -0.62], [146, -1.2], [SLAM - 0.05, -1.24], [SLAM, -0.46], [SLAM + 0.7, -0.46], [SLAM + 1.3, -0.95], [SLAM + 2, -0.95], [200, -0.3]]);
-  function reachU(T) {
-    if (T < 100 || T > 103 && T < 138.6) return { u: 0 }; const jaw = T >= SLAM - 0.05 && T < SLAM + 0.7 ? lerp(-1.24, -0.46, snap(T, SLAM - 0.05, 0.05)) : jawT(T);
+  const REST = [0, 74, -88]; // the head's place on the chest, in the chest's own space
+  function restAt(T, J) { const nod = squat(T) * 0.012, look = 0.16 * sin(T * 1.3) * hold(T, 113, 114, 142, 143) - 0.3 * hold(T, 122.4, 122.9, 124.3, 125); return { at: at3(J.chest.at, J.chest.R, 1, [REST[0], REST[1] - 700 * nod * 0.02, REST[2]]), R: mul(J.chest.R, turn(-0.42 - nod + 0.22 * hold(T, 124.2, 124.7, 125.4, 126) + 0.12 * hold(T, 134.6, 135.4, 137.4, 138.4), look, 0)) }; }
+  function reachU(T, J) {
+    if (T < 100 || T > 103 && T < 110.9) return { u: 0 }; const jaw = T >= SLAM - 0.05 && T < SLAM + 0.7 ? lerp(-1.24, -0.46, snap(T, SLAM - 0.05, 0.05)) : jawT(T);
     if (T < 103) return { u: rise(T, 100.2, 101.2) * (1 - rise(T, 102, 103)), at: headFor(GOLD, RG, HOLDL), R: RG, jaw };
-    const g = { at: headFor(GOLD, RG, HOLDL), R: RG }; if (T < 140.4) return { u: rise(T, 138.6, 139.8), ...g, jaw };
+    if (T < 138.4) return { u: mountU(T), ...restAt(T, J), jaw: -0.17 - 0.35 * hold(T, 134.6, 135.2, 136.8, 138) };
+    const g = { at: headFor(GOLD, RG, HOLDL), R: RG }; if (T < 140.4) { const r = restAt(T, J), v = rise(T, 138.4, 139.6); return { u: 1, at: add(mid(r.at, g.at, v), [0, 0, -60 * bump(T, 138.4, 139.6)]), R: mixR(r.R, g.R, v), jaw }; }
     const b0 = bootAt(T), open = rise(T, 143.6, 146), pull = 1 - 0.55 * rise(T, 143.3, 145.6) + 0.55 * snap(T, SLAM - 0.06, 0.07), R = mul(RB, turn(0.66 * open * (1 - snap(T, SLAM - 0.06, 0.07)), 0, 0)), at = headFor(b0, R, add(MOUTHL, [0, 3, lerp(-44, 0, min(1, pull))]));
     const off = rise(T, SLAM + 0.9, SLAM + 2), away1 = add(at, [-10 * off, 26 * off, -46 * off]), u = rise(T, 140.4, 142.4); return { u: 1, at: add(mid(g.at, away1, u), [0, 46 * bump(T, 140.4, 142.4), -40 * bump(T, 140.4, 142.4)]), R: mixR(g.R, R, u), jaw };
   }
-  function bellows(U) { // between the chest and the head
-    const a = U.neck, b = U.head, s = XS, p0 = at3(a.at, a.R, s, [0, 0, 8]), p3 = at3(b.at, b.R, s, [0, 6, 6]), L = hypot(...sub(p3, p0)), f0 = app(a.R, [0, 0, -1]), f3 = app(b.R, [0, 0, -1]), k = min(150, L * 0.42), n = LITE ? 9 : 13, p1 = add(p0, f0, k), p2 = add(p3, f3, -k);
+  const archU = T => rise(T, 140.6, 142.2);
+  function bellows(U, out1 = 0) { // between the chest and the head; out1: how far it sweeps out to the robot's right
+    const a = U.neck, b = U.head, s = XS, p0 = at3(a.at, a.R, s, [0, 0, 8]), p3 = at3(b.at, b.R, s, [0, 6, 6]), L = hypot(...sub(p3, p0)), f0 = app(a.R, [0, 0, -1]), f3 = app(b.R, [0, 0, -1]), k = min(150, L * 0.42), n = LITE ? 9 : 13, p1 = add(add(p0, f0, k), [-95 * out1, 0, 0]), p2 = add(add(p3, f3, -k), [-95 * out1, 30 * abs(out1), 0]);
     const pts = list(n, i => { const u = i / (n - 1), w = 1 - u; return [0, 1, 2].map(j => w * w * w * p0[j] + 3 * w * w * u * p1[j] + 3 * w * u * u * p2[j] + u * u * u * p3[j]); }), m = less(12, 8), M = tube0(pts, u => s * (lerp(27, 22, u) + (round(u * (n - 1)) % 2 ? 2.5 : -2.2) * min(1.6, L / 90)), m, 'main'); return facet({ V: M.V, F: M.F.map((q, i) => ({ ...q, m: (floor(i / m) % 2 ? 'dark|' : 'main|') + floor(noise(i) * 3) })) });
   }
   // ---- Part 34. Two straight bars of gold, until they are bitten round the boot. ----
@@ -496,18 +504,20 @@
   const offU = (k, T) => go(T, PEEL[k], PEEL[k] + LIFE), onU = T => litAt(200, T) * dimU(T);
   // A shadow under something, soft and cheap.
   function dark(c, P, x, z, rx, rz, a) { const p = P.proj([x, 0.3, z]); if (!p || p[2] < 40) return; const q = P.proj([x + rx, 0.3, z]), r = P.proj([x, 0.3, z - rz]); if (!q || !r) return; c.save(); c.translate(p[0], p[1]); c.scale(1, clamp(abs(r[1] - p[1]) / max(1, hypot(q[0] - p[0], q[1] - p[1])), 0.03, 1.5)); a *= unit((p[2] - 40) / 160); const R = min(1600, hypot(q[0] - p[0], q[1] - p[1]) * 1.25), g = c.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, rgba('#0c0614', a)); g.addColorStop(0.6, rgba('#0c0614', a * 0.75)); g.addColorStop(1, rgba('#0c0614', 0)); c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R); c.restore(); }
+  // When a climber stops being sorted by itself and counts as part of the pile. The parasaurolophus passes close to the lens, so it waits.
+  const joinAt = k => k === 'P' ? HOP.P[1] - 0.1 : (HOP[k][0] + HOP[k][1]) / 2;
   function cast(out, c, P, B, L, T) {
     const pile = T > HOP.S[0] - 0.01, one = [], on = onU(T);
     for (const k of ['S', 'P', 'T', 'R']) {
-      if (T < ENTER[k] || T > PEEL[k] + LIFE + 2.4) continue; const [D0, f] = CAST[k], D = D0(), q = f(T), J = bonesOf(D, q.pl, q.pose), u = offU(k, T), mid1 = k === 'P' ? HOP.P[0] : (HOP[k][0] + HOP[k][1]) / 2, up = T > mid1, l = up ? one : [];
+      if (T < ENTER[k] || T > PEEL[k] + LIFE + 2.4) continue; const [D0, f] = CAST[k], D = D0(), q = f(T), J = bonesOf(D, q.pl, q.pose), u = offU(k, T), mid1 = joinAt(k), up = T > mid1, l = up ? one : [];
       if (u < 1) { const hide = k === 'R' ? new Set(q.legs ? ['hindL', 'hindR'] : []) : null; bodyFaces(l, c, P, B, D, J, { off: u > 0 ? { '*': u } : null, hide }); eyesOf(l, c, P, D, J, { ...q.eyes, off: u > 0.3 }); if (u <= 0) bulbsOf(l, c, P, D, J, on * (up ? 1 : 1)); }
       if (T > PEEL[k]) scraps(out, c, P, D, J, T - PEEL[k], LIFE);
       if (k === 'R' && q.legs) people(l, c, P, B, q.pl, q.walk, q.runs);
       if (!up) { if (k !== 'R') { deckFaces(l, c, P, B, k, deckAt(k, T), on); } const at = q.pl.at; out.push({ d: away(P, at), draw: () => paint(l) }); }
     }
-    for (const k of ['S', 'P', 'T', 'X']) { if (T < ENTER[k] || T <= (k === 'X' ? -1 : k === 'P' ? HOP.P[0] : (HOP[k][0] + HOP[k][1]) / 2)) continue; const d = deckAt(k, T); if (d.at[2] > 1500) continue; const l = []; deckFaces(l, c, P, B, k, d, on); out.push({ d: away(P, [d.at[0], 30, d.at[2]]) + (k === 'X' ? 30 : 0), draw: () => paint(l) }); }
+    for (const k of ['S', 'P', 'T', 'X']) { if (T < ENTER[k] || T <= (k === 'X' ? -1 : joinAt(k))) continue; const d = deckAt(k, T); if (d.at[2] > 1500) continue; const l = []; deckFaces(l, c, P, B, k, d, on); out.push({ d: away(P, [d.at[0], 30, d.at[2]]) + (k === 'X' ? 30 : 0), draw: () => paint(l) }); }
     if (T >= ENTER.X) {
-      const { J, U, at } = rexBones(T), D = rex(), u = offU('X', T), l = one, lk = { look: D.look }, M0 = { ...D }; bodyFaces(l, c, P, B, D, U); l.push(...faces(c, P, bellows(U), {}, B, lk)); eyesOf(l, c, P, D, U, { open: (1 - 0.75 * hold(T, 102, 103, 105, 106) - 0.3 * hold(T, 143.6, 145, SLAM + 1, SLAM + 2)) * blink(T, 5), tilt: -0.3 * hold(T, 143, 145, SLAM, SLAM + 1) + 0.2 * hold(T, 98, 99, 104, 105) }); bulbsOf(l, c, P, D, U, on);
+      const { J, U, at } = rexBones(T), D = rex(), u = offU('X', T), l = one, lk = { look: D.look }, M0 = { ...D }; bodyFaces(l, c, P, B, D, U); l.push(...faces(c, P, bellows(U, archU(T)), {}, B, lk)); eyesOf(l, c, P, D, U, { open: (1 - 0.75 * hold(T, 102, 103, 105, 106) - 0.3 * hold(T, 143.6, 145, SLAM + 1, SLAM + 2)) * blink(T, 5), tilt: -0.3 * hold(T, 143, 145, SLAM, SLAM + 1) + 0.2 * hold(T, 98, 99, 104, 105) }); bulbsOf(l, c, P, D, U, on);
       for (const b in D.shells) { if (u >= 1) break; let M = D.shells[b]; if (u > 0) M = { V: M.V, F: M.F.filter(f => f.h > u) }; l.push(...faces(c, P, M, { at: J[b].at, R: J[b].R, scale: J[b].scale * 1.0 }, B, lk)); }
       if (u > 0) scraps(out, c, P, { bones: Object.fromEntries(Object.entries(D.shells).map(([b, M]) => [b, [null, null, M]])), look: D.look }, J, T - PEEL.X, LIFE);
       robotOut(l, c, P, B, T, J); goldOut(l, c, P, B, T, U, J); const m = T > HOP.S[0] ? [at.x, min(P.pos[1], 500), at.z] : [at.x, 200, at.z - 60]; out.push({ d: away(P, m), draw: () => paint(l) });
@@ -533,6 +543,73 @@
         worker(out, c, P, L, T, i, pl, pose); if (T < (k === 'X' ? 104 : HOP[k][0] - 0.3)) cord(out, c, P, handAt(i, pl, pose, 'L'), onDeck(d, [s * w / 2, DECKH - 4, -len / 2]), 1.5); } });
     if (T > FREE) for (let i = 0; i < 4; i++) { const o = RAP0(), run = go(T, 97.6 + 0.3 * i, 100.6 + 0.3 * i), x = lerp(o[0] + (i % 2 ? 7 : -7), -196 + 4 * i, rise(run, 0, 1)), z = lerp(o[2] - 30 + i * 20, 10 - i * 26, run), v = run > 0 && run < 1, p = T < 92 ? EMPTY : T < 97.6 ? i % 2 ? TALK : EMPTY : LAX, yaw = v ? yawTo(-1, -0.3) : run >= 1 ? -0.9 : T < 92 ? 1.0 : i % 2 ? 0.8 : -0.5 + 1.2; worker(out, c, P, L, T, i % 3, { x, y: tossed(x, z, T, 40, 0.3 + 0.2 * i), z, yaw, scale: CREWPS }, v ? WALK(T + i, 1.8) : run >= 1 && cheer(T) > 0.6 ? { ...UPP, armL: [2.6 + 0.4 * sin(T * 8 + i), 0, 0.4] } : p); }
   }
+  // ---- The people on the road itself (fix round, 2027-01-01): the near ground of every parade shot is a crowd, seen from behind or
+  // beside, with arms up, small flags, children on shoulders and paper streamers in the air. Each stretch of the film has its own rows,
+  // and a row only changes on a cut. Row: [x0, x1, z, how many, which way they face, seed]. ----
+  const FLOOK = [['#ff6a4d', '#33486e', '#3a2216'], ['#ffc53a', '#5a4470', '#1c1512'], ['#35c495', '#d8ccb4', '#4a2c1e'], ['#5b8dff', '#2f3346', '#2a1a14'], ['#ff92c4', '#3f6a8c', '#7a4e2a'], ['#fff3dc', '#8a5240', '#241a18'], ['#b07cf2', '#2f4a4a', '#55341e'], ['#4fc9e6', '#6a3a34', '#120e10']];
+  const FLAG = ['#ffcf3a', '#ff5a6a', '#4ad0c8', '#ff9ad0', '#8a7aff'];
+  const fanM = lazy(() => FLOOK.map(([jacket, trousers, hair], i) => figure('person', { look: { jacket, trousers, hair, shirt: light(jacket, 0.35), tie: light(jacket, 0.35), skin: SKINS[i % 6], ...(i % 3 === 1 ? { cap: FLAG[i % 5], peak: deep(FLAG[i % 5], 0.2) } : {}) }, drop: i % 3 === 1 ? ['badge', 'face'] : ['badge', 'face', 'cap'], tall: 0.94 + 0.16 * noise(i + 3), build: 0.9 + 0.25 * noise(i + 8) })));
+  const row = (x0, x1, z, n, yaw = PI, seed = 1) => list(n, i => { const k = seed * 31 + i, a = noise(k), b = noise(k + 400), kid = b < 0.16; return { x: lerp(x0, x1, n > 1 ? i / (n - 1) : 0.5) + 7 * (noise(k + 90) - 0.5), z: z + 11 * (noise(k + 50) - 0.5), yaw: yaw + 0.5 * (noise(k + 20) - 0.5), who: (i * 3 + seed * 5) % 8, s: kid ? 0.68 : 0.9 + 0.2 * noise(k + 70), a, n: k, flag: b > 0.72, up: !kid && b > 0.5 && b < 0.62 }; });
+  const SIDEL = PI / 2, SIDER = -PI / 2, FANS = [
+    [5.4, 11.4, [...row(-84, 84, -326, 8, PI, 1), ...row(-120, 120, -302, 11, PI, 2), ...row(-150, 150, -276, 12, PI, 3), ...row(-170, 170, -246, 11, PI, 4)]],
+    [11.4, 13.6, [...row(-22, 28, 488, 3, PI, 4), ...row(-58, 60, 500, 6, PI, 24), ...row(-84, 80, 530, 7, PI, 5), ...row(-120, 120, 566, 9, PI, 6)]],
+    [13.6, 25.4, [...row(-104, -100, 290, 1, SIDER, 7), ...list(7, i => row(-106, -100, 330 + 44 * i, 1, SIDER, 8 + i)).flat(), ...list(7, i => row(100, 106, 300 + 44 * i, 1, SIDEL, 18 + i)).flat(), ...row(-150, 60, 168, 11, PI, 30), ...row(-160, 70, 146, 9, PI, 31)]],
+    [25.4, 35.2, [...list(8, i => row(-106, -100, 275 + 42 * i, 1, SIDER, 8 + i)).flat(), ...row(-36, 128, 212, 9, PI, 33), ...row(-46, 140, 190, 8, PI, 34)]],
+    [35.2, 39, [...list(8, i => row(-62, -56, 270 + 44 * i, 1, SIDER, 8 + i)).flat(), ...list(5, i => row(52, 58, 440 + 44 * i, 1, SIDEL, 18 + i)).flat()]],
+    [39, 44, [...list(8, i => row(-62, -56, 270 + 44 * i, 1, SIDER, 8 + i)).flat(), ...list(5, i => row(52, 58, 440 + 44 * i, 1, SIDEL, 18 + i)).flat(), ...row(-108, -46, -8, 4, PI + 0.4, 35), ...row(40, 104, 6, 5, PI - 0.4, 36), ...row(-112, -44, -36, 4, PI + 0.4, 38), ...row(38, 108, -30, 5, PI - 0.4, 39)]],
+    [44, 52, [...list(6, i => row(-106, -100, 300 + 44 * i, 1, SIDER, 8 + i)).flat(), ...list(6, i => row(104, 110, 380 + 44 * i, 1, SIDEL, 18 + i)).flat(), ...row(-60, 46, 262, 7, PI, 37), ...row(-70, 44, 240, 6, PI, 38)]],
+    [52, 57.2, [...row(-160, 160, -106, 14, PI, 40), ...row(-150, 160, -130, 14, PI, 41), ...row(-130, 140, -156, 12, PI, 42), ...row(-90, 120, -184, 9, PI, 47), ...row(-50, 70, -212, 5, PI, 48)]],
+    [57.2, 60, [...row(-164, -66, 2, 6, PI - 0.3, 56), ...row(-150, -60, -18, 5, PI - 0.5, 57)]],
+    [60, 62.2, [...row(-24, 26, 494, 3, PI, 4), ...row(-60, 60, 506, 6, PI, 24), ...row(-84, 80, 534, 7, PI, 5), ...row(-120, 120, 566, 9, PI, 6)]],
+    [62.2, 64.6, [...row(-150, 150, -100, 12, PI, 40), ...row(-120, 130, -124, 11, PI, 41), ...row(-90, 90, -148, 7, PI, 42)]],
+    [64.6, 70.4, [...row(-130, 50, 606, 10, PI, 43), ...row(-150, 80, 632, 11, PI, 44), ...row(-150, 110, 664, 9, PI, 46)]],
+    [70.4, 76.2, [...list(8, i => row(-104, -98, 480 + 40 * i, 1, SIDER, 45 + i)).flat(), ...list(8, i => row(98, 104, 470 + 40 * i, 1, SIDEL, 52 + i)).flat()]],
+    [76.2, 84.4, [...row(-130, -32, -88, 5, PI - 0.2, 60), ...row(34, 130, -88, 5, PI + 0.2, 61), ...row(-110, 110, -116, 9, PI - 0.1, 62), ...row(-70, 60, -138, 5, PI, 63)]],
+    [84.4, 88.2, [...row(-8, -4, -86, 1, PI, 64), ...row(41, 45, -82, 1, PI, 65), ...row(-110, -46, -40, 4, PI, 66), ...row(48, 110, -30, 4, PI + 0.3, 67)]],
+    [88.2, 97.2, [...row(-172, -64, -84, 5, PI - 0.2, 60), ...row(70, 172, -84, 5, PI + 0.2, 61), ...row(-180, -60, -106, 5, PI - 0.1, 62)]],
+    [130, 141.4, [...row(36, 190, 232, 9, PI + 0.3, 70), ...row(20, 190, 206, 9, PI + 0.4, 71), ...row(10, 150, 180, 7, PI + 0.4, 73), ...row(-190, -150, 300, 3, SIDER - 0.6, 72)]],
+    [141.4, 143.5, [...row(120, 200, 250, 5, SIDEL + 0.7, 73), ...row(110, 190, 220, 5, SIDEL + 0.9, 74)]],
+    [143.5, 145, [...row(-70, 100, 38, 9, PI, 75), ...row(-100, 130, 62, 11, PI, 76), ...row(-150, 160, 90, 12, PI, 77)]],
+    [145, WIDE, [...row(120, 200, 250, 5, SIDEL + 0.7, 73), ...row(110, 190, 220, 5, SIDEL + 0.9, 74)]],
+    [WIDE, 151.6, [...row(-150, 160, 196, 11, PI, 78), ...row(-130, 150, 150, 11, PI, 79), ...row(-120, 130, 104, 10, PI, 80), ...row(-80, 90, 58, 8, PI, 81), ...row(-64, 80, 14, 7, PI, 82), ...row(-52, 66, -26, 6, PI, 83)]]
+  ].map(([a, b, L]) => [a, b, LITE ? L.filter((q, i) => L.length < 24 || i % 5 !== 3) : L]);
+  // The few who come closest in a shot are modelled, and each stays what it is for the whole shot; everyone behind them is a picture of
+  // the same people, painted once (FPICS: arms down, half way, and three moments of waving).
+  const NEARBY = LITE ? 4 : 12, FS = LITE ? 1.5 : 2.2, fanPics = [], FMOVES = [[0, 0], [0.5, 0], [1, 0], [1, 2.1], [1, 4.2]];
+  const fanJobs = FLOOK.flatMap((_, i) => FMOVES.map(([up, w], j) => () => { const k = i * 5 + j; if (fanPics[k]) return; const t = texture(CW * FS, CHH * FS, () => {}), g = t.getContext('2d'), P = aim([0, 300, -880], [0, 110, 0], 0, { f: 450 * FS, near: 10 }); g.translate(CW * FS / 2, CHH * FS / 2);
+    fanM()[i].draw(g, P, { x: 0, y: 0, z: 0, yaw: PI + 0.3, scale: 1 }, armsOf(up, w, i % 3 ? 1 : 0, i), 0, { L: lamps({ sun: { dir: [-0.4, 0.75, -0.62], col: '#ffdcae', power: 0.62 }, sky: '#6a58b4', ground: '#8a4a3c', amb: 0.52, rim: '#ffb47a' }), lean: { x0: -900, y0: -900, x1: 900, y1: 900, px: 1 } }); fanPics[k] = t; }));
+  const picOf = k => { if (!fanPics[k]) fanJobs[k](); return fanPics[k]; };
+  for (const F of FANS) F[2].forEach(q => { q.side = abs(abs(q.yaw) - PI / 2) < 0.9; });
+  const pickNear = F => { if (F.done) return; F.done = true; for (const q of F[2]) { q.big = 0; if (!q.side) for (let i = 0; i <= 6; i++) { const P = shotAt(lerp(F[0] + 0.01, F[1] - 0.01, i / 6), 500, 900), m = P.view([q.x, 20, q.z]); if (m[2] < 20 || abs(m[0]) > m[2] * 500 / P.f + 8 || -m[1] * P.f / m[2] + P.sy > 900) continue; q.big = max(q.big, 1 / m[2]); } } [...F[2]].sort((a, b) => b.big - a.big).slice(0, NEARBY).forEach(q => { q.near = q.big > 0; }); };
+  const fansAt = T => { if (T >= 160) return null; for (const q of FANS) if (T >= q[0] && T < q[1]) { pickNear(q); return q[2]; } return null; };
+  const armsOf = (up, w, A, n) => ({ armL: [lerp(0.12, 2.55 + 0.32 * sin(w), up), 0, lerp(0.08, 0.35 + 0.3 * sin(w * 0.5), up)], armR: [lerp(0.12, A ? 2.6 + 0.3 * sin(w + 1.4) : 1.1, up), 0, lerp(-0.08, -0.35 - 0.3 * sin(w * 0.5 + 1), up)], foreL: [lerp(0.35, 0.3 + 0.3 * sin(w + 0.8), up), 0, 0], foreR: [lerp(0.35, A ? 0.35 + 0.3 * sin(w + 2) : 1.9, up), 0, 0], head: [0.28 * up + 0.12, 0.2 * sin(n * 3), 0], chest: [0.06 * up, 0, 0] });
+  const pennant = (c, P, T, a, q) => { const w = 0.35 * sin(T * 5 + q.n), b = add(a, [7 * w, 13, 0]), A = P.proj(a), B1 = P.proj(b); if (!A || !B1 || A[2] < 16) return; c.strokeStyle = '#e8d8b8'; c.lineWidth = max(1, 0.55 * P.f / A[2]); c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B1[0], B1[1]); c.stroke(); const wv = 2 * sin(T * 9 + q.n); quad(c, P, [b, add(b, [-9, -3 + 0.3 * wv, wv]), add(b, [-1.6 * w, -6.5, 0])], FLAG[q.n % 5]); };
+  const upOf = (q, T) => { const t = since(q.x, q.z, T), air = T > SLAM && t > 0 && t < 0.9 ? sin(PI * t / 0.9) : 0; return [max(unit((cheer(T) - 0.1 - 0.45 * q.a) / 0.22), air), T * (4.6 + 2.6 * q.a) + q.n * 1.9]; };
+  function fanPic(c, P, T, q, y, s, k, up, w) { // one painted person; s: its size in the world
+    const m = P.proj([q.x, y, q.z]); if (!m) return; const pic = q.side ? crowdPics[(q.who % 6) * 4 + (up < 0.3 ? 0 : up < 0.7 ? 1 : 2 + floor(w / 2.1) % 2)] : picOf(q.who * 5 + (up < 0.3 ? 0 : up < 0.7 ? 1 : 2 + floor(w / 1.4) % 3)); if (!pic) return;
+    const u = P.f / m[2] * s * 2, W = CW * u, H = CHH * u; c.save(); c.translate(m[0], m[1]); c.transform(1, 0, 0.07 * sin(w * 0.5) * up + 0.2 * inhale(T) * (q.x > LOCKP[0] ? 1 : -1), 1, 0, 0); if (q.side ? q.x < 0 : q.n % 2) c.scale(-1, 1); c.globalAlpha *= (0.55 + 0.45 * k) * unit((m[2] - 20) / 30); c.drawImage(pic, -W / 2, -H * 0.93, W, H); c.restore();
+  }
+  function fanPose(q, T) { // arms go up with the cheer, each at its own moment
+    const E = cheer(T), on = unit((E - 0.1 - 0.45 * q.a) / 0.22), w = T * (4.6 + 2.6 * q.a) + q.n * 1.9, br = inhale(T), t = since(q.x, q.z, T), air = T > SLAM && t > 0 && t < 0.9 ? sin(PI * t / 0.9) : 0, up = max(on, air), still = 1 - up;
+    const A = q.a < 0.35 ? 0 : 1; return { armL: [lerp(0.12 + 0.05 * sin(T * 1.3 + q.n), 2.55 + 0.32 * sin(w), up) + 0.5 * br * still, 0, lerp(0.08, 0.35 + 0.3 * sin(w * 0.5), up)], armR: [lerp(0.12, A ? 2.6 + 0.3 * sin(w + 1.4) : 1.1, up) + 0.5 * br * still, 0, lerp(-0.08, -0.35 - 0.3 * sin(w * 0.5 + 1), up)], foreL: [lerp(0.35, 0.3 + 0.3 * sin(w + 0.8), up), 0, 0], foreR: [lerp(0.35, A ? 0.35 + 0.3 * sin(w + 2) : 1.9, up), 0, 0], head: [0.28 * up + 0.12 + 0.1 * br, 0.25 * sin(T * 0.7 + q.n) * still, 0], chest: [0.06 * up - 0.16 * br, 0, 0.06 * sin(w * 0.5) * up], legL: [0.25 * air, 0, 0], shinL: [-0.5 * air, 0, 0], legR: [-0.2 * air, 0, 0], shinR: [-0.35 * air, 0, 0] };
+  }
+  const SIT = { legL: [1.35, 0, 0.25], legR: [1.35, 0, -0.25], shinL: [-1.3, 0, 0], shinR: [-1.3, 0, 0] };
+  function fansOut(out, c, P, L, T) {
+    const F = fansAt(T); if (!F) return; const E = cheer(T), fine = LITE ? 320 : 220;
+    const k = dimU(T) * litAt(0, T); for (const q of F) {
+      const m = P.view([q.x, 14, q.z]); if (m[2] < 12 || abs(m[0]) > m[2] * seen.x1 / P.f + 22 || P.f * (m[1] + 30) / m[2] < -seen.y1 - 300) continue; const s = CREWPS * q.s, [up, w] = upOf(q, T), hop = 3.4 * unit((E - 0.3 - 0.4 * q.a) / 0.3) * abs(sin(T * (3.4 + 1.4 * q.a) + q.n)), y = hop + tossed(q.x, q.z, T, 46, q.a);
+      out.push({ d: away(P, [q.x, y + 12, q.z]), draw: () => { if (m[2] < 330) { const g = P.proj([q.x, 0.3, q.z]); if (g && g[2] > 20) { const r = 7.5 * q.s * P.f / g[2]; c.fillStyle = 'rgba(12,6,20,.38)'; c.beginPath(); c.ellipse(g[0], g[1], r, r * clamp(P.pos[1] / g[2], 0.05, 0.9), 0, 0, tau); c.fill(); } }
+        if (!q.near) { fanPic(c, P, T, q, y, s, k, up, w); if (q.up) fanPic(c, P, T, { ...q, who: (q.who + 3) % 8 }, y + 17 * q.s, s * 0.6, k, max(up, 0.5), w + 2); if (q.flag && !q.side) pennant(c, P, T, [q.x - 5 * q.s * (q.n % 2 ? -1 : 1), y + q.s * lerp(11, 27, up), q.z], q); return; }
+        const pose = fanPose(q, T), pl = { x: q.x, y, z: q.z, yaw: q.yaw, scale: s }, D = fanM()[q.who]; D.draw(c, P, pl, pose, T, { L, lean: seen, fine });
+        if (q.up) fanM()[(q.who + 3) % 8].draw(c, P, { ...pl, y: y + 15.5 * q.s, scale: s * 0.6 }, { ...fanPose({ ...q, a: 0.4, n: q.n + 3 }, T), ...SIT }, T, { L, lean: seen, fine });
+        if (q.flag) { const J = D.solve(pl, pose).handL; pennant(c, P, T, add(J.z || J.a || J.at, [0, -1.5, 0]), q); }
+      } });
+    }
+    // Paper streamers: a coil flies ahead, its tail runs after it into the same place.
+    for (const q of F) { if (q.a > (LITE ? 0.34 : 0.5)) continue; const per = 2.6 + 1.6 * q.a, u = frac(T / per + noise(q.n + 7)) * per - 0.2, born = T - u; if (u < 0 || u > 2.3 || cheer(born) < 0.45 || !(fansAt(born) === F)) continue;
+      const dx = -sin(q.yaw), dz = -cos(q.yaw), far = 62 + 70 * noise(q.n + floor(T / per)), sd = 26 * (noise(q.n + 31 + floor(T / per)) - 0.5), o = [q.x, 27 * q.s, q.z], n = 9, pt = t => { const v = clamp(t / 1.5, 0, 1); return [o[0] + dx * far * v + (abs(dx) > 0.5 ? 0 : sd * v) + 3 * sin(t * 17) * v, max(0.6, o[1] * (1 - v) + 4 * (34 + 24 * q.a) * v * (1 - v)), o[2] + dz * far * v + 3 * cos(t * 17) * v]; }, head1 = min(u, 1.5), tail = max(0, min(1.5, u - 0.75)); if (head1 - tail < 0.02) continue;
+      const pts = list(n, i => pt(lerp(tail, head1, i / (n - 1)))), M = mid(pts[0], pts[n - 1], 0.5); out.push({ d: away(P, M) - 4, draw: () => { const v = pts.map(P.proj); if (v.some(p => !p || p[2] < 20)) return; c.beginPath(); trace(c, v); c.strokeStyle = FLAG[q.n % 5]; c.lineWidth = clamp(1.5 * P.f / v[4][2], 1, 9); c.lineJoin = 'round'; c.stroke(); } }); }
+  }
   // ---- The ribbon: a corkscrew behind the tail, then a ring to jump through. ----
   const RING = [-10, 74, 178, 50];
   function ribbon(out, c, P, B, T) {
@@ -552,7 +629,10 @@
     for (const [t, x, z, s] of [[HOP.X[1], RX, RZ - 20, 1.1], [SLAM, LOCKP[0], LOCKP[2], 1.5]]) { const u = T - t; if (u < 0 || u > 2.4) continue; for (let i = 0; i < 16; i++) { const a = i / 16 * tau + t, r = (40 + 190 * (1 - Math.exp(-2 * u)) * (0.7 + 0.5 * noise(i))) * s, p = P.proj([x + cos(a) * r, 8 + 26 * u * noise(i + 4), z + sin(a) * r]); if (p && p[2] > 40) billow(c, dust()[i % 2], p[0], p[1], min(500, (20 + 26 * u) * s * P.f / p[2]), 0.42 * (1 - u / 2.4), i); } }
   }
   // The front of the wave as it runs: dust lifted off the whole width of the street.
-  function front(c, P, T) { const u = T - SLAM; if (u < 0.12 || u > 2.6) return; const r = WV * u; for (let i = 0; i < 15; i++) { const x = -205 + 410 * (i + 0.5) / 15, dx = x - LOCKP[0]; if (abs(dx) > r) continue; const z = LOCKP[2] - Math.sqrt(r * r - dx * dx), p = P.proj([x, 16 + 9 * noise(i), z]); if (p && p[2] > 50) billow(c, dust()[i % 2], p[0], p[1], min(330, (34 + 14 * noise(i + 3)) * P.f / p[2]), 0.42 * unit((p[2] - 50) / 130) * (1 - rise(u, 1.7, 2.6)), i + u); } }
+  function front(c, P, T) {
+    const u = T - SLAM; if (u < 0.12 || u > 2.6) return; const r = WV * u, gone = 1 - rise(u, 1.8, 2.6);
+    for (const [back, n, size, high, a] of [[34, 11, 46, 30, 0.5], [0, 15, 40, 14, 0.62]]) for (let i = 0; i < n; i++) { const x = -215 + 430 * (i + 0.5) / n, dx = x - LOCKP[0], q = r - back; if (abs(dx) > q) continue; const z = LOCKP[2] - Math.sqrt(q * q - dx * dx), p = P.proj([x, high + 12 * noise(i + back), z]); if (p && p[2] > 50) billow(c, dust()[i % 2], p[0], p[1], min(360, (size + 16 * noise(i + 3)) * P.f / p[2]), a * unit((p[2] - 50) / 130) * unit((q - abs(dx)) / 45) * gone, i + u); }
+  }
   function blow(c, P, T) { // sparks and bent light where the teeth meet the gold
     const u = T - SLAM; if (u < 0 || u > 1.3) return; const o = add(bootAt(T), [0, 8, -24]); lay(c, () => { for (const [k, col] of [[0, '#ffe08a'], [1, '#ff9a3a']]) { c.beginPath(); for (let i = k; i < (LITE ? 60 : 110); i += 2) { const a = noise(i) * tau, e = noise(i + 30) * 1.3 - 0.25, sp = 190 + 330 * noise(i + 60), pt = t => [o[0] + cos(a) * cos(e) * sp * t, max(2, o[1] + sin(e) * sp * t - 330 * t * t), o[2] + sin(a) * cos(e) * sp * t], A = P.proj(pt(u)), B1 = P.proj(pt(max(0, u - 0.05))); if (!A || !B1) continue; c.moveTo(B1[0], B1[1]); c.lineTo(A[0], A[1]); } const m = P.proj(o); c.strokeStyle = rgba(col, 0.9 * (1 - u / 1.3)); c.lineWidth = max(1, 2.2 * P.f / (m ? m[2] : 400)); c.stroke(); } });
   }
@@ -569,49 +649,55 @@
   // Beside the wave as it runs: down the avenue, a little ahead of it.
   const SHOTS = [
     [0, M1([0, [-196, 126, -520, -152, 94, -412, 900]], [1.6, [-188, 116, -500, -150, 92, -412, 980]], [3.2, [-180, 108, -496, -149, 93, -410, 1000]], [5.4, [-182, 96, -506, -146, 112, -408, 860]])],
-    [5.4, M1([5.4, [-120, 50, -560, 0, 150, 300, 640]], [8, [-60, 130, -560, 0, 170, 400, 660]], [10.8, [0, 210, -420, 0, 250, 700, 740]], [11.4, [0, 218, -380, 0, 262, 760, 760]]), 150],
-    [11.4, M1([11.4, [-50, 300, 380, 0, 384, 860, 800]], [13.6, [10, 330, 400, 0, 392, 860, 860]])],
-    [13.6, M1([13.6, [-60, 36, 420, 0, 90, 1000, 760]], [15.8, [-96, 40, 250, 0, 100, 640, 740]], [17.4, [-120, 46, 140, 0, 112, 360, 700]], [18.8, [-116, 64, 100, 0, 130, 306, 720]], [21.4, [-50, 84, 66, 0, 158, 306, 740]], [22.8, [-16, 96, 60, 0, 182, 330, 740]]), 90],
+    [5.4, M1([5.4, [-120, 50, -560, 0, 150, 300, 640]], [8, [-60, 60, -490, 0, 180, 400, 680]], [10.8, [0, 52, -404, 0, 230, 700, 740]], [11.4, [0, 52, -398, 0, 240, 760, 760]]), 130],
+    [11.4, M1([11.4, [-14, 24, 428, 0, 268, 860, 560]], [13.6, [8, 26, 440, 0, 276, 860, 580]])],
+    [13.6, M1([13.6, [-50, 34, 420, 0, 100, 1000, 980]], [15.8, [-84, 38, 250, 0, 104, 640, 900]], [17.4, [-104, 44, 120, 0, 116, 360, 740]], [18.8, [-100, 50, 84, 0, 132, 306, 740]], [21.4, [-50, 54, 54, 0, 158, 306, 740]], [22.8, [-16, 58, 44, 0, 176, 330, 740]]), 130],
     [22.8, M1([22.8, [-58, 110, 150, 4, 120, 236, 720]], [25.4, [-40, 116, 130, 8, 114, 240, 760]]), 40],
-    [25.4, M1([25.4, [90, 56, 330, 16, 110, 900, 740]], [27.4, [110, 60, 190, 20, 120, 520, 720]], [28.8, [130, 74, 130, 34, 150, 340, 700]], [30, [134, 70, 120, 38, 200, 322, 640]], [32.6, [128, 66, 100, 40, 236, 322, 620]]), 100],
+    [25.4, M1([25.4, [70, 46, 330, 16, 120, 900, 960]], [27.4, [92, 50, 170, 20, 130, 520, 860]], [28.8, [104, 54, 112, 34, 150, 340, 740]], [30, [108, 56, 96, 38, 196, 322, 660]], [32.6, [104, 56, 76, 40, 226, 322, 640]]), 130],
     [32.6, M1([32.6, [-30, 146, -90, -112, 116, 80, 700]], [35.2, [-50, 138, -80, -112, 114, 70, 760]]), 40],
-    [35.2, M1([35.2, [30, 22, 420, -10, 50, 900, 760]], [37.4, [20, 24, 210, -12, 50, 420, 740]], [39, [14, 30, 90, -10, 60, 250, 700]]), 60],
-    [39, M1([39, [10, 26, -10, -10, 76, 210, 700]], [40.8, [14, 24, -30, -10, 80, 190, 720]], [41.9, [20, 26, -90, -10, 66, 80, 720]], [44, [24, 34, -130, -12, 52, 20, 760]]), 90],
-    [44, M1([44, [40, 40, 330, 0, 90, 800, 740]], [46, [60, 50, 250, 0, 100, 480, 740]], [47.6, [64, 70, 210, 0, 106, 392, 740]], [50.4, [-10, 92, 170, 0, 118, 384, 740]], [ACT2, [-36, 100, 160, 0, 122, 386, 740]]), 60],
-    [ACT2, M1([ACT2, [-10, 190, -330, 0, 130, 220, 760]], [55, [40, 130, -250, 0, 120, 190, 740]], [57.2, [60, 110, -230, 0, 120, 180, 740]]), 130],
-    [57.2, M1([57.2, [-186, 40, -40, -60, 110, 150, 600]], [60, [-170, 44, -80, -40, 120, 140, 600]]), 130],
-    [60, M1([60, [10, 330, 280, 0, 384, 860, 800]], [62.2, [0, 336, 370, 0, 388, 860, 840]])],
-    [62.2, M1([62.2, [0, 70, -210, 0, 110, 200, 800]], [64.6, [0, 74, -170, 0, 114, 240, 820]]), 90],
-    [64.6, M1([64.6, [-30, 60, 440, 0, 190, 1100, 740]], [68.5, [-50, 56, 560, 0, 220, 960, 720]]), 100],
+    [35.2, M1([35.2, [30, 22, 420, -10, 60, 900, 1040]], [37.4, [20, 24, 210, -12, 62, 420, 900]], [39, [14, 28, 100, -10, 64, 250, 740]]), 230],
+    [39, M1([39, [10, 26, -10, -10, 76, 210, 740]], [40.8, [14, 24, -30, -10, 80, 190, 760]], [41.9, [20, 25, -90, -10, 66, 80, 760]], [44, [24, 32, -130, -12, 52, 20, 800]]), 230],
+    [44, M1([44, [30, 36, 330, 0, 100, 800, 940]], [46, [30, 46, 240, 0, 106, 480, 820]], [47.6, [26, 56, 190, 0, 112, 392, 740]], [50.4, [-10, 60, 166, 0, 120, 384, 740]], [ACT2, [-24, 64, 156, 0, 122, 386, 740]]), 140],
+    [ACT2, M1([ACT2, [-10, 120, -340, 0, 120, 220, 760]], [55, [30, 70, -244, 0, 116, 190, 740]], [57.2, [44, 62, -226, 0, 116, 180, 740]]), 150],
+    [57.2, M1([57.2, [-186, 40, -40, -60, 110, 150, 600]], [60, [-170, 44, -80, -40, 120, 140, 600]]), 100],
+    [60, M1([60, [-20, 24, 436, 0, 268, 860, 560]], [62.2, [4, 26, 446, 0, 274, 860, 580]])],
+    [62.2, M1([62.2, [0, 60, -228, 0, 110, 200, 780]], [64.6, [0, 62, -200, 0, 114, 240, 800]]), 110],
+    [64.6, M1([64.6, [-30, 44, 480, 0, 190, 1100, 900]], [68.5, [-50, 46, 560, 0, 216, 960, 740]]), 130],
     [68.5, M1([68.5, [-128, 262, 610, 10, 322, 880, 740]], [70.4, [-116, 240, 610, 6, 306, 880, 740]])],
-    [70.4, M1([70.4, [44, 60, 460, 0, 200, 860, 680]], [72.6, [60, 60, 330, 0, 180, 640, 660]], [74.2, [50, 90, 170, 0, 230, 440, 640]], [76.2, [44, 120, 110, 0, 262, 400, 640]]), 70],
+    [70.4, M1([70.4, [44, 54, 460, 0, 200, 860, 860]], [72.6, [56, 54, 330, 0, 180, 640, 740]], [74.2, [50, 86, 170, 0, 230, 440, 660]], [76.2, [44, 120, 110, 0, 262, 400, 640]]), 190],
     [76.2, M1([76.2, [60, 250, -230, 0, 200, 330, 700]], [78.6, [60, 262, -170, 0, 220, 360, 720]]), 60],
     [78.6, M1([78.6, [30, 140, 20, 112, 176, 180, 760]], [81.6, [36, 140, 30, 112, 166, 176, 800]]), 20],
-    [81.6, M1([81.6, [-10, 120, -210, 0, 120, 200, 740]], [84.4, [-16, 104, -180, 0, 114, 190, 760]]), 120],
-    [84.4, M1([84.4, [40, 26, -130, -12, 50, 10, 760]], [88.2, [34, 34, -110, -36, 66, 70, 760]]), 70],
-    [88.2, M1([88.2, [50, 46, -130, -50, 90, 70, 740]], [89.8, [24, 50, -110, -70, 110, 80, 720]], [92.4, [16, 22, -62, -66, 92, 90, 640]]), 90],
+    [81.6, M1([81.6, [-10, 72, -212, 0, 110, 200, 740]], [84.4, [-16, 62, -188, 0, 106, 190, 780]]), 140],
+    [84.4, M1([84.4, [34, 30, -140, -12, 50, 10, 800]], [88.2, [30, 34, -126, -36, 66, 70, 800]]), 200],
+    [88.2, M1([88.2, [50, 42, -130, -50, 90, 70, 780]], [89.8, [24, 44, -110, -70, 110, 80, 760]], [92.4, [16, 24, -62, -66, 92, 90, 680]]), 230],
     [92.4, M1([92.4, [140, 326, 470, 78, 392, 860, 760]], [94.3, [140, 332, 500, 84, 396, 860, 800]])],
     [94.3, M1([94.3, [-30, 150, -120, -106, 206, 130, 700]], [97.2, [-10, 170, -130, -90, 220, 150, 700]]), 60],
     [97.2, M1([97.2, [10, 236, 30, 0, 280, 470, 660]], [100.2, [6, 220, 40, 0, 262, 450, 680]]), 60],
     [100.2, M1([100.2, [36, 60, 110, 4, 130, 340, 640]], [101.8, [34, 54, 120, 4, 90, 330, 660]], [ACT3, [20, 50, 110, 2, 130, 400, 640]]), 70],
     [ACT3, M1([ACT3, [40, 90, 60, 2, 170, 420, 640]], [106, [44, 130, 30, 0, 190, 480, 620]], [107.4, [46, 126, 40, 8, 170, 450, 620]], [110.6, [40, 140, 10, 10, 200, 440, 640]]), 50],
-    [110.6, M1([110.6, [-196, 170, -60, 0, 200, 400, 760]], [114.4, [-196, 190, -30, 0, 240, 430, 760]], [118.6, [-190, 210, -40, 6, 280, 440, 760]], [121, [-180, 230, -30, 10, 310, 440, 760]]), 40],
-    [121, M1([121, [214, 300, 210, 0, 330, 380, 640]], [123, [210, 430, 250, 10, 430, 430, 660]], [124.4, [196, 490, 270, 14, 474, 446, 700]], [126.4, [190, 486, 260, 14, 440, 446, 680]])],
+    [110.6, M1([110.6, [-196, 180, -40, 0, 210, 400, 760]], [113, [-190, 200, -10, 4, 270, 430, 800]]), 40],
+    [113.4, M1([113.4, [20, 150, 70, -60, 170, 420, 540]], [114.8, [16, 210, 62, -40, 260, 430, 560]], [116.2, [12, 236, 56, -16, 290, 440, 580]]), 30],
+    [116.6, M1([116.6, [226, 250, 190, 66, 220, 400, 520]], [118, [222, 300, 200, 60, 290, 430, 540]], [119.4, [216, 330, 210, 50, 320, 430, 560]]), 20],
+    [121, M1([121, [-176, 470, 392, -50, 330, 400, 600]], [122.6, [-170, 490, 390, -40, 360, 400, 620]], [123.6, [-160, 528, 384, 6, 450, 444, 660]], [124.4, [-150, 540, 380, 14, 476, 452, 700]], [126.4, [-144, 536, 378, 14, 476, 452, 740]]), -110],
     [126.4, M1([126.4, [206, 220, 205, 0, 320, 440, 500]], [130, [196, 200, 232, 4, 330, 440, 510]]), 20],
     [130, M1([130, [-130, 50, 190, 14, 150, 440, 640]], [131.6, [-130, 150, 150, 14, 290, 440, 640]], [133.4, [-100, 350, 110, 14, 410, 440, 680]], [134.6, [-90, 380, 60, 14, 410, 440, 680]])],
-    [134.6, M1([134.6, [-204, 200, 205, 0, 325, 460, 500]], [137.6, [-198, 180, 225, 2, 330, 460, 510]]), 0],
-    [137.6, M1([137.6, [-60, 120, 90, 6, 180, 420, 660]], [139.2, [-90, 60, 150, 2, 90, 380, 700]], [140.6, [-130, 50, 190, 0, 70, 370, 700]], [141.4, [-170, 46, 230, -10, 90, 390, 680]]), 40],
-    [141.4, M1([141.4, [-232, 46, 262, -26, 116, 356, 640]], [143.4, [-236, 36, 300, -28, 110, 350, 680]]), 40],
-    [143.5, M1([143.5, [60, 150, -190, 0, 240, 360, 640]], [145, [56, 142, -160, 0, 232, 360, 660]]), 20],
-    [145, M1([145, [-224, 30, 306, -28, 102, 348, 700]], [SLAM, [-212, 26, 316, -28, 92, 346, 740]], [148.1, [-222, 26, 306, -28, 78, 350, 700]]), 40],
-    [148.1, M1([148.1, [36, 64, -330, -50, 120, 330, 660]], [150.2, [30, 84, -350, -56, 120, 300, 660]], [151.6, [28, 90, -360, -56, 120, 300, 660]]), 130],
+    [134.6, M1([134.6, [-120, 226, -20, 8, 262, 450, 830]], [137.6, [-96, 216, 6, 10, 270, 450, 850]]), 20],
+    [137.6, M1([137.6, [-60, 120, 90, 6, 180, 420, 660]], [139.2, [-90, 60, 150, 2, 90, 380, 720]], [140.6, [-130, 46, 190, 0, 70, 370, 740]], [141.4, [-170, 46, 230, -10, 90, 390, 700]]), 130],
+    [141.4, M1([141.4, [-232, 46, 262, -26, 126, 356, 620]], [143.4, [-236, 36, 300, -28, 120, 350, 660]]), 130],
+    [143.5, M1([143.5, [40, 50, -66, 0, 200, 380, 740]], [145, [36, 46, -46, 0, 194, 380, 770]]), 130],
+    [145, M1([145, [-224, 30, 306, -28, 102, 348, 700]], [SLAM, [-212, 26, 316, -28, 92, 346, 740]], [WIDE, [-218, 26, 310, -28, 84, 348, 720]]), 40],
+    [WIDE, M1([WIDE, [26, 48, -96, -16, 130, 330, 740]], [149.4, [22, 54, -124, -20, 126, 320, 740]], [151.6, [18, 56, -146, -24, 128, 320, 740]]), 170],
     [151.6, M1([151.6, [-36, 322, -1800, -16, 246, 300, 1640]], [156, [-26, 322, -1790, -15, 246, 300, 1700]], [160, [-22, 320, -1780, -15, 246, 300, 1700]]), 30],
     [160, M1([160, [-112, 32, 196, 0, 62, 420, 780]], [165, [-100, 28, 206, -4, 54, 416, 820]], [167.4, [-96, 27, 212, -8, 50, 414, 840]], [170.6, [-88, 26, 238, -16, 44, 414, 860]], [END, [-88, 26, 239, -16, 44, 414, 860]]), 290]
   ];
   function shotAt(T, X, Y) {
-    let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const v = s[1](T), tall = Y >= X, hit = since(v[0], v[2], T), jolt = (T > SLAM && T < 151.6 && hit > 0 ? 17 * Math.exp(-3.4 * hit) * sin(hit * 30) * (T < 148.1 ? 1.5 : 1) : 0) + 7 * thud(T, HOP.X[1], 0.7) + 4 * (thud(T, 69.2, 0.5) + thud(T, HOP.S[1], 0.4) + thud(T, HOP.T[1], 0.4) + thud(T, HOP.P[1], 0.4)) + (T > 151.6 && T < 160 ? 9 * Math.exp(-2.6 * max(0, T - ROOFT)) * (T > ROOFT ? sin((T - ROOFT) * 24) : 0) : 0);
+    let s = SHOTS[0]; for (const q of SHOTS) if (T >= q[0]) s = q; const v = s[1](T), tall = Y >= X, hit = since(v[0], v[2], T), jolt = (T > SLAM && T < 151.6 && hit > 0 ? 17 * Math.exp(-3.4 * hit) * sin(hit * 30) * (T < WIDE ? 1.5 : 1) : 0) + 7 * thud(T, HOP.X[1], 0.7) + 4 * (thud(T, 69.2, 0.5) + thud(T, HOP.S[1], 0.4) + thud(T, HOP.T[1], 0.4) + thud(T, HOP.P[1], 0.4)) + (T > 151.6 && T < 160 ? 9 * Math.exp(-2.6 * max(0, T - ROOFT)) * (T > ROOFT ? sin((T - ROOFT) * 24) : 0) : 0);
     const P = aim([v[0], max(6, v[1] + jolt), v[2]], [v[3], v[4] + jolt, v[5]], T > SLAM && T < 151.6 && hit > 0 ? 0.03 * Math.exp(-2.4 * hit) * sin(hit * 19) : 0, { f: v[6] * (tall ? 1 : 0.8), near: 6 }); P.sy = tall ? s[2] || 0 : 0; return P;
   }
+  // ---- The cut of the third act: which stretches of the story are shown, one after the other (Axel, 2027-01-01: "a lot of
+  // dead air" before the bite). Every join falls on a change of camera, so time can jump there. ----
+  const CUT = [[105.3, 108.2], [111, 112.9], [114.25, 115.95], [117.25, 118.95], [121.95, 125.3], [130.35, 133.4], [135.2, 136.6], [138.9, 141.1], [141.9, 143.45], [143.7, 145], [145, END]], CUTLEN = CUT.reduce((a, [x, y]) => a + y - x, 0);
+  const storyAt = t => { for (const [x, y] of CUT) { if (t < y - x) return x + t; t -= y - x; } return END; };
   // ---- One frame. ----
   function frameAt(b, c0, T, X, Y) {
     const c = b, P = shotAt(T, X, Y), sh = P.sy; seen = { x0: -X - 4, y0: -Y - 4 - sh, x1: X + 4, y1: Y + 4 - sh, px: max(0.5, c.canvas.width / (2 * X)) }; c.save(); c.translate(0, sh); sky(c, P, T, X, Y + sh);
@@ -619,7 +705,7 @@
       const fz = clamp(P.pos[2] + 300, 0, 620), L = night(T, T > 104 && T < 151.6 ? RZ - 60 : fz), B = beams(L, P.pos), out = [];
       road(c, P, T); houses(c, P, T); palms(c, P, T);
       if (T < 5.4) lockShot(c, P, T, X, Y); else {
-        stands(c, P, T); if (dayU(T)) morning(out, c, P, B, L, T); else { for (const k of ['S', 'P', 'T', 'X']) if (T > ENTER[k]) { const d = deckAt(k, T); dark(c, P, d.at[0], d.at[2], DECKS[k][0] * 0.72, DECKS[k][1] * 0.66, 0.6); } if (T > HOP.X[1]) dark(c, P, RX, RZ - 10, 130, 90, 0.55 * go(T, HOP.X[1], HOP.X[1] + 0.25)); if (T > ENTER.R && T < FREE + 0.5) { const q = raptorAt(T).pl.at; dark(c, P, q[0], q[2], 40, 52, 0.5); } cast(out, c, P, B, L, T); crewOut(out, c, P, L, T); ribbon(out, c, P, B, T); }
+        stands(c, P, T); if (dayU(T)) morning(out, c, P, B, L, T); else { for (const k of ['S', 'P', 'T', 'X']) if (T > ENTER[k]) { const d = deckAt(k, T); dark(c, P, d.at[0], d.at[2], DECKS[k][0] * 0.72, DECKS[k][1] * 0.66, 0.6); } if (T > HOP.X[1]) dark(c, P, RX, RZ - 10, 130, 90, 0.55 * go(T, HOP.X[1], HOP.X[1] + 0.25)); if (T > ENTER.R && T < FREE + 0.5) { const q = raptorAt(T).pl.at; dark(c, P, q[0], q[2], 40, 52, 0.5); } cast(out, c, P, B, L, T); crewOut(out, c, P, L, T); fansOut(out, c, P, L, T); ribbon(out, c, P, B, T); }
         gate1(out, c, P, T, B); for (const z of ROPES) out.push({ d: away(P, [0, max(P.pos[1], 430), z]), draw: () => rope(c, P, z, T) });
         confetti(out, c, P, T, dayU(T) ? sweptAt(T) : null); out.sort((a, z) => z.d - a.d); for (const q of out) q.draw(); if (!dayU(T)) { air(c, P, T); front(c, P, T); blow(c, P, T); }
       }
@@ -635,7 +721,7 @@
     quad(c, P, [[-9000, 0, -1300], [-9000, 0, 9000], [9000, 0, 9000], [9000, 0, -1300]], q => downFade(c, q, '#5a2c58', '#1c1230')); lay(c, () => { const p = P.proj([0, 30, 300]); if (p) { c.save(); c.translate(p[0], p[1]); c.scale(1, 0.34); glow(c, 0, 0, 620 * P.f / p[2] * 1.5, '#ff9a4a', 0.55); c.restore(); } });
     quad(c, P, [[-120, 1, -900], [-120, 1, 900], [120, 1, 900], [120, 1, -900]], q => downFade(c, q, '#ffca7a', '#d8703e'));
     { const m = farPoint(P, -0.1, 0.2); if (m) { lay(c, () => glow(c, m[0], m[1], 330, '#c8b8ff', 0.35)); disc(c, m[0], m[1], 62, '#f4ead2'); disc(c, m[0] - 18, m[1] - 12, 13, '#e0d2bc'); disc(c, m[0] + 20, m[1] + 18, 9, '#e4d6c0'); disc(c, m[0] + 14, m[1] - 26, 6, '#e0d2bc'); } }
-    let robotIn = false; const bot = () => { const J = rigM().solve({ x: RX, z: RZ }, secondPose(T)), l = [], look = steel(); for (const b in rigM().bones) l.push(...faces(c, P, rigM().bones[b], { at: J[b].at, R: J[b].R }, B, { look })); l.push(...faces(c, P, wingM(), { at: J.chest.at, R: J.chest.R }, B, { look })); const D = rex(), U = bonesOf(D, { at: J.hips.at, R: J.hips.R, scale: XS }, { body: [-0.3, 0, 0], tail: [-0.2, 0.3 * sin(T * 2), 0] }), u = T < SLAM2 ? rise(T, 152, 153.4) : 1 - rise(T, SLAM2 + 0.8, SLAM2 + 2), FJ = J.footL, bt = at3(FJ.at, FJ.R, 1, [0, -3, -10]), R = turn(0.1 + 0.3 * (T < SLAM2 ? rise(T, 153.6, 155) : 0), -HY, -0.05); U.head = { at: add(headFor(bt, R, MOUTHL), [0, 50 * (1 - u), -60 * (1 - u)]), R, scale: XS }; U.jaw = { at: at3(U.head.at, R, XS, D.bones.jaw[1]), R: mul(R, turn(T < SLAM2 ? -0.5 - 0.7 * rise(T, 153.6, 155) : -0.56, 0, 0)), scale: XS }; bodyFaces(l, c, P, B, D, U); l.push(...faces(c, P, bellows(U), {}, B, { look: D.look })); paint(l); };
+    let robotIn = false; const bot = () => { const J = rigM().solve({ x: RX, z: RZ }, secondPose(T)), l = [], look = steel(); for (const b in rigM().bones) l.push(...faces(c, P, rigM().bones[b], { at: J[b].at, R: J[b].R }, B, { look })); l.push(...faces(c, P, wingM(), { at: J.chest.at, R: J.chest.R }, B, { look })); const D = rex(), U = bonesOf(D, mounted(J, 1), { body: [TILT, 0, 0], tail: [-0.95, 0.3 * sin(T * 2), 0] }), u = T < SLAM2 ? rise(T, 152, 153.4) : 1 - rise(T, SLAM2 + 0.8, SLAM2 + 2), FJ = J.footL, bt = at3(FJ.at, FJ.R, 1, [0, -3, -10]), R = turn(0.1 + 0.3 * (T < SLAM2 ? rise(T, 153.6, 155) : 0), -HY, -0.05); U.head = { at: add(headFor(bt, R, MOUTHL), [0, 50 * (1 - u), -60 * (1 - u)]), R, scale: XS }; U.jaw = { at: at3(U.head.at, R, XS, D.bones.jaw[1]), R: mul(R, turn(T < SLAM2 ? -0.5 - 0.7 * rise(T, 153.6, 155) : -0.56, 0, 0)), scale: XS }; bodyFaces(l, c, P, B, D, U); l.push(...faces(c, P, bellows(U, -0.9), {}, B, { look: D.look })); paint(l); };
     const ring = T - SLAM2; for (const q of CITY()) { if (!robotIn && q.z < RZ) { robotIn = true; avenueLamps(c, P, T, 1); bot(); } cityBox(c, P, q, rtoss(q.x, q.z, T, 46), T); }
     if (ring > 0 && ring < 3) for (let i = 0; i < (LITE ? 150 : 260); i++) { const a = noise(i) * tau, r = 40 + 260 * noise(i + 9) * (1 - Math.exp(-2 * ring)), h = 90 + 300 * noise(i + 20), t = ring / (1.5 + noise(i + 30)); if (t > 1) continue; const p = P.proj([RX + cos(a) * r, 4 * h * t * (1 - t) + 10, RZ - 60 + sin(a) * r]); if (!p) continue; const s = max(1.2, 9 * P.f / p[2]); c.fillStyle = CONF[i % 7]; c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s * 0.7); }
     // the roof with the line of washing, and who sleeps on its edge
@@ -662,7 +748,7 @@
     const J = rigM().solve({ x: RX, z: RZ }, {}), l = [], look = steel(); dark(c, P, RX + 60, RZ + 20, 260, 90, 0.34); leftovers(c, P, T);
     for (const b in rigM().bones) l.push(...faces(c, P, rigM().bones[b], { at: J[b].at, R: J[b].R }, B, { look })); for (const s of ['R', 'L']) { const q = J['foot' + s]; for (const i of [0, 1]) l.push(...faces(c, P, s === 'R' ? bandM(i, 1) : bandL(i), { at: q.at, R: q.R }, B)); } out.push({ d: away(P, [RX, 60, RZ]), draw: () => paint(l) });
     // the last float sleeps with its chin on the street
-    const D = rex(), br = 0.5 + 0.5 * sin((T - SNORE + 1.1) * 1.9), U = bonesOf(D, { at: J.hips.at, R: J.hips.R, scale: XS }, restPose), HR = turn(0.02 - 0.03 * br, 1.25, 0), ha = [134, 20 + 1.6 * br, 362]; U.head = { at: ha, R: HR, scale: XS }; U.jaw = { at: at3(ha, HR, XS, D.bones.jaw[1]), R: mul(HR, turn(-0.1 - 0.05 * br, 0, 0)), scale: XS }; const l2 = []; bodyFaces(l2, c, P, B, D, U); l2.push(...faces(c, P, bellows(U), {}, B, { look: D.look })); eyesOf(l2, c, P, D, U, { open: 0.02, on: 0.4, halo: 0 }); bulbsOf(l2, c, P, D, U, 0); dark(c, P, ha[0] - 30, ha[2] - 60, 80, 90, 0.4); out.push({ d: away(P, [60, 60, 300]), draw: () => paint(l2) });
+    const D = rex(), br = 0.5 + 0.5 * sin((T - SNORE + 1.1) * 1.9), U = bonesOf(D, mounted(J, 1), restPose), HR = turn(0.02 - 0.03 * br, 1.25, 0), ha = [134, 20 + 1.6 * br, 362]; U.head = { at: ha, R: HR, scale: XS }; U.jaw = { at: at3(ha, HR, XS, D.bones.jaw[1]), R: mul(HR, turn(-0.1 - 0.05 * br, 0, 0)), scale: XS }; const l2 = []; bodyFaces(l2, c, P, B, D, U); l2.push(...faces(c, P, bellows(U), {}, B, { look: D.look })); eyesOf(l2, c, P, D, U, { open: 0.02, on: 0.4, halo: 0 }); bulbsOf(l2, c, P, D, U, 0); dark(c, P, ha[0] - 30, ha[2] - 60, 80, 90, 0.4); out.push({ d: away(P, [60, 60, 300]), draw: () => paint(l2) });
     const [x, z] = SWP(T), sw = T < 167.8 ? sin(T * 3.4) : 0, stop = rise(T, 167.6, 168.3), blown = rise(T, SNORE + 0.5, SNORE + 1.1), pl = { x, z, yaw: lerp(1.25, 0.2, stop), scale: CREWPS }, pose = { chest: [0.3 - 0.25 * stop + 0.1 * blown, 0.22 * sw, 0], head: [0.1 + 0.1 * stop - 0.4 * blown, 0.5 * stop * (1 - blown), 0], armL: [0.95 - 0.2 * stop, 0.3 * sw, -0.1], foreL: [0.9, 0, -0.5], armR: [0.7, 0.3 * sw, -0.1], foreR: [1.2, 0, 0.3], legL: [0.12 + 0.18 * sin(T * 1.7) * (1 - stop), 0, 0.08], legR: [-0.1 - 0.18 * sin(T * 1.7) * (1 - stop), 0, -0.08] };
     dark(c, P, x + 8, z + 3, 17, 7, 0.45); worker(out, c, P, L, T, 1, pl, pose); const hL = handAt(1, pl, pose, 'L'), hR = handAt(1, pl, pose, 'R'), fw = app(turn(0, pl.yaw, 0), [0.25 * sw * 0 + sw * 0.6, 0, -1]), foot1 = add([x, 1, z], mul3(fw, 15)), up = norm(sub(mid(hL, hR, 0.5), foot1)), s1 = norm(cross(up, fw)), f1 = cross(s1, up), R = [s1[0], up[0], f1[0], s1[1], up[1], f1[1], s1[2], up[2], f1[2]]; out.push({ d: away(P, [x, 12, z]) - 4, draw: () => paint(faces(c, P, broomM(), { at: add(foot1, up, 6), R }, B)) });
   }
@@ -696,7 +782,7 @@
   // Models are made before the shot that needs them, one each frame, so no cut and no frame waits.
   // The pictures come before the film, one each frame; the giant and the cloths are made while the calm street plays.
   const FIRST = [keyArt, keyMesh, lockM, skirtPic, lantern, palm, ...crowdJobs];
-  const READY = [...FIRST, ...WORLD];
+  const READY = [...FIRST, fanM, ...fanJobs, ...WORLD];
   let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } };
 
   const prepare = () => make();
@@ -714,12 +800,12 @@
   }
   async function arrive() {
     const st = theatre(), { X, Y } = st; let first = true;
-    await play(st, (END - ACT3) * 1000, ACT3, 1, (b, c, T) => { if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
+    await play(st, CUTLEN * 1000, 0, 1, (b, c, F) => { const T = storyAt(F); if (first) { first = false; release(); } prepare(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
   }
   const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.kyoryuger = {
     models: LITE ? 'light' : 'full',
-    bench: { covers: true, moments: [3, 9, 16, 21, 24, 30, 34, 38, 41, 48, 55, 59, 66, 73, 77, 83, 90, 95, 99, 107, 113, 119, 124, 128, 132, 136, 140, 145, 147.4, 149.5, 154, 157, 164, 169.6], ready: () => { while (done1 < READY.length) make(); } },
+    bench: { covers: true, moments: [3, 9, 16, 21, 24, 30, 34, 38, 41, 48, 55, 59, 66, 73, 77, 83, 90, 95, 99, 105.7, 107.8, 109.6, 111.4, 113.6, 117, 119.6, 121.6, 123.6, 125.2, 127.9, 129.5, 134, 137, 144, 149.6], ready: () => { while (done1 < READY.length) make(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
