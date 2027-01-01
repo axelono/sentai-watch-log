@@ -257,7 +257,7 @@
   function growing(out, c, P, B, [x, y, z], yaw, s, g, k, i = 1) {
     if (g <= 0.01) return; const H = handM().fingers[i % 4], ls = FINGERS[i % 4][3], full = (ls[0] + ls[1] + ls[2]) * s; let p = [x, y - full * (1 - g) - 2 * s, z], Q = turn(0, yaw, 0), parts = [];
     H.forEach((M, j) => { Q = mul(Q, turn(-k * [0.25, 0.7, 0.75][j], 0, 0)); parts.push({ M, at: p, R: Q, scale: s }); p = add(p, app(Q, [0, ls[j], 0]), s); });
-    const d = P.view([x, y, z])[2]; if (d < 12) return; out.push([d, 9, () => { const I = []; showParts(I, c, P, parts, B); paint(I); const q = P.proj([x, y, z]); if (q) for (let j = 0; j < 7; j++) { const r = P.f / q[2] * s * (9 + 6 * noise(j + x)); billow(c, dustPic[j % 3](), q[0] + (j - 3) * r * 0.5, q[1] + r * 0.1, r, 0.5 * min(1, g * 5), j); } }]);
+    const d = P.view([x, y, z])[2]; if (d < 12) return; out.push([d, 9, () => { const I = []; showParts(I, c, P, parts, B); paint(I); const q = P.proj([x, y, z]); if (q) for (let j = 0; j < 7; j += LITE ? 2 : 1) { const r = P.f / q[2] * s * (9 + 6 * noise(j + x)); billow(c, dustPic[j % 3](), q[0] + (j - 3) * r * 0.5, q[1] + r * 0.1, r, 0.5 * min(1, g * 5), j); } }]);
   }
   // ---- The heart: a mountain with two summits and a spring between them. ----
   const mh = (x, z) => { const a = x - MOUNT[0], b = z - MOUNT[2], r = hypot(a, b) / MR; if (r >= 1) return 0; const th = atan2(b, a), e = 1 - r; return MH * (0.6 * e ** 1.3 + 0.46 * exp(-((a + 80) ** 2 + b * b) / 7400) + 0.35 * exp(-((a - 84) ** 2 + (b - 10) ** 2) / 5200)) * (1 - r ** 4) + e * r * (230 * (nz(th * 3.1 + 20, r * 3) - 0.5) + 120 * (nz(th * 8 + 9, r * 7) - 0.5)) + 16 * (nz(x / 17, z / 17) - 0.5) * e; };
@@ -277,7 +277,7 @@
   // In the forest the mountain stands beyond the trees.
   function farMount(out, c, P, T, low) { const d = P.view([MOUNT[0], 0, MOUNT[2]])[2] - MR * 0.7; if (d < 40) return; out.push([d, 9, () => { const I = []; mountFaces(c, P, T, beams(night(low, 120, 1500), P.pos), I); paint(I); water(c, P, T, UPRIV, { fog: 60, far: 1400 }); for (const W of SIDEW) water(c, P, T, W, { fog: 60, far: 1400 }); lay(c, () => spot(c, P, [SPRING[0], mh(SPRING[0], SPRING[2]) + 20, SPRING[2] - 10], 120, RED, 0.16 + 0.5 * hb(T))); }]); }
   const CLAWS = [[-152, 1012, 0.4, 1.7, 52.9], [-176, 965, 0.9, 1.5, 53.3], [-118, 975, -0.3, 1.9, 53.6], [-190, 900, 1.2, 1.4, 54.4], [-96, 905, -0.9, 1.2, 55.2], [-150, 858, 0.3, 1.25, 56.4], [-60, 880, -1.4, 1.05, 58.2], [-122, 812, 0.9, 1, 59.3], [-52, 790, -2.2, 0.95, 60.4], [-98, 846, 0.2, 1.1, 60.9], [30, 990, -1, 1.6, 57], [70, 900, -1.6, 1.3, 59]];
-  function fingersIn(out, c, P, T, low) { const B = beams(night(low, 80, 900, { amb: 0.5 }), P.pos); CLAWS.forEach(([x, z, yaw, s, t], i) => growing(out, c, P, B, [x, hill(x, z), z], yaw, s, rise(T, t, t + 1.5), 0.15 + 0.75 * rise(T, t + 0.8, t + 3.2), i)); }
+  function fingersIn(out, c, P, T, low) { const B = beams(night(low, 80, 900, { amb: 0.5 }), P.pos); CLAWS.forEach(([x, z, yaw, s, t], i) => (!LITE || i % 4 !== 3) && T > t && growing(out, c, P, B, [x, hill(x, z), z], yaw, s, rise(T, t, t + 1.5), 0.15 + 0.75 * rise(T, t + 0.8, t + 3.2), i)); }
 
   // ---- The mountain scene, 64 to 83.4. ----
   const upU = T => 1 - (0.62 * rise(T, 63.4, 69.5) + 0.38 * rise(T, 69, 75.4)) + 0.022 * kick(since(T) - 0.35) * (T < STOP ? 1 : 0);
