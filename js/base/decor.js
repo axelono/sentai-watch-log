@@ -6,7 +6,7 @@ import { K, lerp, noise, tau, clamp, rgba, light, deep, fade, line, poly, disc }
 import { sheet, plateFont } from './props.js';
 import { day } from './day.js';
 import { spot } from './taps.js';
-import { standProp, prop } from './festive-art.js';
+import { standProp, prop, kings } from './festive-art.js';
 import { moved } from './events.js';
 
 const FIVE = ['#ff4b3e', '#ffd23f', '#3fa7ff', '#54d66a', '#ff7ac0'];
@@ -69,7 +69,11 @@ function rails(c, e, T) {
 function train(c, e, h, near) {
   const T = track(e, h), u = h.full ? 0.42 : 0.33, gap = 128 * u / T.rx, a0 = e.still ? -1.9 : e.t * (h.full ? 26 : 19) / T.rx - 1.9, cars = [['engine', 0], ['wagon0', 1], ['wagon1', 2], ['wagon0', 3]].slice(0, h.full ? 4 : 3).map(([name, i]) => { const a = a0 - i * gap; return { name, x: T.cx + Math.cos(a) * T.rx, z: T.cz + Math.sin(a) * T.rz, dx: -Math.sin(a) }; }).filter(q => (q.z < T.cz) === near).sort((p, q) => q.z - p.z);
   for (const q of cars) standProp(c, e, q.name, q.x, 1, q.z, u, { flip: q.dx < 0, wide: clamp(Math.abs(q.dx) * 1.25, 0.4, 1), shade: 0.34 });
-  if (near) spot(e, 'train', T.cx - T.rx * 0.3, 16, T.cz - T.rz, T.rx * 0.9, 34);
+  if (near) {
+    // Leave the boots and the flock their own tap targets.
+    const reyes = kings();
+    spot(e, 'train', T.cx - T.rx * (reyes ? 0.61 : 0.3), 16, T.cz - T.rz, T.rx * (reyes ? 0.39 : 0.9), 34);
+  }
 }
 // What stands about the floor. Far to near; x in halves of the opening.
 const FLOOR = {
@@ -82,15 +86,22 @@ export function hangarBack(c, e, h) {
   if (up('lights')) {
     const y = top * (full ? 0.86 : 0.88);
     swagged(c, e, 'pine', full ? 60 : 44, -o * 1.02, o * 1.02, y, { wide: full ? 260 : 150, drop: full ? 46 : 30, r: full ? 12 : 8.5 });
-    const New = up('lanterns'), n = full ? 9 : 6, list = [];
-    for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, z = 70 + 150 * noise(i * 5 + 2), r = (full ? 19 : 11.5) * (0.85 + 0.4 * noise(i * 3)), low = top * (full ? 0.6 + 0.12 * noise(i * 7) : 0.68 + 0.1 * noise(i * 7)); if (!full && Math.abs(u) < 0.3) continue; list.push([New ? (i % 3 === 2 ? 'star' : 'lantern') : i % 2 ? 'star' : 'ball', u * o * 1.02, low, z, r, New ? (i % 3 === 2 ? '#ffcf4a' : '#e2352b') : FIVE[(i * 2 + 1) % 5], top - low, New && i % 3 !== 2 ? 'V' : '']); }
-    strung(c, e, New ? 'lantern' : 'bauble', list);
+    if (kings()) kings().standards(c, e, top, strung, false);
+    else {
+      const New = up('lanterns'), n = full ? 9 : 6, list = [];
+      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, z = 70 + 150 * noise(i * 5 + 2), r = (full ? 19 : 11.5) * (0.85 + 0.4 * noise(i * 3)), low = top * (full ? 0.6 + 0.12 * noise(i * 7) : 0.68 + 0.1 * noise(i * 7)); if (!full && Math.abs(u) < 0.3) continue; list.push([New ? (i % 3 === 2 ? 'star' : 'lantern') : i % 2 ? 'star' : 'ball', u * o * 1.02, low, z, r, New ? (i % 3 === 2 ? '#ffcf4a' : '#e2352b') : FIVE[(i * 2 + 1) % 5], top - low, New && i % 3 !== 2 ? 'V' : '']); }
+      strung(c, e, New ? 'lantern' : 'bauble', list);
+    }
   }
   if (up('star')) standProp(c, e, 'star', full ? o * 0.06 : 0, top * (full ? 0.5 : 0.52), 200, full ? 1.15 : 0.8, { shade: 0, turn: e.still ? 0 : 0.04 * Math.sin(e.t * 0.7), up: 170 });
   if (up('toys') && !eve) { rails(c, e, track(e, h)); train(c, e, h, false); }
   for (const kind of ['camels', 'lucky', 'toys']) if (up(kind) && !(eve && kind !== 'lucky')) {
     const list = FLOOR[kind][full ? 'full' : 'phone'].filter(q => !(up('camels') && kind === 'toys') && !(eve && q[2] < 100)); [...list].sort((a, b) => b[2] - a[2]).forEach(([name, x, z, u, flip]) => standProp(c, e, name, x * o, 0, z, u, { flip: !!flip }));
-    const [name, x, z, u] = list.at(-1) ?? []; if (name) spot(e, { toys: 'toys', lucky: 'lucky', camels: 'camels' }[kind], x * o, 60 * u, z, 130 * u, 130 * u);
+    // At Reyes the daruma is easier to reach on the deck. Leave the camel's head clear on phones.
+    if (!list.length || (kind === 'lucky' && kings())) continue;
+    const [, x, z, u] = list.at(-1);
+    if (kind === 'camels' && !full) spot(e, kind, x * o, 101 * u, z, 100 * u, 78 * u);
+    else spot(e, kind, x * o, 60 * u, z, 130 * u, 130 * u);
   }
 }
 export function hangarFront(c, e, h) { if (up('toys') && !['asado', 'party', 'morning'].includes(day.part)) train(c, e, h, true); }
@@ -127,6 +138,7 @@ export function lightTree(c, e, lamp, breath) {
 export function roofBack(c, e, lamp, breath) { lightTree(c, e, lamp, breath); }
 export function roofFront(c, e) {
   const full = e.full, o = e.open;
+  if (kings()) kings().roof(c, e);
   if (up('lights')) swagged(c, e, 'railpine', 4, -o - 30, o + 30, full ? 27 : 17.5, { wide: full ? 116 : 62, drop: full ? 11 : 6.5, r: full ? 7 : 3.7, bows: full ? 10 : 5.6 });
   if (up('sleigh')) { // the robot reindeer, harnessed to more presents than they can pull
     const u = full ? 0.72 : 0.46, z = 60, x = full ? o * 0.02 : -o * 0.02, step = 118 * u, n = full ? 3 : 2, hop = i => e.still ? 0 : 1.6 * Math.max(0, Math.sin(e.t * 1.7 + i * 2.1)), head = x + step * (n - 0.4);
@@ -135,8 +147,18 @@ export function roofFront(c, e) {
     for (let i = 0; i < n; i++) if (i < n - 1 || !moved.hide.has('deer')) standProp(c, e, 'deer', x + go + (i + 0.35) * step, hop(i) * (go ? 2.4 : 1), z - i, u);
     spot(e, 'sleigh', (x - 150 * u + head) / 2, 70 * u, z, head - x + 150 * u, 130 * u);
   }
-  if (up('camels') && full) [0, 1, 2].forEach(i => standProp(c, e, 'camel' + i, o * (0.12 + i * 0.13), 0, 70 - i * 6, 0.7));
-  if (up('lucky')) { if (full) { if (!up('camels')) standProp(c, e, 'barrels', o * 0.34, 0, 66, 0.72); standProp(c, e, 'daruma', o * 0.5, 0, 60, 0.6); } else standProp(c, e, 'daruma', -o * 0.52, 0, 40, 0.36); }
+  if (up('camels') && full) {
+    const x = Math.max(192, o * 0.43);
+    for (let i = 0; i < 3; i++) standProp(c, e, 'camel' + i, x + i * 72, 0, 70 - i * 6, 0.66);
+    spot(e, 'rooftop', x + 72, 51, 64, 211, 83);
+  }
+  if (up('lucky')) {
+    if (full && !up('camels')) {
+      const x = kings() ? Math.max(210, o * 0.38) : o * 0.34;
+      standProp(c, e, 'barrels', x, 0, 66, 0.72);
+      standProp(c, e, 'daruma', x + o * 0.16, 0, 60, 0.6);
+    } else if (!full && !kings()) standProp(c, e, 'daruma', -o * 0.52, 0, 40, 0.36);
+  }
 }
 
 // ---------- the command deck ----------
@@ -144,12 +166,19 @@ export function deckBack(c, e, top) {
   if (!up('lights')) return; const full = e.full, o = e.open;
   // paper chains across the ceiling in the five colours, and what hangs from them
   for (const [i, z] of [[0, 300], [1, 210]]) { const y = top * (full ? 0.985 : 0.985) - i * 3, r = full ? 8 : 5.4, runs = hang(-o * 1.25, o * 1.25, 0, full ? 300 : 190, full ? 60 : 40); e.layer(c, 'chain' + i, z, [-o * 1.3, y - 80, o * 1.3, y + 14], g => { g.translate(0, -y); let k = i * 2; for (const run of runs) { const pts = []; for (let q = 1; q < run.length; q++) { const [a, b] = run[q - 1], [x1, y1] = run[q], l = Math.hypot(x1 - a, y1 - b), m = Math.max(1, Math.round(l / (r * 1.5))); for (let j = 0; j < m; j++) pts.push([lerp(a, x1, j / m), lerp(b, y1, j / m)]); } pts.forEach(([x, q], j) => { const col = FIVE[(k + j) % 5]; g.beginPath(); g.ellipse(x, q, r, j % 2 ? r * 0.92 : r * 0.4, 0, 0, tau); g.strokeStyle = deep(col, 0.45); g.lineWidth = r * 0.62; g.stroke(); g.strokeStyle = light(col, 0.1); g.lineWidth = r * 0.42; g.stroke(); }); k += pts.length; } }); }
+  if (kings()) return kings().standards(c, e, top, strung, true);
   const list = [], n = full ? 8 : 4; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, New = up('lanterns'), cord = full ? 24 : 12; list.push([New ? 'lantern' : i % 2 ? 'ball' : 'star', u * o * 1.05, top - cord, 190, full ? 15 : 8.5, New ? '#e2352b' : FIVE[(i + 1) % 5], cord, New ? 'V' : '']); } strung(c, e, 'deckhang', list);
 }
 export function deckFront(c, e) {
   const full = e.full, o = e.open; if (!up('lights')) return;
   crib(c, e, o * (full ? -0.62 : -0.62), 14, full ? 0.66 : 0.5);
-  if (up('lucky')) { for (const s of [-1, 1]) if (s < 0 || !moved.hide.has('daruma')) standProp(c, e, s < 0 ? 'mochi' : 'daruma', s * o * (full ? 0.26 : 0.28), 0, 26, full ? 0.62 : 0.42); return; }
+  if (up('lucky')) {
+    const x = o * (full ? 0.26 : 0.28), u = full ? 0.62 : 0.42;
+    standProp(c, e, 'mochi', -x, 0, 26, u);
+    if (!moved.hide.has('daruma')) standProp(c, e, 'daruma', x, 0, 26, u);
+    if (kings()) spot(e, 'lucky', x, 54 * u, 26, 100 * u, 100 * u);
+    return;
+  }
   for (const s of [-1, 1]) if (s > 0 || !moved.hide.has('soldier')) standProp(c, e, 'soldier', s * o * (full ? 0.17 : 0.27), 0, 26, full ? 0.56 : 0.36, { flip: s > 0 });
   if (full) for (const s of [-1, 1]) standProp(c, e, 'cane', s * o * 0.94, 0, 30, 0.7, { flip: s > 0 });
 }

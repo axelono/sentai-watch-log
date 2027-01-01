@@ -2,6 +2,18 @@
 // sheets are asked for on a holiday only.
 import { sheet, blot, CELLS } from './props.js';
 import { PROP, PROPS, GUEST_POSES, GUESTS } from './festive-cells.js';
+import { day } from './day.js';
+
+// The same red work boot goes from the tree to the camel's nose. Both rooms and events
+// use the same artwork, fetched only for the two days that the Kings are here.
+let reyes, loading;
+export const kings = () => day.up.has('reyes') && reyes;
+export function hangKings() {
+  return loading ??= import('./reyes.js').then(m => {
+    reyes = m;
+    if (kings()) m.ready();
+  }).catch(error => { loading = null; console.error(error); });
+}
 
 const at = new Map(PROPS.map(([name, o], i) => [name, { i, ...o }]));
 export const artReady = () => Promise.all([sheet('festive-props').ready, sheet('guests').ready]);
