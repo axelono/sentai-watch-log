@@ -42,7 +42,7 @@ export function openArcade(games, stage, room) {
   const camera = () => { const s = zoom(); return `matrix(${s},0,0,${s},${F[0] * (1 - s)},${F[1] * (1 - s)})`; }; // the same for the room behind
   // The box: on the floor under the toaster, or up here in front of us. away: 1 when it has gone down out of the picture.
   function box(away) {
-    const [x, y] = place(ARCADE.shoes.x, ARCADE.shoes.y), s = ARCADE.shoes.s * S * zoom(), q = boxed(), u = ease(clamp(near * 1.05, 0, 1)), h = SHOE.h; return { x: lerp(x, W / 2, u), y: lerp(y - h * s, H - h * q - 14, u) + away * (h + 80) * q, q: lerp(s, q, u), u };
+    const [x, y] = place(ARCADE.shoes.x, ARCADE.shoes.y), s = ARCADE.shoes.s * S * zoom(), q = boxed(), u = ease(clamp(near * 1.05, 0, 1)), h = SHOE.h; return { x: lerp(x, W / 2, u), y: lerp(y - h * s, H - h * q - 14, u) + away * (shoeTall(games.length) + 24) * q, q: lerp(s, q, u), u };
   }
 
   // ---------- one moment ----------

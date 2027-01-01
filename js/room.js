@@ -72,7 +72,7 @@ function tick() {
     if (!document.querySelector('.crew-room ~ dialog[open]')) {
       sleeper(t);
       const d = room.demo, left = room.scroll.scrollLeft;
-      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.bioman, d.rally);
+      if (d && d.right > left && d.left < left + innerWidth) paintAttract(d.g, d.seconds += .09, d.games);
     }
     return;
   }
@@ -135,9 +135,11 @@ function sleeper(t) {
 
 // Cartridges follow installations, including the wait for a just-finished season's key turn.
 const arcade = [
-  { season: 'denziman', label: '01   DENZIMAN', title: 'Short Circuit', game: 'short-circuit', detail: '8 circuits', icon: 'ϟ' },
-  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors', icon: '◉' },
-  { season: 'turboranger', label: '03   TURBORANGER', title: 'Notebook Rally', game: 'notebook-rally', detail: '6 tracks', icon: '' }
+  { season: 'denziman', label: '01   DENZIMAN', title: 'Short Circuit', game: 'short-circuit', detail: '8 circuits' },
+  { season: 'bioman', label: '02   BIOMAN', title: 'One Cell', game: 'one-cell', detail: '7 floors' },
+  { season: 'turboranger', label: '03   TURBORANGER', title: 'Notebook Rally', game: 'notebook-rally', detail: '6 tracks' },
+  { season: 'megaranger', label: '04   MEGARANGER', title: 'Fatal Error', game: 'fatal-error', detail: 'Survival' },
+  { season: 'gogofive', label: '05   GOGOFIVE', title: 'Dispatch 55', game: 'dispatch-55', detail: 'Rescue' }
 ];
 function cartridges() {
   const done = finished();
@@ -154,9 +156,9 @@ function placeArcade(cabinet, games, place, high, S, shine) {
     draw(penFor(plain, [x0, y0], k)); const g = penFor(pic, [x0, y0], k), all = () => g.drawImage(plain, x0, y0, plain.width / k, plain.height / k); all(); g.save(); shine(g); g.restore(); g.globalCompositeOperation = 'destination-in'; all(); g.globalCompositeOperation = 'source-over'; bright?.(g); return [pic, x0, y0, pic.width / k, pic.height / k];
   }, [body] = lit(S * dpr(), g => { paintCabinet(g, stage); paintShoes(g, games); }, g => paintLamps(g, stage));
   hidden(body).className = 'cr-body'; body.style.cssText = `left:${x0}px;top:${ARCADE.tall + y0}px;width:${x1 - x0}px;height:${y1 - y0}px`;
-  const crt = hidden(make('canvas', 'cr-crt')), bioman = games.some(cart => cart.game === 'one-cell'), rally = games.some(cart => cart.game === 'notebook-rally'); crt.width = 2 * GLASS.w; crt.height = 2 * GLASS.h; crt.style.cssText = `left:${screen.x}px;top:${ARCADE.tall + screen.y}px;rotate:${screen.a}rad`;
-  const g = crt.getContext('2d'); g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; paintAttract(g, 0, bioman, rally); play.append(body, crt);
-  room.lit = lit; room.demo = { g, bioman, rally, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
+  const crt = hidden(make('canvas', 'cr-crt')); crt.width = 2 * GLASS.w; crt.height = 2 * GLASS.h; crt.style.cssText = `left:${screen.x}px;top:${ARCADE.tall + screen.y}px;rotate:${screen.a}rad`;
+  const g = crt.getContext('2d'); g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; paintAttract(g, 0, games); play.append(body, crt);
+  room.lit = lit; room.demo = { g, games, seconds: 0, left: cabinet.x * S, right: (cabinet.x + cabinet.w) * S };
   if ((cabinet.x + cabinet.w) * S > innerWidth) {
     const sign = press('cr-sign', 'Arcade, go to the cabinet beside the sofa', () => { play.focus({ preventScroll: true }); play.scrollIntoView({ behavior: still() ? 'instant' : 'smooth', block: 'nearest', inline: 'center' }); });
     sign.textContent = 'Arcade →'; room.table.append(sign);

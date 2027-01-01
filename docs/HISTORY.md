@@ -4,6 +4,14 @@ Nothing in this file is a rule. It keeps what `docs/DESIGN.md` used to hold: rep
 
 ## Decision log
 
+- 2026-12-31 — Dispatch 55 links facilities, chain reactions, paired crews and the volcanic evacuation across one shift.
+
+- 2026-12-31 — GoGoFive closes the cabinet lineup with Dispatch 55. Manage the five crews from the miniature city in the hangar. The advanced sample now starts at Timeranger.
+
+- 2026-12-31 — The Glitch takes over CD Player, Mines, Defrag and Solitaire. Interrupting them costs window cover. Later takeovers pair programs.
+
+- 2026-12-31 — Add Fatal Error after Megaranger. The crew’s fourth cartridge turns the desktop from End Task into an endless boss fight scored by uptime. The advanced sample opens at Gingaman for testing all four games.
+
 - 2026-12-30 — Add Notebook Rally to the optional crew cabinet after Turboranger. Six one-lap notebook time trials with a local ghost.
 - 2026-12-30 — Give Notebook Rally a motor club course book, playable corner practice, spring-loaded racing lines and revised times across all six pages.
 

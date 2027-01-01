@@ -167,11 +167,54 @@ export function paintCabinet(g, stage) { paintFoot(g, stage); paintSet(g, stage)
 export const LOOSE = [1, 0.72, 0.46, 0.34, 0.26];
 
 // What the television shows while nobody plays: tiny previews of the cartridges in the box, no game or save loaded.
-export function paintAttract(g, seconds, bioman, rally) {
-  const t = seconds % ((bioman ? 10 : 4) + (rally ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
+export function paintAttract(g, seconds, games) {
+  const [bioman, rally, fatal, dispatch] = ['one-cell', 'notebook-rally', 'fatal-error', 'dispatch-55'].map(name => games.some(cart => cart.game === name));
+  const start = (bioman ? 10 : 4) + (rally ? 5 : 0);
+  const bay = start + (fatal ? 5 : 0);
+  const t = seconds % (bay + (dispatch ? 5 : 0)), mint = '#8efbc9', amber = '#ffce78';
+  const glitch = fatal && t >= start;
   const cell = bioman && t < 6, lap = rally && t >= (bioman ? 10 : 4);
   g.fillStyle = cell ? '#0b2929' : '#122536'; g.fillRect(0,0,94,56);
-  if (lap) {
+  if (dispatch && t >= bay) {
+    // A rig crosses the river and the last red pin goes ice blue.
+    const u = Math.min(1, (t - bay) / 3.6);
+    const dot = (x,y,w,h,c) => { g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+    dot(0,0,94,56,'#05122d');dot(0,23,94,7,'#146492');
+    for (let i=0;i<5;i++) {
+      const x=6+i*18;
+      dot(x,14,2,30,'#488395');
+      for (const y of [17,44]) {
+        dot(x-6,y,16,2,'#579bb2');
+        for(let j=0;j<3;j++){
+          const h=6+(j*7+i*3)%8;
+          dot(x-5+j*5,y-h,4,h,'#216085');
+          dot(x-4+j*5,y-h+2,2,2,'#fee492');
+        }
+      }
+    }
+    dot(0,17,94,1,'#5f8fb4');dot(0,44,94,1,'#5f8fb4');
+    const pin=u<1?'#ff412b':'#7dffff';
+    dot(60,4,2,14,pin);dot(58,3,6,5,pin);
+    const x=Math.min(60,6+u*81),y=44-Math.max(0,u*81-54);
+    dot(x-5,y-5,11,6,'#ff4623');dot(x-1,y-7,4,2,'#fffb92');
+  } else if (glitch) {
+    // The Glitch sprays pixels at the courier. One error catches a salvo.
+    const u = t - start, x = 47 + 23*Math.sin(2*u), hero = 46 + 32*Math.cos(2.7*u);
+    const dot = (x,y,w,h,c) => { g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+    dot(0,0,94,56,'#075f67'); dot(0,51,94,5,'#d4cdad');dot(1,52,13,3,'#245994');
+    for (const side of [-1,1]) {
+      const a=37+side*23+Math.sin(u*2)*6;
+      dot(a,28,21,12,'#e3dabe');dot(a+1,29,19,3,'#231d7f');dot(a+3,34,4,4,'#d13739');
+    }
+    for(let j=0;j<9;j++){
+      const v=(u*1.2+j%2*.5)%1, px=x+(j-4)*11*v;
+      if(v>.4&&Math.abs(Math.abs(px-47-6*Math.sin(u*2))-23)<12)continue;
+      dot(px,17+34*v,2,2,j%2?amber:'#ff5697');
+    }
+    dot(x-9,3,18,14,'#9d79da');dot(x-8,5,16,9,'#180933');
+    for(const side of [-1,1])dot(x-2+side*4,8,4,3,'#ff4972');
+    dot(hero-3,42,7,8,'#e84946');dot(hero,44,5,2,mint);
+  } else if (lap) {
     box(g,2,1,90,54,2,'#fde9b6',null);
     for(let y=6;y<56;y+=7) line(g,[[2,y],[92,y]],'#7fabc3',.55);
     line(g,[[10,1],[10,55]],'#c87561',.9);
@@ -228,7 +271,7 @@ export function paintAttract(g, seconds, bioman, rally) {
       d-=len;
     }
   }
-  g.font='10px "Share Tech Mono",monospace'; g.fillStyle=lap?'#172a46':'#fff4c5'; g.fillText(lap?'03':cell?'02':'01',5,12);
+  g.font='10px "Share Tech Mono",monospace'; g.fillStyle=lap&&!glitch?'#172a46':'#fff4c5'; g.fillText(glitch?'04':lap?'03':cell?'02':'01',5,12);
   poly(g,[[0,0],[41,0],[7,56],[0,56]],'#fffae410');
   for(let y=1;y<56;y+=2) { g.fillStyle='#00000028'; g.fillRect(0,y,94,.65); }
 }
