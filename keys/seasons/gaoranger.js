@@ -8,8 +8,8 @@
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
   const { tau, rise, noise, line, poly, disc, fade, glow, theatre, frac, rgba, light, deep, space, model } = root.SentaiKeyTurnKit.canvas;
   const { aim, farPoint, face: flat, seg } = space;
-  const { mats, lamps, loft, lathe: lathe0, ball: ball0, tube: tube0, plate: plate0, block: block0, join, move, mirror, over, texture, faces: facesOf, paint, robotRig, robotLook, robot, solidsOf, turn, beams, vec, drawing, sheet, puff, billow } = model;
-  const { sin, cos, PI, min, max, floor, hypot, abs, atan2, pow, sqrt, round } = Math;
+  const { mats, lamps, loft, lathe: lathe0, ball: ball0, tube: tube0, plate: plate0, block: block0, join, move, mirror, over, texture, faces: facesOf, paint, robotRig, robotLook, robot, solidsOf, turn, beams, vec, drawing, sheet } = model;
+  const { sin, cos, PI, min, max, floor, hypot, abs, atan2, pow, sqrt, round, ceil } = Math;
   const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
   const white = '#ffffff', black = '#000000', sides = [-1, 1], gold = '#ffd27a', ember = '#ffb050';
   const ACT2 = 50, ACT3 = 118, END = 186, RS = 1.6;
@@ -57,11 +57,11 @@
     flush();
   }
 
-  // ---- The season key: the spell flame on an eight-point star. y runs up from the tip of the blade, its front at -z. ----
+  // ---- The season key: the lion in its sunburst mane. y runs up from the tip of the blade, its front at -z. ----
   const KEYH = 545, outline = pts => pts.map(([x, y]) => [x - 120, KEYH - y]).reverse();
   const keyArt = lazy(() => drawing(root.SentaiKeys.renderKey('gaoranger', 'after'), 480, 1090));
-  // Its solid, part by part with real depth: the star is 32 deep, the collar 26, the blade 16; the star's inner field lies
-  // sunk behind its rim and the flame stands out of it, so it is a key from every side and not a picture.
+  // Its solid, part by part with real depth: the mane is 32 deep, the collar 26, the blade 16; the red field lies
+  // sunk behind its rim and the lion stands out of it, so it is a key from every side and not a picture.
   const BOWZ = 16, BLADEZ = 8;
   const keyMesh = lazy(() => {
     const st = mats.metal('#d2d7dc', { metal: 0.5 }), brass = mats.metal('#eab845', { metal: 0.55 }), dark = mats.metal('#6d7478'), red = mats.paint('#a54437'), au = mats.metal('#edc655', { metal: 0.4 }), bev = LITE ? 0 : 2.4;
@@ -79,7 +79,7 @@
       if (v.length > 2) F.push({ ...f, v, ns: undefined });
     } return { V, F };
   }
-  // The drawing in two strips, one for the depth of the star and one for that of the blade.
+  // The drawing in two strips, one for the depth of the mane and one for that of the blade.
   const strips = new Map();
   function strip(y0, y1) {
     const id = y0 + ':' + y1, pic = keyArt(), h = pic.height, sy = (KEYH - y1) / KEYH * h, sh = (y1 - y0) / KEYH * h; let t = strips.get(id); if (t) return t;
@@ -110,7 +110,7 @@
   const LAKE = [-640, 90, 470, 380], PEAK = [860, 560], lakeD = (x, z) => hypot((x - LAKE[0]) / LAKE[2], (z - LAKE[1]) / LAKE[3]);
   const BROW = -rim(0) + 40, HEADAT = [0, 0, BROW + 74], ROCK = [470, 128, -1420], GROVE = [690, 0, -420];
   const top = (x, z) => { const [a, r] = polarOf(x, z), e = r / rim(a); return 60 * soft(0.95, 0.4, e) * (0.6 + 0.4 * sin(x / 310 + 1) * cos(z / 270)) * soft(1.05, 1.7, lakeD(x, z)) * soft(0, 500, z - BROW) - 26 * soft(0.93, 1, e); };
-  const GREEN = ['#4f9a48', '#58a44c', '#479048', '#62aa50', '#4c964e'].map(c => mats.matte(c, { rim: 0.06 })), EARTH = ['#a8785a', '#8e6450', '#b88a66', '#7c5a4e'].map(c => mats.matte(c, { rim: 0.1 }));
+  const GREEN = ['#418551', '#498958', '#387d54', '#589556', '#48874e'].map(c => mats.matte(c, { rim: 0.06 })), EARTH = ['#b57651', '#80505a', '#ca8a65', '#674152'].map(c => mats.matte(c, { rim: 0.1 }));
   const topM = lazy(() => {
     const na = LITE ? 32 : 48, nr = LITE ? 8 : 12, V = [[0, top(0, 0), 0]], F = [];
     for (let j = 1; j <= nr; j++) for (let i = 0; i < na; i++) { const a = i / na * tau, r = rim(a) * (j / nr) ** 0.82, x = sin(a) * r, z = -cos(a) * r; V.push([x, top(x, z), z]); }
@@ -132,7 +132,6 @@
     const st = ['#a89a92', '#948680', '#b8aaa0', '#84787a'].map(c => mats.matte(c, { rim: 0.12 })), grass = mats.matte('#5ea450'), snow = mats.matte('#f4f6ff'); for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n, m = H > 700 && j > rows * 0.62 && noise(i * 5 + j + seed) > 0.35 ? snow : j === 0 || noise(i * 3 + j * 9 + seed) > 0.86 ? grass : st[floor(noise(i + j * 11 + seed) * 4)]; F.push({ v: [j * n + i, j * n + k, (j + 1) * n + i], m }, { v: [j * n + k, (j + 1) * n + k, (j + 1) * n + i], m }); } F.push({ v: list(n, i => rows * n + i), m: H > 700 ? snow : st[2] }); return outward({ V, F }); };
   const CRAGS = lazy(() => [{ at: [PEAK[0], 0, PEAK[1]], M: crag(400, 860, 70, 1, 13, 9) }, { at: [470, 0, 1010], M: crag(330, 520, 60, 5) }, { at: [-240, 0, 1230], M: crag(420, 640, 60, 9) }, { at: [-960, 0, 960], M: crag(330, 430, 70, 14) }, { at: [ROCK[0], 0, ROCK[2]], M: crag(270, ROCK[1], 196, 21, 13, 3) }]);
   const leafC = ['#3f8a44', '#57a04a', '#2f7848', '#7ab04c'];
-  const crownM = lazy(() => leafC.map((c, k) => { const M = ball0(1, mats.matte(c, { rim: 0.2 }), LITE ? 6 : 9, LITE ? 4 : 6), M2 = ball0(1, mats.matte(tint(c, '#d8d868', 0.22), { rim: 0.2 }), LITE ? 5 : 7, 4), rough = (Q, s) => facet({ V: Q.V.map((v, i) => mul3(v, 0.82 + 0.34 * noise(i * 3 + k * 40 + s))), F: Q.F }); return join(move(rough(M, 0), { scale: [1, 0.62, 1] }), move(rough(M2, 9), { at: [0.42, 0.42, 0.1], scale: [0.62, 0.42, 0.62] }), ...(LITE ? [] : [move(rough(M2, 5), { at: [-0.5, 0.3, -0.25], scale: [0.55, 0.38, 0.55] })])); }));
   const trunkM = lazy(() => join(tube0([[0, -0.3, 0], [0.05, 0.7, 0], [0, 1.4, 0.04]], u => 0.15 - 0.05 * u, LITE ? 4 : 6, mats.matte('#7a5240')), tube0([[0.03, 0.75, 0], [0.4, 1.3, 0.1]], 0.05, 4, mats.matte('#7a5240'))));
   const CLEAR = [[ROCK[0], ROCK[2], 330], [0, BROW, 620], [-640, 90, 640], [GROVE[0], GROVE[2], 235], [-60, -1000, 260], [PEAK[0], PEAK[1], 380], [470, 1010, 300], [-240, 1230, 390], [-960, 960, 320], [480, -830, 240], [-1010, -560, 260], [-800, -420, 240]];
   const WOODS = lazy(() => { const o = []; for (let i = 0; o.length < (LITE ? 46 : 84) && i < 1500; i++) { const a = noise(i * 3 + 1) * tau, r = rim(a) * 0.93 * sqrt(noise(i * 7 + 2)), x = sin(a) * r, z = -cos(a) * r; if (CLEAR.some(q => hypot(q[0] - x, q[1] - z) < q[2]) || abs(x - riverX(z)) < 120 && z < 0 || o.some(t => hypot(t.x - x, t.z - z) < 130)) continue; o.push({ x, z, y: top(x, z), s: 105 + 70 * noise(i * 11), k: i % 4, n: i }); }
@@ -143,8 +142,181 @@
   const riverX = z => { const u = unit((z - (LAKE[1] - 330)) / (HEADAT[2] - LAKE[1] + 330)); return lerp(LAKE[0] + 60, 0, u * u * (3 - 2 * u)) + 60 * sin(u * 7) * sin(PI * u); };
   const RIVER = lazy(() => { const L = [], R = [], n = 18, z0 = LAKE[1] - 330, z1 = HEADAT[2] + 40; for (let i = 0; i <= n; i++) { const z = lerp(z0, z1, i / n), x = riverX(z), w = 62 + 12 * sin(i); L.push([x - w, top(x - w, z) + 5, z]); R.push([x + w, top(x + w, z) + 5, z]); } return { L, R }; });
 
+  // Paint for Animarium. All the grain and brush marks live on the island, so
+  // the same rocks and trees turn up again under the water and in the dive.
+  const rng = seed => () => noise(++seed);
+  function dab(c, x, y, w, h, angle, col) {
+    c.fillStyle = col; c.beginPath(); c.ellipse(x, y, w, h, angle, 0, tau); c.fill();
+  }
+  function wash(c, x, y, w, h, col) {
+    c.save(); c.translate(x, y); c.scale(w, h);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, col); g.addColorStop(1, col.slice(0, 7) + '00');
+    c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+  }
+  // A transparent glaze on the lit triangles. Use their actual corners, in
+  // paint order, and only sample the little rectangle the triangle needs.
+  function glaze(chips, mesh, picture, uv, strength, least) {
+    for (const face of chips) {
+      if (face.n !== 3 || face.f.v.length !== 3) continue;
+      const [x, y, r, b] = face.box, size = max(r - x, b - y);
+      if (size < least || size > 2300 || x > seen.x1 || r < seen.x0 || y > seen.y1 || b < seen.y0) continue;
+      const a = strength * rise(size, least, least * 2) * (1 - rise(size, 1300, 2300));
+      face.det = { draw(c) {
+        const p = face.line(), [A, B, C] = p;
+        if (abs(space.area(p)) < 48) return;
+        const [u, v, w] = face.f.v.map(i => uv(mesh.V[i], face.f.n));
+        const ux = v[0] - u[0], uy = v[1] - u[1], vx = w[0] - u[0], vy = w[1] - u[1];
+        const det = ux * vy - uy * vx;
+        if (abs(det) < 0.4) return;
+        const dx = B[0] - A[0], dy = B[1] - A[1], ex = C[0] - A[0], ey = C[1] - A[1];
+        const xx = (dx * vy - ex * uy) / det, xy = (dy * vy - ey * uy) / det;
+        const yx = (ex * ux - dx * vx) / det, yy = (ey * ux - dy * vx) / det;
+        const sx = floor(min(u[0], v[0], w[0])) - 1, sy = floor(min(u[1], v[1], w[1])) - 1;
+        const sw = 2 + max(u[0], v[0], w[0]) - sx, sh = 2 + max(u[1], v[1], w[1]) - sy;
+        c.save(); c.globalAlpha *= a;
+        c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.lineTo(...C); c.closePath(); c.clip();
+        c.transform(xx, xy, yx, yy, A[0], A[1]);
+        c.drawImage(picture, sx, sy, sw, sh, sx - u[0], sy - u[1], sw, sh);
+        c.restore();
+      } };
+    }
+    return chips;
+  }
+  // Measured from the same centre as the actual grove, river and shrine.
+  const turfSize = LITE ? 768 : 1280, turfUV = ([x, y, z]) => [(x + 2200) * turfSize / 4400, (z + 2200) * turfSize / 4400];
+  const turf = lazy(() => texture(turfSize, turfSize, c => {
+    const r = rng(181);
+    c.scale(turfSize / 4400, turfSize / 4400); c.translate(2200, 2200);
+    c.fillStyle = fade(c, -1550, -1900, 800, 1100, '#d0de5a8a', '#5bad46ab', '#027a60b5', '#004e49cc');
+    c.fillRect(-2200, -2200, 4400, 4400);
+    for (const t of WOODS()) {
+      const { x, z, s } = t;
+      wash(c, x + s * 0.8, z + s, s * 2.9, s * 2.5, '#002d35c0');
+      wash(c, x, z, s * 0.7, s * 0.6, '#002220fa');
+      line(c, [[x, z], [x + 1.6 * s, z + 1.9 * s]], '#002e3966', 0.19 * s);
+    }
+    for (const [x, z, w] of [[0, BROW + 70, 164], [470, -1420, 340], [860, 560, 610], [-640, 90, 620]]) {
+      wash(c, x + w * 0.45, z + w * 0.45, w * 2, w * 1.64, '#003e39be');
+      wash(c, x, z, w, w * 0.85, '#00283cf4');
+    }
+    for (let i = 0; i < 950; i++) {
+      const x = r() * 4100 - 2050, y = r() * 4100 - 2050, w = 20 + r() * 95;
+      const col = r() < 0.57 ? '#073f472b' : '#edff702e';
+      for (let j = 0; j < 8; j++) dab(c, x + r() * w, y + r() * w, w * r(), w * 0.16 * r(), -0.45, col);
+    }
+  }));
+  const shale = lazy(() => texture(768, 512, c => {
+    const r = rng(3200);
+    c.fillStyle = fade(c, 0, 0, 0, 480, '#144432af', '#57374762', '#23253c84', '#211a30d0');
+    c.fillRect(0, 0, 768, 512);
+    for (let j = 0; j < 48; j++) {
+      const y = j * 11 - 5, line1 = [];
+      for (let x = -20; x <= 790; x += 10) line1.push([x, y + 2.5 * sin(x / 23) + 5 * sin(x / 84 + y / 92) + r() * 3]);
+      line(c, line1, j % 4 ? '#39243858' : '#191d32ae', 1 + 5 * r());
+      line(c, line1.map(([x, v]) => [x, v + 3]), '#ffc98066', 0.6 + r() * 2);
+    }
+    for (let i = 0; i < 720; i++) {
+      const x = r() * 768, y = r() * 512, w = r() * 24, h = r() ** 2 * 72, slant = (384 - x) * h / 460;
+      poly(c, [[x, y], [x + w, y - 4], [x + w * 0.62 + slant, y + h * 0.72], [x + slant, y + h]], i % 3 ? '#22173348' : '#ffce892c');
+      line(c, [[x, y], [x + slant, y + h]], i % 4 ? '#26203956' : '#ffdda376', r() * 1.9);
+    }
+    // The lip of the island carries a wet, irregular fringe of moss.
+    for (let i = 0; i < 360; i++) {
+      const x = r() * 768, y = 1 + r() * 18, h = 8 + r() ** 3 * 35;
+      line(c, [[x, y], [x + 3, y + h]], '#0d352dd0', r() * 6);
+      for (let j = 0; j < 11; j++) dab(c, x + r() * 16, y + r() ** 2 * h, 1 + r() * 7, 1 + r() * 4, -0.3, ['#1b6142c8', '#438341a0', '#c4d05c88'][j % 3]);
+    }
+  }));
+  const cliffUV = ([x, y, z], n) =>
+    [384 + (abs(n[0]) > abs(n[2]) ? z : x) * 0.16, 2 + max(0, -y - 25) * 0.175 + 34 * rise(-y, 25, 150)];
+  function cliffs(c, P, B) {
+    const m = rootM(), a = faces(c, P, m, { at: OFF }, B);
+    if (a.length) glaze(a, m, shale(), cliffUV, 0.72, LITE ? 37 : 23);
+    return a;
+  }
+
+  // Sunlit crowns, deep undersides, exposed boughs and hanging vines. Each
+  // tree still has its own trunk and follows the wind and the heart's call.
+  const crowns = list(4, k => lazy(() => texture(384, 344, c => {
+    const r = rng(498 + k * 269), bright = ['#c3de63', '#ffdb65', '#a2d77a', '#dee76a'][k];
+    for (let i = -3; i <= 3; i++) {
+      const x = 190 + i * 44, y = 128 + 28 * r();
+      line(c, [[192, 270], [188 + i * 16, 208], [x, y]], '#3b2b33', 11);
+      line(c, [[187, 265], [184 + i * 16, 206], [x, y]], '#956344', 3);
+      for (let j = 0; j < 4; j++) {
+        const a = x + 36 * (r() - 0.5), end = 187 + r() ** 2 * 124;
+        c.strokeStyle = '#184938'; c.lineWidth = 1.3 + r(); c.beginPath(); c.moveTo(a, y);
+        c.bezierCurveTo(a - 7, 196, a + 6, end - 38, a, end); c.stroke();
+        for (let u = y; u < end; u += 7 + 8 * r()) dab(c, a - 3 + 7 * r(), u, 2, 4.5, r() - 0.5, r() < 0.3 ? bright : '#387545');
+      }
+    }
+    for (let j = 0; j < 48; j++) {
+      const a = j * 2.4, t = sqrt(r()), f = j / 48;
+      const x = 188 + t * 132 * cos(a), y = 163 - f * 92 + t * 42 * sin(a) + abs(x - 192) * 0.29;
+      const w = 27 + r() * 30, lo = tint('#073033', '#237044', f), hi = tint('#287648', bright, f);
+      dab(c, x, y, w, w * 0.58, -0.12, fade(c, x - 10, y - w * 0.62, x + 5, y + w * 0.3, hi, lo));
+      for (let i = 0; i < 67; i++) {
+        const an = r() * tau, d = sqrt(r()), dx = w * cos(an) * d, dy = w * sin(an) * 0.62 * d, lit = unit(0.42 - dy / w - dx / (3 * w) + 0.42 * (r() - 0.5));
+        const col = tint(lo, hi, lit), l = 1 + r() * 8;
+        dab(c, x + dx, y + dy, l, l * 0.54, r() - 0.7, col);
+        dab(c, x + dx - 3, y + dy - 2, l * 0.75, 1.5, -0.48, i % 8 ? col : tint(col, '#fff7a6', 0.48));
+      }
+    }
+  })));
+  function canopy(items, c, P, t, at, sway) {
+    const centre = add(at, [0, t.s * 1.62, sway * t.s]), p = P.proj(centre);
+    if (!p || p[2] < 45) return;
+    const k = t.s * P.f / p[2], x = p[0], y = p[1];
+    if (abs(x) > seen.x1 + 1.4 * k || abs(y) > seen.y1 + 1.58 * k) return;
+    items.push({ d: away(P, centre) - t.s * 0.25, draw() {
+      c.save(); c.translate(x, y); c.rotate(0.03 * sin(t.n) + sway * 0.32);
+      c.globalAlpha *= rise(p[2], 45, 110);
+      c.drawImage(crowns[t.k](), -1.23 * k, -0.93 * k, 2.46 * k, 2.2 * k); c.restore();
+    } });
+  }
+  const groundClumps = list(3, k => lazy(() => texture(196, 96, c => {
+    const r = rng(570 + k * 25);
+    wash(c, 96, 78, 96, 18, '#092f2bbd');
+    for (let i = 0; i < 125; i++) {
+      const t = r() * 2 - 1, x = 97 + 79 * t, y = 76 + r() * 6, h = (8 + r() ** 2 * 67) * (1 - 0.85 * abs(t));
+      const wind = 14 * (r() - 0.5) + t * 19, col = tint('#0a5340', '#e7ee63', (0.18 + 0.74 * r()) * (1 - h / 120));
+      poly(c, [[x - 2, y], [x + wind * 0.26, y - h * 0.7], [x + wind, y - h], [x + 3, y]], col);
+      if (i % 12 === 0) {
+        const petal = ['#ffe69b', '#ff9578', '#fff9ea'][k];
+        for (let j = 0; j < 5; j++) dab(c, x + wind + cos(j * 1.26) * 3, y - h + sin(j * 1.26) * 2, 2.8, 1.9, j, petal);
+        disc(c, x + wind, y - h, 1.8, '#d9762a');
+      }
+    }
+  })));
+  const brush = lazy(() => {
+    const r = rng(6812), bank = [];
+    for (let i = 0; i < 540; i++) {
+      const x = r() * 3600 - 1800, z = r() * 3800 - 2000;
+      if (lakeD(x,z) < 1.05 || (z < -175 && abs(riverX(z) - x) < 92) || hypot(x,z) > rim(atan2(x,-z)) * 0.96) continue;
+      bank.push({x, z, y: top(x,z), s: 28 + 55 * r(), k: i % 3, n: i});
+    }
+    return bank;
+  });
+  function undergrowth(items, c, P, T) {
+    for (const t of brush()) {
+      const at = I([t.x, t.y, t.z]), p = P.proj(at);
+      if (!p || p[2] < 75 || p[2] > 2150) continue;
+      const s = t.s * P.f / p[2];
+      if (abs(p[0]) > seen.x1 + s || abs(p[1]) > seen.y1 + s) continue;
+      const a = rise(p[2], 75, 210) * (1 - rise(p[2], 1340, 2150));
+      items.push({ d: away(P, at), draw() {
+        c.save(); c.globalAlpha *= a; c.translate(p[0], p[1]);
+        c.rotate(0.063 * sin(T * 1.6 + t.n) + 0.32 * swell(T, t.x, t.z));
+        c.drawImage(groundClumps[t.k](), -s, -s * 0.8, s * 2, s); c.restore();
+      } });
+    }
+  }
+  LATER.push(...crowns, ...groundClumps, brush, turf, shale);
+
+
   // ---- The stone lion: a carved head with a lock in its crown. Its mouth is the island's spring. ----
-  const stoneTex = k => mats.matte(['#b0a698', '#9a9084', '#c4baa8', '#857a72'][k], { rim: 0.14 });
+  const stoneTex = k => mats.matte(['#b99b74', '#93745a', '#dfbb80', '#655154'][k], { rim: 0.14 });
   const stoneM = lazy(() => {
     const s0 = stoneTex(0), s1 = stoneTex(1), s2 = stoneTex(2), s3 = stoneTex(3), n = LITE ? 9 : 13;
     return join(facet(along([[-90, 118, 110, 122, 3], [10, 112, 108, 124, 3], [44, 92, 86, 130, 3]], 14, 3, s1)), ...list(n, i => { const a = (i / (n - 1) - 0.5) * tau * 0.8; return move(petal(98, 27, 20, i % 2 ? s0 : s3, s2), { at: [sin(a) * 78, 128 + cos(a) * 80, -20 + 9 * (i % 2)], turn: [0.25, 0, -a] }); }),
@@ -153,12 +325,213 @@
   });
   const jawM = lazy(() => join(facet(move(block0(104, 30, 74, stoneTex(0), { bevel: 7 }), { at: [0, -30, -36] })), ...pair(d => CONE(20, 8, stoneTex(2), [d * 38, -2, -62], [0, 0, 0]))));
   const MOUTH = [0, 58, -100], jawDrop = T => 0.02 + 0.52 * rise(T, 8.6, 10.4), lookS = lazy(() => list(9, i => mats.glow(tint('#4a4038', '#ffd060', i / 8))));
+  // Sunburst inlays follow the ridges of the carving and of the living mane.
+  // Everything stays in the face list, including when a paw crosses a tooth.
+  function chasing(chips, stone = false) {
+    for (const f of chips) {
+      if (!f.line || f.box[2] - f.box[0] < 5 || f.box[3] - f.box[1] < 5 || f.det) continue;
+      const size = max(f.box[2] - f.box[0], f.box[3] - f.box[1]);
+      if (size < (LITE ? 22 : 13) || size > 970) continue;
+      const seed = f.f.v[0] * 13 + f.f.v[1];
+      f.det = { draw(c) {
+        const p = f.line(), area = abs(space.area(p)), w = area / size;
+        if (w < 2.5) return;
+        const mid1 = p.reduce((a, v) => [a[0] + v[0] / p.length, a[1] + v[1] / p.length], [0, 0]);
+        const inset = k => p.map(([x, y]) => [lerp(x, mid1[0], k), lerp(y, mid1[1], k)]);
+        const weight = clamp(w * 0.08, 0.6, 3.2);
+        c.save(); c.globalAlpha *= rise(size, 12, 34);
+        if (stone) {
+          const g = fade(c, ...p[0], ...p[1], '#63444457', '#fff2ba2c', '#07332d4d');
+          poly(c, p, g, '#30173053', weight);
+          if (w > 7) {
+            const q = inset(0.16);
+            line(c, q, '#372c3580', weight * 1.3);
+            line(c, inset(0.215), '#fff4b589', weight * 0.6);
+            const r = rng(seed);
+            for (let i = 0; i < min(18, w * 0.5); i++) {
+              const k = i % p.length, v = r(), h = sqrt(r());
+              const x = lerp(mid1[0], lerp(p[k][0], p[(k + 1) % p.length][0], v), h);
+              const y = lerp(mid1[1], lerp(p[k][1], p[(k + 1) % p.length][1], v), h);
+              dab(c, x, y, weight * r(), weight * 0.34, i, i % 3 ? '#212a2a4d' : '#ffefad95');
+            }
+          }
+        } else {
+          poly(c, p, fade(c, ...p[0], ...p[1], '#fffcd556', '#fffad500', '#610f354a'), '#51142658', 0.65);
+          if (p.length === 3 && w > 4) {
+            const [a, b, d] = inset(0.16);
+            poly(c, [a, [lerp(a[0], b[0], 0.28), lerp(a[1], b[1], 0.28)], d], '#fff6ac80');
+            line(c, inset(0.27), '#fffad590', min(1.7, weight));
+          }
+        }
+        c.restore();
+      } };
+    }
+    return chips;
+  }
+
+  function goldwork(c, P, at, wake) {
+    const p = (x, y, z) => P.proj(add(at, [x, y, z]));
+    const k = P.f / away(P, at);
+    const stroke = (pts, col, w) => { if (pts.every(Boolean)) line(c, pts, col, w * k); };
+    const inlay = (pts, col) => {
+      if (!pts.every(Boolean)) return;
+      poly(c, pts, col, '#3a2529', 4.1 * k);
+      poly(c, pts, col, '#e8b857', 1.8 * k);
+    };
+    // Jade channels on the two muzzle blocks, a gold sun above the bridge.
+    for (const d of sides) {
+      const cheek = (x, y) => p(d * x, y, -86.3);
+      const chain = [[10, 99], [37, 99], [54, 106], [54, 123], [36, 123], [30, 116], [38, 109], [46, 110]];
+      const q = chain.map(a => cheek(...a));
+      stroke(q, '#35252b', 6); stroke(q, '#eac16e', 4); stroke(q, '#235453', 2.3);
+      for (let i = 0; i < 3; i++) {
+        const a = cheek(13 + i * 5, 121 - i * 4);
+        if (a) disc(c, ...a.slice(0, 2), 1.5 * k, '#382329');
+      }
+    }
+    inlay([[0, 181], [12, 172], [0, 150], [-12, 172]].map(([x, y]) => p(x, y, -84)), tint('#216260', '#f49228', wake));
+    const sun = p(0, 169, -85);
+    if (sun) disc(c, sun[0], sun[1], k * 4, tint('#edc174', '#fffac2', wake));
+    // Teeth point down to the lip. The same five studs sit under the key.
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 22;
+      inlay([[x - 7, -16], [x, -8], [x + 7, -16], [x, -24]].map(([u, y]) => p(u, y, -75.3)), ['#187169','#286381','#b32c26','#f5e5ba','#2d2e3a'][i + 2]);
+    }
+  }
+  const ledge = lazy(() => texture(440, 440, c => {
+    const r = rng(581);
+    c.translate(220, 220);
+    wash(c, 0, 20, 170, 148, '#34202ee0');
+    for (let i = 0; i < 850; i++) {
+      const a = r() * tau, rad = 208 * sqrt(r()), x = cos(a) * rad, y = sin(a) * rad;
+      dab(c, x, y, 0.5 + r() * 8, 0.7 + r() * 2, -0.2, i % 2 ? '#f9dbaa61' : '#341a393e');
+      if (rad > 175) dab(c, x, y, 4 + r() * 17, 1 + r() * 6, a + PI / 2, i % 4 ? '#27594294' : '#8bb438b0');
+    }
+    for (const rad of [126, 164, 171]) {
+      c.lineWidth = 3; c.strokeStyle = '#352233ad'; c.beginPath(); c.arc(0, 0, rad, 0, tau); c.stroke();
+      c.lineWidth = 1; c.strokeStyle = '#ffe2a1ab'; c.beginPath(); c.arc(0, 0, rad + 2, 0, tau); c.stroke();
+    }
+    for (let i = 0; i < 36; i++) {
+      c.rotate(tau / 36);
+      poly(c, [[-8, 142],[0, 131],[8, 142],[0, 160]], i % 3 ? '#4a343983' : '#e7ab47cb', '#ffdc8aab', 1.4);
+    }
+  }));
+  function summit(items, c, P, B, rock) {
+    const at = I(rock.at), faces1 = faces(c, P, rock.M, { at }, B);
+    const peak = rock.at[0] === ROCK[0] && rock.at[2] === ROCK[2];
+    if (faces1.length) glaze(faces1, rock.M, shale(), ([x,y,z],n) =>
+      [384 + (abs(n[0]) > abs(n[2]) ? z : x) * 0.68, 65 + (1 - y / (peak ? 128 : 870)) * 217], 0.58, LITE ? 28 : 18);
+    const eagle = rock.at[0] === PEAK[0] && rock.at[2] === PEAK[1];
+    if (eagle || peak) for (const f of faces1) if (f.n >= 7 && f.f.n[1] > 0.98 && f.box[2] - f.box[0] > 65) {
+      f.det = { draw(b) {
+        const q = f.line();
+        b.save(); b.beginPath(); for (const p of q) b.lineTo(...p); b.closePath(); b.clip();
+        if (eagle) {
+          const p = P.proj(add(at, [0, 860, 0]));
+          if (p) {
+            const k = P.f / p[2];
+            wash(b, p[0], p[1], k * 62, k * 19, '#302344b8');
+            for (const d of sides) wash(b, p[0] + d * 17 * k, p[1] + 2 * k, k * 16, k * 6, '#271529aa');
+          }
+        } else sheet(b, P, (u, v) => add(at, [(u - 0.5) * 440, 128, (0.5 - v) * 440]), ledge(), { alpha: true, nu: 3, nv: 3 });
+        b.restore();
+      } };
+    }
+    items.push(...faces1);
+  }
+  LATER.push(ledge);
+
   function stoneFaces(items, c, P, B, T) {
-    const at = I(HEADAT), wake = T < 8 ? rise(T, 7.2, 8.6) : 1; items.push(...faces(c, P, stoneM(), { at }, B));
+    const at = I(HEADAT), wake = T < 8 ? rise(T, 7.2, 8.6) : 1; items.push(...chasing(faces(c, P, stoneM(), { at }, B), true));
+    const angle = (at[2] - P.pos[2]) / away(P, at);
+    if (angle > 0.42 && away(P, at) < 3400) items.push({ d: away(P, add(at, [0, 145, -106])) - 35, draw() {
+      c.save(); c.globalAlpha *= rise(angle, 0.42, 0.79) * (1 - rise(away(P, at), 1800, 3400));
+      goldwork(c, P, at, wake); c.restore();
+    } });
     items.push(...faces(c, P, jawM(), { at: add(at, [0, 82, -28]), R: turn(-jawDrop(T), 0, 0) }, B));
     const m = add(at, [0, 78, -82]); if (P.pos[2] < at[2] - 40) items.push({ d: away(P, m) + 30, draw: () => { const o = jawDrop(T) * 62; flat(c, P, [[-46, 90, -50], [46, 90, -50], [44, 78 - o, -52], [-44, 78 - o, -52]].map(p => add(at, p)), '#1a1210'); } });
-    for (const d of sides) { const p = add(at, [d * 46, 160, -70]); if (P.pos[2] < at[2]) items.push({ d: away(P, p) - 34, draw: () => { flat(c, P, [[-20, 3], [0, 11], [20, 6 * 1], [16, -7], [-14, -8]].map(([x, y]) => add(p, [d * x, y, -2 + abs(x) * 0.3])), tint('#3a322c', '#ffcf5a', wake)); if (wake > 0.05) lay(c, () => spot(c, P, add(p, [0, 0, -8]), 80, ember, 0.6 * wake)); } }); }
+    for (const d of sides) { const p = add(at, [d * 46, 160, -70]); if (P.pos[2] < at[2]) items.push({ d: away(P, p) - 34, draw: () => { flat(c, P, [[-20, 3], [0, 11], [20, 6 * 1], [16, -7], [-14, -8]].map(([x, y]) => add(p, [d * x, y, -2 + abs(x) * 0.3])), tint('#153437', '#ffda62', wake), '#452837', 2.2 * P.f / away(P, p)); if (wake > 0.05) lay(c, () => spot(c, P, add(p, [0, 0, -8]), 64, ember, 0.56 * wake)); } }); }
   }
+
+  // Paint the lake in its own plane. The bank, foam and surface glints
+  // have the same depth as the swimming shark. One small, bounded clip.
+  function lagoon(c, P, T, edge) {
+    if (away(P, I([LAKE[0], 4, LAKE[1]])) > 2600) return;
+    const path = onStage(edge);
+    if (path.length < 3) return;
+    c.save(); c.beginPath(); for (const p of path) c.lineTo(...p); c.closePath(); c.clip();
+    const center = P.proj(I([LAKE[0], 4, LAKE[1]]));
+    if (center && center[2] > 60) wash(c, center[0], center[1], 390 * P.f / center[2], 176 * P.f / center[2], '#075997ac');
+    for (let i = 0; i < some(230); i++) {
+      const a = noise(i + 2) * tau, d = sqrt(noise(i + 74));
+      const p = P.proj(I([LAKE[0] + cos(a) * d * 470 + 4 * sin(i + T), 4, LAKE[1] + sin(a) * d * 380]));
+      if (!p || p[2] < 50 || abs(p[0]) > seen.x1 + 150 || abs(p[1]) > seen.y1) continue;
+      const k = P.f / p[2], w = 0.5 + 0.44 * sin(i + T * 2);
+      dab(c, p[0], p[1], (3 + noise(i) * 31) * k, 0.72 * k, -0.03, i % 3 ? rgba('#f1ffde', w * 0.75) : '#0d4c835c');
+    }
+    line(c, path, '#dbfff05e', 17); line(c, path, '#fbffcfca', 4); c.restore();
+  }
+
+  // Threadlike clear streaks between broad curtains of blue. Wrap the
+  // brushwork vertically so a long section can run past the lens.
+  const cascade = lazy(() => texture(512, 640, c => {
+    const r = rng(7351);
+    c.fillStyle = fade(c, 0, 0, 512, 0, '#167aaa9c', '#0e92adb9', '#36ccc8ab', '#167aaa9c');
+    c.fillRect(0,0,512,640);
+    for (let i = 0; i < 370; i++) {
+      const x = 3 + r() * 506, y = r() * 640, l = 18 + r() ** 2 * 520, w = 0.55 + r() ** 3 * 5.2;
+      const col = ['#2cc5e2b2', '#0b5b945c', '#f9ffffd1', '#92efffb3', '#28679c8e'][i % 5];
+      for (const yy of [y, y - 640]) {
+        c.strokeStyle = fade(c, x, yy, x, yy + l, col.slice(0,7) + '00', col, col.slice(0,7) + '00');
+        c.lineWidth = w; c.beginPath(); c.moveTo(x, yy);
+        c.bezierCurveTo(x + 1, yy + 0.3 * l, x - 5, yy + 0.8 * l, x, yy + l); c.stroke();
+      }
+    }
+    for (let i = 0; i < 950; i++) {
+      const x = r() * 512, y = r() * 640, a = 0.2 + 1.56 * r();
+      dab(c, x, y, a, a * (1.28 + r() ** 2 * 9), 0, '#f2fffea3');
+    }
+  }));
+  function veilWater(c, P, O, T, X, Y) {
+    const p = P.proj(O);
+    if (!p) return;
+    const k = P.f / p[2], w = k * 506, h = k * 858;
+    c.save(); c.globalAlpha = 0.84;
+    for (let i = -3; i < 3; i++) {
+      const x = p[0] + w * i;
+      if (x > X || x + w < -X) continue;
+      const y = p[1] + h * frac(T * (0.84 + 0.13 * noise(i)) + noise(i * 3));
+      for (let j = y - ceil((y + Y) / h) * h; j < Y; j += h) c.drawImage(cascade(), x, j, w, h);
+    }
+    c.restore();
+    wash(c, p[0], p[1], X * 1.12, Y, '#024e8275');
+  }
+  const droplet = lazy(() => texture(48, 48, c => {
+    const g = c.createRadialGradient(20, 22, 3, 24, 24, 21);
+    for (const [pos, col] of [[0,'#91eaff50'],[0.64,'#86c9f088'],[0.93,'#f3fffedd'],[1,'#ffffff00']]) g.addColorStop(pos, col);
+    disc(c, 24, 24, 22, g);
+    dab(c, 15, 13, 7, 3.8, -0.63, '#ffffffed'); dab(c, 32, 34, 4, 2.6, -0.6, '#edfffc');
+  }));
+  // Keep the centre of the spray open to see the expression on each face.
+  function surf(c, P, at, age, radius, T) {
+    const a = rise(age, -0.1, 0.13) * (1 - rise(age, 0.29, 1.04));
+    if (!a) return;
+    const p = P.proj(at); if (!p) return;
+    const k = P.f / p[2], r = radius * k;
+    c.save(); c.translate(p[0], p[1]); c.globalAlpha *= a;
+    for (let i = 0; i < some(68, 0.68); i++) {
+      const t = i * 2.4 + age * 0.07, u = (0.85 + noise(i) * 0.36) * r;
+      const l = r * (0.22 + 0.59 * noise(i * 7)) * (0.6 + age), width = 0.025 + noise(i * 5) * 0.11;
+      const pt = (d, a) => [d * cos(a), d * sin(a)];
+      const pts = [pt(u, t), pt(u + l * 0.52, t + 0.05), pt(u + l, t - 0.01), pt(u + l * 0.48, t + width), pt(u * 0.91, t + width)];
+      poly(c, pts, i % 2 ? '#d9ffff95' : '#49bde37c');
+      line(c, pts.slice(0,3), '#f8ffffbf', k * (1.3 + noise(i) * 2));
+      const [x,y] = pt(u + l * 1.18, t);
+      disc(c, x, y, (1.6 + 2.7 * sin(T + i) ** 2) * k, '#e7ffffdd');
+    }
+    c.restore();
+  }
+  LATER.push(cascade, droplet);
 
   // ---- Water that falls off the edge. lip: where it leaves; dir: outward; lag: 0 falls, 1 streams upward as the island drops away. ----
   function fall(c, P, lip, dir, w, len, T, { lag = 0, a = 1, spread = 1.4, n = LITE ? 5 : 8, push = 30 } = {}) {
@@ -166,7 +539,12 @@
     const g0 = P.proj(at(0, 0)), g1 = P.proj(at(0, len)) || P.proj(at(0, len * 0.5)); if (!g0 && !g1) return; const A = g0 || [g1[0], g1[1] - 900], Z = g1 || [A[0], A[1] + 900], y1 = abs(Z[1] - A[1]) < 4 ? A[1] + 4 : Z[1];
     for (let i = 0; i < n; i++) {
       const x0 = ((i + 0.02) / n - 0.5) * w, x1 = ((i + 0.98) / n - 0.5) * w, L = [], R = []; for (let k = 0; k <= K; k++) { const s = (k / K) ** 1.5 * len * (0.82 + 0.18 * noise(i * 3)), wv = w * 0.05 * sin(s / 130 - T * 2.2 + i * 2) * min(1, s / 200), p = P.proj(at(x0 + wv, s)), q = P.proj(at(x1 + wv, s)); if (p && q) { L.push([p[0], p[1]]); R.push([q[0], q[1]]); } }
-      if (L.length < 2) continue; const c0 = i % 3 === 1 ? '#bfe2f4' : i % 3 ? '#e4f4fc' : '#d2ecf8', g = c.createLinearGradient(A[0], A[1], A[0], y1); g.addColorStop(0, rgba(c0, 0.92 * a)); g.addColorStop(0.55, rgba(c0, 0.6 * a)); g.addColorStop(1, rgba(c0, 0)); poly(c, [...L, ...R.reverse()], g);
+      if (L.length < 2) continue; const c0 = i % 3 === 1 ? '#37b6da' : i % 3 ? '#edffff' : '#7ae4ed', g = c.createLinearGradient(A[0], A[1], A[0], y1); g.addColorStop(0, rgba(c0, 0.92 * a)); g.addColorStop(0.55, rgba(c0, 0.6 * a)); g.addColorStop(1, rgba(c0, 0)); poly(c, [...L, ...R.reverse()], g);
+      if (len > 40 && L.length > 3 && push > 2) {
+        const k = clamp(w * P.f / max(120, away(P, lip)) / n, 0.8, 25);
+        line(c, L, rgba(white, 0.58 * a), 0.23 * k);
+        line(c, R, rgba('#f9ffff', 0.29 * a), 0.32 * k);
+      }
     }
     c.beginPath(); for (let i = 0; i < some(64); i++) { const u = frac(noise(i * 3) + T * (0.32 + 0.16 * noise(i))), s = u * u * len, x = (noise(i * 7) - 0.5) * w * 0.96, p = P.proj(at(x, s)), q = P.proj(at(x, s + 30 + 170 * u)); if (p && q) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } } c.strokeStyle = rgba(white, 0.62 * a); c.lineWidth = clamp(3.4 * P.f / max(120, away(P, lip)), 0.8, 9); c.stroke();
   }
@@ -178,22 +556,84 @@
     if ((P.pos[2] < OFF[2] + BROW + 60) === near1 && open > 0 && !dry) fall(c, P, I(add(HEADAT, MOUTH)), [0, 0, -1], 74, (T > 167.2 ? 3300 : T > 112.2 ? 2500 : 1700) * open, T, { lag, spread: 2.6, push: 44 });
   }
 
+  // The same three banks seen at different distances. The light breaks on
+  // the left edges. Quiet, long streaks above the peaks leave room for faces.
+  const banks = list(3, i => lazy(() => texture(512, 288, c => {
+    const r = rng(732 + i * 55);
+    wash(c, 256, 164, 256, 118, '#7174aebe');
+    for (let j = 0; j < 35; j++) {
+      const x = 76 + r() * 360, y = 75 + 76 * (j / 35) + 61 * abs(x - 256) / 180;
+      const w = 18 + r() * 56, h = 0.93 * w, k = j / 35;
+      const shadow = tint('#ae9cc4', '#7a88b3', k), sun = tint('#fffeee', '#ffcaac', k);
+      const g = fade(c, x - w / 3, y - h, x + w * 0.28, y + h * 0.75, sun, '#f8d4ca', shadow, shadow);
+      dab(c, x, y, w, h, 0, g);
+      for (let u = 0; u < 24; u++) {
+        const a = r() * PI + PI, rad = r() * w * 0.26;
+        const cx = x + cos(a) * w * 0.84, cy = y + sin(a) * h * 0.82;
+        dab(c, cx, cy, rad, rad, 0, fade(c, cx, cy - rad, cx, cy + rad, rgba(sun, 0.88), '#f7d7d282', '#fad6c700'));
+      }
+    }
+    for (let j = 0; j < 84; j++) {
+      const x = 55 + r() * 405, y = 180 + r() * 56;
+      dab(c, x, y, 12 + 54 * r(), r() * 7, -0.05, '#f1d4d14b');
+    }
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = fade(c, 0, 124, 0, 257, white, '#ffffffde', '#ffffff46', '#ffffff00');
+    c.fillRect(0, 0, 512, 288);
+    c.fillStyle = fade(c, 0, 0, 512, 0, '#ffffff00', white, white, white, '#ffffff00');
+    c.fillRect(0, 0, 512, 288);
+  })));
+  const maresTails = lazy(() => texture(1024, 364, c => {
+    const r = rng(929);
+    for (let i = 0; i < 73; i++) {
+      const x = r() * 1024, y = 349 - 300 * r() ** 2, w = 32 + 180 * r();
+      for (let j = 0; j < 17; j++) {
+        const cx = x + (r() - 0.5) * w, cy = y - r() ** 2 * w * 0.11 - 0.09 * (cx - x);
+        dab(c, cx, cy, r() * w * 0.62, 0.36 + r() * 3.3, -0.09, i % 3 ? '#fff9d821' : '#ffb39b1b');
+      }
+    }
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = fade(c, 0, 0, 1024, 0, '#ffffff00', white, white, white, '#ffffff00'); c.fillRect(0, 0, 1024, 364);
+  }));
+  function skyPaint(c, P, T, X, Y, up) {
+    const h = P.horizon;
+    if (h < -Y - 40 || h > Y + 660) return;
+    const delta = frac(P.yaw * 6 / tau - T * 0.0024) * 820;
+    c.save(); c.globalAlpha *= 0.83;
+    for (let x = -delta - 1640; x < X; x += 820) c.drawImage(maresTails(), x, h - 409, 1060, 406);
+    if (up) {
+      for (let i = 0; i < 13; i++) {
+        const p = farPoint(P, i * tau / 13 + 0.0015 * T, 0.008 + 0.033 * sin(i));
+        if (!p || abs(p[0]) > X + 560) continue;
+        const w = 392 + 300 * noise(i * 7), v = w * (0.23 + noise(i) * 0.15);
+        c.globalAlpha = 0.85; c.drawImage(banks[i % 3](), p[0] - w / 2, p[1] - v * 0.76, w, v);
+      }
+    }
+    c.restore();
+  }
+  LATER.push(maresTails, ...banks);
+
+
   // ---- Sky and clouds. One look for morning above the clouds (up 1), one for the dawn under them (up 0). ----
   const dayAt = T => T < ACT2 ? rise(T, 26, 40) : 1;
-  const skyCols = (T, up) => { const d = dayAt(T), low = ['#26456e', '#6a86a8', '#e8b8a0', '#ffd8a8'].map((c, i) => tint(c, ['#3f7fc4', '#8cbce0', '#ffdcb8', '#fff0d0'][i], d)), high = ['#2a68b8', '#6aa8dc', '#c8def0', '#ffe6c8']; return low.map((c, i) => tint(c, high[i], up)); };
+  const skyCols = (T, up) => { const d = dayAt(T), low = ['#29294e', '#575b91', '#ee8a81', '#ffcb89'].map((c, i) => tint(c, ['#234593', '#649edb', '#ffa573', '#ffe5a1'][i], d)), high = ['#162450', '#215fa6', '#64c5ed', '#ffdaac']; return low.map((c, i) => tint(c, high[i], up)); };
   function sky(b, P, T, X, Y, up) {
     const h = P.horizon, q = skyCols(T, up), g = b.createLinearGradient(0, h - 1300, 0, h + 30); q.forEach((c, i) => g.addColorStop([0, 0.5, 0.84, 1][i], c)); b.fillStyle = g; b.fillRect(-X * 1.3, -Y * 1.3, 2.6 * X, 2.6 * Y);
+    skyPaint(b, P, T, X, Y, up);
     const s = P.proj([P.pos[0] + SUN[0] * 5e4, P.pos[1] + lerp(-0.02, SUN[1] * 0.62, up > 0.5 ? 1 : rise(T, 28, 48)) * 5e4, P.pos[2] + SUN[2] * 5e4]); if (s) { lay(b, () => { glow(b, s[0], s[1], 620, '#ffb060', 0.5); glow(b, s[0], s[1], 260, '#ffe0a0', 0.8); }); disc(b, s[0], s[1], 44, '#fff6dc'); }
   }
   const SUN = norm([-0.62, 0.42, -0.66]);
-  const puffM = lazy(() => list(3, k => puff(3 + k * 17, { hi: '#fff8ee', mid: '#f4d2c0', lo: '#a89cc4', from: [-0.6, -0.8], size: LITE ? 160 : 224 })));
   const CLOUDS = lazy(() => list(LITE ? 66 : 120, i => { const a = i * 2.39996, r = 700 + 11500 * ((i + 0.5) / (LITE ? 66 : 120)) ** 0.72; return { x: sin(a) * r, z: -cos(a) * r, y: DECK + 260 * (noise(i * 3) - 0.5), r: 620 + 260 * noise(i) + r * 0.1, k: i % 3, n: i }; }));
   // The cloud sea; near1: only what is nearer than the island's middle, or only the rest. under: seen from below.
   function clouds(b, P, T, X, Y, near1, dI, part = 0) {
-    const under = P.pos[1] < DECK, q = []; for (const s of CLOUDS()) { const hole = part * Math.exp(-((hypot(s.x, s.z) / 2300) ** 4)), p = [s.x * (1 + 0.5 * hole) + 60 * sin(T * 0.05 + s.n), s.y - (under ? 0 : 200 * hole), s.z * (1 + 0.5 * hole)], v = P.proj(p); if (!v || v[2] < 260 || (v[2] < dI) !== near1) continue; const r = s.r * P.f / v[2]; if (abs(v[0]) > X + r * 1.2 || abs(v[1]) > Y + r) continue; q.push([v[2], v[0], v[1], r, s.k, s.n]); }
-    q.sort((a, c) => c[0] - a[0]); for (const [d, x, y, r, k, n] of q) { b.save(); b.translate(x, y); b.scale(1, 0.62); billow(b, puffM()[k], 0, 0, min(r, 1500), unit((d - 260) / 700) * (under ? 0.75 : 0.95), 0); b.restore(); }
+    const under = P.pos[1] < DECK, q = []; for (const s of CLOUDS()) { const hole = part * Math.exp(-((hypot(s.x, s.z) / 2300) ** 4)), p = [s.x * (1 + 0.5 * hole) + 60 * sin(T * 0.05 + s.n), s.y - (under ? 0 : 200 * hole), s.z * (1 + 0.5 * hole)], v = P.proj(p); if (!v || v[2] < 260 || (v[2] < dI) !== near1) continue; const r = s.r * P.f / v[2]; if (abs(v[0]) > X + r * 2.05 || abs(v[1]) > Y + r) continue; q.push([v[2], v[0], v[1], r, s.k, s.n]); }
+    q.sort((a, c) => c[0] - a[0]); for (const [d, x, y, r, k, n] of q) {
+      const w = min(3200, r * (2.65 + noise(n * 5) * 1.4)), h = w * (0.22 + noise(n * 13) * 0.16);
+      b.save(); b.globalAlpha *= unit((d - 260) / 700) * (under ? 0.7 : 0.96);
+      b.drawImage(banks[k](), x - 0.5 * w, y - h * 0.52, w, h); b.restore();
+    }
   }
-  function cloudFloor(b, P, X, Y) { const h = P.horizon; if (P.pos[1] < DECK) return; const g = b.createLinearGradient(0, h - 6, 0, h + 900); g.addColorStop(0, '#ffe8d0'); g.addColorStop(0.25, '#f0cfc4'); g.addColorStop(1, '#b4a6cc'); b.fillStyle = g; b.fillRect(-X * 1.3, h - 2, X * 2.6, max(Y * 3, Y * 1.4 - h)); }
+  function cloudFloor(b, P, X, Y) { const h = P.horizon; if (P.pos[1] < DECK) return; const g = b.createLinearGradient(0, h - 6, 0, h + 1320); g.addColorStop(0, '#f9d9b5'); g.addColorStop(0.25, '#ebacac'); g.addColorStop(0.85, '#827da9'); g.addColorStop(1, '#685c96'); b.fillStyle = g; b.fillRect(-X * 1.3, h - 2, X * 2.6, max(Y * 3, Y * 1.4 - h)); }
   const mist = (c, X, Y, a, col = '#f8e8e0') => { if (a > 0.004) { c.fillStyle = rgba(col, min(1, a)); c.fillRect(-X * 1.3, -Y * 1.3, 2.6 * X, 2.6 * Y); } };
 
   // ---- The part calls. CALLS: when a ring crosses the island, and whom it reaches. It runs in from the brow. ----
@@ -204,26 +644,60 @@
       for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * PI * 1.1, x = sin(a) * R, z1 = BROW + cos(a) * R, [pa, r] = polarOf(x, z1), s = r < rim(pa) * 0.99 ? P.proj(I([x, max(lakeD(x, z1) < 1 ? 6 : 0, top(x, z1)) + 8, z1])) : null; if (s && s[2] > 30) { run.push([s[0], s[1]]); z += s[2]; } else flush(); } flush(); } });
   }
 
-  // ---- The whole island into a scene. items: what else stands on it. o: { only: a middle and a reach, near which small things are drawn }. ----
+  // Trailing plants hide the join between turf and cut rock at the
+  // spring. Root each mat on the rim, with a clear channel for the water.
+  const fringe = list(3, k => lazy(() => texture(208, 192, c => {
+    const r = rng(1247 * k);
+    for (let i = 0; i < 47; i++) {
+      const x = 13 + r() * 180, f = sin(PI * x / 208);
+      const h = 23 + (16 + 120 * r() ** 4) * f, a = (r() - 0.5) * 10;
+      line(c, [[x, 13], [x + a, h]], '#193734', 1 + r() * 2.6);
+      for (let j = 0; j < 24; j++) {
+        const y = r() ** 2 * h, w = (0.5 + 5 * r()) * (1 - y / (1.4 * h));
+        const col = tint('#063a35', '#bdd742', (0.22 + r() * 0.78) * (1 - y / (1.6 * h)));
+        dab(c, x + y * a / h + (r() - 0.5) * 9, 13 + y, 1.3 * w, w, r() * PI, col);
+      }
+    }
+  })));
+  function vines(c, P) {
+    const facing = BROW + OFF[2] - P.pos[2];
+    if (facing < 80 || P.pos[1] > OFF[1] + 300 || facing > 2400) return;
+    c.save();
+    for (const side of sides) for (let i = 0; i < 10; i++) {
+      const a = side * (0.032 + i * 0.042), d = rim(a), x = sin(a) * d, z = -cos(a) * d;
+      const p = P.proj(I([x, top(x, z), z]));
+      if (!p || p[2] < 90) continue;
+      const w = (88 + 62 * noise(i + side)) * P.f / p[2];
+      c.globalAlpha = rise(facing, 80, 300) * (1 - rise(facing, 1200, 2400)) * (1 - rise(P.pos[1] - OFF[1], 80, 300));
+      c.drawImage(fringe[(i + side + 1) % 3](), p[0] - w * 0.46, p[1] - w * 0.09, w, w * 0.92);
+    }
+    c.restore();
+  }
+  LATER.push(...fringe);
+
+
   function isle(b, P, T, B, X, Y, items, o = {}) {
-    const above1 = P.pos[1] > OFF[1] - 40, place = { at: OFF }, near = o.only; falls(b, P, T, false, o.dry);
+    const above1 = P.pos[1] > OFF[1] - 40, place = { at: OFF }; falls(b, P, T, false, o.dry);
     const small = () => {
-      for (const q of CRAGS()) items.push(...faces(b, P, q.M, { at: I(q.at) }, B)); stoneFaces(items, b, P, B, T);
-      for (const t of WOODS()) { const w = swell(T, t.x, t.z), sway = 0.03 * sin(T * 0.9 + t.n) + 0.24 * w, at = I([t.x, t.y, t.z]); items.push(...faces(b, P, trunkM(), { at, scale: t.s }, B), ...faces(b, P, crownM()[t.k], { at: add(at, [0, t.s * 1.62, sway * t.s]), R: turn(-sway, t.n, 0), scale: t.s * (1 + 0.06 * w) }, B)); }
+      for (const q of CRAGS()) summit(items, b, P, B, q); stoneFaces(items, b, P, B, T);
+      for (const t of WOODS()) { const w = swell(T, t.x, t.z), sway = 0.03 * sin(T * 0.9 + t.n) + 0.24 * w, at = I([t.x, t.y, t.z]); items.push(...faces(b, P, trunkM(), { at, scale: t.s }, B)); canopy(items, b, P, t, at, sway); }
+      if (!o.far) undergrowth(items, b, P, T);
       if (!o.far) for (const t of TUFTS()) { const at = I([t.x, t.y, t.z]); if (away(P, at) < 1500) items.push(...faces(b, P, tuftM()[t.k], { at, R: turn(-0.1 * sin(T * 1.6 + t.n) - 0.5 * swell(T, t.x, t.z), t.n, 0), scale: t.s }, B)); }
     };
-    if (!above1) { if (!o.belly) { small(); paint(items); } paint([...faces(b, P, rootM(), place, B), ...faces(b, P, spikeM(), place, B)]); falls(b, P, T, true, o.dry); return; }
-    if (!o.inside) paint([...faces(b, P, spikeM(), place, B), ...faces(b, P, rootM(), place, B)]); paint(faces(b, P, topM(), place, B)); water(b, P, T); ringOnIsle(b, P, T); small(); paint(items); falls(b, P, T, true);
+    if (!above1) { if (!o.belly) { small(); paint(items); } paint([...cliffs(b, P, B), ...faces(b, P, spikeM(), place, B)]); falls(b, P, T, true, o.dry); return; }
+    if (!o.inside) paint([...faces(b, P, spikeM(), place, B), ...cliffs(b, P, B)]); const grass = faces(b, P, topM(), place, B);
+    paint(o.far ? grass : glaze(grass, topM(), turf(), turfUV, 1, LITE ? 28 : 17)); water(b, P, T); ringOnIsle(b, P, T); if (T > 62.8 && T < 73.4) lakeRings(b, P, T); small(); paint(items); if (!o.inside) vines(b, P); falls(b, P, T, true);
   }
   function water(b, P, T) {
     const n = 34, ringp = k => list(n, i => { const a = i / n * tau, w = k * (1 + 0.05 * sin(a * 3) + 0.03 * sin(a * 7)); return I([LAKE[0] + cos(a) * LAKE[2] * w, 4, LAKE[1] + sin(a) * LAKE[3] * w]); });
-    flat(b, P, ringp(1.07), '#d8c890'); const q = flat(b, P, ringp(1), p => { let a = 1e9, z = -1e9; for (const v of p) { a = min(a, v[1]); z = max(z, v[1]); } return fade(b, 0, a, 0, z, '#d8e8e4', '#74bcd8', '#2a7cae'); });
-    const { L, R } = RIVER(), wide = (a, z) => add(a, sub(a, z), 0.16); for (let i = 0; i < L.length - 1; i++) flat(b, P, [wide(L[i], R[i]), wide(R[i], L[i]), wide(R[i + 1], L[i + 1]), wide(L[i + 1], R[i + 1])].map(I), '#d2c48c', '#d2c48c', 1.4); for (let i = 0; i < L.length - 1; i++) flat(b, P, [L[i], R[i], R[i + 1], L[i + 1]].map(I), '#5cb0d2', '#5cb0d2', 1.4);
+    flat(b, P, ringp(1.07), '#d8c890'); const q = flat(b, P, ringp(1), p => { let a = 1e9, z = -1e9; for (const v of onStage(p)) { a = min(a, v[1]); z = max(z, v[1]); } return fade(b, 0, a, 0, z, '#60beb9', '#47bdd8', '#116199'); });
+    if (q) lagoon(b, P, T, q);
+    const { L, R } = RIVER(), wide = (a, z) => add(a, sub(a, z), 0.16); for (let i = 0; i < L.length - 1; i++) flat(b, P, [wide(L[i], R[i]), wide(R[i], L[i]), wide(R[i + 1], L[i + 1]), wide(L[i + 1], R[i + 1])].map(I), '#d2c48c', '#d2c48c', 1.4); for (let i = 0; i < L.length - 1; i++) flat(b, P, [L[i], R[i], R[i + 1], L[i + 1]].map(I), '#24a2b9', '#24a2b9', 1.4);
     if (!q) return; for (let i = 0; i < some(46); i++) { const a = noise(i * 3) * tau, r = 0.9 * sqrt(noise(i * 5)), x = LAKE[0] + cos(a) * r * LAKE[2] + 16 * sin(T * 0.5 + i), z = LAKE[1] + sin(a) * r * LAKE[3], l = 26 + 46 * noise(i); seg(b, P, I([x - l, 6, z]), I([x + l, 6, z]), rgba('#fff4e0', 0.28 + 0.24 * sin(T * 1.4 + i)), 1.6); }
     for (let i = 0; i < some(26); i++) { const u = frac(noise(i * 3) + T * 0.12), z = lerp(LAKE[1] - 330, HEADAT[2], u), x = riverX(z) + (noise(i * 7) - 0.5) * 80; seg(b, P, I([x, top(x, z) + 8, z]), I([riverX(z - 60) + x - riverX(z), top(x, z - 60) + 8, z - 60]), rgba(white, 0.5), 2); }
   }
-  const lightI = (T, o = {}) => lamps({ sun: { dir: SUN, col: '#ffe2ba', power: 0.98 }, amb: 0.44, sky: '#b8d0f8', ground: '#8a7a78', rim: '#fff0d0', env: 0.9, haze: ['#e8d8e0', 2600, 11000, 0.62], points: o.points || [] });
-  LATER.push(topM, rootM, spikeM, CRAGS, crownM, trunkM, WOODS, tuftM, TUFTS, RIVER, stoneM, jawM, FALLS, puffM, CLOUDS);
+  const lightI = (T, o = {}) => lamps({ sun: { dir: SUN, col: '#ffe2ba', power: 0.98 }, amb: 0.44, sky: '#a7d8ff', ground: '#81658b', rim: '#ffdf9b', env: 1.04, haze: ['#e8d8e0', 2600, 11000, 0.62], points: o.points || [] });
+  LATER.push(topM, rootM, spikeM, CRAGS, trunkM, WOODS, tuftM, TUFTS, RIVER, stoneM, jawM, FALLS, CLOUDS);
   // ---- The five animals. Each is a jointed body of enamelled plates with two living eyes; front is -z, soles on y = 0. ----
   // A body laid along z: sections [how far forward, half width, half height, lift, squareness], back to front.
   // m may be a function (round, along): round 0 is the belly, 0.5 the back.
@@ -240,8 +714,8 @@
   const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
   const blob = (at, r, m, n = 10, rows = 6) => move(ball(1, m, n, rows), { at, scale: r });
   const pair = f => sides.map(f), both = M => [M, mirror(M)];
-  const enamel = (col, o) => mats.paint(col, { rim: 0.22, spec: 0.45, ...o });
-  const INK = mats.plastic('#1b1a20'), IVORY = enamel('#f6ead0'), GOLD = mats.metal('#f0b840', { metal: 0.45 }), SILVER = mats.metal('#d4dae0', { metal: 0.5 }), GUM = mats.matte('#8a2a34'), TONGUE = mats.matte('#e06a70');
+  const enamel = (col, o) => mats.paint(col, { rim: 0.36, spec: 0.74, ...o });
+  const INK = mats.plastic('#1b1a20'), IVORY = enamel('#f6ead0'), GOLD = mats.metal('#ffc344', { metal: 0.65 }), SILVER = mats.metal('#d1e6ff', { metal: 0.7 }), GUM = mats.matte('#8a2a34'), TONGUE = mats.matte('#e06a70');
   // bones: [name, the bone it hangs on, where, mesh]. eyes: { at, n (which way it looks), s, col, lid }.
   function creature(bones, o) {
     const at0 = Object.fromEntries(bones.map(b => [b[0], b]));
@@ -252,6 +726,70 @@
     }
     return { bones: bones.filter(b => b[3]), at0, solve, ...o };
   }
+  // The heart and the installed vents share a bezel. Leave the gaps open
+  // for the lamp, and turn the brass out of sight with the face of the vent.
+  function bezel(c, P, at, R, s, sign, heat) {
+    const v = dot(app(R, [0, 0, -1]), norm(sub(P.pos, at))), k = s * P.f / away(P, at);
+    if (v < 0.15 || k < 0.42) return;
+    const pt = (x, y) => P.proj(at3(at, R, s, [sign * x, y, -5.75]));
+    const path = q => q.map(([x,y]) => pt(x,y));
+    const rim = path([[-16, 13], [16, 13], [12, -13], [-14, -13], [-16, 13]]);
+    if (rim.some(p => !p)) return;
+    c.save(); c.globalAlpha *= rise(v, 0.15, 0.58) * rise(k, 0.42, 1);
+    const gild = fade(c, ...rim[0].slice(0,2), ...rim[2].slice(0,2), '#fff5c5', '#b46129', '#ffe193', '#935338');
+    line(c, rim, '#321d23', 2.2 * k); line(c, rim, gild, 1.16 * k);
+    for (const y of [7.5, 0.5, -6.5]) {
+      const bar = path([[-12, y + 1.4], [12, y + 1.4], [11, y - 1.35], [-11, y - 1.35]]);
+      if (bar.some(p => !p)) continue;
+      poly(c, bar, fade(c, ...bar[0].slice(0,2), ...bar[1].slice(0,2), '#83746a', '#fff6c5', '#b7d8ea', '#576e96', '#eead68'));
+      line(c, bar.slice(0,2), rgba('#fff9bd', 0.5 + 0.5 * heat), k * 0.62);
+    }
+    for (const [x,y] of [[-13,10.6],[13,10.6],[-11,-10.6],[9.6,-10.6]]) {
+      const p = pt(x, y);
+      if (!p) continue;
+      disc(c, p[0], p[1], 1.28 * k, '#180e19');
+      disc(c, p[0], p[1] - k * 0.28, 0.78 * k, '#fede82');
+    }
+    c.restore();
+  }
+
+  // Paint into the same pupil opening as the lids. Highlights are in the
+  // upper hemisphere even while a head is looking down or rolling over.
+  function iris(c, pt, col, x, y, w, h) {
+    const ring = (a, r) => pt(x + cos(a) * w * r, y + sin(a) * h * r);
+    for (let i = 0; i < 26; i++) {
+      const a = i * tau / 26;
+      const ray = [ring(a, 1.07), ring(a - 0.11, 1.62 + noise(i) * 0.25), ring(a + 0.08, 1.49)];
+      if (ray.every(Boolean)) poly(c, ray, i % 3 ? rgba(deep(col, 0.77), 0.42) : '#ffffeaa0');
+    }
+    const edge = list(28, i => ring(i * tau / 28, 1.12));
+    if (edge.every(Boolean)) poly(c, edge, '#260f33e6');
+  }
+  // Short whiskers sit on the muzzle, not on the screen. Roll them away
+  // as the cheek turns under the nose.
+  function whiskers(items, c, P, H, lion) {
+    for (const d of sides) {
+      const p = (x,y,z) => at3(H.at, H.R, H.s, [x * d, y, z]);
+      const cheek = p(lion ? 15 : 14, -15, lion ? -98 : -83);
+      const z = lion ? -102 : -86, k = H.s * P.f / away(P, cheek);
+      const a = dot(app(H.R, [d * 0.67, 0, -0.74]), norm(sub(P.pos, cheek)));
+      if (k < 0.4 || a < 0.08) continue;
+      items.push({ d: away(P, cheek) - 11 * H.s, draw() {
+        c.save(); c.globalAlpha *= rise(k, 0.4, 1.7) * rise(a, 0.08, 0.55);
+        for (let i = 0; i < 3; i++) {
+          const y = -11 - 3.6 * i, root1 = 12 + (i === 1 ? 4 : 0);
+          const q = [p(root1, y, z), p(29, y + 2 - i, z + 2), p(46 - 2 * i, y + 3 - 3.6 * i, z + 5)].map(P.proj);
+          if (q.some(a => !a)) continue;
+          disc(c, q[0][0], q[0][1], max(0.73, k * 1.1), '#693341');
+          line(c, q, '#59253aa3', 0.7 * k);
+          line(c, q.slice(1), '#fff9d5c9', 0.46 * k);
+        }
+        c.restore();
+      } });
+    }
+  }
+
+
   const eyeOf = (c, P, E, J, d, e) => { // e: { open, slant, look: [x, y], wide }
     const H = J.head, n = app(H.R, [E.n[0] * d, E.n[1], E.n[2]]), p0 = at3(H.at, H.R, H.s, [E.at[0] * d, E.at[1], E.at[2]]), vis = dot(n, norm(sub(P.pos, p0))); if (vis < 0.08) return;
     const up = app(H.R, [0, 1, 0]), U = norm(cross(up, n)), V = cross(n, U), sd = dot(U, app(H.R, [d, 0, 0])) > 0 ? 1 : -1, s = E.s * H.s * (e.wide || 1), pt = (x, y) => P.proj(add(add(p0, U, x * s * sd), V, y * s)); // x runs outward, away from the nose
@@ -261,8 +799,10 @@
     if (open < 0.07) { const q = []; for (let i = 0; i <= N; i++) { const x = i / N * 2 - 1; q.push(pt(x, -0.32 - 0.2 * (1 - x * x) * (e.glad ? -2 : 1))); } line(c, q, '#17141a', max(1.2, s * 0.2 * P.f / away(P, p0))); return; }
     const low = x => max(bot(x), e.glad ? -0.34 + 0.3 * (1 - x * x) * e.glad : -9), q = sq(x => max(low(x), min(top(x), lidY(x))), low); if (!q) return;
     c.save(); c.beginPath(); q.forEach((v, i) => i ? c.lineTo(v[0], v[1]) : c.moveTo(v[0], v[1])); c.closePath(); c.clip();
-    const all1 = sq(x => 1.2, x => -1.2); if (all1) poly(c, all1, fade(c, ...(pt(0, 0.9) || [0, 0]).slice(0, 2), ...(pt(0, -0.8) || [0, 1]).slice(0, 2), deep(E.col, 0.25), E.col, light(E.col, 0.55)));
+    const all1 = sq(x => 1.2, x => -1.2); if (all1) poly(c, all1, fade(c, ...(pt(0, 0.9) || [0, 0]).slice(0, 2), ...(pt(0, -0.8) || [0, 1]).slice(0, 2), deep(E.col, 0.76), E.col, light(E.col, 0.76)));
     const lx = clamp(e.look?.[0] || 0, -0.5, 0.5), ly = clamp(e.look?.[1] || 0, -0.4, 0.4), round1 = (cx, cy, rx, ry, col) => { const o = []; for (let i = 0; i < 12; i++) o.push(pt(cx + cos(i / 12 * tau) * rx, cy + sin(i / 12 * tau) * ry)); if (!o.some(v => !v)) poly(c, o, col); };
+    if (s * P.f / away(P, p0) > 5) iris(c, pt, E.col, lx * sd - 0.06, ly + 0.04,
+      E.slit ? 0.24 : 0.4 + 0.1 * (e.big || 0), 0.52 + 0.1 * (e.big || 0));
     round1(lx * sd - 0.06, ly + 0.04, E.slit ? 0.24 + 0.12 * (e.big || 0) : 0.4 + 0.1 * (e.big || 0), 0.52 + 0.1 * (e.big || 0), '#120d14'); round1(lx * sd + 0.14 * sd, ly + 0.28, 0.15, 0.17, white); round1(lx * sd - 0.2 * sd, ly - 0.2, 0.08, 0.08, rgba(white, 0.8)); c.restore();
     line(c, q.slice(0, N + 1), '#17141a', max(1, s * 0.12 * P.f / away(P, p0)));
   };
@@ -276,7 +816,12 @@
   }
   function beastFaces(items, c, P, B, C, J, face1 = {}, o = {}) {
     if (o.water !== undefined) { for (const [b, , , M] of C.bones) { const W = outOf(M, J[b], o.water); if (W) items.push(...faces(c, P, W, {}, B)); } if (J.head.at[1] < o.water - 20) return; }
-    else for (const [b, , , M] of C.bones) if (!o.hide?.has(b)) items.push(...faces(c, P, M, { at: J[b].at, R: J[b].R, scale: J[b].s }, B, o));
+    else for (const [b, , , M] of C.bones) if (!o.hide?.has(b)) {
+      const parts = faces(c, P, M, { at: J[b].at, R: J[b].R, scale: J[b].s }, B, o);
+      if (b === 'mane' || b[0] === 'w' && C.name === 'eagle' || C.name === 'shark' && b !== 'head') chasing(parts);
+      items.push(...parts);
+    }
+    if (!o.hide?.has('head') && (C.name === 'lion' || C.name === 'tiger')) whiskers(items, c, P, J.head, C.name === 'lion');
     if (!o.hide?.has('head')) for (const d of sides) { const e = { open: 1, ...face1, ...(d > 0 ? face1.L : face1.R) }, p = at3(J.head.at, J.head.R, J.head.s, [C.eye.at[0] * d, C.eye.at[1], C.eye.at[2]]); items.push({ d: away(P, p) - (C.eye.near || 14) * J.head.s, draw: () => eyeOf(c, P, C.eye, J, d, e) }); }
   }
   // Four legs, a chest, hips and a tail. q: a, b (leg lengths), w, h (body), L (hips' length), r (leg), coat, low, trim, paw.
@@ -294,7 +839,7 @@
   }
   const CONE = (l, r, m, at, t) => move(lathe([[r, 0], [r * 0.62, l * 0.5], [0, l]], 6, m), { at, turn: t });
   const lionC = lazy(() => {
-    const red = enamel('#d63c2c'), dark = enamel('#a82a26'), amber = enamel('#f2a332'), rust = enamel('#d2602a');
+    const red = enamel('#dc2132'), dark = enamel('#931534'), amber = enamel('#f2a332'), rust = enamel('#d2602a');
     const mane = (n, r0, len, w, z, tip, m, m2, off) => list(n, i => { const a = (i + off) / n * tau, big = 1 + 0.16 * -cos(a); return move(petal(len * big, w, 9, m, m2), { at: [sin(a) * r0, cos(a) * r0 * 1.02, z], turn: [tip, 0, -a] }); }); // the turn goes lean, tip, so the plate points outward and back
     const tip = (M, k) => ({ V: M.V.map(v => [v[0], v[1], v[2] + max(0, hypot(v[0], v[1]) - 44) * k]), F: M.F }), k = LITE ? 9 : 13;
     const head = join(along([[-14, 40, 42], [18, 47, 47, 2], [46, 43, 40, 0], [66, 31, 30, -6]], 13, 5, red), along([[48, 29, 22, -13], [78, 28, 19, -15], [98, 20, 13, -13], [104, 10, 6, -11]], 11, 4, IVORY), move(petal(30, 13, 5, INK), { at: [0, 6, -98], turn: [PI / 2 + 0.9, 0, 0], scale: [1, 0.8, 1] }), blob([0, -2, -103], [11, 7, 6], INK, 8, 5),
@@ -332,14 +877,14 @@
     // A wing along +x: an arm with long feathers hanging back from it.
     const wing = (len, n, l0, l1, tipM) => join(move(along([[0, 11, 10], [len * 0.5, 12, 9], [len, 8, 7]], 8, 3, y), { turn: [0, -PI / 2, 0] }), ...list(n, i => { const u = (i + 0.5) / n; return move(petal(lerp(l0, l1, u), len / n * 0.72, 5, i % 2 ? y : red, tipM, 0.6), { at: [len * u, -2 - (i % 2) * 2, 4], turn: [-PI / 2 - 0.02, 0, 0] }); }), ...list(max(2, n - 2), i => move(petal(lerp(l0, l1, i / n) * 0.55, len / n * 0.8, 4, cream, y, 0.55), { at: [len * (i + 0.5) / max(2, n - 2), 5, 0], turn: [-PI / 2 + 0.05, 0, 0] })));
     const wa = wing(92, LITE ? 4 : 6, 84, 104, red), wb = wing(104, LITE ? 5 : 7, 106, 74, red);
-    const head = join(along([[-16, 26, 28], [14, 32, 33, 3], [38, 29, 27, 2], [50, 18, 17, -2]], 12, 5, cream), along([[40, 14, 13, -3], [62, 12, 12, -4], [80, 7, 9, -10], [88, 2, 4, -19]], 9, 4, beak), ...list(5, i => move(petal(40 - 4 * abs(i - 2), 9, 5, i % 2 ? y : red), { at: [(i - 2) * 9, 30, 2], turn: [-0.9, 0, -(i - 2) * 0.16] })), ...pair(d => move(petal(30, 8, 5, y), { at: [d * 14, 20, -48], turn: [0.9, 0, -d * 1.0] })));
+    const head = join(along([[-16, 26, 28], [14, 32, 33, 3], [38, 29, 27, 2], [50, 18, 17, -2]], 12, 5, cream), along([[40, 14, 13, -3], [62, 12, 12, -4], [80, 7, 9, -10], [88, 2, 4, -19]], 9, 4, beak), ...list(5, i => move(petal(40 - 4 * abs(i - 2), 9, 5, i % 2 ? y : red), { at: [(i - 2) * 9, 30, 2], turn: [-0.9, 0, -(i - 2) * 0.16] })), ...pair(d => move(petal(30, 8, 5, y), { at: [d * 10, 16, -39], turn: [0.9, 0, -d * 1.0] })));
     const jaw = along([[0, 11, 5], [22, 8, 4], [32, 3, 2]], 8, 2, beak), leg = d => join(limb([[4, 13, 15], [-24, 10, 11], [-44, 6, 6]], 8, cream), limb([[-42, 5, 5], [-66, 5, 5]], 6, beak), ...[-0.5, 0, 0.5, PI].map(a => move(petal(24, 5, 5, beak, INK, 0.3), { at: [0, -66, 0], turn: [-PI / 2, a, 0] })));
     return creature([['chest', null, [0, 0, 0], along([[-78, 16, 14, 4], [-40, 36, 34], [0, 43, 41], [36, 36, 36, 2], [58, 24, 25, 6]], 12, 6, (u, v) => u < 0.2 || u > 0.8 ? cream : y)], ['tail0', 'chest', [0, 2, 66], join(...list(5, i => move(petal(84, 13, 4, i % 2 ? red : y, red, 0.7), { at: [(i - 2) * 9, 0, 0], turn: [-PI / 2, 0, 0] })).map((M, i) => move(M, { turn: [0, -(i - 2) * 0.17, 0] })))],
       ['wuL', 'chest', [32, 20, -24], wa], ['wlL', 'wuL', [90, 0, 0], wb], ['wuR', 'chest', [-32, 20, -24], mirror(wa)], ['wlR', 'wuR', [-90, 0, 0], mirror(wb)], ['legL', 'chest', [17, -26, 18], leg(1)], ['legR', 'chest', [-17, -26, 18], leg(-1)], ['neck', 'chest', [0, 14, -46], along([[-16, 26, 27], [14, 25, 26], [30, 23, 24]], 10, 3, cream)], ['head', 'neck', [0, 8, -28], head], ['jaw', 'head', [0, -12, -40], jaw]],
       { name: 'eagle', kind: 'bird', hgt: 92, soles: [['legL', [0, -69, 0]], ['legR', [0, -69, 0]]], eye: { at: [21, 9, -36], n: [0.72, 0.08, -0.68], s: 10.5, col: '#ffd23a', lid: '#e8dcc0', near: 13 } });
   });
   const sharkC = lazy(() => {
-    const blue = enamel('#2a78dc'), navy = enamel('#1a4c9e'), pale = enamel('#eef4fa'), coat = (u, v) => u < 0.23 || u > 0.77 ? pale : u > 0.4 && u < 0.6 ? navy : blue;
+    const blue = enamel('#1976f5'), navy = enamel('#112c8b'), pale = enamel('#eef4fa'), coat = (u, v) => u < 0.23 || u > 0.77 ? pale : u > 0.4 && u < 0.6 ? navy : blue;
     const fin = (l, w, t) => petal(l, w, t, blue, navy, 0.3), teeth = (n, r, z, y, up) => list(n, i => { const a = (i / (n - 1) - 0.5) * 2.4; return CONE(9, 4, white1, [sin(a) * r, y, z - cos(a) * r * 1.25], [up ? 0 : PI, 0, 0]); });
     const head = join(along([[-44, 53, 50], [0, 57, 53], [44, 49, 43, 3], [84, 34, 27, 8], [112, 17, 13, 11], [122, 5, 4, 12]], 14, 7, coat), ...teeth(LITE ? 5 : 8, 27, -46, -16, false), move(block0(50, 4, 44, GUM, { bevel: 0 }), { at: [0, -20, -46] }), ...list(3, i => pair(d => move(petal(38, 3.4, 3, navy), { at: [d * 55, -16, -2 + i * 13], turn: [0.3, 0, d * 0.12] }))).flat());
     const jaw = join(along([[-4, 40, 13, 0], [30, 34, 12, 0], [56, 17, 8, 3]], 11, 3, pale), move(block0(44, 3, 44, GUM, { bevel: 0 }), { at: [0, 9, -24] }), ...teeth(LITE ? 5 : 7, 23, -14, 11, true));
@@ -368,7 +913,7 @@
   function onStage(q) { for (const [k, v, d] of [[0, seen.x0 - 8, 1], [0, seen.x1 + 8, -1], [1, seen.y0 - 8, 1], [1, seen.y1 + 8, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], ia = (a[k] - v) * d >= 0, ib = (b[k] - v) * d >= 0; if (ia) o.push(a); if (ia !== ib) { const u = (v - a[k]) / (b[k] - a[k]); o.push([lerp(a[0], b[0], u), lerp(a[1], b[1], u)]); } } q = o; if (q.length < 3) return q; } return q; }
   function poolPath(c, P, wet = true) { c.beginPath(); let n = 0; const high = P.pos[1] > 700; for (const p of POOLS()) { if (p.dry === wet || p.far && !high) continue; const v = space.clipNear(p.q.map(P.view), P.near); if (v.length < 3) continue; const w = onStage(v.map(P.screen)); if (w.length < 3) continue; w.forEach((s, i) => { if (i) c.lineTo(s[0], s[1]); else c.moveTo(s[0], s[1]); }); c.closePath(); n++; } return n; }
   const bankM = lazy(() => { // raised banks round the fields near the part
-    const m = ['#7aa04a', '#6c9444', '#86a852'].map(c => mats.matte(c)), side = mats.matte('#7a5a3c'), V = [], F = []; const quad = (a, k) => { const q = V.length; V.push(...a); F.push({ v: [q, q + 1, q + 2, q + 3], m: k }); };
+    const m = ['#719936', '#487448', '#99ab48'].map(c => mats.matte(c)), side = mats.matte('#7a5a3c'), V = [], F = []; const quad = (a, k) => { const q = V.length; V.push(...a); F.push({ v: [q, q + 1, q + 2, q + 3], m: k }); };
     for (const p of POOLS()) { if (abs(p.x) > 1500 || p.z > 1700 || p.z < -1100) continue; const c0 = [p.x, 0, p.z], up = p.q.map(a => [a[0], 11, a[2]]), out1 = p.q.map(a => [c0[0] + (a[0] > c0[0] ? 1 : -1) * CX / 2, 11, c0[2] + (a[2] > c0[2] ? 1 : -1) * CZ / 2]); for (let k = 0; k < 4; k++) { const l = (k + 1) % 4; quad([up[k], up[l], out1[l], out1[k]], m[(p.i + p.j + k + 99) % 3]); quad([p.q[k], p.q[l], up[l], up[k]], side); } }
     const M = facet({ V, F }); return { V: M.V, F: M.F.map(f => { const c = POOLS().reduce((b, p) => { const d = hypot(p.x - M.V[f.v[0]][0], p.z - M.V[f.v[0]][2]); return d < b[0] ? [d, p] : b; }, [1e9])[1], q = f.v.reduce((s, i) => add(s, M.V[i], 0.25), [0, 0, 0]), want = f.m === side ? [c.x - q[0], 0, c.z - q[2]] : [0, 1, 0]; return dot(f.n, want) < 0 ? { ...f, v: [...f.v].reverse(), n: mul3(f.n, -1) } : f; }) };
   });
@@ -384,29 +929,163 @@
   const HEART = (at, R, s, side1, gap = 25) => at3(at, R, s, [side1 * gap, 0, 0]);
   // q: { at (the middle of the pair), R, s, glow, gap }
   function partFaces(items, c, P, q, B, near1 = 0) {
-    for (const d of sides) { const p = HEART(q.at, q.R, q.s, d, q.gap), fs = faces(c, P, d > 0 ? partM() : partR(), { at: p, R: q.R, scale: q.s }, B, { look: heartL()[round(12 * unit(q.glow))] }); if (fs.length) items.push({ d: away(P, p) - near1, draw: () => { paint(fs); if (q.glow > 0.05) lay(c, () => spot(c, P, at3(p, q.R, q.s, [0, 0, -12]), 52 * q.s, ember, 0.55 * q.glow)); } }); }
+    for (const d of sides) { const p = HEART(q.at, q.R, q.s, d, q.gap), fs = faces(c, P, d > 0 ? partM() : partR(), { at: p, R: q.R, scale: q.s }, B, { look: heartL()[round(12 * unit(q.glow))] }); if (fs.length) items.push({ d: away(P, p) - near1, draw: () => { paint(fs); bezel(c, P, p, q.R, q.s, d, q.glow); if (q.glow > 0.05) lay(c, () => spot(c, P, at3(p, q.R, q.s, [0, 0, -12]), 52 * q.s, ember, 0.55 * q.glow)); } }); }
   }
   const partR = lazy(() => mirror(partM()));
   // A ring on the water, only as much of it as the stage shows.
   function ringW(c, P, x, z, r, col, w, y = 2, n = 48) { let run = []; const X = seen.x1 + 260, Y = seen.y1 + 260, flush = () => { if (run.length > 1) line(c, run, col, w); run = []; }; for (let i = 0; i <= n; i++) { const a = i / n * tau, s = P.proj([x + r * cos(a), y, z + r * sin(a)]); if (s && s[2] > 24 && abs(s[0]) < X && abs(s[1]) < Y) run.push([s[0], s[1]]); else flush(); } flush(); }
   // Rings on the water: [when, x, z, how strong].
   function ripples(c, P, T, rows) { for (const [t0, x, z, k = 1, v = 90, life = 5] of rows) { const u = T - t0; if (u < 0 || u > life) continue; for (let i = 0; i < 4; i++) { const r = u * v - i * 26 * k; if (r > 4) ringW(c, P, x, z, r, rgba(i % 2 ? '#5a7a98' : white, 0.62 * k * (1 - u / life) * unit(r / 40) * (1 - i * 0.18)), clamp(2.6 * k * P.f / max(90, away(P, [x, 0, z])), 0.7, 8), 1.2, LITE ? 32 : 52); } } }
+  // A valley, seen along the tops of the flooded rows. Keep a break in
+  // the hills for the first light. The near bank has a ragged line of pines.
+  const valley = [0, 1].map(day => lazy(() => texture(2400, 204, c => {
+    const r = rng(2091), sky1 = day ? '#ffdc98' : '#ff9271';
+    for (let j = 0; j < 4; j++) {
+      const ink = (day ? ['#cf8a80', '#976e86', '#435d78', '#234e51'] : ['#9b526e', '#57385e', '#2f365a', '#152f46'])[j];
+      const q = [];
+      for (let i = 0; i <= 800; i++) {
+        const x = i * 3, z = 1 - 0.74 * Math.exp(-(((x - 931) / 184) ** 2));
+        const a = 0.76 + sin(i * 0.033 + j * 4) * 0.25 + 0.17 * sin(i * 0.078 + j) + 0.06 * cos(i * 0.29) + 0.05 * r();
+        const y = 194 - [133, 90, 61, 31][j] * a * z;
+        q.push([x, y]);
+      }
+      poly(c, [...q, [2400, 204], [0, 204]], fade(c, 0, 58, 0, 215, ink, ink, tint(ink, sky1, j === 3 ? 0.11 : 0.68)));
+      if (j < 3) for (let i = 5; i < 800; i += 3) {
+        const [x, y] = q[i], a = 8 + 42 * r();
+        if (q[i-4][1] > y) poly(c, [q[i], q[i-4], [x - a, y + a * 0.6]], '#ffd8a132');
+      }
+      if (j === 3) for (const [x,y] of q) {
+        const a = 1.5 + 10 * r() ** 2;
+        poly(c, [[x - 4, y + 3], [x, y - a], [x + 4, y + 3]], ink);
+      }
+    }
+    for (let i = 0; i < 112; i++) dab(c, 2400 * r(), 147 + 44 * r(), 18 + 154 * r(), 0.36 + 1.54 * r(), 0, '#ffe1ae26');
+    wash(c, 931, 148, 382, 101, day ? '#fff3c2ba' : '#ffa36292');
+  })));
+  function ridges(c, P, T, X, Y) {
+    const h = P.horizon;
+    if (h < -Y || h > Y + 220) return;
+    const d = dayAt(T), x = -1200 - 660 * P.yaw;
+    c.save();
+    for (let i = 0; i < 2; i++) {
+      if ((i && !d) || (!i && d === 1)) continue;
+      c.globalAlpha *= i ? d : 1;
+      for (let u = x - 2400; u < X; u += 2400) if (u + 2400 > -X) c.drawImage(valley[i](), u, h - 193);
+    }
+    c.restore();
+  }
+
+  // Break the reflections in short brush strokes. Bounded to the window,
+  // without clipping the page to the hundreds of distant rice fields.
+  const glass = lazy(() => texture(864, 512, c => {
+    const r = rng(6345);
+    for (let i = 0; i < 1550; i++) {
+      const x = r() * 864, y = r() ** 1.3 * 512, w = (0.12 + y / 512) * (4 + r() ** 2 * 74);
+      const g = r() < 0.57 ? '#fff0b883' : '#2b224454';
+      dab(c, x, y, w, 0.26 + 1.24 * r(), (r() - 0.5) * 0.05, g);
+    }
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = fade(c, 0, 0, 864, 0, '#ffffff00', white, white, white, '#ffffff00');
+    c.fillRect(0, 0, 864, 512);
+  }));
+  function sheen(c, P, T, X, Y, shade) {
+    const h = P.horizon;
+    if (h > Y || h < -Y - 340) return;
+    const d = dayAt(T), x = -269 - 660 * P.yaw, a = 1 - 0.62 * (shade || 0);
+    c.save(); c.beginPath(); c.rect(-X, h, X * 2, 1550); c.clip();
+    wash(c, x, h, 436, 493, rgba(tint('#ff9f78', '#fff1a0', d), 0.48 * a));
+    for (let j = 0; j < 2; j++) {
+      const t = T * 6 * (j ? 1 : -1) - 330 * P.yaw;
+      c.globalAlpha = a * (j ? 0.27 : 0.41);
+      for (let u = frac(t / 760) * 760 - X - 940; u < X; u += 760) c.drawImage(glass(), u, h, 969, 540 + j * 530);
+    }
+    c.globalAlpha = a * 0.87;
+    for (let i = 0; i < some(160); i++) {
+      const v = noise(i + 67), y = h + 12 + 457 * v ** 2;
+      const u = x + (noise(i * 2 + 71) - 0.5) * (52 + 240 * v) + 7 * sin(T + i);
+      const f = 0.5 + 0.5 * sin(T * 2 + i * 1.37);
+      dab(c, u, y, 0.6 + 24 * f * v, 0.45 + f, 0, rgba('#fff9c3', (1 - v * 0.8) * f));
+    }
+    c.restore();
+  }
+  function aerialHaze(c, P, X, Y) {
+    const h = P.horizon;
+    if (h > Y || h < -Y - 1200) return;
+    c.fillStyle = fade(c, 0, h, 0, h + 1060, '#ffdeaf', '#f0bb9987', '#7787aa4a', '#28658020');
+    c.fillRect(-X, h, X * 2, Y - h);
+  }
+  LATER.push(...valley, glass);
+
+
   function seedlings(c, P, T, rings, bare) {
     const g = LITE ? 74 : 50, reach1 = LITE ? 1150 : 1700; for (const p of POOLS()) { const d0 = hypot(p.x - P.pos[0], p.z - P.pos[2]); if (d0 > reach1 + 300) continue; const q = [[], []], n = floor((CX - 90) / g), m = floor((CZ - 80) / (g * 0.86)); for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const x = p.x - CX / 2 + 45 + i * g + 7 * noise(i * 3 + j * 5 + p.i), z = p.z - CZ / 2 + 40 + j * g * 0.86, r = hypot(x, z); if (r < bare) continue; const s = P.proj([x, 0, z]); if (!s || s[2] > reach1 || abs(s[0]) > seen.x1 + 30 || abs(s[1]) > seen.y1 + 30) continue; let bend = 1.6 * sin(T * 1.3 + x / 90 + z / 130); for (const [R, k] of rings) bend += 15 * k * Math.exp(-(((r - R) / 60) ** 2)); const ux = x / (r || 1), k = P.f / s[2], h = (18 + 6 * noise(i + j * 7)) * k, w = bend * ux * k, b = i % 2; q[b].push(s[0], s[1], s[0] + w, s[1] - h, s[0] - 5 * k + w, s[1] - h * 0.8, s[0] + 5 * k + w, s[1] - h * 0.76, s[2]); }
-    q.forEach((a, b) => { if (!a.length) return; c.beginPath(); for (let i = 0; i < a.length; i += 9) { for (let k = 2; k < 8; k += 2) { c.moveTo(a[i], a[i + 1]); c.lineTo(a[i + k], a[i + k + 1]); } } c.strokeStyle = b ? '#7cbc4a' : '#5a9e44'; c.lineWidth = 2; c.stroke(); }); }
+    q.forEach((a, b) => {
+      if (!a.length) return;
+      for (const pass of [0, 1, 2]) {
+        c.beginPath();
+        for (let i = 0; i < a.length; i += 9) {
+          const x = a[i], y = a[i + 1], width = clamp(680 / a[i + 8], 0.84, 5);
+          if (pass !== 1 && width < 1.45) continue;
+          for (let k = 2; k < 8; k += 2) {
+            const tx = a[i + k], ty = pass ? a[i + k + 1] : 1.83 * y - 0.83 * a[i + k + 1];
+            c.moveTo(x - width * 0.6, y); c.lineTo(tx, ty);
+            c.lineTo(x + width * (pass === 2 ? -0.18 : 0.66), y);
+          }
+        }
+        c.fillStyle = [b ? '#20425094' : '#27254379', b ? '#528438' : '#205947', '#d8ed79'][pass]; c.fill();
+      }
+    }); }
   }
-  const lightL = (T, o = {}) => { const d = dayAt(T), s = o.shade || 0; return lamps({ sun: { dir: norm([SUN[0], lerp(0.14, SUN[1], d), SUN[2]]), col: tint('#8aa0d0', '#ffe2ba', d), power: lerp(0.34, 0.95, d) * (1 - 0.35 * s) }, amb: lerp(0.36, 0.46, d), sky: tint('#7c98cc', '#bcd4f8', d), ground: tint('#4a5468', '#8a8a70', d), rim: '#ffe8c8', env: 0.9, haze: [tint('#7890b0', '#f0dcd0', d), 1700, 7500, 0.7], points: o.points || [] }); };
+  const lightL = (T, o = {}) => { const d = dayAt(T), s = o.shade || 0; return lamps({ sun: { dir: norm([SUN[0], lerp(0.14, SUN[1], d), SUN[2]]), col: tint('#8aa0d0', '#ffe2ba', d), power: lerp(0.58, 1.04, d) * (1 - 0.35 * s) }, amb: lerp(0.36, 0.46, d), sky: tint('#aaaccf', '#bfdaff', d), ground: tint('#4a5468', '#8a8a70', d), rim: '#ffe8c8', env: 0.9, haze: [tint('#7890b0', '#f0dcd0', d), 1700, 7500, 0.7], points: o.points || [] }); };
+  // Ragged banks nearest the lens. Pick in world space so every blade
+  // and yellow seed head stays put on a pan.
+  function bankGrass(c, P, T) {
+    for (const field of POOLS()) {
+      if (abs(field.z - P.pos[2]) > 640 || abs(field.x - P.pos[0]) > 700) continue;
+      for (let j = 0; j < 4; j++) {
+        const v = field.q[j], w = field.q[(j + 1) % 4];
+        const dx = w[0] - v[0], dz = w[2] - v[2], length = hypot(dx, dz);
+        const r = rng(1709 * j + field.i * 173 + field.j * 3019);
+        for (let i = 0; i < 88; i++) {
+          const u = (i + r()) / 88, d = r() * 17;
+          const x = v[0] + u * dx + dz * d / length, z = v[2] + u * dz - dx * d / length;
+          const p = P.proj([x, 11, z]);
+          if (!p || p[2] < 16 || p[2] > 470) continue;
+          const k = P.f / p[2];
+          if (abs(p[0]) > seen.x1 + 12 * k || abs(p[1]) > seen.y1 + 12 * k) continue;
+          const a = (1 - rise(p[2], 220, 470)) * (0.5 + dayAt(T) * 0.42);
+          dab(c, p[0], p[1], k * (1 + noise(i) * 5), k * 0.32, 0, rgba(i % 3 ? '#225134' : '#dcde69', 0.56 * a));
+          if (i % 4 === 1) {
+            c.save(); c.globalAlpha *= a;
+            const s = k * (3 + noise(i + j * 8) * 8);
+            c.drawImage(groundClumps[i % 3](), p[0] - s, p[1] - s * 0.8, s * 2, s);
+            c.restore();
+          }
+        }
+      }
+    }
+  }
+
+
   // rings: the call's circles running over the fields [[radius, strength]]; bare: how far round the middle nothing grows.
   function fields(b, P, T, B, X, Y, items, o = {}) {
     const h = P.horizon, q = skyCols(T, 0), d = dayAt(T), g0 = b.createLinearGradient(0, h, 0, h + 700); g0.addColorStop(0, tint('#5a7088', '#d8d0a8', d)); g0.addColorStop(o.high ? 0.9 : 0.16, tint('#3a5a50', '#8aa85c', d)); g0.addColorStop(1, tint(o.high ? '#3a5a50' : '#2e4a40', '#6e9446', d)); b.fillStyle = g0; b.fillRect(-X * 1.3, h, X * 2.6, max(Y * 4, Y * 1.4 - h));
-    if (!o.high) for (const [k, col, hi] of [[0, tint('#5c7698', '#c0b4c4', d), 0.088], [1, tint('#48648a', '#94a4ac', d), 0.052], [2, tint('#34506a', '#6e9478', d), 0.026]]) { const r = []; for (let i = -15; i <= 15; i++) { const az = P.yaw + i * 0.07, s = farPoint(P, az, hi * (0.55 + 0.45 * sin(az * (5 + k * 3) + k * 2) * sin(az * 11 + k)) + 0.006); if (s) r.push([s[0], s[1]]); } if (r.length > 3) poly(b, [...r, [r[r.length - 1][0], h + 8], [r[0][0], h + 8]], col); }
+    if (!o.high) ridges(b, P, T, X, Y);
     if (poolPath(b, P)) { const g = b.createLinearGradient(0, h - 10, 0, h + 1150); q.slice().reverse().forEach((c, i) => g.addColorStop([0, 0.2, 0.55, 1][i], deep(c, 0.07 + 0.06 * i))); b.fillStyle = g; b.fill(); }
     if (o.mirror) reflect(b, P, X, Y, o.mirror);
     if (poolPath(b, P, false)) { b.fillStyle = tint('#4a5a48', '#a8a460', d); b.fill(); }
     if (o.shade > 0) { flat(b, P, list(30, i => { const a = i / 30 * tau, r = rim(a) * 0.98; return [sin(a) * r, 0, -cos(a) * r]; }), rgba('#1c2c48', 0.42 * o.shade)); }
+    if (o.high) aerialHaze(b, P, X, Y);
+    else sheen(b, P, T, X, Y, o.shade);
     if (o.drawn) o.drawn(b); if (!o.high) seedlings(b, P, T, o.rings || [], o.bare ?? 60);
-    paint(faces(b, P, bankM(), {}, B)); for (const f of FARMS) items.push(...faces(b, P, farmM()[f[3]], { at: [f[0], 0, f[1]], R: turn(0, f[2], 0) }, B));
-    for (const t of COPSE()) items.push(...faces(b, P, trunkM(), { at: [t.x, 0, t.z], scale: t.s }, B), ...faces(b, P, crownM()[t.k], { at: [t.x, t.s * 1.62, t.z], R: turn(0, t.n, 0.03 * sin(T + t.n)), scale: t.s }, B));
+    paint(faces(b, P, bankM(), {}, B));
+    if (!o.high && P.pos[1] < 280) bankGrass(b, P, T);
+    for (const f of FARMS) items.push(...faces(b, P, farmM()[f[3]], { at: [f[0], 0, f[1]], R: turn(0, f[2], 0) }, B));
+    for (const t of COPSE()) {
+      const at = [t.x, 0, t.z];
+      items.push(...faces(b, P, trunkM(), { at, scale: t.s }, B));
+      canopy(items, b, P, t, at, 0.03 * sin(T + t.n));
+    }
     if (!o.high) { for (const [x, z] of POLES) items.push(...faces(b, P, poleM(), { at: [x, 0, z] }, B)); items.push({ d: 1200, draw: () => { for (let i = 0; i < 8; i++) for (const e of [-24, 24]) { let run = []; for (let k = 0; k <= 8; k++) { const u = k / 8, s = P.proj([POLES[i][0] + 700 * u + e, 194 - 46 * 4 * u * (1 - u), 705]); if (s) run.push([s[0], s[1]]); } if (run.length > 1) line(b, run, rgba('#3a3a44', 0.55), 1.2); } } }); }
   }
   // What stands over the water, seen again in it: the same scene from an eye as far under the water, turned over.
@@ -520,7 +1199,10 @@
   const birdM = lazy(() => join(blob([0, 9, 0], [7, 8, 9], enamel('#ffd83a'), 8, 5), blob([0, 19, -4], [5.4, 5.4, 5.4], enamel('#ffe25a'), 8, 5), CONE(6, 1.8, mats.paint('#ff8a2a'), [0, 18, -8], [-PI / 2, 0, 0]), move(petal(14, 3.5, 2, enamel('#e8a020')), { at: [0, 9, 6], turn: [-PI / 2 + 0.3, 0, 0] }), ...pair(d => blob([d * 4.4, 20.4, -6.6], [1.3, 1.5, 1.3], INK, 5, 4))));
   function birdOn(items, c, P, B, T, J) { const p = at3(J.head.at, J.head.R, J.head.s, [91, 88, -33]), hop = 6 * abs(sin(T * 7)) * hold(T, 74, 74.2, 74.8, 75) + 16 * hold(T, 75.5, 75.65, 75.75, 76); items.push(...faces(c, P, birdM(), { at: add(p, [0, hop, 0]), R: turn(0, 0.5 + dart(T * 1.4, i => 0.8 * sin(i)), 0), scale: 1.5 }, B)); }
   // ---- Drops thrown up from a place: n of them, u seconds after. ----
-  function drops(c, P, at, u, { n = 60, up = 260, out: o1 = 160, size = 5, g = 420, r0 = 0, dir = [0, 0, 0], seed = 0, life = 1.6, col = '#e8f6ff' } = {}) { if (u < 0 || u > life) return; c.beginPath(); for (let i = 0; i < some(n, 0.6); i++) { const a = noise(i * 3 + seed) * tau, r = o1 * (0.3 + 0.9 * noise(i * 5 + seed)), v = up * (0.4 + 0.8 * noise(i * 7 + seed)), y = at[1] + v * u - g * u * u / 2; if (at[1] < 5 && y < 0) continue; const p = P.proj([at[0] + cos(a) * r0 + (cos(a) * r + dir[0]) * u, y + sin(a * 3 + i) * r0, at[2] + (sin(a) * r + dir[2]) * u]); if (!p) continue; const s = clamp(size * (0.5 + noise(i)) * P.f / p[2], 0.7, 16); c.moveTo(p[0] + s, p[1]); c.arc(p[0], p[1], s, 0, tau); } c.fillStyle = rgba(col, 0.9 * (1 - (u / life) ** 3)); c.fill(); }
+  function drops(c, P, at, u, { n = 60, up = 260, out: o1 = 160, size = 5, g = 420, r0 = 0, dir = [0, 0, 0], seed = 0, life = 1.6, col = '#e8f6ff' } = {}) { if (u < 0 || u > life) return; c.save(); c.globalAlpha *= 1 - (u / life) ** 3; c.beginPath(); for (let i = 0; i < some(n, 0.6); i++) { const a = noise(i * 3 + seed) * tau, r = o1 * (0.3 + 0.9 * noise(i * 5 + seed)), v = up * (0.4 + 0.8 * noise(i * 7 + seed)), y = at[1] + v * u - g * u * u / 2; if (at[1] < 5 && y < 0) continue; const p = P.proj([at[0] + cos(a) * r0 + (cos(a) * r + dir[0]) * u, y + sin(a * 3 + i) * r0, at[2] + (sin(a) * r + dir[2]) * u]); if (!p) continue; const s = clamp(size * (0.5 + noise(i)) * P.f / p[2], 0.7, 16); if (s > (LITE ? 4.5 : 3)) c.drawImage(droplet(), p[0] - s, p[1] - s * 1.22, s * 2, s * 2.44);
+      else { c.moveTo(p[0] + s, p[1]); c.arc(p[0], p[1], s, 0, tau); }
+    }
+    c.fillStyle = rgba(col, 0.88); c.fill(); c.restore(); }
   function frameAt(b, c, T, X, Y, o = {}) { filmAt(b, c, T, X, Y, o); }
   // ---- The leap and the fold. Free fall has its own place: the body's soles at the origin of FREE, everything else rushes by. ----
   const rigOld = lazy(() => robotRig(21)), rigNew = lazy(() => robotRig(22, LITE ? {} : {}));
@@ -556,7 +1238,7 @@
   const robotLk = lazy(() => robotLook({ ivory: mats.paint('#f0e4c6', { spec: 0.7 }) }));
   function robotFaces(items, c, P, B, rig, J, T, bones) { for (const b in rig.bones) if (!bones || bones.has(b)) items.push(...faces(c, P, rig.bones[b], { at: J[b].at, R: J[b].R, scale: J[b].scale }, B, { look: robotLk(), lean: seen })); }
   // The lamp behind the slats once the part sits in the chest, as the robot's own part 22.
-  function heartGlow(c, P, J, a, r = 1) { if (a <= 0.01) return; for (const d of sides) { const h = J.chest, p = z => at3(h.at, h.R, h.scale, [d * 25, 371 - 252, z]); if (dot(app(h.R, [0, 0, -1]), sub(P.pos, h.at)) < 0) continue; const box1 = (y0, y1) => flat(c, P, [[-14, y0], [14, y0], [14, y1], [-14, y1]].map(([x, y]) => at3(h.at, h.R, h.scale, [d * 25 + x, 119 + y, -26.2])), rgba('#ffd884', a)); box1(-10, -7.4); box1(-3, 0.4); box1(4, 7.4); lay(c, () => spot(c, P, p(-34), 90 * r * RS, ember, 0.6 * a)); } }
+  function heartGlow(c, P, J, a, r = 1) { if (a <= 0.01) return; for (const d of sides) { const h = J.chest, p = z => at3(h.at, h.R, h.scale, [d * 25, 371 - 252, z]); if (dot(app(h.R, [0, 0, -1]), sub(P.pos, h.at)) < 0) continue; const box1 = (y0, y1) => flat(c, P, [[-14, y0], [14, y0], [14, y1], [-14, y1]].map(([x, y]) => at3(h.at, h.R, h.scale, [d * 25 + x, 119 + y, -26.2])), rgba('#ffd884', a)); box1(-10, -7.4); box1(-3, 0.4); box1(4, 7.4); bezel(c, P, p(-21), h.R, h.scale, d, a); lay(c, () => spot(c, P, p(-34), 90 * r * RS, ember, 0.6 * a)); } }
   const HUES = { bison: '#b8b4d8', tiger: '#f4f8ff', shark: '#58a8ff', lion: '#ff6a4a', eagle: '#ffd84a' };
   // A clank: a ring of spray off the joint.
   function clank(c, P, p, u, col) { if (u < 0 || u > 0.9) return; drops(c, P, p, u, { n: 46, up: 210, out: 330, g: 60, size: 6, seed: 5, life: 0.9 }); lay(c, () => { spot(c, P, p, 260 * (0.5 + u), col, 0.6 * (1 - u / 0.9)); }); }
@@ -567,7 +1249,7 @@
     const part = rise(T, 96, 99) * (T < 99.6 ? 0.7 : 0), dI = skyScene(b, P, T, X, Y, 1, part, OFF), pt = T < 18 ? partAt(T) : null, B = beams(lightI(T, { points: pt && T < 13.4 ? [{ at: add(pt.at, [0, 0, -60]), col: ember, power: 0.3 * (1 - rise(T, 12.9, 13.4)), reach: 200 }] : [] }), P.pos), items = [];
     if (P.pos[1] < DECK) cloudLow(b, P, T, X, Y);
     const who = T < 50 ? [] : T < 56.8 ? [] : T < 62.8 ? ['eagle'] : T < 73.4 ? ['tiger', 'shark'] : T < 80.4 ? ['bison'] : T < 91.4 ? ['lion'] : T < 99.6 ? ['lion', 'tiger', 'bison', 'shark', 'eagle'] : T < 123 ? [] : T < 131 ? ['lion', 'tiger', 'bison', 'shark', 'eagle'] : ['tiger', 'bison'];
-    const front = who.filter(n => n === 'shark' && T < 80); cast(items, b, P, B, T, who); if (T > 91) items.push(...faces(b, P, perchM(), { at: I([SPOTS.eagle[0], -8, SPOTS.eagle[1]]) }, B));
+    cast(items, b, P, B, T, who); if (T > 91) items.push(...faces(b, P, perchM(), { at: I([SPOTS.eagle[0], -8, SPOTS.eagle[1]]) }, B));
     const K = T < 100 || T > 122 ? keyAt(T, P, o.from) : null; if (K) items.push(...keyFaces(b, P, K, B)); if (pt && T > 10.4) partFaces(items, b, P, pt, B, T < 14 ? 40 : 0);
     if (T > 50 && T < 56) ringUp(b, P, T);
     if (T > 96.4 && T < 99.6) lay(b, () => { const p = [-150, DECK, BROW - 900], k = rise(T, 96.8, 97.6); spot(b, P, p, 900, ember, 0.75 * k); spot(b, P, p, 260, '#fff2c8', 0.9 * k); for (const t of [97, 98.3]) { const u = (T - t) / 2.2; if (u > 0 && u < 1) hoop(b, P, add(p, [0, 1800 * u, 0]), [1, 0, 0], [0, 0, 1], 200 + 500 * u, 0, tau, 44, '#fff0c0', 22, 0.9 * (1 - u), ember); } });
@@ -587,6 +1269,8 @@
   function lake2(b, c, P, T) {
     const s = T < 67 ? ACTS.shark(T) : null; if (s) lay(c, () => { const p = s.at, d = [-sin(s.turn[1]), 0, -cos(s.turn[1])], S = [d[2], 0, -d[0]]; for (const k of sides) { const q = list(7, i => P.proj([p[0] - d[0] * i * 30 + S[0] * k * i * 11, OFF[1] + 7, p[2] - d[2] * i * 30 + S[2] * k * i * 11])).filter(Boolean); if (q.length > 1) line(c, q.map(v => [v[0], v[1]]), rgba(white, 0.5), 2.4); } });
     drops(c, P, I([-690, 6, 50]), T - 67.05, { n: 90, up: 330, out: 120, size: 6, life: 1.4 }); drops(c, P, I([-650, 6, -180]), T - 68.05, { n: 170, up: 380, out: 190, dir: [70, 0, -190], size: 7, life: 1.5, seed: 40 }); drops(c, P, I([-560, 130, -400]), T - 69.9, { n: 90, up: 160, out: 330, size: 4.4, life: 1.3, seed: 90 }); drops(c, P, I([-660, 6, -215]), T - 71, { n: 40, up: 150, out: 80, size: 4, life: 1, seed: 120 });
+  }
+  function lakeRings(b, P, T) {
     for (const [t, x, z] of [[67, -690, 50], [68.05, -650, -180], [70.95, -660, -215]]) { const u = T - t; if (u > 0 && u < 3) for (let i = 0; i < 3; i++) { const r = u * 120 - i * 34; if (r > 5) hoop(b, P, I([x, 7, z]), [1, 0, 0], [0, 0, 1], r, 0, tau, 34, white, 4, 0.5 * (1 - u / 3)); } }
   }
   function leaves(c, P, T, at, t0) { const u = T - t0; for (let i = 0; i < some(60); i++) { const v = u - 1.2 * noise(i), y = at[1] - 60 * v + 90 * noise(i * 3); if (v < 0 || y < OFF[1]) continue; const p = P.proj([at[0] + (noise(i * 5) - 0.5) * 760 + 40 * sin(v * 2 + i), y, at[2] + (noise(i * 7) - 0.5) * 700]); if (!p) continue; const L = clamp(9 * P.f / p[2], 1.4, 20), a = v * 2 + i, q = cos(v * 3 + i); poly(c, [[p[0] - cos(a) * L, p[1] - sin(a) * L], [p[0] - sin(a) * L * 0.5 * q, p[1] + cos(a) * L * 0.5 * q], [p[0] + cos(a) * L, p[1] + sin(a) * L], [p[0] + sin(a) * L * 0.5 * q, p[1] - cos(a) * L * 0.5 * q]], leafC[i % 4]); } }
@@ -602,7 +1286,7 @@
       if (act3) { OFF = [0, height(T), T > 167.2 ? 2500 : T > 161 ? 1500 : 300]; isle(b, P, T, B, X, Y, [], { belly: true }); clouds(b, P, T, X, Y, true, 0); }
       const paintBot = (g, Q) => { const it = []; const BQ = beams(lightL(T, { shade }), Q.pos); robotFaces(it, g, Q, BQ, rigNew(), J, T); paint(it); };
       const small2 = (g, Q) => { const it = [], BQ = beams(lightL(T, { shade }), Q.pos); if (shown && T < 163.4) partFaces(it, g, Q, q, BQ); egret(it, g, Q, BQ, T); paint(it); };
-      fields(b, P, T, B, X, Y, items, { high, shade, rings: fieldRings(T).concat(hit > 0 && hit < 6 ? [[hit * 420, 2.2 * (1 - hit / 6)]] : []), bare: robot1 ? 250 : 64, mirror: robot1 ? paintBot : isleIn ? (g, Q) => { paint(faces(g, Q, rootM(), { at: OFF }, beams(lightL(T, { shade }), Q.pos))); small2(g, Q); } : !high ? small2 : null, drawn: g => {
+      fields(b, P, T, B, X, Y, items, { high, shade, rings: fieldRings(T).concat(hit > 0 && hit < 6 ? [[hit * 420, 2.2 * (1 - hit / 6)]] : []), bare: robot1 ? 250 : 64, mirror: robot1 ? paintBot : isleIn ? (g, Q) => { paint(cliffs(g, Q, beams(lightL(T, { shade }), Q.pos))); small2(g, Q); } : !high ? small2 : null, drawn: g => {
         ripples(g, P, T, [[PLOP, 0, 0, 1], [PLOP + 0.7, 0, 0, 0.5], [RISE + 0.1, 0, 0, 0.8], [HIT, 0, 0, 2.4, 330, 6], [HIT + 0.5, 0, 0, 1.8, 260, 6], [HIT + 1.5, 0, 0, 1.2, 160, 6]].concat(act3 ? list(18, i => [118.4 + i * 0.28, (noise(i * 3) - 0.5) * 420, (noise(i * 7) - 0.4) * 420, 0.32, 50, 2]) : []));
         lay(g, () => { for (const [R, a] of fieldRings(T).concat(robot1 ? [174.4, 178.2, 182].map(t => [(T - t) * 330, T > t ? unit(1 - (T - t) / 6) : 0]) : [])) if (R > 6 && a > 0) { const w = P.f / max(140, P.pos[1] * 1.5 + 0.35 * R); ringW(g, P, 0, 0, R, rgba(ember, 0.4 * a), clamp(34 * w, 4, 60), 3, LITE ? 44 : 72); ringW(g, P, 0, 0, R, rgba('#fff0c0', 0.95 * a), clamp(7 * w, 1.4, 14), 3, LITE ? 44 : 72); } });
       } });
@@ -650,17 +1334,17 @@
     for (const q of list1) { if (q.u < -1.3 || q.u > 2.2) continue; const goal = q.u < 0.32 ? behind : ahead; beastFaces(goal, b, Q, B, q.C, q.J, q.eyes); }
     const curtain = a => { for (const [x, w, z, k] of X > Y ? [[-620, 420, 40, 0], [-250, 400, 22, 1], [90, 380, 34, 2], [440, 420, 16, 3], [820, 420, 30, 4]] : [[-370, 440, 30, 0], [0, 400, 14, 1], [370, 440, 24, 2]]) fall(b, Q, add(O, [x, 1800, z]), [0, 0, -1], w, 3900, T * 0.55 + k, { a: a * [0.74, 0.84][k % 2], spread: 0.1, push: 2, n: LITE ? 5 : 8 }); };
     // Behind the water they are shapes; the nose comes out of it first.
-    paint(behind.filter(i => i.d > away(Q, add(O, [0, 0, 0])) - 20)); curtain(1); for (const q of list1) burst(b, Q, add(O, [q.x, q.yy, 0]), q.u, T); paint(behind.filter(i => i.d <= away(Q, add(O, [0, 0, 0])) - 20));
+    paint(behind.filter(i => i.d > away(Q, add(O, [0, 0, 0])) - 20)); curtain(0.8); veilWater(b, Q, O, T, X, Y); for (const q of list1) burst(b, Q, add(O, [q.x, q.yy, 0]), q.u, T); paint(behind.filter(i => i.d <= away(Q, add(O, [0, 0, 0])) - 20));
     paint(ahead); for (const q of list1) { drops(c, Q, add(O, [q.x, q.yy, -20]), q.u, { n: 110, up: 170, out: 330, r0: 150, dir: [0, 0, -330], size: 6, life: 1.7, g: 170, seed: q.x }); if (q.u > 0.3 && q.u < 1.75) drops(c, Q, q.J.chest.at, frac(q.u * 1.7) / 1.7, { n: 20, up: 60, out: 150, r0: 90, size: 3.6, life: 0.59, seed: q.x + floor(q.u * 1.7) }); }
   }
   // The hole an animal leaves in the water, with a torn white rim.
-  function burst(c, P, p, u, T) { if (u < -0.12 || u > 1.1) return; const v = unit((u + 0.12) / 1.22), r = 60 + 230 * v ** 0.6, a = 0.7 * (1 - v) ** 0.9, n = 36, q = k => { const o = []; for (let i = 0; i < n; i++) { const an = i / n * tau, s = P.proj(add(p, [cos(an) * r * k * (0.8 + 0.42 * noise(i * 3 + p[0]) * (k > 1 ? 1 : 0.5)), sin(an) * r * k * (0.8 + 0.42 * noise(i * 3 + p[0]) * (k > 1 ? 1 : 0.5)), -30 - 60 * (k - 1)])); if (s) o.push([s[0], s[1]]); } return o; }; const A = q(1.22), D = q(0.9); if (A.length < n || D.length < n) return; c.save(); c.beginPath(); A.forEach((s, i) => i ? c.lineTo(...s) : c.moveTo(...s)); c.closePath(); D.forEach((s, i) => i ? c.lineTo(...s) : c.moveTo(...s)); c.closePath(); c.fillStyle = rgba('#f4fbff', 0.8 * a); c.fill('evenodd'); c.restore(); }
-  const cloudLow = (b, P, T, X, Y) => { const h = P.horizon, g = b.createLinearGradient(0, h, 0, h + 800); g.addColorStop(0, '#f0dcd0'); g.addColorStop(0.2, '#a8bca0'); g.addColorStop(1, '#6e9a58'); b.fillStyle = g; b.fillRect(-X * 1.3, h, 2.6 * X, max(3 * Y, Y * 1.4 - h)); if (poolPath(b, P)) { const w = b.createLinearGradient(0, h, 0, h + 1100); ['#ffe6cc', '#c8dcec', '#7eb0dc', '#5a94cc'].forEach((q, i) => w.addColorStop([0, 0.25, 0.6, 1][i], q)); b.fillStyle = w; b.fill(); } };
+  function burst(c, P, p, u, T) { if (u < -0.12 || u > 1.1) return; const v = unit((u + 0.12) / 1.22), r = 60 + 230 * v ** 0.6, a = 0.7 * (1 - v) ** 0.9, n = 36, q = k => { const o = []; for (let i = 0; i < n; i++) { const an = i / n * tau, s = P.proj(add(p, [cos(an) * r * k * (0.8 + 0.42 * noise(i * 3 + p[0]) * (k > 1 ? 1 : 0.5)), sin(an) * r * k * (0.8 + 0.42 * noise(i * 3 + p[0]) * (k > 1 ? 1 : 0.5)), -30 - 60 * (k - 1)])); if (s) o.push([s[0], s[1]]); } return o; }; const A = q(1.22), D = q(0.9); if (A.length < n || D.length < n) return; c.save(); c.beginPath(); A.forEach((s, i) => i ? c.lineTo(...s) : c.moveTo(...s)); c.closePath(); D.forEach((s, i) => i ? c.lineTo(...s) : c.moveTo(...s)); c.closePath(); c.fillStyle = rgba('#f4fbff', 0.8 * a); c.fill('evenodd'); c.restore(); surf(c, P, p, u, r, T); }
+  const cloudLow = (b, P, T, X, Y) => { const h = P.horizon, g = b.createLinearGradient(0, h, 0, h + 800); g.addColorStop(0, '#f0dcd0'); g.addColorStop(0.2, '#a8bca0'); g.addColorStop(1, '#6e9a58'); b.fillStyle = g; b.fillRect(-X * 1.3, h, 2.6 * X, max(3 * Y, Y * 1.4 - h)); if (poolPath(b, P)) { const w = b.createLinearGradient(0, h, 0, h + 1100); ['#ffcd96', '#9cb9d5', '#6197c0', '#335e94'].forEach((q, i) => w.addColorStop([0, 0.25, 0.6, 1][i], q)); b.fillStyle = w; b.fill(); } aerialHaze(b, P, X, Y); };
 
   // Free fall: the five fold into one body, limb by limb, then the part comes up to meet it.
   function freeScene(b, c, T, P, X, Y) {
     const h0 = T < 161 ? lerp(2500, 1700, go(T, 147.6, 161)) : lerp(1500, 700, go(T, 163.2, 167.2)), O = [0, h0, 0], Q = space.camera(add(P.pos, O), P.yaw, P.pitch, 0, { f: P.f, near: P.near }); OFF = [0, h0 + 1500 + 700 * go(T, 147, 161), 3000];
-    sky(b, Q, T, X, Y, 0); clouds(b, Q, T, X, Y, false, 0); const B = beams(lightI(T, { points: T > 163 ? [{ at: add(O, [0, 590 + min(0, (T - LOCK) * 300), -160]), col: ember, power: 0.9 * hold(T, 163, 164.6, 166.4, 167.4), reach: 260 }] : [] }), Q.pos); isle(b, Q, T, B, X, Y, [], { belly: true }); cloudLow(b, Q, T, X, Y);
+    sky(b, Q, T, X, Y, 0); clouds(b, Q, T, X, Y, false, 0); const B = beams(lightI(T, { points: T > 163 ? [{ at: add(O, [0, 590 + min(0, (T - LOCK) * 300), -160]), col: ember, power: 0.9 * hold(T, 163, 164.6, 166.4, 167.4), reach: 260 }] : [] }), Q.pos); cloudLow(b, Q, T, X, Y); isle(b, Q, T, B, X, Y, [], { belly: true });
     rush(b, T, X, Y, 0.5); const J = rigOld().solve({ x: O[0], y: O[1], z: O[2], scale: RS, yaw: 0 }, fallPose(T)), items = [], done = new Set(); for (const n in JOIN) if (T >= JOIN[n].t + FOLD) for (const q of JOIN[n].bones) done.add(q);
     if (T < 160.5) foldItems(items, b, Q, B, T, O, J); robotFaces(items, b, Q, B, T >= LOCK ? rigNew() : rigOld(), J, T, done);
     if (T > 163.2 && T < LOCK) { const u = go(T, 163.3, LOCK - 0.35), v = go(T, LOCK - 0.4, LOCK), H = J.chest, seat = at3(H.at, H.R, RS, [0, PART[1] - 252, PART[2] - 26 * (1 - v ** 2)]), at = mid(add(seat, [0, -900 * (1 - u) ** 2, -200 * (1 - u)]), seat, u * u); partFaces(items, b, Q, { at, R: mixR(turn(0.5 * (1 - u), 2.4 * (1 - u), 0), H.R, u), s: RS, glow: 1, gap: 25 + 16 * sin(PI * u) }, B, 14); }
