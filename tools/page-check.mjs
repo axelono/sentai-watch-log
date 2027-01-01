@@ -525,7 +525,7 @@ test('install preview plays through, with one named key image during the turn', 
 });
 
 // A changed key's own film, from the turn to the page being back. It is taken through in steps instead of waited for: every
-// act is stopped, painted each two seconds of it, and let run over its last half second, so each act hands over to the next
+// act is stopped, painted each half second of it, and let run over its last half second, so each act hands over to the next
 // by itself and the last one ends as it does for him. A frame that throws is skipped by the key with a warning, which fails.
 for (const id of (process.env.KEYS ?? '').split(',').filter(Boolean)) test(`key film: ${id} plays all three acts and ends on the page`, { only: true, timeout: 240_000 }, async () => {
   const { page, problems, close } = await open(`?sample&preview=${id}`);
@@ -539,7 +539,7 @@ for (const id of (process.env.KEYS ?? '').split(',').filter(Boolean)) test(`key 
       seen.add(clock);
       const all = document.getAnimations().filter(a => alive(a) && long(a) === long(clock)), end = long(clock) - 500; // the part's flight runs beside the second act
       for (const a of all) a.pause();
-      for (let t = clock.currentTime; ; t = Math.min(t + 2000, end)) {
+      for (let t = clock.currentTime; ; t = Math.min(t + 500, end)) {
         for (const a of all) a.currentTime = t;
         await frame(); await frame();
         if (t >= end) break;
