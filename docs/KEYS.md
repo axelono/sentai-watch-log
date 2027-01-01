@@ -18,7 +18,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 8 | Maskman | Claude | One second inside a racing driver: lungs that are forests, a heart that is a mountain, a spine that is a tower, hands that are wheat plains, all raced by stone from an underground city | The driver sits cross-legged just above the hood past the finish line, a giant handprint in the asphalt behind and the clock at 1:12.0 |
 | 9 | Liveman | Claude, on ChatGPT’s story | One academy island at five hours of its life, eight faces over a lens, glass copies that move a second ahead | A second portrait develops beside the first: three friends, two gaps, and the robot’s feet, because the rest of it doesn’t fit |
 | 10 | Turboranger | ChatGPT, rebuilt by Claude | Five toy cars draw an ancient seal across a school notebook | The robot stamps an ink demon back onto the page with its chest plate |
-| 11 | Fiveman | ChatGPT | A family field journal that folds into a paper machine | The petals return to the book as a pressed flower |
+| 11 | Fiveman | Claude | A seed in a jar takes five school lessons and outgrows the jar, the window, the classroom and the roof | From high above, a teacher with a line cart finishes a giant flower mark round the robot's feet |
 | 12 | Jetman | Claude, on ChatGPT’s story | The red pilot's own eyes: a working cockpit that dies lamp by lamp, five aircraft each shaped as its bird, a giant's hand | Four jets fly into the sun with a gap where red flew, and a red feather settles in the pilot's glove |
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | ChatGPT | A river hanging over a karst gorge, a duel on bamboo poles | The stamp breaks the seal and the river comes down as rain |
@@ -164,13 +164,15 @@ Built from the kit’s shapes with `space` and `model`: `island()` draws the aca
 
 ### 11. Fiveman
 
-**Fiveman — The Lesson That Never Ended.** Keep the blue lesson folio and the two red shoulder shells (11). The siblings finish an experiment their parents began on Sidon. The flower moves between an illustration, a living plant and a pressed specimen.
+**Fiveman · The Hardest Student (rebuilt by Claude 2027-01-01, `keys/seasons/fiveman.js`).** A seed from the first flower that ever opened on a dead planet sits in a jar on a school windowsill. Five dead-serious teachers each teach it their subject. It learns everything a little wrong, and every lesson makes it outgrow something: the jar, the window, the classroom, the roof. Then the silver empire comes for the exam. Season 11, part 11 the shoulder shells (a mirrored pair: they are the seed's two red halves). Nobody transforms. One modelled film on one clock, 172 s, cut into three acts at 38 and 114 s.
 
-- **The Family Journal (50s)** — an illustrated field journal opens. Five children escape the ink that covers their parents' research, grow up through successive page turns and reveal the key at the binding.
-- **Five Lessons (58s)** — the shells travel half a beat apart through a continuous paper machine. Lab bubbles, springboards, the strokes of 木, hinged triangles and a musical staff lead to a final encounter with the ink.
-- **What They Left Behind (52s)** — five pencils finish the drawing. A seed falls off the paper into the hangar. Vines fit the shoulder shells to the ten-part robot. Five coloured petals and two white ones return to the book as a pressed flower.
-
-The shared Canvas theatre draws the paper world around the original SVG assets. Reduced motion skips all three acts.
+- **The key has a job:** the season key is the dibber. It is pushed into the soil, turned and pulled out, the seed goes in the hole, and the key stays beside it as its name label. It rides up with the plant through every lesson and ends planted at the heart of the last shot.
+- **Lessons:** science waters (38 s), PE is push-ups that turn into a handstand with the jar on top (52), Japanese copies 大 and then 犬, with a dog (66), maths grows one leaf row per number on the banner (80), music lifts the tower's roof off like a hat (96).
+- **Exam:** the silver front walks over the yard (`FRONT`, `chill()` swaps every material for a metal one face by face), the last drop in the can falls, roots crack the metal, the ship blooms, and the two halves close on the robot's shoulders.
+- **Closing shot:** the science teacher pushes the sports-day line cart and finishes a hanamaru, the flower mark for perfect work, round the robot's feet. People and cart grow with the chalk line while the camera climbs (`BIG`), or they would be specks.
+- **The silver ship (`d4` part of the file: `shipM`, `shipItems`, `hullP`, `wingP`):** a warship with a beetle's face, a beak between two pincers with lit eyes, bolted plates with real gaps, wings, tail fins, a bridge, three engines, and a hatch in a belly trench that opens for the beam. It is drawn past `chill()`, as it is silver already. `lab` poses 900 to 907 show it from all sides, 910 to 915 the dog.
+- **Kept apart from:** Liveman (an academy island, no lessons), Gaoranger (no falling island), Kakuranger (no scroll).
+- **Checks:** `?preview=fiveman&fps`, `&t=` takes film seconds.
 
 ### 12. Jetman
 
