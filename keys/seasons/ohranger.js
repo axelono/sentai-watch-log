@@ -1045,15 +1045,17 @@
     const dock=rise(t,159,165),reach=rise(t,164,166)*(1-rise(t,166.8,174)),pull=rise(t,166.6,174)*(1-rise(t,181,186));
     const catchRay=windowed(t,187,194,225,231),aim=0;
     const r=rig(t<165?15:16);
-    const pose1={root:[0,-.37*pull,.06*sin(t)*pull],
+    const poseOf=(reach,pull,catchRay)=>{const pose1={root:[0,-.37*pull,.06*sin(t)*pull],
       legL:[-.51*pull,0,.23],shinL:[.81*pull,0,0],legR:[-.25*pull,0,-.26],
       head:[-.27*catchRay,0,0]};
     for(const d of sides){
       const s=d<0?'R':'L';
-      pose1['arm'+s]=[.31+reach*.95+.85*catchRay+1.96*aim,0,d*(.58-.3*reach-.32*catchRay)];
-      pose1['fore'+s]=[.27+.55*reach+.2*pull+.24*catchRay,0,d*(-.38-.78*catchRay)];
+      pose1['arm'+s]=[.31+reach*.95+CATCH[0]*catchRay,0,d*(.58-.3*reach-CATCH[1]*catchRay)];
+      pose1['fore'+s]=[.27+.55*reach+.2*pull+CATCH[2]*catchRay,0,d*(-.38-CATCH[3]*catchRay)];
     }
-    const J=r.solve(place,pose1);
+    return pose1;};const pose1=poseOf(reach,pull,catchRay),J=r.solve(place,pose1);
+    // The lever waits where the open hand will find it, and moves only once it is held.
+    const rest=t<166?r.solve(place,poseOf(1,0,0)):null;
     for(const item of r.faces(b,P,place,pose1,L,{...opts,look:look(),J}))items.push(item);
     const elbows=[];
     for(const d of sides){
@@ -1074,7 +1076,7 @@
       flare(a,92,blue,windowed(t,164,165,166,168));
       if(t<181){
         const joint=[d*284,54,-132];
-        const tip=mid([d*288,372,-135],hand,windowed(t,164,168,176,180));
+        const tip=rest?rest['hand'+s].at:hand;
         put(rod(joint,tip,13,A));put(rod(mid(joint,tip,.5),tip,8,H));
         put(gear(61,12),joint,[PI/2,d*pull*PI,0]);put(memo('handle',()=>ball(23,G,8,6)),tip);
       }
@@ -1149,6 +1151,7 @@
       o.sprite(p,(x,y,z)=>disc(b,x,y,min(4,1.55*z),rgba(ivory,.71*sin(PI*v))));
     }
   }
+  const CATCH=[1.5,.9,1.2,.6];
   // ---- Act 3, under the pyramid: the guards close on the robot's arms and it hauls the two levers down. ----
   function vaultShot(b,c,X,Y,T){
     const t=159+(T-ACT3)*1.15,pull=rise(t,166,174.6),load=windowed(t,165.2,166.4,173,175);
@@ -1185,8 +1188,8 @@
     const recoil=rise(t,191,195),place={z:-957+50*recoil,y:96-811*(1-rise(t,179.6,185)),scale:1.46};
     o.put(memo('deck',()=>join(drum(231,78,E,24),at(band(236,24,16,G),0,67,0),at(stoneBlock(620,96,420),0,-46,0),brick(632,12,432,G,0,2))),[0,place.y-78,place.z]);
     const source=pilot(o,place),u=rise(t,188,190.8);
-    if(u){const e=mid(outlet,source,u);shaft(o,outlet,e,64,red);o.flare(e,420,red);}
-    if(t>190.6){o.sparks(source,frac((t-190.6)*.55),520,ivory,countFor(110,70));o.sparks(source,frac((t-190.3)*.55+.5),460,red,60);o.flare(source,380,blue,rise(t,190.6,192));}
+    if(u){const e=mid(outlet,source,u);shaft(o,outlet,e,64,red);o.flare(e,250,red);}
+    if(t>190.6){o.sparks(source,frac((t-190.6)*.55),520,ivory,countFor(110,70));o.sparks(source,frac((t-190.3)*.55+.5),460,red,60);o.flare(source,230,blue,rise(t,190.6,192));}
     const go=rise(t,192.2,193.8);if(go)shaft(o,source,mid(source,way[1],go),44,blue);
     o.end();weather(o);
   }
