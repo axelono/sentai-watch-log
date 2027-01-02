@@ -8,6 +8,7 @@ const HOURS = [['Morning', '09:00'], ['Afternoon', '15:00'], ['Sunset', '20:30']
 const DAYS = [['Ordinary day', '2026-11-20'], ['Christmas', '2026-12-25'], ['Halloween', '2027-10-31'], ['Early October', '2027-10-05'], ['New Year sheep', '2027-01-03'], ['Three Kings eve', '2027-01-05'], ['Three Kings', '2027-01-06']];
 const WORK = [['Chalk sketch', 6], ['Raw metal', 16], ['Cut out', 26], ['Welded', 36], ['Painted', 47]];
 const BOOKS = [['Book: the sample log', ''], ...['Denziman', 'Sun Vulcan', 'Goggle-V', 'Dynaman', 'Bioman', 'Changeman', 'GoGoFive', 'Timeranger'].map((name, i) => [name + '’s book', ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'gogofive', 'timeranger'][i]])];
+const DOZER = [['Crate: by the clock', ''], ['Somebody on it', '1'], ['Nobody on it', '0']];
 const LAMPS = [['Log lamp…', ''], ['to Sun Vulcan', 'sunvulcan', 'denziman'], ['to Goggle-V', 'goggle-v', 'sunvulcan'], ['to Dynaman', 'dynaman', 'goggle-v'], ['to Bioman', 'bioman', 'dynaman']];
 const RANKED = [['3 ranked', 3], ['5 ranked', 5], ['12 ranked', 12], ['42 ranked', 42]];
 const FILMS = [['Films: the sample log', ''], ['Tape, disc, TV special', 'tape,disc,tv'], ['Cinema, tape, TV special', 'cinema,tape,tv'], ['Cinema, disc, TV special', 'cinema,disc,tv'], ['3-D glasses, tape, disc', '3d,tape,disc']];
@@ -15,8 +16,8 @@ const q = new URLSearchParams(location.search), [date, hour] = (q.get('date') ??
 bar.className = 'festive-preview'; bar.setAttribute('aria-label', 'Preview the base');
 const list = (label, rows, value) => { const s = document.createElement('select'); s.className = 'console-select'; s.setAttribute('aria-label', label); for (const [text, v] of rows) s.add(new Option(text, v)); s.value = value; if (s.selectedIndex < 0) s.selectedIndex = 0; bar.append(s); return s; };
 const button = (text, press) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = press; bar.append(b); return b; };
-const stage = list('Stage of the base', STAGES, q.get('hangar') ?? 0), time = list('Hour', HOURS, hour ?? '15:00'), day = list('Day', DAYS, date), work = list('The part', WORK, q.get('ep') ?? 6), ranked = list('The ranking', RANKED, q.get('ranked') ?? 3), book = list('The book on the screen', BOOKS, q.get('book') ?? ''), films = list('What hangs on the screen', FILMS, q.get('films') ?? '');
-const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.value}&date=${day.value}T${time.value}&ep=${work.value}&ranked=${ranked.value}${book.value ? '&book=' + book.value : ''}${films.value ? '&films=' + films.value : ''}${q.has('fps') ? '&fps' : ''}${more}`; };
+const stage = list('Stage of the base', STAGES, q.get('hangar') ?? 0), time = list('Hour', HOURS, hour ?? '15:00'), day = list('Day', DAYS, date), work = list('The part', WORK, q.get('ep') ?? 6), ranked = list('The ranking', RANKED, q.get('ranked') ?? 3), book = list('The book on the screen', BOOKS, q.get('book') ?? ''), films = list('What hangs on the screen', FILMS, q.get('films') ?? ''), dozer = list('The crate in the hangar', DOZER, q.get('dozer') ?? '');
+const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.value}&date=${day.value}T${time.value}&ep=${work.value}&ranked=${ranked.value}${book.value ? '&book=' + book.value : ''}${films.value ? '&films=' + films.value : ''}${dozer.value ? '&dozer=' + dozer.value : ''}${q.has('fps') ? '&fps' : ''}${more}`; };
 if (day.value.includes('-10-')) await import('./spooky.js'); // October's own events
 if (/-01-0[56]/.test(day.value)) await import('./kings.js'); // and the Three Kings'
 const happens = day.selectedIndex ? list('Random event', [['Random events', ''], ...EVENTS.map(e => [e.label, e.name])], '') : null;

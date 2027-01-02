@@ -406,7 +406,7 @@ test('crew room: Short Circuit, loaded on demand, a playable board, and Eject ba
 });
 
 test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async t => {
-  t.after(onlySample('data/logbook.json')); // two pages in the book
+  t.after(onlySample('data/logbook.json')); // three thoughts on two pages
   const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.logbook .lb-keys button'); await enter(page);
   const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
   await book.evaluate(b => b.click()); await page.locator('.lb-book.spread').waitFor(); await until(() => says.textContent(), 'The first page'); assert.equal(await overflow(page), 0);
