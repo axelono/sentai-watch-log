@@ -24,7 +24,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 14 | Dairanger | Claude | Five glazed roof animals the size of a cat wake on a temple in Chinatown and fight with their powers; then every roof in the district ripples and its tiles become a dragon | Every tile is back and the five sit still on their ridge, only the dragon faces the wrong way, with a dumpling in its mouth |
 | 15 | Kakuranger | Claude, mask and tower paint by ChatGPT | A cat-shaped crêpe van at night, yokai in the queue, crêpe paper that winds shut as a seal | The robot crouches at the tiny window, hands on its knees, like one more customer |
 | 16 | Ohranger | ChatGPT | A carved desert city, an eclipse and five solar temples | A scarab flies over the restored city |
-| 17 | Carranger | Claude | A tired street and one badly parked bike | The robot is parked perfectly; the warden nudges the bike in with her hip |
+| 17 | Carranger | Claude | A giant robot taking its driving test in a car far too small; one parallel parking, a monster only seen in the mirrors | The street in ruins, the last house falls, and three cars stand perfectly in their row |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
 | 20 | GoGoFive | Claude, paint by ChatGPT | Bay Area 55’s dispatch chart tilts into the burning city, with firelight on wet avenues | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
@@ -226,12 +226,15 @@ Uses the modelled theatre and paired 3D guards, with painted stone textures and 
 
 ### 17. Carranger
 
-**Carranger · Three Centimetres Over the Line** (Claude, 2026-12-26, from a plan agreed with Axel). The season laughs at its own genre by never laughing: the team takes everything seriously, and the street has had this every week for years. Everything is modelled (`keys/seasons/carranger.js`), 4:37 long, with a light set for phones.
+**Carranger · One Parallel Parking** (Claude, 2027-01-01, from a plan agreed with Axel that day: "that is funnier than the first pitch for carranger"). It replaces "Three Centimetres Over the Line"; that film and its note are in `git show c978dee:keys/seasons/carranger.js` and `git show c978dee:docs/KEYS.md`. The season laughs at its own genre, so a monster attacks, only the robot can stop it, and the robot has no licence: it has to pass first. The whole film (2:51) is one parallel parking, by the book and dead serious. Nobody in the car ever mentions the monster.
 
-- **The alert (77 s).** A calm street and its eight neighbours. A space biker parks three centimetres over a line and the key turns the alert lamp red. At the workshop where the five work, the lamp's slow beam crosses five helmets, the evidence is enlarged until it only says "3 cm", and they run out over a workbench that one of them simply walks round; the last one comes back for the light. Outside they have to wait for a granny at the crossing, while the villain carries her bags.
-- **Five introductions (84 s).** Leap, landing, pose, explosion, five times; each one ruins somebody's day (a newspaper, a clean window, a bonsai, a card tower, the washing). Then the boy pumps the villain up to a giant with a tyre pump.
-- **The duel (117 s).** Storm over the robot only, sunshine over the villain with his folding chair and his tea. In the cabin five people press five buttons with all their might; one of them works. The warden gives the robot a ticket for its helmet (part 17), it puts it on, and they back into the bay, an arm over the seat. **Closing shot:** the robot stands perfectly between its lines, the bike is still over its own, the warden nudges it in with her hip, and the lamp turns green.
-- **Kit:** the film stops the street's clock for the scenes that play elsewhere (`CUTS`). People move through `rig.loose()` and `rig.stride()` (DESIGN.md).
+- **Act 1 (42 s), getting ready.** The season key, held up in front of two headlight eyes; then the rest of the robot, worn by a little mint car with its roof burst open. A seat belt made for somebody else. The form, with one line that will matter: Helmet. **The key starts the car**, one careful turn from OFF to ON. The space. The right mirror is put straight, and there is a monster in it.
+- **Act 2 (58 s), the manoeuvre.** Each line of the form knocks the monster back by accident: a hand signal it runs into (seen in the mirror), a door opened to measure the distance (a shin), a look over the shoulder (an elbow).
+- **Act 3 (71.5 s), ten centimetres.** It comes back as big as the street, one piece in each of three mirrors. No helmet, no licence: everything stops, the monster too, while the robot puts on the log's seventeenth part. A hand's breadth in reverse, onto a toenail. Engine off; the key comes out. The examiner writes PASS and, under Remarks, "None."
+- **Closing shot:** the street behind is in ruins, the last house falls, and the three cars stand perfectly in their row.
+- **Cast:** the robot, the examiner (small, neat, never a uniform) and the monster, its own creature, a little more bruised each time.
+- **How:** Lupinranger's painter with a depth for every pixel, plus a sun, haze and **mirrors**: `reflect(picture, mirrorCam(…), paint)` paints what a mirror sees into a small picture, turned left to right, and the glass shows it. `driver()` poses the robot with every limb in one piece (`core()` runs through each joint). Light set for phones.
+- **Keep apart:** no garage or race (Turboranger, Go-onger), no row of five, and nothing turns into the robot.
 
 ### 18. Megaranger
 
