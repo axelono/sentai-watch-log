@@ -4,7 +4,8 @@
 // Commands (also accepted as an issue title starting with "log:"):
 //   episode <season-id> <n>   set that season's watched count to n (idempotent)
 //   special <special-id>      mark a special as watched (idempotent)
-//   unspecial <special-id>    undo a special
+//   skip <special-id>         put a special away without watching it: the launch doesn't wait for it (idempotent)
+//   unspecial <special-id>    undo either
 //   rank <id> <pos>           put a finished season or special at that place in its ranking
 //                             (1 = best; seasons and specials are ranked separately);
 //                             moves it if it is already ranked
@@ -17,7 +18,7 @@
 //   --only-forward            an episode number below the one saved changes nothing (the page's log button: a page
 //                             opened before the last log would otherwise put the count back)
 //
-// Only `watched` counts and special `done` flags are stored decisions. Every season's status and the
+// Only `watched` counts and special `done` and `skipped` flags are stored decisions. Every season's status and the
 // current pointer are derived from the counts, so the file always ends up consistent with docs/DATA.md
 // and passes tools/validate.mjs. Films are a log of their own (Axel, 2026-12-26): each one is out from the
 // episode it came out after, waits there until it is marked, and never holds up the next episode.
@@ -26,7 +27,7 @@ import { isAbsolute, join } from 'node:path';
 import { followLog } from './photo-days.mjs';
 import { fileURLToPath } from 'node:url';
 import { Float, ROOT, check, parseJson } from './validate.mjs';
-import { filmsOut } from '../js/films-out.js';
+import { filmsOut, settled } from '../js/films-out.js';
 
 export class LogError extends Error {}
 
@@ -40,7 +41,7 @@ export function normalize(data) {
     else if (s.watched > 0) s.status = 'watching';
     else s.status = 'planned';
   }
-  for (const sp of data.specials) if (sp.status !== 'done') sp.status = 'planned';
+  for (const sp of data.specials) if (!settled(sp)) sp.status = 'planned';
   // The first season with episodes left. Everything watched: the pointer stays on the last season, which is done.
   const open = data.seasons.find((s) => s.status !== 'done');
   data.current = { id: (open ?? data.seasons[data.seasons.length - 1]).id };
@@ -68,12 +69,14 @@ export function apply(data, command, { onlyForward = false } = {}) {
     if (onlyForward && n < s.watched) return `${nameOf(s)} is already at ${s.watched} / ${s.episodes}. Nothing changed.`;
     s.watched = n;
     summary = `${nameOf(s)}: ${n} / ${s.episodes} episodes`;
-  } else if (verb === 'special' || verb === 'unspecial') {
+  } else if (verb === 'special' || verb === 'skip' || verb === 'unspecial') {
     if (args.length !== 1) throw new LogError(`usage: ${verb} <special-id>`);
     const spid = args[0].toLowerCase();
     if (!specials.has(spid)) throw new LogError(`unknown special '${spid}'`);
-    specials.get(spid).status = verb === 'special' ? 'done' : 'planned';
-    summary = `${specials.get(spid).title}: ${verb === 'special' ? 'watched' : 'not watched'}`;
+    const sp = specials.get(spid);
+    if (verb === 'skip' && sp.status === 'done') throw new LogError(`${spid} is watched already; unspecial it first to put it away`);
+    sp.status = { special: 'done', skip: 'skipped', unspecial: 'planned' }[verb];
+    summary = `${sp.title}: ${{ special: 'watched', skip: 'put away', unspecial: 'not watched' }[verb]}`;
   } else if (verb === 'rank' || verb === 'unrank') {
     const want = verb === 'rank' ? 2 : 1;
     if (args.length !== want || (verb === 'rank' && !/^[1-9]\d*$/.test(args[1])))
@@ -103,7 +106,7 @@ export function apply(data, command, { onlyForward = false } = {}) {
     item.note = text;
     return `${nameOf(item)}: note ${text ? 'set to “' + text + '”' : 'cleared'}`;
   } else {
-    throw new LogError(`unknown command '${verb}' (use episode, special, unspecial, rank, unrank or note)`);
+    throw new LogError(`unknown command '${verb}' (use episode, special, skip, unspecial, rank, unrank or note)`);
   }
 
   normalize(data);
