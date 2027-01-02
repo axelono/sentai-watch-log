@@ -14,10 +14,10 @@ const save = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}
 
 const stage = $('#stage'), canvas = $('#sky'), g = screen(canvas), deck = cockpit($('#deck'));
 let H = 800, unit = 1, sharp = min(2, devicePixelRatio || 1);
-if (!g) { $('#title').hidden = true; $('#radio').textContent = 'This game needs WebGL, and this browser has it switched off.'; throw new Error('no WebGL'); }
+if (!g) throw new Error('this browser has WebGL switched off');
 
 // ---- Pictures ----
-const sheetData = await (await fetch('sheet.json')).json(), sheetPic = new Image(); sheetPic.src = 'sheet.webp'; await sheetPic.decode(); await document.fonts?.load('12px Mono').catch(() => 0);
+const sheetData = await (await fetch('sheet.json')).json(), sheetPic = new Image(); sheetPic.crossOrigin = 'anonymous'; sheetPic.src = 'sheet.webp'; await sheetPic.decode(); await document.fonts?.load('12px Mono').catch(() => 0);
 const sheetPage = g.page(sheetPic), sheet = Object.fromEntries(Object.entries(sheetData.cells).map(([k, L]) => [k, L.map(([x, y, w, h]) => ({ p: sheetPage, x, y, w, h }))]));
 const bind = P => { const p = g.page(P.cv, P === city1); for (const q of Object.values(P.cells).flat()) q.p = p; return P.cells; }, city1 = places(), fx = bind(effects()), art = bind(city1);
 const S = world(g, sheet, art); S.setArt(fx); S.calm = calm;
@@ -236,4 +236,4 @@ let wait = 0; const bot = !query.has('bot') ? null : () => { if (mode !== 'play'
 const game = { S, P, hunter, mirrors, mates, foe, fan, ring, theirs, toUs, boom, spark, puff, radio, play, music, hurt, points, finish, fx, VIOLET, FIRE, W, calm, lockOn, R, get H() { return H; }, get T() { return T; }, get charge() { return charge; }, set charge(v) { charge = v; }, get foes() { return foes; }, get rounds() { return rounds; }, clear() { for (const r of rounds) r.dead = true; }, quake(v) { shake = max(shake, v); }, stop(v) { freeze = max(freeze, v); }, call() { $('#form').classList.add('call'); } };
 fit(); if (query.has('bot') || query.has('test')) window.game = Object.defineProperties(game, Object.getOwnPropertyDescriptors({ get mode() { return mode; }, get score() { return score; }, get tally() { return tally; }, get links() { return links(); }, draw, step(t) { for (let i = 0; i < t * 60; i++) { if (bot) bot(); step(1 / 60); } }, set pauseLoop(v) { if (v) mode = 'pause'; }, set setMode(v) { mode = v; }, get sharp() { return sharp; }, get parts() { return parts.length; } }));
 if (query.has('part') || query.has('t')) begin(clamp((+query.get('part') || 1) - 1, 0, level.parts.length - 1)); else home1();
-$('#title').classList.add('in'); requestAnimationFrame(t => { before = t; requestAnimationFrame(tick); });
+window.flying = true; $('#title').classList.add('in'); requestAnimationFrame(t => { before = t; requestAnimationFrame(tick); });

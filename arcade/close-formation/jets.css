@@ -8,6 +8,7 @@ canvas{display:block;width:100%}#sky{height:100%;outline:none}
 #deck{position:absolute;left:0;bottom:0;pointer-events:none}
 #radio{position:absolute;left:5%;right:5%;bottom:calc(116*var(--u));margin:0;text-align:center;font:calc(14.5*var(--u))/1.55 var(--mono);color:#fff;opacity:0;transition:opacity .25s;pointer-events:none}
 #radio.on{opacity:1}#radio b{font-weight:400}#radio span{background:#0d1a26b8;padding:3px 8px;border-radius:5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#fail{position:absolute;left:8%;right:8%;top:34%;margin:0;padding:18px;border-radius:8px;background:#10161b;color:#ffcf7a;text-align:center;font:18px/1.5 Mono,monospace;user-select:text;-webkit-user-select:text}#fail span{color:#fff;font-size:15px;overflow-wrap:anywhere}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 nav{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8*var(--u));left:0;right:0;display:flex;justify-content:center;gap:8px;pointer-events:none}
 nav button{pointer-events:auto;width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:#10202d66}

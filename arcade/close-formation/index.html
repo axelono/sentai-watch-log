@@ -27,6 +27,11 @@
   </section>
 </main>
 <dialog data-terminal="jet" id="panel" aria-labelledby="panel-title"></dialog>
-<script type="module" src="game.js"></script>
+<script>
+  // A start that fails says so, with the reason, instead of leaving a button that does nothing.
+  const grounded = why => { if (window.flying || document.getElementById('fail')) return; document.getElementById('title').hidden = true; document.getElementById('stage').insertAdjacentHTML('beforeend', '<p id="fail" role="alert">The game couldn’t start.<br><span></span></p>'); document.querySelector('#fail span').textContent = why; };
+  addEventListener('error', e => grounded(e.error?.message || e.message || 'A file didn’t load.')); addEventListener('unhandledrejection', e => grounded(String(e.reason?.message || e.reason)));
+</script>
+<script type="module" src="game.js" onerror="grounded('game.js or one of its parts didn’t load.')"></script>
 </body>
 </html>
