@@ -896,6 +896,18 @@ describe('log button', () => {
     await close();
   });
 
+  test('the next season takes the lamp over once the finished one is installed, and never stands in the way of logging', { timeout: 90000 }, async () => {
+    const data = JSON.parse(await readFile(join(ROOT, 'data/sentai.json'), 'utf8')), now = id => { const at = data.seasons.findIndex(s => s.id === id); data.seasons.forEach((s, i) => { s.status = i < at ? 'done' : i === at ? 'watching' : 'planned'; s.watched = i < at ? s.episodes : 0; }); data.current = { ...data.current, id }; served.set('data/sentai.json', JSON.stringify(data)); };
+    try {
+      now('denziman'); const { page, sent, problems, close } = await logPage(), sign = () => page.locator('#log-next .log-lamp').evaluate(l => l.style.getPropertyValue('--sign')), lit = name => page.evaluate(async id => (await import('./js/log-lamp.js')).sign(id), name);
+      assert.equal(await sign(), await lit('denziman')); // a first visit has nothing to change from
+      now('sunvulcan'); await page.reload({ waitUntil: 'domcontentloaded' }); const skip = page.locator('#skip'); await skip.waitFor(); assert.equal(await sign(), await lit('denziman'));
+      await until(async () => { if (await skip.isVisible()) await skip.evaluate(b => b.click()); return page.locator('#log-next').evaluate(b => b.inert); }, false); await page.locator('#log-next').scrollIntoViewIfNeeded();
+      await page.locator('.log-lamp.changing').waitFor(); page.once('dialog', d => d.accept(FAKE)); await page.locator('#log-next').evaluate(b => b.click()); await page.locator('#log-next[data-state="logged"]').waitFor({ timeout: 5000 });
+      assert.deepEqual(JSON.parse(sent[0].postData()).inputs, { command: 'episode sunvulcan 1' }); await until(() => page.locator('.log-lamp.changing').count(), 0); assert.equal(await sign(), await lit('sunvulcan')); assert.deepEqual(problems.filter(p => !p.includes('api.github.com')), []); await close(); // the stand-in's empty 204 can count as an aborted request
+    } finally { served.delete('data/sentai.json'); }
+  });
+
   test('a turned-down token is forgotten and the next tap asks for a new one', async () => {
     const { page, sent, close } = await logPage('', 401);
     const button = page.locator('#log-next');

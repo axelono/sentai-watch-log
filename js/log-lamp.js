@@ -2,6 +2,8 @@
 // readout beside it. Axel, 2027-01-01: a season's drawing, but not the book's cover, which "feels like book cover drawing used as
 // a band-aid". So a sign is a stencil and nothing else: white is cut out, black stays steel. css/controls.css makes the plate and the light.
 import { emblem } from './logbook.js';
+import { byId, still } from './dom.js';
+import { dataFile } from './storage.js';
 
 const { sin, cos, PI } = Math, round = v => +v.toFixed(1), at = (r, a) => `${round(50 + r * cos(a))} ${round(50 + r * sin(a))}`;
 const cut = d => `<path d="${d}" fill="#fff"/>`, groove = (d, w, gap = 7) => `<path d="${d}" stroke="#000" stroke-width="${w + gap}"/><path d="${d}" stroke="#fff" stroke-width="${w}"/>`;
@@ -20,4 +22,29 @@ const STENCIL = '<filter id="s" x="0" y="0" width="1" height="1" color-interpola
 export function sign(id) {
   const inside = SIGNS[id] ? `<g filter="url(#s)" stroke-linecap="round" stroke-linejoin="round">${SIGNS[id]()}</g>` : `<g filter="url(#s)">${emblem(id).replace(/viewBox="[^"]+"/, 'viewBox="38 35 164 164" width="100" height="100" style="overflow:visible"')}</g>`;
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="400" height="400">${STENCIL}${inside}</svg>`)}")`;
+}
+
+// ---------- from one season to the next ----------
+// Each season takes the lamp over in its own way (js/lamp-show.js), the first time the lamp is in view after the season before it
+// is finished: once the key is in, and its ride to the vault is over. The device remembers the last sign its lamp has shown. A
+// season without a way of its own yet, reduced motion and Pause motion simply have the new sign. The sample page shows it every time.
+const SHOWS = ['sunvulcan', 'goggle-v', 'dynaman', 'bioman'], PLACE = 'sentai-hq:lamp:' + dataFile, sample = dataFile === 'data/sample.json', WAIT = 1200;
+const last = () => { try { return JSON.parse(localStorage.getItem(PLACE)); } catch { return null; } }, keep = id => { if (!sample) try { localStorage.setItem(PLACE, JSON.stringify(id)); } catch { /* no storage: the next visit has the plain sign */ } };
+const lamps = new Map(); let waiting = null; // lamp: the watch on it; { id, from }: the change that is still to be shown
+const put = (lamp, id) => lamp.style.setProperty('--sign', sign(id));
+// Something bigger is on: a key being installed, its ride, a scene that can be skipped.
+const busy = () => byId('log-next').inert || byId('keys').inert || document.hidden || document.querySelector('#skip:not([hidden])');
+
+// A lamp has just been put on a button for this season. before: the season that comes before it in the log.
+export function light(lamp, id, before) {
+  for (const [old, stop] of lamps) if (!old.isConnected && old !== lamp) { stop(); lamps.delete(old); }
+  if (waiting?.id !== id) { const from = sample ? before : last(); waiting = from && from !== id && SHOWS.includes(id) && !still() ? { id, from } : null; if (!waiting) keep(id); }
+  put(lamp, waiting ? waiting.from : id); if (!waiting) return;
+  let soon = 0; const look = () => { clearTimeout(soon); soon = setTimeout(async () => { if (!waiting || !lamp.isConnected) return; if (busy()) { look(); return; } const { from } = waiting; waiting = null; keep(id); for (const [other, stop] of lamps) { stop(); if (other !== lamp) put(other, id); } lamps.clear(); await change(lamp, id, from); }, WAIT); };
+  const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) look(); else clearTimeout(soon); }, { threshold: 0.95 }); eye.observe(lamp); lamps.set(lamp, () => { clearTimeout(soon); eye.disconnect(); });
+}
+// Shows it on one lamp now. hold: stop at that second, for a look at it.
+export async function change(lamp, id, from, hold) {
+  if (lamp.classList.contains('changing')) return; const swap = () => put(lamp, id); if (still() || !SHOWS.includes(id)) { swap(); return; }
+  try { return await (await import('./lamp-show.js')).play(lamp, id, sign(from), sign(id), swap, hold); } catch { swap(); } // not loaded: the new sign is there all the same
 }
