@@ -755,6 +755,16 @@ The existing SVG key, hands and robot sit between two Canvas layers. Reduced mot
 
 ### Gaoranger
 
+#### The Leap, painted (replaced 2027-01-02 by "The Balance")
+
+**Gaoranger · The Leap** (Claude’s film, painted by ChatGPT, `keys/seasons/gaoranger.js`). Season 22 supplies the paired chest vents. The lion key has a red mane, gold face and five marks. The vents are a heart calling its body. The animals tell the story with their eyes, heads, tails and very different reactions to water.
+
+- **The spring (50 s).** The key turns in the stone lion on Animarium. Jade scrolls flank the mouth, and a row of five enamel studs sits below the jaw. The spring washes the heart over the edge. It lands among mirrored seedlings in a flooded rice field at dawn. An egret watches as light travels out across the valley.
+- **The call (68 s).** The eagle hears first on the peak. The shark surprises the young tiger at the lake. A yellow bird rides the bison’s horn as it chews in the grove. The lion opens one eye on its carved sun disc and roars. All five gather above the spring. As the island sinks through the cloud banks its falls stream upward.
+- **The leap (68 s).** The five jump straight through the waterfall towards the lens, the tiger last with eyes shut, then wide open. Spray frames each face. The bison folds into the hips and legs, the tiger and shark into arms, the lion into the chest and the eagle into the head. The brass edges on the vents follow them into the robot. It lands under the island and the egret settles on its shoulder. Keep the breathing lamp and the reflection in the flooded field.
+- **Staging.** One clock drives `SHOTS` and `ACTS`. `glaze` reuses the kit’s triangle paths and cached texture coordinates for the turf, crags and underside of the island. Fade fine strokes by projected area and keep the cliff strata visible from the valley. Painted crowns sway with the grove. `backdrop` composites the distant clouds on a smaller canvas. Animals and foreground spray stay at stage resolution. `reflect` draws the scene from below the water. On phones the reflected cliffs keep their silhouette and lighting. Bound large polygons with `onStage` and avoid a single clip of every rice field. Keep the light models for phones and the same engraved ledge in both sets.
+- **Keep apart.** Leave antlers and forest chases to Gingaman, the forge to Sun Vulcan, cube cuts to Zyuohger and dinosaurs to Zyuranger. The animals have this island to themselves.
+
 #### The Leap before the paint pass
 
 **Gaoranger · The Leap (rebuilt by Claude 2026-12-25, `keys/seasons/gaoranger.js`; replaces "The Island Overhead").** Season 22, part 22 the chest vents (a mirrored pair). Key art: the lion face in a mane, base `#A54437`, gold accent `#EDC655`, five marks. From Axel's brainstorm (2026-12-20): "the floating island is the best part here and the act 1 idea is good".
