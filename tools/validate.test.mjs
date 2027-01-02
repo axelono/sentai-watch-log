@@ -75,6 +75,10 @@ describe('field types: documented types are enforced; missing differs from allow
       fails(broken((d) => { d.specials[0].shows_after = at; }));
   });
   test('specials out of the order they came out', () => fails(broken((d) => { d.specials.reverse(); })));
+  test('a special can be put away, a season cannot', () => {
+    assert.deepEqual(broken((d) => { d.specials.at(-1).status = 'skipped'; }), []);
+    fails(broken((d) => { season(d, 'denziman').status = 'skipped'; }));
+  });
   test("a special is never 'next'", () => fails(broken((d) => { d.specials[0].status = 'next'; })));
   test('a list where text belongs is reported, not a crash', () =>
     mentions(broken((d) => { season(d, 'denziman').status = ['x']; }), "'status' must be one of"));

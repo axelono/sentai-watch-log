@@ -1032,6 +1032,23 @@ describe('log button', () => {
     assert.deepEqual(problems, []); await close();
   });
 
+  test('not for me: two presses put a film away, its season has it, and it can come back or count as watched', { timeout: 60_000 }, async () => {
+    const film = 'denshi-sentai-denziman-the-movie', { page, sent, close } = await logOf('episode denziman 23');
+    const skip = page.locator('.film-skip'), press = async () => { await skip.evaluate(b => b.click()); await page.waitForTimeout(700); }, again = words => page.locator('.film-again button', { hasText: words });
+    const details = () => page.locator('.films-away button').evaluate(b => b.click());
+    await press(); assert.match(await skip.textContent(), /Press again/); assert.deepEqual(await sent(), []);
+    await press(); await page.locator('.ticket').first().waitFor({ state: 'detached', timeout: 20_000 });
+    assert.deepEqual(await sent(), ['skip ' + film]);
+    assert.match(await page.locator('#specials').textContent(), /0 \/ 82 watched.*Put away:Denziman · 1/);
+    await details(); await clean(page, '#details', '#specials'); await again('Bring it back').evaluate(b => b.click());
+    await page.locator('#films .ticket').waitFor(); assert.equal(await page.locator('.film-again').count(), 0);
+    await press(); await press(); await page.locator('.ticket').first().waitFor({ state: 'detached', timeout: 20_000 });
+    await details(); await again('I did watch it').evaluate(b => b.click());
+    await page.waitForFunction(() => /1 \/ 83 watched/.test(document.getElementById('specials').textContent));
+    assert.deepEqual(await sent(), ['skip ' + film, 'unspecial ' + film, 'skip ' + film, 'special ' + film]);
+    await close();
+  });
+
   test('a season ends with its film unwatched: the button goes on to the next season and the ticket stays', { timeout: 60_000 }, async () => {
     const { page, headline, close } = await logOf('episode denziman 51');
     assert.equal(await headline(), 'EP 1');

@@ -8,7 +8,8 @@ import { layBook, bookInVault } from './logbook.js';
 import { hangClock } from './clock.js';
 import { setUpRoom, dressRoom } from './room.js';
 import { showLogButton } from './log-button.js';
-import { showFilms } from './films.js';
+import { changeFilm, showFilms } from './films.js';
+import { allSettled } from './films-out.js';
 import { createInstaller } from './animations.js';
 import { SCENES, showScene } from './scenes.js';
 import { PREMISES } from './premises.js';
@@ -76,7 +77,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
 
   // The launch season (Zenkaiger, DESIGN.md "The ending") installs no part: its key launches the finished robot, and it
   // counts as complete only once every film is watched too, since it fires when the log is finished.
-  const finished = s => s.status === 'done' && (!s.launch || specials.every(x => x.status === 'done'));
+  const finished = s => s.status === 'done' && (!s.launch || allSettled(specials));
   const completed = seasons.filter(finished);
   const pending = installationsSinceLastVisit(completed);
   // the book of the season being watched, or of one just finished until its key takes it down to the vault
@@ -166,6 +167,8 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
       related: specials.filter(s => s.after === season.id),
       // a finished season's logbook went down to the vault with its key
       logbook: season.status === 'done' && isDone(season) ? bookInVault(season, seasons.indexOf(season) + 1, () => { if (panel.hidden) openDetails(); byId('details').querySelector('.vault-book')?.focus({preventScroll: true}); }) : null,
+      onFilm: (film, verb, say) => changeFilm(film, verb, say, seasons, specials),
+      canBringBack: !(seasons.every(s => s.status === 'done') && allSettled(specials)), // not once the robot has launched
       onReplay: () => playInstallations([season], {preview: true}).then(() => slotOf(season).focus({preventScroll: true})),
     });
   }
@@ -177,6 +180,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     });
     rack.append(button);
   });
+  addEventListener('sentai:details', ({detail}) => { select(detail); openDetails(); }); // from the films that were put away (js/films.js)
   // Season details: beside the robot on wide screens, a sheet from the bottom of the window on phones (in the browser's
   // top layer, so no floor can cover it). The sheet also closes with a tap outside, Back's Escape or a pull downwards.
   const panel = byId('panel'), isSheet = () => panel.hasAttribute('popover');

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { LogError, apply, dump } from './log.mjs';
-import { filmsOut, nextFilm } from '../js/films-out.js';
+import { allSettled, filmsOut, nextFilm } from '../js/films-out.js';
 import { ROOT, check, parseJson, readJson } from './validate.mjs';
 
 const REAL = readJson(join(ROOT, 'data', 'sentai.json'));
@@ -111,6 +111,31 @@ describe('logging', () => {
     assert.deepEqual(parseJson(dump(d)), d);
     const raw = readFileSync(join(ROOT, 'data', 'sentai.json'), 'utf8');
     assert.equal(dump(parseJson(raw)), raw);
+  });
+
+  test('a film put away leaves the screen, is not watched, comes back, and the launch does not wait for it', () => {
+    const d = fresh(), out = () => filmsOut(d.seasons, d.specials).map((f) => f.id);
+    for (const s of d.seasons) apply(d, `episode ${s.id} ${s.episodes}`);
+    const [first, second, ...rest] = d.specials.map((sp) => sp.id);
+    for (const id of rest) apply(d, `special ${id}`);
+    assert.match(apply(d, `skip ${first}`), /put away/);
+    apply(d, `skip ${first}`); // twice is the same
+    assert.deepEqual(check(d), []);
+    assert.equal(special(d, first).status, 'skipped');
+    assert.deepEqual(out(), [second]);
+    assert.equal(allSettled(d.specials), false); // one is still hanging
+    apply(d, `special ${second}`);
+    assert.equal(allSettled(d.specials), true); // all watched but the one put away: it launches
+    apply(d, `unspecial ${first}`);
+    assert.deepEqual(out(), [first]);
+    assert.equal(allSettled(d.specials), false);
+    apply(d, `skip ${first}`);
+    apply(d, `special ${first}`); // watched after all
+    assert.equal(special(d, first).status, 'done');
+    assert.throws(() => apply(d, `skip ${first}`), LogError);
+    assert.throws(() => apply(d, 'skip nope'), LogError);
+    apply(d, `unspecial ${second}`); apply(d, `skip ${second}`);
+    assert.throws(() => apply(d, `rank ${second} 1`), LogError);
   });
 
   test('the whole watch-through', () => {
