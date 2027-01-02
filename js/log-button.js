@@ -18,20 +18,19 @@
 import { byId, element } from './dom.js';
 import { dataFile, fetchLog } from './storage.js';
 import { showProgress } from './view.js';
-import { sign } from './log-lamp.js';
+import { light } from './log-lamp.js';
 import { TOKEN_PROMPT, canLogFrom, dispatchLog, tokenForLogging, tokenStore } from './log-dispatch.js';
 
 let watching = null;
 const tokens = tokenStore(globalThis.localStorage);
 
-function fill(button, {id, headline, kicker, name, off}) {
+function fill(button, {id, before, headline, kicker, name, off}) {
   // Same season as before (the next episode after a tap): keep its lamp, so only the text changes
   const old = button.querySelector('.log-lamp'), reuse = old?.dataset.season === String(id), lamp = reuse ? old : element('span', '');
   if (!reuse) {
     lamp.className = 'log-lamp';
     lamp.dataset.season = String(id);
     lamp.setAttribute('aria-hidden', 'true');
-    lamp.style.setProperty('--sign', sign(id));
     lamp.append(element('i', ''));
   }
   const text = element('span', '');
@@ -45,6 +44,7 @@ function fill(button, {id, headline, kicker, name, off}) {
   go.className = 'log-go';
   go.setAttribute('aria-hidden', 'true');
   button.replaceChildren(lamp, text, go);
+  if (!reuse) light(lamp, id, before); // the sign, or the one before it until this season takes the lamp over
   delete button.dataset.state;
   button.removeAttribute('aria-busy');
 }
@@ -77,7 +77,7 @@ export function showLogButton(seasons, specials, current) {
   if (season && season.status !== 'done' && Number.isInteger(season.episodes)) {
     const n = season.watched + 1;
     command = 'episode ' + season.id + ' ' + n;
-    look = {id: season.id, headline: 'EP ' + n, kicker: 'Log episode', name: 'of ' + (season.short ?? season.title)};
+    look = {id: season.id, before: seasons[seasons.indexOf(season) - 1]?.id, headline: 'EP ' + n, kicker: 'Log episode', name: 'of ' + (season.short ?? season.title)};
   }
   if (!command) { button.hidden = true; if (dock) dock.hidden = true; return; }
   // Why the button is off, if it is
