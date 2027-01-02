@@ -18,7 +18,7 @@ export const floors = [
       '..o...#..',
       '...B.....',
       '#....#..o',
-      '###a#####',
+      '###aa####',
       '......o..',
       '....A...#',
       '..#....o.',
@@ -26,12 +26,12 @@ export const floors = [
     ],
     rate:1.45, eyes:{A:lens(180,'0124',1),B:lens(90,'2104',1)}
   },{
-    title:'Escapement', tip:'Plan the gate and piston together. Catch A’s fading trail.',
+    title:'Escapement', tip:'Catch A’s trail. Cross the piston or take the upper path around it.',
     plan:[
       'o.###..o#',
       '#..o#...#',
       '...###..^',
-      '##.###...',
+      '##.#.....',
       '...a.=.B.',
       '..A.#...#',
       '#....o###',
@@ -41,25 +41,25 @@ export const floors = [
     rate:1.34, shutters:['00110'],
     eyes:{A:lens(0,'20134',1),B:lens(180,'13024')}
   },{
-    title:'Crossed signals', tip:'Steal A or B first. Time a bloom to intercept the other scan.',
+    title:'Crossed signals', tip:'Take either side. Hold opens the piston early. Lure turns the other eye.',
     plan:[
       '#o..^..o#',
       '...#..#..',
       '.#..C....',
       '#......o#',
       '###a#b###',
-      '.........',
+      '......=..',
       '..A...B..',
       '.........',
       '.o..S#.o.'
     ],
-    rate:1.28,
+    rate:1.28, shutters:['01100'],
     eyes:{A:lens(0,'12034'),B:lens(180,'03124'),C:lens(90,'20314')}
   },{
-    title:'The blind train', tip:'Follow the receding beam west. The brass shield cuts a moving shadow.',
+    title:'The blind train', tip:'Follow the beam west. Time B’s gate with the shield and piston.',
     plan:[
       '#o..#...^',
-      '.......C.',
+      '......=C.',
       '###b##b##',
       '....B..o#',
       '#......o#',
@@ -69,14 +69,14 @@ export const floors = [
       '#....S...'
     ],
     rail:[1,6,1],
-    rate:1.22,
+    rate:1.22, shutters:['001100'],
     eyes:{A:lens(0,'210314',1),B:lens(180,'321024'),C:lens(180,'013124')}
   },{
-    title:'Forked roots', tip:'Take either side. Use the middle piston to cross between branches.',
+    title:'Forked roots', tip:'Take either side. C opens a shortcut beside D.',
     plan:[
       '#..c^d..#',
       '..C#.#D..',
-      '....#....',
+      '....#..c.',
       '#..a=b..#',
       '#a#####b#',
       '.........',
@@ -87,11 +87,11 @@ export const floors = [
     rate:1.2, shutters:['011001'],
     eyes:{A:lens(0,'130214'),B:lens(180,'231042'),C:lens(90,'214301'),D:lens(90,'421302')}
   },{
-    title:'Nerve centre', tip:'Time the two gates with the shield and piston above them.',
+    title:'Nerve centre', tip:'Hold can open both pistons. Otherwise wait between them.',
     plan:[
       '#o..^...#',
       '#.###D..#',
-      '#..=....#',
+      '#..=.=..#',
       '#c#c#####',
       '..C..b...',
       '#..b#..B.',
@@ -100,12 +100,12 @@ export const floors = [
       '.S......o'
     ],
     rail:[1,7,2],
-    rate:1.16, shutters:['100110'],
+    rate:1.16, shutters:['100110','011001'],
     eyes:{A:lens(180,'302142'),B:lens(180,'214032'),C:lens(0,'423012'),D:lens(90,'130421')}
   },{
-    title:'The Master Eye', tip:'Steal A and B first. The Master turns the clock against you.',
+    title:'The Master Eye', tip:'Secure both roots. Check the two paths to M in Plan.',
     plan:[
-      'o.......o',
+      'o..=.=..o',
       '.#.***.#.',
       '#.=*M*=.#',
       '.#a***b#.',
@@ -116,7 +116,7 @@ export const floors = [
       '....S....'
     ],
     rail:[1,7,5],
-    rate:1.26, shutters:['0111000','0000111','1100110'],
+    rate:1.26, shutters:['0001110','1110000','0111000','0000111','1100110'],
     roots:{A:[2,3,'0110000'], B:[6,3,'0000110']},
     eyes:{A:lens(0,'4312013'),B:lens(180,'0321420'),M:lens(90,'2031401')}
   }
@@ -237,7 +237,8 @@ export class Tower {
   get fraction(){return (this.time/this.rate)%1;}
   get roots(){return this.eyes.filter(e=>e.root!=null&&e.anchored).length;}
   get takeover(){return !!this.floor.roots&&this.alive===2;}
-  get blinking(){return this.takeover&&this.roots===2&&this.eyes.some(e=>e.anchored&&this.fires(e));}
+  get firingRoot(){return this.eyes.find(e=>e.anchored&&this.fires(e));}
+  get blinking(){return this.takeover&&this.roots===2&&!!this.firingRoot;}
   fires(e,step=this.beat){return e.ally&&e.slot===step;}
   active(e,step=this.beat){
     return this.fires(e,step)||(e.action==='hold'&&this.fires(e,(step+this.period-1)%this.period));
@@ -451,7 +452,7 @@ export class Tower {
     const pair=[(step+n-1)%n,step],next=+eye.pattern[(step+1)%n];
     this.puzzle={eye,pair,next,trace:this.level===0};
     if(eye.name==='M'){
-      this.puzzle.grip=this.eyes.find(e=>e.anchored&&this.fires(e));
+      this.puzzle.grip=this.firingRoot;
       this.puzzle.age=0;
     }
     this.emit('link');

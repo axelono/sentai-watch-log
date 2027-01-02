@@ -73,9 +73,15 @@ const windows=e=>[...e.window].flatMap((v,i)=>v==='1'?[i+1]:[]).join(' or ');
 const pulseList=t=>t.eyes.filter(e=>e.ally&&e.gates.length).map(e=>e.name+' '+(e.slot+1)).join(' / ');
 const actionNames={bloom:'Bloom',hold:'Hold',lure:'Lure',anchor:'Anchor'};
 const editable=()=>b.canRewire&&b.alive<b.eyes.length?b.eyes.filter(e=>e.ally&&!e.anchored):[];
+function gripHint(board){
+  const first=board.firingRoot.name;
+  const second=board.eyes.find(e=>e.anchored&&e.name!==first).name;
+  return 'Root '+first+' forces a blink. '+first+' clockwise, then '+second+' in reverse.';
+}
 function planHint(){
   const {eye,step,action,view}=plan;
   if(!eye){
+    if(view.blinking)return gripHint(view);
     if(b.alive&&!b.canRewire)return 'Check a beat. Return to a living pad to retime an ally.';
     return 'Preview a beat. Gold marks live time. Resume to move.';
   }
@@ -86,7 +92,7 @@ function planHint(){
     const mark=view.lureTarget(view.eyes.find(e=>e.name===eye.name));
     return slot+(eye.gates.length?'Open gate and turn ':'Turn ')+mark.name+' aside for one beat.';
   }
-  if(!b.level)return slot+'Choose when A opens. Cross on that beat every loop.';
+  if(!b.level)return slot+'Both A gates bloom together. Cross either one on green.';
   const signal=[...view.contacts.values()].filter(r=>r.source===eye.name).map(r=>r.eye).join(' + ');
   if(signal)return slot+'Bloom can catch '+signal+' here. Follow the dotted line.';
   return slot+(eye.gates.length?'Open gate and grow cover.':'Grow cover.')+' Tap Bloom to change action.';
@@ -116,6 +122,7 @@ function chooseBeat(step,focus=false){
     const live=frame.eyes.map(e=>e.name+' '+(e.ally?
       (frame.gateOpen(e)?'open':'shut'):e.scan.closed?'blink':e.scan.diverted?'diverted':symbols[e.scan.code]));
     const status=[...live,...open.map(at=>'piston open in column '+(at%9+1))];
+    if(frame.blinking)status.push(gripHint(frame));
     for(const r of frame.contacts.values())status.push(r.source+' can intercept '+r.eye);
     if(frame.rail)status.push('shield in column '+(Math.round(frame.rail.x)+1));
     k.ariaLabel='Beat '+(i+1)+(b.beat===i?', live':'')+'. '+status.join(', ');
@@ -323,7 +330,7 @@ function events(){
         else tell('Route blocked. Check the gates and timing in Plan.',2);
         break;
       case 'reverse':play('freeze');break;
-      case 'root':play('freeze');tell(b.roots===2?'Both roots secured. Reach M during a forced blink.':'Root '+eye.name+' secured. Cross to the other root.');break;
+      case 'root':play('freeze');tell(b.roots===2?'Both roots secured. Check the top pistons, then Link on a forced blink.':'Root '+eye.name+' secured. Cross to the other root.');break;
       case 'retime':play('button');tell(eye.name+' will pulse on beat '+(eye.slot+1)+'.');break;
       case 'bloom':
         if(!b.done)play('bulb');
@@ -374,6 +381,7 @@ function message(){
   if(b.still&&b.here){
     if(!decoded(b.here))return sampleHint(b.here);
     if(b.here.name==='M'&&b.alive!==2)return 'Link both sentries before converting the Master Eye.';
+    if(b.canLink&&b.blinking)return 'Link now! '+gripHint(b);
     if(b.canLink)return 'Program captured. Press Link on '+b.here.name+' to predict its next move.';
     if(b.here.name==='M')return 'Link on a forced blink at beat '+b.eyes.slice(0,2).map(e=>e.slot+1).join(' or ')+'.';
   }
