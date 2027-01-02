@@ -10,7 +10,7 @@ import { finishAll, dropCurtain, lift } from './skip.js';
 // How long each key's last act runs, in seconds. The other two are known before they start, this one only once it plays;
 // then it is remembered on this device, so a key that changed is right from the second time on.
 const LAST = { denziman: 52, sunvulcan: 58, 'goggle-v': 101, dynaman: 58, bioman: 54, changeman: 52, flashman: 76, maskman: 54, liveman: 92, turboranger: 48,
-  fiveman: 58, jetman: 101, zyuranger: 86, dairanger: 55.4, kakuranger: 43.5, ohranger: 116, carranger: 116.6, megaranger: 108, gingaman: 94, gogofive: 48, timeranger: 64,
+  fiveman: 58, jetman: 101, zyuranger: 86, dairanger: 54.3, kakuranger: 43.5, ohranger: 116, carranger: 116.6, megaranger: 108, gingaman: 94, gogofive: 48, timeranger: 64,
   gaoranger: 68, hurricaneger: 68.4, abaranger: 52, dekaranger: 57.6, magiranger: 52, boukenger: 81, gekiranger: 53, 'go-onger': 72, shinkenger: 66, goseiger: 82.5,
   gokaiger: 94, 'go-busters': 74, kyoryuger: 48.05, toqger: 78, ninninger: 47, zyuohger: 58, kyuranger: 74.6, lupat: 43, ryusoulger: 81.1, kiramager: 54, zenkaiger: 140 };
 const stored = 'sentai-timeline-last';
