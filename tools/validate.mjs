@@ -12,6 +12,7 @@ export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const STATUSES = ['done', 'next', 'planned', 'watching'];
 const ERAS = ['Heisei', 'Reiwa', 'Showa'];
 const SPECIAL_TYPES = ['movie', 'special', 'vcinema', 'vs'];
+const SPECIAL_FORMATS = ['3d', 'cinema', 'disc', 'tape', 'tv']; // how it first came out: what hangs on the page's screen
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // JSON.parse turns 50.0 into 50, so a non-integer literal is kept as a Float to fail the
@@ -85,6 +86,7 @@ const SPECIAL_FIELDS = [
   ['title', true, false, isText, 'a non-empty string'],
   ['year', true, false, isInt, 'an integer'],
   ['type', true, false, (v) => SPECIAL_TYPES.includes(v), oneOf(SPECIAL_TYPES)],
+  ['format', true, false, (v) => SPECIAL_FORMATS.includes(v), oneOf(SPECIAL_FORMATS)],
   ['released', true, false, isDay, 'a date like "1980-07-12"'],
   ['after', true, false, isText, 'a season id'],
   ['shows_after', true, false, (v) => isObject(v) && isText(v.season) && isInt(v.episode) && v.episode >= 1, '{ season, episode }'],

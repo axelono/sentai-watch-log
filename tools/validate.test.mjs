@@ -62,6 +62,10 @@ describe('field types: documented types are enforced; missing differs from allow
   });
   test('short blank', () => fails(broken((d) => { season(d, 'denziman').short = ' '; })));
   test('special year as a string', () => fails(broken((d) => { d.specials[0].year = '1991'; })));
+  test('special without a way it came out, or with an unknown one', () => {
+    fails(broken((d) => { delete d.specials[0].format; }));
+    mentions(broken((d) => { d.specials[0].format = 'vhs'; }), "'format' must be one of");
+  });
   test('special released is not a day', () => {
     for (const day of [null, '1980', '1980-02-31']) fails(broken((d) => { d.specials[0].released = day; }));
     fails(broken((d) => { d.specials[0].released = '1981-07-12'; })); // not in its year

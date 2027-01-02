@@ -75,7 +75,7 @@
 .lb-page,.lb-board { position:absolute; inset:0; box-sizing:border-box; overflow:hidden }
 .lb-board { background:linear-gradient(90deg,#0000 86%,#0007),var(--board) 0 0/100% 100%; border-radius:4px }
 .lb-board .lb-pencil { position:absolute; left:14%; top:16%; width:66%; color:#3a2a18; rotate:-4deg; line-height:1.15 } .lb-board .lb-pencil del { text-decoration:line-through 2px } .lb-board .lb-pencil b { font-size:1.5em }
-.lb-page { isolation:isolate; display:flex; flex-direction:column; padding:calc(var(--L) * 1) calc(var(--pw) * .075) calc(var(--L) * 1.1) calc(var(--pw) * .1);
+.lb-page { isolation:isolate; display:flex; flex-direction:column; padding:calc(var(--L) * 1) calc(var(--pw) * .075) calc(var(--L) * .9) calc(var(--pw) * .1);
 }
 .lb-page::after { content:""; position:absolute; inset:0; z-index:-2; background:linear-gradient(90deg,#3a200a70,#3a200a1c 7%,#0000 15%,#ffffff24 45%,#0000 62%),var(--paper) 0 0/100% 100% }
 :is(.left,.rear,.lb-inside) > .lb-page::after { transform:scaleX(-1) } /* the back of a sheet */
@@ -84,12 +84,15 @@
 .lb-page::before { content:""; position:absolute; z-index:-1; inset:calc(var(--L) * 1) 6% calc(var(--L) * 1) 6%; background:linear-gradient(#0000 calc(100% - 1px),#4a6f9a52 0) 0 0/100% var(--L) }
 .lb-page > * { position:relative }
 .lb-page p,.lb-page del { margin:0; line-height:var(--L) }
-.lb-ep { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:calc(var(--L) * .5) !important; padding-bottom:calc(var(--L) * .5); font-family:Caveat,cursive; font-weight:700; color:#8c2b1e } .lb-ep b { font-size:calc(var(--pw) * .083); text-decoration:underline 1.5px; text-underline-offset:.16em } .lb-ep small { font-size:calc(var(--pw) * .062); color:#54483c }
+.lb-ep { display:flex; justify-content:space-between; align-items:baseline; height:var(--L); box-sizing:border-box; translate:0 calc(var(--L) * -.18); font-family:Caveat,cursive; font-weight:700; color:#8c2b1e } .lb-ep b { font-size:calc(var(--pw) * .083); text-decoration:underline 1.5px; text-underline-offset:.16em } .lb-ep small { font-size:calc(var(--pw) * .062); color:#54483c }
+.lb-ep.next { height:calc(var(--L) * 2); padding-top:calc(var(--L) * .8) }
+.lb-line { display:block; height:var(--L); white-space:nowrap } .lb-dash { display:inline-block; position:relative } .lb-dash::before { content:""; position:absolute; left:4%; bottom:.26em; width:58%; height:.07em; min-height:1.5px; border-radius:9px; background:#1c2c66; rotate:-4deg } .lb-run { font:700 calc(var(--pw) * .074)/1 Caveat,cursive; color:#8c2b1e }
 .lb-ink { font:400 calc(var(--pw) * .08)/var(--L) Kalam,"Comic Sans MS",cursive; color:#1c2c66; text-decoration:none } .lb-ink .w,.lb-pencil .w { display:inline-block }
 del.lb-ink { display:block; color:#3a4674 } del .w { position:relative } del .w::after { content:""; position:absolute; left:-.2em; right:-.24em; top:46%; height:.085em; border-radius:9px; background:#1c2c66; transform:rotate(-1.5deg) }
-.lb-page > .lb-scribble { position:absolute; margin:0; padding:0; translate:-50% -50%; mix-blend-mode:multiply; opacity:.86; pointer-events:none } .lb-page > p.lb-scribble { width:max-content; max-width:56%; line-height:1.05 }
+.lb-page > .lb-scribble { position:absolute; margin:0; padding:0; translate:-50% -50%; mix-blend-mode:multiply; opacity:.86; pointer-events:none } .lb-page > p.lb-scribble { margin:0; padding:0; width:max-content; white-space:nowrap; font-size:calc(var(--pw) * .07); line-height:calc(var(--pw) * .072) }
 .lb-mark { position:relative; display:inline-block; white-space:nowrap } .lb-mark svg { position:absolute; inset:-6% -7% -2% -5%; width:112%; height:108%; overflow:visible; opacity:.72 } .lb-mark path { fill:none; stroke:#3d3e44; stroke-width:1.7; stroke-linecap:round; vector-effect:non-scaling-stroke }
 .lb-pencil { flex:none; font:700 calc(var(--pw) * .077)/var(--L) Caveat,cursive; color:#45464c; rotate:-1.5deg } .lb-page > .lb-pencil { margin-top:calc(var(--L) * .35); padding-left:8% }
+.lb-page > .lb-about { position:absolute; right:9%; top:calc(var(--L) * .36); font:700 calc(var(--pw) * .052)/1 Caveat,cursive; color:#8c2b1e; opacity:.7; rotate:-2deg } .left > .lb-page > .lb-about,.rear > .lb-page > .lb-about { right:auto; left:10.5% }
 .lb-no { position:absolute !important; right:21%; bottom:calc(var(--L) * .25); font:700 calc(var(--pw) * .056)/1 Caveat,cursive; color:#5a4a38 } .left > .lb-page .lb-no,.rear > .lb-page .lb-no { right:auto; left:21% }
 .verso > * { display:none }
 .lb-plate { margin:calc(var(--L) * 2.2) 2% 0; padding:calc(var(--L) * .8) 6% calc(var(--L) * .9); border:2px solid #6b4a26; outline:1px solid #6b4a26; outline-offset:3px; text-align:center; background:#fbf2dcd9; font-family:Caveat,cursive; color:#4a3316 }
