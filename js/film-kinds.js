@@ -1,7 +1,8 @@
 // What a film hangs on the glass as: by how it first came out (`format` in the data), not by the base's stage (Axel,
 // 2027-01-02: "when it's a movie when it's a special it has to be something else"). Cinema: the paper ticket, torn. Straight
 // to video: a rental tape that rewinds and goes back in its box, or from 2001 on a disc that snaps into its case. On TV: a
-// clipping from the TV page, crossed out with the marker that circled it. All four are one button of one size with the same
+// clipping from the TV page, crossed out with the marker that circled it. The one short shown at amusement parks: cardboard
+// 3-D glasses that unfold. All five are one button of one size with the same
 // words in the same places; js/films.js hangs them up and takes them down, css/films.css and css/film-kinds.css move them.
 import { make, still } from './dom.js';
 
@@ -11,6 +12,7 @@ const KINDS = {
   tape: { kicker: 'Out on tape', says: '', ms: 4300, parts: tape },
   disc: { kicker: 'Out on disc', says: '', ms: 3400, parts: disc },
   tv: { kicker: 'On television', says: 'Aired', ms: 3300, parts: clipping, start: crossOut },
+  '3d': { kicker: 'Shown in 3-D', says: 'Shown', ms: 3800, parts: glasses },
 };
 export const kindOf = film => KINDS[film.format] ?? KINDS.cinema;
 
@@ -48,6 +50,13 @@ function tape(film) {
 function disc(film) {
   const bay = box('disc-bay', hidden(make('i', 'disc-hub')), seen('disc-disc'), hidden(make('i', 'disc-lid')));
   return [box('ticket-body disc-card', ...words(film)), bay, stamp()];
+}
+
+// The front of the glasses stands half folded against the arm with the words; the other arm is folded away behind it.
+const FRONT = '<svg viewBox="0 0 104 92"><path fill-rule="evenodd" d="M4 1h96a4 4 0 0 1 4 4v66q0 20-17 20H70q-9 0-12-15-1-7-6-7t-6 7q-3 15-12 15H17Q0 91 0 71V5a4 4 0 0 1 4-4zM14 37q-5 0-5 5v26q0 13 12 13h9q7 0 9-10l4-27q1-7-6-7zM67 37q-7 0-6 7l4 27q2 10 9 10h9q12 0 12-13V42q0-5-5-5z" fill="#f4f1e8"/><path d="M14 37q-5 0-5 5v26q0 13 12 13h9q7 0 9-10l4-27q1-7-6-7z" fill="#e3152b" fill-opacity=".8" stroke="#8c8674"/><path d="M67 37q-7 0-6 7l4 27q2 10 9 10h9q12 0 12-13V42q0-5-5-5z" fill="#0c7fe0" fill-opacity=".8" stroke="#8c8674"/><path d="M13 66 30 40h7L16 74zM66 62l15-22h5L68 69z" fill="#fff" opacity=".28"/><path d="M1 3h102" stroke="#c9b48c" stroke-width="2"/></svg>';
+function glasses(film) {
+  const front = box('specs-front', hidden(make('i', 'specs-arm')), drawn('specs-art', FRONT), seen('specs-seen'));
+  return [box('ticket-body specs-card', ...words(film)), box('specs-bay', front), stamp()];
 }
 
 const RING = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M9 17C22 1 82-3 95 15 104 34 102 79 90 91 70 104 21 103 6 88-4 69-2 31 11 13 20 5 40 1 56 4"/></svg>';

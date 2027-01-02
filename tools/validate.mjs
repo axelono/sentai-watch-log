@@ -12,7 +12,7 @@ export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const STATUSES = ['done', 'next', 'planned', 'watching'];
 const ERAS = ['Heisei', 'Reiwa', 'Showa'];
 const SPECIAL_TYPES = ['movie', 'special', 'vcinema', 'vs'];
-const SPECIAL_FORMATS = ['cinema', 'disc', 'tape', 'tv']; // how it first came out: what hangs on the page's screen
+const SPECIAL_FORMATS = ['3d', 'cinema', 'disc', 'tape', 'tv']; // how it first came out: what hangs on the page's screen
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // JSON.parse turns 50.0 into 50, so a non-integer literal is kept as a Float to fail the

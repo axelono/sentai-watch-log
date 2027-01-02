@@ -10,7 +10,7 @@ const WORK = [['Chalk sketch', 6], ['Raw metal', 16], ['Cut out', 26], ['Welded'
 const BOOKS = [['Book: the sample log', ''], ...['Denziman', 'Sun Vulcan', 'Goggle-V', 'Dynaman', 'Bioman', 'Changeman', 'GoGoFive', 'Timeranger'].map((name, i) => [name + '’s book', ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'gogofive', 'timeranger'][i]])];
 const LAMPS = [['Log lamp…', ''], ['to Sun Vulcan', 'sunvulcan', 'denziman'], ['to Goggle-V', 'goggle-v', 'sunvulcan'], ['to Dynaman', 'dynaman', 'goggle-v'], ['to Bioman', 'bioman', 'dynaman']];
 const RANKED = [['3 ranked', 3], ['5 ranked', 5], ['12 ranked', 12], ['42 ranked', 42]];
-const FILMS = [['Films: the sample log', ''], ['Tape, disc, TV special', 'tape,disc,tv'], ['Cinema, tape, TV special', 'cinema,tape,tv'], ['Cinema, disc, TV special', 'cinema,disc,tv']];
+const FILMS = [['Films: the sample log', ''], ['Tape, disc, TV special', 'tape,disc,tv'], ['Cinema, tape, TV special', 'cinema,tape,tv'], ['Cinema, disc, TV special', 'cinema,disc,tv'], ['3-D glasses, tape, disc', '3d,tape,disc']];
 const q = new URLSearchParams(location.search), [date, hour] = (q.get('date') ?? '').split('T'), bar = document.createElement('form');
 bar.className = 'festive-preview'; bar.setAttribute('aria-label', 'Preview the base');
 const list = (label, rows, value) => { const s = document.createElement('select'); s.className = 'console-select'; s.setAttribute('aria-label', label); for (const [text, v] of rows) s.add(new Option(text, v)); s.value = value; if (s.selectedIndex < 0) s.selectedIndex = 0; bar.append(s); return s; };

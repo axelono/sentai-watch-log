@@ -71,8 +71,27 @@
 @keyframes clip-along { from { offset-distance:0% } to { offset-distance:100% } }
 @keyframes clip-hold { 0% { opacity:0; transform:translate(30px,-34px) } 15% { opacity:1; transform:none } 84% { opacity:1; transform:none } 100% { opacity:0; transform:translate(34px,-26px) } }
 
+/* ---- the glasses: one arm with the words on it, the front half folded, the other arm behind it */
+.ticket[data-format="3d"] { --bay:116px; min-height:96px; align-items:center }
+.specs-card.ticket-body { align-self:stretch; -webkit-mask:none; mask:none; padding:11px 8px 10px 34px; border-radius:14px 0 0 38px; color:#14161d; background:linear-gradient(90deg,#e3152b 11px,#f4f1e8 11px 14px,#0c7fe0 14px 24px,#0000 24px),linear-gradient(90deg,#0000 calc(100% - 7px),#0003),repeating-linear-gradient(88deg,#0000 0 4px,#6a5a3a0c 4px 5px),linear-gradient(176deg,#fdfbf4,#f0ecdf 60%,#d9d2bf); box-shadow:inset 0 -2px #c9b48c }
+.specs-card .ticket-kicker { color:#0b4f96 } .specs-card .ticket-line { color:#34322c }
+.specs-bay { flex:none; width:var(--bay); height:92px; perspective:430px; perspective-origin:30% 50% }
+.specs-front { position:relative; display:block; width:104px; height:92px; transform-style:preserve-3d; transform-origin:0 50%; transform:rotateY(44deg) }
+.specs-art,.specs-art svg { position:absolute; inset:0; width:100%; height:100%; display:block }
+.specs-seen { position:absolute; left:12px; top:6px; width:80px; padding:3px 0 5px; border-radius:3px; background:#b3192b; color:#fff; text-align:center; font:italic 800 18px/1 var(--font-plate); text-transform:uppercase; box-shadow:inset 0 0 0 1.5px #fff5 }
+.specs-arm { position:absolute; right:0; top:4px; width:92px; height:27px; border-radius:16px 0 0 4px; transform-origin:100% 50%; transform:translateZ(-2px); background:linear-gradient(#e9e4d5,#c2b99f); box-shadow:inset 0 -2px #a08c62 }
+.ticket[data-format="3d"] .ticket-tape { margin-left:-112px }
+.ticket[data-format="3d"] .ticket-stamp { z-index:2; right:calc(var(--bay) + 8px); bottom:5px; background:#f6f2e4 }
+.ticket[data-state="torn"] .specs-front { animation:specs-open 1s cubic-bezier(.45,0,.3,1) forwards }
+.ticket[data-state="torn"] .specs-arm { animation:specs-arm .95s .35s cubic-bezier(.45,0,.3,1) forwards }
+.ticket[data-state="torn"] .specs-card .ticket-title { animation:specs-split 2s .85s ease-in-out }
+.ticket[data-format="3d"][data-state="torn"] .ticket-stamp { animation-delay:2.9s }
+@keyframes specs-open { to { transform:rotateY(0) } }
+@keyframes specs-arm { to { transform:translateZ(-2px) rotateY(-100deg) } }
+@keyframes specs-split { 0%,100% { color:#14161d; text-shadow:0 0 #e3152b00,0 0 #0c7fe000 } 12%,88% { color:#14161d00; text-shadow:0 0 #e3152bd0,0 0 #0c7fe0c0 } 42%,58% { color:#14161d00; text-shadow:-7px -1px #e3152bd0,7px 1px #0c7fe0c0 } }
+
 @media(min-width:741px){
-  .ticket:is([data-format="tape"],[data-format="disc"]) { --bay:138px; min-height:108px } .ticket[data-format="tv"] { min-height:108px }
+  .ticket:is([data-format="tape"],[data-format="disc"]) { --bay:138px; min-height:108px } .ticket[data-format="tv"] { min-height:108px } .ticket[data-format="3d"] { --bay:124px; min-height:108px }
   .tape-cassette { scale:1.18; transform-origin:100% 50%; margin-right:0; translate:0 }
   .disc-disc { width:98px; height:98px; padding-bottom:10px } .clip-margin { width:112px } .clip-seen { font-size:31px } .clip-photo { width:70px; height:44px }
 }
@@ -80,7 +99,7 @@
 .ticket:is([data-format="tape"],[data-format="disc"]) .ticket-stamp { background:#f6f2e4 }
 .tape-box .ticket-kicker,.tape-box .ticket-line { transition:color .2s }
 .ticket[data-state="torn"] .tape-box .ticket-kicker { color:#8ff0b0 } .ticket[data-state="failed"] .tape-box .ticket-line { color:#ffc2c2 }
-@media(max-width:380px){ .ticket:is([data-format="tape"],[data-format="disc"]) { --bay:106px } .tape-cassette { scale:.92; transform-origin:100% 50% } .clip-margin { width:76px; padding-inline:4px } .clip-column { width:12px } }
+@media(max-width:380px){ .ticket[data-format="3d"] { --bay:106px } .specs-front { scale:.92 } .ticket:is([data-format="tape"],[data-format="disc"]) { --bay:106px } .tape-cassette { scale:.92; transform-origin:100% 50% } .clip-margin { width:76px; padding-inline:4px } .clip-column { width:12px } }
 /* held still: no marker to see, and everything is where it ends */
 @media (prefers-reduced-motion:reduce) { .clip-pen { display:none } }
 :root[data-motion="paused"] .clip-pen { display:none }

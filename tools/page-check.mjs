@@ -1022,6 +1022,14 @@ describe('log button', () => {
     assert.deepEqual(problems, []); await close();
   });
 
+  test('the 3-D glasses unfold, save nothing on the sample page and pass axe', { timeout: 60_000 }, async () => {
+    const { page, problems, close } = await open('?sample&films=3d'), one = page.locator('.ticket[data-format="3d"]');
+    await one.waitFor(); assert.equal(await overflow(page), 0); await clean(page, '#films');
+    await one.evaluate(b => b.click()); assert.equal(await one.getAttribute('data-state'), 'torn'); assert.equal(await overflow(page), 0);
+    await page.waitForFunction(() => !document.querySelector('#films [data-state]'), null, { timeout: 20_000 });
+    assert.deepEqual(problems, []); await close();
+  });
+
   test('a season ends with its film unwatched: the button goes on to the next season and the ticket stays', { timeout: 60_000 }, async () => {
     const { page, headline, close } = await logOf('episode denziman 51');
     assert.equal(await headline(), 'EP 1');
