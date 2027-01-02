@@ -21,7 +21,7 @@ if (/-01-0[56]/.test(day.value)) await import('./kings.js'); // and the Three Ki
 const happens = day.selectedIndex ? list('Random event', [['Random events', ''], ...EVENTS.map(e => [e.label, e.name])], '') : null;
 const lamp = list('The lamp on the log button', LAMPS, '');
 const changeLamp = id => { const on = document.querySelector('#log-next .log-lamp'); on.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => change(on, id, LAMPS.find(l => l[1] === id)[2]), 700); }; // as often as it is picked
-const toSet = what => { document.querySelector('.feed-slot').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => tryFeed(what), 500); }, strip = list('The strip round the television', [['TV strip…', ''], ['Only the last one left', 'last'], ['A new season’s strip', 'fresh'], ['Spit one back', 'back']], '');
+const toSet = what => { document.querySelector('.feed-slot').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => tryFeed(what), 500); }, strip = list('The episodes round the television', [['TV episodes…', ''], ['Only the last one left', 'last'], ['A whole new season', 'fresh'], ['Spit one back', 'back']], '');
 button('Feed the TV', () => toSet('more'));
 button('Log an episode', () => { document.querySelector('.bench').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => dispatchEvent(new Event('sentai:sample-log')), 700); });
 button('Send a key down', () => go('&preview=' + (book.value ? BOOKS[Math.max(1, book.selectedIndex - 1)][1] : 'kakuranger'))); // with a book on the screen, the season before it and its book
