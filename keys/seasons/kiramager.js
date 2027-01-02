@@ -8,8 +8,8 @@
 (function (root) {
   'use strict';
   const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
-  const { tau, rise, noise, line, poly, fade, glow, theatre, frac, rgba, space, model } = root.SentaiKeyTurnKit.canvas;
-  const { aim, farPoint, clipNear, face: flat } = space;
+  const { tau, rise, noise, line, poly: poly0, fade, glow, theatre, frac, rgba, space, model } = root.SentaiKeyTurnKit.canvas;
+  const { aim, farPoint, clipNear } = space;
   const { mats, mat, lamps, lathe: lathe0, ball: ball0, tube: tube0, plate: plate0, block: block0, surface, join, move, faces: facesOf, paint, robotRig, robotLook, robot, solidsOf, turn, beams, shine, vec, puff, billow } = model;
   const { sin, cos, PI, min, max, floor, ceil, hypot, abs, atan2, sqrt, round, exp } = Math;
   const { add, sub, dot, cross, norm, mix: mid, app, mul } = vec;
@@ -18,6 +18,17 @@
   // On a phone the models come in a light set: the same shapes and movements with fewer faces (kit: canvas.lightSet).
   const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.5) => LITE ? round(n * k) : n, less = (n, least, k = 0.6) => LITE ? min(n, max(least, round(n * k))) : n;
   let seen = { x0: -800, y0: -500, x1: 800, y1: 500, px: 1 };
+  // No shape is painted far outside the window: a browser stands still over polygons tens of thousands of units wide.
+  const MARGIN = 220;
+  function trim(q) {
+    const x0 = seen.x0 - MARGIN, x1 = seen.x1 + MARGIN, y0 = seen.y0 - MARGIN, y1 = seen.y1 + MARGIN; let all = true; for (const p of q) if (p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1) { all = false; break; } if (all) return q;
+    for (const [k, v, s] of [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1]]) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], da = (a[k] - v) * s, db = (b[k] - v) * s; if (da >= 0) o.push(a); if ((da >= 0) !== (db >= 0)) { const u = da / (da - db); o.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); } } q = o; if (q.length < 3) return []; } return q;
+  }
+  const poly = (c, q, ...o) => { q = trim(q); if (q.length > 2) poly0(c, q, ...o); };
+  const flat = (c, P, pts, fill, edge, w) => { const v = clipNear(pts.map(P.view), P.near); if (v.length < 3) return; const q = v.map(P.screen); poly(c, q, typeof fill === 'function' ? fill(q) : fill, edge, w); };
+  // A line cut to the window: null when none of it shows.
+  function snip(a, b) { let u0 = 0, u1 = 1; const dx = b[0] - a[0], dy = b[1] - a[1]; for (const [p, q] of [[-dx, a[0] - seen.x0 + MARGIN], [dx, seen.x1 + MARGIN - a[0]], [-dy, a[1] - seen.y0 + MARGIN], [dy, seen.y1 + MARGIN - a[1]]]) { if (p === 0) { if (q < 0) return null; continue; } const t = q / p; if (p < 0) { if (t > u1) return null; if (t > u0) u0 = t; } else { if (t < u0) return null; if (t < u1) u1 = t; } } return u0 === 0 && u1 === 1 ? [a, b] : [[a[0] + dx * u0, a[1] + dy * u0], [a[0] + dx * u1, a[1] + dy * u1]]; }
+  const trace = (c, q) => { let last = null; for (let i = 1; i < q.length; i++) { const s = snip(q[i - 1], q[i]); if (!s) { last = null; continue; } if (last !== s[0]) c.moveTo(s[0][0], s[0][1]); c.lineTo(s[1][0], s[1][1]); last = s[1] === q[i] ? q[i] : null; } };
   const faces = (c, P, M, pl, B, o) => facesOf(c, P, M, pl, null, { beams: B, ...o, lean: seen });
   const tube = (pts, r, n, m, o) => tube0(pts, r, less(n, 4), m, o), ball = (r, m, n = 12, rows = 7) => ball0(r, m, less(n, 7), less(rows, 5)), lathe = (p, n, m, o) => lathe0(p, less(n, 8), m, o);
   const box = (w, h, d, m, at = [0, 0, 0], turn1) => move(block0(w, h, d, m, { bevel: 0 }), { at: turn1 ? at : [at[0], at[1] - h / 2, at[2]], turn: turn1 });
@@ -89,7 +100,7 @@
     const n = G.V.length, e = P.pos, Q = new Array(n), S = new Array(n); let cut = false; for (let i = 0; i < n; i++) { const q = P.view(G.V[i]); Q[i] = q; if (q[2] > P.near) S[i] = P.screen(q); else cut = true; }
     const H = G.hue.n, mixO = k => oil > 0 ? H.map((h, i) => mix3(h, OILC[i], oil))[k] : H[k], K = [mixO(0), mixO(1), mixO(2), mixO(3)], LT = lit * (1 - 0.94 * oil), amb = SHEEN.amb, front = [], back = [];
     for (const f of G.F) { const v = G.V[f.v[0]]; (f.n[0] * (e[0] - v[0]) + f.n[1] * (e[1] - v[1]) + f.n[2] * (e[2] - v[2]) > 0 ? front : back).push(f); }
-    const size = G.r * P.f / max(20, hypot(...sub(G.C, e))), path = f => { let q; if (!cut) q = f.v.map(i => S[i]); else { const v = clipNear(f.v.map(i => Q[i]), P.near); if (v.length < 3) return false; q = v.map(P.screen); } c.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) c.lineTo(q[i][0], q[i][1]); c.closePath(); return q; };
+    const size = G.r * P.f / max(20, hypot(...sub(G.C, e))), path = f => { let q; if (!cut) q = f.v.map(i => S[i]); else { const v = clipNear(f.v.map(i => Q[i]), P.near); if (v.length < 3) return false; q = v.map(P.screen); } q = trim(q); if (q.length < 3) return false; c.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) c.lineTo(q[i][0], q[i][1]); c.closePath(); return q; };
     c.save(); if (a < 1) c.globalAlpha *= a;
     c.beginPath(); for (const f of back) path(f); c.fillStyle = ink(mix3(K[0], K[1], 0.1 + 0.5 * LT), 0.62 + 0.3 * oil); c.fill();
     const see = 0.74 + 0.24 * oil - 0.12 * LT, L1 = norm(sub(SHEEN.at, G.C));
@@ -101,7 +112,7 @@
     }
     // Light inside, then the lit edges.
     if (size > 10) {
-      const on = new Set(front.map(f => G.F.indexOf(f))); c.beginPath(); for (const [i, j, f, g] of G.E) if (S[i] && S[j] && (on.has(f) || on.has(g))) { c.moveTo(S[i][0], S[i][1]); c.lineTo(S[j][0], S[j][1]); }
+      const on = new Set(front.map(f => G.F.indexOf(f))); c.beginPath(); for (const [i, j, f, g] of G.E) if (S[i] && S[j] && (on.has(f) || on.has(g))) trace(c, [S[i], S[j]]);
       c.lineWidth = clamp(size * 0.016, 0.9, 4.5); c.strokeStyle = ink(mix3(K[1], K[3], 0.25 + 0.6 * LT + 0.3 * oil), 0.16 + 0.35 * amb + 0.62 * LT + 0.2 * oil); c.stroke();
     }
     c.restore();
@@ -158,7 +169,7 @@
   const ROOM = { sky: '#31386a', ground: '#1c1430', rim: '#8fa0ff', amb: 0.2 };
   // The floor: black wet stone. What shines stands in it upside down.
   function floorDraw(c, P, lampsOn, { a = 1 } = {}) {
-    const ring = []; for (let i = 0; i < 36; i++) { const t = i / 36 * tau, r = wallR(t, 0) + 30; ring.push([r * sin(t), 0, r * cos(t)]); } const v = clipNear(ring.map(P.view), P.near); if (v.length < 3) return null; const q = v.map(P.screen);
+    const ring = []; for (let i = 0; i < 36; i++) { const t = i / 36 * tau, r = wallR(t, 0) + 30; ring.push([r * sin(t), 0, r * cos(t)]); } const v = clipNear(ring.map(P.view), P.near); if (v.length < 3) return null; const q = trim(v.map(P.screen)); if (q.length < 3) return null;
     c.save(); c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = '#0f0c20'; c.fill(); c.clip();
     c.globalCompositeOperation = 'lighter'; for (const l of lampsOn) { const k = l.power * a; if (k < 0.02) continue; const p = P.proj([l.at[0], -l.at[1] * 0.6, l.at[2]]), f = P.proj([l.at[0], 0, l.at[2]]); if (!p || !f) continue; const r = min(900, (l.wide || 190) * P.f / f[2]); c.save(); c.translate(f[0], f[1]); c.scale(1, 1.5); glow(c, 0, (p[1] - f[1]) * 0.4, r, l.col, min(0.75, 0.3 * k)); c.restore(); }
     c.restore(); return q;
@@ -266,15 +277,15 @@
       let l = 1e9, r = -1e9; for (const q of path) for (const p of q) { l = min(l, p[0]); r = max(r, p[0]); } m = { path, z, n, l, r }; if (!mirror) d.seenAt = m; }
     const { path, z, n, l, r } = m; if (!n || l > seen.x1 + 60 || r < seen.x0 - 60) return; const w = (d.far ? 260 : d.size) * 0.0135 * P.f / (z / n);
     lay(c, () => { c.lineCap = c.lineJoin = 'round';
-      if (d.solid && fine && path[0]?.length > 3) { c.save(); c.globalCompositeOperation = 'source-over'; c.beginPath(); path[0].forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = rgba(d.solid > 0.7 ? '#0b0a18' : H.s[0], d.solid * on); c.fill(); c.restore(); }
-      if (fine && (d.u ?? 1) > 0.5 && path[0]?.length > 3) { c.beginPath(); path[0].forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = rgba(H.s[1], 0.15 * on * go(d.u ?? 1, 0.5, 1)); c.fill(); }
-      c.beginPath(); for (const q of path) { c.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) c.lineTo(q[i][0], q[i][1]); }
+      if (d.solid && fine && path[0]?.length > 3) { c.save(); c.globalCompositeOperation = 'source-over'; poly(c, path[0], rgba(d.solid > 0.7 ? '#0b0a18' : H.s[0], d.solid * on)); c.restore(); }
+      if (fine && (d.u ?? 1) > 0.5 && path[0]?.length > 3) { poly(c, path[0], rgba(H.s[1], 0.15 * on * go(d.u ?? 1, 0.5, 1))); }
+      c.beginPath(); for (const q of path) trace(c, q);
       for (const [g, a, col] of mirror ? (LITE ? [[2.6, 0.24, H.s[1]]] : [[5, 0.1, H.s[1]], [1.6, 0.25, H.s[2]]]) : !fine ? [[2, 0.5, H.s[1]], [0.8, 1, H.s[2]]] : d.far ? [[4, 0.14, H.s[1]], [1.1, 0.75, H.s[1]]] : d.crowd ? [[5, 0.12, H.s[1]], [1.7, 0.5, H.s[1]], [0.85, 0.85, H.s[2]]] : [[9, 0.08, H.s[1]], [4, 0.2, H.s[1]], [1.7, 0.6, H.s[2]], [0.75, 0.95, H.s[3]]]) { c.lineWidth = max(0.7, w * g); c.strokeStyle = rgba(col, a * on); c.stroke(); } });
   }
   // The same lines as they were cut into the tablet, s the size there, [u0, v0] the middle of the drawing.
   const onTab = (B, d, x, y, lift = 0.4) => add(add(add(B.at, B.U, d.dir * x * B.w * 0.62), B.V, (y - 0.42) * B.w * 0.62), B.N, lift);
   function cutLines(c, P, B, d, k = 1) {
-    const S = upTo(sketch(d), d.u ?? 1).S, H = HUE[B.hue]; c.save(); c.lineCap = c.lineJoin = 'round'; c.beginPath(); let z = 0, n = 0; for (const L of S) { let pen = false; for (const [x, y] of L) { const q = P.proj(onTab(B, d, x, y)); if (!q) { pen = false; continue; } z += q[2]; n++; pen ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); pen = true; } } const w = n ? 0.85 * P.f / (z / n) : 1;
+    const S = upTo(sketch(d), d.u ?? 1).S, H = HUE[B.hue]; c.save(); c.lineCap = c.lineJoin = 'round'; c.beginPath(); let z = 0, n = 0; for (const L of S) { let run = []; for (const [x, y] of L) { const q = P.proj(onTab(B, d, x, y)); if (!q) { trace(c, run); run = []; continue; } z += q[2]; n++; run.push(q); } trace(c, run); } const w = n ? 0.85 * P.f / (z / n) : 1;
     c.strokeStyle = rgba(H.s[0], 0.5 * k); c.lineWidth = max(1, w * 2.6); c.stroke(); c.globalCompositeOperation = 'lighter'; const on = d.lit ?? d.on; for (const [g, a, col] of [[7, 0.14, H.s[2]], [2.8, 0.45, H.s[2]], [1.15, 1, '#ffffff']]) { c.lineWidth = max(0.8, w * g); c.strokeStyle = rgba(col, a * k * (0.15 + 0.85 * on)); c.stroke(); } c.restore();
   }
   // Light on its way: a thin veil from the scratches to the drawing.
@@ -296,13 +307,13 @@
     if (o.base <= 0.01 && !(o.wide > 0)) return; const n = LITE ? 70 : 120, run = []; for (let i = 0; i <= n; i++) { const a = P.yaw + (i / n - 0.5) * tau * 0.98; const h = oilTop(o, a); run.push({ a, h }); }
     const pt = (a, h, out = 10) => { const p = wallAt(a, clamp(h, -14, TOP - 2)), r = hypot(p[0], p[2]) || 1; return P.proj([p[0] * (1 - out / r), p[1], p[2] * (1 - out / r)]); };
     // pieces of the curtain between neighbours, in one path, so nothing breaks where the wall turns behind the camera
-    const quad = (d0, d1) => { c.beginPath(); for (let i = 0; i < n; i++) { const A = run[i], B = run[i + 1]; if (A.h > TOP - 4 && B.h > TOP - 4) continue; const steps = 5; for (let j = 0; j < steps; j++) { const H = (R, u) => lerp(R.h + d0, d1 === null ? TOP : min(TOP, R.h + d1), u), q = [pt(A.a, H(A, j / steps)), pt(B.a, H(B, j / steps)), pt(B.a, H(B, (j + 1) / steps)), pt(A.a, H(A, (j + 1) / steps))]; if (q.some(p => !p)) continue; let r = -1e9, l = 1e9, s = 0; for (let m = 0; m < 4; m++) { const a = q[m], b = q[(m + 1) % 4]; l = min(l, a[0]); r = max(r, a[0]); s += a[0] * b[1] - b[0] * a[1]; } if (r < seen.x0 || l > seen.x1) continue; const g = (q[1][0] - q[0][0]) > 0 ? 0.8 : -0.8; c.moveTo(q[0][0] - g, q[0][1] + 0.8); c.lineTo(q[1][0] + g, q[1][1] + 0.8); c.lineTo(q[2][0] + g, q[2][1] - 0.8); c.lineTo(q[3][0] - g, q[3][1] - 0.8); c.closePath(); } } };
+    const quad = (d0, d1) => { c.beginPath(); for (let i = 0; i < n; i++) { const A = run[i], B = run[i + 1]; if (A.h > TOP - 4 && B.h > TOP - 4) continue; const steps = 5; for (let j = 0; j < steps; j++) { const H = (R, u) => lerp(R.h + d0, d1 === null ? TOP : min(TOP, R.h + d1), u), q = [pt(A.a, H(A, j / steps)), pt(B.a, H(B, j / steps)), pt(B.a, H(B, (j + 1) / steps)), pt(A.a, H(A, (j + 1) / steps))]; if (q.some(p => !p)) continue; let r = -1e9, l = 1e9, s = 0; for (let m = 0; m < 4; m++) { const a = q[m], b = q[(m + 1) % 4]; l = min(l, a[0]); r = max(r, a[0]); s += a[0] * b[1] - b[0] * a[1]; } if (r < seen.x0 || l > seen.x1) continue; const g = (q[1][0] - q[0][0]) > 0 ? 0.8 : -0.8, t4 = trim([[q[0][0] - g, q[0][1] + 0.8], [q[1][0] + g, q[1][1] + 0.8], [q[2][0] + g, q[2][1] - 0.8], [q[3][0] - g, q[3][1] - 0.8]]); if (t4.length < 3) continue; t4.forEach((p, m) => m ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); } } };
     quad(0, null); const g = c.createLinearGradient(0, -Y, 0, Y); g.addColorStop(0, '#05040a'); g.addColorStop(0.5, '#0b0914'); g.addColorStop(1, '#171227'); c.fillStyle = g; c.fill();
     // Its skin: slow folds that run down, and a heavy lip that catches the light of whatever is still lit.
-    const along = (off, w, col, al, dash) => { c.beginPath(); let pen = false, z = 0, m = 0; for (const R of run) { const h = R.h + off(R.a); const q = R.h < TOP - 6 && R.h > -12 && h < TOP - 8 ? pt(R.a, h, 15) : null; if (!q || abs(q[0]) > seen.x1 + 200) { pen = false; continue; } z += q[2]; m++; pen ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); pen = true; } if (!m) return; c.lineWidth = max(1, w * P.f / (z / m)); c.strokeStyle = rgba(col, al); c.stroke(); };
+    const along = (off, w, col, al, dash) => { c.beginPath(); let run1 = [], z = 0, m = 0; for (const R of run) { const h = R.h + off(R.a); const q = R.h < TOP - 6 && R.h > -12 && h < TOP - 8 ? pt(R.a, h, 15) : null; if (!q) { trace(c, run1); run1 = []; continue; } if (abs(q[0]) < seen.x1 + 100) { z += q[2]; m++; } run1.push(q); } trace(c, run1); if (!m) return; c.lineWidth = max(1, w * P.f / (z / m)); c.strokeStyle = rgba(col, al); c.stroke(); };
     c.save(); c.lineCap = c.lineJoin = 'round'; along(() => -4, 15, '#020206', 0.5); along(() => 12, 42, '#07060d', 1); along(() => 19, 25, '#2c2547', 0.95); along(() => 25, 10, '#6d61a8', 0.8); along(() => 29, 3.2, '#d5ccff', 0.85);
     for (let i = 0; i < 4; i++) { const u = frac(i / 4 - o.T * 0.05); along(a => 50 + 210 * u + 16 * sin(a * 8 + i * 2), 9, '#3a3160', 0.5 * sin(PI * u)); along(a => 54 + 210 * u + 16 * sin(a * 8 + i * 2), 2.4, '#8f84c8', 0.4 * sin(PI * u)); } 
-    for (let i = 0; i < n; i += LITE ? 2 : 3) { const A = run[i]; if (A.h > TOP - 40 || A.h < -8) continue; const a = A.a + 0.03 * sin(i * 5.1), L = 70 + 170 * nz(a * 6 + 3, o.T * 0.12 + i), q = []; for (let j = 0; j <= 5; j++) { const p = pt(a + 0.012 * sin(j + i), A.h + 12 + L * j / 5, 14); if (p) q.push(p); } if (q.length < 6 || abs(q[0][0]) > seen.x1 + 40) continue; const m = P.f / q[0][2], g1 = (col, al) => { const g = c.createLinearGradient(q[0][0], q[0][1], q[5][0], q[5][1]); g.addColorStop(0, rgba(col, al)); g.addColorStop(1, rgba(col, 0)); return g; }; line(c, q, g1('#3d3366', 0.85), max(1.5, 13 * m)); line(c, q, g1('#9d92dd', 0.55), max(0.8, 2.6 * m)); }
+    for (let i = 0; i < n; i += LITE ? 2 : 3) { const A = run[i]; if (A.h > TOP - 40 || A.h < -8) continue; const a = A.a + 0.03 * sin(i * 5.1), L = 70 + 170 * nz(a * 6 + 3, o.T * 0.12 + i), q = []; for (let j = 0; j <= 5; j++) { const p = pt(a + 0.012 * sin(j + i), A.h + 12 + L * j / 5, 14); if (p) q.push(p); } if (q.length < 6 || abs(q[0][0]) > seen.x1 + 40) continue; const m = P.f / q[0][2], g1 = (col, al) => { const g = c.createLinearGradient(q[0][0], q[0][1], q[5][0], q[5][1]); g.addColorStop(0, rgba(col, al)); g.addColorStop(1, rgba(col, 0)); return g; }; c.beginPath(); trace(c, q); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = g1('#3d3366', 0.85); c.lineWidth = max(1.5, 13 * m); c.stroke(); c.strokeStyle = g1('#9d92dd', 0.55); c.lineWidth = max(0.8, 2.6 * m); c.stroke(); }
     c.restore();
   }
   // On the floor: a slow mound that pours in from the wall. r(a): where its front is; H its height behind the front.
@@ -429,7 +440,7 @@
   function land(c, P, { far = 2600, step = 15, n = LITE ? 24 : 36, col }) {
     const fx = sin(P.yaw), fz = cos(P.yaw), along = P.pos[0] * fx + P.pos[2] * fz, side = P.pos[0] * fz - P.pos[2] * fx, rows = [], st = LITE ? step * 1.3 : step; for (let k = ceil((along + 8) / st); k <= floor((along + far) / st); k++) { const d = k * st - along; if (d > 120 && k % 2) continue; if (d > 420 && k % 4) continue; if (d > 1100 && k % 12) continue; rows.push(k * st); }
     for (let r = rows.length - 1; r >= 0; r--) { const a = rows[r], d = a - along, half = hypot(d, P.pos[1]) * (seen.x1 - seen.x0) / 2 / P.f * 1.35 + 40, pts = [], cols = []; for (let i = 0; i <= n; i++) { const s = side + half * (2 * i / n - 1), x = a * fx + s * fz, z = a * fz - s * fx, h = hillH(x, z), q = P.view([x, h, z]); if (q[2] < P.near) q[2] = P.near; pts.push(P.screen(q)); cols.push(col(x, z, h, d)); }
-      const X0 = pts[0][0], X1 = pts[n][0]; if (!(X1 - X0 > 1)) continue; const g = c.createLinearGradient(X0, 0, X1, 0); cols.forEach((k, i) => g.addColorStop(unit((pts[i][0] - X0) / (X1 - X0)), ink(k))); c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); const yb = r ? min(seen.y1 + 10, max(...pts.map(q => q[1])) + 130 + 22000 / max(6, d)) : seen.y1; c.lineTo(X1, yb); c.lineTo(X0, yb); c.closePath(); c.fillStyle = g; c.fill(); }
+      const X0 = pts[0][0], X1 = pts[n][0]; if (!(X1 - X0 > 1)) continue; const g = c.createLinearGradient(X0, 0, X1, 0); cols.forEach((k, i) => g.addColorStop(unit((pts[i][0] - X0) / (X1 - X0)), ink(k))); const yb = r ? min(seen.y1 + 10, max(...pts.map(q => q[1])) + 130 + 22000 / max(6, d)) : seen.y1; poly(c, [...pts, [X1, yb], [X0, yb]], g); }
   }
   const STARS = list(130, i => [noise(i) * tau, 0.03 + 1.3 * noise(i + 40) ** 1.3, 0.4 + noise(i + 80), noise(i + 120)]);
   function nightSky(c, P, X, Y, k = 1) {
