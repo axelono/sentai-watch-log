@@ -908,6 +908,22 @@ describe('log button', () => {
     } finally { served.delete('data/sentai.json'); }
   });
 
+  test('the television eats one episode for each one logged, and spits it back when that fails', async () => {
+    const { page, sent, problems, close } = await logPage(), n = Number((await page.locator('#log-next .log-ep').textContent()).slice(3)), all = await page.locator('#episodes progress').evaluate(p => p.max), left = () => page.locator('.feed-slot').getAttribute('data-left').then(Number), button = page.locator('#log-next');
+    await button.scrollIntoViewIfNeeded(); await until(left, all - n + 1); assert.equal(await page.locator('.feed-strip').evaluate(s => s.closest('button') || getComputedStyle(s).pointerEvents), 'none');
+    await page.evaluate(t => localStorage.setItem('sentai-log-token', t), FAKE); await button.evaluate(b => b.click()); await until(left, all - n); assert.equal(sent.length, 1);
+    await page.waitForFunction(() => !document.getElementById('log-next').dataset.state); await page.route('https://api.github.com/**', route => route.fulfill({ status: 500 })); await button.evaluate(b => b.click()); await page.locator('#log-next[data-state="failed"]').waitFor(); await until(left, all - n);
+    assert.equal(await overflow(page), 0); assert.deepEqual(problems.filter(p => !/api\.github\.com|status of 500/.test(p)), []); await close();
+  });
+  test('the last set’s ring goes down once for a log, leaves the page’s own numbers behind it, and comes back up when one fails', async () => {
+    const { page, sent, problems, close } = await logPage('?hangar=38'), n = Number((await page.locator('#log-next .log-ep').textContent()).slice(3)), all = await page.locator('#episodes progress').evaluate(p => p.max), left = () => page.locator('.feed-slot').getAttribute('data-left').then(Number), button = page.locator('#log-next');
+    await page.locator('.console[data-set="4"]').waitFor(); await button.evaluate(b => b.scrollIntoView({ block: 'center' })); await until(left, all - n + 1); await page.locator('.feed-far').waitFor({ state: 'attached' });
+    await page.evaluate(t => localStorage.setItem('sentai-log-token', t), FAKE); await button.evaluate(b => b.click()); await until(left, all - n); assert.equal(sent.length, 1);
+    await page.waitForFunction(() => !document.getElementById('log-next').dataset.state && !document.querySelector('.feed-scan,[data-as]')); assert.equal(await page.locator('#log-next .log-ep').textContent(), `EP ${n + 1}`); assert.equal(await page.locator('#episodes strong').textContent(), String(n));
+    await page.route('https://api.github.com/**', route => route.fulfill({ status: 500 })); await button.evaluate(b => b.click()); await page.locator('#log-next[data-state="failed"]').waitFor(); await until(left, all - n); await page.waitForFunction(() => !document.querySelector('[data-as]'));
+    assert.equal(await overflow(page), 0); assert.deepEqual(problems.filter(p => !/api\.github\.com|status of 500/.test(p)), []); await close();
+  });
+
   test('a turned-down token is forgotten and the next tap asks for a new one', async () => {
     const { page, sent, close } = await logPage('', 401);
     const button = page.locator('#log-next');

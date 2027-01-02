@@ -4,11 +4,13 @@
 // housing on a canvas behind them. In the cave the picture acts up a little, softly and never so that it can't be read, and
 // pressing the set sends a mechanic over to smack it, which clears it for a while. css/screen-sets.css has the rest.
 import { clamp, lerp, tau, noise, rgba, light, deep, fade, line, poly, disc, glow, moving, isReduced } from './engine.js';
-import { hazard, rivet, sheet, plateFont } from './props.js';
+import { rivet, sheet, plateFont } from './props.js';
+import { dressFeed } from './feed.js';
 import { person, along, stride, posed } from './puppet.js';
 
 const box = (g, x, y, w, h, r, fill, edge, lw = 1.5) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (edge) { g.strokeStyle = edge; g.lineWidth = lw; g.stroke(); } };
 // s: { W, H (the housing), foot (the strip under the screen), x, y, w, h (the screen's own box), big (a wide page) }
+const AFTER = big => big ? 218 : 150; // the slot for the episodes has the strip's left end in the first two (feed.js)
 const SETS = [
   // ---------- the cave: a wooden television with a taped corner, one good knob and a wire for an aerial ----------
   (g, s) => {
@@ -38,8 +40,7 @@ const SETS = [
     for (let i = 0; i < 260; i++) { const x = noise(i) * W, y = noise(i + 300) * H; disc(g, x, y, 1.6 + 2.4 * noise(i + 600), i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'); } for (let i = 0; i < 9; i++) { const x = noise(i + 40) * W, y = noise(i + 50) * H, l = 10 + 26 * noise(i + 60); line(g, [[x, y], [x + l, y - l * 0.3]], 'rgba(214,224,214,.4)', 1); }
     g.fillStyle = fade(g, 0, 0, 0, 7, 'rgba(255,255,255,.5)', 'rgba(255,255,255,0)'); g.fillRect(0, 0, W, 7); g.restore();
     box(g, s.x - 8, s.y - 8, s.w + 16, s.h + 16, 12, fade(g, 0, s.y, 0, s.y + s.h, '#1c211f', '#39423d'), '#0c0f0d', 2); for (let i = 0; i < (big ? 9 : 5); i++) for (const y of [s.y - 13, s.y + s.h + 13]) rivet(g, lerp(26, W - 26, i / (big ? 8 : 4)), y, big ? 3 : 2.4, '#96a29a');
-    const hw = big ? 150 : 74; g.save(); g.beginPath(); g.rect(16, my - 9, hw, 18); g.clip(); hazard(g, 16, my - 9, hw, 18); g.restore(); box(g, 16, my - 9, hw, 18, 2, null, '#141816', 2);
-    const vx = 16 + hw + 12, vw = big ? 170 : 62; for (let i = 0; i < 4; i++) { box(g, vx, my - 11 + i * 6, vw, 3, 1.5, '#161a18'); line(g, [[vx + 2, my - 7.4 + i * 6], [vx + vw - 2, my - 7.4 + i * 6]], 'rgba(255,255,255,.2)', 1); }
+    const vx = AFTER(big), vw = big ? 170 : 62; for (let i = 0; i < 4; i++) { box(g, vx, my - 11 + i * 6, vw, 3, 1.5, '#161a18'); line(g, [[vx + 2, my - 7.4 + i * 6], [vx + vw - 2, my - 7.4 + i * 6]], 'rgba(255,255,255,.2)', 1); }
     const n = big ? 5 : 3; for (let i = 0; i < n; i++) { const x = W - 26 - i * 26; disc(g, x, my + 1, 9, '#14181b'); disc(g, x, my, 7, fade(g, x - 7, my - 7, x + 7, my + 7, '#dfe6ea', '#7c878d')); const u = i % 2 ? -1 : 1; line(g, [[x, my], [x + 1.5, my - u * 11]], '#2a3034', 5); line(g, [[x, my], [x + 1.5, my - u * 11]], '#eef2f4', 3); disc(g, x + 1.5, my - u * 11, 3.4, '#d8332c'); }
     const lx = W - 26 - n * 26 + 2; glow(g, lx, my, 17, '#ffb52e', 0.8); disc(g, lx, my, 5, '#ffd890');
     g.fillStyle = 'rgba(232,240,232,.75)'; g.font = plateFont(big ? 15 : 12); g.textBaseline = 'middle'; g.textAlign = 'left'; if (big) g.fillText('MAIN SCREEN 01', vx + vw + 18, my);
@@ -57,7 +58,7 @@ const SETS = [
   (g, s) => {
     const { W, H, foot, big } = s, my = H - foot / 2 - 2; box(g, 1, 1, W - 2, H - 2, 14, fade(g, 0, 0, W * 0.4, H, '#39457a', '#1b2347', '#10162f'), '#070a18', 3); box(g, 4, 4, W - 8, H - 8, 11, null, 'rgba(140,190,255,.4)', 1.2); box(g, s.x - 3, s.y - 3, s.w + 6, s.h + 6, 8, '#05070f');
     const L = W * 0.34, col = '#58d8ff'; glow(g, W / 2, my + 2, 40, col, 0.5); for (const q of [-1, 1]) { const gr = g.createLinearGradient(W / 2, 0, W / 2 + q * L, 0); gr.addColorStop(0, col); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(q < 0 ? W / 2 - L : W / 2, my, L, 3); } poly(g, [[W / 2 - 11, my - 5], [W / 2, my + 3], [W / 2 + 11, my - 5], [W / 2, my + 11]], '#ffffff', '#0a1430', 1.4);
-    for (let i = 0; i < 5; i++) { const c = ['#ff5a52', '#4f9dff', '#ffd23f', '#58d86a', '#ff86c8'][i], x = 22 + i * (big ? 17 : 13); glow(g, x, my + 1, 9, c, 0.7); disc(g, x, my + 1, 3, light(c, 0.35)); } for (let i = 0; i < 4; i++) box(g, W - 24 - i * 13, my - 5 + 0, 8, 12, 2, i < 3 ? 'rgba(120,220,255,.85)' : 'rgba(120,220,255,.25)');
+    for (let i = 0; i < 5; i++) { const c = ['#ff5a52', '#4f9dff', '#ffd23f', '#58d86a', '#ff86c8'][i], x = 22 + i * (big ? 17 : 13); glow(g, x, my + 1, 9, c, 0.7); disc(g, x, my + 1, 3, light(c, 0.35)); } for (let i = 0; i < 4; i++) box(g, W - (big ? 62 : 46) - i * 13, my - 5 + 0, 8, 12, 2, i < 3 ? 'rgba(120,220,255,.85)' : 'rgba(120,220,255,.25)');
   },
   // ---------- the launch silo: a pane of glass held in the air by two emitters ----------
   (g, s) => {
@@ -78,7 +79,7 @@ export function dressScreen(now) {
     hit = document.createElement('button'); hit.type = 'button'; hit.className = 'screen-smack'; hit.setAttribute('aria-label', 'The old television: have a mechanic smack it'); hit.onclick = smack; el.append(hit);
     new ResizeObserver(() => paint(glass)).observe(el); document.fonts?.ready.then(() => paint(glass));
   }
-  if (stage === now) return; stage = now; el.dataset.set = now; hit.hidden = now !== 0; picture(performance.now() < quietUntil); if (now === 0) grain(); paint(glass);
+  if (stage === now) return; stage = now; el.dataset.set = now; hit.hidden = now !== 0; picture(performance.now() < quietUntil); if (now === 0) grain(); paint(glass); dressFeed(now);
 }
 function paint(glass) {
   const r = housing.getBoundingClientRect(), q = glass.getBoundingClientRect(); if (!r.width || stage < 0) return; const W = Math.round(r.width), H = Math.round(r.height), dpr = Math.min(devicePixelRatio || 1, 2), key = [W, H, Math.round(q.top - r.top), Math.round(q.height), stage].join(); if (art.dataset.at === key) return; art.dataset.at = key;
