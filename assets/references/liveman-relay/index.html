@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eae5d7">
+<link rel="icon" href="data:,">
+<title>Liveman · Key studies</title>
+<style>
+@font-face{font-family:Plate;src:url('../../../fonts/saira-condensed-800.woff2') format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:Terminal;src:url('../../../fonts/share-tech-mono-400.woff2') format('woff2');font-display:swap}
+*{box-sizing:border-box}body{margin:0;background:#eae5d7;color:#192634;font-family:system-ui,sans-serif}
+main{max-width:770px;padding:clamp(20px,5vw,44px) clamp(14px,4vw,32px);margin:auto}
+header{border-top:4px solid #192634;padding-top:10px}.meta,.caption,button,label,output{font-family:Terminal,monospace}
+.meta{display:flex;justify-content:space-between;gap:12px;text-transform:uppercase;font-size:13px;letter-spacing:.09em}
+h1{font:800 clamp(42px,10vw,78px)/1 Plate,sans-serif;letter-spacing:-.04em;margin:13px 0 2px}
+p{max-width:65ch;line-height:1.5;margin:4px 0 16px;font-size:15px}
+.stage{aspect-ratio:208/124;image-rendering:pixelated;border-radius:2px}
+.caption{display:flex;align-items:center;gap:8px;padding:10px 1px;border-bottom:1px solid #918f84;font-size:14px}
+.caption i{display:block;width:10px;height:10px;background:var(--lamp,#f66556);border:1px solid #192634}
+output{margin-left:auto;color:#344558}
+select{font:inherit;color:inherit;background:transparent;padding:8px;min-height:44px;border:1px solid #918f84}.controls{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+button{border:1px solid #192634;color:#192634;background:transparent;padding:9px 14px;min-height:44px;font-size:15px;cursor:pointer}
+button:first-child{min-width:95px;background:#192634;color:#fff2cd}
+label{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:14px}
+input{accent-color:#954424;width:clamp(95px,22vw,160px);height:44px}
+:focus-visible{outline:3px solid #995323;outline-offset:3px}
+@media(max-width:460px){label{width:100%;margin:0}input{flex:1}.controls{gap:8px}p{font-size:14px}}
+nav{display:flex;gap:3px;flex-wrap:wrap;margin-top:17px}nav a{font:14px Terminal,monospace;color:#253541;text-decoration:none;padding:10px 11px;border:1px solid #9c9d8e}nav a[aria-current]{background:#192634;color:#ffeac0;border-color:#192634}
+.stage{overflow:hidden;background:#142230}.film{width:100%;height:100%;will-change:transform}.pixel .film{background:#182638 url(relay.png) no-repeat 0 0;background-size:1800% 1700%}.stage canvas{display:block;width:100%;height:100%;image-rendering:auto}
+</style>
+</head>
+<body>
+<main>
+<header><div class="meta"><span>Super Sentai · 1988</span><span>Key studies</span></div>
+<nav aria-label="Key format">
+<a href="?study=pixel">Pixel sprites</a><a href="?study=canvas">Canvas 2D</a><a href="?study=rive">Rive</a><a href="?study=webgl">WebGL</a>
+</nav><h1>Liveman relay key</h1></header>
+<p>A falcon, a lion and a dolphin each deliver one tooth to the brass blade. The dial locks when all three cuts are made.</p>
+<div class="stage" role="img" aria-label="A brass key with a rotary enamel dial. Three animal couriers stamp the blade in red, yellow and blue."></div>
+<div class="caption"><i aria-hidden="true"></i><span id="beat">Ready</span><output id="counter" aria-hidden="true">0:00 / 0:29</output></div>
+<div class="controls">
+<button disabled id="play" type="button">Play</button><button disabled id="replay" type="button">Replay</button>
+<label>Chapter <select disabled id="chapter"></select></label>
+<label>Frame <input disabled type="range" min="1" max="696" value="1"></label>
+</div>
+</main>
+<script type="module">
+import {fps,total,chapters,sceneAt} from './edit.js';
+const studies = {
+  pixel: ['Liveman relay key','A falcon, a lion and a dolphin each deliver one tooth to the brass blade. The dial locks when all three cuts are made.', ['Ready','Falcon · first cut','Lion · second cut','Dolphin · third cut','Relay locked']],
+  canvas: ['Liveman resonance key','Three tines ring in sequence. Their red, yellow and blue signals travel through a glass blade and settle into a single chord.', ['At rest','Red tine · fundamental','Yellow tine · harmonic','Blue tine · overtone','Chord held']],
+  rive: ['Liveman feather lock','A folded brass key opens in three stages. Each enamel feather swings on the previous hinge until all three teeth form one blade.', ['Folded','Shoulder opens','Elbow swings','Wrist straightens','Blade extended']],
+  webgl: ['Liveman prism key','A machined hexagonal bow turns in the light. Three coloured facets slide into its bore, revealing their depth as the key rolls.', ['Open bore','Red facet seats','Gold facet seats','Blue facet seats','Prism aligned']],
+};
+const requested = new URLSearchParams(location.search).get('study');
+const id = Object.hasOwn(studies,requested) ? requested : 'pixel';
+const [title,description,beats] = studies[id];
+document.querySelector('h1').textContent = title;
+document.title = title;
+document.querySelector('main > p').textContent = description + ' Falcon, Lion and Dolphin install Liveman’s head frame together. Each earns a seal on the Academia crest.';
+document.querySelector('a[href="?study='+id+'"]').setAttribute('aria-current','page');
+const stage = document.querySelector('.stage');
+stage.classList.add(id);
+const film = document.createElement('div');
+film.className = 'film';
+stage.append(film);
+stage.setAttribute('aria-label', document.querySelector('main > p').textContent);
+let render = () => {};
+const play = document.querySelector('#play');
+const scrub = document.querySelector('input');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+scrub.max=total;
+const last=total-1;
+const frameTime = 1000 / fps;
+const shotNames={
+  pixel:['Falcon retrieves the pennant','Lion crosses the trestle','Dolphin sounds the cable','Harbor escort'],
+  canvas:['Feather · first resonance','Mane · second resonance','Fluke · third resonance','Academia chord'],
+  rive:['Falcon winds the arbor','Lion drives the escapement','Dolphin sets the register','Academia orrery'],
+  webgl:['Red prism · sighting','Gold prism · bearing','Blue prism · triangulation','Crest projection'],
+};
+const chapterMenu=document.querySelector('#chapter');
+const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+for(const chapter of chapters){
+  chapterMenu.add(new Option(clock(chapter.sec)+' · '+chapter.name,chapter.sec));
+}
+let renderShot=()=>{};
+let frame = 0;
+let timer;
+const finale = {
+  pixel: ['Harbor opens','Falcon lifts the frame','Lion releases the rail','Dolphin raises the guide buoy','Head frame docks'],
+  canvas: ['Carrier wave builds','Falcon launches the chord','Lion reinforces the wave','Dolphin sounds the socket','Clamps engage'],
+  rive: ['Cradle opens','Falcon takes the harness','Lion opens the port vane','Dolphin guides the starboard latch','Feathers lock'],
+  webgl: ['Vault opens','Falcon sights the lift','Lion sets the bearing','Dolphin triangulates the socket','Prism seated'],
+};
+function paint(display) {
+  frame = display;
+  const {chapter,elapsed,u,pose:next,atlasCell}=sceneAt(display);
+  const shot=chapter.shot;
+  if(shot===undefined) render(next,display*12/fps,atlasCell);
+  else renderShot(shot,elapsed,u);
+  if(chapterMenu.dataset.active!==String(chapter.sec)){
+    chapterMenu.value=chapter.sec;
+    chapterMenu.dataset.active=chapter.sec;
+    for(const link of document.querySelectorAll('nav a')){
+      const url=new URL(link.href);
+      url.searchParams.set('chapter',chapter.name.toLowerCase());
+      link.href=url;
+    }
+  }
+  // Track the travelling part in close-up, then pull wide for the bay's response.
+  // The prism has its own world-space lens and inspection pass in the shader.
+  if (id !== 'webgl') {
+    const ramp = (start,end) => {
+      const u=Math.max(0,Math.min(1,(next-start)/(end-start)));
+      return u*u*(3-2*u);
+    };
+    const u=Math.max(0,Math.min(1,(next-88)/38));
+    const focusX=34+44*u;
+    // Leave clearance above the frame for the falcon and below it for the planted paws.
+    const focusY=id==='canvas' ? 8 : 64-21*u-24*Math.sin(Math.PI*u);
+    const zoom=ramp(84,101)*(1-ramp(122,132));
+    film.style.transformOrigin=focusX+'% '+focusY+'%';
+    film.style.transform='scale('+(1+(id==='canvas' ? .48 : .85)*zoom)+')';
+  }
+  const beat = shot!==undefined ? shotNames[id][shot] : next >= 72
+    ? next >= 146 ? ['Academia · Falcon', 'Academia · Lion', 'Academia · Dolphin'][Math.min(2, Math.floor((next-146)/15))]
+      : finale[id][next < 87 ? 0 : next < 103 ? 1 : next < 117 ? 2 : next < 126 ? 3 : 4]
+    : beats[next < 3 ? 0 : next < 23 ? 1 : next < 43 ? 2 : next < 63 ? 3 : 4];
+  document.querySelector('#beat').textContent = beat;
+  document.querySelector('.caption').style.setProperty('--lamp', next < 23 ? '#f66556' : next < 43 ? '#ffc550' : next < 63 ? '#58d2e7' : '#9cbe92');
+  document.querySelector('#counter').textContent = clock(Math.floor((display+1)/fps))+' / '+clock(total/fps);
+  scrub.value = display + 1;
+  scrub.setAttribute('aria-valuetext', 'Frame ' + (display + 1) + ', ' + beat);
+}
+function pause() {
+  cancelAnimationFrame(timer);
+  timer = undefined;
+  play.textContent = 'Play';
+}
+function start(fromStart) {
+  pause();
+  if (fromStart || frame === last) paint(0);
+  play.textContent = 'Pause';
+  const origin=performance.now()-frame*frameTime;
+  function advance(now){
+    const target=Math.min(last,Math.floor((now-origin)/frameTime));
+    if(target>frame) paint(target);
+    if(target>=last) pause();
+    else timer=requestAnimationFrame(advance);
+  }
+  timer=requestAnimationFrame(advance);
+}
+play.onclick = () => timer === undefined ? start(false) : pause();
+document.querySelector('#replay').onclick = () => start(true);
+scrub.oninput = () => { pause(); paint(Number(scrub.value) - 1); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+reduced.addEventListener('change', () => { if (reduced.matches) pause(); });
+chapterMenu.onchange=()=>{
+  const playing=timer!==undefined;
+  pause(); paint(Number(chapterMenu.value)*fps);
+  if(playing) start(false);
+};
+const controls = document.querySelectorAll('button,input,select');
+controls.forEach(c => c.disabled = true);
+try {
+  if (id === 'pixel') {
+    const files=['relay.png','relay-b.png',...Array.from({length:4},(_,i)=>'harbor-'+i+'.png')];
+    await Promise.all(files.map(async src=>{
+      const sheet=new Image();sheet.src=src;await sheet.decode();
+    }));
+    const cell=(file,n,cols,rows)=>{
+      film.style.backgroundImage='url('+file+')';
+      film.style.backgroundSize=cols*100+'% '+rows*100+'%';
+      film.style.backgroundPosition=(n%cols)*100/(cols-1)+'% '+Math.floor(n/cols)*100/(rows-1)+'%';
+    };
+    render=(_pose,_clock,cellIndex)=>cell(files[Math.floor(cellIndex/306)],cellIndex%306,18,17);
+    renderShot=(shot,n)=>cell(files[shot+2],Math.round(n),shot===3?14:12,shot===3?18:8);
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = 832;
+    canvas.height = 496;
+    film.append(canvas);
+    if (id === 'canvas' || id === 'webgl') {
+      const atlas = new Image();
+      // The preview host redirects PNGs to a separate origin. Both renderers read the pixels.
+      atlas.crossOrigin = 'anonymous';
+      atlas.src = 'academy.png';
+      await atlas.decode();
+      if(id==='canvas'){
+        render=(await import('./resonance.js')).resonance(canvas,atlas);
+        renderShot=(await import('./soundstage.js')).soundstage(canvas,atlas);
+      }else{
+        const prism=(await import('./prism.js')).prism(canvas,atlas);
+        render=pose=>prism(pose);
+        renderShot=(shot,elapsed,u)=>prism(0,shot,elapsed,u);
+      }
+    }
+    if (id === 'rive') {
+      render=await (await import('./feather.js')).feather(canvas);
+      renderShot=(shot,elapsed)=>render(192+96*shot+elapsed);
+    }
+  }
+  controls.forEach(c => c.disabled = false);
+  const requestedChapter=new URLSearchParams(location.search).get('chapter');
+  const entry=chapters.find(chapter=>chapter.name.toLowerCase()===requestedChapter);
+  paint((entry?.sec ?? 0)*fps);
+  if (!reduced.matches && !document.hidden) start(false);
+} catch (error) {
+  document.querySelector('#beat').textContent = error.message;
+}
+</script>
+</body>
+</html>
