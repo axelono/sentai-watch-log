@@ -393,6 +393,10 @@ The Glitch hijacks existing error windows. Watch the title and countdown. Closin
 
 Protect the hospital, fire station, power plant, airport and floodgate. Each supplies a working service, lost on failure or a spreading blaze and restored by clearing a later call there. Contain refinery explosions and windborne embers before they reach other districts. Failed towers can break crossings until Blue and Yellow rebuild them. Red and Yellow cut firebreaks, Red and Blue work a burning tower together and Green and Pink run hospital airlifts. In the last minute lava reaches actual streets and the river overtops its banks. Keep the five switches, map and single incident message.
 
+[Close Formation](../arcade/close-formation/index.html) is a test flight, not a cartridge yet: level 1 of a shooter made from Jetman's film *Catch Me*. Direct link only. `?part=1` to `4` starts at the base, the first tear, the city and the river, `?t=` at any second, and `?bot` flies it by itself. One finger drags the red jet and it shoots by itself. The other four are the firepower and the health: a hit drives one off and its LINK lamp goes dark, and a feather in its colour brings it back. The score is multiplied by the lamps that are lit. One button makes the five a single bird. Enemy shots are always pink with a white heart and a dark rim, and nothing of ours is pink. Roofs with a white edge are as high as we fly; everything else is below us.
+
+The jets, the attacker and the clouds are the film's own models, painted once into `sheet.webp` by `bake/bake.mjs`. Run it again when `keys/seasons/jetman.js` changes their looks. The world is drawn with a small WebGL batcher (`gl.js`, `world.js`). The game is silent: `sounds.js` lists a name for each sound, and a file with that name in `sounds/` plays by itself.
+
 ## How the repo works
 - `data/sentai.json` is the only place progress lives. Logging an episode = editing this file.
 - `index.html`, the stylesheets, `app.js` and `js/` only display the data. A redesign must never touch progress.
