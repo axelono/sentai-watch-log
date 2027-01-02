@@ -1,0 +1,47 @@
+/* The bar of ?sample&base (js/base/base-preview.js loads this file, the live page never does): one line, two drawers that
+   open over the page, and a fold that leaves only a tab. The page's graphite and gold without the steel, because it is a tool. */
+.preview-bar { --edge:#3a4453; position:sticky; top:0; z-index:70; color:#fff6dc; font:700 15px/1.1 var(--font-plate); letter-spacing:.02em }
+.preview-bar [hidden] { display:none !important }
+.preview-bar .line { display:flex; gap:4px; height:52px; padding:4px; background:#0c1016; border-bottom:1px solid var(--edge); box-shadow:0 2px 8px #000a }
+.preview-bar :is(button,select) { min-height:44px; margin:0; padding:2px 10px; border:1px solid var(--edge); border-radius:7px; background:#1d2430; color:inherit; font:inherit; letter-spacing:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent }
+.preview-bar :is(button,select):hover:not(:disabled) { background-color:#2b3546 }
+.preview-bar :is(button,select):focus-visible { outline:3px solid #fff3c4; outline-offset:1px; z-index:1 }
+
+/* the five bases, one housing */
+.preview-bar .bases { display:flex; flex:1 1 auto }
+.preview-bar .bases button { position:relative; flex:1 1 0; min-width:0; padding:2px 0; border-radius:0; margin-left:-1px }
+.preview-bar .bases button:first-child { margin-left:0; border-radius:7px 0 0 7px } .preview-bar .bases button:last-child { border-radius:0 7px 7px 0 }
+.preview-bar .bases button[aria-pressed="true"] { background:#ffc93c; color:#231500 }
+.preview-bar .bases button > :first-child { display:none }
+.preview-bar .opener { flex:none; display:flex; align-items:center; gap:5px }
+.preview-bar .opener[aria-expanded="true"] { background:#4a5669; border-color:#ffc93c }
+.preview-bar b { min-width:17px; padding:2px 4px; border-radius:9px; background:#ffc93c; color:#231500; font-size:13px; line-height:1; text-align:center }
+.preview-bar .summary { display:none }
+.preview-bar .fold { flex:none; width:36px; padding:0 }
+.preview-bar .fold::after { content:""; display:inline-block; width:9px; height:9px; margin-top:5px; border:solid currentColor; border-width:2.5px 0 0 2.5px; rotate:45deg }
+
+/* folded: no height at all, so the page stands exactly where it does for a visitor */
+.preview-bar.folded { height:0 }
+.preview-bar.folded .line { position:absolute; top:0; right:0; height:auto; padding:0; border:0; background:none; box-shadow:none }
+.preview-bar.folded .line > :not(.fold) { display:none }
+.preview-bar.folded .fold { position:relative; display:flex; align-items:center; gap:6px; width:auto; min-height:25px; padding:0 9px; font-size:13px; border-width:0 0 1px 1px; border-radius:0 0 0 9px; background:#0c1016e6 }
+.preview-bar.folded .fold::after { width:7px; height:7px; margin:0 0 4px; rotate:225deg }
+.preview-bar.folded .fold::before { content:""; position:absolute; inset:0 0 -20px -12px } /* small to look at, as big as the others to press */
+
+.preview-bar .drawer { position:absolute; top:100%; left:0; right:0; max-height:min(72vh,560px); overflow-y:auto; overscroll-behavior:contain; padding:10px; background:#0c1016f7; border-bottom:1px solid var(--edge); box-shadow:0 10px 18px #000b }
+.preview-bar #preview-look { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:9px 8px }
+.preview-bar label { display:grid; gap:4px; min-width:0 }
+.preview-bar :is(label,.group) > span,.preview-bar p { color:#b9c4d2; font-size:14px }
+.preview-bar label.changed > span { color:#ffc93c } .preview-bar label.changed select { border-color:#ffc93c }
+.preview-bar select { width:100%; min-width:0; text-overflow:ellipsis }
+.preview-bar option { background:#1d2430; color:#fff6dc }
+.preview-bar .reset { align-self:end } .preview-bar .reset:disabled { background:none; color:#8f9bab; cursor:default }
+.preview-bar .reset:not(:disabled) { background:#ffc93c; color:#231500 }
+.preview-bar .group { display:grid; grid-template-columns:74px 1fr; gap:8px; align-items:start } .preview-bar .group + .group { margin-top:7px; padding-top:7px; border-top:1px solid #232b37 }
+.preview-bar .group > span { padding-top:14px } .preview-bar .group > div { display:flex; flex-wrap:wrap; gap:6px }
+.preview-bar p { margin:10px 0 2px }
+@media (min-width:900px) {
+  .preview-bar .bases { flex:none } .preview-bar .bases button { flex:none; padding-inline:14px; white-space:nowrap } .preview-bar .bases button > :first-child { display:inline } .preview-bar .bases button > :last-child { display:none }
+  .preview-bar .summary { display:block; flex:1 1 0; min-width:0; align-self:center; overflow:hidden; padding-left:8px; color:#ffc93c; white-space:nowrap; text-overflow:ellipsis }
+  .preview-bar .fold { margin-left:auto }
+}
