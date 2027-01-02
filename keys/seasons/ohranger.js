@@ -1371,7 +1371,7 @@
     for(const d of sides){const s2=1-Math.exp(-max(0,u-cut-2.2-d*.7)*.2);ship(o,[d*2500,6050,1900],3.6,s2);if(s2>0){o.flare([d*2500,6050,1900],1300,'#ff9a4a',(1-s2)*.8);o.sparks([d*2500,6050,1900],span(u,cut+2.2+d*.7,cut+8),2400,gold,countFor(130,80));}}
     // The light from the city: it eats into the belly, then goes through.
     const through=rise(u,cut-.1,cut+1.2),top=hull[1]-290+9000*through,foot=[0,0,0],W1=92+46*boom;
-    if(boom<1)shaft(o,foot,[0,top,0],W1,gold,1,countFor(16,11));if(boom>0)torrent(o,top,W1*(1+.55*boom),boom,u);if(boom<1)braid(o,foot,[0,top,0],82,colors,T,0,u<cut);if(through>0&&through<1)o.flare([0,top,0],900,ivory,1-through);
+    if(boom<1)shaft(o,foot,[0,top,0],W1,gold,1-boom,countFor(16,11));if(boom>0)torrent(o,top,W1*(1+.55*boom),boom,u);if(boom<1)braid(o,foot,[0,top,0],82*(1-boom)+4,colors,T,0,u<cut-.2);if(through>0&&through<1)o.flare([0,top,0],900,ivory,1-through);
     if(hot>0){
       const y=hull[1]-300,w=1-boom;
       if(w>0){
