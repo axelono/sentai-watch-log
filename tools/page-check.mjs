@@ -908,6 +908,15 @@ describe('log button', () => {
     } finally { served.delete('data/sentai.json'); }
   });
 
+  test('the episode under the television logs when it is dropped in the slot, and only then', async () => {
+    const { page, sent, problems, close } = await logPage(), n = Number((await page.locator('#log-next .log-ep').textContent()).slice(3)), item = page.locator('.feed-item'), middle = async l => { const r = await l.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    await page.locator('.feed-stand').evaluate(s => s.scrollIntoView({ block: 'center' })); await page.evaluate(t => localStorage.setItem('sentai-log-token', t), FAKE); await page.waitForTimeout(2600); // it hops once, to be noticed
+    const pull = async part => { const [x, y] = await middle(item), [mx, my] = await middle(page.locator('.feed-slot')); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (mx - x) * part, y + (my - y) * part, { steps: 8 }); await page.mouse.up(); };
+    await pull(0.4); await page.waitForTimeout(1200); assert.equal(sent.length, 0); assert.ok(await item.isVisible()); // let go too soon: it goes back
+    await pull(1); await page.locator('#log-next[data-state="logged"]').waitFor({ timeout: 8000 }); assert.equal(sent.length, 1); assert.match(JSON.parse(sent[0].postData()).inputs.command, new RegExp(`^episode .+ ${n}$`)); assert.equal(await item.isVisible(), false);
+    assert.equal(await overflow(page), 0); assert.deepEqual(problems.filter(p => !p.includes('api.github.com')), []); await close();
+  });
+
   test('a turned-down token is forgotten and the next tap asks for a new one', async () => {
     const { page, sent, close } = await logPage('', 401);
     const button = page.locator('#log-next');
