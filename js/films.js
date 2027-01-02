@@ -18,7 +18,7 @@ function say(button, state, kicker, line) {
   button.querySelector('.ticket-kicker').textContent = kicker;
   button.querySelector('.ticket-line').textContent = line;
 }
-const when = film => kindOf(film).says + ' ' + opened(film.released);
+const when = film => (kindOf(film).says + ' ' + opened(film.released)).trim();
 const rest = (button, film) => say(button, '', kindOf(film).kicker, when(film));
 
 export function showFilms(seasons, specials) {

@@ -20,7 +20,7 @@ if (q.has('page')) {
     const film = { id: format, title: TITLES[format] + (q.has('long') ? ', with a second title that goes on for two more lines' : ''), format }, kind = kindOf(film), button = hang(film), at = document.createElement('section');
     button.style.setProperty('--season', AFTER[format]);
     button.querySelector('.ticket-kicker').textContent = ms ? 'Saving to the log' : kind.kicker;
-    button.querySelector('.ticket-line').textContent = kind.says + ' March 12, 1999';
+    button.querySelector('.ticket-line').textContent = (kind.says + ' March 12, 1999').trim();
     at.append(Object.assign(document.createElement('p'), { textContent: `${format} ${ms / 1000} s` }), button);
     document.body.append(at);
     const play = () => { kind.start?.(button); button.dataset.state = 'torn'; };

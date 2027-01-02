@@ -6,7 +6,7 @@
 .ticket i { font-style:normal }
 
 /* ---- the tape: a cassette half out of its rental box. Played to the end, so the right reel is full */
-.tape-box.ticket-body { position:relative; z-index:1; flex:none; width:calc(100% - var(--bay)); padding:11px 10px 10px 36px; border-radius:5px 2px 2px 5px; color:#fff;
+.tape-box.ticket-body { position:relative; z-index:1; flex:none; width:calc(100% - var(--bay)); padding:11px 8px 10px 35px; border-radius:5px 2px 2px 5px; color:#fff;
   background:linear-gradient(90deg,#0000 calc(100% - 9px),#0007),linear-gradient(90deg,#f4c430 27px,#0005 27px 29px,#0000 29px),linear-gradient(170deg,#ffffff24,#0000 38%),color-mix(in srgb,var(--season) 42%,#10121f); box-shadow:inset 0 0 0 1.5px #ffffff3a,inset 0 -3px 6px #0006 }
 .tape-box .ticket-kicker { color:#ffd95a } .tape-box .ticket-line { color:#eef0f6 }
 .tape-shop { position:absolute; left:1px; top:0; bottom:0; width:25px; display:grid; place-items:center; overflow:hidden; writing-mode:vertical-rl; rotate:180deg; font:800 11.5px/1 var(--font-plate); letter-spacing:.02em; text-transform:uppercase; white-space:nowrap; color:#251703 }

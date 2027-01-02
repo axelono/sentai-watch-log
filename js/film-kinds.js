@@ -5,11 +5,11 @@
 // words in the same places; js/films.js hangs them up and takes them down, css/films.css and css/film-kinds.css move them.
 import { make, still } from './dom.js';
 
-// `says` is the line before the date, `ms` how long the thing takes once it is marked watched
+// `says` goes before the date (the tape and the disc have less room, and their first line says it already), `ms` how long the thing takes once it is marked watched
 const KINDS = {
   cinema: { kicker: 'Out now', says: 'Came out', ms: 1900, parts: ticket },
-  tape: { kicker: 'Out on tape', says: 'Came out', ms: 4300, parts: tape },
-  disc: { kicker: 'Out on disc', says: 'Came out', ms: 3400, parts: disc },
+  tape: { kicker: 'Out on tape', says: '', ms: 4300, parts: tape },
+  disc: { kicker: 'Out on disc', says: '', ms: 3400, parts: disc },
   tv: { kicker: 'On television', says: 'Aired', ms: 3300, parts: clipping, start: crossOut },
 };
 export const kindOf = film => KINDS[film.format] ?? KINDS.cinema;
