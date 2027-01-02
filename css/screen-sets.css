@@ -24,9 +24,8 @@
 .screen-smack:focus-visible { outline:3px solid #ffcf53; outline-offset:-4px }
 .screen-hand { position:absolute; z-index:3; left:0; bottom:0; width:100%; pointer-events:none }
 
-/* the slot for the next episode, and what it stands on (js/base/feed.js). Up and down still scrolls the page */
-.feed-slot,.feed-stand { position:absolute; z-index:2; pointer-events:none } .feed-item { position:absolute; z-index:4; cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent }
-.feed-item.held { cursor:grabbing; filter:drop-shadow(0 14px 8px #0009) } .console.frame > [class^="feed-"][hidden] { display:none }
+/* the slot the television eats with, and the strip of episodes wound round the set (js/base/feed.js) */
+.feed-slot,.feed-strip { position:absolute; z-index:2; max-width:none; pointer-events:none } .feed-slot[hidden],.feed-strip[hidden] { display:none }
 
 /* 2: six tubes make one picture */
 .console[data-set="2"] .screen::before { background:linear-gradient(90deg,transparent calc(33.33% - 2px),#05080d 0 calc(33.33% + 1px),transparent 0 calc(66.66% - 1px),#05080d 0 calc(66.66% + 2px),transparent 0),
