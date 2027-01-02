@@ -904,7 +904,7 @@ describe('log button', () => {
       now('sunvulcan'); await page.reload({ waitUntil: 'domcontentloaded' }); const skip = page.locator('#skip'); await skip.waitFor(); assert.equal(await sign(), await lit('denziman'));
       await until(async () => { if (await skip.isVisible()) await skip.evaluate(b => b.click()); return page.locator('#log-next').evaluate(b => b.inert); }, false); await page.locator('#log-next').scrollIntoViewIfNeeded();
       await page.locator('.log-lamp.changing').waitFor(); page.once('dialog', d => d.accept(FAKE)); await page.locator('#log-next').evaluate(b => b.click()); await page.locator('#log-next[data-state="logged"]').waitFor({ timeout: 5000 });
-      assert.deepEqual(JSON.parse(sent[0].postData()).inputs, { command: 'episode sunvulcan 1' }); await until(() => page.locator('.log-lamp.changing').count(), 0); assert.equal(await sign(), await lit('sunvulcan')); assert.deepEqual(problems, []); await close();
+      assert.deepEqual(JSON.parse(sent[0].postData()).inputs, { command: 'episode sunvulcan 1' }); await until(() => page.locator('.log-lamp.changing').count(), 0); assert.equal(await sign(), await lit('sunvulcan')); assert.deepEqual(problems.filter(p => !p.includes('api.github.com')), []); await close(); // the stand-in's empty 204 can count as an aborted request
     } finally { served.delete('data/sentai.json'); }
   });
 
