@@ -114,6 +114,8 @@ header .brand::after { content:none }
   box-shadow:inset 0 2px 1px #ffffff59,inset 0 -3px 5px #0009,0 0 0 2px #07090d,0 0 0 5px #b4bdc7,0 0 0 6px #6d7883,0 0 0 8px #07090d }
 .log-lamp i { position:absolute; inset:15%; filter:drop-shadow(0 -1px 0 #07090d) drop-shadow(0 1px 0 #ffffff80) drop-shadow(0 0 3px var(--far)) drop-shadow(0 0 7px var(--far)) }
 .log-lamp i::before { content:""; position:absolute; inset:0; background:radial-gradient(circle at 50% 46%,var(--hot),var(--lit) 46%,var(--far)); -webkit-mask:var(--sign) center/contain no-repeat; mask:var(--sign) center/contain no-repeat; opacity:.94; transition:opacity .6s }
+/* a new season taking it over: js/lamp-show.js paints the light and everything else on a sheet 2.24 times as wide */
+.log-lamp canvas { position:absolute; left:-62%; top:-62%; width:224%; height:224%; max-width:none; pointer-events:none } .log-lamp.changing { z-index:1 } .log-lamp.changing i { visibility:hidden }
 .log-button[data-state="sending"] .log-lamp i::before { opacity:1 } .log-button[data-state="logged"] .log-lamp { --lit:#5dea8f; --hot:#e0ffe9; --far:#22b85c } .log-button[data-state="failed"] .log-lamp i::before { opacity:.45 }
 /* the readout */
 .log-text { flex:1; align-self:stretch; display:grid; align-content:center; min-width:0; padding:6px 9px 7px; line-height:1.05; border:2px solid #07090d; border-radius:6px;
