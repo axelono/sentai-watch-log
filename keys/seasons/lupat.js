@@ -1,1394 +1,851 @@
-// Lupinranger VS Patranger (2018) — The Split and the Safe. Premise only (the first episode and the starting devices):
-// Gangler, a crime syndicate from another dimension, holds the Lupin Collection, dangerous treasures that once belonged
-// to the gentleman thief Arsène Lupin, each locked in a dial safe on a Gangler's body. Two teams go after the same
-// pieces: the Lupinrangers, three phantom thieves with a small bistro as their cover, and the Patrangers, three officers
-// of the Global Special Police Organization. Both change with the same VS Changer, the thieves loading Dial Fighters
-// (jets with a safe dial on their backs), the police Trigger Machines (patrol cars), and Good Striker, a puppet-faced
-// machine that joins whichever side it likes, becomes the giant robot's body.
-// Axel picked main images A (the split: the screen is cut down a silver seam, burgundy night for the thieves on the
-// left, blue day for the police on the right, each half mirroring the other; the seam moves through the acts and closes
-// for the finish) and B (the dial safe: a big polished dial whose combination takes one digit per act, and in Act 3 its
-// door opens with the part inside), with all 22 act options. Normal key size. Act 2 is set pieces, not a chase.
-// The extra ranger is only hinted, with no colour or identity: a fourth cup that nobody drinks, a calling card signed
-// with a mark from neither side, a seventh top hat on the seam that is gone before it's clear.
-// Kept apart from Dekaranger (no sirens that flash, no handcuffs, no glass city: the red and blue here are two solid
-// worlds, not flashing light) and Gokaiger (one locked safe, no scattered keys or treasure map). Part 39, the chest
-// markings (two gold plates and two gold wedges on the chest), is the treasure inside the safe; in Act 3 the plates are
-// sealed onto the robot by a thief's card on one side of the seam and a police badge on the other.
-// Built with the kit's figure rig (members, the Gangler, the two giant robots) and soft light (no flashes anywhere).
+// Lupinranger VS Patranger (2018) · Two Sides of One Wall. Rebuilt by Claude (2027-01-01) from the plan agreed with Axel that
+// day: one night seen from both sides at once. White gloves above, police cuffs below, a silver seam between. The season key
+// comes apart along its own seam, each side holds one half, and the gangster's chest safe only opens with both.
+// Premise only: phantom thieves and the police both hunt a stolen collection that gangsters keep in safes in their own bodies.
+//
+// How it is drawn: every model is painted pixel by pixel into a picture of its own with a depth for every pixel, so nothing can
+// paint over what stands in front of it, and a slanted line can cut that picture between two cameras for free. Plain canvas, no
+// WebGL. One clock T runs through the three acts. A unit is ten centimetres; x is across the house, y is up.
 (function (root) {
   'use strict';
-  const { themes, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
-  const K = root.SentaiKeyTurnKit.canvas;
-  const { tau, phase, rise, gate, noise, mix, line, poly, disc, fade, glow, theatre, ring, label, ease, frac,
-    rgba, light, deep, curve, ramp, ribbon, streaks, tunnel, space, rig, soft } = K;
-  const { aim, face, seg, vfade, paint, depthKey, farPoint, clipNear, area, solid, blocks, inView } = space;
-  const { figure, track, idle, cycle, depthOf, blend, poses } = rig;
-  const { bloom, aura, shafts, pool, lightUp, swell, breathe } = soft;
-  const { sin, cos, PI, min, max, floor, hypot, abs, atan2 } = Math;
-  const white = '#ffffff', ink = '#0c0a10';
-  const WINE = '#8E1E3E', wineH = '#e05a7a', wineD = '#3a0818', BLUE = '#1E4AA0', blueH = '#7ab0ff', blueD = '#0a1a44';
-  const SILVER = '#E2E6EA', silverD = '#6a7078', steel = '#b8bec8', gold = '#E0B445', goldH = '#fff0b8', goldD = '#7a5614';
-  const LUP = ['#d8283a', '#2a6ad8', '#f2c230'], PAT = ['#d8283a', '#2fa860', '#e86aa6'];
-  const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const full = (c, X, Y, col) => { c.fillStyle = col; c.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); };
-  const add = (c, fn) => { c.save(); c.globalCompositeOperation = 'lighter'; fn(); c.restore(); };
-  const rot = (p, a) => [p[0] * cos(a) - p[1] * sin(a), p[0] * sin(a) + p[1] * cos(a)];
-
-  // Every act's draw runs inside this: a frame that throws is skipped (and reported once) instead of stopping the act.
-  // The extra restores only unwind the broken frame's saves: the canvas's pixel scale sits under the first save.
-  function safe(name, draw) {
-    let told = false;
-    return (b, c, t) => {
-      b.save(); c.save();
-      try { draw(b, c, t); } catch (e) {
-        if (!told) { told = true; root.console?.warn?.('Lupinranger: skipped a frame in ' + name, e); }
-      }
-      for (let i = 0; i < 64; i++) { b.restore(); c.restore(); }
+  const { themes, pageLayer, svgEl, lerp, clamp, mix: tint } = root.SentaiKeyTurnKit;
+  const { tau, rise, noise, disc, fade, glow, theatre, frac, rgba, model } = root.SentaiKeyTurnKit.canvas;
+  const { sin, cos, PI, min, max, floor, ceil, hypot, abs, atan2, sqrt, round, exp, sign, pow } = Math;
+  const black = '#000000', white = '#ffffff';
+  const LITE = root.SentaiKeyTurnKit.canvas.lightSet(), some = (n, k = 0.6) => LITE ? max(3, round(n * k)) : n;
+  const lazy = f => { let v; return () => v ||= f(); }, list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const unit = x => x < 0 ? 0 : x > 1 ? 1 : x, go = (t, a, b) => unit((t - a) / (b - a)), soft = u => u * u * (3 - 2 * u), hold = (t, a, b, c, d) => rise(t, a, b) * (1 - rise(t, c, d)), bump = (t, a, b) => t <= a || t >= b ? 0 : sin(PI * (t - a) / (b - a));
+  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mid = (a, b, u) => a.map((v, i) => lerp(v, b[i], u));
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  // Turns are nine numbers, row by row. app(R, p) turns a point, back(R, p) turns it back.
+  const ONE = [1, 0, 0, 0, 1, 0, 0, 0, 1], O3 = [0, 0, 0], app = (R, p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]], back = (R, p) => [R[0] * p[0] + R[3] * p[1] + R[6] * p[2], R[1] * p[0] + R[4] * p[1] + R[7] * p[2], R[2] * p[0] + R[5] * p[1] + R[8] * p[2]];
+  const mul = (A, B) => { const o = []; for (let r = 0; r < 9; r += 3) for (let c = 0; c < 3; c++) o.push(A[r] * B[c] + A[r + 1] * B[c + 3] + A[r + 2] * B[c + 6]); return o; };
+  const spin = (ax, a) => { const c = cos(a), s = sin(a); return ax === 0 ? [1, 0, 0, 0, c, -s, 0, s, c] : ax === 1 ? [c, 0, s, 0, 1, 0, -s, 0, c] : [c, -s, 0, s, c, 0, 0, 0, 1]; };
+  const turn3 = (x, y, z) => mul(spin(1, y), mul(spin(0, x), spin(2, z)));
+  // A frame whose columns are x, y and z: z is kept, y is bent to fit.
+  const frame = (z, y) => { const Z = norm(z), X = norm(cross(y, Z)), Y = cross(Z, X); return [X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2]]; };
+  // A smooth path through [t, [numbers]] keys, for cameras, hands and flights. It never swings past a key where it turns back.
+  function route(keys) {
+    return t => {
+      const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1];
+      let i = 0; while (t > keys[i + 1][0]) i++;
+      const [t1, b] = keys[i], [t2, d] = keys[i + 1], [t0, a] = keys[i - 1] || [2 * t1 - t2, b], [t3, e] = keys[i + 2] || [2 * t2 - t1, d], h = t2 - t1, u = (t - t1) / h, u2 = u * u, u3 = u2 * u;
+      return b.map((v, k) => { let m1 = i ? (d[k] - a[k]) / (t2 - t0) * h : 0, m2 = i < n - 2 ? (e[k] - v) / (t3 - t1) * h : 0; if ((d[k] - v) * (v - a[k]) <= 0) m1 = 0; if ((e[k] - d[k]) * (d[k] - v) <= 0) m2 = 0; return (2 * u3 - 3 * u2 + 1) * v + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * d[k] + (u3 - u2) * m2; });
     };
   }
-  // Projected points with the clipped ones dropped (null when too few survive), so an outline the camera clips never
-  // reaches a draw call short of points.
-  const projAll = (P, pts, need = 2) => { const out = []; for (const p of pts) { const q = P.proj(p); if (q) out.push([q[0], q[1]]); } return out.length >= need ? out : null; };
 
-  // ---- 3D faces: boxes, slabs, beams, shaded toward SUN. ----
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const unit = a => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-  const cen3 = ps => { let x = 0, y = 0, z = 0; for (const p of ps) { x += p[0]; y += p[1]; z += p[2]; } return [x / ps.length, y / ps.length, z / ps.length]; };
-  const mix3 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
-  const tone = (col, k) => k > 1 ? light(col, min(0.85, k - 1)) : deep(col, clamp((1 - k) * 0.85, 0, 0.95));
-  let SUN = unit([0.5, 0.7, -0.5]);
-  // f: { p, col, ctr, a, em, emc, glass }. o: { k, fog: [colour, near, far], rim }
-  function drawFaces(c, P, faces, o = {}) {
-    for (const f of faces) {
-      const cen = cen3(f.p);
-      let n = unit(cross(sub(f.p[1], f.p[0]), sub(f.p[2], f.p[0])));
-      if (f.ctr && dot3(n, sub(cen, f.ctr)) < 0) n = [-n[0], -n[1], -n[2]];
-      if (!f.glass && dot3(n, sub(cen, P.pos)) >= 0) continue;
-      const v = clipNear(f.p.map(P.view), P.near);
-      if (v.length < 3) continue;
-      const q = v.map(P.screen), A = abs(area(q));
-      if (A < 0.8) continue;
-      const k = (0.45 + 0.6 * max(0, dot3(n, SUN)) + 0.12 * n[1]) * (o.k ?? 1);
-      let c1 = tone(f.col, k + 0.32), c2 = tone(f.col, k), c3 = tone(f.col, k - 0.34);
-      if (o.fog) { const d = hypot(...sub(cen, P.pos)), u = clamp((d - o.fog[1]) / (o.fog[2] - o.fog[1]), 0, 0.92); c1 = tint(c1, o.fog[0], u); c2 = tint(c2, o.fog[0], u); c3 = tint(c3, o.fog[0], u); }
-      const a = (f.a ?? 1) * (o.a ?? 1);
-      if (a < 1) { c.save(); c.globalAlpha *= a; }
-      poly(c, q, A > 200 ? vfade(c, q, c1, c2, c3) : c2, k > 0.85 && A > 90 ? rgba(o.rim || white, 0.22) : f.glass ? rgba(white, 0.35) : null, 1.1);
-      if (a < 1) c.restore();
-      if (f.em > 0) { const m = P.proj(cen); if (m) add(c, () => glow(c, m[0], m[1], min(600, P.f * 80 / m[2]), f.emc || f.col, f.em)); }
-    }
+  // ---- The painter. Colours are light, and a table turns them into what a screen shows. ----
+  const LUT = new Uint8Array(4096); for (let i = 0; i < 4096; i++) { const x = i / 1024, y = x * (1 + x / 6) / (1 + x * 0.78); LUT[i] = min(255, round(255 * pow(y * 1.3, 1 / 2.1))); }
+  const hex3 = h => [1, 3, 5].map(i => pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.1));
+  let W = 0, H = 0, Z, C, ST, stamp = 0, img, pic, pc, PL, PR, CX, CY, F = 1, cam, SX = 500, SY = 900, K = 1, clock = 0;
+  const look = (pos, at, f = 700, up = [0, 1, 0]) => { const w = norm(sub(at, pos)), r = norm(cross(up, w)), u = cross(w, r); return { pos, r, u, w, f, x: 0, y: 0 }; };
+  const rolled = (c, a) => ({ ...c, r: add(c.r.map(v => v * cos(a)), c.u, sin(a)), u: add(c.u.map(v => v * cos(a)), c.r, -sin(a)) });
+  // How fine the picture is follows what the device can do: it gives way a little at a time until a frame takes about a twentieth of a second.
+  let fineness = LITE ? 0.95 : 1, spent = 0, began = 0, judged = 0;
+  function judge(now) { if (began) { const d = now - began; if (d < 400) spent = spent ? spent * 0.85 + d * 0.15 : d; } began = now; if (now - judged < 900 || root.SentaiZRes) return; judged = now; if (spent > 52) fineness = max(LITE ? 0.68 : 0.6, fineness * 0.9); else if (spent && spent < 24) fineness = min(1, fineness * 1.06); }
+  function open(X, Y) {
+    judge(root.performance?.now?.() || 0); const k = (root.SentaiZRes || (LITE ? 1.1 : (root.devicePixelRatio || 1) > 1 ? 1.5 : 1.25) * fineness), un = min(root.innerWidth, root.innerHeight) / 1000, top = LITE ? 440e3 : 1400e3;
+    let w = ceil(2 * X * un * k), h = ceil(2 * Y * un * k); const q = sqrt(min(1, top / (w * h))); w = ceil(w * q); h = ceil(h * q);
+    if (w !== W || h !== H || !pic) { W = w; H = h; pic = document.createElement('canvas'); pic.width = W; pic.height = H; pc = pic.getContext('2d'); img = pc.createImageData(W, H); C = new Uint32Array(img.data.buffer); Z = new Float32Array(W * H); ST = new Uint16Array(W * H); PL = new Int32Array(H); PR = new Int32Array(H); }
+    Z.fill(0); C.fill(0); SX = X; SY = Y; K = W / (2 * X); pane(null);
   }
-  // A box [x0, x1, y0, y1, z0, z1].
-  function boxFaces(bx, col, o = {}, out = []) {
-    const V = i => [i & 1 ? bx[1] : bx[0], i & 4 ? bx[3] : bx[2], i & 2 ? bx[5] : bx[4]];
-    const ctr = [(bx[0] + bx[1]) / 2, (bx[2] + bx[3]) / 2, (bx[4] + bx[5]) / 2];
-    for (const fc of [[0, 1, 5, 4], [3, 2, 6, 7], [2, 0, 4, 6], [1, 3, 7, 5], [4, 5, 7, 6], [0, 2, 3, 1]]) out.push({ p: fc.map(V), col: fc[0] === 4 && o.top ? o.top : col, ctr, a: o.a, em: fc[0] === 4 ? o.em : 0, emc: o.emc, glass: o.glass });
-    return out;
+  // What part of the picture is painted from now on: the side of a line where n · p > d, in stage units, or all of it.
+  function pane(n, d = 0) {
+    for (let y = 0; y < H; y++) { let a = 0, b = W; if (n) { const e = d - n[1] * ((y + 0.5) / K - SY); if (abs(n[0]) < 1e-6) { if (e > 0) b = 0; } else { const x = clamp(ceil((e / n[0] + SX) * K - 0.5), 0, W); if (n[0] > 0) a = x; else b = x; } } PL[y] = a; PR[y] = b; }
   }
-  // A beam from a to b (world points) with a square section w (a column, a rafter, a pipe).
-  function beamFaces(a, b, w, col, o = {}, out = []) {
-    const d = unit(sub(b, a)), up = abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-    const s1 = unit(cross(d, up)), s2 = unit(cross(s1, d)), h = w / 2;
-    const corner = (p, i) => [p[0] + (i & 1 ? h : -h) * s1[0] + (i & 2 ? h : -h) * s2[0], p[1] + (i & 1 ? h : -h) * s1[1] + (i & 2 ? h : -h) * s2[1], p[2] + (i & 1 ? h : -h) * s1[2] + (i & 2 ? h : -h) * s2[2]];
-    const A = [0, 1, 3, 2].map(i => corner(a, i)), B = [0, 1, 3, 2].map(i => corner(b, i)), ctr = mix3(a, b, 0.5);
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; out.push({ p: [A[i], A[j], B[j], B[i]], col, ctr, a: o.a }); }
-    out.push({ p: A.slice().reverse(), col: o.end || light(col, 0.15), ctr, a: o.a }, { p: B, col: o.end || light(col, 0.15), ctr, a: o.a });
-    return out;
+  const see = c => { cam = c; CX = W / 2 + c.x * K; CY = H / 2 + c.y * K; F = c.f * K; return c; };
+  function close(c) { edges(); pc.putImageData(img, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(pic, -SX, -SY, 2 * SX, 2 * SY); }
+  const half = (p, q) => ((p >>> 1) & 0x7f7f7f7f) + ((q >>> 1) & 0x7f7f7f7f);
+  // Softens the steps where a near thing stands before a far one.
+  function edges() {
+    const z9 = 1.015, z1 = 0.985;
+    for (let y = 1; y < H - 1; y++) { let k = y * W + 1; for (let x = 1; x < W - 1; x++, k++) { const z = Z[k], a = Z[k + 1], b = Z[k + W];
+      if (a > z * z9 || a < z * z1) { const p = C[k], q = C[k + 1]; if (p && q) { const m = half(p, q); if (a > z) C[k] = half(p, m) | 0xff000000; else C[k + 1] = half(q, m) | 0xff000000; } else if (p || q) C[p ? k + 1 : k] = ((p || q) & 0xffffff) | 0x60000000; }
+      if (b > z * z9 || b < z * z1) { const p = C[k], q = C[k + W]; if (p && q) { const m = half(p, q); if (b > z) C[k] = half(p, m) | 0xff000000; else C[k + W] = half(q, m) | 0xff000000; } else if (p || q) C[p ? k + W : k] = ((p || q) & 0xffffff) | 0x60000000; } } }
   }
-  const faceItem = (items, c, P, faces, o) => { if (!faces.length) return; const ce = cen3(faces.map(f => cen3(f.p))); items.push({ d: depthKey(P, ce), draw: () => drawFaces(c, P, faces, o) }); };
+  const view = p => { const d = sub(p, cam.pos); return [dot(d, cam.r), dot(d, cam.u), dot(d, cam.w)]; };
+  // Where a point of the world is on the stage, or null behind the lens; seen() says how clear the way to it is.
+  const proj = p => { const v = view(p); return v[2] > 0.05 ? [cam.x + cam.f * v[0] / v[2], cam.y - cam.f * v[1] / v[2], v[2]] : null; };
+  const seen = (p, slack = 0.97) => { const q = proj(p); if (!q) return 0; const x = (q[0] + SX) * K, y = (q[1] + SY) * K; let n = 0; for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) { const i = (x + a) | 0, j = (y + b) | 0; if (j >= 0 && j < H && i >= PL[j] && i < PR[j] && Z[j * W + i] * slack < 1 / q[2]) n++; } return n / 5; };
 
-  // ---- Skies, ground, air. ----
-  const SKIES = {   // top, middle, horizon
-    night: ['#06040c', '#2a0c22', '#6a1a3a'],      // the thieves' side
-    day: ['#1a4aa0', '#5a8ad8', '#d8e8ff'],        // the police side
-    dusk: ['#141236', '#6a2a5a', '#f0906a'],
-    rain: ['#04060c', '#141a2a', '#2a3046'],
-    den: ['#050306', '#120810', '#2a1418'],
-    dawn: ['#20244a', '#a05a7a', '#ffd0a0']
+  // Sheens: how a surface shines for each way it can face, as the lens sees it (x right, y up), so metal and satin need no lamp sums.
+  const sheen = f => { const d = new Float32Array(4096); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const x = (i - 31.5) / 31.5, y = (j - 31.5) / 31.5, q = min(1, hypot(x, y)); d[j * 64 + i] = max(0, f(x, y, q)); } return d; };
+  const spotS = (x, y, a, b, w) => exp(-((x - a) ** 2 + (y - b) ** 2) / w);
+  const SHEEN = {
+    metal: sheen((x, y, q) => { const h = y + 0.25 * x; return 0.2 + 1.5 * exp(-((h - 0.5) ** 2) / 0.02) + 0.9 * exp(-((h + 0.12) ** 2) / 0.05) * (h < 0 ? 1 : 0.5) + 0.35 * max(0, h) + 2.2 * spotS(x, y, -0.35, 0.45, 0.02) + 0.5 * q ** 6; }),
+    satin: sheen((x, y, q) => 0.42 * spotS(x, y, -0.32, 0.45, 0.14) + 0.5 * q ** 5 * (0.5 + 0.5 * y)),
+    velvet: sheen((x, y, q) => 1.3 * q ** 3 * (0.65 + 0.35 * y)),
+    gloss: sheen((x, y, q) => 2.6 * spotS(x, y, -0.34, 0.5, 0.012) + 0.45 * spotS(x, y, 0.4, 0.2, 0.05) + 0.35 * q ** 5)
   };
-  const skyMix = (A, B, u) => [0, 1, 2].map(j => tint(SKIES[A][j], SKIES[B][j], u));
-  function sky(c, X, Y, P, cols, o = {}) {
-    const hz = P ? P.horizon : 0;
-    c.fillStyle = fade(c, 0, -Y * 1.8, 0, max(-Y * 1.2, min(Y * 1.6, hz + 30)), cols[0], cols[1], cols[2]);
-    c.fillRect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6);
-    if (o.stars > 0) {
-      c.save(); c.fillStyle = rgba(white, 0.8 * o.stars); c.beginPath();
-      for (let i = 0; i < 200; i++) {
-        const sx = (noise(i + 300) * 2 - 1) * X * 1.5 - (P ? P.yaw * 300 : 0) % (X * 3), sy = -Y * 1.4 + noise(i + 301) * (Y * 1.2 + hz), r = 0.5 + 1.4 * noise(i + 302) * (0.7 + 0.3 * sin((o.t || 0) * 1.3 + i));
-        c.moveTo(sx + r, sy); c.arc(sx, sy, r, 0, tau);
-      }
-      c.fill(); c.restore();
-    }
-    if (o.moon && P) {
-      const mp = farPoint(P, o.moon[0], o.moon[1]);
-      if (mp) { bloom(c, mp[0], mp[1], 120, '#ffe0e8', 0.5); disc(c, mp[0], mp[1], o.moonR || 34, fade(c, mp[0] - 24, mp[1] - 24, mp[0] + 24, mp[1] + 24, '#fffaf6', '#f0dade', '#b89aa4')); }
-    }
-    if (o.sun && P) {
-      const sp = farPoint(P, o.sun[0], o.sun[1]);
-      if (sp) { bloom(c, sp[0], sp[1], o.sunR || 160, o.sunC || '#fff4dc', 0.9 * (o.sunA ?? 1)); if (o.rays) shafts(c, sp[0], sp[1], { angle: PI / 2 + 0.3, spread: 2.4, length: 1400, n: 9, width: 240, col: '#fff0d8', a: 0.22 * o.rays, t: o.t || 0, seed: 7, motes: 40 }); }
-    }
-    if (o.clouds > 0 && P) for (let i = 0; i < 7; i++) {
-      const p = farPoint(P, (P.yaw - 1.1) + i * 0.36 + 0.08 * noise(i + 40), 0.07 + 0.12 * noise(i + 41));
-      if (!p) continue;
-      c.save(); c.globalAlpha *= o.clouds * (0.5 + 0.4 * noise(i + 42));
-      K.cloud(c, p[0] + (o.drift || 0) * (o.t || 0), p[1], 0.8 + 0.8 * noise(i + 43), o.cloudTop || '#ffffff', o.cloudBot || '#9ab0d8', white, 0.3);
-      c.restore();
-    }
-  }
-  const flatG = (c, P, cols, depth = 620) => fade(c, 0, P.horizon + depth, 0, P.horizon, cols[0], cols[1], cols[2]);
-  function ground(c, P, cols, R = 90000, y = 0) {
-    const cx = P.pos[0], cz = P.pos[2];
-    face(c, P, [[cx - R, y, cz - R], [cx + R, y, cz - R], [cx + R, y, cz + R], [cx - R, y, cz + R]], flatG(c, P, cols));
-  }
-  function haze(c, X, P, col, a = 0.6, h = 120) {
-    const hz = P.horizon;
-    c.save(); c.globalAlpha *= a;
-    c.fillStyle = fade(c, 0, hz - h * 2.2, 0, hz + h, rgba(col, 0), rgba(col, 0.75), rgba(col, 0)); c.fillRect(-X * 1.8, hz - h * 2.2, X * 3.6, h * 3.2);
-    c.restore();
-  }
-  // Dust, rain glints and embers in screen space; v scales the fall (negative rises).
-  function motes(c, X, Y, t, n, col, a, seed = 0, v = 1, size = 1) {
-    if (a <= 0) return;
-    c.save(); c.fillStyle = rgba(col, min(1, a)); c.beginPath();
-    for (let i = 0; i < n; i++) {
-      const d = 0.3 + noise(i + seed + 2) * 0.7, x = -X * 1.2 + frac(noise(i + seed) + t * 0.012 * d + 0.04 * sin(t * 0.7 + i)) * X * 2.4;
-      const y = -Y * 1.2 + frac(noise(i + seed + 1) + t * 0.05 * v * d) * Y * 2.4, r = (0.8 + 2.6 * d) * size;
-      c.moveTo(x + r, y); c.arc(x, y, r, 0, tau);
-    }
-    c.fill(); c.restore();
-  }
-  // Rain: hundreds of slanted streaks, batched into three tones.
-  function rain(c, X, Y, t, n, a, seed = 0, slant = 0.18, col = '#a8c0e8') {
-    if (a <= 0) return;
-    for (let tone3 = 0; tone3 < 3; tone3++) {
-      c.beginPath();
-      for (let i = tone3; i < n; i += 3) {
-        const d = 0.4 + 0.6 * noise(i + seed + 1), x = -X * 1.3 + frac(noise(i + seed) + t * 0.02 * slant) * X * 2.6;
-        const y = -Y * 1.3 + frac(noise(i + seed + 2) + t * (0.9 + 0.8 * d)) * Y * 2.6, L = 26 + 40 * d;
-        c.moveTo(x, y); c.lineTo(x - L * slant, y - L);
-      }
-      c.strokeStyle = rgba(tone3 === 2 ? white : col, a * [0.25, 0.4, 0.5][tone3]); c.lineWidth = 1 + tone3 * 0.6; c.stroke();
-    }
-  }
-  // Soft dips to dark between shots (never a bright flash: Axel finds repeated flashes hard on the eyes).
-  function dips(c, X, Y, t, cuts, col = '#07040a') {
-    for (const ct of cuts) { const u = gate(t, ct - 0.32, ct - 0.02, ct + 0.02, ct + 0.4); if (u > 0) full(c, X, Y, rgba(col, 0.88 * u)); }
+  // What something is made of: its colour, its sheen and how strong, a picture, its own light.
+  const mat = (c, o = {}) => ({ c: typeof c === 'string' ? hex3(c) : c, sh: null, sc: null, tex: null, glow: 0, two: false, ...o });
+  const metal = (c, k = 1, o) => { const q = hex3(c); return mat(q.map(v => v * 0.34), { sh: SHEEN.metal, sc: q.map(v => v * 0.9 * k), ...o }); };
+  const satin = (c, k = 1, o) => { const q = hex3(c); return mat(q, { sh: SHEEN.satin, sc: q.map(v => (v * 0.6 + 0.16) * k), ...o }); }, velvet = (c, k = 1, o) => { const q = hex3(c); return mat(q.map(v => v * 0.8), { sh: SHEEN.velvet, sc: q.map(v => (v * 1.3 + 0.03) * k), ...o }); };
+  const gloss = (c, k = 1, o) => mat(c, { sh: SHEEN.gloss, sc: [0.5 * k, 0.5 * k, 0.5 * k], ...o }), lit = (c, k = 1, o) => mat(c, { glow: k, ...o });
+  // A picture for a surface, painted once, with smaller copies of itself for far walls. Sides are powers of two.
+  function texture(w, h, paint) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.lineCap = g.lineJoin = 'round'; paint(g, w, h);
+    const px = g.getImageData(0, 0, w, h).data, TO = texture.to ||= Float32Array.from({ length: 256 }, (_, i) => pow(i / 255, 2.1)); let d = new Float32Array(w * h * 3); for (let i = 0, j = 0; i < px.length; i += 4) { d[j++] = TO[px[i]]; d[j++] = TO[px[i + 1]]; d[j++] = TO[px[i + 2]]; }
+    const lv = [{ w, h, d }]; while (w > 4 && h > 4) { const a = d, w2 = w; w >>= 1; h >>= 1; d = new Float32Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { const i = (y * 2 * w2 + x * 2) * 3 + c; d[(y * w + x) * 3 + c] = (a[i] + a[i + 3] + a[i + w2 * 3] + a[i + w2 * 3 + 3]) / 4; } lv.push({ w, h, d }); }
+    return { lv };
   }
 
-  // ---- The split (main image A). The seam is a line through (sx, 0), leaning by ang (0 = upright). left and right
-  // each draw one half, clipped on both planes; then the seam itself: a thin silver edge with a calm glow. ----
-  function seamPts(X, Y, sx, ang) { const tn = Math.tan(ang); return [[sx - tn * Y * 1.9, -Y * 1.9], [sx + tn * Y * 1.9, Y * 1.9]]; }
-  function split(b, c, X, Y, sx, ang, left, right, o = {}) {
-    const [T, B] = seamPts(X, Y, sx, ang);
-    const halves = [[[-X * 3, -Y * 2], T, B, [-X * 3, Y * 2]], [T, [X * 3, -Y * 2], [X * 3, Y * 2], B]];
-    halves.forEach((h, j) => {
-      const fn = j ? right : left;
-      if (!fn) return;
-      for (const ctx of [b, c]) { ctx.save(); ctx.beginPath(); h.forEach(p => ctx.lineTo(...p)); ctx.closePath(); ctx.clip(); }
-      try { fn(b, c); } finally { b.restore(); c.restore(); }
-    });
-    seam(c, T, B, o.a ?? 1, o.t || 0);
-  }
-  function seam(c, T, B, a = 1, t = 0) {
-    if (a <= 0) return;
-    aura(c, [T, B], SILVER, 0.55 * a * breathe(t, 5, 0.25), 26, false);
-    line(c, [T, B], rgba(white, 0.9 * a), 2.2);
-    // a few silver motes riding the seam
-    add(c, () => { for (let i = 0; i < 26; i++) { const u = frac(noise(i + 700) + t * 0.05 * (0.5 + noise(i + 701))), p = mix(T, B, u); disc(c, p[0] + 6 * sin(t + i), p[1], 1.2 + 2 * noise(i + 702), rgba(white, 0.5 * a * sin(u * PI))); } });
-  }
-  // The act change: two wings of the split (burgundy from the left, blue from the right) close over the screen and
-  // part again, u 0 to 1 and back. Calm, dark tones, never a bright flash.
-  function seamWipe(c, X, Y, u, t = 0) {
-    if (u <= 0.002) return;
-    const w = (X * 1.1) * ease(min(1, u)), lean = 0.12;
-    for (const [s, col, d] of [[-1, WINE, wineD], [1, BLUE, blueD]]) {
-      const edge = s < 0 ? -X * 1.2 + w : X * 1.2 - w;
-      const pts = [[s * X * 1.4, -Y * 1.3], [edge + lean * Y * 1.3 * s, -Y * 1.3], [edge - lean * Y * 1.3 * s, Y * 1.3], [s * X * 1.4, Y * 1.3]];
-      poly(c, pts, fade(c, s * X * 1.4, 0, edge, 0, deep(d, 0.4), d, deep(col, 0.25)));
-      line(c, [pts[1], pts[2]], rgba(SILVER, 0.6 * u), 2);
+  // ---- Models: corners, which way they face, a place on a picture, and triangles in groups of one material. ----
+  class Mesh {
+    constructor(nv = 256, nt = 512) { this.V = new Float32Array(nv * 3); this.N = new Float32Array(nv * 3); this.U = new Float32Array(nv * 2); this.T = new Uint16Array(nt * 3); this.clear(); }
+    clear() { this.n = 0; this.t = 0; this.G = []; this.rad = -1; return this; }
+    use(m) { const g = this.G[this.G.length - 1]; if (g?.m === m) return this; if (g) { g.to = this.t; if (g.from === g.to) this.G.pop(); } this.G.push({ m, from: this.t, to: -1 }); return this; }
+    v(x, y, z, a, b, c, u = 0, w = 0) { const n = this.n, i = n * 3; if (i + 3 > this.V.length) for (const k of ['V', 'N', 'U']) { const q = new Float32Array(this[k].length * 2); q.set(this[k]); this[k] = q; } this.V[i] = x; this.V[i + 1] = y; this.V[i + 2] = z; this.N[i] = a; this.N[i + 1] = b; this.N[i + 2] = c; this.U[n * 2] = u; this.U[n * 2 + 1] = w; return this.n++; }
+    f(a, b, c) { if (this.t + 3 > this.T.length) { const q = new Uint16Array(this.T.length * 2); q.set(this.T); this.T = q; } this.T[this.t++] = a; this.T[this.t++] = b; this.T[this.t++] = c; }
+    q(a, b, c, d) { this.f(a, b, c); this.f(a, c, d); }
+    // A flat face from its corners; it is seen from the side that (second - first) x (third - first) points to.
+    flat(ps, uv) { const n = norm(cross(sub(ps[1], ps[0]), sub(ps[2], ps[0]))), i0 = this.n; ps.forEach((p, i) => this.v(p[0], p[1], p[2], n[0], n[1], n[2], uv ? uv[i][0] : 0, uv ? uv[i][1] : 0)); for (let i = 2; i < ps.length; i++) this.f(i0, i0 + i - 1, i0 + i); return this; }
+    // A wall, floor or table top cut into patches, so lamps make pools on it. o is a corner, a and b its sides; a x b points at whoever
+    // looks at it, b is up, and a runs to the left.
+    sheet(o, a, b, nu, nv, tu = 1, tv = 1, u0 = 0, v0 = 0) { const n = norm(cross(a, b)), i0 = this.n; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = i / nu, q = j / nv; this.v(o[0] + a[0] * p + b[0] * q, o[1] + a[1] * p + b[1] * q, o[2] + a[2] * p + b[2] * q, n[0], n[1], n[2], u0 + tu * (1 - p), v0 + tv * (1 - q)); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = i0 + j * (nu + 1) + i; this.q(k, k + 1, k + nu + 2, k + nu + 1); } return this; }
+    box(x0, y0, z0, x1, y1, z1, skip = '') {
+      const A = [x0, y0, z0], X = [x1 - x0, 0, 0], Y = [0, y1 - y0, 0], Q = [0, 0, z1 - z0], nX = [x0 - x1, 0, 0], nQ = [0, 0, z0 - z1], F4 = (k, o, a, b) => { if (!skip.includes(k)) this.flat([o, add(o, a), add(add(o, a), b), add(o, b)], [[1, 1], [0, 1], [0, 0], [1, 0]]); };
+      F4('f', add(A, X), nX, Y); F4('b', add(A, Q), X, Y); F4('l', A, Q, Y); F4('r', add(add(A, X), Q), nQ, Y); F4('t', add(A, Y), Q, X); F4('u', A, X, Q); return this;
     }
-    if (u > 0.85) { const m = (u - 0.85) / 0.15; seam(c, [lean * Y * 1.3, -Y * 1.3], [-lean * Y * 1.3, Y * 1.3], m, t); }
-  }
-
-  // ---- Emblems: the thieves' top hat and the police badge, the calling card, the playing cards. ----
-  function topHat(c, x, y, s, col = ink, band = WINE, a = 1) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s, s);
-    poly(c, [[-22, -6], [-20, -52], [20, -52], [22, -6]], fade(c, -22, 0, 22, 0, light(col, 0.35), col, deep(col, 0.6)), rgba(white, 0.25), 1);
-    poly(c, [[-22, -16], [22, -16], [22, -6], [-22, -6]], fade(c, 0, -16, 0, -6, light(band, 0.3), band, deep(band, 0.4)));
-    c.beginPath(); c.ellipse(0, -4, 36, 8, 0, 0, tau); c.fillStyle = fade(c, 0, -12, 0, 4, light(col, 0.4), col, deep(col, 0.5)); c.fill();
-    c.beginPath(); c.ellipse(0, -52, 20, 5, 0, 0, tau); c.fillStyle = light(col, 0.25); c.fill();
-    c.restore();
-  }
-  function badgeStar(c, x, y, s, col = gold, a = 1) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s, s);
-    const shield = [[0, -40], [30, -28], [28, 6], [0, 40], [-28, 6], [-30, -28]];
-    poly(c, shield, fade(c, -30, -40, 30, 40, light(BLUE, 0.3), BLUE, blueD), rgba(goldH, 0.9), 2.4);
-    const st = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 7 : 17, an = -PI / 2 + i * PI / 5; st.push([cos(an) * r, -2 + sin(an) * r]); }
-    poly(c, st, fade(c, 0, -19, 0, 15, goldH, col, goldD), rgba(white, 0.5), 1);
-    c.restore();
-  }
-  // The calling card at (x, y), w wide, turned by ang; flip 0 shows its front (a silver top hat on burgundy) and 1 its
-  // back (the police warrant: a gold badge on blue); in between it turns like a real card, edge-on at 0.5.
-  function callingCard(c, x, y, w, ang, flip = 0, a = 1, o = {}) {
-    if (a <= 0) return;
-    const sx = cos(flip * PI), back = sx < 0, h = w * 1.45;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(ang); c.scale(max(0.04, abs(sx)), 1);
-    const col = o.neutral ? '#8a8a90' : back ? BLUE : WINE, cd = o.neutral ? '#2a2a30' : back ? blueD : wineD;
-    poly(c, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], fade(c, -w / 2, -h / 2, w / 2, h / 2, light(col, 0.25), col, cd), rgba(o.neutral ? '#d8d8dc' : back ? goldH : SILVER, 0.9), max(0.8, w * 0.03));
-    line(c, [[-w * 0.4, -h * 0.42], [w * 0.4, -h * 0.42], [w * 0.4, h * 0.42], [-w * 0.4, h * 0.42], [-w * 0.4, -h * 0.42]], rgba(o.neutral ? '#c8c8cc' : back ? gold : SILVER, 0.6), max(0.5, w * 0.015));
-    if (o.neutral) {
-      // a mark from neither side: an empty ring with a short bar through it
-      ring(c, 0, 0, w * 0.2, rgba('#e8e8ec', 0.9), w * 0.05); line(c, [[-w * 0.28, 0], [w * 0.28, 0]], rgba('#e8e8ec', 0.9), w * 0.04);
-    } else if (back) badgeStar(c, 0, 0, w / 90, gold);
-    else topHat(c, 0, w * 0.18, w / 110, SILVER, light(WINE, 0.2));
-    // a sheen that slides across as the card turns
-    const sh = frac(flip * 0.5 + (o.t || 0) * 0.15);
-    add(c, () => { c.beginPath(); c.moveTo(-w / 2 + sh * w * 1.4 - w * 0.3, -h / 2); c.lineTo(-w / 2 + sh * w * 1.4, -h / 2); c.lineTo(-w / 2 + sh * w * 1.4 - w * 0.4, h / 2); c.lineTo(-w / 2 + sh * w * 1.4 - w * 0.7, h / 2); c.closePath(); c.fillStyle = rgba(white, 0.12); c.fill(); });
-    c.restore();
-  }
-  // Playing cards on the wind (the thieves' trail): n cards tumbling across the screen, faces burgundy and silver.
-  function cardStorm(c, X, Y, t, n, a, seed = 0, wind = 1) {
-    if (a <= 0) return;
-    for (let i = 0; i < n; i++) {
-      const d = 0.35 + 0.65 * noise(i + seed + 1), x = -X * 1.25 + frac(noise(i + seed) + t * 0.05 * d * wind) * X * 2.5;
-      const y = -Y * 1.1 + frac(noise(i + seed + 2) + t * 0.02 * d) * Y * 2.2 + 40 * sin(t * 1.3 + i), w = 10 + 26 * d;
-      const fl = t * (0.6 + noise(i + seed + 3)) + noise(i + seed + 4) * 4;
-      callingCard(c, x, y, w, t * (0.5 + d) * (i % 2 ? 1 : -1) + i, fl, a * (0.4 + 0.6 * d), { t });
-    }
-  }
-
-  // ---- The cast, on the kit's rig. Thieves wear a silk-hat helmet and a cape; officers a peaked cap and their number. ----
-  const LIGHT = [0.5, 0.7, -0.6];
-  function hatDecor(kind, col, num) {
-    return (c, part, t) => {
-      if (part.name === 'head') {
-        const A = part.a, B = part.b, u = part.unit, up = [B[0] - A[0], B[1] - A[1]], L = hypot(...up) || 1, d = [up[0] / L, up[1] / L], n = [-d[1], d[0]];
-        const at = (k, s) => [A[0] + up[0] * k + n[0] * s, A[1] + up[1] * k + n[1] * s];
-        if (kind === 'thief') {
-          const w = 13 * u, hgt = 20 * u, base = at(0.92, 0), top = [base[0] + d[0] * hgt, base[1] + d[1] * hgt];
-          poly(c, [[base[0] - n[0] * w, base[1] - n[1] * w], [top[0] - n[0] * w * 0.92, top[1] - n[1] * w * 0.92], [top[0] + n[0] * w * 0.92, top[1] + n[1] * w * 0.92], [base[0] + n[0] * w, base[1] + n[1] * w]],
-            fade(c, base[0] - n[0] * w, base[1] - n[1] * w, base[0] + n[0] * w, base[1] + n[1] * w, '#4a4a56', '#16161c', '#050508'), rgba(white, 0.2), max(0.5, u * 0.6));
-          const bb = [base[0] + d[0] * hgt * 0.22, base[1] + d[1] * hgt * 0.22];
-          line(c, [[bb[0] - n[0] * w, bb[1] - n[1] * w], [bb[0] + n[0] * w, bb[1] + n[1] * w]], col, max(1, 5 * u));
-          c.save(); c.translate(...base); c.rotate(atan2(n[1], n[0])); c.beginPath(); c.ellipse(0, 0, w * 1.7, w * 0.36, 0, 0, tau);
-          c.fillStyle = fade(c, 0, -w * 0.4, 0, w * 0.4, '#3a3a44', '#121216', '#000000'); c.fill(); c.restore();
-        } else {
-          const w = 16 * u, base = at(0.78, 0), top = at(1.12, 0);
-          c.save(); c.translate(...mix(base, top, 0.5)); c.rotate(atan2(n[1], n[0])); c.beginPath(); c.ellipse(0, 0, w * 1.05, (14 * u) * 0.72, 0, 0, tau);
-          c.fillStyle = fade(c, -w, 0, w, 0, light(BLUE, 0.3), deep(BLUE, 0.2), blueD); c.fill(); c.restore();
-          c.save(); c.translate(...base); c.rotate(atan2(n[1], n[0])); c.beginPath(); c.ellipse(0, 3 * u, w * 1.15, w * 0.3, 0, 0, tau); c.fillStyle = '#0a0c14'; c.fill(); c.restore();
-          const bd = mix(base, top, 0.42); disc(c, bd[0], bd[1], max(0.8, 3.4 * u), fade(c, bd[0], bd[1] - 3 * u, bd[0], bd[1] + 3 * u, goldH, gold, goldD));
-        }
-      }
-      if (part.name === 'chest' && part.faces && part.faces.front && kind === 'cop' && part.unit > 0.6) {
-        const fq = part.faces.front, m = mix(mix(fq[3], fq[2], 0.5), mix(fq[0], fq[1], 0.5), 0.42);
-        c.save(); c.fillStyle = rgba(white, 0.92); c.font = '900 ' + (16 * part.unit) + 'px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(num), m[0], m[1]); c.restore();
-      }
-    };
-  }
-  const THIEF = LUP.map(col => figure('ranger', { look: { suit: col, trim: '#16161c', dark: '#0e0e12', accent: SILVER, visor: '#0c0c12', light: LIGHT, decorate: hatDecor('thief', col) } }));
-  const COP = PAT.map((col, i) => figure('ranger', { look: { suit: col, trim: '#f2f2f6', dark: '#14161e', accent: gold, visor: '#0c1220', light: LIGHT, decorate: hatDecor('cop', col, i + 1) } }));
-  // An officer out of uniform (the briefing room) and the thieves in their bistro clothes: rangers in plain colours.
-  const CIVC = figure('ranger', { look: { suit: '#2a3a5a', trim: '#e8ecf2', dark: '#141a28', accent: '#c8d0e0', visor: '#e8b48c', light: LIGHT } });
-  const CIVT = figure('ranger', { look: { suit: '#2a1a22', trim: '#e8e0d4', dark: '#0e080a', accent: WINE, visor: '#e8b48c', light: LIGHT } });
-  const GRUNT = figure('ranger', { look: { suit: '#4a4e58', trim: '#24262e', dark: '#1a1c22', accent: '#7a808c', visor: '#9aa4b4', light: LIGHT }, build: 1.1 });
-  // A thief's cape, drawn before the body: from the shoulders to below the hips, blown back and to one side.
-  // A thief with the cape on the right side of the body: behind it when the figure faces the camera, over its back when
-  // it faces away.
-  function thiefDraw(c, P, fig, place, pose, t, col, wind = 1, more) {
-    const yaw = place.yaw || 0, fw = [-sin(yaw), 0, -cos(yaw)], to = sub(P.pos, [place.x || 0, P.pos[1], place.z || 0]);
-    const facing = dot3(fw, to) > 0;
-    if (facing) cape(c, P, fig, place, pose, t, col, wind);
-    const o = fig.draw(c, P, place, pose, t, more);
-    if (!facing) cape(c, P, fig, place, pose, t, col, wind);
-    return o;
-  }
-  function cape(c, P, fig, place, pose, t, col, wind = 1) {
-    const J = fig.solve(place, pose), s = place.scale || 1, yaw = place.yaw || 0, back = [sin(yaw), 0, cos(yaw)], side = [cos(yaw), 0, -sin(yaw)];
-    const sL = J.armL.a, sR = J.armR.a, hip = J.hips.a, drop = hip[1] - 70 * s;
-    const fl = i => (0.5 + 0.5 * sin(t * 3.2 + i * 1.3)) * wind;
-    const hem = [-1.2, -0.4, 0.4, 1.2].map((k, i) => { const w = 26 * s * k, bk = (30 + 50 * fl(i)) * s, sd = 22 * s * sin(t * 1.7 + i) * wind; return [hip[0] + side[0] * (w + sd) + back[0] * bk, drop + 16 * s * fl(i + 2), hip[2] + side[2] * (w + sd) + back[2] * bk]; });
-    const pts = projAll(P, [sR, ...hem, sL], 6);
-    if (!pts) return;
-    const top = mix(pts[0], pts[5], 0.5), bot = mix(pts[2], pts[3], 0.5);
-    c.beginPath(); c.moveTo(...pts[0]);
-    for (let i = 1; i < 5; i++) { const m = mix(pts[i], pts[i + 1] || pts[i], 0.5); c.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
-    c.lineTo(...pts[5]); c.closePath();
-    c.fillStyle = fade(c, ...top, ...bot, '#2a2a34', '#0e0e14', '#000000'); c.fill();
-    c.strokeStyle = rgba(col, 0.85); c.lineWidth = max(1, P.f * 3 * s / max(60, P.view(hip)[2])); c.stroke();
-  }
-  // The Gangler: the rig's brute with a dial safe set in its chest. lit (0 to 1) is the treasure's light leaking out.
-  function safeChest(state) {
-    return (c, part, t) => {
-      if (part.name !== 'chest') return;
-      const A = part.a, B = part.b, u = part.unit, m = mix(A, B, 0.58), r = 15 * u;
-      const n = part.n, d = [B[0] - A[0], B[1] - A[1]], dl = hypot(...d) || 1, up = [d[0] / dl, d[1] / dl];
-      const sq = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [m[0] + n[0] * a * r * 1.25 + up[0] * b * r * 1.25, m[1] + n[1] * a * r * 1.25 + up[1] * b * r * 1.25]);
-      poly(c, sq, fade(c, ...sq[0], ...sq[2], '#e8ecf2', '#7a8290', '#2a2e36'), rgba(white, 0.5), max(0.6, u));
-      if (state.lit > 0) aura(c, sq, gold, state.lit * 0.8, 12 * u);
-      disc(c, m[0], m[1], r, fade(c, m[0] - r, m[1] - r, m[0] + r, m[1] + r, '#ffffff', '#a8b0bc', '#3a4048'));
-      c.beginPath();
-      for (let i = 0; i < 20; i++) { const an = i / 20 * tau + (state.spin || 0); c.moveTo(m[0] + cos(an) * r * 0.78, m[1] + sin(an) * r * 0.78); c.lineTo(m[0] + cos(an) * r * 0.95, m[1] + sin(an) * r * 0.95); }
-      c.strokeStyle = rgba('#1a1e26', 0.8); c.lineWidth = max(0.5, u * 0.8); c.stroke();
-      disc(c, m[0], m[1], r * 0.42, fade(c, m[0], m[1] - r * 0.4, m[0], m[1] + r * 0.4, '#f0f2f6', '#5a6270', '#1a1e26'));
-      line(c, [m, [m[0] + cos(state.spin || 0) * r * 0.4, m[1] + sin(state.spin || 0) * r * 0.4]], '#e8c060', max(0.8, u * 1.4));
-    };
-  }
-  const gangState = { lit: 0, spin: 0 };
-  const GANG = figure('brute', { look: { suit: '#3a6a5e', trim: '#e0c890', dark: '#16241e', accent: '#ffcc40', horn: '#e8d0a0', eye: '#ffcc40', light: LIGHT, decorate: safeChest(gangState) }, build: 1.05 });
-  // The two giant robots. Lupin Kaiser: Good Striker's grey body, the red Dial Fighter's chest, the blue and yellow ones
-  // as its arms and a silk-hat crest. Pat Kaiser: the same body, the red Trigger Machine's chest, green and pink arms and
-  // a lamp bar on its head (steady, never blinking).
-  function kaiserDecor(chest, armL, armR, hat) {
-    return (c, part, t) => {
-      const col = /L$/.test(part.name) ? armL : armR;
-      if (part.faces && /^(arm|fore|pad)/.test(part.name)) {
-        c.save(); c.globalCompositeOperation = 'multiply';
-        for (const k in part.faces) poly(c, part.faces[k], light(col, 0.15));
-        c.restore();
-        if (part.faces.front) line(c, [...part.faces.front, part.faces.front[0]], rgba(light(col, 0.6), 0.5), max(0.5, part.unit * 0.6));
-      }
-      if (part.name === 'chest' && part.faces && part.faces.front) {
-        const fq = part.faces.front, at = (u, v) => mix(mix(fq[3], fq[2], u), mix(fq[0], fq[1], u), v);
-        poly(c, [at(0.06, 0.06), at(0.94, 0.06), at(0.8, 0.62), at(0.2, 0.62)], fade(c, ...at(0.5, 0.06), ...at(0.5, 0.62), light(chest, 0.3), chest, deep(chest, 0.45)), rgba(white, 0.35), max(0.5, part.unit * 0.5));
-        const dc = at(0.5, 0.34), r = max(1.5, part.unit * 7);
-        disc(c, dc[0], dc[1], r, fade(c, dc[0], dc[1] - r, dc[0], dc[1] + r, white, SILVER, silverD)); ring(c, dc[0], dc[1], r * 0.7, rgba(deep(chest, 0.3), 0.8), max(0.5, r * 0.16));
-      }
-      if (part.name === 'head') {
-        const A = part.a, B = part.b, u = part.unit, d = [B[0] - A[0], B[1] - A[1]], L = hypot(...d) || 1, up = [d[0] / L, d[1] / L], n = [-up[1], up[0]];
-        if (hat) {
-          const base = [B[0] + up[0] * 2 * u, B[1] + up[1] * 2 * u], h2 = 14 * u, w = 11 * u;
-          poly(c, [[base[0] - n[0] * w, base[1] - n[1] * w], [base[0] - n[0] * w + up[0] * h2, base[1] - n[1] * w + up[1] * h2], [base[0] + n[0] * w + up[0] * h2, base[1] + n[1] * w + up[1] * h2], [base[0] + n[0] * w, base[1] + n[1] * w]],
-            fade(c, base[0] - n[0] * w, base[1] - n[1] * w, base[0] + n[0] * w, base[1] + n[1] * w, '#4a4a56', '#16161c', '#000000'), rgba(white, 0.25), max(0.5, u * 0.5));
-          line(c, [[base[0] - n[0] * w * 1.7, base[1] - n[1] * w * 1.7], [base[0] + n[0] * w * 1.7, base[1] + n[1] * w * 1.7]], '#0a0a0e', max(1, 4 * u));
-        } else {
-          const base = [B[0] + up[0] * 3 * u, B[1] + up[1] * 3 * u];
-          for (const [s, col] of [[-1, '#ff4a4a'], [1, '#4a8aff']]) { const p = [base[0] + n[0] * s * 7 * u, base[1] + n[1] * s * 7 * u]; disc(c, p[0], p[1], max(1, 4 * u), col); bloom(c, p[0], p[1], 14 * u, col, 0.45); }
-        }
-      }
-    };
-  }
-  const LKAISER = figure('mecha', { look: { suit: '#c0c6d0', trim: '#d8283a', dark: '#3a3e48', accent: '#d8283a', visor: '#101420', eye: '#ffd060', light: LIGHT, decorate: kaiserDecor('#d8283a', '#f2c230', '#2a6ad8', true) } });
-  const PKAISER = figure('mecha', { look: { suit: '#dfe4ec', trim: BLUE, dark: '#2a3040', accent: '#4a8aff', visor: '#101830', eye: '#9ad8ff', light: LIGHT, decorate: kaiserDecor('#d8283a', '#e86aa6', '#2fa860', false) } });
-
-  // ---- Machines. ----
-  // Good Striker: a stubby silver machine with a big round puppet face. look -1 to 1 turns its eyes; s is screen scale.
-  function goodStriker(c, x, y, s, t, o = {}) {
-    const a = o.a ?? 1;
-    if (a <= 0 || s <= 0) return;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(o.tilt || 0); c.scale(s, s);
-    pool(c, 0, 52, 70, 12, '#000000', 0);
-    // fins: one burgundy, one blue
-    poly(c, [[-48, 0], [-86, -26], [-80, 6], [-50, 20]], fade(c, -86, -20, -48, 20, light(WINE, 0.3), WINE, wineD), rgba(white, 0.3), 1);
-    poly(c, [[48, 0], [86, -26], [80, 6], [50, 20]], fade(c, 86, -20, 48, 20, light(BLUE, 0.3), BLUE, blueD), rgba(white, 0.3), 1);
-    c.beginPath(); c.ellipse(0, 6, 58, 44, 0, 0, tau); c.fillStyle = fade(c, -58, -40, 58, 50, '#ffffff', '#b8c0cc', '#3a404a'); c.fill();
-    c.strokeStyle = rgba(white, 0.6); c.lineWidth = 1.5; c.stroke();
-    for (const wx of [-34, 34]) { disc(c, wx, 46, 11, fade(c, wx, 36, wx, 56, '#4a4e58', '#1a1c22', '#000000')); disc(c, wx, 46, 4, steel); }
-    // the face plate
-    c.beginPath(); c.ellipse(0, 2, 38, 32, 0, 0, tau); c.fillStyle = fade(c, 0, -30, 0, 34, '#fffef8', '#e8e4dc', '#a8a49c'); c.fill();
-    const lk = (o.look || 0) * 8, blink = o.blink ? 0.15 : 1;
-    for (const ex of [-14, 14]) { c.beginPath(); c.ellipse(ex + lk, -4, 6, 9 * blink, 0, 0, tau); c.fillStyle = '#14141a'; c.fill(); disc(c, ex + lk - 2, -7, 2, rgba(white, 0.9)); }
-    c.beginPath(); c.moveTo(-14, 14); c.quadraticCurveTo(0, 24 + (o.smile ?? 0) * 6, 14, 14); c.strokeStyle = '#14141a'; c.lineWidth = 2.6; c.stroke();
-    // a small silver crown-fin on top
-    poly(c, [[-10, -40], [0, -58], [10, -40]], fade(c, 0, -58, 0, -40, white, SILVER, silverD), rgba(white, 0.5), 1);
-    add(c, () => glow(c, 0, 0, 90, '#ffffff', 0.12 * (o.glow ?? 1)));
-    c.restore();
-  }
-  // A Dial Fighter seen from the front (coming at the camera) or the back: a jet with a safe dial on its spine.
-  function dialFighter(c, x, y, s, col, t, o = {}) {
-    if (s <= 0.02 || (o.a ?? 1) <= 0) return;
-    c.save(); c.globalAlpha *= o.a ?? 1; c.translate(x, y); c.rotate(o.bank || 0); c.scale(s, s);
-    const dk = deep(col, 0.55), lt = light(col, 0.4);
-    poly(c, [[-14, 4], [-96, 18], [-104, 30], [-12, 24]], fade(c, -100, 10, -12, 30, lt, col, dk), rgba(white, 0.3), 1);
-    poly(c, [[14, 4], [96, 18], [104, 30], [12, 24]], fade(c, 100, 10, 12, 30, lt, col, dk), rgba(white, 0.3), 1);
-    poly(c, [[-6, -8], [-30, -40], [-22, -40], [0, -14]], fade(c, -30, -40, 0, -8, lt, col, dk));
-    poly(c, [[6, -8], [30, -40], [22, -40], [0, -14]], fade(c, 30, -40, 0, -8, lt, col, dk));
-    c.beginPath(); c.ellipse(0, 10, 26, 22, 0, 0, tau); c.fillStyle = fade(c, -26, -10, 26, 32, '#ffffff', '#c0c6d0', '#3a4048'); c.fill();
-    disc(c, 0, 10, 16, fade(c, 0, -6, 0, 26, lt, col, dk));
-    if (o.back) { bloom(c, -8, 16, 16, '#ffb070', 0.7); bloom(c, 8, 16, 16, '#ffb070', 0.7); }
-    else { c.beginPath(); c.ellipse(0, 6, 10, 7, 0, 0, tau); c.fillStyle = fade(c, 0, -1, 0, 13, '#c8e8ff', '#3a6aa0', '#0a1a30'); c.fill(); }
-    // the dial on its spine, turning
-    c.beginPath(); c.ellipse(0, -16, 18, 7, 0, 0, tau); c.fillStyle = fade(c, 0, -23, 0, -9, white, SILVER, silverD); c.fill();
-    for (let i = 0; i < 8; i++) { const an = i / 8 * tau + (o.spin ?? t * 2); line(c, [[cos(an) * 12, -16 + sin(an) * 4.5], [cos(an) * 17, -16 + sin(an) * 6.5]], rgba('#1a1e26', 0.7), 1.2); }
-    c.restore();
-  }
-  // A Trigger Machine (a patrol car) seen from behind or the front, its roof lamps steady.
-  function triggerMachine(c, x, y, s, col, t, o = {}) {
-    if (s <= 0.02 || (o.a ?? 1) <= 0) return;
-    c.save(); c.globalAlpha *= o.a ?? 1; c.translate(x, y); c.rotate(o.bank || 0); c.scale(s, s);
-    const dk = deep(col, 0.55), lt = light(col, 0.4);
-    poly(c, [[-70, 30], [-64, -8], [-44, -14], [44, -14], [64, -8], [70, 30]], fade(c, 0, -14, 0, 30, lt, col, dk), rgba(white, 0.3), 1);
-    poly(c, [[-44, -14], [-34, -40], [34, -40], [44, -14]], fade(c, 0, -40, 0, -14, '#ffffff', '#e8ecf2', '#8a909c'));
-    poly(c, [[-36, -16], [-28, -36], [28, -36], [36, -16]], fade(c, 0, -36, 0, -16, '#a8d0ff', '#2a4a7a', '#0a1428'));
-    poly(c, [[-22, -40], [22, -40], [20, -48], [-20, -48]], '#1a1c22');
-    for (const [s2, lc] of [[-1, '#ff4a4a'], [1, '#4a8aff']]) { poly(c, [[s2 * 2, -42], [s2 * 18, -42], [s2 * 17, -47], [s2 * 3, -47]], lc); bloom(c, s2 * 10, -45, 16, lc, 0.35); }
-    for (const s2 of [-1, 1]) { const lx = s2 * 52; poly(c, [[lx - 10, 4], [lx + 10, 4], [lx + 9, 12], [lx - 9, 12]], o.back ? '#ff3a3a' : '#fff8e0'); bloom(c, lx, 8, o.back ? 18 : 30, o.back ? '#ff3a3a' : '#fff0c8', 0.6); }
-    for (const wx of [-50, 50]) poly(c, [[wx - 12, 26], [wx + 12, 26], [wx + 12, 40], [wx - 12, 40]], '#0a0a0e');
-    c.restore();
-  }
-
-  // ---- The safe dial (main image B), drawn in the world: a door plate, a chrome bezel, a numbered dial that turns,
-  // a ridged knob, and above it three digit lamps that light one per act. at is its centre, R its radius; it faces -z.
-  function safeDial(c, P, at, R, ang, o = {}) {
-    const xf = o.xf || (p => p);
-    const door = boxFaces([at[0] - R * 1.7, at[0] + R * 1.7, at[1] - R * 1.9, at[1] + R * 1.6, at[2], at[2] + R * 0.5], o.door || '#3a424e', {}).map(f => Object.assign(f, { p: f.p.map(xf), ctr: xf(f.ctr) }));
-    drawFaces(c, P, door, { rim: '#ffffff' });
-    // the door's bevel, bolts and the brass plate under the dial
-    const fr = [[-1.6, -1.8], [1.6, -1.8], [1.6, 1.5], [-1.6, 1.5]].map(([a, b2]) => xf([at[0] + a * R, at[1] + b2 * R, at[2] - 1])), fq = projAll(P, fr, 4);
-    if (fq) { line(c, [...fq, fq[0]], rgba('#c8ced8', 0.5), 2); c.beginPath(); for (const [a, b2] of [[-1.45, -1.65], [1.45, -1.65], [1.45, 1.35], [-1.45, 1.35], [0, -1.65], [-1.45, 0], [1.45, 0]]) { const q = P.proj(xf([at[0] + a * R, at[1] + b2 * R, at[2] - 2])); if (q) { const rr = max(1, P.f * R * 0.05 / q[2]); c.moveTo(q[0] + rr, q[1]); c.arc(q[0], q[1], rr, 0, tau); } } c.fillStyle = fade(c, 0, -400, 0, 400, '#e8ecf2', '#8a909c', '#3a404a'); c.fill(); }
-    // a dimmed screen when the door is shut, nothing behind
-    const ringAt = (r, a, dz = 0) => xf([at[0] + cos(a) * r, at[1] + sin(a) * r, at[2] - dz]);
-    const N = 72, circ = (r, dz = 0, a0 = 0) => { const pts = []; for (let i = 0; i < N; i++) pts.push(ringAt(r, a0 + i / N * tau, dz)); return projAll(P, pts, 3); };
-    // the bezel: an outer chrome ring, its shading turning with the light
-    const outer = circ(R * 1.22, R * 0.06), inner = circ(R * 1.02, R * 0.12);
-    const cq = P.proj(at);
-    if (!cq || !outer || !inner) return null;
-    const rs = P.f * R / cq[2];
-    c.beginPath(); outer.forEach(p => c.lineTo(...p)); c.closePath(); inner.slice().reverse().forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath();
-    c.fillStyle = fade(c, cq[0] - rs, cq[1] - rs * 1.2, cq[0] + rs, cq[1] + rs * 1.2, '#ffffff', '#9aa2ae', '#2a2e36', '#c8ced8'); c.fill('evenodd');
-    // the dial face
-    poly(c, inner, fade(c, cq[0] - rs * 0.6, cq[1] - rs, cq[0] + rs * 0.6, cq[1] + rs, '#3a404a', '#1a1e26', '#0a0c10'));
-    c.beginPath();
-    for (let i = 0; i < 100; i++) {
-      const a = PI / 2 - ang - i / 100 * tau, L = i % 10 === 0 ? 0.16 : i % 5 === 0 ? 0.1 : 0.06;
-      const p0 = P.proj(ringAt(R * 0.97, a, R * 0.13)), p1 = P.proj(ringAt(R * (0.97 - L), a, R * 0.13));
-      if (p0 && p1) { c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); }
-    }
-    c.strokeStyle = rgba(SILVER, 0.85); c.lineWidth = max(0.6, rs * 0.012); c.stroke();
-    if (rs > 80) {
-      c.save(); c.fillStyle = rgba(SILVER, 0.9); c.font = '700 ' + (rs * 0.085) + 'px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      for (let i = 0; i < 10; i++) { const a = PI / 2 - ang - i / 10 * tau, p = P.proj(ringAt(R * 0.7, a, R * 0.13)); if (p) c.fillText(String(i * 10), p[0], p[1]); }
-      c.restore();
-    }
-    // the knob with its ridges
-    const knob = circ(R * 0.38, R * 0.3, ang);
-    if (knob) {
-      poly(c, knob, fade(c, cq[0] - rs * 0.4, cq[1] - rs * 0.4, cq[0] + rs * 0.4, cq[1] + rs * 0.4, '#ffffff', '#a8b0bc', '#3a4048'), rgba(white, 0.6), max(0.6, rs * 0.01));
-      c.beginPath();
-      for (let i = 0; i < 24; i++) { const a = ang + i / 24 * tau, p0 = P.proj(ringAt(R * 0.3, a, R * 0.3)), p1 = P.proj(ringAt(R * 0.38, a, R * 0.3)); if (p0 && p1) { c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); } }
-      c.strokeStyle = rgba('#2a2e36', 0.7); c.lineWidth = max(0.5, rs * 0.01); c.stroke();
-      const hub = circ(R * 0.16, R * 0.32); if (hub) poly(c, hub, fade(c, cq[0], cq[1] - rs * 0.16, cq[0], cq[1] + rs * 0.16, '#f4f6fa', '#6a7280', '#1a1e26'));
-    }
-    // the index mark at the top and the three digit lamps above the dial
-    const tip = P.proj(ringAt(R * 1.04, PI / 2, R * 0.14)), tip2 = P.proj(ringAt(R * 1.3, PI / 2, R * 0.08));
-    if (tip && tip2) line(c, [tip, tip2], gold, max(1.5, rs * 0.04));
-    const lamps = [];
-    for (let j = 0; j < 3; j++) {
-      const p = P.proj(xf([at[0] + (j - 1) * R * 0.55, at[1] + R * 1.42, at[2] - R * 0.05]));
-      if (!p) continue;
-      const on = o.lit ? o.lit[j] : 0, rr = max(1.5, rs * 0.075);
-      disc(c, p[0], p[1], rr * 1.3, '#1a1e26');
-      disc(c, p[0], p[1], rr, fade(c, p[0], p[1] - rr, p[0], p[1] + rr, tint('#5a4a2a', goldH, on), tint('#3a3020', gold, on), tint('#1a140a', goldD, on)));
-      if (on > 0) bloom(c, p[0], p[1], rr * 3, gold, on * 0.7);
-      lamps.push(p);
-    }
-    // a soft sheen across the bezel
-    add(c, () => glow(c, cq[0] - rs * 0.5, cq[1] - rs * 0.7, rs * 0.7, '#ffffff', 0.12 + 0.08 * (o.sheen || 0)));
-    return { centre: [cq[0], cq[1]], rs, lamps };
-  }
-
-  // ---- The key: vector-key art is 240 wide with its origin at (-120, -106) scaled by z. Six marks: three thieves'
-  // (left) and three officers' (right); the seam runs down x = 120. ----
-  const MX = [46, 68, 90, 150, 172, 194];
-  const markAt = (kp, kz, i) => [kp[0] + kz * (MX[i] - 120), kp[1] + kz * (186 - 106)];
-  const MARKC = [...LUP, ...PAT];
-  function keyLight(c, kp, kz, t, lit, a = 1) {
-    if (a <= 0) return;
-    add(c, () => glow(c, kp[0], kp[1] - 10 * kz, 170 * kz, SILVER, 0.18 * a * breathe(t, 4, 0.3)));
-    for (let j = 0; j < 6; j++) if (lit[j] > 0) { const mp = markAt(kp, kz, j); bloom(c, mp[0], mp[1], 16 + 10 * lit[j], MARKC[j], min(1, lit[j]) * a); }
-  }
-  const keySeam = (kp, kz) => [[kp[0], kp[1] + kz * (24 - 106)], [kp[0], kp[1] + kz * (176 - 106)]];
-
-  // ---- Shared places. ----
-  // The gallery: a long marble hall, columns, glass cases on plinths with Lupin's pieces glinting inside, skylights.
-  const HALL = { w: 520, h: 820, len: 4200 };
-  const CASES = Array.from({ length: 14 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * 250, z: 500 + floor(i / 2) * 520, empty: i === 5, glint: ['#ffd070', '#a8e8ff', '#ff9ab8', '#b8ffb0'][i % 4] }));
-  const HALLF = (() => {
-    const f = [];
-    for (let i = 0; i < 12; i++) { const z = 200 + i * 360; for (const s of [-1, 1]) { beamFaces([s * 430, 0, z], [s * 430, HALL.h, z], 60, '#7a6a7a', {}, f); boxFaces([s * 430 - 45, s * 430 + 45, HALL.h - 50, HALL.h, z - 45, z + 45], '#8a6a3a', { top: gold }, f); } }
-    for (const cs of CASES) {
-      boxFaces([cs.x - 70, cs.x + 70, 0, 110, cs.z - 70, cs.z + 70], '#cfc6b8', { top: '#e8e2d8' }, f);
-      boxFaces([cs.x - 80, cs.x + 80, 110, 122, cs.z - 80, cs.z + 80], '#8a6a3a', { top: gold }, f);
-    }
-    return f;
-  })();
-  const GLASS = CASES.map(cs => boxFaces([cs.x - 62, cs.x + 62, 122, 250, cs.z - 62, cs.z + 62], '#9ad0e8', { a: cs.empty ? 0.12 : 0.18, glass: true }));
-  function gallery(b, c, P, X, Y, t, o = {}) {
-    full(b, X, Y, '#06070c');
-    const L = HALL.len, W = HALL.w, H = HALL.h;
-    // floor: a checker of two marbles, batched; walls with art deco gold lines; ceiling with skylights
-    face(b, P, [[-W, 0, -200], [W, 0, -200], [W, 0, L], [-W, 0, L]], q => vfade(b, q, '#1a1820', '#3a3640', '#6a6470'));
-    b.beginPath();
-    for (let i = -4; i < 4; i++) for (let j = 0; j < 34; j++) {
-      if ((i + j) % 2) continue;
-      const q = projAll(P, [[i * 130, 0.5, j * 130], [(i + 1) * 130, 0.5, j * 130], [(i + 1) * 130, 0.5, (j + 1) * 130], [i * 130, 0.5, (j + 1) * 130]], 4);
-      if (q) { b.moveTo(...q[0]); for (const p of q.slice(1)) b.lineTo(...p); b.closePath(); }
-    }
-    b.fillStyle = rgba('#0a080e', 0.35); b.fill();
-    for (const s of [-1, 1]) {
-      face(b, P, [[s * W, 0, -200], [s * W, 0, L], [s * W, H, L], [s * W, H, -200]], q => vfade(b, q, '#100e16', o.wall || '#2a1e2a', '#4a3a48'));
-      for (const hgt of [160, 640]) seg(b, P, [s * (W - 1), hgt, -200], [s * (W - 1), hgt, L], rgba(gold, 0.55), 2);
-      for (let z = 0; z < L; z += 360) { const q = projAll(P, [[s * (W - 1), 200, z + 80], [s * (W - 1), 600, z + 80], [s * (W - 1), 600, z + 280], [s * (W - 1), 200, z + 280]], 4); if (q) { poly(b, q, rgba('#1a1018', 0.6), rgba(gold, 0.35), 1); line(b, [mix(q[0], q[3], 0.5), mix(q[1], q[2], 0.5)], rgba(gold, 0.25), 1); } }
-    }
-    face(b, P, [[-W, H, -200], [W, H, -200], [W, H, L], [-W, H, L]], '#0a0910');
-    // the far wall, where the shadow crosses
-    face(b, P, [[-W, 0, L], [W, 0, L], [W, H, L], [-W, H, L]], q => vfade(b, q, '#0a080e', '#2a2230', '#4a3a4a'));
-    const items = [];
-    for (let i = 0; i < HALLF.length; i += 6) faceItem(items, b, P, HALLF.slice(i, i + 6), { fog: ['#06070c', 1400, 4200] });
-    for (const [i, cs] of CASES.entries()) {
-      items.push({ d: depthKey(P, [cs.x, 190, cs.z]) - 1, draw: () => {
-        if (!cs.empty) { const g = P.proj([cs.x, 175, cs.z]); if (g) { const r = P.f * 26 / g[2]; disc(b, g[0], g[1], r, fade(b, g[0] - r, g[1] - r, g[0] + r, g[1] + r, white, cs.glint, deep(cs.glint, 0.5))); bloom(b, g[0], g[1], r * 2.2, cs.glint, 0.5 * breathe(t + i, 4, 0.3)); } }
-        drawFaces(b, P, GLASS[i]);
-        if (cs.empty) { const g = P.proj([cs.x, 125, cs.z - 90]); if (g) add(b, () => { for (let k = 0; k < 14; k++) { const px = g[0] + (noise(k + 60) - 0.5) * P.f * 200 / g[2], py = g[1] + noise(k + 61) * P.f * 30 / g[2], r = P.f * (3 + 6 * noise(k + 62)) / g[2]; poly(b, [[px, py - r], [px + r * 0.6, py], [px, py + r * 0.4]], rgba('#c8f0ff', 0.6)); } }); }
-      } });
-    }
-    if (o.items) o.items(items);
-    paint(items);
-    // moonlight through the skylights, and dust in it
-    for (let z = 600; z < L; z += 900) { const s0 = P.proj([0, H, z]); if (s0) shafts(b, s0[0], s0[1], { angle: PI / 2 + 0.15, spread: 0.5, length: P.f * 900 / s0[2] + 200, n: 5, width: P.f * 400 / s0[2], col: '#c8d8ff', a: 0.35 * (o.light ?? 1), t, seed: z, motes: 20 }); }
-  }
-
-  // The city: one grid shared by Act 1's split skyline and Act 3. A wide avenue runs north up x = 0 under the seam.
-  const CITY = blocks({ x: [-14, 14], z: [-3, 30], cell: 300, skip: (gx, gz) => abs(gx) < 2 || (gz % 7 === 0) || (abs(gx) < 4 && gz > 5 && gz < 12),
-    height: (gx, gz) => 160 + 520 * noise(gx * 7 + gz * 3) * noise(gx + gz * 11) + (gz > 14 ? 700 * noise(gx * 5 + gz) : 0), inset: [90, 125] });
-  const NIGHT = ['#06040a', '#2a1020', '#6a3048'];
-  // Draw the city through P with one look; side -1 or 1 keeps to that side of the seam at screen x sx (0 = all).
-  function cityItems(b, P, X, Y, t, items, look, side = 0, sx = 0, far = 9000) {
-    for (const s of CITY) {
-      const v = P.view([s.cx, s.h / 2, s.cz]);
-      if (!inView(P, v, s.r, X, Y, far)) continue;
-      if (side && v[2] > 0) { const px = P.f * v[0] / v[2], rr = P.f * s.r / v[2]; if (side < 0 ? px - rr > sx : px + rr < sx) continue; }
-      items.push({ d: hypot(...v), draw: () => solid(b, P, s, Object.assign({ t }, look), v[2]) });
-    }
-  }
-  function streetLamps(b, P, t, items, col, a) {
-    for (let z = 0; z < 8000; z += 600) for (const s of [-1, 1]) {
-      const p = [s * 420, 0, z];
-      items.push({ d: depthKey(P, p), draw: () => { const q = projAll(P, [p, [p[0], 260, z]]); if (!q) return; line(b, q, '#14141a', max(1, P.f * 8 / (P.proj(p) || [0, 0, 1e9])[2])); if (a > 0) bloom(b, q[1][0], q[1][1], P.f * 50 / (P.proj(p) || [0, 0, 1e9])[2], col, a); } });
-    }
-  }
-
-  // ================================= ACT 1: The Calling Card (46 s) =================================
-  // Night in a gallery: moonlight on glass cases, one case broken and empty, and a hulking shadow crossing the far wall.
-  // In a night street a portal turns and a Gangler with a safe set in its chest steps out, its grunts pouring after it.
-  // The screen splits down a silver seam: on the left a bistro on a rainy street, three cups set down and a fourth that
-  // nobody touches, three top hats on the stand, the lights going down; on the right a bright briefing room, a wall of
-  // Gangler files, three officers rising from their desks. A calling card flies out of the night, crosses the seam and
-  // lands on the officers' desk. In a dark den the syndicate's boss is only a high chair, a ringed hand and a glass.
-  // The key comes forward, splits along its seam, and the safe's dial turns up out of it: the first digit clicks and
-  // its lamp lights. Last, the whole city split in two, night and day, the six marks lighting on each side.
-  const ACT1 = [7, 13, 19.5, 24.5, 29.5, 37.5, 46];
-  const PORTAL = [0, 260, 1400];
-  const GRUNTS = Array.from({ length: 10 }, (_, i) => ({ x: (noise(i + 80) - 0.5) * 700, z: 1100 + 500 * noise(i + 81), d: 0.5 + 0.8 * noise(i + 82), at: 8.6 + i * 0.22 }));
-
-  function scGallery(b, c, t, S) {
-    const { X, Y, f } = S, u = rise(t, 0, 7);
-    const P = aim([lerp(-60, 60, u), lerp(240, 180, u), lerp(-300, 900, u)], [0, 200, 3200], 0, { f });
-    gallery(b, c, P, X, Y, t, { items: items => {
-      // the shadow crossing the far wall: the Gangler, black against the moonlit stone
-      const sx = lerp(-380, 380, phase(t, 1.5, 6.8)), pl = { x: sx, y: 0, z: 3900, yaw: -PI / 2, scale: 2.1 };
-      items.push({ d: depthOf(P, pl) - 50, draw: () => GANG.draw(b, P, pl, cycle('walk', t * 0.8), t, { look: { suit: '#050406', trim: '#050406', dark: '#020103', horn: '#050406', eye: '#ffcc40', decorate: null } }) });
-    } });
-    motes(c, X, Y, t, 60, '#c8d8ff', 0.25, 10, 0.2, 0.8);
-  }
-  function scPortal(b, c, t, S) {
-    const { X, Y, f } = S, u = t - ACT1[0];
-    const P = aim([-120 + 30 * u, 120, -300], [0, 230, 1500], 0, { f });
-    SUN = unit([0.2, 0.5, -0.8]);
-    sky(b, X, Y, P, SKIES.night, { stars: 0.6, t, moon: [0.35, 0.3] });
-    ground(b, P, ['#06040a', '#1a1018', '#3a2028']);
-    face(b, P, [[-260, 0.5, -400], [260, 0.5, -400], [260, 0.5, 9000], [-260, 0.5, 9000]], q => vfade(b, q, '#0e0a10', '#2a1e26', '#4a3038'));
-    for (let z = 0; z < 8000; z += 300) seg(b, P, [0, 1, z], [0, 1, z + 140], rgba('#e8d8a0', 0.35), 2);
-    const items = [];
-    cityItems(b, P, X, Y, t, items, { pal: NIGHT, lit: 0.8, lamp: '#ffc890' });
-    streetLamps(b, P, t, items, '#ffb070', 0.6);
-    // the portal: a turning ring of violet and green light standing in the street
-    const pq = P.proj(PORTAL), open = rise(t, ACT1[0] + 0.2, ACT1[0] + 1.8);
-    items.push({ d: depthKey(P, PORTAL) + 30, draw: () => {
-      if (!pq || open <= 0) return;
-      const R = P.f * 260 / pq[2] * open;
-      add(b, () => {
-        glow(b, pq[0], pq[1], R * 2.2, '#7a3aff', 0.35);
-        for (let i = 0; i < 9; i++) { b.beginPath(); b.ellipse(pq[0], pq[1], R * (1 - i * 0.07), R * 1.4 * (1 - i * 0.07), 0, t * (1.2 + i * 0.3) + i, t * (1.2 + i * 0.3) + i + 2.4); b.strokeStyle = rgba(i % 2 ? '#9a6aff' : '#5affc8', 0.5 - i * 0.04); b.lineWidth = R * 0.06; b.stroke(); }
+    // Rings of corners joined into a skin: { c: middle, a, b: half axes (a x b points along the row of rings), m: material from here on, sq: rounder (1) to squarer (0.5) }
+    skin(rings, n, { shut = [0, 0], sq = 1, flip = 1, arc = tau, a0 = 0 } = {}) {
+      const i0 = this.n, R = rings.length, full = arc >= tau - 1e-6, m = full ? n : n + 1, bend = (c, e) => e === 1 ? c : sign(c) * pow(abs(c), e);
+      rings.forEach((r, i) => {
+        const p = rings[max(0, i - 1)], q = rings[min(R - 1, i + 1)], al = sub(q.c, p.c), t = norm(al), la = dot(r.a, r.a) || 1, lb = dot(r.b, r.b) || 1, k = r.t ?? -(hypot(...q.a) + hypot(...q.b) - hypot(...p.a) - hypot(...p.b)) / 2 / (hypot(...al) || 1), e = r.sq ?? sq;
+        for (let j = 0; j < m; j++) { const an = a0 + j / n * arc, c0 = cos(an), s0 = sin(an), c = bend(c0, e), s = bend(s0, e), u = norm([r.a[0] * c0 / la + r.b[0] * s0 / lb, r.a[1] * c0 / la + r.b[1] * s0 / lb, r.a[2] * c0 / la + r.b[2] * s0 / lb]), w = norm(add(u, t, k)); this.v(r.c[0] + r.a[0] * c + r.b[0] * s, r.c[1] + r.a[1] * c + r.b[1] * s, r.c[2] + r.a[2] * c + r.b[2] * s, w[0] * flip, w[1] * flip, w[2] * flip, j / n, i / (R - 1)); }
       });
-      b.beginPath(); b.ellipse(pq[0], pq[1], R * 0.7, R * 0.98, 0, 0, tau); b.fillStyle = rgba('#05020a', 0.85); b.fill();
-    } });
-    // the Gangler steps through and comes on; the grunts pour out round it
-    const gz = lerp(PORTAL[2], 650, phase(t, ACT1[0] + 1.2, ACT1[1])), gp = { x: 0, y: 0, z: gz, yaw: 0, scale: 2.1 };
-    gangState.lit = 0.25 * breathe(t, 3, 0.3); gangState.spin = 0;
-    const gA = rise(t, ACT1[0] + 1.0, ACT1[0] + 1.8);
-    if (gA > 0) items.push({ d: depthOf(P, gp), draw: () => GANG.draw(b, P, gp, t < ACT1[1] - 1.6 ? cycle('walk', t * 0.7) : track([[ACT1[1] - 1.6, cycle('walk', t * 0.7)], [ACT1[1] - 0.8, 'roar']], t), t) });
-    for (const [i, g] of GRUNTS.entries()) {
-      const v = phase(t, g.at, g.at + 3.2);
-      if (v <= 0) continue;
-      const pl = { x: mix([0, 0], [g.x, 0], v)[0], y: 0, z: lerp(PORTAL[2], g.z - 500, v), yaw: atan2(g.x, -800) * 0.3, scale: 0.95 };
-      items.push({ d: depthOf(P, pl), draw: () => GRUNT.draw(b, P, pl, v < 1 ? cycle('run', t * 1.6 + i) : idle('ready', t, i), t) });
+      for (let i = 0; i < R - 1; i++) { if (rings[i].m) this.use(rings[i].m); for (let j = 0; j < n; j++) { const a = i0 + i * m + j, b = i0 + i * m + (full ? (j + 1) % n : j + 1); if (flip > 0) this.q(a, b, b + m, a + m); else this.q(a, a + m, b + m, b); } }
+      shut.forEach((s, e) => { if (!s) return; const k = e ? R - 1 : 0, r = rings[k], t = norm(sub(rings[e ? R - 1 : 1].c, rings[e ? R - 2 : 0].c)).map(v => e ? v : -v), c = this.v(...r.c, ...t, 0.5, 0.5), j0 = this.n; for (let j = 0; j < n; j++) { const q = (i0 + k * m + j) * 3; this.v(this.V[q], this.V[q + 1], this.V[q + 2], ...t, 0.5, 0.5); } for (let j = 0; j < n; j++) { const a = j0 + j, b = j0 + (j + 1) % n; if (e) this.f(c, a, b); else this.f(c, b, a); } });
+      return this;
     }
-    paint(items);
-    haze(b, X, P, '#3a1a3a', 0.4, 90);
-    motes(c, X, Y, t, 80, '#c8a0ff', 0.25 * open, 30, -0.3, 0.8);
-  }
-  // The bistro (left of the seam) and the briefing room (right).
-  const CUPS = [[-80, 0], [0, 0], [80, 0], [190, 0]];
-  function cup(c, x, y, s, steam, t, a = 1) {
-    if (a <= 0) return;
-    c.save(); c.globalAlpha *= a; c.translate(x, y); c.scale(s, s);
-    c.beginPath(); c.ellipse(0, 22, 34, 8, 0, 0, tau); c.fillStyle = fade(c, -34, 22, 34, 22, '#d8d0c4', '#f8f4ee', '#a8a090'); c.fill();
-    poly(c, [[-18, -10], [18, -10], [14, 18], [-14, 18]], fade(c, -18, 0, 18, 0, '#e8e2d8', '#ffffff', '#b8b0a4'));
-    c.beginPath(); c.ellipse(0, -10, 18, 5, 0, 0, tau); c.fillStyle = '#3a1e12'; c.fill();
-    c.beginPath(); c.arc(22, 2, 7, -PI / 2, PI / 2); c.strokeStyle = '#e8e2d8'; c.lineWidth = 3; c.stroke();
-    if (steam > 0) for (let i = 0; i < 3; i++) { c.beginPath(); for (let k = 0; k < 10; k++) { const yy = -14 - k * 6, xx = (i - 1) * 6 + 5 * sin(t * 2 + k * 0.6 + i); k ? c.lineTo(xx, yy) : c.moveTo(xx, yy); } c.strokeStyle = rgba(white, 0.18 * steam); c.lineWidth = 3; c.stroke(); }
-    c.restore();
-  }
-  function bistro(b, c, X, Y, t, S, u0) {
-    const P = aim([120 + 30 * u0, 170, -330], [330, 110, 200], 0, { f: S.f });
-    const dim = 1 - 0.75 * lightUp(t, ACT1[1] + 4.6, ACT1[1] + 5.8);
-    full(b, X, Y, '#0a0608');
-    // the window behind: rain over a blurred street of lamps
-    const win = projAll(P, [[-420, 60, 520], [420, 60, 520], [420, 360, 520], [-420, 360, 520]], 4);
-    if (win) {
-      poly(b, win, fade(b, 0, win[2][1], 0, win[0][1], '#0a0c18', '#1a1a2e', '#2a1e2a'));
-      b.save(); b.beginPath(); win.forEach(p => b.lineTo(...p)); b.closePath(); b.clip();
-      for (let i = 0; i < 9; i++) { const p = P.proj([-400 + i * 100, 140 + 40 * noise(i + 90), 900]); if (p) bloom(b, p[0], p[1], 30 + 20 * noise(i + 91), i % 3 ? '#ffb070' : '#ff7a9a', 0.5); }
-      rain(b, X, Y, t, 160, 0.5, 40, 0.1);
-      b.restore();
-      line(b, [...win, win[0]], '#2a1810', 6);
-      line(b, [mix(win[0], win[1], 0.5), mix(win[3], win[2], 0.5)], '#2a1810', 4);
+    // A round thing turned on a lathe: profile [[radius, height, material]...] round an axis from o along d.
+    lathe(prof, n, o = O3, d = [0, 1, 0], { shut = [1, 1] } = {}) { const t = norm(d), a = norm(cross(abs(t[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], t)), b = cross(t, a); return this.skin(prof.map(([r, h, m]) => ({ c: add(o, t, h), a: a.map(v => v * max(r, 1e-4)), b: b.map(v => v * max(r, 1e-4)), m })), n, { shut }); }
+    // A tube along points: r a number or one for each point.
+    tube(ps, r, n, o = {}) { let up = o.up || [0.13, 1, 0.21]; const R = ps.map((p, i) => { const t = norm(sub(ps[min(ps.length - 1, i + 1)], ps[max(0, i - 1)])), a = norm(cross(up, t)), b = cross(t, a), q = typeof r === 'number' ? r : r[i]; up = b; return { c: p, a: a.map(v => v * q * (o.wide || 1)), b: b.map(v => v * q), m: o.mats?.[i] }; }); return this.skin(R, n, { shut: [1, 1], ...o }); }
+    ball(o, r, n, k = [1, 1, 1]) { const m = max(3, n >> 1), R = []; for (let i = 0; i <= m; i++) { const a = PI * i / m, q = max(1e-3, sin(a)) * r; R.push({ c: [o[0], o[1] - cos(a) * r * k[1], o[2]], a: [0, 0, q * k[2]], b: [q * k[0], 0, 0], t: -cos(a) / max(0.05, sin(a)) }); } return this.skin(R, n); }
+    // A flat outline (anticlockwise, x right and y up, front at -z) with thickness and a cut edge.
+    plate(out, z0, z1, { bevel = 0, side = null, back: bk = true, uv = p => p } = {}) {
+      const n = out.length, inn = bevel ? out.map((p, i) => { const a = out[(i + n - 1) % n], b = out[(i + 1) % n], u = norm([p[1] - a[1], a[0] - p[0], 0]), v = norm([b[1] - p[1], p[0] - b[0], 0]), m = [u[0] + v[0], u[1] + v[1]], l = max(0.5, m[0] * u[0] + m[1] * u[1]); return [p[0] - m[0] / l * bevel, p[1] - m[1] / l * bevel]; }) : out;
+      const tris = ears(inn), i0 = this.n; for (const p of inn) { const q = uv(p); this.v(p[0], p[1], z0, 0, 0, -1, q[0], q[1]); } for (const [a, b, c] of tris) this.f(i0 + a, i0 + c, i0 + b);
+      if (bk) { const i1 = this.n; for (const p of out) { const q = uv(p); this.v(p[0], p[1], z1, 0, 0, 1, q[0], q[1]); } for (const [a, b, c] of tris) this.f(i1 + a, i1 + b, i1 + c); }
+      if (side) this.use(side); for (let i = 0; i < n; i++) { const a = out[i], b = out[(i + 1) % n], c = inn[i], d = inn[(i + 1) % n], zb = z0 + bevel; this.flat([[a[0], a[1], z1], [a[0], a[1], zb], [b[0], b[1], zb], [b[0], b[1], z1]]); if (bevel) this.flat([[a[0], a[1], zb], [c[0], c[1], z0], [d[0], d[1], z0], [b[0], b[1], zb]]); } return this;
     }
-    // the warm room: wall, counter and the lamp over it
-    face(b, P, [[-600, 0, 520], [600, 0, 520], [600, 0, -400], [-600, 0, -400]], q => vfade(b, q, '#1a0e0a', '#3a2016', '#5a3020'));
-    drawFaces(b, P, boxFaces([-380, 380, 0, 70, 80, 180], '#6a3a20', { top: '#a8704a' }), { k: 0.6 + 0.6 * dim });
-    const lamp = P.proj([0, 330, 130]);
-    if (lamp) { line(b, [[lamp[0], -Y * 1.2], lamp], '#1a1210', 2); bloom(b, lamp[0], lamp[1], 110, '#ffc070', 0.9 * dim); pool(b, lamp[0], (P.proj([0, 72, 130]) || lamp)[1], 260, 50, '#ffb060', 0.5 * dim); }
-    // the cups, set down one at a time; the fourth already there, never touched, never steaming
-    CUPS.forEach(([x], i) => {
-      const at = i < 3 ? ACT1[1] + 1.0 + i * 0.7 : ACT1[1] + 0.3, v = rise(t, at, at + 0.5);
-      const p = P.proj([x, 72 + 30 * (1 - v), 120]);
-      if (p) cup(b, p[0], p[1] - P.f * 18 / p[2], P.f * 0.9 / p[2], i < 3 ? v * dim : 0, t, i < 3 ? v : 0.9);
-    });
-    // the hat stand with three top hats
-    const hs = projAll(P, [[-330, 0, 260], [-330, 300, 260]]);
-    if (hs) {
-      const s = P.f / (P.proj([-330, 0, 260]) || [0, 0, 600])[2];
-      line(b, hs, '#2a1a12', 8 * s);
-      for (const [j, dy, dx] of [[0, 300, -22], [1, 270, 26], [2, 240, -18]]) { const p = P.proj([-330 + dx, dy, 260]); if (p) topHat(b, p[0], p[1], s * 1.1, '#16161c', LUP[j], 1); }
-    }
-    motes(c, X, Y, t, 40, '#ffb070', 0.18 * dim, 50, -0.2, 0.7);
+    // Lays another model in, turned and moved.
+    put(M, o = O3, R = ONE, s = 1) { const i0 = this.n, k = typeof s === 'number' ? [s, s, s] : s, mir = k[0] * k[1] * k[2] < 0; for (let i = 0; i < M.n; i++) { const j = i * 3, p = app(R, [M.V[j] * k[0], M.V[j + 1] * k[1], M.V[j + 2] * k[2]]), q = norm(app(R, [M.N[j] / k[0], M.N[j + 1] / k[1], M.N[j + 2] / k[2]])); this.v(p[0] + o[0], p[1] + o[1], p[2] + o[2], q[0], q[1], q[2], M.U[i * 2], M.U[i * 2 + 1]); } for (const g of M.G) { this.use(g.m); for (let t = g.from, e = g.to < 0 ? M.t : g.to; t < e; t += 3) { const a = i0 + M.T[t], b = i0 + M.T[t + 1], c = i0 + M.T[t + 2]; if (mir) this.f(a, c, b); else this.f(a, b, c); } } return this; }
+    size() { if (this.rad < 0) { let r = 0; for (let i = 0; i < this.n * 3; i += 3) r = max(r, this.V[i] ** 2 + this.V[i + 1] ** 2 + this.V[i + 2] ** 2); this.rad = sqrt(r); } return this.rad; }
   }
-  const SIT = { root: [0, -44, 0], legL: [1.5, 0, 0.08], shinL: [-1.5, 0, 0], legR: [1.5, 0, -0.08], shinR: [-1.5, 0, 0], armL: [0.6, 0, 0.1], foreL: [1.0, 0, 0], armR: [0.6, 0, -0.1], foreR: [1.0, 0, 0] };
-  function office(b, c, X, Y, t, S, u0, card) {
-    const P = aim([-120 - 30 * u0, 220, -420], [-330, 140, 300], 0, { f: S.f });
-    SUN = unit([-0.3, 0.8, -0.5]);
-    full(b, X, Y, '#c8d8f0');
-    face(b, P, [[-700, 0, 700], [700, 0, 700], [700, 0, -600], [-700, 0, -600]], q => vfade(b, q, '#5a6a88', '#8a9ab8', '#b8c8e0'));
-    // the wall of Gangler files: a big screen, file cards with dark shapes on them, red strings between
-    const wq = projAll(P, [[-500, 140, 600], [500, 140, 600], [500, 520, 600], [-500, 520, 600]], 4);
-    if (wq) {
-      poly(b, wq, fade(b, 0, wq[2][1], 0, wq[0][1], '#2a4a8a', '#1a2a5a', '#0a1430'), rgba(blueH, 0.7), 2);
-      for (let i = 0; i < 8; i++) {
-        const cx = -380 + (i % 4) * 250, cy = 230 + floor(i / 4) * 170, q = projAll(P, [[cx - 80, cy - 60, 599], [cx + 80, cy - 60, 599], [cx + 80, cy + 60, 599], [cx - 80, cy + 60, 599]], 4);
-        if (!q) continue;
-        poly(b, q, fade(b, ...q[3], ...q[1], '#e8f0ff', '#c8d4ec', '#9aa8c8'), rgba(white, 0.8), 1);
-        const m = mix(q[0], q[2], 0.5), r = abs(q[1][0] - q[0][0]) * 0.22;
-        disc(b, m[0], m[1] - r * 0.3, r * 0.7, '#2a2a34'); poly(b, [[m[0] - r * 1.2, m[1] + r * 1.3], [m[0] - r * 0.8, m[1] + r * 0.2], [m[0] + r * 0.8, m[1] + r * 0.2], [m[0] + r * 1.2, m[1] + r * 1.3]], '#2a2a34');
-        for (const s2 of [-1, 1]) poly(b, [[m[0] + s2 * r * 0.4, m[1] - r * 0.9], [m[0] + s2 * r * 0.9, m[1] - r * 1.6], [m[0] + s2 * r * 0.6, m[1] - r * 0.7]], '#2a2a34');
-      }
-      add(b, () => glow(b, ...mix(wq[0], wq[2], 0.5), abs(wq[1][0] - wq[0][0]) * 0.5, '#4a8aff', 0.25));
-    }
-    // the long desk and the three officers rising from it
-    drawFaces(b, P, boxFaces([-420, 420, 0, 74, 40, 140], '#3a4a6a', { top: '#d8e0ee' }), {});
-    const items = [];
-    for (let j = 0; j < 3; j++) {
-      const pl = { x: (j - 1) * 200, y: 0, z: 210, yaw: 0, scale: 1 }, up = rise(t, ACT1[1] + 3.0 + j * 0.3, ACT1[1] + 4.2 + j * 0.3);
-      const pose = card > 0.5 ? track([[ACT1[2] + 3.2, 'stand'], [ACT1[2] + 3.8, blend(poses.point, poses.stand, 0.3)]], t) : blend(SIT, poses.stand, up);
-      items.push({ d: depthOf(P, pl), draw: () => CIVC.draw(b, P, pl, idle(pose, t, j, 0.6), t) });
-    }
-    paint(items);
-    if (card > 0) {
-      const p = P.proj([30, 76, 90]);
-      if (p) { const s = P.f / p[2]; b.save(); b.translate(p[0], p[1]); b.scale(1, 0.42); callingCard(b, 0, 0, 120 * s, 0.25, 0, card, { t }); b.restore(); bloom(b, p[0], p[1], 60 * s, '#ffffff', 0.25 * card); }
-    }
-    shafts(b, -X * 0.9, -Y, { angle: PI * 0.32, spread: 0.6, length: 1500, n: 6, width: 260, col: '#ffffff', a: 0.3, t, seed: 4, motes: 30 });
+  // Cuts an outline into triangles.
+  function ears(p) {
+    const I = p.map((_, i) => i), out = [], ar = (a, b, c) => (p[b][0] - p[a][0]) * (p[c][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[c][0] - p[a][0]); let guard = 400;
+    while (I.length > 3 && guard--) { let hit = false; for (let i = 0; i < I.length; i++) { const a = I[(i + I.length - 1) % I.length], b = I[i], c = I[(i + 1) % I.length]; if (ar(a, b, c) <= 1e-9 || I.some(k => k !== a && k !== b && k !== c && ar(a, b, k) > 0 && ar(b, c, k) > 0 && ar(c, a, k) > 0)) continue; out.push([a, b, c]); I.splice(i, 1); hit = true; break; } if (!hit) break; }
+    for (let i = 2; i < I.length; i++) out.push([I[0], I[i - 1], I[i]]); return out;
   }
-  function scSplit(b, c, t, S) {
-    const { X, Y } = S, u0 = phase(t, ACT1[1], ACT1[3]), cardT = phase(t, ACT1[2] + 0.3, ACT1[2] + 3.0);
-    const sx = lerp(X * 1.2, 0, rise(t, ACT1[1] + 1.6, ACT1[1] + 3.0)), ang = 0.05 * sin(t * 0.4);
-    split(b, c, X, Y, sx, ang, (bb, cc) => bistro(bb, cc, X, Y, t, S, u0), (bb, cc) => office(bb, cc, X, Y, t, S, u0, rise(cardT, 0.95, 1)), { t, a: rise(t, ACT1[1] + 1.4, ACT1[1] + 2.4) });
-    // the calling card: thrown out of the bistro's dark, across the seam, down onto the officers' desk
-    if (cardT > 0 && cardT < 1) {
-      const from = [-X * 0.7, -Y * 0.1], top = [0, -Y * 0.75], to = [X * 0.22, Y * 0.22], p = curve(from, top, to, ease(cardT));
-      const tl = []; for (let q = 0; q < 14; q++) tl.push(curve(from, top, to, ease(max(0, cardT - q * 0.02))));
-      add(c, () => ribbon(c, tl.reverse(), 10, SILVER, 0.6));
-      callingCard(c, p[0], p[1], lerp(70, 110, sin(cardT * PI)), t * 7, cardT * 3, 1, { t });
-    }
-  }
-  // The den: a high chair with its back to us, a ringed hand on the arm holding a glass, a lamp, a shelf of treasures.
-  function scDen(b, c, t, S) {
-    const { X, Y } = S, u = phase(t, ACT1[3], ACT1[4]), push = lerp(1, 1.12, ease(u));
-    full(b, X, Y, '#040205');
-    b.save(); b.scale(push, push);
-    // the shelf far behind, treasures glinting in the dark (parallax: it drifts slower)
-    b.save(); b.translate(-30 * u, 0);
-    for (let r = 0; r < 3; r++) {
-      const y = -Y * 0.55 + r * 180;
-      poly(b, [[-X, y + 60], [X, y + 60], [X, y + 72], [-X, y + 72]], fade(b, 0, y + 60, 0, y + 72, '#3a2418', '#1a0e08', '#060302'));
-      for (let i = 0; i < 9; i++) { const x = -X * 0.9 + i * X * 0.22 + 30 * noise(i + r * 9), col = ['#ffd070', '#a8e8ff', '#ff9ab8', '#c8ffb0'][(i + r) % 4], rr = 14 + 10 * noise(i + r * 9 + 1); disc(b, x, y + 60 - rr, rr, fade(b, x - rr, y + 60 - rr * 2, x + rr, y + 60, white, col, deep(col, 0.6))); bloom(b, x, y + 60 - rr, rr * 2, col, 0.25 * breathe(t + i + r, 5, 0.35)); }
-    }
-    b.restore();
-    // the lamp, low and warm
-    bloom(b, X * 0.42, -Y * 0.05, 150, '#ff9a50', 0.7); pool(b, X * 0.3, Y * 0.55, 420, 70, '#ff8a40', 0.35);
-    // the chair's high back, a black wing against the lamp
-    const cx = -X * 0.05;
-    poly(b, [[cx - 260, Y * 1.1], [cx - 280, -Y * 0.2], [cx - 200, -Y * 0.48], [cx + 200, -Y * 0.48], [cx + 280, -Y * 0.2], [cx + 260, Y * 1.1]], fade(b, cx - 280, 0, cx + 280, 0, '#1a0e12', '#0a0608', '#2a1418'), rgba('#ff9a50', 0.35), 2.5);
-    for (let i = 0; i < 4; i++) disc(b, cx - 180 + i * 120, -Y * 0.3, 7, rgba('#c8a060', 0.4));
-    // the hand on the arm: a dark glove, one heavy ring, a glass that tilts and catches the lamp
-    const hx = cx + 300, hy = Y * 0.35, tilt = 0.25 * gate(t, ACT1[3] + 1.4, ACT1[3] + 2.4, ACT1[3] + 3.4, ACT1[3] + 4.4);
-    poly(b, [[cx + 250, Y * 1.1], [cx + 250, hy + 40], [cx + 420, hy + 30], [cx + 420, Y * 1.1]], fade(b, 0, hy, 0, Y, '#2a1418', '#0e0608', '#000000'));
-    b.save(); b.translate(hx, hy); b.rotate(-tilt);
-    poly(b, [[-40, 20], [-30, -24], [10, -34], [44, -20], [50, 16], [10, 30]], fade(b, -40, -30, 50, 30, '#3a2a2a', '#140a0c', '#000000'), rgba('#ff9a50', 0.4), 1.5);
-    disc(b, 12, -6, 9, fade(b, 4, -14, 20, 2, goldH, gold, goldD)); disc(b, 12, -6, 4.5, '#8a0a2a'); bloom(b, 12, -8, 16, '#ff5a7a', 0.4);
-    poly(b, [[24, -120], [70, -120], [62, -40], [32, -40]], fade(b, 24, 0, 70, 0, rgba('#ffe0c0', 0.4), rgba('#ffffff', 0.15), rgba('#ffb070', 0.35)), rgba('#ffe8c8', 0.6), 1.2);
-    poly(b, [[29, -80], [66, -80], [62, -40], [32, -40]], fade(b, 0, -80, 0, -40, rgba('#a01a2a', 0.85), rgba('#5a0a18', 0.9), rgba('#2a0408', 0.95)));
-    line(b, [[47, -40], [47, -10]], rgba('#ffe0c0', 0.5), 3);
-    b.restore();
-    b.restore();
-    motes(c, X, Y, t, 40, '#ff9a50', 0.14, 120, -0.1, 0.7);
-  }
-  // The dial turning up out of the key; one spin, a slow settle, a click: the first digit and its lamp.
-  const DIAL = [0, 0, 0];
-  function dialSpin(t, t0, t1, final) { const u = phase(t, t0, t1); return final + (1 - ease(u)) * 9 + 0.08 * sin(u * PI * 3) * (1 - u); }
-  function scDial(b, c, t, S, lit) {
-    const { X, Y, f } = S, u = t - ACT1[4], orbit = -0.35 + 0.5 * rise(t, ACT1[4], ACT1[5]);
-    const P = aim([sin(orbit) * 900, 120 + 60 * sin(u * 0.3), -cos(orbit) * 900], [0, 30, 0], 0, { f });
-    SUN = unit([0.4, 0.8, -0.6]);
-    full(b, X, Y, '#06050a');
-    // gold shafts from behind as the dial comes up
-    shafts(b, 0, -Y * 1.1, { angle: PI / 2, spread: 1.2, length: Y * 2.4, n: 8, width: 320, col: '#ffe0a0', a: 0.35 * rise(t, ACT1[4] + 0.6, ACT1[4] + 2.4), t, seed: 21, motes: 60 });
-    const appear = rise(t, ACT1[4] + 0.4, ACT1[4] + 2.0);
-    b.save(); b.globalAlpha *= appear; b.translate(0, (1 - appear) * 300);
-    const ang = dialSpin(t, ACT1[4] + 0.8, ACT1[4] + 5.0, 1.3);
-    const d = safeDial(b, P, DIAL, 300, ang, { lit, sheen: 1 });
-    b.restore();
-    if (d && t > ACT1[4] + 5.0) { const k = phase(t, ACT1[4] + 5.0, ACT1[4] + 5.8); if (k < 1) add(c, () => ring(c, d.centre[0], d.centre[1], d.rs * (1.2 + 0.4 * k), rgba(goldH, 0.6 * (1 - k)), 3)); }
-    motes(c, X, Y, t, 70, '#ffe0a0', 0.22, 140, -0.2, 0.8);
-  }
-  // The city split in two: night for the thieves, day for the officers, the seam down the avenue.
-  function scCity(b, c, t, S) {
-    const { X, Y, f } = S, u = phase(t, ACT1[5], ACT1[6]);
-    const P = aim([0, lerp(900, 700, ease(u)), lerp(-1600, -800, ease(u))], [0, 300, 4000], 0, { f });
-    const centre = P.proj([0, 0, 5000]), sx = centre ? centre[0] : 0;
-    split(b, c, X, Y, sx, 0, bb => {
-      SUN = unit([0.3, 0.5, -0.7]);
-      sky(bb, X, Y, P, SKIES.night, { stars: 1, t, moon: [-0.3, 0.32], moonR: 30 });
-      ground(bb, P, ['#06040a', '#1a1018', '#3a2028']);
-      const items = []; cityItems(bb, P, X, Y, t, items, { pal: NIGHT, lit: 0.9, lamp: '#ffc890' }, -1, sx); streetLamps(bb, P, t, items, '#ffb070', 0.5); paint(items);
-      haze(bb, X, P, '#4a1a3a', 0.5, 80);
-    }, bb => {
-      SUN = unit([-0.4, 0.8, -0.5]);
-      sky(bb, X, Y, P, SKIES.day, { sun: [0.4, 0.5], sunR: 140, clouds: 0.8, t, rays: 0.6 });
-      ground(bb, P, ['#4a5a7a', '#7a8aa8', '#a8b8d0']);
-      const items = []; cityItems(bb, P, X, Y, t, items, { pal: ['#2a3a58', '#7a92b8', '#d0e0f4'], lit: 0 }, 1, sx); paint(items);
-      haze(bb, X, P, '#d8e8ff', 0.5, 80);
-    }, { t });
-    motes(c, X, Y, t, 40, SILVER, 0.18, 160, -0.15, 0.8);
-  }
+  const mesh = f => { const m = new Mesh(); f(m); return m; }, made = f => lazy(() => mesh(f));
 
-  async function charge({ rotor }) {
-    const { X, Y, k, place, vector, shoot } = theatre(), rect = rotor.getBoundingClientRect();
-    const start = [(rect.left + rect.width / 2) / k - X, (rect.top + rect.height * 106 / 545) / k - Y];
-    const key = vector(root.SentaiKeys.renderKey('lupat', 'after'), -120, -106, 240, 545);
-    const wide = X > 700, kz = wide ? 0.42 : 0.5, kHome = wide ? [-X + 170, -Y + 150] : [-X + 120, -Y + 140];
-    const S = { X, Y, f: wide ? 660 : 720, wide };
-
-    await shoot(46000, safe('Act 1', (b, c, t) => {
-      const enter = rise(t, 0, 2.4), kp0 = mix(start, kHome, enter), kz0 = lerp(rect.width / 240 / k, kz, enter);
-      // the key comes to the middle and splits open on its seam for the dial (29.5 to 31.5 s), then goes home
-      const big = gate(t, ACT1[4] - 0.8, ACT1[4] + 0.2, ACT1[5] - 0.4, ACT1[5] + 0.6);
-      const kp = mix(kp0, [0, -Y * 0.05], big), kzc = lerp(kz0, wide ? 1.0 : 1.05, big);
-      if (t < ACT1[0]) scGallery(b, c, t, S);
-      else if (t < ACT1[1]) scPortal(b, c, t, S);
-      else if (t < ACT1[3]) scSplit(b, c, t, S);
-      else if (t < ACT1[4]) scDen(b, c, t, S);
-      else if (t < ACT1[5]) scDial(b, c, t, S, [rise(t, ACT1[4] + 5.0, ACT1[4] + 5.6), 0, 0]);
-      else scCity(b, c, t, S);
-      dips(c, X, Y, t, [ACT1[0], ACT1[1], ACT1[3], ACT1[5]]);
-      seamWipe(c, X, Y, gate(t, ACT1[4] - 0.6, ACT1[4] - 0.05, ACT1[4] + 0.05, ACT1[4] + 0.7), t);
-      // the key: its marks light at the end, left three then right three; it opens along its seam for the dial
-      const open = gate(t, ACT1[4] + 0.2, ACT1[4] + 1.4, ACT1[5] - 0.6, ACT1[5] + 0.2);
-      const lit = MARKC.map((_, j) => rise(t, 41.0 + j * 0.12 + (j > 2 ? 0.5 : 0), 41.4 + j * 0.12 + (j > 2 ? 0.5 : 0)));
-      keyLight(c, kp, kzc, t, lit, enter * (1 - rise(t, 45.2, 46)) * (1 - open));
-      place(key, kp[0], kp[1], kzc, 0, (1 - open) * (1 - rise(t, 45.4, 46)));
-      if (open > 0 && open < 1) { const [T, B] = keySeam(kp, kzc); add(c, () => { aura(c, [T, B], goldH, 0.9 * sin(open * PI), 30, true); glow(c, kp[0], kp[1], 300 * kzc * open, '#ffe0a0', 0.6 * sin(open * PI)); }); }
-      const call = gate(t, 42.2, 42.7, 44.6, 45.2);
-      if (call > 0) {
-        c.save(); c.globalAlpha *= call;
-        label(c, -X * 0.45, Y * 0.62, 'LUPINRANGER', wide ? 46 : 32, rgba(wineH, 0.95));
-        label(c, X * 0.45, Y * 0.62, 'PATRANGER', wide ? 46 : 32, rgba(blueH, 0.95));
-        label(c, 0, Y * 0.62, 'VS', wide ? 40 : 30, SILVER);
-        c.restore();
-      }
-      const fin = rise(t, 45.0, 46);
-      if (fin > 0) full(c, X, Y, rgba('#06040a', fin * 0.92));
-      // the reveal: the first scene opens out of the key's seam, a slit that widens
-      if (t < 2.4) {
-        const rv = rise(t, 0.3, 2.4), w = lerp(4, X * 2.2, rv);
-        c.save(); c.beginPath(); c.rect(-X * 1.8, -Y * 1.8, X * 3.6, Y * 3.6); c.rect(kp0[0] - w / 2, -Y * 1.8, w, Y * 3.6); c.fillStyle = '#06040a'; c.fill('evenodd'); c.restore();
-        if (rv < 1) line(c, [[kp0[0] - w / 2, -Y * 1.5], [kp0[0] - w / 2, Y * 1.5]], rgba(SILVER, 0.7 * (1 - rv)), 2), line(c, [[kp0[0] + w / 2, -Y * 1.5], [kp0[0] + w / 2, Y * 1.5]], rgba(SILVER, 0.7 * (1 - rv)), 2);
-      }
-    })).finished;
-  }
-
-  // ---- The part, cut into its four pieces: the two plates and the two wedges of part 39 (robot art, 400 wide). ----
-  const PIECES = [
-    { vb: '172 186 28 14', box: [-14, -7, 28, 14], mount: [-14, -30] },   // left plate
-    { vb: '200 186 28 14', box: [-14, -7, 28, 14], mount: [14, -30] },    // right plate
-    { vb: '164 142 16 28', box: [-8, -14, 16, 28], mount: [-28, -67] },   // left wedge
-    { vb: '220 142 16 28', box: [-8, -14, 16, 28], mount: [28, -67] }     // right wedge
-  ];
-  function partPieces({ vector }) {
-    return PIECES.map(pc => {
-      const g = vector(root.SentaiRobot.render([39], { cradle: false }), ...pc.box);
-      const svg = g.firstElementChild;
-      if (svg) { svg.setAttribute('viewBox', pc.vb); svg.setAttribute('overflow', 'hidden'); }
-      return g;
-    });
-  }
-  // The VS Changer in close-up, side on, pointing right (flip -1 points it left): a pistol with a dock on top where
-  // the machine rides. kind 'dial' shows a Dial Fighter's dial turning on it, 'trigger' a Trigger Machine and its pump.
-  function vsChanger(c, x, y, s, flip, kind, t, o = {}) {
-    c.save(); c.translate(x, y); c.scale(s * flip, s); c.rotate(o.tilt || 0);
-    const acc = kind === 'dial' ? WINE : BLUE, vcol = kind === 'dial' ? LUP[0] : PAT[0], pump = o.pump || 0;
-    // grip and frame
-    poly(c, [[-90, 10], [-40, 10], [-30, 120], [-70, 130], [-100, 40]], fade(c, -100, 0, -30, 130, '#3a3e48', '#16181e', '#000000'), rgba(white, 0.25), 1.5);
-    poly(c, [[-120, -40], [150, -40], [170, -20], [170, 16], [-110, 16]], fade(c, 0, -40, 0, 16, '#4a4e5a', '#1a1c22', '#050506'), rgba(white, 0.3), 1.5);
-    poly(c, [[-110, -10], [160 - pump * 30, -10], [160 - pump * 30, 4], [-110, 4]], fade(c, 0, -10, 0, 4, light(acc, 0.4), acc, deep(acc, 0.5)));
-    // the barrel's muzzle
-    poly(c, [[170, -32], [210, -32], [214, 8], [170, 8]], fade(c, 170, -32, 170, 8, white, SILVER, silverD), rgba(white, 0.5), 1);
-    disc(c, 212, -12, 10, '#0a0a0e');
-    // trigger guard and trigger
-    c.beginPath(); c.arc(-20, 30, 26, 0, PI); c.strokeStyle = '#2a2c34'; c.lineWidth = 7; c.stroke();
-    poly(c, [[-24, 14], [-14, 14], [-18, 44 - pump * 10], [-26, 40 - pump * 10]], SILVER);
-    // the dock on top and the machine in it
-    poly(c, [[-60, -40], [80, -40], [70, -62], [-50, -62]], fade(c, 0, -62, 0, -40, '#5a5e6a', '#2a2c34', '#0a0a0e'));
-    c.save(); c.translate(10, -86 + (o.dock != null ? (1 - o.dock) * -160 : 0)); c.globalAlpha *= o.dock != null ? min(1, o.dock * 2) : 1;
-    if (kind === 'dial') {
-      poly(c, [[-70, 12], [60, 6], [90, 18], [60, 30], [-70, 26]], fade(c, 0, 6, 0, 30, light(vcol, 0.4), vcol, deep(vcol, 0.5)), rgba(white, 0.4), 1.2);
-      poly(c, [[-40, 12], [-70, -10], [-50, -10], [-10, 12]], fade(c, -70, -10, -10, 12, light(vcol, 0.3), vcol, deep(vcol, 0.5)));
-      c.beginPath(); c.ellipse(-6, 2, 34, 12, 0, 0, tau); c.fillStyle = fade(c, 0, -10, 0, 14, white, SILVER, silverD); c.fill(); c.strokeStyle = rgba(white, 0.6); c.lineWidth = 1; c.stroke();
-      for (let i = 0; i < 12; i++) { const an = i / 12 * tau + (o.spin || 0); line(c, [[-6 + cos(an) * 22, 2 + sin(an) * 7.5], [-6 + cos(an) * 32, 2 + sin(an) * 11]], rgba('#1a1e26', 0.8), 2); }
-      c.beginPath(); c.ellipse(-6, 2, 10, 4, 0, 0, tau); c.fillStyle = '#2a2e36'; c.fill();
-      line(c, [[-6, 2], [-6 + cos(o.spin || 0) * 10, 2 + sin(o.spin || 0) * 4]], gold, 2);
-    } else {
-      poly(c, [[-80, 26], [-74, 0], [-40, -8], [50, -8], [80, 4], [86, 26]], fade(c, 0, -8, 0, 26, light(vcol, 0.4), vcol, deep(vcol, 0.5)), rgba(white, 0.4), 1.2);
-      poly(c, [[-36, -8], [-26, -26], [30, -26], [44, -8]], fade(c, 0, -26, 0, -8, '#ffffff', '#e8ecf2', '#8a909c'));
-      poly(c, [[-28, -10], [-20, -22], [24, -22], [34, -10]], fade(c, 0, -22, 0, -10, '#a8d0ff', '#2a4a7a', '#0a1428'));
-      for (const [k, lc] of [[-1, '#ff4a4a'], [1, '#4a8aff']]) { poly(c, [[k * 2, -27], [k * 16, -27], [k * 15, -33], [k * 3, -33]], lc); bloom(c, k * 9, -30, 14, lc, 0.3); }
-      for (const wx of [-50, 56]) { disc(c, wx, 26, 12, '#0a0a0e'); disc(c, wx, 26, 5, steel); }
+  // ---- Light: what is above and below, and a few lamps: where, colour and strength, reach, where it points and how wide (cosine). ----
+  let LT = { up: [0.2, 0.2, 0.25], down: [0.1, 0.1, 0.12], lamps: [] };
+  const lamp = (at, c, k, r, d, w) => ({ at, c: (typeof c === 'string' ? hex3(c) : c).map(v => v * k), q: 1 / (r * r), d: d && norm(d), w });
+  const NV = 12000, [WX, EX, EY, EZ, LR, LG, LB, NX, NY, TU, TV, QX, QY, IZ] = list(14, () => new Float32Array(NV)), NEAR = 0.12;
+  // Paints a model. o: where, R: turned how, s: how big (one number, or three), swap: other materials, dim: how much light.
+  function put(M, { o = O3, R = ONE, s = 1, swap = null, dim = 1 } = {}) {
+    const kx = typeof s === 'number' ? s : s[0], ky = typeof s === 'number' ? s : s[1], kz = typeof s === 'number' ? s : s[2], mir = kx * ky * kz < 0, cp = cam.pos, cr = cam.r, cu = cam.u, cw = cam.w, scaled = s !== 1;
+    { const c = view(o), r = M.size() * max(abs(kx), abs(ky), abs(kz)); if (c[2] < NEAR - r) return; const hx = (SX + abs(cam.x)) / cam.f, hy = (SY + abs(cam.y)) / cam.f, e = r * 1.5; if (abs(c[0]) > max(0, c[2] + r) * hx + e || abs(c[1]) > max(0, c[2] + r) * hy + e) return; }
+    const n = M.n, V = M.V, N = M.N, U = M.U, ls = LT.lamps, nl = ls.length, u0 = LT.up[0], u1 = LT.up[1], u2 = LT.up[2], d0 = LT.down[0], d1 = LT.down[1], d2 = LT.down[2];
+    for (let i = 0; i < n; i++) {
+      const j = i * 3, x = V[j] * kx, y = V[j + 1] * ky, z = V[j + 2] * kz, wx = R[0] * x + R[1] * y + R[2] * z + o[0], wy = R[3] * x + R[4] * y + R[5] * z + o[1], wz = R[6] * x + R[7] * y + R[8] * z + o[2];
+      let a = N[j], b = N[j + 1], c = N[j + 2]; if (scaled) { a /= kx; b /= ky; c /= kz; const l = 1 / (sqrt(a * a + b * b + c * c) || 1); a *= l; b *= l; c *= l; } const nx = R[0] * a + R[1] * b + R[2] * c, ny = R[3] * a + R[4] * b + R[5] * c, nz = R[6] * a + R[7] * b + R[8] * c;
+      const ex = wx - cp[0], ey = wy - cp[1], ez = wz - cp[2], vz = ex * cw[0] + ey * cw[1] + ez * cw[2], vx = ex * cr[0] + ey * cr[1] + ez * cr[2], vy = ex * cu[0] + ey * cu[1] + ez * cu[2]; EX[i] = vx; EY[i] = vy; EZ[i] = vz;
+      const up = 0.5 + 0.5 * ny; let lr = d0 + (u0 - d0) * up, lg = d1 + (u1 - d1) * up, lb = d2 + (u2 - d2) * up;
+      for (let q = 0; q < nl; q++) { const l = ls[q], p = l.at, dx = p[0] - wx, dy = p[1] - wy, dz = p[2] - wz, D = dx * dx + dy * dy + dz * dz, iv = 1 / sqrt(D + 1e-6); let e = (dx * nx + dy * ny + dz * nz) * iv; e = (0.12 + 0.88 * (e > 0 ? e : 0)) / (1 + D * l.q); const g = l.d; if (g) { let w = (-(dx * g[0] + dy * g[1] + dz * g[2]) * iv - l.w) / (1 - l.w) * 1.6; w = w < 0 ? 0 : w > 1 ? 1 : w; e *= w * w * (3 - 2 * w); } lr += l.c[0] * e; lg += l.c[1] * e; lb += l.c[2] * e; }
+      LR[i] = lr * dim; LG[i] = lg * dim; LB[i] = lb * dim; NX[i] = (nx * cr[0] + ny * cr[1] + nz * cr[2]) * 31 + 32; NY[i] = (nx * cu[0] + ny * cu[1] + nz * cu[2]) * 31 + 32; TU[i] = U[i * 2]; TV[i] = U[i * 2 + 1];
+      if (vz > NEAR) { const q = 1 / vz; IZ[i] = q; QX[i] = CX + F * vx * q; QY[i] = CY - F * vy * q; } else IZ[i] = 0;
     }
-    c.restore();
-    c.restore();
+    const T = M.T; for (const g of M.G) { const m = swap?.get(g.m) || g.m; if (m.gone) continue; const end = g.to < 0 ? M.t : g.to; for (let t = g.from; t < end; t += 3) { const a = T[t], b = T[t + 1], c = T[t + 2], k = (IZ[a] > 0) + (IZ[b] > 0) + (IZ[c] > 0); if (k === 3) { if (mir) tri(a, c, b, m); else tri(a, b, c, m); } else if (k) cut(a, mir ? c : b, mir ? b : c, m); } }
   }
-
-  // ================================= ACT 2: VS (42 s score) =================================
-  // Set pieces, not a chase. Split down the seam, two VS Changers: a Dial Fighter docks on one and its dial spins, a
-  // Trigger Machine docks on the other and its pump racks; the six change as rings of light climb them, capes and caps
-  // on. In a tunnel lit half burgundy, half blue, the three Dial Fighters come out of the far end as the three Trigger
-  // Machines pull away into it: they cross like a stand-off, not a pursuit, the camera turning over as they pass. In
-  // the gallery the thieves slip through a grid of beams while searchlights sweep the floor. On a rooftop in the rain
-  // the two teams aim at each other across the seam, a calling card signed with a mark from neither side stuck in the
-  // parapet, until the Gangler climbs up behind them and both turn on it. Beaten in the street, it kneels; on a far
-  // rooftop a figure raises a hand and the Gangler grows into a giant against the moon while capes snap and cards blow
-  // past. Then the safe itself, giant: the red Dial Fighter circles the rim and lands on the knob, the dial turns, and
-  // the second digit clicks; through a small round port the four gold pieces glint inside. The camera pulls back to the
-  // safe on the giant's chest over the split city, and the seam's two wings close over the screen.
-  const ACT2 = [0, 6.5, 12.5, 18.5, 24.5, 30.5, 36.5, 42];
-  const BEAMS = Array.from({ length: 16 }, (_, i) => ({ z: 900 + i * 150, y: 40 + 220 * noise(i + 500), a: (noise(i + 501) - 0.5) * 0.9 }));
-  function tChangers(b, c, t, S, u) {
-    const { X, Y, f } = S;
-    const half = (side) => (bb, cc) => {
-      const col = side < 0 ? WINE : BLUE, dk = side < 0 ? wineD : blueD;
-      full(bb, X, Y, deep(dk, 0.3));
-      bb.save(); bb.globalAlpha *= 0.8; streaks(bb, X, Y, t, side * 260, 0.5, 60, side < 0 ? 510 : 540, light(col, 0.4)); bb.restore();
-      bloom(bb, side * X * 0.5, -Y * 0.1, 320, col, 0.5);
-      const cx = side * X * 0.5, s = min(X, Y * 1.6) / 600 * 1.1;
-      if (u < 3.6) {
-        const dock = rise(u, 0.3, 1.4), spin = side < 0 ? ramp(u, 1.3, 2.2) * 6 : 0, pump = side > 0 ? gate(u, 1.6, 1.8, 2.1, 2.4) : 0;
-        vsChanger(bb, cx - side * 30, Y * 0.05, s * 1.5, -side, side < 0 ? 'dial' : 'trigger', t, { dock, spin, pump, tilt: -0.08 });
-        const ring2 = phase(u, 2.3, 3.4);
-        if (ring2 > 0 && ring2 < 1) add(cc, () => { ring(cc, cx, Y * 0.05, 60 + 900 * ring2, rgba(light(col, 0.5), 0.6 * (1 - ring2)), 6); });
-      } else {
-        // the three in each half change: a ring of light climbs each from the feet, suit on behind it
-        const P = aim([0, 130, -470], [0, 105, 0], 0, { f });
-        const items = [];
-        for (let j = 0; j < 3; j++) {
-          const pl = { x: (j - 1) * min(170, X * 0.26), y: 0, z: abs(j - 1) * 60, yaw: (j - 1) * -0.2, scale: 1 };
-          const climb = rise(u, 3.9 + j * 0.25, 5.0 + j * 0.25), pose = track([[3.6, 'stand'], [4.2, 'henshin', 0.8], [5.6, j === 1 ? 'point' : 'ready']], u);
-          const fig = side < 0 ? THIEF[j] : COP[j], civ = side < 0 ? CIVT : CIVC;
-          items.push({ d: depthOf(P, pl), draw: () => {
-            const feet = P.proj([pl.x, 0, pl.z]), head = P.proj([pl.x, 200, pl.z]);
-            if (!feet || !head) return;
-            const yC = lerp(feet[1], head[1], climb);
-            bb.save(); bb.beginPath(); bb.rect(-X * 2, -Y * 2, X * 4, yC + Y * 2); bb.clip(); civ.draw(bb, P, pl, idle(pose, t, j, 0.5), t); bb.restore();
-            bb.save(); bb.beginPath(); bb.rect(-X * 2, yC, X * 4, Y * 4); bb.clip();
-            if (side < 0) thiefDraw(bb, P, fig, pl, idle(pose, t, j, 0.5), t, LUP[j], 0.6); else fig.draw(bb, P, pl, idle(pose, t, j, 0.5), t);
-            bb.restore();
-            if (climb > 0 && climb < 1) add(cc, () => { cc.save(); cc.translate(side * X * 0.5 + (feet[0] + head[0]) / 2, yC); cc.scale(1, 0.25); ring(cc, 0, 0, (head[1] - feet[1]) * -0.35, rgba(light(side < 0 ? LUP[j] : PAT[j], 0.5), 0.9), 5); cc.restore(); });
-          } });
+  // A triangle that reaches behind the lens is cut there first; the new corners go at the end of the list.
+  const ALL = [EX, EY, LR, LG, LB, NX, NY, TU, TV];
+  function cut(a, b, c, m) {
+    const I = [a, b, c], out = []; let n = NV - 4;
+    for (let i = 0; i < 3; i++) { const p = I[i], q = I[(i + 1) % 3]; if (EZ[p] > NEAR) out.push(p); if (EZ[p] > NEAR !== EZ[q] > NEAR) { const u = (NEAR - EZ[p]) / (EZ[q] - EZ[p]), k = n++, v = 1 / NEAR; for (const A of ALL) A[k] = A[p] + (A[q] - A[p]) * u; IZ[k] = v; QX[k] = CX + F * EX[k] * v; QY[k] = CY - F * EY[k] * v; out.push(k); } }
+    for (let i = 2; i < out.length; i++) tri(out[0], out[i - 1], out[i], m);
+  }
+  function tri(a, b, c, m) {
+    const ax = QX[a], ay = QY[a], bx = QX[b], by = QY[b], cx = QX[c], cy = QY[c], e1x = bx - ax, e1y = by - ay, e2x = cx - ax, e2y = cy - ay, A = e1x * e2y - e2x * e1y;
+    if (!m.two && A <= 0 || A === 0 || A !== A) return; if (max(ay, by, cy) < 0 || min(ay, by, cy) > H || max(ax, bx, cx) < 0 || min(ax, bx, cx) > W) return;
+    // corners from top to bottom
+    let p = a, q = b, r = c, t; if (QY[q] < QY[p]) { t = p; p = q; q = t; } if (QY[r] < QY[q]) { t = q; q = r; r = t; if (QY[q] < QY[p]) { t = p; p = q; q = t; } }
+    const px = QX[p], py = QY[p], qx = QX[q], qy = QY[q], rx = QX[r], ry = QY[r], y0 = max(0, ceil(py - 0.5)), y1 = min(H - 1, ceil(ry - 0.5) - 1); if (y0 > y1) return;
+    const s1 = (rx - px) / (ry - py), s2 = qy > py ? (qx - px) / (qy - py) : 0, s3 = ry > qy ? (rx - qx) / (ry - qy) : 0, left = (qx - px) * (ry - py) - (rx - px) * (qy - py) < 0; // the middle corner lies left of the long edge
+    const iA = 1 / A, x2 = e2y * iA, x1 = -e1y * iA, w2 = -e2x * iA, w1 = e1x * iA; // across: u * x2 + v * x1, down: u * w2 + v * w1
+    const z0 = IZ[a], zb = IZ[b] - z0, zc = IZ[c] - z0, dzx = zb * x2 + zc * x1, dzy = zb * w2 + zc * w1, alb = m.c, emit = m.glow, LU = LUT, ZZ = Z, CC = C, sh = m.sh;
+    if (m.shade) { // a shadow: darkens what lies just there, once
+      const id = stamp, D = m.shade; for (let y = y0; y <= y1; y++) { const Yy = y + 0.5, lx = px + (Yy - py) * s1, sx = Yy < qy ? px + (Yy - py) * s2 : qx + (Yy - qy) * s3, xa = max(PL[y], ceil((left ? sx : lx) - 0.5)), xb = min(PR[y], ceil((left ? lx : sx) - 0.5)); let k = y * W + xa, iz = z0 + dzx * (xa + 0.5 - ax) + dzy * (Yy - ay); for (let x = xa; x < xb; x++, k++, iz += dzx) { const d = iz / ZZ[k]; if (d > 0.985 && d < 1.015 && ST[k] !== id) { ST[k] = id; const v = CC[k]; CC[k] = 0xff000000 | ((v >>> 16 & 255) * D[2] | 0) << 16 | ((v >>> 8 & 255) * D[1] | 0) << 8 | (v & 255) * D[0]; } } } return;
+    }
+    const r0 = LR[a], g0 = LG[a], b0 = LB[a], rb = LR[b] - r0, rc = LR[c] - r0, gb = LG[b] - g0, gc = LG[c] - g0, bb = LB[b] - b0, bc = LB[c] - b0, drx = rb * x2 + rc * x1, dry = rb * w2 + rc * w1, dgx = gb * x2 + gc * x1, dgy = gb * w2 + gc * w1, dbx = bb * x2 + bc * x1, dby = bb * w2 + bc * w1, a0 = alb[0] * 1024, a1 = alb[1] * 1024, a2 = alb[2] * 1024;
+    if (m.tex) {
+      const u0 = TU[a] * z0, v0 = TV[a] * z0, ub = TU[b] * IZ[b] - u0, uc = TU[c] * IZ[c] - u0, vb = TV[b] * IZ[b] - v0, vc = TV[c] * IZ[c] - v0, dux = ub * x2 + uc * x1, duy = ub * w2 + uc * w1, dvx = vb * x2 + vc * x1, dvy = vb * w2 + vc * w1;
+      const lv = m.tex.lv, ratio = abs((TU[b] - TU[a]) * (TV[c] - TV[a]) - (TU[c] - TU[a]) * (TV[b] - TV[a])) * lv[0].w * lv[0].h / abs(A), L = lv[clamp(round(0.5 * Math.log2(ratio || 1) - 0.15), 0, lv.length - 1)], tw = L.w, th = L.h, mu = tw - 1, mv = th - 1, D = L.d, near = ratio < 0.55;
+      for (let y = y0; y <= y1; y++) {
+        const Yy = y + 0.5, lx = px + (Yy - py) * s1, sx = Yy < qy ? px + (Yy - py) * s2 : qx + (Yy - qy) * s3, xa = max(PL[y], ceil((left ? sx : lx) - 0.5)), xb = min(PR[y], ceil((left ? lx : sx) - 0.5)); if (xa >= xb) continue;
+        const ox = xa + 0.5 - ax, oy = Yy - ay; let k = y * W + xa, iz = z0 + dzx * ox + dzy * oy, u = u0 + dux * ox + duy * oy, v = v0 + dvx * ox + dvy * oy, R = r0 + drx * ox + dry * oy, G = g0 + dgx * ox + dgy * oy, B = b0 + dbx * ox + dby * oy;
+        for (let x = xa; x < xb; x++, k++, iz += dzx, u += dux, v += dvx, R += drx, G += dgx, B += dbx) if (iz > ZZ[k]) {
+          ZZ[k] = iz; const z = 1 / iz, tu = u * z * tw, tv = v * z * th; let tr, tg, tb;
+          if (near) { const fu = floor(tu - 0.5), fv = floor(tv - 0.5), du = tu - 0.5 - fu, dv = tv - 0.5 - fv, i = (fv & mv) * tw, j = ((fv + 1) & mv) * tw, x0 = fu & mu, x9 = (fu + 1) & mu, p0 = (i + x0) * 3, p1 = (i + x9) * 3, p2 = (j + x0) * 3, p3 = (j + x9) * 3, q0 = (1 - du) * (1 - dv), q1 = du * (1 - dv), q2 = (1 - du) * dv, q3 = du * dv; tr = D[p0] * q0 + D[p1] * q1 + D[p2] * q2 + D[p3] * q3; tg = D[p0 + 1] * q0 + D[p1 + 1] * q1 + D[p2 + 1] * q2 + D[p3 + 1] * q3; tb = D[p0 + 2] * q0 + D[p1 + 2] * q1 + D[p2 + 2] * q2 + D[p3 + 2] * q3; }
+          else { const i = ((floor(tv) & mv) * tw + (floor(tu) & mu)) * 3; tr = D[i]; tg = D[i + 1]; tb = D[i + 2]; }
+          const rr = (R + emit) * tr * a0, gg = (G + emit) * tg * a1, b2 = (B + emit) * tb * a2; CC[k] = 0xff000000 | LU[b2 > 4095 ? 4095 : b2 < 0 ? 0 : b2 | 0] << 16 | LU[gg > 4095 ? 4095 : gg < 0 ? 0 : gg | 0] << 8 | LU[rr > 4095 ? 4095 : rr < 0 ? 0 : rr | 0];
         }
-        bb.save(); bb.translate(side * X * 0.5, 0); paint(items); bb.restore();
       }
-    };
-    split(b, c, X, Y, 0, 0.06, half(-1), half(1), { t });
-  }
-  function tTunnel(b, c, t, S, u) {
-    const { X, Y } = S;
-    const roll = PI * rise(u, 2.2, 4.4), vp = [60 * sin(u * 0.5), -Y * 0.08 + 30 * sin(u * 0.4)];
-    full(b, X, Y, '#05040a');
-    b.save(); b.rotate(roll);
-    // the tunnel: half its rings burgundy, half blue, with silver between
-    tunnel(b, X, Y, t, ramp(u, 0, 1) * 1.6, vp, [WINE, wineH, BLUE, blueH], 0.95, 1, '#d8c8ff');
-    // vehicles: q is depth 0 (at the far end) to 1 (at the camera); they cross at u = 3.0
-    const at = (q, lane) => { const s = 0.04 + q * q * 2.2; return [lerp(vp[0], lane * X * 0.55, q * q), lerp(vp[1], Y * 0.28, q * q), s]; };
-    for (let j = 0; j < 3; j++) {
-      const qd = clamp((u - 0.6 - j * 0.35) / 4.6, 0, 1), qt = 1 - clamp((u - 0.2 - j * 0.35) / 4.6, 0, 1);
-      const D = at(qd, -1 + (j - 1) * 0.25), T = at(qt, 1 + (j - 1) * 0.25);
-      if (qd > 0 && qd < 1) { dialFighter(b, D[0], D[1] + (j - 1) * 30 * D[2], D[2], LUP[j], t, { spin: t * 3 + j }); add(b, () => glow(b, D[0], D[1], 120 * D[2], LUP[j], 0.4)); }
-      if (qt > 0 && qt < 1) { triggerMachine(b, T[0], T[1] + (j - 1) * 30 * T[2], T[2], PAT[j], t, { back: true }); }
+      return;
     }
-    b.restore();
-    motes(c, X, Y, t, 90, SILVER, 0.2, 520, 0.6, 0.8);
-  }
-  function tLasers(b, c, t, S, u) {
-    const { X, Y, f } = S;
-    const P = aim([lerp(-160, 120, rise(u, 0, 6)), 170, lerp(500, 1100, rise(u, 0, 6))], [0, 140, 2400], 0.04 * sin(u * 0.6), { f });
-    SUN = unit([0.2, 0.8, -0.5]);
-    b.save(); b.rotate(P.roll);
-    gallery(b, c, P, X, Y, t, { light: 0.7, wall: '#2a1428', items: items => {
-      // the beam grid
-      for (const [i, bm] of BEAMS.entries()) items.push({ d: depthKey(P, [0, bm.y, bm.z]), draw: () => {
-        const a0 = [-HALL.w, bm.y + bm.a * 200, bm.z], a1 = [HALL.w, bm.y - bm.a * 200, bm.z];
-        add(b, () => { seg(b, P, a0, a1, rgba('#ff3a5a', 0.25), 7); seg(b, P, a0, a1, rgba('#ffb0c0', 0.8), 1.6); });
-      } });
-      // the three thieves slipping through: leaping, rolling under, landing
-      for (let j = 0; j < 3; j++) {
-        const v = phase(u, 0.4 + j * 0.5, 5.4 + j * 0.3), z = lerp(1000, 2900, v), x = (j - 1) * 170 + 60 * sin(v * 6 + j);
-        const pose = track([[0, 'ready'], [1.2, 'leap', 0.4], [2.4, 'kneel', 0.5], [3.4, 'leap', 0.3], [4.4, 'ready']], u - j * 0.3);
-        const pl = { x, y: max(0, 60 * sin(v * PI * 4 + j)), z, yaw: PI + 0.2 * (j - 1), scale: 1 };
-        items.push({ d: depthOf(P, pl), draw: () => thiefDraw(b, P, THIEF[j], pl, pose, t, LUP[j], 1.2) });
+    const m0 = a0 * emit, m1 = a1 * emit, m2 = a2 * emit, sc = m.sc, s0 = sh ? sc[0] * 1024 : 0, sg = sh ? sc[1] * 1024 : 0, sb = sh ? sc[2] * 1024 : 0;
+    const n0 = NX[a], h0 = NY[a], nb = NX[b] - n0, nc = NX[c] - n0, hb = NY[b] - h0, hc = NY[c] - h0, dnx = nb * x2 + nc * x1, dny = nb * w2 + nc * w1, dhx = hb * x2 + hc * x1, dhy = hb * w2 + hc * w1;
+    for (let y = y0; y <= y1; y++) {
+      const Yy = y + 0.5, lx = px + (Yy - py) * s1, sx = Yy < qy ? px + (Yy - py) * s2 : qx + (Yy - qy) * s3, xa = max(PL[y], ceil((left ? sx : lx) - 0.5)), xb = min(PR[y], ceil((left ? lx : sx) - 0.5)); if (xa >= xb) continue;
+      const ox = xa + 0.5 - ax, oy = Yy - ay; let k = y * W + xa, iz = z0 + dzx * ox + dzy * oy, R = r0 + drx * ox + dry * oy, G = g0 + dgx * ox + dgy * oy, B = b0 + dbx * ox + dby * oy, nx = n0 + dnx * ox + dny * oy, ny = h0 + dhx * ox + dhy * oy;
+      for (let x = xa; x < xb; x++, k++, iz += dzx, R += drx, G += dgx, B += dbx, nx += dnx, ny += dhx) if (iz > ZZ[k]) {
+        ZZ[k] = iz; let rr = R * a0 + m0, gg = G * a1 + m1, b2 = B * a2 + m2; if (sh) { const e = sh[((ny < 0 ? 0 : ny > 63 ? 63 : ny | 0) << 6) + (nx < 0 ? 0 : nx > 63 ? 63 : nx | 0)]; rr += R * s0 * e; gg += G * sg * e; b2 += B * sb * e; }
+        CC[k] = 0xff000000 | LU[b2 > 4095 ? 4095 : b2 < 0 ? 0 : b2 | 0] << 16 | LU[gg > 4095 ? 4095 : gg < 0 ? 0 : gg | 0] << 8 | LU[rr > 4095 ? 4095 : rr < 0 ? 0 : rr | 0];
       }
-    } });
-    // the officers' searchlights sweeping the floor
-    for (let i = 0; i < 3; i++) { const z = 1400 + i * 600, x = 320 * sin(t * 0.9 + i * 2), q = P.proj([x, 1, z]); if (q) pool(b, q[0], q[1], P.f * 160 / q[2], P.f * 60 / q[2], '#cfe0ff', 0.55); }
-    b.restore();
-    cardStorm(c, X, Y, t, 22, 0.7 * gate(u, 0.5, 1.5, 5, 6), 560, 1.4);
-  }
-  // The rooftop in the rain: a slab, a parapet, a water tank, and the two teams across the seam.
-  const ROOFF = (() => {
-    const f = [];
-    boxFaces([-900, 900, -40, 0, -300, 900], '#2a2e3a', { top: '#3a3e4a' }, f);
-    for (const s of [-1, 1]) boxFaces([s * 900 - 30, s * 900 + 30, 0, 70, -300, 900], '#3a3e4a', { top: '#5a5e6a' }, f);
-    boxFaces([-900, 900, 0, 70, 870, 930], '#3a3e4a', { top: '#5a5e6a' }, f);
-    boxFaces([-700, -560, 0, 300, 600, 740], '#4a3a34', { top: '#6a5a50' }, f);
-    return f;
-  })();
-  function tRoof(b, c, t, S, u) {
-    const { X, Y, f } = S, an = -0.2 + 0.25 * rise(u, 0, 6);
-    const P = aim([sin(an) * 780, 250, -cos(an) * 780 + 260], [0, 170, 450], 0, { f });
-    SUN = unit([0.2, 0.8, -0.4]);
-    const turn = rise(u, 3.6, 4.4);
-    split(b, c, X, Y, (P.proj([0, 0, 350]) || [0])[0], 0.04, bb => {
-      sky(bb, X, Y, P, SKIES.rain, {});
-      const it = []; cityItems(bb, P, X, Y, t, it, { pal: NIGHT, lit: 0.8, lamp: '#ff9ab0' }, -1, 0, 7000); paint(it);
-    }, bb => {
-      sky(bb, X, Y, P, skyMix('rain', 'day', 0.25), {});
-      const it = []; cityItems(bb, P, X, Y, t, it, { pal: ['#0a1428', '#2a3a5a', '#7a9ac8'], lit: 0.8, lamp: '#a8d0ff' }, 1, 0, 7000); paint(it);
-    }, { t, a: 1 - turn * 0.7 });
-    const items = [];
-    for (let i = 0; i < ROOFF.length; i += 6) faceItem(items, b, P, ROOFF.slice(i, i + 6), {});
-    // puddles catching both sides' light
-    for (let i = 0; i < 8; i++) { const p = P.proj([-600 + i * 170, 1, 100 + 300 * noise(i + 600)]); if (p) pool(b, p[0], p[1], P.f * 90 / p[2], P.f * 20 / p[2], i < 4 ? wineH : blueH, 0.35); }
-    // the Gangler climbing up behind the far parapet
-    const climb = rise(u, 2.8, 4.4), gp = { x: 0, y: lerp(-520, 0, climb), z: 1120, yaw: 0, scale: 2.4 };
-    if (climb > 0) items.push({ d: depthOf(P, gp), draw: () => GANG.draw(b, P, gp, climb < 1 ? 'leap' : track([[4.4, 'roar']], u), t) });
-    for (let j = 0; j < 3; j++) {
-      const tl = { x: -230 - j * 170, y: 0, z: 300 + j * 70 }, cp = { x: 230 + j * 170, y: 0, z: 300 + j * 70 };
-      tl.yaw = lerp(-PI / 2, 0.3, turn) + 0; cp.yaw = lerp(PI / 2, -0.3, turn);
-      tl.yaw = lerp(rig.face([tl.x, 0, tl.z], [cp.x, 0, cp.z]), rig.face([tl.x, 0, tl.z], [0, 0, 1120]), turn);
-      cp.yaw = lerp(rig.face([cp.x, 0, cp.z], [tl.x, 0, tl.z]), rig.face([cp.x, 0, cp.z], [0, 0, 1120]), turn);
-      tl.scale = cp.scale = 1.15;
-      const pose = idle(blend(poses.point, poses.ready, turn * 0.5), t, j, 0.4);
-      items.push({ d: depthOf(P, tl), draw: () => thiefDraw(b, P, THIEF[j], tl, pose, t, LUP[j], 0.8) });
-      items.push({ d: depthOf(P, cp), draw: () => COP[j].draw(b, P, cp, pose, t) });
     }
-    // the card from neither side, stuck in the near parapet
-    items.push({ d: depthKey(P, [-880, 60, -200]) - 5, draw: () => { const p = P.proj([-860, 80, -220]); if (p) { const s = P.f / p[2]; callingCard(b, p[0], p[1], 60 * s, -0.5, 0.15, 1, { neutral: true, t }); } } });
-    paint(items);
-    rain(c, X, Y, t, 420, 0.8, 600, 0.22);
   }
-  function tGiant(b, c, t, S, u) {
-    const { X, Y, f } = S;
-    const grow = rise(u, 2.2, 5.2), P = aim([0, 90, -900], [0, lerp(260, 900, grow), 1200], 0, { f });
-    SUN = unit([0.3, 0.5, 0.6]);
-    sky(b, X, Y, P, SKIES.night, { stars: 1, t, moon: [0.02, lerp(0.25, 0.42, grow)], moonR: 90 });
-    ground(b, P, ['#06040a', '#1a1018', '#3a2028']);
-    face(b, P, [[-260, 0.5, -400], [260, 0.5, -400], [260, 0.5, 9000], [-260, 0.5, 9000]], q => vfade(b, q, '#0e0a10', '#2a1e26', '#4a3038'));
-    const items = [];
-    cityItems(b, P, X, Y, t, items, { pal: NIGHT, lit: 0.85, lamp: '#ffc890' });
-    // the far rooftop and the figure on it, raising a hand
-    const roof = [1150, 900, 2100];
-    items.push({ d: depthKey(P, roof), draw: () => {
-      const pl = { x: roof[0], y: roof[1], z: roof[2], yaw: rig.face(roof, [0, 0, 1200]), scale: 1.3 };
-      drawFaces(b, P, boxFaces([roof[0] - 200, roof[0] + 200, 0, roof[1], roof[2] - 200, roof[2] + 200], '#1a1018', {}), { fog: ['#2a0c22', 1500, 5000] });
-      THIEF[0].draw(b, P, pl, track([[0, 'stand'], [1.4, 'point', 3]], u), t, { look: { suit: '#0a0608', trim: '#0a0608', dark: '#050304', accent: '#0a0608', visor: '#0a0608', decorate: null } });
-    } });
-    // the Gangler: down on one knee, then up and growing over the street
-    const gp = { x: 0, y: 0, z: 1200, yaw: 0, scale: lerp(1.6, 7.5, grow) };
-    gangState.lit = 0.35; gangState.spin = 0;
-    items.push({ d: depthOf(P, gp), draw: () => { const o = GANG.draw(b, P, gp, track([[0, 'kneel', 1.6], [2.6, 'stand'], [5.0, 'roar']], u), t); if (o && o.joints.chest && grow > 0) add(b, () => glow(b, o.joints.chest[0], o.joints.chest[1], 260 * grow, '#9a5aff', 0.3 * grow)); } });
-    paint(items);
-    haze(b, X, P, '#4a1a3a', 0.5, 90);
-    // the thieves' capes in the foreground, backs to us, and the cards blowing past
-    const P2 = aim([0, 120, -420], [0, 160, 600], 0, { f });
-    for (let j = 0; j < 3; j++) { const pl = { x: (j - 1) * 520 + (j === 1 ? 0 : 0), y: 0, z: 120 + (j === 1 ? 260 : 0), yaw: PI + (j - 1) * 0.25, scale: 1.0 }; if (j === 1) continue; const pose = idle('ready', t, j, 0.4); thiefDraw(c, P2, THIEF[j], pl, pose, t, LUP[j], 1.0); }
-    cardStorm(c, X, Y, t, 34, 0.85, 620, 1.8);
-  }
-  function tSafe(b, c, t, S, u, pieces, place) {
-    const { X, Y, f } = S, an = -0.6 + 0.9 * rise(u, 0, 6);
-    const P = aim([sin(an) * 1700, 150 + 80 * sin(u * 0.4), -cos(an) * 1700], [-120, -80, 0], 0, { f });
-    SUN = unit([0.5, 0.7, -0.6]);
-    full(b, X, Y, '#05040a');
-    // the vault behind: rings of bolts in depth
-    for (let r = 0; r < 4; r++) { const pts = []; for (let i = 0; i < 48; i++) { const a = i / 48 * tau; pts.push([cos(a) * (1300 + r * 260), sin(a) * (1300 + r * 260), 900 + r * 300]); } const q = projAll(P, pts, 3); if (q) { line(b, [...q, q[0]], rgba('#5a6070', 0.5 - r * 0.1), 3); b.beginPath(); for (let i = 0; i < q.length; i += 2) { b.moveTo(q[i][0] + 4, q[i][1]); b.arc(q[i][0], q[i][1], 4, 0, tau); } b.fillStyle = rgba('#8a909c', 0.5 - r * 0.1); b.fill(); } }
-    shafts(b, 0, -Y * 1.1, { angle: PI / 2, spread: 1.4, length: Y * 2.4, n: 7, width: 300, col: '#ffe0a0', a: 0.25, t, seed: 33, motes: 50 });
-    const ang = dialSpin(t, ACT2[5] + 0.8, ACT2[5] + 4.0, 2.6);
-    const d = safeDial(b, P, DIAL, 600, ang, { lit: [1, rise(u, 4.0, 4.6), 0] });
-    // the round port beside the dial: the four gold pieces glinting inside
-    const port = P.proj([-1000, -700, -20]);
-    if (port) {
-      const r = P.f * 150 / port[2];
-      disc(b, port[0], port[1], r * 1.2, fade(b, port[0] - r, port[1] - r, port[0] + r, port[1] + r, '#ffffff', '#8a909c', '#2a2e36'));
-      disc(b, port[0], port[1], r, fade(b, port[0], port[1] - r, port[0], port[1] + r, '#3a2a10', '#1a1208', '#0a0804'));
-      bloom(b, port[0], port[1], r * 1.2, gold, 0.5 * breathe(t, 3, 0.3));
-      pieces.forEach((pc, i) => place(pc, port[0] + (i % 2 ? 1 : -1) * r * 0.35, port[1] + (i < 2 ? r * 0.25 : -r * 0.3), r / 40, 0.2 * sin(t + i), 1));
-      add(c, () => { c.beginPath(); c.arc(port[0], port[1], r, 0, tau); c.fillStyle = rgba('#c8e8ff', 0.08); c.fill(); c.beginPath(); c.ellipse(port[0] - r * 0.3, port[1] - r * 0.4, r * 0.4, r * 0.12, -0.5, 0, tau); c.fillStyle = rgba(white, 0.25); c.fill(); });
-    } else pieces.forEach(pc => place(pc, 0, 0, 0.01, 0, 0));
-    // the red Dial Fighter circling the rim, then landing on the knob
-    if (d) {
-      const v = phase(u, 0.3, 3.6), circle = (1 - ease(v)) * 1.0, a = u * 1.6;
-      const pos = mix([d.centre[0] + cos(a) * d.rs * 1.5 * circle, d.centre[1] + sin(a) * d.rs * 0.6 * circle - d.rs * 0.05], d.centre, 1 - circle);
-      dialFighter(c, pos[0], pos[1] - d.rs * 0.1 * (1 - v), lerp(1.6, 0.9, v) * d.rs / 300, LUP[0], t, { bank: 0.4 * sin(a) * circle, spin: -ang * 3 });
-      const k = phase(u, 4.0, 4.8);
-      if (k > 0 && k < 1) add(c, () => ring(c, d.centre[0], d.centre[1], d.rs * (1.2 + 0.4 * k), rgba(goldH, 0.6 * (1 - k)), 3));
-    }
-    motes(c, X, Y, t, 60, '#ffe0a0', 0.2, 660, -0.2, 0.8);
-  }
-  function tPull(b, c, t, S, u) {
-    const { X, Y, f } = S, back = rise(u, 0, 4.5);
-    const P = aim([0, lerp(1500, 700, back), lerp(1800, -2600, back)], [0, lerp(1600, 1100, back), 2600], 0, { f });
-    const centre = P.proj([0, 0, 6000]), sx = centre ? centre[0] : 0;
-    const gp = { x: 0, y: 0, z: 2600, yaw: 0, scale: 9 };
-    const giant = items => items.push({ d: depthOf(P, gp), draw: () => GANG.draw(b, P, gp, idle('roar', t, 3, 0.6), t) });
-    gangState.lit = 0.6; gangState.spin = 2.6;
-    split(b, c, X, Y, sx, 0, bb => {
-      SUN = unit([0.3, 0.5, -0.7]); sky(bb, X, Y, P, SKIES.night, { stars: 1, t, moon: [-0.4, 0.4] }); ground(bb, P, ['#06040a', '#1a1018', '#3a2028']);
-      const it = []; cityItems(bb, P, X, Y, t, it, { pal: NIGHT, lit: 0.9, lamp: '#ffc890' }, -1, sx); giant(it); paint(it); haze(bb, X, P, '#4a1a3a', 0.5, 80);
-    }, bb => {
-      SUN = unit([-0.4, 0.8, -0.5]); sky(bb, X, Y, P, SKIES.day, { sun: [0.5, 0.45], sunR: 140, clouds: 0.7, t }); ground(bb, P, ['#4a5a7a', '#7a8aa8', '#a8b8d0']);
-      const it = []; cityItems(bb, P, X, Y, t, it, { pal: ['#2a3a58', '#7a92b8', '#d0e0f4'], lit: 0 }, 1, sx); giant(it); paint(it); haze(bb, X, P, '#d8e8ff', 0.4, 80);
-    }, { t });
+  // The shadow of a model on a flat surface (a point p of it and where it faces, n), thrown by a lamp at l.
+  const SHADES = new Map(), soot = [0.5, 0.48, 0.55], newShadow = () => { stamp = (stamp + 1) & 65535 || 1; };
+  function shade(M, place, l, p, n, k = soot) {
+    const { o = O3, R = ONE, s = 1 } = place, kk = typeof s === 'number' ? [s, s, s] : s, hl = dot(sub(l, p), n) - 0.02, cp = cam.pos, cr = cam.r, cu = cam.u, cw = cam.w; let m = SHADES.get(k); if (!m) SHADES.set(k, m = { shade: k, two: true, c: k, glow: 0 });
+    for (let i = 0; i < M.n; i++) { const j = i * 3, x = M.V[j] * kk[0], y = M.V[j + 1] * kk[1], z = M.V[j + 2] * kk[2], wx = R[0] * x + R[1] * y + R[2] * z + o[0], wy = R[3] * x + R[4] * y + R[5] * z + o[1], wz = R[6] * x + R[7] * y + R[8] * z + o[2], h = (wx - p[0]) * n[0] + (wy - p[1]) * n[1] + (wz - p[2]) * n[2] - 0.02, u = hl / (hl - clamp(h, 0, hl * 0.92)), ex = l[0] + (wx - l[0]) * u - cp[0], ey = l[1] + (wy - l[1]) * u - cp[1], ez = l[2] + (wz - l[2]) * u - cp[2], vz = ex * cw[0] + ey * cw[1] + ez * cw[2]; if (vz < NEAR) { IZ[i] = 0; continue; } IZ[i] = 1 / vz; QX[i] = CX + F * (ex * cr[0] + ey * cr[1] + ez * cr[2]) / vz; QY[i] = CY - F * (ex * cu[0] + ey * cu[1] + ez * cu[2]) / vz; }
+    for (let t = 0; t < M.t; t += 3) { const a = M.T[t], b = M.T[t + 1], c = M.T[t + 2]; if (IZ[a] && IZ[b] && IZ[c]) tri(a, b, c, m); }
   }
 
+  // ---- Hands. Fingers along z, the back of the hand up (y), the thumb on the +x side: side 1 is a left hand, -1 a right one. ----
+  // A grip is twelve numbers: how far each finger bends at its root and its middle (index, middle, ring, little), spread, how far
+  // the thumb comes round, how far it bends, and how far the wrist is cocked.
+  const G0 = (i, m, r, l, sp = 0.1, op = 0.2, tb = 0.2) => [...i, ...m, ...r, ...l, sp, op, tb], same = (a, b, sp, op, tb) => G0([a, b], [a, b * 1.03], [a * 1.03, b * 1.05], [a * 1.05, b * 1.05], sp, op, tb);
+  const GRIP = {
+    flat: same(0.06, 0.08, 0.16, 0.05, 0.1), rest: G0([0.3, 0.4], [0.42, 0.5], [0.5, 0.55], [0.55, 0.6], 0.14, 0.35, 0.3), wide: same(-0.12, 0.12, 0.5, -0.1, 0.05), claw: same(0.3, 0.9, 0.42, 0.3, 0.5),
+    fist: same(1.42, 1.72, 0, 1.05, 0.85), point: G0([0.02, 0.06], [1.35, 1.6], [1.4, 1.65], [1.4, 1.65], 0, 1, 0.8), two: G0([0.02, 0.06], [0.02, 0.06], [1.4, 1.65], [1.4, 1.65], 0.02, 1, 0.75),
+    pole: same(1.18, 1.35, 0.02, 1, 0.62), bar: same(1.0, 1.05, 0.03, 1, 0.5), jar: same(0.72, 0.72, 0.16, 0.95, 0.35), pinch: G0([0.78, 0.72], [0.95, 0.9], [1.02, 1.0], [1.05, 1.05], 0.06, 0.94, 0.34), card: G0([0.62, 0.5], [0.7, 0.55], [0.78, 0.62], [0.9, 0.75], 0.05, 0.82, 0.12),
+    plate: G0([1.02, 0.45], [1.05, 0.5], [1.08, 0.55], [1.12, 0.6], 0.05, 0.95, 0.1)
+  };
+  const blend = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+  const FING = [[0.31, 0.84, 0.128], [0.105, 0.95, 0.132], [-0.105, 0.87, 0.126], [-0.3, 0.68, 0.11]];
+  // Where the joints of a finger are, and how it points there; the thumb's the same way.
+  function finger(k, g) {
+    const [x0, len, r] = FING[k], phi = g[8] * [1, 0.25, -0.5, -1.25][k] + [0.05, 0, -0.04, -0.09][k], a1 = g[k * 2], a2 = g[k * 2 + 1], A = [a1, a1 + a2, a1 + a2 * 1.72], L = [0.46, 0.3, 0.24].map(v => v * len), P = [[x0, 0.02, 0.9 - 0.06 * abs(k - 1.2)]], D = A.map(a => [sin(phi) * cos(a), -sin(a), cos(phi) * cos(a)]), N = A.map(a => [sin(phi) * sin(a), cos(a), cos(phi) * sin(a)]);
+    D.forEach((d, i) => P.push(add(P[i], d, L[i]))); return { P, D, N, S: [cos(phi), 0, -sin(phi)], r };
+  }
+  function thumb(g) {
+    const op = g[9], be = g[10], d0 = norm(mid([0.74, -0.12, 0.66], [0.3, -0.72, 0.62], op)), to = norm(mid([-0.1, -0.2, 0.97], [-0.55, -0.12, 0.8], op)), q = norm(sub(to, d0.map(v => v * dot(to, d0)))), D = [0, be, be * 2].map(a => add(d0.map(v => v * cos(a)), q, sin(a))), N = [0, be, be * 2].map(a => add(d0.map(v => v * sin(a)), q, -cos(a))), P = [[0.24, -0.08, 0.2]], L = [0.46, 0.34, 0.28];
+    D.forEach((d, i) => P.push(add(P[i], d, L[i]))); return { P, D, N, S: cross(N[0], D[0]), r: 0.148 };
+  }
+  const tipOf = (k, g) => { const f = k < 0 ? thumb(g) : finger(k, g); return add(f.P[3], f.N[2], -f.r * 0.5); };
+  const pinchAt = g => mid(tipOf(0, g), tipOf(-1, g), 0.5);
+  function digit(M, f, n, base) {
+    const { P, D, N, S, r } = f, R = [], ring = (c, d, nn, q, k = 1) => R.push({ c, a: S.map(v => v * q), b: nn.map(v => v * q * k) }), mean = (i, j) => norm(add(N[i], N[j]));
+    const r1 = r * 0.95, r2 = r * 0.88, r3 = r * 0.8; ring(add(P[0], D[0], -0.12), D[0], N[0], r * base); ring(add(P[0], D[0], 0.1), D[0], N[0], r * 1.04);
+    if (!LITE) ring(add(P[1], D[0], -0.09), D[0], N[0], r1); ring(add(P[1], mean(0, 1), 0.012), D[0], mean(0, 1), r1 * 1.05); if (!LITE) ring(add(P[1], D[1], 0.09), D[1], N[1], r1 * 0.96);
+    if (!LITE) ring(add(P[2], D[1], -0.07), D[1], N[1], r2); ring(add(P[2], mean(1, 2), 0.008), D[1], mean(1, 2), r2 * 1.03); ring(add(P[2], D[2], 0.09), D[2], N[2], r2 * 0.97);
+    ring(add(P[3], D[2], -r3 * 0.9), D[2], N[2], r3); ring(add(P[3], D[2], -r3 * 0.3), D[2], N[2], r3 * 0.76); ring(P[3], D[2], N[2], r3 * 0.12); M.skin(R, n, { shut: [0, 1] });
+  }
+  const PALM = [[0, -0.1, 0.27, 0.2, 0], [0, 0.1, 0.32, 0.235, 0.01], [0.02, 0.34, 0.415, 0.26, 0.005], [0.01, 0.62, 0.455, 0.235, 0.01], [0, 0.86, 0.45, 0.185, 0.015], [0, 0.97, 0.41, 0.13, 0.01], [0, 1.02, 0.3, 0.06, 0.005]];
+  const M_ = { glove: satin('#f4efe6', 0.9), stitch: mat('#a49a92'), shirt: satin('#efe6da', 0.5), wine: velvet('#6c1234', 1.1), wine2: velvet('#480c24', 1), gold: metal('#f2b84a', 1.1), silver: metal('#d4dae2', 1.1), steel: metal('#9aa3b0', 0.9), dark: satin('#1c2130', 0.9), seam: mat('#0b0d14'), navy: velvet('#22407e', 0.9), navy2: velvet('#182c5c', 0.8), brass: metal('#d9a545', 1), ink: mat('#07060a'), shadow: velvet('#140d14', 0.5), cape: velvet('#3a0a1c', 1, { two: true }), lining: satin('#c2264c', 0.8, { two: true }), blue: gloss('#1e4aa0', 1), red: gloss('#8e1e3e', 1) };
+  // Everything a hand needs to know about itself: p where the wrist is (or hold: a spot of the hand that is there), f where its fingers
+  // point, d where its palm faces, side, s how big. w(q) says where a spot of the hand is, R turns things it holds with it.
+  function handAt({ p, f, d, side = 1, s = 1.25, hold = null, g = GRIP.rest, arm = null, len = 7, kind = 'thief' }) {
+    const R = frame(f, d.map(v => -v)), at = q => app(R, [q[0] * side * s, q[1] * s, q[2] * s]), o = hold ? sub(p, at(hold)) : p; return { o, R, side, s, g, kind, arm: arm || add(o, norm(f), -8), len, join: 0, w: q => add(o, at(q)) };
+  }
+  // An upper arm in one piece, rounded off inside the shoulder and round the elbow, where the sleeve takes over with the same width.
+  function limb(M, a, b, r0, r1, r2, n) { const d = norm(sub(b, a)), cap = [1.3, 0.9, 0.45], cup = cap.slice().reverse(); M.tube([...cap.map(q => add(a, d, -r0 * sin(q))), a, mid(a, b, 0.5), b, ...cup.map(q => add(b, d, r2 * sin(q)))], [...cap.map(q => r0 * cos(q)), r0, r1, r2, ...cup.map(q => r2 * cos(q))], n); }
+  // The way a sleeve takes from the wrist to the elbow E and not a step further: it leaves the hand straight and ends in the elbow
+  // itself. u is the sleeve's own measure; a short forearm gets a shorter cuff. at(u) is how far past the cuff a ring is (0 to 1).
+  function joined(E, end) {
+    const D = hypot(...E), c = [0, 0, -min(0.42, D * 0.24)], B = v => add(c.map(q => q * 2 * v * (1 - v)), E, v * v), T = [0], n = 14; let p = O3; for (let i = 1; i <= n; i++) { const q = B(i / n); T.push(T[i - 1] + hypot(...sub(q, p))); p = q; }
+    const all = T[n], k = min(1, 0.6 * all / 2.1), on = u => u <= 1 ? u + 0.4 * u * u : 1.4 + (u - 1) * 1.6, f = u => { const d = on(u), w = d <= 2.1 ? d * k : d > end ? all + d - end : lerp(2.1 * k, all, (d - 2.1) / (end - 2.1)); if (w <= 0) return [0, 0, -w]; let i = 1; while (i < n && T[i] < w) i++; return w >= all ? add(E, norm(sub(E, B(0.96))), w - all) : B((i - 1 + (w - T[i - 1]) / (T[i] - T[i - 1])) / n); };
+    f.at = u => unit((on(u) - 2.1) / (end - 2.1)); f.end = 1 + (end - 1.4) / 1.6; return f;
+  }
+  const handM = new Mesh(1400, 2600);
+  function drawHand(h, o = {}) {
+    const M = handM.clear(), { g, side, s, kind } = h, n = some(10, 0.7), th = kind === 'thief', skin0 = th ? M_.glove : kind === 'boss' ? bossSkin() : M_.dark; M.use(skin0);
+    M.skin(PALM.map(([x, z, a, b, y]) => ({ c: [x, y, z], a: [a, 0, 0], b: [0, b, 0] })), some(16, 0.75), { sq: 0.82, shut: [0, 1] }); const t = thumb(g); M.ball(add(mid(t.P[0], t.P[1], 0.35), [-0.05, 0.03, 0.06]), 0.2, some(10, 0.8), [1, 0.92, 1.35]);
+    for (let k = 0; k < 4; k++) digit(M, finger(k, g), n, 0.9); digit(M, t, n, 1.25);
+    if (kind !== 'boss') { M.use(th ? M_.stitch : M_.seam); for (const x of [-0.2, 0, 0.2]) M.tube([[x * 0.9, 0.262, 0.36], [x, 0.243, 0.6], [x * 1.05, 0.205, 0.82]], 0.014, 4); }
+    // the sleeve: from the wrist, bending toward the elbow
+    const e0 = back(h.R, sub(h.arm, h.o)), e = norm([e0[0] * side, e0[1], e0[2]]), L = h.len, c1 = [0, 0, -0.5], far = h.join ? joined(e0.map((v, i) => v / s * (i ? 1 : side)), kind === 'boss' ? 3.3 : 1.4 + L) : null, P = u => far ? far(u) : u < 1 ? add(add([0, 0, 0.02].map(v => v * (1 - u) ** 2), c1, 2 * u * (1 - u)), add(c1, e, 0.9), u * u) : add(add(c1, e, 0.9), e, (u - 1) * 1.6), sd = norm(cross(abs(e[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], e.map(v => -v))), side3 = sd[0] < -0.02 ? sd.map(v => -v) : sd;
+    const U = [], cuff1 = kind === 'boss' ? 1.45 : th ? 1.441 : 1, put1 = (u, r, m, k = 0.86) => { if (far && u > cuff1 && u <= far.end + 1e-6) { r = lerp(kind === 'boss' ? 0.72 : 0.58, h.join, far.at(u)); k = lerp(k, 1, far.at(u)); } const c = P(u), tan = norm(sub(P(u + 0.02), P(u - 0.02))), a0 = u < 1 ? norm(mid([1, 0, 0], side3, u * u)) : side3, a = norm(sub(a0, tan.map(v => v * dot(a0, tan)))), b = cross(tan, a); U.push({ c, a: a.map(v => v * r), b: b.map(v => v * r * k), m }); };
+    if (kind === 'boss') BOSS_SLEEVE(put1); else if (th) { put1(-0.05, 0.26, skin0); put1(0.14, 0.33, skin0); put1(0.42, 0.4, skin0); put1(0.44, 0.425, skin0); put1(0.5, 0.425, skin0); put1(0.5, 0.36, M_.shirt); put1(0.5, 0.47, M_.shirt); put1(0.78, 0.48, M_.shirt); put1(0.78, 0.42, M_.gold); put1(0.77, 0.62, M_.gold); put1(0.84, 0.64, M_.wine); put1(1.4, 0.72, M_.gold); put1(1.44, 0.72, M_.wine); put1(1.44, 0.6, M_.wine); put1(2.2, 0.64, M_.wine); put1(3.2, 0.72, M_.wine); put1((L / 1.6) + 1, 0.88, M_.wine); }
+    else { put1(-0.05, 0.26, skin0); put1(0.14, 0.33, skin0); put1(0.4, 0.42, skin0); put1(0.43, 0.445, skin0); put1(0.5, 0.445, skin0); put1(0.5, 0.38, M_.navy); put1(0.5, 0.56, M_.navy); put1(0.72, 0.585, M_.silver); put1(0.8, 0.59, M_.navy); put1(0.9, 0.6, M_.silver); put1(0.98, 0.605, M_.navy); put1(1.7, 0.62, M_.navy); put1(2.4, 0.66, M_.navy); put1((L / 1.6) + 1, 0.84, M_.navy); }
+    if (far) for (const a of [0.45, 0.9, 1.25]) put1(far.end + h.join * 0.93 * sin(a) / 1.6, h.join * 0.95 * cos(a), U[U.length - 1].m, 1); M.skin(U, some(18, 0.7), { flip: 1, shut: [0, far ? 1 : 0] });
+    if (kind !== 'boss') { const c = P(0.64), q = P(1.15); M.use(th ? M_.gold : M_.brass); if (th) M.ball(add(c, side3, 0.5), 0.07, 8); for (const k of [0, 1]) { const z = P(1.0 + k * 0.28); M.ball(add(z, side3, th ? 0.7 : 0.62), 0.065, 8); } void q; }
+    put(M, { o: h.o, R: h.R, s: [side * s, s, s], ...o }); h.M = M; return h;
+  }
+  const handShade = (h, l, p, n, k) => { newShadow(); shade(handM, { o: h.o, R: h.R, s: [h.side * h.s, h.s, h.s] }, l, p, n, k); };
+
+  // ---- People, from behind, from the side or lost in shadow: no faces. 17.5 units tall. Feet and hands say where they are, knees and elbows follow. ----
+  function bendy(a, b, l1, l2, hint) { const d = sub(b, a), D = clamp(hypot(...d), 0.01, l1 + l2 - 0.02), t = norm(d), x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = sqrt(max(0, l1 * l1 - x * x)), n = norm(sub(hint, t.map(v => v * dot(hint, t)))); return [add(add(a, t, x), n, h), add(a, t, D)]; }
+  const bodyM = new Mesh(2600, 5000);
+  // o: { at, yaw, hip: [x, y, z], lean: forward, tip: to the side, feet: [[x, y, z, toe down]...], hands: [hand, hand] (left, right; places in the
+  // body's own frame: x its left, z ahead), head: [yaw, nod], fly: how far the cape blows back }
+  function person(kind, { at = O3, yaw = 0, hip = [0, 9.2, 0], lean = 0, tip = 0, twist = 0, feet = [[0.9, 0, 0.2, 0], [-0.9, 0, -0.2, 0]], hands = [], head = [0, 0], fly = 0, flap = 0, s = 1, dim = 1, shadeOn = null } = {}) {
+    const th = kind === 'thief', M = bodyM.clear(), B = spin(1, yaw), n = some(14, 0.7), coat = th ? M_.wine : M_.navy, S = mul(spin(0, lean), mul(spin(2, tip), spin(1, twist))), up = q => add(hip, app(S, q)), ARM = [3.05, 2.95], held1 = hands.map((h, k) => h && handAt({ kind, side: k ? -1 : 1, s: 1.2, ...h }));
+    // an arm is as long as it is: what is out of reach, the whole body leans over to, and the knees give way for it
+    hip = hip.slice(); for (let i = 0; i < 4; i++) held1.forEach((h, k) => { if (!h) return; const v = sub(h.o, up([1.45 * (k ? -1 : 1), 5.0, 0])), ex = hypot(...v) - ARM[0] - ARM[1] + 0.12; if (ex > 0) hip = add(hip, norm(v), ex * 0.8); }); for (const k of [0, 1]) { const f = feet[k], q = [f[0], f[1] + 0.75, f[2]], t = up([k ? -0.55 : 0.55, -0.1, 0]), h2 = hypot(t[0] - q[0], t[2] - q[2]), most = sqrt(max(4, 8.9 ** 2 - h2 * h2)); if (f[1] < 0.3 && t[1] - q[1] > most) hip[1] -= t[1] - q[1] - most; }
+    const axis = v => app(S, v), ring = (q, a, b, m, sq) => ({ c: up(q), a: axis([0, 0, b]), b: axis([a, 0, 0]), m, sq });
+    // legs
+    for (const k of [0, 1]) { const q = k ? -1 : 1, top = up([0.55 * q, -0.1, 0]), ft = feet[k], an = [ft[0], ft[1] + 0.75, ft[2]], [kn, en] = bendy(top, an, 4.55, 4.45, [0.12 * q, 0, 1]); M.use(th ? M_.ink2 ||= velvet('#2a1420', 0.9) : M_.navy2); M.tube([top, mid(top, kn, 0.5), add(kn, norm(sub(top, kn)), 0.35), add(kn, norm(sub(en, kn)), 0.35), mid(kn, en, 0.45), en], [0.82, 0.68, 0.53, 0.52, 0.5, 0.36], some(10, 0.8), { up: [1, 0, 0.1] }); const c = cos(ft[3] || 0), sn = sin(ft[3] || 0), z = (y, d) => add(en, [0, y * c - d * sn, d * c + y * sn]); M.use(M_.boot ||= gloss('#0c0b10', 0.3)); M.skin([[-0.5, 0.05, 0.3, 0.3], [-0.42, -0.1, 0.42, 0.5], [0.3, -0.28, 0.44, 0.44], [1.1, -0.45, 0.4, 0.28], [1.55, -0.5, 0.2, 0.14]].map(([d, y, a, b]) => ({ c: z(y, d), a: [a, 0, 0], b: [0, b * c, b * sn] })), some(10, 0.8), { shut: [1, 1] }); }
+    // coat, belt, shirt
+    M.skin([ring([0, -2.6, -0.15], 1.55, 1.35, coat), ring([0, -1.2, -0.05], 1.38, 1.1, coat), ring([0, 0.3, 0], 1.18, 0.92, th ? coat : M_.ink), ring([0, 0.75, 0], 1.16, 0.9, coat), ring([0, 1.7, 0], 1.12, 0.85, coat), ring([0, 3.2, 0.05], 1.4, 1.0, coat), ring([0, 4.6, 0], 1.55, 0.98, coat), ring([0, 5.5, -0.05], 1.4, 0.8, coat), ring([0, 5.95, -0.05], 0.75, 0.6, coat), ring([0, 6.1, 0], 0.5, 0.48, coat)], n, { sq: 0.9, shut: [1, 1] });
+    const chestBit = (pts, m, z = 1.02) => { M.use(m); for (const q of pts) M.ball(up([q[0], q[1], z - abs(q[1] - 3.6) * 0.05]), q[2], 8, [1, 1, 0.5]); };
+    if (th) { M.use(M_.shirt); M.flat([up([-0.5, 5.6, 0.8]), up([0.5, 5.6, 0.8]), up([0.16, 2.4, 1.02]), up([-0.16, 2.4, 1.02])]); chestBit([[0.42, 1.6, 0.1], [-0.42, 1.6, 0.1], [0.42, 0.9, 0.1], [-0.42, 0.9, 0.1]], M_.gold, 0.95); M.use(M_.red); M.ball(up([0, 5.55, 0.78]), 0.2, 8, [1.6, 0.8, 0.6]); }
+    else { chestBit([[0.34, 4.6, 0.1], [-0.34, 4.6, 0.1], [0.34, 3.6, 0.1], [-0.34, 3.6, 0.1], [0.34, 2.6, 0.1], [-0.34, 2.6, 0.1]], M_.brass, 1.05); M.use(M_.brass); M.ball(up([0, 0.5, 0.95]), 0.3, 8, [1.2, 0.9, 0.3]); M.ball(up([0.85, 4.3, 0.95]), 0.26, 6, [1, 1.2, 0.35]); M.use(M_.silver); for (const q of [1, -1]) M.box(0, 0, 0, 0.001, 0.001, 0.001); }
+    // head and hat
+    const H0 = up([0, 6.05, 0.05]), HR = mul(S, mul(spin(1, head[0]), spin(0, head[1]))), hp = q => add(H0, app(HR, q)), hr = (q, a, b, m) => ({ c: hp(q), a: app(HR, [0, 0, b]), b: app(HR, [a, 0, 0]), m }); M.use(M_.shadow); M.skin([hr([0, -0.3, 0], 0.42, 0.42), hr([0, 0.4, 0.02], 0.44, 0.46), hr([0, 0.75, 0.12], 0.66, 0.74), hr([0, 1.35, 0.1], 0.8, 0.9), hr([0, 2.0, 0.02], 0.78, 0.88), hr([0, 2.5, -0.02], 0.5, 0.6)], n, { shut: [0, 1] }); M.skin([hr([0, -0.35, 0], 0.62, 0.62, th ? coat : M_.navy), hr([0, 0.3, 0.02], 0.72, 0.74, coat), hr([0, 0.86, 0.06], 0.86, 0.92, coat), hr([0, 0.84, 0.06], 0.7, 0.76, coat)], n);
+    if (th) { M.use(M_.glove); 
+      M.skin([hr([0, 1.5, 0], 0.8, 0.9, M_.wine2), hr([0, 1.38, 0], 1.66, 1.8, M_.wine2), hr([0, 1.52, 0], 1.68, 1.83, M_.wine2), hr([0, 1.95, 0], 0.9, 1.0, M_.gold), hr([0, 2.3, 0], 0.88, 0.98, M_.wine2), hr([0, 3.5, 0], 0.96, 1.06, M_.wine2), hr([0, 3.9, 0], 1.04, 1.14, M_.wine2), hr([0, 3.96, 0], 0.96, 1.06, M_.wine2)], n, { shut: [0, 1] }); }
+    else { M.use(M_.ink); M.skin([hr([0, 1.42, 0.4], 0.92, 1.4), hr([0, 1.56, 0.34], 0.94, 1.4)], n, { shut: [1, 1] }); M.skin([hr([0, 1.45, 0], 0.88, 0.98, M_.ink), hr([0, 2.05, 0], 0.9, 1.0, M_.navy), hr([0, 2.3, 0.02], 1.2, 1.32, M_.navy), hr([0, 2.5, 0.05], 1.28, 1.4, M_.navy), hr([0, 2.72, 0.05], 1.0, 1.12, M_.navy), hr([0, 2.78, 0.02], 0.4, 0.5, M_.navy)], n, { shut: [0, 1] }); M.use(M_.silver); M.ball(hp([0, 2.2, 1.24]), 0.24, 6, [1, 1.1, 0.45]); }
+    // arms: shoulder to elbow here, the rest is the hand's own sleeve
+    const wr = []; hands.forEach((h, k) => { if (!h) return; const q = k ? -1 : 1, sh = up([1.3 * q, 4.95, 0]), H1 = held1[k], [el, end] = bendy(sh, H1.o, ...ARM, h.elbow || [0.5 * q, -0.9, -0.5]), n1 = some(12, 0.8); root.__arm?.push([clock, kind, k, hypot(...sub(end, H1.o))]); H1.o = end; M.use(coat); limb(M, sh, el, 0.82, 0.73, 0.68, n1); H1.arm = el; H1.len = 4; H1.join = 0.68 / H1.s; wr.push(H1); });
+    // the cape: a sheet from the shoulders that lags behind
+    if (th) { const nu = 8, nv = LITE ? 4 : 6, i0 = M.n; M.use(M_.cape); for (let j = 0; j <= nv; j++) { const v = j / nv, yy = 5.6 - v * 9.2 * (1 - 0.38 * fly), zz = -0.85 - v * 0.9 - fly * v * (5.4 + 0.5 * sin(flap * 2.1 + v * 3)), w = lerp(1.35, 2.5 + fly * 0.5, v); for (let i = 0; i <= nu; i++) { const u = i / nu * 2 - 1, c = up([0, 0, 0]), q = app(S, [u * w, 0, 0]); const wav = 0.28 * v * sin(u * 5.5 + flap * 2.6 + v * 2); const P0 = add(add(c, app(S, [0, 5.6, -0.85])), [q[0], yy - 5.6, q[2] * (1 - v) + (zz + 0.85) + wav + 1.5 * (1 - v * 0.7) * u * u]); M.v(P0[0], max(0.15, P0[1]), P0[2], 0.25 * cos(u * 5.5 + flap * 2.6 + v * 2), 0.15, -0.95); } } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = i0 + j * (nu + 1) + i; M.q(k, k + 1, k + nu + 2, k + nu + 1); } }
+    const pl = { o: at, R: B, s }; put(M, { ...pl, dim }); if (shadeOn) { newShadow(); shade(M, pl, ...shadeOn); }
+    return wr.map(h => { const q = { ...h, o: add(at, app(B, h.o), s), join: h.join, R: mul(B, h.R), s: h.s * s, arm: add(at, app(B, h.arm), s), w: null }; q.w = v => add(q.o, app(q.R, [v[0] * q.side * q.s, v[1] * q.s, v[2] * q.s])); drawHand(q, { dim }); return q; });
+  }
+
+  // ---- The season key: half burgundy, half blue, a silver seam it comes apart along. Two units wide, its front at -z. ----
+  const HALF = [[0, 1.02], [0.17, 1.13], [0.77, 1.07], [0.92, 0.87], [0.85, -0.05], [0.63, -0.45], [0.25, -0.58], [0.1, -0.77], [0, -0.9]].map(([x, y]) => [x, y - 0.1]);
+  const inset = (p, k, cx = 0.45, cy = 0.15) => p.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
+  // The seam's own teeth, so the halves only fit each other.
+  const TEETH = [[0, 0.62], [0.09, 0.56], [0.09, 0.4], [0, 0.34], [0, 0.06], [0.09, 0], [0.09, -0.18], [0, -0.24]];
+  const halfKey = side => mesh(M => {
+    const fl = p => side > 0 ? p.slice().reverse() : p.map(([x, y]) => [-x, y]), rim = fl([...HALF, ...TEETH.slice().reverse().map(([x, y]) => [x * side, y])]);
+    M.use(M_.silver); M.plate(rim, -0.1, 0.1, { bevel: 0.03, side: M_.silver }); const enamel = fl(inset([[0.14, 0.9], [0.77, 0.97], [0.92, 0.77], [0.85, -0.15], [0.63, -0.55], [0.25, -0.68], [0.14, -0.72]], 0.86, 0.5, 0.1));
+    for (const q of [1, -1]) { const I = new Mesh(); I.use(side < 0 ? M_.red : M_.blue); I.plate(enamel, -0.145, -0.09, { bevel: 0.02, back: false });
+      I.use(M_.silver); if (side < 0) { const hat = [[-0.72, 0.2], [-0.24, 0.2], [-0.24, 0.27], [-0.33, 0.29], [-0.3, 0.68], [-0.66, 0.68], [-0.63, 0.29], [-0.72, 0.27]]; I.plate(hat, -0.2, -0.14, { bevel: 0.015, back: false }); I.use(M_.red); I.box(-0.635, 0.31, -0.205, -0.325, 0.39, -0.19, 'b'); I.use(M_.silver); for (const x of [-0.66, -0.48, -0.3]) I.ball([x, -0.2, -0.15], 0.06, 8, [1, 1, 0.6]); }
+      else { const sh = [[0.48, -0.1], [0.68, 0.1], [0.74, 0.3], [0.72, 0.62], [0.6, 0.6], [0.48, 0.7], [0.36, 0.6], [0.24, 0.62], [0.22, 0.3], [0.28, 0.1]]; I.plate(sh, -0.2, -0.14, { bevel: 0.015, back: false }); I.use(M_.blue); I.plate(list(10, i => { const r = i % 2 ? 0.07 : 0.17, a = PI / 2 + i * PI / 5; return [0.48 + r * cos(a), 0.34 + r * sin(a)]; }), -0.215, -0.19, { back: false }); I.use(M_.silver); for (const x of [0.66, 0.48, 0.3]) I.ball([x, -0.24, -0.15], 0.06, 8, [1, 1, 0.6]); }
+      M.put(I, O3, ONE, q > 0 ? 1 : [1, 1, -1]); }
+  });
+  const KEYL = lazy(() => halfKey(-1)), KEYR = lazy(() => halfKey(1));
+
+  // ---- The house. One wall runs down its middle: x from -1 to 1, z from 0 to 90. The red gallery is on its left (-x), the blue one on its right. ----
+  const WALL = 90, SEG = 9, HIGH = 30, WIDE = 20;
+  const damask = (base, dark, bright) => texture(128, 128, (g, w) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, w); for (const [ox, oy] of [[32, 32], [96, 96], [32, 160], [96, -32], [160, 32], [-32, 96], [32, -96]]) { g.save(); g.translate(ox, oy); g.fillStyle = dark; for (const q of [1, -1]) { g.save(); g.scale(q, 1); g.beginPath(); g.moveTo(0, -40); g.bezierCurveTo(26, -26, 30, 2, 8, 12); g.bezierCurveTo(24, 16, 20, 34, 0, 40); g.fill(); g.restore(); } g.strokeStyle = bright; g.lineWidth = 1.8; for (const q of [1, -1]) { g.beginPath(); g.moveTo(0, -38); g.bezierCurveTo(30 * q, -24, 34 * q, 4, 9 * q, 13); g.bezierCurveTo(27 * q, 17, 22 * q, 36, 0, 42); g.moveTo(0, -27); g.bezierCurveTo(17 * q, -18, 18 * q, 0, 2 * q, 7); g.moveTo(0, 30); g.bezierCurveTo(11 * q, 26, 11 * q, 17, 2 * q, 14); g.stroke(); } g.fillStyle = bright; for (const [a, b] of [[0, -14], [-5, -4], [5, -4], [0, 22]]) { g.beginPath(); g.ellipse(a, b, 2.6, 4.6, a * 0.09, 0, tau); g.fill(); } g.restore(); }
+    g.fillStyle = dark; for (const x of [0, 64]) g.fillRect(x, 0, 2, w);
+  });
+  const panels = (a, b, c) => texture(128, 128, (g, w) => { g.fillStyle = a; g.fillRect(0, 0, w, w); for (let i = 0; i < 60; i++) { g.strokeStyle = rgba(i % 2 ? b : c, 0.14); g.lineWidth = 1 + noise(i) * 2; const y = noise(i + 70) * w; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(40, y + 6 * noise(i + 9), 80, y - 6 * noise(i + 8), w, y); g.stroke(); } g.fillStyle = b; g.fillRect(0, 112, w, 16); g.fillStyle = c; g.fillRect(0, 110, w, 3); g.lineWidth = 5; g.strokeStyle = b; g.strokeRect(16, 18, 96, 78); g.lineWidth = 2; g.strokeStyle = c; g.strokeRect(20, 22, 88, 70); g.fillStyle = b; g.fillRect(0, 0, 3, w); });
+  const parquet = (a, b, c) => texture(128, 128, (g, w) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.save(); g.translate(i * 32 + 16, j * 32 + 16); if ((i + j) % 2) g.rotate(PI / 2); for (let k = 0; k < 4; k++) { g.fillStyle = tint(a, k % 2 ? b : c, 0.15 + 0.55 * noise(i * 7 + j * 31 + k * 3)); g.fillRect(-16, -16 + k * 8, 32, 8); g.fillStyle = rgba('#000000', 0.35); g.fillRect(-16, -16 + k * 8, 32, 1); } g.restore(); } });
+  const runner = (a, b, c) => texture(64, 64, (g, w) => { g.fillStyle = a; g.fillRect(0, 0, w, w); g.fillStyle = b; g.fillRect(0, 0, 9, w); g.fillRect(55, 0, 9, w); g.fillStyle = c; g.fillRect(2, 0, 2, w); g.fillRect(60, 0, 2, w); g.fillRect(8, 0, 1, w); g.fillRect(55, 0, 1, w); g.save(); g.translate(32, 32); g.rotate(PI / 4); g.strokeStyle = b; g.lineWidth = 4; g.strokeRect(-11, -11, 22, 22); g.fillStyle = c; g.fillRect(-4, -4, 8, 8); g.restore(); });
+  // He hangs in every frame of his own house: the walrus, seen by a painter who was paid to like him.
+  const portrait = (k, bg, rim) => texture(128, 128, (g, w) => {
+    const q = g.createRadialGradient(64, 50, 8, 64, 64, 90); q.addColorStop(0, rim); q.addColorStop(1, bg); g.fillStyle = q; g.fillRect(0, 0, w, w); const E = (x, y, a, b, c, r = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, tau); g.fill(); };
+    E(64, 132, 54, 44, '#4a2260'); g.fillStyle = '#e8b23e'; g.beginPath(); g.moveTo(52, 92); g.lineTo(28, 128); g.lineTo(44, 128); g.lineTo(64, 100); g.lineTo(84, 128); g.lineTo(100, 128); g.lineTo(76, 92); g.fill(); E(64, 62, 30, 32, '#7a5a50'); E(64, 54, 26, 24, '#9a7668');
+    E(64, 26, 27, 13, '#e2a92c', -0.12); E(74, 20, 20, 10, '#ffd765', -0.3); E(53, 52, 3.4, 4, '#150c0a'); E(75, 52, 3.4, 4, '#150c0a'); g.strokeStyle = '#150c0a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(47, 45); g.lineTo(58, 47); g.moveTo(82, 45 - k); g.lineTo(70, 46); g.stroke(); E(53, 72, 14, 11, '#b48e7c'); E(75, 72, 14, 11, '#b48e7c'); E(64, 63, 7, 5, '#2a1612');
+    g.fillStyle = '#fff6de'; for (const x of [52, 76]) { g.beginPath(); g.moveTo(x - 4, 79); g.lineTo(x + 4, 79); g.lineTo(x + (x > 64 ? 2 : -2), 104); g.fill(); } g.fillStyle = '#ffcb45'; for (const x of [52, 76]) g.fillRect(x - 3, 94, 5, 9); g.strokeStyle = '#3a2018'; g.lineWidth = 3; for (const s of [1, -1]) { g.beginPath(); g.moveTo(64, 70); g.bezierCurveTo(64 + 18 * s, 76, 64 + 30 * s, 78, 64 + 34 * s, 62); g.stroke(); }
+  });
+  const ST_ = { red: lazy(() => ({ paper: mat('#ffffff', { tex: damask('#3e0f1e', '#290a14', '#8a5f30') }), wood: mat('#ffffff', { tex: panels('#6a3a20', '#3a1c10', '#9a6236') }), rail: gloss('#6a3418', 0.5), floor: mat('#ffffff', { tex: parquet('#8a5628', '#5e3616', '#b07a3e') }), rug: mat('#ffffff', { tex: runner('#6a1028', '#2c0a18', '#d8a040') }), roof: mat('#6a4c38'), pic: mat('#ffffff', { tex: portrait(3, '#2a1210', '#8a5a2e') }) })),
+    blue: lazy(() => ({ paper: mat('#ffffff', { tex: damask('#12264c', '#0b1834', '#5f77a0') }), wood: mat('#ffffff', { tex: panels('#4a4a56', '#24242e', '#7c8094') }), rail: gloss('#3a3c4a', 0.5), floor: mat('#ffffff', { tex: parquet('#6a6670', '#45424e', '#8e8a98') }), rug: mat('#ffffff', { tex: runner('#16306a', '#0a1634', '#b8c4dc') }), roof: mat('#525c74'), pic: mat('#ffffff', { tex: portrait(7, '#0e1626', '#4a6a94') }) })) };
+  // One length of a wall with its panels, paper and mouldings, seen from the side `q` of the plane x = at: z from a to b.
+  function dress(M, S, at, q, a, b, fine = 1) {
+    const L = b - a, n = max(1, round(L / 4.5 * fine)), from = q < 0 ? a : b, d = q < 0 ? L : -L, strip = (y0, y1, m, nv, tu, tv) => { M.use(m); M.sheet([at, y0, from], [0, 0, d], [0, y1 - y0, 0], n, nv, tu, tv, a / 6); }, rail = (y0, y1, t) => { const x0 = min(at, at + q * t), x1 = max(at, at + q * t); M.use(S.rail); M.box(x0, y0, a, x1, y1, b, 'fb' + (q < 0 ? 'r' : 'l')); };
+    strip(0, 8.6, S.wood, 2, L / 6, 1); strip(8.6, 27.6, S.paper, LITE ? 4 : 5, L / 6, 19 / 6); rail(0, 1.1, 0.35); rail(8.5, 9.3, 0.4); rail(9.3, 9.55, 0.22); rail(27.4, 28.2, 0.5); rail(28.2, 30, 0.95);
+  }
+  const SEGS = lazy(() => list(WALL / SEG, i => ['red', 'blue'].map((k, s) => mesh(M => dress(M, ST_[k](), s ? 1 : -1, s ? 1 : -1, i * SEG, i * SEG + SEG, LITE ? 1 : 1.5)))));
+  // The end of the wall: a silver pilaster as thick as the wall is. It is the seam.
+  const CAP = made(M => { M.use(M_.silver); M.box(-1.12, 0, -0.5, 1.12, 30, 0.5, 'b'); for (const x of [-0.72, -0.24, 0.24, 0.72]) M.skin([[1.9], [2.1], [27], [27.2]].map(([y], i) => ({ c: [x, y, -0.5], a: [0, 0, i % 3 ? 0.17 : 0.01], b: [i % 3 ? 0.17 : 0.01, 0, 0] })), some(8)); M.box(-1.4, 0, -0.8, 1.4, 1.5, 0.6, 'b'); M.box(-1.28, 1.5, -0.65, 1.28, 1.9, 0.6, 'b'); M.box(-1.5, 27.4, -0.8, 1.5, 30, 0.6, 'b'); M.box(-1.3, 27, -0.65, 1.3, 27.4, 0.6, 'b'); });
+  const galleryOf = (k, s) => mesh(M => { const S = ST_[k](), x0 = s < 0 ? -WIDE : 1, x1 = s < 0 ? -1 : WIDE, w = x1 - x0; M.use(S.floor); M.sheet([x1, 0, 0], [-w, 0, 0], [0, 0, WALL], 5, 20, w / 6, WALL / 6); M.use(S.rug); M.sheet([s * 10.5 + 3.6, 0.06, 0], [-7.2, 0, 0], [0, 0, WALL], 2, 20, 1, WALL / 7.2); M.use(S.roof); M.sheet([x0, HIGH, 0], [w, 0, 0], [0, 0, WALL], 4, 12); M.use(S.rail); for (let z = 3; z < WALL; z += 9) M.box(x0, HIGH - 1, z, x1, HIGH, z + 1.1, 'tlr'); dress(M, S, s * WIDE, -s, 0, WALL); });
+  const GAL = { red: lazy(() => galleryOf('red', -1)), blue: lazy(() => galleryOf('blue', 1)) };
+  const HALL = made(M => { const S = ST_.red(), B = ST_.blue(); M.use(S.floor); M.sheet([0, 0, -50], [-WIDE, 0, 0], [0, 0, 50], 5, 10, WIDE / 6, 50 / 6); M.use(B.floor); M.sheet([WIDE, 0, -50], [-WIDE, 0, 0], [0, 0, 50], 5, 10, WIDE / 6, 50 / 6); dress(M, S, -WIDE, 1, -50, 0); dress(M, B, WIDE, -1, -50, 0); M.use(S.wood); M.sheet([0, 0, -50], [-WIDE, 0, 0], [0, 30, 0], 4, 5, 3, 4); M.use(B.wood); M.sheet([WIDE, 0, -50], [-WIDE, 0, 0], [0, 30, 0], 4, 5, 3, 4); M.use(S.roof); M.sheet([-WIDE, HIGH, -50], [2 * WIDE, 0, 0], [0, 0, 50], 6, 8); M.use(S.rail); for (let z = -42; z < 0; z += 9) M.box(-WIDE, HIGH - 1, z, WIDE, HIGH, z + 1.1, 'tlr'); });
+  const FRAME_ = made(M => { M.use(M_.gold); const t = 0.55, w = 3, h = 3.6; M.box(-w, -h, -0.42, w, -h + t, 0, 'b'); M.box(-w, h - t, -0.42, w, h, 0, 'b'); M.box(-w, -h + t, -0.42, -w + t, h - t, 0, 'b'); M.box(w - t, -h + t, -0.42, w, h - t, 0, 'b'); for (const [x, y] of [[-w, -h], [w, -h], [-w, h], [w, h]]) M.ball([x * 0.94, y * 0.95, -0.4], 0.5, 8, [1, 1, 0.5]); });
+  const PICS = lazy(() => ['red', 'blue'].map(k => mesh(M => { M.use(ST_[k]().pic); M.sheet([2.5, -3.1, -0.12], [-5, 0, 0], [0, 6.2, 0], 2, 2); })));
+  const SCONCE = made(M => { M.use(M_.gold); M.ball([0, 0, -0.1], 0.6, 10, [1, 1.5, 0.3]); M.tube([[0, -0.3, -0.2], [0, -0.9, -0.8], [0, -0.7, -1.5], [0, -0.1, -1.6]], 0.13, 8); M.lathe([[0.1, -0.1], [0.62, 0], [0.5, 0.16], [0.24, 0.2]], 10, [0, 0, -1.6]); }), BULB = { red: lit('#ffc873', 1.5), blue: lit('#dfeaff', 1.5) }, GLOBE = lazy(() => ['red', 'blue'].map(k => mesh(M => { M.use(BULB[k]); if (k === 'red') { M.use(satin('#fff0d2')); M.lathe([[0.22, 0.1], [0.22, 1.0]], 8, [0, 0, -1.6]); M.use(BULB[k]); M.lathe([[0.02, 1.0], [0.17, 1.25], [0.02, 1.85]], 6, [0, 0, -1.6]); } else M.ball([0, 0.75, -1.6], 0.66, 12); })));
+  // What hangs on the wall hangs on both its sides, back to back: side 0 is the red gallery, 1 the blue.
+  const SPOTS = { pics: [16, 40, 64], lamps: [28, 52, 76], hole: 7.5 }, onWall = (s, z, y) => ({ o: [s ? 1 : -1, y, z], R: spin(1, s ? -PI / 2 : PI / 2) });
+  const HOLE = made(M => { M.use(M_.ink); const arc = list(9, i => [cos(PI * i / 8) * 0.85, sin(PI * i / 8) * 0.85 + 0.9]); M.plate([[-0.85, 0.05], [0.85, 0.05], ...arc], -0.4, 0, { back: false }); M.use(M_.gold); M.tube(arc.map(([x, y]) => [x * 1.08, 0.9 + (y - 0.9) * 1.08, -0.38]), 0.1, 6); });
+  function gallery(s, { segs = null, tilt = 0, seg = true, hall = false } = {}) {
+    const k = s ? 'blue' : 'red'; put(GAL[k]()); if (seg) SEGS().forEach((q, i) => { if (!segs || segs(i)) put(q[s]); });
+    for (const z of SPOTS.pics) { if (segs && !segs(floor(z / SEG))) continue; const p = onWall(s, z, 18), R = mul(p.R, spin(2, z === 16 ? tilt : 0.02)); put(FRAME_(), { o: p.o, R }); put(PICS()[s], { o: p.o, R }); }
+    for (const z of SPOTS.lamps) { if (segs && !segs(floor(z / SEG))) continue; const p = onWall(s, z, 17); put(SCONCE(), p); put(GLOBE()[s], p); }
+    if (!segs || segs(0)) put(HOLE(), onWall(s, SPOTS.hole, 0));
+  }
+  const galleryLight = (s, more = []) => s ? { up: [0.07, 0.1, 0.2], down: [0.045, 0.06, 0.11], lamps: [...SPOTS.lamps.slice(0, 2).map(z => lamp([3.4, 18.2, z], '#cfe0ff', 2.2, 8)), lamp([13, 22, 7], '#9fc0ff', 1.15, 11), ...more] } : { up: [0.13, 0.07, 0.07], down: [0.08, 0.04, 0.035], lamps: [...SPOTS.lamps.slice(0, 2).map(z => lamp([-3.4, 18.6, z], '#ffb55e', 2.6, 8)), lamp([-13, 22, 7], '#ff9a58', 1.1, 11), ...more] };
+
+  // ---- The gangster: a walrus in a smoking jacket, twice as wide as anybody, and in love with his hair. The safe is his chest. ----
+  const W_ = { hide: satin('#8a675a', 0.7), pad: satin('#b58d78', 0.8), nose: gloss('#1c0d0b', 0.45), ivory: satin('#fbeecb', 1.1), jacket: velvet('#4a1f74', 1.3), sash: satin('#c8233f', 1), hair: metal('#ffbe2e', 1.15), glove: satin('#cbb4e6', 0.9), trous: velvet('#26202e', 0.9), eye: gloss('#0c0606', 1.6), lid: satin('#6f5046', 0.6), shirt: satin('#f2ead8', 0.7), vault: metal('#8894a6', 1), dim: metal('#4a525f', 0.8), hot: lit('#ffd25a', 1.7), pit: mat('#050507'), cave: lit('#a8641a', 0.7) };
+  const bossSkin = () => W_.glove;
+  function BOSS_SLEEVE(r) { r(-0.05, 0.28, W_.glove); r(0.16, 0.38, W_.glove); r(0.44, 0.5, W_.glove); r(0.5, 0.52, W_.shirt); r(0.52, 0.6, W_.shirt); r(0.8, 0.62, W_.hair); r(0.8, 0.72, W_.hair); r(0.9, 0.76, W_.jacket); r(1.5, 0.92, W_.jacket); r(2.2, 1.06, W_.jacket); }
+  const SAFE = { y: 4.6, z: 5.7, r: 2.9 }, KEYK = 1.25; // the safe's middle and how big the key is when it is in the lock
+  const BODY = made(M => {
+    const n = some(24, 0.7), R = (y, a, b, z, m, sq) => ({ c: [0, y, z], a: [0, 0, b], b: [a, 0, 0], m, sq });
+    M.skin([R(-4.2, 4.6, 4.0, 0, W_.jacket), R(-2.6, 5.6, 4.9, 0.1, W_.jacket), R(-0.9, 6.2, 5.4, 0.2, W_.sash), R(0.7, 6.3, 5.5, 0.2, W_.jacket), R(3, 6.2, 5.4, 0.1, W_.jacket), R(5.5, 5.9, 5.0, 0, W_.jacket), R(7.8, 5.1, 4.1, -0.2, W_.jacket), R(9.4, 3.6, 3.0, -0.2, W_.jacket), R(10.2, 2.4, 2.3, 0, W_.jacket)], n, { sq: 0.92, shut: [1, 1] });
+    // shawl collar, buttons, the sash's knot
+    M.use(W_.hair); for (const q of [1, -1]) M.tube([[2.3 * q, 9.9, 0.8], [3.3 * q, 8.8, 2.9], [3.5 * q, 6.6, 4.4], [3.3 * q, 4, 5.0], [2.4 * q, 1.7, 5.5], [1.2 * q, 0.6, 5.85]], [0.3, 0.75, 0.8, 0.72, 0.55, 0.08], some(8), { wide: 1 }); M.use(W_.shirt); M.skin([R(8.3, 2.7, 3.5, 0.35), R(10.3, 2.1, 2.3, 0.1)], n); M.use(W_.sash); M.ball([0, 9.5, 3.1], 0.55, 10, [2.1, 0.9, 0.6]);
+    M.use(W_.sash); M.ball([3.6, -0.3, 4.6], 0.9, 8); M.skin([[-0.6, 0.5, 4.8], [-2.4, 0.8, 5.2], [-4, 1, 5]].map(([y, w, z]) => ({ c: [3.8, y, z], a: [0, 0, 0.2], b: [-w, 0, 0] })).reverse(), 8, { shut: [1, 1] });
+    // the safe's round frame, sunk into him
+    M.lathe([[3.55, -1.7, W_.hair], [3.6, 0.1, W_.hair], [3.3, 0.34, W_.hair], [2.98, 0.3, W_.dim], [2.94, -1.4, W_.dim], [0.01, -1.4, W_.dim]], some(32, 0.75), [0, SAFE.y, SAFE.z], [0, 0, 1], { shut: [0, 0] }); M.use(M_.steel); for (let i = 0; i < 12; i++) { const a = i / 12 * tau + 0.26; M.ball([cos(a) * 3.3, SAFE.y + sin(a) * 3.3, SAFE.z + 0.32], 0.17, 6, [1, 1, 0.6]); }
+    M.use(M_.steel); M.lathe([[0.3, -1.3], [0.34, -1.2], [0.34, -0.1], [0.28, 0], [0.34, 0.1], [0.34, 1.2], [0.3, 1.3]], 10, [3.25, SAFE.y, SAFE.z + 0.35]);
+    M.lathe([[2.95, 0.02, W_.dim], [2.6, 0.01, W_.cave], [1.9, 0, W_.hot], [0.01, 0, W_.hot]], some(28, 0.75), [0, SAFE.y, SAFE.z - 0.1], [0, 0, 1], { shut: [0, 0] });
+  });
+  // The door, its middle at the origin, facing +z; the lock in it takes the key and turns with it.
+  const keyhole = [...HALF.map(([x, y]) => [x * 1.07, y * 1.05]).reverse(), ...HALF.map(([x, y]) => [-x * 1.07, y * 1.05])];
+  const DOOR = made(M => { const n = some(32, 0.75); M.lathe([[2.9, -0.8, W_.dim], [2.9, 0.05, W_.vault], [2.72, 0.22, W_.vault], [2.25, 0.22, W_.dim], [2.2, 0.1, W_.dim], [1.78, 0.1, W_.vault]], n, O3, [0, 0, 1], { shut: [1, 0] }); for (let i = 0; i < 24; i++) { const a = i / 24 * tau, l = i % 6 ? 0.28 : 0.5; if (i % 3 === 0) { M.use(M_.steel); M.tube([[cos(a) * 1.2, sin(a) * 1.2, -0.95], [cos(a) * 2.7, sin(a) * 2.7, -0.95]], 0.14, 6); } M.use(i % 6 ? M_.silver : W_.hair); M.put(mesh(q => { q.use(i % 6 ? M_.silver : W_.hair); q.box(-0.045, 2.22 - l, 0.08, 0.045, 2.22, 0.17); }), O3, spin(2, a)); } });
+  const LOCK = made(M => { const n = some(32, 0.75); M.lathe([[1.74, -0.1, W_.hair], [1.74, 0.34, W_.hair], [1.6, 0.44, W_.vault], [1.56, 0.4, W_.vault], [0.02, 0.4, W_.vault]], n, O3, [0, 0, 1], { shut: [0, 1] }); const I = new Mesh(); I.use(W_.pit); I.plate(keyhole.map(([x, y]) => [x * KEYK, y * KEYK]), -0.42, -0.36, { back: false }); I.use(W_.hair); const E = keyhole.map(([x, y]) => [x * KEYK, y * KEYK, -0.43]); I.tube([...E, E[0]], 0.05, 5); I.use(M_.silver); I.box(-0.03, -0.95 * KEYK, -0.44, 0.03, 1.0 * KEYK, -0.4, 'b'); M.put(I, O3, spin(1, PI)); M.use(M_.silver); for (const a of [0.3, 2.84, 3.44, 5.98]) M.ball([cos(a) * 1.5, sin(a) * 1.5, 0.42], 0.11, 6); });
+  const HEADW = made(M => {
+    const n = some(20, 0.7), R = (y, a, b, z, m) => ({ c: [0, y, z], a: [0, 0, b], b: [a, 0, 0], m }); M.skin([R(-1.2, 3.5, 3.2, -0.1, W_.hide), R(0.2, 3.5, 3.3, 0.1, W_.hide), R(1.8, 3.2, 3.1, 0.2, W_.hide), R(3.4, 2.7, 2.6, 0, W_.hide), R(4.6, 1.8, 1.8, -0.2, W_.hide), R(5.2, 0.6, 0.6, -0.2, W_.hide)], n, { shut: [1, 1] });
+    M.use(W_.pad); for (const q of [1, -1]) M.ball([1.25 * q, 0.55, 2.9], 1.55, some(14, 0.8), [1.1, 0.88, 0.85]); M.use(W_.nose); M.ball([0, 1.75, 3.9], 0.62, 10, [1.35, 0.8, 0.8]); for (const q of [1, -1]) for (const [a, b] of [[0.8, 0.9], [1.5, 1.1], [1.1, 0.4], [1.9, 0.5]]) M.ball([a * q, b, 4.15 - (a - 1.2) ** 2 * 0.5], 0.09, 4);
+    for (const q of [1, -1]) { M.use(W_.ivory); M.tube([[1.0 * q, -0.3, 3.3], [1.15 * q, -1.7, 3.75], [1.12 * q, -3.0, 3.7], [1.0 * q, -4.0, 3.4]], [0.5, 0.44, 0.33, 0.2], 9); M.use(W_.hair); M.tube([[1.13 * q, -2.75, 3.71], [1.05 * q, -3.65, 3.54], [0.99 * q, -4.25, 3.35]], [0.4, 0.3, 0.05], 9); // capped in gold
+      M.use(W_.eye); M.ball([1.5 * q, 2.75, 2.55], 0.42, 10); M.use(W_.lid); M.ball([1.5 * q, 2.98, 2.5], 0.5, 10, [1.15, 0.72, 1]); M.use(W_.nose); M.tube([[0.8 * q, 3.45, 2.85], [1.6 * q, 3.95, 2.45], [2.4 * q, 3.7, 1.8]], [0.16, 0.24, 0.07], 6);
+      M.use(W_.nose); M.tube([[0.15 * q, 1.15, 4.2], [1.3 * q, 0.75, 4.55], [2.7 * q, 0.5, 4.1], [3.8 * q, 1.0, 3.5], [4.1 * q, 1.9, 3.3], [3.5 * q, 2.15, 3.45]], [0.14, 0.27, 0.24, 0.18, 0.12, 0.04], 7); } // the moustache, waxed
+    M.use(W_.hair); M.lathe([[0.62, -0.08], [0.72, 0], [0.62, 0.08]], 16, [1.5, 2.75, 3.0], [0.1, 0, 1], { shut: [0, 0] }); M.tube([[2.1, 2.5, 2.95], [2.9, 1.4, 2.9], [3.3, -0.6, 2.6]], 0.05, 4);
+    // the pompadour: a great golden wave, rolled over the brow
+    const P = [[0, 4.3, -2.9, 2.0, 0.8], [0, 5.5, -1.8, 2.9, 1.5], [0, 6.3, 0, 3.3, 1.9], [0, 6.5, 1.9, 3.2, 1.8], [0, 5.9, 3.4, 2.8, 1.35], [0, 4.95, 3.8, 2.3, 0.85], [0, 4.55, 3.3, 1.6, 0.4]], T3 = P.map((p, i) => norm(sub(P[min(6, i + 1)], P[max(0, i - 1)]))); M.skin(P.map((p, i) => ({ c: [0, p[1], p[2]], a: [-p[3], 0, 0], b: cross(T3[i], [-1, 0, 0]).map(v => v * p[4]) })), some(18, 0.7), { shut: [1, 1] }); for (const x of [-1.7, -0.85, 0, 0.85, 1.7]) M.tube(P.slice(1, 6).map((p, i) => add([x * p[3] / 3.2, p[1], p[2]], cross(T3[i + 1], [-1, 0, 0]), p[4] * sqrt(1 - (x / 3.2) ** 2) * 0.99)), [0.05, 0.16, 0.18, 0.15, 0.05], 5);
+  });
+  const bossM = new Mesh(1600, 3000), RING_ = made(M => M.lathe([[0.155, -0.05], [0.19, 0], [0.155, 0.05], [0.12, 0], [0.155, -0.05]], 10, O3, [0, 0, 1], { shut: [0, 0] }));
+  // o: { at, yaw, hip: how high, lean, tip, head: [yaw, nod, tilt], feet, hands: [left, right] as people have them, open: the door, turn: the lock, key: [left half in, right half in] }
+  function boss({ at = O3, yaw = 0, hip = 7.4, sway = [0, 0], lean = 0, tip = 0, twist = 0, head = [0, 0, 0], feet = [[3, 0, 0.4], [-3, 0, 0.4]], hands = [], open: op = 0, turn = 0, key = null, s = 1, dim = 1, shadow = null, inside = null, shadeOnly = false, stiff = 0 } = {}) {
+    const B = spin(1, yaw), S = mul(B, mul(spin(0, lean), mul(spin(2, tip), spin(1, twist))));
+    // he too is only as long as he is: what is too far off or too low for him, he bends down and over for
+    const want = hands.map((h, k) => h && handAt({ kind: 'boss', side: k ? -1 : 1, s: 2.9, ...h }).o); if (!stiff) for (let i = 0; i < 4; i++) want.forEach((w, k) => { if (!w) return; const v = sub(w, add([sway[0], hip, sway[1]], back(B, app(S, [k ? -5 : 5, 7.3, -0.2])))), ex = hypot(...v) - 11.45; if (ex > 0) { const d = norm(v), m = ex * 0.5; sway = [sway[0] + d[0] * m, sway[1] + d[2] * m]; hip = max(5.4, hip + d[1] * m); } });
+    const wat = q => add(at, app(B, q), s), C0 = wat([sway[0], hip, sway[1]]), up = q => add(C0, app(S, q), s), n = some(12, 0.8), all = [];
+    const one = (M, o, R, k = s) => { all.push([M, { o, R, s: k }]); if (!shadeOnly) put(M, { o, R, s: k, dim }); };
+    one(BODY(), C0, S); const H0 = up([0, 10.9, 0.3]), HR = mul(S, turn3(head[1], head[0], head[2] || 0)); one(HEADW(), H0, HR, s * 1.12);
+    const hinge = [2.95, SAFE.y, SAFE.z - 0.1], DR = spin(1, op * 2.0), dp = q => up(add(hinge, app(DR, add(q, [-2.95, 0, 0.1])))), SD = mul(S, DR); one(DOOR(), dp(O3), SD); const LR1 = mul(SD, spin(2, turn)); one(LOCK(), dp(O3), LR1);
+    if (key) [KEYL, KEYR].forEach((m, k) => { const u = key[k]; if (u == null) return; const q = app(spin(2, turn), [(k ? -1 : 1) * u * 2.2, 0, 0.47 + u * 1.2]); one(m(), dp(q), mul(LR1, spin(1, PI)), s * KEYK); });
+    const M = bossM.clear(), loc = q => q;
+    for (const k of [0, 1]) { const q = k ? -1 : 1, top = [sway[0] + 2.6 * q, hip - 3.2, sway[1]], ft = feet[k], an = [ft[0], ft[1] + 1.2, ft[2]], [kn, en] = bendy(top, an, 2.6, 2.6, [0.3 * q, 0, 1]); M.use(W_.trous); M.tube([top, kn, en], [2.3, 1.75, 1.35], n, { up: [1, 0, 0.1] }); M.use(W_.shirt); M.skin([[0.3, 1.4], [-0.5, 1.5]].map(([y, r]) => ({ c: add(en, [0, y, 0.1]), a: [r, 0, 0], b: [0, 0, r] })), n); M.use(W_.nose); M.skin([[-1.3, 0.9, 0.5], [-0.9, 1.25, 1.0], [1.2, 1.3, 1.0], [2.6, 1.1, 0.7], [3.3, 0.6, 0.35]].map(([z, a, b]) => ({ c: add(en, [0, b - 1.2, z]), a: [a, 0, 0], b: [0, b, 0] })), n, { shut: [1, 1] }); }
+    const upL = q => add([sway[0], hip, sway[1]], back(B, app(S, q))), wr = []; hands.forEach((h, k) => { if (!h) return; const q = k ? -1 : 1, sh = upL([5.0 * q, 7.3, -0.2]), H1 = handAt({ kind: 'boss', side: q, s: 2.9, ...h }), [el, end] = bendy(sh, H1.o, 5.9, 5.7, h.elbow || [0.9 * q, -0.7, -0.5]); M.use(W_.jacket); limb(M, sh, el, 2.2, 1.9, 1.72, n); H1.arm = el; H1.join = 1.72 / H1.s; root.__arm?.push([clock, 'boss', k, hypot(...sub(end, H1.o))]); H1.o = end; wr.push(H1); });
+    one(M, at, B); const out = { up, dp, S, SD, LR: LR1, at, head: H0, HR, hands: [] };
+    for (const h of wr) { const q = { ...h, o: wat(h.o), R: mul(B, h.R), s: h.s * s, arm: wat(h.arm) }; q.w = v => add(q.o, app(q.R, [v[0] * q.side * q.s, v[1] * q.s, v[2] * q.s])); if (!shadeOnly) { drawHand(q, { dim }); for (const f of [1, 2]) { const J = finger(f, q.g), c = add(J.P[0], J.D[0], 0.2); put(RING_(), { o: q.w(c), R: mul(q.R, frame([J.D[0][0] * q.side, J.D[0][1], J.D[0][2]], [J.N[0][0] * q.side, J.N[0][1], J.N[0][2]])), s: q.s, swap: GOLDS }); } } out.hands.push(q); }
+    out.keys = [0, 1].map(k => { const u = key?.[k] ?? 0, q = app(spin(2, turn), [(k ? -1 : 1) * u * 2.2, 0, 0.47 + u * 1.2]); return { o: dp(q), R: mul(LR1, spin(1, PI)) }; });
+    if (shadow) { newShadow(); for (const [m, p] of all) shade(m, p, ...shadow); } return out;
+  }
+  const GOLDS = new Map();
+  // What is in the safe: the four gold plates of the robot's chest.
+  const PLATES = [[[-24, 345], [-4, 345], [-5, 339], [-23, 339]], [[4, 345], [24, 345], [23, 339], [5, 339]], [[-32, 389], [-24, 389], [-25, 369], [-30, 375]], [[24, 389], [32, 389], [30, 375], [25, 369]]].map(p => { const c = p.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4], [0, 0]); return { c, m: made(M => { M.use(W_.hair); M.plate(p.map(([x, y]) => [x - c[0], y - c[1]]).reverse(), -2.5, 2.5, { bevel: 1, side: W_.hair }); }) }; });
+  // The bay's own robot, told to this painter: its faces, their colours, and which way they look.
+  const ROBOT = lazy(() => { const R = model.robot(38), L = model.robotLook(), ms = new Map(), of = k => { const m = typeof k === 'string' ? L[k] : k; if (!ms.has(m)) ms.set(m, m.emit ? lit(m.col || '#7fe0a0', 1.4) : /^(frame|steel|gold)$/.test(k) ? metal(m.col, 1) : gloss(m.col, 0.5)); return ms.get(m); }, out = []; let M = new Mesh(6000, 9000); const F = R.F.map(f => [of(f.m), f]).sort((a, b) => [...ms.values()].indexOf(a[0]) - [...ms.values()].indexOf(b[0])); for (const [m, f] of F) { if (M.n > 9000) { out.push(M); M = new Mesh(6000, 9000); } M.use(m); const p = f.v.map(i => R.V[i]); M.flat(p[0].length ? p : p); } out.push(M); return out; });
+
+  // ---- Things people hold. Each is made upright (y) around the spot where a hand closes on it. ----
+  // What a hand closes on: o the middle of its grip for something r thick, R with y toward the thumb and z along the fingers.
+  const held = (h, r = 0.2, along = 0) => { const o = h.w([along, -(0.24 + r / h.s), 0.6]), up = app(h.R, [h.side, 0, 0]), z = app(h.R, [0, 0, 1]), x = cross(up, z); return { o, R: [x[0], up[0], z[0], x[1], up[1], z[1], x[2], up[2], z[2]] }; };
+  const pinched = h => { const q = pinchAt(h.g), o = h.w(q), up = app(h.R, [0, 0, 1]), z = app(h.R, [0, 1, 0]), x = cross(up, z); return { o, R: [x[0], up[0], z[0], x[1], up[1], z[1], x[2], up[2], z[2]] }; };
+  const P_ = { brass: metal('#d8a03c', 1), copper: metal('#c87a48', 1), tin: metal('#b9c2cc', 1), enamel: gloss('#2c5a9c', 1), rope: mat('#b08a56'), ropeD: mat('#7c5c34'), wax: satin('#f2e4c6', 0.8), flame: lit('#ffd27a', 2), ember: lit('#ff8a30', 1.4), glass: lit('#ffb95a', 1.2), cold: lit('#e4eeff', 1.4), rubber: gloss('#7a1c28', 0.8), coffee: gloss('#3a1c0e', 1), oil: gloss('#d89a2a', 1.5), paper: mat('#efe8d4'), pale: mat('#dfe8f2'), stone: mat('#8f8c96'), black: gloss('#15161c', 0.8), cheese: satin('#f2b532', 0.5), fur: velvet('#8d7f7c', 1), pink: mat('#d98c90'), glassB: gloss('#4a6a86', 1.6) };
+  const LANTERN = made(M => { M.use(P_.brass); M.lathe([[1.0, -1.5], [1.05, -1.2], [0.8, -1.1], [0.7, -0.95]], 14); M.use(P_.glass); M.lathe([[0.66, -0.95], [0.82, -0.4], [0.82, 0.1], [0.62, 0.6]], 12, O3, [0, 1, 0], { shut: [0, 0] }); M.use(P_.brass); M.lathe([[0.72, 0.6], [0.78, 0.7], [0.4, 1.05], [0.44, 1.2], [0.16, 1.4]], 14); for (const a of [0.4, 1.97, 3.54, 5.1]) M.tube([[cos(a) * 0.9, -1.1, sin(a) * 0.9], [cos(a) * 0.98, -0.2, sin(a) * 0.98], [cos(a) * 0.7, 0.72, sin(a) * 0.7]], 0.05, 5); M.tube([[0.8, 0.5, 0], [1.05, 1.4, 0], [0.5, 2.35, 0], [0, 2.5, 0], [-0.5, 2.35, 0], [-1.05, 1.4, 0], [-0.8, 0.5, 0]], 0.07, 6, { up: [0, 0, 1] }); });
+  const OILCAN = made(M => { M.use(P_.copper); M.lathe([[0.95, -1.3], [1.0, -1.2], [0.98, -0.2], [0.35, 0.75], [0.3, 1.1], [0.42, 1.15], [0.4, 1.3]], 16); M.tube([[0, -0.3, 0.9], [0, 0.6, 1.7], [0, 1.5, 2.6], [0, 1.75, 3.1]], [0.2, 0.14, 0.09, 0.07], 8); });
+  const FLASK = made(M => { M.use(P_.enamel); M.lathe([[0.72, -2.1, P_.tin], [0.8, -2.0, P_.tin], [0.8, -1.6, P_.enamel], [0.8, 1.0, P_.tin], [0.8, 1.2, P_.tin], [0.52, 1.6, P_.tin], [0.52, 1.95, P_.tin], [0.44, 1.95, P_.black], [0.4, 1.6, P_.black]], 16); });
+  const CUP = made(M => { M.use(P_.tin); M.lathe([[0.62, -0.7], [0.74, -0.65], [0.84, 0.75], [0.76, 0.75], [0.7, 0.35]], 16, O3, [0, 1, 0], { shut: [1, 0] }); M.tube([[0, 0.45, -0.8], [0, 0.5, -1.35], [0, -0.1, -1.45], [0, -0.45, -0.74]], 0.09, 6, { up: [1, 0, 0] }); });
+  const CANDLE = made(M => { M.use(P_.brass); M.lathe([[1.5, 0], [1.55, 0.12], [1.2, 0.2], [0.3, 0.35], [0.2, 0.9], [0.42, 1.2], [0.2, 1.5], [0.24, 2.2], [0.7, 2.4], [0.62, 2.6], [0.36, 2.62]], 16); M.use(P_.wax); M.lathe([[0.34, 2.6], [0.36, 4.1], [0.3, 4.25], [0.08, 4.2]], 10); M.tube([[0.2, 4.2, 0.1], [0.36, 3.8, 0.14], [0.37, 3.3, 0.14]], [0.06, 0.1, 0.03], 5); M.use(P_.black); M.tube([[0, 4.15, 0], [0.03, 4.45, 0]], 0.03, 4); }), FLAME = made(M => { M.use(P_.flame); M.lathe([[0.02, 0], [0.19, 0.22], [0.15, 0.55], [0.01, 1.05]], 8); });
+  const DESKLAMP = made(M => { M.use(P_.black); M.lathe([[1.4, 0], [1.4, 0.25], [1.1, 0.4], [0.2, 0.45]], 18); M.tube([[0, 0.4, 0], [0, 3, 0.5], [0, 5.2, -0.1], [0, 5.8, -1.3]], 0.13, 8); M.lathe([[0.25, 0.3, P_.enamel], [0.5, 0, P_.enamel], [1.5, -1.2, P_.enamel], [1.42, -1.22, P_.cold], [0.4, -0.2, P_.cold]], 18, [0, 5.9, -1.6], [0, 1, 0.35], { shut: [1, 0] }); M.use(M_.silver); M.lathe([[0.2, 0], [0.2, 0.18], [0.12, 0.22]], 8, [0.75, 0.38, -0.4]); });
+  const HOOK = made(M => { M.use(M_.steel); M.lathe([[0.14, -0.1], [0.2, 0.1], [0.14, 1.5], [0.2, 1.6], [0.1, 1.75]], 8, [0, -1.7, 0]); for (let i = 0; i < 3; i++) { const a = i * tau / 3, q = (r, y) => [cos(a) * r, y, sin(a) * r]; M.tube([q(0.05, -1.55), q(0.5, -1.95), q(1.0, -1.7), q(1.15, -1.1), q(1.05, -0.85)], [0.13, 0.13, 0.12, 0.09, 0.02], 7); } M.lathe([[0.2, -0.05], [0.26, 0], [0.2, 0.05], [0.14, 0], [0.2, -0.05]], 10, [0, 0.16, 0], [1, 0, 0], { shut: [0, 0] }); });
+  // Handcuffs: one ring with its jaw open by `a`. The ring's middle is the origin, its hinge at the top.
+  const cuffs = new Map(), cuff = a => { const k = round(a * 12); if (!cuffs.has(k)) cuffs.set(k, mesh(M => { const arc = (a0, a1, m, off = 0) => { M.use(m); M.skin(list(some(13) + 1, i => { const t = lerp(a0, a1, i / some(13)), c = cos(t), s = sin(t); return { c: [c * 0.72 + off, s * 0.72, 0], a: [0, 0, 0.13], b: [c * 0.1, s * 0.1, 0] }; }), 6, { shut: [1, 1], sq: 0.6 }); }; arc(-PI / 2 - 0.25, PI / 2, M_.silver); const J = new Mesh(); J.use(M_.silver); J.skin(list(some(13) + 1, i => { const t = lerp(0, PI + 0.1, i / some(13)), c = sin(t), s = cos(t); return { c: [-c * 0.72, s * 0.72 - 0.72, 0.02], a: [-c * 0.085, s * 0.085, 0], b: [0, 0, 0.09] }; }), 6, { shut: [1, 1], sq: 0.6 }); M.put(J, [0, 0.72, 0], spin(2, -k / 12)); M.use(M_.steel); M.ball([0, 0.72, 0], 0.2, 8, [1, 1, 0.9]); M.box(0.15, -1.0, -0.2, 0.75, -0.42, 0.2); M.use(M_.silver); M.lathe([[0.1, -0.05], [0.16, 0], [0.1, 0.05]], 8, [0.8, -0.95, 0]); })); return cuffs.get(k); };
+  const LINKS = new Mesh(200, 400), chain = (a, b, n = 4, sag = 0.3) => { const M = LINKS.clear(); M.use(M_.steel); for (let i = 0; i < n; i++) { const f = u => add(mid(a, b, u), [0, -sag * 4 * u * (1 - u), 0]), p = f((i + 0.1) / n), q = f((i + 0.95) / n), d = norm(sub(q, p)), s = norm(cross(d, i % 2 ? [0, 1, 0.1] : [1, 0.1, 0])), h = 0.13; M.tube([p, add(mid(p, q, 0.25), s, h), add(mid(p, q, 0.75), s, h), q, add(mid(p, q, 0.75), s, -h), add(mid(p, q, 0.25), s, -h), p], 0.055, 4); } put(M); };
+  const ROPE = new Mesh(600, 1200); function rope(ps, r = 0.14, o = {}) { const M = ROPE.clear(), R = route(ps.map((p, i) => [i, p])), n = (ps.length - 1) * some(6), pts = list(n + 1, i => R(i / n * (ps.length - 1))); M.use(P_.rope); M.tube(pts, r, 6, { mats: pts.map((_, i) => i % 2 ? P_.ropeD : P_.rope) }); put(M, o); return M; }
+  const SUCKER = made(M => { M.use(P_.rubber); M.lathe([[1.0, 0], [1.02, 0.1], [0.7, 0.45], [0.3, 0.6], [0.28, 0.85]], 18); M.use(M_.steel); M.lathe([[0.2, 0.8], [0.2, 1.1]], 8); M.tube([[-0.9, 1.25, 0], [-0.5, 1.15, 0], [0.5, 1.15, 0], [0.9, 1.25, 0]], 0.17, 8, { up: [0, 1, 0] }); });
+  const WHISTLE = made(M => { M.use(M_.silver); M.lathe([[0.4, -0.25], [0.44, -0.2], [0.44, 0.2], [0.4, 0.25]], 16, O3, [1, 0, 0]); M.box(-0.22, 0.12, 0, 0.22, 0.42, 1.1); M.use(M_.ink); M.box(-0.15, 0.4, 0.22, 0.15, 0.44, 0.42); M.use(M_.silver); M.lathe([[0.08, -0.04], [0.14, 0], [0.08, 0.04]], 8, [0, -0.1, -0.52], [1, 0, 0]); });
+  const TORCH = made(M => { M.use(P_.black); M.lathe([[0.2, -1.6], [0.32, -1.55], [0.32, 0.9], [0.56, 1.5], [0.6, 1.9]], 14, O3, [0, 1, 0], { shut: [1, 0] }); M.use(M_.silver); M.lathe([[0.62, 1.86], [0.62, 2.0], [0.5, 2.0]], 14, O3, [0, 1, 0], { shut: [0, 0] }); M.use(P_.cold); M.lathe([[0.55, 1.93], [0.01, 1.96]], 14, O3, [0, 1, 0], { shut: [0, 0] }); });
+  const MOUSE = made(M => { M.use(P_.fur); M.ball([0, 0.55, 0], 0.55, 10, [0.85, 0.9, 1.35]); M.ball([0, 0.62, 0.85], 0.36, 8, [0.85, 0.85, 1.2]); for (const q of [1, -1]) { M.use(P_.pink); M.ball([0.27 * q, 0.98, 0.72], 0.24, 8, [1, 1, 0.3]); M.use(M_.ink); M.ball([0.2 * q, 0.74, 1.12], 0.07, 5); } M.use(P_.pink); M.ball([0, 0.6, 1.3], 0.07, 5); M.tube([[0, 0.4, -0.65], [0.3, 0.2, -1.2], [-0.1, 0.25, -1.7], [0.2, 0.5, -2.2]], [0.08, 0.06, 0.05, 0.02], 5); M.use(P_.cheese); M.flat([[0, 0.35, 1.3], [0.4, 0.35, 1.8], [0.4, 0.75, 1.8], [0, 0.75, 1.3]]); M.flat([[-0.4, 0.35, 1.8], [0, 0.35, 1.3], [0, 0.75, 1.3], [-0.4, 0.75, 1.8]]); M.flat([[0, 0.75, 1.3], [0.4, 0.75, 1.8], [-0.4, 0.75, 1.8]]); });
+  const COMB = made(M => { M.use(W_.ivory); M.box(-2, 0.1, -0.1, 2, 0.6, 0.1); for (let i = 0; i < 12; i++) M.box(-1.9 + i * 0.33, -0.7, -0.07, -1.75 + i * 0.33, 0.1, 0.07); });
+
+  // ---- The plan of the house, the same on both tables: two galleries with one wall between them, and him. ----
+  const PLAN = { w: 11, h: 7.4, key: [2.95, 0.1] }, planTex = (bg, ink, red, old) => texture(256, 256, (g, w) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, w); if (old) for (let i = 0; i < 26; i++) { g.fillStyle = rgba('#7a4a1c', 0.05); g.beginPath(); g.arc(noise(i) * w, noise(i + 40) * w, 10 + noise(i + 9) * 40, 0, tau); g.fill(); } else { g.strokeStyle = rgba(ink, 0.16); g.lineWidth = 1; for (let i = 0; i < w; i += 12.8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, w); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } }
+    const ux = w / PLAN.w, uy = w / PLAN.h; g.save(); g.scale(ux, uy); g.translate(PLAN.w / 2, PLAN.h / 2); g.strokeStyle = ink; g.lineWidth = 0.09; const L = (...p) => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+    g.strokeRect(-4.9, -3, 4.9, 6); L([-4.9, -1.7], [0, -1.7]); L([-4.9, 1.7], [0, 1.7]); for (const x of [-3.9, -2.6, -1.3]) { L([x, -3], [x, -1.7]); L([x, 3], [x, 1.7]); } g.lineWidth = 0.05; for (let x = -4.6; x < -0.2; x += 0.55) for (const y of [-0.9, 0.9]) { g.strokeRect(x, y - 0.1, 0.3, 0.2); } g.fillStyle = '#9aa4b4'; g.fillRect(-4.1, -0.16, 3.5, 0.32); g.strokeStyle = ink; g.lineWidth = 0.07; g.strokeRect(-4.1, -0.16, 3.5, 0.32);
+    g.setLineDash([0.22, 0.16]); g.strokeStyle = red; g.lineWidth = 0.1; const yy = old ? -0.9 : 0.9; g.beginPath(); g.moveTo(-5.4, yy * 1.3); g.lineTo(-4.2, yy); g.lineTo(-0.7, yy); g.stroke(); g.setLineDash([]); L([-0.9, yy - 0.2], [-0.5, yy + 0.2]); L([-0.9, yy + 0.2], [-0.5, yy - 0.2]);
+    const [kx, ky] = [PLAN.key[0], -PLAN.key[1]]; g.strokeStyle = ink; g.lineWidth = 0.1; for (const r of [2.3, 2.05, 1.5]) { g.beginPath(); g.arc(kx, ky, r, 0, tau); g.stroke(); } g.lineWidth = 0.06; for (let i = 0; i < 36; i++) { const a = i / 36 * tau; L([kx + cos(a) * 2.05, ky + sin(a) * 2.05], [kx + cos(a) * (i % 9 ? 1.85 : 1.65), ky + sin(a) * (i % 9 ? 1.85 : 1.65)]); }
+    const k = 1.12, key = [...HALF.map(([x, y]) => [x, y]), ...HALF.slice().reverse().map(([x, y]) => [-x, y])]; g.fillStyle = rgba(ink, 0.22); g.beginPath(); key.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](kx + x * k, ky - y * k)); g.closePath(); g.fill(); g.strokeStyle = red; g.lineWidth = 0.09; g.stroke(); L([kx, ky - 1.03 * k], [kx, ky + 1.0 * k]);
+    g.save(); g.translate(kx, ky - 2.75); g.scale(0.5, 0.5); g.strokeStyle = ink; g.lineWidth = 0.14; g.beginPath(); g.ellipse(0, 0, 0.9, 0.75, 0, PI, tau); g.stroke(); L([-0.35, 0.1], [-0.3, 0.9]); L([0.35, 0.1], [0.3, 0.9]); g.beginPath(); g.moveTo(-1.3, -0.3); g.quadraticCurveTo(-0.5, 0.3, 0, 0); g.quadraticCurveTo(0.5, 0.3, 1.3, -0.3); g.stroke(); g.restore(); g.restore();
+  });
+  const DESK = lazy(() => [0, 1].map(s => ({ top: mesh(M => { M.use(mat('#ffffff', { tex: panels(...(s ? ['#55606e', '#39424e', '#7d8a9a'] : ['#6e3c1e', '#40200f', '#9c6434'])) })); M.sheet([28, 0, -12], [-56, 0, 0], [0, 0, 24], 28, 12, 6, 0.7, 0, 0.2); }), plan: mat('#ffffff', { tex: s ? planTex('#cfdcea', '#1c3c78', '#1c3c78', 0) : planTex('#e6cf9c', '#4a2412', '#a01e34', 1) }), roll: s ? P_.pale : P_.paper })));
+  const SHEET = new Mesh(300, 600); function plan(s, u) { const w = PLAN.w * u / 2, D = DESK()[s], M = SHEET.clear(); M.use(D.plan); const nu = 8; for (let j = 0; j <= 4; j++) for (let i = 0; i <= nu; i++) { const x = w - 2 * w * i / nu; M.v(x, 0.03 + 0.1 * unit((abs(x) - w + 0.7) / 0.7) ** 2, (j / 4 - 0.5) * PLAN.h, 0, 1, 0, 0.5 + x / PLAN.w, 1 - j / 4); } for (let j = 0; j < 4; j++) for (let i = 0; i < nu; i++) { const k = j * (nu + 1) + i; M.q(k, k + 1, k + nu + 2, k + nu + 1); } const r = 0.1 + 0.42 * sqrt(1 - u); M.use(D.roll); for (const q of [1, -1]) M.tube([[w * q, r + 0.02, -PLAN.h / 2], [w * q, r + 0.02, PLAN.h / 2]], r, 10); put(M); }
+
+  // ---- Outside: the house on its hill, and behind its roofs the robot, which only stands there and waits. ----
+  const facade = (wall, line, glass) => texture(256, 128, (g, w, h) => { g.fillStyle = wall; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = rgba(line, 0.25); g.fillRect(0, y, w, 1); } for (let f = 0; f < 2; f++) for (let i = 0; i < 9; i++) { const x = 8 + i * 28, y = 12 + f * 60; if (f && i === 4) continue; g.fillStyle = line; g.fillRect(x - 3, y - 4, 22, 46); g.fillStyle = (i * 7 + f * 3) % 4 ? '#0e1420' : glass; g.fillRect(x, y, 16, 38); g.fillStyle = line; g.fillRect(x + 7, y, 2, 38); g.fillRect(x, y + 16, 16, 2); } g.fillStyle = line; g.fillRect(0, 60, w, 5); g.fillRect(0, 0, w, 4); });
+  const HOUSE = made(M => {
+    const wall = mat('#ffffff', { tex: facade('#6c6478', '#b0a8ba', '#ffc86a') }), roof = gloss('#3a3550', 0.5), trim = mat('#a8a0b4'), W2 = 110, D = 70; M.use(wall); M.sheet([W2, 0, -D], [-2 * W2, 0, 0], [0, 100, 0], 12, 6); M.use(mat('#4c4658')); M.flat([[W2, 0, D], [W2, 0, -D], [W2, 100, -D], [W2, 100, D]]); M.flat([[-W2, 0, -D], [-W2, 0, D], [-W2, 100, D], [-W2, 100, -D]]);
+    M.use(trim); M.box(-W2 - 5, 98, -D - 5, W2 + 5, 105, D + 5); const r = (x, z, y) => [x, y, z]; M.use(roof); const a = [-W2 - 3, W2 + 3], b = [-D - 3, D + 3], c = [-W2 + 22, W2 - 22], d = [-D + 26, D - 26], y0 = 105, y1 = 150; M.sheet([a[1], y0, b[0]], [a[0] - a[1], 0, 0], [0, y1 - y0, d[0] - b[0]], 8, 2); M.flat([r(a[0], b[0], y0), r(a[0], b[1], y0), r(c[0], d[1], y1), r(c[0], d[0], y1)]); M.flat([r(a[1], b[1], y0), r(a[1], b[0], y0), r(c[1], d[0], y1), r(c[1], d[1], y1)]); M.use(mat('#45405a')); M.sheet([c[1], y1, d[0]], [c[0] - c[1], 0, 0], [0, 0, d[1] - d[0]], 6, 3);
+    for (const x of [-70, 70]) { M.use(trim); M.box(x - 9, 140, -8, x + 9, 176, 8); M.box(x - 11, 174, -10, x + 11, 179, 10); } for (const x of [-56, 56]) { M.use(trim); M.box(x - 10, 104, -D - 1, x + 10, 130, -30); M.use(lit('#ffcf78', 1)); M.flat([[x + 6, 108, -D - 1.3], [x - 6, 108, -D - 1.3], [x - 6, 125, -D - 1.3], [x + 6, 125, -D - 1.3]]); M.use(roof); M.flat([[x + 12, 129, -D - 3], [x - 12, 129, -D - 3], [x, 143, -D - 3]]); M.flat([[x + 12, 129, -D - 3], [x, 143, -D - 3], [x, 143, -20], [x + 12, 129, -20]]); M.flat([[x - 12, 129, -20], [x, 143, -20], [x, 143, -D - 3], [x - 12, 129, -D - 3]]); }
+    M.use(trim); for (const x of [-17, 17]) M.lathe([[3.4, 0], [3.4, 3], [2.6, 4], [2.3, 42], [3.3, 44], [3.3, 47]], 10, [x, 6, -D - 14]); M.box(-24, 53, -D - 20, 24, 59, -D); M.flat([[24, 59, -D - 20], [-24, 59, -D - 20], [0, 74, -D - 20]]); for (let i = 0; i < 4; i++) M.box(-26 - i * 2, 0, -D - 22 - i * 5, 26 + i * 2, 6 - i * 1.5, -D); M.use(mat('#3c2018')); M.flat([[9, 6, -D - 0.6], [-9, 6, -D - 0.6], [-9, 36, -D - 0.6], [9, 36, -D - 0.6]]); M.use(P_.brass); M.ball([3, 20, -D - 1], 1.2, 8);
+    // the skylight on top, lit from inside
+    M.use(lit('#ffb35a', 0.9)); const S = [[-22, 151, -26], [22, 151, -26], [22, 151, 14], [-22, 151, 14]], t = [0, 168, -6]; S.forEach((p, i) => M.flat([S[(i + 1) % 4], p, t])); M.use(trim); S.forEach((p, i) => { M.tube([p, t], 0.9, 4); M.tube([p, S[(i + 1) % 4]], 0.9, 4); M.tube([mid(p, S[(i + 1) % 4], 0.5), t], 0.6, 4); });
+  });
+  const GROUND = made(M => { M.use(mat('#2c3a38')); M.sheet([700, 0, -420], [-1400, 0, 0], [0, 0, 900], 14, 9); M.use(mat('#8d8894')); M.sheet([14, 0.3, -420], [-28, 0, 0], [0, 0, 330], 2, 12); for (let i = 0; i < 26; i++) { const q = i % 2 ? 1 : -1, x = q * (36 + 90 * noise(i) + (i > 15 ? 60 : 0)), z = -400 + i * 13, h = 26 + 30 * noise(i + 5); M.use(velvet(i % 3 ? '#1e3a30' : '#27463a', 0.7)); M.lathe([[1, 0], [h * 0.26, h * 0.1], [h * 0.2, h * 0.55], [0.5, h]], 8, [x, 0, z]); } });
+  const CITY = made(M => { const win = mat('#ffffff', { tex: texture(64, 64, (g, w) => { g.fillStyle = '#20242e'; g.fillRect(0, 0, w, w); for (let i = 0; i < 64; i++) { g.fillStyle = noise(i * 3) > 0.52 ? '#ffd48a' : '#121620'; g.fillRect((i % 8) * 8 + 2, (i >> 3) * 8 + 2, 4, 5); } }), glow: 0.35 }); for (let i = 0; i < 46; i++) { const x = -900 + i * 40 + 14 * noise(i), h = 60 + 150 * noise(i + 3) * (abs(x) < 190 ? 0.6 : 1), z = 480 + 130 * noise(i + 7), w = 24 + 16 * noise(i + 11); M.use(win); M.sheet([x + w, -60, z], [-2 * w, 0, 0], [0, h + 60, 0], 1, 1, 1, h / 60); M.use(mat('#1c2030')); M.flat([[x + w, h, z], [x - w, h, z], [x - w, h, z + 40], [x + w, h, z + 40]]); } });
+  const giant = (at, s, lamps, got = 0) => { const was = LT; LT = lamps; for (const m of ROBOT()) put(m, { o: at, s, swap: null }); for (const p of PLATES) if (got) put(p.m(), { o: add(at, [p.c[0] * s, p.c[1] * s, -25 * s]), s }); LT = was; };
+  // The sky goes on the canvas behind: stars, a moon, slow cloud.
+  function sky(b, a, z, moon, T, X, Y) { const g = b.createLinearGradient(0, -Y, 0, Y); g.addColorStop(0, a); g.addColorStop(1, z); b.fillStyle = g; b.fillRect(-X - 9, -Y - 9, 2 * X + 18, 2 * Y + 18); for (let i = 0; i < 70; i++) { b.fillStyle = rgba(white, 0.25 + 0.5 * noise(i + 3)); const s = 1.5 + 2.5 * noise(i + 5); b.fillRect((noise(i) * 2 - 1) * X, (noise(i + 99) * 2 - 1.15) * Y, s, s); } if (moon) { glow(b, moon[0], moon[1], moon[2] * 4, '#cfd8ff', 0.4); disc(b, moon[0], moon[1], moon[2], '#eef0ff'); disc(b, moon[0] - moon[2] * 0.3, moon[1] + moon[2] * 0.1, moon[2] * 0.2, '#d5d9ee'); disc(b, moon[0] + moon[2] * 0.35, moon[1] - moon[2] * 0.3, moon[2] * 0.13, '#d5d9ee'); } }
+
+  // ---- The far end of the galleries: one great window across both, and the robot in it, cut in two by the wall. ----
+  const VIEW = lazy(() => { const keep = [Z, C, W, H, PL, PR, CX, CY, F, K, SX, SY, cam, LT, ST]; W = H = 512; Z = new Float32Array(W * H); C = new Uint32Array(W * H); ST = new Uint16Array(W * H); PL = new Int32Array(H); PR = new Int32Array(H).fill(W); SX = SY = 500; K = W / 1000; see(look([0, 120, -430], [0, 330, 300], 1000)); LT = { up: [0.12, 0.16, 0.34], down: [0.08, 0.08, 0.16], lamps: [] }; put(CITY(), { o: [0, -20, 0] }); giant([0, 0, 300], 1, MOONLIT); const pc1 = C; [Z, C, W, H, PL, PR, CX, CY, F, K, SX, SY, cam, LT, ST] = keep;
+    return texture(512, 512, (g, w) => { const q = g.createLinearGradient(0, 0, 0, w); q.addColorStop(0, '#141c44'); q.addColorStop(1, '#5a5a94'); g.fillStyle = q; g.fillRect(0, 0, w, w); for (let i = 0; i < 50; i++) { g.fillStyle = rgba(white, 0.7); g.fillRect(noise(i) * w, noise(i + 31) * w * 0.7, 2, 2); } g.fillStyle = '#f2f0ff'; g.beginPath(); g.arc(112, 92, 30, 0, tau); g.fill(); const I = g.getImageData(0, 0, w, w), D = new Uint32Array(I.data.buffer); for (let i = 0; i < D.length; i++) if (pc1[i]) D[i] = pc1[i]; g.putImageData(I, 0, 0); }); });
+  const MOONLIT = { up: [0.2, 0.24, 0.42], down: [0.1, 0.1, 0.2], lamps: [lamp([-500, 800, -600], '#b9ccff', 1.5, 1600), lamp([500, 200, -500], '#ff9a6a', 0.7, 900)] };
+  const WINDOW = lazy(() => mesh(M => { const z = WALL; M.use(mat('#ffffff', { tex: VIEW(), glow: 0.85 })); M.sheet([15, 2.5, z + 1.4], [-30, 0, 0], [0, 27, 0], 2, 2); const S = ST_.red(), B = ST_.blue(); for (const [m, a, b] of [[S, -WIDE, -14], [B, 14, WIDE]]) { M.use(m.paper); M.sheet([b, 0, z], [a - b, 0, 0], [0, 30, 0], 2, 5, 1, 5); } M.use(S.rail); M.box(-14, 0, z - 0.6, 14, 2.6, z + 1.2, 'b'); M.box(-14, 28.6, z - 0.4, 14, 30, z + 1.2, 'b'); M.use(M_.silver); for (const x of [-13.8, -7, 0, 7, 13.8]) M.box(x - 0.3, 2.6, z - 0.1, x + 0.3, 28.6, z + 1.2, 'b'); for (const y of [10, 19]) M.box(-14, y - 0.2, z, 14, y + 0.2, z + 1.1, 'b'); for (const q of [-1, 1]) { M.use(q < 0 ? M_.wine : M_.navy); M.skin(list(8, i => ({ c: [q * (17 - 1.2 * sin(i / 7 * PI) + (i < 2 ? 0 : 0)), 29 - i * 4.1, z - 1.1], a: [2.9 - 1.3 * sin(i / 7 * PI), 0, 0], b: [0, 0, -0.9] })).reverse(), 12, { sq: 0.8 }); } }));
+
+  // ---- Two pictures and the seam between them. s: how far the seam has turned (0 level, a quarter turn upright), d: how far it has slid toward the thieves. ----
+  const SLANT = 0.17, ACT2 = 44, ACT3 = 92, END = 135; let shines = [[], []], now2 = 0;
+  const towardA = s => [-sin(s), -cos(s)], gleam = (p, r, col, a) => { const q = proj(p); if (!q) return; const k = seen(p, 0.96); if (k > 0) shines[now2].push([q[0], q[1], min(900, r * cam.f / q[2]), col, a * k]); };
+  function split(s, d, X, Y, draw) { const n = towardA(s), m = n.map(v => -v), fit = (q, c) => { const e = abs(n[0]) * X + abs(n[1]) * Y, k = q ? (d - e) / 2 * 0.96 : (d + e) / 2 * 0.96; c.x += n[0] * k; c.y += n[1] * k; c.f *= clamp(Y / 760, 0.7, 1); return see(c); }; now2 = 0; pane(n, d); draw(0, c => fit(0, c)); now2 = 1; pane(m, -d); draw(1, c => fit(1, c)); pane(null); now2 = 0; }
+  const halfPlane = (c, n, d, L = 2600) => { const t = [-n[1], n[0]], o = [n[0] * d, n[1] * d]; c.beginPath(); c.moveTo(o[0] + t[0] * L, o[1] + t[1] * L); c.lineTo(o[0] + t[0] * L + n[0] * L, o[1] + t[1] * L + n[1] * L); c.lineTo(o[0] - t[0] * L + n[0] * L, o[1] - t[1] * L + n[1] * L); c.lineTo(o[0] - t[0] * L, o[1] - t[1] * L); c.closePath(); };
+  function lights(c, s = null, d = 0) { for (const q of [0, 1]) { if (!shines[q].length) continue; c.save(); if (s !== null) { const n = towardA(s); halfPlane(c, q ? n.map(v => -v) : n, q ? -d : d); c.clip(); } c.globalCompositeOperation = 'lighter'; for (const h of shines[q]) glow(c, ...h); c.restore(); } shines = [[], []]; }
+  function seam(c, s, d, w = 13, a = 1) { const n = towardA(s), t = [-n[1], n[0]], L = 1700; c.save(); c.globalAlpha = a; c.transform(t[0], t[1], n[0], n[1], n[0] * d, n[1] * d); c.fillStyle = rgba(black, 0.35); c.fillRect(-L, -w * 0.9, 2 * L, w * 1.8); const g = c.createLinearGradient(0, -w / 2, 0, w / 2); for (const [u, k] of [[0, '#5f6878'], [0.25, '#c9d2de'], [0.5, '#f6f9ff'], [0.7, '#aab4c3'], [1, '#e6ecf4']]) g.addColorStop(u, k); c.fillStyle = g; c.fillRect(-L, -w / 2, 2 * L, w); const q = (clock * 420) % 2600 - 1300, h = c.createLinearGradient(q - 120, 0, q + 120, 0); h.addColorStop(0, rgba(white, 0)); h.addColorStop(0.5, rgba(white, 0.85)); h.addColorStop(1, rgba(white, 0)); c.fillStyle = h; c.fillRect(q - 120, -w / 2, 240, w); c.restore(); }
+  // A hand's path: [when, where, fingers' way, palm's way, grip, elbow].
+  const trk = keys => { const R = route(keys.map(k => [k[0], [...k[1], ...k[2], ...k[3], ...k[4], ...(k[5] || keys[0][5])]])); return T => { const v = R(T); return { p: v.slice(0, 3), f: v.slice(3, 6), d: v.slice(6, 9), g: v.slice(9, 20), arm: v.slice(20, 23) }; }; };
+  // On the police's side of a table the arms come from the far end, so across the seam every move answers itself.
+  const H2 = (s, h) => { const m = v => v && [v[0], v[1], -v[2]], q = s ? { ...h, p: m(h.p), f: m(h.f), d: m(h.d), arm: m(h.arm), side: -h.side } : h; return handAt({ kind: s ? 'police' : 'thief', s: 1.5, len: 9, ...q }); };
+  const aimed = (R, dir) => { const y = [R[1], R[4], R[7]], z = norm(sub(dir, y.map(v => v * dot(dir, y)))), x = cross(y, z); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
+  const tableLight = (s, k = 1) => s ? { up: [0.09, 0.12, 0.2], down: [0.05, 0.06, 0.1], lamps: [lamp([-3.6, 5.4, 2.2], '#dbe8ff', 2.3 * k, 6.5), lamp([8, 9, -6], '#7f9fe0', 0.35, 10)] } : { up: [0.13, 0.08, 0.07], down: [0.07, 0.04, 0.03], lamps: [lamp([-4.4, 5.6, 2.8], '#ffb765', 2.6 * k, 6), lamp([8, 9, -6], '#c0455e', 0.35, 10)] };
+  const TABLE = [[0, 0, 0], [0, 1, 0]], cast = (M, pl, s) => { newShadow(); shade(M, pl, LT.lamps[0].at, ...TABLE); };
+  const dropHand = (h, s) => { drawHand(h); handShade(h, LT.lamps[0].at, ...TABLE); };
+  const FLAT = spin(0, PI / 2), KP = [PLAN.key[0], 0.15, PLAN.key[1]];
+  const BACKS = lazy(() => [0, 1].map(s => mesh(M => { M.use(mat('#ffffff', { tex: texture(256, 128, (g, w, h) => { if (s) { g.fillStyle = '#8a6a48'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = rgba(i % 2 ? '#5e4428' : '#b08c62', 0.35); g.fillRect(noise(i) * w, noise(i + 7) * h, 2, 2); } const P = list(13, i => [14 + (i % 7) * 35 + 8 * noise(i), 10 + (i > 6 ? 58 : 0) + 12 * noise(i + 3)]); P.forEach(([x, y], i) => { g.save(); g.translate(x, y); g.rotate((noise(i + 9) - 0.5) * 0.25); g.fillStyle = i % 3 ? '#e6edf5' : '#f0e2b4'; g.fillRect(0, 0, 26, 32); g.fillStyle = '#5a6a86'; if (i % 3 === 1) { g.beginPath(); g.arc(13, 12, 7, 0, tau); g.fill(); g.fillRect(4, 20, 18, 9); } else for (let k = 0; k < 5; k++) g.fillRect(4, 5 + k * 5, 12 + 8 * noise(i + k), 1.5); g.restore(); }); g.strokeStyle = '#c2243e'; g.lineWidth = 1.2; g.beginPath(); P.forEach(([x, y], i) => i % 2 ? g.lineTo(x + 13, y + 3) : g.lineTo(x + 13, y + 5)); g.stroke(); } else { g.fillStyle = '#4a2a1c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#5a3322' : '#44261a'; g.fillRect(i * 32, 0, 31, h); } g.fillStyle = '#20151a'; for (const x of [22, 96, 176]) { g.fillRect(x, 8, 56, 84); } for (let j = 0; j < 3; j++) for (let k = 0; k < 24; k++) { const c = ['#8a2038', '#b88a3a', '#3e5a46', '#6a3a5a', '#a89a7c'][(k * 3 + j) % 5], x = [22, 96, 176][j] + 3 + (k % 8) * 6.3, y = 12 + (k >> 3) * 27; g.fillStyle = c; g.fillRect(x, y + 4 * noise(k + j * 9), 5, 22 - 4 * noise(k + j * 9)); } g.fillStyle = '#7a4a2c'; for (const x of [22, 96, 176]) for (let k = 0; k < 4; k++) g.fillRect(x - 2, 6 + k * 27, 60, 3); } }) })); M.sheet([26, -6, 15], [-52, 0, 0], [0, 26, 0], 8, 5); })));
+  function furniture(s, { u = 1, flame = 1, lampk = 1 } = {}) {
+    put(BACKS()[s]);
+    put(DESK()[s].top); plan(s, u); const at = [-5.9, 0, 3.6]; if (s) { put(DESKLAMP(), { o: at, R: spin(1, -0.6), swap: lampk < 0.5 ? OFF : null }); cast(DESKLAMP(), { o: at, R: spin(1, -0.6) }); if (lampk > 0.1) gleam([-5, 5.1, 2.3], 3.4, '#9fc0ff', 0.55 * lampk); } else { put(CANDLE(), { o: at }); if (flame > 0.05) { const w = 1 + 0.06 * sin(clock * 9) + 0.04 * sin(clock * 15.3); put(FLAME(), { o: add(at, [0, 4.35, 0]), s: [flame, flame * w * 1.15, flame], R: spin(2, 0.06 * sin(clock * 4)) }); gleam(add(at, [0, 4.8, 0]), 4.4 * w, '#ff9a3a', 0.7 * flame); } }
+  }
+  const OFF = new Map([[P_.cold, mat('#39404c')]]);
+  const keyAt = (s, o, R, k = 1.12) => put(s ? KEYR() : KEYL(), { o, R, s: k }), halfMid = s => [s ? 0.46 : -0.46, 0.1, 0];
+
+  // ---- Act 1. Both want the whole key. It comes apart along its own seam, and so does the picture. ----
+  const DRAPE = made(M => { M.use(velvet('#6a4a78', 1.2)); const nu = 64, nv = 5; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const x = 21 - 42 * i / nu, a = i * 1.25, z = 4.4 + 0.55 * sin(a); M.v(x, -21 + 42 * j / nv, z, 0.9 * cos(a) * -0.6, 0, -0.8); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * (nu + 1) + i; M.q(k, k + 1, k + nu + 2, k + nu + 1); } });
+  const tugLight = s => s === 0 ? { up: [0.14, 0.08, 0.08], down: [0.07, 0.04, 0.05], lamps: [lamp([-6, 4, -7], '#ffb061', 2.3, 8)] } : s === 1 ? { up: [0.08, 0.11, 0.2], down: [0.05, 0.06, 0.1], lamps: [lamp([6, 4, -7], '#a9c6ff', 2.3, 8)] } : { up: [0.1, 0.09, 0.14], down: [0.06, 0.05, 0.08], lamps: [lamp([-7, 4, -6], '#ffb061', 2.4, 8), lamp([7, 4, -6], '#a9c6ff', 2.4, 8)] };
+  // Two hands on one key. part: how far the halves are from each other; pull: who is winning (-1 to 1).
+  function tug(T, part, pull, only = null, sh = 1) {
+    for (const s of [0, 1]) { if (only !== null && only !== s) continue; const q = s ? 1 : -1, o = [pull * 0.5 + q * part + 0.05 * sh * sin(T * 31 + s), 0.06 * sh * sin(T * 23 + s * 2), 0], tilt = 0.05 * sh * sin(T * 17), R = spin(2, tilt); put(s ? KEYR() : KEYL(), { o, R, s: 1.5 }); const g = GRIP.card, e = add(o, app(R, [q * 1.28, -0.1, 0])); drawHand(handAt({ kind: s ? 'police' : 'thief', side: s ? -1 : 1, s: 1.9, p: e, hold: pinchAt(g), f: app(R, [-q, 0.12, 0.05]), d: [0, 0.05, -1], g, arm: [q * 14, -2.5 - pull * q, 2.5], len: 12 })); }
+  }
+  function keyShot(b, c, T, X, Y) {
+    const SN = 3.9, roll = rise(T, 0.9, 3.2) * (PI / 2 - SLANT), far = lerp(10.5, 7.6, rise(T, 0, 3.7)), pull = 0.5 * sin(T * 2.3) * rise(T, 0.3, 1.2) * (1 - rise(T, 3, 3.7)), C0 = () => rolled(look([0, 0, -far], [0, 0, 0], 800), roll), part = T < SN ? 0.018 * max(0, sin(T * 9)) * rise(T, 2.6, 3.8) : 4.6 * (1 - exp(-(T - SN) * 2.4));
+    if (T < SN) { see(C0()); LT = tugLight(2); put(DRAPE()); tug(T, part, pull, null, 0.3 + rise(T, 2, 3.8)); return null; }
+    const u = rise(T, SN, SN + 0.5), n = towardA(SLANT); pane(n, 0); now2 = 0; see(C0()); LT = tugLight(0); put(DRAPE()); tug(T, part, 0, 0, 1 - u); pane(n.map(v => -v), 0); now2 = 1; see(C0()); LT = tugLight(1); put(DRAPE()); tug(T, part, 0, 1, 1 - u); pane(null);
+    return { s: SLANT, d: 0, w: 13 * min(1, (T - SN) * 6), over() { const a = (1 - go(T, SN, SN + 0.9)) * go(T, SN, SN + 0.05); if (a <= 0) return; c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 90; i++) { const an = noise(i) * tau, v = 200 + 900 * noise(i + 50), r = v * (1 - exp(-(T - SN) * 3.2)), x = cos(an) * r + n[1] * -1 * (noise(i + 9) - 0.5) * 300, y = sin(an) * r * 0.55 + 260 * (T - SN) ** 2; line2(c, x, y, x - cos(an) * 26, y - sin(an) * 14, i % 2 ? '#ffd58a' : '#cfe0ff', 5 * a, a); } c.restore(); } };
+  }
+  const line2 = (c, x0, y0, x1, y1, col, w, a = 1) => { c.strokeStyle = rgba(col, a); c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+  // Two tables. Both roll out the same plan.
+  const armL = [-6.5, 4.5, -13], armR = [6.5, 4.5, -13], dn = [0, -1, 0];
+  const keyHand = trk([[9.3, [13, 5, -8], [-0.5, -0.5, 0.7], [-0.4, -0.8, 0], GRIP.card, armR], [10.7, [4.2, 1.4, -0.2], [-0.75, -0.45, 0.5], [-0.3, -0.9, -0.1], GRIP.card], [11.4, [3.6, 0.35, -0.1], [-0.75, -0.55, 0.4], [-0.3, -0.85, -0.2], GRIP.card], [12.0, [3.7, 0.45, -0.1], [-0.75, -0.5, 0.45], [-0.3, -0.85, -0.2], GRIP.rest], [12.5, [7.4, 2.6, -4], [-0.6, -0.3, 0.7], dn, GRIP.rest], [13.6, [14, 5, -8], [-0.6, -0.3, 0.7], dn, GRIP.rest]]);
+  function tables(b, c, T, X, Y) {
+    const u = lerp(0.13, 1, rise(T, 5.9, 7.9)), close1 = T >= 10.2;
+    split(SLANT, lerp(40, -40, rise(T, 5.5, 15)), X, Y, (s, view1) => {
+      LT = tableLight(s); const q = s ? 1 : -1, kx = KP[0];
+      view1(close1 ? look([kx - 0.5, lerp(9.2, 8, rise(T, 10.2, 15)), -4.6], [kx, 0, 0.25], 860) : look([lerp(-1, 0.6, rise(T, 5.5, 10)), 13.6, -9], [lerp(-0.4, 0.5, rise(T, 5.5, 10)), 0, 0.5], 860)); furniture(s, { u });
+      // smoothing the plan out
+      const w = PLAN.w * u / 2, off = rise(T, 8.2, 9.3) ** 1.5; for (const k of [-1, 1]) { if (T > 9.3) continue; const y = 0.1 + 0.84 * sqrt(1 - u) + 0.1; dropHand(H2(s, { side: -k, p: [k * (w + off * 9), y + off * 2.5, 0.1 - off * 7], hold: [0, -0.3, 0.72], f: [k * 0.22, -0.16, 1], d: dn, g: blend(GRIP.jar, GRIP.flat, u), arm: add(k < 0 ? armL : armR, [k * off * 14, off * 2, 0]) })); }
+      // the half key, set down where it belongs: on half of the lock
+      if (T > 9.3) { const h = { side: -1, hold: pinchAt(GRIP.card), ...keyHand(T) }, H1 = H2(s, h), down = T > 11.4, side1 = s ? 1 : -1, grab = s ? [0.35, 0, 0] : [-0.35, 0, 0], o = down ? KP : add(sub(s ? [h.p[0], h.p[1], -h.p[2]] : h.p, [side1 * 0.46 * 0 + grab[0], 0, 0]), [0, 0.05 - 0.2, s ? 0.2 : -0.1]), m2 = rise(T, 10.7, 11.4), at = down ? KP : mid(o, KP, m2); keyAt(s, at, FLAT); cast(s ? KEYR() : KEYL(), { o: at, R: FLAT, s: 1.12 }); dropHand(H1); }
+      if (close1) { // what is missing is what the others have
+        const a = rise(T, 11.9, 12.6) * (0.55 + 0.45 * sin((T - 12) * 3.4)); if (a > 0.02) put(GHOST()[s], { o: KP, R: FLAT, s: 1.12, swap: new Map([[GM[s], lit(s ? '#c8244e' : '#3f7bff', 1.5 * a)]]) });
+        const tap = bump(T, 13.0, 13.35) + bump(T, 13.6, 13.95), hx = (s ? -1 : 1) * 0.5, pt = trk([[11.9, [-8, 5, -11], [0.5, -0.5, 0.7], dn, GRIP.point, [-18, 5, -13]], [12.9, [kx + hx, 0.75, 0.1], [0.42, -0.6, 0.7], [0.1, -0.8, -0.6], GRIP.point, [-5, 4, -13]], [14.1, [kx + hx, 0.75, 0.1], [0.42, -0.6, 0.7], [0.1, -0.8, -0.6], GRIP.point, [-5, 4, -13]], [15.4, [kx + hx - 8, 5.5, -9], [0.42, -0.5, 0.7], dn, GRIP.point]])(T); pt.p = [pt.p[0], pt.p[1] - 0.52 * tap, s ? -pt.p[2] : pt.p[2]]; if (!s) { const fx = v => [-v[0], v[1], v[2]]; pt.p[0] = 2 * (kx + hx) - pt.p[0]; pt.f = fx(pt.f); pt.d = fx(pt.d); pt.arm = fx(pt.arm); } if (T > 11.9) dropHand(H2(s, { side: s ? 1 : -1, ...pt, hold: tipOf(0, GRIP.point) })); }
+    }); return { s: SLANT, d: lerp(40, -40, rise(T, 5.5, 15)) };
+  }
+  const GM = [mat('#000000'), mat('#000000')], GHOST = lazy(() => [0, 1].map(s => mesh(M => { M.use(GM[s]); const q = s ? -1 : 1, P = HALF.map(([x, y]) => [x * q * 0.94 + 0.03 * q, y * 0.96, -0.02]); M.tube([...P, P[0]], 0.045, 5); })));
+  // Oil into a lamp, coffee into a cup, the same hand, the same tilt.
+  function pouring(b, c, T, X, Y) {
+    const d = lerp(-60, 60, rise(T, 15.5, 21)), tp = 1.05 * hold(T, 16.3, 17.1, 19.3, 19.9), flow = hold(T, 17.0, 17.2, 19.2, 19.45), full = rise(T, 17.2, 19.4);
+    split(SLANT, d, X, Y, (s, view1) => {
+      LT = tableLight(s); if (!s) LT.lamps.push(lamp([-1.7, 2, 0], '#ffa64a', 1.5 * rise(T, 19.5, 20.3), 5)); view1(look([lerp(1.2, -0.6, rise(T, 15.5, 21)), 6.6, -10.5], [0, 2.6, 0], 900)); put(DESK()[s].top); furniture(s, { u: 1 });
+      const at = s ? [-1.9, 1.0, 0] : [-1.9, 1.5, 0], r1 = s ? 0.8 : 0.72, hl = H2(s, { side: 1, p: [at[0], at[1] + (s ? 0 : -0.1), at[2]], hold: [0, -(0.24 + r1 / 1.5), 0.6], f: [0.62, 0, 0.78], d: [0.78, 0, -0.62], g: GRIP.jar, arm: [-8, 2.4, -9] });
+      const k = T > 19.6 ? rise(T, 19.6, 20.5) : 0, sip = s ? k : 0; if (s) { put(CUP(), { o: add(at, [0, -0.3, 0]) }); cast(CUP(), { o: add(at, [0, -0.3, 0]) }); put(made1('cof', M => { M.use(P_.coffee); M.lathe([[0.72, 0], [0.01, 0.005]], 16, O3, [0, 1, 0], { shut: [0, 0] }); }), { o: add(at, [0, lerp(-0.75, 0.22, full), 0]), s: [0.97, 1, 0.97] }); } else { put(LANTERN(), { o: at, swap: new Map([[P_.glass, lit('#ffb95a', 0.08 + 1.2 * rise(T, 19.5, 20.3))]]) }); cast(LANTERN(), { o: at }); gleam(add(at, [0, -0.2, 0]), 4, '#ff9a3a', 0.75 * rise(T, 19.5, 20.3)); } void sip;
+      dropHand(hl); const lift = rise(T, 15.6, 16.5), away = rise(T, 20, 21), RT = spin(2, tp), rr = s ? 0.8 : 0.95, base = s ? [1.75, 3.6, 0] : [1.95, 3.9, 0], P0 = [lerp(4.5, base[0], lift) + away * 4, lerp(2.3, base[1], lift), 0], h = H2(s, { side: -1, p: P0, hold: [0, -(0.24 + rr / 1.5), 0.6], f: app(RT, [-0.3, 0, 0.95]), d: app(RT, [-0.95, 0, -0.3]), g: GRIP.jar, arm: [9, 2.6, -9] }), hd = held(h, rr), M = s ? FLASK() : OILCAN(), R = aimed(hd.R, [-1, 0, 0]); put(M, { o: hd.o, R }); cast(M, { o: hd.o, R }); dropHand(h);
+      if (flow > 0.01) { const a = add(hd.o, app(R, s ? [0, 1.98, 0.3] : [0, 1.75, 3.1])), z = [at[0], lerp(s ? 0.4 : 2.9, s ? 1.1 : 2.9, full), 0], m1 = [lerp(a[0], z[0], 0.72), lerp(a[1], z[1], 0.3), 0], S = STREAM.clear(); S.use(s ? P_.coffee : P_.oil); const rs = (s ? 0.13 : 0.07) * flow; S.tube([a, mid(a, m1, 0.6), m1, [z[0], lerp(m1[1], z[1], 0.55), 0], z], [rs * 1.3, rs * 1.15, rs, rs * 0.9 * (1 + 0.15 * sin(T * 30)), rs * 0.8], 7); put(S); }
+    }); return { s: SLANT, d };
+  }
+  const STREAM = new Mesh(120, 240), made0 = {}, made1 = (k, f) => made0[k] ||= mesh(f);
+  // Their tools. A flick of the wrist above; below, everything square to the edge of the table.
+  const COIL = made(M => { M.use(P_.rope); for (let j = 0; j < 3; j++) M.tube(list(21, i => { const a = i / 20 * tau; return [cos(a) * (1.5 - j * 0.12), 0.2 + j * 0.34, sin(a) * (1.5 - j * 0.1)]; }), 0.2, 6, { mats: list(21, i => i % 2 ? P_.rope : P_.ropeD) }); });
+  const BOOK = made(M => { M.use(mat('#1c2740')); M.box(-1.7, 0, -1.3, 1.7, 0.1, 1.3); M.use(P_.pale); M.box(-1.6, 0.1, -1.2, -0.05, 0.26, 1.2); M.box(0.05, 0.1, -1.2, 1.6, 0.26, 1.2); M.use(mat('#33466e')); for (let i = 0; i < 6; i++) for (const x of [-0.82, 0.82]) M.flat([[x + 0.6, 0.265, 0.9 - i * 0.34], [x - 0.6 + 0.3 * noise(i + x), 0.265, 0.9 - i * 0.34], [x - 0.6 + 0.3 * noise(i + x), 0.265, 0.96 - i * 0.34], [x + 0.6, 0.265, 0.96 - i * 0.34]]); }), PENCIL = made(M => { M.use(gloss('#e0a020', 0.8)); M.tube([[0, 0, -1.3], [0, 0, 1.0]], 0.09, 6); M.use(P_.paper); M.tube([[0, 0, 1.0], [0, 0, 1.2]], [0.09, 0.03], 6); M.use(M_.ink); M.tube([[0, 0, 1.2], [0, 0, 1.28]], [0.03, 0.005], 5); });
+  const PAIR = made(M => { const A = cuff(0); M.put(A, [-1.0, 0, 0]); M.put(A, [1.0, 0, 0], ONE, [-1, 1, 1]); M.use(M_.steel); for (const x of [-0.22, 0, 0.22]) M.tube([[x - 0.12, 0.05, 0], [x, 0.14, 0], [x + 0.12, 0.05, 0], [x, -0.04, 0], [x - 0.12, 0.05, 0]], 0.045, 4, { up: [0, 0, 1] }); });
+  function tools(b, c, T, X, Y) {
+    const d = lerp(60, -50, rise(T, 21, 27.5)); split(SLANT, d, X, Y, (s, view1) => {
+      LT = tableLight(s);
+      if (!s) { // the hook goes round twice and is caught without looking
+        view1(look([lerp(2, -1, rise(T, 21, 27.5)), 7, -12.5], [0, 3.9, 0], 860)); furniture(0, { u: 1 }); put(COIL(), { o: [-3.2, 0, -1] }); cast(COIL(), { o: [-3.2, 0, -1] });
+        const wind = T < 25.2 ? soft(go(T, 21.3, 25.2)) * 0 + (T - 21.3 < 0 ? 0 : 0.5 * 3.5 * (T - 21.3) ** 2 * 0.52) : 0, a = T < 24.9 ? 0.35 * sin((T - 21) * 3.2) * (1 - go(T, 21.6, 22.2)) + wind : 0, tot = 0.5 * 3.5 * (24.9 - 21.3) ** 2 * 0.52, an = T < 24.9 ? a : lerp(tot, PI * 2 * round(tot / (PI * 2)) - 1.15, rise(T, 24.9, 25.25)), P0 = [1.9 + 0.25 * sin(an), 4.7 + 0.25 * cos(an + PI), 0], L = 2.1, hk = [P0[0] + sin(an) * L, P0[1] - cos(an) * L, 0];
+        const hr = H2(0, { side: -1, p: P0, hold: [0.05, -0.32, 0.55], f: [-0.25, 0.1, 0.95], d: [-0.9, -0.3, -0.2], g: GRIP.fist, arm: [9, 3.4, -9] }); rope([[P0[0] + 0.9, 0.6, -0.5], [P0[0] + 0.5, 2.8, -0.35], P0, mid(P0, hk, 0.5), hk], 0.11); put(HOOK(), { o: hk, R: spin(2, an) }); cast(HOOK(), { o: hk, R: spin(2, an) }); dropHand(hr);
+        const ca = rise(T, 24.3, 25.05), lp = mid([-7, 2.5, -5], [P0[0] + sin(-1.15) * (L + 1.0), P0[1] - cos(1.15) * (L + 1.0), 0], ca); dropHand(H2(0, { side: 1, p: lp, hold: [0, -0.5, 0.7], f: [0.75, 0.35, 0.55], d: [0.5, -0.35, -0.75], g: blend(GRIP.wide, GRIP.bar, rise(T, 24.95, 25.15)), arm: [-9, 2.5, -9] }));
+      } else { view1(look([0.3, 10.5, -7.2], [0, 0, 0.1], 860)); furniture(1, { u: 1 }); const n1 = go(T, 21.9, 22.4), n2 = go(T, 23.1, 23.5), n3 = go(T, 24.5, 24.8), ang = 0.5 - 0.3 * soft(n1) - 0.16 * soft(n2) - 0.04 * soft(n3), o = [1.9, 0.2, 0.2], R = mul(spin(1, ang), FLAT); put(BOOK(), { o: [-2.2, 0.02, 0.2] }); cast(BOOK(), { o: [-2.2, 0.02, 0.2] }); put(PENCIL(), { o: [-2.2, 0.38, -1.7], R: spin(1, PI / 2) }); put(PAIR(), { o, R, s: 1.05 }); cast(PAIR(), { o, R, s: 1.05 });
+        const e = app(spin(1, ang), [1.75, 0, 0]), nud = T < 25.4 ? 0 : rise(T, 25.4, 26.1), lift = 0.9 * (bump(T, 22.5, 23.1) + bump(T, 23.6, 24.5)), h1 = [o[0] + e[0] + nud * 2, 0.35 + lift + nud * 1.5, o[2] + e[2]]; h1[2] *= -1; dropHand(H2(1, { side: -1, p: h1, hold: tipOf(0, GRIP.pinch), f: [-0.5, -0.65, 0.6], d: [-0.35, -0.6, -0.6], g: GRIP.pinch, arm: [7, 5, -12] })); const pat = bump(T, 25.9, 26.3) + bump(T, 26.5, 26.9); dropHand(H2(1, { side: 1, p: [-5.2 + 3 * rise(T, 25.2, 25.8), 1.3 - 0.75 * pat, 0.3], hold: [0, -0.3, 0.9], f: [0.5, -0.1, 0.85], d: dn, g: GRIP.flat, arm: [-7, 4, -12] })); }
+    }); return { s: SLANT, d };
+  }
+  // Each takes their half, and each puts out their light.
+  function dark(b, c, T, X, Y) {
+    const off = T > 29.75 ? 1 : 0, k = 1 - rise(T, 29.72, 29.95), d = lerp(-50, 0, rise(T, 27.5, 30)); split(SLANT, d, X, Y, (s, view1) => {
+      LT = tableLight(s, k); view1(look([-0.4, 12.5, -9.5], [-0.6, 0, 0.9], 860)); furniture(s, { u: 1, flame: k, lampk: k });
+      const tk = trk([[27.5, [6.5, 3, -4], [-0.7, -0.5, 0.5], dn, GRIP.card, armR], [28.1, [3.6, 0.35, -0.1], [-0.75, -0.55, 0.4], [-0.3, -0.85, -0.2], GRIP.card], [28.4, [3.6, 0.4, -0.1], [-0.75, -0.55, 0.4], [-0.3, -0.85, -0.2], GRIP.card], [29.5, [8.5, 4.5, -7], [-0.6, -0.3, 0.7], dn, GRIP.card]])(T), h = { side: -1, hold: pinchAt(GRIP.card), ...tk }, H1 = H2(s, h), u = rise(T, 28.3, 28.6), hp = s ? [h.p[0], h.p[1], -h.p[2]] : h.p, at = T < 28.35 ? KP : add(hp, [-0.65 - (s ? 0 : 0) + (s ? 0 : 0), -0.15, s ? 0.2 : 0.2]); void u; keyAt(s, T < 28.35 ? KP : mid(KP, at, rise(T, 28.35, 28.7)), FLAT); dropHand(H1);
+      const fl = s ? [-5.55, 0.95, 3.1] : [-5.9, 4.75, 3.6], pz = trk([[28.3, [-15, 4, -8], [0.3, 0.1, 0.9], [0.8, -0.3, 0], s ? GRIP.point : GRIP.claw, [-24, 5, -11]], [29.45, add(fl, s ? [0, 0.7, 0] : [0, 0.1, -0.15]), [0.25, s ? -0.75 : 0.1, 0.9], [0.9, -0.25, -0.2], s ? GRIP.point : GRIP.card, [-9.5, 4, -11]], [29.75, add(fl, [0, s ? 0.2 : 0, 0]), [0.25, s ? -0.75 : 0.1, 0.9], [0.9, -0.25, -0.2], s ? GRIP.point : GRIP.pinch, [-9.5, 4, -11]], [31, add(fl, [0, s ? 1 : 0.3, -0.6]), [0.25, -0.2, 0.9], [0.9, -0.25, -0.2], GRIP.rest, [-9.5, 4, -11]]])(T); if (T > 28.3) { if (s) { pz.p = [pz.p[0], pz.p[1], -pz.p[2]]; } const g = pz.g; dropHand(H2(s, { side: 1, ...pz, hold: s ? tipOf(0, GRIP.point) : pinchAt(g) })); }
+      if (!s && off) for (let i = 0; i < 6; i++) { const t = T - 29.75 - i * 0.16; if (t > 0) gleam([-5.9 + 0.3 * sin(t * 3 + i), 5 + t * 2.2, 3.6], 0.5 + t, '#8a7f90', 0.16 * max(0, 1 - t)); }
+    }); return { s: SLANT, d, dim: 0.62 * rise(T, 30.3, 31) };
+  }
+
+  // ---- The same house from above and from the front step. The seam lies across it, and the two pictures are still one. ----
+  const dusk = s => s ? { up: [0.13, 0.18, 0.36], down: [0.07, 0.09, 0.18], lamps: [lamp([-500, 700, -600], '#a8c4ff', 1.3, 900), lamp([0, 46, -110], '#ffd9a0', 1.6, 34)] } : { up: [0.24, 0.16, 0.32], down: [0.13, 0.08, 0.15], lamps: [lamp([-500, 700, -600], '#ffb9a8', 1.25, 900), lamp([0, 170, -50], '#ffb45e', 1.5, 36)] };
+  const stride = (ph, o = {}) => { const S = sin(ph), c = cos(ph), k = o.k ?? 1.7, l = o.l ?? 1, foot = q => { const a = ph + (q > 0 ? 0 : PI), z = sin(a) * k, up = max(0, cos(a)) * l; return [0.75 * q, up, z, z < 0 ? 0.5 * l * up + 0.3 * l : -0.25 * l * max(0, sin(a))]; }; return { feet: [foot(1), foot(-1)], hip: [0, (o.h ?? 9) + 0.25 * abs(c) * l, 0], twist: 0.16 * S * l }; };
+  function house(b, c, T, X, Y) {
+    const u = rise(T, 31, 36.8), d = lerp(-190, -150, u), C0 = look([lerp(-70, 10, u), lerp(40, 60, u), lerp(-400, -285, u)], [0, lerp(150, 152, u), 0], 760); sky(b, '#131a42', '#6a5a9a', [-X * 0.62, -Y * 0.72, 54], T, X, Y);
+    now2 = 0; for (const s of [0, 1]) { now2 = s; const n = towardA(SLANT); pane(s ? n.map(v => -v) : n, s ? -d : d); see(C0); LT = dusk(s); put(GROUND()); put(CITY(), { o: [0, -30, 120] }); giant([0, -20, 300], 1.2, LT); put(HOUSE());
+      if (!s) { const x = lerp(-112, -50, go(T, 31.2, 36.8)), run = (T - 31) * 9; LT = { up: [0.5, 0.32, 0.36], down: [0.3, 0.18, 0.18], lamps: [lamp([x + 30, 190, -90], '#ffc890', 2.4, 80)] }; person('thief', { at: [x, 151, -34], yaw: PI / 2, s: 2.2, ...stride(run, { k: 2.6, l: 1.4, h: 8.4 }), lean: 0.45, head: [0, -0.4], fly: 1, flap: T * 5, hands: [{ p: [1.6, 11.5, 2.2 * sin(run)], f: [0, 0.1, 1], d: [-1, 0, 0], g: GRIP.fist }, { p: [-1.6, 11.5, -2.2 * sin(run)], f: [0, 0.1, 1], d: [1, 0, 0], g: GRIP.fist }] }); gleam([0, 158, -28], 46, '#ffab4a', 0.5); }
+      else { const z = lerp(-262, -150, go(T, 31.4, 36.8)), w = (T - 31) * 5.4, h = person('police', { at: [0, 0.3, z], yaw: 0, s: 1.7, ...stride(w, { k: 1.5, l: 0.8 }), hands: [{ p: [1.8, 8.3, -1.2 * sin(w)], f: [0, -1, 0.2], d: [-1, 0, 0], g: GRIP.fist }, { p: [-1.5, 10.4, 2.6], f: [0.2, 0, 1], d: [1, 0, 0], g: GRIP.pole }] }); const t = held(h[1], 0.3), R = mul(frame([0, 0.06, 1], [0, 1, 0]), spin(0, PI / 2)); put(TORCH(), { o: t.o, R, s: 1.7 }); gleam(add(t.o, [0, 0.4, 4]), 9, '#dfe9ff', 0.9); gleam([0, 26, -72], 26, '#cfe0ff', 0.35 * u + 0.1); gleam([0, 2, z + 60], 30, '#bcd2ff', 0.3); }
+    } pane(null); return { s: SLANT, d };
+  }
+  // In through the top, in through the door.
+  const SKY_ = made(M => { M.use(M_.steel); for (const x of [-7, 7]) M.box(x - 0.35, -0.4, -9, x + 0.35, 0.35, 12); for (const z of [-6.2, 7.2]) M.box(-20, -0.35, z - 0.3, 20, 0.28, z + 0.3); }), BELOW = made(M => { const S = ST_.red(); M.use(S.floor); M.sheet([48, -34, -60], [-96, 0, 0], [0, 0, 130], 12, 14, 16, 21); M.use(S.rug); M.sheet([5, -33.9, -40], [-10, 0, 0], [0, 0, 80], 3, 12, 1, 8); });
+  const DOORS = made(M => { const wood = mat('#ffffff', { tex: panels('#2c3c5c', '#16203a', '#5c7098') }); M.use(wood); M.sheet([0, -14, 0], [-9, 0, 0], [0, 28, 0], 4, 8, 1, 3); M.use(M_.silver); M.box(-9.2, -14, -0.25, -8.8, 14, 0.1); M.box(-0.35, -14, -0.3, 0.1, 14, 0.1); }), STONE = made(M => { M.use(P_.stone); M.box(-14, -14, -1.4, -9, 16, 2); M.box(9, -14, -1.4, 14, 16, 2); M.box(-14, 12, -1.5, 14, 17, 2); }), KNOCK = made(M => { M.use(M_.silver); M.lathe([[0.9, -0.1], [1.0, 0.1], [0.5, 0.35]], 12, [0, 0, 0], [0, 0, -1]); }), KRING = made(M => { M.use(M_.silver); M.skin(list(17, i => { const a = i / 16 * tau; return { c: [sin(a) * 1.15, cos(a) * 1.15 - 1.15, 0], a: [sin(a) * 0.17, cos(a) * 0.17, 0], b: [0, 0, 0.17] }; }), 7, { flip: 1 }); }), KNOB = made(M => { M.use(M_.silver); M.lathe([[0.55, 0], [0.5, 0.15], [0.2, 0.2], [0.18, 0.7], [0.62, 0.85], [0.7, 1.2], [0.45, 1.5], [0.02, 1.55]], 14, O3, [0, 0, -1]); });
+  const WARRANT = lazy(() => mesh(M => { M.use(mat('#ffffff', { two: true, tex: texture(64, 128, (g, w, h) => { g.fillStyle = '#f3efe0'; g.fillRect(0, 0, w, h); g.fillStyle = '#26365e'; g.fillRect(10, 10, 44, 7); for (let i = 0; i < 9; i++) g.fillRect(9, 28 + i * 7, 46 - 14 * noise(i), 2); g.fillStyle = '#b3243e'; g.beginPath(); g.arc(44, 106, 9, 0, tau); g.fill(); }) })); M.sheet([1.9, -5, 0], [-3.8, 0, 0], [0, 5, 0], 3, 5); }));
+  function ways(b, c, T, X, Y) {
+    const d = lerp(-40, 30, rise(T, 36.8, 43)), swing = rise(T, 42.1, 43.9); split(SLANT, d, X, Y, (s, view1) => {
+      if (!s) { view1(look([lerp(1.5, 0, rise(T, 36.8, 42)), 13.5, -7.5], [0.2, 0, 0.6], 880)); const warm = lamp([0, -14, 4], '#ff9a48', 1.7, 24); LT = { up: [0.14, 0.13, 0.26], down: [0.5, 0.24, 0.12], lamps: [lamp([-9, 15, -8], '#b9c0ff', 1.3, 14)] }; const night = LT; LT = { up: [0.2, 0.1, 0.07], down: [0.1, 0.05, 0.04], lamps: [warm] }; put(BELOW()); gleam([0, -20, 6], 16, '#ff9a48', 0.35); LT = night; put(SKY_());
+        const lift = rise(T, 40.5, 41.4), gone = rise(T, 41.4, 42.2), o = [0.2 + gone * 11, lift * 4.5 + gone * 2, 0.4], cutA = go(T, 37.9, 40.1) * tau, r = 2.7; // the round piece, its cut, the handle it hangs from
+        const press = bump(T, 37.0, 37.7), R = mul(spin(2, -0.25 * gone), spin(0, 0.18 * lift)), hp = trk([[36.8, [-8, 6, -6], [0.5, -0.3, 0.8], dn, GRIP.bar, [-9, 7, -13]], [37.15, [0.2, 1.2, 0.4], [0.35, -0.3, 0.9], [0.1, -0.95, -0.2], GRIP.bar], [37.5, [0.2, 1.2, 0.4], [0.35, -0.3, 0.9], [0.1, -0.95, -0.2], GRIP.bar]])(T), on = T > 37.15, bar = app(R, [0, 1.2, 0]); void press;
+        put(SUCKER(), { o: on ? o : sub(hp.p, [0, 1.2, 0]), R: on ? R : ONE }); drawHand(H2(0, { side: 1, hold: [0, -0.34, 0.62], ...hp, p: on ? add(o, bar) : hp.p, arm: on ? add([-9, 7, -13], o) : hp.arm }));
+        const E = [], n = 40; for (let i = 0; i <= n * cutA / tau; i++) { const a = i / n * tau - 1.2; E.push([cos(a) * r, 0.03, sin(a) * r]); } if (E.length > 1) { const S = STREAM.clear(); S.use(GLINT); S.tube(E, 0.05, 4); put(S, { o: lift > 0 ? o : [0.2, 0, 0.4], R }); if (lift > 0) { const q = STREAM.clear(); q.use(M_.glove); q.tube(E, 0.035, 4); put(q, { o: [0.2, 0, 0.4] }); } }
+        if (T < 40.9) { const a = cutA - 1.2, e = [0.2 + cos(a) * r, 0.05, 0.4 + sin(a) * r], back1 = rise(T, 40.2, 40.9), at = trk([[36.9, [9, 5, -5], [-0.5, -0.4, 0.7], dn, GRIP.pinch, [10, 7, -12]], [37.8, [0.2 + cos(-1.2) * r, 0.05, 0.4 + sin(-1.2) * r], [-0.45, -0.55, 0.7], [-0.4, -0.7, -0.4], GRIP.pinch]])(T), p = T < 37.9 ? at.p : add(e, [back1 * 8, back1 * 4, -back1 * 4]), h = H2(0, { side: -1, hold: add(pinchAt(GRIP.pinch), [0, -0.15, 0.12]), ...at, p, f: [-0.45, -0.55, 0.7], d: [-0.4, -0.7, -0.4], g: GRIP.pinch, arm: [10, 7, -12] }); const S = STREAM.clear(); S.use(M_.steel); S.tube([p, add(p, [0.35, 0.75, -0.55]), add(p, [0.7, 1.7, -1.2])], [0.05, 0.13, 0.12], 7); put(S); drawHand(h); if (T > 37.9 && T < 40.15) gleam(p, 0.9, '#ffe9b8', 1); }
+        if (T > 42) { const y = 14 - 50 * go(T, 42.1, 43.3) ** 1.6, wob = 0.5 * sin(T * 7) * (1 - go(T, 43, 44)); const e = [0.2, y, 0.5], s0 = [0.6, 16, -4]; rope([s0, mid(s0, e, 0.25), mid(s0, e, 0.5), add(mid(s0, e, 0.75), [wob, 0, 0]), e].map((p, i) => [p[0], p[1], i ? lerp(0.5, p[2], (4 - i) / 9) : p[2]]), 0.24); }
+      } else { view1(look([lerp(-2.5, 1, rise(T, 36.8, 42)), 2.2, lerp(-17, -14.5, rise(T, 36.8, 42))], [lerp(-1, 1, swing), 0.8, 0], 860)); LT = { up: [0.1, 0.13, 0.25], down: [0.06, 0.08, 0.14], lamps: [lamp([-6, 9, -9], '#dce8ff', 2, 11), lamp([10, 3, 12], '#ffe2b0', 1.2 * swing, 16)] };
+        const DA = spin(1, swing * 1.15), hg = [9, 0, 0], hinge = q => add(hg, app(DA, sub(q, hg))); const inner = LT; LT = galleryLight(1); gallery2(T); LT = inner; put(STONE()); put(DOORS()); put(DOORS(), { o: hinge(O3), R: DA, s: [-1, 1, 1] });
+        // he knocks. Nobody has said come in, so he shows the door his papers, and only then lets himself in
+        const kn = (bump(T, 37.9, 38.35) + bump(T, 38.45, 38.9)) * 0.75, ko = hinge([4.2, 3.6, -0.15]), KR = mul(DA, spin(0, kn)); put(KNOCK(), { o: ko, R: DA }); put(KRING(), { o: add(ko, app(DA, [0, 0, -0.5])), R: KR }); const rim = add(add(ko, app(DA, [0, 0, -0.5])), app(KR, [0, -2.3, 0])); if (T < 39.8) { const h = trk([[36.9, [9, -5, -8], [-0.4, 0.6, 0.7], [0, -0.3, 1], GRIP.card, [9, -8, -11]], [37.7, rim, [-0.3, 0.75, 0.6], [-0.25, 0.3, 0.9], GRIP.card], [39.0, rim, [-0.3, 0.75, 0.6], [-0.25, 0.3, 0.9], GRIP.card], [39.8, [10, -5, -9], [-0.3, 0.75, 0.6], [-0.25, 0.3, 0.9], GRIP.rest]])(T); drawHand(handAt({ kind: 'police', side: -1, s: 1.5, hold: pinchAt(GRIP.card), ...h, p: T > 37.7 && T < 39.05 ? rim : h.p })); }
+        const kb = hinge([1.5, -3.2, -0.1]), knob = add(kb, app(DA, [0, 0, -1.1])), tw = rise(T, 41.6, 42.1) * 0.9; put(KNOB(), { o: kb, R: mul(DA, spin(2, -tw)) }); if (T > 40.6) { const h = trk([[40.6, [9, -8, -8], [-0.4, 0.5, 0.8], [0, 0, 1], GRIP.jar, [7, -9, -11]], [41.5, knob, [-0.35, 0.5, 0.75], [0, -0.45, 0.9], GRIP.jar], [46, knob, [-0.35, 0.5, 0.75], [0, -0.45, 0.9], GRIP.jar]])(T); const R = spin(2, -tw); drawHand(handAt({ kind: 'police', side: -1, s: 1.5, ...h, f: app(R, h.f), d: app(R, h.d), hold: [0, -0.55, 0.75], p: T > 41.5 ? knob : h.p })); }
+        const w = trk([[39.0, [-9, -7, -7], [0.3, 0.9, 0.2], [0.5, 0, 0.8], GRIP.pinch, [-8, -9, -9]], [39.8, [-2.4, 4.6, -4.4], [0.35, 0.9, 0.25], [0.5, 0, 0.8], GRIP.pinch], [41.0, [-2.4, 4.7, -4.4], [0.35, 0.9, 0.25], [0.5, 0, 0.8], GRIP.pinch], [41.9, [-10, -7, -7], [0.3, 0.9, 0.2], [0.5, 0, 0.8], GRIP.pinch]])(T); if (T > 39 && T < 41.9) { put(WARRANT(), { o: add(w.p, [0.9, 0.2, 0.1]), R: mul(spin(1, -0.15), spin(0, -0.06 + 0.05 * sin(T * 5))), s: 1.15 }); drawHand(handAt({ kind: 'police', side: 1, s: 1.5, hold: pinchAt(GRIP.pinch), ...w })); } }
+    }); return { s: SLANT, d, dim: 0.85 * rise(T, 43.5, 44) };
+  }
+  const GLINT = lit('#fff6dc', 1.4); function gallery2() { put(GAL.blue(), { o: [-10.5, -14, 2] }); gleam([0, 8, 30], 12, '#cfe0ff', 0.3); }
+
+  // ---- Act 2. Along the wall. ----
+  const inWorld = (s, at, p) => s ? [-(p[2] - at[2]), p[1], p[0] - at[0]] : [p[2] - at[2], p[1], -(p[0] - at[0])], dirW = (s, v) => s ? [-v[2], v[1], v[0]] : [v[2], v[1], -v[0]], ahead = s => s ? 0 : 1; // the hand on the side of the wall's end
+  const PALMS = [{ p: [5.0, 13, -1.0], f: [1, 0.32, 0], d: [0, 0, -1], g: GRIP.flat, elbow: [0.1, -1, 0.15] }, { p: [-5.0, 13, -1.0], f: [-1, 0.32, 0], d: [0, 0, -1], g: GRIP.flat, elbow: [-0.1, -1, 0.15] }];
+  // Flat against the wall. ph: where in a step they are; near: what the hand nearest the wall's end is doing instead, in the house's own places.
+  function sneaker(s, z, ph, { near = null, far = null, away = 0, ...o } = {}) { const st = sin(ph), a1 = max(0, cos(ph)) ** 2, a2 = max(0, -cos(ph)) ** 2, q = s ? 1 : -1, at = [q * (2.2 + away), 0, z], hs = PALMS.map(h => ({ ...h, p: add(h.p, [0.35 * st, 0, 0]) })), W1 = h => ({ elbow: [0, -1, 0.3], ...h, p: inWorld(s, at, h.p), f: dirW(s, h.f), d: dirW(s, h.d) }); if (near) hs[ahead(s)] = W1(near); if (far) hs[1 - ahead(s)] = W1(far); return person(s ? 'police' : 'thief', { at, yaw: q * PI / 2, hip: [0, 8.7, 0.1], tip: 0.03 * st, lean: -0.03, feet: [[1.5 + 0.8 * st, 0.6 * a1, 0.3, 0.12 * a1], [-1.5 - 0.8 * st, 0.6 * a2, 0.3, 0.12 * a2]], head: [(s ? 1 : -1) * 0.95, 0.08], hands: hs, flap: ph, ...o, shadeOn: [[q * 16, 23, z - 9], [q, 0, 0], [q, 0, 0]] }); }
+  const sideCam = (s, r, h, z, at, zat, f = 760) => look([(s ? 1 : -1) * r, h, z], [s ? 1 : -1, at, zat], f), bulbs = (s, segs) => { for (const z of SPOTS.lamps) if (!segs || segs(floor(z / SEG))) gleam([s ? 2.7 : -2.7, s ? 17.8 : 18.5, z], 6.5, s ? '#8fb4ff' : '#ff9a3c', 0.55); };
+  function arrive2(b, c, T, X, Y) {
+    const d = lerp(30, -30, rise(T, 44, 49.5)); split(SLANT, d, X, Y, (s, view1) => {
+      const q = s ? 1 : -1; LT = galleryLight(s); const cz = lerp(8, 13, rise(T, 44, 49.5)); view1(look([q * 15.5, 7, cz], [q * 8, 10.5, 44], 720)); LT.lamps.push(lamp([q * 10, 20, 40], s ? '#9fc0ff' : '#ff9a58', 0.8, 12)); gallery(s); put(WINDOW()); bulbs(s);
+      if (!s) { const y = T < 46.6 ? 26 - 26 * soft(go(T, 44, 46.6)) ** 0.9 : 0, cr = bump(T, 46.5, 47.9), at = [-10.5, y, 33], rel = rise(T, 47.6, 48.2), la = rise(T, 46.25, 46.75); rope([[-10.5, 34, 33], [-10.5 + 0.2 * sin(T * 4), 20, 33], [-10.5 + 0.3 * sin(T * 4 + 1), 9, 33], [-10.4, 1.5, 33]], 0.22); const up = 1 - rel; person('thief', { at, yaw: PI + 0.35 + 0.5 * sin(T * 1.7) * (1 - la), hip: [0, 8.9 - 3.4 * cr, 0], lean: 0.12 + 0.35 * cr, feet: mid([0.5, 0.9, 0.9, 0.6, -0.4, 0.2, 0.3, 0.7], [1.3, 0, 0.5 + cr, 0, -1.3, 0, -0.5 - cr, 0.2 * cr], la).reduce((a, v, i) => (i % 4 ? a[a.length - 1].push(v) : a.push([v]), a), []), head: [0.5 * sin((T - 47.5) * 1.6) * rel, 0], fly: lerp(0.25, 0.1 * cr, la), flap: T * 3, hands: [{ p: mid([2.3, 8.5, 1.4], [0.15, 17.0, 1.2], up), f: mid([0.3, -0.5, 1], [-0.9, 0.3, 0.4], up), d: mid([0, -1, 0], [-0.3, 0, -1], up), g: blend(GRIP.wide, GRIP.pole, up) }, { p: mid([-2.3, 8.5, 1.4], [-0.15, 14.9, 1.3], up), f: mid([-0.3, -0.5, 1], [0.9, 0.3, 0.4], up), d: mid([0, -1, 0], [0.3, 0, -1], up), g: blend(GRIP.wide, GRIP.pole, up) }], shadeOn: [[-13, 34, 26], O3, [0, 1, 0]] }); }
+      else { const z = lerp(56, 33, go(T, 44, 48)), w = -(z - 33) * 0.82, still = rise(T, 47.6, 48.2), st = stride(w, { k: 1.5 * (1 - still), l: 1 - still }), look1 = 0.7 * sin(T * 1.5), h = person('police', { at: [10.5, 0, z], yaw: PI - 0.1, ...st, head: [look1 * 0.8, 0], hands: [{ p: [1.7, 8.2, 1.0 * sin(w)], f: [0, -1, 0.15], d: [-1, 0, 0], g: GRIP.rest }, { p: [-1.2 + look1, 11.2, 3.3], f: [0.3, 0, 1], d: [1, 0, 0], g: GRIP.pole }], shadeOn: [[13, 34, 26], O3, [0, 1, 0]] }), t = held(h[1], 0.3), dir = norm([-sin(look1) * 0.9, -0.1, -1]), R = mul(frame(dir, [0, 1, 0]), spin(0, PI / 2)); put(TORCH(), { o: t.o, R }); gleam(add(t.o, dir, 2.2), 5, '#e6efff', 0.9); }
+    }); return { s: SLANT, d };
+  }
+  function creep(b, c, T, X, Y) { // side by side, without knowing it
+    const d = lerp(-30, 30, rise(T, 49.5, 52.5)), ph = (T - 49.5) * 5.2, z = lerp(31, 21.6, go(T, 49.5, 52.4)); split(SLANT, d, X, Y, (s, view1) => { LT = galleryLight(s); view1(sideCam(s, 13.5, 8.2, z - 3, 7.0, z - 1.6, 760)); gallery(s); bulbs(s); sneaker(s, z, ph, { head: [(s ? 1 : -1) * 1.1, 0] }); }); return { s: SLANT, d };
+  }
+  // One nail, two pictures: whoever straightens theirs, tips the other's.
+  const nail = route([[52.4, [0]], [52.75, [0]], [53.0, [0.2]], [54.1, [0.2]], [54.6, [0]], [55.5, [0]], [56.0, [0.2]], [56.5, [0.2]], [56.85, [0]], [57.2, [0]], [57.5, [0.2]], [57.75, [0.2]], [57.95, [0.02]], [58.15, [0.18]], [58.35, [0.03]], [58.6, [0.17]], [58.85, [0.1]], [61, [0.1]]]);
+  function frames(b, c, T, X, Y) {
+    const d = 90 * (rise(T, 54, 54.4) * (1 - rise(T, 55.4, 55.8)) * -1 + hold(T, 55.4, 55.8, 56.4, 56.8) - hold(T, 56.6, 56.9, 57.1, 57.4) * 0.6) + 20, t = nail(T)[0]; split(SLANT, d, X, Y, (s, view1) => {
+      LT = galleryLight(s); LT.lamps.push(lamp([s ? 9 : -9, 20, 14], s ? '#cfe0ff' : '#ffc07a', 1.3, 9)); view1(sideCam(s, 12.5, 16.5, 16.3, 16.6, 16.4, 760)); const a = s ? t - 0.2 : -t, q = s ? 1 : -1; gallery(s, { tilt: a }); bulbs(s);
+      const cR = mul(onWall(s, 16, 18).R, spin(2, a)), edge = add([q, 18, 16], app(cR, [s ? 3.0 : -3.0, -2.2, -0.3])), g = GRIP.card, on = s ? hold(T, 55.0, 55.45, 59.0, 59.6) : hold(T, 53.5, 54.05, 59.0, 59.6), rest = [q * 1.35, 13, 21.4 - 5.0], hp = mid(rest, edge, on); void rest;
+      const bodyZ = 22.6 - 0.9 * rise(T, 52.4, 53), lookUp = s ? rise(T, 54.5, 54.9) : rise(T, 53.1, 53.4); sneaker(s, bodyZ, (1 - rise(T, 52.4, 53)) * 2, { head: [q * (1.1 + 0.25 * lookUp), -0.22 * lookUp], near: { p: hp, hold: pinchAt(g).map(v => v * on), f: mid([0, 0.3, -1], [-q * 0.45, 0.25, -0.9], on), d: mid([-q, 0, 0], [-q * 0.9, 0, 0.45], on), g: blend(GRIP.flat, g, on) } });
+    }); return { s: SLANT, d };
+  }
+  // A mouse hole goes all the way through.
+  function mouse(b, c, T, X, Y) {
+    const d = lerp(20, -60, rise(T, 60, 61.8)) + 130 * rise(T, 62, 63), zh = SPOTS.hole; split(SLANT, d, X, Y, (s, view1) => {
+      const q = s ? 1 : -1; LT = galleryLight(s); LT.lamps.push(lamp([q * 7, 7, 4], s ? '#bcd2ff' : '#ffb46a', 1.7, 7)); view1(sideCam(s, 11.5, 3.6, zh + 1.5, 2.9, zh + 1.8, 800)); gallery(s); const step = s ? bump(T, 63.9, 64.5) : bump(T, 61.0, 61.6); sneaker(s, 13.5, 0, { feet: [[1.6 - (s ? 0 : 0) , (s ? 0 : 0), 0.4, 0], [-1.6, 0, 0.4, 0]].map((f, i) => i === (s ? 0 : 1) ? [f[0], f[1] + step * 1.3, f[2], -0.5 * step] : f) });
+      const path = s ? route([[62.55, [-0.4, zh]], [62.9, [2.4, zh]], [63.5, [3.1, zh + 0.5]], [64.6, [4.1, 16]], [65.2, [4.3, 23]]]) : route([[60.1, [-4.4, 22]], [61.5, [-3.5, 12]], [62.0, [-2.6, zh + 0.4]], [62.3, [-0.6, zh]]]), on = s ? T > 62.55 : T < 62.3; if (on) { const p = path(T), p2 = path(T + 0.05), v = [p2[0] - p[0], 0, p2[1] - p[1]], go1 = 1, sniff = s ? hold(T, 62.95, 63.05, 63.3, 63.45) : 0, o = [p[0], 0.18 * abs(sin(T * 26)) * (go1 ? 1 : 0), p[1]]; const pl = { o, R: mul(spin(1, hypot(...v) > 1e-4 ? atan2(v[0], v[2]) : 1), spin(0, -0.3 * sniff)), s: 1.25 }; put(MOUSE(), pl); newShadow(); shade(MOUSE(), pl, [q * 7, 9, 2], O3, [0, 1, 0]); }
+    }); return { s: SLANT, d };
+  }
+  // He goes round the end of the wall with his comb: first his shadow passes one of them, then the other.
+  function shadowPass(b, c, T, X, Y) {
+    const d = lerp(70, -90, rise(T, 65, 66)) + 180 * rise(T, 67.2, 68.2), tf = frac((T - 65) * 1.6), thud = min(1, tf / 0.1) * exp(-max(0, tf - 0.1) * 7); split(SLANT, d, X, Y, (s, view1) => {
+      const q = s ? 1 : -1, z = s ? lerp(-16, 42, go(T, 67.3, 70.2)) : lerp(44, -18, go(T, 64.9, 67.6)), C0 = sideCam(s, 15, 10.5 + 0.12 * thud, 11, 10.5, 12, 720); LT = galleryLight(s); LT.lamps.push(lamp([q * 14, 12, 10], s ? '#aac6ff' : '#ffab62', 0.9, 14)); view1(C0); gallery(s, { tilt: 0.02 * thud }); bulbs(s); const w = T * 5; boss({ at: [q * 9, 0, z], yaw: s ? 0 : PI, hip: 7.4 + 0.3 * thud, lean: 0.06, tip: 0.06 * sin(w), feet: [[3, max(0, cos(w)), 2 * sin(w)], [-3, max(0, -cos(w)), -2 * sin(w)]], head: [0.1, -0.1, 0.1 * sin(w)], hands: [{ p: [6.4, 22 + 0.8 * sin(T * 6), 3], f: [-0.6, 0.8, 0], d: [0, 0, 1], g: GRIP.fist, elbow: [1, -0.2, 0.4] }, { p: [-7.4, 8, 2], f: [0, -0.8, 0.5], d: [0.7, 0, 0], g: GRIP.fist }], shadeOnly: true, shadow: [[q * 46, 17, z * 0.55 + 5], [q, 0, 0], [q, 0, 0], s ? [0.3, 0.3, 0.4] : [0.36, 0.26, 0.28]] });
+      const scare = s ? hold(T, 67.6, 68, 69.8, 70) : hold(T, 65, 65.4, 67, 67.5); sneaker(s, 13.5, 0, { hip: [0, 8.7 - 0.9 * scare, 0.1], head: [q * (s ? 1.2 - 2 * go(T, 68, 69.8) : 1.2 - 2.1 * (1 - go(T, 65.2, 66.9))), 0.1 * scare] });
+    }); return { s: SLANT, d };
+  }
+  // ---- The halves know where they belong. Both jump to the wall at once, at the same spot, one on each side of it. ----
+  const KZ = 4.1, KY = 12.6, wallKey = (s, pulled = 0, tw = 0, up = 0) => { const q = s ? 1 : -1, R = mul(spin(1, s ? -PI / 2 : PI / 2), spin(2, tw)), o = [q * (1.24 + pulled), KY + up, KZ]; put(s ? KEYR() : KEYL(), { o, R, s: 1.35 }); return { o, R, edge: add(o, app(R, [(s ? 1 : -1) * 1.15, -0.1, 0])) }; };
+  const clinkT = 71.9, strain = T => 0.5 * (bump(T, 72.9, 73.7) + bump(T, 74.1, 75.2)) + 0.5 * bump(T, 81.2, 81.8), jerk = T => 0.17 * sin(T * 4.3) * hold(T, 72.9, 73.2, 81.6, 81.9);
+  function grabKey(s, T) { const q = s ? 1 : -1, free = 1 - rise(T, 71.2, clinkT), trem = 0.06 * sin(T * 40 + s) * hold(T, 70.3, 71.0, 71.8, 71.9), k = wallKey(s, 2.2 * (1 - go(T, 71.55, clinkT) ** 2) * (T < clinkT ? 1 : 0), T < clinkT ? trem : jerk(T), trem + 0.3 * free * 0), g = GRIP.card; return { k, hand: { p: add(k.edge, [q * 0.03, 0, 0]), hold: pinchAt(g), f: app(k.R, [s ? -1 : 1, 0.1, 0.12]), d: app(k.R, [0, 0, 1]), g } }; }
+  function clink(b, c, T, X, Y) {
+    const d = lerp(0, 0, 1), hit = T > clinkT ? exp(-(T - clinkT) * 5) * min(1, (T - clinkT) / 0.07) : 0, seamPull = 26 * (bump(T, 72.9, 73.7) - bump(T, 74.1, 75)); split(SLANT, d + seamPull, X, Y, (s, view1) => {
+      const q = s ? 1 : -1; LT = galleryLight(s); LT.lamps.push(lamp([q * 8, 17, KZ - 3], s ? '#cfe0ff' : '#ffc07a', 1.9, 8)); const near = lerp(9.6, 8.4, rise(T, 70, 75)); view1(sideCam(s, near, KY - 0.9 + 0.1 * hit * sin(T * 50), KZ + 0.9, KY - 1.1, KZ + 1.2, 840)); gallery(s, { tilt: 0 }); { const was = LT; lobby(); beyond(s); LT = was; } const G = grabKey(s, T), lean = strain(T); sneaker(s, 8.4, 0, { near: G.hand, hip: [0, 8.7, 0.1 + 0.9 * lean], lean: 0.14 * lean, head: [q * 1.25, 0.15] });
+      if (hit > 0.01) gleam(G.k.o, 4.5, s ? '#a9c6ff' : '#ffce8a', hit); gleam(G.k.o, 2.6, s ? '#6f9dff' : '#ff7d9a', 0.35 * hold(T, 70.4, 71.2, 90, 91));
+    }); return { s: SLANT, d: d + seamPull, over() { if (T > clinkT && T < clinkT + 0.8) ticks(c, T - clinkT, [[0, 0]], 60, 340); } };
+  }
+  const ticks = (c, t, ps, n, r, cols = ['#fff3d0', '#dfe9ff']) => { c.save(); c.globalCompositeOperation = 'lighter'; for (const [x, y] of ps) for (let i = 0; i < n; i++) { const a = noise(i * 3.1) * tau, v = r * (0.35 + noise(i + 20)) * (1 - exp(-t * 6)), l = 18 * (1 - t * 1.2); if (l > 0) line2(c, x + cos(a) * v, y + sin(a) * v + 200 * t * t, x + cos(a) * (v + l), y + sin(a) * (v + l) + 200 * t * t, cols[i % 2], 4 * (1 - t), 1 - t); } c.restore(); };
+  // ---- THE SWING. The seam between the two pictures is the end of the wall. ----
+  const SWING = [75.4, 79.6], endLight = () => ({ up: [0.26, 0.26, 0.32], down: [0.12, 0.11, 0.14], lamps: [lamp([-9, 19, -13], '#ffb06a', 1.2, 12), lamp([9, 19, -13], '#8fb4ff', 1.2, 12)] }), lobby = () => { LT = endLight(); put(HALL()); put(CAP()); };
+  const beyond = s => { LT = galleryLight(1 - s); put(GAL[s ? 'red' : 'blue']()); };
+  function bothSides(T, o = {}) { for (const s of [0, 1]) { LT = galleryLight(s); LT.lamps.push(lamp([s ? 9 : -9, 17, -3], s ? '#bcd2ff' : '#ffb46a', 1.3, 9)); gallery(s, { segs: o.segs }); o.who?.(s); bulbs(s, o.segs); } }
+  function swing(b, c, T, X, Y) {
+    const u = rise(T, ...SWING), th = (1 - u) * PI / 2, s0 = lerp(SLANT, PI / 2, rise(T, SWING[0] + 0.1, SWING[1] - 0.2)), fitK = 1 - rise(T, 76.3, SWING[1]), one = T >= SWING[1], who = s => { const G = grabKey(s, T); sneaker(s, 8.4 - 1.3 * u, 0, { near: G.hand, head: [(s ? 1 : -1) * 1.25, 0.1] }); gleam(G.k.o, 2.6, s ? '#6f9dff' : '#ff7d9a', 0.35); };
+    if (one) { const t = T - SWING[1], sway = 4.6 * sin(t * 1.5) * rise(T, SWING[1], SWING[1] + 0.8); see(look([sway, 10.5, lerp(-16, -13, go(T, SWING[1], 81.9))], [sway * 0.12, 11.8, 6], 700)); lobby(); put(WINDOW()); bothSides(T, { who }); return null; }
+    const n = towardA(s0); for (const s of [0, 1]) { now2 = s; const q = s ? 1 : -1, pv = [0, lerp(KY - 1.1, 11.8, u), lerp(KZ + 1.2, 6, u)], R0 = lerp(8.4, 22, rise(T, SWING[0], 78.6)), C0 = look([q * sin(th) * R0, lerp(KY - 0.9, 10.5, u), pv[2] - cos(th) * R0 - 0.5 * sin(th)], [q * sin(th), pv[1], pv[2]], lerp(840, 700, u)), m = (abs(n[0]) * X + abs(n[1]) * Y) * 0.48 * fitK * (s ? -1 : 1); C0.x = n[0] * m; C0.y = n[1] * m; pane(s ? n.map(v => -v) : n, 0); C0.f *= lerp(clamp(Y / 760, 0.7, 1), 1, u); see(C0); lobby(); put(WINDOW()); beyond(s); LT = galleryLight(s); LT.lamps.push(lamp([q * 9, 17, -3], s ? '#bcd2ff' : '#ffb46a', 1.3, 9)); LT.lamps.push(lamp([q * 8, 17, KZ - 3], s ? '#cfe0ff' : '#ffc07a', 1.9 * (1 - u), 8)); gallery(s); who(s); bulbs(s); }
+    pane(null); return { s: s0, d: 0, w: lerp(13, 44, rise(T, 78.2, 79.2)), a: 1 - rise(T, 79.0, 79.5) };
+  }
+  // Two hands come round the end of the wall from both sides, feeling their way, and find each other.
+  function feel(b, c, T, X, Y) {
+    const u = rise(T, 81.9, 83.8), jump = rise(T, 86.15, 86.4), sh = 0.22 * bump(T, 85.75, 86.25) * sin(T * 50), C0 = look([0.3 * sin(T), lerp(11.6, 11.9, u), lerp(-12.5, -4.65, u) - 4.5 * jump], [0, lerp(11.1, 11.5, u), 1], 720); see(C0); const reach = trk([[81.9, [2.6, 11.5, 1.2], [-0.1, 0.8, -0.6], [-1, 0, 0], GRIP.flat, [0, 0, 0]], [82.7, [2.1, 11.3, -0.4], [-0.35, 0.85, -0.35], [-0.7, 0, 0.6], GRIP.flat], [83.4, [1.75, 11.2, -1.15], [-0.56, 0.83, 0], [0, 0, 1], GRIP.flat], [83.9, [1.66, 11.4, -1.15], [-0.52, 0.85, 0], [0, 0, 1], GRIP.claw], [84.4, [1.56, 11.2, -1.15], [-0.6, 0.8, 0], [0, 0, 1], GRIP.flat], [85.4, [1.5, 11.2, -1.15], [-0.6, 0.8, 0], [0, 0, 1], GRIP.flat], [85.8, [1.32, 11.22, -1.15], [-0.62, 0.78, 0], [0, 0, 1], GRIP.flat]]);
+    const who = s => { const q = s ? 1 : -1, r = reach(T), off = [q * jump * 4.4, jump * 1.2, jump * 2.5], m = v => [q * v[0], v[1], v[2]]; const pos = add(add(m(r.p), [sh * q * 0.2, s ? -0.08 : 0.08, 0]), off); const k = wallKeyHeld(s, T); sneaker(s, 3.4, 0, { near: { p: pos, f: m(r.f), d: m(r.d), g: jump > 0.3 ? GRIP.wide : r.g, elbow: [0, -1, 1] }, far: k, hip: [0, 8.1, 0.1 + 0.5 * jump], head: [q * (1.3 + 0.1 * u), 0.05] }); };
+    lobby(); bothSides(T, { who }); return null;
+  }
+  const wallKeyHeld = (s, T) => { const k = wallKey(s, 0, jerk(T)), g = GRIP.card; return { p: add(k.edge, [(s ? 1 : -1) * 0.03, 0, 0]), hold: pinchAt(g), f: app(k.R, [s ? -1 : 1, 0.1, 0.12]), d: app(k.R, [0, 0, 1]), g }; };
+  // ---- And then there is no wall. He comes down the length of it. ----
+  const breakT = i => 88.2 + (WALL / SEG - 1 - i) * 0.33, CHUNK = lazy(() => [0, 1].map(s => mesh(M => { const S = ST_[s ? 'blue' : 'red'](); M.use(S.paper); M.flat([[1.2, -1, -0.5], [-1.1, -0.8, -0.5], [-0.9, 1.1, -0.5], [0.9, 0.9, -0.5]], [[0.4, 0.4], [0, 0.35], [0.02, 0], [0.35, 0.05]]); M.use(P_.stone); M.flat([[-0.9, -0.7, 0.5], [0.9, -0.9, 0.5], [0.7, 0.8, 0.5], [-0.7, 0.9, 0.5]]); const f = [[1.2, -1, -0.5], [-1.1, -0.8, -0.5], [-0.9, 1.1, -0.5], [0.9, 0.9, -0.5]], k = [[0.9, -0.9, 0.5], [-0.9, -0.7, 0.5], [-0.7, 0.9, 0.5], [0.7, 0.8, 0.5]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; M.flat([f[j], f[i], k[i], k[j]]); } })));
+  function rubble(T, n = some(13, 0.7)) { for (let i = 0; i < WALL / SEG; i++) { const t = T - breakT(i); if (t <= 0) continue; for (let j = 0; j < n; j++) { const s = j % 2, q = s ? 1 : -1, r = k => noise(i * 31 + j * 7 + k), vx = q * (5 + 15 * r(1)), vy = 4 + 17 * r(2), vz = -14 + 16 * r(3), y0 = 2 + 26 * r(4), fl = (vy + sqrt(vy * vy + 2 * 42 * y0)) / 42, tt = min(t, fl), rest = min(1, max(0, t - fl) * 3), o = [clamp(q + vx * tt, -18.6, 18.6), max(0.5, y0 + vy * tt - 21 * tt * tt), i * SEG + SEG * r(5) + vz * tt * 0.6], sp = (1 - rest * 0.3) * tt; LT = s ? BLUE9 : RED9; put(CHUNK()[s], { o, R: turn3(r(6) * 6 + sp * 5 * (r(7) - 0.3), r(8) * 6 + sp * 4, r(9) * 6), s: 0.8 + 1.5 * r(10) }); } } }
+  let RED9 = null, BLUE9 = null; const dust = []; const puff = (p, r, a, col = '#b9aaa0') => { const q = proj(p); if (q) dust.push([q[0], q[1], min(1500, r * cam.f / q[2]), col, a]); };
+  function crash(b, c, T, X, Y) {
+    const front = clamp(WALL - (T - 88.05) / 0.33 * SEG, -14, 200), raw = T < 88 ? 104 : clamp(WALL - (T - 88.05) / 0.33 * SEG, -200, 200) + 1, brake = -2, bz = raw > brake + 7 ? raw : brake + 7 * exp((raw - brake - 7) / 7), run = 1 - rise(T, 91.05, 91.6), qf = frac((T - 87) * 2.1), quake = 0.22 * min(1, qf / 0.12) * exp(-max(0, qf - 0.12) * 4) * rise(T, 87, 88) + 0.3 * rise(T, 88.2, 91.6), C0 = look([lerp(7.5, 0.5, rise(T, 89.4, 91.2)) * rise(T, 87, 88) + quake * sin(T * 61), 9.5 + quake * sin(T * 47), lerp(-14, -19, rise(T, 88.5, 92))], [0, 12.2, 10], 680); see(C0); RED9 = galleryLight(0); BLUE9 = galleryLight(1); RED9.lamps.push(lamp([-9, 17, -3], '#ffb46a', 1.3, 9)); BLUE9.lamps.push(lamp([9, 17, -3], '#bcd2ff', 1.3, 9));
+    LT = { up: [0.22, 0.17, 0.2], down: [0.1, 0.08, 0.1], lamps: [lamp([-14, 22, bz - 16], '#ffb46a', 1.5, 16), lamp([14, 22, bz - 16], '#a9c6ff', 1.5, 16)] }; const w = T * 9; boss({ at: [0, 0.4 * abs(sin(w)) * run, bz], yaw: PI, hip: 7.6, lean: lerp(0.02, 0.32, run), tip: 0.07 * sin(w) * run, feet: [[lerp(3.6, 3, run), 1.4 * max(0, cos(w)) * run, 3 * sin(w) * run], [-lerp(3.6, 3, run), 1.4 * max(0, -cos(w)) * run, -3 * sin(w) * run]], head: [0, -0.15, 0.06 * sin(w) * run], hands: [1, -1].map(q => ({ p: mid([q * 9, 20, 4], [q * 7.5, 14, 9], run), f: [0.1 * q, 0.7, 0.8], d: [0, -0.5, 0.9], g: GRIP.claw })) });
+    if (T < 91.15) { LT = endLight(); put(CAP()); } const leap = go(T, 90.3, 91.3), lj = soft(leap); bothSides(T, { segs: i => T < breakT(i), who(s) { const q = s ? 1 : -1; if (T < 90.3) { const k = wallKeyHeld(s, T); sneaker(s, 4.4, 0, { far: k, head: [q * (1.3 - 2.6 * rise(T, 87.3, 87.9)), -0.1], hip: [0, 8.7 - 0.6 * rise(T, 88, 88.4), 0.1] }); } else { const at = [q * (2.2 + 9.5 * lj), 3.4 * sin(PI * leap), 4.4 - 3 * lj], e1 = rise(leap, 0, 0.3), g = GRIP.card, e0 = pinchAt(g).map(v => v * (1 - e1)), ki = s ? 1 : 0, kq = s ? -1 : 1, K0 = e1 < 0.5 ? wallKeyHeld(s, T) : { p: [q * 1.27, KY, KZ], f: [0, 0, -1], d: [-q, 0, 0] }, B0 = [q * 2.2, 0, 4.4], open1 = PALMS[1 - ki], hs = [];
+      hs[ki] = { p: mid(inWorld(s, B0, K0.p), [2.4 * kq, 10, 4.4], e1), hold: e0, f: mid(dirW(s, K0.f), [0, 0.2, 1], e1), d: mid(dirW(s, K0.d), dn, e1), g }; hs[1 - ki] = { p: mid(open1.p, [-2.4 * kq, 10, 4.4], e1), f: mid(open1.f, [0, 0.2, 1], e1), d: mid(open1.d, dn, e1), g: blend(GRIP.flat, GRIP.wide, e1) };
+      const w = person(s ? 'police' : 'thief', { at, yaw: q * PI / 2 - q * 0.5 * e1, lean: 0.9 * sin(PI * min(1, leap * 1.2)) + 0.25 * e1, hip: [0, 8.1 + 0.1 * e1 - 2.4 * lj, 0.1 * (1 - e1)], feet: [mid([1.5, 0, 0.3, 0], [1.2, 0.4 + 1.5 * sin(PI * leap), -1.5, 0.8], e1), mid([-1.5, 0, 0.3, 0], [-1.2, 0.6, -3 + lj * 2, 1], e1)], head: [q * -1.3 * (1 - e1), -0.1 - 0.2 * e1], fly: 0.9 * sin(PI * leap), flap: T * 6, hands: hs }); const e = pinched(w[ki]); if (e1 >= 0.5) put(s ? KEYR() : KEYL(), { o: e.o, R: e.R, s: 1.35 }); } } });
+    LT = endLight(); put(HALL()); if (T >= 91.15) for (const q of [-1, 1]) { const f = (T - 91.15), a = -q * min(1.5, f * f * 2.6 + f * 0.9); put(HALFCAP(), { o: [q * f * 5, f * 1.5, -f * 9], R: mul(spin(2, a), spin(0, -f * 0.6)), s: [q, 1, 1] }); } put(WINDOW()); rubble(T); if (T > 91.15) { LT = hallLight(); put(STUBS()); }
+    for (let i = 0; i < 10; i++) { const t = T - breakT(i); if (t > 0 && t < 2.6) for (let k = 0; k < some(7); k++) puff([(noise(i * 9 + k) - 0.5) * (8 + 22 * t), 3 + 20 * noise(i + k * 5) + t * 2, i * SEG + 4 - t * 5], 5 + 7 * t, 0.34 * (1 - t / 2.6) * min(1, t * 6), k % 2 ? '#a58f88' : '#8f93a8'); } for (let k = 0; k < 14; k++) { const t = go(T, 87, 91); puff([(noise(k) - 0.5) * 30, 30 - 30 * frac(T * 0.7 + noise(k + 4)), 6 + 40 * noise(k + 9)], 0.5, 0.25 * t); }
+    billow(T); return { none: 1 };
+  }
+  // The last of the wall goes past us: a rolling bank of its own dust, warm on his side and cold on theirs, with bricks tumbling through it.
+  // It is counted from the lens and runs on by the clock, so it covers the move to the next place without ever hiding either side.
+  const BRICK = lazy(() => mesh(M => { M.use(mat('#ffffff', { tex: texture(32, 16, (g, w, h) => { g.fillStyle = '#7d4a3c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = tint('#5f362c', '#a06a55', noise(i)); g.fillRect(noise(i + 9) * w, noise(i + 30) * h, 4, 2); } }) })); M.box(-1.15, -0.5, -0.6, 1.15, 0.5, 0.6); }));
+  function billow(T) {
+    const on = hold(T, 90.9, 91.75, 92.15, 93.9), full = hold(T, 91.5, 91.9, 92.08, 92.7); if (on <= 0) return; const at = (x, y, z) => add(add(add(cam.pos, cam.r, x), cam.u, y), cam.w, z), t = T - 90.9;
+    for (let k = 0; k < 30; k++) { const q = k % 2 ? 1 : -1, r = j => noise(k * 13 + j), ph = frac(t * (0.34 + 0.16 * r(1)) + r(2)), z = 9 - 3.5 * r(3), x = q * (0.5 + 1.2 * ph + 3.6 * r(4)) + 0.5 * sin(t * 2 + k), y = -5.6 + 10.5 * ph + 2 * (r(5) - 0.5); puff(at(x, y, z), (1.9 + 1.9 * ph) * (1 + 0.45 * full), on * (0.62 + 0.36 * full) * sin(PI * ph) ** (0.7 - 0.35 * full), q > 0 ? (k % 4 > 1 ? '#7f8cb4' : '#5d688c') : (k % 4 > 1 ? '#b98a78' : '#8d5f52')); }
+    for (let k = 0; k < some(22, 0.7); k++) { const r = j => noise(k * 17 + j + 5), a = T - 91.0 - 1.5 * r(1), life = 1.15; if (a < 0 || a > life) continue; const q = k % 2 ? 1 : -1, v = a / life, z = lerp(24, 1.2, v ** 0.8), x = q * lerp(0.4 + 2.6 * r(2), 3 + 1.6 * r(2), v), y = (r(3) - 0.35) * 5 * (1 - 0.5 * v) + 7.5 * v - 9 * v * v; LT = q > 0 ? BLUE9 : RED9; put(k % 3 ? BRICK() : CHUNK()[q > 0 ? 1 : 0], { o: at(x, y, z), R: turn3(a * 5 * (r(6) - 0.3) + k, a * 4 + k, a * 6 * r(7)), s: 0.42 + 0.3 * r(8) }); }
+  }
+  const HALFCAP = made(M => { M.use(M_.silver); M.box(0, 0, -0.5, 1.12, 30, 0.5); M.box(0, 0, -0.8, 1.4, 1.9, 0.6); M.box(0, 27, -0.8, 1.5, 30, 0.6); });
+
+  // ---- Act 3. One room, one gangster, both of them. ----
+  const BZ = 30, hallLight = (o = {}) => ({ up: [0.17, 0.14, 0.2], down: [0.1, 0.07, 0.09], lamps: [lamp([-15, 20, 16], '#ffae5e', 1.9 * (o.a ?? 1), 15), lamp([15, 20, 16], '#9dbdff', 1.9 * (o.a ?? 1), 15), lamp([0, 27, 52], '#b9c4ff', 1.1, 20)] });
+  const STUBS = made(M => { const raw = mat('#ffffff', { tex: texture(64, 64, (g, w) => { g.fillStyle = '#3a302e'; g.fillRect(0, 0, w, w); for (let j = 0; j < 8; j++) for (let i = -1; i < 5; i++) { g.fillStyle = tint('#5a4038', '#8a7268', noise(i * 5 + j * 13)); g.fillRect(i * 16 + (j % 2) * 8 + 1, j * 8 + 1, 14, 6); } }) }); M.use(raw); M.sheet([1.05, 0.05, 0], [-2.1, 0, 0], [0, 0, WALL], 1, 18, 0.5, 20); M.sheet([-1.1, HIGH - 0.02, 0], [2.2, 0, 0], [0, 0, WALL], 1, 18, 0.5, 20);
+    for (let i = 0; i < 46; i++) { const z = 2 * i + 1.4 * noise(i), h = 0.5 + 2.4 * noise(i + 50) ** 2 * (abs(z - 30) < 12 ? 0.3 : 1), x = (noise(i + 9) - 0.5) * 0.9, w = 0.3 + 0.45 * noise(i + 20), l = 0.5 + 0.7 * noise(i + 30), t = mesh(q => { q.use(raw); q.box(-w, 0, -l, w, h, l, 'u'); }); M.put(t, [x, 0, z], spin(1, (noise(i + 3) - 0.5) * 0.9)); } });
+  function room(T, o = {}) { for (const s of [0, 1]) { LT = galleryLight(s); LT.lamps = [LT.lamps[2], lamp([s ? 14 : -14, 20, 24], s ? '#9fc0ff' : '#ff9a58', 1.3, 14)]; put(GAL[s ? 'blue' : 'red']()); } LT = endLight(); if (o.hall !== false) put(HALL()); put(WINDOW()); LT = hallLight(); put(STUBS()); RED9 = BLUE9 = LT; rubble(o.still ? 130 : T, some(9, 0.7)); LT = hallLight(o); }
+  const big = o => boss({ at: [0, 0, BZ], yaw: PI, ...o }), ground = [[-6, 40, 6], O3, [0, 1, 0]], who3 = (s, at, o) => person(s ? 'police' : 'thief', { at, shadeOn: ground, ...o });
+  const halfIn = (s, h, k = 1.35) => { const e = pinched(h); put(s ? KEYR() : KEYL(), { o: add(e.o, app(e.R, [0, 0.45, 0])), R: e.R, s: k }); };
+  const CROUCH = (u, o = {}) => ({ hip: [0, lerp(5.4, 8.9, u), 0], lean: lerp(0.5, 0.06, u), feet: [[1.4, 0, 1.4, 0], [-1.4, 0, -1.2, 0.35 * (1 - u)]], ...o });
+  function entrance(b, c, T, X, Y) {
+    const u = rise(T, 92, 96.5); see(look([lerp(7, 2, u), lerp(5, 6, u), lerp(-5, 2, u)], [0, lerp(12, 15, u), BZ], 720)); room(T); const fl = bump(T, 93.1, 93.45) + bump(T, 93.6, 93.95), cb = go(T, 94.5, 96.1), cs = 0.5 - 0.5 * cos(cb * 4 * PI), up1 = rise(T, 94, 94.5), flex = rise(T, 96.1, 96.6);
+    const R = big({ lean: -0.05 + 0.05 * fl, tip: 0.03 * sin(T * 1.6), head: [lerp(0.35, 0, up1), lerp(0.25, -0.16, up1), -0.1 * up1], hands: [{ p: mid([3.4 + 1.6 * fl, 14.6 - 0.6 * fl, 7.2 + 0.8 * fl], [7.5, 12, 5], rise(T, 94.1, 94.7)), f: mid([-0.8, 0.5, 0.3], [-0.5, -0.3, 0.8], rise(T, 94.1, 94.7)), d: mid([0, 0, -1], [-0.8, 0, -0.2], rise(T, 94.1, 94.7)), g: GRIP.rest, elbow: [1, -0.5, 0] }, { p: mid(mid([-7.5, 9, 4], [-3.6, lerp(25, 27.6, sin(cs * PI)), lerp(7.2, 0.5, cs)], up1), [-9, 15, 5], flex), f: mid([0.3, -0.6, 0.7], [0.55, 0.45, -0.3 + 0.7 * cs], up1), d: [0.5, -0.8, 0], g: blend(GRIP.rest, GRIP.pinch, up1), elbow: [-1, -0.2, 0.2] }], shadow: ground });
+    if (up1 > 0.02) { const e = pinched(R.hands[1]); put(COMB(), { o: e.o, R: mul(mul(e.R, spin(2, 0)), spin(1, 0.5)), s: 1.1 }); }
+    for (const s of [0, 1]) { const q = s ? 1 : -1, r = rise(T, 92.6, 94.4), h = who3(s, [q * 7.6, 0, 11.5], { yaw: -q * 0.32, ...CROUCH(r), head: [-q * 0.15, -0.25], hands: [{ p: [2.2, 9 + r * 1.5, 3], f: [0, 0.2, 1], d: dn, g: GRIP.rest }, { p: [-2.1, 8.6 + 2 * r, 3], f: [0.3, 0.3, 1], d: [1, -0.2, 0], g: GRIP.card }], fly: 0.1 }); halfIn(s, h[1]); }
+    for (let k = 0; k < 16; k++) { const t = 1 - go(T, 92, 94.2); if (t > 0) puff([(noise(k) - 0.5) * 34, 2 + 15 * noise(k + 3) * (1.4 - t), 2 + 26 * noise(k + 6)], 9 + 5 * (1 - t), 0.5 * t, k % 2 ? '#a58f88' : '#8f93a8'); }
+    RED9 = galleryLight(0); BLUE9 = galleryLight(1); billow(T); return { none: 1 };
+  }
+  function slam(b, c, T, X, Y) {
+    const hit = 97.75, t = T - hit, sh = t > 0 ? 0.9 * exp(-t * 4) * min(1, t / 0.06) : 0, rs = rise(T, 96.6, 97.4), dn2 = T < 97.45 ? 0 : min(1, ((T - 97.45) / 0.3) ** 2), back1 = rise(T, 98.6, 99.6), y = lerp(lerp(lerp(13, 28, rs), 2.6, dn2), 12, back1); see(look([7, 12 + sh * sin(T * 70), lerp(-4, -1, go(T, 96.6, 99.8))], [0, 10 + sh * sin(T * 53), 22], 660)); room(T);
+    big({ lean: lerp(lerp(-0.16 * rs, 0.5, dn2), 0.1, back1), hip: 7.4 + 0.8 * rs - 2.2 * dn2 + 1.4 * back1, head: [0, lerp(-0.25 * rs, -0.5, dn2) + 0.4 * back1, 0], hands: [1, -1].map(q => ({ p: [q * lerp(3.2, 2.7, dn2), y, lerp(lerp(4, 1, rs), 12.5, dn2) - 5 * back1], f: mid([0, 1, 0.2], [0, -0.75, 0.65], dn2), d: [-q, 0, 0], g: GRIP.fist, elbow: [q, 0, -0.3] })), shadow: ground });
+    for (const s of [0, 1]) { const q = s ? 1 : -1, j = go(T, 97.45, 98.3), l = sin(PI * j); const h = who3(s, [q * lerp(2.8, 11.5, soft(j)), 4.2 * l, lerp(14, 12.5, j)], { yaw: q * 1.1 * soft(j) * (1 - rise(T, 98.6, 99.2)) - q * 0.3 * rise(T, 98.6, 99.2), ...CROUCH(1 - 0.75 * hold(T, 98, 98.35, 98.8, 99.3)), lean: 0.15 + 0.8 * l, head: [0, -0.3], fly: 0.9 * l + 0.1, flap: T * 6, hands: [{ p: [2.4, 9.5 + 2 * l, 3.4], f: [0, 0.2, 1], d: dn, g: GRIP.wide }, { p: [-2.2, 9.8, 2.6], f: [0.3, 0.3, 1], d: [1, -0.2, 0], g: GRIP.card }] }); halfIn(s, h[1]); }
+    if (t > 0) { for (let i = 0; i < some(34); i++) { const a = i / some(34) * tau, r = 3 + 22 * (1 - exp(-t * 3)); puff([cos(a) * r, 1 + 2.5 * t + noise(i), 17 + sin(a) * r * 0.8], 3 + 3.5 * t, 0.42 * max(0, 1 - t / 1.5), i % 2 ? '#b5a098' : '#9aa0b8'); } LT = hallLight(); for (let i = 0; i < some(26); i++) { const a = noise(i) * tau, v = 8 + 16 * noise(i + 3), vy = 16 + 16 * noise(i + 6), h = vy * t - 24 * t * t; if (h > 0) put(CHUNK()[i % 2], { o: [cos(a) * v * t, h + 0.4, 17 + sin(a) * v * t * 0.8], R: turn3(t * 6 * noise(i + 1), t * 5, i), s: 0.35 + 0.6 * noise(i + 9) }); } }
+    return null;
+  }
+  // The rope: round his wrist, and tight.
+  const LOOP = new Mesh(300, 600), loop = (o, R, r, wob = 0) => { const M = LOOP.clear(), n = some(22); M.use(P_.rope); M.tube(list(n + 1, i => { const a = i / n * tau; return [cos(a) * r, sin(a) * r, wob * sin(a * 2)]; }), 0.2, 6, { mats: list(n + 1, i => i % 2 ? P_.rope : P_.ropeD), up: [0, 0, 1] }); put(M, { o, R }); };
+  function lasso(b, c, T, X, Y) {
+    const th = [-7.2, 0, 13], on = 101.35, fly2 = go(T, 100.75, on), pull = rise(T, 101.4, 101.9), yank = 0.35 * sin((T - 101.9) * 5) * rise(T, 101.9, 102.2), bp = [6.9 + 2.2 * pull + yank, lerp(20, 15.5, pull), 7]; see(look([lerp(3.5, 1.5, go(T, 99.8, 103.6)), 12, lerp(-4, -6, go(T, 99.8, 103.6))], [-1.6, 13.6, 24], 700)); room(T);
+    const R = big({ lean: 0.1, twist: 0.25 * pull, tip: -0.07 * pull, head: [0.35 * rise(T, 100.2, 100.8), 0.02, 0], hands: [{ p: bp, f: mid([-0.1, 1, 0.3], [0.5, 0.15, 0.85], pull), d: mid([0, 0, 1], [-0.4, -0.7, 0.3], pull), g: blend(GRIP.fist, GRIP.wide, pull * hold(T, 101.4, 101.6, 102.1, 102.5)) }, { p: [-8, 9, 5], f: [0, -0.5, 0.8], d: [0.8, 0, 0], g: GRIP.fist }], shadow: ground }), w = R.hands[0], wp = w.w([0, 0, -0.62]), wd = app(w.R, [0, 0, 1]);
+    const tw = (T - 99.8) * 13, ov = [th[0] + 1.6, 20.6, th[2] + 1.6], hw = mid(mid([th[0] + 1.6 + 0.4 * cos(tw), 17.6, th[2] + 1.5 + 0.4 * sin(tw)], [th[0] + 1.4, 17, th[2] + 3.4], rise(T, 100.45, 100.75)), [th[0] + 0.7 - 1.6 * pull - yank, 11.6, th[2] + 3.2 - 2.2 * pull], rise(T, 101, 101.7)), lean2 = -0.38 * pull;
+    const B1 = v => sub(v, th), h = who3(0, th, { yaw: 0.3, lean: lean2, hip: [0, 8.9 - 1.3 * pull, -0.9 * pull], feet: [[1.2, 0, 1.6 + 0.8 * pull, 0], [-1.2, 0, -0.8, 0]], head: [0, -0.1], fly: 0.15, flap: T * 2, hands: [{ p: app(spin(1, -0.3), B1(add(hw, [-0.4, -1.3 * pull, -1.9 * pull]))), f: [0.5, 0.3, 0.8], d: [-0.6, -0.5, 0.2], g: GRIP.fist, hold: [0, -0.3, 0.6] }, { p: app(spin(1, -0.3), B1(hw)), f: mid([0, 1, 0.1], [-0.4, 0.2, 0.9], rise(T, 101, 101.5)), d: mid([0.2, 0, 1], [0.7, -0.4, 0.2], rise(T, 101, 101.5)), g: GRIP.fist, hold: [0, -0.3, 0.6] }] }), g0 = h[1].w([0, -0.32, 0.6]), g1 = h[0].w([0, -0.32, 0.6]);
+    if (T < 100.75) { const q = spin(0, PI / 2 + 0.25 * sin(tw)); loop(add(ov, [1.4 * cos(tw), 0.6, 1.4 * sin(tw)]), q, 2.6, 0.3); rope([g1, g0, add(ov, [1.4 * cos(tw) + 2.6 * cos(tw), 0.4, 1.4 * sin(tw) + 2.6 * sin(tw)])], 0.17); }
+    else { const o = T < on ? add(mid(ov, wp, fly2), [0, 5 * sin(PI * fly2), 0]) : wp, r = T < on ? 2.6 : lerp(2.6, 1.42, rise(T, on, 101.6)), a = T < on ? mul(spin(1, fly2 * 2), spin(0, PI / 2 * (1 - fly2) + 0.3)) : frame(wd, [0, 1, 0.1]), e = add(o, app(a, [-r * 0.7, -r * 0.7, 0])); loop(o, a, r, T < on ? 0.5 : 0.1); const sag = lerp(-2.6, 0, pull); rope([g1, g0, add(mid(g0, e, 0.5), [0, sag, 0]), e], 0.17); if (T > on && T < on + 0.9) { const q = proj(wp); if (q) return { none: 1, over: () => ticks(c, T - on, [[q[0], q[1]]], 40, 260, ['#ffd58a', '#ffe9c0']) }; } }
+    return null;
+  }
+  // The whistle, by the book and far too close to his ear.
+  function blow(b, c, T, X, Y) {
+    const on = T > 104.5 && T < 105.55, k = hold(T, 104.5, 104.6, 105.4, 105.6), at = [8.2, 0, 12.5]; see(look([lerp(2.2, 1.2, go(T, 103.6, 106)), 16.4, 2.5], [6.2, 15.6, 16], 660)); room(T); const jolt = 0.16 * k * sin(T * 60);
+    big({ at: [-0.5 - 1.5 * rise(T, 104.6, 105.2), 0, BZ - 3], lean: 0.05 - 0.2 * k, tip: jolt, head: [jolt, -0.2 * k, 0.2 * k], hands: [1, -1].map(q => ({ p: mid([q * 8, 11, 5], [q * 5.2, 20.5, 2.2], rise(T, 104.55, 104.85)), f: mid([0, -0.3, 1], [-q * 0.25, 1, 0], rise(T, 104.55, 104.85)), d: [-q, 0, 0], g: GRIP.flat, elbow: [q, 0.1, 0.2] })) });
+    const up = rise(T, 103.7, 104.35) * (1 - rise(T, 105.6, 106)), yaw = -1.1, mouth = add(at, app(spin(1, yaw), [-0.05, 15.35 + 0.08 * k * sin(T * 80), 1.85])), L = app(spin(1, -yaw), sub(mouth, at)), h = person('police', { at, yaw, lean: 0.06 + 0.06 * k, head: [0, -0.12 * k], hands: [{ p: [2.4, 10.4, 2], f: [0, 0.3, 1], d: [-1, 0, 0], g: GRIP.card }, { p: mid([-2.3, 8, 2.2], add(L, [-0.1, 0, 0.5]), up), hold: [0.2, -0.34, 0.9], f: mid([0, -0.5, 1], [0.75, 0.55, -0.35], up), d: mid([1, 0, 0], [0.3, 0.1, -0.95], up), g: GRIP.pinch, elbow: [-0.15, -1, -0.3] }] }), e = pinched(h[1]); halfIn(1, h[0]); const WR = mul(spin(1, yaw + PI), ONE); put(WHISTLE(), { o: mid(e.o, add(mouth, app(spin(1, yaw), [0, 0, 0.75])), up ** 5), R: mul(WR, spin(1, PI)), s: 1.05 });
+    return { none: 1, over() { const q = proj(add(mouth, app(spin(1, yaw), [0, 0.1, 1.2]))); if (!q || !on) return; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (let i = 0; i < 7; i++) { const r = ((T * 2.3 + i / 7) % 1), R0 = 30 + 760 * r; c.strokeStyle = rgba(i % 2 ? '#dbe8ff' : '#fff2c8', 0.8 * (1 - r) * min(1, r * 7) * k); c.lineWidth = 16 * (1 - r) + 3; c.beginPath(); c.arc(q[0], q[1], R0, PI * 0.78, PI * 1.34); c.stroke(); } c.restore(); } };
+  }
+  // One ring for one wrist.
+  const ringOn2 = (w, a, tw = 0) => { const o = w.w([0, 0, -0.55]), R = mul(frame(app(w.R, [0, 0, 1]), app(w.R, [0, 1, 0])), spin(2, tw)); put(cuff(a), { o, R, s: [2.0, 2.0, 2.0] }); return { o, R, end: add(o, app(R, [1.6, -1.9, 0])) }; };
+  function snap(b, c, T, X, Y) {
+    const hit = 107.45, j = T - hit, tug1 = rise(T, 108.0, 108.5) * 3 + 0.4 * sin(T * 9) * rise(T, 108.2, 108.6), R0 = lerp(12, 10.5, go(T, 106, 109.6)); see(look([13.4, 17.5, BZ - 7 - R0], [8.6, 15.2 + tug1 * 0.3, BZ - 7], 760)); room(T);
+    const R = big({ lean: 0.06, twist: -0.2, head: [-0.5 * rise(T, 107.5, 107.9), 0.15 * rise(T, 107.5, 107.9), 0], hands: [{ p: [8.5, 12, 6], f: [0.4, 0.2, 0.9], d: dn, g: GRIP.claw }, { p: [-8.2, 15 + tug1, 6.8], f: [-0.25, 0.85, 0.5], d: [0.7, 0, 0.7], g: blend(GRIP.wide, GRIP.fist, rise(T, 107.6, 108.1)), elbow: [-1, -0.6, 0] }] }), w = R.hands[1], W0 = w.w([0, 0, -0.55]), come = rise(T, 106.2, hit - 0.12), a = T < hit ? 1.7 : lerp(1.7, 0, min(1, (T - hit) / 0.09)), fr = frame(app(w.R, [0, 0, 1]), app(w.R, [0, 1, 0])), tw = 2.3, RR = mul(fr, spin(2, tw)), o = add(W0, app(RR, [lerp(9, 0, come), lerp(-3, 0, come), 0])); put(cuff(a), { o, R: RR, s: 2 });
+    const e = add(o, app(RR, [1.5, -1.6, 0])), away = rise(T, 107.7, 108.2), hp = add(e, [1.2 + away * 2.5, -0.2 - away * 1.2, -0.3 - away * 1.5]); const f1 = norm(sub(W0, hp)); drawHand(handAt({ kind: 'police', side: 1, s: 1.5, p: hp, hold: [0, -0.3, 0.7], f: [f1[0], f1[1] * 0.5 + 0.1, f1[2] + 0.2], d: [0.1, -0.5, 0.8], g: GRIP.fist, arm: add(hp, [7, -5, -7]), len: 10 })); const h2 = add(hp, [1.5, -2.6 - away, -1.6]); drawHand(handAt({ kind: 'police', side: -1, s: 1.5, p: h2, hold: [0, -0.3, 0.6], f: [-0.5, 0.5, 0.7], d: [-0.2, 0.7, 0.3], g: GRIP.fist, arm: add(h2, [8, -5, -5]), len: 10 })); chain(e, hp, 5, 0.5 * (1 - away)); chain(hp, h2, 4, 0.4);
+    if (j > 0 && j < 0.9) { const q = proj(W0); gleam(W0, 6, '#dfe9ff', exp(-j * 7)); if (q) return { none: 1, over: () => ticks(c, j, [[q[0], q[1]]], 54, 320, ['#ffffff', '#a9c6ff']) }; } return null;
+  }
+  // Both pull. His arms go wide, and there in the middle is the lock.
+  function stretch(b, c, T, X, Y) {
+    const u = rise(T, 109.6, 111), k = rise(T, 111.6, 112.6), str = 0.3 * sin(T * 11) * (1 - 0.5 * k), go2 = rise(T, 112.3, 113.7); see(look([lerp(-5, 0, u), lerp(5, 8, u), lerp(-13, -3, go(T, 109.6, 113.7))], [0, lerp(13, 12.6, go2), BZ], lerp(640, 760, go2))); room(T);
+    const R = big({ lean: 0.02 + 0.04 * sin(T * 5), tip: 0.05 * sin(T * 3.3), head: [0.5 * sin(T * 3.3), 0.05 - 0.05 * u, 0.1 * sin(T * 3.3)], hip: 7.0, feet: [[3.8, 0, 0.6], [-3.8, 0, 0.6]], hands: [1, -1].map(q => ({ p: [q * (lerp(8.5, 13.2, u) + str * q), 15.4 + str, 5.5], f: [q * 0.9, 0.25, 0.45], d: [0, -0.3, 0.9], g: blend(GRIP.fist, GRIP.wide, 0.5 + 0.5 * sin(T * 7 + q)), elbow: [0, -0.8, -0.4] })), shadow: ground });
+    const wl = R.hands[0], wr = R.hands[1], lp = wl.w([0, 0, -0.62]); loop(lp, frame(app(wl.R, [0, 0, 1]), [0, 1, 0.1]), 1.42, 0.1); const C1 = ringOn2(wr, 0, 0.2);
+    for (const s of [0, 1]) { const q = s ? 1 : -1, at = [q * 10.8, 0, 17.5], yaw = -q * 0.35, e = s ? C1.end : add(lp, [-0.6, -1.3, -0.3]), B = spin(1, -yaw), loc = v => app(B, sub(v, at)), grip1 = mid(add(at, [q * 0.3, 11, 2.6]), e, 0.16), key3 = add(at, [-q * lerp(1.6, 3.4, k), lerp(8, 12.4, k), lerp(1.5, 3.4, k)]), hk = s ? 1 : 0, two = [null, null]; two[hk] = { p: loc(grip1), hold: [0, -0.3, 0.6], f: app(B, norm(sub(e, grip1))), d: [-q * 0.2, -1, 0], g: GRIP.fist }; two[1 - hk] = { p: loc(key3), f: [q * -0.3, 0.5, 0.9], d: [q * -0.9, 0, 0.3], g: GRIP.card }; const h = who3(s, at, { yaw, lean: -0.34 + 0.1 * k, hip: [0, 7.6, -0.9], feet: [[1.3, 0, 2.4, 0], [-1.3, 0, 0.4, 0]], head: [0, 0.05], fly: 0.05, flap: T * 2, hands: two }), g0 = h[hk].w([0, -0.32, 0.6]), tail = add(at, [q * 1.8, 4, -2]); if (s) chain(C1.end, g0, 9, 0.15); else rope([tail, add(at, [q * 1, 8, 1.2]), g0, mid(g0, e, 0.5), e], 0.17); halfIn(s, h[1 - hk]); }
+    return null;
+  }
+  // The lock. One half does nothing. The other half does nothing.
+  const lockTurn = T => 0.07 * (bump(T, 115.9, 116.25) + bump(T, 116.3, 116.55)) - 0.07 * (bump(T, 116.7, 117.0) + bump(T, 117.05, 117.35)) + (PI / 2 - SLANT) * (0.33 * rise(T, 118.5, 118.85) + 0.33 * rise(T, 118.95, 119.3) + 0.34 * rise(T, 119.4, 119.85));
+  function lock(b, c, T, X, Y) {
+    const inn = T < 115.2 ? 1 - go(T, 113.9, 115.2) ** 2 : 0, turn = lockTurn(T), z = lerp(BZ - 20.5, BZ - 16.2, rise(T, 113.7, 118.4)); see(look([0.6 * sin((T - 113.7) * 0.6), 12.4, z], [0, 12, BZ - 5.5], 860)); room(T, { a: 1.1 }); LT.lamps.push(lamp([0, 17, BZ - 15], '#fff0dc', 0.7, 8));
+    const st = 0.1 * sin(T * 12) * (1 - rise(T, 117.5, 118)), R = big({ tip: 0.02 * sin(T * 3) + st * 0.1, head: [0, 0.38, 0.12 * sin(T * 2.2)], turn, key: [inn, inn], hands: [1, -1].map(q => ({ p: [q * 13.2, 15.4 + st, 5.5], f: [q * 0.9, 0.25, 0.45], d: [0, -0.3, 0.9], g: GRIP.claw, elbow: [0, -0.8, -0.4] })) });
+    const tapA = bump(T, 117.55, 117.7) + bump(T, 117.75, 117.9), g = GRIP.card, slip = [bump(T, 115.9, 116.25) + bump(T, 116.3, 116.55), bump(T, 116.7, 117.0) + bump(T, 117.05, 117.35)];
+    for (const s of [0, 1]) { const k = R.keys[s], q = s ? 1 : -1, re = rise(T, 117.95, 118.25) * (1 - rise(T, 118.3, 118.5)), e = add(k.o, app(k.R, [q * 1.12, -0.1 + (s ? -0.1 : 0.1) * 0, -0.02])), gg = s ? g : blend(g, GRIP.flat, 0.5 * tapA), a = turn + q * 0.05 * slip[s]; const p = add(e, [q * (0.05 + re * 0.5), 0, -0.35 * re]); drawHand(handAt({ kind: s ? 'police' : 'thief', side: s ? 1 : -1, s: 1.75, p, hold: pinchAt(g), f: app(k.R, [-q, 0.1, 0.16]), d: app(k.R, [0, 0, 1]), g: gg, arm: add(p, app(spin(2, a * -0.35), [q * 9, -3.4, -5.5])), len: 11 })); }
+    const hits = [115.2, 118.85, 119.3, 119.85]; let over = null; for (const t0 of hits) if (T > t0 && T < t0 + 0.7) { const q = proj([0, 12, BZ - 6.6]); gleam([0, 12, BZ - 6.8], 4 + (t0 > 119.5 ? 3 : 0), '#ffe2a0', 0.5 * min(1, (T - t0) / 0.09) * exp(-(T - t0) * 5)); if (q) over = () => ticks(c, T - t0, [[q[0], q[1]]], t0 > 119.5 ? 80 : 40, t0 > 119.5 ? 520 : 300); }
+    return { none: 1, over };
+  }
+  // It opens, and what was locked up goes home.
+  const goldAt = (i, u, a, z) => { const w = u * 7 + i * PI / 2, r = 3.2 * sin(PI * min(1, u * 1.1)) ** 0.8; return add(mid(a, z, u), [cos(w) * r, sin(w) * r, 0]); };
+  const trails = []; function streak(f, u, n, r, a = 1) { for (let k = 0; k < n; k++) { const v = u - k * 0.022; if (v > 0) gleam(f(v), r * (1 - k / n * 0.7), k % 2 ? '#ffb02e' : '#ffe08a', 0.55 * a * (1 - k / n)); } }
+  function opens(b, c, T, X, Y) {
+    const op = 1.15 * rise(T, 120.3, 121.6), u0 = T - 121.1, cam0 = mid([-2.5, 11, BZ - 19], [1, 9, BZ - 21], go(T, 120, 123.7)), rise2 = rise(T, 122, 123.6); see(look(cam0, [0, lerp(12, 20, rise2), BZ - 5], 760)); room(T); const gl = rise(T, 120.5, 121.5); LT.lamps.push(lamp([0, 12, BZ - 9], '#ffbe4a', 2.6 * gl, 9));
+    big({ open: op, turn: lockTurn(200), key: [0, 0], lean: -0.1 * gl, head: [0, lerp(0.38, -0.05, rise2), 0.08 * sin(T * 13) * gl], hands: [1, -1].map(q => ({ p: [q * 13.2, 15.4 + 2 * gl, 5.5], f: [q * 0.7, 0.7, 0.45], d: [0, -0.3, 0.9], g: GRIP.wide, elbow: [0, -0.8, -0.4] })) });
+    gleam([0, 12, BZ - 6.2], 9, '#ffb43a', 0.75 * gl); gleam([0, 12, BZ - 6.2], 4, '#fff0b8', 0.6 * gl); PLATES.forEach((p, i) => { const f = v => { const a = [0, 12, BZ - 5.8], m = [[-3, 14, BZ - 11], [3, 13, BZ - 11], [-2, 11, BZ - 12], [2, 10.5, BZ - 12]][i], z = [(i % 2 ? 1 : -1) * 2, 46, BZ - 14]; return v < 0.5 ? mid(a, m, soft(v * 2)) : add(mid(m, z, ((v - 0.5) * 2) ** 2), [1.6 * sin(v * 9 + i * 1.6), 0, 0]); }, u = go(u0, i * 0.12, 2.2 + i * 0.1); if (u > 0 && u < 1) { put(p.m(), { o: f(u), R: turn3(u * 5, u * 7 + i, u * 3), s: 0.13 }); streak(f, u, some(12), 2.2); } });
+    for (let i = 0; i < some(60); i++) { const t = frac(T * 0.5 + noise(i)), a = noise(i + 5) * tau; gleam([cos(a) * 6 * t, 12 + sin(a) * 4 * t + 9 * t * t, BZ - 6.5 - 8 * t], 0.35 + 0.4 * noise(i + 8), '#ffd469', gl * 0.9 * (1 - t)); } return null;
+  }
+  // Both of them win, in the same second.
+  const WIN = 126.5;
+  function both(b, c, T, X, Y) {
+    const u = rise(T, 123.7, 128), rs = 0.92, root1 = [0, -262, 150], done2 = T > WIN ? exp(-(T - WIN) * 2.6) * min(1, (T - WIN) / 0.12) : 0; see(look([lerp(3, 0, u), 11, lerp(-19, -17, u)], [0, lerp(17, 15.5, u), 6], 720)); sky(b, '#1a1c4c', '#8a6aa0', [X * 0.66, -Y * 0.8, 46], T, X, Y); LT = MOONLIT; put(CITY(), { o: [0, -150, -60], s: 1 }); const lampG = { up: [0.24, 0.26, 0.42], down: [0.12, 0.1, 0.2], lamps: [lamp([-400, 500, -500], '#c4d2ff', 1.5, 1300), lamp([0, 90, -40], '#ffb648', 2.4 * rise(T, 125, WIN) + 1.5 * done2, 130)] }; giant(root1, rs, lampG, T >= WIN);
+    LT = hallLight(); LT.lamps = [lamp([-13, 16, -10], '#ffae5e', 2, 16), lamp([13, 16, -10], '#9dbdff', 2, 16)]; const at = [0, -15.5, 11], shut = T < WIN ? 1.6 * (1 - 0.3 * rise(T, 126, WIN)) : max(0, 1.1 - (T - WIN) * 14), cl = rise(T, 124.2, 126.2), sadd = rise(T, 126.8, 127.6), HAND = q => ({ p: [q * lerp(9, 2.6, cl), lerp(16, 20.2, cl), lerp(6, 9.4, cl)], f: [q * 0.1, 0.95, 0.2], d: [-q * 0.3, 0, 0.95], g: blend(GRIP.wide, GRIP.rest, sadd), elbow: [q, -0.5, 0] }); const R = boss({ at, yaw: PI, open: 1.15, turn: lockTurn(200), key: [0, 0], head: [0.1 * sin(T * 2), lerp(-0.3, 0.3, sadd), 0.1 * sadd], hands: [HAND(1), HAND(-1)] }); gleam(R.dp([0, 0, -0.4]), 5, '#ffb43a', 0.3);
+    const C1 = ringOn2(R.hands[1], 0, PI - 0.2), w = R.hands[0], W0 = w.w([0, 0, -0.55]), fr = frame(app(w.R, [0, 0, 1]), app(w.R, [0, 1, 0])), RR = mul(fr, spin(2, 0.2)), come = rise(T, 125.3, WIN - 0.08), o = add(W0, [lerp(3.2, 0, come), lerp(-2.5, 0, come), lerp(-4, 0, come)]); put(cuff(shut), { o, R: RR, s: 2 }); const c1 = add(o, app(RR, [1.5, -1.6, 0])); chain(c1, C1.end, 5, 0.3); const hp = add(mid(c1, C1.end, 0.3), [0.4, -0.6, -0.9]); drawHand(handAt({ kind: 'police', side: 1, s: 1.5, p: hp, hold: [0, -0.3, 0.6], f: [-0.6, 0.55, 0.6], d: [-0.3, -0.2, 0.9], g: GRIP.fist, arm: add(hp, [8, -7, -4]), len: 11 })); // the thief holds the rope short
+    const lp = w.w([0, 0, -1.0]); loop(lp, fr, 1.55, 0.1); const tp = add(lp, [-4.2, -2.4, -3]); drawHand(handAt({ kind: 'thief', side: -1, s: 1.5, p: tp, hold: [0, -0.3, 0.6], f: [0.75, 0.45, 0.45], d: [0.1, -0.4, 0.9], g: GRIP.fist, arm: add(tp, [-8, -6, -4]), len: 11 })); rope([add(tp, [-4, -8, -2]), tp, add(lp, [-1, -1, -0.8])], 0.17);
+    const from = R.dp([0, 0, 0]), ease2 = v => v < 0.5 ? 2 * v * v : 1 - 2 * (1 - v) ** 2; PLATES.forEach((p, i) => { const z = add(root1, [p.c[0] * rs, p.c[1] * rs, -25 * rs]), f = v => { const k = ease2(clamp(v, 0, 1)), q = mid([from[0] + (i % 2 ? 3 : -3), from[1] + 20, from[2] - 4], z, k * k), r = 26 * sin(PI * k) * (i < 2 ? 1 : 0.7), a = i * PI / 2 + k * 6; return add(q, [cos(a) * r, sin(a) * r * 0.5 + 10 * sin(PI * k), 0]); }, u2 = go(T, 123.9 + i * 0.08, WIN); if (u2 > 0 && u2 < 1) { const sc = lerp(0.14, rs, ease2(u2) ** 2); put(p.m(), { o: f(u2), R: turn3((1 - u2) * 6, (1 - u2) * 9, (1 - u2) * 4), s: sc }); streak(f, u2, some(16), lerp(2.4, 20, ease2(u2) ** 2)); } if (T > WIN) gleam(z, 46 * (0.5 + done2), '#ffcf5a', 0.25 * go(T, WIN, WIN + 0.12) + 0.5 * done2); });
+    if (T > WIN && T < WIN + 1) { const q = proj(W0), z = proj(add(root1, [0, 366 * rs, -30 * rs])), t = T - WIN; gleam(W0, 7, '#e8f0ff', done2); return { none: 1, over() { if (q) ticks(c, t, [[q[0], q[1]]], 50, 320, ['#ffffff', '#a9c6ff']); if (z) ticks(c, t, [[z[0], z[1]]], 110, 560, ['#ffe08a', '#ffb02e']); } }; } return null;
+  }
+  // And there is still a key in the door.
+  const SNAP2 = 130.75;
+  function last(b, c, T, X, Y) {
+    const u = rise(T, 129.2, 130.5), roll = 0, turn = lockTurn(200), part = T < SNAP2 ? 0.03 * max(0, sin(T * 21)) * rise(T, 129.8, 130.6) : 5.5 * (1 - exp(-(T - SNAP2) * 2.6)), out1 = rise(T, 129.1, 129.5) * 1.3 + 1.2 * u, pull = 0.5 * sin((T - 129.5) * 6.2) * hold(T, 129.5, 129.8, 130.5, 130.7);
+    const draw = (only, lt) => { room(T, { still: 1 }); if (lt) LT = lt; const R = big({ open: 1.5, stiff: 1, turn, lean: -0.05, head: [0.9, 0.1, 0], hands: [{ p: [-1.6, 5.2, 8.4], f: [-0.5, -0.5, 0.7], d: [0, -1, 0], g: GRIP.rest }, { p: [-5.2, 5, 8], f: [0.2, -0.5, 0.8], d: [0, -1, 0], g: GRIP.rest }] }); LT = LT; for (const w of R.hands) ringOn2(w, 0, 0.3); return R; };
+    const P0 = { o: null }; const DR = spin(1, 1.5), S = spin(1, PI), hinge = [2.95, SAFE.y, SAFE.z - 0.1], ctr = add([0, 7.4, BZ], app(S, add(hinge, app(DR, [-2.95, 0, 0.57])))), N0 = app(S, app(DR, [0, 0, 1])), KR = mul(mul(S, mul(DR, spin(2, turn))), spin(1, PI)), C0 = rolled(look(add(add(ctr, N0, lerp(13, 10.5, u)), [0, 0.8, 0]), add(ctr, N0, 1), 820), roll); void P0;
+    const pass = s => { see(C0); const S0 = s === 0 ? tugLight(0) : s === 1 ? tugLight(1) : null; draw(s, null); const L1 = { up: [0.2, 0.17, 0.2], down: [0.1, 0.08, 0.1], lamps: [lamp(add(add(ctr, N0, 7), [0, 5, -5]), '#ffb061', s === 1 ? 0.3 : 2, 9), lamp(add(add(ctr, N0, 7), [0, 5, 5]), '#a9c6ff', s === 0 ? 0.3 : 2, 9)] }; void S0; LT = L1; gleam(add(ctr, N0, -1), 6, '#ffb43a', 0.25);
+      for (const k of [0, 1]) { if (s !== undefined && s !== k) continue; const q = k ? 1 : -1, j = 0.05 * (1 - go(T, SNAP2, SNAP2 + 0.2)) * rise(T, 129.5, 129.9), sh = [pull + q * part + j * sin(T * 47 + k), j * sin(T * 39 + k * 2), -out1], o = add(ctr, app(KR, sh)); put(k ? KEYR() : KEYL(), { o, R: KR, s: 1.3 }); const g = GRIP.card, come = rise(T, 128.2 + k * 0.05, 128.85), e = add(o, app(KR, [q * (1.12 + 7 * (1 - come)), -0.1 - 3 * (1 - come), -2.5 * (1 - come)])); drawHand(handAt({ kind: k ? 'police' : 'thief', side: k ? 1 : -1, s: 1.75, p: e, hold: pinchAt(g), f: app(KR, [-q, 0.1, 0.1]), d: app(KR, [0, 0, 1]), g: blend(GRIP.wide, g, rise(T, 128.55, 128.85)), arm: add(e, app(KR, [q * 11, -2.5, -3])), len: 13 })); } };
+    if (T < SNAP2) { pass(); return null; } const n = towardA(SLANT), t = T - SNAP2; now2 = 0; pane(n, 0); pass(0); now2 = 1; pane(n.map(v => -v), 0); pass(1); pane(null); return { s: SLANT, d: 0, w: 13 * min(1, t * 8), over() { ticks(c, t, [[0, 0]], 90, 620); } };
+  }
+  // Off they go, at full speed, one each way.
+  const RUNWALL = lazy(() => ['red', 'blue'].map((k, s) => mesh(M => { const S = ST_[k](), q = s ? 1 : -1; for (let z = 4; z < 90; z += 15) { M.put(FRAME_(), [q * 19.9, 18, z], spin(1, s ? PI / 2 : -PI / 2)); M.put(PICS()[s], [q * 19.9, 18, z], spin(1, s ? PI / 2 : -PI / 2)); M.put(SCONCE(), [q * 19.9, 17, z + 7.5], spin(1, s ? PI / 2 : -PI / 2)); M.put(GLOBE()[s], [q * 19.9, 17, z + 7.5], spin(1, s ? PI / 2 : -PI / 2)); } void S; })));
+  function away(b, c, T, X, Y) {
+    const t = T - 131.55, d = 70 * sin(t * 1.9); split(lerp(SLANT, SLANT - 0.05, go(T, 131.5, 135)), d, X, Y, (s, view1) => {
+      const q = s ? 1 : -1, z = 76 - t * 17 - (s ? 3 : 0), lead = lerp(3.4, -2.6, soft(go(T, 131.5, 135))), ph = t * 12.2 + s * 1.3; LT = galleryLight(s); LT.lamps = [lamp([q * 12, 21, z + 9], s ? '#a9c6ff' : '#ffb062', 1.8, 13), lamp([q * 12, 21, z - 12], s ? '#cfe0ff' : '#ffc88a', 1.8, 13)]; view1(look([q * -4.5, 7.5 + 0.25 * sin(ph * 2), z + lead], [q * 12, Y < 700 ? 9.9 : 9.6, z + lead * 0.55], Y < 700 ? 640 : 720)); { const was = LT; LT = endLight(); put(HALL()); put(WINDOW()); LT = was; } put(GAL[s ? 'blue' : 'red']()); put(RUNWALL()[s]); for (let k = 4; k < 90; k += 15) gleam([q * 18.3, 18, k + 7.5], 6, s ? '#8fb4ff' : '#ff9a3c', 0.6);
+      const S = sin(ph), h = person(s ? 'police' : 'thief', { at: [q * 11.5, 0.5 * abs(cos(ph)), z], yaw: PI, ...stride(ph, { k: 3.3, l: 2.3, h: 8.3 }), lean: 0.42, head: [s ? 0.1 : -0.1, -0.34], fly: 1, flap: T * 9, hands: [{ p: [1.9, 11.4 - 0.5 * S, 1.2 + 3.4 * -S], f: [0, 0.5, 1], d: [-1, 0, 0], g: GRIP.fist }, { p: [-2.4, 12.9 + 0.3 * abs(S), 4.6 + 0.6 * S], f: [0.1, 0.9, 0.5], d: [1, 0, 0], g: GRIP.card }].map((h, k, a) => s ? (h = a[1 - k], { ...h, p: [-h.p[0], h.p[1], h.p[2]], f: [-h.f[0], h.f[1], h.f[2]], d: [-h.d[0], h.d[1], h.d[2]] }) : h), shadeOn: [[q * 12, 34, z + 6], O3, [0, 1, 0]] }); halfIn(s, h[s ? 0 : 1]);
+    }); return { s: lerp(SLANT, SLANT - 0.05, go(T, 131.5, 135)), d, over() { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 26; i++) { const s = i % 2, v = frac(noise(i) + T * (2.2 + noise(i + 4))), x = (s ? 1 - v * 2 : v * 2 - 1) * X * 1.3, y = (s ? 1 : -1) * Y * (0.12 + 0.82 * noise(i + 8)); line2(c, x, y, x + (s ? 1 : -1) * 190, y, s ? '#a9c6ff' : '#ffcf9a', 3, 0.28); } c.restore(); } };
+  }
+  const SHOTS = [[0, keyShot], [5.5, tables], [15.5, pouring], [21, tools], [27.5, dark], [31, house], [36.8, ways], [44, arrive2], [49.5, creep], [52.4, frames], [60, mouse], [64.9, shadowPass], [70.1, clink], [75.2, swing], [81.9, feel], [87, crash], [92, entrance], [96.6, slam], [99.8, lasso], [103.6, blow], [106, snap], [109.6, stretch], [113.7, lock], [120, opens], [123.7, both], [128, last], [131.5, away]];
+  function frameAt(b, c, T, X, Y) {
+    clock = T; dust.length = 0; open(X, Y); b.fillStyle = '#0a0912'; b.fillRect(-X - 9, -Y - 9, 2 * X + 18, 2 * Y + 18); let i = SHOTS.length - 1; while (i && T < SHOTS[i][0]) i--; const r = SHOTS[i][1](b, c, T, X, Y); close(c); for (const d of dust) fogs(c, d);
+    if (r && !r.none) { lights(c, r.s, r.d); if (r.dim) { c.fillStyle = rgba(black, r.dim); c.fillRect(-X - 9, -Y - 9, 2 * X + 18, 2 * Y + 18); } if ((r.a ?? 1) > 0) seam(c, r.s, r.d, r.w ?? 13, r.a ?? 1); } else lights(c); r?.over?.();
+  }
+  const fogs = (c, [x, y, r, col, a]) => { glow(c, x, y, r, col, min(1, a)); };
+  // Everything is made before the shot that needs it, one thing a frame; the first few before the film starts.
+  const READY = [DRAPE, KEYL, KEYR, () => DESK()[0], ...[0, 1].map(s => () => DESK()[s]), ...[0, 1].map(s => () => BACKS()[s]), CANDLE, DESKLAMP, GHOST, LANTERN, OILCAN, FLASK, CUP, HOOK, COIL, BOOK, PENCIL, PAIR, GROUND, CITY, HOUSE, ROBOT, TORCH, SKY_, DOORS, STONE, KNOCK, KRING, KNOB, WARRANT, SUCKER, () => ST_.red(), () => ST_.blue(), BELOW, GAL.red, GAL.blue, FRAME_, PICS, SCONCE, GLOBE, HOLE, SEGS, VIEW, WINDOW, MOUSE, BODY, DOOR, LOCK, HEADW, CAP, HALL, CHUNK, HALFCAP, STUBS, RING_, COMB, WHISTLE, RUNWALL, () => cuff(0), () => cuff(1.7), ...PLATES.map(p => p.m)], FIRST = 7, MOMENTS = [3, 8, 13, 18, 24, 34, 40, 46, 54, 63, 66, 73, 78, 81, 85, 90, 94.5, 98, 101.5, 105, 107.5, 112, 118, 122, 126.5, 130, 133];
+  // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
+  function play(stage, ms, t0, frame, end, rate = 1) {
+    let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Lupinranger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 0.7); }, end);
+  }
+  // Keeps an act's last picture on the page until the next act's stage is up.
+  let kept = null; const release = () => { kept?.(); kept = null; };
+  function keep(...planes) {
+    const page = pageLayer(); if (!page) return; const host = svgEl('foreignObject', { width: innerWidth, height: innerHeight }, page), still = document.createElement('canvas');
+    still.width = planes[0].canvas.width; still.height = planes[0].canvas.height; still.style.cssText = 'width:100%;height:100%;display:block'; for (const p of planes) still.getContext('2d')?.drawImage(p.canvas, 0, 0);
+    host.appendChild(still); const drop = () => page.remove(); kept = drop; setTimeout(drop, 4000);
+  }
+  const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // The picture comes up out of the page, and at the end the bay comes back through it.
+  const thin = (g, a, X, Y) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = rgba(black, a); g.fillRect(-X * 1.4 - 60, -Y * 1.4 - 60, 2.8 * X + 120, 2.8 * Y + 120); g.restore(); };
+  function veil(b, c, T, X, Y) { const a = rise(T, 0, 1); if (a < 1) thin(b, a, X, Y); const z = 1 - rise(T, END - 0.3, END - 0.05); if (z < 1) for (const g of [b, c]) thin(g, z, X, Y); }
+  // Models are made before the shot that needs them, one each frame, so no cut and no frame waits.
+  let done1 = 0; const make = () => { if (done1 < READY.length) { try { READY[done1](); } catch { /* it is made again where it is used */ } done1++; } };
+  const frame1 = () => new Promise(ok => { root.requestAnimationFrame?.(() => ok()); setTimeout(ok, 60); });
+  async function charge() {
+    while (done1 < FIRST) { make(); await frame1(); }
+    const st = theatre(), { X, Y } = st; let last;
+    await play(st, ACT2 * 1000, 0, (b, c, T) => { last = [b, c]; if (T > 1.2) make(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
+    if (last) keep(...last);
+  }
   function trail({ pieces, duration }) {
-    const sc = theatre(), { X, Y, place, shoot } = sc, parts = partPieces(sc);
-    for (const p of pieces) p.style.visibility = 'hidden';
-    const wide = X > 700, S = { X, Y, f: wide ? 660 : 720, wide };
-    const job = shoot(duration, safe('Act 2', (b, c, ts) => {
-      const s = ts * 42000 / duration;
-      let k = 0;
-      while (k < ACT2.length - 2 && s >= ACT2[k + 1]) k++;
-      const u = s - ACT2[k];
-      if (k !== 5) parts.forEach(pc => place(pc, 0, 0, 0.01, 0, 0));
-      [tChangers, tTunnel, tLasers, tRoof, tGiant, tSafe, tPull][k](b, c, s, S, u, parts, place);
-      dips(c, X, Y, s, [ACT2[1], ACT2[2], ACT2[3], ACT2[4], ACT2[5]]);
-      seamWipe(c, X, Y, gate(s, ACT2[6] - 0.5, ACT2[6] - 0.05, ACT2[6] + 0.05, ACT2[6] + 0.55), s);
-      seamWipe(c, X, Y, 1 - rise(s, 0, 0.6) + rise(s, 41.3, 42), s);
-    }));
-    return job.stop;
+    const st = theatre(), { X, Y } = st; for (const p of pieces) p.style.visibility = 'hidden'; let first = true, last;
+    const job = play(st, duration, ACT2, (b, c, T) => { last = [b, c]; if (first) { first = false; release(); } make(); frameAt(b, c, T, X, Y); }, () => { for (const p of pieces) p.style.visibility = ''; }, (ACT3 - ACT2) * 1000 / duration);
+    return () => { if (last) try { keep(...last); } catch { /* the stage has already gone */ } job.stop(); };
   }
-
-  // ================================= ACT 3: The Last Digit (44 s) =================================
-  // In the split avenue Good Striker bounces back and forth over the seam, looking one way and the other, and picks a
-  // side. Over the night half the three Dial Fighters fly in to it and Lupin Kaiser stands up out of the light. The
-  // wide shot: Lupin Kaiser on the night side, Pat Kaiser on the day side, the robot on the seam between them and the
-  // giant Gangler behind, its safe glowing; the seam fades and the two skies run together into one dusk. Close on the
-  // safe: the last digit clicks, the door swings open and gold light pours out, and the four pieces rise from inside
-  // like stolen jewels. They fly to the robot's chest: a thief's card seals the left plate, a police badge the right,
-  // the wedges lock above them, and the Gangler comes apart into violet dust. Roll call in the avenue: six across the
-  // line where the seam was, three caped, three capped, and for a moment a seventh top hat on the line, gone before it's
-  // clear. Last, the city at dawn, the key over it on its split emblem with its marks lit, and on to the hangar.
-  const ACT3 = [0, 6, 12, 18.5, 22, 26, 33, 40, 44];
-  const RH = 2100, ROBZ = 2400, LKP = { x: -1750, y: 0, z: 2300, scale: 10.5 }, PKP = { x: 1750, y: 0, z: 2300, scale: 10.5 }, GGP = { x: 950, y: 0, z: 5400, scale: 13 };
-  LKP.yaw = rig.face([LKP.x, 0, LKP.z], [0, 0, -2000]); PKP.yaw = rig.face([PKP.x, 0, PKP.z], [0, 0, -2000]);
-  const LOCKS = [23.3, 23.7, 24.2, 24.5];
-  function dusk(c, X, Y, P, t, u, o = {}) {
-    sky(c, X, Y, P, skyMix('dusk', 'dawn', u), { stars: 0.5 * (1 - u), t, sun: [0.15, 0.03 + 0.06 * u], sunR: 120, sunC: '#ffd0a0', sunA: 0.4 + 0.6 * u, rays: u, clouds: 0.6, cloudTop: '#ffc8a8', cloudBot: '#6a3a5a' });
-    ground(c, P, ['#120c14', '#3a2a34', '#7a5a5a']);
+  async function arrive() {
+    const st = theatre(), { X, Y } = st; let first = true;
+    await play(st, (END - ACT3) * 1000, ACT3, (b, c, T) => { if (first) { first = false; release(); } make(); frameAt(b, c, T, X, Y); veil(b, c, T, X, Y); }).finished;
   }
-  const DUSK = ['#120a14', '#5a3a4a', '#ffb08a'];
-  function avenue(c, P) {
-    face(c, P, [[-420, 0.5, -2000], [420, 0.5, -2000], [420, 0.5, 12000], [-420, 0.5, 12000]], q => vfade(c, q, '#14101a', '#3a3040', '#6a5058'));
-  }
-  function gsScene(b, c, t, S) {
-    const { X, Y, f } = S, u = t - ACT3[0];
-    const P = aim([0, 160, -700], [0, 160, 1200], 0, { f });
-    split(b, c, X, Y, 0, 0, bb => {
-      SUN = unit([0.3, 0.5, -0.7]); sky(bb, X, Y, P, SKIES.night, { stars: 1, t, moon: [-0.5, 0.3] }); ground(bb, P, ['#06040a', '#1a1018', '#3a2028']); avenue(bb, P);
-      const it = []; cityItems(bb, P, X, Y, t, it, { pal: NIGHT, lit: 0.9, lamp: '#ffc890' }, -1, 0); streetLamps(bb, P, t, it, '#ffb070', 0.5);
-      for (let j = 0; j < 3; j++) { const pl = { x: -300 - j * 110, y: 0, z: 900 + j * 80, scale: 1 }; pl.yaw = rig.face([pl.x, 0, pl.z], [0, 0, 0]); const pose = idle(u > 4.6 && j === 0 ? 'victory' : 'ready', t, j, 0.5); it.push({ d: depthOf(P, pl), draw: () => thiefDraw(bb, P, THIEF[j], pl, pose, t, LUP[j], 0.7) }); }
-      paint(it);
-    }, bb => {
-      SUN = unit([-0.4, 0.8, -0.5]); sky(bb, X, Y, P, SKIES.day, { sun: [0.5, 0.4], sunR: 140, clouds: 0.7, t }); ground(bb, P, ['#4a5a7a', '#7a8aa8', '#a8b8d0']); avenue(bb, P);
-      const it = []; cityItems(bb, P, X, Y, t, it, { pal: ['#2a3a58', '#7a92b8', '#d0e0f4'], lit: 0 }, 1, 0);
-      for (let j = 0; j < 3; j++) { const pl = { x: 300 + j * 110, y: 0, z: 900 + j * 80, scale: 1 }; pl.yaw = rig.face([pl.x, 0, pl.z], [0, 0, 0]); it.push({ d: depthOf(P, pl), draw: () => COP[j].draw(bb, P, pl, idle('ready', t, j + 3, 0.5), t) }); }
-      paint(it);
-    }, { t });
-    // Good Striker hops over the seam, looking each way, and settles on the night side
-    const hop = u < 4.6 ? sin(u * 2.6) * X * 0.32 * (1 - rise(u, 3.6, 4.6)) - X * 0.28 * rise(u, 3.6, 4.6) : -X * 0.28;
-    const bounce = abs(sin(u * 5.2)) * 60 * (1 - rise(u, 4.0, 4.8));
-    const look = u < 4.6 ? -sin(u * 2.6 + 0.6) : -1, gy = Y * 0.38 - bounce;
-    pool(c, hop, Y * 0.5, 120, 22, '#000000', 0);
-    c.save(); c.globalAlpha *= 0.45; c.beginPath(); c.ellipse(hop, Y * 0.52, 90, 14, 0, 0, tau); c.fillStyle = '#000000'; c.fill(); c.restore();
-    goodStriker(c, hop, gy, min(X, Y) / 520 * 1.4, t, { look, smile: rise(u, 4.6, 5.2), tilt: 0.15 * cos(u * 2.6) * (1 - rise(u, 3.6, 4.6)), blink: frac(u * 0.6) > 0.94 });
-    if (u > 4.6) { const k = phase(u, 4.6, 5.6); add(c, () => ring(c, hop, gy, 80 + 260 * k, rgba(wineH, 0.6 * (1 - k)), 4)); }
-  }
-  function formScene(b, c, t, S) {
-    const { X, Y, f } = S, u = t - ACT3[1], an = -0.5 + 0.5 * rise(u, 0, 6);
-    const P = aim([sin(an) * 260, 160, 2300 - 2700], [0, 1100, 2300], 0, { f });
-    SUN = unit([0.4, 0.6, -0.6]);
-    sky(b, X, Y, P, SKIES.night, { stars: 1, t, moon: [an + 0.5, 0.35], moonR: 40 });
-    ground(b, P, ['#06040a', '#1a1018', '#3a2028']); avenue(b, P);
-    const items = [];
-    cityItems(b, P, X, Y, t, items, { pal: NIGHT, lit: 0.9, lamp: '#ffc890' });
-    const pl = { x: 0, y: 0, z: 2300, yaw: rig.face([0, 0, 2300], P.pos), scale: 10.5 }, stand = rise(u, 2.8, 4.2);
-    let J = null;
-    items.push({ d: depthOf(P, pl), draw: () => {
-      if (stand <= 0) return;
-      b.save(); b.globalAlpha *= stand;
-      const o = LKAISER.draw(b, P, pl, idle(track([[2.8, 'kneel'], [4.2, 'stand', 0.3], [5.4, 'ready']], u), t, 1, 0.4), t);
-      b.restore();
-      J = o && o.joints;
-    } });
-    paint(items);
-    haze(b, X, P, '#4a1a3a', 0.45, 80);
-    // the three Dial Fighters and Good Striker flying in to the light where the robot stands up
-    const core = P.proj([0, 1250, 2300]);
-    if (core) {
-      const build = swell(u, 1.0, 3.0, 3.8, 5.0);
-      bloom(c, core[0], core[1], 260 * build + 40, '#ffe0d0', 0.8 * build);
-      for (let j = 0; j < 4; j++) {
-        const v = phase(u, 0.2 + j * 0.25, 3.0 + j * 0.15), from = [j === 3 ? 0 : (j - 1) * X * 1.4, j === 3 ? Y * 1.3 : -Y * 1.2 + j * 80], ctl = [from[0] * 0.3, -Y * 0.6];
-        if (v <= 0 || v >= 1) continue;
-        const p = curve(from, ctl, core, ease(v)), s = lerp(1.1, 0.25, ease(v));
-        const tl = []; for (let q = 0; q < 10; q++) tl.push(curve(from, ctl, core, ease(max(0, v - q * 0.025))));
-        add(c, () => ribbon(c, tl.reverse(), 14 * s, j === 3 ? SILVER : LUP[j], 0.6));
-        if (j === 3) goodStriker(c, p[0], p[1], s * 0.9, t, { look: 0 }); else dialFighter(c, p[0], p[1], s, LUP[j], t, { bank: 0.3 * sin(u * 2 + j) });
-      }
-      if (J && J.chest && stand > 0.6) bloom(c, J.chest[0], J.chest[1], 60, '#ffd060', 0.5 * stand);
-    }
-    motes(c, X, Y, t, 60, '#ffc8d0', 0.2, 700, -0.25, 0.8);
-  }
-  // The robot (the log's own, the SVG frame) placed through P at the world point [0, 0, ROBZ].
-  function robotAt(P, roll) {
-    const feet = P.proj([0, 0, ROBZ]);
-    if (!feet) return null;
-    const zr = (RH / 540) * P.f / feet[2], rp = rot([feet[0], feet[1] - 312 * zr], roll);
-    return { x: rp[0], y: rp[1], zz: zr, roll };
-  }
-  function mirrorScene(b, c, t, S, P) {
-    const { X, Y } = S, u = t - ACT3[2], close = rise(u, 4.0, 6.5);
-    const world = (bb, night) => {
-      SUN = night ? unit([0.3, 0.5, -0.7]) : unit([-0.4, 0.8, -0.5]);
-      const nm = night ? 'night' : 'day', cols = skyMix(nm, 'dusk', close);
-      sky(bb, X, Y, P, cols, { stars: night ? 1 - close : 0, t, sun: night ? null : [0.3, 0.3], sunR: 140, sunA: 1 - close, clouds: night ? 0 : 0.6 * (1 - close) });
-      ground(bb, P, night ? ['#06040a', '#1a1018', '#3a2028'] : ['#3a4a6a', '#6a7a98', '#98a8c0']); avenue(bb, P);
-      const it = [];
-      cityItems(bb, P, X, Y, t, it, { pal: night ? NIGHT.map((x, i) => tint(x, DUSK[i], close)) : ['#2a3a58', '#7a92b8', '#d0e0f4'].map((x, i) => tint(x, DUSK[i], close)), lit: night ? 0.9 : 0.4 * close, lamp: '#ffc890' }, 0, 0);
-      gangState.lit = 0.7 * breathe(t, 3, 0.3); gangState.spin = 2.6;
-      it.push({ d: depthOf(P, GGP), draw: () => GANG.draw(bb, P, Object.assign({ yaw: 0 }, GGP), idle('roar', t, 5, 0.6), t) });
-      it.push({ d: depthOf(P, LKP), draw: () => LKAISER.draw(bb, P, LKP, idle(track([[0, 'ready'], [3, 'point', 1]], u), t, 2, 0.4), t) });
-      it.push({ d: depthOf(P, PKP), draw: () => PKAISER.draw(bb, P, PKP, idle(track([[0, 'ready'], [3.4, 'point', 1]], u), t, 3, 0.4), t) });
-      paint(it);
-      haze(bb, X, P, night ? tint('#4a1a3a', '#ff9a7a', close) : tint('#d8e8ff', '#ff9a7a', close), 0.45, 90);
-    };
-    const sx = (P.proj([0, 0, ROBZ]) || [0])[0];
-    if (close < 1) split(b, c, X, Y, sx, 0, bb => world(bb, true), bb => world(bb, false), { t, a: 1 - close });
-    else world(b, true);
-    // as the seam closes the two halves' light runs together along it
-    if (close > 0 && close < 1) add(c, () => glow(c, sx, 0, Y * 1.4 * sin(close * PI), '#ffc8b0', 0.35 * sin(close * PI)));
-  }
-  function wideDusk(b, P, X, Y, t, u, o = {}) {
-    SUN = unit([0.2, 0.5, 0.8]);
-    dusk(b, X, Y, P, t, u);
-    avenue(b, P);
-    const it = [];
-    cityItems(b, P, X, Y, t, it, { pal: DUSK, lit: 0.7 * (1 - u), lamp: '#ffc890' });
-    if (o.gang) { gangState.lit = o.gangLit ?? 0.6; it.push({ d: depthOf(P, GGP), draw: () => { b.save(); b.globalAlpha *= o.gang; const r = GANG.draw(b, P, Object.assign({ yaw: 0 }, GGP), idle(o.gangPose || 'roar', t, 5, 0.6), t); b.restore(); if (r) o.chest = r.joints.chest; } }); }
-    it.push({ d: depthOf(P, LKP), draw: () => LKAISER.draw(b, P, LKP, idle(o.kPose || 'ready', t, 2, 0.4), t) });
-    it.push({ d: depthOf(P, PKP), draw: () => PKAISER.draw(b, P, PKP, idle(o.kPose || 'ready', t, 3, 0.4), t) });
-    if (o.items) o.items(it);
-    paint(it);
-    haze(b, X, P, tint('#ff9a7a', '#ffd8b0', u), 0.45, 90);
-    return o;
-  }
-  // The safe close up: the last digit, the door swinging open on its left hinge, the light, the pieces rising.
-  function openScene(b, c, t, S, pieces, place) {
-    const { X, Y, f } = S, u = t - ACT3[3], an = 0.45 + 0.15 * rise(u, 0, 3.5);
-    const P = aim([sin(an) * 2000, 150, -cos(an) * 2000], [-200, -60, 0], 0, { f });
-    SUN = unit([0.5, 0.7, -0.6]);
-    full(b, X, Y, '#08050a');
-    // the Gangler's hide round the safe, mottled and dark
-    b.save(); b.fillStyle = fade(b, -X, -Y, X, Y, '#1a2e28', '#0e1a16', '#050a08'); b.fillRect(-X * 1.6, -Y * 1.6, X * 3.2, Y * 3.2);
-    for (let i = 0; i < 120; i++) disc(b, (noise(i + 800) - 0.5) * X * 3, (noise(i + 801) - 0.5) * Y * 3, 8 + 30 * noise(i + 802), rgba(i % 3 ? '#2a4a3e' : '#0a1410', 0.25)); b.restore();
-    const R = 600, hinge = -R * 1.7, swing = -1.15 * ease(phase(u, 1.6, 3.2));
-    const xf = p => { const dx = p[0] - hinge, dz = p[2]; return [hinge + dx * cos(swing) - dz * sin(swing), p[1], dx * sin(swing) + dz * cos(swing)]; };
-    // inside the open safe: dark, then the gold glow and the pieces lifting out of it
-    const hole = projAll(P, [[-R * 1.6, -R * 1.8, 2], [R * 1.6, -R * 1.8, 2], [R * 1.6, R * 1.5, 2], [-R * 1.6, R * 1.5, 2]], 4);
-    const light2 = lightUp(u, 1.8, 3.0);
-    if (hole) {
-      poly(b, hole, fade(b, 0, hole[2][1], 0, hole[0][1], '#2a1a08', '#140a04', '#050302'));
-      if (light2 > 0) { const m = mix(hole[0], hole[2], 0.5); bloom(b, m[0], m[1], 260, gold, 0.8 * light2); shafts(b, m[0], m[1], { angle: -PI / 2, spread: 2.2, length: 1200, n: 9, width: 260, col: '#ffe0a0', a: 0.4 * light2, t, seed: 77, motes: 80 }); }
-    }
-    const ang = dialSpin(t, ACT3[3] - 0.2, ACT3[3] + 1.1, 4.1);
-    const d = safeDial(b, P, DIAL, R, ang, { lit: [1, 1, rise(u, 1.1, 1.6)], xf });
-    if (d && u > 1.1) { const k = phase(u, 1.1, 1.9); if (k < 1) add(c, () => ring(c, d.centre[0], d.centre[1], d.rs * (1.2 + 0.4 * k), rgba(goldH, 0.6 * (1 - k)), 3)); }
-    // the four pieces rise out of the light
-    const rise4 = rise(u, 2.2, 3.5), m = hole ? mix(hole[0], hole[2], 0.5) : [0, 0];
-    pieces.forEach((pc, i) => {
-      const off = [(i % 2 ? 1 : -1) * (i < 2 ? 70 : 120), (i < 2 ? 0 : -60) - 160 * rise4];
-      place(pc, m[0] + off[0], m[1] + off[1] + 6 * sin(t * 2 + i), 3.2 * rise4 + 0.01, 0.1 * sin(t * 1.3 + i), rise4);
-      if (rise4 > 0) bloom(c, m[0] + off[0], m[1] + off[1], 40, gold, 0.5 * rise4);
-    });
-    motes(c, X, Y, t, 80, '#ffe0a0', 0.25 * light2, 820, -0.4, 0.9);
-  }
-
-  async function land({ robot }) {
-    const m = robot.getScreenCTM();
-    if (!m) return;
-    const sc = theatre(), { X, Y, k, place, vector, shoot } = sc;
-    const frame = vector(root.SentaiRobot.render(38), -200, -223, 400, 560), pieces = partPieces(sc);
-    const key = vector(root.SentaiKeys.renderKey('lupat', 'after'), -120, -106, 240, 545);
-    const wide = X > 700, f = wide ? 660 : 720, S = { X, Y, f, wide };
-    const kzE = wide ? 0.62 : 0.6, keyAt = wide ? [-X * 0.62, -Y + 60 + 106 * kzE] : [-X + 110, -Y + 60 + 106 * kzE];
-
-    await shoot(44000, safe('Act 3', (b, c, t) => {
-      const fadeOut = rise(t, 40.6, 44), show = 1 - fadeOut;
-      b.globalAlpha = c.globalAlpha = show;
-      let P = null, rob = null, roll = 0, flying = null;
-      if (t < ACT3[1]) gsScene(b, c, t, S);
-      else if (t < ACT3[2]) formScene(b, c, t, S);
-      else if (t < ACT3[3]) {
-        const u = t - ACT3[2];
-        P = aim([lerp(-400, 300, rise(u, 0, 6.5)), lerp(180, 260, rise(u, 0, 6.5)), -1900], [0, 1000, 2600], 0, { f });
-        mirrorScene(b, c, t, S, P);
-      } else if (t < ACT3[4]) openScene(b, c, t, S, pieces, place);
-      else {
-        let o = {};
-        if (t < ACT3[5]) {
-          const u = t - ACT3[4];
-          P = aim([lerp(900, 400, rise(u, 0, 4)), 260, -1500], [0, 1100, 3000], 0, { f });
-          o = wideDusk(b, P, X, Y, t, 0, { gang: 1 - rise(t, 24.8, 25.9), gangPose: track([[22, 'roar'], [24.6, 'kneel']], t), gangLit: 1 });
-          // the Gangler coming apart into violet dust
-          const gone = phase(t, 24.8, 26.0);
-          if (gone > 0 && gone < 1) { const g = P.proj([0, 1000, GGP.z]); if (g) add(c, () => { for (let i = 0; i < 160; i++) { const an = noise(i + 840) * tau, d = 30 + 600 * gone * noise(i + 841); disc(c, g[0] + cos(an) * d, g[1] + sin(an) * d * 0.7 - gone * 200 * noise(i + 842), 2 + 4 * noise(i + 843), rgba(i % 3 ? '#b07aff' : '#ffd070', 0.7 * (1 - gone))); } }); }
-          flying = o.chest || (P.proj([0, 1250, GGP.z]) || [0, 0]);
-        } else if (t < ACT3[6]) {
-          const u = t - ACT3[5];
-          P = aim([lerp(-120, 120, rise(u, 0, 7)), 150, -700], [0, 240, 1500], 0, { f });
-          wideDusk(b, P, X, Y, t, 0.1, { kPose: 'victory' });
-          // the six stand in front of the robot, so they are drawn on the front plane
-          const ri = []; rollCall(c, c, P, t, u, ri); paint(ri);
-          // the line where the seam was, a faint silver thread down the avenue
-          add(b, () => seg(b, P, [0, 1, -400], [0, 1, 9000], rgba(SILVER, 0.35), 2));
-          const hat = swell(u, 5.2, 5.7, 6.0, 6.5), hp = P.proj([0, 235 + 10 * sin(u * 2), 330]);
-          if (hat > 0 && hp) { add(c, () => glow(c, hp[0], hp[1] - 30, 90, SILVER, 0.35 * hat)); topHat(c, hp[0], hp[1], P.f / hp[2] * 1.2, '#5a5a64', '#c8c8d0', hat * 0.9); }
-        } else {
-          const u = t - ACT3[6];
-          P = aim([0, lerp(600, 1400, rise(u, 0, 7)), lerp(-1400, -2600, rise(u, 0, 7))], [0, 900, 3000], 0, { f });
-          wideDusk(b, P, X, Y, t, rise(u, 0, 5), { kPose: 'stand' });
-        }
-      }
-      // the robot on the seam: from the mirrored shot on, then to the real robot at the end
-      if (P && t >= ACT3[2]) {
-        const r = robotAt(P, roll);
-        if (r) {
-          const fx = (m.e + 200 * m.a) / k - X, fy = (m.f + 223 * m.d) / k - Y, fz = m.a / k;
-          const x = lerp(r.x, fx, fadeOut), y = lerp(r.y, fy, fadeOut), zz = lerp(r.zz, fz, fadeOut);
-          place(frame, x, y, zz, 0, rise(t, ACT3[2], ACT3[2] + 1));
-          rob = { off: q => [x + q[0] * zz, y + q[1] * zz], zz };
-        } else place(frame, 0, 0, 0.01, 0, 0);
-      } else place(frame, 0, 0, 0.01, 0, 0);
-      // the pieces: rising out of the safe (in openScene), then flying to the chest and locking
-      if (t >= ACT3[4] && rob) {
-        PIECES.forEach((pc, i) => {
-          const lk = LOCKS[i], v = phase(t, ACT3[4] + 0.2 + i * 0.25, lk), mount = rob.off(pc.mount);
-          if (t < lk) {
-            const from = flying ? [flying[0] + (i % 2 ? 40 : -40), flying[1]] : [0, -Y], top = [lerp(from[0], mount[0], 0.5) + (i % 2 ? 160 : -160), min(from[1], mount[1]) - 260];
-            const p = curve(from, top, mount, ease(v));
-            const tl = []; for (let q = 0; q < 10; q++) tl.push(curve(from, top, mount, ease(max(0, v - q * 0.03))));
-            add(c, () => ribbon(c, tl.reverse(), 8, gold, 0.6));
-            place(pieces[i], p[0], p[1], lerp(2.2, rob.zz, v), (1 - v) * 3 * (i % 2 ? 1 : -1), v > 0 ? 1 : 0);
-          } else place(pieces[i], mount[0], mount[1], rob.zz, 0, 1);
-          // the knock, and the seal: a thief's card on the left plate, a police badge on the right
-          const kn = phase(t, lk, lk + 0.9);
-          if (kn > 0 && kn < 1) add(c, () => ring(c, mount[0], mount[1], (10 + 90 * kn) * rob.zz + 4, rgba(i === 1 ? blueH : i === 0 ? wineH : goldH, 0.8 * (1 - kn)), 3));
-          if (i < 2) {
-            const st = swell(t, lk - 0.4, lk, lk + 0.5, lk + 1.1), s = rob.zz * 0.9;
-            if (st > 0) { if (i === 0) callingCard(c, mount[0] - 4 * s, mount[1] - 30 * s * (1 - st), 26 * s, -0.2, 0, st, { t }); else badgeStar(c, mount[0] + 4 * s, mount[1] - 30 * s * (1 - st), s * 0.45, gold, st); }
-          }
-          if (t > lk) bloom(c, mount[0], mount[1], 30 * rob.zz + 8, gold, 0.35 * swell(t, lk, lk + 0.3, lk + 1.5, lk + 3));
-        });
-      } else if (t >= ACT3[4] || t < ACT3[3]) pieces.forEach(pc => place(pc, 0, 0, 0.01, 0, 0));
-
-      // the key over the city at the end: its split emblem, the six marks lit silver-white
-      const keyA = rise(t, 35.2, 36.4) * show;
-      place(key, ...keyAt, kzE, 0, keyA);
-      if (keyA > 0) {
-        const [T, B] = keySeam(keyAt, kzE);
-        aura(c, [T, B], SILVER, 0.6 * keyA * breathe(t, 4, 0.3), 24, false);
-        keyLight(c, keyAt, kzE, t, MARKC.map((_, j) => rise(t, 36.4 + j * 0.15, 36.8 + j * 0.15) * 1.3), keyA);
-        for (let j = 0; j < 6; j++) { const mp = markAt(keyAt, kzE, j), l = rise(t, 37.6, 38.6); if (l > 0) bloom(c, mp[0], mp[1], 14, white, 0.5 * l * keyA); }
-      }
-      const call = gate(t, 37.2, 37.8, 40.2, 40.8);
-      if (call > 0) { c.save(); c.globalAlpha *= call; label(c, -X * 0.36, Y * 0.66, 'LUPINRANGER', wide ? 44 : 28, wineH); label(c, 0, Y * 0.66, 'VS', wide ? 40 : 28, SILVER); label(c, X * 0.36, Y * 0.66, 'PATRANGER', wide ? 44 : 28, blueH); c.restore(); }
-      dips(c, X, Y, t, [ACT3[1], ACT3[3], ACT3[5], ACT3[6]]);
-      dips(c, X, Y, t, [ACT3[4]], '#120a08');
-      seamWipe(c, X, Y, 1 - rise(t, 0, 0.7), t);
-    })).finished;
-    SUN = unit([0.5, 0.7, -0.5]);
-  }
-  // The roll call: six across the line where the seam was, each calling out in their colour.
-  function rollCall(b, c, P, t, u, items) {
-    for (let j = 0; j < 6; j++) {
-      const thief = j < 3, k3 = thief ? 2 - j : j - 3, x = (thief ? -1 : 1) * (110 + k3 * 150), pl = { x, y: 0, z: 260 + k3 * 30, scale: 1 };
-      pl.yaw = rig.face([pl.x, 0, pl.z], [0, 0, -800]);
-      const at = 0.6 + j * 0.62, pose = idle(track([[0, 'stand'], [at, 'ready', 0.2], [at + 0.4, j % 2 ? 'point' : 'punch', 0.3], [at + 1.0, 'ready'], [4.8, 'ready'], [5.2, 'victory']], u), t, j, 0.4);
-      const fig = thief ? THIEF[k3] : COP[k3], col = thief ? LUP[k3] : PAT[k3];
-      items.push({ d: depthOf(P, pl), draw: () => {
-        const g = P.proj([pl.x, 0, pl.z]);
-        if (g) pool(b, g[0], g[1], P.f * 110 / g[2], P.f * 26 / g[2], col, 0.25 + 0.5 * swell(u, at, at + 0.3, at + 1.2, at + 2.4) + 0.25 * rise(u, 5.0, 5.6));
-        const o = thief ? thiefDraw(b, P, fig, pl, pose, t, col, 0.9) : fig.draw(b, P, pl, pose, t);
-        if (o && o.joints.head) bloom(c, o.joints.head[0], o.joints.head[1], 40, col, 0.6 * swell(u, at + 0.2, at + 0.5, at + 1.2, at + 2.0));
-      } });
-    }
-  }
-
-  const flight = { duration: 42000, wake: false, trail, land };
+  const flight = { duration: (ACT3 - ACT2) * 1000, wake: false, trail, land: arrive };
   themes.lupat = {
+    models: LITE ? 'light' : 'full',
+    bench: { covers: true, moments: MOMENTS, ready: () => { while (done1 < READY.length) make(); } },
     get charge() { return reduced() ? undefined : charge; },
     get flight() { return reduced() ? undefined : flight; }
   };
