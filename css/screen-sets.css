@@ -26,6 +26,10 @@
 
 /* the slot the television eats with, and the strip of episodes wound round the set (js/base/feed.js) */
 .feed-slot,.feed-strip { position:absolute; z-index:2; max-width:none; pointer-events:none } .feed-slot[hidden],.feed-strip[hidden] { display:none }
+/* what an injector pushes in spreads behind the words */
+.console:is([data-set="2"],[data-set="3"],[data-set="4"]) .screen { isolation:isolate }
+.feed-dye,.feed-ring { position:absolute; z-index:-1; max-width:none; border-radius:50%; pointer-events:none; background:radial-gradient(closest-side,var(--dye),color-mix(in srgb,var(--dye) 62%,transparent) 45%,transparent) }
+.feed-ring { background:radial-gradient(closest-side,transparent 84%,color-mix(in srgb,var(--dye) 55%,#fff) 91%,transparent 98%) }
 
 /* 2: six tubes make one picture */
 .console[data-set="2"] .screen::before { background:linear-gradient(90deg,transparent calc(33.33% - 2px),#05080d 0 calc(33.33% + 1px),transparent 0 calc(66.66% - 1px),#05080d 0 calc(66.66% + 2px),transparent 0),

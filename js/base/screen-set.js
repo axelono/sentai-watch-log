@@ -10,7 +10,7 @@ import { person, along, stride, posed } from './puppet.js';
 
 const box = (g, x, y, w, h, r, fill, edge, lw = 1.5) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (edge) { g.strokeStyle = edge; g.lineWidth = lw; g.stroke(); } };
 // s: { W, H (the housing), foot (the strip under the screen), x, y, w, h (the screen's own box), big (a wide page) }
-const AFTER = big => big ? 218 : 150; // the slot for the episodes has the strip's left end (feed.js)
+const AFTER = big => big ? 218 : 150; // the slot for the episodes has the strip's left end in the first two (feed.js)
 const SETS = [
   // ---------- the cave: a wooden television with a taped corner, one good knob and a wire for an aerial ----------
   (g, s) => {
@@ -50,7 +50,7 @@ const SETS = [
     const { W, H, foot, big } = s, my = H - foot / 2 - 4; g.beginPath(); g.roundRect(1, 1, W - 2, H - 2, [18, 6, 18, 6]); g.fillStyle = fade(g, 0, 0, W, H * 0.4, '#a9abb9', '#e6e7ec', '#b1b0bd', '#c9c8d2', '#8d8d9d'); g.fill(); g.strokeStyle = '#15161d'; g.lineWidth = 3; g.stroke();
     for (const [x, col] of [[0, '#e13a48'], [W, '#2f6fe0']]) { const d = x ? -1 : 1; poly(g, [[x + d * 3, H * 0.3], [x + d * 11, H * 0.34], [x + d * 11, H * 0.62], [x + d * 3, H * 0.66]], fade(g, 0, H * 0.3, 0, H * 0.66, light(col, 0.25), deep(col, 0.3)), '#1a1b22', 1.4); }
     g.fillStyle = fade(g, 0, 2, 0, 10, 'rgba(255,255,255,.85)', 'rgba(255,255,255,0)'); g.fillRect(12, 3, W - 24, 8); box(g, s.x - 6, s.y - 6, s.w + 12, s.h + 12, [18, 7, 18, 7], '#22242e', '#0c0d12', 2);
-    const cols = ['#e8413b', '#3f86ea', '#f4c53a', '#3fb868', '#f07bb0'], n = 5, x0 = AFTER(big), tw = big ? 104 : (W - 18 - x0) / 5 - 7; // a row of little tubes under it, one for each colour
+    const cols = ['#e8413b', '#3f86ea', '#f4c53a', '#3fb868', '#f07bb0'], n = 5, tw = big ? 104 : (W - 64) / 5 - 6, x0 = (W - n * (tw + 7) + 7) / 2; // a row of little tubes under it, one for each colour
     cols.forEach((col, i) => { const x = x0 + i * (tw + 7); box(g, x, my - 13, tw, 27, 6, '#101319', '#3d3f4b', 2.4); const q = g.createRadialGradient(x + tw / 2, my, 2, x + tw / 2, my, tw * 0.6); q.addColorStop(0, deep(col, 0.45)); q.addColorStop(1, deep(col, 0.82)); box(g, x + 3, my - 10, tw - 6, 21, 5, q); g.beginPath(); for (let k = 0; k <= 20; k++) { const u = k / 20, v = i === 0 ? (k % 7 === 3 ? -7 : k % 7 === 4 ? 5 : 0) : i === 1 ? 5 * Math.sin(u * 12) : i === 2 ? (k % 4 < 2 ? -4 : 4) : i === 3 ? 6 * Math.sin(u * 7) * Math.sin(u * 30) : -7 + 13 * ((k * 0.37) % 1); g.lineTo(x + 7 + u * (tw - 14), my + v); } g.strokeStyle = light(col, 0.45); g.lineWidth = 1.5; g.stroke(); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x + 5, my - 9, tw - 10, 5); });
     for (const [x, y] of [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]]) { disc(g, x, y, 3.4, '#f4f5f8'); line(g, [[x - 2, y - 2], [x + 2, y + 2]], '#4a4b58', 1.4); }
   },
@@ -58,7 +58,7 @@ const SETS = [
   (g, s) => {
     const { W, H, foot, big } = s, my = H - foot / 2 - 2; box(g, 1, 1, W - 2, H - 2, 14, fade(g, 0, 0, W * 0.4, H, '#39457a', '#1b2347', '#10162f'), '#070a18', 3); box(g, 4, 4, W - 8, H - 8, 11, null, 'rgba(140,190,255,.4)', 1.2); box(g, s.x - 3, s.y - 3, s.w + 6, s.h + 6, 8, '#05070f');
     const L = W * 0.34, col = '#58d8ff'; glow(g, W / 2, my + 2, 40, col, 0.5); for (const q of [-1, 1]) { const gr = g.createLinearGradient(W / 2, 0, W / 2 + q * L, 0); gr.addColorStop(0, col); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(q < 0 ? W / 2 - L : W / 2, my, L, 3); } poly(g, [[W / 2 - 11, my - 5], [W / 2, my + 3], [W / 2 + 11, my - 5], [W / 2, my + 11]], '#ffffff', '#0a1430', 1.4);
-    if (big) for (let i = 0; i < 5; i++) { const c = ['#ff5a52', '#4f9dff', '#ffd23f', '#58d86a', '#ff86c8'][i], x = AFTER(big) + 6 + i * 17; glow(g, x, my + 1, 9, c, 0.7); disc(g, x, my + 1, 3, light(c, 0.35)); } for (let i = 0; i < 4; i++) box(g, W - 24 - i * 13, my - 5 + 0, 8, 12, 2, i < 3 ? 'rgba(120,220,255,.85)' : 'rgba(120,220,255,.25)');
+    for (let i = 0; i < 5; i++) { const c = ['#ff5a52', '#4f9dff', '#ffd23f', '#58d86a', '#ff86c8'][i], x = 22 + i * (big ? 17 : 13); glow(g, x, my + 1, 9, c, 0.7); disc(g, x, my + 1, 3, light(c, 0.35)); } for (let i = 0; i < 4; i++) box(g, W - 24 - i * 13, my - 5 + 0, 8, 12, 2, i < 3 ? 'rgba(120,220,255,.85)' : 'rgba(120,220,255,.25)');
   },
   // ---------- the launch silo: a pane of glass held in the air by two emitters ----------
   (g, s) => {
