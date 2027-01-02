@@ -1004,6 +1004,32 @@ describe('log button', () => {
     await close();
   });
 
+  test('a tape, a disc and a clipping hang like tickets, do their own thing when marked, save nothing on the sample page and pass axe', { timeout: 60_000 }, async () => {
+    const { page, problems, close } = await open('?sample&films=tape,disc,tv');
+    const all = page.locator('#films .ticket'); await all.nth(2).waitFor();
+    assert.deepEqual((await all.evaluateAll(list => list.map(b => b.dataset.format))).sort(), ['disc', 'tape', 'tv']);
+    assert.equal(await overflow(page), 0);
+    await clean(page, '#films');
+    for (const format of ['tape', 'disc', 'tv']) {
+      const one = page.locator(`.ticket[data-format="${format}"]`);
+      await one.evaluate(b => b.click());
+      assert.equal(await one.getAttribute('data-state'), 'torn');
+      assert.match(await one.locator('.ticket-kicker').textContent(), /not saved/);
+    }
+    assert.ok(await page.locator('.clip-strike path').getAttribute('d'), 'the marker has a line to follow');
+    await page.waitForFunction(() => !document.querySelector('#films [data-state]'), null, { timeout: 20_000 }); // all three are taped back up
+    assert.equal(await all.count(), 3);
+    assert.deepEqual(problems, []); await close();
+  });
+
+  test('the 3-D glasses unfold, save nothing on the sample page and pass axe', { timeout: 60_000 }, async () => {
+    const { page, problems, close } = await open('?sample&films=3d'), one = page.locator('.ticket[data-format="3d"]');
+    await one.waitFor(); assert.equal(await overflow(page), 0); await clean(page, '#films');
+    await one.evaluate(b => b.click()); assert.equal(await one.getAttribute('data-state'), 'torn'); assert.equal(await overflow(page), 0);
+    await page.waitForFunction(() => !document.querySelector('#films [data-state]'), null, { timeout: 20_000 });
+    assert.deepEqual(problems, []); await close();
+  });
+
   test('a season ends with its film unwatched: the button goes on to the next season and the ticket stays', { timeout: 60_000 }, async () => {
     const { page, headline, close } = await logOf('episode denziman 51');
     assert.equal(await headline(), 'EP 1');

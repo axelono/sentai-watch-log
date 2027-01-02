@@ -1,4 +1,4 @@
-// ?sample&base puts a small bar on the sample page to try the base: its stage, the hour, a holiday, how far the part is, how much is ranked (&hall opens on the trophy hall), whose logbook lies on the screen (every season before it is finished), the log button's lamp changing season, the television eating, a
+// ?sample&base puts a small bar on the sample page to try the base: its stage, the hour, a holiday, how far the part is, how much is ranked (&hall opens on the trophy hall), whose logbook lies on the screen (every season before it is finished), which films hang on it, the log button's lamp changing season, the television eating, a
 // logged episode and a key's ride to the vault. Only for looking at a change before it goes live; the page never loads it.
 import { EVENTS, trigger } from './events.js';
 import { change } from '../log-lamp.js';
@@ -10,12 +10,13 @@ const WORK = [['Chalk sketch', 6], ['Raw metal', 16], ['Cut out', 26], ['Welded'
 const BOOKS = [['Book: the sample log', ''], ...['Denziman', 'Sun Vulcan', 'Goggle-V', 'Dynaman', 'Bioman', 'Changeman', 'GoGoFive', 'Timeranger'].map((name, i) => [name + '’s book', ['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman', 'changeman', 'gogofive', 'timeranger'][i]])];
 const LAMPS = [['Log lamp…', ''], ['to Sun Vulcan', 'sunvulcan', 'denziman'], ['to Goggle-V', 'goggle-v', 'sunvulcan'], ['to Dynaman', 'dynaman', 'goggle-v'], ['to Bioman', 'bioman', 'dynaman']];
 const RANKED = [['3 ranked', 3], ['5 ranked', 5], ['12 ranked', 12], ['42 ranked', 42]];
+const FILMS = [['Films: the sample log', ''], ['Tape, disc, TV special', 'tape,disc,tv'], ['Cinema, tape, TV special', 'cinema,tape,tv'], ['Cinema, disc, TV special', 'cinema,disc,tv'], ['3-D glasses, tape, disc', '3d,tape,disc']];
 const q = new URLSearchParams(location.search), [date, hour] = (q.get('date') ?? '').split('T'), bar = document.createElement('form');
 bar.className = 'festive-preview'; bar.setAttribute('aria-label', 'Preview the base');
 const list = (label, rows, value) => { const s = document.createElement('select'); s.className = 'console-select'; s.setAttribute('aria-label', label); for (const [text, v] of rows) s.add(new Option(text, v)); s.value = value; if (s.selectedIndex < 0) s.selectedIndex = 0; bar.append(s); return s; };
 const button = (text, press) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = press; bar.append(b); return b; };
-const stage = list('Stage of the base', STAGES, q.get('hangar') ?? 0), time = list('Hour', HOURS, hour ?? '15:00'), day = list('Day', DAYS, date), work = list('The part', WORK, q.get('ep') ?? 6), ranked = list('The ranking', RANKED, q.get('ranked') ?? 3), book = list('The book on the screen', BOOKS, q.get('book') ?? '');
-const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.value}&date=${day.value}T${time.value}&ep=${work.value}&ranked=${ranked.value}${book.value ? '&book=' + book.value : ''}${q.has('fps') ? '&fps' : ''}${more}`; };
+const stage = list('Stage of the base', STAGES, q.get('hangar') ?? 0), time = list('Hour', HOURS, hour ?? '15:00'), day = list('Day', DAYS, date), work = list('The part', WORK, q.get('ep') ?? 6), ranked = list('The ranking', RANKED, q.get('ranked') ?? 3), book = list('The book on the screen', BOOKS, q.get('book') ?? ''), films = list('What hangs on the screen', FILMS, q.get('films') ?? '');
+const go = (more = '') => { location.search = `?sample&base&seen&hangar=${stage.value}&date=${day.value}T${time.value}&ep=${work.value}&ranked=${ranked.value}${book.value ? '&book=' + book.value : ''}${films.value ? '&films=' + films.value : ''}${q.has('fps') ? '&fps' : ''}${more}`; };
 if (day.value.includes('-10-')) await import('./spooky.js'); // October's own events
 if (/-01-0[56]/.test(day.value)) await import('./kings.js'); // and the Three Kings'
 const happens = day.selectedIndex ? list('Random event', [['Random events', ''], ...EVENTS.map(e => [e.label, e.name])], '') : null;
@@ -28,4 +29,5 @@ button('Send a key down', () => go('&preview=' + (book.value ? BOOKS[Math.max(1,
 bar.addEventListener('change', event => { if (event.target === lamp) { const id = lamp.value; lamp.value = ''; if (id) changeLamp(id); return; } if (event.target === strip) { const what = strip.value; strip.value = ''; if (what) toSet(what); return; } if (event.target !== happens) { go(); return; } const pick = EVENTS.find(e => e.name === happens.value); happens.value = ''; if (pick && !trigger(pick.name)) { day.value = DAYS.find(([, d]) => d.endsWith(pick.day))?.[1] ?? day.value; go('&event=' + pick.name + ':0'); } });
 document.body.prepend(bar);
 if (q.has('hall')) { const hall = document.querySelector('[data-floor="hall"]'), land = () => scrollTo({ top: hall.getBoundingClientRect().top + scrollY - bar.offsetHeight }); land(); setTimeout(land, 500); }
+if (q.has('films')) { const glass = document.getElementById('films'), look = () => glass.scrollIntoView({ block: 'center' }); look(); setTimeout(look, 900); }
 if (!date) go();

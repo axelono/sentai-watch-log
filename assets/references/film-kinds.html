@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>What hangs on the screen: ticket, tape, disc, clipping</title>
+<link rel="stylesheet" href="../../css/base.css"><link rel="stylesheet" href="../../css/films.css"><link rel="stylesheet" href="../../css/film-kinds.css"><link rel="stylesheet" href="../../css/logbook.css">
+<style>body { margin:0; padding:14px; background:#0d2b23; display:flex; flex-wrap:wrap; gap:26px 30px; align-items:start } section { width:var(--w,352px) } section p { margin:0 0 16px; color:#cfe; font:14px monospace } iframe { border:0; width:412px; height:880px }</style>
+<body><script type="module">
+// Every kind of film (js/film-kinds.js) held still at a few moments of its animation, at a phone's width.
+// ?kind=tape one kind only, ?at=0,900 other moments, ?w=300 another width, ?long a title of many lines, ?live to press them.
+// ?page=<the page's own query> puts the whole page in a phone's frame instead, once for each &stages=0,6,17,28,38.
+import { hang, kindOf } from '../../js/film-kinds.js';
+const q = new URLSearchParams(location.search);
+if (q.has('page')) {
+  for (const stage of (q.get('stages') ?? '0').split(',')) document.body.append(Object.assign(document.createElement('iframe'), { src: `../../index.html?${q.get('page')}&hangar=${stage}` }));
+} else {
+  await document.fonts.ready;
+  document.body.style.setProperty('--w', (q.get('w') ?? 352) + 'px');
+  const MOMENTS = { cinema: [0, 400, 1100], tape: [0, 1300, 2900, 4000], disc: [0, 900, 1900, 3000], tv: [0, 900, 1700, 2900], '3d': [0, 500, 1700, 3300] };
+  const TITLES = { cinema: 'A film from the cinema', tape: 'A film that went straight to tape', disc: 'A film that went straight to disc', tv: 'A special made for television', '3d': 'A short film in three dimensions' };
+  const AFTER = { cinema: '#376EA7', tape: '#b83a2c', disc: '#2f8a57', tv: '#376EA7', '3d': '#376EA7' };
+  for (const format of (q.get('kind') ?? 'cinema,tape,disc,tv,3d').split(',')) for (const ms of q.get('at')?.split(',').map(Number) ?? MOMENTS[format]) {
+    const film = { id: format, title: TITLES[format] + (q.has('long') ? ', with a second title that goes on for two more lines' : ''), format }, kind = kindOf(film), button = hang(film), at = document.createElement('section');
+    button.style.setProperty('--season', AFTER[format]);
+    button.querySelector('.ticket-kicker').textContent = ms ? 'Saving to the log' : kind.kicker;
+    button.querySelector('.ticket-line').textContent = (kind.says + ' March 12, 1999').trim();
+    at.append(Object.assign(document.createElement('p'), { textContent: `${format} ${ms / 1000} s` }), button);
+    document.body.append(at);
+    const play = () => { kind.start?.(button); button.dataset.state = 'torn'; };
+    if (q.has('live')) button.onclick = () => { play(); setTimeout(() => delete button.dataset.state, kind.ms + 600); };
+    else if (ms) { await document.fonts.load('27px Caveat'); play(); for (const a of button.getAnimations({ subtree: true })) { a.pause(); a.currentTime = ms; } }
+  }
+}
+</script></body></html>

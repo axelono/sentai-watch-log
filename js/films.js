@@ -1,9 +1,10 @@
 // The films' own log (Axel, 2026-12-26: "should be added as [a] log like a separate thing", "it should appear when it came
-// out"). A film that is out hangs on the Now tracking screen as a cinema ticket, taped to the glass by the crew, oldest on
-// top, until its stub is torn off: that marks it watched ("special <id>", sent like an episode, js/log-button.js). It
+// out"). A film that is out hangs on the Now tracking screen, taped to the glass by the crew, oldest on top, until it is
+// pressed: as a cinema ticket, a tape, a disc or a clipping from the TV page (js/film-kinds.js). That marks it watched ("special <id>", sent like an episode, js/log-button.js). It
 // never touches the episode button. With nothing out, the line under it says when the next film comes.
-// On the sample page and on previews a ticket tears too, saves nothing, and is taped back up.
+// On the sample page and on previews it goes through all of it too, saves nothing, and is taped back up.
 import { byId, make, still } from './dom.js';
+import { hang, kindOf } from './film-kinds.js';
 import { filmsOut, nextFilm, opened } from './films-out.js';
 import { loggingOff, reloadWhenLive, send } from './log-button.js';
 
@@ -11,28 +12,14 @@ const SHOWN = 3; // more than this waiting: the oldest three, and a line for the
 const wait = ms => new Promise(done => setTimeout(done, still() ? 0 : ms));
 let first = true;
 
-function ticket(film) {
-  const button = make('button', 'ticket'), body = make('span', 'ticket-body'), stub = make('span', 'ticket-stub');
-  button.type = 'button';
-  button.dataset.film = film.id;
-  if (film.title.length > 44) button.classList.add('long');
-  const ink = window.SentaiKeys?.designs?.[film.after]?.base;
-  if (ink) button.style.setProperty('--season', ink);
-  body.append(make('small', 'ticket-kicker', 'Out now'), make('b', 'ticket-title', film.title), make('small', 'ticket-line', ''));
-  stub.append(make('span', '', 'Seen it'));
-  const tape = make('i', 'ticket-tape'), stamp = make('i', 'ticket-stamp', 'Watched');
-  for (const node of [tape, stamp]) node.setAttribute('aria-hidden', 'true');
-  button.append(body, stub, tape, stamp);
-  return button;
-}
-
 function say(button, state, kicker, line) {
   if (state) button.dataset.state = state; else delete button.dataset.state;
   button.toggleAttribute('aria-busy', state === 'sending');
   button.querySelector('.ticket-kicker').textContent = kicker;
   button.querySelector('.ticket-line').textContent = line;
 }
-const rest = (button, film) => say(button, '', 'Out now', 'Came out ' + opened(film.released));
+const when = film => (kindOf(film).says + ' ' + opened(film.released)).trim();
+const rest = (button, film) => say(button, '', kindOf(film).kicker, when(film));
 
 export function showFilms(seasons, specials) {
   const box = byId('films'), out = filmsOut(seasons, specials), shown = out.slice(0, SHOWN);
@@ -40,7 +27,7 @@ export function showFilms(seasons, specials) {
   for (const film of shown) {
     let button = [...box.children].find(node => node.dataset.film === film.id);
     if (!button) {
-      button = ticket(film);
+      button = hang(film);
       rest(button, film);
       if (!first) button.classList.add('fresh'); // it came out just now: the crew slaps it on
     }
@@ -61,8 +48,10 @@ async function tear(button, film, seasons, specials) {
   if (button.dataset.state && button.dataset.state !== 'failed') return;
   const off = loggingOff();
   if (!off && !await send('special ' + film.id, (...said) => say(button, ...said))) return;
-  say(button, 'torn', off ? off + ' · not saved' : 'Saving to the log', 'Came out ' + opened(film.released));
-  await wait(1900);
+  const kind = kindOf(film);
+  kind.start?.(button);
+  say(button, 'torn', off ? off + ' · not saved' : 'Saving to the log', when(film));
+  await wait(kind.ms);
   button.classList.add('gone');
   await wait(450);
   if (off) { button.classList.remove('gone'); rest(button, film); return; }
