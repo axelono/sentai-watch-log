@@ -184,6 +184,14 @@ Built from the kit’s shapes with `space` and `model`: `island()` draws the aca
 
 **How it is built.** The cockpit is measured in centimetres from the pilot's eye and the world in metres; both turn from one attitude. The cockpit is painted on its own plane and laid back through three pinned points until the head or the light has moved enough to see. The flight is three curves (heading, speed, height) added up once, and the city clears itself along them (`lanes`). Towers outside a wall of nearer towers are not drawn. No full-screen flash: the storm has two slow swells of light, 4 s apart. Phones get the light models (`lightSet()`). Reduced motion skips all three acts.
 
+**Separate WebGL 2 film · [The Ocean Above](../assets/references/jetman/index.html) (3:56).** The key wakes the harbour keeper’s launch hand. The two air brakes in the mirrors become part 12, the hip guards. The [32 moving boards](../assets/references/jetman/board.html) and the film share a clock. Pick a beat and choose “Watch this shot in 3D” to compare the staging. This experiment leaves Catch Me and watch progress alone.
+
+- **The second wake (0:00).** The pilot looks back from the palm at the empty sockets, then passes a yellow boat. Drops climb the glass. The sky opens over the bridge and a second sea unfolds overhead.
+- **The escape lane (0:53).** A swept wing forces Blue into a forked gunship’s firing lane. The left brake jams open. Matching the drag on the right saves us at the bridge. In the inverted port we deliberately let the jet skid, then brake again. Blue climbs clear and the pursuer takes the shot, crashing into the tide lock.
+- **Two hands of water (2:24).** A striped tooth tears off the tail. Pulling the stick no longer raises the nose. Gold and White recover the brakes before ejection. The only exterior shot lasts four seconds, from 2:42 to 2:46. The launch hand catches the pilot. The torn vent identifies the left guard. When it opens alone, the keeper lists. Opening both repeats the pilot’s correction and divides the flood around the boat.
+
+Append `?fps` for the meter, `?models=light` for the phone detail level or `?paused&t=2:29` to inspect the tail strike. Reduced motion starts paused. Both the mirror inserts and the outside action read the brake state in `jetman/controls.js` so a seek into the rescue retains the damage.
+
 ### 13. Zyuranger
 
 **Zyuranger — The Other Side of the Page (built by ChatGPT, polished by Claude 2026-12-22, `keys/seasons/zyuranger.js`).** A child drew five guardians in a sketchbook and a sixth on the back cover. The kingdom is what the drawing turned into, so when it tears, the drawing shows through. Keep the fossil key, the two thigh guards (part 13) and the used-up gold crayon with its torn wrapper in the last shot: Axel chose it as this key's trophy.
@@ -457,6 +465,8 @@ How it is built: a room is a box `{ at, R, w, h, d, scr }` drawn by `cell()`; `s
 - **Last shot:** low over the city's canal at night, the ground curving away. The sun comes up over the edge, the windows go out one by one, and behind the horizon stand the robot's chest and head with the lens lit. Axel, on making it feel the size of a moon: "Add it, then merge". `bend` curves the ground and `dawn` gives each window its own moment.
 - **Keep apart:** no people, no voices, nothing comes five in a row. Abaranger has two Earths, Timeranger two cities in a glass, Megaranger and Go-Busters have screens and grids. The robot never holds the cube.
 - **Rendering.** The blocks are not canvas shapes. `quad()` paints them pixel by pixel into one picture with a depth for every pixel, so turning layers can't paint over each other; `piece()` lights them. Each block corner knows how high the horizon stands all round it (`tileFaces`), so shadows follow the sun as a layer turns. `judge()` makes that picture a little coarser on a slow device and finer again on a quick one. Sky and robot go on the canvas behind it, glows in front. New land goes in `BUILD`, one function per side. Reduced motion skips the film.
+
+**Separate WebGL 2 study · [The Wild Side](../assets/references/zyuohger/index.html) (2:28).** The blink of the eagle key unlocks the road beneath a pair of deer. Part 37, the gold core lens, reveals tracks through the opening. A coin-operated claw twists a layer of the 27-block world. The five mechanical animals break a floodgate, brace a street, knock a coin across a gap, raise the ramp and deliver the lens. Look through the installed lens at 1:50 to see the missing route before the robot makes the quarter-turn. The player shares Jetman’s WebGL renderer, transport and optional `?fps` display. It never loads watch data or changes the regular Link Cube film.
 
 ### 38. Kyuranger
 
