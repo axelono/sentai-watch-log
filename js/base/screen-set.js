@@ -58,7 +58,7 @@ const SETS = [
   (g, s) => {
     const { W, H, foot, big } = s, my = H - foot / 2 - 2; box(g, 1, 1, W - 2, H - 2, 14, fade(g, 0, 0, W * 0.4, H, '#39457a', '#1b2347', '#10162f'), '#070a18', 3); box(g, 4, 4, W - 8, H - 8, 11, null, 'rgba(140,190,255,.4)', 1.2); box(g, s.x - 3, s.y - 3, s.w + 6, s.h + 6, 8, '#05070f');
     const L = W * 0.34, col = '#58d8ff'; glow(g, W / 2, my + 2, 40, col, 0.5); for (const q of [-1, 1]) { const gr = g.createLinearGradient(W / 2, 0, W / 2 + q * L, 0); gr.addColorStop(0, col); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(q < 0 ? W / 2 - L : W / 2, my, L, 3); } poly(g, [[W / 2 - 11, my - 5], [W / 2, my + 3], [W / 2 + 11, my - 5], [W / 2, my + 11]], '#ffffff', '#0a1430', 1.4);
-    for (let i = 0; i < 5; i++) { const c = ['#ff5a52', '#4f9dff', '#ffd23f', '#58d86a', '#ff86c8'][i], x = 22 + i * (big ? 17 : 13); glow(g, x, my + 1, 9, c, 0.7); disc(g, x, my + 1, 3, light(c, 0.35)); } for (let i = 0; i < 4; i++) box(g, W - 24 - i * 13, my - 5 + 0, 8, 12, 2, i < 3 ? 'rgba(120,220,255,.85)' : 'rgba(120,220,255,.25)');
+    for (let i = 0; i < 5; i++) { const c = ['#ff5a52', '#4f9dff', '#ffd23f', '#58d86a', '#ff86c8'][i], x = 22 + i * (big ? 17 : 13); glow(g, x, my + 1, 9, c, 0.7); disc(g, x, my + 1, 3, light(c, 0.35)); } for (let i = 0; i < 4; i++) box(g, W - (big ? 62 : 46) - i * 13, my - 5 + 0, 8, 12, 2, i < 3 ? 'rgba(120,220,255,.85)' : 'rgba(120,220,255,.25)');
   },
   // ---------- the launch silo: a pane of glass held in the air by two emitters ----------
   (g, s) => {
