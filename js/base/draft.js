@@ -9,10 +9,10 @@ import { chalkGear } from './chalk.js';
 // Where it is in each room: a is how far from the robot and r how big, both in robot heights on the screen; y is how high the
 // middle of the gear hangs, in heights of the room; z how far back. First a phone, where the robot fills the room, then a wide page.
 const AT = [null,
-  [{ a: 0.2, r: 0.043, y: 0.3, z: 1 }, { a: 0.24, r: 0.052, y: 0.34, z: 1 }],
-  [{ a: 0.183, r: 0.043, y: 0.316, z: 0.9 }, { a: -0.34, r: 0.05, y: 0.36, z: 0.9 }],
+  [{ a: 0.2, r: 0.043, y: 0.3, z: 1 }, { a: 0.225, r: 0.05, y: 0.34, z: 1 }],
+  [{ a: 0.183, r: 0.043, y: 0.316, z: 0.9 }, { a: -0.34, r: 0.05, y: 0.285, z: 0.9 }],
   [{ a: 0.174, r: 0.037, y: 0.32, z: 0.98 }, { a: -0.46, r: 0.05, y: 0.34, z: 0.98 }],
-  [{ a: -0.176, r: 0.038, y: 0.312, z: 0.98 }, { a: 0.22, r: 0.05, y: 0.34, z: 0.98 }],
+  [{ a: -0.176, r: 0.038, y: 0.312, z: 0.98 }, { a: 0.235, r: 0.046, y: 0.265, z: 0.98 }],
 ];
 const place = (e, { R, Z, top, full }, stage) => { const q = AT[stage][full ? 1 : 0], z = Z * q.z - 3, s = e.s(z); return { x: (R.x + R.h * q.a) / s, y: top * q.y, r: R.h * q.r / s, z }; };
 
