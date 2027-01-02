@@ -27,6 +27,13 @@ const toSet = what => { document.querySelector('.feed-slot').scrollIntoView({ bl
 button('Feed the TV', () => toSet('more'));
 button('Log an episode', () => { document.querySelector('.bench').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => dispatchEvent(new Event('sentai:sample-log')), 700); });
 button('Send a key down', () => go('&preview=' + (book.value ? BOOKS[Math.max(1, book.selectedIndex - 1)][1] : 'kakuranger'))); // with a book on the screen, the season before it and its book
+// Only the last part of it, as often as it is pressed: the key and its book on their way down, without the key's film first.
+let riding = false; const ride = async () => {
+  if (riding) return; riding = true; const [{ sendOff, seasonsNow }, { holdScroll }] = await Promise.all([import('./main.js'), import('../animations.js')]), all = seasonsNow(), id = book.value || 'denziman', season = all.find(s => s.id === id), slot = document.getElementById('keys').children[all.indexOf(season)], well = document.getElementById('keywell'), had = [slot.firstElementChild.innerHTML, slot.querySelector('small').textContent, slot.dataset.status];
+  slot.parentElement.scrollLeft = slot.offsetLeft - slot.parentElement.clientWidth / 2 + slot.offsetWidth / 2; const hold = holdScroll(document.getElementById('stage'), slot.firstElementChild); well.innerHTML = SentaiKeys.renderKey(id, 'after'); slot.firstElementChild.innerHTML = SentaiKeys.renderKey(id, 'empty'); slot.dataset.status = 'watching';
+  try { await sendOff({ key: well.firstElementChild, slot, season, hold }); } finally { hold.release(); well.replaceChildren(); [slot.firstElementChild.innerHTML, slot.querySelector('small').textContent, slot.dataset.status] = had; riding = false; }
+};
+button('The book’s ride', ride);
 bar.addEventListener('change', event => { if (event.target === lamp) { const id = lamp.value; lamp.value = ''; if (id) changeLamp(id); return; } if (event.target === strip) { const what = strip.value; strip.value = ''; if (what) toSet(what); return; } if (event.target !== happens) { go(); return; } const pick = EVENTS.find(e => e.name === happens.value); happens.value = ''; if (pick && !trigger(pick.name)) { day.value = DAYS.find(([, d]) => d.endsWith(pick.day))?.[1] ?? day.value; go('&event=' + pick.name + ':0'); } });
 document.body.prepend(bar);
 if (q.has('hall')) { const hall = document.querySelector('[data-floor="hall"]'), land = () => scrollTo({ top: hall.getBoundingClientRect().top + scrollY - bar.offsetHeight }); land(); setTimeout(land, 500); }
