@@ -23,7 +23,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 13 | Zyuranger | ChatGPT, polished by Claude | A child’s sketchbook whose kingdom tears open on its own crayon drawing | The book shut on its back cover, and beside it the used-up gold crayon in its torn wrapper |
 | 14 | Dairanger | Claude | Five glazed roof animals the size of a cat wake on a temple in Chinatown; the horse stamps and the whole fight floats; then every roof in the district ripples and its tiles become a dragon | The borrowed tiles go home as one huge wave that shuts every roof under it, and we follow it to the harbour |
 | 15 | Kakuranger | Claude, mask and tower paint by ChatGPT | A cat-shaped crêpe van at night, yokai in the queue, crêpe paper that winds shut as a seal | The robot crouches at the tiny window, hands on its knees, like one more customer |
-| 16 | Ohranger | ChatGPT | A carved desert city, an eclipse and five solar temples | A scarab flies over the restored city |
+| 16 | Ohranger | ChatGPT, reworked by Claude | A buried desert city wakes its five temples at once and bends the enemy’s fire round itself | The beam splits the fleet as the sun comes up over the Earth |
 | 17 | Carranger | Claude, paint by ChatGPT | A giant robot taking its driving test in a car far too small; one parallel parking, a monster only seen in the mirrors | The street in ruins, the last house falls, and three cars stand perfectly in their row |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
@@ -216,13 +216,16 @@ Axel on the first build: "the idea is good but what gpt built looks rough". They
 
 ### 16. Ohranger
 
-**Ohranger — The Palace of the Sun.** A desert civilization builds a solar machine of five geometric lenses. The pyramid key and mirrored forearm guards are part 16.
+**Ohranger · The Palace of the Sun** (ChatGPT, 2026-12; three stretches rebuilt by Claude, 2027-01-02, agreed with Axel that day). ChatGPT's full version is in `git show 0e01dec:keys/seasons/ohranger.js`. Axel on its laser: "the best ending out of any of the keys"; on the pyramid: "still the prize". An old city keeps a weapon asleep under the sand, and the pyramid key wakes it. 2:33.
 
-- **The ancient city (74 s).** The camera follows a turquoise canal between terraced gardens to a star on an engraved sundial. The city ages beneath drifting sand. The star withdraws and the camera dives through the dial into a shaft lined with the five jewels. The pyramid key turns in the lock below.
-- **The eclipse (84 s).** A machine arrives above the Earth. Five temples raise obelisks, water, mirrors, furnace pylons and rotating rings as the eclipse darkens the city.
-- **The alignment (116 s).** The two 3D guards lock onto the robot’s forearms above a floor that repeats the sundial pattern. The robot pulls the levers and light passes through all five lenses. A solar burst breaks the orbiting fleet and the sun returns. A winged scarab lifts off the star on the restored sundial.
+- **The plan of the city.** The five lenses stand on one pentagon with the canal as its axis and the pyramid's summit as its fifth corner (`spots`, `lensAt`, `way`). Every shot uses that one map.
+- **Act 1 (69 s).** The living canal city and its rite, the sand, the fleet sliding over our heads and across the sun, the dive through the sundial. The modelled pyramid key goes into the lock, turns against it, and five runs of light shoot out.
+- **Act 2 (18 s), one shot.** The colours race along the banks and all five temples climb out of the sand at once while we fly down the canal, racing the toothed shadow of the eclipse.
+- **Act 3 (66 s).** The guards close on the robot's arms and it hauls two levers down; outside it catches the enemy's red beam. Then one unbroken ride with the light: five lenses as bends in a road, each adding its colour, up off the summit, a look back at the pentagon over the whole map, and into space. It ends on the beam going through the flagship, wreckage and sunrise, at full force. No scarab, no quiet coda.
+- **New in this file:** `lay()` (a repeating picture on the ground in true perspective, row by row: the street plan and the seas), `emerged()` (the part of a model above the sand), `shaft()`/`braid()`/`torrent()` (beams), `farOff()` (plain colours for far carved walls). Worth moving to the kit if a second key wants them.
+- **Keep apart.** The map-wide beam and the pyramid stay Ohranger's.
 
-Uses the modelled theatre and paired 3D guards, with painted stone textures and layered desert ridges. The phone model reduces geometry and distant detail. Reduced motion skips all acts.
+Light models on phones; reduced motion skips all acts.
 
 ### 17. Carranger
 
