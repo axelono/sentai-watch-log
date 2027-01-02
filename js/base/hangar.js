@@ -13,6 +13,7 @@ import { trestle, floating, stock } from './workpiece.js';
 import { trophies, garage, people } from './extras.js';
 import { dark, sleeper, napping } from './rest.js';
 import { dozer } from './dozer.js';
+import { draft, draftLight } from './draft.js';
 import { day } from './day.js';
 
 const B = Math.PI / 2;
@@ -43,6 +44,7 @@ export const hangar = {
     if (stage === 4) silo.roof(c, e, h);
     e.level(c, 'floor', { y: 0, z0: 0, z1: Z, half, tw: 1400, th: 800 }, (g, w, hh) => (set?.floor || floor)(g, w, hh, era, R.x / half));
     if (stage === 1 || stage === 2) rear(c, e, era, Z, half, top, L, stage === 2);
+    draft(c, e, h, stage);
     if (stage !== 2) dozer(c, e, h, stage);
     if (stage === 0) cave.mid(c, e, h);
     if (stage === 1) store(c, e, era, half, top, L, st);
@@ -68,7 +70,7 @@ export const hangar = {
     if (stage > 2) floating(c, e, h, stage);
     if (!off) { shift(c, e, h, stage); people(c, e, h); }
     if (stage < 2 && (full || h.n < 17)) trestle(c, e, h, stage, off);
-    dark(c, e); if (mood.dark) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, R.x, -(R.y + R.h * 0.5), R.h * 0.62, era.lamp, 0.3); c.restore(); }
+    dark(c, e); draftLight(c, e, h, stage); if (mood.dark) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, R.x, -(R.y + R.h * 0.5), R.h * 0.62, era.lamp, 0.3); c.restore(); }
     if (!off) sleeper(c, e, h);
     hangarFestive(c, e, { ...h, stage }); events(c, e, 'hangar', h);
     if (stage) e.layer(c, 'front', 40, [-open * 1.1, top - 74, open * 1.1, top + 20], g => {
