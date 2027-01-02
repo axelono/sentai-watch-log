@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Throwaway test: is growing a root past the eyes fun on a phone? Nothing else uses this file. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>One Cell, rough floor</title>
+<style>
+html,body{margin:0;height:100%;background:#131020;overflow:hidden;overscroll-behavior:none}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Drag to grow a root behind each eye"></canvas>
+<script>
+'use strict';
+const W = 360, H = 660, TAU = Math.PI * 2, D = Math.PI / 180;
+// Everything worth tuning. ?shelter=0 turns off the flowers' cover, to compare.
+const Q = new URLSearchParams(location.search);
+const K = { slow: 80, fast: 160, ramp: 1.1, turn: 11, pull: 340, heat: .17, step: 5, tip: 5, eye: 17, shelter: Q.get('shelter') !== '0', glow: 74, fire: 560, chase: 220 };
+for (const k in K) if (Q.has(k) && k !== 'shelter') K[k] = +Q.get(k);
+const SEED = { x: 180, y: 608 };
+// face, amp and half in degrees, clockwise from east; per is one full there-and-back in seconds
+const EYES = [
+  { x: 180, y: 520, face: -90, amp: 26, half: 17, range: 120, per: 4.2, ph: 0, col: '#ff6a5c' },
+  { x: 282, y: 408, face: 158, amp: 40, half: 17, range: 215, per: 4.4, ph: .2, col: '#ffd34d' },
+  { x: 78, y: 322, face: 12, amp: 52, half: 17, range: 205, per: 4.6, ph: .55, col: '#63d98a' },
+  { x: 268, y: 214, face: 140, amp: 46, half: 17, range: 215, per: 4.0, ph: .1, col: '#6fa8ff' },
+  { x: 88, y: 82, face: 62, amp: 62, half: 16, range: 285, per: 5.2, ph: .4, col: '#ff8fc8' }
+];
+const WALLS = [ // x, y, w, h
+  [0, 462, 96, 14], [214, 470, 52, 14], [262, 300, 98, 14], [150, 366, 14, 46],
+  [0, 226, 60, 14], [128, 232, 52, 14], [184, 92, 14, 58], [214, 0, 14, 40], [18, 128, 50, 14]
+];
+
+/* ---------- the rules, no drawing in here ---------- */
+function makeGame() {
+  const g = {
+    t: 0, eyes: EYES.map(e => ({ ...e, bloom: -1, ang: 0, wide: 0 })), safe: [], root: null, ash: [],
+    home: { x: SEED.x, y: SEED.y }, finger: null, armed: false, burns: 0, blooms: 0, won: -1, idle: 0, events: []
+  };
+  g.eyes.forEach(aim.bind(null, g)); return g;
+}
+function aim(g, e) { if (e.bloom < 0) e.ang = (e.face + e.amp * Math.sin((g.t / e.per + e.ph) * TAU)) * D; }
+function blocked(ax, ay, bx, by) { // does a wall cut this line?
+  const dx = bx - ax, dy = by - ay;
+  for (const [x, y, w, h] of WALLS) {
+    let a = 0, b = 1;
+    if (dx) { let p = (x - ax) / dx, q = (x + w - ax) / dx; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q); } else if (ax < x || ax > x + w) continue;
+    if (dy) { let p = (y - ay) / dy, q = (y + h - ay) / dy; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q); } else if (ay < y || ay > y + h) continue;
+    if (a < b) return true;
+  }
+  return false;
+}
+function reach(x, y, ang, range) { // how far light gets along one ray
+  const dx = Math.cos(ang), dy = Math.sin(ang); let best = range;
+  for (const [wx, wy, w, h] of WALLS) {
+    let a = 0, b = best, p = (wx - x) / dx, q = (wx + w - x) / dx; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q);
+    p = (wy - y) / dy; q = (wy + h - y) / dy; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q);
+    if (a < b) best = Math.max(0, a);
+  }
+  return best;
+}
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+function lit(g, x, y) {
+  if (K.shelter) for (const e of g.eyes) if (e.bloom >= 0 && Math.hypot(x - e.x, y - e.y) < K.glow) return false;
+  if (Math.hypot(x - SEED.x, y - SEED.y) < 44) return false;
+  for (const e of g.eyes) if (e.bloom < 0) {
+    const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy);
+    if (d < e.range && d > K.eye - 2 && Math.abs(wrap(Math.atan2(dy, dx) - e.ang)) < e.half * D && !blocked(e.x, e.y, x, y)) return e;
+  }
+  return false;
+}
+function press(g, x, y) {
+  g.finger = { x, y };
+  if (g.root) return;
+  for (const f of [SEED, ...g.eyes.filter(e => e.bloom >= 0)]) if (Math.hypot(x - f.x, y - f.y) < 34) g.home = { x: f.x, y: f.y };
+  g.armed = true;
+}
+function sprout(g) { const h = g.home; g.root = { pts: [{ x: h.x, y: h.y, heat: 0, born: g.t }], x: h.x, y: h.y, vx: 0, vy: 0, run: 0, fire: -1 }; }
+function step(g, dt) {
+  g.t += dt; for (const e of g.eyes) { aim(g, e); if (e.bloom >= 0) e.bloom += dt; }
+  for (const a of g.ash) { a.t += dt; a.front -= K.fire * dt / K.step; } g.ash = g.ash.filter(a => a.t < 1.5);
+  if (g.won >= 0) { g.won += dt; return; }
+  const f = g.finger;
+  if (!g.root && f) {
+    const d = Math.hypot(f.x - g.home.x, f.y - g.home.y);
+    if (!g.armed && d < 40) g.armed = true;        // after a burn, come back to the flower or press again
+    if (g.armed && d > 24) { sprout(g); }
+  }
+  const r = g.root; if (!r) { g.idle += dt; return; }
+  const P = r.pts; let moved = false;
+  if (f) {
+    const td = Math.hypot(f.x - r.x, f.y - r.y); let back = -1;
+    if (td > 20) { let bd = 17; for (let i = 0; i < P.length - 6; i++) { if (i <= r.fire + 4) continue; const d = Math.hypot(P[i].x - f.x, P[i].y - f.y); if (d < bd) { bd = d; back = i; } } }
+    if (back >= 0) { // the finger went back over the root: pull in
+      let n = Math.max(1, Math.round(K.pull * dt / K.step)); while (n-- && P.length > back + 1) P.pop();
+      const q = P[P.length - 1]; r.x = q.x; r.y = q.y; r.vx = r.vy = 0; r.run = 0; moved = true;
+      if (P.length < 3) { g.root = null; g.armed = false; return; }
+    } else if (td > 3) {
+      r.run = Math.min(K.ramp, r.run + dt);
+      const sp = (K.slow + (K.fast - K.slow) * r.run / K.ramp) * Math.min(1, td / 22), k = 1 - Math.exp(-K.turn * dt);
+      r.vx += ((f.x - r.x) / td * sp - r.vx) * k; r.vy += ((f.y - r.y) / td * sp - r.vy) * k; moved = true;
+    }
+  }
+  if (!moved) { r.run = Math.max(0, r.run - dt * 3); r.vx *= .8; r.vy *= .8; g.idle += dt; }
+  const ox = r.x, oy = r.y; r.x += r.vx * dt; r.y += r.vy * dt;
+  for (const [x, y, w, h] of WALLS) {
+    const cx = Math.max(x, Math.min(x + w, r.x)), cy = Math.max(y, Math.min(y + h, r.y)), dx = r.x - cx, dy = r.y - cy, d = Math.hypot(dx, dy);
+    if (d >= K.tip) continue;
+    if (d > .001) { r.x = cx + dx / d * K.tip; r.y = cy + dy / d * K.tip; } else { r.x = ox; r.y = oy; }
+  }
+  r.x = Math.max(6, Math.min(W - 6, r.x)); r.y = Math.max(6, Math.min(H - 6, r.y));
+  for (const e of g.eyes) if (e.bloom < 0) {
+    const dx = r.x - e.x, dy = r.y - e.y, d = Math.hypot(dx, dy), R = K.eye + K.tip;
+    if (d > R + 1) continue;
+    const off = wrap(Math.atan2(dy, dx) - e.ang);
+    if (Math.abs(off) > 88 * D) { return flower(g, e); }
+    // at its side: curl around toward the back
+    const a = Math.atan2(dy, dx) + Math.sign(off || 1) * 5.5 * dt; r.x = e.x + Math.cos(a) * R; r.y = e.y + Math.sin(a) * R;
+  }
+  const l = P[P.length - 1], gap = Math.hypot(r.x - l.x, r.y - l.y);
+  if (gap >= K.step) P.push({ x: r.x, y: r.y, heat: 0, born: g.t });
+  if (r.fire >= 0) { // the loose end lives on until the fire behind it catches up
+    r.fire += K.chase * dt / K.step;
+    if (r.fire >= P.length - 1) { g.events.push(['burn', r.x, r.y]); g.root = null; g.armed = false; g.burns++; return; }
+  }
+  for (let i = P.length - 1; i > Math.max(0, r.fire); i--) { const p = P[i], by = lit(g, p.x, p.y);
+    if (!by) { p.heat = Math.max(0, p.heat - dt * 1.5); continue; }
+    p.heat += dt; by.wide = 1;
+    if (p.heat > K.heat) { // caught: it burns back to the flower, and forward after the tip
+      if (r.fire < 0) { g.ash.push({ pts: P.slice(0, i + 1), hit: i, front: i, t: 0 }); g.caught = (g.caught || 0) + 1; }
+      r.fire = i; break; } }
+}
+function flower(g, e) {
+  const P = g.root.pts; P.push({ x: e.x, y: e.y, heat: 0, born: g.t });
+  g.safe.push({ pts: P, t0: g.t, col: e.col, cut: Math.max(0, g.root.fire) }); g.ash = []; g.root = null; e.bloom = 0; g.home = { x: e.x, y: e.y }; g.armed = !!g.finger; g.blooms++;
+  g.events.push(['bloom', e]); if (g.eyes.every(q => q.bloom >= 0)) g.won = 0;
+}
+
+/* ---------- plain shapes ---------- */
+const cv = document.getElementById('c'), c = cv.getContext('2d', { alpha: false });
+let S = 1, X0 = 0, Y0 = 0, still, G = makeGame(), bits = [], real = 0;
+function zone(e, from, to, n) { const o = [[e.x, e.y]]; for (let i = 0; i <= n; i++) { const a = from + (to - from) * i / n, d = reach(e.x, e.y, a, e.range); o.push([e.x + Math.cos(a) * d, e.y + Math.sin(a) * d]); } return o; }
+function poly(k, p) { k.beginPath(); p.forEach((q, i) => i ? k.lineTo(q[0], q[1]) : k.moveTo(q[0], q[1])); k.closePath(); }
+function fit() {
+  const w = innerWidth, h = innerHeight, r = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+  const s = Math.min(w / W, h / H); S = s * r; X0 = (cv.width - W * S) / 2; Y0 = (cv.height - H * S) / 2;
+  still = document.createElement('canvas'); still.width = cv.width; still.height = cv.height; const k = still.getContext('2d', { alpha: false });
+  k.fillStyle = '#131020'; k.fillRect(0, 0, still.width, still.height); k.setTransform(S, 0, 0, S, X0, Y0);
+  k.fillStyle = '#1b172b'; k.beginPath(); k.roundRect(0, 0, W, H, 14); k.fill();
+  for (const [x, y, ww, hh] of WALLS) { k.fillStyle = '#0e0b18'; k.beginPath(); k.roundRect(x, y + 4, ww, hh, 4); k.fill(); k.fillStyle = '#4b4368'; k.beginPath(); k.roundRect(x, y, ww, hh, 4); k.fill(); }
+}
+const out = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+const pop = x => x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
+function rootShape(P, from, to, base, tip, t, wob) { // one tapered, gently moving body
+  const n = to - from; if (n < 1) return; const L = [], R = [];
+  for (let i = from; i <= to; i++) { const a = P[Math.max(0, i - 2)], b = P[Math.min(P.length - 1, i + 2)], p = P[i]; let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const u = i / P.length, o = Math.sin(i * .42 - t * 5) * wob * Math.min(1, i / 8) * Math.min(1, (P.length - i) / 5 + .25), w = (base + (tip - base) * u) * Math.min(1, .45 + (t - p.born) * 2.2);
+    L.push([p.x - dy * (o + w), p.y + dx * (o + w)]); R.push([p.x - dy * (o - w), p.y + dx * (o - w)]); }
+  poly(c, L.concat(R.reverse())); c.fill();
+}
+function draw(dt) {
+  const g = G, t = g.t; c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(still, 0, 0); c.setTransform(S, 0, 0, S, X0, Y0);
+  for (const e of g.eyes) { // where each light can go, then where it is
+    const q = g.root || g.home, near = Math.max(.28, Math.min(1, 1 - (Math.hypot(q.x - e.x, q.y - e.y) - e.range - 25) / 110)); // far lights stay quiet until they matter
+    e.near = e.near === undefined ? near : e.near + (near - e.near) * Math.min(1, dt * 5);
+    const a = e.near * (e.bloom < 0 ? 1 : 1 - out(e.bloom / .7));
+    if (a > 0) { if (!e.area) e.area = zone(e, (e.face - e.amp - e.half) * D, (e.face + e.amp + e.half) * D, 60);
+      c.globalAlpha = a; c.fillStyle = 'rgba(150,200,255,.055)'; poly(c, e.area); c.fill();
+      const z = zone(e, e.ang - e.half * D, e.ang + e.half * D, 28), gr = c.createRadialGradient(e.x, e.y, 10, e.x, e.y, e.range);
+      gr.addColorStop(0, 'rgba(205,236,255,.72)'); gr.addColorStop(1, 'rgba(160,210,255,.3)'); c.fillStyle = gr; poly(c, z); c.fill(); c.strokeStyle = 'rgba(215,240,255,.55)'; c.lineWidth = 1.2; c.stroke(); c.globalAlpha = 1; }
+    if (e.bloom >= 0) { const q = K.glow * out((e.bloom - .15) / .9); if (q > 1) { const gr = c.createRadialGradient(e.x, e.y, 0, e.x, e.y, q); gr.addColorStop(0, 'rgba(255,196,110,.42)'); gr.addColorStop(.8, 'rgba(255,170,90,.17)'); gr.addColorStop(1, 'rgba(255,170,90,.07)'); c.fillStyle = gr; c.beginPath(); c.arc(e.x, e.y, q, 0, TAU); c.fill(); } }
+  }
+  for (const s of g.safe) { const u = t - s.t0; c.fillStyle = '#3f9e62'; rootShape(s.pts, Math.max(0, (s.cut - u * 90) | 0), s.pts.length - 1, 5.2, 3.6, t, .7); // burnt part heals
+    const run = s.pts.length - u * 130; // thanks running back down the root
+    if (run > -12) for (let i = Math.max(1, run | 0); i < Math.min(s.pts.length, run + 12); i++) { c.fillStyle = s.col; c.globalAlpha = 1 - (i - run) / 12; c.beginPath(); c.arc(s.pts[i].x, s.pts[i].y, 6.5 * (1 - (i - run) / 14), 0, TAU); c.fill(); } c.globalAlpha = 1;
+    c.fillStyle = '#5cc27f'; for (let i = 9; i < s.pts.length - 7; i += 11) { const v = pop((u - (s.pts.length - i) / 130) / .5); if (v <= 0) continue; const p = s.pts[i], q = s.pts[i + 2], a = Math.atan2(q.y - p.y, q.x - p.x) + (i % 2 ? 1 : -1) * (1 + .12 * Math.sin(t * 2 + i)); c.beginPath(); c.ellipse(p.x + Math.cos(a) * 9 * v, p.y + Math.sin(a) * 9 * v, 7 * v, 3.4 * v, a, 0, TAU); c.fill(); } }
+  for (const a of g.ash) { const P = a.pts, f = Math.max(0, a.front | 0);
+    c.globalAlpha = Math.max(0, 1 - a.t / .9); c.fillStyle = '#6a6277'; rootShape(P, a.hit, P.length - 1, 4.4, 1.6, t, 1 + a.t * 5); c.globalAlpha = 1;
+    if (f > 0) { c.fillStyle = '#7be29a'; rootShape(P, 0, f, 4.4, 1.6, t, 1.4); }
+    for (let i = f; i < Math.min(P.length, f + 7); i++) if (a.front > -6 && i <= a.hit) { const k = 1 - (i - f) / 7; c.fillStyle = k > .7 ? '#ffd9a0' : '#ff8a3d'; c.globalAlpha = k; c.beginPath(); c.arc(P[i].x, P[i].y, 3 + 4 * k, 0, TAU); c.fill(); } c.globalAlpha = 1;
+    if (a.front > 0 && bits.length < 90) for (let i = 0; i < 2; i++) bits.push({ x: P[f].x, y: P[f].y, vx: (Math.random() - .5) * 40, vy: -20 - Math.random() * 40, r: 1 + Math.random() * 1.6, t: 0, l: .6, col: '#ff9a4d' }); }
+  const r = g.root;
+  if (r) { const P = r.pts.concat({ x: r.x, y: r.y, heat: 0, born: g.t - .3 }), run = r.run / K.ramp;
+    c.fillStyle = '#7be29a'; rootShape(P, Math.max(0, r.fire | 0), P.length - 1, 4.4, 2, t, 1.5);
+    c.strokeStyle = '#7be29a'; c.lineWidth = 1.1; c.beginPath(); for (let i = 6; i < P.length - 3; i += 7) { if (i < r.fire) continue; const p = P[i], q = P[i + 1], v = Math.min(1, (t - p.born) * 2.5), a = Math.atan2(q.y - p.y, q.x - p.x) + (i % 2 ? 1.1 : -1.1) + Math.sin(t * 3 + i) * .2; c.moveTo(p.x, p.y); c.lineTo(p.x + Math.cos(a) * 9 * v, p.y + Math.sin(a) * 9 * v); } c.stroke();
+    if (r.fire >= 0) for (let i = 0; i < 8; i++) { const p = P[Math.max(0, (r.fire | 0) - i)]; c.fillStyle = i < 3 ? '#ffd9a0' : '#ff8a3d'; c.globalAlpha = 1 - i / 8; c.beginPath(); c.arc(p.x, p.y, 7 - i * .6, 0, TAU); c.fill(); } c.globalAlpha = 1;
+    for (const p of r.pts) if (p.heat > .02 && r.pts.indexOf(p) > r.fire) { c.fillStyle = '#ff9a4d'; c.globalAlpha = Math.min(1, p.heat / K.heat); c.beginPath(); c.arc(p.x, p.y, 5.5, 0, TAU); c.fill(); } c.globalAlpha = 1;
+    c.fillStyle = '#eafff0'; c.beginPath(); c.arc(r.x, r.y, 4.6 + run * 1.4 + Math.sin(t * 9) * .4, 0, TAU); c.fill(); }
+  // the sprout, and a soft ring on whichever plant grows next
+  c.fillStyle = '#7be29a'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(SEED.x + s * 8, SEED.y - 5, 9, 4.5, s * (-.5 + .06 * Math.sin(t * 2)), 0, TAU); c.fill(); } c.beginPath(); c.arc(SEED.x, SEED.y, 6, 0, TAU); c.fill();
+  if (!r && g.won < 0 && !g.eyes.some(e => e.bloom >= 0 && e.bloom < 1.1)) { const u = (t * .75) % 1; c.strokeStyle = '#eafff0'; c.globalAlpha = .55 * (1 - u); c.lineWidth = 2; c.beginPath(); c.arc(g.home.x, g.home.y, 14 + u * 20, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+  for (const e of g.eyes) face(e, t);
+  for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= .97; b.vy = b.vy * .97 + (b.petal ? 26 : 0) * dt; c.globalAlpha = Math.max(0, 1 - b.t / b.l); c.fillStyle = b.col; c.beginPath(); if (b.petal) c.ellipse(b.x, b.y, b.r * 1.7, b.r * .9, b.t * 3 + b.r, 0, TAU); else c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); } c.globalAlpha = 1; bits = bits.filter(b => b.t < b.l);
+  const line = g.won > 1.6 ? 'Tap to grow it again' : !g.blooms ? 'Drag to grow. Touch the eye from behind.' : '';
+  if (line) { c.fillStyle = '#cfc8e6'; c.font = '600 14px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(line, W / 2, g.won > 0 ? 300 : 650); }
+}
+function face(e, t) {
+  const b = e.bloom; c.save(); c.translate(e.x, e.y);
+  if (b < .22) { // an eye: soft green back, hard white front
+    const sq = b < 0 ? 1 : 1 - .25 * Math.sin(Math.min(1, b / .22) * Math.PI), a = e.ang; c.scale(2 - sq, sq); c.rotate(a);
+    c.fillStyle = '#4fae73'; c.beginPath(); c.arc(0, 0, K.eye + 3 + Math.sin(t * 3) * .8, 88 * D, -88 * D); c.closePath(); c.fill();
+    c.fillStyle = '#f2f6ff'; c.beginPath(); c.arc(0, 0, K.eye, 0, TAU); c.fill(); const n = e.wide; e.wide *= .9;
+    c.fillStyle = '#37568c'; c.beginPath(); c.arc(7, 0, 8, 0, TAU); c.fill(); c.fillStyle = '#10101c'; c.beginPath(); c.arc(8.5, 0, 4.4 - n * 1.6, 0, TAU); c.fill();
+    if (b >= 0) { c.fillStyle = '#4fae73'; c.beginPath(); c.arc(0, 0, K.eye + 1, 0, TAU); c.globalAlpha = Math.min(1, b / .12); c.fill(); c.globalAlpha = 1; }
+  } else {
+    const u = b - .22, sway = Math.sin(t * 1.6 + e.x) * .09 + (1 - out(u / 1.1)) * .8; c.rotate(sway);
+    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 8; i++) { const v = pop((u - i * .022 - (1 - ring) * .05) / .48); if (v <= 0) continue; const a = (i + ring * .5) / 8 * TAU, d = (ring ? 15 : 20) * v; c.fillStyle = e.col; c.globalAlpha = ring ? 1 : .62; c.beginPath(); c.ellipse(Math.cos(a) * d, Math.sin(a) * d, 12 * v, 7.5 * v, a, 0, TAU); c.fill(); } c.globalAlpha = 1;
+    const q = .8 + .2 * pop(u / .5); c.rotate(-sway * .6); c.fillStyle = '#fff3cf'; c.beginPath(); c.arc(0, 0, 14 * q, 0, TAU); c.fill();
+    c.strokeStyle = '#5a3a2e'; c.lineWidth = 2; c.lineCap = 'round'; for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 5, -1.5, 2.8, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); } c.beginPath(); c.arc(0, 2, 5, .25, Math.PI - .25); c.stroke();
+  }
+  c.restore();
+}
+/* ---------- finger and clock ---------- */
+let id = null, last = 0, acc = 0;
+const at = e => { const r = Math.min(2, devicePixelRatio || 1); return [(e.clientX * r - X0) / S, (e.clientY * r - Y0) / S]; };
+cv.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; try { cv.setPointerCapture(id); } catch {} if (G.won > 1.6) { G = makeGame(); return; } press(G, ...at(e)); });
+cv.addEventListener('pointermove', e => { if (e.pointerId === id && G.finger) [G.finger.x, G.finger.y] = at(e); });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerId === id) { id = null; G.finger = null; } });
+addEventListener('contextmenu', e => e.preventDefault()); addEventListener('resize', fit);
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; acc += dt;
+  while (acc >= 1 / 60) { step(G, 1 / 60); acc -= 1 / 60; }
+  for (const [k, e] of G.events) if (k === 'bloom') { for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + Math.random() * .3, v = 50 + Math.random() * 60; bits.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + Math.random() * 2, t: -.2, l: 1.2 + Math.random() * .6, col: i % 3 ? e.col : '#ffe0a0', petal: 1 }); } if (navigator.vibrate) navigator.vibrate([12, 60, 26]); }
+  G.events.length = 0; draw(dt); requestAnimationFrame(frame);
+}
+fit(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
