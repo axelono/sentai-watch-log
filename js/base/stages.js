@@ -7,6 +7,7 @@ import { models, crew, team, stand, blot, crate, pallet, drum, machine, partPict
 export { stone };
 
 import { mountains } from './land.js';
+import { chalkGear } from './chalk.js';
 import { current, onArm, stock } from './workpiece.js';
 import { peaksOf } from './country.js';
 
@@ -32,6 +33,8 @@ export function weld(c, x, y, hot, t, dir = 0, size = 1) {
 export const heat = (t, i) => { const on = frac(t / 11 + i * 0.37); return ease(clamp(on * 8, 0, 1)) * (1 - ease(clamp((on - 0.7) * 8, 0, 1))); };
 
 // ---------- 0: the cave ----------
+// Where the rock has the old drawing: between the timbers left of the robot.
+export const oldWall = ({ half, top, full }) => full ? { x: -half * 0.58, y: top * 0.56, r: top * 0.1 } : { x: -half * 0.46, y: top * 0.5, r: half * 0.16 };
 export const cave = {
   back(c, e, h) {
     const { era, Z, half, top, st, full } = h, mx = half * (full ? 0.32 : 0.5), my = top * (full ? 0.64 : 0.6), mw = half * (full ? 0.42 : 0.62), mh = top * (full ? 0.42 : 0.36);
@@ -53,6 +56,7 @@ export const cave = {
       // mine timbers against the rock
       for (const x of full ? [-0.86, -0.3, 0.06, 0.62, 0.92] : [-0.86, -0.1, 0.96]) beam(g, half * x - 11, -top * 0.98, 22, top * 0.98, x * 9);
       beam(g, -half, -top * 0.93, 2 * half, 26, 4);
+      { const q = oldWall(h); chalkGear(g, q.x, -q.y, q.r); } // somebody's, from before
       g.fillStyle = fade(g, 0, -top, 0, 0, rgba(era.haze, 0.62), rgba(era.haze, 0.08), rgba(era.haze, 0.5)); g.fillRect(-half, -top, 2 * half, top);
     });
     // daylight slanting in through the hole

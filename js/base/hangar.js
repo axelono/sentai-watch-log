@@ -12,6 +12,7 @@ import { cave, assembly, control, silo, arms, heat, weld } from './stages.js';
 import { trestle, floating, stock } from './workpiece.js';
 import { trophies, garage, people } from './extras.js';
 import { dark, sleeper, napping } from './rest.js';
+import { dozer } from './dozer.js';
 import { day } from './day.js';
 
 const B = Math.PI / 2;
@@ -42,11 +43,12 @@ export const hangar = {
     if (stage === 4) silo.roof(c, e, h);
     e.level(c, 'floor', { y: 0, z0: 0, z1: Z, half, tw: 1400, th: 800 }, (g, w, hh) => (set?.floor || floor)(g, w, hh, era, R.x / half));
     if (stage === 1 || stage === 2) rear(c, e, era, Z, half, top, L, stage === 2);
+    if (stage !== 2) dozer(c, e, h, stage);
     if (stage === 0) cave.mid(c, e, h);
     if (stage === 1) store(c, e, era, half, top, L, st);
     trophies(c, e, h);
     if (stage === 1) lane(c, e, era, half, L, st, R);
-    if (stage === 2) assembly.belt(c, e, h);
+    if (stage === 2) { assembly.belt(c, e, h); dozer(c, e, h, stage); }
     if (stage === 3 && (full || h.n < 27)) control.carts(c, e, h);
     if (stage) garage(c, e, h);
     if (stage === 1 || stage === 2) crane(c, e, era, half, top, st, R);
