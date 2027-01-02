@@ -76,8 +76,8 @@
   .tape-cassette { scale:1.18; transform-origin:100% 50%; margin-right:0; translate:0 }
   .disc-disc { width:98px; height:98px; padding-bottom:10px } .clip-margin { width:112px } .clip-seen { font-size:31px } .clip-photo { width:70px; height:44px }
 }
-.ticket:is([data-format="tape"],[data-format="disc"]) .ticket-stamp { right:calc(var(--bay) + 10px) }
-.ticket:is([data-format="tape"],[data-format="disc"]).ticket[data-state="torn"] .ticket-stamp { background:#f6f2e4 }
+.ticket:is([data-format="tape"],[data-format="disc"]) .ticket-stamp { z-index:2; right:calc(var(--bay) + 8px); bottom:5px }
+.ticket:is([data-format="tape"],[data-format="disc"]) .ticket-stamp { background:#f6f2e4 }
 .tape-box .ticket-kicker,.tape-box .ticket-line { transition:color .2s }
 .ticket[data-state="torn"] .tape-box .ticket-kicker { color:#8ff0b0 } .ticket[data-state="failed"] .tape-box .ticket-line { color:#ffc2c2 }
 @media(max-width:380px){ .ticket:is([data-format="tape"],[data-format="disc"]) { --bay:106px } .tape-cassette { scale:.92; transform-origin:100% 50% } .clip-margin { width:76px; padding-inline:4px } .clip-column { width:12px } }

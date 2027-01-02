@@ -71,7 +71,7 @@ function crossOut(button) {
     const at = y + high * (i + .56), to = x + wide, from = x - 7;
     d += `${i ? 'L' : 'M'}${from} ${at + 2} C${x + wide * .3} ${at - 4} ${x + wide * .65} ${at + 4} ${to} ${at - 2} `;
     if (i < lines - 1) d += `C${to + 9} ${at + high * .3} ${to - 6} ${at + high * .5} ${x + wide * .5} ${at + high * .6} `;
-    else d += `C${to + 10} ${at + 5} ${to - 8} ${at + 9} ${x + wide * .55} ${at + 5}`;
+    else d += `C${to + 7} ${at + 1} ${to + 2} ${at + 6} ${to - 16} ${at + 5}`;
   }
   button.querySelector('.clip-strike path').setAttribute('d', d);
   button.querySelector('.clip-pen').style.offsetPath = still() ? 'none' : `path("${d}")`;
