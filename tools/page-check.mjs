@@ -406,7 +406,7 @@ test('crew room: Short Circuit, loaded on demand, a playable board, and Eject ba
 });
 
 test('crew logbook: the book on the table opens, its pages turn, and it remembers the first one not read', async t => {
-  t.after(onlySample('data/logbook.json')); // two pages in the book
+  t.after(onlySample('data/logbook.json')); // three thoughts on two pages
   const { page, problems, close } = await open('?sample&book=sunvulcan'), book = page.locator('.set-book.fresh'), says = page.locator('.logbook > .lb-say').last(), keys = page.locator('.logbook .lb-keys button'); await enter(page);
   const box = await book.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
   await book.evaluate(b => b.click()); await page.locator('.lb-book.spread').waitFor(); await until(() => says.textContent(), 'The first page'); assert.equal(await overflow(page), 0);
@@ -1002,6 +1002,32 @@ describe('log button', () => {
     assert.match(await page.locator('#specials').textContent(), /1 \/ \d+ watched/);
     assert.equal(await headline(), 'EP 24');
     await close();
+  });
+
+  test('a tape, a disc and a clipping hang like tickets, do their own thing when marked, save nothing on the sample page and pass axe', { timeout: 60_000 }, async () => {
+    const { page, problems, close } = await open('?sample&films=tape,disc,tv');
+    const all = page.locator('#films .ticket'); await all.nth(2).waitFor();
+    assert.deepEqual((await all.evaluateAll(list => list.map(b => b.dataset.format))).sort(), ['disc', 'tape', 'tv']);
+    assert.equal(await overflow(page), 0);
+    await clean(page, '#films');
+    for (const format of ['tape', 'disc', 'tv']) {
+      const one = page.locator(`.ticket[data-format="${format}"]`);
+      await one.evaluate(b => b.click());
+      assert.equal(await one.getAttribute('data-state'), 'torn');
+      assert.match(await one.locator('.ticket-kicker').textContent(), /not saved/);
+    }
+    assert.ok(await page.locator('.clip-strike path').getAttribute('d'), 'the marker has a line to follow');
+    await page.waitForFunction(() => !document.querySelector('#films [data-state]'), null, { timeout: 20_000 }); // all three are taped back up
+    assert.equal(await all.count(), 3);
+    assert.deepEqual(problems, []); await close();
+  });
+
+  test('the 3-D glasses unfold, save nothing on the sample page and pass axe', { timeout: 60_000 }, async () => {
+    const { page, problems, close } = await open('?sample&films=3d'), one = page.locator('.ticket[data-format="3d"]');
+    await one.waitFor(); assert.equal(await overflow(page), 0); await clean(page, '#films');
+    await one.evaluate(b => b.click()); assert.equal(await one.getAttribute('data-state'), 'torn'); assert.equal(await overflow(page), 0);
+    await page.waitForFunction(() => !document.querySelector('#films [data-state]'), null, { timeout: 20_000 });
+    assert.deepEqual(problems, []); await close();
   });
 
   test('a season ends with its film unwatched: the button goes on to the next season and the ticket stays', { timeout: 60_000 }, async () => {

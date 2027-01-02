@@ -1,10 +1,12 @@
 // The crew's logbooks (Axel, 2026-12-26: "crew logbooks should be next"; "have the thoughts summarized do not log the full
 // thought"; "each book cover is the key drawing"; "Drawings and short remarks"). One worn paper book per season. The book of the
 // season being watched lies on the main screen, in its own place at each stage of the base but never any more modern; a finished
-// one is in the vault with its key and opens from the season's details. data/logbook.json holds his thoughts, one to a page.
+// one is in the vault with its key and opens from the season's details. data/logbook.json holds his thoughts, one to an entry;
+// logbook-pages.js fills the pages with them.
 // Opening one is picking it up: it comes off the screen, its cover swings open, and its pages turn under the finger.
 import { element, make, press, still } from './dom.js';
 import { dataFile } from './storage.js';
+import { DASH, GAP, LINE, SIZE, layOut } from './logbook-pages.js';
 
 // The seasons whose cover is drawn (tools/logbook/covers.js). Another one gets a plain cloth cover with its key on it.
 const COVERS = new Set(['denziman', 'sunvulcan', 'goggle-v', 'dynaman', 'bioman']);
@@ -90,55 +92,70 @@ export function bookInVault(season, number, back) {
 }
 
 // ---------- the pages ----------
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], day = date => { const [, m, d] = date.split('-'); return `${MONTHS[m - 1]} ${+d}`; };
 // Written by hand: no two words sit quite the same on the line.
 // mark: { circle: 'some words' } or { under: 'some words' }, which somebody else went over with a pencil.
 const RINGS = { circle: 'M4 58 Q0 8 48 6 Q101 4 97 48 Q95 95 46 95 Q2 94 5 44 Q10 10 60 11', under: 'M1 92 Q30 86 52 91 T99 86 M12 99 Q50 93 88 97' };
-function hand(node, text, seed, mark) {
-  const words = (into, some, at) => some.split(' ').forEach((word, i) => { if (i) into.append(' '); if (!word) return; const w = make('span', 'w', word); w.style.transform = `translateY(${((chance(i + at, seed) - 0.5) * 0.09).toFixed(3)}em) rotate(${((chance(i + at, seed + 9) - 0.5) * 2.6).toFixed(2)}deg)`; into.append(w); });
-  const [kind, some] = Object.entries(mark ?? {})[0] ?? [], at = some ? text.indexOf(some) : -1; if (at < 0) { words(node, text, 0); return node; }
-  const ring = make('span', 'lb-mark ' + kind); words(node, text.slice(0, at), 0); words(ring, some, 50); ring.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${RINGS[kind]}"/></svg>`); node.append(ring); words(node, text.slice(at + some.length), 80); return node;
+const ringed = (kind, text) => { const ring = make('span', 'lb-mark ' + kind, text); ring.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${RINGS[kind]}"/></svg>`); return ring; };
+function hand(node, words, seed) {
+  words.forEach((p, i) => { if (i) node.append(' '); const w = make('span', 'w'); w.style.transform = `translateY(${((chance(i, seed) - 0.5) * 0.09).toFixed(3)}em) rotate(${((chance(i, seed + 9) - 0.5) * 2.6).toFixed(2)}deg)`; w.append(...p.ring ? [p.pre, ringed(p.ring, p.some), p.post] : [p.text]); node.append(w); }); return node;
 }
-// Something the mechanics left on the page, wherever the pencil happened to be: at is the middle of it across and down in
-// hundredths of the page, then a drawing's width, then its slant.
-function scribble({ draw, note, at }) { const n = draw ? picture('sketch-' + draw, 'lb-scribble') : make('p', 'lb-scribble lb-pencil', note), [x, y, w] = at; n.style.cssText = `left:${x}%;top:${y}%;${draw ? `width:${w}%;` : ''}rotate:${at.at(-1)}deg`; return n; }
+// How wide some words are in one of the book's hands, in page widths. The fonts have to be there by then.
+let pen = null; const HANDS = { ink: '400 100px Kalam,"Comic Sans MS",cursive', run: '700 100px Caveat,cursive', note: '700 100px Caveat,cursive' }; const measure = (text, kind) => { pen ??= document.createElement('canvas').getContext('2d'); pen.font = HANDS[kind]; return pen.measureText(text).width / 100 * SIZE[kind]; };
+const fonts = () => Promise.race([Promise.all(['20px Kalam', '700 20px Caveat'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1200))]).catch(() => {});
+// Something the mechanics left on the page, wherever the pencil happened to be: x and y are the middle of it in page widths.
+function scribble({ draw, note, lines = [note], x, y, w, slant }) { const n = draw ? picture('sketch-' + draw, 'lb-scribble') : make('p', 'lb-scribble lb-pencil'); if (!draw) lines.forEach((t, i) => { if (i) n.append(' ', make('br')); n.append(t); }); n.style.cssText = `left:calc(var(--pw) * ${x.toFixed(4)});top:calc(var(--pw) * ${y.toFixed(4)});${draw ? `width:calc(var(--pw) * ${w.toFixed(4)});` : ''}rotate:${slant}deg`; return n; }
 function sheet(i, ...inside) { const page = make('div', 'lb-page'); page.style.setProperty('--paper', `url("${art('paper-' + (i % 3 + 1))}")`); page.append(...inside); return page; }
-function bookPages(season, all, number, done) {
+// One page of writing: headings, lines and empty lines, each a whole number of ruled lines high.
+function written({ items, notes }, no, all) {
+  const page = sheet(no + 1), [first] = items; let p = null, of = '';
+  // a page that starts halfway down a string of thoughts says in its corner which episode it is about (Axel, 2027-01-02: "Add the tiny number")
+  if (first?.kind === 'line' && all[first.i].ep && !/^Ep/.test(first.label)) page.append(make('span', 'lb-about', `ep ${all[first.i].ep}`));
+  items.forEach((it, k) => {
+    if (it.kind !== 'line') { p = null; if (it.kind === 'empty') { page.append(hidden(make('i', 'lb-line'))); return; } const ep = make('p', 'lb-ep' + (k ? ' next' : '')); ep.append(make('b', '', it.head[0]), ' ', make('small', '', it.head[1])); page.append(ep); return; }
+    const is = `${it.i}${it.gone ? 'x' : ''}`; if (!p || is !== of || (it.start && it.gone)) { p = make(it.gone ? 'del' : 'p', 'lb-ink'); of = is; if (it.gone) p.append(make('span', 'lb-say', 'Crossed out: ')); page.append(p); }
+    const line = make('span', 'lb-line'); if (it.dash) { const dash = hidden(make('i', 'lb-dash')); dash.style.width = `calc(var(--pw) * ${DASH})`; line.append(dash); if (it.label) { const label = make('b', 'lb-run', it.label); label.style.marginRight = `calc(var(--pw) * ${GAP})`; line.append(label); } }
+    hand(line, it.words, it.i * 31 + k); p.append(line, ' ');
+  });
+  page.append(...notes.map(scribble), make('i', 'lb-no', no)); return page;
+}
+function bookPages(season, all, number, done, rows) {
   const plate = make('div', 'lb-plate'); plate.append(make('small', '', `Crew logbook no. ${number}`), make('h2', '', nameOf(season)), make('small', '', `${season.year} · ${season.episodes} episodes`)); if (done) plate.append(make('b', 'lb-stamp', 'Watched'));
   const end = make('div', 'lb-end'); end.append(make('p', 'lb-pencil', done ? 'That was the last one. It stays down here with the key.' : all.length ? 'Room for the next one.' : 'Nothing written yet. The pencil is sharp.')); if (!done) end.insertAdjacentHTML('beforeend', PENCIL);
-  return [sheet(1, plate, make('p', 'lb-pencil lb-owner', 'If found, bring it back to the hangar.'), scribble({ note: 'found it!', at: [68, 82, -11] })), ...all.map((t, i) => {
-    const eps = String(t.ep ?? ''), ep = make('p', 'lb-ep'); ep.append(make('b', '', eps ? (eps.includes('-') ? 'Episodes ' + eps.replace('-', ' to ') : 'Episode ' + eps) : 'The season'), make('small', '', day(t.date)));
-    const page = sheet(i + 2, ep); for (const old of t.was ?? []) { const gone = make('del', 'lb-ink'); gone.append(make('span', 'lb-say', 'Crossed out: ')); hand(gone, old.text, i + 40); page.append(gone); }
-    page.append(hand(make('p', 'lb-ink'), t.text, i, t.mark)); page.append(...(t.scribbles ?? []).map(scribble)); page.append(make('i', 'lb-no', i + 1)); return page;
-  }), sheet(0, end)];
+  const found = make('p', 'lb-scribble lb-pencil', 'found it!'); found.style.cssText = 'left:68%;top:82%;rotate:-11deg'; const laid = all.length ? layOut(all, rows, measure) : [];
+  return { laid, pages: [sheet(1, plate, make('p', 'lb-pencil lb-owner', 'If found, bring it back to the hangar.'), found), ...laid.map((page, i) => written(page, i + 1, all)), sheet(0, end)] };
 }
 
 // ---------- the open book ----------
 const STRIPS = 7; // a turning page is this many strips, each bent a little further than the one before, so it curls
-let desk = null;
+let desk = null, fetching = false;
 const tell = open => dispatchEvent(new CustomEvent('sentai:book', { detail: open })); // the rooms hold still behind an open book (js/hq.js)
 async function openBook(season, { from, number, done = false, back }) {
-  if (desk?.open) return; const all = (await readBooks())[season.id] ?? [];
+  if (desk?.open || fetching) return; fetching = true; const [books] = await Promise.all([readBooks(), fonts()]), all = books[season.id] ?? []; fetching = false; if (!from.isConnected) return;
   if (!desk) { desk = make('dialog', 'logbook'); desk.setAttribute('aria-labelledby', 'logbook-name'); document.body.append(desk); }
   const scene = make('div', 'lb-scene'), book = make('div', 'lb-book'), left = make('div', 'lb-side left'), right = make('div', 'lb-side right'), jacket = hidden(make('div', 'lb-jacket')), keys = make('div', 'lb-keys'), says = make('p', 'lb-say'), name = make('h2', 'lb-say', `Crew logbook: ${nameOf(season)}`);
-  const pages = bookPages(season, all, number, done), n = pages.length, seen = places()[season.id] ?? 0;
+  const seen = places()[season.id] ?? 0; let pages = [], laid = [], n = 0, rows = 0;
   let wide = false, view = 0, turning = null, busy = true, closed = true, waiting = 0, lock = document.documentElement.style.overflow;
   name.id = 'logbook-name'; says.setAttribute('aria-live', 'polite'); book.style.setProperty('--cloth', window.SentaiKeys?.designs?.[season.id]?.base ?? '#5a4632'); book.style.setProperty('--board', `url("${art('board')}")`);
   // a phone sees one page and the edge of the one before it; a wide window sees both
   const plain = kind => hidden(make('div', kind));
   // the inside of the cover, where the mechanics keep their own count
   const inside = () => { const b = plain('lb-board'), count = make('p', 'lb-pencil', 'Days since the last giant monster: '); for (const gone of ['4', '2']) count.append(make('del', '', gone), ' '); count.append(make('b', '', '0')); b.append(count); return b; };
+  const pageOf = thought => Math.max(0, laid.findIndex(p => p.until > thought)) + 1;
   const last = () => wide ? Math.ceil((n - 1) / 2) : n - 1;
   const rightOf = v => (wide ? pages[2 * v] : pages[v]) ?? plain('lb-board'), leftOf = v => v === 0 ? inside() : wide ? pages[2 * v - 1] : (() => { const p = hidden(sheet(v)); p.classList.add('verso'); return p; })();
   const copy = node => hidden(node.cloneNode(true)), upTo = v => wide ? 2 * v : v;
   function size() {
     const W = innerWidth, H = innerHeight, was = wide; wide = W >= 760 && W > H; const high = H - 112, w = Math.floor(wide ? Math.min((W - 90) / 2, high / 1.42, 470) : Math.min(W - 38, 470, Math.max(250, high / 1.42))); desk.style.setProperty('--pw', w + 'px'); desk.style.setProperty('--ph', Math.floor(Math.min(high, w * 1.5)) + 'px'); desk.classList.toggle('wide', wide);
-    if (was !== wide) view = clamp(wide ? Math.ceil(view / 2) : view * 2, 0, last());
+    // how much goes on a page depends on its shape: fill them again, and stay with the thought that was open
+    const fit = Math.max(6, Math.floor((parseInt(desk.style.getPropertyValue('--ph')) / parseInt(desk.style.getPropertyValue('--pw')) - 1.9 * LINE) / LINE + 0.02)), at = was ? 2 * view : view, kept = laid[at - 1]?.first;
+    if (fit !== rows) { const end = at > 0 && at === n - 1; rows = fit; ({ laid, pages } = bookPages(season, all, number, done, rows)); n = pages.length; if (kept != null) { const now = pageOf(kept); view = wide ? Math.ceil(now / 2) : now; } else if (end) view = last(); }
+    else if (was !== wide) view = wide ? Math.ceil(view / 2) : view * 2;
+    view = clamp(view, 0, last());
   }
   function show() {
     left.replaceChildren(leftOf(view), plain('lb-shade')); right.replaceChildren(rightOf(view), plain('lb-shade'));
-    prev.disabled = false; next.disabled = view === last(); const at = Math.min(all.length, upTo(view)); readTo(season.id, at);
-    says.textContent = view === 0 ? 'The first page' : at < n - 1 && !(view === last()) ? `Page ${at} of ${all.length}` : 'The last page';
+    prev.disabled = false; next.disabled = view === last(); const at = Math.min(laid.length, upTo(view)); readTo(season.id, laid[at - 1]?.until ?? 0);
+    says.textContent = view === 0 ? 'The first page' : at < n - 1 && !(view === last()) ? `Page ${at} of ${laid.length}` : 'The last page';
   }
   // The page between views a and a + 1, at t of its way over: 0 lies to the right, 1 to the left.
   function leaf(a) {
@@ -193,7 +210,7 @@ async function openBook(season, { from, number, done = false, back }) {
   async function fold(time) { busy = true; lining(); jacket.hidden = false; book.classList.remove('spread'); glide(middle(), time, 'ease-in-out'); await hinge(true, time, 'cubic-bezier(.5,.05,.5,1)'); book.classList.add('shut'); }
   async function open() {
     jacket.replaceChildren(make('div', 'lb-front'), make('div', 'lb-inside')); jacket.firstChild.append(cover(season)); lining(); book.classList.add('shut'); const rest = still() ? middle() : away(); book.style.visibility = 'hidden';
-    await Promise.race([Promise.all([jacket.querySelector('.lb-front img')?.decode(), document.fonts.load('20px Kalam'), document.fonts.load('700 20px Caveat')]), new Promise(r => setTimeout(r, 1200))]).catch(() => {});
+    await Promise.race([Promise.all([jacket.querySelector('.lb-front img')?.decode()]), new Promise(r => setTimeout(r, 1200))]).catch(() => {});
     book.style.visibility = ''; from.style.visibility = 'hidden'; await move(book, [rest, middle()], quick(760), 'cubic-bezier(.3,.05,.2,1)').finished; if (!desk.open) return;
     held(); waiting = setTimeout(unfold, HOLD);
     if (!still()) book.animate(['', 'rotateY(13deg) rotateX(5deg)', 'rotateY(-11deg) rotateX(-3deg)', ''].map(lean => ({ transform: `${middle()} ${lean}` })), { duration: HOLD, easing: 'ease-in-out' });
@@ -207,6 +224,6 @@ async function openBook(season, { from, number, done = false, back }) {
   desk.onclose = () => { removeEventListener('resize', fit); from.style.visibility = ''; tell(false); document.documentElement.style.overflow = lock; desk.classList.remove('leaving'); desk.replaceChildren(); back?.(); };
   const fit = () => { if (turning) settle(turning.goal ?? 0); size(); show(); };
   book.append(make('div', 'lb-under left'), make('div', 'lb-under right'), left, right, jacket); scene.append(book); keys.append(prev, shut, next); desk.replaceChildren(name, scene, keys, says);
-  size(); const start = seen > 0 && seen < all.length ? seen + 1 : 0; view = wide ? Math.ceil(start / 2) : start; document.documentElement.style.overflow = 'hidden'; tell(true); desk.showModal(); show(); addEventListener('resize', fit); next.focus({ preventScroll: true });
+  size(); const start = seen > 0 && seen < all.length ? pageOf(seen) : 0; view = wide ? Math.ceil(start / 2) : start; document.documentElement.style.overflow = 'hidden'; tell(true); desk.showModal(); show(); addEventListener('resize', fit); next.focus({ preventScroll: true });
   await open();
 }

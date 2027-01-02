@@ -1,7 +1,7 @@
 // The HQ controller: works out the HQ's state from the watch log, builds the rack, and wires up
 // season selection, the details panel and the install animations.
 import { byId } from './dom.js';
-import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview, sampleEpisode, sampleRanking, sampleBook } from './storage.js';
+import { dataFile, installationsSinceLastVisit, previewId, remodelPreview, hangarPreview, sampleEpisode, sampleRanking, sampleBook, sampleFilms } from './storage.js';
 import { labels, keyLabel, showTally, tuneScreen, showProgress, renderScene, renderBench, rackSlot, renderDetails } from './view.js';
 import { showRanking } from './trophies.js';
 import { layBook, bookInVault } from './logbook.js';
@@ -34,6 +34,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
   if (sampleEpisode !== null) { const s = seasons.find(s => s.status === 'watching'); if (s) s.watched = Math.min(sampleEpisode, s.episodes - 1); }
   const active = seasons.find(s => s.status === 'watching') ?? seasons.find(s => s.status === 'next')
     ?? seasons.find(s => s.status !== 'done');
+  if (sampleFilms && active) specials = [...specials.filter(film => film.status === 'done'), ...sampleFilms(active)];
   if (dataFile === 'data/sample.json') {
     const choice = byId('scene-choice');
     if (!SCENES.has(active?.id)) choice.add(new Option('Current season', ''));
