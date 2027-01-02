@@ -22,7 +22,7 @@ const CROUCH = { ...CARRY, chest: -0.3, armL: 0.6, armR: 0.55, legL: 0.3, shinL:
 // Gives back:
 //   wait, until       seconds from its start (s = 0) to the ride's, and to the last anybody is seen of
 //   scroll(s)         where the page stands
-//   book(s)           the book then: { x, y, w, turn, open, wind, falling (drawn over everything), beside (next to the key: 1 right of it, -1 left) }
+//   book(s)           the book then: { x, y, w, turn, open, wind, falling (drawn over everything), lit (a bright edge), beside (next to the key: 1 right of it, -1 left) }
 //   place(on, t)      where it is in the ride, on: the same as seat()
 //   draw(s, sy)       everybody and everything else, sy: the page's scroll; over(s, sy): what is in front of the book as well
 export function bookDrop({ c, W, H, wide, season, y0, stage = 0, era, design, ride, seat, went }) {
@@ -152,13 +152,14 @@ export function bookDrop({ c, W, H, wide, season, y0, stage = 0, era, design, ri
     const first = [[0, CARRY, 0.01], [T.up - 0.15, CROUCH, 0.16], [T.up, HIGH, 0.36], [T.let, { armL: 2.6, foreL: 0.5, armR: 2.5, foreR: 0.6, chest: 0.12, head: 0.3 }, 0.3], [T.open + 0.1, q => ({ armL: 2.7 + 0.25 * Math.sin(q * 11), foreL: 0.2, armR: 1.2, foreR: 1.2, chest: 0.16, head: 0.42, y: 3 + 3 * Math.sin(q * 11) }), 0.25], [T.clap + 0.1, { armL: 0.1, foreL: 1.9, armR: 0.12, foreR: 1.8, chest: 0.14, head: 0.4 }, 0.3]];
     const second = [[0, {}, 0.01], [T.jump - 0.14, { armL: -0.7, foreL: 0.5, armR: -0.8, foreR: 0.5, chest: -0.35, legL: 0.5, shinL: -0.9, legR: 0.1, shinR: -0.9 }, 0.12], [T.jump, { armL: 3.5, foreL: -0.1, armR: 2.5, foreR: 0.2, chest: 0.1, head: 0.35, legL: 0.3, shinL: -0.5, legR: -0.4, shinR: -0.6 }, 0.2], [T.clap - 0.06, q => ({ armL: 2.95, foreL: 0.05, armR: 3.0, foreR: 0.05, chest: 0.05, head: 0.3, legL: 0.55 * Math.sin(q * 13), shinL: -0.7, legR: -0.55 * Math.sin(q * 13), shinR: -0.7 }), 0.08], [T.drop, { armL: 2.1, foreL: 0.4, armR: 2.2, foreR: 0.3, chest: -0.1, head: 0.35, legL: 0.2, shinL: -0.3, legR: -0.1, shinR: -0.3 }, 0.14], [T.drop + 0.3, { armL: 0.3, foreL: 0.3, armR: 0.2, foreR: 0.3, chest: -0.2, legL: 0.5, shinL: -0.9, legR: 0.1, shinR: -0.8 }, 0.1], [T.drop + 0.55, { armL: 0.2, foreL: 2.0, armR: 0.2, foreR: 2.0, chest: 0.1, head: 0.35 }, 0.3]];
     const rise = clamp(door.foot - by - 196 * u, 10, 60), lift = s => s < T.jump || s > T.drop + 0.3 ? 0 : s < T.clap ? rise * Math.sin(at(s, T.jump, T.clap) * Math.PI / 2) : s < T.drop ? rise + 3 * Math.sin((s - T.clap) * 6) : rise * (1 - at(s, T.drop, T.drop + 0.3) ** 2);
-    const place = (on, t) => ({ x: on.x + on.size * (0.36 + 0.03 * Math.sin(t * 1.1)), y: on.y - on.size * (0.1 + 0.05 * Math.sin(t * 1.6 + 1)), w: on.size * 0.36, turn: 0.2 + 0.14 * Math.sin(t * 1.3) });
+    // beside the key's blade and in front of the rings, with the field's light on its edge: behind them its dark cover was lost
+    const place = (on, t) => ({ x: on.x + on.size * (0.43 + 0.03 * Math.sin(t * 1.1)), y: on.y + on.size * (0.26 + 0.05 * Math.sin(t * 1.6 + 1)), w: on.size * 0.48, turn: 0.2 + 0.14 * Math.sin(t * 1.3), lit: 1 });
     return {
       wait: END, until: END, place, scroll: s => s <= 0 || s >= END ? y0 : lerp(y0, yv, up(s, 0, 0.7) * (1 - up(s, T.go + 0.3, T.home))),
       book(s, t) {
         if (s < 0.55) return null; const v = settle(at(s, T.up + 0.1, T.up + 0.5)); if (s < T.let) return from = { x: hands.x, y: hands.y - size * 0.42 * v, w: size * hands.k, turn: -Math.PI / 2 * v };
         const q = up(s, T.let, T.clap - 0.1), bob = 3 * Math.sin(s * 3.1) * q, open = settle(at(s, T.open, T.open + 0.55)) * (1 - up(s, T.clap - 0.05, T.clap + 0.05)), float = { x: lerp(from.x, bx, q), y: lerp(from.y, by, q) + bob, w: size * lerp(1, 1.15, q), turn: lerp(from.turn, 0.14, q), open, wind: 0.5, falling: true }; if (s < T.go) return float;
-        const g = place(seat, t), m = up(s, T.go, T.home); return { x: lerp(float.x, g.x, m), y: lerp(float.y, g.y, m), w: lerp(float.w, g.w, m), turn: lerp(float.turn, g.turn, m), falling: m < 0.97 };
+        const g = place(seat, t), m = up(s, T.go, T.home); return { x: lerp(float.x, g.x, m), y: lerp(float.y, g.y, m), w: lerp(float.w, g.w, m), turn: lerp(float.turn, g.turn, m), falling: true, lit: m };
       },
       thump: () => 0,
       draw(s, sy) {
@@ -174,7 +175,9 @@ export function bookDrop({ c, W, H, wide, season, y0, stage = 0, era, design, ri
     picture: () => pic,
     put(b, sy, t = 0) {
       if (!b || !(pic.naturalWidth || pic.width) || (pic instanceof Image && !pic.naturalWidth)) return; if (b.open > 0.01) { openBook(c, pic, b, sy, t); return; }
-      const h = b.w * 4 / 3; c.save(); c.translate(b.x, b.y - sy); c.scale(1, b.flat ?? 1); c.rotate(b.turn); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 9; c.shadowOffsetY = 5; c.fillStyle = '#d9c496'; c.fillRect(-b.w / 2 + 3, -h / 2 + 3, b.w - 1, h - 1); c.shadowColor = 'transparent'; c.drawImage(pic, -b.w / 2, -h / 2, b.w, h); c.restore();
+      const h = b.w * 4 / 3; c.save(); c.translate(b.x, b.y - sy); c.scale(1, b.flat ?? 1); c.rotate(b.turn);
+      if (b.lit > 0) { c.save(); c.globalAlpha = b.lit; c.shadowColor = '#fff3cf'; c.shadowBlur = 20; c.fillStyle = '#fff6dc'; c.fillRect(-b.w / 2 - 2, -h / 2 - 2, b.w + 6, h + 6); c.restore(); }
+      c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 9; c.shadowOffsetY = 5; c.fillStyle = '#d9c496'; c.fillRect(-b.w / 2 + 3, -h / 2 + 3, b.w - 1, h - 1); c.shadowColor = 'transparent'; c.drawImage(pic, -b.w / 2, -h / 2, b.w, h); c.restore();
     },
     end() { way?.swing(0); takeBook(season); },
   };

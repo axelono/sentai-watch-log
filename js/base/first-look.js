@@ -17,6 +17,13 @@ function until(now) {
   for (let i = 0; i < 1440; i++) { d.setTime(d.getTime() + HOUR); if (dressedAs(d) !== today) break; }
   return +d;
 }
+// When each part of the day begins, in minutes since midnight. The skies change at odd minutes (6:46, say), and the script in the
+// page's head has only this list to go by, so a picture is filed by it too.
+export function skiesOf(day) {
+  const list = [];
+  for (let m = 0; m < 1440; m++) { const sky = phaseOf(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m)); if (sky !== list.at(-1)?.[1]) list.push([m, sky]); }
+  return list;
+}
 const idle = () => scrollY < 4 && !document.hidden && !document.querySelector('#keys[inert], #skip:not([hidden]), :popover-open, .screen-hand');
 const read = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
 
@@ -32,8 +39,9 @@ export function keepLook(stage) {
   }, 3000);
 }
 function take(stage) {
-  const now = new Date(), phase = phaseOf(now), w = root.clientWidth, at = innerWidth, h = innerHeight, name = KEY + ':' + phase, have = read(name);
-  try { localStorage.setItem(KEY, JSON.stringify({ stage, phases: Array.from({ length: 48 }, (_, i) => phaseOf(new Date(now.getFullYear(), now.getMonth(), now.getDate(), i >> 1, i % 2 * 30 + 15))) })); } catch { return; }
+  const now = new Date(), phases = skiesOf(now), minute = now.getHours() * 60 + now.getMinutes(), name = KEY + ':' + phases.findLast(p => p[0] <= minute)[1];
+  const w = root.clientWidth, at = innerWidth, h = innerHeight, have = read(name);
+  try { localStorage.setItem(KEY, JSON.stringify({ stage, phases })); } catch { return; }
   if (have && have.stage === stage && have.w === w && have.window === at && have.h === h && have.until > now && now - have.at < OLD) return;
   const k = Math.min(devicePixelRatio || 1, 1.5), pic = document.createElement('canvas'), c = pic.getContext('2d');
   pic.width = Math.round(w * k); pic.height = Math.round(h * k); c.scale(k, k);
