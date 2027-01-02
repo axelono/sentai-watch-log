@@ -44,8 +44,8 @@ export function notForMe(film, act) {
   const label = words => { button.textContent = words; button.setAttribute('aria-label', words + ': ' + film.title); };
   button.onclick = async () => {
     if (button.dataset.busy) return;
-    if (!button.dataset.sure) { button.dataset.sure = ''; label('Put it away? Press again'); timer = setTimeout(() => { rest(); label('Not for me'); }, SURE); return; }
-    clearTimeout(timer); button.dataset.busy = '';
+    if (!button.dataset.sure) { button.dataset.sure = 'yes'; label('Put it away? Press again'); timer = setTimeout(() => { rest(); label('Not for me'); }, SURE); return; }
+    clearTimeout(timer); button.dataset.busy = 'yes';
     if (!await act(label)) { delete button.dataset.busy; timer = setTimeout(() => { rest(); label('Not for me'); }, SURE); }
   };
   return button;
