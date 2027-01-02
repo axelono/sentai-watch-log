@@ -22,6 +22,11 @@ const book = params.has('sample') ? params.get('book') ?? (params.get('sample') 
 export const sampleBook = book && ((seasons, specials) => { const at = seasons.findIndex(s => s.id === book); if (at >= 0) seasons.forEach((s, i) => { s.status = i < at ? 'done' : i === at ? 'watching' : 'planned'; s.watched = i < at ? s.episodes : i === at ? 13 : 0; });
   specials.forEach(film => { const on = seasons.findIndex(s => s.id === film.shows_after?.season); film.status = on < at ? 'done' : 'planned'; }); });
 
+// ?films=tape,disc,tv (and cinema) on the sample page: one made-up film of each kind hangs on the screen, in place of the log's own
+const kinds = params.has('sample') ? params.get('films')?.split(',').filter(k => ['cinema', 'tape', 'disc', 'tv'].includes(k)) : null;
+const SAMPLES = { cinema: ['A film from the cinema', '1994-04-16'], tape: ['A film that went straight to tape', '1996-03-08'], disc: ['A film that went straight to disc', '2004-03-12'], tv: ['A special made for television', '2001-02-11'] };
+export const sampleFilms = kinds?.length ? season => kinds.map((format, i) => ({ id: `sample-${format}-${i}`, title: SAMPLES[format][0] + (params.has('long') ? ', with a second title that goes on for two more lines' : ''), released: SAMPLES[format][1], format, after: season.id, shows_after: { season: season.id, episode: 0 }, status: 'planned' })) : null;
+
 // The log as it is on the server now. no-cache: the browser asks whether its copy is still good, never just uses it.
 export const fetchLog = () => fetch(dataFile, { cache: 'no-cache' });
 
