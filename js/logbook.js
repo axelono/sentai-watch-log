@@ -106,8 +106,10 @@ const fonts = () => Promise.race([Promise.all(['20px Kalam', '700 20px Caveat'].
 function scribble({ draw, note, lines = [note], x, y, w, slant }) { const n = draw ? picture('sketch-' + draw, 'lb-scribble') : make('p', 'lb-scribble lb-pencil'); if (!draw) lines.forEach((t, i) => { if (i) n.append(' ', make('br')); n.append(t); }); n.style.cssText = `left:calc(var(--pw) * ${x.toFixed(4)});top:calc(var(--pw) * ${y.toFixed(4)});${draw ? `width:calc(var(--pw) * ${w.toFixed(4)});` : ''}rotate:${slant}deg`; return n; }
 function sheet(i, ...inside) { const page = make('div', 'lb-page'); page.style.setProperty('--paper', `url("${art('paper-' + (i % 3 + 1))}")`); page.append(...inside); return page; }
 // One page of writing: headings, lines and empty lines, each a whole number of ruled lines high.
-function written({ items, notes }, no) {
-  const page = sheet(no + 1); let p = null, of = '';
+function written({ items, notes }, no, all) {
+  const page = sheet(no + 1), [first] = items; let p = null, of = '';
+  // a page that starts halfway down a string of thoughts says in its corner which episode it is about (Axel, 2027-01-02: "Add the tiny number")
+  if (first?.kind === 'line' && all[first.i].ep && !/^Ep/.test(first.label)) page.append(make('span', 'lb-about', `ep ${all[first.i].ep}`));
   items.forEach((it, k) => {
     if (it.kind !== 'line') { p = null; if (it.kind === 'empty') { page.append(hidden(make('i', 'lb-line'))); return; } const ep = make('p', 'lb-ep' + (k ? ' next' : '')); ep.append(make('b', '', it.head[0]), ' ', make('small', '', it.head[1])); page.append(ep); return; }
     const is = `${it.i}${it.gone ? 'x' : ''}`; if (!p || is !== of || (it.start && it.gone)) { p = make(it.gone ? 'del' : 'p', 'lb-ink'); of = is; if (it.gone) p.append(make('span', 'lb-say', 'Crossed out: ')); page.append(p); }
@@ -120,7 +122,7 @@ function bookPages(season, all, number, done, rows) {
   const plate = make('div', 'lb-plate'); plate.append(make('small', '', `Crew logbook no. ${number}`), make('h2', '', nameOf(season)), make('small', '', `${season.year} · ${season.episodes} episodes`)); if (done) plate.append(make('b', 'lb-stamp', 'Watched'));
   const end = make('div', 'lb-end'); end.append(make('p', 'lb-pencil', done ? 'That was the last one. It stays down here with the key.' : all.length ? 'Room for the next one.' : 'Nothing written yet. The pencil is sharp.')); if (!done) end.insertAdjacentHTML('beforeend', PENCIL);
   const found = make('p', 'lb-scribble lb-pencil', 'found it!'); found.style.cssText = 'left:68%;top:82%;rotate:-11deg'; const laid = all.length ? layOut(all, rows, measure) : [];
-  return { laid, pages: [sheet(1, plate, make('p', 'lb-pencil lb-owner', 'If found, bring it back to the hangar.'), found), ...laid.map((page, i) => written(page, i + 1)), sheet(0, end)] };
+  return { laid, pages: [sheet(1, plate, make('p', 'lb-pencil lb-owner', 'If found, bring it back to the hangar.'), found), ...laid.map((page, i) => written(page, i + 1, all)), sheet(0, end)] };
 }
 
 // ---------- the open book ----------
