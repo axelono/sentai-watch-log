@@ -40,9 +40,9 @@ const TEETH = [0, 60, 120, 180, 240, 300].map(a => `<path d="M-1.5-8.6h3v3.8h-3z
 const reel = (x, side) => `<g transform="translate(${x} 53)"><circle class="tape-pack ${side}" r="25" fill="#3a2a24"/><circle class="tape-pack ${side}" r="24" fill="none" stroke="#5a4238" stroke-width="1.2" stroke-dasharray="52 9"/>
   <g class="tape-reel"><circle r="11.6" fill="#efe9dc"/><circle r="8.6" fill="#17151a"/><g fill="#efe9dc">${TEETH}</g><path d="M0-11.6V-8.6" stroke="#b3192b" stroke-width="2.4"/></g></g>`;
 function tape(film) {
-  const cassette = box('tape-cassette', drawn('tape-art', `<svg viewBox="0 0 156 90"><defs><linearGradient id="tape-shell" x2="0" y2="1"><stop stop-color="#47434d"/><stop offset=".12" stop-color="#2a272e"/><stop offset="1" stop-color="#141217"/></linearGradient><clipPath id="tape-window"><rect x="38" y="33" width="110" height="39" rx="3"/></clipPath></defs>
+  const cassette = box('tape-cassette', drawn('tape-art', `<svg viewBox="0 0 156 90"><defs><linearGradient id="tape-shell" x2="0" y2="1"><stop stop-color="#47434d"/><stop offset=".12" stop-color="#2a272e"/><stop offset="1" stop-color="#141217"/></linearGradient></defs>
     <rect x=".8" y=".8" width="154.4" height="88.4" rx="5" fill="url(#tape-shell)" stroke="#5d5864" stroke-width="1.6"/><path d="M151 10v70M148.500 10v70" stroke="#0008" stroke-width="1"/>
-    <rect x="38" y="33" width="110" height="39" rx="3" fill="#08070a"/><g clip-path="url(#tape-window)">${reel(65, 'left')}${reel(121, 'right')}<path d="M38 72 66 33h11L49 72zM92 72 120 33h6L98 72z" fill="#fff" opacity=".1"/></g><rect x="38" y="33" width="110" height="39" rx="3" fill="none" stroke="#000" stroke-width="1.4"/></svg>`),
+    <rect x="38" y="33" width="110" height="39" rx="3" fill="#08070a"/><svg x="38" y="33" width="110" height="39" viewBox="38 33 110 39">${reel(65, 'left')}${reel(121, 'right')}<path d="M38 72 66 33h11L49 72zM92 72 120 33h6L98 72z" fill="#fff" opacity=".1"/></svg><rect x="38" y="33" width="110" height="39" rx="3" fill="none" stroke="#000" stroke-width="1.4"/></svg>`),
     seen('tape-seen'), hidden(make('i', 'tape-rewind', 'Please rewind')));
   return [cassette, box('ticket-body tape-box', ...words(film), hidden(make('i', 'tape-shop', 'Tiger Moon Video'))), stamp()];
 }
