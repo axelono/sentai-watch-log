@@ -797,9 +797,11 @@ describe('base', () => {
 
   test('base: the second visit opens on last time\'s picture, in the stage\'s look, and nothing moves when the rooms take over', { timeout: 90_000 }, async () => {
     const context = await browser.newContext({ viewport: PHONE }), page = await context.newPage(), problems = [];
+    // four minutes after the sky has gone from dawn to day, in the middle of a half hour: no picture was found then
+    await context.clock.setFixedTime(new Date(2027, 0, 2, 6, 50));
     await context.addInitScript(() => {
       if (location.protocol === 'about:') return;
-      localStorage.setItem('sentai-hq:new-year', new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0));
+      localStorage.setItem('sentai-hq:new-year', 2027);
       window.moved = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });
       addEventListener('DOMContentLoaded', () => { const d = document.documentElement; window.first = { look: 'look' in d.dataset, stage: d.dataset.stage, picture: getComputedStyle(d).backgroundImage.startsWith('url("data:image/') }; });
       window.bare = false; new MutationObserver(() => { const el = document.querySelector('#hq:not([hidden]) .console.frame'); if (el && !el.dataset.set) window.bare = true; }).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-set'] });

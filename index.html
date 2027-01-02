@@ -17,7 +17,7 @@
       const look = JSON.parse(localStorage.getItem('sentai-hq:look')), now = new Date();
       if (look && !location.search) {
         document.documentElement.dataset.stage = look.stage;
-        const seen = JSON.parse(localStorage.getItem('sentai-hq:look:' + look.phases[now.getHours() * 2 + (now.getMinutes() >= 30)]));
+        const minute = now.getHours() * 60 + now.getMinutes(), seen = JSON.parse(localStorage.getItem('sentai-hq:look:' + look.phases.findLast(p => p[0] <= minute)[1]));
         if (seen?.stage === look.stage && now < seen.until && /^data:image\/[a-z]+;base64,[\w+/=]+$/.test(seen.pic)) {
           document.documentElement.dataset.look = '';
           const style = document.createElement('style');
