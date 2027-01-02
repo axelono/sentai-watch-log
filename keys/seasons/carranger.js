@@ -49,7 +49,7 @@
     judge(root.performance?.now?.() || 0); const k = (root.SentaiZRes || (LITE ? 1.1 : (root.devicePixelRatio || 1) > 1 ? 1.5 : 1.25) * fineness), un = min(root.innerWidth, root.innerHeight) / 1000, top = LITE ? 440e3 : 1400e3;
     let w = ceil(2 * X * un * k), h = ceil(2 * Y * un * k); const q = sqrt(min(1, top / (w * h))); w = ceil(w * q); h = ceil(h * q);
     if (w !== W || h !== H || !pic) { W = w; H = h; pic = document.createElement('canvas'); pic.width = W; pic.height = H; pc = pic.getContext('2d'); img = pc.createImageData(W, H); C = new Uint32Array(img.data.buffer); Z = new Float32Array(W * H); ST = new Uint16Array(W * H); PL = new Int32Array(H); PR = new Int32Array(H); }
-    Z.fill(0); C.fill(0); SX = X; SY = Y; K = W / (2 * X); pane(null);
+    Z.fill(0); C.fill(0); ST.fill(0); stamp = 1; SX = X; SY = Y; K = W / (2 * X); pane(null);
   }
   // What part of the picture is painted from now on: the side of a line where n · p > d, in stage units, or all of it.
   function pane(n, d = 0) {
@@ -68,7 +68,7 @@
   // A picture painted aside, for a mirror: into(target, c, top, low, paint) fills it with a sky from top to low and paints from camera c.
   const target = (w, h) => ({ w, h, C: new Uint32Array(w * h), Z: new Float32Array(w * h), ST: new Uint16Array(w * h), PL: new Int32Array(h), PR: new Int32Array(h).fill(w) });
   function into(q, c, paint, sky) {
-    const old = [W, H, Z, C, ST, PL, PR, CX, CY, F, cam, SX, SY, K]; W = q.w; H = q.h; Z = q.Z; C = q.C; ST = q.ST; PL = q.PL; PR = q.PR; SX = W / 2; SY = H / 2; K = 1; Z.fill(0); sky(); see(c);
+    const old = [W, H, Z, C, ST, PL, PR, CX, CY, F, cam, SX, SY, K]; W = q.w; H = q.h; Z = q.Z; C = q.C; ST = q.ST; PL = q.PL; PR = q.PR; SX = W / 2; SY = H / 2; K = 1; Z.fill(0); ST.fill(0); sky(); see(c);
     try { paint(); edges(); } finally { [W, H, Z, C, ST, PL, PR, CX, CY, F, cam, SX, SY, K] = old; }
   }
   const view = p => { const d = sub(p, cam.pos); return [dot(d, cam.r), dot(d, cam.u), dot(d, cam.w)]; };
@@ -80,7 +80,7 @@
   const sheen = f => { const d = new Float32Array(4096); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const x = (i - 31.5) / 31.5, y = (j - 31.5) / 31.5, q = min(1, hypot(x, y)); d[j * 64 + i] = max(0, f(x, y, q)); } return d; };
   const spotS = (x, y, a, b, w) => exp(-((x - a) ** 2 + (y - b) ** 2) / w);
   const SHEEN = {
-    metal: sheen((x, y, q) => { const h = y + 0.25 * x; return 0.2 + 1.5 * exp(-((h - 0.5) ** 2) / 0.02) + 0.9 * exp(-((h + 0.12) ** 2) / 0.05) * (h < 0 ? 1 : 0.5) + 0.35 * max(0, h) + 2.2 * spotS(x, y, -0.35, 0.45, 0.02) + 0.5 * q ** 6; }),
+    metal: sheen((x, y, q) => { const h = y + 0.25 * x; return 0.15 + 1.7 * exp(-((h - 0.5) ** 2) / 0.02) + 0.36 * exp(-((h + 0.48) ** 2) / 0.008) + 0.9 * exp(-((h + 0.12) ** 2) / 0.05) * (h < 0 ? 1 : 0.5) + 0.35 * max(0, h) + 2.2 * spotS(x, y, -0.35, 0.45, 0.02) + 0.5 * q ** 6; }),
     satin: sheen((x, y, q) => 0.42 * spotS(x, y, -0.32, 0.45, 0.14) + 0.5 * q ** 5 * (0.5 + 0.5 * y)),
     velvet: sheen((x, y, q) => 1.3 * q ** 3 * (0.65 + 0.35 * y)),
     gloss: sheen((x, y, q) => 2.6 * spotS(x, y, -0.34, 0.5, 0.012) + 0.45 * spotS(x, y, 0.4, 0.2, 0.05) + 0.35 * q ** 5)
@@ -117,7 +117,8 @@
     }
     // Rings of corners joined into a skin: { c: middle, a, b: half axes (a x b points along the row of rings), m: material from here on, sq: rounder (1) to squarer (0.5) }
     skin(rings, n, { shut = [0, 0], sq = 1, flip = 1, arc = tau, a0 = 0 } = {}) {
-      const i0 = this.n, R = rings.length, full = arc >= tau - 1e-6, m = full ? n : n + 1, bend = (c, e) => e === 1 ? c : sign(c) * pow(abs(c), e);
+      // On printed skins keep both sides of the seam (U=0 and U=1).
+      const i0 = this.n, R = rings.length, full = arc >= tau - 1e-6 && !this.G[this.G.length-1]?.m?.tex && !rings[0].m?.tex, m = full ? n : n + 1, bend = (c, e) => e === 1 ? c : sign(c) * pow(abs(c), e);
       rings.forEach((r, i) => {
         const p = rings[max(0, i - 1)], q = rings[min(R - 1, i + 1)], al = sub(q.c, p.c), t = norm(al), la = dot(r.a, r.a) || 1, lb = dot(r.b, r.b) || 1, k = r.t ?? -(hypot(...q.a) + hypot(...q.b) - hypot(...p.a) - hypot(...p.b)) / 2 / (hypot(...al) || 1), e = r.sq ?? sq;
         for (let j = 0; j < m; j++) { const an = a0 + j / n * arc, c0 = cos(an), s0 = sin(an), c = bend(c0, e), s = bend(s0, e), u = norm([r.a[0] * c0 / la + r.b[0] * s0 / lb, r.a[1] * c0 / la + r.b[1] * s0 / lb, r.a[2] * c0 / la + r.b[2] * s0 / lb]), w = norm(add(u, t, k)); this.v(r.c[0] + r.a[0] * c + r.b[0] * s, r.c[1] + r.a[1] * c + r.b[1] * s, r.c[2] + r.a[2] * c + r.b[2] * s, w[0] * flip, w[1] * flip, w[2] * flip, j / n, i / (R - 1)); }
@@ -189,8 +190,8 @@
     const s1 = (rx - px) / (ry - py), s2 = qy > py ? (qx - px) / (qy - py) : 0, s3 = ry > qy ? (rx - qx) / (ry - qy) : 0, left = (qx - px) * (ry - py) - (rx - px) * (qy - py) < 0; // the middle corner lies left of the long edge
     const iA = 1 / A, x2 = e2y * iA, x1 = -e1y * iA, w2 = -e2x * iA, w1 = e1x * iA; // across: u * x2 + v * x1, down: u * w2 + v * w1
     const z0 = IZ[a], zb = IZ[b] - z0, zc = IZ[c] - z0, dzx = zb * x2 + zc * x1, dzy = zb * w2 + zc * w1, alb = m.c, emit = m.glow, LU = LUT, ZZ = Z, CC = C, sh = m.sh;
-    if (m.shade) { // a shadow: darkens what lies just there, once
-      const id = stamp, D = m.shade, t0 = 1 - (m.tol || 0.006), t1 = 2 - t0; for (let y = y0; y <= y1; y++) { const Yy = y + 0.5, lx = px + (Yy - py) * s1, sx = Yy < qy ? px + (Yy - py) * s2 : qx + (Yy - qy) * s3, xa = max(PL[y], ceil((left ? sx : lx) - 0.5)), xb = min(PR[y], ceil((left ? lx : sx) - 0.5)); let k = y * W + xa, iz = z0 + dzx * (xa + 0.5 - ax) + dzy * (Yy - ay); for (let x = xa; x < xb; x++, k++, iz += dzx) { const d = iz / ZZ[k]; if (d > t0 && d < t1 && ST[k] !== id) { ST[k] = id; const v = CC[k]; CC[k] = 0xff000000 | ((v >>> 16 & 255) * D[2] | 0) << 16 | ((v >>> 8 & 255) * D[1] | 0) << 8 | (v & 255) * D[0]; } } } return;
+    if (m.shade) { // Only stamp visible street pixels. Saturate bright paint per channel.
+      const id = stamp, D = m.shade, t0 = 1 - (m.tol || 0.006), t1 = 2 - t0; for (let y = y0; y <= y1; y++) { const Yy = y + 0.5, lx = px + (Yy - py) * s1, sx = Yy < qy ? px + (Yy - py) * s2 : qx + (Yy - qy) * s3, xa = max(PL[y], ceil((left ? sx : lx) - 0.5)), xb = min(PR[y], ceil((left ? lx : sx) - 0.5)); let k = y * W + xa, iz = z0 + dzx * (xa + 0.5 - ax) + dzy * (Yy - ay); for (let x = xa; x < xb; x++, k++, iz += dzx) { const d = iz / ZZ[k]; if (d > t0 && d < t1 && ST[k] && ST[k] !== id) { ST[k] = id; const v = CC[k]; CC[k] = 0xff000000 | min(255, (v >>> 16 & 255) * D[2]) << 16 | min(255, (v >>> 8 & 255) * D[1]) << 8 | min(255, (v & 255) * D[0]); } } } return;
     }
     const r0 = LR[a], g0 = LG[a], b0 = LB[a], rb = LR[b] - r0, rc = LR[c] - r0, gb = LG[b] - g0, gc = LG[c] - g0, bb = LB[b] - b0, bc = LB[c] - b0, drx = rb * x2 + rc * x1, dry = rb * w2 + rc * w1, dgx = gb * x2 + gc * x1, dgy = gb * w2 + gc * w1, dbx = bb * x2 + bc * x1, dby = bb * w2 + bc * w1, a0 = alb[0] * 1024, a1 = alb[1] * 1024, a2 = alb[2] * 1024;
     if (m.pic) { // a mirror: the picture painted for it, as it is
@@ -205,14 +206,16 @@
       }
       return;
     }
+    // Mipmaps handle the small details. Keep the wider bilinear range
+    // for lettering and the key, where the small strokes have to survive.
     if (m.tex) {
       const u0 = TU[a] * z0, v0 = TV[a] * z0, ub = TU[b] * IZ[b] - u0, uc = TU[c] * IZ[c] - u0, vb = TV[b] * IZ[b] - v0, vc = TV[c] * IZ[c] - v0, dux = ub * x2 + uc * x1, duy = ub * w2 + uc * w1, dvx = vb * x2 + vc * x1, dvy = vb * w2 + vc * w1;
-      const lv = m.tex.lv, ratio = abs((TU[b] - TU[a]) * (TV[c] - TV[a]) - (TU[c] - TU[a]) * (TV[b] - TV[a])) * lv[0].w * lv[0].h / abs(A), L = lv[clamp(round(0.5 * Math.log2(ratio || 1) - 0.15), 0, lv.length - 1)], tw = L.w, th = L.h, mu = tw - 1, mv = th - 1, D = L.d, near = ratio < 0.55;
+      const ground = m.ground, lv = m.tex.lv, ratio = abs((TU[b] - TU[a]) * (TV[c] - TV[a]) - (TU[c] - TU[a]) * (TV[b] - TV[a])) * lv[0].w * lv[0].h / abs(A), L = lv[clamp(round(0.5 * Math.log2(ratio || 1) - 0.15), 0, lv.length - 1)], tw = L.w, th = L.h, mu = tw - 1, mv = th - 1, D = L.d, near = !ground && ratio < (m.print ? 0.55 : 0.07);
       for (let y = y0; y <= y1; y++) {
         const Yy = y + 0.5, lx = px + (Yy - py) * s1, sx = Yy < qy ? px + (Yy - py) * s2 : qx + (Yy - qy) * s3, xa = max(PL[y], ceil((left ? sx : lx) - 0.5)), xb = min(PR[y], ceil((left ? lx : sx) - 0.5)); if (xa >= xb) continue;
         const ox = xa + 0.5 - ax, oy = Yy - ay; let k = y * W + xa, iz = z0 + dzx * ox + dzy * oy, u = u0 + dux * ox + duy * oy, v = v0 + dvx * ox + dvy * oy, R = r0 + drx * ox + dry * oy, G = g0 + dgx * ox + dgy * oy, B = b0 + dbx * ox + dby * oy;
         for (let x = xa; x < xb; x++, k++, iz += dzx, u += dux, v += dvx, R += drx, G += dgx, B += dbx) if (iz > ZZ[k]) {
-          ZZ[k] = iz; const z = 1 / iz, tu = u * z * tw, tv = v * z * th; let tr, tg, tb;
+          ZZ[k] = iz; if (ground) ST[k] = 1; const z = 1 / iz, tu = u * z * tw, tv = v * z * th; let tr, tg, tb;
           if (near) { const fu = floor(tu - 0.5), fv = floor(tv - 0.5), du = tu - 0.5 - fu, dv = tv - 0.5 - fv, i = (fv & mv) * tw, j = ((fv + 1) & mv) * tw, x0 = fu & mu, x9 = (fu + 1) & mu, p0 = (i + x0) * 3, p1 = (i + x9) * 3, p2 = (j + x0) * 3, p3 = (j + x9) * 3, q0 = (1 - du) * (1 - dv), q1 = du * (1 - dv), q2 = (1 - du) * dv, q3 = du * dv; tr = D[p0] * q0 + D[p1] * q1 + D[p2] * q2 + D[p3] * q3; tg = D[p0 + 1] * q0 + D[p1 + 1] * q1 + D[p2 + 1] * q2 + D[p3 + 1] * q3; tb = D[p0 + 2] * q0 + D[p1 + 2] * q1 + D[p2 + 2] * q2 + D[p3 + 2] * q3; }
           else { const i = ((floor(tv) & mv) * tw + (floor(tu) & mu)) * 3; tr = D[i]; tg = D[i + 1]; tb = D[i + 2]; }
           const rr = (R + emit) * tr * a0 + h0z, gg = (G + emit) * tg * a1 + h1z, b2 = (B + emit) * tb * a2 + h2z; CC[k] = 0xff000000 | LU[b2 > 4095 ? 4095 : b2 < 0 ? 0 : b2 | 0] << 16 | LU[gg > 4095 ? 4095 : gg < 0 ? 0 : gg | 0] << 8 | LU[rr > 4095 ? 4095 : rr < 0 ? 0 : rr | 0];
@@ -232,6 +235,8 @@
     }
   }
   // The shadow of a model on a flat surface (a point p of it and where it faces, n), thrown by a lamp at l.
+  // Stamp 0 is unmarked, 1 is a visible street pixel. Higher
+  // stamps record each shadow or marking once, including in a mirror.
   const SHADES = new Map(), soot = [0.5, 0.48, 0.55], newShadow = () => { stamp = (stamp + 1) & 65535 || 1; };
   function shade(M, place, l, p, n, k = soot) {
     const { o = O3, R = ONE, s = 1 } = place, kk = typeof s === 'number' ? [s, s, s] : s, hl = dot(sub(l, p), n) - 0.02, cp = cam.pos, cr = cam.r, cu = cam.u, cw = cam.w; let m = SHADES.get(k); if (!m) SHADES.set(k, m = { shade: k, two: true, c: k, glow: 0 });
@@ -285,7 +290,37 @@
   // ---- The bay's own robot, told to this painter: every bone a model of its own, in the robot's drawing units. ----
   const R_ = { frame: metal('#c2c7c9', 1), steel: metal('#8a939a', 1), dark: satin('#2c3135', 1), red: gloss('#c8312e', 0.8), cobalt: gloss('#2846b8', 0.8), ivory: gloss('#e6dcc0', 0.6), gold: metal('#e8b33a', 1), white: gloss('#e4e7ea', 0.6), green: lit('#4fe07a', 1), lens: lit('#ffa53a', 1), seam: mat('#15181b') };
   // A model of the kit's (V, F) as one of this painter's: flat faces, in groups by material.
-  function told(Q) { const by = new Map(); for (const f of Q.F) { const k = typeof f.m === 'string' ? f.m : 'steel'; (by.get(k) || by.set(k, []).get(k)).push(f); } return mesh(M => { for (const [k, F] of by) { M.use(R_[k] || R_.steel); for (const f of F) M.flat(f.v.map(i => Q.V[i]).reverse()); } }); }
+  // Fit enamel pressings to the driver's bone coordinates. The seams
+  // stay in place through both the belt and shoulder checks.
+  const plates = {};
+  function pressing(name, color) {
+    return plates[name] ||= mat(white, { tex: texture(128,128,g => {
+      const ink = name === 'red' ? '#6d1428' : '#101c58';
+      const sky = name === 'red' ? '#ff9171' : '#698eee';
+      g.fillStyle = wash(g,12,0,48,128,ink,color,sky,color,ink,color);
+      g.fillRect(0,0,128,128);
+      g.fillStyle = wash(g,0,0,128,0,'#06002480','#fff2cd15','#ffffff36','#2a063450');
+      g.fillRect(0,0,128,128);
+      g.lineWidth = 3; g.strokeStyle = '#0b0c35af'; g.strokeRect(2,2,124,124);
+      g.lineWidth = 1.5; g.strokeStyle = '#fff1cf94'; g.strokeRect(5,5,118,118);
+      for (const x of [12,116]) for (const y of [12,116]) {
+        disc(g,x,y,3.5,ink); disc(g,x,y-0.7,2.2,'#abb7c4');
+        g.fillStyle = '#364158'; g.fillRect(x-1.7,y-1,3.4,1.4);
+      }
+      speckle(g,128,128,380,28);
+    }) });
+  }
+  function panel(M, p, k, plain) {
+    if ((k !== 'red' && k !== 'cobalt') || p.length < 4) { M.use(plain); M.flat(p); return; }
+    const lo = O3.map((_,i) => min(...p.map(v => v[i])));
+    const span = O3.map((_,i) => max(...p.map(v => v[i])) - lo[i]);
+    const [a,b] = [0,1,2].sort((a,b) => span[b]-span[a]);
+    if (span[b] < 9) { M.use(plain); M.flat(p); return; }
+    M.use(pressing(k, k === 'red' ? '#df3527' : '#3156c4'));
+    M.flat(p,p.map(v => [(v[a]-lo[a])/span[a],(v[b]-lo[b])/span[b]]));
+  }
+
+  function told(Q) { const by = new Map(); for (const f of Q.F) { const k = typeof f.m === 'string' ? f.m : 'steel'; (by.get(k) || by.set(k, []).get(k)).push(f); } return mesh(M => { for (const [k, F] of by) { for (const f of F) panel(M, f.v.map(i => Q.V[i]).reverse(), k, R_[k] || R_.steel); } }); }
   const RIG = lazy(() => model.robotRig(16)), BONES = lazy(() => Object.fromEntries(Object.entries(RIG().bones).map(([k, b]) => [k, told(b)]))), SHELL = lazy(() => told(model.robotRig([17]).bones.head));
   // What the bay leaves open is filled in here, so nobody sees through the driver: a core for the chest, bellows for the waist, a neck.
   // All in the robot's own units (front at -z), each from its bone's hinge.
@@ -299,9 +334,55 @@
   const EYE = [12.4, 24, -15], ER = 10.6;
   const SKULL = made(M => { const n = some(20, 0.7); M.use(R_.dark); M.skin([[-4, 11, 10, 2], [0, 17, 15, 1], [10, 22, 18, 0], [24, 25, 19, 0], [38, 23, 18, 1], [46, 17, 14, 2], [49, 8, 7, 2]].map(([y, a, b, z]) => ({ c: [0, y, z], a: [0, 0, b], b: [a, 0, 0] })), n, { sq: 0.62, shut: [1, 1] });
     M.use(R_.frame); for (const s of [1, -1]) { M.box(s > 0 ? 21 : -26, 6, -6, s > 0 ? 26 : -21, 40, 7); M.lathe([[7.5, 0], [7.5, 4], [5, 6], [0.1, 6]], 14, [s * 25, 24, 1], [s, 0, 0], { shut: [0, 0] }); } M.box(-20, 41, -14.5, 20, 46, -9); M.box(-4, 46, -12, 4, 51.5, 12); M.skin([[-3.5, 12, 7], [1, 16, 8.5], [6.5, 17, 9]].map(([y, a, b]) => ({ c: [0, y, -8], a: [0, 0, b], b: [a, 0, 0] })), n, { sq: 0.55, shut: [1, 1] });
-    for (const s of [1, -1]) { M.use(R_.frame); M.lathe([[ER * 0.8, -4], [ER * 1.18, 0], [ER * 1.2, 4], [ER * 1.06, 6.2], [ER * 0.98, 5.6]], some(24, 0.8), [s * EYE[0], EYE[1], EYE[2] + 3], [0, 0, -1], { shut: [1, 0] }); } });
-  const M_EYE = mat('#fff6d8', { glow: 0.72, sh: SHEEN.gloss, sc: [0.5, 0.5, 0.5] }), M_BULB = mat('#1b2030', { sh: SHEEN.gloss, sc: [1.2, 1.2, 1.2] }), M_GLINT = lit('#ffffff', 3);
-  const LENS = made(M => { M.use(M_EYE); M.ball(O3, ER, some(24, 0.8), [1, 1, 0.72]); }), PUPIL = made(M => { M.use(M_BULB); M.ball([0, 0, -0.2], 4.7, some(16, 0.8), [1, 1, 0.34]); M.use(M_GLINT); M.ball([-1.6, 1.9, -1.55], 1.15, 8, [1, 1, 0.4]); });
+    for (const s of [1, -1]) { M.use(R_.frame); M.lathe([[ER * 0.8, -4], [ER * 1.18, 0, R_.steel], [ER * 1.2, 4, R_.frame], [ER * 1.06, 6.2, R_.gold], [ER * 0.98, 5.6]], some(24, 0.8), [s * EYE[0], EYE[1], EYE[2] + 3], [0, 0, -1], { shut: [1, 0] }); } });
+  // The headlamps have a silver reflector behind fluted glass. The
+  // independently moving pupils and lids still carry the expression.
+  const flutes = lazy(() => texture(128,64,g => {
+    g.fillStyle = wash(g,0,0,0,64,'#a56735','#fbb552','#fffced','#fffcee','#dde8da','#7d879c');
+    g.fillRect(0,0,128,64);
+    for (let x=0;x<128;x+=4) {
+      g.fillStyle = '#a360243d'; g.fillRect(x,0,0.75,64);
+      g.fillStyle = '#fffeeedf'; g.fillRect(x+1,0,1,64);
+    }
+  }));
+  // A brushed aluminium pressing. Two narrow highlights at the rolled lip
+  // and the same red stripe as the raised spine on the helmet.
+  const shellPaint = lazy(() => mat(white, { two: true, tex: texture(256,128,g => {
+    g.fillStyle = wash(g,0,0,0,128,'#394961','#b4cad2','#faf9e9','#dde4e7','#98a9bd','#e5edf2');
+    g.fillRect(0,0,256,128);
+    for (const y of [8,16,111,115]) {
+      g.fillStyle = y===16 ? '#b1282c' : '#536578'; g.fillRect(0,y,256,3);
+      g.fillStyle = '#ffffffb7'; g.fillRect(0,y+3,256,2);
+    }
+    for (let x=8;x<256;x+=16) {
+      disc(g,x,103,2.6,'#495576'); disc(g,x-0.5,104,1.5,'#f9fff5');
+    }
+    speckle(g,256,128,2500,8);
+  }) }));
+  const gauge = lazy(() => mat(white, { tex: texture(128,128,g => {
+    g.fillStyle = '#1c2835'; g.fillRect(0,0,128,128);
+    disc(g,64,64,62,'#ece8cc'); disc(g,64,64,57,'#172834');
+    for (let i=0;i<30;i++) {
+      g.save(); g.translate(64,64); g.rotate(-2.1+i*0.145);
+      g.fillStyle = i>23?'#fe6657':'#ffed92'; g.fillRect(-1.5,-52,3,i%3 ? 7 : 13); g.restore();
+    }
+    g.fillStyle = '#a1ebce'; g.fillRect(38,82,52,10);
+    for (let i=0;i<6;i++) { g.fillStyle='#143943'; g.fillRect(41+8*i,84,5,6); }
+    disc(g,64,64,7,'#bf8251');
+  }) }));
+  function gaugeFace(M,x) {
+    // The existing orange needle stands proud of this instrument.
+    const c = M.v(x,8.57,6.128,0,0,-1,0.5,0.5);
+    M.use(gauge());
+    for (let j=0;j<16;j++) {
+      const a = tau*j/16, u = cos(a), v = sin(a);
+      M.v(x+0.79*u,8.57+0.79*v,6.128,0,0,-1,0.5+0.5*u,0.5-0.5*v);
+    }
+    for (let j=0;j<16;j++) M.f(c,c+1+(j+1)%16,c+1+j);
+  }
+
+  const M_EYE = mat(white, { glow: 0.52 }), M_BULB = mat('#1b2030', { sh: SHEEN.gloss, sc: [1.2, 1.2, 1.2] }), M_GLINT = lit('#ffffff', 3);
+  const LENS = made(M => { M_EYE.tex = flutes(); M.use(M_EYE); M.ball(O3, ER, some(24, 0.8), [1, 1, 0.72]); }), PUPIL = made(M => { M.use(M_BULB); M.ball([0, 0, -0.2], 4.7, some(16, 0.8), [1, 1, 0.34]); M.use(M_GLINT); M.ball([-1.6, 1.9, -1.55], 1.15, 8, [1, 1, 0.4]); });
   // Half a shell, edge down at v = 0: turned down it closes the eye.
   const LID = made(M => { M.use(R_.steel); const r = ER * 1.05; surf(M, (u, v) => { const a = u * PI, b = v * PI * 0.5, q = cos(b) * r; return [cos(a) * r * 1.0, sin(b) * sin(a) * r, -sin(a) * q * 0.78 - 0.3]; }, 0, 1, some(16, 0.7), 0, 1, 7, [0, 0, 20]); M.use(R_.frame); M.tube(list(13, i => { const a = i / 12 * PI; return [cos(a) * r, 0, -sin(a) * r * 0.78 - 0.4]; }), 0.75, 5); });
   // ---- Posing. Everything a body needs, in the frame it sits in (the car's: x right, y up, z ahead). k is 0 for its left side, 1 for its right. ----
@@ -344,10 +425,15 @@
     put(M, { ...pl, ...o });
   }
   // ---- The car: a little city car from before anyone thought of comfort. Its own frame: x right, y up, z ahead, the road at y = 0. ----
-  SHEEN.paint = sheen((x, y, q) => 0.26 * unit((y - 0.05) * 3.5) * (0.45 + 0.55 * y) + 0.2 * exp(-((y - 0.06) ** 2) / 0.006) + 2.6 * spotS(x, y, 0.32, 0.56, 0.012) + 0.4 * q ** 5);
+  // Long reflections of sun, shopfronts and sky in the clear coat.
+  SHEEN.paint = sheen((x, y, q) => {
+    const horizon = y + 0.16 * x - 0.04, skylight = 0.35 * unit(horizon * 5);
+    const stripe = 0.54 * exp(-((horizon - 0.32) ** 2) / 0.003) + 0.19 * exp(-((horizon + 0.25) ** 2) / 0.005);
+    return skylight + stripe + 3 * spotS(x, y, 0.32, 0.56, 0.006) + 0.6 * q ** 7;
+  });
   SHEEN.glass = sheen((x, y, q) => 0.42 + 0.3 * y + 0.16 * x + 0.35 * q ** 4);
   const paint = (c, k = 1, o) => mat(c, { sh: SHEEN.paint, sc: [0.42 * k, 0.47 * k, 0.52 * k], ...o });
-  const A_ = { mint: paint('#4fbcae', 0.8, { two: true }), mintIn: mat('#3f8f88', { two: true }), cream: paint('#efe3c6', 1, { two: true }), navy: paint('#14244e', 0.7, { two: true }), chrome: metal('#dfe4ea', 1.2), tyre: satin('#22242a', 0.6), rim: metal('#c9ced6', 1), well: mat('#101216', { two: true }), trim: satin('#2a2d34', 0.8), glass: mat('#2b3f50', { sh: SHEEN.glass, sc: [0.45, 0.52, 0.6], two: true }), lamp: mat('#f7f3e2', { glow: 0.35, sh: SHEEN.gloss, sc: [0.6, 0.6, 0.6] }), amber: gloss('#ff9a28', 1), red: gloss('#d3322c', 1), seat: satin('#b4683c', 0.6), seat2: satin('#8f4f2c', 0.5), dash: satin('#4a4038', 0.6), dash2: satin('#2d2826', 0.7), torn: metal('#d5dbe0', 0.9, { two: true }), white: mat('#f4f1e8') };
+  const A_ = { mint: paint('#31aa99', 0.83, { two: true }), mintIn: mat('#3f8f88', { two: true }), cream: paint('#efe3c6', 1, { two: true }), navy: paint('#14244e', 0.7, { two: true }), chrome: metal('#dfe4ea', 1.2), tyre: satin('#22242a', 0.6), rim: metal('#c9ced6', 1), well: mat('#101216', { two: true }), trim: satin('#2a2d34', 0.8), glass: mat('#2b3f50', { sh: SHEEN.glass, sc: [0.45, 0.52, 0.6], two: true }), lamp: mat('#f7f3e2', { glow: 0.35, sh: SHEEN.gloss, sc: [0.6, 0.6, 0.6] }), amber: gloss('#ff9a28', 1), red: gloss('#d3322c', 1), seat2: satin('#8f4f2c', 0.5), dash2: satin('#2d2826', 0.7), torn: metal('#d5dbe0', 0.9, { two: true }), white: mat('#f4f1e8') };
   // A patch of a curved surface from a function of two numbers; out says which way is outside.
   function surf(M, f, u0, u1, nu, v0, v1, nv, out = null) {
     const i0 = M.n, e = 1e-3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = lerp(u0, u1, i / nu), v = lerp(v0, v1, j / nv), p = f(u, v), a = sub(f(u + e, v), f(u - e, v)), b = sub(f(u, v + e), f(u, v - e)); let n = norm(cross(a, b)); if (out && dot(n, sub(p, out)) < 0) n = n.map(x => -x); M.v(...p, ...n, i / nu, j / nv); }
@@ -368,10 +454,50 @@
     W.use(A_.well); for (let i = 0; i < 8; i++) { const a = i * tau / 8; W.ball([1.72, cos(a) * r * 0.48, sin(a) * r * 0.48], r * 0.09, 6, [0.4, 1, 1]); } M.put(W, [x - s * 1.75, r, z], mul(spin(1, turnd), s > 0 ? ONE : spin(1, PI))); void o;
   }
   // The body without its driver's door (that one is a model of its own when it has to open) and, for the little one, with the roof burst.
+  // Two coachlines and a little winged steering wheel on the bonnet.
+  // Paint across the original vertices, with no second skin to poke through.
+  const bonnet = lazy(() => mat(white, { two: true, tex: texture(256,128,g => {
+    g.fillStyle = wash(g,0,0,256,0,'#238b87','#56bfad','#85dcc2','#67d0b9','#7cdac2','#4fbeae','#238b87');
+    g.fillRect(0,0,256,128);
+    g.fillStyle = wash(g,0,0,0,128,'#0e415b80','#07556000','#ecfff43c','#24606457');
+    g.fillRect(0,0,256,128);
+    for (const x of [64,192]) {
+      g.fillStyle = '#fff5d3'; g.fillRect(x-2,0,4,128);
+      g.fillStyle = '#217480'; g.fillRect(x-4,0,1.5,128);
+    }
+    g.translate(128,82);
+    for (const s of [-1,1]) {
+      g.save(); g.scale(s,1);
+      for (let i=0;i<3;i++) {
+        g.fillStyle = '#15526a'; g.fillRect(10,-10+i*8,42-i*9,6);
+        g.fillStyle = '#fff9da'; g.fillRect(10,-10+i*8,42-i*9,4);
+      }
+      g.restore();
+    }
+    g.scale(1,1.2);
+    disc(g,0,0,19,'#163542'); disc(g,0,0,17,'#ffdf85'); disc(g,0,0,14,'#a42425');
+    disc(g,0,0,11,'#fff0c8'); disc(g,0,0,8,'#af2628');
+    g.fillStyle = '#fff1c9'; g.fillRect(-10,-3,20,3); g.fillRect(-1,-1,3,11);
+    disc(g,0,0,4,'#ffce65');
+  }) }));
+
   function carBody(C, col, { burst = false, door = false } = {}) {
     return mesh(M => {
       const mid0 = [0, 5.5, 0], nA = some(20, 0.7), f = (z, a) => shellAt(C, z, a), c0 = C.rear[0], c1 = C.front[0]; M.use(col);
-      const ends = (z0, z1, nz) => surf(M, f, z0, z1, nz, -PI, PI, nA * 2, mid0); ends(c1, C.L, some(9, 0.8)); ends(-C.L, c0, some(5, 0.8));
+      const ends = (z0, z1, nz) => surf(M, f, z0, z1, nz, -PI, PI, nA * 2, mid0);
+      if (C === CAR1) {
+        const n = some(9, 0.8);
+        surf(M, f, c1, C.L, n, -PI, 0, nA, mid0);
+        const first = M.n;
+        M.use(bonnet()); surf(M, f, c1, C.L, n, 0, PI, nA, mid0);
+        for (let i=first; i<M.n; i++) {
+          const z = M.V[i*3+2];
+          M.U[i*2] = 0.5 + 0.499 * M.V[i*3] / C.hw(z);
+          M.U[i*2+1] = (z - c1) / (C.L - c1);
+        }
+        M.use(col);
+      } else ends(c1, C.L, some(9, 0.8));
+      ends(-C.L, c0, some(5, 0.8));
       const cap = z => { const c = M.v(0, (C.top(z) + C.low(z)) / 2, z, 0, 0, sign(z)), i0 = M.n; for (let i = 0; i <= 24; i++) M.v(...f(z, i / 24 * tau), 0, 0, sign(z)); for (let i = 0; i < 24; i++) M.f(c, i0 + i, i0 + i + 1); }; cap(C.L); cap(-C.L);
       // the tub: both sides and the floor, up to the windows
       const side = (z0, z1, nz, s) => surf(M, (z, v) => { const a = lerp(-PI / 2, sillAt(C, z), v), p = shellAt(C, z, a); return [p[0] * s, p[1], p[2]]; }, z0, z1, nz, 0, 1, nA, mid0), dz = [C.pillar, C.front[0] - 1.6];
@@ -399,25 +525,94 @@
         edge.forEach(([x, z, dx, dz], i) => { const o = top(x, z), ln = 1.5 + 1.7 * noise(i * 3 + 1), wd = 0.95 + 0.25 * noise(i + 5), tw = (noise(i * 7) - 0.5) * 0.7, P = [dz, 0, -dx]; M.use(i % 3 ? col : A_.torn); surf(M, (u, v) => { const a = v * 1.9, q = wd * (1 - v * 0.9) * u + tw * v, h = ln * sin(a * 0.75) * 0.95, out = ln * (1 - cos(a)) * 0.42; return [o[0] + P[0] * q + dx * out, o[1] + h - 0.08, o[2] + P[2] * q + dz * out]; }, -1, 1, 2, 0, 1, 5); });
       }
       // glass: dark panes that take the sky, in every window nobody sticks a knee through
-      M.use(A_.glass); const pane3 = (a, b, c, d) => { M.flat([a, b, c, d]); }; for (const s of [-1, 1]) { const g = z => mid(sl(z, s, -0.25), rail(z, s), 0.03), h = z => mid(sl(z, s, -0.25), rail(z, s), 0.97); const zb = lerp(C.rear[0], C.rear[1], 0.6); pane3(g(C.pillar), g(zb), h(C.rear[1] + 0.3), h(C.pillar)); if (!burst) pane3(g(C.front[0] - 0.6), g(C.pillar), h(C.pillar), h(C.front[1] + 0.2)); }
+      M.use(glazing()); const pane3 = (a, b, c, d) => { M.flat([a, b, c, d], [[0,1],[1,1],[1,0],[0,0]]); }; for (const s of [-1, 1]) { const g = z => mid(sl(z, s, -0.25), rail(z, s), 0.03), h = z => mid(sl(z, s, -0.25), rail(z, s), 0.97); const zb = lerp(C.rear[0], C.rear[1], 0.6); pane3(g(C.pillar), g(zb), h(C.rear[1] + 0.3), h(C.pillar)); if (!burst) pane3(g(C.front[0] - 0.6), g(C.pillar), h(C.pillar), h(C.front[1] + 0.2)); }
       if (!burst) { const q = (z, y, w) => [[-w, y, z], [w, y, z]], a = q(C.front[0] - 0.2, C.sill + 0.2, C.rw + 0.5), b = q(C.front[1] + 0.25, R - 0.1, rw - 0.4); pane3(a[0], a[1], b[1], b[0]); const c = q(C.rear[0] + 0.35, C.sill + 0.2, C.rw + 0.1), d = q(C.rear[1] + 0.1, R - 0.2, rw - 0.4); pane3(c[0], c[1], d[1], d[0]); M.use(col); surf(M, (x, z) => [x * (C.hw(z) - 0.4), C.top(z) + 0.02, z], -1, 1, 4, C.front[0] - 1, C.front[0] + 0.4, 1, mid0); for (const s of [-1, 1]) { M.use(col); M.ball([s * 9.0, 10.1, C.front[0] - 2], 0.9, 10, [1.05, 0.8, 0.6]); M.use(A_.glass); M.ball([s * 9.0, 10.1, C.front[0] - 2.3], 0.8, 10, [1, 0.8, 0.5]); } }
       if (!door) for (const z of C.wheel) for (const s of [-1, 1]) wheel(M, C, C.hw(z) * s, z);
     });
   }
-  const PLATE = lazy(() => texture(256, 128, (g, w, h) => { g.fillStyle = '#f7f4ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b5312c'; g.lineWidth = 12; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#c8302a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 78px Arial, sans-serif'; g.fillText('TEST', w / 2, h / 2 + 5); }));
-  const plateM = lazy(() => mat('#ffffff', { tex: PLATE() }));
+  const glazing = lazy(() => mat(white, { two: true, tex: texture(128,64,g => {
+    g.fillStyle = wash(g,0,0,0,64,'#acc8d8','#7299ae','#436179','#343451'); g.fillRect(0,0,128,64);
+    for (let i=0;i<24;i++) {
+      g.fillStyle = '#20324f9c'; g.fillRect(6*i,64,7,-10-18*rnd(i));
+    }
+    g.fillStyle = '#fff6d94d'; g.transform(1,0,-0.65,1,0,0);
+    for (const x of [58,86,121]) g.fillRect(x,0,x===58?22:6,64);
+  }) }));
+  // Number 17 on the school car is also the part on the test sheet.
+  // These markings live on the door, so they turn with it in the shin gag.
+  const learner = lazy(() => mat(white, { two: true, tex: texture(256, 128, g => {
+    g.fillStyle = wash(g, 0, 0, 8, 128, '#165863', '#238582', '#42bca4', '#68ddc5', '#207d7f');
+    g.fillRect(0,0,256,128);
+    for (const y of [33, 88]) {
+      g.fillStyle = '#ffe8ad'; g.fillRect(0, y, 256, 3);
+      g.fillStyle = '#b53530'; g.fillRect(0, y + 3, 256, 2);
+    }
+    checks(g,0,42,256,40,16,'#206e73');
+    g.translate(149,63); g.scale(1.44, 0.78);
+    disc(g,0,0,47,'#194258'); disc(g,0,0,43,'#ffe09f'); disc(g,0,0,39,'#c63930');
+    disc(g,0,0,36,'#fff5cb'); g.scale(1,-1);
+    g.fillStyle = '#15344a'; g.font = 'italic 900 48px Arial,sans-serif';
+    g.textAlign = 'center'; g.fillText('17',-2,17);
+  }) }));
+  const leather = lazy(() => mat(white, { tex: texture(128, 256, g => {
+    g.fillStyle = wash(g, 0, 0, 128, 0, '#533036', '#884d32', '#ac6441', '#563132'); g.fillRect(0,0,128,256);
+    for (let i = 0; i < 128; i += 16) {
+      g.fillStyle = wash(g, i,0,i+16,0,'#240d2090','#fff3a432','#5d352215','#3216266c'); g.fillRect(i,0,16,256);
+      for (let y = 0; y < 256; y += 8) { g.fillStyle = '#ffe7a77c'; g.fillRect(i+2,y,1,4); }
+    }
+    speckle(g,128,256,500,37);
+  }) }));
+  const dashPad = lazy(() => mat(white, { tex: texture(128, 256, g => {
+    g.fillStyle = wash(g,0,0,128,0,'#282737','#684640','#503838','#302c35','#4e3734','#282737'); g.fillRect(0,0,128,256);
+    for (const x of [34, 43, 82, 96]) {
+      g.fillStyle = '#20141e'; g.fillRect(x,0,1.3,256);
+      for (let y=0;y<256;y+=5) { g.fillStyle='#e6b473'; g.fillRect(x+1.5,y,0.9,3); }
+    }
+    speckle(g,128,256,2200,3);
+  }) }));
+  const PLATE = lazy(() => texture(256,128,g => {
+    g.fillStyle = wash(g,0,0,25,128,'#fcf2c9','#fffef7','#efdfbb'); g.fillRect(0,0,256,128);
+    g.strokeStyle = '#b4312b'; g.lineWidth = 8; g.strokeRect(7,7,242,114);
+    g.lineWidth = 2; g.strokeRect(14,14,228,100);
+    checks(g,42,16,172,14,20,'#bd3933'); checks(g,42,98,172,14,20,'#bd3933');
+    for (const x of [26,230]) {
+      disc(g,x,64,7,'#573234'); disc(g,x-1,63,5,'#c1ced2'); g.fillStyle = '#785950'; g.fillRect(x-4,62,7,2);
+    }
+    g.fillStyle = '#ae2925'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 74px Arial,sans-serif'; g.fillText('TEST',128,68,182);
+  }));
+  const plateM = lazy(() => mat('#ffffff', { tex: PLATE(), print: true }));
   const MINT = lazy(() => carBody(CAR1, A_.mint, { burst: true, door: true })), SEDAN = lazy(() => carBody(CAR2, A_.navy)), VAN = lazy(() => carBody(CAR3, A_.cream));
   // The driver's door, hinged at its front edge: what it is outside, inside, and the mirror's arm is fixed to it.
   const HINGE = [8.0, 0, CAR1.front[0] - 1.6];
-  const DOOR = lazy(() => mesh(M => { const C = CAR1, z0 = C.pillar, z1 = HINGE[2], f = k => (z, v) => { const a = lerp(-0.72, sillAt(C, z), v), p = shellAt(C, z, a, k); return [p[0] - HINGE[0] + 0.9 * sin(PI * (z - z0) / (z1 - z0)) * sin(PI * (v * 0.75 + 0.25)) * (k ? 0.9 : 1), p[1], z - z1]; }; M.use(A_.mint); surf(M, f(0), z0, z1, 7, 0, 1, 9, [-9, 5, -4]); M.use(A_.mintIn); surf(M, f(-0.5), z0, z1, 6, 0, 1, 6, [90, 5, -4]); M.use(A_.trim); const e = v => list(8, i => f(-0.2)(lerp(z0, z1, i / 7), v)); M.tube(e(1), 0.3, 7); M.tube(e(0), 0.25, 5); for (const z of [z0, z1]) M.tube(list(7, i => f(-0.2)(z, i / 6)), 0.26, 5); M.use(A_.chrome); const p = f(0.15)(z0 + 1.2, 0.72); M.tube([p, add(p, [0.12, 0, 0.6]), add(p, [0, 0, 1.3])], 0.13, 6); }));
+  const DOOR = lazy(() => mesh(M => { const C = CAR1, z0 = C.pillar, z1 = HINGE[2], f = k => (z, v) => { const a = lerp(-0.72, sillAt(C, z), v), p = shellAt(C, z, a, k); return [p[0] - HINGE[0] + 0.9 * sin(PI * (z - z0) / (z1 - z0)) * sin(PI * (v * 0.75 + 0.25)) * (k ? 0.9 : 1), p[1], z - z1]; }; M.use(learner()); surf(M, f(0), z0, z1, 7, 0, 1, 9, [-9, 5, -4]); M.use(A_.mintIn); surf(M, f(-0.5), z0, z1, 6, 0, 1, 6, [90, 5, -4]); M.use(A_.trim); const e = v => list(8, i => f(-0.2)(lerp(z0, z1, i / 7), v)); M.tube(e(1), 0.3, 7); M.tube(e(0), 0.25, 5); for (const z of [z0, z1]) M.tube(list(7, i => f(-0.2)(z, i / 6)), 0.26, 5); M.use(A_.chrome); const p = f(0.15)(z0 + 1.2, 0.72); M.tube([p, add(p, [0.12, 0, 0.6]), add(p, [0, 0, 1.3])], 0.13, 6); }));
   // Inside: seats, the dash, the column. The wheel, the key and the mirrors move, so they are models of their own.
-  const LOCKTEX = lazy(() => texture(128, 128, (g, w, h) => { g.fillStyle = '#1d1a19'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9d2c2'; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 59, 0, tau); g.stroke(); g.fillStyle = '#f4ecd8'; g.font = '900 23px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OFF', 31, 42); g.fillStyle = '#8be06a'; g.fillText('ON', 98, 42); g.strokeStyle = '#f4ecd8'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 44, -PI * 0.68, -PI * 0.32); g.stroke(); }));
+  const LOCKTEX = lazy(() => texture(256,256,g => {
+    g.fillStyle = wash(g,0,0,128,244,'#38333a','#fff8e9','#879197','#292638','#d7d3ba','#353647'); g.fillRect(0,0,256,256);
+    disc(g,128,128,120,'#20252c'); disc(g,128,128,116,'#d99650');
+    disc(g,128,128,113,wash(g,0,10,220,220,'#19212b','#324450','#17141d','#39202a'));
+    g.save(); g.translate(128,128);
+    for (let i=0;i<72;i++) {
+      if (i < 13 || i > 59 || (i > 21 && i < 51)) {
+        g.fillStyle = i%3 ? '#97b4b9' : '#ffce83'; g.fillRect(-1.6,-109,3.2,i%3 ? 6 : 12);
+      }
+      g.rotate(tau/72);
+    }
+    g.restore();
+    g.lineWidth = 6; g.strokeStyle = '#fff0ba'; g.beginPath(); g.arc(128,128,82,-PI*0.69,-PI*0.31); g.stroke();
+    for (const [x,c,t] of [[65,'#fff7d8','OFF'],[189,'#82ffb4','ON']]) {
+      g.font = '900 36px Arial,sans-serif'; g.textAlign = 'center'; g.fillStyle = c;
+      g.fillText(t,x,103,72); disc(g,x,121,5,c);
+    }
+    disc(g,128,128,53,'#090e1b'); disc(g,128,128,48,'#ab9470'); disc(g,128,128,45,'#181821');
+    checks(g,93,193,70,14,10,'#ffd795'); speckle(g,256,256,950,31);
+  }));
   const INSIDE = lazy(() => mesh(M => {
-    M.use(A_.dash2); M.box(-7.4, 2.4, -13, 7.4, 2.7, 9); M.use(A_.dash); M.skin([{ c: [-7.3, 8.1, 8.1], a: [0, 0, 1.7], b: [0, 1.35, 0] }, { c: [7.3, 8.1, 8.1], a: [0, 0, 1.7], b: [0, 1.35, 0] }].map(r => ({ ...r, a: [0, 1.35, 0], b: [0, 0, 1.7] })), 14, { sq: 0.6, shut: [1, 1], flip: 1 }); M.use(A_.dash2); M.box(-7.3, 4.4, 7.4, 7.3, 7.2, 9.2);
-    M.use(A_.chrome); for (const x of [2.6, 5.0]) { M.lathe([[0.95, 0], [1.0, 0.25], [0.85, 0.3]], 16, [x, 8.55, 6.45], [0, 0.22, -1], { shut: [0, 1] }); M.use(A_.white); M.ball([x, 8.57, 6.22], 0.78, 12, [1, 1, 0.1]); M.use(A_.red); M.tube([[x, 8.6, 6.1], [x + 0.45, 8.95, 6.12]], 0.06, 4); M.use(A_.chrome); }
-    for (const x of [-4.9]) { M.use(A_.seat); M.skin([[2.9, 1.3], [3.3, 2.1], [4.6, 2.4], [5.2, 2.1]].map(([y, a]) => ({ c: [x, y, -1.2], a: [0, 0, a + 1.3], b: [a + 0.1, 0, 0] })), 14, { sq: 0.55, shut: [1, 1] }); M.skin([[4.2, 2.3, -4.0], [7, 2.5, -4.5], [10, 2.35, -5.1], [11.4, 1.7, -5.35]].map(([y, a, z]) => ({ c: [x, y, z], a: [0, 0.1, 0.75], b: [a, 0, 0] })), 14, { sq: 0.6, shut: [1, 1] }); }
+    M.use(A_.dash2); M.box(-7.4, 2.4, -13, 7.4, 2.7, 9); M.use(dashPad()); M.skin([{ c: [-7.3, 8.1, 8.1], a: [0, 0, 1.7], b: [0, 1.35, 0] }, { c: [7.3, 8.1, 8.1], a: [0, 0, 1.7], b: [0, 1.35, 0] }].map(r => ({ ...r, a: [0, 1.35, 0], b: [0, 0, 1.7] })), 14, { sq: 0.6, shut: [1, 1], flip: 1 }); M.use(A_.dash2); M.box(-7.3, 4.4, 7.4, 7.3, 7.2, 9.2);
+    M.use(A_.chrome); for (const x of [2.6, 5.0]) { M.lathe([[0.95, 0], [1.0, 0.25], [0.85, 0.3]], 16, [x, 8.55, 6.45], [0, 0.22, -1], { shut: [0, 1] }); gaugeFace(M, x); M.use(A_.red); M.tube([[x, 8.6, 6.1], [x + 0.45, 8.95, 6.12]], 0.06, 4); M.use(A_.chrome); }
+    for (const x of [-4.9]) { M.use(leather()); M.skin([[2.9, 1.3], [3.3, 2.1], [4.6, 2.4], [5.2, 2.1]].map(([y, a]) => ({ c: [x, y, -1.2], a: [0, 0, a + 1.3], b: [a + 0.1, 0, 0] })), 14, { sq: 0.55, shut: [1, 1] }); M.skin([[4.2, 2.3, -4.0], [7, 2.5, -4.5], [10, 2.35, -5.1], [11.4, 1.7, -5.35]].map(([y, a, z]) => ({ c: [x, y, z], a: [0, 0.1, 0.75], b: [a, 0, 0] })), 14, { sq: 0.6, shut: [1, 1] }); }
     M.use(A_.seat2); M.skin([[3, 6.9], [5.6, 7.0]].map(([y, a]) => ({ c: [0, y, -9.5], a: [0, 0, 2], b: [a, 0, 0] })), 14, { sq: 0.5, shut: [1, 1] }); M.skin([[5, 6.8, -11.6], [8.4, 6.7, -12.1]].map(([y, a, z]) => ({ c: [0, y, z], a: [0, 0, 0.9], b: [a, 0, 0] })), 14, { sq: 0.5, shut: [1, 1] });
-    M.use(A_.trim); M.tube([[4, 7.4, 8.2], [4, 9.2, 6.2]], 0.42, 8); M.tube([[-0.9, 3, 4], [-0.9, 6.2, 3.2]], 0.18, 6); M.use(A_.cream); M.ball([-0.9, 6.3, 3.15], 0.33, 10); M.use(A_.dash2); M.lathe([[1.8, -1.4], [1.82, -0.02], [1.7, 0.02]], 24, IGN, [0, 0.12, -1], { shut: [0, 1] }); M.use(A_.chrome); M.lathe([[0.62, 0], [0.62, 0.3], [0.46, 0.34], [0.3, 0.3]], 16, IGN, [0, 0.12, -1], { shut: [0, 1] }); { const D = new Mesh(); D.use(mat('#ffffff', { glow: 0.25, tex: LOCKTEX() })); const n = 28, c0 = D.v(0, 0, -0.02, 0, 0, -1, 0.5, 0.5); for (let i = 0; i < n; i++) { const a = i / n * tau; D.v(cos(a) * 1.75, sin(a) * 1.75, -0.02, 0, 0, -1, 0.5 + cos(a) / 2, 0.5 - sin(a) / 2); } for (let i = 0; i < n; i++) D.f(c0, c0 + 1 + (i + 1) % n, c0 + 1 + i); M.put(D, add(IGN, [0, 0, -0.03]), frame([0, -0.12, 1], [0, 1, 0.12])); }
+    M.use(A_.trim); M.tube([[4, 7.4, 8.2], [4, 9.2, 6.2]], 0.42, 8); M.tube([[-0.9, 3, 4], [-0.9, 6.2, 3.2]], 0.18, 6); M.use(A_.cream); M.ball([-0.9, 6.3, 3.15], 0.33, 10); M.use(A_.dash2); M.lathe([[1.8, -1.4], [1.82, -0.02], [1.7, 0.02]], 24, IGN, [0, 0.12, -1], { shut: [0, 1] }); M.use(A_.chrome); M.lathe([[0.62, 0], [0.62, 0.3], [0.46, 0.34], [0.3, 0.3]], 16, IGN, [0, 0.12, -1], { shut: [0, 1] }); { const D = new Mesh(); D.use(mat('#ffffff', { glow: 0.25, tex: LOCKTEX(), print: true })); const n = 28, c0 = D.v(0, 0, -0.02, 0, 0, -1, 0.5, 0.5); for (let i = 0; i < n; i++) { const a = i / n * tau; D.v(cos(a) * 1.75, sin(a) * 1.75, -0.02, 0, 0, -1, 0.5 + cos(a) / 2, 0.5 - sin(a) / 2); } for (let i = 0; i < n; i++) D.f(c0, c0 + 1 + (i + 1) % n, c0 + 1 + i); M.put(D, add(IGN, [0, 0, -0.03]), frame([0, -0.12, 1], [0, 1, 0.12])); }
   }));
   const IGN = [0.2, 8.75, 6.0], WHEEL = [4, 9.75, 5.65], WR = frame([0, 0.62, -1], [0, 1, 0.62]);
   const RIM = lazy(() => mesh(M => { const r = 1.95; M.use(A_.trim); M.tube(list(25, i => { const a = i / 24 * tau; return [cos(a) * r, sin(a) * r, 0]; }), 0.24, 8, { shut: [0, 0], up: [0, 0, 1] }); M.use(A_.chrome); for (const a of [0.1, PI - 0.1, -PI / 2]) M.tube([[0, 0, -0.1], [cos(a) * r, sin(a) * r, 0]], 0.15, 6); M.use(A_.mint); M.ball([0, 0, 0.05], 0.55, 12, [1, 1, 0.45]); }));
@@ -431,10 +626,35 @@
   const INK = mat('#1a2a86'), FORMW = 3.3, FORMH = 4.7;
   // The form. Lines of it: where a tick goes, as a share of its width and height from the top left.
   const LINES = ['Seat belt', 'Mirrors', 'Signal', 'Distance', 'Over the shoulder', 'Helmet'], boxAt = i => [0.845, 0.262 + i * 0.077], RESULT = [0.36, 0.775], REMARK = [0.1, 0.915];
-  const FORM = lazy(() => mat('#ffffff', { glow: 0.12, tex: texture(512, 512, (g, w, h) => {
-    g.fillStyle = '#fbf7ea'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b2b33'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '900 50px Arial, sans-serif'; g.fillText('DRIVING TEST', 34, 38); g.fillRect(34, 66, w - 68, 5); g.font = '700 33px Arial, sans-serif'; g.fillText('1.  Parallel parking', 34, 92);
-    g.font = '400 31px Arial, sans-serif'; LINES.forEach((t, i) => { const y = boxAt(i)[1] * h; g.fillText(t, 48, y + 1); g.strokeStyle = '#2b2b33'; g.lineWidth = 4; g.strokeRect(boxAt(i)[0] * w - 17, y - 14, 34, 28); g.fillStyle = '#b9b3a2'; g.fillRect(48, y + 19, w - 96, 1.5); g.fillStyle = '#2b2b33'; });
-    g.font = '700 36px Arial, sans-serif'; g.fillText('RESULT', 34, RESULT[1] * h); g.strokeRect(190, RESULT[1] * h - 30, 288, 60); g.fillText('Remarks', 34, 0.872 * h); g.fillStyle = '#8f8a7c'; g.fillRect(34, 0.965 * h, w - 68, 3);
+  // Keep the coordinates of the pen, ticks and handwritten result exact.
+  const FORM = lazy(() => mat(white, { print: true, glow: 0.14, tex: texture(512,512,(g,w,h) => {
+    const navy = '#173445', teal = '#25716e', cinnabar = '#ac3524', paper = '#fff6db';
+    g.fillStyle = wash(g,0,0,440,512,'#fff9e4',paper,'#f6e8cb'); g.fillRect(0,0,w,h);
+    speckle(g,w,h,4500,27);
+    g.strokeStyle = navy; g.lineWidth = 2; g.strokeRect(13,11,486,490);
+    g.fillStyle = navy; g.fillRect(20,18,472,56);
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = paper;
+    g.font = '900 45px Arial,sans-serif'; g.fillText('DRIVING TEST',33,48,304);
+    checks(g,349,31,66,28,6,paper);
+    g.fillStyle = cinnabar; g.fillRect(428,21,60,50);
+    g.fillStyle = paper; g.font = 'italic 900 38px Arial,sans-serif'; g.fillText('17',434,48);
+    g.fillStyle = teal; g.font = 'bold 31px Arial,sans-serif'; g.fillText('1.  Parallel parking',34,96);
+    g.fillStyle = '#fffefa'; g.fillRect(27,116,457,234);
+    LINES.forEach((t,i) => {
+      const [a,b] = boxAt(i), x = a*w, y = b*h;
+      if (i%2) { g.fillStyle = '#dae8dc'; g.fillRect(27,y-19,457,39); }
+      g.fillStyle = navy; g.font = 'bold 30px Arial,sans-serif'; g.fillText(t,49,y+2,342);
+      g.fillStyle = white; g.fillRect(x-17,y-14,34,28);
+      g.strokeStyle = navy; g.lineWidth = 3; g.strokeRect(x-17,y-14,34,28);
+      g.fillStyle = '#6c9891'; g.fillRect(27,y+19,457,1.6);
+    });
+    g.fillStyle = teal; g.fillRect(28,364,162,62);
+    g.fillStyle = paper; g.font = '900 32px Arial,sans-serif'; g.fillText('RESULT',43,398);
+    g.strokeStyle = teal; g.strokeRect(190,RESULT[1]*h-30,288,60);
+    g.fillStyle = navy; g.font = 'bold 32px Arial,sans-serif'; g.fillText('Remarks',34,0.872*h);
+    g.fillStyle = '#809c98'; g.fillRect(34,477,444,2);
+    g.fillStyle = cinnabar; g.fillRect(34,484,94,8);
+    for (let x = 335; x < 475; x += 4) g.fillRect(x,484,1 + floor(rnd(x)*3),10);
   }) }));
   const BOARD = made(M => { const w = FORMW / 2, h = FORMH / 2; M.use(E_.board); M.box(-w - 0.16, -h - 0.16, 0, w + 0.16, h + 0.42, 0.14); M.use(E_.clip); M.box(-0.75, h + 0.02, -0.12, 0.75, h + 0.36, 0.06); M.lathe([[0.3, 0], [0.3, 0.12]], 12, [0, h + 0.42, -0.02], [0, 0, 1]); });
   const SHEET = lazy(() => mesh(M => { const w = FORMW / 2, h = FORMH / 2; M.use(FORM()); M.flat([[-w, -h, -0.03], [-w, h, -0.03], [w, h, -0.03], [w, -h, -0.03]], [[0, 1], [0, 0], [1, 0], [1, 1]]); }));
@@ -481,11 +701,53 @@
   const LEGS_ = made(M => { M.use(E_.coat2); for (const s of [1, -1]) { limb(M, [s * 0.72, 0.3, 0], [s * 0.8, 0.5, 4.3], 0.95, 0.85, 0.72, 10); limb(M, [s * 0.8, 0.5, 4.3], [s * 0.8, -1.9, 4.9], 0.72, 0.6, 0.5, 10); } }), M_LEG = (pl, q, up) => { put(LEGS_(), within(pl, add(up([0, 0, 0]), [0, -0.35, 0]), spin(1, 0.12))); };
 
   // ---- The monster: all temper. Ten units tall before it is scaled, its feet at 0, looking along +z. ----
-  const X_ = { hide: mat('#7c3fa0', { sh: SHEEN.satin, sc: [0.34, 0.22, 0.42] }), hide2: mat('#5b2a82', { sh: SHEEN.satin, sc: [0.25, 0.16, 0.34] }), belly: mat('#f0c98e', { sh: SHEEN.satin, sc: [0.16, 0.14, 0.1] }), horn: gloss('#f6ead0', 0.6), spike: gloss('#ff7a2e', 0.7), eye: mat('#ffe34a', { glow: 0.55 }), pupil: mat('#1a0d1f'), mouth: mat('#3a0f2a'), tongue: gloss('#e2557a', 0.6), plaster: mat('#f2c9a2'), pad: mat('#fff4e2') };
+  // Painted rubber suit. The bumpy hide, ribbed foam bib and the ivory
+  // caps are shared by all three sizes of the same troublemaker.
+  const hide = lazy(() => texture(256,128,g => {
+    g.fillStyle = wash(g,0,0,0,128,'#481756','#792c8c','#9c49ae','#702992','#481756');
+    g.fillRect(0,0,256,128);
+    for (let j = 0; j < 9; j++) for (let i = -1; i < 16; i++) {
+      const x = i*16 + j%2*8, y = j*15.5, r = 4 + 4*rnd(i+11,j);
+      disc(g,x,y,r,'#56206884');
+      disc(g,x,y+1,r*0.89,'#b46ad04b');
+      disc(g,x-1,y+r*0.55,r*0.32,'#f5b1f144');
+    }
+    for (const x of [43,213]) for (const y of [67]) {
+      disc(g,x,y,6,'#480c476b'); disc(g,x,y,4,'#d28384'); disc(g,x-1,y+2,1.5,'#ffc29a');
+    }
+    speckle(g,256,128,1400,8);
+  }));
+  const bib = lazy(() => texture(128,128,g => {
+    g.fillStyle = wash(g,0,0,128,0,'#a44533','#f69948','#ffd384','#f69948','#a44533');
+    g.fillRect(0,0,128,128);
+    for (let y=6; y<134; y+=20) {
+      g.beginPath(); g.moveTo(0,y+4); g.quadraticCurveTo(64,y-11,128,y+4);
+      g.strokeStyle = '#64292e73'; g.lineWidth = 3; g.stroke();
+      g.translate(0,2); g.beginPath(); g.moveTo(0,y+4); g.quadraticCurveTo(64,y-11,128,y+4);
+      g.strokeStyle = '#fff7adcc'; g.lineWidth = 1.6; g.stroke(); g.translate(0,-2);
+    }
+    speckle(g,128,128,540,9);
+  }));
+  const claws = lazy(() => texture(64,64,g => {
+    g.fillStyle = wash(g,0,0,0,64,'#a85036','#e9aa58','#ffe8a4','#fffbe4','#ffeed4');
+    g.fillRect(0,0,64,64);
+    for (const y of [8,19,23]) {
+      g.fillStyle = '#94393189'; g.fillRect(0,y,64,3);
+      g.fillStyle = '#fffdecbb'; g.fillRect(0,y+3,64,1);
+    }
+    speckle(g,64,64,140,4);
+  }));
+  const costume = lazy(() => {
+    X_.hide.tex = hide(); X_.hide2.tex = hide();
+    X_.belly.tex = bib(); X_.horn.tex = claws();
+    return X_;
+  });
+  const X_ = { hide: mat(white), hide2: mat('#c9a7da'), belly: mat(white), horn: mat(white), spike: gloss('#ff7a2e', 0.7), eye: mat('#ffcf30', { glow: 0.6, sh: SHEEN.gloss, sc: [1.3, 1.25, 0.84] }), pupil: mat('#1a0d1f'), mouth: mat('#3a0f2a'), tongue: gloss('#e2557a', 0.6), plaster: mat('#f2c9a2'), pad: mat('#fff4e2') };
   const BELLY = route([[-1, [1.45, 1.2]], [0, [2.45, 2.05]], [1.4, [2.75, 2.3]], [3, [2.5, 2.05]], [3.7, [2.34, 1.94]]]);
   const monM = new Mesh(5200, 9800);
   // p: { hips: [x, y, z], lean, roll, turn, feet: [l, r], hands: [l, r] (places in its own frame), jaw 0..1, eyes: 'mad' | 'shut' | 'wide', puff, hurt: 0..3, head: [yaw, nod, tilt], thing(M, place of a fist) }
   function monster(pl, p = {}, o = {}) {
+    costume();
     const M = monM.clear(), n = some(22, 0.62), q = { hips: [0, 2.2, 0], lean: 0, roll: 0, turn: 0, feet: [[-1.5, 0, 0], [1.5, 0, 0]], hands: [[-4, 2.4, 1.2], [4, 2.4, 1.2]], jaw: 0.3, eyes: 'mad', puff: 0, hurt: 0, head: [0, 0, 0], ...p }, B = mul(spin(1, q.turn), mul(spin(0, q.lean), spin(2, q.roll))), up = v => add(q.hips, app(B, v)), ax = (v, k) => app(B, v.map(x => x * k)), k1 = 1 + q.puff * 0.16;
     const ring = (y, a, b, z = 0, m) => ({ c: up([0, y, z]), a: ax([0, 0, 1], b), b: ax([1, 0, 0], a), m });
     M.skin([ring(-1.2, 0.5, 0.4), ring(-0.9, 1.6, 1.3, 0.05), ring(0, 2.45 * k1, 2.05 * k1, 0.1), ring(1.4, 2.75 * k1, 2.3 * k1, 0.1), ring(3, 2.5 * k1, 2.05 * k1, 0), ring(4.3, 2.15, 1.75, 0.05), ring(5.2, 1.95, 1.7, 0.15)].map(r => ({ ...r, m: X_.hide })), n, { shut: [1, 1] });
@@ -496,7 +758,9 @@
     // the jaw: an underbite with two tusks, hinged at the back
     { const j = q.jaw * 0.75, JR = mul(HB, spin(0, j)), J0 = hp([0, 0.55, -0.1]), jp = v => add(J0, app(JR, v)), jx = (v, k) => app(JR, v.map(x => x * k)); M.skin([[-1.1, 1.2, 0.5, 1.15], [-0.75, 1.95, 1.0, 1.0], [-0.1, 2.15, 1.25, 1.0], [0.05, 1.9, 1.05, 1.0]].map(([y, a, b, z]) => ({ c: jp([0, y, z]), a: jx([0, 0, 1], b * 1.15), b: jx([1, 0, 0], a), m: X_.hide2 })), n, { shut: [1, 0] }); M.use(X_.mouth); M.ball(jp([0, -0.05, 1.0]), 1.15, 12, [1.6, 0.25, 1.0]); M.use(X_.tongue); M.ball(jp([0, 0.08, 1.35]), 0.7, 10, [1.2, 0.35, 1]); M.use(X_.horn); for (const s of [1, -1]) M.tube([jp([s * 1.35, -0.1, 1.75]), jp([s * 1.45, 0.55, 2.0]), jp([s * 1.3, 1.15, 2.0])], [0.34, 0.27, 0.05], 8); for (const x of [-0.6, 0, 0.6]) M.tube([jp([x, -0.05, 2.05]), jp([x, 0.45, 2.1])], [0.22, 0.06], 6); M.use(X_.mouth); M.ball(hp([0, 0.45, 1.15]), 1.0, 12, [1.65, 0.4, 0.85]); }
     // eyes under one heavy brow
-    for (const s of [1, -1]) { const e = hp([s * 0.82, 1.55, 1.72]); if (q.eyes === 'shut') { M.use(X_.pupil); M.tube([hp([s * 1.25, 1.72, 1.72]), hp([s * 0.72, 1.5, 1.93]), hp([s * 1.25, 1.3, 1.78])], 0.13, 6); } else { const w = q.eyes === 'wide' ? 1.35 : 1; M.use(X_.eye); M.ball(e, 0.5 * w, 12, [1, 1, 0.7]); M.use(X_.pupil); const g = q.gaze || [0, 0]; M.ball(hp([s * 0.82 - s * 0.05 + g[0] * 0.2, 1.55 + g[1] * 0.2, 1.72 + 0.33 * w]), q.eyes === 'wide' ? 0.13 : 0.19, 8); } const b = q.eyes === 'wide' ? 0.55 : 0; M.use(X_.hide2); M.tube([hp([s * 1.65, 2.35 + b, 1.2]), hp([s * 0.95, 2.1 + b, 1.85]), hp([s * 0.18, 1.72 + b * 1.4, 2.0])], [0.24, 0.36, 0.28], 8); }
+    for (const s of [1, -1]) { const e = hp([s * 0.82, 1.55, 1.72]); if (q.eyes === 'shut') { M.use(X_.pupil); M.tube([hp([s * 1.25, 1.72, 1.72]), hp([s * 0.72, 1.5, 1.93]), hp([s * 1.25, 1.3, 1.78])], 0.13, 6); } else { const w = q.eyes === 'wide' ? 1.35 : 1; M.use(X_.eye); M.ball(e, 0.5 * w, 12, [1, 1, 0.7]); M.use(X_.pupil); const g = q.gaze || [0, 0]; M.ball(hp([s * 0.82 - s * 0.05 + g[0] * 0.2, 1.55 + g[1] * 0.2, 1.72 + 0.33 * w]), q.eyes === 'wide' ? 0.13 : 0.19, 8);
+        M.use(M_GLINT); M.ball(hp([s*0.77+g[0]*0.2-0.05,1.61+g[1]*0.2,1.72+0.33*w+(w>1 ? 0.11 : 0.17)]),0.05,5);
+       } const b = q.eyes === 'wide' ? 0.55 : 0; M.use(X_.hide2); M.tube([hp([s * 1.65, 2.35 + b, 1.2]), hp([s * 0.95, 2.1 + b, 1.85]), hp([s * 0.18, 1.72 + b * 1.4, 2.0])], [0.24, 0.36, 0.28], 8); }
     M.use(X_.pupil); for (const s of [1, -1]) M.ball(hp([s * 0.22, 1.08, 2.0]), 0.13, 6);
     // horns and the crest down its back; one horn is bent over after the first knock
     M.use(X_.horn); for (const s of [1, -1]) { const bent = q.hurt >= 1 && s < 0; M.tube(bent ? [hp([-1.2, 2.3, 0]), hp([-1.95, 2.95, 0]), hp([-2.5, 2.7, 0.15]), hp([-2.75, 1.95, 0.35])] : [hp([s * 1.2, 2.3, 0]), hp([s * 1.95, 2.95, 0]), hp([s * 2.25, 3.75, 0.15]), hp([s * 2.05, 4.5, 0.4])], [0.5, 0.42, 0.28, 0.05], 9); }
@@ -511,15 +775,180 @@
   }
   // ---- The street: a bright morning in an ordinary neighbourhood. The free space is at 0, 0; the kerb on the left at x = -10.5. ----
   const KERB = -10.5, LEFTX = -38, RIGHTX = 92, rnd = (i, k = 0) => noise(i * 12.9898 + k * 78.233 + 3.1);
-  const facade = (wall, dark, sign, word, door) => texture(256, 256, (g, w, h) => {
-    g.fillStyle = wall; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = rgba(i % 2 ? '#ffffff' : '#5a4030', 0.05); g.fillRect(rnd(i, 1) * w, rnd(i, 2) * h, 6 + 20 * rnd(i, 3), 3); }
-    const win = (x, y, a, b) => { g.fillStyle = '#fff8e8'; g.fillRect(x - 4, y - 4, a + 8, b + 8); const q = g.createLinearGradient(x, y, x + a, y + b); q.addColorStop(0, '#9fc8da'); q.addColorStop(0.5, '#4d7890'); q.addColorStop(0.52, '#7fb0c6'); q.addColorStop(1, '#3d6478'); g.fillStyle = q; g.fillRect(x, y, a, b); g.fillStyle = '#fff8e8'; g.fillRect(x + a / 2 - 1.5, y, 3, b); g.fillStyle = dark; g.fillRect(x - 7, y + b + 4, a + 14, 5); };
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) win(24 + c * 78, 16 + r * 62, 52, 36); g.fillStyle = dark; g.fillRect(0, 132, w, 6);
-    g.fillStyle = sign; g.fillRect(8, 142, w - 16, 30); g.fillStyle = '#fffaf0'; g.font = '900 25px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, w / 2, 158);
-    g.fillStyle = '#35302e'; g.fillRect(16, 178, 140, 62); const q = g.createLinearGradient(0, 178, 0, 240); q.addColorStop(0, '#6b8d98'); q.addColorStop(1, '#ffe2a0'); g.fillStyle = q; g.fillRect(20, 182, 132, 54); for (let i = 0; i < 9; i++) { g.fillStyle = ['#c9543c', '#e0a63c', '#5d8a54', '#7d4f86'][i % 4]; g.fillRect(26 + i * 14, 236 - 10 - 16 * rnd(i, 8), 11, 26); } g.fillStyle = door; g.fillRect(178, 176, 52, 80); g.fillStyle = '#bfe0e6'; g.fillRect(186, 184, 36, 34); g.fillStyle = '#f2d27a'; g.fillRect(182, 222, 6, 6); g.fillStyle = dark; g.fillRect(0, 246, w, 10);
+  // Signwriting, window boxes and things on the shelves, baked into the
+  // same five fronts that are reflected in the mirrors and torn apart.
+  function wash(g, x, y, u, v, ...colors) {
+    const q = g.createLinearGradient(x, y, u, v);
+    colors.forEach((c, i) => q.addColorStop(i / (colors.length - 1), c));
+    return q;
+  }
+  function speckle(g, w, h, count, seed) {
+    for (let i = 0; i < count; i++) {
+      g.fillStyle = i % 3 ? '#3c253521' : '#fff8cf52';
+      g.fillRect(w * rnd(i, seed), h * rnd(i, seed + 1), 0.45 + 3 * rnd(i, seed + 2) ** 4, 0.58);
+    }
+  }
+  function checks(g, x, y, w, h, n, color) {
+    g.fillStyle = color;
+    for (let j = 0; j < 2; j++) for (let i = j; i < n; i += 2)
+      g.fillRect(x + w * i / n, y + h * j / 2, w / n, h / 2);
+  }
+  function flowerBox(g, x, y, w, seed) {
+    g.fillStyle = '#3d3549'; g.fillRect(x, y - 3, w, 5);
+    for (let j = 0; j < w * 1.5; j++) {
+      const a = x + w * rnd(j, seed), b = y - 2 - 6 * rnd(j, seed + 3);
+      disc(g, a, b, 2.4, ['#1d5255', '#43754f', '#84a548'][j % 3]);
+      if (j % 4 === 0) disc(g, a, b - 2, 1.6, j % 8 ? '#ff7760' : '#ffdb8a');
+    }
+    g.fillStyle = '#b6593e'; g.fillRect(x, y, w, 4);
+    g.fillStyle = '#ffd984'; g.fillRect(x, y, w, 1);
+  }
+  // Same scale for the tiled pavement on either side and a single
+  // repeating swatch for the tarmac. The parking lines stay independent.
+  const tar = lazy(() => mat(white, { ground: true, tex: texture(256, 256, g => {
+    g.fillStyle = wash(g, 0, 0, 256, 0, '#6d6a73', '#646272', '#777481', '#63616e', '#6d6a73');
+    g.fillRect(0, 0, 256, 256);
+    for (let j = 0; j < 150; j++) {
+      const x = 15 + 222 * rnd(j, 1);
+      g.fillStyle = j % 4 ? '#2a26311a' : '#ffe8a91c';
+      g.fillRect(x, 48 * rnd(j, 2), 0.6 + 2 * rnd(j, 4), 210 * rnd(j, 7));
+    }
+    speckle(g, 256, 256, 5400, 44);
+    g.strokeStyle = '#30293855'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, 84); g.lineTo(14, 90); g.lineTo(19, 87); g.lineTo(38, 100);
+    g.lineTo(44, 101); g.lineTo(55, 118); g.moveTo(38, 100); g.lineTo(51, 96); g.stroke();
+    // A recessed manhole with a cast tread and four fastening tabs.
+    g.translate(215, 111);
+    disc(g, 0, 0, 19, '#413b48'); disc(g, 0, 0, 17.5, '#9d9083'); disc(g, 0, 0, 16, '#474755');
+    for (let j = 0; j < 8; j++) {
+      g.rotate(PI/4); g.fillStyle = '#776e75'; g.fillRect(-1, 3, 2, 11);
+      if (j % 2) disc(g, 0, 16, 1.6, '#2b2938');
+    }
+  }) }));
+  const paving = lazy(() => mat(white, { ground: true, tex: texture(128, 256, g => {
+    g.fillStyle = '#9c8881'; g.fillRect(0, 0, 128, 256);
+    for (let j = 0; j < 12; j++) for (let i = -1; i < 4; i++) {
+      const x = 32 * i + (j % 2) * 16, y = 256 * j / 12;
+      g.fillStyle = '#f6e1ba'; g.fillRect(x, y, 31, 20.5);
+      g.fillStyle = ['#d6bca2', '#ceb098', '#dfc5a9'][floor(2.99 * rnd(i + 5*j, 11))]; g.fillRect(x, y+1, 31, 19);
+    }
+    speckle(g, 128, 256, 750, 26);
+    g.fillStyle = wash(g, 0, 0, 128, 0, '#39345077', '#41304100', '#57434004', '#8471714d'); g.fillRect(0, 0, 128, 256);
+  }) }));
+  // Seamless skyscape. Brush in the shadow of each bank first, then
+  // catch its sunlit contours and drag out the smaller wisps underneath.
+  const CLOUDS = lazy(() => {
+    const cv = document.createElement('canvas'); cv.width = 1536; cv.height = 384;
+    const g = cv.getContext('2d');
+    function dab(x, y, w, h, col) {
+      g.fillStyle = col; g.beginPath(); g.ellipse(x, y, w, h, -0.03, 0, tau); g.fill();
+    }
+    for (const [x,y,s] of [[240,214,1.15],[574,110,0.6],[918,215,1.28],[1308,128,0.85]]) {
+      for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 53; i++) {
+        const a = 2 * rnd(i, x) - 1, u = (1 - abs(a)) ** 0.75;
+        const cx = x + a * 160 * s, cy = y - s * u * 80 * rnd(i, 21);
+        const r = s * (9 + 58 * rnd(i, y) * u), b = r * (0.6 + rnd(i, 37) * 0.45);
+        if (!pass) dab(cx, cy, r * 1.35, b, '#94b7d499');
+        else {
+          dab(cx, cy - 7, r * 1.22, b, wash(g, cx, cy-b-7, cx, cy+b, '#fffce9', '#f7fbff', '#cee1f3', '#a6c5e465'));
+          dab(cx-r*0.16, cy-b-2, r*0.54, b*0.22, '#fffbe977');
+        }
+      }
+      for (let i = 0; i < 110; i++) {
+        const a = rnd(i,x+31) - 0.5;
+        dab(x + a * 333 * s, y + s * (rnd(i,y) - 0.46) * 85, s * (6 + 42 * rnd(i,78)), 0.4 + rnd(i,18)**2 * 3, '#ffffff50');
+      }
+    }
+    return cv;
+  });
+
+  const facade = (wall, dark, sign, word, door) => texture(256, 256, g => {
+    const cream = '#fff0cd', seed = word.charCodeAt(0) + word.length;
+    g.fillStyle = wash(g, 0, 0, 12, 256, dark, wall, wall, dark, wall); g.fillRect(0, 0, 256, 256);
+    for (let j = 0; j < 32; j++) {
+      g.fillStyle = '#68292c24'; g.fillRect(0, 8 * j, 256, 0.75);
+      for (let i = -1; i < 14; i++) {
+        const x = 20 * i + 10 * (j % 2);
+        g.fillRect(x, 8 * j, 0.8, 8);
+        g.fillStyle = rnd(i + 21 * j, seed) < 0.35 ? '#7c343114' : '#fffbda21';
+        g.fillRect(x, 8 * j + 1, 20, 7);
+      }
+    }
+    for (const x of [3, 250]) {
+      g.fillStyle = '#4e273b66'; g.fillRect(x + 2, 0, 4, 256);
+      g.fillStyle = dark; g.fillRect(x, 0, 4, 256);
+      g.fillStyle = cream; g.fillRect(x, 0, 1, 256);
+    }
+    for (let j = 0; j < 6; j++) {
+      const x = 24 + (j % 3) * 78, y = 16 + (j > 2 ? 62 : 0);
+      g.fillStyle = '#4724317a'; g.fillRect(x - 6, y - 4, 67, 51);
+      g.fillStyle = cream; g.fillRect(x - 4, y - 4, 60, 42);
+      g.fillStyle = '#323049'; g.fillRect(x - 1, y - 1, 54, 38);
+      g.fillStyle = wash(g, x, y, x + 8, y + 36, '#27435d', '#588aa4', '#85bcc5', '#304c65');
+      g.fillRect(x, y, 52, 36);
+      for (const s of [0, 1]) {
+        g.fillStyle = s ? '#eed5a492' : '#fff3d381';
+        const w = 4 + rnd(j + s, seed) * 12;
+        g.fillRect(x + s * (52 - w), y, w, 34);
+        g.fillStyle = '#583c4355'; g.fillRect(x + s * (52 - w) + 2, y, 2, 34);
+      }
+      for (let k = 0; k < 7; k++) {
+        g.fillStyle = '#254460a3'; g.fillRect(x + 7 * k, y + 35, 9, -12 * rnd(k, j));
+      }
+      g.fillStyle = '#fff7d646';
+      for (const k of [13, 20]) {
+        g.beginPath(); g.moveTo(x+k+13,y); g.lineTo(x+k+18,y); g.lineTo(x+k+5,y+36); g.lineTo(x+k,y+36); g.fill();
+      }
+      g.fillStyle = cream; g.fillRect(x + 25, y, 2.3, 36); g.fillRect(x, y + 8, 52, 2);
+      g.fillStyle = dark; g.fillRect(x - 7, y + 39, 66, 4);
+      g.fillStyle = '#fff3cf'; g.fillRect(x - 7, y + 37, 66, 2);
+      if (rnd(j, seed + 1) > 0.43) flowerBox(g, x + 5, y + 35, 42, seed + j);
+      else if (j > 2) {
+        g.fillStyle = '#333041'; g.fillRect(x - 4, y + 28, 60, 2);
+        for (let k = 0; k < 9; k++) g.fillRect(x + k * 6, y + 28, 1.6, 10);
+      }
+    }
+    g.fillStyle = dark; g.fillRect(0, 132, 256, 8);
+    g.fillStyle = cream; g.fillRect(0, 131, 256, 2);
+    g.fillStyle = '#3d233a'; g.fillRect(7, 139, 242, 37);
+    g.fillStyle = sign; g.fillRect(8, 139, 240, 34);
+    g.strokeStyle = '#ffe394'; g.lineWidth = 1.2; g.strokeRect(11, 142, 234, 28);
+    for (const x of [38, 218]) {
+      disc(g, x, 156, 9, '#ffcf80');
+      g.fillStyle = sign; g.fillRect(x - 6, 155, 12, 2);
+    }
+    g.font = '900 24px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#3c203e8e'; g.fillText(word, 129, 159); g.fillStyle = '#fff8dd'; g.fillText(word, 128, 157);
+    g.fillStyle = '#251e32'; g.fillRect(14, 177, 146, 62);
+    g.fillStyle = wash(g, 0, 180, 0, 236, '#242333', '#734839', '#e5a257'); g.fillRect(18, 181, 138, 54);
+    for (const y of [208, 233]) {
+      for (let j = 0; j < 7; j++) {
+        const x = 22 + j * 19;
+        if (word === 'BREAD') {
+          g.fillStyle = '#f7ac4a'; g.beginPath(); g.ellipse(x+8,y-6,8,6,0,0,tau); g.fill();
+          g.fillStyle = '#ffe4a1'; for (let k = 0; k < 3; k++) g.fillRect(x + 3 + k * 4, y - 10, 2, 4);
+        } else if (word === 'FLOWERS') {
+          flowerBox(g, x, y - 5, 16, j);
+        } else if (word === 'SHOES') {
+          g.fillStyle = j % 2 ? '#ffba4c' : '#ea6758'; g.fillRect(x, y-8, 8, 7); g.fillRect(x, y-5, 15, 5);
+          g.fillStyle = cream; g.fillRect(x, y-2, 15, 2);
+        } else for (let k = 0; k < 3; k++) {
+          g.fillStyle = ['#d15543', '#efb350', '#649d88', '#ffe8b3'][(k+j) % 4];
+          g.fillRect(x + 6*k, y, 5, -7 - rnd(k,j)*11);
+        }
+      }
+      g.fillStyle = '#3c2a39'; g.fillRect(18, y, 138, 3);
+    }
+    g.fillStyle = door; g.fillRect(176, 176, 56, 78);
+    for (const x of [16, 60, 109, 155, 180, 226]) g.fillRect(x, 178, 3, 60);
+    g.fillStyle = '#79a9bb'; g.fillRect(184, 183, 40, 36);
+    g.fillStyle = cream; g.fillRect(191, 203, 26, 8); g.fillRect(181, 222, 5, 6);
+    g.fillStyle = wash(g, 34, 176, 41, 237, '#171c3adb', '#3835663b', '#fffbc434'); g.fillRect(13, 174, 147, 66);
+    g.fillStyle = dark; g.fillRect(0, 248, 256, 8);
+    speckle(g, 256, 256, 1600, seed);
   });
   const SHOPS = [['#e9b98a', '#9a5f3c', '#b5452f', 'BREAD', '#6e3a24', '#c8402f'], ['#f1dfae', '#a98b4c', '#3f7a4c', 'FLOWERS', '#2f5c3c', '#4f9a5c'], ['#d98f78', '#8a4a3c', '#3c4f86', 'BOOKS', '#2c3a66', '#e0b03c'], ['#f3ead8', '#a8937a', '#c98a2c', 'TEA', '#8a5a1c', '#d9963a'], ['#c9d3a8', '#7c8a58', '#8a3f5c', 'SHOES', '#5c2a40', '#b8527a']];
-  const S_ = { roof: lazy(() => [mat('#a8503a'), mat('#7b5a4c'), mat('#8f3f34'), mat('#5d6b78'), mat('#a06a3c')]), in: mat('#3a2c28', { two: true }), plank: mat('#9c6b40', { two: true }), rubble: mat('#c9ad90'), rubble2: mat('#a88468'), leaf: mat('#5f9a48'), leaf2: mat('#82b552'), bark: mat('#7a5638'), pole: mat('#8d8a86'), wire: mat('#3a3a40'), road: mat('#6d6a6b'), walk: mat('#cdbfa8'), kerb: mat('#e4dbc8'), line: mat('#f2efe6') };
+  const S_ = { roof: lazy(() => [mat('#a8503a'), mat('#7b5a4c'), mat('#8f3f34'), mat('#5d6b78'), mat('#a06a3c')]), in: mat('#3a2c28', { two: true }), plank: mat('#9c6b40', { two: true }), rubble: mat('#c9ad90'), rubble2: mat('#a88468'), leaf: mat('#bbd3c7'), leaf2: mat('#fff7eb'), bark: mat('#7a5638'), pole: mat('#8d8a86'), wire: mat('#3a3a40'), kerb: mat('#e4dbc8'), line: mat('#f2efe6') };
   const FACES_ = list(5, i => lazy(() => mat('#ffffff', { tex: facade(...SHOPS[i].slice(0, 5)) }))), WALLS = list(5, i => lazy(() => mat(SHOPS[i][0])));
   // A house stands at its middle, its front at x = 0 looking along +x. Broken, its front ends in a jagged edge and the rest is a heap.
   const houseSize = i => ({ w: 32 + 10 * rnd(i, 1), h: 44 + 30 * rnd(i, 2), k: floor(rnd(i, 3) * 4.99) });
@@ -545,16 +974,52 @@
   const ROWS = (() => { const out = []; for (const s of [-1, 1]) { let z = -470, i = s > 0 ? 40 : 0; while (z < 420) { const { w, h } = houseSize(i); out.push({ i, s, z: z + w / 2, w, h }); z += w + 1.5 + (i % 4 === 2 ? 9 : 0); i++; } } return out; })();
   const HOUSES = new Map(), houseOf = (i, b) => { const k = i * 2 + (b ? 1 : 0); let M = HOUSES.get(k); if (!M) HOUSES.set(k, M = house(i, b)); return M; };
   const FACER = spin(1, 0), FACEL = spin(1, PI);
-  const ROAD = made(M => { M.use(S_.road); for (let z = -480; z < 420; z += 60) M.sheet([RIGHTX - 24, 0, z], [KERB - RIGHTX + 24, 0, 0], [0, 0, 60], 2, 1); });
-  const WALK = made(M => { for (const [x0, x1] of [[LEFTX, KERB], [RIGHTX - 24, RIGHTX]]) { M.use(S_.walk); for (let z = -480; z < 420; z += 60) { M.flat([[x1, 0.9, z], [x0, 0.9, z], [x0, 0.9, z + 60], [x1, 0.9, z + 60]]); } const k = x0 < 0 ? x1 : x0, s = x0 < 0 ? 1 : -1; M.use(S_.kerb); for (let z = -480; z < 420; z += 60) { M.flat(s > 0 ? [[k, 0, z + 60], [k, 0, z], [k, 1, z], [k, 1, z + 60]] : [[k, 0, z], [k, 0, z + 60], [k, 1, z + 60], [k, 1, z]]); M.flat(s > 0 ? [[k, 1, z], [k - 1.6, 1, z], [k - 1.6, 1, z + 60], [k, 1, z + 60]] : [[k + 1.6, 1, z], [k, 1, z], [k, 1, z + 60], [k + 1.6, 1, z + 60]]); } } M.use(mat('#b7a88f')); for (let z = -200; z < 160; z += 9) { M.flat([[KERB - 1.8, 0.93, z], [LEFTX, 0.93, z], [LEFTX, 0.93, z + 0.3], [KERB - 1.8, 0.93, z + 0.3]]); } });
+  const ROAD = made(M => { M.use(tar()); for (let z = -480; z < 420; z += 60) M.sheet([RIGHTX - 24, 0, z], [KERB - RIGHTX + 24, 0, 0], [0, 0, 60], 2, 1); });
+  const WALK = made(M => { for (const [x0, x1] of [[LEFTX, KERB], [RIGHTX - 24, RIGHTX]]) { M.use(paving()); for (let z = -480; z < 420; z += 60) { M.sheet([x1, 0.9, z], [x0-x1, 0, 0], [0, 0, 60], 1, 1); } const k = x0 < 0 ? x1 : x0, s = x0 < 0 ? 1 : -1; M.use(S_.kerb); for (let z = -480; z < 420; z += 60) { M.flat(s > 0 ? [[k, 0, z + 60], [k, 0, z], [k, 1, z], [k, 1, z + 60]] : [[k, 0, z], [k, 0, z + 60], [k, 1, z + 60], [k, 1, z]]); M.flat(s > 0 ? [[k, 1, z], [k - 1.6, 1, z], [k - 1.6, 1, z + 60], [k, 1, z + 60]] : [[k + 1.6, 1, z], [k, 1, z], [k, 1, z + 60], [k + 1.6, 1, z + 60]]); } } M.use(mat('#b7a88f')); for (let z = -200; z < 160; z += 9) { M.flat([[KERB - 1.8, 0.93, z], [LEFTX, 0.93, z], [LEFTX, 0.93, z + 0.3], [KERB - 1.8, 0.93, z + 0.3]]); } });
   // Paint on the road and the shade of the right-hand houses: laid on what is already there, so nothing flickers.
   const paintOn = m => ({ ...mat('#000000'), shade: m, two: true, tol: 0.014 }), LINES_ = made(M => { const q = (x0, z0, x1, z1) => M.flat([[x1, 0.02, z0], [x0, 0.02, z0], [x0, 0.02, z1], [x1, 0.02, z1]]); M.use(paintOn([1.75, 1.78, 1.76])); for (let z = -460; z < 420; z += 22) q(38.4, z, 39.8, z + 12); q(10.6, -18.3, 11.3, 18.3); q(KERB + 0.4, -18.3, 11, -17.7); q(KERB + 0.4, 17.7, 11, 18.3); for (let i = 0; i < 9; i++) q(KERB + 4 + i * 9, 120, KERB + 8.6 + i * 9, 146); });
   const SHADY = made(M => { M.use(paintOn([0.66, 0.66, 0.76])); for (const r of ROWS) if (r.s > 0) { const k = r.h * 0.57, a = r.w / 2 + 0.8, sz = r.h * 0.65; M.flat([[RIGHTX, 0.02, r.z - a], [RIGHTX - k, 0.02, r.z - a - sz], [RIGHTX - k, 0.02, r.z + a - sz], [RIGHTX, 0.02, r.z + a]]); } });
-  const TREE = list(2, k => made(M => { M.use(S_.bark); M.tube([[0, 0, 0], [0.4, 9, 0.3], [0, 17, 0]], [1.1, 0.8, 0.7], 7); const n = some(12, 0.75); for (const [x, y, z, r, q] of [[0, 23, 0, 7.5, 0], [-4.5, 19.5, 2, 5, 1], [4.6, 20, -2, 5.4, 0], [1, 28.5, 1, 5, 1], [0.5, 20, 5, 4.6, 1]]) { M.use((q + k) % 2 ? S_.leaf : S_.leaf2); M.ball([x, y, z], r, n); } }));
+  const leaves = lazy(() => texture(128,64,g => {
+    g.fillStyle = wash(g,0,0,0,64,'#434047','#568053','#a8be53','#dae376'); g.fillRect(0,0,128,64);
+    for (let j=0;j<620;j++) {
+      const x = 128*rnd(j,93), y = 64*rnd(j,24);
+      disc(g,x,y,1+rnd(j,21)*4,j%3?'#113c4636':'#fff79072');
+    }
+  }));
+  const TREE = list(2, k => made(M => { M.use(S_.bark); M.tube([[0, 0, 0], [0.4, 9, 0.3], [0, 17, 0]], [1.1, 0.8, 0.7], 7); const n = some(12, 0.75); for (const [x, y, z, r, q] of [[0, 23, 0, 7.5, 0], [-4.5, 19.5, 2, 5, 1], [4.6, 20, -2, 5.4, 0], [1, 28.5, 1, 5, 1], [0.5, 20, 5, 4.6, 1]]) { const foliage = (q + k) % 2 ? S_.leaf : S_.leaf2; foliage.tex = leaves(); M.use(foliage); M.ball([x, y, z], r, n); } }));
   const POLE = made(M => { M.use(S_.pole); M.tube([[0, 0, 0], [0, 64, 0]], [1, 0.7], 8); M.tube([[-7, 58, 0], [7, 58, 0]], 0.5, 5); M.tube([[-5, 52, 0], [5, 52, 0]], 0.45, 5); M.use(S_.wire); for (const x of [-6.4, -2.2, 2.2, 6.4]) M.tube(list(9, i => { const u = i / 8; return [x, 59 - 20 * u * (1 - u), u * 88]; }), 0.16, 3); M.use(R_.white); M.skin([[41, 1.2], [44, 2.1], [45.6, 1.9], [46, 0.3]].map(([y, r]) => ({ c: [5.5, y, 0], a: [0, 0, r], b: [r, 0, 0] })), 10, { shut: [1, 1] }); M.use(S_.pole); M.tube([[0, 48, 0], [5.5, 47.5, 0], [5.5, 45.5, 0]], 0.35, 5); });
   const STUMP = made(M => { M.use(S_.pole); M.tube([[0, 0, 0], [0.5, 11, 0.4]], [1, 0.95], 7); M.tube([[0.5, 10.5, 0.4], [-8, 5, 6], [-17, 0.9, 13]], [0.95, 0.9, 0.75], 7); M.tube([[-13, 0.8, 18], [-19, 1.2, 8]], 0.5, 5); });
   const PLANTS = [[-20, 62, 0], [-24, 148, 1], [-22, -52, 1], [-21, -128, 0], [-24, -215, 1], [-21, -300, 0], [80, 30, 1], [78, 120, 0], [80, -70, 0], [79, -170, 1], [80, -260, 0]], POLES = [-14.5].flatMap(x => [-272, -184, -96, -8, 80, 168].map(z => [x, z]));
-  const FAR = made(M => { const m = [mat('#b8c9d2'), mat('#a9bdc8')]; for (let i = 0; i < 26; i++) { const x = (i - 13) * 34 + 20 * rnd(i, 1), h = 70 + 110 * rnd(i, 2); M.use(m[i % 2]); M.box(x, 0, 0, x + 26 + 16 * rnd(i, 3), h, 20, 'ub'); } });
+  // One hazy skyline past the crossing. Put the buildings in front of
+  // a low ridge so the roadway doesn't appear to end in the sky.
+  const horizon = lazy(() => mat(white, { tex: texture(512,128,g => {
+    g.fillStyle = wash(g,0,0,0,128,'#9cc6d0','#7299b2','#6b8098','#414866'); g.fillRect(0,0,512,128);
+    for (let i=0; i<63; i++) {
+      const x = 8*i, y = 50 + rnd(i,7)*38;
+      g.fillStyle = i%3 ? '#465d76' : '#879ab0'; g.fillRect(x,y,9,110);
+      if (i%5===0) g.fillRect(x+3,y-8,1,8);
+      for (let j=0;j<6;j++) {
+        g.fillStyle = j%3 ? '#c0ced5' : '#e8d697'; g.fillRect(x+1,y+3+5*j,5,2);
+      }
+    }
+  }) }));
+  const offices = lazy(() => mat(white, { tex: texture(64,128,g => {
+    g.fillStyle = wash(g,0,0,64,19,'#495f82','#8bacc1','#637d99'); g.fillRect(0,0,64,128);
+    for (let j=0;j<19;j++) for (let i=0;i<5;i++) {
+      g.fillStyle = rnd(j,i) > 0.5 ? '#234769' : '#4a7790'; g.fillRect(i*12+3,j*6+3,10,4);
+      g.fillStyle = '#aacada'; g.fillRect(i*12+3,j*6+3,9,1);
+    }
+  }) }));
+  const FAR = made(M => {
+    M.use(horizon()); M.sheet([490,-24,28],[-980,0,0],[0,75,0],1,1);
+    for (let i=0;i<26;i++) {
+      const x = (i-13)*34+20*rnd(i,1), h = 60 + 112*rnd(i,2), w = 26+16*rnd(i,3);
+      M.use(offices()); M.sheet([x+w,0,0],[-w,0,0],[0,h,0],1,1);
+      M.use(S_.pole); M.box(x,0,0,x+w,h,20,'ufb');
+      if (i%2) M.box(x+4,h,0,x+w-8,h+7,12);
+      if (i%3===1) M.box(x+10,h,0,x+12,h+22,2);
+    }
+  });
   // Everything that stands still. wreck: z behind which the monster has been at work; only: draw less, for a mirror.
   function street({ wreck = -1e9, mirror = false, shadows = true, skip = -1, plants = true } = {}) {
     const back0 = cam.w[2] < -0.2, h0 = HAZE.k; put(ROAD(), { haze: false }); put(WALK(), { haze: false }); newShadow(); put(LINES_()); newShadow(); if (shadows) put(SHADY());
@@ -563,22 +1028,21 @@
     HAZE.k = h0 * 1.5; put(FAR(), { o: [25, 0, back0 ? -640 : 560], R: back0 ? FACEL : ONE }); HAZE.k = h0;
   }
   // ---- The sky, behind everything: painted on the page's own canvas, and as plain colours for the mirrors. ----
-  const SKY = { top: '#3f97d8', mid: '#8fcbea', low: '#f6e6c4', dark: 0 };
-  const CLOUDS = lazy(() => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const g = cv.getContext('2d'); for (const [x, y, s] of [[150, 150, 1], [430, 90, 0.7], [690, 165, 1.15], [920, 80, 0.6]]) for (const pass of [0, 1]) for (let i = 0; i < 9; i++) { const q = g, r = (26 + 24 * rnd(i, 3)) * s, cx = x + (i - 4) * 20 * s, cy = y - 20 * s * sin(i / 8 * PI) + (pass ? -5 : 4); q.fillStyle = pass ? '#ffffff' : '#cfe0ea'; q.beginPath(); q.arc(cx, cy, r * (pass ? 0.9 : 1), 0, tau); q.fill(); } return cv; });
+  const SKY = { top: '#175aa3', mid: '#74bde3', low: '#ffdfb4', dark: 0 };
   function sky(b, X, Y, gloom = 0) {
     const pitch = Math.asin(clamp(cam.w[1], -1, 1)), yaw = atan2(cam.w[0], cam.w[2]), hz = cam.y + cam.f * Math.tan(pitch), mx = (a, q) => tint(a, '#3b3550', gloom * q), g = b.createLinearGradient(0, hz - 900, 0, hz + 40); g.addColorStop(0, mx(SKY.top, 0.8)); g.addColorStop(0.62, mx(SKY.mid, 0.72)); g.addColorStop(1, mx(SKY.low, 0.6)); b.fillStyle = g; b.fillRect(-X - 9, -Y - 9, 2 * X + 18, 2 * Y + 18);
-    b.globalAlpha = 0.95 - 0.6 * gloom; const W0 = cam.f * tau * 0.8, x0 = -frac(yaw / tau + 0.13) * W0; for (let i = -2; i < 3; i++) { const x = x0 + i * W0 / 2; if (x > X || x + W0 / 2 < -X) continue; b.drawImage(CLOUDS(), x, hz - cam.f * 0.72, W0 / 2, cam.f * 0.62); } b.globalAlpha = 1;
+    b.globalAlpha = 0.98 - 0.68 * gloom; const W0 = cam.f * tau * 0.8, x0 = -frac(yaw / tau + 0.13) * W0; for (let i = -2; i < 3; i++) { const x = x0 + i * W0 / 2; if (x > X || x + W0 / 2 < -X) continue; b.drawImage(CLOUDS(), x, hz - cam.f * 0.72, W0 / 2, cam.f * 0.62); } b.globalAlpha = 1;
   }
   const packed = h => { const v = parseInt(h.slice(1), 16); return 0xff000000 | (v & 255) << 16 | (v & 0xff00) | v >>> 16; };
   const skyInto = (c, gloom = 0) => () => { const pitch = Math.asin(clamp(c.w[1], -1, 1)), hz = H / 2 + c.y + c.f * Math.tan(pitch); for (let y = 0; y < H; y++) { const u = clamp((hz - y) / (c.f * 0.7), 0, 1), col = packed(tint(u > 0.4 ? tint(SKY.mid, SKY.top, (u - 0.4) / 0.6) : tint(SKY.low, SKY.mid, u / 0.4), '#3b3550', gloom * 0.7)); C.fill(col, y * W, (y + 1) * W); } };
   // Light of the day; gloom 0 to 1 as something very large comes to stand in front of it.
-  function day(gloom = 0) { const k = 1 - 0.55 * gloom; LT = { up: [0.44 * k, 0.53 * k, 0.69 * (1 - 0.42 * gloom)], down: [0.37 * k, 0.31 * k, 0.25 * k], lamps: [lamp(SUN, '#fff0d2', 1.1 * (1 - 0.78 * gloom), 1e6)] }; HAZE = { c: hex3(tint('#bcd8e6', '#4a4560', gloom)).map(v => v * 0.85), from: 130, k: 0.0019 }; }
+  function day(gloom = 0) { const k = 1 - 0.55 * gloom; LT = { up: [0.34 * k, 0.46 * k, 0.67 * (1 - 0.47 * gloom)], down: [0.30 * k, 0.235 * k, 0.245 * k], lamps: [lamp(SUN, '#ffedcb', 1.26 * (1 - 0.76 * gloom), 1e6)] }; HAZE = { c: hex3(tint('#a4bfdf', '#605884', gloom)).map(v => v * 0.85), from: 130, k: 0.0023 }; }
   const SUN = [4000, 7000, 4600], FLOOR = [[0, 0, 0], [0, 1, 0]];
   // ---- What is on the set: the parked cars, ours with its driver, and the mirrors. ----
   const BOXY = made(M => { M.box(-8, 1.5, -15.5, 8, 9, 15.5); M.box(-7, 9, -12, 7, 14, 6); }), LONGY = made(M => { M.box(-8, 1.5, -20, 8, 9, 20); M.box(-6.5, 9, -11, 6.5, 14, 5); });
   const GAP = 3.9, AHEAD = { o: [0, 0, CAR1.L + GAP + CAR2.L], R: ONE }, BEHIND = { o: [0, 0, -CAR1.L - GAP - CAR3.L], R: ONE };
   const onRoad = (M, pl, k) => { newShadow(); shade(M, pl, SUN, ...FLOOR, k); };
-  function parked({ hop = 0 } = {}) { const a = { ...AHEAD, o: add(AHEAD.o, [0, hop, 0]) }, b = { ...BEHIND, o: add(BEHIND.o, [0, hop * 0.9, 0]) }; onRoad(LONGY(), a); onRoad(BOXY(), b); put(SEDAN(), a); put(VAN(), b); }
+  function parked({ hop = 0 } = {}) { const a = { ...AHEAD, o: add(AHEAD.o, [0, hop, 0]) }, b = { ...BEHIND, o: add(BEHIND.o, [0, hop * 0.9, 0]) }; put(SEDAN(), a); put(VAN(), b); return [a, b]; }
   // Our car: at x, z with a turn, how low it sits, how it leans; the wheels stay on the road.
   const carAt = (x, z, yaw = 0, { y = 0, roll = 0, pitch = 0 } = {}) => { const R = spin(1, yaw); return { road: { o: [x, 0, z], R }, o: [x, y - 0.35, z], R: mul(R, mul(spin(0, pitch), spin(2, roll))) }; };
   const WHEELM = list(2, k => made(M => wheel(M, { ...CAR1 }, k ? 8.1 : -8.1, 0))), roadY = CAR1.r;
@@ -603,20 +1067,20 @@
   // ---- The season key: the car's ignition key. Its head stands up (y), its blade goes down; the front is at -z. About two units tall. ----
   const KEYART = 'M30 40 Q120 20 210 40 Q234 44 234 70 V96 L222 104 L234 112 V170 Q234 200 200 208 L150 214 Q132 236 120 252 Q108 236 90 214 L40 208 Q6 200 6 170 V112 L18 104 L6 96 V70 Q6 44 30 40 Z', KU = 1 / 128, kp = (x, y) => [(x - 120) * KU, (252 - y) * KU];
   const keyLine = (() => { const o = []; let p = [0, 0]; for (const [, c, r] of KEYART.matchAll(/([MLVQ])([^MLVQZ]*)/g)) { const n = r.trim().split(/[\s,]+/).map(Number); if (c === 'M' || c === 'L') o.push(p = n); else if (c === 'V') o.push(p = [p[0], n[0]]); else { const a = p; for (let i = 1; i <= 5; i++) { const u = i / 5; o.push([0, 1].map(k => (1 - u) ** 2 * a[k] + 2 * u * (1 - u) * n[k] + u * u * n[k + 2])); } p = [n[2], n[3]]; } } return o.filter((q, i) => hypot(q[0] - o[(i + 1) % o.length][0], q[1] - o[(i + 1) % o.length][1]) > 1); })();
-  const KEYTEX = lazy(() => texture(256, 256, (g) => { const P = s => { const q = new Path2D(s); return q; }; g.fillStyle = '#d6dbe0'; g.fillRect(0, 0, 256, 256); g.translate(8, 2); g.save(); g.translate(120, 136); g.scale(0.89, 0.9); g.translate(-120, -136); g.fillStyle = '#ac3837'; g.fill(P(KEYART)); g.restore();
+  const KEYTEX = lazy(() => texture(256, 256, (g) => { const P = s => { const q = new Path2D(s); return q; }; g.fillStyle = wash(g,0,0,56,256,'#677389','#fff8d7','#839ca9','#ffffff','#5a5670'); g.fillRect(0, 0, 256, 256); g.translate(8, 2); g.save(); g.translate(120, 136); g.scale(0.89, 0.9); g.translate(-120, -136); g.fillStyle = wash(g,24,0,119,242,'#500f2c','#f04e38','#9c1727','#ec6846'); g.fill(P(KEYART)); g.lineWidth = 3; g.strokeStyle = '#6e1e2e'; g.stroke(P(KEYART)); g.restore();
     g.fillStyle = '#eef3f4'; g.lineWidth = 9; g.strokeStyle = '#eef3f4'; g.beginPath(); g.moveTo(70, 156); g.lineTo(98, 74); g.stroke(); const A = [96, 76], B = [192, 78], D = [82, 134], E = [178, 136], wave = (u, v) => { const x = lerp(lerp(A[0], B[0], u), lerp(D[0], E[0], u), v), y = lerp(lerp(A[1], B[1], u), lerp(D[1], E[1], u), v) - 11 * sin(u * tau) + 2 * v; return [x, y]; };
     for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#66d8ce' : '#f7fbfb'; g.beginPath(); [[i, j], [i + 0.5, j], [i + 1, j], [i + 1, j + 1], [i + 0.5, j + 1], [i, j + 1]].forEach(([a, b], k) => { const q = wave(a / 6, b / 4); g[k ? 'lineTo' : 'moveTo'](...q); }); g.fill(); }
     g.fillStyle = '#eef3f4'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(84 + i * 18, 186, 5, 0, tau); g.fill(); } g.fillRect(28, 158, 34, 4); g.fillRect(28, 172, 26, 4); g.fillRect(178, 158, 34, 4); g.fillRect(186, 172, 26, 4); }));
-  const KEY = lazy(() => mesh(M => { const out = keyLine.map(([x, y]) => kp(x, y)).reverse(), uv = ([x, y]) => [(x / KU + 128) / 256, (254 - y / KU) / 256], steel = metal('#dfe4e9', 1.1); M.use(mat('#ffffff', { tex: KEYTEX(), sh: null, glow: 0.1 })); M.plate(out, -0.1, 0.1, { bevel: 0.05, side: steel, uv, back: false }); { const I = new Mesh(); I.use(M.G[0].m); I.plate(out, -0.1, 0, { bevel: 0.05, back: false, uv }); M.put(I, O3, spin(1, PI)); }
+  const KEY = lazy(() => mesh(M => { const out = keyLine.map(([x, y]) => kp(x, y)).reverse(), uv = ([x, y]) => [(x / KU + 128) / 256, (254 - y / KU) / 256], steel = metal('#dfe4e9', 1.1); M.use(mat('#ffffff', { tex: KEYTEX(), print: true, sh: null, glow: 0.1 })); M.plate(out, -0.1, 0.1, { bevel: 0.05, side: steel, uv, back: false }); { const I = new Mesh(); I.use(M.G[0].m); I.plate(out, -0.1, 0, { bevel: 0.05, back: false, uv }); M.put(I, O3, spin(1, PI)); }
     M.use(steel); M.lathe([[0.2, -0.28], [0.27, -0.2], [0.27, 0.02], [0.2, 0.14]], 12); M.plate([[-0.13, -0.2], [-0.13, -1.25], [0, -1.42], [0.13, -1.3], [0.13, -1.14], [0.26, -1.1], [0.26, -0.96], [0.13, -0.92], [0.13, -0.8], [0.22, -0.76], [0.22, -0.62], [0.13, -0.58], [0.13, -0.2]], -0.05, 0.05, { bevel: 0.015 }); }));
   // ---- The helmet: the log's seventeenth part, in the head's own units. Two cheek guards stand open until it is on, and then they close. ----
   const H_ = { shell: metal('#d3dae0', 1.15, { two: true }), rim: metal('#8d979f', 1), dark: satin('#23272c', 1), red: gloss('#c8312e', 0.9), glint: lit('#ffffff', 1.3) };
-  const HELMET = made(M => { const n = some(28, 0.75), A = 112 / 180 * PI, back = (y, a, b, z) => ({ c: [0, y, z], a: [0, 0, b], b: [a, 0, 0] }); M.use(H_.shell);
-    M.skin([back(-3, 25, 20, 4), back(8, 30.5, 25, 3), back(24, 33, 27, 2), back(38, 32.5, 26.5, 1)], n, { sq: 0.72, arc: 2 * A, a0: -A }); M.skin([back(37, 32.6, 27.5, 0), back(44, 31, 26.5, 0), back(53, 25.5, 21.5, 0.5), back(59, 16, 13.5, 1), back(61.5, 2, 2, 1)], n, { sq: 0.72, shut: [0, 1] });
+  const HELMET = made(M => { const n = some(28, 0.75), A = 112 / 180 * PI, back = (y, a, b, z) => ({ c: [0, y, z], a: [0, 0, b], b: [a, 0, 0] }); M.use(shellPaint());
+    M.skin([back(-3, 25, 20, 4), back(8, 30.5, 25, 3), back(24, 33, 27, 2), back(38, 32.5, 26.5, 1)], n, { sq: 0.72, arc: 2 * A, a0: -A }); M.use(H_.shell); M.skin([back(37, 32.6, 27.5, 0), back(44, 31, 26.5, 0), back(53, 25.5, 21.5, 0.5), back(59, 16, 13.5, 1), back(61.5, 2, 2, 1)], n, { sq: 0.72, shut: [0, 1] });
     M.use(H_.rim); M.tube(list(21, i => { const a = lerp(0.62, 1.38, i / 20) * PI; return [32.8 * sharp(sin(a), 0.72), 38, 27.9 * sharp(cos(a), 0.72)]; }), 1.9, 7); for (const s of [1, -1]) M.tube([[-3, 24.5, 20], [8, 30, 25], [24, 32.4, 27], [38, 32, 26.5]].map(([y, a, b], i) => [s * a * sharp(sin(A), 0.72), y, b * sharp(cos(A), 0.72) + [4, 3, 2, 1][i]]), 1.2, 6);
     // the ridge, and the dark and white flashes the part has on its sides
     M.use(H_.red); M.skin([[-22, 47, 1.8, 2.2], [-15, 55, 3, 5], [0, 62, 3.4, 6], [14, 58, 3, 5.5], [23, 46, 2, 2.5]].map(([z, y, a, b]) => ({ c: [0, y, z], a: [a, 0, 0], b: [0, b, 0] })), 10, { shut: [1, 1] }); for (const s of [1, -1]) { M.use(H_.dark); M.skin([[6, 2, 6], [14, 5, 7], [26, 3.5, 6], [31, 0.5, 2]].map(([y, , b]) => ({ c: [s * 32.6, y, 6], a: [0, 0, b], b: [2, 0, 0] })), 10, { shut: [1, 1] }); M.use(H_.glint); M.ball([s * 34.4, 24, 3.4], 1.5, 8, [0.5, 2, 1]); M.use(H_.rim); M.lathe([[6.5, 0], [6.5, 2.6], [4.6, 4], [0.1, 4]], 16, [s * 32, 20, -8], [s, 0, 0], { shut: [0, 0] }); } });
-  const CHEEK = made(M => { const f = (u, v) => { const a = lerp(0.655, 1.0, u) * PI, y = lerp(-6, 11.5 - 3.2 * sin(u * PI), v), w = lerp(25, 31, v); return [w * sharp(sin(a), 0.72) - 32, y - 20, (lerp(23, 27, v)) * sharp(cos(a), 0.72) + 8]; }; M.use(H_.shell); surf(M, f, 0, 1, 9, 0, 1, 4, [-32, -18, 8]); M.use(H_.rim); M.tube(list(10, i => f(i / 9, 1)), 1.4, 6); M.tube(list(10, i => f(i / 9, 0)), 1.3, 6); M.tube(list(4, i => f(0, i / 3)), 1.3, 6); M.use(H_.rim); M.tube([[0.8, 0, 0], add(f(0.04, 0.6), [0.6, 0, 0.3]), f(0.1, 0.5)], [2.2, 1.7, 1.2], 7); M.use(H_.dark); for (const u of [0.45, 0.62, 0.79]) M.tube([add(f(u, 0.28), [0, 0, -0.5]), add(f(u, 0.72), [0, 0, -0.5])], 0.9, 5); });
+  const CHEEK = made(M => { const f = (u, v) => { const a = lerp(0.655, 1.0, u) * PI, y = lerp(-6, 11.5 - 3.2 * sin(u * PI), v), w = lerp(25, 31, v); return [w * sharp(sin(a), 0.72) - 32, y - 20, (lerp(23, 27, v)) * sharp(cos(a), 0.72) + 8]; }; M.use(shellPaint()); surf(M, f, 0, 1, 9, 0, 1, 4, [-32, -18, 8]); M.use(H_.rim); M.tube(list(10, i => f(i / 9, 1)), 1.4, 6); M.tube(list(10, i => f(i / 9, 0)), 1.3, 6); M.tube(list(4, i => f(0, i / 3)), 1.3, 6); M.use(H_.rim); M.tube([[0.8, 0, 0], add(f(0.04, 0.6), [0.6, 0, 0.3]), f(0.1, 0.5)], [2.2, 1.7, 1.2], 7); M.use(H_.dark); for (const u of [0.45, 0.62, 0.79]) M.tube([add(f(u, 0.28), [0, 0, -0.5]), add(f(u, 0.72), [0, 0, -0.5])], 0.9, 5); });
   // p is a place for the head's units; open swings the cheek guards out.
   function helmet(pl, p, open = 0, o = {}) { const w = { ...within(pl, p.o, p.R, p.s) }; put(HELMET(), { ...w, ...o }); for (const s of [1, -1]) { const c = { o: add(w.o, app(w.R, [s * 32, 20, -8]), p.s), R: mul(w.R, spin(1, -s * open * 0.85)), s: [p.s * s, p.s, p.s] }; put(CHEEK(), { ...c, ...o }); } }
   // ---- What the monster picks up, and what lies about. ----
@@ -645,7 +1109,18 @@
   const WHEN = [20.2, 40.2, 59.6, 77.6, 90.4, 130.2], ticks = T => WHEN.map((t, i) => [TICK(i, 1.15), rise(T, t, t + 0.45)]).filter(m => m[1] > 0);
   // Sets the scene and paints it. o: cam, T, pl, carP, drv, exm (false for nobody), more(): whatever else there is.
   function scene(b, X, Y, T, o) {
-    const gl = o.gloom ?? GLOOM(T), pl = o.pl || car(T), k = clamp(Y / 860, 0.66, 1); day(gl); see({ ...o.cam, f: o.cam.f * k, y: o.cam.y * k * k }); sky(b, X, Y, gl); street({ wreck: o.wreck ?? WRECK(T), ...o.street }); if (o.parked !== false) parked({ hop: o.hop || 0 }); ourCar(pl, { steer: 0, ...o.carP }); const D = driver(pl, { rise: sin(T * 1.7) * 0.6, ...o.drv }, { legs: o.legs }); if (o.exm !== false) examiner(pl, { marks: ticks(T), ...o.exm }); o.more?.(pl, D); return { pl, D };
+    const gl = o.gloom ?? GLOOM(T), pl = o.pl || car(T), k = clamp(Y / 860, 0.66, 1); day(gl); see({ ...o.cam, f: o.cam.f * k, y: o.cam.y * k * k }); sky(b, X, Y, gl);
+    // Draw the foreground first. In tight shots most of the street is
+    // hidden by the clipboard, the car and its driver. The depth test can
+    // then reject that work before filtering a single texel underneath.
+    if (o.exm !== false) examiner(pl, { marks: ticks(T), ...o.exm });
+    const D = driver(pl, { rise: sin(T * 1.7) * 0.6, ...o.drv }, { legs: o.legs });
+    ourCar(pl, { steer: 0, ...o.carP, shadow: false });
+    const pair = o.parked !== false && parked({ hop: o.hop || 0 });
+    street({ wreck: o.wreck ?? WRECK(T), ...o.street });
+    if (pair) { onRoad(LONGY(), pair[0]); onRoad(BOXY(), pair[1]); }
+    if (o.carP?.shadow !== false) { onRoad(BOXY(), pl.road); onRoad(TORSO(), pl.road); }
+    o.more?.(pl, D); return { pl, D };
   }
   const blink = (T, ...at) => { let k = 0; for (const t of at) k = max(k, rise(T, t - 0.04, t + 0.07) * (1 - rise(T, t + 0.13, t + 0.27))); return k; }, lids = (T, v, ...at) => { const a = lerp(v, 1, blink(T, ...at)); return [a, a]; };
   const onWheel = (steer = 0) => { const a = 0.95 - steer, p = add(WHEEL, app(WR, [cos(a) * 1.95, sin(a) * 1.95, -0.25])); return { ...HR.finger, p }; };
@@ -817,7 +1292,7 @@
   const TOES = { o: [0, 0, 0], R: ONE };
   function toe(b, c, T, X, Y) {
     const t = TOE(T), up = t > 0 ? 0.32 * rise(t, 0, 0.25) + 0.1 * spring(t, 14, 4) : 0, pl = car(T, { pitch: -up * 0.05, y: up * 0.5 }), red = kf(T, 134.9, 0, 136.3, 1), sw = 1 + 0.16 * spring(t, 16, 4) + 0.22 * red, p0 = [13.6, 0, -19.2], q = [spin(1, -0.5)][0];
-    scene(b, X, Y, T, { cam: { ...look([kf(T, 132.9, 33, 137, 30), 4.4, kf(T, 132.9, 9, 137, 7)], [9.4, 7.4, -13], 940), y: 190 }, pl, carP: { steer: 0.3 }, drv: { hands: [HL.knee, onWheel()], twist: 0.4, head: [0.9, 0.15, 0], eye: [0.6, -0.4] }, more: (_, D) => { wearing(pl, D); const M = toeM.clear(); M.use(X_.hide2); M.ball([9, 7.5, -13], 13, 18, [1.05, 0.72, 1.15]); M.use(X_.hide); M.tube([[9, 9, -16], [10, 30, -19], [11, 60, -21]], [10.5, 9.5, 10], 16); [0, 9.5, 18.5].forEach((x, i) => { const k = i ? 1 : sw, z = i ? 0.5 - i * 0.6 : 0; M.use(i ? X_.hide2 : HOT(red)); M.ball([x, 3.7 * k, z], 4.1 * k, 14, [0.95, 0.92, 1.25]); M.use(X_.horn); M.tube([[x, 3.4, z + 3.2], [x - 0.2, 2.5, z + 5.6], [x - 0.3, 0.75, z + 7.6]], [1.9, 1.35, 0.35], 9); }); put(M, { o: p0, R: q }); onRoad(M, { o: p0, R: q }); if (t > 0) burst([9, 1.6, -12.6], t, { n: 5, r: 0.8, v: 4, up: 1, life: 0.7, seed: 8 }); } });
+    scene(b, X, Y, T, { cam: { ...look([kf(T, 132.9, 33, 137, 30), 4.4, kf(T, 132.9, 9, 137, 7)], [9.4, 7.4, -13], 940), y: 190 }, pl, carP: { steer: 0.3 }, drv: { hands: [HL.knee, onWheel()], twist: 0.4, head: [0.9, 0.15, 0], eye: [0.6, -0.4] }, more: (_, D) => { wearing(pl, D); const M = toeM.clear(); M.use(costume().hide2); M.ball([9, 7.5, -13], 13, 18, [1.05, 0.72, 1.15]); M.use(X_.hide); M.tube([[9, 9, -16], [10, 30, -19], [11, 60, -21]], [10.5, 9.5, 10], 16); [0, 9.5, 18.5].forEach((x, i) => { const k = i ? 1 : sw, z = i ? 0.5 - i * 0.6 : 0; M.use(i ? X_.hide2 : HOT(red)); M.ball([x, 3.7 * k, z], 4.1 * k, 14, [0.95, 0.92, 1.25]); M.use(X_.horn); M.tube([[x, 3.4, z + 3.2], [x - 0.2, 2.5, z + 5.6], [x - 0.3, 0.75, z + 7.6]], [1.9, 1.35, 0.35], 9); }); put(M, { o: p0, R: q }); onRoad(M, { o: p0, R: q }); if (t > 0) burst([9, 1.6, -12.6], t, { n: 5, r: 0.8, v: 4, up: 1, life: 0.7, seed: 8 }); } });
   }
   const toeM = new Mesh(1200, 2400), HOT = k => { const m = HOTM; const a = hex3('#5b2a82'), b = hex3('#ff3b2a'); m.c = a.map((v, i) => lerp(v, b[i], k)); m.glow = 0.35 * k; return m; }, HOTM = mat('#5b2a82', { sh: SHEEN.satin, sc: [0.25, 0.16, 0.34] });
   // And over it goes, for good.
@@ -859,7 +1334,7 @@
   }
   // Everything is made before the shot that needs it, one thing a frame; what the first shot shows, before the film starts.
   const near = (b, f) => ROWS.filter(f).map(r => () => houseOf(r.i, b)), READY = [...FACES_, RIG, BONES, SKULL, LENS, PUPIL, LID, CORE, BELLOW, PELVIS, NECK, BALL, CAPB, KEY, MINT, INSIDE, DOOR, RIM, ...WHEELM, PLT, SEDAN, VAN, CLOUDS, ROAD, WALK, LINES_, SHADY, FAR, POLE, ...TREE, TRUNK, HEADM, LEGS_, SHEET, BOARD, PENM, ...near(false, r => r.z < 60),
-    ...near(false, r => r.z >= 60), BOXY, LONGY, TORSO, FLAP, STEM, ...PUFF, ...CHIP, BLOB, LAMPPOST, VENDER, HUB, HELMET, CHEEK, STANDS, STUMP, ...TELL.flat(), ...near(true, r => r.z < 50)], FIRST = READY.indexOf(PENM) + 1 + ROWS.filter(r => r.z < 60).length, MOMENTS = SHOTS.map(([t], i) => (t + (SHOTS[i + 1]?.[0] ?? END)) / 2);
+    ...near(false, r => r.z >= 60), hide, bib, claws, costume, BOXY, LONGY, TORSO, FLAP, STEM, ...PUFF, ...CHIP, BLOB, LAMPPOST, VENDER, HUB, HELMET, CHEEK, STANDS, STUMP, ...TELL.flat(), ...near(true, r => r.z < 50)], FIRST = READY.indexOf(PENM) + 1 + ROWS.filter(r => r.z < 60).length, MOMENTS = SHOTS.map(([t], i) => (t + (SHOTS[i + 1]?.[0] ?? END)) / 2);
   // ---- The page. A frame that throws is skipped, not the act; the canvases keep their scale. ----
   function play(stage, ms, t0, frame, end, rate = 1) {
     let told = false; return stage.shoot(ms, (b, c, t) => { const T = t0 + t * rate; b.save(); c.save(); try { frame(b, c, T); } catch (e) { for (const x of [b, c]) { for (let i = 0; i < 64; i++) x.restore(); x.save(); } if (!told) { told = true; root.console?.warn?.('Carranger: skipped a frame', T.toFixed(2), e); } return; } b.restore(); c.restore(); root.SentaiKeyTurnKit.canvas.cover(T > 1.1 && T < END - 0.7); }, end);

@@ -601,6 +601,20 @@ Canvas models and the original guardian illustrations share the stage with the S
 
 ### Carranger
 
+#### One Parallel Parking before the paint pass
+
+**Carranger · One Parallel Parking** (Claude, 2027-01-01, from a plan agreed with Axel that day: "that is funnier than the first pitch for carranger"). It replaces "Three Centimetres Over the Line"; that film and its note are in `git show c978dee:keys/seasons/carranger.js` and `git show c978dee:docs/KEYS.md`. The season laughs at its own genre, so a monster attacks, only the robot can stop it, and the robot has no licence: it has to pass first. The whole film (2:51) is one parallel parking, by the book and dead serious. Nobody in the car ever mentions the monster.
+
+- **Act 1 (42 s), getting ready.** The season key, held up in front of two headlight eyes; then the rest of the robot, worn by a little mint car with its roof burst open. A seat belt made for somebody else. The form, with one line that will matter: Helmet. **The key starts the car**, one careful turn from OFF to ON. The space. The right mirror is put straight, and there is a monster in it.
+- **Act 2 (58 s), the manoeuvre.** Each line of the form knocks the monster back by accident: a hand signal it runs into (seen in the mirror), a door opened to measure the distance (a shin), a look over the shoulder (an elbow).
+- **Act 3 (71.5 s), ten centimetres.** It comes back as big as the street, one piece in each of three mirrors. No helmet, no licence: everything stops, the monster too, while the robot puts on the log's seventeenth part. A hand's breadth in reverse, onto a toenail. Engine off; the key comes out. The examiner writes PASS and, under Remarks, "None."
+- **Closing shot:** the street behind is in ruins, the last house falls, and the three cars stand perfectly in their row.
+- **Cast:** the robot, the examiner (small, neat, never a uniform) and the monster, its own creature, a little more bruised each time.
+- **How:** Lupinranger's painter with a depth for every pixel, plus a sun, haze and **mirrors**: `reflect(picture, mirrorCam(…), paint)` paints what a mirror sees into a small picture, turned left to right, and the glass shows it. `driver()` poses the robot with every limb in one piece (`core()` runs through each joint). Light set for phones.
+- **Keep apart:** no garage or race (Turboranger, Go-onger), no row of five, and nothing turns into the robot.
+
+#### Just Another Tuesday
+
 **Carranger — Just Another Tuesday.** This replaces the staging below. A disastrous evening shift at a neighbourhood garage connects the checkered key and the helmet shell (part 17). The shared perspective camera projects the garage. Canvas layers frame the SVG key, shell and robot. Reduced motion skips all three acts.
 
 - **Opening for business (48 s).** After three failed starts, a tiny falling wrench starts the engine and tools fly off the racks. Three space outlaws bring in one wrecked car.

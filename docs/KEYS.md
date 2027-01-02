@@ -24,7 +24,7 @@ One look, place and closing shot per season, so the next key can pick something 
 | 14 | Dairanger | Claude | Five glazed roof animals the size of a cat wake on a temple in Chinatown; the horse stamps and the whole fight floats; then every roof in the district ripples and its tiles become a dragon | The borrowed tiles go home as one huge wave that shuts every roof under it, and we follow it to the harbour |
 | 15 | Kakuranger | Claude, mask and tower paint by ChatGPT | A cat-shaped crêpe van at night, yokai in the queue, crêpe paper that winds shut as a seal | The robot crouches at the tiny window, hands on its knees, like one more customer |
 | 16 | Ohranger | ChatGPT | A carved desert city, an eclipse and five solar temples | A scarab flies over the restored city |
-| 17 | Carranger | Claude | A giant robot taking its driving test in a car far too small; one parallel parking, a monster only seen in the mirrors | The street in ruins, the last house falls, and three cars stand perfectly in their row |
+| 17 | Carranger | Claude, paint by ChatGPT | A giant robot taking its driving test in a car far too small; one parallel parking, a monster only seen in the mirrors | The street in ruins, the last house falls, and three cars stand perfectly in their row |
 | 18 | Megaranger | ChatGPT, rebuilt by Claude | A school computer room at night, the key in a beige tower's lock, a Windows 98 desktop battle | Sunrise on the desk: the pipes screensaver draws the key, the key still turned in the tower |
 | 19 | Gingaman | ChatGPT, rebuilt by Claude | An avenue of 132 swords, a forest that sinks under a lake, an antlered robot in moonlight | A firefly lands on a small sword in moss, and the moss is on a robot overgrown from head to foot |
 | 20 | GoGoFive | Claude, paint by ChatGPT | Bay Area 55’s dispatch chart tilts into the burning city, with firelight on wet avenues | The last pin turns ice blue, RESCUE COMPLETE, dawn in the windows |
@@ -226,7 +226,7 @@ Uses the modelled theatre and paired 3D guards, with painted stone textures and 
 
 ### 17. Carranger
 
-**Carranger · One Parallel Parking** (Claude, 2027-01-01, from a plan agreed with Axel that day: "that is funnier than the first pitch for carranger"). It replaces "Three Centimetres Over the Line"; that film and its note are in `git show c978dee:keys/seasons/carranger.js` and `git show c978dee:docs/KEYS.md`. The season laughs at its own genre, so a monster attacks, only the robot can stop it, and the robot has no licence: it has to pass first. The whole film (2:51) is one parallel parking, by the book and dead serious. Nobody in the car ever mentions the monster.
+**Carranger · One Parallel Parking** (Claude, 2027-01-01, painted by ChatGPT on 2027-01-02). Axel and Claude planned a driving test that lasts the whole film. A monster attacks the street. Only the robot can stop it, and the robot still needs its licence. Nobody in the little car so much as mentions the monster.
 
 - **Act 1 (42 s), getting ready.** The season key, held up in front of two headlight eyes; then the rest of the robot, worn by a little mint car with its roof burst open. A seat belt made for somebody else. The form, with one line that will matter: Helmet. **The key starts the car**, one careful turn from OFF to ON. The space. The right mirror is put straight, and there is a monster in it.
 - **Act 2 (58 s), the manoeuvre.** Each line of the form knocks the monster back by accident: a hand signal it runs into (seen in the mirror), a door opened to measure the distance (a shin), a look over the shoulder (an elbow).
@@ -234,6 +234,8 @@ Uses the modelled theatre and paired 3D guards, with painted stone textures and 
 - **Closing shot:** the street behind is in ruins, the last house falls, and the three cars stand perfectly in their row.
 - **Cast:** the robot, the examiner (small, neat, never a uniform) and the monster, its own creature, a little more bruised each time.
 - **How:** Lupinranger's painter with a depth for every pixel, plus a sun, haze and **mirrors**: `reflect(picture, mirrorCam(…), paint)` paints what a mirror sees into a small picture, turned left to right, and the glass shows it. `driver()` poses the robot with every limb in one piece (`core()` runs through each joint). Light set for phones.
+- The school car wears number 17, the helmet shell’s part number. The key’s checkers reappear on the door, the test plate and the examiner’s form. The pen still follows the original boxes. Look for the fluted headlamps, the stitching around the ignition and the monster’s ribbed rubber bib.
+- Each shop has one painted front for the street, its reflection and the pieces left standing after the test. The painter draws the occupants and cars first so the depth test can skip covered street pixels. Only visible pavement takes the road markings and shadows.
 - **Keep apart:** no garage or race (Turboranger, Go-onger), no row of five, and nothing turns into the robot.
 
 ### 18. Megaranger
